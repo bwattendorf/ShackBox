@@ -867,7 +867,9 @@ TESTS += logsend_send
 export TEST_SRC_logsend_send := apps/logsend/logsend_send.c apps/logsend/logsend_queue.c -Iwifi -Werror=implicit-function-declaration
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
+# test_md_net: "md" from the network, and while an app holds a secret (remote/debug.c)
 TESTS += md_net
+export TEST_SRC_md_net := tests/host/private.c
 # test_dvdir_card: DV GW SETUP's LIST file (app/dvdir_card.c) on a card image
 TESTS += dvdir_card
 # test_nets: the NETS app's pure helpers (apps/nets/nets_band.c, nets_view.c,

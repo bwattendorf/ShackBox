@@ -448,8 +448,9 @@ static uint8_t cfg_sum(const uint8_t *b, uint32_t n)
     return s;
 }
 
-/* Layout: 'L' 'S' VER master lotw_unchecked seen_first on[0..N-1]
- * allow_log_only[0..N-1] checksum. */
+/* Layout: 'L' 'S' VER master 0 seen_first on[0..N-1] allow_log_only[0..N-1]
+ * checksum. The 0 was once a leave to use a link not checked: whatever a
+ * file has there, there is no such leave. */
 int ls_cfg_write(const struct ls_cfg *c, uint8_t *out, uint32_t cap)
 {
     uint32_t n = 0;
@@ -460,7 +461,7 @@ int ls_cfg_write(const struct ls_cfg *c, uint8_t *out, uint32_t cap)
     out[n++] = LS_CFG_MAGIC1;
     out[n++] = LS_CFG_VER;
     out[n++] = c->master ? 1 : 0;
-    out[n++] = c->lotw_unchecked ? 1 : 0;
+    out[n++] = 0;
     out[n++] = c->seen_first ? 1 : 0;
     for (int i = 0; i < LSVC_N; i++)
         out[n++] = c->on[i] ? 1 : 0;
@@ -482,7 +483,6 @@ int ls_cfg_parse(const uint8_t *data, uint32_t len, struct ls_cfg *c)
     if (cfg_sum(data, need - 1) != data[need - 1])
         return -1;
     c->master = data[3] ? 1 : 0;
-    c->lotw_unchecked = data[4] ? 1 : 0;
     c->seen_first = data[5] ? 1 : 0;
     uint32_t p = 6;
     for (int i = 0; i < LSVC_N; i++)
@@ -498,7 +498,6 @@ void ls_cfg_to_queue(const struct ls_cfg *c, int checked_tls,
 {
     zero_bytes(q, sizeof *q);
     q->master_on = c->master;
-    q->lotw_allow_unchecked = c->lotw_unchecked;
     for (int i = 0; i < LSVC_N; i++) {
         q->svc[i].on = c->on[i];
         q->svc[i].checked_tls = checked_tls ? 1 : 0;

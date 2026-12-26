@@ -39,30 +39,45 @@ struct ls_sta_file *ls_state_file(struct ls_state *s, const char *name)
     return 0;
 }
 
+int ls_file_open(const struct ls_sta_file *f)
+{
+    return f->state == LSF_SIGNED || f->state == LSF_SENT || f->state == LSF_AGAIN;
+}
+
 void ls_state_line(struct ls_state *s, const struct ls_sta_line *l)
 {
     struct ls_sent *t;
+    int n;
 
     if (l->kind == 'B') {
         struct ls_sta_file *f = ls_state_file(s, l->f.name);
 
         if (!f) {
             if (s->files == LS_FILES) {
-                /* the oldest that is settled goes; one in doubt is never forgotten */
+                /* the oldest that is settled goes; none that is open is
+                 * forgotten: no more are signed than there is room for */
                 int i = 0;
 
-                while (i < LS_FILES - 1 && s->file[i].state != LSF_ACCEPTED && s->file[i].state != LSF_REJECTED)
+                while (i < LS_FILES - 1 && ls_file_open(&s->file[i]))
                     i++;
                 memmove(&s->file[i], &s->file[i + 1], (unsigned)(LS_FILES - 1 - i) * sizeof s->file[0]);
                 s->files--;
             }
             f = &s->file[s->files++];
+            memset(f, 0, sizeof *f);
         }
+        n = s->run ? s->run : f->n;     /* a line on its own: its contacts stay the same */
         *f = l->f;
+        f->n = (uint8_t)(n > 255 ? 255 : n);
+        s->run = 0;
         return;
     }
-    if ((l->kind != 'S' && l->kind != 'K') || l->r.svc != LSVC_LOTW || !l->r.id)
+    if ((l->kind != 'S' && l->kind != 'K' && l->kind != 'G') || l->r.svc != LSVC_LOTW || !l->r.id)
         return;
+    if (l->r.state == (l->kind == 'S' ? LSQ_SENT : LSQ_SIGNED) && l->kind != 'K')
+        s->run++;
+    else if (l->kind == 'S')
+        s->run = 0;                     /* not a file's contacts */
     if (!(t = slot_of(s, l->r.id)) || (!t->id && s->used + 1 >= s->room)) {
         s->full = 1;
         return;
@@ -72,10 +87,13 @@ void ls_state_line(struct ls_state *s, const struct ls_sta_line *l)
         t->state = LSQ_WAITING;
         s->used++;
     }
-    if (l->kind == 'K') {
+    if (l->kind != 'S' && l->sum) {
         t->sum = l->sum;
         t->sum_rev = l->r.rev;
-    } else if (l->r.rev >= t->rev) {
+    }
+    if (l->kind == 'K')
+        return;
+    if (l->r.rev >= t->rev) {
         t->rev = l->r.rev;
         t->state = l->r.state;
     }
@@ -85,9 +103,9 @@ int ls_state_new(const struct ls_sent *was, uint16_t rev, uint32_t sum)
 {
     if (!was || was->state == LSQ_WAITING || was->state == LSQ_HELD)
         return 1;
-    if (was->state == LSQ_SENT)
-        return 0;                       /* in doubt: only its own file may go again */
-    /* taken, or refused: again only when something LoTW gets was edited.
+    if (was->state == LSQ_SENT || was->state == LSQ_SIGNED)
+        return 0;                       /* in doubt, or not sent yet: only its own file may go */
+    /* taken, uploaded by hand, or refused: again only when something LoTW gets was edited.
      * With no sum it was not this radio that sent it: left alone. */
     return rev > was->rev && was->sum && was->sum != sum;
 }
@@ -261,7 +279,7 @@ static void taken(const struct sbx_logj_entry *e, void *user)
     if (c.no_mode || c.path != LS_PATH_DIRECT)
         c.adif_ok = 1;                  /* the export wrote nothing for it: that is why */
     memset(&q, 0, sizeof q);            /* the switches are the page's: here only the contact's own reasons */
-    q.master_on = q.lotw_allow_unchecked = q.svc[LSVC_LOTW].on = 1;
+    q.master_on = q.svc[LSVC_LOTW].on = q.svc[LSVC_LOTW].checked_tls = 1;
     logsend_decide(&c, LSVC_LOTW, &q, &why);
     r->why = (uint8_t)why;
     {

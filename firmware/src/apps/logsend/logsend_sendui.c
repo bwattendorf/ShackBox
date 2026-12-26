@@ -1,6 +1,7 @@
 /* LOG SEND's SEND screens (docs/LOGGING_DESIGN.md C3): what is sent and to
  * whom, before the first time; the switches with how many contacts wait; the
- * contacts held and why; the signing and sending with STOP. The work is
+ * contacts held and why; the signed files that wait, sent again or marked as
+ * uploaded by hand; the signing and sending with STOP. The work is
  * logsend_run.c's, in the worker; all this is the gui task's.
  *
  * The switches are all OFF until the operator turns them on: they are in
@@ -27,11 +28,13 @@ static struct {
     struct ls_cfg cfg;
     volatile int on;                    /* the master and LoTW both, for the console */
     int have_cfg;
-    int asked_unchecked;                /* its row touched once: a second allows it */
-    enum { AT_NOTHING, AT_LOOK, AT_SIGN, AT_SEND, AT_AGAIN } at;
-    char said[LANG_LINE_MAX + 160];     /* how the last SEND ended, until the next */
+    enum { AT_NOTHING, AT_LOOK, AT_SIGN, AT_SEND, AT_AGAIN, AT_MARK } at;
+    int only_sign;                      /* SIGN TO CARD: nothing is sent after it */
+    char said[2 * LANG_LINE_MAX + 160]; /* how the last SEND ended, until the next */
     int said_well;
     int from;                           /* the list's first line */
+    int file_from, pick;                /* FILES: its first line, the one touched */
+    int asked_mark;                     /* MARK AS SENT touched once: a second does it */
     lv_obj_t *line;                     /* SC_SENDING's, SC_SEND's while it reads */
     int line_phase;
     uint32_t line_done;
@@ -106,7 +109,7 @@ static struct cert_date today(void)
 
 static int start(int what, void (*work)(void))
 {
-    ls_run_with(kit_utc(), today(), s.on, s.cfg.lotw_unchecked);
+    ls_run_with(kit_utc(), today(), s.on);
     if (ls_work(work))
         return -1;
     s.at = what;
@@ -124,7 +127,6 @@ void ls_send_enter(void)
 {
     cfg_load();
     s.said[0] = 0;
-    s.asked_unchecked = 0;
     if (!s.cfg.seen_first) {
         ls_go(SC_SEND_FIRST);
         return;
@@ -153,9 +155,9 @@ static void on_phrase(const char *text)
     ls_go(SC_SENDING);
 }
 
-static void go_send(void)
+static void go_send(void (*work)(void))
 {
-    if (start(AT_SEND, ls_run_send))
+    if (start(AT_SEND, work))
         ls_go(SC_SEND);
     else
         ls_go(SC_SENDING);
@@ -167,36 +169,71 @@ static void say(const char *t, int well)
     s.said_well = well;
 }
 
+/* why nothing can be sent now, whatever waits; 0: it can */
+static const char *not_now(void)
+{
+    struct kit_net net;
+
+    kit_net_get(&net);
+    return !s.on ? T(S_OFF) : !net.on || !net.joined ? T(NEED_WIFI) : !kit_utc() ? T(S_NO_TIME) : 0;
+}
+
+static void ask_phrase(int only_sign)
+{
+    char b[80];
+
+    s.only_sign = only_sign;
+    lv_snprintf(b, sizeof b, T(S_PHRASE), ls_view()->call);
+    ls_ask(b, on_phrase);
+}
+
 static void on_send(lv_event_t *e)
 {
     const struct ls_view *v = ls_view();
-    struct kit_net net;
 
     (void)e;
-    kit_net_get(&net);
     s.said[0] = 0;
     if (ls_job_busy())
         say(T(S_WAIT), 0);
     else if (!s.on)
         say(T(S_OFF), 0);
-    else if (v->state == LSV_NO_LOG)
+    else if (v->state == LSV_NO_LOG && !v->signed_files && !v->due)
         ;                               /* the page says so already */
-    else if (v->state != LSV_READY)
+    else if (v->state != LSV_READY && v->state != LSV_NO_LOG)
         say(T(S_NO_LOOK), 0);
     else if (!v->waiting && !v->due && !v->signed_files)
         say(v->later ? T(S_LATER) : T(NOTHING), 0);
-    else if (!net.on || !net.joined)
-        say(T(NEED_WIFI), 0);
-    else if (!kit_utc())
-        say(T(S_NO_TIME), 0);
+    else if (not_now())
+        say(not_now(), 0);
     else if (v->signed_files || !v->waiting) {
-        go_send();
+        go_send(ls_run_send);
         return;
     } else {
-        char b[80];
+        ask_phrase(0);
+        return;
+    }
+    ls_again();
+}
 
-        lv_snprintf(b, sizeof b, T(S_PHRASE), v->call);
-        ls_ask(b, on_phrase);
+/* SIGN TO CARD: no network and no switch, for nothing is sent */
+static void on_sign(lv_event_t *e)
+{
+    const struct ls_view *v = ls_view();
+
+    (void)e;
+    s.said[0] = 0;
+    if (ls_job_busy())
+        say(T(S_WAIT), 0);
+    else if (v->state == LSV_NO_LOG)
+        ;
+    else if (v->state != LSV_READY)
+        say(T(S_NO_LOOK), 0);
+    else if (!v->waiting)
+        say(T(NOTHING), 0);
+    else if (!kit_utc())
+        say(T(S_NO_TIME), 0);
+    else {
+        ask_phrase(1);
         return;
     }
     ls_again();
@@ -204,10 +241,16 @@ static void on_send(lv_event_t *e)
 
 static const char *end_text(const struct ls_end *r)
 {
-    static char b[LANG_LINE_MAX + 160];
+    static char b[2 * LANG_LINE_MAX + 160];
     const char *t;
 
     switch (r->why) {
+    case LSE_SIGNED:
+        lv_snprintf(b, sizeof b, T(E_SIGNED), r->signed_);
+        return b;
+    case LSE_GONE:
+        lv_snprintf(b, sizeof b, T(E_GONE), r->file);
+        return b;
     case LSE_DONE:
         lv_snprintf(b, sizeof b, T(E_DONE), r->taken);
         return b;
@@ -223,11 +266,33 @@ static const char *end_text(const struct ls_end *r)
     case LSE_NO_NET:      t = T(E_NO_NET); break;
     case LSE_NOT_CHECKED: t = T(E_NOT_CHECKED); break;
     case LSE_DAY:         t = T(E_DAY); break;
-    case LSE_GONE:        t = T(E_GONE); break;
+    case LSE_MARKED:      t = T(E_MARKED); break;
+    case LSE_ANEW:        t = T(E_ANEW); break;
+    case LSE_FULL:        t = T(E_FULL); break;
     case LSE_OFF:         t = T(S_OFF); break;
     default:              t = T(E_CARD); break;
     }
     return t;
+}
+
+/* and where the file is that was signed and did not go: it is as good
+ * uploaded from a PC */
+static void say_end(const struct ls_end *r)
+{
+    int n, files = ls_view()->signed_files;
+    char dir[40];
+
+    say(end_text(r), r->why == LSE_DONE || r->why == LSE_SIGNED || r->why == LSE_MARKED || r->why == LSE_ANEW);
+    if (!r->file[0] || r->why == LSE_GONE)
+        return;
+    sdp_path(SDP_LOGS, SDP_AT_WRITE, dir, sizeof dir);
+    n = (int)strlen(s.said);
+    lv_snprintf(s.said + n, sizeof s.said - (unsigned)n, " ");
+    n += n < (int)sizeof s.said - 1;
+    if (files > 1)
+        lv_snprintf(s.said + n, sizeof s.said - (unsigned)n, T(E_WHERE_N), files, dir, SDP_D_TQ8, r->file);
+    else
+        lv_snprintf(s.said + n, sizeof s.said - (unsigned)n, T(E_WHERE), dir, SDP_D_TQ8, r->file);
 }
 
 void ls_send_over(int dropped)
@@ -242,12 +307,12 @@ void ls_send_over(int dropped)
         ls_again();
         return;
     }
-    if (was == AT_SIGN && r->why == LSE_SIGNED) {
-        go_send();
+    if (was == AT_SIGN && r->why == LSE_SIGNED && !s.only_sign) {
+        go_send(ls_run_send);
         return;
     }
     if (was != AT_AGAIN || r->why != LSE_NONE)
-        say(end_text(r), r->why == LSE_DONE);
+        say_end(r);
     look();                             /* how it stands now */
     ls_go(SC_SEND);
 }
@@ -274,25 +339,15 @@ static void build_first(void)
     ls_return_key();
 }
 
-enum { SW_MASTER, SW_LOTW, SW_UNCHECKED };
+enum { SW_MASTER, SW_LOTW };
 
 static void on_switch(lv_event_t *e)
 {
-    int which = (int)(intptr_t)lv_event_get_user_data(e), was = s.asked_unchecked;
-
-    s.asked_unchecked = 0;
     s.said[0] = 0;
-    if (which == SW_MASTER) {
+    if ((int)(intptr_t)lv_event_get_user_data(e) == SW_MASTER)
         s.cfg.master = !s.cfg.master;
-    } else if (which == SW_LOTW) {
+    else
         s.cfg.on[LSVC_LOTW] = !s.cfg.on[LSVC_LOTW];
-    } else if (!s.cfg.lotw_unchecked && !was) {
-        s.asked_unchecked = 1;          /* what it means is said; a second touch */
-        ls_again();
-        return;
-    } else {
-        s.cfg.lotw_unchecked = !s.cfg.lotw_unchecked;
-    }
     cfg_save();
     ls_again();
 }
@@ -327,44 +382,50 @@ static void on_list(lv_event_t *e)
     ls_go(SC_SEND_LIST);
 }
 
+static void on_files(lv_event_t *e)
+{
+    (void)e;
+    if (s.at != AT_NOTHING)
+        return;
+    s.file_from = s.pick = s.asked_mark = 0;
+    ls_go(SC_SEND_FILES);
+}
+
 static void build_send(void)
 {
     const struct ls_view *v = ls_view();
-    char b[LANG_LINE_MAX + 64];
-    int y = ls_top() + 22;
+    char b[LANG_LINE_MAX + 96];
+    int y = ls_top() + 22, k = ls_top() + 2;
 
     ls_title(T(SEND_TITLE), 0);
     y = switch_row(y, SW_MASTER, T(MASTER), s.cfg.master, s.cfg.master ? "" : T(ST_MASTER_OFF));
     y = switch_row(y, SW_LOTW, "LoTW", s.cfg.on[LSVC_LOTW], T(ST_LOTW));
-    y = switch_row(y, SW_UNCHECKED, T(UNCHECKED), s.cfg.lotw_unchecked,
-                   s.asked_unchecked ? T(ST_SURE) : s.cfg.lotw_unchecked ? T(ST_UNCHECKED) : T(ST_CHECKED));
     y += 2;
     s.line = 0;
-    if (s.asked_unchecked) {
-        ls_para(4, y, LS_LEFT_W, &ui_font_semi_10, UI_AMBER, T(UNCHECKED_ASK));
+    if (s.at == AT_LOOK) {
+        s.line = ui_text(ls_root(), &ui_font_semi_12, UI_FG, T(P_LOG));
+        lv_obj_set_pos(s.line, 4, y);
+        y += 18;
+    } else if (v->state != LSV_READY) {
+        y = ls_para(4, y, LS_LEFT_W, &ui_font_semi_12, UI_AMBER, look_text(v->state));
     } else {
-        if (s.at == AT_LOOK) {
-            s.line = ui_text(ls_root(), &ui_font_semi_12, UI_FG, T(P_LOG));
-            lv_obj_set_pos(s.line, 4, y);
-            y += 18;
-        } else if (v->state != LSV_READY) {
-            y = ls_para(4, y, LS_LEFT_W, &ui_font_semi_12, UI_AMBER, look_text(v->state));
-        } else {
-            lv_snprintf(b, sizeof b, T(COUNTS), v->waiting, v->doubt, v->taken, v->refused, v->held);
-            y = ls_para(4, y, LS_LEFT_W, &ui_font_semi_12, UI_FG, b);
-            if (v->others) {
-                lv_snprintf(b, sizeof b, T(OTHERS), v->call, v->others);
-                y = ls_para(4, y, LS_LEFT_W, &ui_font_semi_10, UI_DIM, b);
-            }
+        lv_snprintf(b, sizeof b, T(COUNTS), v->waiting, v->signed_, v->doubt, v->taken, v->byhand, v->refused, v->held);
+        y = ls_para(4, y, LS_LEFT_W, &ui_font_semi_12, UI_FG, b);
+        if (v->others) {
+            lv_snprintf(b, sizeof b, T(OTHERS), v->call, v->others);
+            y = ls_para(4, y, LS_LEFT_W, &ui_font_semi_10, UI_DIM, b);
         }
-        y = ls_why_line(y, LS_LEFT_W);
-        if (s.said[0])
-            ls_para(4, y, LS_LEFT_W, &ui_font_semi_12, s.said_well ? UI_FG : UI_AMBER, s.said);
-        else
-            ls_para(4, y, LS_LEFT_W, &ui_font_semi_10, UI_DIM, T(NOT_YET));
     }
-    ls_key(LS_KEY_X, ls_top() + 2, LS_KEY_W, LS_KEY_H, T(SEND_KEY), on_send, 0);
-    ls_key(LS_KEY_X, ls_top() + 2 + LS_KEY_H + LS_KEY_GAP, LS_KEY_W, LS_KEY_H, T(VIEW_KEY), on_list, 0);
+    y = ls_why_line(y, LS_LEFT_W);
+    if (s.said[0])
+        ls_para(4, y, LS_LEFT_W, &ui_font_semi_12, s.said_well ? UI_FG : UI_AMBER, s.said);
+    else
+        ls_para(4, y, LS_LEFT_W, &ui_font_semi_10, UI_DIM, T(NOT_YET));
+    ls_key(LS_KEY_X, k, LS_KEY_W, LS_KEY_H, T(SEND_KEY), on_send, 0);
+    ls_key(LS_KEY_X, k += LS_KEY_H + LS_KEY_GAP, LS_KEY_W, LS_KEY_H, T(VIEW_KEY), on_list, 0);
+    ls_key(LS_KEY_X, k += LS_KEY_H + LS_KEY_GAP, LS_KEY_W, LS_KEY_H, T(SIGN_KEY), on_sign, 0);
+    if (v->files && s.at == AT_NOTHING)
+        ls_key(LS_KEY_X, k += LS_KEY_H + LS_KEY_GAP, LS_KEY_W, LS_KEY_H, T(FILES_KEY), on_files, 0);
     ls_return_key();
 }
 
@@ -432,6 +493,112 @@ static void build_list(void)
     ls_return_key();
 }
 
+/* ---- FILES: those signed and not sent, and those with no answer ---- */
+
+#define FILE_LINES 6
+static void on_file(lv_event_t *e)
+{
+    s.pick = (int)(intptr_t)lv_event_get_user_data(e);
+    s.asked_mark = 0;
+    ls_again();
+}
+
+static void on_more_files(lv_event_t *e)
+{
+    (void)e;
+    s.file_from = s.file_from + FILE_LINES < ls_view()->files ? s.file_from + FILE_LINES : 0;
+    s.pick = s.file_from;
+    s.asked_mark = 0;
+    ls_again();
+}
+
+static void on_file_again(lv_event_t *e)
+{
+    const char *no = not_now();
+
+    (void)e;
+    if (s.pick >= ls_view()->files || ls_job_busy())
+        return;
+    s.said[0] = 0;
+    if (no) {
+        say(no, 0);
+        ls_go(SC_SEND);
+        return;
+    }
+    s.only_sign = 0;
+    ls_run_pick(ls_view()->file[s.pick].name);
+    go_send(ls_run_one);
+}
+
+static void on_file_put(void (*work)(void))
+{
+    s.asked_mark = 0;
+    s.said[0] = 0;
+    ls_run_pick(ls_view()->file[s.pick].name);
+    if (start(AT_MARK, work))
+        ls_again();
+    else
+        ls_go(SC_SEND);
+}
+
+static void on_file_anew(lv_event_t *e)
+{
+    (void)e;
+    if (s.pick < ls_view()->files && !ls_job_busy())
+        on_file_put(ls_run_anew);
+}
+
+static void on_mark(lv_event_t *e)
+{
+    (void)e;
+    if (s.pick >= ls_view()->files || ls_job_busy())
+        return;
+    if (!s.asked_mark) {
+        s.asked_mark = 1;
+        ls_again();
+        return;
+    }
+    on_file_put(ls_run_mark);
+}
+
+static void build_files(void)
+{
+    const struct ls_view *v = ls_view();
+    char b[LANG_LINE_MAX + 64], dir[40];
+    int y = ls_top() + 24, k = ls_top() + 2, i;
+
+    ls_title(T(FILES_TITLE), 0);
+    for (i = s.file_from; i < v->files && i < s.file_from + FILE_LINES; i++, y += 22) {
+        lv_obj_t *o = ls_key(2, y, LS_KEY_X - 8, 20, "", on_file, (void *)(intptr_t)i);
+
+        lv_obj_align(ui_text(o, &ui_font_semi_12, i == s.pick ? UI_AMBER : UI_FG, v->file[i].name), LV_ALIGN_LEFT_MID, 4, 0);
+        lv_snprintf(b, sizeof b, T(FILE_N), v->file[i].n);
+        lv_obj_align(ui_text(o, &ui_font_semi_10, UI_DIM, b), LV_ALIGN_LEFT_MID, 118, 0);
+        lv_obj_align(ui_text(o, &ui_font_semi_10, v->file[i].gone ? UI_AMBER : UI_DIM,
+                             v->file[i].gone ? T(FILE_GONE) : v->file[i].sent ? T(FILE_DOUBT) : T(FILE_SIGNED)),
+                     LV_ALIGN_LEFT_MID, 212, 0);
+    }
+    y += 4;
+    if (s.asked_mark && s.pick < v->files) {
+        lv_snprintf(b, sizeof b, T(MARK_ASK), v->file[s.pick].name, v->file[s.pick].n);
+        ls_para(4, y, LS_LEFT_W, &ui_font_semi_12, UI_AMBER, b);
+    } else {
+        sdp_path(SDP_LOGS, SDP_AT_WRITE, dir, sizeof dir);
+        lv_snprintf(b, sizeof b, T(FILES_HOW), dir, SDP_D_TQ8);
+        ls_para(4, y, LS_LEFT_W, &ui_font_semi_10, UI_DIM, b);
+    }
+    if (v->files) {
+        int gone = v->file[s.pick].gone;
+
+        ls_key(LS_KEY_X, k, LS_KEY_W, LS_KEY_H, gone ? T(KEY_ANEW) : T(KEY_AGAIN), gone ? on_file_anew : on_file_again, 0);
+        ls_key(LS_KEY_X, k += LS_KEY_H + LS_KEY_GAP, LS_KEY_W, LS_KEY_H, s.asked_mark ? T(KEY_MARK_SURE) : T(KEY_MARK),
+               on_mark, 0);
+    }
+    if (v->files > FILE_LINES)
+        ls_key(LS_KEY_X, k + LS_KEY_H + LS_KEY_GAP, LS_KEY_W, LS_KEY_H, T(KEY_MORE), on_more_files, 0);
+    ls_return_key();
+}
+
 static void on_stop(lv_event_t *e)
 {
     (void)e;
@@ -468,14 +635,14 @@ static void progress(void)
 
 static void build_sending(void)
 {
-    int y = ls_top() + 30;
+    int y = ls_top() + 30, sign = s.at == AT_SIGN && s.only_sign;
 
-    ls_title(T(SENDING), 0);
+    ls_title(sign ? T(SIGNING) : T(SENDING), 0);
     s.line = ui_text(ls_root(), &ui_font_semi_14, UI_FG, "");
     lv_obj_set_pos(s.line, 4, y);
     s.line_phase = -1;
     progress();
-    ls_para(4, y + 28, LS_LEFT_W, &ui_font_semi_10, UI_DIM, T(SENDING_HOW));
+    ls_para(4, y + 28, LS_LEFT_W, &ui_font_semi_10, UI_DIM, sign ? T(SIGNING_HOW) : T(SENDING_HOW));
     ls_key(LS_KEY_X, ls_top() + 2, LS_KEY_W, LS_KEY_H, T(KEY_STOP), on_stop, 0);
 }
 
@@ -485,6 +652,7 @@ void ls_send_build(int sc)
     switch (sc) {
     case SC_SEND_FIRST: build_first();   break;
     case SC_SEND_LIST:  build_list();    break;
+    case SC_SEND_FILES: build_files();   break;
     case SC_SENDING:    build_sending(); break;
     default:            build_send();    break;
     }
@@ -499,17 +667,26 @@ void ls_send_update(int sc)
 #if SIM
 void ls_send_demo(int kind)
 {
-    ls_run_demo(kind == 13);
+    ls_run_demo(kind == 13 || kind == 16);
     ls_cfg_default(&s.cfg);
     s.said[0] = 0;
     s.at = AT_NOTHING;
-    s.from = 0;
-    s.cfg.master = s.cfg.on[LSVC_LOTW] = kind == 11;
-    s.asked_unchecked = kind == 14;
+    s.from = s.file_from = 0;
+    s.pick = 2;
+    s.asked_mark = kind == 15;
+    s.only_sign = kind == 16;
+    s.cfg.master = s.cfg.on[LSVC_LOTW] = kind == 11 || kind == 17;
     if (kind == 11)
-        say(end_text(&(struct ls_end){ LSE_REFUSED, 0, "Certificate not known here" }), 0);
-    if (kind == 13)
+        say(end_text(&(struct ls_end){ .why = LSE_REFUSED, .words = "Certificate not known here" }), 0);
+    if (kind == 17) {
+        struct ls_end e = { .why = LSE_NOT_CHECKED };
+
+        memcpy(e.file, ls_view()->file[2].name, sizeof e.file);
+        say_end(&e);
+    }
+    if (kind == 13 || kind == 16)
         s.at = AT_SIGN;
-    ls_go(kind == 10 ? SC_SEND_FIRST : kind == 12 ? SC_SEND_LIST : kind == 13 ? SC_SENDING : SC_SEND);
+    ls_go(kind == 10 ? SC_SEND_FIRST : kind == 12 ? SC_SEND_LIST : kind == 13 || kind == 16 ? SC_SENDING :
+          kind == 14 || kind == 15 ? SC_SEND_FILES : SC_SEND);
 }
 #endif

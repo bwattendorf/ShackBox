@@ -190,7 +190,7 @@ LOGSEND_PAGE := apps/logsend/logsend_app.c apps/logsend/logsend_ui.c \
 # Its jobs are called through a pointer (ls_job_start), and so are the two
 # the sending's sums and link call back: each named, or the check passes a
 # job deeper than the stack.
-LOGSEND_JOBS  := job_look,job_fields,job_seal,ls_run_look,ls_run_sign,ls_run_send,ls_run_again,go_on,begin
+LOGSEND_JOBS  := job_look,job_fields,job_seal,ls_run_look,ls_run_sign,ls_run_send,ls_run_again,ls_run_one,ls_run_mark,ls_run_anew,go_on,begin
 LOGSEND_STACK := ls_task apps/logsend/logsend_job.h:LS_JOB_STACK 2048 --call $(LOGSEND_JOBS)
 
 # the net finder and calendar (apps/nets): the net list on the card, what is

@@ -22,7 +22,7 @@ static int up(const struct ls_post *p)
     int s;
 
     /* the Wi-Fi task may hold the last link's buffers for a turn yet */
-    while (tcp_stream_open(LS_HOST, 443, p->unchecked ? TCP_STREAM_TLS_UNCHECKED : TCP_STREAM_TLS, p->utc)) {
+    while (tcp_stream_open(LS_HOST, 443, TCP_STREAM_TLS, p->utc)) {
         if (*p->stop)
             return LSN_STOPPED;
         if (tcp_stream_state(0) == TCPS_NO_MEM || now() - t0 > 3000)
@@ -40,8 +40,8 @@ static int up(const struct ls_post *p)
         return LSN_NOT_CHECKED;
     if (s != TCPS_OPEN)
         return LSN_NO_NET;
-    /* the owner's word is asked here once more, not left to the module */
-    return tcp_stream_checked() || p->unchecked ? LSN_ANSWER : LSN_NOT_CHECKED;
+    /* asked here once more, not left to what was opened */
+    return tcp_stream_checked() ? LSN_ANSWER : LSN_NOT_CHECKED;
 }
 
 /* @n bytes on their way: 0, or -1 the link is gone or nothing moves */
@@ -110,7 +110,7 @@ int ls_net_post(const struct ls_post *p, uint8_t *reply, uint32_t cap, uint32_t 
         r = LSN_STOPPED;
         goto out;
     }
-    if (p->begin(p->ctx, tcp_stream_checked())) {
+    if (p->begin(p->ctx)) {
         r = LSN_NOT_BEGUN;
         goto out;
     }

@@ -75,8 +75,7 @@ struct ls_login {
 
 /* The host, port and TLS mode a service's request goes to. @secure is
  * TCP_STREAM_TLS for every one (each sends a secret or, for LoTW, a file);
- * the caller must have a CHECKED link (tcp_stream_checked) for all but the
- * LoTW-allowed-unchecked case, which this module does not decide. */
+ * the caller must have a CHECKED link (tcp_stream_checked). */
 struct ls_endpoint {
     const char *host;
     uint16_t    port;
@@ -106,7 +105,6 @@ int ls_http_reply(int svc, const uint8_t *reply, int len, char *msg, uint32_t ms
 struct ls_cfg {
     uint8_t master;                 /* the one master switch */
     uint8_t on[LSVC_N];             /* a switch per service */
-    uint8_t lotw_unchecked;         /* owner (E): LoTW may use the unchecked link */
     uint8_t allow_log_only[LSVC_N]; /* operator lets log-only paths go here (never LoTW) */
     uint8_t seen_first;             /* the first-time "what is sent" page was accepted */
 };

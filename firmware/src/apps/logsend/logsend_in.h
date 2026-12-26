@@ -26,6 +26,7 @@ enum {                                  /* the screens (B5.4) */
     SC_SEND_FIRST,                      /* what is sent, and to whom: before the first time */
     SC_SEND,                            /* the switches, how many wait, SEND */
     SC_SEND_LIST,                       /* the contacts held, and why */
+    SC_SEND_FILES,                      /* the signed files that wait: again, or marked as sent */
     SC_SENDING                          /* the worker signs, or sends */
 };
 

@@ -4,12 +4,14 @@
  * the remote task; the screens (logsend_sendui.c) start them and look at
  * ls_view() and ls_end().
  *
- * What makes that nothing goes twice: LOG.STA has "SENT", with the file's
- * name, before the first byte goes out, in one append of the card's; the
- * answer after. A contact with SENT and no answer is in doubt: it is never
- * put in a new file; the same file goes once more, an hour later at the
- * earliest, and then only when the operator says so. A file LoTW took is
- * never sent again.
+ * What makes that nothing is signed or goes twice: a signed file and its
+ * contacts are in LOG.STA ("SIGNED") as soon as it is on the card; "SENT"
+ * before the first byte goes out, in one append of the card's; the answer
+ * after. A contact in a signed file is never put in a new one; that file goes
+ * at the next SEND, whenever that is, or the operator uploads it on a PC and
+ * says so (BYHAND). One with SENT and no answer is in doubt: the same file
+ * goes once more, an hour later at the earliest, and then only when the
+ * operator says so. A file LoTW took is never sent again.
  *
  * The passphrase and the opened key are here only from the operator's ENT
  * to the last signature: both gone before anything is connected. */
@@ -20,6 +22,7 @@
 #include "cert_flow.h"
 #include "cert_logic.h"
 #include "logsend_queue.h"
+#include "logsend_rows.h"
 
 #define LS_PASS_MAX   129               /* as LOGSEND_PASS_MAX: 128 and its end */
 #define LS_KEY_MAX    2048              /* the PKCS#8 key of a certificate */
@@ -33,9 +36,13 @@ enum { LSV_NONE, LSV_READY, LSV_NO_LOG, LSV_NO_MEM, LSV_CARD, LSV_STOPPED };
 struct ls_view {
     int state;                          /* LSV_* */
     int waiting, doubt, taken, refused, held;       /* contacts */
+    int signed_, byhand;                /* in a file not sent yet; in one the operator uploaded */
     int due;                            /* files in doubt that may go again now */
     int later;                          /* ... and that may not yet, or wait for the operator */
     int signed_files;                   /* made, and not gone yet: no passphrase needed */
+    int files;                          /* those that may go or be marked, of the list below */
+    struct { char name[13]; uint8_t n, sent, gone; } file[LS_FILES];       /* sent: 1 in doubt, 0 never sent;
+                                         * gone: not on the card any more */
     int slot;                           /* the certificate of the first one waiting, -1 none */
     char call[17];
     int others;                         /* those waiting that are another certificate's */
@@ -58,11 +65,16 @@ enum {
     LSE_CARD,
     LSE_DAY,                            /* all of the day's file names used */
     LSE_OFF,                            /* a switch is OFF: nothing opened */
-    LSE_GONE                            /* the file in doubt is not on the card any more */
+    LSE_GONE,                           /* the file is not on the card any more */
+    LSE_MARKED,                         /* the file is down as uploaded by hand */
+    LSE_ANEW,                           /* a file that is gone: its contacts wait again */
+    LSE_FULL                            /* LS_FILES files are open: none signed */
 };
 struct ls_end {
     int why;                            /* LSE_* */
     int taken;                          /* contacts LoTW took, of this press */
+    int signed_, files;                 /* contacts signed by it, and in how many files */
+    char file[13];                      /* a signed file on the card that was not sent; LSE_GONE: the one not there; "" none */
     char words[72];                     /* the server's, plain ASCII */
 };
 const struct ls_end *ls_end(void);
@@ -72,15 +84,18 @@ enum { LSP_LOG, LSP_OPEN, LSP_SIGN, LSP_LINK, LSP_SEND, LSP_ANSWER };
 void ls_progress(int *phase, uint32_t *done, uint32_t *of);
 
 /* before a job: the time now (0 not known) and today good enough to say a
- * certificate is over (y 0 not); the master and LoTW's switch both ON;
- * the owner's allowance for a server not checked */
-void ls_run_with(uint32_t utc, struct cert_date today, int on, int unchecked);
+ * certificate is over (y 0 not); the master and LoTW's switch both ON */
+void ls_run_with(uint32_t utc, struct cert_date today, int on);
 /* ls_job_start()'s work: */
 void ls_run_look(void);                 /* the log and LOG.STA looked through: ls_view() */
 void ls_run_sign(void);                 /* the files for ls_view()->slot made, under ls_run_pass()'s */
-void ls_run_send(void);                 /* those in doubt that are due, then those made */
+void ls_run_send(void);                 /* those signed and not sent, and those in doubt that are due */
+void ls_run_one(void);                  /* the file ls_run_pick() named, now */
+void ls_run_mark(void);                 /* it was uploaded by hand: never sent, its contacts never signed again */
+void ls_run_anew(void);                 /* it is not on the card any more: its contacts wait again */
 void ls_run_again(void);                /* the operator's TRY AGAIN: refused and in doubt may go again */
 
+void ls_run_pick(const char *name);     /* the gui task, before ls_run_one, ls_run_mark: one of ls_view()->file[] */
 void ls_run_pass(const char *pass);     /* the gui task: the passphrase, for ls_run_sign */
 void ls_run_stop(void);                 /* any task: no more; the job ends by itself, soon */
 /* any task: the passphrase or the key is here */

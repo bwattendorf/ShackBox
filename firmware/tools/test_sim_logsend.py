@@ -71,8 +71,8 @@ TYPE_IT = touch(80, 175)                                    # after a wrong pass
 RIGHT = touch(430, 62)                                      # the key at the top right
 ROW1, ROW2 = touch(150, 78), touch(150, 98)                                       # the list's first
 RETURN = touch(430, 247)
-SEND, SEND_IT, VIEW = touch(430, 98, 600), touch(430, 62), touch(430, 98, 600)
-MASTER, LOTW, UNCHECKED = (touch(100, y) for y in (74, 97, 120))        # SEND's switches
+SEND, SEND_IT, VIEW, SIGN = touch(430, 98, 600), touch(430, 62), touch(430, 98, 600), touch(430, 133, 600)
+MASTER, LOTW = (touch(100, y) for y in (74, 97))             # SEND's switches
 
 
 def shot(name):
@@ -168,9 +168,14 @@ def all_of_it(out, ja):
 
     # SEND: what is sent and to whom, then every switch OFF until it is touched
     run("send", 3, SEND + shot("ls_send_first") + RIGHT + shot("ls_send_off") + SEND_IT + shot("ls_send_says_off") +
-        MASTER + LOTW + shot("ls_send_on") + UNCHECKED + shot("ls_send_unchecked_ask") + UNCHECKED +
-        shot("ls_send_unchecked") + UNCHECKED + SEND_IT + shot("ls_send_nothing") + VIEW + shot("ls_send_list") + RETURN +
-        RETURN + SEND + shot("ls_send_again"), out, ja)
+        MASTER + LOTW + shot("ls_send_on") + SEND_IT + shot("ls_send_nothing") + SIGN + shot("ls_sign_nothing") +
+        VIEW + shot("ls_send_list") + RETURN + RETURN + SEND + shot("ls_send_again"), out, ja)
+
+    # what the simulator's own made-up log has of it: the signed files that wait, and the words of each end
+    run("files", 3, "".join(f"logsend demo {k}\nwait 400\n" + shot(f"ls_{name}") for k, name in
+                            (("p", "send_refused"), ("u", "send_not_checked"), ("m", "send_files"), ("n", "send_mark"),
+                             ("o", "signing"), ("x", "sending"), ("v", "send_held"))) +
+        "logsend demo m\nwait 400\n" + touch(150, 102) + shot("ls_send_files_gone"), out, ja)
 
     # the whole LOAD, to DONE, and the .p12 off the card
     got = run("load", 1,

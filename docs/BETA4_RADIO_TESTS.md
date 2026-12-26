@@ -460,7 +460,7 @@ its lowest and the dummy load on:
 A made-up certificate on the card: `q0xyz_keyspass.p12` from
 `tools/shackbox-tq8/testdata`, its password `QTH FN42 4 LOWLANDS`. Transmit
 OFF. **Sending stays OFF in 1 to 12**, and the made-up certificate is never
-sent to LoTW: 13 to 15 stop before a byte goes.
+sent to LoTW: 13 to 17 stop before a byte goes.
 
 Loading:
 
@@ -492,24 +492,37 @@ Loading:
 11. `get` of the `.P12`, and of `C0.SEA`, `C0.DER` and `C0.CRT` in
     `\SHACKBOX\CONFIG\TQ8`, over USB: refused.
 12. After every piece of the app's sums the log has a line "worked ... ms,
-    ... bytes of the stack left": note the least of 1, 14 and 15 (2048
+    ... bytes of the stack left": note the least of 1, 14 and 17 (2048
     bytes wanted; the build's check says at least 2520).
 
 Sending (a card with a made-up log of Q calls, one of them by a repeater and
 one with a typed time):
 
-13. The first SEND shows what is sent and to whom; every switch is OFF, and
+13. The first SEND shows what is sent and to whom; both switches are OFF, and
     SEND with them OFF says so. SET > reset the settings: OFF again with the
     same card.
-14. Sending and LoTW ON, Wi-Fi joined, "Server not checked" OFF: SEND asks for
-    the passphrase, signs (note the seconds for 100 contacts, and that the
-    clock goes on) and then says that the server could not be checked. The
-    file is in `\SHACKBOX\LOGS\TQ8` and nothing was sent. If the module can
-    check the server (its root certificates are there), do **not** do this
-    with Wi-Fi joined to the internet: use a network without it, and expect
-    "LoTW could not be reached".
-15. STOP while it signs, POWER while it signs, the card pulled while it signs:
+14. Wi-Fi OFF and both switches OFF: SIGN TO CARD asks for the passphrase,
+    signs (note the seconds for 100 contacts, and that the clock goes on),
+    and names the file. It is in `\SHACKBOX\LOGS\TQ8`; the counts say "Signed,
+    not sent". The power off and on: still so, and SIGN TO CARD says that
+    nothing waits.
+15. Sending and LoTW ON, Wi-Fi joined: SEND asks for no passphrase, says that
+    the server could not be checked, and where the file is. Nothing was sent.
+    If the module can check the server (its root certificate is there), do
+    **not** do this with Wi-Fi joined to the internet: use a network without
+    it, and expect "LoTW could not be reached". Note which of the two it is
+    with Wi-Fi on the internet only in 18.
+16. FILES: MARK AS SENT asks first; the return key instead leaves it as it
+    was; YES, SENT counts the contacts as "Sent by you", and nothing waits.
+    Sign another, delete its file on a computer: FILES says that it is not on
+    the card, and SIGN ANEW makes the contacts wait again.
+17. STOP while it signs, POWER while it signs, the card pulled while it signs:
     each ends it; the counts are right the next time and nothing waits twice.
     HELD names the repeater's and the typed time's contact with the reason.
-16. The owner alone, with the owner's own certificate, two or three real
-    contacts and "Server not checked" as he decides: the one real upload.
+    While the passphrase is typed and while it signs, `md` over USB is refused;
+    after it, it reads again.
+18. The owner alone, with the owner's own certificate and two or three real
+    contacts: SIGN TO CARD, and the file uploaded on the LoTW web site from a
+    PC; LoTW's own page says if it took it. Then MARK AS SENT. SEND over Wi-Fi
+    only if the radio can check the server.
+

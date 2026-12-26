@@ -2,8 +2,9 @@
  * logsend_net.c) with the library's PC build on a real FAT card image, to a
  * server that is not there (logsend_card.h): what is held and why; the
  * signed file; LOG.STA before and after; no answer, a no, a broken line, a
- * server not checked, STOP, a wrong passphrase; a power cut at every write;
- * and that nothing goes twice. Made-up certificates and calls. */
+ * server not checked, STOP, a wrong passphrase; the signed file that waits,
+ * is sent later or marked as uploaded by hand; a power cut at every write;
+ * and that nothing goes or is signed twice. Made-up certificates and calls. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
@@ -74,12 +75,12 @@ static int times(const char *s)
 
 static void look_(void)
 {
-    ls_run_with(clock_now, today, 1, 0);
+    ls_run_with(clock_now, today, 1);
     ls_run_look();
 }
 static int sign_(const char *phrase)
 {
-    ls_run_with(clock_now, today, 1, 0);
+    ls_run_with(clock_now, today, 1);
     ls_run_pass(phrase);
     CHECK(ls_run_secret());
     ls_run_sign();
@@ -87,17 +88,25 @@ static int sign_(const char *phrase)
     return ls_end()->why;
 }
 static int off;                         /* a switch is OFF */
-static int send_(int unchecked)
+static int send_(void)
 {
-    ls_run_with(clock_now, today, !off, unchecked);
+    ls_run_with(clock_now, today, !off);
     ls_run_send();
+    CHECK(!srv.open);
+    return ls_end()->why;
+}
+static int file_(void (*work)(void), const char *name)
+{
+    ls_run_with(clock_now, today, !off);
+    ls_run_pick(name);
+    work();
     CHECK(!srv.open);
     return ls_end()->why;
 }
 /* the app begun anew: what was in RAM only is gone */
 static void app_again(void)
 {
-    rows = outs = 0;
+    rows = 0;
     memset(&state, 0, sizeof state);
     look_();
 }
@@ -263,7 +272,7 @@ static void held(void)
 
     /* the file: each with its own place, the satellite's two bands */
     CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
-    CHECK_EQ(send_(0), LSE_DONE);
+    CHECK_EQ(send_(), LSE_DONE);
     check_post("T261226A.TQ8");
     CHECK(strstr(plain, "<Rec_Type:8>tSTATION") != 0);
     CHECK(strstr(plain, "<GRIDSQUARE:6>FN42ab") != 0);
@@ -279,7 +288,7 @@ static void held(void)
     CHECK(!strstr(plain, "Q4RPT") && !strstr(plain, "Q2TIME") && !strstr(plain, "Q8SAT"));
 
     /* a certificate past its end, one with no Cn.DER: held, and said */
-    ls_run_with(clock_now, (struct cert_date){ 2060, 1, 1 }, 1, 0);
+    ls_run_with(clock_now, (struct cert_date){ 2060, 1, 1 }, 1);
     ONE(20, "Q1LATE", (void)0);
     book_put("LOG.ADI", adi, adi_n);
     ls_run_look();
@@ -304,17 +313,24 @@ static void good(const char *type, int kb)
     CHECK_EQ(ls_view()->waiting, 5);
     CHECK_EQ(sign_("not the passphrase"), LSE_PASS);
     CHECK_EQ(ls_view()->signed_files, 0);
+    CHECK_EQ(book_text("LOG.STA"), -1);
     CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
     CHECK_EQ(ls_view()->signed_files, 1);
-    CHECK_EQ(book_text("LOG.STA"), -1);
+    CHECK_EQ(ls_end()->signed_, 5);
+    CHECK_STR(ls_end()->file, "T261226A.TQ8");
+    CHECK(book_text("LOG.STA") > 0);
+    CHECK_EQ(times("|LOTW|SIGNED|"), 5);
+    CHECK_EQ(times("B|T261226A.TQ8|SIGNED|20261226|180000|0|*"), 1);
+    CHECK(!has("SENT") && !has("S|"));  /* the rest of the radio has them as not sent */
     CHECK_EQ(srv.opened, 0);
     off = 1;                            /* a switch OFF: not even a connection */
-    CHECK_EQ(send_(0), LSE_OFF);
-    CHECK_EQ(send_(1), LSE_OFF);
+    CHECK_EQ(send_(), LSE_OFF);
+    CHECK_EQ(file_(ls_run_one, "T261226A.TQ8"), LSE_OFF);
     CHECK_EQ(srv.opened, 0);
-    CHECK_EQ(book_text("LOG.STA"), -1);
+    book_text("LOG.STA");
+    CHECK(!has("SENT"));
     off = 0;
-    CHECK_EQ(send_(0), LSE_DONE);
+    CHECK_EQ(send_(), LSE_DONE);
     CHECK_EQ(srv.opened, 1);
     CHECK_EQ(srv.secure, TCP_STREAM_TLS);
     CHECK_EQ(ls_end()->taken, 5);
@@ -324,13 +340,13 @@ static void good(const char *type, int kb)
     CHECK_EQ(times("|LOTW|SENT|20261226*"), 5);
     CHECK_EQ(times("|LOTW|DONE|20261226*"), 5);
     CHECK_EQ(times("B|T261226A.TQ8|SENT|"), 1);
-    CHECK(has("B|T261226A.TQ8|ACCEPTED|20261226|180000|1|0|File queued for processing*"));
+    CHECK(has("B|T261226A.TQ8|ACCEPTED|20261226|180000|1|File queued for processing*"));
     look_();
     CHECK_EQ(ls_view()->taken, 5);
     CHECK_EQ(ls_view()->waiting, 0);
     CHECK_EQ(ls_view()->due + ls_view()->later, 0);
     app_again();
-    CHECK_EQ(send_(0), LSE_DONE);       /* nothing to send: nothing opened */
+    CHECK_EQ(send_(), LSE_DONE);       /* nothing to send: nothing opened */
     CHECK_EQ(srv.opened, 1);
 
     /* an edit LoTW would not see: not again; one it would: once more */
@@ -352,7 +368,7 @@ static void good(const char *type, int kb)
     CHECK_EQ(ls_view()->waiting, 1);
     CHECK_EQ(ls_view()->taken, 3);
     CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
-    CHECK_EQ(send_(0), LSE_DONE);
+    CHECK_EQ(send_(), LSE_DONE);
     check_post("T261226B.TQ8");
     CHECK(strstr(plain, "Q2AAX") != 0);
     CHECK(card_fsck());
@@ -382,31 +398,43 @@ static void to_sign(int n)
 
 static void wrong(void)
 {
-    /* a server not checked: nothing sent, nothing written; the owner's
-     * allowance lets it go, and LOG.STA says so */
+    /* a server not checked: nothing sent, the file and its contacts stay as
+     * signed, with its name for the page; later, when it can be checked, the
+     * same file goes */
     to_sign(3);
     srv.checked = 0;
-    CHECK_EQ(send_(0), LSE_NOT_CHECKED);
-    CHECK_EQ(srv.sent, 0);
-    CHECK_EQ(book_text("LOG.STA"), -1);
-    CHECK_EQ(ls_view()->signed_files, 1);
-    CHECK_EQ(send_(1), LSE_DONE);       /* the same file, no passphrase again */
-    CHECK_EQ(srv.secure, TCP_STREAM_TLS_UNCHECKED);
-    book_text("LOG.STA");
-    CHECK(has("B|T261226A.TQ8|SENT|20261226|180000|1|1|*"));
+    for (int i = 0; i < 3; i++) {
+        CHECK_EQ(i == 2 ? file_(ls_run_one, "T261226A.TQ8") : send_(), LSE_NOT_CHECKED);
+        CHECK_EQ(srv.secure, TCP_STREAM_TLS);
+        CHECK_EQ(srv.sent, 0);
+        CHECK_STR(ls_end()->file, "T261226A.TQ8");
+        book_text("LOG.STA");
+        CHECK(!has("SENT"));
+        CHECK_EQ(ls_view()->signed_files, 1);
+        app_again();
+        CHECK_EQ(ls_view()->signed_, 3);
+        CHECK_EQ(ls_view()->waiting + ls_view()->doubt + ls_view()->taken, 0);
+    }
+    server(YES);
+    CHECK_EQ(send_(), LSE_DONE);        /* the same file, no passphrase again */
+    check_post("T261226A.TQ8");
+    app_again();
+    CHECK_EQ(ls_view()->taken, 3);
 
     /* no network, no such name */
     to_sign(3);
     srv.goes = TCPS_NO_NET;
-    CHECK_EQ(send_(0), LSE_NO_NET);
+    CHECK_EQ(send_(), LSE_NO_NET);
     srv.goes = TCPS_OPENING;            /* it hangs */
-    CHECK_EQ(send_(0), LSE_NO_NET);
-    CHECK_EQ(book_text("LOG.STA"), -1);
+    CHECK_EQ(send_(), LSE_NO_NET);
+    CHECK_STR(ls_end()->file, "T261226A.TQ8");
+    book_text("LOG.STA");
+    CHECK(!has("SENT"));
     CHECK_EQ(ls_view()->signed_files, 1);
 
     /* a no: its words, and nothing more without the operator */
     server(NO);
-    CHECK_EQ(send_(0), LSE_REFUSED);
+    CHECK_EQ(send_(), LSE_REFUSED);
     CHECK_STR(ls_end()->words, "Certificate not known here");
     CHECK_EQ(ls_view()->signed_files, 0);
     app_again();
@@ -426,7 +454,7 @@ static void wrong(void)
     for (int i = 0; i < 3; i++) {
         to_sign(3);
         server(none[i]);
-        CHECK_EQ(send_(0), LSE_DOUBT);
+        CHECK_EQ(send_(), LSE_DOUBT);
         if (i == 1)
             CHECK_STR(ls_end()->words, "HTTP/1.1 503 Busy");
         app_again();
@@ -434,24 +462,24 @@ static void wrong(void)
         CHECK_EQ(ls_view()->waiting, 0);
         CHECK_EQ(ls_view()->due, 0);
         CHECK_EQ(ls_view()->later, 1);
-        CHECK_EQ(send_(0), LSE_DONE);
+        CHECK_EQ(send_(), LSE_DONE);
         CHECK_EQ(srv.opened, 1);
         clock_now += 3601;
         app_again();
         CHECK_EQ(ls_view()->due, 1);
-        CHECK_EQ(send_(0), LSE_DOUBT);
+        CHECK_EQ(send_(), LSE_DOUBT);
         check_post("T261226A.TQ8");     /* the same bytes */
         clock_now += 100000;
         app_again();
         CHECK_EQ(ls_view()->due, 0);
-        CHECK_EQ(send_(0), LSE_DONE);
+        CHECK_EQ(send_(), LSE_DONE);
         CHECK_EQ(srv.opened, 2);
         ls_run_again();
         CHECK_EQ(ls_end()->why, LSE_NONE);
         app_again();
         CHECK_EQ(ls_view()->due, 1);
         server(YES);
-        CHECK_EQ(send_(0), LSE_DONE);
+        CHECK_EQ(send_(), LSE_DONE);
         CHECK_EQ(ls_end()->taken, 3);
         app_again();
         CHECK_EQ(ls_view()->taken, 3);
@@ -461,23 +489,25 @@ static void wrong(void)
     /* the line breaks in the middle; STOP in the middle: in doubt too */
     to_sign(3);
     srv.take = 1500;
-    CHECK_EQ(send_(0), LSE_DOUBT);
+    CHECK_EQ(send_(), LSE_DOUBT);
     to_sign(3);
     srv.stop_after = 1500;
-    CHECK_EQ(send_(0), LSE_DOUBT);
+    CHECK_EQ(send_(), LSE_DOUBT);
     CHECK(srv.sent < 2300);
     /* STOP before: nothing */
     to_sign(3);
-    ls_run_with(clock_now, today, 1, 0);
+    ls_run_with(clock_now, today, 1);
     ls_run_stop();
     ls_run_send();
     CHECK_EQ(ls_end()->why, LSE_STOPPED);
     CHECK_EQ(srv.opened, 0);
+    app_again();
+    CHECK_EQ(ls_view()->signed_, 3);
 
     /* the file in doubt deleted on a computer: said, and TRY AGAIN signs anew */
     to_sign(3);
     server(0);
-    CHECK_EQ(send_(0), LSE_DOUBT);
+    CHECK_EQ(send_(), LSE_DOUBT);
     {
         uint32_t dir;
 
@@ -486,7 +516,7 @@ static void wrong(void)
     }
     clock_now += 3601;
     app_again();
-    CHECK_EQ(send_(0), LSE_GONE);
+    CHECK_EQ(send_(), LSE_GONE);
     CHECK_EQ(srv.opened, 1);
     look_();
     ls_run_again();
@@ -495,12 +525,12 @@ static void wrong(void)
     CHECK_EQ(ls_view()->doubt, 0);
     server(YES);
     CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
-    CHECK_STR(m.out[0].name, "T261226B.TQ8");   /* never a name used before */
+    CHECK_STR(ls_end()->file, "T261226B.TQ8");  /* never a name used before */
 
     /* the card out before the answer is written: in doubt, not new */
     to_sign(3);
     gone_out = 1;
-    CHECK_EQ(send_(0), LSE_CARD);
+    CHECK_EQ(send_(), LSE_CARD);
     CHECK_EQ(srv.opened, 0);
     look_();
     CHECK_EQ(ls_view()->state, LSV_CARD);
@@ -516,7 +546,7 @@ static void many(void)
     CHECK_EQ(ls_view()->waiting, 235);
     CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
     CHECK_EQ(ls_view()->signed_files, 3);
-    CHECK_EQ(send_(0), LSE_DONE);
+    CHECK_EQ(send_(), LSE_DONE);
     CHECK_EQ(ls_end()->taken, 235);
     CHECK_EQ(srv.opened, 3);
     app_again();
@@ -528,21 +558,22 @@ static void many(void)
     fresh("-F 16", 16384, 235);
     CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
     srv.dead_at = 2;
-    CHECK_EQ(send_(0), LSE_DOUBT);
+    CHECK_EQ(send_(), LSE_DOUBT);
     CHECK_EQ(ls_end()->taken, 100);
     CHECK_EQ(srv.opened, 2);
     look_();
     CHECK_EQ(ls_view()->taken, 100);
     CHECK_EQ(ls_view()->doubt, 100);
-    CHECK_EQ(ls_view()->waiting, 35);
+    CHECK_EQ(ls_view()->signed_, 35);
+    CHECK_EQ(ls_view()->waiting, 0);
     CHECK_EQ(ls_view()->signed_files, 1);
-    CHECK_EQ(send_(0), LSE_DONE);
+    CHECK_EQ(send_(), LSE_DONE);
     CHECK_EQ(srv.opened, 3);
     CHECK_EQ(ls_end()->taken, 35);
     clock_now += 3601;
     app_again();
     CHECK_EQ(ls_view()->waiting, 0);
-    CHECK_EQ(send_(0), LSE_DONE);
+    CHECK_EQ(send_(), LSE_DONE);
     CHECK_EQ(srv.opened, 4);
     CHECK_EQ(ls_end()->taken, 100);
     app_again();
@@ -552,19 +583,25 @@ static void many(void)
      * next contact; no file kept to go, no key left */
     for (int at_ = 1; at_ <= 2; at_++) {
         fresh("-F 16", 16384, 235);
-        ls_run_with(clock_now, today, 1, 0);
+        ls_run_with(clock_now, today, 1);
         ls_run_pass(PHRASE);
         stop_at = at_;
         ls_run_sign();
         CHECK_EQ(ls_end()->why, LSE_STOPPED);
         CHECK(!ls_run_secret());
-        CHECK_EQ(ls_view()->signed_files, 0);
-        CHECK_EQ(send_(0), LSE_DONE);
+        /* the file that was on the card already is a signed one; no more */
+        CHECK_EQ(ls_view()->signed_files, at_ - 1);
         CHECK_EQ(srv.opened, 0);
-        CHECK_EQ(book_text("LOG.STA"), -1);
+        CHECK_EQ(book_text("LOG.STA") > 0, at_ == 2);
+        CHECK(!has("SENT"));
+        app_again();
+        CHECK_EQ(ls_view()->signed_, at_ == 2 ? 100 : 0);
+        CHECK_EQ(ls_view()->waiting, at_ == 2 ? 135 : 235);
+        CHECK_EQ(send_(), LSE_DONE);
+        CHECK_EQ(srv.opened, at_ - 1);
     }
     /* and while the log is looked through */
-    ls_run_with(clock_now, today, 1, 0);
+    ls_run_with(clock_now, today, 1);
     stop_at = 3;
     ls_run_look();
     CHECK_EQ(ls_view()->state, LSV_STOPPED);
@@ -576,13 +613,13 @@ static void many(void)
 /* every contact as LOG.STA has it, against what the server saw */
 static void cuts(const char *type, int kb)
 {
-    int total, seen[3] = { 0, 0, 0 };
+    int total, seen[4] = { 0, 0, 0, 0 };
 
     fresh(type, kb, 2);
     memcpy(kept, image, (size_t)image_size);
     writes = 0;
     CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
-    CHECK_EQ(send_(0), LSE_DONE);
+    CHECK_EQ(send_(), LSE_DONE);
     total = writes;
     CHECK(total > 10);
     for (int c = 0; c < total; c++) {
@@ -595,16 +632,16 @@ static void cuts(const char *type, int kb)
         writes = 0;
         cut_at = c;
         if (sign_(PHRASE) == LSE_SIGNED)
-            send_(0);
+            send_();
         sent = srv.sent != 0;
         card_on();                      /* the radio on again */
         clock_now += 3601;
         app_again();
         CHECK_EQ(ls_view()->state, LSV_READY);
-        CHECK_EQ(ls_view()->waiting + ls_view()->doubt + ls_view()->taken, 2);
+        CHECK_EQ(ls_view()->waiting + ls_view()->signed_ + ls_view()->doubt + ls_view()->taken, 2);
         if (sent) {
             /* something went out: it is known, never taken for new */
-            CHECK_EQ(ls_view()->waiting, 0);
+            CHECK_EQ(ls_view()->waiting + ls_view()->signed_, 0);
             seen[ls_view()->taken == 2 ? 2 : 1]++;
             if (ls_view()->doubt) {
                 static uint8_t first[8000];
@@ -613,7 +650,7 @@ static void cuts(const char *type, int kb)
                 CHECK(n < (int)sizeof first);
                 memcpy(first, srv.got, (size_t)n);
                 CHECK_EQ(ls_view()->doubt, 2);
-                CHECK_EQ(send_(0), LSE_DONE);   /* the same file, not a second one */
+                CHECK_EQ(send_(), LSE_DONE);   /* the same file, not a second one */
                 CHECK_EQ(srv.opened, 2);
                 CHECK_EQ(srv.sent, n);
             }
@@ -622,18 +659,228 @@ static void cuts(const char *type, int kb)
             seen[0]++;
             if (ls_view()->waiting) {
                 CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
-                CHECK_EQ(send_(0), LSE_DONE);
-            } else {                    /* SENT written, and no byte gone: that file goes */
-                CHECK_EQ(send_(0), LSE_DONE);
+                CHECK_EQ(send_(), LSE_DONE);
+            } else {                    /* signed, or SENT written and no byte gone: that file goes, unasked for a passphrase */
+                seen[3] += ls_view()->signed_ == 2;
+                CHECK_EQ(send_(), LSE_DONE);
             }
         }
         app_again();
         CHECK_EQ(ls_view()->taken, 2);
-        CHECK_EQ(send_(0), LSE_DONE);
+        CHECK_EQ(send_(), LSE_DONE);
         CHECK(srv.opened <= 2);
         clock_now = NOW;
     }
-    CHECK(seen[0] && seen[1]);
+    CHECK(seen[0] && seen[1] && seen[3]);
+}
+
+/* ---- the signed file on the card: sent later, uploaded by hand, gone ---- */
+
+static void drop(const char *name)
+{
+    uint32_t dir;
+
+    CHECK_EQ(tq8_dir(0, &dir), 0);
+    CHECK_EQ(fat_done(fat_delete(dir, name)), 0);
+}
+
+static int on_the_card(const char *name)
+{
+    uint32_t dir, cl, size;
+
+    return !tq8_dir(0, &dir) && !fat_find_in(dir, name, 0, &cl, &size);
+}
+
+static void by_hand(void)
+{
+    struct sbx_logj_entry e;
+
+    /* signed, the power off, on again: they do not wait, and are not signed
+     * again; a new contact gets a file of its own */
+    to_sign(3);
+    CHECK_EQ(sign_(PHRASE), LSE_KEY);           /* again, the log not looked at since: no second file */
+    CHECK(!on_the_card("T261226B.TQ8"));
+    app_again();
+    CHECK_EQ(ls_view()->signed_, 3);
+    CHECK_EQ(ls_view()->waiting, 0);
+    CHECK_EQ(ls_view()->files, 1);
+    CHECK_STR(ls_view()->file[0].name, "T261226A.TQ8");
+    CHECK_EQ(ls_view()->file[0].n, 3);
+    CHECK(!ls_view()->file[0].sent && !ls_view()->file[0].gone);
+    CHECK_EQ(sign_(PHRASE), LSE_KEY);           /* nothing waits: no file */
+    CHECK(!on_the_card("T261226B.TQ8"));
+    ls_run_again();                             /* TRY AGAIN of the refused does not touch it */
+    app_again();
+    CHECK_EQ(ls_view()->signed_, 3);
+    ONE(4, "Q4NEW", (void)0);
+    e = contact(1, 2, "Q1XXX");                 /* and one of them edited meanwhile: not yet */
+    logged(&e);
+    book_put("LOG.ADI", adi, adi_n);
+    look_();
+    CHECK_EQ(ls_view()->signed_, 3);
+    CHECK_EQ(ls_view()->waiting, 1);
+    CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+    CHECK_STR(ls_end()->file, "T261226B.TQ8");
+    CHECK_EQ(ls_end()->signed_, 1);
+
+    /* the first uploaded by hand: SENT for the rest of the radio, never sent
+     * or signed again, and counted once; the second goes by itself */
+    srv.opened = 0;
+    CHECK_EQ(file_(ls_run_mark, "T261226A.TQ8"), LSE_MARKED);
+    CHECK_EQ(srv.opened, 0);
+    CHECK_EQ(file_(ls_run_mark, "T261226A.TQ8"), LSE_CARD);     /* it is settled */
+    CHECK_EQ(file_(ls_run_one, "T261226A.TQ8"), LSE_CARD);
+    CHECK_EQ(file_(ls_run_mark, "T261226Z.TQ8"), LSE_CARD);     /* and that is none */
+    CHECK_EQ(srv.opened, 0);
+    app_again();
+    CHECK_EQ(ls_view()->byhand, 2);
+    CHECK_EQ(ls_view()->waiting, 1);            /* the edit: LoTW does not have it like that */
+    CHECK_EQ(ls_view()->signed_, 1);
+    CHECK_EQ(ls_view()->files, 1);
+    CHECK_EQ(ls_view()->doubt + ls_view()->taken + ls_view()->due + ls_view()->later, 0);
+    clock_now += 400000;
+    CHECK_EQ(send_(), LSE_DONE);
+    CHECK_EQ(srv.opened, 1);
+    check_post("T261226B.TQ8");
+    CHECK(strstr(plain, "Q4NEW") && !strstr(plain, "Q2AAC"));
+    book_text("LOG.STA");
+    CHECK_EQ(times("|LOTW|BYHAND|"), 3);
+    CHECK_EQ(times("B|T261226A.TQ8|BYHAND|20261226|180000|0|*"), 1);
+    app_again();
+    CHECK_EQ(ls_view()->byhand, 2);
+    CHECK_EQ(ls_view()->taken, 1);
+    CHECK_EQ(ls_view()->waiting, 1);
+    CHECK(card_fsck());
+
+    /* one in doubt may be marked too; or go now, as the operator says */
+    for (int i = 0; i < 2; i++) {
+        to_sign(3);
+        server(0);
+        CHECK_EQ(send_(), LSE_DOUBT);
+        CHECK_STR(ls_end()->file, "");          /* it went: nothing to upload by hand is said */
+        app_again();
+        CHECK_EQ(ls_view()->files, 1);
+        CHECK(ls_view()->file[0].sent);
+        CHECK_EQ(ls_view()->file[0].n, 3);
+        server(YES);
+        CHECK_EQ(file_(i ? ls_run_one : ls_run_mark, "T261226A.TQ8"), i ? LSE_DONE : LSE_MARKED);
+        app_again();
+        CHECK_EQ(srv.opened, i);
+        CHECK_EQ(i ? ls_view()->taken : ls_view()->byhand, 3);
+        CHECK_EQ(ls_view()->files + ls_view()->waiting + ls_view()->doubt, 0);
+    }
+
+    /* moved to a PC: said, the others go all the same, and only the operator
+     * says which it was: uploaded, or to be signed again */
+    for (int i = 0; i < 2; i++) {
+        fresh("-F 16", 16384, 105);
+        CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+        CHECK_EQ(ls_end()->files, 2);
+        CHECK_EQ(file_(ls_run_anew, "T261226A.TQ8"), LSE_CARD);         /* it is there: never */
+        drop("T261226A.TQ8");
+        app_again();
+        CHECK(ls_view()->file[0].gone && !ls_view()->file[1].gone);
+        CHECK_EQ(send_(), LSE_GONE);
+        CHECK_STR(ls_end()->file, "T261226A.TQ8");
+        CHECK_EQ(ls_end()->taken, 5);
+        ls_run_again();
+        app_again();
+        CHECK_EQ(ls_view()->signed_, 100);
+        CHECK_EQ(ls_view()->waiting, 0);
+        CHECK_EQ(file_(i ? ls_run_anew : ls_run_mark, "T261226A.TQ8"), i ? LSE_ANEW : LSE_MARKED);
+        app_again();
+        CHECK_EQ(ls_view()->waiting, i ? 100 : 0);
+        CHECK_EQ(ls_view()->byhand, i ? 0 : 100);
+        CHECK_EQ(ls_view()->files, 0);
+        if (i) {
+            CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+            CHECK_STR(ls_end()->file, "T261226C.TQ8");
+        }
+    }
+
+    /* no clock: it is marked all the same */
+    to_sign(1);
+    clock_now = 0;
+    CHECK_EQ(file_(ls_run_mark, "T261226A.TQ8"), LSE_MARKED);
+    app_again();
+    CHECK_EQ(ls_view()->byhand, 1);
+    clock_now = NOW;
+
+    /* as many files as are kept in mind, and no more: none forgotten */
+    fresh("-F 16", 16384, 1);
+    for (int i = 0; i < LS_FILES; i++) {
+        if (i) {
+            ONE((uint32_t)i + 1, "Q2MORE", (void)0);
+            book_put("LOG.ADI", adi, adi_n);
+        }
+        look_();
+        CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+    }
+    ONE(LS_FILES + 1, "Q3LAST", (void)0);
+    book_put("LOG.ADI", adi, adi_n);
+    app_again();
+    CHECK_EQ(ls_view()->files, LS_FILES);
+    CHECK_EQ(ls_view()->signed_, LS_FILES);
+    CHECK_EQ(sign_(PHRASE), LSE_FULL);
+    CHECK_EQ(file_(ls_run_mark, ls_view()->file[7].name), LSE_MARKED);
+    CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+    app_again();
+    CHECK_EQ(ls_view()->files, LS_FILES);
+    CHECK_EQ(ls_view()->signed_, LS_FILES);
+    CHECK_EQ(ls_view()->byhand, 1);
+    server(YES);
+    CHECK_EQ(send_(), LSE_DONE);
+    CHECK_EQ(ls_end()->taken, LS_FILES);
+}
+
+/* a cut at every write of signing to the card, and of the mark: the contacts
+ * wait or are signed; signed or marked; all of a file alike, never both */
+static void cuts_by_hand(const char *type, int kb)
+{
+    static uint8_t signed_card[64 << 20];
+    int total, seen[4] = { 0, 0, 0, 0 };
+
+    fresh(type, kb, 3);
+    CHECK((size_t)image_size <= sizeof signed_card);
+    for (int phase_ = 0; phase_ < 2; phase_++) {
+        memcpy(phase_ ? signed_card : kept, image, (size_t)image_size);
+        writes = 0;
+        CHECK_EQ(phase_ ? file_(ls_run_mark, "T261226A.TQ8") : sign_(PHRASE), phase_ ? LSE_MARKED : LSE_SIGNED);
+        total = writes;
+        CHECK(total >= 2);              /* the lines, and then the file's size */
+        for (int c = 0; c < total; c++) {
+            const struct ls_view *v = ls_view();
+
+            memcpy(image, phase_ ? signed_card : kept, (size_t)image_size);
+            card_on();
+            app_again();
+            writes = 0;
+            cut_at = c;
+            if (phase_)
+                file_(ls_run_mark, "T261226A.TQ8");
+            else
+                sign_(PHRASE);
+            card_on();
+            app_again();
+            CHECK_EQ(v->state, LSV_READY);
+            CHECK_EQ(v->waiting + v->signed_ + v->byhand, 3);
+            CHECK((v->waiting == 3) + (v->signed_ == 3) + (v->byhand == 3) == 1);
+            CHECK_EQ(v->files, v->signed_ == 3);
+            CHECK(!phase_ || !v->waiting);
+            seen[v->waiting ? 0 : v->signed_ ? 1 + phase_ : 3]++;
+            if (v->waiting) {
+                CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+                app_again();
+                CHECK_EQ(v->signed_, 3);
+            }
+        }
+        memcpy(image, kept, (size_t)image_size);
+        card_on();
+        app_again();
+        CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+    }
+    CHECK(seen[0] && seen[2]);
+    CHECK_EQ(srv.opened, 0);
 }
 
 /* ---- the secrets ---- */
@@ -667,7 +914,7 @@ static void secrets(void)
     CHECK(sbx_tq8_open_seal(sealed, (int)n, (const uint8_t *)PHRASE, sizeof PHRASE - 1, key_seen, sizeof key_seen) > 400);
     CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
     srv.on_byte = at_first_byte;
-    CHECK_EQ(send_(0), LSE_DONE);
+    CHECK_EQ(send_(), LSE_DONE);
     CHECK(wire_n > 20000);
     CHECK(!left_in(wire, wire_n, PHRASE, 12));
     CHECK(!left_in(wire, wire_n, key_seen + 220, 24));
@@ -689,6 +936,9 @@ int main(void)
     many();
     cuts("-F 16", 16384);
     cuts("-F 32 -s 1", 40960);
+    by_hand();
+    cuts_by_hand("-F 16", 16384);
+    cuts_by_hand("-F 32 -s 1", 40960);
     secrets();
     return check_done("test_logsend_run");
 }

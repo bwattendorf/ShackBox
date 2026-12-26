@@ -23,18 +23,10 @@ int logsend_decide(const struct ls_contact *c, int svc,
         r = LSH_SVC_OFF;
     } else if (svc == LSVC_CLUBLOG && s->key_missing) {
         r = LSH_NO_KEY;
-    } else if (svc == LSVC_LOTW) {
-        /* LoTW carries no secret, so the owner may allow the unchecked
-         * link (B2); otherwise it waits for a checked one like the rest. */
-        if (!s->checked_tls && !q->lotw_allow_unchecked)
-            r = LSH_NO_TLS;
-    } else {
-        /* Every other service sends a password or key: a checked TLS link
-         * and the login must both be there. */
-        if (!s->checked_tls)
-            r = LSH_NO_TLS;
-        else if (!s->have_login)
-            r = LSH_NO_LOGIN;
+    } else if (!s->checked_tls) {
+        r = LSH_NO_TLS;         /* LoTW too: it could be told "taken" by anyone */
+    } else if (svc != LSVC_LOTW && !s->have_login) {
+        r = LSH_NO_LOGIN;       /* the others send a password or a key */
     }
 
     /* Step 5: never-sent (per contact), only if the gate let it through. */
@@ -82,15 +74,17 @@ int logsend_decide(const struct ls_contact *c, int svc,
  *
  *   N|id|rev|QRZ|the service's words*HH            of the S line before it
  *   K|id|rev|LOTW|89ABCDEF*HH                      what was sent (ls_row's sum)
+ *   G|id|rev|LOTW|SIGNED|89ABCDEF*HH               in a signed file, not sent; or BYHAND
  *   Q|QRZ|STOP|20261226*HH                         a service stopped, or CLEAR
- *   B|T261226A.TQ8|SENT|20261226|180522|1|0|words*HH   a signed file */
+ *   B|T261226A.TQ8|SENT|20261226|180522|1|words*HH a signed file, times sent */
 
 static const char *const svc_names[LSVC_N] = { "LOTW", "QRZ", "EQSL", "CLUBLOG", "HAMQTH", "WAVELOG" };
 static const struct { int st; const char *name; } st_names[] = {
     { LSQ_WAITING, "WAITING" }, { LSQ_SENT, "SENT" },   { LSQ_DONE, "DONE" },
     { LSQ_REFUSED, "REFUSED" }, { LSQ_HELD, "HELD" },   { LSQ_CONFIRMED, "CONFIRMED" },
 };
-static const char *const file_names[] = { "SENT", "ACCEPTED", "REJECTED", "AGAIN" };
+static const char *const file_names[] = { "SENT", "ACCEPTED", "REJECTED", "AGAIN", "SIGNED", "BYHAND" };
+static const char *const own_names[] = { "SIGNED", "BYHAND" };        /* from LSQ_SIGNED on */
 
 static const char *state_name(int st)
 {
@@ -167,6 +161,17 @@ int logsend_sta_sum(uint8_t *buf, uint32_t cap, uint32_t *len, uint32_t id, uint
                            (unsigned long)sum));
 }
 
+int logsend_sta_own(uint8_t *buf, uint32_t cap, uint32_t *len, uint32_t id, uint16_t rev, int state, uint32_t sum)
+{
+    char line[LS_STA_LINE];
+
+    if (state != LSQ_SIGNED && state != LSQ_BYHAND)
+        return -1;
+    return seal_put(buf, cap, len, line,
+                    format(line, sizeof line, "G|%lu|%u|LOTW|%s|%08lx", (unsigned long)id, (unsigned)rev,
+                           own_names[state - LSQ_SIGNED], (unsigned long)sum));
+}
+
 int logsend_sta_file(uint8_t *buf, uint32_t cap, uint32_t *len, const struct ls_sta_file *f)
 {
     char line[LS_STA_LINE];
@@ -174,9 +179,9 @@ int logsend_sta_file(uint8_t *buf, uint32_t cap, uint32_t *len, const struct ls_
     if (f->state >= sizeof file_names / sizeof file_names[0])
         return -1;
     return seal_put(buf, cap, len, line,
-                    put_words(line, format(line, sizeof line, "B|%s|%s|%lu|%lu|%u|%u|", f->name, file_names[f->state],
-                                           (unsigned long)f->date, (unsigned long)f->time, (unsigned)f->tries,
-                                           (unsigned)f->unchecked), f->words));
+                    put_words(line, format(line, sizeof line, "B|%s|%s|%lu|%lu|%u|", f->name, file_names[f->state],
+                                           (unsigned long)f->date, (unsigned long)f->time, (unsigned)f->tries),
+                              f->words));
 }
 
 /* the next field of [*p, end) up to a '|', into @out: its length, or -1
@@ -260,6 +265,7 @@ int logsend_sta_line(const uint8_t *data, uint32_t n, struct ls_sta_line *l)
     case 'S':
     case 'N':
     case 'K':
+    case 'G':
         if (!number(&p, end, 10, &l->r.id) || !number(&p, end, 10, &v) || v > 0xFFFF || !service(&p, end, &l->r.svc))
             return 0;
         l->r.rev = (uint16_t)v;
@@ -270,7 +276,13 @@ int logsend_sta_line(const uint8_t *data, uint32_t n, struct ls_sta_line *l)
             l->words_n = p < end ? (uint32_t)(end - p) : 0;
             return 1;
         }
-        if (field(&p, end, t, sizeof t) < 1 || !number(&p, end, 10, &l->r.date))
+        if (field(&p, end, t, sizeof t) < 1)
+            return 0;
+        if (l->kind == 'G') {
+            l->r.state = same(t, own_names[0]) ? LSQ_SIGNED : LSQ_BYHAND;
+            return (l->r.state == LSQ_SIGNED || same(t, own_names[1])) && number(&p, end, 16, &l->sum);
+        }
+        if (!number(&p, end, 10, &l->r.date))
             return 0;
         for (unsigned i = 0; i < sizeof st_names / sizeof st_names[0]; i++)
             if (same(t, st_names[i].name)) {
@@ -284,14 +296,12 @@ int logsend_sta_line(const uint8_t *data, uint32_t n, struct ls_sta_line *l)
         l->r.state = same(t, "STOP") ? LSQ_STOP : LSQ_CLEAR;
         return same(t, "STOP") || same(t, "CLEAR");
     case 'B': {
-        uint32_t tries, unchecked, i;
+        uint32_t tries, i;
 
         if (field(&p, end, l->f.name, sizeof l->f.name) < 1 || field(&p, end, t, sizeof t) < 1 ||
-            !number(&p, end, 10, &l->f.date) || !number(&p, end, 10, &l->f.time) || !number(&p, end, 10, &tries) ||
-            !number(&p, end, 10, &unchecked))
+            !number(&p, end, 10, &l->f.date) || !number(&p, end, 10, &l->f.time) || !number(&p, end, 10, &tries))
             return 0;
         l->f.tries = tries > 99 ? 99 : (uint8_t)tries;
-        l->f.unchecked = unchecked != 0;
         for (i = 0; p < end && i + 1 < sizeof l->f.words; i++)
             l->f.words[i] = *p++;
         for (i = 0; i < sizeof file_names / sizeof file_names[0]; i++)

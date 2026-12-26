@@ -51,7 +51,10 @@ enum {
     LSQ_HELD,          /* our own reason (a path, no time, no certificate) */
     LSQ_STOP,          /* service-level: a bad login/key/block stopped it */
     LSQ_CLEAR,         /* service-level: the operator reopened its page */
-    LSQ_CONFIRMED      /* the service says the other station confirmed it (never ours to write) */
+    LSQ_CONFIRMED,     /* the service says the other station confirmed it (never ours to write) */
+    /* this app's own, in LOG.STA's G lines and in no S line: */
+    LSQ_SIGNED,        /* in a signed file on the card that was not sent */
+    LSQ_BYHAND         /* in a file the operator says he uploaded himself (its S line says SENT) */
 };
 
 /* Why a contact is held (the UI turns each into its text in the language
@@ -60,7 +63,7 @@ enum {
     LSH_NONE = 0,
     LSH_MASTER_OFF,     /* the master switch is off */
     LSH_SVC_OFF,        /* this service's switch is off */
-    LSH_NO_TLS,         /* no checked TLS link, and this is not LoTW-allowed-unchecked */
+    LSH_NO_TLS,         /* no checked TLS link: nothing goes over another, to any service */
     LSH_NO_LOGIN,       /* the service's login or key is not set */
     LSH_NO_KEY,         /* Club Log: the per-program API key we do not have */
     LSH_BAD_ADIF,       /* a card app's contact failed the ADIF check */
@@ -110,8 +113,6 @@ struct ls_svc_cfg {
 /* The whole queue's setup. */
 struct ls_queue_cfg {
     uint8_t master_on;           /* the one master switch */
-    uint8_t lotw_allow_unchecked;/* owner (E): LoTW may use the unchecked link
-                                  * (it carries no secret, B2) */
     struct ls_svc_cfg svc[LSVC_N];
 };
 
@@ -131,14 +132,16 @@ struct ls_sta_rec {
     uint32_t date;    /* the day, YYYYMMDD; 0 not known */
 };
 
-/* One signed file's state (B4.6). Its contacts are those of the SENT lines
- * just before its own: they are written together, in one append. */
-enum { LSF_SENT, LSF_ACCEPTED, LSF_REJECTED, LSF_AGAIN };       /* AGAIN: the operator lets it go once more */
+/* One signed file's state (B4.6). Its contacts are those of the SIGNED (G)
+ * or SENT (S) lines just before its own: they are written together, in one
+ * append. AGAIN: the operator lets it go once more; BYHAND: he says that he
+ * uploaded it himself. */
+enum { LSF_SENT, LSF_ACCEPTED, LSF_REJECTED, LSF_AGAIN, LSF_SIGNED, LSF_BYHAND };
 struct ls_sta_file {
     char name[13];              /* "T261226A.TQ8" */
     uint8_t state;              /* LSF_* */
     uint8_t tries;              /* how often it was sent */
-    uint8_t unchecked;          /* 1: over a link whose server was not checked */
+    uint8_t n;                  /* its contacts; not in its line, counted by logsend_rows.c */
     uint32_t date, time;        /* UTC, YYYYMMDD and HHMMSS */
     char words[72];             /* the server's own */
 };
@@ -146,9 +149,9 @@ struct ls_sta_file {
 /* A line of LOG.STA, read (logsend_queue.c has the forms). */
 #define LS_STA_LINE 160                 /* the longest, its end counted */
 struct ls_sta_line {
-    char kind;                          /* S N K Q B */
-    struct ls_sta_rec r;                /* S N K Q */
-    uint32_t sum;                       /* K */
+    char kind;                          /* S N K G Q B */
+    struct ls_sta_rec r;                /* S N K G Q; G: LSQ_SIGNED or LSQ_BYHAND */
+    uint32_t sum;                       /* K G */
     struct ls_sta_file f;               /* B */
     const char *words;                  /* N: into the line, not ended */
     uint32_t words_n;
@@ -157,9 +160,10 @@ struct ls_sta_line {
 /* @data (@n bytes, its line end in or not) read into @l: 1, or 0 when it is
  * none of these or its seal is wrong */
 int logsend_sta_line(const uint8_t *data, uint32_t n, struct ls_sta_line *l);
-/* and written, as logsend_sta_append(): what was sent of a contact, and a
- * file's state */
+/* and written, as logsend_sta_append(): what was sent of a contact; a
+ * contact that is LSQ_SIGNED or LSQ_BYHAND; and a file's state */
 int logsend_sta_sum(uint8_t *buf, uint32_t cap, uint32_t *len, uint32_t id, uint16_t rev, uint32_t sum);
+int logsend_sta_own(uint8_t *buf, uint32_t cap, uint32_t *len, uint32_t id, uint16_t rev, int state, uint32_t sum);
 int logsend_sta_file(uint8_t *buf, uint32_t cap, uint32_t *len, const struct ls_sta_file *f);
 
 /* Append one record (one '\n'-ended line, the words in one after it) to

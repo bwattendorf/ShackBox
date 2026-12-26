@@ -4437,11 +4437,20 @@ again.
 4. The page says what LoTW answered. "Taken" means that LoTW has the file; it
    checks the contacts later, and your matches are on its web site as always.
 
-**Server not checked.** The radio sends only to a server that it could check
-is LoTW's. Today the Wi-Fi module may not be able to, and then nothing is
-sent and the page says so. You can allow it with the third switch. The file
-holds your signed contacts and no password or key, but someone on the way
-could read them, or take the file and answer in LoTW's place.
+**When the radio can not check the server.** The radio sends only to a server
+that it could check is LoTW's. Today the Wi-Fi module may not be able to.
+Then nothing is sent, and the page names the signed file on the card: it is in
+`\SHACKBOX\LOGS\TQ8`, for example `T261226A.TQ8`. Upload that file on the LoTW
+web site from a PC (Upload File), then touch **FILES** and **MARK AS SENT**.
+Or leave it: **SEND** tries the same file again later, with no passphrase.
+
+**SIGN TO CARD** only signs, and needs no Wi-Fi and no switch. Its files wait
+in the same place.
+
+**FILES** lists the signed files that wait. **TRY AGAIN** sends the same file.
+**MARK AS SENT** asks first; from then on the radio counts those contacts as
+sent by you, and does not send or sign them again. **SIGN ANEW** is there when
+a file is not on the card any more; use it only if you did not upload it.
 
 **In doubt** means that a file was sent and no answer came. Its contacts are
 not signed again; the same file goes once more after an hour, at your next

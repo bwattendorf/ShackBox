@@ -5,3 +5,10 @@ int ui_private(void)
 {
     return host_private;
 }
+
+/* and remote_secret(), remote/debug.c's weak one */
+int host_secret;
+int remote_secret(void)
+{
+    return host_secret;
+}

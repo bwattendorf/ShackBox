@@ -131,16 +131,15 @@ int main(void)
         CHECK(logsend_decide(&c, LSVC_EQSL, &q, &why) == 0 && why == LSH_SVC_OFF);
         CHECK(logsend_decide(&c, LSVC_QRZ, &q, &why) == 1);
 
-        /* no checked TLS: the secret-carrying services hold; LoTW holds
-         * unless the owner allowed the unchecked link */
+        /* no checked TLS: every service holds, and there is no leave to
+         * send all the same */
         q = all_on();
         for (int i = 0; i < LSVC_N; i++)
             q.svc[i].checked_tls = 0;
         CHECK(logsend_decide(&c, LSVC_QRZ, &q, &why) == 0 && why == LSH_NO_TLS);
         CHECK(logsend_decide(&c, LSVC_LOTW, &q, &why) == 0 && why == LSH_NO_TLS);
-        q.lotw_allow_unchecked = 1;
-        CHECK(logsend_decide(&c, LSVC_LOTW, &q, &why) == 1);
-        CHECK(logsend_decide(&c, LSVC_QRZ, &q, &why) == 0 && why == LSH_NO_TLS);
+        for (int i = 0; i < LSVC_N; i++)
+            CHECK(logsend_decide(&c, i, &q, &why) == 0 && why == LSH_NO_TLS);
 
         /* a service with no login set */
         q = all_on();
@@ -255,11 +254,32 @@ int main(void)
         CHECK(logsend_sta_file(buf, sizeof buf, &len, &f) == 0);
         CHECK(logsend_sta_line(buf, len, &l) && l.kind == 'B' && l.f.state == LSF_REJECTED);
         CHECK_STR(l.f.name, "T261226A.TQ8");
-        CHECK(l.f.tries == 2 && l.f.unchecked && l.f.date == 20261226 && l.f.time == 70509);
+        CHECK(l.f.tries == 2 && l.f.date == 20261226 && l.f.time == 70509);
         CHECK_STR(l.f.words, "bad  cert  ");
         for (uint32_t n = 0; n < len - 2; n++)  /* a cut anywhere in it */
             CHECK(!logsend_sta_line(buf, n, &l));
         CHECK(logsend_sta_file(buf, len - 1, &(uint32_t){ 0 }, &f) == -1);
+
+        /* a contact in a signed file: no S line, so the rest of the radio
+         * still has it as not sent */
+        len = 0;
+        CHECK(logsend_sta_own(buf, sizeof buf, &len, 42, 3, LSQ_SIGNED, 0x89ABCDEFu) == 0);
+        CHECK(!memcmp_(buf, "G|42|3|LOTW|SIGNED|89", 21));
+        CHECK(logsend_sta_line(buf, len, &l) && l.kind == 'G' && l.r.state == LSQ_SIGNED && l.sum == 0x89ABCDEFu &&
+              l.r.id == 42 && l.r.rev == 3 && l.r.svc == LSVC_LOTW);
+        CHECK(logsend_sta_latest(buf, len, 42, 3, LSVC_LOTW, &got, 0, 0) == 0);
+        for (uint32_t n = 0; n < len - 2; n++)
+            CHECK(!logsend_sta_line(buf, n, &l));
+        len = 0;
+        CHECK(logsend_sta_own(buf, sizeof buf, &len, 42, 3, LSQ_BYHAND, 7) == 0);
+        CHECK(logsend_sta_line(buf, len, &l) && l.kind == 'G' && l.r.state == LSQ_BYHAND && l.sum == 7);
+        CHECK(logsend_sta_own(buf, sizeof buf, &len, 42, 3, LSQ_DONE, 7) == -1);
+        for (int st = LSF_SENT; st <= LSF_BYHAND; st++) {
+            f.state = (uint8_t)st;
+            len = 0;
+            CHECK(logsend_sta_file(buf, sizeof buf, &len, &f) == 0);
+            CHECK(logsend_sta_line(buf, len, &l) && l.kind == 'B' && l.f.state == st);
+        }
     }
 
     /* ============ LoTW asks where it was made, a mode, a living certificate ============ */

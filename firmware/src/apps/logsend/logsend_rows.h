@@ -22,22 +22,25 @@ struct ls_sent {
     uint32_t id;                        /* 0: a free slot */
     uint32_t sum;                       /* what was sent (a K line); 0 not known */
     uint16_t rev, sum_rev;
-    uint8_t state;                      /* LSQ_* of its last line */
+    uint8_t state;                      /* LSQ_* of its last line; LSQ_SIGNED, LSQ_BYHAND too */
 };
 
-#define LS_FILES 32                     /* the signed files kept in mind: the newest */
+#define LS_FILES 32                     /* the signed files kept in mind: the newest, and all not settled */
 struct ls_state {
     struct ls_sent *at;                 /* the caller's; @room slots */
     uint32_t room, used;
     int full;                           /* 1: more contacts than slots: nothing may be sent by it */
     struct ls_sta_file file[LS_FILES];
     int files;
+    int run;                            /* contacts of the file whose line comes next */
 };
 void ls_state_start(struct ls_state *s, struct ls_sent *mem, uint32_t room);
 void ls_state_line(struct ls_state *s, const struct ls_sta_line *l);
 const struct ls_sent *ls_state_of(const struct ls_state *s, uint32_t id);
 /* the file named, or 0 */
 struct ls_sta_file *ls_state_file(struct ls_state *s, const char *name);
+/* 1 while a file may still go, or be marked: signed, or in doubt */
+int ls_file_open(const struct ls_sta_file *f);
 
 /* May contact (@id, @rev), whose content sums to @sum, be put into a new
  * file? 1 yes; 0 no: it was sent (or refused, or nobody knows), and is the

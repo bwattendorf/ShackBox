@@ -469,9 +469,10 @@ static void every_way_out(void)
             if (ways[w] == by_time || ways[w] == by_mic || ways[w] == by_card)
                 CHECK(step >= AT_PASS);
             go_to(step);
-            CHECK(holding());
+            CHECK(holding() && remote_secret());
             ways[w]();
             check_gone(step * 100 + w);
+            CHECK(!remote_secret());
             CHECK_EQ(loaded(), 0);
             again();
         }
@@ -853,6 +854,7 @@ static void no_key(int line)
     }
     CHECK(!card_has(key_was, 24));
     CHECK(!ls_run_secret());
+    CHECK(u.sc == SC_SENDING || !remote_secret());      /* the console's "md" reads again */
 }
 
 static void find_key(void)
@@ -904,6 +906,32 @@ static int sta_there(void)
 
     return !sdp_find(SDP_BOOK, BOOK_STA_FILE, &dir, &cl, &size);
 }
+static int sta_has(const char *what)
+{
+    static uint8_t b[16384 + 512] __attribute__((aligned(4)));
+    uint32_t dir, cl, size;
+
+    if (sdp_find(SDP_BOOK, BOOK_STA_FILE, &dir, &cl, &size) || size > 16384 || fat_load(cl, size, b, sizeof b))
+        return 0;
+    for (uint32_t i = 0; i + strlen(what) <= size; i++)
+        if (!memcmp(b + i, what, strlen(what)))
+            return 1;
+    return 0;
+}
+static int counts(int waiting, int signed_, int doubt, int taken, int byhand)
+{
+    char b[400];
+
+    lv_snprintf(b, sizeof b, T(COUNTS), waiting, signed_, doubt, taken, byhand, 0, 0);
+    return stub_shows(b);
+}
+static int where(const char *name)      /* the page names the file, and where it is */
+{
+    char b[400];
+
+    lv_snprintf(b, sizeof b, T(E_WHERE), "\\SHACKBOX\\LOGS", "TQ8", name);
+    return stub_shows(b);
+}
 
 /* from the list to SEND's page, both switches ON */
 static void to_send(void)
@@ -943,9 +971,8 @@ static void sending(void)
     CHECK_EQ(u.sc, SC_SEND);
     CHECK_EQ(set_flag, LOGSEND_SET);
     CHECK(!ls_send_on());
-    CHECK(stub_shows(T(OFF)) && !stub_shows(T(ST_UNCHECKED)));
-    lv_snprintf(b, sizeof b, T(COUNTS), 3, 0, 0, 0, 0);
-    CHECK(stub_shows(b));
+    CHECK(stub_shows(T(OFF)) && !stub_shows(T(FILES_KEY)));
+    CHECK(counts(3, 0, 0, 0, 0));
     touch(T(SEND_KEY));
     CHECK(stub_shows(T(S_OFF)) && !keys_open());
     touch(T(MASTER));
@@ -1012,7 +1039,7 @@ static void sending(void)
         hold = 1;
         type(file_pass, 1);
         CHECK_EQ(u.sc, SC_SENDING);
-        CHECK(ls_run_secret() && holding() && logsend_ui_busy());
+        CHECK(ls_run_secret() && holding() && logsend_ui_busy() && remote_secret());
         if (ways[w] == by_time) {       /* its own time does not count */
             by_stop();
         } else if (ways[w] == by_exit) {
@@ -1061,7 +1088,7 @@ static void sending(void)
             CHECK_EQ(srv.opened, w + 1);
             CHECK_EQ(srv.sent, 0);
             CHECK(!srv.open);
-            CHECK(!sta_there());
+            CHECK(!sta_has("SENT"));
             check_gone(8300 + w);
             if (w < 2)
                 CHECK(stub_shows(T(E_STOPPED)));
@@ -1070,31 +1097,159 @@ static void sending(void)
     }
     srv.opened = 0;
 
-    /* a server the radio could not check, and the owner's allowance: two
-     * touches */
+    /* a server the radio could not check: nothing sent, where the file is
+     * said, and nothing on the page that allows it */
     to_send();
     srv.checked = 0;
     touch(T(SEND_KEY));
-    turn();
-    CHECK(stub_shows(T(E_NOT_CHECKED)));
-    CHECK_EQ(srv.sent, 0);
-    touch(T(UNCHECKED));
-    CHECK(stub_shows(T(UNCHECKED_ASK)));
-    touch(T(MASTER));                   /* another key between: not allowed */
-    touch(T(MASTER));
-    CHECK(!stub_shows(T(UNCHECKED_ASK)) && stub_shows(T(ST_CHECKED)));
-    touch(T(UNCHECKED));
-    touch(T(UNCHECKED));
-    CHECK(stub_shows(T(ST_UNCHECKED)));
-    touch(T(SEND_KEY));                 /* signed already: no passphrase again */
     CHECK(!keys_open());
     turn();
-    CHECK_EQ(srv.secure, TCP_STREAM_TLS_UNCHECKED);
-    lv_snprintf(b, sizeof b, T(E_DONE), 3);
-    CHECK(stub_shows(b));
-    lv_snprintf(b, sizeof b, T(COUNTS), 0, 0, 3, 0, 0);
-    CHECK(stub_shows(b));
-    CHECK(sta_there());
+    CHECK_EQ(u.sc, SC_SEND);
+    CHECK(stub_shows(T(E_NOT_CHECKED)) && where("T261226A.TQ8"));
+    CHECK(counts(0, 3, 0, 0, 0));
+    CHECK_EQ(srv.sent, 0);
+    CHECK_EQ(srv.secure, TCP_STREAM_TLS);
+    again();
+
+    /* FILES: that one, sent again as it is; still not checked */
+    to_send();
+    touch(T(FILES_KEY));
+    CHECK_EQ(u.sc, SC_SEND_FILES);
+    CHECK(stub_shows("T261226A.TQ8") && stub_shows(T(FILE_SIGNED)) && !stub_touch(T(KEY_ANEW)));
+    touch(T(KEY_AGAIN));
+    turn();
+    CHECK_EQ(u.sc, SC_SEND);
+    CHECK(stub_shows(T(E_NOT_CHECKED)));
+    CHECK_EQ(srv.opened, 2);
+    CHECK_EQ(srv.sent, 0);
+    /* with a switch OFF, or no network, it does not even try */
+    touch(T(MASTER));
+    touch(T(FILES_KEY));
+    touch(T(KEY_AGAIN));
+    CHECK(stub_shows(T(S_OFF)));
+    touch(T(MASTER));
+    joined = 0;
+    touch(T(FILES_KEY));
+    touch(T(KEY_AGAIN));
+    CHECK(stub_shows(T(NEED_WIFI)));
+    CHECK_EQ(srv.opened, 2);
+
+    /* MARK AS SENT asks first; anything else than its YES forgets it */
+    lv_snprintf(b, sizeof b, T(MARK_ASK), "T261226A.TQ8", 3);
+    touch(T(FILES_KEY));
+    touch(T(KEY_MARK));
+    CHECK(stub_shows(b) && !stub_shows(T(KEY_MARK)));
+    touch("T261226A.TQ8");
+    CHECK(!stub_shows(b) && stub_shows(T(KEY_MARK)));
+    touch(T(KEY_MARK));
+    by_back();
+    CHECK_EQ(u.sc, SC_SEND);
+    touch(T(FILES_KEY));
+    CHECK(!stub_shows(b));
+    CHECK(!sta_has("SENT") && !sta_has("BYHAND"));
+    touch(T(KEY_MARK));
+    touch(T(KEY_MARK_SURE));
+    turn();
+    CHECK_EQ(u.sc, SC_SEND);
+    CHECK(stub_shows(T(E_MARKED)) && counts(0, 0, 0, 0, 3) && !stub_shows(T(FILES_KEY)));
+    CHECK(sta_has("|LOTW|SENT|") && sta_has("BYHAND"));
+    joined = 1;
+    touch(T(SEND_KEY));                 /* nothing left of it to send */
+    CHECK(stub_shows(T(NOTHING)));
+    touch(T(SIGN_KEY));                 /* or to sign */
+    CHECK(stub_shows(T(NOTHING)) && !keys_open());
+    CHECK_EQ(srv.opened, 2);
+    again();
+
+    /* SIGN TO CARD: no Wi-Fi and every switch OFF, but a clock; the secrets
+     * gone as at SEND, by every way out */
+    put_log(5);
+    set_flag = 0;
+    joined = wifi_on = 0;
+    touch(T(SEND_KEY));
+    touch(T(GOTIT));
+    CHECK(!ls_send_on() && counts(2, 0, 0, 0, 3));
+    utc_now = 0;
+    touch(T(SIGN_KEY));
+    CHECK(stub_shows(T(S_NO_TIME)) && !keys_open());
+    utc_now = 1798308000;
+    again();
+    for (int w = 0; w < WAYS; w++) {
+        to_send();
+        touch(T(SIGN_KEY));
+        type(file_pass, 0);
+        ways[w]();
+        check_gone(8600 + w);
+        again();
+        to_send();
+        touch(T(SIGN_KEY));
+        hold = 1;
+        type(file_pass, 1);
+        CHECK_EQ(u.sc, SC_SENDING);
+        CHECK(stub_shows(T(SIGNING)) && !stub_shows(T(SENDING)));
+        CHECK(ls_run_secret() && logsend_ui_busy());
+        if (ways[w] == by_time)
+            by_stop();
+        else if (ways[w] == by_exit)
+            by_back();
+        else
+            ways[w]();
+        hold = 0;
+        worker();
+        if (u.built)
+            turn();
+        else
+            logsend_ui_forget();
+        turn();
+        check_gone(8700 + w);
+        no_key(8700 + w);
+        CHECK(!sta_has("T261226B.TQ8"));
+        again();
+    }
+    to_send();
+    touch(T(SIGN_KEY));
+    type(file_pass, 1);
+    turn();
+    CHECK_EQ(u.sc, SC_SEND);
+    lv_snprintf(b, sizeof b, T(E_SIGNED), 2);
+    CHECK(stub_shows(b) && where("T261226B.TQ8") && counts(0, 2, 0, 0, 3));
+    CHECK_EQ(srv.opened, 2);            /* not even a connection */
+    check_gone(8790);
+    no_key(8790);
+
+    /* the file moved to a PC and gone from the card: SIGN ANEW is there,
+     * and only then */
+    {
+        uint32_t logs, tq8, size;
+
+        CHECK_EQ(sdp_new_dir(SDP_LOGS, &logs), 0);
+        CHECK_EQ(fat_find_in(logs, SDP_D_TQ8, 1, &tq8, &size), 0);
+        CHECK_EQ(fat_done(fat_delete(tq8, "T261226B.TQ8")), 0);
+    }
+    again();
+    to_send();
+    touch(T(FILES_KEY));
+    CHECK(stub_shows(T(FILE_GONE)) && !stub_touch(T(KEY_AGAIN)));
+    touch(T(KEY_ANEW));
+    turn();
+    CHECK(stub_shows(T(E_ANEW)) && counts(2, 0, 0, 0, 3));
+    touch(T(SIGN_KEY));
+    type(file_pass, 1);
+    turn();
+    CHECK(where("T261226C.TQ8") && counts(0, 2, 0, 0, 3));
+
+    /* and at last a server that the radio can check: SEND, no passphrase */
+    joined = wifi_on = 1;
+    srv.checked = 1;
+    srv.opened = 1;
+    touch(T(MASTER));
+    touch("LoTW");
+    touch(T(SEND_KEY));
+    CHECK(!keys_open());
+    turn();
+    CHECK_EQ(srv.secure, TCP_STREAM_TLS);
+    lv_snprintf(b, sizeof b, T(E_DONE), 2);
+    CHECK(stub_shows(b) && counts(0, 0, 0, 2, 3));
     check_gone(8500);
     no_key(8500);
     touch(T(SEND_KEY));                 /* once more: nothing goes twice */

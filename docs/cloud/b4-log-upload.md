@@ -20,14 +20,16 @@ Wi-Fi joined, Sending and LoTW ON, a certificate loaded, the time known:
 2. SEND asks for the certificate's passphrase on the radio's own keys. One
    press takes the contacts of one certificate, 10 files of 100 at most.
 3. The worker opens the seal, signs, writes each file to
-   `\SHACKBOX\LOGS\TQ8`, and notes it in `LOG.STA`. STOP is looked at before
-   each contact.
+   `\SHACKBOX\LOGS\TQ8`, and notes it and its contacts as SIGNED in `LOG.STA`,
+   in one append. From then on they are never put in another file. STOP is
+   looked at before each contact.
 4. The key and the passphrase are zeroed. Only then is the connection made:
    `lotw.arrl.org`, port 443, TLS, the server's certificate checked.
-5. If the module can not check the server, **nothing is sent** and the page
-   says so. The owner may allow it ("Server not checked", two touches): the
-   signed file holds no password and no key. Until the root certificates of
-   #108 are on the module this is what a radio will say.
+5. If the module can not check the server, **nothing is sent**, and nobody can
+   allow it. The page names the signed file and where it is, and says that it
+   can be uploaded on the LoTW web site from a PC. Until LoTW's root
+   certificate is on the module ([root-certs.md](root-certs.md)) this is what
+   a radio will most likely say.
 6. The contacts are marked SENT in `LOG.STA`, on the card, before the first
    byte goes. LoTW's answer makes them taken or refused.
 7. No answer, a cut line, the power gone in between: in doubt. The same file
@@ -35,7 +37,23 @@ Wi-Fi joined, Sending and LoTW ON, a certificate loaded, the time known:
    The contacts are never signed anew meanwhile. LoTW ignores a contact that
    it has already, so a second copy of a file does no harm.
 
-A file that was signed and never sent needs no passphrase the next time.
+## Signed and not sent
+
+**SIGN TO CARD** does steps 1 to 3 and stops there: no Wi-Fi, no switch. It
+needs the clock, for the file's name and the certificate's end.
+
+A signed file waits on the card, over a power-off too, and needs no passphrase
+again. SEND sends those that wait before it signs anything new. **FILES** (there
+only when one waits) lists them, 32 at most, and those in doubt:
+
+- **TRY AGAIN**: that same file now, with the same checks as SEND.
+- **MARK AS SENT**, asked twice: the owner uploaded it himself. Its contacts
+  get SENT for the rest of the radio and BYHAND for this app; the page counts
+  them as "Sent by you". It is never sent, and they are never signed again
+  unless one is edited in something that LoTW gets.
+- **SIGN ANEW** in place of TRY AGAIN, only for a file that is not on the card
+  any more: its contacts wait again. Nothing else brings them back, because
+  the file may have been moved to a PC and uploaded there.
 
 ## The switches
 
@@ -43,7 +61,8 @@ All OFF: a new card, another radio's card, after a settings reset, and when
 the card did not take a change. They are in `LOGSEND.CFG`, which counts only
 while the radio's own settings (byte 921, `logsend_set`) say that it was
 written since their last reset. `ls_run_with()` hands the switches to the
-worker, which looks at them again before each connection.
+worker, which looks at them again before each connection. The byte that was
+once "Server not checked" in `LOGSEND.CFG` is written 0 and not read.
 
 **QRZ, eQSL, Club Log, HamQTH and Wavelog are not in this version.** Their
 request builders and answer readers are here and tested
@@ -57,16 +76,16 @@ says that instead of showing switches that do nothing.
 |---|---|
 | `logsend_rows.c` | a log record to LoTW's fields; why it is held; where it was made (the place stored at LOAD: grid, state, county, zones) |
 | `logsend_queue.c` | the gate and the never-sent rules; `LOG.STA`'s lines |
-| `logsend_run.c` | the worker's jobs: look, sign, send, try again |
+| `logsend_run.c` | the worker's jobs: look, sign, send, one file, mark, sign anew, try again |
 | `logsend_net.c` | one POST over `wifi/tcp_stream.c` |
 | `logsend_sendui.c` | the SEND screens and the switches |
 | `logsend_send.c` | `LOGSEND.CFG`; the other five services' requests (not used yet) |
 
 `LOG.STA` is the library's file (docs/LOGGING_DESIGN.md C2), so its lines are
-the library's: `S|id|rev|SERVICE|STATE|yyyymmdd*HH`. Four more kinds are this
-app's and other readers skip them: `K` the sum of a contact as it was signed,
-`N` what the service said, `Q` a service stopped or cleared, `B` a file and
-how it stands.
+the library's: `S|id|rev|SERVICE|STATE|yyyymmdd*HH`. Five more kinds are
+this app's and other readers skip them: `K` the sum of a contact as it was
+sent, `N` what the service said, `Q` a service stopped or cleared, `G` a
+contact in a signed file (SIGNED, or BYHAND), `B` a file and how it stands.
 
 ## Never sent
 
@@ -93,8 +112,8 @@ loaded without its public half (`Cn.DER`: load it again).
 ## Tests
 
 `test_logsend_run` (the log to LoTW's answer on FAT16 and FAT32 images with
-the real library and a server that is not there; a power cut at every write;
-nothing twice; no secret on the wire, on the card or in RAM),
+the real library and a server that is not there; a power cut at every write
+of signing, sending and marking; nothing signed or sent twice; no secret on the wire, on the card or in RAM),
 `test_logsend_flow` (the screens, every way out of each), `test_logsend_queue`,
 `test_logsend_send`, `test_cert_card`; `tools/test_sim_logsend.py` for the
 pictures. No test has a way to a real service: the PC tests stand in for

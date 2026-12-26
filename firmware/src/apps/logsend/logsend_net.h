@@ -2,10 +2,9 @@
  * (wifi/tcp_stream.h), a request and its answer, then closed. The worker's:
  * it waits. Nothing else in the app opens a connection.
  *
- * The server is checked by the module (TCP_STREAM_TLS); only when the owner
- * allowed it (@unchecked) is a link kept whose server was not. Then nothing
- * secret goes over it: the request is the signed file, which LoTW shows the
- * public's half of anyway, and no password, key or passphrase is ever here. */
+ * The server is checked by the module (TCP_STREAM_TLS); a link whose server
+ * was not is closed before a byte, and nobody can allow it. The request is
+ * the signed file: no password, key or passphrase is ever here. */
 #ifndef LOGSEND_NET_H
 #define LOGSEND_NET_H
 
@@ -31,11 +30,10 @@ struct ls_post {
     const char *type;                   /* the Content-Type's value */
     const uint8_t *body;
     uint32_t len;
-    int unchecked;                      /* the owner lets it go to a server not checked */
     uint32_t utc;                       /* Unix seconds, for the module's clock */
-    /* the link is there and nothing sent yet: @checked says which kind it
-     * is. 0 go on; else it is closed and LSN_NOT_BEGUN */
-    int (*begin)(void *ctx, int checked);
+    /* the link is there, the server checked, and nothing sent yet: 0 go
+     * on; else it is closed and LSN_NOT_BEGUN */
+    int (*begin)(void *ctx);
     void *ctx;
     const volatile int *stop;           /* not 0: the operator wants no more */
     volatile uint32_t *sent;            /* bytes of @body gone, for the screen */

@@ -198,6 +198,7 @@ static size_t wire_n;
 int tcp_stream_open(const char *host, uint16_t port, int secure, uint32_t t)
 {
     CHECK(!srv.open);
+    CHECK_EQ(secure, TCP_STREAM_TLS);   /* nothing else is ever asked for */
     srv.open = 1;
     if (++srv.opened == srv.dead_at)
         srv.answer = 0;
@@ -229,7 +230,7 @@ enum tcp_stream_state tcp_stream_state(int *err)
 int tcp_stream_write(const uint8_t *d, int n)
 {
     CHECK(srv.open);
-    CHECK(srv.checked || srv.secure == TCP_STREAM_TLS_UNCHECKED);
+    CHECK(srv.checked && srv.secure == TCP_STREAM_TLS);     /* no byte to a server not checked, ever */
     if (!srv.sent && srv.on_byte)
         srv.on_byte();
     n = n > 700 ? 700 : n;

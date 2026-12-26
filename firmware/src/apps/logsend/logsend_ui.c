@@ -231,7 +231,8 @@ static int back_to(int sc)
     case SC_HELP:                       return SC_LOAD;
     case SC_LOAD:
     case SC_DETAIL:                     return SC_LIST;
-    case SC_SEND_LIST:                  return SC_SEND;
+    case SC_SEND_LIST:
+    case SC_SEND_FILES:                 return SC_SEND;
     case SC_SENDING: ls_send_stop();    return SC_SENDING;      /* it ends by itself, and says how */
     default:                            wipe_flow(); return SC_LIST;  /* LOOK..WORK: abandon */
     }
@@ -1267,7 +1268,8 @@ static void rebuild(void)
     case SC_SEAL:     build_seal();     break;
     case SC_DONE:     build_done();     break;
     case SC_WORK:     build_work();     break;
-    case SC_SEND_FIRST: case SC_SEND: case SC_SEND_LIST: case SC_SENDING: ls_send_build(u.sc); break;
+    case SC_SEND_FIRST: case SC_SEND: case SC_SEND_LIST: case SC_SEND_FILES: case SC_SENDING:
+        ls_send_build(u.sc); break;
     default:          build_list();     break;
     }
 }
@@ -1407,6 +1409,13 @@ void logsend_ui_card_poll(void)
 int logsend_ui_busy(void)
 {
     return ls_job_busy() && (u.sums || ls_run_secret());
+}
+
+/* any task: a password or a key is here, or may be: the console's "md"
+ * reads no memory then (remote/debug.c) */
+int remote_secret(void)
+{
+    return holding() || logsend_ui_busy();
 }
 
 void logsend_ui_forget(void)

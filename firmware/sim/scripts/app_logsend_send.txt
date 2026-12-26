@@ -30,11 +30,26 @@ logsend demo x
 wait 400
 fit
 shot logsend_send_5_sending.png
-# a server that could not be checked: what allowing it means
+# a server that could not be checked: nothing sent, and where the signed file is
 logsend demo u
 wait 400
 fit
-shot logsend_send_6_unchecked.png
+shot logsend_send_6_not_checked.png
+# the signed files that wait: sent again, or marked as uploaded by hand
+logsend demo m
+wait 400
+fit
+shot logsend_send_7_files.png
+# MARK AS SENT asks first
+logsend demo n
+wait 400
+fit
+shot logsend_send_8_mark.png
+# SIGN TO CARD at work: nothing is sent
+logsend demo o
+wait 400
+fit
+shot logsend_send_9_signing.png
 # EXIT hands back to ShackBox
 ui key EXIT
 wait 300

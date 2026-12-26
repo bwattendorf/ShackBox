@@ -41,7 +41,6 @@ static struct {
     uint8_t *win, *tq8, *body, *reply, *add;
     struct ls_row *row;
     uint16_t *pick;
-    struct out *out;
     sbx_tq8_item *item;
     struct ls_zones *zone;
     struct ls_sent *sent;
@@ -56,9 +55,9 @@ static struct ls_end end;
 static struct ls_state state;
 static struct ls_with with;
 static int rows;
-static int outs;                        /* m.out[]: signed, and nothing of them sent yet */
 static uint32_t utc;
-static int allowed, unchecked;          /* the switches */
+static int allowed;                     /* the switches */
+static char picked[13];
 static uint8_t der[CERT_DER_MAX];
 static uint32_t der_n;
 
@@ -90,14 +89,18 @@ static void at(int p, uint32_t n)
     phase = p;
 }
 
-void ls_run_with(uint32_t now, struct cert_date today, int on, int allow)
+void ls_run_with(uint32_t now, struct cert_date today, int on)
 {
     utc = now;
     with.today = today;
     allowed = on;
-    unchecked = allow;
     stop = 0;
     at(LSP_LOG, 0);
+}
+
+void ls_run_pick(const char *name)
+{
+    memcpy(picked, name, sizeof picked);
 }
 
 void ls_run_pass(const char *pass)
@@ -168,7 +171,6 @@ static int memory(void)
     m.add = cut(&p, &left, ADD_MAX);
     m.row = (struct ls_row *)cut(&p, &left, ROWS * sizeof *m.row);
     m.pick = (uint16_t *)cut(&p, &left, ROWS * sizeof *m.pick);
-    m.out = (struct out *)cut(&p, &left, LS_FILES_MAX * sizeof *m.out);
     m.item = (sbx_tq8_item *)cut(&p, &left, LS_PER_FILE * sizeof *m.item);
     m.zone = (struct ls_zones *)cut(&p, &left, LS_PER_FILE * sizeof *m.zone);
     k = left / 3;                       /* two parts for what was sent, one for what was edited */
@@ -178,7 +180,7 @@ static int memory(void)
         return -1;                      /* asked for all of them: the first that failed left the rest 0 */
     m.slot = (struct qso_rslot *)p;
     m.slots = left / sizeof *m.slot;
-    return m.win && m.tq8 && m.body && m.reply && m.add && m.row && m.pick && m.out && m.item && m.zone ? 0 : (m.slots = 0, -1);
+    return m.win && m.tq8 && m.body && m.reply && m.add && m.row && m.pick && m.item && m.zone ? 0 : (m.slots = 0, -1);
 }
 
 /* ---- the card's pieces (the remote task) ---- */
@@ -258,6 +260,7 @@ static void c_with(void *arg)
 }
 
 /* @m.add's @n bytes onto LOG.STA in one append: there whole, or not at all */
+static uint32_t added;                  /* what of m.add went onto the card at the last one */
 static void c_append(void *arg)
 {
     static uint8_t last[512] __attribute__((aligned(4)));
@@ -285,13 +288,26 @@ static void c_append(void *arg)
             n++;
         }
     }
-    if (!fat_append(dir, BOOK_STA_FILE, m.add, n, fat_day(), 0))
+    if (!fat_append(dir, BOOK_STA_FILE, m.add, n, fat_day(), 0)) {
+        added = n;
         *(uint32_t *)arg = 0;
+    }
 }
 
+/* what is on the card now is in @state too, read the same way */
 static int append(uint32_t n)
 {
-    return ls_on_card(c_append, &n) || n ? -1 : 0;
+    struct ls_sta_line l;
+
+    if (ls_on_card(c_append, &n) || n)
+        return -1;
+    for (uint32_t i = 0, from = 0; i < added; i++)
+        if (m.add[i] == '\n') {
+            if (logsend_sta_line(m.add + from, i + 1 - from, &l))
+                ls_state_line(&state, &l);
+            from = i + 1;
+        }
+    return 0;
 }
 
 /* \SHACKBOX\LOGS\TQ8: the signed files, as they were sent */
@@ -427,8 +443,12 @@ static void on_record(const uint8_t *rec, uint32_t n, void *user)
 
     (void)user;
     if (qso_rec_id(rec, n, &id, &rev, 0) && (was = ls_state_of(&state, id)) != 0) {
-        if (was->state == LSQ_SENT) {
-            view.doubt++;
+        if (was->state == LSQ_SENT || was->state == LSQ_SIGNED) {
+            was->state == LSQ_SENT ? view.doubt++ : view.signed_++;
+            return;
+        }
+        if (was->state == LSQ_BYHAND && rev <= was->rev) {
+            view.byhand++;
             return;
         }
         if ((was->state == LSQ_DONE || was->state == LSQ_CONFIRMED) && rev <= was->rev) {
@@ -444,6 +464,8 @@ static void on_record(const uint8_t *rec, uint32_t n, void *user)
         if (was->state == LSQ_REFUSED) {
             view.refused++;
             listed(&r, LS_WHY_REFUSED);
+        } else if (was->state == LSQ_BYHAND) {
+            view.byhand++;
         } else {
             view.taken++;
         }
@@ -477,6 +499,36 @@ static int due(const struct ls_sta_file *f)
     return f->state == LSF_SENT && f->tries < 2 && utc >= t + LS_AGAIN_S;
 }
 
+/* how the files stand, for the page */
+static void files(void)
+{
+    view.due = view.later = view.signed_files = view.files = 0;
+    for (int i = 0; i < state.files; i++) {
+        const struct ls_sta_file *f = &state.file[i];
+
+        if (!ls_file_open(f))
+            continue;
+        if (f->state == LSF_SIGNED)
+            view.signed_files++;
+        else
+            due(f) ? view.due++ : view.later++;
+        memcpy(view.file[view.files].name, f->name, sizeof f->name);
+        view.file[view.files].n = f->n;
+        view.file[view.files++].sent = f->state != LSF_SIGNED;
+    }
+}
+
+/* which of them are not on the card any more */
+static void c_there(void *arg)
+{
+    uint32_t dir, cl, size;
+    int r = tq8_dir(0, &dir);
+
+    (void)arg;
+    for (int i = 0; i < view.files; i++)
+        view.file[i].gone = r == E_NOFILE || (!r && fat_find_in(dir, view.file[i].name, 0, &cl, &size) == E_NOFILE);
+}
+
 static int look(void)
 {
     static const enum qso_rpass pass[2] = { QSO_R_REVISED, QSO_R_EMIT };
@@ -487,7 +539,6 @@ static int look(void)
 
     memset(&view, 0, sizeof view);
     view.slot = -1;
-    view.signed_files = outs;
     rows = 0;
     if (memory())
         return LSV_NO_MEM;
@@ -501,9 +552,9 @@ static int look(void)
         return stop ? LSV_STOPPED : LSV_CARD;
     if (state.full)
         return LSV_NO_MEM;              /* what was sent is not all known: nothing may go */
-    for (int i = 0; i < state.files; i++)
-        if (state.file[i].state == LSF_SENT || state.file[i].state == LSF_AGAIN)
-            due(&state.file[i]) ? view.due++ : view.later++;
+    files();
+    if (view.files && ls_on_card(c_there, 0))
+        return LSV_CARD;
     if ((r = book_open(&b, BOOK_LOG_FILE)))
         return r == E_NOFILE ? LSV_NO_LOG : LSV_CARD;
     if (!b.size)
@@ -578,12 +629,26 @@ static int not_signed(const int32_t *how, const uint16_t *pick, int n)
     return len ? append(len) : 0;
 }
 
+/* @o's contacts SIGNED, and the file's line after them, in one append */
+static int signed_down(const struct out *o)
+{
+    struct ls_sta_file f = { .state = LSF_SIGNED };
+    uint32_t len = 0;
+
+    memcpy(f.name, o->name, sizeof f.name);
+    stamp(&f);
+    for (int i = 0; i < o->n; i++)
+        if (logsend_sta_own(m.add, ADD_MAX, &len, o->of[i].id, o->of[i].rev, LSQ_SIGNED, o->of[i].sum))
+            return -1;
+    return logsend_sta_file(m.add, ADD_MAX, &len, &f) || append(len) ? -1 : 0;
+}
+
 static int sign(void)
 {
     static const char ident[] = "ShackBox Lib: V1.0 Config: V0.0 AllowDupes: false Source: ADIF 3.1.8 Writer: ShackBox";
     static struct key k;
     int32_t how[LS_PER_FILE];
-    int n, key_n, r;
+    int n, key_n, r, open = 0;
 
     if (memory())
         return LSE_CARD;
@@ -595,19 +660,24 @@ static int sign(void)
         return LSE_CARD;
     if (stop)
         return LSE_STOPPED;
+    for (int i = 0; i < state.files; i++)
+        open += ls_file_open(&state.file[i]);
+    if (open >= LS_FILES)
+        return LSE_FULL;
     key_n = sbx_tq8_open_seal(k.sealed, (int)k.n, (const uint8_t *)secret.pass, (int)strlen(secret.pass), secret.key,
                               sizeof secret.key);
     gone(secret.pass, sizeof secret.pass);
     if (key_n <= 0)
         return LSE_PASS;
     at(LSP_SIGN, (uint32_t)rows);
-    outs = 0;
     for (int from = 0; from < rows; from += n) {
-        struct out *o = &m.out[outs];
+        static struct out o;
         uint32_t before = (uint32_t)from;
-        struct file f = { o->name, 0, 0 };
+        struct file f = { o.name, 0, 0 };
         int len = 0;
 
+        if (open >= LS_FILES)
+            break;                      /* the rest wait until some of them went */
         n = rows - from < LS_PER_FILE ? rows - from : LS_PER_FILE;
         for (int i = 0; i < n; i++) {
             const struct ls_row *q = &m.row[from + i];
@@ -632,14 +702,21 @@ static int sign(void)
             return LSE_CARD;
         if (f.r)
             return f.r;
-        o->n = 0;
+        o.n = 0;
         for (int i = 0; i < n; i++)
             if (!how[i]) {
                 const struct ls_row *q = &m.row[from + i];
 
-                o->of[o->n++] = (struct member){ q->id, q->sum, q->rev };
+                o.of[o.n++] = (struct member){ q->id, q->sum, q->rev };
             }
-        outs++;
+        /* from here on they are never signed again, whatever comes; cut
+         * before, the file is one nobody knows, and they still wait */
+        if (signed_down(&o))
+            return LSE_CARD;
+        if (!end.files++)
+            memcpy(end.file, o.name, sizeof end.file);
+        end.signed_ += o.n;
+        open++;
     }
     return LSE_SIGNED;
 }
@@ -649,9 +726,11 @@ void ls_run_sign(void)
     memset(&end, 0, sizeof end);
     end.why = sign();
     ls_run_wipe();                      /* before a single byte goes anywhere */
-    if (end.why != LSE_SIGNED)
-        outs = 0;
-    view.signed_files = outs;
+    if (end.files) {                    /* what is left to sign, only a look at the log can say */
+        rows = 0;
+        view.waiting = 0;
+    }
+    files();
 }
 
 /* ---- the sending ---- */
@@ -678,20 +757,17 @@ static int put_down(const struct out *o, int n, int st, const struct ls_sta_file
     return logsend_sta_file(m.add, ADD_MAX, &len, f) || append(len) ? -1 : 0;
 }
 
-static int went;                        /* 1: the last file was begun: it is in LOG.STA */
-
 /* the link is there, nothing sent: written down first */
-static int begin(void *ctx, int checked)
+static int begin(void *ctx)
 {
     struct going *g = ctx;
 
     g->f.state = LSF_SENT;
     g->f.tries++;
-    g->f.unchecked = !checked;
     g->f.words[0] = 0;
     if (put_down(g->o, g->first ? g->o->n : 0, LSQ_SENT, &g->f))
         return -1;
-    went = 1;
+    end.file[0] = 0;
     phase = LSP_SEND;
     return 0;
 }
@@ -707,11 +783,12 @@ static int send_file(const struct out *o, int first, int tries)
     uint32_t n = 0;
     int r, len, w = 0, status = 0;
 
-    went = 0;
     memcpy(g.f.name, o->name, sizeof g.f.name);
     stamp(&g.f);
     if (ls_on_card(c_load, &f))
         return LSE_CARD;
+    if (first || f.r == LSE_GONE)
+        memcpy(end.file, o->name, sizeof end.file);
     if (f.r)
         return f.r;
     /* no part of the file reads as the line between the parts: its own sum is in it */
@@ -725,7 +802,7 @@ static int send_file(const struct out *o, int first, int tries)
     if (len <= 0)
         return LSE_CARD;
     at(LSP_LINK, (uint32_t)len);
-    p = (struct ls_post){ type, m.body, (uint32_t)len, unchecked, utc, begin, &g, &stop, &done };
+    p = (struct ls_post){ type, m.body, (uint32_t)len, utc, begin, &g, &stop, &done };
     r = ls_net_post(&p, m.reply, REPLY_MAX, &n);
     switch (r) {
     case LSN_ANSWER:    break;
@@ -756,26 +833,33 @@ static int send_file(const struct out *o, int first, int tries)
     return 0;
 }
 
-/* the contacts of file @name: its SENT lines, the ones just before its
- * first line */
+/* the contacts of file @name: the SIGNED or SENT lines just before its own */
 struct members {
     const char *name;
     struct out *o;
     struct member run[LS_PER_FILE];
     int n;
+    char kind;                          /* of the lines in @run: a file's are all of one */
 };
 static void on_member(const struct ls_sta_line *l, void *ctx)
 {
     struct members *c = ctx;
 
-    if (l->kind == 'S' && l->r.svc == LSVC_LOTW && l->r.state == LSQ_SENT) {
+    if ((l->kind == 'S' && l->r.svc == LSVC_LOTW && l->r.state == LSQ_SENT) ||
+        (l->kind == 'G' && l->r.state == LSQ_SIGNED)) {
+        if (c->kind != l->kind)
+            c->n = 0;
+        c->kind = l->kind;
         if (c->n < LS_PER_FILE)
-            c->run[c->n++] = (struct member){ l->r.id, 0, l->r.rev };
+            c->run[c->n++] = (struct member){ l->r.id, l->sum, l->r.rev };
         return;
     }
-    if (l->kind == 'K')
+    if (l->kind == 'K') {               /* of the SENT line before it */
+        if (c->n && c->kind == 'S' && c->run[c->n - 1].id == l->r.id)
+            c->run[c->n - 1].sum = l->sum;
         return;
-    if (l->kind == 'B' && l->f.state == LSF_SENT && c->n && !strcmp(l->f.name, c->name)) {
+    }
+    if (l->kind == 'B' && l->f.state == (c->kind == 'S' ? LSF_SENT : LSF_SIGNED) && c->n && !strcmp(l->f.name, c->name)) {
         memcpy(c->o->of, c->run, sizeof c->run);
         c->o->n = c->n;
     }
@@ -794,50 +878,126 @@ static int members(const char *name, struct out *o)
     return sta_lines(on_member, &c) || !o->n ? -1 : 0;
 }
 
-static int send(void)
+/* file @f of @state's, whatever its line says now: 0, or an LSE_ */
+static int go(const struct ls_sta_file *f)
 {
-    static struct out old;
-    int r;
+    static struct out o;
 
+    if (stop)
+        return LSE_STOPPED;
+    if (members(f->name, &o))
+        return LSE_CARD;
+    return send_file(&o, f->state == LSF_SIGNED, f->tries);
+}
+
+/* the switches and the clock: 0, or why nothing is even opened */
+static int may(void)
+{
     if (memory())
         return LSE_CARD;
     if (!allowed)
         return LSE_OFF;
-    if (!utc)
-        return LSE_NO_NET;
-    for (int i = 0; i < state.files; i++) {
-        struct ls_sta_file *f = &state.file[i];
+    return utc ? 0 : LSE_NO_NET;
+}
 
-        if (!due(f))
-            continue;
-        if (stop)
-            return LSE_STOPPED;
-        if (members(f->name, &old))
-            return LSE_CARD;
-        r = send_file(&old, 0, f->tries);
-        f->state = LSF_ACCEPTED;        /* once a press, whatever came of it: LOG.STA has the truth */
-        if (r)
-            return r;
-    }
-    while (outs) {
-        if (stop)
-            return LSE_STOPPED;
-        r = send_file(&m.out[0], 1, 0);
-        if (went) {                     /* whatever came of it: never again as a new one */
-            outs--;
-            memmove(&m.out[0], &m.out[1], (unsigned)outs * sizeof m.out[0]);
+static int send(void)
+{
+    uint8_t want[LS_FILES];             /* as things are now: each file once a press, whatever comes of it */
+    int n = state.files, r = may();
+    char gone_[13] = "";
+
+    if (r)
+        return r;
+    for (int i = 0; i < n; i++)
+        want[i] = state.file[i].state == LSF_SIGNED || due(&state.file[i]);
+    for (int i = 0; i < n; i++)
+        if (want[i] && (r = go(&state.file[i]))) {
+            if (r != LSE_GONE)
+                return r;               /* one that did not go stays, for the next press */
+            memcpy(gone_, end.file, sizeof gone_);      /* said at the end: the others go all the same */
         }
-        if (r)
-            return r;                   /* one that did not go stays, for the next press */
-    }
-    return LSE_DONE;
+    memcpy(end.file, gone_, sizeof end.file);
+    return gone_[0] ? LSE_GONE : LSE_DONE;
 }
 
 void ls_run_send(void)
 {
     memset(&end, 0, sizeof end);
     end.why = send();
-    view.signed_files = outs;
+    files();
+}
+
+/* ---- one file, as the operator says ---- */
+
+static struct ls_sta_file *the_picked(void)
+{
+    struct ls_sta_file *f = ls_state_file(&state, picked);
+
+    return f && ls_file_open(f) ? f : 0;
+}
+
+void ls_run_one(void)
+{
+    const struct ls_sta_file *f = the_picked();
+
+    memset(&end, 0, sizeof end);
+    if (!(end.why = may()))
+        end.why = !f ? LSE_CARD : (end.why = go(f)) ? end.why : LSE_DONE;
+    files();
+}
+
+static int mark(void)
+{
+    static struct out o;
+    struct ls_sta_file *was = the_picked(), f;
+    uint32_t len = 0;
+
+    if (memory() || !was)
+        return LSE_CARD;
+    f = *was;
+    if (members(f.name, &o))
+        return LSE_CARD;
+    if (utc)
+        stamp(&f);
+    f.state = LSF_BYHAND;
+    f.words[0] = 0;
+    /* SENT for the rest of the radio, and that it was not this radio */
+    for (int i = 0; i < o.n; i++) {
+        struct ls_sta_rec r = { o.of[i].id, o.of[i].rev, LSVC_LOTW, LSQ_SENT, f.date };
+
+        if (logsend_sta_append(m.add, ADD_MAX, &len, &r, "") ||
+            logsend_sta_own(m.add, ADD_MAX, &len, r.id, r.rev, LSQ_BYHAND, o.of[i].sum))
+            return LSE_CARD;
+    }
+    return logsend_sta_file(m.add, ADD_MAX, &len, &f) || append(len) ? LSE_CARD : LSE_MARKED;
+}
+
+void ls_run_mark(void)
+{
+    memset(&end, 0, sizeof end);
+    end.why = mark();
+    files();
+}
+
+static int anew(void)
+{
+    static struct out o;
+    struct ls_sta_file *was = the_picked(), f;
+    struct file there = { picked, 0, 0 };
+
+    if (memory() || !was || members(was->name, &o) || ls_on_card(c_load, &there) || there.r != LSE_GONE)
+        return LSE_CARD;
+    f = *was;
+    f.state = LSF_REJECTED;             /* as in again(): settled, and its name never used again */
+    f.words[0] = 0;
+    return put_down(&o, o.n, LSQ_WAITING, &f) ? LSE_CARD : LSE_ANEW;
+}
+
+void ls_run_anew(void)
+{
+    memset(&end, 0, sizeof end);
+    end.why = anew();
+    files();
 }
 
 /* ---- the operator's TRY AGAIN ---- */
@@ -895,8 +1055,12 @@ void ls_run_demo(int work)
     };
 
     memset(&view, 0, sizeof view);
-    view = (struct ls_view){ .state = LSV_READY, .waiting = 137, .doubt = 12, .taken = 2041, .refused = 1, .held = 10,
-                             .later = 1, .slot = 0, .call = "Q0XYZ" };
+    view = (struct ls_view){ .state = LSV_READY, .waiting = 137, .signed_ = 160, .doubt = 12, .byhand = 9,
+                             .taken = 2041, .refused = 1, .held = 10, .later = 1, .signed_files = 2, .files = 4,
+                             .slot = 0, .call = "Q0XYZ",
+                             .file = { { .n = 12, .sent = 1 }, { .n = 7, .gone = 1 }, { .n = 100 }, { .n = 60 } } };
+    for (int i = 0; i < view.files; i++)
+        ls_file_name(view.file[i].name, i < 2 ? 20261224u + (uint32_t)i : 20261226, i == 3);
     for (unsigned i = 0; i < sizeof made / sizeof made[0]; i++) {
         strcpy(view.list[i].call, made[i].call);
         strcpy(view.list[i].date, "2026-12-24");

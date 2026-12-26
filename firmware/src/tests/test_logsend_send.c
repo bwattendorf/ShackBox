@@ -351,14 +351,30 @@ int main(void)
         c.seen_first = 1;
         c.on[LSVC_LOTW] = 1;
         c.on[LSVC_QRZ] = 1;
-        c.lotw_unchecked = 1;
         c.allow_log_only[LSVC_QRZ] = 1;
         int n = ls_cfg_write(&c, raw, sizeof raw);
         CHECK(n > 0);
         CHECK(ls_cfg_parse(raw, (uint32_t)n, &c2) == 0);
         CHECK(c2.master == 1 && c2.seen_first == 1 && c2.on[LSVC_LOTW] == 1 &&
-              c2.on[LSVC_QRZ] == 1 && c2.lotw_unchecked == 1 &&
+              c2.on[LSVC_QRZ] == 1 &&
               c2.allow_log_only[LSVC_QRZ] == 1 && c2.on[LSVC_EQSL] == 0);
+        /* a file of the days when a link not checked could be allowed: the
+         * switches as they were, the leave gone, and gone when written */
+        {
+            struct ls_queue_cfg old;
+            struct ls_contact good = { LS_PATH_DIRECT, 1, 1, 1 };
+            uint8_t have[LSVC_N] = { 1, 1, 1, 1, 1, 1 }, again[64];
+            int why;
+
+            CHECK(raw[4] == 0);
+            raw[4] = 1;
+            raw[n - 1]++;                       /* its sum */
+            CHECK(ls_cfg_parse(raw, (uint32_t)n, &c2) == 0);
+            CHECK(c2.master == 1 && c2.on[LSVC_LOTW] == 1);
+            ls_cfg_to_queue(&c2, 0, have, 0, &old);
+            CHECK(logsend_decide(&good, LSVC_LOTW, &old, &why) == 0 && why == LSH_NO_TLS);
+            CHECK(ls_cfg_write(&c2, again, sizeof again) == n && again[4] == 0);
+        }
         /* a damaged file reads as everything-off */
         raw[3] ^= 0xFF; /* flip the master byte -> checksum fails */
         CHECK(ls_cfg_parse(raw, (uint32_t)n, &c2) == -1);
