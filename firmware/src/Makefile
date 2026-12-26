@@ -753,6 +753,10 @@ export TEST_SRC_log_browse := -Iapps/log \
 TESTS += log_search
 export TEST_SRC_log_search := -Iapps/log \
     $(if $(LOG_HOST_LIB),apps/log/log_search.c $(LOG_HOST_LIB) -lpthread -ldl,-DLOG_SEARCH_NO_LIB)
+# test_log_find: LOG.BIN's card driver (apps/log/log_card.c) with its search
+TESTS += log_find
+export TEST_SRC_log_find := -Iapps/log -Iapps/kit \
+    $(if $(LOG_HOST_LIB),apps/log/log_search.c apps/log/log_browse.c app/qso_resolve.c $(LOG_HOST_LIB) -lpthread -ldl,-DLOG_SEARCH_NO_LIB)
 export TEST_SRC_nfm_voice := dsp/tonesq.c
 # test_dig_half under UBSan: a negative sample shifted left is undefined in C
 # (found by the simulator's SAN=1 build, dig_half.c's middle tap)

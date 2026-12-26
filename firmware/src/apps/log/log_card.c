@@ -5,7 +5,6 @@
 #define LOG_TAG "logapp"
 #include "log_card.h"
 
-#include <string.h>
 
 #include "FreeRTOS.h"
 #include "task.h"
@@ -219,7 +218,7 @@ void log_poll(void)
 void log_start(void)
 {
     memset(&snap, 0, sizeof snap);
-    memset(&flt, 0, sizeof flt);
+    log_filter_all(&flt);
     flt_on = 0;
     tbl_ready = 0;
     snap.state = LGB_READING;
@@ -246,7 +245,7 @@ void log_search_set(const struct log_filter *f)
         flt = *f;
         flt_on = log_filter_active(f);
     } else {
-        memset(&flt, 0, sizeof flt);
+        log_filter_all(&flt);
         flt_on = 0;
     }
     want_top = 0;
