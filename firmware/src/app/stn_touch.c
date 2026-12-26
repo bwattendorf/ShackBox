@@ -87,6 +87,16 @@ void stn_touch(lv_obj_t *obj, int how, stn_pick_fn pick, intptr_t user)
     lv_obj_add_event_cb(obj, on_gone, LV_EVENT_DELETE, t);
 }
 
+/* the last call a finger opened from decoded text: a LOG key prefills with
+ * it (stn_touch.h). Not cleared: the most recent station named in the text. */
+static char last_text_call[16];
+
+void stn_last_text_call(char *out, int cap)
+{
+    if (cap > 0)
+        lv_snprintf(out, cap, "%s", last_text_call);
+}
+
 /* the call under the finger in the label @user */
 static int text_pick(intptr_t user, struct stn_open *o)
 {
@@ -102,6 +112,7 @@ static int text_pick(intptr_t user, struct stn_open *o)
     p.y -= a.y1;
     if (stn_at_text(lv_label_get_text(l), (int)lv_label_get_letter_on(l, &p, false), o->q.call))
         return 0;
+    lv_snprintf(last_text_call, sizeof last_text_call, "%s", o->q.call);    /* a LOG key may prefill with it */
     lv_snprintf(o->h.text, sizeof o->h.text, "%s", tr(STR_STN_IN_TEXT));   /* named there: maybe not the one heard */
     return 1;
 }

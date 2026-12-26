@@ -10,6 +10,7 @@
 #include "stn_touch.h"
 #include "theme.h"
 #include "tx_guard.h"
+#include "kit_qso.h"
 
 #define W        480
 #define H        272
@@ -157,9 +158,21 @@ static void on_key(lv_event_t *e)
     }
 }
 
+/* LOG: the call the operator tapped in the messages (its current contact)
+ * onto the shared confirm card, mode MFSK submode JS8; none tapped opens the
+ * call entry. It keys nothing: JS8 transmit is TX/STOP through tx_guard. */
+static void on_log(lv_event_t *e)
+{
+    char call[16];
+
+    (void)e;
+    stn_last_text_call(call, sizeof call);
+    kit_qso_log(call, "MFSK", "JS8", "", "");
+}
+
 void js8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
-    lv_obj_t *box, *title;
+    lv_obj_t *box, *title, *log, *log_l;
 
     memset(&o, 0, sizeof o);
     o.root = root;
@@ -167,6 +180,16 @@ void js8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     title = text(root, &lv_font_montserrat_20, 0xE8ECF4, 10, top + 6);
     lv_label_set_text(title, "JS8");
     o.info = text(root, &lv_font_montserrat_14, 0xE8ECF4, 70, top + 10);
+    lv_obj_set_width(o.info, W - 70 - 60);   /* stops before the LOG key on the right */
+    lv_label_set_long_mode(o.info, LV_LABEL_LONG_DOT);
+    /* LOG on the top row's right, clear of the TX and STOP keys on the bottom */
+    log = lv_button_create(root);
+    lv_obj_set_size(log, 50, 28);
+    lv_obj_set_pos(log, W - 56, top + 4);
+    log_l = lv_label_create(log);
+    lv_label_set_text(log_l, "LOG");
+    lv_obj_center(log_l);
+    lv_obj_add_event_cb(log, on_log, LV_EVENT_CLICKED, 0);
     box = lv_obj_create(root);
     lv_obj_set_size(box, W - 12, LIST_H);
     lv_obj_set_pos(box, 6, top + LIST_Y - 10);

@@ -345,10 +345,14 @@ static void link_run(void)
     }
     if (ring_mic.wr != ring_mic.rd) {
         static int16_t out[256 * LINK_TX_PER];
+        static uint32_t keyup;          /* the key-up the modulator was started for */
         int per = m->tx_per ? m->tx_per : LINK_TX_PER;  /* FreeDV: 1 */
         int step = m->tx_step ? m->tx_step : LINK_STEP;
 
-        if (!transmitting || ticks() - mic_last > TX_GAP_MS * TICKS_PER_MS) {
+        /* another key-up is another transmission, however soon: a PTT right
+           after the hotspot's call never sends what is left of it */
+        if (!transmitting || keyup != tx_guard_keyups() || ticks() - mic_last > TX_GAP_MS * TICKS_PER_MS) {
+            keyup = tx_guard_keyups();
             transmitting = 1;
             tx_stopping = tx_sent = 0;
             radio_tx_hold = 1;          /* the transmitter on until the terminator is out */

@@ -24,15 +24,21 @@ echo page links
 fit
 shot links_3_links.png
 # NETWORKS to 3, RF MODE to AUTO
-ui touch 360 85
+ui touch 240 85
 wait 300
-ui touch 360 85
+ui touch 240 85
 wait 500
-ui touch 120 85
+ui touch 100 85
 wait 500
 echo page links_4_three
 fit
 shot links_4_three.png
+# TX POWER: 1 % first, a tap 2 %
+ui touch 395 85
+wait 500
+echo page links_4_power
+fit
+shot links_4_power.png
 # back to the page, LINK ON: no Wi-Fi network in the simulator
 ui key EXIT
 wait 300

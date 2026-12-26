@@ -3356,8 +3356,71 @@ static void ask_seconds(void)
         }
 }
 
+/* The hotspot's own ceiling (Bruce, 2026-12-26): 1 % while it is the one
+ * keyed, Max TX Power at 100 % or not; every other source as before, and
+ * the operator's own ceiling (the knobs, the pages) never touched by it */
+static void hotspot_power(void)
+{
+    static const uint8_t *const tables[3] = { table_a, table_b, table_odd };
+    const uint32_t hz = MHZ(438.5);
+
+    CHECK_EQ(TX_GUARD_HOTSPOT_PCT, 1);
+    for (int max = 1; max <= 100; max += max == 1 ? 9 : 10) {
+        tx_guard_init();
+        tx_guard_set_enabled(1);
+        tx_guard_set_ptt_lock(0);
+        CHECK_EQ(tx_guard_set_max_power(max), 0);
+        CHECK_EQ(tx_guard_ceiling_now(), max);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_OK);
+        CHECK_EQ(tx_guard_ceiling_now(), max);          /* granted, not keyed: nothing yet */
+        uint32_t n = tx_guard_keyups();
+        tx_guard_keyed(1);                              /* radio.c: before the first drive */
+        CHECK_EQ(tx_guard_keyups(), n + 1);
+        CHECK_EQ(tx_guard_ceiling_now(), 1);
+        CHECK_EQ(tx_guard_ceiling(), max);              /* the knobs' */
+        CHECK_EQ(tx_guard_power(100), max);
+        for (int k = 0; k < 3; k++) {
+            const uint8_t *t = tables[k];
+
+            for (int pct = 0; pct <= 100; pct++)
+                CHECK(tx_guard_drive_target(t, pct, -1) <= t[1]);
+            if (t != table_odd)         /* not rising: lower than its 1 % is right too */
+                CHECK_EQ(tx_guard_drive_target(t, 100, -1), t[1]);
+            CHECK(tx_guard_drive_target(t, 100, 0xFF) <= t[1]);     /* a drive by hand too */
+        }
+        tx_guard_ptt(1);                                /* a PTT meanwhile does not lift it */
+        CHECK_EQ(tx_guard_ceiling_now(), 1);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, hz, RADIO_DMR, 0), TXG_OK);
+        CHECK_EQ(tx_guard_ceiling_now(), 1);            /* asked, the hotspot still the one keyed */
+        CHECK_EQ(tx_guard_drive_target(table_b, 100, -1), table_b[1]);
+        for (int h = 1; h <= 100; h++) {                /* set higher: up to it, never over Max TX Power */
+            CHECK_EQ(tx_guard_set_hotspot_power(h), 0);
+            CHECK_EQ(tx_guard_ceiling_now(), h < max ? h : max);
+            CHECK(tx_guard_drive_target(table_b, 100, 0xFF) <= tx_guard_drive_of(table_b, h < max ? h : max));
+        }
+        CHECK_EQ(tx_guard_set_hotspot_power(5), 0);
+        CHECK_EQ(tx_guard_set_hotspot_power(0), -1);    /* bad: as it was */
+        CHECK_EQ(tx_guard_set_hotspot_power(101), -1);
+        CHECK_EQ(tx_guard_set_hotspot_power(-1), -1);
+        CHECK_EQ(tx_guard_hotspot_power(), 5);
+        tx_guard_keyed(0);
+        tx_guard_ptt(0);
+        CHECK_EQ(tx_guard_ceiling_now(), max);          /* over: the operator's again */
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, hz, RADIO_FM, 0), TXG_OK);
+        tx_guard_keyed(1);
+        CHECK_EQ(tx_guard_ceiling_now(), max);
+        CHECK_EQ(tx_guard_drive_target(table_b, 100, -1), tx_guard_drive_of(table_b, max));
+        tx_guard_keyed(0);
+        tx_guard_init();
+        CHECK_EQ(tx_guard_hotspot_power(), 1);          /* every start: 1 % until the settings */
+    }
+    for (int b = -1; b < 256; b++)
+        CHECK_EQ(tx_guard_hotspot_power_of(b), b >= 1 && b <= 100 ? b : 1);
+}
+
 int main(void)
 {
+    hotspot_power();
     ask_seconds();
     psk_source();
     hell_source();

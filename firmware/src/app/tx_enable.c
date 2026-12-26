@@ -10,6 +10,7 @@
 void tx_enable_load(const struct settings *s)
 {
     tx_guard_set_max_power(tx_guard_max_power_of(s->tx_max_pct));
+    tx_guard_set_hotspot_power(tx_guard_hotspot_power_of(s->hsx_tx_pct));
     tx_guard_set_auto_min(tx_enable_auto_of(s->tx_auto_min));
     tx_guard_set_enabled(0);
 }

@@ -13,6 +13,7 @@
 #include "app_kit.h"
 #include "fat.h"
 #include "kit_launch.h"
+#include "kit_qso.h"
 #include "kit_radio.h"
 #include "kit_station.h"
 #include "lib.h"
@@ -173,14 +174,13 @@ static void on_key(lv_event_t *e)
     taskEXIT_CRITICAL();
     if (k == K_WATCH)
         reread = 1;
-    if (k == K_LOG) {                   /* the picked station (NEXT) into the log; keys nothing */
+    if (k == K_LOG) {                   /* the picked station (NEXT) onto the confirm card; keys nothing */
         struct skim_spot_line nl;
 
         taskENTER_CRITICAL();
         nl = next_line;
         taskEXIT_CRITICAL();
-        if (nl.call[0])
-            kit_out_qso(nl.call, "", "CW", "", "599", "599");
+        kit_qso_log(nl.call, "CW", "", "599", "599");   /* no NEXT yet: the call entry opens */
     }
     if (k == K_EXIT)
         app_kit_exit();

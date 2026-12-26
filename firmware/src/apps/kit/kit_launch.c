@@ -20,6 +20,7 @@ static uint32_t seq;                    /* this start's; 0: nothing to answer */
 #define AGE_OFF 52u                     /* the 6 age digits' offset in the record */
 static struct { uint32_t press_ms; uint16_t off; } qso_pend[KIT_QSO_PEND];
 static int qso_n_pend;
+static int qso_saved;                   /* contacts logged this session (kit_log_count) */
 static int (*utc_src)(uint32_t *date, uint32_t *time);  /* a real UTC, or NULL */
 
 static uint32_t qso_ms(void)
@@ -38,6 +39,7 @@ void kit_launch_take(void)
         r = launch_in_get(LAUNCH_IN(LAUNCH_BLOCK), seq, &in);
     launch_clear(LAUNCH_IN(LAUNCH_BLOCK));
     qso_n_pend = 0;
+    qso_saved = 0;
     if (seq)
         launch_out_begin(&out, LAUNCH_OUT(LAUNCH_BLOCK), seq);
     LOGI("the launch block: %s, %d arguments%s", launch_why(r), in.n_args, in.has_tune ? ", a frequency" : "");
@@ -98,13 +100,26 @@ static int qso_add(const char *adif, int n, int age_inner)
     taskENTER_CRITICAL();               /* two tasks at once: one after the other */
     used_before = out.used;
     r = launch_out_add(&out, seq, LT_LOG, adif, (unsigned)n);
-    if (!r && age_inner >= 0 && qso_n_pend < KIT_QSO_PEND) {
-        qso_pend[qso_n_pend].press_ms = qso_ms();
-        qso_pend[qso_n_pend].off = (uint16_t)(LAUNCH_HEAD + used_before + 2 + (unsigned)age_inner);
-        qso_n_pend++;
+    if (!r) {
+        qso_saved++;
+        if (age_inner >= 0 && qso_n_pend < KIT_QSO_PEND) {
+            qso_pend[qso_n_pend].press_ms = qso_ms();
+            qso_pend[qso_n_pend].off = (uint16_t)(LAUNCH_HEAD + used_before + 2 + (unsigned)age_inner);
+            qso_n_pend++;
+        }
     }
     taskEXIT_CRITICAL();
     return r;
+}
+
+int kit_log_count(void)
+{
+    return qso_saved;
+}
+
+int kit_log_full(void)
+{
+    return out.full;
 }
 
 int kit_out_qso(const char *call, const char *grid, const char *mode, const char *submode,

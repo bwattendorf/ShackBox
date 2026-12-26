@@ -19,6 +19,7 @@
 #include "tx_guard.h"
 #include "gen_tx_text.h"
 #include "lang.h"
+#include "kit_qso.h"
 
 #undef LOG_TAG
 #define LOG_TAG "hell"
@@ -284,6 +285,14 @@ static lv_obj_t *label(int x, int y, const lv_font_t *f, uint32_t colour, const 
     return l;
 }
 
+/* LOG: Hell has no tapped call (it reads a strip, not callsigns), so its LOG
+ * opens the confirm card's call entry; keys nothing. */
+static void on_log(lv_event_t *e)
+{
+    (void)e;
+    kit_qso_log("", "HELL", "", "599", "599");
+}
+
 void hell_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     static const char *const scale[4] = { "0", "1000", "2000", "3000 Hz" };
@@ -293,6 +302,7 @@ void hell_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     memset(&h, 0, sizeof h);
     h.root = h.p.root = root;
     h.p.exit = exit;
+    h.p.top = top;                      /* dig_page_log_key reads it for the bar */
     h.top = top;
     h.bins = DIG_HZ_BIN(SPAN_HZ);
     h.rmode_shown = h.line_shown = h.line2_shown = h.mode_shown = h.con_shown = h.auto_shown = -1;
@@ -339,6 +349,7 @@ void hell_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     dig_page_key(&h.p, top + 2 + 3 * KEY_DY, KEY_H, on_contrast, tr(STR_HELL_CONTRAST), &h.con_val);
     dig_page_key(&h.p, top + 2 + 4 * KEY_DY, KEY_H, on_clear, tr(STR_HELL_CLEAR), 0);
     dig_page_key(&h.p, top + 2 + 5 * KEY_DY, KEY_H, on_tx, tr(STR_HELL_TX), 0);
+    dig_page_log_key(&h.p, on_log);
     dig_page_return(&h.p, top + 190);
     hell_rx_auto(autos);
     restart();

@@ -662,7 +662,10 @@ struct settings {
                                          * exactly NEEDED_SAVED_ON (0x5A) ON (a short alert
                                          * for a new one); anything else OFF (the default).
                                          * Speaker only; never while transmitting */
-    uint8_t pad903[1];                  /* 903: free, saved as 0 */
+    uint8_t hsx_tx_pct;                 /* 903 DV GW > SETUP > LINKS > TX POWER: the hotspot's
+                                         * own power ceiling, percent (tx_guard.h
+                                         * TX_GUARD_HOTSPOT_PCT): 1..100; 0 (the default, a
+                                         * reset, every older file) and anything else 1 % */
     /* 904..911 the clock chip (app/utc_clock.h): its own time less UTC, in
      * seconds, as the GPS last showed it 904, and that UTC 908 (Unix
      * seconds). 908 outside 2025..2099 (0: every file before it, a reset):

@@ -1617,7 +1617,8 @@ radio yet. RF transmit: **Transmit: bench only**. Details:
    channel, tune the radio there in the handheld's mode, and turn **RELAY**
    ON. Your calls now go to the network. Nothing is transmitted yet.
 5. To hear the network on the handheld, turn **RF TX** ON and choose TX
-   MODE. **This transmits:** Transmit ON, dummy load first, handheld on low
+   MODE. **This transmits**, at SETUP > LINKS > **TX POWER**: 1 % (about 0.1 W)
+   until you change it, never above Max TX Power. Transmit ON, dummy load first, handheld on low
    power a few feet away. Never connect the handheld to the radio with a
    cable.
 6. For a handheld in one mode and a network in another, turn **XCODE** ON.
