@@ -1283,6 +1283,10 @@ static int set_at(uint32_t shown, uint32_t hz, int mode)
     front_end(band, hz);
     if (mode != radio.mode || band != radio.band || !radio.rx)
         mode_words(mode, band);
+    else if (mode == RADIO_FM && radio.filter != filter_of(mode)) {
+        cmd(0x01845E51);                        /* its width changed in FM (radio_mode_keep: a code plug channel */
+        filter_words(mode, filter_of(mode));    /* left): the DSP's too */
+    }
     radio.band = band;
     radio.mode = mode;
     radio.filter = filter_of(mode);
@@ -3739,7 +3743,7 @@ void radio_poll(void)
             mode = tx_guard_cp_back_mode(hz, radio.mode);
             if (!radio_mode_ok(mode, hz))
                 mode = radio.mode;
-        } else if (tx_guard_cp_on(&c) && hz == c.hz && mode != c.mode) {
+        } else if ((tx_guard_cp_on(&c) && hz == c.hz && mode != c.mode) || tx_guard_cp_named(hz, mode, done)) {
             radio_cp_hand = 1;          /* another mode chosen on the channel */
         }
         if ((hz != radio.hz || mode != radio.mode) && radio_set(hz, mode) < 0) {
@@ -3751,7 +3755,7 @@ void radio_poll(void)
             }                           /* else one asked meanwhile: that one next */
             pins_irq_restore(irq);
         }
-        tx_guard_cp_tuned(done);        /* a code plug pick carried out, or not (tx_guard.h) */
+        tx_guard_cp_tuned(done, radio.mode);    /* a code plug pick carried out, or not (tx_guard.h) */
     }
     if (tx_guard_cp_away() || tx_guard_cp_failed())     /* off the channel, however: the operator's own settings now */
         cp_poll();

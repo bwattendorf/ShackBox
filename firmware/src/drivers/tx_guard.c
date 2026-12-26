@@ -1130,8 +1130,10 @@ static struct {
     struct tx_guard_cp_ch on, next;     /* on.hz 0: the VFO. Written in a critical section */
     volatile unsigned seq;              /* the pick's request's radio_want_seq (asked) */
     volatile uint8_t wait, asked, failed;
+    volatile uint8_t named;             /* RADIO_* + 1 asked by name on the pick's frequency since (tx_guard_cp_named) */
     volatile uint8_t gone;              /* the VFO's settings are back, the radio not away yet (tx_guard_cp_leave) */
     volatile uint8_t around;            /* SIMPLEX chosen by hand (duplex.c) */
+    volatile uint8_t his;               /* the VFO's settings are in on @on (tx_guard_cp_leave): SIMPLEX there is the VFO's */
     volatile uint8_t air, air_cc;       /* TXG_AIR_*: the frequency, the channel's color code on it */
     volatile uint32_t id;               /* what a key-up would send now, FM or DV (tx_guard_cp_sends) */
 } cp;
@@ -1174,6 +1176,7 @@ void tx_guard_cp_asked(unsigned seq)
     if (cp.wait) {
         cp.seq = seq;
         cp.asked = 1;
+        cp.named = 0;
     }
     taskEXIT_CRITICAL();
 }
@@ -1183,7 +1186,25 @@ void tx_guard_set_dial(uint32_t shown)
     cp.dial = shown;                    /* one word, no RTOS call: BOOT.BIN links radio.c without one */
 }
 
-void tx_guard_cp_tuned(unsigned done)
+/* in a critical section: the pick's request is @done, or one asked since */
+static int cp_pick_by(unsigned done)
+{
+    return cp.wait && cp.asked && (int)(done - cp.seq) >= 0;
+}
+
+int tx_guard_cp_named(uint32_t hz, int mode, unsigned done)
+{
+    int r;
+
+    taskENTER_CRITICAL();
+    r = cp_pick_by(done) && cp.next.hz == hz && cp.next.mode != mode;
+    if (r)
+        cp.named = (uint8_t)(mode + 1);
+    taskEXIT_CRITICAL();
+    return r;
+}
+
+void tx_guard_cp_tuned(unsigned done, int mode)
 {
     taskENTER_CRITICAL();
     if (cp.gone) {
@@ -1191,11 +1212,13 @@ void tx_guard_cp_tuned(unsigned done)
             cp.on.hz = 0;               /* its settings were back before: the VFO */
         cp.gone = 0;
     }
-    if (cp.wait && cp.asked && (int)(done - cp.seq) >= 0) {
+    if (cp_pick_by(done)) {
         cp.asked = 0;
-        if (cp.next.hz && cp.dial == cp.next.hz) {
+        if (cp.next.hz && cp.dial == cp.next.hz && (mode == cp.next.mode || mode + 1 == cp.named || cp.next.home)) {
             cp.on = cp.next;            /* there: the channel's own rules now */
-            cp.wait = 0;
+            if (mode != cp.next.mode && mode + 1 != cp.named)
+                cp.on.rx_only = 1;      /* its mode refused, and nowhere to go back to */
+            cp.wait = cp.his = 0;
         } else {
             cp.failed = 1;              /* refused, or a later request took the radio elsewhere: still every
                                            key-up refused, until what the pick set is put back (cp_tune.c) */
@@ -1242,6 +1265,7 @@ void tx_guard_cp_put(const struct tx_guard_cp_ch *c)
 {
     taskENTER_CRITICAL();
     cp.on = *c;
+    cp.his = 0;
     taskEXIT_CRITICAL();
 }
 
@@ -1249,7 +1273,7 @@ void tx_guard_cp_leave(void)
 {
     taskENTER_CRITICAL();
     if (cp.on.hz)
-        cp.gone = 1;
+        cp.gone = cp.his = 1;
     taskEXIT_CRITICAL();
 }
 
@@ -1272,7 +1296,9 @@ int tx_guard_cp_back_mode(uint32_t hz, int mode)
     int r = mode;
 
     taskENTER_CRITICAL();
-    if (cp.on.hz && cp.on.hz != hz && cp.on.back)
+    if (cp.wait && cp.asked && cp.next.hz == hz)
+        r = cp.next.mode;               /* a pick of @hz not carried out yet: it is still that channel */
+    else if (cp.on.hz && cp.on.hz != hz && cp.on.back)
         r = cp.on.back - 1;
     taskEXIT_CRITICAL();
     return r;
@@ -1328,7 +1354,7 @@ int tx_guard_cp_why(uint32_t tx_hz, int mode, int digital)
         r = TXG_OK;                     /* the operator's own VFO */
     else if (cp.on.rx_only || !cp.on.tx_hz)
         r = TXG_CP_RX_ONLY;
-    else if ((tx_hz != cp.on.tx_hz && !(cp.around && tx_hz == cp.on.hz)) || mode != cp.on.mode ||
+    else if ((tx_hz != cp.on.tx_hz && !(cp.around && !cp.his && tx_hz == cp.on.hz)) || mode != cp.on.mode ||
              ((mode == RADIO_FM || RADIO_MODE_DV(mode)) && (cp.id != cp.on.id || !cp.id || cp.id == TXG_CP_ID_NONE)))
         r = TXG_CP_NOT;
     taskEXIT_CRITICAL();

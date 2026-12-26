@@ -702,7 +702,9 @@ int tx_guard_rx_page(void);
  *                       still refused, but off that channel for good. Never
  *                       while the channel's settings are in
  *   tx_guard_cp_back_mode  the mode for a request to @hz that names none:
- *                       the VFO's own when it leaves the channel, else @mode
+ *                       the VFO's own when it leaves the channel, the
+ *                       channel's when it is a pick's frequency and the
+ *                       pick not carried out yet, else @mode
  *   tx_guard_set_dial   drivers/radio.c set_at only: where the radio now
  *                       is, as shown
  *   tx_guard_cp_sends   drivers/radio.c only, before a key-up is asked:
@@ -715,8 +717,19 @@ int tx_guard_rx_page(void);
  *                       the color code a DMR one sends (@cc, -1 not known:
  *                       then COLOR CODE FREE refuses)
  *   tx_guard_cp_around  drivers/duplex.c only: SIMPLEX chosen by hand
+ *                       (not the VFO's, back in on a channel by
+ *                       tx_guard_cp_leave and the radio not gone)
+ *   tx_guard_cp_named   drivers/radio.c radio_poll only: @mode asked by
+ *                       name for @hz (@done its radio_want_seq). 1: a pick
+ *                       of @hz was not carried out yet: that channel, @mode
+ *                       chosen by hand on it (tx_guard_cp_hand must follow)
  *   tx_guard_cp_tuned   drivers/radio.c radio_poll only: a request
- *                       carried out or refused (its radio_want_seq)
+ *                       carried out or refused (its radio_want_seq), the
+ *                       radio in @mode: a pick is carried out only on the
+ *                       channel's frequency and in its mode. One coming
+ *                       back to a channel (@home) with its mode refused
+ *                       there: on it, but receive only (never the VFO on a
+ *                       frequency he did not tune to)
  *   tx_guard_cp_at      on a channel, and @hz is its frequency: *@c it
  *   tx_guard_cp_on      on a channel now (the screen): *@c it
  *   tx_guard_cp_vfo     on the operator's own VFO, nothing under way: what
@@ -739,6 +752,7 @@ struct tx_guard_cp_ch {
     uint8_t rule;                       /* TXG_CP_ALWAYS.. */
     uint8_t cc;                         /* the color code a DMR key-up sends; TXG_CP_CC_NONE not known */
     uint8_t back;                       /* the VFO's own mode, RADIO_* + 1; 0 none */
+    uint8_t home;                       /* a pick that comes back to it: the radio was brought to @hz for it */
 };
 void tx_guard_cp_pick(void);
 void tx_guard_cp_channel(const struct tx_guard_cp_ch *c);
@@ -756,7 +770,8 @@ void tx_guard_set_dial(uint32_t shown);
 void tx_guard_cp_sends(uint32_t id);
 void tx_guard_cp_hand(int mode, uint32_t id, int cc);
 void tx_guard_cp_around(int on);
-void tx_guard_cp_tuned(unsigned done);
+int tx_guard_cp_named(uint32_t hz, int mode, unsigned done);
+void tx_guard_cp_tuned(unsigned done, int mode);
 int tx_guard_cp_at(uint32_t hz, struct tx_guard_cp_ch *c);
 int tx_guard_cp_on(struct tx_guard_cp_ch *c);
 int tx_guard_cp_vfo(void);

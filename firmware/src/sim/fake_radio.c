@@ -781,7 +781,8 @@ static void requests(void)
             mode = tx_guard_cp_back_mode(radio_want_hz, radio.mode);
             if (!radio_mode_ok(mode, radio_want_hz))
                 mode = radio.mode;
-        } else if (tx_guard_cp_on(&c) && radio_want_hz == c.hz && mode != c.mode) {
+        } else if ((tx_guard_cp_on(&c) && radio_want_hz == c.hz && mode != c.mode) ||
+                   tx_guard_cp_named(radio_want_hz, mode, radio_want_seq)) {
             radio_cp_hand = 1;
         }
         done = radio_want_seq;
@@ -789,7 +790,7 @@ static void requests(void)
             radio_want_hz = radio.hz;
             radio_want_mode = radio.mode;
         }
-        tx_guard_cp_tuned(done);        /* as radio.c radio_poll */
+        tx_guard_cp_tuned(done, radio.mode);    /* as radio.c radio_poll */
     }
     if (tx_guard_cp_away() || tx_guard_cp_failed())
         cp_poll();
