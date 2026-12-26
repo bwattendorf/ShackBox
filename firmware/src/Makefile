@@ -1066,7 +1066,7 @@ export TEST_SRC_weak_own := -DWEAK_OWN_CODES=1 $(TEST_SRC_weak_app)
 TESTS += awards_app
 AWARDS_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_awards_add_adif' && echo $(SBX_MODES_HOST_LIB)))
 export TEST_SRC_awards_app := -Iapps/awards \
-    $(if $(AWARDS_HOST_LIB),apps/awards/awards_work.c $(AWARDS_HOST_LIB) -lpthread -ldl,-DAWARDS_NO_LIB)
+    $(if $(AWARDS_HOST_LIB),apps/awards/awards_work.c app/qso_resolve.c $(AWARDS_HOST_LIB) -lpthread -ldl,-DAWARDS_NO_LIB)
 # test_hc_stations: STATIONS.CSV into the HamClock app's station list
 TESTS += hc_stations
 export TEST_SRC_hc_stations := app/maiden.c app/world_st.c app/world_map.c app/sun.c app/hs_pos.c app/hs_core.c app/prefix.c app/prefix_tab.c apps/hamclock/hc_stations.c

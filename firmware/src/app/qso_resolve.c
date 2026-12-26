@@ -282,3 +282,39 @@ int qso_rslv_feed_stream(void *user, qso_rd512 rd, uint32_t size, uint8_t *win,
     return stream(user, rd, size, win, wincap, (struct qso_rslot *)slots,
                   nslots, 0, emit, euser);
 }
+
+uint32_t qso_rec_end(const uint8_t *log, uint32_t len, uint32_t s)
+{
+    return s < len ? rec_end(log, len, s) : 0;
+}
+
+#define QSO_SEEN_ZERO 0xA5A5A5A5u        /* the stored value for signature 0 */
+
+void qso_seen_reset(struct qso_seen *s, uint32_t *mem, uint32_t words)
+{
+    s->slots = mem;
+    s->words = words;
+    s->used = 0;
+    if (words)
+        memset(mem, 0, (size_t)words * sizeof *mem);
+}
+
+int qso_seen_add(struct qso_seen *s, uint32_t sig)
+{
+    if (!s->words)
+        return 1;                        /* no set: never dedup, count all */
+    if (!sig)
+        sig = QSO_SEEN_ZERO;
+    uint32_t h = (sig * 2654435761u) % s->words;
+    for (uint32_t probe = 0; probe < s->words; probe++) {
+        uint32_t k = (h + probe) % s->words;
+        if (!s->slots[k]) {
+            s->slots[k] = sig;
+            s->used++;
+            return 1;                    /* new */
+        }
+        if (s->slots[k] == sig)
+            return 0;                    /* already present */
+    }
+    return 1;                            /* full: stop deduping, count it */
+}

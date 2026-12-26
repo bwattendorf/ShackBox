@@ -185,6 +185,28 @@ int main(void)
         CHECK(ss.n == 4, "stream: 4 records emitted, got %d", ss.n);
     }
 
+    /* The signature set (count a contact once across files). */
+    {
+        uint32_t mem[16];
+        struct qso_seen set;
+        qso_seen_reset(&set, mem, 16);
+        CHECK(qso_seen_add(&set, 0x1111) == 1, "a new signature is new");
+        CHECK(qso_seen_add(&set, 0x2222) == 1, "a second new signature is new");
+        CHECK(qso_seen_add(&set, 0x1111) == 0, "a repeat signature is not new");
+        CHECK(qso_seen_add(&set, 0) == 1, "signature 0 (mapped) is new");
+        CHECK(qso_seen_add(&set, 0) == 0, "signature 0 repeats");
+    }
+
+    /* The public record iterator steps whole records, skipping a torn tail. */
+    {
+        uint32_t s = 0, e, n = 0;
+        while ((e = qso_rec_end((const uint8_t *)LOG, len, s)) != 0) {
+            n++;
+            s = e;
+        }
+        CHECK(n == 7, "qso_rec_end should step the 7 whole records, got %u", n);
+    }
+
     if (fails) {
         printf("test_qso_resolve: %d checks failed\n", fails);
         return 1;

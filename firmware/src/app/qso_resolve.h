@@ -72,4 +72,29 @@ int qso_rslv_feed_stream(void *user, qso_rd512 rd, uint32_t size,
                          void (*emit)(const uint8_t *rec, uint32_t n, void *euser),
                          void *euser);
 
+/* The end (exclusive) of the ADIF record beginning at @s in @log[0..len),
+ * just past its <EOR> and any trailing CR/LF; 0 if no complete record is
+ * left (a torn tail). Fields are walked by their declared length, so a
+ * "<EOR>" inside a field value is data. Lets a caller step records of any
+ * buffer (the dedup feed walks each log file this way). */
+uint32_t qso_rec_end(const uint8_t *log, uint32_t len, uint32_t s);
+
+/* A set of 32-bit QSO signatures ((call, band, mode group, UTC day), the
+ * same dupe key the entry card shows), open-addressed in memory the caller
+ * lends, for counting one contact once across several log files. */
+struct qso_seen {
+    uint32_t *slots;    /* @words entries, 0 = empty */
+    uint32_t words;
+    uint32_t used;
+};
+
+/* Start empty over @mem[0..words) (each word a slot). */
+void qso_seen_reset(struct qso_seen *s, uint32_t *mem, uint32_t words);
+
+/* 1 if @sig was not there (now remembered), 0 if it was already present, or
+ * if the set is full and @sig is new (a full set simply stops deduping, so
+ * counts can be high, never low). Signature 0 is mapped to a fixed non-zero
+ * value so it is stored like any other. */
+int qso_seen_add(struct qso_seen *s, uint32_t sig);
+
 #endif

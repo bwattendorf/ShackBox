@@ -37,6 +37,8 @@ static int span_got;
 
 /* the partition (set each scan from the span) */
 static uint8_t *scratch;                /* SCRATCH_BYTES */
+static uint32_t *seen_mem;              /* the cross-file "count once" set */
+static uint32_t seen_words;
 static uint8_t *cty_mem;                /* the prefix table's text and index */
 static uint8_t *log_buf;                /* the kept main log */
 static uint32_t log_cap, log_got;
@@ -133,7 +135,7 @@ static int feed_pota(const char *name)
     if (r)
         return r;
     if (got) {
-        aw_core_feed(scratch, got);
+        aw_core_feed_once(scratch, got);
         any_log = 1;
         snap.logs++;
     }
@@ -189,10 +191,25 @@ static void start_mem(void)
     scratch = at;
     at += SCRATCH_BYTES;
     len -= SCRATCH_BYTES;
+    /* the cross-file "count once" set: a quarter of the rest (word-aligned),
+     * so a contact in the one logbook and in an old file counts once. It
+     * lives through every feed phase, beside the BOOK id table. */
+    {
+        uint32_t pad = (uint32_t)((4u - ((uintptr_t)at & 3u)) & 3u);
+        uint32_t seen_bytes;
+        at += pad;
+        len = len > pad ? len - pad : 0;
+        seen_bytes = (len / 4u) & ~3u;
+        seen_mem = (uint32_t *)at;
+        seen_words = seen_bytes / 4u;
+        at += seen_bytes;
+        len -= seen_bytes;
+    }
     cty_mem = at;                       /* the prefix table carves off the front */
     log_buf = at;                       /* ... then the kept log takes the rest */
     log_cap = len;
     log_got = 0;
+    aw_core_dedup_reset(seen_mem, seen_words);
     phase = PH_CTY;
 }
 
@@ -225,11 +242,12 @@ static void do_cty(void)
     log_cap -= text_room + index_sz;
 }
 
-/* feed one winning, non-deleted record of BOOK\LOG.ADI to the tracker */
+/* feed one winning, non-deleted record of BOOK\LOG.ADI to the tracker, and
+ * remember its signature so the same contact in an old file counts once */
 static void book_feed(const uint8_t *rec, uint32_t n, void *user)
 {
     (void)user;
-    aw_core_feed(rec, n);
+    aw_core_feed_once(rec, n);
 }
 
 /* the card reader for the streamed BOOK\LOG.ADI (both passes) */
@@ -300,8 +318,8 @@ static void do_applog(void)
         return;
     }
     if (log_got) {
-        aw_core_set_log(log_buf, log_got);
-        aw_core_feed(log_buf, log_got);
+        aw_core_set_log(log_buf, log_got);  /* kept for the export (numbered) */
+        aw_core_feed_once(log_buf, log_got);
         any_log = 1;
         snap.logs++;
         format(snap.log_src, (int)sizeof snap.log_src, "%s", APPLOG_FILE);
@@ -346,7 +364,7 @@ static void do_emlog(void)
         return;
     }
     if (got) {
-        aw_core_feed(scratch, got);
+        aw_core_feed_once(scratch, got);
         any_log = 1;
         snap.logs++;
     }
