@@ -39,6 +39,10 @@ void ui_entry_open_secret(const char *title, const char *initial, int max,
                           void (*done)(const char *text));
 /* the same with the digits' keys: a PIN */
 void ui_entry_open_secret_digits(const char *title, int max, void (*done)(const char *text));
+/* any task: 1 while a secret one is on the screen, and until it has been
+ * drawn over. Its field is '*', but the key touched lights up and the length
+ * shows: no picture then (secret_kbd.h ui_private() has this too) */
+int ui_entry_private(void);
 
 /* After ui_entry_open, for the popup just opened: @watch is called with
  * the text now and after every key, until the popup closes. What it puts

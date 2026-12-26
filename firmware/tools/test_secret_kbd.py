@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The password's keys (ui/secret_kbd.c) are for the radio's own screen
-alone. While they are open the console gives no picture of the screen
+alone, and so are the PIN's (ui/entry.c's secret ones). While they are open the console gives no picture of the screen
 (ui_private(), remote/transfer.c), but ShackBox's web page has its own ways
 to it: the screen's mirror (wifi/web.c) and the browser's keyboard, which
 types into an lv_keyboard (app/web_kbd_lv.c). So only a card app may open
@@ -54,8 +54,9 @@ def files(v, text, deep=0):
 
 def main():
     users = [p.relative_to(SRC).as_posix() for d in ("app", "apps", "ui", "gui", "wifi", "remote", "rtos", "lib")
-             for p in sorted((SRC / d).rglob("*.c")) if "ui_secret_kbd_open" in code(p)]
+             for p in sorted((SRC / d).rglob("*.c")) if re.search(r"ui_secret_kbd_open|ui_entry_open_secret", code(p))]
     users.remove("ui/secret_kbd.c")
+    users.remove("ui/entry.c")
     check(users, "nobody opens the password's keys: is this test looking for the right name?")
     v = lists()
     v.update(dict(re.findall(r"^(KIT_WIFI_SRC|PAGE_KIT|KIT_SRC)\s*:?=\s*(.*)$",
@@ -66,12 +67,15 @@ def main():
         by = [n for n, f in pages.items() if u in f]
         check(by, f"{u}: in no page app's list")
         for n in by:
+            check("ui/secret_kbd.c" in pages[n], f"{n} asks for a secret without ui/secret_kbd.c: its ui_private() is always 0")
             for w in WEB:
                 check(w not in pages[n], f"{n} links {w} and opens the password's keys")
     # what makes them private, and what asks
     kbd = code(SRC / "ui" / "secret_kbd.c")
     check(not re.search(r"lv_(keyboard|textarea)_", kbd), "secret_kbd.c has an lv_keyboard: the web's finds it")
     check(not re.search(r"\b(LOG[IWE]|say|log_write)\s*\(", kbd), "secret_kbd.c logs")
+    check(re.search(r"int ui_private\(void\)\s*\{[^}]*ui_entry_private\(\)", kbd),
+          "ui_private() leaves out the PIN's keys (ui/entry.c)")
     check("lv_label_set_text(field" not in kbd, "the field's text copied to LVGL's heap")
     shot = code(SRC / "remote" / "transfer.c")
     check(len(re.findall(r"\bui_private\(\)", shot)) >= 2, "transfer.c gives a picture without asking ui_private()")

@@ -38,7 +38,9 @@ static uint8_t *stack_top;              /* the worker's: from its first frame do
  * a frame as deep as the stack check lets the deepest call go. It is
  * written word by word through a volatile pointer: not left out. FreeRTOS's
  * own fill: so the high-water mark before it is this work's. */
+#ifndef FILL                            /* (test_logsend_job looks on) */
 #define FILL 0xA5A5A5A5u
+#endif
 #define SCRUB (LS_JOB_STACK - 640)
 static void __attribute__((noinline)) scrub(void)
 {

@@ -71,6 +71,15 @@ static uint32_t uxTaskGetStackHighWaterMark(TaskHandle_t t)
     CHECK(ls_job_busy());               /* the stack still has it all: not over yet */
     return 1000;
 }
+/* at every word overwritten: not over yet, or remote_secret() is 0 too soon */
+static uint32_t fills, too_soon;
+static uint32_t fill(void)
+{
+    fills++;
+    too_soon += !ls_job_busy();
+    return 0xA5A5A5A5u;
+}
+#define FILL fill()
 #include "../apps/logsend/logsend_job.c"
 
 static const char secret[] = "the opened key, as it was on the stack";
@@ -155,5 +164,7 @@ int main(void)
     CHECK_EQ(asked, 2);
     CHECK(ls_job_busy() && !ls_job_over());
     CHECK_EQ(ls_job_start(work_), -1);
+    CHECK(fills > 3 * SCRUB);
+    CHECK_EQ(too_soon, 0);
     return check_done("test_logsend_job");
 }

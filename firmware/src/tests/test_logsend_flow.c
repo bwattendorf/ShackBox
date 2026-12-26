@@ -354,7 +354,7 @@ static void check_gone(int line)
 /* a secret's keys are open: the web page sees none, a screen shot neither */
 static void check_masked(const char *secret)
 {
-    CHECK(ui_entry_now() || ui_private());
+    CHECK(ui_private());                /* the PIN's keys too */
     CHECK(keys_open());
     CHECK(!ui_entry_web_open());
     CHECK_STR(ui_entry_web_text(), "");

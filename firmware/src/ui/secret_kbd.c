@@ -2,6 +2,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "secret_kbd.h"
+#include "entry.h"
 #include "lang.h"
 #include "lib.h"
 #include "lvgl.h"
@@ -57,7 +58,7 @@ int ui_secret_kbd_now(void)
 
 int ui_private(void)
 {
-    return is_open || (was_open && xTaskGetTickCount() - closed_at < pdMS_TO_TICKS(DRAWN_MS));
+    return ui_entry_private() || is_open || (was_open && xTaskGetTickCount() - closed_at < pdMS_TO_TICKS(DRAWN_MS));
 }
 
 static void show(void)

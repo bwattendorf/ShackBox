@@ -165,5 +165,18 @@ int main(void)
         CHECK(clean());
         reset();
     }
+
+    /* the PIN's keys (ui/entry.c's secret ones): no picture of them either */
+    CHECK(!ui_private());
+    ui_entry_open_secret_digits("PIN", 20, second);
+    CHECK(!ui_secret_kbd_now() && ui_private());
+    ui_popup_close();
+    CHECK(ui_private());
+    stub_tick += DRAWN_MS;
+    host_rtos_ticks += DRAWN_MS;
+    CHECK(!ui_private());
+    ui_entry_open("PLAIN", UI_ENTRY_CALL, "", 20, second);
+    CHECK(!ui_private());
+    reset();
     return check_done("test_secret_kbd");
 }
