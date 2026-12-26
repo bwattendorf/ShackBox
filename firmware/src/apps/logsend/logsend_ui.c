@@ -1516,6 +1516,18 @@ void logsend_ui_demo(int kind)
         return;
     ui_popup_close_all();               /* dismiss a keyboard left open by a previous demo */
     wipe_flow();
+    if (kind == 25 || kind == 26) {     /* DONE, the old one still there; no certificate of the key's in the file */
+        strcpy((char *)u.load.rec.f.call, "Q0XYZ");
+        strcpy(u.load.rec.profile, "Home");
+        u.load.rec.f.valid_to = (struct cert_date){ 2029, 3, 14 };
+        u.load.from_card = 1;
+        lv_snprintf(u.load.card_name, sizeof u.load.card_name, "%s.%s", (char *)u.load.rec.f.call, "P12");
+        u.old_kept = 1;
+        if (kind == 26)
+            ls_why(T(WHY_NOT_KEYS));
+        go(kind == 25 ? SC_DONE : SC_PASS);
+        return;
+    }
     if (kind >= 10) { ls_send_demo(kind); return; }
     if (kind == 3) { go(SC_LOAD); return; }     /* where from (step 1) */
     if (kind == 6) { go(SC_HELP); return; }     /* the TQSL steps (B5.2) */

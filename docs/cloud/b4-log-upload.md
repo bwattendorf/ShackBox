@@ -19,10 +19,11 @@ Wi-Fi joined, Sending and LoTW ON, a certificate loaded, the time known:
    HELD list has each one's reason.
 2. SEND asks for the certificate's passphrase on the radio's own keys. One
    press takes the contacts of one certificate, 10 files of 100 at most.
-3. The worker opens the seal, signs, writes each file to
-   `\SHACKBOX\LOGS\TQ8`, and notes it and its contacts as SIGNED in `LOG.STA`,
-   in one append. From then on they are never put in another file. STOP is
-   looked at before each contact.
+3. The worker opens the seal, looks that the certificate (`Cn.DER`) is that
+   key's own, signs, writes each file to `\SHACKBOX\LOGS\TQ8`, reads it back
+   and compares it, and notes its SHA-256, its contacts as SIGNED and the file
+   in `LOG.STA`, in one append. From then on they are never put in another
+   file. STOP is looked at in the passphrase's sums and before each contact.
 4. The key and the passphrase are zeroed. Only then is the connection made:
    `lotw.arrl.org`, port 443, TLS, the server's certificate checked.
 5. If the module can not check the server, **nothing is sent**, and nobody can
@@ -32,8 +33,11 @@ Wi-Fi joined, Sending and LoTW ON, a certificate loaded, the time known:
    and SET > WLAN Set > Root certificates is OFF, the page says that and has
    the key **WLAN SET**, which leaves the app for that page
    ([b4-wifi-roots.md](b4-wifi-roots.md)).
+   Before the connection each file is compared with its SHA-256 again: one that
+   is not what this radio signed is not sent, and the page says which.
 6. The contacts are marked SENT in `LOG.STA`, on the card, before the first
-   byte goes. LoTW's answer makes them taken or refused.
+   byte goes. LoTW's answer, in a page with the status 200, makes them taken or
+   refused; any other status is no answer.
 7. No answer, a cut line, the power gone in between: in doubt. The same file
    goes once more an hour later at the next SEND, then only after TRY AGAIN.
    The contacts are never signed anew meanwhile. LoTW ignores a contact that
@@ -56,6 +60,39 @@ only when one waits) lists them, 32 at most, and those in doubt:
 - **SIGN ANEW** in place of TRY AGAIN, only for a file that is not on the card
   any more: its contacts wait again. Nothing else brings them back, because
   the file may have been moved to a PC and uploaded there.
+
+## A certificate the ARRL did not issue
+
+It is a TEST certificate: said on CONFIRM, in the list and in its details. It
+signs to the card only. SEND refuses before the passphrase is asked for, and
+the file is `X261226A.TQ8`: in no journal, so nothing can send it, and its
+contacts still wait. It never takes a real certificate's place, and a real one
+signs whenever there is one.
+
+"The ARRL's" is by the issuer's names: the organisation "American Radio Relay
+League", or "ARRL" or "Logbook of the World" in the common name, and neither
+"TEST" nor "not the ARRL" in any. A user's certificate shown in public has
+`O=American Radio Relay League, OU=Logbook of the World, CN=Logbook of the
+World Production CA`. The issuer's signature is not checked: who makes a
+certificate with those names gets LoTW's no. The first real one (the owner's)
+shows if the names are still these.
+
+## The key in RAM
+
+- The passphrase is zeroed as soon as it has opened the key, the key before
+  anything is sent. The worker's stack is overwritten before it says that it
+  is over; until then the console's `md` is refused.
+- STOP, EXIT, the card out and PTT are looked at every 256 rounds of the sums.
+- "Restart", POWER and ShackBox's return ask for STOP and wait up to 3 s for
+  the worker (`logsend_ui_forget`). If it does not end, it is suspended for
+  good, its stack and the rest overwritten from outside, and the log says "the
+  worker did not end". What the library had taken from the heap in the middle
+  of its work (about 12 kB, the opened `.p12` or the key's numbers) is not
+  reached then: it stays in RAM until the memory is used again or the power
+  is off.
+- 50,000 rounds seal a key (`SEAL_ROUNDS_C`, `apps/logsend/logsend_tq8.c`),
+  and the number is in the file. A file that asks for more than 1,000,000 is
+  refused.
 
 ## CHECK LINK
 
@@ -96,10 +133,12 @@ says that instead of showing switches that do nothing.
 | `logsend_send.c` | `LOGSEND.CFG`; the other five services' requests (not used yet) |
 
 `LOG.STA` is the library's file (docs/LOGGING_DESIGN.md C2), so its lines are
-the library's: `S|id|rev|SERVICE|STATE|yyyymmdd*HH`. Five more kinds are
+the library's: `S|id|rev|SERVICE|STATE|yyyymmdd*HH`. Six more kinds are
 this app's and other readers skip them: `K` the sum of a contact as it was
 sent, `N` what the service said, `Q` a service stopped or cleared, `G` a
-contact in a signed file (SIGNED, or BYHAND), `B` a file and how it stands.
+contact in a signed file (SIGNED, or BYHAND), `B` a file and how it stands,
+`F` a file's SHA-256 as it was signed. That sum is against a worn card, a
+mix-up or an older copy: who can write the card can write `LOG.STA` too.
 
 ## Never sent
 
@@ -128,7 +167,9 @@ loaded without its public half (`Cn.DER`: load it again).
 `test_logsend_run` (the log to LoTW's answer on FAT16 and FAT32 images with
 the real library and a server that is not there; a power cut at every write
 of signing, sending and marking; nothing signed or sent twice; no secret on the wire, on the card or in RAM),
-`test_logsend_flow` (the screens, every way out of each), `test_logsend_queue`,
+`test_logsend_flow` (the screens, every way out of each), `test_logsend_job`
+(the worker's stack searched after its work and after it was ended by force),
+`test_logsend_queue`,
 `test_logsend_send`, `test_cert_card`; `tools/test_sim_logsend.py` for the
 pictures. No test has a way to a real service: the PC tests stand in for
 `tcp_stream_*`, and the simulator's never connects.

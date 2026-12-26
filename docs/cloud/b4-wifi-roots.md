@@ -162,6 +162,13 @@ them present.
   succeed for a real, correctly-chained server — it cannot make an unchecked
   connection look checked.
 
+Since then (b4-lotw-root, 2026-12-26) `tcp_stream.c` believes the module only
+when it took every option: on a `TCP_STREAM_TLS` link a refused clock, TLS
+method, server name or CA file ends as `TCPS_NOT_VERIFIED`, and so does the
+answer "already connected" (EISCONN, -106) to the first look, which says
+nothing of a check. If a radio shows that the module gives -106 for a good
+link, that is where to look.
+
 ### The integration that is NOT done here (needs the radio / owner)
 
 Two small, owner-gated steps complete the feature once the module behaviour is

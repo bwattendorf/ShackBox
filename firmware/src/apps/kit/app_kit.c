@@ -85,6 +85,11 @@ static uint8_t gap[RAM_FB - 0x20750000u] __attribute__((section(".bootgap"), ali
 #define STAGE_CACHED     STAGE_MEM_START
 static int spans_given;
 
+void app_kit_waiting(void)
+{
+    watchdog_feed();
+}
+
 int app_kit_spans(struct app_kit_span *out, int max)
 {
     uint32_t end;

@@ -2,6 +2,7 @@
 #define LOG_TAG "logsend"
 #include "FreeRTOS.h"
 #include "task.h"
+#include "app_kit.h"
 #include "log.h"
 #include "logsend_job.h"
 
@@ -114,8 +115,10 @@ int ls_job_kill(void)
     if (card[1].st == ASKED)
         card[1].st = IDLE;              /* not begun: it will not be */
     taskEXIT_CRITICAL();
-    for (int i = 0; i < 200 && card[1].st == AT_WORK; i++)
+    for (int i = 0; i < 200 && card[1].st == AT_WORK; i++) {
+        ls_card_turn();
         vTaskDelay(pdMS_TO_TICKS(5));   /* its argument is on that stack */
+    }
     if (card[1].st == AT_WORK)
         return -1;
     /* the lowest 512 bytes are inside the margin the stack check keeps */
@@ -150,8 +153,10 @@ int ls_on_card(void (*fn)(void *arg), void *arg)
 
 void ls_card_turn(void)
 {
-    if (xTaskGetCurrentTaskHandle() == card_task)
-        ls_card_poll();
+    if (xTaskGetCurrentTaskHandle() != card_task)
+        return;
+    app_kit_waiting();
+    ls_card_poll();
 }
 
 void ls_card_poll(void)

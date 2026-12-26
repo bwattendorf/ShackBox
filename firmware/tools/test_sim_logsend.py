@@ -112,11 +112,13 @@ def card(where, n, ja):
     return root
 
 
-def run(name, n, script, out, ja, said_all=None):
+def run(name, n, script, out, ja, said_all=None, extra=None):
     """the script on a card of @n certificates: the counts "logsend" said"""
     tag = "ja_" if ja else ""
     script = re.sub(r"(shot |echo at )", lambda m: m[1] + tag, script)
     where = card(pathlib.Path(out) / "card", n, ja)
+    for path, data in (extra or {}).items():
+        (where / path).write_bytes(data)
     p = pathlib.Path(out) / f"{tag}{name}.txt"
     p.write_text("wait 1500\n" + script)
     r = subprocess.run([str(SIM), "-v", *(["-l"] if ja else []), "-c", str(where), "-o", str(out), str(p)], cwd=REPO,
@@ -152,6 +154,16 @@ def all_of_it(out, ja):
     # HELP, and TQSL's answer picked instead of the .p12
     run("help", 0, LOAD_NEW + touch(430, 211) + shot("ls_help") + RETURN + KEY1 + ROW2 + shot("ls_not_p12"), out, ja)
 
+    # a certificate the ARRL did not issue: said before it is loaded; one on the card whose record can not be read
+    got = run("test", 0, LOAD_NEW + KEY1 + ROW2 + typed("Test/1234") + ENT + shot("ls_confirm_test"), out, ja, extra={
+        "R0ABC.P12": b"SBXFAKEP12 made-up certificate, sim only TEST"})
+    got = run("list_test", 3, touch(150, 118) + shot("ls_details_test"), out, ja)
+    got = run("damaged", 1, shot("ls_list_damaged") + ROW2 + shot("ls_details_damaged") + RIGHT + shot("ls_remove_damaged") +
+              RIGHT + shot("ls_removed_damaged") + "logsend\n", out, ja, extra={
+        "SHACKBOX/CONFIG/TQ8/C1.CRT": b"?" * 40, "SHACKBOX/CONFIG/TQ8/C1.SEA": b"SBXKSIM\0" + bytes(184),
+        "SHACKBOX/CONFIG/TQ8/C5.CRT": b"CALL Q9ZZZ\n", "SHACKBOX/CONFIG/TQ8/C5.DER": b"0" * 300})
+    check(got == [1], f"the damaged one removed, the cut removal's rests not listed: {got}")
+
     # the date (the GPS's): a certificate that is over, or not valid yet, has no YES
     for day, name in ("2030-01-02", "ls_expired"), ("2026-02-01", "ls_not_yet"):
         got = run(name, 0, f"utc {day} 12:00:00\nwait 1500\n" + LOAD_NEW + KEY1 + ROW1 + typed("Test/1234") + ENT +
@@ -180,7 +192,8 @@ def all_of_it(out, ja):
                             (("p", "send_refused"), ("u", "send_not_checked"), ("m", "send_files"), ("n", "send_mark"),
                              ("o", "signing"), ("x", "sending"), ("v", "send_held"),
                              ("k", "link"), ("y", "link_yes"), ("i", "link_list"), ("j", "link_off"),
-                             ("z", "link_not_taken"))) +
+                             ("z", "link_not_taken"), ("a", "send_test"), ("e", "send_changed"),
+                             ("t", "done_old_kept"), ("g", "not_the_keys"))) +
         "logsend demo m\nwait 400\n" + touch(150, 102) + shot("ls_send_files_gone"), out, ja)
 
     # six keys on SEND's page: each is where it is seen, the last above the return key

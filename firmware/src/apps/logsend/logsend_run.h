@@ -114,7 +114,7 @@ int ls_run_secret(void);
  * ls_job_start on) it is ls_run_stop()'s and the worker's to do */
 void ls_run_wipe(void);
 #if SIM
-void ls_run_demo(int work);             /* made-up counts for the pictures; @work: as if it signed */
+void ls_run_demo(int work);             /* made-up counts for the pictures; @work 1: as if it signed, 2 connects, 3 a test certificate's */
 #endif
 
 #endif

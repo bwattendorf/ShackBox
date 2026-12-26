@@ -468,7 +468,9 @@ Loading:
 1. Wi-Fi ON: MENU > DIGITAL > LOG SEND, LOAD NEW, ON THE CARD, the file, the
    password, YES, the place, PASSPHRASE twice. DONE comes; note the seconds
    from the last ENT (2.5 to 3.5 expected) and that the screen and the clock
-   go on meanwhile.
+   go on meanwhile. The log's "worked ... ms" of that piece is the time of
+   50,000 rounds: write it down, the number of rounds is set by it.
+   CONFIRM, the list and its details say TEST certificate, in amber.
 2. DELETE: the `.P12` is gone from the card. The list shows Q0XYZ.
 3. Wi-Fi OFF, the power off and on: the same again. SEAL says that the
    module is started for a moment; it takes some seconds more, and Wi-Fi is
@@ -494,10 +496,14 @@ Loading:
     `\SHACKBOX\CONFIG\TQ8`, over USB: refused.
 12. After every piece of the app's sums the log has a line "worked ... ms,
     ... bytes of the stack left": note the least of 1, 14 and 17 (2048
-    bytes wanted; the build's check says at least 2520).
+    bytes wanted; the build's check says at least 2512).
 
 Sending (a card with a made-up log of Q calls, one of them by a repeater and
-one with a typed time):
+one with a typed time). First with the TEST certificate of 1: SEND says that it
+is never sent and asks for no passphrase; SIGN TO CARD makes `X......A.TQ8`,
+and the counts stay as they were. Then REMOVE it and load `q0xyz_form.p12`
+(the same password; made up too, but its issuer's names read as the ARRL's).
+**With that one never have both switches ON on a network with internet.**
 
 13. The first SEND shows what is sent and to whom; both switches are OFF, and
     SEND with them OFF says so. SET > reset the settings: OFF again with the
@@ -507,17 +513,17 @@ one with a typed time):
     and names the file. It is in `\SHACKBOX\LOGS\TQ8`; the counts say "Signed,
     not sent". The power off and on: still so, and SIGN TO CARD says that
     nothing waits.
-15. Sending and LoTW ON, Wi-Fi joined: SEND asks for no passphrase, says that
-    the server could not be checked, and where the file is. Nothing was sent.
-    If the module can check the server (its root certificate is there), do
-    **not** do this with Wi-Fi joined to the internet: use a network without
-    it, and expect "LoTW could not be reached". 19 says which it is.
+15. Wi-Fi joined to a network **without internet**, then Sending and LoTW ON:
+    SEND asks for no passphrase, says that LoTW could not be reached, and
+    where the file is. Nothing was sent. Both switches OFF again.
 16. FILES: MARK AS SENT asks first; the return key instead leaves it as it
     was; YES, SENT counts the contacts as "Sent by you", and nothing waits.
     Sign another, delete its file on a computer: FILES says that it is not on
     the card, and SIGN ANEW makes the contacts wait again.
 17. STOP while it signs, POWER while it signs, the card pulled while it signs:
     each ends it; the counts are right the next time and nothing waits twice.
+    After POWER and after `restart` in the middle of it the log has no "the
+    worker did not end"; if it has, write down what was being done.
     HELD names the repeater's and the typed time's contact with the reason.
     While the passphrase is typed and while it signs, `md` over USB is refused;
     after it, it reads again.

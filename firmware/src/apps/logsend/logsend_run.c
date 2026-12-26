@@ -420,7 +420,7 @@ static int sta_lines(void (*fn)(const struct ls_sta_line *l, void *ctx), void *c
     return 0;
 }
 
-static void on_state(const struct ls_sta_line *l, void *ctx)
+static void on_sta(const struct ls_sta_line *l, void *ctx)
 {
     ls_state_line(ctx, l);
 }
@@ -559,7 +559,7 @@ static int look(void)
     memset(with.station, 0, sizeof with.station);
     memcpy(with.station, call, sizeof call < sizeof with.station ? sizeof call : sizeof with.station - 1);
     ls_state_start(&state, m.sent, m.sents);
-    if (sta_lines(on_state, &state))
+    if (sta_lines(on_sta, &state))
         return stop ? LSV_STOPPED : LSV_CARD;
     if (state.full)
         return LSV_NO_MEM;              /* what was sent is not all known: nothing may go */
@@ -1159,6 +1159,7 @@ void ls_run_demo(int work)
         view.list[i].why = made[i].why;
         view.listed++;
     }
+    view.test = work == 3;
     phase = work == 2 ? LSP_LINK : work ? LSP_SIGN : LSP_LOG;
     done = 48;
     of = 137;

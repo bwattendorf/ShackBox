@@ -860,7 +860,7 @@ export TEST_SRC_logsend_run := $(if $(LOGSEND_HOST_LIB),-DLV_CONF_INCLUDE_SIMPLE
 # test_logsend_job: LOG SEND's worker on a stack that is searched when it is
 # over, or ended by force: nothing of the opened key is left on it
 TESTS += logsend_job
-export TEST_SRC_logsend_job := -Iapps/logsend
+export TEST_SRC_logsend_job := -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iui -Iapps/logsend -Iapps/kit
 # test_logsend_queue: the upload queue's gate and never-sent decision (C4.2),
 # the LOG.STA state machine (SENT before / DONE after, a cut leaves SENT), a
 # scripted fake server, bad-login stops the service, no secret written

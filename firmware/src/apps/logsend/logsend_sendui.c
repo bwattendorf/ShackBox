@@ -849,7 +849,16 @@ void ls_send_demo(int kind)
         s.at = AT_LINK;
         ls_run_demo(2);
     }
-    if (kind >= 19) {
+    if (kind == 23 || kind == 24) {
+        struct ls_end e = { .why = kind == 23 ? LSE_TEST : LSE_CHANGED, .signed_ = 137, .files = 2 };
+
+        ls_run_demo(kind == 23 ? 3 : 0);
+        memcpy(e.file, ls_view()->file[2].name, sizeof e.file);
+        if (kind == 23)
+            e.file[0] = 'X';
+        say_end(&e);
+    }
+    if (kind >= 19 && kind <= 22) {
         static const struct ls_end e[] = {
             { .why = LSE_LINK, .link = { LSL_OK, 1, LSR_THERE, 0, 0 } },
             { .why = LSE_NO_LINK, .link = { LSL_LIST, 1, LSR_THERE, -468, 0 } },

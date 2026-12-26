@@ -4430,9 +4430,15 @@ You need the computer where TQSL holds your certificate, once.
    computer still has your certificate.
 
 Up to eight certificates fit (a club's, an old call). Touch one for its dates
-and for REMOVE. If you leave in the middle, pull the card, press PTT, or
+and for REMOVE. "Damaged" is one whose record on the card can not be read:
+REMOVE it, and load the certificate again. If you leave in the middle, pull the card, press PTT, or
 touch nothing for five minutes, the radio forgets all of it and you start
 again.
+
+**A test certificate.** One that the ARRL did not issue is shown as a TEST
+certificate. You can try LOG SEND with it: SIGN TO CARD makes a file whose
+name begins with X. It is never sent, and its contacts still wait for your
+real certificate.
 
 ### Sending your log
 
@@ -4469,7 +4475,9 @@ in the same place.
 **FILES** lists the signed files that wait. **TRY AGAIN** sends the same file.
 **MARK AS SENT** asks first; from then on the radio counts those contacts as
 sent by you, and does not send or sign them again. **SIGN ANEW** is there when
-a file is not on the card any more; use it only if you did not upload it.
+a file is not on the card any more; use it only if you did not upload it. If
+a file on the card is not the one that the radio signed (a worn card, an older
+copy), it is not sent, and the page names it: delete it, then **SIGN ANEW**.
 
 **In doubt** means that a file was sent and no answer came. Its contacts are
 not signed again; the same file goes once more after an hour, at your next

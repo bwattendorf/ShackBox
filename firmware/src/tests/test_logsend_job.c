@@ -71,6 +71,9 @@ static uint32_t uxTaskGetStackHighWaterMark(TaskHandle_t t)
     CHECK(ls_job_busy());               /* the stack still has it all: not over yet */
     return 1000;
 }
+static int told;                        /* the watchdog, that this task waits */
+void app_kit_waiting(void) { told++; }
+
 /* at every word overwritten: not over yet, or remote_secret() is 0 too soon */
 static uint32_t fills, too_soon;
 static uint32_t fill(void)
@@ -138,6 +141,7 @@ int main(void)
     CHECK_EQ(asked, 0);
     ls_card_turn();                     /* the power key's task: no card's */
     CHECK_EQ(asked, 0);
+    CHECK_EQ(told, 0);
     ls_card_poll();
     CHECK_EQ(asked, 1);
     run();
@@ -147,6 +151,7 @@ int main(void)
     CHECK_EQ(ls_job_start(work_and_wait), 0);
     run();
     ls_card_turn();                     /* the card's own task waits: it goes on serving */
+    CHECK_EQ(told, 1);
     CHECK_EQ(asked, 2);
     run();
     CHECK(!ls_job_busy());
