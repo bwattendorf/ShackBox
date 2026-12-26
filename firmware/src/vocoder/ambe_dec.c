@@ -9,6 +9,7 @@
 
 #include "ambe.h"
 #include "vmath.h"
+#include "vsimd.h"
 #include "ambe_tables.h"
 
 #ifndef M_PI
@@ -61,24 +62,48 @@ static float rnd_phase(ambe_decoder *d)
     return rnd_uniform(d) * 2 * M_PI - M_PI;
 }
 
-static void rnd_normal2(ambe_decoder *d, float *a, float *b)
+/* a normal pair's radius from a uniform u */
+static float normal_r(float u)
 {
-    float u = rnd_uniform(d), v = rnd_uniform(d);
-    float r = vm_sqrt(-2 * vm_log(u > 1e-12 ? u : 1e-12));
-    *a = r * vm_cos(2 * M_PI * v);
-    *b = r * vm_sin(2 * M_PI * v);
+    return vm_sqrt(-2 * vm_log(u > 1e-12 ? u : 1e-12));
 }
+
+/* ---- tables, made once at the first decoder's start ---- */
+
+enum { M = 2 * N, K = M / 2 + 1 };              /* the noise's inverse DFT: 2N points */
+static ambe_real CS[2 * M];                     /* cos, sin of 2 pi m / M, in pairs */
+static ambe_real SQRT_WS[M];                    /* vm_sqrt(Ws[]) */
+static int tables_ready;
+
+static void make_tables(void)
+{
+    for (int m = 0; m < M; m++) {
+        CS[2 * m] = vm_cos(2 * M_PI * m / M);
+        CS[2 * m + 1] = vm_sin(2 * M_PI * m / M);
+        SQRT_WS[m] = vm_sqrt(Ws[m]);
+    }
+    tables_ready = 1;
+}
+
+/* 0, 1, 2, 3 */
+#define RAMP v4_ld(RAMP4)
+static const float RAMP4[4] = {0, 1, 2, 3};
 
 /* ---- spectral amplitude enhancement (mbe_spectralAmpEnhance, full strength) ---- */
 
 static void spectral_amp_enhance(ambe_parms *cur)
 {
     int L = cur->L;
-    ambe_real Rm0 = 0, Rm1 = 0;
+    ambe_real Rm0 = 0, Rm1 = 0, cw[60]; /* cw[l] = vm_cos(w0 l) */
+    for (int l = 0; l <= L; l += 4) {
+        v4f v = v4_mul(v4_dup(cur->w0), v4_add(v4_dup(l), RAMP));
+        v4_cos(&v, 1);
+        v4_st(&cw[l], v);
+    }
     for (int l = 1; l <= L; l++) {
         ambe_real m2 = cur->Ml[l] * cur->Ml[l];
         Rm0 += m2;
-        Rm1 += m2 * vm_cos(cur->w0 * l);
+        Rm1 += m2 * cw[l];
     }
     ambe_real R2m0 = Rm0 * Rm0, R2m1 = Rm1 * Rm1;
     ambe_real nw[58], s = 0;
@@ -86,7 +111,7 @@ static void spectral_amp_enhance(ambe_parms *cur)
         ambe_real M = cur->Ml[l];
         nw[l] = M;
         if (M != 0 && 8 * l > L) {
-            ambe_real w = vm_sqrt(M) * vm_pow(0.96 * M_PI * ((R2m0 + R2m1) - 2 * Rm0 * Rm1 * vm_cos(cur->w0 * l)) /
+            ambe_real w = vm_sqrt(M) * vm_pow(0.96 * M_PI * ((R2m0 + R2m1) - 2 * Rm0 * Rm1 * cw[l]) /
                                             (cur->w0 * Rm0 * (R2m0 - R2m1)), 0.25);
             if (w > 1.2) {
                 nw[l] = 1.2 * M;
@@ -105,6 +130,21 @@ static void spectral_amp_enhance(ambe_parms *cur)
 }
 
 /* ---- voiced synthesis (py synthesize, voiced_only, phase_interp, phase_disp) ---- */
+
+/* out[n] += win[n] m cos(w (n + n0) + ph) for n = 0 .. N - 1 */
+static void add_sinusoid(ambe_real *out, const float *win, ambe_real m, ambe_real w, int n0, ambe_real ph)
+{
+    const v4f vm = v4_dup(m), vw = v4_dup(w), vp = v4_dup(ph), eight = v4_dup(8);
+    v4f n = v4_add(v4_dup(n0), RAMP), n4 = v4_add(n, v4_dup(4)); /* whole numbers: exact */
+    for (int i = 0; i < N; i += 8) {
+        v4f c[2] = {v4_add(v4_mul(vw, n), vp), v4_add(v4_mul(vw, n4), vp)};
+        v4_cos(c, 2);
+        v4_st(out + i, v4_mla(v4_ld(out + i), v4_mul(v4_ld(win + i), vm), c[0]));
+        v4_st(out + i + 4, v4_mla(v4_ld(out + i + 4), v4_mul(v4_ld(win + i + 4), vm), c[1]));
+        n = v4_add(n, eight);
+        n4 = v4_add(n4, eight);
+    }
+}
 
 static void synth_voiced(ambe_decoder *d, ambe_parms *cur, ambe_parms *prev, ambe_real *out)
 {
@@ -139,26 +179,36 @@ static void synth_voiced(ambe_decoder *d, ambe_parms *cur, ambe_parms *prev, amb
     for (int n = 0; n < N; n++) {
         out[n] = 0;
     }
+    ambe_real frac[N]; /* n / N, for the harmonics that glide */
+    int frac_ready = 0;
     for (int l = 1; l <= maxl; l++) {
         if (prev->Vl[l] && cur->Vl[l] && l < INTERP_MAX && vm_fabs(cw0 - pw0) < 0.1 * cw0) {
             ambe_real dphi = cur->PHIl[l] - prev->PHIl[l] - (pw0 + cw0) * l * N / 2;
             ambe_real dw = (dphi - 2 * M_PI * vm_floor((dphi + M_PI) / (2 * M_PI))) / N;
+            ambe_real theta[N];
             for (int n = 0; n < N; n++) {
-                ambe_real theta = prev->PHIl[l] + (pw0 * l + dw) * n + (cw0 - pw0) * l * n * n / (2.0 * N);
-                ambe_real amp = prev->Ml[l] + (ambe_real)n / N * (cur->Ml[l] - prev->Ml[l]);
-                out[n] += amp * vm_cos(theta);
+                theta[n] = prev->PHIl[l] + (pw0 * l + dw) * n + (cw0 - pw0) * l * n * n / (2.0 * N);
+            }
+            if (!frac_ready) {
+                for (int n = 0; n < N; n++) {
+                    frac[n] = (ambe_real)n / N;
+                }
+                frac_ready = 1;
+            }
+            const v4f m0 = v4_dup(prev->Ml[l]), dm = v4_dup(cur->Ml[l] - prev->Ml[l]);
+            for (int n = 0; n < N; n += 8) {
+                v4f c[2] = {v4_ld(theta + n), v4_ld(theta + n + 4)};
+                v4_cos(c, 2);
+                v4_st(out + n, v4_mla(v4_ld(out + n), v4_mla(m0, v4_ld(frac + n), dm), c[0]));
+                v4_st(out + n + 4, v4_mla(v4_ld(out + n + 4), v4_mla(m0, v4_ld(frac + n + 4), dm), c[1]));
             }
             continue;
         }
-        if (prev->Vl[l]) {
-            for (int n = 0; n < N; n++) {
-                out[n] += Ws[N + n] * prev->Ml[l] * vm_cos(pw0 * l * n + prev->PHIl[l]);
-            }
+        if (prev->Vl[l] && prev->Ml[l] != 0) { /* 0: a harmonic only the other frame has */
+            add_sinusoid(out, &Ws[N], prev->Ml[l], pw0 * l, 0, prev->PHIl[l]);
         }
-        if (cur->Vl[l]) {
-            for (int n = 0; n < N; n++) {
-                out[n] += Ws[n] * cur->Ml[l] * vm_cos(cw0 * l * (n - N) + cur->PHIl[l]);
-            }
+        if (cur->Vl[l] && cur->Ml[l] != 0) {
+            add_sinusoid(out, &Ws[0], cur->Ml[l], cw0 * l, -N, cur->PHIl[l]);
         }
     }
 }
@@ -168,36 +218,58 @@ static void synth_voiced(ambe_decoder *d, ambe_parms *cur, ambe_parms *prev, amb
 
 static void synth_noise(ambe_decoder *d, const ambe_parms *p, ambe_real *out)
 {
-    enum { M = 2 * N, K = M / 2 + 1 };
-    ambe_real xr[K], xi[K], sr[K], si[K];
+    /* K normal pairs a frame, two uniforms each; only those of the bins used are worked out */
+    ambe_real xr[K + 3], xi[K + 3], ur[K], *sr = xr, *si = xi;
+    uint8_t used[M / 2] = {0};
     for (int k = 0; k < K; k++) {
-        rnd_normal2(d, &xr[k], &xi[k]);
-        sr[k] = si[k] = 0;
+        ur[k] = rnd_uniform(d);
+        xi[k] = rnd_uniform(d);
     }
-    int any = 0;
+    int any = 0, kn = 1;
+    ambe_real wk = 1 * 2 * M_PI / M; /* bin kn's frequency; the bands rise with l and meet: each bin seen once */
     for (int l = 1; l <= p->L; l++) {
         if (p->Vl[l] || p->Ml[l] == 0) {
             continue;
         }
         ambe_real lo = (l - 0.5) * p->w0, hi = (l + 0.5) * p->w0, e = 0;
-        int k0 = -1, k1 = -1;
-        for (int k = 1; k < M / 2; k++) {
-            ambe_real wk = k * 2 * M_PI / M;
-            if (wk >= lo && wk < hi) {
-                if (k0 < 0) {
-                    k0 = k;
-                }
-                k1 = k;
-                e += xr[k] * xr[k] + xi[k] * xi[k];
+        while (kn < M / 2 && wk < lo) {
+            kn++;
+            wk = kn * 2 * M_PI / M;
+        }
+        int k0 = kn;
+        while (kn < M / 2 && wk < hi) {
+            kn++;
+            wk = kn * 2 * M_PI / M;
+        }
+        if (kn == k0) {
+            continue;
+        }
+        for (int k = k0; k < kn; k++) {
+            xi[k] = 2 * M_PI * xi[k]; /* the angle */
+        }
+        for (int k = k0; k < kn; k += 4) {
+            v4f a = v4_ld(&xi[k]), cs[2] = {v4_add(a, v4_dup(0.5f * VM_PI)), a};
+            float c[4], s[4];
+            v4_sin(cs, 2);
+            v4_st(c, cs[0]);
+            v4_st(s, cs[1]);
+            for (int i = 0; i < 4 && k + i < kn; i++) {
+                float r = normal_r(ur[k + i]);
+                xr[k + i] = r * c[i];
+                xi[k + i] = r * s[i];
             }
         }
-        if (k0 < 0 || e == 0) {
+        for (int k = k0; k < kn; k++) {
+            e += xr[k] * xr[k] + xi[k] * xi[k];
+        }
+        if (e == 0) {
             continue;
         }
         ambe_real g = vm_sqrt((p->Ml[l] * p->Ml[l] / 2) * M * M / 2 / e) * UV_GAIN;
-        for (int k = k0; k <= k1; k++) {
+        for (int k = k0; k < kn; k++) {
             sr[k] = xr[k] * g;
             si[k] = xi[k] * g;
+            used[k] = 1;
         }
         any = 1;
     }
@@ -207,35 +279,34 @@ static void synth_noise(ambe_decoder *d, const ambe_parms *p, ambe_real *out)
     }
     if (any) {
         /* irfft: u[n] = 2 / M sum_k Re(S_k e^(i 2 pi k n / M)), S_0 = S_(M/2) = 0 here */
-        static ambe_real cs[M], sn[M];
-        static int ready;
-        if (!ready) {
-            for (int m = 0; m < M; m++) {
-                cs[m] = vm_cos(2 * M_PI * m / M);
-                sn[m] = vm_sin(2 * M_PI * m / M);
-            }
-            ready = 1;
-        }
         for (int k = 1; k < M / 2; k++) {
-            if (sr[k] == 0 && si[k] == 0) {
+            if (!used[k]) {
                 continue;
             }
-            int idx = 0;
-            for (int n = 0; n < M; n++) {
-                u[n] += sr[k] * cs[idx] - si[k] * sn[idx];
-                idx += k;
-                if (idx >= M) {
-                    idx -= M;
+            const float sw[4] = {sr[k], -si[k], sr[k], -si[k]};
+            const v4f w = v4_ld(sw);
+            int idx = 0; /* k n mod M, twice: CS's pairs */
+            const int step = 2 * k, wrap = 2 * M;
+            for (int n = 0; n < M; n += 4) {
+                const float *q[4];
+                for (int i = 0; i < 4; i++) {
+                    q[i] = &CS[idx];
+                    idx += step;
+                    if (idx >= wrap) {
+                        idx -= wrap;
+                    }
                 }
+                v4_st(u + n, v4_add(v4_ld(u + n), v4_pairs(q[0], q[1], q[2], q[3], w)));
             }
         }
         for (int n = 0; n < M; n++) {
             u[n] *= 2.0 / M;
         }
     }
-    for (int n = 0; n < N; n++) {
-        out[n] += vm_sqrt(Ws[N + n]) * d->noise_tail[n] + vm_sqrt(Ws[n]) * u[n];
-        d->noise_tail[n] = u[N + n];
+    for (int n = 0; n < N; n += 4) {
+        v4f a = v4_mul(v4_ld(&SQRT_WS[N + n]), v4_ld(&d->noise_tail[n]));
+        v4_st(out + n, v4_add(v4_ld(out + n), v4_mla(a, v4_ld(&SQRT_WS[n]), v4_ld(u + n))));
+        v4_st(&d->noise_tail[n], v4_ld(u + N + n));
     }
 }
 
@@ -341,16 +412,20 @@ static void highpass(ambe_decoder *d, ambe_real *x)
     for (int s = 0; s < 2; s++) {
         float w = 2 * M_PI * 120 / 8000, alpha = vm_sin(w) / (2 * Q[s]), c = vm_cos(w), a0 = 1 + alpha;
         float b0 = (1 + c) / 2 / a0, b1 = -(1 + c) / a0, b2 = b0, a1 = -2 * c / a0, a2 = (1 - alpha) / a0;
-        ambe_real *st = d->hp[s];
+        ambe_real *st = d->hp[s], x1 = st[0], x2 = st[1], y1 = st[2], y2 = st[3];
         for (int n = 0; n < N; n++) {
             ambe_real v = x[n];
-            ambe_real o = b0 * v + b1 * st[0] + b2 * st[1] - a1 * st[2] - a2 * st[3];
-            st[1] = st[0];
-            st[0] = v;
-            st[3] = st[2];
-            st[2] = o;
+            ambe_real o = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1;
+            x1 = v;
+            y2 = y1;
+            y1 = o;
             x[n] = o;
         }
+        st[0] = x1;
+        st[1] = x2;
+        st[2] = y1;
+        st[3] = y2;
     }
 }
 
@@ -364,6 +439,9 @@ static void reset_voice(ambe_decoder *d)
 
 void ambe_dec_init(ambe_decoder *d)
 {
+    if (!tables_ready) {
+        make_tables();
+    }
     memset(d, 0, sizeof(*d));
     d->rng = 0x12345678;
     reset_voice(d);
