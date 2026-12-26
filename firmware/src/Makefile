@@ -152,6 +152,9 @@ APP_SRC += app/web_mic.c
 # the award-rules glue every list asks. Receive/display only; nothing keys
 # or touches the network (the store lives in heap only while flags are ON).
 APP_SRC += app/needed.c
+# the needed flags' card owner (app/needed_card.c): loads/rebuilds
+# BOOK\NEEDED.BIN on the remote task; receive/display only
+APP_SRC += app/needed_card.c
 $(OUT)/obj/app/ui_cmd.o: CFLAGS += -DSBX_UPDATE
 UPD_SEQ ?= 0
 UPD_CHANNEL ?= 1
@@ -704,6 +707,10 @@ TESTS += web_mic
 # store as "not indexed", the memory freed when off, the sound rules, and
 # the English and Japanese text for every reason. No library: it says so.
 TESTS += needed
+# test_needed_card: the card owner (app/needed_card.c) over a fake card -- a
+# re-logged and a deleted contact rebuilt into the store (newest revision,
+# deletion left out), NEEDED.BIN saved then loaded, a stale store rebuilt.
+TESTS += needed_card
 export TEST_SRC_nfm_distortion := dsp/tonesq.c
 # test_wwv_app: WWV.BIN's work (apps/wwv/wwv_rx.c): the kit's AM audio rung
 # and pushed to shackbox-modes' WWV/WWVH time-code decoder, and no request
@@ -1085,6 +1092,8 @@ export TEST_SRC_awards_app := -Iapps/awards \
 # the needed-flags module links the award-rules engine (sbx_needed_*)
 NEEDED_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_needed_evaluate' && echo $(SBX_MODES_HOST_LIB)))
 export TEST_SRC_needed := -I../../crates/shackbox-ffi/include \
+    $(if $(NEEDED_HOST_LIB),$(NEEDED_HOST_LIB) -lpthread -ldl,-DNEEDED_NO_LIB)
+export TEST_SRC_needed_card := -I../../crates/shackbox-ffi/include app/qso_resolve.c \
     $(if $(NEEDED_HOST_LIB),$(NEEDED_HOST_LIB) -lpthread -ldl,-DNEEDED_NO_LIB)
 # test_qso_needed: the entry card asks the needed engine for the record it will save
 TESTS += qso_needed
