@@ -79,6 +79,11 @@ int qso_rslv_feed_stream(void *user, qso_rd512 rd, uint32_t size,
  * buffer (the dedup feed walks each log file this way). */
 uint32_t qso_rec_end(const uint8_t *log, uint32_t len, uint32_t s);
 
+/* Read one record's APP_SHACKBOX_ID/REV/DEL (walking fields by length).
+ * Returns 1 if it has an id (@id/@rev/@del filled), 0 if unnumbered. Lets the
+ * export pick numbered contacts above a marker. @id/@rev/@del may be NULL. */
+int qso_rec_id(const uint8_t *rec, uint32_t n, uint32_t *id, uint32_t *rev, int *del);
+
 /* A set of 32-bit QSO signatures ((call, band, mode group, UTC day), the
  * same dupe key the entry card shows), open-addressed in memory the caller
  * lends, for counting one contact once across several log files. */

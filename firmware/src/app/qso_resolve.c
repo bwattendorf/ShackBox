@@ -288,6 +288,21 @@ uint32_t qso_rec_end(const uint8_t *log, uint32_t len, uint32_t s)
     return s < len ? rec_end(log, len, s) : 0;
 }
 
+int qso_rec_id(const uint8_t *rec, uint32_t n, uint32_t *id, uint32_t *rev, int *del)
+{
+    int has_id, d;
+    uint32_t i, r;
+
+    rec_fields(rec, n, &has_id, &i, &r, &d);
+    if (id)
+        *id = i;
+    if (rev)
+        *rev = r;
+    if (del)
+        *del = d;
+    return has_id;
+}
+
 #define QSO_SEEN_ZERO 0xA5A5A5A5u        /* the stored value for signature 0 */
 
 void qso_seen_reset(struct qso_seen *s, uint32_t *mem, uint32_t words)

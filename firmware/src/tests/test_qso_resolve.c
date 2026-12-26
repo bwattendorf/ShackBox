@@ -197,14 +197,24 @@ int main(void)
         CHECK(qso_seen_add(&set, 0) == 0, "signature 0 repeats");
     }
 
-    /* The public record iterator steps whole records, skipping a torn tail. */
+    /* The public record iterator steps whole records, skipping a torn tail,
+     * and qso_rec_id reads the number of each (for the export's id > marker). */
     {
-        uint32_t s = 0, e, n = 0;
+        uint32_t s = 0, e, n = 0, numbered = 0, maxid = 0;
         while ((e = qso_rec_end((const uint8_t *)LOG, len, s)) != 0) {
+            uint32_t id, rev;
+            int del;
             n++;
+            if (qso_rec_id((const uint8_t *)LOG + s, e - s, &id, &rev, &del)) {
+                numbered++;
+                if (id > maxid)
+                    maxid = id;
+            }
             s = e;
         }
         CHECK(n == 7, "qso_rec_end should step the 7 whole records, got %u", n);
+        CHECK(numbered == 5, "5 of the records are numbered (ids 1,2,2,3,3), got %u", numbered);
+        CHECK(maxid == 3, "the highest id is 3, got %u", maxid);
     }
 
     if (fails) {
