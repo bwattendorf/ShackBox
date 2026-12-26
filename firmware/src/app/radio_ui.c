@@ -100,6 +100,7 @@
 #include "settings.h"
 #include "txfreq.h"
 #include "tz_clock.h"
+#include "utc_clock.h"
 #include "scope.h"
 #include "scope_scale.h"
 #include "scope_view.h"
@@ -1917,15 +1918,11 @@ static const char *milli_text(char *text, int size, int milli, int decimals, con
     return text;
 }
 
-/* the status bar's clock: the GPS's UTC with SET > Time Set's offset,
- * Manual or Auto (GPS) (tz_clock.h) */
+/* the status bar's clock: the UTC there is (utc_clock.h) with SET > Time
+ * Set's offset, Manual or Auto (GPS) (tz_clock.h) */
 static int local_minutes(void)
 {
-    int m = gps_utc_minutes();
-
-    if (m < 0)
-        return -1;
-    return ((m + tz_clock_offset_q() * 15) % 1440 + 1440) % 1440;
+    return utc_clock_local_minutes();
 }
 
 /* the status bar's icons (status_bar.h) */

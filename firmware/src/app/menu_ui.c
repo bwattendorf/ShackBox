@@ -83,6 +83,7 @@
 #include "theme.h"
 #include "timeset.h"
 #include "tz_clock.h"
+#include "utc_clock.h"
 #include "tx_guard.h"
 #include "vox.h"
 #include "tx_enable.h"
@@ -957,7 +958,7 @@ static const uint16_t func_not_yet[] = {
 
 /* TIME SET's rows: where the offset comes from (Manual, or Auto from the
  * GPS position: tz_clock.h), the offset, the zone Auto picked, then what
- * the clock is now (the GPS's time: no clock chip of its own; timeset.h) */
+ * the clock is now and what it comes from (utc_clock.h) */
 enum { T_MODE, T_OFFSET, T_ZONE, T_LOCAL, T_DATE, T_UTC, T_SYNC, T_NTP, T_N };
 
 /* the QUICK MENU's items: in the digital voice modes these; in LSB and
@@ -2888,7 +2889,6 @@ static int time_row(int i, const char **name, char *t, int size)
         STR_MENU_UTC_OFFSET_MODE, STR_MENU_UTC_OFFSET, STR_MENU_TIME_ZONE, STR_MENU_LOCAL_TIME, STR_MENU_DATE_UTC, STR_MENU_TIME_UTC,
         STR_MENU_GPS_TIME_SYNC, STR_MENU_NTP_FUNCTION,
     };
-    uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;  /* as gps.c's */
 
     *name = i >= 0 && i < T_N ? tr_id(names[i]) : "";
     switch (i) {
@@ -2899,10 +2899,10 @@ static int time_row(int i, const char **name, char *t, int size)
             lv_snprintf(t + lv_strlen(t), size - (int)lv_strlen(t), tr(STR_MENU_AUTO));
         return 0;
     case T_ZONE:   tz_clock_zone(t, size); return !tz_clock_auto();
-    case T_DATE:   timeset_date(t, size, &gps, now); return 0;
-    case T_UTC:    timeset_utc(t, size, &gps, now); return 0;
-    case T_LOCAL:  timeset_local(t, size, &gps, now, tz_clock_offset_q()); return 0;
-    case T_SYNC:   timeset_sync(t, size, &gps, now); return 0;
+    case T_DATE:   utc_clock_date(t, size); return 0;
+    case T_UTC:    utc_clock_utc(t, size); return 0;
+    case T_LOCAL:  utc_clock_local(t, size); return 0;
+    case T_SYNC:   utc_clock_sync(t, size); return 0;
     default:       lv_snprintf(t, size, tr(STR_MENU_NOT_YET_2)); return 1;     /* NTP: Wi-Fi has none yet */
     }
 }

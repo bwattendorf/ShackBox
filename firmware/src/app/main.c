@@ -148,6 +148,7 @@
 #include "usb_audio.h"
 #include "app_tiles.h"
 #include "apps.h"
+#include "utc_clock.h"
 
 #define APP_NAME "IC-705 LVGL 0.2 (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
@@ -384,6 +385,7 @@ static void gui_task(void *arg)
                 settings_get(&set);     /* charging while on, as SET (or "charger") says */
                 charger.enabled = !set.charge_off;
                 charger_poll();         /* the source, the charger's limits, the CHARGE LED */
+                utc_clock_poll();       /* the clock chip, on the same bus (utc_clock.h) */
                 /* the pack time-left estimate (battery_est.h, #86): the
                  * charger's ADC and the transmit flag, once a second */
                 battery_est_feed(now_ms(), charger.ok, charger_power(), charger_no_battery(),

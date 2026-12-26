@@ -55,6 +55,14 @@ static struct tz_auto copy(void)
     return a;
 }
 
+int tz_clock_known(void)
+{
+    if (!tz_clock_auto())
+        return 1;
+    step();
+    return copy().have != 0;
+}
+
 int tz_clock_offset_q(void)
 {
     struct settings s;

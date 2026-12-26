@@ -10,6 +10,8 @@ void tz_clock_set_auto(int on);         /* ... set (saved with the settings) */
 /* the offset to use now, quarter hours: Manual's, or Auto's once a fix
  * has given a zone (Manual's until then) */
 int tz_clock_offset_q(void);
+/* 1: that offset is the operator's own or from a fix; 0: Auto, no fix yet */
+int tz_clock_known(void);
 /* Auto's pick for SET > Time Set: "America/New_York DST", "Sea UTC-3
  * (approx.)", "waiting for a GPS fix"; in Manual "- (Manual)" */
 void tz_clock_zone(char *out, int size);

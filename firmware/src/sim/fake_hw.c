@@ -12,14 +12,17 @@
 #include "charger.h"
 #include "gps.h"
 #include "host.h"
+#include "i2c.h"
 #include "lcd.h"
 #include "log.h"
 #include "remote.h"
+#include "rtc_rx8803.h"
 #include "sd.h"
 #include "sim.h"
 #include "sublink.h"
 #include "tcp_client.h"
 #include "tcp_stream.h"
+#include "timeset.h"
 #include "udp_peer.h"
 #include "usb.h"
 #include "watchdog.h"
@@ -186,6 +189,43 @@ void sim_set_position(int32_t lat_e6, int32_t lon_e6)
 {
     gps.lat_e6 = lat_e6;
     gps.lon_e6 = lon_e6;
+}
+
+/* the clock chip (drivers/rtc_rx8803.c, the real one, reads it here): it
+ * keeps the made-up UTC + @off seconds (a zone); @state 0 well, 1 it lost
+ * its time (VLF), 2 it does not answer. Not to be written */
+static int chip_state;
+static int32_t chip_off;
+struct i2c_bus i2c_riic1;
+
+void sim_clock_chip(int state, int32_t off)
+{
+    chip_state = state;
+    chip_off = off;
+}
+
+int i2c_read(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw, uint8_t *buf, int n)
+{
+    struct timeset_tm c;
+    struct rtc_time t = { 0 };
+    uint8_t r[RTC_REGS] = { 0 };
+
+    if (dev != 0x32 || chip_state == 2 || nw != 1 || wr[0] || n > (int)sizeof r)
+        return -1;
+    timeset_civil((uint32_t)(utc0 + sim_ms / 1000 + chip_off), &c);
+    t.year = c.year, t.month = c.month, t.day = c.day;
+    t.hh = c.hh, t.mm = c.mm, t.ss = c.ss;
+    rtc_encode(&t, r);
+    r[14] = chip_state == 1 ? 3 : 0;
+    r[15] = 0x40;
+    for (int i = 0; i < n; i++)
+        buf[i] = r[i];
+    return 0;
+}
+
+int i2c_write(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw)
+{
+    return -1;
 }
 
 /* days since 1970-01-01 as a date (H. Hinnant's civil_from_days) */

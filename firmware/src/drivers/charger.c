@@ -47,8 +47,6 @@ static const uint8_t DETECT[16] = { 0, 1, 3, 3, 1, 2, 4, 1, 0, 0, 0, 0, 4, 0, 0,
 static const uint16_t INPUT_MA[6] = { 500, 500, 1000, 1500, 2000, 2800 };
 static const uint16_t CHARGE_MA[6] = { 64, 64, 64, 192, 192, 192 };
 
-static struct i2c_bus bus = { 1u << 2, 1u << 3, 0 };     /* P1_2 SCL, P1_3 SDA */
-
 struct charger_state charger = { .enabled = 1 };
 uint16_t charger_regs[32];
 uint8_t charger_detector_regs[16];
@@ -58,7 +56,7 @@ static int charger_reg(uint8_t reg, uint16_t *v)
 {
     uint8_t b[2];
 
-    if (i2c_read(&bus, CHARGER, &reg, 1, b, 2))
+    if (i2c_read(&i2c_riic1, CHARGER, &reg, 1, b, 2))
         return -1;
     *v = b[0] | b[1] << 8;
     return 0;
@@ -66,14 +64,14 @@ static int charger_reg(uint8_t reg, uint16_t *v)
 
 static int charger_detector_reg(uint8_t reg, uint8_t *v)
 {
-    return i2c_read(&bus, DETECTOR, &reg, 1, v, 1);
+    return i2c_read(&i2c_riic1, DETECTOR, &reg, 1, v, 1);
 }
 
 static int charger_write(uint8_t reg, uint16_t v)
 {
     uint8_t b[3] = { reg, (uint8_t)v, (uint8_t)(v >> 8) };
 
-    return i2c_write(&bus, CHARGER, b, 3);
+    return i2c_write(&i2c_riic1, CHARGER, b, 3);
 }
 
 /* register @reg to @v if it is not already */

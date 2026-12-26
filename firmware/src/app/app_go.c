@@ -13,6 +13,7 @@
 #include "radio.h"
 #include "theme.h"
 #include "timeset.h"
+#include "utc_clock.h"
 
 #define TEXT_X 8
 #define TEXT_W (DIG_UI_KEYS_X - 16)
@@ -40,7 +41,7 @@ static void go(void)
     /* where the radio is going, if a preset has just tuned it */
     if (apps_start(u.t->file, radio_want_hz ? radio_want_hz : radio.hz,
                    radio_want_mode >= 0 ? radio_want_mode : radio.mode, u.from,
-                   timeset_unix(&gps, (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS))))
+                   utc_clock_unix()))
         return;                         /* busy: the last START still going */
     u.asked = 1;
     lv_snprintf(t, sizeof t, tr(STR_APPS_STARTING), tr_id(u.t->title));

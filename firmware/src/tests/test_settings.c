@@ -60,6 +60,9 @@ static int cp_words(const struct settings *s)
 
     for (unsigned i = 0; i < sizeof s->pad900; i++)
         v |= s->pad900[i];
+    v |= s->rtc_off != 0 || s->rtc_off_at != 0;
+    for (unsigned i = 0; i < sizeof s->pad912; i++)
+        v |= s->pad912[i];
     for (unsigned i = 0; i < sizeof s->pad930; i++)
         v |= s->pad930[i];
     return v != 0;
@@ -517,7 +520,11 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, vox_delay), 898); /* ... VOX DELAY */
     CHECK_EQ((int)offsetof(struct settings, pad899), 899);
     CHECK_EQ((int)offsetof(struct settings, pad900), 900);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad900, 24);         /* 900..923, free */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad900, 4);          /* 900..903, free here */
+    CHECK_EQ((int)offsetof(struct settings, rtc_off), 904);   /* the clock chip (utc_clock.h) */
+    CHECK_EQ((int)offsetof(struct settings, rtc_off_at), 908);
+    CHECK_EQ((int)offsetof(struct settings, pad912), 912);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad912, 12);         /* 912..923, free */
     CHECK_EQ((int)offsetof(struct settings, cp_crc), 924);    /* the code plug channel the radio is on (cp_tune.h) */
     CHECK_EQ((int)offsetof(struct settings, cp_ch), 928);
     CHECK_EQ((int)offsetof(struct settings, pad930), 930);

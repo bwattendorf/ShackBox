@@ -636,7 +636,15 @@ struct settings {
      * start, whatever these say */
     uint8_t vox_gain, vox_anti, vox_delay;
     uint8_t pad899;                     /* 899: padding, saved as 0 */
-    uint8_t pad900[24];                 /* 900..923: free, saved as 0 */
+    uint8_t pad900[4];                  /* 900..903: free here (900 is another branch's), saved as 0 */
+    /* 904..911 the clock chip (app/utc_clock.h): its own time less UTC, in
+     * seconds, as the GPS last showed it 904, and that UTC 908 (Unix
+     * seconds). 908 outside 2025..2099 (0: every file before it, a reset):
+     * not known, and the chip's time is not used. Only clocks and the
+     * logbook's "check time" times read it: nothing that transmits */
+    int32_t rtc_off;
+    uint32_t rtc_off_at;
+    uint8_t pad912[12];                 /* 912..923: free, saved as 0 */
     /* 924..929 the code plug channel the radio is on (app/cp_tune.h): a
      * CRC-32 of it 924, its number 928 (0, every file before it and a
      * reset: none, the VFO). What a start picks again from CODEPLUG.BIN, if
