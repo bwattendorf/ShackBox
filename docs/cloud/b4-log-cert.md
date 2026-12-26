@@ -181,3 +181,61 @@ crate) + the card driver + `SDP_TQ8`; step 3 the "radio only" password
 field; step 4 the station-location step; step 5 English/Japanese, icon,
 menu section, the "Register LOG SEND" commit and simulator pictures of
 every screen. Made-up certificates only; not on a radio.
+
+## Firing 2026-12-26 — merge + step 1 crash-safe; step 2 (the app) is next
+
+Merged `origin/cloud/b4-rc-next` (`f2c184a7`) and pushed the merge at once
+(`fdf53521`). The Makefile conflict (the test list) was resolved keeping the
+cert tests; rc-next had removed `log_merge` (folded elsewhere upstream), so
+its stale registration + files were dropped as the merge intended.
+
+**Step 1 — the on-card certificate store: done, now crash-safe, tested.**
+The REPLACE order was changed to meet the hard requirement that a power cut
+at any step leave the old OR the new certificate usable, never neither:
+
+- `firmware/src/app/cert_store.c` — add/replace now **writes the new
+  certificate to a FREE slot (key `Cn.SEA`, then `Cn.CRT`) and reads it back
+  BEFORE the old slot is wiped**. So at every instant a complete certificate
+  for the call is on the card (old until the new lands, new thereafter; a
+  crash while wiping the old leaves the new whole). A replace needs a free
+  slot; when the store is full it is refused (`CERT_ADD_FULL`) so the app
+  asks the operator to remove one first.
+- `firmware/src/tests/test_cert_store.c` — **56 checks, 0 failed** (host
+  gcc), including a loop that cuts the power after each mutating write of a
+  replace and proves a complete, readable certificate for the call still
+  exists every time (never neither). Remove still wipes the key first.
+- `firmware/src/app/cert_store_card.c` (new) — the firmware `fat.h` driver
+  for `\SHACKBOX\CONFIG\TQ8` (`Cn.CRT`/`Cn.SEA`), folder made on demand, wipe
+  = zeros over the file (a 2 KB aligned scratch covers a sealed 1024-bit key
+  and a record) then delete. Compiles clean against the firmware headers
+  (`-fsyntax-only -fno-builtin`). **Not host-tested** — no FAT formatter in
+  the cloud (`mkfs.vfat`/`mformat`/`mtools` all absent); it is exercised in
+  the simulator with the app (step 2). `test_cert_store` covers the policy
+  and the crash-safety, which is where the risk is.
+
+Tooling note: this firing confirmed `cargo build --release -p shackbox-ffi`
+builds the host modes lib (`target/release/libshackbox_modes.a`) and the
+simulator builds, so step 2 onward is fully buildable and sim-verifiable
+here (the earlier "can't verify firmware in the cloud" limitation is gone).
+
+**Step 2 is next and is the large remaining piece:** the `apps/logsend`
+card app with the six CERTIFICATES screens (B5.4), driven by cert_logic,
+cert_flow, cert_recv, cert_store + the new `cert_store_card` driver, and the
+tq8 library for the seal. Model it on `apps/navtex` on the kit page; build
+the CERTIFICATES list screen first (reads `cert_store`, empty-state when
+none, renewal "!" from cert_flow), then LOAD NEW steps 1–6. It needs
+`pages.mk` + `build.py` entries to produce a `LOGSEND-sim` binary for
+screenshots. Then step 3 (the "radio only" password field — refused by the
+web keyboard, grey in `/screen` and the bug bundle, never logged, never in
+`get` or a backup; the `get`/bug-bundle/backup doors for `CONFIG\TQ8` and
+`*.P12` are already in place from the earlier commits — extend them to the
+sealed files and prove with tests), step 4 (the station-location step),
+step 5 (one "Register LOG SEND" commit: `build.py`, `pages.mk`, `app_tiles`,
+`menu_nav`, its icon, the logbook section, `sd_paths` `SDP_TQ8`/`SDP_APP_*`,
+`card_folders`, English and Japanese — one commit because page and language
+numbers collide with other branches), step 6 (simulator pictures of every
+screen). Leave a clean seam for sending the log (`cloud/b4-log-upload`).
+
+Made-up certificates and Q-prefix calls only; nothing contacted LoTW or any
+service; no GPL source read; no transmit code touched; `crates/awards` and
+`crates/dxcluster` untouched.
