@@ -57,6 +57,15 @@ int log_delete(uint32_t id, uint32_t rev);  /* append a deletion record */
 int log_export_begin(int fmt, uint32_t from, uint32_t to);
 uint32_t log_export_count(void);
 
+/* import every ADIF file in \SHACKBOX\LOGS\IMPORT (whole log): new contacts
+ * are appended, a contact already in the log (or a copy earlier in the same
+ * import) is skipped, a record with no call is skipped and counted. The same
+ * file imported twice adds nothing. Watch log_edit_status(); the counts are: */
+int log_import_begin(void);
+uint32_t log_import_count(void);        /* contacts added */
+uint32_t log_import_skipped(void);      /* duplicates skipped */
+uint32_t log_import_bad(void);          /* records with no call */
+
 /* search: set (or clear, @f NULL) the filter and re-list; the page shows only
  * matching contacts. The id table is re-used, so no extra scan of the card. */
 void log_search_set(const struct log_filter *f);

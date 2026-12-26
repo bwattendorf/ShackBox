@@ -3263,6 +3263,13 @@ enum str_id {
     STR_LOGBK_EXPORTED,
     STR_LOGBK_EXP_FAIL,
     STR_LOGBK_EXPORTING,
+    STR_LOGBK_TOOLS,
+    STR_LOGBK_IMPORT,
+    STR_LOGBK_IMPORTING,
+    STR_LOGBK_IMP_FAIL,
+    STR_LOGBK_ADDED,
+    STR_LOGBK_SKIPPED,
+    STR_LOGBK_BADREC,
     STR_MSG_TITLE_RG,
     STR_MSG_TITLE_ICS,
     STR_MSG_NEW_RG,
@@ -6632,6 +6639,13 @@ enum str_id {
 #define STR_LOGBK_EXPORTED_EN "Exported"
 #define STR_LOGBK_EXP_FAIL_EN "Export failed"
 #define STR_LOGBK_EXPORTING_EN "Exporting..."
+#define STR_LOGBK_TOOLS_EN "TOOLS"
+#define STR_LOGBK_IMPORT_EN "IMPORT"
+#define STR_LOGBK_IMPORTING_EN "Importing..."
+#define STR_LOGBK_IMP_FAIL_EN "Import failed"
+#define STR_LOGBK_ADDED_EN "Added"
+#define STR_LOGBK_SKIPPED_EN "skipped"
+#define STR_LOGBK_BADREC_EN "bad"
 #define STR_MSG_TITLE_RG_EN "Radiogram"
 #define STR_MSG_TITLE_ICS_EN "ICS-213"
 #define STR_MSG_NEW_RG_EN "New radiogram"
@@ -9995,6 +10009,13 @@ static const char *const lang_key_names[STR_N] = {
     "LOGBK_EXPORTED",
     "LOGBK_EXP_FAIL",
     "LOGBK_EXPORTING",
+    "LOGBK_TOOLS",
+    "LOGBK_IMPORT",
+    "LOGBK_IMPORTING",
+    "LOGBK_IMP_FAIL",
+    "LOGBK_ADDED",
+    "LOGBK_SKIPPED",
+    "LOGBK_BADREC",
     "MSG_TITLE_RG",
     "MSG_TITLE_ICS",
     "MSG_NEW_RG",

@@ -402,6 +402,76 @@ pub unsafe extern "C" fn sbx_logj_read(
     count
 }
 
+/// Parse one record `rec[0..n]` and fill its import-dedup key: `*call_hash`
+/// (the call), `*band` (the ADIF band id, 255 unknown), `*cls` (0 CW, 1
+/// PHONE, 2 IMAGE, 3 DATA) and `*stamp` (a linear seconds count, see
+/// `logbook::record::import_stamp`). Two records are the same contact (as
+/// `Record::same_import`) when call/band/cls match and the stamps differ by
+/// 1800 or less. Returns 2 (a contact with a real date/time, so dedup can
+/// use the stamp), 1 (a contact but no usable time: keep it, never dedup),
+/// or 0 (no call: skip and report). `line` is a 512+ byte parse scratch.
+///
+/// # Safety
+/// `rec`/`line` and the out pointers are the stated readable/writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_logj_import_key(
+    rec: *const u8,
+    n: u32,
+    line: *mut u8,
+    line_cap: u32,
+    call_hash: *mut u32,
+    band: *mut c_int,
+    cls: *mut c_int,
+    stamp: *mut i64,
+) -> c_int {
+    let (Some(bytes), Some(scratch)) = (unsafe { in_bytes(rec, n) }, unsafe {
+        out_bytes(line, line_cap)
+    }) else {
+        return 0;
+    };
+    let mut result: c_int = 0;
+    let mut reader = JournalReader::lenient(scratch);
+    reader.feed(bytes, |r| {
+        if r.call.is_empty() {
+            result = 0;
+            return;
+        }
+        let h = index::call_hash32(r.call.as_bytes());
+        let b = logbook::band::id(r.band.as_bytes()) as c_int;
+        let c = match r.class() {
+            ModeClass::Cw => 0,
+            ModeClass::Phone => 1,
+            ModeClass::Image => 2,
+            ModeClass::Data => 3,
+        };
+        if let Some(ch) = unsafe { call_hash.as_mut() } {
+            *ch = h;
+        }
+        if let Some(bb) = unsafe { band.as_mut() } {
+            *bb = b;
+        }
+        if let Some(cc) = unsafe { cls.as_mut() } {
+            *cc = c;
+        }
+        match logbook::record::import_stamp(r.date, r.time) {
+            Some(s) => {
+                if let Some(st) = unsafe { stamp.as_mut() } {
+                    *st = s;
+                }
+                result = 2;
+            }
+            None => {
+                if let Some(st) = unsafe { stamp.as_mut() } {
+                    *st = 0;
+                }
+                result = 1;
+            }
+        }
+    });
+    reader.finish();
+    result
+}
+
 /// The upload format for an export code: 0 Full ADIF, 1 POTA, 2 WWFF,
 /// 3 SOTA, 4 TQSL (what the ARRL's TQSL signs). None for an unknown code.
 fn export_format(code: c_int) -> Option<Format> {

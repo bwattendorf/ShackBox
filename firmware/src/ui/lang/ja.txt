@@ -3311,6 +3311,13 @@ LOGBK_TO=終了日
 LOGBK_EXPORTED=書き出し完了
 LOGBK_EXP_FAIL=書き出し失敗
 LOGBK_EXPORTING=書き出し中...
+LOGBK_TOOLS=ツール
+LOGBK_IMPORT=読み込み
+LOGBK_IMPORTING=読み込み中...
+LOGBK_IMP_FAIL=読み込み失敗
+LOGBK_ADDED=追加
+LOGBK_SKIPPED=重複
+LOGBK_BADREC=不良
 
 # MESSAGES app (apps/messages): tile, UI and field labels
 NAV_DIGI_MESSAGES=メッセージ

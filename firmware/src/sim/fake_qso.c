@@ -199,3 +199,17 @@ int sbx_logj_export_record(const uint8_t *rec, uint32_t n, int format,
     (void)cap;
     return 0;                           /* nothing to export in the simulator */
 }
+
+int sbx_logj_import_key(const uint8_t *rec, uint32_t n, uint8_t *line, uint32_t line_cap,
+                        uint32_t *call_hash, int *band, int *cls, int64_t *stamp)
+{
+    (void)rec;
+    (void)n;
+    (void)line;
+    (void)line_cap;
+    (void)call_hash;
+    (void)band;
+    (void)cls;
+    (void)stamp;
+    return 0;                           /* no records to import in the simulator */
+}

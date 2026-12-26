@@ -24,7 +24,8 @@
 #define NKEY   5
 #define EF_PAGE LOG_VIS                 /* edit fields shown at once (reuse the rows) */
 
-enum { VIEW_LIST, VIEW_SEARCH, VIEW_DETAIL, VIEW_EDIT, VIEW_DELASK, VIEW_EXPORT };
+enum { VIEW_LIST, VIEW_SEARCH, VIEW_DETAIL, VIEW_EDIT, VIEW_DELASK, VIEW_EXPORT,
+       VIEW_TOOLS, VIEW_IMPORT };
 
 static const char *FMTNAME[] = { "Full ADIF", "POTA", "WWFF", "SOTA", "TQSL" };
 #define NFMT ((int)(sizeof FMTNAME / sizeof FMTNAME[0]))
@@ -90,14 +91,24 @@ static void refresh_keys(void)
         set_key(0, tr_id(STR_LOGBK_OLDER));
         set_key(1, tr_id(STR_LOGBK_NEWER));
         set_key(2, tr_id(STR_LOGBK_FIND));
-        set_key(3, tr_id(STR_LOGBK_EXPORT));
+        set_key(3, tr_id(STR_LOGBK_TOOLS));
         set_key(4, tr_id(STR_LOGBK_EXIT));
+        break;
+    case VIEW_TOOLS:
+        keys_shown(3);
+        set_key(0, tr_id(STR_LOGBK_EXPORT));
+        set_key(1, tr_id(STR_LOGBK_IMPORT));
+        set_key(2, tr_id(STR_LOGBK_BACK));
         break;
     case VIEW_EXPORT:
         keys_shown(3);
         set_key(0, tr_id(STR_LOGBK_FORMAT));
         set_key(1, tr_id(STR_LOGBK_EXPORT));
         set_key(2, tr_id(STR_LOGBK_BACK));
+        break;
+    case VIEW_IMPORT:
+        keys_shown(1);
+        set_key(0, tr_id(STR_LOGBK_BACK));
         break;
     case VIEW_SEARCH:
         keys_shown(4);
@@ -234,20 +245,25 @@ static void show_view(void)
     } else {
         lv_obj_add_flag(u.sv, LV_OBJ_FLAG_HIDDEN);
     }
-    if (u.view == VIEW_DETAIL || u.view == VIEW_DELASK) {
+    if (u.view == VIEW_DETAIL || u.view == VIEW_DELASK || u.view == VIEW_IMPORT) {
         lv_obj_clear_flag(u.dv, LV_OBJ_FLAG_HIDDEN);
         if (u.view == VIEW_DETAIL) {
             detail_text(&u.sel, t, sizeof t);
             lv_label_set_text(u.dv, t);
             lv_label_set_text(u.foot, "");
-        } else {
+        } else if (u.view == VIEW_DELASK) {
             lv_snprintf(t, sizeof t, "%s\n%s", tr_id(STR_LOGBK_DEL_ASK), u.sel.call);
             lv_label_set_text(u.dv, t);
+            lv_label_set_text(u.foot, "");
+        } else {                            /* VIEW_IMPORT: progress / result */
+            lv_label_set_text(u.dv, tr_id(STR_LOGBK_IMPORTING));
             lv_label_set_text(u.foot, "");
         }
     } else {
         lv_obj_add_flag(u.dv, LV_OBJ_FLAG_HIDDEN);
     }
+    if (u.view == VIEW_TOOLS)
+        lv_label_set_text(u.foot, tr_id(STR_LOGBK_TOOLS));
     if (u.view == VIEW_EDIT) {
         fill_edit_fields();
         lv_label_set_text(u.foot, tr_id(STR_LOGBK_LOOK));
@@ -343,10 +359,21 @@ static void on_key(lv_event_t *e)
                 if (BANDS[i].id == u.pend.band) { u.bandi = i; break; }
             u.view = VIEW_SEARCH;
             show_view();
-        } else if (k == 3) {                             /* EXPORT */
-            u.view = VIEW_EXPORT;
+        } else if (k == 3) {                             /* TOOLS */
+            u.view = VIEW_TOOLS;
             show_view();
         } else if (k == 4) u.exit();
+        break;
+    case VIEW_TOOLS:
+        if (k == 0) { u.view = VIEW_EXPORT; show_view(); }        /* EXPORT */
+        else if (k == 1) {                                        /* IMPORT */
+            if (log_import_begin() == 0)
+                u.view = VIEW_IMPORT;
+            show_view();
+        } else if (k == 2) { u.view = VIEW_LIST; show_view(); }   /* BACK */
+        break;
+    case VIEW_IMPORT:
+        if (k == 0) { u.view = VIEW_LIST; show_view(); }          /* BACK */
         break;
     case VIEW_EXPORT:
         if (k == 0) {                                    /* FORMAT cycle */
@@ -523,6 +550,21 @@ void log_ui_update(void)
         } else if (st == LGE_FAIL) {
             log_edit_clear();
             lv_label_set_text(u.foot, tr_id(STR_LOGBK_EXP_FAIL));
+        }
+    }
+    /* an import finished: show added / skipped / bad, or that it failed */
+    if (u.view == VIEW_IMPORT) {
+        st = log_edit_status();
+        if (st == LGE_DONE) {
+            log_edit_clear();
+            lv_snprintf(t, sizeof t, "%s %lu, %lu %s, %lu %s",
+                        tr_id(STR_LOGBK_ADDED), (unsigned long)log_import_count(),
+                        (unsigned long)log_import_skipped(), tr_id(STR_LOGBK_SKIPPED),
+                        (unsigned long)log_import_bad(), tr_id(STR_LOGBK_BADREC));
+            lv_label_set_text(u.dv, t);
+        } else if (st == LGE_FAIL) {
+            log_edit_clear();
+            lv_label_set_text(u.dv, tr_id(STR_LOGBK_IMP_FAIL));
         }
     }
 

@@ -281,7 +281,55 @@ arg `call` when present, else left to the record (as AWARDS does). Tested:
 render in the sim. Not run in the cloud: the ARM build + `test_stack_depth`;
 an export against a real card (the cloud sim has no FAT card) — the laptop's.
 
-## Not done — the LOG card app (parts 4–6, 7, 8)
+### Import (order step 4) — whole-log DONE, pushed; awards-only folded into step 6
+
+Import every ADIF file in `\SHACKBOX\LOGS\IMPORT` (`SDP_IMPORT`), 4 kB at a
+time through the resolver's streaming (records cross windows safely). A
+contact that matches one already in the log — or a copy earlier in the same
+import — is skipped, so the **same file imported twice adds nothing**; a
+record with no call is skipped and counted; the rest are appended as new
+contacts with the next id. Append-only, so a power cut during import leaves
+whole records only and a re-run dedups what already landed.
+
+- `crates/logbook/src/record.rs` — `pub import_stamp(date, time)` (a linear
+  seconds count, the measure `within_30_min` uses).
+- `crates/shackbox-ffi` — `sbx_logj_import_key(rec, …)` returns a record's
+  dedup key (call hash, band, class, stamp), matching `Record::same_import`
+  (call, band, mode class, within 30 minutes). `include/shackbox_logj.h`
+  declares it.
+- `apps/log/log_import.c`/`.h` — the pure dedup: a bounded open-addressed
+  hash set (`imp_seen` inserts/queries, 30-minute window). Host-tested
+  (`tests/test_log_import.c`, 11 checks against the library): new kept, same
+  record a dup, 29 min a dup, 31 min new, a different call new, no-usable-time
+  always kept, no-call skipped.
+- `apps/log/log_card.c` — `PH_IMPORT`: carve a resolver table + the dedup set
+  from the span, fold the existing winning contacts into the set (and take the
+  highest id), list the IMPORT folder (`sdp_each`), stream each file through
+  `imp_file_emit` (dedup; new → `log_edit_import_record` with the next id →
+  `fat_append`). `log_import_begin`, `log_import_count/skipped/bad`.
+- `apps/log/log_edit.c` — `log_edit_import_record(d, id, …)` serialises an
+  imported contact as a fresh record (new id, revision 0).
+- `apps/log/log_ui.c` — the list's fourth key is now **TOOLS**, opening a
+  tools menu (EXPORT, IMPORT); IMPORT runs the import and the view shows
+  "Added N, skipped M, bad K". `sim/fake_qso.c` stubs `sbx_logj_import_key`.
+
+**Awards-only import** (update the award/needed state from a huge file
+without keeping the QSOs) needs the awards engine (`crates/awards` /
+NEEDED.BIN), so it is built in step 6 with the AWARDS verification; the
+TOOLS menu offers whole-log import now.
+
+Tested: `test_log_import` 11/0, `test_log_edit` 38/0, `test_log_export`
+31/0, `test_log_browse` 15/0, `test_log_search` 16/0, `test_menu_tiles`
+629/0, `test_sd_paths` 247/0, `test_lang` 3525/0, `test_lang_font` 280/0,
+`test_gui_task` 18/0, `test_tx_paths` 70546/0; `LOG-sim` builds, the TOOLS
+menu renders. Not run in the cloud: the ARM build + `test_stack_depth`; an
+import against a real card with real IMPORT files (the cloud sim has no FAT
+card) — the laptop's / step 7. Memory note: for very large logs the dedup
+set shares the span with the resolver table, so near 50k contacts the set
+can fill and a few duplicates may pass; it degrades gracefully (extra
+contacts kept, never lost) and is exact for typical logs.
+
+## Not done — the LOG card app (parts 5–6, 7, 8)
 
 Remaining steps. Everything needed to build them efficiently is below.
 

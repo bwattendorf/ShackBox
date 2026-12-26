@@ -770,6 +770,11 @@ export TEST_SRC_log_edit := -Iapps/log -Iui \
 TESTS += log_export
 export TEST_SRC_log_export := \
     $(if $(LOG_HOST_LIB),$(LOG_HOST_LIB) -lpthread -ldl,-DLOG_EXPORT_NO_LIB)
+# test_log_import: the LOG app's import dedup (apps/log/log_import.c) keyed by
+# sbx_logj_import_key: same file twice adds nothing, 30-minute match, no-time kept
+TESTS += log_import
+export TEST_SRC_log_import := -Iapps/log \
+    $(if $(LOG_HOST_LIB),apps/log/log_import.c $(LOG_HOST_LIB) -lpthread -ldl,-DLOG_IMPORT_NO_LIB)
 export TEST_SRC_nfm_voice := dsp/tonesq.c
 # test_dig_half under UBSan: a negative sample shifted left is undefined in C
 # (found by the simulator's SAN=1 build, dig_half.c's middle tap)

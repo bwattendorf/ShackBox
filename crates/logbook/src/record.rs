@@ -331,6 +331,14 @@ fn day_number(date: u32) -> Option<i64> {
 
 /// Are two UTC date-times within 30 minutes of each other? A time or date
 /// that is not a real clock never matches (safer than a wrong match).
+/// A linear seconds count for a `YYYYMMDD` date and `HHMMSS` time, so two
+/// contacts are "within 30 minutes" when their stamps differ by 1800 or less
+/// (the same measure [`within_30_min`] uses). `None` for a date or time that
+/// is not real. The LOG app's import dedup keys on it.
+pub fn import_stamp(date: u32, time: u32) -> Option<i64> {
+    Some(day_number(date)? * 86_400 + minute_of_day(time)? as i64 * 60 + (time % 100) as i64)
+}
+
 pub fn within_30_min(d1: u32, t1: u32, d2: u32, t2: u32) -> bool {
     let (Some(day1), Some(day2), Some(min1), Some(min2)) = (
         day_number(d1),

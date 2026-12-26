@@ -145,6 +145,14 @@ int sbx_logj_export_record(const uint8_t *rec, uint32_t n, int format,
                            const char *my_call, uint32_t from, uint32_t to,
                            uint8_t *line, uint32_t line_cap, uint8_t *out, uint32_t cap);
 
+/* Import dedup: fill one record's key (call hash, band, class, a linear
+ * seconds stamp). Two records are the same contact when call/band/class match
+ * and the stamps differ by 1800 or less. Returns 2 (a contact with a real
+ * time), 1 (a contact with no usable time: keep, never dedup), 0 (no call:
+ * skip). line is a 512+ byte parse scratch. */
+int sbx_logj_import_key(const uint8_t *rec, uint32_t n, uint8_t *line, uint32_t line_cap,
+                        uint32_t *call_hash, int *band, int *cls, int64_t *stamp);
+
 #ifdef __cplusplus
 }
 #endif

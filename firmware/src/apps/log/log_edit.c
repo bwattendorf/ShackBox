@@ -186,7 +186,16 @@ static const char *nz(const char *s)
     return s && s[0] ? s : 0;
 }
 
+static void to_entry_id(const struct log_edit *d, struct sbx_logj_entry *e,
+                        uint32_t id, uint32_t rev, int deleted);
+
 static void to_entry(const struct log_edit *d, struct sbx_logj_entry *e)
+{
+    to_entry_id(d, e, d->id, d->rev + 1, 0);    /* a correction: the next revision */
+}
+
+static void to_entry_id(const struct log_edit *d, struct sbx_logj_entry *e,
+                        uint32_t id, uint32_t rev, int deleted)
 {
     for (uint32_t i = 0; i < sizeof *e; i++)
         ((uint8_t *)e)[i] = 0;
@@ -217,9 +226,9 @@ static void to_entry(const struct log_edit *d, struct sbx_logj_entry *e)
     e->my_gridsquare = nz(d->my_grid);
     e->my_state = nz(d->my_state);
     e->comment = nz(d->comment);
-    e->id = d->id;
-    e->rev = d->rev + 1;                 /* the next revision wins */
-    e->deleted = 0;
+    e->id = id;
+    e->rev = rev;
+    e->deleted = deleted;
     e->tsrc = d->tsrc ? d->tsrc : 'M';
     e->conf = d->conf;
 }
@@ -229,6 +238,14 @@ int log_edit_record(const struct log_edit *d, uint8_t *out, uint32_t cap)
     struct sbx_logj_entry e;
 
     to_entry(d, &e);
+    return sbx_logj_write(&e, out, cap);
+}
+
+int log_edit_import_record(const struct log_edit *d, uint32_t id, uint8_t *out, uint32_t cap)
+{
+    struct sbx_logj_entry e;
+
+    to_entry_id(d, &e, id, 0, 0);        /* a fresh contact: new id, revision 0 */
     return sbx_logj_write(&e, out, cap);
 }
 

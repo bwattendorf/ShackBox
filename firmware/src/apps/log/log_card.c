@@ -16,10 +16,14 @@
 #include "lib.h"
 #include "log.h"
 #include "log_edit.h"
+#include "log_import.h"
 #include "log_search.h"
 #include "qso_resolve.h"
 #include "sd_paths.h"
 #include "shackbox_logj.h"
+
+#define IMP_MAX_FILES 24
+#define IMP_NAME 16
 
 #define WIN_BYTES 4096u                 /* the streaming window (whole sectors) */
 
@@ -39,7 +43,7 @@ static uint32_t book_cl, book_size;
 
 /* the scan */
 static int phase;
-enum { PH_IDLE, PH_START, PH_OPEN, PH_COUNT, PH_PAGE, PH_FIND, PH_WRITE, PH_EXPORT };
+enum { PH_IDLE, PH_START, PH_OPEN, PH_COUNT, PH_PAGE, PH_FIND, PH_WRITE, PH_EXPORT, PH_IMPORT };
 static uint32_t want_top;               /* the view asked for */
 static int tbl_ready;                   /* the id table is built (filter re-use) */
 
@@ -57,6 +61,18 @@ static uint8_t exp_out[640];            /* one formatted record */
 static int exp_fmt;
 static uint32_t exp_from, exp_to;
 static uint32_t exp_records;
+
+/* import (\SHACKBOX\LOGS\IMPORT, whole-log: dedup, then append new contacts) */
+static struct imp_slot *imp_tab;        /* the dedup set, carved from the span */
+static uint32_t imp_n;
+static struct qso_rslot *rslv_tab;      /* a smaller resolver table beside it */
+static uint32_t rslv_n;
+static uint32_t imp_max_id;             /* the highest id seen: new ones follow */
+static uint32_t imp_book_dir;           /* BOOK's directory, for appends */
+static uint32_t imp_done, imp_skip, imp_bad;
+static char imp_files[IMP_MAX_FILES][IMP_NAME];
+static int imp_nfiles;
+static int imp_err;
 
 /* the search filter (off = plain browse) */
 static struct log_filter flt;
@@ -145,6 +161,143 @@ static void export_emit(const uint8_t *rec, uint32_t n, void *user)
         return;
     }
     c->records++;
+}
+
+/* ---- import (whole log): build the dedup set, then append new contacts ---- */
+
+static int book_fill(void *user, uint32_t off, uint8_t *dst, uint32_t n);
+
+/* split the id-table region into a resolver table and the dedup set */
+static void import_mem(void)
+{
+    uint8_t *base = (uint8_t *)slots;
+    uint32_t region = nslots * (uint32_t)sizeof *slots;
+    uint32_t rbytes = region * 2u / 5u;
+    uint8_t *ip;
+
+    rslv_tab = (struct qso_rslot *)base;
+    rslv_n = rbytes / (uint32_t)sizeof *rslv_tab;
+    ip = base + rbytes;
+    ip = (uint8_t *)(((uintptr_t)ip + 7u) & ~(uintptr_t)7u);
+    imp_tab = (struct imp_slot *)ip;
+    imp_n = (uint32_t)((base + region) - ip) / (uint32_t)sizeof *imp_tab;
+}
+
+/* a winning existing contact: add its key to the dedup set */
+static void imp_build_emit(const uint8_t *rec, uint32_t n, void *user)
+{
+    uint32_t h = 0;
+    int band = 0, cls = 0, kr;
+    int64_t stamp = 0;
+
+    (void)user;
+    kr = sbx_logj_import_key(rec, n, exp_line, sizeof exp_line, &h, &band, &cls, &stamp);
+    if (kr)
+        imp_seen(imp_tab, imp_n, h, band, cls, stamp, kr == 2);
+}
+
+/* an imported record: skip a dup, else append it as a new contact */
+static void imp_file_emit(const uint8_t *rec, uint32_t n, void *user)
+{
+    uint32_t h = 0;
+    int band = 0, cls = 0, kr, k, r;
+    int64_t stamp = 0;
+
+    (void)user;
+    if (imp_err)
+        return;
+    kr = sbx_logj_import_key(rec, n, exp_line, sizeof exp_line, &h, &band, &cls, &stamp);
+    if (kr == 0) {
+        imp_bad++;                              /* no call: skip and count */
+        return;
+    }
+    if (imp_seen(imp_tab, imp_n, h, band, cls, stamp, kr == 2)) {
+        imp_skip++;                             /* already in the log (or this file) */
+        return;
+    }
+    if (!log_edit_load(rec, n, &draft)) {
+        imp_bad++;
+        return;
+    }
+    k = log_edit_import_record(&draft, ++imp_max_id, exp_out, sizeof exp_out);
+    if (k <= 0) {
+        imp_bad++;
+        return;
+    }
+    r = fat_append(imp_book_dir, BOOK_LOG_FILE, exp_out, (uint32_t)k, 0, 0);
+    if (r) {
+        imp_err = r;
+        return;
+    }
+    imp_done++;
+}
+
+/* collect the IMPORT folder's file names (the files are read after the walk) */
+static void imp_collect(const char *name, uint32_t size, int is_dir, void *ctx)
+{
+    (void)size;
+    (void)ctx;
+    if (is_dir || imp_nfiles >= IMP_MAX_FILES)
+        return;
+    format(imp_files[imp_nfiles], IMP_NAME, "%s", name);
+    imp_nfiles++;
+}
+
+/* the whole-log import, in one step (seconds, like the export) */
+static void import_step(void)
+{
+    uint32_t dir, cl, size;
+    int r;
+
+    imp_done = imp_skip = imp_bad = 0;
+    imp_err = 0;
+    imp_max_id = 0;
+    import_mem();
+    if (!rslv_n || !imp_n) {
+        ed_state = LGE_FAIL;
+        phase = PH_IDLE;
+        return;
+    }
+    imp_reset(imp_tab, imp_n);
+
+    r = sdp_find(SDP_BOOK, BOOK_LOG_FILE, &dir, &cl, &size);
+    if (r && r != E_NOFILE) {
+        ed_state = LGE_FAIL;
+        phase = PH_IDLE;
+        return;
+    }
+    imp_book_dir = dir;
+    if (!r && size) {                           /* fold existing contacts into the set */
+        fat_reader_open(&book_rd, cl, size);
+        qso_rslv_scan_stream(0, book_fill, size, win, WIN_BYTES, rslv_tab, rslv_n);
+        for (uint32_t i = 0; i < rslv_n; i++)   /* new ids follow the highest seen */
+            if (rslv_tab[i].id > imp_max_id)
+                imp_max_id = rslv_tab[i].id;
+        fat_reader_open(&book_rd, cl, size);
+        qso_rslv_feed_stream(0, book_fill, size, win, WIN_BYTES, rslv_tab, rslv_n,
+                             imp_build_emit, 0);
+    }
+
+    imp_nfiles = 0;
+    sdp_each(SDP_IMPORT, imp_collect, 0);
+    for (int f = 0; f < imp_nfiles && !imp_err; f++) {
+        if (sdp_find(SDP_IMPORT, imp_files[f], &dir, &cl, &size) || !size)
+            continue;
+        fat_reader_open(&book_rd, cl, size);    /* book_rd now reads the import file */
+        qso_rslv_scan_stream(0, book_fill, size, win, WIN_BYTES, rslv_tab, rslv_n);
+        fat_reader_open(&book_rd, cl, size);
+        qso_rslv_feed_stream(0, book_fill, size, win, WIN_BYTES, rslv_tab, rslv_n,
+                             imp_file_emit, 0);
+    }
+    if (imp_err) {
+        ed_state = LGE_FAIL;
+        phase = PH_IDLE;
+        return;
+    }
+    ed_state = LGE_DONE;
+    tbl_ready = 0;                               /* re-read with the new contacts */
+    snap.state = LGB_READING;
+    phase = PH_OPEN;
 }
 
 /* PH_FIND's emit: keep the winning record whose id is the one we want */
@@ -359,6 +512,9 @@ void log_poll(void)
         phase = PH_IDLE;
         break;
     }
+    case PH_IMPORT:
+        import_step();
+        break;
     default:
         break;
     }
@@ -522,10 +678,39 @@ uint32_t log_export_count(void)
     return exp_records;
 }
 
+/* import every ADIF file in \SHACKBOX\LOGS\IMPORT (whole log): a contact that
+ * matches one already in the log, or a copy earlier in the same import, is
+ * skipped (so the same file twice adds nothing); a record with no call is
+ * skipped and counted; the rest are appended as new contacts. 0 queued, -1
+ * refused. Watch log_edit_status() for LGE_DONE/LGE_FAIL. */
+int log_import_begin(void)
+{
+    if (phase != PH_IDLE || snap.state == LGB_READING || !nslots)
+        return -1;
+    ed_state = LGE_WRITING;
+    phase = PH_IMPORT;
+    return 0;
+}
+
+uint32_t log_import_count(void)
+{
+    return imp_done;
+}
+
+uint32_t log_import_skipped(void)
+{
+    return imp_skip;
+}
+
+uint32_t log_import_bad(void)
+{
+    return imp_bad;
+}
+
 int log_busy(void)
 {
     return phase == PH_WRITE || phase == PH_FIND || phase == PH_EXPORT ||
-           ed_state == LGE_WRITING;
+           phase == PH_IMPORT || ed_state == LGE_WRITING;
 }
 
 void log_leaving(void)

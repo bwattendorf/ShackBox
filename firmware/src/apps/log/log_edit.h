@@ -90,4 +90,9 @@ int log_edit_record(const struct log_edit *d, uint8_t *out, uint32_t cap);
  * APP_SHACKBOX_DEL). Returns the length, or -1. No fields but the id. */
 int log_edit_delete_record(uint32_t id, uint32_t rev, uint8_t *out, uint32_t cap);
 
+/* Serialise an imported contact as a fresh record: the given @id, revision 0,
+ * every field the draft holds. Returns the length, or -1. (The LOG app's
+ * import gives each kept record the next id.) */
+int log_edit_import_record(const struct log_edit *d, uint32_t id, uint8_t *out, uint32_t cap);
+
 #endif
