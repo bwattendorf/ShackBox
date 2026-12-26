@@ -23,7 +23,9 @@
  * (gen_tx_arm) after every check; then at each of the next slot starts
  * on the GPS's UTC (js8_tx_poll, the gui task) one frame is asked for
  * (gen_tx_start: TXG_SRC_JS8's limits, JS8_TX_ASK_S at most). The voc
- * task (VFP) makes the frame's tones once keyed. After the last frame JS8
+ * task (VFP) makes the frame's tones once keyed; js8_task made the whole
+ * message once before (js8_tx_check), so one that cannot be sent keys
+ * nothing. After the last frame JS8
  * is disarmed: one OK, one message. STOP, closing the page and Transmit
  * OFF end it at once. The start into the slot is the submode's (500, 200,
  * 100, 500 ms) plus the radio's keying time, which is not measured yet. */
@@ -63,6 +65,11 @@ int js8_tx_send(const char *text, int sub_i, int base_hz, uint32_t hz, int radio
 /* the gui task, often (the page's update): the next frame asked for at its
  * slot's start, disarmed once the message is over */
 void js8_tx_poll(void);
+/* js8_task (VFP: the library is hard-float, the gui task may not call it),
+ * often: a message newly accepted made once, frames and tones, before
+ * anything is keyed for it. js8_tx_poll asks for no frame until it has
+ * been; one the library refuses ends there (js8_tx_refused), not on the air */
+void js8_tx_check(void);
 void js8_tx_stop(void);                 /* STOP, the page closed */
 int js8_tx_busy(void);                  /* a message under way (waiting for a slot or on the air) */
 int js8_tx_frame(void);                 /* the frame on the air or next, from 0 */

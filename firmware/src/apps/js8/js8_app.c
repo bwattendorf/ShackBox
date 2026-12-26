@@ -123,6 +123,7 @@ static void js8_task(void *arg)
     last = xTaskGetTickCount();
     for (;;) {
         vTaskDelayUntil(&last, pdMS_TO_TICKS(POLL_MS));
+        js8_tx_check();                 /* a message just accepted: can it be sent (before it keys) */
         if (js8_rx_wanted()) {
             js8_rx_step(ring, RING_N, ring_w, &r, js8_utc_ms());
             on = 1;

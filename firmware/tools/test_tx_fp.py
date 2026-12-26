@@ -253,6 +253,11 @@ ALLOWED = {
     "app/aprs_digi.c": {
         "aprs_digi_vfp": ("app/aprs_rx.c", "aprs_task"),
     },
+    # a JS8 message made once before anything is keyed for it, in JS8.BIN's
+    # own task (VFP); the gui task reads only the answer
+    "app/js8_tx.c": {
+        "js8_tx_check": ("apps/js8/js8_app.c", "js8_task"),
+    },
 }
 
 # functions run through aprs_rx's hook (app/aprs_rx.h struct aprs_rx_hook:

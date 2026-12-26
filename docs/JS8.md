@@ -113,6 +113,9 @@ Sending: whether the dictionary is used is settled once for a message, at
 its OK, so all its frames are packed the same way. If a read fails while
 the frames are built (from RAM it should not), `sbx_js8_frames` returns -1
 and the message is refused: never a wrong or shortened text.
+A message is made once in JS8's own task before anything is keyed for it
+(`js8_tx_check`), so one that cannot be sent, such as text in Fast without the
+dictionary, is refused on the screen and never keys the radio.
 
 ## Memory (100..3100 Hz)
 
