@@ -9,6 +9,7 @@
 #define HS_CARD_H
 
 #include "hs_pos.h"
+#include "hs_nets.h"
 
 #define HS_CARD_MAX 8192                /* STATIONS.CSV's longest: bytes */
 
@@ -18,11 +19,16 @@ void hs_card_poll(void);
 const char *hs_card_stations(void);
 const struct hs_cache *hs_card_cache(void);
 /* HOTSPOT.TXT's DMR_PASSWORD (nt_core.h nt_card_pass), once read: the
- * DMR network's password for @host, in place of the one typed in DV GW
- * SETUP; 0 none (or not read yet), "" a line that could not be taken. Never logged or shown; hs_net_configure registers it
- * with log_secret when it takes it. Read with the map's files
- * (hs_card_request). */
-const char *hs_card_dmr_pass(const char *host);
+ * DMR password for @host alone (DMR_PASSWORD@host=), and the one of the
+ * line without a server (hs_pass.h says which server that is for); 0 none
+ * (or not read yet), "" a line that could not be taken. Never logged or
+ * shown; hs_net_configure registers it with log_secret when it takes it.
+ * Read with the map's files (hs_card_request). */
+const char *hs_card_dmr_own(const char *host);
+const char *hs_card_dmr_plain(void);
+/* HOTSPOT.TXT's NET1= .. NET3= lines (hs_nets.h), once read: HS_LINK_N of
+ * them; 0 none (or not read yet) */
+const struct hs_xnet *hs_card_nets(void);
 /* REFLECT.CSV (sd_paths.h REFL_FILE, refl_list.h), read with the map's
  * files (at most REFL_LIST_MAX bytes, into the heap, kept): its text,
  * NUL-ended, or 0 (not read yet, none, too big, or no heap room); its

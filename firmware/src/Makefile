@@ -75,7 +75,7 @@ LIB     := lib/lib.c lib/draw.c lib/log.c lib/log_card.c lib/mmu.c lib/json.c li
            lib/app_image.c lib/handover.c lib/launch.c lib/launch_cp.c app/sha256.c
 DRIVERS := drivers/sd.c drivers/usb.c drivers/usb_desc.c drivers/lcd.c drivers/power.c drivers/sublink.c \
            drivers/keys.c drivers/dials.c drivers/adc.c drivers/touch.c \
-           drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c drivers/radio_band.c drivers/rx800.c drivers/fpga_link.c drivers/tone_sql.c \
+           drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/rtc_rx8803.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c drivers/radio_band.c drivers/rx800.c drivers/fpga_link.c drivers/tone_sql.c \
            drivers/scope_rx.c drivers/call_rx.c drivers/bt.c drivers/bt_frames.c drivers/gps.c \
            drivers/play_tx.c drivers/passband.c drivers/filpreset.c drivers/codec_info.c drivers/dsp_load.c drivers/tx_guard.c drivers/ssb_rx.c \
            drivers/fpga_test.c drivers/wdt.c drivers/cw_key.c drivers/alc_peak.c drivers/audio_pair.c drivers/flash_wait.c drivers/rx_dsp.c drivers/duplex.c drivers/txfreq.c
@@ -132,7 +132,7 @@ SL_FILES   := $(addprefix $(SL_SRC)/,device.c driver.c flowcont.c fs.c netapp.c 
                          sl_socket.c wlan.c)
 WIFI       := wifi/nwp.c wifi/wifi.c wifi/netcon.c wifi/web.c wifi/web_enc.c wifi/web_guard.c wifi/web_sess.c wifi/web_page.S wifi/hamclock_page.S wifi/udp_peer.c wifi/udp_bcast.c wifi/udp_psk.c wifi/tcp_client.c wifi/tcp_stream.c wifi/wifi_roots.c wifi/tci.c wifi/tci_server.c \
               $(SL_FILES)
-APP_SRC := app/main.c app/civil.c lib/ui_inject.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/ids.c app/call_log.c app/call_path.c app/call_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/battery_est.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_found.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/dig_ui.c app/cw_ui.c app/gen_tx.c app/dv_tx_cmd.c app/dv_send.c app/dv_send_ui.c app/sweep_tx.c app/bt_ui.c app/bt_cmd.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/sleep.c app/sleep_run.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_tx.c app/aprs_digi.c app/aprs_timer.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/setup_wiz.c app/setup_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c app/net_voice.c app/net_voice_ui.c app/hs_core.c app/hbp.c app/m17net.c app/ysfnet.c app/hs_frame.c app/hs_pos.c app/hs_lookup.c app/hs_net.c app/hs_card.c app/refl_list.c app/dvdir_pick.c app/dvdir_card.c app/hs_set.c app/hs_relay.c app/hs_air.c app/hs_xcode.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c app/nt.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/bbs_cmd.c app/pkt_csma.c app/pkt_auto.c app/pkt_cfg.c app/pkt_link.c app/voc_wait.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/sstv_pic.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_tx.c app/wspr_ui.c app/splash.c app/start_why.c app/batt_low.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/fd_net.c app/fd_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c app/app_go.c app/app_tiles.c app/voice_set.c app/voice_radio.c app/voice_ui.c app/dig_cfg.c app/dig_cfg2.c app/morse_play.c app/startup_cw.c app/web_kbd.c app/web_kbd_lv.c app/cfg_file.c app/preset.c app/preset_ui.c app/pskrep.c app/pskrep_run.c app/macro_set.c app/macro_ui.c app/lookup_view.c app/https_get.c app/heard.c app/heard_run.c app/card_check.c app/card_boot.c app/bug_report.c app/bug_card.c app/band_cmd.c app/prefix_name.c app/stn_look.c app/stn_cp.c app/stn_card.c app/stn_text.c app/stn_ui.c app/stn_guard.c app/stn_own.c app/stn_touch.c app/stn_offer.c app/stn_heard.c app/cp_card.c app/cp_call.c app/cp_list.c app/cp_ui.c app/cp_tune.c app/p25net.c app/nxdnnet.c app/qso_time.c app/qso_ntp.c app/qso_log.c app/qso_entry_logic.c app/qso_needed.c app/qso_entry.c app/qso_resolve.c
+APP_SRC := app/main.c app/civil.c lib/ui_inject.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/battery_est.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_found.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/dig_ui.c app/cw_ui.c app/gen_tx.c app/dv_tx_cmd.c app/dv_send.c app/dv_send_ui.c app/sweep_tx.c app/bt_ui.c app/bt_cmd.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/sleep.c app/sleep_run.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_tx.c app/aprs_digi.c app/aprs_timer.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/setup_wiz.c app/setup_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c app/net_voice.c app/net_voice_ui.c app/hs_core.c app/hbp.c app/m17net.c app/ysfnet.c app/hs_frame.c app/hs_pos.c app/hs_lookup.c app/hs_net.c app/hs_card.c app/hs_pass.c app/refl_list.c app/dvdir_pick.c app/dvdir_card.c app/hs_set.c app/hs_auto.c app/hs_multi.c app/hs_nets.c app/hs_tune.c app/hs_relay.c app/hs_air.c app/hs_xcode.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c app/nt.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/bbs_cmd.c app/pkt_csma.c app/pkt_auto.c app/pkt_cfg.c app/pkt_link.c app/voc_wait.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/sstv_pic.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_tx.c app/wspr_ui.c app/splash.c app/start_why.c app/batt_low.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/fd_net.c app/fd_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c app/app_go.c app/app_tiles.c app/voice_set.c app/voice_radio.c app/voice_ui.c app/dig_cfg.c app/dig_cfg2.c app/morse_play.c app/startup_cw.c app/web_kbd.c app/web_kbd_lv.c app/cfg_file.c app/preset.c app/preset_ui.c app/pskrep.c app/pskrep_run.c app/macro_set.c app/macro_ui.c app/lookup_view.c app/https_get.c app/heard.c app/heard_run.c app/card_check.c app/card_boot.c app/bug_report.c app/bug_card.c app/band_cmd.c app/prefix_name.c app/stn_look.c app/stn_cp.c app/stn_card.c app/stn_text.c app/stn_ui.c app/stn_guard.c app/stn_own.c app/stn_touch.c app/stn_offer.c app/stn_heard.c app/cp_card.c app/cp_call.c app/cp_list.c app/cp_ui.c app/cp_tune.c app/p25net.c app/nxdnnet.c app/qso_time.c app/qso_ntp.c app/qso_log.c app/qso_entry_logic.c app/qso_needed.c app/qso_entry.c app/qso_resolve.c app/hs_refl.c app/utc_clock.c app/call_path.c
 # The online update (app/update.c, docs/cloud/update-radio.md): the card's
 # side, the Wi-Fi transport (upd_net.c), the radio's glue and task
 # (upd_run.c), the page SET > Online Update (upd_ui.c) and the console's
@@ -628,6 +628,9 @@ $(OUT)/obj/apps/packet/packet_rx.o: CFLAGS += -Imodes
 $(OUT)/obj/app/dextra.o $(OUT)/obj/app/m17net.o $(OUT)/obj/app/hs_frame.o $(OUT)/obj/app/hotspot.o $(OUT)/obj/app/hs_air.o $(OUT)/obj/app/hs_relay.o: CFLAGS += -Imodes
 # hotspot.c: hs_xcode.h's state sizes (vocoder/ types only; it runs no vocoder code)
 $(OUT)/obj/app/hotspot.o: CFLAGS += -Ivocoder
+# hs_refl.c, hs_net.c: a P25 or NXDN reflector's frames to and from the radio's own (the codecs' frame layer)
+$(OUT)/obj/app/hs_refl.o: CFLAGS += -Ivocoder
+$(OUT)/obj/app/hs_net.o: CFLAGS += -Imodes -Ivocoder
 $(OUT)/obj/app/dr_ui.o: CFLAGS += -Imodes  # hs_air.h's dv_feed.h (hs_air_own_header, #109 A6)
 $(OUT)/obj/app/stn_own.o: CFLAGS += -Imodes    # the same: hotspot_tx_unlocked
 # Network Terminal (app/nt.h): the encoders' runner in the voc task with the
@@ -681,7 +684,7 @@ $(OUT)/obj/%.o: %.S
 # names kept apart from the C library's; no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 HOSTCC ?= gcc
-TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd divsi3 fat settings upgrade txreview_cp tx_open touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json hs_core hbp m17net ysfnet hs_frame hs_pos hs_set bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region rx800 radio_band radio_band800 wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv chirp_file scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx sweep_tx wspr_tx ft8_tx sstv_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib route_sim meter_draw fd_net fd_net_sim hc_feed hc_card sdcard refcal wl_text tcp_stream wl_run wlgw_run dv_tx dv_tx_air dv_send olivia_tx js8_tx tx_auto pkt_csma pkt_auto bbs_cmd pkt_link aprs_timer pkt_cfg guard audio_pair splash start_why batt_low voice_set dig_cfg dig_cfg2 tci tci_server board recover morse flash_wait web_kbd bt_frames usb_pkt layout_mem cfg_file preset wx pskrep nfm_meter macro_set p25_trunk wfm_deemph nb nr tpf mon heard https_get wx_fetch cubesat packet_mon input dsc_msg p25net nxdnnet qso_time qso_ntp qso_log qso_entry
+TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd divsi3 fat settings upgrade txreview_cp tx_open touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json hs_core hbp m17net ysfnet hs_frame hs_pos hs_set hs_auto hs_multi hs_nets hs_pass udp_peer hs_tune bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region rx800 radio_band radio_band800 wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv chirp_file scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx sweep_tx wspr_tx ft8_tx sstv_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib route_sim meter_draw fd_net fd_net_sim hc_feed hc_card sdcard refcal wl_text tcp_stream wl_run wlgw_run dv_tx dv_tx_air dv_send olivia_tx js8_tx tx_auto pkt_csma pkt_auto bbs_cmd pkt_link aprs_timer pkt_cfg guard audio_pair splash start_why batt_low voice_set dig_cfg dig_cfg2 tci tci_server board recover morse flash_wait web_kbd bt_frames usb_pkt layout_mem cfg_file preset wx pskrep nfm_meter macro_set p25_trunk wfm_deemph nb nr tpf mon heard https_get wx_fetch cubesat packet_mon input dsc_msg p25net nxdnnet qso_time qso_ntp qso_log qso_entry
 # test_nfm_distortion: the FM receiver's THD+N and its channel filter's
 # noise bandwidth (dsp/nfm.c, #included)
 TESTS += nfm_distortion
@@ -778,7 +781,7 @@ TESTS += dvdir_card
 TESTS += nets
 export TEST_SRC_nets := -Iapps/nets -Iapps/kit apps/nets/nets_band.c apps/nets/nets_view.c apps/nets/nets_clock.c
 TESTS += net_voice
-export TEST_SRC_net_voice := app/net_voice.c app/dextra.c modes/dstar_core.c modes/crc.c
+export TEST_SRC_net_voice := app/hs_pass.c app/sha256.c app/net_voice.c app/dextra.c modes/dstar_core.c modes/crc.c
 export TEST_SRC_web_guard := -Iwifi wifi/web_guard.c
 # test_web_sess: the web page's login sessions (wifi/web_sess.c, included
 # by the test; it needs the cookie parser and secret compare)
@@ -877,7 +880,12 @@ export TEST_SRC_dv_send := drivers/tx_guard.c
 export TEST_SRC_dextra := modes/dstar_core.c modes/crc.c
 export TEST_SRC_dvstream := $(TEST_SRC_dextra)
 export TEST_SRC_hs_pos := app/world_st.c
-export TEST_SRC_hs_set := app/hs_core.c
+export TEST_SRC_hs_set := app/hs_pass.c app/sha256.c app/hs_core.c
+export TEST_SRC_hs_multi := app/hs_core.c
+export TEST_SRC_hs_pass := app/hs_pass.c app/sha256.c app/hs_set.c app/hs_core.c app/net_voice.c app/dextra.c modes/dstar_core.c modes/crc.c
+export TEST_SRC_udp_peer := -Itests/host/sl_stub -Iwifi
+export TEST_SRC_hs_nets := app/hs_core.c app/hs_multi.c
+export TEST_SRC_hs_tune := app/hs_auto.c app/hs_core.c
 export TEST_SRC_ysfnet := modes/ysf_core.c modes/crc.c modes/p25_fec.c vocoder/ambe_frame.c vocoder/imbe_frame.c
 export TEST_SRC_hs_frame := app/ysfnet.c modes/dmr_l2.c modes/m17_core.c modes/dstar_core.c $(TEST_SRC_ysfnet)
 # Network Terminal mode (docs/NET_TERMINAL.md): its decisions and the PTT's way
@@ -889,7 +897,7 @@ export TEST_SRC_nt_tx := $(TEST_SRC_hs_frame) app/hbp.c app/sha256.c app/m17net.
 # the hotspot's RF -> network relay (docs/HOTSPOT_FULL.md): an RF call's
 # events through the tap's ring into each network's packets, read back
 TESTS += hs_relay
-export TEST_SRC_hs_relay := $(TEST_SRC_nt_tx)
+export TEST_SRC_hs_relay := $(TEST_SRC_nt_tx) app/hs_refl.c
 # a console command and its voc task job (app/voc_wait.c): a late end answers no later command
 TESTS += voc_wait
 export TEST_SRC_voc_wait := app/voc_wait.c
@@ -901,9 +909,10 @@ TESTS += refl_list
 export TEST_SRC_refl_list := app/refl_list.c
 # DV GW SETUP's LIST page, the pure part (app/dvdir_pick.c): the kinds per NET, a pick as typed
 TESTS += dvdir_pick
-export TEST_SRC_dvdir_pick := app/dvdir_pick.c app/hs_set.c app/hs_core.c app/dextra.c modes/dstar_core.c modes/crc.c
+export TEST_SRC_dvdir_pick := app/hs_pass.c app/sha256.c app/dvdir_pick.c app/hs_set.c app/hs_core.c app/dextra.c modes/dstar_core.c modes/crc.c
 TESTS += hs_air
-export TEST_SRC_hs_air :=
+export TEST_SRC_hs_core := app/hs_refl.c vocoder/imbe_frame.c
+export TEST_SRC_hs_air := app/hs_refl.c vocoder/imbe_frame.c
 # the hotspot's transcoder (hs_xcode.c, docs/HOTSPOT.md): every pair of
 # codecs on a made-up voice, lost frames, the memory and the CPU guard, and
 # calls through the tap, the relay and the network -> RF path
@@ -912,18 +921,18 @@ export TEST_SRC_hs_xcode := -ffp-contract=off -DHS_XC_BENCH=1 $(wildcard vocoder
     vocoder/imbe_dec.c vocoder/imbe_frame.c vocoder/imbe_parms.c vocoder/imbe_tables.c vocoder/imbe_enc.c \
     vocoder/imbe_ana.c vocoder/imbe_ana_tables.c modes/c2enc.c modes/dsp_math.c app/ysfnet.c modes/dmr_l2.c \
     modes/m17_core.c modes/dstar_core.c modes/ysf_core.c modes/crc.c modes/p25_fec.c app/hs_frame.c app/nt_tx.c \
-    app/hbp.c app/sha256.c app/m17net.c app/dextra.c app/hs_core.c app/hs_relay.c app/hs_air.c app/hs_xcode.c
+    app/hbp.c app/sha256.c app/m17net.c app/dextra.c app/hs_core.c app/hs_relay.c app/hs_refl.c app/hs_air.c app/hs_xcode.c
 # ... the microphone to 8 kHz and through each network's encoder
 TESTS += nt_mic
 export TEST_SRC_nt_mic := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c modes/c2enc.c \
     modes/dsp_math.c vocoder/c2dec.c
 # Network Terminal end to end: real UDP on 127.0.0.1 against fake servers
 TESTS += nt_net
-export TEST_SRC_nt_net := -ffp-contract=off app/ysfnet.c modes/dmr_l2.c modes/m17_core.c modes/dstar_core.c \
+export TEST_SRC_nt_net := app/hs_pass.c -ffp-contract=off app/ysfnet.c modes/dmr_l2.c modes/m17_core.c modes/dstar_core.c \
     modes/ysf_core.c modes/crc.c modes/p25_fec.c vocoder/imbe_frame.c app/hbp.c app/sha256.c app/m17net.c \
     app/dextra.c app/dvstream.c app/hs_core.c app/hs_frame.c app/hs_set.c app/nt_core.c app/nt_tx.c \
     app/nt_mic.c app/nt_enc.c $(wildcard vocoder/ambe_*.c) vocoder/vmath.c modes/c2enc.c modes/dsp_math.c \
-    vocoder/c2dec.c app/p25net.c app/nxdnnet.c \
+    vocoder/c2dec.c app/p25net.c app/nxdnnet.c app/hs_refl.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DHSN_NO_LIB)
 # test_dv_lab: the whole DV GW / hotspot chain end to end over a real UDP
 # socket (tests/host/udp_peer_host.c, udp_peer.h) to a SEPARATE process,
@@ -931,13 +940,28 @@ export TEST_SRC_nt_net := -ffp-contract=off app/ysfnet.c modes/dmr_l2.c modes/m1
 # dup / reorder / delay, RF -> network relay, and NET VOICE routing
 # (docs/DV_LAB.md). Needs shackbox-modes' PC build (P25 / NXDN) and python3.
 TESTS += dv_lab
-export TEST_SRC_dv_lab := -ffp-contract=off -DDV_LAB_PY="$(abspath ../tools/dv_lab.py)" \
+export TEST_SRC_dv_lab := app/hs_pass.c -ffp-contract=off -DDV_LAB_PY="$(abspath ../tools/dv_lab.py)" \
     app/ysfnet.c modes/dmr_l2.c modes/m17_core.c modes/dstar_core.c modes/ysf_core.c modes/crc.c \
     modes/p25_fec.c vocoder/imbe_frame.c app/hbp.c app/sha256.c app/m17net.c app/dextra.c app/dvstream.c \
     app/hs_core.c app/hs_frame.c app/hs_set.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c \
     $(wildcard vocoder/ambe_*.c) vocoder/vmath.c modes/c2enc.c modes/dsp_math.c vocoder/c2dec.c \
-    app/p25net.c app/nxdnnet.c app/hs_relay.c app/net_voice.c tests/host/udp_peer_host.c \
+    app/p25net.c app/nxdnnet.c app/hs_relay.c app/hs_refl.c app/net_voice.c tests/host/udp_peer_host.c \
+    vocoder/imbe_dec.c vocoder/imbe_parms.c vocoder/imbe_tables.c vocoder/imbe_enc.c vocoder/imbe_ana.c \
+    vocoder/imbe_ana_tables.c \
     $(SBX_MODES_HOST_LIB) -lpthread -ldl
+# test_hs_e2e: the hotspot's own task (app/hotspot.c, #included) and all it
+# runs, against the same lab: RF MODE AUTO, two and three networks at once,
+# conversion, a link lost, every way off (docs/HOTSPOT_AUTO.md)
+TESTS += hs_e2e
+export TEST_SRC_hs_e2e := app/hs_pass.c -ffp-contract=off -DDV_LAB_PY="$(abspath ../tools/dv_lab.py)" tests/host/hs_net_unit.c \
+    app/ysfnet.c modes/dmr_l2.c modes/m17_core.c modes/dstar_core.c modes/ysf_core.c modes/crc.c \
+    modes/p25_fec.c app/hbp.c app/sha256.c app/m17net.c app/dextra.c app/dvstream.c app/refl_list.c \
+    app/hs_core.c app/hs_frame.c app/hs_set.c app/hs_auto.c app/hs_multi.c app/hs_nets.c app/hs_tune.c \
+    app/hs_relay.c app/hs_refl.c app/hs_air.c app/hs_xcode.c app/hotspot_json.c app/nt_core.c app/nt_tx.c app/nt_enc.c \
+    app/p25net.c app/nxdnnet.c app/station.c $(wildcard vocoder/ambe_*.c) vocoder/vmath.c \
+    vocoder/imbe_dec.c vocoder/imbe_frame.c vocoder/imbe_parms.c vocoder/imbe_tables.c vocoder/imbe_enc.c \
+    vocoder/imbe_ana.c vocoder/imbe_ana_tables.c modes/c2enc.c modes/dsp_math.c vocoder/c2dec.c \
+    tests/host/udp_peer_host.c $(SBX_MODES_HOST_LIB) -lpthread -ldl
 
 
 # test_card_check: the SD card's start-up check (app/card_check.c), read
@@ -952,6 +976,15 @@ export TEST_SRC_card_check := app/card_check.c $(SBX_MODES_HOST_LIB) -lpthread -
 # skipped (-DHSN_NO_LIB) rather than failing a build that has no library.
 export TEST_SRC_p25net := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DHSN_NO_LIB)
 export TEST_SRC_nxdnnet := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DHSN_NO_LIB)
+# test_hs_refl: a P25 / NXDN reflector's call gathered and its IMBE frames
+# (app/hs_refl.c), on published records. test_refl_net: the same through
+# hs_net.c with the library's parsers (without the PC build: skipped)
+TESTS += hs_refl refl_net
+export TEST_SRC_hs_refl := -ffp-contract=off -Ivocoder vocoder/imbe_dec.c vocoder/imbe_frame.c vocoder/imbe_parms.c \
+    vocoder/imbe_tables.c vocoder/vmath.c
+export TEST_SRC_refl_net := app/hs_pass.c app/hs_refl.c app/hs_relay.c app/hs_air.c app/hs_core.c app/hs_set.c app/nt_tx.c app/p25net.c app/nxdnnet.c \
+    $(TEST_SRC_hs_frame) app/hs_frame.c app/hbp.c app/sha256.c app/m17net.c app/dextra.c \
+    $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DHSN_NO_LIB)
 
 # test_bug_report: SET > SD Card > Bug report (app/bug_report.c, bug_card.c)
 # with shackbox-modes' bugreport (its PC build), the file on a card image
@@ -1236,7 +1269,7 @@ export TEST_SRC_contest_card := app/contest.c app/pota.c $(LANG_SRC)
 # the one whole-radio logbook and its time rule (docs/cloud/b4-log-store.md)
 # test_qso_time: the time rule (app/qso_time.c, qso_time_pick): GPS, then
 # network time, then the held last-good time for 12 h, else none
-export TEST_SRC_qso_time := app/timeset.c
+export TEST_SRC_qso_time := app/timeset.c tests/host/utc_stub.c
 # test_qso_ntp: the network-time (SNTP) policy (app/qso_ntp.c) with canned
 # replies: off by default, server from the operator's file, one ask an hour
 export TEST_SRC_qso_ntp := $(SBX_MODES_HOST_LIB) -lpthread -ldl
@@ -1264,7 +1297,12 @@ export TEST_SRC_morse := $(LANG_SRC) $(if $(MORSE_HOST_LIB),$(MORSE_HOST_LIB) -l
 # test_startup_cw: SET > Display > Start-up Morse on the same side tone (as
 # test_morse), with tx_guard and the clock's lines (app/timeset.c)
 TESTS += startup_cw
-export TEST_SRC_startup_cw := $(TEST_SRC_morse) app/timeset.c drivers/tx_guard.c
+export TEST_SRC_startup_cw := $(TEST_SRC_morse) app/timeset.c tests/host/utc_stub.c drivers/tx_guard.c
+# test_rtc_rx8803: the clock chip (drivers/rtc_rx8803.c) on a stand-in bus
+# test_utc_clock: UTC now and how good (app/utc_clock.c): the GPS, held, the
+# chip; what transmits on time or checks a certificate asks the GPS alone
+TESTS += rtc_rx8803 utc_clock
+export TEST_SRC_utc_clock := app/timeset.c app/ft8_slot.c drivers/rtc_rx8803.c $(LANG_SRC) -DUTC_CLOCK_FLOOR=1797897600u
 # and on the stand-in always, whatever library there is (tests/test_morse_sim.c)
 TESTS += morse_sim
 export TEST_SRC_morse_sim := $(LANG_SRC) sim/fake_morse.c
@@ -1381,7 +1419,7 @@ export TEST_SRC_rtty_tx := drivers/tx_guard.c \
 # sbx_hamclock_*, its PC build (as test_acars_rx), when that build has
 # them; else its own parts alone, and it says so
 HC_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_hamclock_json_in' && echo $(SBX_MODES_HOST_LIB)))
-export TEST_SRC_hc_feed := -Iwifi app/maiden.c app/timeset.c $(if $(HC_HOST_LIB),$(HC_HOST_LIB) -lpthread -ldl,-DHC_NO_LIB)
+export TEST_SRC_hc_feed := -Iwifi app/maiden.c app/timeset.c tests/host/utc_stub.c $(if $(HC_HOST_LIB),$(HC_HOST_LIB) -lpthread -ldl,-DHC_NO_LIB)
 # test_hc_card: WORLD.MAP and the SWPC files from a card image
 export TEST_SRC_hc_card := -fsanitize=address,undefined -fno-sanitize-recover=all
 # test_pskrep: PSKReporter's glue (app/pskrep.c) on shackbox-modes' own
@@ -1448,6 +1486,7 @@ test:
 	rt test_web_station node ../tools/test_web_station.js; \
 	rt test_hotspot_text python3 ../tools/test_hotspot_text.py; \
 	rt test_dv_lab_py python3 ../tools/test_dv_lab_py.py; \
+	rt test_dv_capture python3 ../../tools/test_dv_capture.py; \
 	rt test_fdv_absent python3 ../tools/fdv_absent.py --self-test; \
 	rt test_ui_open python3 ../tools/test_ui_open.py; \
 	rt test_gui_task python3 ../tools/test_gui_task.py; \
@@ -1459,6 +1498,7 @@ test:
 	rt test_audio_mono python3 ../tools/test_audio_mono.py; \
 	rt test_sd_paths python3 ../tools/test_sd_paths.py; \
 	rt test_settings_bytes python3 ../tools/test_settings_bytes.py; \
+	rt test_utc_users python3 ../tools/test_utc_users.py; \
 	rt test_log_secrets python3 ../tools/test_log_secrets.py; \
 	rt test_device_ids python3 ../tools/test_device_ids.py; \
 	rt test_fpga_link python3 ../tools/test_fpga_link.py; \

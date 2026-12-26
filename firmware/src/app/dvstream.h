@@ -32,7 +32,7 @@
 #define DVS_PREBUF   3                  /* frames before play starts */
 #define DVS_FILL_MAX 2
 #define DVS_IDLE_MS  600                /* the D-STAR receiver's own is 300 ms (15 frames) */
-#define DVS_MAX_MS   (5 * 60 * 1000)
+#define DVS_MAX_MS   (4 * 60 * 1000)    /* hs_net.h HS_NET_CALL_MAX_MS is the same */
 #define DVS_FRAME_MS 20
 
 struct dvs_call {

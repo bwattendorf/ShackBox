@@ -36,6 +36,7 @@
 #include "charger.h"
 #include "call_rx.h"
 #include "codec_info.h"
+#include "tx_ask.h"
 #include "tx_guard.h"
 #include "chan_busy.h"
 #include "duplex.h"
@@ -3111,18 +3112,50 @@ void radio_tx_ask(int seconds, int src)
     irqs_back(c);
 }
 
-/* the request and who made it, taken (radio_want_tx back to -1) */
-static int take_ask(int *src)
+static uint32_t want_at_hz;             /* radio_tx_ask_at's place; 0 none given */
+static int want_at_mode;
+
+int radio_tx_ask_at(int seconds, int src, uint32_t hz, int mode)
 {
     uint32_t c = irqs_off();
-    int want = radio_want_tx;
+    int put = tx_ask_may_put(radio_want_tx, want_src, src);
+
+    if (put) {
+        want_src = src;
+        want_at_hz = hz;
+        want_at_mode = mode;
+        radio_want_tx = seconds;
+    }
+    irqs_back(c);
+    return put;
+}
+
+/* the request and who made it, taken (radio_want_tx back to -1). One of
+ * the hotspot's that is not for here and now is dropped as if never made
+ * (tx_ask.h); everyone else's as they are */
+static int take_ask(int *src)
+{
+    uint32_t c = irqs_off(), at_hz = want_at_hz;
+    int want = radio_want_tx, at_mode = want_at_mode;
 
     *src = want_src;
     if (want >= 0) {
         radio_want_tx = -1;
         want_src = TXG_SRC_AUTO;
+        want_at_hz = 0;
     }
     irqs_back(c);
+    if (want >= 0 && *src == TXG_SRC_HOTSPOT) {
+        int left = tx_ask_hotspot(want, at_hz, at_mode, radio.hz, radio.mode, radio_tx.on,
+                                  tx_guard_keyed_src() == TXG_SRC_HOTSPOT, radio_tx_end);
+
+        if (left < 0 && want > 0)
+            LOGW("TX refused: the hotspot asked for %lu.%06lu MHz, mode %d; the radio is on %lu.%06lu MHz, mode %d%s",
+                 (unsigned long)(at_hz / 1000000), (unsigned long)(at_hz % 1000000), at_mode,
+                 (unsigned long)(radio.hz / 1000000), (unsigned long)(radio.hz % 1000000), radio.mode,
+                 radio_tx.on ? ", transmitting" : "");
+        want = left;
+    }
     return want;
 }
 

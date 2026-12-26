@@ -35,6 +35,7 @@ pub mod dstar;
 pub mod link;
 pub mod nxdn;
 pub mod p25;
+pub mod voice;
 pub mod ysf;
 
 /// A callsign could not be put into a fixed reflector-protocol field.

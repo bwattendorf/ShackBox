@@ -19,6 +19,9 @@
  *       DMR    -> DMR     the handheld's source ID and talk group (its
  *                         destination for a private call); missing: our
  *                         DMR ID, SETUP's TG
+ *       P25    -> P25     the handheld's unit ID and talk group, as DMR's;
+ *                         a unit to unit call does not go (closed: hs_core.h
+ *                         hs_net_voice)
  *       YSF    -> YSF     the handheld's source call
  *       M17    -> M17     the handheld's source call, to ALL
  *       cross-mode (AMBE+2: DMR, YSF, NXDN, reframed): our DMR ID and
@@ -44,7 +47,7 @@
  * stopped; a: hs_core.h HSW_XC_MEM or HSW_XC_SLOW */
 enum hs_rf_ev_type { HSE_BEGIN = 1, HSE_IDS, HSE_TEXT, HSE_FRAME, HSE_END, HSE_XFAIL };
 
-#define HSE_DATA 12                     /* a frame (9; Codec 2 8), or a text field's first 12 */
+#define HSE_DATA 12                     /* a frame (9; Codec 2 8; IMBE 11), or a text field's first 12 */
 
 struct hs_rf_ev {
     uint8_t type;                       /* HSE_* */
@@ -109,6 +112,10 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
 /* the floor's time passing with the call's frames stopped (the receiver
  * lost it with no end): ended as if its end came */
 void hs_relay_lost(struct hs_relay *r, struct hs_floor *fl, uint32_t now, nt_send_fn send, void *arg);
+
+/* the call heard, before its first voice frame decided, turned away by the
+ * caller (@why HSW_*: another network's call has the channel) */
+void hs_relay_refuse(struct hs_relay *r, int why);
 
 /* The tap's word (hs_xcode.h hs_xtap_want) @want, its codec taken away
  * (HS_XTAP_ON kept) when a new transcoded call would be refused anyway:

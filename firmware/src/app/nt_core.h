@@ -84,16 +84,18 @@ void nt_core_mic(struct nt_core *c, uint32_t now);
  * microphone, Transmit OFF, the link or Terminal gone, locked again) */
 int nt_core_tick(struct nt_core *c, uint32_t now, int tx_enabled, const struct nt_ctx *x);
 
-/* HOTSPOT.TXT's DMR passwords: "DMR_PASSWORD=secret" for every server, or
+/* HOTSPOT.TXT's DMR passwords: "DMR_PASSWORD=secret" for the first network's
+ * server (hs_pass.h: which one that is), or
  * "DMR_PASSWORD@master.example.net=secret" for that one, so each network
  * keeps its own and none is sent another's. nt_card_pass: the lines of the
  * text (@n bytes) into @out (@max): how many. The last line for a server
  * wins; other lines, comments (#) and spaces around the key and the value
  * are skipped; a value too long or holding a control character is kept as
  * "bad" with an empty password, so that server gets no login at all.
- * nt_pass_for: @host's own line, else the one for every server, else 0. */
+ * nt_pass_for: @host's own line, or with @host "" the one that names no
+ * server; else 0: a server without its own never gets the other's. */
 struct nt_pass {
-    char host[40];                      /* lower case; "" every server */
+    char host[40];                      /* lower case; "" the line names none */
     char pass[24];                      /* settings hsx_pass's size */
     uint8_t bad;
 };

@@ -1211,6 +1211,12 @@ the radio** (heard after a power-on, December 2026).
   borders: switch to Manual if it is wrong).
 - **UTC Offset:** set with the MAIN dial in quarter hours (Manual only).
 - Time Zone, Local Time, Date (UTC), Time (UTC), GPS Time Sync: read only.
+  GPS Time Sync says where the time shown comes from: *from the GPS*; *runs
+  on, GPS lost 60 s* (up to 12 hours); *from the clock chip* (the radio's own
+  battery-backed clock, used from power-on until the GPS has the time); or
+  *clock chip, zone unknown* (the first time, until the GPS has had a fix
+  once: the time is then not shown). After you change the clock in the stock
+  firmware, the clock chip's time is wrong until the next GPS fix.
   The radio has no clock of its own: the time comes from the GPS.
 - NTP Function: "not yet".
 
@@ -1551,12 +1557,20 @@ duplex: one call at a time.
   hotspot frequency), MODULE (M17), POSITION (NONE by default, or the GPS
   position sent to the DMR network) and TG (the DMR talk group, and the
   NXDN reflector's talk group).
-- **P25 and NXDN** reflectors are **monitor only**: LINK joins the
-  reflector over Wi-Fi (type its SERVER and PORT, and for NXDN a TG; no
-  server list is shipped) and HEARD/RECENT show who is talking and, for
-  NXDN, the talk group, but the call is **not decoded to audio** (the
-  reflector frame body is not described by a published source) and is
-  never relayed to RF or keyed. P25 and NXDN reflectors use no password.
+- **P25 and NXDN** reflectors use no password: LINK joins the reflector
+  over Wi-Fi (type its SERVER and PORT, and for NXDN a TG; no server list
+  is shipped) and HEARD/RECENT show who is talking.
+  - **P25 has sound**, from the reflector to the speaker, and to a P25
+    handheld when RF TX is on. A call is heard only once it has said that
+    it is not encrypted; encrypted calls are shown but never played.
+    A handheld's call is **not sent to a P25 reflector** yet: some bytes
+    of those packets are not explained anywhere, so it says "not proven on
+    this network yet". The sound is checked on the computer, not yet with
+    a live reflector.
+  - **NXDN shows who is talking and the talk group, with no sound**: no
+    published source says where the voice is in the packet. It is never
+    relayed to RF. A recording of a real reflector can settle it
+    (`tools/dv_capture.py`, docs/HS_NETWORKS.md).
 - **SETUP**, RF page (the key left of return): each DV mode on or off,
   RELAY, RF TX, TX MODE, TOT (1 or 2 min) and HANG (1 to 20 s).
 - **RELAY ON** sends the calls the radio hears on FREQ to the network:
@@ -1569,15 +1583,28 @@ duplex: one call at a time.
 - **RF TX** puts network calls on the air to the handheld. It is **OFF until you turn it on** in SETUP > RF, and not yet checked on a radio: first a dummy load, 1 % and a second radio decoding. DV GW shows "RF TX ON" while it may send. It
   goes through the transmit check like everything else: Transmit ON, Max TX Power, band plan, 2 minutes a call, 60 an
   hour, and Transmit OFF stops it at once.
+- **SETUP > LINKS** (the third SETUP page), both OFF until you choose them
+  and tested on the PC only:
+  - **RF MODE AUTO**: with LINK ON the radio goes to FREQ and steps through
+    the RF page's modes until it hears your handheld, then holds that mode
+    for the call and the hang time. Turn on only the modes you use: each
+    extra one can cost about half a second of a first call. LINK OFF gives
+    you back your own frequency and mode. Turning the dial takes the radio
+    back at once. FIXED: you set the mode, as before.
+  - **NETWORKS 2 or 3**: more networks at the same time, from `NET2=` and
+    `NET3=` lines in `\SHACKBOX\CONFIG\HOTSPOT.TXT`, for example
+    `NET2=DMR,tgif.example.net,TG=31075,PREFIX=310`. Your talk group, then
+    your mode, chooses the network. One call at a time; a call from one
+    network never goes to another.
 - **TERM** (Network Terminal) talks to the linked network on the radio's
   own microphone, never on the air.
 
 Settings from an older build load with NET DExtra, RELAY off and RF TX
-off. Status: **Page checked on the radio** (2026-12-22: SETUP's network
+off, one network and RF MODE FIXED. Status: **Page checked on the radio** (2026-12-22: SETUP's network
 and RF pages open, RF TX and RELAY off). Linking and relaying:
 **PC-tested, radio check pending**; no network has been linked from a
 radio yet. RF transmit: **Transmit: bench only**. Details:
-`firmware/docs/HOTSPOT.md`.
+`firmware/docs/HOTSPOT.md`, `firmware/docs/HOTSPOT_AUTO.md`.
 
 ##### Using the hotspot, step by step
 
@@ -1599,13 +1626,21 @@ radio yet. RF transmit: **Transmit: bench only**. Details:
 
 BrandMeister, TGIF, FreeDMR and DMR+ hotspots use the same kind of login,
 and SETUP has every field it needs. **None has been linked from a radio
-yet.** One DMR network at a time.
+yet.** One DMR network at a time, or up to three with NETWORKS.
 
 - Use the **hotspot password** or security key from your account on that
   network, not the password you log in to its web site with.
 - Several networks: give each server its own `DMR_PASSWORD@server=` line
   (see [Network Terminal mode](#network-terminal-mode)).
 - Follow each network's own rules for hotspots.
+
+- **Encrypted DMR is not detected.** ShackBox does not look at a DMR call's
+  privacy bit: an encrypted call is relayed and played as it is, and sounds
+  like noise. This goes for calls from the network, and for your handheld's
+  calls to it. Do not use encryption on a handheld that talks to the
+  hotspot: amateur rules in most countries forbid it.
+- A network's call is ended after 4 minutes, so that one that never stops
+  does not hold the channel.
 
 ##### Parrot: hear yourself first
 
@@ -3095,9 +3130,9 @@ Status: receive: from Open705, **PC-tested, radio check pending**
 on ShackBox; transmit: **Transmit: bench only**.
 
 The hotspot (MENU 2 > DV GW) links D-STAR, DMR, YSF and M17 networks; its
-RF transmit to a handheld is off until you turn it on (see [DV GW](#dv-gw-hotspot)). P25 and
-NXDN reflectors link too, but monitor only: who is talking is shown, the
-call is not decoded to audio and is never relayed to RF. The 705 as an
+RF transmit to a handheld is off until you turn it on (see [DV GW](#dv-gw-hotspot)). P25
+reflectors have sound but take no call from here yet; NXDN reflectors show
+who is talking only, with no sound and no relay to RF. The 705 as an
 MMDVM modem is not built. FreeDV is
 its own app, MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`); its transmit is open, not yet checked on a radio.
 
@@ -3229,8 +3264,12 @@ has its own locks:
   private, like `WIFI.TXT`.
 - **More than one DMR network:** give each server its own line,
   `DMR_PASSWORD@master.example.net=...`, with the server's name exactly as
-  in SETUP. A line without a server is used for every other server. The
-  radio links to one DMR network at a time.
+  in SETUP. A line without a server, and the password typed in SETUP, are
+  sent only to the first server (name and port) they were sent to. Make sure
+  SERVER is right before you turn LINK on. Change SERVER and the
+  page says "no password for this server": type PASSWORD again, or add that
+  server's line. Nothing changes for one server. A password has 4 to 23
+  characters.
 - **Private calls and parrots:** in SETUP's TG, or a saved NET VOICE room,
   add a P to the number for a private call: `9990P`. Some networks' parrot
   (it plays your call back) wants a private call, some a talk group call
@@ -3256,9 +3295,9 @@ its own and has no transmit key.
 - **The network tiles** show D-STAR, DMR, YSF, M17, P25, NXDN, AllStar and
   EchoLink. A tile that is ready is bright; one that needs something shows
   it (Wi-Fi, your callsign, or a DMR ID); one that is not built yet is
-  dimmed, and a touch on it says so. **P25 and NXDN show who is talking
-  but have no sound yet** ("IDs only"): the voice inside their network
-  packets has no published description. AllStar and EchoLink wait on
+  dimmed, and a touch on it says so. **NXDN shows who is talking but has
+  no sound yet** ("IDs only"): the voice inside its network packets has no
+  published description. AllStar and EchoLink wait on
   their networks' terms.
 - **Your saved rooms** (FAVORITES) are kept in
   `\SHACKBOX\CONFIG\NETVOICE.TXT`, one line per room:

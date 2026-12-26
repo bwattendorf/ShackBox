@@ -2,6 +2,7 @@
 #include "lib.h"
 #include "hs_core.h"
 #include "hs_set.h"
+#include "hs_pass.h"
 
 const char *hs_set_net_name(int net)
 {
@@ -20,6 +21,7 @@ const char *hs_set_name(int f)
     static const char *const names[HSF_N] = {
         "NET", "SERVER", "PORT", "PASSWORD", "OPTIONS", "SLOT", "CC", "ESSID", "FREQ", "MODULE", "POSITION", "TG",
         "D-STAR", "DMR", "YSF", "P25", "NXDN", "M17", "RELAY", "RF TX", "TX MODE", "TOT", "HANG", "XCODE",
+        "RF MODE", "NETWORKS",
     };
 
     return f >= 0 && f < HSF_N ? names[f] : "";
@@ -81,22 +83,33 @@ const char *hs_set_field(struct settings *s, int f, const char *t)
     case HSF_SERVER:
         if (!host_ok(t))
             return "letters, digits, '.', '-'";
+        hs_pass_moving(s, t, s->hsx_port, s->hsx_net);  /* the passwords stay with their server */
         memset(s->hsx_host, 0, sizeof s->hsx_host);
         memcpy(s->hsx_host, t, (unsigned)n);
         return 0;
     case HSF_PORT:
         if (number(t, 65535, &v))
             return "a port: 1 to 65535, or empty";
+        {
+            char host[sizeof s->hsx_host + 1];
+
+            memcpy(host, s->hsx_host, sizeof s->hsx_host);
+            host[sizeof s->hsx_host] = 0;
+            hs_pass_moving(s, host, (int)v, s->hsx_net);        /* another port is another server */
+        }
         s->hsx_port = (uint16_t)v;
         return 0;
     case HSF_PASS:
         if (n >= (int)sizeof s->hsx_pass)
             return "at most 23 characters";
+        if (n && n < HS_PASS_MIN)
+            return "at least 4 characters";     /* (the log could not hide it) */
         for (int i = 0; i < n; i++)
             if (t[i] < 0x21 || t[i] > 0x7E)
                 return "no spaces";
         memset(s->hsx_pass, 0, sizeof s->hsx_pass);
         memcpy(s->hsx_pass, t, (unsigned)n);
+        hs_pass_typed(s);
         return 0;
     case HSF_OPTS:
         if (n >= (int)sizeof s->hsx_opts)
@@ -187,6 +200,7 @@ void hs_set_cfg(const struct settings *s, int on, int unlocked, struct hs_cfg *c
     c->rf_tx_mode = (uint8_t)hs_set_tx_mode(s);
     c->tx_unlocked = unlocked == 1;
     c->xcode = settings_hsx_xcode_on(s);
+    c->rf_auto = (uint8_t)settings_hsx_rf_auto(s);
 }
 
 void hs_set_next(struct settings *s, int f)
@@ -215,6 +229,12 @@ void hs_set_next(struct settings *s, int f)
     case HSF_XCODE:
         s->hsx_xcode = settings_hsx_xcode_on(s) ? 0 : HSX_XCODE_ON;
         return;
+    case HSF_RF_AUTO:
+        s->hsx_rf_auto = settings_hsx_rf_auto(s) ? 0 : HSX_RF_AUTO;
+        return;
+    case HSF_LINKS:     /* 1, 2, 3, 1 */
+        s->hsx_links = s->hsx_links == HSX_LINKS_2 ? HSX_LINKS_3 : s->hsx_links == HSX_LINKS_3 ? 0 : HSX_LINKS_2;
+        return;
     case HSF_TOT:
         s->hsx_tot_min = s->hsx_tot_min == 1 ? 2 : 1;
         return;
@@ -229,6 +249,7 @@ void hs_set_next(struct settings *s, int f)
     }
     switch (f) {
     case HSF_NET:       /* 0 DExtra, then DMR, YSF, M17, P25, NXDN, back to DExtra */
+        hs_pass_net_moving(s);
         switch (s->hsx_net) {
         case HSN_DMR:  s->hsx_net = HSN_YSF; break;
         case HSN_YSF:  s->hsx_net = HSN_M17; break;
@@ -337,6 +358,12 @@ void hs_set_text(const struct settings *s, int f, char *out, int size)
         return;
     case HSF_XCODE:
         format(out, size, "%s", settings_hsx_xcode_on(s) ? "ON" : "OFF");
+        return;
+    case HSF_RF_AUTO:
+        format(out, size, "%s", settings_hsx_rf_auto(s) ? "AUTO" : "FIXED");
+        return;
+    case HSF_LINKS:
+        format(out, size, "%d", s->hsx_links == HSX_LINKS_3 ? 3 : s->hsx_links == HSX_LINKS_2 ? 2 : 1);
         return;
     }
     if (f >= HSF_RF_DSTAR && f <= HSF_RF_M17) {

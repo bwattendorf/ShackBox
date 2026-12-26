@@ -5,7 +5,9 @@
  *   'G'  GPS time, when it is current (timeset_ok).
  *   'N'  network time (SNTP, qso_ntp.c), when the GPS has none.
  *   'H'  held: the last good time of this power-on, carried on by the
- *        radio's tick, for QSO_TIME_HOLD_MS (12 hours) at most.
+ *        radio's tick, for QSO_TIME_HOLD_MS (12 hours) at most;
+ *        or, with none yet, the clock chip's, its difference from UTC as
+ *        the GPS showed it at an earlier power-on (utc_clock.h).
  *   'M'  none: the operator must type it.
  * A contact is never refused for want of a clock and never stamped with a
  * made-up time; H and M contacts are marked "check time" and are not

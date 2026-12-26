@@ -100,6 +100,15 @@ P25_POLL_LEN = 11
 P25_STREAM_END = 0x80
 P25_LDU1 = 0x66
 P25_MAX_FRAME = 200
+# The voice records of a superframe, 0x62..0x73: length, and where the 11
+# IMBE bytes start (US 2017/0318132 A9 Table I and FIG. 4; the TAPR DCC 2016
+# talk on P25 linking; docs/PROVENANCE.md). Written out here on its own,
+# not taken from the firmware, so that the two are checked by each other.
+P25_RECORDS = {
+    0x62: (22, 10), 0x63: (14, 1), 0x64: (17, 5), 0x65: (17, 5), 0x66: (17, 5), 0x67: (17, 5),
+    0x68: (17, 5), 0x69: (17, 5), 0x6A: (16, 4), 0x6B: (22, 10), 0x6C: (14, 1), 0x6D: (17, 5),
+    0x6E: (17, 5), 0x6F: (17, 5), 0x70: (17, 5), 0x71: (17, 5), 0x72: (17, 5), 0x73: (16, 4),
+}
 # NXDN
 NXDN_POLL = b"NXDNP"
 NXDN_UNLINK = b"NXDNU"
@@ -120,7 +129,7 @@ dv_lab control commands (one per line; the reply is one line):
   CLEARIMPAIR <net>                     -> OK
   PARROT <net> on|off [gap_ms]          -> OK
   RELAY <net> on|off                    -> OK   (relay to other linked clients; default on)
-  PLAY <net> f0;f1;f2;...               -> OK   (frames as ';'-joined hex, to the linked client)
+  PLAY <net> f0;f1;f2;... [gap_ms]      -> OK   (frames as ';'-joined hex, to the linked client)
   PLAYFILE <net> PATH [gap_ms]          -> OK
   RECORD <net> PATH|off                 -> OK
   LINKED <net>                          -> 1 or 0
@@ -475,6 +484,17 @@ class M17Net(Net):
 
 
 class P25Net(Net):
+    def __init__(self, lab, name):
+        super().__init__(lab, name)
+        self.voice_reset()
+
+    def voice_reset(self):
+        self.voice = 0           # voice records of the right shape
+        self.bad = 0             # 0x62..0x73 of another length
+        self.gaps = 0            # records not in the superframe's order
+        self.next = None
+        self.imbe = hashlib.sha256()     # over the voice bytes, in order
+
     def handle_control(self, data, addr):
         n = len(data)
         if n >= P25_POLL_LEN and data[0] == P25_POLL:
@@ -496,6 +516,25 @@ class P25Net(Net):
     def note_src(self, data):
         if len(data) >= 4 and data[0] == P25_LDU1:
             self.last_src = str((data[1] << 16) | (data[2] << 8) | data[3])
+        rec = P25_RECORDS.get(data[0]) if data else None
+        if rec is None:
+            return
+        if len(data) != rec[0]:
+            self.bad += 1
+            return
+        self.voice += 1
+        self.imbe.update(data[rec[1]:rec[1] + 11])
+        if self.next is not None and data[0] != self.next:
+            self.gaps += 1
+        self.next = 0x62 if data[0] == 0x73 else data[0] + 1
+
+    def reset(self):
+        super().reset()
+        self.voice_reset()
+
+    def stat(self):
+        return super().stat() + " voice=%d badrec=%d gaps=%d imbe=%s" % (
+            self.voice, self.bad, self.gaps, self.imbe.hexdigest()[:8])
 
 
 class NxdnNet(Net):
@@ -687,8 +726,9 @@ class Lab:
                 if not net.clients:
                     return "ERR no client linked"
                 frames = [bytes.fromhex(h) for h in parts[2].split(";") if h]
+                gap = float(parts[3]) / 1000.0 if len(parts) > 3 else 0.02
                 for c in list(net.clients):
-                    net.play_frames(c, frames, 0.02)
+                    net.play_frames(c, frames, gap)
                 return "OK %d" % len(frames)
             if cmd == "PLAYFILE":
                 if not net.clients:

@@ -113,6 +113,7 @@
 #include "hc_ui.h"
 #include "world_card.h"
 #include "timeset.h"
+#include "utc_clock.h"
 #include "shackbox_lookup.h"
 #include "keys.h"
 #include "morse_play.h"
@@ -271,6 +272,8 @@ static void tenth(void)
         return;                         /* the app owns the screen now */
     }
     sim_hw_poll();
+    if (sim_ms % 1000 == 0)
+        utc_clock_poll();               /* once a second, as main.c: the clock chip */
     display_ui_tick();
     scout_run_poll();
     splash_poll();

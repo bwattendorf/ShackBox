@@ -62,6 +62,9 @@ static int cp_words(const struct settings *s)
 
     for (unsigned i = 0; i < sizeof s->pad903; i++)
         v |= s->pad903[i];
+    for (unsigned i = 0; i < sizeof s->pad921; i++)
+        v |= s->pad921[i];
+    v |= s->rtc_off != 0 || s->rtc_off_at != 0;
     for (unsigned i = 0; i < sizeof s->pad930; i++)
         v |= s->pad930[i];
     return v != 0;
@@ -375,6 +378,7 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, my_note), 289);
     CHECK_EQ((int)offsetof(struct settings, old_padding9), 294);
     CHECK_EQ((int)offsetof(struct settings, dmr_id), 296);
+    CHECK_EQ((int)offsetof(struct settings, ft8_call), 133);  /* tools/test_sim_fit.py writes it */
     CHECK_EQ((int)offsetof(struct settings, p25_id), 300);
     CHECK_EQ((int)offsetof(struct settings, nxdn_id), 304);
     CHECK_EQ((int)offsetof(struct settings, rds_off), 306);
@@ -458,7 +462,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, hsx_opts), 548);
     CHECK_EQ((int)offsetof(struct settings, hsx_hang_s), 612);
     CHECK_EQ((int)offsetof(struct settings, hsx_pos), 613);
-    CHECK_EQ((int)offsetof(struct settings, pad614), 614);
+    CHECK_EQ((int)offsetof(struct settings, hsx_rf_auto), 614);
+    CHECK_EQ((int)offsetof(struct settings, hsx_links), 615);
     /* SET > Voice Modes' bytes (cloud/settings-voice 450..468), renumbered past them */
     CHECK_EQ((int)offsetof(struct settings, vs_agc), 616);
     CHECK_EQ((int)offsetof(struct settings, vs_filter), 622);
@@ -522,7 +527,14 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, needed_marks), 901);      /* SET > Function "Needed marks" (needed.h) */
     CHECK_EQ((int)offsetof(struct settings, needed_sound), 902);      /* SET > Function "Needed sound" */
     CHECK_EQ((int)offsetof(struct settings, pad903), 903);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad903, 21);         /* 903..923, free */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad903, 1);          /* 903, free */
+    CHECK_EQ((int)offsetof(struct settings, rtc_off), 904);   /* the clock chip (utc_clock.h) */
+    CHECK_EQ((int)offsetof(struct settings, rtc_off_at), 908);
+    CHECK_EQ((int)offsetof(struct settings, hsx_pass_srv), 912);
+    CHECK_EQ((int)offsetof(struct settings, hsx_card_srv), 916);
+    CHECK_EQ((int)offsetof(struct settings, hsx_host_net), 920);
+    CHECK_EQ((int)offsetof(struct settings, pad921), 921);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad921, 3);
     CHECK_EQ((int)offsetof(struct settings, cp_crc), 924);    /* the code plug channel the radio is on (cp_tune.h) */
     CHECK_EQ((int)offsetof(struct settings, cp_ch), 928);
     CHECK_EQ((int)offsetof(struct settings, pad930), 930);
@@ -2866,7 +2878,8 @@ static void test_voice_fields(void)
         if (sizes[i] == 0)
             CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
         if (sizes[i] == 616) {
-            CHECK_EQ(s.pad614[1], 0);       /* version 1: nothing past 424 read */
+            CHECK_EQ(s.hsx_links, 0);       /* version 1: nothing past 424 read: one network, */
+            CHECK_EQ(settings_hsx_rf_auto(&s), 0);  /* FIXED */
             CHECK(s.hsx_pos != 1);          /* no position sent */
             CHECK_EQ(s.hsx_hang_s, 0);
         }

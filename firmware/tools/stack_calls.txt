@@ -107,20 +107,24 @@ bbs_cmd.c:find: %store
 
 # ------------------------------------------------------------ the hotspot
 hotspot_task: voc_cmd.c:frame_in                # an echoed frame (call_rx_frame)
-hs_net.c:call_begin: %net_hooks
+hs_net.c:sound_on: %net_hooks
+hs_net.c:refl_in: %net_hooks
 hs_net.c:call_end: %net_hooks
+hs_net.c:tail_end: %net_hooks
+hs_net.c:may_begin: %net_hooks
+hs_net.c:refused_end: %net_hooks
 hs_net_play: %net_hooks voc_cmd.c:frame_in
+hs_tune.c:usable: radio_mode_ok
+hs_tune.c:ask: tune_ask
 hs_air_begin: %air_ops xc_take
 hs_air_init: %air_ops vPortFree
 hs_air_poll: %air_ops
+hs_air.c:let_go: %air_ops
 xc_give_back: vPortFree
-nt_tx.c:dmrd: count_send                        # nt.c gives it, and nt_send to it
-nt_tx.c:dsvt_voice: count_send
-nt_tx.c:m17_packet: count_send
-nt_tx_frame: count_send
-nt_tx.c:ysfd: count_send
+nt_tx.c:out: count_send                         # nt.c gives it, and nt_send to it
+nt_tx.c:p25_packet: sbx_p25_build count_send    # hs_net_init sets nt_tx_p25_build
 count_send: nt_send
-udp_peer_poll: rx_in
+udp_peer_poll: rx_in rx_in1 rx_in2
 
 # ------------------------------------------------------------ the voc task
 link_run: %dv_m17 %dv_dmr %dv_p25 %dv_ysf %dv_nxdn48 %dv_nxdn96 %dv_dstar %dv_gen voc_ticks xc_tick
@@ -356,6 +360,9 @@ unreached: FreeRTOS_Tick_Handler vApplicationIRQHandler vApplicationFPUSafeIRQHa
     scif4_irq scif2_irq tint_isr watchdog_tick
 # FreeRTOS's own two tasks, made by the kernel, and where a task that returns ends
 unreached: prvIdleTask prvTimerTask prvTaskExitError
+# prvTimerTask's own; a text with " W  " in it (0x20205720) read as its address
+# once: only the timer task ever runs it
+unreached: prvProcessExpiredTimer
 # handed to the program "go" starts (include/bootapi.h), used by that one
 unreached: stop_usb
 # LVGL's kinds of object that are linked, and that nothing here makes

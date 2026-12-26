@@ -380,7 +380,18 @@ struct settings {
      * (its login's RPTC, rounded to 0.0001 degree), when the GPS has a fix;
      * anything else, the default and every older file: none (0, 0) */
     uint8_t hsx_pos;
-    uint8_t pad614[2];                  /* to the struct's 4-byte end: saved as 0 */
+    /* 614: exactly HSX_RF_AUTO (0x5A): the hotspot finds the handheld's RF
+     * mode by itself (SETUP > RF > RF MODE: AUTO), stepping the one
+     * receiver through the enabled modes between calls (app/hs_auto.c).
+     * Anything else, the default and every older file: FIXED (the operator
+     * sets the RF mode by hand, as the hotspot has always worked). */
+    uint8_t hsx_rf_auto;
+    /* 615: how many networks the hotspot links to at once (SETUP, third
+     * page, NETWORKS; app/hs_nets.h): exactly HSX_LINKS_2 (0xB2) two,
+     * exactly HSX_LINKS_3 (0xB3) three; anything else, the default and
+     * every older file (named padding before, saved as 0): one, SETUP's
+     * NET. The others' servers are the card's (HOTSPOT.TXT NET2=, NET3=). */
+    uint8_t hsx_links;
     /* SET > Voice Modes (app/voice_set.h, docs/SETTINGS_VOICE.md), bytes
      * 616..634 (450..468 on cloud/settings-voice, with named padding
      * 400..449 there; renumbered past the hotspot's bytes in int16,
@@ -651,7 +662,23 @@ struct settings {
                                          * exactly NEEDED_SAVED_ON (0x5A) ON (a short alert
                                          * for a new one); anything else OFF (the default).
                                          * Speaker only; never while transmitting */
-    uint8_t pad903[21];                 /* 903..923: free, saved as 0 */
+    uint8_t pad903[1];                  /* 903: free, saved as 0 */
+    /* 904..911 the clock chip (app/utc_clock.h): its own time less UTC, in
+     * seconds, as the GPS last showed it 904, and that UTC 908 (Unix
+     * seconds). 908 outside 2025..2099 (0: every file before it, a reset):
+     * not known, and the chip's time is not used. Only clocks and the
+     * logbook's "check time" times read it: nothing that transmits */
+    int32_t rtc_off;
+    uint32_t rtc_off_at;
+    /* 912..920 which server the hotspot's DMR passwords are for
+     * (app/hs_pass.h): fingerprints (of its name and port, not of a password) of the
+     * typed one's 912 and HOTSPOT.TXT's DMR_PASSWORD='s 916, 0 not bound
+     * yet; and the network SERVER was set for 920, 0 not known. All 0 in
+     * every older file: its passwords stay its present server's */
+    uint32_t hsx_pass_srv;
+    uint32_t hsx_card_srv;
+    uint8_t hsx_host_net;
+    uint8_t pad921[3];                  /* 921..923: free, saved as 0 */
     /* 924..929 the code plug channel the radio is on (app/cp_tune.h): a
      * CRC-32 of it 924, its number 928 (0, every file before it and a
      * reset: none, the VFO). What a start picks again from CODEPLUG.BIN, if
@@ -729,6 +756,9 @@ static inline int settings_hw_wdt_on(const struct settings *s)
  * branch's byte and no older file (hs-transcode's own had 1 at 864) can
  * turn on a path that puts transcoded calls on the air */
 #define HSX_XCODE_ON 0x5A
+#define HSX_RF_AUTO 0x5A                /* hsx_rf_auto: AUTO; else FIXED */
+#define HSX_LINKS_2 0xB2                /* hsx_links: two networks; else ... */
+#define HSX_LINKS_3 0xB3                /* three; else one */
 #define HSX_TG_PRIVATE 0x80000000u      /* older firmware reads it as out of range: none */
 static inline uint32_t settings_hsx_tg_id(const struct settings *s)
 {
@@ -741,6 +771,10 @@ static inline int settings_hsx_tg_private(const struct settings *s)
 static inline int settings_hsx_xcode_on(const struct settings *s)
 {
     return s->hsx_xcode == HSX_XCODE_ON;
+}
+static inline int settings_hsx_rf_auto(const struct settings *s)
+{
+    return s->hsx_rf_auto == HSX_RF_AUTO;
 }
 
 /* byte 933 (lang_card): the card's language chosen, exactly this value */

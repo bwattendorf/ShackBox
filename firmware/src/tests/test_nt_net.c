@@ -14,7 +14,7 @@
  *     hotspot.c runs it) plays it to call_rx_frame, decoded here as the voc
  *     task does: the sound, the call display's messages, the heard list;
  *   - half duplex: nothing played while we talk (nt_talking);
- *   - the DMR password: HOTSPOT.TXT's (hs_card_dmr_pass) in place of the
+ *   - the DMR password: HOTSPOT.TXT's (hs_card_dmr_plain) in place of the
  *     typed one, never in a packet (only its SHA-256 answer), never in the
  *     log, registered with log_secret; a wrong one refused.
  * Call signs, IDs and the password are placeholders (W1BAW, N0CALL,
@@ -47,7 +47,8 @@ struct gps_state gps;
 static int we_talk;
 int nt_talking(void) { return we_talk; }
 static char card_pw[24];
-const char *hs_card_dmr_pass(const char *host) { return host && card_pw[0] ? card_pw : 0; }
+const char *hs_card_dmr_own(const char *host) { (void)host; return 0; }
+const char *hs_card_dmr_plain(void) { return card_pw[0] ? card_pw : 0; }
 static char secret[64];
 void log_secret(int slot, const char *t)
 {

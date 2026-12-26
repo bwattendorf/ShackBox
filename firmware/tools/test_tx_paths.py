@@ -2082,9 +2082,11 @@ def main():
        "cp_tune_dup_rev(): the direction and the frequency in one step")
     ok("duplex_store_dir(s);" in body(mainc, "put_dials") and "s.dup_dir != duplex_dir_saved()" in body(mainc, "dsp_task"),
        "main.c put_dials(): DUP's direction saved with the frequency (REV)")
-    ok(re.search(r"if\s*\(tx_guard_cp_vfo\(\)\)\s*radio_ui_remember\(s\);", body(mainc, "put_dials")) is not None
+    ok(re.search(r"if\s*\(tx_guard_cp_vfo\(\) && !hotspot_tuned\(\)\)\s*radio_ui_remember\(s\);", body(mainc, "put_dials")) is not None
        and len(re.findall(r"\bradio_ui_remember\(", mainc)) == 1,
-       "main.c put_dials(): a channel's frequency never saved as the operator's VFO")
+       "main.c put_dials(): a channel's frequency, or the hotspot's (RF MODE AUTO), never saved as the operator's VFO")
+    ok("tx_guard_cp_vfo() && !hotspot_tuned() && (" in body(mainc, "dsp_task"),
+       "main.c dsp_task(): nor a save asked for because of it")
     # the receiver's own values saved alone (settings_update), never an
     # older copy of the settings over what a pick has just saved
     ok("settings_set(" not in body(mainc, "dsp_task"),
@@ -2302,15 +2304,15 @@ def main():
     ok(not re.search(r"\b(radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|tx_on|rf_dac|"
                      r"pin_set|play_tx_put|play_audio_put)\b", air),
        "hs_air.c asks only through its ops (no transmit entry point of its own)")
-    air_asks = re.findall(r"\bops->ask\(([^;]*)\)\s*;", air)
-    ok(len(air_asks) >= 2 and all(a.endswith(", TXG_SRC_HOTSPOT") for a in air_asks),
-       "hs_air.c: every ask is TXG_SRC_HOTSPOT's (got %s)" % air_asks)
-    ok([a for a in air_asks if not a.startswith("0,")] == ["s, TXG_SRC_HOTSPOT"],
-       "hs_air.c: one ask to key (ops->ask(s, TXG_SRC_HOTSPOT)), the rest let go")
+    air_asks = re.findall(r"\bops->ask\(([^;()]*)\)\s*[;)]", air)
+    ok(len(air_asks) >= 2 and all(a.split(", ")[1:] == ["TXG_SRC_HOTSPOT", "rd->hz", "rd->radio_mode"] for a in air_asks),
+       "hs_air.c: every ask is TXG_SRC_HOTSPOT's, with the place it was checked for (got %s)" % air_asks)
+    ok([a.split(",")[0] for a in air_asks if not a.startswith("0,")] == ["s"],
+       "hs_air.c: one ask to key (ops->ask(s, TXG_SRC_HOTSPOT, ...)), the rest let go")
     beg = body(air, "hs_air_begin")
     order = [beg.find(w) for w in ("hs_route_net(", "ops->tx_enabled()", "rd->hz != me->rx_hz", "rd->mode != r.to_mode",
                                    "rd->rf_busy", "rd->nt_talking", "rd->other_tx", "hs_floor_take(",
-                                   "ops->ask(s, TXG_SRC_HOTSPOT)")]
+                                   "ops->ask(s, TXG_SRC_HOTSPOT, rd->hz, rd->radio_mode)")]
     ok(all(i >= 0 for i in order) and order == sorted(order),
        "hs_air_begin(): the route (and lock), Transmit ON, FREQ, mode, half duplex, the floor, then ask")
     ok(re.search(r"s\s*=\s*me->tot_s > 0 && me->tot_s < HS_AIR_ASK_MAX_S \? me->tot_s : HS_AIR_ASK_MAX_S;", beg)
@@ -2352,10 +2354,37 @@ def main():
        "voc_cmd.c run_job(): numbered jobs, a late end answers no later command")
     ok(len(re.findall(r"\bxTaskNotifyGive\(", vocs)) == 1 and "voc_wait_done(" in body(vocs, "job_done"),
        "voc_cmd.c: the waiter told only through job_done() (voc_wait_done)")
-    ok(re.findall(r"\bradio_tx_ask\(([^;]*)\)\s*;", hsc) == ["seconds, src"] and "radio_tx_ask(seconds, src)" in body(hsc, "ask"),
-       "hotspot.c: radio_tx_ask only in ask(), for hs_air.c")
+    ok(re.findall(r"\bradio_tx_ask_at\(([^;]*)\)\s*;", hsc) == ["seconds, src, hz, mode"] and
+       "return radio_tx_ask_at(seconds, src, hz, mode);" in body(hsc, "ask") and not re.search(r"\bradio_tx_ask\(", hsc),
+       "hotspot.c: radio_tx_ask_at only in ask(), for hs_air.c")
+    # the place that was checked goes with the ask; radio.c drops a request
+    # of the hotspot's that is not for here and now, only ever drops, only
+    # the hotspot's, and before tx_poll sees it
+    rn = body(hsc, "radio_now")
+    ok("r->radio_mode = radio.mode;" in rn and "hs_tune_hsm(r->radio_mode)" in rn and "r->hz = radio.hz;" in rn,
+       "hotspot.c radio_now(): the mode checked is the one that goes with the ask")
+    for q, s2 in files.items():
+        r2 = q.relative_to(root).as_posix()
+        if "tests" not in q.parts and "sim" not in q.parts and r2 not in ("app/hotspot.c", "drivers/radio.c", "drivers/radio.h"):
+            ok(not re.search(r"\bradio_tx_ask_at\b", s2), "%s names radio_tx_ask_at (the hotspot's)" % r2)
+    aat = body(radio, "radio_tx_ask_at")
+    ok(re.search(r"int put = tx_ask_may_put\(radio_want_tx, want_src, src\);\s*if \(put\) \{\s*want_src = src;\s*want_at_hz = hz;"
+                 r"\s*want_at_mode = mode;\s*radio_want_tx = seconds;\s*\}", aat) is not None
+       and aat.find("irqs_off()") < aat.find("tx_ask_may_put") < aat.find("irqs_back("),
+       "radio_tx_ask_at(): only records the request and its place, in one step, not over another's")
+    ta = body(radio, "take_ask")
+    ok(re.search(r"if \(want >= 0 && \*src == TXG_SRC_HOTSPOT\) \{\s*int left = tx_ask_hotspot\(want, at_hz, at_mode, radio\.hz, "
+                 r"radio\.mode, radio_tx\.on,\s*tx_guard_keyed_src\(\) == TXG_SRC_HOTSPOT, radio_tx_end\);", ta) is not None
+       and re.findall(r"\bwant\s*=\s*([^;=][^;]*);", ta) == ["radio_want_tx, at_mode = want_at_mode", "left"]
+       and ta.count("tx_ask_hotspot(") == 1,
+       "take_ask(): the hotspot's request held to its place at the moment of keying; everyone else's as it is")
+    tah = strip_comments((root / "drivers/tx_ask.h").read_text())
+    th = body(tah, "tx_ask_hotspot")
+    ok("return !on && at_hz && at_hz == hz && at_mode == mode ? want : -1;" in th
+       and "return on && ours && !ending ? 0 : -1;" in th and th.count("return") == 3,
+       "tx_ask_hotspot(): the request or -1, nothing else")
     ok(re.search(r"air_ops\s*=\s*\{\s*ask,\s*tx_guard_keyed_src,\s*tx_guard_enabled\s*\}", hsc) is not None,
-       "hotspot.c: hs_air's ops are radio_tx_ask, tx_guard_keyed_src, tx_guard_enabled")
+       "hotspot.c: hs_air's ops are radio_tx_ask_at, tx_guard_keyed_src, tx_guard_enabled")
     ok(len(re.findall(r"\bhotspot_tx_unlock\(", hsc)) == 1
        and "hotspot_tx_unlock(on, on && tx_guard_console_ok(\"unlock\", remote_local()))" in hsc,
        "hotspot.c: unlocked only with tx_guard_console_ok(\"unlock\", ...) (USB)")
@@ -2388,7 +2417,23 @@ def main():
         if q.name == "dv_feed.c":
             continue
         ok(not re.search(r"\bdv_feed(_hotspot)?\s*=[^=]", s2), "%s sets the feed (voc_cmd.c's alone)" % q.name)
+    # RF MODE AUTO (docs/HOTSPOT_AUTO.md): the hotspot moves the receiver in
+    # one place, never while anything keys, holds the PTT or is about to key,
+    # and only if nobody asked since; the check and the request in one step
+    ta = body(hsc, "tune_ask")
+    ok(re.findall(r"\bradio_request\(([^;]*)\)\s*;", hsc) == ["hz, mode"] and
+       re.search(r"taskENTER_CRITICAL\(\);\s*if \(radio_want_seq == seq && !keyed_now\(\)\) \{\s*radio_request\(hz, mode\);"
+                 r"[^}]*\}\s*taskEXIT_CRITICAL\(\);", ta) is not None,
+       "hotspot.c: radio_request only in tune_ask(), not while keyed, not over another's request")
+    ok(re.search(r"return radio_tx\.on \|\| radio_want_tx > 0 \|\| tx_guard_keyed_src\(\) >= 0 \|\| radio_ptt_held\(\);",
+                 body(hsc, "keyed_now")) is not None, "hotspot.c keyed_now(): on, asked, keyed by anyone, the PTT held")
+    ok("in.keyed = keyed_now();" in body(hsc, "tune_tick"), "hotspot.c tune_tick(): hs_tune.c told of it")
+    aw = body(hsc, "air_wait")
+    ok(re.search(r"if \(go > 0\)\s*air_ask\(", aw) is not None and len(re.findall(r"\bhs_air_begin\(", hsc)) == 1
+       and "hs_air_begin(&lent->air, &k, &r, &air_me, &fl, c, &air_ops, air_tick_ms)" in body(hsc, "air_ask"),
+       "hotspot.c: a network call waiting for its mode asked only once the radio is there, through hs_air_begin()")
     for name in ("app/hs_relay.c", "app/hs_net.c", "app/hs_core.c", "app/hs_set.c", "app/hs_frame.c",
+                 "app/hs_auto.c", "app/hs_multi.c", "app/hs_nets.c", "app/hs_tune.c",
                  "modes/dv_feed.c", "modes/dv_call.c"):
         q = root / name
         s2 = strip_comments(q.read_text(errors="replace")) if q.exists() else ""

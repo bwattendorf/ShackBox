@@ -31,6 +31,8 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 SIM = REPO / "src" / "build" / "sim" / "shackbox-sim"
 SCRIPT = REPO / "sim" / "scripts" / "fit_pages.txt"
 
+FT8_CALL_AT, DMR_ID_AT, HSX_NET_AT, HSX_HOST_AT, HSX_PASS_AT = 133, 296, 464, 480, 524       # test_settings.c checks them
+LINKS_SCRIPT = REPO / "sim" / "scripts" / "hotspot_links.txt"
 CP_SCRIPT = REPO / "sim" / "scripts" / "cp_channel.txt"
 JA = REPO / "src" / "ui" / "lang" / "ja.txt"
 FONT = REPO / "src/third_party/lvgl/demos/multilang/assets/fonts/NotoSansSC-Medium.otf"
@@ -66,13 +68,17 @@ def pages(out):
     return found
 
 
-def cp_card(ja):
-    """a card's folder: on channel 60000 at the last switch-off, and Japanese chosen (@ja)"""
+def cp_card(ja, ch=60000, put=()):
+    """a card's folder: on channel @ch (0 none) at the last switch-off, Japanese chosen (@ja),
+    and @put's settings bytes ((offset, bytes), ...)"""
     d = pathlib.Path(tempfile.mkdtemp(prefix="sim_cp_"))
     (d / "IC-705").mkdir()
     s = bytearray(SETTINGS_SIZE)
-    struct.pack_into("<I", s, CP_CRC_AT, 0x12345678)
-    struct.pack_into("<H", s, CP_CH_AT, 60000)
+    if ch:
+        struct.pack_into("<I", s, CP_CRC_AT, 0x12345678)
+        struct.pack_into("<H", s, CP_CH_AT, ch)
+    for at, b in put:
+        s[at:at + len(b)] = b
     if ja:
         s[LANG_AT] = LANG_CARD
     (d / "IC-705" / "SETTINGS.BIN").write_bytes(
@@ -106,6 +112,39 @@ def cp_texts(out_dir):
     ok(n_notes["en"] >= 50 and n_notes["en"] == n_notes["ja"], "every message shown (%s)" % n_notes)
 
 
+def hotspot_links(out_dir):
+    """DV GW > SETUP > LINKS (docs/HOTSPOT_AUTO.md) with three networks, one
+    line of them bad, in both languages"""
+    # the page's fonts have no LV_SYMBOL_ glyphs (a box is drawn): only the
+    # keyboard's keys, in LVGL's own font, may use them
+    src = (REPO / "src" / "app" / "hotspot_ui.c").read_text(encoding="utf-8")
+    ok(re.search(r"lv_(?:snprintf|label_set_text)\([^;]*LV_SYMBOL_", src) is None,
+       "hotspot_ui.c: no LV_SYMBOL_ glyph in a text of the page")
+    for lang in ("en", "ja"):
+        card = cp_card(lang == "ja", 0, ((FT8_CALL_AT, b"N0CALL"), (DMR_ID_AT, struct.pack("<I", 1234567)),
+                                         (HSX_NET_AT, b"\x01"), (HSX_HOST_AT, b"one.example.net"),
+                                         (HSX_PASS_AT, b"not-shown-1")))
+        (card / "SHACKBOX" / "CONFIG").mkdir(parents=True)
+        (card / "SHACKBOX" / "CONFIG" / "HOTSPOT.TXT").write_text(
+            "NET2=DMR,tgif.example.net,TG=16776415,PREFIX=3100000,DEFAULT\r\n"
+            "NET3=YSF,ysf.example.net,42000,WHAT\r\nDMR_PASSWORD=not-shown\r\n")
+        r = subprocess.run([str(SIM), "-c", str(card), "-o", "%s/links_%s" % (out_dir, lang), str(LINKS_SCRIPT)],
+                           capture_output=True, text=True, timeout=600)
+        shutil.rmtree(card)
+        ok(r.returncode == 0, "hotspot_links.txt ran, %s (%s)" % (lang, r.stderr.strip()[-300:]))
+        ok("not-shown" not in r.stdout + r.stderr, "the password not printed, %s" % lang)
+        found = pages(r.stdout)
+        for p in re.findall(r"^echo page (\S+)", LINKS_SCRIPT.read_text(), re.M):
+            n, lines = found.get(p, (None, []))
+            # SETUP's panel (the whole page's size, opaque) lies over the page
+            # it was opened from: a text under all of it is not a fault
+            under = [i for i, x in enumerate(lines) if x == 'fit:   by 0,45-479,267 ""' and i
+                     and lines[i - 1].startswith("fit: covered ")]
+            rest = [x for i, x in enumerate(lines) if i not in under and i + 1 not in under]
+            ok(n is not None and n == len(under) and not rest,
+               "%s, %s: %s faults%s" % (p, lang, n, "".join("\n  " + x for x in rest)))
+
+
 def main():
     if not SIM.exists():
         ok(False, "the simulator is not built (%s): make -C src sim" % SIM)
@@ -122,6 +161,7 @@ def main():
         ok(n is not None, "%s: checked" % p)
         ok(n == 0, "%s: %s faults%s" % (p, n, "".join("\n  " + x for x in lines)))
     cp_texts(out_dir)
+    hotspot_links(out_dir)
     # the check itself: what it reports is parsed (a made-up output)
     ok(pages("page cp:LOST:note\nfit: cut off 1,2-3,4 \"x\"\nfit: 1 faults\n") ==
        {"cp:LOST:note": (1, ['fit: cut off 1,2-3,4 "x"'])}, "a text cut off read")

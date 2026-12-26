@@ -1047,9 +1047,15 @@ and cites the document letter.
   (read in full 2026-12-18): every byte of the 56-byte header packet and
   the 27-byte voice packet. DExtra's link packets were already from [V]
   (2026-12-15).
-- **Not built, no published document found:** P25 and NXDN reflectors'
-  voice payloads (Vexillum's pages call them opaque; TIA-102.BAHA is not
-  free), D-STAR DPlus and DCS, YSF's FCS.
+- **P25 reflectors' voice** (`hs_refl.c`, `hs_net.c`; the records are read
+  in `crates/hsnet/src/p25.rs`): the records' lengths and voice places from
+  a published patent application and a TAPR conference paper, in
+  docs/PROVENANCE.md. The 11 <-> 18 byte IMBE step (the error correction off
+  and on) is our own vocoder's code.
+- **Not built, no published document found:** NXDN reflectors' voice
+  places (Vexillum's page calls them opaque), what some bytes of a P25
+  reflector's packets mean (so sending is closed), D-STAR DPlus and DCS,
+  YSF's FCS.
 - **Network Terminal mode** (`src/app/nt*.c`, `drivers/ptt_route.h`;
   docs/NET_TERMINAL.md, 2026-12-19): our own code. It sends with the
   packet builders and framers above (same sources: the BrandMeister

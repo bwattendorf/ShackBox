@@ -20,7 +20,10 @@
  *   YSF     a YSFD header frame, a V/D mode 2 frame each 5 frames, the
  *           terminator frame with the end bit;
  *   M17     a stream packet each 2 frames (Codec 2 3200), the last with
- *           M17N_LAST.
+ *           M17N_LAST;
+ *   P25     (the relay only, and closed: hs_core.h hs_net_voice) the start
+ *           record, a voice record each frame (18 a superframe), the end
+ *           byte, all made by the library (shackbox_hsnet.h sbx_p25_build).
  * Nothing is sent until the first frame (a PTT too short to give one
  * sends nothing at all). Each packet that carries the stream's last-frame
  * flag (DExtra, M17) is held back one frame so the flag can be set. */
@@ -37,7 +40,7 @@ struct nt_tx_ctx {
     char call[12];                      /* our call sign */
     char ref[7];                        /* DExtra: "XRF012" */
     char mod;                           /* DExtra: its module 'A'..'Z' */
-    uint32_t src, dst, rptr;            /* DMR: our DMR ID, the talk group, our repeater (hotspot) ID */
+    uint32_t src, dst, rptr;            /* DMR (P25: the first two): our DMR ID, the talk group, our repeater (hotspot) ID */
     uint8_t slot, cc;                   /* DMR: 1 or 2; colour code */
     char dst_call[11];                  /* YSF / M17: the destination, "" ALL */
     /* the speaker, when it is not us (an RF call the hotspot relays,
@@ -71,10 +74,14 @@ struct nt_tx {
     uint32_t frames, packets;
 };
 
+/* what makes P25's packets (sbx_p25_build), set by hs_net_init; 0: none
+ * go (the host tests of this file alone do not link the library) */
+extern int (*nt_tx_p25_build)(int slot, const uint8_t *voice, uint32_t source, uint32_t tg, uint8_t *out, int cap);
+
 /* a talk to @x's network, stream ID @stream (any number: each protocol
  * takes the bits it has) */
 void nt_tx_begin(struct nt_tx *t, const struct nt_tx_ctx *x, uint32_t stream);
-/* a voice frame (9 bytes; Codec 2 8): the packets it completes sent */
+/* a voice frame (9 bytes; Codec 2 8; IMBE 11, hs_refl.h): the packets it completes sent */
 void nt_tx_frame(struct nt_tx *t, const uint8_t *f, nt_send_fn send, void *arg);
 /* the talk's end: what is held, padded, and the end sent */
 void nt_tx_end(struct nt_tx *t, nt_send_fn send, void *arg);

@@ -38,10 +38,14 @@ enum hs_field {
     HSF_TOT,            /* the hotspot's own transmit time-out, 1 or 2 min (hsx_tot_min) */
     HSF_HANG,           /* the hang time, s (hsx_hang_s) */
     HSF_XCODE,          /* ON/OFF: other-codec calls transcoded (hsx_xcode, hs_xcode.h) */
+    /* SETUP's third page, "LINKS": both cycle */
+    HSF_RF_AUTO,        /* RF MODE, FIXED/AUTO: AUTO finds the handheld's mode (hsx_rf_auto, hs_tune.h) */
+    HSF_LINKS,          /* NETWORKS, 1 to 3 at once (hsx_links, hs_nets.h) */
     HSF_N
 };
-#define HSF_PAGE_N   12                 /* fields a SETUP page: NET from HSF_NET, RF from HSF_RF_FIRST */
+#define HSF_PAGE_N   12                 /* fields a SETUP page: NET from HSF_NET, RF from HSF_RF_FIRST; LINKS' two from HSF_LINKS_FIRST */
 #define HSF_RF_FIRST HSF_RF_DSTAR
+#define HSF_LINKS_FIRST HSF_RF_AUTO
 
 /* a typed field (SERVER .. FREQ, TG) into @s: 0, or why not (shown) */
 const char *hs_set_field(struct settings *s, int f, const char *text);

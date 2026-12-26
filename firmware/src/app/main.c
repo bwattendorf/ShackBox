@@ -149,6 +149,7 @@
 #include "usb_audio.h"
 #include "app_tiles.h"
 #include "apps.h"
+#include "utc_clock.h"
 
 #define APP_NAME "IC-705 LVGL 0.2 (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
@@ -385,6 +386,7 @@ static void gui_task(void *arg)
                 settings_get(&set);     /* charging while on, as SET (or "charger") says */
                 charger.enabled = !set.charge_off;
                 charger_poll();         /* the source, the charger's limits, the CHARGE LED */
+                utc_clock_poll();       /* the clock chip, on the same bus (utc_clock.h) */
                 /* the pack time-left estimate (battery_est.h, #86): the
                  * charger's ADC and the transmit flag, once a second */
                 battery_est_feed(now_ms(), charger.ok, charger_power(), charger_no_battery(),
@@ -646,7 +648,7 @@ static void power_task(void *arg)
 static int put_dials(struct settings *s, void *arg)
 {
     (void)arg;
-    if (tx_guard_cp_vfo())
+    if (tx_guard_cp_vfo() && !hotspot_tuned())
         radio_ui_remember(s);           /* the station, its mode, its band key: the VFO's */
     s->af = radio.volume;
     s->bt_af = (uint8_t)radio.bt_volume;
@@ -831,8 +833,9 @@ static void dsp_task(void *arg)
             gen_tx_poll();              /* the shared transmit path (gen_tx.h): moved on, fed, ended */
             sweep_poll();               /* the antenna sweep (sweep_tx.h): a step on, or its end */
             dv_send_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);    /* D-STAR's memory send, auto reply */
-            /* a code plug channel's frequency is not the VFO's (cp_tune.h) */
-            if (radio.hz && ((tx_guard_cp_vfo() && (s.hz != radio.hz || s.mode != radio.mode + 1)) || s.af != radio.volume ||
+            /* a code plug channel's frequency is not the VFO's (cp_tune.h),
+             * nor where the hotspot's RF MODE AUTO has the radio (hs_tune.h) */
+            if (radio.hz && ((tx_guard_cp_vfo() && !hotspot_tuned() && (s.hz != radio.hz || s.mode != radio.mode + 1)) || s.af != radio.volume ||
                              s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
                              s.scope_khz != radio.scope_khz || s.scope_fix != radio.scope_fix ||
                              s.dup_dir != duplex_dir_saved() || !s.rx_saved))

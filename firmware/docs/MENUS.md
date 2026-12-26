@@ -238,7 +238,8 @@ Each of these goes back to SET, landing on its own row.
 `Start-up Morse  [ ON ] [ OFF ] [ HAPPY HOLIDAYS DE W1BAW ]`
 (`src/app/startup_cw.h`, `src/app/display_ui.c`). A greeting played in
 Morse at power-up **from December 24 to January 1** (the radio's local date:
-the GPS's UTC time with SET > Time Set's offset, Manual or Auto), on the
+the GPS's UTC time with SET > Time Set's offset, Manual or Auto; before the
+GPS has it, the clock chip's date when that is sure), on the
 **speaker only**, at 20 WPM, at the CW pitch (MULTI's CW PITCH) and the
 AF gain. It never transmits: it is receive audio on MENU > DIGITAL >
 MORSE's side tone line.
