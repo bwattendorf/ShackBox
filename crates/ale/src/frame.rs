@@ -154,7 +154,8 @@ impl Assembler {
             return;
         }
         let quality = self.sec.q_sum.checked_div(self.sec.q_n).unwrap_or(0) as u8;
-        let sounding = matches!(self.sec.kind, WordType::Twas | WordType::Tis) && !self.cycle_had_to;
+        let sounding =
+            matches!(self.sec.kind, WordType::Twas | WordType::Tis) && !self.cycle_had_to;
         self.sections += 1;
         if sounding {
             self.soundings += 1;

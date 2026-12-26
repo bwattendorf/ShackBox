@@ -37,6 +37,7 @@ void fat_reader_open(struct fat_reader *r, uint32_t cluster, uint32_t size) { }
 int fat_read_at(struct fat_reader *r, uint32_t offset, uint8_t *dest, uint32_t n) { return E_CARD; }
 int sdp_write_dir(int k, uint16_t date, uint16_t time, uint32_t *dir) { *dir = 9; return 0; }
 int fat_append(uint32_t dir, const char *name, const uint8_t *d, uint32_t n, uint16_t date, uint16_t time) { return 0; }
+int qso_save_adif(const char *adif, int n) { (void)adif; (void)n; return 1; }  /* apps.c logs through the one logbook */
 int fat_done(int r) { return r; }
 const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit) { return "not here"; }
 

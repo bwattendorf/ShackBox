@@ -19,8 +19,7 @@ people like about a one-screen chooser.
   Terminal's (`app/nt.c`), with its own lock.
 - **Nothing here keys the radio.** The page never calls `gen_tx` or
   `radio_tx_ask`; `test_tx_paths` stays as strict. TALK only shows Network
-  Terminal's lock state and how to unlock it on the USB console; it never
-  unlocks it.
+  how to talk (DV GW, TERM on, Transmit ON, PTT).
 
 ## The networks
 

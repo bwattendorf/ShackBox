@@ -68,6 +68,9 @@ STUB(sbx_upd_reason_in, void *w)
 void sbx_upd_progress_in(void *w, uint32_t *d, uint32_t *t) { *d = *t = 0; }
 #endif
 
+void vTaskDelay(uint32_t ticks);
+#define StackType_t uint32_t
+#define uxTaskGetStackHighWaterMark(t) 610u     /* words */
 #include "../fs/fat.c"
 #include "../app/update.c"
 #include "../app/upd_sweep.c"
@@ -85,12 +88,25 @@ static long reads, fail_read = -1;      /* sd_read calls so far; this read alone
  * the update's second try meets it too; 0 none. Only with @bad_stays. */
 static int bad_stays;
 static uint32_t bad_sector;
+static int card_dead;                   /* no sector can be read */
+static long paused, rushed;             /* the card left alone before a second try; not left */
+static uint32_t failed_at = ~0u;
+static long failed_pause;
 
 int sd_read(uint32_t sector, uint32_t count, void *buffer)
 {
+    if (sector == failed_at && paused == failed_pause)
+        rushed++;
+    failed_at = ~0u;
+    if (card_dead) {
+        reads++;
+        return E_CARD;
+    }
     if (reads++ == fail_read) {
         if (bad_stays)
             bad_sector = sector;
+        failed_at = sector;
+        failed_pause = paused;
         return E_CARD;
     }
     if (bad_sector && bad_sector >= sector && bad_sector < sector + count)
@@ -1597,6 +1613,7 @@ void vTaskDelete(void *t)
 }
 void vTaskDelay(uint32_t ticks)
 {
+    paused++;
 }
 static int fed;                         /* the watchdog fed while the console waits */
 #define WATCHDOG_H
@@ -1633,6 +1650,9 @@ static void test_console(void)
     host_text_clear();
     CHECK_EQ(cmd_update(1, argv), CMD_OK);
     CHECK(host_text_has("has a release open"));
+    host_text_clear();
+    CHECK_EQ(cmd_update(0, argv), CMD_OK);
+    CHECK(host_text_has("the remote task's stack: 2440 bytes never used"));
     CHECK_EQ(upd_in_use(), 1);
     CHECK(work == 0);
     upd_end();

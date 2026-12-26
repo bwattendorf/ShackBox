@@ -173,6 +173,8 @@ void upd_view_make(const struct upd_run_status *s, const struct upd_view_in *in,
         format(v->hint, UPV_LINE, "%s", tr(STR_UPD_H_TX));
     else if (!in->battery_ok)
         format(v->hint, UPV_LINE, "%s", tr(STR_UPD_H_BATTERY));
+    else if (s->start_err && s->unread)
+        format(v->hint, UPV_LINE, tr(STR_UPD_H_UNREAD), s->start_err);
     else if (s->start_err)
         format(v->hint, UPV_LINE, tr(STR_UPD_H_START_ERR), s->start_err);
     else if (s->trial_err)

@@ -471,8 +471,15 @@ static void pota_name(const char *name, uint32_t size, int is_dir, void *arg)
 /* the next log opened: 1, or 0 no more */
 static int next_log(void)
 {
-    static const struct { const char *name; uint8_t log; } logs[] = {
-        { APPLOG_FILE, STN_L_APPS }, { EMG_ADIF_FILE, STN_L_EMG }, { CONTEST_FILE, STN_L_CONTEST },
+    /* BOOK\LOG.ADI (the one whole-radio logbook) is read first, from its own
+     * folder (SDP_BOOK); the older per-mode files follow. A contact in more
+     * than one file is counted once by stn_log's date-minute dedup. (Only
+     * the tail is read, so w->past.cut marks when there is more; AWARDS does
+     * the full winning-non-deleted resolution of this file.) */
+    static const struct { const char *name; uint8_t log; int sdp; } logs[] = {
+        { BOOK_LOG_FILE, STN_L_APPS, SDP_BOOK },
+        { APPLOG_FILE, STN_L_APPS, SDP_LOGS }, { EMG_ADIF_FILE, STN_L_EMG, SDP_LOGS },
+        { CONTEST_FILE, STN_L_CONTEST, SDP_LOGS },
     };
     const int fixed = sizeof logs / sizeof logs[0];
 
@@ -480,7 +487,7 @@ static int next_log(void)
         int k = w->log_i++, r;
 
         if (k < fixed) {
-            r = open_file(SDP_LOGS, 0, logs[k].name, STN_LOG_TAIL);
+            r = open_file(logs[k].sdp, 0, logs[k].name, STN_LOG_TAIL);
             if (!r)
                 stn_log_file(&w->log, logs[k].log);
         } else if (k - fixed < w->names) {

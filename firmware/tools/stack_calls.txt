@@ -28,7 +28,7 @@ __udivmodsi4: -
 ~fmtcNtB5_7Display3fmt: *9write_str *10write_char
 
 # ------------------------------------------------------- the remote task
-remote_task: card_ready card_poll               # remote_task_extend, remote_task_poll
+remote_task: =remote_task_extend:3 =remote_task_poll:1
 # the commands (remote.h struct remote_command) and the links
 remote_poll: %commands %common %ui_commands %usb_link %netcon_link %web_links %config
 remote_open: %usb_link %netcon_link %web_links
@@ -57,6 +57,11 @@ scanner.c:line_end: radio_can_tune
 ~8chirp_if6covers: radio_can_tune
 ~4pota8parkfile: park_read
 ~8codeplug6reader: cp_read
+~JournalReader5drain: =sbx_logj_read:6
+# (each reader gives sbx_logj_read its own: only qso_save_adif's saves)
+qso_save_adif/~JournalReader5drain: =sbx_logj_read:6@qso_save_adif
+qso_recent/~JournalReader5drain: =sbx_logj_read:6@qso_recent
+scan_tail/~JournalReader5drain: =sbx_logj_read:6@scan_tail =sbx_logj_read:6@fill_recent
 stn_look.c:better: name_rank pos_rank
 
 # ---------------------------------------------- the update's jobs (updnet)
@@ -108,11 +113,12 @@ hs_air_begin: %air_ops xc_take
 hs_air_init: %air_ops vPortFree
 hs_air_poll: %air_ops
 xc_give_back: vPortFree
-nt_tx.c:dmrd: nt_send
-nt_tx.c:dsvt_voice: nt_send
-nt_tx.c:m17_packet: nt_send
-nt_tx_frame: nt_send
-nt_tx.c:ysfd: nt_send
+nt_tx.c:dmrd: count_send                        # nt.c gives it, and nt_send to it
+nt_tx.c:dsvt_voice: count_send
+nt_tx.c:m17_packet: count_send
+nt_tx_frame: count_send
+nt_tx.c:ysfd: count_send
+count_send: nt_send
 udp_peer_poll: rx_in
 
 # ------------------------------------------------------------ the voc task
@@ -140,7 +146,7 @@ dstar.c:call_begin: pic_tap
 dstar.c:call_end: pic_tap
 dstar.c:take_header: pic_tap
 dstar_tx_start: dv_send_ur
-txmod_sample: next_symbol
+txmod_sample: next_symbol dstar.c:next_bit
 dv_feed_step: feed_take
 hs_air_take: air_xc
 hs_xc_air: %xc_env
@@ -158,10 +164,10 @@ dv_call_ids: rf_tap
 dv_call_text: rf_tap
 
 # --------------------------------------------------------------- Wi-Fi
-_SlDrvAsyncEventGenericHandler*: %RxMsgClassLUT
+_SlDrvAsyncEventGenericHandler*: %RxMsgClassLUT %_SlActionLookupTable _SlNetAppEventHandler
 _SlNonOsHandleSpawnTask: _SlDrvMsgReadSpawnCtx
 tiDriverSpawnCallback: _SlDrvMsgReadSpawnCtx
-_SlDeviceHandleAsync_InitComplete: -
+_SlDeviceHandleAsync_InitComplete: init_callback _SlDeviceResetRequestInitCompletedCB
 _SlNetAppHandleAsync_PingResponse: -
 irq_poll: _SlDrvRxIrqHandler
 web_ptt_config: nwp_random
@@ -179,6 +185,7 @@ fd_net.c:keep_last: %io
 fd_net.c:send_cb: %io
 ~5fdnet4wire: ~8fdnet_if
 ~8fdnet_if: fd_net.c:send_cb
+scan_ui.c:start: menu_ui.c:close_all              # scan_ui_build's done
 scan.c:advance: radio_mode_ok
 scan.c:next_mem: memory_get
 scan_start: memory_get radio_mode_ok
@@ -193,7 +200,7 @@ on_softkey: radio_ui.c:act
 on_softkey_hold: radio_ui.c:act
 radio_ui_input: %key_fn
 preset_tune: %radio_if
-web_kbd_run: kb_key entry_key
+web_kbd_run: kb_key entry_key kb_text entry_text
 wspr_ui_dial: row_mc row_seq
 # what a small window says when touched, closed or typed in
 ui_popup_close: =ui_popup_push:6 =ui_popup_open:6 closed
@@ -240,18 +247,6 @@ web_kbd_lv_poll/lv_event_send: =lv_obj_add_event_cb:2/LV_EVENT_READY =lv_obj_add
     =lv_obj_add_event_cb:2/LV_EVENT_DELETE label_event_cb lv_keyboard_def_event_cb
 lv_display_send_event/lv_event_send: disp_event_cb
 refr_obj/lv_event_send: =lv_obj_add_event_cb:2/LV_EVENT_DRAW
-# two small windows made by another task than gui: a box and a text, no
-# picture, with no callback of their own (the radio's dv_send_badge, a command's menu_ui_note)
-dv_send_badge/lv_event_send: -
-dv_send_badge/image_decoder_get_info: -
-dv_send_badge/lv_obj_event_base: lv_obj_event lv_label_event
-dv_send_badge/lv_obj_construct: lv_obj_constructor lv_label_constructor
-dv_send_badge/lv_obj_destruct: lv_obj_destructor lv_label_destructor
-menu_ui_note_in/lv_event_send: -
-menu_ui_note_in/image_decoder_get_info: -
-menu_ui_note_in/lv_obj_event_base: lv_obj_event lv_label_event
-menu_ui_note_in/lv_obj_construct: lv_obj_constructor lv_label_constructor
-menu_ui_note_in/lv_obj_destruct: lv_obj_destructor lv_label_destructor
 # the kinds of object ShackBox makes; LVGL's others are linked but not made
 lv_obj_event_base*: %lv_obj_class %lv_canvas_class %lv_bar_class %lv_button_class %lv_textarea_class %lv_label_class
     %lv_buttonmatrix_class %lv_keyboard_class %lv_dropdown_class %lv_dropdownlist_class %lv_image_class
@@ -309,24 +304,32 @@ lv_font_glyph_release_draw_data: -
 _calculate_draw_buf_size: &lv_draw_buf_init_handlers
 # texts
 ~lv_label_: ~lv_text_utf8
-~lv_textarea_: ~lv_text_utf8
+~lv_textarea_: ~lv_text_utf8 lv_text_unicode_to_utf8
 lv_roller_event: ~lv_text_utf8
 pwd_char_hider: ~lv_text_utf8
 refr_cursor_area: ~lv_text_utf8
 lv_vsnprintf_inner: _out_buffer _out_null
 _ntoa_format: _out_buffer _out_null
-lv_utils_bsearch: -
+lv_utils_bsearch: kern_pair_8_compare kern_pair_16_compare unicode_list_compare
 # pictures: their readers, the store of those read, the files
 image_decoder_get_info: decoder_info lv_bin_decoder_info
 lv_image_decoder_open: decoder_open lv_bin_decoder_open
 lv_image_decoder_get_area: decoder_get_area lv_bin_decoder_get_area
 lv_image_decoder_close: decoder_close lv_bin_decoder_close
 ~jd_: input_func
+# (a received or stored picture, D-STAR's and SSTV's: the remote task, not LVGL's)
+pic_poll/~jd_: jpg_in jpg_out
+pic_poll/bitext: jpg_in
+pic_poll/huffext: jpg_in
 bitext: input_func
 huffext: input_func
 ~lv_cache_: %lv_cache_class_* ~cache_compare_cb ~cache_free_cb
 cache_add_internal_no_lock: %lv_cache_class_* ~cache_free_cb
 cache_evict_one_internal_no_lock: %lv_cache_class_* ~cache_free_cb
+lv_cache_lru_rb.c:add_cb: cnt_get_data_size_cb size_get_data_size_cb
+lv_cache_lru_rb.c:remove_cb: cnt_get_data_size_cb size_get_data_size_cb
+lv_cache_lru_rb.c:drop_cb: cnt_get_data_size_cb size_get_data_size_cb
+lv_cache_lru_rb.c:reserve_cond_cb: cnt_get_data_size_cb size_get_data_size_cb
 add_cb: ~cache_free_cb
 get_cb: ~cache_free_cb
 remove_cb: ~cache_free_cb
@@ -337,3 +340,24 @@ reserve_cond_cb: ~cache_free_cb
 lv_rb_find: ~compare_cb
 lv_rb_insert: ~compare_cb
 ~lv_fs_: -                                      # no drive is given to LVGL
+
+# ------------------------------------------------------- whose LVGL is
+# LVGL has no lock: one task may use it (gui_task draws, the others ask it to:
+# menu_ui_ask, menu_ui_note_ask). Plain sums and texts are anybody's.
+only gui_task: lv_* ui_popup_* ui_text ui_box
+any task: lv_snprintf lv_vsnprintf lv_vsnprintf_inner lv_memcpy
+any task: ui_popup_is_open                      # reads one pointer
+
+# --------------------------------------------------- what no task here runs
+# A function whose address the program holds must be reached above, or be here.
+# interrupts: their stack is start.S's, not a task's
+unreached: FreeRTOS_Tick_Handler vApplicationIRQHandler vApplicationFPUSafeIRQHandler vTaskSwitchContext
+    scif4_irq scif2_irq tint_isr watchdog_tick
+# FreeRTOS's own two tasks, made by the kernel, and where a task that returns ends
+unreached: prvIdleTask prvTimerTask prvTaskExitError
+# handed to the program "go" starts (include/bootapi.h), used by that one
+unreached: stop_usb
+# LVGL's kinds of object that are linked, and that nothing here makes
+unreached: lv_arc.c:* lv_calendar.c:* lv_calendar_header_arrow.c:* lv_calendar_header_dropdown.c:* lv_chart.c:*
+    lv_checkbox.c:* lv_led.c:* lv_line.c:* lv_menu.c:* lv_roller.c:* lv_scale.c:* lv_slider.c:* lv_spinbox.c:*
+    lv_spinner.c:* lv_switch.c:* lv_table.c:* lv_tabview.c:* lv_tileview.c:* lv_win.c:*

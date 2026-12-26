@@ -24,8 +24,8 @@
 #define ROWS    6
 #define ROW_H   34
 #define KEYS_X  (LV_HOR_RES - 70)
-#define KEY_H    27                    /* RADAR .. TX+ */
-#define KEY_STEP 28                    /* seven keys plus return fit the column (#13 added TX+) */
+#define KEY_H    25                    /* RADAR .. TX+ */
+#define KEY_STEP 26                    /* seven keys plus return fit the column (#13 added TX+) */
 #define LIST_W  (KEYS_X - 6)
 #define RADAR_W LIST_W                  /* the radar's window */
 #define RADAR_H (ROWS * ROW_H)
@@ -478,7 +478,7 @@ void aprs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     build_radar(top);
     a.status = clipped(root, &ui_font_semi_12, UI_DIM, LIST_W - 8);
     lv_obj_set_pos(a.status, 8, top + 2 + RADAR_H + 3);
-    /* six keys of KEY_H every KEY_STEP, then the return key, all on the
+    /* seven keys of KEY_H every KEY_STEP, then the return key, all on the
      * screen (2026-12-19: it was 8 pixels off the bottom, at top + 200,
      * and a touch where the other pages have it hit TIMER) */
     a.view_key = key(top + 2, KEY_H, on_view, tr(STR_APRS_RADAR));

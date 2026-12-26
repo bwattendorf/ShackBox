@@ -199,7 +199,11 @@ temporary files, mends the two manifests and restarts. When in doubt the
 old version wins. A `PENDING.TXT` that was read and does not verify (cut
 while being saved, so nothing was swapped) is only deleted.
 
-**Not read is not "not there".** Every read is tried twice. If the card
+**Not read is not "not there".** A read that fails is tried once more after
+a short pause (50 ms: the driver has just abandoned the transfer). The one
+exception is a read that is part of a write to the card (its file table and
+folders): then that write counts as failed, and the next start does it
+again. If the card
 still does not give up `PENDING.TXT`, `KEPT.TXT`, `INSTALLD.TXT`,
 `PREVIOUS.TXT`, `APP.BIN`, `DSPPROG.BIN` or a kept copy of those two,
 nothing is decided from that: the start stops, `PENDING.TXT` stays, and the
@@ -211,7 +215,8 @@ nothing changed.
 `KEPT.TXT` is damaged or gone too, nothing on the card says what the files
 were. The kept files still go back, so `APP.BIN` and `DSPPROG.BIN` belong
 together, but an app or a map that came with the new version may be left.
-That can not be mended by itself: `MIXED.TXT` is written and the page says
+That can not be mended by itself: `MIXED.TXT` is written, before
+`PENDING.TXT` is deleted, so that a second power cut does not lose it, and the page says
 "The cut update may have left a newer app or map: INSTALL again", until an
 install or GO BACK works.
 
@@ -292,7 +297,8 @@ The tests check these by relation: one bad byte anywhere, a cut or long
 download, a card error at every step, a power cut before every step (and
 during recovery, rollback and a trial's own way back), a power cut and then
 a sector that cannot be read in the start that mends it: the card always ends with one whole
-release, never a mix, and the user's files are never touched.
+release, never a mix, unless `KEPT.TXT` is lost too (see "Without
+`KEPT.TXT`"; the page then says so), and the user's files are never touched.
 
 ## Not decided or not built
 

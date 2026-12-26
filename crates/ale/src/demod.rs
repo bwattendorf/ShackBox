@@ -29,16 +29,16 @@ pub struct Sym {
 }
 
 pub struct Demod {
-    l: usize,         // samples a symbol
-    hop: usize,       // samples between evaluations
-    coeff: [f32; 8],  // Goertzel coefficients
+    l: usize,          // samples a symbol
+    hop: usize,        // samples between evaluations
+    coeff: [f32; 8],   // Goertzel coefficients
     ring: [f32; LMAX], // the last `l` samples
-    widx: usize,      // next write position in the ring
-    filled: usize,    // samples held (up to l)
-    since: usize,     // samples since the last symbol decision
-    to_hop: usize,    // samples until the next evaluation
-    best_e: f32,      // best window's strongest-tone energy this symbol
-    best_tot: f32,    // that window's total energy
+    widx: usize,       // next write position in the ring
+    filled: usize,     // samples held (up to l)
+    since: usize,      // samples since the last symbol decision
+    to_hop: usize,     // samples until the next evaluation
+    best_e: f32,       // best window's strongest-tone energy this symbol
+    best_tot: f32,     // that window's total energy
     best_tone: u8,
     have: bool,
 }
@@ -93,7 +93,11 @@ impl Demod {
     pub fn push(&mut self, x: &[i16], emit: &mut impl FnMut(Sym)) {
         for &s in x {
             self.ring[self.widx] = s as f32;
-            self.widx = if self.widx + 1 == self.l { 0 } else { self.widx + 1 };
+            self.widx = if self.widx + 1 == self.l {
+                0
+            } else {
+                self.widx + 1
+            };
             if self.filled < self.l {
                 self.filled += 1;
             }

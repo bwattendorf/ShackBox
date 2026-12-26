@@ -2957,8 +2957,7 @@ int (*volatile radio_tx_cc)(void);
 static void cp_poll(void)
 {
     if ((tx_guard_cp_away() || tx_guard_cp_failed()) && radio_cp_leave) {
-        radio_cp_leave();
-        tx_guard_cp_left();
+        radio_cp_leave();               /* it tells tx_guard once they are (tx_guard_cp_left) */
     }
     if (radio_cp_hand) {
         radio_cp_hand = 0;
@@ -3599,6 +3598,8 @@ static int tx_poll(void)
  * then the count, which radio_poll() watches */
 void radio_request(uint32_t hz, int mode)
 {
+    uint32_t irq = pins_irq_off();      /* one step: two tasks' requests never mixed, nor one read half made */
+
     if (radio_want_filter >= 0) {       /* asked before: for where the radio was, not for where it goes */
         radio_filter_before = radio_want_filter;
         radio_want_filter = -1;
@@ -3607,16 +3608,18 @@ void radio_request(uint32_t hz, int mode)
     radio_want_mode = mode;
     __asm__ volatile("dmb" ::: "memory");
     radio_want_seq++;
+    pins_irq_restore(irq);
 }
 
 #ifdef SBX_RX800
 /* The 800 MHz option's watch, every poll: the receiver above 470 MHz where
  * it may no longer be (the option turned OFF, the LO read unlocked after
  * its lock time: an unlocked VCO can sit anywhere, cellular too) goes
- * back to the last frequency below 470 MHz (radio_band_watch). */
-static void rx800_watch(void)
+ * back to the last frequency below 470 MHz (radio_band_watch). @done: the
+ * last request radio_poll() took */
+static void rx800_watch(unsigned done)
 {
-    uint32_t back;
+    uint32_t back, irq;
 
     if (!radio.rx)
         return;
@@ -3630,8 +3633,12 @@ static void rx800_watch(void)
         if (radio_set(back, radio.mode) < 0 && radio_set(back, RADIO_FM) < 0)
             radio_set(RADIO_BAND_FALLBACK_HZ, RADIO_FM);
     }
-    radio_want_hz = radio.hz;           /* what was asked is not possible */
-    radio_want_mode = radio.mode;
+    irq = pins_irq_off();               /* as radio_poll(): a request asked meanwhile is the next, not written over */
+    if (radio_want_seq == done) {
+        radio_want_hz = radio.hz;       /* what was asked is not possible */
+        radio_want_mode = radio.mode;
+    }
+    pins_irq_restore(irq);
 }
 #endif
 
@@ -3673,13 +3680,14 @@ void radio_poll(void)
 
     if (radio_want_seq != done) {
         struct tx_guard_cp_ch c;
-        uint32_t hz;
+        uint32_t hz, req = pins_irq_off();      /* one request's values, all of them */
         int mode;
 
         done = radio_want_seq;
         __asm__ volatile("dmb" ::: "memory");
         hz = radio_want_hz;
         mode = radio_want_mode;
+        pins_irq_restore(req);
         if (mode < 0) {                 /* none asked: as it is, or leaving a code plug channel the VFO's own */
             mode = tx_guard_cp_back_mode(hz, radio.mode);
             if (!radio_mode_ok(mode, hz))
@@ -3688,15 +3696,20 @@ void radio_poll(void)
             radio_cp_hand = 1;          /* another mode chosen on the channel */
         }
         if ((hz != radio.hz || mode != radio.mode) && radio_set(hz, mode) < 0) {
-            radio_want_hz = radio.hz;   /* not possible: back to what it is */
-            radio_want_mode = radio.mode;
+            uint32_t irq = pins_irq_off();      /* no task's request between the look and the values */
+
+            if (radio_want_seq == done) {
+                radio_want_hz = radio.hz;       /* not possible: back to what it is */
+                radio_want_mode = radio.mode;
+            }                           /* else one asked meanwhile: that one next */
+            pins_irq_restore(irq);
         }
         tx_guard_cp_tuned(done);        /* a code plug pick carried out, or not (tx_guard.h) */
     }
     if (tx_guard_cp_away() || tx_guard_cp_failed())     /* off the channel, however: the operator's own settings now */
         cp_poll();
 #ifdef SBX_RX800
-    rx800_watch();
+    rx800_watch(done);
 #endif
     if (v >= 0 && v != radio.volume)
         radio_volume(v);

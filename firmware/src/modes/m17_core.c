@@ -547,14 +547,21 @@ static void put_bit(uint8_t *bytes, unsigned i, unsigned b)
     }
 }
 
-// a callsign in base 40 (the first character the lowest digit), 6 bytes
+// a callsign in base 40 (the first character the lowest digit), 6 bytes;
+// a leading '#' ("#PARROT", what a reflector is asked): the rest, up to 8, from 40^9 up
 static void encode_address(const char *s, uint8_t out[6])
 {
     uint64_t v = 0, m = 1;
+    int most = 9;
+    if (s && (s[0] == '#') && s[1]) {
+        v = 262144000000000ULL; // 40^9
+        s++;
+        most = 8;
+    }
     if (!s || !*s) {
         v = 0xFFFFFFFFFFFFULL; // ALL
     }
-    for (int i = 0; s && s[i] && (i < 9); i++, m *= 40) {
+    for (int i = 0; s && s[i] && (i < most); i++, m *= 40) {
         char c = s[i];
         if ((c >= 'a') && (c <= 'z')) {
             c = (char)(c - 'a' + 'A');

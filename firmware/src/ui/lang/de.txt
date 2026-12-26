@@ -2261,6 +2261,7 @@ UPD_H_WIFI=Wi-Fi nicht verbunden: SET > WLAN-Einst.
 UPD_H_BATTERY=Batterie schwach: zum Aktualisieren laden oder Strom anschließen
 UPD_H_MENDED=Dieser Start hat ein abgebrochenes Update behoben: die alte Version läuft
 UPD_H_START_ERR=Ein abgebrochenes Update konnte nicht behoben werden (%d): die Karte kopieren
+UPD_H_UNREAD=Karte war beim Start nicht lesbar (%d): aus- und wieder einschalten
 UPD_H_TRIAL_ERR=Diese Version startete wiederholt nicht richtig; die alte war nicht zurückzuholen (%d)
 UPD_H_MIXED=Vom abgebrochenen Update kann eine neuere App oder Karte da sein: nochmals INSTALLIEREN
 UPD_H_CHECKED=Jede Datei wird vor der Installation gegen das signierte Manifest geprüft

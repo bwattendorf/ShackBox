@@ -332,11 +332,15 @@ static int start_job(int op, int *by_hand)
 
 void upd_run_start(void)
 {
-    int r = 0, by_hand = 0, mended = 0, start_err = 0, trial_err = 0, mixed;
+    int r = 0, by_hand = 0, mended = 0, start_err = 0, trial_err = 0, unread = 0, mixed;
 
     restarting = trial_counted = 0;
     trial_watch = proof_at = 0;
-    if (upd_recovery_needed()) {        /* or the card could not say: looked at again there */
+    if ((r = upd_recovery_needed()) < 0) {      /* the card did not say if there is one */
+        start_err = r;
+        unread = 1;
+        LOGE("the card could not be read (%d): not known if an update was cut off", r);
+    } else if (r) {
         LOGW("an update was cut off: mending the card");
         r = start_job(UPR_RECOVER, &by_hand);
         mended = r == 1 && !by_hand;
@@ -347,7 +351,8 @@ void upd_run_start(void)
     }
     /* H1: a committed core install that has not proved itself yet */
     if (!start_err && !restarting && (r = upd_trial_needed()) < 0) {
-        trial_err = r;
+        start_err = r;
+        unread = 1;
         LOGE("the card did not say if a new version is on trial (%d)", r);
     } else if (!start_err && !restarting && r) {
         r = start_job(UPR_TRIAL, &by_hand);
@@ -362,11 +367,15 @@ void upd_run_start(void)
                 trial_watch = 1;
         }
     }
+    if (restarting)                     /* the figure is gone with the restart (docs/cloud/update-radio.md) */
+        LOGI("the remote task's stack: %lu bytes never used",
+             (unsigned long)(uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t)));
     mixed = upd_mixed();
     taskENTER_CRITICAL();
     st.mended = mended;
     st.start_err = start_err;
     st.trial_err = trial_err;
+    st.unread = unread;
     st.mixed = mixed;
     taskEXIT_CRITICAL();
 }

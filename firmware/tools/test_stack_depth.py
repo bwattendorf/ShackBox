@@ -329,7 +329,77 @@ ok("--calls ../tools/stack_calls.txt " in mk, "Makefile: STACK_CHECK with --call
 main_c = (SRC / "app" / "main.c").read_text(encoding="utf-8")
 first = re.search(r"remote_task_extend\(\w+, \w+, (\w+)\);", main_c).group(1)
 poll = re.search(r"remote_task_poll\((\w+)\);", main_c).group(1)
-ok(re.search(r"^remote_task: %s %s\b" % (first, poll), said, re.M) is not None, "stack_calls.txt: main.c's %s and %s" % (first, poll))
+# (by who gives them, so that a second hook is seen too)
+ok(re.search(r"^remote_task: =remote_task_extend:3 =remote_task_poll:1$", said, re.M) is not None, "stack_calls.txt: the remote task's hooks")
+ALL = S.Given(S.sources(str(SRC)))
+ok(first in ALL.words("remote_task_extend", 3) and poll in ALL.words("remote_task_poll", 1),
+   "stack_calls.txt: main.c's %s and %s" % (first, poll))
+got = ALL.words("lv_obj_add_event_cb", 2)
+ok({"on_beacon", "on_box"} <= got, "a page's touch handlers, given through its key() or box()")
+ok(re.search(r"^only gui_task: lv_\*( |$)", said, re.M) is not None, "stack_calls.txt: LVGL is the gui task's")
+
+# what helpers hand on (=F:N), a function no task reaches, whose LVGL is
+GIVE = S.Given(["""
+/* reg(on_note, 1); */
+static void key(obj *o, const char *t, void (*cb)(int)) { other(cb); }
+static void key2(obj *o, cb_t cb, int n)
+{
+    if (n)
+        reg(cb, LV_EVENT_CLICKED);
+    reg(n ? on_a : on_b, LV_EVENT_DRAW);
+}
+static void box(obj *o, cb_t cb, int code)
+{
+    key2(o, cb, 1);
+    reg(cb, code);
+}
+void page(void) { box(0, on_c, 3); key2(0, on_d, 0); key(0, "x", on_e); s.reg(on_f, 1); }
+""", "static void key2(cb_t cb) { }\nvoid p(void) { key2(on_g); box(0, on_h, 1); }\n"])
+ok({w for w in GIVE.words("reg", 1) if w[:3] == "on_"} == {"on_a", "on_b", "on_c", "on_d", "on_f"},
+   "=F:N: through key2() and box(), both sides of ?:, not a comment, not another file's static (%r)" % GIVE.words("reg", 1))
+ok({w for w in GIVE.words("reg", 1, "LV_EVENT_DRAW") if w[:3] == "on_"} == {"on_a", "on_b", "on_c", "on_f"},
+   "=F:N/LV_EVENT_: a call that does not say which event counts (%r)" % GIVE.words("reg", 1, "LV_EVENT_DRAW"))
+ok(GIVE.words("reg", 1, "", within="box") == {"on_c"} and       # (the other file's box() is another one)
+   GIVE.words("reg", 1, "", within="page") == {"on_f"}, "=F:N@G: only the calls that stand in G")
+
+# the third review's case: a second hook, 7 kB deep, given to a pointer that has a line
+TWO = dis({
+    "r_task": ["push\t{lr}", "blx\tr3"],
+    "g_task": ["push\t{lr}", "bl\t1 <lv_draw>"],
+    "card_poll": ["sub\tsp, sp, #16"],
+    "card_poll_rev": ["sub\tsp, sp, #7168"],
+    "lv_draw": ["sub\tsp, sp, #40", "bl\t1 <lv_sum>"],
+    "lv_sum": ["bx\tlr"],
+    "irq": ["bx\tlr"],
+    "main": ["bl\t1 <set_poll>"],
+    "set_poll": ["bx\tlr"],
+})
+ft = S.parse(TWO)
+held = {"card_poll": {"main"}, "card_poll_rev": {"main"}, "irq": {"start"}}
+both = ["void main(void)\n{\n    set_poll(card_poll);\n    if (x)\n        set_poll(card_poll_rev);\n}\n"]
+
+
+def all_of(text):
+    c = S.read_calls(text, ft, held, both)
+    return S.check_all(TWO, [("r_task", "r", 2048, "r.c"), ("g_task", "g", 2048, "g.c")], 2048, calls=lambda f: c)
+
+
+bad, text = all_of("r_task: card_poll\nunreached: irq\n")
+ok(bad == 1 and any("FAIL" in t and "no task reaches" in t and "card_poll_rev" in t for t in text),
+   "a second hook with a fixed name in the list: refused (%s)" % text)
+bad, text = all_of("r_task: =set_poll:1\nunreached: irq\n")
+ok(bad == 1 and any("FAIL r " in t and "at most 7172 bytes of 8192" in t for t in text), "=F:N: it is counted (%s)" % text)
+bad, text = all_of("r_task: =set_poll:1\n")
+ok(any("no task reaches" in t and t.endswith(" irq") for t in text), "an interrupt not in unreached: refused (%s)" % text)
+bad, text = all_of("r_task: =set_poll:1\nunreached: irq card_poll\n")
+ok(any("unreached, but a task reaches: card_poll" in t for t in text), "unreached, and it is reached: refused (%s)" % text)
+bad, text = all_of("r_task: card_poll lv_draw\nunreached: irq card_poll_rev\nonly g_task: lv_*\nany task: lv_sum\n")
+ok(bad == 1 and any("only g_task may call lv_draw, but r_task does: r_task > lv_draw" in t for t in text) and
+   not any("lv_sum" in t.split(":")[1] for t in text), "only TASK: (%s)" % text)
+bad, text = all_of("r_task: card_poll\nunreached: irq card_poll_rev\nonly g_task: lv_*\n")
+ok(bad == 0, "only TASK: its own use is right (%s)" % text)
+bad, text = all_of("r_task: card_poll lv_sum\nunreached: irq card_poll_rev\nonly g_task: lv_*\nany task: lv_sum\n")
+ok(bad == 0, "any task: (%s)" % text)
 radio = re.search(r"^radio_poll: (.*)$", said, re.M).group(1).split()
 ok(hooks <= set(radio), "stack_calls.txt: radio_poll's: %s" % sorted(hooks - set(radio)))
 

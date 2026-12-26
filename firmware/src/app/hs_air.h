@@ -52,6 +52,7 @@
 
 #include <stdint.h>
 #include "hs_core.h"
+#include "hotspot_tx.h"
 #include "dv_feed.h"
 
 #define HS_AIR_RING        32           /* frames: 640 ms */
@@ -166,11 +167,6 @@ int hs_air_own_header(int src);
  * (HS_AIR_FRAME bytes), 1; 0 none */
 int hs_air_take(struct hs_air *a, int codec, uint8_t *f);
 
-/* The bench lock (hotspot_tx.h): GEN_TX_BENCH_HOTSPOT, or the USB
- * console's "hotspot unlock" (never saved: shut at every start) */
-int hotspot_tx_unlocked(void);
-/* @on 1 unlocks, only with @allowed (tx_guard_console_ok: the USB
- * console); 0 shuts from anywhere. 0, or -1 refused */
-int hotspot_tx_unlock(int on, int allowed);
+/* the bench lock: hotspot_tx.h hotspot_tx_unlocked(), hotspot_tx_unlock() */
 
 #endif

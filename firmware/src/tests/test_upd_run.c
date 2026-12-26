@@ -789,6 +789,131 @@ static void test_named_unread(int op, int record)
     free(cut);
 }
 
+/* One read of the start that mends a cut fails, and the next try of it goes:
+ * mended in that start, not put off, and the card was left alone for a
+ * moment before the second try. (A read inside a write, fs/fat.c's own, is
+ * not tried again: that action failed, and the next start does it.) */
+static void test_passing_error(int op, int step)
+{
+    uint8_t *before = malloc(image_size), *cut = malloc(image_size);
+    long runs = 0, off = 0, fast = 0, k;
+    int done = 0;
+
+    r1_card(1, 1);
+    if (op) {
+        CHECK_EQ(install(&r2, 1, 0), 0);
+        unit_power_off();
+    }
+    memcpy(before, image, image_size);
+    for (k = 0; !done; k += 3) {
+        int all = 0;
+
+        memcpy(image, before, image_size);
+        power_on();
+        no_faults();
+        unit_power_off();
+        changed = 0;
+        radio_vd_mv = 7400;
+        if (op)
+            upd_radio_init(2);
+        writes = 0;
+        cut_at = k;
+        if (op)
+            upd_rollback();
+        else
+            install(&r2, 1, 0);
+        done = writes <= k;
+        power_on();
+        if (!on_card(SDP_UPD_PENDING))
+            continue;
+        memcpy(cut, image, image_size);
+        for (long j = k % step; !all; j += step) {
+            memcpy(image, cut, image_size);
+            power_on();
+            unit_power_off();
+            changed = 0;
+            host_rtos_ticks = 1000;
+            reads = rushed = 0;
+            fail_read = j;
+            upd_run_start();
+            all = reads <= j;
+            power_on();
+            runs++;
+            if (on_card(SDP_UPD_PENDING))
+                off++;
+            else
+                fast += rushed;         /* the second try was the one that worked */
+        }
+    }
+    printf("test_upd_run: %s cut, then one read that fails once: %ld runs, put off %ld, tried again at once %ld\n",
+           op ? "GO BACK" : "an install", runs, off, fast);
+    CHECK(runs > 100);
+    CHECK(off * 20 < runs);              /* a third of them before */
+    CHECK_EQ(fast, 0);
+    no_faults();
+    free(before);
+    free(cut);
+}
+
+/* A card that can not be read: not known if an update was cut, so the page
+ * must not say that one was */
+static void test_card_unread(void)
+{
+    struct upd_run_status s;
+
+    r1_card(0, 1);                      /* never an update on this radio */
+    card_dead = 1;
+    writes = 0;
+    host_rtos_ticks = 1000;
+    upd_run_start();
+    card_dead = 0;
+    upd_run_status(&s);
+    CHECK_EQ(s.start_err, UPD_E_CARD);
+    CHECK_EQ(s.unread, 1);
+    CHECK_EQ(s.trial_err, 0);
+    CHECK_EQ(writes, 0);
+    CHECK_EQ(unit_restarts, 0);
+    power_on();
+    start();
+    upd_run_status(&s);
+    CHECK_EQ(s.start_err, 0);
+    CHECK_EQ(s.unread, 0);
+    /* one passing error at each read: nothing to say */
+    for (long j = 0, all = 0; !all; j++) {
+        power_on();
+        unit_power_off();
+        reads = 0;
+        fail_read = j;
+        upd_run_start();
+        all = reads <= j;
+        upd_run_status(&s);
+        CHECK_EQ(s.start_err, 0);
+        CHECK_EQ(s.trial_err, 0);
+    }
+    power_on();
+    /* a cut update there is still one: PENDING.TXT found, KEPT.TXT not read */
+    writes = 0;
+    cut_at = 90;
+    install(&r2, 1, 0);
+    power_on();
+    CHECK(on_card(SDP_UPD_PENDING));
+    {
+        char p[UPD_PATH];
+        uint32_t c, size;
+
+        bookkeeping_path(p, sizeof p, SDP_UPD_KEPT);
+        CHECK_EQ(find(p, &c, &size), 0);
+        unit_power_off();
+        bad_sector = cluster_lba(c);
+        upd_run_start();
+        upd_run_status(&s);
+        CHECK_EQ(s.start_err, UPD_E_CARD);
+        CHECK_EQ(s.unread, 0);
+    }
+    power_on();
+    no_faults();
+}
+
 /* GO BACK with an offer on the page and nothing to go back to: refused, and
  * the offer is the same one after it */
 static void test_offer_kept(void)
@@ -858,6 +983,59 @@ static void test_mixed_said(void)
         }
     }
     CHECK(said > 0);
+}
+
+/* the same, and that start is cut too, at each of its writes: a new app
+ * left is still said once the starts after it are done */
+static void test_mixed_cut(void)
+{
+    uint8_t *cut = malloc(image_size);
+    long runs = 0, left = 0, untold = 0;
+    int done = 0;
+
+    for (long k = 0; !done; k++) {
+        char p[UPD_PATH];
+        int all = 0;
+
+        r1_card(0, 1);
+        writes = 0;
+        cut_at = k;
+        install(&r2, 1, 0);
+        done = writes <= k;
+        power_on();
+        if (!on_card(SDP_UPD_PENDING) || get_file(paths[3]) < 0)
+            continue;
+        bookkeeping_path(p, sizeof p, SDP_UPD_KEPT);
+        delete_path(p);
+        memcpy(cut, image, image_size);
+        for (long j = 0; !all; j++) {
+            struct upd_run_status s;
+
+            memcpy(image, cut, image_size);
+            power_on();
+            unit_power_off();
+            changed = 0;
+            host_rtos_ticks = 1000;
+            writes = 0;
+            cut_at = j;
+            upd_run_start();
+            all = writes <= j;
+            power_on();
+            start();
+            start();
+            upd_run_status(&s);
+            runs++;
+            CHECK(!on_card(SDP_UPD_PENDING));
+            if (get_file(paths[3]) >= 0) {
+                left++;
+                untold += !s.mixed;
+            }
+        }
+    }
+    printf("test_upd_run: KEPT.TXT lost and the mending cut too: %ld runs, a new app left %ld, not said %ld\n", runs, left, untold);
+    CHECK(left > 0);
+    CHECK_EQ(untold, 0);
+    free(cut);
 }
 
 /* the job's own word, for app_switch_off (main.c): the card is its */
@@ -1068,6 +1246,10 @@ int main(void)
     test_lost_reads(1);
     test_offer_kept();
     test_mixed_said();
+    test_mixed_cut();
+    test_card_unread();
+    test_passing_error(0, 3);
+    test_passing_error(1, 3);
     test_working();
     test_named_unread(0, 0);
     test_named_unread(0, 1);

@@ -30,6 +30,8 @@ void vTaskDelete(void *t);
 void vTaskDelay(uint32_t ticks);
 void watchdog_feed(void);
 
+#define StackType_t uint32_t
+#define uxTaskGetStackHighWaterMark(t) 610u     /* words */
 #include "../../app/upd_run.c"
 
 struct gps_state gps;

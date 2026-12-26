@@ -190,7 +190,7 @@ int scope_use_ssif(int n) { return 0; }
  * without it). rxcheck calls it when the DSP has stopped answering. */
 static char last_note[120];
 static int notes;
-void menu_ui_note(const char *text)
+void menu_ui_note_ask(const char *text)
 {
     notes++;
     for (int i = 0; i < (int)sizeof last_note - 1 && text[i]; i++)

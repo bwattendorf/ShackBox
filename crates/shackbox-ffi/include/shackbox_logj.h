@@ -93,6 +93,23 @@ void sbx_logj_filter_add(uint8_t *bits, uint32_t len, const char *call);
 /* 1 if call may have been added (settle with the table), 0 if never. */
 int sbx_logj_filter_maybe(const uint8_t *bits, uint32_t len, const char *call);
 
+/* The worked-before call table (CALLS.IDX): a cache on the card of one
+ * 16-byte entry per call worked, sorted by sbx_logj_call_hash32 ascending,
+ * read a sector at a time. These let the firmware settle a filter "maybe"
+ * by binary search over sectors the card task reads, without the whole
+ * table in RAM. */
+#define SBX_LOGJ_CALLTABLE_ENTRY      16   /* bytes a call-table entry takes */
+#define SBX_LOGJ_CALLTABLE_PER_SECTOR 32   /* entries in a 512-byte sector */
+
+/* The band id (0..n, or 255 for an unknown band) a transmit frequency in Hz
+ * falls in; the worked-before table keys on it. */
+int sbx_logj_band_id(uint32_t freq_hz);
+/* The call hash of a 16-byte call-table entry (the binary-search key). */
+uint32_t sbx_logj_calltable_hash(const uint8_t *entry);
+/* 1 if a 16-byte call-table entry shows the call worked on band (from
+ * sbx_logj_band_id) and class (0 CW, 1 PHONE, 2 IMAGE, 3 DATA), else 0. */
+int sbx_logj_calltable_worked(const uint8_t *entry, int band, int class);
+
 /* Check an index file against the record count the log holds now. 0 good,
  * -1 not an index, -2 short, -3 stale (wrong count), -4 bad CRC. */
 int sbx_logj_index_check(const uint8_t *file, uint32_t len, uint32_t records_now);

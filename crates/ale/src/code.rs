@@ -43,7 +43,7 @@ pub fn encode(word24: u32) -> [u8; TONES] {
         word49[2 * k + 1] = ((b >> (23 - k)) & 1) as u8;
     }
     word49[48] = 0; // stuff bit
-    // Three copies, one after another, into 147 bits -> 49 tones (3 bits each).
+                    // Three copies, one after another, into 147 bits -> 49 tones (3 bits each).
     let mut stream = [0u8; 3 * 49];
     for c in 0..3 {
         stream[c * 49..c * 49 + 49].copy_from_slice(&word49);
@@ -104,7 +104,10 @@ pub fn decode_voted(word49: &[u8; 49], dec: &Decoder) -> Option<(u32, u8)> {
     }
     let da = dec.decode(a)?;
     let db = dec.decode(b)?;
-    Some((((da.data as u32) << 12) | db.data as u32, da.errors + db.errors))
+    Some((
+        ((da.data as u32) << 12) | db.data as u32,
+        da.errors + db.errors,
+    ))
 }
 
 /// Decode 49 tribit tone values (0..=7) into a word, or `None` when either

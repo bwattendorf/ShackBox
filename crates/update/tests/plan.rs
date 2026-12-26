@@ -1038,7 +1038,7 @@ fn calls_out_of_turn_are_refused() {
 // The way back, as the firmware walks it: KEPT.TXT given first, whatever
 // manifests the card has (docs/UPDATE_MANIFEST.md "Going back").
 
-use update::plan::{KEPT, KEPT_MAX, TRIAL, TRYCOUNT};
+use update::plan::{KEPT, KEPT_MAX, MIXED, TRIAL, TRYCOUNT};
 
 /// The whole name of a kept copy.
 fn kept_name(path: &str) -> String {
@@ -1679,6 +1679,7 @@ fn a_new_file_left_because_nothing_said_what_was_there_is_told() {
             .keys()
             .any(|p| !w.old.contains_key(p) && w.card.get(p).is_some());
         assert_eq!(why == Reason::Leftover, left, "cut {k}");
+        assert_eq!(w.card.get(&s(MIXED)).is_some(), left, "cut {k}");
         told += usize::from(left);
     }
     assert!(told > 0);
@@ -1711,4 +1712,44 @@ fn a_planner_made_in_place_does_not_depend_on_what_was_there() {
         assert_eq!(p.state(), State::Done);
         assert!(card.holds(&w.new));
     }
+}
+
+/// The same, and the power goes again at any action of the start that mends
+/// it: MIXED.TXT is there before PENDING.TXT goes, so it is still told.
+#[test]
+fn a_new_file_left_is_told_after_a_second_cut_too() {
+    let mut told = 0;
+    for k in 0..120 {
+        for j in 0..60 {
+            let mut w = world();
+            w.card.files.remove(&s(INSTALLED));
+            let mut p = offered(&w);
+            p.start(OK, Consent::default()).unwrap();
+            let f = Faults {
+                power_cut: Some(k),
+                ..Faults::default()
+            };
+            drive(&mut p, &mut w.card, &w.new, &w.new_m, f);
+            w.card.files.remove(&s(KEPT));
+            let f = Faults {
+                power_cut: Some(j),
+                ..Faults::default()
+            };
+            if next_start(&mut w, f).is_none() {
+                break;
+            }
+            while next_start(&mut w, Faults::default()).is_some() {}
+            assert!(w.card.holds(&w.old), "cut {k}, {j}");
+            let left = w
+                .new
+                .keys()
+                .any(|p| !w.old.contains_key(p) && w.card.get(p).is_some());
+            assert!(
+                !left || w.card.get(&s(MIXED)).is_some(),
+                "cut {k}, {j}: not told"
+            );
+            told += usize::from(left);
+        }
+    }
+    assert!(told > 0);
 }

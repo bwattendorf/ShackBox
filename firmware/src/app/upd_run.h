@@ -73,6 +73,7 @@ struct upd_run_status {
     uint32_t done, total;               /* bytes checked, in all, while downloading */
     int mended;                         /* this start mended a cut update (upd_recover 1) */
     int start_err;                      /* < 0: this start's recovery failed (left for the next) */
+    int unread;                         /* ... no: the card could not be read, so it is not known if there is one */
     int mixed;                          /* a cut update was undone, but a file of the new version may be left */
     int trial_err;                      /* < 0: the new version kept failing, and the old one could not be put back */
 };

@@ -55,7 +55,6 @@ static void poll(void)
 {
     if (tx_guard_cp_away()) {
         radio_cp_leave();
-        tx_guard_cp_left();
     }
 }
 

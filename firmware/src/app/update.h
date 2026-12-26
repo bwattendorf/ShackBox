@@ -133,6 +133,8 @@ int upd_recover(void);
  * looks, needs no upd_init and no library (the start's cheap test before
  * the work memory and the update's task are taken). The card mounted. */
 int upd_recovery_needed(void);
+/* a short wait before a read that failed is tried again (upd_sweep.c too) */
+void upd_card_pause(void);
 
 /* Fetch the manifest and offer it: the planner's verdict (0 newer, 1 same,
  * 2 older, 3 other channel, 4 too old) or < 0. Nothing on the card

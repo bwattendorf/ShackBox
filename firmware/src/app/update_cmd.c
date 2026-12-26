@@ -265,6 +265,9 @@ int cmd_update(int argc, char **argv)
         else
             format(line, sizeof line, "update: idle");
         say("%s\n", line);
+        /* this runs in the remote task, which also does the start's card work */
+        say("the remote task's stack: %lu bytes never used\n",
+            (unsigned long)(uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t)));
         return CMD_OK;
     }
     if (same_text(argv[0], "check"))

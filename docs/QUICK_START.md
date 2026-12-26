@@ -201,7 +201,7 @@ account details; nothing contacts an outside service on its own.
 ## 7. Where every app is
 
 From the main radio screen press **MENU**, then the **DIGITAL** tile. The
-DIGITAL screen has six pages of tiles; each is one section. You can also
+DIGITAL screen has seven pages of tiles; each is one section. You can also
 open **DIGITAL > APPS** (the Tools section) for a list of every card app
 that is installed. A card app whose `\IC-705\APPS\NAME.BIN` file is
 missing shows its tile as not installed, never a dead key.
@@ -213,16 +213,24 @@ missing shows its tile as not installed, never a dead key.
 - **Maps and field** — CLOCK (world map), SAT, POTA, SCOUT, FOX,
   HAMCLOCK, Contest, Field Day, Emergency, Weather
 - **Tools** — KEYER, Morse trainer, Voice memories, DMM (meter), APPS,
-  Presets
-- **More decoders** (card apps) — JS8, JT9, CW Skimmer, WEFAX
-- **Digital voice** — FreeDV, dPMR, D-STAR DR, Repeater directory
+  Presets, WWV, Code plug
+- **More decoders** (card apps) — JS8, JT9, CW Skimmer, WEFAX, CUBESAT,
+  PACKET, DSC, SELCAL, NWR SAME, ALE
+- **Digital voice** — FreeDV, dPMR, D-STAR DR, Repeater directory,
+  P25 TRUNK
+- **Planning and awards** — MAP, ROUTE, PROP, DX CLUSTER, AWARDS,
+  MESSAGES, NETS, BEACONS
 
-The heavier modes (FREEDV, JS8, JT9, CWSKIM, WEFAX, XARA, HAMCLOCK, and
-the receiver/tool apps NAVTEX, ACARS, FOX, SAT, MORSE, POCSAG, AIS, DPMR,
-HELL, ARDOP, WINLINK, WLGW, WEATHER, OLIVIA, PSK, RTTY, SSTV) are **card
-apps**: their program files live in **`\IC-705\APPS\`** (for example
-`\IC-705\APPS\NAVTEX.BIN`) and the setup tool copies them there. They open
-from their tile in the section above and return to that section on EXIT.
+Most of these are **card apps**: their program files live in
+**`\IC-705\APPS\`** (for example `\IC-705\APPS\NAVTEX.BIN`) and the setup
+tool copies them there. They open from their tile in the section above and
+return to that section on EXIT. Beta.3 shipped seven (JS8, JT9, CWSKIM,
+WEFAX, XARA, HAMCLOCK, FREEDV); the beta.4 release candidate makes card
+apps of the rest (NAVTEX, ACARS, FOX, SAT, MORSE, POCSAG, AIS, DPMR, HELL,
+ARDOP, WINLINK, WLGW, WEATHER, OLIVIA, PSK, RTTY, SSTV, DSC, SELCAL,
+NWRSAME, ALE, CUBESAT, PACKET, WWV, P25TRUNK, MAP, ROUTE, PROP, DXC,
+AWARDS, MESSAGES, NETS, BEACONS). As card apps, none has run on a radio
+yet in this build.
 
 Most apps receive or are tools only. Apps that can transmit go only
 through the one guarded transmit path, and transmit stays OFF and

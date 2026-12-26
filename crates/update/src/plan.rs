@@ -55,8 +55,16 @@ pub const TRYCOUNT: &[u8] = b"SHACKBOX/UPDATE/TRYCOUNT.TXT";
 /// What the files were that an install replaced ([`Planner::kept_text`]):
 /// written before the swap, read again to go back.
 pub const KEPT: &[u8] = b"SHACKBOX/UPDATE/KEPT.TXT";
+/// A cut update was undone, but a file of the new version may be left
+/// ([`Reason::Leftover`]): there before PENDING goes, so that no cut loses it.
+/// Its text says nothing; the firmware deletes it once an install or a way
+/// back has worked.
+pub const MIXED: &[u8] = b"SHACKBOX/UPDATE/MIXED.TXT";
 /// Longest `KEPT.TXT`.
 pub const KEPT_MAX: usize = 2816;
+/// The way back's bookkeeping step that deletes KEPT, the last one: the only
+/// one whose failure is harmless.
+const RB_KEPT: usize = 5;
 const KEPT_MAGIC: &[u8] = b"SBXKEPT 1 ";
 
 /// Seconds between automatic checks (when the setting is ON).
@@ -1121,8 +1129,10 @@ impl Planner {
                         0 => Step::Act(Action::new(Kind::MoveIfExists, PREVIOUS, INSTALLED)),
                         1 => Step::Act(Action::new(Kind::Delete, TRIAL, &[])),
                         2 => Step::Act(Action::new(Kind::Delete, TRYCOUNT, &[])),
-                        3 => Step::Act(Action::new(Kind::Delete, PENDING, &[])),
-                        4 => Step::Act(Action::new(Kind::Delete, KEPT, &[])),
+                        3 if self.mixed => Step::Act(Action::new(Kind::SavePending, MIXED, &[])),
+                        3 => Step::Skip,
+                        4 => Step::Act(Action::new(Kind::Delete, PENDING, &[])),
+                        RB_KEPT => Step::Act(Action::new(Kind::Delete, KEPT, &[])),
                         _ => Step::End,
                     }
                 }
@@ -1294,7 +1304,7 @@ impl Planner {
             Phase::Rollback => {
                 // KEPT left behind is harmless: it is tied to a manifest
                 // that is no longer installed.
-                if ok || self.step == 2 * self.n() + 4 {
+                if ok || self.step == 2 * self.n() + RB_KEPT {
                     self.next_step();
                 } else {
                     self.stop(State::Broken, Reason::CardError);

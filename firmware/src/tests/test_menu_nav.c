@@ -178,6 +178,7 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_CODEPLUG), 60);        /* after the card apps: CODE PLUG's */
     CHECK_EQ(menu_nav_back(P_CODEPLUG), P_DIGI);
     CHECK_EQ(menu_nav_digi_page(P_CODEPLUG), 3);        /* the tools page */
+    CHECK_EQ(menu_digi_tiles[3][6], P_WWV);             /* WWV sits before it on the tools page */
     CHECK_EQ(menu_digi_tiles[3][7], P_CODEPLUG);
     CHECK_EQ(menu_nav_back(P_FREEDV), P_DIGI);
     CHECK_EQ(menu_nav_back(P_MAP), P_DIGI);         /* MAP: a DIGITAL tile */

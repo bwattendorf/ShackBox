@@ -180,6 +180,12 @@ static void test_radio(void)
     s.start_err = UPD_E_CARD;
     upd_view_make(&s, &in, &v);
     CHECK(has(v.hint, "could not be mended (-42)"));
+    /* nothing read: no word of an update that may never have been */
+    s.unread = 1;
+    upd_view_make(&s, &in, &v);
+    CHECK(has(v.hint, "card could not be read at this start (-42)"));
+    CHECK(!has(v.hint, "update"));
+    s.unread = 0;
     s.start_err = 0;
     /* a mended update of which a file may be left: that, not "mended" alone */
     s.mixed = 1;

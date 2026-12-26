@@ -139,6 +139,24 @@ int main(void) {
     memset(junk, 0, sizeof junk);
     CHECK(sbx_logj_index_check(junk, sizeof junk, 0) == -1, "index not-index");
 
+    /* band id from a frequency, and a hand-built 16-byte call-table entry. */
+    int band20 = sbx_logj_band_id(14074000u);
+    CHECK(band20 >= 0 && band20 < 255, "20m has a band id");
+    CHECK(sbx_logj_band_id(1u) == 255, "1 Hz is no band");
+    uint8_t ent[SBX_LOGJ_CALLTABLE_ENTRY];
+    memset(ent, 0, sizeof ent);
+    uint32_t h = sbx_logj_call_hash32("K1ABC");
+    ent[0] = (uint8_t)h;
+    ent[1] = (uint8_t)(h >> 8);
+    ent[2] = (uint8_t)(h >> 16);
+    ent[3] = (uint8_t)(h >> 24);
+    int bit = band20 * 4 + 3;            /* class 3 = DATA */
+    ent[4 + bit / 8] |= (uint8_t)(1 << (bit % 8));
+    CHECK(sbx_logj_calltable_hash(ent) == h, "calltable hash round-trips");
+    CHECK(sbx_logj_calltable_worked(ent, band20, 3) == 1, "worked 20m DATA");
+    CHECK(sbx_logj_calltable_worked(ent, band20, 0) == 0, "not 20m CW");
+    CHECK(sbx_logj_calltable_worked(ent, band20, 9) == 0, "bad class is 0");
+
     if (fails == 0) {
         printf("test_logj: all checks passed\n");
         return 0;

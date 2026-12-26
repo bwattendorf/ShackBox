@@ -55,6 +55,7 @@
 #include "net_voice_ui.h"
 #include "world_ui.h"
 #include "pota_ui.h"
+#include "qso_entry.h"
 #include "scout_run.h"
 #include "scout_ui.h"
 #include "app_go.h"
@@ -1650,11 +1651,15 @@ static lv_obj_t *page_tile(int i, const char *name, enum icon icon, int off, lv_
 }
 
 /* the page numbers under the tiles, @n of them, @at the one shown, a touch
- * each, 75 px apart (60 with more than five), the last by the return key;
+ * each, 75 px apart, closer when they would not fit (seven: 54), the last
+ * by the return key;
  * and the return key */
 static void page_dots(int n, int at)
 {
     int gap = n > 5 ? 60 : 75;
+
+    if (n > 1 && (n - 1) * gap > 333 - 8)       /* the first one stays on the screen */
+        gap = (333 - 8) / (n - 1);
 
     for (int p = 0; p < n; p++) {
         int x = 333 - (n - 1 - p) * gap;
@@ -1665,7 +1670,7 @@ static void page_dots(int n, int at)
         lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(c, ui_c(p == at ? UI_FG : UI_FAINT), 0);
         lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_ext_click_area(c, 12);
+        lv_obj_set_ext_click_area(c, gap < 58 ? (gap - 34) / 2 : 12);
         lv_obj_add_event_cb(c, on_page_no, LV_EVENT_CLICKED, (void *)(intptr_t)p);
         lv_snprintf(t, sizeof t, "%d", p + 1);
         l = ui_text(c, &ui_font_bold_18, p == at ? UI_BG0 : UI_DIM, t);
@@ -3225,15 +3230,29 @@ static void fpga_say(int item)
     }
 }
 
+/* a note asked from another task (LVGL is the gui task's only) */
+static const char *volatile note_asked;
+
+void menu_ui_note_ask(const char *t)
+{
+    note_asked = t;
+}
+
 void menu_ui_update(int dv)
 {
     int a = asked;
+    const char *n = note_asked;
 
     pg.dv = dv;
     if (a) {
         asked = 0;
         open_asked((enum page)((a - 1) & 0xFF), (a - 1) >> 8);
     }
+    if (n) {
+        note_asked = 0;
+        menu_ui_note(n);
+    }
+    qso_entry_poll();                   /* `qso offer` / `qso close` (ui_cmd.c) */
     if (note && xTaskGetTickCount() - note_at > note_for) {
         lv_obj_delete(note);
         note = 0;

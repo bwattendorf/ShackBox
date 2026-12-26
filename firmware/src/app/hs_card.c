@@ -130,17 +130,17 @@ void hs_card_poll(void)
                logs in with (this one or SETUP's) with log_secret within
                100 ms: not here, where a file without one would unregister
                SETUP's */
-            int bad = 0;
+            int good = 0, bad = 0;      /* lines, counted */
 
             if (heap_room(NT_PASS_MAX * sizeof *dmr_pass) &&
                 (dmr_pass = pvPortMalloc(NT_PASS_MAX * sizeof *dmr_pass)) != 0)
                 dmr_pass_n = nt_card_pass(text, (int)strlen(text), dmr_pass, NT_PASS_MAX);
             for (int i = 0; i < dmr_pass_n; i++)
-                bad += dmr_pass[i].bad;
+                dmr_pass[i].bad ? bad++ : good++;
 
             memset(text, 0, strlen(text));
             vPortFree(text);
-            LOGI("%s: %d DMR passwords%s", HOTSPOT_FILE, dmr_pass_n - bad, bad ? ", some not taken (too long or a control character)" : "");
+            LOGI("%s: %d DMR passwords%s", HOTSPOT_FILE, good, bad ? ", some not taken (too long or a control character)" : "");
         }
     }
     BARRIER();

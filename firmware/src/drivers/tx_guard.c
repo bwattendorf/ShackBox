@@ -1239,7 +1239,8 @@ int tx_guard_cp_away(void)
 void tx_guard_cp_left(void)
 {
     taskENTER_CRITICAL();
-    if (!cp.wait && cp.on.hz != cp.dial)        /* a pick begun meanwhile: its own to end */
+    if (cp.on.hz != cp.dial)            /* a pick begun meanwhile too: still every key-up refused, but nothing goes
+                                           back to this channel's rules */
         cp.on.hz = 0;
     taskEXIT_CRITICAL();
 }
