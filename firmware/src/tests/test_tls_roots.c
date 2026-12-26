@@ -289,10 +289,11 @@ static void a_no_is_a_no(void)
     CHECK_EQ(err, SL_ERROR_BSD_EINVAL);
     CHECK(!strstr(calls, "connect"));
     name_says = 0;
-    /* it will not take the file's name: the link as before, and its own no */
+    /* it will not take the file's name: no link either */
     file_says = SL_ERROR_BSD_EINVAL;
-    connect_says = SL_ERROR_BSD_ESECSNOVERIFY;
     CHECK_EQ(link_to(LOTW, TCP_STREAM_TLS, &err), TCPS_NOT_VERIFIED);
+    CHECK_EQ(err, SL_ERROR_BSD_EINVAL);
+    CHECK(!strstr(calls, "connect"));
     CHECK(!tcp_stream_ca());
     file_says = 0;
 }

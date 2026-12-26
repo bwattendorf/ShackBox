@@ -221,7 +221,7 @@ static void end(enum tcp_stream_state s, int err)
 }
 
 /* the module's clock from the GPS's, for its certificate dates */
-static void set_clock(uint32_t t)
+static int set_clock(uint32_t t)
 {
     SlDateTime_t d;
     uint32_t days = t / 86400u, s = t % 86400u;
@@ -236,7 +236,20 @@ static void set_clock(uint32_t t)
     d.tm_hour = s / 3600u;
     d.tm_min = s % 3600u / 60u;
     d.tm_sec = s % 60u;
-    sl_DeviceSet(SL_DEVICE_GENERAL, SL_DEVICE_GENERAL_DATE_TIME, sizeof d, (_u8 *)&d);
+    return sl_DeviceSet(SL_DEVICE_GENERAL, SL_DEVICE_GENERAL_DATE_TIME, sizeof d, (_u8 *)&d);
+}
+
+/* a TLS socket's option: 0 the module refused it and the link is ended
+ * (TCP_STREAM_TLS_UNCHECKED goes on: it says that it is not checked) */
+static int opt(const char *what, int name, const void *v, size_t n)
+{
+    int r = sl_SetSockOpt(sd, SL_SOL_SOCKET, (_i16)name, v, (SlSocklen_t)n);
+
+    if (r >= 0 || secure != TCP_STREAM_TLS)
+        return 1;
+    LOGW("%s: the module refuses %s", host, what);
+    end(TCPS_NOT_VERIFIED, r);
+    return 0;
 }
 
 /* the address and the socket */
@@ -256,8 +269,12 @@ static void begin(int have_ip)
         return;
     }
     dest = found;
-    if (secure && utc)
-        set_clock(utc);
+    r = secure && utc ? set_clock(utc) : 0;
+    if (secure == TCP_STREAM_TLS && (!utc || r < 0)) {      /* a certificate's dates can not be checked */
+        LOGW("%s: the module's clock is not set", host);
+        end(TCPS_NOT_VERIFIED, r);
+        return;
+    }
     if ((sd = sl_Socket(SL_AF_INET, SL_SOCK_STREAM, secure ? SL_SEC_SOCKET : SL_IPPROTO_TCP)) < 0) {
         r = sd;
         sd = -1;
@@ -268,23 +285,13 @@ static void begin(int have_ip)
         SlSockSecureMethod_t m = { .SecureMethod = SL_SO_SEC_METHOD_TLSV1_2 };
         const char *root = secure == TCP_STREAM_TLS ? wifi_roots_ca_for_host(host) : 0;     /* 0: the owner's row is OFF */
 
-        sl_SetSockOpt(sd, SL_SOL_SOCKET, SL_SO_SECMETHOD, &m, sizeof m);
-        /* the certificate's name checked against the host's */
-        r = sl_SetSockOpt(sd, SL_SOL_SOCKET, SL_SO_SECURE_DOMAIN_NAME_VERIFICATION, host, (SlSocklen_t)strlen(host));
-        /* one root more to check by, and never a check less: with it a server
-         * of another name could pass, so the name's check must be on */
-        if (root) {
-            if (r < 0) {
-                LOGW("%s: the module does not check the name (%d)", host, r);
-                end(TCPS_NOT_VERIFIED, r);
-                return;
-            }
-            r = sl_SetSockOpt(sd, SL_SOL_SOCKET, SL_SO_SECURE_FILES_CA_FILE_NAME, root, (SlSocklen_t)strlen(root));
-            if (r < 0)
-                LOGW("%s: %s not taken by the module (%d)", host, root, r);
-            else
-                ca = root;
-        }
+        /* the certificate's name checked against the host's; one root more to
+         * check by. What the module will not check, it does not: no link */
+        if (!opt("TLS 1.2", SL_SO_SECMETHOD, &m, sizeof m) ||
+            !opt("the name's check", SL_SO_SECURE_DOMAIN_NAME_VERIFICATION, host, strlen(host)) ||
+            (root && !opt(root, SL_SO_SECURE_FILES_CA_FILE_NAME, root, strlen(root))))
+            return;
+        ca = root;
     }
     sl_SetSockOpt(sd, SL_SOL_SOCKET, SL_SO_NONBLOCKING, &nb, sizeof nb);
     phase = P_CONNECT;
@@ -381,9 +388,9 @@ int tcp_stream_poll(int have_ip)
             r = sl_Connect(sd, (SlSockAddr_t *)&a, sizeof a);
             if (r == SL_ERROR_BSD_EALREADY) {
                 /* still connecting */
-            } else if (r >= 0 || r == SL_ERROR_BSD_EISCONN ||
+            } else if (r >= 0 || (secure != TCP_STREAM_TLS && r == SL_ERROR_BSD_EISCONN) ||
                        (secure == TCP_STREAM_TLS_UNCHECKED && r == SL_ERROR_BSD_ESECSNOVERIFY)) {
-                int ok = secure && r != SL_ERROR_BSD_ESECSNOVERIFY;
+                int ok = secure && r >= 0;      /* EISCONN: connected, and no word on the server */
 
                 phase = P_OPEN;
                 taskENTER_CRITICAL();
@@ -396,7 +403,7 @@ int tcp_stream_poll(int have_ip)
                      ? " (TLS, server NOT checked: no root certificate yet)" : "", ca ? ", by our root" : "");
                 moved = 1;
             } else {
-                end(unverified(r) ? TCPS_NOT_VERIFIED : TCPS_REFUSED, r);
+                end(unverified(r) || r == SL_ERROR_BSD_EISCONN ? TCPS_NOT_VERIFIED : TCPS_REFUSED, r);
                 moved = 1;
             }
         }

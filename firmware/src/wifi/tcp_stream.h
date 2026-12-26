@@ -22,9 +22,13 @@
  * TCPS_NOT_VERIFIED, so a secret (the Winlink API key) never goes over
  * an unchecked link. The one exception: @secure TCP_STREAM_TLS_UNCHECKED
  * (the WEATHER page and the online update, whose files are signed; Bruce
- * 2026-12-23, issue #108; it never names a root of ours) keeps a link the module made without
- * the check (SL_ERROR_BSD_ESECSNOVERIFY, no root given) and says so in
- * tcp_stream_checked(); every other failure is still refused. NOT TRIED ON A RADIO: the module's TLS and its
+ * 2026-12-23, issue #108; it never names a root of ours) keeps a link the
+ * module made without the check (SL_ERROR_BSD_ESECSNOVERIFY, no root given)
+ * and says so in tcp_stream_checked(); every other failure is still refused.
+ * TCP_STREAM_TLS is also TCPS_NOT_VERIFIED, and not even connected, when the
+ * module refuses an option of the check (TLS 1.2, the name, the root), when
+ * its clock could not be set or no @utc is known; and when it answers only
+ * that it is connected (EISCONN). NOT TRIED ON A RADIO: the module's TLS and its
  * certificate store have not been used yet (docs/WINLINK.md).
  *
  * Nothing here logs the bytes that pass through it. */
@@ -55,7 +59,7 @@ enum tcp_stream_state {
 /* the asking task. 0 started (rings taken); -1 one is open already (close
  * it first), a bad argument, or no heap (tcp_stream_state: TCPS_NO_MEM).
  * @utc: Unix seconds for the module's clock before a secure connection,
- * 0 none */
+ * 0 none (then TCP_STREAM_TLS is refused) */
 #define TCP_STREAM_PLAIN 0
 #define TCP_STREAM_TLS 1                /* the server checked, or refused */
 #define TCP_STREAM_TLS_UNCHECKED 2      /* also kept unchecked: no secrets over it */
