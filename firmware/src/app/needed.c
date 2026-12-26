@@ -836,7 +836,7 @@ static void render(struct needed_result *o, sbx_needed_contact *c,
 }
 
 /* DXCC, WAC and WAZ */
-#define ENTITY_MASK ((2u << SBX_NA_DXCC_5BAND) - 1u | (1u << SBX_NA_WAZ) | \
+#define ENTITY_MASK (((2u << SBX_NA_DXCC_5BAND) - 1u) | (1u << SBX_NA_WAZ) | \
                      ((2u << SBX_NA_WAC_SAT) - (1u << SBX_NA_WAC_PHONE)))
 
 /* locked, on and indexed */
