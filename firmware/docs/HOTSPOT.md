@@ -290,10 +290,41 @@ from a terminator (its voice is over), a talker alias or a position.
 | no usable LC | shown, no sound, holds up nobody (network: shown after 12 bursts, 720 ms, or at its end). It is heard as soon as an LC says it is clear |
 
 Clear has to be said again when the voice may be another call's, whose start
-or end was lost: another stream, caller or destination, a header, 200 ms with
-no packet; for a server that gives no stream number (0), any missing burst;
-on RF, a burst A that is not where the superframe goes on. In a numbered
-stream a lost packet costs that packet alone.
+or end was lost: another stream, caller or destination, or a header; for a
+server that gives no stream number (0), 200 ms with no packet and a burst that
+is not the next of its superframe; on RF, a burst A that is not where the
+superframe goes on. In a numbered stream a lost packet costs that packet
+alone, and after a stall what comes waits for at most three bursts (until
+burst C), then all of it is played.
+
+**A clear call is watched on.** Another call can follow on the very same
+bursts, both the end of the one and the header of the other lost. So each
+32-bit fragment of the embedded LC (bursts B to E) is compared with the known
+clear LC as it comes (`dmr_emb_cmp_*`, `modes/dmr_l2.c`):
+
+- on RF, 8 bits different after one fragment, 10 after two, 12 after three,
+  14 after four, or an EMB that says it is another part of the superframe:
+  another call. Both bits of burst C that the privacy bit sets: the same
+  talker, encrypted;
+- from a network only the privacy bit's own, since the packets carry the IDs,
+  and servers put a talker alias or nothing of use there.
+
+From that burst on the voice waits for the LC, up to 720 ms of it. If it is
+clear, all of it goes out, late; the LC still counts as the known one with 20
+of the 128 bits wrong and at most 1 of the 4 that the privacy bit changes in
+row 1 (or 8 and 2). A talker alias on RF makes a call wait the first time
+each of its blocks is seen, not after. What an encrypted call can still get
+out this way: bursts A and B, at worst 5 bursts on RF, 0.3 s; measured below.
+
+A PI header burst whose CRC is wrong is no verdict: about 1 in 5000 headers of
+a clear call at 6 % bit errors reads as one. The hotspot waits until the
+call's LC says what it is. (A radio that marks its calls by a PI header alone,
+that burst damaged, looks clear, as with the burst lost.)
+
+A call whose first clear frame comes late, or that stops being clear for a
+while, is relayed and converted from its next clear frame on. After 1.5 s
+without one the network gets the call's end, the transcoder's memory and the
+channel are free, and what follows goes out as another call.
 
 **The radio's own speaker** (just listening to DMR, or hearing the handheld's
 call) plays every call as it did before, a weak one and one joined late too,
@@ -317,13 +348,24 @@ figure in a cell is for the same call joined 250 ms late, without its header:
 | signal | clear, before | clear, speaker | clear, to the hotspot | encrypted, speaker | encrypted, to the hotspot |
 |---|---|---|---|---|---|
 | no noise | 1458 / 1440 | 1458 / 1440 | 1458 / 1440 | 0 / 12 | 0 / 0 |
-| bit error rate 3.4 % | 1458 / 1440 | 1458 / 1440 | 1458 / 1389 | 0 / 66 | 0 / 0 |
-| 1 dB weaker | 1455 / 1437 | 1455 / 1437 | 1440 / 543 | 0 / 156 | 0 / 0 |
-| 2 dB weaker | 1338 / 1320 | 1338 / 1320 | 1170 / 0 | 1278 / 1260 | 0 / 0 |
+| bit error rate 3.4 % | 1458 / 1440 | 1458 / 1440 | 1458 / 1392 | 0 / 66 | 0 / 0 |
+| 1 dB weaker | 1455 / 1437 | 1455 / 1437 | 1443 / 546 | 0 / 156 | 0 / 0 |
+| 2 dB weaker | 1338 / 1320 | 1338 / 1320 | 1182 / 0 | 1278 / 1260 | 0 / 0 |
 | 3 dB weaker | 1164 / 1164 | 1164 / 1164 | 0 / 0 | 1161 / 1161 | 0 / 0 |
+
+An encrypted call received straight after a clear one, no frame between, the
+header lost, 4000 pairs of callers and places: 1.6 frames of it on average to
+the hotspot, 15 at most (8.8 and 24 without the watching). After two
+unreadable frames or more: none.
 
 A call so weak that its header was lost and no LC is read is heard in pieces
 on the speaker and does not go to the network.
+
+**Calls back to back from a network.** A call that was joined late plays up
+to 360 ms behind. If another call begins at once after its end, the last of
+its frames still in the jitter buffer are dropped (6 of 51 in the test, 120
+ms). They stay lost on purpose: the buffer holds one call's frames, and the
+next call's must not mix with them or go out under its name.
 
 **Found out during a call**: what is in the jitter buffer and on its way to
 RF is thrown away and the key-down is ended the way every hotspot call's is
