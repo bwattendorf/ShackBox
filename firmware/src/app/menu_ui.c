@@ -936,7 +936,7 @@ enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_L
        F_VOX_GAIN, F_VOX_ANTI, F_VOX_DELAY,     /* VOX's (vox.h, #118); VOX itself: the VOX key */
        F_TX_AUTO, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_FT8_LOGASK, F_SCOPE_ID,
        F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_PSKREP, F_HEARD,
-       F_NEEDED, F_NEEDED_SND,          /* "is this station needed?" flags and alert (needed.h) */
+       F_NEEDED, F_NEEDED_SND, F_NEEDED_AWARDS,   /* "is this station needed?" flags, alert, which awards (needed.h) */
 #ifdef SBX_RX800
        F_RX800,                         /* 851..868 MHz receive-only build option (RX800=1, rx800.h) */
 #endif
@@ -971,10 +971,15 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC \
-                    || (p) == P_DVM || (p) == P_MYST || (p) == P_KEYSET)
+                    || (p) == P_DVM || (p) == P_MYST || (p) == P_KEYSET || (p) == P_AWARDSEL)
 /* the lists whose rows' values the MAIN dial changes (a second touch: on,
  * again: off; TIME SET's UTC Offset alone, its own way: list_open) */
 #define IS_EDIT(p) ((p) == P_TIME || (p) == P_KEYSET)
+
+/* The "Awards I flag" page's editing mask (SET > Function > Awards to Flag,
+ * P_AWARDSEL): which awards the needed marks count. Loaded when the page
+ * opens; saved to BOOK\AWARDS.TXT by the remote task when it closes. */
+static uint32_t aw_mask;
 
 #define ROWS 4
 
@@ -1106,6 +1111,9 @@ static void go_back(void)
 {
     enum page to = menu_nav_back_via(pg.at, pg.at == pg.via ? pg.via_from : P_NONE);
     int row = pg.at == P_DVMODE ? pg.dv_mode : pg.at == P_DPMR && to == P_DVM ? DVMODE_N : menu_nav_back_row(pg.at);
+
+    if (pg.at == P_AWARDSEL)            /* leaving the awards list: the remote task saves AWARDS.TXT */
+        needed_card_set_awards(aw_mask);
 
     if (pg.wiz_to != P_NONE && pg.at == pg.wiz_to) {
         pg.wiz_to = P_NONE;             /* My Station or WLAN Set from the setup wizard: back to it */
@@ -2019,6 +2027,22 @@ static void fpga_allow(void)
     menu_ui_note(tr(STR_MENU_TX_ON_TEST_FPGA_2));
 }
 
+/* the UI's language now (0 English, 1 Japanese): the needed engine's award
+ * names come in one or the other, so the page asks for the right one */
+static int menu_is_ja(void)
+{
+    return (unsigned char)tr(STR_MENU_NEEDED_MARKS)[0] >= 0xE3;
+}
+
+/* P_AWARDSEL row @i (award i): its name, ON/OFF in the editing mask into @t */
+static int awardsel_row(int i, const char **name, char *t, int size)
+{
+    const char *nm = needed_award_name((uint32_t)i, menu_is_ja());
+    *name = nm ? nm : "?";
+    lv_snprintf(t, size, "%s", (aw_mask & (1u << i)) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+    return 0;
+}
+
 /* FUNCTION's row @i: its name, its value into @t; 1 when it is greyed */
 static int func_row(int i, const char **name, char *t, int size)
 {
@@ -2163,6 +2187,16 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_NEEDED_SOUND);
         lv_snprintf(t, size, "%s", s.needed_sound == NEEDED_SAVED_ON ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
+    case F_NEEDED_AWARDS: {             /* which awards the marks count: opens the list */
+        uint32_t m = needed_card_awards();
+        int on = 0;
+        for (int a = 0; a < SBX_NA_COUNT; a++)
+            if (m & (1u << a))
+                on++;
+        *name = tr(STR_MENU_NEEDED_AWARDS_ROW);
+        lv_snprintf(t, size, "%d/%d", on, SBX_NA_COUNT);
+        return 0;
+    }
     case F_FPGA:                        /* which FPGA at the next start (fpga_choice.h) */
         *name = tr(STR_MENU_FPGA);
         lv_snprintf(t, size, "%s", fpga_choice_name(fpga_choice_decode(s.fpga_choice)));
@@ -2445,6 +2479,11 @@ static void func_open(int i)
         s.needed_sound = s.needed_sound == NEEDED_SAVED_ON ? 0 : NEEDED_SAVED_ON;
         settings_set(&s);
         LOGI("Needed sound %s (SET > Function)", s.needed_sound == NEEDED_SAVED_ON ? "ON" : "OFF");
+        break;
+    case F_NEEDED_AWARDS:               /* open the "Awards I flag" checklist */
+        aw_mask = needed_card_awards();
+        pg.sel = pg.top = 0;
+        want(P_AWARDSEL);
         break;
     case F_FPGA: {                      /* the setting only: used at the next start (main.c) */
         int to = fpga_choice_toggle(&s.fpga_choice);
@@ -2746,6 +2785,11 @@ static void list_open(int i)
 {
     char t[48];
 
+    if (pg.at == P_AWARDSEL) {          /* a tap flips an award on or off in the editing mask */
+        if (i >= 0 && i < SBX_NA_COUNT)
+            aw_mask ^= (1u << i);
+        return;
+    }
     if (pg.at == P_KEYSET) {            /* KEYER SET (upstream's): the MAIN dial changes the value, or stops */
         pg.edit = !pg.edit;
         return;
@@ -2845,13 +2889,17 @@ static void build_list(enum page p)
     int x = p == P_QUICK ? 52 : 0, w = LV_HOR_RES - x - 66, rh = (LV_VER_RES - TOP - BAR_H) / ROWS;
     lv_obj_t *k;
 
+    if (p == P_AWARDSEL)                /* the awards the marks count, as they stand now */
+        aw_mask = needed_card_awards();
     pg.list_x = x;
     pg.root = frame(x, p == P_QUICK ? tr(STR_MENU_QUICK_MENU) : p == P_TIME ? tr(STR_MENU_TIME_SET)
                        : p == P_FUNC ? tr(STR_MENU_FUNCTION)
                        : p == P_DVM ? tr(STR_MENU_DV_MODES) : p == P_MYST ? tr(STR_MENU_DV_MY_STATION)
+                       : p == P_AWARDSEL ? tr(STR_MENU_NEEDED_AWARDS)
                        : p == P_KEYSET ? tr(STR_MENU_KEYER_SET) : tr(STR_MENU_SET));
     pg.n = p == P_QUICK ? (pg.dv ? Q_N : quick_ssb() ? SSBRX_ROWS : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
            : p == P_DVM ? DVMODE_N + 1 : p == P_MYST ? MY_N
+           : p == P_AWARDSEL ? SBX_NA_COUNT
            : p == P_KEYSET ? K_N : MENU_SET_N;
     for (int r = 0; r < ROWS; r++) {
         lv_obj_t *b;
@@ -2954,6 +3002,9 @@ static void list_update(void)
                 value = t;
             } else if (pg.at == P_FUNC) {
                 grey = func_row(i, &name, t, sizeof t);
+                value = t;
+            } else if (pg.at == P_AWARDSEL) {
+                grey = awardsel_row(i, &name, t, sizeof t);
                 value = t;
             } else if (pg.at == P_KEYSET) {
                 name = tr_id(key_names[i]);

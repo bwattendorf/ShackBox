@@ -24,6 +24,15 @@ void needed_card_poll(void);
  * contact was logged and the store should be re-checked). */
 void needed_card_recheck(void);
 
+/* The "Awards I flag" page picked a new set of awards (@mask, a bit per
+ * SBX_NA_*). The remote task writes BOOK\AWARDS.TXT, tells the engine, and
+ * rechecks -- off the GUI task, so a card write never blocks the screen. */
+void needed_card_set_awards(uint32_t mask);
+
+/* The awards currently flagged (the engine's mask, or BOOK\AWARDS.TXT, or
+ * all when neither is set): what the page shows when it opens. */
+uint32_t needed_card_awards(void);
+
 /* Pure core, shared with the host test: fold the winning, non-deleted
  * records of the ADIF journal @log[0..len) into the store, marking it good
  * through @log_id. @slots[0..nslots) is a caller-lent id table (struct

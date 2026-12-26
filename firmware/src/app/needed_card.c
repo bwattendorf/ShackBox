@@ -31,8 +31,17 @@ extern void vPortFree(void *p);
 #endif
 
 static int g_recheck = 1; /* check once at start */
+static uint32_t g_awards_pending;
+static int g_awards_dirty;
 
 void needed_card_recheck(void) { g_recheck = 1; }
+
+void needed_card_set_awards(uint32_t mask)
+{
+    g_awards_pending = mask;
+    g_awards_dirty = 1;
+    g_recheck = 1;
+}
 
 /* --- the pure fold (host-tested) --- */
 
@@ -141,9 +150,9 @@ static int rebuild(uint32_t log_id)
     return needed_is_indexed();
 }
 
-/* the on-mask from BOOK\AWARDS.TXT (the "Awards I am working on" page); all
- * awards when the file is missing or empty, so the marks work before the
- * page is ever opened */
+/* the on-mask from BOOK\AWARDS.TXT (the "Awards I flag" page); all awards
+ * when the file is missing or empty, so the marks work before the page is
+ * ever opened */
 static uint32_t awards_mask(void)
 {
     uint32_t dir, cl, size, mask = 0xFFFFFFFFu;
@@ -159,6 +168,27 @@ static uint32_t awards_mask(void)
     return mask ? mask : 0xFFFFFFFFu;
 }
 
+uint32_t needed_card_awards(void)
+{
+    if (needed_is_on())
+        return needed_awards_mask();
+    return awards_mask();
+}
+
+/* write BOOK\AWARDS.TXT for @mask (one award name a line, readable) */
+static void write_awards(uint32_t mask)
+{
+    uint32_t dir;
+    char buf[1024];
+    int n = needed_awards_save(mask, buf, sizeof buf);
+    if (n <= 0)
+        return;
+    if (sdp_write_dir(SDP_BOOK, 0, 0, &dir) == 0)
+        fat_write(dir, BOOK_AWARDS_FILE, (const uint8_t *)buf, (uint32_t)n, 0, 0);
+    else
+        LOGW("needed: BOOK folder not writable; awards not saved");
+}
+
 void needed_card_poll(void)
 {
     struct settings st;
@@ -167,6 +197,12 @@ void needed_card_poll(void)
 
     if (!g_recheck)
         return;
+    if (g_awards_dirty) {               /* the page picked a new set of awards */
+        write_awards(g_awards_pending);
+        if (needed_is_on())
+            needed_set_awards(g_awards_pending);
+        g_awards_dirty = 0;
+    }
     settings_get(&st);
     want = st.needed_marks == NEEDED_SAVED_ON;
     if (want && !needed_is_on()) {              /* turn the engine on: lend the heap */
@@ -205,6 +241,8 @@ void needed_card_poll(void)
 
 void needed_card_poll(void) {}
 void needed_card_recheck(void) {}
+void needed_card_set_awards(uint32_t mask) { (void)mask; }
+uint32_t needed_card_awards(void) { return 0; }
 int needed_card_fold(const uint8_t *log, uint32_t len, uint32_t log_id,
                      void *slots, uint32_t nslots)
 {

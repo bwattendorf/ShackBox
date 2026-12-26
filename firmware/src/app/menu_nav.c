@@ -165,6 +165,7 @@ enum page menu_nav_back(enum page p)
     case P_GPS: case P_CS: case P_DVMEM: case P_REPLY: case P_DTMF: case P_PIC: case P_HOTSPOT:
         return P_MENU2;
     case P_REF:
+    case P_AWARDSEL:                    /* Awards to Flag: opened from FUNCTION */
         return P_FUNC;
     case P_DVMODE:
         return P_DVM;
@@ -274,6 +275,7 @@ const char *menu_nav_name(enum page p)
         [P_ALE] = "ALE",
         [P_DSC] = "DSC",
         [P_NETVOICE] = "NET VOICE",
+        [P_AWARDSEL] = "AWARDS FLAG",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

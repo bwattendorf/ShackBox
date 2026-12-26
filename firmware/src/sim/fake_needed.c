@@ -113,9 +113,21 @@ int needed_sound(int on, uint32_t f, const char *c, int tx, uint32_t t)
 
 uint32_t needed_awards_load(const uint8_t *t, uint32_t n) { (void)t; (void)n; return g_mask; }
 int needed_awards_save(uint32_t m, char *o, uint32_t cap) { (void)m; if (cap) o[0] = 0; return -1; }
-const char *needed_award_key(uint32_t a) { (void)a; return 0; }
-const char *needed_award_name(uint32_t a, int l) { (void)a; (void)l; return 0; }
-int needed_award_checked(uint32_t a) { (void)a; return -1; }
+
+/* names so the "Awards I flag" page draws real rows in the pictures (the
+ * radio links the real engine, which also gives the Japanese names) */
+static const char *const aw_names[] = {
+    "DXCC Mixed", "DXCC CW", "DXCC Phone", "DXCC Digital", "DXCC Satellite",
+    "DXCC Challenge", "DXCC 5-Band", "WAS Mixed", "WAS CW", "WAS Phone",
+    "WAS Digital", "WAS RTTY", "WAS Satellite", "WAS Triple Play", "WAS America 250",
+    "WAS 5-Band", "VUCC", "Fred Fish Memorial", "WAC Phone", "WAC CW",
+    "WAC Digital", "WAC Image", "WAC Satellite", "WAZ", "WPX",
+    "IOTA", "USA-CA", "POTA Hunter", "POTA Activator", "SOTA Chaser",
+    "SOTA Activator", "WWFF"
+};
+const char *needed_award_key(uint32_t a) { return a < 32u ? aw_names[a] : 0; }
+const char *needed_award_name(uint32_t a, int l) { (void)l; return a < 32u ? aw_names[a] : 0; }
+int needed_award_checked(uint32_t a) { return a < 32u ? 1 : -1; }
 
 int needed_store_load(const uint8_t *b, uint32_t n, uint32_t id) { (void)b; (void)n; (void)id; return 1; }
 int needed_store_save(uint8_t *o, uint32_t cap) { (void)o; (void)cap; return -1; }
