@@ -490,6 +490,25 @@ static void list_draw(void)
     }
 }
 
+/* 1: another page was opened over the list (the MENU key, FUNCTION's pages):
+ * the list goes, or it would take EXIT and the dial from under it */
+static int covered(void)
+{
+    lv_obj_t *top = lv_layer_top();
+    int n = (int)lv_obj_get_child_count(top);
+
+    if (ui_popup_is_open())             /* the station page: back to the list after it */
+        return 0;
+    for (int i = lv_obj_get_index(pg.root) + 1; i < n; i++) {
+        lv_obj_t *o = lv_obj_get_child(top, i);
+
+        if (!lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN) && lv_obj_get_width(o) >= LV_HOR_RES / 2 &&
+            lv_obj_get_height(o) >= LV_VER_RES / 2)
+            return 1;
+    }
+    return 0;
+}
+
 void call_alert_open(void)
 {
     pg.open = 1;
@@ -544,7 +563,7 @@ void call_alert_update(uint32_t hz)
             list_build();
         }
     }
-    if (pg.root && (pg.close || sending())) {
+    if (pg.root && (pg.close || sending() || covered())) {
         ca_seen(&st, -1);               /* looked at */
         list_close();
     }

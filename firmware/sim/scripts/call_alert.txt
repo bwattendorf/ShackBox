@@ -71,6 +71,22 @@ wait 500
 ui key EXIT
 wait 500
 call
+echo == a page over the list
+ui main
+wait 300
+ui key QUICK
+wait 300
+ui touch 250 180
+wait 300
+ui touch 250 180
+wait 500
+ui key MENU
+wait 500
+ui key EXIT
+wait 500
+shot call_menu.png
+ui open SET
+wait 500
 echo == while sending
 sending on
 wait 300

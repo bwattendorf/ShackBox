@@ -118,6 +118,8 @@ def main():
     for png, on in (("call_note", 1), ("call_note_page", 1), ("call_mark", 0), ("call_sending", 0), ("call_after", 1)):
         f = out / (png + ".png")
         ok(f.exists() and bool(note_on(f)) == bool(on), f"{png}.png: the note is {'' if on else 'not '}there")
+    ok(pixel(out / "call_menu.png", 10, 35)[2] > 150,
+       "MENU pressed on the list, then EXIT once: the main screen (its blue mode key)")
     print(f"test_sim_call_alert: {checks} checks, {failed} failed")
     return failed != 0
 
