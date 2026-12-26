@@ -51,6 +51,17 @@ typedef struct {
     uint8_t  not_after_d;
     uint8_t  serial[32];
     uint32_t serial_len;
+    /* the issuer common name (not NUL-ended; issuer_len bytes), so the caller
+     * can tell the ARRL's CA from a test one (cert_issuer_is_arrl). A QSO
+     * date with y == 0 is "open" (no start or no end). */
+    uint8_t  issuer[64];
+    uint32_t issuer_len;
+    uint16_t qso_from_y;
+    uint8_t  qso_from_m;
+    uint8_t  qso_from_d;
+    uint16_t qso_to_y;
+    uint8_t  qso_to_m;
+    uint8_t  qso_to_d;
 } sbx_tq8_cert_info;
 
 /* Open a .p12 with `pass` and fill `out`. 0 on success, or a negative
@@ -69,6 +80,19 @@ int sbx_tq8_seal(const uint8_t *plain, int plain_len,
                  uint32_t rounds,
                  const uint8_t *salt, const uint8_t *iv,
                  uint8_t *out, int out_cap);
+
+/* Open a .p12 with its TQSL password `file_pass` and seal the private key
+ * under the radio-typed `seal_pass` into `out`, in one call so the plaintext
+ * key never crosses to C (B5.4 step 6, B5.7). Returns the sealed length or a
+ * negative error code. `salt` and `iv` are 16 fresh random bytes. The signer
+ * (cloud/b4-log-upload) opens the result with sbx_tq8_open_seal and reads the
+ * PKCS#8 key DER back out. */
+int sbx_tq8_p12_seal(const uint8_t *p12, int p12_len,
+                     const uint8_t *file_pass, int file_pass_len,
+                     const uint8_t *seal_pass, int seal_pass_len,
+                     uint32_t rounds,
+                     const uint8_t *salt, const uint8_t *iv,
+                     uint8_t *out, int out_cap);
 
 /* Open a sealed file under `pass` into `out`; returns the key length or a
  * negative error code (a wrong passphrase or damage is one code). */

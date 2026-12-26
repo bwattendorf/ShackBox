@@ -83,6 +83,17 @@ pub struct SbxTq8CertInfo {
     pub not_after_d: u8,
     pub serial: [u8; 32],
     pub serial_len: u32,
+    // the issuer common name, so C can say whether it is the ARRL's CA
+    // (cert_issuer_is_arrl); a `y` of 0 in a QSO date means "open" (no end
+    // or no start: the ARRL QSO-date extensions)
+    pub issuer: [u8; 64],
+    pub issuer_len: u32,
+    pub qso_from_y: u16,
+    pub qso_from_m: u8,
+    pub qso_from_d: u8,
+    pub qso_to_y: u16,
+    pub qso_to_m: u8,
+    pub qso_to_d: u8,
 }
 
 /// Open a `.p12` with `pass` and fill `out` with the certificate's public
@@ -128,7 +139,22 @@ pub unsafe extern "C" fn sbx_tq8_p12_info(
         not_after_d: info.not_after.d,
         serial: [0; 32],
         serial_len: 0,
+        issuer: [0; 64],
+        issuer_len: 0,
+        qso_from_y: info.qso_not_before.map(|d| d.y).unwrap_or(0),
+        qso_from_m: info.qso_not_before.map(|d| d.m).unwrap_or(0),
+        qso_from_d: info.qso_not_before.map(|d| d.d).unwrap_or(0),
+        qso_to_y: info.qso_not_after.map(|d| d.y).unwrap_or(0),
+        qso_to_m: info.qso_not_after.map(|d| d.m).unwrap_or(0),
+        qso_to_d: info.qso_not_after.map(|d| d.d).unwrap_or(0),
     };
+    {
+        let n = info.issuer_cn.len().min(63); // leave room for a NUL in C
+        if let (Some(dst), Some(src)) = (o.issuer.get_mut(..n), info.issuer_cn.get(..n)) {
+            dst.copy_from_slice(src);
+        }
+        o.issuer_len = n as u32;
+    }
     if let Some(call) = info.call {
         let n = call.len().min(16);
         if let (Some(dst), Some(src)) = (o.call.get_mut(..n), call.get(..n)) {
@@ -190,6 +216,81 @@ pub unsafe extern "C" fn sbx_tq8_seal(
         Ok(n) => n as c_int,
         Err(e) => e.code(),
     }
+}
+
+/// Open a `.p12` with its TQSL password `file_pass` and seal the private
+/// key under the radio-typed `seal_pass` into `out`, in one call so the
+/// plaintext key never crosses to C (B5.4 step 6, B5.7). Returns the sealed
+/// length, or a negative `tq8::Error` code. `salt` and `iv` are 16 fresh
+/// random bytes. The sealed plaintext is the key's PKCS#8 DER; the signer
+/// (cloud/b4-log-upload) opens the seal with `sbx_tq8_open_seal` and parses
+/// it back with the `.p12` key reader.
+///
+/// # Safety
+/// `p12`, `file_pass`, `seal_pass`, `salt`, `iv` and `out` point to their
+/// stated lengths.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_tq8_p12_seal(
+    p12: *const u8,
+    p12_len: c_int,
+    file_pass: *const u8,
+    file_pass_len: c_int,
+    seal_pass: *const u8,
+    seal_pass_len: c_int,
+    rounds: u32,
+    salt: *const u8,
+    iv: *const u8,
+    out: *mut u8,
+    out_cap: c_int,
+) -> c_int {
+    let (Some(p), Some(fpw), Some(spw)) = (
+        slice(p12, p12_len),
+        slice(file_pass, file_pass_len),
+        slice(seal_pass, seal_pass_len),
+    ) else {
+        return -1;
+    };
+    let (Some(salt), Some(iv)) = (read16(salt), read16(iv)) else {
+        return -1;
+    };
+    if out.is_null() || out_cap < 0 {
+        return -1;
+    }
+    // SAFETY: `out` has `out_cap` writable bytes.
+    let obuf = unsafe { core::slice::from_raw_parts_mut(out, out_cap as usize) };
+
+    let mut scratch = Box::new(tq8::p12::Scratch::new());
+    // keep the plaintext key only on the stack, wiped below
+    let mut keybuf = [0u8; 4096];
+    let klen = {
+        let opened = match tq8::p12::open(p, fpw, &mut scratch) {
+            Ok(o) => o,
+            Err(e) => {
+                scratch.wipe();
+                return e.code();
+            }
+        };
+        let n = opened.key_der.len();
+        match keybuf.get_mut(..n) {
+            Some(dst) => dst.copy_from_slice(opened.key_der),
+            None => {
+                scratch.wipe();
+                return tq8::Error::BadInput.code();
+            }
+        }
+        n
+    };
+    scratch.wipe(); // the key_der copy in the scratch is now zeroed
+    let (secret, _) = Secret::<128>::from_bytes(spw);
+    let r = match keybuf.get(..klen) {
+        Some(k) => match tq8::seal::seal(k, &secret, rounds, &salt, &iv, obuf) {
+            Ok(n) => n as c_int,
+            Err(e) => e.code(),
+        },
+        None => tq8::Error::BadInput.code(),
+    };
+    keybuf.fill(0); // wipe the plaintext key from the stack
+    r
 }
 
 /// Open a sealed file under `pass` into `out`. Returns the key length, or a
