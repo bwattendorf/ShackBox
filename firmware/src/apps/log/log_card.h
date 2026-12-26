@@ -62,6 +62,7 @@ uint32_t log_export_count(void);
  * import) is skipped, a record with no call is skipped and counted. The same
  * file imported twice adds nothing. Watch log_edit_status(); the counts are: */
 int log_import_begin(void);
+int log_import_awards_begin(void);      /* "awards only": AWDLOG.ADI, not the browsable log */
 uint32_t log_import_count(void);        /* contacts added */
 uint32_t log_import_skipped(void);      /* duplicates skipped */
 uint32_t log_import_bad(void);          /* records with no call */

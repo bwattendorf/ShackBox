@@ -55,17 +55,19 @@ static volatile uint32_t g_awards = ALL_AWARDS;     /* as picked, or as AWARDS.T
 static volatile uint32_t g_awards_seq;  /* a pick: counts */
 
 /* ---- the remote task's ---- */
-/* a rebuild: LOG.STA, then the log twice; the news: the log's, then LOG.STA's */
-enum job { J_NONE, J_STA, J_IDS, J_FOLD, J_TAIL, J_STATAIL };
+/* a rebuild: LOG.STA, then the log twice, then the awards-only log; the news:
+ * the log's, then LOG.STA's */
+enum job { J_NONE, J_STA, J_IDS, J_FOLD, J_AFOLD, J_TAIL, J_STATAIL };
 
 /* after the store's own bytes in NEEDED.BIN */
 struct nb_tail {
     uint32_t magic;                     /* NB_MAGIC */
     uint32_t sta, sta_sum;              /* how far into LOG.STA it goes, and log_sum() there */
     uint32_t dxcc;                      /* dxcc_tab_id: the entities it was built with */
+    uint32_t awd;                       /* AWDLOG.ADI size folded in (awards-only imports) */
     uint32_t crc;                       /* of what is before it */
 };
-#define NB_MAGIC 0x3154424Eu            /* "NBT1" */
+#define NB_MAGIC 0x3254424Eu            /* "NBT2" (bumped: the awards-only log folds in) */
 
 static struct {
     uint32_t dir;                       /* ic705_dir as last seen */
@@ -82,6 +84,7 @@ static struct {
     uint32_t nslots;
     int good;                           /* the store answers for the log up to @covered */
     uint32_t covered;                   /* the end of the last whole record folded in */
+    uint32_t awd_covered;               /* AWDLOG.ADI size folded into the store */
     uint32_t sta_size, sta_at;          /* LOG.STA's size, and the start of its first line not read */
     uint8_t *conf;                      /* a rebuild's: CONF_* a contact number, from LOG.STA; 0 none yet */
     uint32_t conf_n;                    /* the numbers it has room for */
@@ -189,6 +192,14 @@ static int open_log(void)
     return open_file(BOOK_LOG_FILE, &c.size);
 }
 
+/* the size of the awards-only log (AWDLOG.ADI), 0 if there is none */
+static uint32_t awd_size(void)
+{
+    uint32_t dir, cl, size;
+
+    return sdp_find(SDP_BOOK, BOOK_AWDLOG_FILE, &dir, &cl, &size) ? 0 : size;
+}
+
 /* NEEDED.BIN into the store: 1 if it was built from this log (c.covered is
  * how far), 0 if there is none, or it is not this log's */
 static int load_store(void)
@@ -215,11 +226,14 @@ static int load_store(void)
     if ((ok = open_file(BOOK_STA_FILE, &c.sta_size)) && ok != E_NOFILE)
         return 0;
     ok = !log_sum(t.sta, &want) && want == t.sta_sum;
+    if (ok && awd_size() != t.awd)      /* the awards-only log changed: rebuild */
+        ok = 0;
     open_log();
     if (!ok)
         return 0;
     c.covered = end;
     c.sta_at = t.sta;
+    c.awd_covered = t.awd;
     return 1;
 }
 
@@ -252,7 +266,7 @@ static int put_file(const char *name, const uint8_t *b, uint32_t n)
 static void save_store(void)
 {
     uint32_t size, sum, cap = needed_store_max_bytes();
-    struct nb_tail t = { NB_MAGIC, c.sta_at, 0, dxcc_tab_id, 0 };
+    struct nb_tail t = { NB_MAGIC, c.sta_at, 0, dxcc_tab_id, c.awd_covered, 0 };
     uint8_t *b;
     int n, r;
 
@@ -487,6 +501,14 @@ static void fold(const uint8_t *rec, uint32_t n, void *user)
     needed_index_add_qsl((const char *)rec, (int)n, (m & CONF_LOTW ? SBX_QSL_LOTW : 0) | (m & CONF_EQSL ? SBX_QSL_EQSL : 0));
 }
 
+/* an awards-only record (AWDLOG.ADI): no LOG.STA confirmations apply, so its
+ * own LOTW_QSL_RCVD etc. (read by needed_index_add_qsl) are all that count */
+static void afold(const uint8_t *rec, uint32_t n, void *user)
+{
+    (void)user;
+    needed_index_add_qsl((const char *)rec, (int)n, 0);
+}
+
 /* only a rebuild forgets a contact, or finds the one a confirmation is of */
 static void want_redo(void)
 {
@@ -534,7 +556,8 @@ static void step_sta(void)
 
 static void step(void)
 {
-    static const enum qso_rpass what[] = { [J_IDS] = QSO_R_REVISED, [J_FOLD] = QSO_R_EMIT, [J_TAIL] = QSO_R_ALL };
+    static const enum qso_rpass what[] = { [J_IDS] = QSO_R_REVISED, [J_FOLD] = QSO_R_EMIT,
+                                           [J_AFOLD] = QSO_R_ALL, [J_TAIL] = QSO_R_ALL };
     uint32_t full;
     int r;
 
@@ -543,10 +566,10 @@ static void step(void)
         return;
     }
     r = qso_rslv_step(&c.rs, 0, rd_log, c.size, c.win, WIN, c.slots, c.nslots, what[c.job],
-                          c.job == J_TAIL ? tail_rec : fold, 0);
+                          c.job == J_TAIL ? tail_rec : c.job == J_AFOLD ? afold : fold, 0);
 
     if (r < 0) {
-        give_up(BOOK_LOG_FILE, "the card could not be read");
+        give_up(c.job == J_AFOLD ? BOOK_AWDLOG_FILE : BOOK_LOG_FILE, "the card could not be read");
         return;
     }
     if (r)
@@ -567,8 +590,12 @@ static void step(void)
         return;
     }
     if (c.rs.flag & QSO_R_BIG)
-        LOGW("%s: a record of more than %u bytes left out", BOOK_LOG_FILE, WIN - 516u);
-    c.covered = qso_rslv_end(&c.rs);
+        LOGW("%s: a record of more than %u bytes left out",
+             c.job == J_AFOLD ? BOOK_AWDLOG_FILE : BOOK_LOG_FILE, WIN - 516u);
+    if (c.job == J_AFOLD)
+        c.awd_covered = awd_size();    /* the awards-only log is folded in */
+    else
+        c.covered = qso_rslv_end(&c.rs);
     if (c.job == J_TAIL) {              /* then what LOG.STA has more */
         if ((r = open_file(BOOK_STA_FILE, &c.sta_size)) && r != E_NOFILE)
             give_up(BOOK_STA_FILE, error_name(r));
@@ -577,7 +604,18 @@ static void step(void)
         c.job = c.job ? J_STATAIL : J_NONE;
         return;
     }
-    if (c.job == J_FOLD) {
+    if (c.job == J_FOLD) {             /* the log is folded: now the awards-only log */
+        uint32_t asz = awd_size();
+
+        if (asz && open_file(BOOK_AWDLOG_FILE, &asz) == 0 && asz) {
+            c.size = asz;
+            if ((r = start_pass(J_AFOLD, 0)))
+                give_up(BOOK_AWDLOG_FILE, error_name(r));
+            return;
+        }
+        c.awd_covered = 0;             /* none to fold */
+    }
+    if (c.job == J_FOLD || c.job == J_AFOLD) {
         now_good();
         if ((full = needed_store_full()))
             LOGW("a list is full (%lu): nothing on it is marked new any more", (unsigned long)full);

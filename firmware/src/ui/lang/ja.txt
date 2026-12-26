@@ -3326,6 +3326,8 @@ LOGBK_TIDYING=整理中...
 LOGBK_BACKED_UP=バックアップ完了
 LOGBK_TIDIED=整理完了、交信数:
 LOGBK_JOB_FAIL=失敗
+LOGBK_WHOLE=ログ全体
+LOGBK_AWARDS_ONLY=アワードのみ
 
 # MESSAGES app (apps/messages): tile, UI and field labels
 NAV_DIGI_MESSAGES=メッセージ

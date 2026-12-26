@@ -25,7 +25,7 @@
 #define EF_PAGE LOG_VIS                 /* edit fields shown at once (reuse the rows) */
 
 enum { VIEW_LIST, VIEW_SEARCH, VIEW_DETAIL, VIEW_EDIT, VIEW_DELASK, VIEW_EXPORT,
-       VIEW_TOOLS, VIEW_IMPORT };
+       VIEW_TOOLS, VIEW_IMPSEL, VIEW_IMPORT };
 
 static const char *FMTNAME[] = { "Full ADIF", "POTA", "WWFF", "SOTA", "TQSL" };
 #define NFMT ((int)(sizeof FMTNAME / sizeof FMTNAME[0]))
@@ -109,6 +109,12 @@ static void refresh_keys(void)
         keys_shown(3);
         set_key(0, tr_id(STR_LOGBK_FORMAT));
         set_key(1, tr_id(STR_LOGBK_EXPORT));
+        set_key(2, tr_id(STR_LOGBK_BACK));
+        break;
+    case VIEW_IMPSEL:
+        keys_shown(3);
+        set_key(0, tr_id(STR_LOGBK_WHOLE));
+        set_key(1, tr_id(STR_LOGBK_AWARDS_ONLY));
         set_key(2, tr_id(STR_LOGBK_BACK));
         break;
     case VIEW_IMPORT:
@@ -271,6 +277,8 @@ static void show_view(void)
     }
     if (u.view == VIEW_TOOLS)
         lv_label_set_text(u.foot, tr_id(STR_LOGBK_TOOLS));
+    if (u.view == VIEW_IMPSEL)
+        lv_label_set_text(u.foot, tr_id(STR_LOGBK_IMPORT));
     if (u.view == VIEW_EDIT) {
         fill_edit_fields();
         lv_label_set_text(u.foot, tr_id(STR_LOGBK_LOOK));
@@ -373,12 +381,8 @@ static void on_key(lv_event_t *e)
         break;
     case VIEW_TOOLS:
         if (k == 0) { u.view = VIEW_EXPORT; show_view(); }        /* EXPORT */
-        else if (k == 1) {                                        /* IMPORT */
-            u.job = JOB_IMPORT;
-            if (log_import_begin() == 0)
-                u.view = VIEW_IMPORT;
-            show_view();
-        } else if (k == 2) {                                      /* BACKUP */
+        else if (k == 1) { u.view = VIEW_IMPSEL; show_view(); }   /* IMPORT: pick which */
+        else if (k == 2) {                                        /* BACKUP */
             u.job = JOB_BACKUP;
             if (log_backup_begin() == 0)
                 u.view = VIEW_IMPORT;
@@ -389,6 +393,18 @@ static void on_key(lv_event_t *e)
                 u.view = VIEW_IMPORT;
             show_view();
         } else if (k == 4) { u.view = VIEW_LIST; show_view(); }   /* BACK */
+        break;
+    case VIEW_IMPSEL:
+        u.job = JOB_IMPORT;
+        if (k == 0) {                                             /* WHOLE LOG */
+            if (log_import_begin() == 0)
+                u.view = VIEW_IMPORT;
+            show_view();
+        } else if (k == 1) {                                      /* AWARDS ONLY */
+            if (log_import_awards_begin() == 0)
+                u.view = VIEW_IMPORT;
+            show_view();
+        } else if (k == 2) { u.view = VIEW_TOOLS; show_view(); }  /* BACK */
         break;
     case VIEW_IMPORT:
         if (k == 0) { u.view = VIEW_LIST; show_view(); }          /* BACK */

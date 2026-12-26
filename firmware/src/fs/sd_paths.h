@@ -198,6 +198,7 @@
 #define CONTEST_FILE    "CONTEST.TXT"   /* contest_card.c (SDP_LOGS): the contest log, appended; CONTnnnn.TXT older logs */
 #define BOOK_LOG_FILE   "LOG.ADI"       /* qso_log.c (SDP_BOOK): the one whole-radio logbook, ADIF 3.1.8, appended; the only writer */
 #define BOOK_STA_FILE   "LOG.STA"       /* qso_log.c (SDP_BOOK): upload and confirmation status lines, appended */
+#define BOOK_AWDLOG_FILE "AWDLOG.ADI"   /* the LOG app (SDP_BOOK): "awards only" imports: contacts kept out of the browsable log but folded into the award marks */
 #define BOOK_NEW_FILE   "LOG.NEW"       /* the LOG app (SDP_BOOK): a tidy's new log (winning revisions), renamed to LOG.ADI when whole */
 #define BOOK_BAK_FILE   "LOG.BAK"       /* the LOG app (SDP_BOOK): LOG.ADI as it was before a tidy or a backup; never deleted by the radio */
 #define BOOK_IDX_FILE   "LOG.IDX"       /* the LOG app (SDP_BOOK, beta.4): the 16-byte search index cache (read here by qso_log) */

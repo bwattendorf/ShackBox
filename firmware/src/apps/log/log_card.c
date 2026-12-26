@@ -79,6 +79,8 @@ static uint32_t imp_done, imp_skip, imp_bad, imp_unchk;
 static char imp_files[IMP_MAX_FILES][IMP_NAME];
 static int imp_nfiles;
 static int imp_err;
+static int imp_award;                   /* "awards only": keep out of LOG.ADI */
+static const char *imp_target;          /* the file new contacts are appended to */
 
 /* tidy / backup */
 static uint32_t tidy_kept;              /* contacts the last tidy wrote to LOG.NEW */
@@ -340,12 +342,36 @@ static void imp_file_emit(const uint8_t *rec, uint32_t n, void *user)
         imp_bad++;
         return;
     }
-    r = fat_append(imp_book_dir, BOOK_LOG_FILE, exp_out, (uint32_t)k, 0, 0);
+    r = fat_append(imp_book_dir, imp_target, exp_out, (uint32_t)k, 0, 0);
     if (r) {
         imp_err = r;
         return;
     }
     imp_done++;
+}
+
+/* fold one existing file's winning contacts into the dedup set, so a contact
+ * already in it is not imported again; if @for_maxid, note its highest id so
+ * new ones in that file continue after it. 0, E_NOFILE (nothing) or a card error. */
+static int imp_fold_existing(const char *name, int for_maxid)
+{
+    uint32_t dir, cl, size;
+    int r = sdp_find(SDP_BOOK, name, &dir, &cl, &size);
+
+    if (r == E_NOFILE || !size)
+        return 0;
+    if (r)
+        return r;
+    fat_reader_open(&book_rd, cl, size);
+    qso_rslv_scan_stream(0, book_fill, size, win, WIN_BYTES, rslv_tab, rslv_n);
+    if (for_maxid)
+        for (uint32_t i = 0; i < rslv_n; i++)
+            if (rslv_tab[i].id > imp_max_id)
+                imp_max_id = rslv_tab[i].id;
+    fat_reader_open(&book_rd, cl, size);
+    qso_rslv_feed_stream(0, book_fill, size, win, WIN_BYTES, rslv_tab, rslv_n,
+                         imp_build_emit, 0);
+    return 0;
 }
 
 /* collect the IMPORT folder's file names (the files are read after the walk) */
@@ -359,15 +385,18 @@ static void imp_collect(const char *name, uint32_t size, int is_dir, void *ctx)
     imp_nfiles++;
 }
 
-/* the whole-log import, in one step (seconds, like the export) */
+/* one import, in one step (seconds, like the export). Whole-log appends new
+ * contacts to LOG.ADI; "awards only" appends them to AWDLOG.ADI instead (kept
+ * out of the browsable log, folded into the award marks by needed_card), and
+ * dedups against both LOG.ADI and AWDLOG.ADI so nothing is double-counted. */
 static void import_step(void)
 {
     uint32_t dir, cl, size;
-    int r;
 
     imp_done = imp_skip = imp_bad = imp_unchk = 0;
     imp_err = 0;
     imp_max_id = 0;
+    imp_target = imp_award ? BOOK_AWDLOG_FILE : BOOK_LOG_FILE;
     import_mem();
     if (!rslv_n || !imp_n) {
         ed_state = LGE_FAIL;
@@ -376,22 +405,20 @@ static void import_step(void)
     }
     imp_reset(imp_tab, imp_n);
 
-    r = sdp_find(SDP_BOOK, BOOK_LOG_FILE, &dir, &cl, &size);
-    if (r && r != E_NOFILE) {
+    if (sdp_write_dir(SDP_BOOK, 0, 0, &imp_book_dir)) {   /* where appends go */
         ed_state = LGE_FAIL;
         phase = PH_IDLE;
         return;
     }
-    imp_book_dir = dir;
-    if (!r && size) {                           /* fold existing contacts into the set */
-        fat_reader_open(&book_rd, cl, size);
-        qso_rslv_scan_stream(0, book_fill, size, win, WIN_BYTES, rslv_tab, rslv_n);
-        for (uint32_t i = 0; i < rslv_n; i++)   /* new ids follow the highest seen */
-            if (rslv_tab[i].id > imp_max_id)
-                imp_max_id = rslv_tab[i].id;
-        fat_reader_open(&book_rd, cl, size);
-        qso_rslv_feed_stream(0, book_fill, size, win, WIN_BYTES, rslv_tab, rslv_n,
-                             imp_build_emit, 0);
+    /* fold existing contacts in so they are not imported again. Whole-log:
+     * LOG.ADI (and new ids follow its highest). Awards-only: LOG.ADI too (so a
+     * logged contact is not re-added), plus AWDLOG.ADI (new ids follow ITS
+     * highest, a separate id space from LOG.ADI). */
+    if (imp_fold_existing(BOOK_LOG_FILE, !imp_award) ||
+        (imp_award && imp_fold_existing(BOOK_AWDLOG_FILE, 1))) {
+        ed_state = LGE_FAIL;
+        phase = PH_IDLE;
+        return;
     }
 
     imp_nfiles = 0;
@@ -411,9 +438,13 @@ static void import_step(void)
         return;
     }
     ed_state = LGE_DONE;
-    tbl_ready = 0;                               /* re-read with the new contacts */
-    snap.state = LGB_READING;
-    phase = PH_OPEN;
+    if (!imp_award) {                           /* LOG.ADI grew: re-read the browse */
+        tbl_ready = 0;
+        snap.state = LGB_READING;
+        phase = PH_OPEN;
+    } else {
+        phase = PH_IDLE;                        /* LOG.ADI unchanged */
+    }
 }
 
 /* PH_FIND's emit: keep the winning record whose id is the one we want */
@@ -910,6 +941,19 @@ int log_import_begin(void)
 {
     if (phase != PH_IDLE || snap.state == LGB_READING || !nslots)
         return -1;
+    imp_award = 0;
+    ed_state = LGE_WRITING;
+    phase = PH_IMPORT;
+    return 0;
+}
+
+/* "awards only": import for the award marks, kept out of the browsable log
+ * (AWDLOG.ADI, folded by needed_card). 0 queued, -1 refused. */
+int log_import_awards_begin(void)
+{
+    if (phase != PH_IDLE || snap.state == LGB_READING || !nslots)
+        return -1;
+    imp_award = 1;
     ed_state = LGE_WRITING;
     phase = PH_IMPORT;
     return 0;

@@ -284,6 +284,49 @@ int main(void)
     winners_of(BOOK_LOG_FILE, after, sizeof after);
     CHECK_STR(after, "K1AAA,K2BBB,K4DDD");              /* nothing lost */
 
+    /* ---- 4) "awards only" import: new contacts go to AWDLOG.ADI, not the
+     * browsable LOG.ADI; a contact already in LOG.ADI is not re-added; the
+     * same file twice adds nothing ---- */
+    make_card();
+    put_book(BOOK_LOG_FILE, adi, adi_n);                /* the browsable log */
+    {
+        /* an import file: a new DX contact, plus K1AAA (already in the log) */
+        static uint8_t imp[2048];
+        uint32_t n = 0, dir, cl, size;
+        struct sbx_logj_entry e;
+        int k;
+
+        memset(&e, 0, sizeof e);
+        e.call = "DL1XYZ"; e.date = 20261221; e.time = 131400; e.mode = "FT8";
+        e.freq_hz = 14074000; e.tsrc = 'M';
+        k = sbx_logj_write(&e, imp, sizeof imp); CHECK(k > 0); n += (uint32_t)k;
+        e.call = "K1AAA"; e.date = 20261220; e.time = 120001;   /* already logged (id 1) */
+        k = sbx_logj_write(&e, imp + n, sizeof imp - n); CHECK(k > 0); n += (uint32_t)k;
+        CHECK_EQ(sdp_write_dir(SDP_IMPORT, 0x5B87, 0, &dir), 0);
+        CHECK_EQ(fat_done(fat_write(dir, "AW.ADI", imp, n, 0x5B87, 0)), 0);
+
+        log_leaving();
+        log_start();
+        settle();
+        CHECK_EQ(log_import_awards_begin(), 0);
+        settle();
+        CHECK_EQ(log_edit_status(), LGE_DONE);
+        CHECK_EQ(log_import_count(), 1);               /* only DL1XYZ (K1AAA already logged) */
+        CHECK(in_book(BOOK_AWDLOG_FILE));              /* it went to the awards-only log */
+        CHECK_EQ(sdp_find(SDP_BOOK, BOOK_AWDLOG_FILE, &dir, &cl, &size), 0);
+        /* LOG.ADI is unchanged (awards-only keeps nothing in the browsable log) */
+        winners_of(BOOK_LOG_FILE, after, sizeof after);
+        CHECK_STR(after, "K1AAA,K2BBB,K4DDD");
+        /* the same file again adds nothing (dedup against LOG.ADI and AWDLOG.ADI) */
+        log_leaving();
+        log_start();
+        settle();
+        CHECK_EQ(log_import_awards_begin(), 0);
+        settle();
+        CHECK_EQ(log_import_count(), 0);
+        CHECK_EQ(log_import_skipped(), 2);             /* DL1XYZ now in AWDLOG, K1AAA in LOG */
+    }
+
     return check_done("test_log_cut");
 }
 #endif
