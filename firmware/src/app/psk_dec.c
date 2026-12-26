@@ -86,13 +86,14 @@ int psk_dec_init(struct psk_dec *d, int rate, int mode, int freq_hz)
 {
     float fc, m, sum;
 
-    if ((rate != 8000 && rate != 12000 && rate != 16000) || (mode != PSK_DEC_31 && mode != PSK_DEC_63) ||
+    if ((rate != 8000 && rate != 12000 && rate != 16000) ||
+        (mode != PSK_DEC_31 && mode != PSK_DEC_63 && mode != PSK_DEC_125) ||
         freq_hz < 100 || freq_hz > rate / 2 - 100)
         return -1;
     *d = (struct psk_dec){ 0 };
     d->mode = mode;
     d->rate = (float)rate;
-    d->baud = mode == PSK_DEC_63 ? 62.5f : 31.25f;
+    d->baud = mode == PSK_DEC_125 ? 125.0f : mode == PSK_DEC_63 ? 62.5f : 31.25f;
     d->dec = (int)(d->rate / (SPS * d->baud));
     d->ntaps = 8 * d->dec + 1;
     /* Blackman-windowed sinc, cut-off at half the decimated rate */

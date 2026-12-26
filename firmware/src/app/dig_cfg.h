@@ -34,7 +34,7 @@
 struct dig_cfg {
     struct { int mark, shift_i, baud_i, rev, usos; } rtty;   /* dig_shift_hz[], dig_baud_name[] */
     struct { int pitch, autop; } cw;                         /* the decoder's pitch, Hz; AUTO */
-    struct { int hz, mode, afc, sql_i; } psk;                /* PSK_UI_31/63; the squelch step */
+    struct { int hz, mode, afc, sql_i; } psk;                /* PSK_UI_31/63/125; the squelch step */
     struct { int tone, mode, contrast, autos; } hell;        /* HELL_FELD/FSK/FSKR; HELL_CONTRASTS */
     struct { uint32_t stations, subjects; int autosave; } navtex;  /* masks as navtex_msg.h's */
     struct { int autosave; } sstv;

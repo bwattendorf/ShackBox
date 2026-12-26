@@ -15,6 +15,7 @@
 
 #define PSK_UI_31 0                     /* = PSK_DEC_31 */
 #define PSK_UI_63 1                     /* = PSK_DEC_63 */
+#define PSK_UI_125 2                    /* = PSK_DEC_125 */
 
 void psk_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void psk_ui_update(void);               /* often, while the page is open */

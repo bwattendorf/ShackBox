@@ -114,7 +114,8 @@ static void test_refused(void)
     struct psk_dec d;
 
     CHECK_EQ(psk_dec_init(&d, 11025, PSK_DEC_31, 1000), -1);
-    CHECK_EQ(psk_dec_init(&d, 8000, 2, 1000), -1);
+    CHECK_EQ(psk_dec_init(&d, 8000, PSK_DEC_125, 1000), 0);     /* PSK125 is a mode now */
+    CHECK_EQ(psk_dec_init(&d, 8000, 3, 1000), -1);              /* 3 is still none */
     CHECK_EQ(psk_dec_init(&d, 8000, PSK_DEC_31, 50), -1);
     CHECK_EQ(psk_dec_init(&d, 8000, PSK_DEC_31, 3950), -1);
 }
@@ -275,6 +276,25 @@ static void test_imd(void)
     }
 }
 
+/* PSK125 (job 02): the same Varicode at 125 baud decodes. Run last so its
+ * signal generation does not shift the shared noise stream the tests above
+ * use (run() evaluates gauss() even at sigma 0). */
+static void test_psk125(void)
+{
+    static char all[129];
+    struct psk_dec d;
+    struct psk_gen g;
+
+    for (int c = 1; c < 128; c++)
+        all[c - 1] = (char)c;
+    CHECK_EQ(psk_dec_init(&d, 8000, PSK_DEC_125, 1500), 0);
+    psk_gen_init(&g, 8000, 125.0, 1500, 8000, all, 64);
+    ngot = 0;
+    got[0] = 0;
+    run(&d, &g, 14, 0);
+    CHECK(found(all));
+}
+
 int main(void)
 {
     test_varicode();
@@ -285,5 +305,6 @@ int main(void)
     test_idle_carrier_noise();
     test_noise();
     test_imd();
+    test_psk125();
     return check_done("test_psk_dec");
 }

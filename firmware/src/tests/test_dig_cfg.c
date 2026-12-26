@@ -34,7 +34,7 @@ static void check_in_range(const struct dig_cfg *c)
     CHECK(c->rtty.usos == 0 || c->rtty.usos == 1);
     CHECK(c->cw.pitch >= DIG_CW_MIN && c->cw.pitch <= DIG_CW_MAX);
     CHECK(c->cw.autop == 0 || c->cw.autop == 1);
-    CHECK(c->psk.mode == 0 || c->psk.mode == 1);
+    CHECK(c->psk.mode >= 0 && c->psk.mode <= 2);        /* PSK31, PSK63, PSK125 */
     CHECK(c->psk.hz >= DIG_CFG_PSK_LO && c->psk.hz <= DIG_CFG_PSK_HI);
     CHECK(c->psk.afc == 0 || c->psk.afc == 1);
     CHECK(c->psk.sql_i >= 0 && c->psk.sql_i < DIG_CFG_PSK_SQLS);
@@ -199,7 +199,7 @@ static void test_round_trip(void)
                 CHECK(!memcmp(&c.rtty, &d.rtty, sizeof c.rtty));
             }
     for (int i = 0; i < DIG_CFG_PSK_SQLS; i++)
-        for (int m = 0; m < 2; m++) {
+        for (int m = 0; m < 3; m++) {   /* PSK31, PSK63, PSK125 */
             dig_cfg_read(&s, &c);
             c.psk.mode = m;
             c.psk.sql_i = i;
@@ -208,7 +208,21 @@ static void test_round_trip(void)
             dig_cfg_write(&s, &c);
             dig_cfg_read(&s, &d);
             CHECK(!memcmp(&c.psk, &d.psk, sizeof c.psk));
+            /* the byte 649 encoding: 1 PSK31, 2 PSK63, 3 PSK125 (0 is the
+               default, PSK31; old files with 1 or 2 still read right) */
+            CHECK_EQ((int)s.psk_mode, m == 0 ? 1 : m == 1 ? 2 : 3);
         }
+    /* an old byte (1 or 2, written before PSK125) still reads PSK31 / PSK63 */
+    dig_cfg_read(&s, &c);
+    s.psk_mode = 1;
+    dig_cfg_read(&s, &c);
+    CHECK_EQ(c.psk.mode, 0);
+    s.psk_mode = 2;
+    dig_cfg_read(&s, &c);
+    CHECK_EQ(c.psk.mode, 1);
+    s.psk_mode = 3;
+    dig_cfg_read(&s, &c);
+    CHECK_EQ(c.psk.mode, 2);
     for (int m = HELL_FELD; m <= HELL_FSKR; m++)
         for (int k = 0; k < HELL_CONTRASTS; k++) {
             dig_cfg_read(&s, &c);

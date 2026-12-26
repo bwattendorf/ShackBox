@@ -48,13 +48,25 @@ static unsigned tune;                   /* counts the tunings (dig_psk_cfg.tune)
 _Static_assert(SQL_N == DIG_CFG_PSK_SQLS && LO_HZ == DIG_CFG_PSK_LO && HI_HZ == DIG_CFG_PSK_HI,
                "dig_cfg.h keeps what this page can take");
 
+/* the label for a page mode (PSK_UI_*) */
+static const char *mode_name(int m)
+{
+    return m == PSK_UI_63 ? tr(STR_PSK_PSK63) : m == PSK_UI_125 ? tr(STR_PSK_PSK125) : tr(STR_PSK_PSK31);
+}
+
+/* the mode the MODE key would move to from @m (31 -> 63 -> 125 -> 31) */
+static int mode_next(int m)
+{
+    return m == PSK_UI_31 ? PSK_UI_63 : m == PSK_UI_63 ? PSK_UI_125 : PSK_UI_31;
+}
+
 static void load(void)
 {
     struct dig_cfg d;
 
     dig_cfg_load(&d);
     hz = d.psk.hz;
-    mode = d.psk.mode == 1 ? PSK_UI_63 : PSK_UI_31;
+    mode = d.psk.mode == PSK_UI_63 ? PSK_UI_63 : d.psk.mode == PSK_UI_125 ? PSK_UI_125 : PSK_UI_31;
     afc = d.psk.afc;
     sql_i = d.psk.sql_i;
 }
@@ -66,7 +78,7 @@ static void save(void)
 
     dig_cfg_load(&d);
     d.psk.hz = hz;
-    d.psk.mode = mode == PSK_UI_63;
+    d.psk.mode = mode;
     d.psk.afc = afc;
     d.psk.sql_i = sql_i;
     dig_cfg_store(&d);
@@ -103,7 +115,7 @@ static void retune(void)
 static void on_mode(lv_event_t *e)
 {
     (void)e;
-    mode = mode == PSK_UI_31 ? PSK_UI_63 : PSK_UI_31;
+    mode = mode_next(mode);
     retune();
 }
 
@@ -243,7 +255,7 @@ void psk_ui_update(void)
     }
     if (keys != r.keys_shown) {
         r.keys_shown = keys;
-        lv_label_set_text(r.mode_val, mode == PSK_UI_63 ? tr(STR_PSK_PSK63) : tr(STR_PSK_PSK31));
+        lv_label_set_text(r.mode_val, mode_name(mode));
         lv_label_set_text(r.afc_val, afc ? tr(STR_PSK_ON) : tr(STR_PSK_OFF));
         lv_obj_set_style_text_color(r.afc_val, ui_c(afc ? UI_CYAN : UI_DIM), 0);
         lv_label_set_text_fmt(r.sql_val, "%d", sql_steps[sql_i]);
@@ -253,10 +265,10 @@ void psk_ui_update(void)
         lv_snprintf(imd, sizeof imd, tr(STR_PSK_IMD_DB), s.psk_imd == PSK_IMD_NOISE ? "<" : "",
                     (s.psk_imd10 - 5) / 10);
     if (s.mode == DIG_PSK)
-        lv_snprintf(t, sizeof t, tr(STR_PSK_HZ_Q), mode == PSK_UI_63 ? tr(STR_PSK_PSK63) : tr(STR_PSK_PSK31),
+        lv_snprintf(t, sizeof t, tr(STR_PSK_HZ_Q), mode_name(mode),
                     s.psk_centihz / 100, s.psk_centihz / 10 % 10, s.psk_quality, imd);
     else
-        lv_snprintf(t, sizeof t, "%s   %d Hz", mode == PSK_UI_63 ? tr(STR_PSK_PSK63) : tr(STR_PSK_PSK31), hz);
+        lv_snprintf(t, sizeof t, "%s   %d Hz", mode_name(mode), hz);
     dig_page_set(r.p.info, r.p.info_shown, t);
     if (sig != r.sig_shown) {
         r.sig_shown = sig;
@@ -276,7 +288,7 @@ void psk_ui_update(void)
     else if (!s.signal)
         lv_snprintf(t, sizeof t, tr(STR_PSK_NO_PSK_HEARD_HERE));
     else
-        lv_snprintf(t, sizeof t, tr(STR_PSK_RECEIVING_TEXT_GARBLED_TRY), mode == PSK_UI_31 ? tr(STR_PSK_PSK63) : tr(STR_PSK_PSK31));
+        lv_snprintf(t, sizeof t, tr(STR_PSK_RECEIVING_TEXT_GARBLED_TRY), mode_name(mode_next(mode)));
     dig_page_set(r.p.status, r.p.status_shown, t);
 }
 

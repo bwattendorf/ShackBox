@@ -1,4 +1,4 @@
-/* PSK31 and PSK63 receive (psk_dec.c): audio in, text out. A C port of
+/* PSK31, PSK63 and PSK125 receive (psk_dec.c): audio in, text out. A C port of
  * ShackBox's library decoder (shackbox-modes crates/psk, src/rx.rs and
  * src/varicode.rs, MIT, branch psk31-rx), same method and constants, as the
  * firmware still links the library from before its rename (sbx_ names)
@@ -23,6 +23,7 @@
 
 #define PSK_DEC_31 0                    /* PSK31 */
 #define PSK_DEC_63 1                    /* PSK63 */
+#define PSK_DEC_125 2                   /* PSK125 (same Varicode, 125 baud) */
 #define PSK_DEC_SPS 16                  /* samples a symbol after the filter */
 #define PSK_DEC_MAX_DEC 32              /* PSK31 at 16 kHz */
 #define PSK_DEC_MAX_TAPS (8 * PSK_DEC_MAX_DEC + 1)

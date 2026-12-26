@@ -96,7 +96,7 @@ void dig_cfg_read(const struct settings *s, struct dig_cfg *c)
     c->cw.pitch = hz_get(s->cwd_pitch, DIG_CW_MIN, DIG_CW_MAX, set_pitch);
     c->cw.autop = tri_get(s->cwd_auto, 1);
 
-    c->psk.mode = s->psk_mode == 2 ? 1 : 0;
+    c->psk.mode = s->psk_mode == 2 ? 1 : s->psk_mode == 3 ? 2 : 0;   /* 0 PSK31, 1 PSK63, 2 PSK125 */
     c->psk.hz = hz_get(s->psk_hz, DIG_CFG_PSK_LO, DIG_CFG_PSK_HI, DIG_CFG_PSK_HZ);
     c->psk.afc = tri_get(s->psk_afc, 1);
     c->psk.sql_i = idx_get(s->psk_sql, DIG_CFG_PSK_SQLS, DIG_CFG_PSK_SQL);
@@ -148,7 +148,7 @@ void dig_cfg_write(struct settings *s, const struct dig_cfg *c)
     s->cwd_pitch = hz_put(c->cw.pitch, DIG_CW_MIN, DIG_CW_MAX);
     s->cwd_auto = tri_put(c->cw.autop);
 
-    s->psk_mode = c->psk.mode == 1 ? 2 : c->psk.mode == 0 ? 1 : 0;
+    s->psk_mode = c->psk.mode == 1 ? 2 : c->psk.mode == 2 ? 3 : c->psk.mode == 0 ? 1 : 0;   /* 1 PSK31, 2 PSK63, 3 PSK125 */
     s->psk_hz = hz_put(c->psk.hz, DIG_CFG_PSK_LO, DIG_CFG_PSK_HI);
     s->psk_afc = tri_put(c->psk.afc);
     s->psk_sql = idx_put(c->psk.sql_i, DIG_CFG_PSK_SQLS);
