@@ -14,8 +14,10 @@
 #include "menu_ui.h"
 #include "page_mem.h"
 #include "popup.h"
+#include "needed.h"
 #include "qso_log.h"
 #include "qso_entry.h"
+#include "qso_needed.h"
 #include "qso_time.h"
 #include "shackbox_ft8q.h"
 #include "radio.h"
@@ -907,7 +909,20 @@ void ft8_ui_update(void)
         lv_obj_set_style_border_color(f.row[r], ui_c(last && r < rows() - 1 ? UI_DIM : UI_EDGE), 0);
         lv_snprintf(t, sizeof t, "%+d", l.snr_db);
         lv_label_set_text(f.snr[r], t);
-        lv_label_set_text(f.call[r], have_call ? call : "");
+        if (have_call) {                  /* a NEEDED mark before the call (needed.h) */
+            char mk[8], sg[5], disp[FT8_CALL_MAX + 9];
+            struct needed_extra nx;
+            memset(&nx, 0, sizeof nx);
+            if (!ft8_msg_grid(l.text, sg))
+                nx.grid = sg;
+            needed_mark(call, qso_needed_band(tuned_hz()),
+                        l.mode == FT8_M_FT4 ? "FT4" : l.mode == FT8_M_JT65 ? "JT65" : "FT8",
+                        NULL, NEEDED_PATH_DIRECT, &nx, mk, sizeof mk);
+            lv_snprintf(disp, sizeof disp, "%s%s", mk, call);
+            lv_label_set_text(f.call[r], disp);
+        } else {
+            lv_label_set_text(f.call[r], "");
+        }
         lv_obj_set_style_text_color(f.call[r], ui_c(have_call && worked_before(call) ? UI_DIM
                                                     : kind == FT8_ME ? UI_FG
                                                     : kind == FT8_CQ ? UI_GREEN : UI_CYAN), 0);
