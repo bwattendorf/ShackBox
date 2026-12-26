@@ -181,6 +181,14 @@ refused, never squeezed.
   (it took the floor in between) has its transcoder stopped at the next
   frame (`hs_relay_tap_stop`, the tap's `stop_id`).
 
+A network call that is not put on the air while RF TX is ON says why, until
+the next one: on DV GW's page ("RF TX: No P25 ID: SET > DV My Station"), in
+the console's `hotspot` ("last: ...") and on the web page (`rf` in
+/hotspot.json). It is the hotspot's own reason, or the one radio.c and
+tx_guard refused the key-up for. A mode whose call or ID is not set
+(SET > DV My Station) is refused first of all: the receiver is not brought
+to the mode, and neither the channel nor the transcoder is taken.
+
 CPU guard: every frame is timed. One frame over 40 ms, or the last 8
 averaging over 14 ms (70 % of a frame), stops the transcoding: RF ->
 network the relay ends what it sent and refuses the rest ("transcoding

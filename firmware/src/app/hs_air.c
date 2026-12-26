@@ -45,9 +45,36 @@ const char *hs_air_why_text(int why)
         [HSA_STOPPED] = "stopped",
         [HSA_XC_MEM] = "no memory to transcode",
         [HSA_XC_SLOW] = "transcoding too slow",
+        [HSA_NO_ID] = "no call or ID (SET > DV My Station)",
     };
 
     return why >= 0 && why < HSA_WHY_N ? t[why] : "?";
+}
+
+const char *hs_air_said(const struct hs_air *a, const char *guard)
+{
+    static const char *const id[HSM_N] = {
+        [HSM_DSTAR] = "no MY CALL (SET > DV My Station)",
+        [HSM_DMR] = "no DMR ID (SET > DV My Station)",
+        [HSM_YSF] = "no MY CALL (SET > DV My Station)",
+        [HSM_P25] = "no P25 ID (SET > DV My Station)",
+        [HSM_NXDN] = "no NXDN ID (SET > DV My Station)",
+        [HSM_M17] = "no MY CALL (SET > DV My Station)",
+    };
+
+    if (a->why == HSA_NO_ID && a->sub < HSM_N)
+        return id[a->sub];
+    if (a->why == HSA_REFUSED && a->sub)
+        return guard;
+    if (a->why == HSA_ROUTE)
+        return hs_why_text(a->route_why);
+    return hs_air_why_text(a->why);
+}
+
+uint8_t hs_air_lacks(const char *my_call, uint32_t dmr, uint32_t nxdn, uint32_t p25)
+{
+    return (uint8_t)((my_call[0] ? 0 : HSM_BIT(HSM_DSTAR) | HSM_BIT(HSM_YSF) | HSM_BIT(HSM_M17)) |
+                     (dmr ? 0 : HSM_BIT(HSM_DMR)) | (nxdn ? 0 : HSM_BIT(HSM_NXDN)) | (p25 ? 0 : HSM_BIT(HSM_P25)));
 }
 
 void hs_air_init(struct hs_air *a)
@@ -144,6 +171,10 @@ int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
         return refuse(a, HSA_TX_OFF);
     if (!me->rx_hz)
         return refuse(a, HSA_NO_FREQ);
+    if (me->lacks & HSM_BIT(r.to_mode)) {   /* before the channel and the transcoder are taken, and the radio asked */
+        a->sub = r.to_mode;
+        return refuse(a, HSA_NO_ID);
+    }
     if (rd->hz != me->rx_hz)
         return refuse(a, HSA_OFF_FREQ);
     if (rd->mode != r.to_mode)
@@ -332,6 +363,7 @@ void hs_air_poll(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
         } else if (stop || now - a->asked_ms >= HS_AIR_REFUSED_MS) {
             let_go(ops, rd);            /* an ask never taken can not key later */
             a->refused++;
+            a->sub = !stop && ops->refused ? (uint8_t)ops->refused() : 0;
             over(a, fl, stop ? HSA_STOPPED : HSA_REFUSED, now);
             return;
         } else {

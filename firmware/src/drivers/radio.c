@@ -2998,6 +2998,7 @@ void (*volatile radio_net_poll)(void);
 volatile const char *radio_tx_refused;  /* the last thing missing */
 volatile unsigned radio_tx_refusals;    /* times a transmission was refused */
 volatile int radio_tx_refused_band;     /* 1: refused for the frequency, radio_tx_refused says why */
+volatile int radio_tx_hotspot_why;      /* radio.h */
 
 /* Where this radio has a transmit path: radio_tx_path_at (radio_band.c;
  * none from 200 to 400 MHz, none from 470 MHz up). */
@@ -3129,6 +3130,8 @@ int radio_tx_ask_at(int seconds, int src, uint32_t hz, int mode)
         want_src = radio_want_tx < 0 ? TXG_SRC_AUTO : src;
         want_at_hz = hz;
         want_at_mode = mode;
+        if (seconds > 0)
+            radio_tx_hotspot_why = TXG_OK;
     }
     irqs_back(c);
     return put;
@@ -3392,6 +3395,8 @@ static int tx_poll(void)
                  radio_pll_unlk(), (unsigned long)(radio_rx_hz(radio.hz) / 1000000),
                  (unsigned long)(radio_rx_hz(radio.hz) % 1000000));
         }
+        if (asked && asked_src == TXG_SRC_HOTSPOT && want > 0 && !radio_tx.on && !by_ptt && !by_key && !by_vox)
+            radio_tx_hotspot_why = missing && why == TXG_LOCKED ? TXG_OK : why;     /* for its page (hs_air.h); who we are: hs_air's own words */
         if (by_vox && want > 0 && !radio_tx.on && why != TXG_OK)
             vox_off(tx_guard_why_text(why));    /* VOX refused (the TX frequency's refusals too): OFF, the operator turns it on again */
         if (want > 0 && !radio_tx.on && radio.rx && why == TXG_OK) {

@@ -67,6 +67,7 @@ volatile int radio_vd_mv = 7800;        /* the supply: 7.8 V, as a charged batte
 volatile int radio_sub_cmd = -1, radio_sub_reg = -1, radio_sub_val;
 volatile const char *radio_tx_refused;
 volatile int radio_tx_refused_band;
+volatile int radio_tx_hotspot_why;
 volatile unsigned radio_tx_refusals;
 volatile const char *radio_tx_tripped;
 volatile unsigned radio_tx_trips;

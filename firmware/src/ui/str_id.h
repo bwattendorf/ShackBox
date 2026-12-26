@@ -1255,6 +1255,20 @@ enum str_id {
     STR_HOTSPOT_TX_LOCKED_BENCH_CHECK,
     STR_HOTSPOT_RF_TX_ON,
     STR_HOTSPOT_RF_TX_OFF,
+    STR_HOTSPOT_RFW,
+    STR_HOTSPOT_RFW_TX_OFF,
+    STR_HOTSPOT_RFW_NO_FREQ,
+    STR_HOTSPOT_RFW_MOVED,
+    STR_HOTSPOT_RFW_BUSY,
+    STR_HOTSPOT_RFW_BAND,
+    STR_HOTSPOT_RFW_SWR,
+    STR_HOTSPOT_RFW_HOT,
+    STR_HOTSPOT_RFW_BATT,
+    STR_HOTSPOT_RFW_LIMIT,
+    STR_HOTSPOT_RFW_PTT_LOCK,
+    STR_HOTSPOT_RFW_RX_PAGE,
+    STR_HOTSPOT_RFW_CHANNEL,
+    STR_HOTSPOT_RFW_GUARD,
     STR_HOTSPOT_HOST,
     STR_HOTSPOT_SETUP,
     STR_HOTSPOT_SETUP_TITLE,
@@ -3357,7 +3371,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2443
+#define STR_N_BASE 2457
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4610,6 +4624,20 @@ enum str_id {
 #define STR_HOTSPOT_TX_LOCKED_BENCH_CHECK_EN "TX locked (bench check first)"
 #define STR_HOTSPOT_RF_TX_ON_EN "RF TX ON: network calls go on the air"
 #define STR_HOTSPOT_RF_TX_OFF_EN "RF TX OFF (SETUP > RF)"
+#define STR_HOTSPOT_RFW_EN "RF TX: %s"
+#define STR_HOTSPOT_RFW_TX_OFF_EN "Transmit is OFF (SET > Function)"
+#define STR_HOTSPOT_RFW_NO_FREQ_EN "no FREQ set (SETUP)"
+#define STR_HOTSPOT_RFW_MOVED_EN "the radio is off the hotspot FREQ or mode"
+#define STR_HOTSPOT_RFW_BUSY_EN "the channel was busy"
+#define STR_HOTSPOT_RFW_BAND_EN "outside the amateur band"
+#define STR_HOTSPOT_RFW_SWR_EN "high SWR (latched)"
+#define STR_HOTSPOT_RFW_HOT_EN "PA temperature"
+#define STR_HOTSPOT_RFW_BATT_EN "battery empty (no DC)"
+#define STR_HOTSPOT_RFW_LIMIT_EN "transmit limit reached"
+#define STR_HOTSPOT_RFW_PTT_LOCK_EN "PTT Lock is on"
+#define STR_HOTSPOT_RFW_RX_PAGE_EN "a receive-only page is open"
+#define STR_HOTSPOT_RFW_CHANNEL_EN "not on this code plug channel"
+#define STR_HOTSPOT_RFW_GUARD_EN "refused by the transmit guard"
 #define STR_HOTSPOT_HOST_EN "HOST"
 #define STR_HOTSPOT_SETUP_EN "SETUP"
 #define STR_HOTSPOT_SETUP_TITLE_EN "Hotspot network. My Call, DMR ID: SET > My Station"
@@ -7959,6 +7987,20 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_TX_LOCKED_BENCH_CHECK",
     "HOTSPOT_RF_TX_ON",
     "HOTSPOT_RF_TX_OFF",
+    "HOTSPOT_RFW",
+    "HOTSPOT_RFW_TX_OFF",
+    "HOTSPOT_RFW_NO_FREQ",
+    "HOTSPOT_RFW_MOVED",
+    "HOTSPOT_RFW_BUSY",
+    "HOTSPOT_RFW_BAND",
+    "HOTSPOT_RFW_SWR",
+    "HOTSPOT_RFW_HOT",
+    "HOTSPOT_RFW_BATT",
+    "HOTSPOT_RFW_LIMIT",
+    "HOTSPOT_RFW_PTT_LOCK",
+    "HOTSPOT_RFW_RX_PAGE",
+    "HOTSPOT_RFW_CHANNEL",
+    "HOTSPOT_RFW_GUARD",
     "HOTSPOT_HOST",
     "HOTSPOT_SETUP",
     "HOTSPOT_SETUP_TITLE",

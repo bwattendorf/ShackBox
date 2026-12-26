@@ -438,8 +438,15 @@ extern void (*volatile radio_net_poll)(void);
 extern volatile const char *radio_tx_refused;
 extern volatile int radio_tx_refused_band;  /* 1: radio_tx_refused is the whole reason */
 extern volatile unsigned radio_tx_refusals;
-/* 1 if a transmission asked for now would start: a transmit path at the
- * frequency, the battery not empty (or DC), who we are set (radio_tx_check) */
+/* why the hotspot's last ask to transmit (radio_tx_ask_at) was not keyed:
+ * TXG_*, 0 not refused, not looked at yet, or not known */
+extern volatile int radio_tx_hotspot_why;
+/* 1 if the operator's PTT would key now (the screen's TX mark; any task,
+ * nothing is asked of the transmitter): a transmit path at the transmit
+ * frequency, the battery not empty (or DC), who we are set (radio_tx_check),
+ * the PTT not Network Terminal's, and tx_guard's yes: Transmit ON, the
+ * region, the band plan, the mode, the code plug channel, PTT Lock, the
+ * latches, Busy Lockout (tx_guard_ptt_why) */
 int radio_tx_possible(void);
 /* a transmission the PA's protection ended (too much current; a high SWR
  * only folds the power back): why ("PA 3.5 A"), and a count for the

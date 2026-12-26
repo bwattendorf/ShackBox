@@ -2358,11 +2358,11 @@ def main():
     ok([a.split(",")[0] for a in air_asks if not a.startswith("0,")] == ["s"],
        "hs_air.c: one ask to key (ops->ask(s, TXG_SRC_HOTSPOT, ...)), the rest let go")
     beg = body(air, "hs_air_begin")
-    order = [beg.find(w) for w in ("hs_route_net(", "ops->tx_enabled()", "rd->hz != me->rx_hz", "rd->mode != r.to_mode",
+    order = [beg.find(w) for w in ("hs_route_net(", "ops->tx_enabled()", "me->lacks & HSM_BIT(r.to_mode)", "rd->hz != me->rx_hz", "rd->mode != r.to_mode",
                                    "rd->rf_busy", "rd->nt_talking", "rd->other_tx", "hs_floor_take(",
                                    "ops->ask(s, TXG_SRC_HOTSPOT, rd->hz, rd->radio_mode)")]
     ok(all(i >= 0 for i in order) and order == sorted(order),
-       "hs_air_begin(): the route (and lock), Transmit ON, FREQ, mode, half duplex, the floor, then ask")
+       "hs_air_begin(): the route (and lock), Transmit ON, who we are, FREQ, mode, half duplex, the floor, then ask")
     ok(re.search(r"s\s*=\s*me->tot_s > 0 && me->tot_s < HS_AIR_ASK_MAX_S \? me->tot_s : HS_AIR_ASK_MAX_S;", beg)
        is not None, "hs_air_begin(): asks its TOT, at most HS_AIR_ASK_MAX_S")
     air_h = (root / "app/hs_air.h").read_text() if (root / "app/hs_air.h").exists() else ""
@@ -2418,9 +2418,25 @@ def main():
     aat = body(radio, "radio_tx_ask_at")
     ok(re.search(r"int put = tx_ask_may_put\(radio_want_tx, want_src, src\);\s*if \(put\) \{\s*"
                  r"radio_want_tx = tx_ask_put\(seconds, tx_guard_keyed_src\(\) == src\);\s*"
-                 r"want_src = radio_want_tx < 0 \? TXG_SRC_AUTO : src;\s*want_at_hz = hz;\s*want_at_mode = mode;\s*\}", aat) is not None
+                 r"want_src = radio_want_tx < 0 \? TXG_SRC_AUTO : src;\s*want_at_hz = hz;\s*want_at_mode = mode;\s*"
+                 r"if \(seconds > 0\)\s*radio_tx_hotspot_why = TXG_OK;\s*\}", aat) is not None
        and aat.find("irqs_off()") < aat.find("tx_ask_may_put") < aat.find("irqs_back("),
        "radio_tx_ask_at(): only records the request and its place, in one step, not over another's")
+    # why the last was not keyed: a word for the page, written once the
+    # decision is made, read by hotspot.c alone, and no decision from it
+    tp = body(radio, "tx_poll")
+    ok(re.search(r"if \(asked && asked_src == TXG_SRC_HOTSPOT && want > 0 && !radio_tx\.on && !by_ptt && !by_key && !by_vox\)\s*"
+                 r"radio_tx_hotspot_why = missing && why == TXG_LOCKED \? TXG_OK : why;", tp) is not None
+       and tp.find("tx_guard_may_key(") < tp.find("!tx_retune(tx_hz)") < tp.find("radio_tx_hotspot_why") < tp.find("tx_guard_keyed(1);")
+       and len(re.findall(r"\bradio_tx_hotspot_why\b", radio)) == 3,
+       "radio.c: radio_tx_hotspot_why only written, after every check")
+    ok(sorted(p.relative_to(root).as_posix() for p, t in files.items() if "tests" not in p.parts and "sim" not in p.parts
+              and re.search(r"\bradio_tx_hotspot_why\b", t)) in (["app/hotspot.c", "drivers/radio.c"], ["app/hotspot.c", "drivers/radio.c", "drivers/radio.h"])
+       and re.search(r"\{\s*return radio_tx_hotspot_why;\s*\}", body(hsc, "ask_refused")) is not None
+       and len(re.findall(r"\bradio_tx_hotspot_why\b", hsc)) == 1, "radio_tx_hotspot_why: read by hotspot.c ask_refused() alone")
+    ok(re.findall(r"[^;{}]*ops->refused\b[^;]*;", air) == re.findall(
+           r"\s*a->sub = !stop && ops->refused \? \(uint8_t\)ops->refused\(\) : 0;", air) and air.count("ops->refused()") == 1,
+       "hs_air.c: radio.c's reason only kept for the screen")
     ta = body(radio, "take_ask")
     ok(re.search(r"if \(want >= 0 && \*src == TXG_SRC_HOTSPOT\) \{\s*int left = tx_ask_hotspot\(want, at_hz, at_mode, radio\.hz, "
                  r"radio\.mode, radio_tx\.on,\s*tx_guard_keyed_src\(\) == TXG_SRC_HOTSPOT, radio_tx_end\);", ta) is not None
@@ -2436,8 +2452,8 @@ def main():
     ok("return !on && at_hz && at_hz == hz && at_mode == mode ? want : -1;" in th
        and "return on && ours && !ending ? 0 : -1;" in th and th.count("return") == 3,
        "tx_ask_hotspot(): the request or -1, nothing else")
-    ok(re.search(r"air_ops\s*=\s*\{\s*ask,\s*tx_guard_keyed_src,\s*tx_guard_enabled\s*\}", hsc) is not None,
-       "hotspot.c: hs_air's ops are radio_tx_ask_at, tx_guard_keyed_src, tx_guard_enabled")
+    ok(re.search(r"air_ops\s*=\s*\{\s*ask,\s*tx_guard_keyed_src,\s*tx_guard_enabled,\s*ask_refused\s*\}", hsc) is not None,
+       "hotspot.c: hs_air's ops are radio_tx_ask_at, tx_guard_keyed_src, tx_guard_enabled (and the reason of the last)")
     ok(len(re.findall(r"\bhotspot_tx_unlock\(", hsc)) == 1
        and "hotspot_tx_unlock(on, on && tx_guard_console_ok(\"unlock\", remote_local()))" in hsc,
        "hotspot.c: unlocked only with tx_guard_console_ok(\"unlock\", ...) (USB)")
