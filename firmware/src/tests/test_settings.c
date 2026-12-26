@@ -1157,6 +1157,27 @@ static void test_transmit_left(void)
         settings_poll();                /* and the battery pulled */
         CHECK_EQ(started_on(), !(k & 1));
     }
+    CHECK_EQ(started_on(), 0);
+    for (int bad = 0; bad < 2; bad++) {     /* the card refuses the write: for a while, then for good */
+        int n = 0;
+
+        settings_get(&s);
+        tx_guard_operator();
+        tx_enable_toggle(&s);
+        settings_set(&s);
+        host_card_all_write_fail(1);
+        settings_poll();
+        CHECK_EQ(dirty, 1);
+        if (!bad)
+            host_card_all_write_fail(0);
+        for (; dirty && n < 50; n++) {
+            host_rtos_ticks += pdMS_TO_TICKS(SETTINGS_SAVE_DELAY_MS);
+            settings_poll();
+        }
+        CHECK_EQ(n, bad ? TX_SAVE_TRIES - 1 : 1);
+        host_card_all_write_fail(0);
+        CHECK_EQ(started_on(), 1);      /* ON saved; then the OFF the card never took */
+    }
     settings_get(&s);
     s.lcd_light ^= 1;
     settings_set(&s);
