@@ -1,0 +1,19 @@
+# LOG.BIN (docs/APP_PLATFORM.md): the one logbook, browsed. The simulator's
+# card holds no logbook, so the list is empty; the page, its bottom keys and
+# the way back are what this shows. Nothing here transmits.
+#   src/build/sim/LOG-sim -f 14074000 USB -o OUT sim/scripts/app_log.txt
+wait 2500
+ui page
+shot log_1.png
+# the bottom row, right to left after EXIT
+ui touch 373 250
+wait 800
+shot log_2.png
+ui touch 303 250
+wait 800
+shot log_3.png
+ui dial MULTI 2
+wait 400
+shot log_4_dial.png
+ui key EXIT
+wait 1000
