@@ -1047,6 +1047,7 @@ The rows, top to bottom:
 | TX Band Plan | The transmit band plan in force: US, Japan, UK, EU (CEPT) or Narrowest, from the radio's own code at start ([Band and legal notes](#band-and-legal-notes)). A touch moves to a narrower plan; a wider one only from the USB console with Transmit OFF (`tx region us`, `uk`, `eu`, `jp`). On a Japanese radio: "Japan (locked)" | Transmit: bench only |
 | RDS | WFM broadcast station names (needs Open705's FPGA) | Tested on the radio (earlier build) |
 | FT8 in Background | Keeps the FT8 receiver running with its page closed | PC-tested, radio check pending |
+| Log FT8 without asking | OFF by default: a finished FT8/FT4 contact (73) pops up the log entry card for one touch. ON: it is logged at once with no card | Simulator-tested, radio check pending |
 | Mode Labels on Scope | The mode detector's labels on the scope, OFF by default | PC-tested, radio check pending |
 | SSB Filter Shape, CW Filter Shape | SOFT or SHARP | Tested on the radio (earlier build) |
 | **Instant Replay** | OFF, 10 s, 20 s, 30 s, 60 s ([Instant replay](#instant-replay)) | PC-tested, radio check pending |
@@ -3843,9 +3844,25 @@ well as on the screen.
 On the FT8 page, a callsign you have worked before (on that band and mode)
 is drawn dimmed, so you can see at a glance who is new.
 
-*This release builds the card and wires it to the USB console (`qso offer`)
-for testing; the one-touch LOG keys on each page (FT8, voice, CW, the DV
-history and the card apps) are added in the following releases.*
+**Where the LOG key is.** You reach the card from wherever you make a
+contact:
+
+- **The main screen (SSB, AM, FM, CW and the digital voice modes):** press
+  **FUNCTION**, then the **LOG** tile. On a digital voice mode the card is
+  pre-filled with the last callsign you received.
+- **RX HISTORY** (the list of calls you have heard): select a call and press
+  **LOG** to log it, with the band and mode it was heard on and, for a
+  digital voice call, the mode as the submode.
+- **FT8 / FT4:** when a contact finishes (73), the card pops up filled in —
+  the call, their grid, both reports and the slot's frequency — ready for
+  one touch on SAVE. If you would rather not be asked, turn on
+  **SET > Function > "Log FT8 without asking"** (off by default) and finished
+  contacts are logged straight away.
+- **The CW skimmer** (CWSKIM card app): press **LOG** to log the station
+  shown by NEXT as a CW contact.
+
+The card is also reachable from the USB console (`qso offer`) for testing.
+Logging never keys or tunes the radio.
 
 Importing another log: drop an ADIF file (your own logger's export, or a
 LoTW report) in `\SHACKBOX\LOGS\IMPORT` and the LOG page's import reads it
