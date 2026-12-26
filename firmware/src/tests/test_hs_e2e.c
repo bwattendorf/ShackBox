@@ -200,6 +200,7 @@ static struct {
     uint32_t dst;
     int group, frame_at, lost;          /* @lost 1: its end is never heard */
     int crypt;                          /* encrypted, as its receiver says from this ms of the call on; 0 clear */
+    int quiet_from, quiet_to;           /* no frame of it is given in these ms of it (not said to be clear) */
     uint32_t syncs;
 } H = { .found_ms = -1 };
 static uint8_t frames[HSC_C2 + 1][24][18];
@@ -220,7 +221,7 @@ static void ht_key(int hsm, int ms, uint32_t dst, int group)
     H.left = ms;
     H.dst = dst;
     H.group = group;
-    H.in = H.heard = H.since = H.lost = H.crypt = 0;
+    H.in = H.heard = H.since = H.lost = H.crypt = H.quiet_from = H.quiet_to = 0;
     H.found_ms = -1;
 }
 
@@ -261,7 +262,8 @@ static void ht_step(int ms)
     }
     if (H.heard && (H.frame_at += ms) >= 20) {
         H.frame_at -= 20;
-        if (codec > 0 && codec <= HSC_C2 && frames_n[codec])
+        if (codec > 0 && codec <= HSC_C2 && frames_n[codec] &&
+            !(H.since - H.found_ms >= H.quiet_from && H.since - H.found_ms < H.quiet_to))
             tap(HSE_FRAME, codec, 0, 0, frames[codec][H.since / 20 % frames_n[codec]], codec == HSC_C2 ? 8 : codec == HSC_IMBE ? 18 : 9);
     }
     if (H.left <= 0 && H.heard) {
@@ -1716,6 +1718,57 @@ static void dmr_encrypted(void)
     printf("DMR encrypted: nothing to the speaker, to RF or to a network, however it is joined\n");
 }
 
+/* a handheld's clear DMR call whose frames come late, or stop for a while,
+ * because it has not said (again) that it is clear: relayed, as it is and
+ * converted, from its first frame on, and again after the break as another
+ * call; one that never says it holds no transcoder and not the channel */
+static void dmr_waits(void)
+{
+    static const struct { int from, to; } q[] = { { 0, 0 }, { 0, 1200 }, { 0, 1600 }, { 0, 5000 }, { 800, 2000 }, { 800, 3200 }, { 0, 99999 } };
+    static const struct { int net; const char *word; int ms; } net[] = { { HSN_YSF, "ysf", 100 }, { HSN_DEXTRA, "dextra", 20 } };
+
+    for (int m = 0; m < 2; m++) {
+        setup(net[m].net);
+        S.hsx_xcode = HSX_XCODE_ON;
+        hotspot_link(1);
+        CHECK(wait_linked(1, 6000));
+        radio.hz = SPOT_HZ;
+        radio.mode = RADIO_DMR;
+        run(1200);
+        for (unsigned i = 0; i < sizeof q / sizeof q[0]; i++) {
+            long in = stat_of(0, net[m].word, "in"), got, want;
+            uint32_t sent = lent->relay.sent, lends = lent->xtap.slot.calls;
+            int never = q[i].to > 90000, len = never ? 6000 : 1600 + (q[i].to - q[i].from) + 120;
+            int turns = never ? 0 : q[i].from && q[i].to - q[i].from >= HS_FLOOR_LOST_MS ? 2 : 1;
+
+            ht_key(HSM_DMR, len, 91, 1);
+            H.quiet_from = q[i].from;
+            H.quiet_to = q[i].to;
+            if (q[i].from && turns == 2) {
+                run(120 + q[i].to - 300);
+                CHECK_EQ(lent->xtap.slot.lent, 0);      /* in the break: nothing lent, the channel free */
+                CHECK_EQ(lent->relay.state, HSRL_HEARD);
+                run(len - (120 + q[i].to - 300));
+            } else {
+                run(len);
+            }
+            run(900);
+            got = stat_of(0, net[m].word, "in") - in;
+            want = never ? 0 : 1600 / net[m].ms;
+            if (never ? got != 0 : got < want - 2 || got > want + 3 * turns + 2)
+                printf("DMR to %s, no frame from %d to %d ms: %ld packets, about %ld wanted\n", net[m].word, q[i].from, q[i].to, got, want);
+            CHECK(never ? got == 0 : got >= want - 2 && got <= want + 3 * turns + 2);
+            CHECK_EQ(lent->relay.sent - sent, (uint32_t)turns);
+            CHECK_EQ(lent->xtap.slot.calls - lends, m ? (uint32_t)turns : 0);
+            CHECK_EQ(lent->xtap.slot.lent, 0);
+            CHECK_EQ(lent->relay.state, HSRL_IDLE);
+            CHECK_EQ(radio_tx.on, 0);
+            quiet();
+        }
+    }
+    printf("a DMR call that says late that it is clear: relayed and converted from then on\n");
+}
+
 /* @n packets of an NXDN call from 4321: who is talking, nothing more */
 static int nxdn_call(int n)
 {
@@ -1985,6 +2038,7 @@ static const struct { const char *name; void (*run)(void); } parts[] = {
     PART(p25_too),
     PART(p25_encrypted),
     PART(dmr_encrypted),
+    PART(dmr_waits),
     PART(dstar_too),
     PART(no_socket),
     PART(off_restores),

@@ -172,7 +172,7 @@ static int rf_link;                     /* the link the handheld's call goes to 
 static struct hs_cfg cfg;               /* the settings as hs_core takes them (configure) */
 static struct hs_air_me air_me;
 static struct hs_floor fl;
-static uint32_t rf_last_ms;             /* the relay's last RF event */
+static uint32_t rf_last_ms;             /* the last RF event */
 static uint32_t rf_stream;              /* a stream ID a relayed call */
 static uint32_t air_tick_ms;            /* the network -> RF path's clock, as the hooks see it */
 static volatile uint32_t xtap_want;     /* the hotspot task's word for the tap (hs_xtap_want) */
@@ -611,8 +611,10 @@ static void rf_side(uint32_t now)
         rf_last_ms = now;
         rf_event(&e, now);
     }
-    if (y->state == HSRL_SENDING && now - rf_last_ms >= HS_FLOOR_LOST_MS)
-        hs_relay_lost(y, &fl, now, nt_send, (void *)(intptr_t)rf_link);     /* the receiver lost it with no end */
+    if (hs_relay_tick(y, &fl, now, dv_call_active(), nt_send, (void *)(intptr_t)rf_link)) {
+        rf_stream = rf_stream * 1103515245u + 12345u + now;     /* what may still come of it: another stream */
+        LOGI("RF call: no voice for %d s, ended on the network", HS_FLOOR_LOST_MS / 1000);
+    }
     if (y->state == HSRL_SENDING && lent->k[rf_link].link != HS_LINKED) {
         LOGI("RF call: the link was lost, no more of it is sent");
         hs_relay_lost(y, &fl, now, nt_send, (void *)(intptr_t)rf_link);

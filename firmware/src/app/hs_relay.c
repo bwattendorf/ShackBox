@@ -174,6 +174,7 @@ static void decide(struct hs_relay *r, const struct hs_cfg *cfg, int linked, str
     if (r->xcoded)
         r->xcoded_calls++;
     nt_tx_begin(&r->t, &x, stream);
+    r->frame_ms = now;
     r->state = HSRL_SENDING;
     r->sent++;
 }
@@ -221,6 +222,7 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
         if (r->state == HSRL_SENDING && e->a == r->codec) {
             nt_tx_frame(&r->t, e->d, send, arg);
             hs_floor_frame(fl, HS_SIDE_RF, now);
+            r->frame_ms = now;
             r->frames++;
         }
         return 0;
@@ -242,6 +244,16 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
 void hs_relay_lost(struct hs_relay *r, struct hs_floor *fl, uint32_t now, nt_send_fn send, void *arg)
 {
     end_call(r, fl, now, send, arg);
+}
+
+int hs_relay_tick(struct hs_relay *r, struct hs_floor *fl, uint32_t now, int call_on, nt_send_fn send, void *arg)
+{
+    if (r->state != HSRL_SENDING || now - r->frame_ms < HS_FLOOR_LOST_MS)
+        return 0;
+    end_call(r, fl, now, send, arg);
+    if (call_on)
+        r->state = HSRL_HEARD;
+    return 1;
 }
 
 void hs_relay_refuse(struct hs_relay *r, int why)

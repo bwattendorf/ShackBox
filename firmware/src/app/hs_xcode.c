@@ -261,11 +261,7 @@ void hs_xtap_event(struct hs_xtap *t, const struct hs_xc_env *env, uint32_t want
         put(arg, type, a, t->ids, dst, d, n);
         if (t->mode < 0 || !to || !(modes & (int)HSM_BIT(t->mode)) || hs_codec_of(t->mode) == to)
             return;                     /* not transcoded: as it is */
-        if (hs_xslot_start(&t->slot, env, hs_codec_of(t->mode), to, t->ids) != HSX_OK) {
-            tap_fail(t, env, HSW_XC_MEM, put, arg);
-            return;
-        }
-        t->to = (uint8_t)to;
+        t->to = (uint8_t)to;            /* its transcoder is lent with its first frame */
         return;
     }
     case HSE_FRAME:
@@ -288,6 +284,13 @@ void hs_xtap_event(struct hs_xtap *t, const struct hs_xc_env *env, uint32_t want
         }
         if (a != hs_codec_of(t->mode))
             return;                     /* not this call's codec */
+        /* the first frame, however long after the begin (a DMR call's wait
+           until it says it is clear), or the first after a break so long that
+           the transcoder went back (hs_xtap_tick) */
+        if (!t->slot.x && hs_xslot_start(&t->slot, env, hs_codec_of(t->mode), t->to, t->ids) != HSX_OK) {
+            tap_fail(t, env, HSW_XC_MEM, put, arg);
+            return;
+        }
         if (a == HSC_C2 && n >= 9 && d && !d[8])
             d = 0;                      /* call_rx.h: Codec 2's "not to be played": lost */
         r = hs_xslot_frame(&t->slot, env, d, n, out);
@@ -321,9 +324,8 @@ void hs_xtap_tick(struct hs_xtap *t, const struct hs_xc_env *env, uint32_t now_m
         t->failed = 1;
     }
     if (t->slot.x && now_ms - t->slot.last_ms >= HS_FLOOR_LOST_MS) {
-        hs_xslot_stop(&t->slot, env);   /* lost with no end: the relay ends it (hs_relay_lost) */
-        t->to = 0;
-        t->failed = 1;
+        hs_xslot_stop(&t->slot, env);   /* lost, or quiet: the relay ends what it sent (hs_relay_tick).
+                                           Frames of the same call may come back: lent again then */
     }
 }
 
