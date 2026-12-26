@@ -25,6 +25,7 @@
 #include "sd.h"
 #include "settings.h"
 #include "usb.h"
+#include "tx_guard.h"
 #include "watchdog.h"
 #include "wdt.h"
 
@@ -301,6 +302,7 @@ static void remote_task(void *arg)
             if (restart_asked && !remote_tx_busy()) {
                 restart_asked = 0;
                 cmd_restart(0, 0);      /* back here only if BOOT.BIN cannot be loaded */
+                tx_guard_card_work(0);  /* an online update's: no restart after all, so key-ups go on */
             }
             settings_poll();            /* a knob left alone a while: to the card */
             if (app_poll)

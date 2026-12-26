@@ -214,6 +214,7 @@ static int run_job(int op, int consent)
     job.consent = consent;
     job.result = UPD_E_ARG;
     job.busy = 1;
+    restarting = 0;                     /* an earlier job's, if the restart could not be done */
     upd_set_working(1);
     if (op != UPR_CHECK) {              /* it changes the card, and may restart: no RF meanwhile */
         tx_guard_card_work(1);

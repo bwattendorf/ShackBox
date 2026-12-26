@@ -82,6 +82,10 @@ def main():
     task = body(REMOTE.read_text(), "remote_task", r"void\s*\*\s*\w+")
     check(bool(re.search(r"if \(restart_asked && !remote_tx_busy\(\)\) \{\s*restart_asked = 0;\s*cmd_restart\(", task)),
           "remote_task: restart_asked is cleared only when not transmitting")
+    # a restart that could not be done: an online update's hold on the
+    # transmitter ends (the job left it on for the restart)
+    check(bool(re.search(r"cmd_restart\(0, 0\);\s*tx_guard_card_work\(0\);", re.sub(r"/\*.*?\*/", "", task, flags=re.S))),
+          "remote_task: back from a restart, key-ups go on")
     print(f"test_upd_start: {checks} checks, {failed} failed")
     return 1 if failed else 0
 

@@ -234,6 +234,32 @@ static void test_transmit_on(void)
     CHECK_EQ(which_set(&r1, &r2), 2);
     CHECK_EQ(unit_card_work, 0);
     tx_saved = 0;
+    /* no room in the heap for the task: refused, and key-ups go on */
+    updated(1);
+    start();
+    radio_vd_mv = 7400;
+    unit_heap_short = 1;
+    unit_worked = 0;
+    CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
+    upd_run_poll();
+    upd_run_status(&s);
+    CHECK_EQ(s.result, UPD_E_NOMEM);
+    CHECK_EQ(unit_worked, 1);
+    CHECK_EQ(unit_card_work, 0);
+    unit_heap_short = 0;
+    /* a restart that did not come (BOOT.BIN not loaded: remote_task.c lets
+       key-ups go on): the next job is a new one, and ends */
+    CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
+    upd_run_poll();
+    CHECK_EQ(unit_restarts, 1);
+    CHECK_EQ(unit_card_work, 1);
+    unit_card_work = 0;
+    CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
+    upd_run_poll();
+    upd_run_status(&s);
+    CHECK(s.result < 0);                /* nothing to go back to */
+    CHECK_EQ(unit_restarts, 1);
+    CHECK_EQ(unit_card_work, 0);
     /* RF on: no job at all, whatever the switch says; the card untouched */
     for (int how = 0; how < 2; how++) {
         updated(1);

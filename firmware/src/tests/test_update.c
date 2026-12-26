@@ -1601,9 +1601,10 @@ typedef uint32_t StackType_t;
 #define tskIDLE_PRIORITY 0
 #define pdPASS 1
 #define portTASK_USES_FLOATING_POINT()     /* the FPU is always there on the PC */
+static int task_short;                  /* no room for the update's task */
 static int heap_room(size_t n)
 {
-    return 1;
+    return !task_short;
 }
 static int tasks_made;
 int xTaskCreate(void (*fn)(void *), const char *name, uint32_t words, void *arg, int prio, TaskHandle_t *t)
@@ -1628,11 +1629,12 @@ void watchdog_feed(void)
 }
 volatile int radio_vd_mv = 7400;
 struct radio_tx_state radio_tx;
-static int card_work, keyed;            /* tx_guard_card_work; tx_guard_keyed_now */
+static int card_work, worked, keyed;    /* tx_guard_card_work: now, times said; tx_guard_keyed_now */
 #define TX_GUARD_H
 __attribute__((weak)) void tx_guard_card_work(int on)   /* (test_upd_run's own) */
 {
     card_work = on;
+    worked += on != 0;
 }
 __attribute__((weak)) int tx_guard_keyed_now(void)
 {
@@ -1681,7 +1683,7 @@ static void test_console(void)
         }
         CHECK_EQ(put_file("SHACKBOX/UPDATE/IN/MANIFEST.TXT", r2.mf, r2.mf_len), 0);
     }
-    tasks_made = 0;
+    tasks_made = worked = 0;
     argv[0] = a0;
     format(a0, sizeof a0, "check");
     host_text_clear();
@@ -1691,6 +1693,8 @@ static void test_console(void)
     cmd_update(1, argv);
     CHECK(host_text_has("update install: 0"));
     CHECK(host_text_has("restart the radio"));
+    CHECK_EQ(worked, 1);                /* install, not check: no key-up while it ran */
+    CHECK_EQ(card_work, 0);             /* and again after it */
     CHECK_EQ(which_set(&r1, &r2), 2);
     CHECK(installed_is(&r2));
     CHECK(fsck());
@@ -1698,6 +1702,8 @@ static void test_console(void)
     host_text_clear();
     cmd_update(1, argv);
     CHECK(host_text_has("update rollback: 0"));
+    CHECK_EQ(worked, 2);
+    CHECK_EQ(card_work, 0);
     CHECK_EQ(which_set(&r1, &r2), 1);
     format(a0, sizeof a0, "status");
     host_text_clear();
@@ -1710,6 +1716,24 @@ static void test_console(void)
     CHECK(work == 0);
     CHECK_EQ(heap_out, 0);
     CHECK_EQ(freed_live, 0);
+
+    /* no room for the task alone, or RF on: refused, and key-ups go on */
+    for (int how = 0; how < 3; how++) {
+        task_short = how == 0;
+        radio_tx.on = how == 1;
+        keyed = how == 2;
+        worked = 0;
+        host_text_clear();
+        format(a0, sizeof a0, "rollback");
+        CHECK_EQ(cmd_update(1, argv), CMD_OK);
+        CHECK(host_text_has(how ? "update rollback: -7" : "no room in the heap for the update's task"));
+        CHECK_EQ(worked, 1);
+        CHECK_EQ(card_work, 0);
+        CHECK_EQ(tasks_made, 3);
+        CHECK(work == 0);
+        CHECK_EQ(heap_out, 0);
+        task_short = radio_tx.on = keyed = 0;
+    }
 
     /* no room in the heap: refused with a note, no task, no planner, the
      * card untouched; with room again it works */

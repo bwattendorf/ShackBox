@@ -1532,7 +1532,17 @@ def main():
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/upd_run.c", "app/update_cmd.c", "drivers/tx_guard.c", "drivers/tx_guard.h"):
-            ok(not re.search(r"\btx_guard_card_work\(", s), "%s says an update is at work (its two runners only)" % rel)
+            ok(not re.search(r"\btx_guard_card_work\((?!0\))", s) and (rel == "rtos/remote_task.c" or "tx_guard_card_work(" not in s),
+               "%s says an update is at work (its two runners only; remote_task.c ends it)" % rel)
+    # "dsp fpga" loads stock's design under the radio: as "fpga try"
+    dfp = body(dsp, "fpga_begin")
+    i = [dfp.find(w) for w in ("radio_hold = 1;", "if (radio_tx.on || (!radio_held && radio.rx)) {", "return 0;",
+                               "radio_fpga_ours = 0;", "tx_guard_test_fpga(1);", "return 1;")]
+    ok(0 <= i[0] and i == sorted(i) and dsp.count("dsp_fpga_config(") == 1 and "dsp_fpga_config(" in body(dsp, "fpga")
+       and re.findall(r"\bfpga\(\)", body(dsp, "cmd_dsp")) == ["fpga()"] * 2
+       and re.search(r"if \(!fpga_begin\(\"fpga\"\)\)\s*return CMD_OK;\s*fpga\(\);", body(dsp, "cmd_dsp")) is not None
+       and re.search(r"if \(!fpga_begin\(\"up\"\)\)\s*return CMD_OK;\s*dsp_pins\(\);\s*show_pins\(\);\s*if \(fpga\(\)", body(dsp, "cmd_dsp")) is not None,
+       "dsp fpga, dsp up: the receiver off, not while transmitting, our formats and the trust off, then the load")
     # the dials' turns read while the encoders settled are nobody's touch
     for what, t in (("main.c", body(main_c, "gui_task")), ("app_kit.c", body(kit, "gui_task"))):
         at = t.find("input_dials_drop();")
@@ -1548,8 +1558,15 @@ def main():
         if rel != "app/tx_enable.c":
             ok(not re.search(r"->tx_enable\s*=(?!=)|\.tx_enable\s*=(?!=)(?!\s*0;)", s), "%s writes the Transmit byte" % rel)
     sett = strip_comments((root / "rtos/settings.c").read_text())
-    ok(re.search(r"if \(damaged && s\.tx_enable == TXG_SAVED_ON\) \{[^}]*s\.tx_enable = 0;", body(sett, "settings_load")) is not None
-       and re.search(r"damaged \|= n < 0 && !missing;", body(sett, "settings_load")) is not None
+    # (until the second review of 2026-12-26 only a damaged file held ON back:
+    # the older file brought it back once the newer one was gone)
+    sl, sv = body(sett, "settings_load"), body(sett, "settings_save")
+    ok(re.search(r"if \(left_on\(&s\) && !\(says_on\[0\] && says_on\[1\]\)\) \{[^}]*s\.tx_enable = 0;\s*\}", sl) is not None
+       and re.search(r"says_on\[i\] = n > \(int\)offsetof\(struct settings, tx_enable\) &&", sl) is not None
+       and sl.count("says_on[") == 3 and sv.count("fat_write(") == 2
+       and re.search(r"to \^= 1;\s*if \(says_on\[to\] != left_on\(&s\)\) \{", sv) is not None,
+       "settings.c: Transmit ON at a start only with both files saying so; its change written to both")
+    ok(re.search(r"return s->tx_enable == TXG_SAVED_ON;", body(sett, "left_on")) is not None
        and sett.count("TXG_SAVED_ON") == 1 and "s.tx_enable = 0;" in body(sett, "settings_copy_load"),
        "settings.c: a damaged settings file, or a copy loaded, never leaves Transmit ON")
     # ... and nothing keys by itself then: until a touch since the start only
