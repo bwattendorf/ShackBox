@@ -2278,6 +2278,8 @@ enum str_id {
     STR_NAV_DIGI_PACKET_WHAT,
     STR_NAV_DIGI_AWARDS,
     STR_NAV_DIGI_AWARDS_WHAT,
+    STR_NAV_DIGI_LOG,
+    STR_NAV_DIGI_LOG_WHAT,
     STR_NAV_DIGI_MESSAGES,
     STR_NAV_DIGI_MESSAGES_WHAT,
     STR_NAV_DIGI_NETS,
@@ -3198,6 +3200,12 @@ enum str_id {
     STR_AWARD_READING,
     STR_AWARD_NOLOG,
     STR_AWARD_NOMEM,
+    STR_LOGBK_READING,
+    STR_LOGBK_EMPTY,
+    STR_LOGBK_NOMEM,
+    STR_LOGBK_NEWER,
+    STR_LOGBK_OLDER,
+    STR_LOGBK_EXIT,
     STR_MSG_TITLE_RG,
     STR_MSG_TITLE_ICS,
     STR_MSG_NEW_RG,
@@ -3306,7 +3314,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2414
+#define STR_N_BASE 2416
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5582,6 +5590,8 @@ enum str_id {
 #define STR_NAV_DIGI_PACKET_WHAT_EN "1200/9600 AX.25, FX.25, IL2P monitor (card app)"
 #define STR_NAV_DIGI_AWARDS_EN "AWARDS"
 #define STR_NAV_DIGI_AWARDS_WHAT_EN "DXCC, WAS, VUCC, POTA, SOTA from your log (card app)"
+#define STR_NAV_DIGI_LOG_EN "LOG"
+#define STR_NAV_DIGI_LOG_WHAT_EN "the one logbook, newest first; search and export (card app)"
 #define STR_NAV_DIGI_MESSAGES_EN "MESSAGES"
 #define STR_NAV_DIGI_MESSAGES_WHAT_EN "Radiogram and ICS-213 forms"
 #define STR_NAV_DIGI_NETS_EN "NETS"
@@ -6502,6 +6512,12 @@ enum str_id {
 #define STR_AWARD_READING_EN "Reading the log..."
 #define STR_AWARD_NOLOG_EN "No log on the card yet"
 #define STR_AWARD_NOMEM_EN "Not enough memory for the tracker"
+#define STR_LOGBK_READING_EN "Reading the log..."
+#define STR_LOGBK_EMPTY_EN "No contacts yet"
+#define STR_LOGBK_NOMEM_EN "Not enough memory"
+#define STR_LOGBK_NEWER_EN "NEWER"
+#define STR_LOGBK_OLDER_EN "OLDER"
+#define STR_LOGBK_EXIT_EN "EXIT"
 #define STR_MSG_TITLE_RG_EN "Radiogram"
 #define STR_MSG_TITLE_ICS_EN "ICS-213"
 #define STR_MSG_NEW_RG_EN "New radiogram"
@@ -8880,6 +8896,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_PACKET_WHAT",
     "NAV_DIGI_AWARDS",
     "NAV_DIGI_AWARDS_WHAT",
+    "NAV_DIGI_LOG",
+    "NAV_DIGI_LOG_WHAT",
     "NAV_DIGI_MESSAGES",
     "NAV_DIGI_MESSAGES_WHAT",
     "NAV_DIGI_NETS",
@@ -9800,6 +9818,12 @@ static const char *const lang_key_names[STR_N] = {
     "AWARD_READING",
     "AWARD_NOLOG",
     "AWARD_NOMEM",
+    "LOGBK_READING",
+    "LOGBK_EMPTY",
+    "LOGBK_NOMEM",
+    "LOGBK_NEWER",
+    "LOGBK_OLDER",
+    "LOGBK_EXIT",
     "MSG_TITLE_RG",
     "MSG_TITLE_ICS",
     "MSG_NEW_RG",

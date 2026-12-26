@@ -114,11 +114,11 @@ uint32_t qso_net_time(uint32_t now_ms)
 
 void qso_ntp_poll(void) {}
 
-/* The logbook FFI (crates/logbook, normally in libshackbox_modes, which the
- * simulator does not link). AWARDS's engine (awards_work.c) uses these for
- * the cross-file "count once" signature; the simulator does not dedup (it
- * has no real card logbook), so sbx_logj_read reads nothing and every record
- * is fed. The hashes are plausible stand-ins, enough to link and run. */
+/* More logbook FFI (crates/logbook, not linked by the simulator). AWARDS's
+ * engine (awards_work.c) uses these for the cross-file "count once"
+ * signature; the simulator does not dedup (it has no real card logbook), so
+ * sbx_logj_read reads nothing and every record is fed. sbx_logj_band_id and
+ * sbx_logj_mode_class are already stubbed above (the FT8 page needs them). */
 uint32_t sbx_logj_call_hash32(const char *call)
 {
     uint32_t h = 2166136261u;
@@ -126,18 +126,6 @@ uint32_t sbx_logj_call_hash32(const char *call)
         while (*call)
             h = (h ^ (uint8_t)*call++) * 16777619u;
     return h;
-}
-
-int sbx_logj_band_id(uint32_t freq_hz)
-{
-    return freq_hz ? (int)(freq_hz / 1000000u) : 255;
-}
-
-int sbx_logj_mode_class(const char *mode, const char *submode)
-{
-    (void)mode;
-    (void)submode;
-    return 0;
 }
 
 int sbx_logj_read(const uint8_t *data, uint32_t len, uint8_t *line, uint32_t line_cap,

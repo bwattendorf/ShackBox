@@ -152,6 +152,7 @@ enum icon {
     I_ALE,                              /* ALE: a tower hailing another, a handshake arrow between them */
     I_DSC,                              /* DSC: a life-buoy (a ring with four lashings): marine distress */
     I_NETVOICE,                         /* NET VOICE: a globe with sound waves and a small mic (voice over a network) */
+    I_LOG,                              /* LOG: a bound ledger, ruled entry rows, a tick column (the one logbook) */
 };
 
 static lv_layer_t *ilayer;
@@ -726,6 +727,16 @@ static void draw_digi_icon(enum icon ic)
         arc(30, 15, 4, 120, 240, 2);    /* the voice: waves toward the globe */
         arc(30, 15, 8, 120, 240, 2);
         arc(30, 15, 12, 120, 240, 2);
+        break;
+    case I_LOG:                         /* a bound ledger: a spine, ruled rows, a tick column */
+        rect(5, 2, 5, 27, 0, 1);        /* the bound spine */
+        rect(10, 2, 26, 27, 2, 0);      /* the pages */
+        ln(14, 9, 28, 9, 1);            /* entry rows */
+        ln(14, 15, 28, 15, 1);
+        ln(14, 21, 28, 21, 1);
+        rect(30, 7, 3, 3, 0, 1);        /* the confirmation ticks */
+        rect(30, 13, 3, 3, 0, 1);
+        rect(30, 19, 3, 3, 0, 1);
         break;
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
@@ -1746,6 +1757,7 @@ static enum icon digi_icon(enum page p)
     case P_SAT: return I_SAT;
     case P_POTA: return I_TREE;
     case P_AWARDS: return I_AWARD;
+    case P_LOGBOOK: return I_LOG;
     case P_SCOUT: return I_LENS;
     case P_FOX: return I_COMPASS;
     case P_RPTDIR: return I_TOWER;
