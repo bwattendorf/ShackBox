@@ -76,7 +76,7 @@ static void switching_off(void)
 }
 
 const struct app_def app_def = {
-    .name = "LOG SEND",
+    .name = "LOGSEND",
     .commands = commands,
     .n_commands = (int)(sizeof commands / sizeof commands[0]),
     .keep_tune = 0,                     /* it never tunes */
