@@ -83,23 +83,84 @@ built yet"):
    frequency/mode when the hotspot is switched off.
 3. The console `hotspot` status line showing RF MODE and the mode tried/held.
 
-## Part 2 — several networks at once: NOT started
+## Part 2 — several networks at once: the core is built and PC-tested
 
-Planned (from the task): up to 3 links together, each with its own
-type/server/port/password/TG/status in `HOTSPOT.TXT` and on DV GW; rules in
-plain words pick which network a handheld call goes to (by its TG or mode,
-else the default network; an optional per-DMR-network TG prefix); one call
-at a time, first-come-first-served then the hang time, the others ignored
-(never queued); a call from one network is NEVER passed to another (no
-bridging, no loops) — to be tested hard; P25 and NXDN reflectors stay IDs
-only, no sound; existing single-network settings keep working unchanged.
+### Built and tested on the PC
 
-## Part 3 — cross-mode with AUTO and multi-link: NOT started
+- `firmware/src/app/hs_multi.c` / `hs_multi.h` — pure. Two things:
+  - **The router** (`hs_links_route_rf`): where a handheld's RF call goes
+    among up to `HS_LINK_N` (3) links. Rules, first match wins, among LINKED
+    links: (1) a DMR call with a talk group -> a DMR link whose `tg` matches,
+    else one whose `tg_prefix` matches the talk group's leading digits
+    (a per-DMR-network prefix, e.g. 310 -> TGIF); (2) a link whose network's
+    own RF mode matches the handheld's; (3) the default link. It routes ONLY
+    an RF-originated call; **there is no net-to-net router**, so a call from
+    one network is never passed to another, by construction.
+  - **The one floor** (`hs_mfloor`): one call at a time across every link,
+    first come first served, then the hang time for the side (or net link)
+    that spoke. A second call, from the handheld or from another linked
+    network, is **refused while one is on, never queued**. A stalled call is
+    freed after `HS_MF_LOST_MS` so the channel is never stuck.
+  - `hs_links_ok` validates the config (at most one default, no two DMR
+    links on the same talk group, every `tg_prefix` 1..7 digits).
+- `firmware/src/tests/test_hs_multi.c` — **45 checks, 0 failed** (PC).
+  Covers the BrandMeister+TGIF+YSF example, exact-TG vs prefix vs mode vs
+  default routing, unlinked links never chosen, the validator, single-link
+  back-compatibility, and the floor: first-come-first-served, every other
+  taker (RF and other net links) refused while one holds it, the hang time
+  for the owner only, the lost-frame timeout, and that no symbol routes a
+  net call to another net.
+- Registered in the Makefile (`hs_multi` in `TESTS`, `TEST_SRC_hs_multi :=
+  app/hs_core.c`, `app/hs_multi.c` in `APP_SRC`). Strict compile
+  (`-Wall -Wextra -Werror`) clean.
 
-Planned: any handheld mode to any linked network and back with XCODE on,
-with AUTO and several links; DV GW shows mode heard, network used, and
-"converted" when transcoded; every pair tested both ways and the whole
-chain against `firmware/tools/dv_lab.py` (`tests/test_dv_lab.c`).
+P25 and NXDN reflectors stay IDs-only (no sound): `hs_net_mode` returns -1
+for them, so a P25/NXDN handheld never matches a network by mode and the
+codec/XCODE check in `hs_route_rf` still governs whether a reframed/
+transcoded path is allowed.
+
+### Not built yet in part 2 (needs settings, HOTSPOT.TXT and the task/UI)
+
+- **Per-link settings.** Today one network lives in `settings` (bytes
+  464..615). Three links need a byte block (server/port/TG/prefix/default
+  per link) renumbered with the other beta.4 branches, OR the links read
+  from `HOTSPOT.TXT` on the card (its `DMR_PASSWORD@server=` lines already
+  parse, `app/hs_card.c` / `nt_core.c nt_card_pass`); extend that file with
+  a line per link (type, server, port, TG, prefix, default) and build
+  `struct hs_links` from it. Keep the single-network settings working.
+- **The task** (`app/hotspot.c`): hold a `struct hs_links` and a
+  `struct hs_mfloor`, run each link's existing per-network code (hbp/ysfnet/
+  m17net/dextra) in parallel, route a received RF call with
+  `hs_links_route_rf` and take the floor with `hs_mfloor_take`, and feed a
+  network call to the speaker / air only while its link owns the floor.
+- **DV GW** showing each link's type/server/TG/status.
+
+## Part 3 — cross-mode with AUTO and multi-link: the decision core is built
+
+The transcoding itself (every codec pair, both ways) already exists and is
+tested (`app/hs_xcode.c`, `tests/test_hs_xcode.c`, `firmware/docs/HOTSPOT.md`
+"Transcoding"). Part 3 composes it with AUTO (part 1) and the multi-router
+(part 2):
+
+- `hs_multi_route` (`app/hs_multi.c`) picks the link for an RF call AND says
+  how it travels there: `HSR_SAME`, `HSR_REFRAME` (same codec, no transcode),
+  `HSR_TRANSCODE` (only when XCODE is on, else `HSW_CODEC` refused). A
+  monitor-only network (P25/NXDN reflector) is never a relay destination. DV
+  GW reads this to show "mode heard -> network used" and "converted" when
+  the how is `HSR_TRANSCODE`. `hs_core.h hs_how_between` was exposed for it.
+- `tests/test_hs_multi.c cross_mode()` (part of the 68 checks): DMR->DMR
+  same; NXDN->DMR reframe (no XCODE); M17->DMR refused with XCODE off,
+  transcoded with it on; P25->D-STAR transcoded; a P25 reflector refused as
+  a destination; nothing accepts -> `HSW_NO_NET`.
+
+### Not built yet in part 3 (the task and the live chain)
+
+- Wiring `hs_multi_route`'s `how`/`to_net` into the RF relay (`hs_relay.c`,
+  `hs_xcode.c`) and the DV GW status line, with AUTO choosing the RF receive
+  mode and several links live at once.
+- The end-to-end run of the whole chain (AUTO + several links + every
+  transcode pair both ways) against `firmware/tools/dv_lab.py`
+  (`tests/test_dv_lab.c`), which needs the task on the ARM build / radio.
 
 ## Safety (unchanged, must stay)
 

@@ -88,6 +88,11 @@ enum hs_why {
 };
 const char *hs_why_text(int why);
 
+/* how a call of codec @from's mode travels to @to's: HSR_SAME (same mode),
+ * HSR_REFRAME (same codec, new framing), HSR_TRANSCODE (different codecs,
+ * decoded and encoded again). Both HSM_*. */
+int hs_how_between(int from, int to);
+
 struct hs_route {
     uint8_t how;                        /* HSR_*: HSR_NONE when why != HSW_OK */
     uint8_t why;                        /* HSW_* */
