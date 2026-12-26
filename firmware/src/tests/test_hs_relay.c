@@ -128,9 +128,84 @@ static void turned_away(void)
     CHECK_EQ(r.state, HSRL_SENDING);
 }
 
+/* an encrypted DMR call (the receiver says so with its IDs) goes nowhere:
+ * from its start or found out during it, group or private, in the same
+ * codec, reframed or converted, whatever frames still come of it. A clear
+ * one, and P25's own rule (it gives no frame then), as before */
+static void encrypted(void)
+{
+    static const struct { int net, rf, call, codec; } t[] = {
+        { HSN_DMR, HSM_DMR, CALL_DMR, 1 },
+        { HSN_YSF, HSM_DMR, CALL_DMR, 1 },
+        { HSN_DEXTRA, HSM_DMR, CALL_DMR, 2 },   /* converted: the tap gives D-STAR's codec */
+    };
+
+    for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++)
+        for (int k = 0; k < 6; k++) {
+            int from = k % 3 == 0 ? 0 : k % 3 == 1 ? 7 : 99, group = k < 3, sent = 0;
+            struct nt_tx_ctx me;
+            struct hs_cfg c;
+            struct hs_rf_ev e;
+
+            make_frames(t[i].codec == 2);
+            me_of(&me, t[i].net);
+            cfg_of(&c, t[i].net, t[i].rf);
+            c.xcode = 1;
+            hs_relay_init(&r);
+            hs_floor_init(&fl, 3000);
+            npk = 0;
+            memset(&e, 0, sizeof e);
+            e.type = HSE_BEGIN;
+            e.a = (uint8_t)t[i].call;
+            hs_relay_event(&r, &e, &c, 1, &fl, 1000, &me, 0x4321, collect, 0);
+            for (int n = 0; n < 14; n++) {
+                if (n == 0 || n == from) {
+                    memset(&e, 0, sizeof e);
+                    e.type = HSE_IDS;
+                    e.a = (uint8_t)((group ? CALL_GROUP : 0) | (n == from ? CALL_CRYPT : 0));
+                    e.src = 3100001;
+                    e.dst = 3100;
+                    hs_relay_event(&r, &e, &c, 1, &fl, 1000 + 20 * (uint32_t)n, &me, 0x4321, collect, 0);
+                    if (n == from) {
+                        CHECK_EQ(r.state, HSRL_REFUSED);
+                        CHECK_EQ(r.why, HSW_PRIV);
+                        sent = npk;     /* (with the end of what was sent) */
+                        CHECK(n ? sent > 2 : !sent);
+                    }
+                }
+                memset(&e, 0, sizeof e);
+                e.type = HSE_FRAME;
+                e.a = (uint8_t)t[i].codec;
+                e.n = 9;
+                memcpy(e.d, frames[n % NF], 9);
+                hs_relay_event(&r, &e, &c, 1, &fl, 1000 + 20 * (uint32_t)n, &me, 0x4321, collect, 0);
+            }
+            if (from < 99)
+                CHECK_EQ(npk, sent);
+            else
+                CHECK_EQ(r.state, HSRL_SENDING);
+            if (from == 7 && t[i].net == HSN_DMR) {     /* its last packet is the terminator */
+                struct hbp_dmrd d;
+                uint32_t v;
+
+                CHECK_EQ(hbp_parse(pk[npk - 1], pk_n[npk - 1], 317642401, &v, &d), HBP_DMRD);
+                CHECK_EQ(d.dtype, DMR_DT_TERMINATOR_LC);
+            }
+            memset(&e, 0, sizeof e);
+            e.type = HSE_END;
+            hs_relay_event(&r, &e, &c, 1, &fl, 2000, &me, 0x4321, collect, 0);
+            CHECK_EQ(r.state, HSRL_IDLE);
+            if (from < 99)
+                CHECK_EQ(npk, sent);
+            CHECK_EQ(r.refused, from < 99);
+        }
+    CHECK_STR(hs_why_text(HSW_PRIV), "encrypted: not passed on");
+}
+
 int main(void)
 {
     turned_away();
+    encrypted();
     struct hs_cfg c;
     struct nt_tx_ctx me;
 

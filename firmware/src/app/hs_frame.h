@@ -28,6 +28,7 @@
 #define HS_FRAME_H
 
 #include <stdint.h>
+#include "../modes/dmr_l2.h"
 
 #define HS_FRAME_MAX 11                 /* the largest voice frame, bytes (P25's IMBE, hs_refl.h) */
 
@@ -82,11 +83,46 @@ int hs_dmr_tx_frame(struct hs_dmr_tx *t, const uint8_t ambe[9], uint8_t out[HS_D
 int hs_dmr_tx_end(struct hs_dmr_tx *t, uint8_t voice[HS_DMR_BURST], int *vseq, uint8_t term[HS_DMR_BURST]);
 
 /* a received burst: its 3 frames (voice bursts), or what it is */
-enum hs_dmr_kind { HSD_OTHER, HSD_VOICE, HSD_HEADER, HSD_TERM };
+enum hs_dmr_kind { HSD_OTHER, HSD_VOICE, HSD_HEADER, HSD_TERM, HSD_PI };    /* PI: only hs_dg_in's */
 /* @frame_type and @dtype as DMRD carries them (hbp.h); for a header or
  * terminator, its LC (checked) gives *src, *dst, *group */
 enum hs_dmr_kind hs_dmr_rx(const uint8_t burst[HS_DMR_BURST], int frame_type, int dtype, uint8_t frames[3][9],
                            uint32_t *src, uint32_t *dst, int *group);
+
+/* A DMR network's call: encrypted or not. Its voice is given out only once
+ * its own data say it is clear, and never when they say it is encrypted:
+ * the service options' privacy bit of its voice LC header, or of the
+ * embedded LC (whole with burst E of each superframe), or a PI header.
+ *   - from its header: known before its first voice burst, no delay;
+ *   - joined late, or its header lost: its voice is held, the last
+ *     superframe of it, until the first whole embedded LC (3 to 8 bursts
+ *     after the first one received, 180 to 480 ms);
+ *   - clear must be said again after 200 ms without a packet, for another
+ *     stream, talker or destination, at a header, and (a server that numbers
+ *     no streams: ID 0) whenever a burst is missing;
+ *   - encrypted stays so to the stream's end;
+ *   - a terminator, whose voice is over, says "encrypted" or nothing. */
+#define HS_DG_HOLD   18                 /* frames */
+#define HS_DG_GAP_MS 200
+#define HS_DG_SHOW   12                 /* voice bursts with no word of it: shown, without sound */
+
+struct hs_dgate {
+    uint32_t stream, src, dst, last_ms;
+    uint8_t on, priv;
+    int8_t crypt;                       /* 1 encrypted, 0 its data said clear, -1 not said */
+    int8_t next;                        /* the superframe place due, -1 any */
+    uint8_t bursts;                     /* voice bursts since its start, to 255 */
+    uint8_t n;                          /* frames held */
+    uint8_t f[HS_DG_HOLD][9];
+    dmr_emb_lc emb;
+};
+void hs_dg_reset(struct hs_dgate *g);
+/* a burst of the link's timeslot, as hs_dmr_rx, with the stream it came in
+ * (@stream 0: the server gave none) and the packet's IDs: a voice burst's
+ * frames are in g->f, after those held; the caller takes them out (g->n = 0)
+ * when g->crypt is 0 */
+enum hs_dmr_kind hs_dg_in(struct hs_dgate *g, const uint8_t burst[HS_DMR_BURST], int frame_type, int dtype,
+                          uint32_t stream, uint32_t src, uint32_t dst, int priv, uint32_t now);
 
 /* ------------------------------------------------------------ YSF */
 #define HS_YSF_FRAME 120

@@ -110,6 +110,7 @@ const char *hs_why_text(int why)
         [HSW_XC_MEM] = "no memory to transcode",
         [HSW_XC_SLOW] = "transcoding too slow",
         [HSW_CRYPT] = "encrypted: not transcoded",
+        [HSW_PRIV] = "encrypted: not passed on",
         [HSW_NOT_PROVEN] = "not proven on this network yet",
     };
 

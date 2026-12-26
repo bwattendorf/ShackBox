@@ -989,6 +989,10 @@ export TEST_SRC_hs_refl := -ffp-contract=off -Ivocoder vocoder/imbe_dec.c vocode
 export TEST_SRC_refl_net := app/hs_pass.c app/hs_refl.c app/hs_relay.c app/hs_air.c app/hs_core.c app/hs_set.c app/nt_tx.c app/p25net.c app/nxdnnet.c \
     $(TEST_SRC_hs_frame) app/hs_frame.c app/hbp.c app/sha256.c app/m17net.c app/dextra.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DHSN_NO_LIB)
+# test_dmr_net: an encrypted DMR call from a network (app/hs_net.c, #included):
+# not a frame of it to the speaker or to RF, whatever is lost of it
+TESTS += dmr_net
+export TEST_SRC_dmr_net := $(TEST_SRC_refl_net)
 
 # test_bug_report: SET > SD Card > Bug report (app/bug_report.c, bug_card.c)
 # with shackbox-modes' bugreport (its PC build), the file on a card image

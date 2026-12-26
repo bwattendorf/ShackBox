@@ -42,6 +42,7 @@ struct hsn_link {
     struct ysfl ys;
     struct m17l mk;
     struct hs_rgate rg;                 /* P25 / NXDN: the call being gathered (hs_refl.h) */
+    struct hs_dgate dg;                 /* DMR: the stream received, held until it says it is clear (hs_frame.h) */
     uint8_t long_on;                    /* a call cut at HS_NET_CALL_MAX_MS still goes on: not heard */
     uint32_t long_key, long_at;         /* which (call_key), its last packet */
 };
@@ -67,11 +68,11 @@ static struct {
     int group;
     char call[HS_CALL_LEN], room[HS_ROOM_LEN];
     uint32_t alive_at, start_ms;
-    int sound;                          /* its voice comes with it; 0: P25/NXDN, only who is talking */
+    int sound;                          /* its voice comes with it; 0: only who is talking */
     int tail;                           /* it ended, its last frames still due: then end() */
-    int crypt;                          /* P25: encrypted: shown, not played */
+    int crypt;                          /* P25, DMR: encrypted: shown, not played */
     int quiet;                          /* it began with no voice to come: it holds up nobody (may_begin) */
-    uint32_t data_at;                   /* P25/NXDN: last relayed frame */
+    uint32_t data_at;                   /* P25/NXDN/DMR: last relayed frame */
     uint8_t pending;                    /* CALL_T_SRC, CALL_T_DST still to post */
 } c;
 
@@ -114,6 +115,7 @@ int hs_net_init(void)
         ysfl_init(&k->ys);
         m17l_init(&k->mk);
         hs_rg_reset(&k->rg);
+        hs_dg_reset(&k->dg);
     }
     hs_net_select(0);
     hsj_init(&nm->jb, 9);
@@ -252,7 +254,8 @@ static int gone_on(uint32_t key, uint32_t now)
  * nobody, and gives way to a call with one. */
 static int no_voice(void)               /* the selected link's call: its network's is not known, or not said to be clear */
 {
-    return hs_net_voice(L->net, HS_FROM_NET) < 0 || (L->net == HSN_P25 && L->rg.crypt != 0);
+    return hs_net_voice(L->net, HS_FROM_NET) < 0 || (L->net == HSN_P25 && L->rg.crypt != 0) ||
+           (L->net == HSN_DMR && L->dg.crypt != 0);
 }
 
 static int may_begin(uint32_t stream, uint32_t now)
@@ -312,7 +315,7 @@ static void call_begin(uint32_t now, uint32_t stream, int sound)
     c.sound = 0;
     c.quiet = no_voice();
     c.data_at = c.start_ms = now;
-    if (net != HSN_P25)
+    if (net != HSN_P25 && net != HSN_DMR)
         c.crypt = 0;
     hsj_init(&nm->jb, net == HSN_M17 ? 8 : net == HSN_P25 ? HS_IMBE_BITS : 9);
     /* the call display busy (the radio's own receiver): not played */
@@ -336,6 +339,7 @@ static void call_begin(uint32_t now, uint32_t stream, int sound)
         sound_on();
     if (net == HSN_DMR)
         LOGI("call: DMR %lu to %s %lu%s", (unsigned long)c.src, c.group ? "TG" : "ID", (unsigned long)c.dst,
+             c.crypt ? " (encrypted: not played)" : c.quiet ? " (not known to be clear: not played)" :
              c.dropped ? " (not played: the radio has a call)" : "");
     else if (net == HSN_P25 || net == HSN_NXDN)
         LOGI("call: %s %lu to TG %lu%s", net == HSN_P25 ? "P25" : "NXDN", (unsigned long)c.src, (unsigned long)c.dst,
@@ -373,6 +377,7 @@ static void call_long(uint32_t now)
     LOGW("call: ended here after %d s, the rest of it is not heard", HS_NET_CALL_MAX_MS / 1000);
     call_end(now);
     hs_rg_reset(&L->rg);
+    hs_dg_reset(&L->dg);
     hs_net_select(was);
 }
 
@@ -397,38 +402,131 @@ static void call_done(void)
     c.stream = 0;
 }
 
+/* the call on turned out to be encrypted: nothing of it that has not gone
+ * out yet may: not in the jitter buffer, not on its way to RF (hs_air.h) */
+static void call_crypt(void)
+{
+    c.crypt = c.quiet = 1;
+    hsj_init(&nm->jb, nm->jb.len);
+    if (hs_net_hooks && c.sound) {
+        if (hs_net_hooks->cut)
+            hs_net_hooks->cut();
+        hs_net_hooks->end();
+    }
+    c.sound = 0;
+    if (c.posting)
+        c.pending = 1 << CALL_T_SRC | 1 << CALL_T_DST;
+}
+
+/* the call on is P25's or DMR's, begun before it said it is clear, and says
+ * so now: a voice, if the channel is free for one (as in may_begin) */
+static int call_clear(uint32_t now)
+{
+    if (!c.quiet)
+        return 1;
+    if (hs_net_hooks && hs_net_hooks->may && !hs_net_hooks->may(cur, c.stream, now))
+        return 0;                       /* turned away, to its end */
+    c.quiet = 0;
+    return 1;
+}
+
 /* ---------------------------------------------------------- the networks */
+
+/* the DMR call on goes on with this packet; 0: it ended without an end, the
+ * packet is another call's (its stream, or in the same stream another
+ * talker, or a header after a pause), which may begin */
+static int dmr_goes_on(const struct hbp_dmrd *d, enum hs_dmr_kind r, uint32_t key, uint32_t now)
+{
+    if (key != c.stream)
+        return 0;
+    if ((r == HSD_HEADER || r == HSD_PI || r == HSD_VOICE) && (d->src != c.src || d->dst != c.dst || c.group != !d->priv))
+        return 0;
+    return !(c.crypt && r == HSD_HEADER && now - c.data_at >= HS_DG_GAP_MS);
+}
+
 static void dmr_in(const uint8_t *p, int n, uint32_t now)
 {
-    uint32_t value = 0;
+    struct hs_dgate *g = &L->dg;
+    uint32_t value = 0, key;
     struct hbp_dmrd d;
     enum hbp_kind k = hbp_parse(p, n, L->hb.id, &value, &d);
-    uint8_t f[3][9];
-    uint32_t src = 0, dst = 0;
-    int group = 0;
     enum hs_dmr_kind r;
 
     hbl_heard(&L->hb, now, k, value);
     if (k != HBP_DMRD || L->hb.state != HBL_LINKED || d.slot != L->slot)
         return;
-    if (mine() && d.stream != c.stream)
+    key = d.stream ? d.stream : 1;
+    if (mine() && key != c.stream && !(c.quiet && (c.crypt || now - c.data_at >= HS_DG_GAP_MS)))
         return;                         /* another stream: the one playing keeps the floor */
-    r = hs_dmr_rx(d.burst, d.frame_type, d.dtype, f, &src, &dst, &group);
-    if (!mine() && (r == HSD_HEADER || r == HSD_VOICE)) {
-        if (gone_on(d.stream ? d.stream : 1, now) || !may_begin(d.stream, now))
+    if (!mine() && gone_on(key, now))
+        return;
+    if (mine() && c.crypt && key == c.stream && g->stream != d.stream) {
+        /* another stream is in the gate meanwhile: this one's end is all we want of it */
+        uint8_t f[3][9];
+        uint32_t s, t;
+        int grp;
+
+        c.data_at = now;
+        if (hs_dmr_rx(d.burst, d.frame_type, d.dtype, f, &s, &t, &grp) == HSD_TERM)
+            call_end(now);
+        return;
+    }
+    if (!mine() && g->on && g->crypt < 0 && g->stream != d.stream && d.frame_type != HBP_FT_DATA_SYNC &&
+        now - g->last_ms < HS_DG_GAP_MS)
+        return;                         /* two at once, both joined late: one after the other */
+    r = hs_dg_in(g, d.burst, d.frame_type, d.dtype, d.stream, d.src, d.dst, d.priv, now);
+    if (r == HSD_OTHER)
+        return;                         /* data: not a call, and nothing to one */
+    if (mine() && !dmr_goes_on(&d, r, key, now)) {
+        if (key != c.stream && now - c.data_at < HS_DG_GAP_MS && !(g->crypt == 0 && g->n))
+            return;                     /* two at once: the first one stays shown until the other has a voice for us */
+        if (key == c.stream && r == HSD_HEADER && g->crypt > 0) {       /* that header is a new call's own word */
+            hs_dg_reset(g);
+            r = hs_dg_in(g, d.burst, d.frame_type, d.dtype, d.stream, d.src, d.dst, d.priv, now);
+        }
+        call_end(now);
+        if (c.quiet)
+            call_done();
+    }
+    if (!mine()) {
+        /* it begins with its first voice said to be clear; as encrypted when
+           that is known; or shown only, once it ends or goes on with no word
+           of it. (A header alone: a PI header may still follow it.) */
+        if (!(g->crypt > 0 ? r != HSD_TERM || g->bursts :
+              g->crypt == 0 ? g->n > 0 : g->bursts >= HS_DG_SHOW || (r == HSD_TERM && g->bursts)) ||
+            !may_begin(d.stream, now)) {
+            if (r == HSD_TERM)
+                hs_dg_reset(g);
+            else if (g->crypt == 0)
+                g->n = 0;               /* turned away: what was held is never played */
             return;
+        }
         c.src = d.src;                  /* the packet's own IDs: a late entry has them too */
         c.dst = d.dst;
         c.group = !d.priv;
+        c.crypt = g->crypt > 0;
         format(c.call, sizeof c.call, "%s", "");
         format(c.room, sizeof c.room, "%s %lu", c.group ? "TG" : "ID", (unsigned long)d.dst);
-        call_begin(now, d.stream ? d.stream : 1, 1);
+        call_begin(now, key, 0);
+    } else if (g->crypt > 0 && !c.crypt) {
+        call_crypt();
     }
-    if (r == HSD_VOICE && mine())
-        for (int i = 0; i < 3; i++)
-            hsj_put(&nm->jb, f[i], now);
-    else if (r == HSD_TERM && mine())
+    c.data_at = now;
+    hs_heard_touch(&nm->heard, 1, now / 1000);
+    if (g->crypt == 0 && g->n) {
+        if (call_clear(now)) {
+            sound_on();
+            for (int i = 0; i < g->n; i++)
+                hsj_put(&nm->jb, g->f[i], now);
+        }
+        g->n = 0;
+    }
+    if (r == HSD_TERM) {
+        if (c.quiet)
+            refused_end();              /* perhaps turned away when it said it is clear */
         call_end(now);
+        hs_dg_reset(g);
+    }
 }
 
 static void ysf_in(const uint8_t *p, int n, uint32_t now)
@@ -566,34 +664,6 @@ static void refl_begin(uint32_t now)
     refl_held(now);
 }
 
-/* the call on turned out to be encrypted: nothing of it that has not gone
- * out yet may: not in the jitter buffer, not on its way to RF (hs_air.h) */
-static void refl_crypt(void)
-{
-    c.crypt = c.quiet = 1;
-    hsj_init(&nm->jb, nm->jb.len);
-    if (hs_net_hooks && c.sound) {
-        if (hs_net_hooks->cut)
-            hs_net_hooks->cut();
-        hs_net_hooks->end();
-    }
-    c.sound = 0;
-    if (c.posting)
-        c.pending = 1 << CALL_T_SRC | 1 << CALL_T_DST;
-}
-
-/* the call on is P25's, begun before it said it is clear, and says so now:
- * a voice, if the channel is free for one (as in may_begin) */
-static int refl_clear(uint32_t now)
-{
-    if (!c.quiet)
-        return 1;
-    if (hs_net_hooks && hs_net_hooks->may && !hs_net_hooks->may(cur, 1, now))
-        return 0;                       /* turned away, to its end */
-    c.quiet = 0;
-    return 1;
-}
-
 /* the talker or the talk group came after the call began */
 static void refl_names(void)
 {
@@ -656,11 +726,11 @@ static void refl_in(int is_p25, const uint8_t *p, int n, uint32_t now)
         refl_names();
         if (g->crypt == 1) {
             if (!c.crypt)
-                refl_crypt();
+                call_crypt();
             g->n = 0;
         } else {
             hs_rg_keep(g, &ev, v);
-            if (is_p25 && g->crypt == 0 && !refl_clear(now))
+            if (is_p25 && g->crypt == 0 && !call_clear(now))
                 g->n = 0;
             refl_held(now);
         }
@@ -719,11 +789,12 @@ void hs_net_play(uint32_t now)
         call_long(now);
     net = call_net();
     /* a call with no frames (who is talking only): ended on the
-     * reflector's stream-end or after it goes quiet, and its display closed */
-    if ((net == HSN_P25 || net == HSN_NXDN) && !c.sound) {
+     * network's stream-end or after it goes quiet, and its display closed */
+    if ((net == HSN_P25 || net == HSN_NXDN || net == HSN_DMR) && !c.sound) {
         if (c.on && now - c.data_at >= MON_SILENT_MS) {
             call_end(now);
             hs_rg_reset(&nm->k[c.link].rg);
+            hs_dg_reset(&nm->k[c.link].dg);
         }
         if (c.posting && !c.on)
             call_done();
@@ -740,6 +811,7 @@ void hs_net_play(uint32_t now)
             if (c.on) {                 /* the network stopped with no end: over */
                 call_end(now);
                 hs_rg_reset(&nm->k[c.link].rg);
+                hs_dg_reset(&nm->k[c.link].dg);
             }
             call_done();
             continue;
@@ -792,6 +864,7 @@ void hs_net_configure(int n, const struct settings *s, const char *call, int wan
         if (mine())
             call_end(0);
         hs_rg_reset(&L->rg);
+        hs_dg_reset(&L->dg);
         L->long_on = 0;
         L->net = n;
     }
@@ -886,6 +959,7 @@ int hs_net_close_now(uint8_t *out)
     else if (net == HSN_NXDN)
         n = nxdnnet_close(out, HS_NET_OUT_MAX);
     hs_rg_reset(&L->rg);
+    hs_dg_reset(&L->dg);
     L->long_on = 0;
     if (c.link == cur) {
         if (c.on)

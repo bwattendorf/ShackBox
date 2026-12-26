@@ -131,27 +131,124 @@ int hs_dmr_tx_end(struct hs_dmr_tx *t, uint8_t voice[HS_DMR_BURST], int *vseq, u
     return made;
 }
 
+/* the LC of a voice LC header or a terminator; 0 not one, or not readable */
+static int dmr_lc_in(const uint8_t *burst, int dtype, uint8_t lc[12])
+{
+    return (dtype == DMR_DT_VOICE_LC_HEADER || dtype == DMR_DT_TERMINATOR_LC) && dmr_bptc196(burst, lc) &&
+           dmr_full_lc_check(lc, dtype == DMR_DT_VOICE_LC_HEADER ? DMR_MASK_VOICE_LC_HEADER : DMR_MASK_TERMINATOR_LC);
+}
+
 enum hs_dmr_kind hs_dmr_rx(const uint8_t burst[HS_DMR_BURST], int frame_type, int dtype, uint8_t frames[3][9],
                            uint32_t *src, uint32_t *dst, int *group)
 {
+    uint8_t lc[12];
+    dmr_lc_t f;
+
     if (frame_type == 0 || frame_type == 1) {   /* voice, voice sync (hbp.h HBP_FT_*) */
         dmr_voice_frames(burst, frames);
         return HSD_VOICE;
     }
-    if (frame_type == 2 && (dtype == DMR_DT_VOICE_LC_HEADER || dtype == DMR_DT_TERMINATOR_LC)) {
-        uint8_t lc[12];
-        dmr_lc_t f;
+    if (frame_type != 2 || !dmr_lc_in(burst, dtype, lc))
+        return HSD_OTHER;
+    dmr_lc_parse(lc, &f);
+    *src = f.src;
+    *dst = f.dst;
+    *group = f.flco == DMR_FLCO_GROUP;
+    return dtype == DMR_DT_VOICE_LC_HEADER ? HSD_HEADER : HSD_TERM;
+}
 
-        if (!dmr_bptc196(burst, lc) ||
-            !dmr_full_lc_check(lc, dtype == DMR_DT_VOICE_LC_HEADER ? DMR_MASK_VOICE_LC_HEADER : DMR_MASK_TERMINATOR_LC))
-            return HSD_OTHER;
-        dmr_lc_parse(lc, &f);
-        *src = f.src;
-        *dst = f.dst;
-        *group = f.flco == DMR_FLCO_GROUP;
-        return dtype == DMR_DT_VOICE_LC_HEADER ? HSD_HEADER : HSD_TERM;
+void hs_dg_reset(struct hs_dgate *g)
+{
+    memset(g, 0, sizeof *g);
+    g->crypt = -1;
+    g->next = -1;
+    dmr_emb_lc_reset(&g->emb);
+}
+
+/* the voice from here on may be another call's: clear has to be said again,
+ * and what is held is nobody's */
+static void dg_doubt(struct hs_dgate *g)
+{
+    if (g->crypt == 0)
+        g->crypt = -1;
+    g->n = 0;
+    g->next = -1;
+    dmr_emb_lc_reset(&g->emb);
+}
+
+static void dg_says(struct hs_dgate *g, int says)
+{
+    if (says > 0 || (says == 0 && g->crypt < 0))
+        g->crypt = (int8_t)says;
+}
+
+static void dg_voice(struct hs_dgate *g, const uint8_t *burst, int place)
+{
+    uint8_t cc, pi, lcss, frag[4], lc[9];
+
+    if (g->next >= 0 && place != g->next) {
+        if (!g->stream)
+            dg_doubt(g);
+        dmr_emb_lc_reset(&g->emb);
     }
-    return HSD_OTHER;
+    g->next = (int8_t)((place + 1) % 6);
+    if (place && dmr_emb(burst, &cc, &pi, &lcss)) {
+        dmr_embedded(burst, frag);
+        if (dmr_emb_lc_add(&g->emb, lcss, frag, lc))
+            dg_says(g, dmr_lc_privacy(lc));
+    } else {
+        dmr_emb_lc_reset(&g->emb);      /* a new superframe, or a fragment lost */
+    }
+    if (g->bursts < 255)
+        g->bursts++;
+    if (g->n > HS_DG_HOLD - 3) {        /* full: the oldest go */
+        memmove(g->f[0], g->f[3], sizeof g->f[0] * (HS_DG_HOLD - 3));
+        g->n = HS_DG_HOLD - 3;
+    }
+    dmr_voice_frames(burst, &g->f[g->n]);
+    g->n += 3;
+}
+
+enum hs_dmr_kind hs_dg_in(struct hs_dgate *g, const uint8_t burst[HS_DMR_BURST], int frame_type, int dtype,
+                          uint32_t stream, uint32_t src, uint32_t dst, int priv, uint32_t now)
+{
+    int voice = frame_type == 0 || frame_type == 1, says = -1;
+    enum hs_dmr_kind k = HSD_VOICE;
+    uint8_t lc[12];
+
+    if (!voice) {
+        if (frame_type != 2)
+            return HSD_OTHER;
+        if (dtype == DMR_DT_PI_HEADER) {        /* that it is one says it: its content is not read */
+            k = HSD_PI;
+            says = 1;
+        } else {
+            if (!dmr_lc_in(burst, dtype, lc))
+                return HSD_OTHER;
+            k = dtype == DMR_DT_VOICE_LC_HEADER ? HSD_HEADER : HSD_TERM;
+            says = dmr_lc_privacy(lc);
+        }
+    }
+    if (!g->on || g->stream != stream || g->src != src || g->dst != dst || g->priv != !!priv) {
+        hs_dg_reset(g);
+        g->on = 1;
+        g->stream = stream;
+        g->src = src;
+        g->dst = dst;
+        g->priv = !!priv;
+    } else if (now - g->last_ms >= HS_DG_GAP_MS || (k == HSD_HEADER && g->bursts)) {
+        dg_doubt(g);
+    }
+    g->last_ms = now;
+    if (voice)
+        dg_voice(g, burst, frame_type == 1 ? 0 : dtype % 6);
+    else if (k != HSD_TERM || says > 0)
+        dg_says(g, says);
+    if (k == HSD_HEADER)
+        g->bursts = 0;
+    if (g->crypt > 0)
+        g->n = 0;
+    return k;
 }
 
 /* ------------------------------------------------------------ YSF */

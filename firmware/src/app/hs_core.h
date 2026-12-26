@@ -95,6 +95,7 @@ enum hs_why {
     HSW_XC_MEM,         /* transcoding: no memory for the transcoder (the heap's floor holds) */
     HSW_XC_SLOW,        /* transcoding: a frame took too long (hs_xcode.h's CPU guard) */
     HSW_CRYPT,          /* transcoding: the call is encrypted (its voice can not be decoded) */
+    HSW_PRIV,           /* DMR: the call is encrypted: never passed on */
     HSW_NOT_PROVEN,     /* this network's voice that way is not shown to be right yet (hs_net_voice) */
     HSW_N
 };

@@ -516,6 +516,12 @@ static void rf_event(const struct hs_rf_ev *e, uint32_t now)
         if (y->state != HSRL_SENDING)
             lent->nets.how = HSR_NONE;
     }
+    if (e->type == HSE_IDS && was != HSRL_REFUSED && y->state == HSRL_REFUSED && y->why == HSW_PRIV) {
+        lent->nets.heard_mode = y->c.mode;      /* encrypted: no frame of it comes, said now */
+        lent->nets.why = HSW_PRIV;
+        lent->nets.to_link = lent->nets.claimed = -1;
+        lent->nets.how = HSR_NONE;
+    }
     if (was == HSRL_HEARD && y->state == HSRL_SENDING) {
         if (several)
             hs_mfloor_take(&lent->mf, HS_MF_RF, -1, now);
