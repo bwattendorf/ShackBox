@@ -72,6 +72,10 @@ unsigned remote_lines(void);            /* command lines run so far */
 /* output to the port, while it is open */
 int remote_send(const void *p, int n);  /* raw bytes; how many were taken */
 void say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+/* From here on say() waits for no network or web client: nothing sends to
+ * them any more (recover_main: the tick is stopped, a wait would not end).
+ * USB, which say() polls itself, as before. */
+void remote_no_wait(void);
 void fail(const char *fmt, ...) __attribute__((format(printf, 1, 2)));    /* "error: ..." */
 
 /* for commands */

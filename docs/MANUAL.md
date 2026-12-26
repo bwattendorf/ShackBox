@@ -716,22 +716,50 @@ when you touch it:
    progress. Every file is checked against the signed list before
    anything changes; a download that is cut (Wi-Fi lost, the server)
    or does not match is removed and your version keeps running.
-4. **INSTALL** reads every file back from the card, checks it, swaps the
-   files in, checks them again and restarts. The version before is kept on
-   the card.
-5. **GO BACK** puts the kept version back and restarts.
+4. **INSTALL** swaps the files in and restarts. The version before is kept
+   on the card, also at your first online update.
+5. **GO BACK** puts the kept version back and restarts. If a kept file is
+   missing or damaged it says so and changes nothing.
 
-**Keep a card reader at hand.** The radio is meant to put the old version
-back by itself when a new one keeps crashing, but that part is still being
-corrected: do not count on it. If a new version does not start, copy the
-old files back with a card reader.
+**Keep a card reader at hand** until this has been checked on a radio.
 
-Only ShackBox's own files are changed (APP.BIN, DSPPROG.BIN, WORLD.MAP, its
-apps). **BOOT.BIN is never updated over Wi-Fi**, only by copying it to the
-card. An update made for another radio model is refused. Never touched: the radio's flash or EEPROM, Icom's files,
-your settings, backups, WIFI.TXT or logs. If the radio is switched off
-in the middle, the next start mends the card and says so. Updates are
-signed by ShackBox's release key; anything else is refused.
+**The first minute.** A new version is on trial until it has run for about
+a minute with the screen and the radio working. You need do nothing.
+Switching off with POWER, restarting or opening an app is fine, but not
+while a file is being sent to or from the radio: that counts as a bad
+start.
+
+**If the new version crashes or hangs,** the radio waits with the reason on
+its screen, or stands still. Hold POWER for 1 second to switch off, then
+switch on again. After three bad starts in a row, the next start puts the
+old version back by itself and restarts. Pulling the power in the first
+minute also counts as a bad start.
+
+**When you must help yourself:**
+
+- The screen stays dark or frozen, but the radio switches off normally: the
+  old version does not come back by itself. Use a card reader.
+- The new version stops at once at every start, and four or five starts
+  change nothing: use a card reader.
+- It crashes later than the first minute: use GO BACK.
+
+**With a card reader:** look in `\IC-705\`. Delete `APP.BIN` only if
+`APP.PBI` is there, then rename `APP.PBI` to `APP.BIN`. If there is a
+`DSPPROG.PBI`, do the same with `DSPPROG.BIN`. Apps and FPGATEST stay new
+until you touch GO BACK. Or copy a full ShackBox release to the card.
+
+If you copy your own `APP.BIN` or `DSPPROG.BIN` to the card, no start
+replaces it. Only INSTALL and GO BACK do.
+
+Only ShackBox's own files are changed (APP.BIN, DSPPROG.BIN, FPGATEST.BIN,
+maps, languages, its apps). **BOOT.BIN is never updated over Wi-Fi**, only
+by copying it to the card. An update made for another radio model is
+refused. Never touched: the radio's flash or EEPROM, Icom's files, your
+settings, backups, WIFI.TXT or logs. If the radio is switched off in the
+middle, the next start mends the card and says so. If the page says a newer
+app or map may be left, INSTALL again. If the card cannot be read, nothing
+is changed and the next start tries again. Updates are signed by ShackBox's
+release key; anything else is refused.
 
 ### Going back to stock
 

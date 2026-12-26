@@ -26,7 +26,7 @@
  * download, sbx_upd_data_in ... sbx_upd_file_end_in / sbx_upd_download_failed_in)
  * -> sbx_upd_next_in ... until it returns SBX_UPD_NONE.
  *
- * The planner (about 5.5 kB) lives in memory the caller lends, not in a
+ * The planner (about 7 kB) lives in memory the caller lends, not in a
  * static: sbx_upd_work_size() bytes, from the heap while the update page
  * is open, say. Call sbx_upd_work_init once, then sbx_upd_init_in with the
  * keys, then the other *_in calls on that same pointer, then
@@ -56,6 +56,14 @@ extern "C" {
 #define SBX_UPD_VERIFY      8 /* re-read file `index` from the card at path, feed every
                                * byte to sbx_upd_verify_data_in, then sbx_upd_verify_end_in
                                * (or sbx_upd_verify_failed_in on a card error) (H2) */
+#define SBX_UPD_HASH        9 /* read the file at path, whatever its size, and feed it as for
+                               * VERIFY; sbx_upd_verify_missing_in if it is not there */
+#define SBX_UPD_OURS       10 /* done(1) if the updater itself wrote the file at path (the date
+                               * and time it gives its files), done(0) if anybody else did,
+                               * sbx_upd_verify_failed_in if that cannot be read */
+#define SBX_UPD_SAVE_KEPT  11 /* write sbx_upd_kept_text_in's text to path, flush */
+#define SBX_UPD_COPY       12 /* copy path over path2 in one step, path stays; done(0) if path
+                               * is missing or anything fails */
 
 struct sbx_upd_action {
     int32_t  kind;
@@ -84,7 +92,7 @@ struct sbx_upd_info {
  * -28 file count, -29 file size, -31 BOOT.BIN is not updated online
  * (install it from the card). */
 
-/* Bytes the caller must lend (about 5.5 kB). */
+/* Bytes the caller must lend (about 7 kB). */
 uint32_t sbx_upd_work_size(void);
 /* Make the update state in `mem` (`len` >= sbx_upd_work_size()). 0, -1
  * mem NULL, -2 len too small. The planner is not built until
@@ -119,19 +127,43 @@ int  sbx_upd_verify_data_in(void *work, const uint8_t *data, uint32_t len);
 int  sbx_upd_is_verifying_in(void *work);
 int  sbx_upd_verify_end_in(void *work);
 int  sbx_upd_verify_failed_in(void *work);
+/* SBX_UPD_HASH: no such file */
+int  sbx_upd_verify_missing_in(void *work);
+/* SHACKBOX/UPDATE/KEPT.TXT: what the files were that an install replaced
+ * (size and SHA-256, or none), so there is a way back also without
+ * PREVIOUS.TXT. The text to write for SBX_UPD_SAVE_KEPT: its length, or
+ * -10; and the card's text, given before a rollback or a recovery: 1
+ * taken, 0 not a whole one. */
+#define SBX_UPD_KEPT_MAX 2816
+int  sbx_upd_kept_text_in(void *work, uint8_t *out, uint32_t cap);
+int  sbx_upd_set_kept_in(void *work, const uint8_t *text, uint32_t len);
 int  sbx_upd_abort_in(void *work);
+/* previous may be NULL when KEPT.TXT was given. Refused with -8 (an offer
+ * stays as it was) when neither says that a file was another before. */
 int  sbx_upd_rollback_in(void *work, const uint8_t *installed, uint32_t ilen, const uint8_t *previous, uint32_t plen,
                          int32_t battery_ok, int32_t transmitting);
+/* A start with TRIAL.TXT on the card (its bytes): are APP.BIN and
+ * DSPPROG.BIN still that release's? Run the actions; then sbx_upd_reason_in
+ * is 0 yes, 9 no (the owner copied others there: the marks dropped, the
+ * files left), 6 a card error. 0, or < 0. */
+int  sbx_upd_trial_check_in(void *work, const uint8_t *trial, uint32_t len);
+/* The rollback without the operator: the release on trial did not start
+ * well. Files the owner replaced by hand since are left. */
+int  sbx_upd_trial_rollback_in(void *work, const uint8_t *installed, uint32_t ilen, const uint8_t *previous, uint32_t plen,
+                               int32_t battery_ok, int32_t transmitting);
 /* The new build started well (a core install's trial): keep it, drop the
  * TRIAL marker; the kept old version stays for a manual GO BACK. 0, < 0. */
 int  sbx_upd_confirm_in(void *work);
 int  sbx_upd_recover_in(void *work, const uint8_t *pending, uint32_t plen, const uint8_t *installed_or_null, uint32_t ilen,
                         const uint8_t *previous_or_null, uint32_t prevlen);
 /* 0 idle, 1 offer, 2 busy, 3 failed, 4 done (restart), 5 rolled back,
- * 6 broken (copy the card with a card reader; hold POWER for stock) */
+ * 6 broken (the next start tries again; if it keeps failing, copy the card
+ * with a card reader; hold POWER for stock) */
 int  sbx_upd_state_in(void *work);
 /* 0 none, 1 bad hash, 2 too long, 3 cut, 4 low battery, 5 transmitting,
- * 6 card error, 7 aborted, 8 not restorable */
+ * 6 card error, 7 aborted, 8 not restorable, 9 the owner replaced the
+ * files by hand (they are left as they are), 10 mended, but a file of the
+ * new release may be left (nothing said what was there before) */
 int  sbx_upd_reason_in(void *work);
 void sbx_upd_progress_in(void *work, uint32_t *done, uint32_t *total);
 

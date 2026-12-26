@@ -59,6 +59,10 @@ radios; ShackBox speaks DMR and is not a Motorola product. **Cross-mode** (XCODE
 - Web microphone: the firmware now accepts audio from the web page's
   microphone, but nothing is put on the air yet.
 - Layout and HAMCLOCK fixes from the beta.3 known-issues list.
+- **Online update** (SET > Online Update): a new version is on trial for its
+  first minute. After three bad starts in a row, the next start puts the old
+  version back by itself. Tested on a computer only, so keep a card reader
+  at hand; the manual says what to do if the old version does not come back.
 - Beta.4 is meant to be the first *signed* online update (a maintainer
   step, not something you do).
 

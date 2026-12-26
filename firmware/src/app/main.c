@@ -94,6 +94,7 @@
 #include "pskrep.h"
 #include "track_card.h"
 #include "eebackup.h"
+#include "update.h"
 #include "upd_run.h"
 #include "call_ui.h"
 #include "dsp_files.h"
@@ -353,6 +354,7 @@ static void gui_task(void *arg)
             stats.worst_ms = ms;
         stats.frames++;
         stats.flush_ms = lv_port_flush_ms();
+        upd_run_alive(UPD_ALIVE_SCREEN);
 
         if (xTaskGetTickCount() - last >= pdMS_TO_TICKS(100)) {
             last += pdMS_TO_TICKS(100);
@@ -569,10 +571,11 @@ void app_switch_off(void)
     bt_off_wait(2500);                  /* the BT module told and off first, as stock */
     hotspot_off_wait(1000);             /* the reflector told: unlinked (if the hotspot ran) */
     wifi_off_wait(3000);                /* the Wi-Fi module stopped (sl_Stop), as stock */
+    upd_run_off_wait(15000);            /* an online update's card write: its file whole (upd_run.h) */
     vTaskSuspendAll();                  /* nobody else draws or touches USB now */
     charger_switch_off();               /* the CHARGE LED off; the charger goes on as set */
     watchdog_stop();                    /* the remote task stops too; POWER may stay held */
-    if (!remote_busy()) {               /* not with the card mid-write */
+    if (!remote_busy() && !upd_working()) {     /* not with the card mid-write */
         settings_save();
         wifi_file_poll();               /* a Wi-Fi change not yet on the card */
         memory_flush();                 /* a memory channel just written */
@@ -581,6 +584,7 @@ void app_switch_off(void)
         rec_flush();                    /* a recording: ended and kept */
         pic_flush();                    /* a D-STAR capture: the same */
         track_card_flush();             /* the GPS track: written, its file closed */
+        upd_run_leaving();              /* a version on trial ended as it should (upd_run.h) */
         log_write(LOG_INFO, "power", "switching off");
         log_card_save_all(2000);        /* the log's last lines (log_card.h) */
     }
@@ -606,6 +610,7 @@ void app_leaving(void)
     rec_flush();
     pic_flush();
     track_card_flush();
+    upd_run_leaving();                  /* a version on trial ended as it should (upd_run.h) */
     log_card_save_all(2000);            /* the log's last lines (log_card.h) */
 }
 
@@ -808,6 +813,7 @@ static void dsp_task(void *arg)
                 morse_play_tick();  /* MENU > DIGITAL > MORSE: the paddle and touch keys sampled */
             }
             radio_poll();
+            upd_run_alive(UPD_ALIVE_RADIO);
             if (radio_ptt_held())
                 morse_play_cut();       /* the start-up greeting (startup_cw.h) ends at the PTT */
             voice_radio_poll();         /* SET > Voice Modes: its requests, the AGC / filters / NB kept */

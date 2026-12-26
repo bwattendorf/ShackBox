@@ -31,6 +31,17 @@ static uint8_t *sw_fsec, *sw_dsec, *sw_csec;     /* a FAT sector, a directory se
 static uint32_t sw_fat_at, sw_dir_at;
 static int sw_fat_ok, sw_dir_ok;
 
+/* one sector, tried twice: a card's passing error is no reason to stop */
+static int sw_read(uint32_t lba, uint32_t n, uint8_t *b)
+{
+    int r = sd_read(lba, n, b);
+
+    if (!r)
+        return 0;
+    upd_card_pause();
+    return sd_read(lba, n, b);
+}
+
 static uint32_t sw_le16(const uint8_t *p)
 {
     return p[0] | p[1] << 8;
@@ -49,7 +60,7 @@ static int sw_volume(void)
     uint32_t part = 0, reserved, entries, total, spc;
     int r;
 
-    if ((r = sd_read(0, 1, b)))
+    if ((r = sw_read(0, 1, b)))
         return r;
     if (sw_le16(b + 510) != 0xAA55)
         return E_NOFS;
@@ -64,7 +75,7 @@ static int sw_volume(void)
         }
         if (!part)
             return E_NOFS;
-        if ((r = sd_read(part, 1, b)))
+        if ((r = sw_read(part, 1, b)))
             return r;
         spc = b[13];
         if (!(sw_le16(b + 510) == 0xAA55 && sw_le16(b + 11) == 512 && spc && !(spc & (spc - 1)) && sw_le16(b + 14) &&
@@ -101,7 +112,7 @@ static int sw_fat_entry(uint32_t c, uint32_t *next, int *kind)
 
     if (!sw_fat_ok || sw_fat_at != lba) {
         sw_fat_ok = 0;
-        if ((r = sd_read(lba, 1, sw_fsec)))
+        if ((r = sw_read(lba, 1, sw_fsec)))
             return r;
         sw_fat_at = lba;
         sw_fat_ok = 1;
@@ -152,11 +163,11 @@ static int sw_mirror(uint32_t *mirrored)
     for (uint32_t s = 0; s < sw.fat_size; s++) {
         int r;
 
-        if ((r = sd_read(sw.fat_lba + s, 1, sw_dsec)))
+        if ((r = sw_read(sw.fat_lba + s, 1, sw_dsec)))
             return r;
         sw_dir_ok = 0;
         for (uint32_t i = 1; i < sw.fats; i++) {
-            if ((r = sd_read(sw.fat_lba + i * sw.fat_size + s, 1, sw_csec)))
+            if ((r = sw_read(sw.fat_lba + i * sw.fat_size + s, 1, sw_csec)))
                 return r;
             if (memcmp(sw_dsec, sw_csec, 512)) {
                 if ((r = sd_write(sw.fat_lba + i * sw.fat_size + s, 1, sw_dsec)))
@@ -223,7 +234,7 @@ static int sw_walk_tree(void)
         }
         if (!sw_dir_ok || sw_dir_at != f->lba) {
             sw_dir_ok = 0;
-            if ((r = sd_read(f->lba, 1, sw_dsec)))
+            if ((r = sw_read(f->lba, 1, sw_dsec)))
                 return r;
             sw_dir_at = f->lba;
             sw_dir_ok = 1;
