@@ -110,11 +110,9 @@ hs_net.c:call_begin: %net_hooks
 hs_net.c:call_end: %net_hooks
 hs_net.c:may_begin: %net_hooks
 hs_net.c:refused_end: %net_hooks
-hs_net_datagram: %net_hooks
 hs_net_play: %net_hooks voc_cmd.c:frame_in
 hs_tune.c:usable: radio_mode_ok
 hs_tune.c:ask: tune_ask
-hs_tune_poll: radio_mode_ok tune_ask
 hs_air_begin: %air_ops xc_take
 hs_air_init: %air_ops vPortFree
 hs_air_poll: %air_ops
@@ -126,7 +124,6 @@ nt_tx_frame: count_send
 nt_tx.c:ysfd: count_send
 count_send: nt_send
 udp_peer_poll: rx_in rx_in1 rx_in2
-udp_peer.c:poll_one: rx_in rx_in1 rx_in2
 
 # ------------------------------------------------------------ the voc task
 link_run: %dv_m17 %dv_dmr %dv_p25 %dv_ysf %dv_nxdn48 %dv_nxdn96 %dv_dstar %dv_gen voc_ticks xc_tick

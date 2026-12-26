@@ -1022,7 +1022,7 @@ void hotspot_ui_update(void)
         for (int i = 0; i < p.nets.count && n < (int)sizeof t - 1; i++, n = (int)strlen(t))
             lv_snprintf(t + n, sizeof t - (unsigned)n, "%s%d %s %s%s", i ? "   " : "", i + 1,
                         p.nets.l[i].bad ? "-" : hs_net_name(p.nets.l[i].net),
-                        p.nets.l[i].link == HS_LINKED ? LV_SYMBOL_OK : "...", p.nets.l[i].talking ? " *" : "");
+                        p.nets.l[i].bad ? "" : p.nets.l[i].link == HS_LINKED ? "OK" : "...", p.nets.l[i].talking ? " *" : "");
         lv_label_set_text(p.link_more, t);
     }
     /* the keys: LINK as it is, the reflector, the module */

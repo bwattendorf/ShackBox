@@ -67,13 +67,14 @@ def pages(out):
     return found
 
 
-def cp_card(ja):
-    """a card's folder: on channel 60000 at the last switch-off, and Japanese chosen (@ja)"""
+def cp_card(ja, ch=60000):
+    """a card's folder: on channel @ch (0 none) at the last switch-off, and Japanese chosen (@ja)"""
     d = pathlib.Path(tempfile.mkdtemp(prefix="sim_cp_"))
     (d / "IC-705").mkdir()
     s = bytearray(SETTINGS_SIZE)
-    struct.pack_into("<I", s, CP_CRC_AT, 0x12345678)
-    struct.pack_into("<H", s, CP_CH_AT, 60000)
+    if ch:
+        struct.pack_into("<I", s, CP_CRC_AT, 0x12345678)
+        struct.pack_into("<H", s, CP_CH_AT, ch)
     if ja:
         s[LANG_AT] = LANG_CARD
     (d / "IC-705" / "SETTINGS.BIN").write_bytes(
@@ -110,8 +111,13 @@ def cp_texts(out_dir):
 def hotspot_links(out_dir):
     """DV GW > SETUP > LINKS (docs/HOTSPOT_AUTO.md) with three networks, one
     line of them bad, in both languages"""
+    # the page's fonts have no LV_SYMBOL_ glyphs (a box is drawn): only the
+    # keyboard's keys, in LVGL's own font, may use them
+    src = (REPO / "src" / "app" / "hotspot_ui.c").read_text(encoding="utf-8")
+    ok(re.search(r"lv_(?:snprintf|label_set_text)\([^;]*LV_SYMBOL_", src) is None,
+       "hotspot_ui.c: no LV_SYMBOL_ glyph in a text of the page")
     for lang in ("en", "ja"):
-        card = cp_card(lang == "ja")
+        card = cp_card(lang == "ja", 0)
         (card / "SHACKBOX" / "CONFIG").mkdir(parents=True)
         (card / "SHACKBOX" / "CONFIG" / "HOTSPOT.TXT").write_text(
             "NET2=DMR,tgif.example.net,TG=16776415,PREFIX=3100000,DEFAULT\r\n"
@@ -124,7 +130,13 @@ def hotspot_links(out_dir):
         found = pages(r.stdout)
         for p in re.findall(r"^echo page (\S+)", LINKS_SCRIPT.read_text(), re.M):
             n, lines = found.get(p, (None, []))
-            ok(n == 0, "%s, %s: %s faults%s" % (p, lang, n, "".join("\n  " + x for x in lines)))
+            # SETUP's panel (the whole page's size, opaque) lies over the page
+            # it was opened from: a text under all of it is not a fault
+            under = [i for i, x in enumerate(lines) if x == 'fit:   by 0,45-479,267 ""' and i
+                     and lines[i - 1].startswith("fit: covered ")]
+            rest = [x for i, x in enumerate(lines) if i not in under and i + 1 not in under]
+            ok(n is not None and n == len(under) and not rest,
+               "%s, %s: %s faults%s" % (p, lang, n, "".join("\n  " + x for x in rest)))
 
 
 def main():
