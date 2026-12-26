@@ -53,13 +53,14 @@ static void make_card(void)
     ic705_dir = cluster;
 }
 
-/* the free bytes from 900 and the code plug channel's in @s: 0 none set */
+/* the free bytes from 901 and the code plug channel's in @s: 0 none set
+ * (900 is ft8_log_ask, a real setting now, not counted here) */
 static int cp_words(const struct settings *s)
 {
     int v = s->cp_ch != 0 || s->cp_crc != 0;
 
-    for (unsigned i = 0; i < sizeof s->pad900; i++)
-        v |= s->pad900[i];
+    for (unsigned i = 0; i < sizeof s->pad901; i++)
+        v |= s->pad901[i];
     for (unsigned i = 0; i < sizeof s->pad930; i++)
         v |= s->pad930[i];
     return v != 0;
@@ -516,8 +517,9 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, vox_anti), 897);  /* ... ANTI VOX */
     CHECK_EQ((int)offsetof(struct settings, vox_delay), 898); /* ... VOX DELAY */
     CHECK_EQ((int)offsetof(struct settings, pad899), 899);
-    CHECK_EQ((int)offsetof(struct settings, pad900), 900);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad900, 24);         /* 900..923, free */
+    CHECK_EQ((int)offsetof(struct settings, ft8_log_ask), 900);       /* SET > Function "log FT8 without asking" */
+    CHECK_EQ((int)offsetof(struct settings, pad901), 901);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad901, 23);         /* 901..923, free */
     CHECK_EQ((int)offsetof(struct settings, cp_crc), 924);    /* the code plug channel the radio is on (cp_tune.h) */
     CHECK_EQ((int)offsetof(struct settings, cp_ch), 928);
     CHECK_EQ((int)offsetof(struct settings, pad930), 930);

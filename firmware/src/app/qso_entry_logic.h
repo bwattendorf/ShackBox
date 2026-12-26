@@ -42,6 +42,10 @@ struct qso_draft {
     char sat_name[12];       /* with QSO_PATH_SAT */
     uint32_t hz;             /* the transmit frequency, Hz */
     int  mode;               /* RADIO_* (drivers/radio.h) */
+    char adif_mode[10];      /* set for a data mode the radio has no RADIO_* for
+                              * (FT8, FT4, JT9 ...): used in place of @mode's
+                              * ADIF mode; "" uses @mode (qso_mode_adif) */
+    char adif_submode[10];   /* the submode that goes with adif_mode; "" none */
 };
 
 /* Zero a draft and set the reports to the mode's usual default (59 for
@@ -56,6 +60,11 @@ void qso_draft_defaults(struct qso_draft *d);
  * and M17 also name the kind in the mode; P25, NXDN and FreeDV map the mode
  * to DIGITALVOICE and name the kind only in the submode. */
 void qso_mode_adif(int radio_mode, const char **mode, const char **submode);
+
+/* The ADIF mode and submode for a draft: its adif_mode/adif_submode when set
+ * (a data mode with no RADIO_*), else qso_mode_adif of its radio mode. *@mode
+ * is never NULL; *@submode is "" when there is none. */
+void qso_draft_mode(const struct qso_draft *d, const char **mode, const char **submode);
 
 /* The ADIF PROP_MODE string a PATH becomes: NULL for Direct (the field is
  * left out), "RPT", "INTERNET" or "SAT". */

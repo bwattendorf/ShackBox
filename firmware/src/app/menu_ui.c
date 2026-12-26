@@ -932,7 +932,7 @@ static enum page menu_page(int m)
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_BCL, F_TOT,
        F_VOX_GAIN, F_VOX_ANTI, F_VOX_DELAY,     /* VOX's (vox.h, #118); VOX itself: the VOX key */
-       F_TX_AUTO, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
+       F_TX_AUTO, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_FT8_LOGASK, F_SCOPE_ID,
        F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_PSKREP, F_HEARD,
 #ifdef SBX_RX800
        F_RX800,                         /* 851..868 MHz receive-only build option (RX800=1, rx800.h) */
@@ -2095,6 +2095,10 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_FT8_IN_BACKGROUND);
         lv_snprintf(t, size, "%s", s.ft8_bg ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
+    case F_FT8_LOGASK:                  /* a finished FT8/FT4 contact: saved at once, or the card asks (ft8_ui.c) */
+        *name = tr(STR_MENU_LOG_FT8_NO_ASK);
+        lv_snprintf(t, size, "%s", s.ft8_log_ask ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
     case F_SCOPE_ID:                    /* the mode detector's guesses on the band scope (autoid.h) */
         *name = tr(STR_MENU_MODE_LABELS_ON_SCOPE);
         lv_snprintf(t, size, "%s", s.scope_labels ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
@@ -2335,6 +2339,11 @@ static void func_open(int i)
         s.ft8_bg = !s.ft8_bg;
         settings_set(&s);
         LOGI("FT8 in Background %s (SET > Function)", s.ft8_bg ? "on" : "off");
+        break;
+    case F_FT8_LOGASK:
+        s.ft8_log_ask = !s.ft8_log_ask;
+        settings_set(&s);
+        LOGI("Log FT8 without asking %s (SET > Function)", s.ft8_log_ask ? "on" : "off");
         break;
     case F_SCOPE_ID:
         s.scope_labels = !s.scope_labels;
