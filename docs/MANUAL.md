@@ -3899,6 +3899,54 @@ defaults. Receive only: nothing here transmits.
 Status: **the rules engine is built and tested on a PC, not yet on a radio**;
 the on-radio awards page and log sync are being built separately (beta.4).
 
+#### Needed flags
+
+Turn **needed flags** on and ShackBox marks every station it decodes, spots
+or hears -- in the FT8/FT4 list, the CW skimmer, the POTA and SOTA spot
+lists, the D-STAR/DMR/C4FM last-heard and history rows, and on the entry
+card when you log a contact -- as one you still need, one you have worked,
+or one that counts for nothing, from the awards you turned on in
+`AWARDS.TXT`. It is **off by default** and, while on, uses about 29 kB of
+memory only for as long as it is on (nothing when off). It never transmits.
+
+The mark on the left of a row is a **letter**, a **bar shape** and a colour,
+so you can read it in sunlight, in grey-scale, and if you are colour-blind --
+the colour never carries the meaning on its own:
+
+| Letter | Meaning |
+|---|---|
+| `E` | a new DXCC entity |
+| `Z` | a new zone or continent (WAZ, WAC) |
+| `S` | a new US state (WAS) |
+| `G` | a new grid (VUCC, FFMA) |
+| `I` | a new island (IOTA) |
+| `X` | a new prefix (WPX) |
+| `P` / `T` | a new park (POTA) or summit (SOTA) |
+| `W` | a call you marked as wanted |
+| `Eb` `Em` `Sb` `Sm` | worked already, but new on this **b**and or **m**ode |
+| `S?` | maybe a new state (the state is a guess) |
+| `?` | worked before, not yet confirmed |
+| `-` | counts for nothing here (see why below) |
+| (blank) | worked and confirmed -- nothing needed |
+
+The bar shape: a **solid** bar is a brand new one, a **hollow** bar is new on
+a band or mode (or a guess), a **dotted** bar is worked-but-not-confirmed,
+and no bar means nothing is needed. Touch a row to see every award's answer
+in words, and, when a contact would not count, exactly why -- for example
+"via a repeater: counts for nothing", "digital voice counts as Phone, not
+Digital", "60 m: no ARRL award counts 60 m", or "satellite: counts only for
+the Satellite award". A station heard **through a repeater or a hotspot**
+shows `-` on every award, because such a contact counts for none of them.
+
+The alert sound (optional, off by default) plays a short two-tone for a
+brand new one and a single tick for new-on-a-band-or-mode. It never sounds
+while you are transmitting, never twice for the same call within ten
+minutes, and never for a guess.
+
+Status: **the flag engine and its text are built and tested on a PC, not
+yet on a radio**; the on-screen marks on each list, the "Awards I am working
+on" page and the alert tone are wired up in beta.4.
+
 ## 7. Troubleshooting, bug reports and FAQ
 
 ### Troubleshooting
