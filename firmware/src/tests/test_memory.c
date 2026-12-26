@@ -121,9 +121,9 @@ static void test_round_trip(void)
     int n;
 
     memset(a, 0, sizeof a);
-    a[0] = (struct mem_ch){ 146520000, RADIO_FM, "Calling" };
-    a[41] = (struct mem_ch){ 3573000, RADIO_USB, "" };
-    a[99] = (struct mem_ch){ 1000000000, RADIO_AM, "edge" };
+    a[0] = (struct mem_ch){ .hz = 146520000, .mode = RADIO_FM, .name = "Calling" };
+    a[41] = (struct mem_ch){ .hz = 3573000, .mode = RADIO_USB };
+    a[99] = (struct mem_ch){ .hz = 1000000000, .mode = RADIO_AM, .name = "edge" };
     n = memory_format(t, sizeof t, a);
     CHECK(n > 0);
     CHECK(has(t, "1,146.520000,FM,Calling\r\n"));
@@ -132,7 +132,7 @@ static void test_round_trip(void)
     CHECK(!memcmp(a, got, sizeof a));
     /* every channel full, the longest names: still fits the file's buffer */
     for (int i = 0; i < MEM_N; i++) {
-        a[i] = (struct mem_ch){ 470000000 + (uint32_t)i, RADIO_NXDN48, "" };
+        a[i] = (struct mem_ch){ .hz = 470000000 + (uint32_t)i, .mode = RADIO_NXDN48 };
         memset(a[i].name, 'W', MEM_NAME);
     }
     {
@@ -147,7 +147,7 @@ static void test_round_trip(void)
 /* a change goes to the card SAVE_DELAY after it, and comes back at a start */
 static void test_card(void)
 {
-    struct mem_ch c = { 162550000, RADIO_FM, "NOAA" }, out;
+    struct mem_ch c = { .hz = 162550000, .mode = RADIO_FM, .name = "NOAA" }, out;
     uint32_t cluster, size;
 
     make_card();
@@ -223,7 +223,7 @@ static void test_card(void)
  * in \IC-705 (not moved: the card was full) used there until it is */
 static void test_card_config(void)
 {
-    struct mem_ch c = { 145500000, RADIO_FM, "CALL" }, out;
+    struct mem_ch c = { .hz = 145500000, .mode = RADIO_FM, .name = "CALL" }, out;
     uint32_t cluster, size, home, cfg;
 
     make_card();
@@ -320,12 +320,129 @@ static void test_upgrade(void)
     CHECK(host_same(got[1].name, "kept"));
 }
 
+/* MEMEXT.CSV: a channel's repeater shift, tone/squelch and FM-N width,
+ * both ways, byte for byte as the CHIRP import writes them */
+static void test_ext(void)
+{
+    char line[160];
+    struct mem_ch c;
+    int ch, n;
+
+    /* format: DUP-, 600 kHz, TSQL on 88.5 Hz (index 8), FM-N */
+    memset(&c, 0, sizeof c);
+    c.hz = 146520000u;
+    c.dup = MEM_DUP_MINUS;
+    c.offset = 600000u;
+    c.tmode = TONE_TSQL;
+    c.ctcss = 8;
+    c.narrow = 1;
+    CHECK(memory_ext_any(&c));
+    n = memory_ext_format_line(line, sizeof line, 5, &c);
+    CHECK(n > 0);
+    CHECK_STR(line, "5,146.520000,-,0.600000,T88.5,T88.5,,N,,\r\n");
+
+    /* TONE (sent only), no shift */
+    memset(&c, 0, sizeof c);
+    c.hz = 145230000u;
+    c.tmode = TONE_TONE;
+    c.ctcss = 12;                       /* 100.0 Hz */
+    CHECK(memory_ext_any(&c));
+    n = memory_ext_format_line(line, sizeof line, 7, &c);
+    CHECK_STR(line, "7,145.230000,,,T100.0,,,,,\r\n");
+
+    /* DTCS 023 reversed, DUP+ */
+    memset(&c, 0, sizeof c);
+    c.hz = 440000000u;
+    c.dup = MEM_DUP_PLUS;
+    c.offset = 5000000u;
+    c.tmode = TONE_DTCS;
+    c.dcs = 023;                        /* octal 023 = 19 */
+    c.dcs_inv = 1;
+    n = memory_ext_format_line(line, sizeof line, 9, &c);
+    CHECK_STR(line, "9,440.000000,+,5.000000,D023R,D023R,,,,\r\n");
+
+    /* a channel with nothing: no line is wanted for it */
+    memset(&c, 0, sizeof c);
+    c.hz = 7074000u;
+    CHECK(!memory_ext_any(&c));
+
+    /* parse a line the way the CHIRP import writes it (DUP-, TSQL, FM-N,
+     * with SKIP/COMMENT the import's) */
+    strcpy(line, "5,146.520000,-,0.600000,T88.5,T88.5,S,N,,repeater");
+    CHECK_EQ(memory_ext_parse_line(line, &ch, &c), 1);
+    CHECK_EQ(ch, 5);
+    CHECK_EQ(c.hz, 146520000u);
+    CHECK_EQ(c.dup, MEM_DUP_MINUS);
+    CHECK_EQ(c.offset, 600000u);
+    CHECK_EQ(c.tmode, TONE_TSQL);
+    CHECK_EQ(c.ctcss, 8);
+    CHECK_EQ(c.narrow, 1);
+    CHECK_EQ(c.ext_keep, 1);
+
+    /* a DCS line */
+    strcpy(line, "9,440.000000,+,5.000000,D023R,D023R,,,,");
+    CHECK_EQ(memory_ext_parse_line(line, &ch, &c), 1);
+    CHECK_EQ(c.tmode, TONE_DTCS);
+    CHECK_EQ(c.dcs, 023);
+    CHECK_EQ(c.dcs_inv, 1);
+
+    /* "split" and "off" keep the line but add no shift here */
+    strcpy(line, "3,146.520000,split,0.600000,,,,,,");
+    CHECK_EQ(memory_ext_parse_line(line, &ch, &c), 1);
+    CHECK_EQ(c.dup, MEM_DUP_SIMPLEX);
+    CHECK_EQ(c.ext_keep, 1);
+    strcpy(line, "4,146.520000,off,,,,,,RXONLY:off,");
+    CHECK_EQ(memory_ext_parse_line(line, &ch, &c), 1);
+    CHECK_EQ(c.dup, MEM_DUP_SIMPLEX);
+
+    /* the header and a comment: nothing to read */
+    strcpy(line, "CH,FREQUENCY,DUPLEX,OFFSET,TXSQ,RXSQ,SKIP,NARROW,TX,COMMENT");
+    CHECK_EQ(memory_ext_parse_line(line, &ch, &c), 0);
+    strcpy(line, "# a comment");
+    CHECK_EQ(memory_ext_parse_line(line, &ch, &c), 0);
+
+    /* bad lines: wrong field count, an unknown duplex, a tone not in the
+     * table, a bad DCS */
+    strcpy(line, "5,146.52,-,0.6,T88.5,T88.5,,N,,too,many");    /* 11 fields */
+    CHECK_EQ(memory_ext_parse_line(line, &ch, &c), -1);
+    strcpy(line, "5,146.52,X,,,,,,,");
+    CHECK_EQ(memory_ext_parse_line(line, &ch, &c), -1);
+    strcpy(line, "5,146.52,,,T11.1,,,,,");                      /* no 11.1 Hz tone */
+    CHECK_EQ(memory_ext_parse_line(line, &ch, &c), -1);
+    strcpy(line, "5,146.52,,,D999N,,,,,");                      /* no DCS 999 */
+    CHECK_EQ(memory_ext_parse_line(line, &ch, &c), -1);
+
+    /* format then parse: the extras come back the same */
+    memset(&c, 0, sizeof c);
+    c.hz = 441000000u;
+    c.dup = MEM_DUP_PLUS;
+    c.offset = 5000000u;
+    c.tmode = TONE_TONE;
+    c.ctcss = 20;
+    n = memory_ext_format_line(line, sizeof line, 42, &c);
+    CHECK(n > 0 && line[n - 1] == '\n');
+    line[n - 2] = 0;                    /* drop the CRLF before parsing */
+    {
+        struct mem_ch back;
+
+        CHECK_EQ(memory_ext_parse_line(line, &ch, &back), 1);
+        CHECK_EQ(ch, 42);
+        CHECK_EQ(back.hz, c.hz);
+        CHECK_EQ(back.dup, c.dup);
+        CHECK_EQ(back.offset, c.offset);
+        CHECK_EQ(back.tmode, c.tmode);
+        CHECK_EQ(back.ctcss, c.ctcss);
+        CHECK_EQ(back.narrow, 0);
+    }
+}
+
 int main(void)
 {
     test_parse();
     test_upgrade();
     test_fields();
     test_round_trip();
+    test_ext();
     test_card();
     test_card_config();
     return check_done("test_memory");

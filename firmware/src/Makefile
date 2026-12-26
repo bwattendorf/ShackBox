@@ -1448,6 +1448,9 @@ export TEST_SRC_fm_pre := dsp/keyer.c dsp/tonesq.c
 export TEST_SRC_nfm_meter := dsp/tonesq.c
 TESTS += tone_dsp
 export TEST_SRC_tone_dsp := dsp/keyer.c dsp/tonesq.c dsp/nfm.c dsp/agc.c
+# test_memory: MEMORY.CSV and MEMEXT.CSV (memory.c; the extras use the
+# CTCSS/DCS tables in drivers/tone_sql.c)
+export TEST_SRC_memory := drivers/tone_sql.c
 # test_tone: the ARM's side (drivers/tone_sql.c), its tables against the SHARC's
 TESTS += tone
 export TEST_SRC_tone := dsp/tonesq.c dsp/filt.c

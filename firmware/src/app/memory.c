@@ -36,6 +36,22 @@ static struct file_job *job_take(void)
     return heap_room(sizeof(struct file_job)) ? pvPortMalloc(sizeof(struct file_job)) : 0;
 }
 
+/* MEMEXT.CSV (the extras beside MEMORY.CSV): read into @old, the new text
+ * built into @out, both from the heap only while the card's task works it;
+ * a channel's old line found by @off (its start in @old + 1, 0 none) and
+ * @len. A line is at most 112 bytes (CHIRP's longest), so 100 of them and
+ * the header fit EXT_MAX. */
+#define EXT_MAX 11352                      /* SBX_CHIRP_EXT_TEXT_MAX */
+struct ext_job {
+    char old[EXT_MAX + 1] __attribute__((aligned(4)));
+    char out[EXT_MAX] __attribute__((aligned(4)));
+    struct mem_ch snap[MEM_N];
+    uint16_t off[MEM_N], len[MEM_N];
+};
+
+static void memext_load(void);
+static int memext_save(void);
+
 /* the radio's own names (radio_ui.c), for the file */
 static const char *const names[RADIO_MODES] = {
     "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM",
@@ -260,6 +276,180 @@ int memory_format(char *out, int size, const struct mem_ch *in)
     return n < size ? n : -1;
 }
 
+/* --------------------------------------------- the extras (MEMEXT.CSV)
+ *
+ * MEMEXT.CSV holds, beside MEMORY.CSV, a channel's repeater shift, CTCSS
+ * or DCS tone and FM-N width. Its columns, as the CHIRP import writes them
+ * (crates/chirp, docs/CHIRP.md), are
+ *   CH,FREQUENCY,DUPLEX,OFFSET,TXSQ,RXSQ,SKIP,NARROW,TX,COMMENT
+ * with DUPLEX "", "-", "+", "split" or "off"; OFFSET in MHz for "-"/"+";
+ * TXSQ/RXSQ "" or "T<Hz>" (a CTCSS tone, "T88.5") or "D<nnn><N|R>" (a DCS
+ * code, "D023N"); NARROW "N". The reader here keeps the shift/tone/width;
+ * SKIP, TX (the receive-only mark) and COMMENT are the CHIRP import's and
+ * are not set on this radio. */
+
+/* a TXSQ/RXSQ field @s: 0 none, 1 a CTCSS tone (*@v its index), 2 a DCS
+ * code (*@v the code, *@inv its polarity); -1 if it is not one */
+static int ext_sq(const char *s, int *v, int *inv)
+{
+    if (!*s)
+        return 0;
+    if (s[0] == 'T') {                  /* "T88.5": tenths of a hertz */
+        uint32_t whole = 0, tenth;
+        const char *p = s + 1, *dot = strchr(s, '.');
+
+        if (!dot || !p[0])
+            return -1;
+        for (; p < dot; p++) {
+            if (*p < '0' || *p > '9' || whole > 3000)
+                return -1;
+            whole = whole * 10 + (uint32_t)(*p - '0');
+        }
+        if (dot[1] < '0' || dot[1] > '9' || dot[2])
+            return -1;
+        tenth = (uint32_t)(dot[1] - '0');
+        for (int i = 0; i < TONE_CTCSS_N; i++)
+            if (tone_ctcss_dhz[i] == whole * 10 + tenth) {
+                *v = i;
+                return 1;
+            }
+        return -1;
+    }
+    if (s[0] == 'D' && s[1] && s[2] && s[3] && (s[4] == 'N' || s[4] == 'R') && !s[5]) {
+        int code = 0;
+
+        for (int i = 1; i <= 3; i++) {
+            if (s[i] < '0' || s[i] > '7')
+                return -1;
+            code = code * 8 + (s[i] - '0');
+        }
+        if (tone_dcs_index(code) < 0)
+            return -1;
+        *v = code;
+        *inv = s[4] == 'R';
+        return 1;                       /* 1 here too: the kind is told by DCS below */
+    }
+    return -1;
+}
+
+int memory_ext_parse_line(char *line, int *ch, struct mem_ch *out)
+{
+    char *f[10];
+    int k = 0;
+    uint32_t n, hz;
+    int tk, rk, tv = 0, rv = 0, tinv = 0, rinv = 0, td, rd;
+
+    line = trim(line);
+    if (!*line || *line == '#')
+        return 0;
+    f[k++] = line;
+    for (char *p = line; *p; p++)
+        if (*p == ',') {
+            *p = 0;
+            if (k == 10)
+                return -1;              /* too many fields */
+            f[k++] = p + 1;
+        }
+    for (int i = 0; i < k; i++)
+        f[i] = trim(f[i]);
+    if (same_name(f[0], "CH"))
+        return 0;                       /* the header line */
+    if (k != 10 || !number(f[0], MEM_N, &n) || n < 1 || !frequency(f[1], &hz))
+        return -1;
+    memset(out, 0, sizeof *out);
+    out->hz = hz;
+    /* DUPLEX and OFFSET */
+    if (!*f[2])
+        out->dup = MEM_DUP_SIMPLEX;
+    else if (!strcmp(f[2], "-"))
+        out->dup = MEM_DUP_MINUS;
+    else if (!strcmp(f[2], "+"))
+        out->dup = MEM_DUP_PLUS;
+    else if (same_name(f[2], "split") || same_name(f[2], "off"))
+        out->dup = MEM_DUP_SIMPLEX;     /* this radio has no split/off shift: kept verbatim, no shift */
+    else
+        return -1;
+    if ((out->dup == MEM_DUP_MINUS || out->dup == MEM_DUP_PLUS) && *f[3] &&
+        !frequency(f[3], &out->offset))
+        return -1;
+    /* TXSQ and RXSQ: our one combined tone mode (tone_sql.h) */
+    td = f[4][0] == 'D';
+    rd = f[5][0] == 'D';
+    tk = ext_sq(f[4], &tv, &tinv);
+    rk = ext_sq(f[5], &rv, &rinv);
+    if (tk < 0 || rk < 0)
+        return -1;
+    if (td || rd) {                     /* a DCS code either way: DTCS */
+        out->tmode = TONE_DTCS;
+        out->dcs = (uint16_t)(td ? tv : rv);
+        out->dcs_inv = (uint8_t)(td ? tinv : rinv);
+    } else if (tk && rk) {              /* a tone sent and wanted back: TSQL */
+        out->tmode = TONE_TSQL;
+        out->ctcss = (uint8_t)tv;
+    } else if (tk) {                    /* sent only: TONE */
+        out->tmode = TONE_TONE;
+        out->ctcss = (uint8_t)tv;
+    } else if (rk) {                    /* wanted back only: as TSQL (decode) */
+        out->tmode = TONE_TSQL;
+        out->ctcss = (uint8_t)rv;
+    } else {
+        out->tmode = TONE_OFF;
+    }
+    if (!strcmp(f[7], "N"))
+        out->narrow = 1;
+    else if (*f[7])
+        return -1;
+    out->ext_keep = 1;
+    *ch = (int)n;
+    return 1;
+}
+
+int memory_ext_any(const struct mem_ch *c)
+{
+    return c->dup != MEM_DUP_SIMPLEX || c->tmode != TONE_OFF || c->narrow;
+}
+
+/* a TXSQ/RXSQ column for @c into @out (@size): its length. @tx: the send
+ * side (TONE and TSQL send; TONE does not open on it) */
+static int ext_sq_fmt(char *out, int size, const struct mem_ch *c, int tx)
+{
+    int send = c->tmode == TONE_TONE || c->tmode == TONE_TSQL || c->tmode == TONE_DTCS;
+    int recv = c->tmode == TONE_TSQL || c->tmode == TONE_DTCS;
+
+    if (!(tx ? send : recv))
+        return 0;
+    if (c->tmode == TONE_DTCS) {
+        int code = c->dcs;
+
+        return format(out, size, "D%d%d%d%c", (code >> 6) & 7, (code >> 3) & 7, code & 7,
+                      c->dcs_inv ? 'R' : 'N');
+    }
+    {
+        uint16_t dhz = c->ctcss < TONE_CTCSS_N ? tone_ctcss_dhz[c->ctcss] : 0;
+
+        return format(out, size, "T%u.%u", dhz / 10, dhz % 10);
+    }
+}
+
+int memory_ext_format_line(char *out, int size, int ch, const struct mem_ch *c)
+{
+    const char *dup = c->dup == MEM_DUP_MINUS ? "-" : c->dup == MEM_DUP_PLUS ? "+" : "";
+    int n;
+
+    n = format(out, size, "%d,%lu.%06lu,%s,", ch,
+               (unsigned long)(c->hz / 1000000u), (unsigned long)(c->hz % 1000000u), dup);
+    if (c->dup == MEM_DUP_MINUS || c->dup == MEM_DUP_PLUS)
+        n += format(out + n, size > n ? size - n : 0, "%lu.%06lu",
+                    (unsigned long)(c->offset / 1000000u), (unsigned long)(c->offset % 1000000u));
+    n += format(out + n, size > n ? size - n : 0, ",");
+    n += ext_sq_fmt(out + n, size > n ? size - n : 0, c, 1);
+    n += format(out + n, size > n ? size - n : 0, ",");
+    n += ext_sq_fmt(out + n, size > n ? size - n : 0, c, 0);
+    /* SKIP, NARROW, TX (receive-only), COMMENT */
+    n += format(out + n, size > n ? size - n : 0, ",,%s,,\r\n", c->narrow ? "N" : "");
+    return n < size ? n : -1;
+}
+
 /* ------------------------------------------------------------ the card */
 
 void memory_load(void)
@@ -291,6 +481,72 @@ void memory_load(void)
         LOGW("%s: %d channels, %d lines skipped (not CH,FREQUENCY,MODE,NAME)", MEM_FILE, found, bad);
     else
         LOGI("%s: %d channels", MEM_FILE, found);
+    memext_load();
+}
+
+/* MEMEXT.CSV's extras into the channels already loaded: each line whose CH
+ * and FREQUENCY match a channel takes effect (the shift, tone and width);
+ * other lines (a channel not there, or a different frequency) are left for
+ * MEMORY.CSV to catch up, and kept as they are on the next write. */
+static void memext_load(void)
+{
+    struct ext_job *e;
+    uint32_t dir, cluster, size;
+    char *line, *nl;
+    int kept = 0, bad = 0, ch;
+    struct mem_ch x;
+
+    if (sdp_file_dir(SDF_MEMEXT, &dir) || fat_find_in(dir, MEMEXT_FILE, 0, &cluster, &size))
+        return;                         /* none: the channels keep their defaults */
+    if (!heap_room(sizeof *e) || !(e = pvPortMalloc(sizeof *e))) {
+        LOGW("%s: no room in the heap to read it", MEMEXT_FILE);
+        return;
+    }
+    if (size >= EXT_MAX || fat_load(cluster, size, (uint8_t *)e->old, EXT_MAX)) {
+        LOGW("%s: too big, or not read", MEMEXT_FILE);
+        vPortFree(e);
+        return;
+    }
+    e->old[size] = 0;
+    for (line = e->old; *line; line = nl) {
+        char one[128];
+        int n = 0;
+
+        nl = line;
+        while (*nl && *nl != '\n')
+            nl++;
+        for (char *p = line; p < nl && n < (int)sizeof one - 1; p++)
+            if (*p != '\r')
+                one[n++] = *p;
+        one[n] = 0;
+        if (*nl)
+            nl++;
+        int r = memory_ext_parse_line(one, &ch, &x);
+        if (r < 0) {
+            bad++;
+            continue;
+        }
+        if (r == 0 || ch < 1 || ch > MEM_N)
+            continue;
+        taskENTER_CRITICAL();
+        if (chans[ch - 1].hz == x.hz) {     /* the same channel MEMORY.CSV holds */
+            chans[ch - 1].dup = x.dup;
+            chans[ch - 1].offset = x.offset;
+            chans[ch - 1].tmode = x.tmode;
+            chans[ch - 1].ctcss = x.ctcss;
+            chans[ch - 1].dcs = x.dcs;
+            chans[ch - 1].dcs_inv = x.dcs_inv;
+            chans[ch - 1].narrow = x.narrow;
+            chans[ch - 1].ext_keep = 1;
+            kept++;
+        }
+        taskEXIT_CRITICAL();
+    }
+    vPortFree(e);
+    if (bad)
+        LOGW("%s: %d channels, %d lines skipped", MEMEXT_FILE, kept, bad);
+    else
+        LOGI("%s: %d channels", MEMEXT_FILE, kept);
 }
 
 static void save(void)
@@ -320,6 +576,8 @@ static void save(void)
     if (!r)
         r = fat_done(fat_write(dir, MEM_FILE, (const uint8_t *)j->text, (uint32_t)n, DATE, 0));
     vPortFree(j);
+    if (!r)
+        r = memext_save();                /* the extras beside it */
     if (r) {
         LOGW("%s: %s", MEM_FILE, error_name(r));
         taskENTER_CRITICAL();
@@ -327,6 +585,97 @@ static void save(void)
         changed_at = xTaskGetTickCount();
         taskEXIT_CRITICAL();
     }
+}
+
+/* MEMEXT.CSV beside MEMORY.CSV: rewritten from the channels, keeping a
+ * channel's own line (its SKIP/receive-only/COMMENT columns, the CHIRP
+ * import's) as it was while the channel has not been re-stored (ext_keep);
+ * a re-stored channel gets a fresh line from what the radio held; a channel
+ * with no extra is left out. Returns 0, E_NOMEM with no heap (so the caller
+ * writes it later), or a card error. The file is always rewritten whole
+ * (just the two header lines when nothing has an extra), as MEMORY.CSV is. */
+static int memext_save(void)
+{
+    struct ext_job *e;
+    uint32_t dir, cluster, size;
+    int n, r, ch;
+    struct mem_ch x;
+    struct mem_ch *snap;
+
+    if (sdp_file_dir(SDF_MEMEXT, &dir))
+        return 0;                       /* no place for it yet */
+    if (!heap_room(sizeof *e) || !(e = pvPortMalloc(sizeof *e)))
+        return E_NOMEM;
+    snap = e->snap;
+    taskENTER_CRITICAL();
+    memcpy(snap, chans, sizeof e->snap);
+    taskEXIT_CRITICAL();
+    memset(e->off, 0, sizeof e->off);
+    memset(e->len, 0, sizeof e->len);
+    e->old[0] = 0;
+    /* the old file, to keep each channel's own columns verbatim */
+    if (!fat_find_in(dir, MEMEXT_FILE, 0, &cluster, &size) && size < EXT_MAX &&
+        !fat_load(cluster, size, (uint8_t *)e->old, EXT_MAX)) {
+        char *line, *nl;
+
+        e->old[size] = 0;
+        for (line = e->old; *line; line = nl) {
+            char one[128];
+            int m = 0;
+            uint32_t len;
+
+            nl = line;
+            while (*nl && *nl != '\n')
+                nl++;
+            len = (uint32_t)(nl - line);
+            while (len && line[len - 1] == '\r')
+                len--;                  /* the CRLF is added back when copied */
+            for (uint32_t p = 0; p < len && m < (int)sizeof one - 1; p++)
+                one[m++] = line[p];
+            one[m] = 0;
+            if (memory_ext_parse_line(one, &ch, &x) == 1 && ch >= 1 && ch <= MEM_N) {
+                e->off[ch - 1] = (uint16_t)(line - e->old) + 1;
+                e->len[ch - 1] = (uint16_t)len;
+            }
+            if (*nl)
+                nl++;
+        }
+    }
+    n = format(e->out, EXT_MAX,
+               "# ShackBox memory channel extras: a line counts only if CH and FREQUENCY match MEMORY.CSV\r\n"
+               "CH,FREQUENCY,DUPLEX,OFFSET,TXSQ,RXSQ,SKIP,NARROW,TX,COMMENT\r\n");
+    for (int i = 0; i < MEM_N && n >= 0; i++) {
+        struct mem_ch *c = &snap[i];
+
+        if (!c->hz || !(c->ext_keep || memory_ext_any(c)))
+            continue;
+        if (c->ext_keep && e->off[i]) {         /* keep the channel's own line */
+            uint16_t len = e->len[i];
+
+            if ((uint32_t)n + len + 2 >= EXT_MAX) {
+                n = -1;
+                break;
+            }
+            memcpy(e->out + n, e->old + e->off[i] - 1, len);
+            n += len;
+            e->out[n++] = '\r';
+            e->out[n++] = '\n';
+        } else {                                /* a fresh line from the radio */
+            int k = memory_ext_format_line(e->out + n, EXT_MAX - n, i + 1, c);
+
+            n = k < 0 ? -1 : n + k;
+        }
+    }
+    if (n < 0) {
+        LOGW("%s: does not fit", MEMEXT_FILE);
+        vPortFree(e);
+        return E_TOOBIG;
+    }
+    r = fat_done(fat_write(dir, MEMEXT_FILE, (const uint8_t *)e->out, (uint32_t)n, DATE, 0));
+    vPortFree(e);
+    if (r)
+        LOGW("%s: %s", MEMEXT_FILE, error_name(r));
+    return r;
 }
 
 void memory_poll(void)

@@ -15,7 +15,17 @@
  *
  * The GUI task reads and changes the channels; the remote task, the card's
  * owner, loads the file at start-up and writes it a while after a change.
- * No tone or repeater offset yet: Open705 has no CTCSS. */
+ *
+ * A channel's extras -- the repeater shift, the CTCSS/DCS tone and the
+ * FM-N width -- are kept beside it, in \SHACKBOX\CONFIG\MEMEXT.CSV
+ * (sd_paths.h SDF_MEMEXT), the same side table the CHIRP import writes.
+ * A line of it counts only when its CH and FREQUENCY match the channel in
+ * MEMORY.CSV, so the two files stay in step (docs/CHIRP.md,
+ * firmware/docs/MEMEXT.md). The fields below hold what a recall applies
+ * and a store captures; MEMEXT.CSV's own SKIP, receive-only mark and
+ * COMMENT columns (the CHIRP import's) are not changed on this radio: a
+ * channel the operator has not re-stored keeps its MEMEXT line as it was
+ * (ext_keep). */
 #ifndef MEMORY_H
 #define MEMORY_H
 
@@ -25,10 +35,25 @@
 #define MEM_N    100
 #define MEM_NAME 16
 
+/* the repeater shift's direction, the same numbers as duplex.h's
+ * DUP_SIMPLEX/DUP_MINUS/DUP_PLUS (MEMEXT.CSV writes "", "-", "+") */
+enum { MEM_DUP_SIMPLEX, MEM_DUP_MINUS, MEM_DUP_PLUS };
+
 struct mem_ch {
     uint32_t hz;                        /* 0: the channel is empty */
     int8_t mode;                        /* RADIO_* */
     char name[MEM_NAME + 1];
+    /* the extras (MEMEXT.CSV; 0 is the safe default: simplex, no tone,
+     * wide, nothing to keep) */
+    uint8_t dup;                        /* MEM_DUP_* */
+    uint8_t tmode;                      /* TONE_OFF/TONE/TSQL/DTCS (tone_sql.h) */
+    uint8_t ctcss;                      /* the CTCSS tone's index, 0..TONE_CTCSS_N-1 */
+    uint8_t dcs_inv;                    /* 1: the DCS code reversed (R) */
+    uint16_t dcs;                       /* the DCS code's value (023 octal = 19) */
+    uint8_t narrow;                     /* 1: FM-N */
+    uint8_t ext_keep;                   /* 1: a MEMEXT.CSV line was loaded for it,
+                                           kept as it was until the channel is re-stored */
+    uint32_t offset;                    /* the shift, Hz; 0 the band's default */
 };
 
 /* channel @ch (0..MEM_N-1) into @out: 1 if it holds one, 0 if empty */
@@ -49,6 +74,23 @@ int memory_parse(const char *text, struct mem_ch *list, int *bad);
 /* @list as the file's text into @out (@size bytes): its length, or -1 if
  * it did not fit */
 int memory_format(char *out, int size, const struct mem_ch *list);
+
+/* -------------------------------------------------------- the extras */
+
+/* one MEMEXT.CSV line @line (its own NUL-ended copy, changed), read as
+ * CH,FREQUENCY,DUPLEX,OFFSET,TXSQ,RXSQ,SKIP,NARROW,TX,COMMENT: 1 and a
+ * channel's extras (its CH 1..MEM_N in *@ch, the shift/tone/narrow in
+ * *@out, ext_keep set), 0 a comment/header/blank line, -1 a bad line.
+ * Only DUPLEX (simplex/-/+), OFFSET, TXSQ/RXSQ and NARROW are read here;
+ * a "split" or "off" duplex, or anything this radio does not model, still
+ * parses (ext_keep set so the line is kept) but adds no shift. */
+int memory_ext_parse_line(char *line, int *ch, struct mem_ch *out);
+/* a channel's extras (@ch 1..MEM_N) as one MEMEXT.CSV line (CRLF): its
+ * length, or -1 if it did not fit. SKIP, the receive-only mark and
+ * COMMENT are left empty (this radio does not set them). */
+int memory_ext_format_line(char *out, int size, int ch, const struct mem_ch *c);
+/* 1: @c holds an extra worth a MEMEXT.CSV line (a shift, a tone or FM-N) */
+int memory_ext_any(const struct mem_ch *c);
 
 /* the remote task */
 void memory_load(void);                 /* once the card is open */
