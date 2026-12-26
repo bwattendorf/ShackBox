@@ -15,6 +15,7 @@
 #include "logsend_net.h"
 #include "logsend_rows.h"
 #include "logsend_run.h"
+#include "logsend_tq8.h"
 #include "logsend_send.h"
 #include "qso_resolve.h"
 #include "sd_paths.h"
@@ -252,9 +253,7 @@ static void c_with(void *arg)
 
     cert_store_card_io(&io);
     cert_store_tidy(&io);
-    *(int *)arg = cert_store_list(&io, with.cert, with.used, &e) < 0;
-    for (int i = 0; i < CERT_SLOTS; i++)
-        with.has_der[i] = with.used[i] == CERT_USED && cert_store_read_der(&io, i, der, sizeof der, &der_n) == CERT_IO_OK;
+    *(int *)arg = logsend_certs(&io, with.cert, with.used, with.has_der, &e) < 0;
     with.locs = log_locs_load(with.loc);
     if (with.locs < 0) {
         with.locs = 0;
@@ -688,6 +687,8 @@ static int sign(void)
         return LSE_KEY;
     if (ls_on_card(c_key, &k) || k.r)
         return LSE_CARD;
+    if (!logsend_rec_true(&with.cert[k.slot], der, der_n))
+        return LSE_KEY;                 /* not the one that was looked at: view.test is that one's */
     if (stop)
         return LSE_STOPPED;
     for (int i = 0; i < state.files; i++)
@@ -812,6 +813,15 @@ static int begin(void *ctx)
     return 0;
 }
 
+/* who the certificate in the file in @m.tq8 is from, whatever the card says
+ * now of the one it was signed with: 0 the ARRL, or why it does not go */
+static int its_cert(uint32_t n)
+{
+    int k = sbx_tq8_file_cert(m.tq8, (int)n, m.body, BODY_MAX, der, sizeof der);
+
+    return k <= 0 ? LSE_CHANGED : logsend_der_arrl(der, (uint32_t)k) ? 0 : LSE_TEST_FILE;
+}
+
 /* one file: 0 LoTW took it, or an LSE_ */
 static int send_file(const struct out *o, int first, int tries)
 {
@@ -829,7 +839,9 @@ static int send_file(const struct out *o, int first, int tries)
         return LSE_CARD;
     if (!f.r && !as_signed(o, f.n))     /* (none known reads as zeros: no file's) */
         f.r = LSE_CHANGED;
-    if (first || f.r == LSE_GONE || f.r == LSE_CHANGED)
+    if (!f.r)
+        f.r = its_cert(f.n);
+    if (first || f.r == LSE_GONE || f.r == LSE_CHANGED || f.r == LSE_TEST_FILE)
         memcpy(end.file, o->name, sizeof end.file);
     if (f.r)
         return f.r;
@@ -963,7 +975,7 @@ static int send(void)
         want[i] = state.file[i].state == LSF_SIGNED || due(&state.file[i]);
     for (int i = 0; i < n; i++)
         if (want[i] && (r = go(&state.file[i]))) {
-            if (r != LSE_GONE && r != LSE_CHANGED)
+            if (r != LSE_GONE && r != LSE_CHANGED && r != LSE_TEST_FILE)
                 return r;               /* one that did not go stays, for the next press */
             why = r;
             memcpy(gone_, end.file, sizeof gone_);      /* said at the end: the others go all the same */

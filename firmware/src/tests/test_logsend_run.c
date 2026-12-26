@@ -823,7 +823,7 @@ static void pass_gone(void)
     CHECK_EQ(seen_, 0);
 }
 
-/* ---- a certificate the ARRL did not issue: signed to look at, never sent ---- */
+/* ---- a certificate whose issuer does not name the ARRL: signed to look at, never sent ---- */
 
 static int on_the_card(const char *name);
 static void test_one(void)
@@ -891,6 +891,169 @@ static void test_one(void)
     CHECK_EQ(send_(), LSE_DONE);
     check_post("T261226A.TQ8");
     CHECK(strstr(plain, "Q2TWO") && !strstr(plain, "Q1ONE"));
+    CHECK(card_fsck());
+}
+
+/* Cn.CRT is only a text on the card. One that says of a test certificate what
+ * Cn.DER does not (its line changed, the texts of two exchanged) makes no
+ * file, and a file that was signed under a test certificate does not go,
+ * whatever the card says of it now */
+static uint32_t crt_text(int slot, char *out, uint32_t cap)
+{
+    struct cert_io io;
+    uint32_t n = 0;
+
+    cert_store_card_io(&io);
+    CHECK_EQ(io.read_crt(io.ctx, slot, (uint8_t *)out, cap - 1, &n), CERT_IO_OK);
+    out[n] = 0;
+    return n;
+}
+static void crt_put(int slot, const char *t, uint32_t n)
+{
+    struct cert_io io;
+
+    cert_store_card_io(&io);
+    CHECK_EQ(io.put(io.ctx, slot, CERT_WHICH_CRT, (const uint8_t *)t, n), 0);
+}
+static void crt_says(int slot, const char *line, const char *by)
+{
+    static char t[1024];
+    char *p;
+    uint32_t n = crt_text(slot, t, sizeof t);
+
+    CHECK((p = strstr(t, line)) != 0);
+    if (!p)
+        return;
+    memmove(p + strlen(by), p + strlen(line), strlen(p + strlen(line)) + 1);
+    memcpy(p, by, strlen(by));
+    crt_put(slot, t, n + (uint32_t)strlen(by) - (uint32_t)strlen(line));
+}
+static void three(void)
+{
+    struct sbx_logj_entry e;
+
+    places();
+    adi_n = 0;
+    ONE(1, "Q1ONE", (void)0);
+    ONE(2, "Q2TWO", e.time = 200);
+    ONE(3, "Q3THR", e.time = 300);
+    book_put("LOG.ADI", adi, adi_n);
+    server(YES);
+}
+static void nothing_goes(void)
+{
+    app_again();
+    CHECK_EQ(ls_view()->waiting, 0);
+    CHECK_EQ(why_of("Q1ONE"), LSH_NO_CERT);
+    sign_(PHRASE);
+    CHECK(!on_the_card("T261226A.TQ8") && !on_the_card("X261226A.TQ8"));
+    CHECK_EQ(send_(), LSE_DONE);
+    CHECK_EQ(srv.opened, 0);
+}
+static int test_slot, on_way;
+static void now_real(void)              /* while it is signed: before the certificate is read once more */
+{
+    if (!on_way++)
+        crt_says(test_slot, "ARRL 0", "ARRL 1");
+}
+static void test_never_goes(void)
+{
+    static char a[1024], b[1024];
+    uint32_t an, bn;
+    int real, test;
+
+    /* its line changed: "the ARRL's" */
+    CHECK(card_make("-F 16", 16384));
+    test = cert_load("q1abc_sha256.p12", "Q1ABC", "Home", 1);
+    three();
+    crt_says(test, "ARRL 0", "ARRL 1");
+    nothing_goes();
+    crt_says(test, "ARRL 1", "ARRL 0");
+    app_again();
+    CHECK(ls_view()->test && ls_view()->waiting == 3);
+    /* the same with the call, the entity */
+    crt_says(test, "CALL Q1ABC", "CALL Q1ABD");
+    nothing_goes();
+    crt_says(test, "CALL Q1ABD", "CALL Q1ABC");
+    crt_says(test, "DXCC 291", "DXCC 110");
+    nothing_goes();
+    crt_says(test, "DXCC 110", "DXCC 291");
+    /* changed after the look, before the key is opened: what was looked at counts,
+     * and it is a test one */
+    app_again();
+    test_slot = test;
+    on_way = 0;
+    each_card = now_real;
+    CHECK_EQ(sign_(PHRASE), LSE_TEST);
+    each_card = 0;
+    CHECK(!on_the_card("T261226A.TQ8"));
+    crt_says(test, "ARRL 1", "ARRL 0");
+
+    /* the texts of a real one and a test one exchanged */
+    CHECK(card_make("-F 16", 16384));
+    test = cert_load("q1abc_sha256.p12", "Q1ABC", "Home", 1);
+    real = cert_load("q1abc_form.p12", "Q1ABC", "Home", 1);
+    CHECK(real != test);
+    three();
+    an = crt_text(real, a, sizeof a);
+    bn = crt_text(test, b, sizeof b);
+    crt_put(real, b, bn);
+    crt_put(test, a, an);
+    nothing_goes();
+    crt_put(real, a, an);
+    crt_put(test, b, bn);
+    app_again();
+    CHECK(!ls_view()->test && ls_view()->waiting == 3);
+    /* and only the certificate itself put into the real one's place between
+     * the look and the signing */
+    {
+        struct cert_io io;
+        static uint8_t d[CERT_DER_MAX];
+        uint32_t dn;
+
+        cert_store_card_io(&io);
+        CHECK_EQ(cert_store_read_der(&io, test, d, sizeof d, &dn), CERT_IO_OK);
+        CHECK_EQ(io.put(io.ctx, real, CERT_WHICH_CER, d, dn), 0);
+        CHECK_EQ(sign_(PHRASE), LSE_KEY);
+        CHECK(!on_the_card("T261226A.TQ8"));
+        CHECK_EQ(send_(), LSE_DONE);
+        CHECK_EQ(srv.opened, 0);
+    }
+
+    /* a file signed under a test one is in LOG.STA as one to send (an earlier
+     * ShackBox's, or a line written there): it does not go, by no key; the
+     * next one does */
+    CHECK(card_make("-F 16", 16384));
+    cert_load("q1abc_sha256.p12", "Q1ABC", "Home", 1);
+    three();
+    app_again();
+    CHECK_EQ(sign_(PHRASE), LSE_TEST);
+    CHECK_STR(ls_end()->file, "X261226A.TQ8");
+    {
+        static uint8_t f[TQ8_MAX + 512] __attribute__((aligned(4)));
+        struct out o = { .name = "T261226A.TQ8", .n = 1, .of = { { m.row[0].id, m.row[0].sum, m.row[0].rev } } };
+        uint32_t dir, cl, size;
+
+        CHECK_EQ(tq8_dir(0, &dir), 0);
+        CHECK_EQ(fat_find_in(dir, "X261226A.TQ8", 0, &cl, &size), 0);
+        CHECK_EQ(fat_load(cl, size, f, sizeof f), 0);
+        CHECK_EQ(fat_done(fat_write(dir, "T261226A.TQ8", f, size, 0x5D97, 0)), 0);
+        sha256(f, size, o.hash);
+        CHECK_EQ(signed_down(&o), 0);
+    }
+    cert_load("q1abc_form.p12", "Q1ABC", "Home", 1);
+    app_again();
+    CHECK_EQ(ls_view()->signed_files, 1);
+    CHECK_EQ(file_(ls_run_one, "T261226A.TQ8"), LSE_TEST_FILE);
+    CHECK_STR(ls_end()->file, "T261226A.TQ8");
+    CHECK_EQ(srv.opened, 0);
+    look_();
+    CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+    CHECK_EQ(send_(), LSE_TEST_FILE);
+    CHECK_STR(ls_end()->file, "T261226A.TQ8");
+    CHECK_EQ(srv.opened, 1);
+    check_post("T261226B.TQ8");
+    CHECK_EQ(ls_view()->signed_files, 1);
     CHECK(card_fsck());
 }
 
@@ -1246,7 +1409,7 @@ static void check_link(void)
     CHECK(!srv.open);
     CHECK_EQ(srv.opened, opened + 1);
     CHECK(strstr(ls_run_link_line(), "YES") && strstr(ls_run_link_line(), "by the module alone"));
-    mod.ca = "go_daddy_root_g2.der";
+    mod.ca = "shackbox_go_daddy_root_g2.der";
     mod.roots.on = mod.roots.there = 1;
     link_();
     CHECK_EQ(ls_end()->why, LSE_LINK);
@@ -1309,6 +1472,7 @@ int main(void)
     pass_gone();
     kept_all_the_same();
     test_one();
+    test_never_goes();
     many();
     cuts("-F 16", 16384);
     cuts("-F 32 -s 1", 40960);

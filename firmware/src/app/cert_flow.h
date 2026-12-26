@@ -27,7 +27,7 @@ enum {
     CERT_W_NOT_YET    = 0x02, /* today is before "valid from": loaded, cannot sign yet */
     CERT_W_NO_DATE    = 0x04, /* the radio has no date: loaded, "dates not checked" */
     CERT_W_OTHER_CALL = 0x08, /* the call is not the radio's station call */
-    CERT_W_NON_ARRL   = 0x10, /* the issuer is not the ARRL's CA (a test certificate) */
+    CERT_W_NON_ARRL   = 0x10, /* the issuer does not name the ARRL (a TEST certificate) */
     CERT_W_REPLACE    = 0x20  /* a certificate for the same call and entity is already loaded */
 };
 

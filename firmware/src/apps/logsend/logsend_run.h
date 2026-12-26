@@ -69,6 +69,7 @@ enum {
     LSE_OFF,                            /* a switch is OFF: nothing opened */
     LSE_GONE,                           /* the file is not on the card any more */
     LSE_CHANGED,                        /* it is not what this radio signed: not sent */
+    LSE_TEST_FILE,                      /* it was signed with a test certificate: not sent */
     LSE_MARKED,                         /* the file is down as uploaded by hand */
     LSE_ANEW,                           /* a file that is gone: its contacts wait again */
     LSE_TEST,                           /* signed with a test certificate: a file to look at, in no journal, never sent */

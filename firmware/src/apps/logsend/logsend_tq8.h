@@ -53,4 +53,17 @@ int logsend_seal(const uint8_t *p12, uint32_t len,
 int logsend_cert_der(const uint8_t *p12, uint32_t len, const char *file_pass,
                      uint8_t *out, uint32_t cap);
 
+/* 1 if the certificate @der itself names the ARRL as its issuer. Only the
+ * name is looked at, not the ARRL's signature under it. */
+int logsend_der_arrl(const uint8_t *der, uint32_t len);
+
+/* cert_store_list(), and each Cn.CRT, a text anybody can change, held
+ * against its certificate: with another issuer, call or entity than Cn.DER
+ * has, or a Cn.DER that is no certificate, the slot is CERT_DAMAGED. @has_der
+ * (may be 0): the slot has a Cn.DER. The card's task. */
+int logsend_certs(const struct cert_io *io, struct cert_rec recs[CERT_SLOTS], int used[CERT_SLOTS],
+                  int has_der[CERT_SLOTS], int *err);
+/* the one of those in @r against @der */
+int logsend_rec_true(const struct cert_rec *r, const uint8_t *der, uint32_t len);
+
 #endif /* LOGSEND_TQ8_H */

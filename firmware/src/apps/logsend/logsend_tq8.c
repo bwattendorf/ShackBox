@@ -93,3 +93,43 @@ int logsend_cert_der(const uint8_t *p12, uint32_t len, const char *file_pass,
     return sbx_tq8_p12_cert_der(p12, (int)len, (const uint8_t *)file_pass,
                                 (int)strlen(file_pass), out, (int)cap, wanted, 0);
 }
+
+static int from_der(const uint8_t *der, uint32_t len, struct cert_rec *is)
+{
+    sbx_tq8_cert_info info;
+
+    return sbx_tq8_cert_info_der(der, (int)len, &info) || logsend_rec_from_info(&info, "", is) ? -1 : 0;
+}
+
+int logsend_der_arrl(const uint8_t *der, uint32_t len)
+{
+    struct cert_rec is;
+
+    return !from_der(der, len, &is) && is.f.issuer_is_arrl;
+}
+
+int logsend_rec_true(const struct cert_rec *r, const uint8_t *der, uint32_t len)
+{
+    struct cert_rec is;
+
+    return !from_der(der, len, &is) && !is.f.issuer_is_arrl == !r->f.issuer_is_arrl && is.f.dxcc == r->f.dxcc &&
+           !strncmp((const char *)is.f.call, (const char *)r->f.call, sizeof is.f.call);
+}
+
+int logsend_certs(const struct cert_io *io, struct cert_rec recs[CERT_SLOTS], int used[CERT_SLOTS],
+                  int has_der[CERT_SLOTS], int *err)
+{
+    static uint8_t der[CERT_DER_MAX];
+    int n = cert_store_list(io, recs, used, err);
+
+    for (int i = 0; i < CERT_SLOTS; i++) {
+        uint32_t len;
+        int has = n > 0 && used[i] == CERT_USED && cert_store_read_der(io, i, der, sizeof der, &len) == CERT_IO_OK;
+
+        if (has && !logsend_rec_true(&recs[i], der, len))
+            used[i] = CERT_DAMAGED;
+        if (has_der)
+            has_der[i] = has;
+    }
+    return n;
+}

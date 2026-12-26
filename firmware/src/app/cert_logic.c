@@ -148,7 +148,9 @@ int cert_issuer_is_arrl(const char *cn, const char *org)
     cn = cn ? cn : "";
     org = org ? org : "";
     /* the made-up test CA is "ShackBox TEST CA, not the ARRL": both of these
-     * keep it out, so a test certificate reads as not-ARRL (CERT_W_NON_ARRL) */
+     * keep it out, so a TEST certificate, one whose issuer does not name the
+     * ARRL, is known by it (CERT_W_NON_ARRL). Only the names are looked at,
+     * not the signature under the certificate */
     if (has_ci(cn, "TEST") || has_ci(cn, "NOT THE ARRL") || has_ci(org, "TEST") || has_ci(org, "NOT THE ARRL"))
         return 0;
     return has_ci(org, "AMERICAN RADIO RELAY LEAGUE") || has_ci(cn, "ARRL") || has_ci(cn, "LOGBOOK OF THE WORLD");
