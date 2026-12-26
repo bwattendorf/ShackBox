@@ -79,7 +79,7 @@ fn classify_counts_and_reasons() {
     let (mut q2, _k2) = qso("W1ABC", "2M", "FM");
     q2.dxcc = USA;
     let mut c2 = contact(q2);
-    c2.qso.prop = b"RPT\0".as_ptr() as *const c_char;
+    c2.qso.prop = c"RPT".as_ptr();
     let code = unsafe { sbx_needed_classify(&c2, DXCC_PHONE, 0) };
     assert_ne!(code, 0);
     let mut buf = [0u8; 64];
@@ -98,7 +98,7 @@ fn store_add_status_evaluate_save_load() {
 
     let (mut q, _keep) = qso("K1ABC", "20M", "FT8");
     q.dxcc = USA;
-    q.state = b"CA\0".as_ptr() as *const c_char;
+    q.state = c"CA".as_ptr();
     let c = contact(q);
 
     // before adding: status for DXCC Mixed is "new" (1)
