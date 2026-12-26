@@ -183,11 +183,10 @@ static void make_tables(void)
 #define WT_BINS 28
 #define WT_LEN (WT_BINS * WT_RES + 2)
 /* WT[i] is at row i % WT_RES, column i / WT_RES, so that a band's bins (WT_RES points apart) lie side by side; WD
-   what the next point has more. The columns past the end are 0. Written by make_tables() before they are read
-   (tables_ready, in .bss), so out of the 6 MB, as D-STAR's codebooks below. */
+   what the next point has more. The columns past the end are 0. */
 #define WT_COLS (WT_BINS + 8)
-static float WT[WT_RES][WT_COLS] __attribute__((section(".highram"), aligned(16)));
-static float WD[WT_RES][WT_COLS] __attribute__((section(".highram"), aligned(16)));
+static float WT[WT_RES][WT_COLS];
+static float WD[WT_RES][WT_COLS];
 
 static float dirichlet(float w)
 {

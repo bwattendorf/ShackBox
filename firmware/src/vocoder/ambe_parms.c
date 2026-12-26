@@ -12,10 +12,10 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-/* Written before they are read (cos_ready, in .bss), so out of the 6 MB, as ambe_enc.c's D-STAR codebooks. A cosine
-   for each term of each DCT was some 4 x 250 (at most 4 x 800) a frame of a transcoded call */
-float ambe_dct_cos_tab[AMBE_KMAX * AMBE_JMAX * (AMBE_JMAX + 1) / 2] __attribute__((section(".highram"), aligned(4)));
-float ambe_cos8[8][8] __attribute__((section(".highram"), aligned(4)));
+/* Made once (cos_ready); in .bss, as a card app (DPMR) has the decoder too and may not use .highram. A cosine for
+   each term of each DCT was some 4 x 250 (at most 4 x 800) a frame of a transcoded call */
+float ambe_dct_cos_tab[AMBE_KMAX * AMBE_JMAX * (AMBE_JMAX + 1) / 2];
+float ambe_cos8[8][8];
 static int cos_ready;
 
 void ambe_cos_init(void)

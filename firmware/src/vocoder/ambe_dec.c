@@ -72,9 +72,7 @@ static float normal_r(float u)
 
 enum { M = 2 * N, K = M / 2 + 1 };              /* the noise's inverse DFT: 2N points */
 static ambe_real CS[2 * M];                     /* cos, sin of 2 pi m / M, in pairs */
-/* vm_sqrt(Ws[]): written by make_tables() before it is read (tables_ready, in .bss), so out of the 6 MB, as
-   ambe_enc.c's D-STAR codebooks */
-static ambe_real SQRT_WS[M] __attribute__((section(".highram"), aligned(4)));
+static ambe_real SQRT_WS[M];                    /* vm_sqrt(Ws[]) */
 static int tables_ready;
 
 static void make_tables(void)
