@@ -38,13 +38,21 @@ void dv_call_tick(uint32_t ms_now);
 
 /* A copy of every RF call's events for the hotspot's relay (app/hs_relay.h,
  * whose HSE_* these are): set by the hotspot task once, called by the voc
- * task (the modes' begin, IDs, text and end here; each voice frame from
- * app/voc_cmd.c). 0: none. It only copies; it changes nothing here. */
+ * task (the modes' begin, IDs, text and end here; each voice frame by
+ * dv_call_voice). 0: none. It only copies; it changes nothing here. */
 #define DV_TAP_BEGIN 1
 #define DV_TAP_IDS   2
 #define DV_TAP_TEXT  3
 #define DV_TAP_FRAME 4
 #define DV_TAP_END   5
 extern void (*volatile dv_call_tap)(int type, int a, uint32_t src, uint32_t dst, const uint8_t *d, int n);
+
+/* The voice's two ways, for a mode whose speaker plays what the hotspot may
+ * not have (DMR: a call not known to be clear yet, modes/dmr.c). Every
+ * frame given to modes.h's dv_voice passes dv_call_voice (app/voc_cmd.c),
+ * the one place where the tap gets a frame of voice from there: */
+void dv_call_voice(int codec, const uint8_t *b, int n);     /* to the tap, unless dv_speaker_only */
+extern int dv_speaker_only;     /* 1 around dv_voice: not to the tap. The voc task's alone */
+void dv_call_relay(int codec, const uint8_t *b, int n);     /* to the tap alone: the mode says it may */
 
 #endif

@@ -252,8 +252,9 @@ the feed, and the bench check of RF transmit (still locked).
 
 ## Encrypted DMR calls
 
-An encrypted DMR call is never keyed on RF, never sent to a network, never
-decoded to the speaker and never converted. The call display and the call
+An encrypted DMR call is never keyed on RF, never sent to a network and never
+converted, and a network's is never played on the speaker. The radio's own
+receiver is another matter, below. The call display and the call
 list say ENC, as for P25; for the handheld's call the DV GW page says "not
 sent: encrypted" (`HSW_PRIV`, "encrypted: not passed on" on the console).
 
@@ -269,13 +270,14 @@ One of them is enough, and it holds to the call's end, whatever comes after.
 "Clear" is only taken from a voice LC header or a whole embedded LC, never
 from a terminator (its voice is over), a talker alias or a position.
 
-**A call is held until it says it is clear**, both ways:
+**The hotspot holds a call until it says it is clear**, both ways:
 
 | call | cost to a clear call |
 |---|---|
 | from its header | none: 0 frames, 0 ms. The network's call begins with its first voice burst and not with the header, since a PI header can still follow it; the jitter buffer waits longer than that anyway |
 | network, joined late or its header lost | silent for 180 to 480 ms (3 to 8 bursts), then played from the last 360 ms held: 0 to 9 frames (180 ms) are lost, and the call runs up to 360 ms later than it would |
-| handheld, joined late or its header lost | silent for 240 ms (4 bursts) from the first burst A; those 12 frames are kept and caught up, none is lost |
+| handheld, joined late or its header lost | nothing goes out for 240 ms (4 bursts) from the first burst A; those 12 frames are kept and caught up, none is lost |
+| handheld, on the radio's own speaker | none, ever |
 | no usable LC | shown, no sound, holds up nobody (network: shown after 12 bursts, 720 ms, or at its end). It is heard as soon as an LC says it is clear |
 
 Clear has to be said again when the voice may be another call's, whose start
@@ -284,13 +286,35 @@ no packet; for a server that gives no stream number (0), any missing burst;
 on RF, a burst A that is not where the superframe goes on. In a numbered
 stream a lost packet costs that packet alone.
 
+**The radio's own speaker** (just listening to DMR, or hearing the handheld's
+call) plays every call as it did before, a weak one and one joined late too,
+until the call is *known* to be encrypted; then it is muted at once, to the
+call's end, and shown ENC. So a call whose header was received plays nothing,
+and one joined late plays 12 frames (240 ms, from the first burst A to the LC
+in burst E) and 18 more (360 ms) for each superframe whose LC cannot be read.
+A weak one can so be heard, as noise, for seconds, or to its end. The
+hotspot's side takes nothing from that decision: in `modes/dmr.c` the
+speaker's frames are marked `dv_speaker_only`, and the hotspot gets its own
+through `dv_call_relay`, only from a call that said it is clear, whatever page
+is open and whether the speaker is on or not.
+
 A weak handheld: an embedded LC with too many bit errors for its code still
 counts as clear when it is plainly the LC that said so before (20 of 128 bits
 wrong at most, 1 of the 16 that hold the privacy bit). Measured on the PC with
-noise added, a 29 s clear call, frames played before this change and with it:
-1458 and 1458 at a bit error rate of 3.4 %, 1455 and 1440 about 1 dB weaker,
-1338 and 1170 about 2 dB weaker. A call weaker than that, whose header was
-lost, can stay silent where before it was heard in pieces.
+noise added, a 29 s call of 1458 frames (20 ms each). "Before" is without any
+of this, the speaker's and the hotspot's then being the same; the second
+figure in a cell is for the same call joined 250 ms late, without its header:
+
+| signal | clear, before | clear, speaker | clear, to the hotspot | encrypted, speaker | encrypted, to the hotspot |
+|---|---|---|---|---|---|
+| no noise | 1458 / 1440 | 1458 / 1440 | 1458 / 1440 | 0 / 12 | 0 / 0 |
+| bit error rate 3.4 % | 1458 / 1440 | 1458 / 1440 | 1458 / 1389 | 0 / 66 | 0 / 0 |
+| 1 dB weaker | 1455 / 1437 | 1455 / 1437 | 1440 / 543 | 0 / 156 | 0 / 0 |
+| 2 dB weaker | 1338 / 1320 | 1338 / 1320 | 1170 / 0 | 1278 / 1260 | 0 / 0 |
+| 3 dB weaker | 1164 / 1164 | 1164 / 1164 | 0 / 0 | 1161 / 1161 | 0 / 0 |
+
+A call so weak that its header was lost and no LC is read is heard in pieces
+on the speaker and does not go to the network.
 
 **Found out during a call**: what is in the jitter buffer and on its way to
 RF is thrown away and the key-down is ended the way every hotspot call's is

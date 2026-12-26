@@ -142,7 +142,7 @@ m17_demod.c:frame_out: on_symbol
 p25_demod_samples: on_dibit
 nxdn_rx_samples: nxdn.c:on_frame
 on_bit: voice_in pic_tap
-dmr.c:held_out: voice_in
+dmr.c:voice: voice_in
 on_symbol: voice_in
 nxdn.c:on_frame: voice_in
 ysf.c:voice: voice_in
@@ -164,6 +164,7 @@ hs_xcode.c:tap_fail: tap_put
 m17.c:call_begin: rf_tap
 m17.c:call_end: rf_tap
 m17.c:post_text: rf_tap
+dv_call_relay: rf_tap                           # a frame of voice (voice_in, or DMR's own)
 dv_call_begin: rf_tap
 dv_call_end: rf_tap
 dv_call_ids: rf_tap

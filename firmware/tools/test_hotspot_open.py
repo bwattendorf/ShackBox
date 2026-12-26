@@ -8,7 +8,12 @@ the Wi-Fi task, the card), so this reads the source: in hotspot_open the
 memset of lent, the inits of the parts the voc task reads and the hook
 assignments sit in one block guarded by the hooks not being set yet, and
 no hook is ever set back to 0 (the voc task reads each twice: check, then
-call). Exit 1 on a failed check."""
+call).
+Also the hotspot's frames of voice from RF: they leave by one door,
+dv_call_relay (modes/dv_call.c), and DMR's receiver opens it itself, for a
+call said to be clear: what it gives the speaker (dv_voice) is marked
+dv_speaker_only, and voc_cmd.c's voice_in asks dv_call_voice, which looks at
+that mark. Exit 1 on a failed check."""
 import re
 import sys
 from pathlib import Path
@@ -57,6 +62,31 @@ if m:
         ok(re.search(what, rest) is None, "hotspot_open: no %s outside it" % what)
 for hook in ("dv_call_tap", "dv_feed_hotspot", "hs_net_hooks", "voc_tick_hook"):
     ok(re.search(r"\b" + hook + r"\s*=\s*(0|NULL)\s*;", s) is None, "hotspot.c never sets %s back to 0" % hook)
+
+SRC = Path(__file__).resolve().parent.parent / "src"
+door = [p.name for p in sorted(SRC.rglob("*.c")) if "tests" not in p.parts
+        and re.search(r"dv_call_tap\s*\(\s*DV_TAP_FRAME", strip_comments(p.read_text(errors="replace")))]
+ok(door == ["dv_call.c"], "voice reaches the hotspot's tap only in modes/dv_call.c (%s)" % door)
+
+
+def body(path, head):
+    c = strip_comments((SRC / path).read_text(errors="replace"))
+    h = re.search(head, c, flags=re.M)
+    ok(h is not None, "%s: %s found" % (path, head))
+    return block_at(c, h.end() - 1) if h else ""
+
+
+v = body("app/voc_cmd.c", r"^static void voice_in\([^)]*\)\s*\{")
+ok(v.count("dv_call_voice(") == 1 and "dv_call_relay" not in v and "dv_call_tap" not in v,
+   "voc_cmd.c voice_in: to the hotspot by dv_call_voice only")
+v = body("modes/dv_call.c", r"^void dv_call_voice\([^)]*\)\s*\{")
+ok(re.search(r"if\s*\(\s*!dv_speaker_only\s*\)\s*dv_call_relay\(", v) is not None, "dv_call_voice: not when dv_speaker_only")
+d = strip_comments((SRC / "modes/dmr.c").read_text(errors="replace"))
+ok(d.count("dv_call_relay(") == 1 and "dv_call_relay(" in body("modes/dmr.c", r"^static void held_out\([^)]*\)\s*\{"),
+   "dmr.c: to the hotspot from held_out only")
+v = body("modes/dmr.c", r"^static void voice\([^)]*\)\s*\{")
+ok(re.search(r"dv_speaker_only\s*=\s*1;[^}]*\bdv_voice\([^}]*dv_speaker_only\s*=\s*0;", v) is not None
+   and len(re.findall(r"\bdv_voice\(", d)) == 1, "dmr.c: dv_voice only as the speaker's")
 
 print("test_hotspot_open: %d checks, %d failed" % (checks, failed))
 sys.exit(1 if failed else 0)

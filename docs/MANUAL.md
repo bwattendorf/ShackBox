@@ -443,8 +443,9 @@ the **Beta bug report** form:
   the radio's bands must block the US cellular segments (824-849 and
   869-894 MHz). This release receives about 30-200 MHz and 400-470 MHz above
   HF; it does not reach 700/800 MHz at all.
-- **Encrypted traffic is never decoded.** The scanner shows "ENCRYPTED:
-  skipped" and moves on.
+- **Encrypted traffic is never decrypted.** The scanner shows "ENCRYPTED:
+  skipped" and moves on. A DMR call can be heard as noise until it has said
+  that it is encrypted (see "DMR networks").
 - **DTMF home control is not secure.** DTMF digits go over the air in the
   clear: never use the HOME page for locks, doors, alarms or anything that
   must stay safe.
@@ -1460,8 +1461,9 @@ SCAN's **SCANNER** key opens it and starts scanning.
   and shows NO SYNC. The mode found is tried first next time.
 - 824-849 and 869-894 MHz (US cellular) are never scanned: such a line in
   the file is skipped, and memory channels there are left out.
-- Encrypted P25 and DMR calls are never decoded. DMR's are known by the
-  call's own mark; a few radios may not set it (see "DMR networks").
+- Encrypted P25 calls are never decoded. DMR's are muted as soon as the
+  call's own mark is received; a few radios may not set it (see "DMR
+  networks").
 - Leaving the page leaves the scanner running (a chip at the top of the
   main screen); touch the chip or press any key to stop it.
 - What was heard is logged to `\SHACKBOX\LOGS\SCANLOG.CSV`.
@@ -1636,7 +1638,7 @@ yet.** One DMR network at a time, or up to three with NETWORKS.
 - Follow each network's own rules for hotspots.
 
 - **Encrypted DMR calls are blocked**, from the network and from your
-  handheld: not sent on the air, not sent to the network, not played. The
+  handheld: not sent on the air, not sent to the network. The
   call shows **ENC**, and for a handheld's call the page says "not sent:
   encrypted".
   - ShackBox can only see it if the call says so (its privacy bit, or a
@@ -1645,10 +1647,14 @@ yet.** One DMR network at a time, or up to three with NETWORKS.
     noise.
   - Do not use encryption on a handheld that talks to the hotspot: amateur
     rules in most countries forbid it.
-  - A normal call is not delayed. If ShackBox comes in after a call has
-    started, it stays silent for up to half a second, until the call has
-    said that it is not encrypted. A very weak signal can take longer, or
-    stay silent. This is also so when you just listen to DMR.
+  - A normal call is not delayed. If the hotspot comes in after a call has
+    started, it passes nothing on for up to half a second, until the call
+    has said that it is not encrypted. A very weak handheld can take longer,
+    or not be passed on at all: go closer.
+  - When you just listen to DMR, the speaker plays every call, a weak one
+    too, until ShackBox knows that it is encrypted. Then it goes quiet to
+    the end of the call. If you come in late you can hear a moment of noise
+    first; on a weak signal it can last longer.
   - Tested on a computer only, not yet with a real encrypted radio.
 - A network's call is ended after 4 minutes, so that one that never stops
   does not hold the channel.

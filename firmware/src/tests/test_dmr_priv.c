@@ -1,9 +1,13 @@
-/* Encrypted DMR calls in the radio's own receiver (modes/dmr.c): never a
- * frame of one to the vocoder or to the hotspot's tap, whatever is lost of
- * it; a clear one is heard, from its header at once, joined late from the
- * first burst received once its own data say it is clear. The bursts are
- * made with our own layer 2 and given to the receiver as its demodulator
- * does; one call goes through the transmitter and the demodulator too. */
+/* Encrypted DMR calls in the radio's own receiver (modes/dmr.c), which has
+ * two listeners:
+ *   the hotspot's tap (to a network, converted): never a frame of an
+ *     encrypted call, whatever is lost of it, and nothing of any call until
+ *     its own data say it is clear; then from the first burst received;
+ *   the speaker: every call as it always was, until it is known to be
+ *     encrypted; from there to its end nothing.
+ * The bursts are made with our own layer 2 and given to the receiver as its
+ * demodulator does; some calls go through the transmitter and the
+ * demodulator too, with noise. */
 #include <stdio.h>
 #include <string.h>
 #include "host.h"
@@ -26,9 +30,14 @@ int call_rx_post(int type, const uint8_t *p, int n)
     (void)type; (void)p; (void)n;
     return 1;
 }
+/* a frame's first byte says whose it is, 0xEE an encrypted call's */
+#define CLEAR 0x11
+#define ENC 0xEE
+static int spk[256], spk_n;             /* the speaker's: given to the vocoder */
+static int heard[256], total, last_i, order_bad, most;  /* the hotspot's: from the tap */
+static int this_burst;
 static void tap(int type, int a, uint32_t src, uint32_t dst, const uint8_t *d, int n)
 {
-    (void)d; (void)n;
     if (type == DV_TAP_BEGIN) {
         begins++;
         flags = 0;
@@ -40,26 +49,29 @@ static void tap(int type, int a, uint32_t src, uint32_t dst, const uint8_t *d, i
         any_crypt |= a & DV_F_CRYPT;
         ids_src = src;
         ids_dst = dst;
+    } else if (type == DV_TAP_FRAME) {
+        CHECK_EQ(a, 1);
+        CHECK_EQ(n, 9);
+        CHECK(playing >= 0 && slots[playing].crypt == 0);       /* its own data said clear */
+        heard[d[0]]++;
+        total++;
+        if (heard[d[0]] > 1 && d[1] != (uint8_t)(last_i + 1))
+            order_bad++;
+        last_i = d[1];
+        if (++this_burst > most)
+            most = this_burst;
     }
 }
-
-/* the vocoder: a frame's first byte says whose it is, 0xEE an encrypted call's */
-#define CLEAR 0x11
-#define CLEAR2 0x22
-#define ENC 0xEE
-static int heard[256], total, last_i, order_bad, most;
-static int this_burst;
+/* as app/voc_cmd.c's voice_in: the frame's copy to the tap, unless it is the
+ * speaker's alone, then decoded */
 static void vocoder(int codec, const uint8_t *b, int n)
 {
     CHECK_EQ(codec, 1);
     CHECK_EQ(n, 9);
-    heard[b[0]]++;
-    total++;
-    if (heard[b[0]] > 1 && b[1] != (uint8_t)(last_i + 1))
-        order_bad++;
-    last_i = b[1];
-    if (++this_burst > most)
-        most = this_burst;
+    CHECK(playing >= 0 && slots[playing].crypt != 1);           /* known to be encrypted: muted */
+    dv_call_voice(codec, b, n);
+    spk[b[0]]++;
+    spk_n++;
 }
 
 /* ------------------------------------------------------ the bursts */
@@ -184,6 +196,8 @@ static void fresh(void)
 {
     dmr_rx_start();
     memset(heard, 0, sizeof heard);
+    memset(spk, 0, sizeof spk);
+    spk_n = 0;
     ids_n = flags = begins = ends = any_crypt = total = order_bad = most = 0;
     ids_src = ids_dst = 0;
 }
@@ -202,9 +216,11 @@ static void t_clear(void)
         header(&t);
         voice_part(&t, 0, 1, 0);
         CHECK_EQ(total, 3);             /* no delay: with its first burst */
+        CHECK_EQ(spk_n, 3);
         voice_part(&t, 1, 18, 0);
         terminator(&t);
         CHECK_EQ(heard[CLEAR], 54);
+        CHECK_EQ(spk[CLEAR], 54);
         CHECK_EQ(order_bad, 0);
         CHECK_EQ(most, 3);
         CHECK_EQ(flags, k & 2 ? 0 : DV_F_GROUP);
@@ -237,6 +253,7 @@ static void t_encrypted(void)
             pi_header();
         voice_part(&t, 0, 24, 0);
         CHECK_EQ(total, 0);
+        CHECK_EQ(spk_n, how == 2 ? 12 : 0);     /* its bursts A to D, before E ends the LC that says it: 240 ms */
         CHECK_EQ(flags, (t.flco ? 0 : DV_F_GROUP) | DV_F_CRYPT);
         CHECK_EQ(ids_src, 2222);
         CHECK_EQ(begins, 1);
@@ -261,17 +278,20 @@ static void t_late(void)
             fresh();
             voice_part(&c, from, lc, first + 6 * bad);
             CHECK_EQ(total, 0);         /* not known yet */
+            CHECK_EQ(spk_n, (lc - first) * 3);  /* but on the speaker */
             CHECK_EQ(begins, 1);        /* but shown */
             voice_part(&c, lc, 30, 0);
             CHECK(most <= 6);           /* what was held catches up a burst at a time */
             terminator(&c);
             CHECK_EQ(heard[CLEAR], want);
+            CHECK_EQ(spk[CLEAR], (30 - first) * 3);     /* all of it from its first A */
             CHECK_EQ(order_bad, 0);
             CHECK_EQ(flags, DV_F_GROUP);
             fresh();
             voice_part(&e, from, 30, first + 6 * bad);
             terminator(&e);
             CHECK_EQ(total, 0);
+            CHECK_EQ(spk_n, 12 + 18 * bad);     /* until it is known: 240 ms, and 360 for each LC not read */
             CHECK_EQ(flags, DV_F_GROUP | DV_F_CRYPT);
         }
     /* over before it was known: not played, and its terminator, which came
@@ -283,6 +303,7 @@ static void t_late(void)
         voice_part(&c, 0, n, 0);
         terminator(&c);
         CHECK_EQ(total, 0);
+        CHECK_EQ(spk_n, 3 * n);
         CHECK_EQ(ends, 1);
     }
     {
@@ -292,6 +313,7 @@ static void t_late(void)
         fresh();
         voice_part(&a, 0, 30, 0);
         CHECK_EQ(total, 0);
+        CHECK_EQ(spk_n, 90);
     }
     /* ... but "encrypted" it can: shown so */
     {
@@ -337,6 +359,8 @@ static void t_after(void)
                 voice_part(&e, 0, 20, h ? 12 : 0);
                 CHECK_EQ(heard[CLEAR], stop * 3);
                 CHECK_EQ(heard[ENC], 0);
+                CHECK_EQ(spk[CLEAR], stop * 3);
+                CHECK_EQ(spk[ENC], h ? 0 : 12);
                 CHECK(any_crypt);
                 fresh();
                 header(&e);
@@ -347,9 +371,11 @@ static void t_after(void)
                     c.i = 0;
                     voice_part(&c, 0, 12, 0);
                     CHECK_EQ(heard[CLEAR], 36);
+                    CHECK_EQ(spk[CLEAR], 36);
                     CHECK_EQ(flags, DV_F_GROUP);
                 }
                 CHECK_EQ(heard[ENC], 0);
+                CHECK_EQ(spk[ENC], 0);
             }
 }
 
@@ -373,6 +399,7 @@ static void t_changes(void)
     t.options = 0;                      /* and back: not to this call's end */
     voice_part(&t, 30, 48, 0);
     CHECK_EQ(total, 30);
+    CHECK_EQ(spk_n, 30);
     terminator(&t);
     CHECK_EQ(ends, 1);
     t = clear_;                         /* the next call is its own */
@@ -389,6 +416,7 @@ static void t_changes(void)
     CHECK_EQ(ids_src, 1111);
     voice_part(&t, 0, 12, 0);
     CHECK_EQ(total, 0);
+    CHECK_EQ(spk_n, 0);
 }
 
 /* both timeslots at once: an encrypted call does not keep a clear one of the
@@ -432,6 +460,8 @@ static void t_both(void)
                 air(b, v % 6 ? DMR_SYNC_NONE : VOICE_SYNC);
             }
         CHECK_EQ(heard[ENC], 0);
+        CHECK_EQ(spk[ENC], 0);
+        CHECK_EQ(spk[CLEAR], heard[CLEAR]);
         CHECK(heard[CLEAR] >= (k & 2 ? 23 : 24 - 4) * 3);
         CHECK_EQ(flags, DV_F_GROUP);
         CHECK_EQ(ids_src, 1111);
@@ -456,48 +486,134 @@ static void t_data(void)
         data(dt[k], info);
         voice_part(&c, 0, 6, 0);
         CHECK_EQ(total, 18);
+        CHECK_EQ(spk_n, 18);
         CHECK_EQ(any_crypt, 0);
     }
 }
 
 /* through the air: our own transmitter, its LC with the privacy bit or
- * without, the demodulator, the receiver; joined at any time */
-static int16_t wave[LINK_TX_PER * LINK_AUDIO_RATE * 4];
+ * without, as discriminator samples; how many */
+#define AIR_S 30
+static int16_t wave[LINK_TX_PER * LINK_AUDIO_RATE * AIR_S], noisy[LINK_TX_PER * LINK_AUDIO_RATE * AIR_S];
+static int sent(int options, int seconds)
+{
+    int n = 0;
+
+    saved.dmr_id = 1234567;
+    dmr_tx_start();
+    lc[2] = (uint8_t)options;
+    dmr_emb_lc_make(lc, frags);
+    seq = 0;
+    make_burst();                       /* the first header again, with it */
+    for (int i = 0; i < LINK_AUDIO_RATE * seconds; i++) {
+        if (i == LINK_AUDIO_RATE * (seconds - 1))
+            dmr_tx_stop();
+        if (!dmr_tx_sample((int16_t)(i % 40 < 20 ? 4000 : -4000), &wave[n]))
+            break;
+        n += LINK_TX_PER;
+    }
+    for (int i = 0; i < n; i++)
+        wave[i] = (int16_t)((float)wave[i] * (LINK_DEV_FULL / 32767.0f * LINK_DISC_PER_HZ));
+    return n;
+}
+static void received(const int16_t *x, int from, int n)
+{
+    fresh();
+    for (int i = from; i < n; i += 256)
+        dmr_rx_samples(&x[i], n - i < 256 ? n - i : 256);
+}
+
+/* received whole, or from any time on */
 static void t_air(void)
 {
     for (int enc_on = 0; enc_on < 2; enc_on++) {
-        int n = 0;
+        int n = sent(enc_on ? 0x40 : 0, 3);
 
-        saved.dmr_id = 1234567;
-        dmr_tx_start();
-        lc[2] = enc_on ? 0x40 : 0;
-        dmr_emb_lc_make(lc, frags);
-        seq = 0;
-        make_burst();                   /* the first header again, with it */
-        for (int i = 0; i < LINK_AUDIO_RATE * 4; i++) {
-            if (i == LINK_AUDIO_RATE * 2)
-                dmr_tx_stop();
-            if (!dmr_tx_sample((int16_t)(i % 40 < 20 ? 4000 : -4000), &wave[n]))
-                break;
-            n += LINK_TX_PER;
-        }
-        for (int i = 0; i < n; i++)
-            wave[i] = (int16_t)((float)wave[i] * (LINK_DEV_FULL / 32767.0f * LINK_DISC_PER_HZ));
         for (int from = 0; from < n / 2; from += RATE / 25) {   /* 40 ms later each time */
-            fresh();
-            for (int i = from; i < n; i += 256)
-                dmr_rx_samples(&wave[i], n - i < 256 ? n - i : 256);
+            received(wave, from, n);
             if (enc_on) {
                 CHECK_EQ(total, 0);
+                CHECK(spk_n == 0 || spk_n == 12);
                 CHECK_EQ(flags, DV_F_GROUP | DV_F_CRYPT);
             } else {
                 int left = (n - from) / (RATE / 50);    /* 20 ms frames of the wave left */
 
                 CHECK(total >= left - 36);
+                CHECK(spk_n >= total);
                 CHECK_EQ(any_crypt, 0);
             }
         }
     }
+}
+
+/* the same with noise, a 29 s call: the speaker plays what it always did,
+ * to the frame (counted with the receiver of f2c184a7, which looked at no
+ * privacy bit); the tap gets less of a weak one, and nothing of an encrypted
+ * one ever, whatever clear call the receiver knew before */
+static uint32_t noise_x;
+static int noise(int level)             /* integers only: the same everywhere */
+{
+    int s = 0;
+
+    for (int i = 0; i < 12; i++) {
+        noise_x = noise_x * 1103515245u + 12345u;
+        s += (int)(noise_x >> 16 & 0xFFF);
+    }
+    return (s - 12 * 2048) * level / 41;        /* 12 uniform ones: a deviation of 4096: ~ level * 100 */
+}
+static void add_noise(int n, int level)
+{
+    noise_x = 4711;
+    for (int i = 0; i < n; i++) {
+        int v = wave[i] + noise(level);
+
+        noisy[i] = (int16_t)(v > 32767 ? 32767 : v < -32767 ? -32767 : v);
+    }
+}
+static void t_noise(void)
+{
+    static const struct { int level, before, tap_min; } t[] = {
+        { 0, 1458, 1458 }, { 42, 1458, 1400 }, { 48, 1458, 1200 }, { 54, 1392, 0 }, { 60, 1143, 0 },
+    };
+    int n = sent(0, AIR_S), known;
+
+    for (unsigned k = 0; k < sizeof t / sizeof t[0]; k++) {
+        add_noise(n, t[k].level);
+        received(noisy, 0, n);
+        printf("test_dmr_priv.c: clear, noise %d: speaker %d frames (before %d), hotspot %d\n", t[k].level, spk_n, t[k].before,
+               total);
+        CHECK_EQ(spk_n, t[k].before);
+        CHECK(total >= t[k].tap_min && total <= spk_n);
+        CHECK_EQ(any_crypt, 0);
+        known = total;                  /* with no speaker at all: the hotspot gets the same */
+        dv_voice = 0;
+        received(noisy, 0, n);
+        dv_voice = vocoder;
+        CHECK_EQ(total, known);
+        CHECK_EQ(spk_n, 0);
+    }
+    /* its header not received: nothing to the hotspot before its LC says so (tap() above) */
+    add_noise(n, 48);
+    received(noisy, RATE / 4, n);
+    CHECK(spk_n > 1300);
+    CHECK(total < spk_n);
+    n = sent(0x40, AIR_S);
+    for (unsigned k = 0; k < sizeof t / sizeof t[0]; k++)
+        for (int from = 0; from < 2; from++) {
+            add_noise(n, t[k].level);
+            fresh();
+            known = 0;
+            if (from) {                 /* a clear call of the same IDs known, this one's header lost */
+                dmr_lc_make(slots[0].clear_lc, DMR_FLCO_GROUP, 0, TX_DST, TX_SRC);
+                memcpy(slots[1].clear_lc, slots[0].clear_lc, 9);
+                slots[0].known = slots[1].known = known = 1;
+            }
+            for (int i = from ? RATE / 4 : 0; i < n; i += 256)
+                dmr_rx_samples(&noisy[i], n - i < 256 ? n - i : 256);
+            printf("test_dmr_priv.c: encrypted, noise %d%s: speaker %d frames, hotspot %d\n", t[k].level,
+                   known ? ", joined late" : "", spk_n, total);
+            CHECK_EQ(total, 0);
+        }
 }
 
 /* the LC alone: the bit, and what says nothing */
@@ -575,5 +691,6 @@ int main(void)
     t_both();
     t_data();
     t_air();
+    t_noise();
     return check_done("test_dmr_priv");
 }

@@ -13,19 +13,22 @@
  *     without its sync that does not look like a voice burst, lose it;
  *   - the call is over with its terminator, or with no voice burst for
  *     CALL_TIMEOUT (LOST_TIMEOUT once its superframe is lost).
- * Each voice burst's three AMBE+2 frames go to the vocoder (modes.h
- * dv_voice, codec 1), once the call's own data say its voice is clear:
- *   - its voice LC header says so before the first of them: no delay;
- *   - joined late (or its header lost), the embedded LC of its first
- *     superframe, whole with burst E: the frames until then are held, the
- *     last 360 ms of them, and played as fast as they are taken after;
- *   - encrypted (the LC's privacy bit, or a PI header): not a frame of it is
- *     played, or given to the hotspot, to its end; the call is shown as that.
- * What a call said does not count for the voice after a break (its place in
- * the superframe lost, a data burst): that may be another's, whose end or
- * start was not received, and has to say it again: a whole LC, or one with
+ * Each voice burst's three AMBE+2 frames go two ways, by two rules:
+ *   - the radio's own speaker (modes.h dv_voice, codec 1): at once, unless
+ *     the call is known to be encrypted (the LC's privacy bit, or a PI
+ *     header): then nothing more of it, to its end. A call that has not said
+ *     anything yet is played, a weak one too;
+ *   - the hotspot (dv_call.h dv_call_relay: to a network, converted): only
+ *     once the call's own data say its voice is clear. Its voice LC header
+ *     says so before the first frame: no delay. Joined late, or its header
+ *     lost: the embedded LC of its first superframe, whole with burst E; the
+ *     frames until then are held, the last 360 ms of them, and given as fast
+ *     as they are taken after. Whether the speaker plays has no part in it.
+ * What a call said, "clear", does not count for the voice after a break (its
+ * place in the superframe lost, a data burst): that may be another's, whose
+ * end or start was not received, and has to say it again: a whole LC, or one with
  * more errors than its code corrects that is still plainly the LC that said
- * it before (dmr_emb_lc_like: a weak call would stay silent). A terminator
+ * it before (dmr_emb_lc_like: a weak call would not be passed on). A terminator
  * can say "encrypted", not "clear": its call's voice is over. The PI bit of
  * the EMB is not looked at: the standard now gives it another meaning.
  *
@@ -83,8 +86,8 @@ struct slot {
 };
 
 #define HOLD_N 18               /* the frames held until the call says it is clear: a superframe */
-#define HOLD_STEP 6             /* given at most with one burst, 3 of them its own: the vocoder's time */
-static struct { uint8_t f[HOLD_N][DMR_AMBE_BYTES]; int rd, n; } held;   /* the timeslot played's */
+#define HOLD_STEP 6             /* given at most with one burst, 3 of them its own: the transcoder's time */
+static struct { uint8_t f[HOLD_N][DMR_AMBE_BYTES]; int rd, n; } held;   /* for the hotspot, the timeslot played's */
 
 static dmr_demod *const dmd = &dv_area.dmr.demod;     /* dv_area.h */
 static struct slot slots[2];
@@ -93,12 +96,11 @@ static int phase;               /* the timeslot of burst n: (n + phase) & 1 */
 static uint32_t burst_n;
 static uint32_t now;            /* samples since the start */
 
-/* up to @max of the held frames to the vocoder */
+/* up to @max of the held frames to the hotspot: only of a call said to be clear */
 static void held_out(int max)
 {
     while (held.n && max-- > 0) {
-        if (dv_voice)
-            dv_voice(1, held.f[held.rd], DMR_AMBE_BYTES);
+        dv_call_relay(1, held.f[held.rd], DMR_AMBE_BYTES);
         held.rd = (held.rd + 1) % HOLD_N;
         held.n--;
     }
@@ -228,6 +230,11 @@ static void voice(int ts, const uint8_t *b)
         return;
     }
     dmr_voice_frames(b, ambe);
+    dv_speaker_only = 1;                /* the speaker's: the tap's are the held ones */
+    for (int f = 0; f < 3; f++)
+        if (dv_voice)
+            dv_voice(1, ambe[f], DMR_AMBE_BYTES);
+    dv_speaker_only = 0;
     for (int f = 0; f < 3; f++) {
         if (held.n == HOLD_N) {         /* full: the oldest goes */
             held.rd = (held.rd + 1) % HOLD_N;
