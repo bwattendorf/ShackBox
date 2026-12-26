@@ -3416,6 +3416,8 @@ enum str_id {
     STR_LOGSEND_KEY_DELETE,
     STR_LOGSEND_KEY_KEEP,
     STR_LOGSEND_KEY_OK,
+    STR_LOGSEND_KEY_CONTINUE,
+    STR_LOGSEND_KEY_SHOW,
     STR_LOGSEND_LIST_TITLE,
     STR_LOGSEND_LIST_NONE,
     STR_LOGSEND_LIST_NONE_HOW,
@@ -3445,12 +3447,19 @@ enum str_id {
     STR_LOGSEND_LOAD_TITLE,
     STR_LOGSEND_LOAD_CARD,
     STR_LOGSEND_LOAD_WEB,
-    STR_LOGSEND_LOAD_WEB_NOT,
     STR_LOGSEND_LOAD_NEED,
     STR_LOGSEND_WEB_TITLE,
     STR_LOGSEND_WEB_HOW,
     STR_LOGSEND_WEB_NO_PASS,
     STR_LOGSEND_WEB_LEFT,
+    STR_LOGSEND_WEB_STARTING,
+    STR_LOGSEND_WEB_CAME,
+    STR_LOGSEND_WEB_CAME_FROM,
+    STR_LOGSEND_WEB_CAME_HOW,
+    STR_LOGSEND_WEB_NOT_WLAN,
+    STR_LOGSEND_WEB_NOT_JOINED,
+    STR_LOGSEND_WEB_NOT_OPEN,
+    STR_LOGSEND_WEB_NOT_PASS,
     STR_LOGSEND_HELP_TITLE,
     STR_LOGSEND_HELP_1,
     STR_LOGSEND_HELP_2,
@@ -3522,7 +3531,7 @@ enum str_id {
     STR_LOGSEND_DONE_DELETE,
     STR_LOGSEND_WHY_REMOVED,
     STR_LOGSEND_WHY_NOT_REMOVED,
-    STR_LOGSEND_WHY_NO_WEB,
+    STR_LOGSEND_WHY_WEB_LATE,
     STR_LOGSEND_WHY_READ,
     STR_LOGSEND_WHY_BUSY,
     STR_LOGSEND_WHY_PASSWORD,
@@ -6968,6 +6977,8 @@ enum str_id {
 #define STR_LOGSEND_KEY_DELETE_EN "DELETE (best)"
 #define STR_LOGSEND_KEY_KEEP_EN "KEEP"
 #define STR_LOGSEND_KEY_OK_EN "OK"
+#define STR_LOGSEND_KEY_CONTINUE_EN "CONTINUE"
+#define STR_LOGSEND_KEY_SHOW_EN "SHOW"
 #define STR_LOGSEND_LIST_TITLE_EN "CERTIFICATES"
 #define STR_LOGSEND_LIST_NONE_EN "No certificate loaded yet."
 #define STR_LOGSEND_LIST_NONE_HOW_EN "Load the .p12 file that TQSL saves on your computer: touch LOAD NEW."
@@ -6997,18 +7008,25 @@ enum str_id {
 #define STR_LOGSEND_LOAD_TITLE_EN "LOAD A CERTIFICATE"
 #define STR_LOGSEND_LOAD_CARD_EN "a .p12 on the card: in its top folder, SHACKBOX or CONFIG"
 #define STR_LOGSEND_LOAD_WEB_EN "phone or computer on this Wi-Fi"
-#define STR_LOGSEND_LOAD_WEB_NOT_EN "not in this version"
 #define STR_LOGSEND_LOAD_NEED_EN "You need the .p12 file that TQSL saves: Save Callsign Certificate to File."
 #define STR_LOGSEND_WEB_TITLE_EN "WAITING FOR THE FILE"
-#define STR_LOGSEND_WEB_HOW_EN "On a phone or computer on this Wi-Fi open the radio's web page, /cert, and choose your .p12 file."
-#define STR_LOGSEND_WEB_NO_PASS_EN "The password is NOT typed there. You type it here."
+#define STR_LOGSEND_WEB_HOW_EN "On a phone or computer on this Wi-Fi open this address, give the console password and choose your .p12 file."
+#define STR_LOGSEND_WEB_NO_PASS_EN "The certificate's password is NOT typed there. You type it here."
 #define STR_LOGSEND_WEB_LEFT_EN "Open for %lu s more. The return key stops it."
+#define STR_LOGSEND_WEB_STARTING_EN "Starting..."
+#define STR_LOGSEND_WEB_CAME_EN "A FILE CAME"
+#define STR_LOGSEND_WEB_CAME_FROM_EN "%lu bytes from %lu.%lu.%lu.%lu"
+#define STR_LOGSEND_WEB_CAME_HOW_EN "Go on only if you sent it just now. The return key throws it away."
+#define STR_LOGSEND_WEB_NOT_WLAN_EN "Not now: Wi-Fi is OFF. Use the card."
+#define STR_LOGSEND_WEB_NOT_JOINED_EN "Not now: not on a Wi-Fi network. Use the card."
+#define STR_LOGSEND_WEB_NOT_OPEN_EN "Not here: this Wi-Fi has no password, so anyone near could copy the file. Use the card."
+#define STR_LOGSEND_WEB_NOT_PASS_EN "It needs CONSOLE=ON and a CONSOLE_PASSWORD in WIFI.TXT. Or use the card."
 #define STR_LOGSEND_HELP_TITLE_EN "GET THE .p12 FROM TQSL"
 #define STR_LOGSEND_HELP_1_EN "1. In TQSL open Callsign Certificates and click your call."
 #define STR_LOGSEND_HELP_2_EN "2. Menu Callsign Certificate: Save Callsign Certificate to File."
 #define STR_LOGSEND_HELP_3_EN "3. TQSL asks for a password: type one, do not leave it blank."
-#define STR_LOGSEND_HELP_4_EN "4. Copy the .p12 to this card and load it here."
-#define STR_LOGSEND_HELP_KEYS_EN "This radio's keys type CAPITAL letters, digits, / - and space, 24 at most. Choose a password in TQSL from those."
+#define STR_LOGSEND_HELP_4_EN "4. Copy the .p12 to this card, or send it from the radio's web page."
+#define STR_LOGSEND_HELP_KEYS_EN "The radio types small and capital letters, digits and every sign of a US keyboard, 128 at most. Accented letters it can not."
 #define STR_LOGSEND_HELP_CARD_EN "Once it is loaded, let the radio delete the .p12 from the card."
 #define STR_LOGSEND_CARD_TITLE_EN "ON THE CARD"
 #define STR_LOGSEND_CARD_NONE_EN "No .p12 file on the card."
@@ -7029,7 +7047,7 @@ enum str_id {
 #define STR_LOGSEND_PASS_TITLE_EN "PASSWORD OF THE FILE"
 #define STR_LOGSEND_PASS_WHAT_EN "The password you typed in TQSL when you saved the .p12."
 #define STR_LOGSEND_PASS_NONE_EN "This file has no password: just touch ENT. Anyone with the card could have copied it, so delete it at the end."
-#define STR_LOGSEND_PASS_ONLY_HERE_EN "Typed on the radio only: the web keyboard is off and the screen shows stars."
+#define STR_LOGSEND_PASS_ONLY_HERE_EN "Typed on the radio only: the web keyboard is off and the screen shows stars. Hold SHOW to look at it."
 #define STR_LOGSEND_CONFIRM_TITLE_EN "IS THIS YOUR CERTIFICATE?"
 #define STR_LOGSEND_REFUSE_EXPIRED_EN "Not loaded: it ended on %s and today is %s (%s). Renew it in TQSL, then load the new .p12."
 #define STR_LOGSEND_REFUSE_NOT_YET_EN "Not loaded: it is valid from %s and today is %s (%s). Load it then."
@@ -7074,7 +7092,7 @@ enum str_id {
 #define STR_LOGSEND_DONE_DELETE_EN "Delete %s from the card? The radio keeps its own sealed copy, and TQSL on your computer still has it."
 #define STR_LOGSEND_WHY_REMOVED_EN "Removed: its key was overwritten."
 #define STR_LOGSEND_WHY_NOT_REMOVED_EN "Not removed: the card could not be written."
-#define STR_LOGSEND_WHY_NO_WEB_EN "Not in this version. Put the .p12 on the card."
+#define STR_LOGSEND_WHY_WEB_LATE_EN "The 5 minutes are over. Open it again when you are ready."
 #define STR_LOGSEND_WHY_READ_EN "That file could not be read."
 #define STR_LOGSEND_WHY_BUSY_EN "The last one is still being put away: try again in a moment."
 #define STR_LOGSEND_WHY_PASSWORD_EN "Wrong password, or the file is damaged. Try again."
@@ -10514,6 +10532,8 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_KEY_DELETE",
     "LOGSEND_KEY_KEEP",
     "LOGSEND_KEY_OK",
+    "LOGSEND_KEY_CONTINUE",
+    "LOGSEND_KEY_SHOW",
     "LOGSEND_LIST_TITLE",
     "LOGSEND_LIST_NONE",
     "LOGSEND_LIST_NONE_HOW",
@@ -10543,12 +10563,19 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_LOAD_TITLE",
     "LOGSEND_LOAD_CARD",
     "LOGSEND_LOAD_WEB",
-    "LOGSEND_LOAD_WEB_NOT",
     "LOGSEND_LOAD_NEED",
     "LOGSEND_WEB_TITLE",
     "LOGSEND_WEB_HOW",
     "LOGSEND_WEB_NO_PASS",
     "LOGSEND_WEB_LEFT",
+    "LOGSEND_WEB_STARTING",
+    "LOGSEND_WEB_CAME",
+    "LOGSEND_WEB_CAME_FROM",
+    "LOGSEND_WEB_CAME_HOW",
+    "LOGSEND_WEB_NOT_WLAN",
+    "LOGSEND_WEB_NOT_JOINED",
+    "LOGSEND_WEB_NOT_OPEN",
+    "LOGSEND_WEB_NOT_PASS",
     "LOGSEND_HELP_TITLE",
     "LOGSEND_HELP_1",
     "LOGSEND_HELP_2",
@@ -10620,7 +10647,7 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_DONE_DELETE",
     "LOGSEND_WHY_REMOVED",
     "LOGSEND_WHY_NOT_REMOVED",
-    "LOGSEND_WHY_NO_WEB",
+    "LOGSEND_WHY_WEB_LATE",
     "LOGSEND_WHY_READ",
     "LOGSEND_WHY_BUSY",
     "LOGSEND_WHY_PASSWORD",

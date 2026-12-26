@@ -110,6 +110,7 @@ static struct {
 static struct {
     const uint8_t *p;
     uint32_t left, last;
+    int shot;                           /* @p is in the LCD's own buffer, drawn meanwhile */
 } tx;
 
 enum { GET_TX = 1 };                    /* get.err: a transmission began; else an E_ code */
@@ -715,8 +716,15 @@ static void receive(void)
     }
 }
 
+/* 1 while a password may be on the screen: ui/secret_kbd.c's, in an app that
+ * links it (apps/logsend); never here */
+__attribute__((weak)) int ui_private(void)
+{
+    return 0;
+}
+
 /* what the LCD shows, whoever drew it: little-endian RGB565, row by row
- * from the top left */
+ * from the top left; nothing while a password is typed */
 int cmd_shot(int argc, char **argv)
 {
     uint32_t fb = GR2_BASE;
@@ -725,6 +733,11 @@ int cmd_shot(int argc, char **argv)
         say("error: the LCD is off\n");
         return CMD_OK;
     }
+    if (ui_private()) {
+        say("error: hidden while a password is typed\n");
+        return CMD_OK;
+    }
+    tx.shot = 1;
     tx.p = (const uint8_t *)fb;
     tx.left = LCD_W * LCD_H * 2;
     tx.last = ticks();
@@ -897,6 +910,7 @@ static int get_part(void)
         memset(STAGE + skip, 0, n);
     get.crc = crc32_more(get.crc, STAGE + skip, n);
     get.at += n;
+    tx.shot = 0;
     tx.p = STAGE + skip;
     tx.left = n;
     return 1;
@@ -904,11 +918,15 @@ static int get_part(void)
 
 static void send(void)
 {
+    static const uint8_t black[1024];
     int k;
 
     if (!tx.left && get.active && !get_part())
         return;
-    k = remote_send(tx.p, tx.left > 4096 ? 4096 : tx.left);
+    if (tx.shot && ui_private())        /* a password's keys opened since the shot began */
+        k = remote_send(black, tx.left > sizeof black ? sizeof black : tx.left);
+    else
+        k = remote_send(tx.p, tx.left > 4096 ? 4096 : tx.left);
     if (k) {
         tx.p += k;
         tx.left -= k;

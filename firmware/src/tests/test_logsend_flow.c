@@ -25,6 +25,7 @@ static void vTaskDelay(TickType_t t);
 #include "log_locs.h"
 #include "remote.h"
 #include "shackbox_tq8.h"
+#include "host/secret_type.h"
 
 /* ------------------------------------------------------------ the radio */
 
@@ -56,6 +57,37 @@ void settings_read(size_t off, void *dst, size_t n)
     memset(dst, 0, n);
     if (off == offsetof(struct settings, ft8_call))
         strcpy(dst, "Q0XYZ");
+}
+
+/* the page for a phone or computer (wifi/cert_web.c, test_cert_web's) */
+static struct {
+    enum cert_web_why why;
+    int open, opened;
+    uint32_t secs, n;
+    uint8_t file[LOGSEND_P12_MAX];
+} web;
+enum cert_web_why cert_web_why(void) { return web.why; }
+void cert_web_open(void) { web.open = 1; web.opened++; web.secs = 300; }
+void cert_web_close(void) { web.open = 0; web.n = 0; memset(web.file, 0, sizeof web.file); }
+uint32_t cert_web_secs(void) { return web.open && !web.n ? web.secs : 0; }
+int cert_web_up(void) { return web.open; }
+uint32_t cert_web_ip(void) { return 0xC0A80132u; }
+int cert_web_held(uint32_t *len, uint32_t *ip)
+{
+    if (len)
+        *len = web.n;
+    if (ip)
+        *ip = 0xC0A80117u;
+    return web.n != 0;
+}
+uint32_t cert_web_take(uint8_t *out, uint32_t size)
+{
+    uint32_t n = web.n;
+
+    CHECK(n <= size);
+    memcpy(out, web.file, n);
+    cert_web_close();
+    return n;
 }
 
 /* the worker: its work is done when the test says so */
@@ -117,7 +149,7 @@ static void vTaskDelay(TickType_t t)    /* logsend_ui_forget waits: the screen g
 static uint8_t *image;
 static long image_size;
 static const char file_pass[] = "QTH FN42 4 LOWLANDS";          /* tools/shackbox-tq8/testdata/make.sh KEYSPASS */
-static const char phrase[] = "FOUR PLAIN WORDS 73";
+static const char phrase[] = "Four plain w0rds & a ~sign";
 static const char pin[] = "80405173";
 static uint8_t p12[4096] __attribute__((aligned(4)));
 static uint32_t p12_len, cfg_dir;
@@ -211,13 +243,14 @@ static void check_gone(int line)
             break;
         }
     CHECK(!holding());
-    CHECK(!ui_entry_now());
+    CHECK(!keys_open());
 }
 
-/* a secret's keys are open: the web page sees none */
+/* a secret's keys are open: the web page sees none, a screen shot neither */
 static void check_masked(const char *secret)
 {
-    CHECK(ui_entry_now());
+    CHECK(ui_entry_now() || ui_private());
+    CHECK(keys_open());
     CHECK(!ui_entry_web_open());
     CHECK_STR(ui_entry_web_text(), "");
     CHECK_STR(ui_entry_web_title(), "");
@@ -239,14 +272,11 @@ static void touch(const char *name)
 
 static void type(const char *t, int all)
 {
-    char k[2] = { 0, 0 };
     int n = (int)strlen(t);
 
-    for (int i = 0; i < (all ? n : n - 2); i++) {
-        k[0] = t[i];
-        if (!stub_touch(t[i] == ' ' ? tr(STR_ENTRY_SPACE) : k))
+    for (int i = 0; i < (all ? n : n - 2); i++)
+        if (!secret_type(t[i]))
             CHECK(!"the letter's key is there");
-    }
     check_masked(t);
     if (all)
         touch(tr(STR_ENTRY_ENT));
@@ -292,7 +322,7 @@ static void go_to(int to)
     type(phrase, to != AT_FIRST);
     if (to == AT_FIRST)
         return;
-    CHECK(ui_entry_now());
+    CHECK(ui_secret_kbd_now());
     type(phrase, to != AT_AGAIN);
     if (to == AT_AGAIN)
         return;
@@ -456,14 +486,14 @@ static void wrong_ones(void)
 
     /* the new one: too short, then not the same twice */
     touch(T(KEY_PHRASE));
-    type("SHORT ONE", 1);
-    CHECK(stub_shows(T(WHY_PHRASE_SHORT)) && !ui_entry_now());
+    type("Short one", 1);
+    CHECK(stub_shows(T(WHY_PHRASE_SHORT)) && !keys_open());
     touch(T(KEY_PHRASE));
     type(phrase, 1);
-    type("FOUR PLAIN WORDS 74", 1);
+    type("Four plain words 74", 1);
     CHECK(stub_shows(T(WHY_NO_MATCH)));
     CHECK_EQ(u.sc, SC_SEAL);
-    CHECK(!left_of(phrase, sizeof phrase - 1) && !left_of("FOUR PLAIN WORDS 74", 19));
+    CHECK(!left_of(phrase, sizeof phrase - 1) && !left_of("Four plain words 74", 19));
     /* the repeat's keys shut: the first one is not kept for later */
     touch(T(KEY_PHRASE));
     type(phrase, 1);
@@ -473,7 +503,7 @@ static void wrong_ones(void)
 
     /* a PIN: warned first, digits, masked, twice */
     touch(T(KEY_PIN));
-    CHECK(!ui_entry_now() && stub_shows(T(SEAL_PIN_WARN)));
+    CHECK(!keys_open() && stub_shows(T(SEAL_PIN_WARN)));
     touch(T(KEY_PIN_SURE));
     type("12345", 1);
     CHECK(stub_shows(T(WHY_PIN_SHORT)));
@@ -628,6 +658,116 @@ static void place(void)
     check_gone(6000);
 }
 
+static uint32_t test_file(const char *name, uint8_t *to, uint32_t size)
+{
+    char path[400];
+    uint32_t n;
+    FILE *f;
+
+    snprintf(path, sizeof path, "%s/%s", TESTDATA(TQ8_TESTDATA), name);
+    if (!(f = fopen(path, "rb")))
+        return 0;
+    n = (uint32_t)fread(to, 1, size, f);
+    fclose(f);
+    return n;
+}
+
+/* FROM THE WEB PAGE: only when it can be, only while waited for, and the
+ * file goes no further before CONTINUE; then as one from the card, but it
+ * is never on that */
+static void from_the_web(void)
+{
+    static const struct { enum cert_web_why why; int say; } no[] = {
+        { CERT_WEB_WLAN_OFF, STR_LOGSEND_WEB_NOT_WLAN }, { CERT_WEB_NOT_JOINED, STR_LOGSEND_WEB_NOT_JOINED },
+        { CERT_WEB_OPEN_NET, STR_LOGSEND_WEB_NOT_OPEN }, { CERT_WEB_NO_PASS, STR_LOGSEND_WEB_NOT_PASS },
+    };
+    char every[129];
+
+    touch(T(KEY_LOAD_NEW));
+    for (unsigned i = 0; i < sizeof no / sizeof no[0]; i++) {
+        web.why = no[i].why;
+        turn();                                 /* said without a touch */
+        CHECK(stub_shows(tr_id((unsigned)no[i].say)));
+        touch(T(KEY_WEB));
+        CHECK_EQ(u.sc, SC_LOAD);
+        CHECK(!web.opened);
+    }
+    web.why = CERT_WEB_READY;
+    turn();
+    touch(T(KEY_WEB));
+    CHECK_EQ(u.sc, SC_WEB);
+    CHECK(web.open && stub_shows("http://192.168.1.50/cert") && stub_shows("300"));
+    web.secs = 0;                               /* nobody came */
+    turn();
+    CHECK_EQ(u.sc, SC_LOAD);
+    CHECK(!web.open && stub_shows(T(WHY_WEB_LATE)));
+    touch(T(KEY_WEB));
+    web.why = CERT_WEB_NOT_JOINED;              /* the network gone meanwhile */
+    turn();
+    CHECK_EQ(u.sc, SC_LOAD);
+    CHECK(!web.open && stub_shows(T(WEB_NOT_JOINED)));
+    web.why = CERT_WEB_READY;
+    turn();
+
+    /* a file came: who from; thrown away by every way out */
+    for (int w = 0; w < WAYS; w++) {
+        again();
+        touch(T(KEY_LOAD_NEW));
+        touch(T(KEY_WEB));
+        web.n = test_file("q0xyz_everykey.p12", web.file, sizeof web.file);
+        CHECK(web.n > 1000);
+        turn();
+        CHECK_EQ(u.sc, SC_WEB);
+        CHECK(stub_shows("192.168.1.23") && stub_shows(T(KEY_CONTINUE)));
+        CHECK(holding());
+        ways[w]();
+        CHECK(!web.open && !web.n && !web.file[100]);
+        check_gone(7000 + w);
+    }
+    again();
+
+    /* one with no password at all is for the card only */
+    touch(T(KEY_LOAD_NEW));
+    touch(T(KEY_WEB));
+    web.n = test_file("k1abc_nopass.p12", web.file, sizeof web.file);
+    turn();
+    touch(T(KEY_CONTINUE));
+    CHECK_EQ(u.sc, SC_LOOK);
+    CHECK(stub_shows(T(LOOK_NO_PASS)));
+    by_exit();
+    check_gone(7100);
+    again();
+
+    /* CONTINUE, and the longest password there can be, of every character */
+    for (int i = 0; i < 128; i++)
+        every[i] = (char)(' ' + i % 95);
+    every[128] = 0;
+    touch(T(KEY_LOAD_NEW));
+    touch(T(KEY_WEB));
+    web.n = test_file("q0xyz_everykey.p12", web.file, sizeof web.file);
+    turn();
+    touch(T(KEY_CONTINUE));
+    CHECK(!web.open && !web.file[100]);
+    CHECK_EQ(u.sc, SC_PASS);
+    type(every, 1);
+    CHECK_EQ(u.sc, SC_CONFIRM);
+    CHECK(stub_shows("Q0XYZ"));
+    CHECK(!card_has(u.load.p12 + 600, 32) && !card_has(every, 128));
+    touch(T(KEY_MINE));
+    touch(T(KEY_SAVE));
+    touch(T(KEY_SAME));
+    CHECK_EQ(u.sc, SC_DONE);
+    CHECK(!left_of(every + 10, 60) && !card_has(every, 128));
+    CHECK(stub_shows(T(KEY_OK)) && !stub_shows(T(KEY_DELETE)));
+    check_gone(7200);
+    touch(T(KEY_OK));
+    CHECK_EQ(loaded(), 1);
+    touch("Q0XYZ");
+    touch(T(KEY_REMOVE));
+    touch(T(KEY_REMOVE_SURE));
+    CHECK_EQ(loaded(), 0);
+}
+
 int main(void)
 {
     if (!make_card()) {
@@ -644,6 +784,8 @@ int main(void)
     wrong_ones();
     again();
     place();
+    again();
+    from_the_web();
     again();
     no_random();
     sealed_and_deleted();

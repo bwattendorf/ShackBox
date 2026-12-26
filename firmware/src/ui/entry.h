@@ -33,8 +33,8 @@ void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initi
  * key is refused -- so the secret is never mirrored to a phone or PC, never in
  * a screen picture of the field, and (as nothing writes it) never in a log,
  * the bug bundle, `get` or a backup. The keys are the call-sign set (A..Z,
- * 0..9, / - space): the ham is told in LOAD > HELP to pick a passphrase from
- * those. @done gets the typed text; the caller wipes it after sealing. */
+ * 0..9, / - space), 24 characters at most: for a password made elsewhere, which
+ * may have any character, ui/secret_kbd.h. @done gets the typed text; the caller wipes it after sealing. */
 void ui_entry_open_secret(const char *title, const char *initial, int max,
                           void (*done)(const char *text));
 /* the same with the digits' keys: a PIN */

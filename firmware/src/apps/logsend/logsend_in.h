@@ -16,6 +16,7 @@
 #define LS_LEFT_W  (LS_KEY_X - 10)      /* the text left of it */
 #define LS_ALL_W   (LV_HOR_RES - 10)
 
+lv_obj_t *ls_root(void);
 int ls_top(void);                       /* the first free line of the page's root */
 /* a key with @text, @ud its callback's user data */
 lv_obj_t *ls_key(int x, int y, int w, int h, const char *text, lv_event_cb_t cb, void *ud);
@@ -27,6 +28,12 @@ void ls_again(void);                    /* the screen drawn again as things are 
  * the one after it; it stays to be read (a note goes after 1.5 s) */
 void ls_why(const char *t);
 int ls_why_line(int y, int w);          /* drawn there if there is one: the y under it */
+
+/* FROM THE WEB PAGE (logsend_web.c, wifi/cert_web.h) */
+const char *ls_web_why_not(void);       /* why it can not be used now, in words; 0: it can */
+int ls_web_changed(void);               /* 1 if that is not what the last ls_web_why_not said */
+void ls_web_build(lv_event_cb_t go_on); /* WAITING FOR THE FILE, or that it came: CONTINUE */
+int ls_web_update(void);                /* the screen's, every turn: 0 it is over (ls_why has why) */
 
 /* step 5, the station location (logsend_loc.c) */
 void ls_loc_start(int32_t dxcc);        /* a certificate of entity @dxcc: LOCS.TXT read, the first guess made */

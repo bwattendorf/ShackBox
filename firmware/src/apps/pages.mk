@@ -166,16 +166,17 @@ WINLINK_STACK := ardop_task app/ardop.c:STACK 2048
 
 # LOG SEND (apps/logsend): the LoTW certificate manager. Lists the certs
 # sealed on the card (app/cert_store.c over the fat.h driver app/cert_store_card.c),
-# loads a new .p12 from the web page (app/cert_recv.c) or the card and seals
+# loads a new .p12 from its web page (wifi/cert_web.c, app/cert_recv.c) or the card and seals
 # the key under the radio-typed passphrase (crates/tq8). The decisions are the
 # pure, host-tested app/cert_logic.c and app/cert_flow.c. Receive side only:
 # no decoder task, no transmit, nothing sent to a service (the log upload is a
 # separate app). The gui task (logsend_ui_*) is the default page_calls.
 LOGSEND_PAGE := apps/logsend/logsend_app.c apps/logsend/logsend_ui.c \
                 apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c \
-                apps/logsend/logsend_job.c apps/logsend/logsend_loc.c \
+                apps/logsend/logsend_job.c apps/logsend/logsend_loc.c apps/logsend/logsend_web.c \
                 app/cert_store.c app/cert_store_card.c app/cert_logic.c app/cert_flow.c \
                 app/cert_recv.c app/log_locs.c app/log_locs_card.c app/dxcc.c app/dxcc_tab.c fs/fat_wipe.c \
+                ui/secret_kbd.c wifi/cert_web.c wifi/cert_page.S wifi/web_guard.c wifi/web_sess.c wifi/web_enc.c \
                 apps/kit/kit_random.c $(KIT_WIFI_SRC)
 # its own task: the .p12's reader and the sealing (crates/tq8), a second or
 # more of sums and 12 kB of buffers on the stack

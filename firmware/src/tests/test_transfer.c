@@ -24,6 +24,7 @@
  * most what it reads, only text (printable ASCII, CR, LF). */
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/mman.h>
 #include "host.h"
 #include "board.h"
 
@@ -1707,8 +1708,52 @@ static void test_kept(void)
     restart();
 }
 
+/* the console's picture of the screen: none while a password is typed, and
+ * one that had begun goes on black */
+extern int host_private;
+static void test_shot(void)
+{
+    const uint32_t all = LCD_W * LCD_H * 2;
+    uint8_t *lcd = mmap(0, all, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT, -1, 0);
+    uint32_t i;
+
+    CHECK(lcd != MAP_FAILED);
+    memset(lcd, 0x5A, all);
+    GR2_BASE = (uint32_t)(uintptr_t)lcd;
+    took = malloc(took_room = all);
+    took_n = 0;
+    host_private = 1;
+    host_text_clear();
+    CHECK_EQ(cmd_shot(0, 0), CMD_OK);
+    CHECK(host_text_has("hidden while a password is typed"));
+    CHECK(!tx.left);
+    CHECK_EQ(took_n, 0);
+
+    host_private = 0;
+    cmd_shot(0, 0);
+    for (i = 0; i < 10; i++)
+        transfer_poll();
+    CHECK_EQ(took_n, 10 * 4096);
+    host_private = 1;                   /* the keys open meanwhile */
+    while (tx.left)
+        transfer_poll();
+    CHECK_EQ(took_n, all);
+    for (i = 0; i < 10 * 4096 && took[i] == 0x5A; i++)
+        ;
+    CHECK_EQ(i, 10 * 4096);
+    for (; i < all && !took[i]; i++)
+        ;
+    CHECK_EQ(i, all);
+    host_private = 0;
+    free(took);
+    took = 0;
+    took_n = took_room = 0;
+    munmap(lcd, all);
+}
+
 int main(void)
 {
+    test_shot();
     test_kept();
     test_room("xroom16.img", "mkfs.vfat -C -F 16", 32768);
     test_room("xroom32.img", "mkfs.vfat -C -F 32 -s 1", 66000);

@@ -19,8 +19,8 @@
 #include "app_kit.h"
 #include "cert_flow.h"
 #include "cert_logic.h"
-#include "cert_recv.h"
 #include "cert_store.h"
+#include "cert_web.h"
 #include "entry.h"
 #include "fat.h"
 #include "fat_wipe.h"
@@ -36,6 +36,7 @@
 #include "logsend_ui.h"
 #include "popup.h"
 #include "sd_paths.h"
+#include "secret_kbd.h"
 #include "settings.h"
 #include "theme.h"
 
@@ -78,10 +79,6 @@ static struct {
     volatile int built;
     struct cert_io io;                  /* the remote task's: ls_on_card() */
     const char *why, *why_now;          /* ls_why(): for the next screen, and this one's */
-
-    struct cert_recv recv;              /* the web upload window (16 kB .bss) */
-    uint32_t web_opened_ms;
-    lv_obj_t *web_secs;                 /* the WAITING screen's countdown line */
 
     /* the list: a few small files, read whole on entry */
     struct cert_rec recs[CERT_SLOTS];
@@ -135,6 +132,11 @@ static uint32_t now_ms(void)
 int ls_top(void)
 {
     return u.top;
+}
+
+lv_obj_t *ls_root(void)
+{
+    return u.root;
 }
 
 lv_obj_t *ls_key(int x, int y, int w, int h, const char *text, lv_event_cb_t cb, void *ud)
@@ -220,7 +222,7 @@ static int back_to(int sc)
 {
     switch (sc) {
     case SC_LIST:                       return -1;      /* leave the app */
-    case SC_WEB:    cert_recv_close(&u.recv); return SC_LOAD;
+    case SC_WEB:    cert_web_close();   return SC_LOAD;
     case SC_CARD:
     case SC_HELP:                       return SC_LOAD;
     case SC_LOAD:
@@ -462,12 +464,12 @@ static void build_detail(void)
 static void on_web(lv_event_t *e)
 {
     (void)e;
-#if LOGSEND_WEB
+    if (ls_web_why_not()) {
+        ls_why(ls_web_why_not());
+        ls_again();
+        return;
+    }
     go(SC_WEB);
-#else
-    ls_why(T(WHY_NO_WEB));              /* no page takes a file yet, and none is served in an app */
-    ls_again();
-#endif
 }
 
 static void on_card(lv_event_t *e)
@@ -490,8 +492,8 @@ static void build_load(void)
     key(4, y, 200, KEY_H, T(KEY_CARD), on_card);
     ls_para(212, y + 2, LV_HOR_RES - 218, &ui_font_semi_10, UI_DIM, T(LOAD_CARD));
     y += KEY_H + KEY_GAP;
-    ui_tile_style(key(4, y, 200, KEY_H, T(KEY_WEB), on_web), LOGSEND_WEB ? UI_TILE_NORMAL : UI_TILE_OFF);
-    ls_para(212, y + 2, LV_HOR_RES - 218, &ui_font_semi_10, UI_DIM, LOGSEND_WEB ? T(LOAD_WEB) : T(LOAD_WEB_NOT));
+    ui_tile_style(key(4, y, 200, KEY_H, T(KEY_WEB), on_web), ls_web_why_not() ? UI_TILE_OFF : UI_TILE_NORMAL);
+    ls_para(212, y + 2, LV_HOR_RES - 218, &ui_font_semi_10, UI_DIM, ls_web_why_not() ? ls_web_why_not() : T(LOAD_WEB));
     y += KEY_H + KEY_GAP + 4;
     y = ls_why_line(y, LS_ALL_W);
     ls_para(4, y, LS_ALL_W, &ui_font_semi_10, UI_DIM, T(LOAD_NEED));
@@ -501,17 +503,27 @@ static void build_load(void)
 
 /* ---- WAITING FOR THE FILE (the web way) ---- */
 
-static void build_web(void)
+/* CONTINUE: the file that came joins the card's at LOOK (B5.4) */
+static void on_web_go_on(lv_event_t *e)
 {
-    int y = u.top + 28;
+    uint32_t n;
 
-    ls_title(T(WEB_TITLE), 0);
-    y = ls_para(4, y, LS_ALL_W, &ui_font_semi_12, UI_FG, T(WEB_HOW));
-    y = ls_para(4, y + 4, LS_ALL_W, &ui_font_semi_10, UI_DIM, T(WEB_NO_PASS));
-    /* the live countdown, refreshed by logsend_ui_update */
-    u.web_secs = ui_text(u.root, &ui_font_semi_12, UI_AMBER, "");
-    lv_obj_set_pos(u.web_secs, 4, y + 8);
-    return_key(on_return);              /* CANCEL */
+    (void)e;
+    if (ls_job_busy()) {
+        ls_why(T(WHY_BUSY));
+        ls_again();
+        return;
+    }
+    n = cert_web_take(u.load.p12, LOGSEND_P12_MAX);
+    if (!n) {
+        ls_why(T(WHY_READ));
+        go(SC_LOAD);
+        return;
+    }
+    u.load.p12_len = n;
+    u.load.from_card = 0;               /* never on the card */
+    u.load.card_name[0] = 0;
+    look_file();
 }
 
 /* ---- HELP: the TQSL steps (B5.2) ---- */
@@ -543,7 +555,7 @@ static void wipe_now(void)
 }
 
 /* wipe every secret of the load session (both passphrases, the file bytes,
- * the fields, the half-typed seal passphrase) and the web buffer. Called on
+ * the fields, the half-typed seal passphrase) and the web page's file. Called on
  * finishing, abandoning, EXIT, an error, or the 5-minute time-out (B5.7).
  * While the worker reads them (a few seconds at most) they stay until it is
  * over (job_over, or logsend_ui_forget once the page is closed); one that
@@ -559,13 +571,13 @@ static void wipe_flow(void)
     u.seal_method = 0;
     u.pin_warned = 0;
     ls_loc_forget();
-    cert_recv_wipe(&u.recv);
+    cert_web_close();
 }
 
 /* 1 while there is anything of a certificate's in RAM */
 static int holding(void)
 {
-    return u.load.p12_len || u.seal_first[0] || logsend_load_has_secret(&u.load);
+    return u.load.p12_len || u.seal_first[0] || logsend_load_has_secret(&u.load) || cert_web_held(0, 0);
 }
 
 /* the flow given up, for the reason @why */
@@ -912,6 +924,11 @@ static void build_look(void)
 
 /* ---- step 3: the TQSL password (radio-only, masked) ---- */
 
+static void ask(const char *title, void (*done)(const char *text))
+{
+    ui_secret_kbd_open(title, T(KEY_SHOW), LOGSEND_PASS_MAX - 1, done);
+}
+
 static void on_pass(const char *text)
 {
     int i;
@@ -924,7 +941,7 @@ static void on_pass(const char *text)
 
 static void open_pass(void)
 {
-    ui_entry_open_secret(T(PASS_TITLE), "", LOGSEND_PASS_MAX - 1, on_pass);
+    ask(T(PASS_TITLE), on_pass);
 }
 
 static void on_type(lv_event_t *e)
@@ -1062,7 +1079,7 @@ static void on_seal_1(const char *text)
     if (pin)
         ui_entry_open_secret_digits(T(SEAL_AGAIN), LOGSEND_PASS_MAX - 1, on_seal_2);
     else
-        ui_entry_open_secret(T(SEAL_AGAIN), "", LOGSEND_PASS_MAX - 1, on_seal_2);
+        ask(T(SEAL_AGAIN), on_seal_2);
 }
 
 static void on_seal_2(const char *text)
@@ -1085,7 +1102,7 @@ static void on_seal_passphrase(lv_event_t *e)
 {
     (void)e;
     u.seal_method = LS_SEAL_PASSPHRASE;
-    ui_entry_open_secret(T(SEAL_NEW), "", LOGSEND_PASS_MAX - 1, on_seal_1);
+    ask(T(SEAL_NEW), on_seal_1);
 }
 
 static void on_seal_pin_key(lv_event_t *e)
@@ -1192,14 +1209,13 @@ static void build_done(void)
 static void rebuild(void)
 {
     lv_obj_clean(u.root);
-    u.web_secs = 0;
     u.why_now = u.why;
     u.why = 0;
     switch (u.sc) {
     case SC_LIST:     build_list();     break;
     case SC_DETAIL:   build_detail();   break;
     case SC_LOAD:     build_load();     break;
-    case SC_WEB:      build_web();      break;
+    case SC_WEB:      ls_web_build(on_web_go_on); return_key(on_return); break;
     case SC_HELP:     build_help();     break;
     case SC_CARD:     build_card();     break;
     case SC_LOOK:     build_look();     break;
@@ -1220,10 +1236,8 @@ void ls_again(void)
 
 static void go(int sc)
 {
-    if (sc == SC_WEB) {
-        cert_recv_open(&u.recv, now_ms());
-        u.web_opened_ms = now_ms();
-    }
+    if (sc == SC_WEB)
+        cert_web_open();
     u.sc = sc;
     u.step_ms = now_ms();
     rebuild();
@@ -1238,10 +1252,15 @@ void logsend_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     u.top = top;
     u.exit = exit;
     cert_store_card_io(&u.io);
-    cert_recv_init(&u.recv);
     logsend_set_random(random_in);
     u.built = 1;
     go(SC_LIST);
+}
+
+/* a password's keys, a PIN's or a place's are open */
+static int keys_open(void)
+{
+    return ui_entry_now() || ui_secret_kbd_now();
 }
 
 /* what ends the flow from outside its screens: 1 if it did */
@@ -1254,7 +1273,7 @@ static int watch(void)
         u.forget = 0;
         return 1;
     }
-    if (u.seal_first[0] && !ui_entry_now())
+    if (u.seal_first[0] && !keys_open())
         memset(u.seal_first, 0, sizeof u.seal_first);   /* the repeat's keys closed without ENT */
     if (!holding() || u.cancel) {       /* nothing there, or given up already: job_over wipes it */
         u.card_out = 0;
@@ -1291,33 +1310,14 @@ void logsend_ui_update(void)
             ls_again();
         return;
     }
-    if (u.sc == SC_WEB) {
-        uint32_t secs;
-        const uint8_t *p;
-        uint32_t plen;
-        char b[64];
-
-        cert_recv_tick(&u.recv, now_ms());      /* shut the window if it timed out */
-        /* a file arrived on the /cert page: copy it into the load buffer and
-         * join the card path at LOOK (B5.4: "The web upload joins it at LOOK") */
-        if (cert_recv_held(&u.recv, &p, &plen) && plen && plen <= LOGSEND_P12_MAX && !ls_job_busy()) {
-            memcpy(u.load.p12, p, plen);
-            u.load.p12_len = plen;
-            u.load.from_card = 0;               /* from the web: never on the card */
-            u.load.card_name[0] = 0;
-            cert_recv_wipe(&u.recv);            /* out of the receive buffer at once */
-            look_file();
-            return;
-        }
-        secs = cert_recv_secs_left(&u.recv, now_ms());
-        if (secs == 0) {                        /* the window closed: back to where-from */
-            go(SC_LOAD);
-            return;
-        }
-        if (u.web_secs) {
-            lv_snprintf(b, sizeof b, T(WEB_LEFT), (unsigned long)secs);
-            lv_label_set_text(u.web_secs, b);
-        }
+    if (u.sc == SC_LOAD && ls_web_changed()) {  /* the network came, or went: its key again */
+        u.why = u.why_now;
+        ls_again();
+        return;
+    }
+    if (u.sc == SC_WEB && !ls_web_update()) {
+        cert_web_close();
+        go(SC_LOAD);                            /* over: why is said there */
     }
 }
 
@@ -1332,7 +1332,7 @@ int logsend_ui_back(void)
 {
     int to;
 
-    if (ui_entry_now()) {               /* EXIT with the keys open: them only, as their return key */
+    if (keys_open()) {                  /* EXIT with the keys open: them only, as their return key */
         ui_popup_close_all();
         return 1;
     }
@@ -1379,6 +1379,7 @@ void logsend_ui_forget(void)
     if (ls_job_busy())
         u.cancel = 1;
     wipe_now();                         /* and whatever the worker kept */
+    cert_web_close();
 }
 
 #if SIM
@@ -1393,7 +1394,8 @@ void logsend_ui_demo(int kind)
     wipe_flow();
     if (kind == 3) { go(SC_LOAD); return; }     /* where from (step 1) */
     if (kind == 6) { go(SC_HELP); return; }     /* the TQSL steps (B5.2) */
-    if (kind == 7) { go(SC_WEB);  return; }     /* WAITING FOR THE FILE */
+    if (kind == 7) { cert_web_sim(0); go(SC_WEB); return; }     /* WAITING FOR THE FILE */
+    if (kind == 9) { cert_web_sim(1); go(SC_WEB); return; }     /* ... it came */
     if (kind == 8) { go(SC_CARD); return; }     /* ON THE CARD (the finder) */
     if (kind == 1) {
         memcpy(u.load.p12, tq6, sizeof tq6);

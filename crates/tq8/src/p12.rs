@@ -112,6 +112,9 @@ pub struct Opened<'a> {
 /// is about a minute there.
 const MAX_ROUNDS: u32 = 1_000_000;
 
+/// The longest password a `.p12` is opened with, characters.
+pub const MAX_PASSWORD: usize = 128;
+
 fn rounds(r: &mut Reader) -> Result<u32> {
     let n = r.u32()?;
     if n > MAX_ROUNDS {
@@ -253,7 +256,7 @@ pub fn open<'a>(p12: &[u8], password: &[u8], scratch: &'a mut Scratch) -> Result
     let pfx = parse_pfx(p12)?;
 
     // MAC first.
-    let mut bmpbuf = [0u8; 2 * 64 + 2];
+    let mut bmpbuf = [0u8; 2 * MAX_PASSWORD + 2];
     let ok = if password.is_empty() {
         mac_matches(&pfx, &[]) || mac_matches(&pfx, &[0, 0])
     } else {

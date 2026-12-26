@@ -84,6 +84,12 @@ openssl pkcs12 -export -inkey ee.key -in ee_former.crt -name Q0XYZ \
 # / - space), for firmware/src/tests/test_logsend_flow.c and the radio test.
 openssl pkcs12 -export -inkey ee.key -in ee_former.crt -name Q0XYZ \
   -passout "pass:$KEYSPASS" -out q0xyz_keyspass.p12 2>/dev/null
+# The longest password read, 128 characters: every one of the 95 the radio's
+# full keyboard types (space to ~), then the first 33 again.
+awk 'BEGIN { for (i = 0; i < 128; i++) printf "%c", 32 + i % 95 }' > everykey.txt
+openssl pkcs12 -export -inkey ee.key -in ee_former.crt -name Q0XYZ \
+  -passout file:everykey.txt -out q0xyz_everykey.p12 2>/dev/null
+rm everykey.txt
 
 # --- wrong-kind files for the file-kind test -------------------------------
 # A gzip file (stands in for a .tq8 / backup).

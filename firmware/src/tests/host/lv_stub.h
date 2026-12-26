@@ -19,6 +19,7 @@ struct stub {
     struct stub *parent;
     lv_event_cb_t cb;                   /* its LV_EVENT_CLICKED */
     void *ud;
+    lv_event_cb_t held;                 /* its LV_EVENT_PRESSED and RELEASED */
     char text[600];
     int w;
 };
@@ -26,7 +27,8 @@ struct stub {
 static struct stub stub_o[STUBS];
 static struct stub stub_top, stub_page;
 static uint32_t stub_idle_ms;           /* lv_display_get_inactive_time */
-static struct { struct stub *o; void *ud; } stub_ev;
+static struct { struct stub *o; void *ud; lv_event_code_t code; } stub_ev;
+static uint32_t stub_tick;              /* lv_tick_get */
 
 uint32_t ui_th[UI_ROLES];
 uint8_t ui_th_radius;
@@ -97,7 +99,24 @@ static __attribute__((unused)) int stub_touch(const char *text)
             continue;
         stub_ev.o = k;
         stub_ev.ud = k->ud;
+        stub_ev.code = LV_EVENT_CLICKED;
         k->cb((lv_event_t *)&stub_ev);
+        return 1;
+    }
+    return 0;
+}
+
+/* the finger goes down on the key with @text (LV_EVENT_PRESSED), or up */
+static __attribute__((unused)) int stub_hold(const char *text, lv_event_code_t code)
+{
+    for (int i = 0; i < STUBS; i++) {
+        struct stub *o = &stub_o[i], *k = o->parent;
+
+        if (!o->live || stub_hidden(o) || !k || !k->held || strcmp(o->text, text))
+            continue;
+        stub_ev.o = k;
+        stub_ev.code = code;
+        k->held((lv_event_t *)&stub_ev);
         return 1;
     }
     return 0;
@@ -141,12 +160,22 @@ lv_event_dsc_t *lv_obj_add_event_cb(lv_obj_t *o, lv_event_cb_t cb, lv_event_code
         S(o)->cb = cb;
         S(o)->ud = ud;
     }
+    if (code == LV_EVENT_PRESSED || code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST)
+        S(o)->held = cb;
     return 0;
 }
 void *lv_event_get_user_data(lv_event_t *e) { return stub_ev.ud; }
+lv_event_code_t lv_event_get_code(lv_event_t *e) { return stub_ev.code; }
 void *lv_event_get_target(lv_event_t *e) { return stub_ev.o; }
 lv_layer_t *lv_event_get_layer(lv_event_t *e) { return 0; }
-void lv_label_set_text(lv_obj_t *o, const char *t) { snprintf(S(o)->text, sizeof S(o)->text, "%s", t); }
+void lv_label_set_text(lv_obj_t *o, const char *t)
+{
+    memset(S(o)->text, 0, sizeof S(o)->text);   /* the longer one before it: not in RAM any more */
+    snprintf(S(o)->text, sizeof S(o)->text, "%s", t);
+}
+void lv_label_set_text_static(lv_obj_t *o, const char *t) { lv_label_set_text(o, t); }
+uint32_t lv_tick_get(void) { return stub_tick; }
+uint32_t lv_tick_elaps(uint32_t t) { return stub_tick - t; }
 void lv_label_set_long_mode(lv_obj_t *o, lv_label_long_mode_t m) {}
 int lv_snprintf(char *b, size_t n, const char *f, ...)
 {
@@ -183,6 +212,7 @@ int32_t lv_display_get_vertical_resolution(const lv_display_t *d) { return 272; 
 lv_color_t lv_color_hex(uint32_t c) { lv_color_t r = { 0 }; return r; }
 lv_color_t lv_color_black(void) { return lv_color_hex(0); }
 void lv_obj_add_flag(lv_obj_t *o, lv_obj_flag_t f) {}
+void lv_obj_remove_flag(lv_obj_t *o, lv_obj_flag_t f) {}
 void lv_obj_align(lv_obj_t *o, lv_align_t a, int32_t x, int32_t y) {}
 void lv_obj_center(lv_obj_t *o) {}
 void lv_obj_set_align(lv_obj_t *o, lv_align_t a) {}

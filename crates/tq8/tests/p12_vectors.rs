@@ -16,6 +16,8 @@ const SHA1_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1a
 const NOPASS_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1abc_nopass.p12");
 const LEGACY_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1abc_legacy.p12");
 const LONG_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1abc_longpass.p12");
+const EVERYKEY_P12: &[u8] =
+    include_bytes!("../../../tools/shackbox-tq8/testdata/q0xyz_everykey.p12");
 const SHORT_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1abc_shortpass.p12");
 const Q0XYZ_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q0xyz_sha256.p12");
 const SIGNDATA1: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/signdata1.txt");
@@ -94,6 +96,23 @@ fn sha1_mac() {
 fn long_and_short_passwords() {
     open_ok(LONG_P12, LONGPASS);
     open_ok(SHORT_P12, SHORTPASS);
+}
+
+/// 128 characters, the most: every one the radio's keyboard types (space to
+/// `~`), then the first 33 again. One more is not taken for a wrong one cut
+/// short: it is refused.
+#[test]
+fn every_key_and_the_longest_password() {
+    let mut pw = [0u8; 129];
+    for (i, b) in pw.iter_mut().enumerate() {
+        *b = 32 + (i % 95) as u8;
+    }
+    let mut s = Scratch::new();
+    let opened = p12::open(EVERYKEY_P12, &pw[..p12::MAX_PASSWORD], &mut s).expect("should open");
+    let info = cert::parse(opened.cert_der).expect("cert parses");
+    assert_eq!(info.call, Some(&b"Q0XYZ"[..]));
+    assert!(p12::open(EVERYKEY_P12, &pw, &mut s).is_err());
+    assert!(p12::open(EVERYKEY_P12, &pw[..127], &mut s).is_err());
 }
 
 #[test]

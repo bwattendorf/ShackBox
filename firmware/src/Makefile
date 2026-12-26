@@ -806,7 +806,7 @@ export TEST_SRC_dig_half := -fsanitize=address,undefined -fno-sanitize-recover=a
 export TEST_SRC_fox_log := -Iapps/fox -fsanitize=address,undefined -fno-sanitize-recover=all
 export TEST_SRC_voc_bench := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c vocoder/voc_bench.c
 # test_transfer: the apps' check, for put's APPS\NAME.BIN, and SHA-256 (Icom's files)
-export TEST_SRC_transfer := lib/app_image.c app/sha256.c remote/settings_put.c
+export TEST_SRC_transfer := lib/app_image.c app/sha256.c remote/settings_put.c tests/host/private.c
 # test_cert_recv: the certificate web upload window and its RAM buffer
 TESTS += cert_recv
 export TEST_SRC_cert_recv := app/cert_recv.c
@@ -834,11 +834,14 @@ export TEST_SRC_log_locs := app/log_locs.c
 # numbers refused, the wipes
 TESTS += logsend_flow
 LOGSEND_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_tq8_p12_seal' && echo $(SBX_MODES_HOST_LIB)))
-export TEST_SRC_logsend_flow := $(if $(LOGSEND_HOST_LIB),-DLV_CONF_INCLUDE_SIMPLE -DTQ8_TESTDATA=$(abspath ../../tools/shackbox-tq8/testdata) -Isim/include -I$(LVGL) -Iui -Itests -Iapp -Iapps/kit -Iapps/logsend -I../../crates/shackbox-ffi/include apps/logsend/logsend_loc.c apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c apps/kit/kit_random.c app/cert_store.c app/cert_store_card.c app/cert_flow.c app/cert_logic.c app/cert_recv.c app/log_locs.c app/log_locs_card.c app/dxcc.c app/dxcc_tab.c fs/fat.c fs/fat_wipe.c fs/sd_paths.c ui/entry.c ui/popup.c ui/lang.c ui/str_en.c $(LOGSEND_HOST_LIB) -lpthread -ldl,-DLOGSEND_NO_LIB)
+export TEST_SRC_logsend_flow := $(if $(LOGSEND_HOST_LIB),-DLV_CONF_INCLUDE_SIMPLE -DTQ8_TESTDATA=$(abspath ../../tools/shackbox-tq8/testdata) -Isim/include -I$(LVGL) -Iui -Itests -Iapp -Iapps/kit -Iapps/logsend -I../../crates/shackbox-ffi/include apps/logsend/logsend_loc.c apps/logsend/logsend_web.c apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c apps/kit/kit_random.c app/cert_store.c app/cert_store_card.c app/cert_flow.c app/cert_logic.c app/log_locs.c app/log_locs_card.c app/dxcc.c app/dxcc_tab.c fs/fat.c fs/fat_wipe.c fs/sd_paths.c ui/entry.c ui/secret_kbd.c ui/popup.c ui/lang.c ui/str_en.c $(LOGSEND_HOST_LIB) -lpthread -ldl,-DLOGSEND_NO_LIB)
 # test_entry: the entry popup's secret kind, with ui/popup.c and stand-ins for
 # LVGL (tests/host/lv_stub.h): masked, out of the web's reach, wiped
 TESTS += entry
 export TEST_SRC_entry := -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iui -Itests ui/lang.c ui/str_en.c
+# test_secret_kbd: the password's own keys (ui/secret_kbd.c), the same way
+TESTS += secret_kbd
+export TEST_SRC_secret_kbd := -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iui -Itests ui/entry.c ui/lang.c ui/str_en.c
 # test_kit_random: random bytes for a key, good ones or none (apps/kit/kit_random.c, #included)
 TESTS += kit_random
 export TEST_SRC_kit_random := -Iapps/kit
@@ -1659,7 +1662,8 @@ $(GZ)/%.js.gz: wifi/%.js ../tools/web_gz.py
 $(OUT)/obj/wifi/web_page.o: $(GZ)/web_page.html.gz $(GZ)/hotspot_page.html.gz $(GZ)/kbd_page.html.gz
 $(OUT)/obj/wifi/bbs_page.o: $(GZ)/bbs_page.html.gz
 $(OUT)/obj/wifi/hamclock_page.o: $(GZ)/hamclock_page.html.gz $(GZ)/hamclock.js.gz
-$(OUT)/obj/wifi/web_page.o $(OUT)/obj/wifi/bbs_page.o $(OUT)/obj/wifi/hamclock_page.o: CFLAGS += -Wa,-I$(GZ)
+$(OUT)/obj/wifi/cert_page.o: $(GZ)/cert_page.html.gz
+$(OUT)/obj/wifi/web_page.o $(OUT)/obj/wifi/bbs_page.o $(OUT)/obj/wifi/hamclock_page.o $(OUT)/obj/wifi/cert_page.o: CFLAGS += -Wa,-I$(GZ)
 -include $(shell find $(OUT) -path $(OUT)/sim -prune -o -name '*.d' -print 2>/dev/null)
 
 # test_tx_bands: the transmit band tables from the board (board/ic705/

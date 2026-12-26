@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 3541 strings, 68958 bytes (the same text kept once) */
+/* 3550 strings, 69421 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2854,6 +2854,8 @@ const char lang_en_pool[] =
     "SAME AS THE FILE" "\0"
     "DELETE (best)" "\0"
     "KEEP" "\0"
+    "CONTINUE" "\0"
+    "SHOW" "\0"
     "CERTIFICATES" "\0"
     "No certificate loaded yet." "\0"
     "Load the .p12 file that TQSL saves on your computer: touch LOAD NEW." "\0"
@@ -2883,15 +2885,22 @@ const char lang_en_pool[] =
     "phone or computer on this Wi-Fi" "\0"
     "You need the .p12 file that TQSL saves: Save Callsign Certificate to File." "\0"
     "WAITING FOR THE FILE" "\0"
-    "On a phone or computer on this Wi-Fi open the radio's web page, /cert, and choose your .p12 file." "\0"
-    "The password is NOT typed there. You type it here." "\0"
+    "On a phone or computer on this Wi-Fi open this address, give the console password and choose your .p12 file." "\0"
+    "The certificate's password is NOT typed there. You type it here." "\0"
     "Open for %lu s more. The return key stops it." "\0"
+    "A FILE CAME" "\0"
+    "%lu bytes from %lu.%lu.%lu.%lu" "\0"
+    "Go on only if you sent it just now. The return key throws it away." "\0"
+    "Not now: Wi-Fi is OFF. Use the card." "\0"
+    "Not now: not on a Wi-Fi network. Use the card." "\0"
+    "Not here: this Wi-Fi has no password, so anyone near could copy the file. Use the card." "\0"
+    "It needs CONSOLE=ON and a CONSOLE_PASSWORD in WIFI.TXT. Or use the card." "\0"
     "GET THE .p12 FROM TQSL" "\0"
     "1. In TQSL open Callsign Certificates and click your call." "\0"
     "2. Menu Callsign Certificate: Save Callsign Certificate to File." "\0"
     "3. TQSL asks for a password: type one, do not leave it blank." "\0"
-    "4. Copy the .p12 to this card and load it here." "\0"
-    "This radio's keys type CAPITAL letters, digits, / - and space, 24 at most. Choose a password in TQSL from those." "\0"
+    "4. Copy the .p12 to this card, or send it from the radio's web page." "\0"
+    "The radio types small and capital letters, digits and every sign of a US keyboard, 128 at most. Accented letters it can not." "\0"
     "Once it is loaded, let the radio delete the .p12 from the card." "\0"
     "No .p12 file on the card." "\0"
     "Copy the .p12 that TQSL saves to the card's top folder, to SHACKBOX or to SHACKBOX, CONFIG." "\0"
@@ -2911,7 +2920,7 @@ const char lang_en_pool[] =
     "PASSWORD OF THE FILE" "\0"
     "The password you typed in TQSL when you saved the .p12." "\0"
     "This file has no password: just touch ENT. Anyone with the card could have copied it, so delete it at the end." "\0"
-    "Typed on the radio only: the web keyboard is off and the screen shows stars." "\0"
+    "Typed on the radio only: the web keyboard is off and the screen shows stars. Hold SHOW to look at it." "\0"
     "IS THIS YOUR CERTIFICATE?" "\0"
     "Not loaded: it ended on %s and today is %s (%s). Renew it in TQSL, then load the new .p12." "\0"
     "Not loaded: it is valid from %s and today is %s (%s). Load it then." "\0"
@@ -2952,7 +2961,7 @@ const char lang_en_pool[] =
     "Delete %s from the card? The radio keeps its own sealed copy, and TQSL on your computer still has it." "\0"
     "Removed: its key was overwritten." "\0"
     "Not removed: the card could not be written." "\0"
-    "Not in this version. Put the .p12 on the card." "\0"
+    "The 5 minutes are over. Open it again when you are ready." "\0"
     "That file could not be read." "\0"
     "The last one is still being put away: try again in a moment." "\0"
     "Wrong password, or the file is damaged. Try again." "\0"
@@ -3263,18 +3272,18 @@ static const uint32_t lang_en_at[STR_N] = {
     62578, 62585, 62599, 62613, 62635, 62654, 47060, 62658, 62683, 62772, 9, 62801,
     62808, 62812, 62820, 22403, 62824, 62856, 62892, 62909, 62922, 62951, 62972, 62985,
     62994, 63001, 63009, 63021, 63039, 63044, 63052, 8553, 63062, 7618, 63073, 63084,
-    63101, 63115, 915, 63120, 63133, 63160, 63229, 63298, 58923, 63372, 63381, 63392,
-    63409, 63420, 63426, 63435, 63442, 63452, 28848, 63464, 63470, 63480, 63487, 63496,
-    63522, 63556, 63611, 63668, 63731, 63847, 63866, 63924, 39017, 63956, 64031, 64052,
-    64150, 64201, 64247, 64270, 64329, 64394, 64456, 64504, 64617, 63009, 64681, 64707,
-    64799, 64809, 64826, 64889, 64908, 64974, 65024, 65082, 65129, 65210, 65283, 65307,
-    65370, 65451, 65472, 65528, 65639, 65716, 65742, 65833, 918, 65901, 65918, 65978,
-    66068, 66123, 66211, 38085, 28738, 66244, 66250, 66259, 66266, 66274, 66283, 66293,
-    66319, 66360, 66396, 66452, 66528, 66552, 66627, 66686, 66733, 66805, 66935, 66950,
-    66958, 66972, 67117, 67134, 67150, 67162, 47644, 67304, 67337, 67364, 67411, 67513,
-    67547, 67591, 67638, 67667, 67728, 67779, 67810, 67836, 67895, 67935, 68032, 68096,
-    68160, 68259, 68312, 68365, 68462, 68500, 68556, 68615, 68704, 68747, 68783, 68839,
-    68886, 68929,
+    63101, 63115, 915, 63120, 63129, 63134, 63147, 63174, 63243, 63312, 58923, 63386,
+    63395, 63406, 63423, 63434, 63440, 63449, 63456, 63466, 28848, 63478, 63484, 63494,
+    63501, 63510, 63536, 63570, 63625, 63682, 63745, 63861, 63880, 63938, 63970, 64045,
+    64066, 64175, 64240, 7113, 64286, 64298, 64329, 64396, 64433, 64480, 64568, 64641,
+    64664, 64723, 64788, 64850, 64919, 65044, 63009, 65108, 65134, 65226, 65236, 65253,
+    65316, 65335, 65401, 65451, 65509, 65556, 65637, 65710, 65734, 65797, 65878, 65899,
+    65955, 66066, 66168, 66194, 66285, 918, 66353, 66370, 66430, 66520, 66575, 66663,
+    38085, 28738, 66696, 66702, 66711, 66718, 66726, 66735, 66745, 66771, 66812, 66848,
+    66904, 66980, 67004, 67079, 67138, 67185, 67257, 67387, 67402, 67410, 67424, 67569,
+    67586, 67602, 67614, 47644, 67756, 67789, 67816, 67863, 67965, 67999, 68043, 68101,
+    68130, 68191, 68242, 68273, 68299, 68358, 68398, 68495, 68559, 68623, 68722, 68775,
+    68828, 68925, 68963, 69019, 69078, 69167, 69210, 69246, 69302, 69349, 69392,
 };
 uint32_t lang_en_off(unsigned id) { return lang_en_at[id]; }
 
@@ -3706,23 +3715,24 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x938596c3, 0xaa6b4f6c, 0x79bc8b6d, 0x529d78ab, 0x2d5e8851, 0x3af54dab, 0x9bfe26a0, 0x0f3d0817,
     0x6d99461f, 0xd468c286, 0xea2580c1, 0x92919b94, 0x699cbd8c, 0xb8b365fa, 0x5ce82792, 0x73b3a5a7,
     0x51b8026c, 0x909233c7, 0xe8c46fc1, 0xe00cbef9, 0x8fb53013, 0x86875e29, 0xf8d5d212, 0x5ec3b0cf,
-    0xbc597105, 0x97f629ce, 0xca2aa995, 0xc0ee105f, 0x5d00af46, 0xb23a1000, 0xd9583c4c, 0x7199f81f,
-    0xa128a782, 0x1cf31733, 0xefb278f8, 0x55a1be27, 0xcab2824c, 0x4336ea4c, 0x6d574a59, 0xb293ebdb,
-    0xef569974, 0xf35b3bf1, 0x4babcad7, 0xa6679a50, 0x0b03f14f, 0x1b01152c, 0xcaa59e9d, 0xf09c2122,
-    0xa7f540b5, 0x644da0c1, 0x19ee9524, 0x3335025c, 0x631daa69, 0xc109021f, 0x45aee931, 0xc8879b37,
-    0xb17f996d, 0xd94c060f, 0x8f738ab3, 0x74f9051c, 0x47595c8e, 0x641856fe, 0x6058c92b, 0x6158cabe,
-    0x6258cc51, 0x6358cde4, 0x21dd487c, 0x8c930036, 0x184752c7, 0x47eb8971, 0xc411c074, 0xdc17f63a,
-    0x334fb870, 0x54c3717a, 0x0f3d6ec6, 0xc0d8efc3, 0xc1d8f156, 0xb728c524, 0x475e0d16, 0x6ee68875,
-    0x10fd0e29, 0x8ec8e84a, 0x230474c9, 0xf502f38d, 0x5b810aa0, 0xaf35c8dc, 0x1abb3ddc, 0xe6f4ca63,
-    0xfac96e45, 0x6f7ace2a, 0x08ae465b, 0x7820c70b, 0xe6db5ed6, 0x7e0d3d80, 0x2b354c5b, 0x81811eac,
-    0x3d89b150, 0x5527ab9f, 0xb52be0d4, 0x1671b91b, 0x82935a78, 0xd1ed0ecb, 0x028470f5, 0xf0d53f77,
-    0x4e04d095, 0xd42fad10, 0xda119a00, 0x81794750, 0xda4aa82e, 0xf002e5fa, 0x4281e839, 0x1d699f40,
-    0x09de2d03, 0x25f9727d, 0xb592a1b0, 0x9b9f539a, 0x1d179a56, 0xd527e9e0, 0x428ba80c, 0x0afa5bee,
-    0xeeb2f6c7, 0x4b4220e2, 0x7068c647, 0xc0eb7edf, 0x82b5e63e, 0x89cfa69d, 0x0df10d38, 0x3282cbfd,
-    0xb80287df, 0x7e1b0ec6, 0xf6b0ed31, 0x1b987a9f, 0x20568b41, 0xe7ea5937, 0x48f6e01e, 0x802e6cf2,
-    0xc2b85393, 0x135b88e7, 0x3aa951b0, 0x7f0f29c6, 0x7063053e, 0xf8522018, 0x443f304e, 0xb73d257c,
-    0xcceedbd2, 0x50d9298e, 0x23c120de, 0xd3dba26c, 0x47d37086, 0x3110898e, 0x1678c4c2, 0x3b6895df,
-    0xe60d21f1, 0x90f95c58, 0xedfc8f58, 0x3c636143, 0x80d6ebe8,
+    0xbc597105, 0x97f629ce, 0xf9216d45, 0xec4cfe3d, 0xca2aa995, 0xc0ee105f, 0x5d00af46, 0xb23a1000,
+    0xd9583c4c, 0x7199f81f, 0xa128a782, 0x1cf31733, 0xefb278f8, 0x55a1be27, 0xcab2824c, 0x4336ea4c,
+    0x6d574a59, 0xb293ebdb, 0xef569974, 0xf35b3bf1, 0x4babcad7, 0xa6679a50, 0x0b03f14f, 0x1b01152c,
+    0xcaa59e9d, 0xf09c2122, 0xa7f540b5, 0x644da0c1, 0x19ee9524, 0x3335025c, 0x631daa69, 0xc109021f,
+    0x45aee931, 0xb17f996d, 0xd94c060f, 0x8f738ab3, 0x74f9051c, 0x47595c8e, 0x14d6bf53, 0x476288f1,
+    0x1f07272e, 0xedd937f4, 0x700280d9, 0x7c188640, 0x8ce58119, 0x90d94668, 0x641856fe, 0x6058c92b,
+    0x6158cabe, 0x6258cc51, 0x6358cde4, 0x21dd487c, 0x8c930036, 0x184752c7, 0x47eb8971, 0xc411c074,
+    0xdc17f63a, 0x334fb870, 0x54c3717a, 0x0f3d6ec6, 0xc0d8efc3, 0xc1d8f156, 0xb728c524, 0x475e0d16,
+    0x6ee68875, 0x10fd0e29, 0x8ec8e84a, 0x230474c9, 0xf502f38d, 0x5b810aa0, 0xaf35c8dc, 0x1abb3ddc,
+    0xe6f4ca63, 0xfac96e45, 0x6f7ace2a, 0x08ae465b, 0x7820c70b, 0xe6db5ed6, 0x7e0d3d80, 0x2b354c5b,
+    0x81811eac, 0x3d89b150, 0x5527ab9f, 0xb52be0d4, 0x1671b91b, 0x82935a78, 0xd1ed0ecb, 0x028470f5,
+    0xf0d53f77, 0x4e04d095, 0xd42fad10, 0xda119a00, 0x81794750, 0xda4aa82e, 0xf002e5fa, 0x4281e839,
+    0x1d699f40, 0x09de2d03, 0x25f9727d, 0xb592a1b0, 0x9b9f539a, 0x1d179a56, 0xd527e9e0, 0x428ba80c,
+    0x0afa5bee, 0xeeb2f6c7, 0x4b4220e2, 0x7068c647, 0xc0eb7edf, 0x82b5e63e, 0x89cfa69d, 0x0df10d38,
+    0x3282cbfd, 0xb80287df, 0x7e1b0ec6, 0xf6b0ed31, 0x1b987a9f, 0x0cd452e0, 0xe7ea5937, 0x48f6e01e,
+    0x802e6cf2, 0xc2b85393, 0x135b88e7, 0x3aa951b0, 0x7f0f29c6, 0x7063053e, 0xf8522018, 0x443f304e,
+    0xb73d257c, 0xcceedbd2, 0x50d9298e, 0x23c120de, 0xd3dba26c, 0x47d37086, 0x3110898e, 0x1678c4c2,
+    0x3b6895df, 0xe60d21f1, 0x90f95c58, 0xedfc8f58, 0x3c636143, 0x80d6ebe8,
 };
 
 /* the slots a loaded translation's table needs (lang.h LANG_MEM): the
