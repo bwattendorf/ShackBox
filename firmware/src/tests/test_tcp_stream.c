@@ -14,6 +14,8 @@
 #include "../wifi/tcp_stream.c"
 
 void nwp_wake(void) {}
+/* no root of ours: SET > WLAN Set > Root certificates OFF (with them: test_tls_roots) */
+const char *wifi_roots_ca_for_host(const char *h) { (void)h; return 0; }
 _u16 sl_Htons(_u16 v) { return (_u16)(v >> 8 | v << 8); }
 _u32 sl_Htonl(_u32 v) { return v >> 24 | (v >> 8 & 0xFF00) | (v << 8 & 0xFF0000) | v << 24; }
 

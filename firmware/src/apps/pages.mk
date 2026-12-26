@@ -84,7 +84,8 @@ PACKET_DISC := pkt_rx_start,pkt_rx_samples
 
 # Wi-Fi in an app (apps/kit/kit_wifi.h): the module's driver and task, and
 # TI's host driver; an app adds the connections it makes
-KIT_WIFI_SRC := apps/kit/kit_wifi.c wifi/nwp.c wifi/wifi.c $(SL_FILES)
+# (wifi_roots.c: the root certificates a checked link names, SET > WLAN Set)
+KIT_WIFI_SRC := apps/kit/kit_wifi.c wifi/nwp.c wifi/wifi.c wifi/wifi_roots.c $(SL_FILES)
 WEATHER_PAGE := apps/weather/weather_app.c apps/weather/wx.c apps/weather/wx_fetch.c apps/weather/wx_ui.c app/cfg_file.c \
                 app/track_log.c app/dig_ui.c wifi/tcp_stream.c $(KIT_WIFI_SRC)
 WEATHER_CALLS := wx_ui_build,wx_ui_update,wx_ui_closed
@@ -190,7 +191,7 @@ LOGSEND_PAGE := apps/logsend/logsend_app.c apps/logsend/logsend_ui.c \
 # Its jobs are called through a pointer (ls_job_start), and so are the two
 # the sending's sums and link call back: each named, or the check passes a
 # job deeper than the stack.
-LOGSEND_JOBS  := job_look,job_fields,job_seal,ls_run_look,ls_run_sign,ls_run_send,ls_run_again,ls_run_one,ls_run_mark,ls_run_anew,go_on,begin
+LOGSEND_JOBS  := job_look,job_fields,job_seal,ls_run_look,ls_run_sign,ls_run_send,ls_run_again,ls_run_one,ls_run_mark,ls_run_anew,ls_run_link,go_on,begin
 LOGSEND_STACK := ls_task apps/logsend/logsend_job.h:LS_JOB_STACK 2048 --call $(LOGSEND_JOBS)
 
 # the net finder and calendar (apps/nets): the net list on the card, what is

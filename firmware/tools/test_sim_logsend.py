@@ -72,6 +72,7 @@ RIGHT = touch(430, 62)                                      # the key at the top
 ROW1, ROW2 = touch(150, 78), touch(150, 98)                                       # the list's first
 RETURN = touch(430, 247)
 SEND, SEND_IT, VIEW, SIGN = touch(430, 98, 600), touch(430, 62), touch(430, 98, 600), touch(430, 133, 600)
+LINK = touch(430, 168, 600)                                 # CHECK LINK
 MASTER, LOTW = (touch(100, y) for y in (74, 97))             # SEND's switches
 
 
@@ -111,7 +112,7 @@ def card(where, n, ja):
     return root
 
 
-def run(name, n, script, out, ja):
+def run(name, n, script, out, ja, said_all=None):
     """the script on a card of @n certificates: the counts "logsend" said"""
     tag = "ja_" if ja else ""
     script = re.sub(r"(shot |echo at )", lambda m: m[1] + tag, script)
@@ -121,6 +122,8 @@ def run(name, n, script, out, ja):
     r = subprocess.run([str(SIM), "-v", *(["-l"] if ja else []), "-c", str(where), "-o", str(out), str(p)], cwd=REPO,
                        capture_output=True, text=True, timeout=900, errors="replace")
     text = r.stdout + r.stderr
+    if said_all is not None:
+        said_all["text"] = text
     shutil.rmtree(where, ignore_errors=True)
     check(r.returncode == 0, f"{tag}{name}: simulator exit status {r.returncode}: {r.stderr[-300:]}")
     check(not ja or "English shown" not in text, f"{tag}{name}: the translation was not used")
@@ -169,13 +172,23 @@ def all_of_it(out, ja):
     # SEND: what is sent and to whom, then every switch OFF until it is touched
     run("send", 3, SEND + shot("ls_send_first") + RIGHT + shot("ls_send_off") + SEND_IT + shot("ls_send_says_off") +
         MASTER + LOTW + shot("ls_send_on") + SEND_IT + shot("ls_send_nothing") + SIGN + shot("ls_sign_nothing") +
+        LINK + shot("ls_link_no_wifi") +
         VIEW + shot("ls_send_list") + RETURN + RETURN + SEND + shot("ls_send_again"), out, ja)
 
     # what the simulator's own made-up log has of it: the signed files that wait, and the words of each end
     run("files", 3, "".join(f"logsend demo {k}\nwait 400\n" + shot(f"ls_{name}") for k, name in
                             (("p", "send_refused"), ("u", "send_not_checked"), ("m", "send_files"), ("n", "send_mark"),
-                             ("o", "signing"), ("x", "sending"), ("v", "send_held"))) +
+                             ("o", "signing"), ("x", "sending"), ("v", "send_held"),
+                             ("k", "link"), ("y", "link_yes"), ("i", "link_list"), ("j", "link_off"),
+                             ("z", "link_not_taken"))) +
         "logsend demo m\nwait 400\n" + touch(150, 102) + shot("ls_send_files_gone"), out, ja)
+
+    # six keys on SEND's page: each is where it is seen, the last above the return key
+    said = {}
+    run("six", 3, "logsend demo j\nwait 400\n" + touch(430, 211, 1500), out, ja, said)
+    check(re.search(r"^app EXIT:.*page 9\b", said["text"], re.M), "WLAN SET, the sixth key, goes to SET's page")
+    run("five", 3, "logsend demo j\nwait 400\n" + touch(430, 181, 600) + shot("ls_six_files"), out, ja, said)
+    check("app EXIT:" not in said["text"], "FILES, the fifth, stays in the app")
 
     # the whole LOAD, to DONE, and the .p12 off the card
     got = run("load", 1,

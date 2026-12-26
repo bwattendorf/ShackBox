@@ -1,13 +1,14 @@
 /* Root-certificate provisioning for the Wi-Fi module's TLS (issue #108).
  *
- * Why: ShackBox's HTTPS clients (the site / online update, WEATHER, SWPC,
- * the Winlink gateway list, PSKReporter retrieve, wspr.live, DVRef) run on
- * the IC-705's TI SimpleLink Wi-Fi module, which checks a server against the
- * root certificates it holds. Today it holds none of the roots those hosts
- * chain to, so tcp_stream.c reports TLS "server NOT checked" and the WEATHER
- * page keeps an unchecked link (TCP_STREAM_TLS_UNCHECKED). This module writes
- * the public roots (DER) to the module's own serial-flash file system, so the
- * module can verify the server and the unchecked path can be retired.
+ * Why: ShackBox's HTTPS clients (LOG SEND, the site / online update, WEATHER,
+ * SWPC, the Winlink gateway list, PSKReporter retrieve, wspr.live, DVRef) run
+ * on the IC-705's TI SimpleLink Wi-Fi module, which checks a server against
+ * the root certificate it is told to use, a file of its own. This writes the
+ * public roots (DER) to the module's own serial-flash file system;
+ * tcp_stream.c names the one for its host on a link that must be checked
+ * (TCP_STREAM_TLS: LOG SEND, the Winlink gateway list). The links that may
+ * stay unchecked (TCP_STREAM_TLS_UNCHECKED: WEATHER, the online update) name
+ * none and are as they were.
  *
  * The roots, their hosts and their pins come from the PC research
  * (docs/cloud/root-certs.md, tools/ca_roots/roots.json); the embedded DER
@@ -15,12 +16,14 @@
  * `tools/build_ca_bundle.py --c-header`.
  *
  * OFF BY DEFAULT. Writing to the module's storage changes a device the owner
- * paid for, and whether a user CA file alone verifies on this module (or the
- * TI-signed catalog check must also be disabled) is unconfirmed until it runs
- * on Bruce's radio. So nothing here writes to the module or attaches a CA
- * file unless the owner opts in: wifi_roots_enabled() is 0 until a build sets
- * WIFI_ROOTS_ENABLE=1 or a SET toggle calls wifi_roots_set_enabled(1). While
- * disabled the live TLS path in tcp_stream.c is byte-for-byte unchanged.
+ * paid for, and whether a user CA file alone verifies on this module (or its
+ * TI-signed list of known roots refuses it) is unconfirmed until it runs on a
+ * radio. So nothing here writes to the module or attaches a CA file unless
+ * the owner opts in: SET > WLAN Set > Root certificates (settings.h
+ * wifi_roots), which the Wi-Fi task follows with wifi_roots_poll(). While
+ * OFF the live TLS path in tcp_stream.c is byte-for-byte unchanged
+ * (tests/test_tls_roots.c). Turned OFF again, the files stay on the module
+ * and nothing names them.
  *
  * This module NEVER disables or weakens certificate verification. It only
  * ADDS trust anchors; domain-name verification stays on, and a server the
@@ -41,14 +44,15 @@ struct wifi_root {
     uint16_t der_len;
 };
 
-/* Most roots this build can hold (the shipped set is five; issue #108). */
+/* Most roots this build can hold (the shipped set is six; issue #108). */
 #define WIFI_ROOTS_MAX 16
 
-/* nonzero only once the owner has opted in (build -DWIFI_ROOTS_ENABLE=1, or
- * wifi_roots_set_enabled(1)). 0 by default: nothing is written to the module
- * and no CA file is named, so tcp_stream.c behaves exactly as before. */
+/* nonzero only once the owner has opted in (the SET row, through
+ * wifi_roots_poll; or wifi_roots_set_enabled(1)). 0 by default: nothing is
+ * written to the module and no CA file is named, so tcp_stream.c behaves
+ * exactly as before. */
 int wifi_roots_enabled(void);
-void wifi_roots_set_enabled(int on);    /* the owner's opt-in (a SET toggle) */
+void wifi_roots_set_enabled(int on);
 
 /* The roots shipped with this build. *@count gets how many (0 unless the
  * generated DER table is embedded, -DWIFI_ROOTS_EMBED). */
@@ -72,7 +76,22 @@ enum wifi_roots_result {
     WIFI_ROOTS_OK,              /* every shipped root is present on the module */
     WIFI_ROOTS_NO_ROOTS,        /* enabled, but no roots embedded in this build */
     WIFI_ROOTS_MODULE_ERR,      /* the module refused a write, read or verify */
+    WIFI_ROOTS_WAITING,         /* ON, and the module has not been asked yet (Wi-Fi off, starting) */
 };
+
+/* The Wi-Fi task, every turn while the module runs: @want the SET row. Turned
+ * ON, or the module started with it ON: the roots provisioned, once; a
+ * failure is not tried again before the next start or the row's next ON, so
+ * nothing is written over and over. OFF: not one call to the module. */
+void wifi_roots_poll(int want);
+
+/* any task: how it stands, for the SET row and LOG SEND */
+struct wifi_roots_status {
+    int result;                 /* enum wifi_roots_result */
+    int present, all;           /* of the shipped roots, those confirmed on the module */
+    int err;                    /* the module's first error code, 0 none */
+};
+void wifi_roots_status(struct wifi_roots_status *s);
 
 /* The Wi-Fi task only. Write every shipped root the module does not already
  * hold, idempotent and verified by reading it back. The write is fail-safe
@@ -83,8 +102,8 @@ enum wifi_roots_result {
  * and returns WIFI_ROOTS_DISABLED when disabled. */
 enum wifi_roots_result wifi_roots_provision(int *written);
 
-/* The module's files are gone (it restarted): forget what was confirmed
- * present so the next provision checks and writes again. */
+/* The Wi-Fi task: the module stopped. What was confirmed present is
+ * forgotten, and the next wifi_roots_poll checks it again. */
 void wifi_roots_lost(void);
 
 /* Point the module at a catalog of roots and their host map. The embedded

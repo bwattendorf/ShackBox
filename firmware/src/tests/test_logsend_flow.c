@@ -101,11 +101,22 @@ int tcp_stream_open(const char *host, uint16_t port, int secure, uint32_t utc)
     return 0;
 }
 int tcp_stream_checked(void) { return srv.checked; }
+/* the module's code for it, its root certificates, and the way to SET's row */
+static struct { int err; const char *ca; struct kit_roots roots; } mod;
+static int to_wlan;
+void kit_roots_get(struct kit_roots *out) { *out = mod.roots; }
+void kit_page_wlan_set(void) { to_wlan++; }
+const char *tcp_stream_ca(void) { return mod.ca; }
+enum tcp_stream_cert tcp_stream_cert(int err)
+{
+    return err == -453 ? TCPS_CERT_NO_ROOT : err == -468 ? TCPS_CERT_LIST : err == -722 ? TCPS_CERT_NAME : TCPS_CERT_NONE;
+}
 enum tcp_stream_state tcp_stream_state(int *err)
 {
     void (*fn)(void) = srv.opening;
 
-    (void)err;
+    if (err)
+        *err = mod.err;
     if (fn) {
         srv.opening = 0;
         fn();
@@ -1101,6 +1112,7 @@ static void sending(void)
      * said, and nothing on the page that allows it */
     to_send();
     srv.checked = 0;
+    mod.err = -453;
     touch(T(SEND_KEY));
     CHECK(!keys_open());
     turn();
@@ -1109,6 +1121,11 @@ static void sending(void)
     CHECK(counts(0, 3, 0, 0, 0));
     CHECK_EQ(srv.sent, 0);
     CHECK_EQ(srv.secure, TCP_STREAM_TLS);
+    /* SET's Root certificates OFF: said, with the module's number, and its key */
+    CHECK(stub_shows("(module error -453)") && stub_shows(T(L_ROOTS_OFF)) && stub_shows(T(L_ROOT)));
+    CHECK_EQ(to_wlan, 0);
+    touch(T(KEY_WLAN));
+    CHECK_EQ(to_wlan, 1);
     again();
 
     /* FILES: that one, sent again as it is; still not checked */
@@ -1262,6 +1279,83 @@ static void sending(void)
     CHECK_EQ(u.sc, SC_LIST);
 }
 
+/* CHECK LINK: with both switches OFF, no passphrase asked, no byte sent */
+static void linking(void)
+{
+    int opened;
+
+    memset(&mod, 0, sizeof mod);
+    srv.checked = 1;
+    srv.opening = 0;
+    joined = 1;
+    to_send();
+    touch(T(MASTER));                   /* OFF again */
+    CHECK(!ls_send_on());
+    opened = srv.opened;
+    srv.sent = 0;
+    touch(T(KEY_LINK));
+    CHECK(!keys_open());
+    turn();
+    CHECK_EQ(srv.opened, opened + 1);
+    CHECK_EQ(srv.sent, 0);
+    CHECK(!srv.open);
+    CHECK_EQ(u.sc, SC_SEND);
+    CHECK(stub_shows(T(E_LINK)) && stub_shows(T(E_LINK_OWN)) && !stub_shows(T(KEY_WLAN)));
+    /* the row ON, and the module's own list does not have our root: in
+     * words, and no key to a row that is ON already */
+    srv.checked = 0;
+    mod.err = -468;
+    mod.ca = "go_daddy_root_g2.der";
+    mod.roots.on = mod.roots.there = 1;
+    touch(T(KEY_LINK));
+    turn();
+    CHECK(stub_shows(T(E_NO_LINK)) && stub_shows(T(L_LIST)) && stub_shows("-468"));
+    CHECK(!stub_shows(T(E_LINK)) && !stub_shows(T(KEY_WLAN)) && !stub_shows(T(L_ROOTS_OFF)));
+    /* the module did not take them */
+    mod.err = -453;
+    mod.ca = 0;
+    mod.roots.there = 0;
+    mod.roots.err = -10322;
+    touch(T(KEY_LINK));
+    turn();
+    CHECK(stub_shows(T(L_ROOT)) && stub_shows("-10322") && !stub_shows(T(KEY_WLAN)));
+    /* a name that is not the server's: the row can not help */
+    memset(&mod, 0, sizeof mod);
+    mod.err = -722;
+    touch(T(KEY_LINK));
+    turn();
+    CHECK(stub_shows(T(L_NAME)) && !stub_shows(T(KEY_WLAN)));
+    CHECK_EQ(srv.sent, 0);
+    opened = srv.opened;
+    joined = 0;
+    touch(T(KEY_LINK));
+    CHECK(stub_shows(T(L_NEED_WIFI)));
+    CHECK_EQ(srv.opened, opened);
+    joined = 1;
+    /* the console's: from the first page too, at the screen's next turn */
+    mod.err = 0;
+    srv.checked = 1;
+    by_exit();
+    CHECK_EQ(u.sc, SC_LIST);
+    joined = 0;
+    CHECK_EQ(logsend_ui_link(), -2);
+    joined = 1;
+    turn();
+    CHECK_EQ(u.sc, SC_LIST);            /* and nothing is left asked for */
+    CHECK_EQ(logsend_ui_link(), 0);
+    turn();
+    turn();
+    CHECK_EQ(srv.opened, opened + 1);
+    CHECK_EQ(srv.sent, 0);
+    CHECK_EQ(u.sc, SC_SEND);
+    CHECK(stub_shows(T(E_LINK)));
+    by_exit();
+    /* not while a certificate is being loaded */
+    touch(T(KEY_LOAD_NEW));
+    CHECK_EQ(logsend_ui_link(), -1);
+    by_exit();
+}
+
 int main(void)
 {
     if (!make_card()) {
@@ -1285,6 +1379,7 @@ int main(void)
     sealed_and_deleted();
     again();
     sending();
+    linking();
     CHECK(!host_text_has("Q0XYZ"));             /* nor is the call in the log */
     CHECK_EQ(exited, 0);
     return check_done("test_logsend_flow");

@@ -21,7 +21,9 @@
 #include "sim.h"
 #include "sublink.h"
 #include "tcp_client.h"
+#include "settings.h"
 #include "tcp_stream.h"
+#include "wifi_roots.h"
 #include "timeset.h"
 #include "udp_peer.h"
 #include "usb.h"
@@ -790,6 +792,23 @@ int tcp_stream_open(const char *host, uint16_t port, int secure, uint32_t utc)
     stream_st = TCPS_NO_NET;
     return 0;
 }
+
+/* the root certificates (wifi_roots.h): the simulator's Wi-Fi ON has them,
+ * with the row ON; no module, nothing written */
+void wifi_roots_status(struct wifi_roots_status *r)
+{
+    uint8_t b;
+
+    SETTINGS_FIELD(wifi_roots, &b);
+    memset(r, 0, sizeof *r);
+    r->all = 6;
+    r->result = b != WIFI_ROOTS_ON ? WIFI_ROOTS_DISABLED : wifi.on ? WIFI_ROOTS_OK : WIFI_ROOTS_WAITING;
+    r->present = r->result == WIFI_ROOTS_OK ? 6 : 0;
+}
+
+const char *tcp_stream_ca(void) { return 0; }
+enum tcp_stream_cert tcp_stream_cert(int err) { return TCPS_CERT_NONE; }
+const char *tcp_stream_cert_say(int err) { return ""; }
 
 int tcp_stream_checked(void)
 {

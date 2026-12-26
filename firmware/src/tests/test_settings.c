@@ -535,7 +535,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, hsx_host_net), 920);
     CHECK_EQ((int)offsetof(struct settings, logsend_set), 921);
     CHECK_EQ((int)offsetof(struct settings, pad922), 922);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad922, 2);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad922, 1);
+    CHECK_EQ((int)offsetof(struct settings, wifi_roots), 923);
     CHECK_EQ((int)offsetof(struct settings, cp_crc), 924);    /* the code plug channel the radio is on (cp_tune.h) */
     CHECK_EQ((int)offsetof(struct settings, cp_ch), 928);
     CHECK_EQ((int)offsetof(struct settings, pad930), 930);

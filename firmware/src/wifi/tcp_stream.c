@@ -9,6 +9,7 @@
 #include "log.h"
 #include "nwp.h"
 #include "tcp_stream.h"
+#include "wifi_roots.h"
 #include <ti/drivers/net/wifi/simplelink.h>
 
 enum { P_IDLE, P_START, P_CONNECT, P_OPEN };
@@ -40,6 +41,7 @@ static uint16_t port;
 static int secure;
 static volatile int checked;           /* the open link's server checked */
 static uint32_t utc;
+static const char *volatile ca;         /* the root of ours this link named; 0 none */
 
 static uint32_t now_ms(void)
 {
@@ -85,6 +87,7 @@ int tcp_stream_open(const char *h, uint16_t p, int sec, uint32_t when)
     state = TCPS_OPENING;
     last_err = 0;
     checked = 0;
+    ca = 0;
     taskEXIT_CRITICAL();
     nwp_wake();
     return 0;
@@ -153,6 +156,44 @@ const char *tcp_stream_name(enum tcp_stream_state s)
     return (unsigned)s < sizeof names / sizeof names[0] ? names[s] : "?";
 }
 
+const char *tcp_stream_ca(void)
+{
+    return ca;
+}
+
+enum tcp_stream_cert tcp_stream_cert(int err)
+{
+    switch (err) {
+    case SL_ERROR_BSD_ESECSNOVERIFY:            return TCPS_CERT_NO_ROOT;
+    case SL_ERROR_BSD_ESECNOCAFILE:
+    case SL_ERROR_BSD_ESECBADCAFILE:            return TCPS_CERT_FILE;
+    case SL_ERROR_BSD_ESECUNKNOWNROOTCA:        return TCPS_CERT_LIST;
+    case SL_ERROR_BSD_ESEC_ASN_NO_SIGNER_E:
+    case SL_ERROR_BSD_ESEC_ASN_SIG_CONFIRM_E:   return TCPS_CERT_SIGNER;
+    case SL_ERROR_BSD_ESECDATEERROR:
+    case SL_ERROR_BSD_ESEC_ASN_BEFORE_DATE_E:
+    case SL_ERROR_BSD_ESEC_ASN_AFTER_DATE_E:    return TCPS_CERT_DATE;
+    case SL_ERROR_BSD_ESECWRONGPEERCERT:
+    case SL_ERROR_BSD_ESEC_DOMAIN_NAME_MISMATCH: return TCPS_CERT_NAME;
+    case SL_ERROR_BSD_ESECCERTIFICATEREVOKED:   return TCPS_CERT_REVOKED;
+    default:
+        return err <= SL_ERROR_BSD_ESEC_CLOSE_NOTIFY && err >= SL_ERROR_BSD_ESEC_ZERO_RETURN ? TCPS_CERT_OTHER
+                                                                                               : TCPS_CERT_NONE;
+    }
+}
+
+const char *tcp_stream_cert_say(int err)
+{
+    static const char *const say_[] = {
+        "", "no root certificate to check the server by", "the root certificate's file is missing or bad",
+        "the root certificate is not in the module's own list of known roots",
+        "the server's certificate is not signed by this root", "a certificate's dates do not fit the module's clock",
+        "the certificate is for another name", "a certificate was revoked", "the TLS connection failed",
+    };
+
+    return say_[tcp_stream_cert(err)];
+}
+
 /* ------------------------------------------------------------ the Wi-Fi task */
 
 static void shut(void)
@@ -169,6 +210,8 @@ static void end(enum tcp_stream_state s, int err)
     shut();
     if (s != TCPS_CLOSED)
         LOGW("%s:%u: %s (%d)", host, (unsigned)port, tcp_stream_name(s), err);
+    if (secure && tcp_stream_cert(err))
+        LOGW("%s: %s; root of ours: %s", host, tcp_stream_cert_say(err), ca ? ca : "none");
     taskENTER_CRITICAL();
     if (applied == req.gen) {
         state = s;
@@ -223,10 +266,25 @@ static void begin(int have_ip)
     }
     if (secure) {
         SlSockSecureMethod_t m = { .SecureMethod = SL_SO_SEC_METHOD_TLSV1_2 };
+        const char *root = secure == TCP_STREAM_TLS ? wifi_roots_ca_for_host(host) : 0;     /* 0: the owner's row is OFF */
 
         sl_SetSockOpt(sd, SL_SOL_SOCKET, SL_SO_SECMETHOD, &m, sizeof m);
         /* the certificate's name checked against the host's */
-        sl_SetSockOpt(sd, SL_SOL_SOCKET, SL_SO_SECURE_DOMAIN_NAME_VERIFICATION, host, (SlSocklen_t)strlen(host));
+        r = sl_SetSockOpt(sd, SL_SOL_SOCKET, SL_SO_SECURE_DOMAIN_NAME_VERIFICATION, host, (SlSocklen_t)strlen(host));
+        /* one root more to check by, and never a check less: with it a server
+         * of another name could pass, so the name's check must be on */
+        if (root) {
+            if (r < 0) {
+                LOGW("%s: the module does not check the name (%d)", host, r);
+                end(TCPS_NOT_VERIFIED, r);
+                return;
+            }
+            r = sl_SetSockOpt(sd, SL_SOL_SOCKET, SL_SO_SECURE_FILES_CA_FILE_NAME, root, (SlSocklen_t)strlen(root));
+            if (r < 0)
+                LOGW("%s: %s not taken by the module (%d)", host, root, r);
+            else
+                ca = root;
+        }
     }
     sl_SetSockOpt(sd, SL_SOL_SOCKET, SL_SO_NONBLOCKING, &nb, sizeof nb);
     phase = P_CONNECT;
@@ -334,8 +392,8 @@ int tcp_stream_poll(int have_ip)
                     checked = ok;
                 }
                 taskEXIT_CRITICAL();
-                LOGI("%s:%u: open%s", host, (unsigned)port, ok ? " (TLS, server checked)" : secure
-                     ? " (TLS, server NOT checked: no root certificate yet)" : "");
+                LOGI("%s:%u: open%s%s", host, (unsigned)port, ok ? " (TLS, server checked)" : secure
+                     ? " (TLS, server NOT checked: no root certificate yet)" : "", ca ? ", by our root" : "");
                 moved = 1;
             } else {
                 end(unverified(r) ? TCPS_NOT_VERIFIED : TCPS_REFUSED, r);

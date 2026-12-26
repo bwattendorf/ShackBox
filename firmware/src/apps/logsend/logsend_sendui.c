@@ -13,6 +13,7 @@
 #include "cert_logic.h"
 #include "fat.h"
 #include "kit_guard.h"
+#include "kit_page.h"
 #include "kit_wifi.h"
 #include "lib.h"
 #include "logsend_in.h"
@@ -28,9 +29,11 @@ static struct {
     struct ls_cfg cfg;
     volatile int on;                    /* the master and LoTW both, for the console */
     int have_cfg;
-    enum { AT_NOTHING, AT_LOOK, AT_SIGN, AT_SEND, AT_AGAIN, AT_MARK } at;
+    enum { AT_NOTHING, AT_LOOK, AT_SIGN, AT_SEND, AT_AGAIN, AT_MARK, AT_LINK } at;
     int only_sign;                      /* SIGN TO CARD: nothing is sent after it */
-    char said[2 * LANG_LINE_MAX + 160]; /* how the last SEND ended, until the next */
+    char said[4 * LANG_LINE_MAX + 160]; /* how the last SEND ended, until the next */
+    int offer;                          /* ... and SET's Root certificates, OFF, may be why: the key to it */
+    volatile int link_asked;            /* the console's */
     int said_well;
     int from;                           /* the list's first line */
     int file_from, pick;                /* FILES: its first line, the one touched */
@@ -167,6 +170,7 @@ static void say(const char *t, int well)
 {
     lv_snprintf(s.said, sizeof s.said, "%s", t);
     s.said_well = well;
+    s.offer = 0;
 }
 
 /* why nothing can be sent now, whatever waits; 0: it can */
@@ -239,9 +243,35 @@ static void on_sign(lv_event_t *e)
     ls_again();
 }
 
+/* why there is no link, with the module's own number, and what SET's Root
+ * certificates has to do with it */
+static void link_text(char *b, int size, const struct ls_link *l)
+{
+    static const uint16_t why[] = {
+        0, STR_LOGSEND_L_NET, STR_LOGSEND_L_HOST, STR_LOGSEND_L_REFUSED, STR_LOGSEND_L_LATE, STR_LOGSEND_L_MEM,
+        STR_LOGSEND_L_ROOT, STR_LOGSEND_L_FILE, STR_LOGSEND_L_LIST, STR_LOGSEND_L_SIGNER, STR_LOGSEND_L_DATE,
+        STR_LOGSEND_L_NAME, STR_LOGSEND_L_REVOKED, STR_LOGSEND_L_TLS,
+    };
+    int n = (int)strlen(b), root = l->why >= LSL_ROOT && l->why <= LSL_SIGNER;
+
+    if (!l->why || l->why >= sizeof why / sizeof why[0])
+        return;
+    lv_snprintf(b + n, (uint32_t)(size - n), " ");
+    n += n < size - 1;
+    lv_snprintf(b + n, (uint32_t)(size - n), T(L_ERR), tr_id(why[l->why]), l->err);
+    n = (int)strlen(b);
+    if (root && l->roots == LSR_OFF)
+        lv_snprintf(b + n, (uint32_t)(size - n), " %s", T(L_ROOTS_OFF));
+    if (root && l->roots == LSR_NOT) {
+        lv_snprintf(b + n, (uint32_t)(size - n), " ");
+        n += n < size - 1;
+        lv_snprintf(b + n, (uint32_t)(size - n), T(L_ROOTS_NOT), l->roots_err);
+    }
+}
+
 static const char *end_text(const struct ls_end *r)
 {
-    static char b[2 * LANG_LINE_MAX + 160];
+    static char b[3 * LANG_LINE_MAX + 160];
     const char *t;
 
     switch (r->why) {
@@ -263,8 +293,15 @@ static const char *end_text(const struct ls_end *r)
     case LSE_PASS:        t = T(E_PASS); break;
     case LSE_KEY:         t = T(E_KEY); break;
     case LSE_STOPPED:     t = T(E_STOPPED); break;
-    case LSE_NO_NET:      t = T(E_NO_NET); break;
-    case LSE_NOT_CHECKED: t = T(E_NOT_CHECKED); break;
+    case LSE_NO_NET:
+    case LSE_NOT_CHECKED:
+    case LSE_NO_LINK:
+        lv_snprintf(b, sizeof b, "%s", r->why == LSE_NO_NET ? T(E_NO_NET) : r->why == LSE_NO_LINK ? T(E_NO_LINK) : T(E_NOT_CHECKED));
+        link_text(b, sizeof b, &r->link);
+        return b;
+    case LSE_LINK:
+        lv_snprintf(b, sizeof b, "%s %s", T(E_LINK), r->link.ours ? T(E_LINK_OURS) : T(E_LINK_OWN));
+        return b;
     case LSE_DAY:         t = T(E_DAY); break;
     case LSE_MARKED:      t = T(E_MARKED); break;
     case LSE_ANEW:        t = T(E_ANEW); break;
@@ -282,7 +319,9 @@ static void say_end(const struct ls_end *r)
     int n, files = ls_view()->signed_files;
     char dir[40];
 
-    say(end_text(r), r->why == LSE_DONE || r->why == LSE_SIGNED || r->why == LSE_MARKED || r->why == LSE_ANEW);
+    say(end_text(r), r->why == LSE_DONE || r->why == LSE_SIGNED || r->why == LSE_MARKED || r->why == LSE_ANEW ||
+        r->why == LSE_LINK);
+    s.offer = r->link.why >= LSL_ROOT && r->link.why <= LSL_SIGNER && r->link.roots == LSR_OFF;
     if (!r->file[0] || r->why == LSE_GONE)
         return;
     sdp_path(SDP_LOGS, SDP_AT_WRITE, dir, sizeof dir);
@@ -314,7 +353,52 @@ void ls_send_over(int dropped)
     if (was != AT_AGAIN || r->why != LSE_NONE)
         say_end(r);
     look();                             /* how it stands now */
-    ls_go(SC_SEND);
+    ls_go(s.cfg.seen_first ? SC_SEND : SC_SEND_FIRST);      /* (the console's CHECK LINK comes before it) */
+}
+
+/* CHECK LINK: no switch needs to be ON, for nothing is sent */
+void ls_send_link(void)
+{
+    struct kit_net net;
+
+    if (!s.have_cfg)
+        cfg_load();
+    s.said[0] = 0;
+    kit_net_get(&net);
+    if (ls_job_busy())
+        say(T(S_WAIT), 0);
+    else if (!net.on || !net.joined)
+        say(T(L_NEED_WIFI), 0);
+    else if (!kit_utc())
+        say(T(S_NO_TIME), 0);
+    else if (!start(AT_LINK, ls_run_link)) {
+        ls_go(SC_SENDING);
+        return;
+    }
+    ls_go(s.cfg.seen_first ? SC_SEND : SC_SEND_FIRST);
+}
+
+static void on_link(lv_event_t *e)
+{
+    (void)e;
+    ls_send_link();
+}
+
+void ls_send_ask_link(void) { s.link_asked = 1; }
+int ls_send_link_asked(void)
+{
+    int asked = s.link_asked;
+
+    s.link_asked = 0;
+    return asked;
+}
+
+/* ShackBox's SET > WLAN Set, with the Root certificates row: this app ends */
+static void on_wlan(lv_event_t *e)
+{
+    (void)e;
+    if (!ls_job_busy())
+        kit_page_wlan_set();
 }
 
 void ls_send_stop(void)
@@ -395,7 +479,8 @@ static void build_send(void)
 {
     const struct ls_view *v = ls_view();
     char b[LANG_LINE_MAX + 96];
-    int y = ls_top() + 22, k = ls_top() + 2;
+    int y = ls_top() + 22, k = ls_top() + 2, kh = LS_KEY_H, step = LS_KEY_H + LS_KEY_GAP;
+    int files = v->files && s.at == AT_NOTHING, offer = s.said[0] && s.offer;
 
     ls_title(T(SEND_TITLE), 0);
     y = switch_row(y, SW_MASTER, T(MASTER), s.cfg.master, s.cfg.master ? "" : T(ST_MASTER_OFF));
@@ -421,11 +506,16 @@ static void build_send(void)
         ls_para(4, y, LS_LEFT_W, &ui_font_semi_12, s.said_well ? UI_FG : UI_AMBER, s.said);
     else
         ls_para(4, y, LS_LEFT_W, &ui_font_semi_10, UI_DIM, T(NOT_YET));
-    ls_key(LS_KEY_X, k, LS_KEY_W, LS_KEY_H, T(SEND_KEY), on_send, 0);
-    ls_key(LS_KEY_X, k += LS_KEY_H + LS_KEY_GAP, LS_KEY_W, LS_KEY_H, T(VIEW_KEY), on_list, 0);
-    ls_key(LS_KEY_X, k += LS_KEY_H + LS_KEY_GAP, LS_KEY_W, LS_KEY_H, T(SIGN_KEY), on_sign, 0);
-    if (v->files && s.at == AT_NOTHING)
-        ls_key(LS_KEY_X, k += LS_KEY_H + LS_KEY_GAP, LS_KEY_W, LS_KEY_H, T(FILES_KEY), on_files, 0);
+    if (files && offer)                 /* six: closer, so that the last is not under the return key */
+        kh = 26, step = 30;
+    ls_key(LS_KEY_X, k, LS_KEY_W, kh, T(SEND_KEY), on_send, 0);
+    ls_key(LS_KEY_X, k += step, LS_KEY_W, kh, T(VIEW_KEY), on_list, 0);
+    ls_key(LS_KEY_X, k += step, LS_KEY_W, kh, T(SIGN_KEY), on_sign, 0);
+    ls_key(LS_KEY_X, k += step, LS_KEY_W, kh, T(KEY_LINK), on_link, 0);
+    if (files)
+        ls_key(LS_KEY_X, k += step, LS_KEY_W, kh, T(FILES_KEY), on_files, 0);
+    if (offer)
+        ls_key(LS_KEY_X, k += step, LS_KEY_W, kh, T(KEY_WLAN), on_wlan, 0);
     ls_return_key();
 }
 
@@ -635,14 +725,14 @@ static void progress(void)
 
 static void build_sending(void)
 {
-    int y = ls_top() + 30, sign = s.at == AT_SIGN && s.only_sign;
+    int y = ls_top() + 30, sign = s.at == AT_SIGN && s.only_sign, link = s.at == AT_LINK;
 
-    ls_title(sign ? T(SIGNING) : T(SENDING), 0);
+    ls_title(link ? T(LINK_TITLE) : sign ? T(SIGNING) : T(SENDING), 0);
     s.line = ui_text(ls_root(), &ui_font_semi_14, UI_FG, "");
     lv_obj_set_pos(s.line, 4, y);
     s.line_phase = -1;
     progress();
-    ls_para(4, y + 28, LS_LEFT_W, &ui_font_semi_10, UI_DIM, sign ? T(SIGNING_HOW) : T(SENDING_HOW));
+    ls_para(4, y + 28, LS_LEFT_W, &ui_font_semi_10, UI_DIM, link ? T(LINK_HOW) : sign ? T(SIGNING_HOW) : T(SENDING_HOW));
     ls_key(LS_KEY_X, ls_top() + 2, LS_KEY_W, LS_KEY_H, T(KEY_STOP), on_stop, 0);
 }
 
@@ -676,17 +766,32 @@ void ls_send_demo(int kind)
     s.asked_mark = kind == 15;
     s.only_sign = kind == 16;
     s.cfg.master = s.cfg.on[LSVC_LOTW] = kind == 11 || kind == 17;
+    s.cfg.seen_first = 1;
     if (kind == 11)
         say(end_text(&(struct ls_end){ .why = LSE_REFUSED, .words = "Certificate not known here" }), 0);
     if (kind == 17) {
-        struct ls_end e = { .why = LSE_NOT_CHECKED };
+        struct ls_end e = { .why = LSE_NOT_CHECKED, .link = { LSL_ROOT, 0, LSR_OFF, -453, 0 } };
 
         memcpy(e.file, ls_view()->file[2].name, sizeof e.file);
         say_end(&e);
     }
     if (kind == 13 || kind == 16)
         s.at = AT_SIGN;
-    ls_go(kind == 10 ? SC_SEND_FIRST : kind == 12 ? SC_SEND_LIST : kind == 13 || kind == 16 ? SC_SENDING :
+    if (kind == 18) {
+        s.at = AT_LINK;
+        ls_run_demo(2);
+    }
+    if (kind >= 19) {
+        static const struct ls_end e[] = {
+            { .why = LSE_LINK, .link = { LSL_OK, 1, LSR_THERE, 0, 0 } },
+            { .why = LSE_NO_LINK, .link = { LSL_LIST, 1, LSR_THERE, -468, 0 } },
+            { .why = LSE_NO_LINK, .link = { LSL_ROOT, 0, LSR_OFF, -453, 0 } },
+            { .why = LSE_NO_LINK, .link = { LSL_ROOT, 0, LSR_NOT, -453, -10322 } },
+        };
+
+        say_end(&e[(kind - 19) % 4]);
+    }
+    ls_go(kind == 10 ? SC_SEND_FIRST : kind == 12 ? SC_SEND_LIST : kind == 13 || kind == 16 || kind == 18 ? SC_SENDING :
           kind == 14 || kind == 15 ? SC_SEND_FILES : SC_SEND);
 }
 #endif

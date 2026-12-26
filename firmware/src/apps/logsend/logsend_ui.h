@@ -34,6 +34,9 @@ int logsend_ui_busy(void);
  * off: every secret wiped, whatever the page was doing (0.3 s at most) */
 void logsend_ui_forget(void);
 
+/* the console's "logsend link": 0 asked for, -1 not now (a certificate is being
+ * loaded, or the worker is busy), -2 no Wi-Fi network or the time not known */
+int logsend_ui_link(void);
 /* the console's "logsend": one line of what is loaded (receive only) */
 void logsend_ui_status(char *out, int size);
 

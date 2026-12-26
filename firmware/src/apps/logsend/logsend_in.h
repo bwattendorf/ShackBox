@@ -66,6 +66,9 @@ void ls_send_update(int sc);            /* every turn */
 void ls_send_over(int dropped);         /* its work is over; @dropped: nobody waits for it */
 void ls_send_stop(void);                /* no more; the passphrase and the key gone now, or with the worker */
 int ls_send_on(void);                   /* any task: 1 if LoTW's sending is switched ON */
+void ls_send_ask_link(void);            /* any task (the console): CHECK LINK, at the screen's next turn */
+int ls_send_link_asked(void);           /* the gui task: that was asked: 1 once */
+void ls_send_link(void);                /* the gui task: CHECK LINK */
 #if SIM
 void ls_send_demo(int kind);
 #endif

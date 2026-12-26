@@ -412,7 +412,7 @@ static void t_embedded(void)
     int n = -1;
     const struct wifi_root *r = wifi_roots_all(&n);   /* ensure() loads the embedded table */
 
-    CHECK_EQ(n, 5);                     /* the five shipped roots (issue #108) */
+    CHECK_EQ(n, 6);                     /* the six shipped roots (issue #108, LoTW) */
     CHECK(r != 0);
     CHECK_STR(r[0].module_name, "isrg_root_x1.der");
     CHECK(r[0].der_len == 1391 && r[0].der[0] == 0x30);

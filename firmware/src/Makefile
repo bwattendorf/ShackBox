@@ -612,6 +612,9 @@ $(OUT)/obj/lib/ui_inject.o: CFLAGS += -Os
 $(OUT)/obj/third_party/%.o: CFLAGS += -w
 # the host driver's headers, with our porting/user.h before TI's tree
 $(call objs,$(WIFI) apps/kit/kit_wifi.c wifi/cert_web.c): CFLAGS += -Iwifi/port -I$(SIMPLELINK)
+# the root certificates' table (6 kB) in every program with the Wi-Fi task;
+# written to the module and used only with SET > WLAN Set > Root certificates ON
+$(OUT)/obj/wifi/wifi_roots.o: CFLAGS += -DWIFI_ROOTS_EMBED
 # the port saves the VFP registers of tasks that ask for it
 $(OUT)/obj/$(PORT)/port.o: CFLAGS += -mfloat-abi=softfp -mfpu=vfpv3-d16
 # The VFP for the vocoders: the soft-float calling convention, as the rest
@@ -896,6 +899,10 @@ export TEST_SRC_tcp_stream := -Iwifi -Iwifi/port -I$(SIMPLELINK)
 # generated DER table so the shipped roots are checked too
 TESTS += wifi_roots
 export TEST_SRC_wifi_roots := -DWIFI_ROOTS_EMBED -Iwifi -Iwifi/port -I$(SIMPLELINK)
+# test_tls_roots: those roots and a TLS connection together (tcp_stream.c on
+# wifi_roots.c): what the module is asked, OFF and ON
+TESTS += tls_roots
+export TEST_SRC_tls_roots := -DWIFI_ROOTS_EMBED -Iwifi -Iwifi/port -I$(SIMPLELINK)
 export TEST_SRC_wx_fetch := -Iwifi apps/weather/wx.c
 # test_upd_net: the online update's Wi-Fi transport (app/upd_net.c and
 # app/https_get.c, included by the test) on a fake module and server

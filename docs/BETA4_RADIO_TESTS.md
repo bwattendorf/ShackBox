@@ -460,7 +460,8 @@ its lowest and the dummy load on:
 A made-up certificate on the card: `q0xyz_keyspass.p12` from
 `tools/shackbox-tq8/testdata`, its password `QTH FN42 4 LOWLANDS`. Transmit
 OFF. **Sending stays OFF in 1 to 12**, and the made-up certificate is never
-sent to LoTW: 13 to 17 stop before a byte goes.
+sent to LoTW: 13 to 17 stop before a byte goes. **The link** (19 to 27) sends
+nothing either and needs no certificate: it can be done first.
 
 Loading:
 
@@ -510,8 +511,7 @@ one with a typed time):
     the server could not be checked, and where the file is. Nothing was sent.
     If the module can check the server (its root certificate is there), do
     **not** do this with Wi-Fi joined to the internet: use a network without
-    it, and expect "LoTW could not be reached". Note which of the two it is
-    with Wi-Fi on the internet only in 18.
+    it, and expect "LoTW could not be reached". 19 says which it is.
 16. FILES: MARK AS SENT asks first; the return key instead leaves it as it
     was; YES, SENT counts the contacts as "Sent by you", and nothing waits.
     Sign another, delete its file on a computer: FILES says that it is not on
@@ -524,5 +524,37 @@ one with a typed time):
 18. The owner alone, with the owner's own certificate and two or three real
     contacts: SIGN TO CARD, and the file uploaded on the LoTW web site from a
     PC; LoTW's own page says if it took it. Then MARK AS SENT. SEND over Wi-Fi
-    only if the radio can check the server.
+    only if CHECK LINK (19, 21) says YES.
+
+The link (Wi-Fi joined, on the internet; the GPS's time in; both switches OFF):
+
+19. **Root certificates OFF** (SET > WLAN Set; it is OFF as delivered). LOG SEND,
+    SEND, **CHECK LINK**. Write down the whole answer and the number.
+    - YES, "with no root certificate of ours": the module's own catalog does it.
+      Say so; 20 and 21 are still wanted.
+    - NO, "no root certificate to check it by (module error -453)", the line
+      "Root certificates is OFF in SET" and the key WLAN SET: as expected.
+20. Touch **WLAN SET** (or go there): ShackBox starts on SET > WLAN Set. CHANGE,
+    read it, **ON**, the return key. With Wi-Fi joined the row says "ON, 6 of 6
+    in the chip" within some seconds. "Not taken by the chip" and a number: stop,
+    write it down. The log says "roots on the module: 6/6" and how many
+    were written.
+21. LOG SEND, SEND, **CHECK LINK** again.
+    - YES, "Checked by ShackBox's root certificate": done.
+    - NO with **-468**, "not in the Wi-Fi chip's own list": our file was read,
+      and TI's catalog in the module does not have that root. Stop here. Nothing
+      was sent and nothing is to be switched off; the choices are in
+      docs/cloud/b4-wifi-roots.md.
+    - NO with another number: write it down with the log.
+22. Over USB: `logsend link`, then `logsend`: the same answer. Over Wi-Fi (the
+    network console) an app serves no console at all; there is nothing to try.
+23. The power off and on, CHECK LINK: the same answer. The log says
+    "roots on the module: 6/6" and nothing of any being written.
+24. Wrong date: with no GPS and a clock set two years ahead, CHECK LINK says NO,
+    the certificate's dates (or that the time is not known). Set the clock right.
+25. Wi-Fi off: CHECK LINK says "Not tried". STOP while it connects ends it.
+26. With the row ON: WEATHER gets its forecast, a search for updates works, and
+    the Winlink gateway list loads or says why, as with the row OFF. The same
+    three with it OFF again.
+27. SET > reset the settings: the row is OFF again.
 

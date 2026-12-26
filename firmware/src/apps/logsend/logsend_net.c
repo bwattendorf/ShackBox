@@ -3,7 +3,12 @@
 #include "task.h"
 #include "lib.h"
 #include "logsend_net.h"
+#include "kit_wifi.h"
 #include "tcp_stream.h"
+
+static struct ls_link how;
+
+const struct ls_link *ls_net_link(void) { return &how; }
 
 static uint32_t now(void)
 {
@@ -15,33 +20,65 @@ static void rest(void)
     vTaskDelay(pdMS_TO_TICKS(10));
 }
 
+static int no(int why, int err, int r)
+{
+    how.why = (uint8_t)why;
+    how.err = err;
+    return r;
+}
+
+/* ... and what the module said of it */
+static int no_link(int s, int err)
+{
+    int cert = tcp_stream_cert(err);
+
+    if (s == TCPS_NOT_VERIFIED || cert)
+        return no(cert ? LSL_ROOT + cert - TCPS_CERT_NO_ROOT : LSL_TLS, err, LSN_NOT_CHECKED);
+    return no(s == TCPS_NO_NET ? LSL_NET : s == TCPS_NO_HOST ? LSL_HOST : s == TCPS_TIMEOUT ? LSL_LATE :
+              s == TCPS_NO_MEM ? LSL_MEM : LSL_REFUSED, err, LSN_NO_NET);
+}
+
 /* the link up: LSN_ANSWER, or why not */
 static int up(const struct ls_post *p)
 {
+    struct kit_roots roots;
     uint32_t t0 = now();
-    int s;
+    int s, err = 0;
 
+    _Static_assert(LSL_TLS - LSL_ROOT == TCPS_CERT_OTHER - TCPS_CERT_NO_ROOT, "in the same order");
+    memset(&how, 0, sizeof how);
+    kit_roots_get(&roots);
+    how.roots = !roots.on ? LSR_OFF : roots.there ? LSR_THERE : LSR_NOT;
+    how.roots_err = roots.err;
     /* the Wi-Fi task may hold the last link's buffers for a turn yet */
     while (tcp_stream_open(LS_HOST, 443, TCP_STREAM_TLS, p->utc)) {
         if (*p->stop)
             return LSN_STOPPED;
         if (tcp_stream_state(0) == TCPS_NO_MEM || now() - t0 > 3000)
-            return LSN_NO_NET;
+            return no(LSL_MEM, 0, LSN_NO_NET);
         rest();
     }
-    while ((s = tcp_stream_state(0)) == TCPS_OPENING) {
+    while ((s = tcp_stream_state(&err)) == TCPS_OPENING) {
         if (*p->stop)
             return LSN_STOPPED;
         if (now() - t0 > TCP_STREAM_CONNECT_MS + 5000)
-            return LSN_NO_NET;
+            return no(LSL_LATE, 0, LSN_NO_NET);
         rest();
     }
-    if (s == TCPS_NOT_VERIFIED)
-        return LSN_NOT_CHECKED;
+    how.ours = tcp_stream_ca() != 0;
     if (s != TCPS_OPEN)
-        return LSN_NO_NET;
+        return no_link(s, err);
     /* asked here once more, not left to what was opened */
-    return tcp_stream_checked() ? LSN_ANSWER : LSN_NOT_CHECKED;
+    return tcp_stream_checked() ? LSN_ANSWER : no(LSL_ROOT, err, LSN_NOT_CHECKED);
+}
+
+int ls_net_check(uint32_t utc, const volatile int *stop)
+{
+    struct ls_post p = { .utc = utc, .stop = stop };
+    int r = up(&p);
+
+    tcp_stream_close();
+    return r;
 }
 
 /* @n bytes on their way: 0, or -1 the link is gone or nothing moves */

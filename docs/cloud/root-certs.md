@@ -82,8 +82,7 @@ servers' own response headers.
 | `api.winlink.org` | AWS (`*.winlink.org`) | Amazon RSA 2048 Mxx | **Amazon Root CA 1** | Winlink gateway list (carries the ham's API key). CMS *mail* login is plain CMS telnet — no TLS, no cert |
 | `report.pskreporter.info` | Google Trust Services leaf | GTS WE1 (ECDSA) | **GTS Root R4** (EC P-384) | PSKReporter HTTPS *retrieve* only. The spot **upload** is plain UDP IPFIX — no TLS, no cert |
 | `dvref.com` | Cloudflare | Let's Encrypt **or** Google Trust Services (rotates) | **ISRG Root X1 + GTS Root R4 + GTS Root R1** | DVRef DV room/network lists |
-
-| `lotw.arrl.org` (2026-12-26, **not shipped yet**) | not looked at (no connection made) | GoDaddy TLS Intermediate CA EV - R1v1 | **Go Daddy Root CA - G2** or **GoDaddy TLS Root CA - R1**: [below](#lotw-proposed) | LOG SEND's one upload. Neither is among the five |
+| `lotw.arrl.org` (2026-12-26) | not looked into | GoDaddy TLS Intermediate CA EV - R1v1 | **Go Daddy Root Certificate Authority - G2** (second, not shipped: GoDaddy TLS Root CA - R1): [below](#lotw) | LOG SEND's one upload |
 
 Notes that matter:
 - **Let's Encrypt's current hierarchy**: the leaf chains leaf → an LE
@@ -106,9 +105,9 @@ Notes that matter:
 
 ## The roots
 
-All five are self-signed trust anchors, downloaded 2026-12-24 from each CA's own
-publication point, and byte-identical (same SHA-256) to the copies in the
-system Mozilla store (`/etc/ssl/certs`). Sizes are of the DER form.
+All six are self-signed trust anchors. Five were downloaded 2026-12-24 from each
+CA's own publication point; the sixth, for LoTW, is [below](#lotw). All are
+byte-identical (same SHA-256) to the copies in the system Mozilla store (`/etc/ssl/certs`). Sizes are of the DER form.
 
 | Root | Key | DER bytes | notAfter | SHA-256 (DER) |
 |---|---|---|---|---|
@@ -117,6 +116,7 @@ system Mozilla store (`/etc/ssl/certs`). Sizes are of the DER form.
 | Starfield Services Root G2 | RSA 2048 | 1011 | 2037-12-31 | `568d6905…e63edab5` |
 | GTS Root R1 | RSA 4096 | 1371 | 2036-06-22 | `d947432a…57a7f4cf` |
 | GTS Root R4 | EC P-384 | 525 | 2036-06-22 | `349dfa40…031b3c7d` |
+| Go Daddy Root CA - G2 | RSA 2048 | 969 | 2037-12-31 | `45140b32…a9198eda` |
 
 Full SHA-256 values and source URLs are pinned in `tools/ca_roots/roots.json`.
 
@@ -124,54 +124,45 @@ Full SHA-256 values and source URLs are pinned in `tools/ca_roots/roots.json`.
 wspr.live, Winlink, PSKReporter retrieve) need only **ISRG Root X1 + Amazon
 Root CA 1 + GTS Root R4** = 1391 + 837 + 525 = **2753 B**. Add **GTS Root R1**
 (+1371 B) and optionally Starfield Services Root G2 (+1011 B) for dvref's
-Cloudflare rotation and an Amazon alternate: **5135 B** for all five.
+Cloudflare rotation and an Amazon alternate: **5135 B** for those five, **6104 B** with LoTW's.
 
-### LoTW, proposed
+### LoTW
 
-Researched 2026-12-26 for LOG SEND from public sources only; no arrl.org host
-was contacted. **Nothing was added to the firmware or to `tools/ca_roots`.**
-
-What is shown, each step by key or signature and not only by name:
-
-1. Certificate Transparency (Cert Spotter, issuance 17806380452) has the
-   newest certificate for `lotw.arrl.org` and `www.lotw.arrl.org`: from
-   2026-10-15 to 2027-04-16, RSA 2048, not revoked, SHA-256 `e0189c8d…92c2aaa1`.
-   Its issuer is "GoDaddy TLS Intermediate CA EV - R1v1", and it names
-   GoDaddy's own copy of that certificate as where to get it.
-2. The issuer's public key in that record (`7d7d55f8…6b5540e2`) is the key of the
-   intermediate that GoDaddy publishes (`gd_tls_issuing_ev-r1v1.crt`), and the
-   logged certificate's signature verifies with it (`openssl verify`).
-3. That intermediate verifies to **GoDaddy TLS Root CA - R1**; and through the
-   cross certificate that GoDaddy publishes (R1 signed by G2,
-   `gd_tls_root-r1-cross-g2.crt`, to 2037-12-31) also to **Go Daddy Root
-   Certificate Authority - G2**.
-
-None of the five embedded roots signs any of it. The two candidates, from
-`https://certs.godaddy.com/repository`; the SHA-256 values are those on that
-page, and equal to the files' own:
+**Shipped: Go Daddy Root Certificate Authority - G2** (2026-12-26), as the
+sixth root, for `lotw.arrl.org`. **GoDaddy TLS Root CA - R1** is the documented
+second and is not in the firmware.
 
 | Root | Key | DER bytes | notAfter | SHA-256 (DER) |
 |---|---|---|---|---|
 | Go Daddy Root Certificate Authority - G2 | RSA 2048 | 969 | 2037-12-31 | `45140b3247eb9cc8c5b4f0d7b53091f73292089e6e5a63e2749dd3aca9198eda` |
-| GoDaddy TLS Root CA - R1 | RSA 4096 | 1373 | 2040-08-24 | `25cf3da8e9b97addbf92543c2b82527c8a4e2cff2062a6483040d4b64ace719f` |
+| GoDaddy TLS Root CA - R1 (not embedded) | RSA 4096 | 1373 | 2040-08-24 | `25cf3da8e9b97addbf92543c2b82527c8a4e2cff2062a6483040d4b64ace719f` |
 
-**Proposal: G2 first, R1 as the second.** G2 (2009) is the older and smaller
-one, and works if the server sends the cross certificate, as GoDaddy's own
-bundle for EV certificates does. R1 (2025) works if it sends the intermediate
-alone. Which of the two the server does can only be seen on a connection, so
-it is **not** shown here: both together (2342 B) cover both cases. A socket
-takes one CA file, so the second would have to be tried when the first does
-not verify; and `tcp_stream.c` names no CA file at all yet (issue #108), so
-adding a root alone changes nothing on a radio. The certificate is replaced before 2027-04-16; GoDaddy
-issued all of LoTW's in the records looked at, but nothing says that it stays.
+Both values are those on `https://certs.godaddy.com/repository`.
 
-**The module's own catalog.** Not shown, either way. TI's list of the roots in
-it could not be read (TI's server refuses automated reading), and the vintage
-of this module's catalog is not known. G2 dates from 2009 and is in the
-public stores, so it may be in it; R1 was made in August 2025 and can not be in
-one from before that. If G2 is in it and the server sends the cross
-certificate, SEND verifies today with nothing added: test 18 of
-docs/BETA4_RADIO_TESTS.md section 8 says so without sending a made-up log.
+What the server sends was looked at on 2026-12-26 from a PC, at the owner's
+request, with a plain TLS connection and no request: its own certificate;
+"GoDaddy TLS Intermediate CA EV - R1v1"; "GoDaddy TLS Root CA - R1" signed by
+G2 (the cross certificate); and G2 itself. With only G2 trusted it verifies,
+the name included, also in TLS 1.2 with ECDHE-RSA-AES256-GCM-SHA384 and with
+AES128. So one root is enough, and it is the older and smaller one.
+
+Before that, from public records only: the newest certificate for
+`lotw.arrl.org` and `www.lotw.arrl.org` runs from 2026-10-15 to 2027-04-16 (RSA
+2048, SHA-256 `e0189c8d…92c2aaa1`; Cert Spotter issuance 17806380452). It is
+replaced before 2027-04-16. GoDaddy issued all of LoTW's in the records looked
+at, but nothing says that it stays, or that the cross certificate goes on being
+sent. If it is no longer sent, R1 is the root to embed.
+
+**The module's own catalog.** Not known yet. TI's list of the roots in it could
+not be read, and the vintage of this module's catalog is not known. G2 dates
+from 2009 and may be in it; R1 was made in August 2025 and can not be in one
+from before that. CHECK LINK in LOG SEND answers it on a radio
+(docs/BETA4_RADIO_TESTS.md section 8): with SET's Root certificates OFF, a YES
+means that the module's own catalog does it alone; with it ON, module error
+-468 ("the root CA used to validate the peer is unknown" in TI's header) should
+mean that our file was read and its root is not in the module's catalog.
+Then nothing is sent, and the check is **not** switched off. What TI documents
+for that case is in [b4-wifi-roots.md](b4-wifi-roots.md#if-the-catalog-refuses-our-root).
 
 ### Expiry
 
@@ -233,7 +224,7 @@ Integrity is enforced by the **SHA-256 pin** on each root's DER (exact,
 and the expiry date are re-derived from the certificate with a small built-in
 DER reader and compared to the pins, so a swapped file, a corrupted file or a
 stale expiry all fail the build before anything is written. `tools/ca_roots/`
-holds `roots.json` (the pins and the host→root map) and `pem/` (the five root
+holds `roots.json` (the pins and the host→root map) and `pem/` (the six root
 certificates).
 
 `tools/test_ca_bundle.py` (run `python3 tools/test_ca_bundle.py`) checks all of

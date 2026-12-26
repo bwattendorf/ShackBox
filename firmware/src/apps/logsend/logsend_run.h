@@ -21,6 +21,7 @@
 #include <stdint.h>
 #include "cert_flow.h"
 #include "cert_logic.h"
+#include "logsend_net.h"
 #include "logsend_queue.h"
 #include "logsend_rows.h"
 
@@ -68,7 +69,8 @@ enum {
     LSE_GONE,                           /* the file is not on the card any more */
     LSE_MARKED,                         /* the file is down as uploaded by hand */
     LSE_ANEW,                           /* a file that is gone: its contacts wait again */
-    LSE_FULL                            /* LS_FILES files are open: none signed */
+    LSE_FULL,                           /* LS_FILES files are open: none signed */
+    LSE_LINK, LSE_NO_LINK               /* CHECK LINK's: the server is LoTW's; no, or no link: @link */
 };
 struct ls_end {
     int why;                            /* LSE_* */
@@ -76,6 +78,7 @@ struct ls_end {
     int signed_, files;                 /* contacts signed by it, and in how many files */
     char file[13];                      /* a signed file on the card that was not sent; LSE_GONE: the one not there; "" none */
     char words[72];                     /* the server's, plain ASCII */
+    struct ls_link link;                /* LSE_NOT_CHECKED, LSE_NO_NET, LSE_LINK, LSE_NO_LINK */
 };
 const struct ls_end *ls_end(void);
 
@@ -94,6 +97,10 @@ void ls_run_one(void);                  /* the file ls_run_pick() named, now */
 void ls_run_mark(void);                 /* it was uploaded by hand: never sent, its contacts never signed again */
 void ls_run_anew(void);                 /* it is not on the card any more: its contacts wait again */
 void ls_run_again(void);                /* the operator's TRY AGAIN: refused and in doubt may go again */
+/* CHECK LINK: LoTW's server connected to and checked, and closed: nothing
+ * is sent, so no switch, certificate or passphrase is asked for */
+void ls_run_link(void);
+const char *ls_run_link_line(void);     /* any task: how the last one ended, for the console and the log; "" none */
 
 void ls_run_pick(const char *name);     /* the gui task, before ls_run_one, ls_run_mark: one of ls_view()->file[] */
 void ls_run_pass(const char *pass);     /* the gui task: the passphrase, for ls_run_sign */

@@ -13,14 +13,16 @@
  *
  * Secure (TLS 1.2, done by the Wi-Fi module itself): the server's
  * certificate is checked by the module against its own store of root
- * certificates and its name against @host; nothing is written into the
- * module's flash. A connection the module made WITHOUT that check (no
+ * certificates and its name against @host. With SET > WLAN Set > Root
+ * certificates ON (wifi_roots.h; OFF by default) a TCP_STREAM_TLS link also
+ * names the root certificate of ours for its host, which adds one to trust
+ * and takes no check away. A connection the module made WITHOUT that check (no
  * known root, a date error: the module's clock is set from @utc first,
  * the GPS's time) is closed before a byte is sent and reported as
  * TCPS_NOT_VERIFIED, so a secret (the Winlink API key) never goes over
  * an unchecked link. The one exception: @secure TCP_STREAM_TLS_UNCHECKED
- * (the WEATHER page only, Bruce 2026-12-23, until the root certificates
- * are on the module, issue #108) keeps a link the module made without
+ * (the WEATHER page and the online update, whose files are signed; Bruce
+ * 2026-12-23, issue #108; it never names a root of ours) keeps a link the module made without
  * the check (SL_ERROR_BSD_ESECSNOVERIFY, no root given) and says so in
  * tcp_stream_checked(); every other failure is still refused. NOT TRIED ON A RADIO: the module's TLS and its
  * certificate store have not been used yet (docs/WINLINK.md).
@@ -72,6 +74,23 @@ int tcp_stream_unsent(void);
  * has let go of them (at its next turn); IDLE after */
 void tcp_stream_close(void);
 const char *tcp_stream_name(enum tcp_stream_state s);
+/* what a module's code (tcp_stream_state's *@err) says about the server's
+ * certificate. Whichever it is, nothing was sent */
+enum tcp_stream_cert {
+    TCPS_CERT_NONE,                     /* it is not about TLS */
+    TCPS_CERT_NO_ROOT,                  /* -453: connected with nothing checked: no root to check by */
+    TCPS_CERT_FILE,                     /* -454, -456: the root's file is not there, or not one */
+    TCPS_CERT_LIST,                     /* -468: the root is not in the module's own signed list of known ones */
+    TCPS_CERT_SIGNER,                   /* -688, -655: another root than the one named signed it */
+    TCPS_CERT_DATE,                     /* -461, -650, -651: over, or not yet good, by the module's clock */
+    TCPS_CERT_NAME,                     /* -469, -722: it is for another name */
+    TCPS_CERT_REVOKED,                  /* -467 */
+    TCPS_CERT_OTHER                     /* any other code of the TLS layer */
+};
+enum tcp_stream_cert tcp_stream_cert(int err);
+const char *tcp_stream_cert_say(int err);       /* in words, for the log */
+/* the root certificate of ours the last link named to the module, 0 none */
+const char *tcp_stream_ca(void);
 
 /* the Wi-Fi task */
 int tcp_stream_poll(int have_ip);       /* 1 if bytes moved: again soon */

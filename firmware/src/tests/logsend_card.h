@@ -212,11 +212,23 @@ int tcp_stream_open(const char *host, uint16_t port, int secure, uint32_t t)
     return 0;
 }
 int tcp_stream_checked(void) { return srv.checked; }
+/* the module's code for it, and its root certificates (test_tls_roots has
+ * the real table of the codes) */
+#include "kit_wifi.h"
+static struct { int err; const char *ca; struct kit_roots roots; } mod;
+void kit_roots_get(struct kit_roots *out) { *out = mod.roots; }
+const char *tcp_stream_ca(void) { return mod.ca; }
+enum tcp_stream_cert tcp_stream_cert(int err)
+{
+    return err == -453 ? TCPS_CERT_NO_ROOT : err == -454 ? TCPS_CERT_FILE : err == -468 ? TCPS_CERT_LIST :
+           err == -688 ? TCPS_CERT_SIGNER : err == -461 ? TCPS_CERT_DATE : err == -722 ? TCPS_CERT_NAME :
+           err == -467 ? TCPS_CERT_REVOKED : err == -462 ? TCPS_CERT_OTHER : TCPS_CERT_NONE;
+}
 static int srv_broken(void) { return srv.take && srv.sent >= srv.take; }
 enum tcp_stream_state tcp_stream_state(int *err)
 {
     if (err)
-        *err = 0;
+        *err = mod.err;
     if (!srv.open)
         return TCPS_IDLE;
     if (srv.goes == TCPS_OPEN && !srv.checked && srv.secure == TCP_STREAM_TLS)

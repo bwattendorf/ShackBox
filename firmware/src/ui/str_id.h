@@ -830,6 +830,12 @@ enum str_id {
     STR_WLAN_PORT,
     STR_WLAN_PASSWORD_2,
     STR_WLAN_ONCE_CONNECTED,
+    STR_WLAN_ROOTS,
+    STR_WLAN_ROOTS_KEY,
+    STR_WLAN_ROOTS_THERE,
+    STR_WLAN_ROOTS_REFUSED,
+    STR_WLAN_ROOTS_WAIT,
+    STR_WLAN_ROOTS_WHAT,
     STR_LOG_LOG_NOTHING_TO_CLEAR,
     STR_LOG_RX_HISTORY_LOG,
     STR_LOG_ON_EVERY_DIGITAL_VOICE,
@@ -3284,6 +3290,31 @@ enum str_id {
     STR_LOGSEND_E_MARKED,
     STR_LOGSEND_E_ANEW,
     STR_LOGSEND_E_FULL,
+    STR_LOGSEND_KEY_LINK,
+    STR_LOGSEND_KEY_WLAN,
+    STR_LOGSEND_LINK_TITLE,
+    STR_LOGSEND_LINK_HOW,
+    STR_LOGSEND_E_LINK,
+    STR_LOGSEND_E_LINK_OURS,
+    STR_LOGSEND_E_LINK_OWN,
+    STR_LOGSEND_E_NO_LINK,
+    STR_LOGSEND_L_NEED_WIFI,
+    STR_LOGSEND_L_ERR,
+    STR_LOGSEND_L_NET,
+    STR_LOGSEND_L_HOST,
+    STR_LOGSEND_L_REFUSED,
+    STR_LOGSEND_L_LATE,
+    STR_LOGSEND_L_MEM,
+    STR_LOGSEND_L_ROOT,
+    STR_LOGSEND_L_FILE,
+    STR_LOGSEND_L_LIST,
+    STR_LOGSEND_L_SIGNER,
+    STR_LOGSEND_L_DATE,
+    STR_LOGSEND_L_NAME,
+    STR_LOGSEND_L_REVOKED,
+    STR_LOGSEND_L_TLS,
+    STR_LOGSEND_L_ROOTS_OFF,
+    STR_LOGSEND_L_ROOTS_NOT,
     STR_LOGSEND_V_NO_MEM,
     STR_LOGSEND_V_STOPPED,
     STR_LOGSEND_SENDING,
@@ -3648,7 +3679,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2449
+#define STR_N_BASE 2455
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4476,6 +4507,12 @@ enum str_id {
 #define STR_WLAN_PORT_EN "port %d%s%s"
 #define STR_WLAN_PASSWORD_2_EN ", password"
 #define STR_WLAN_ONCE_CONNECTED_EN " (once connected)"
+#define STR_WLAN_ROOTS_EN "Root certificates"
+#define STR_WLAN_ROOTS_KEY_EN "CHANGE"
+#define STR_WLAN_ROOTS_THERE_EN "ON, %d of %d in the chip"
+#define STR_WLAN_ROOTS_REFUSED_EN "ON, not taken by the chip (%d)"
+#define STR_WLAN_ROOTS_WAIT_EN "ON, once WLAN is on"
+#define STR_WLAN_ROOTS_WHAT_EN "ON writes six public root certificates (6 kB) to the Wi-Fi chip's own storage, once, so it can check that a server is the real one: for LOG SEND and the Winlink gateway list. No check is turned off. OFF: none is used; those written stay there."
 #define STR_LOG_LOG_NOTHING_TO_CLEAR_EN "Log: nothing to clear"
 #define STR_LOG_RX_HISTORY_LOG_EN "RX History Log"
 #define STR_LOG_ON_EVERY_DIGITAL_VOICE_EN "ON: every digital voice call"
@@ -6930,6 +6967,31 @@ enum str_id {
 #define STR_LOGSEND_E_MARKED_EN "Marked as sent by you. The radio does not send or sign them again."
 #define STR_LOGSEND_E_ANEW_EN "Its contacts are waiting again."
 #define STR_LOGSEND_E_FULL_EN "32 signed files are waiting already. Send some, or mark them as sent."
+#define STR_LOGSEND_KEY_LINK_EN "CHECK LINK"
+#define STR_LOGSEND_KEY_WLAN_EN "WLAN SET"
+#define STR_LOGSEND_LINK_TITLE_EN "CHECK THE LINK TO LoTW"
+#define STR_LOGSEND_LINK_HOW_EN "Only connects, checks that the server is LoTW's and closes. No log, no certificate and no request goes out."
+#define STR_LOGSEND_E_LINK_EN "YES: lotw.arrl.org answered and it is the real one. Closed again, nothing was sent."
+#define STR_LOGSEND_E_LINK_OURS_EN "Checked by ShackBox's root certificate."
+#define STR_LOGSEND_E_LINK_OWN_EN "Checked by the Wi-Fi chip with no root certificate of ours."
+#define STR_LOGSEND_E_NO_LINK_EN "NO. Nothing was sent."
+#define STR_LOGSEND_L_NEED_WIFI_EN "Not tried: no Wi-Fi network now."
+#define STR_LOGSEND_L_ERR_EN "%s (module error %d)."
+#define STR_LOGSEND_L_NET_EN "No Wi-Fi network"
+#define STR_LOGSEND_L_HOST_EN "The server's name was not found"
+#define STR_LOGSEND_L_REFUSED_EN "No connection came about"
+#define STR_LOGSEND_L_LATE_EN "It took too long"
+#define STR_LOGSEND_L_MEM_EN "Not enough memory"
+#define STR_LOGSEND_L_ROOT_EN "The Wi-Fi chip has no root certificate to check it by"
+#define STR_LOGSEND_L_FILE_EN "The Wi-Fi chip can not read the root certificate"
+#define STR_LOGSEND_L_LIST_EN "Our root certificate is not in the Wi-Fi chip's own list of known ones"
+#define STR_LOGSEND_L_SIGNER_EN "The server's certificate comes from another root than ours"
+#define STR_LOGSEND_L_DATE_EN "A certificate's dates do not fit the radio's clock"
+#define STR_LOGSEND_L_NAME_EN "The certificate is for another name"
+#define STR_LOGSEND_L_REVOKED_EN "A certificate was revoked"
+#define STR_LOGSEND_L_TLS_EN "The secure connection failed"
+#define STR_LOGSEND_L_ROOTS_OFF_EN "Root certificates is OFF in SET: touch WLAN SET."
+#define STR_LOGSEND_L_ROOTS_NOT_EN "The chip refused ours (%d)."
 #define STR_LOGSEND_V_NO_MEM_EN "The log is too long for the radio's memory. Nothing is sent."
 #define STR_LOGSEND_V_STOPPED_EN "Stopped. Go back and touch SEND to read the log again."
 #define STR_LOGSEND_SENDING_EN "SENDING TO LoTW"
@@ -8116,6 +8178,12 @@ static const char *const lang_key_names[STR_N] = {
     "WLAN_PORT",
     "WLAN_PASSWORD_2",
     "WLAN_ONCE_CONNECTED",
+    "WLAN_ROOTS",
+    "WLAN_ROOTS_KEY",
+    "WLAN_ROOTS_THERE",
+    "WLAN_ROOTS_REFUSED",
+    "WLAN_ROOTS_WAIT",
+    "WLAN_ROOTS_WHAT",
     "LOG_LOG_NOTHING_TO_CLEAR",
     "LOG_RX_HISTORY_LOG",
     "LOG_ON_EVERY_DIGITAL_VOICE",
@@ -10570,6 +10638,31 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_E_MARKED",
     "LOGSEND_E_ANEW",
     "LOGSEND_E_FULL",
+    "LOGSEND_KEY_LINK",
+    "LOGSEND_KEY_WLAN",
+    "LOGSEND_LINK_TITLE",
+    "LOGSEND_LINK_HOW",
+    "LOGSEND_E_LINK",
+    "LOGSEND_E_LINK_OURS",
+    "LOGSEND_E_LINK_OWN",
+    "LOGSEND_E_NO_LINK",
+    "LOGSEND_L_NEED_WIFI",
+    "LOGSEND_L_ERR",
+    "LOGSEND_L_NET",
+    "LOGSEND_L_HOST",
+    "LOGSEND_L_REFUSED",
+    "LOGSEND_L_LATE",
+    "LOGSEND_L_MEM",
+    "LOGSEND_L_ROOT",
+    "LOGSEND_L_FILE",
+    "LOGSEND_L_LIST",
+    "LOGSEND_L_SIGNER",
+    "LOGSEND_L_DATE",
+    "LOGSEND_L_NAME",
+    "LOGSEND_L_REVOKED",
+    "LOGSEND_L_TLS",
+    "LOGSEND_L_ROOTS_OFF",
+    "LOGSEND_L_ROOTS_NOT",
     "LOGSEND_V_NO_MEM",
     "LOGSEND_V_STOPPED",
     "LOGSEND_SENDING",

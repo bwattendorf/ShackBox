@@ -804,6 +804,7 @@ static int send_file(const struct out *o, int first, int tries)
     at(LSP_LINK, (uint32_t)len);
     p = (struct ls_post){ type, m.body, (uint32_t)len, utc, begin, &g, &stop, &done };
     r = ls_net_post(&p, m.reply, REPLY_MAX, &n);
+    end.link = *ls_net_link();
     switch (r) {
     case LSN_ANSWER:    break;
     case LSN_STOPPED:   return LSE_STOPPED;
@@ -925,6 +926,46 @@ void ls_run_send(void)
     memset(&end, 0, sizeof end);
     end.why = send();
     files();
+}
+
+/* ---- CHECK LINK ---- */
+
+static char link_line[200];
+const char *ls_run_link_line(void) { return link_line; }
+
+void ls_run_link(void)
+{
+    static const char *const why[] = {
+        "", "no network", "the server's name was not found", "no connection", "it took too long", "no memory",
+        "the module has no root certificate to check it by", "the module can not read our root certificate",
+        "our root certificate is not in the module's own list of known roots (its catalog)",
+        "the server's certificate is not signed by our root", "a certificate's dates do not fit the clock",
+        "the certificate is for another name", "a certificate was revoked", "the TLS connection failed",
+    };
+    static const char *const roots[] = { "OFF", "ON", "ON, but not on the module" };
+    char t[sizeof link_line];
+    const struct ls_link *l = &end.link;
+    int r;
+
+    memset(&end, 0, sizeof end);
+    at(LSP_LINK, 0);
+    r = utc ? ls_net_check(utc, &stop) : LSN_NO_NET;
+    end.link = *ls_net_link();
+    end.why = r == LSN_ANSWER ? LSE_LINK : r == LSN_STOPPED ? LSE_STOPPED : LSE_NO_LINK;
+    if (r == LSN_ANSWER)
+        format(t, sizeof t, "YES, " LS_HOST " was checked, %s; nothing sent. Root certificates %s",
+               l->ours ? "by our root certificate" : "by the module alone", roots[l->roots]);
+    else if (r == LSN_STOPPED)
+        format(t, sizeof t, "stopped");
+    else
+        format(t, sizeof t, "NO, %s (module error %d); nothing sent. Root certificates %s", why[l->why], l->err, roots[l->roots]);
+    if (r == LSN_ANSWER)
+        LOGI("check link: %s", t);
+    else
+        LOGW("check link: %s", t);
+    taskENTER_CRITICAL();
+    memcpy(link_line, t, sizeof link_line);
+    taskEXIT_CRITICAL();
 }
 
 /* ---- one file, as the operator says ---- */
@@ -1067,7 +1108,7 @@ void ls_run_demo(int work)
         view.list[i].why = made[i].why;
         view.listed++;
     }
-    phase = work ? LSP_SIGN : LSP_LOG;
+    phase = work == 2 ? LSP_LINK : work ? LSP_SIGN : LSP_LOG;
     done = 48;
     of = 137;
 }

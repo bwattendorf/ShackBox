@@ -8,6 +8,8 @@
  *   Password      ********                     [ EDIT ]
  *   IP Address    192.168.1.57 (DHCP)
  *   MAC Address   00:11:22:33:44:55
+ *   Console       port 7050
+ *   Root certificates  OFF                    [ CHANGE ]
  *   joined MyHome                               [ return ]
  *
  * OFF / ON is the switch, kept in WIFI.TXT. SCAN lists the networks
@@ -15,7 +17,8 @@
  * asks for its password on the keyboard (none for an open one) and is
  * joined. EDIT asks for the password again; a touch on the SSID types a
  * network's name (a hidden one). The bottom line is the last thing that
- * happened. EXIT closes the list or the keyboard first. */
+ * happened. Root certificates (wifi_roots.h; settings.h wifi_roots, OFF by
+ * default): CHANGE opens what it does, with its OFF / ON. EXIT closes the list or the keyboard first. */
 #ifndef WIFI_UI_H
 #define WIFI_UI_H
 

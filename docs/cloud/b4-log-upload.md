@@ -27,9 +27,11 @@ Wi-Fi joined, Sending and LoTW ON, a certificate loaded, the time known:
    `lotw.arrl.org`, port 443, TLS, the server's certificate checked.
 5. If the module can not check the server, **nothing is sent**, and nobody can
    allow it. The page names the signed file and where it is, and says that it
-   can be uploaded on the LoTW web site from a PC. Until LoTW's root
-   certificate is on the module ([root-certs.md](root-certs.md)) this is what
-   a radio will most likely say.
+   can be uploaded on the LoTW web site from a PC. It also says why, with the
+   module's error number. If the module had no root certificate to check it by
+   and SET > WLAN Set > Root certificates is OFF, the page says that and has
+   the key **WLAN SET**, which leaves the app for that page
+   ([b4-wifi-roots.md](b4-wifi-roots.md)).
 6. The contacts are marked SENT in `LOG.STA`, on the card, before the first
    byte goes. LoTW's answer makes them taken or refused.
 7. No answer, a cut line, the power gone in between: in doubt. The same file
@@ -54,6 +56,15 @@ only when one waits) lists them, 32 at most, and those in doubt:
 - **SIGN ANEW** in place of TRY AGAIN, only for a file that is not on the card
   any more: its contacts wait again. Nothing else brings them back, because
   the file may have been moved to a PC and uploaded there.
+
+## CHECK LINK
+
+Connects to `lotw.arrl.org` as step 4 does, looks if the server was checked,
+and closes. It gives the connection not one byte, and asks for no switch, no
+certificate and no passphrase; Wi-Fi and the time are needed. It says YES (by
+ShackBox's root, or by the module alone) or NO with the reason and the module's
+error number. `logsend link` on the console asks for the same, over USB only;
+`logsend` shows how the last one ended.
 
 ## The switches
 

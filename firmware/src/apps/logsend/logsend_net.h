@@ -26,6 +26,25 @@ enum {
     LSN_LOST
 };
 
+/* how the last link came about, or did not: for the page and the log */
+enum {
+    LSL_OK,                             /* it did, or none was tried */
+    LSL_NET, LSL_HOST, LSL_REFUSED, LSL_LATE, LSL_MEM,  /* no connection */
+    LSL_ROOT, LSL_FILE, LSL_LIST, LSL_SIGNER, LSL_DATE, LSL_NAME, LSL_REVOKED, LSL_TLS  /* tcp_stream.h TCPS_CERT_* */
+};
+enum { LSR_OFF, LSR_THERE, LSR_NOT };   /* SET > WLAN Set > Root certificates: OFF; ON; ON and not on the module */
+struct ls_link {
+    uint8_t why;                        /* LSL_* */
+    uint8_t ours;                       /* a root certificate of ShackBox's was named to the module */
+    uint8_t roots;                      /* LSR_* */
+    int err;                            /* the module's code, 0 none */
+    int roots_err;                      /* LSR_NOT: its code for that */
+};
+const struct ls_link *ls_net_link(void);
+/* CHECK LINK: connected to LoTW with the server checked, and closed. Not one
+ * byte is given to the link: LSN_ANSWER, or as ls_net_post's first four */
+int ls_net_check(uint32_t utc, const volatile int *stop);
+
 struct ls_post {
     const char *type;                   /* the Content-Type's value */
     const uint8_t *body;

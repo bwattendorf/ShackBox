@@ -77,6 +77,11 @@ void kit_wifi_card(void) { }
 void kit_wifi_leave(void) { }
 void kit_wifi_off(void) { }
 int kit_wifi_cmd(int argc, char **argv) { return CMD_OK; }
+void kit_roots_get(struct kit_roots *out)
+{
+    memset(out, 0, sizeof *out);
+}
+
 void kit_net_get(struct kit_net *out)
 {
     struct wifi_status w;

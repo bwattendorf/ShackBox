@@ -1,5 +1,52 @@
 # Root certificates on the Wi-Fi module: the firmware side (issue #108)
 
+## Now (2026-12-26, branch b4-lotw-root): connected, and still OFF by default
+
+The rest of this page is the first step's own record, from before anything used
+the code. What changed:
+
+- **SET > WLAN Set > Root certificates** (settings byte 923, `wifi_roots`), OFF
+  by default and after a reset. Its page says what ON does: it writes six
+  public certificates (6104 bytes) to the Wi-Fi chip's own storage.
+- **OFF is what it was.** Nothing is written, no CA file is named, and a
+  connection asks the module for the same things in the same order as before:
+  `tests/test_tls_roots.c` compares every call with a record made by the
+  `tcp_stream.c` from before the change.
+- **ON:** the Wi-Fi task writes the roots once after the module starts, before
+  it opens any connection (`wifi_roots_poll`); a root that is there and right is
+  read and left alone. Then a `TCP_STREAM_TLS` connection names the root of its
+  host (`SL_SO_SECURE_FILES_CA_FILE_NAME`), after the name's check is set. Two
+  programs open such connections: LOG SEND (`lotw.arrl.org`) and the Winlink
+  gateway list (`api.winlink.org`).
+- **Only ever stricter.** With a root named, a module that refuses the option
+  for the name's check gets no connection at all. The date is checked as before.
+  Nothing in ShackBox names `SL_SO_SECURE_DISABLE_CERTIFICATE_STORE`.
+- **WEATHER and the online update** (`TCP_STREAM_TLS_UNCHECKED`) never name a
+  root, ON or OFF, so a root can not break them.
+- `WIFI_ROOTS_EMBED` is on in the ARM build, for ShackBox and for every app with
+  the Wi-Fi task. An app reads the same settings byte.
+- **CHECK LINK** in LOG SEND (and `logsend link` over USB) connects to
+  `lotw.arrl.org`, checks it, closes and says YES or the reason with the
+  module's error number. It sends no request.
+
+### If the catalog refuses our root
+
+The module has a list of known roots of its own, signed by TI (the "certificate
+store"). If a CA file is read and its root is not in that list, the module
+should answer **-468**, `SL_ERROR_BSD_ESECUNKNOWNROOTCA` (from TI's header; not
+seen on a radio). ShackBox then sends nothing
+and says so in the log and on the page. What TI documents for that case:
+
+1. A newer list from TI, with TI's signature, written to the module. It keeps
+   every check. It is Icom's module: that is the owner's decision, after a test.
+2. Another root of the same server that is in the list.
+3. The socket option that turns the list's check off for one connection
+   (SWRU455M 7.5.4). It takes a check away, so ShackBox does not do it.
+
+What was not tried: all of this on a real module.
+
+---
+
 Cloud task, branch `cloud/b4-wifi-roots` (off `beta4`). This is the firmware
 side of issue #108: the code that writes the public root certificates to the
 IC-705's TI SimpleLink Wi-Fi module so it can verify a TLS server, written and

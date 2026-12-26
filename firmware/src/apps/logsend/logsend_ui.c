@@ -1347,6 +1347,10 @@ void logsend_ui_update(void)
         job_over();
         return;
     }
+    if ((u.sc == SC_LIST || u.sc == SC_SEND) && !ls_job_busy() && ls_send_link_asked()) {
+        ls_send_link();
+        return;
+    }
     if (u.sc >= SC_SEND_FIRST) {
         ls_send_update(u.sc);
         return;
@@ -1484,6 +1488,19 @@ void logsend_ui_demo(int kind)
     }
 }
 #endif
+
+int logsend_ui_link(void)
+{
+    struct kit_net net;
+
+    kit_net_get(&net);
+    if (!net.on || !net.joined || !kit_utc())
+        return -2;
+    if (!u.built || (u.sc != SC_LIST && u.sc != SC_SEND) || ls_job_busy())
+        return -1;
+    ls_send_ask_link();
+    return 0;
+}
 
 /* the console's line, in the remote task: the card is its own */
 void logsend_ui_status(char *out, int size)

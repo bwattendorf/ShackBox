@@ -13,6 +13,7 @@
 
 /* A new field goes at the end, with its default in settings.c */
 #define LOGSEND_SET 0x5a                /* logsend_set */
+#define WIFI_ROOTS_ON 0x5a              /* wifi_roots */
 struct settings {
     uint32_t starts;                    /* times the program started with the card */
     /* the lvgl program's receiver, as it was left */
@@ -689,7 +690,12 @@ struct settings {
     /* 921: LOGSEND_SET: LOG SEND's switches (LOGSEND.CFG) were set on this
      * radio since its last reset; else they are all OFF */
     uint8_t logsend_set;
-    uint8_t pad922[2];                  /* 922, 923: free, saved as 0 */
+    uint8_t pad922[1];                  /* 922: kept for b4-txsafe's Max TX Power (Batt); saved as 0 */
+    /* 923: SET > WLAN Set > Root certificates: WIFI_ROOTS_ON: public root
+     * certificates written to the Wi-Fi module's storage and used for the
+     * links that must be checked (wifi/wifi_roots.h). Anything else OFF (the
+     * default, a reset, every older file): nothing written, none named */
+    uint8_t wifi_roots;
     /* 924..929 the code plug channel the radio is on (app/cp_tune.h): a
      * CRC-32 of it 924, its number 928 (0, every file before it and a
      * reset: none, the VFO). What a start picks again from CODEPLUG.BIN, if

@@ -923,6 +923,89 @@ static void secrets(void)
     memset(key_seen, 0, sizeof key_seen);
 }
 
+/* CHECK LINK: the server asked for as SEND asks, never a byte written, no
+ * file, no log line of a contact, the switches as they are (OFF) */
+static void link_(void)
+{
+    ls_run_with(clock_now, today, 0);   /* the switches OFF */
+    ls_run_link();
+}
+static void check_link(void)
+{
+    static const struct { int goes, err, why; } no_[] = {
+        { TCPS_NOT_VERIFIED, -453, LSL_ROOT }, { TCPS_NOT_VERIFIED, -454, LSL_FILE },
+        { TCPS_NOT_VERIFIED, -468, LSL_LIST }, { TCPS_NOT_VERIFIED, -461, LSL_DATE },
+        { TCPS_NOT_VERIFIED, -467, LSL_REVOKED }, { TCPS_NOT_VERIFIED, -9999, LSL_TLS },
+        /* the module closed these itself: still the certificate's fault */
+        { TCPS_REFUSED, -688, LSL_SIGNER }, { TCPS_REFUSED, -722, LSL_NAME }, { TCPS_REFUSED, -462, LSL_TLS },
+        { TCPS_REFUSED, -111, LSL_REFUSED }, { TCPS_NO_NET, 0, LSL_NET }, { TCPS_NO_HOST, -161, LSL_HOST },
+        { TCPS_TIMEOUT, 0, LSL_LATE },
+    };
+    static const char catalog[] = "our root certificate is not in the module's own list of known roots (its catalog) (module error -468)";
+    int opened, stop0;
+
+    fresh("-F 16", 16384, 2);
+    CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+    memset(&mod, 0, sizeof mod);
+    opened = srv.opened;
+    srv.on_byte = 0;
+    link_();
+    CHECK_EQ(ls_end()->why, LSE_LINK);
+    CHECK_EQ(ls_end()->link.roots, LSR_OFF);
+    CHECK_EQ(ls_end()->link.ours, 0);
+    CHECK_STR(srv.host, "lotw.arrl.org");
+    CHECK_EQ(srv.port, 443);
+    CHECK_EQ(srv.secure, TCP_STREAM_TLS);
+    CHECK_EQ(srv.sent, 0);
+    CHECK(!srv.open);
+    CHECK_EQ(srv.opened, opened + 1);
+    CHECK(strstr(ls_run_link_line(), "YES") && strstr(ls_run_link_line(), "by the module alone"));
+    mod.ca = "go_daddy_root_g2.der";
+    mod.roots.on = mod.roots.there = 1;
+    link_();
+    CHECK_EQ(ls_end()->why, LSE_LINK);
+    CHECK_EQ(ls_end()->link.ours, 1);
+    CHECK_EQ(ls_end()->link.roots, LSR_THERE);
+    CHECK(strstr(ls_run_link_line(), "by our root certificate") != 0);
+    CHECK_EQ(srv.sent, 0);
+    for (unsigned i = 0; i < sizeof no_ / sizeof no_[0]; i++) {
+        srv.goes = no_[i].goes;
+        srv.checked = 0;
+        mod.err = no_[i].err;
+        link_();
+        CHECK_EQ(ls_end()->why, LSE_NO_LINK);
+        CHECK_EQ(ls_end()->link.why, no_[i].why);
+        CHECK_EQ(ls_end()->link.err, no_[i].err);
+        CHECK_EQ(srv.sent, 0);
+        CHECK(!srv.open);
+        CHECK(!strncmp(ls_run_link_line(), "NO, ", 4) && !strstr(ls_run_link_line(), "YES"));
+        if (no_[i].err == -468)
+            CHECK(strstr(ls_run_link_line(), catalog) != 0);
+        /* SEND: the same words, and a certificate's fault is never "no net" */
+        stop0 = srv.opened;
+        CHECK_EQ(send_(), no_[i].why >= LSL_ROOT ? LSE_NOT_CHECKED : LSE_NO_NET);
+        CHECK(srv.opened > stop0);
+        CHECK_EQ(ls_end()->link.why, no_[i].why);
+        CHECK_EQ(srv.sent, 0);
+    }
+    /* the row ON and the module did not take them */
+    srv.goes = TCPS_NOT_VERIFIED;
+    mod.err = -453;
+    mod.ca = 0;
+    mod.roots.there = 0;
+    mod.roots.err = -10322;
+    link_();
+    CHECK_EQ(ls_end()->link.roots, LSR_NOT);
+    CHECK_EQ(ls_end()->link.roots_err, -10322);
+    /* open and said to be unchecked: NO as well */
+    srv.goes = TCPS_OPEN;
+    link_();
+    CHECK_EQ(ls_end()->why, LSE_NO_LINK);
+    CHECK_EQ(srv.sent, 0);
+    memset(&mod, 0, sizeof mod);
+    srv.checked = 1;
+}
+
 int main(void)
 {
     if (!card_make("-F 16", 16384)) {
@@ -940,6 +1023,7 @@ int main(void)
     cuts_by_hand("-F 16", 16384);
     cuts_by_hand("-F 32 -s 1", 40960);
     secrets();
+    check_link();
     return check_done("test_logsend_run");
 }
 #endif

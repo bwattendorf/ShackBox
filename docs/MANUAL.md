@@ -1264,6 +1264,15 @@ Password (EDIT; 8 to 63 characters, empty for an open network), IP Address,
 MAC Address and the Console's port. A change is written back to
 `WIFI.TXT`. Status: **Tested on the radio** (Wi-Fi joined, December 2026).
 
+**Root certificates** (OFF as delivered, and after a settings reset): touch
+**CHANGE** to read what it does and to switch it. ON writes six public root
+certificates (6 kB) to the Wi-Fi chip's own storage, once, so that the chip can
+check that a server is the real one. They are used for LOG SEND and for the
+Winlink gateway list, and turn no check off. The row then says how many are in
+the chip, or the number of the chip's error if it did not take them. OFF: none
+is used; those already written stay in the chip. Status: **Not tested on the
+radio yet.**
+
 This page shows your network's name, your radio's address and its MAC
 address: leave them out of screenshots you share.
 
@@ -4331,9 +4340,9 @@ When the radio fetches weather or other data over Wi-Fi, it uses a secure
 identity, because it does not hold the public "root certificates" the check
 needs. So the WEATHER page keeps the link and labels it "not checked", and
 ShackBox never sends anything secret (a Winlink key, a lookup password) over a
-link it could not check. A coming release adds those root certificates to the
-Wi-Fi module so the server is verified; it is being built now and is off until
-it has been checked on a radio. Nothing you do is wrong, and no setting of
+link it could not check. SET > WLAN Set > Root certificates can put them in the
+module, but the WEATHER page does not use them yet, and says "not checked" with
+it ON too. Nothing you do is wrong, and no setting of
 yours is the cause.
 
 ---
@@ -4443,6 +4452,16 @@ Then nothing is sent, and the page names the signed file on the card: it is in
 `\SHACKBOX\LOGS\TQ8`, for example `T261226A.TQ8`. Upload that file on the LoTW
 web site from a PC (Upload File), then touch **FILES** and **MARK AS SENT**.
 Or leave it: **SEND** tries the same file again later, with no passphrase.
+
+The page also says why, with the Wi-Fi module's error number. If the module had
+no root certificate to check the server by, and
+[Root certificates](#set--wlan-set) is OFF, there is a key **WLAN SET**: it
+leaves LOG SEND and opens that page. Switch it ON, then come back and try
+again.
+
+**CHECK LINK** tries only this: it connects to `lotw.arrl.org`, checks the
+server, closes, and says YES or why not. No log, no certificate and no request
+is sent, and no switch has to be ON. Use it before your first SEND.
 
 **SIGN TO CARD** only signs, and needs no Wi-Fi and no switch. Its files wait
 in the same place.
