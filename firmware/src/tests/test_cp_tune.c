@@ -53,11 +53,11 @@ static void drop_and_look(void)
 struct radio_state radio;
 struct radio_tx_state radio_tx;
 struct tone_cfg radio_tone;
-volatile uint32_t radio_want_hz;
-volatile int radio_want_mode = -1, radio_want_filter = -1, radio_filter_before = -1;
-volatile unsigned radio_want_seq;
+#define radio_request requested         /* radio.c's own requests; radio_request() below counts them */
+void requested(uint32_t hz, int mode);
+#include "radio_req.h"
+#undef radio_request
 volatile int radio_want_tx, radio_tx_hold;
-volatile int radio_cp_hand;
 void (*volatile radio_cp_leave)(void);
 void (*volatile settings_card)(struct settings *s);
 static int requests, can_tune = 1, can_set = 1, fm_filters = 3;
@@ -77,16 +77,10 @@ static void gap(void)
         between();
 }
 
-void radio_request(uint32_t hz, int mode)      /* as radio.c */
+void radio_request(uint32_t hz, int mode)
 {
     requests++;
-    if (radio_want_filter >= 0) {
-        radio_filter_before = radio_want_filter;
-        radio_want_filter = -1;
-    }
-    radio_want_hz = hz;
-    radio_want_mode = mode;
-    radio_want_seq++;
+    requested(hz, mode);
 }
 
 int radio_can_tune(uint32_t hz)
@@ -252,7 +246,7 @@ static void radio_turn(void)
         uint32_t hz;
         int mode;
 
-        done = radio_want_seq;
+        done = want_done = radio_want_seq;
         hz = radio_want_hz;
         mode = radio_want_mode;
         if (mode < 0) {
@@ -269,6 +263,8 @@ static void radio_turn(void)
             else if (radio_want_seq == done) {
                 radio_want_hz = radio.hz;       /* not possible: back to what it is */
                 radio_want_mode = radio.mode;
+            } else if ((int)(done - hz_seq) >= 0) {
+                radio_want_hz = radio.hz;
             }
         }
         gap();
@@ -3722,6 +3718,58 @@ static void width_between(void)
     }
 }
 
+/* CI-V or TCI name a mode while the radio finds it cannot go to a channel
+ * picked: a mode for where he is, never his VFO on the channel's frequency.
+ * A frequency named meanwhile is asked as ever */
+static int late_n, late_how;
+static void late_mode(void)
+{
+    if (!late_n || --late_n)
+        return;
+    if (late_how == 2)
+        CHECK(radio_request_hz(MHZ(147.5)));
+    if (late_how != 3)
+        CHECK(radio_request_mode(RADIO_DV, -1));
+    if (late_how)
+        CHECK(radio_request_mode(RADIO_AM, -1));
+    if (late_how == 3)
+        CHECK(radio_request_hz(MHZ(147.5)));
+}
+
+static void refused_then_mode(void)
+{
+    struct sbx_cp_channel a = made(MHZ(146.58), 0, RADIO_FM), b = made(MHZ(442.0), MHZ(442.0), RADIO_FM);
+
+    for (int from = 0; from < 2; from++)
+        for (late_how = 0; late_how < 4; late_how++) {
+            struct settings me = mine();
+            uint32_t at = from ? MHZ(146.58) : MHZ(146.52), to = late_how >= 2 ? MHZ(147.5) : at;
+
+            if (from)
+                pick_c(&a);
+            can_set = 0;
+            CHECK_EQ(cp_tune(&b, 0), 0);
+            if (late_how == 1)          /* one mode before the radio's turn, one in it */
+                CHECK(radio_request_mode(RADIO_USB, -1));
+            late_n = 1;                 /* taken, and about to be refused */
+            between = late_mode;
+            radio_turn();
+            between = 0;
+            can_set = 1;
+            for (int i = 0; i < 3; i++) {
+                radio_turn();
+                CHECK_EQ(radio.hz, to);
+            }
+            CHECK_EQ(radio.mode, late_how ? RADIO_AM : RADIO_DV);
+            CHECK(!tx_guard_cp_waiting() && !tx_guard_cp_failed());
+            CHECK_EQ(cp_tune_channel() != 0, from && late_how < 2);
+            if (from && late_how < 2)
+                CHECK(key_up() != TXG_OK);      /* the receive-only one still */
+            tune(MHZ(146.52), RADIO_FM);
+            CHECK(all_is(&me));
+        }
+}
+
 static void pick_in_key_up(void)
 {
     struct sbx_cp_channel a = fm_tone(MHZ(146.94), MHZ(146.34), 1000), rx = made(MHZ(146.58), 0, RADIO_FM);
@@ -3916,6 +3964,7 @@ int main(void)
     refused_on_simplex();
     own_width();
     width_between();
+    refused_then_mode();
     pick_in_key_up();
     two_ask();
     home_mode_refused();

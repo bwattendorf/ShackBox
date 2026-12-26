@@ -2101,6 +2101,7 @@ volatile int radio_want_mode = -1;
 volatile unsigned radio_want_seq;
 static volatile unsigned want_done;     /* the last radio_poll() took */
 static volatile unsigned named_seq;     /* the last with a mode asked by name alone (radio_request_mode), or its frequency since */
+static volatile unsigned hz_seq;        /* the one that named radio_want_hz */
 volatile int radio_want_volume = -1;
 volatile int radio_want_bt_volume = -1;
 volatile int radio_want_rf_gain = -1;
@@ -3671,6 +3672,7 @@ void radio_request(uint32_t hz, int mode)
     radio_want_mode = mode;
     __asm__ volatile("dmb" ::: "memory");
     radio_want_seq++;
+    hz_seq = radio_want_seq;
     pins_irq_restore(irq);
 }
 
@@ -3681,11 +3683,13 @@ void radio_request(uint32_t hz, int mode)
 int radio_request_mode(int mode, int f)
 {
     uint32_t irq = pins_irq_off(), hz = radio_want_hz ? radio_want_hz : radio.hz;
+    unsigned from = hz_seq;
     int ok = hz && radio_mode_ok(mode, hz);
 
     if (ok) {
         radio_request(hz, mode);
         named_seq = radio_want_seq;
+        hz_seq = from;                  /* still that one's frequency: not possible there, not asked again */
         if (f >= 0) {
             radio_want_filter = f;      /* radio_poll(): after the mode */
             radio_cp_hand = 1;          /* on a code plug channel: its own until the next pick */
@@ -3804,6 +3808,8 @@ void radio_poll(void)
             if (radio_want_seq == done) {
                 radio_want_hz = radio.hz;       /* not possible: back to what it is */
                 radio_want_mode = radio.mode;
+            } else if ((int)(done - hz_seq) >= 0) {
+                radio_want_hz = radio.hz;       /* a mode asked meanwhile, for where this one went: for where it is */
             }                           /* else one asked meanwhile: that one next */
             pins_irq_restore(irq);
         }

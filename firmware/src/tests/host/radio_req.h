@@ -8,7 +8,7 @@
 volatile uint32_t radio_want_hz;
 volatile int radio_want_mode = -1;
 volatile unsigned radio_want_seq;
-static volatile unsigned want_done, named_seq;
+static volatile unsigned want_done, named_seq, hz_seq;
 volatile int radio_want_filter = -1, radio_filter_before = -1;
 volatile int radio_cp_hand;             /* a code plug channel changed by hand (radio.h) */
 
@@ -26,17 +26,20 @@ void radio_request(uint32_t hz, int mode)
     radio_want_hz = hz;
     radio_want_mode = mode;
     radio_want_seq++;
+    hz_seq = radio_want_seq;
     pins_irq_restore(irq);
 }
 
 int radio_request_mode(int mode, int f)
 {
     uint32_t irq = pins_irq_off(), hz = radio_want_hz ? radio_want_hz : radio.hz;
+    unsigned from = hz_seq;
     int ok = hz && radio_mode_ok(mode, hz);
 
     if (ok) {
         radio_request(hz, mode);
         named_seq = radio_want_seq;
+        hz_seq = from;                  /* still that one's frequency: not possible there, not asked again */
         if (f >= 0) {
             radio_want_filter = f;      /* radio_poll(): after the mode */
             radio_cp_hand = 1;          /* on a code plug channel: its own until the next pick */
@@ -62,7 +65,7 @@ int radio_request_hz(uint32_t hz)
 }
 
 /* radio_poll()'s turn: the last request taken, the radio there */
-static void req_turn(void)
+__attribute__((unused)) static void req_turn(void)
 {
     if (want_done == radio_want_seq)
         return;

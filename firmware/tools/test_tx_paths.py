@@ -1972,14 +1972,16 @@ def main():
        is not None and len(re.findall(r"\bcp_poll\(\);", rp)) == 2 and re.search(r"cp_poll\(\);\s*\}$", rp) is not None,
        "radio_poll(): a request, tx_guard told, then off the channel at once: %s" % at)
     ok(re.search(r"radio_set\(hz, mode\) < 0\)\s*\{\s*uint32_t irq = pins_irq_off\(\);\s*if\s*\(radio_want_seq == done\)\s*\{\s*"
-                 r"radio_want_hz = radio\.hz;\s*radio_want_mode = radio\.mode;\s*\}\s*pins_irq_restore\(irq\);\s*\}\s*tx_guard_cp_tuned\(done, radio\.mode\);", rp)
-       is not None and len(re.findall(r"\bradio_want_(?:hz|mode) = ", rp)) == 2,
-       "radio_poll(): a refused request never written over a newer one")
+                 r"radio_want_hz = radio\.hz;\s*radio_want_mode = radio\.mode;\s*\}\s*else if\s*\(\(int\)\(done - hz_seq\) >= 0\)\s*\{\s*radio_want_hz = radio\.hz;\s*\}\s*"
+                 r"pins_irq_restore\(irq\);\s*\}\s*tx_guard_cp_tuned\(done, radio\.mode\);", rp)
+       is not None and len(re.findall(r"\bradio_want_(?:hz|mode) = ", rp)) == 3
+       and re.findall(r"\bhz_seq = [^;]*;", rc) == ["hz_seq = radio_want_seq;", "hz_seq = from;"],
+       "radio_poll(): a refused request never written over a newer one, whose frequency is not the refused one's")
     ok(re.search(r"else if\s*\(\(tx_guard_cp_on\(&c\) && hz == c\.hz && mode != c\.mode\) \|\| tx_guard_cp_named\(hz, mode, done\)\)\s*"
                  r"\{\s*radio_cp_hand = 1;\s*\}", rp) is not None and len(re.findall(r"tx_guard_cp_named\(", radio)) == 1,
        "radio_poll(): by hand is a mode asked by name on the channel, or on the one a pick is taking the radio to")
-    ok(re.search(r"^\{?\s*uint32_t irq = pins_irq_off\(\), hz = radio_want_hz \? radio_want_hz : radio\.hz;\s*int ok = hz && radio_mode_ok\(mode, hz\);\s*"
-                 r"if\s*\(ok\)\s*\{\s*radio_request\(hz, mode\);\s*named_seq = radio_want_seq;\s*if\s*\(f >= 0\)\s*\{\s*radio_want_filter = f;\s*"
+    ok(re.search(r"^\{?\s*uint32_t irq = pins_irq_off\(\), hz = radio_want_hz \? radio_want_hz : radio\.hz;\s*unsigned from = hz_seq;\s*int ok = hz && radio_mode_ok\(mode, hz\);\s*"
+                 r"if\s*\(ok\)\s*\{\s*radio_request\(hz, mode\);\s*named_seq = radio_want_seq;\s*hz_seq = from;\s*if\s*\(f >= 0\)\s*\{\s*radio_want_filter = f;\s*"
                  r"radio_cp_hand = 1;\s*\}\s*\}\s*pins_irq_restore\(irq\);\s*return ok;\s*\}?$",
                  body(rc, "radio_request_mode").strip()) is not None, "radio_request_mode(): the frequency read, the mode and its filter asked in one step")
     ok(re.search(r"^\{?\s*uint32_t irq = pins_irq_off\(\);\s*int named = radio_want_seq != want_done && named_seq == radio_want_seq;\s*"
@@ -1988,7 +1990,7 @@ def main():
                  r"pins_irq_restore\(irq\);\s*return ok;\s*\}?$", body(rc, "radio_request_hz").strip()) is not None
        and re.findall(r"\bnamed_seq = [^;]*;", rc) == ["named_seq = radio_want_seq;"] * 2,
        "radio_request_hz(): only a mode asked by name and not taken yet goes with a frequency")
-    # tests/host/radio_req.h, what test_civ and test_tci_server run, is these word for word
+    # tests/host/radio_req.h, what test_civ, test_tci_server and test_cp_tune run, is these word for word
     req_h = strip_comments((root / "tests/host/radio_req.h").read_text(encoding="utf-8"))
     for f in ("radio_request", "radio_request_mode", "radio_request_hz"):
         a, b = ("".join(body(t, f).replace('__asm__ volatile("dmb" ::: "memory");', "").split()) for t in (rc, req_h))
@@ -1998,7 +2000,7 @@ def main():
     rw = body(rc, "rx800_watch")
     ok(re.search(r"irq = pins_irq_off\(\);\s*if\s*\(radio_want_seq == done\)\s*\{\s*radio_want_hz = radio\.hz;\s*radio_want_mode = radio\.mode;\s*\}\s*"
                  r"pins_irq_restore\(irq\);", rw) is not None and len(re.findall(r"\bradio_want_(?:hz|mode) = ", rw)) == 2
-       and "rx800_watch(done);" in rc and len(re.findall(r"^ +radio_want_(?:hz|mode) = ", rc, flags=re.M)) == 6,
+       and "rx800_watch(done);" in rc and len(re.findall(r"^ +radio_want_(?:hz|mode) = ", rc, flags=re.M)) == 7,
        "radio.c rx800_watch(): the same, and nothing else writes a request")
     pl = body(radio, "cp_poll")
     ok(re.search(r"if\s*\(\(tx_guard_cp_away\(\) \|\| tx_guard_cp_failed\(\)\) && radio_cp_leave\)\s*\{\s*radio_cp_leave\(\);\s*"
@@ -2007,7 +2009,7 @@ def main():
        "radio.c cp_poll(): the settings back first, then the VFO; a change by hand as a PTT would send it")
     # a width: with a request, it waits for that; asked before one, it can be told apart (dropped off a channel)
     ok(re.search(r"^\{?\s*uint32_t irq = pins_irq_off\(\);\s*if\s*\(radio_want_filter >= 0\)\s*\{\s*radio_filter_before = radio_want_filter;\s*"
-                 r"radio_want_filter = -1;\s*\}\s*radio_want_hz = hz;\s*radio_want_mode = mode;[^;]*;\s*radio_want_seq\+\+;\s*pins_irq_restore\(irq\);\s*\}?$",
+                 r"radio_want_filter = -1;\s*\}\s*radio_want_hz = hz;\s*radio_want_mode = mode;[^;]*;\s*radio_want_seq\+\+;\s*hz_seq = radio_want_seq;\s*pins_irq_restore\(irq\);\s*\}?$",
                  body(rc, "radio_request").strip()) is not None
        and re.search(r"if\s*\(radio_want_seq == done && \(\(v = radio_want_filter\) >= 0 \|\| \(v = radio_filter_before\) >= 0\)\)\s*\{\s*"
                      r"radio_want_filter = radio_filter_before = -1;\s*radio_filter\(v\);", rp) is not None,
