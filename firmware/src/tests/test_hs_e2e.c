@@ -30,6 +30,8 @@
 #include "c2enc.h"
 #include "imbe.h"
 #include "../app/hs_refl.h"
+#include "../app/hbp.h"
+#include "dmr_l2.h"
 #include "../app/hotspot.c"
 #include "../app/nt_enc.h"
 #ifndef HS_OLD
@@ -153,8 +155,9 @@ int call_rx_post(int type, const uint8_t *p, int n)
         shown_flags = p[1];
     return 1;
 }
-static int spk_frames, spk_codec;
-static void speaker(int codec, const uint8_t *b, int n) { spk_codec = codec; (void)b; (void)n; spk_frames++; }
+#define ENC_MARK 0xEE                    /* the first byte of an encrypted DMR call's frames here */
+static int spk_frames, spk_codec, enc_frames;
+static void speaker(int codec, const uint8_t *b, int n) { spk_codec = codec; (void)n; spk_frames++; enc_frames += b[0] == ENC_MARK; }
 void (*call_rx_frame)(int codec, const uint8_t *b, int n) = speaker;
 void utc_clock_local(char *out, int size) { format(out, size, "%s", ""); }
 void utc_clock_utc(char *out, int size) { format(out, size, "%s", ""); }
@@ -196,6 +199,8 @@ static struct {
     int since, found_ms;                /* ms since it keyed; when it was heard, -1 not */
     uint32_t dst;
     int group, frame_at, lost;          /* @lost 1: its end is never heard */
+    int crypt;                          /* encrypted, as its receiver says from this ms of the call on; 0 clear */
+    int quiet_from, quiet_to;           /* no frame of it is given in these ms of it (not said to be clear) */
     uint32_t syncs;
 } H = { .found_ms = -1 };
 static uint8_t frames[HSC_C2 + 1][24][18];
@@ -216,7 +221,7 @@ static void ht_key(int hsm, int ms, uint32_t dst, int group)
     H.left = ms;
     H.dst = dst;
     H.group = group;
-    H.in = H.heard = H.since = H.lost = 0;
+    H.in = H.heard = H.since = H.lost = H.crypt = H.quiet_from = H.quiet_to = 0;
     H.found_ms = -1;
 }
 
@@ -248,12 +253,17 @@ static void ht_step(int ms)
         H.found_ms = H.since;
         H.frame_at = 0;
         tap(HSE_BEGIN, call_of(H.hsm), 0, 0, 0, 0);
-        tap(HSE_IDS, H.group ? CALL_GROUP : 0, OUR_ID, H.dst, 0, 0);
+        tap(HSE_IDS, (H.group ? CALL_GROUP : 0) | (H.crypt == 1 ? CALL_CRYPT : 0), OUR_ID, H.dst, 0, 0);
         tap(HSE_TEXT, CALL_T_SRC, 0, 0, (const uint8_t *)"N0CALL", 6);
+    }
+    if (H.heard && H.crypt > 1 && H.since - H.found_ms >= H.crypt) {
+        H.crypt = 1;                    /* (its frames go on here: modes/dmr.c gives none after this) */
+        tap(HSE_IDS, (H.group ? CALL_GROUP : 0) | CALL_CRYPT, OUR_ID, H.dst, 0, 0);
     }
     if (H.heard && (H.frame_at += ms) >= 20) {
         H.frame_at -= 20;
-        if (codec > 0 && codec <= HSC_C2 && frames_n[codec])
+        if (codec > 0 && codec <= HSC_C2 && frames_n[codec] &&
+            !(H.since - H.found_ms >= H.quiet_from && H.since - H.found_ms < H.quiet_to))
             tap(HSE_FRAME, codec, 0, 0, frames[codec][H.since / 20 % frames_n[codec]], codec == HSC_C2 ? 8 : codec == HSC_IMBE ? 18 : 9);
     }
     if (H.left <= 0 && H.heard) {
@@ -298,7 +308,10 @@ static void radio_step(int ms)
     if ((voc += ms) >= 20) {            /* the voc task: the feed's next frame while we send */
         voc -= 20;
         if (radio_tx.on && R.src == TXG_SRC_HOTSPOT && dv_feed_hotspot)
-            R.taken += dv_feed_hotspot->take(hs_codec_of(hs_tune_hsm(radio.mode)), f) > 0;
+            if (dv_feed_hotspot->take(hs_codec_of(hs_tune_hsm(radio.mode)), f) > 0) {
+                R.taken++;
+                enc_frames += f[0] == ENC_MARK;
+            }
     }
     if (voc_tick_hook)
         voc_tick_hook();
@@ -1515,6 +1528,247 @@ static void p25_encrypted(void)
     printf("P25 encrypted: not a frame to the speaker or to RF, however it is joined\n");
 }
 
+/* ---- encrypted DMR: the bursts of a call made here, for what net_call's
+ * framer never says ---- */
+struct dmr_said {
+    int from, n;                        /* its voice bursts, from this place on */
+    int options, since;                 /* its LC's service options (0x40 encrypted) from this burst on, clear before */
+    int header, pi, end;                /* sent: its LC header, a PI header after it, its terminator */
+    int lc_bad;                         /* its embedded LCs can not be read */
+};
+
+static void dmr_pkt(const uint8_t *burst, int ft, int dt, uint32_t id, uint32_t src)
+{
+    uint8_t p[HBP_DMRD_LEN];
+    struct hbp_dmrd d;
+
+    memset(&d, 0, sizeof d);
+    d.src = src;
+    d.dst = 91;
+    d.rptr = FAR_ID;
+    d.slot = 2;
+    d.frame_type = (uint8_t)ft;
+    d.dtype = (uint8_t)dt;
+    d.stream = id;
+    d.burst = burst;
+    to_cmd(0, p, hbp_dmrd(p, &d));
+}
+
+static void dmr_add(const struct dmr_said *w, uint32_t id, uint32_t src)
+{
+    static const uint8_t lcss[6] = { 0, DMR_LCSS_FIRST, DMR_LCSS_CONT, DMR_LCSS_CONT, DMR_LCSS_LAST, DMR_LCSS_SINGLE };
+    uint8_t l[9], full[12], b[DMR_BURST_BYTES], frag[4][4], none[4] = { 0 }, f[3][9];
+
+    dmr_lc_make(l, DMR_FLCO_GROUP, (uint8_t)(w->since ? 0 : w->options), 91, src);
+    if (w->header) {
+        dmr_full_lc_make(l, DMR_MASK_VOICE_LC_HEADER, full);
+        dmr_burst_data(b, full, 1, DMR_DT_VOICE_LC_HEADER, DMR_SYNC_BS_DATA);
+        dmr_pkt(b, HBP_FT_DATA_SYNC, DMR_DT_VOICE_LC_HEADER, id, src);
+    }
+    if (w->pi) {
+        memset(full, 0x21, sizeof full);
+        dmr_burst_data(b, full, 1, DMR_DT_PI_HEADER, DMR_SYNC_BS_DATA);
+        dmr_pkt(b, HBP_FT_DATA_SYNC, DMR_DT_PI_HEADER, id, src);
+    }
+    for (int i = w->from; i < w->from + w->n; i++) {
+        int v = i % 6, enc = (w->options & 0x40 || w->pi) && i >= w->since;
+
+        dmr_lc_make(l, DMR_FLCO_GROUP, (uint8_t)(i / 6 * 6 >= w->since ? w->options : 0), 91, src);
+        dmr_emb_lc_make(l, frag);
+        if (w->lc_bad)
+            for (int k = 0; k < 4; k++)
+                frag[k][0] ^= 0xFF, frag[k][2] ^= 0x3C;
+        for (int k = 0; k < 3; k++) {
+            memcpy(f[k], frames[HSC_AMBE2][(i * 3 + k) % frames_n[HSC_AMBE2]], 9);
+            f[k][0] = enc ? ENC_MARK : f[k][0] == ENC_MARK ? 0 : f[k][0];
+        }
+        if (!v)
+            dmr_burst_voice_sync(b, (const uint8_t(*)[9])f, DMR_SYNC_BS_VOICE);
+        else
+            dmr_burst_voice_emb(b, (const uint8_t(*)[9])f, 1, 0, lcss[v], v < 5 ? frag[v - 1] : none);
+        dmr_pkt(b, v ? HBP_FT_VOICE : HBP_FT_VOICE_SYNC, v, id, src);
+    }
+    if (w->end) {
+        dmr_lc_make(l, DMR_FLCO_GROUP, (uint8_t)w->options, 91, src);
+        dmr_full_lc_make(l, DMR_MASK_TERMINATOR_LC, full);
+        dmr_burst_data(b, full, 1, DMR_DT_TERMINATOR_LC, DMR_SYNC_BS_DATA);
+        dmr_pkt(b, HBP_FT_DATA_SYNC, DMR_DT_TERMINATOR_LC, id, src);
+    }
+}
+
+/* an encrypted DMR call, however it is joined and whatever is lost of it:
+ * from the network not a frame to the speaker, no key-up, no frame on the
+ * air, as DMR or converted; from the handheld nothing to a network */
+static void dmr_encrypted(void)
+{
+    static const struct { const char *what; struct dmr_said w; } t[] = {
+        { "a whole call", { 0, 24, 0x40, 0, 1, 0, 1, 0 } },
+        { "a PI header alone", { 0, 24, 0, 0, 1, 1, 1, 0 } },
+        { "joined at 3", { 3, 24, 0x40, 0, 0, 0, 1, 0 } },
+        { "joined at 0, over at 4", { 0, 4, 0x40, 0, 0, 0, 0, 0 } },
+        { "nothing says it", { 0, 24, 0x40, 0, 0, 0, 0, 1 } },
+        { "clear, then encrypted", { 0, 36, 0x40, 6, 1, 0, 1, 0 } },
+        { "clear", { 0, 12, 0, 0, 1, 0, 1, 0 } },
+        { "clear, joined at 2", { 2, 16, 0, 0, 0, 0, 1, 0 } },
+    };
+    struct hotspot_nets nets;
+    uint32_t id = 0x9000;
+    char out[64];
+    long in;
+
+    setup(HSN_DMR);
+    S.hsx_xcode = HSX_XCODE_ON;
+    hotspot_link(1);
+    CHECK(wait_linked(1, 6000));
+    radio.hz = SPOT_HZ;
+    for (int m = 0; m < 3; m++) {       /* RF off; on, as DMR; on, converted to D-STAR */
+        S.hsx_rf_tx = m > 0;
+        S.hsx_tx_mode = m == 2 ? HSM_DSTAR : HSM_DMR;
+        radio.mode = m == 2 ? RADIO_DV : RADIO_DMR;
+        R.tx_on = m > 0;
+        hotspot_tx_unlock(m > 0, 1);
+        run(200);
+        for (unsigned i = 0; i < sizeof t / sizeof t[0] + 6; i++) {
+            int mixed = (int)i - (int)(sizeof t / sizeof t[0]);
+            int k0 = R.keyups, clear, turns;
+
+            if (mixed >= 0 && m != 1)
+                continue;
+            spk_frames = R.taken = enc_frames = 0;
+            shown_flags = -1;
+            cmd_n = format(cmd, sizeof cmd, "PLAY dmr ");
+            if (mixed < 0) {
+                dmr_add(&t[i].w, ++id, FAR_ID);
+            } else {                    /* a clear one over at each place, its end lost; at once an encrypted one, its header lost */
+                struct dmr_said a = { 0, 7 + mixed, 0, 0, 1, 0, 0, 0 }, b = { 0, 24, 0x40, 0, 0, 0, 1, 0 };
+
+                dmr_add(&a, ++id, FAR_ID);
+                dmr_add(&b, ++id, FAR_ID + 1);
+            }
+            CHECK(lab_cmd(0, cmd, out, sizeof out));
+            run(2600);
+            clear = mixed < 0 && !(t[i].w.options & 0x40) && !t[i].w.pi;
+            turns = mixed >= 0 || t[i].w.since > 0;
+            if ((!turns && enc_frames) || (!clear && !turns && R.keyups != k0))
+                printf("ENCRYPTED DMR, %s, TX %d: speaker %d, key-ups %d, to RF %d\n", mixed < 0 ? t[i].what : "after a clear one",
+                       m, spk_frames, R.keyups - k0, R.taken);
+            CHECK_EQ(R.keyups - k0, m > 0 && (clear || turns));
+            if (!clear && !turns)
+                CHECK_EQ(spk_frames + R.taken, 0);
+            if (mixed >= 0) {           /* the clear one's alone */
+                CHECK_EQ(enc_frames, 0);
+                CHECK_EQ(R.taken, 3 * (7 + mixed));
+            } else if (turns) {         /* the superframe that says it had begun: none after it said so */
+                CHECK(spk_frames + R.taken > 5 && spk_frames + R.taken <= 30);
+            } else if (clear) {
+                int all = t[i].w.header ? 36 : 3 * (16 + 2 - 10 + 5);
+
+                CHECK_EQ(enc_frames, 0);
+                CHECK(m == 2 ? R.taken >= all - 4 && R.taken <= all + 4 : spk_frames + R.taken == all);
+            }
+            if (mixed < 0 && i != 3)    /* (3 is over before anything is known: not shown) */
+                CHECK_EQ(shown_flags, CALL_GROUP | (clear || t[i].w.lc_bad ? 0 : CALL_CRYPT));
+            CHECK_EQ(radio_tx.on, 0);
+            quiet();
+        }
+    }
+    S.hsx_rf_tx = 0;
+    R.tx_on = 0;
+    R.keyups = 0;                       /* (to_the_air counts its own) */
+    hotspot_tx_unlock(0, 1);
+    /* the handheld's: to DMR, and to YSF (the same codec, another frame) */
+    for (int m = 0; m < 2; m++) {
+        const char *net = m ? "ysf" : "dmr";
+
+        setup(m ? HSN_YSF : HSN_DMR);
+        hotspot_link(1);
+        CHECK(wait_linked(1, 6000));
+        radio.hz = SPOT_HZ;
+        radio.mode = RADIO_DMR;
+        run(1200);
+        for (int k = 0; k < 4; k++) {   /* group, private, found out during it, clear */
+            in = stat_of(0, net, "in");
+            ht_key(HSM_DMR, 1200, k == 1 ? 3100002 : 91, k != 1);
+            H.crypt = k < 2 ? 1 : k == 2 ? 400 : 0;
+            run(700);
+            hotspot_nets_get(&nets);
+            if (k < 3) {
+                CHECK_EQ(nets.heard_mode, HSM_DMR);
+                CHECK_EQ(nets.why, HSW_PRIV);
+                CHECK_EQ(nets.how, HSR_NONE);
+                CHECK_EQ(nets.to_link, -1);
+            } else {
+                CHECK_EQ(nets.why, HSW_OK);
+            }
+            if (k == 2) {
+                long at = stat_of(0, net, "in");
+
+                CHECK(at > in + 3);
+                run(500);
+                CHECK_EQ(stat_of(0, net, "in"), at);
+            }
+            run(900);
+            if (k < 2)
+                CHECK_EQ(stat_of(0, net, "in"), in);
+            if (k == 3)
+                CHECK(stat_of(0, net, "in") > in + 8);
+            quiet();
+        }
+    }
+    printf("DMR encrypted: nothing to the speaker, to RF or to a network, however it is joined\n");
+}
+
+/* a handheld's clear DMR call whose frames come late, or stop for a while,
+ * because it has not said (again) that it is clear: relayed, as it is and
+ * converted, from its first frame on, and again after the break as another
+ * call; one that never says it holds no transcoder and not the channel */
+static void dmr_waits(void)
+{
+    static const struct { int from, to; } q[] = { { 0, 0 }, { 0, 1200 }, { 0, 1600 }, { 0, 5000 }, { 800, 2000 }, { 800, 3200 }, { 0, 99999 } };
+    static const struct { int net; const char *word; int ms; } net[] = { { HSN_YSF, "ysf", 100 }, { HSN_DEXTRA, "dextra", 20 } };
+
+    for (int m = 0; m < 2; m++) {
+        setup(net[m].net);
+        S.hsx_xcode = HSX_XCODE_ON;
+        hotspot_link(1);
+        CHECK(wait_linked(1, 6000));
+        radio.hz = SPOT_HZ;
+        radio.mode = RADIO_DMR;
+        run(1200);
+        for (unsigned i = 0; i < sizeof q / sizeof q[0]; i++) {
+            long in = stat_of(0, net[m].word, "in"), got, want;
+            uint32_t sent = lent->relay.sent, lends = lent->xtap.slot.calls;
+            int never = q[i].to > 90000, len = never ? 6000 : 1600 + (q[i].to - q[i].from) + 120;
+            int turns = never ? 0 : q[i].from && q[i].to - q[i].from >= HS_FLOOR_LOST_MS ? 2 : 1;
+
+            ht_key(HSM_DMR, len, 91, 1);
+            H.quiet_from = q[i].from;
+            H.quiet_to = q[i].to;
+            if (q[i].from && turns == 2) {
+                run(120 + q[i].to - 300);
+                CHECK_EQ(lent->xtap.slot.lent, 0);      /* in the break: nothing lent, the channel free */
+                CHECK_EQ(lent->relay.state, HSRL_HEARD);
+                run(len - (120 + q[i].to - 300));
+            } else {
+                run(len);
+            }
+            run(900);
+            got = stat_of(0, net[m].word, "in") - in;
+            want = never ? 0 : 1600 / net[m].ms;
+            if (never ? got != 0 : got < want - 2 || got > want + 3 * turns + 2)
+                printf("DMR to %s, no frame from %d to %d ms: %ld packets, about %ld wanted\n", net[m].word, q[i].from, q[i].to, got, want);
+            CHECK(never ? got == 0 : got >= want - 2 && got <= want + 3 * turns + 2);
+            CHECK_EQ(lent->relay.sent - sent, (uint32_t)turns);
+            CHECK_EQ(lent->xtap.slot.calls - lends, m ? (uint32_t)turns : 0);
+            CHECK_EQ(lent->xtap.slot.lent, 0);
+            CHECK_EQ(lent->relay.state, HSRL_IDLE);
+            CHECK_EQ(radio_tx.on, 0);
+            quiet();
+        }
+    }
+    printf("a DMR call that says late that it is clear: relayed and converted from then on\n");
+}
+
 /* @n packets of an NXDN call from 4321: who is talking, nothing more */
 static int nxdn_call(int n)
 {
@@ -1783,6 +2037,8 @@ static const struct { const char *name; void (*run)(void); } parts[] = {
     PART(claimed_down),
     PART(p25_too),
     PART(p25_encrypted),
+    PART(dmr_encrypted),
+    PART(dmr_waits),
     PART(dstar_too),
     PART(no_socket),
     PART(off_restores),

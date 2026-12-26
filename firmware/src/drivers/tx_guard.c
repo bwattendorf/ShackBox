@@ -1587,12 +1587,13 @@ uint32_t tx_guard_keyups(void)
 void tx_guard_keyed(int on)
 {
     if (on) {
-        keyups_n++;
         au.keyed_src = au.granted;
         st.folded = 0;
         st.hi_fold = st.hi_trip = 0;
         st.fast_hi = st.fast_full = 0;
         st.keyed_ms = 0;
+        __asm__ volatile("" ::: "memory");      /* its source before the count */
+        keyups_n++;
     }
     st.keyed = on != 0;
     st.beats++;

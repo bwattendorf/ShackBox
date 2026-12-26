@@ -131,27 +131,174 @@ int hs_dmr_tx_end(struct hs_dmr_tx *t, uint8_t voice[HS_DMR_BURST], int *vseq, u
     return made;
 }
 
+/* the LC of a voice LC header or a terminator; 0 not one, or not readable */
+static int dmr_lc_in(const uint8_t *burst, int dtype, uint8_t lc[12])
+{
+    return (dtype == DMR_DT_VOICE_LC_HEADER || dtype == DMR_DT_TERMINATOR_LC) && dmr_bptc196(burst, lc) &&
+           dmr_full_lc_check(lc, dtype == DMR_DT_VOICE_LC_HEADER ? DMR_MASK_VOICE_LC_HEADER : DMR_MASK_TERMINATOR_LC);
+}
+
 enum hs_dmr_kind hs_dmr_rx(const uint8_t burst[HS_DMR_BURST], int frame_type, int dtype, uint8_t frames[3][9],
                            uint32_t *src, uint32_t *dst, int *group)
 {
+    uint8_t lc[12];
+    dmr_lc_t f;
+
     if (frame_type == 0 || frame_type == 1) {   /* voice, voice sync (hbp.h HBP_FT_*) */
         dmr_voice_frames(burst, frames);
         return HSD_VOICE;
     }
-    if (frame_type == 2 && (dtype == DMR_DT_VOICE_LC_HEADER || dtype == DMR_DT_TERMINATOR_LC)) {
-        uint8_t lc[12];
-        dmr_lc_t f;
+    if (frame_type != 2 || !dmr_lc_in(burst, dtype, lc))
+        return HSD_OTHER;
+    dmr_lc_parse(lc, &f);
+    *src = f.src;
+    *dst = f.dst;
+    *group = f.flco == DMR_FLCO_GROUP;
+    return dtype == DMR_DT_VOICE_LC_HEADER ? HSD_HEADER : HSD_TERM;
+}
 
-        if (!dmr_bptc196(burst, lc) ||
-            !dmr_full_lc_check(lc, dtype == DMR_DT_VOICE_LC_HEADER ? DMR_MASK_VOICE_LC_HEADER : DMR_MASK_TERMINATOR_LC))
-            return HSD_OTHER;
-        dmr_lc_parse(lc, &f);
-        *src = f.src;
-        *dst = f.dst;
-        *group = f.flco == DMR_FLCO_GROUP;
-        return dtype == DMR_DT_VOICE_LC_HEADER ? HSD_HEADER : HSD_TERM;
+void hs_dg_reset(struct hs_dgate *g)
+{
+    memset(g, 0, sizeof *g);
+    g->crypt = -1;
+    g->next = -1;
+    dmr_emb_lc_reset(&g->emb);
+    dmr_emb_cmp_reset(&g->cmp);
+}
+
+/* the voice from here on may be another call's: clear has to be said again,
+ * and what is held is nobody's */
+static void dg_doubt(struct hs_dgate *g)
+{
+    if (g->crypt == 0)
+        g->crypt = -1;
+    g->n = g->sus = g->sus_priv = 0;
+    g->next = -1;
+    dmr_emb_lc_reset(&g->emb);
+    dmr_emb_cmp_reset(&g->cmp);
+}
+
+/* the LC @lc says @says (dmr_lc_privacy) */
+static void dg_says(struct hs_dgate *g, int says, const uint8_t *lc)
+{
+    if (says > 0 || (says == 0 && g->crypt < 0))
+        g->crypt = (int8_t)says;
+    if (says == 0 && lc != g->lc)
+        memcpy(g->lc, lc, sizeof g->lc);
+    if (says >= 0)
+        g->sus = 0;
+}
+
+/* fragment @k of the embedded LC of a call that said it is clear, its LC not
+ * read whole with it. A call by other IDs has a gate of its own (hs_dg_in),
+ * so the one to look for is the same talker's, encrypted: the LC known with
+ * the other privacy bit. Anything else says nothing: a talker alias, or a
+ * server that fills it with something of its own */
+static void dg_watch(struct hs_dgate *g, int k, const uint8_t *frag)
+{
+    int priv;
+
+    dmr_emb_cmp_add(&g->cmp, g->lc, k, frag);
+    priv = dmr_emb_cmp_priv(&g->cmp);
+    if (g->crypt == 0 && priv) {
+        g->crypt = -1;                  /* held from this burst on, until its LC says it */
+        g->sus = 1;
+        g->sus_priv = 0;
+        g->n = 0;
+    } else if (g->sus == 1 && !priv && g->cmp.sn >= 2) {
+        g->crypt = 0;                   /* some errors only, or the gap was a stall */
+        g->sus = 0;
     }
-    return HSD_OTHER;
+    g->sus_priv |= g->sus && priv;
+    if (g->sus && k == 3) {
+        g->sus = 2;                     /* from here on: its LC */
+        if (dmr_emb_cmp_same(&g->cmp))
+            dg_says(g, 0, g->lc);
+    }
+}
+
+static void dg_voice(struct hs_dgate *g, const uint8_t *burst, int place)
+{
+    uint8_t cc, pi, lcss, frag[4], lc[9];
+    int says = -1;
+
+    if (g->next >= 0 && place != g->next) {
+        /* not the place due (six lost, a superframe, do not show): with no
+         * stream number the voice may be another call's */
+        if (!g->stream)
+            dg_doubt(g);
+        dmr_emb_lc_reset(&g->emb);
+    }
+    g->next = (int8_t)((place + 1) % 6);
+    dmr_embedded(burst, frag);
+    if (place && dmr_emb(burst, &cc, &pi, &lcss)) {
+        if (dmr_emb_lc_add(&g->emb, lcss, frag, lc))
+            dg_says(g, says = dmr_lc_privacy(lc), lc);
+    } else {
+        dmr_emb_lc_reset(&g->emb);      /* a new superframe, or a fragment lost */
+    }
+    if (says >= 0)
+        dmr_emb_cmp_reset(&g->cmp);     /* it has said it */
+    else if (place >= 1 && place <= 4 && (g->crypt == 0 || g->sus))
+        dg_watch(g, place - 1, frag);
+    if (g->bursts < 255)
+        g->bursts++;
+    if (g->n > HS_DG_HOLD - 3) {        /* full: the oldest go */
+        memmove(g->f[0], g->f[3], sizeof g->f[0] * (HS_DG_HOLD - 3));
+        g->n = HS_DG_HOLD - 3;
+    }
+    dmr_voice_frames(burst, &g->f[g->n]);
+    g->n += 3;
+}
+
+enum hs_dmr_kind hs_dg_in(struct hs_dgate *g, const uint8_t burst[HS_DMR_BURST], int frame_type, int dtype,
+                          uint32_t stream, uint32_t src, uint32_t dst, int priv, uint32_t now)
+{
+    int voice = frame_type == 0 || frame_type == 1, says = -1;
+    enum hs_dmr_kind k = HSD_VOICE;
+    uint8_t lc[12];
+
+    if (!voice) {
+        if (frame_type != 2)
+            return HSD_OTHER;
+        if (dtype == DMR_DT_PI_HEADER) {        /* that it is one says it: its content is not read */
+            k = HSD_PI;
+            says = 1;
+        } else {
+            if (!dmr_lc_in(burst, dtype, lc))
+                return HSD_OTHER;
+            k = dtype == DMR_DT_VOICE_LC_HEADER ? HSD_HEADER : HSD_TERM;
+            says = dmr_lc_privacy(lc);
+        }
+    }
+    if (!g->on || g->stream != stream || g->src != src || g->dst != dst || g->priv != !!priv) {
+        hs_dg_reset(g);
+        g->on = 1;
+        g->stream = stream;
+        g->src = src;
+        g->dst = dst;
+        g->priv = !!priv;
+    } else if ((!stream && now - g->last_ms >= HS_DG_GAP_MS) || (k == HSD_HEADER && g->bursts)) {
+        dg_doubt(g);
+    } else if (now - g->last_ms >= HS_DG_GAP_MS && g->crypt == 0) {
+        /* a numbered stream stalled: the same call, still clear. Only what
+         * comes now waits, for three bursts at most, until a fragment has
+         * shown that it is (dg_watch) */
+        dg_doubt(g);
+        g->sus = 1;
+    }
+    g->last_ms = now;
+    if (voice)
+        dg_voice(g, burst, frame_type == 1 ? 0 : dtype % 6);
+    else if (k == HSD_TERM && g->sus && !g->sus_priv && !memcmp(lc, g->lc, sizeof g->lc))
+        g->crypt = 0;                   /* the known clear call's own end: what waits is its */
+    else if (k != HSD_TERM || says > 0)
+        dg_says(g, says, lc);           /* (a PI header: says 1, no LC looked at) */
+    if (k == HSD_HEADER)
+        g->bursts = 0;
+    if (g->crypt > 0)
+        g->n = 0;
+    return k;
 }
 
 /* ------------------------------------------------------------ YSF */

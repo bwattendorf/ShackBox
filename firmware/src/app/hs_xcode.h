@@ -156,7 +156,8 @@ void hs_xslot_stop(struct hs_xslot *s, const struct hs_xc_env *env);
  * The voc task's copy of an RF call (dv_call.h DV_TAP_*, hs_relay.h
  * HSE_*), its frames transcoded on the way into the relay's ring when the
  * hotspot asks for it (@want: hs_xtap_want()). A call whose codec is the
- * network's goes through untouched. When the transcoder can not be lent,
+ * network's goes through untouched. The transcoder is lent with the call's
+ * first frame, not its begin. When the transcoder can not be lent,
  * or is too slow, or the call turns out encrypted (HSE_IDS with
  * CALL_CRYPT), an HSE_XFAIL event (a: hs_core.h HSW_XC_MEM, HSW_XC_SLOW or
  * HSW_CRYPT) tells the relay, which refuses or ends the call. A call the
@@ -198,8 +199,8 @@ void hs_xtap_init(struct hs_xtap *t);
  * to the ring through @put */
 void hs_xtap_event(struct hs_xtap *t, const struct hs_xc_env *env, uint32_t want, uint32_t now_ms, int type, int a,
                    uint32_t src, uint32_t dst, const uint8_t *d, int n, hs_xtap_put_fn put, void *arg);
-/* every few ms (the voc task): a call with no event for HS_FLOOR_LOST_MS
- * gives its transcoder back */
+/* every few ms (the voc task): a call with no frame for HS_FLOOR_LOST_MS
+ * gives its transcoder back; its next frame, if one comes, gets another */
 void hs_xtap_tick(struct hs_xtap *t, const struct hs_xc_env *env, uint32_t now_ms);
 
 /* ------------------------------------------------------------ network -> RF (hs_air.h)

@@ -451,6 +451,16 @@ bool dmr_emb_lc_add(dmr_emb_lc *e, uint8_t lcss, const uint8_t frag[4], uint8_t 
     return (sum % 31) == cs;
 }
 
+int dmr_lc_privacy(const uint8_t lc[9])
+{
+    int flco = lc[0] & 0x3F;
+
+    if ((lc[0] & DMR_LC_PROTECT) || (flco != DMR_FLCO_GROUP && flco != DMR_FLCO_UNIT)) {
+        return -1;
+    }
+    return (lc[2] & DMR_OPT_PRIVACY) ? 1 : 0;
+}
+
 void dmr_lc_parse(const uint8_t lc[9], dmr_lc_t *out)
 {
     out->flco = lc[0] & 0x3F;
@@ -635,4 +645,64 @@ void dmr_emb_lc_make(const uint8_t lc[9], uint8_t frags[4][4])
     for (int t = 0; t < 128; t++) { // transmitted bit t: row t % 8, column t / 8
         set_bit(frags[t / 32], t % 32, m[t % 8][t / 8]);
     }
+}
+
+bool dmr_emb_lc_like(const dmr_emb_lc *e, const uint8_t lc[9])
+{
+    uint8_t f[4][4];
+    int all = 0, row1 = 0; // bit k is row k % 8 of the matrix; row 1: LC bits 11 - 21, options' upper 6 the last of them
+
+    dmr_emb_lc_make(lc, f);
+    for (int k = 0; k < 128; k++) {
+        if (bit(e->bits, k) != bit(f[k / 32], k % 32)) {
+            all++;
+            row1 += (k % 8) == 1;
+        }
+    }
+    return (all <= 20) && (row1 <= 1);
+}
+
+void dmr_emb_cmp_reset(dmr_emb_cmp *c)
+{
+    memset(c, 0, sizeof(*c));
+    c->last = -1;
+}
+
+void dmr_emb_cmp_add(dmr_emb_cmp *c, const uint8_t lc[9], int k, const uint8_t frag[4])
+{
+    uint8_t f[4][4], g[4][4], other[9];
+
+    if (k <= c->last) { // a new superframe
+        dmr_emb_cmp_reset(c);
+    }
+    c->last = (int8_t)k;
+    c->n++;
+    memcpy(other, lc, sizeof(other));
+    other[2] ^= DMR_OPT_PRIVACY;
+    dmr_emb_lc_make(lc, f);
+    dmr_emb_lc_make(other, g);
+    for (int i = 0; i < 32; i++) { // bit i is row i % 8 of the matrix
+        int want = bit(f[k], i), wrong = bit(frag, i) != want;
+        c->all += (uint8_t)wrong;
+        if (bit(g[k], i) != want) {
+            c->sn++;
+            c->s += (uint8_t)wrong;
+            c->row1 += (uint8_t)(wrong && (i % 8) == 1);
+        }
+    }
+}
+
+bool dmr_emb_cmp_priv(const dmr_emb_cmp *c)
+{
+    return (c->sn >= 2) && (c->s * 2 > c->sn) && (c->all - c->s <= 3 * c->n);
+}
+
+bool dmr_emb_cmp_same(const dmr_emb_cmp *c)
+{
+    return (c->n == 4) && ((c->all <= 20 && c->row1 <= 1) || (c->all <= 8 && c->row1 == 2));
+}
+
+bool dmr_emb_cmp_other(const dmr_emb_cmp *c)
+{
+    return c->n && (c->all >= 6 + 2 * c->n);
 }

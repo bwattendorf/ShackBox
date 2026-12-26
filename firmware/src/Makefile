@@ -928,6 +928,10 @@ export TEST_SRC_scanner_auto := $(TEST_SRC_dv_area) app/scanner_found.c
 export TEST_SRC_dv_tx_air := $(TEST_SRC_dv_area)
 TESTS += dv_feed_air
 export TEST_SRC_dv_feed_air := $(TEST_SRC_dv_area)
+# test_dmr_priv: an encrypted DMR call in the radio's receiver (modes/dmr.c,
+# #included): no frame of it to the vocoder or the hotspot, whatever is lost
+TESTS += dmr_priv
+export TEST_SRC_dmr_priv := $(filter-out modes/dmr.c,$(TEST_SRC_dv_area))
 # test_dv_send: D-STAR's memory send and auto reply, with tx_guard's own decisions
 export TEST_SRC_dv_send := drivers/tx_guard.c
 export TEST_SRC_dextra := modes/dstar_core.c modes/crc.c
@@ -1041,6 +1045,10 @@ export TEST_SRC_hs_refl := -ffp-contract=off -Ivocoder vocoder/imbe_dec.c vocode
 export TEST_SRC_refl_net := app/hs_pass.c app/hs_refl.c app/hs_relay.c app/hs_air.c app/hs_core.c app/hs_set.c app/nt_tx.c app/p25net.c app/nxdnnet.c \
     $(TEST_SRC_hs_frame) app/hs_frame.c app/hbp.c app/sha256.c app/m17net.c app/dextra.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DHSN_NO_LIB)
+# test_dmr_net: an encrypted DMR call from a network (app/hs_net.c, #included):
+# not a frame of it to the speaker or to RF, whatever is lost of it
+TESTS += dmr_net
+export TEST_SRC_dmr_net := $(TEST_SRC_refl_net)
 
 # test_bug_report: SET > SD Card > Bug report (app/bug_report.c, bug_card.c)
 # with shackbox-modes' bugreport (its PC build), the file on a card image

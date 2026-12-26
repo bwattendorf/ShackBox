@@ -237,6 +237,13 @@ def main():
     radio = strip_comments((root / "drivers/radio.c").read_text())
     guard = strip_comments((root / "drivers/tx_guard.c").read_text())
 
+    # -- a new key-up is counted when all that is said of it is set: who sees
+    #    the count (voc_cmd.c's modulator, another task) then sees its source
+    keyed = re.search(r"if\s*\(on\)\s*\{(.*?)\}", body(guard, "tx_guard_keyed"), flags=re.S)
+    said = [x.strip() for x in keyed.group(1).split(";") if x.strip()] if keyed else []
+    ok(len(said) > 2 and said[-1] == "keyups_n++" and "__asm__" in said[-2] and
+       any(x.startswith("au.keyed_src =") for x in said[:-2]), "tx_guard_keyed: the key-up counted last, after its source")
+
     # -- the keying itself: only in tx_on()
     tx_on = body(radio, "tx_on")
     ok(tx_on != "", "radio.c has tx_on()")

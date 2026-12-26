@@ -1317,16 +1317,17 @@ static void refused_and_crypt(void)
     hs_floor_end(&fl, HS_SIDE_NET, t_now);
     CHECK(hs_relay_xc_want(full, &me, &fl, t_now + 3000) == full);     /* its hang time over */
     /* the network took the floor after the word was published: lent at the
-       BEGIN, the relay refuses at the first frame, the hotspot tells the tap
-       (stop_id), its memory back at the next frame (or tick) */
+       first frame, the relay refuses at the one it gets, the hotspot tells
+       the tap (stop_id), its memory back at the next frame (or tick) */
     tap_reset();
     hs_xtap_event(&tap, &env, full, t_now += 10000, HSE_BEGIN, CALL_P25, 0, 0, 0, 0, tap_put, &c);
     CHECK_EQ(rl.tap_id, tap.ids);       /* the tap's number reached the relay */
     CHECK(tap.ids != 0);
-    CHECK((int)lent_now > 0);
+    CHECK_EQ((int)lent_now, 0);
     CHECK(hs_floor_take(&fl, HS_SIDE_NET, t_now));
     CHECK_EQ(hs_relay_tap_stop(&rl), 0u);
     hs_xtap_event(&tap, &env, full, t_now += 20, HSE_FRAME, HSC_IMBE, 0, 0, fa[0], 18, tap_put, &c);
+    CHECK((int)lent_now > 0);
     hs_xtap_event(&tap, &env, full, t_now += 20, HSE_FRAME, HSC_IMBE, 0, 0, fa[1], 18, tap_put, &c);
     CHECK_EQ(rl.state, HSRL_REFUSED);
     CHECK_EQ(rl.why, HSW_FLOOR);
@@ -1339,6 +1340,7 @@ static void refused_and_crypt(void)
     /* ... and by the voc task's tick when no frame comes */
     tap_reset();
     hs_xtap_event(&tap, &env, full, t_now += 10000, HSE_BEGIN, CALL_P25, 0, 0, 0, 0, tap_put, &c);
+    hs_xtap_event(&tap, &env, full, t_now += 20, HSE_FRAME, HSC_IMBE, 0, 0, fa[0], 18, tap_put, &c);
     CHECK((int)lent_now > 0);
     tap.stop_id = tap.ids;
     hs_xtap_tick(&tap, &env, t_now + 5);
@@ -1433,6 +1435,81 @@ static void host_cpu(void)
     }
 }
 
+/* a DMR call's first frame comes when it has said that it is clear, which
+ * can be seconds after its begin; and it can stop saying so in the middle.
+ * It is converted from its first frame on and again after a break, as
+ * another call to the network; a transcoder is lent only while frames come */
+static void frames_wait(void)
+{
+    static const int wait[] = { 0, 1200, 1600, 2000, 5000, -1 }, quiet[] = { 0, 1400, 2000, 6000 };
+    struct hs_cfg c = cfg_rf(HSN_DEXTRA, HSM_DMR, 1);
+    uint32_t want = hs_xtap_want(&c, 1);
+    int n = encode_all(HSC_AMBE2, voice, NS, fa);
+
+    n = n > 200 ? 200 : n;
+    for (unsigned w = 0; w < sizeof wait / sizeof wait[0]; w++)
+        for (unsigned q = 0; q < sizeof quiet / sizeof quiet[0]; q++) {
+            int from = wait[w] < 0 ? 12000 : wait[w], sent = 0;
+
+            tap_reset();
+            net_kind = HSN_DEXTRA;
+            net_n = net_pk = net_last = 0;
+            lent_now = 0;
+            t_now += 20000;
+            hs_xtap_event(&tap, &env, want, t_now, HSE_BEGIN, CALL_DMR, 0, 0, 0, 0, tap_put, &c);
+            hs_xtap_event(&tap, &env, want, t_now, HSE_IDS, CALL_GROUP, 3100001, 3100, 0, 0, tap_put, &c);
+            for (int t = 0; t < from; t += 20) {
+                t_now += 20;
+                hs_xtap_tick(&tap, &env, t_now);
+                CHECK_EQ((int)lent_now, 0);     /* nothing held for a call that may never be clear */
+                CHECK_EQ(hs_relay_tick(&rl, &fl, t_now, 1, collect, 0), 0);
+            }
+            CHECK_EQ(net_pk, 0);
+            CHECK_EQ(hs_floor_owner(&fl, t_now), HS_SIDE_NONE);
+            for (int k = 0; k < n && wait[w] >= 0; k++) {
+                if (k == n / 2) {
+                    int ended = 0;
+
+                    for (int t = 0; t < quiet[q]; t += 20) {
+                        t_now += 20;
+                        hs_xtap_tick(&tap, &env, t_now);
+                        ended += hs_relay_tick(&rl, &fl, t_now, 1, collect, 0);
+                    }
+                    CHECK_EQ(ended, quiet[q] >= HS_FLOOR_LOST_MS);
+                    CHECK_EQ(net_last, ended);
+                    CHECK_EQ((int)lent_now == 0, ended);
+                    CHECK_EQ(rl.state, ended ? HSRL_HEARD : HSRL_SENDING);
+                }
+                t_now += 20;
+                hs_xtap_event(&tap, &env, want, t_now, HSE_FRAME, HSC_AMBE2, 0, 0, fa[k], 9, tap_put, &c);
+                hs_xtap_tick(&tap, &env, t_now);
+                hs_relay_tick(&rl, &fl, t_now, 1, collect, 0);
+                CHECK((int)lent_now > 0);
+                sent++;
+            }
+            hs_xtap_event(&tap, &env, want, t_now += 20, HSE_END, 0, 0, 0, 0, 0, tap_put, &c);
+            CHECK_EQ((int)lent_now, 0);
+            CHECK_EQ(rl.state, HSRL_IDLE);
+            CHECK(net_n >= sent - 1 && net_n <= sent + 1);     /* (the encoder's look-ahead, once a break) */
+            CHECK_EQ(net_last, !sent ? 0 : quiet[q] >= HS_FLOOR_LOST_MS ? 2 : 1);
+            if (q == 0 || q == 2)
+                printf("  first frame after %d ms, a break of %d ms: %d of %d frames converted\n", wait[w], quiet[q], net_n, sent);
+        }
+    /* no memory at that first frame: said then, and nothing sent */
+    tap_reset();
+    net_n = net_pk = 0;
+    hs_xtap_event(&tap, &env, want, t_now += 20000, HSE_BEGIN, CALL_DMR, 0, 0, 0, 0, tap_put, &c);
+    CHECK_EQ(rl.state, HSRL_HEARD);
+    heap_left = 1000;
+    hs_xtap_event(&tap, &env, want, t_now += 1600, HSE_FRAME, HSC_AMBE2, 0, 0, fa[0], 9, tap_put, &c);
+    heap_left = 1 << 30;
+    CHECK_EQ(rl.state, HSRL_REFUSED);
+    CHECK_EQ(rl.why, HSW_XC_MEM);
+    CHECK_EQ(net_pk, 0);
+    hs_xtap_event(&tap, &env, want, t_now += 20, HSE_END, 0, 0, 0, 0, 0, tap_put, &c);
+    CHECK_EQ((int)lent_now, 0);
+}
+
 int main(void)
 {
     make_voice();
@@ -1444,6 +1521,7 @@ int main(void)
     net_to_rf();
     xcode_off_midcall();
     refused_and_crypt();
+    frames_wait();
     host_cpu();
     return check_done("test_hs_xcode");
 }

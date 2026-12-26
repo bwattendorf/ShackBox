@@ -33,6 +33,8 @@
  *                         DExtra and M17 the handheld's call when its mode
  *                         sent one (D-STAR MY, YSF and M17 source), else
  *                         ours (a DMR, NXDN or P25 handheld has only an ID)
+ * An encrypted DMR call (the receiver's word, call_rx.h CALL_CRYPT) goes to
+ * no network, in no codec; found out during a call, the network's ends there.
  * Sending an RF call to the network is not a transmission on the air:
  * nothing here keys the radio. */
 #ifndef HS_RELAY_H
@@ -92,6 +94,7 @@ struct hs_relay {
     uint8_t to_mode;                    /* HSM_* it went out in */
     uint8_t codec;                      /* hs_core.h HSC_* of the frames it sends (the network's) */
     uint8_t xcoded;                     /* 1: the call is transcoded (HSR_TRANSCODE) */
+    uint32_t frame_ms;                  /* its last frame sent */
     uint32_t tap_id;                    /* the tap's number for the call (its HSE_BEGIN's src) */
     uint32_t calls, sent, refused, frames, xcoded_calls;
 };
@@ -112,6 +115,13 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
 /* the floor's time passing with the call's frames stopped (the receiver
  * lost it with no end): ended as if its end came */
 void hs_relay_lost(struct hs_relay *r, struct hs_floor *fl, uint32_t now, nt_send_fn send, void *arg);
+
+/* every tick: a call going out with no frame for HS_FLOOR_LOST_MS is ended on
+ * the network and the floor let go, as if its end came. @call_on: the
+ * receiver still has it (a DMR call that has to say again that it is clear):
+ * then it is only heard again, and its next frame decides anew, as another
+ * call to the network (give it another @stream). Returns 1 when it ended it */
+int hs_relay_tick(struct hs_relay *r, struct hs_floor *fl, uint32_t now, int call_on, nt_send_fn send, void *arg);
 
 /* the call heard, before its first voice frame decided, turned away by the
  * caller (@why HSW_*: another network's call has the channel) */

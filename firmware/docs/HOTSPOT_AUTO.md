@@ -186,7 +186,10 @@ lost: the frames before are kept and played then. One that has not said it
 by its end, or not yet, is only shown, and holds up nobody; so a call under
 0.3 s is not heard. One that says it is encrypted is shown so and never
 played. One that says so only later stops there: what is still in the
-buffers, also on its way to RF, is thrown away. NXDN's is shown without sound and
+buffers, also on its way to RF, is thrown away. An encrypted DMR call, from
+a network or the handheld, is treated the same way (docs/HOTSPOT.md
+"Encrypted DMR calls"): shown, never passed on, and a network's never takes
+the channel from another call. NXDN's is shown without sound and
 holds up nobody. Sending to a P25 reflector is off until it is proven
 (docs/HOTSPOT.md), and there is nothing to send to an NXDN one with: until
 then a P25 or NXDN handheld's call goes on as if that network were not
@@ -228,7 +231,7 @@ six modes (0.5 to 3.1 s after the pretend handheld keyed, all six enabled),
 two and three networks, two DMR servers with different passwords, a second
 call turned away both ways, YSF to M17 converted, P25 beside DMR and
 NXDN (heard, turned away, encrypted and never played or sent on), the Wi-Fi lost and a
-server gone in a call, no socket free, every way off, and network to RF in
+server gone in a call, encrypted DMR calls both ways, no socket free, every way off, and network to RF in
 the handheld's mode.
 
 **Not tested: anything on a radio.** The receiver, the handheld and the

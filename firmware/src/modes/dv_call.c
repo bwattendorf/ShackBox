@@ -20,6 +20,20 @@ static void post_mode(int type)
     call_rx_post(type, &m, 1);
 }
 
+int dv_speaker_only;
+
+void dv_call_relay(int codec, const uint8_t *b, int n)
+{
+    if (dv_call_tap)
+        dv_call_tap(DV_TAP_FRAME, codec, 0, 0, b, n);
+}
+
+void dv_call_voice(int codec, const uint8_t *b, int n)
+{
+    if (!dv_speaker_only)
+        dv_call_relay(codec, b, n);
+}
+
 void dv_call_begin(int m)
 {
     if (active && m == mode)

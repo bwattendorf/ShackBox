@@ -655,8 +655,7 @@ static void voice_in(int codec, const uint8_t *b, int n)
 
     if (n > FRAME_MAX)
         n = FRAME_MAX;
-    if (dv_call_tap)                    /* the hotspot's relay: a copy (hs_relay.h) */
-        dv_call_tap(DV_TAP_FRAME, codec, 0, 0, b, n);
+    dv_call_voice(codec, b, n);         /* the hotspot's relay: a copy (hs_relay.h), if it may have it */
     j.n = (uint8_t)n;
     memcpy(j.bits, b, (size_t)n);
     rx_frame(&j);

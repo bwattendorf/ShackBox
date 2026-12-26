@@ -154,6 +154,8 @@ static void decide(struct hs_relay *r, const struct hs_cfg *cfg, int linked, str
        or (transcoded) the network's, as the tap gave them */
     if (why == HSW_OK && codec != hs_codec_of(rt.how == HSR_TRANSCODE ? rt.to_mode : r->c.mode))
         why = HSW_BAD_MODE;
+    if (r->c.mode == HSM_DMR && r->c.crypt)
+        why = HSW_PRIV;
     if (why == HSW_OK && rt.how == HSR_TRANSCODE && r->c.crypt)
         why = HSW_CRYPT;                /* its voice can not be decoded: noise to the network */
     if (why == HSW_OK)
@@ -172,6 +174,7 @@ static void decide(struct hs_relay *r, const struct hs_cfg *cfg, int linked, str
     if (r->xcoded)
         r->xcoded_calls++;
     nt_tx_begin(&r->t, &x, stream);
+    r->frame_ms = now;
     r->state = HSRL_SENDING;
     r->sent++;
 }
@@ -194,6 +197,12 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
         r->c.dst = e->dst;
         r->c.group = (e->a & CALL_GROUP) != 0;
         r->c.crypt |= (e->a & CALL_CRYPT) != 0;
+        if (r->c.crypt && r->c.mode == HSM_DMR && (r->state == HSRL_HEARD || r->state == HSRL_SENDING)) {
+            end_call(r, fl, now, send, arg);    /* no frame of it comes (modes/dmr.c): said now */
+            r->state = HSRL_REFUSED;
+            r->why = HSW_PRIV;
+            r->refused++;
+        }
         if (r->c.crypt && r->state == HSRL_SENDING && r->xcoded) {  /* found out after it began */
             end_call(r, fl, now, send, arg);
             r->state = HSRL_REFUSED;
@@ -213,6 +222,7 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
         if (r->state == HSRL_SENDING && e->a == r->codec) {
             nt_tx_frame(&r->t, e->d, send, arg);
             hs_floor_frame(fl, HS_SIDE_RF, now);
+            r->frame_ms = now;
             r->frames++;
         }
         return 0;
@@ -234,6 +244,16 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
 void hs_relay_lost(struct hs_relay *r, struct hs_floor *fl, uint32_t now, nt_send_fn send, void *arg)
 {
     end_call(r, fl, now, send, arg);
+}
+
+int hs_relay_tick(struct hs_relay *r, struct hs_floor *fl, uint32_t now, int call_on, nt_send_fn send, void *arg)
+{
+    if (r->state != HSRL_SENDING || now - r->frame_ms < HS_FLOOR_LOST_MS)
+        return 0;
+    end_call(r, fl, now, send, arg);
+    if (call_on)
+        r->state = HSRL_HEARD;
+    return 1;
 }
 
 void hs_relay_refuse(struct hs_relay *r, int why)
