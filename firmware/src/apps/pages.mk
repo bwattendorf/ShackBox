@@ -178,7 +178,7 @@ TEMPLATE_PAGE := apps/template/template_app.c apps/template/level.c
 # AWARDS: award progress from the radio's own ADIF logs, read-only; its ADIF
 # export for upload on a PC. No radio, no transmit, no Wi-Fi.
 AWARDS_PAGE := apps/awards/awards_app.c apps/awards/awards_work.c apps/awards/awards_card.c \
-               apps/awards/awards_ui.c
+               apps/awards/awards_ui.c app/qso_resolve.c
 AWARDS_CALLS := awards_ui_build,awards_ui_update,awards_ui_closed
 MESSAGES_CALLS := msg_ui_build,msg_ui_update,msg_ui_closed
 

@@ -21,8 +21,8 @@
 #include "sd_paths.h"
 
 /* winning-non-deleted resolution of the one logbook (shared with the station
- * page); #included so AWARDS.BIN carries it without a build-list line */
-#include "qso_resolve.c"
+ * page); compiled as its own file (in AWARDS_PAGE and APP_SRC) */
+#include "qso_resolve.h"
 
 #define SCRATCH_BYTES  32768u           /* streaming other logs, and the export output */
 #define MIN_LOG_BYTES  65536u           /* a span must leave at least this for the main log */

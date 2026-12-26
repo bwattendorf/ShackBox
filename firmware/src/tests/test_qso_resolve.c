@@ -114,6 +114,29 @@ int main(void)
         CHECK(ov == 1, "a 1-slot table must report overflow on 3 ids");
     }
 
+    /* A field VALUE that contains the bytes "<EOR>" must not end the record.
+     * id 5 is logged (rev 0), then deleted (rev 1) by a record whose COMMENT
+     * text is "a<EOR>b", with the DEL field AFTER the comment. Walking fields
+     * by their declared length skips the value; searching the bytes for
+     * "<EOR>" would split the record there, lose the DEL field and wrongly
+     * keep id 5. Calls made up. */
+    {
+        static const char LOG2[] =
+            "<CALL:5>K1ABC <QSO_DATE:8>20261225 <BAND:3>20M <MODE:3>FT8 "
+            "<APP_SHACKBOX_ID:1>5 <APP_SHACKBOX_REV:1>0 <EOR>\r\n"
+            "<APP_SHACKBOX_ID:1>5 <APP_SHACKBOX_REV:1>1 <COMMENT:7>a<EOR>b "
+            "<APP_SHACKBOX_DEL:1>Y <EOR>\r\n";
+        uint32_t l2 = (uint32_t)(sizeof LOG2 - 1);
+        struct qso_rslot sl2[16];
+        struct seen s2;
+        memset(&s2, 0, sizeof s2);
+        qso_rslv_feed((const uint8_t *)LOG2, l2, sl2, 16, collect, &s2);
+        CHECK(emitted_id(&s2, 5) == 0,
+              "id 5 deleted by a record whose COMMENT holds <EOR> must not be emitted, got %d",
+              emitted_id(&s2, 5));
+        CHECK(s2.n == 0, "nothing should be emitted (id 5 deleted), got %d", s2.n);
+    }
+
     if (fails) {
         printf("test_qso_resolve: %d checks failed\n", fails);
         return 1;

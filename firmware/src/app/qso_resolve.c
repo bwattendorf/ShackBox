@@ -24,9 +24,14 @@ static uint32_t digits(const uint8_t *v, uint32_t n)
     return x;
 }
 
-/* Read one record's APP_SHACKBOX_ID/REV/DEL. @has_id 0 when unnumbered. */
-static void rec_fields(const uint8_t *rec, uint32_t n, int *has_id, uint32_t *id,
-                       uint32_t *rev, int *del)
+/* Walk the ADIF record at @rec[0..n): read its APP_SHACKBOX_ID/REV/DEL and
+ * return the offset just past its <EOR> and any trailing CR/LF. 0 when no
+ * complete record remains (a torn tail: an unterminated tag, a field length
+ * that runs off the buffer, or no <EOR>). @has_id is 0 for an unnumbered
+ * record. Every field is skipped by its declared length, so the bytes "<EOR>"
+ * or "<...>" inside a field's VALUE are data, never mistaken for a tag. */
+static uint32_t rec_walk(const uint8_t *rec, uint32_t n, int *has_id,
+                         uint32_t *id, uint32_t *rev, int *del)
 {
     uint32_t i = 0;
 
@@ -43,16 +48,18 @@ static void rec_fields(const uint8_t *rec, uint32_t n, int *has_id, uint32_t *id
         while (j < n && rec[j] != '>')
             j++;
         if (j >= n)
-            break;
+            return 0;             /* an unterminated tag: torn */
         const uint8_t *tag = &rec[i + 1];
         uint32_t tlen = j - (i + 1);
         uint32_t ni = 0;
         while (ni < tlen && tag[ni] != ':')
             ni++;
-        const uint8_t *name = tag;
-        uint32_t namelen = ni;
-        if (name_is(name, namelen, "EOR"))
-            break;
+        if (name_is(tag, ni, "EOR")) {
+            uint32_t e = j + 1;
+            while (e < n && (rec[e] == '\r' || rec[e] == '\n'))
+                e++;
+            return e;             /* the record ends here */
+        }
         if (ni >= tlen) {         /* a control tag with no length (EOH ...) */
             i = j + 1;
             continue;
@@ -63,39 +70,37 @@ static void rec_fields(const uint8_t *rec, uint32_t n, int *has_id, uint32_t *id
             k++;
         }
         uint32_t vstart = j + 1;
-        if (vstart + vlen > n)     /* a length that runs off the record */
-            break;
+        if (vstart + vlen > n)     /* a length that runs off the buffer: torn */
+            return 0;
         const uint8_t *v = &rec[vstart];
-        if (name_is(name, namelen, "APP_SHACKBOX_ID")) {
+        if (name_is(tag, ni, "APP_SHACKBOX_ID")) {
             *has_id = 1;
             *id = digits(v, vlen);
-        } else if (name_is(name, namelen, "APP_SHACKBOX_REV")) {
+        } else if (name_is(tag, ni, "APP_SHACKBOX_REV")) {
             *rev = digits(v, vlen);
-        } else if (name_is(name, namelen, "APP_SHACKBOX_DEL")) {
+        } else if (name_is(tag, ni, "APP_SHACKBOX_DEL")) {
             *del = 1;
         }
-        i = vstart + vlen;
+        i = vstart + vlen;         /* skip the value by its length */
     }
+    return 0;                      /* no <EOR>: torn tail */
+}
+
+/* Read one record's APP_SHACKBOX_ID/REV/DEL. @has_id 0 when unnumbered. */
+static void rec_fields(const uint8_t *rec, uint32_t n, int *has_id, uint32_t *id,
+                       uint32_t *rev, int *del)
+{
+    rec_walk(rec, n, has_id, id, rev, del);
 }
 
 /* The end (exclusive) of the record starting at @s: just past its <EOR> and
  * any trailing CR/LF. 0 if no complete record remains (a torn tail). */
 static uint32_t rec_end(const uint8_t *log, uint32_t n, uint32_t s)
 {
-    for (uint32_t i = s; i + 4 <= n; i++) {
-        if (log[i] == '<' && (log[i + 1] | 0x20) == 'e' &&
-            (log[i + 2] | 0x20) == 'o' && (log[i + 3] | 0x20) == 'r') {
-            uint32_t e = i + 4;
-            while (e < n && log[e] != '>')
-                e++;
-            if (e < n)
-                e++;
-            while (e < n && (log[e] == '\r' || log[e] == '\n'))
-                e++;
-            return e;
-        }
-    }
-    return 0;
+    int has_id, del;
+    uint32_t id, rev;
+    uint32_t e = rec_walk(&log[s], n - s, &has_id, &id, &rev, &del);
+    return e ? s + e : 0;
 }
 
 /* Note id/rev/del in the table. 0 if the table is full and the id was not
