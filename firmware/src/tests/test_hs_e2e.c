@@ -127,9 +127,8 @@ int call_rx_post(int type, const uint8_t *p, int n)
 static int spk_frames, spk_codec;
 static void speaker(int codec, const uint8_t *b, int n) { spk_codec = codec; (void)b; (void)n; spk_frames++; }
 void (*call_rx_frame)(int codec, const uint8_t *b, int n) = speaker;
-void timeset_local(char *out, int size, const struct gps_state *g, uint32_t t, int q) { (void)g; (void)t; (void)q; format(out, size, "%s", ""); }
-void timeset_utc(char *out, int size, const struct gps_state *g, uint32_t t) { (void)g; (void)t; format(out, size, "%s", ""); }
-int tz_clock_offset_q(void) { return 0; }
+void utc_clock_local(char *out, int size) { format(out, size, "%s", ""); }
+void utc_clock_utc(char *out, int size) { format(out, size, "%s", ""); }
 int same_text(const char *a, const char *b) { return !strcmp(a, b); }
 /* the passwords told to the log so it never prints them: a slot a link */
 static int secret_slots;

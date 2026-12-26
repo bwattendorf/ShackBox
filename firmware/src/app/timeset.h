@@ -1,6 +1,7 @@
-/* SET > Time Set's lines (timeset.c): the clock is the GPS's time, there
- * is no clock chip of its own, so the date and time shown are the GNSS
- * receiver's (drivers/gps.h), with the UTC offset for the local time.
+/* SET > Time Set's lines (timeset.c): the GPS's time (drivers/gps.h)
+ * and that alone, with the UTC offset for the local time. A page that may
+ * also show the GPS's earlier time or the clock chip's asks utc_clock.h;
+ * what needs the right time asks here.
  * Made apart from LVGL so the host tests check them. */
 #ifndef TIMESET_H
 #define TIMESET_H

@@ -63,6 +63,7 @@ static int cp_words(const struct settings *s)
         v |= s->pad901[i];
     for (unsigned i = 0; i < sizeof s->pad921; i++)
         v |= s->pad921[i];
+    v |= s->rtc_off != 0 || s->rtc_off_at != 0;
     for (unsigned i = 0; i < sizeof s->pad930; i++)
         v |= s->pad930[i];
     return v != 0;
@@ -523,7 +524,9 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, pad899), 899);
     CHECK_EQ((int)offsetof(struct settings, ft8_log_ask), 900);       /* SET > Function "log FT8 without asking" */
     CHECK_EQ((int)offsetof(struct settings, pad901), 901);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad901, 11);         /* 901..911, free */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad901, 3);          /* 901..903, free */
+    CHECK_EQ((int)offsetof(struct settings, rtc_off), 904);   /* the clock chip (utc_clock.h) */
+    CHECK_EQ((int)offsetof(struct settings, rtc_off_at), 908);
     CHECK_EQ((int)offsetof(struct settings, hsx_pass_srv), 912);
     CHECK_EQ((int)offsetof(struct settings, hsx_card_srv), 916);
     CHECK_EQ((int)offsetof(struct settings, hsx_host_net), 920);

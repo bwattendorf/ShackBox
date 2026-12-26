@@ -652,7 +652,14 @@ struct settings {
                                          * 0 OFF (the entry card asks; the default and
                                          * every older file). Read by app/ft8_ui.c; it
                                          * only logs a contact, never transmits */
-    uint8_t pad901[11];                 /* 901..911: free, saved as 0 */
+    uint8_t pad901[3];                  /* 901..903: free (901, 902: a branch not merged yet), saved as 0 */
+    /* 904..911 the clock chip (app/utc_clock.h): its own time less UTC, in
+     * seconds, as the GPS last showed it 904, and that UTC 908 (Unix
+     * seconds). 908 outside 2025..2099 (0: every file before it, a reset):
+     * not known, and the chip's time is not used. Only clocks and the
+     * logbook's "check time" times read it: nothing that transmits */
+    int32_t rtc_off;
+    uint32_t rtc_off_at;
     /* 912..920 which server the hotspot's DMR passwords are for
      * (app/hs_pass.h): fingerprints (of its name, not of a password) of the
      * typed one's 912 and HOTSPOT.TXT's DMR_PASSWORD='s 916, 0 not bound

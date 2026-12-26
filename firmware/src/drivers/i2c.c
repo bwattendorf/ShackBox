@@ -3,6 +3,8 @@
 #include "i2c.h"
 #include "pins.h"
 
+struct i2c_bus i2c_riic1 = { 1u << 2, 1u << 3, 0 };     /* P1_2 SCL, P1_3 SDA */
+
 /* about 100 kHz */
 static void half_bit(void)
 {

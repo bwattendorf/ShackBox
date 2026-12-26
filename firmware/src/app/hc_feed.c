@@ -12,6 +12,7 @@
 #include "hc_card.h"
 #include "maiden.h"
 #include "timeset.h"
+#include "utc_clock.h"
 #include "world_feed.h"
 #include "wifi.h"
 
@@ -159,6 +160,8 @@ void hc_feed_poll(void)
     settings_get(&s);
     hc_head_make(&h, &gps, (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS), s.ft8_grid, radio.hz,
                  radio.mode, now);
+    if (!h.utc)
+        h.utc = utc_clock_unix();       /* the GPS's earlier, or the clock chip's */
     if (!hc_lock())
         return;
     head = h;

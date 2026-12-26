@@ -22,6 +22,7 @@
 #include "timeset.h"
 #include "tx_guard.h"
 #include "tz_clock.h"
+#include "utc_clock.h"
 #include "wifi.h"
 #include "lang.h"
 
@@ -280,10 +281,8 @@ static void fill(void)
         keys[k] = tr(STR_SETUP_EDIT);
         break;
     case SW_CLOCK: {
-        uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;  /* as gps.c's clock */
-
-        timeset_utc(tu, sizeof tu, &gps, now);
-        timeset_local(tl, sizeof tl, &gps, now, tz_clock_offset_q());
+        utc_clock_utc(tu, sizeof tu);
+        utc_clock_local(tl, sizeof tl);
         tz_clock_short(off, sizeof off);
         lv_snprintf(v[0], sizeof v[0], tr(STR_SETUP_UTC), tu);
         lv_snprintf(v[1], sizeof v[1], tr(STR_SETUP_LOCAL), tl);

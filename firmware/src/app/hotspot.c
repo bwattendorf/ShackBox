@@ -42,6 +42,7 @@
 #include "gps.h"
 #include "timeset.h"
 #include "tz_clock.h"
+#include "utc_clock.h"
 #include "station.h"
 #include "udp_peer.h"
 #include "wifi.h"
@@ -690,8 +691,8 @@ static void copy_call(struct hs_call *c, uint32_t now)
     memcpy(c->msg, lent->ds.call.msg, sizeof c->msg);
     c->dur_ms = now - c->start_ms;
     if (!c->clock[0]) {
-        timeset_local(c->clock, sizeof c->clock, &gps, now, tz_clock_offset_q());
-        timeset_utc(c->utc, sizeof c->utc, &gps, now);
+        utc_clock_local(c->clock, sizeof c->clock);
+        utc_clock_utc(c->utc, sizeof c->utc);
     }
 }
 

@@ -29,6 +29,7 @@
 #include "shackbox_dvdir.h"
 #include "gps.h"
 #include "timeset.h"
+#include "utc_clock.h"
 
 #define LBL_X   10
 #define VAL_X   66
@@ -492,13 +493,13 @@ static void list_draw(void)
             lv_obj_add_flag(p.l_row[r], LV_OBJ_FLAG_HIDDEN);
         return;
     }
-    dvdir_pick_age(sbx_dvdir_built_unix(), timeset_unix(&gps, now_ms()), age, sizeof age);
+    dvdir_pick_age(sbx_dvdir_built_unix(), utc_clock_unix(), age, sizeof age);
     if (age[0] != '?') {
         char a[16];
 
         lv_snprintf(a, sizeof a, tr(STR_HOTSPOT_LIST_AGO), age);
         memcpy(age, a, sizeof age);
-    } else if (sbx_dvdir_built_unix()) {        /* no GPS time: the date it was built */
+    } else if (sbx_dvdir_built_unix()) {        /* no time: the date it was built */
         struct timeset_tm tm;
 
         timeset_civil(sbx_dvdir_built_unix(), &tm);

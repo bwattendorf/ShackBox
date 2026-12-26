@@ -359,6 +359,9 @@ unreached: FreeRTOS_Tick_Handler vApplicationIRQHandler vApplicationFPUSafeIRQHa
     scif4_irq scif2_irq tint_isr watchdog_tick
 # FreeRTOS's own two tasks, made by the kernel, and where a task that returns ends
 unreached: prvIdleTask prvTimerTask prvTaskExitError
+# prvTimerTask's own; a text with " W  " in it (0x20205720) read as its address
+# once: only the timer task ever runs it
+unreached: prvProcessExpiredTimer
 # handed to the program "go" starts (include/bootapi.h), used by that one
 unreached: stop_usb
 # LVGL's kinds of object that are linked, and that nothing here makes

@@ -1211,6 +1211,12 @@ the radio** (heard after a power-on, December 2026).
   borders: switch to Manual if it is wrong).
 - **UTC Offset:** set with the MAIN dial in quarter hours (Manual only).
 - Time Zone, Local Time, Date (UTC), Time (UTC), GPS Time Sync: read only.
+  GPS Time Sync says where the time shown comes from: *from the GPS*; *runs
+  on, GPS lost 60 s* (up to 12 hours); *from the clock chip* (the radio's own
+  battery-backed clock, used from power-on until the GPS has the time); or
+  *clock chip, zone unknown* (the first time, until the GPS has had a fix
+  once: the time is then not shown). After you change the clock in the stock
+  firmware, the clock chip's time is wrong until the next GPS fix.
   The radio has no clock of its own: the time comes from the GPS.
 - NTP Function: "not yet".
 
