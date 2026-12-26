@@ -31,6 +31,7 @@ static struct {
     int have_cfg;
     enum { AT_NOTHING, AT_LOOK, AT_SIGN, AT_SEND, AT_AGAIN, AT_MARK, AT_LINK } at;
     int only_sign;                      /* SIGN TO CARD: nothing is sent after it */
+    volatile int stopped;               /* STOP, or given up: until the operator's next touch that starts something */
     char said[4 * LANG_LINE_MAX + 160]; /* how the last SEND ended, until the next */
     int offer;                          /* ... and SET's Root certificates, OFF, may be why: the key to it */
     volatile int link_asked;            /* the console's */
@@ -110,9 +111,24 @@ static struct cert_date today(void)
     return t;
 }
 
+/* the operator's touch: a STOP of before is over */
+static void begun(void)
+{
+    s.said[0] = 0;
+    s.stopped = 0;
+}
+
+/* nothing the worker uses is written while it is at work (one given up may
+ * be, at its sums) */
 static int start(int what, void (*work)(void))
 {
+    if (ls_job_busy()) {
+        ls_why(T(WHY_BUSY));
+        return -1;
+    }
     ls_run_with(kit_utc(), today(), s.on);
+    if (s.stopped)                      /* it came since the last job looked for it: not lost */
+        ls_run_stop();
     if (ls_work(work))
         return -1;
     s.at = what;
@@ -129,7 +145,7 @@ static void look(void)
 void ls_send_enter(void)
 {
     cfg_load();
-    s.said[0] = 0;
+    begun();
     if (!s.cfg.seen_first) {
         ls_go(SC_SEND_FIRST);
         return;
@@ -142,13 +158,27 @@ static void on_got_it(lv_event_t *e)
 {
     (void)e;
     s.cfg.seen_first = 1;
+    begun();
     cfg_save();
     look();
     ls_go(SC_SEND);
 }
 
+static void say(const char *t, int well)
+{
+    lv_snprintf(s.said, sizeof s.said, "%s", t);
+    s.said_well = well;
+    s.offer = 0;
+}
+
 static void on_phrase(const char *text)
 {
+    if (ls_job_busy()) {                /* the worker's: not written while it is at work */
+        say(T(S_WAIT), 0);
+        ls_go(SC_SEND);
+        return;
+    }
+    s.stopped = 0;
     ls_run_pass(text);
     if (start(AT_SIGN, ls_run_sign)) {
         ls_run_wipe();
@@ -164,13 +194,6 @@ static void go_send(void (*work)(void))
         ls_go(SC_SEND);
     else
         ls_go(SC_SENDING);
-}
-
-static void say(const char *t, int well)
-{
-    lv_snprintf(s.said, sizeof s.said, "%s", t);
-    s.said_well = well;
-    s.offer = 0;
 }
 
 /* why nothing can be sent now, whatever waits; 0: it can */
@@ -196,7 +219,7 @@ static void on_send(lv_event_t *e)
     const struct ls_view *v = ls_view();
 
     (void)e;
-    s.said[0] = 0;
+    begun();
     if (ls_job_busy())
         say(T(S_WAIT), 0);
     else if (!s.on)
@@ -225,7 +248,7 @@ static void on_sign(lv_event_t *e)
     const struct ls_view *v = ls_view();
 
     (void)e;
-    s.said[0] = 0;
+    begun();
     if (ls_job_busy())
         say(T(S_WAIT), 0);
     else if (v->state == LSV_NO_LOG)
@@ -347,11 +370,18 @@ void ls_send_over(int dropped)
         return;
     }
     if (was == AT_SIGN && r->why == LSE_SIGNED && !s.only_sign) {
-        go_send(ls_run_send);
-        return;
-    }
-    if (was != AT_AGAIN || r->why != LSE_NONE)
+        struct ls_end e = *r;
+
+        if (!s.stopped) {
+            go_send(ls_run_send);
+            return;
+        }
+        e.why = LSE_STOPPED;            /* STOP after the last contact was signed: its file stays SIGNED */
+        say_end(&e);
+    } else if (was != AT_AGAIN || r->why != LSE_NONE) {
         say_end(r);
+    }
+    s.stopped = 0;                      /* said: the look at the log is a new thing */
     look();                             /* how it stands now */
     ls_go(s.cfg.seen_first ? SC_SEND : SC_SEND_FIRST);      /* (the console's CHECK LINK comes before it) */
 }
@@ -363,7 +393,7 @@ void ls_send_link(void)
 
     if (!s.have_cfg)
         cfg_load();
-    s.said[0] = 0;
+    begun();
     kit_net_get(&net);
     if (ls_job_busy())
         say(T(S_WAIT), 0);
@@ -403,6 +433,7 @@ static void on_wlan(lv_event_t *e)
 
 void ls_send_stop(void)
 {
+    s.stopped = 1;
     ls_run_stop();
     if (!ls_job_busy())
         ls_run_wipe();
@@ -548,6 +579,7 @@ static void on_more(lv_event_t *e)
 static void on_again(lv_event_t *e)
 {
     (void)e;
+    s.stopped = 0;
     if (start(AT_AGAIN, ls_run_again)) {
         ls_again();
         return;
@@ -609,7 +641,7 @@ static void on_file_again(lv_event_t *e)
     (void)e;
     if (s.pick >= ls_view()->files || ls_job_busy())
         return;
-    s.said[0] = 0;
+    begun();
     if (no) {
         say(no, 0);
         ls_go(SC_SEND);
@@ -623,7 +655,7 @@ static void on_file_again(lv_event_t *e)
 static void on_file_put(void (*work)(void))
 {
     s.asked_mark = 0;
-    s.said[0] = 0;
+    begun();
     ls_run_pick(ls_view()->file[s.pick].name);
     if (start(AT_MARK, work))
         ls_again();

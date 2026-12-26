@@ -578,10 +578,10 @@ static void wipe_flow(void)
 {
     u.cancel = 1;                       /* before @sums is looked at: random_in does it the other way */
     ls_send_stop();
-    if (!u.sums)
+    if (!u.sums || !ls_job_busy())
         wipe_now();
-    if (!ls_job_busy())
-        u.cancel = 0;
+    if (!ls_job_busy() && u.job == JOB_NONE)
+        u.cancel = 0;                   /* (one whose end the screen has not seen yet is given up too: job_over) */
     u.look_msg = 0;
     u.seal_method = 0;
     u.pin_warned = 0;
@@ -1347,7 +1347,7 @@ void logsend_ui_update(void)
         job_over();
         return;
     }
-    if ((u.sc == SC_LIST || u.sc == SC_SEND) && !ls_job_busy() && ls_send_link_asked()) {
+    if ((u.sc == SC_LIST || u.sc == SC_SEND) && !ls_job_busy() && !keys_open() && ls_send_link_asked()) {
         ls_send_link();
         return;
     }
@@ -1436,7 +1436,7 @@ void logsend_ui_forget(void)
             vTaskDelay(pdMS_TO_TICKS(5));
     }
 #endif
-    if (ls_job_busy())
+    if (ls_job_busy() || u.job != JOB_NONE)
         u.cancel = 1;
     wipe_now();                         /* and whatever the worker kept */
     cert_web_close();
@@ -1496,7 +1496,7 @@ int logsend_ui_link(void)
     kit_net_get(&net);
     if (!net.on || !net.joined || !kit_utc())
         return -2;
-    if (!u.built || (u.sc != SC_LIST && u.sc != SC_SEND) || ls_job_busy())
+    if (!u.built || (u.sc != SC_LIST && u.sc != SC_SEND) || ls_job_busy() || keys_open())
         return -1;
     ls_send_ask_link();
     return 0;

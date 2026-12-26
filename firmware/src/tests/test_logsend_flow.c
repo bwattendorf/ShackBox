@@ -179,7 +179,9 @@ void ls_job_init(void) {}
 int ls_job_busy(void) { return pending != 0; }
 int ls_job_start(void (*fn)(void))
 {
-    CHECK(!pending);
+    if (pending)
+        return -1;
+    is_over = 0;
     pending = fn;
     return 0;
 }
@@ -203,7 +205,17 @@ static void worker(void)
     is_over = 1;
 }
 static int no_card_task;                /* it does not come round */
-int ls_on_card(void (*fn)(void *), void *arg) { if (no_card_task) return -1; fn(arg); return 0; }
+static int card_at;                     /* before that call to the card from now */
+static void (*at_card)(void);
+int ls_on_card(void (*fn)(void *), void *arg)
+{
+    if (card_at && !--card_at)
+        at_card();
+    if (no_card_task)
+        return -1;
+    fn(arg);
+    return 0;
+}
 void ls_card_poll(void) {}
 
 /* the screen's task, some turns of it */
@@ -643,6 +655,31 @@ static void no_random(void)
     check_gone(4000);
 }
 
+static void sealed_too_late(void)
+{
+    /* sealed, and given up before the screen came round: nothing is stored */
+    for (int w = 0; w < WAYS; w++) {
+        CHECK_EQ(loaded(), 0);
+        go_to(AT_AGAIN);
+        hold = 1;
+        CHECK(secret_type(phrase[strlen(phrase) - 2]) && secret_type(phrase[strlen(phrase) - 1]));
+        CHECK(stub_touch(tr(STR_ENTRY_ENT)));
+        CHECK_EQ(u.sc, SC_WORK);
+        worker();
+        CHECK(u.job_r > 0);
+        if (ways[w] == by_time)         /* its own time does not count */
+            by_exit();
+        else
+            ways[w]();
+        turn();
+        turn();
+        CHECK(!u.built || u.sc == SC_LIST);
+        CHECK_EQ(loaded(), 0);
+        check_gone(5000 + w);
+        again();
+    }
+}
+
 /* the sealed key on the card opens with its passphrase and no other, and
  * the open one is nowhere on it; DELETE takes the .p12 off for good */
 static void sealed_and_deleted(void)
@@ -964,6 +1001,112 @@ static void way_out(void)               /* while it connects: the secrets are go
     way_fn();
 }
 
+/* the operator's STOP is not lost, whenever he touches it (the security
+ * review of 2026-12-26): after the last contact was signed and before the
+ * screen came round; with "restart" there; and while another
+ * touch of SEND waits for a signing that was given up */
+static uint8_t *was_image;
+static void keep_card(void)
+{
+    if (!was_image)
+        was_image = malloc((size_t)image_size);
+    memcpy(was_image, image, (size_t)image_size);
+}
+static void old_card(void)
+{
+    memcpy(image, was_image, (size_t)image_size);
+    CHECK_EQ(fat_mount(), 0);
+}
+
+static void given_up(void)              /* in the middle of the signing */
+{
+    by_mic();
+    CHECK_EQ(u.sc, SC_LIST);
+    touch(T(SEND_KEY));
+    CHECK_EQ(u.sc, SC_SEND);
+    CHECK(stub_shows(T(WHY_BUSY)));
+}
+
+static void stops(void)
+{
+    int opened = srv.opened;
+
+    keep_card();
+    for (int by = 0; by < 2; by++) {
+        to_send();
+        touch(T(SEND_KEY));
+        hold = 1;
+        type(file_pass, 1);
+        CHECK_EQ(u.sc, SC_SENDING);
+        worker();                       /* signed to the end; the screen has not come round */
+        if (by)
+            by_power();
+        else
+            by_stop();
+        hold = 0;
+        turn();
+        turn();
+        CHECK_EQ(srv.opened, opened);
+        CHECK_EQ(srv.sent, 0);
+        CHECK(sta_has("|SIGNED|") && !sta_has("SENT"));
+        CHECK_EQ(u.sc, by ? SC_LIST : SC_SEND);
+        if (!by)
+            CHECK(stub_shows(T(E_STOPPED)) && where("T261226A.TQ8") && counts(0, 3, 0, 0, 0));
+        check_gone(8050 + by);
+        no_key(8050 + by);
+        again();
+        to_send();                      /* and SEND touched once more is a new one: it goes */
+        touch(T(SEND_KEY));
+        turn();
+        CHECK_EQ(srv.opened, opened + 1);
+        CHECK(sta_has("SENT") && counts(0, 0, 0, 3, 0));
+        srv.opened = opened;
+        srv.sent = 0;
+        old_card();
+        again();
+    }
+
+    /* given up at its sums, SEND touched again: nothing is signed after all */
+    to_send();
+    touch(T(SEND_KEY));
+    hold = 1;
+    type(file_pass, 1);
+    at_card = given_up;
+    card_at = 1;
+    worker();
+    CHECK_EQ(card_at, 0);
+    CHECK(!sta_there());
+    hold = 0;
+    turn();
+    check_gone(8060);
+    no_key(8060);
+    CHECK_EQ(srv.opened, opened);
+    old_card();
+    again();
+
+    /* the console's CHECK LINK does not take the worker while the
+     * passphrase is typed */
+    to_send();
+    touch(T(SEND_KEY));
+    CHECK_EQ(logsend_ui_link(), -1);
+    ls_send_ask_link();
+    turn();
+    CHECK(keys_open() && u.sc == SC_SEND);
+    CHECK_EQ(srv.opened, opened);
+    ls_send_link_asked();
+    /* and with it at work already, a passphrase typed goes nowhere */
+    hold = 1;
+    CHECK_EQ(ls_job_start(ls_run_link), 0);
+    type(file_pass, 1);
+    CHECK_EQ(u.sc, SC_SEND);
+    CHECK(!ls_run_secret());
+    check_gone(8070);
+    pending = 0;
+    hold = 0;
+    old_card();
+    again();
+}
+
 static void sending(void)
 {
     char b[400];
@@ -1081,6 +1224,8 @@ static void sending(void)
     CHECK(stub_shows(T(E_PASS)));
     check_gone(8190);
     again();
+
+    stops();
 
     /* and while it connects: the secrets went before, nothing is sent */
     {
@@ -1375,6 +1520,7 @@ int main(void)
     again();
     from_the_web();
     again();
+    sealed_too_late();
     no_random();
     sealed_and_deleted();
     again();
