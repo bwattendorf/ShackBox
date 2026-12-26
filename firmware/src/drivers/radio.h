@@ -408,8 +408,9 @@ extern const char *(*radio_tx_check)(int mode, int src);
 /* the app: what a key-up by tx_guard source @src in DV mode @mode would
  * send now (app/cp_tune.h cp_tune_sends), 0 not known; a code plug
  * channel's key-up is held to it (tx_guard.h tx_guard_cp_sends). Not set
- * (the apps): never as such a channel says */
-extern uint32_t (*radio_tx_dv)(int mode, int src);
+ * (the apps): never as such a channel says. @look: 0 the radio task's,
+ * 1 the screen's TX mark, from the GUI task, maybe in the middle of it */
+extern uint32_t (*radio_tx_dv)(int mode, int src, int look);
 /* On a code plug channel (tx_guard.h "A code plug channel"):
  *   radio_cp_hand   set to 1 by whoever changes, for the operator, what a
  *                   key-up sends (the tone, the FM filter, a DV code or

@@ -424,14 +424,16 @@ static int put_all(struct settings *s, void *arg)
     return 1;
 }
 
-uint32_t cp_tune_sends(int mode, int src)
+uint32_t cp_tune_sends(int mode, int src, int look)
 {
-    static struct settings s;           /* 1 KB: not on the radio task's stack */
+    static struct settings of[2];       /* 1 KB each, not on a stack: the radio task's, and the GUI task's, which
+                                           asks for the TX mark and may do so in the middle of the other */
+    struct settings *s = &of[look != 0];
 
     if (!RADIO_MODE_DV(mode) || src == TXG_SRC_DVREPLY)
         return 0;                       /* a reply goes to its caller's call: never a channel's */
-    settings_get(&s);
-    return mode == RADIO_DV ? dr_id(s.dv_ur, s.dv_r1, s.dv_r2) : dv_tx_sends(mode, &s);
+    settings_get(s);
+    return mode == RADIO_DV ? dr_id(s->dv_ur, s->dv_r1, s->dv_r2) : dv_tx_sends(mode, s);
 }
 
 int cp_tune_sends_cc(void)

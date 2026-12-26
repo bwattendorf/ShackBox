@@ -2919,17 +2919,18 @@ static int ptt_poll(uint32_t now)
  * Station: "MY CALL", "DMR ID" ...), 0 if nothing; 0 as a pointer: no
  * check (BOOT.BIN). A transmission asked for then is not started. */
 const char *(*radio_tx_check)(int mode, int src);
-uint32_t (*radio_tx_dv)(int mode, int src);
+uint32_t (*radio_tx_dv)(int mode, int src, int look);
 
 /* what a key-up by @src would send now, for tx_guard, when the code plug
  * channel the radio is on says (tx_guard.h tx_guard_cp_sends): in FM the
  * tone or DCS code and the width, here; in a DV mode what the app says; the
- * hotspot's is its network's, never a channel's */
-static uint32_t cp_id_now(int src, int digital)
+ * hotspot's is its network's, never a channel's. @look: the screen's TX
+ * mark asks (the GUI task), not the radio task */
+static uint32_t cp_id_now(int src, int digital, int look)
 {
     if (radio.mode == RADIO_FM)
         return tone_tx_id(&radio_tone, radio.filter != 0, digital);
-    return src != TXG_SRC_HOTSPOT && RADIO_MODE_DV(radio.mode) && radio_tx_dv ? radio_tx_dv(radio.mode, src) : 0;
+    return src != TXG_SRC_HOTSPOT && RADIO_MODE_DV(radio.mode) && radio_tx_dv ? radio_tx_dv(radio.mode, src, look) : 0;
 }
 
 static void cp_sends_now(int src)
@@ -2937,7 +2938,7 @@ static void cp_sends_now(int src)
     struct tx_guard_cp_ch c;
 
     if (tx_guard_cp_on(&c))
-        tx_guard_cp_sends(cp_id_now(src, radio_tx_digital));
+        tx_guard_cp_sends(cp_id_now(src, radio_tx_digital, 0));
 }
 
 /* the transmission by @src on @hz: refused by the code plug channel now,
@@ -2963,7 +2964,7 @@ static void cp_poll(void)
     }
     if (radio_cp_hand) {
         radio_cp_hand = 0;
-        tx_guard_cp_hand(radio.mode, cp_id_now(TXG_SRC_MIC, 0), radio_tx_cc ? radio_tx_cc() : -1);
+        tx_guard_cp_hand(radio.mode, cp_id_now(TXG_SRC_MIC, 0, 0), radio_tx_cc ? radio_tx_cc() : -1);
     }
 }
 
@@ -3019,7 +3020,7 @@ int radio_tx_possible(void)
         !radio_tx_path_at(tx_hz) || (dtx.dir != DUP_SIMPLEX && (!dtx.ok || radio_band_of(tx_hz) != radio.band)) ||
         (radio_tx_check && radio_tx_check(radio.mode, TXG_SRC_MIC)))
         return 0;
-    return tx_guard_ptt_why(tx_hz, radio.mode, radio_tx_digital, cp_id_now(TXG_SRC_MIC, radio_tx_digital)) == TXG_OK;
+    return tx_guard_ptt_why(tx_hz, radio.mode, radio_tx_digital, cp_id_now(TXG_SRC_MIC, radio_tx_digital, 1)) == TXG_OK;
 }
 
 /* The PA's protection, ours (stock's ARM does its own; we found no

@@ -1988,7 +1988,7 @@ def main():
     pl = body(radio, "cp_poll")
     ok(re.search(r"if\s*\(\(tx_guard_cp_away\(\) \|\| tx_guard_cp_failed\(\)\) && radio_cp_leave\)\s*\{\s*radio_cp_leave\(\);\s*"
                  r"\}\s*if\s*\(radio_cp_hand\)\s*\{\s*radio_cp_hand = 0;\s*"
-                 r"tx_guard_cp_hand\(radio\.mode, cp_id_now\(TXG_SRC_MIC, 0\), radio_tx_cc \? radio_tx_cc\(\) : -1\);\s*\}", pl) is not None,
+                 r"tx_guard_cp_hand\(radio\.mode, cp_id_now\(TXG_SRC_MIC, 0, 0\), radio_tx_cc \? radio_tx_cc\(\) : -1\);\s*\}", pl) is not None,
        "radio.c cp_poll(): the settings back first, then the VFO; a change by hand as a PTT would send it")
     # a width: with a request, it waits for that; asked before one, it can be told apart (dropped off a channel)
     ok(re.search(r"^\{?\s*uint32_t irq = pins_irq_off\(\);\s*if\s*\(radio_want_filter >= 0\)\s*\{\s*radio_filter_before = radio_want_filter;\s*"
@@ -2014,9 +2014,9 @@ def main():
        "tx_poll(): tx_on() told where it transmits (radio_tx.hz)")
     ci = body(radio, "cp_id_now")
     ok(re.search(r"if\s*\(radio\.mode == RADIO_FM\)\s*return tone_tx_id\(&radio_tone, radio\.filter != 0, digital\);\s*"
-                 r"return src != TXG_SRC_HOTSPOT && RADIO_MODE_DV\(radio\.mode\) && radio_tx_dv \? radio_tx_dv\(radio\.mode, src\) : 0;",
+                 r"return src != TXG_SRC_HOTSPOT && RADIO_MODE_DV\(radio\.mode\) && radio_tx_dv \? radio_tx_dv\(radio\.mode, src, look\) : 0;",
                  ci) is not None
-       and re.search(r"if\s*\(tx_guard_cp_on\(&c\)\)\s*tx_guard_cp_sends\(cp_id_now\(src, radio_tx_digital\)\);",
+       and re.search(r"if\s*\(tx_guard_cp_on\(&c\)\)\s*tx_guard_cp_sends\(cp_id_now\(src, radio_tx_digital, 0\)\);",
                      body(radio, "cp_sends_now")) is not None,
        "radio.c cp_id_now(): FM's tone and width, a DV mode's codes from the app; the hotspot's are never a channel's")
     asks = [m.start() for m in re.finditer(r"tx_guard_may_key\(", tx_poll)]
@@ -2025,7 +2025,8 @@ def main():
     cpt = strip_comments((root / "app/cp_tune.c").read_text(encoding="utf-8"))
     ck_ = strip_comments((root / "app/cp_kit.c").read_text(encoding="utf-8"))
     sn = body(cpt, "cp_tune_sends")
-    ok(re.search(r"mode == RADIO_DV \? dr_id\(s\.dv_ur, s\.dv_r1, s\.dv_r2\) : dv_tx_sends\(mode, &s\);", sn) is not None
+    ok(re.search(r"mode == RADIO_DV \? dr_id\(s->dv_ur, s->dv_r1, s->dv_r2\) : dv_tx_sends\(mode, s\);", sn) is not None
+       and "struct settings *s = &of[look != 0];" in sn
        and "src == TXG_SRC_DVREPLY" in sn and "radio_tx_dv = cp_tune_sends;" in body(mainc, "dsp_task"),
        "main.c: radio_tx_dv set to what a PTT would send (dv_tx_sends: the fixed codes while bench-locked; D-STAR's route)")
     ok("radio_tx_cc = cp_tune_sends_cc;" in body(mainc, "dsp_task")
@@ -2507,7 +2508,7 @@ def main():
     ok(all(w in pos for w in ("!radio.rx", "radio_net_ptt", "battery_empty()", "radio_tx_freq(TXG_SRC_MIC, &tx_hz, &dtx) != TXF_OK",
                               "!radio_tx_path_at(tx_hz)", "dtx.dir != DUP_SIMPLEX && (!dtx.ok || radio_band_of(tx_hz) != radio.band)",
                               "radio_tx_check(radio.mode, TXG_SRC_MIC)"))
-       and re.search(r"return tx_guard_ptt_why\(tx_hz, radio\.mode, radio_tx_digital, cp_id_now\(TXG_SRC_MIC, radio_tx_digital\)\) == TXG_OK;", pos)
+       and re.search(r"return tx_guard_ptt_why\(tx_hz, radio\.mode, radio_tx_digital, cp_id_now\(TXG_SRC_MIC, radio_tx_digital, 1\)\) == TXG_OK;", pos)
        is not None and pos.count("return") == 2 and not re.search(r"radio_tx_refus|\bcmd\(|radio_want|LOG", pos),
        "radio_tx_possible(): the PTT's own way, tx_guard's answer last, on the transmit frequency")
     ok(sorted(p.relative_to(root).as_posix() for p, t in files.items() if "tests" not in p.parts

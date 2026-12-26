@@ -137,9 +137,15 @@ const struct gen_tx_mode *gen_tx_now(void)
     return gen_now;
 }
 
+static void (*got)(void);               /* the other task's turn, the settings just read */
 void settings_get(struct settings *s)
 {
+    void (*other)(void) = got;
+
     *s = saved;
+    got = 0;
+    if (other)
+        other();
 }
 
 void settings_read(size_t off, void *dst, size_t n)
@@ -190,7 +196,7 @@ static uint32_t id_now(int src)
 {
     if (radio.mode == RADIO_FM)
         return tone_tx_id(&radio_tone, radio.filter != 0, 0);
-    return src != TXG_SRC_HOTSPOT && RADIO_MODE_DV(radio.mode) ? cp_tune_sends(radio.mode, src) : 0;
+    return src != TXG_SRC_HOTSPOT && RADIO_MODE_DV(radio.mode) ? cp_tune_sends(radio.mode, src, 0) : 0;
 }
 
 static int last_src;
@@ -3663,6 +3669,43 @@ static void pick_in_key_up(void)
     CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
 }
 
+/* the GUI task in the middle of the radio task's question what a DV key-up
+ * sends: a setting changed, and the TX mark asking the same (radio.c
+ * radio_tx_possible). Each has the answer of what it read */
+static int look_mode;
+static uint32_t looked;
+static void he_looks(void)
+{
+    memcpy(saved.dv_ur, "Q9ZZZ   ", 8);
+    saved.dvtx_dmr_tg = 9990;
+    looked = cp_tune_sends(look_mode, TXG_SRC_MIC, 1);
+}
+
+static void two_ask(void)
+{
+    static const int modes[] = { RADIO_DV, RADIO_DMR };
+    struct settings was_saved = saved;
+
+    memcpy(saved.dv_ur, "CQCQCQ  ", 8);
+    for (unsigned i = 0; i < sizeof modes / sizeof modes[0]; i++) {
+        struct settings before = saved;
+        uint32_t a, b;
+
+        look_mode = modes[i];
+        a = cp_tune_sends(modes[i], TXG_SRC_MIC, 0);
+        he_looks();
+        b = looked;
+        CHECK(modes[i] != RADIO_DV || a != b);
+        saved = before;
+        got = he_looks;
+        CHECK_EQ(cp_tune_sends(modes[i], TXG_SRC_MIC, 0), a);
+        CHECK(!got);
+        CHECK_EQ(looked, b);
+        saved = before;
+    }
+    saved = was_saved;
+}
+
 int main(void)
 {
     power_on();
@@ -3711,6 +3754,7 @@ int main(void)
     refused_on_simplex();
     own_width();
     pick_in_key_up();
+    two_ask();
     CHECK_EQ(sets, 0);                          /* settings_update only, throughout */
     sbx_cp_done(mem);
     guard_alone();
