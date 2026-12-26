@@ -393,6 +393,28 @@ int tx_guard_ceiling(void)
     return m < TX_GUARD_POWER_MAX_PCT ? m : TX_GUARD_POWER_MAX_PCT;
 }
 
+static volatile int hotspot_pct = TX_GUARD_HOTSPOT_PCT; /* DV GW > SETUP > LINKS > TX POWER */
+
+int tx_guard_hotspot_power(void)
+{
+    return hotspot_pct;
+}
+
+int tx_guard_set_hotspot_power(int pct)
+{
+    if (pct < 1 || pct > 100)
+        return -1;
+    hotspot_pct = pct;
+    return 0;
+}
+
+int tx_guard_ceiling_now(void)
+{
+    int m = tx_guard_ceiling(), h = tx_guard_hotspot_power_of(hotspot_pct);
+
+    return tx_guard_keyed_src() == TXG_SRC_HOTSPOT && m > h ? h : m;
+}
+
 static volatile int hold;               /* TXG_HOLD_*: none at power-on */
 
 void tx_guard_hold(int how)
@@ -1480,9 +1502,17 @@ int tx_guard_keyed_src(void)
     return st.keyed ? au.keyed_src : -1;
 }
 
+static volatile uint32_t keyups;
+
+uint32_t tx_guard_keyups(void)
+{
+    return keyups;
+}
+
 void tx_guard_keyed(int on)
 {
     if (on) {
+        keyups++;
         au.keyed_src = au.granted;
         st.folded = 0;
         st.hi_fold = st.hi_trip = 0;
@@ -1669,7 +1699,7 @@ uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand)
 
     if (!t)
         return 0;
-    cap = tx_guard_drive_of(t, tx_guard_ceiling());   /* Max TX Power, under the build cap */
+    cap = tx_guard_drive_of(t, tx_guard_ceiling_now());   /* Max TX Power, under the build cap; the hotspot's own */
     if (st.folded || st.temp_down)
         d = t[0];                       /* MIN */
     else if (by_hand >= 0)
@@ -1885,6 +1915,7 @@ void tx_guard_init(void)
     hold = TXG_HOLD_NONE;
     tx_enabled = 0;                     /* Transmit OFF; Max TX Power the default until the settings say otherwise */
     max_pct = TX_GUARD_MAX_POWER_DEFAULT;
+    hotspot_pct = TX_GUARD_HOTSPOT_PCT;
     test_fpga = test_fpga_ok = 0;
     rx_only = 0;
     dsb = 0;

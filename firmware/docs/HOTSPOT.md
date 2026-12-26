@@ -212,7 +212,7 @@ synthetic voice, not on speech.
 
 Host time per frame (decode + encode; `voc xbench` on the radio measures
 the same thing on the ARM, in firmware built with `make XBENCH=1` only;
-NOT measured on the radio yet). The radio refuses `voc xbench` and
+its figures are below). The radio refuses `voc xbench` and
 `voc bench` while it transmits or the hotspot has a call on the air, and
 the hotspot keys nothing while one runs. Host PC,
 x86-64, -O1, 250 frames, average (most):
@@ -224,16 +224,25 @@ x86-64, -O1, 250 frames, average (most):
 | IMBE | 228 (435) | 224 (492) | - | 58 (143) |
 | Codec 2 | 246 (451) | 238 (448) | 102 (217) | - |
 
-The Cortex-A9 will be many times slower than the PC; whether every pair
-fits in 20 ms there is unknown until `voc xbench` runs on the radio. The
-guard refuses a pair that does not fit.
+On the radio (2026-12-26, receive only, 50 frames a pair, nothing else
+running; the same bits and sound as on the PC). A frame is 20 ms:
+
+| From \ To | AMBE+2 | D-STAR | IMBE | Codec 2 |
+| --- | --- | --- | --- | --- |
+| AMBE+2 | - | 5.5 (14.4) ms | 4.1 (13.3) | 3.1 (12.3) |
+| D-STAR | 5.5 (15.5) | - | 4.1 (13.1) | 3.1 (11.7) |
+| IMBE | 3.9 (12.9) | 4.1 (14.8) | - | 2.0 (10.7) |
+| Codec 2 | 4.3 (13.0) | 4.7 (15.2) | 3.2 (12.4) | - |
+
+Before the encoder was made faster AMBE+2 to D-STAR took 14.0 ms (most
+35), just at the guard's limit. The guard still refuses a pair that does
+not fit.
 
 The setting: SETUP > RF > XCODE, OFF/ON, settings byte 870 (`hsx_xcode`,
 ON only when exactly 0x5A, `HSX_XCODE_ON`; it was byte 864, ON as 1, on
 this branch before its merge with libs-1222, and such a file reads OFF:
 docs/SETTINGS_MAP.md). OFF by default (a new file, a reset, and every
-older settings file, which is shorter and reads 0), because: the ARM's
-CPU cost is unmeasured; a call lends up to 23 KB of heap; two vocoders
+older settings file, which is shorter and reads 0), because: a call lends up to 23 KB of heap; two vocoders
 in a row lower the voice quality; and OFF keeps the hotspot exactly as it
 was. Bruce decides whether the default changes after the radio checks.
 With XCODE OFF, P25 is not offered as TX MODE (a saved P25 reads as DMR).
@@ -243,8 +252,8 @@ existing hotspot path (RF TX ON, the bench lock `GEN_TX_BENCH_HOTSPOT`,
 tx_guard's TXG_SRC_HOTSPOT with Transmit ON, Max TX Power, SWR trip,
 the unattended limits). Nothing new keys the radio.
 
-Untested (all of it needs the radio or the air): the ARM's time per
-pair (`voc xbench`), the heap on the radio during a call, a real
+Untested (all of it needs the radio or the air): the time per pair with
+Wi-Fi and the screen busy, the heap on the radio during a call, a real
 handheld of each mode through the hotspot to each network and back,
 listening to the result, every network's acceptance of a transcoded
 call (BrandMeister's cross-mode source rule above), P25 transmit through
@@ -494,6 +503,12 @@ handheld's mode) and NETWORKS (1 to 3 at once; the second and third are
 HOTSPOT.TXT's `NET2=` and `NET3=` lines). Off by default: docs/HOTSPOT_AUTO.md.
 
 ## Transmit
+
+**Power: its own, 1 % until you change it** (Bruce, 2026-12-26). A network call
+is keyed at SETUP > LINKS > TX POWER (settings byte 903; 1, 2, 5, 10, 25, 50
+or 100 %; 1 % is about 0.1 W), even with Max TX Power at 100 %, and never above
+Max TX Power (tx_guard_ceiling_now). Your own PTT, once the hotspot has
+unkeyed, has your own power.
 
 `src/app/hotspot_tx.h`: `GEN_TX_BENCH_HOTSPOT 1`, the owner's decision of
 2026-12-25: the hotspot's own lock is open at power-on. A network call

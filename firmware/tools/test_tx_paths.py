@@ -448,8 +448,19 @@ def main():
     ok(re.search(r"tx_guard_slew\(radio_tx\.drive,\s*tx_drive_of\(", tx_poll) is not None,
        "tx_poll(): the drive steps toward tx_drive_of()")
     target = body(guard, "tx_guard_drive_target")
-    ok("tx_guard_ceiling()" in target and "tx_guard_ceiling()" in body(guard, "tx_guard_power"),
-       "tx_guard: the drive and RF POWER held at tx_guard_ceiling()")
+    now = body(guard, "tx_guard_ceiling_now")
+    ok("tx_guard_ceiling_now()" in target and "tx_guard_ceiling()" in body(guard, "tx_guard_power"),
+       "tx_guard: the drive held at tx_guard_ceiling_now(), RF POWER at tx_guard_ceiling()")
+    ok(re.search(r"int m = tx_guard_ceiling\(\), h = tx_guard_hotspot_power_of\(hotspot_pct\);\s*"
+                 r"return tx_guard_keyed_src\(\) == TXG_SRC_HOTSPOT && m > h \? h : m;", now) is not None,
+       "tx_guard_ceiling_now() is tx_guard_ceiling(), lower only, for the hotspot")
+    ok(re.search(r"tx_guard_keyed\(1\);[^;]*LOGI\(\"TX on: [^;]*tx_drive_of\(", tx_poll) is not None,
+       "tx_poll(): the drive logged is the one of who keyed")
+    ok(re.search(r"if \(!transmitting \|\| keyup != tx_guard_keyups\(\) \|\|[^{]*\{\s*keyup = tx_guard_keyups\(\);",
+                 (root / "app" / "voc_cmd.c").read_text(encoding="utf-8")) is not None,
+       "voc_cmd.c: a new key-up starts the modulator and chooses its voice again")
+    ok(re.search(r"tx_guard_keyed\(1\);.*?\btx_on\(\);", tx_poll, re.S) is not None,
+       "tx_poll(): the guard knows who keys before tx_on() sets the first drive")
     for p, s in files.items():
         if p.name in ("radio.c", "dsp_cmd.c") or "sim" in p.parts:
             continue

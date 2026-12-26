@@ -3,6 +3,7 @@
 #include "hs_core.h"
 #include "hs_set.h"
 #include "hs_pass.h"
+#include "tx_guard.h"
 
 const char *hs_set_net_name(int net)
 {
@@ -21,7 +22,7 @@ const char *hs_set_name(int f)
     static const char *const names[HSF_N] = {
         "NET", "SERVER", "PORT", "PASSWORD", "OPTIONS", "SLOT", "CC", "ESSID", "FREQ", "MODULE", "POSITION", "TG",
         "D-STAR", "DMR", "YSF", "P25", "NXDN", "M17", "RELAY", "RF TX", "TX MODE", "TOT", "HANG", "XCODE",
-        "RF MODE", "NETWORKS",
+        "RF MODE", "NETWORKS", "TX POWER",
     };
 
     return f >= 0 && f < HSF_N ? names[f] : "";
@@ -235,6 +236,15 @@ void hs_set_next(struct settings *s, int f)
     case HSF_LINKS:     /* 1, 2, 3, 1 */
         s->hsx_links = s->hsx_links == HSX_LINKS_2 ? HSX_LINKS_3 : s->hsx_links == HSX_LINKS_3 ? 0 : HSX_LINKS_2;
         return;
+    case HSF_POWER: {   /* SET > Function > Max TX Power's steps */
+        static const uint8_t steps[] = { 1, 2, 5, 10, 25, 50, 100 };
+        int i = 0, now = tx_guard_hotspot_power_of(s->hsx_tx_pct);
+
+        while (i < (int)sizeof steps && steps[i] <= now)
+            i++;
+        s->hsx_tx_pct = i < (int)sizeof steps ? steps[i] : steps[0];
+        return;
+    }
     case HSF_TOT:
         s->hsx_tot_min = s->hsx_tot_min == 1 ? 2 : 1;
         return;
@@ -364,6 +374,9 @@ void hs_set_text(const struct settings *s, int f, char *out, int size)
         return;
     case HSF_LINKS:
         format(out, size, "%d", s->hsx_links == HSX_LINKS_3 ? 3 : s->hsx_links == HSX_LINKS_2 ? 2 : 1);
+        return;
+    case HSF_POWER:
+        format(out, size, "%d%%", tx_guard_hotspot_power_of(s->hsx_tx_pct));
         return;
     }
     if (f >= HSF_RF_DSTAR && f <= HSF_RF_M17) {

@@ -134,6 +134,7 @@ voc_tx_start: %*_mode
 voc_tx_sample: %*_mode
 voc_tx_stop: %*_mode
 voc_bench: voc_ticks
+?hs_xc_bench_pair: ?xb_alloc ?xb_us vPortFree   # "voc xbench" (XBENCH=1 only)
 # the decoded bits, and the frames of voice (dv_voice)
 dstar_demod_samples: on_bit
 dmr_demod.c:burst: on_burst

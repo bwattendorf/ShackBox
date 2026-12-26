@@ -3407,14 +3407,15 @@ static int tx_poll(void)
             for (int i = 0; i < 8; i++)
                 radio_tx.an_rx[i] = (uint16_t)adc_read(i);
             memcpy(radio_tx.sub_rx, sublink_regs() + 0x20, sizeof radio_tx.sub_rx);
-            LOGI("TX on: %lu.%06lu MHz, mode %d, drive %02x, %d s", (unsigned long)(tx_hz / 1000000),
-                 (unsigned long)(tx_hz % 1000000), radio.mode, tx_drive_of(radio.band, radio_tx_power), want);
             if (dtx.dir != DUP_SIMPLEX)
                 LOGI("TX: %s %lu kHz%s, RX %lu.%06lu MHz", duplex_name(dtx.dir), (unsigned long)(dtx.offset / 1000),
                      dtx.from_auto ? " (Auto Repeater)" : "",
                      (unsigned long)(dtx.rx_hz / 1000000), (unsigned long)(dtx.rx_hz % 1000000));
             tx_moved = tx_hz != radio_rx_hz(radio.hz);  /* tx_retune moved it: back at unkey */
             tx_guard_keyed(1);
+            /* the drive of who keyed: the hotspot has its own ceiling */
+            LOGI("TX on: %lu.%06lu MHz, mode %d, drive %02x, %d s", (unsigned long)(tx_hz / 1000000),
+                 (unsigned long)(tx_hz % 1000000), radio.mode, tx_drive_of(radio.band, radio_tx_power), want);
             tot_at = now;                /* this poll's time, as the time-out block below takes it:
                                            a later ticks() made now - tot_at wrap, a time-out at once */
             tot_frac = 0;

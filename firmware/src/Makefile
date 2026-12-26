@@ -908,6 +908,9 @@ export TEST_SRC_voc_wait := app/voc_wait.c
 # D-STAR's AMBE 3600x2400 against a DVSI chip's measured pitch codes and prediction (tests/test_voc_dstar.c)
 TESTS += voc_dstar
 export TEST_SRC_voc_dstar := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c
+# vocoder/vsimd.h's lanes against the plain C, to the last bit
+TESTS += voc_simd
+export TEST_SRC_voc_simd := -ffp-contract=off -Ivocoder vocoder/ambe_parms.c vocoder/ambe_tables.c vocoder/ambe_dstar_tables.c vocoder/ambe_frame.c vocoder/vmath.c
 # the reflector host list (REFLECT.CSV, app/refl_list.c): lines, lookups, the host picked
 TESTS += refl_list
 export TEST_SRC_refl_list := app/refl_list.c

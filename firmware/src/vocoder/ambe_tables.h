@@ -26,6 +26,18 @@ extern const short DstarHOCb8Q12[16][4];
 extern const unsigned char DstarLtable[126];
 extern const unsigned int DstarW0Q32[126]; /* w0 as a phase step, 2^32 = 2 pi */
 
+/* The cosines of the amplitudes' DCTs (ambe_parms.c), made once (ambe_cos_init(), which ambe_parms_init() calls):
+   ambe_dct_cos(J, k)[j - 1] = cos(pi k (j - 0.5) / J), j = 1 .. J, for blocks of J <= AMBE_JMAX harmonics and
+   k < AMBE_KMAX (a block sends no more coefficients), and ambe_cos8[k][i - 1] = cos(pi k (i - 0.5) / 8) */
+#define AMBE_JMAX 17
+#define AMBE_KMAX 6
+extern float ambe_dct_cos_tab[AMBE_KMAX * AMBE_JMAX * (AMBE_JMAX + 1) / 2], ambe_cos8[8][8];
+void ambe_cos_init(void);
+static inline const float *ambe_dct_cos(int J, int k)
+{
+    return &ambe_dct_cos_tab[AMBE_KMAX * (J * (J - 1) / 2) + J * k];
+}
+
 /* The spectral amplitudes' prediction from the frame before (the decoder's spectrum() and the encoder's
    residual): log2 Ml = T + rho (pred - mean pred) + ...  AMBE+2: 0.65. D-STAR's AMBE: 0.79, measured against a
    DVSI AMBE-3000F on 2026-12-23 (docs/PROVENANCE.md): decoding the chip's frames matched its sound best at

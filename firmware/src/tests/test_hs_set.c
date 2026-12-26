@@ -41,6 +41,23 @@ static void links_page(void)
     CHECK_STR(t, "3");
     hs_set_next(&s, HSF_LINKS);
     CHECK_EQ(s.hsx_links, 0);
+    /* TX POWER: 1 % first and for any bad byte, then Max TX Power's steps */
+    static const uint8_t bad[] = { 0, 101, 0x5A + 100, 0xFF };
+    static const uint8_t steps[] = { 2, 5, 10, 25, 50, 100, 1 };
+
+    for (unsigned i = 0; i < sizeof bad; i++) {
+        s.hsx_tx_pct = bad[i];
+        hs_set_text(&s, HSF_POWER, t, sizeof t);
+        CHECK_STR(t, "1%");
+    }
+    for (unsigned i = 0; i < sizeof steps; i++) {
+        hs_set_next(&s, HSF_POWER);
+        CHECK_EQ(s.hsx_tx_pct, steps[i]);
+    }
+    s.hsx_tx_pct = 25;
+    hs_set_text(&s, HSF_POWER, t, sizeof t);
+    CHECK_STR(t, "25%");
+    CHECK_STR(hs_set_name(HSF_POWER), "TX POWER");
     CHECK_STR(hs_set_name(HSF_RF_AUTO), "RF MODE");
     CHECK_STR(hs_set_name(HSF_LINKS), "NETWORKS");
     CHECK(hs_set_cycles(HSF_RF_AUTO) && hs_set_cycles(HSF_LINKS));
@@ -264,7 +281,7 @@ int main(void)
         CHECK(!hs_set_cycles(HSF_PASS));
         CHECK(hs_set_cycles(HSF_NET));
         CHECK_EQ(HSF_LINKS_FIRST - HSF_RF_FIRST <= HSF_PAGE_N, 1);
-        CHECK_EQ(HSF_N - HSF_LINKS_FIRST, 2);       /* LINKS: two keys, the lines under them */
+        CHECK_EQ(HSF_N - HSF_LINKS_FIRST, 3);       /* LINKS: three keys, the lines under them */
         CHECK_EQ(HSF_RF_FIRST <= HSF_PAGE_N, 1);
         hs_set_text(&z, HSF_RF_DMR, t, sizeof t);
         CHECK_STR(t, "OFF");

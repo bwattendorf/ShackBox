@@ -79,7 +79,7 @@ typedef struct {
     int64_t dc_y;                /* and the last output, Q15 */
     long k;                      /* the next frame to encode */
     /* pitch tracker */
-    ambe_real E[3][217];         /* E(P) of frames k, k + 1, k + 2 */
+    ambe_real E[3][220];         /* E(P) of frames k, k + 1, k + 2: 217 values, read four at a time */
     long E_frame;                /* the frame E[0] belongs to */
     int E_need;                  /* the E[i] still to compute, a bit each (ambe_enc_step) */
     int hist_i[2];
