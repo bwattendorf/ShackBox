@@ -3780,9 +3780,10 @@ contact (CONTEST), a park or summit contact (POTA), or a contact from one of
 the card apps (JT9 and the rest), ShackBox adds it to this one logbook as
 well as to that mode's own file, so your whole log is in one place. CONTEST,
 POTA and the other modes keep their own files and rules exactly as before.
-The entry card you fill in by hand, and the LOG page that browses, searches,
-edits, imports, exports and tidies the logbook, come in a later release. In
-`\SHACKBOX\LOGS\BOOK` you will find:
+The entry card you fill in by hand is built (see "The log entry card"
+below); the LOG page that browses, searches, edits, imports, exports and
+tidies the logbook comes in a later release. In `\SHACKBOX\LOGS\BOOK` you
+will find:
 
 - `LOG.ADI` — every contact, standard ADIF 3.1.8, one record a line ended
   `<EOR>`. **Any logging program reads it as it is**, so it doubles as your
@@ -3811,6 +3812,40 @@ is flagged "check time" and is not uploaded on its own until you confirm it.
 (Network time uses SNTP and is off until you set a server in your own file
 on the card; the radio never asks a time server you did not name, and asks
 at most once an hour.)
+
+#### The log entry card
+
+The entry card is one pop-up, the same from everywhere, that saves a
+contact to the one logbook with a single touch. It is filled in for you
+from the radio: your band, frequency, mode and the exact UTC time with
+where it came from (GPS, network, held or typed). You add the other
+station's **CALL** and, if you want, their **GRID**, the reports, and (on
+**MORE**) their name, state, county, IOTA, SOTA, SIG, park reference and a
+comment. The reports start at the usual value for the mode (59 for voice,
+599 for CW and data). **SAVE** writes the contact; it never keys or tunes
+the radio.
+
+**PATH** records how the contact was carried — **Direct**, **Via
+repeater**, **Internet** (a hotspot, reflector, room or Network Terminal)
+or **Satellite** (then its name) — and is preset from what the radio is
+doing (a repeater offset gives Repeater, Network Terminal gives Internet).
+It is saved as the ADIF `PROP_MODE`, so your logging program and the awards
+pages know a repeater or internet contact does not count the same as a
+direct one.
+
+If the same callsign is already in the log on this band, mode class and UTC
+day, the card shows **DUPE** — and still saves it, because it happened. If
+the radio has no time yet, the time field asks you to type the UTC time (it
+is marked so you can confirm it before it is uploaded). When the radio has
+Wi-Fi, you can type into the card's fields from the web keyboard page as
+well as on the screen.
+
+On the FT8 page, a callsign you have worked before (on that band and mode)
+is drawn dimmed, so you can see at a glance who is new.
+
+*This release builds the card and wires it to the USB console (`qso offer`)
+for testing; the one-touch LOG keys on each page (FT8, voice, CW, the DV
+history and the card apps) are added in the following releases.*
 
 Importing another log: drop an ADIF file (your own logger's export, or a
 LoTW report) in `\SHACKBOX\LOGS\IMPORT` and the LOG page's import reads it
