@@ -3967,17 +3967,13 @@ the on-radio awards page and log sync are being built separately (beta.4).
 
 #### Needed flags
 
-Turn **needed flags** on and ShackBox marks every station it decodes, spots
-or hears -- in the FT8/FT4 list, the CW skimmer, the POTA and SOTA spot
-lists, the D-STAR/DMR/C4FM last-heard and history rows, and on the entry
-card when you log a contact -- as one you still need, one you have worked,
-or one that counts for nothing, from the awards you turned on in
-`AWARDS.TXT`. It is **off by default** and, while on, uses about 29 kB of
-memory only for as long as it is on (nothing when off). It never transmits.
-
-The mark on the left of a row is a **letter**, a **bar shape** and a colour,
-so you can read it in sunlight, in grey-scale, and if you are colour-blind --
-the colour never carries the meaning on its own:
+Turn **SET > Function > Needed Marks** on and ShackBox puts a letter before
+the call of every station in the FT8/FT4 list, the POTA and SOTA spot lists
+and the digital voice RX HISTORY: one you still need, one you have worked,
+or one that counts for nothing, for the awards you turned on in **SET >
+Function > Awards to Flag** (kept in `BOOK\AWARDS.TXT`). The entry card says
+it in words when you log a contact. It is **off by default**; while on it
+takes about 38 kB of memory (nothing when off). It never transmits.
 
 | Letter | Meaning |
 |---|---|
@@ -3988,30 +3984,30 @@ the colour never carries the meaning on its own:
 | `I` | a new island (IOTA) |
 | `X` | a new prefix (WPX) |
 | `P` / `T` | a new park (POTA) or summit (SOTA) |
-| `W` | a call you marked as wanted |
 | `Eb` `Em` `Sb` `Sm` | worked already, but new on this **b**and or **m**ode |
 | `S?` | maybe a new state (the state is a guess) |
 | `?` | worked before, not yet confirmed |
-| `-` | counts for nothing here (see why below) |
-| (blank) | worked and confirmed -- nothing needed |
+| `-` | counts for nothing here: through a repeater, a hotspot or the internet, or on 60 m |
+| (blank) | worked and confirmed, or not known, or the log is not read yet |
 
-The bar shape: a **solid** bar is a brand new one, a **hollow** bar is new on
-a band or mode (or a guess), a **dotted** bar is worked-but-not-confirmed,
-and no bar means nothing is needed. Touch a row to see every award's answer
-in words, and, when a contact would not count, exactly why -- for example
-"via a repeater: counts for nothing", "digital voice counts as Phone, not
-Digital", "60 m: no ARRL award counts 60 m", or "satellite: counts only for
-the Satellite award". A station heard **through a repeater or a hotspot**
-shows `-` on every award, because such a contact counts for none of them.
+**What it cannot say yet:** the radio does not look up a call's DXCC entity,
+state or zone, so `E`, `Z` and `S` do not appear on these lists; new
+prefixes, grids, parks and summits do. A contact turns from `?` to blank only
+when its confirmation is in `LOG.ADI` (`LOTW_QSL_RCVD`).
 
-The alert sound (optional, off by default) plays a short two-tone for a
-brand new one and a single tick for new-on-a-band-or-mode. It never sounds
-while you are transmitting, never twice for the same call within ten
-minutes, and never for a guess.
+The marks come from `BOOK\LOG.ADI`, read by the radio itself. A contact you
+log counts at once. After an edit or a deletion the whole log is read again
+once you have logged nothing for 30 seconds. While a log is read for the
+first time, or if the card cannot be read, there are no marks (the reason is
+in the radio's log; it tries again by itself).
 
-Status: **the flag engine and its text are built and tested on a PC, not
-yet on a radio**; the on-screen marks on each list, the "Awards I am working
-on" page and the alert tone are wired up in beta.4.
+**Needed Sound** (off by default) plays a short *di-dah* on the FT8/FT4 page
+for a brand new one and a single *dit* for one new on the band or mode, in
+place of the receive audio for that moment. It never sounds while you are
+transmitting, never twice for the same call within ten minutes, and never
+for a guess.
+
+Status: **tested on a PC and in the simulator, not yet on a radio.**
 
 ## 7. Troubleshooting, bug reports and FAQ
 
