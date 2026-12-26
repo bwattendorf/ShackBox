@@ -14,6 +14,42 @@ sound are built and tested on a PC against the library's host build and
 shown in the simulator; the radio build and the on-air behaviour are the
 laptop's and Bruce's (see "What is not done").
 
+## Reviewed and corrected on the laptop (2026-12-26)
+
+This section is how it is now; where the sessions below say otherwise, they
+are out of date.
+
+- **Two tasks, one store.** `needed.c` has a mutex over each use of the live
+  store. The screen waits 3 ms at most, then shows no mark that once and
+  draws again (`needed_gen()`). A rebuild fills a second store; the two are
+  swapped. The last 32 rows' marks are remembered.
+- **The log** (`needed_card.c`) is read through an 8 kB window, one a poll of
+  the remote task, any size. What the log's writer appends
+  (`qso_log_status().written`) is read back and folded in within a poll or
+  two, whoever logged it. An edit or a deletion: one rebuild once the log is
+  quiet for 30 s (5 min at most after the first).
+- **NEEDED.BIN** (version 2) holds how many bytes of `LOG.ADI` it covers and
+  a check value of the last 64 of them. The newest contact number no longer
+  decides: an edit or a deletion does not raise it. It is not written between
+  an edit and its rebuild.
+- **A card error or no heap**: no marks, the reason in the log, again after
+  10 s, then longer (10 min at most). A list or the table of edited contacts
+  that is full is said in the log.
+- **RX HISTORY**: `call_path.c` decides direct, repeater or network for the
+  mark and for LOG, from what was noted in the entry when the call came.
+- **The sound** goes through `morse_play_greet`; the best new decode of a
+  slot sounds, never those there when the page opens.
+- **Memory**: about 38 kB while on; while the whole log is read, 20 kB more
+  and a second store of 38 kB (without room for that the marks are blank
+  until it is done). Nothing but the mutex when off.
+
+**Open:** nothing on the radio fills `needed_extra.dxcc`, the state or the
+zone, and `LOG.ADI`'s records carry no `DXCC`, so new entities, states and
+zones are never marked; prefixes, grids, parks and summits are. It needs a
+compact entity table (about 45 kB from `CTY.CSV`) read by the card owner.
+Confirmations kept in `LOG.STA` are not read either: `?` goes away only with
+`LOTW_QSL_RCVD` in `LOG.ADI`. No marks in the card apps (CW skimmer).
+
 ## Session 3 (continuation, 2026-12-25): the marks, settings, page and sound
 
 `origin/cloud/b4-log-entry` was merged first (it adds LOG keys to the same
