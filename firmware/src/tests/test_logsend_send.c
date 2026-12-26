@@ -352,12 +352,14 @@ int main(void)
         c.on[LSVC_LOTW] = 1;
         c.on[LSVC_QRZ] = 1;
         c.allow_log_only[LSVC_QRZ] = 1;
+        c.tag = 0xA7;
         int n = ls_cfg_write(&c, raw, sizeof raw);
         CHECK(n > 0);
         CHECK(ls_cfg_parse(raw, (uint32_t)n, &c2) == 0);
         CHECK(c2.master == 1 && c2.seen_first == 1 && c2.on[LSVC_LOTW] == 1 &&
               c2.on[LSVC_QRZ] == 1 &&
               c2.allow_log_only[LSVC_QRZ] == 1 && c2.on[LSVC_EQSL] == 0);
+        CHECK(c2.tag == 0xA7);
         /* a file of the days when a link not checked could be allowed: the
          * switches as they were, the leave gone, and gone when written */
         {
@@ -379,6 +381,7 @@ int main(void)
         raw[3] ^= 0xFF; /* flip the master byte -> checksum fails */
         CHECK(ls_cfg_parse(raw, (uint32_t)n, &c2) == -1);
         CHECK(c2.master == 0 && c2.seen_first == 0); /* left at the defaults */
+        CHECK(c2.tag == 0);
         /* absent/too-short is also defaults */
         CHECK(ls_cfg_parse(0, 0, &c2) == -1 && c2.master == 0);
 

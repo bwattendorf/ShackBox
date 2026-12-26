@@ -202,7 +202,7 @@ enum kit_date_src kit_date(struct kit_date *out)
 
 static int logsend_mark(struct settings *s, void *arg)
 {
-    uint8_t to = *(int *)arg ? LOGSEND_SET : 0;
+    uint8_t to = (uint8_t)*(int *)arg;
 
     if (s->logsend_set == to)
         return 0;
@@ -210,9 +210,9 @@ static int logsend_mark(struct settings *s, void *arg)
     return 1;
 }
 
-void kit_logsend_set(int on)
+void kit_logsend_set(int tag)
 {
-    settings_update(logsend_mark, &on);
+    settings_update(logsend_mark, &tag);
 }
 
 uint32_t kit_utc(void)

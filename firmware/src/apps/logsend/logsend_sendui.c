@@ -6,8 +6,10 @@
  *
  * The switches are all OFF until the operator turns them on: they are in
  * LOGSEND.CFG on the card, which counts only while the radio's own settings
- * say it was written since their last reset (settings.h logsend_set). A card
- * put into another radio, or a reset, is OFF again. */
+ * have the same tag (settings.h logsend_set), a new one at every change. A
+ * card put into another radio, an older copy of it, or a reset, is OFF again.
+ * One byte is what the settings have for it: another radio that has a tag of
+ * its own takes a strange card's for it once in 255. */
 #include "FreeRTOS.h"
 #include "task.h"
 #include "cert_logic.h"
@@ -73,10 +75,25 @@ static void cfg_load(void)
 
     ls_cfg_default(&s.cfg);
     SETTINGS_FIELD(logsend_set, &set);
-    if (set == LOGSEND_SET)
+    if (set) {
         ls_on_card(c_cfg_load, 0);
+        if (s.cfg.tag != set)
+            ls_cfg_default(&s.cfg);     /* another radio's, or a copy of before */
+    }
     s.on = s.cfg.master && s.cfg.on[LSVC_LOTW];
     s.have_cfg = 1;
+}
+
+/* no secret, only another than the last: when the touch came decides */
+static uint8_t new_tag(void)
+{
+    uint32_t x = (xTaskGetTickCount() ^ kit_utc() << 12) * 2654435761u;
+    uint8_t was = 0, tag = (uint8_t)(x >> 24);
+
+    SETTINGS_FIELD(logsend_set, &was);
+    while (!tag || tag == was)
+        tag++;
+    return tag;
 }
 
 static void cfg_save(void)
@@ -84,11 +101,12 @@ static void cfg_save(void)
     int bad = 1;
 
     s.on = s.cfg.master && s.cfg.on[LSVC_LOTW];
+    s.cfg.tag = new_tag();
     if (ls_on_card(c_cfg_save, &bad))
         bad = 1;
     if (bad)
         ls_why(T(CARD_ERROR));          /* as shown for now; the next time all OFF, whatever the card says */
-    kit_logsend_set(!bad);
+    kit_logsend_set(bad ? 0 : s.cfg.tag);
 }
 
 int ls_send_on(void)

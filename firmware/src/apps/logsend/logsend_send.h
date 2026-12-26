@@ -107,6 +107,7 @@ struct ls_cfg {
     uint8_t on[LSVC_N];             /* a switch per service */
     uint8_t allow_log_only[LSVC_N]; /* operator lets log-only paths go here (never LoTW) */
     uint8_t seen_first;             /* the first-time "what is sent" page was accepted */
+    uint8_t tag;                    /* the radio that wrote it has the same one in its settings (logsend_sendui.c) */
 };
 
 /* Everything off, the first-time page not yet seen (a fresh install). */

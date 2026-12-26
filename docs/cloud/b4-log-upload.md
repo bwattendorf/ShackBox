@@ -70,8 +70,11 @@ error number. `logsend link` on the console asks for the same, over USB only;
 
 All OFF: a new card, another radio's card, after a settings reset, and when
 the card did not take a change. They are in `LOGSEND.CFG`, which counts only
-while the radio's own settings (byte 921, `logsend_set`) say that it was
-written since their last reset. `ls_run_with()` hands the switches to the
+while the radio's own settings (byte 921, `logsend_set`) have the tag that is
+in the file, a new one (1 to 255) at every change. So a card with its switches
+ON is OFF in a radio that never set any, in one that did (it has another tag;
+once in 255 it is the same: one byte is what there is), and so is an older
+copy of the card's file in the same radio. `ls_run_with()` hands the switches to the
 worker, which looks at them again before each connection. The byte that was
 once "Server not checked" in `LOGSEND.CFG` is written 0 and not read.
 

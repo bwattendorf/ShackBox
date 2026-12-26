@@ -70,7 +70,7 @@ void settings_read(size_t off, void *dst, size_t n)
     if (off == offsetof(struct settings, logsend_set))
         *(uint8_t *)dst = set_flag;
 }
-void kit_logsend_set(int on) { set_flag = on ? LOGSEND_SET : 0; }
+void kit_logsend_set(int tag) { CHECK(tag >= 0 && tag < 256); set_flag = (uint8_t)tag; }
 static uint32_t utc_now;
 uint32_t kit_utc(void) { return utc_now; }
 static uint8_t ram[2 << 20] __attribute__((aligned(32)));      /* the app's RAM: searched with the rest */
@@ -1331,7 +1331,7 @@ static void sending(void)
     CHECK(!set_flag);
     touch(T(GOTIT));
     CHECK_EQ(u.sc, SC_SEND);
-    CHECK_EQ(set_flag, LOGSEND_SET);
+    CHECK(set_flag);
     CHECK(!ls_send_on());
     CHECK(stub_shows(T(OFF)) && !stub_shows(T(FILES_KEY)));
     CHECK(counts(3, 0, 0, 0, 0));
@@ -1348,6 +1348,35 @@ static void sending(void)
     again();
     to_send();                          /* kept */
     CHECK(ls_send_on());
+
+    /* the card in another radio whose operator has set switches too: OFF,
+     * all of it; and back in its own: as it was */
+    {
+        uint8_t mine = set_flag;
+
+        for (int other = 0; other < 256; other++) {
+            if (other == mine)
+                continue;
+            set_flag = (uint8_t)other;
+            again();
+            touch(T(SEND_KEY));
+            CHECK_EQ(u.sc, SC_SEND_FIRST);
+            CHECK(!ls_send_on());
+        }
+        set_flag = mine;
+        again();
+        touch(T(SEND_KEY));
+        CHECK_EQ(u.sc, SC_SEND);
+        CHECK(ls_send_on());
+        /* every change has a tag of its own: the file of before is none */
+        for (int i = 0; i < 6; i++) {
+            uint8_t was = set_flag;
+
+            touch(T(MASTER));
+            CHECK(set_flag && set_flag != was);
+        }
+        CHECK(ls_send_on());
+    }
 
     /* the settings reset, the same card: OFF, all of it, and told anew */
     set_flag = 0;

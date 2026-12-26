@@ -12,7 +12,6 @@
 #define FPGA_CHOICE_DEFAULT 1
 
 /* A new field goes at the end, with its default in settings.c */
-#define LOGSEND_SET 0x5a                /* logsend_set */
 #define WIFI_ROOTS_ON 0x5a              /* wifi_roots */
 struct settings {
     uint32_t starts;                    /* times the program started with the card */
@@ -687,8 +686,9 @@ struct settings {
     uint32_t hsx_pass_srv;
     uint32_t hsx_card_srv;
     uint8_t hsx_host_net;
-    /* 921: LOGSEND_SET: LOG SEND's switches (LOGSEND.CFG) were set on this
-     * radio since its last reset; else they are all OFF */
+    /* 921: the tag (1..255, another at each change) of the LOGSEND.CFG that
+     * this radio wrote last: LOG SEND's switches on a card count only while
+     * the file has the same one; 0, or another: they are all OFF */
     uint8_t logsend_set;
     uint8_t pad922[1];                  /* 922: kept for b4-txsafe's Max TX Power (Batt); saved as 0 */
     /* 923: SET > WLAN Set > Root certificates: WIFI_ROOTS_ON: public root

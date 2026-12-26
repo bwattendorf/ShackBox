@@ -433,7 +433,7 @@ int ls_http_reply(int svc, const uint8_t *reply, int len, char *msg, uint32_t ms
 
 #define LS_CFG_MAGIC0 'L'
 #define LS_CFG_MAGIC1 'S'
-#define LS_CFG_VER    1
+#define LS_CFG_VER    2
 
 void ls_cfg_default(struct ls_cfg *c)
 {
@@ -449,12 +449,12 @@ static uint8_t cfg_sum(const uint8_t *b, uint32_t n)
 }
 
 /* Layout: 'L' 'S' VER master 0 seen_first on[0..N-1] allow_log_only[0..N-1]
- * checksum. The 0 was once a leave to use a link not checked: whatever a
+ * tag checksum. The 0 was once a leave to use a link not checked: whatever a
  * file has there, there is no such leave. */
 int ls_cfg_write(const struct ls_cfg *c, uint8_t *out, uint32_t cap)
 {
     uint32_t n = 0;
-    uint32_t need = 6u + (uint32_t)LSVC_N * 2u + 1u;
+    uint32_t need = 6u + (uint32_t)LSVC_N * 2u + 2u;
     if (cap < need)
         return -1;
     out[n++] = LS_CFG_MAGIC0;
@@ -467,6 +467,7 @@ int ls_cfg_write(const struct ls_cfg *c, uint8_t *out, uint32_t cap)
         out[n++] = c->on[i] ? 1 : 0;
     for (int i = 0; i < LSVC_N; i++)
         out[n++] = c->allow_log_only[i] ? 1 : 0;
+    out[n++] = c->tag;
     out[n] = cfg_sum(out, n);
     n++;
     return (int)n;
@@ -475,7 +476,7 @@ int ls_cfg_write(const struct ls_cfg *c, uint8_t *out, uint32_t cap)
 int ls_cfg_parse(const uint8_t *data, uint32_t len, struct ls_cfg *c)
 {
     ls_cfg_default(c);
-    uint32_t need = 6u + (uint32_t)LSVC_N * 2u + 1u;
+    uint32_t need = 6u + (uint32_t)LSVC_N * 2u + 2u;
     if (!data || len < need)
         return -1;
     if (data[0] != LS_CFG_MAGIC0 || data[1] != LS_CFG_MAGIC1 || data[2] != LS_CFG_VER)
@@ -489,6 +490,7 @@ int ls_cfg_parse(const uint8_t *data, uint32_t len, struct ls_cfg *c)
         c->on[i] = data[p++] ? 1 : 0;
     for (int i = 0; i < LSVC_N; i++)
         c->allow_log_only[i] = data[p++] ? 1 : 0;
+    c->tag = data[p];
     return 0;
 }
 

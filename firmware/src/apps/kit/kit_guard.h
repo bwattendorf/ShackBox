@@ -23,9 +23,9 @@ struct kit_date { uint16_t y; uint8_t m, d; };
 /* the gui task: the date into @out (all 0 when none) and where it is from */
 enum kit_date_src kit_date(struct kit_date *out);
 
-/* the gui task: LOG SEND's switches on the card are as this radio's operator
- * set them (@on 1), or do not count (settings.h logsend_set; its one byte) */
-void kit_logsend_set(int on);
+/* the gui task: LOG SEND's switches on the card count while the file has the
+ * tag @tag, 1..255; 0 none does (settings.h logsend_set; its one byte) */
+void kit_logsend_set(int tag);
 
 /* the gui task: the same clock in Unix seconds, 0 none */
 uint32_t kit_utc(void);
