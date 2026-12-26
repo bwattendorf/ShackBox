@@ -226,6 +226,7 @@ static void never_ends(void)
     }
     CHECK(!s.active);
     CHECK_EQ(s.ended, DVS_TOO_LONG);
+    CHECK_EQ(DVS_MAX_MS, 240000);       /* as the other networks' calls (hs_net.h) */
     CHECK_EQ(s.streams, 1);
     pass(DVS_IDLE_MS + 100);            /* it stops: the next one plays */
     feed(p, header(p, 0x0707, "W1AW"));

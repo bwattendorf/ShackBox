@@ -21,7 +21,7 @@ int apps_start_with(const char *file, uint32_t hz, int mode, int page, uint32_t 
 int remote_may_leave(const char *what) { return may; }
 const char *menu_ui_page(void) { return "none"; }
 enum page menu_nav_find(const char *name, int *digi) { return P_NONE; }
-uint32_t timeset_unix(const struct gps_state *g, uint32_t now) { return 0; }
+uint32_t utc_clock_unix(void) { return 0; }
 const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit) { return "not here"; }
 const char *preset_mode_name(int m)
 {

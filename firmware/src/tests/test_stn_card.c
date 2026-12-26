@@ -22,7 +22,7 @@ int main(void)
 #include "cp_card.h"
 
 static uint8_t image[16 << 20];
-static uint32_t shack, config_dir, logs_dir, pota_dir;
+static uint32_t shack, config_dir, logs_dir, pota_dir, book_dir;
 static uint8_t *plug;                   /* a CODEPLUG.BIN, 0 none */
 static uint32_t plug_len, plug_reads;
 static int plug_state = CPC_NONE;
@@ -122,6 +122,7 @@ static void make_card(void)
     CHECK_EQ(fat_mkdir(shack, SDP_D_CONFIG, 0x5B87, 0, &config_dir), 0);
     CHECK_EQ(fat_mkdir(shack, SDP_D_LOGS, 0x5B87, 0, &logs_dir), 0);
     CHECK_EQ(fat_mkdir_n(logs_dir, SDP_D_POTA, 256, 0x5B87, 0, &pota_dir), 0);
+    CHECK_EQ(fat_mkdir(logs_dir, SDP_D_BOOK, 0x5B87, 0, &book_dir), 0);
 }
 
 static uint8_t file[64 * 1024] __attribute__((aligned(4)));
@@ -622,6 +623,46 @@ static void test_big(void)
     CHECK_EQ(look(&q, 0).st[STN_F_PLUG], STN_ST_MISS);
 }
 
+/* The one logbook's revisions: the station page must show the latest
+ * revision of a contact and not show a deleted one (made-up calls). */
+static void test_book_revisions(void)
+{
+    struct stn_q q = { 0 };
+    struct stn_info i;
+
+    make_card();                        /* a new one: no other log's "there is more" */
+    /* BOOK\LOG.ADI, one ADIF record per line (no CK needed here):
+     *  K7AAA (id 7) logged, then deleted  -> not worked
+     *  K7BBB (id 8) logged                -> worked once
+     *  K7CCC (id 9) logged 20M, then edited to 40M -> worked once, 40M */
+    put_text(book_dir, BOOK_LOG_FILE,
+        "<CALL:5>K7AAA<QSO_DATE:8>20261220<TIME_ON:6>120000<BAND:3>20M<MODE:3>FT8"
+        "<APP_SHACKBOX_ID:1>7<APP_SHACKBOX_REV:1>0<EOR>\r\n"
+        "<APP_SHACKBOX_ID:1>7<APP_SHACKBOX_REV:1>1<APP_SHACKBOX_DEL:1>Y<EOR>\r\n"
+        "<CALL:5>K7BBB<QSO_DATE:8>20261220<TIME_ON:6>130000<BAND:3>20M<MODE:3>FT8"
+        "<APP_SHACKBOX_ID:1>8<APP_SHACKBOX_REV:1>0<EOR>\r\n"
+        "<CALL:5>K7CCC<QSO_DATE:8>20261220<TIME_ON:6>140000<BAND:3>20M<MODE:3>FT8"
+        "<APP_SHACKBOX_ID:1>9<APP_SHACKBOX_REV:1>0<EOR>\r\n"
+        "<CALL:5>K7CCC<QSO_DATE:8>20261220<TIME_ON:6>140000<BAND:3>40M<MODE:3>FT8"
+        "<APP_SHACKBOX_ID:1>9<APP_SHACKBOX_REV:1>1<EOR>\r\n");
+
+    strcpy(q.call, "K7AAA");            /* deleted: not shown as worked */
+    i = look(&q, 1);
+    CHECK_EQ(i.past.n, 0);
+    CHECK_EQ(i.st[STN_F_LOGS], STN_ST_MISS);
+
+    strcpy(q.call, "K7BBB");            /* a plain contact: worked once */
+    i = look(&q, 1);
+    CHECK_EQ(i.past.n, 1);
+    CHECK_EQ(i.past.last.log, STN_L_APPS);
+
+    strcpy(q.call, "K7CCC");            /* edited: once, at the latest band */
+    i = look(&q, 1);
+    CHECK_EQ(i.past.n, 1);
+    CHECK_STR(i.past.last.band, "40M");
+    CHECK_EQ(i.past.cut, 0);
+}
+
 int main(void)
 {
     test_missing();
@@ -631,6 +672,7 @@ int main(void)
     test_many();
     test_plug();
     test_big();
+    test_book_revisions();
     printf("test_stn_card: an answer kept takes %u bytes, %u are kept; the work area %u bytes of heap\n",
            (unsigned)sizeof(struct slot), STN_KEEP, (unsigned)sizeof(struct work));
     return check_done("test_stn_card");

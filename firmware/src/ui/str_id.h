@@ -68,6 +68,9 @@ enum str_id {
     STR_MENU_DATE_UTC,
     STR_MENU_TIME_UTC,
     STR_MENU_GPS_TIME_SYNC,
+    STR_MENU_CLOCK_CHIP,
+    STR_MENU_CLOCK_CHIP_ZONE,
+    STR_MENU_CLOCK_HELD,
     STR_MENU_NTP_FUNCTION,
     STR_MENU_DV,
     STR_MENU_CS,
@@ -171,6 +174,7 @@ enum str_id {
     STR_MENU_TX_BAND_PLAN,
     STR_MENU_RDS,
     STR_MENU_FT8_IN_BACKGROUND,
+    STR_MENU_LOG_FT8_NO_ASK,
     STR_MENU_MODE_LABELS_ON_SCOPE,
     STR_MENU_SSB_FILTER_SHAPE,
     STR_MENU_CW_FILTER_SHAPE,
@@ -191,6 +195,10 @@ enum str_id {
     STR_MENU_PSKREPORTER_NOTE,
     STR_MENU_HEARD_MAP,
     STR_MENU_HEARD_MAP_NOTE,
+    STR_MENU_NEEDED_MARKS,
+    STR_MENU_NEEDED_SOUND,
+    STR_MENU_NEEDED_AWARDS,
+    STR_MENU_NEEDED_AWARDS_ROW,
     STR_MENU_SOFT,
     STR_MENU_SHARP,
     STR_MENU_FPGA,
@@ -1277,6 +1285,21 @@ enum str_id {
     STR_HOTSPOT_LIST_NOT_BUILT,
     STR_HOTSPOT_LIST_LINKED_TO,
     STR_HOTSPOT_NOT_LINKED,
+    STR_HOTSPOT_LINKS,
+    STR_HOTSPOT_LINKS_TITLE,
+    STR_HOTSPOT_DEFAULT,
+    STR_HOTSPOT_AUTO_HINT,
+    STR_HOTSPOT_FIXED_HINT,
+    STR_HOTSPOT_AUTO_HOLDS,
+    STR_HOTSPOT_AUTO_IN,
+    STR_HOTSPOT_HEARD_TO,
+    STR_HOTSPOT_HEARD_CONVERTED,
+    STR_HOTSPOT_HEARD_NOT_SENT,
+    STR_HOTSPOT_TG_NET_DOWN,
+    STR_HOTSPOT_NETS_LINKED,
+    STR_HOTSPOT_NO_PASS_NET,
+    STR_HOTSPOT_NO_PASS_SERVER,
+    STR_HOTSPOT_PASS_SHORT,
     STR_HOTSPOT_SET_MY_CALL_FIRST,
     STR_HOTSPOT_CHOOSE_A_REFLECTOR,
     STR_HOTSPOT_WI_FI_NOT_CONNECTED,
@@ -2222,6 +2245,9 @@ enum str_id {
     STR_UPD_H_BATTERY,
     STR_UPD_H_MENDED,
     STR_UPD_H_START_ERR,
+    STR_UPD_H_UNREAD,
+    STR_UPD_H_TRIAL_ERR,
+    STR_UPD_H_MIXED,
     STR_UPD_H_CHECKED,
     STR_UPD_N_NO_WIFI,
     STR_UPD_N_BUSY,
@@ -2274,6 +2300,8 @@ enum str_id {
     STR_NAV_DIGI_PACKET_WHAT,
     STR_NAV_DIGI_AWARDS,
     STR_NAV_DIGI_AWARDS_WHAT,
+    STR_NAV_DIGI_LOG,
+    STR_NAV_DIGI_LOG_WHAT,
     STR_NAV_DIGI_MESSAGES,
     STR_NAV_DIGI_MESSAGES_WHAT,
     STR_NAV_DIGI_NETS,
@@ -2414,6 +2442,7 @@ enum str_id {
     STR_QSO_COUNTY,
     STR_QSO_PARK,
     STR_QSO_COMMENT,
+    STR_QSO_LOG,
     STR_RTTY_SHIFT,
     STR_RTTY_BAUD,
     STR_RTTY_REV,
@@ -3193,6 +3222,21 @@ enum str_id {
     STR_AWARD_READING,
     STR_AWARD_NOLOG,
     STR_AWARD_NOMEM,
+    STR_LOGBK_READING,
+    STR_LOGBK_EMPTY,
+    STR_LOGBK_NOMEM,
+    STR_LOGBK_NEWER,
+    STR_LOGBK_OLDER,
+    STR_LOGBK_EXIT,
+    STR_LOGBK_FIND,
+    STR_LOGBK_BAND,
+    STR_LOGBK_MODE,
+    STR_LOGBK_CONF,
+    STR_LOGBK_APPLY,
+    STR_LOGBK_ANY,
+    STR_LOGBK_SEARCH,
+    STR_LOGBK_UNCONF,
+    STR_LOGBK_FILTER,
     STR_MSG_TITLE_RG,
     STR_MSG_TITLE_ICS,
     STR_MSG_NEW_RG,
@@ -3301,7 +3345,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2409
+#define STR_N_BASE 2438
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -3367,6 +3411,9 @@ enum str_id {
 #define STR_MENU_DATE_UTC_EN "Date (UTC)"
 #define STR_MENU_TIME_UTC_EN "Time (UTC)"
 #define STR_MENU_GPS_TIME_SYNC_EN "GPS Time Sync"
+#define STR_MENU_CLOCK_CHIP_EN "from the clock chip"
+#define STR_MENU_CLOCK_CHIP_ZONE_EN "clock chip, zone unknown"
+#define STR_MENU_CLOCK_HELD_EN "runs on, GPS lost %u s"
 #define STR_MENU_NTP_FUNCTION_EN "NTP Function"
 #define STR_MENU_DV_EN "DV"
 #define STR_MENU_CS_EN "CS"
@@ -3470,6 +3517,7 @@ enum str_id {
 #define STR_MENU_TX_BAND_PLAN_EN "TX Band Plan"
 #define STR_MENU_RDS_EN "RDS"
 #define STR_MENU_FT8_IN_BACKGROUND_EN "FT8 in Background"
+#define STR_MENU_LOG_FT8_NO_ASK_EN "Log FT8 without asking"
 #define STR_MENU_MODE_LABELS_ON_SCOPE_EN "Mode Labels on Scope"
 #define STR_MENU_SSB_FILTER_SHAPE_EN "SSB Filter Shape"
 #define STR_MENU_CW_FILTER_SHAPE_EN "CW Filter Shape"
@@ -3490,6 +3538,10 @@ enum str_id {
 #define STR_MENU_PSKREPORTER_NOTE_EN "PSKReporter ON: the stations FT8, FT4, JT65 and WSPR decode are reported over Wi-Fi with your call and 4-character grid (never 6), every 5 minutes at most"
 #define STR_MENU_HEARD_MAP_EN "Heard Map"
 #define STR_MENU_HEARD_MAP_NOTE_EN "Heard Map ON: the stations that reported your own call to wspr.live and PSKReporter are drawn on the CLOCK map over Wi-Fi; receive only, nothing transmits"
+#define STR_MENU_NEEDED_MARKS_EN "Needed Marks"
+#define STR_MENU_NEEDED_SOUND_EN "Needed Sound"
+#define STR_MENU_NEEDED_AWARDS_EN "Awards I Flag"
+#define STR_MENU_NEEDED_AWARDS_ROW_EN "Awards to Flag"
 #define STR_MENU_SOFT_EN "SOFT"
 #define STR_MENU_SHARP_EN "SHARP"
 #define STR_MENU_FPGA_EN "FPGA"
@@ -4576,6 +4628,21 @@ enum str_id {
 #define STR_HOTSPOT_LIST_NOT_BUILT_EN "link not built yet"
 #define STR_HOTSPOT_LIST_LINKED_TO_EN "; linked: %s"
 #define STR_HOTSPOT_NOT_LINKED_EN "not linked"
+#define STR_HOTSPOT_LINKS_EN "LINKS"
+#define STR_HOTSPOT_LINKS_TITLE_EN "RF MODE and networks (NET2=, NET3=: the card's HOTSPOT.TXT)"
+#define STR_HOTSPOT_DEFAULT_EN "default"
+#define STR_HOTSPOT_AUTO_HINT_EN "AUTO: with LINK ON it steps through the RF page's modes on FREQ"
+#define STR_HOTSPOT_FIXED_HINT_EN "FIXED: the radio stays in the mode you set"
+#define STR_HOTSPOT_AUTO_HOLDS_EN "RF MODE AUTO: %s call"
+#define STR_HOTSPOT_AUTO_IN_EN "RF MODE AUTO: listens in %s"
+#define STR_HOTSPOT_HEARD_TO_EN "%s heard > %s"
+#define STR_HOTSPOT_HEARD_CONVERTED_EN "%s heard > %s, converted"
+#define STR_HOTSPOT_HEARD_NOT_SENT_EN "%s heard, not sent: %s"
+#define STR_HOTSPOT_TG_NET_DOWN_EN "NET%d has this TG, not linked"
+#define STR_HOTSPOT_NETS_LINKED_EN "%d of %d networks linked"
+#define STR_HOTSPOT_NO_PASS_NET_EN "no password for this network"
+#define STR_HOTSPOT_NO_PASS_SERVER_EN "no password for this server"
+#define STR_HOTSPOT_PASS_SHORT_EN "password under 4 characters"
 #define STR_HOTSPOT_SET_MY_CALL_FIRST_EN "Set My Call first (SET > My Station)"
 #define STR_HOTSPOT_CHOOSE_A_REFLECTOR_EN "choose a reflector"
 #define STR_HOTSPOT_WI_FI_NOT_CONNECTED_EN "Wi-Fi not connected"
@@ -5501,13 +5568,13 @@ enum str_id {
 #define STR_UPD_E_BATTERY_EN "Refused: the battery is low; charge it or connect power"
 #define STR_UPD_E_TX_EN "Refused: Transmit is ON or keyed; turn Transmit OFF first"
 #define STR_UPD_E_NOTHING_BACK_EN "Nothing to go back to: no earlier version is kept"
-#define STR_UPD_E_KEPT_MISSING_EN "Cannot go back: a kept file is missing; nothing changed"
-#define STR_UPD_E_FULL_EN "Not enough room on the card for this update"
+#define STR_UPD_E_KEPT_MISSING_EN "Cannot go back: a kept file is missing or damaged; nothing changed"
+#define STR_UPD_E_FULL_EN "Not enough room on the card; nothing changed"
 #define STR_UPD_E_RECOVER_EN "A cut update is on the card: restart the radio to mend it"
 #define STR_UPD_E_NOMEM_EN "Not enough memory now: close other pages and try again"
 #define STR_UPD_E_NOKEY_EN "This build has no release key: nothing can be accepted"
 #define STR_UPD_E_CARD_EN "Card error %d: nothing installed"
-#define STR_UPD_E_BROKEN_EN "The card may hold a mix of versions: copy it with a card reader"
+#define STR_UPD_E_BROKEN_EN "Card error: restart to try again; if it stays, use a card reader"
 #define STR_UPD_E_OTHER_EN "Stopped (%d): the old version is kept"
 #define STR_UPD_R_HASH_EN "Stopped: a file did not match the signed manifest; old version kept"
 #define STR_UPD_R_LONG_EN "Stopped: a file was longer than the manifest says; old version kept"
@@ -5521,6 +5588,9 @@ enum str_id {
 #define STR_UPD_H_BATTERY_EN "Battery low: charge it or connect power to update"
 #define STR_UPD_H_MENDED_EN "This start mended a cut update: the old version runs"
 #define STR_UPD_H_START_ERR_EN "A cut update could not be mended (%d): copy the card"
+#define STR_UPD_H_UNREAD_EN "The card could not be read at this start (%d): switch off and on"
+#define STR_UPD_H_TRIAL_ERR_EN "This version kept failing; the old one could not be put back (%d)"
+#define STR_UPD_H_MIXED_EN "The cut update may have left a newer app or map: INSTALL again"
 #define STR_UPD_H_CHECKED_EN "Every file is checked against the signed manifest before install"
 #define STR_UPD_N_NO_WIFI_EN "Wi-Fi is not joined"
 #define STR_UPD_N_BUSY_EN "the Wi-Fi link is in use by another page"
@@ -5573,6 +5643,8 @@ enum str_id {
 #define STR_NAV_DIGI_PACKET_WHAT_EN "1200/9600 AX.25, FX.25, IL2P monitor (card app)"
 #define STR_NAV_DIGI_AWARDS_EN "AWARDS"
 #define STR_NAV_DIGI_AWARDS_WHAT_EN "DXCC, WAS, VUCC, POTA, SOTA from your log (card app)"
+#define STR_NAV_DIGI_LOG_EN "LOG"
+#define STR_NAV_DIGI_LOG_WHAT_EN "the one logbook, newest first; search and export (card app)"
 #define STR_NAV_DIGI_MESSAGES_EN "MESSAGES"
 #define STR_NAV_DIGI_MESSAGES_WHAT_EN "Radiogram and ICS-213 forms"
 #define STR_NAV_DIGI_NETS_EN "NETS"
@@ -5713,6 +5785,7 @@ enum str_id {
 #define STR_QSO_COUNTY_EN "County"
 #define STR_QSO_PARK_EN "Park/ref"
 #define STR_QSO_COMMENT_EN "Comment"
+#define STR_QSO_LOG_EN "LOG"
 #define STR_RTTY_SHIFT_EN "SHIFT"
 #define STR_RTTY_BAUD_EN "BAUD"
 #define STR_RTTY_REV_EN "REV"
@@ -6492,6 +6565,21 @@ enum str_id {
 #define STR_AWARD_READING_EN "Reading the log..."
 #define STR_AWARD_NOLOG_EN "No log on the card yet"
 #define STR_AWARD_NOMEM_EN "Not enough memory for the tracker"
+#define STR_LOGBK_READING_EN "Reading the log..."
+#define STR_LOGBK_EMPTY_EN "No contacts yet"
+#define STR_LOGBK_NOMEM_EN "Not enough memory"
+#define STR_LOGBK_NEWER_EN "NEWER"
+#define STR_LOGBK_OLDER_EN "OLDER"
+#define STR_LOGBK_EXIT_EN "EXIT"
+#define STR_LOGBK_FIND_EN "FIND"
+#define STR_LOGBK_BAND_EN "BAND"
+#define STR_LOGBK_MODE_EN "MODE"
+#define STR_LOGBK_CONF_EN "CONF"
+#define STR_LOGBK_APPLY_EN "APPLY"
+#define STR_LOGBK_ANY_EN "Any"
+#define STR_LOGBK_SEARCH_EN "Search: band, mode, confirmation"
+#define STR_LOGBK_UNCONF_EN "not confirmed"
+#define STR_LOGBK_FILTER_EN " [search]"
 #define STR_MSG_TITLE_RG_EN "Radiogram"
 #define STR_MSG_TITLE_ICS_EN "ICS-213"
 #define STR_MSG_NEW_RG_EN "New radiogram"
@@ -6660,6 +6748,9 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_DATE_UTC",
     "MENU_TIME_UTC",
     "MENU_GPS_TIME_SYNC",
+    "MENU_CLOCK_CHIP",
+    "MENU_CLOCK_CHIP_ZONE",
+    "MENU_CLOCK_HELD",
     "MENU_NTP_FUNCTION",
     "MENU_DV",
     "MENU_CS",
@@ -6763,6 +6854,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_TX_BAND_PLAN",
     "MENU_RDS",
     "MENU_FT8_IN_BACKGROUND",
+    "MENU_LOG_FT8_NO_ASK",
     "MENU_MODE_LABELS_ON_SCOPE",
     "MENU_SSB_FILTER_SHAPE",
     "MENU_CW_FILTER_SHAPE",
@@ -6783,6 +6875,10 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_PSKREPORTER_NOTE",
     "MENU_HEARD_MAP",
     "MENU_HEARD_MAP_NOTE",
+    "MENU_NEEDED_MARKS",
+    "MENU_NEEDED_SOUND",
+    "MENU_NEEDED_AWARDS",
+    "MENU_NEEDED_AWARDS_ROW",
     "MENU_SOFT",
     "MENU_SHARP",
     "MENU_FPGA",
@@ -7869,6 +7965,21 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_LIST_NOT_BUILT",
     "HOTSPOT_LIST_LINKED_TO",
     "HOTSPOT_NOT_LINKED",
+    "HOTSPOT_LINKS",
+    "HOTSPOT_LINKS_TITLE",
+    "HOTSPOT_DEFAULT",
+    "HOTSPOT_AUTO_HINT",
+    "HOTSPOT_FIXED_HINT",
+    "HOTSPOT_AUTO_HOLDS",
+    "HOTSPOT_AUTO_IN",
+    "HOTSPOT_HEARD_TO",
+    "HOTSPOT_HEARD_CONVERTED",
+    "HOTSPOT_HEARD_NOT_SENT",
+    "HOTSPOT_TG_NET_DOWN",
+    "HOTSPOT_NETS_LINKED",
+    "HOTSPOT_NO_PASS_NET",
+    "HOTSPOT_NO_PASS_SERVER",
+    "HOTSPOT_PASS_SHORT",
     "HOTSPOT_SET_MY_CALL_FIRST",
     "HOTSPOT_CHOOSE_A_REFLECTOR",
     "HOTSPOT_WI_FI_NOT_CONNECTED",
@@ -8814,6 +8925,9 @@ static const char *const lang_key_names[STR_N] = {
     "UPD_H_BATTERY",
     "UPD_H_MENDED",
     "UPD_H_START_ERR",
+    "UPD_H_UNREAD",
+    "UPD_H_TRIAL_ERR",
+    "UPD_H_MIXED",
     "UPD_H_CHECKED",
     "UPD_N_NO_WIFI",
     "UPD_N_BUSY",
@@ -8866,6 +8980,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_PACKET_WHAT",
     "NAV_DIGI_AWARDS",
     "NAV_DIGI_AWARDS_WHAT",
+    "NAV_DIGI_LOG",
+    "NAV_DIGI_LOG_WHAT",
     "NAV_DIGI_MESSAGES",
     "NAV_DIGI_MESSAGES_WHAT",
     "NAV_DIGI_NETS",
@@ -9006,6 +9122,7 @@ static const char *const lang_key_names[STR_N] = {
     "QSO_COUNTY",
     "QSO_PARK",
     "QSO_COMMENT",
+    "QSO_LOG",
     "RTTY_SHIFT",
     "RTTY_BAUD",
     "RTTY_REV",
@@ -9785,6 +9902,21 @@ static const char *const lang_key_names[STR_N] = {
     "AWARD_READING",
     "AWARD_NOLOG",
     "AWARD_NOMEM",
+    "LOGBK_READING",
+    "LOGBK_EMPTY",
+    "LOGBK_NOMEM",
+    "LOGBK_NEWER",
+    "LOGBK_OLDER",
+    "LOGBK_EXIT",
+    "LOGBK_FIND",
+    "LOGBK_BAND",
+    "LOGBK_MODE",
+    "LOGBK_CONF",
+    "LOGBK_APPLY",
+    "LOGBK_ANY",
+    "LOGBK_SEARCH",
+    "LOGBK_UNCONF",
+    "LOGBK_FILTER",
     "MSG_TITLE_RG",
     "MSG_TITLE_ICS",
     "MSG_NEW_RG",

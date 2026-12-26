@@ -75,6 +75,16 @@ uint32_t aw_core_table_entities(void);
 /* Stream a chunk of ADIF (whole records) through the tracker; records read. */
 uint32_t aw_core_feed(const uint8_t *text, uint32_t len);
 
+/* Start the "count a contact once across files" set over @mem (@words
+ * 32-bit slots the caller lends). Clears it; words 0 turns deduping off. */
+void aw_core_dedup_reset(uint32_t *mem, uint32_t words);
+
+/* Like aw_core_feed, but skip any record whose (call, band, mode group, UTC
+ * day) signature was already fed since the last aw_core_dedup_reset, so a
+ * contact logged in BOTH the one logbook and an old file (APPLOG, a POTA day
+ * file, the emergency log) counts once. Returns the records actually fed. */
+uint32_t aw_core_feed_once(const uint8_t *text, uint32_t len);
+
 /* Reads once a scan is done (the tracker is not written meanwhile). */
 void aw_core_totals(uint32_t *counted, uint32_t *skipped, uint32_t *overflow);
 uint32_t aw_core_count(uint32_t award, uint32_t slot, int confirmed);

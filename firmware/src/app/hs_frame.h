@@ -6,7 +6,8 @@
  * The voice frame is the one the radio's own vocoder takes (call_rx.h
  * CI_FRAME, hs_core.h HSC_*): AMBE+2 in DMR's 72-bit form, 9 bytes (DMR,
  * YSF V/D, NXDN: the same frame in all three, so cross-mode between them
- * is framing only); D-STAR's AMBE, 9 bytes; Codec 2 3200, 8 bytes.
+ * is framing only); D-STAR's AMBE, 9 bytes; Codec 2 3200, 8 bytes; P25's
+ * IMBE without its error correction, 11 bytes (hs_refl.h).
  *
  *   DMR  (hbp.h DMRD): a voice LC header burst, then voice bursts A..F
  *        of 3 frames each (A the voice sync, B..E the embedded LC's four
@@ -28,7 +29,7 @@
 
 #include <stdint.h>
 
-#define HS_FRAME_MAX 9                  /* the largest voice frame, bytes */
+#define HS_FRAME_MAX 11                 /* the largest voice frame, bytes (P25's IMBE, hs_refl.h) */
 
 /* ------------------------------------------------------------ jitter buffer
  * Frames from the network, played one every HSJ_FRAME_MS once HSJ_PREBUF

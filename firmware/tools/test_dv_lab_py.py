@@ -235,6 +235,34 @@ def test_p25(ctrl):
     ok("last_src=4660" in ctrl.cmd("STAT p25"), "P25 read the LDU1 source id")
     ok(ctrl.cmd("STAT p25").split("ends=")[1].split()[0] != "0", "P25 saw the stream end flag")
     ctrl.cmd("PARROT p25 off")
+    # voice: a superframe of the records as published, relayed back as they are
+    ctrl.cmd("RESET p25")
+    s.send(poll)
+    s.recv(64)
+    sizes = [22, 14] + [17] * 6 + [16] + [22, 14] + [17] * 6 + [16]
+    offs = [10, 1] + [5] * 6 + [4] + [10, 1] + [5] * 6 + [4]
+    sup, voice = [], b""
+    for i in range(18):
+        v = bytes((i * 11 + k) & 0xFF for k in range(11))
+        rec = bytearray(sizes[i])
+        rec[0] = 0x62 + i
+        rec[offs[i]:offs[i] + 11] = v
+        sup.append(bytes(rec))
+        voice += v
+    ctrl.cmd("PARROT p25 on 20")
+    for f in sup + [endf]:
+        s.send(f)
+    got = recv_frames(s, 19, 3.0)
+    ok(got == sup + [endf], "P25 voice records come back byte for byte (%d)" % len(got))
+    st = ctrl.cmd("STAT p25")
+    ok("voice=18 badrec=0 gaps=0" in st, "P25 the lab read 18 voice records: " + st)
+    ok("imbe=" + hashlib.sha256(voice).hexdigest()[:8] in st, "P25 the lab read their voice bytes")
+    s.send(sup[3][:-1])
+    s.send(sup[9])
+    time.sleep(0.1)
+    st = ctrl.cmd("STAT p25")
+    ok("voice=19 badrec=1 gaps=1" in st, "P25 a short record and a gap are told: " + st)
+    ctrl.cmd("PARROT p25 off")
     s.send(bytes([0xF1]))                                   # unlink
     time.sleep(0.1)
     ok(ctrl.cmd("LINKED p25") == "0", "P25 unlink")

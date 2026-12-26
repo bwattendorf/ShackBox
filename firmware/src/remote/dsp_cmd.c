@@ -44,6 +44,8 @@ const struct dsp_image *dsp_files_fpga(const char *name) __attribute__((weak));
 /* app/bt_cmd.c, in the app only: the Bluetooth search and pairing
  * (BOOT.BIN starts no BT task) */
 int bt_cmd_more(int argc, char **argv) __attribute__((weak));
+/* the clock chip's lines of "gps" (app/utc_clock.c): APP.BIN only */
+void gps_cmd_clock(void) __attribute__((weak));
 
 /* rtos/settings.c, in the app only (for "tx region": BOOT.BIN has none) */
 void settings_get(struct settings *s) __attribute__((weak));
@@ -1291,6 +1293,8 @@ int cmd_gps(int argc, char **argv)
             say("UTC %04d-%02d-%02d %02d:%02d:%02d\n", gps.year, gps.month, gps.day, gps.hh, gps.mm, gps.ss);
         say("lines %u, bad checksums %u, overruns %u, bytes %u\n", gps.lines, gps.bad_sums, gps.overruns,
             gps.rx_bytes);
+        if (gps_cmd_clock)
+            gps_cmd_clock();
     } else if ((same_text(argv[0], "on") || same_text(argv[0], "off")) && argc == 1) {
         gps_set_on(same_text(argv[0], "on"));   /* not kept: the GPS page's key is */
     } else if (same_text(argv[0], "raw") && argc == 2) {

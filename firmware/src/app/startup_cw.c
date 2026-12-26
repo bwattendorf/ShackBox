@@ -11,6 +11,7 @@
 #include "startup_cw.h"
 #include "timeset.h"
 #include "tz_clock.h"
+#include "utc_clock.h"
 
 int startup_cw_date_ok(int year, int month, int day, int hh, int mm, int offset_q)
 {
@@ -25,6 +26,22 @@ int startup_cw_date_ok(int year, int month, int day, int hh, int mm, int offset_
     on = m < 0 ? -1 : m >= 1440 ? 1 : 0;
     day_of = month == 12 ? day + on : month == 1 ? 31 + day + on : 0;
     return day_of >= 24 && day_of <= 32;
+}
+
+int startup_cw_chip_ok(uint32_t t, int raw, int tz_known, int offset_q)
+{
+    struct timeset_tm c;
+    int lo = offset_q, hi = offset_q;
+
+    if (!tz_known)
+        lo = -48, hi = 56;              /* every zone there is: UTC-12 .. UTC+14 */
+    if (raw) {                          /* it may be local time already */
+        lo = lo < 0 ? lo : 0;
+        hi = hi > 0 ? hi : 0;
+    }
+    timeset_civil(t, &c);               /* the days run on: both ends in, all between are */
+    return startup_cw_date_ok(c.year, c.month, c.day, c.hh, c.mm, lo) &&
+           startup_cw_date_ok(c.year, c.month, c.day, c.hh, c.mm, hi);
 }
 
 int startup_cw_on(const struct settings *s)
@@ -183,7 +200,7 @@ const char *startup_cw_why_text(enum startup_cw_why why)
     case SCW_PLAY:     return "played";
     case SCW_OFF:      return "OFF in SET > Display";
     case SCW_APP:      return "back from an app, not a power-up";
-    case SCW_NO_CLOCK: return "no time from the GPS";
+    case SCW_NO_CLOCK: return "no time from the GPS, no sure date from the clock chip";
     case SCW_NOT_XMAS: return "not December 24 to January 1 here";
     case SCW_MUTED:    return "AF gain 0";
     case SCW_HEADSET:  return "the audio on the Bluetooth headset alone";
@@ -244,6 +261,7 @@ static void start(uint32_t now)
     struct settings s;
     struct startup_cw_in in;
     struct morse_tone t;
+    struct utc_now u;
     char text[STARTUP_CW_MAX + 1];
     struct handover h;
     enum startup_cw_why why;
@@ -262,6 +280,16 @@ static void start(uint32_t now)
     in.mm = gps.mm;
     in.offset_q = tz_clock_offset_q();
     in.touched = sc.touched;
+    if (!in.clock_ok && utc_clock_get(&u) && startup_cw_chip_ok(u.unix_s, u.src == UTC_CHIP_RAW, tz_clock_known(),
+                                                                in.offset_q)) {
+        struct timeset_tm c;            /* the clock chip: only when the date is sure */
+
+        timeset_civil(u.unix_s, &c);
+        in.year = c.year, in.month = c.month, in.day = c.day, in.hh = c.hh, in.mm = c.mm;
+        if (!tz_clock_known())
+            in.offset_q = 0;
+        in.clock_ok = 1;
+    }
     why = startup_cw_why_not(&in);
     if (why == SCW_NO_CLOCK && now - sc.up_ms < STARTUP_CW_CLOCK_WAIT_MS)
         return;                         /* the GPS's time may come yet */

@@ -57,6 +57,12 @@ uint32_t sbx_wefax_work_size(void) { return 60000; }
 static struct kit_rx the_rx = { .hz = 14025300, .mode = KIT_CW, .up = 1, .cw_pitch = 600 };
 int app_kit_radio_up(void) { return 1; }
 void app_kit_exit(void) { }
+int kit_out_qso(const char *call, const char *grid, const char *mode, const char *submode,
+                const char *rst_sent, const char *rst_rcvd)
+{
+    (void)call; (void)grid; (void)mode; (void)submode; (void)rst_sent; (void)rst_rcvd;
+    return 0;
+}
 int kit_rx_audio(int r, void (*t)(int16_t)) { (void)r; (void)t; return 0; }
 int kit_rx_get(int r, struct kit_rx *o) { (void)r; *o = the_rx; return 0; }
 void rx_feed_sample(int16_t s) { (void)s; }

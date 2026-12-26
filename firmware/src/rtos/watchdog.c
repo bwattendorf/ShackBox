@@ -120,6 +120,7 @@ void __attribute__((noreturn)) recover_main(const char *why)
     OSTM_TT(OSTM1) = 1;
     irq_stop();
     transfer_cancel();
+    remote_no_wait();
     say("\nAPP.BIN stopped: %s\n", text);
     start_boot(text);                   /* from the card; returns if it cannot */
 

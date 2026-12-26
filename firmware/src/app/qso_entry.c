@@ -75,7 +75,7 @@ static int draft_class(void)
 {
     const char *m, *s;
 
-    qso_mode_adif(k.d.mode, &m, &s);
+    qso_draft_mode(&k.d, &m, &s);
     return qso_class_of(m, s[0] ? s : 0);
 }
 
@@ -118,7 +118,7 @@ static void draw(void)
     if (!k.open)
         return;
     set(k.call, k.d.call[0] ? k.d.call : "-");
-    qso_mode_adif(k.d.mode, &m, &s);
+    qso_draft_mode(&k.d, &m, &s);
 
     /* the band/frequency/mode and the time with its source */
     {
@@ -542,7 +542,7 @@ void qso_entry_say(void)
     say("qso: open=\"%d\"\n", k.open);
     if (!k.open)
         return;
-    qso_mode_adif(k.d.mode, &m, &s);
+    qso_draft_mode(&k.d, &m, &s);
     say("qso: call=\"%s\"\n", k.d.call);
     say("qso: hz=\"%lu\" mode=\"%s\" submode=\"%s\"\n", (unsigned long)k.d.hz, m, s);
     say("qso: time=\"%08lu %06lu\" src=\"%c\"\n", (unsigned long)k.date, (unsigned long)k.time, k.tsrc);

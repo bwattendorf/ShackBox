@@ -24,8 +24,8 @@ enum nv_net {
     NV_DMR,             /* DMR, Homebrew (HSN_DMR); needs a DMR ID */
     NV_YSF,             /* YSF/FCS reflector (HSN_YSF) */
     NV_M17,             /* M17 reflector (HSN_M17) */
-    NV_P25,             /* P25 reflector (HSN_P25): who is talking, no sound */
-    NV_NXDN,            /* NXDN reflector (HSN_NXDN): the same */
+    NV_P25,             /* P25 reflector (HSN_P25) */
+    NV_NXDN,            /* NXDN reflector (HSN_NXDN): who is talking, no sound */
     NV_ALLSTAR,         /* AllStar Link (not built: terms open) */
     NV_ECHOLINK,        /* EchoLink (not built: research first) */
     NV_N
@@ -62,7 +62,7 @@ const char *nv_net_name(int net);               /* "D-STAR", "DMR", ...; "?" out
 int nv_net_from_name(const char *s, int len);   /* a token to nv_net, -1 if none; case ignored */
 int nv_net_is_built(const struct nv_caps *c, int net);  /* 1 if this build links it */
 int nv_net_hs(int net);                         /* HSN_* (hs_core.h), -1 not a hotspot network */
-int nv_net_has_sound(int net);                  /* 0: P25, NXDN: a call's IDs only (hs_net.c mon_in) */
+int nv_net_has_sound(int net);                  /* 0: NXDN: a call's IDs only (hs_net.c refl_in) */
 int nv_net_needs_dmr_id(int net);               /* 1 for DMR */
 enum nv_ready nv_ready_of(const struct nv_caps *c, const struct nv_inputs *in, int net);
 const char *nv_ready_text(enum nv_ready r);     /* a plain-words line (English; the page shows a str_id) */

@@ -1,5 +1,13 @@
-/* One UDP socket to one peer (udp_peer.c), for the hotspot (app/hotspot.c):
- * the smallest send and receive the Wi-Fi layer needs for it.
+/* A UDP socket to a peer (udp_peer.c), for the hotspot (app/hotspot.c):
+ * the smallest send and receive the Wi-Fi layer needs for it. Peer 0 is
+ * the hotspot's first network, as it always was; peers 1 and 2 are its
+ * second and third (hs_nets.h), their memory (about 2.6 KB each, the
+ * packets waiting) lent from the heap when first opened, and kept.
+ *
+ * Sockets: the Wi-Fi chip has 16 in all (SL_MAX_SOCKETS), and the web
+ * server alone may hold 9 (its listener and 8 connections). A socket the
+ * chip does not give is not an error to insist on: no_socket is set, the
+ * peer waits as after a failed name lookup, and the hotspot says so.
  *
  * Any task asks (udp_peer_open, udp_peer_send, udp_peer_close); the Wi-Fi
  * task, which alone calls SimpleLink, does it in udp_peer_poll(): finds the
@@ -33,6 +41,13 @@ typedef void (*udp_peer_rx_fn)(const uint8_t *p, int n);
  * @port, our @local_port; a change of any closes the socket first */
 void udp_peer_open(const char *host, uint32_t ip, uint16_t port, uint16_t local_port, udp_peer_rx_fn rx);
 void udp_peer_close(void);
+/* the same for peer @k, 0..UDP_PEERS - 1 (0: the ones above and below).
+ * udp_peer_open_n: 1, or 0 no memory for it (nothing asked) */
+#define UDP_PEERS 3
+int udp_peer_open_n(int k, const char *host, uint32_t ip, uint16_t port, uint16_t local_port, udp_peer_rx_fn rx);
+void udp_peer_close_n(int k);
+int udp_peer_send_n(int k, const void *p, int n);
+int udp_peer_idle_n(int k);
 /* any task: a datagram queued for the peer; 0 if the queue is full, it is
  * too long, or the socket is not asked for */
 int udp_peer_send(const void *p, int n);
@@ -43,8 +58,11 @@ struct udp_peer_info {
     uint32_t ip;                        /* the peer's, host order; 0 unknown */
     uint32_t retry_ms;                  /* UDPP_NO_ADDRESS: to the next try */
     uint32_t sent, received, dropped;
+    int no_socket;                      /* UDPP_NO_ADDRESS: the name is known, the chip had no socket free */
 };
 void udp_peer_info(struct udp_peer_info *i);
+void udp_peer_info_n(int k, struct udp_peer_info *i);
+int udp_peer_any(void);                 /* 1: any peer is asked for (any task) */
 
 /* the Wi-Fi task */
 int udp_peer_poll(int have_ip);         /* 1 if data moved: call again soon */

@@ -56,7 +56,8 @@ void radio_tx_force_off(int why) { (void)why; note("tx off"); }
 void irq_attach(unsigned id, void (*fn)(void), unsigned prio, enum irq_trigger trigger) { (void)id; (void)fn; (void)prio; (void)trigger; }
 void irq_stop(void) { note("irq stop"); }
 void transfer_cancel(void) { note("transfer"); }
-void say(const char *fmt, ...) { (void)fmt; }
+void say(const char *fmt, ...) { (void)fmt; note("say"); }
+void remote_no_wait(void) { note("no wait"); }
 static int card_ok;
 void start_boot(const char *why) { (void)why; note("start_boot"); if (card_ok) boot_in_ram(); }
 void usb_stop(void) { note("usb stop"); }
@@ -90,6 +91,8 @@ int main(void)
     CHECK_EQ(index_of("tx off"), 0);                /* first of all */
     CHECK(index_of("wdt stop") > 0);
     CHECK(index_of("irq stop") > 0 && index_of("irq stop") < index_of("start_boot"));
+    /* the tick is stopped: say() may not wait for a network client from here on */
+    CHECK(index_of("no wait") > 0 && index_of("no wait") < index_of("say"));
     CHECK(index_of("mmu off") > index_of("start_boot") && index_of("mmu off") < index_of("jump"));
     CHECK_STR(why_buf, "hung: a test");
     CHECK_EQ(REMOTE_STAY, REMOTE_STAY_MAGIC);

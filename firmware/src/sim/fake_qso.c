@@ -113,3 +113,33 @@ uint32_t qso_net_time(uint32_t now_ms)
 }
 
 void qso_ntp_poll(void) {}
+
+/* More logbook FFI (crates/logbook, not linked by the simulator). AWARDS's
+ * engine (awards_work.c) uses these for the cross-file "count once"
+ * signature; the simulator does not dedup (it has no real card logbook), so
+ * sbx_logj_read reads nothing and every record is fed. sbx_logj_band_id and
+ * sbx_logj_mode_class are already stubbed above (the FT8 page needs them). */
+uint32_t sbx_logj_call_hash32(const char *call)
+{
+    uint32_t h = 2166136261u;
+    if (call)
+        while (*call)
+            h = (h ^ (uint8_t)*call++) * 16777619u;
+    return h;
+}
+
+int sbx_logj_read(const uint8_t *data, uint32_t len, uint8_t *line, uint32_t line_cap,
+                  int require_ck, void (*cb)(const struct sbx_logj_entry *, void *),
+                  void *user, uint32_t *skipped)
+{
+    (void)data;
+    (void)len;
+    (void)line;
+    (void)line_cap;
+    (void)require_ck;
+    (void)cb;
+    (void)user;
+    if (skipped)
+        *skipped = 0;
+    return 0;                           /* nothing parsed: the sim feeds all records */
+}

@@ -184,6 +184,70 @@ pub extern "C" fn sbx_ft8q_log_done(date: u32, time: u32, freq_hz: u32) -> c_int
     r
 }
 
+/// Copy `s` into the C buffer `out` of `cap` bytes, truncated and
+/// NUL-terminated. Nothing if `cap` is 0.
+///
+/// # Safety
+/// `out` is valid for `cap` bytes.
+unsafe fn copy_str(s: &str, out: *mut c_char, cap: u32) {
+    let cap = cap as usize;
+    if cap == 0 {
+        return;
+    }
+    let b = s.as_bytes();
+    let n = b.len().min(cap - 1);
+    unsafe {
+        core::ptr::copy_nonoverlapping(b.as_ptr(), out.cast(), n);
+        *out.add(n) = 0;
+    }
+}
+
+/// Fill the finished contact's fields without logging it: the call into
+/// `call` (`call_cap` bytes, NUL-terminated and truncated to fit), the
+/// four-character grid (or "") into `grid` (`grid_cap`), and the two
+/// reports ("-09" ...) into `sent` and `rcvd` (8 bytes each). Returns 1 if
+/// a finished contact waits, 0 if none. Shows the contact (e.g. on the
+/// entry card) before it is logged; then `sbx_ft8q_log_done` logs it here,
+/// or `sbx_ft8q_done_drop` discards it (logged another way).
+///
+/// # Safety
+/// `call` and `grid` are valid for their capacities; `sent` and `rcvd` for
+/// 8 bytes each.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_ft8q_result(
+    call: *mut c_char,
+    call_cap: u32,
+    grid: *mut c_char,
+    grid_cap: u32,
+    sent: *mut c_char,
+    rcvd: *mut c_char,
+) -> c_int {
+    let Some(d) = st().done.as_ref() else {
+        return 0;
+    };
+    if call.is_null() || grid.is_null() || sent.is_null() || rcvd.is_null() {
+        return 0;
+    }
+    let mut s = [0u8; 8];
+    let mut r = [0u8; 8];
+    fmt_db(d.sent_db, &mut s);
+    fmt_db(d.rcvd_db, &mut r);
+    unsafe {
+        copy_str(d.call.as_str(), call, call_cap);
+        copy_str(d.grid.as_str(), grid, grid_cap);
+        core::ptr::copy_nonoverlapping(s.as_ptr(), sent.cast(), 8);
+        core::ptr::copy_nonoverlapping(r.as_ptr(), rcvd.cast(), 8);
+    }
+    1
+}
+
+/// Discard the finished contact without logging it (it was logged another
+/// way, such as through the entry card). No effect if none waits.
+#[no_mangle]
+pub extern "C" fn sbx_ft8q_done_drop() {
+    st().done = None;
+}
+
 /// "-09", "+05" and so on, NUL-terminated.
 fn fmt_db(db: i8, out: &mut [u8; 8]) {
     let n = db.unsigned_abs();
@@ -259,5 +323,62 @@ mod tests {
             unsafe { sbx_ft8q_init(core::ptr::null(), c"FN42".as_ptr()) },
             -1
         );
+    }
+
+    #[test]
+    fn result_reads_the_finished_contact_and_drop_clears_it() {
+        let _g = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        sbx_log_clear();
+        unsafe { sbx_log_set_call(c"W1BAW".as_ptr()) };
+        assert_eq!(
+            unsafe { sbx_ft8q_init(c"W1BAW".as_ptr(), c"FN42".as_ptr()) },
+            0
+        );
+        let mut call = [0u8; 16];
+        let mut grid = [0u8; 8];
+        let mut sent = [0u8; 8];
+        let mut rcvd = [0u8; 8];
+        let read = |call: &mut [u8; 16],
+                    grid: &mut [u8; 8],
+                    sent: &mut [u8; 8],
+                    rcvd: &mut [u8; 8]| unsafe {
+            sbx_ft8q_result(
+                call.as_mut_ptr().cast(),
+                16,
+                grid.as_mut_ptr().cast(),
+                8,
+                sent.as_mut_ptr().cast(),
+                rcvd.as_mut_ptr().cast(),
+            )
+        };
+        // Nothing finished yet.
+        assert_eq!(read(&mut call, &mut grid, &mut sent, &mut rcvd), 0);
+        sbx_ft8q_call_cq();
+        let _ = next();
+        assert_eq!(
+            unsafe { sbx_ft8q_hear(c"W1BAW K1ABC FN31".as_ptr(), -6) },
+            1
+        );
+        let _ = next();
+        assert_eq!(
+            unsafe { sbx_ft8q_hear(c"W1BAW K1ABC R+02".as_ptr(), -6) },
+            1
+        );
+        // A finished contact waits: its fields read without logging.
+        assert_eq!(sbx_ft8q_done_waiting(), 1);
+        assert_eq!(read(&mut call, &mut grid, &mut sent, &mut rcvd), 1);
+        let cstr = |b: &[u8]| {
+            let n = b.iter().position(|&c| c == 0).unwrap_or(b.len());
+            core::str::from_utf8(&b[..n]).unwrap().to_string()
+        };
+        assert_eq!(cstr(&call), "K1ABC");
+        assert_eq!(cstr(&grid), "FN31");
+        assert_eq!(cstr(&sent), "-06");
+        assert_eq!(cstr(&rcvd), "+02");
+        // Dropping it clears it without adding to the log.
+        sbx_ft8q_done_drop();
+        assert_eq!(sbx_ft8q_done_waiting(), 0);
+        assert_eq!(read(&mut call, &mut grid, &mut sent, &mut rcvd), 0);
+        assert_eq!(sbx_log_count(), 0);
     }
 }

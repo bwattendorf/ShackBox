@@ -44,7 +44,7 @@ SIM_NOT += app/needed.c
 SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(wildcard ui/*.c ui/fonts/*.c) gui/lv_port.c gui/tiles.c \
            lib/lib.c lib/json.c lib/app_image.c lib/handover.c lib/launch.c lib/launch_cp.c lib/ui_inject.c fs/fat.c fs/sd_paths.c tests/host/host.c tests/host/psk_gen.c \
-           $(filter-out $(SIM_NOT),$(wildcard modes/*.c vocoder/*.c)) rtos/settings.c remote/card.c \
+           $(filter-out $(SIM_NOT),$(wildcard modes/*.c vocoder/*.c)) rtos/settings.c remote/card.c drivers/rtc_rx8803.c \
            drivers/keys.c drivers/dials.c drivers/bt_frames.c drivers/passband.c drivers/filpreset.c drivers/tx_guard.c drivers/ssb_rx.c drivers/rx_dsp.c drivers/cw_key.c drivers/flash_wait.c drivers/duplex.c drivers/txfreq.c drivers/tone_sql.c drivers/vox.c \
            apps/kit/kit_radio.c apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c apps/hamclock/hc_clock.c \
            $(filter-out sim/sim_app.c sim/label_fit.c,$(wildcard sim/*.c))
@@ -62,7 +62,7 @@ SIM_INC := -Isim/include -Isim -Iapp -Iapps/hamclock -Iapps/cwskim -Iapps/wefax 
 # unsigned long on ARM (%lu) and unsigned int here
 SIM_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-builtin \
               -fno-tree-loop-distribute-patterns -MMD -MP \
-              -include sim/include/sim_pre.h $(SIM_INC) -DSIM=1
+              -include sim/include/sim_pre.h $(SIM_INC) -DSIM=1 -DUTC_CLOCK_FLOOR=1735689600u
 SIM_LIBS := -lm
 # SAN=1: AddressSanitizer and UBSan, for the all-pages test
 # (tools/test_sim_all_pages.py): each memory error or undefined behaviour

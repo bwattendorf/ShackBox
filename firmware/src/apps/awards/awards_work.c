@@ -7,7 +7,11 @@
 
 #include <string.h>
 
+#include "qso_resolve.h"
+#include "shackbox_logj.h"
+
 static void *work;                      /* the tracker, lent by the card driver */
+static struct qso_seen seen;            /* the cross-file "count once" set */
 static int have_table;
 static uint32_t table_entities;
 static const uint8_t *log_text;         /* the main log's ADIF, kept for the export */
@@ -25,6 +29,7 @@ int aw_core_reset(void *mem, uint32_t len)
     table_entities = 0;
     log_text = 0;
     log_len = 0;
+    qso_seen_reset(&seen, 0, 0);         /* deduping off until dedup_reset */
     if (!mem || sbx_awards_work_init(mem, len))
         return -1;
     work = mem;
@@ -74,6 +79,62 @@ uint32_t aw_core_feed(const uint8_t *text, uint32_t len)
     if (!work || !text || !len)
         return 0;
     return sbx_awards_add_adif(work, text, len);
+}
+
+void aw_core_dedup_reset(uint32_t *mem, uint32_t words)
+{
+    qso_seen_reset(&seen, mem, words);
+}
+
+/* the signature ((call, band, mode group, UTC day), the entry card's dupe
+ * key) of one parsed record; 0 when it has no call (then never deduped) */
+struct sig_cap {
+    uint32_t sig;
+    int have;
+};
+
+static void sig_cb(const struct sbx_logj_entry *e, void *user)
+{
+    struct sig_cap *c = user;
+    uint32_t sig;
+
+    c->have = 1;
+    if (!e->call || !e->call[0]) {
+        c->sig = 0;                     /* no call: cannot key, do not dedup */
+        return;
+    }
+    sig = sbx_logj_call_hash32(e->call);
+    sig = sig * 16777619u ^ e->date;
+    sig = sig * 16777619u ^ (uint32_t)(e->freq_hz ? sbx_logj_band_id(e->freq_hz) : 255);
+    sig = sig * 16777619u ^ (uint32_t)(sbx_logj_mode_class(e->mode, e->submode) & 0xff);
+    c->sig = sig ? sig : 1;             /* 0 means "no call"; a real 0 -> 1 */
+}
+
+static uint32_t rec_sig(const uint8_t *rec, uint32_t n)
+{
+    struct sig_cap c = { 0, 0 };
+    uint8_t line[600];
+
+    sbx_logj_read(rec, n, line, sizeof line, 0, sig_cb, &c, 0);
+    return c.have ? c.sig : 0;
+}
+
+uint32_t aw_core_feed_once(const uint8_t *text, uint32_t len)
+{
+    uint32_t s = 0, fed = 0;
+
+    if (!work || !text || !len)
+        return 0;
+    while (s < len) {
+        uint32_t e = qso_rec_end(text, len, s);
+        if (!e)
+            break;
+        uint32_t sig = rec_sig(&text[s], e - s);
+        if (!sig || qso_seen_add(&seen, sig))   /* unkeyable, or new */
+            fed += sbx_awards_add_adif(work, &text[s], e - s);
+        s = e;
+    }
+    return fed;
 }
 
 void aw_core_totals(uint32_t *counted, uint32_t *skipped, uint32_t *overflow)

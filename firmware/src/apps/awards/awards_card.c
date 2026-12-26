@@ -21,8 +21,8 @@
 #include "sd_paths.h"
 
 /* winning-non-deleted resolution of the one logbook (shared with the station
- * page); #included so AWARDS.BIN carries it without a build-list line */
-#include "qso_resolve.c"
+ * page); compiled as its own file (in AWARDS_PAGE and APP_SRC) */
+#include "qso_resolve.h"
 
 #define SCRATCH_BYTES  32768u           /* streaming other logs, and the export output */
 #define MIN_LOG_BYTES  65536u           /* a span must leave at least this for the main log */
@@ -37,6 +37,8 @@ static int span_got;
 
 /* the partition (set each scan from the span) */
 static uint8_t *scratch;                /* SCRATCH_BYTES */
+static uint32_t *seen_mem;              /* the cross-file "count once" set */
+static uint32_t seen_words;
 static uint8_t *cty_mem;                /* the prefix table's text and index */
 static uint8_t *log_buf;                /* the kept main log */
 static uint32_t log_cap, log_got;
@@ -49,15 +51,29 @@ static char pota_names[POTA_FILES_MAX][13];
 static uint32_t pota_dir;
 static int pota_n, pota_at;
 
+/* the one logbook, kept so the export can re-read it from the card */
+static struct fat_reader book_rd;
+static uint32_t book_cl, book_file_size;
+static uint32_t book_to_export;         /* numbered winning records above the marker */
+
 /* the export */
 static int exp_state;
 static uint32_t exp_since, exp_through, exp_records, exp_remaining;
 static struct fat_stream exp_fs;
-static int exp_started;
 
 static struct aw_snap snap;             /* the gui task reads a copy with aw_snap() */
 
 static void export_step(void);
+static uint32_t read_marker(void);
+
+/* the BOOK id table carved from log_buf, aligned (the Cortex-A9 faults on an
+ * unaligned uint32_t); sized from the span so 50,000 ids fit */
+static struct qso_rslot *book_table(uint32_t *nslots)
+{
+    uint32_t pad = (uint32_t)((4u - ((uintptr_t)log_buf & 3u)) & 3u);
+    *nslots = (log_cap > pad ? log_cap - pad : 0) / (uint32_t)sizeof(struct qso_rslot);
+    return (struct qso_rslot *)(log_buf + pad);
+}
 
 static void set_err(const char *what, int r)
 {
@@ -133,7 +149,7 @@ static int feed_pota(const char *name)
     if (r)
         return r;
     if (got) {
-        aw_core_feed(scratch, got);
+        aw_core_feed_once(scratch, got);
         any_log = 1;
         snap.logs++;
     }
@@ -186,13 +202,33 @@ static void start_mem(void)
     }
     at = span_at + work_sz;
     len = span_len - work_sz;
+    while ((uintptr_t)at & 3u) {        /* the card reads into it (drivers/sd.h) */
+        at++;
+        len--;
+    }
     scratch = at;
     at += SCRATCH_BYTES;
     len -= SCRATCH_BYTES;
+    /* the cross-file "count once" set: a quarter of the rest (word-aligned),
+     * so a contact in the one logbook and in an old file counts once. It
+     * lives through every feed phase, beside the BOOK id table. */
+    {
+        uint32_t pad = (uint32_t)((4u - ((uintptr_t)at & 3u)) & 3u);
+        uint32_t seen_bytes;
+        at += pad;
+        len = len > pad ? len - pad : 0;
+        seen_bytes = (len / 4u) & ~3u;
+        seen_mem = (uint32_t *)at;
+        seen_words = seen_bytes / 4u;
+        at += seen_bytes;
+        len -= seen_bytes;
+    }
     cty_mem = at;                       /* the prefix table carves off the front */
     log_buf = at;                       /* ... then the kept log takes the rest */
     log_cap = len;
     log_got = 0;
+    aw_core_dedup_reset(seen_mem, seen_words);
+    snap.marker = read_marker();        /* read early: BOOK counts exports above it */
     phase = PH_CTY;
 }
 
@@ -225,24 +261,44 @@ static void do_cty(void)
     log_cap -= text_room + index_sz;
 }
 
-/* feed one winning, non-deleted record of BOOK\LOG.ADI to the tracker */
+/* feed one winning, non-deleted record of BOOK\LOG.ADI to the tracker, count
+ * it toward the export if it is numbered above the marker, and remember its
+ * signature so the same contact in an old file counts once */
 static void book_feed(const uint8_t *rec, uint32_t n, void *user)
 {
+    uint32_t id, rev;
+    int del;
+
     (void)user;
-    aw_core_feed(rec, n);
+    aw_core_feed_once(rec, n);
+    if (qso_rec_id(rec, n, &id, &rev, &del) && !del && id > snap.marker)
+        book_to_export++;
 }
 
-/* The one whole-radio logbook. Read what fits into log_buf, resolve it to
- * the winning, non-deleted revision of each contact (the id table lent from
- * the scratch), and feed those. log_buf is reused by do_applog next, so
- * nothing of BOOK is kept past the feed. A file bigger than the buffer, or
- * more ids than the table holds, sets log_truncated: counts may be low. */
+/* qso_rd512: read whole sectors of BOOK at @off into @dst (0 ok, else error) */
+static int book_fill(void *user, uint32_t off, uint8_t *dst, uint32_t n)
+{
+    (void)user;
+    return fat_read_at(&book_rd, off, dst, n);
+}
+
+/* The one whole-radio logbook, up to 50,000 contacts (11 MB): far too big
+ * for any buffer, so it is read from the card TWICE through a small window
+ * (scratch), never held whole. Pass one notes every id/rev/del into a table
+ * carved from the app's own memory (log_buf), sized from the span so it does
+ * not overflow; pass two feeds the winning, non-deleted record of each id.
+ * log_truncated (the "+" on the page) is set only if a log really does not
+ * fit: more ids than the table holds, or a record bigger than the window. */
 static void do_booklog(void)
 {
-    uint32_t dir, cl, size, got;
+    uint32_t dir, cl, size, nslots;
+    struct qso_rslot *slots;
     int r;
 
     phase = PH_APPLOG;
+    book_cl = 0;
+    book_file_size = 0;
+    book_to_export = 0;
     if ((r = sdp_find(SDP_BOOK, BOOK_LOG_FILE, &dir, &cl, &size))) {
         if (r != E_NOFILE)
             set_err("log", r);
@@ -250,21 +306,23 @@ static void do_booklog(void)
     }
     if (!size)
         return;
-    if ((r = read_adif(dir, BOOK_LOG_FILE, log_buf, log_cap, &got))) {
-        set_err("log", r);
+    book_cl = cl;                       /* kept so the export can re-read it */
+    book_file_size = size;
+    slots = book_table(&nslots);
+    if (!nslots) {                      /* no room for even a small table */
+        snap.log_truncated = 1;
         return;
     }
-    if (size > log_cap)
-        snap.log_truncated = 1;         /* more contacts than fit in memory */
-    if (got) {
-        struct qso_rslot *slots = (struct qso_rslot *)scratch;
-        uint32_t nslots = SCRATCH_BYTES / (uint32_t)sizeof *slots;
-        if (qso_rslv_feed(log_buf, got, slots, nslots, book_feed, 0))
-            snap.log_truncated = 1;     /* more ids than the table holds */
-        any_log = 1;
-        snap.logs++;
-        format(snap.log_src, (int)sizeof snap.log_src, "%s", BOOK_LOG_FILE);
-    }
+    fat_reader_open(&book_rd, cl, size);
+    if (qso_rslv_scan_stream(0, book_fill, size, scratch, SCRATCH_BYTES, slots, nslots))
+        snap.log_truncated = 1;         /* more ids than fit, or a huge record */
+    fat_reader_open(&book_rd, cl, size);    /* rewind for pass two */
+    if (qso_rslv_feed_stream(0, book_fill, size, scratch, SCRATCH_BYTES, slots,
+                             nslots, book_feed, 0))
+        snap.log_truncated = 1;
+    any_log = 1;
+    snap.logs++;
+    format(snap.log_src, (int)sizeof snap.log_src, "%s", BOOK_LOG_FILE);
 }
 
 static void do_applog(void)
@@ -283,8 +341,7 @@ static void do_applog(void)
         return;
     }
     if (log_got) {
-        aw_core_set_log(log_buf, log_got);
-        aw_core_feed(log_buf, log_got);
+        aw_core_feed_once(log_buf, log_got);
         any_log = 1;
         snap.logs++;
         format(snap.log_src, (int)sizeof snap.log_src, "%s", APPLOG_FILE);
@@ -329,7 +386,7 @@ static void do_emlog(void)
         return;
     }
     if (got) {
-        aw_core_feed(scratch, got);
+        aw_core_feed_once(scratch, got);
         any_log = 1;
         snap.logs++;
     }
@@ -369,8 +426,9 @@ static int write_marker(uint32_t mark)
 static void do_finish(void)
 {
     aw_core_totals(&snap.counted, &snap.skipped, &snap.overflow);
-    snap.marker = read_marker();
-    snap.to_export = aw_core_to_export(snap.marker, scratch, SCRATCH_BYTES);
+    /* snap.marker was read in start_mem; book_to_export was counted while the
+     * one logbook was fed (its numbered winning records above the marker) */
+    snap.to_export = book_to_export;
     snap.state = any_log ? AW_DONE : AW_NOLOG;
     phase = PH_IDLE;
 }
@@ -383,7 +441,6 @@ void aw_start(void)
     snap.state = AW_READING;
     any_log = 0;
     exp_state = AWX_IDLE;
-    exp_started = 0;
     phase = PH_START;
 }
 
@@ -453,42 +510,74 @@ void aw_export_begin(void)
         return;
     }
     memset(&exp_fs, 0, sizeof exp_fs);
-    exp_started = 0;
     exp_state = AWX_RUNNING;
 }
 
+/* the export's running tally, carried through qso_rslv_feed_stream's emit */
+struct exp_ctx {
+    uint32_t since;     /* the marker: only numbered contacts above it */
+    uint32_t through;   /* the highest id written */
+    uint32_t records;
+    int err;            /* a card write failed */
+};
+
+/* qso_rslv_feed_stream gives only winning, non-deleted records; write the
+ * numbered ones above the marker to the export stream (the one logbook's
+ * contacts, not just the old APPLOG) */
+static void export_emit(const uint8_t *rec, uint32_t n, void *user)
+{
+    struct exp_ctx *c = user;
+    uint32_t id, rev;
+    int del;
+
+    if (c->err)
+        return;
+    if (!qso_rec_id(rec, n, &id, &rev, &del) || del || id <= c->since)
+        return;                         /* unnumbered, deleted, or at/below the marker */
+    if (fat_stream_add(&exp_fs, rec, n)) {
+        c->err = 1;
+        return;
+    }
+    c->records++;
+    if (id > c->through)
+        c->through = id;
+}
+
+/* Write EXPORT.ADI of the ONE logbook's numbered contacts above the marker,
+ * winning revision, non-deleted: BOOK\LOG.ADI streamed from the card once
+ * (never held whole), so the export carries every contact, not only the old
+ * APPLOG. Done in one step (seconds for a big log, like the scan); the page
+ * shows "exporting" until it finishes. */
 static void export_step(void)
 {
     static const char head[] = "ShackBox: export for upload\n<ADIF_VER:5>3.1.8<EOH>\n";
-    uint32_t through = exp_since, remaining = 0, bytes = 0, dir;
-    int err = 0, recs, r;
+    struct exp_ctx c = { exp_since, exp_since, 0, 0 };
+    struct qso_rslot *slots;
+    uint32_t nslots, dir;
+    int r;
 
-    recs = aw_core_export(exp_since, scratch, SCRATCH_BYTES, &through, &remaining, &bytes, &err);
-    if (recs < 0) {
+    slots = book_table(&nslots);
+    if (!book_file_size || !nslots) {   /* no one logbook, or no room for the table */
+        exp_state = AWX_NONE;
+        return;
+    }
+    if (fat_stream_add(&exp_fs, (const uint8_t *)head, sizeof head - 1)) {
         fat_stream_cancel(&exp_fs);
         exp_state = AWX_ERROR;
-        format(snap.err, (int)sizeof snap.err, "export: code %d", err);
+        format(snap.err, (int)sizeof snap.err, "export: card error");
         return;
     }
-    if (!exp_started) {
-        if (fat_stream_add(&exp_fs, (const uint8_t *)head, sizeof head - 1)) {
-            fat_stream_cancel(&exp_fs);
-            exp_state = AWX_ERROR;
-            return;
-        }
-        exp_started = 1;
-    }
-    if (bytes && fat_stream_add(&exp_fs, scratch, bytes)) {
+    fat_reader_open(&book_rd, book_cl, book_file_size);
+    qso_rslv_scan_stream(0, book_fill, book_file_size, scratch, SCRATCH_BYTES, slots, nslots);
+    fat_reader_open(&book_rd, book_cl, book_file_size);     /* rewind for pass two */
+    qso_rslv_feed_stream(0, book_fill, book_file_size, scratch, SCRATCH_BYTES, slots,
+                         nslots, export_emit, &c);
+    if (c.err) {
         fat_stream_cancel(&exp_fs);
         exp_state = AWX_ERROR;
+        format(snap.err, (int)sizeof snap.err, "export: card error");
         return;
     }
-    exp_records += (uint32_t)recs;
-    exp_through = through;
-    exp_since = through;
-    exp_remaining = remaining;
-    if (remaining)
-        return;
     if ((r = sdp_write_dir(SDP_LOGS, DATE, 0, &dir)) ||
         (r = fat_done(fat_stream_end(&exp_fs, dir, AWARDS_EXPORT, DATE, 0)))) {
         fat_stream_cancel(&exp_fs);
@@ -496,12 +585,15 @@ static void export_step(void)
         format(snap.err, (int)sizeof snap.err, "export: %s", error_name(r));
         return;
     }
-    if ((r = write_marker(exp_through)))
+    if ((r = write_marker(c.through)))
         LOGW("export written, marker not saved: %s", error_name(r));
     taskENTER_CRITICAL();
-    snap.marker = exp_through;
+    snap.marker = c.through;
     snap.to_export = 0;
     taskEXIT_CRITICAL();
+    exp_records = c.records;
+    exp_through = c.through;
+    exp_remaining = 0;
     exp_state = AWX_DONE;
     LOGI("exported %lu contacts through #%lu to %s", (unsigned long)exp_records,
          (unsigned long)exp_through, AWARDS_EXPORT);

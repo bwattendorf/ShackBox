@@ -53,6 +53,11 @@ tries), and once the budget is spent rolls back to the kept old version by
 itself (`upd_trial_boot`). The kept old version is never deleted during a
 core install, so a manual GO BACK also works.
 
+**Changed 2026-12-25** after a safety review: what is counted, when it goes
+back and what it does not catch are now in docs/UPDATE_MANIFEST.md "The
+trial" and "Going back" (starts that ended badly, three in a row; `KEPT.TXT`;
+the confirm without `sbx_upd_confirm_in`).
+
 Power-loss safety is covered at every step by the existing PENDING.TXT
 marker and `recover()` plus the new TRIAL.TXT: a cut during download leaves
 only temporary files (cleaned up); a cut during the swap leaves PENDING.TXT

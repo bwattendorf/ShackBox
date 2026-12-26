@@ -190,6 +190,35 @@ touch calibration. Nothing of ours writes the EEPROM.
 | Sub-CPU | SCIF3 + handshake lines | its own firmware (aux2) | STM32L0 model running the decoded image; see IO_MAP.md |
 | SD card | SDHI0 (`0xE804E000`), DMAC channel 7 for sectors | SD/SDHC bring-up, then single- and multi-block reads and writes; makes its `IC-705/` folders on a FAT32 card | the shared `sdhi.c` with QEMU's `sd-card`; `--sd` attaches an image [VM] |
 
+### The clock chip
+
+The RX-8803 keeps a date and time on the back-up battery. ShackBox reads it
+(`src/drivers/rtc_rx8803.c`, `src/app/utc_clock.c`) and does not write it.
+Which zone stock keeps in it, UTC or the operator's local time, is [OPEN]:
+
+- Once the GPS has a fix and its time has run on right for 5 s, the chip is
+  compared with it and the difference (chip - UTC, in seconds) is kept in the
+  settings. From the next power-on, UTC is known in the first second or so,
+  before the GPS has a satellite, to about 3 s.
+- Until that has happened once, only the date is used, by the start-up Morse,
+  and only when it is inside by both readings.
+- If the clock is changed in stock meanwhile, the chip's time is wrong by
+  that change until the GPS comes; the difference is then learned anew. The
+  same for a card moved to another radio. So a contact logged on it is marked
+  "check time", and FT8, JS8, the online update's dates, satellites and
+  reports ask the GPS alone (`tools/test_utc_users.py` checks).
+- A chip whose VLF or VDET flag is set, that is stopped, does not answer, or
+  is older than the firmware is not used. Nothing of ours clears the flags.
+- `gps` on the console shows its registers, flags, time and difference.
+
+`UTC_CLOCK_SET_CHIP` (`src/app/utc_clock.h`, 0: OFF) would let ShackBox set
+the chip from the GPS when it is wrong by 2 s or more, at most once a day.
+It writes only the seven time registers and keeps the zone it finds the chip
+in (to the quarter hour), so stock goes on showing its own zone, put right.
+Only a chip in no zone at all (over 14 h from UTC) is set to UTC: if stock
+takes the chip for local time it would then show UTC as local time, until its
+clock is set there or by its own GPS correction.
+
 A full-screen RGB565 boot logo would sit at flash `0xFC0000` with the tag
 "ICOM INC 2019.12" at `0x18FFFFF0`. The package does not carry it, so the
 firmware skips it [FW].

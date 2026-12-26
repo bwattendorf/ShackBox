@@ -78,6 +78,9 @@ int play_audio_put(const int16_t *s, int n)
 int apps_back(struct handover *h) { (void)h; return from_app; }
 int radio_af_is_bt(void) { return bt_alone; }
 int tz_clock_offset_q(void) { return offset_q; }
+static int tz_known = 1;
+int tz_clock_known(void) { return tz_known; }
+extern struct utc_now utc_stub;         /* the clock chip (tests/host/utc_stub.c): none but in test_chip */
 
 static struct settings set_now;          /* rtos/settings.c, stood in for */
 void settings_get(struct settings *s) { *s = set_now; }
@@ -511,6 +514,72 @@ static void stop_by(int how)
     CHECK(!dsp_replay);
 }
 
+/* the clock chip's date (app/utc_clock.h), no GPS time yet */
+static void test_chip(void)
+{
+    /* the rule: UTC with the zone known is as the GPS's */
+    CHECK(startup_cw_chip_ok(timeset_unix_of(2026, 12, 24, 5, 0, 0), 0, 1, -20));
+    CHECK(!startup_cw_chip_ok(timeset_unix_of(2026, 12, 24, 4, 59, 0), 0, 1, -20));
+    CHECK(startup_cw_chip_ok(timeset_unix_of(2027, 1, 2, 4, 59, 0), 0, 1, -20));
+    CHECK(!startup_cw_chip_ok(timeset_unix_of(2027, 1, 2, 5, 0, 0), 0, 1, -20));
+    /* the chip UTC or local, not known which: inside by both */
+    CHECK(startup_cw_chip_ok(timeset_unix_of(2026, 12, 24, 5, 0, 0), 1, 1, -20));
+    CHECK(!startup_cw_chip_ok(timeset_unix_of(2026, 12, 24, 4, 59, 0), 1, 1, -20));    /* the 23rd, were it UTC */
+    CHECK(!startup_cw_chip_ok(timeset_unix_of(2027, 1, 2, 4, 0, 0), 1, 1, -20));       /* the 2nd, were it local */
+    CHECK(startup_cw_chip_ok(timeset_unix_of(2027, 1, 1, 23, 59, 59), 1, 1, -20));
+    CHECK(!startup_cw_chip_ok(timeset_unix_of(2026, 12, 23, 23, 0, 0), 1, 1, 22));     /* the 23rd, were it local */
+    CHECK(startup_cw_chip_ok(timeset_unix_of(2026, 12, 24, 0, 0, 0), 1, 1, 22));
+    CHECK(!startup_cw_chip_ok(timeset_unix_of(2027, 1, 1, 18, 30, 0), 1, 1, 22));
+    /* the zone not known (Auto, no fix yet): inside in all of them */
+    for (int raw = 0; raw < 2; raw++) {
+        CHECK(!startup_cw_chip_ok(timeset_unix_of(2026, 12, 24, 11, 59, 0), raw, 0, 0));
+        CHECK(startup_cw_chip_ok(timeset_unix_of(2026, 12, 24, 12, 0, 0), raw, 0, 0));
+        CHECK(startup_cw_chip_ok(timeset_unix_of(2026, 12, 31, 23, 0, 0), raw, 0, 0));
+        CHECK(startup_cw_chip_ok(timeset_unix_of(2027, 1, 1, 9, 59, 0), raw, 0, 0));
+        CHECK(!startup_cw_chip_ok(timeset_unix_of(2027, 1, 1, 10, 0, 0), raw, 0, 0));
+        CHECK(!startup_cw_chip_ok(timeset_unix_of(2027, 7, 1, 12, 0, 0), raw, 0, 0));
+    }
+
+    /* played as soon as the radio is up and settled, the GPS silent */
+    for (int k = 0; k < 4; k++) {
+        power_up(2026, 12, 25, 12, 0);
+        gps.time_ok = clock_on = 0;
+        tz_known = k & 1;
+        utc_stub.src = k & 2 ? UTC_CHIP_RAW : UTC_CHIP;
+        utc_stub.unix_s = timeset_unix_of(2026, 12, 25, 12, 0, 0);
+        radio_up();
+        run_ms(STARTUP_CW_SETTLE_MS - 200);
+        CHECK_EQ(startup_cw_state(), SCW_S_WAIT);
+        run_ms(400);
+        CHECK_EQ(startup_cw_state(), SCW_S_PLAYING);
+        startup_cw_input(&a_key);
+    }
+    tz_known = 1;
+    /* a date at the edge is not enough: the GPS is waited for, as ever */
+    power_up(2026, 12, 24, 5, 0);
+    gps.time_ok = clock_on = 0;
+    offset_q = -20;
+    utc_stub.src = UTC_CHIP_RAW;
+    utc_stub.unix_s = timeset_unix_of(2026, 12, 24, 0, 0, 5);  /* the chip: local time */
+    radio_up();
+    run_ms(20000);
+    CHECK_EQ(startup_cw_state(), SCW_S_WAIT);
+    CHECK_EQ(heard_n, 0);
+    gps.time_ok = clock_on = 1;
+    run_ms(500);
+    CHECK_EQ(startup_cw_state(), SCW_S_PLAYING);
+    startup_cw_input(&a_key);
+    /* the GPS says another date than the chip: the GPS's */
+    power_up(2026, 6, 1, 12, 0);
+    utc_stub.src = UTC_CHIP;
+    utc_stub.unix_s = timeset_unix_of(2026, 12, 25, 12, 0, 0);
+    radio_up();
+    run_ms(STARTUP_CW_SETTLE_MS + 500);
+    CHECK_EQ(startup_cw_last_why(), SCW_NOT_XMAS);
+    CHECK_EQ(heard_n, 0);
+    memset(&utc_stub, 0, sizeof utc_stub);
+}
+
 static void test_left_out(void)
 {
     struct settings s;
@@ -623,6 +692,7 @@ int main(void)
     test_play();
     for (int how = 0; how < 4; how++)
         stop_by(how);
+    test_chip();
     test_left_out();
     CHECK(!tx_seen);                    /* tx_guard asked nothing, nothing keyed, ever */
     CHECK_EQ(asks, 0);

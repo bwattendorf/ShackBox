@@ -247,6 +247,14 @@ int sim_common(int argc, char **argv)
         gps_set_on(same_text(argv[1], "on"));
         return 0;
     }
+    if (same_text(argv[0], "clockchip") && (argc == 2 || argc == 3)) {  /* clockchip ok [SECONDS from UTC]; lost; gone */
+        int st = same_text(argv[1], "ok") ? 0 : same_text(argv[1], "lost") ? 1 : same_text(argv[1], "gone") ? 2 : -1;
+
+        if (st < 0)
+            goto usage;
+        sim_clock_chip(st, argc == 3 ? atoi(argv[2]) : 0);
+        return 0;
+    }
     if (same_text(argv[0], "radio") && (argc == 2 || argc == 3)) {  /* radio 7074000 USB */
         static const char *const modes[RADIO_MODES] = {
             "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM",

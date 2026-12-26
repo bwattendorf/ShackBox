@@ -22,6 +22,8 @@ static int refl_n, refl_bad;            /* its entries and bad lines */
 static int refl_big;                    /* 1: on the card but past REFL_LIST_MAX, not read */
 static struct nt_pass *dmr_pass;        /* HOTSPOT.TXT's DMR_PASSWORD lines, heap; 0 none */
 static int dmr_pass_n;
+static struct hs_xnet *nets;            /* its NET lines, heap; 0 none */
+#define HOTSPOT_TXT_MAX 2048            /* bytes: eight passwords, three networks, notes */
 
 #define BARRIER() __asm__ volatile("" ::: "memory")
 
@@ -64,9 +66,38 @@ int hs_card_refl_big(void)
     return state == HCF_DONE && refl_big;
 }
 
-const char *hs_card_dmr_pass(const char *host)
+const char *hs_card_dmr_own(const char *host)
 {
-    return state == HCF_DONE && dmr_pass ? nt_pass_for(dmr_pass, dmr_pass_n, host) : 0;
+    return state == HCF_DONE && dmr_pass && host[0] ? nt_pass_for(dmr_pass, dmr_pass_n, host) : 0;
+}
+
+const char *hs_card_dmr_plain(void)
+{
+    return state == HCF_DONE && dmr_pass ? nt_pass_for(dmr_pass, dmr_pass_n, "") : 0;
+}
+
+const struct hs_xnet *hs_card_nets(void)
+{
+    return state == HCF_DONE ? nets : 0;
+}
+
+/* the NET lines of @text kept, if there is one */
+static void read_nets(const char *text)
+{
+    int n = 0;
+
+    if (!heap_room(HS_LINK_N * sizeof *nets) || !(nets = pvPortMalloc(HS_LINK_N * sizeof *nets)))
+        return;
+    n = hs_nets_read(text, (int)strlen(text), nets);
+    if (!n) {
+        vPortFree(nets);
+        nets = 0;
+        return;
+    }
+    for (int i = 0; i < HS_LINK_N; i++)
+        if (nets[i].bad)
+            LOGW("NET%d not used: %s", i + 1, hs_xnet_why(nets[i].bad));
+    LOGI("%s: %d NET lines", HOTSPOT_FILE, n);
 }
 
 /* @name in \SHACKBOX\CONFIG into a new heap buffer, NUL-ended: it, or 0
@@ -125,7 +156,7 @@ void hs_card_poll(void)
         LOGI("%s: %s, %d reflectors, %d bad lines skipped", REFL_FILE,
              refl ? "read" : refl_big ? "too big" : "none", refl_n,
              refl_bad);
-        if ((text = load(dir, HOTSPOT_FILE, 1024)) != 0) {
+        if ((text = load(dir, HOTSPOT_FILE, HOTSPOT_TXT_MAX)) != 0) {
             /* never logged; hs_net_configure registers the password it
                logs in with (this one or SETUP's) with log_secret within
                100 ms: not here, where a file without one would unregister
@@ -137,6 +168,7 @@ void hs_card_poll(void)
                 dmr_pass_n = nt_card_pass(text, (int)strlen(text), dmr_pass, NT_PASS_MAX);
             for (int i = 0; i < dmr_pass_n; i++)
                 dmr_pass[i].bad ? bad++ : good++;
+            read_nets(text);
 
             memset(text, 0, strlen(text));
             vPortFree(text);

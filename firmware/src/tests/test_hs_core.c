@@ -179,6 +179,67 @@ static void net_routes(void)
         }
 }
 
+/* P25 and NXDN reflectors: only what is shown to be right goes over them */
+static void unproven(void)
+{
+    struct hs_cfg c = cfg(HSN_P25, HSM_ALL);
+
+    for (int n = HSN_OFF; n < HSN_N; n++) {
+        CHECK_EQ(hs_net_voice(n, HS_FROM_NET), hs_net_mode(n));
+        CHECK_EQ(hs_net_voice(n, HS_TO_NET), hs_net_mode(n));
+    }
+    CHECK_EQ(hs_net_mode(HSN_P25), -1);
+    CHECK_EQ(hs_net_mode(HSN_NXDN), -1);
+    CHECK_EQ(hs_net_voice(HSN_DMR, 2), -1);
+    /* as the firmware starts: a P25 reflector is heard, nothing is sent to
+     * one; NXDN neither */
+    CHECK_EQ(hs_net_voice(HSN_P25, HS_FROM_NET), HSM_P25);
+    CHECK_EQ(hs_net_voice(HSN_P25, HS_TO_NET), -1);
+    CHECK_EQ(hs_net_voice(HSN_NXDN, HS_FROM_NET), -1);
+    CHECK_EQ(hs_net_voice(HSN_NXDN, HS_TO_NET), -1);
+    c.xcode = 1;
+    c.rf_tx = 1;
+    for (int n = HSN_P25; n <= HSN_NXDN; n++)
+        for (int m = 0; m < HSM_N; m++) {
+            c.net = (uint8_t)n;
+            CHECK_EQ(hs_route_rf(&c, m, 1).why, HSW_NOT_PROVEN);
+            CHECK_EQ(hs_route_rf(&c, m, 1).how, HSR_NONE);
+            CHECK_EQ(hs_route_rf(&c, m, 0).why, HSW_NO_NET);
+            c.rf_tx_mode = (uint8_t)m;
+            CHECK_EQ(hs_route_net(&c).why, n == HSN_P25 ? HSW_TX_LOCKED : HSW_NOT_PROVEN);
+        }
+    CHECK_STR(hs_why_text(HSW_NOT_PROVEN), "not proven on this network yet");
+    /* P25 to the air: the same bench lock as every network */
+    c.net = HSN_P25;
+    c.tx_unlocked = 1;
+    c.rf_tx_mode = HSM_P25;
+    CHECK_EQ(hs_route_net(&c).how, HSR_SAME);
+    c.rf_tx_mode = HSM_DMR;
+    CHECK_EQ(hs_route_net(&c).how, HSR_TRANSCODE);
+    c.xcode = 0;
+    CHECK_EQ(hs_route_net(&c).why, HSW_CODEC);
+    /* opened (a bench test): by exactly 1, one way of one network */
+    hs_net_proven(HSN_P25, HS_TO_NET, 2);
+    CHECK_EQ(hs_net_voice(HSN_P25, HS_TO_NET), -1);
+    hs_net_proven(HSN_P25, HS_TO_NET, 1);
+    CHECK_EQ(hs_route_rf(&c, HSM_P25, 1).how, HSR_SAME);
+    CHECK_EQ(hs_route_rf(&c, HSM_DMR, 1).why, HSW_CODEC);
+    CHECK_EQ(hs_net_voice(HSN_NXDN, HS_FROM_NET), -1);
+    hs_net_proven(HSN_P25, HS_TO_NET, 0);
+    CHECK_EQ(hs_route_rf(&c, HSM_P25, 1).why, HSW_NOT_PROVEN);
+    hs_net_proven(HSN_NXDN, HS_FROM_NET, 1);
+    CHECK_EQ(hs_net_voice(HSN_NXDN, HS_FROM_NET), HSM_NXDN);
+    hs_net_proven(HSN_NXDN, HS_FROM_NET, 0);
+    CHECK_EQ(hs_net_voice(HSN_NXDN, HS_FROM_NET), -1);
+    /* nothing makes an NXDN reflector's packets: never open; no other net or way */
+    hs_net_proven(HSN_NXDN, HS_TO_NET, 1);
+    CHECK_EQ(hs_net_voice(HSN_NXDN, HS_TO_NET), -1);
+    hs_net_proven(HSN_P25, 7, 0);
+    hs_net_proven(HSN_DMR, HS_TO_NET, 0);
+    CHECK_EQ(hs_net_voice(HSN_P25, HS_FROM_NET), HSM_P25);
+    CHECK_EQ(hs_net_voice(HSN_DMR, HS_TO_NET), HSM_DMR);
+}
+
 static void floor_(void)
 {
     struct hs_floor f;
@@ -322,6 +383,7 @@ int main(void)
     codecs();
     rf_routes();
     net_routes();
+    unproven();
     floor_();
     heard();
     dmr_ids();

@@ -60,6 +60,7 @@
 #define SDP_APP_CUBESAT "CUBESAT.BIN"   /* APPS\CUBESAT.BIN: the 1200 bps BPSK satellite telemetry app (apps/cubesat); its picture on APPS */
 #define SDP_APP_P25TRUNK "P25TRUNK.BIN" /* APPS\P25TRUNK.BIN: the P25 Phase 1 trunk follower (apps/p25trunk), receive only */
 #define SDP_APP_AWARDS  "AWARDS.BIN"    /* APPS\AWARDS.BIN: the AWARDS page (apps/awards); its picture on APPS */
+#define SDP_APP_LOG     "LOG.BIN"       /* APPS\LOG.BIN: the LOG page (apps/log): the one logbook, browse/search/export */
 #define SDP_APP_MESSAGES "MESSAGES.BIN" /* APPS\MESSAGES.BIN: the message forms app (apps/messages); its picture on APPS */
 /* MESSAGES.BIN's folder (apps/messages/msg_store.c): its own folder in
  * \SHACKBOX, made by the app if missing (not a kind: only the app reads
@@ -194,6 +195,8 @@
 #define BOOK_STA_FILE   "LOG.STA"       /* qso_log.c (SDP_BOOK): upload and confirmation status lines, appended */
 #define BOOK_IDX_FILE   "LOG.IDX"       /* the LOG app (SDP_BOOK, beta.4): the 16-byte search index cache (read here by qso_log) */
 #define BOOK_CALLS_FILE "CALLS.IDX"     /* the LOG app (SDP_BOOK, beta.4): the sorted worked-before call table cache (read here by qso_log) */
+#define BOOK_NEEDED_FILE "NEEDED.BIN"   /* needed_card.c (SDP_BOOK): the award worked/confirmed store, rebuilt from the log when stale */
+#define BOOK_AWARDS_FILE "AWARDS.TXT"   /* the "Awards I am working on" page (SDP_BOOK): one award name a line; needed_card.c reads it for the on-mask (all awards when missing) */
 #define POCSAG_DIR      "POCSAG"        /* pocsag_rx.c: pages heard, private (SDP_POCSAG) */
 #define POCSAG_FILE     "POCSAG.TXT"    /* pocsag_rx.c: appended; POCSAG1.TXT the older part */
 #define POCSAG_FILE_OLD "POCSAG1.TXT"
@@ -268,7 +271,9 @@
 #define SDP_UPD_INSTALL "INSTALLD.TXT"  /* ... the installed release      these three against its actions) */
 #define SDP_UPD_PREV    "PREVIOUS.TXT"  /* ... the release kept to go back to */
 #define SDP_UPD_TRIAL   "TRIAL.TXT"     /* ... a core install on trial (H1): the new build must start well */
-#define SDP_UPD_TRYCNT  "TRYCOUNT.TXT"  /* ... the trial's boot-attempt count (one ASCII digit) */
+#define SDP_UPD_TRYCNT  "TRYCOUNT.TXT"  /* ... the trial's starts in a row that did not end well (one ASCII digit) */
+#define SDP_UPD_MIXED   "MIXED.TXT"     /* ... a cut update undone, but a file of the new version may be left */
+#define SDP_UPD_KEPT    "KEPT.TXT"      /* ... what the files were that the last install replaced: the way back */
 #define SDP_D_LANG      "LANG"          /* \SHACKBOX\LANG: language packs an update may bring (docs/UPDATE_MANIFEST.md) */
 #define SDP_D_UPD_IN    "IN"            /* ... \SHACKBOX\UPDATE\IN: a release copied in, for the console's test */
 #define SDP_UPD_IN_MF   "MANIFEST.TXT"  /* ... its manifest; its files under their card paths */

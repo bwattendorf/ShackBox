@@ -1,5 +1,6 @@
 /* NET VOICE core: see net_voice.h. Pure; no screen, radio, socket or card. */
 #include "net_voice.h"
+#include "hs_pass.h"
 
 #include "hs_core.h"
 #include "lib.h"
@@ -46,7 +47,7 @@ int nv_net_hs(int net)
 
 int nv_net_has_sound(int net)
 {
-    return nv_net_hs(net) >= 0 && net != NV_P25 && net != NV_NXDN;
+    return nv_net_hs(net) >= 0 && net != NV_NXDN;      /* (hs_core.h hs_net_voice) */
 }
 
 int nv_net_needs_dmr_id(int net)
@@ -429,6 +430,10 @@ int nv_dest_set(struct settings *s, const struct nv_dest *d)
         return NV_BAD_ROOM;
     }
     /* all good: only now is anything changed */
+    if (net == NV_DSTAR)
+        hs_pass_net_moving(s);
+    else
+        hs_pass_moving(s, host, (int)port, hs);    /* a DMR password stays with its server */
     s->hsx_net = (uint8_t)hs;
     if (net == NV_DSTAR) {
         memset(s->hs_host, 0, sizeof s->hs_host);

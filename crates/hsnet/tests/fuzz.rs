@@ -50,6 +50,22 @@ fn parsers_never_panic_on_junk() {
         // this test, a panic would fail it).
         let _ = p25::parse(p, &my10);
         let _ = nxdn::parse(p, &my10, 61000);
+        // Any layout, valid or not, on any datagram.
+        let l = nxdn::Layout {
+            frames: rng.byte() % 6,
+            bits: if rng.byte() & 1 == 0 { 49 } else { rng.byte() },
+            lsb_first: rng.byte() & 1 == 0,
+            first_bit: core::array::from_fn(|_| (rng.next() & 0x1FF) as u16),
+            flag_at: rng.byte(),
+            flag_mask: rng.byte() & 1,
+            flag_value: 0,
+        };
+        if let Some(v) = l.voice(p) {
+            assert!(l.valid() && v.n >= 1 && usize::from(v.n) <= hsnet::voice::VOICE_FRAMES);
+        }
+        if let Some(r) = p25::record(p) {
+            assert!(r.slot < 18 && r.voice.n == 1 && r.voice.bits == 88);
+        }
         let _ = ysf::parse(p);
         // String parsers: feed the random bytes as a lossy str.
         let s = core::str::from_utf8(p).unwrap_or("");
@@ -178,4 +194,69 @@ fn no_password_or_secret_ever_appears_in_a_packet() {
     // builders' outputs above would already fail; this is a belt-and-braces
     // check on a representative run.)
     let _ = Action::None;
+}
+
+/// Every length of every record type, and every wrong one: only the table's
+/// own length is a record, and the voice comes from inside the datagram.
+#[test]
+fn p25_records_only_at_their_own_length() {
+    let mut rng = Rng::new(0x25);
+    for ty in 0..=255u8 {
+        for n in 1..=64usize {
+            let mut p = vec![0u8; n];
+            for b in &mut p {
+                *b = rng.byte();
+            }
+            p[0] = ty;
+            let want = ty
+                .checked_sub(p25::VOICE_FIRST)
+                .and_then(|s| p25::RECORDS.get(usize::from(s)))
+                .filter(|&&(len, _)| len == n);
+            match (want, p25::record(&p)) {
+                (Some(&(_, at)), Some(r)) => assert_eq!(r.voice.frame[0], p[at..at + 11]),
+                (None, None) => {}
+                (w, r) => panic!("type {ty:02x} length {n}: {w:?} {r:?}"),
+            }
+        }
+    }
+}
+
+/// Real NXDND-shaped frames with random contents through random valid
+/// layouts: each frame is exactly the bits the layout names.
+#[test]
+fn nxdn_layouts_against_a_plain_reading() {
+    let mut rng = Rng::new(0x4E58);
+    let bit = |p: &[u8], at: usize, lsb: bool| {
+        let s = if lsb { at % 8 } else { 7 - at % 8 };
+        p[at / 8] >> s & 1
+    };
+    for _ in 0..20_000 {
+        let mut p = [0u8; nxdn::DATA_LEN];
+        for b in &mut p {
+            *b = rng.byte();
+        }
+        p[0..5].copy_from_slice(nxdn::DATA);
+        let bits = if rng.byte() & 1 == 0 { 49u8 } else { 72 };
+        let l = nxdn::Layout {
+            frames: 1 + rng.byte() % 4,
+            bits,
+            lsb_first: rng.byte() & 1 == 0,
+            first_bit: core::array::from_fn(|_| 80 + (rng.next() % (265 - u64::from(bits))) as u16),
+            flag_at: 0,
+            flag_mask: 0,
+            flag_value: 0,
+        };
+        let v = l.voice(&p).unwrap();
+        assert_eq!((v.n, v.bits), (l.frames, bits));
+        for f in 0..usize::from(l.frames) {
+            for k in 0..88 {
+                let want = if k < usize::from(bits) {
+                    bit(&p, usize::from(l.first_bit[f]) + k, l.lsb_first)
+                } else {
+                    0
+                };
+                assert_eq!(bit(&v.frame[f], k, false), want);
+            }
+        }
+    }
 }

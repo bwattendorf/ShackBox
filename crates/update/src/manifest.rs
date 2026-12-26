@@ -95,6 +95,11 @@ impl Entry {
         self.path.get(..usize::from(self.plen)).unwrap_or(&[])
     }
 
+    /// APP.BIN or DSPPROG.BIN: a release that replaces one is on trial.
+    pub fn is_core(&self) -> bool {
+        self.path() == APP_PATH || self.path() == DSPPROG_PATH
+    }
+
     /// The temporary name a download is written to: the same folder and
     /// name, extension `N` + the first two letters of its own
     /// (`IC-705/APP.BIN` -> `IC-705/APP.NBI`).
@@ -177,7 +182,7 @@ impl Manifest {
     /// must start well, or the old one is put back by itself. A release of
     /// only maps or language packs is not.
     pub fn installs_core(&self) -> bool {
-        self.find(APP_PATH).is_some() || self.find(DSPPROG_PATH).is_some()
+        self.files().iter().any(Entry::is_core)
     }
 }
 

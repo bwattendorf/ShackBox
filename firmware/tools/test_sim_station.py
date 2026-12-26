@@ -124,7 +124,9 @@ ui touch 360 255
 wait 1500
 {STATE}ui key EXIT
 wait 300
-ui touch 200 255
+ui touch 150 100
+wait 150
+ui touch 150 100
 wait 300
 shot station_detail.png
 ui touch 40 66

@@ -14,6 +14,12 @@
  *  - \SHACKBOX\UPDATE\DOWNLOAD.TXT, the signed manifest of a download in
  *    progress: its temporary files are deleted at the next start;
  *  - PENDING.TXT (the planner's): the swap was cut, the old files go back.
+ *  - KEPT.TXT (the planner's): what each file was that the last install
+ *    replaced, so the way back is there from the first online update on
+ *    and a kept copy is checked before it is used.
+ * The update's own files carry one fixed date and time: a program file with
+ * another, not known from the manifests or KEPT.TXT, is the owner's, copied
+ * by hand, and nothing but his own touch (GO BACK, INSTALL) replaces it.
  * APP.BIN, BOOT.BIN and DSPPROG.BIN are never missing on the card, at any
  * card write: a file is replaced by one directory sector (fat_stream_end)
  * and an installed file is copied, not renamed, to its kept name. During
@@ -46,13 +52,11 @@ struct upd_io {
     int (*transmitting)(void *ctx);
     /* asked once an install, rollback or recovery has ended on the card */
     void (*restart)(void *ctx);
-    /* FAT date and time for new files; 0: date 0x5B87, time 0 */
-    void (*stamp)(void *ctx, uint16_t *date, uint16_t *time);
 };
 
 /* The work memory, lent for as long as the module is used (an update
  * session, or a recovery): at its head the library's planner
- * (upd_plan_size(): sbx_upd_work_size(), about 5.5 KB, made there by
+ * (upd_plan_size(): sbx_upd_work_size(), about 7 KB, made there by
  * upd_init and marked unused by upd_end), then three manifests (12 KB)
  * and a buffer of at least one cluster (the card's: up to 64 KB) for
  * copying and streaming; the lost-cluster sweep uses all of it but the
@@ -73,7 +77,8 @@ enum {
     UPD_E_NOTREADY = -46,       /* no \SHACKBOX folder (made at start) */
     UPD_E_STATE = -47,          /* not now (nothing offered, nothing downloaded ...) */
     UPD_E_FAILED = -48,         /* the update stopped, nothing installed: upd_reason() */
-    UPD_E_BROKEN = -49,         /* the card may hold a mix: copy it with a card reader */
+    UPD_E_BROKEN = -49,         /* a file could not be put back: the next start tries again (if that
+                                 * keeps failing, a card reader) */
     UPD_E_TOOBIG = -50,         /* a file bigger than ShackBox can use (upd_file_fits): nothing written */
 };
 
@@ -90,6 +95,25 @@ int upd_file_fits(const char *path, uint32_t size);
  * upd_plan_size() + UPD_WORK_MIN, the caller's until upd_end(). */
 int upd_init(const struct upd_io *io, const uint8_t *keys32, int nkeys, uint32_t installed_seq,
              int channel, const char *model, uint8_t *work, uint32_t work_size);
+
+/* 1 between upd_init and upd_end: the page (upd_run.c) and the console
+ * (update_cmd.c) share the one planner, so neither starts over the other. */
+int upd_in_use(void);
+
+/* A job of the update runs in a task of its own while the remote task waits
+ * (upd_run.c, update_cmd.c say so): it may be in the middle of a card write,
+ * so nobody else writes the card (main.c app_switch_off). */
+void upd_set_working(int on);
+int upd_working(void);
+
+/* 1 if a cut update was undone without a word of what the files were
+ * (neither KEPT.TXT nor an earlier manifest), so that an app or a map of the
+ * new version may be left: until the next install or way back. */
+int upd_mixed(void);
+
+/* 1 once an install or a way back is done and the restart is due: the
+ * program running is not the card's any more. */
+int upd_card_changed(void);
 
 /* Bytes of the work memory the planner takes (a multiple of 4). */
 uint32_t upd_plan_size(void);
@@ -109,6 +133,8 @@ int upd_recover(void);
  * looks, needs no upd_init and no library (the start's cheap test before
  * the work memory and the update's task are taken). The card mounted. */
 int upd_recovery_needed(void);
+/* a short wait before a read that failed is tried again (upd_sweep.c too) */
+void upd_card_pause(void);
 
 /* Fetch the manifest and offer it: the planner's verdict (0 newer, 1 same,
  * 2 older, 3 other channel, 4 too old) or < 0. Nothing on the card
@@ -126,9 +152,10 @@ int upd_get(int consent);
  * was put back after a card error, UPD_E_BROKEN. */
 int upd_install(int consent);
 
-/* Back to the previous release kept on the card (the restart asked for):
- * 0, or < 0 (-8 nothing to roll back; NOT_RESTORABLE: a kept file missing,
- * nothing changed). */
+/* Back to the previous version kept on the card (the restart asked for):
+ * 0, or < 0 (-8 nothing to roll back; -30 a kept file missing or damaged,
+ * UPD_E_FULL no room on the card: nothing changed; UPD_E_BROKEN a card
+ * error on the way: the next start goes on). */
 int upd_rollback(void);
 
 /* --- the trial of a core-program install (APP.BIN / DSPPROG.BIN), H1 ---
@@ -137,21 +164,30 @@ int upd_rollback(void);
  * online (card only), so the loader that starts APP.BIN is unchanged. */
 
 /* 1 if a core install is on trial (TRIAL.TXT on the card and no cut
- * swap/rollback to mend first): only looks, needs no library. */
+ * swap/rollback to mend first), UPD_E_CARD if that could not be read: only
+ * looks, needs no library. */
 int upd_trial_needed(void);
-/* At start, when a trial is pending: count this boot attempt and, if the
- * new build has not confirmed a good start within @budget boots, put the
- * old version back by itself (upd_rollback, which restarts). 0 kept on
- * trial (let the new build run and call upd_confirm), 1/0 reverted, < 0 a
- * revert could not be done (a kept file missing: a card reader is needed).
- * NOTE: this handles a new build that crashes back to the loader and keeps
- * failing; a new build that HANGS without restarting needs the loader's
- * own trial count and the hardware watchdog (docs/cloud/b4-update-fix.md,
- * for Bruce). */
+/* At start, when a trial is pending. TRYCOUNT.TXT counts the starts in a
+ * row that did not end well: this start is written down as one, and
+ * upd_trial_clean_end takes it off again when the program ends as it
+ * should (switched off, restarted, an app started) or upd_confirm when it
+ * has run well for a while. A crash, a hang or the power pulled leaves it.
+ * With @budget of them on the card already, the old version is put back
+ * (its restart asked for). If the owner has copied an APP.BIN or
+ * DSPPROG.BIN of his own there since, the trial is dropped and his files
+ * stay.
+ * 0 on trial, no longer on trial, or put back (upd_trial_needed and the
+ * restart asked say which); < 0 the old version could not be put back, or
+ * the card could not be read: nothing given up, the next start tries
+ * again. */
 int upd_trial_boot(int budget);
-/* The new build has run cleanly for a while: keep it and drop TRIAL.TXT
- * and the boot count. The kept old version stays for a manual GO BACK. 0,
- * or < 0. */
+/* The program is ending as it should: the starts before this and this one
+ * count no more. Needs no upd_init. Only after upd_trial_boot counted this
+ * start (upd_run.c). */
+void upd_trial_clean_end(void);
+/* The new build runs well: keep it, TRIAL.TXT and the count deleted. The
+ * kept old version stays for a manual GO BACK. Needs no upd_init, and
+ * leaves an offer or a download as it is. 0, or UPD_E_CARD: ask again. */
 int upd_confirm(void);
 
 /* the planner's state and reason (sbx_upd_state, sbx_upd_reason), and the

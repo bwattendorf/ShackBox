@@ -46,14 +46,25 @@ int hs_call_mode(int mode);
 
 /* the networks a hotspot links to (one at a time) */
 /* HSN_N counts the networks above it, which both link and relay on RF; the
- * tests use it as that bound. P25 and NXDN are numbered after it: they are
- * monitor-only (joined and heard over Wi-Fi, never decoded to audio, never
- * relayed to RF or keyed), so they are not RF-relay networks and
- * hs_net_mode returns -1 for them. They are appended (never inserted), so
- * saved hsx_net values keep their meaning. */
+ * tests use it as that bound. P25 and NXDN are numbered after it: what
+ * goes over them depends on what is known of their packets (hs_net_voice),
+ * so hs_net_mode returns -1 for them. They are appended (never inserted),
+ * so saved hsx_net values keep their meaning. */
 enum hs_net { HSN_OFF, HSN_DMR, HSN_YSF, HSN_M17, HSN_DEXTRA, HSN_N, HSN_P25 = HSN_N, HSN_NXDN };
 int hs_net_mode(int net);               /* HSN_DMR -> HSM_DMR ...; -1 for HSN_OFF or unknown */
 const char *hs_net_name(int net);       /* "DMR (Homebrew)", ...; "off" */
+
+/* The mode (HSM_*) of the voice that may go over @net in a direction, -1
+ * none. As hs_net_mode for the networks before HSN_N. A P25 reflector's
+ * voice is read as published documents describe it (HS_FROM_NET); what we
+ * would send to one is not shown to be right on a real reflector, and where
+ * an NXDN reflector's voice is, is not published: those are closed until
+ * hs_net_proven opens them (hs_net_init: when the library says so; the
+ * console's "hotspot p25send on", for a bench test, until restart). There
+ * is nothing to send voice to an NXDN reflector with: never open. */
+enum hs_way { HS_FROM_NET, HS_TO_NET };
+int hs_net_voice(int net, int way);
+void hs_net_proven(int net, int way, int ok);
 
 /* what the operator set (settings), as the core takes it */
 struct hs_cfg {
@@ -65,6 +76,7 @@ struct hs_cfg {
     uint8_t rf_tx_mode;                 /* HSM_*: the mode they go on the air in */
     uint8_t tx_unlocked;                /* 1: the bench lock is open (hotspot_tx.h) */
     uint8_t xcode;                      /* 1: other-codec pairs transcoded (hs_xcode.h); else refused */
+    uint8_t rf_auto;                    /* 1: the RF mode is found automatically (hs_auto.h); else FIXED */
 };
 
 enum hs_how { HSR_NONE, HSR_SAME, HSR_REFRAME, HSR_TRANSCODE };
@@ -83,9 +95,15 @@ enum hs_why {
     HSW_XC_MEM,         /* transcoding: no memory for the transcoder (the heap's floor holds) */
     HSW_XC_SLOW,        /* transcoding: a frame took too long (hs_xcode.h's CPU guard) */
     HSW_CRYPT,          /* transcoding: the call is encrypted (its voice can not be decoded) */
+    HSW_NOT_PROVEN,     /* this network's voice that way is not shown to be right yet (hs_net_voice) */
     HSW_N
 };
 const char *hs_why_text(int why);
+
+/* how a call of codec @from's mode travels to @to's: HSR_SAME (same mode),
+ * HSR_REFRAME (same codec, new framing), HSR_TRANSCODE (different codecs,
+ * decoded and encoded again). Both HSM_*. */
+int hs_how_between(int from, int to);
 
 struct hs_route {
     uint8_t how;                        /* HSR_*: HSR_NONE when why != HSW_OK */
@@ -171,6 +189,9 @@ void hs_heard_label(const struct hs_heard *h, char *out, int size);
  * @essid 1..99 the usual nine-digit form ID x 100 + essid (several
  * hotspots of one operator); 0 if @dmr_id is not a valid ID. */
 uint32_t hs_dmr_hotspot_id(uint32_t dmr_id, int essid);
+#define HS_DMR_PORT 62031               /* a DMR master's own port ([H]) */
+#define HS_YSF_PORT 42000               /* a YSF reflector's, an M17 one's ([V], docs/PROVENANCE.md) */
+#define HS_M17_PORT 17000
 /* a valid DMR subscriber ID (1 .. 16776415) */
 int hs_dmr_id_ok(uint32_t id);
 

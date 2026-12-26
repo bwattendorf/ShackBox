@@ -291,8 +291,26 @@ static void tuning(void)
     CHECK_EQ(radio_want_tx, 0);
 }
 
+/* the park's state, for the needed marks: only when it is in one */
+static void park_state(void)
+{
+    static const struct { const char *loc, *want; } t[] = {
+        { "\"US-CT\"", "CT" }, { "\"US-CT,US-NY\"", "" }, { "\"CA-ON\"", "" }, { "null", "" }, { "\"US-\"", "" },
+        { "\"US-CT,US-NY,US-MA,US-VT,US-NH,US-ME\"", "" },
+    };
+
+    for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) {
+        int n = format(text, sizeof text, "[{\"activator\":\"K1ABC\",\"reference\":\"US-0001\","
+                         "\"frequency\":\"14062\",\"mode\":\"CW\",\"locationDesc\":%s}]", t[i].loc);
+
+        CHECK_EQ(pota_spot_parse(POTA_PROG_POTA, text, n, &sp), 1);
+        CHECK_STR(sp.s[0].state, t[i].want);
+    }
+}
+
 int main(void)
 {
+    park_state();
     pota_fixture();
     sota_fixture();
     small_cases();

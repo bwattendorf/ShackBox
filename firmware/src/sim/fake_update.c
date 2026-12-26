@@ -206,6 +206,16 @@ int sbx_upd_is_verifying_in(void *work) { (void)work; return 0; }
 int sbx_upd_verify_end_in(void *work) { (void)work; return -9; }
 int sbx_upd_verify_failed_in(void *work) { (void)work; return -9; }
 int sbx_upd_confirm_in(void *work) { (void)work; return -9; }
+int sbx_upd_verify_missing_in(void *work) { (void)work; return -9; }
+int sbx_upd_kept_text_in(void *work, uint8_t *out, uint32_t cap) { (void)work; (void)out; (void)cap; return -10; }
+int sbx_upd_set_kept_in(void *work, const uint8_t *text, uint32_t len) { (void)work; (void)text; (void)len; return 0; }
+int sbx_upd_trial_check_in(void *work, const uint8_t *trial, uint32_t len) { (void)work; (void)trial; (void)len; return 0; }
+int sbx_upd_trial_rollback_in(void *work, const uint8_t *installed, uint32_t ilen, const uint8_t *previous,
+                              uint32_t plen, int32_t battery_ok, int32_t transmitting)
+{
+    (void)work; (void)installed; (void)ilen; (void)previous; (void)plen; (void)battery_ok; (void)transmitting;
+    return -8;                          /* nothing to roll back */
+}
 
 int sbx_upd_rollback_in(void *work, const uint8_t *installed, uint32_t ilen, const uint8_t *previous, uint32_t plen,
                         int32_t battery_ok, int32_t transmitting)
@@ -254,6 +264,24 @@ void upd_run_poll(void)
 
 void upd_run_start(void)
 {
+}
+
+void upd_run_alive(int who)
+{
+}
+
+void upd_run_leaving(void)
+{
+}
+
+int upd_run_off_wait(unsigned ms)
+{
+    return 1;
+}
+
+int upd_working(void)
+{
+    return 0;
 }
 
 uint32_t upd_run_seq(void)

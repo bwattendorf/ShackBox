@@ -22,11 +22,90 @@
 //! - No password or token.
 //!
 //! The reference states it is the Vexillum server's simplified protocol, not
-//! the over-the-air NXDN format; the frame past the flags byte is opaque
-//! here and belongs to the firmware.
+//! the over-the-air NXDN format, and says nothing of the bytes past the
+//! flags. No other source this project may use describes them (searched
+//! 2026-12-25, docs/PROVENANCE.md), so where the voice is in the 33 bytes is
+//! NOT known here: [`LAYOUT`] is `None` and no voice comes out. A capture
+//! of real calls (tools/dv_capture.py, its `analyse`) gives the numbers for
+//! that one line; everything after it is in place and tested with made-up
+//! layouts.
 
 use crate::link::{Action, Link, Timers};
+use crate::voice::{copy_bits, Voice, VOICE_BYTES, VOICE_FRAMES};
 use crate::{call10, CallError};
+
+/// Where the voice is in a data frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Layout {
+    /// Voice frames in a datagram, 1..=4.
+    pub frames: u8,
+    /// Bits in each: 49 (AMBE+2 without error correction) or 72 (with, as
+    /// on the air).
+    pub bits: u8,
+    /// The bits of a byte are taken from its bottom one up.
+    pub lsb_first: bool,
+    /// Each frame's first bit, counted from the start of the datagram.
+    pub first_bit: [u16; VOICE_FRAMES],
+    /// A datagram has voice when byte `flag_at`, masked with `flag_mask`,
+    /// is `flag_value` (mask 0, value 0: always).
+    pub flag_at: u8,
+    /// See `flag_at`.
+    pub flag_mask: u8,
+    /// See `flag_at`.
+    pub flag_value: u8,
+}
+
+/// The voice's place: not known, so no voice is given. To be filled from
+/// `dv_capture.py analyse` on a capture of real calls, and only so.
+pub const LAYOUT: Option<Layout> = None;
+
+/// First byte after the flags (what the reference calls the payload).
+pub const PAYLOAD: usize = 10;
+
+impl Layout {
+    /// All its numbers make sense: voice of a known size, inside the
+    /// payload.
+    pub fn valid(&self) -> bool {
+        (1..=VOICE_FRAMES).contains(&usize::from(self.frames))
+            && (self.bits == 49 || self.bits == 72)
+            && usize::from(self.flag_at) < DATA_LEN
+            && self
+                .first_bit
+                .iter()
+                .take(usize::from(self.frames))
+                .all(|&b| {
+                    usize::from(b) >= PAYLOAD * 8
+                        && usize::from(b) + usize::from(self.bits) <= DATA_LEN * 8
+                })
+    }
+
+    /// The voice frames of a data frame; `None` when it is not one, has no
+    /// voice, or the layout is not [`Layout::valid`].
+    pub fn voice(&self, p: &[u8]) -> Option<Voice> {
+        if !self.valid() || p.len() != DATA_LEN || p.get(0..5)? != DATA {
+            return None;
+        }
+        if p.get(usize::from(self.flag_at))? & self.flag_mask != self.flag_value {
+            return None;
+        }
+        let mut v = Voice {
+            n: self.frames,
+            bits: self.bits,
+            frame: [[0; VOICE_BYTES]; VOICE_FRAMES],
+        };
+        for (f, &b) in v
+            .frame
+            .iter_mut()
+            .zip(&self.first_bit)
+            .take(usize::from(self.frames))
+        {
+            if !copy_bits(p, usize::from(b), usize::from(self.bits), self.lsb_first, f) {
+                return None;
+            }
+        }
+        Some(v)
+    }
+}
 
 /// The NXDN reflector UDP port.
 pub const PORT: u16 = 41400;
@@ -247,6 +326,73 @@ mod tests {
         assert_eq!(parse(&d, &me, 61000), Incoming::Junk);
         // Wrong length is junk.
         assert_eq!(parse(&d[..DATA_LEN - 1], &me, 65000), Incoming::Junk);
+    }
+
+    #[test]
+    fn voice_layout_is_not_known() {
+        // Nothing may be guessed into the product: this changes only with a
+        // capture's analysis, recorded in docs/PROVENANCE.md.
+        assert_eq!(LAYOUT, None);
+    }
+
+    /// A made-up layout, to test the mechanism only.
+    const MADE_UP: Layout = Layout {
+        frames: 3,
+        bits: 49,
+        lsb_first: false,
+        first_bit: [97, 160, 295, 0],
+        flag_at: 10,
+        flag_mask: 0x0F,
+        flag_value: 0x05,
+    };
+
+    #[test]
+    fn layout_takes_the_bits_it_names() {
+        let mut d = [0u8; DATA_LEN];
+        d[0..5].copy_from_slice(DATA);
+        d[10] = 0xF5;
+        // frame k: bits k, k + 7, k + 14, ... set
+        for (k, &f) in MADE_UP.first_bit.iter().take(3).enumerate() {
+            for b in (k..49).step_by(7) {
+                let at = usize::from(f) + b;
+                d[at / 8] |= 0x80 >> (at % 8);
+            }
+        }
+        let v = MADE_UP.voice(&d).unwrap();
+        assert_eq!((v.n, v.bits), (3, 49));
+        for (k, f) in v.frame.iter().take(3).enumerate() {
+            for b in 0..88 {
+                let on = f[b / 8] >> (7 - b % 8) & 1 == 1;
+                assert_eq!(on, b < 49 && b % 7 == k, "frame {k} bit {b}");
+            }
+        }
+        assert_eq!(v.frame[3], [0; 11]);
+        d[10] = 0xF4; // not a voice frame
+        assert_eq!(MADE_UP.voice(&d), None);
+        d[10] = 0xF5;
+        assert_eq!(MADE_UP.voice(&d[..42]), None);
+        d[0] = b'X';
+        assert_eq!(MADE_UP.voice(&d), None);
+    }
+
+    #[test]
+    fn a_layout_that_can_not_be_is_refused() {
+        let bad = |f: fn(&mut Layout)| {
+            let mut l = MADE_UP;
+            f(&mut l);
+            assert!(!l.valid());
+            let mut d = [0u8; DATA_LEN];
+            d[0..5].copy_from_slice(DATA);
+            assert_eq!(l.voice(&d), None);
+        };
+        assert!(MADE_UP.valid());
+        bad(|l| l.frames = 0);
+        bad(|l| l.frames = 5);
+        bad(|l| l.bits = 48);
+        bad(|l| l.first_bit[2] = 296); // one bit past the end
+        bad(|l| l.first_bit[0] = 79); // in the flags
+        bad(|l| l.first_bit[1] = u16::MAX);
+        bad(|l| l.flag_at = 43);
     }
 
     #[test]
