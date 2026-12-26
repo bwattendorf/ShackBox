@@ -1,202 +1,205 @@
-# cloud/b4-log-entry: the one-touch entry card
+# cloud/b4-log-entry: the one-touch entry card and the LOG keys
 
-Branch `cloud/b4-log-entry`, from `origin/cloud/b4-rc-next`. Beta.4 logging,
-part of docs/LOGGING_DESIGN.md C1.3–C1.5. **Not tried on a radio.**
+Branch `cloud/b4-log-entry`, from `origin/cloud/b4-rc-next` (merged, last at
+9b18f202). Beta.4 logging, docs/LOGGING_DESIGN.md C1.3–C1.5.
+**Nothing here was tried on a radio.** No LOG key keys the radio, changes a
+transmit path, or covers or moves a transmit or stop key; `test_tx_paths`,
+`test_gui_task` and `test_sim_qso` pass after every step.
 
-This session built the entry card itself — "one entry card, the same from
-every page" — and the FT8 "worked before" read. The per-page LOG keys that
-open or fill the card (the FT8 73 offer, the main-screen key, the DV RX
-history, the CW helper, the card apps) are specified below under "What is
-not done" with the exact wiring each needs; they are not wired yet.
+The entry card itself (`qso_offer`, `qso_offer_from_radio`, the PATH preset,
+the needed line, the band/class/dupe logic) landed earlier and is in
+`origin/cloud/b4-rc-next`; this file covers the LOG keys this session added
+on top of it.
 
-## What it does
+## Done and tested in the simulator
 
-`qso_offer(draft)` opens one popup card (480 × 272), the same from every
-page, filled in for the operator so a contact is saved with one touch:
+### 1. Main screen LOG (SSB/AM/FM/CW and every DV mode)
+A **LOG** tile at the end of the FUNCTION popup (`app/radio_ui.c`,
+`F_LOG`). It calls `qso_offer_from_radio()` (the GUI task), which fills the
+card from the radio now — mode, frequency, reports, PATH — and, for a DV
+mode, the call from the last call received (`call_log_get(0)`). FM's eight
+FUNCTION tiles plus LOG need a third row, so `ui/func_popup.*` `UI_FUNC_MAX`
+went 8 → 12 and the popup now takes one to three rows.
+*Tested:* `sim/scripts/qso_funckey.txt` taps FUNCTION > LOG in FM; the card
+opens with `mode="FM"`. Pictures: `qso_funckey.png`, `func_fm.png` (three
+rows), `func_usb.png`.
 
-- **CALL** (tappable), band, frequency, mode and submode, **UTC and its
-  source** (G/N/H/M), **RST sent/received**, **GRID**; a **DUPE** marker
-  (amber) when the same call/band/mode-class/UTC-day is already in the log,
-  and it still saves. **MORE** holds NAME, STATE (with a "?" when it is a
-  guess), county, IOTA, SOTA, SIG and SIG INFO, their park/ref and a
-  comment.
-- **PATH** steps Direct → Via repeater → Internet → Satellite (then its
-  name), preset from what the radio is doing: a repeater shift (duplex) →
-  Repeater, Network Terminal on → Internet, else Direct. It becomes ADIF
-  `PROP_MODE` (none / RPT / INTERNET / SAT + SAT_NAME).
-- **SAVE** builds the `sbx_logj_entry` and hands it to `qso_save` (the one
-  whole-radio logbook, app/qso_log.c); the operator's own call comes from
-  SET > My Station (`ft8_call`). It keys and tunes nothing.
-- With **no clock** (time source M) the time field is tapped to type the
-  UTC time (and the date if none is held); the record is marked M.
-- The **"needed" line** (the fourth line, green) calls `qso_needed_line`,
-  which is a weak stub here (an empty line) until cloud/b4-log-needed lands
-  its NEEDED engine; the card then shows "NEW STATE …" etc. with no change
-  to the card.
-- The **web keyboard**'s Enter is allowed on every field of the card
-  (`ui_entry_web_enter_ok`), because saving a log entry sends nothing on
-  the air.
+### 2. RX HISTORY LOG (and the call card)
+A **LOG** soft key on the RX HISTORY list and detail pages
+(`app/call_ui.c`): it builds the draft from the chosen past call (its call,
+the frequency and mode it was heard on, the DV kind as the submode) and
+opens the entry card. On the list it takes the DETAIL key's slot; a row
+double-tapped still opens its detail, so nothing is lost. The **live call
+card** is logged from the main screen's FUNCTION > LOG (it already fills the
+call from the last call received), so there is no separate chip on the card.
+*Tested:* `sim/scripts/qso_history.txt` — a made-up D-STAR call heard
+(`dvheard K1ABC`), LOG tapped, the card filled `call="K1ABC"`
+`submode="DSTAR"`. Picture: `qso_history.png`.
 
-`qso_offer_from_radio()` builds the draft from the radio now and, for a DV
-mode, takes the call from the last call received (call_log); it is the
-entry point a main-screen/DV LOG key would call.
+### 3. FT8 / FT4 at 73
+When the FT8 sequencer finishes a contact (`sbx_ft8q_done_waiting`),
+`app/ft8_ui.c` (`ft8_log_done_poll`, in `ft8_ui_update`, the GUI task)
+offers it on the entry card filled with the call, grid, both reports and
+the slot's frequency (dial + TX offset). A new **SET > Function "Log FT8
+without asking"** (settings byte 900, `ft8_log_ask`, OFF by default and for
+every older file) instead logs it at once with no card
+(`sbx_ft8q_log_done`). The card carries an ADIF mode for data modes with no
+`RADIO_*` (`qso_draft` `adif_mode`/`adif_submode`, used by
+`qso_draft_mode`), so an FT8 contact logs `MODE=FT8`, not SSB.
+*Tested:* the simulator serves a finished contact (console `ft8done`,
+`sim/fake_modes.c`); `sim/scripts/qso_ft8.txt` opens FT8, triggers it, and
+the card shows `call="K1ABC"` `mode="FT8"` `rst="-06/+02"` `grid="FN31"`.
+Host: `test_qso_entry` (the `adif_mode` override), `test_settings` (byte
+900, default 0, old files). FFI: `sbx_ft8q_result` / `sbx_ft8q_done_drop`
+have a cargo test. Picture: `qso_ft8.png`.
 
-The FT8 page now draws a call **dim** when it has been **worked before** on
-this band and mode class, from the logbook's read side
-(`qso_worked_ask`/`qso_worked_answer`, app/ft8_ui.c `worked_before`).
+### 4. CW skimmer LOG
+The CW skimmer card app (`apps/cwskim/cwskim_app.c`) gets a **LOG** key that
+logs the picked station (NEXT, `next_line.call`) as a CW contact through the
+shared `kit_out_qso` helper. Receive-only; it keys nothing. (The "CW contact
+helper" page the order also mentions is not in the build — there is no
+`cwassist` firmware page; `app/cw_ui.c` is only the CW decoder.)
+*Tested:* it compiles for the simulator and the ARM build; `test_label_fit`
+(102 checks) confirms the six-key row fits. There is no full CWSKIM app
+simulator (only the label-fit build), so the LOG was not driven end to end;
+see "What is not done".
 
-A **console command** drives the card for the screen simulator:
-`qso offer [CALL]` (open it, filled from the radio), `qso close`,
-`qso page` (read it, a line a field).
+### 5. Card-app LOG infrastructure
+`apps/kit/kit_out_qso(call, grid, mode, submode, rst_sent, rst_rcvd)`
+(`apps/kit/kit_launch.c`) builds one ADIF record from what a card app knows
+and the receiver's frequency, and hands it back through `kit_out_log`.
+A card app has no clock the logbook trusts, so the record carries a fixed
+placeholder `<QSO_DATE:8>00000000<TIME_ON:6>000000` at the start, and
+ShackBox stamps the UTC when it saves (`app/apps.c` `log_stamp_time`, with
+`qso_time_now`; an in-place overwrite of the same lengths). The app
+simulator now prints each returned contact (`app LOG: …` in `sim/sim_app.c`)
+so an app's LOG key can be checked end to end.
+*Tested:* compiles for the simulator and ARM; the stamp and the helper are
+covered indirectly by `test_apps` and `test_launch_tx` (which now stub
+`qso_time_now`/`kit_rx_get`). The CW skimmer is the one app wired (above).
 
-## Screens (simulator, English)
+### 6. Japanese
+Every added string is in `ja.txt` (`QSO_LOG=ログ`,
+`MENU_LOG_FT8_NO_ASK=FT8を確認せず記録`). Pictures taken with a full
+Japanese card (ja.txt → LANG.TXT, NotoSansSC → LANG.FNT), the simulator run
+`-l -c <card>`: the FUNCTION LOG tile (ログ / 記録), the entry card
+(交信を記録, コール, 記録/経路/詳細), the RX HISTORY LOG (受信履歴, ログ) and
+the FT8 card. The SET > Function row renders from `ja.txt` + the generated
+font (walked by `test_sim_all_pages`).
 
-`firmware/src/sim` + `tools/test_sim_all_pages.py` render the radio's
-screen headless. Shots taken this session (in the session scratchpad, not
-committed):
+## Files of other work touched (lines)
+- `app/radio_ui.c` — FUNCTION LOG tile (enum, `func_item`, `func_tapped`,
+  `open_func_popup`, include): ~12 lines.
+- `ui/func_popup.c` / `.h` — up to three rows: ~4 lines.
+- `app/call_ui.c` — RX HISTORY LOG soft key + `log_sel`: ~30 lines.
+- `app/ft8_ui.c` — `ft8_log_done_poll` + includes: ~45 lines.
+- `app/menu_ui.c` — SET > Function row (`F_FT8_LOGASK` in the enum,
+  `func_row`, `func_open`): ~15 lines.
+- `app/qso_entry_logic.c` / `.h`, `app/qso_entry.c` — `adif_mode`/
+  `adif_submode` on the draft and `qso_draft_mode`: ~25 lines.
+- `app/apps.c` — `log_stamp_time` + `qso_time.h`: ~22 lines.
+- `apps/kit/kit_launch.c` / `.h` — `kit_out_qso`: ~45 lines.
+- `apps/cwskim/cwskim_app.c` — LOG key: ~12 lines.
+- `sim/sim_app.c`, `sim/fake_modes.c`, `sim/sim_main.c`, `sim/label_fit.c` —
+  the simulator's `app LOG` dump, the `ft8done` trigger and the
+  `sbx_ft8q_*` stand-ins: ~70 lines.
+- Register commits (shared lists only, added lines): language files
+  (`QSO_LOG`, `MENU_LOG_FT8_NO_ASK`); `crates/shackbox-ffi/src/ft8q_if.rs`
+  + `include/shackbox_ft8q.h` (`sbx_ft8q_result`, `sbx_ft8q_done_drop`).
 
-- `qso_entry_en.png` — the card for W1AW on 20 m USB, time from UTC (G).
-- `qso_entry_dupe_en.png` — K1ABC on 20 m with the DUPE marker.
-- `qso_entry_path_en.png` — PATH stepped to Internet.
-- `qso_entry_more_en.png` — the MORE card (NAME, ST/County, IOTA/SOTA,
-  SIG/SIG INFO, Park/ref, Comment).
+## Settings bytes used
+- **900** `ft8_log_ask` (from the free range `pad900`, now `pad901[23]`):
+  SET > Function "Log FT8 without asking". OFF (0) by default and for every
+  older file. Recorded in `firmware/docs/SETTINGS_MAP.md`. The only new
+  settings byte.
 
-**Japanese screens were NOT rendered.** The strings are in
-`firmware/src/ui/lang/ja.txt` (QSO_*), carried into the table by
-`tools/lang.py gen` and checked by the lang tests, but the simulator needs
-a FAT card with the Japanese LANG files to render Japanese, which this
-machine could build only after installing mtools/dosfstools; the Japanese
-card itself was not assembled. Render the JA card on the bench (`-l`) and
-check the text fits.
+## Kit calls / FFI added
+- `kit_out_qso(...)` (app side, `apps/kit/kit_launch.h`).
+- `sbx_ft8q_result(call, call_cap, grid, grid_cap, sent, rcvd)` and
+  `sbx_ft8q_done_drop()` (`include/shackbox_ft8q.h`), read-only.
 
-## Files
+## Tests run (this environment)
+- `make -C src test` (host): all of this branch's changes pass. The only
+  failures are pre-existing and independent of it: `test_meter_draw` and
+  `test_layout_mem` (status 86, an AddressSanitizer library-ordering quirk
+  of this sandbox — they pass with `LD_PRELOAD=libasan.so`), and
+  `test_relink` (a parallel-run race — it passes standalone, 23/0).
+  `test_apps` 268/0, `test_launch_tx` 21/0, `test_settings` 13387/0,
+  `test_qso_entry` 103/0 all pass.
+- `python3 firmware/build.py` was not run directly; instead the real ARM
+  build was done with `make all SBX_MODES_LIB=<armv7a lib> CROSS=arm-none-eabi-`
+  after rebuilding the ARM `libshackbox_modes.a` (it carries the new FFI):
+  APP.BIN links, 22 tasks 0 over their stack, gui 12116 bytes left, RAM
+  margin ok. The card apps' own ARM build (CWSKIM.BIN …) was **not** built
+  here (the laptop does the radio build); the kit and skimmer compile for
+  the simulator and APP.BIN links the same `kit_launch.c`.
+- `tools/test_tx_paths.py` 67969/0, `tools/test_gui_task.py` 18/0,
+  `tools/test_sim_qso.py` 21/0, `tools/test_stack_depth.py` 151/0,
+  `tools/test_sim_all_pages.py` 1377/0, `tools/test_label_fit.py` 102/0.
+- `cargo test -p shackbox-ffi` 234/0; `cargo fmt -p shackbox-ffi --check`
+  clean on `ft8q_if.rs` (the lib.rs mod-order and other fmt diffs are
+  pre-existing on `origin/cloud/b4-rc-next`); `cargo clippy -p shackbox-ffi`
+  no warnings in the changed code.
+- `cargo test --workspace --release` was **not** run to completion (very
+  slow; no other crate changed). Only `shackbox-ffi` was changed and tested.
 
-New:
-- `firmware/src/app/qso_entry_logic.{c,h}` — the pure logic (no LVGL): the
-  radio mode → ADIF mode/submode map (the DV kind in the submode), the
-  PATH → PROP_MODE map, report defaults, a draft → `sbx_logj_entry`, the
-  band and mode-class maps and the duplicate check. The card and the
-  simulator use these, so neither needs the logbook library.
-- `firmware/src/app/qso_entry.{c,h}` — the LVGL card, `qso_draft_init`,
-  `qso_offer`, `qso_offer_from_radio`, the console `say`.
-- `firmware/src/app/qso_needed.h` + `qso_needed_stub.c` — the seam to the
-  NEEDED engine (weak `qso_needed_line`).
-- `firmware/src/tests/test_qso_entry.c` — the host test (92 checks).
+## What was NOT tested
+- Anything on a radio.
+- The CW skimmer LOG end to end (no full CWSKIM app simulator; the key
+  compiles and the row fits).
+- The card-app log path end to end through a real card app's LOG key (only
+  the skimmer is wired; the helper, the stamp and the `app LOG` dump are in
+  place for it).
+- The SET > Function row's Japanese text as a close-up screenshot (it
+  renders from the font; only walked by the all-pages test).
 
-Touched (lines):
-- `firmware/src/app/ft8_ui.c` — `worked_before` wired to the logbook read
-  side (9 lines) + `#include "qso_log.h"` (1).
-- `firmware/src/app/ui_cmd.c` — the `qso` console command (~24 lines) +
-  include (1) + the command-table row (1).
-- `firmware/src/sim/fake_qso.c` — one canned recent contact so DUPE can be
-  shot, and stand-ins for `sbx_logj_band_id`/`sbx_logj_mode_class` (the
-  simulator does not link the logbook library) (~30 lines, simulator only).
-- `firmware/src/Makefile` — the three new files in APP_SRC (the real ARM
-  build) and `qso_entry` in TESTS.
-- Language files (own "Register QSO ENTRY" commit): en.txt, ja.txt and the
-  generated str_id.h, str_en.c, str_en_base.c.
+## What is not done
+- **Card-app LOG for the other apps (JS8, PSK, RTTY, Olivia, Hell, FreeDV,
+  SSTV, XARA).** The shared helper (`kit_out_qso`) and the base time-stamp
+  are ready; what each app needs is its own "current call" source, which
+  differs a lot and is best decided and radio-tested with Bruce:
+  - *FreeDV, JS8* carry a decoded call (FreeDV's text channel; JS8's QSO
+    partner, like FT8) — a LOG key can pass that call, mode `FREEDV` /
+    `MFSK`+`JS8`.
+  - *PSK, RTTY, Olivia, Hell* are free-text keyboard modes with no
+    structured partner; a one-touch LOG needs a call-selection affordance
+    (e.g. the last callsign tapped in the RX text, which `stn_touch_text`
+    already makes tappable but does not record). That is a cross-cutting
+    change to `stn_touch` and each page, better done with radio testing.
+    These are TX-capable apps, so the LOG key must sit clear of the TX/stop
+    keys (check the screenshot and `test_tx_paths`).
+  - *SSTV* has no callsign (a received picture); a LOG key would need the
+    operator to type one.
+  - *XARA* (Winlink) has a target call; a LOG key can pass it, but XARA has
+    no clock, so it relies on the base stamp (the save time, not the press
+    time).
+  Each wires the same way: a LOG key in the app's key row → `kit_out_qso`
+  with the call it knows; verify in the app simulator (`app LOG: …`) and the
+  app's screenshot, and run `test_tx_paths` / `test_label_fit`.
+- **The base stamp is at save (app-exit) time, not press time**, for apps
+  with no clock. For a card app that logs mid-session and keeps operating,
+  the stamped UTC can be minutes late (same day, so dupe/awards are fine).
+  Page apps carry `rx_clock`, so a future refinement is to pass the app's
+  own UTC into `kit_out_qso` and skip the placeholder.
+- **Flags, award answers, uploads and the LOG app** are not in this order.
 
-## Settings added
-
-None. The entry card adds no settings byte. (The "log FT8 without asking"
-setting is part of the FT8-73 offer, which is not wired this session — see
-below — so no reader exists for it yet; a setting nothing reads would be a
-bug, so it was not added.)
-
-## Kit calls added
-
-None. Card apps hand a contact back through the existing `kit_out_log`
-(apps/kit/kit_launch.h); the base radio already saves it with
-`qso_save_adif` (app/apps.c). A card-app LOG key only has to build an ADIF
-record and call `kit_out_log` — no new kit call is needed.
-
-## Memory and stack
-
-The real ARM build (arm-none-eabi-gcc on the PATH, `--system-gcc`; the
-Rust library built for `armv7a-none-eabihf`) links: **APP.BIN is 2,507,616
-bytes** at 0x20100000. The build's `stack_depth` check passed — every
-task's margin is positive (the gui task 12,116 bytes left of 32,768, dig
-22,248 of 24,576, and so on). The card is a popup built on demand (no
-static page buffers); its state is one small `k` struct in `.bss`.
-`RAM_MARGIN` and the stack margins are untouched. (The ARM gcc here is the
-system 13.2, not the pinned 9-2020-q2, so the exact byte counts are
-indicative; the SHARC/DSPPROG part of build.py was not run — it needs the
-SHARC toolchain fetch, which this item does not touch.)
-
-## Tests
-
-- `test_qso_entry` (host): 92 checks, 0 failed — the mode/submode map, the
-  PATH→PROP map, report defaults, the draft→record build (Direct, a DV
-  reflector/Internet, a satellite), the PATH-from-state priority, the band
-  and mode-class maps, and the duplicate check (same/other band, class,
-  day; case-insensitive call; empty call).
-- `test_sim_all_pages`: 1377 checks, 0 failed (the FT8 page, which this
-  session edited, still passes).
-- Full host suite (`make -C firmware/src test`): **19,203,867 checks, 0
-  real failures**, including `test_qso_entry` 92/0, `test_tx_paths`
-  66,934/0 and `test_stack_depth` 151/0. (Two ASan tests — `meter_draw`,
-  `layout_mem` — and `test_relink` showed up in the suite run: the two
-  ASan ones fail only on this sandbox's shared-library ordering and pass
-  with `LD_PRELOAD=$(gcc -print-file-name=libasan.so)` — 18 and 33 checks,
-  0 failed; `test_relink` passes standalone, 23/0, the suite failure was a
-  parallel-run race. None touch this item's files.)
-- The ARM build links APP.BIN (above); `test_tx_paths` 66,934/0 and
-  `test_stack_depth` 151/0 both pass.
-- `cargo test --workspace --release`: this item changed **no Rust**, so it
-  reflects the base `cloud/b4-rc-next`. **`cargo clippy -D warnings` and
-  `cargo fmt --check` both fail on PRE-EXISTING issues in files this item
-  did not touch** — clippy `manual_c_str_literals` in
-  `crates/shackbox-ffi/tests/needed_e2e.rs` (lines 81, 100), and four fmt
-  diffs (e.g. `crates/shackbox-ffi/src/logj_if.rs`). These are on the base
-  branch, not introduced here (this item adds no lines to crates/). Left
-  for the owner of that code (the needed/store work).
-
-## What is NOT done (and how to finish it)
-
-The entry card is ready; these per-page LOG triggers are not wired. Each is
-small; none was done blind without a radio, to avoid the transmit paths and
-the card apps' own binaries.
-
-1. **FT8/FT4 LOG on 73, with "log FT8 without asking".** On the sequencer
-   reaching state 6 (73) with a contact in progress (`sbx_ft8q_state`,
-   shackbox_ft8q.h), build a draft from the worked call, its grid, both
-   reports and the slot-start time, then `qso_offer(&d)` — or, if a new
-   SET > Function "log FT8 without asking" byte (OFF by default) is on,
-   `qso_save` without the card. The sequencer has no getter for the peer
-   call/grid/reports yet, so add one to crates/ft8 (`qso.rs`) and
-   crates/shackbox-ffi, or fill the draft from the FT8 page's answered
-   decode (ft8_ui `reply()` stores the line it answered). Radio test:
-   finish an FT8 QSO on the bench, check the card offers and the saved
-   record's call/grid/reports/band/mode(FT8)/time.
-2. **Main-screen LOG for SSB/AM/FM/CW and the DV modes.** A key that calls
-   `qso_offer_from_radio()` (already built). The clean place is a FUNC tile
-   or a soft key — both live in large shared files (radio_ui.c / the FUNC
-   list), so it needs a shared-list change. Radio test: on each mode, press
-   LOG, type a call, SAVE; for a DV mode, check the last RX call is filled.
-3. **DV RX history / call card LOG.** A LOG key on the RX HISTORY rows and
-   the call card (app/call_ui.c, call_log) that calls `qso_offer` with the
-   row's call, the DV kind as the mode and the preset PATH. call_ui.c is on
-   the "avoid" list, so keep the change to a few lines and report it.
-4. **CW LOG from the helper/skimmer.** A LOG key on the CW contact helper
-   or the skimmer's picked station → `qso_offer` with the call and RST.
-5. **Card apps (JS8, PSK, RTTY, Olivia, Hell, FreeDV, SSTV).** A LOG key in
-   each app that builds an ADIF record from what the app knows and calls
-   `kit_out_log` (the base radio saves it via `qso_save_adif`). Each app has
-   its own key layout; a shared helper in apps/kit (build the record with
-   `sbx_logj_write`, call `kit_out_log`) would keep each app to a few lines.
-
-Not in this order (built elsewhere): the NEEDED engine (b4-log-needed),
-the NEEDED flags and award answers, uploads, the LOG app (b4-log-app).
-
-## Steps to test on the radio
-
-1. Load a bench build with this branch merged. Open the card from the USB
-   console: `qso offer K1ABC`, then `qso page`; check the fields and SAVE.
-2. Check SAVE writes a record to `\SHACKBOX\LOGS\BOOK\LOG.ADI` (read it, or
-   `qso page` before/after), the time source is right (G with a GPS fix, M
-   with none), and PATH presets Repeater with a repeater shift and Internet
-   in Network Terminal.
-3. On the FT8 page, with contacts in the log, check a worked call draws dim
-   (needs CALLS.IDX built by the LOG app or an import).
-4. Render the Japanese card (`-l` / a Japanese card) and check every label
-   fits and no key runs off the screen.
+## Steps to test it on the radio
+1. Build APP.BIN (laptop) and load it; no card-app rebuild is needed for
+   steps 2–4.
+2. **Main screen LOG:** on SSB/AM/FM/CW press FUNCTION, then LOG — the entry
+   card opens from the radio; type a call, SAVE; confirm it is in the
+   logbook (LOG.ADI). On a DV mode with a call received, the card is
+   pre-filled with that call.
+3. **RX HISTORY LOG:** receive a DV call (or use any history), open RX
+   HISTORY, select a row, press LOG — the card opens filled from that call;
+   SAVE and confirm.
+4. **FT8 at 73:** run an FT8 QSO to completion; with "Log FT8 without
+   asking" OFF the entry card appears filled (call, grid, -NN/+NN, the
+   slot's frequency) — SAVE. Turn the setting ON and confirm the next
+   contact logs with no card. Check the logged MODE is FT8 (not SSB) and the
+   time is the slot's.
+5. **CW skimmer:** build CWSKIM.BIN (laptop), open the skimmer, NEXT to a
+   spotted call, press LOG — confirm a CW contact for that call lands in the
+   logbook with the right frequency and the UTC stamped.
+6. Confirm no LOG key ever keys the radio or changes Transmit, and the FT8
+   setting survives a restart and a settings reset (OFF).

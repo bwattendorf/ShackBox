@@ -15,6 +15,7 @@
 #include "app_tiles.h"
 #include "radio.h"
 #include "sd_paths.h"
+#include "kit_radio.h"
 
 static struct handover fake_ram;
 #undef HANDOVER
@@ -38,6 +39,8 @@ int fat_read_at(struct fat_reader *r, uint32_t offset, uint8_t *dest, uint32_t n
 int sdp_write_dir(int k, uint16_t date, uint16_t time, uint32_t *dir) { *dir = 9; return 0; }
 int fat_append(uint32_t dir, const char *name, const uint8_t *d, uint32_t n, uint16_t date, uint16_t time) { return 0; }
 int qso_save_adif(const char *adif, int n) { (void)adif; (void)n; return 1; }  /* apps.c logs through the one logbook */
+int qso_time_now(uint32_t *d, uint32_t *t, char *s) { *d = 20261225; *t = 143000; *s = 'G'; return 1; }  /* apps.c stamps a card-app record */
+int kit_rx_get(int rx, struct kit_rx *o) { (void)rx; *o = (struct kit_rx){ 0 }; return 0; }  /* kit_launch's kit_out_qso reads the receiver */
 int fat_done(int r) { return r; }
 const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit) { return "not here"; }
 

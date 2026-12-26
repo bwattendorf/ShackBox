@@ -338,7 +338,10 @@ mod tests {
         let mut grid = [0u8; 8];
         let mut sent = [0u8; 8];
         let mut rcvd = [0u8; 8];
-        let read = |call: &mut [u8; 16], grid: &mut [u8; 8], sent: &mut [u8; 8], rcvd: &mut [u8; 8]| unsafe {
+        let read = |call: &mut [u8; 16],
+                    grid: &mut [u8; 8],
+                    sent: &mut [u8; 8],
+                    rcvd: &mut [u8; 8]| unsafe {
             sbx_ft8q_result(
                 call.as_mut_ptr().cast(),
                 16,

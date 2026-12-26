@@ -62,6 +62,16 @@ int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, 
     return 0;                           /* apps.c no longer appends the log itself */
 }
 int fat_done(int r) { return r; }
+/* the radio's UTC the base stamps a card-app record with (apps.c
+ * log_stamp_time): a fixed known time for the test */
+int qso_time_now(uint32_t *date, uint32_t *time, char *src)
+{
+    *date = 20261225;
+    *time = 143000;
+    *src = 'G';
+    return 1;
+}
+
 /* a card app's record now goes through the one logbook (qso_save_adif); the
  * stub captures it, honouring the simulated card-busy (append_fails) so the
  * retry path is still exercised */
