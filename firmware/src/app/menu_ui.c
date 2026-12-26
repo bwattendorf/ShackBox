@@ -9,6 +9,8 @@
 #include "task.h"
 #include "apo.h"
 #include "sleep.h"
+#include "needed.h"
+#include "needed_card.h"
 #include "call_ui.h"
 #include "dials.h"
 #include "gps.h"
@@ -934,6 +936,7 @@ enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_L
        F_VOX_GAIN, F_VOX_ANTI, F_VOX_DELAY,     /* VOX's (vox.h, #118); VOX itself: the VOX key */
        F_TX_AUTO, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_FT8_LOGASK, F_SCOPE_ID,
        F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_PSKREP, F_HEARD,
+       F_NEEDED, F_NEEDED_SND,          /* "is this station needed?" flags and alert (needed.h) */
 #ifdef SBX_RX800
        F_RX800,                         /* 851..868 MHz receive-only build option (RX800=1, rx800.h) */
 #endif
@@ -2152,6 +2155,14 @@ static int func_row(int i, const char **name, char *t, int size)
         lv_snprintf(t, size, "%s", heard_on_of(s.heard) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
 #endif
+    case F_NEEDED:                      /* "is this station needed?" marks on every list (needed.h) */
+        *name = tr(STR_MENU_NEEDED_MARKS);
+        lv_snprintf(t, size, "%s", s.needed_marks == NEEDED_SAVED_ON ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
+    case F_NEEDED_SND:                  /* the short alert for a needed one (speaker only) */
+        *name = tr(STR_MENU_NEEDED_SOUND);
+        lv_snprintf(t, size, "%s", s.needed_sound == NEEDED_SAVED_ON ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
     case F_FPGA:                        /* which FPGA at the next start (fpga_choice.h) */
         *name = tr(STR_MENU_FPGA);
         lv_snprintf(t, size, "%s", fpga_choice_name(fpga_choice_decode(s.fpga_choice)));
@@ -2424,6 +2435,17 @@ static void func_open(int i)
             menu_ui_note(tr(STR_MENU_HEARD_MAP_NOTE));
         break;
 #endif
+    case F_NEEDED:                      /* the card owner (needed_card.c) turns the engine on/off */
+        s.needed_marks = s.needed_marks == NEEDED_SAVED_ON ? 0 : NEEDED_SAVED_ON;
+        settings_set(&s);
+        needed_card_recheck();          /* the remote task re-evaluates next turn */
+        LOGI("Needed marks %s (SET > Function)", s.needed_marks == NEEDED_SAVED_ON ? "ON" : "OFF");
+        break;
+    case F_NEEDED_SND:                  /* the value only: the decoders read it (needed_sound) */
+        s.needed_sound = s.needed_sound == NEEDED_SAVED_ON ? 0 : NEEDED_SAVED_ON;
+        settings_set(&s);
+        LOGI("Needed sound %s (SET > Function)", s.needed_sound == NEEDED_SAVED_ON ? "ON" : "OFF");
+        break;
     case F_FPGA: {                      /* the setting only: used at the next start (main.c) */
         int to = fpga_choice_toggle(&s.fpga_choice);
 

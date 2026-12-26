@@ -10,7 +10,9 @@
 #if NEEDED_BUILD
 
 #include "qso_log.h"     /* qso_log_status: the newest contact id */
-#include "sd_paths.h"    /* SDP_BOOK, BOOK_LOG_FILE, BOOK_NEEDED_FILE */
+#include "qso_time.h"    /* qso_time_now: the UTC for a decode's date */
+#include "sd_paths.h"    /* SDP_BOOK, BOOK_LOG_FILE, BOOK_NEEDED_FILE, BOOK_AWARDS_FILE */
+#include "settings.h"    /* settings_get: the "Needed marks" switch */
 #include "fat.h"         /* sdp_find is in sd_paths.h; fat_load / fat_write here */
 #define LOG_TAG "needed"
 #include "log.h"         /* LOGI / LOGW */
@@ -139,11 +141,53 @@ static int rebuild(uint32_t log_id)
     return needed_is_indexed();
 }
 
+/* the on-mask from BOOK\AWARDS.TXT (the "Awards I am working on" page); all
+ * awards when the file is missing or empty, so the marks work before the
+ * page is ever opened */
+static uint32_t awards_mask(void)
+{
+    uint32_t dir, cl, size, mask = 0xFFFFFFFFu;
+    uint8_t *buf;
+    if (sdp_find(SDP_BOOK, BOOK_AWARDS_FILE, &dir, &cl, &size) || !size || size > 4096u)
+        return mask;
+    buf = pvPortMalloc(size);
+    if (!buf)
+        return mask;
+    if (fat_load(cl, size, buf, size) == 0)
+        mask = needed_awards_load(buf, size);
+    vPortFree(buf);
+    return mask ? mask : 0xFFFFFFFFu;
+}
+
 void needed_card_poll(void)
 {
-    uint32_t log_id;
-    if (!g_recheck || !needed_is_on())
+    struct settings st;
+    uint32_t date, time, log_id;
+    int want;
+
+    if (!g_recheck)
         return;
+    settings_get(&st);
+    want = st.needed_marks == NEEDED_SAVED_ON;
+    if (want && !needed_is_on()) {              /* turn the engine on: lend the heap */
+        if (!needed_set_on(1, awards_mask())) {
+            LOGW("needed: no heap to turn the flags on; off");
+            g_recheck = 0;
+            return;
+        }
+        LOGI("needed: flags ON");
+    } else if (!want && needed_is_on()) {       /* turn it off: give the heap back */
+        needed_set_on(0, 0);
+        LOGI("needed: flags OFF");
+        g_recheck = 0;
+        return;
+    }
+    if (!needed_is_on()) {
+        g_recheck = 0;
+        return;
+    }
+    if (qso_time_now(&date, &time, 0))          /* a valid clock: so a decode carries a date */
+        needed_set_now(date, time);
     g_recheck = 0;
     if (needed_is_indexed())
         return;

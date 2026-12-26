@@ -641,7 +641,17 @@ struct settings {
                                          * 0 OFF (the entry card asks; the default and
                                          * every older file). Read by app/ft8_ui.c; it
                                          * only logs a contact, never transmits */
-    uint8_t pad901[23];                 /* 901..923: free, saved as 0 */
+    uint8_t needed_marks;               /* 901 SET > Function "Needed marks" (app/needed.h):
+                                         * exactly NEEDED_SAVED_ON (0x5A) ON (flag needed
+                                         * stations on every list; lends ~29 kB from the
+                                         * heap while on); anything else OFF (the default,
+                                         * a reset, every older file): no mark, no RAM.
+                                         * Reads the logbook only; never transmits or tunes */
+    uint8_t needed_sound;               /* 902 SET > Function "Needed sound" (needed.h):
+                                         * exactly NEEDED_SAVED_ON (0x5A) ON (a short alert
+                                         * for a new one); anything else OFF (the default).
+                                         * Speaker only; never while transmitting */
+    uint8_t pad903[21];                 /* 903..923: free, saved as 0 */
     /* 924..929 the code plug channel the radio is on (app/cp_tune.h): a
      * CRC-32 of it 924, its number 928 (0, every file before it and a
      * reset: none, the VFO). What a start picks again from CODEPLUG.BIN, if

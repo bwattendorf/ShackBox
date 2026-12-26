@@ -53,14 +53,15 @@ static void make_card(void)
     ic705_dir = cluster;
 }
 
-/* the free bytes from 901 and the code plug channel's in @s: 0 none set
- * (900 is ft8_log_ask, a real setting now, not counted here) */
+/* the free bytes from 903 and the code plug channel's in @s: 0 none set
+ * (900 ft8_log_ask, 901 needed_marks, 902 needed_sound are real settings
+ * now, not counted here) */
 static int cp_words(const struct settings *s)
 {
     int v = s->cp_ch != 0 || s->cp_crc != 0;
 
-    for (unsigned i = 0; i < sizeof s->pad901; i++)
-        v |= s->pad901[i];
+    for (unsigned i = 0; i < sizeof s->pad903; i++)
+        v |= s->pad903[i];
     for (unsigned i = 0; i < sizeof s->pad930; i++)
         v |= s->pad930[i];
     return v != 0;
@@ -518,8 +519,10 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, vox_delay), 898); /* ... VOX DELAY */
     CHECK_EQ((int)offsetof(struct settings, pad899), 899);
     CHECK_EQ((int)offsetof(struct settings, ft8_log_ask), 900);       /* SET > Function "log FT8 without asking" */
-    CHECK_EQ((int)offsetof(struct settings, pad901), 901);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad901, 23);         /* 901..923, free */
+    CHECK_EQ((int)offsetof(struct settings, needed_marks), 901);      /* SET > Function "Needed marks" (needed.h) */
+    CHECK_EQ((int)offsetof(struct settings, needed_sound), 902);      /* SET > Function "Needed sound" */
+    CHECK_EQ((int)offsetof(struct settings, pad903), 903);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad903, 21);         /* 903..923, free */
     CHECK_EQ((int)offsetof(struct settings, cp_crc), 924);    /* the code plug channel the radio is on (cp_tune.h) */
     CHECK_EQ((int)offsetof(struct settings, cp_ch), 928);
     CHECK_EQ((int)offsetof(struct settings, pad930), 930);
@@ -1528,6 +1531,42 @@ static void test_web_ptt(void)
     CHECK_EQ(s.web_ptt, 1);
     CHECK_EQ(s.track_on | s.track_iv | s.track_fmt | s.theme | s.theme_card[7], 0);
     CHECK_EQ(s.usb_audio | s.civ_usb | s.tx_enable | s.tx_max_pct, 0);
+}
+
+/* SET > Function "Needed marks" 901 and "Needed sound" 902 (needed.h):
+ * exactly 0x5A (NEEDED_SAVED_ON) ON, anything else OFF. Both OFF for every
+ * older file (the byte absent) and a reset; saved and read back. */
+static void test_needed_bytes(void)
+{
+    static const int sizes[] = { 0, 344, 728, 860, 900, 901 };
+    struct settings s;
+    uint8_t old[904];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);          /* bytes 901/902 not in such a file: read 0 */
+        put_file("SETTINGS.BIN", 1200 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.needed_marks, 0);
+        CHECK_EQ(s.needed_sound, 0);
+    }
+    make_card();                                /* a reset: both OFF */
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.needed_marks, 0);
+    CHECK_EQ(s.needed_sound, 0);
+    s.needed_marks = 0x5A;                       /* NEEDED_SAVED_ON */
+    s.needed_sound = 0x5A;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.needed_marks, 0x5A);
+    CHECK_EQ(s.needed_sound, 0x5A);
 }
 
 /* MENU > DIGITAL > FIELD DAY's node and its last entry number (bytes
@@ -3714,6 +3753,8 @@ int main(void)
     test_track();
     make_card();
     test_web_ptt();
+    make_card();
+    test_needed_bytes();
     test_fd_last();
     make_card();
     test_pskrep_byte();

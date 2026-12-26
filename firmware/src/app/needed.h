@@ -33,6 +33,12 @@
 #define NEEDED_BUILD 1
 #endif
 
+/* The settings byte value (settings.h needed_marks / needed_sound) that
+ * means ON: any other value is OFF (the default, a reset, every older
+ * file). Both default OFF, so a radio that never turns them on spends no
+ * RAM and makes no sound. */
+#define NEEDED_SAVED_ON 0x5A
+
 /* The path a contact was heard or made on. It sets the ADIF PROP_MODE the
  * rules read, so a contact through a land repeater or a hotspot/reflector
  * counts for nothing (every award is "-"). */
