@@ -533,6 +533,20 @@ impl<'a> FieldReader<'a> {
     }
 }
 
+/// The certificate (DER) in the text of a `.tq8` that this module wrote, into
+/// `out`; its length. A file with none, or with more than one, has no answer.
+pub fn file_cert(text: &[u8], out: &mut [u8]) -> Result<usize> {
+    let mut r = FieldReader::new(text);
+    let mut found = None;
+    while let Some(f) = r.next_field() {
+        let f = f?;
+        if !f.is_marker && f.name.eq_ignore_ascii_case(b"CERTIFICATE") && found.replace(f.value).is_some() {
+            return Err(Error::BadInput);
+        }
+    }
+    base64::decode(found.ok_or(Error::BadInput)?, out)
+}
+
 fn find(buf: &[u8], from: usize, byte: u8) -> Option<usize> {
     let mut i = from;
     while i < buf.len() {
@@ -713,6 +727,35 @@ mod tests {
             &out[..n],
             b"5FN428MIDDLESEXMA20MQ1XYZ14.074FT82026-12-2518:05:00Z"
         );
+    }
+
+    #[test]
+    fn the_certificate_of_a_file() {
+        extern crate std;
+        use std::{format, string::String, vec::Vec};
+        struct V(Vec<u8>);
+        impl Sink for V {
+            fn put(&mut self, d: &[u8]) -> Result<()> {
+                self.0.extend_from_slice(d);
+                Ok(())
+            }
+        }
+        let der: Vec<u8> = (0..1300u32).map(|i| (i * 7) as u8).collect();
+        let mut v = V(Vec::new());
+        let mut w = TqWriter::new(&mut v);
+        w.ident("test").unwrap();
+        w.cert(&der).unwrap();
+        w.finish().unwrap();
+        let mut text = std::vec![0u8; 8000];
+        let n = crate::gzip::unstore(&v.0, &mut text).unwrap();
+        text.truncate(n);
+        let mut out = std::vec![0u8; 2048];
+        assert_eq!(file_cert(&text, &mut out), Ok(der.len()));
+        assert_eq!(out[..der.len()], der[..]);
+        assert!(file_cert(&text, &mut [0u8; 100]).is_err());
+        assert!(file_cert(b"<TQSL_IDENT:4>test\n", &mut out).is_err());
+        let twice = format!("{}<certificate:4>AAAA\n<eor>\n", String::from_utf8(text).unwrap());
+        assert!(file_cert(twice.as_bytes(), &mut out).is_err());
     }
 
     #[test]

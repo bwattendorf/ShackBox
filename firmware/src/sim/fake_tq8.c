@@ -66,22 +66,10 @@ int sbx_tq8_p12_password_state(const uint8_t *p, int len, sbx_tq8_go go, void *c
     return SBX_TQ8_PW_NEEDED;
 }
 
-int sbx_tq8_p12_info(const uint8_t *p12, int p12_len, const uint8_t *pass, int pass_len,
-                     sbx_tq8_cert_info *out, sbx_tq8_go go, void *ctx)
+static void fill(sbx_tq8_cert_info *out, int test)
 {
-    /* a file with "TEST" in it: one that the ARRL did not issue */
-    int test = p12 && p12_len > 10 && !memcmp(p12 + p12_len - 4, "TEST", 4);
     const char *cn = test ? "Some other CA" : "Logbook of the World Production CA", *org = test ? "" : "American Radio Relay League";
     unsigned i;
-
-    (void)go, (void)ctx;
-    if (!p12 || p12_len < 0 || !out)
-        return -1;
-    if (sbx_tq8_file_kind(p12, p12_len) != SBX_TQ8_KIND_P12)
-        return -2;                      /* not a p12 */
-    /* the second one can be typed on the radio's keys */
-    if (!(pass_len == 9 && pass && memcmp(pass, "Test/1234", 9) == 0))
-        return -3;                      /* a "wrong password" for the sim */
 
     memset(out, 0, sizeof *out);
     memcpy(out->call, "Q0ABC", 5);
@@ -98,6 +86,24 @@ int sbx_tq8_p12_info(const uint8_t *p12, int p12_len, const uint8_t *pass, int p
     for (i = 0; org[i] && i < sizeof out->issuer_org; i++)
         out->issuer_org[i] = (uint8_t)org[i];
     out->issuer_org_len = i;
+}
+
+int sbx_tq8_p12_info(const uint8_t *p12, int p12_len, const uint8_t *pass, int pass_len,
+                     sbx_tq8_cert_info *out, sbx_tq8_go go, void *ctx)
+{
+    /* a file with "TEST" in it: one whose issuer does not name the ARRL */
+    int test = p12 && p12_len > 10 && !memcmp(p12 + p12_len - 4, "TEST", 4);
+
+    (void)go, (void)ctx;
+    if (!p12 || p12_len < 0 || !out)
+        return -1;
+    if (sbx_tq8_file_kind(p12, p12_len) != SBX_TQ8_KIND_P12)
+        return -2;                      /* not a p12 */
+    /* the second one can be typed on the radio's keys */
+    if (!(pass_len == 9 && pass && memcmp(pass, "Test/1234", 9) == 0))
+        return -3;                      /* a "wrong password" for the sim */
+
+    fill(out, test);
     return 0;
 }
 
@@ -122,7 +128,23 @@ int sbx_tq8_p12_cert_der(const uint8_t *p12, int p12_len, const uint8_t *pass,
     if ((int)sizeof der > out_cap)
         return -4;
     memcpy(out, der, sizeof der);
+    if (p12_len > 10 && !memcmp(p12 + p12_len - 4, "TEST", 4))
+        out[sizeof der - 1] = 1;        /* as in sbx_tq8_p12_info */
     return (int)sizeof der;
+}
+
+int sbx_tq8_cert_info_der(const uint8_t *der, int der_len, sbx_tq8_cert_info *out)
+{
+    if (!der || der_len != 16 || !out || memcmp(der + 4, "SBXFAKECERT", 11))
+        return -2;
+    fill(out, der[15]);
+    return 0;
+}
+
+int sbx_tq8_file_cert(const uint8_t *file, int file_len, uint8_t *text, int text_cap, uint8_t *out, int out_cap)
+{
+    (void)file, (void)file_len, (void)text, (void)text_cap, (void)out, (void)out_cap;
+    return -1;                          /* it signs none */
 }
 
 size_t sbx_tq8_sealed_len(size_t plain_len)

@@ -46,7 +46,7 @@ pub enum PwState {
     NeedPassword,
 }
 
-/// Caller-lent working memory for opening a `.p12`. About 12 kB.
+/// Caller-lent working memory for opening a `.p12`. About 25 kB.
 pub struct Scratch {
     work: [u8; 8192],
     /// a decrypted SafeContents while its bags are read (one may be the

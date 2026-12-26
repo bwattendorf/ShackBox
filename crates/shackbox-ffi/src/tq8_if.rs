@@ -16,6 +16,7 @@ extern crate alloc;
 
 use alloc::boxed::Box;
 use core::ffi::c_int;
+use core::sync::atomic::{AtomicPtr, Ordering};
 use tq8::secret::Secret;
 
 /// Asked by the long sums (a password's rounds), some thirty times a second
@@ -120,9 +121,54 @@ pub struct SbxTq8CertInfo {
     pub issuer_org_len: u32,
 }
 
+/// Where the heap has the one working memory that is in use: a decrypted key
+/// is in it. For [`sbx_tq8_scratch_wipe`] alone.
+static IN_USE: AtomicPtr<tq8::p12::Scratch> = AtomicPtr::new(core::ptr::null_mut());
+
+/// The working memory for one call, known in [`IN_USE`] while it has anything.
+struct Lent(Box<tq8::p12::Scratch>);
+
+impl Lent {
+    fn new() -> Self {
+        let mut b = Box::new(tq8::p12::Scratch::new());
+        IN_USE.store(&mut *b, Ordering::SeqCst);
+        Lent(b)
+    }
+}
+
+impl Drop for Lent {
+    fn drop(&mut self) {
+        self.0.wipe();
+        IN_USE.store(core::ptr::null_mut(), Ordering::SeqCst);
+    }
+}
+
+/// Overwrite with zeros the working memory of a call that never comes back:
+/// its task was suspended for good in the middle, and a decrypted key may be
+/// in it. It stays allocated; the heap is not touched and no lock is taken.
+/// Returns its size, 0 when no call was in the middle.
+///
+/// # Safety
+/// The task that is in one of the calls above never runs again.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_tq8_scratch_wipe() -> c_int {
+    let p = IN_USE.swap(core::ptr::null_mut(), Ordering::SeqCst) as *mut u8;
+    if p.is_null() {
+        return 0;
+    }
+    let n = core::mem::size_of::<tq8::p12::Scratch>();
+    for i in 0..n {
+        // SAFETY: `Lent` puts the address of a live box there and takes it away
+        // before the box is freed; nobody else runs in it any more, as the
+        // caller promises. Zeros are a valid `Scratch`. Volatile: not left out.
+        unsafe { core::ptr::write_volatile(p.add(i), 0) };
+    }
+    n as c_int
+}
+
 /// Open a `.p12` with `pass` and fill `out` with the certificate's public
 /// fields. 0 on success, or a negative `tq8::Error` code. The private key
-/// is not exposed. A 12 kB scratch is taken from the heap for the call.
+/// is not exposed. A 25 kB scratch is taken from the heap for the call.
 ///
 /// # Safety
 /// `p12`/`pass` point to their lengths of readable bytes; `out` is writable.
@@ -142,8 +188,8 @@ pub unsafe extern "C" fn sbx_tq8_p12_info(
     if out.is_null() {
         return -1;
     }
-    let mut scratch = Box::new(tq8::p12::Scratch::new());
-    let opened = match tq8::p12::open_while(p, pw, &mut scratch, &|| goes_on(go, ctx)) {
+    let mut scratch = Lent::new();
+    let opened = match tq8::p12::open_while(p, pw, &mut scratch.0, &|| goes_on(go, ctx)) {
         Ok(o) => o,
         Err(e) => return e.code(),
     };
@@ -152,7 +198,12 @@ pub unsafe extern "C" fn sbx_tq8_p12_info(
         Err(e) => return e.code(),
     };
     // SAFETY: `out` is a valid, writable pointer as the caller promises.
-    let o = unsafe { &mut *out };
+    put_info(&info, unsafe { &mut *out });
+    0
+}
+
+/// What [`SbxTq8CertInfo`] has room for, of `info`.
+fn put_info(info: &tq8::cert::CertInfo, o: &mut SbxTq8CertInfo) {
     *o = SbxTq8CertInfo {
         call: [0; 16],
         call_len: 0,
@@ -199,7 +250,67 @@ pub unsafe extern "C" fn sbx_tq8_p12_info(
         dst.copy_from_slice(src);
     }
     o.serial_len = n as u32;
-    0
+}
+
+/// Fill `out` from a certificate alone (DER, as `sbx_tq8_p12_cert_der` gave
+/// it), the same way. 0, or a negative error code.
+///
+/// # Safety
+/// `der` points to its length of readable bytes; `out` is writable.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_tq8_cert_info_der(der: *const u8, der_len: c_int, out: *mut SbxTq8CertInfo) -> c_int {
+    let Some(d) = slice(der, der_len) else {
+        return -1;
+    };
+    if out.is_null() {
+        return -1;
+    }
+    match tq8::cert::parse(d) {
+        Ok(info) => {
+            // SAFETY: `out` is a valid, writable pointer as the caller promises.
+            put_info(&info, unsafe { &mut *out });
+            0
+        }
+        Err(e) => e.code(),
+    }
+}
+
+/// The certificate (DER) a signed `.tq8` of `sbx_tq8_build_lotw` has in it,
+/// into `out`: its length, or a negative error code (also for a file with
+/// two, or one that is not as that wrote it). `text` is room for the file
+/// without its wrapper.
+///
+/// # Safety
+/// `file`, `text` and `out` point to their stated lengths, apart.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_tq8_file_cert(
+    file: *const u8,
+    file_len: c_int,
+    text: *mut u8,
+    text_cap: c_int,
+    out: *mut u8,
+    out_cap: c_int,
+) -> c_int {
+    let Some(f) = slice(file, file_len) else {
+        return -1;
+    };
+    if text.is_null() || text_cap < 0 || out.is_null() || out_cap < 0 {
+        return -1;
+    }
+    // SAFETY: both have their `_cap` writable bytes and do not overlap, as the
+    // caller promises.
+    let (t, o) = unsafe {
+        (
+            core::slice::from_raw_parts_mut(text, text_cap as usize),
+            core::slice::from_raw_parts_mut(out, out_cap as usize),
+        )
+    };
+    let got = tq8::gzip::unstore(f, t)
+        .and_then(|n| tq8::writer::file_cert(t.get(..n).ok_or(tq8::Error::BadInput)?, o));
+    match got {
+        Ok(n) => n as c_int,
+        Err(e) => e.code(),
+    }
 }
 
 /// The sealed-file size for a `plain_len`-byte key (see `sbx_tq8_seal`).
@@ -228,8 +339,8 @@ pub unsafe extern "C" fn sbx_tq8_p12_cert_der(
     if out.is_null() || out_cap < 0 {
         return -1;
     }
-    let mut scratch = Box::new(tq8::p12::Scratch::new());
-    let opened = match tq8::p12::open_while(p, pw, &mut scratch, &|| goes_on(go, ctx)) {
+    let mut scratch = Lent::new();
+    let opened = match tq8::p12::open_while(p, pw, &mut scratch.0, &|| goes_on(go, ctx)) {
         Ok(o) => o,
         Err(e) => return e.code(),
     };
@@ -333,11 +444,11 @@ pub unsafe extern "C" fn sbx_tq8_p12_seal(
     // SAFETY: `out` has `out_cap` writable bytes.
     let obuf = unsafe { core::slice::from_raw_parts_mut(out, out_cap as usize) };
 
-    let mut scratch = Box::new(tq8::p12::Scratch::new());
-    let opened = match tq8::p12::open_while(p, fpw, &mut scratch, &|| goes_on(go, ctx)) {
+    let mut scratch = Lent::new();
+    let opened = match tq8::p12::open_while(p, fpw, &mut scratch.0, &|| goes_on(go, ctx)) {
         Ok(o) => o,
         Err(e) => {
-            scratch.wipe();
+            scratch.0.wipe();
             return e.code();
         }
     };
@@ -354,7 +465,7 @@ pub unsafe extern "C" fn sbx_tq8_p12_seal(
         Ok(n) => n as c_int,
         Err(e) => e.code(),
     };
-    scratch.wipe(); // the plaintext key's only copy
+    scratch.0.wipe(); // the plaintext key's only copy
     r
 }
 
@@ -747,6 +858,43 @@ mod send_tests {
         assert!(out_len > 0);
         // gzip magic 1f 8b.
         assert_eq!(&out[..2], &[0x1f, 0x8b]);
+
+        // the certificate in it, and what it says of itself, as the .p12 did
+        let file = &out[..out_len as usize];
+        let mut text = vec![0u8; file.len()];
+        let mut der = vec![0u8; 2048];
+        let cert = |f: &[u8], text: &mut [u8], der: &mut [u8]| unsafe {
+            sbx_tq8_file_cert(
+                f.as_ptr(), f.len() as c_int,
+                text.as_mut_ptr(), text.len() as c_int,
+                der.as_mut_ptr(), der.len() as c_int,
+            )
+        };
+        assert_eq!(cert(file, &mut text, &mut der), cert_der.len() as c_int);
+        assert_eq!(der[..cert_der.len()], cert_der[..]);
+        assert!(cert(&file[..file.len() - 1], &mut text, &mut der) < 0);
+        assert!(cert(file, &mut text[..100], &mut der) < 0);
+        assert!(cert(file, &mut text, &mut der[..100]) < 0);
+        let mut a = std::mem::MaybeUninit::<SbxTq8CertInfo>::zeroed();
+        let mut b = std::mem::MaybeUninit::<SbxTq8CertInfo>::zeroed();
+        let (a, b) = unsafe {
+            assert_eq!(sbx_tq8_cert_info_der(cert_der.as_ptr(), cert_der.len() as c_int, a.as_mut_ptr()), 0);
+            assert_eq!(
+                sbx_tq8_p12_info(
+                    P12.as_ptr(), P12.len() as c_int, PASS.as_ptr(), PASS.len() as c_int,
+                    b.as_mut_ptr(), None, core::ptr::null_mut(),
+                ),
+                0
+            );
+            (a.assume_init(), b.assume_init())
+        };
+        assert_eq!((a.call, a.call_len, a.dxcc), (b.call, b.call_len, b.dxcc));
+        assert_eq!((a.issuer, a.issuer_len), (b.issuer, b.issuer_len));
+        assert_eq!((a.issuer_org, a.issuer_org_len), (b.issuer_org, b.issuer_org_len));
+        assert_eq!((a.serial, a.not_after_y, a.qso_from_y), (b.serial, b.not_after_y, b.qso_from_y));
+        assert!(a.call_len > 0 && a.issuer_len > 0);
+        let mut c = std::mem::MaybeUninit::<SbxTq8CertInfo>::zeroed();
+        assert!(unsafe { sbx_tq8_cert_info_der(cert_der.as_ptr(), 40, c.as_mut_ptr()) } < 0);
     }
 
     #[test]

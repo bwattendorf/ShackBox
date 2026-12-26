@@ -152,6 +152,48 @@ impl<'s, S: Sink> GzipStored<'s, S> {
     }
 }
 
+/// What a [`GzipStored`] wrote, back into `out`; its length. Only such a
+/// file: stored blocks, no name in the header, one member and nothing after
+/// it, its CRC-32 and length right.
+pub fn unstore(file: &[u8], out: &mut [u8]) -> Result<usize> {
+    let head = file.get(..10).ok_or(Error::BadInput)?;
+    if head.get(..4) != Some(&[0x1f, 0x8b, 0x08, 0x00]) {
+        return Err(Error::BadInput);
+    }
+    let mut p = 10usize;
+    let mut n = 0usize;
+    loop {
+        let (b, rest) = match file.get(p..p + 5) {
+            Some([b, l0, l1, n0, n1]) => (*b, [*l0, *l1, *n0, *n1]),
+            _ => return Err(Error::BadInput),
+        };
+        let len = u16::from_le_bytes([rest[0], rest[1]]);
+        if b > 1 || len != !u16::from_le_bytes([rest[2], rest[3]]) {
+            return Err(Error::BadInput);
+        }
+        p += 5;
+        let len = len as usize;
+        let from = file.get(p..p + len).ok_or(Error::BadInput)?;
+        out.get_mut(n..n + len)
+            .ok_or(Error::OutputTooSmall)?
+            .copy_from_slice(from);
+        p += len;
+        n += len;
+        if b == 1 {
+            break;
+        }
+    }
+    let mut crc = Crc32::new();
+    crc.update(out.get(..n).ok_or(Error::BadInput)?);
+    let mut end = [0u8; 8];
+    end[..4].copy_from_slice(&crc.finish().to_le_bytes());
+    end[4..].copy_from_slice(&(n as u32).to_le_bytes());
+    if file.get(p..) != Some(&end) {
+        return Err(Error::BadInput);
+    }
+    Ok(n)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -210,6 +252,35 @@ mod tests {
         let res = child.wait_with_output().unwrap();
         assert!(res.status.success());
         assert_eq!(res.stdout, payload);
+    }
+
+    #[test]
+    fn unstore_gives_back_what_was_written_and_nothing_else() {
+        for payload in [Vec::new(), b"x".to_vec(), b"0123456789".repeat(1000)] {
+            let file = gz(&payload);
+            let mut out = std::vec![0u8; payload.len()];
+            assert_eq!(unstore(&file, &mut out), Ok(payload.len()));
+            assert_eq!(out, payload);
+            if !payload.is_empty() {
+                let mut small = std::vec![0u8; payload.len() - 1];
+                assert_eq!(unstore(&file, &mut small), Err(Error::OutputTooSmall));
+            }
+            // cut anywhere, or one byte more
+            for k in 0..file.len().min(300) {
+                assert!(unstore(&file[..file.len() - 1 - k], &mut out).is_err());
+            }
+            let mut more = file.clone();
+            more.push(0);
+            assert!(unstore(&more, &mut out).is_err());
+            // every bit that says something: header (but time, flags, OS), lengths, data, end
+            for at in (0..4).chain(10..file.len().min(200)).chain(file.len() - 8..file.len()) {
+                let mut bad = file.clone();
+                bad[at] ^= 0x04;
+                assert!(unstore(&bad, &mut out).is_err(), "{at}");
+            }
+        }
+        // a compressed one is not ours
+        assert!(unstore(&[0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0], &mut [0; 9]).is_err());
     }
 
     #[test]

@@ -78,7 +78,7 @@ typedef struct {
 /* Open a .p12 with `pass` and fill `out` from the certificate of its
  * private key (a file may hold others: SBX_TQ8_NOT_KEYS if it has only
  * those). 0 on success, or a negative error code. The private key is never
- * exposed. Takes 12 kB of heap. */
+ * exposed. Takes 25 kB of heap. */
 int sbx_tq8_p12_info(const uint8_t *p12, int p12_len,
                      const uint8_t *pass, int pass_len,
                      sbx_tq8_cert_info *out,
@@ -92,6 +92,21 @@ int sbx_tq8_p12_cert_der(const uint8_t *p12, int p12_len,
                          const uint8_t *pass, int pass_len,
                          uint8_t *out, int out_cap,
                          sbx_tq8_go go, void *ctx);
+
+/* Fill `out` from a certificate alone (DER, as sbx_tq8_p12_cert_der gave it),
+ * the same way: 0, or a negative error code. No heap. */
+int sbx_tq8_cert_info_der(const uint8_t *der, int der_len, sbx_tq8_cert_info *out);
+
+/* The certificate (DER) that a signed .tq8 of sbx_tq8_build_lotw has in it,
+ * into `out`: its length, or a negative error code (also for a file with two,
+ * or one that is not as that function wrote it). `text` is room for the file
+ * without its wrapper (file_len is enough), apart from the others. No heap. */
+int sbx_tq8_file_cert(const uint8_t *file, int file_len, uint8_t *text, int text_cap, uint8_t *out, int out_cap);
+
+/* Zeros over the working memory (25 kB of heap) of a call above whose task
+ * was suspended for good in the middle: a decrypted key may be in it. It
+ * stays allocated; no lock of the heap is taken. Its size, or 0: none was. */
+int sbx_tq8_scratch_wipe(void);
 
 /* The sealed-file size for a plain_len-byte key. */
 size_t sbx_tq8_sealed_len(size_t plain_len);
