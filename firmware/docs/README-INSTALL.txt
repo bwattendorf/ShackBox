@@ -136,8 +136,13 @@ radio: not the microphone's or a headset's PTT, the console, FT8 or any
 other feature. The screen says "transmit is off" instead.
 
 To transmit, turn it on at the radio: SET > Function > Transmit, touch
-the row so it reads ON. It is OFF again at every start, whatever was
-saved: turn it on, on the radio, each time. Max TX Power is kept.
+the row so it reads ON. From then on the radio
+remembers it: it stays ON, over a power-off too, until you turn it OFF.
+Turn it OFF when you are done testing. After every start only the PTT
+and the CW key work at once (one already held down while the radio starts
+does nothing until you let it go); everything that keys by itself or from
+away waits until you touch the radio. A new install, a settings reset or
+a damaged settings file is OFF. Max TX Power is kept.
 
 Next to it, SET > Function > Max TX Power is a ceiling on the output
 for every feature and for the RF POWER knob. It starts at 100 % (full
@@ -149,7 +154,7 @@ build does not. Power by band is not yet calibrated. Test into a dummy
 load first, and keep an SDR far enough away (or attenuated) that its
 front end is not overloaded.
 
-Through the beta, Transmit stays OFF by default.
+Transmit is OFF by default: ShackBox never turns it on by itself.
 
 Turning transmit on (at your own risk)
 --------------------------------------

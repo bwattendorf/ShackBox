@@ -94,11 +94,22 @@ Bruce, 2026-12-16: ShackBox ships with transmit OFF. Bruce, 2026-12-26
   value; those builds read 0xA7 as OFF.
 - A new install, a settings reset, a damaged or unreadable settings file
   (even with a good backup copy), a settings copy loaded at SET > SD Card,
-  no card, BOOT.BIN: OFF.
+  no card, BOOT.BIN: OFF. So is a settings file sent by the console's `put`
+  (USB, or the network with CONSOLE_PASSWORD): `settings_put` turns its
+  byte OFF before it is written and keeps the rest.
+- **Not covered:** the file does not say which radio wrote it (the firmware
+  reads no serial number, on purpose). A card moved from another radio, or
+  a SETTINGS.BIN copied with a card reader, brings its ON with it. The
+  touch rule below still holds then: only the PTT and the key work before
+  a hand touches this radio.
+- A change of it is written at the remote task's next turn, not 5 s later
+  like the other settings; a write the card refuses is tried 5 times.
 - It is saved as ON only when a hand on the radio turned it on (a touch in
   the last 3 s). The console's `ui touch` turns it on for that start only.
 - `tx_enable_remember` (app/tx_enable.c) sets it, called once, by APP.BIN's
-  start. A card app never reads the byte: it gets Transmit with the
+  start, after the online update's start work (`upd_run_start`): an old
+  version is not put back while Transmit is ON. A start that restarts the
+  radio (an update undone or mended) leaves it OFF. A card app never reads the byte: it gets Transmit with the
   hand-over (`TX_CARRY_*`).
 
 It is checked in the transmit code, not the menu:
@@ -111,7 +122,8 @@ It is checked in the transmit code, not the menu:
   `tx_on()` does not bias the PA if it went OFF meanwhile;
 - the console's raw writes that could key round all of this (`mw`, `dsp
   w`, `dsp dac`, `dsp f40`/`f24`, `tx sub`, `tx subcmd`) need the USB
-  console and Transmit ON (`tx_guard_raw_ok`); `go` needs the USB console.
+  console, Transmit ON, a touch since the start and no transmission on
+  (`tx_guard_raw_ok`; the refusal says which, `tx_guard_raw_why`); `go` needs the USB console.
   BOOT.BIN has no menu, so they are refused there.
 
 **SET > Function > Max TX Power** (byte 345, 1..100 %, 1 % when 0 or out
@@ -210,10 +222,29 @@ start the radio with no hand near it.
   since start: let go") until it was seen let go, and is no touch. A front
   key, a microphone key or the screen held since the start gives its event
   (`input_event.from_start`) but is no touch either.
+- **A Bluetooth headset** (`bt_ptt`, drivers/ptt_line.h): its button must be
+  seen let go since it connected, at every connect, for 2 s after it
+  (`PTT_LINK_SETTLE_MS`) and 3 readings. The headset tells only presses and
+  releases, not how the button stands, so one that has told nothing is
+  taken as let go and its first press after the 2 s counts. A press in
+  those 2 s, or one that is itself the first word of a connect, keys
+  nothing and is no touch: let go and press again. **Not covered:** a
+  headset that tells of a button held through the connect only later than
+  2 s after it.
+- **The key line** has no debounce (it would delay the keying): held since
+  the start, it must read open `TXG_KEY_OPEN_POLLS` (5) times in a row, 10
+  ms, before it counts as let go.
 - **The touch opens the gate, it starts nothing.** Each automatic source
-  has its own start by hand, kept in RAM only (`gen_tx_arm`, AUTO, the
-  hotspot's LINK, VOX, Web PTT's ON, the CAT and ARQ sessions), so all are
-  off after every start whatever was saved.
+  is OFF after every start, whatever was saved, and is turned on in RAM
+  only: `gen_tx_arm`, AUTO, VOX, Web PTT's ON, the CAT and ARQ sessions,
+  the hotspot's LINK. Not each of these asks for a hand itself: the
+  hotspot's LINK (its pages' key, `hotspot_link`) can also be touched from
+  away with the console's `ui touch`. It then links and listens; its transmissions
+  are refused by tx_guard (TXG_NO_OPERATOR) until the radio is touched.
+- **An online update** at work on the card (a download, INSTALL, GO BACK, a
+  start's own mending or rollback): every key-up is refused
+  (TXG_CARD_WORK, "an online update is at work"), and none of these begins
+  with RF on (`tx_guard_card_work`).
 - **A restart is a start**: an update, `restart`, a crash and leaving a
   card app all begin with no touch and nothing armed. The hand-over carries
   Transmit and the TX on Test FPGA answer only.

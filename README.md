@@ -668,8 +668,8 @@ checked (see their rows above); nothing else here has run on a radio yet.
 
 What is still to come. Anything marked **PLANNED** is researched or wanted,
 not built; anything marked **IN PROGRESS** has a start (in the library, or
-on a firmware page not yet on a radio). Transmit sides are
-off at every start: dummy load first. [docs/FEATURES.md](docs/FEATURES.md) lists
+on a firmware page not yet on a radio). Transmit is
+OFF until you turn it on: dummy load first. [docs/FEATURES.md](docs/FEATURES.md) lists
 features asked for and their state.
 
 **Satellites** (the IC-705 is half duplex, so you cannot hear your own

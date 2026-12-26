@@ -399,13 +399,15 @@ python3 tools/tci_rxcap.py --host ic705.local --seconds 10 rx.wav
 
 ShackBox 在卡上存两份设置，`SETTINGS.BIN` 和 `SETTINGS.BAK`，轮流写入。启动时
 两份都读，用较新的那份好的；两份都坏，就用默认值启动（Transmit 关闭，Max TX
-Power 100 %）。它只在正常关机时保存设置，所以崩溃或拔电池丢掉的是上次关机以后
-改的设置，不会丢掉文件。要恢复：
+Power 100 %）。改动后大约 5 秒保存一次，
+SET > Function > Transmit 立即保存，所以崩溃或拔电池只会丢掉最后几秒的改动，不会
+丢掉文件。要恢复：
 
 - **SET > SD Card > Load copy**，如果你用 **Save copy** 存过一份
   （`\IC-705\SETBAK.BIN`）。然后关机再开机。
 - 或者在关机状态下，从你自己备份的卡里把 `SETTINGS.BIN` 和 `SETTINGS.BAK` 拷回
-  `\IC-705\`。
+  `\IC-705\`。别的电台的文件会带着它自己的 Transmit 状态：第一次启动后请看一下
+  SET > Function > Transmit。（用控制台的 `put` 传进去的文件总是 OFF。）
 
 **报告问题**
 

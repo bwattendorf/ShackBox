@@ -479,14 +479,17 @@ and the hook is gone. Installing any later official update does the same.
 ShackBox keeps two copies of its settings on the card, `SETTINGS.BIN` and
 `SETTINGS.BAK`, written in turn. At start it reads both and uses the
 newer good one; if neither is good, it starts with the defaults
-(Transmit OFF, Max TX Power 100 %). It saves the settings only when it
-switches off normally, so a crash or a battery pull loses the changes
-made since the last switch-off, not the file. To restore:
+(Transmit OFF, Max TX Power 100 %). It saves a change about 5 s after the last one, and
+SET > Function > Transmit at once, so a crash or a battery pull loses only
+the last seconds' changes, not the file. To restore:
 
 - **SET > SD Card > Load copy**, if you made one with **Save copy**
   (`\IC-705\SETBAK.BIN`). Then switch off and on.
 - Or, with the radio off, copy `SETTINGS.BIN` and `SETTINGS.BAK` back to
   `\IC-705\` from your own copy of the card.
+  A file from another radio, or an old copy, brings its own Transmit with
+  it: look at SET > Function > Transmit after the first start. (Sent with
+  the console's `put` instead of a card reader, it always arrives OFF.)
 
 **Report it**
 

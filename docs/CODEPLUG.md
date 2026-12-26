@@ -578,7 +578,7 @@ radio does not know is taken as `FREE`.
   channel (`cp_crc`, firmware/docs/SETTINGS_MAP.md). Both are in one file,
   checked and doubled as every setting is.
 - **At a start** (power-on, `restart`, a battery pull, the return from an
-  app) the radio is on that VFO with Transmit OFF, and every key-up is
+  app) the radio is on that VFO, and every key-up, whatever Transmit is, is
   refused until the channel is read from CODEPLUG.BIN and picked again as
   any pick is. No code plug, no such channel, or a channel changed since:
   the VFO, and the screen says `CH 12 is not in the code plug any more, or
@@ -675,5 +675,4 @@ code plug's callsign database (it replaces IDS.BIN when present).
 - Something you change on a channel (another talk group, SIMPLEX) holds
   until you pick a channel again or leave. It is not stored.
 - A receive-only channel never transmits while you are on it.
-- Switched off on a channel, the radio comes back on it, with Transmit
-  OFF as at every start.
+- Switched off on a channel, the radio comes back on it. Transmit is as you left it.

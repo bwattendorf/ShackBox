@@ -7,11 +7,12 @@ and the rest of the notes are Bruce's to decide. Figures are from
 
 ---
 
-### Transmit: OFF at every start, then full power
+### Transmit: OFF until you turn it on, then full power
 
-- **SET > Function > Transmit is OFF at every start**, whatever was
-  saved: you turn it on, on the radio, each time. While it is OFF,
-  nothing keys the radio.
+- **SET > Function > Transmit is OFF until you turn it on**, on the
+  radio. It then stays as you left it, over a power-off too; after a
+  start nothing keys by itself until you touch the radio. While it is
+  OFF, nothing keys the radio.
 - **Full power.** This release allows the radio's full 10 W (Bruce's
   decision, 2026-12-24). Earlier betas held every transmission to 10 %;
   that hold is gone.

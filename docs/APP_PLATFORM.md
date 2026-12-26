@@ -47,8 +47,9 @@ app's file must be on the card, in `\IC-705\APPS`; without it the page says
 so. In an app the top line shows no battery, Wi-Fi or Bluetooth state,
 because nothing reads them there. Background work that belongs to ShackBox
 (FT8 decoding, the web page, the hotspot, APRS beacons) stops while any app
-runs. After it, ShackBox starts as it does after any start: Transmit is OFF
-and what the settings turn on starts again.
+runs. After it, ShackBox starts as it does after any start: Transmit is
+as you left it at SET > Function, what the settings turn on starts again,
+and nothing keys by itself until you touch the radio.
 
 HELL, SSTV, RTTY, PSK, OLIVIA, ARDOP and WINLINK also send (`TX_PAGE_APPS` in
 `src/apps/pages.mk`): on the shared path only (`gen_tx`, `tx_guard`), each still locked until its bench check.

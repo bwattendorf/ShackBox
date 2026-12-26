@@ -88,7 +88,13 @@ replace the program files (`BOOT.BIN`, `APP.BIN`, `DSPPROG.BIN`,
 - **ShackBox settings:** copy your saved `SETTINGS.BIN` (or
   `MEMORY.CSV`) back into `\IC-705\` with the radio off. A settings file
   from an older ShackBox is read as it is; settings added since start at
-  their defaults.
+  their defaults. **SET > Function > Transmit comes back with it**: the
+  file does not know which radio it came from, so a card or a file from
+  another radio with Transmit ON turns it ON here too (nothing keys by
+  itself before you touch the radio, but the PTT and the key work). Look
+  at that row after the first start. A settings file sent over USB or the
+  network (`put`, `ic705_update.py`), and SET > SD Card > Load copy, always
+  arrive with Transmit OFF; the rest of the file is kept.
 - **Stock settings:** with Icom's firmware running, MENU > SET > SD Card >
   Load Setting, and pick the file you saved before the install.
 - **Calibration (EEPROMs):** ShackBox cannot write them, on purpose, and
