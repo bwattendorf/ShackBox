@@ -769,7 +769,8 @@ int tx_guard_rx_page(void);
  *   tx_guard_cp_hand    drivers/radio.c only: changed by hand on the
  *                       channel: @mode, what a key-up sends now (@id), and
  *                       the color code a DMR one sends (@cc, -1 not known:
- *                       then COLOR CODE FREE refuses)
+ *                       then COLOR CODE FREE refuses). Nothing where a page's
+ *                       leaving was refused: the VFO's settings are in
  *   tx_guard_cp_around  drivers/duplex.c only: SIMPLEX chosen by hand
  *                       (not the VFO's, back in on a channel by
  *                       tx_guard_cp_leave and the radio not gone)

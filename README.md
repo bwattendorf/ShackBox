@@ -37,7 +37,7 @@ into a dummy load, with deviation and spectrum measured on an SDR or
 spectrum analyser. ShackBox test builds have been keyed on the bench, into
 a dummy load (December 2026): the switch refused while OFF, the Max TX
 Power ceiling held, transmissions ended on time, and the signal was
-measured on a tinySA. In beta.4
+measured on a tinySA. In v1.0.0-rc.1
 **every transmit feature is open once Transmit is ON, and most have never
 been measured on a radio** (see
 [Transmit safety](#transmit-safety)). Read
@@ -311,15 +311,15 @@ through automatically every night by the [nightly test](#tools-and-testing).
 All of these are in **MENU > DIGITAL**. Each page takes its memory when it
 opens and gives it back when it closes (see [Memory](#memory)).
 
-From beta.4 most of them are card apps, a program each in `\IC-705\APPS`.
+Since v1.0.0-rc.1 most of them are card apps, a program each in `\IC-705\APPS`.
 Beta.3 shipped seven (JS8, JT9, CW SKIM, WEFAX, XARA, HAMCLOCK, FREEDV);
-the beta.4 release candidate adds the rest: RTTY, PSK, Olivia, Hell, SSTV,
+v1.0.0-rc.1 adds the rest: RTTY, PSK, Olivia, Hell, SSTV,
 NAVTEX, ACARS, SAT, FOX, AIS, POCSAG, dPMR, MORSE, WEATHER, ARDOP, WINLINK,
 WL GW, DSC, SELCAL, NWR SAME, ALE, CUBESAT, PACKET, WWV, P25 TRUNK, MAP,
 ROUTE, PROP, DX CLUSTER, AWARDS, MESSAGES, NETS and BEACONS. The tile
 starts the app, and EXIT comes back to the tiles; ShackBox itself, with
 FT8, WSPR, the hotspot and Wi-Fi's pages, does not run meanwhile. "ON
-RADIO" below was seen with the page inside ShackBox: **as a beta.4 card app,
+RADIO" below was seen with the page inside ShackBox: **as a v1.0.0-rc.1 card app,
 none of them has run on a radio yet**.
 
 <p align="center">
@@ -529,13 +529,13 @@ static library for the radio's Cortex-A9.
 | `vara` | VARA HF receive-only monitor | **PC-TESTED** on real recordings, **RX ONLY** |
 | `detect` | Guesses the mode of a signal from 6 s of audio (CW, RTTY, AFSK, Hell, FT8, PSK31, WSPR, SSTV). It only suggests; it never switches mode or transmits. | **PC-TESTED** |
 | `audio` | One receive-audio feed fanned out to several decoders at their own rates | **ON RADIO** (FT8 receive takes its 12 kHz through it) |
-| `logbook` | QSO records, ADIF 3 export and import, dupe check, POTA activation count | **PC-TESTED** (no logbook screen yet) |
+| `logbook` | QSO records, ADIF 3 export and import, dupe check, POTA activation count | **PC-TESTED** (used by the LOG app) |
 | `contest` | Contest logging on top of `logbook`: exchange checks, live dupe and new-multiplier checks, score and rate, merging several stations' logs into one dupe list, ARRL Field Day 2026 rules (classes, power multiplier, bonus points) and Cabrillo 3.0 export. See [docs/cloud/contest.md](docs/cloud/contest.md) | **PC-TESTED**; no screen, no networked logging yet |
 | `emergency` | Emergency mode logic: the quick-press start with a confirm screen (no transmit item exists), the operator's net list from a card file (nothing preset), a net log with ADIF, a battery-time estimate, ICS-213 messages as text. See [docs/EMERGENCY.md](docs/EMERGENCY.md) | **PC-TESTED**; the firmware page is not in the test build yet |
 | `antenna` | SWR sweep logic with the radio's own bridge | **PC-TESTED**, **TX LOCKED** (refuses everything until ranges are added); see [docs/ANTENNA_ANALYZER.md](docs/ANTENNA_ANALYZER.md) |
 | `pota` | POTA activator: the 10-count and POTA's dupe rule, two-fers, park to park, ADIF per park per day, park file lookup. See [docs/cloud/pota-activator.md](docs/cloud/pota-activator.md) | **PC-TESTED** (used by the firmware's POTA page) |
 | `chirp` | CHIRP generic CSV reader: tones, DCS, duplex and offsets, out-of-band transmit marked receive-only. See [docs/cloud/chirp-import.md](docs/cloud/chirp-import.md) | **PC-TESTED** (used by MEMORY > CHIRP); no file from a real CHIRP yet |
-| `awards` | DXCC (ADIF entity list), WAS, VUCC, POTA and SOTA progress from the log; log sync file formats. See [docs/LOGSYNC.md](docs/LOGSYNC.md) | **PC-TESTED**; no screen, no network code |
+| `awards` | DXCC (ADIF entity list), WAS, VUCC, POTA and SOTA progress from the log; log sync file formats. See [docs/LOGSYNC.md](docs/LOGSYNC.md) | **PC-TESTED** (used by the AWARDS app) |
 | `netfinder` | Net list, CSV import and export, next and on-now, reminders, time zones. See [docs/cloud/net-finder.md](docs/cloud/net-finder.md) | **PC-TESTED**; made-up nets only, no screen |
 | `sotaspot` | SOTA summit references, spot request and spot list, offline queue. See [docs/cloud/sota-spot.md](docs/cloud/sota-spot.md) | **PC-TESTED**; no network code: nothing connects to SOTA until the SOTA team approves |
 | `morse_trainer` | Morse trainer: generator, echo, Koch, game, QSO copy check, book reader | **PC-TESTED** (used by the firmware's MORSE page, not yet on a radio) |
@@ -659,7 +659,7 @@ checked (see their rows above); nothing else here has run on a radio yet.
 | Morse book page | **COMING** (web page, PC only) | `web/morsebook.html`: turns an EPUB, PDF, HTML or text file into the plain `.TXT` the BOOK view plays. Runs in your browser, offline. Not on shackbox.app yet. |
 | Theme editor page | **COMING** (web page, PC only) | `web/theme-editor.html`: edit a theme's colours and the main-screen layout in the browser, with the radio's own checks. Not on shackbox.app yet. |
 | Online update, radio side | **COMING** (built, off) | Checks, downloads, verifies and installs signed card files, with rollback; card files only, never flash or EEPROM. Not in the normal build, and no release key is set, so it does nothing yet ([docs/cloud/update-radio.md](docs/cloud/update-radio.md)). |
-| Awards and log sync | **COMING** (library only) | DXCC (the ADIF entity list ships), WAS, VUCC, POTA and SOTA from the log; LoTW, QRZ and Club Log file formats. No network code, no screen yet ([docs/LOGSYNC.md](docs/LOGSYNC.md)). |
+| Awards, logbook and LoTW | **PC-TESTED** (card apps, not yet on a radio) | AWARDS: DXCC, WAS, VUCC, POTA and SOTA from the log. LOG: one logbook for every mode. LOG SEND: signs the log on the radio with your own LoTW certificate and writes the signed file to the card, to upload from a PC. QRZ, eQSL, Club Log, HamQTH and Wavelog can not be sent to yet ([docs/LOGSYNC.md](docs/LOGSYNC.md)) |
 | Net finder | **COMING** (library only) | A net list with CSV import and export, what is on now and next, and reminders. No screen yet. |
 | SOTA spotting | **COMING** (library only, offline) | Summit references, spot requests and the spot list, a queue for when Wi-Fi is down. **Nothing connects to SOTA** until the SOTA team approves ShackBox. |
 | Porting layer | **COMING** (groundwork) | [docs/PORTING.md](docs/PORTING.md) lists the IC-705-specific places; the transmit band tables moved behind a per-radio file with no change in behaviour. |

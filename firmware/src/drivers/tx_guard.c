@@ -1432,7 +1432,7 @@ int tx_guard_cp_back_mode(uint32_t hz, int mode)
 void tx_guard_cp_hand(int mode, uint32_t id, int cc)
 {
     taskENTER_CRITICAL();
-    if (cp.on.hz && cp.on.hz == cp.dial && !cp.wait && !cp.gone) {
+    if (cp.on.hz && cp.on.hz == cp.dial && !cp.wait && !cp.gone && !cp.his) {  /* his: what is sent is the VFO's */
         cp.on.mode = (uint8_t)mode;
         cp.on.id = id;                  /* receive only stays so, and the rule */
         cp.on.cc = cc >= 0 && cc <= 15 ? (uint8_t)cc : (uint8_t)TXG_CP_CC_NONE;    /* listened for: the one sent */

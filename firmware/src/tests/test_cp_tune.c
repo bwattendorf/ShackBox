@@ -61,7 +61,7 @@ volatile int radio_want_tx, radio_tx_hold;
 void (*volatile radio_cp_leave)(void);
 void (*volatile settings_card)(struct settings *s);
 static int requests, can_tune = 1, can_set = 1, fm_filters = 3;
-static uint8_t mode_f[RADIO_MODES];     /* the filter each mode keeps */
+static uint8_t mode_filter[RADIO_MODES];        /* the filter each mode keeps, 1.. (0: none kept) */
 static struct settings saved;
 static int held, updates, sets;
 static const struct gen_tx_mode *gen_now;
@@ -105,14 +105,14 @@ int radio_filter_ok(int mode, int f)
 
 int radio_mode_filter(int mode)
 {
-    return mode_f[mode];
+    return mode_filter[mode] ? mode_filter[mode] - 1 : 0;
 }
 
 void radio_mode_keep(int mode, int f, int agc)
 {
     (void)agc;
     if (f >= 0)
-        mode_f[mode] = (uint8_t)f;
+        mode_filter[mode] = (uint8_t)(f + 1);
     if (in_left)
         gap();
 }
@@ -120,11 +120,25 @@ void radio_mode_keep(int mode, int f, int agc)
 void radio_filter(int f)                /* the mode the radio is in: the DSP's too */
 {
     CHECK_EQ(radio.mode, RADIO_FM);
-    mode_f[RADIO_FM] = (uint8_t)f;
+    mode_filter[RADIO_FM] = (uint8_t)(f + 1);
     radio.filter = f;
     if (in_left)
         gap();
 }
+
+static int filter_can(int mode, int f)
+{
+    return radio_filter_ok(mode, f);
+}
+
+static void filter_now(int mode, int f)
+{
+    (void)mode;
+    gap();
+    radio.filter = f;
+}
+
+#include "radio_turn.h"                 /* radio.c's own request_refused, filter_take and hand_take */
 
 const struct gen_tx_mode *gen_tx_now(void)
 {
@@ -181,7 +195,7 @@ static void set_at(uint32_t hz, int mode)
 {
     radio.hz = hz;
     radio.mode = mode;
-    radio.filter = mode == RADIO_FM ? mode_f[RADIO_FM] : 0;
+    radio.filter = mode == RADIO_FM ? radio_mode_filter(RADIO_FM) : 0;
     gap();
     tx_guard_set_dial(hz);
 }
@@ -214,8 +228,8 @@ static void cp_poll(void)
         gap();
         in_left = 0;
     }
-    if (radio_cp_hand) {
-        radio_cp_hand = 0;
+    if (hand_take()) {
+        gap();
         tx_guard_cp_hand(radio.mode, id_now(TXG_SRC_MIC), cp_tune_sends_cc());
     }
 }
@@ -234,7 +248,7 @@ static void track(void)
 {
     uint8_t f = (uint8_t)(radio.filter + 1);
 
-    if (radio.mode == RADIO_FM && radio.filter == mode_f[RADIO_FM] && radio_want_filter < 0 && radio_filter_before < 0 && saved.vs_filter[RADIO_FM] &&
+    if (radio.mode == RADIO_FM && radio.filter == radio_mode_filter(RADIO_FM) && radio_want_filter < 0 && radio_filter_before < 0 && saved.vs_filter[RADIO_FM] &&
         saved.vs_filter[RADIO_FM] != f)
         settings_update(put_width, &f);
 }
@@ -261,12 +275,8 @@ static void radio_turn(void)
         if (hz != radio.hz || mode != radio.mode) {
             if (can_set)
                 set_at(hz, mode);
-            else if (radio_want_seq == done) {
-                radio_want_hz = radio.hz;       /* not possible: back to what it is */
-                radio_want_mode = radio.mode;
-            } else if ((int)(done - hz_seq) >= 0) {
-                radio_want_hz = radio.hz;
-            }
+            else
+                request_refused(done);
         }
         gap();
         tx_guard_cp_tuned(done, radio.mode);
@@ -275,23 +285,7 @@ static void radio_turn(void)
     if (tx_guard_cp_away() || tx_guard_cp_failed())
         cp_poll();
     gap();
-    {                                   /* filter_take: taken and kept in one step, then the DSP's */
-        uint32_t irq = pins_irq_off();
-        int f = -1;
-
-        if (radio_want_seq == done) {
-            f = radio_want_filter >= 0 ? radio_want_filter : radio_filter_before;
-            radio_want_filter = radio_filter_before = -1;
-            if (f >= 0 && radio.mode == RADIO_FM)
-                mode_f[RADIO_FM] = (uint8_t)f;
-            else
-                f = -1;
-        }
-        pins_irq_restore(irq);
-        gap();
-        if (f >= 0)
-            radio.filter = f;
-    }
+    filter_take(done);
     gap();
     cp_poll();
     track();
@@ -511,7 +505,7 @@ static struct settings force_of(const struct settings *s)
     f.dtx_on = txfreq_dtx() ? TXF_SAVED_ON : 0;
     tone_cfg_store(&radio_tone, &f.tone_mode, &f.tone_ctcss, &f.tone_dcs, &f.tone_dcs_inv);
     dvf_store(&dv_filter, &f);
-    f.vs_filter[RADIO_FM] = (uint8_t)(mode_f[RADIO_FM] + 1);
+    f.vs_filter[RADIO_FM] = (uint8_t)(radio_mode_filter(RADIO_FM) + 1);
     return f;
 }
 
@@ -530,7 +524,7 @@ static int set_is(const struct settings *s)
 
 static int all_is(const struct settings *s)
 {
-    return set_is(s) && (radio.mode != RADIO_FM || radio.filter == mode_f[RADIO_FM]);
+    return set_is(s) && (radio.mode != RADIO_FM || radio.filter == radio_mode_filter(RADIO_FM));
 }
 
 static void power_on(void)
@@ -546,7 +540,7 @@ static void power_on(void)
     radio_want_hz = 0;
     memset(&cur, 0, sizeof cur);
     memset(&home, 0, sizeof home);
-    memset(mode_f, 0, sizeof mode_f);
+    memset(mode_filter, 0, sizeof mode_filter);
     radio_cp_leave = 0;
     settings_card = 0;
     radio_cp_hand = 0;
@@ -567,7 +561,7 @@ static void start_with(const struct settings *s)
     txfreq_load(&saved);
     tone_cfg_load(&radio_tone, saved.tone_mode, saved.tone_ctcss, saved.tone_dcs, saved.tone_dcs_inv);
     dvf_load(&dv_filter, &saved);
-    mode_f[RADIO_FM] = (uint8_t)fm_filter(&saved);
+    mode_filter[RADIO_FM] = (uint8_t)(fm_filter(&saved) + 1);
     dv_tx_lock_all();
     cp_tune_load(&saved, 0);
     set_at(saved.hz, saved.mode - 1);
@@ -3828,6 +3822,172 @@ static void refused_then_mode(void)
         }
 }
 
+/* the operator's change on a channel, asked at any moment of a turn: what
+ * the channel sends from then on, at the latest after the turn that takes
+ * it. @hand_who: CI-V's 06 with a filter, the FILTER key, the TONE key, the
+ * FILTER key with the TONE key's change before it */
+static int hand_who, hand_at, hand_did, hand_f;
+static void hand_asked(void)
+{
+    if (hand_did || --hand_at >= 0)
+        return;
+    hand_did = 1;
+    if (hand_who == 0)
+        CHECK(radio_request_mode(RADIO_FM, hand_f));
+    if (hand_who == 1 || hand_who == 3)
+        radio_want_filter = hand_f;
+    if (hand_who >= 2)
+        radio_tone.ctcss ^= 1;
+    if (hand_who)
+        radio_cp_hand = 1;
+}
+
+/* @turn 0: nothing asked before; 1 a mode (the same) asked, 2 a filter too */
+static void hand_any_time(void)
+{
+    struct sbx_cp_channel n = made(MHZ(146.58), MHZ(146.58), RADIO_FM);
+
+    n.tx_sq_kind = SBX_CP_SQ_TONE;
+    n.tx_sq_value = 1000;
+    for (int rx_only = 0; rx_only < 2; rx_only++)
+        for (hand_who = 0; hand_who < 4; hand_who++)
+            for (int turn = 0; turn < 3; turn++)
+                for (int at = 0, more = 1; more; at++) {
+                    struct settings me = mine();
+
+                    if (rx_only)
+                        n.tx_hz = 0;
+                    pick_c(&n);
+                    CHECK_EQ(radio.filter, 0);
+                    CHECK_EQ(key_up(), rx_only ? TXG_CP_RX_ONLY : TXG_OK);
+                    if (turn)
+                        CHECK(radio_request_mode(RADIO_FM, turn == 2 ? 2 : -1));
+                    hand_f = 1;
+                    hand_at = at;
+                    hand_did = 0;
+                    between = hand_asked;
+                    radio_turn();
+                    between = 0;
+                    more = hand_did;
+                    radio_turn();
+                    CHECK_EQ(radio_cp_hand, 0);         /* never left waiting */
+                    if (hand_who != 2 && more)
+                        CHECK_EQ(radio.filter, 1);
+                    CHECK_EQ(key_up(), rx_only ? TXG_CP_RX_ONLY : TXG_OK);
+                    radio_tone.ctcss ^= 2;              /* and still held to it */
+                    CHECK(key_up() != TXG_OK);
+                    tune(MHZ(146.52), RADIO_FM);
+                    CHECK(all_is(&me));
+                }
+}
+
+/* the same, then a page leaves and the radio refuses: on the channel by its
+ * rules, the VFO's settings in. Not the channel's to send, then or later */
+static void hand_then_left(void)
+{
+    struct sbx_cp_channel n = made(MHZ(146.58), MHZ(146.58), RADIO_FM);
+
+    n.tx_sq_kind = SBX_CP_SQ_TONE;
+    n.tx_sq_value = 1000;
+    for (hand_who = 0; hand_who < 4; hand_who++)
+        for (int late = 0; late < 2; late++)
+            for (int at = 0, more = 1; more; at++) {
+                mine();
+                duplex_clear();                 /* his VFO on the channel would send where the channel does */
+                pick_c(&n);
+                hand_f = 1;
+                hand_at = at;
+                hand_did = 0;
+                between = hand_asked;
+                if (!late) {
+                    radio_turn();
+                    between = 0;
+                }
+                CHECK_EQ(cp_tune_leave(MHZ(147.5), RADIO_DV), 0);
+                can_set = 0;
+                radio_request(MHZ(147.5), RADIO_DV);
+                for (int i = 0; i < 3; i++) {
+                    radio_turn();
+                    CHECK_EQ(radio.hz, MHZ(146.58));
+                    CHECK(key_up() != TXG_OK);
+                }
+                between = 0;
+                radio_turn();                   /* one asked at the last moment */
+                CHECK(key_up() != TXG_OK);
+                can_set = 1;
+                more = hand_did;
+                CHECK_EQ(radio_cp_hand, 0);
+                tune(MHZ(146.52), RADIO_FM);
+            }
+}
+
+/* a pick in the middle of a turn, and a change by hand on it at once: the
+ * channel's, not lost while the pick is on its way */
+static struct sbx_cp_channel hand_ch;
+static void hand_pick(void)
+{
+    if (hand_did || --hand_at >= 0)
+        return;
+    hand_did = 1;
+    CHECK_EQ(cp_tune(&hand_ch, 0), 0);
+    if (hand_ch.mode == RADIO_DMR) {            /* no width asked with this one */
+        struct dv_tx_cfg t;
+
+        dv_tx_load(&t, &saved);
+        t.dmr_tg = 4321;
+        dv_tx_store(&t, &saved);
+    } else {
+        radio_tone.ctcss ^= 1;
+    }
+    radio_cp_hand = 1;
+}
+
+/* FM and its width asked by CI-V from another mode, in the middle of a turn:
+ * the width waits for the mode */
+static void hand_mode(void)
+{
+    if (hand_did || --hand_at >= 0)
+        return;
+    hand_did = 1;
+    CHECK(radio_request_mode(RADIO_FM, 0));
+}
+
+static void hand_with_request(void)
+{
+    for (int how = 0; how < 3; how++) {
+        hand_ch = made(MHZ(146.58), MHZ(146.58), how == 2 ? RADIO_DMR : RADIO_FM);
+        hand_ch.tx_sq_kind = how == 2 ? SBX_CP_SQ_NONE : SBX_CP_SQ_TONE;
+        hand_ch.tx_sq_value = how == 2 ? 0 : 1000;
+        if (how == 2) {
+            hand_ch.code_a = 1;
+            hand_ch.dest_kind = SBX_CP_KIND_GROUP;
+            hand_ch.dest_id = 1234;
+        }
+        for (int at = 0, more = 1; more; at++) {
+            mine();                             /* FIL3 */
+            if (how == 1)
+                tune(MHZ(146.52), RADIO_USB);
+            hand_at = at;
+            hand_did = 0;
+            between = how == 1 ? hand_mode : hand_pick;
+            radio_turn();
+            between = 0;
+            more = hand_did;
+            for (int i = 0; i < 2; i++)
+                radio_turn();
+            CHECK_EQ(radio_cp_hand, 0);
+            if (more && how == 1) {
+                CHECK_EQ(radio.mode, RADIO_FM);
+                CHECK_EQ(radio.filter, 0);
+            } else if (more) {
+                CHECK_EQ(cp_tune_channel() != 0, 1);
+                CHECK_EQ(key_up(), TXG_OK);
+            }
+            tune(MHZ(146.52), RADIO_FM);
+        }
+    }
+}
+
 static void pick_in_key_up(void)
 {
     struct sbx_cp_channel a = fm_tone(MHZ(146.94), MHZ(146.34), 1000), rx = made(MHZ(146.58), 0, RADIO_FM);
@@ -4027,6 +4187,9 @@ int main(void)
     width_in_turn();
     leave_off = 0;
     refused_then_mode();
+    hand_any_time();
+    hand_then_left();
+    hand_with_request();
     pick_in_key_up();
     two_ask();
     home_mode_refused();

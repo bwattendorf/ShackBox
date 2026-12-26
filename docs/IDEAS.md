@@ -739,6 +739,37 @@ Status: In progress.
   mid-over stops within 300 ms, Transmit OFF mid-over, far-end level and
   delay; path B on DExtra, DMR, YSF, M17 with the radio never keying.
 
+### Call alert: somebody is calling you, in every digital voice mode
+
+Status: Planned, for the release after v1.0.0-rc.1 (Bruce, 2026-12-26):
+"the alert feature which I do know is in dstar where it will notify if
+somebody is looking for you, we should see if that can be in other dv
+modes". Receive only: it never answers by itself.
+
+Wanted: a call addressed to your own call or ID, on RF, on the hotspot or in
+the Network Terminal, gives a beep (its level, or silent), a box on any page
+with who, mode, channel or room and time, and a mark on the top bar until it
+is seen; a list of missed calls; one touch opens the caller's station page
+or sets the call back up (keying stays with the PTT). Each mode ON or OFF, a
+list of calls to alert for even when the call is not to you (friends), a
+quiet time, and one alert per caller in some minutes.
+
+There today: D-STAR knows a call to you (app/dv_set.c, dv_to_me) and uses it
+for the call sign squelch and the auto reply; no alert, no missed list.
+
+What tells that the call is for you (each to be checked in the published
+specification or on the air before it is built):
+
+| Mode | The sign | Expected |
+|---|---|---|
+| D-STAR | UR is your call | Sure: decoded today |
+| M17 | the destination is your call | Sure: it is in every call's header |
+| DMR | a private call to your DMR ID | Sure. The "call alert" page some makers send is their own: research |
+| NXDN | an individual call to your ID | Likely |
+| P25 | a unit to unit call to your ID | Likely; its call alert message: research |
+| dPMR | the called ID is yours | Likely |
+| YSF | the destination call; most radios send ALL | Seldom useful; DG-ID and the caller's name instead |
+
 ### AllStar Link node
 
 Status: Planned (Bruce, 2026-12-23).

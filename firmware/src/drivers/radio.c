@@ -3021,6 +3021,22 @@ void (*volatile radio_cp_leave)(void);
 uint32_t (*volatile radio_dmr_cc)(int *cc);
 int (*volatile radio_tx_cc)(void);
 
+/* a change by hand to be taken now: not while a request or a filter waits
+ * for radio_poll(), which may be the very change (asked in the middle of a
+ * turn), or the channel would be held to what was sent before it. One step:
+ * another change with its filter may come at any moment. Each turn takes
+ * all that was asked before it, so the change waits for the next at most */
+static int hand_take(void)
+{
+    uint32_t irq = pins_irq_off();
+    int now = radio_cp_hand && radio_want_seq == want_done && radio_want_filter < 0 && radio_filter_before < 0;
+
+    if (now)
+        radio_cp_hand = 0;
+    pins_irq_restore(irq);
+    return now;
+}
+
 /* a code plug channel, while nothing is keyed: left (the radio is on
  * another frequency) or a pick not carried out, so the operator's own
  * settings are put back before the next key-up is asked; or changed by hand (tx_guard.h) */
@@ -3029,8 +3045,7 @@ static void cp_poll(void)
     if ((tx_guard_cp_away() || tx_guard_cp_failed()) && radio_cp_leave) {
         radio_cp_leave();               /* it tells tx_guard once they are (tx_guard_cp_left) */
     }
-    if (radio_cp_hand) {
-        radio_cp_hand = 0;
+    if (hand_take()) {
         tx_guard_cp_hand(radio.mode, cp_id_now(TXG_SRC_MIC, 0, 0), radio_tx_cc ? radio_tx_cc() : -1);
     }
 }
@@ -3875,6 +3890,20 @@ static void xfc_poll(void)
     }
 }
 
+/* radio_poll()'s: the request @done could not be carried out */
+static void request_refused(unsigned done)
+{
+    uint32_t irq = pins_irq_off();      /* no task's request between the look and the values */
+
+    if (radio_want_seq == done) {
+        radio_want_hz = radio.hz;       /* not possible: back to what it is */
+        radio_want_mode = radio.mode;
+    } else if ((int)(done - hz_seq) >= 0) {
+        radio_want_hz = radio.hz;       /* a mode asked meanwhile, for where this one went: for where it is */
+    }                                   /* else one asked meanwhile: that one next */
+    pins_irq_restore(irq);
+}
+
 void radio_poll(void)
 {
     static unsigned done;
@@ -3905,17 +3934,8 @@ void radio_poll(void)
         } else if ((tx_guard_cp_on(&c) && hz == c.hz && mode != c.mode) || tx_guard_cp_named(hz, mode, done)) {
             radio_cp_hand = 1;          /* another mode chosen on the channel */
         }
-        if ((hz != radio.hz || mode != radio.mode) && radio_set(hz, mode) < 0) {
-            uint32_t irq = pins_irq_off();      /* no task's request between the look and the values */
-
-            if (radio_want_seq == done) {
-                radio_want_hz = radio.hz;       /* not possible: back to what it is */
-                radio_want_mode = radio.mode;
-            } else if ((int)(done - hz_seq) >= 0) {
-                radio_want_hz = radio.hz;       /* a mode asked meanwhile, for where this one went: for where it is */
-            }                           /* else one asked meanwhile: that one next */
-            pins_irq_restore(irq);
-        }
+        if ((hz != radio.hz || mode != radio.mode) && radio_set(hz, mode) < 0)
+            request_refused(done);
         tx_guard_cp_tuned(done, radio.mode);    /* a code plug pick carried out, or not (tx_guard.h) */
     }
     if (tx_guard_cp_away() || tx_guard_cp_failed())     /* off the channel, however: the operator's own settings now */
