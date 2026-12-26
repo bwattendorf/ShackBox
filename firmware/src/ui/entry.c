@@ -38,7 +38,7 @@ static uint8_t ent_closing;             /* ENT is closing the popup: its @done s
  * plain entry too. */
 static void wipe_text(void)
 {
-    lib_memset(text, 0, sizeof text);
+    memset(text, 0, sizeof text);
     len = 0;
 }
 
@@ -218,7 +218,7 @@ static void open_core(const char *title, enum ui_entry_kind kind, const char *in
     secret = is_secret ? 1 : 0;         /* after the push: closed() clears it */
     for (len = 0; initial && initial[len] && len < max_len; len++)
         text[len] = initial[len];       /* @initial may be @text itself */
-    lib_memset(text + len, 0, sizeof text - (unsigned)len);     /* nothing of an older one stays */
+    memset(text + len, 0, sizeof text - (unsigned)len);     /* nothing of an older one stays */
     is_open = 1;
     opened = opened < 0x7FFFFFFF ? opened + 1 : 1;
     kind_now = (uint8_t)kind;
