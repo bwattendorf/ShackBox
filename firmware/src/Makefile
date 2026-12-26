@@ -282,7 +282,7 @@ KIT_SRC  := apps/kit/app_kit.c apps/kit/kit_ui.c apps/kit/kit_launch.c apps/kit/
             $(filter-out rtos/heap.c,$(RTOS)) $(COMMON)
 # the station page (apps/kit/kit_station.h): ShackBox's own files, for a
 # page app; CODEPLUG.BIN's reader when the firmware has it
-KIT_STATION_SRC := apps/kit/kit_station.c app/stn_look.c app/stn_card.c app/stn_cp.c app/stn_text.c app/stn_ui.c app/stn_guard.c \
+KIT_STATION_SRC := apps/kit/kit_station.c app/stn_look.c app/stn_card.c app/qso_resolve.c app/stn_cp.c app/stn_text.c app/stn_ui.c app/stn_guard.c \
                    app/stn_touch.c app/lookup_view.c app/ids.c app/hs_pos.c app/maiden.c app/prefix.c \
                    app/prefix_tab.c app/prefix_name.c app/timeset.c app/civil.c $(wildcard app/cp_card.c)
 # ... and for an app that draws its own screen: what the page is drawn with
