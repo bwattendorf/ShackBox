@@ -102,6 +102,8 @@ const char *hs_set_field(struct settings *s, int f, const char *t)
     case HSF_PASS:
         if (n >= (int)sizeof s->hsx_pass)
             return "at most 23 characters";
+        if (n && n < HS_PASS_MIN)
+            return "at least 4 characters";     /* (the log could not hide it) */
         for (int i = 0; i < n; i++)
             if (t[i] < 0x21 || t[i] > 0x7E)
                 return "no spaces";

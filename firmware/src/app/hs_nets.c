@@ -292,6 +292,19 @@ static int net1_of(const struct settings *s)
                : HSN_DEXTRA;
 }
 
+/* two servers of network @net are one: no port is the network's own; for a
+ * bare name REFLECT.CSV's, which is not known here: whatever the other says */
+static int same_server(int net, const char *a, uint16_t pa, const char *b, uint16_t pb)
+{
+    uint16_t own = !strchr(a, '.') ? 0 : net == HSN_DMR ? HS_DMR_PORT : net == HSN_YSF ? HS_YSF_PORT : HS_M17_PORT;
+
+    if (!same_text_any_case(a, b))
+        return 0;
+    pa = pa ? pa : own;
+    pb = pb ? pb : own;
+    return pa == pb || !pa || !pb;
+}
+
 /* network @i against the ones before it that run */
 static int clash(const struct settings *s, const struct hs_xnet *x, const struct hs_links *ls, int i)
 {
@@ -313,7 +326,7 @@ static int clash(const struct settings *s, const struct hs_xnet *x, const struct
             return HSX_TWO_P25;         /* one session each in the library */
         if (x[i].net == HSN_NXDN)
             return HSX_TWO_NXDN;
-        if (port == x[i].port && same_text_any_case(srv, x[i].server))
+        if (same_server(x[i].net, srv, port, x[i].server, x[i].port))
             return HSX_SAME_SERVER;
         if (x[i].net == HSN_DMR && x[i].tg && (x[i].tg & ~HSX_TG_PRIVATE) == ls->l[j].tg)
             return HSX_SAME_TG;

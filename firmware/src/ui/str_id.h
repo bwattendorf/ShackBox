@@ -1295,6 +1295,7 @@ enum str_id {
     STR_HOTSPOT_NETS_LINKED,
     STR_HOTSPOT_NO_PASS_NET,
     STR_HOTSPOT_NO_PASS_SERVER,
+    STR_HOTSPOT_PASS_SHORT,
     STR_HOTSPOT_SET_MY_CALL_FIRST,
     STR_HOTSPOT_CHOOSE_A_REFLECTOR,
     STR_HOTSPOT_WI_FI_NOT_CONNECTED,
@@ -3331,7 +3332,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2433
+#define STR_N_BASE 2434
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4624,6 +4625,7 @@ enum str_id {
 #define STR_HOTSPOT_NETS_LINKED_EN "%d of %d networks linked"
 #define STR_HOTSPOT_NO_PASS_NET_EN "no password for this network"
 #define STR_HOTSPOT_NO_PASS_SERVER_EN "no password for this server"
+#define STR_HOTSPOT_PASS_SHORT_EN "password under 4 characters"
 #define STR_HOTSPOT_SET_MY_CALL_FIRST_EN "Set My Call first (SET > My Station)"
 #define STR_HOTSPOT_CHOOSE_A_REFLECTOR_EN "choose a reflector"
 #define STR_HOTSPOT_WI_FI_NOT_CONNECTED_EN "Wi-Fi not connected"
@@ -7947,6 +7949,7 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_NETS_LINKED",
     "HOTSPOT_NO_PASS_NET",
     "HOTSPOT_NO_PASS_SERVER",
+    "HOTSPOT_PASS_SHORT",
     "HOTSPOT_SET_MY_CALL_FIRST",
     "HOTSPOT_CHOOSE_A_REFLECTOR",
     "HOTSPOT_WI_FI_NOT_CONNECTED",

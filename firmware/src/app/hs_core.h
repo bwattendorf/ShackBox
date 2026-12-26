@@ -190,6 +190,8 @@ void hs_heard_label(const struct hs_heard *h, char *out, int size);
  * hotspots of one operator); 0 if @dmr_id is not a valid ID. */
 uint32_t hs_dmr_hotspot_id(uint32_t dmr_id, int essid);
 #define HS_DMR_PORT 62031               /* a DMR master's own port ([H]) */
+#define HS_YSF_PORT 42000               /* a YSF reflector's, an M17 one's ([V], docs/PROVENANCE.md) */
+#define HS_M17_PORT 17000
 /* a valid DMR subscriber ID (1 .. 16776415) */
 int hs_dmr_id_ok(uint32_t id);
 

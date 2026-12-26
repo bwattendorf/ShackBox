@@ -1384,6 +1384,7 @@ HOTSPOT_TG_NET_DOWN=NET%d has this TG, not linked
 HOTSPOT_NETS_LINKED=%d of %d networks linked
 HOTSPOT_NO_PASS_NET=no password for this network
 HOTSPOT_NO_PASS_SERVER=no password for this server
+HOTSPOT_PASS_SHORT=password under 4 characters
 HOTSPOT_SET_MY_CALL_FIRST=Set My Call first (SET > My Station)
 HOTSPOT_CHOOSE_A_REFLECTOR=choose a reflector
 HOTSPOT_WI_FI_NOT_CONNECTED=Wi-Fi not connected

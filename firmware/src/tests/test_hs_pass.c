@@ -52,7 +52,7 @@ static void as_before(void)
     CHECK_EQ(g.from, PWF_TYPED);
     CHECK_STR(pick(0, "card"), "card");         /* the card's in place of SETUP's */
     CHECK_EQ(g.from, PWF_CARD);
-    CHECK_STR(pick("own", "card"), "own");
+    CHECK_STR(pick("ownpw", "card"), "ownpw");
     CHECK_EQ(g.from, PWF_OWN);
     CHECK_STR(pick("", "card"), "");            /* a bad line: no login, not another password */
     CHECK_STR(pick(0, ""), "");
@@ -60,6 +60,17 @@ static void as_before(void)
     old_file(HSN_DMR, "one.example.net", "");
     CHECK_STR(pick(0, 0), "");
     CHECK_STR(g.why, "no DMR network password");
+    /* under 4 characters the log could not hide it: not used, wherever it
+       is from, and the page says so */
+    for (int i = 0; i < 3; i++) {
+        old_file(HSN_DMR, "one.example.net", "abc");
+        CHECK_STR(pick(i == 0 ? "a" : 0, i == 1 ? "ab" : 0), "");
+        CHECK_EQ(g.from, PWF_NONE);
+        CHECK_EQ(g.bind, 0);
+        CHECK_STR(g.why, "the password has under 4 characters");
+    }
+    old_file(HSN_DMR, "one.example.net", "abcd");
+    CHECK_STR(pick(0, 0), "abcd");
     /* all 24 bytes used, no NUL */
     old_file(HSN_DMR, "one.example.net", "abcdefghijklmnopqrstuvwx");
     CHECK_STR(pick(0, 0), "abcdefghijklmnopqrstuvwx");
@@ -98,7 +109,7 @@ static void moved(void)
         CHECK_STR(pick(0, 0), "");
         CHECK_STR(g.why, "no password for this server");
         CHECK_STR(pick(0, "card"), "");
-        CHECK_STR(pick("own", "card"), "own");          /* its own line: always */
+        CHECK_STR(pick("ownpw", "card"), "ownpw");      /* its own line: always */
         server("three.example.net");
         CHECK_STR(pick(0, "card"), "");
         server("One.Example.net");
@@ -254,8 +265,8 @@ static void others(void)
         CHECK_STR(g.pass, "");
         CHECK_STR(g.why, "no password for this network");
         CHECK_EQ(g.from, PWF_NONE);
-        hs_pass_pick(&s, link, "own", "card", &g);
-        CHECK_STR(g.pass, "own");
+        hs_pass_pick(&s, link, "ownpw", "card", &g);
+        CHECK_STR(g.pass, "ownpw");
     }
 }
 

@@ -7,6 +7,7 @@
 const char hs_pass_no_net[] = "no password for this network";
 const char hs_pass_no_server[] = "no password for this server";
 const char hs_pass_no_pass[] = "no DMR network password";
+const char hs_pass_short[] = "the password has under 4 characters";
 
 #define ANY_NET 0x7F                    /* hsx_host_net: set with NET at D-STAR, which has no SERVER: for any */
 
@@ -135,6 +136,11 @@ static void take(struct hs_pass_got *g, const char *pass, int from, int bind)
 
     for (; n < sizeof g->pass - 1 && pass[n]; n++)
         g->pass[n] = pass[n];
+    if (n && n < HS_PASS_MIN) {
+        memset(g->pass, 0, sizeof g->pass);
+        g->why = hs_pass_short;
+        return;
+    }
     g->pass[n] = 0;
     g->from = (uint8_t)(n ? from : PWF_NONE);
     g->bind = (uint8_t)(n && bind);

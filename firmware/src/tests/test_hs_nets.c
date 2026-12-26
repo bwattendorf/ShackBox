@@ -1,5 +1,6 @@
 /* hs_nets.c: the hotspot's second and third networks, HOTSPOT.TXT's NET
  * lines. Servers and talk groups here are made up. */
+#include <stdio.h>
 #include "host.h"
 #include "settings.h"
 #include "../app/hs_nets.c"
@@ -145,6 +146,36 @@ static void together(void)
     CHECK_EQ(bad[2], HSX_TWO_NXDN);
     CHECK_EQ(run(2, "NET2=DMR,BM.example.net"), 1);
     CHECK_EQ(bad[1], HSX_SAME_SERVER);
+    /* one server written two ways: no port, or its network's own */
+    {
+        static const struct { const char *host; uint16_t port; const char *line; int same; } t[] = {
+            { "bm.example.net", 0, "NET2=DMR,BM.example.net,62031,TG=92", 1 },
+            { "bm.example.net", 62031, "NET2=DMR,bm.example.net,TG=92", 1 },
+            { "bm.example.net", 62031, "NET2=DMR,bm.example.net,62031,TG=92", 1 },
+            { "bm.example.net", 62032, "NET2=DMR,bm.example.net,TG=92", 0 },
+            { "bm.example.net", 0, "NET2=DMR,bm.example.net,62032,TG=92", 0 },
+            { "bm.example.net", 0, "NET2=DMR,tgif.example.net,TG=92", 0 },
+            { "BM_US", 0, "NET2=DMR,bm_us,62031,TG=92", 1 },    /* a name of the list: its port is there */
+            { "BM_US", 55555, "NET2=DMR,BM_US,TG=92", 1 },
+            { "BM_US", 55555, "NET2=DMR,BM_US,55556,TG=92", 0 },
+            { "ysf.example.net", 0, "NET2=YSF,ysf.example.net,42000", 1 },
+            { "ysf.example.net", 42000, "NET2=YSF,ysf.example.net", 1 },
+            { "ysf.example.net", 0, "NET2=YSF,ysf.example.net,62031", 0 },
+            { "m17.example.net", 0, "NET2=M17,m17.example.net,17000,MOD=B", 1 },
+        };
+        struct settings was = s;
+
+        for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) {
+            memset(s.hsx_host, 0, sizeof s.hsx_host);
+            memcpy(s.hsx_host, t[i].host, strlen(t[i].host));
+            s.hsx_port = t[i].port;
+            s.hsx_net = t[i].line[5] == 'Y' ? HSN_YSF : t[i].line[5] == 'M' ? HSN_M17 : HSN_DMR;
+            if (run(2, t[i].line) != 2 - t[i].same || (bad[1] == HSX_SAME_SERVER) != t[i].same)
+                printf("%s port %d and %s: bad %d\n", t[i].host, t[i].port, t[i].line, bad[1]);
+            CHECK_EQ(bad[1], t[i].same ? HSX_SAME_SERVER : HSX_OK_LINE);
+        }
+        s = was;
+    }
     CHECK_EQ(run(2, "NET2=DMR,b,TG=91"), 1);
     CHECK_EQ(bad[1], HSX_SAME_TG);
     CHECK_EQ(run(3, "NET2=TETRA,a\nNET3=YSF,b"), 2);

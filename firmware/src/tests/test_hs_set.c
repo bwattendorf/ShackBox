@@ -134,6 +134,12 @@ int main(void)
     CHECK(hs_set_field(&s, HSF_PASS, "has space") != 0);
     CHECK(hs_set_field(&s, HSF_PASS, "123456789012345678901234") != 0);    /* 24: no room for the 0 */
     CHECK_STR(s.hsx_pass, "fake-Pass#1");
+    /* under 4 characters the log could not hide it (log.h LOG_SECRET_MIN) */
+    CHECK(hs_set_field(&s, HSF_PASS, "a") != 0);
+    CHECK(hs_set_field(&s, HSF_PASS, "abc") != 0);
+    CHECK_STR(s.hsx_pass, "fake-Pass#1");
+    CHECK(hs_set_field(&s, HSF_PASS, "abcd") == 0);
+    CHECK_STR(s.hsx_pass, "abcd");
     CHECK(hs_set_field(&s, HSF_PASS, "12345678901234567890123") == 0);     /* 23 */
     CHECK_EQ(s.hsx_pass[23], 0);
     CHECK(hs_set_field(&s, HSF_PASS, "") == 0);

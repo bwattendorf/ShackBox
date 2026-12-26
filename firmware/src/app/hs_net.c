@@ -94,7 +94,7 @@ uint16_t hs_net_port(int n)
 {
     /* [H] DMR masters 62031; [V] YSF reflectors 42000, M17 17000; P25 41000,
      * NXDN 41400 ([V], docs/PROVENANCE.md) */
-    return n == HSN_DMR ? HS_DMR_PORT : n == HSN_YSF ? 42000 : n == HSN_M17 ? 17000 :
+    return n == HSN_DMR ? HS_DMR_PORT : n == HSN_YSF ? HS_YSF_PORT : n == HSN_M17 ? HS_M17_PORT :
            n == HSN_P25 ? P25N_PORT : n == HSN_NXDN ? NXDNN_PORT : 0;
 }
 
@@ -778,6 +778,7 @@ void hs_net_configure(int n, const struct settings *s, const char *call, int wan
     uint32_t id;
 
     *why = "";
+    _Static_assert(HS_PASS_MIN >= LOG_SECRET_MIN, "a password log_secret would ignore");
     if (n != L->net) {                  /* another network: the old one let go */
         const char *w;
 

@@ -38,6 +38,7 @@ void hs_pass_typed(struct settings *s);
  * the server @srv (hs_pass_server): it is that server's from now on. 1 it
  * may go; 0 not: it is another's already. *@changed: @s was */
 int hs_pass_sending(struct settings *s, uint32_t srv, int from, int *changed);
+#define HS_PASS_MIN 4                   /* characters: a shorter one the log could not hide (log.h LOG_SECRET_MIN): not used */
 struct hs_pass_got {
     char pass[25];                      /* "" none: no login */
     uint8_t from;                       /* PWF_* */
@@ -51,6 +52,6 @@ struct hs_pass_got {
 void hs_pass_pick(const struct settings *s, int link, const char *own, const char *card, struct hs_pass_got *g);
 
 /* the reasons (the page has them in its own language: compare the pointer) */
-extern const char hs_pass_no_net[], hs_pass_no_server[], hs_pass_no_pass[];
+extern const char hs_pass_no_net[], hs_pass_no_server[], hs_pass_no_pass[], hs_pass_short[];
 
 #endif

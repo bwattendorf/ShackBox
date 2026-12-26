@@ -264,7 +264,8 @@ static const char *net_word(int link)
 /* why a network is not linked, in the page's language where it has it */
 static const char *why_text(const char *w)
 {
-    return w == hs_pass_no_net ? tr(STR_HOTSPOT_NO_PASS_NET) : w == hs_pass_no_server ? tr(STR_HOTSPOT_NO_PASS_SERVER) : w;
+    return w == hs_pass_no_net ? tr(STR_HOTSPOT_NO_PASS_NET) : w == hs_pass_no_server ? tr(STR_HOTSPOT_NO_PASS_SERVER) :
+           w == hs_pass_short ? tr(STR_HOTSPOT_PASS_SHORT) : w;
 }
 
 /* what RF MODE AUTO does now, "" in FIXED */
