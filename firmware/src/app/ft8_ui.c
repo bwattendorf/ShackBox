@@ -14,6 +14,7 @@
 #include "menu_ui.h"
 #include "page_mem.h"
 #include "popup.h"
+#include "qso_log.h"
 #include "radio.h"
 #include "radio_ui.h"
 #include "settings.h"
@@ -278,12 +279,17 @@ static void my_grid(const struct settings *s, char *g)
     g[sizeof s->ft8_grid - 1] = 0;
 }
 
-/* worked before: the hook for a logbook (none yet: ADIF on the card, then
- * the calls in it); a call worked is drawn dim */
+/* worked before: the one whole-radio logbook's read side (qso_log.h): ask
+ * once, then the answer comes from CALLS.IDX through the card's own task, so
+ * the gui never waits. A call worked on this band and mode class is drawn
+ * dim. FT8/FT4/JT65 are all the data mode class. */
 static int worked_before(const char *call)
 {
-    (void)call;
-    return 0;
+    int band = sbx_logj_band_id(tuned_hz());
+    int cls = sbx_logj_mode_class("FT8", 0);
+
+    qso_worked_ask(call, band, cls);
+    return qso_worked_answer(call, band, cls) == QSO_WB_WORKED;
 }
 
 /* held on the waterfall: hidden; a tap on the bar left: shown again */

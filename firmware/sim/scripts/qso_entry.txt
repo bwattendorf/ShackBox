@@ -1,0 +1,9 @@
+# the entry card opened as a LOG key would, its fields read, closed again
+wait 1500
+qso offer K1ABC
+wait 800
+qso page
+shot qso_entry.png
+qso close
+wait 500
+qso page

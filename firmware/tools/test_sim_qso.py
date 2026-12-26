@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""The one-touch entry card in the simulator (sim/scripts/qso_entry.txt):
+opened from the console, drawn, read, closed. It crashed once when two
+branches gave one name (qso_needed_line) to two functions: each passed its
+own tests, and nothing opened the card in the merged program.
+
+Needs the simulator built first (make -C src sim)."""
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+SIM = REPO / "src" / "build" / "sim" / "shackbox-sim"
+checks = failed = 0
+
+
+def check(ok, what):
+    global checks, failed
+    checks += 1
+    if not ok:
+        failed += 1
+        print("test_sim_qso:", what)
+
+
+if not SIM.exists():
+    check(False, "%s not built (make -C src sim)" % SIM)
+else:
+    with tempfile.TemporaryDirectory() as d:
+        r = subprocess.run([str(SIM), "-v", "-o", d, str(REPO / "sim/scripts/qso_entry.txt")], cwd=REPO,
+                           capture_output=True, text=True, timeout=120)
+        out = r.stdout + r.stderr
+        check(r.returncode == 0, "the simulator ended with %d" % r.returncode)
+        check('qso: open="1"' in out, "the card did not open:\n" + out[-800:])
+        check('qso: call="K1ABC"' in out, "the call is not on the card")
+        check(out.count('qso: open="0"') == 1, "the card did not close")
+        check((pathlib.Path(d) / "qso_entry.png").exists(), "no picture")
+print("test_sim_qso: %d checks, %d failed" % (checks, failed))
+sys.exit(1 if failed else 0)

@@ -15,6 +15,7 @@
 
 void dr_page_use(int sel);
 void dvmem_page_use(int row);
+void dvmode_page_filter(int how);
 extern int dvmem_page_done;
 void dvrpt_page_listen(void);
 void dvrpt_page_shift(int k);
@@ -182,6 +183,50 @@ static void route_direct(void)
     }
 }
 
+/* the DV Modes page's receive filters, a channel's own while it is on one:
+ * with the retune waiting behind a transmission, or a pick under way, not
+ * changed, and said; else changed in force and saved */
+static void filters(void)
+{
+    struct sbx_cp_channel c = fm_tone(MHZ(146.94), MHZ(146.34), 1000), b = made(MHZ(146.55), MHZ(146.55), RADIO_FM);
+
+    for (int how = 0; how < 3; how++)           /* the dial, a key, the RX group list's entry */
+        for (int at = 0; at < 5; at++) {        /* the VFO; on it; a retune behind a transmission, before it; a pick */
+            struct settings me = mine(), was_on;
+            struct dv_filter was_f;
+
+            dv_filter.dmr_tg = 91;
+            dvf_store(&dv_filter, &saved);
+            me = saved;
+            if (at)
+                pick_c(&c);
+            radio_tx.on = at == 2;
+            if (at == 2 || at == 3)
+                radio_request(MHZ(146.52), -1);
+            if (at == 4)
+                CHECK_EQ(cp_tune(&b, 0), 0);
+            was_on = saved;
+            was_f = dv_filter;
+            note[0] = 0;
+            dvmode_page_filter(how);
+            if (at < 2) {
+                CHECK(memcmp(&was_f, &dv_filter, sizeof was_f));
+                CHECK(memcmp(&was_on, &saved, sizeof saved));
+            } else {
+                CHECK(!memcmp(&was_f, &dv_filter, sizeof was_f));
+                CHECK(!memcmp(&was_on, &saved, sizeof saved));
+                CHECK(says(at == 2 ? "while transmitting" : "still tuning"));
+            }
+            radio_tx.on = 0;
+            radio_turn();
+            radio_turn();
+            if (at == 2 || at == 3) {
+                CHECK(tx_guard_cp_vfo());
+                CHECK(all_is(&me));
+            }
+        }
+}
+
 /* the DV repeater monitor from a channel: @leave how it ends */
 static void monitor(void)
 {
@@ -260,6 +305,7 @@ int main(void)
     route_pages();
     route_held();
     route_direct();
+    filters();
     monitor();
     return check_done("cp_pages");
 }
