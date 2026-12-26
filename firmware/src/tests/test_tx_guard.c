@@ -1,6 +1,7 @@
 /* tx_guard.c: the transmit safeguards' decisions. The band edges below are
  * written out from 47 CFR 97.301 (eCFR 2026-12-01), not taken from the
  * table under test, so a wrong table entry fails here. */
+#include <stdio.h>
 #include "host.h"
 #include "lib.h"
 #include "../drivers/tx_guard.c"
@@ -1143,10 +1144,16 @@ static void key_caps(void)
     /* the PTT: the TOT alone */
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
     CHECK_EQ(key_for(TXG_SRC_MIC, 200000), 180000);
-    /* a TOT set under a kind's limit wins: WSPR with a 1-minute TOT */
+    /* a TOT set under a kind's limit wins: WSPR with a 1-minute TOT. The
+     * time-out above holds everything until the PTT was open for a second
+     * (since 2026-12-26; this went straight on before) */
     tx_guard_set_tot(1);
     tx_guard_operator();
     tx_guard_clock(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_WSPR, MHZ(14.0956), RADIO_USB, 1), TXG_TIME_OUT);
+    tx_guard_clock(TX_GUARD_TOT_REST_MS - 1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_WSPR, MHZ(14.0956), RADIO_USB, 1), TXG_TIME_OUT);
+    tx_guard_clock(1);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_WSPR, MHZ(14.0956), RADIO_USB, 1), TXG_OK);
     CHECK_EQ(key_for(TXG_SRC_WSPR, 130000), 60000);
     tx_guard_set_tot(3);
@@ -3591,8 +3598,593 @@ static void ptt_mark(void)
     tx_guard_init();
 }
 
+/* ---- the PA's temperature as fed, the supply, the flapping PTT (stock's
+ * transmit protections, docs/IDEAS.md; 2026-12-26) */
+
+static uint32_t rd_n;                   /* reports so far */
+static uint32_t rd(int counts)          /* one more, of @counts */
+{
+    rd_n = rd_n >= 0xFFFF ? 1 : rd_n + 1;
+    return rd_n << 16 | (uint32_t)counts;
+}
+
+/* the radio cool, read, on DC at @vdl with this radio-like calibration */
+static const uint8_t cal_v[4] = { 130, 118, 66, 59 };   /* 13.0 V, 11.8, 6.6, 5.9: made up */
+static const uint8_t drv[8] = { 0x24, 0x24, 0x3a, 0x4c, 0x6e, 0x92, 0xc8, 0xc8 };
+static unsigned pw_polls;
+static uint32_t vdl_last;
+
+static void supply(uint32_t ms, int vdl, int power)
+{
+    vdl_last = rd(vdl);
+    tx_guard_supply_feed(ms, vdl_last, power, ++pw_polls);
+}
+
+static void healthy(void)
+{
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_supply_cal(cal_v), 1);
+    tx_guard_temp_feed(10, rd(96));
+    supply(10, 700, TXG_PWR_DC);
+    CHECK_EQ(tx_guard_ceiling(), 100);
+}
+
+static const int every_source[] = {
+    TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_ASKED, TXG_SRC_KEY, TXG_SRC_VOX, TXG_SRC_AUTO, TXG_SRC_FT8, TXG_SRC_WSPR,
+    TXG_SRC_BEACON, TXG_SRC_DIGI, TXG_SRC_BBS, TXG_SRC_CW, TXG_SRC_WEB, TXG_SRC_RTTY, TXG_SRC_PSK, TXG_SRC_HELL,
+    TXG_SRC_SWEEP, TXG_SRC_SWEEP_ID, TXG_SRC_TBEACON, TXG_SRC_FT4, TXG_SRC_SSTV, TXG_SRC_JT65, TXG_SRC_OLIVIA,
+    TXG_SRC_DVMEM, TXG_SRC_DVREPLY, TXG_SRC_FELD, TXG_SRC_DTMF, TXG_SRC_VMEM, TXG_SRC_ARDOP, TXG_SRC_USBAUDIO,
+    TXG_SRC_XARA, TXG_SRC_HOTSPOT, TXG_SRC_JS8,
+};
+#define N_EVERY (int)(sizeof every_source / sizeof every_source[0])
+
+/* every source refused with @why, and the mic's mark the same */
+static void all_refused(int why, int line)
+{
+    for (int i = 0; i < N_EVERY; i++) {
+        int got = tx_guard_may_key(every_source[i], MHZ(146.52), RADIO_FM, 0);
+
+        if (got != why)
+            printf("  line %d: source %d answered %d, not %d\n", line, every_source[i], got, why);
+        CHECK_EQ(got, why);
+    }
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), why);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(14.2), RADIO_USB, 0, 0), why);
+}
+
+static int mic(void)
+{
+    int why = tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0);
+
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), why);   /* the screen's mark agrees */
+    return why;
+}
+
+static void temp_stale(void)
+{
+    struct tx_guard_thermal t;
+    char n[64];
+
+    CHECK_EQ(N_EVERY, TXG_SRC_N);
+    /* power-on: no reading, no transmit, from anything; 1023 is none yet */
+    tx_guard_init();
+    CHECK_EQ(mic(), TXG_OK);            /* not fed at all: the older tests' world */
+    tx_guard_temp_feed(10, 0);
+    all_refused(TXG_TEMP_STALE, __LINE__);
+    CHECK(tx_guard_note(n, sizeof n));
+    CHECK_STR(n, "TX refused:\nPA temperature not read");
+    for (int i = 0; i < 1000; i++)
+        tx_guard_temp_feed(10, 0);
+    CHECK_EQ(mic(), TXG_TEMP_STALE);
+    tx_guard_temp_feed(10, rd(1023));
+    CHECK_EQ(mic(), TXG_TEMP_STALE);
+    CHECK(!tx_guard_hot());             /* no sample yet: no sensor fault said */
+    tx_guard_thermal(&t);
+    CHECK_EQ(t.counts, -1);
+    /* the first good one: at once */
+    tx_guard_temp_feed(10, rd(96));
+    CHECK_EQ(mic(), TXG_OK);
+    CHECK_EQ(tx_guard_drive_target(drv, 100, -1), 0xc8);
+    /* the same value again and again, each a new report: never stale (twice
+       a second, as in receive; ten times, as in transmit) */
+    for (int i = 0; i < 12000; i++) {
+        tx_guard_temp_feed(10, i % (i < 6000 ? 50 : 10) ? rd_n << 16 | 96 : rd(96));
+        CHECK_EQ(tx_guard_latched(), TXG_OK);
+    }
+    CHECK_EQ(tx_guard_drive_target(drv, 100, -1), 0xc8);
+    /* the count's wrap is a new one too */
+    rd_n = 0xFFFE;
+    for (int i = 0; i < 4; i++) {
+        tx_guard_temp_feed(1500, rd(96));
+        tx_guard_thermal(&t);
+        CHECK_EQ(t.age_ms, 0);
+    }
+    /* the same count: old, whatever its value says. 2 s MIN, 5 s none */
+    tx_guard_keyed(1);
+    for (int ms = 10; ms <= 6000; ms += 10) {
+        tx_guard_temp_feed(10, rd_n << 16 | 96);
+        CHECK_EQ(tx_guard_latched(), ms >= 5000 ? TXG_TEMP_STALE : TXG_OK);
+        CHECK_EQ(tx_guard_drive_target(drv, 100, -1), ms >= 2000 ? drv[0] : 0xc8);
+        CHECK_EQ(tx_guard_drive_target(drv, 100, 0xFF), ms >= 2000 ? drv[0] : 0xc8);
+    }
+    CHECK(tx_guard_note(n, sizeof n));
+    CHECK_STR(n, "TX inhibited:\nPA temperature not read");
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_clear(), 0);
+    all_refused(TXG_TEMP_STALE, __LINE__);      /* "tx clear" does not make it read */
+    /* back after three new ones, not one */
+    tx_guard_temp_feed(10, rd(96));
+    CHECK_EQ(mic(), TXG_TEMP_STALE);
+    tx_guard_temp_feed(10, rd(96));
+    CHECK_EQ(mic(), TXG_TEMP_STALE);
+    tx_guard_temp_feed(10, rd(96));
+    CHECK_EQ(mic(), TXG_OK);
+    CHECK_EQ(tx_guard_drive_target(drv, 100, -1), 0xc8);
+    /* one every 2.5 s: at MIN and stays there, no flapping */
+    tx_guard_temp_feed(2500, rd_n << 16 | 96);
+    for (int i = 0; i < 20; i++) {
+        tx_guard_temp_feed(10, rd(96));
+        CHECK_EQ(tx_guard_drive_target(drv, 100, -1), drv[0]);
+        for (int k = 0; k < 250; k++)
+            tx_guard_temp_feed(10, rd_n << 16 | 96);
+        CHECK_EQ(tx_guard_drive_target(drv, 100, -1), drv[0]);
+    }
+    /* the radio task away for long, the reading new meanwhile: not old */
+    healthy();
+    tx_guard_temp_feed(60000, rd(96));
+    CHECK_EQ(mic(), TXG_OK);
+    CHECK_EQ(tx_guard_drive_target(drv, 100, -1), 0xc8);
+    /* and not new: old at once */
+    tx_guard_temp_feed(60000, rd_n << 16 | 96);
+    CHECK_EQ(mic(), TXG_TEMP_STALE);
+}
+
+static void temp_fed(void)
+{
+    struct tx_guard_thermal t;
+    char n[64];
+    int down = 0, stop = 0;
+
+    /* up and down twice, one count a report, against stock's own rules */
+    healthy();
+    for (int leg = 0; leg < 4; leg++)
+        for (int i = 0; i <= 900; i++) {
+            int c = 7 + (leg & 1 ? 900 - i : i);
+
+            tx_guard_temp_feed(100, rd(c));
+            if (c < 371)
+                down = stop = 0;
+            if (c >= 531)
+                down = 1;
+            if (c >= 598)
+                stop = 1;
+            tx_guard_thermal(&t);
+            CHECK_EQ(t.counts, c);
+            CHECK_EQ(t.down, down);
+            CHECK_EQ(t.stop, stop);
+            CHECK_EQ(tx_guard_latched(), stop ? TXG_HOT : TXG_OK);
+            CHECK_EQ(tx_guard_drive_target(drv, 100, -1), down ? drv[0] : 0xc8);
+            CHECK_EQ(tx_guard_drive_target(drv, 100, 0xFF), down ? drv[0] : 0xc8);
+        }
+    /* hot in a transmission: the latch radio.c cuts on; no key, no clear,
+       no time ends it, only under 371 */
+    healthy();
+    CHECK_EQ(mic(), TXG_OK);
+    tx_guard_keyed(1);
+    tx_guard_temp_feed(100, rd(560));
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    CHECK(tx_guard_note(n, sizeof n));
+    CHECK_STR(n, "TX power held at MIN:\nPA temperature");
+    CHECK_EQ(tx_guard_slew(0xc8, tx_guard_drive_target(drv, 100, -1)), drv[0]);     /* down at once */
+    tx_guard_temp_feed(100, rd(598));
+    CHECK_EQ(tx_guard_latched(), TXG_HOT);
+    CHECK(tx_guard_note(n, sizeof n));
+    CHECK_STR(n, "TX inhibited:\nPA temperature");
+    tx_guard_keyed(0);
+    tx_guard_ptt(0);
+    CHECK_EQ(tx_guard_clear(), 0);
+    all_refused(TXG_HOT, __LINE__);
+    tx_guard_temp_feed(100, rd(371));
+    all_refused(TXG_HOT, __LINE__);
+    tx_guard_temp_feed(100, rd(370));
+    CHECK_EQ(mic(), TXG_OK);
+    /* the sensor: open, shorted, gone after it was there */
+    for (int c = 0; c < 1024; c++) {
+        healthy();
+        tx_guard_temp_feed(100, rd(c));
+        CHECK_EQ(tx_guard_latched(), c <= 6 || c >= 983 ? TXG_TEMP_SENSOR : c >= 598 ? TXG_HOT : TXG_OK);
+    }
+    all_refused(TXG_TEMP_SENSOR, __LINE__);
+    CHECK_STR(tx_guard_why_text(TXG_TEMP_SENSOR), "PA temperature sensor");
+    tx_guard_temp_feed(100, rd(300));
+    CHECK_EQ(mic(), TXG_OK);
+    /* folded back and hot together: one ending does not end the other */
+    healthy();
+    CHECK_EQ(mic(), TXG_OK);
+    tx_guard_keyed(1);
+    for (int i = 0; i < TX_GUARD_FOLD_PASSES; i++)
+        tx_guard_swr(tx_guard_gamma_of(40), 500);
+    CHECK(tx_guard_folded());
+    tx_guard_temp_feed(100, rd(540));
+    tx_guard_temp_feed(100, rd(100));
+    CHECK_EQ(tx_guard_drive_target(drv, 100, -1), drv[0]);
+    tx_guard_keyed(0);
+    tx_guard_temp_feed(100, rd(540));
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_drive_target(drv, 100, -1), drv[0]);
+    tx_guard_keyed(0);
+}
+
+/* "tx temp N": the hotter of the two only, USB only, gone at a start */
+static void temp_forced(void)
+{
+    struct tx_guard_thermal t;
+
+    healthy();
+    CHECK_EQ(tx_guard_temp_force(600, 0), -1);
+    CHECK_EQ(tx_guard_temp_force(1024, 1), -1);
+    CHECK_EQ(tx_guard_temp_force(-2, 1), -1);
+    CHECK_EQ(tx_guard_console_ok("temp", 0), 0);
+    CHECK_EQ(tx_guard_console_ok("temp", 1), 1);
+    tx_guard_temp_feed(10, rd_n << 16 | 96);
+    CHECK_EQ(mic(), TXG_OK);
+    /* never looser: every sensor value with a set of forced ones */
+    for (int real = 0; real < 1024; real++)
+        for (int f = 0; f < 1024; f += 31) {
+            int l0, d0;
+
+            healthy();
+            tx_guard_temp_feed(10, rd(real));
+            l0 = tx_guard_latched(), d0 = tx_guard_drive_target(drv, 100, -1);
+            CHECK_EQ(tx_guard_temp_force(f, 1), 0);
+            tx_guard_temp_feed(10, rd_n << 16 | (uint32_t)real);
+            CHECK(l0 == TXG_OK || tx_guard_latched() != TXG_OK);        /* refused stays refused */
+            CHECK(tx_guard_drive_target(drv, 100, -1) <= d0);
+            tx_guard_thermal(&t);
+            CHECK_EQ(t.real, real);
+            CHECK_EQ(t.counts, real <= 6 || real >= 983 || real > f ? real : f);
+        }
+    /* at the next poll, without a new reading; ended, the sensor's again */
+    healthy();
+    CHECK_EQ(tx_guard_temp_force(598, 1), 0);
+    tx_guard_temp_feed(10, 0x10000u * rd_n | 96);
+    all_refused(TXG_HOT, __LINE__);
+    CHECK_EQ(tx_guard_temp_force(-1, 1), 0);
+    tx_guard_temp_feed(10, 0x10000u * rd_n | 96);
+    CHECK_EQ(mic(), TXG_OK);
+    /* it is no reading: old stays old */
+    CHECK_EQ(tx_guard_temp_force(100, 1), 0);
+    tx_guard_temp_feed(5000, 0x10000u * rd_n | 96);
+    CHECK_EQ(mic(), TXG_TEMP_STALE);
+    healthy();                          /* a start: gone */
+    tx_guard_thermal(&t);
+    CHECK_EQ(t.forced, -1);
+}
+
+static void supply_curve(void)
+{
+    /* the conversion [FW 0x200625A8], worked out by hand: 13.0 V 667 */
+    static const struct { int v, asked, drive; } at[] = {
+        { 291, 200, 0 }, { 0, 200, 0 }, { 292, 200, 110 }, { 310, 200, 128 }, { 310, 100, 100 },
+        { 328, 200, 146 }, { 500, 200, 146 }, { 603, 200, 146 }, { 603, 120, 120 },
+        { 604, 200, 173 }, { 635, 200, 186 }, { 667, 200, 200 }, { 900, 200, 200 },
+        { 604, 120, 120 }, { 635, 160, 146 + 3 }, { 667, 160, 160 },
+    };
+    struct tx_guard_supply s;
+
+    CHECK_EQ(tx_guard_vdl_of(130), 667);
+    CHECK_EQ(tx_guard_vdl_of(118), 603);
+    CHECK_EQ(tx_guard_vdl_of(66), 328);
+    CHECK_EQ(tx_guard_vdl_of(59), 291);
+    CHECK_EQ(tx_guard_vdl_mv(674) / 100, 131);          /* Bruce's radio: 13.1 V, 12.5, 12.5 */
+    CHECK_EQ(tx_guard_vdl_mv(642) / 100, 125);
+    CHECK_EQ(tx_guard_vdl_mv(-1), -1);
+    CHECK_EQ(tx_guard_supply_drive(drv, 200), 200);     /* not fed: not held */
+    for (unsigned i = 0; i < sizeof at / sizeof at[0]; i++) {
+        healthy();
+        supply(10, at[i].v, TXG_PWR_DC);
+        CHECK_EQ(tx_guard_supply_drive(drv, (uint8_t)at[i].asked), at[i].drive);
+    }
+    /* never above what was asked, never lower for more volts */
+    for (int d = 0; d < 256; d += 5) {
+        int last = 0;
+
+        healthy();
+        tx_guard_supply_feed(10, rd(0), TXG_PWR_DC, ++pw_polls);
+        for (int v = 0; v < 1020; v++) {
+            int c;
+
+            tx_guard_init();
+            tx_guard_supply_cal(cal_v);
+            supply(10, v, TXG_PWR_DC);
+            c = tx_guard_supply_drive(drv, (uint8_t)d);
+            CHECK(c <= d && c >= last);
+            last = c;
+        }
+        CHECK_EQ(last, d);
+    }
+    /* the filter: down at once, up only past 20 counts */
+    healthy();
+    supply(10, 640, TXG_PWR_DC);
+    tx_guard_supply(&s);
+    CHECK_EQ(s.level, 640);
+    supply(10, 660, TXG_PWR_DC);
+    tx_guard_supply(&s);
+    CHECK_EQ(s.level, 640);
+    for (int v = 640; v <= 660; v++) {  /* up to 20 more: as it was, not lower */
+        supply(10, v, TXG_PWR_DC);
+        tx_guard_supply(&s);
+        CHECK_EQ(s.level, 640);
+    }
+    supply(10, 661, TXG_PWR_DC);
+    tx_guard_supply(&s);
+    CHECK_EQ(s.level, 641);
+    supply(10, 600, TXG_PWR_DC);
+    tx_guard_supply(&s);
+    CHECK_EQ(s.level, 600);
+    /* thresholds not read, or not believable: 5 W, never more */
+    {
+        static const uint8_t bad[][4] = {
+            { 0xFF, 0xFF, 0xFF, 0xFF }, { 0, 0, 0, 0 }, { 118, 130, 66, 59 }, { 130, 118, 59, 66 },
+            { 130, 118, 120, 59 }, { 130, 130, 66, 59 }, { 151, 118, 66, 59 }, { 130, 118, 66, 49 }, { 130, 118, 66, 66 },
+        };
+
+        for (int i = -1; i < (int)(sizeof bad / sizeof bad[0]); i++) {
+            healthy();
+            CHECK_EQ(tx_guard_supply_cal(i < 0 ? 0 : bad[i]), 0);
+            supply(10, 700, TXG_PWR_DC);
+            CHECK_EQ(tx_guard_ceiling(), 50);
+            CHECK_EQ(tx_guard_drive_target(drv, 100, -1), 0x92);
+            CHECK_EQ(tx_guard_drive_target(drv, 100, 0xFF), 0x92);
+            CHECK_EQ(mic(), TXG_OK);
+        }
+    }
+    /* too low to transmit: refused; cut after three readings, drive 0 at once */
+    healthy();
+    supply(10, 291, TXG_PWR_BATTERY);
+    all_refused(TXG_SUPPLY, __LINE__);
+    CHECK_EQ(tx_guard_clear(), 0);
+    CHECK_EQ(mic(), TXG_SUPPLY);
+    supply(10, 311, TXG_PWR_BATTERY);   /* the filter holds it */
+    CHECK_EQ(mic(), TXG_SUPPLY);
+    supply(10, 1023, TXG_PWR_BATTERY);  /* and no sample does not clear it */
+    CHECK_EQ(mic(), TXG_SUPPLY);
+    supply(10, 330, TXG_PWR_BATTERY);
+    CHECK_EQ(mic(), TXG_OK);
+    tx_guard_keyed(1);
+    supply(10, 280, TXG_PWR_BATTERY);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    CHECK_EQ(tx_guard_drive_target(drv, 100, -1), 0);
+    supply(10, 280, TXG_PWR_BATTERY);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    supply(10, 280, TXG_PWR_BATTERY);
+    CHECK_EQ(tx_guard_latched(), TXG_SUPPLY);
+    tx_guard_keyed(0);
+}
+
+static void power_source(void)
+{
+    static const int off_dc[] = { TXG_PWR_BATTERY, TXG_PWR_USB, -1 };
+    struct tx_guard_supply s;
+    int d;
+
+    CHECK_EQ(tx_guard_drive_of(drv, TX_GUARD_BATT_MAX_PCT), drv[5]);    /* the table's 5 W point */
+    /* not DC: 5 W, whoever asks, by hand too; DC: all of it */
+    for (int i = 0; i < 3; i++) {
+        tx_guard_init();
+        tx_guard_supply_cal(cal_v);
+        supply(10, 700, off_dc[i]);
+        CHECK_EQ(tx_guard_ceiling(), 50);
+        CHECK_EQ(tx_guard_ceiling_now(), 50);
+        CHECK_EQ(tx_guard_power(100), 50);
+        CHECK_EQ(tx_guard_drive_target(drv, 100, -1), 0x92);
+        CHECK_EQ(tx_guard_drive_target(drv, 100, 0xFF), 0x92);
+        CHECK_EQ(tx_guard_drive_target(drv, 10, -1), 0x4c);
+    }
+    healthy();
+    CHECK_EQ(tx_guard_drive_target(drv, 100, -1), 0xc8);
+    /* DC says the charger, but its voltage says a battery, or nothing */
+    supply(10, 603, TXG_PWR_DC);
+    CHECK_EQ(tx_guard_ceiling(), 50);
+    healthy();
+    supply(10, 1020, TXG_PWR_DC);
+    CHECK_EQ(tx_guard_ceiling(), 50);
+    healthy();
+    for (int i = 0; i < 199; i++)
+        tx_guard_supply_feed(10, vdl_last, TXG_PWR_DC, ++pw_polls);
+    CHECK_EQ(tx_guard_ceiling(), 100);
+    tx_guard_supply_feed(10, vdl_last, TXG_PWR_DC, ++pw_polls);
+    CHECK_EQ(tx_guard_ceiling(), 50);   /* VDL not new for 2 s */
+    /* the charger silent (-1), or its last word not new: 3 s, then no DC */
+    for (int silent = 0; silent < 2; silent++) {
+        healthy();
+        for (int i = 0; i < 299; i++)
+            tx_guard_supply_feed(10, rd(700), silent ? -1 : TXG_PWR_DC, pw_polls);
+        CHECK_EQ(tx_guard_ceiling(), 100);
+        tx_guard_supply_feed(10, rd(700), silent ? -1 : TXG_PWR_DC, pw_polls);
+        CHECK_EQ(tx_guard_ceiling(), 50);
+        supply(10, 700, TXG_PWR_DC);
+        CHECK_EQ(tx_guard_ceiling(), 100);
+    }
+    /* DC pulled in a transmission: down at once, and DC back raises nothing
+       before the next key-up, by the charger's word and by the voltage */
+    for (int how = 0; how < 3; how++) {
+        healthy();
+        CHECK_EQ(mic(), TXG_OK);
+        tx_guard_keyed(1);
+        supply(10, 700, TXG_PWR_DC);
+        d = tx_guard_slew(0xc8, tx_guard_drive_target(drv, 100, -1));
+        CHECK_EQ(d, 0xc8);
+        supply(10, how == 0 ? 700 : 420, how == 1 ? TXG_PWR_DC : TXG_PWR_BATTERY);
+        d = tx_guard_slew((uint8_t)d, tx_guard_drive_target(drv, 100, -1));
+        CHECK_EQ(d, 0x92);              /* 5 W in one poll */
+        for (int i = 0; i < 100; i++) {
+            supply(10, 700, TXG_PWR_DC);
+            d = tx_guard_slew((uint8_t)d, tx_guard_drive_target(drv, 100, -1));
+            CHECK_EQ(d, 0x92);
+            CHECK_EQ(tx_guard_ceiling(), 50);
+        }
+        tx_guard_supply(&s);
+        CHECK(!s.dc && s.kept);
+        CHECK_STR(tx_guard_ceiling_text(), "external DC was lost in this transmission");
+        tx_guard_keyed(0);
+        CHECK_EQ(mic(), TXG_OK);
+        tx_guard_keyed(1);
+        CHECK_EQ(tx_guard_ceiling(), 100);
+        tx_guard_keyed(0);
+    }
+    /* a transmission begun on the battery: DC plugged in raises nothing */
+    healthy();
+    supply(10, 420, TXG_PWR_BATTERY);
+    tx_guard_keyed(1);
+    supply(10, 420, TXG_PWR_BATTERY);
+    supply(10, 700, TXG_PWR_DC);
+    CHECK_EQ(tx_guard_ceiling(), 50);
+    tx_guard_keyed(0);
+    /* the two settings, and what is lower still */
+    healthy();
+    for (int p = -1; p <= 256; p++)
+        CHECK_EQ(tx_guard_max_power_batt_of(p), p >= 1 && p <= 50 ? p : 50);
+    CHECK_EQ(tx_guard_max_power_batt(), 50);
+    CHECK_EQ(tx_guard_set_max_power_batt(0), -1);
+    CHECK_EQ(tx_guard_set_max_power_batt(51), -1);
+    CHECK_EQ(tx_guard_max_power_batt(), 50);
+    for (int dc = 1; dc <= 100; dc++)
+        for (int b = 1; b <= 50; b++) {
+            int low = dc < b ? dc : b;
+
+            CHECK_EQ(tx_guard_set_max_power(dc), 0);
+            CHECK_EQ(tx_guard_set_max_power_batt(b), 0);
+            supply(10, 700, TXG_PWR_DC);
+            CHECK_EQ(tx_guard_ceiling(), dc);           /* the battery's says nothing on DC */
+            supply(10, 420, TXG_PWR_BATTERY);
+            CHECK_EQ(tx_guard_ceiling(), low);          /* and never above the DC one's */
+        }
+    /* the hotspot's 1 % under both */
+    healthy();
+    supply(10, 420, TXG_PWR_BATTERY);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, MHZ(446.0), RADIO_DMR, 0), TXG_OK);
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_ceiling_now(), 1);
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_set_hotspot_power(100), 0);
+    tx_guard_clock(3600000);
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, MHZ(446.0), RADIO_DMR, 0), TXG_OK);
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_ceiling_now(), 50);
+    tx_guard_keyed(0);
+    /* why, in words */
+    healthy();
+    CHECK_STR(tx_guard_ceiling_text(), "Max TX Power");
+    supply(10, 420, TXG_PWR_BATTERY);
+    CHECK_STR(tx_guard_ceiling_text(), "on the battery");
+    supply(10, 420, TXG_PWR_USB);
+    CHECK_STR(tx_guard_ceiling_text(), "USB power counts as the battery");
+    supply(10, 600, TXG_PWR_DC);
+    CHECK_STR(tx_guard_ceiling_text(), "the DC supply's voltage is low: as on the battery");
+    supply(10, 1023, TXG_PWR_DC);
+    CHECK_STR(tx_guard_ceiling_text(), "the supply's voltage is not known: as on the battery");
+    tx_guard_supply_feed(3000, rd(700), -1, pw_polls);
+    CHECK_STR(tx_guard_ceiling_text(), "power source not known: as on the battery");
+    supply(10, 420, TXG_PWR_BATTERY);
+    tx_guard_set_max_power(10);
+    CHECK_STR(tx_guard_ceiling_text(), "Max TX Power");
+    tx_guard_init();
+}
+
+/* the time-out timer ends every source, at the TOT or its own shorter limit */
+static void tot_every_source(void)
+{
+    for (int tot = 1; tot <= 30; tot += tot < 3 ? 2 : 27)       /* 1, 3, 30 */
+        for (int i = 0; i < N_EVERY; i++) {
+            int src = every_source[i], own = tx_guard_rules[src].key_s;
+            uint32_t want = (uint32_t)tot * 60000u;
+
+            healthy();
+            tx_guard_set_tot(tot);
+            if (src == TXG_SRC_SWEEP || src == TXG_SRC_SWEEP_ID)
+                CHECK_EQ(tx_guard_sweep_begin(), TXG_OK);
+            CHECK_EQ(tx_guard_may_key(src, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+            tx_guard_keyed(1);
+            if (own && own * 1000u < want)
+                want = own * 1000u;
+            CHECK_EQ(run_for(want + 1000), want);
+            CHECK_EQ(tx_guard_latched(), TXG_TIME_OUT);
+            tx_guard_keyed(0);
+            all_refused(TXG_TIME_OUT, __LINE__);
+        }
+    for (int b = -1; b <= 256; b++)     /* the saved byte: never off, never longer for a damaged one */
+        CHECK_EQ(tx_guard_tot_of(b), b >= 1 && b <= 30 ? b : 3);
+}
+
+/* a poll of @ms with the PTT @held, as radio.c's order: the PTT, the clock,
+ * the key-up if allowed; the timer. 1 while on the air */
+static int ptt_step(uint32_t ms, int held)
+{
+    tx_guard_ptt(held);
+    tx_guard_clock(ms);
+    if (!st.keyed && held && tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0) == TXG_OK)
+        tx_guard_keyed(1);
+    if (st.keyed && (!held || tx_guard_elapse(ms) == TXG_TIME_OUT))
+        tx_guard_keyed(0);
+    return st.keyed;
+}
+
+static void tot_flapping(void)
+{
+    uint32_t air = 0, longest = 0;
+
+    /* closed 5 s, open 0.3 s, for 20 minutes, TOT 1 minute: on the air a
+       minute, then nothing while it goes on */
+    healthy();
+    tx_guard_set_tot(1);
+    for (uint32_t t = 0; t < 20 * 60000u; t += 10)
+        air += ptt_step(10, t % 5300 < 5000) ? 10 : 0;
+    CHECK(air > 55000 && air <= 60000);
+    /* let go for a second: it may again */
+    for (int i = 0; i < 99; i++)
+        ptt_step(10, 0);
+    CHECK_EQ(tx_guard_latched(), TXG_TIME_OUT);
+    ptt_step(10, 0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    CHECK_EQ(ptt_step(10, 1), 1);
+    /* one glitch of 20 ms after a time-out, the PTT still held: nothing */
+    healthy();
+    tx_guard_set_tot(1);
+    for (int i = 0; i < 6100; i++)
+        ptt_step(10, 1);
+    CHECK_EQ(tx_guard_latched(), TXG_TIME_OUT);
+    ptt_step(10, 0);
+    ptt_step(10, 0);
+    for (int i = 0; i < 1000; i++)
+        CHECK_EQ(ptt_step(10, 1), 0);
+    /* real overs, a second or more between: each its own minute */
+    healthy();
+    tx_guard_set_tot(1);
+    for (int over = 0; over < 10; over++) {
+        uint32_t on = 0;
+
+        for (int i = 0; i < 5900; i++)
+            on += ptt_step(10, 1) ? 10 : 0;
+        longest = on > longest ? on : longest;
+        CHECK_EQ(on, 59000);
+        for (int i = 0; i < 101; i++)
+            ptt_step(10, 0);
+        CHECK_EQ(tx_guard_latched(), TXG_OK);
+    }
+}
+
 int main(void)
 {
+    temp_stale();
+    temp_fed();
+    temp_forced();
+    supply_curve();
+    power_source();
+    tot_every_source();
+    tot_flapping();
     hotspot_power();
     ask_seconds();
     psk_source();

@@ -9,7 +9,8 @@
 
 /* the saved settings into tx_guard, at start: Transmit OFF whatever the
  * file holds, until tx_enable_remember; Max TX Power the file's percentage
- * 1..100, else TX_GUARD_MAX_POWER_DEFAULT (100 %) */
+ * 1..100, else TX_GUARD_MAX_POWER_DEFAULT (100 %); the battery's 1..50,
+ * else 50 */
 void tx_enable_load(const struct settings *s);
 /* ShackBox's own start (app/main.c card_ready) alone, the last of what
  * tx_guard is told there: Transmit as the operator left it (Bruce,
@@ -27,6 +28,11 @@ void tx_enable_toggle(struct settings *s);
 /* the menu row Max TX Power chosen: the next of 1 2 5 10 25 50 100 %,
  * round, into tx_guard and @s */
 void tx_enable_next_max(struct settings *s);
+/* the menu row Max TX Power (battery) chosen: the next of 1 2 5 10 25 50 %
+ * (50 % is 5 W, the most on the battery), round, into tx_guard and @s; and
+ * its value, "50%", or "50% (10% max)" when something holds it lower */
+void tx_enable_next_batt(struct settings *s);
+void tx_enable_batt_text(char *t, int size);
 /* SET > Function > Auto TX minutes (Bruce, 2026-12-23, #109): the
  * automatic-transmit watchdog's minutes (tx_guard_auto_min). The saved
  * byte as minutes: 1..60 as it is, anything else (0: files before it, a
@@ -39,7 +45,8 @@ void tx_enable_next_auto(struct settings *s);
 /* the row's value: "10 min" */
 void tx_enable_auto_text(char *t, int size);
 /* the rows' values: "OFF" / "ON"; "100%", or "50% (1% max)" when the
- * ceiling in force is lower (the 4 m bench check, a TXCAP bench build) */
+ * ceiling in force is lower (on the battery, the 4 m bench check, a TXCAP
+ * bench build) */
 void tx_enable_text(char *t, int size);
 void tx_enable_max_text(char *t, int size);
 

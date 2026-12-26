@@ -46,18 +46,22 @@ on battery vs external power". Status: Fixing (branch b4-txsafe). To be
 right, tested and seen on the radio BEFORE the release. What stock does and
 where it was read: docs/TX_SAFETY.md part 1.
 
+"Built" below: on b4-txsafe, tested on a computer only (2026-12-26); each is
+to be seen on the radio, docs/BETA4_RADIO_TESTS.md, "Stock's transmit
+protections".
+
 | Stock's protection | ShackBox on 2026-12-26 |
 |---|---|
-| Time-out timer | There: 1 to 30 min, 3 by default; not offered OFF. To be seen on the radio |
-| PA temperature: power down at 531, no transmit at 598, back under 371 | **Missing**: the rule is written (tx_guard_temp) but nothing feeds it. The reading is THML, bytes 2B/2C of the sub-CPU's block (docs/ic705/SUBCPU.md 4.2, 8); Bruce's radio reads 91 to 96 cool |
-| Temperature sensor open or shorted: no transmit | **Missing**, the same hook |
-| 5 W at most on the battery, 10 W on 13.8 V | **Missing**: the full drive is allowed on the battery |
-| Less power as the supply sags, none when it is too low | Partly: no transmit at 2 % battery and under |
-| Max TX Power for the battery and for DC, one each | **Missing**: one Max TX Power for both |
-| Supply too high (over 15.9 V) | Not known what stock does; to be decided |
+| Time-out timer | There: 1 to 30 min, 3 by default; not offered OFF. Tested for every source; a flapping PTT no longer starts it again. To be seen on the radio |
+| PA temperature: power down at 531, no transmit at 598, back under 371 | Built: fed at every poll, in receive too; no transmit either when the reading stops coming. The reading is THML, bytes 2B/2C of the sub-CPU's block (docs/ic705/SUBCPU.md 4.2, 8); Bruce's radio reads 91 to 96 cool |
+| Temperature sensor open or shorted: no transmit | Built, the same |
+| 5 W at most on the battery, 10 W on 13.8 V | Built: 5 W unless external DC is certain (USB and "not known" count as the battery); DC pulled lowers a transmission at once |
+| Less power as the supply sags, none when it is too low | Built: stock's curve, from the radio's own thresholds; besides no transmit at 2 % battery and under |
+| Max TX Power for the battery and for DC, one each | Built: Max TX Power (DC) and (Batt), SET > Function |
+| Supply too high (over 15.9 V) | Not built. Not known what stock does. Proposal: no transmit from 15.9 V; Bruce to decide |
 | High SWR | There, more than stock: folded back, off over 5:1 |
 | PTT Lock, transmit only in the bands | There |
-| TX Delay for an amplifier | To be checked |
+| TX Delay for an amplifier | **Not there** (checked 2026-12-26): nothing holds the RF back after SEND. Needs a wait by band between the SEND line and the drive in tx_on, five settings bytes, a page and a scope check. Do not use an amplifier that needs one |
 
 ### Fix: start picture missing from site cards
 

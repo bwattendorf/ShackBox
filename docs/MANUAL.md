@@ -100,7 +100,7 @@ the feature has not been used for real; "coming" means it is in the
 release but has only been tested on a PC (host tests, the screen
 simulator). Transmit always starts **OFF**. Max TX Power now starts at
 **100 %** (full power, 10 W) on a new install; a value you saved before is
-kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power).
+kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power-dc).
 
 | What | State | In short |
 |---|---|---|
@@ -174,7 +174,7 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power).
   menu, so no page can get around it. Nothing you import or a PC sends
   (CHIRP files, CI-V, the web page) can turn it on.
 
-### Max transmit power: SET > Function > Max TX Power
+### Max transmit power: SET > Function > Max TX Power (DC)
 
 - A ceiling, in percent, that no feature and no knob can go above, RF
   POWER included.
@@ -189,6 +189,10 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power).
   [Bench results](#bench-results-for-this-release)): the radio's Po meter
   reads high at low power, 160 m gives a little over 10 W, 80 m and 12 m
   give less.
+- **Max TX Power (Batt)**, the row below, is the same for when the radio is
+  not on external DC: 1, 2, 5, 10, 25, 50 %. 50 % is 5 W and the most there
+  is on the battery. The lower of the two rows holds there. While something
+  holds the power lower than a row says, the row shows it: `100% (50% max)`.
 - Keep your bench SDR far enough away, or attenuated, that its front end is
   not overloaded.
 
@@ -241,10 +245,28 @@ These hold for every transmission, whatever page started it:
 - **SWR trip.** Over 3:1 the drive folds back to minimum for the rest of
   the transmission; over 5:1 the transmitter is cut and stays off
   (latched) until you clear it at SET > Function > TX Protection.
+- **Heat.** The final amplifier (PA) has a temperature sensor. Hot, the
+  power goes to minimum. Too hot, or the sensor broken, or not read for 5
+  seconds, transmit goes off: "PA temperature", "PA temperature sensor" or
+  "PA temperature not read". It comes back by itself once the amplifier has
+  cooled well down or is read again; TX Protection cannot clear it. MENU >
+  METER shows the reading as TEMP. It is the sensor's own number, not
+  degrees: about 90 when cool. The marks are at 531 (minimum power) and 598
+  (off), and it must fall under 371 to be free again.
+- **Battery or external DC.** 10 W only on external DC. On the battery, on
+  USB power, or when the radio cannot tell, 5 W at most. Pull the DC plug
+  while you transmit and the power drops at once; plug it in and the full
+  power is back at your next transmission.
+- **Low supply voltage.** As on the stock radio, the power goes down as the
+  voltage under load falls: full power needs about 13 V, near 12 V you get
+  about 8 W or less, and when it is too low the radio does not transmit ("supply
+  voltage too low"). The exact voltages are set in each radio at the
+  factory; the USB console's `tx st` shows yours.
 - **PA protection** (from Open705): too much reflected power or PA current
   folds the drive back, or ends the transmission.
 - **Time-out timer.** 3 minutes by default (1 to 30 minutes at SET >
-  Function > Time-Out Timer).
+  Function > Time-Out Timer; it cannot be turned off). After it has ended a
+  transmission, let go of the PTT for a second before you press it again.
 - **Watchdogs.** If the radio's task stops while keyed, the transmitter is
   turned off within about 0.4 s. Automatic sources (FT8, the keyer, RTTY,
   the web page) have their own limits on key-down time and on how many
@@ -1083,7 +1105,8 @@ The rows, top to bottom:
 | Auto Power OFF | Switches off after a time with no use | Tested on the radio (earlier build) |
 | Beep Level, Screen Capture | Greyed: "not yet" | - |
 | **Transmit** | The master transmit switch, OFF until you turn it on, then kept as you left it ([Safety first](#2-safety-first)) | Transmit: bench only |
-| **Max TX Power** | The power ceiling: 100 % on a new install (a saved value is kept); steps 1, 2, 5, 10, 25, 50, 100 % | Transmit: bench only |
+| **Max TX Power (DC)** | The power ceiling: 100 % on a new install (a saved value is kept); steps 1, 2, 5, 10, 25, 50, 100 % | Transmit: bench only |
+| **Max TX Power (Batt)** | The ceiling without external DC: 50 % (5 W) at most and by default; steps 1, 2, 5, 10, 25, 50 % | Tested on a computer only |
 | PTT Lock | While ON, the mic, Bluetooth PTT and the key jack key nothing. OFF at every start | Tested on the radio (earlier build) |
 | Busy Lockout | FM and DV: the PTT refused while the channel is busy, OFF by default ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) | Transmit: bench only |
 | Time-Out Timer | 3 minutes by default, 1 to 30 | Tested on the radio (earlier build) |
@@ -1505,8 +1528,11 @@ current one, **CLEAR** removes one (SURE?). Kept in
 #### METER
 
 MENU > METER: the meters. Po, SWR, ALC and ID read while transmitting; the
-page marks which work now (RX only, TX only). Status: **Tested on the
-radio** (earlier build).
+page marks which work now (RX only, TX only). TEMP is the final amplifier's
+sensor, in its own numbers, with marks where the power goes down and where
+transmit stops ([What else protects the
+transmitter](#what-else-protects-the-transmitter)). Status: **Tested on the
+radio** (earlier build); TEMP on a computer only.
 
 #### SWR
 

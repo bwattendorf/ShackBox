@@ -163,6 +163,7 @@ enum str_id {
     STR_MENU_GPS_OFF_ASLEEP,
     STR_MENU_TRANSMIT,
     STR_MENU_MAX_TX_POWER,
+    STR_MENU_MAX_TX_POWER_BATT,
     STR_MENU_PTT_LOCK,
     STR_MENU_BUSY_LOCKOUT,
     STR_MENU_TIME_OUT_TIMER,
@@ -1267,6 +1268,7 @@ enum str_id {
     STR_HOTSPOT_RFW_SWR,
     STR_HOTSPOT_RFW_HOT,
     STR_HOTSPOT_RFW_BATT,
+    STR_HOTSPOT_RFW_SUPPLY,
     STR_HOTSPOT_RFW_LIMIT,
     STR_HOTSPOT_RFW_PTT_LOCK,
     STR_HOTSPOT_RFW_RX_PAGE,
@@ -3568,7 +3570,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2463
+#define STR_N_BASE 2465
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -3728,7 +3730,8 @@ enum str_id {
 #define STR_MENU_BT_OFF_ASLEEP_EN "BT Off Asleep (Batt)"
 #define STR_MENU_GPS_OFF_ASLEEP_EN "GPS Off Asleep (Batt)"
 #define STR_MENU_TRANSMIT_EN "Transmit"
-#define STR_MENU_MAX_TX_POWER_EN "Max TX Power"
+#define STR_MENU_MAX_TX_POWER_EN "Max TX Power (DC)"
+#define STR_MENU_MAX_TX_POWER_BATT_EN "Max TX Power (Batt)"
 #define STR_MENU_PTT_LOCK_EN "PTT Lock"
 #define STR_MENU_BUSY_LOCKOUT_EN "Busy Lockout"
 #define STR_MENU_TIME_OUT_TIMER_EN "Time-Out Timer"
@@ -4833,6 +4836,7 @@ enum str_id {
 #define STR_HOTSPOT_RFW_SWR_EN "high SWR (latched)"
 #define STR_HOTSPOT_RFW_HOT_EN "PA temperature"
 #define STR_HOTSPOT_RFW_BATT_EN "battery empty (no DC)"
+#define STR_HOTSPOT_RFW_SUPPLY_EN "supply voltage too low"
 #define STR_HOTSPOT_RFW_LIMIT_EN "transmit limit reached"
 #define STR_HOTSPOT_RFW_PTT_LOCK_EN "PTT Lock is on"
 #define STR_HOTSPOT_RFW_RX_PAGE_EN "a receive-only page is open"
@@ -7289,6 +7293,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_GPS_OFF_ASLEEP",
     "MENU_TRANSMIT",
     "MENU_MAX_TX_POWER",
+    "MENU_MAX_TX_POWER_BATT",
     "MENU_PTT_LOCK",
     "MENU_BUSY_LOCKOUT",
     "MENU_TIME_OUT_TIMER",
@@ -8393,6 +8398,7 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_RFW_SWR",
     "HOTSPOT_RFW_HOT",
     "HOTSPOT_RFW_BATT",
+    "HOTSPOT_RFW_SUPPLY",
     "HOTSPOT_RFW_LIMIT",
     "HOTSPOT_RFW_PTT_LOCK",
     "HOTSPOT_RFW_RX_PAGE",

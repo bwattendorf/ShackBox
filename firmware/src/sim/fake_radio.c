@@ -791,9 +791,11 @@ static void cp_poll(void)
 /* as radio_poll(): what was asked, done */
 static void requests(void)
 {
-    static unsigned done;
+    static unsigned done, therm;
     int v;
 
+    therm = therm >= 0xFFFF ? 1 : therm + 1;
+    tx_guard_temp_feed(0, (uint32_t)therm << 16 | 96);  /* a cool PA, always read (radio.c tx_poll) */
     if (radio_want_seq != done) {
         int mode = radio_want_mode;
         struct tx_guard_cp_ch c;

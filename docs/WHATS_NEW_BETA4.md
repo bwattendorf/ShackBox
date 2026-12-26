@@ -66,6 +66,17 @@ radios; ShackBox speaks DMR and is not a Motorola product. **Cross-mode** (XCODE
 - Beta.4 is meant to be the first *signed* online update (a maintainer
   step, not something you do).
 
+- **More of the stock radio's transmit protections** (tested on a computer
+  only): 5 W at most on the battery, and on USB power; less power when the
+  supply sags; minimum power when the final amplifier is hot, and no
+  transmit when it is too hot, until it has cooled. SET > Function has a
+  second ceiling, Max TX Power (Batt), and MENU > METER shows the final
+  amplifier's temperature reading, with marks at the two levels.
+  **You need about 13 V at the DC jack for the full 10 W.** At 12 V the
+  radio gives less, as it does with the stock firmware.
+- **The time-out timer** no longer starts again when a PTT bounces: let go
+  for a second.
+
 ## Known limits (please read)
 
 - **Almost nothing here has run on a radio in this build.** The whole app

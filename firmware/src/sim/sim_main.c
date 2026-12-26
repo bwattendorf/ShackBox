@@ -144,7 +144,7 @@ static void card_ready(void)
                            ? s.pbt[m] * PASSBAND_SHIFT_STEP : 0;
     radio_want_passband = 1;
     apo_load(s.apo_min);
-    tx_guard_set_tot(s.tx_tot_min);
+    tx_guard_set_tot(tx_guard_tot_of(s.tx_tot_min));
     tx_guard_load_region(s.tx_region);
     tx_enable_load(&s);
     duplex_load(&s);                    /* as main.c card_ready */

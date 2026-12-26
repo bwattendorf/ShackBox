@@ -71,5 +71,50 @@ int main(void)
         CHECK_EQ(recent[k].b[2], 0x01);
         CHECK_EQ(recent[k].b[3], 0xFE);
     }
+    /* the PA's supply and thermistor as one word each: a count that goes
+     * up with every report, << 16 | the value (sublink.h). Bruce's radio
+     * after a transmission, 2026-12-26: VDL 645, THML 91 */
+    {
+        static const uint8_t now[] = { 0xFC, 0x20, 0x7F, 0x07, 0x7F, 0x07, 0x7F, 0x07, 0x7F, 0x06, 0x41, 0x05,
+                                       0x05, 0x00, 0x5B, 0x07, 0x38, 0x05, 0x1C, 0x06, 0x2E, 0xFE };
+        uint32_t v, h;
+
+        CHECK_EQ(sublink_thml(), 0);                    /* none in the frames above */
+        CHECK_EQ(sublink_vdl(), 0);
+        CHECK_EQ(take(now, sizeof now), 1);
+        CHECK_EQ(sublink_vdl(), 1u << 16 | 645);
+        CHECK_EQ(sublink_thml(), 1u << 16 | 91);
+        CHECK_EQ(take(now, sizeof now), 1);             /* the same again: new all the same */
+        CHECK_EQ(sublink_vdl(), 2u << 16 | 645);
+        CHECK_EQ(sublink_thml(), 2u << 16 | 91);
+        /* one of them alone */
+        CHECK_EQ(TAKE(0xFC, 0x2B, 0x04, 0x56, 0xFE), 1);
+        CHECK_EQ(sublink_thml(), 3u << 16 | 598);
+        CHECK_EQ(sublink_vdl(), 2u << 16 | 645);
+        CHECK_EQ(TAKE(0xFC, 0x29, 0x05, 0x02, 0xFE), 1);
+        CHECK_EQ(sublink_vdl(), 3u << 16 | 642);
+        CHECK_EQ(sublink_thml(), 3u << 16 | 598);
+        /* half of one, other bytes, no frame: not new */
+        v = sublink_vdl(), h = sublink_thml();
+        TAKE(0xFC, 0x2B, 0x07, 0xFE);
+        TAKE(0xFC, 0x2C, 0x07, 0x07, 0xFE);
+        TAKE(0xFC, 0x2A, 0x07, 0xFE);
+        TAKE(0xFC, 0x27, 0x07, 0x07, 0xFE);
+        TAKE(0xFC, 0x33, 0x0F, 0x08, 0xFE);
+        TAKE(0xFC, 0x2B, 0x07, 0x7F);
+        CHECK_EQ(sublink_vdl(), v);
+        CHECK_EQ(sublink_thml(), h);
+        /* no sample yet */
+        TAKE(0xFC, 0x29, 0x07, 0x7F, 0x07, 0x7F, 0xFE);
+        CHECK_EQ(sublink_thml(), 4u << 16 | 1023);
+        CHECK_EQ(sublink_vdl(), 4u << 16 | 1023);
+        /* round: 65535, then 1, never 0 ("none yet") */
+        for (int i = 4; i < 65535; i++)
+            TAKE(0xFC, 0x29, 0x05, 0x02, 0x00, 0x5B, 0xFE);
+        CHECK_EQ(sublink_thml(), 65535u << 16 | 91);
+        TAKE(0xFC, 0x29, 0x05, 0x02, 0x00, 0x5B, 0xFE);
+        CHECK_EQ(sublink_thml(), 1u << 16 | 91);
+        CHECK_EQ(sublink_vdl(), 1u << 16 | 642);
+    }
     return check_done("test_sublink");
 }

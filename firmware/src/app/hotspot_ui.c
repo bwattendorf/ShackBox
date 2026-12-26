@@ -1029,7 +1029,9 @@ static int rf_why_line(char *t, int size, const struct hs_status *s)
         case TXG_TX_OFF:        w = tr(STR_HOTSPOT_RFW_TX_OFF); break;
         case TXG_OUT_OF_BAND:   w = tr(STR_HOTSPOT_RFW_BAND); break;
         case TXG_HIGH_SWR:      w = tr(STR_HOTSPOT_RFW_SWR); break;
-        case TXG_HOT:           w = tr(STR_HOTSPOT_RFW_HOT); break;
+        case TXG_HOT: case TXG_TEMP_SENSOR: case TXG_TEMP_STALE:
+                                w = tr(STR_HOTSPOT_RFW_HOT); break;
+        case TXG_SUPPLY:        w = tr(STR_HOTSPOT_RFW_SUPPLY); break;
         case TXG_BATTERY:       w = tr(STR_HOTSPOT_RFW_BATT); break;
         case TXG_BUDGET: case TXG_TOO_SOON: case TXG_NO_REPLY:
             w = tr(STR_HOTSPOT_RFW_LIMIT); break;

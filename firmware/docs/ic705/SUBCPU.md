@@ -762,7 +762,10 @@ section 2.
 | 5 | ch5 PA5 | TEMP | 0x31/0x32 |
 
 The latest raw 10-bit value (at most 10 ms old) is copied when the request
-is seen, then reported. No scaling or filtering in the sub. The ARM repeats
+is seen, then reported. No scaling or filtering in the sub. Stock takes VDL
+as the PA's supply (counts x 3300 / 1023 / 170.9 + 0.4 V) and THML as the PA's
+temperature, higher hotter [FW, docs/TX_SAFETY.md 1.2, 1.3]; so does
+ShackBox (`sublink_vdl`, `sublink_thml`). The ARM repeats
 the requests (R12 = 0x0F, 0x10, 0x1F in turn [TR]). The ladder readings
 (0x1F..0x26) are refreshed every 4 ms and reported on R13 bit 3.
 

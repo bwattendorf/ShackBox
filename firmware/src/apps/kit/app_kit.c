@@ -366,7 +366,7 @@ static void card_ready(void)
     struct settings s;
 
     settings_get(&s);
-    tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer */
+    tx_guard_set_tot(tx_guard_tot_of(s.tx_tot_min));     /* SET > Function > Time-Out Timer */
     tx_guard_load_region(s.tx_region);  /* the operator's band plan, if chosen */
     /* Transmit: OFF, unless ShackBox handed over with it ON (RAM only,
        this start only: the file's "left ON" is ShackBox's own); Max TX Power: 100 % and Auto TX

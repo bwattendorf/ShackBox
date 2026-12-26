@@ -2040,6 +2040,22 @@ void radio_sub_apply(void)
             asked = ticks();
             sublink_write(12, &all, 1);
         }
+    } else if (sublink_stats()->received > 0) {
+        /* in receive (and with "tx readings off"): the PA's temperature and
+           supply twice a second, so tx_guard knows them before a key-up and
+           sees the PA cool (tx_guard.h tx_guard_temp_feed). A link that
+           does not acknowledge costs up to 0.1 s a frame: every 2 s then */
+        static uint32_t asked;
+        static int dead;
+        static const uint8_t both = SUBLINK_ASK_VDL_THML;
+
+        if (ticks() - asked >= (dead ? 2000u : 500u) * TICKS_PER_MS) {
+            unsigned acked = sublink_stats()->acked;
+
+            asked = ticks();
+            sublink_write(12, &both, 1);
+            dead = sublink_stats()->acked == acked;
+        }
     }
     if (sub_resend) {                   /* 1 Hz up now, back on the next call */
         sub_resend = 0;
@@ -2478,6 +2494,14 @@ static uint16_t cal_swr[5][4];
  * stock's self-test reads. UHF: 141 and 936 [HW]. */
 #define CAL_ALC 0x3FD87
 static uint16_t cal_alc[5][2];
+
+/* The supply voltage's thresholds, 0.1 V each (TX_SAFETY.md 1.2): two and
+ * two, the full power's and 5 W's, then 5 W's lower one and none's
+ * [FW 0x200625A8]. tx_guard_supply_cal checks them; not read: 5 W at most */
+#define CAL_VD_HI 0x3FE33
+#define CAL_VD_LO 0x3FE8D
+_Static_assert((int)TXG_PWR_BATTERY == (int)CHARGER_ON_BATTERY && (int)TXG_PWR_USB == (int)CHARGER_ON_USB &&
+               (int)TXG_PWR_DC == (int)CHARGER_ON_DC, "tx_guard's power sources are the charger's");
 int radio_tx_fidv = -1, radio_tx_didv = -1;
 
 static void tx_calibration(void)
@@ -2502,6 +2526,13 @@ static void tx_calibration(void)
         if (eeprom_read(CAL_ALC, w, 20) == 0)
             for (int i = 0; i < 10; i++)
                 cal_alc[i / 2][i % 2] = (uint16_t)(w[2 * i] | w[2 * i + 1] << 8);
+    }
+    {
+        uint8_t v[4];
+        int bad = eeprom_read(CAL_VD_HI, v, 2) || eeprom_read(CAL_VD_LO, v + 2, 2);
+
+        if (!tx_guard_supply_cal(bad ? 0 : v))
+            LOGW("supply thresholds: %s; 5 W at most", bad ? "the EEPROM did not answer" : "not plausible");
     }
     if (eeprom_read(CAL_BIAS, b, sizeof b)) {
         LOGW("PA bias: the EEPROM did not answer; no bias, no PA");
@@ -3208,6 +3239,28 @@ static int take_ask(int *src)
     return want;
 }
 
+/* the PA's temperature and the power source in the log, when what they
+ * allow changes */
+static void tx_readings_log(void)
+{
+    static int down = -1, stop, late, dc, none;
+    struct tx_guard_thermal t;
+    struct tx_guard_supply s;
+
+    tx_guard_thermal(&t);
+    tx_guard_supply(&s);
+    if (down >= 0 && t.down == down && t.stop == stop && t.late == late && s.dc == dc && s.none == none)
+        return;
+    if (down >= 0 && (t.stop > stop || t.late > late || s.none > none || t.down > down))   /* not the start's "none yet" */
+        LOGW("TX: PA temperature %d counts (sensor %d%s), %s", t.counts, t.real,
+             t.forced >= 0 ? ", tested by \"tx temp\"" : "", tx_guard_thermal_text());
+    else
+        LOGI("TX: PA temperature %d counts, %s", t.counts, tx_guard_thermal_text());
+    LOGI("TX: %s, supply %d mV (VDL %d)%s: at most %d%% RF POWER, %s", s.dc ? "external DC" : "as on the battery",
+         s.vdl_mv, s.vdl, s.none ? ", TOO LOW" : "", tx_guard_ceiling(), tx_guard_ceiling_text());
+    down = t.down, stop = t.stop, late = t.late, dc = s.dc, none = s.none;
+}
+
 /* radio_poll()'s part: 1 while transmitting (the rest waits) */
 static int tx_poll(void)
 {
@@ -3243,6 +3296,11 @@ static int tx_poll(void)
         tx_ms += d / TICKS_PER_MS;
         step_ms = d / TICKS_PER_MS;
     }
+    /* the PA's temperature and the power source, before anything is asked
+       of tx_guard: how old each is counts too (tx_guard.h) */
+    tx_guard_temp_feed(step_ms, sublink_thml());
+    tx_guard_supply_feed(step_ms, sublink_vdl(), charger.ok ? charger_power() : -1, charger.polls);
+    tx_readings_log();
     /* VOX (#118, drivers/vox.h): ON only by the operator, OFF at every
        start; Transmit OFF or a mode it may not key in turns it OFF; the
        SHARC's levels asked for while it is ON; then its answer for this
@@ -3570,6 +3628,18 @@ static int tx_poll(void)
            already off; the rest of the stop here */
         LOGW("TX cut: SWR above 5:1 (the interrupt's check); latched: let go of PTT, then \"tx clear\"");
         tx_cut = 1;
+    }
+    if (!tx_cut) {                      /* the PA too hot, how hot not known, or its supply too low */
+        int w = tx_guard_latched();
+
+        if (w == TXG_HOT || w == TXG_TEMP_SENSOR || w == TXG_TEMP_STALE || w == TXG_SUPPLY) {
+            struct tx_guard_thermal t;
+
+            tx_guard_thermal(&t);
+            LOGW("TX cut: %s (%d counts, %lu ms old; VDL %d)", tx_guard_why_text(w), t.counts,
+                 (unsigned long)t.age_ms, (int)(sublink_vdl() & 0x3FF));
+            tx_cut = 1;
+        }
     }
     tx_meters();
     {   /* SWR from this pass's FORL and REFL: fold back, or off (tx_guard.h) */

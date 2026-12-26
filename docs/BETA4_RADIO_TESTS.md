@@ -135,6 +135,70 @@ have keyed a plain carrier.
 | 8 | The same apps receiving: open LOG (once with a call, once without, so that the keyboard opens), then press the PTT | the card or the keyboard shuts at once with the same note; nothing is in the log; after the PTT is let go LOG opens again |
 | 9 | JS8 in Fast, no JS8JSC.BIN on the card: send a line of text | "this message cannot be sent in this speed"; the radio does not key, not even for a moment |
 
+### Stock's transmit protections (heat, battery and DC, the time-out)
+
+Built 2026-12-26 (docs/TX_SAFETY.md, top), so far tested on a computer only.
+The operator there, the radio into the 50 W 50 dB attenuator, the tinySA
+behind it, the USB console open with `log` running. 146.520 MHz FM. Set
+SET > Function > Max TX Power (DC) to 1 % for A and D. `tx st` prints four
+lines at its end: PA temperature, power source, supply limits, ceiling now.
+
+**A. Readings, receiving.**
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | Power on, `tx st` at once and again after 5 s | PA temperature about 90 to 100 counts, never more than about 700 ms old, `ok`. "supply limits (the radio's own)" with four voltages: **write them down**. If it says "not read ... 5 W at most", stop: the thresholds are not where we think |
+| 2 | A voltmeter on the DC lead, `tx st` | `power source: DC`, the voltage within about 0.3 V of the meter |
+| 3 | DC plug out, wait 2 s, `tx st`; then USB only; then DC in, wait 3 s | `battery`; `USB`; `DC`. Ceiling 50 %, "on the battery"; with Max TX Power (DC) at 100 %, its row reads `100% (50% max)`; back on DC without the bracket |
+| 4 | MENU > METER | TEMP shows the same number as `tx st`, a short bar, an amber mark past the middle and a red one right of it |
+| 5 | Leave it receiving 10 minutes, change pages, open a card app | no "PA temperature not read" in the log |
+
+**B. The made-up reading (no heat). Max TX Power (DC) 10 %, Transmit ON.**
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | `tx temp 530`, `tx on 5` | keys at normal power |
+| 2 | `tx temp 531`, `tx on 5`, look at the tinySA | about 0.1 W; the note "TX power held at MIN: PA temperature" |
+| 3 | `tx temp 400`, `tx on 5` | still minimum power (it comes back under 371) |
+| 4 | `tx temp 300`, `tx on 5` | normal power |
+| 5 | `tx on 20`, and while it transmits `tx temp 598` | off within a tenth of a second; log `TX cut: PA temperature (598 counts ...)`; the note; the TX mark gone from the top bar |
+| 6 | Mic PTT, then `tx clear`, then SET > Function > TX Protection | refused, "PA temperature"; neither clears it |
+| 7 | `tx temp 371`, PTT; `tx temp 370`, PTT | refused; keys |
+| 8 | `tx temp 983`, PTT | refused, "PA temperature sensor" |
+| 9 | `tx temp 50`, `tx st` | the real reading, not 50: a cooler one is not taken |
+| 10 | `tx temp 700`, power off and on, `tx st` | no TEST line |
+
+**C. A real warming check.** Max TX Power (DC) 50 %, on DC. `tx st`, then
+`tx on 30` four times with 10 s between, `tx st` after each, then every
+minute for 5 minutes. Write down the counts and the time. Expect: they rise
+while it transmits and fall after. **Stop at 450, and stop if they do not
+rise at all or fall while it transmits** (then the reading is not the PA's,
+and the protection cannot be trusted). Do not go for 531.
+
+**D. DC pulled while transmitting.** Max TX Power (DC) 100 %, Max TX Power
+(Batt) 50 %, RF POWER 100 %, the battery at least half full. 10 W is
++40 dBm, so about -10 dBm at the tinySA behind 50 dB; 5 W is 3 dB less.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | `tx on 5` on DC, `tx st` | the drive and the power. Under 13 V at the jack less than 10 W is right: `tx st` says the ceiling and the voltage |
+| 2 | `tx on 15`, pull the DC plug at 5 s | the power falls to 5 W or less at once (watch the trace); the note "TX power lowered: no external DC: 5 W at most"; it goes on transmitting |
+| 3 | The same, the plug back in at 10 s | stays at 5 W until that transmission ends; the next one has full power |
+| 4 | On the battery, Max TX Power (Batt) 10 %, `tx on 5` | about 1 W |
+
+**E. The time-out.** Max TX Power (DC) 1 %, SET > Function > Time-Out Timer
+1 min.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | Hold the mic PTT | off at 60 s, log `TX cut: time-out timer`, "time-out timer" on the screen |
+| 2 | Go on holding, 10 s | stays off |
+| 3 | Let go and press again within half a second | refused |
+| 4 | Let go for 2 s, press | keys |
+| 5 | Press 20 s, let go for a moment (under a second), press again, and so on | off after 60 s of transmitting in all, not 60 s after the last press |
+
+Then Time-Out Timer 3 min, Transmit OFF, `tx temp off`.
+
 ## 7. Code plug database
 
 docs/CODEPLUG.md is the design. What is built on the radio side (branch

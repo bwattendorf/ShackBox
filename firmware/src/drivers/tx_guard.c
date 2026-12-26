@@ -39,6 +39,9 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_CP_CC] = "the channel's color code is in use",
     [TXG_CP_TELL] = "cannot tell if the channel is free (SQL)",
     [TXG_CARD_WORK] = "an online update is at work",
+    [TXG_TEMP_SENSOR] = "PA temperature sensor",
+    [TXG_TEMP_STALE] = "PA temperature not read",
+    [TXG_SUPPLY] = "supply voltage too low",
 };
 
 const char *tx_guard_why_text(int why)
@@ -289,6 +292,8 @@ int tx_guard_radio_jp(void)
 /* --------------------------------------------- the master switch, ceiling */
 
 static volatile int max_pct = TX_GUARD_MAX_POWER_DEFAULT;      /* ... > Max TX Power */
+static volatile int batt_pct = TX_GUARD_BATT_MAX_PCT;           /* ... > Max TX Power (battery) */
+static int as_battery(void);
 static void note_set(const char *head, const char *why);
 static void sess_end_all(void);
 
@@ -406,12 +411,37 @@ int tx_guard_max_power_of(int saved)
     return saved >= 1 && saved <= 100 ? saved : TX_GUARD_MAX_POWER_DEFAULT;
 }
 
+int tx_guard_max_power_batt(void)
+{
+    return batt_pct;
+}
+
+int tx_guard_set_max_power_batt(int pct)
+{
+    if (pct < 1 || pct > TX_GUARD_BATT_MAX_PCT)
+        return -1;
+    batt_pct = pct;
+    return 0;
+}
+
+int tx_guard_max_power_batt_of(int saved)
+{
+    return saved >= 1 && saved <= TX_GUARD_BATT_MAX_PCT ? saved : TX_GUARD_BATT_MAX_PCT;
+}
+
 int tx_guard_ceiling(void)
 {
     int m = max_pct;
 
     if (m < 1 || m > 100)
         m = 1;                              /* never wider for a bad word: 1 %, not the default (100 %) */
+    if (as_battery()) {                     /* not on external DC: 5 W, or the operator's lower one */
+        int b = batt_pct;
+
+        if (b < 1 || b > TX_GUARD_BATT_MAX_PCT)
+            b = 1;
+        m = m < b ? m : b;
+    }
     if (bench4m && m > TX_GUARD_4M_BENCH_PCT)
         m = TX_GUARD_4M_BENCH_PCT;          /* the 4 m bench check: 1 % on every band */
     return m < TX_GUARD_POWER_MAX_PCT ? m : TX_GUARD_POWER_MAX_PCT;
@@ -665,9 +695,34 @@ static volatile struct {
     int missed;                         /* watch calls in a row without a beat */
     uint32_t keyed_ms;                  /* this transmission so far */
     int tot_latch;                      /* the time-out timer stopped one */
+    uint32_t off_ms, rest_ms;           /* since the last one's end; ... with the PTT let go all the while */
+    int clocked;                        /* tx_guard_clock has run: these are to be believed */
     int temp_down, temp_stop;           /* stock's power-down and inhibit flags */
     int swr_src;                        /* whose keying the SWR latch stopped */
 } st;
+/* the PA's temperature as fed (tx_guard_temp_feed): the radio task's, read
+ * by any. All 0 at power-on */
+static volatile struct {
+    int armed;                          /* fed at least once */
+    uint32_t word;                      /* the last reading's */
+    int have, real, used;               /* one came; the sensor's; the one in force */
+    int forced1;                        /* "tx temp": its counts + 1, 0 none */
+    int bad;                            /* the sensor open or shorted */
+    int late, fresh;                    /* 0, 1 MIN, 2 refused; new ones in a row since */
+    uint32_t age;
+} pa;
+/* the supply as fed (tx_guard_supply_feed), the same. A name ending in 1
+ * holds its value + 1, 0 none */
+static volatile struct {
+    int armed;
+    uint32_t word, age, pwr_age;
+    int vdl, level1;                    /* the last VDL + 1; the filtered one + 1 */
+    int low, none;                      /* readings running at or under the lowest threshold; TXG_SUPPLY */
+    int th[4], cal;
+    unsigned polls;
+    int told, power1;
+    int dc, was_dc, kept;               /* external DC; at the last feed; lost in this transmission */
+} ps;
 static volatile int tot_min = TX_GUARD_TOT_DEFAULT;
 /* off at power-on (Bruce 2026-12-19: PTT Lock OFF by default; Transmit OFF
  * remains the master switch, and Max TX Power still holds the drive) */
@@ -934,6 +989,14 @@ static void take_touch(void)
 void tx_guard_clock(uint32_t ms)
 {
     take_touch();
+    if (!st.keyed) {                    /* the rest between two (TX_GUARD_TOT_REST_MS) */
+        st.off_ms = add_sat(st.off_ms, ms);
+        if (!st.ptt)
+            st.rest_ms = add_sat(st.rest_ms, ms);
+        st.clocked = 1;
+        if (st.tot_latch && !st.ptt && st.rest_ms >= TX_GUARD_TOT_REST_MS)
+            st.tot_latch = 0;           /* let go, and for long enough */
+    }
     au.idle_ms = add_sat(au.idle_ms, ms);
     for (int i = 0; i < TXG_EXC_N; i++) {
         if (!au.sess[i])
@@ -1047,7 +1110,11 @@ int tx_guard_latched(void)
     if (st.fault)
         return TXG_FAULT;
     if (st.temp_stop)
-        return TXG_HOT;
+        return pa.bad ? TXG_TEMP_SENSOR : TXG_HOT;
+    if (pa.armed && pa.late == 2)
+        return TXG_TEMP_STALE;
+    if (ps.armed && ps.none)
+        return TXG_SUPPLY;
     if (st.swr_latch)
         return TXG_HIGH_SWR;
     if (st.tot_latch)
@@ -1481,6 +1548,11 @@ void tx_guard_set_tot(int min)
     tot_min = min <= 0 ? TX_GUARD_TOT_DEFAULT : min > TX_GUARD_TOT_MAX ? TX_GUARD_TOT_MAX : min;
 }
 
+int tx_guard_tot_of(int saved)
+{
+    return saved >= 1 && saved <= TX_GUARD_TOT_MAX ? saved : TX_GUARD_TOT_DEFAULT;
+}
+
 int tx_guard_elapse(uint32_t ms)
 {
     uint32_t limit = (uint32_t)tot_min * 60000u, own = tx_guard_rules[rule_of(au.keyed_src)].key_s * 1000u;
@@ -1653,10 +1725,17 @@ void tx_guard_keyed(int on)
         st.folded = 0;
         st.hi_fold = st.hi_trip = 0;
         st.fast_hi = st.fast_full = 0;
-        st.keyed_ms = 0;
+        /* the operator's own, keyed again at once: the timer goes on (a PTT
+           that flaps never starts it again); else from 0 */
+        if (TXG_SRC_AUTOMATIC(au.keyed_src) || au.keyed_src == TXG_SRC_ASKED || !st.clocked ||
+            st.off_ms >= TX_GUARD_TOT_REST_MS)
+            st.keyed_ms = 0;
+        ps.kept = 0;                    /* the source looked at again for each transmission */
         __asm__ volatile("" ::: "memory");      /* its source before the count */
         keyups_n++;
     }
+    if (!on && st.keyed)
+        st.off_ms = st.rest_ms = 0;     /* the rest starts now */
     st.keyed = on != 0;
     st.beats++;
 }
@@ -1672,8 +1751,11 @@ void tx_guard_ptt(int held)
     if (!held)
         st.ptt_stuck = 0;
     st.ptt = held != 0;
-    if (!held && !st.keyed)
-        st.tot_latch = 0;               /* as stock's: let go, and it may key again */
+    if (held)
+        st.rest_ms = 0;
+    if (!held && !st.keyed && (!st.clocked || st.rest_ms >= TX_GUARD_TOT_REST_MS))
+        st.tot_latch = 0;               /* as stock's: let go, and it may key again; here for a second,
+                                           so a PTT that flaps does not (tx_guard_clock counts it) */
 }
 
 void tx_guard_key(int held)
@@ -1717,10 +1799,12 @@ int tx_guard_temp(int counts)
 
     if (counts >= TX_GUARD_TEMP_OPEN || counts <= TX_GUARD_TEMP_SHORT) {
         if (!st.temp_stop)
-            note_set("TX inhibited:", "PA temperature sensor");
+            note_set("TX inhibited:", tx_guard_why_text(TXG_TEMP_SENSOR));
         st.temp_stop = 1;
+        pa.bad = 1;
         return -1;
     }
+    pa.bad = 0;
     switch (level) {
     case 0:
         st.temp_down = st.temp_stop = 0;
@@ -1728,6 +1812,8 @@ int tx_guard_temp(int counts)
     case 1:                             /* as it was */
         break;
     case 2:
+        if (!st.temp_down)
+            note_set("TX power held at MIN:", tx_guard_why_text(TXG_HOT));
         st.temp_down = 1;
         break;
     default:
@@ -1742,6 +1828,213 @@ int tx_guard_temp(int counts)
 int tx_guard_hot(void)
 {
     return st.temp_stop;
+}
+
+void tx_guard_temp_feed(uint32_t ms, uint32_t word)
+{
+    int c = (int)(word & 0x3FF), was = pa.late;
+
+    pa.armed = 1;
+    if (word >> 16 && word != pa.word && (pa.have || c != 0x3FF)) {     /* a new one */
+        pa.real = c;
+        pa.age = 0;
+        if (!pa.have)
+            pa.late = 0;                /* the first since the start: it is there */
+        else if (pa.late && ++pa.fresh >= TX_GUARD_TEMP_FRESH)
+            pa.late = 0;
+        pa.have = 1;
+    } else {
+        pa.age = add_sat(pa.age, ms);
+        if (!pa.have || pa.age >= TX_GUARD_TEMP_LOST_MS)
+            pa.late = 2;
+        else if (pa.age >= TX_GUARD_TEMP_OLD_MS && !pa.late)
+            pa.late = 1;
+        if (!pa.have || pa.age >= TX_GUARD_TEMP_OLD_MS)
+            pa.fresh = 0;
+    }
+    pa.word = word;
+    if (pa.late > was && pa.have && (pa.late == 2 || st.keyed))
+        note_set(pa.late == 2 ? "TX inhibited:" : "TX power held at MIN:", tx_guard_why_text(TXG_TEMP_STALE));
+    if (!pa.have)
+        return;
+    c = pa.real;                        /* the hotter of the two; a bad sensor is never hidden */
+    if (pa.forced1 && c > TX_GUARD_TEMP_SHORT && c < TX_GUARD_TEMP_OPEN && pa.forced1 - 1 > c)
+        c = pa.forced1 - 1;
+    pa.used = c;
+    tx_guard_temp(c);
+}
+
+int tx_guard_temp_force(int counts, int local)
+{
+    if (!local || counts < -1 || counts > 1023)
+        return -1;
+    pa.forced1 = counts + 1;
+    return 0;
+}
+
+void tx_guard_thermal(struct tx_guard_thermal *t)
+{
+    t->counts = pa.have ? pa.used : -1;
+    t->real = pa.have ? pa.real : -1;
+    t->forced = pa.forced1 - 1;
+    t->down = st.temp_down;
+    t->stop = st.temp_stop;
+    t->bad = pa.bad;
+    t->late = pa.armed ? pa.late : 2;
+    t->age_ms = pa.age;
+}
+
+const char *tx_guard_thermal_text(void)
+{
+    return !pa.armed || !pa.have ? "not read since the start: no transmit"
+           : st.temp_stop ? (pa.bad ? "the sensor open or shorted: no transmit" : "TOO HOT: no transmit until under 371")
+           : pa.late == 2 ? "no new reading: no transmit"
+           : pa.late ? "no new reading: the drive at MIN"
+           : st.temp_down ? "hot: the drive at MIN until under 371" : "ok";
+}
+
+/* -------------------------------------------------------- the supply */
+
+/* told that the radio is not on external DC, or not told that it is */
+static int as_battery(void)
+{
+    return ps.armed && (!ps.dc || ps.kept);
+}
+
+int tx_guard_vdl_of(int tenths)
+{
+    return tenths <= 4 ? 0 : (tenths - 4) * 1709 / 100 * 1023 / 3300;   /* stock's own steps */
+}
+
+int tx_guard_vdl_mv(int counts)
+{
+    return counts < 0 ? -1 : (int)((int64_t)counts * 3300 * 10000 / 1023 / 1709) + 400;
+}
+
+int tx_guard_supply_cal(const uint8_t *b)
+{
+    ps.cal = 0;
+    __asm__ volatile("" ::: "memory");
+    for (int i = 0; i < 4; i++)
+        ps.th[i] = b ? tx_guard_vdl_of(b[i]) : 0;
+    if (!b)
+        return 0;
+    for (int i = 0; i < 4; i++)
+        if (b[i] < 50 || b[i] > 150)
+            return 0;
+    if (!(b[3] < b[2] && b[2] <= b[1] && b[1] < b[0]))
+        return 0;
+    __asm__ volatile("" ::: "memory");
+    ps.cal = 1;
+    return 1;
+}
+
+void tx_guard_supply_feed(uint32_t ms, uint32_t word, int power, unsigned polls)
+{
+    int r = (int)(word & 0x3FF);
+
+    if (word >> 16 && word != ps.word) {        /* a new VDL */
+        ps.age = 0;
+        ps.vdl = r + 1;
+        if (r >= TX_GUARD_VDL_FULL)
+            ps.level1 = 0;              /* no sample, or past the scale: not known */
+        else if (!ps.level1 || r < ps.level1 - 1)
+            ps.level1 = r + 1;          /* falling: at once */
+        else if (r > ps.level1 - 1 + TX_GUARD_VDL_STEP)
+            ps.level1 = r + 1 - TX_GUARD_VDL_STEP;
+        if (ps.cal && ps.level1) {      /* not known: as it was */
+            ps.low = ps.level1 - 1 <= ps.th[3] ? ps.low + 1 : 0;
+            if (!ps.low) {
+                ps.none = 0;
+            } else if (!st.keyed || ps.low >= TX_GUARD_SUPPLY_LOW) {
+                if (!ps.none && st.keyed)
+                    note_set("TX off:", tx_guard_why_text(TXG_SUPPLY));
+                ps.none = 1;
+            }
+        }
+    } else {
+        ps.age = add_sat(ps.age, ms);
+        if (ps.age >= TX_GUARD_VDL_OLD_MS)
+            ps.level1 = 0;              /* not known any more */
+    }
+    ps.word = word;
+    if (polls != ps.polls) {
+        ps.polls = polls;
+        ps.told = 1;
+        ps.pwr_age = 0;
+    } else {
+        ps.pwr_age = add_sat(ps.pwr_age, ms);
+    }
+    if (power >= 0)
+        ps.power1 = power + 1;
+    if (!ps.told || ps.pwr_age >= TX_GUARD_PWR_OLD_MS)
+        ps.power1 = 0;                  /* the charger has not answered: not known */
+    ps.dc = ps.power1 - 1 == TXG_PWR_DC && ps.cal && ps.level1 && ps.level1 - 1 > ps.th[1];
+    if (st.keyed && !ps.dc && !ps.kept) {
+        ps.kept = 1;                    /* the battery's until this one ends */
+        if (max_pct > TX_GUARD_BATT_MAX_PCT && ps.was_dc)
+            note_set("TX power lowered:", "no external DC: 5 W at most");
+    }
+    ps.was_dc = ps.dc;
+    ps.armed = 1;
+}
+
+uint8_t tx_guard_supply_drive(const uint8_t *t, uint8_t d)
+{
+    int v = ps.level1 - 1, p25, p50, p100, lo, c;
+    const volatile int *th = ps.th;
+
+    if (!ps.armed || !t)
+        return d;
+    p25 = t[4], p50 = t[5], p100 = t[6];
+    if (!ps.cal || v < 0)
+        c = p50;                        /* not known: 5 W at most */
+    else if (v <= th[3])
+        c = 0;
+    else if (v < th[2])
+        c = p25 + (p50 - p25) * (v - th[3]) / (th[2] - th[3]);
+    else if (v <= th[1])
+        c = p50;
+    else if (v >= th[0] || !p100)
+        c = d;
+    else {
+        lo = (p50 + p100) / 2 * d / p100;
+        c = lo + (d - lo) * (v - th[1]) / (th[0] - th[1]);
+        if (c < p50)
+            c = p50;
+    }
+    return (uint8_t)(c < d ? c : d);
+}
+
+void tx_guard_supply(struct tx_guard_supply *s)
+{
+    s->power = ps.power1 - 1;
+    s->dc = ps.armed && !as_battery();
+    s->kept = st.keyed && ps.kept && ps.dc;
+    s->vdl = ps.vdl - 1;
+    s->vdl_mv = tx_guard_vdl_mv(s->vdl);
+    s->level = ps.level1 - 1;
+    s->cal = ps.cal;
+    for (int i = 0; i < 4; i++)
+        s->th[i] = ps.th[i];
+    s->none = ps.armed && ps.none;
+}
+
+const char *tx_guard_ceiling_text(void)
+{
+    int c = tx_guard_ceiling(), v = ps.level1 - 1;
+
+    if (bench4m && c == TX_GUARD_4M_BENCH_PCT)
+        return "the 4 m bench check";
+    if (as_battery() && c < max_pct && c <= batt_pct && c < TX_GUARD_POWER_MAX_PCT)
+        return ps.dc ? "external DC was lost in this transmission"
+               : ps.power1 - 1 == TXG_PWR_BATTERY ? "on the battery"
+               : ps.power1 - 1 == TXG_PWR_USB ? "USB power counts as the battery"
+               : ps.power1 - 1 != TXG_PWR_DC ? "power source not known: as on the battery"
+               : !ps.cal ? "the radio's supply thresholds were not read: as on the battery"
+               : v < 0 ? "the supply's voltage is not known: as on the battery"
+                       : "the DC supply's voltage is low: as on the battery";
+    return c < max_pct ? "the build's cap" : "Max TX Power";
 }
 
 /* ------------------------------------------------------------------ SWR */
@@ -1850,6 +2143,13 @@ uint8_t tx_guard_drive_of(const uint8_t *t, int pct)
     return (uint8_t)(t[i] + (t[i + 1] - t[i]) * (pct - at[i]) / (at[i + 1] - at[i]));
 }
 
+/* the drive at MIN whatever is asked: folded back (SWR), hot, or how hot
+ * not known any more */
+static int held_at_min(void)
+{
+    return st.folded || st.temp_down || (pa.armed && pa.late);
+}
+
 uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand)
 {
     uint8_t cap, d;
@@ -1857,13 +2157,13 @@ uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand)
     if (!t)
         return 0;
     cap = tx_guard_drive_of(t, tx_guard_ceiling_now());   /* Max TX Power, under the build cap; the hotspot's own */
-    if (st.folded || st.temp_down)
+    if (held_at_min())
         d = t[0];                       /* MIN */
     else if (by_hand >= 0)
         d = (uint8_t)(by_hand > 0xFF ? 0xFF : by_hand);
     else
         d = tx_guard_drive_of(t, tx_guard_power(pct));
-    return d > cap ? cap : d;
+    return tx_guard_supply_drive(t, d > cap ? cap : d);    /* and what the supply's voltage allows */
 }
 
 /* ---------------------------------------------------------- the sweep */
@@ -1919,9 +2219,9 @@ uint8_t tx_guard_sweep_drive(const uint8_t *t)
 {
     if (!t)
         return 0;
-    if (!tx_guard_sweep_keyed() || st.folded || st.temp_down)
-        return t[0];                    /* not the sweep's: MIN; folded back: MIN */
-    return tx_guard_drive_of(t, tx_guard_sweep_ceiling());
+    if (!tx_guard_sweep_keyed() || held_at_min())
+        return tx_guard_supply_drive(t, t[0]);  /* not the sweep's: MIN; folded back: MIN */
+    return tx_guard_supply_drive(t, tx_guard_drive_of(t, tx_guard_sweep_ceiling()));
 }
 
 int tx_guard_sweep_clear_swr(void)
@@ -2009,6 +2309,7 @@ int tx_guard_console_ok(const char *word, int local)
 {
     static const char *const usb_only[] = {
         "on", "unlock", "sub", "subcmd", "flash", "drive", "bias", "level", "power", "ref", "bench4m",
+        "temp",
     };
 
     if (local || !word)
@@ -2042,6 +2343,11 @@ void tx_guard_init(void)
     st.tot_latch = 0;
     st.ptt_told = st.key_told = st.ptt_stuck = st.key_stuck = st.key_open = 0;
     st.temp_down = st.temp_stop = 0;
+    st.off_ms = st.rest_ms = TX_GUARD_TOT_REST_MS;     /* nothing before it */
+    st.clocked = 0;
+    memset((void *)&pa, 0, sizeof pa);  /* no reading, nothing forced */
+    memset((void *)&ps, 0, sizeof ps);
+    batt_pct = TX_GUARD_BATT_MAX_PCT;
     st.swr_src = TXG_SRC_MIC;
     sw.open = sw.id_done = 0;
     sw.air_ms = 0;

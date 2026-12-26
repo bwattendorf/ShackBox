@@ -63,8 +63,9 @@ static int cp_words(const struct settings *s)
     int v = s->cp_ch != 0 || s->cp_crc != 0;
 
     v |= s->hsx_tx_pct;
-    for (unsigned i = 0; i < sizeof s->pad921; i++)
-        v |= s->pad921[i];
+    v |= s->tx_max_batt_pct;            /* 921: a real setting since 2026-12-26, 0 still "not set" */
+    for (unsigned i = 0; i < sizeof s->pad922; i++)
+        v |= s->pad922[i];
     v |= s->rtc_off != 0 || s->rtc_off_at != 0;
     for (unsigned i = 0; i < sizeof s->pad930; i++)
         v |= s->pad930[i];
@@ -533,8 +534,10 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, hsx_pass_srv), 912);
     CHECK_EQ((int)offsetof(struct settings, hsx_card_srv), 916);
     CHECK_EQ((int)offsetof(struct settings, hsx_host_net), 920);
-    CHECK_EQ((int)offsetof(struct settings, pad921), 921);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad921, 3);
+    CHECK_EQ((int)offsetof(struct settings, tx_max_batt_pct), 921);     /* Max TX Power (Batt) */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->tx_max_batt_pct, 1);
+    CHECK_EQ((int)offsetof(struct settings, pad922), 922);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad922, 2);
     CHECK_EQ((int)offsetof(struct settings, cp_crc), 924);    /* the code plug channel the radio is on (cp_tune.h) */
     CHECK_EQ((int)offsetof(struct settings, cp_ch), 928);
     CHECK_EQ((int)offsetof(struct settings, pad930), 930);
@@ -1395,6 +1398,8 @@ static void test_transmit_files(void)
     make_card();
 }
 
+static void test_batt_power(void);
+
 /* SET > Function > Transmit and Max TX Power (bytes 344, 345): every
  * file saved before them, of every size a layout has had (316, 320 and
  * 344 the layouts before rx_soft, fil_preset and Transmit), even with 0xFF
@@ -1467,6 +1472,8 @@ static void test_transmit_off(void)
     CHECK_EQ(tx_guard_max_power(), TX_GUARD_MAX_POWER_DEFAULT);
     test_transmit_left();
     test_transmit_files();
+    test_batt_power();
+    put_version = 1;
     /* v0.6.0-beta.0's file (864 bytes): its 0 meant 1 %, and stays 1 %, as
      * a start's file and as a copy; what its owner chose is kept; a later
      * file's 0 (972 bytes, beta.2 and 3) is the default */
@@ -1499,6 +1506,69 @@ static void test_transmit_off(void)
     /* the default itself: 100 % (Bruce, 2026-12-24: full power for the
      * v0.6.0 release; 1 % before) */
     CHECK_EQ(TX_GUARD_MAX_POWER_DEFAULT, 100);
+}
+
+/* Max TX Power (Batt), byte 921: free and 0 in every file before it; those
+ * shorter, of any size and fill, and a reset read the default, 5 W; a
+ * damaged byte too; what was saved comes back from either file, and the DC
+ * one's byte is not touched */
+static void test_batt_power(void)
+{
+    static const int sizes[] = { 0, 344, 864, 896, 912, 920, 921 };
+    static uint8_t f[sizeof(struct settings)];
+    struct settings s;
+
+    put_version = 3;                    /* the layout that has the byte */
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++)
+        for (int fill = 0; fill < 2; fill++) {
+            memset(f, fill ? 0xFF : 0, sizeof f);
+            make_card();
+            put_file("SETTINGS.BIN", 7, f, sizes[i], 3);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.tx_max_batt_pct, 0);
+            tx_guard_set_max_power_batt(3);
+            tx_enable_load(&s);
+            CHECK_EQ(tx_guard_max_power_batt(), 50);
+        }
+    for (int b = 0; b < 256; b++) {     /* every byte, in the start's file and in the copy */
+        int want = b >= 1 && b <= 50 ? b : 50;
+
+        memset(f, 0, sizeof f);
+        f[921] = (uint8_t)b;
+        f[345] = 25;
+        make_card();
+        put_file(b & 1 ? "SETTINGS.BIN" : "SETTINGS.BAK", 9, f, sizeof f, 3);
+        restart();
+        settings_load();
+        settings_get(&s);
+        tx_enable_load(&s);
+        CHECK_EQ(tx_guard_max_power_batt(), want);
+        CHECK_EQ(tx_guard_max_power(), 25);
+        CHECK_EQ(tx_guard_tot_of(b), b >= 1 && b <= 30 ? b : 3);
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    tx_enable_load(&s);
+    CHECK_EQ(tx_guard_max_power_batt(), 50);
+    tx_enable_next_batt(&s);            /* chosen, saved, read back */
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    tx_enable_next_batt(&s);
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.tx_max_batt_pct, 2);
+    CHECK_EQ(s.tx_max_pct, 0);
+    tx_enable_load(&s);
+    CHECK_EQ(tx_guard_max_power_batt(), 2);
+    CHECK_EQ(tx_guard_max_power(), 100);
+    make_card();
 }
 
 /* the chip's watchdog (byte 349): every file saved before it, of every

@@ -10,6 +10,7 @@
 void tx_enable_load(const struct settings *s)
 {
     tx_guard_set_max_power(tx_guard_max_power_of(s->tx_max_pct));
+    tx_guard_set_max_power_batt(tx_guard_max_power_batt_of(s->tx_max_batt_pct));
     tx_guard_set_hotspot_power(tx_guard_hotspot_power_of(s->hsx_tx_pct));
     tx_guard_set_auto_min(tx_enable_auto_of(s->tx_auto_min));
     tx_guard_set_enabled(0);
@@ -58,6 +59,31 @@ void tx_enable_next_max(struct settings *s)
         k++;
     tx_guard_set_max_power(k < (int)sizeof steps ? steps[k] : steps[0]);
     s->tx_max_pct = (uint8_t)tx_guard_max_power();
+}
+
+void tx_enable_next_batt(struct settings *s)
+{
+    static const uint8_t steps[] = { 1, 2, 5, 10, 25, TX_GUARD_BATT_MAX_PCT };
+    int k = 0;
+
+    while (k < (int)sizeof steps && steps[k] <= tx_guard_max_power_batt())
+        k++;
+    tx_guard_set_max_power_batt(k < (int)sizeof steps ? steps[k] : steps[0]);
+    s->tx_max_batt_pct = (uint8_t)tx_guard_max_power_batt();
+}
+
+void tx_enable_batt_text(char *t, int size)
+{
+    int b = tx_guard_max_power_batt(), c = tx_guard_ceiling();
+
+    if (tx_guard_max_power() < b)       /* the DC row's holds here too: never above it */
+        b = tx_guard_max_power();
+    if (c < b)
+        format(t, size, "%d%% (%d%% max)", tx_guard_max_power_batt(), c);
+    else if (b < tx_guard_max_power_batt())
+        format(t, size, "%d%% (%d%% max)", tx_guard_max_power_batt(), b);
+    else
+        format(t, size, "%d%%", b);
 }
 
 void tx_enable_text(char *t, int size)
