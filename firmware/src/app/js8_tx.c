@@ -1,6 +1,7 @@
 /* JS8 transmit: see js8_tx.h */
 #include "gen_tx.h"
 #include "gps.h"
+#include "js8_dict.h"
 #include "js8_rx.h"
 #include "js8_tx.h"
 #include "lib.h"
@@ -25,6 +26,7 @@ static struct {
     int16_t why;                        /* the last start's refusal */
     uint32_t hz;                        /* the dial */
     uint8_t radio_mode;
+    uint8_t dict;                       /* text through the JSC dictionary: as at the OK */
     int32_t last_slot;                  /* the slot (UTC ms / slot) of the last frame, -1 */
     char call[16], grid[8];
     char text[JS8_TX_TEXT];
@@ -64,7 +66,8 @@ static void start(void)
     static char frames[JS8_TX_FRAMES * 13];
     static uint8_t types[JS8_TX_FRAMES];
     const struct js8_sub *s = &js8_subs[t.sub];
-    int n = sbx_js8_frames(t.call, t.grid, "", t.text, s->lib, 0, 0, 0, frames, types, JS8_TX_FRAMES);
+    int n = sbx_js8_frames(t.call, t.grid, "", t.text, s->lib, 0, t.dict ? js8_dict_read : 0, 0,
+                           frames, types, JS8_TX_FRAMES);
 
     t.sample = t.total = 0;
     t.bad = n <= 0 || t.frame >= n ||
@@ -164,6 +167,7 @@ int js8_tx_send(const char *text, int sub_i, int base_hz, uint32_t hz, int radio
     t.base = (int16_t)base_hz;
     t.hz = hz;
     t.radio_mode = (uint8_t)radio_mode;
+    t.dict = (uint8_t)js8_dict_ready();
     t.frame = 0;
     t.n = 0;
     t.bad = 0;
@@ -250,4 +254,9 @@ int js8_tx_last_why(void)
 int js8_tx_locked(void)
 {
     return gen_tx_locked(GEN_TX_JS8);
+}
+
+int js8_tx_near(void)
+{
+    return t.busy || gen_tx_now() || radio_tx.on;
 }

@@ -11,9 +11,13 @@
  * slot, each 79 tones of 8-FSK at 12000/samples-a-symbol Hz spacing, tone
  * 0 at the page's offset, as the FREQ carrier's frequency (continuous
  * phase, constant envelope). USB only, HF only, the signal inside
- * JS8_TX_LOW_HZ..JS8_TX_HIGH_HZ. No dictionary on the radio: text goes as
- * Huffman (Normal only, as JS8Core without the dictionary); Fast, Turbo
- * and Slow send heartbeats, CQs and directed commands only.
+ * JS8_TX_LOW_HZ..JS8_TX_HIGH_HZ. With the JSC dictionary (js8_dict.h) every
+ * speed sends text; without it text goes as Huffman (Normal only, as JS8Core
+ * without the dictionary) and Fast, Turbo and Slow send heartbeats, CQs and
+ * directed commands only. Which of the two is settled at the line's OK, for
+ * the whole message: a dictionary loaded after it is for the next one, so
+ * that all of a message's frames are of one packing. It is in RAM: nothing
+ * here reads the card; a read that failed all the same refuses the message.
  *
  * How it sends: the line's OK (the operator's touch) arms JS8
  * (gen_tx_arm) after every check; then at each of the next slot starts
@@ -66,5 +70,7 @@ int js8_tx_frames(void);                /* the message's frames, 0 not known yet
 int js8_tx_refused(void);               /* the library refused the message (it cannot be sent) */
 int js8_tx_last_why(void);              /* the last frame's start refusal, TXG_OK none */
 int js8_tx_locked(void);                /* the bench switch: locked */
+int js8_tx_near(void);                  /* a message waiting for its slot, or anything on the air: the
+                                           dictionary's file is not read then (any task) */
 
 #endif

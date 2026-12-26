@@ -321,9 +321,10 @@ MAP_SRC := apps/map/map_app.c apps/map/map_ui.c apps/map/map_render.c apps/map/m
            $(KIT_SRC)
 # JS8 (apps/js8/js8_app.c): our JS8 receiver and sender (shackbox-modes'
 # sbx_js8_*, from JS8Core, MIT), the receiver's memory the app's free RAM
-# (0.2 to 1.6 MB by speed); its screen app/js8_ui.c; transmit on gen_tx,
+# (0.2 to 1.6 MB by speed) and the JSC dictionary beside it (app/js8_dict.c,
+# 3.7 MB, when the card has it); its screen app/js8_ui.c; transmit on gen_tx,
 # TXG_SRC_JS8, locked by GEN_TX_BENCH_JS8 0
-JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c app/js8_rx.c app/js8_tx.c app/js8_ui.c app/ft8_slot.c \
+JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c app/js8_dict.c app/js8_rx.c app/js8_tx.c app/js8_ui.c app/ft8_slot.c \
             $(KIT_STATION_OWN) $(KIT_SRC)
 # The receive-only card apps (apps/rxkit/rx_feed.h, docs/APPS.md): the
 # decoders APP.BIN has no RAM for, each on the kit's 16 kHz receive audio,
@@ -419,7 +420,9 @@ $(eval $(call image,apps/JS8.BIN,$(sort $(call objs,$(JS8_SRC))),apps/kit/app.ld
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JS8.elf && \
      $(call app_stacks,JS8,gui_build gui_tick on_input) && \
      python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/JS8.elf js8_task apps/js8/js8_app.c:STACK \
-       4096 --via push12k --stop $(JS8_STOP),\
+       4096 --via push12k$(comma)js8_dict_read --stop $(JS8_STOP) && \
+     python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/JS8.elf kit_tx_task apps/kit/kit_tx.h:KIT_TX_STACK \
+       2048 --via sbx_js8_frames$(comma)sbx_js8_tones --stop $(JS8_STOP),\
     --app JS8 --app-version 0.1 --app-tx))
 # FREEDV.BIN: its heap is its own (.bss): nothing more needed from the spans; its
 # modem task's stack against the deepest codec2 goes (the receiver's and
@@ -1415,6 +1418,12 @@ export TEST_SRC_olivia_tx := drivers/tx_guard.c \
 # receiver (reading each frame back) when its PC build is there, else a
 # stand-in
 export TEST_SRC_js8_tx := drivers/tx_guard.c \
+    $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl -lm,-DJS8_FAKE_LIB)
+# test_js8_dict: the JSC dictionary's file into RAM (app/js8_dict.c), and
+# JSC text heard with and without it through app/js8_rx.c and the library's
+# receiver when its PC build is there
+TESTS += js8_dict
+export TEST_SRC_js8_dict := $(LANG_SRC) \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl -lm,-DJS8_FAKE_LIB)
 export TEST_SRC_rtty_tx := drivers/tx_guard.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DRTTY_FAKE_LIB)

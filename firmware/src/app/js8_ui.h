@@ -11,8 +11,9 @@
  * GPS's UTC time.
  *
  * Our JS8 (ported from JS8Core, MIT) decodes our own and JS8Core's frames
- * on a PC; NOT tried on the air or against other JS8 programs. No JSC
- * dictionary on the radio: JSC text frames show as not readable. */
+ * on a PC; NOT tried on the air or against other JS8 programs. The status
+ * line says whether the JSC dictionary is loaded (js8_dict.h); without it
+ * JSC text frames show as not readable. */
 #ifndef JS8_UI_H
 #define JS8_UI_H
 

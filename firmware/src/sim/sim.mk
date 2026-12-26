@@ -31,7 +31,7 @@ SIM_NOT += app/update.c app/upd_sweep.c app/update_cmd.c app/upd_run.c app/upd_n
 SIM_NOT += modes/fdv.c modes/fdv_port.c modes/fdv_neon.c
 # JS8's receiver, sender and page: APPS\JS8.BIN's (src/Makefile JS8_SRC), not
 # APP.BIN's; APP.BIN has only its tile (app/app_tiles.c), which starts the app
-SIM_NOT += app/js8_rx.c app/js8_tx.c app/js8_ui.c
+SIM_NOT += app/js8_dict.c app/js8_rx.c app/js8_tx.c app/js8_ui.c
 # the pages that transmit and are apps now (apps/pages.mk TX_PAGE_APPS)
 SIM_NOT += app/hell_rx.c app/hell_tx.c app/hell_ui.c app/feld_tx.c app/ardop.c app/ardop_tx.c app/ardop_id.c app/ardop_ui.c app/rtty_ui.c app/rtty_tx.c app/psk_ui.c app/psk_tx.c app/olivia_ui.c app/olivia_rx.c app/olivia_tx.c app/sstv_pd.c app/sstv_rx.c app/sstv_tx.c app/sstv_ui.c
 # the logbook writer and its SNTP time source use crates/logbook / crates/sntp

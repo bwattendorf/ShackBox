@@ -3053,6 +3053,15 @@ NAV_DIGI_MAP_WHAT=offline street map, your place, stations (card app)
 NAV_DIGI_PROP=PROP
 NAV_DIGI_PROP_WHAT=bands likely open, hour by hour (card app)
 
+# src/app/js8_dict.c (JS8.BIN): the JSC dictionary's state, on the JS8 screen's status line
+JS8_DICT_LOADED=dictionary loaded
+JS8_DICT_LOADING=dictionary loading %d%%
+JS8_DICT_WAIT=dictionary not read yet
+JS8_DICT_NONE=no dictionary file
+JS8_DICT_BAD=dictionary file damaged
+JS8_DICT_CARD=dictionary: card error
+JS8_DICT_ROOM=dictionary: no memory
+
 # src/apps/prop (PROP.BIN): the HF propagation estimate page
 PROP_FROM=FROM
 PROP_TO=TO
