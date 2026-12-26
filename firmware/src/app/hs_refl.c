@@ -96,7 +96,10 @@ int hs_rg_voice(struct hs_rgate *g, const struct sbx_hsn_event *ev)
 
 void hs_rg_gap(struct hs_rgate *g, const struct sbx_hsn_event *ev, uint32_t gap_ms)
 {
-    if (gap_ms < HS_RG_GAP_MS || ev->slot < 0 || ev->slot == g->next)
+    /* the place expected next proves nothing: a call that ended with its
+     * superframe leaves 0 there, where the next talker's begins. A start
+     * record is a new call, whenever it comes */
+    if (ev->end || (ev->slot >= 0 && gap_ms < HS_RG_GAP_MS))
         return;
     doubt(g);
     g->run = 0;

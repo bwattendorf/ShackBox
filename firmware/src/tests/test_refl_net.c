@@ -241,6 +241,50 @@ static void t_unsaid(void)
         CHECK_EQ(spk_n, 23);
         CHECK_EQ(h_frames, 23);
     }
+    /* the same where the first call ended with its superframe, so that the
+       second one's first place is just the one expected next: with its start
+       record and without, by another talker or the same, whatever its
+       service options say */
+    for (int len = 18; len <= 54; len += 18)
+        for (int pause = 200; pause <= 900; pause += 100)
+            for (int k = 0; k < 8; k++) {
+                zero();
+                p25_said(0, len, 4242, 10200, 0, 0x80, 0);
+                run(pause);
+                if (k & 1)
+                    p25_edge(-1);
+                p25_said(0, 40, k & 2 ? 4343 : 4242, 10200, k & 4, 0xAA, 0);
+                p25_edge(18);
+                run(2500);
+                /* the first one's frames and no other's; its last few, not
+                   played yet when the second is known, go with it */
+                CHECK(spk_n <= len && spk_n >= (pause >= 300 ? len : len - 4));
+                for (int i = 0; i < spk_n; i++)
+                    CHECK(is_frame(i, i));
+                CHECK_EQ(h_frames, spk_n);
+            }
+    /* its start record alone, with no pause: said again too */
+    zero();
+    p25_said(0, 36, 4242, 10200, 0, 0x80, 0);
+    p25_edge(-1);
+    p25_said(0, 40, 4242, 10200, 0, 0xAA, 0);
+    p25_edge(18);
+    run(2500);
+    CHECK_EQ(spk_n, h_frames);
+    CHECK(spk_n <= 36 && spk_n >= 18);
+    for (int i = 0; i < spk_n; i++)
+        CHECK(is_frame(i, i));
+    /* a clear one there is heard, but for what came before its talker's name
+       (0.08 s): that belonged to nobody */
+    zero();
+    p25_said(0, 36, 4242, 10200, 0, 0x80, 0);
+    run(500);
+    p25_edge(-1);
+    p25_said(0, 36, 4343, 10200, 0, 0x80, 0);
+    p25_edge(18);
+    run(2500);
+    CHECK_EQ(spk_n, 72 - 4);
+    CHECK(is_frame(36, 4) && is_frame(spk_n - 1, 35));
     /* the same one after a hole: goes on once it has said so again */
     zero();
     p25_said(0, 23, 4242, 10200, 0, 0x80, 0);

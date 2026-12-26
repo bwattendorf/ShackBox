@@ -2368,8 +2368,9 @@ def main():
         if "tests" not in q.parts and "sim" not in q.parts and r2 not in ("app/hotspot.c", "drivers/radio.c", "drivers/radio.h"):
             ok(not re.search(r"\bradio_tx_ask_at\b", s2), "%s names radio_tx_ask_at (the hotspot's)" % r2)
     aat = body(radio, "radio_tx_ask_at")
-    ok(re.search(r"int put = tx_ask_may_put\(radio_want_tx, want_src, src\);\s*if \(put\) \{\s*want_src = src;\s*want_at_hz = hz;"
-                 r"\s*want_at_mode = mode;\s*radio_want_tx = seconds;\s*\}", aat) is not None
+    ok(re.search(r"int put = tx_ask_may_put\(radio_want_tx, want_src, src\);\s*if \(put\) \{\s*"
+                 r"radio_want_tx = tx_ask_put\(seconds, tx_guard_keyed_src\(\) == src\);\s*"
+                 r"want_src = radio_want_tx < 0 \? TXG_SRC_AUTO : src;\s*want_at_hz = hz;\s*want_at_mode = mode;\s*\}", aat) is not None
        and aat.find("irqs_off()") < aat.find("tx_ask_may_put") < aat.find("irqs_back("),
        "radio_tx_ask_at(): only records the request and its place, in one step, not over another's")
     ta = body(radio, "take_ask")
@@ -2379,6 +2380,10 @@ def main():
        and ta.count("tx_ask_hotspot(") == 1,
        "take_ask(): the hotspot's request held to its place at the moment of keying; everyone else's as it is")
     tah = strip_comments((root / "drivers/tx_ask.h").read_text())
+    ok("return seconds > 0 ? seconds : ours ? 0 : -1;" in body(tah, "tx_ask_put"),
+       "tx_ask_put(): a start as it is, a stop only of its own transmission")
+    ok("encrypted = e->algid != P25_ALGID_CLEAR;" in body(strip_comments((root / "modes/p25.c").read_text()), "es"),
+       "modes/p25.c: only the algorithm 0x80 is a clear call")
     th = body(tah, "tx_ask_hotspot")
     ok("return !on && at_hz && at_hz == hz && at_mode == mode ? want : -1;" in th
        and "return on && ours && !ending ? 0 : -1;" in th and th.count("return") == 3,

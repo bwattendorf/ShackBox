@@ -228,6 +228,12 @@ static void t_place(void)
     CHECK_EQ(tx_ask_hotspot(0, 0, 0, 438500000u, 7, 0, 0, 0), -1);
     CHECK_EQ(tx_ask_hotspot(0, 0, 0, 438500000u, 7, 1, 1, 1), -1);
     CHECK_EQ(tx_ask_hotspot(-1, 0, 0, 438500000u, 7, 1, 1, 0), -1);
+    /* what is put there: its stop only while it is the one keyed. Else a
+       stop waiting there would hide another's stop written after it (a bare
+       0, which has no name): only its own waiting ask is taken back */
+    CHECK_EQ(tx_ask_put(60, 0), 60);
+    CHECK_EQ(tx_ask_put(0, 1), 0);
+    CHECK_EQ(tx_ask_put(0, 0), -1);
     /* over nobody's waiting request: a start or a stop of another */
     CHECK_EQ(tx_ask_may_put(-1, TXG_SRC_AUTO, TXG_SRC_HOTSPOT), 1);
     CHECK_EQ(tx_ask_may_put(60, TXG_SRC_HOTSPOT, TXG_SRC_HOTSPOT), 1);

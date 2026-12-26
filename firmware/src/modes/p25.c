@@ -82,11 +82,12 @@ static void voice(const uint8_t imbe[18])
     p25_stats.voice++;
 }
 
-/* an encryption sync: the call encrypted (its algorithm not "clear") */
+/* an encryption sync: the call encrypted unless its algorithm is "clear"
+ * (0x80); 0 is not */
 static void es(const p25_es *e)
 {
     if (e->ok)
-        encrypted = e->algid != P25_ALGID_CLEAR && e->algid != 0;
+        encrypted = e->algid != P25_ALGID_CLEAR;
 }
 
 /* the call's IDs: the HDU's talk group (no source yet), then each LDU1's

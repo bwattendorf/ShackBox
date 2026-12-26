@@ -3121,10 +3121,10 @@ int radio_tx_ask_at(int seconds, int src, uint32_t hz, int mode)
     int put = tx_ask_may_put(radio_want_tx, want_src, src);
 
     if (put) {
-        want_src = src;
+        radio_want_tx = tx_ask_put(seconds, tx_guard_keyed_src() == src);
+        want_src = radio_want_tx < 0 ? TXG_SRC_AUTO : src;
         want_at_hz = hz;
         want_at_mode = mode;
-        radio_want_tx = seconds;
     }
     irqs_back(c);
     return put;

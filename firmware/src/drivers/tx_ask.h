@@ -29,6 +29,16 @@ static inline int tx_ask_hotspot(int want, uint32_t at_hz, int at_mode, uint32_t
     return -1;
 }
 
+/* what the hotspot's request for @seconds (0 stop) puts there: -1, nothing
+ * (its own ask still waiting is taken back), for a stop while it is not the
+ * one keyed (@ours 0). It would be dropped anyway, but until then it would
+ * hide another's stop written over it: a bare 0, which has no name. One
+ * keyed that very moment is stopped by its next poll (hs_air.c) */
+static inline int tx_ask_put(int seconds, int ours)
+{
+    return seconds > 0 ? seconds : ours ? 0 : -1;
+}
+
 /* 1 if @src may put its request where @pending (-1 none) of @pending_src
  * waits: the hotspot never over another's, start or stop */
 static inline int tx_ask_may_put(int pending, int pending_src, int src)
