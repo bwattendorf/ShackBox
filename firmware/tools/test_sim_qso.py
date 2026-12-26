@@ -43,5 +43,14 @@ else:
         check('qso: open="1"' in out, "FUNCTION > LOG did not open the card:\n" + out[-800:])
         check('mode="FM"' in out, "FUNCTION > LOG: the card is not the radio's mode")
         check((pathlib.Path(d) / "qso_funckey.png").exists(), "no FUNCTION > LOG picture")
+        # the RX HISTORY LOG key: a received call into the card
+        r = subprocess.run([str(SIM), "-v", "-o", d, str(REPO / "sim/scripts/qso_history.txt")], cwd=REPO,
+                           capture_output=True, text=True, timeout=120)
+        out = r.stdout + r.stderr
+        check(r.returncode == 0, "RX HISTORY LOG: the simulator ended with %d" % r.returncode)
+        check('qso: open="1"' in out, "RX HISTORY LOG did not open the card:\n" + out[-800:])
+        check('qso: call="K1ABC"' in out, "RX HISTORY LOG: the call is not on the card")
+        check('submode="DSTAR"' in out, "RX HISTORY LOG: the DV kind is not the submode")
+        check((pathlib.Path(d) / "qso_history.png").exists(), "no RX HISTORY LOG picture")
 print("test_sim_qso: %d checks, %d failed" % (checks, failed))
 sys.exit(1 if failed else 0)
