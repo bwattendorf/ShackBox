@@ -46,6 +46,11 @@ int stn_pick_open(stn_pick_fn pick, intptr_t user);
  * beside one, opens that station's page; a tap elsewhere does nothing */
 void stn_touch_text(lv_obj_t *label);
 
+/* the last call a finger opened from decoded text (stn_touch_text), into
+ * @out (at most @cap, always ended); empty if none was touched. A LOG key
+ * uses it so a logged contact is the station the operator just tapped. */
+void stn_last_text_call(char *out, int cap);
+
 /* the call alone, or a DMR ID in digits: a page with nothing more to say */
 void stn_open_call(const char *call);
 

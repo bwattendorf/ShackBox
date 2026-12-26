@@ -19,5 +19,11 @@ wait 700
 shot sstv_3_send.png
 sstv
 
+# LOG on the title bar: SSTV has no decoded call, so it opens the call entry
+ui touch 449 34
+wait 600
+shot sstv_log.png
+ui touch 420 239
+wait 400
 ui key EXIT
 wait 1000

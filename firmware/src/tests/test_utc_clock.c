@@ -30,11 +30,19 @@ static int chip_flags, chip_gone, gps_run, gps_late;
 
 static uint32_t truth(void) { return t0 + host_rtos_ticks / 1000; }
 
+static int whole, apart, pointed;       /* 0x52: read in one, read apart, its register address sent */
+
 int i2c_read(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw, uint8_t *buf, int n)
 {
     struct timeset_tm c;
     struct rtc_time t = { 0 };
 
+    if (dev == 0x52) {                  /* the scan's: answers its address, does not read */
+        CHECK(nw == 1 || nw == -1);
+        *(nw < 0 ? &apart : &whole) += 1;
+        bus->refused = I2C_NO_READ;
+        return -1;
+    }
     if (dev != 0x32) {                  /* the scan's: another chip that answered */
         memset(buf, 0x11, (size_t)n);
         return 0;
@@ -56,6 +64,13 @@ int tx_guard_keyed_now(void) { return keyed_now; }
 /* asked: addresses the bus scan asked, no data */
 int i2c_write(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw)
 {
+    if (dev == 0x52 && nw) {
+        CHECK_EQ(nw, 1);                /* the register's address, 0; never data */
+        CHECK_EQ(wr[0], 0);
+        pointed++;
+        bus->refused = I2C_OK;
+        return 0;
+    }
     if (nw) {
         writes++;
         return 0;
@@ -64,7 +79,7 @@ int i2c_write(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw)
     CHECK(!keyed_now);
     CHECK(chip_gone);                   /* only when the clock chip is not there */
     CHECK(dev >= 0x08 && dev < 0x78 && dev != 0x35 && dev != 0x6B);    /* never the charger's two */
-    return dev == 0x51 ? 0 : -1;
+    return dev == 0x51 || dev == 0x52 ? 0 : -1;
 }
 void settings_read(size_t off, void *dst, size_t n) { memcpy(dst, (const char *)&kept_set + off, n); }
 void settings_update(int (*fn)(struct settings *s, void *arg), void *arg) { saves += fn(&kept_set, arg) != 0; }
@@ -306,6 +321,9 @@ static void test_bad_chip(void)
     keyed_now = 0;
     seconds(600);
     CHECK_EQ(asked, 0x78 - 0x08 - 2);   /* over: scanned */
+    CHECK_EQ(whole, 1);                 /* the one that did not read: asked again, two other ways */
+    CHECK_EQ(pointed, 1);
+    CHECK_EQ(apart, 2);
     CHECK(reads >= 14 && reads <= 16);
     chip_gone = 0;                      /* and it comes back */
     seconds(61);
