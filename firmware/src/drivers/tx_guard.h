@@ -785,6 +785,8 @@ int tx_guard_rx_page(void);
  *   tx_guard_cp_on      on a channel now (the screen): *@c it
  *   tx_guard_cp_vfo     on the operator's own VFO, nothing under way: what
  *                       is set is his to save
+ *   tx_guard_cp_settled on either, and the settings in are that one's (not
+ *                       while one is set or left, or its leaving refused)
  *   tx_guard_cp_waiting a pick under way, or a channel to come back to
  *   tx_guard_cp_why     a key-up from where the radio is, transmitting on
  *                       @tx_hz: TXG_OK or why not (radio.c tx_poll cuts on
@@ -826,6 +828,7 @@ void tx_guard_cp_tuned(unsigned done, int mode);
 int tx_guard_cp_at(uint32_t hz, struct tx_guard_cp_ch *c);
 int tx_guard_cp_on(struct tx_guard_cp_ch *c);
 int tx_guard_cp_vfo(void);
+int tx_guard_cp_settled(void);
 int tx_guard_cp_waiting(void);
 int tx_guard_cp_why(uint32_t tx_hz, int mode, int digital);
 enum { TXG_AIR_UNKNOWN, TXG_AIR_FREE, TXG_AIR_BUSY };

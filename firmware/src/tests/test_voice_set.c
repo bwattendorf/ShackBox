@@ -31,15 +31,9 @@ volatile int radio_want_passband;       /* radio.c's: the passband words again *
 enum { CP_VFO, CP_ON, CP_BETWEEN };
 static int cp_state;
 
-int tx_guard_cp_vfo(void)
+int tx_guard_cp_settled(void)
 {
-    return cp_state == CP_VFO;
-}
-
-int tx_guard_cp_on(struct tx_guard_cp_ch *c)
-{
-    (void)c;
-    return cp_state == CP_ON;
+    return cp_state != CP_BETWEEN;
 }
 
 /* radio_region.c's: decided (or not yet), the US plan or not */

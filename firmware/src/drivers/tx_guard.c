@@ -1395,6 +1395,11 @@ int tx_guard_cp_vfo(void)
     return !cp.wait && !cp.gone && !cp.on.hz;
 }
 
+int tx_guard_cp_settled(void)
+{
+    return !cp.wait && !cp.gone && (!cp.on.hz || (cp.dial == cp.on.hz && !cp.his));
+}
+
 int tx_guard_cp_waiting(void)
 {
     return cp.wait;

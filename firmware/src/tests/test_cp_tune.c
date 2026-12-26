@@ -225,6 +225,25 @@ static void cp_poll(void)
     }
 }
 
+/* voice_radio.c voice_radio_poll, after radio_poll: FM's width as the radio
+ * is on it kept in the settings */
+static int put_width(struct settings *s, void *arg)
+{
+    if (!tx_guard_cp_settled())
+        return 0;
+    s->vs_filter[RADIO_FM] = *(uint8_t *)arg;
+    return 1;
+}
+
+static void track(void)
+{
+    uint8_t f = (uint8_t)(radio.filter + 1);
+
+    if (radio.mode == RADIO_FM && radio_want_filter < 0 && radio_filter_before < 0 && saved.vs_filter[RADIO_FM] &&
+        saved.vs_filter[RADIO_FM] != f)
+        settings_update(put_width, &f);
+}
+
 static unsigned done;                   /* radio.c's: the last request handled */
 static void radio_turn(void)
 {
@@ -268,6 +287,7 @@ static void radio_turn(void)
     }
     gap();
     cp_poll();
+    track();
 }
 
 /* the operator tunes: a request; @mode -1 none asked (the dial, a band key, CI-V) */
@@ -3401,6 +3421,13 @@ static void guard_alone(void)
     tx_guard_cp_left();
     tx_guard_cp_drop();
     CHECK_EQ(tx_guard_cp_why(c.hz, RADIO_FM, 0), TXG_CP_RX_ONLY);
+    CHECK(tx_guard_cp_settled());       /* whose settings are in: the channel's; nobody's to say */
+    tx_guard_cp_pick();
+    CHECK(!tx_guard_cp_settled());
+    tx_guard_cp_drop();
+    tx_guard_set_dial(c.hz + 5000);
+    CHECK(!tx_guard_cp_settled());
+    tx_guard_set_dial(c.hz);
     c.rx_only = 0;                      /* a page's leaving refused, then an app on the channel by itself
                                            (cp_kit.c): SIMPLEX there is talk around again, not the VFO's */
     tx_guard_cp_put(&c);
@@ -3409,7 +3436,9 @@ static void guard_alone(void)
     CHECK_EQ(tx_guard_cp_why(c.hz, RADIO_FM, 0), TXG_OK);
     tx_guard_cp_leave();
     CHECK_EQ(tx_guard_cp_why(c.hz, RADIO_FM, 0), TXG_CP_WAIT);
+    CHECK(!tx_guard_cp_settled());
     tx_guard_cp_tuned(8, c.mode);
+    CHECK(!tx_guard_cp_settled());      /* on the channel, by its rules, the VFO's settings in */
     CHECK_EQ(tx_guard_cp_why(c.hz, RADIO_FM, 0), TXG_CP_NOT);
     tx_guard_cp_put(&c);
     CHECK_EQ(tx_guard_cp_why(c.hz, RADIO_FM, 0), TXG_OK);
@@ -3656,6 +3685,43 @@ static void own_width(void)
 /* radio.c's key-up under way (tx_guard_keyed, before tx_on; radio_tx.on is
  * set only after it): no pick and no leaving gets in between tx_on's last
  * look at the channel and that */
+/* the radio's turns (and voice_radio_poll's) between a page's leaving a
+ * narrow channel and its retune, and after that was refused: the VFO's own
+ * width stays in the settings, and on the card */
+static void width_between(void)
+{
+    struct sbx_cp_channel n = made(MHZ(146.58), MHZ(146.58), RADIO_FM);
+
+    n.flags |= SBX_CP_FLAG_NARROW;
+    for (int refuse = 0; refuse < 2; refuse++) {
+        struct settings me = mine();            /* FIL3 */
+
+        pick_c(&n);
+        CHECK_EQ(saved.vs_filter[RADIO_FM], 2);
+        CHECK_EQ(cp_tune_leave(MHZ(147.5), RADIO_DV), 0);
+        CHECK_EQ(radio.filter, 1);
+        for (int i = 0; i < 2; i++) {
+            radio_turn();
+            CHECK_EQ(saved.vs_filter[RADIO_FM], 3);
+        }
+        can_set = !refuse;
+        radio_request(MHZ(147.5), RADIO_DV);
+        for (int i = 0; i < 2; i++) {
+            radio_turn();
+            CHECK_EQ(saved.vs_filter[RADIO_FM], 3);
+            CHECK_EQ(on_card().vs_filter[RADIO_FM], 3);
+        }
+        can_set = 1;
+        for (int i = 0; i < 3; i++)
+            home_turn();                        /* refused: the channel by itself again */
+        CHECK_EQ(cp_tune_channel() != 0, refuse);
+        CHECK_EQ(on_card().vs_filter[RADIO_FM], 3);
+        tune(MHZ(146.52), RADIO_FM);
+        CHECK(all_is(&me));
+        CHECK_EQ(radio.filter, 2);
+    }
+}
+
 static void pick_in_key_up(void)
 {
     struct sbx_cp_channel a = fm_tone(MHZ(146.94), MHZ(146.34), 1000), rx = made(MHZ(146.58), 0, RADIO_FM);
@@ -3849,6 +3915,7 @@ int main(void)
     pick_mode_refused();
     refused_on_simplex();
     own_width();
+    width_between();
     pick_in_key_up();
     two_ask();
     home_mode_refused();
