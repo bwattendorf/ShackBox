@@ -419,7 +419,8 @@ extern uint32_t (*radio_tx_dv)(int mode, int src, int look);
  *                   key-up sends (the tone, the FM filter, a DV code or
  *                   destination, D-STAR's route), once it is set: the
  *                   channel's from then on, until the next pick. Nothing
- *                   on the VFO. The radio task takes it once not keyed
+ *                   on the VFO. The radio task takes it once not keyed, and
+ *                   no request or filter waits (it may be the change)
  *   radio_cp_leave  the radio task calls it when the radio has left the
  *                   channel, or a pick was not carried out: the operator's
  *                   own settings back (app/cp_tune.c; app/cp_kit.c)
