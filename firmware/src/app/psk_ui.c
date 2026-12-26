@@ -208,6 +208,7 @@ void psk_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     dig_page_build(&r.p, root, top, exit, SPAN_HZ, scale, LO_HZ);
     stn_touch_text(r.p.text);           /* a call in the text tapped: its station */
     dig_page_log_key(&r.p, on_log);
+    kit_qso_set_busy(psk_tx_on_air);    /* never over the stop key, also before it is on the air */
     lv_obj_add_event_cb(r.p.wf, on_wf, LV_EVENT_CLICKED, 0);
     r.line = dig_page_line(&r.p, UI_AMBER);
     dig_page_key(&r.p, top + 2, KEY_H, on_mode, tr(STR_PSK_MODE), &r.mode_val);

@@ -204,6 +204,7 @@ The card then holds:
 \IC-705\WORLD.MAP                   the world map                (from the release)
 \IC-705\FPGATEST.BIN                the FPGA the radio loads     (from the release; fixed2, MIT)
 \IC-705\FPGA\VA3BPF.BIN             VA3BPF's original FPGA       (from the release; a spare for tests)
+\IC-705\JS8JSC.BIN                  the JS8 app's word list      (if the release has it; JS8 works without)
 \IC-705\SHA256SUMS.txt              checksums of the files above
 \IC-705\705SDB40.dat                the hook package             (Icom's + our hook; do not share)
 \IC-705\705E140.dat                 your own package, to go back to stock

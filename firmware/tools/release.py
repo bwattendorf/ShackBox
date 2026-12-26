@@ -14,6 +14,10 @@ outputs and puts in the archive only what ShackBox may pass on
     IC-705/FPGA/VA3BPF.BIN                             a spare: VA3BPF's original Open705 FPGA, for
                                                        comparison testing; only with --va3bpf, and only
                                                        its pinned one
+    IC-705/JS8JSC.BIN                                  the JS8 app's JSC dictionary, made from JS8Core
+                                                       (docs/JS8.md, THIRD_PARTY_NOTICES.txt); only with
+                                                       --js8-dict (leave it out and JS8 works without it),
+                                                       and only the pinned one
     IC-705/SPLASH.BMP                                  only with --splash (your own picture)
     IC-705/APPS/NAME.BIN                               ShackBox's apps (docs/APPS.md): --app, or APPS/ in --card
     tools/dsp_split.py, tools/decoder/                 to make FPGA.BIN from your own package
@@ -31,7 +35,8 @@ that are not what our build makes (BOOT.BIN and APP.BIN with mkboot's header, DS
 to it or the same bytes as the build's DSPPROG.BIN that has one, WORLD.MAP with its header, SPLASH.BMP a BMP,
 an app in APPS/ with an app's name and its header, app block and image CRC right, as the radio checks them,
 FPGATEST.BIN the pinned fixed2 bitstream, FPGATEST_SHA256; FPGA/VA3BPF.BIN
-VA3BPF's original, VA3BPF_SHA256).
+VA3BPF's original, VA3BPF_SHA256; JS8JSC.BIN the pinned dictionary,
+JS8_DICT_SHA256).
 
     --card DIR      take every file in DIR as the card's (e.g. build/card/IC-705);
                     refused if DIR holds FPGA.BIN or a .dat, as build.py's has
@@ -40,6 +45,7 @@ VA3BPF's original, VA3BPF_SHA256).
     --fpgatest FILE ShackBox's fixed2 FPGATEST.BIN, to IC-705/ (refused unless it is the pinned one)
     --va3bpf FILE   VA3BPF's original FPGATEST.BIN, to IC-705/FPGA/VA3BPF.BIN (refused unless it is
                     the pinned one)
+    --js8-dict FILE the JS8 app's dictionary, to IC-705/JS8JSC.BIN (refused unless it is the pinned one)
     --self-check    check the refusals on made-up files (tools/test_release.py)
 
 Exit status: 0 written, 1 usage, 2 refused.
@@ -78,7 +84,14 @@ FPGATEST_SHA256 = "32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a
 # loads it from here: to test it, copy it over FPGATEST.BIN. Only this file.
 VA3BPF_SPARE = "FPGA/VA3BPF.BIN"
 VA3BPF_SHA256 = "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65"
-CARD_ALLOWED = set(CARD_DEFAULT) | {"SPLASH.BMP", FPGATEST, VA3BPF_SPARE}
+# The JS8 app's JSC dictionary (src/app/js8_dict.h, which has its size and CRC-32),
+# made by tools/js8jsc from JS8Core 3d9fc411 (MIT: THIRD_PARTY_NOTICES.txt; its rights
+# are open, docs/JS8.md). Optional, not in git, and never taken unasked: a release
+# without --js8-dict has none, and JS8 works as it did before there was one.
+JS8_DICT = "JS8JSC.BIN"
+JS8_DICT_SIZE = 3748919
+JS8_DICT_SHA256 = "174fe64bbdbcad5303ff48b644c06b9e9c1ff42acbbf1d09a1cb2d485535a667"
+CARD_ALLOWED = set(CARD_DEFAULT) | {"SPLASH.BMP", FPGATEST, VA3BPF_SPARE, JS8_DICT}
 APPS_DIR = "APPS"                       # IC-705/APPS/NAME.BIN: the apps (src/lib/app_image.h, docs/APPS.md)
 APP_NAME = re.compile(r"[A-Z0-9_-]{1,8}\.BIN")
 APP_MIN, APP_MAX = 0x20010200, 0x20700000   # src/board/ic705/board.h: where an app may load
@@ -225,6 +238,9 @@ def card_reasons(name, path, data):
     if name == VA3BPF_SPARE and digest != VA3BPF_SHA256:
         return ["not VA3BPF's original Open705 FPGA (the v0.3.0 FPGATEST.BIN, SHA-256 %s): the only file "
                 "a release carries as %s" % (VA3BPF_SHA256, VA3BPF_SPARE)]
+    if name == JS8_DICT and (len(data) != JS8_DICT_SIZE or digest != JS8_DICT_SHA256):
+        return ["not the JS8 dictionary the app takes (%d bytes, SHA-256 %s; tools/js8jsc makes it)"
+                % (JS8_DICT_SIZE, JS8_DICT_SHA256)]
     if name == "DSPPROG.BIN":
         dump = path.parent / "dsp.dump"
         built = CARD_DEFAULT["DSPPROG.BIN"]     # a card folder's copy of the build's own (build/card)
@@ -257,6 +273,8 @@ def collect(args):
         items.append((FPGATEST, Path(args.fpgatest), True))
     if getattr(args, "va3bpf", None):
         items.append((VA3BPF_SPARE, Path(args.va3bpf), True))
+    if getattr(args, "js8_dict", None):
+        items.append((JS8_DICT, Path(args.js8_dict), True))
     items += [(n, p, False) for n, p in TOOLS.items()]
     items += [(n, p, False) for n, p in DOCS.items()]
     return items
@@ -317,6 +335,7 @@ def main(argv=None):
     ap.add_argument("--fpgatest", help="FPGATEST.BIN: ShackBox's fixed2 FPGA (the pinned SHA-256)")
     ap.add_argument("--va3bpf", help="VA3BPF's original FPGATEST.BIN, the spare IC-705/FPGA/VA3BPF.BIN "
                                      "(the pinned SHA-256)")
+    ap.add_argument("--js8-dict", help="the JS8 app's dictionary, IC-705/JS8JSC.BIN (the pinned SHA-256)")
     ap.add_argument("--out", default=str(REPO / "dist"), help="where the archive goes (dist/)")
     ap.add_argument("--self-check", action="store_true", help="run tools/test_release.py")
     a = ap.parse_args(argv)

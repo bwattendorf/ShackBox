@@ -11,7 +11,9 @@
  * (16 kHz, the kit's audio_sample into a ring) to 12 kHz and runs the
  * receiver's slots on the GPS's UTC (js8_rx.c), decoding at each slot's
  * end. The receiver's memory is the app's free RAM (app_kit_spans), lent
- * once. The GPS: as HamClock, from ShackBox's UTC in the hand-over until
+ * once, with the JSC dictionary beside it (js8_dict.h: read from the card
+ * by the remote task, card_poll, never while a transmission waits or is on).
+ * The GPS: as HamClock, from ShackBox's UTC in the hand-over until
  * the receiver has its own time; slots wait for the GPS's time. */
 #include "FreeRTOS.h"
 #include "task.h"
@@ -20,6 +22,7 @@
 #include "ft8_slot.h"
 #include "gen_tx.h"
 #include "gps.h"
+#include "js8_dict.h"
 #include "js8_rx.h"
 #include "js8_tx.h"
 #include "js8_ui.h"
@@ -32,6 +35,7 @@
 #include "remote.h"
 #include "settings.h"
 #include "shackbox_audio.h"
+#include "shackbox_js8.h"
 #include "tx_guard.h"
 
 #undef LOG_TAG
@@ -77,18 +81,24 @@ static void push12k(const int16_t *x, int n)
     js8_rx_push(x, n);
 }
 
-/* the app's free RAM, the biggest span, to the receiver */
+/* the app's free RAM: the biggest span to the receiver, the JSC dictionary
+ * in the others and that one's end (Slow, the biggest need, left whole) */
 static void lend(void)
 {
     struct app_kit_span sp[4];
+    struct js8_dict_mem m[4];
+    uint32_t len;
     int n = app_kit_spans(sp, 4), best = -1;
 
-    for (int i = 0; i < n; i++)
+    for (int i = 0; i < n; i++) {
+        m[i] = (struct js8_dict_mem){ sp[i].at, sp[i].len };
         if (best < 0 || sp[i].len > sp[best].len)
             best = i;
+    }
     if (best >= 0) {
-        js8_rx_lend(sp[best].at, sp[best].len);
-        LOGI("receiver memory: %lu bytes (%s)", (unsigned long)sp[best].len, sp[best].what);
+        len = js8_dict_lend(m, n, best, sbx_js8_size(SBX_JS8_SLOW, 100, 3100, 1));
+        js8_rx_lend(sp[best].at, len);
+        LOGI("receiver memory: %lu bytes (%s)", (unsigned long)len, sp[best].what);
     } else {
         LOGW("no memory for the receiver");
     }
@@ -113,6 +123,7 @@ static void js8_task(void *arg)
     last = xTaskGetTickCount();
     for (;;) {
         vTaskDelayUntil(&last, pdMS_TO_TICKS(POLL_MS));
+        js8_tx_check();                 /* a message just accepted: can it be sent (before it keys) */
         if (js8_rx_wanted()) {
             js8_rx_step(ring, RING_N, ring_w, &r, js8_utc_ms());
             on = 1;
@@ -141,6 +152,12 @@ static void card_ready(void)
 
     settings_get(&s);
     gps_set_on(!s.gps_off);             /* on or off as ShackBox keeps it (SET > GPS) */
+}
+
+/* the remote task, the card's owner */
+static void card_poll(void)
+{
+    js8_dict_poll(js8_tx_near());
 }
 
 static void on_exit(void)
@@ -209,10 +226,12 @@ static const struct remote_command commands[] = {
 static void info(void)
 {
     struct js8_rx_status s;
+    char dict[40];
 
     js8_rx_status(&s);
-    say("JS8: %s; %lu slots; audio lost %lu samples\n", s.on ? "receiving" : "off", (unsigned long)s.slots,
-        (unsigned long)s.lost);
+    js8_dict_text(dict, sizeof dict);
+    say("JS8: %s; %lu slots; audio lost %lu samples; %s\n", s.on ? "receiving" : "off", (unsigned long)s.slots,
+        (unsigned long)s.lost, dict);
 }
 
 const struct app_def app_def = {
@@ -222,6 +241,7 @@ const struct app_def app_def = {
     .start = start,
     .radio_poll = kit_tx_poll,
     .card_ready = card_ready,
+    .card_poll = card_poll,
     .gui_build = gui_build,
     .gui_tick = gui_tick,
     .input = on_input,

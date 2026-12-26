@@ -321,9 +321,11 @@ MAP_SRC := apps/map/map_app.c apps/map/map_ui.c apps/map/map_render.c apps/map/m
            $(KIT_SRC)
 # JS8 (apps/js8/js8_app.c): our JS8 receiver and sender (shackbox-modes'
 # sbx_js8_*, from JS8Core, MIT), the receiver's memory the app's free RAM
-# (0.2 to 1.6 MB by speed); its screen app/js8_ui.c; transmit on gen_tx,
+# (0.2 to 1.6 MB by speed) and the JSC dictionary beside it (app/js8_dict.c,
+# 3.7 MB, when the card has it); its screen app/js8_ui.c; transmit on gen_tx,
 # TXG_SRC_JS8, locked by GEN_TX_BENCH_JS8 0
-JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c apps/kit/kit_qso.c app/js8_rx.c app/js8_tx.c app/js8_ui.c app/ft8_slot.c \
+JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c apps/kit/kit_qso.c app/js8_dict.c app/js8_rx.c app/js8_tx.c app/js8_ui.c \
+            app/ft8_slot.c \
             $(KIT_STATION_OWN) $(KIT_SRC)
 # The receive-only card apps (apps/rxkit/rx_feed.h, docs/APPS.md): the
 # decoders APP.BIN has no RAM for, each on the kit's 16 kHz receive audio,
@@ -412,17 +414,24 @@ $(eval $(call image,apps/MAP.BIN,$(call objs,$(MAP_SRC)),apps/kit/app.ld,0x20010
 # js8_task's stack against the library's deepest (setting it up is over 9 KB,
 # a decode about 15): it was 8 KB once and hung at the start (2026-12-25).
 # Core's slice_error_fail, a panic, calls itself: only its own frame counted
+# The LOG key's callbacks and its card's (apps/kit/kit_qso.c), which LVGL
+# calls by pointers: the deepest of them on top of the gui task's deepest
+JS8_CARD := on_log,on_save,on_call,note_gone,log_watch
 JS8_STOP = `$(NM) $(OUT)/apps/JS8.elf | grep -o "_R[^ ]*slice_error_fail[_a-z]*" | sort -u | paste -sd,`
 $(OUT)/apps/JS8.BIN: LDLIBS := $(call sbx_lib,JS8) -Wl,--no-warn-mismatch $(LDLIBS)
-# JS8's receiver needs only 0.2-1.6 MB (js8_rx), not XARA's 6.5 MiB HF2300
-# heap the default app_room floor assumes, so its need is its own: 2 MiB,
-# above the largest speed's, with room for the LOG confirm card's call entry.
+# What it lends must hold the largest speed's receiver and the JSC dictionary
+# together, without the bytes after BOOT.BIN, which it may not get. The LOG
+# card, its call entry and the tasks' stacks are in the program, not in this.
 $(eval $(call image,apps/JS8.BIN,$(sort $(call objs,$(JS8_SRC))),apps/kit/app.ld,0x20010400,\
-    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JS8.elf --need 2097152 && \
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JS8.elf --need app/js8_rx.h:JS8_RX_MOST+app/js8_dict.h:JS8_DICT_BYTES+app/js8_dict.h:JS8_DICT_EDGES --no-gap && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JS8.elf && \
      $(call app_stacks,JS8,gui_build gui_tick on_input) && \
+     python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/JS8.elf gui_task apps/kit/app_kit.c:APP_KIT_GUI_STACK 3072 \
+       --deep refr_obj=16$(comma)value=33 --via $(JS8_CARD) && \
      python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/JS8.elf js8_task apps/js8/js8_app.c:STACK \
-       4096 --via push12k --stop $(JS8_STOP),\
+       4096 --via push12k$(comma)js8_dict_read --stop $(JS8_STOP) && \
+     python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/JS8.elf kit_tx_task apps/kit/kit_tx.h:KIT_TX_STACK \
+       2048 --via sbx_js8_frames$(comma)sbx_js8_tones --stop $(JS8_STOP),\
     --app JS8 --app-version 0.1 --app-tx))
 # FREEDV.BIN: its heap is its own (.bss): nothing more needed from the spans; its
 # modem task's stack against the deepest codec2 goes (the receiver's and
@@ -1427,6 +1436,12 @@ export TEST_SRC_olivia_tx := drivers/tx_guard.c \
 # stand-in
 export TEST_SRC_js8_tx := drivers/tx_guard.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl -lm,-DJS8_FAKE_LIB)
+# test_js8_dict: the JSC dictionary's file into RAM (app/js8_dict.c), and
+# JSC text heard with and without it through app/js8_rx.c and the library's
+# receiver when its PC build is there
+TESTS += js8_dict
+export TEST_SRC_js8_dict := $(LANG_SRC) \
+    $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl -lm,-DJS8_FAKE_LIB)
 export TEST_SRC_rtty_tx := drivers/tx_guard.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DRTTY_FAKE_LIB)
 # test_hc_feed: the HamClock web page's feed on shackbox-modes' own
@@ -1531,6 +1546,7 @@ test:
 	rt "test_lang.py" python3 ../tools/test_lang.py; \
 	rt "test_lang_font.py" python3 ../tools/test_lang_font.py; \
 	rt test_tr_choice python3 ../tools/test_tr_choice.py; \
+	rt test_app_room python3 ../tools/test_app_room.py; \
 	rt test_app_port python3 ../tools/test_app_port.py; \
 	rt test_app_exit python3 ../tools/test_app_exit.py; \
 	rt test_format_subset python3 ../tools/test_format_subset.py; \

@@ -88,6 +88,7 @@ do not install anything.
     \IC-705\WORLD.MAP                 from IC-705/ in this archive
     \IC-705\FPGATEST.BIN              from IC-705/ in this archive (fixed2, the FPGA it loads)
     \IC-705\FPGA\VA3BPF.BIN           from IC-705/FPGA/ in this archive (VA3BPF's original, a spare)
+    \IC-705\JS8JSC.BIN               from IC-705/ in this archive, if it is there (the JS8 app's word list)
     \IC-705\FPGA.BIN                  optional: only if you made it in step 1
     \IC-705\705SDB40.dat              the one you made in step 2
     \IC-705\705E140.dat               Icom's official package, to go back

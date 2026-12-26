@@ -146,6 +146,7 @@ up to 8 characters, a dot, 3 more).
     WORLD.MAP           the world map              (from the release)
     FPGATEST.BIN        the FPGA the radio loads   (from the release)
     FPGA\VA3BPF.BIN     a spare FPGA, for tests    (from the release)
+    JS8JSC.BIN          the JS8 app's word list    (if the release has it; optional)
     705SDB40.dat        the boot-hook package      (your radio only; do not share)
     705E140.dat         your own Icom package, to go back to stock
     WIFI.TXT            your Wi-Fi settings        (you make it; see below)

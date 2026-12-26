@@ -97,25 +97,43 @@ On each row also look that the frequency did not move and the radio did not key.
 | 17 | LOOK UP | says it needs a secure link and that nothing was sent |
 | 18 | FT8, a row held, the station page open: turn and push MULTI, turn MAIN, press MENU | nothing happens; after EXIT the FT8 page is as it was, nothing picked, nothing answered |
 
+### JS8's dictionary (`\IC-705\JS8JSC.BIN`, docs/JS8.md)
+
+Receive only, Transmit OFF.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | JS8 without the file on the card | as beta.3: the status line ends "no dictionary file", frames are decoded, compressed text shows "[JSC text: dictionary not loaded]" |
+| 2 | The file on the card (compare its SHA-256 first), start JS8, a watch in hand | "dictionary loading" counts up, then "dictionary loaded": write down the seconds; the screen, scope and sound go on meanwhile |
+| 3 | 14.078 MHz USB, Normal, 15 minutes | text frames read as words; write down how many still say "dictionary not loaded" (only those before it was loaded) |
+| 4 | SPEED through Fast, Turbo, Slow and back | each decodes; the dictionary stays loaded |
+| 5 | Loaded: take the card out, 5 minutes more | text still reads as words; no error, no restart |
+| 6 | Card back, EXIT and start JS8, take the card out while it loads | "dictionary: card error" or "no dictionary file"; decoding goes on, nothing hangs |
+| 7 | A copy of the file cut short, or with one byte changed | "dictionary file damaged", never used; decoding goes on |
+
 ## 6. Transmit, at the bench only
 
 Not for the first evening. Into a dummy load through the attenuator, Max TX
-Power 1 %, the operator there. All of these modes are locked
-(`GEN_TX_BENCH_*` is 0): without the console's `gen_tx unlock` nothing below
-can send.
+Power 1 %, the operator there. All of these modes are open since the release
+candidate (`GEN_TX_BENCH_*` is 1, `app/gen_tx.h`): with Transmit ON they send.
+The USB console's `gen_tx lock NAME` shuts one until the next start; row 2
+uses that.
 
 `src/apps/kit/kit_tx.c` is new: in an app it makes the tones of the modes that
-send on the FREQ carrier. JS8.BIN had nothing that did, so an unlocked JS8 would
+send on the FREQ carrier. JS8.BIN had nothing that did, so JS8 would
 have keyed a plain carrier.
 
 | # | Do | Expect |
 |---|---|---|
 | 1 | Transmit OFF: JS8's SEND, the TX line of HELL, RTTY, PSK and OLIVIA, SSTV's SEND | each refused, the note says why; the radio does not key |
-| 2 | Transmit ON, still locked: the same | "TX locked"; the radio does not key |
-| 3 | Unlock one mode (USB console), send, look at the tinySA | the mode's own tones, not a plain carrier; the power is Max TX Power's |
+| 2 | Transmit ON, the mode shut with `gen_tx lock NAME`: the same | "TX locked"; the radio does not key |
+| 3 | Open one mode again (`gen_tx unlock NAME`, or a restart), send, look at the tinySA | the mode's own tones, not a plain carrier; the power is Max TX Power's |
 | 4 | The same, and STOP or EXIT half way | the transmitter is off at once |
-| 5 | EXIT to ShackBox | Transmit as the hand-over leaves it, the mode locked again |
-| 6 | RTTY or JS8 unlocked and sending (JS8: also while it waits for its slot): tap a call in the text | a short note, no station page; the TX state and STOP stay in sight; one EXIT leaves the app and the transmitter is off |
+| 5 | EXIT to ShackBox | Transmit as the hand-over leaves it |
+| 6 | RTTY or JS8 sending (JS8: also while it waits for its slot): tap a call in the text | a short note, no station page; the TX state and STOP stay in sight; one EXIT leaves the app and the transmitter is off |
+| 7 | JS8, PSK, RTTY, OLIVIA, HELL, SSTV and FREEDV, one of them sending (or the PTT held): LOG | "Stop sending first", no card; STOP works |
+| 8 | The same apps receiving: open LOG (once with a call, once without, so that the keyboard opens), then press the PTT | the card or the keyboard shuts at once with the same note; nothing is in the log; after the PTT is let go LOG opens again |
+| 9 | JS8 in Fast, no JS8JSC.BIN on the card: send a line of text | "this message cannot be sent in this speed"; the radio does not key, not even for a moment |
 
 ## 7. Code plug database
 

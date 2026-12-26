@@ -187,11 +187,14 @@ def apps():
         return
     used = re.compile(r"\bSTR_(?:%s)[A-Z0-9_]*" % "|".join(pre))
     seen = 0
-    # app/'s files that only a card app links (apps/pages.mk, not in APP_SRC)
+    # app/'s files that only a card app links (apps/pages.mk and JS8.BIN's JS8_SRC, not in APP_SRC)
     with open(os.path.join(src, "Makefile"), encoding="utf-8") as f:
-        shack = set(re.findall(r"\bapp/\w+", " ".join(re.findall(r"^APP_SRC\s*[:+]?=((?:.*\\\n)*.*)", f.read(), re.M))))
+        mk = f.read()
+    shack, js8 = (set(re.findall(r"\bapp/\w+", " ".join(re.findall(r"^%s\s*[:+]?=((?:.*\\\n)*.*)" % v, mk, re.M))))
+                  for v in ("APP_SRC", "JS8_SRC"))
     with open(os.path.join(src, "apps", "pages.mk"), encoding="utf-8") as f:
-        theirs = set(re.findall(r"\bapp/\w+", f.read())) - shack
+        theirs = (set(re.findall(r"\bapp/\w+", f.read())) | js8) - shack
+    ok("app/js8_dict" in js8 and "app/js8_dict" not in shack, "JS8.BIN's own files told apart")
     ok("app/main" in shack and "app/hell_ui" in theirs, "the files of APP.BIN and of the apps told apart")
     for where, _, names in os.walk(src):
         rel = os.path.relpath(where, src).replace(os.sep, "/")

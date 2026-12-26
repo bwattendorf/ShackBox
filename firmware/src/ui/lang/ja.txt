@@ -3061,6 +3061,15 @@ NAV_DIGI_MAP_WHAT=オフラインの道路地図、現在地、ステーショ�
 NAV_DIGI_PROP=PROP
 NAV_DIGI_PROP_WHAT=時間ごとに開けそうなバンド (カードのアプリ)
 
+# src/app/js8_dict.c (JS8.BIN): the JSC dictionary's state, on the JS8 screen's status line
+JS8_DICT_LOADED=辞書あり
+JS8_DICT_LOADING=辞書読込中 %d%%
+JS8_DICT_WAIT=辞書は未読込
+JS8_DICT_NONE=辞書ファイルなし
+JS8_DICT_BAD=辞書ファイル破損
+JS8_DICT_CARD=辞書: カードエラー
+JS8_DICT_ROOM=辞書用メモリ不足
+
 # src/apps/prop (PROP.BIN): HF 伝播の推定ページ
 PROP_FROM=自局
 PROP_TO=相手

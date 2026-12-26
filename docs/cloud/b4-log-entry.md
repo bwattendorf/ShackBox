@@ -224,8 +224,12 @@ and pushed. The one change of plan: XARA was dropped.
   key and the popup's return key as BACK. Nothing is kept until SAVE; BACK or
   EXIT keep nothing. It keys nothing (`test_tx_paths` strict). With no call
   it first opens the kit's callsign keyboard (`ui_entry`); an empty entry
-  keeps nothing. `kit_qso_set_busy` lets an app hold the card while it
-  transmits so a stop key is never covered.
+  keeps nothing. The card never covers a stop key: `kit_qso_log` refuses
+  while `radio_tx.on`, or while the app says a message is queued or asked for
+  (`kit_qso_set_busy`: PSK, RTTY, Olivia, Hell, SSTV, JS8), and an open card
+  or call entry shuts at once, nothing kept, when either starts. Only its own
+  popup is shut (`ui_popup_close_id`). `sim/qso_card.c` checks it with the
+  real card, popups and touches (`test_label_fit`).
 - **Step 6 (never drop silently): done.** `kit_log_count` / `kit_log_full`;
   SAVE notes "Logged: N this session" or "Log full: this one not kept".
   `kit_out_qso`'s 0/−1 return is unchanged (b4-log-needed's merge stays
@@ -238,6 +242,7 @@ and pushed. The one change of plan: XARA was dropped.
   rule is for that GPL app only. JS8Call's GPL source is never read or copied.
   JS8's app_room floor was corrected from XARA's 6.5 MiB HF2300 heap to its
   own 2 MiB (its receiver needs ≤1.6 MB) to fit the card (Bruce, 2026-12-26).
+  Since then it asks for the receiver and the JSC dictionary (docs/JS8.md).
 - **Step 3 (PSK, RTTY, Olivia, Hell): done.** `stn_touch` now records the
   last call tapped in the RX text (`stn_last_text_call`); PSK/RTTY/Olivia
   fill the card with it, Hell (a strip, no callsigns) opens the call entry.
