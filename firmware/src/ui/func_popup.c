@@ -57,7 +57,8 @@ void ui_func_popup_set(int i, const struct ui_func_item *it)
 void ui_func_popup_open(const struct ui_func_item *items, int n, const char *where,
                         void (*tapped)(int i))
 {
-    int rows = n > PER_ROW ? 2 : 1, h = H + (rows - 1) * ROW_H;
+    int tn = n < UI_FUNC_MAX ? n : UI_FUNC_MAX;
+    int rows = (tn + PER_ROW - 1) / PER_ROW, h = H + (rows - 1) * ROW_H;
     lv_obj_t *card = ui_popup_open(X, 268 - h, W, h, tr(STR_FUNCPOP_FUNCTION), closed);
     lv_obj_t *l;
 

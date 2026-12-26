@@ -26,6 +26,13 @@ int  sbx_ft8q_done_waiting(void);
 /* Logs the finished contact as FT8 with the reports exchanged. 0, 1 if none,
  * or the log's negative error (kept for another try). */
 int  sbx_ft8q_log_done(uint32_t date, uint32_t time, uint32_t freq_hz);
+/* Reads the finished contact's fields without logging it (for the entry
+ * card): the call, the four-character grid (or ""), the two reports ("-09")
+ * into @sent and @rcvd (8 bytes each). 1 if one waits, 0 none. */
+int  sbx_ft8q_result(char *call, uint32_t call_cap, char *grid, uint32_t grid_cap,
+                     char *sent, char *rcvd);
+/* Discards the finished contact without logging it (logged another way). */
+void sbx_ft8q_done_drop(void);
 
 #ifdef __cplusplus
 }

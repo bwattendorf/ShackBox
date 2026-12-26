@@ -551,6 +551,50 @@ int sbx_ft8q_state(void)
     return q_state;
 }
 
+/* a finished contact the simulator can serve so the FT8 LOG path (ft8_ui.c)
+ * can be driven: a made-up K1ABC / FN31, reports -06 / +02. The console
+ * "ft8done" sets it (sim_main.c). */
+static int q_done;
+
+void fake_ft8q_done(void)               /* the console's trigger */
+{
+    q_done = 1;
+    q_state = 6;
+}
+
+int sbx_ft8q_done_waiting(void)
+{
+    return q_done;
+}
+
+int sbx_ft8q_log_done(uint32_t date, uint32_t time, uint32_t freq_hz)
+{
+    (void)date;
+    (void)time;
+    (void)freq_hz;
+    if (!q_done)
+        return 1;
+    q_done = 0;
+    return 0;
+}
+
+int sbx_ft8q_result(char *call, uint32_t call_cap, char *grid, uint32_t grid_cap,
+                    char *sent, char *rcvd)
+{
+    if (!q_done)
+        return 0;
+    snprintf(call, call_cap, "%s", "K1ABC");
+    snprintf(grid, grid_cap, "%s", "FN31");
+    snprintf(sent, 8, "%s", "-06");
+    snprintf(rcvd, 8, "%s", "+02");
+    return 1;
+}
+
+void sbx_ft8q_done_drop(void)
+{
+    q_done = 0;
+}
+
 /* ---------------------------------------------------------------- WSPR */
 
 static const struct sbx_wsprrx_spot wspr_heard[] = {

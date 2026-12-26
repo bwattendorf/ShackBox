@@ -636,7 +636,12 @@ struct settings {
      * start, whatever these say */
     uint8_t vox_gain, vox_anti, vox_delay;
     uint8_t pad899;                     /* 899: padding, saved as 0 */
-    uint8_t pad900[24];                 /* 900..923: free, saved as 0 */
+    uint8_t ft8_log_ask;                /* 900 SET > Function "log FT8 without asking":
+                                         * 1 ON (save a finished FT8/FT4 contact at once),
+                                         * 0 OFF (the entry card asks; the default and
+                                         * every older file). Read by app/ft8_ui.c; it
+                                         * only logs a contact, never transmits */
+    uint8_t pad901[23];                 /* 901..923: free, saved as 0 */
     /* 924..929 the code plug channel the radio is on (app/cp_tune.h): a
      * CRC-32 of it 924, its number 928 (0, every file before it and a
      * reset: none, the VFO). What a start picks again from CODEPLUG.BIN, if

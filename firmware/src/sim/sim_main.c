@@ -518,6 +518,13 @@ int sim_command(char *line)
         sim_step();
         return 0;
     }
+    if (same_text(argv[0], "ft8done") && argc == 1) {  /* a finished FT8 contact for the LOG path (ft8_ui.c) */
+        void fake_ft8q_done(void);
+
+        fake_ft8q_done();
+        sim_step();
+        return 0;
+    }
     if (same_text(argv[0], "dvheard") && argc == 2) {  /* dvheard K1ABC: a D-STAR call ended (RX HISTORY) */
         struct call_entry e;
         struct settings st;

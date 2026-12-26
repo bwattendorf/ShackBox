@@ -102,6 +102,13 @@ static void leave(void)
     fprintf(stderr, "app EXIT: hz %lu mode %d page %d log %d msg \"%s\"\n",
             (unsigned long)(o.has_tuned ? o.tuned.hz : h.hz), (o.has_tuned && o.tuned.mode ? o.tuned.mode : h.mode) - 1,
             h.page, o.n_log, o.msg);
+    for (int i = 0; i < o.n_log; i++) {         /* the contacts the app's LOG key handed back */
+        char t[LAUNCH_LOG_MAX + 2];
+        int n = launch_out_log(LAUNCH_OUT(LAUNCH_BLOCK), handover_seq(HANDOVER), i, t, sizeof t - 1);
+
+        if (n > 0)
+            fprintf(stderr, "app LOG: %.*s\n", n, t);
+    }
 }
 
 void sim_step(void)

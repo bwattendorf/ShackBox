@@ -4,6 +4,7 @@
 #include "task.h"
 #include "handover.h"
 #include "kit_launch.h"
+#include "kit_radio.h"
 #include "lib.h"
 #include "log.h"
 
@@ -58,6 +59,51 @@ int kit_out_log(const char *adif)
     unsigned n = strlen(adif);
 
     return launch_adif_ok(adif, n) ? add(LT_LOG, adif, n) : -1;
+}
+
+/* "<NAME:len>value" appended at @n; @cap signals overflow (n stays >= cap) */
+static int fld(char *b, int cap, int n, const char *name, const char *val)
+{
+    if (n >= cap)
+        return cap;
+    return n + format(b + n, cap - n, "<%s:%u>%s", name, (unsigned)strlen(val), val);
+}
+
+int kit_out_qso(const char *call, const char *grid, const char *mode, const char *submode,
+                const char *rst_sent, const char *rst_rcvd)
+{
+    struct kit_rx rx;
+    char adif[LAUNCH_LOG_MAX + 1], freq[20];
+    int n = 0, cap = (int)sizeof adif;
+
+    if (!call || !call[0] || !mode || !mode[0])
+        return -1;
+    kit_rx_get(0, &rx);
+    /* QSO_DATE/TIME_ON first, at a fixed offset, as a placeholder ShackBox
+     * stamps when it saves (apps.c): a card app has no clock the logbook
+     * trusts. Fixed lengths and offset, so the stamp is an in-place
+     * overwrite. */
+    n += format(adif + n, cap - n, "<QSO_DATE:8>00000000<TIME_ON:6>000000");
+    n = fld(adif, cap, n, "CALL", call);
+    n = fld(adif, cap, n, "MODE", mode);
+    if (submode && submode[0])
+        n = fld(adif, cap, n, "SUBMODE", submode);
+    if (rx.hz) {                        /* ADIF FREQ is MHz */
+        format(freq, sizeof freq, "%lu.%06lu", (unsigned long)(rx.hz / 1000000),
+               (unsigned long)(rx.hz % 1000000));
+        n = fld(adif, cap, n, "FREQ", freq);
+    }
+    if (rst_sent && rst_sent[0])
+        n = fld(adif, cap, n, "RST_SENT", rst_sent);
+    if (rst_rcvd && rst_rcvd[0])
+        n = fld(adif, cap, n, "RST_RCVD", rst_rcvd);
+    if (grid && grid[0])
+        n = fld(adif, cap, n, "GRIDSQUARE", grid);
+    if (n < cap)
+        n += format(adif + n, cap - n, "<EOR>");
+    if (n <= 0 || n >= cap)             /* overflowed: nothing sent */
+        return -1;
+    return kit_out_log(adif);
 }
 
 int kit_out_tuned(int rx, uint32_t hz, int mode)
