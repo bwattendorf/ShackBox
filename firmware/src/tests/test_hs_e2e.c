@@ -1264,7 +1264,7 @@ static void p25_too(void)
     CHECK(net_call(0, HSN_DMR, 900, 0x6003));
     run(300);
     CHECK_EQ(hs_net_call_link(), 0);
-    CHECK_EQ(lent->mf.refused, away + 1);       /* the encrypted one, for DMR's */
+    CHECK_EQ(lent->mf.refused, away);           /* nobody was: the encrypted one only gave way */
     quiet();
     CHECK(spk_frames > 10);
     CHECK_EQ(spk_codec, 1);             /* DMR's only */

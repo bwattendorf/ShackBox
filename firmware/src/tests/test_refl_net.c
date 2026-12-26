@@ -230,15 +230,34 @@ static void t_p25(void)
     CHECK_EQ(h_end, 0);
     CHECK_EQ(ids[1], CALL_GROUP | CALL_CRYPT);
     CHECK_EQ(ended_n, 1);
-    /* found out only later (joined after the link control): it stops */
+    /* joined after its link control said so: held until a frame says it, at
+     * most a superframe; not one frame played or sent on */
+    for (int at = 3; at < 18; at++) {
+        zero();
+        p25_part(at, at + 60, 4242, 10200, 1);
+        CHECK_EQ(spk_n, 0);
+        CHECK_EQ(h_begin, 0);
+        CHECK_EQ(ids[1], CALL_GROUP | CALL_CRYPT);
+        p25_edge(18);
+        run(1500);
+        CHECK_EQ(spk_n, 0);
+    }
+    /* a clear one joined there: every frame of it */
     zero();
-    p25_part(3, 14, 4242, 10200, 0);
+    p25_part(5, 45, 4242, 10200, 0);
+    p25_edge(18);
+    run(2500);
+    CHECK_EQ(spk_n, 40);
+    CHECK_EQ(h_begin, 1);
+    /* found out only later (it said clear, or the frames that say were lost): it stops */
+    zero();
+    p25_part(0, 14, 4242, 10200, 0);
     CHECK(h_begin == 1);
     p25_part(14, 36, 4242, 10200, 1);
     {
         int n = spk_n;
 
-        CHECK(n <= 11);
+        CHECK(n <= 14);
         CHECK_EQ(h_end, 1);
         p25_part(36, 54, 4242, 10200, 1);
         CHECK_EQ(spk_n, n);

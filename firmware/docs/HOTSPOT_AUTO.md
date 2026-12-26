@@ -167,9 +167,10 @@ Nothing goes from one network to another.
 
 **P25 and NXDN reflectors among them.** A P25 reflector's call is a call as
 any other: heard, and it has the channel. An encrypted one is shown as
-encrypted, never played or sent on RF, and holds up nobody; when that is
-found out only after it began (joined in its middle), it stops there and
-lets the channel go after the hang time. NXDN's is shown without sound and
+encrypted, never played or sent on RF, and holds up nobody (one joined in
+its middle waits up to 0.36 s, until a frame says whether it is). When it is
+found out only after it began (the frames that say so were lost), it stops
+there and lets the channel go after the hang time. NXDN's is shown without sound and
 holds up nobody. Sending to a P25 reflector is off until it is proven
 (docs/HOTSPOT.md), and there is nothing to send to an NXDN one with: until
 then a P25 or NXDN handheld's call goes on as if that network were not

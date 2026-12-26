@@ -83,7 +83,10 @@ enum hs_rg_do hs_rg_hold(struct hs_rgate *g, const struct sbx_hsn_event *ev, uin
         g->bits = ev->voice_bits;
         memcpy(g->f[g->n++], ev->voice[i], SBX_HSN_VOICE_BYTES);
     }
-    if (g->src || g->n >= HS_RG_HOLD || (ev->end && g->n))
+    /* P25's voice (88 bits): not before it is said whether it is encrypted,
+     * which every superframe does. A call from its start says it before the
+     * name; one joined in its middle waits a superframe at most */
+    if ((g->src && !(g->bits == 88 && g->crypt < 0)) || g->n >= HS_RG_HOLD || (ev->end && g->n))
         return HSRG_BEGIN;
     if (ev->end) {
         hs_rg_reset(g);

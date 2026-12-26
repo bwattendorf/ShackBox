@@ -46,7 +46,7 @@ void hs_rg_reset(struct hs_rgate *g);
 
 enum hs_rg_do {
     HSRG_WAIT,                          /* held: not a call yet */
-    HSRG_BEGIN,                         /* the call begins now, with the held frames */
+    HSRG_BEGIN,                         /* the call begins now, with the held frames (P25: after it said clear or encrypted) */
     HSRG_NONE                           /* an end with nothing before it: no call */
 };
 /* a datagram while no call is on */
