@@ -1,0 +1,39 @@
+/* ShackBox theme editor: the page's own look (not the radio's theme) */
+html, body { margin: 0; background: #0b0f14; color: #dde4ee; font: 14px system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 12px; background: #121a24; border-bottom: 1px solid #243040; }
+header h1 { font-size: 18px; margin: 0; }
+.note { color: #8fa3b8; font-size: 12px; }
+.grow { flex: 1; }
+main { display: flex; flex-wrap: wrap; gap: 16px; padding: 12px; align-items: flex-start; }
+#left { flex: 0 0 auto; max-width: 100%; }
+#right { flex: 1 1 380px; min-width: 320px; max-width: 640px; }
+canvas#screen { display: block; image-rendering: pixelated; border: 1px solid #456; outline: none; touch-action: none; cursor: crosshair; }
+canvas#screen:focus { border-color: #8fb8ff; }
+#pvbar { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 4px; }
+#selinfo { color: #b8c6d6; font-size: 13px; min-height: 18px; font-variant-numeric: tabular-nums; }
+.small { color: #8fa3b8; font-size: 12px; max-width: 960px; }
+nav { display: flex; gap: 4px; border-bottom: 1px solid #243040; margin-bottom: 8px; }
+nav button { border-radius: 4px 4px 0 0; }
+nav button.on { background: #2e4058; border-color: #8fb8ff; }
+button, select, input { background: #1a2430; color: #dde4ee; border: 1px solid #456; border-radius: 4px; padding: 3px 6px; font: inherit; }
+button:disabled { opacity: 0.4; }
+input[type=color] { padding: 0; width: 34px; height: 22px; }
+input[type=number] { width: 64px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 6px 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+.grid label { display: flex; flex-direction: column; gap: 2px; }
+label.file input { max-width: 210px; }
+#roles h4, #checks h4, #props h4 { margin: 10px 0 4px; color: #8fa3b8; font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: 0.06em; }
+.role { display: flex; gap: 6px; align-items: center; margin: 2px 0; }
+.role input[type=text] { width: 72px; font-family: ui-monospace, monospace; }
+.role.failing span { color: #ffb840; font-weight: 600; }
+#contrast { padding: 6px 8px; border-radius: 4px; margin: 8px 0; font-size: 13px; }
+#contrast.ok { background: #12301e; }
+#contrast.bad { background: #3a2408; }
+.ok { color: #7fe0a0; }
+.bad { color: #ff8a80; }
+.warn { color: #ffb840; }
+#checks div, #packcheck div { margin: 3px 0; }
+#widgets { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; }
+#propfields label { display: grid; grid-template-columns: 70px 1fr; gap: 6px; align-items: center; margin: 3px 0; }
+pre#manifest { background: #121a24; padding: 8px; border-radius: 4px; white-space: pre-wrap; font-size: 12px; }
