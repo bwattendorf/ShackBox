@@ -328,3 +328,135 @@ Made-up certificates and Q-prefix calls only; nothing contacted LoTW or any
 service; no GPL/TQSL source read; no transmit code touched; `crates/awards` and
 `crates/dxcluster` untouched. Not on a radio; no ARM build here (the ARM Rust
 lib lands at merge).
+
+## Firing 2026-12-26 (later) — the LOAD flow finished: LOOK..SEAL..DONE, the register, the guard
+
+The rest of the LOAD flow (docs/LOGGING_DESIGN.md B5.4 steps 2..6) is built,
+the app is registered in the menu, and `sim/fake_tq8.c` has its guard. Commits
+`9d443e52`, `e41482df`, `361eb39d`, `df226079`, `0818e4a5`.
+
+### What works (built and tested here)
+
+- **The whole LOAD flow** (`apps/logsend/logsend_ui.c`): ON THE CARD finds
+  the `.p12` (and the wrong-file kinds, to explain them); the web upload joins
+  at LOOK; LOOK shows a wrong file's message (`cert_file_message`); step 3
+  asks the TQSL password on the radio-only secret keyboard
+  (`ui_entry_open_secret`); CONFIRM shows the fields and the warnings
+  (`cert_confirm_flags`, EXPIRED blocks); step 5 names the station-location
+  profile; step 6 seals the key under a passphrase (12+), a PIN (6+, with the
+  honest warning) or the file's password, stores it (`cert_store_add`) and
+  offers to delete the card `.p12`.
+- **Secrets wiped on every way out (B5.7)** — tested:
+  - `firmware/src/ui/entry.c`: the passphrase keyboard clears its buffer on
+    close (both the ENT path, after `@done` has copied it, and the
+    cancel/EXIT/replace path). The web-ENT-mark clears are kept exactly where
+    `test_tx_paths` checks (a pre-existing branch failure fixed).
+  - `apps/logsend/logsend_load.c` (new, pure, host-tested): the load session
+    and `wipe_flow()` zero the candidate file and both passphrases on
+    finishing, abandoning, EXIT, an error and the 5-minute time-out.
+  - The plaintext private key never enters C: `logsend_seal` calls
+    `sbx_tq8_p12_seal`, which opens and seals inside `tq8`.
+- **tq8 / FFI** (`crates/shackbox-ffi`, `crates/tq8`): `sbx_tq8_p12_info` now
+  also returns the issuer CN and the QSO dates; `sbx_tq8_p12_seal` opens a
+  `.p12` and seals the key's PKCS#8 DER in one Rust call. `tq8::p12::Opened`
+  gained `key_der` and `Scratch::wipe()`.
+- **cert_logic**: `cert_issuer_is_arrl()` reads the issuer CN (the made-up
+  "ShackBox TEST CA, not the ARRL" reads false; a real LoTW issuer true).
+- **Registered** (one commit, appended, not renumbered): the DIGITAL tile in
+  the operating row, a distinct icon (`I_LOGSEND`: a certificate with a wax
+  seal), English + Japanese names, `LOGSEND.BIN` in `build.py`,
+  `SDP_APP_LOGSEND`, and the `\SHACKBOX\CONFIG\TQ8` folder made at start
+  (`SDP_TQ8`).
+- **`sim/fake_tq8.c`** stands in for the Rust library in the simulator, with a
+  build guard (`tools/test_fake_tq8_guard.py`) that it can never be in a radio
+  source list. A sim-only `logsend demo` console command walks the screens.
+
+### Tests that actually ran, with their result lines (host gcc / python / node)
+
+```
+test_logsend_load     31 checks, 0 failed   (every way out wipes the secrets; a
+                                              .p12's fields -> a store record)
+test_cert_logic       72 checks, 0 failed   (+ cert_issuer_is_arrl)
+test_cert_flow        36 checks, 0 failed
+test_cert_recv      2035 checks, 0 failed
+test_cert_store       56 checks, 0 failed
+test_tx_paths      71292 checks, 0 failed   (transmit paths as strict as before;
+                                              a pre-existing entry.c failure fixed)
+test_menu_nav       9439 checks, 0 failed
+test_sim_all_pages  1413 checks, 0 failed   (LOG SEND opens from the menu)
+test_fake_tq8_guard   14 checks, 0 failed
+test_sd_paths, test_menu_tiles, test_apps_page, test_build_apps,
+test_shackbox_setup, test_lang, test_lang_font, test_layout_fonts,
+lang gen --check                      all pass
+```
+
+Rust (release): `seal_private_key_from_p12_roundtrips` passes and all 13
+`p12_vectors` pass (open the made-up K1ABC `.p12`, seal the key, open the seal,
+get the same DER back; a wrong passphrase fails).
+
+Simulator: every one of the 10 LOAD screens shot at **0 layout faults**
+(`firmware/sim/scripts/app_logsend.txt`, the `logsend demo` command): the list,
+LOAD-where, HELP, web-wait, the card finder, the wrong-file message, the
+password keyboard, CONFIRM, the station location and the seal screen. The
+overlap on CONFIRM/LOCATION (the "step N of 6" over the key) was fixed.
+
+### What is NOT done, and why
+
+1. **The seal's secure random source is not wired on the radio.** `logsend_seal`
+   gets its salt and IV from `logsend_set_random`, set from the weak
+   `logsend_platform_random`. The simulator defines it (deterministic); a radio
+   build links it to 0, so **sealing refuses rather than use weak randomness**
+   (the SEAL screen shows the warning). The remaining radio step is a kit
+   random service (`kit_radio.c` -> the NWP's `SL_NETUTIL_TRUE_RANDOM`, as
+   `wifi/web.c nwp_random`) that the app sets at start. A card app cannot reach
+   the base `nwp_random` directly, so this needs a small kit addition and a
+   radio check; it was not added here (a base/kit change that cannot be
+   verified without the radio).
+2. **The on-card store add/replace/remove and the DONE screen were not
+   exercised here.** The cloud box has no `mkfs.fat`/`mtools`, and
+   `tools/mkfat.py` is NOT on `cloud/b4-log-app`, so the simulator has no card
+   and the FAT host tests (`test_sd_layout`, `test_fat`, ...) do not run. Per
+   the work order, **the card tests are a laptop step.** The crash-safe store
+   policy itself is host-tested on a RAM fake (`test_cert_store` 56/0); the
+   `cert_store_card` driver and `cert_store_card`-backed add/remove are
+   exercised on a card.
+3. **No ARM build here** (the ARM Rust lib lands at merge). The FFI changes are
+   additive and `cargo build -p shackbox-ffi` compiles; the firmware C compiles
+   in the simulator.
+4. **The station-location step keeps only the profile name.** The grid, state,
+   county and zones belong to the logbook LOCATIONS page (B5.4 note); the glue
+   there is not written. The CONFIRM screen uses today = "no date" (the radio
+   clock is not wired into the app yet; the no-date path is the design's).
+
+### How to test on the laptop / radio (with `mkfs.fat`/`mtools`, a made-up cert)
+
+1. Build `LOGSEND-sim` and run `sim/scripts/app_logsend.txt` with a card
+   (`-c` a dir) seeded with a couple of made-up `Cn.CRT`/`Cn.SEA` in
+   `\SHACKBOX\CONFIG\TQ8`: the CERTIFICATES list shows them, DETAILS opens,
+   REMOVE deletes (the key wiped first). Fill all 8 slots: the "REMOVE one
+   first" line shows and LOAD NEW is hidden. Shots for the empty, part-filled
+   and full store.
+2. On the radio, wire the kit RNG (item 1 above), then the whole flow both ways
+   in (web page and card) with a made-up `.p12`: LOOK -> the TQSL password ->
+   CONFIRM -> LOCATION -> SEAL (time the 50,000-round seal) -> store -> DONE;
+   power off at each step leaves the old OR the new certificate on the card,
+   never an open key. `get Cn.SEA`/`Cn.CRT`/`*.P12` refused over USB and Wi-Fi;
+   the bug bundle holds no passphrase or key; the password popup is NOT on the
+   `/screen` mirror and not typeable from the web keyboard. Only then the
+   owner's own certificate (B4.7); nothing against the real LoTW service.
+
+### The seam for `cloud/b4-log-upload` (the next job)
+
+Sending the signed log opens a sealed certificate and signs the ADIF with it:
+`sbx_tq8_open_seal(Cn.SEA, passphrase)` returns the key's **PKCS#8 DER** (what
+`sbx_tq8_p12_seal` sealed); parse it into the signer (the same key reader
+`tq8::p12` uses, which needs a small public `from_pkcs8`/`RsaPrivate`
+accessor — not added here). `cert_pick` (cert_logic) chooses which loaded
+certificate signs a contact. The sealed files and the public `Cn.CRT` records
+are in `\SHACKBOX\CONFIG\TQ8` (`cert_store` / `cert_store_card`). The upload
+app asks the operator for the passphrase through `ui_entry_open_secret` (the
+same radio-only secret field) and goes through `tx_guard`; nothing here keys.
+
+Made-up certificates and Q-prefix calls only; nothing contacted LoTW or any
+service; no GPL/TQSL source read; no transmit code touched; `crates/awards` and
+`crates/dxcluster` untouched.
