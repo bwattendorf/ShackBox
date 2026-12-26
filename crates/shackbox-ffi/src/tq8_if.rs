@@ -656,7 +656,7 @@ pub unsafe extern "C" fn sbx_tq8_upload_reply(
 mod send_tests {
     use super::*;
 
-    const P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1abc_sha256.p12");
+    const P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q1abc_sha256.p12");
     const PASS: &[u8] = b"rhodeisland73";
 
     fn empty() -> SbxStr {
@@ -681,7 +681,7 @@ mod send_tests {
             ituz: s(b"8"), ja_city_gun_ku: empty(), ja_prefecture: empty(),
             ru_oblast: empty(), us_county: s(b"Middlesex"), us_park: empty(),
             us_state: s(b"MA"),
-            call: s(b"K1XYZ"), band: s(b"20M"), band_rx: empty(),
+            call: s(b"Q1XYZ"), band: s(b"20M"), band_rx: empty(),
             freq: s(b"14.074"), freq_rx: empty(), mode: s(b"FT8"),
             prop_mode: empty(), qso_date: s(b"2026-12-25"),
             qso_time: s(b"18:05:00Z"), sat_name: empty(),

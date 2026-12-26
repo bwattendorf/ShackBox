@@ -279,6 +279,28 @@ mod tests {
         assert!(!pubk.verify_sha1(&hash, &bad[..n]));
     }
 
+    /// A wrong step of the CRT gives a signature that lets anyone work out
+    /// the key's primes (Boneh, DeMillo and Lipton, 1997): whatever part of
+    /// the key was damaged, no byte of it comes out.
+    #[test]
+    fn a_wrong_signature_never_leaves() {
+        let good = [N, E, P, Q, DP, DQ, QINV].map(unhex);
+        let hash = sha1::sha1(b"ShackBox tq8 test\n");
+        for part in 1..good.len() {
+            let mut c = good.clone();
+            let last = c[part].len() - 1;
+            c[part][last] ^= 2; // (2: the primes stay odd)
+            let k = RsaPrivate::from_components(&c[0], &c[1], &c[2], &c[3], &c[4], &c[5], &c[6])
+                .unwrap();
+            let mut sig = [0u8; 256];
+            assert!(
+                matches!(k.sign_sha1(&hash, &mut sig), Err(Error::SignCheckFailed)),
+                "part {part}"
+            );
+            assert_eq!(sig, [0u8; 256], "part {part}");
+        }
+    }
+
     #[test]
     fn public_from_components_verifies() {
         let pubk = RsaPublic::from_components(&unhex(N), &unhex(E)).unwrap();

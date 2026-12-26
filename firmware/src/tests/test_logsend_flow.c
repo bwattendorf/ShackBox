@@ -709,17 +709,17 @@ static void sealed_and_deleted(void)
     CHECK_EQ(loaded(), 1);
 }
 
-/* the made-up certificate is good from 2026-12-25 to 2029-12-24 */
+/* the made-up certificate is good from 2026-12-26 to 2029-12-25 */
 static void dates(void)
 {
     static const struct { enum kit_date_src src; int y, m, d; int ok; const char *say; } t[] = {
         { KIT_DATE_NONE, 0, 0, 0, 1, "not known" },
         { KIT_DATE_CHECK, 2031, 1, 1, 1, "not known" },         /* it may be the clock chip's: never refused by */
         { KIT_DATE_GPS, 2027, 6, 1, 1, 0 },
-        { KIT_DATE_HELD, 2029, 12, 24, 1, 0 },
-        { KIT_DATE_GPS, 2029, 12, 25, 0, "it ended on 2029-12-24 and today is 2029-12-25 (GPS)" },
-        { KIT_DATE_HELD, 2031, 1, 1, 0, "it ended on 2029-12-24" },
-        { KIT_DATE_GPS, 2026, 12, 24, 0, "it is valid from 2026-12-25 and today is 2026-12-24 (GPS)" },
+        { KIT_DATE_HELD, 2029, 12, 25, 1, 0 },
+        { KIT_DATE_GPS, 2029, 12, 26, 0, "it ended on 2029-12-25 and today is 2029-12-26 (GPS)" },
+        { KIT_DATE_HELD, 2031, 1, 1, 0, "it ended on 2029-12-25" },
+        { KIT_DATE_GPS, 2026, 12, 25, 0, "it is valid from 2026-12-26 and today is 2026-12-25 (GPS)" },
     };
 
     for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) {
@@ -851,7 +851,7 @@ static void from_the_web(void)
     /* one with no password at all is for the card only */
     touch(T(KEY_LOAD_NEW));
     touch(T(KEY_WEB));
-    web.n = test_file("k1abc_nopass.p12", web.file, sizeof web.file);
+    web.n = test_file("q1abc_nopass.p12", web.file, sizeof web.file);
     turn();
     touch(T(KEY_CONTINUE));
     CHECK_EQ(u.sc, SC_LOOK);

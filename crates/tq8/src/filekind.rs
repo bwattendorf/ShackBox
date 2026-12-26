@@ -104,7 +104,7 @@ fn skip_ws(bytes: &[u8]) -> &[u8] {
 mod tests {
     use super::*;
 
-    const P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1abc_sha256.p12");
+    const P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q1abc_sha256.p12");
     const GZIP: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/a_gzip.bin");
     const PEM: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/a_pem.pem");
     const TQ6: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/a_tq6.tq6");

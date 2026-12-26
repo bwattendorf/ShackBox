@@ -1,6 +1,6 @@
 //! The `.tq8` writer against OpenSSL test data. Builds a signed file, has
 //! the system gzip decompress it, and checks the records, the signed
-//! string and the signature. Made-up data only (K1ABC / K1XYZ).
+//! string and the signature. Made-up data only (Q1ABC / Q1XYZ).
 
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -11,7 +11,7 @@ use tq8::secret::Secret;
 use tq8::writer::{build_lotw, build_lotw_each, Contact, FieldReader, Item, Location, TqWriter};
 use tq8::{base64, seal, sha1, Error, Sink};
 
-const SHA256_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1abc_sha256.p12");
+const SHA256_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q1abc_sha256.p12");
 const Q0XYZ_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q0xyz_sha256.p12");
 const SIGNDATA2: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/signdata2.txt");
 const SIGNDATA2_SIG: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/signdata2.sig");
@@ -50,7 +50,7 @@ fn example_loc() -> Location<'static> {
 }
 fn example_contact() -> Contact<'static> {
     Contact {
-        call: "K1XYZ",
+        call: "Q1XYZ",
         band: "20M",
         freq: "14.074",
         mode: "FT8",
@@ -120,7 +120,7 @@ fn writes_signed_contact_matching_openssl() {
     assert!(rec_types.contains(&&b"tSTATION"[..]));
     assert!(rec_types.contains(&&b"tCONTACT"[..]));
     // The station carries the certificate's call and DXCC.
-    assert_eq!(find(&fs, b"CALL"), Some(&b"K1ABC"[..])); // first CALL is the station's
+    assert_eq!(find(&fs, b"CALL"), Some(&b"Q1ABC"[..])); // first CALL is the station's
     assert_eq!(find(&fs, b"DXCC"), Some(&b"291"[..]));
 }
 
@@ -167,7 +167,7 @@ fn satellite_contact() {
         w.ident("x").unwrap();
         w.cert(opened.cert_der).unwrap();
         let c = Contact {
-            call: "K1XYZ",
+            call: "Q1XYZ",
             band: "70CM",
             freq: "435.300",
             band_rx: "2M",

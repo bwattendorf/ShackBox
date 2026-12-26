@@ -120,7 +120,7 @@ static struct sbx_logj_entry contact(uint32_t id, uint32_t rev, const char *call
     e.time = 180500;
     e.freq_hz = 14074000;
     e.mode = "FT8";
-    e.station_callsign = "K1ABC";
+    e.station_callsign = "Q1ABC";
     e.my_gridsquare = "FN42ab";
     e.my_state = "MA";
     e.tsrc = 'G';

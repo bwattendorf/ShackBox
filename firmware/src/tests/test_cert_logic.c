@@ -68,7 +68,7 @@ int main(void)
     CHECK(cert_date_ord(none) == 0);
 
     /* valid 2026-03-14..2029-03-14 */
-    struct cert_fields c = cert("K1ABC", D(2026, 3, 14), D(2029, 3, 14), D(2009, 5, 1), none);
+    struct cert_fields c = cert("Q1ABC", D(2026, 3, 14), D(2029, 3, 14), D(2009, 5, 1), none);
     CHECK(cert_date_status(&c, D(2027, 1, 1)) == CERT_DATE_OK);
     CHECK(cert_date_status(&c, D(2030, 1, 1)) == CERT_DATE_EXPIRED);
     CHECK(cert_date_status(&c, D(2025, 1, 1)) == CERT_DATE_NOT_YET);
@@ -94,14 +94,14 @@ int main(void)
 
     /* ---- pick among several ---- */
     struct cert_fields set[3];
-    set[0] = cert("K1ABC", D(2026, 3, 14), D(2029, 3, 14), D(2009, 5, 1), none);      /* current, open end */
-    set[1] = cert("K1ABC", D(2010, 1, 1), D(2013, 1, 1), D(2001, 1, 1), D(2009, 4, 30)); /* old run, closed */
+    set[0] = cert("Q1ABC", D(2026, 3, 14), D(2029, 3, 14), D(2009, 5, 1), none);      /* current, open end */
+    set[1] = cert("Q1ABC", D(2010, 1, 1), D(2013, 1, 1), D(2001, 1, 1), D(2009, 4, 30)); /* old run, closed */
     set[2] = cert("Q0XYZ", D(2010, 1, 1), D(2013, 1, 1), D(2001, 1, 1), D(2008, 12, 31)); /* a former call */
 
-    /* a 2020 contact as K1ABC -> the open-ended current cert (index 0) */
-    CHECK(cert_pick(set, 3, "K1ABC", D(2020, 6, 1)) == 0);
-    /* a 2005 contact as K1ABC -> the old run that covers it (index 1) */
-    CHECK(cert_pick(set, 3, "K1ABC", D(2005, 6, 1)) == 1);
+    /* a 2020 contact as Q1ABC -> the open-ended current cert (index 0) */
+    CHECK(cert_pick(set, 3, "Q1ABC", D(2020, 6, 1)) == 0);
+    /* a 2005 contact as Q1ABC -> the old run that covers it (index 1) */
+    CHECK(cert_pick(set, 3, "Q1ABC", D(2005, 6, 1)) == 1);
     /* a 2005 contact as Q0XYZ -> the former-call cert (index 2) */
     CHECK(cert_pick(set, 3, "Q0XYZ", D(2005, 6, 1)) == 2);
     /* a contact as a call with no certificate -> held (-1) */
@@ -109,19 +109,19 @@ int main(void)
     /* a Q0XYZ contact in 2020 -> no cert covers it (-1) */
     CHECK(cert_pick(set, 3, "Q0XYZ", D(2020, 1, 1)) == -1);
 
-    /* tie-break: two K1ABC certs both covering a date, the later end wins */
+    /* tie-break: two Q1ABC certs both covering a date, the later end wins */
     struct cert_fields tie[2];
-    tie[0] = cert("K1ABC", D(2000, 1, 1), D(2030, 1, 1), D(2000, 1, 1), D(2025, 1, 1));
-    tie[1] = cert("K1ABC", D(2000, 1, 1), D(2030, 1, 1), D(2000, 1, 1), D(2028, 1, 1)); /* ends later */
-    CHECK(cert_pick(tie, 2, "K1ABC", D(2010, 1, 1)) == 1);
+    tie[0] = cert("Q1ABC", D(2000, 1, 1), D(2030, 1, 1), D(2000, 1, 1), D(2025, 1, 1));
+    tie[1] = cert("Q1ABC", D(2000, 1, 1), D(2030, 1, 1), D(2000, 1, 1), D(2028, 1, 1)); /* ends later */
+    CHECK(cert_pick(tie, 2, "Q1ABC", D(2010, 1, 1)) == 1);
     /* and an open end beats any closed end */
     tie[1].qso_to = none;
-    CHECK(cert_pick(tie, 2, "K1ABC", D(2010, 1, 1)) == 1);
+    CHECK(cert_pick(tie, 2, "Q1ABC", D(2010, 1, 1)) == 1);
 
     /* 20 example contacts across the years: each lands on the right cert */
     for (int yr = 2001; yr <= 2020; yr++) {
         int want = (yr <= 2008) ? 1 : 0;               /* set[1] covers ..2009-04-30, set[0] after */
-        int got = cert_pick(set, 3, "K1ABC", D(yr, 7, 1));
+        int got = cert_pick(set, 3, "Q1ABC", D(yr, 7, 1));
         CHECK(got == want);
         if (got != want)
             printf("  year %d -> %d, wanted %d\n", yr, got, want);

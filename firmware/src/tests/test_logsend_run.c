@@ -45,7 +45,7 @@ void settings_read(size_t off, void *dst, size_t n)
 {
     memset(dst, 0, n);
     if (off == offsetof(struct settings, ft8_call))
-        strcpy(dst, "K1ABC");
+        strcpy(dst, "Q1ABC");
 }
 static int stop_at;                     /* the operator's STOP, at that call to the card */
 int ls_on_card(void (*fn)(void *), void *arg)
@@ -142,7 +142,7 @@ static void fresh(const char *type, int kb, int n)
     CHECK(card_make(type, kb));
     clock_now = NOW;
     places();
-    cert_load("k1abc_sha256.p12", "K1ABC", "Home", 1);
+    cert_load("q1abc_sha256.p12", "Q1ABC", "Home", 1);
     adi_n = 0;
     for (int i = 1; i <= n; i++) {
         char call[12];
@@ -216,7 +216,7 @@ static void held(void)
     struct sbx_logj_entry e;
 
     CHECK(card_make("-F 16", 16384));
-    cert_load("k1abc_sha256.p12", "K1ABC", "Home", 1);
+    cert_load("q1abc_sha256.p12", "Q1ABC", "Home", 1);
     server(YES);
     app_again();
     CHECK_EQ(ls_view()->state, LSV_NO_LOG);
@@ -252,7 +252,7 @@ static void held(void)
     look_();
     CHECK_EQ(ls_view()->waiting, 6);
     CHECK_EQ(ls_view()->held, 14);
-    CHECK_STR(ls_view()->call, "K1ABC");
+    CHECK_STR(ls_view()->call, "Q1ABC");
     CHECK_EQ(why_of("Q1GOOD"), -1);
     CHECK_EQ(why_of("Q2TIME"), LSH_TIME_UNCHECKED);
     CHECK_EQ(why_of("Q3HELD"), LSH_TIME_UNCHECKED);
@@ -297,7 +297,7 @@ static void held(void)
         struct cert_io io;
 
         cert_store_card_io(&io);
-        cert_load("k1abc_sha256.p12", "K1ABC", "Home", 0);
+        cert_load("q1abc_sha256.p12", "Q1ABC", "Home", 0);
         look_();
         CHECK_EQ(why_of("Q1LATE"), LSH_NO_DER);
     }

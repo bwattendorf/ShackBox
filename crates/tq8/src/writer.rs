@@ -677,11 +677,11 @@ mod tests {
         assert_eq!(service_mode("FT8").unwrap(), "FT8");
         assert_eq!(service_mode("usb").unwrap(), "SSB");
         assert!(matches!(service_mode("MFSK"), Err(Error::UnknownMode)));
-        assert!(valid_call("K1ABC"));
+        assert!(valid_call("Q1ABC"));
         assert!(valid_call("KH6/Q0ABC"));
         assert!(!valid_call("HELLO")); // no digit
         assert!(!valid_call("12345")); // no letter
-        assert!(!valid_call("/K1ABC"));
+        assert!(!valid_call("/Q1ABC"));
         assert!(!valid_call("AB"));
     }
 
@@ -696,7 +696,7 @@ mod tests {
             ..Default::default()
         };
         let c = Contact {
-            call: "K1XYZ",
+            call: "Q1XYZ",
             band: "20M",
             freq: "14.074",
             mode: "FT8",
@@ -708,7 +708,7 @@ mod tests {
         let n = build_signdata(&loc, &c, "FT8", &mut out).unwrap();
         assert_eq!(
             &out[..n],
-            b"5FN428MIDDLESEXMA20MK1XYZ14.074FT82026-12-2518:05:00Z"
+            b"5FN428MIDDLESEXMA20MQ1XYZ14.074FT82026-12-2518:05:00Z"
         );
     }
 
