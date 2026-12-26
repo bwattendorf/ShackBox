@@ -113,11 +113,20 @@ static void air(const uint8_t *b, int sync)
 }
 
 static int slot;                        /* the timeslot of the calls below: 0, 1 */
+static int emb_bad;                     /* the EMB of the bursts below can not be read, the rest can */
 /* a TDMA frame, 60 ms: @b on the timeslot, nothing on the other */
 static void frame(const uint8_t *b, int sync)
 {
+    uint8_t x[DMR_BURST_BYTES], cc, pi, lcss;
+
     if (slot)
         air(0, DMR_SYNC_NONE);
+    if (b && emb_bad) {
+        memcpy(x, b, sizeof x);
+        x[13] ^= 0x0D;                  /* bits 108 to 111, its first half */
+        CHECK(!dmr_emb(x, &cc, &pi, &lcss));
+        b = x;
+    }
     air(b, sync);
     if (!slot)
         air(0, DMR_SYNC_NONE);
@@ -181,6 +190,7 @@ static void silence_(int frames)
         frame(0, DMR_SYNC_NONE);
 }
 
+static int damage;                      /* these bits of two bytes of each fragment wrong */
 /* one voice burst at @v of the superframe; @readable 0: its embedded LC is not */
 static void make_voice(struct talk *t, int v, int readable, uint8_t b[DMR_BURST_BYTES])
 {
@@ -197,6 +207,8 @@ static void make_voice(struct talk *t, int v, int readable, uint8_t b[DMR_BURST_
     if (!readable)
         for (int k = 0; k < 4; k++)
             frag[k][0] ^= 0xFF, frag[k][2] ^= 0x3C;
+    for (int k = 0; k < 4; k++)
+        frag[k][0] ^= (uint8_t)damage, frag[k][3] ^= (uint8_t)damage;
     if (!v)
         dmr_burst_voice_sync(b, (const uint8_t(*)[9])f, VOICE_SYNC);
     else
@@ -779,6 +791,45 @@ static void t_own(void)
             CHECK_EQ(heard[CLEAR], 54);
             CHECK_EQ(heard[ENC], 0);
         }
+        /* its real LC came since: what was there before counts no more */
+        {
+            struct talk c = clear_, e = enc_;
+
+            fresh();
+            header(&c);
+            own_part(&c, 0, 12, kind);
+            voice_part(&c, 12, 18, 0);
+            own_part(&e, 0, 30, kind);
+            CHECK_EQ(heard[CLEAR], 54);
+            CHECK(heard[ENC] <= 6);
+        }
+        /* the EMB of one burst of its first superframe not read: nothing to
+         * compare with */
+        for (int v = 1; v < 6; v++) {
+            struct talk c = clear_;
+
+            fresh();
+            header(&c);
+            own_part(&c, 0, v, kind);
+            emb_bad = 1;
+            own_part(&c, v, v + 1, kind);
+            emb_bad = 0;
+            own_part(&c, v + 1, 60, kind);
+            CHECK(heard[CLEAR] <= 39);
+        }
+        /* forgotten with a doubt, a burst lost in the same call */
+        {
+            struct talk c = clear_;
+
+            fresh();
+            header(&c);
+            own_part(&c, 0, 18, kind);
+            CHECK_EQ(slots[slot].own, OWN_KNOWN);
+            silence_(1);
+            own_part(&c, 0, 1, kind);
+            CHECK_EQ(begins, 1);
+            CHECK_EQ(slots[slot].own, OWN_NO);
+        }
         /* an encrypted call straight after such a one: as after any other */
         sum = 0;
         for (int same = 0; same < 2; same++)
@@ -799,6 +850,24 @@ static void t_own(void)
         printf("test_dmr_priv.c: encrypted straight after a clear call with no LC in its place (%d): %d.%02d frames on average\n",
                kind, sum / 144, sum * 100 / 144 % 100);
         CHECK(sum <= 144 * 3);
+    }
+    /* what repeats is the LC with the privacy bit, damaged the same way each
+     * time so that it is never read: that is no clear call, whatever its
+     * header said (a PI header before that one, lost) */
+    for (int bit = 0; bit < 8; bit++) {
+        struct talk e = enc_;
+
+        if (bit == 1)                   /* row 1 holds the options */
+            continue;
+        e.options = 0;
+        fresh();
+        header(&e);
+        e.options = 0x40;
+        damage = 0x80 >> bit;
+        voice_part(&e, 0, 60, 0);
+        damage = 0;
+        CHECK_EQ(any_crypt, 0);         /* it was not read */
+        CHECK(heard[ENC] <= 6);
     }
 }
 
@@ -839,6 +908,20 @@ static void t_end(void)
         CHECK(most <= 12);
     }
     printf("test_dmr_priv.c: 33 frames held at a call's end, the next call 0 to 720 ms after it: %d frames of 13 calls lost\n", lost);
+    {                                   /* the receiver started again before that is done: nothing is left */
+        struct talk c = clear_;
+
+        fresh();
+        header(&c);
+        voice_part(&c, 0, 6, 0);
+        voice_part(&c, 6, 18, 9999);
+        terminator(&c);
+        CHECK_EQ(closing, 1);
+        fresh();
+        CHECK_EQ(closing, 0);
+        silence_(4);
+        CHECK_EQ(total + begins + ends, 0);
+    }
     for (int more = 0; more < 12; more++) {     /* its LC says it just before the end: 36 held then */
         struct talk c = clear_;
 

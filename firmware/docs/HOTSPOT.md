@@ -339,6 +339,23 @@ only its lost PI header marks looks the same. All of this is from made-up
 bursts; it needs a check on the bench: **one clear call of more than 10 s from
 the DMR handheld has to reach the network whole.**
 
+Where this rule is wrong, all measured with made-up bursts:
+
+- *A clear call that is cut.* What the handheld always sends in the LC's place
+  is a readable LC of another kind (an unknown FLCO, e.g. 0x3A) that has the
+  call's own IDs in it and a 1 where a voice LC has its Privacy bit. That looks
+  like the same talker's encrypted LC: 12 of 288 frames reach the network. With
+  a 0 there, or with other contents, all 288 do.
+- *An encrypted call that looks clear.* Its voice LC header does not set the
+  Privacy bit, its PI header comes before that one and is lost, and the same
+  unusable thing is in the LC's place in every superframe: all of it reaches
+  the network. If the lost PI header came after the voice LC header, at most 42
+  frames do. (With a readable LC that does not set the bit either, a lost PI
+  header lets all of it through in any order: "What cannot be known", below.)
+- *An encrypted call straight after a clear one*, no burst between, when both
+  send the very same thing that is no LC, and it has no header that was
+  received: nothing tells them apart, all of it reaches the network.
+
 **A PI header burst that is none.** With many bit errors a call's voice LC
 header or terminator can read as a PI header (1 in 4300 at 6 %). If what it
 holds passes as one of those two, the hotspot only waits until the call's LC
