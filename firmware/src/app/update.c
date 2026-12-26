@@ -3,6 +3,7 @@
  * true at every card write, docs/cloud/update-radio.md for the tests. */
 #include "FreeRTOS.h"
 #include "task.h"
+#include "board.h"
 #include "update.h"
 #include "errors.h"
 #include "fat.h"
@@ -94,10 +95,15 @@ static int done_(int r)
 }
 
 /* Before a second try: the driver has just abandoned the transfer that
- * failed, and the card may still be busy with it. */
+ * failed, and the card may still be busy with it. The switch-off comes here
+ * with the scheduler held (app_switch_off, upd_trial_clean_end), where
+ * FreeRTOS stops at a vTaskDelay: the CPU's own counter then. */
 void upd_card_pause(void)
 {
-    vTaskDelay(pdMS_TO_TICKS(50));
+    if (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING)
+        vTaskDelay(pdMS_TO_TICKS(50));
+    else
+        delay_ms(50);
 }
 
 /* fat_find_in, tried twice */
@@ -1095,11 +1101,12 @@ int upd_install(int consent)
     }
     bookkeeping_path(p, sizeof p, SDP_UPD_DL);
     delete_path(p);
+    if (st == 4)
+        mixed_over();                   /* before the marker goes: cut here, the next start does it */
     unmark_busy();
     u.offered = 0;
     if (st == 4) {
         changed = 1;
-        mixed_over();
         log_write(LOG_INFO, TAG, "installed; restarting");
         if (u.restart_asked && u.io->restart)
             u.io->restart(u.io->ctx);
@@ -1168,10 +1175,11 @@ static int go_back(int trial)
                   u.card_err);
         return UPD_E_BROKEN;
     }
+    if (st == 4)
+        mixed_over();
     unmark_busy();
     if (st == 4) {
         changed = 1;
-        mixed_over();
         if (u.restart_asked && u.io->restart)
             u.io->restart(u.io->ctx);
         return 0;
@@ -1220,6 +1228,23 @@ static int drop_download(void)
     return 0;
 }
 
+/* MIXED.TXT is only written when no signed manifest on the card says what
+ * is installed. With a signed INSTALLD.TXT beside it an install has worked
+ * since, and was cut before it could delete the mark. */
+static void mixed_ended(void)
+{
+    char p[UPD_PATH];
+    int n;
+
+    if (!upd_mixed())
+        return;
+    bookkeeping_path(p, sizeof p, SDP_UPD_INSTALL);
+    n = read_small(p, u.inst, UPD_MANIFEST_MAX);
+    if (n > 0 && sbx_upd_offer_in(u.plan, u.inst, (uint32_t)n, 0, 0, 0) >= 0)
+        mixed_over();
+    u.offered = 0;
+}
+
 int upd_recover(void)
 {
     char p[UPD_PATH], ip[UPD_PATH], vp[UPD_PATH];
@@ -1247,6 +1272,7 @@ int upd_recover(void)
                   (unsigned)u.freed, (unsigned)u.mirrored);
     if (r == E_CARD || r == E_TIMEOUT || r == E_NOCARD)
         return UPD_E_CARD;
+    mixed_ended();
     /* a cut swap or rollback: the planner puts the old files back. What
      * cannot be read stops here, PENDING.TXT kept: junk is what was read
      * and is none, or what is not there. */

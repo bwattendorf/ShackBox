@@ -98,7 +98,8 @@ and Transmit OFF, and have a card reader and a full copy of the card ready.
 4. **A real power cut during the swap**: the next start mends the card and
    the page says so.
 5. **The card out, or bad, at a start**: the time until the screen comes
-   (reckoned: about 6 s, 11 s at worst), the page says that the card could
+   (reckoned: about 6 s, 11 s at worst; with a version on trial about 10 s,
+   21 s at worst), the page says that the card could
    not be read, and the radio does not restart over and over. Also whether
    the second read works right after a real card error: the driver abandons
    the transfer, then waits 50 ms (`upd_card_pause`).
@@ -106,6 +107,10 @@ and Transmit OFF, and have a card reader and a full copy of the card ready.
    radio goes off (27.5 s at the very worst) and the next start is good. If
    the 15 s wait for the card runs out, the settings, the memories and the
    log are not saved, and a start on trial counts as a bad one.
+7. **POWER with the card out, on trial**: with a version on trial, take the
+   card out within 60 s of the start and hold POWER. The radio must go off,
+   and must not start the loader. (The update's start count is taken back
+   there with the tasks held: a FreeRTOS wait would stop the program.)
 
 The format and the planner are `docs/UPDATE_MANIFEST.md` and
 `crates/update` (cloud/online-update, merged). **No change to

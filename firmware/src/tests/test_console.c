@@ -218,6 +218,22 @@ static int got_has(const char *s)
     return 0;
 }
 
+/* a network client that takes @net_room more bytes */
+static int net_room, net_waits;
+static unsigned net_session(void) { return 1; }
+static int net_read(void *p, int n) { return 0; }
+static int net_write(const void *p, int n)
+{
+    n = n < net_room ? n : net_room;
+    net_room -= n;
+    return n;
+}
+static void net_wait(void)
+{
+    net_waits++;
+    host_ticks += TICKS_PER_MS;
+}
+
 #define LIMIT ((uint32_t)WATCHDOG_SECONDS * TICKS_PER_SEC)
 
 int main(void)
@@ -269,6 +285,37 @@ int main(void)
     got_n = 0;
     run("echo back\r");
     CHECK(got_has("echo back\r\nback\r\nic705> "));
+
+    /* a fault with a network client whose buffer is full: recover_main()
+     * (rtos/watchdog.c) says why with the tick stopped, so nothing may wait
+     * there for the Wi-Fi task; what fits goes out */
+    {
+        static const struct remote_link net = { net_session, net_read, net_write, net_wait };
+        struct link *usb = cur;
+
+        remote_add_link(&net);
+        cur = &links[1];
+        CHECK(cur->ops == &net);
+        net_room = 5;
+        say("APP.BIN stopped: %s\n", "one");
+        CHECK(net_waits > 0);           /* an ordinary moment: it waits */
+        cur->stalled = 0;
+        net_waits = 0;
+        net_room = 5;
+        remote_no_wait();
+        say("APP.BIN stopped: %s\n", "two");
+        CHECK_EQ(net_waits, 0);
+        CHECK_EQ(net_room, 0);
+        /* the USB port is polled, not waited for: all of it, as before */
+        cur = usb;
+        host_reset(100000);
+        say("%s", "a line for the cable\n");
+        for (int i = 0; i < 1000 && pending; i++, host_ticks += TICKS_PER_MS)
+            usb_poll();
+        CHECK(got_has("a line for the cable"));
+        no_wait = 0;
+        links[1].ops = 0;
+    }
 
     /* a command given no words, or fewer than it might read, finds "" in
      * every slot after them, never an unset pointer: a bare "tx" read its

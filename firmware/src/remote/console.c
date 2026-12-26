@@ -150,6 +150,13 @@ int remote_send(const void *p, int n)
     return remote_open() ? cur->ops->write(p, n) : 0;
 }
 
+static int no_wait;                     /* remote_no_wait */
+
+void remote_no_wait(void)
+{
+    no_wait = 1;
+}
+
 /* printf to the port; "\n" goes out as "\r\n" */
 void say(const char *fmt, ...)
 {
@@ -181,6 +188,8 @@ void say(const char *fmt, ...)
             cur->stalled = 1;           /* the host stopped reading: what */
             break;                      /* does not fit now is dropped */
         }
+        if (done < k && no_wait && !remote_local())
+            break;
         if (done < k)
             cur->ops->wait();
     }

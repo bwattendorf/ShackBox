@@ -218,7 +218,9 @@ together, but an app or a map that came with the new version may be left.
 That can not be mended by itself: `MIXED.TXT` is written, before
 `PENDING.TXT` is deleted, so that a second power cut does not lose it, and the page says
 "The cut update may have left a newer app or map: INSTALL again", until an
-install or GO BACK works.
+install or GO BACK works (or the next start finishes one that was cut late).
+The page also says so when that file is the same in both versions: without
+`KEPT.TXT` nothing on the card can tell.
 
 **Going back** (GO BACK on the page, `update rollback` on the console, or
 the trial by itself): `INSTALLD.TXT` must verify and be for this radio

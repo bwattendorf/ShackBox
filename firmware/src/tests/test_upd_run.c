@@ -277,6 +277,54 @@ static void test_ordinary_use(void)
     CHECK(back_to_r1(1));
 }
 
+/* POWER held with a version on trial: app_switch_off holds the scheduler
+ * before it takes the start's count back, and the card may fail there: no
+ * wait of FreeRTOS's then (the stand-in vTaskDelay fails the test). One
+ * passing error at each read: the count is still taken back, but for a
+ * read that is part of the delete itself. */
+static void test_off_card_error(void)
+{
+    uint8_t *before;
+    int all = 0, left = 0;
+
+    updated(1);
+    start();
+    CHECK_EQ(count(), 1);
+    before = malloc(image_size);
+    memcpy(before, image, image_size);
+    for (long j = 0; !all; j++) {
+        uint32_t t;
+
+        memcpy(image, before, image_size);
+        power_on();
+        start();                        /* its count: 2 */
+        reads = 0;
+        fail_read = j;
+        sched_held = 1;
+        t = host_ticks;
+        upd_run_leaving();
+        t = host_ticks - t;
+        sched_held = 0;
+        all = reads <= j;
+        CHECK(t < 200 * TICKS_PER_MS);
+        power_on();
+        left += count() != 0;
+        CHECK_EQ(which_set(&r1, &r2), 2);
+    }
+    CHECK(left <= 2);                   /* the reads inside fat.c's own delete, not tried again: one bad start */
+    /* the card out */
+    memcpy(image, before, image_size);
+    power_on();
+    start();
+    card_dead = sched_held = 1;
+    upd_run_leaving();
+    card_dead = sched_held = 0;
+    power_on();
+    CHECK_EQ(count(), 2);               /* counted: nothing could be written */
+    no_faults();
+    free(before);
+}
+
 /* H-B: the owner's own files, copied with a card reader */
 static void test_by_hand(void)
 {
@@ -985,6 +1033,61 @@ static void test_mixed_said(void)
     CHECK(said > 0);
 }
 
+/* MIXED.TXT there and the INSTALL that ends it cut at each of its writes:
+ * once the starts after it have finished it, nothing is left to say; if
+ * they went back, or it was cut in the download, it is still said */
+static void test_mixed_ended(void)
+{
+    uint8_t *mixed = malloc(image_size);
+    int done = 0, late = 0, back = 0;
+
+    for (long k = 0; !done; k++) {      /* the first cut that leaves a new app */
+        char p[UPD_PATH];
+
+        r1_card(0, 1);
+        writes = 0;
+        cut_at = k;
+        install(&r2, 1, 0);
+        CHECK(writes > k);
+        power_on();
+        if (!on_card(SDP_UPD_PENDING))
+            continue;
+        bookkeeping_path(p, sizeof p, SDP_UPD_KEPT);
+        delete_path(p);
+        start();
+        start();
+        done = upd_mixed();
+    }
+    memcpy(mixed, image, image_size);
+    done = 0;
+    for (long k = 0; !done; k++) {
+        memcpy(image, mixed, image_size);
+        power_on();
+        unit_power_off();
+        changed = 0;
+        unit_seq = 1;
+        writes = 0;
+        cut_at = k;
+        install(&r2, 1, 0);
+        done = writes <= k;
+        power_on();
+        start();
+        start();
+        CHECK(!on_card(SDP_UPD_PENDING));
+        if (which_set(&r1, &r2) == 2) {
+            CHECK_EQ(upd_mixed(), 0);
+            late++;
+        } else {
+            CHECK_EQ(upd_mixed(), 1);
+            back++;
+        }
+    }
+    printf("test_upd_run: MIXED.TXT there, the next INSTALL cut: installed %d, back %d\n", late, back);
+    CHECK(late > 2);
+    CHECK(back > 2);
+    free(mixed);
+}
+
 /* the same, and that start is cut too, at each of its writes: a new app
  * left is still said once the starts after it are done */
 static void test_mixed_cut(void)
@@ -1247,6 +1350,8 @@ int main(void)
     test_offer_kept();
     test_mixed_said();
     test_mixed_cut();
+    test_mixed_ended();
+    test_off_card_error();
     test_card_unread();
     test_passing_error(0, 3);
     test_passing_error(1, 3);
