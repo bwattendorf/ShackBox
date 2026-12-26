@@ -393,6 +393,13 @@ int tx_guard_ceiling(void)
     return m < TX_GUARD_POWER_MAX_PCT ? m : TX_GUARD_POWER_MAX_PCT;
 }
 
+int tx_guard_ceiling_now(void)
+{
+    int m = tx_guard_ceiling();
+
+    return tx_guard_keyed_src() == TXG_SRC_HOTSPOT && m > TX_GUARD_HOTSPOT_PCT ? TX_GUARD_HOTSPOT_PCT : m;
+}
+
 static volatile int hold;               /* TXG_HOLD_*: none at power-on */
 
 void tx_guard_hold(int how)
@@ -1669,7 +1676,7 @@ uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand)
 
     if (!t)
         return 0;
-    cap = tx_guard_drive_of(t, tx_guard_ceiling());   /* Max TX Power, under the build cap */
+    cap = tx_guard_drive_of(t, tx_guard_ceiling_now());   /* Max TX Power, under the build cap; the hotspot's 1 % */
     if (st.folded || st.temp_down)
         d = t[0];                       /* MIN */
     else if (by_hand >= 0)

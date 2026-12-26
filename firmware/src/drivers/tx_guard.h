@@ -892,6 +892,16 @@ int tx_guard_set_max_power(int pct);
 int tx_guard_max_power_of(int saved);
 /* the ceiling in force, percent: the lower of the two above */
 int tx_guard_ceiling(void);
+/* The hotspot's own ceiling (Bruce, 2026-12-26: "the hotspot should be 1%
+ * power"): a call relayed for a network (TXG_SRC_HOTSPOT) is never keyed
+ * above this, whatever Max TX Power, RF POWER or a drive by hand say; its
+ * handheld is in the same house. From the key-up to the unkey: a PTT
+ * pressed meanwhile does not lift it. */
+#define TX_GUARD_HOTSPOT_PCT 1
+/* the ceiling of the transmission now, percent: tx_guard_ceiling(), and
+ * the hotspot's while it is the one keyed. The drive is held to this one;
+ * the knobs and the pages show the other, which no call changes */
+int tx_guard_ceiling_now(void);
 /* by hand ("tx bias", expert): at most this above the radio's own bias */
 #define TX_GUARD_BIAS_MARGIN 0x10
 /* RF POWER @pct held to 0..tx_guard_ceiling() */
@@ -900,7 +910,7 @@ int tx_guard_power(int pct);
  * 100 TUNE), straight lines between the points, MIN for 0 % (no ceiling) */
 uint8_t tx_guard_drive_of(const uint8_t *t, int pct);
 /* the drive to aim at: @by_hand (0..FF; -1 none) or @pct through @t,
- * never above the ceiling's (tx_guard_ceiling) drive on @t; MIN while folded back (SWR);
+ * never above the ceiling's (tx_guard_ceiling_now) drive on @t; MIN while folded back (SWR);
  * 0 with no table (@t 0) */
 uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand);
 /* the drive DAC from @now toward @target, TX_GUARD_SLEW_UP steps a call

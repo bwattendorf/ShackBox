@@ -49,7 +49,7 @@ skimmer as card apps. Beta.4 adds many more. Receive-only unless noted:
 The hotspot (MENU 2 > DV GW) links **D-STAR, DMR, YSF and M17** networks
 over Wi-Fi. **P25 reflectors have sound too** (new; checked against published examples and on the computer, not yet on a live reflector). You can not talk to a P25 reflector yet. NXDN reflectors still only show who is talking, because no published source says where the voice is in their packets.
 DMR is the open digital-voice standard used by MOTOTRBO and other DMR
-radios; ShackBox speaks DMR and is not a Motorola product. **Cross-mode** (XCODE) converts the voice, so a DMR handheld can use a D-STAR, YSF or M17 network. **NET VOICE** is one page to pick a network and room. **Network Terminal** lets you talk to a network on the radio's own microphone, never on the air. RF transmit to a handheld is off until you turn it on. All of this is tested on a computer only.
+radios; ShackBox speaks DMR and is not a Motorola product. **Cross-mode** (XCODE) converts the voice, so a DMR handheld can use a D-STAR, YSF or M17 network. **NET VOICE** is one page to pick a network and room. **Network Terminal** lets you talk to a network on the radio's own microphone, never on the air. RF transmit to a handheld is off until you turn it on, and then always at 1 % power, whatever Max TX Power says. All of this is tested on a computer only.
 
 ## Other changes
 

@@ -414,6 +414,11 @@ HOTSPOT.TXT's `NET2=` and `NET3=` lines). Off by default: docs/HOTSPOT_AUTO.md.
 
 ## Transmit
 
+**Power: 1 %, always** (Bruce, 2026-12-26). A network call is keyed at 1 % of
+RF POWER (about 0.1 W) even with Max TX Power at 100 %: the handheld is in the
+same house (`TX_GUARD_HOTSPOT_PCT`, tx_guard_ceiling_now). Your own PTT, once
+the hotspot has unkeyed, has your own power. There is no setting for it.
+
 `src/app/hotspot_tx.h`: `GEN_TX_BENCH_HOTSPOT 1`, the owner's decision of
 2026-12-25: the hotspot's own lock is open at power-on. A network call
 still goes on the air only with SET > Function > Transmit ON (OFF at every
