@@ -14,6 +14,7 @@
 #include "dsp_files.h"
 #include "duplex.h"
 #include "fpga_choice.h"
+#include "fpga_start.h"
 #include "gen_tx.h"
 #include "handover.h"
 #include "heap.h"
@@ -291,7 +292,7 @@ static void dsp_task(void *arg)
 {
     const struct dsp_image *fpga, *prog;
     struct settings s;
-    int e = -1;
+    int e;
 
     portTASK_USES_FLOATING_POINT();     /* gen_tx_poll runs the modes' callbacks here, as in
                                            ShackBox's dsp_task: the library is hard-float */
@@ -300,32 +301,9 @@ static void dsp_task(void *arg)
     if (s.ref_trim)
         radio_ref_trim(s.ref_trim - 1);
     {
-        const struct dsp_image *ours = dsp_files_ours();
         const char *note;
-        int choice = fpga_choice_now, file = dsp_files_ours_present(), ok = 0;
-        int release = 0;                /* the image loaded is the release's (fpga_choice.h) */
 
-        if (fpga_choice_try(choice, file)) {
-            radio_fpga_ours = 1;
-            tx_guard_test_fpga(1);
-            if (ours) {
-                release = fpga_choice_is_release(ours->data, ours->size);
-                e = dsp_start(ours, prog);
-            }
-            ok = e == DSP_OK;
-            if (!ok) {
-                radio_fpga_ours = 0;
-                tx_guard_test_fpga(0);
-            } else if ((release = fpga_choice_started_release(ours->data, ours->size, release))) {
-                LOGI("started on Open705's FPGA (FPGATEST.BIN), the release's design");
-            } else if (tx_enable_fpga_carried(tx_carried)) {
-                LOGW("transmit on Open705's test FPGA allowed, as the operator allowed it in ShackBox");
-            }
-        }
-        if (fpga_choice_start(choice, file, ok, release, &note) == FPGA_STOCK && e != DSP_OK)
-            e = dsp_start(fpga, prog);
-        if (note)
-            LOGW("%s", note);
+        e = fpga_start(fpga_choice_now, fpga, prog, tx_carried, &note);     /* as ShackBox (fpga_start.h) */
     }
     if (e != DSP_OK) {
         LOGE("the DSP did not start: %s", dsp_error(e));

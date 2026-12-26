@@ -1628,6 +1628,16 @@ void watchdog_feed(void)
 }
 volatile int radio_vd_mv = 7400;
 struct radio_tx_state radio_tx;
+static int card_work, keyed;            /* tx_guard_card_work; tx_guard_keyed_now */
+#define TX_GUARD_H
+__attribute__((weak)) void tx_guard_card_work(int on)   /* (test_upd_run's own) */
+{
+    card_work = on;
+}
+__attribute__((weak)) int tx_guard_keyed_now(void)
+{
+    return keyed;
+}
 void *page_mem_take(size_t n, const char *what)
 {
     void *p;

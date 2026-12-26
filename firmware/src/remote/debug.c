@@ -81,8 +81,7 @@ int cmd_mw(int argc, char **argv)
     if (!ok1 || !ok2 || !w || a & (w / 8 - 1))
         return CMD_USAGE;
     if (!tx_guard_raw_ok(remote_local())) {
-        say("mw: refused; %s\n", remote_local() ? "transmit is off (SET > Function > Transmit)"
-                                                : "the USB console only");
+        say("mw: refused; %s\n", tx_guard_raw_why(remote_local()));
         return CMD_OK;
     }
     if (w == 8)

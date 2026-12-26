@@ -16,7 +16,8 @@
  *    is no background check (Bruce, 2026-12-24).
  *  - Never while transmitting, nor while SET > Function > Transmit is ON
  *    (the radio's "transmitting" for the planner: refused at the touch, a
- *    download stopped if it comes ON), nor on a low battery
+ *    download stopped if it comes ON; and while a job changes the card
+ *    tx_guard refuses every key-up, tx_guard_card_work), nor on a low battery
  *    (radio_vd_mv < BATT_CLEAR_MV). Nothing here keys, or can key.
  *  - Card files only (update.c's allow-list): never the radio's flash or
  *    EEPROM, Icom's files, settings, EEPROM backups, WIFI.TXT or logs.
@@ -87,7 +88,11 @@ void upd_run_status(struct upd_run_status *out);
 void upd_run_poll(void);
 /* the remote task, once the card is open (main.c card_ready), after
  * sdp_start: the start's recovery, and a trial boot's count/auto-revert */
-void upd_run_start(void);
+/* 1: the card was changed and the radio is about to restart; else 0. Called
+ * with SET > Function > Transmit still OFF (main.c: turned on again as left
+ * only after it, and not when it says 1): a version that failed its trial
+ * is not put back while Transmit is ON. */
+int upd_run_start(void);
 /* the remote task, every turn (main.c card_poll): once a core install's
  * trial has run well (UPD_CONFIRM_MS, UPD_PROOF_MS), keep the new version:
  * two small files deleted, no work memory, whatever the page holds. Cheap

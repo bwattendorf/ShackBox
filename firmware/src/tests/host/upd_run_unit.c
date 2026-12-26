@@ -36,6 +36,7 @@ void watchdog_feed(void);
 
 struct gps_state gps;
 int unit_tx_on, unit_restarts;
+int unit_card_work, unit_worked, unit_keyed;      /* tx_guard_card_work: now; times said */
 
 int timeset_ok(const struct gps_state *g, uint32_t now)
 {
@@ -50,6 +51,17 @@ uint32_t track_unix(int y, int mo, int d, int h, int m, int s)
 int tx_guard_enabled(void)
 {
     return unit_tx_on;
+}
+
+void tx_guard_card_work(int on)
+{
+    unit_card_work = on != 0;
+    unit_worked += on != 0;
+}
+
+int tx_guard_keyed_now(void)
+{
+    return unit_keyed;
 }
 
 void remote_task_restart(void)
@@ -69,7 +81,7 @@ void unit_power_off(void)
     memset(&job, 0, sizeof job);
     asked_op = 0;
     trial_watch = 0;
-    unit_restarts = unit_tx_on = unit_heap_short = 0;
+    unit_restarts = unit_tx_on = unit_heap_short = unit_card_work = unit_worked = unit_keyed = 0;
     trial_counted = restarting = switching_off = 0;
     proof_at = 0;
 }

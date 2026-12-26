@@ -3386,6 +3386,17 @@ static int tx_poll(void)
                  radio_pll_unlk(), (unsigned long)(radio_rx_hz(radio.hz) / 1000000),
                  (unsigned long)(radio_rx_hz(radio.hz) % 1000000));
         }
+        /* an online update began while the LO was tuned above (upd_run.c looks
+           for a key-up only once, just after it says so) */
+        if (want > 0 && !radio_tx.on && why == TXG_OK && tx_guard_card_working()) {
+            if (radio.rx && tx_hz != radio_rx_hz(radio.hz))
+                rx_retune(radio_rx_hz(radio.hz));
+            why = TXG_CARD_WORK;
+            radio_tx_refused = tx_guard_why_text(why);
+            radio_tx_refused_band = 1;
+            radio_tx_refusals++;
+            LOGW("TX refused: %s", tx_guard_why_text(why));
+        }
         if (by_vox && want > 0 && !radio_tx.on && why != TXG_OK)
             vox_off(tx_guard_why_text(why));    /* VOX refused (the TX frequency's refusals too): OFF, the operator turns it on again */
         if (want > 0 && !radio_tx.on && radio.rx && why == TXG_OK) {

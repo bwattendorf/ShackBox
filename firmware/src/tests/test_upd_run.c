@@ -24,7 +24,7 @@ int test_update_main(int argc, char **argv);
 
 extern uint8_t *unit_keys;
 extern uint32_t unit_seq;
-extern int unit_tx_on, unit_restarts, unit_heap_short;
+extern int unit_tx_on, unit_restarts, unit_heap_short, unit_card_work, unit_worked, unit_keyed;
 void unit_power_off(void);
 int unit_holds_work(void);
 
@@ -97,6 +97,8 @@ static int by_hand(const char *path, struct rel *r, int i)
     return resolve(path, 0, &dir, name) || fat_write(dir, name, al, r->size[i], 0x5B99, 0x6123);
 }
 
+static int tx_saved, start_said;        /* Transmit left ON; upd_run_start's answer */
+
 /* switched on: as far as card_ready goes. The battery is not measured yet
  * (drivers/radio.c). With @cut or @fail >= 0 that write is lost. */
 static void start_with(long cut, long fail)
@@ -109,7 +111,11 @@ static void start_with(long cut, long fail)
     writes = 0;
     cut_at = cut;
     fail_one = fail;
-    upd_run_start();
+    start_said = upd_run_start();
+    /* card_ready after it: Transmit as the operator left it, ON here when
+       tx_saved, unless the radio is about to restart */
+    if (!start_said)
+        unit_tx_on = tx_saved;
 }
 
 static void start(void)
@@ -180,6 +186,63 @@ static void test_crash_loop(void)
         CHECK_EQ(unit_restarts, 0);
         CHECK_EQ(writes, 0);
         CHECK(back_to_r1(record));
+    }
+}
+
+/* Transmit left ON (Bruce, 2026-12-26: remembered over a power-off) changes
+ * nothing of it: three bad starts, then the old version; a card half
+ * changed mended. main.c's order (tests/../tools/test_tx_paths.py holds it)
+ * is start_with's. No job begins with RF on, and none comes on during one */
+static void test_transmit_on(void)
+{
+    struct upd_run_status s;
+
+    tx_saved = 1;
+    test_crash_loop();
+    updated(1);
+    for (int i = 0; i < UPD_TRIAL_BOOTS; i++) {
+        start();
+        CHECK_EQ(start_said, 0);
+        CHECK_EQ(unit_tx_on, 1);
+        CHECK_EQ(unit_card_work, 0);    /* over: key-ups as ever */
+    }
+    start();
+    CHECK_EQ(start_said, 1);            /* restarting: Transmit not turned on */
+    CHECK_EQ(unit_tx_on, 0);
+    CHECK_EQ(unit_card_work, 1);        /* and nothing keys until then */
+    CHECK(back_to_r1(1));
+    /* the page's GO BACK with Transmit ON: refused as before */
+    updated(1);
+    start();
+    radio_vd_mv = 7400;
+    CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
+    upd_run_poll();
+    upd_run_status(&s);
+    CHECK_EQ(s.result, -7);
+    CHECK_EQ(which_set(&r1, &r2), 2);
+    CHECK_EQ(unit_card_work, 0);
+    tx_saved = 0;
+    /* RF on: no job at all, whatever the switch says; the card untouched */
+    for (int how = 0; how < 2; how++) {
+        updated(1);
+        for (int i = 0; i < UPD_TRIAL_BOOTS; i++)
+            start();
+        radio_vd_mv = 7400;
+        writes = 0;
+        (how ? (void)(unit_keyed = 1) : (void)(radio_tx.on = 1));
+        CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
+        upd_run_poll();
+        upd_run_status(&s);
+        CHECK_EQ(s.result, -7);
+        CHECK_EQ(writes, 0);
+        CHECK(unit_worked > 0);
+        CHECK_EQ(unit_card_work, 0);
+        radio_tx.on = unit_keyed = 0;
+        CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
+        upd_run_poll();
+        CHECK_EQ(unit_restarts, 1);
+        CHECK_EQ(unit_card_work, 1);
+        CHECK(back_to_r1(1));
     }
 }
 
@@ -1335,6 +1398,7 @@ int main(void)
     clean = malloc(image_size);
     memcpy(clean, image, image_size);
     test_crash_loop();
+    test_transmit_on();
     test_go_back();
     test_ordinary_use();
     test_by_hand();
@@ -1342,6 +1406,9 @@ int main(void)
     test_confirm();
     test_two_trials();
     test_lost_writes(0, 0);
+    tx_saved = 1;                       /* the same with Transmit left ON */
+    test_lost_writes(0, 0);
+    tx_saved = 0;
     test_lost_writes(0, 1);
     test_lost_writes(1, 0);
     test_lost_writes(1, 1);

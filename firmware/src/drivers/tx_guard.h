@@ -60,6 +60,7 @@ enum tx_guard_why {
     TXG_CP_CC,                          /* ... its transmit rule COLOR CODE FREE: its color code in use */
     TXG_CP_TELL,                        /* ... its transmit rule: the radio cannot tell (SQL open, not listened yet) */
     TXG_HELD_START,                     /* the PTT or the key held since the start: let go, then press (tx_guard_ptt, _key) */
+    TXG_CARD_WORK,                      /* an online update is changing the card (tx_guard_card_work) */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -242,6 +243,14 @@ int tx_guard_enabled_of(int saved);
  * is keyed: a raw register or DAC write could key the transmitter round
  * every check here, or lift the drive over the cap while keyed. 1 = yes. */
 int tx_guard_raw_ok(int local);
+/* why not, for the console's answer; 0 when it may */
+const char *tx_guard_raw_why(int local);
+/* An online update's job changes the card's program files, and may restart
+ * the radio (app/upd_run.c, app/update_cmd.c): every key-up refused
+ * meanwhile, TXG_CARD_WORK, whatever Transmit says. It does not end one
+ * already on: the job looks for that first. 0 at power-on. */
+void tx_guard_card_work(int on);
+int tx_guard_card_working(void);
 
 /* 70 cm from 420 MHz: 97.303(m)(1) takes 420-430 MHz away north of Line A
  * (near the Canadian border), so the plan starts at 430 unless this is 1
@@ -546,7 +555,11 @@ void tx_guard_ptt(int held);
 /* ... and the same for the KEY jack (a paddle, a straight key), whenever it
  * is read. Both: what is held when it is first told after a start was not
  * pressed since: a PTT stuck, wedged or held during the start is no touch
- * and keys nothing, TXG_HELD_START, until it was let go once. */
+ * and keys nothing, TXG_HELD_START, until it was let go once. The key has
+ * no debounce of its own in radio.c (one would delay the keying), so what
+ * is told open must be so TXG_KEY_OPEN_POLLS times in a row to count as let
+ * go: one open reading of a noisy or stuck line does not. */
+#define TXG_KEY_OPEN_POLLS 5
 void tx_guard_key(int held);
 /* The latches (high SWR; later ones too) cleared, by a key on the screen
  * or the console: only with the transmitter off and the PTT let go.

@@ -38,6 +38,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_CP_NOT] = "not as the code plug channel says",
     [TXG_CP_CC] = "the channel's color code is in use",
     [TXG_CP_TELL] = "cannot tell if the channel is free (SQL)",
+    [TXG_CARD_WORK] = "an online update is at work",
 };
 
 const char *tx_guard_why_text(int why)
@@ -365,6 +366,28 @@ int tx_guard_raw_ok(int local)
     return local && tx_enabled && tx_guard_hand() && !tx_guard_keyed_now();
 }
 
+const char *tx_guard_raw_why(int local)
+{
+    if (tx_guard_raw_ok(local))
+        return 0;
+    return !local ? "the USB console only"
+           : !tx_enabled ? "transmit is off (SET > Function > Transmit)"
+           : !tx_guard_hand() ? "nobody touched the radio since it started: touch a key, the screen or a dial"
+                              : "not while transmitting";
+}
+
+static volatile int card_work;          /* an online update's job runs; 0 at power-on */
+
+void tx_guard_card_work(int on)
+{
+    card_work = on != 0;
+}
+
+int tx_guard_card_working(void)
+{
+    return card_work;
+}
+
 int tx_guard_max_power(void)
 {
     return max_pct;
@@ -630,6 +653,7 @@ static volatile struct {
     int keyed;                          /* between tx_guard_keyed(1) and (0) */
     int ptt;                            /* the PTT held, as last told */
     int ptt_told, key_told;             /* told since the start */
+    int key_open;                       /* tx_guard_key(0)s in a row since */
     int ptt_stuck, key_stuck;           /* held when first told, not let go since (tx_guard_ptt) */
     int swr_latch;                      /* SWR over 5:1 stopped one */
     int folded;                         /* this transmission held at MIN */
@@ -1505,6 +1529,7 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
     int chan = tx_guard_cp_why(hz, mode, digital);      /* a code plug channel's, asked once */
     int why = !tx_enabled ? TXG_TX_OFF          /* the master switch first, for every source */
               : hold != TXG_HOLD_NONE ? TXG_REGION
+              : card_work ? TXG_CARD_WORK       /* an online update at work */
               : test_fpga && !test_fpga_ok ? TXG_TEST_FPGA
               : tx_guard_rx_only_mode(mode) ? TXG_RX_ONLY       /* ISB: receive only */
               : digital && tx_guard_dsb_mode(mode) ? TXG_DSB_DATA   /* DSB: voice only */
@@ -1592,9 +1617,12 @@ void tx_guard_key(int held)
 {
     if (!st.key_told) {
         st.key_told = 1;
-        st.key_stuck = held != 0;
+        st.key_stuck = 1;               /* until seen open: its first reading may be a noisy line's */
+        st.key_open = 0;
     }
-    if (!held)
+    if (held)
+        st.key_open = 0;
+    else if (st.key_stuck && ++st.key_open >= TXG_KEY_OPEN_POLLS)
         st.key_stuck = 0;
 }
 
@@ -1949,7 +1977,7 @@ void tx_guard_init(void)
     st.fault = st.missed = 0;
     st.keyed_ms = 0;
     st.tot_latch = 0;
-    st.ptt_told = st.key_told = st.ptt_stuck = st.key_stuck = 0;
+    st.ptt_told = st.key_told = st.ptt_stuck = st.key_stuck = st.key_open = 0;
     st.temp_down = st.temp_stop = 0;
     st.swr_src = TXG_SRC_MIC;
     sw.open = sw.id_done = 0;
@@ -1981,6 +2009,7 @@ void tx_guard_init(void)
     chosen = -1;
     region_update();
     hold = TXG_HOLD_NONE;
+    card_work = 0;
     tx_enabled = 0;                     /* Transmit OFF; Max TX Power the default until the settings say otherwise */
     max_pct = TX_GUARD_MAX_POWER_DEFAULT;
     hotspot_pct = TX_GUARD_HOTSPOT_PCT;

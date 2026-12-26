@@ -484,6 +484,8 @@ def main():
     debug = strip_comments((root / "remote/debug.c").read_text())
     dsp = strip_comments((root / "remote/dsp_cmd.c").read_text())
     ok("tx_guard_raw_ok(remote_local())" in body(debug, "cmd_mw"), "mw asks tx_guard_raw_ok")
+    ok("tx_guard_raw_why(remote_local())" in body(debug, "cmd_mw") and "tx_guard_raw_why(remote_local())" in body(dsp, "raw_hw_ok"),
+       "a raw word refused: the reason is tx_guard's")
     mw = body(debug, "cmd_mw")
     ok(mw.find("tx_guard_raw_ok") < mw.find("REG8("), "mw asks before it writes")
     go = body(debug, "cmd_go")
@@ -1378,8 +1380,10 @@ def main():
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("apps/kit/app_kit.c", "app/tx_enable.c", "app/tx_enable.h"):
-            ok(not re.search(r"\btx_enable_(load|fpga)_carried\b", s),
-               "%s takes a carried Transmit or TX on Test FPGA (the app kit only)" % rel)
+            ok(not re.search(r"\btx_enable_load_carried\b", s), "%s takes a carried Transmit (the app kit only)" % rel)
+        # (fpga_start.c with what its caller gives: 0 from main.c, below)
+        if rel not in ("app/fpga_start.c", "app/tx_enable.c", "app/tx_enable.h"):
+            ok(not re.search(r"\btx_enable_fpga_carried\b", s), "%s takes a carried TX on Test FPGA (fpga_start.c only)" % rel)
         if rel not in ("app/apps.c", "lib/handover.c", "lib/handover.h"):
             ok(not re.search(r"\bhandover_set_tx\b", s), "%s writes the hand-over's transmit state (START only)" % rel)
         if rel not in ("apps/kit/app_kit.c", "lib/handover.c", "lib/handover.h"):
@@ -1390,8 +1394,12 @@ def main():
        and "tx_enable_load(" not in kit,
        "app_kit.c: Transmit from the hand-over once, as tx_enable_load_carried (OFF otherwise)")
     dk = body(kit, "dsp_task")
-    ok(0 <= dk.find("tx_guard_test_fpga(1)") < dk.find("dsp_start(ours") < dk.find("tx_enable_fpga_carried(tx_carried)"),
-       "app_kit.c: the carried allowance only after the test FPGA is refused and started")
+    fs = files.get(root / "app/fpga_start.c", "")
+    fsb = body(fs, "fpga_start")
+    ok(re.findall(r"\bfpga_start\([^;]*;", dk) == ["fpga_start(fpga_choice_now, fpga, prog, tx_carried, &note);"]
+       and "dsp_start(" not in kit
+       and 0 <= fsb.find("tx_guard_test_fpga(1)") < fsb.find("dsp_start(ours") < fsb.find("tx_enable_fpga_carried(carried)"),
+       "app_kit.c, fpga_start.c: the carried allowance only after the test FPGA is refused and started")
     ok(re.findall(r"\bhandover_set_tx\([^;]*;", files.get(root / "app/apps.c", ""))
        == ["handover_set_tx(HANDOVER, carry);"]
        and re.findall(r"\bcarry\s*(?:=(?!=)|[|&^+-]=)[^;]*;", files.get(root / "app/apps.c", ""))
@@ -1409,8 +1417,28 @@ def main():
     ok(m is not None and not re.search(r"radio_tx_ask|radio_want_tx|tx_guard_may_key|rf_dac|tx_on", m.group(1)),
        "menu: F_FPGA_TX only sets the allowance")
     main_c = strip_comments((root / "app/main.c").read_text())
-    i, j = main_c.find("tx_guard_test_fpga(1)"), main_c.find("dsp_start(ours")
-    ok(0 <= i < j, "main.c: the test FPGA refused before the radio starts on it")
+    ok(re.findall(r"\bfpga_start\([^;]*;", main_c) == ["fpga_start(fpga_choice_now, fpga, prog, 0, &note) == DSP_OK;"]
+       and "dsp_start(" not in main_c, "main.c: the radio started by fpga_start() only, with nothing carried")
+    # The review of 2026-12-26 (H2): dsp_start goes on with the image flash's
+    # design when the card's does not configure, and says DSP_OK. So it says
+    # which one the FPGA took (@given, fpga_either.h), and fpga_start.c
+    # believes nothing of ours without it (tests/test_fpga_start.c runs it)
+    either = strip_comments((root / "drivers/fpga_either.h").read_text())
+    ok(re.search(r"int e = config\(n, img\);\s*\*given = img && e == DSP_OK;", either) is not None
+       and len(re.findall(r"\*given\s*=", either)) == 1, "fpga_either(): given only if the FPGA took the image given")
+    dst = body(strip_comments((root / "drivers/dsp.c").read_text()), "dsp_start")
+    ok("e = fpga_either(dsp_fpga_config, fpga, &n, given, fpga_fell);" in dst and "dsp_fpga_config(&" not in dst
+       and re.findall(r"\*given\s*=[^=][^;]*;", dst) == ["*given = 0;"], "dsp_start(): says which design the FPGA took")
+    ok(re.search(r"ok = e == DSP_OK && given;\s*if \(!ok\) \{[^}]*tx_guard_test_fpga\(0\);\s*\} else \{\s*radio_fpga_ours = 1;"
+                 r"\s*if \(\(release = fpga_choice_started_release\(", fsb) is not None
+       and re.findall(r"\bradio_fpga_ours\s*=[^=][^;]*;", fsb) == ["radio_fpga_ours = 0;", "radio_fpga_ours = 1;"],
+       "fpga_start(): ours only if the FPGA took it and the radio started; else stock's")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/fpga_start.c", "drivers/radio.c", "remote/dsp_cmd.c", "sim/sim_main.c"):
+            ok(not re.search(r"\bradio_fpga_ours\s*=(?!=)", s), "%s says our FPGA runs (fpga_start.c only)" % rel)
+        if rel not in ("app/fpga_start.c", "drivers/dsp.c", "drivers/dsp.h"):
+            ok(not re.search(r"\bdsp_start\(", s), "%s starts the radio (fpga_start.c only)" % rel)
     ok("tx_guard_test_fpga(1)" in body(dsp, "cmd_fpga") and "tx_guard_test_fpga(0)" in body(dsp, "cmd_fpga"),
        "console fpga: the test FPGA refused when the radio goes onto it, cleared off it")
 
@@ -1439,11 +1467,11 @@ def main():
         rel = p.relative_to(root).as_posix()
         if rel not in ("drivers/tx_guard.c", "drivers/tx_guard.h", "app/fpga_choice.c"):
             ok(not re.search(r"\btx_guard_release_fpga\b", s), "%s says the release's FPGA runs (fpga_choice.c only)" % rel)
-        if rel not in ("app/main.c", "apps/kit/app_kit.c", "app/fpga_choice.c", "app/fpga_choice.h"):
-            ok(not re.search(r"\bfpga_choice_started_release\b", s), "%s starts on the release's FPGA (the two starts only)" % rel)
-    for what, t in (("main.c", main_c), ("app_kit.c", kit)):
+        if rel not in ("app/fpga_start.c", "app/fpga_choice.c", "app/fpga_choice.h"):
+            ok(not re.search(r"\bfpga_choice_started_release\b", s), "%s starts on the release's FPGA (fpga_start.c only)" % rel)
+    for what, t in (("fpga_start.c", fs),):
         i = [t.find(w) for w in ("tx_guard_test_fpga(1)", "release = fpga_choice_is_release(ours->data, ours->size);",
-                                 "dsp_start(ours, prog)", "release = fpga_choice_started_release(ours->data, ours->size, release)")]
+                                 "dsp_start(ours, prog, &given)", "release = fpga_choice_started_release(ours->data, ours->size, release)")]
         ok(0 <= i[0] < i[1] < i[2] < i[3] and t.count("fpga_choice_started_release(") == 1,
            "%s: refused, hashed, started, hashed again, then the release's" % what)
     tryb = body(dsp, "cmd_fpga")
@@ -1479,8 +1507,38 @@ def main():
     ok(at >= 0 and main_c.count("tx_enable_remember(") == 1 and
        all(0 <= cr.find(w) < at for w in ("tx_guard_set_tot(", "tx_guard_load_region(", "tx_enable_load(&s);", "duplex_load(&s);",
                                           "txfreq_load(&s);", "cp_tune_load(", "tx_guard_set_bcl("))
-       and at < cr.find("dsp_files_load("),
-       "main.c card_ready(): Transmit as left once the rest is loaded, before the radio starts")
+       and re.search(r"restarting = upd_run_start\(\);\s*if \(!restarting\) \{\s*settings_get\(&s\);\s*"
+                     r"tx_enable_remember\(&s\);", cr) is not None and cr.count("restarting =") == 1,
+       # (this pinned it before dsp_files_load, so before the update's start
+       # work: an old version is not put back while Transmit is ON, so with ON
+       # saved three bad starts never brought it back: the review, H1)
+       "main.c card_ready(): Transmit as left once the rest is loaded and the update's start work is over, "
+       "not when it restarts the radio")
+    # ... and an online update's job and a key-up shut each other out: the
+    # hold first, then the look for RF on; tx_guard refuses every source; a
+    # key-up under way when the hold came (tx_retune) looks again
+    for rel, op in (("app/upd_run.c", "UPR_CHECK"), ("app/update_cmd.c", "OP_CHECK")):
+        rj = body(files.get(root / rel, ""), "run_job")
+        ok(re.search(r"if \(op != " + op + r"\) \{\s*tx_guard_card_work\(1\);\s*vTaskDelay\(pdMS_TO_TICKS\(20\)\);\s*"
+                     r"if \(radio_tx\.on \|\| tx_guard_keyed_now\(\)\) \{\s*tx_guard_card_work\(0\);[^}]*return [^}]*;\s*\}", rj)
+           is not None and 0 <= rj.find("tx_guard_card_work(1)") < rj.find("xTaskCreate("),
+           "%s run_job(): no job on the card with RF on, no RF during one" % rel)
+    ok(re.search(r": card_work \? TXG_CARD_WORK", may_key) is not None
+       and may_key.find("card_work ?") < may_key.find("own_hand("), "tx_guard_may_key(): an update at work refuses every source")
+    tpb = body(strip_comments((root / "drivers/radio.c").read_text()), "tx_poll")
+    ok(re.search(r"why == TXG_OK && tx_guard_card_working\(\)\) \{[^}]*why = TXG_CARD_WORK;", tpb) is not None
+       and tpb.find("!tx_retune(tx_hz)") < tpb.find("tx_guard_card_working()") < tpb.find("tx_guard_keyed(1)"),
+       "tx_poll(): an update begun while the LO was tuned: refused before anything is keyed")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/upd_run.c", "app/update_cmd.c", "drivers/tx_guard.c", "drivers/tx_guard.h"):
+            ok(not re.search(r"\btx_guard_card_work\(", s), "%s says an update is at work (its two runners only)" % rel)
+    # the dials' turns read while the encoders settled are nobody's touch
+    for what, t in (("main.c", body(main_c, "gui_task")), ("app_kit.c", body(kit, "gui_task"))):
+        at = t.find("input_dials_drop();")
+        ok(0 <= at < t.find("for (;;)", at) and t.count("input_dials_drop();") == 1 and "for (;;)" not in t[:at]
+           and "show_input(" not in t[:at] and "input_get(" not in t[:at],
+           "%s gui_task(): the dials' first counts dropped before any input is read" % what)
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/main.c", "app/tx_enable.c", "app/tx_enable.h", "sim/sim_main.c"):
@@ -1534,8 +1592,17 @@ def main():
     ok(re.search(r"#define PTT_LINE_INIT \{ 0, 0, -1, 0 \}", pl) is not None, "ptt_line.h: not known at the start")
     rk = body(radio_c, "radio_key_poll")
     ok(0 <= rk.find("tx_guard_key(raw);") < rk.find("key_tx_want = 1"), "radio_key_poll(): tx_guard told of the key before BK-IN asks")
-    ok("ptt_line_fresh(&open, bt.on && bt.booted," in body(strip_comments((root / "drivers/bt.c").read_text()), "bt_ptt"),
-       "bt.c bt_ptt(): only once seen let go since the module came up")
+    btc = strip_comments((root / "drivers/bt.c").read_text())
+    ok("ptt_line_fresh(&line, bt.on && bt.booted && bt.connected, bt.links," in body(btc, "bt_ptt")
+       and "PTT_LINK_SETTLE_MS * TICKS_PER_MS" in body(btc, "bt_ptt"),
+       "bt.c bt_ptt(): only once seen let go since the headset connected, this time")
+    # every connect is a new number, before it counts as connected
+    bth = body(btc, "handle")
+    ok(len(re.findall(r"\bbt\.connected = 1;", btc)) == 2 and
+       re.search(r"bt\.links\+\+;\s*bt\.ptt = 0;\s*bt\.connected = 1;", bth) is not None and
+       re.search(r"if \(!bt\.connected\)\s*bt\.links\+\+;\s*bt\.connected = 1;", bth) is not None and
+       re.search(r"bt\.link_events\+\+;\s*bt\.links\+\+;\s*bt\.ptt = 0;", bth) is not None,
+       "bt.c handle(): each connect told (07, 16, a first 1E) counted")
 
     # -- Scout (MENU > DIGITAL > SCOUT) is receive only: its sources name no
     # transmit entry point, nor the FT8 transmitter or its lock
@@ -4045,7 +4112,7 @@ def duplex_paths(root, files, radio):
     ok(re.search(r"^tx_off\(\);\s*radio_tx\.on = 0;\s*tx_guard_keyed\(0\);\s*"
                  r"if\s*\(tx_moved\)\s*\{\s*tx_moved = 0;\s*rx_retune\(radio_rx_hz\(radio\.hz\)\);\s*\}", end) is not None,
        "tx_poll(): after tx_off() the receiver back on radio_rx_hz(radio.hz) (rx_retune)")
-    ok(len(re.findall(r"\brx_retune\(", radio)) == 3, "radio.c: rx_retune() only at unkey and after a refused retune")
+    ok(len(re.findall(r"\brx_retune\(", radio)) == 4, "radio.c: rx_retune() only at unkey and after a refused key-up (twice)")
     # tx_retune: frequency words only, never the transmitter
     tr = body(radio, "tx_retune")
     ok(tr != "" and not re.search(r"\bsub_tx\b|pin_set\(|rf_dac\(|\btx_on\(|fpga_link_word00\(|radio\.hz\s*=", tr),

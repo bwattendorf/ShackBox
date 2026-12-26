@@ -179,8 +179,7 @@ static int raw_hw_ok(const char *what)
 {
     if (tx_guard_raw_ok(remote_local()))
         return 1;
-    say("%s: refused; %s\n", what, remote_local() ? "transmit is off (SET > Function > Transmit)"
-                                                 : "the USB console only");
+    say("%s: refused; %s\n", what, tx_guard_raw_why(remote_local()));
     return 0;
 }
 

@@ -37,6 +37,7 @@
 #define LOG_TAG "dsp"
 #include "board.h"
 #include "dsp.h"
+#include "fpga_either.h"
 #include "flash_wait.h"
 #include "lib.h"
 #include "log.h"
@@ -946,14 +947,24 @@ static void pause_ms(void *ctx, uint32_t ms)
 /* Every step of DSP_BOOT.md in order, each result into dsp_status for the
  * screen (a debugging aid, not a product screen). An image given that does
  * not work is tried again from the flash. */
-int dsp_start(const struct dsp_image *fpga, const struct dsp_image *prog)
+static uint32_t fpga_t0;
+
+static void fpga_fell(int e, uint32_t n)
+{
+    LOGW("FPGA from SD: %s, %lu bytes; from the flash", dsp_error(e), (unsigned long)n);
+    show(1, DSP_BUSY, "FPGA   from SD: %s; flash ...", dsp_error(e));
+    fpga_t0 = ticks();
+}
+
+int dsp_start(const struct dsp_image *fpga, const struct dsp_image *prog, int *given)
 {
     struct dsp_boot_report r;
     uint8_t id[3];
-    uint32_t n, t0, v[6];
+    uint32_t n, v[6];
     char tags[3][9];
     int e;
 
+    *given = 0;
     for (int i = 0; i < DSP_LINES; i++)
         show(i, DSP_WAITING, "");
     dsp_pins();
@@ -997,17 +1008,10 @@ int dsp_start(const struct dsp_image *fpga, const struct dsp_image *prog)
     }
 
     show(1, DSP_BUSY, "FPGA   configuring%s ...", fpga ? " from SD" : "");
-    t0 = ticks();
-    e = dsp_fpga_config(&n, fpga);
-    if (e != DSP_OK && fpga) {
-        LOGW("FPGA from SD: %s, %lu bytes; from the flash", dsp_error(e), (unsigned long)n);
-        show(1, DSP_BUSY, "FPGA   from SD: %s; flash ...", dsp_error(e));
-        fpga = 0;
-        t0 = ticks();
-        e = dsp_fpga_config(&n, 0);
-    }
+    fpga_t0 = ticks();
+    e = fpga_either(dsp_fpga_config, fpga, &n, given, fpga_fell);
     show(1, e == DSP_OK ? DSP_GOOD : DSP_BAD, "FPGA   %s, %s, %lu bytes, %lu ms", dsp_error(e),
-         fpga ? "SD" : "flash", (unsigned long)n, (unsigned long)((ticks() - t0) / TICKS_PER_MS));
+         *given ? "SD" : "flash", (unsigned long)n, (unsigned long)((ticks() - fpga_t0) / TICKS_PER_MS));
     if (e != DSP_OK)
         return e;
 

@@ -75,6 +75,9 @@ struct dsp_status {
     uint32_t ver[6];                /* the version replies, by k */
 };
 extern struct dsp_status dsp_status;
-int dsp_start(const struct dsp_image *fpga, const struct dsp_image *prog);
+/* ... *@given: 1 if the FPGA took @fpga; 0 if the flash's design runs (no
+ * @fpga, or it did not configure: that alone is no error here), so what is
+ * known of @fpga says nothing then */
+int dsp_start(const struct dsp_image *fpga, const struct dsp_image *prog, int *given);
 
 #endif

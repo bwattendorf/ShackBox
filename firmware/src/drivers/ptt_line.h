@@ -41,20 +41,38 @@ static inline int ptt_line_known(const struct ptt_line *p)
     return p->stable >= 0;
 }
 
-/* A line that comes and goes with its device (a Bluetooth headset's PTT):
- * @live, the device is up; pressed only once it was seen let go
- * PTT_FRESH_POLLS polls in a row since it came up. @open: the count, 0 at
- * the start, the caller's. Else 0. */
+/* A line that comes and goes with a link (a Bluetooth headset's PTT):
+ * pressed only once it was seen let go since that link came up, so a button
+ * held while the headset connects, or connects again, is no press and no
+ * touch. @live: the headset is connected; @link: another number at each
+ * connect. The headset tells its button's presses and releases, not how it
+ * stands: a button held through the connect may be told as a press a moment
+ * after it. So for @settle (@now's units) after the connect nothing counts,
+ * and then the line must read let go PTT_FRESH_POLLS times in a row. Else 0. */
 #define PTT_FRESH_POLLS 3
+#define PTT_LINK_SETTLE_MS 2000
 
-static inline int ptt_line_fresh(uint8_t *open, int live, int v)
+struct ptt_link {
+    int live;
+    uint32_t link, since;
+    int open;                           /* polls let go in a row, PTT_FRESH_POLLS at most */
+};
+
+static inline int ptt_line_fresh(struct ptt_link *p, int live, uint32_t link, int v, uint32_t now, uint32_t settle)
 {
-    if (!live)
-        *open = 0;
-    else if (*open < PTT_FRESH_POLLS)
-        *open = v ? 0 : *open + 1;
-    else
+    if (!live || !p->live || link != p->link) {
+        p->live = live != 0;
+        p->link = link;
+        p->since = now;
+        p->open = 0;
+        return 0;
+    }
+    if (p->open >= PTT_FRESH_POLLS)
         return v != 0;
+    if (v || now - p->since < settle)
+        p->open = 0;
+    else
+        p->open++;
     return 0;
 }
 

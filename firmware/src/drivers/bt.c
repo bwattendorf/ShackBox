@@ -465,6 +465,8 @@ static void handle(int n)
         if (n >= 3)
             bt.conn_answer = frame[2];
         if (n >= 4 && frame[2] == 0) {
+            bt.links++;
+            bt.ptt = 0;
             bt.connected = 1;
             conn_tries = 0;
         }
@@ -488,6 +490,8 @@ static void handle(int n)
         bt.audio = 0;
         break;
     case 0x1E:                              /* the headset's PTT button: addr, 0 pressed, 1 released */
+        if (!bt.connected)
+            bt.links++;                     /* the first told of its connect: this press may be a held button's */
         bt.connected = 1;
         conn_tries = 0;                     /* it is here: the connects' waits from the start */
         if (n >= 2 + 7)
@@ -500,6 +504,7 @@ static void handle(int n)
     case 0x16:                              /* a device connected (16 addr 00) or not */
     case 0x17:                              /* the link lost [inferred] */
         bt.link_events++;
+        bt.links++;
         bt.ptt = 0;
         bt.connected = cmd == 0x16 && frame[n - 1] == 0;
         if (!bt.connected)
@@ -1159,11 +1164,13 @@ static void bt_task(void *arg)
 
 /* PTT: the module reports the headset's button in frames 1E (found with
  * the user's BT PTT); P5_6 (BTPTT) is the wire stock also reads. Counted
- * only once seen let go since the module came up: a line it asserts while
- * it starts is no press (ptt_line.h). The radio task's alone. */
+ * only once seen let go since the headset connected, this time: a button
+ * held while it connects, or a line the module asserts, is no press
+ * (ptt_line.h). The radio task's alone. */
 int bt_ptt(void)
 {
-    static uint8_t open;
+    static struct ptt_link line;
 
-    return ptt_line_fresh(&open, bt.on && bt.booted, bt.ptt || (PPR(5) & BTPTT) != 0);
+    return ptt_line_fresh(&line, bt.on && bt.booted && bt.connected, bt.links,
+                          bt.ptt || (PPR(5) & BTPTT) != 0, ticks(), PTT_LINK_SETTLE_MS * TICKS_PER_MS);
 }

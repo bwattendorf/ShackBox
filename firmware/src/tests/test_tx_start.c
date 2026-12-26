@@ -244,26 +244,91 @@ static void lines(void)
         CHECK_EQ(asks(TXG_SRC_KEY), TXG_HELD_START);
     }
     CHECK_EQ(asks(TXG_SRC_MIC), TXG_OK);        /* the mic's own line is another */
-    tx_guard_key(0);
+    for (int k = 0; k < 50; k++) {      /* a stuck, noisy line: open for a few readings, then closed again */
+        for (int o = 0; o < k % TXG_KEY_OPEN_POLLS; o++)
+            tx_guard_key(0);
+        CHECK_EQ(asks(TXG_SRC_KEY), TXG_HELD_START);
+        tx_guard_key(1);
+        CHECK_EQ(asks(TXG_SRC_KEY), TXG_HELD_START);
+    }
+    for (int k = 0; k < TXG_KEY_OPEN_POLLS; k++)
+        tx_guard_key(0);
     tx_guard_key(1);
     CHECK_EQ(asks(TXG_SRC_KEY), TXG_OK);
-    /* a Bluetooth headset's: asserted while its module starts, or since it
-       came up; let go for PTT_FRESH_POLLS polls, then a press counts */
+    for (int k = 0; k < 20; k++) {      /* let go once: every dot at once from here on */
+        tx_guard_key(0);
+        tx_guard_key(1);
+        CHECK_EQ(asks(TXG_SRC_KEY), TXG_OK);
+    }
+    start(TXG_SAVED_ON);                /* its first reading open, the next closed: noise, not a press */
+    tx_guard_key(0);
+    tx_guard_key(1);
+    CHECK_EQ(asks(TXG_SRC_KEY), TXG_HELD_START);
+    /* an online update at work: nobody keys, the operator either */
+    start(TXG_SAVED_ON);
+    CHECK_EQ(asks(TXG_SRC_MIC), TXG_OK);
+    tx_guard_card_work(1);
+    for (int src = 0; src < TXG_SRC_N; src++)
+        CHECK(asks(src) != TXG_OK);
+    CHECK_EQ(asks(TXG_SRC_MIC), TXG_CARD_WORK);
+    CHECK(tx_guard_why_text(TXG_CARD_WORK)[0] != 0);
+    tx_guard_card_work(0);
+    CHECK_EQ(asks(TXG_SRC_MIC), TXG_OK);
+    /* the console's raw words say why not */
+    start(TXG_SAVED_ON);
+    CHECK_STR(tx_guard_raw_why(1), "nobody touched the radio since it started: touch a key, the screen or a dial");
+    CHECK_STR(tx_guard_raw_why(0), "the USB console only");
+    start(0);
+    CHECK_STR(tx_guard_raw_why(1), "transmit is off (SET > Function > Transmit)");
+    start(TXG_SAVED_ON);
+    tx_guard_operator();
+    CHECK(tx_guard_raw_why(1) == 0);
+    tx_guard_keyed(1);
+    CHECK_STR(tx_guard_raw_why(1), "not while transmitting");
+    tx_guard_keyed(0);
+    /* a Bluetooth headset's: asserted while it is away, or since it
+       connected, or told as pressed only a moment after; let go for the
+       settle time and PTT_FRESH_POLLS polls, then the first press counts */
     {
-        uint8_t open = 0;
+        enum { S = PTT_LINK_SETTLE_MS };
+        struct ptt_link p = { 0 };
+        uint32_t t = 0xFFFFFF00u;       /* the clock's wrap in the way */
 
-        for (int k = 0; k < 20; k++)
-            CHECK_EQ(ptt_line_fresh(&open, 0, 1), 0);
-        for (int k = 0; k < 20; k++)
-            CHECK_EQ(ptt_line_fresh(&open, 1, 1), 0);
-        CHECK_EQ(ptt_line_fresh(&open, 1, 0), 0);
-        CHECK_EQ(ptt_line_fresh(&open, 1, 1), 0);       /* a glitch of one poll */
-        for (int k = 0; k < PTT_FRESH_POLLS; k++)
-            CHECK_EQ(ptt_line_fresh(&open, 1, 0), 0);
-        CHECK_EQ(ptt_line_fresh(&open, 1, 1), 1);
-        CHECK_EQ(ptt_line_fresh(&open, 1, 1), 1);
-        CHECK_EQ(ptt_line_fresh(&open, 0, 1), 0);       /* the module restarts: again */
-        CHECK_EQ(ptt_line_fresh(&open, 1, 1), 0);
+        for (int link = 1; link < 4; link++) {  /* connected, and again later: each time the same */
+            for (int k = 0; k < 20; k++)
+                CHECK_EQ(ptt_line_fresh(&p, 0, link - 1, 1, t++, S), 0);
+            /* the button down through the connect, for long */
+            for (int k = 0; k < 3 * S; k++)
+                CHECK_EQ(ptt_line_fresh(&p, 1, link, 1, t++, S), 0);
+            for (int k = 0; k < PTT_FRESH_POLLS - 1; k++)
+                CHECK_EQ(ptt_line_fresh(&p, 1, link, 0, t++, S), 0);
+            CHECK_EQ(ptt_line_fresh(&p, 1, link, 1, t++, S), 0);        /* a glitch */
+            for (int k = 0; k < PTT_FRESH_POLLS; k++)
+                CHECK_EQ(ptt_line_fresh(&p, 1, link, 0, t++, S), 0);
+            CHECK_EQ(ptt_line_fresh(&p, 1, link, 1, t++, S), 1);
+            CHECK_EQ(ptt_line_fresh(&p, 1, link, 1, t++, S), 1);
+        }
+        /* down through the connect, but told so only @late ms after it: no
+           press, however long; let go and pressed again: one */
+        for (int late = 0; late < S; late += 50) {
+            int link = 100 + late;
+
+            for (int k = 0; k <= late; k++)
+                CHECK_EQ(ptt_line_fresh(&p, 1, link, 0, t++, S), 0);
+            for (int k = 0; k < 2 * S; k++)
+                CHECK_EQ(ptt_line_fresh(&p, 1, link, 1, t++, S), 0);
+            for (int k = 0; k < PTT_FRESH_POLLS; k++)
+                CHECK_EQ(ptt_line_fresh(&p, 1, link, 0, t++, S), 0);
+            CHECK_EQ(ptt_line_fresh(&p, 1, link, 1, t++, S), 1);
+        }
+        /* a headset that tells only changes: nothing told since the connect,
+           its first press after the settle time counts */
+        for (int k = 0; k < S + 10; k++)
+            CHECK_EQ(ptt_line_fresh(&p, 1, 7, 0, t++, S), 0);
+        CHECK_EQ(ptt_line_fresh(&p, 1, 7, 1, t++, S), 1);
+        /* connected again between two polls: only the number says so */
+        CHECK_EQ(ptt_line_fresh(&p, 1, 8, 1, t++, S), 0);
+        CHECK_EQ(ptt_line_fresh(&p, 1, 8, 1, t++, S), 0);
     }
 }
 
