@@ -35,8 +35,27 @@ int kit_out_tuned(int rx, uint32_t hz, int mode);
  * trusts). @mode and @submode are ADIF ("PSK"/"BPSK31", "MFSK"/"JS8",
  * "RTTY", "HELL", "SSTV", "FREEDV" ...); @grid, @submode, @rst_sent and
  * @rst_rcvd may be 0 or "". 0, or -1 (no call/mode, or it would not fit).
- * Keys nothing. */
+ * Keys nothing.
+ *
+ * TIME: a card app has no clock the logbook trusts, so the record carries
+ * the time LOG was PRESSED, not the time the app is left. If a real UTC is
+ * known (an app with rx_clock registers it with kit_launch_set_utc_src),
+ * the record is stamped here from it. Otherwise the record's own clock (the
+ * task tick at the press) is noted, and kit_launch_finalize() at the
+ * hand-back writes each record's age in seconds into it, so ShackBox stamps
+ * it with the UTC it has now minus that age (docs/LOGGING_DESIGN.md). */
 int kit_out_qso(const char *call, const char *grid, const char *mode, const char *submode,
                 const char *rst_sent, const char *rst_rcvd);
+
+/* register a source of the real UTC now (*date YYYYMMDD, *time HHMMSS;
+ * returns 1 when known, 0 when not), or 0 to clear it. A page app whose
+ * rx_clock has the time sets this so its contacts carry the exact press
+ * time; without it the age path above is used. */
+void kit_launch_set_utc_src(int (*fn)(uint32_t *date, uint32_t *time));
+
+/* the hand-back (app_kit, just before going to ShackBox): fill the age of
+ * every kit_out_qso record whose time was not known at the press, and
+ * re-seal the block. Safe to call when there is nothing to fill. */
+void kit_launch_finalize(void);
 
 #endif

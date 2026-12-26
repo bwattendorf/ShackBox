@@ -254,6 +254,7 @@ void app_leaving(void)
             kit_out_tuned(KIT_RX_MAIN, r.hz, r.mode);
     }
     log_card_save_all(2000);            /* the log's last lines (log_card.h) */
+    kit_launch_finalize();              /* the logged contacts' ages (kit_launch.h) */
 }
 
 static void power_task(void *arg)

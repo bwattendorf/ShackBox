@@ -1,7 +1,56 @@
 # cloud/b4-log-entry: the one-touch entry card and the LOG keys
 
-Branch `cloud/b4-log-entry`, from `origin/cloud/b4-rc-next` (merged, last at
-9b18f202). Beta.4 logging, docs/LOGGING_DESIGN.md C1.3–C1.5.
+Branch `cloud/b4-log-entry`, from `origin/cloud/b4-rc-next` (merged again at
+546a6cdb -> merge 239e971a; earlier at 9b18f202). Beta.4 logging,
+docs/LOGGING_DESIGN.md C1.3–C1.5.
+
+## Merge of origin/cloud/b4-rc-next (546a6cdb), 2026-12-25
+Merged into the branch (merge commit 239e971a). The only conflicts were the
+generated English string tables (`str_id.h`, `str_en.c`, `lang/str_en_base.c`):
+`en.txt` merged cleanly with both sides' new keys, so the three were
+regenerated with `tools/lang.py gen` (STR_N_BASE 2409 base + 2 of mine
+(QSO_LOG, MENU_LOG_FT8_NO_ASK) + 3 of rc-next (UPD_H_UNREAD, UPD_H_TRIAL_ERR,
+UPD_H_MIXED) = 2414). `tools/lang.py gen --check` 0 failed. After the merge,
+no two apps share a page number, line, file or tile, every icon case ends in
+break, every app has a tile and an icon: `test_build_apps` 97/0,
+`test_menu_tiles` 619/0, `test_apps_page` 6/0, `test_app_exit` 222/0.
+
+## Step 1 (TIME): the press time, not the exit time — DONE, tested (not on a radio)
+A card app logs several contacts over a session and leaves minutes later, so
+stamping every record at the exit was wrong. Now each `kit_out_qso` record
+carries the time LOG was **pressed**:
+- `apps/kit/kit_launch.c`: each record gets a fixed `<APP_SBX_AGE:6>000000`
+  field right after the QSO_DATE/TIME_ON placeholder, and the press tick (the
+  task clock) + the field's place in the block are noted
+  (`qso_pend[KIT_QSO_PEND=32]`). `kit_launch_finalize()` — called from
+  `app_kit`'s `app_leaving()` at the hand-back — writes each record's age in
+  seconds into its slot and re-seals the block (`launch_w_seal`). The pending
+  list resets in `kit_launch_take()`.
+- `app/apps.c` `log_stamp_time()`: reads the age field, stamps the record with
+  the UTC the radio has now **minus** the age, converting through Unix seconds
+  (`sat_days_from_civil` / `timeset_civil`) so the date is right across
+  midnight, then strips the private field before the record reaches the
+  logbook (the record length may shrink, so it now returns the new length).
+  When no time is known (src 'M') the placeholder is left for the logbook to
+  flag and the field is still stripped. A record an app stamped itself (a real
+  QSO_DATE) is left as it is.
+- Real UTC: `kit_launch_set_utc_src(fn)` lets an app with a real clock
+  (a page app's `rx_clock`) stamp the record straight, with no age field. The
+  hook is in place; **wiring the page kit (kit_page.c) to register its
+  rx_clock is not done** — page apps use the age path for now, which is
+  correct (the age is exact; only a few seconds of the BOOT reload are added
+  equally to every contact, so the spacing between contacts is exact).
+
+Tests (fail without the change):
+- `test_apps` (`apps` 294/0, was 268): two contacts 40 min apart in one
+  session (ages 0 and 2400 s -> 14:30:00 and 13:50:00), one across midnight
+  (now 2026-12-25 00:10:00, age 2400 s -> 2026-12-24 23:30:00, the date
+  rolled), src 'M' (placeholder kept, field stripped), a self-stamped record
+  left exactly as is. Needs `civil.c`/`timeset.c` included in the test.
+- `test_launch_tx` (`launch_tx` 34/0, was 21): the kit notes the press tick,
+  `kit_launch_finalize` fills the ages (45 min and 5 min -> 002700, 000300)
+  and the block is still sound (`launch_out_get` OK) after the in-place writes
+  and re-seal; the `utc_src` path stamps the record straight with no age field.
 **Nothing here was tried on a radio.** No LOG key keys the radio, changes a
 transmit path, or covers or moves a transmit or stop key; `test_tx_paths`,
 `test_gui_task` and `test_sim_qso` pass after every step.
@@ -118,40 +167,50 @@ font (walked by `test_sim_all_pages`).
 - `sbx_ft8q_result(call, call_cap, grid, grid_cap, sent, rcvd)` and
   `sbx_ft8q_done_drop()` (`include/shackbox_ft8q.h`), read-only.
 
-## Tests run (this environment)
-- `make -C src test` (host): all of this branch's changes pass. The only
-  failures are pre-existing and independent of it: `test_meter_draw` and
-  `test_layout_mem` (status 86, an AddressSanitizer library-ordering quirk
-  of this sandbox — they pass with `LD_PRELOAD=libasan.so`), and
-  `test_relink` (a parallel-run race — it passes standalone, 23/0).
-  `test_apps` 268/0, `test_launch_tx` 21/0, `test_settings` 13387/0,
-  `test_qso_entry` 103/0 all pass.
-- `python3 firmware/build.py` was not run directly; instead the real ARM
-  build was done with `make all SBX_MODES_LIB=<armv7a lib> CROSS=arm-none-eabi-`
-  after rebuilding the ARM `libshackbox_modes.a` (it carries the new FFI):
-  APP.BIN links, 22 tasks 0 over their stack, gui 12116 bytes left, RAM
-  margin ok. The card apps' own ARM build (CWSKIM.BIN …) was **not** built
-  here (the laptop does the radio build); the kit and skimmer compile for
-  the simulator and APP.BIN links the same `kit_launch.c`.
+## Tests run (this environment, 2026-12-25, after the merge + step 1)
+Only C was changed this run (no Rust), so the Rust results carry the merged
+state. The host Rust library had to be built here first for the C tests that
+link it (`cargo build --release -p shackbox-ffi` -> target/release, and
+`--target armv7a-none-eabihf` for the ARM build); a fresh sandbox has neither.
+- `make -C firmware/src test` (host): **the only non-environmental failures
+  are none.** With the host lib built and passed on the command line:
+  `apps` 294/0 (was 268; step 1's four cases), `launch_tx` 34/0 (was 21;
+  step 1's kit cases), `test_qso_ntp` 24/0, `test_battery_est` 17/0,
+  `test_qso_entry` 103/0. Environmental failures only, NOT from this work:
+  (a) every FAT-image test (test_fat, test_qso_log, test_settings, test_sdcard,
+  … ~40) fails on `"mkfs.vfat made an image"` because `dosfstools` is absent
+  here and cannot be installed (the package allowlist blocks it); (b)
+  `test_meter_draw` and `test_layout_mem` status 86 (per the order's step 7 —
+  leave them); (c) `test_relink` a parallel-run race. `test_qso_log` is a
+  FAT-image test, so it did not run here — it needs mkfs.vfat (or a radio).
+- `python3 firmware/build.py` (real radio build, pinned arm-none-eabi-gcc,
+  with `SBX_MODES_LIB=<armv7a lib>`): **APP.BIN links** (2,559,536 bytes) and
+  **every card app builds** (ROUTE/MESSAGES/NETS/BEACONS/… .BIN), all tasks
+  within their stack margins (gui_task e.g. 25468/32768 for ROUTE,
+  dsp_task 3312/6144), `app_room … 0 needed`. Step 1 added no new .c files
+  (it edits apps.c, kit_launch.c, app_kit.c — already in the build), so no
+  APP_SRC change. The SHARC DSP program (`build_dsp`, g21k.o) did **not**
+  build — it needs 32-bit cross-libc headers (`bits/libc-header-start.h`)
+  absent in this sandbox; it is unrelated to this work (no DSP code changed).
 - `tools/test_tx_paths.py` 67969/0, `tools/test_gui_task.py` 18/0,
-  `tools/test_sim_qso.py` 21/0, `tools/test_stack_depth.py` 151/0,
-  `tools/test_sim_all_pages.py` 1377/0, `tools/test_label_fit.py` 102/0.
-- `cargo test -p shackbox-ffi` 234/0; `cargo fmt -p shackbox-ffi --check`
-  clean on `ft8q_if.rs` (the lib.rs mod-order and other fmt diffs are
-  pre-existing on `origin/cloud/b4-rc-next`); `cargo clippy -p shackbox-ffi`
-  no warnings in the changed code.
-- `cargo test --workspace --release` was **not** run to completion (very
-  slow; no other crate changed). Only `shackbox-ffi` was changed and tested.
+  `tools/test_sim_qso.py` 21/0, `tools/test_stack_depth.py` 184/0,
+  `tools/test_sim_all_pages.py` 1377/0, `tools/test_sim_apps.py` 726/0,
+  `tools/test_label_fit.py` 102/0.
+- `cargo fmt --check`: pre-existing diffs only, all in Rust files NOT touched
+  this run (`crates/logbook/tests/record_fields.rs`,
+  `crates/shackbox-ffi/src/lib.rs` tq8_if mod ordering, `…/logj_if.rs`) and
+  present on `origin/cloud/b4-rc-next` itself. No C was reformatted; the
+  files changed this run are all C.
+- `cargo test --workspace --release` and `cargo clippy -D warnings` were
+  **not** run to completion (the workspace is ~130 crates and very slow, and
+  no Rust was changed this run). Report them as not-run, not as a pass.
 
 ## What was NOT tested
 - Anything on a radio.
-- The CW skimmer LOG end to end (no full CWSKIM app simulator; the key
-  compiles and the row fits).
-- The card-app log path end to end through a real card app's LOG key (only
-  the skimmer is wired; the helper, the stamp and the `app LOG` dump are in
-  place for it).
-- The SET > Function row's Japanese text as a close-up screenshot (it
-  renders from the font; only walked by the all-pages test).
+- The FAT-image path (`test_qso_log` and the ~40 others) — mkfs.vfat is
+  absent and uninstallable here.
+- The SHARC DSP build (environmental, no DSP code changed).
+- Steps 2–6 (no per-app LOG confirm built this run).
 
 ## What is not done
 - **Card-app LOG for the other apps (JS8, PSK, RTTY, Olivia, Hell, FreeDV,
@@ -176,12 +235,49 @@ font (walked by `test_sim_all_pages`).
   Each wires the same way: a LOG key in the app's key row → `kit_out_qso`
   with the call it knows; verify in the app simulator (`app LOG: …`) and the
   app's screenshot, and run `test_tx_paths` / `test_label_fit`.
-- **The base stamp is at save (app-exit) time, not press time**, for apps
-  with no clock. For a card app that logs mid-session and keeps operating,
-  the stamped UTC can be minutes late (same day, so dupe/awards are fine).
-  Page apps carry `rx_clock`, so a future refinement is to pass the app's
-  own UTC into `kit_out_qso` and skip the placeholder.
+- **The base stamp timing is FIXED (step 1 above):** each record now carries
+  the press time via the `<APP_SBX_AGE:6>` field. Remaining refinement:
+  wire `kit_page.c` to `kit_launch_set_utc_src` so page apps with a live
+  `rx_clock` stamp the exact UTC with no age field (the age path is already
+  correct; this only removes the few-second BOOT-reload offset shared by all
+  contacts). The hook (`kit_launch_set_utc_src`) and its test exist.
 - **Flags, award answers, uploads and the LOG app** are not in this order.
+
+## Steps 2–6 (per-app LOG keys and the SAVE/BACK confirm): NOT DONE this run
+These need a shared kit LOG-confirm card and per-app call sourcing; they were
+not built this run because they are a large UI effort across eight card apps
+and must be looked at as simulator pictures (and ideally radio-tested) per
+screen, and building them blind would risk shipping unverified UI. The design
+and the verification path, for the next session:
+- **Step 5 (every app): a shared confirm card** showing call, mode and
+  frequency with SAVE / BACK before the record is kept, built once in the kit
+  (a `lv_layer_top()` overlay like `kit_note`, with two buttons), so each
+  app's LOG key calls `kit_log_confirm(call, mode, freq, on_save)`. It MUST
+  sit clear of any TX/stop key (the TX-capable apps: psk, rtty, olivia, hell,
+  xara, freedv); run `test_tx_paths` and `test_label_fit` after each app.
+- **Step 6 (how many fit / never drop silently):** the launch block and
+  `apps_card_poll` already bring back every LOG record, but the operator is
+  not yet told when the block is full. Add a kit session count and a "full"
+  signal (additive, so b4-log-needed's later merge stays clean — do NOT change
+  `kit_out_qso`'s 0/-1 return), and have the confirm card say "N saved" and,
+  on a full block, "log full — this one not kept".
+- **Step 2 (JS8, FreeDV, XARA):** LOG filled with the call they already know
+  (FreeDV's decoded call, XARA's target, JS8's QSO partner). JS8 is its own
+  GPL-3 repo (ShackBox-JS8) per CLAUDE.md — a LOG key there belongs in that
+  repo, not here, even though `apps/js8/js8_app.c` exists in the tree; check
+  its provenance before touching it. No app simulator script for cwskim,
+  freedv, xara, js8 (verify on the radio or add a script).
+- **Step 3 (PSK, RTTY, Olivia, Hell):** the call is the last callsign the
+  operator touched in the received text, shown before saving; none touched ->
+  the kit's call entry (an on-screen keyboard the kit does not yet have).
+  `stn_touch_text` makes a call tappable but does not record it — a
+  cross-cutting change to `stn_touch` and each page. These apps HAVE simulator
+  scripts (`sim/scripts/app_{psk,rtty,olivia,hell}.txt`), so the LOG key and
+  confirm are verifiable there.
+- **Step 4 (SSTV):** LOG opens the kit's call entry (no callsign in a picture);
+  `sim/scripts/app_sstv.txt` exists for verification.
+- The CW skimmer's LOG (built earlier) still calls `kit_out_qso` directly with
+  no SAVE/BACK confirm; it needs the step-5 card too.
 
 ## Steps to test it on the radio
 1. Build APP.BIN (laptop) and load it; no card-app rebuild is needed for
@@ -203,3 +299,11 @@ font (walked by `test_sim_all_pages`).
    logbook with the right frequency and the UTC stamped.
 6. Confirm no LOG key ever keys the radio or changes Transmit, and the FT8
    setting survives a restart and a settings reset (OFF).
+7. **Step 1 (press time):** in a card app (e.g. the CW skimmer) with the
+   radio's clock set, LOG one contact, wait a few minutes, LOG a second, then
+   EXIT. In the logbook (LOG.ADI) the two QSO_TIME_ON values must be about
+   those few minutes apart (the time each LOG was pressed), not both the exit
+   time, and neither record may contain an `APP_SBX_AGE` field. Do one that
+   straddles 00:00 UTC and confirm the QSO_DATE rolls to the previous day.
+   With no clock (GPS off, no network), the record stays QSO_DATE 00000000
+   and is flagged by the logbook, still with no APP_SBX_AGE field.
