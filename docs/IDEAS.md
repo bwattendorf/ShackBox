@@ -38,6 +38,27 @@ in CLAUDE.md as well, word for word.
 
 
 
+### Stock's transmit protections, all of them (release blocker)
+
+Bruce, 2026-12-26: "verify the transmit safeties that are in stock firmware
+are in here like transmit total time and temp shutoff. Also transmit power
+on battery vs external power". Status: Fixing (branch b4-txsafe). To be
+right, tested and seen on the radio BEFORE the release. What stock does and
+where it was read: docs/TX_SAFETY.md part 1.
+
+| Stock's protection | ShackBox on 2026-12-26 |
+|---|---|
+| Time-out timer | There: 1 to 30 min, 3 by default; not offered OFF. To be seen on the radio |
+| PA temperature: power down at 531, no transmit at 598, back under 371 | **Missing**: the rule is written (tx_guard_temp) but nothing feeds it. The reading is THML, bytes 2B/2C of the sub-CPU's block (docs/ic705/SUBCPU.md 4.2, 8); Bruce's radio reads 91 to 96 cool |
+| Temperature sensor open or shorted: no transmit | **Missing**, the same hook |
+| 5 W at most on the battery, 10 W on 13.8 V | **Missing**: the full drive is allowed on the battery |
+| Less power as the supply sags, none when it is too low | Partly: no transmit at 2 % battery and under |
+| Max TX Power for the battery and for DC, one each | **Missing**: one Max TX Power for both |
+| Supply too high (over 15.9 V) | Not known what stock does; to be decided |
+| High SWR | There, more than stock: folded back, off over 5:1 |
+| PTT Lock, transmit only in the bands | There |
+| TX Delay for an amplifier | To be checked |
+
 ### Fix: start picture missing from site cards
 
 Found by Bruce on his radio, 2026-12-23 (issue #110): no start picture at
