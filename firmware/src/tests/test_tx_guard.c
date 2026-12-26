@@ -16,7 +16,8 @@ static void init_transmit_on(void)
     tx_guard_set_enabled(1);
     tx_guard_set_max_power(100);
     tx_guard_ptt(0);                    /* radio.c's first polls: the PTT and the key at rest */
-    tx_guard_key(0);
+    for (int i = 0; i < TXG_KEY_OPEN_POLLS; i++)    /* the key seen open, let go (tx_guard.h) */
+        tx_guard_key(0);
     tx_guard_operator();                /* a hand on the radio since the start (test_tx_start.c: without) */
 }
 #define tx_guard_init init_transmit_on

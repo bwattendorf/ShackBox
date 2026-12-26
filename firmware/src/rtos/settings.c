@@ -42,7 +42,7 @@
 #define V1_KEEP  424
 #define V2_KEEP  728
 #define V2_MORSE 760
-#define HEADER  20
+#define HEADER  SETTINGS_HEADER
 #define DATE    0x5B87                  /* 2025-12-07: no clock yet */
 
 static const char *const names[2] = { SDP_SETTINGS, SDP_SETTINGS_B };
@@ -193,21 +193,6 @@ void settings_load(void)
     dirty = 0;                          /* a start alone is not worth a write */
     tx_tries = 0;
     ready = 1;
-}
-
-int settings_put(uint8_t *file, uint32_t size)
-{
-    uint8_t *tx = file + HEADER + offsetof(struct settings, tx_enable);
-    uint32_t n;
-
-    if (size < HEADER || memcmp(file, "IC705SET", 8) || (n = le(file + 10, 2)) + HEADER != size ||
-        crc32(file + HEADER, n) != le(file + 16, 4))
-        return 0;                       /* no settings file, or a damaged one: read as none */
-    if (n <= offsetof(struct settings, tx_enable) || !*tx)
-        return 0;
-    *tx = 0;
-    put_le(file + 16, crc32(file + HEADER, n), 4);
-    return 1;
 }
 
 int settings_ready(void)

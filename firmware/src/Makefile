@@ -83,7 +83,7 @@ DRIVERS += drivers/fm_sql.c       # FM's noise squelch (#116)
 DRIVERS += drivers/chan_busy.c    # is a code plug channel free (its transmit rule)
 DRIVERS += drivers/vox.c          # VOX (#118)
 FS      := fs/fat.c fs/pack.c fs/sd_paths.c
-REMOTE  := remote/console.c remote/transfer.c remote/debug.c remote/card.c \
+REMOTE  := remote/console.c remote/transfer.c remote/settings_put.c remote/debug.c remote/card.c \
            remote/restart.c remote/dsp_cmd.c remote/guard.c remote/tramp.S
 COMMON  := $(REMOTE) $(LIB) $(DRIVERS) $(FS)
 RTOS    := rtos/start.S rtos/irq.c rtos/tick.c rtos/hooks.c rtos/locks.c rtos/watchdog.c \
@@ -782,7 +782,7 @@ export TEST_SRC_dig_half := -fsanitize=address,undefined -fno-sanitize-recover=a
 export TEST_SRC_fox_log := -Iapps/fox -fsanitize=address,undefined -fno-sanitize-recover=all
 export TEST_SRC_voc_bench := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c vocoder/voc_bench.c
 # test_transfer: the apps' check, for put's APPS\NAME.BIN, and SHA-256 (Icom's files)
-export TEST_SRC_transfer := lib/app_image.c app/sha256.c
+export TEST_SRC_transfer := lib/app_image.c app/sha256.c remote/settings_put.c
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
 TESTS += md_net
@@ -1024,7 +1024,7 @@ TESTS += tx_start
 export TEST_SRC_tx_start := app/fpga_choice.c app/sha256.c
 # test_fpga_choice, test_settings, test_dsp_files: the release's FPGA design is known by its SHA-256
 export TEST_SRC_fpga_choice := app/sha256.c
-export TEST_SRC_settings := app/sha256.c
+export TEST_SRC_settings := app/sha256.c remote/settings_put.c
 # app/fpga_start.c with an FPGA that takes neither, either or both images
 TESTS += fpga_start
 export TEST_SRC_upgrade := app/sha256.c

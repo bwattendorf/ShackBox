@@ -856,7 +856,8 @@ int settings_copy_load(void);
  * written: a good settings file, whatever its name, has its Transmit turned
  * OFF (1; the CRC made again), so that nobody away from the radio turns it
  * ON through the card. The rest of it stays; anything else is left, 0. */
-int settings_put(uint8_t *file, uint32_t size);
+int settings_put(uint8_t *file, uint32_t size);         /* remote/settings_put.c */
+#define SETTINGS_HEADER 20              /* the file: "IC705SET", version, data size, count, CRC-32 */
 int settings_held(void);                /* 1: the copy was loaded, used at the next start */
 
 #endif
