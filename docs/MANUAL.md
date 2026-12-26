@@ -1,17 +1,17 @@
 # ShackBox operator's manual
 
 For owners of the Icom IC-705. This manual covers **ShackBox
-v0.6.0-beta.4, the release candidate** (December 2026). It describes
+v1.0.0-rc.1 "First Contact", the first release candidate** (December 2026). It describes
 what that release does, in plain words, page by page. Where something is
 not finished, or has only been tried on a computer, it says so. What is new
 in this release is in [New in this release](#new-in-this-release), and what
 does not work yet is in [Known issues](#known-issues). The release notes
-are `docs/release/v0.6.0-beta.4.md` in the ShackBox repository.
+are `docs/release/v1.0.0-rc.1.md` in the ShackBox repository.
 
-In beta.4 almost every page is a **card app** (a file
-in `\IC-705\APPS`); see [Card apps in beta.4](#card-apps-in-beta4-overview)
-for the list and [Coming card apps](#coming-card-apps-beta4-work-in-progress)
-for the newest ones. **Every transmit feature is open in this release:** see [Turning transmit on](#turning-transmit-on-at-your-own-risk) before you use one. Anything marked as beta.4 work has only been tested on a computer and has not been tried on a radio.
+Almost every page is a **card app** (a file
+in `\IC-705\APPS`); see [Card apps](#card-apps-overview)
+for the list and [The newest card apps](#the-newest-card-apps)
+for the newest ones. **Every transmit feature is open in this release:** see [Turning transmit on](#turning-transmit-on-at-your-own-risk) before you use one. Anything marked as new in this release has only been tested on a computer and has not been tried on a radio.
 
 Examples use made-up call signs (N0CALL, K1ABC), made-up park and summit
 references and made-up frequencies. Nothing in this manual is anyone's real
@@ -2767,7 +2767,7 @@ same frequency, mode and page. **RELOAD** reads the folder again. More apps
 than fit: turn **MULTI**. Nothing is written to the radio's flash: an app is
 loaded into memory each time.
 
-**Pages that are apps (beta.4).** NAVTEX, ACARS, FOX and SAT are now files of
+**Pages that are apps.** NAVTEX, ACARS, FOX and SAT are now files of
 their own in `\IC-705\APPS`. Their tiles are where they were: touch one and
 the page opens after a few seconds, while the radio loads it; EXIT comes back
 to the tile. Every other app in the release has its tile too: XARA in DIGITAL 2,
@@ -2893,9 +2893,9 @@ MHz P25 systems most agencies use; a VHF/UHF P25 trunked system in range is
 needed. Check the law where you are (see
 [Band and legal notes](#band-and-legal-notes)). Status: **PC-tested, radio
 check pending** — not yet tried on a radio or against a real system.
-#### Card apps in beta.4 (overview)
+#### Card apps (overview)
 
-In beta.4 almost every page is a **card app**: a file `APPS\NAME.BIN` in
+Almost every page is a **card app**: a file `APPS\NAME.BIN` in
 `\IC-705\APPS`, loaded into memory when you open it, with its own icon and
 its tile in the menu section it belongs to. A missing card file shows the
 tile dimmed ("not installed"), never a dead key; EXIT comes back to the
@@ -2938,10 +2938,10 @@ earlier build). **Every transmit feature is open once Transmit is ON, and has no
 | FREEDV | FreeDV HF digital voice (codec2) | Receive; **transmit bench only** |
 | XARA | XARA ARQ modem (VARA-compatible, free speeds) | Receive; **transmit bench only** |
 
-#### Coming card apps (beta.4 work in progress)
+#### The newest card apps
 
-These apps are part of the beta.4 app-platform work. Each is now a **card
-app in the beta.4 release candidate** — it has its own tile and icon in the
+These apps are new in this release. Each is a **card
+app** — it has its own tile and icon in the
 menu section it belongs to and is in the firmware build's app list — but
 each has been **tested on a computer only** (host tests and the screen
 simulator), and **none of them has been tried on a radio**. Treat
@@ -3010,7 +3010,7 @@ installed", never a dead key.
   FM path gives. **Receive and monitor only; the transmitting terminal is
   not built.** *PC-tested only; not on a radio.*
 
-Three more beta.4 items are not card apps but belong with this work:
+Three more new items are not card apps but belong with this work:
 
 - **Battery time left** (branch `cloud/b4-battery`). On **SET > Battery**,
   about how long the pack will last ("~2 h 10 m"), worked out from the
@@ -4057,7 +4057,7 @@ English or Japanese. WAZ, WPX, IOTA and USA-CA use strict, not-yet-verified
 defaults. Receive only: nothing here transmits.
 
 Status: **the rules engine is built and tested on a PC, not yet on a radio**;
-the on-radio awards page and log sync are being built separately (beta.4).
+the AWARDS app shows it, the LOG app keeps the logbook and LOG SEND signs it for LoTW.
 
 #### Needed flags
 
@@ -4269,7 +4269,7 @@ Use the beta bug form on GitHub:
 
 Include:
 
-- The **version** (as v0.6.0-beta.4) and the lines from **SET > Others** (ShackBox
+- The **version** (as v1.0.0-rc.1) and the lines from **SET > Others** (ShackBox
   build, radio firmware, region).
 - Your radio: IC-705 E or J model, and Icom's firmware version.
 - The mode, band and frequency.

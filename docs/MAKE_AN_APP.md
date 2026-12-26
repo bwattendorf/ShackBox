@@ -9,8 +9,8 @@ This page has the steps, the integration spec (what an app must do) and a
 prompt you can give Claude. The format in full detail, byte by byte, is in
 [firmware/docs/APPS.md](../firmware/docs/APPS.md).
 
-**This is the interface of beta.4 as it is being built.** What beta.4 adds to
-v0.6.0-beta.3's is marked "beta.4"; an app that uses it needs a beta.4
+**This is the interface of v1.0 as it is being built.** What v1.0 adds to
+v0.6.0-beta.3's is marked "v1.0"; an app that uses it needs a v1.0
 ShackBox. Expect to rebuild an app for each release until the interface is
 declared stable.
 
@@ -36,7 +36,7 @@ Read the source, or trust who built it, before you put an app on your card.
 2. **With Claude:** use the [prompt](#prompt-for-claude) below in Claude Code,
    opened in your clone of this repository.
 3. **Move a page out of ShackBox** into an app: open an issue first, because
-   beta.4 is already moving most of them.
+   v1.0 is already moving most of them.
 
 ## Steps
 
@@ -96,9 +96,9 @@ MUST means a pull request is not merged without it.
   | `radio_up`, `radio_poll` (10 ms) | dsp | tuning and radio state |
   | `radio_tick` (2 ms) | dsp | the paddle, for practice only |
   | `audio_sample` | radio | take one 16 kHz sample and return at once; use `kit_rx_audio` instead |
-  | `card_busy` (beta.4) | remote | 1 while work must end first at EXIT (a file being saved); waited for at most 10 s, or `busy_ms` |
+  | `card_busy` (v1.0) | remote | 1 while work must end first at EXIT (a file being saved); waited for at most 10 s, or `busy_ms` |
   | `leaving` | remote | stop work and close files before EXIT |
-  | `switching_off` (beta.4) | power | POWER held: tell a part that must know first (Wi-Fi), 3 s at most |
+  | `switching_off` (v1.0) | power | POWER held: tell a part that must know first (Wi-Fi), 3 s at most |
   | `commands`, `info` | remote | your USB console words |
 
 - Screen calls MUST be made only from the gui task, and card calls only from
@@ -110,32 +110,32 @@ MUST means a pull request is not merged without it.
   (`portTASK_USES_FLOATING_POINT`).
 - It MUST NOT touch radio registers, FPGA words or the sub-CPU directly, nor
   include a driver's header. Ask the kit, so the app can move to other radios:
-  `kit_radio.h` (beta.4) tunes, reads the S-meter and knobs, and gives the
+  `kit_radio.h` (v1.0) tunes, reads the S-meter and knobs, and gives the
   audio. `tools/app_port.py` checks this.
 - Every radio call names a receiver, `KIT_RX_MAIN` (0) for the main one. An app
   MUST work on a radio with one receiver and MUST NOT assume that there are two
   (`kit_rx_count()`).
-- `.shell = &kit_page_shell` with a `struct kit_page` (beta.4) gives an app
+- `.shell = &kit_page_shell` with a `struct kit_page` (v1.0) gives an app
   ShackBox's status line, title, theme, language and dials; the kit then calls
   the page's `build`, `update`, `closed` and dial hooks instead of `gui_build`,
   `gui_tick` and `input`.
-- A callsign on an app's screen SHOULD open its station page (beta.4), as
+- A callsign on an app's screen SHOULD open its station page (v1.0), as
   everywhere in ShackBox: `.station = &kit_station` and `kit_station_open(call)`,
   or `stn_touch()` on a row (`apps/kit/kit_station.h`), with
   `$(KIT_STATION_SRC)` in the app's sources (`$(KIT_STATION_OWN)` without the
   kit's page). An app MUST NOT write a callsign look-up of its own or fetch one.
 - It MUST offer an EXIT key that calls `app_kit_exit()` (a page calls the
   `exit` its `build` was given).
-- Wi-Fi in an app (beta.4) is `apps/kit/kit_wifi.h`: it joins the network of
+- Wi-Fi in an app (v1.0) is `apps/kit/kit_wifi.h`: it joins the network of
   ShackBox's `WIFI.TXT`, for connections the app makes itself. An app MUST NOT
   serve anything on the network, and MUST NOT write `WIFI.TXT` or show its
   password. Say in your app's notes what it sends and to whom.
-- `keep_tune` (beta.4) set to 1 in the `app_def` leaves the radio on the
+- `keep_tune` (v1.0) set to 1 in the `app_def` leaves the radio on the
   frequency and mode the app ends on. 0: ShackBox comes back where it was.
 - It MUST fit: the build's `app_room.py` and `stage_mem.py` checks pass
   unchanged. Large buffers come from the app's own `.bss` or `app_kit_spans`.
 
-### Arguments in, results out (beta.4)
+### Arguments in, results out (v1.0)
 
 ShackBox can start an app with a frequency, a mode and `KEY=VALUE` arguments,
 and the app can hand something back when it ends

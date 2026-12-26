@@ -56,7 +56,7 @@ not measured; none has run on a radio yet.
 
 Every app of the release has a tile of its own in MENU 2 > DIGITAL
 (docs/APP_PLATFORM.md, "Tiles"), ShackBox's own pages that are apps now
-(NAVTEX, ACARS, FOX, SAT, MORSE, POCSAG, AIS, DPMR, WEATHER, HELL, SSTV, RTTY, PSK, OLIVIA, ARDOP, WINLINK, WLGW: beta.4) among them. `src/apps/pages.mk` lists
+(NAVTEX, ACARS, FOX, SAT, MORSE, POCSAG, AIS, DPMR, WEATHER, HELL, SSTV, RTTY, PSK, OLIVIA, ARDOP, WINLINK, WLGW: v1.0) among them. `src/apps/pages.mk` lists
 those, `src/apps/template` is the one to copy. An app of your own needs no
 tile: APPS lists every app in the folder, eight a page (**MORE** or MULTI).
 
@@ -222,16 +222,16 @@ its console commands, and the hooks the kit calls:
 - `audio_sample`: the receive audio, 16 kHz, while something asks for it.
   Use `kit_rx_audio` (below) instead, which asks.
 - `leaving`: before BOOT.BIN starts again (EXIT, `boot`, `restart`).
-- `switching_off` (beta.4): the power task, POWER held: for a part that must
+- `switching_off` (v1.0): the power task, POWER held: for a part that must
   be told before the radio goes off (Wi-Fi: `kit_wifi_off`), 3 s at most.
 - `info`: more lines for the console's `info`.
 - `card_busy`: 1 while the app has work that must end first: a file being
   saved, a session's last ID on the air. Going back waits for it, at most
   `busy_ms` (0: 10 s).
-- `shell` and `page` (beta.4): the app is a ShackBox page
+- `shell` and `page` (v1.0): the app is a ShackBox page
   (`kit_page.h`): the status bar, the title bar, the theme, the language
   and the dials are the kit's, and the app gives the page itself.
-- `station` (beta.4): `&kit_station` (`kit_station.h`) gives the app
+- `station` (v1.0): `&kit_station` (`kit_station.h`) gives the app
   ShackBox's station page (below).
 - `keep_tune` (not a hook, 1 or 0): 1 leaves the radio where the app tuned
   it instead of where ShackBox was.
