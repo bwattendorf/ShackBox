@@ -1875,6 +1875,10 @@ Status: Planned.
   drivers and a screen layout, not a rewrite. Themes must allow other
   screen sizes. Document the per-radio interface in docs/PORTING.md when it
   takes shape.
+  Also asked for (Bruce and Nick, 2026-12-26): the IC-7300MK2 (HF, 50 and,
+  in some versions, 70 MHz). Nick says it is close to the IC-705; not
+  checked: which processor, DSP and FPGA it has, and its update file's
+  format, come first. After the release, behind the IC-9700 and the IC-7110.
 
 ## Radio and bench test log
 
