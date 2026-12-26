@@ -196,3 +196,114 @@ int pskrep_wspr(struct pskrep *p, const struct wspr_spot *s, uint32_t mono_s, ui
     return pr_add(p, s->call, s->grid, s->dial_hz ? s->dial_hz + (uint32_t)wspr_spot_hz(s) : 0, SBX_PSK_REP_WSPR,
                mono_s, pskrep_slot_unix(unix_now, s->slot_s));
 }
+
+int pskrep_jt9(struct pskrep *p, const char *text, uint32_t freq_hz, uint32_t mono_s, uint32_t unix_now,
+               uint32_t slot_s)
+{
+    char call[17], grid[5];
+
+    if (!p->active || ft8_sender(text, call, sizeof call))
+        return 1;
+    if (ft8_msg_grid(text, grid))
+        grid[0] = 0;
+    return pr_add(p, call, grid, freq_hz, SBX_PSK_REP_JT9, mono_s, pskrep_slot_unix(unix_now, slot_s));
+}
+
+/* the certain sender call from a free-text line. The reliable anchors a
+ * CW/RTTY/PSK station leaves are "DE <call>" and a "CQ <call>" opening;
+ * nothing else is taken, so a garbled ragchew never spots a wrong call. */
+
+/* @w a plain call: A-Z, 0-9 or '/', a letter and a digit in it, 3..12
+ * long, no leading '<'. (Upper case: the caller upper-cases first.) */
+static int pr_is_call(const char *w)
+{
+    int digit = 0, letter = 0, i;
+
+    if (!w[0] || w[0] == '<')
+        return 0;
+    for (i = 0; w[i]; i++) {
+        char c = w[i];
+
+        if (c >= '0' && c <= '9')
+            digit = 1;
+        else if ((c >= 'A' && c <= 'Z') || c == '/')
+            letter = 1;
+        else
+            return 0;
+    }
+    return digit && letter && i >= 3 && i <= 12;
+}
+
+/* @w into @out (@size) upper-cased */
+static void pr_upper(char *out, const char *w, int size)
+{
+    int i = 0;
+
+    while (w[i] && i < size - 1) {
+        char c = w[i];
+
+        out[i] = c >= 'a' && c <= 'z' ? (char)(c - 'a' + 'A') : c;
+        i++;
+    }
+    out[i] = 0;
+}
+
+/* @w equals @lit ignoring case */
+static int pr_word_is(const char *w, const char *lit)
+{
+    int i;
+
+    for (i = 0; w[i] && lit[i]; i++)
+        if ((w[i] | 0x20) != (lit[i] | 0x20))
+            return 0;
+    return !w[i] && !lit[i];
+}
+
+int pskrep_text_call(const char *text, char *call, int size)
+{
+    char w[16], up[16];
+    int n, words = 0, de = -1;
+
+    if (size > 0)
+        call[0] = 0;
+    if (!text || size <= 0)
+        return -1;
+    for (n = 0; ft8_word(text, n, w, sizeof w); n++) {  /* the LAST "DE" */
+        if (pr_word_is(w, "DE"))
+            de = n;
+        words = n + 1;
+    }
+    if (de >= 0 && de + 1 < words && ft8_word(text, de + 1, w, sizeof w)) {
+        pr_upper(up, w, sizeof up);
+        if (pr_is_call(up) && (int)strlen(up) < size) {
+            strcpy(call, up);
+            return 0;
+        }
+    }
+    if (ft8_word(text, 0, w, sizeof w) && pr_word_is(w, "CQ")) {
+        int k = 1;
+
+        if (ft8_word(text, 1, w, sizeof w)) {
+            pr_upper(up, w, sizeof up);
+            if (!pr_is_call(up))        /* CQ DX, CQ POTA, CQ 123: the call after */
+                k = 2;
+        }
+        if (ft8_word(text, k, w, sizeof w)) {
+            pr_upper(up, w, sizeof up);
+            if (pr_is_call(up) && (int)strlen(up) < size) {
+                strcpy(call, up);
+                return 0;
+            }
+        }
+    }
+    return -1;
+}
+
+int pskrep_text(struct pskrep *p, const char *text, uint32_t freq_hz, int mode, uint32_t mono_s, uint32_t unix_s)
+{
+    char call[16];
+
+    if (!p->active || pskrep_text_call(text, call, sizeof call))
+        return 1;
+    return pr_add(p, call, 0, freq_hz, mode, mono_s, unix_s);
+}
