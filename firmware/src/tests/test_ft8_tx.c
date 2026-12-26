@@ -11,6 +11,7 @@
  * periods keyed 0.9 s in, its own lock and limits, the sequencer's texts
  * made JT65's, 126 symbols (46.8 s) 2.69 Hz apart. Fixture calls:
  * K1ABC, N0CALL. */
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
@@ -63,7 +64,15 @@ void settings_get(struct settings *s) { *s = set; }
 void settings_set(const struct settings *s) { set = *s; }
 static char last_note[96];
 void menu_ui_note(const char *text) { format(last_note, sizeof last_note, "%s", text); }
-void say(const char *fmt, ...) { (void)fmt; }
+static char said[512];
+void say(const char *fmt, ...)
+{
+    va_list ap;
+
+    va_start(ap, fmt);
+    vsnprintf(said, sizeof said, fmt, ap);
+    va_end(ap);
+}
 uint32_t parse_number(const char *s, int base, int *ok) { (void)s; (void)base; *ok = 0; return 0; }
 int station_call(const char *in, char *out, int size) { (void)in; (void)out; (void)size; return -1; }
 int station_grid(const char *in, char *out) { (void)in; (void)out; return -1; }
@@ -696,6 +705,22 @@ static void answer_jt65(void)
     CHECK_EQ(asks, 0);
 }
 
+/* "ft8 tx" says the power that goes out, not the one RF POWER is set to */
+static void power_said(void)
+{
+    int was = tx_guard_max_power();
+
+    radio_tx_power = 100;
+    CHECK_EQ(tx_guard_set_max_power(10), 0);
+    CHECK_EQ(ft8_cmd(0, 0), CMD_OK);
+    CHECK(has(said, ", power 10 %"));
+    radio_tx_power = 5;
+    CHECK_EQ(ft8_cmd(0, 0), CMD_OK);
+    CHECK(has(said, ", power 5 %"));
+    CHECK_EQ(tx_guard_set_max_power(was), 0);
+    radio_tx_power = 1;
+}
+
 int main(void)
 {
 #ifdef FT8TX_FAKE_LIB
@@ -713,5 +738,6 @@ int main(void)
     jt65_text();
     cq_jt65();
     answer_jt65();
+    power_said();
     return check_done("test_ft8_tx");
 }

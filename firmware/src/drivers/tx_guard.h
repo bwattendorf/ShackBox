@@ -875,9 +875,11 @@ void tx_guard_set_tot(int min);
  * older file, a reset; a damaged byte) the default. It is never off */
 int tx_guard_tot_of(int saved);
 /* A PTT that flaps (a worn cable, a bounce) must not start the timer again
- * and again: a key-up of the operator's own (the PTTs, the key, VOX) less
- * than TX_GUARD_TOT_REST_MS after the last transmission's end goes on
- * counting where that one stopped; and once the timer has stopped one, the
+ * and again: a PTT's key-up (mic, Bluetooth) goes on counting where the
+ * PTT's last one stopped until the transmitter has been off for
+ * TX_GUARD_TOT_REST_MS at a time. Another source (VOX, the key, an automatic
+ * one) keyed between neither starts it again nor adds its own time; its own
+ * timer starts at 0. And once the timer has stopped one, the
  * PTT must stay let go for as long before anything keys. The time is
  * tx_guard_clock's (every poll). */
 #define TX_GUARD_TOT_REST_MS 1000

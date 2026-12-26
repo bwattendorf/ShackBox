@@ -693,7 +693,8 @@ static volatile struct {
     int fault;                          /* forced off by tx_guard_watch */
     unsigned beats, seen;               /* the heartbeat, and the last one the watch saw */
     int missed;                         /* watch calls in a row without a beat */
-    uint32_t keyed_ms;                  /* this transmission so far */
+    uint32_t keyed_ms;                  /* this transmission so far (a PTT's: from ptt_ms) */
+    uint32_t ptt_ms;                    /* the PTT's own since the last rest of TX_GUARD_TOT_REST_MS */
     int tot_latch;                      /* the time-out timer stopped one */
     uint32_t off_ms, rest_ms;           /* since the last one's end; ... with the PTT let go all the while */
     int clocked;                        /* tx_guard_clock has run: these are to be believed */
@@ -1559,6 +1560,12 @@ int tx_guard_tot_of(int saved)
     return saved >= 1 && saved <= TX_GUARD_TOT_MAX ? saved : TX_GUARD_TOT_DEFAULT;
 }
 
+/* a PTT held in the hand */
+static int ptt_src(int src)
+{
+    return src == TXG_SRC_MIC || src == TXG_SRC_BT;
+}
+
 int tx_guard_elapse(uint32_t ms)
 {
     uint32_t limit = (uint32_t)tot_min * 60000u, own = tx_guard_rules[rule_of(au.keyed_src)].key_s * 1000u;
@@ -1568,6 +1575,8 @@ int tx_guard_elapse(uint32_t ms)
     if (own && own < limit)
         limit = own;                    /* the source's own key-down limit */
     st.keyed_ms = add_sat(st.keyed_ms, ms);
+    if (ptt_src(au.keyed_src))
+        st.ptt_ms = st.keyed_ms;
     if (sw.open && sweep_src(au.keyed_src))
         sw.air_ms = add_sat(sw.air_ms, ms);     /* the sweep's time on the air */
     if (st.keyed_ms < limit)
@@ -1719,12 +1728,6 @@ int tx_guard_keyed_src(void)
 
 static volatile uint32_t keyups_n;
 
-/* a PTT held in the hand */
-static int ptt_src(int src)
-{
-    return src == TXG_SRC_MIC || src == TXG_SRC_BT;
-}
-
 uint32_t tx_guard_keyups(void)
 {
     return keyups_n;
@@ -1733,17 +1736,17 @@ uint32_t tx_guard_keyups(void)
 void tx_guard_keyed(int on)
 {
     if (on) {
-        int before = au.keyed_src;      /* the last one's */
-
         au.keyed_src = au.granted;
         st.folded = 0;
         st.hi_fold = st.hi_trip = 0;
         st.fast_hi = st.fast_full = 0;
-        /* a PTT keyed again at once: the timer goes on (one that flaps
-           never starts it again); else from 0. Not the key's and VOX's:
-           the pauses of Morse and of speech are no fault of theirs */
-        if (!ptt_src(au.keyed_src) || !ptt_src(before) || !st.clocked || st.off_ms >= TX_GUARD_TOT_REST_MS)
-            st.keyed_ms = 0;
+        /* a PTT keyed again before a second's rest: its timer goes on (one
+           that flaps never starts it again), whoever keyed between, and
+           without their time. The others from 0: the pauses of Morse and
+           of speech are no fault of the key and VOX */
+        if (!st.clocked || st.off_ms >= TX_GUARD_TOT_REST_MS)
+            st.ptt_ms = 0;
+        st.keyed_ms = ptt_src(au.keyed_src) ? st.ptt_ms : 0;
         ps.kept = ps.low = 0;           /* the source looked at again for each transmission */
         ps.was_dc = ps.dc;
         ps.miss = ps.dc ? 0 : TX_GUARD_DC_MISS;     /* not on DC now: the battery's from the start */
@@ -2405,7 +2408,7 @@ void tx_guard_init(void)
     st.keyed = st.ptt = st.swr_latch = st.folded = st.hi_fold = st.hi_trip = 0;
     st.fast_hi = st.fast_full = 0;
     st.fault = st.missed = 0;
-    st.keyed_ms = 0;
+    st.keyed_ms = st.ptt_ms = 0;
     st.tot_latch = 0;
     st.ptt_told = st.key_told = st.ptt_stuck = st.key_stuck = st.key_open = 0;
     st.temp_down = st.temp_stop = 0;

@@ -276,7 +276,8 @@ These hold for every transmission, whatever page started it:
   Function > Time-Out Timer; it cannot be turned off). After it has ended a
   transmission, let go of the PTT for a second before you press it again. A
   PTT pressed again within a second of letting go goes on with the same
-  time; the pauses of CW and VOX do not add up.
+  time, also when VOX or the key sent in between; the pauses of CW and VOX
+  do not add up.
 - **Watchdogs.** If the radio's task stops while keyed, the transmitter is
   turned off within about 0.4 s. Automatic sources (FT8, the keyer, RTTY,
   the web page) have their own limits on key-down time and on how many

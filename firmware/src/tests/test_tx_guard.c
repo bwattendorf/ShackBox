@@ -4572,6 +4572,75 @@ static int morse_over(int src, int wpm, int hold_ms, int think, int min)
     return 0;
 }
 
+/* one transmission of another source in a PTT's gap, @ms long */
+static void between(int src, uint32_t ms)
+{
+    CHECK_EQ(tx_guard_may_key(src, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    tx_guard_keyed(1);
+    for (uint32_t t = 0; t < ms; t += 10) {
+        tx_guard_ptt(0);
+        tx_guard_clock(10);
+        CHECK_EQ(tx_guard_elapse(10), TXG_OK);
+    }
+    tx_guard_keyed(0);
+}
+
+/* the PTT's time is the PTT's: another source keyed in its gap neither
+ * starts it again nor adds to it; a second of rest does start it again */
+static void tot_mixed(void)
+{
+    static const int other[] = { TXG_SRC_VOX, TXG_SRC_KEY, TXG_SRC_FT8, TXG_SRC_HOTSPOT, TXG_SRC_ASKED, TXG_SRC_WSPR };
+
+    for (unsigned i = 0; i < sizeof other / sizeof other[0]; i++)
+        for (int every = 1; every <= 100; every += 99) {    /* in each gap; in one of 100 */
+            uint32_t air = 0;
+            int gaps = 0, automatic = TXG_SRC_AUTOMATIC(other[i]);
+
+            /* closed 0.5 s, open 0.3 s, for an hour */
+            healthy();
+            for (int k = 0; k < 60; k++)
+                tx_guard_key(0);
+            for (uint32_t t = 0; t < 3600000u; t += 800) {
+                for (int k = 0; k < 50; k++)
+                    air += ptt_step(10, 1) ? 10 : 0;
+                for (int k = 0; k < 10; k++)
+                    ptt_step(10, 0);
+                /* an automatic one: once, in the middle (it has its own pauses) */
+                if (tx_guard_latched() == TXG_OK && (automatic ? gaps == 150 : gaps % every == 0))
+                    between(other[i], automatic ? 13000 : 100);
+                gaps++;
+                for (int k = 0; k < 20; k++)
+                    ptt_step(10, 0);
+            }
+            CHECK(air > 175000 && air <= 180000);
+            CHECK_EQ(tx_guard_latched(), TXG_TIME_OUT);
+        }
+    /* 100 s by the PTT, the other's 13 s, the PTT again: 80 s are left it;
+       after a second's rest anywhere between, all of its time */
+    for (unsigned i = 0; i < sizeof other / sizeof other[0]; i++)
+        for (int rest = 0; rest < 3; rest++) {
+            uint32_t on = 0;
+
+            healthy();
+            for (int k = 0; k < 60; k++)
+                tx_guard_key(0);
+            for (int k = 0; k < 10000; k++)
+                ptt_step(10, 1);
+            for (int k = 0; k < (rest == 1 ? 101 : 50); k++)
+                ptt_step(10, 0);
+            between(other[i], 13000);
+            for (int k = 0; k < (rest == 2 ? 101 : 50); k++)
+                ptt_step(10, 0);
+            while (ptt_step(10, 1) && on < 400000)
+                on += 10;
+            if (rest)
+                CHECK_EQ(on, 179990);
+            else
+                CHECK(on >= 79900 && on <= 80000);
+        }
+    tx_guard_init();
+}
+
 /* the time-out ends one long transmission, not a normal over with its
  * pauses (the reviewer's CW at 20 WPM, 7.5 dots of BK-IN delay) */
 static void tot_real_overs(void)
@@ -4656,6 +4725,7 @@ int main(void)
     supply_pumps();
     supply_once();
     tot_real_overs();
+    tot_mixed();
     temp_stale();
     temp_fed();
     temp_forced();

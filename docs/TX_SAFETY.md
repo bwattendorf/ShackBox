@@ -99,8 +99,10 @@ handle it"):
   Thresholds not read or not plausible: 5 W at most. **Note:** at 12 to
   12.5 V under load the curve gives less than 10 W, as stock's does.
 - **Time-out timer:** ends every source (tested for each). A PTT (mic or
-  Bluetooth) keyed again within 1 s of a PTT's transmission goes on
-  counting; not the key's and VOX's, whose pauses are Morse's and speech's.
+  Bluetooth) goes on counting where the PTT stopped until the transmitter
+  has been off for 1 s at a time. VOX, the key or an automatic source keyed
+  between neither starts that time again nor adds its own to it. The key's
+  and VOX's own overs start at 0: their pauses are Morse's and speech's.
   After a time-out the PTT must stay let go for 1 s, so a PTT that flaps cannot
   start it again.
 - **The bench check without heat:** `tx temp N` (USB console) puts a
