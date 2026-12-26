@@ -52,7 +52,39 @@ static int cs_dir(int make, uint32_t *dir)
 /* "Cn.CRT" / "Cn.SEA" for @slot into @name (8 bytes enough) */
 static void cs_name(char *name, int slot, int which)
 {
-    format(name, 12, "C%d.%s", slot, which == CERT_WHICH_SEA ? "SEA" : "CRT");
+    const char *ext = which == CERT_WHICH_SEA ? "SEA"
+                      : which == CERT_WHICH_CER ? "DER"
+                                                : "CRT";
+    format(name, 12, "C%d.%s", slot, ext);
+}
+
+static int cs_read_which(int slot, int which, uint8_t *buf, uint32_t cap, uint32_t *len)
+{
+    uint32_t dir, cl, size;
+    char name[12];
+    int r;
+
+    if ((r = cs_dir(0, &dir)) == E_NOFILE)
+        return CERT_IO_NONE;
+    if (r)
+        return -1;
+    cs_name(name, slot, which);
+    if ((r = fat_find_in(dir, name, 0, &cl, &size)) == E_NOFILE)
+        return CERT_IO_NONE;
+    if (r)
+        return -1;
+    if (size > cap)
+        return -1;
+    if (fat_load(cl, size, buf, cap))
+        return -1;
+    *len = size;
+    return CERT_IO_OK;
+}
+
+static int cs_read_der(void *ctx, int slot, uint8_t *buf, uint32_t cap, uint32_t *len)
+{
+    (void)ctx;
+    return cs_read_which(slot, CERT_WHICH_CER, buf, cap, len);
 }
 
 static int cs_read_crt(void *ctx, int slot, uint8_t *buf, uint32_t cap, uint32_t *len)
@@ -128,6 +160,7 @@ static int cs_put(void *ctx, int slot, int which, const uint8_t *buf, uint32_t l
 void cert_store_card_io(struct cert_io *io)
 {
     io->read_crt = cs_read_crt;
+    io->read_der = cs_read_der;
     io->wipe = cs_wipe;
     io->put = cs_put;
     io->ctx = 0;

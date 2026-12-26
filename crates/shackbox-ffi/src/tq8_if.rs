@@ -177,6 +177,44 @@ pub unsafe extern "C" fn sbx_tq8_p12_info(
 }
 
 /// The sealed-file size for a `plain_len`-byte key (see `sbx_tq8_seal`).
+/// Copy the public X.509 certificate DER out of a `.p12` opened with
+/// `pass`, into `out`. Returns the DER length, or a negative error code.
+/// The certificate is not secret (it is the public half), so the DER may be
+/// kept unsealed on the card; the sender needs it for the `.tq8` tCERT
+/// record (docs/LOGGING_DESIGN.md B4.2).
+///
+/// # Safety
+/// `p12`, `pass` and `out` point to their stated lengths.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_tq8_p12_cert_der(
+    p12: *const u8,
+    p12_len: c_int,
+    pass: *const u8,
+    pass_len: c_int,
+    out: *mut u8,
+    out_cap: c_int,
+) -> c_int {
+    let (Some(p), Some(pw)) = (slice(p12, p12_len), slice(pass, pass_len)) else {
+        return -1;
+    };
+    if out.is_null() || out_cap < 0 {
+        return -1;
+    }
+    let mut scratch = Box::new(tq8::p12::Scratch::new());
+    let opened = match tq8::p12::open(p, pw, &mut scratch) {
+        Ok(o) => o,
+        Err(e) => return e.code(),
+    };
+    let der = opened.cert_der;
+    if der.len() > out_cap as usize {
+        return tq8::Error::OutputTooSmall.code();
+    }
+    // SAFETY: `out` has `out_cap` writable bytes and der fits.
+    let obuf = unsafe { core::slice::from_raw_parts_mut(out, der.len()) };
+    obuf.copy_from_slice(der);
+    der.len() as c_int
+}
+
 #[no_mangle]
 pub extern "C" fn sbx_tq8_sealed_len(plain_len: usize) -> usize {
     tq8::seal::sealed_len(plain_len)
@@ -715,6 +753,32 @@ mod send_tests {
         };
         assert_eq!(signed, 0);
         assert!(outcomes[0] < 0);
+    }
+
+    #[test]
+    fn cert_der_ffi_matches_opened() {
+        let mut scratch = tq8::p12::Scratch::new();
+        let opened = tq8::p12::open(P12, PASS, &mut scratch).unwrap();
+        let want = opened.cert_der.to_vec();
+        let mut out = vec![0u8; 4096];
+        let n = unsafe {
+            sbx_tq8_p12_cert_der(
+                P12.as_ptr(), P12.len() as c_int,
+                PASS.as_ptr(), PASS.len() as c_int,
+                out.as_mut_ptr(), out.len() as c_int,
+            )
+        };
+        assert!(n > 0);
+        assert_eq!(&out[..n as usize], &want[..]);
+        // a wrong password is an error, nothing copied
+        let bad = unsafe {
+            sbx_tq8_p12_cert_der(
+                P12.as_ptr(), P12.len() as c_int,
+                b"wrong".as_ptr(), 5,
+                out.as_mut_ptr(), out.len() as c_int,
+            )
+        };
+        assert!(bad < 0);
     }
 
     #[test]

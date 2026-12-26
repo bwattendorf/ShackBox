@@ -70,6 +70,14 @@ int sbx_tq8_p12_info(const uint8_t *p12, int p12_len,
                      const uint8_t *pass, int pass_len,
                      sbx_tq8_cert_info *out);
 
+/* Copy the public X.509 certificate DER out of a .p12 opened with `pass`
+ * into `out`; returns the DER length or a negative error. The certificate
+ * is public (not secret), so it may be kept unsealed on the card; the
+ * sender needs it for the .tq8 tCERT record (B4.2). */
+int sbx_tq8_p12_cert_der(const uint8_t *p12, int p12_len,
+                         const uint8_t *pass, int pass_len,
+                         uint8_t *out, int out_cap);
+
 /* The sealed-file size for a plain_len-byte key. */
 size_t sbx_tq8_sealed_len(size_t plain_len);
 

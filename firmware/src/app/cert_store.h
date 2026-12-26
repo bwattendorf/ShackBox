@@ -44,6 +44,7 @@ int cert_rec_parse(const uint8_t *data, uint32_t len, struct cert_rec *r);
 /* Which file of a slot. */
 #define CERT_WHICH_CRT 0
 #define CERT_WHICH_SEA 1
+#define CERT_WHICH_CER 2       /* Cn.DER: the public certificate DER (not secret) */
 
 /* read_crt result codes (besides a negative card error). */
 #define CERT_IO_OK   0
@@ -55,6 +56,11 @@ struct cert_io {
     /* Read slot's Cn.CRT into @buf: CERT_IO_OK and *@len, CERT_IO_NONE, or
      * a negative error. */
     int (*read_crt)(void *ctx, int slot, uint8_t *buf, uint32_t cap, uint32_t *len);
+    /* Read slot's Cn.DER (the public certificate DER) into @buf: CERT_IO_OK
+     * and *@len, CERT_IO_NONE (not there), or a negative error. The sender
+     * needs it for the .tq8 tCERT record (B4.2). May be null in an old
+     * provider that predates it (then cert_store_read_der says CERT_IO_NONE). */
+    int (*read_der)(void *ctx, int slot, uint8_t *buf, uint32_t cap, uint32_t *len);
     /* Overwrite slot's @which file with zeros (its whole current length)
      * and then delete it. 0, or a negative error. Deleting an absent file
      * is 0. This is the "zeros first" secure wipe. */
@@ -98,11 +104,25 @@ int cert_store_free_slot(const struct cert_io *io);
  * wiped leaves two certificates for the call briefly; the reader prefers
  * the later-issued one and the app offers to tidy -- never a lost key.)
  *
+ * The public certificate DER @cert_der (@cert_der_len bytes) is written as
+ * the slot's Cn.DER, after the key and before the record, so a complete
+ * slot always has it (the sender signs the log with it, B4.2). It is public,
+ * so it is not sealed and is not wiped as a secret -- only cleared with the
+ * slot on remove/replace. Pass @cert_der_len 0 to skip it (not recommended;
+ * LoTW then cannot be sent for that certificate).
+ *
  * Needs a free slot even for a replace (the new is written before the old
  * goes). Returns the new slot (>= 0), or CERT_ADD_FULL (no free slot) or
  * CERT_ADD_IO (a card error; the old certificate, if any, is untouched). */
 int cert_store_add(const struct cert_io *io, const struct cert_rec *r,
+                   const uint8_t *cert_der, uint32_t cert_der_len,
                    const uint8_t *sealed, uint32_t sealed_len);
+
+/* Read slot's public certificate DER (Cn.DER) into @buf (at most @cap):
+ * CERT_IO_OK and *@len, CERT_IO_NONE (not there, e.g. a certificate loaded
+ * before Cn.DER existed), or a negative card error. */
+int cert_store_read_der(const struct cert_io *io, int slot, uint8_t *buf,
+                        uint32_t cap, uint32_t *len);
 
 /* Remove the certificate in @slot: its Cn.SEA (the key) then its Cn.CRT are
  * wiped (zeros, then deleted). 0, or a negative card error. */

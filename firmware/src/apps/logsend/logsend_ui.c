@@ -778,9 +778,10 @@ static void build_location(void)
 
 static int seal_and_store(void)
 {
+    uint8_t der[2048];                  /* the public certificate DER (not secret) */
+    int dn, slot;
     int n = logsend_seal(u.load.p12, u.load.p12_len, u.load.file_pass, u.load.seal_pass,
                          u.sealed, sizeof u.sealed);
-    int slot;
 
     if (n == LOGSEND_SEAL_NORNG) {
         kit_note("This radio has no secure random source wired yet: not sealed.");
@@ -790,8 +791,17 @@ static int seal_and_store(void)
         kit_note("Could not seal the key (the file or password).");
         return -1;
     }
-    slot = cert_store_add(&u.io, &u.load.rec, u.sealed, (uint32_t)n);
+    /* pull the public certificate DER out of the .p12 (the sender needs it
+     * for the signed file's tCERT record, B4.2); the file password is still
+     * in hand here. A failure or an over-large DER just means LoTW cannot be
+     * sent for this certificate; the certificate still loads. */
+    dn = sbx_tq8_p12_cert_der(u.load.p12, (int)u.load.p12_len,
+                              (const uint8_t *)u.load.file_pass,
+                              (int)strlen(u.load.file_pass), der, (int)sizeof der);
+    slot = cert_store_add(&u.io, &u.load.rec, dn > 0 ? der : 0,
+                          dn > 0 ? (uint32_t)dn : 0, u.sealed, (uint32_t)n);
     memset(u.sealed, 0, sizeof u.sealed);
+    memset(der, 0, sizeof der);
     if (slot == CERT_ADD_FULL) {
         kit_note("All 8 slots are full: remove one first.");
         return -1;

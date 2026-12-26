@@ -230,6 +230,7 @@ int cert_store_free_slot(const struct cert_io *io)
 }
 
 int cert_store_add(const struct cert_io *io, const struct cert_rec *r,
+                   const uint8_t *cert_der, uint32_t cert_der_len,
                    const uint8_t *sealed, uint32_t sealed_len)
 {
     uint8_t crt[CERT_REC_MAX];
@@ -247,18 +248,26 @@ int cert_store_add(const struct cert_io *io, const struct cert_rec *r,
     if (new_slot < 0)
         return CERT_ADD_FULL;           /* a replace needs a free slot too */
 
-    /* the key first, then the public record: an interrupted write leaves
-     * the new slot without a Cn.CRT (so it does not list) while the old is
-     * still whole */
+    /* the key first, then the public certificate DER, then the public
+     * record: the Cn.CRT is written last, so a complete (listing) slot
+     * always has its key and its DER too, while an interrupted write leaves
+     * the new slot without a Cn.CRT (it does not list) and the old whole */
     if (io->put(io->ctx, new_slot, CERT_WHICH_SEA, sealed, sealed_len) < 0)
         return CERT_ADD_IO;
+    if (cert_der_len &&
+        io->put(io->ctx, new_slot, CERT_WHICH_CER, cert_der, cert_der_len) < 0) {
+        io->wipe(io->ctx, new_slot, CERT_WHICH_SEA);
+        return CERT_ADD_IO;
+    }
     n = cert_rec_write(r, crt, sizeof crt);
     if (n < 0) {
+        io->wipe(io->ctx, new_slot, CERT_WHICH_CER);
         io->wipe(io->ctx, new_slot, CERT_WHICH_SEA);    /* tidy the orphan key */
         return CERT_ADD_IO;
     }
     if (io->put(io->ctx, new_slot, CERT_WHICH_CRT, crt, (uint32_t)n) < 0) {
         io->wipe(io->ctx, new_slot, CERT_WHICH_CRT);
+        io->wipe(io->ctx, new_slot, CERT_WHICH_CER);
         io->wipe(io->ctx, new_slot, CERT_WHICH_SEA);
         return CERT_ADD_IO;
     }
@@ -266,6 +275,7 @@ int cert_store_add(const struct cert_io *io, const struct cert_rec *r,
     /* check the new slot is readable before touching the old one */
     if (slot_rec(io, new_slot, &check) != 1) {
         io->wipe(io->ctx, new_slot, CERT_WHICH_CRT);
+        io->wipe(io->ctx, new_slot, CERT_WHICH_CER);
         io->wipe(io->ctx, new_slot, CERT_WHICH_SEA);
         return CERT_ADD_IO;
     }
@@ -275,10 +285,21 @@ int cert_store_add(const struct cert_io *io, const struct cert_rec *r,
     if (old >= 0 && old != new_slot) {
         if (io->wipe(io->ctx, old, CERT_WHICH_SEA) < 0)
             return CERT_ADD_IO;
+        io->wipe(io->ctx, old, CERT_WHICH_CER);     /* the old public DER */
         if (io->wipe(io->ctx, old, CERT_WHICH_CRT) < 0)
             return CERT_ADD_IO;
     }
     return new_slot;
+}
+
+int cert_store_read_der(const struct cert_io *io, int slot, uint8_t *buf,
+                        uint32_t cap, uint32_t *len)
+{
+    if (slot < 0 || slot >= CERT_SLOTS)
+        return -1;
+    if (!io->read_der)
+        return CERT_IO_NONE;        /* a provider that predates Cn.DER */
+    return io->read_der(io->ctx, slot, buf, cap, len);
 }
 
 int cert_store_remove(const struct cert_io *io, int slot)
@@ -288,6 +309,7 @@ int cert_store_remove(const struct cert_io *io, int slot)
         return -1;
     if ((r = io->wipe(io->ctx, slot, CERT_WHICH_SEA)) < 0)
         return r;
+    io->wipe(io->ctx, slot, CERT_WHICH_CER);    /* the public DER (not a secret) */
     if ((r = io->wipe(io->ctx, slot, CERT_WHICH_CRT)) < 0)
         return r;
     return 0;
