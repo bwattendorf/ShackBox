@@ -28,4 +28,15 @@ int kit_out_msg(const char *t);
 int kit_out_log(const char *adif);
 int kit_out_tuned(int rx, uint32_t hz, int mode);
 
+/* The one-touch LOG key of a card app: a contact it made into the one
+ * whole-radio logbook. Builds one ADIF record from what the app knows and
+ * hands it back through kit_out_log; the frequency is receiver 0's now, and
+ * ShackBox stamps the UTC when it saves (a card app has no clock the logbook
+ * trusts). @mode and @submode are ADIF ("PSK"/"BPSK31", "MFSK"/"JS8",
+ * "RTTY", "HELL", "SSTV", "FREEDV" ...); @grid, @submode, @rst_sent and
+ * @rst_rcvd may be 0 or "". 0, or -1 (no call/mode, or it would not fit).
+ * Keys nothing. */
+int kit_out_qso(const char *call, const char *grid, const char *mode, const char *submode,
+                const char *rst_sent, const char *rst_rcvd);
+
 #endif
