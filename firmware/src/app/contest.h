@@ -33,6 +33,7 @@
 
 #include <stdint.h>
 #include "shackbox_contest.h"
+#include "shackbox_kmem.h"              /* struct sbx_kmem_ctx: the CW keyer's macros */
 
 #define CONTEST_N         500           /* contacts in a log: the library's (shackbox_contest.h) */
 #define CONTEST_CALL_MAX  13            /* as the library keeps them */
@@ -142,28 +143,39 @@ struct contest_setup {
     char my_exch[CONTEST_SENT_MAX + 1]; /* our part: "1B CT", "CT", "5", "FN31"; "" not set */
 };
 
-/* one Field Day bonus claim: @set 1 once claimed (0 never claimed, so it
- * adds nothing), @count for the counted kinds (emergency transmitters,
- * messages, GOTA contacts, youth); 0 for the plain yes/no bonuses */
-struct contest_bonus {
-    uint8_t set;
-    uint16_t count;
-};
-
 struct contest_book {
     struct contest_setup set;
-    struct contest_bonus bonus[CONTEST_BONUS_N];        /* Field Day: journal B lines, RAM only, cleared by contest_book_clear */
+    uint16_t bonus[CONTEST_BONUS_N];        /* Field Day claims: 0 none, else the count (the plain yes/no bonuses 1); journal B lines, RAM only, cleared by contest_book_clear */
     int n;
     struct contest_qso q[CONTEST_N];
 };
 
 /* empty, Field Day, QRP on batteries, nothing set, no bonus claimed */
 void contest_book_clear(struct contest_book *b);
-/* claim bonus @kind (0..CONTEST_BONUS_N-1) with @count (capped at 65535);
- * out of range changes nothing */
+/* claim bonus @kind (0..CONTEST_BONUS_N-1) with @count (0 unclaims it;
+ * capped at 65535); out of range changes nothing */
 void contest_bonus_set(struct contest_book *b, int kind, uint32_t count);
-/* bonus @kind's count into *@count (0 if none wanted): 1 claimed, 0 not */
+/* bonus @kind's count into *@count: 1 claimed (count > 0), 0 not */
 int contest_bonus_get(const struct contest_book *b, int kind, uint32_t *count);
+
+/* ---- bonus claims as a line of tokens, for the editor on the radio
+ *
+ * One token a claim: a plain bonus is its code ("MEDIA"), a counted one its
+ * code and a number ("EMERG 4", "YOUTH 3", "MSGS 2", "GOTA 25"). The codes
+ * are contest.c's bonus_code (CONTEST_BONUS_N of them). Case is ignored. */
+
+/* the claims of @b as a token line into @out (@size): its length (0 none) */
+int contest_bonus_text(const struct contest_book *b, char *out, int size);
+/* @text (a token line) into @b's claims, replacing them all (cleared
+ * first): how many claims were set; *@bad the tokens not understood */
+int contest_bonus_parse(struct contest_book *b, const char *text, int *bad);
+/* bonus @kind's short code ("MEDIA"), "" out of range; and the kind of a
+ * code (-1 none). For the editor's help and the parser. */
+const char *contest_bonus_code(int kind);
+int contest_bonus_kind(const char *code);
+/* 1 if @kind takes a count (emergency transmitters, messages handled,
+ * GOTA contacts, youth), 0 for a plain yes/no bonus */
+int contest_bonus_counted(int kind);
 /* 0: a contact the library takes (call, date, time, mode); else -1 */
 int contest_qso_ok(const struct contest_qso *q);
 /* @q added at the end: 0, -1 not a contact, -2 full */
@@ -181,6 +193,26 @@ int contest_sent(const struct contest_book *b, const char *mode, int serial, cha
  * the last 60 minutes, up to @now (contest_seconds); later ones (a clock
  * set back) not counted */
 void contest_rates(const struct contest_book *b, uint32_t now, uint32_t *per10, uint32_t *per60);
+
+/* ---- the CW keyer's macros, filled from the log (kmem.h, shackbox_kmem.h)
+ *
+ * The contest page sends a keyer memory through kmem_send(), which fills
+ * its {MYCALL} {CALL} {RST} {NR} {EXCH} {CLASS} {SECT} {GRID} from a
+ * context. contest_keyctx builds that context from the setup, the call
+ * being worked and the radio's mode. The strings live in @buf; @c points
+ * into it, so @buf must outlive @c. Nothing here keys: it only fills the
+ * text (the send is the KEYER's one audited way out, kmem_send). */
+struct contest_keybuf {
+    char rst[8];                        /* 599 / 59 by the mode */
+    char exch[CONTEST_SENT_MAX + 1];    /* our sent exchange ("1B CT") */
+    char cls[8];                        /* Field Day class ("1B") */
+    char sect[8];                       /* Field Day section ("CT") */
+    char grid[8];                       /* our grid, GRID contests */
+};
+/* @mycall our call (SET > My Station), @call the one being worked ("" or
+ * NULL: none), @mode the radio's mode; @serial the next serial number */
+void contest_keyctx(const struct contest_book *b, const char *mycall, const char *call, const char *mode,
+                    int serial, struct contest_keybuf *buf, struct sbx_kmem_ctx *c);
 
 /* ---- the journal: CONTEST_FILE in \SHACKBOX\LOGS (sd_paths.h)
  *
