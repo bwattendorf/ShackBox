@@ -9,6 +9,7 @@
 #include "olivia_tx.h"
 #include "kit_radio.h"
 #include "stn_touch.h"
+#include "kit_qso.h"
 #include "theme.h"
 #include "tx_guard.h"
 
@@ -146,6 +147,17 @@ static void on_tx(lv_event_t *e)
     lv_obj_add_event_cb(kb, on_line, LV_EVENT_CANCEL, 0);
 }
 
+/* LOG: the call tapped in the received text onto the confirm card (none
+ * tapped: it opens the call entry). Keys nothing. */
+static void on_log(lv_event_t *e)
+{
+    char call[16];
+
+    (void)e;
+    stn_last_text_call(call, sizeof call);
+    kit_qso_log(call, "OLIVIA", "", "599", "599");
+}
+
 void olivia_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     lv_obj_t *box;
@@ -170,6 +182,7 @@ void olivia_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_width(o.p.text, TEXT_W - 12);
     lv_obj_align(o.p.text, LV_ALIGN_BOTTOM_LEFT, 6, -3);
     stn_touch_text(o.p.text);           /* a call in the text tapped: its station */
+    dig_page_log_key(&o.p, on_log);
     o.p.status = ui_text(root, &ui_font_semi_12, UI_DIM, "");
     lv_obj_set_pos(o.p.status, 8, top + STATUS_Y);
     dig_page_key(&o.p, top + 2, KEY_H, on_mode, tr(STR_OLIVIA_MODE), &o.mode_val);

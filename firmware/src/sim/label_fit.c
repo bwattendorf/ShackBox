@@ -63,6 +63,14 @@ int kit_out_qso(const char *call, const char *grid, const char *mode, const char
     (void)call; (void)grid; (void)mode; (void)submode; (void)rst_sent; (void)rst_rcvd;
     return 0;
 }
+/* the LOG confirm card (apps/kit/kit_qso.c) is a run-time popup, not part of
+ * the app's own screen the fit test checks, so it is stood in for here */
+void kit_qso_log(const char *call, const char *mode, const char *submode,
+                 const char *rst_sent, const char *rst_rcvd)
+{
+    (void)call; (void)mode; (void)submode; (void)rst_sent; (void)rst_rcvd;
+}
+void kit_qso_set_busy(int (*sending)(void)) { (void)sending; }
 int kit_rx_audio(int r, void (*t)(int16_t)) { (void)r; (void)t; return 0; }
 int kit_rx_get(int r, struct kit_rx *o) { (void)r; *o = the_rx; return 0; }
 void rx_feed_sample(int16_t s) { (void)s; }

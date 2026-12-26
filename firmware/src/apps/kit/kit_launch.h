@@ -58,4 +58,11 @@ void kit_launch_set_utc_src(int (*fn)(uint32_t *date, uint32_t *time));
  * re-seal the block. Safe to call when there is nothing to fill. */
 void kit_launch_finalize(void);
 
+/* contacts kit_out_qso has handed back this session (reset at kit_launch_take),
+ * and whether the hand-back block is full (the last record would not fit).
+ * The confirm card (kit_qso.c) shows these so no contact is dropped silently.
+ * kit_out_qso's own 0/-1 return is unchanged. */
+int kit_log_count(void);
+int kit_log_full(void);
+
 #endif

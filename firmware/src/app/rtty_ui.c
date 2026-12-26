@@ -7,6 +7,7 @@
 #include "heap_room.h"
 #include "rtty_ui.h"
 #include "rtty_tx.h"
+#include "kit_qso.h"
 #include "kit_radio.h"
 #include "tx_guard.h"
 #include "kit_page.h"
@@ -191,6 +192,17 @@ static void on_wf(lv_event_t *e)
     start();
 }
 
+/* LOG: the call tapped in the received text onto the confirm card (none
+ * tapped: it opens the call entry). Keys nothing. */
+static void on_log(lv_event_t *e)
+{
+    char call[16];
+
+    (void)e;
+    stn_last_text_call(call, sizeof call);
+    kit_qso_log(call, "RTTY", "", "599", "599");
+}
+
 void rtty_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     static const char *const scale[4] = { "0", "1 kHz", "2 kHz", "3 kHz" };
@@ -200,6 +212,7 @@ void rtty_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     (void)macro_ui_open();              /* the macros lent while open; none: no macro keys */
     dig_page_build(&r.p, root, top, exit, SPAN_HZ, scale, DIG_RTTY_LO);
     stn_touch_text(r.p.text);           /* a call in the text tapped: its station */
+    dig_page_log_key(&r.p, on_log);
     lv_obj_add_event_cb(r.p.wf, on_wf, LV_EVENT_CLICKED, 0);
     r.space_line = dig_page_line(&r.p, UI_CYAN);
     r.mark_line = dig_page_line(&r.p, UI_AMBER);

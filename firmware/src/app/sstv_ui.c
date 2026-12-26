@@ -13,6 +13,7 @@
 #include "sstv_ui.h"
 #include "theme.h"
 #include "lang.h"
+#include "kit_qso.h"
 
 #define KEYS_X     (LV_HOR_RES - 70)
 #define KEY_W      64
@@ -247,6 +248,14 @@ static lv_obj_t *text_at(const lv_font_t *font, uint32_t colour, int x, int y)
     return l;
 }
 
+/* LOG: SSTV is a picture mode with no decoded callsign, so its LOG opens the
+ * confirm card's call entry; keys nothing (SEND is the transmit key). */
+static void on_log(lv_event_t *e)
+{
+    (void)e;
+    kit_qso_log("", "SSTV", "", "59", "59");
+}
+
 void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     lv_obj_t *k, *l, *frame;
@@ -319,6 +328,13 @@ void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_center(v.send_text);
     v.send_shown = -1;
     ui_return_icon(key(208, UI_POPUP_RETURN_H, on_return));
+    /* LOG on the title bar's right, clear of the SAVE/SEND keys below */
+    k = ui_box(root, LV_HOR_RES - 58, 1, 54, KIT_PAGE_BAR - 2);
+    ui_tile_style(k, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, on_log, LV_EVENT_CLICKED, 0);
+    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_QSO_LOG)));
 
     sstv_rx_on(1);                      /* the task the first time; decoding while open */
     sstv_rx_ask(SSTV_J_LOOK, 0);

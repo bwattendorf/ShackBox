@@ -248,7 +248,7 @@ APP_SRC += app/dtmf_tx.c app/vmem_send.c
 APP_SRC += app/usb_tx.c app/usb_tx_ui.c
 # the apps on the card (app/apps.h, docs/APPS.md): MENU > DIGITAL > APPS, the way back
 APP_SRC += apps/kit/kit_radio.c         # the pages' parts shared with the apps (dig_ui.c)
-$(OUT)/obj/app/dig_ui.o: CFLAGS += -Iapps/kit
+$(OUT)/obj/app/dig_ui.o $(OUT)/obj/app/js8_ui.o: CFLAGS += -Iapps/kit
 APP_SRC += app/apps.c app/apps_ui.c app/app_cmd.c
 # the HamClock web page's feed and its card files (hamclock-web; left out of its merge)
 APP_SRC += app/hc_feed.c app/hc_card.c
@@ -301,7 +301,7 @@ XARA_SRC := apps/xara/xara.c apps/xara/xara_tx.c apps/xara/xara_q.c apps/xara/xa
 # in RADIO_FDV, the modem's task (fdv_run.c) and its page; the kit with a
 # 1 MB FreeRTOS heap for codec2's malloc (fdv_kit.c), in its .bss
 FREEDV_SRC := apps/freedv/fdv_app.c apps/freedv/fdv_run.c apps/freedv/fdv_kit.c modes/dv_call.c \
-              vocoder/voc_up6.c vocoder/vmath.c $(FDV_SRC) \
+              vocoder/voc_up6.c vocoder/vmath.c apps/kit/kit_qso.c $(FDV_SRC) \
               $(KIT_STATION_OWN) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # HAMCLOCK (apps/hamclock/hc_ui.h): the full-size world map (gray line, sun,
 # moon, our place, the card's stations) and the LOOKUP view of the card's
@@ -323,7 +323,7 @@ MAP_SRC := apps/map/map_app.c apps/map/map_ui.c apps/map/map_render.c apps/map/m
 # sbx_js8_*, from JS8Core, MIT), the receiver's memory the app's free RAM
 # (0.2 to 1.6 MB by speed); its screen app/js8_ui.c; transmit on gen_tx,
 # TXG_SRC_JS8, locked by GEN_TX_BENCH_JS8 0
-JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c app/js8_rx.c app/js8_tx.c app/js8_ui.c app/ft8_slot.c \
+JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c apps/kit/kit_qso.c app/js8_rx.c app/js8_tx.c app/js8_ui.c app/ft8_slot.c \
             $(KIT_STATION_OWN) $(KIT_SRC)
 # The receive-only card apps (apps/rxkit/rx_feed.h, docs/APPS.md): the
 # decoders APP.BIN has no RAM for, each on the kit's 16 kHz receive audio,
@@ -343,13 +343,13 @@ WEFAX_SRC := apps/wefax/wefax_app.c apps/wefax/wefax_run.c apps/wefax/wefax_kit.
 WEAK_SRC := apps/weak/weak_app.c apps/weak/weak_run.c apps/weak/weak_kit.c apps/rxkit/rx_clock.c app/timeset.c \
             $(KIT_STATION_OWN) $(RXKIT_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # CWSKIM (apps/cwskim/skim_run.h): the CW skimmer and its watch-list alerts
-CWSKIM_SRC := apps/cwskim/cwskim_app.c apps/cwskim/skim_run.c $(KIT_STATION_OWN) $(RXKIT_SRC) $(KIT_SRC)
+CWSKIM_SRC := apps/cwskim/cwskim_app.c apps/cwskim/skim_run.c apps/kit/kit_qso.c $(KIT_STATION_OWN) $(RXKIT_SRC) $(KIT_SRC)
 # NWRSAME (apps/nwrsame/same_run.h): NOAA Weather Radio SAME / EAS alerts
 NWRSAME_SRC := apps/nwrsame/nwrsame_app.c apps/nwrsame/same_run.c $(RXKIT_SRC) $(KIT_SRC)
 # ALE (apps/ale/ale_run.h): 2G ALE receive, the heard-stations list
 ALE_SRC := apps/ale/ale_app.c apps/ale/ale_run.c $(RXKIT_SRC) $(KIT_SRC)
 # The apps that are ShackBox's own pages: the kit's page and what they share
-PAGE_KIT := apps/kit/app_kit_big.c apps/kit/kit_page.c apps/kit/kit_scope.c apps/rxkit/rx_clock.c \
+PAGE_KIT := apps/kit/app_kit_big.c apps/kit/kit_page.c apps/kit/kit_scope.c apps/kit/kit_qso.c apps/rxkit/rx_clock.c \
             app/theme_card.c app/lang_card.c app/tz_clock.c app/tz.c app/tz_tab.c app/timeset.c app/page_mem.c \
             $(wildcard ui/*.c ui/fonts/*.c) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 $(OUT)/obj/apps/%.o: CFLAGS += $(PAGE_INC)
@@ -414,8 +414,11 @@ $(eval $(call image,apps/MAP.BIN,$(call objs,$(MAP_SRC)),apps/kit/app.ld,0x20010
 # Core's slice_error_fail, a panic, calls itself: only its own frame counted
 JS8_STOP = `$(NM) $(OUT)/apps/JS8.elf | grep -o "_R[^ ]*slice_error_fail[_a-z]*" | sort -u | paste -sd,`
 $(OUT)/apps/JS8.BIN: LDLIBS := $(call sbx_lib,JS8) -Wl,--no-warn-mismatch $(LDLIBS)
+# JS8's receiver needs only 0.2-1.6 MB (js8_rx), not XARA's 6.5 MiB HF2300
+# heap the default app_room floor assumes, so its need is its own: 2 MiB,
+# above the largest speed's, with room for the LOG confirm card's call entry.
 $(eval $(call image,apps/JS8.BIN,$(sort $(call objs,$(JS8_SRC))),apps/kit/app.ld,0x20010400,\
-    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JS8.elf && \
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JS8.elf --need 2097152 && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JS8.elf && \
      $(call app_stacks,JS8,gui_build gui_tick on_input) && \
      python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/JS8.elf js8_task apps/js8/js8_app.c:STACK \

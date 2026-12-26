@@ -48,6 +48,8 @@ int dig_page_touch_hz(const struct dig_page *p);   /* the audio Hz under the tou
 lv_obj_t *dig_page_key(struct dig_page *p, int y, int h, lv_event_cb_t cb, const char *caption,
                        lv_obj_t **value);
 void dig_page_return(struct dig_page *p, int y);   /* the return key */
+/* a LOG key on the title bar (opens the shared confirm card); @cb its handler */
+lv_obj_t *dig_page_log_key(struct dig_page *p, lv_event_cb_t cb);
 lv_obj_t *dig_page_line(struct dig_page *p, uint32_t colour);   /* a marker down the waterfall */
 void dig_page_line_at(const struct dig_page *p, lv_obj_t *line, int hz);
 void dig_page_set(lv_obj_t *o, char *shown, const char *t);     /* a label, if it changed */
