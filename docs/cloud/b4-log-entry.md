@@ -210,82 +210,58 @@ link it (`cargo build --release -p shackbox-ffi` -> target/release, and
 - The FAT-image path (`test_qso_log` and the ~40 others) — mkfs.vfat is
   absent and uninstallable here.
 - The SHARC DSP build (environmental, no DSP code changed).
-- Steps 2–6 (no per-app LOG confirm built this run).
+- Every LOG key on a real radio (the simulator and the ARM build pass).
 
-## What is not done
-- **Card-app LOG for the other apps (JS8, PSK, RTTY, Olivia, Hell, FreeDV,
-  SSTV, XARA).** The shared helper (`kit_out_qso`) and the base time-stamp
-  are ready; what each app needs is its own "current call" source, which
-  differs a lot and is best decided and radio-tested with Bruce:
-  - *FreeDV, JS8* carry a decoded call (FreeDV's text channel; JS8's QSO
-    partner, like FT8) — a LOG key can pass that call, mode `FREEDV` /
-    `MFSK`+`JS8`.
-  - *PSK, RTTY, Olivia, Hell* are free-text keyboard modes with no
-    structured partner; a one-touch LOG needs a call-selection affordance
-    (e.g. the last callsign tapped in the RX text, which `stn_touch_text`
-    already makes tappable but does not record). That is a cross-cutting
-    change to `stn_touch` and each page, better done with radio testing.
-    These are TX-capable apps, so the LOG key must sit clear of the TX/stop
-    keys (check the screenshot and `test_tx_paths`).
-  - *SSTV* has no callsign (a received picture); a LOG key would need the
-    operator to type one.
-  - *XARA* (Winlink) has a target call; a LOG key can pass it, but XARA has
-    no clock, so it relies on the base stamp (the save time, not the press
-    time).
-  Each wires the same way: a LOG key in the app's key row → `kit_out_qso`
-  with the call it knows; verify in the app simulator (`app LOG: …`) and the
-  app's screenshot, and run `test_tx_paths` / `test_label_fit`.
-- **The base stamp timing is FIXED (step 1 above):** each record now carries
-  the press time via the `<APP_SBX_AGE:6>` field. Remaining refinement:
-  wire `kit_page.c` to `kit_launch_set_utc_src` so page apps with a live
-  `rx_clock` stamp the exact UTC with no age field (the age path is already
-  correct; this only removes the few-second BOOT-reload offset shared by all
-  contacts). The hook (`kit_launch_set_utc_src`) and its test exist.
+## Card-app LOG: DONE (steps 1–6 and the UTC source)
+Every step is built, tested in the simulator where the app is simulatable,
+and pushed. The one change of plan: XARA was dropped.
+
+- **Step 1 (press time): done earlier.** Each record carries the press time
+  via the `<APP_SBX_AGE:6>` field; `apps.c` stamps now − age at hand-back.
+- **Step 5 (the shared confirm card): done.** `apps/kit/kit_qso.c` is one
+  card for every app: `kit_qso_log(call, mode, submode, rst_sent, rst_rcvd)`
+  opens a `ui_popup` showing CALL, MODE and the receiver's FREQ, with a SAVE
+  key and the popup's return key as BACK. Nothing is kept until SAVE; BACK or
+  EXIT keep nothing. It keys nothing (`test_tx_paths` strict). With no call
+  it first opens the kit's callsign keyboard (`ui_entry`); an empty entry
+  keeps nothing. `kit_qso_set_busy` lets an app hold the card while it
+  transmits so a stop key is never covered.
+- **Step 6 (never drop silently): done.** `kit_log_count` / `kit_log_full`;
+  SAVE notes "Logged: N this session" or "Log full: this one not kept".
+  `kit_out_qso`'s 0/−1 return is unchanged (b4-log-needed's merge stays
+  clean). `test_launch_tx` checks the count rises and the full case.
+- **Step 2 (FreeDV, JS8): done.** FreeDV's LOG uses the call its text channel
+  brought (mode FREEDV, submode the FreeDV mode); JS8's uses the call tapped
+  in the messages (mode MFSK, submode JS8); none known → call entry. The JS8
+  here is the MIT port from JS8Core (CLAUDE.md "JS8 through JS8Core, MIT"),
+  so the LOG key belongs in this tree; the "separate GPL-3 ShackBox-JS8 repo"
+  rule is for that GPL app only. JS8Call's GPL source is never read or copied.
+  JS8's app_room floor was corrected from XARA's 6.5 MiB HF2300 heap to its
+  own 2 MiB (its receiver needs ≤1.6 MB) to fit the card (Bruce, 2026-12-26).
+- **Step 3 (PSK, RTTY, Olivia, Hell): done.** `stn_touch` now records the
+  last call tapped in the RX text (`stn_last_text_call`); PSK/RTTY/Olivia
+  fill the card with it, Hell (a strip, no callsigns) opens the call entry.
+  One shared `dig_page_log_key` puts the LOG key on the title bar, clear of
+  the TX/stop keys. `test_tx_paths`' stn_touch allow-list gains the read-only
+  getter. Verified in `sim/scripts/app_{psk,rtty,olivia,hell}.txt`.
+- **Step 4 (SSTV): done.** LOG on the title bar opens the call entry (a
+  picture has no callsign); `sim/scripts/app_sstv.txt` verifies the layout.
+- **CW skimmer:** its LOG now uses the shared card (599/599) instead of
+  logging straight to the block.
+- **XARA: dropped.** VARA/Winlink data sessions are not normally logged as
+  QSOs (Bruce, 2026-12-26), and the shared card's 60 KB string pool does not
+  fit XARA's fixed 6.5 MiB ARQ-modem heap in any case.
+- **UTC source (the step-1 refinement): done.** `kit_page.c` registers its
+  `rx_clock` with `kit_launch_set_utc_src`, so a page app with a live clock
+  stamps the exact press time (QSO_DATE/TIME_ON, no age field); the age path
+  still covers the no-clock case.
+
+Own-screen apps (cwskim, freedv, xara, js8) are not in the simulator's app
+list, so they are checked by the ARM build and label-fit; the shared card
+itself is shown through the PSK page sim (card draws, SAVE writes one ADIF
+record with the press time, BACK keeps nothing).
+
 - **Flags, award answers, uploads and the LOG app** are not in this order.
-
-## Steps 2–6 (per-app LOG keys and the SAVE/BACK confirm): NOT DONE this run
-These need a shared kit LOG-confirm card and per-app call sourcing; they were
-not built this run because they are a large UI effort across eight card apps
-and must be looked at as simulator pictures (and ideally radio-tested) per
-screen, and building them blind would risk shipping unverified UI. The design
-and the verification path, for the next session:
-- **Step 5 (every app): a shared confirm card** showing call, mode and
-  frequency with SAVE / BACK before the record is kept, built once in the kit
-  (a `lv_layer_top()` overlay like `kit_note`, with two buttons), so each
-  app's LOG key calls `kit_log_confirm(call, mode, freq, on_save)`. It MUST
-  sit clear of any TX/stop key (the TX-capable apps: psk, rtty, olivia, hell,
-  xara, freedv); run `test_tx_paths` and `test_label_fit` after each app.
-- **Step 6 (how many fit / never drop silently):** the launch block and
-  `apps_card_poll` already bring back every LOG record, but the operator is
-  not yet told when the block is full. Add a kit session count and a "full"
-  signal (additive, so b4-log-needed's later merge stays clean — do NOT change
-  `kit_out_qso`'s 0/-1 return), and have the confirm card say "N saved" and,
-  on a full block, "log full — this one not kept".
-- **Step 2 (JS8, FreeDV):** LOG filled with the call they already know
-  (FreeDV's decoded call, JS8's QSO partner); none known -> the call entry.
-  The JS8 in this tree (`apps/js8/js8_app.c`) is the MIT port from JS8Core
-  (CLAUDE.md "JS8 through JS8Core, MIT", `crates/js8/LICENSE-js8core`), so a
-  LOG key belongs here; the older "separate GPL-3 app in the ShackBox-JS8
-  repo" rule is for that GPL app only and does NOT apply to the MIT JS8.
-  JS8Call's GPL source and that GPL app are never read or copied.
-  XARA is dropped: VARA/Winlink data sessions are not normally logged as
-  QSOs (Bruce, 2026-12-26), and the shared card's string table does not fit
-  the ARQ modem's 6.5 MiB heap anyway.
-  Done: FreeDV and JS8 (MFSK/JS8) carry a LOG key on the shared card. The
-  own-screen apps (cwskim, freedv, xara, js8) are not in the simulator's
-  app list, so they are checked by the ARM build and label-fit; the shared
-  card itself is shown through the PSK page sim.
-- **Step 3 (PSK, RTTY, Olivia, Hell):** the call is the last callsign the
-  operator touched in the received text, shown before saving; none touched ->
-  the kit's call entry (an on-screen keyboard the kit does not yet have).
-  `stn_touch_text` makes a call tappable but does not record it — a
-  cross-cutting change to `stn_touch` and each page. These apps HAVE simulator
-  scripts (`sim/scripts/app_{psk,rtty,olivia,hell}.txt`), so the LOG key and
-  confirm are verifiable there.
-- **Step 4 (SSTV):** LOG opens the kit's call entry (no callsign in a picture);
-  `sim/scripts/app_sstv.txt` exists for verification.
-- The CW skimmer's LOG (built earlier) still calls `kit_out_qso` directly with
-  no SAVE/BACK confirm; it needs the step-5 card too.
 
 ## Steps to test it on the radio
 1. Build APP.BIN (laptop) and load it; no card-app rebuild is needed for
