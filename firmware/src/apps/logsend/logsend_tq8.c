@@ -6,7 +6,7 @@
 #include "logsend_load.h"
 #include "shackbox_tq8.h"
 
-#define SEAL_ROUNDS_C 50000u            /* tq8 MIN_ROUNDS; ~1 s on the radio (B5.3) */
+#define SEAL_ROUNDS_C 50000u            /* tq8 MIN_ROUNDS: 5 to 7 s on the radio (docs/cloud/b4-log-cert.md) */
 
 static int (*rngf)(uint8_t *out, int n);
 
@@ -54,20 +54,22 @@ int logsend_seal(const uint8_t *p12, uint32_t len,
                  const char *file_pass, const char *seal_pass,
                  uint8_t *out, uint32_t cap)
 {
-    uint8_t salt[16], iv[16];
+    uint8_t rnd[32], *salt = rnd, *iv = rnd + 16;
     int n;
 
     if (!rngf)
         return LOGSEND_SEAL_NORNG;
-    if (rngf(salt, sizeof salt) || rngf(iv, sizeof iv))
+    /* both in one asking: looked at together (kit_random.h) */
+    if (rngf(rnd, sizeof rnd)) {
+        memset(rnd, 0, sizeof rnd);
         return LOGSEND_SEAL_NORNG;
+    }
     n = sbx_tq8_p12_seal(p12, (int)len,
                          (const uint8_t *)file_pass, (int)strlen(file_pass),
                          (const uint8_t *)seal_pass, (int)strlen(seal_pass),
                          SEAL_ROUNDS_C, salt, iv, out, (int)cap);
     /* wipe the salt and IV; they are not secret but cost nothing to clear */
-    memset(salt, 0, sizeof salt);
-    memset(iv, 0, sizeof iv);
+    memset(rnd, 0, sizeof rnd);
     if (n > 0 && (uint32_t)n > cap)
         return LOGSEND_SEAL_BIG;
     return n;

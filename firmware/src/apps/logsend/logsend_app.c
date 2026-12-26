@@ -9,10 +9,15 @@
  * separate app (cloud/b4-log-upload). The passphrase is typed on the radio
  * and never leaves it (docs/LOGGING_DESIGN.md B5.7).
  *
- * Its name on the title bar is app_def.name until the "Register LOG SEND"
- * commit adds a str_id and the menu tile. Arguments (lib/launch.h): none. */
+ * Wi-Fi: the kit's own (kit_wifi.h), for the module's random numbers that
+ * seal a key (kit_random.h); nothing here makes a connection.
+ *
+ * Arguments (lib/launch.h): none. */
 #include "app_kit.h"
 #include "kit_page.h"
+#include "kit_wifi.h"
+#include "lang.h"
+#include "logsend_job.h"
 #include "logsend_ui.h"
 #include "remote.h"
 
@@ -44,18 +49,43 @@ static const struct remote_command commands[] = {
 };
 
 static const struct kit_page page = {
-    .title = 0,                         /* the app's name, until the menu tile's str_id */
+    .title = STR_NAV_DIGI_LOGSEND,
     .build = logsend_ui_build,
     .update = logsend_ui_update,
     .closed = logsend_ui_closed,
     .back = logsend_ui_back,            /* EXIT steps back through the load screens first */
 };
 
+static void start(void)
+{
+    kit_wifi_start();
+    ls_job_init();
+}
+
+/* going back, "boot", "restart": the secrets first, then the module */
+static void leaving(void)
+{
+    logsend_ui_forget();
+    kit_wifi_leave();
+}
+
+static void switching_off(void)
+{
+    logsend_ui_forget();
+    kit_wifi_off();
+}
+
 const struct app_def app_def = {
     .name = "LOG SEND",
     .commands = commands,
     .n_commands = (int)(sizeof commands / sizeof commands[0]),
     .keep_tune = 0,                     /* it never tunes */
+    .start = start,
+    .card_ready = kit_wifi_card,
+    .card_poll = logsend_ui_card_poll,
+    .card_busy = logsend_ui_busy,       /* the sums over: 5 to 7 s, so KIT_BUSY_MS does */
+    .leaving = leaving,
+    .switching_off = switching_off,
     .shell = &kit_page_shell,
     .page = &page,
 };
