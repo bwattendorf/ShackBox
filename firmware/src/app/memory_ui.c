@@ -3,6 +3,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "chirp_file.h"
+#include "duplex.h"
 #include "memory.h"
 #include "memory_ui.h"
 #include "menu_ui.h"
@@ -22,7 +23,7 @@ enum { CP_SHUT, CP_MENU, CP_BUSY, CP_CONFIRM, CP_EXISTS, CP_DONE };
 
 static struct {
     lv_obj_t *root;
-    lv_obj_t *row[ROWS], *num[ROWS], *freq[ROWS], *mode[ROWS], *name[ROWS];
+    lv_obj_t *row[ROWS], *num[ROWS], *freq[ROWS], *mode[ROWS], *name[ROWS], *tag[ROWS];
     lv_obj_t *clear_key, *clear_text, *page_text;
     void (*exit)(void), (*done)(void);
     int top;                            /* the first channel shown */
@@ -42,6 +43,83 @@ static void freq_text(char *t, int size, uint32_t hz)
 {
     lv_snprintf(t, size, "%lu.%03lu.%02lu", (unsigned long)(hz / 1000000),
                 (unsigned long)(hz / 1000 % 1000), (unsigned long)(hz % 1000 / 10));
+}
+
+/* the channel's shift and tone go to FM; its shift to the digital voice
+ * modes too (duplex.h); nothing to the others */
+#define mem_mode_fm(m) ((m) == RADIO_FM)
+#define mem_mode_dv(m) RADIO_MODE_DV(m)
+
+/* the channel's repeater shift, tone/squelch and FM-N width to the radio,
+ * the way the operator would set them by hand: the receive side and the
+ * settings only, never the keying (tx_guard still decides at a key-up) */
+static void apply_extras(const struct mem_ch *c)
+{
+    if (mem_mode_fm(c->mode) || mem_mode_dv(c->mode)) {
+        duplex_set(c->dup);             /* MEM_DUP_* are DUP_* */
+        if (c->dup != MEM_DUP_SIMPLEX && c->offset) {
+            int band = duplex_band(c->hz);
+
+            if (band >= 0)
+                duplex_set_offset(band, c->offset);
+        }
+    }
+    if (mem_mode_fm(c->mode)) {
+        radio_tone.mode = c->tmode;
+        radio_tone.ctcss = c->ctcss;
+        radio_tone.dcs = c->dcs;
+        radio_tone.dcs_inv = c->dcs_inv;
+        if (radio_filter_count(RADIO_FM) >= 2)
+            radio_want_filter = c->narrow ? 1 : 0;
+    }
+}
+
+/* the radio's shift, tone/squelch and FM-N into @c, to store with a
+ * channel: as apply_extras reads them back */
+static void capture_extras(struct mem_ch *c)
+{
+    c->dup = MEM_DUP_SIMPLEX;
+    c->offset = 0;
+    c->tmode = TONE_OFF;
+    c->ctcss = 0;
+    c->dcs = 0;
+    c->dcs_inv = 0;
+    c->narrow = 0;
+    c->ext_keep = 0;                    /* re-stored: a fresh MEMEXT line */
+    if (mem_mode_fm(c->mode) || mem_mode_dv(c->mode)) {
+        int dir = duplex_get(), band = duplex_band(c->hz);
+
+        c->dup = dir == DUP_MINUS ? MEM_DUP_MINUS : dir == DUP_PLUS ? MEM_DUP_PLUS : MEM_DUP_SIMPLEX;
+        if (c->dup != MEM_DUP_SIMPLEX && band >= 0)
+            c->offset = duplex_offset(band);
+    }
+    if (mem_mode_fm(c->mode)) {
+        c->tmode = (uint8_t)radio_tone.mode;
+        c->ctcss = (uint8_t)radio_tone.ctcss;
+        c->dcs = (uint16_t)radio_tone.dcs;
+        c->dcs_inv = (uint8_t)radio_tone.dcs_inv;
+        c->narrow = radio_filter_count(RADIO_FM) >= 2 && radio.filter >= 1;
+    }
+}
+
+/* a short tag for the list: the shift, the tone/squelch and FM-N */
+static void flags_text(const struct mem_ch *c, char *out, int size)
+{
+    int n = 0;
+
+    out[0] = 0;
+    if (c->dup == MEM_DUP_MINUS)
+        n += lv_snprintf(out + n, size - n, "-");
+    else if (c->dup == MEM_DUP_PLUS)
+        n += lv_snprintf(out + n, size - n, "+");
+    if (c->tmode == TONE_TONE)
+        n += lv_snprintf(out + n, size - n, "%sT", n ? " " : "");
+    else if (c->tmode == TONE_TSQL)
+        n += lv_snprintf(out + n, size - n, "%sTSQL", n ? " " : "");
+    else if (c->tmode == TONE_DTCS)
+        n += lv_snprintf(out + n, size - n, "%sDCS", n ? " " : "");
+    if (c->narrow)
+        n += lv_snprintf(out + n, size - n, "%sN", n ? " " : "");
 }
 
 static void pick(int ch)
@@ -74,6 +152,7 @@ static void tune_to(int ch)
         return;
     }
     radio_request(c.hz, c.mode);
+    apply_extras(&c);                   /* its shift, tone and width */
     if (m.done)
         m.done();
 }
@@ -117,6 +196,7 @@ static void on_write(lv_event_t *e)
         c.name[0] = 0;                  /* a new channel: no name yet */
     c.hz = hz;
     c.mode = (int8_t)mode;
+    capture_extras(&c);                 /* the radio's shift, tone and width now */
     memory_put(sel, &c);
     m.clear_armed = 0;
     lv_snprintf(t, sizeof t, tr(STR_MEM_MEMORY_WRITTEN), sel + 1);
@@ -413,6 +493,8 @@ void memory_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*done)(v
         lv_obj_align(m.mode[r], LV_ALIGN_LEFT_MID, 160, 0);
         m.name[r] = ui_text(b, &ui_font_bold_16, UI_CYAN, "");
         lv_obj_align(m.name[r], LV_ALIGN_LEFT_MID, 226, 0);
+        m.tag[r] = ui_text(b, &ui_font_semi_12, UI_DIM, "");
+        lv_obj_align(m.tag[r], LV_ALIGN_RIGHT_MID, -6, 0);
     }
     m.page_text = ui_text(root, &ui_font_semi_12, UI_DIM, "");
     lv_obj_align(m.page_text, LV_ALIGN_TOP_LEFT, 8, top + ROWS * rh + 2);
@@ -465,14 +547,19 @@ void memory_ui_update(void)
             lv_label_set_text(m.num[r], "");
         }
         if (used) {
+            char flags[16];
+
             freq_text(t, sizeof t, c.hz);
             lv_label_set_text(m.freq[r], t);
             lv_label_set_text(m.mode[r], memory_mode_name(c.mode));
             lv_label_set_text(m.name[r], c.name);
+            flags_text(&c, flags, sizeof flags);
+            lv_label_set_text(m.tag[r], flags);
         } else {
             lv_label_set_text(m.freq[r], ch < MEM_N ? "-" : "");
             lv_label_set_text(m.mode[r], "");
             lv_label_set_text(m.name[r], "");
+            lv_label_set_text(m.tag[r], "");
         }
         lv_obj_set_style_text_color(m.freq[r], ui_c(used ? UI_FG : UI_FAINT), 0);
         lv_obj_set_style_bg_opa(m.row[r], ch == sel ? LV_OPA_COVER : LV_OPA_TRANSP, 0);

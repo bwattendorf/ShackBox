@@ -170,8 +170,8 @@ static void test_full(void)
 
     for (int ch = 0; ch < MEM_N; ch++)
         memory_put(ch, 0);
-    memory_put(0, &(struct mem_ch){ 7074000, RADIO_USB, "OLD" });
-    memory_put(49, &(struct mem_ch){ 7074000, RADIO_USB, "KEPT" });
+    memory_put(0, &(struct mem_ch){ .hz = 7074000, .mode = RADIO_USB, .name = "OLD" });
+    memory_put(49, &(struct mem_ch){ .hz = 7074000, .mode = RADIO_USB, .name = "KEPT" });
     memory_flush();
     CHECK(get(MEM_FILE) > 0 && has(got_text, "1,7.074000,USB,OLD") && has(got_text, "50,7.074000,USB,KEPT"));
     /* a MEMEXT.CSV from before: channel 50's line stays, channel 2's goes */

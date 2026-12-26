@@ -1441,10 +1441,18 @@ POWER, and never widens the band plan: it leaves Transmit as it is
 #### MEMORY
 
 MENU > MEMORY. The memory channels: touch one to tune to it; **WRITE**
-stores the frequency, mode and name now; **CLEAR** empties a channel
-(SURE? to confirm). A channel holds a frequency, a mode and a name only (no
-offset or tone). Kept in `\SHACKBOX\CONFIG\MEMORY.CSV`. Status: **Tested on
-the radio** (earlier build).
+stores the frequency and mode now (its name stays), with its repeater
+shift (DUP-/DUP+ and the offset), its CTCSS or DCS tone and squelch and
+its FM-N width on FM and the digital voice modes; **CLEAR** empties a
+channel (SURE? to confirm). Tuning to a channel sets all of these on the
+radio, the way you would by hand -- it never keys up by itself (the
+transmit check still decides when PTT is pressed). The list shows a short
+tag for each channel's shift and tone (`-`, `+`, `T`, `TSQL`, `DCS`, `N`).
+The frequency, mode and name are kept in `\SHACKBOX\CONFIG\MEMORY.CSV`;
+the shift, tone and width beside them in `\SHACKBOX\CONFIG\MEMEXT.CSV`,
+the same file the CHIRP import writes. Status: **Not yet tested on the
+radio** (the extras are new in this build; earlier builds held frequency,
+mode and name only).
 
 #### MEMORY > CHIRP
 
@@ -1469,12 +1477,16 @@ start; the old copy is kept as `CHIRP.OLD`.)
   file is there).
 - **BACK** (or EXIT) closes the panel.
 
-A memory channel still holds a frequency, a mode and a name. What else the
-file had (duplex and offset, tones and DCS, skip, narrow, the receive-only
-mark, the comment) is kept beside it in `\SHACKBOX\CONFIG\MEMEXT.CSV`, but
-the radio does not use those yet: a recall sets frequency and mode only.
-The receive-only mark is a note, not a lock; the transmit check decides
-when PTT is pressed, as for any frequency.
+What the file had is kept beside the channel in
+`\SHACKBOX\CONFIG\MEMEXT.CSV`. The radio now uses the repeater shift
+(duplex and offset), the CTCSS/DCS tone and squelch and the FM-N width
+when a channel is recalled; the skip, the receive-only mark and the
+comment are kept in the file but the radio does not act on them. The
+receive-only mark is a note, not a lock; the transmit check decides when
+PTT is pressed, as for any frequency. When you re-store a channel with
+WRITE, its line is written fresh from the radio (any comment the import
+had on it is dropped); channels you do not re-store keep their line as it
+was.
 
 An import never touches the transmit switch, the power cap or the band
 limits, and never tunes the radio. CHIRP itself does not support the

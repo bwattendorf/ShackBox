@@ -1821,9 +1821,9 @@ def main():
     calls = set(re.findall(r"\b([a-z_][a-z0-9_]*)\s*\(", re.sub(r'"(?:\\.|[^"\\])*"', '""', apply)))
     calls -= {"if", "for", "while", "return"}
     ok(calls <= {"chirp_file_dir", "sdp_file_dir", "backup", "memset", "memcpy", "memory_put", "memory_flush",
-                 "heap_room", "pvPortMalloc", "vPortFree", "ext_text", "fat_done", "fat_write", "LOGI", "LOGW",
-                 "error_name"},
-       "chirp_file.c apply() calls only the card's, the heap's and memory_put/flush (got %s)" % sorted(calls))
+                 "memory_reload_ext", "heap_room", "pvPortMalloc", "vPortFree", "ext_text", "fat_done", "fat_write",
+                 "LOGI", "LOGW", "error_name"},
+       "chirp_file.c apply() calls only the card's, the heap's and memory_put/flush/reload_ext (got %s)" % sorted(calls))
     # the library's CHIRP reader (shackbox_chirp.h) is given the receiver's
     # coverage and the region only, and is used by chirp_file.c alone (the
     # page shows its reasons); its receive-only mark is a mark in
