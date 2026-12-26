@@ -190,6 +190,7 @@ void js8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_label_set_text(log_l, "LOG");
     lv_obj_center(log_l);
     lv_obj_add_event_cb(log, on_log, LV_EVENT_CLICKED, 0);
+    kit_qso_set_busy(js8_tx_busy);      /* never over STOP while a message waits or is sent */
     box = lv_obj_create(root);
     lv_obj_set_size(box, W - 12, LIST_H);
     lv_obj_set_pos(box, 6, top + LIST_Y - 10);
