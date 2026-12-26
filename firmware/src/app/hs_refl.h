@@ -9,6 +9,14 @@
  * and its held frames play at once. That costs no delay on a call heard
  * from its start (the jitter buffer waits longer than that anyway).
  *
+ * Encrypted or not: a P25 frame is given to be heard or sent on ONLY after
+ * the stream itself said the voice is clear (its algorithm record, once a
+ * superframe, says 0x80; the service options can say "encrypted" but never
+ * "clear"). Until then the frames are held, the last superframe of them;
+ * said clear, they play; encrypted, or over first, not one does and the
+ * call only shows who is talking. A stream that may be another one (a jump,
+ * a hole) has to say it again.
+ *
  * IMBE between the network and the radio: a reflector's frame is the 88
  * parameter bits alone (11 bytes), the radio's vocoder and transmitter take
  * the frame with its error correction (18 bytes, call_rx.h's codec 3). It
@@ -31,7 +39,7 @@ int hs_imbe_pack(const uint8_t in[HS_IMBE_AIR], uint8_t out[HS_IMBE_BITS]);
 
 struct hs_rgate {
     uint32_t src, dst;                  /* as read so far; 0 not yet */
-    int8_t crypt;                       /* 1 encrypted, 0 not, -1 not said */
+    int8_t crypt;                       /* 1 encrypted (to the call's end), 0 the stream said clear, -1 not said */
     uint8_t group;
     uint8_t bits;                       /* a held frame's: 88, 49, 72 */
     uint8_t n;                          /* frames held */
@@ -39,6 +47,7 @@ struct hs_rgate {
     uint8_t seen;                       /* datagrams since the reset (to 255) */
     int8_t next;                        /* the superframe place due, -1 any */
     uint8_t late;                       /* frames dropped in a row */
+    uint8_t run;                        /* frames in their place since the stream (perhaps) became another (to 255) */
     uint32_t first_ms;
     uint32_t dropped;                   /* late or doubled frames, counted on */
 };
@@ -46,15 +55,23 @@ void hs_rg_reset(struct hs_rgate *g);
 
 enum hs_rg_do {
     HSRG_WAIT,                          /* held: not a call yet */
-    HSRG_BEGIN,                         /* the call begins now, with the held frames (P25: after it said clear or encrypted) */
+    HSRG_BEGIN,                         /* the call begins now, with the held frames (P25: only once .crypt is 0; else it is shown, no more) */
     HSRG_NONE                           /* an end with nothing before it: no call */
 };
 /* a datagram while no call is on */
 enum hs_rg_do hs_rg_hold(struct hs_rgate *g, const struct sbx_hsn_event *ev, uint32_t now);
 /* the time passing while no call is on: 1 what is held begins without a name */
 int hs_rg_due(const struct hs_rgate *g, uint32_t now);
-/* a datagram of the call on: its IDs taken; the voice frames of @ev to
- * play, 0 for a doubled or late one */
+/* a datagram of the call on: its IDs taken; the voice frames of @ev, 0 for
+ * a doubled or late one. To be played only when hs_rg_clear */
 int hs_rg_voice(struct hs_rgate *g, const struct sbx_hsn_event *ev);
+#define HS_RG_GAP_MS 200
+/* before hs_rg_voice: @gap_ms since the call's last datagram. After a hole
+ * a stream that goes on at another place may be another talker's: what the
+ * last one said about encryption counts no more */
+void hs_rg_gap(struct hs_rgate *g, const struct sbx_hsn_event *ev, uint32_t gap_ms);
+/* a P25 call's @n frames of @ev (hs_rg_voice's word) held until it says
+ * whether they are clear: the last HS_RG_HOLD */
+void hs_rg_keep(struct hs_rgate *g, const struct sbx_hsn_event *ev, int n);
 
 #endif

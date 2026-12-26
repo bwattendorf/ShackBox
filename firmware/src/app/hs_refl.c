@@ -44,30 +44,76 @@ void hs_rg_reset(struct hs_rgate *g)
     g->next = -1;
 }
 
+/* the stream may be another talker's now: "clear" has to be said again, and
+ * what was held for it is not played */
+static void doubt(struct hs_rgate *g)
+{
+    if (g->crypt == 0)
+        g->crypt = -1;
+    if (g->crypt < 0)
+        g->n = 0;
+    g->run = 0;
+}
+
 int hs_rg_voice(struct hs_rgate *g, const struct sbx_hsn_event *ev)
 {
+    int n = ev->voice_n > 0 && ev->voice_n <= SBX_HSN_VOICE_N ? ev->voice_n : 0, ours = 1;
+
     if (ev->source)
         g->src = ev->source;
     if (ev->dest)
         g->dst = ev->dest;
     if (ev->group)
         g->group = 1;
-    if (ev->crypt >= 0)
-        g->crypt = (int8_t)(ev->crypt != 0);
-    if (!ev->voice_n || ev->voice_n > SBX_HSN_VOICE_N)
-        return 0;
-    if (ev->slot >= 0 && ev->slot < 18) {
+    if (n && ev->slot >= 0 && ev->slot < 18) {
+        int jump = g->next >= 0 ? (ev->slot - g->next + 18) % 18 : 0;
+
         /* a place 1 to 3 back is one already played (a doubled or overtaken
            datagram); more than 3 of them in a row: the stream moved, follow */
-        if (g->next >= 0 && (ev->slot - g->next + 18) % 18 >= 15 && g->late < 3) {
+        if (jump >= 15 && g->late < 3) {
             g->late++;
             g->dropped++;
-            return 0;
+            n = 0;
+            ours = g->run >= 18 - jump;         /* overtaken, but of this same stream */
+        } else {
+            g->next = (int8_t)((ev->slot + 1) % 18);
+            if (jump >= 3)
+                doubt(g);
+            if (g->run < 255)
+                g->run++;
         }
-        g->next = (int8_t)((ev->slot + 1) % 18);
     }
+    /* encrypted: at once and to the call's end, whoever says it; clear only
+       from a datagram that is surely this stream's */
+    if (ev->crypt > 0)
+        g->crypt = 1;
+    else if (ev->crypt == 0 && g->crypt < 0 && ours)
+        g->crypt = 0;
+    if (n)
+        g->late = 0;
+    return n;
+}
+
+void hs_rg_gap(struct hs_rgate *g, const struct sbx_hsn_event *ev, uint32_t gap_ms)
+{
+    if (gap_ms < HS_RG_GAP_MS || ev->slot < 0 || ev->slot == g->next)
+        return;
+    doubt(g);
+    g->run = 0;
+    g->next = -1;                       /* its places begin anew */
     g->late = 0;
-    return ev->voice_n;
+}
+
+void hs_rg_keep(struct hs_rgate *g, const struct sbx_hsn_event *ev, int n)
+{
+    for (int i = 0; i < n; i++) {
+        if (g->n >= HS_RG_HOLD) {       /* full: the oldest goes */
+            memmove(g->f[0], g->f[1], sizeof g->f[0] * (HS_RG_HOLD - 1));
+            g->n = HS_RG_HOLD - 1;
+        }
+        g->bits = ev->voice_bits;
+        memcpy(g->f[g->n++], ev->voice[i], SBX_HSN_VOICE_BYTES);
+    }
 }
 
 enum hs_rg_do hs_rg_hold(struct hs_rgate *g, const struct sbx_hsn_event *ev, uint32_t now)
@@ -79,13 +125,11 @@ enum hs_rg_do hs_rg_hold(struct hs_rgate *g, const struct sbx_hsn_event *ev, uin
     if (g->seen < 255)
         g->seen++;
     n = hs_rg_voice(g, ev);
-    for (int i = 0; i < n && g->n < HS_RG_HOLD; i++) {
-        g->bits = ev->voice_bits;
-        memcpy(g->f[g->n++], ev->voice[i], SBX_HSN_VOICE_BYTES);
-    }
+    hs_rg_keep(g, ev, n);
     /* P25's voice (88 bits): not before it is said whether it is encrypted,
-     * which every superframe does. A call from its start says it before the
-     * name; one joined in its middle waits a superframe at most */
+     * which every superframe does. Not said at the end, or after a whole
+     * superframe: the call begins as one nobody knows that of (.crypt -1):
+     * who is talking, no sound */
     if ((g->src && !(g->bits == 88 && g->crypt < 0)) || g->n >= HS_RG_HOLD || (ev->end && g->n))
         return HSRG_BEGIN;
     if (ev->end) {

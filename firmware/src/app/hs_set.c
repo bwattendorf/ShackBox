@@ -83,13 +83,20 @@ const char *hs_set_field(struct settings *s, int f, const char *t)
     case HSF_SERVER:
         if (!host_ok(t))
             return "letters, digits, '.', '-'";
-        hs_pass_moving(s, t, s->hsx_net);       /* the passwords stay with their server */
+        hs_pass_moving(s, t, s->hsx_port, s->hsx_net);  /* the passwords stay with their server */
         memset(s->hsx_host, 0, sizeof s->hsx_host);
         memcpy(s->hsx_host, t, (unsigned)n);
         return 0;
     case HSF_PORT:
         if (number(t, 65535, &v))
             return "a port: 1 to 65535, or empty";
+        {
+            char host[sizeof s->hsx_host + 1];
+
+            memcpy(host, s->hsx_host, sizeof s->hsx_host);
+            host[sizeof s->hsx_host] = 0;
+            hs_pass_moving(s, host, (int)v, s->hsx_net);        /* another port is another server */
+        }
         s->hsx_port = (uint16_t)v;
         return 0;
     case HSF_PASS:

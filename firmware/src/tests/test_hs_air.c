@@ -71,6 +71,113 @@ static void reset(void)
     tx_on = 1;
 }
 
+/* the transcoder's hook: a frame in, the one before it out, one kept back */
+static int xc_calls, xc_flushed, xc_cut_in, xc_have;
+static struct hs_air ax;
+static uint8_t xc_mem[16];
+static void *xc_take(int from, int to) { (void)from; (void)to; return xc_mem; }
+static void xc_give(void *p) { CHECK(p == xc_mem); }
+static int xc(struct hs_air *a, const uint8_t *in, int n, uint8_t *out)
+{
+    static uint8_t kept[18];
+    int have = xc_have;
+
+    (void)n;
+    xc_calls++;
+    if (xc_cut_in)                      /* the hotspot task runs in the middle of the voc task's take */
+        hs_air_cut(a);
+    if (!in) {
+        xc_flushed++;
+        if (!have)
+            return 0;
+        xc_have = 0;
+        memcpy(out, kept, 9);
+        return 9;
+    }
+    if (have)
+        memcpy(out, kept, 9);
+    memcpy(kept, in, 9);
+    xc_have = 1;
+    return have ? 9 : 0;
+}
+
+/* a call found to be encrypted while it is on the air: from that moment not
+ * one frame of it is given to the transmitter, from the ring, from the
+ * transcoder, nor one that comes later; and it lets go at once */
+static void t_cut(void)
+{
+    struct hs_floor fl;
+    struct hs_air_radio rd = radio_in(HSM_DMR);
+    struct hs_air_call k = caller();
+    uint8_t f[18], g[18];
+
+    for (int how = 0; how < 6; how++) {
+        int conv = how % 2, late = how / 2;     /* late: 0 keyed, 1 asked only, 2 in the middle of a take */
+        struct hs_cfg c = cfg_of(conv ? HSN_YSF : HSN_DMR, 1, 1);
+
+        if (conv)
+            c.net = HSN_M17;            /* Codec 2: converted to DMR's */
+        c.xcode = 1;
+        hs_floor_init(&fl, 3000);
+        memset(&ax, 0, sizeof ax);
+        ax.xc = xc;
+        ax.xc_take = xc_take;
+        ax.xc_give = xc_give;
+        reset();
+        xc_calls = xc_flushed = xc_cut_in = xc_have = 0;
+        CHECK_EQ(hs_air_begin(&ax, &c, &rd, &me, &fl, &k, &ops, 1000), HSA_OK);
+        CHECK_EQ(ax.xc_on, conv);
+        for (int i = 0; i < 12; i++) {
+            memset(f, 100 + i, sizeof f);
+            hs_air_frame(&ax, f, &fl, 1000);
+        }
+        if (late != 1) {
+            keyed = TXG_SRC_HOTSPOT;
+            hs_air_poll(&ax, &c, &rd, &me, &fl, &ops, 1005);
+            CHECK_EQ(ax.state, HSA_ON);
+            CHECK_EQ(hs_air_take(&ax, HSC_AMBE2, g), !conv);
+            CHECK_EQ(hs_air_take(&ax, HSC_AMBE2, g), 1);
+            CHECK_EQ(g[0], conv ? 100 : 101);
+        }
+        if (late == 2 && conv) {
+            xc_cut_in = 1;              /* that very frame does not go out either */
+            CHECK_EQ(hs_air_take(&ax, HSC_AMBE2, g), 0);
+            xc_cut_in = 0;
+        } else {
+            hs_air_cut(&ax);
+        }
+        hs_air_end(&ax);
+        for (int i = 0; i < 40; i++) {
+            CHECK_EQ(hs_air_take(&ax, HSC_AMBE2, g), 0);
+            hs_air_frame(&ax, f, &fl, 1010);
+        }
+        CHECK_EQ(xc_flushed, 0);
+        hs_air_poll(&ax, &c, &rd, &me, &fl, &ops, 1015);
+        CHECK_EQ(asks, 2);
+        CHECK_EQ(ask_s, 0);
+        CHECK_EQ(ax.state, late == 1 ? HSA_IDLE : HSA_ENDING);
+        CHECK_EQ(hs_air_take(&ax, HSC_AMBE2, g), 0);
+        keyed = -1;
+        hs_air_poll(&ax, &c, &rd, &me, &fl, &ops, 1020);
+        CHECK_EQ(ax.state, HSA_IDLE);
+        CHECK_EQ(ax.why, HSA_STOPPED);
+        if (late != 1)
+            xc_have = conv;             /* (this pretend one is not set up afresh a call) */
+        /* the next call has nothing of that one, and plays */
+        reset();
+        CHECK_EQ(hs_air_begin(&ax, &c, &rd, &me, &fl, &k, &ops, 9000), HSA_OK);
+        memset(f, 7, sizeof f);
+        hs_air_frame(&ax, f, &fl, 9000);
+        hs_air_frame(&ax, f, &fl, 9000);
+        CHECK_EQ(hs_air_take(&ax, HSC_AMBE2, g), !conv || late != 1);
+        CHECK_EQ(xc_flushed, 0);
+        if (!conv)
+            CHECK_EQ(g[0], 7);
+        hs_air_poll(&ax, &c, &rd, &me, &fl, &ops, 9000 + HS_AIR_REFUSED_MS);
+        CHECK_EQ(ax.state, HSA_IDLE);
+    }
+}
+
 int main(void)
 {
     static struct hs_air a;
@@ -386,5 +493,6 @@ int main(void)
         CHECK_EQ(hs_air_own_header(src), src == TXG_SRC_HOTSPOT);
     CHECK_EQ(hs_air_own_header(-1), 0);
     CHECK_EQ(hs_air_own_header(TXG_SRC_N), 0);
+    t_cut();
     return check_done("test_hs_air");
 }

@@ -28,6 +28,15 @@ static const char *pick(const char *own, const char *card)
 }
 
 static void server(const char *h) { CHECK(!hs_set_field(&s, HSF_SERVER, h)); }
+static void port(const char *p) { CHECK(!hs_set_field(&s, HSF_PORT, p)); }
+/* a login with the password pick() gave is sent: 1 it goes */
+static int sent(void)
+{
+    int changed, ok = hs_pass_sending(&s, g.srv, g.from, &changed);
+
+    CHECK_EQ(changed, ok && g.bind);
+    return ok;
+}
 static void net_to(int net)
 {
     for (int i = 0; i < 6 && s.hsx_net != net; i++)
@@ -73,9 +82,17 @@ static void moved(void)
     for (int bound = 0; bound < 2; bound++) {
         old_file(HSN_DMR, "one.example.net", "typed");
         if (bound) {
-            CHECK(hs_pass_used(&s, hs_pass_server("ONE.example.net"), PWF_TYPED));
-            CHECK(hs_pass_used(&s, hs_pass_server("one.example.net"), PWF_CARD));
-            CHECK(!hs_pass_used(&s, hs_pass_server("one.example.net"), PWF_CARD));
+            int ch;
+
+            CHECK(hs_pass_sending(&s, hs_pass_server("ONE.example.net", 0), PWF_TYPED, &ch));
+            CHECK_EQ(ch, 1);
+            CHECK(hs_pass_sending(&s, hs_pass_server("one.example.net", 62031), PWF_CARD, &ch));
+            CHECK_EQ(ch, 1);
+            CHECK(hs_pass_sending(&s, hs_pass_server("one.example.net", 0), PWF_CARD, &ch));
+            CHECK_EQ(ch, 0);
+            CHECK(!hs_pass_sending(&s, hs_pass_server("two.example.net", 0), PWF_CARD, &ch));
+            CHECK(!hs_pass_sending(&s, hs_pass_server("one.example.net", 5000), PWF_TYPED, &ch));
+            CHECK_EQ(ch, 0);
         }
         server("two.example.net");
         CHECK_STR(pick(0, 0), "");
@@ -92,7 +109,12 @@ static void moved(void)
         CHECK(!hs_set_field(&s, HSF_PASS, "second"));
         CHECK_STR(pick(0, "card"), "second");
         CHECK_EQ(g.from, PWF_TYPED);
-        CHECK_EQ(g.bind, 0);
+        CHECK_EQ(g.bind, 1);
+        if (bound) {
+            CHECK(sent());
+            CHECK_STR(pick(0, "card"), "second");
+            CHECK_EQ(g.bind, 0);
+        }
         server("one.example.net");
         CHECK_STR(pick(0, "card"), "card");
         CHECK_STR(pick(0, 0), "");
@@ -122,7 +144,53 @@ static void rooms(void)
     CHECK_STR(pick(0, 0), "typed");
 }
 
-/* a new radio: the first DMR server it works with has it */
+/* PORT is part of the server: another one at the same name never gets it */
+static void ports(void)
+{
+    for (int card = 0; card < 2; card++) {
+        const char *c = card ? "card" : 0, *want = card ? "card" : "typed";
+
+        old_file(HSN_DMR, "one.example.net", card ? "" : "typed");
+        port("62031");                          /* its own, said aloud: the same */
+        CHECK_STR(pick(0, c), want);
+        port("");
+        CHECK_STR(pick(0, c), want);
+        port("55555");                          /* a file of before: used with 62031 */
+        CHECK_STR(pick(0, c), "");
+        CHECK_STR(g.why, "no password for this server");
+        port("62031");
+        CHECK_STR(pick(0, c), want);
+        /* a new radio: SERVER, PASSWORD, and only then PORT: nothing sent yet */
+        old_file(0, "", "");
+        net_to(HSN_DMR);
+        server("one.example.net");
+        if (!card)
+            CHECK(!hs_set_field(&s, HSF_PASS, "typed"));
+        port("55555");
+        CHECK_STR(pick(0, c), want);
+        CHECK(sent());
+        port("55556");
+        CHECK_STR(pick(0, c), "");
+        server("two.example.net");
+        port("55555");
+        CHECK_STR(pick(0, c), "");
+        server("one.example.net");
+        CHECK_STR(pick(0, c), want);
+        CHECK(sent());
+        /* a bare name's port is the list's: not known to be 62031 */
+        old_file(HSN_DMR, "BM3102", card ? "" : "typed");
+        port("62031");
+        CHECK_STR(pick(0, c), "");
+    }
+    old_file(HSN_DMR, "one.example.net", "typed");
+    room(NV_DMR, "one.example.net:55555", "91");
+    CHECK_STR(pick(0, "card"), "");
+    room(NV_DMR, "one.example.net", "91");
+    CHECK_STR(pick(0, "card"), "card");
+    CHECK_EQ(hs_pass_server("one.example.net", 0) & 1, 0);
+}
+
+/* a new radio: the first DMR server it is sent to has it, taken or not */
 static void first(void)
 {
     old_file(0, "", "");
@@ -132,13 +200,12 @@ static void first(void)
     net_to(HSN_DMR);
     CHECK_STR(pick(0, "card"), "");             /* that is no DMR server */
     CHECK_STR(g.why, "no password for this server");
-    server("on.example.net");                   /* a slip of the finger, never logged in to */
+    server("on.example.net");                   /* a slip of the finger, never sent to */
     CHECK_STR(pick(0, "card"), "card");
     CHECK_EQ(g.bind, 1);
     server("one.example.net");
     CHECK_STR(pick(0, "card"), "card");
-    CHECK(!hs_pass_used(&s, hs_pass_server("on.example.net"), PWF_CARD));       /* moved since */
-    CHECK(hs_pass_used(&s, g.srv, g.from));
+    CHECK(sent());
     CHECK_STR(pick(0, "card"), "card");
     CHECK_EQ(g.bind, 0);
     server("two.example.net");
@@ -151,6 +218,10 @@ static void first(void)
     CHECK_STR(pick(0, 0), "");
     CHECK_STR(pick(0, "card"), "card");
     CHECK_EQ(g.bind, 1);
+    CHECK(sent());                              /* it refuses it: had it all the same */
+    server("two.example.net");
+    CHECK_STR(pick(0, "card"), "");
+    CHECK(!sent());                             /* (and none is) */
     CHECK(!hs_set_field(&s, HSF_PASS, "typed"));
     CHECK_STR(pick(0, 0), "typed");
     /* PASSWORD typed before any SERVER */
@@ -158,6 +229,20 @@ static void first(void)
     CHECK(!hs_set_field(&s, HSF_PASS, "typed"));
     server("one.example.net");
     CHECK_STR(pick(0, 0), "typed");
+    CHECK(sent());
+    server("two.example.net");
+    CHECK_STR(pick(0, 0), "");
+    /* SERVER moved in the 100 ms between the digest made and sent: it went
+       to the old one, whose it is */
+    old_file(0, "", "");
+    net_to(HSN_DMR);
+    server("one.example.net");
+    CHECK_STR(pick(0, "card"), "card");
+    server("two.example.net");
+    CHECK(sent());
+    CHECK_STR(pick(0, "card"), "");
+    server("one.example.net");
+    CHECK_STR(pick(0, "card"), "card");
 }
 
 /* networks 2 and 3: their own line or none */
@@ -179,6 +264,7 @@ int main(void)
     as_before();
     moved();
     rooms();
+    ports();
     first();
     others();
     return check_done("test_hs_pass");

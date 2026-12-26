@@ -3,3 +3,8 @@
 #include "host.h"
 #include "rtos.h"
 #include "../../app/hs_net.c"
+
+int hs_net_unit_crypt(int link)         /* what @link's P25 stream said: 1 encrypted, 0 clear, -1 not yet */
+{
+    return nm->k[link].rg.crypt;
+}

@@ -959,6 +959,61 @@ static void passwords_stay_home(void)
     printf("passwords: only to the server each is for\n");
 }
 
+/* a server that refuses the password has had its digest all the same: from
+ * the first one sent the password is that server's, name and port, however
+ * it was given: HOTSPOT.TXT's plain line on a new radio, one typed before
+ * SERVER, a settings file of before with SERVER at a YSF reflector */
+static void passwords_first_sent(void)
+{
+    static const char *const how[] = { "card", "typed before SERVER", "a file of before, on YSF" };
+
+    if (lab[1].fd < 0)
+        CHECK(lab_start(1));
+    for (int w = 0; w < 6; w++) {
+        const char *one = w >= 3 ? "127.0.0.1" : "localhost";   /* >= 3: another port alone */
+        uint32_t d;
+
+        setup(HSN_DMR);
+        no_own = 1;
+        plain = 0;
+        memset(S.hsx_pass, 0, sizeof S.hsx_pass);
+        memset(S.hsx_host, 0, sizeof S.hsx_host);
+        S.hsx_port = 0;
+        if (w % 3 == 1)
+            CHECK(!hs_set_field(&S, HSF_PASS, PASS1));
+        else
+            plain = PASS1;
+        if (w % 3 == 2) {
+            S.hsx_net = HSN_YSF;
+            memcpy(S.hsx_host, "ysf.example.net", 15);
+            while (S.hsx_net != HSN_DMR)
+                hs_set_next(&S, HSF_NET);
+        }
+        to_server(one, P_DMR2);         /* its password is another: refused */
+        d = udp_peer_host_rptk[0];
+        hotspot_link(1);
+        run(2500);
+        CHECK_EQ(udp_peer_host_rptk[0], d + 1);
+        CHECK(lent->k[0].link != HS_LINKED);
+        to_server("127.0.0.1", P_DMR);
+        d = udp_peer_host_rptk[0];
+        run(3000);
+        if (udp_peer_host_rptk[0] != d)
+            printf("%s: a second server got the digest too (%s)\n", how[w % 3], w >= 3 ? "another port" : "another host");
+        CHECK_EQ(udp_peer_host_rptk[0], d);
+        CHECK(lent->k[0].link != HS_LINKED);
+        CHECK_STR(lent->k[0].why, "no password for this server");
+        /* typed for this one: in */
+        CHECK(!hs_set_field(&S, HSF_PASS, PASS1));
+        CHECK(wait_linked(1, 4000));
+    }
+    plain = 0;
+    no_own = 0;
+    lab_stop(1);                        /* (its naks counted) */
+    CHECK(lab_start(1));
+    printf("passwords: the first server a digest is sent to keeps it, refused or not\n");
+}
+
 /* D-STAR beside DMR: its stream has its own path in the task */
 static void dstar_too(void)
 {
@@ -1146,6 +1201,112 @@ static int p25_call(int frames, int crypt)
     return lab_cmd(0, cmd, out, sizeof out);
 }
 
+/* records @from to @from + @n - 1 of a P25 call and its end: the service
+ * options' encrypted bit @svc, the algorithm @alg (0x80 clear) from record
+ * @since on (clear before); the two records that say it lost before @lost */
+static int p25_said(int from, int n, int svc, int alg, int since, int lost)
+{
+    static imbe_encoder e;
+    int16_t in[160];
+    uint8_t f18[18], v[HS_IMBE_BITS], p[32];
+    char out[64];
+
+    imbe_enc_init(&e);
+    cmd_n = format(cmd, sizeof cmd, "PLAY p25 ");
+    for (long i = 0, k = from; k < from + n; i++) {
+        int len;
+
+        for (int s = 0; s < 160; s++)
+            in[s] = (int16_t)voice((i * 160 + s) / 8000.0);
+        if (!imbe_enc_frame18(&e, in, f18))
+            continue;
+        hs_imbe_pack(f18, v);
+        len = sbx_p25_build((int)(k % 18), v, 4242, 10200, p, sizeof p);
+        if (k % 18 == 2 && svc && k >= since)
+            p[3] |= 0x40;
+        if (k % 18 == 14 && k >= since)
+            p[1] = (uint8_t)alg;
+        if (k >= lost || (k % 18 != 2 && k % 18 != 14))
+            to_cmd(0, p, len);
+        k++;
+    }
+    to_cmd(0, p, sbx_p25_build(18, 0, 0, 0, p, sizeof p));
+    return lab_cmd(0, cmd, out, sizeof out);
+}
+
+int hs_net_unit_crypt(int link);        /* tests/host/hs_net_unit.c: 1 encrypted, 0 clear, -1 not said */
+
+/* an encrypted P25 call, however it is joined, whatever is lost of it: not
+ * a frame to the speaker, no key-up, as P25 or converted; one that says so
+ * only later: nothing after that; a clear one from its start: all of it */
+static void p25_encrypted(void)
+{
+    static const struct { const char *what; int from, n, svc, alg, since, lost; } t[] = {
+        { "joined at 3, over at 13", 3, 11, 1, 0xAA, 0, 0 },
+        { "joined at 15, over at 1", 15, 5, 1, 0xAA, 0, 0 },
+        { "service options clear, algorithm AA", 0, 120, 0, 0xAA, 0, 0 },
+        { "service options clear, algorithm 00", 0, 60, 0, 0x00, 0, 0 },
+        { "first superframe's two records lost", 0, 120, 1, 0xAA, 0, 18 },
+        { "a whole call", 0, 120, 1, 0xAA, 0, 0 },
+        { "clear, then encrypted", 0, 120, 0, 0xAA, 18, 0 },
+        { "clear", 0, 60, 0, 0x80, 0, 0 },
+    };
+
+    setup(HSN_DMR);
+    S.hsx_net = HSN_P25;
+    S.hsx_port = (uint16_t)(port0 + P_P25);
+    S.hsx_xcode = HSX_XCODE_ON;
+    hotspot_link(1);
+    CHECK(wait_linked(1, 6000));
+    radio.hz = SPOT_HZ;
+    for (int m = 0; m < 3; m++) {       /* RF off; on, as P25; on, converted to DMR */
+        S.hsx_rf_tx = m > 0;
+        S.hsx_tx_mode = m == 2 ? HSM_DMR : HSM_P25;
+        radio.mode = m == 2 ? RADIO_DMR : RADIO_P25;
+        R.tx_on = m > 0;
+        hotspot_tx_unlock(m > 0, 1);
+        run(200);
+        for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) {
+            int k0 = R.keyups, clear = t[i].alg == 0x80, turns = t[i].since > 0, known = 0, after = 0;
+
+            spk_frames = R.taken = 0;
+            CHECK(p25_said(t[i].from, t[i].n, t[i].svc, t[i].alg, t[i].since, t[i].lost));
+            for (int k = 0; k < (t[i].n * 20 + 700) / 5; k++) {
+                int was = R.taken + spk_frames;
+
+                run(5);
+                if (known)
+                    after += R.taken + spk_frames - was;
+                known |= hs_net_unit_crypt(0) == 1;
+            }
+            if (!clear && !turns && (spk_frames || R.taken || R.keyups != k0))
+                printf("ENCRYPTED, %s, TX %d: speaker %d, key-ups %d, to RF %d\n", t[i].what, m, spk_frames,
+                       R.keyups - k0, R.taken);
+            CHECK_EQ(after, 0);
+            CHECK_EQ(R.keyups - k0, m > 0 && (clear || turns));
+            if (!clear && !turns)
+                CHECK_EQ(spk_frames + R.taken, 0);
+            else if (clear)
+            {
+                if (m ? R.taken < 55 : spk_frames != 60)
+                    printf("clear, TX %d: speaker %d, to RF %d, air why %s, dropped %u, underruns %u\n", m, spk_frames,
+                           R.taken, hs_air_why_text(lent->air.why), (unsigned)lent->air.dropped, (unsigned)lent->air.underruns);
+                CHECK(m ? R.taken >= 55 : spk_frames == 60);
+            }
+            else
+                CHECK(spk_frames + R.taken > 5 && spk_frames + R.taken <= 32);
+            CHECK_EQ(radio_tx.on, 0);
+            quiet();
+            run(1100);
+        }
+    }
+    S.hsx_rf_tx = 0;
+    R.tx_on = 0;
+    R.keyups = 0;                       /* (to_the_air counts its own) */
+    hotspot_tx_unlock(0, 1);
+    printf("P25 encrypted: not a frame to the speaker or to RF, however it is joined\n");
+}
+
 /* @n packets of an NXDN call from 4321: who is talking, nothing more */
 static int nxdn_call(int n)
 {
@@ -1275,8 +1436,18 @@ static void p25_too(void)
     run(700);
     CHECK_EQ(hs_net_call_link(), 1);
     CHECK_EQ(shown_flags, CALL_GROUP | CALL_CRYPT);
+    CHECK_EQ(spk_frames, 0);            /* (only its service options had said clear) */
+    quiet();
+    run(5000);
+    CHECK(p25_call(260, 32));
+    run(500);
+    CHECK_EQ(shown_flags, CALL_GROUP);
+    CHECK_EQ(hs_mfloor_owner(&lent->mf, now, 0), HS_MF_NET);
+    run(600);
+    CHECK_EQ(hs_net_call_link(), 1);
+    CHECK_EQ(shown_flags, CALL_GROUP | CALL_CRYPT);
     on = spk_frames;
-    CHECK(on <= 14);
+    CHECK(on > 0 && on <= 32);
     run(1700);                          /* (its hang time) */
     CHECK_EQ(hs_net_call_link(), 1);
     CHECK_EQ(spk_frames, on);
@@ -1355,8 +1526,13 @@ static void p25_too(void)
     quiet();
     CHECK_EQ(radio_tx.on, 0);
     CHECK_EQ(R.keyups, k0 + 1);
-    CHECK(p25_call(200, 14));
-    run(300);
+    CHECK(p25_call(60, 14));
+    run(1400);
+    CHECK_EQ(R.keyups, k0 + 1);
+    quiet();
+    run(1100);
+    CHECK(p25_call(200, 32));
+    run(550);
     CHECK_EQ(R.keyups, k0 + 2);
     run(1200);
     CHECK_EQ(hs_net_call_link(), 1);    /* still talking there */
@@ -1388,6 +1564,23 @@ static void console_and_exit(void)
     CHECK_EQ(stat_of(0, "dmr", "clients"), 0);
 }
 
+static const struct { const char *name; void (*run)(void); } parts[] = {
+#define PART(f) { #f, f }
+    PART(one_fixed),
+    PART(auto_finds),
+    PART(two_networks),
+    PART(three_networks),
+    PART(passwords_stay_home),
+    PART(passwords_first_sent),
+    PART(p25_too),
+    PART(p25_encrypted),
+    PART(dstar_too),
+    PART(no_socket),
+    PART(off_restores),
+    PART(to_the_air),
+    PART(console_and_exit),
+};
+
 int main(void)
 {
     setvbuf(stdout, 0, _IOLBF, 0);
@@ -1406,17 +1599,10 @@ int main(void)
     if (!task)
         return check_done("test_hs_e2e");
     host_ticks = 0;
-    one_fixed();
-    auto_finds();
-    two_networks();
-    three_networks();
-    passwords_stay_home();
-    p25_too();
-    dstar_too();
-    no_socket();
-    off_restores();
-    to_the_air();
-    console_and_exit();
+    /* E2E_ONLY=name: that part alone (by hand) */
+    for (unsigned i = 0; i < sizeof parts / sizeof parts[0]; i++)
+        if (!getenv("E2E_ONLY") || !strcmp(getenv("E2E_ONLY"), parts[i].name))
+            parts[i].run();
     lab_stop(0);
     lab_stop(1);
     return check_done("test_hs_e2e");

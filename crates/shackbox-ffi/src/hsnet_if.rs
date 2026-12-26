@@ -769,7 +769,7 @@ mod tests {
             assert_eq!((ev.voice_n, ev.voice_bits, ev.voice[0]), (1, 88, v));
             assert_eq!(ev.dest, if slot == 3 { 777 } else { 0 });
             assert_eq!(ev.source, if slot == 4 { 0x12_3456 } else { 0 });
-            assert_eq!(ev.crypt, if slot == 2 || slot == 14 { 0 } else { -1 });
+            assert_eq!(ev.crypt, if slot == 14 { 0 } else { -1 });
         }
         // the start and the end carry no voice; too small a buffer, no voice
         let n = unsafe { sbx_p25_build(-1, core::ptr::null(), 1, 1, out.as_mut_ptr(), 32) };

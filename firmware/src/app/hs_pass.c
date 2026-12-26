@@ -11,24 +11,36 @@ const char hs_pass_no_pass[] = "no DMR network password";
 #define ANY_NET 0x7F                    /* hsx_host_net: set with NET at D-STAR, which has no SERVER: for any */
 
 #define NOBODY  1u                      /* a fingerprint no server has */
+#define UNSENT  1u                      /* the low bit of a server's: typed for it, not sent yet */
 
 static int low(int c)
 {
     return c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c;
 }
 
-uint32_t hs_pass_server(const char *host)
+/* the port a login to @host goes to: DMR's own for 0, but a bare name's is
+ * REFLECT.CSV's (refl_list.h refl_pick), 0 here */
+static int real_port(const char *host, int port)
 {
-    char t[sizeof ((struct settings *)0)->hsx_host + 1];
+    return port || !strchr(host, '.') ? port : HS_DMR_PORT;
+}
+
+uint32_t hs_pass_server(const char *host, int port)
+{
+    char t[sizeof ((struct settings *)0)->hsx_host + 8];
     uint8_t h[32];
     unsigned n = 0;
     uint32_t v;
 
-    for (; n < sizeof t - 1 && host[n]; n++)
+    port = real_port(host, port);
+    for (; n < sizeof ((struct settings *)0)->hsx_host && host[n]; n++)
         t[n] = (char)low(host[n]);
+    t[n++] = ':';                       /* (no host has one) */
+    t[n++] = (char)(port >> 8 & 0xFF);
+    t[n++] = (char)(port & 0xFF);
     sha256(t, n, h);
-    v = (uint32_t)h[0] << 24 | (uint32_t)h[1] << 16 | (uint32_t)h[2] << 8 | h[3];
-    return v > NOBODY ? v : NOBODY + 1;
+    v = ((uint32_t)h[0] << 24 | (uint32_t)h[1] << 16 | (uint32_t)h[2] << 8 | h[3]) & ~UNSENT;
+    return v ? v : 2;
 }
 
 static void host_of(const struct settings *s, char *t)
@@ -63,12 +75,12 @@ static void as_it_was(struct settings *s)
     s->hsx_host_net = s->hsx_net == HSN_DMR || other_net(s->hsx_net) ? s->hsx_net : ANY_NET;
     host_of(s, host);
     if (!s->hsx_pass_srv && s->hsx_pass[0])
-        s->hsx_pass_srv = other_net(s->hsx_net) ? NOBODY : hs_pass_server(host);
+        s->hsx_pass_srv = other_net(s->hsx_net) ? NOBODY : hs_pass_server(host, s->hsx_port);
     /* (on YSF, M17, P25, NXDN the typed one is some DMR server's of before,
        nobody knows which: with this it must be typed again. HOTSPOT.TXT's
-       names none: the first DMR server it works with, hs_pass_used) */
+       names none: the first DMR server it is sent to, hs_pass_sending) */
     if (!s->hsx_card_srv && !other_net(s->hsx_net))
-        s->hsx_card_srv = hs_pass_server(host);
+        s->hsx_card_srv = hs_pass_server(host, s->hsx_port);
 }
 
 void hs_pass_net_moving(struct settings *s)
@@ -76,13 +88,19 @@ void hs_pass_net_moving(struct settings *s)
     as_it_was(s);
 }
 
-void hs_pass_moving(struct settings *s, const char *to, int net)
+void hs_pass_moving(struct settings *s, const char *to, int port, int net)
 {
     char was[sizeof s->hsx_host + 1];
+    int same;
 
     host_of(s, was);
-    if (net != s->hsx_net || !same_host(was, to))
+    same = same_host(was, to);
+    if (net != s->hsx_net || !same || real_port(to, port) != real_port(was, s->hsx_port))
         as_it_was(s);
+    /* typed for this server and never sent: the same server's still, PORT
+       typed after PASSWORD */
+    if (same && s->hsx_pass_srv == (hs_pass_server(was, s->hsx_port) | UNSENT))
+        s->hsx_pass_srv = hs_pass_server(to, port) | UNSENT;
     if (s->hsx_host_net || !was[0])
         s->hsx_host_net = net == HSN_DMR || other_net(net) ? (uint8_t)net : ANY_NET;
 }
@@ -92,20 +110,22 @@ void hs_pass_typed(struct settings *s)
     char host[sizeof s->hsx_host + 1];
 
     host_of(s, host);
-    s->hsx_pass_srv = s->hsx_pass[0] && host[0] ? hs_pass_server(host) : 0;
+    s->hsx_pass_srv = s->hsx_pass[0] && host[0] ? hs_pass_server(host, s->hsx_port) | UNSENT : 0;
 }
 
-int hs_pass_used(struct settings *s, uint32_t srv, int from)
+int hs_pass_sending(struct settings *s, uint32_t srv, int from, int *changed)
 {
-    char now[sizeof s->hsx_host + 1];
     uint32_t *to = from == PWF_CARD ? &s->hsx_card_srv : &s->hsx_pass_srv;
 
-    if ((from != PWF_CARD && from != PWF_TYPED) || *to)
-        return 0;
-    host_of(s, now);
-    if (!now[0] || hs_pass_server(now) != srv)
-        return 0;                       /* moved since */
+    *changed = 0;
+    if (from != PWF_CARD && from != PWF_TYPED)
+        return from == PWF_OWN;
+    if (*to == srv)
+        return 1;
+    if (*to && *to != (srv | UNSENT))
+        return 0;                       /* another's (typed anew since, for another) */
     *to = srv;
+    *changed = 1;
     return 1;
 }
 
@@ -135,18 +155,18 @@ void hs_pass_pick(const struct settings *s, int link, const char *own, const cha
     host_of(s, host);
     if (link || (!card && !s->hsx_pass[0]))
         return;
-    g->srv = hs_pass_server(host);
+    g->srv = hs_pass_server(host, s->hsx_port);
     /* not bound: the present server's, unless SERVER was set for a YSF,
        M17, P25 or NXDN reflector */
     any = !other_net(s->hsx_host_net);
     if (card && (s->hsx_card_srv ? s->hsx_card_srv == g->srv : any))
         take(g, card, PWF_CARD, !s->hsx_card_srv);      /* "" one that could not be taken: not SETUP's instead */
-    else if (s->hsx_pass[0] && (s->hsx_pass_srv ? s->hsx_pass_srv == g->srv : any)) {
+    else if (s->hsx_pass[0] && (s->hsx_pass_srv ? (s->hsx_pass_srv & ~UNSENT) == g->srv : any)) {
         char t[sizeof s->hsx_pass + 1];
 
         memcpy(t, s->hsx_pass, sizeof s->hsx_pass);
         t[sizeof s->hsx_pass] = 0;
-        take(g, t, PWF_TYPED, !s->hsx_pass_srv);
+        take(g, t, PWF_TYPED, s->hsx_pass_srv != g->srv);
         memset(t, 0, sizeof t);
     } else {
         g->why = hs_pass_no_server;

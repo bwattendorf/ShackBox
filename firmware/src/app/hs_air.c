@@ -185,6 +185,7 @@ int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
         a->xcoded++;
     a->mode = r.to_mode;
     a->wr = a->rd = 0;
+    a->cut = 0;
     a->net_ended = 0;
     a->why = HSA_OK;
     a->asked_ms = a->frame_ms = now;
@@ -197,7 +198,7 @@ int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
 
 void hs_air_frame(struct hs_air *a, const uint8_t *f, struct hs_floor *fl, uint32_t now)
 {
-    if (a->state != HSA_ASKED && a->state != HSA_ON)
+    if ((a->state != HSA_ASKED && a->state != HSA_ON) || a->cut)
         return;
     a->frame_ms = now;
     hs_floor_frame(fl, HS_SIDE_NET, now);
@@ -214,6 +215,13 @@ void hs_air_frame(struct hs_air *a, const uint8_t *f, struct hs_floor *fl, uint3
 void hs_air_end(struct hs_air *a)
 {
     a->net_ended = 1;
+}
+
+void hs_air_cut(struct hs_air *a)
+{
+    /* a word, not the ring emptied: the voc task may be in the middle of
+       taking a frame, and moves rd itself (hs_air_take looks again after) */
+    a->cut = 1;
 }
 
 /* the ring's next frame into @f (HS_AIR_FRAME bytes) as the radio's codec
@@ -278,8 +286,11 @@ int hs_air_take(struct hs_air *a, int codec, uint8_t *f)
 
     a->voc_in = 1;                      /* in before the state is looked at (xc_give_back) */
     __asm__ volatile("" ::: "memory");
-    if (a->state != HSA_IDLE && codec == a->codec)
+    if (a->state != HSA_IDLE && !a->cut && codec == a->codec)
         r = a->xc_on ? take_xc(a, f) : take_plain(a, f);
+    __asm__ volatile("" ::: "memory");
+    if (a->cut)
+        r = 0;                          /* cut in the middle of this take: not this one either */
     __asm__ volatile("" ::: "memory");
     a->voc_in = 0;
     return r;
@@ -298,6 +309,7 @@ void hs_air_poll(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
     int mine = ops->keyed_src() == TXG_SRC_HOTSPOT;
     int stop = !ops->tx_enabled() || cfg->tx_unlocked != 1 || cfg->rf_tx != 1 || !cfg->on ||
                rd->mode != a->mode || rd->hz != me->rx_hz || now - a->frame_ms >= HS_FLOOR_LOST_MS ||
+               a->cut ||                        /* its voice is not to be sent (hs_air_cut) */
                (a->xc_on && cfg->xcode != 1);   /* XCODE turned off during a transcoded call */
 
     xc_give_back(a);                    /* a call over (an earlier poll): its transcoder's memory back */

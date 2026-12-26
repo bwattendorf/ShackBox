@@ -126,6 +126,7 @@ struct hs_air {
     uint8_t why, route_why;             /* the last refusal or end; HSW_* for HSA_ROUTE */
     uint8_t codec, mode;                /* the frames' codec on the air; the mode on the air (HSM_*) */
     uint8_t net_ended;
+    volatile uint8_t cut;               /* hs_air_cut: nothing more of this call to the transmitter */
     uint8_t net_codec;                  /* the network's frames' codec (the ring's) */
     uint8_t xc_on;                      /* 1: transcoded (net_codec -> codec) */
     volatile uint8_t xc_why;            /* the voc task: HSA_XC_* the transcoder stopped on; 0 running */
@@ -154,6 +155,10 @@ int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
 void hs_air_frame(struct hs_air *a, const uint8_t *f, struct hs_floor *fl, uint32_t now);
 /* its end from the network */
 void hs_air_end(struct hs_air *a);
+/* the call is not to be heard after all (it is encrypted): from now on not
+ * one frame of it is given to the transmitter, waiting here or in the
+ * transcoder, and the next hs_air_poll lets go */
+void hs_air_cut(struct hs_air *a);
 /* every tick: keyed, refused, ended, let go */
 void hs_air_poll(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air_radio *rd, const struct hs_air_me *me,
                  struct hs_floor *fl, const struct hs_air_ops *ops, uint32_t now);

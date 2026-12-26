@@ -47,9 +47,11 @@ int hs_net_call_voice(int link);
 void hs_net_configure(int net, const struct settings *s, const char *call, int want, const char **why);
 /* a datagram from the network */
 void hs_net_datagram(const uint8_t *p, int n, uint32_t now);
-/* hs_pass.h PWF_CARD or PWF_TYPED when the DMR server *@srv has taken that
- * password and it is not bound to a server yet (hs_pass_used), else PWF_NONE */
-int hs_net_pass_taken(uint32_t *srv);
+/* a packet hs_net_step gave, before it is sent: hs_pass.h PWF_CARD or
+ * PWF_TYPED when it is a login's digest of that password, not bound to a
+ * server yet: it may go only once it is server *@srv's (hs_pass_sending);
+ * else PWF_NONE */
+int hs_net_pass_going(const uint8_t *p, int n, uint32_t *srv);
 /* the time passing: a packet to send into @out (HS_NET_OUT_MAX), its
  * length, else 0. Call until 0. */
 int hs_net_step(uint32_t now, int net_ok, uint8_t *out);
@@ -86,7 +88,7 @@ void hs_net_where(char *out, int size);
  * network call (its caller's call or IDs; @priv a private DMR call), each
  * frame as it falls due (9 bytes; Codec 2 8 and the play byte; P25's IMBE
  * 11, hs_refl.h; only a call with a voice is told of at all) and its
- * end. frame() returns 1 when the frame went to the air (then not played
+ * end, after its last frame. frame() returns 1 when the frame went to the air (then not played
  * on the speaker). The hotspot task's own: set once. */
 struct hs_net_hooks {
     void (*begin)(const char *call, uint32_t src, uint32_t dst, int priv);
@@ -97,6 +99,12 @@ struct hs_net_hooks {
      * end. 0 pointers: one network, always */
     int (*may)(int link, uint32_t stream, uint32_t now);
     void (*refused_end)(int link);
+    /* the network said its call is over (its last frames may still be due,
+     * end() follows them): nothing begins for it any more */
+    void (*over)(void);
+    /* the call was found to be encrypted after it began: nothing of it that
+     * is not sent yet may still go out (end() follows) */
+    void (*cut)(void);
 };
 extern const struct hs_net_hooks *volatile hs_net_hooks;
 

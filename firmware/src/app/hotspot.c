@@ -344,6 +344,22 @@ static void air_end(void)
     hs_air_end(&lent->air);
 }
 
+/* the call was found to be encrypted (hs_net.h) */
+static void air_cut(void)
+{
+    if (!lent)
+        return;
+    lent->wait.on = 0;
+    hs_air_cut(&lent->air);
+}
+
+/* the network's call is over: a key-up still waiting for its mode never comes */
+static void air_over(void)
+{
+    if (lent)
+        lent->wait.on = 0;
+}
+
 static void net_begin(const char *call, uint32_t src, uint32_t dst, int priv)
 {
     air_begin(hs_net_call_link(), call, "", src, dst, priv);
@@ -370,7 +386,7 @@ static void net_refused_end(int link)
     hs_mrefused_end(&lent->turned, link);
 }
 
-static const struct hs_net_hooks net_hooks = { net_begin, air_frame, air_end, net_may, net_refused_end };
+static const struct hs_net_hooks net_hooks = { net_begin, air_frame, air_end, net_may, net_refused_end, air_over, air_cut };
 
 static void nt_send(void *arg, const uint8_t *p, int n);
 
@@ -1196,13 +1212,30 @@ static int web_json(char *out, int size)
     return hs_json(out, size, &lent->web_copy);
 }
 
-/* network 1's password was good at its server: it is that one's (hs_pass.h) */
-struct pass_bound { uint32_t srv; int from; };
+/* a login's digest is about to go out: the password is that server's from
+ * now on, whatever it answers (hs_pass.h) */
+struct pass_bound { uint32_t srv; int from, ok; };
 static int bind_pass(struct settings *s, void *arg)
 {
-    const struct pass_bound *b = arg;
+    struct pass_bound *b = arg;
+    int changed;
 
-    return hs_pass_used(s, b->srv, b->from);
+    b->ok = hs_pass_sending(s, b->srv, b->from, &changed);
+    return changed;
+}
+
+/* 1: @p may be sent; 0: a digest of a password that is another server's by
+ * now, or that could not be kept as this one's: not sent, the login fails */
+static int may_send(const struct hs_run *k, const uint8_t *p, int n)
+{
+    struct pass_bound b = { 0, 0, 0 };
+
+    if (k->i || (b.from = hs_net_pass_going(p, n, &b.srv)) == PWF_NONE)
+        return 1;
+    settings_update(bind_pass, &b);
+    if (!b.ok)
+        LOGW("login not sent: the password is not this server's");
+    return b.ok;
 }
 
 /* link @k: its session's packets, its state */
@@ -1239,14 +1272,8 @@ static void run_link(struct hs_run *k, uint32_t now)
         k->polls = k->dx.polls;
     } else {                            /* DMR / YSF / M17 (hs_net.h) */
         while ((n = hs_net_step(now, u.state == UDPP_OPEN, lent->out_pkt)) > 0)
-            if (!udp_peer_send_n(k->i, lent->out_pkt, n))
+            if (may_send(k, lent->out_pkt, n) && !udp_peer_send_n(k->i, lent->out_pkt, n))
                 LOGW("a packet not queued");
-        if (!k->i) {
-            struct pass_bound b;
-
-            if ((b.from = hs_net_pass_taken(&b.srv)) != PWF_NONE)
-                settings_update(bind_pass, &b);
-        }
         st = hs_net_link(&why, &at);
         if (st && link_on && k->want)
             k->link = link_state(k, &u);

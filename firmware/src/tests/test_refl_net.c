@@ -2,6 +2,7 @@
  * with the library's own parsers, no socket: the frames the speaker gets,
  * who is shown, the network -> RF hooks, encrypted and broken calls, and
  * NXDN with no voice until a layout is known. */
+#include <stdio.h>
 #include "host.h"
 #include "rtos.h"
 #include "imbe.h"
@@ -52,7 +53,7 @@ int call_rx_post(int type, const uint8_t *p, int n)
 int call_rx_active(void) { return 0; }
 
 /* the network -> RF hooks, counted */
-static int h_begin, h_frames, h_end, h_take;
+static int h_begin, h_frames, h_end, h_take, h_cut;
 static uint32_t h_src, h_dst;
 static void hb(const char *call, uint32_t src, uint32_t dst, int priv)
 {
@@ -63,12 +64,14 @@ static void hb(const char *call, uint32_t src, uint32_t dst, int priv)
     h_dst = dst;
 }
 static int hf(const uint8_t *f) { (void)f; h_frames++; return h_take; }
-static void he(void) { h_end++; }
-static const struct hs_net_hooks hooks = { hb, hf, he };
+static int h_at_end;                    /* the frames the hook had been given at the end */
+static void he(void) { h_end++; h_at_end = h_frames; }
+static void hc(void) { CHECK_EQ(h_end, h_begin - 1); h_cut++; }     /* before the end */
+static const struct hs_net_hooks hooks = { .begin = hb, .frame = hf, .end = he, .cut = hc };
 
 static void zero(void)
 {
-    spk_n = ids_n = ended_n = h_begin = h_frames = h_end = 0;
+    spk_n = ids_n = ended_n = h_begin = h_frames = h_end = h_cut = 0;
     memset(ids, 0, sizeof ids);
 }
 
@@ -83,8 +86,10 @@ static void run(int ms)
 static uint8_t v_of(int i, int k) { return (uint8_t)(i * 7 + k * 3 + 1); }
 
 /* frames [from, to) of a P25 call by @src to @tg, 20 ms each; @skip a
- * place left out, @crypt its service options */
-static void p25_part(int from, int to, uint32_t src, uint32_t tg, int crypt)
+ * place left out, @svc the service options' encrypted bit, @alg what the
+ * algorithm record says (0x80 clear); the two records that tell are lost
+ * before frame @lost */
+static void p25_said(int from, int to, uint32_t src, uint32_t tg, int svc, int alg, int lost)
 {
     uint8_t v[11], p[32];
 
@@ -94,13 +99,20 @@ static void p25_part(int from, int to, uint32_t src, uint32_t tg, int crypt)
         for (int k = 0; k < 11; k++)
             v[k] = v_of(i, k);
         n = sbx_p25_build(i % 18, v, src, tg, p, sizeof p);
-        if (i % 18 == 2 && crypt)
+        if (i % 18 == 2 && svc)
             p[3] |= 0x40;
-        if (i % 18 == 14 && crypt)
-            p[1] = 0xAA;
-        hs_net_datagram(p, n, now);
+        if (i % 18 == 14)
+            p[1] = (uint8_t)alg;
+        if (i >= lost || (i % 18 != 2 && i % 18 != 14))
+            hs_net_datagram(p, n, now);
         run(20);
     }
+}
+
+/* ... all encrypted (both records say it) or all clear */
+static void p25_part(int from, int to, uint32_t src, uint32_t tg, int crypt)
+{
+    p25_said(from, to, src, tg, crypt, crypt ? 0xAA : 0x80, 0);
 }
 
 static void p25_edge(int what)
@@ -139,6 +151,103 @@ static int is_frame(int i, int want)
         v[k] = v_of(want, k);
     hs_imbe_unpack(v, f);
     return !memcmp(spk[i], f, 18);
+}
+
+/* a call is played, or sent to RF, only once its algorithm record has said
+ * clear (0x80): not on the service options alone, not when nobody said */
+static void t_unsaid(void)
+{
+    static const struct { int from, n, svc, alg, lost, sound, crypt; } t[] = {
+        { 3, 11, 1, 0xAA, 0, 0, 0 },    /* joined after the one record, over before the other */
+        { 15, 5, 1, 0xAA, 0, 0, 0 },
+        { 15, 5, 0, 0x80, 0, 0, 0 },    /* perhaps clear: nobody said it */
+        { 0, 10, 0, 0x80, 0, 0, 0 },
+        { 0, 14, 0, 0x80, 0, 0, 0 },
+        { 0, 15, 0, 0x80, 0, 15, 0 },   /* its algorithm said: the whole of it */
+        { 0, 60, 0, 0xAA, 0, 0, 1 },    /* the service options lie */
+        { 0, 60, 0, 0x00, 0, 0, 1 },    /* only 0x80 is clear */
+        { 0, 60, 0, 0x81, 0, 0, 1 },
+        { 0, 60, 1, 0x80, 0, 0, 1 },    /* one of the two says encrypted */
+        { 0, 60, 1, 0xAA, 18, 0, 1 },   /* the first superframe's two records lost */
+        { 7, 60, 1, 0xAA, 36, 0, 1 },
+        { 3, 40, 0, 0x80, 0, 40, 0 },
+        { 15, 40, 0, 0x80, 0, 40, 0 },  /* the longest wait: a superframe */
+    };
+    int start;
+
+    for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) {
+        zero();
+        p25_said(t[i].from, t[i].from + t[i].n, 4242, 10200, t[i].svc, t[i].alg, t[i].lost);
+        p25_edge(18);
+        run(2500);
+        if (spk_n != t[i].sound || h_frames != t[i].sound)
+            printf("t_unsaid %u: %d frames to the speaker, %d to the hook, %d wanted\n", i, spk_n, h_frames, t[i].sound);
+        CHECK_EQ(spk_n, t[i].sound);
+        CHECK_EQ(h_frames, t[i].sound);
+        CHECK_EQ(h_begin, t[i].sound > 0);
+        CHECK_EQ(h_end, h_begin);
+        if (h_end)
+            CHECK_EQ(h_at_end, t[i].sound);     /* the end after the last frame, not before */
+        CHECK_EQ(ended_n, 1);           /* who is talking: always shown */
+        if (t[i].from != 15 || t[i].n > 5)      /* (its talker's name never came) */
+            CHECK_EQ(ids[1], CALL_GROUP | (t[i].crypt ? CALL_CRYPT : 0));
+        CHECK_EQ(hs_net_active(), 0);
+    }
+    /* a clear call whose first algorithm record was lost: shown, then heard
+       from the next one on, with what was held (a superframe) */
+    zero();
+    p25_said(0, 60, 4242, 10200, 0, 0x80, 18);
+    p25_edge(18);
+    run(2500);
+    CHECK_EQ(h_begin, 1);
+    CHECK_EQ(spk_n, 60 - 33 + 18);
+    CHECK(is_frame(0, 15));
+    CHECK(is_frame(spk_n - 1, 59));
+    /* no frame leaves after it is known to be encrypted, wherever it was */
+    for (start = 18; start < 40; start++) {
+        int at, n;
+
+        zero();
+        p25_said(0, start, 4242, 10200, 0, 0x80, 0);
+        CHECK_EQ(h_begin, 1);
+        for (at = start; at < start + 40 && L->rg.crypt != 1; at++)
+            p25_said(at, at + 1, 4242, 10200, 1, 0xAA, 0);
+        CHECK(at <= start + 16);
+        n = spk_n;
+        CHECK_EQ(h_frames, n);
+        CHECK_EQ(h_cut, 1);
+        CHECK_EQ(h_end, 1);
+        p25_said(at, at + 40, 4242, 10200, 1, 0xAA, 0);
+        p25_edge(18);
+        run(2500);
+        CHECK_EQ(spk_n, n);
+        CHECK_EQ(h_frames, n);
+    }
+    /* a clear talker's end lost, an encrypted one after a pause: what the
+       first one said does not count for the second */
+    for (int pause = 200; pause <= 900; pause += 100) {
+        zero();
+        p25_said(0, 23, 4242, 10200, 0, 0x80, 0);
+        run(pause);
+        CHECK_EQ(hs_net_active(), 1);
+        CHECK(spk_n == 23 || pause < 400);      /* (the last of them wait in the jitter buffer) */
+        p25_said(0, 14, 4343, 10200, 0, 0xAA, 0);
+        CHECK_EQ(spk_n, 23);
+        p25_said(14, 40, 4343, 10200, 1, 0xAA, 0);
+        p25_edge(18);
+        run(2500);
+        CHECK_EQ(spk_n, 23);
+        CHECK_EQ(h_frames, 23);
+    }
+    /* the same one after a hole: goes on once it has said so again */
+    zero();
+    p25_said(0, 23, 4242, 10200, 0, 0x80, 0);
+    run(300);
+    p25_said(38, 60, 4242, 10200, 0, 0x80, 0);
+    p25_edge(18);
+    run(2500);
+    CHECK_EQ(spk_n, 23 + 22);
+    CHECK_EQ(h_begin, 1);
 }
 
 static void t_p25(void)
@@ -186,6 +295,7 @@ static void t_p25(void)
     p25_edge(18);
     run(1500);
     CHECK_EQ(h_frames, 20);
+    CHECK_EQ(h_at_end, 20);
     CHECK_EQ(spk_n, 0);
     h_take = 0;
 
@@ -212,13 +322,14 @@ static void t_p25(void)
     CHECK_EQ(h_src, 99);
     /* another talker with no end before him */
     zero();
-    p25_part(0, 10, 4242, 10200, 0);
-    p25_part(0, 10, 4343, 10200, 0);
+    p25_part(0, 18, 4242, 10200, 0);
+    p25_part(0, 18, 4343, 10200, 0);
     p25_edge(18);
     run(1500);
     CHECK_EQ(h_begin, 2);
     CHECK_EQ(h_end, 2);
     CHECK_EQ(h_src, 4343);
+    t_unsaid();
 
     /* encrypted: shown as that, never played, never to the RF side */
     zero();
@@ -249,16 +360,28 @@ static void t_p25(void)
     run(2500);
     CHECK_EQ(spk_n, 40);
     CHECK_EQ(h_begin, 1);
-    /* found out only later (it said clear, or the frames that say were lost): it stops */
+    /* only its service options said clear: nothing yet, then encrypted: never */
     zero();
     p25_part(0, 14, 4242, 10200, 0);
-    CHECK(h_begin == 1);
+    CHECK_EQ(h_begin, 0);
+    CHECK_EQ(spk_n, 0);
     p25_part(14, 36, 4242, 10200, 1);
+    p25_edge(18);
+    run(2500);
+    CHECK_EQ(h_begin, 0);
+    CHECK_EQ(spk_n, 0);
+    CHECK_EQ(ids[1], CALL_GROUP | CALL_CRYPT);
+    /* found out only later (it said clear before): it stops */
+    zero();
+    p25_part(0, 20, 4242, 10200, 0);
+    CHECK(h_begin == 1);
+    p25_part(20, 36, 4242, 10200, 1);
     {
         int n = spk_n;
 
-        CHECK(n <= 14);
+        CHECK(n > 0 && n <= 20);
         CHECK_EQ(h_end, 1);
+        CHECK_EQ(h_cut, 1);
         p25_part(36, 54, 4242, 10200, 1);
         CHECK_EQ(spk_n, n);
     }

@@ -189,6 +189,7 @@ void hs_heard_label(const struct hs_heard *h, char *out, int size);
  * @essid 1..99 the usual nine-digit form ID x 100 + essid (several
  * hotspots of one operator); 0 if @dmr_id is not a valid ID. */
 uint32_t hs_dmr_hotspot_id(uint32_t dmr_id, int essid);
+#define HS_DMR_PORT 62031               /* a DMR master's own port ([H]) */
 /* a valid DMR subscriber ID (1 .. 16776415) */
 int hs_dmr_id_ok(uint32_t id);
 

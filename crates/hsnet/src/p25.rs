@@ -108,7 +108,9 @@ pub struct Record {
     pub voice: Voice,
     /// The talk group (record `0x65`).
     pub talkgroup: Option<u16>,
-    /// Encrypted or not (records `0x64` and `0x70`).
+    /// Encrypted or not. Clear only when record `0x70` says the algorithm is
+    /// "none" (`0x80`); the service options of record `0x64` can say
+    /// encrypted, never clear.
     pub encrypted: Option<bool>,
 }
 
@@ -133,9 +135,9 @@ pub fn record(p: &[u8]) -> Option<Record> {
         .copy_from_slice(p.get(at..at + VOICE_BYTES)?);
     match (ty, p.get(1..4)?) {
         // Group voice only (format 0): another format's bytes mean other things.
-        (0x64, &[0, _, svc]) => r.encrypted = Some(svc & SVC_ENCRYPTED != 0),
+        (0x64, &[0, _, svc]) => r.encrypted = (svc & SVC_ENCRYPTED != 0).then_some(true),
         (0x65, &[_, hi, lo]) => r.talkgroup = Some(u16::from_be_bytes([hi, lo])),
-        (0x70, &[alg, _, _]) => r.encrypted = Some(alg != ALGID_CLEAR && alg != 0),
+        (0x70, &[alg, _, _]) => r.encrypted = Some(alg != ALGID_CLEAR),
         _ => {}
     }
     Some(r)
@@ -524,9 +526,10 @@ mod tests {
             assert_eq!((r.voice.n, r.voice.bits), (1, 88));
             assert_eq!(r.voice.frame[0].to_vec(), hex(voice));
         }
-        // Service options 04: not encrypted.
+        // Service options 04: the encrypted bit is off, which alone does not
+        // say the voice is clear.
         let r = record(&hex(PATENT[2].0)).unwrap();
-        assert_eq!(r.encrypted, Some(false));
+        assert_eq!(r.encrypted, None);
     }
 
     #[test]
@@ -569,7 +572,7 @@ mod tests {
             let r = record(&out[..n]).unwrap();
             assert_eq!((r.slot, r.voice.frame[0]), (slot, v));
             assert_eq!(r.talkgroup, (slot == 3).then_some(0xABCD));
-            assert_eq!(r.encrypted, (slot == 2 || slot == 14).then_some(false));
+            assert_eq!(r.encrypted, (slot == 14).then_some(false));
             let src = (slot == 4).then_some(0x12_3456);
             assert_eq!(
                 parse(&out[..n], &me),
@@ -597,8 +600,12 @@ mod tests {
         assert_eq!(record(&p).unwrap().encrypted, None);
         let mut es = [0u8; RECORD_MAX];
         let n = build(14, &[0; 11], 1, 1, &mut es);
-        es[1] = 0xAA;
-        assert_eq!(record(&es[..n]).unwrap().encrypted, Some(true));
+        assert_eq!(record(&es[..n]).unwrap().encrypted, Some(false));
+        // Every algorithm but 0x80 is an encryption, 0x00 too.
+        for alg in 0..=255u8 {
+            es[1] = alg;
+            assert_eq!(record(&es[..n]).unwrap().encrypted, Some(alg != 0x80));
+        }
     }
 
     #[test]

@@ -115,7 +115,7 @@ static ambe_decoder spk_ad;
 static imbe_decoder spk_id;
 static c2dec_t spk_cd;
 /* the sound itself, to hold against the direct decode of the frames played */
-#define PCM_FRAMES 64
+#define PCM_FRAMES 96
 static int16_t spk_pcm[PCM_FRAMES][160], direct_pcm[PCM_FRAMES][160];
 static double spk_sq;
 static int spk_frames;
@@ -145,7 +145,7 @@ int call_rx_post(int type, const uint8_t *p, int n) { (void)type; (void)p; (void
 int call_rx_active(void) { return 0; }
 
 /* ------------------------------------------------------ a far-end call (nt_tx) */
-#define CAP_MAX 64
+#define CAP_MAX 96
 static uint8_t cap_buf[CAP_MAX][160];
 static int cap_len[CAP_MAX], cap_count;
 static void cap_reset(void) { cap_count = 0; }
@@ -745,7 +745,7 @@ static void t_impair(int net)
     int before = spk_frames;
 
     if (net == HSN_P25)
-        build_p25_voice(5, 40);
+        build_p25_voice(5, 90);         /* (it is heard once it has said it is clear: five times in this) */
     else
         build_voice_call(net);
     CHECK(lab_play(k));
