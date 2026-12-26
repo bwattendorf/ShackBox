@@ -771,8 +771,32 @@ export TEST_SRC_log_search := -Iapps/log \
     $(if $(LOG_HOST_LIB),apps/log/log_search.c $(LOG_HOST_LIB) -lpthread -ldl,-DLOG_SEARCH_NO_LIB)
 # test_log_find: LOG.BIN's card driver (apps/log/log_card.c) with its search
 TESTS += log_find
-export TEST_SRC_log_find := -Iapps/log -Iapps/kit \
-    $(if $(LOG_HOST_LIB),apps/log/log_search.c apps/log/log_browse.c app/qso_resolve.c $(LOG_HOST_LIB) -lpthread -ldl,-DLOG_SEARCH_NO_LIB)
+export TEST_SRC_log_find := -Iapps/log -Iapps/kit -Iui \
+    $(if $(LOG_HOST_LIB),apps/log/log_search.c apps/log/log_browse.c apps/log/log_edit.c apps/log/log_import.c apps/log/log_tidy.c app/qso_resolve.c $(LOG_HOST_LIB) -lpthread -ldl,-DLOG_SEARCH_NO_LIB)
+# test_log_edit: LOG.BIN's edit core (apps/log/log_edit.c): a correction is the
+# whole record again at rev+1, a deletion is an APP_SHACKBOX_DEL record
+TESTS += log_edit
+export TEST_SRC_log_edit := -Iapps/log -Iui \
+    $(if $(LOG_HOST_LIB),apps/log/log_edit.c $(LOG_HOST_LIB) -lpthread -ldl,-DLOG_EDIT_NO_LIB)
+# test_log_export: the LOG app's export (sbx_logj_export_* over crates/logbook):
+# write each format (ADIF/POTA/WWFF/SOTA/TQSL) with a date range and read it back
+TESTS += log_export
+export TEST_SRC_log_export := \
+    $(if $(LOG_HOST_LIB),$(LOG_HOST_LIB) -lpthread -ldl,-DLOG_EXPORT_NO_LIB)
+# test_log_import: the LOG app's import dedup (apps/log/log_import.c) keyed by
+# sbx_logj_import_key: same file twice adds nothing, 30-minute match, no-time kept
+TESTS += log_import
+export TEST_SRC_log_import := -Iapps/log \
+    $(if $(LOG_HOST_LIB),apps/log/log_import.c $(LOG_HOST_LIB) -lpthread -ldl,-DLOG_IMPORT_NO_LIB)
+# test_log_tidy: the pure crash-recovery decision (apps/log/log_tidy.c): for
+# every set of the three files present, what leaves LOG.ADI whole, no lib
+TESTS += log_tidy
+export TEST_SRC_log_tidy := -Iapps/log apps/log/log_tidy.c
+# test_log_cut: backup, tidy and recovery (apps/log/log_card.c + log_tidy.c) on
+# a real FAT card: a power cut at any tidy step loses no contact (needs the lib)
+TESTS += log_cut
+export TEST_SRC_log_cut := -Iapps/log -Iapps/kit -Iui \
+    $(if $(LOG_HOST_LIB),apps/log/log_search.c apps/log/log_browse.c apps/log/log_edit.c apps/log/log_import.c apps/log/log_tidy.c app/qso_resolve.c $(LOG_HOST_LIB) -lpthread -ldl,-DLOG_CUT_NO_LIB)
 export TEST_SRC_nfm_voice := dsp/tonesq.c
 # test_dig_half under UBSan: a negative sample shifted left is undefined in C
 # (found by the simulator's SAN=1 build, dig_half.c's middle tap)

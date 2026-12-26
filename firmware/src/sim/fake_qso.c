@@ -143,3 +143,73 @@ int sbx_logj_read(const uint8_t *data, uint32_t len, uint8_t *line, uint32_t lin
         *skipped = 0;
     return 0;                           /* nothing parsed: the sim feeds all records */
 }
+
+/* The LOG app's correct/delete serialise a record with sbx_logj_write before
+ * appending it. The simulator keeps no real logbook, so this only needs to
+ * link and return a short, valid-looking record; the real serialiser (CRC and
+ * all) is exercised by tests/test_log_edit.c against the library. */
+int sbx_logj_write(const struct sbx_logj_entry *e, uint8_t *out, uint32_t cap)
+{
+    static const char rec[] = "<APP_SHACKBOX_ID:0>0<APP_SHACKBOX_REV:1>1<EOR>\r\n";
+    uint32_t n = 0;
+
+    (void)e;
+    if (!out)
+        return -1;
+    while (rec[n] && n + 1 < cap) {
+        out[n] = (uint8_t)rec[n];
+        n++;
+    }
+    out[n] = 0;
+    return (int)n;
+}
+
+/* The LOG app's export (sbx_logj_export_*). The simulator keeps no real
+ * logbook, so the header is a short placeholder and no record is written; the
+ * real export is tested by tests/test_log_export.c against the library. */
+int sbx_logj_export_header(int format, uint8_t *out, uint32_t cap)
+{
+    static const char hdr[] = "ShackBox export\n<EOH>\n";
+    uint32_t n = 0;
+
+    (void)format;
+    if (!out)
+        return -1;
+    while (hdr[n] && n + 1 < cap) {
+        out[n] = (uint8_t)hdr[n];
+        n++;
+    }
+    out[n] = 0;
+    return (int)n;
+}
+
+int sbx_logj_export_record(const uint8_t *rec, uint32_t n, int format,
+                           const char *my_call, uint32_t from, uint32_t to,
+                           uint8_t *line, uint32_t line_cap, uint8_t *out, uint32_t cap)
+{
+    (void)rec;
+    (void)n;
+    (void)format;
+    (void)my_call;
+    (void)from;
+    (void)to;
+    (void)line;
+    (void)line_cap;
+    (void)out;
+    (void)cap;
+    return 0;                           /* nothing to export in the simulator */
+}
+
+int sbx_logj_import_key(const uint8_t *rec, uint32_t n, uint8_t *line, uint32_t line_cap,
+                        uint32_t *call_hash, int *band, int *cls, int64_t *stamp)
+{
+    (void)rec;
+    (void)n;
+    (void)line;
+    (void)line_cap;
+    (void)call_hash;
+    (void)band;
+    (void)cls;
+    (void)stamp;
+    return 0;                           /* no records to import in the simulator */
+}

@@ -10,6 +10,7 @@
 
 use core::ffi::{c_char, c_int, c_void, CStr};
 
+use logbook::export::{self, Format, Written};
 use logbook::index;
 use logbook::journal::{self, JournalReader};
 use logbook::merge;
@@ -399,6 +400,154 @@ pub unsafe extern "C" fn sbx_logj_read(
         *sk = reader.skipped();
     }
     count
+}
+
+/// Parse one record `rec[0..n]` and fill its import-dedup key: `*call_hash`
+/// (the call), `*band` (the ADIF band id, 255 unknown), `*cls` (0 CW, 1
+/// PHONE, 2 IMAGE, 3 DATA) and `*stamp` (a linear seconds count, see
+/// `logbook::record::import_stamp`). Two records are the same contact (as
+/// `Record::same_import`) when call/band/cls match and the stamps differ by
+/// 1800 or less. Returns 2 (a contact with a real date/time, so dedup can
+/// use the stamp), 1 (a contact but no usable time: keep it, never dedup),
+/// or 0 (no call: skip and report). `line` is a 512+ byte parse scratch.
+///
+/// # Safety
+/// `rec`/`line` and the out pointers are the stated readable/writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_logj_import_key(
+    rec: *const u8,
+    n: u32,
+    line: *mut u8,
+    line_cap: u32,
+    call_hash: *mut u32,
+    band: *mut c_int,
+    cls: *mut c_int,
+    stamp: *mut i64,
+) -> c_int {
+    let (Some(bytes), Some(scratch)) = (unsafe { in_bytes(rec, n) }, unsafe {
+        out_bytes(line, line_cap)
+    }) else {
+        return 0;
+    };
+    let mut result: c_int = 0;
+    let mut reader = JournalReader::lenient(scratch);
+    reader.feed(bytes, |r| {
+        if r.call.is_empty() {
+            result = 0;
+            return;
+        }
+        let h = index::call_hash32(r.call.as_bytes());
+        let b = logbook::band::id(r.band.as_bytes()) as c_int;
+        let c = match r.class() {
+            ModeClass::Cw => 0,
+            ModeClass::Phone => 1,
+            ModeClass::Image => 2,
+            ModeClass::Data => 3,
+        };
+        if let Some(ch) = unsafe { call_hash.as_mut() } {
+            *ch = h;
+        }
+        if let Some(bb) = unsafe { band.as_mut() } {
+            *bb = b;
+        }
+        if let Some(cc) = unsafe { cls.as_mut() } {
+            *cc = c;
+        }
+        match logbook::record::import_stamp(r.date, r.time) {
+            Some(s) => {
+                if let Some(st) = unsafe { stamp.as_mut() } {
+                    *st = s;
+                }
+                result = 2;
+            }
+            None => {
+                if let Some(st) = unsafe { stamp.as_mut() } {
+                    *st = 0;
+                }
+                result = 1;
+            }
+        }
+    });
+    reader.finish();
+    result
+}
+
+/// The upload format for an export code: 0 Full ADIF, 1 POTA, 2 WWFF,
+/// 3 SOTA, 4 TQSL (what the ARRL's TQSL signs). None for an unknown code.
+fn export_format(code: c_int) -> Option<Format> {
+    match code {
+        0 => Some(Format::Full),
+        1 => Some(Format::Pota),
+        2 => Some(Format::Wwff),
+        3 => Some(Format::Sota),
+        4 => Some(Format::Tqsl),
+        _ => None,
+    }
+}
+
+/// Write a format's ADIF header into `out`. Returns the length, or -1 (an
+/// unknown format, or the buffer is too small). The LOG app writes this once
+/// at the top of an export file (crates/logbook `export`).
+///
+/// # Safety
+/// `out` is `cap` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_logj_export_header(format: c_int, out: *mut u8, cap: u32) -> c_int {
+    let (Some(fmt), Some(buf)) = (export_format(format), unsafe { out_bytes(out, cap) }) else {
+        return -1;
+    };
+    match export::write_header(fmt, buf) {
+        Some(n) => n as c_int,
+        None => -1,
+    }
+}
+
+/// Write one contact `rec[0..n]` (one ADIF record) for `format` into `out`,
+/// but only if its date is in `[from, to]` (a bound of 0 is open). `my_call`
+/// fills STATION_CALLSIGN/OPERATOR when the record's own is empty. `line` is
+/// a 512+ byte scratch buffer for the parse. Returns the bytes written, 0 if
+/// the record is out of the range or does not belong in this format, or -1
+/// (a bad argument, or the output buffer is too small). The record is parsed
+/// leniently, so both our journal records and an imported one are accepted.
+///
+/// # Safety
+/// `rec`/`line`/`out` point to the stated readable/writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_logj_export_record(
+    rec: *const u8,
+    n: u32,
+    format: c_int,
+    my_call: *const c_char,
+    from: u32,
+    to: u32,
+    line: *mut u8,
+    line_cap: u32,
+    out: *mut u8,
+    cap: u32,
+) -> c_int {
+    let (Some(fmt), Some(bytes), Some(scratch), Some(obuf)) = (
+        export_format(format),
+        unsafe { in_bytes(rec, n) },
+        unsafe { out_bytes(line, line_cap) },
+        unsafe { out_bytes(out, cap) },
+    ) else {
+        return -1;
+    };
+    let mc = unsafe { text(my_call) };
+    let mut result: c_int = 0; // no record parsed, or out of range: skipped
+    let mut reader = JournalReader::lenient(scratch);
+    reader.feed(bytes, |r| {
+        if !export::in_range(r.date, from, to) {
+            return;
+        }
+        result = match export::write_record(r, fmt, mc, obuf) {
+            Written::Bytes(k) => k as c_int,
+            Written::Skipped => 0,
+            Written::TooSmall => -1,
+        };
+    });
+    reader.finish();
+    result
 }
 
 /// Add `call` to a Bloom filter whose bit array is `bits`/`len`.

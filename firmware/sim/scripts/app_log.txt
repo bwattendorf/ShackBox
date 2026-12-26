@@ -1,25 +1,37 @@
-# LOG.BIN (docs/APP_PLATFORM.md): the one whole-radio logbook over the card's
-# BOOK\LOG.ADI, newest first. The simulator's card holds no logbook, so the
-# list is empty; the keys, the two views (list and FIND) and the way back are
-# what this shows.
+# LOG.BIN (docs/MANUAL.md): the one whole-radio logbook, newest first. The
+# simulator links no Rust library, so the on-card logbook reads empty here
+# (the list shows "no log"); the search, tools, export and import views and
+# their softkeys still lay out. Softkeys sit on the bottom row, y=225.
 #   src/build/sim/LOG-sim -o OUT sim/scripts/app_log.txt
-wait 2500
-ui page
+# LIST keys: OLDER 143, NEWER 217, FIND 291, TOOLS 365, EXIT 439.
+# TOOLS keys: EXPORT 143, IMPORT 217, BACKUP 291, TIDY 365, BACK 439.
+wait 800
 shot log_1_list.png
-# bottom row, left to right: OLDER, NEWER, FIND, EXIT
-# FIND (key 2) opens the search view
-ui touch 365 250
-wait 800
+
+# FIND: the search view (band, mode, confirmation)
+ui touch 291 245
+wait 400
 shot log_2_search.png
-# BAND (key 0) and MODE (key 1) cycle the filters shown in the summary line
-ui touch 217 250
-wait 500
-ui touch 291 250
-wait 500
-shot log_3_search_filter.png
-# APPLY (key 3) goes back to the list
-ui touch 439 250
-wait 800
-shot log_4_list_again.png
 ui key EXIT
-wait 1000
+wait 300
+
+# TOOLS: export, import, backup, tidy (the five-key row)
+ui touch 365 245
+wait 400
+shot log_3_tools.png
+
+# EXPORT: format and the date range
+ui touch 143 245
+wait 400
+shot log_4_export.png
+ui key EXIT
+wait 300
+
+# IMPORT: whole log / awards only
+ui touch 365 245
+wait 300
+ui touch 217 245
+wait 400
+shot log_5_impsel.png
+ui key EXIT
+wait 300

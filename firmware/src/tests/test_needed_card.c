@@ -26,10 +26,13 @@
 #define F_NEEDED 2
 #define F_AWARDS 3
 #define F_STA 4
+#define F_AWDLOG 5
 static uint8_t f_sta[256 * 1024];
 static uint32_t f_sta_len;    /* 0 = no LOG.STA yet */
 static uint8_t f_log[20 * 1024 * 1024];
 static uint32_t f_log_len;
+static uint8_t f_awdlog[256 * 1024];
+static uint32_t f_awdlog_len; /* 0 = no AWDLOG.ADI yet (awards-only imports) */
 static uint8_t f_needed[65536];
 static uint32_t f_needed_len; /* 0 = no NEEDED.BIN yet */
 static uint8_t f_awards[2048];
@@ -83,6 +86,13 @@ int sdp_find(int k, const char *name, uint32_t *dir, uint32_t *cl, uint32_t *siz
         *size = f_awards_len;
         return 0;
     }
+    if (strcmp(name, "AWDLOG.ADI") == 0) {
+        if (!f_awdlog_len)
+            return E_NOFILE;
+        *cl = F_AWDLOG;
+        *size = f_awdlog_len;
+        return 0;
+    }
     return E_NOFILE;
 }
 int sdp_write_dir(int k, uint16_t date, uint16_t time, uint32_t *dir)
@@ -120,13 +130,19 @@ int fat_read_at(struct fat_reader *r, uint32_t offset, uint8_t *dest, uint32_t n
     if ((offset & 511) || offset > r->size || n > r->size - offset)
         return E_TOOBIG;
     CHECK(((uintptr_t)dest & 3) == 0);
-    CHECK(r->first == F_LOG || r->first == F_STA);
+    CHECK(r->first == F_LOG || r->first == F_STA || r->first == F_AWDLOG);
     if (r->first == F_STA) {
         CHECK_EQ(r->size, f_sta_len);
         if (fail_sta && !--fail_sta)
             return -5;
         memset(dest, 0xEE, (n + 511) / 512 * 512);
         memcpy(dest, f_sta + offset, n);
+        return 0;
+    }
+    if (r->first == F_AWDLOG) {
+        CHECK_EQ(r->size, f_awdlog_len);
+        memset(dest, 0xEE, (n + 511) / 512 * 512);
+        memcpy(dest, f_awdlog + offset, n);
         return 0;
     }
     if (fail_at && !--fail_at)
@@ -232,6 +248,25 @@ static void add(const char *call, int dxcc, const char *state, const char *conf,
     p += sprintf(p, "<EOR>\r\n");
     f_log_len = (uint32_t)((uint8_t *)p - f_log);
 }
+/* add a record to the fake AWDLOG.ADI (an "awards only" import's file) */
+static void add_awd(const char *call, int dxcc, const char *conf, uint32_t id)
+{
+    char *p = (char *)f_awdlog + f_awdlog_len;
+    char n[12];
+
+    p = fld(p, "CALL", call);
+    p = fld(p, "QSO_DATE", "20250601");
+    p = fld(p, "TIME_ON", "120000");
+    p = fld(p, "BAND", "20M");
+    p = fld(p, "MODE", "FT8");
+    if (dxcc) { sprintf(n, "%d", dxcc); p = fld(p, "DXCC", n); }
+    if (conf) p = fld(p, "LOTW_QSL_RCVD", conf);
+    sprintf(n, "%lu", (unsigned long)id); p = fld(p, "APP_SHACKBOX_ID", n);
+    p = fld(p, "APP_SHACKBOX_REV", "0");
+    p += sprintf(p, "<EOR>\r\n");
+    f_awdlog_len = (uint32_t)((uint8_t *)p - f_awdlog);
+}
+
 /* the log's writer has appended it, as qso_log.c does, and says so */
 static void logged(const char *call, int dxcc, uint32_t id, uint32_t rev, int del)
 {
@@ -790,6 +825,52 @@ static void test_confirmed(void)
     CHECK_EQ(host_heap_full, 0);
 }
 
+/* "awards only" import: AWDLOG.ADI is folded into the marks without its
+ * contacts being in the browsable log; a confirmation in an AWDLOG record
+ * counts; a change to AWDLOG.ADI makes the store rebuild, not just load */
+static void test_awards_only(void)
+{
+    marks(0);
+    f_log_len = f_needed_len = f_awdlog_len = 0;
+    g_next_id = 1;
+
+    add("K1ABC", USA, "MA", NULL, 1, 0, 0);     /* only USA is in the log */
+    g_next_id = 2;
+    marks(1);
+    CHECK(needed_is_indexed());
+    CHECK_EQ(is_new(USA), 0);                   /* USA worked (logged) */
+    CHECK_EQ(is_new(GERMANY), 1);               /* Germany not worked yet */
+    CHECK_EQ(is_new(JAPAN), 1);
+
+    /* an awards-only import brings Germany (confirmed) and Japan; the log is
+     * untouched, so needed re-reads only when AWDLOG.ADI changes the store. A
+     * rebuild re-saves NEEDED.BIN; a pure load does not (needed_writes). */
+    add_awd("DL1ABC", GERMANY, "Y", 1);
+    add_awd("JA1ABC", JAPAN, NULL, 2);
+    marks(0);
+    {
+        int w0 = needed_writes;
+        marks(1);                               /* load_store sees AWDLOG grew -> rebuild */
+        CHECK(needed_is_indexed());
+        CHECK(needed_writes > w0);              /* it rebuilt (folded AWDLOG) and re-saved */
+    }
+    CHECK_EQ(is_new(GERMANY), 0);               /* now worked via the awards-only log */
+    CHECK_EQ(is_new(JAPAN), 0);
+    CHECK_EQ(is_new(FRANCE), 1);                 /* still not worked */
+
+    /* unchanged AWDLOG.ADI: the store LOADS, no rebuild, no re-save */
+    marks(0);
+    {
+        int w0 = needed_writes;
+        marks(1);
+        CHECK(needed_is_indexed());
+        CHECK_EQ(needed_writes, w0);            /* loaded from NEEDED.BIN, nothing re-saved */
+    }
+    CHECK_EQ(is_new(GERMANY), 0);               /* still worked after a plain load */
+
+    f_awdlog_len = 0;                            /* leave the card clean for later tests */
+}
+
 int main(void)
 {
     test_first();
@@ -800,6 +881,7 @@ int main(void)
     test_many_edits();
     test_big();
     test_awards();
+    test_awards_only();
     test_confirmed();
     CHECK(!needed_is_on());
     return check_done("test_needed_card");

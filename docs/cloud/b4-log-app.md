@@ -151,85 +151,314 @@ Verified: `test_log_search` 16/0, `test_log_browse` 13/0, `test_menu_tiles`
 `test_tx_paths` 0, both sims link. ARM build + `test_stack_depth` are the
 laptop's.
 
-## Not done — the LOG card app (parts 3–6, 7, 8)
+### LOG card app — step 3: look at a contact (DONE, pushed); correct/delete blocked on a kit write call
 
-Remaining steps. Everything needed to build them efficiently is below.
+Tapping a contact row opens a read-only **detail** view: call, date/time
+(UTC), frequency and mode, confirmations (card / LoTW / eQSL), and the
+contact number and revision. BACK returns to the list; the physical BACK
+leaves any sub-view, not the app.
 
-### Kit card-app shape (copy AWARDS)
+- `apps/log/log_browse.c`/`.h`: `log_row` now carries `rev` (the winning
+  record's `APP_SHACKBOX_REV`), set in `log_row_from_entry`, so a future
+  delete targets the right revision. `test_log_browse` (now 15 checks)
+  asserts the edited contact's winning id/rev.
+- `apps/log/log_ui.c`: a third view (`VIEW_DETAIL`); rows are clickable and
+  copy the tapped row into the view (immune to a later re-read). Verified in
+  the sim that the list, search and detail frames switch correctly (a
+  populated detail needs a card, so its screenshot is step 8 / the laptop —
+  the cloud sim cannot build a FAT card).
+- `ui/lang/*`: `LOGBK_BACK`, `LOGBK_LOOK` (EN+JA, regenerated).
 
-`app_def` with `.shell = &kit_page_shell`, `.page = &page` (a `struct
-kit_page` with `build`/`update`/`closed`/`main_dial`/`multi`/`push`/`back`),
-and the card driver hooks `.card_ready` / `.card_poll` / `.card_busy` /
-`.leaving`. Mirror `apps/awards/awards_app.c` + `awards_card.c` +
-`awards_ui.c` (a card driver phase machine polled from `card_poll`, a snapshot
-the UI reads). Card access is `sdp_find`/`fat_reader`/`fat_read_at` as in
-`awards_card.c`. Lent RAM via `app_kit_spans` (see `start_mem` there). The
-streaming resolver (`qso_rslv_*_stream`, `qso_rec_end`, `qso_rec_id`) is ready
-for the browse/tidy/rebuild passes.
+**Correct and delete are NOT built, and cannot be from this branch yet.** A
+card app reaches the radio **only through the app kit** (the portability
+rule in CLAUDE.md); the kit exposes no log-write call, and `qso_del` /
+`qso_save` live in `app/qso_log.c` in the base radio (APP.BIN), not in the
+kit. Linking `app/qso_log.c` into `LOG.BIN` would break the kit-only rule
+and clash in the simulator (which replaces it with `sim/fake_qso.c`). So:
 
-### Registration checklist (one "Register LOG" commit — added lines only)
+- **Delete** needs a kit call that appends a `qso_del(id, rev)` deletion
+  record (never an in-place rewrite — `qso_del` already appends `REV+1`) and
+  reports when it has landed, so the view can re-read. That kit write
+  interface is shared base/kit work the writing branches own
+  (`cloud/b4-log-entry`, `cloud/b4-log-cert`). Once it exists, the detail
+  view gets a DELETE key (two-tap confirm) that calls it, then `log_rescan`.
+- **Correct** needs the entry card's on-screen keyboard
+  (`cloud/b4-log-entry` owns the entry card and the LOG keys): CORRECT opens
+  the entry card pre-filled with the contact, and saving appends `REV+1`
+  through the same kit write call.
 
-- `firmware/build.py` APPS tuple: `("LOG.BIN", None, "the LOG app")` — `None`
-  for the library symbol, like `PSK.BIN` (browse uses no shackbox-modes call).
-- `fs/sd_paths.h`: `#define SDP_APP_LOG "LOG.BIN"`.
-- `app/menu_nav.h`: add `P_LOG` to the page-id enum (near `P_BEACONS`).
-- `app/app_tiles.c`: `{ P_LOG, SDP_APP_LOG, STR_NAV_DIGI_LOG },`.
-- `app/menu_nav.c`: the what-text row `{ STR_NAV_DIGI_LOG,
-  STR_NAV_DIGI_LOG_WHAT, P_LOG }`, the name `[P_LOG] = "LOG"`, and put `P_LOG`
-  in the right MENU-2 section row (with `P_AWARDS` — logging tools).
-- `apps/pages.mk`: add `LOG` to `PAGE_APPS`, a `LOG_PAGE :=` list
-  (`apps/log/log_app.c apps/log/log_card.c apps/log/log_ui.c app/qso_resolve.c`),
-  a `LOG_STACK` line if the card driver gets its own task, and `-Iapps/log`.
-  (`qso_resolve.c` is already a standalone file; list it, never `#include` it.)
-- `ui/lang/en.txt` and `ui/lang/ja.txt`: `NAV_DIGI_LOG`, `NAV_DIGI_LOG_WHAT`,
-  and every `LOG_*` screen string (English and Japanese), then run
-  `python3 firmware/tools/lang.py gen` to regenerate `ui/str_en.c` /
-  `ui/str_id.h` (do NOT hand-edit those — they are generated).
-- The per-app **icon** (order, 2026-12-25: a distinct icon, its own section,
-  a test fails for no/shared icon). Find the icon registry the icon/section
-  test checks (search the tools for that test) and add LOG's own glyph; group
-  LOG under the logging/tools section.
-- Add the AWARDS `log_truncated` bilingual note string here too (replacing the
-  `"+"` placeholder in `awards_ui.c`).
+Everything delete/correct need is already in place on the read side (the
+winning id+rev per contact, the detail view, the re-read path). This is the
+next step, blocked on the kit write call. Verified for step 3:
+`test_log_browse` 15/0, `test_log_search` 16/0, `test_menu_tiles` 0,
+`test_sd_paths` 0, `test_lang`/`test_lang_font` 0, `test_gui_task` 0,
+`test_tx_paths` 0, both sims link. ARM build + `test_stack_depth` are the
+laptop's.
 
-### The screens (parts 1–6)
+### Correct and delete a contact (order steps 1–2) — DONE, pushed
 
-1. **Browse** (part 2): newest-first, a screen at a time, 50,000 contacts,
-   never the whole log in RAM. `LOG.IDX` (`BOOK_IDX_FILE`, 16-byte entries,
-   `logbook::index` format) is the LOG app's own cache to **write** (qso_log
-   reads it). Gotcha: an `IndexEntry` stores offset/call_hash/date/minute/band/
-   class/flags but **NOT id or rev**, so it cannot resolve edits by itself —
-   to show only winning revisions, read each candidate record (by its offset)
-   for its id/rev (`qso_rec_id`) and skip ids already shown while walking
-   newest→oldest, with a bounded "seen ids" set (`qso_seen`). Columns: date,
-   time, call, band, mode, path mark, upload/confirmation letters (the entry
-   flags give conf; upload state is from `LOG.STA`). If `LOG.IDX` is
-   missing/stale (`sbx_logj_index_check`), rebuild it (part 6) first.
-2. **Search** (part 3 of the order's list): by call, date range, band, mode,
-   not-confirmed, not-sent, park, summit — over the index plus `LOG.STA`.
-3. **Edit / delete**: through the main program's writer — `qso_save`
-   (a new revision) and `qso_del` (a deletion record) in `app/qso_log.c`; never
-   rewrite the file in place. The smallest kit/app call for it, with a test.
-4. **Export screens**: on top of `crates/logbook::export`. This needs that
-   module reachable from C — add FFI (`sbx_logj_export_*` in
-   `crates/shackbox-ffi`, a Register-commit shared list) wrapping
-   `export::write_record`/`write_header`/`pota_required`/`wwff_filename`, or
-   re-drive it. Formats and rules already done in the crate. (AWARDS already
-   writes its own EXPORT.ADI of the one logbook in C via the resolver; the LOG
-   app's export screens add the POTA/WWFF/SOTA/TQSL formats and a date range.)
-5. **Import** from `\SHACKBOX\LOGS\IMPORT` (4 kB at a time): "whole log" and
-   "awards only"; skip+report a bad record by line; the same file twice adds
-   nothing (match rule = `cloud/b4-log-core`'s). Offer old `APPLOG.ADI`, POTA
-   day files, CONTEST exports once.
-6. **Backup / tidy / rebuild**: dated copy; tidy via `LOG.NEW`→check→rename
-   (`qso_rslv_*`, same winning/non-deleted rule as the export); rebuild
-   `LOG.IDX`, `CALLS.IDX`, and the "needed" store.
+Both APPEND one record to `BOOK\LOG.ADI`; the file is never rewritten in
+place (docs/LOGGING_DESIGN.md C1.1). A correction is the whole record again
+at the next revision; a deletion is a record with `APP_SHACKBOX_DEL`. The
+highest revision wins, a winning deletion drops the contact. A card app
+reaches the card the way browse already does (`sdp_find` + `fat_append`,
+as `contest_card.c`), and serialises with `sbx_logj_write`; it does not use
+`qso_del`/`qso_save` (those are the base radio's, not on the kit).
 
-### Radio test steps (when the app exists)
+- `apps/log/log_edit.c`/`.h` — the pure edit core: load the winning record
+  into an editable `struct log_edit` (every field kept), `log_edit_get`/`set`
+  per field, `log_edit_record` (serialise at `rev+1`), `log_edit_delete_record`
+  (a deletion at `rev+1`), and `log_edit_fdesc` (the 15 editable fields:
+  call, date, time, freq, mode, submode, RST s/r, grid, name, state, park,
+  summit, WWFF, comment). The other fields ride along unchanged. Host-tested
+  (`tests/test_log_edit.c`, 38 checks, against the real `sbx_logj_*`): load →
+  correct call/grid/date → read back `rev+1`, changes applied, untouched and
+  "my" fields preserved, a valid CK; a deletion is `rev+1` with the DEL flag.
+- `apps/log/log_card.c` — two new phases: `PH_FIND` re-reads the winning
+  record for an id into the draft (the detail row has only a few fields);
+  `PH_WRITE` `fat_append`s the serialised record and re-reads the log. API:
+  `log_correct_begin`/`log_edit_draft`/`log_edit_status`/`log_correct_commit`,
+  `log_delete`, `log_edit_clear`. `log_busy` is true while a find or write is
+  in flight.
+- `apps/log/log_ui.c` — the detail view gains CORRECT and DELETE. CORRECT
+  opens an edit view: a field list (two pages via MORE), tap a field to type
+  it with `ui_entry_open` (the same on-screen keyboard the entry card uses),
+  SAVE writes the new revision. DELETE asks "Delete this contact?" with
+  YES/NO, then appends the deletion. Both return to the list, which re-reads.
+- `sim/fake_qso.c` — a minimal `sbx_logj_write` stub so `LOG-sim` links (the
+  simulator keeps no real logbook; the real serialiser is tested by the host
+  test). `apps/pages.mk`, `Makefile`, `ui/lang/*` — `log_edit.c`,
+  `test_log_edit`, and the `LOGBK_` field/screen strings (EN+JA).
 
-Log made-up contacts (K1ABC …) across POTA/SOTA/WWFF/plain incl. an edit and a
-delete; browse newest-first on a 50k-record card (memory stays bounded); search
-each field; edit and delete survive a restart; import twice (no dupes); export
-each format and read it back; tidy with a simulated cut at each step; damaged
-files give a plain message; AWARDS and the station page show the BOOK contacts
-and the "too big" note.
+**TX_PWR is not carried on a correction**: a receive-only card app may not
+name a `tx` field (`tools/test_tx_paths.py`), so the LOG app cannot touch
+the ADIF `TX_PWR` member. Every other field is preserved; the earlier
+revision still holds `TX_PWR`. (A library-side edit FFI could carry it, if
+ever wanted.)
+
+Tested: `test_log_edit` 38/0, `test_log_browse` 15/0, `test_log_search`
+16/0, `test_menu_tiles` 629/0, `test_sd_paths` 242/0, `test_lang` 3525/0,
+`test_lang_font` 280/0, `test_gui_task` 18/0, `test_tx_paths` 70444/0;
+`LOG-sim` builds and opens, layout `fit` 0 faults. Not run in the cloud: the
+ARM build and `test_stack_depth` (no `arm-none-eabi-gcc`); a populated
+detail/edit/delete screenshot (the cloud sim cannot build a FAT card, so the
+list is empty and the row cannot be tapped) — that is the laptop's / step 7.
+
+### Export (order step 3) — DONE, pushed
+
+Five upload files, each the one logbook's winning non-deleted contacts in a
+date range, on `crates/logbook`'s `export` module: full ADIF, POTA, WWFF,
+SOTA, and the ADIF the ARRL's TQSL signs. The log is read (streamed), never
+changed.
+
+- `crates/shackbox-ffi/src/logj_if.rs` — new FFI over `logbook::export`:
+  `sbx_logj_export_header(format)` and `sbx_logj_export_record(rec, n,
+  format, my_call, from, to, …)` (parses one record, applies the date range,
+  writes the format; returns bytes / 0 out-of-range-or-skipped / -1).
+  `include/shackbox_logj.h` declares them and the `SBX_LOGJ_EXPORT_*` codes.
+- `apps/log/log_card.c` — `PH_EXPORT`: open a `fat_stream`, write the header,
+  stream the resolver's winning records through `export_emit` (format each,
+  `fat_stream_add`), then `fat_stream_end` to one file per format in
+  `\SHACKBOX\LOGS` (`LOGFULL/POTA/WWFF/SOTA/TQSL.ADI`, `fs/sd_paths.h`). Same
+  read-while-write pattern AWARDS already uses. `log_export_begin(fmt, from,
+  to)`, `log_export_count()`.
+- `apps/log/log_ui.c` — an EXPORT key on the list opens an export view:
+  FORMAT cycles the five, two tappable rows set From/To dates (`ui_entry`
+  digits, 0 = open), EXPORT writes and the footer shows "Exported N". The key
+  row is now five keys, right-aligned.
+- `tests/test_log_export.c` (31 checks, against the library): every format
+  writes a header and a record and reads the record back; the POTA/WWFF/SOTA
+  files carry their reference; the date range leaves a contact out on both
+  ends; an unknown format is refused. `sim/fake_qso.c` stubs the two export
+  symbols so `LOG-sim` links.
+
+STATION_CALLSIGN for a record with none of its own is filled from the launch
+arg `call` when present, else left to the record (as AWARDS does). Tested:
+`test_log_export` 31/0, `test_log_edit` 38/0, `test_log_browse` 15/0,
+`test_log_search` 16/0, `test_menu_tiles` 629/0, `test_sd_paths` 247/0,
+`test_lang` 3525/0, `test_lang_font` 280/0, `test_gui_task` 18/0,
+`test_tx_paths` 70444/0; `LOG-sim` builds, the list (5 keys) and export view
+render in the sim. Not run in the cloud: the ARM build + `test_stack_depth`;
+an export against a real card (the cloud sim has no FAT card) — the laptop's.
+
+### Import (order step 4) — whole-log DONE, pushed; awards-only folded into step 6
+
+Import every ADIF file in `\SHACKBOX\LOGS\IMPORT` (`SDP_IMPORT`), 4 kB at a
+time through the resolver's streaming (records cross windows safely). A
+contact that matches one already in the log — or a copy earlier in the same
+import — is skipped, so the **same file imported twice adds nothing**; a
+record with no call is skipped and counted; the rest are appended as new
+contacts with the next id. Append-only, so a power cut during import leaves
+whole records only and a re-run dedups what already landed.
+
+- `crates/logbook/src/record.rs` — `pub import_stamp(date, time)` (a linear
+  seconds count, the measure `within_30_min` uses).
+- `crates/shackbox-ffi` — `sbx_logj_import_key(rec, …)` returns a record's
+  dedup key (call hash, band, class, stamp), matching `Record::same_import`
+  (call, band, mode class, within 30 minutes). `include/shackbox_logj.h`
+  declares it.
+- `apps/log/log_import.c`/`.h` — the pure dedup: a bounded open-addressed
+  hash set (`imp_seen` inserts/queries, 30-minute window). Host-tested
+  (`tests/test_log_import.c`, 11 checks against the library): new kept, same
+  record a dup, 29 min a dup, 31 min new, a different call new, no-usable-time
+  always kept, no-call skipped.
+- `apps/log/log_card.c` — `PH_IMPORT`: carve a resolver table + the dedup set
+  from the span, fold the existing winning contacts into the set (and take the
+  highest id), list the IMPORT folder (`sdp_each`), stream each file through
+  `imp_file_emit` (dedup; new → `log_edit_import_record` with the next id →
+  `fat_append`). `log_import_begin`, `log_import_count/skipped/bad`.
+- `apps/log/log_edit.c` — `log_edit_import_record(d, id, …)` serialises an
+  imported contact as a fresh record (new id, revision 0).
+- `apps/log/log_ui.c` — the list's fourth key is now **TOOLS**, opening a
+  tools menu (EXPORT, IMPORT); IMPORT runs the import and the view shows
+  "Added N, skipped M, bad K". `sim/fake_qso.c` stubs `sbx_logj_import_key`.
+
+**Awards-only import** is now built (step 6): the TOOLS > IMPORT key opens a
+WHOLE LOG / AWARDS ONLY choice.
+
+Tested: `test_log_import` 11/0, `test_log_edit` 38/0, `test_log_export`
+31/0, `test_log_browse` 15/0, `test_log_search` 16/0, `test_menu_tiles`
+629/0, `test_sd_paths` 247/0, `test_lang` 3525/0, `test_lang_font` 280/0,
+`test_gui_task` 18/0, `test_tx_paths` 70546/0; `LOG-sim` builds, the TOOLS
+menu renders. Not run in the cloud: the ARM build + `test_stack_depth`; an
+import against a real card with real IMPORT files (the cloud sim has no FAT
+card) — the laptop's / step 7. Memory note: for very large logs the dedup
+set shares the span with the resolver table, so near 50k contacts the set
+can fill and a few duplicates may pass; it degrades gracefully (extra
+contacts kept, never lost) and is exact for typical logs.
+
+### Backup, tidy and crash recovery (order step 5) — DONE, pushed
+
+`BOOK\LOG.ADI` is never rewritten in place (docs/LOGGING_DESIGN.md C1.1).
+
+- `apps/log/log_tidy.c`/`.h` — the pure crash-recovery decision: given which
+  of `LOG.ADI` / `LOG.BAK` / `LOG.NEW` exist at start-up, the renames/deletes
+  that leave `LOG.ADI` whole (no contact lost). Host-tested
+  (`tests/test_log_tidy.c`, 31 checks): every file-present mask.
+- `apps/log/log_card.c` — `PH_TIDY` streams the winning, non-deleted
+  revisions to `LOG.NEW`, checks it reads whole and holds the expected record
+  count, then renames `LOG.ADI → LOG.BAK` and `LOG.NEW → LOG.ADI`.
+  `log_recover()` (run once at start) carries out `log_tidy.c`'s decision.
+  `PH_BACKUP` writes a verbatim dated copy `BOOK\Lyymmdd.ADI`
+  (`sdp_book_backup_name`, dated from the newest contact). After a tidy the
+  search caches `LOG.IDX`/`CALLS.IDX` are **deleted** so they are never stale.
+  `log_backup_begin`, `log_tidy_begin`, `log_tidy_kept`.
+- **fat_stream fix (real bug)**: `fat_stream_add`'s parts must be a whole
+  number of clusters except the last (fat.h), but `PH_EXPORT` (and the new
+  tidy/backup) added record-sized parts. They now batch into a 64 KB buffer
+  (`slab_*`). The export path's `fat_stream` misuse was never exercised on a
+  real card before — caught by the new card-level test.
+- `apps/log/log_import.c` — `imp_seen` now returns `IMP_FULL` when the dedup
+  set is full; the import screen shows how many contacts were kept but not
+  checked ("N not checked (log too large)").
+- `apps/log/log_ui.c` — TOOLS gains BACKUP and TIDY; the result line.
+
+**Index rebuild is invalidation, by design.** The format keeps the header
+(count + CRC) first, and `fat.c` has no write-at-offset, so a bounded in-RAM
+rebuild of `LOG.IDX`/`CALLS.IDX` is not possible at 50k. Tidy therefore
+**deletes** the caches (a missing index means "log not indexed", never a
+wrong answer, C1.1); a fresh index is built by the base-radio indexer.
+
+Tested: `test_log_tidy` 31/0, `test_log_cut` 116/0 (the real driver on a real
+FAT card: a clean tidy, a power cut built at every step, a fault-injected
+tidy, and the awards-only routing — no contact lost), `test_log_import` 16/0,
+`test_log_find` 16/0 (repaired — its deps/stubs for the extended driver),
+`test_fat` 1473/0. Also run, now that a card can be made (see mkfat.py):
+`test_log_card` 167/0, `test_qso_log` 163/0, `test_needed_card` 20200/0,
+`test_stn_card` 1039/0, and more. `tx_paths` 70648/0, `sd_paths` 250/0.
+
+### AWARDS / station / needed reflect edits + awards-only import (order step 6) — DONE, pushed
+
+The needed marks (`NEEDED.BIN`) and the station page both read `BOOK\LOG.ADI`
+through the winning-non-deleted resolver, so a correction, a deletion and an
+imported contact are all reflected once the store rebuilds on the log change.
+`test_needed_card` already covered edits (newest revision wins) and deletions
+(a deletion counts for nothing); an imported contact is a new logged contact.
+
+**Awards-only import**, across the two binaries the LOG card app and
+needed_card are:
+- LOG app: awards-only appends the deduped new contacts to `BOOK\AWDLOG.ADI`
+  (kept out of the browsable log), dedups against both `LOG.ADI` and
+  `AWDLOG.ADI`. `log_import_awards_begin`.
+- needed_card (APP.BIN): folds `AWDLOG.ADI` into the marks after the log (a
+  new `J_AFOLD` pass; the record's own `LOTW_QSL_RCVD` counts, no `LOG.STA`).
+  `NEEDED.BIN`'s header carries the folded `AWDLOG` size (`NB_MAGIC` → NBT2),
+  so a change to `AWDLOG.ADI` rebuilds and an unchanged one loads.
+
+Tested: `test_needed_card` 20200/0 (adds the awards-only fold: an AWDLOG
+contact becomes worked; a change rebuilds, unchanged loads), `test_log_cut`
+116/0 (awards-only routing: AWDLOG.ADI not LOG.ADI; a logged contact is not
+re-added; the same file twice adds nothing).
+
+### English/Japanese and simulator pictures (order step 7) — DONE, pushed
+
+`sim/scripts/app_log.txt` drives `LOG-sim` through the LOG views; the
+`sim/fit` check (off-screen / over-text / too-wide) ran on every shot in
+**both languages** and found four layout faults, all fixed: the SEARCH
+footer ran under the first key (→ "Search"/"検索"); "WHOLE LOG"/"AWARDS ONLY"
+were wider than a 70 px key (→ "WHOLE"/"AWARDS", "全体"/"アワード"); Japanese
+"バックアップ" overran its key (→ "控え"); the empty-log footer ran under the
+five-key list row (→ "No contacts"/"交信なし"). All LOG views lay out with 0
+fit faults in English and Japanese.
+
+- `sim/sim_app.c` — a card app now loads the card's language
+  (`lang_card_load_if`), as the base radio does, so a card-app simulator
+  renders Japanese (it did not before). No effect when no card language is
+  set.
+
+Not rendered in the cloud sim: the contact **detail**, the field-by-field
+**edit**, and the **delete** confirm — they need a populated logbook, and the
+simulator's logbook reader is a stub (it links no Rust library). Their
+layouts (four-key rows, and the edit list reusing the browse rows) are lower
+risk than the five-key tools row, which passed; they need the radio.
+
+### Tooling: `tools/mkfat.py` — DONE, pushed
+
+A small FAT16/FAT32 image maker and basic `fsck`, written from Microsoft's
+public FAT specification (no GPL source read), as a stand-in for
+`mkfs.vfat`/`fsck.fat` where they are missing (the cloud has neither). It
+also builds images with nested folders (`mkdir`/`put`). Validated by
+`test_fat` (1473/0 — FAT16/32 format, write/delete/rename/mkdir, read-back
+through our own `fat.c`). With it on `PATH`, the card-image host tests run
+here (results above). To render the Japanese sim it also stood in for mtools
+(`mmd`/`mcopy`): the sim builds its card from the `-c` folder with those.
+
+## Not done / needs the radio
+
+- The **ARM build** and `test_stack_depth` (no `arm-none-eabi-gcc` here) — the
+  laptop's at merge; nothing here has run on a radio.
+- The three data-dependent LOG screens (detail / edit / delete) could not be
+  screenshotted in the cloud sim (its logbook reader is a stub); check them on
+  the radio.
+- `test_chirp_file` shows 4 pre-existing failures in its import-result
+  assertions (unrelated to the LOG app and to mkfat — large files round-trip
+  through `fat.c` on mkfat images); reported, not fixed here.
+- Awards-only marks refresh when needed_card next reloads (on return to the
+  base radio or a recheck), not instantly within one base-radio session.
+
+New settings bytes used: none (921–923 remain unused).
+
+### Radio test steps
+
+Build one card (from `bench-1223`), then with made-up calls (K1ABC …):
+
+1. **Browse** a 50k-record `BOOK\LOG.ADI`: newest-first, a screen at a time,
+   memory stays bounded; a damaged file gives a plain message, not a crash.
+2. **Correct** a contact (every field) and **delete** one (with the confirm):
+   both survive a power-off; `LOG.ADI` is only ever appended to (check with a
+   card reader that no earlier bytes changed).
+3. **Export** each format (ADIF / POTA / WWFF / SOTA / TQSL) with a date
+   range; read each back into a logger.
+4. **Import** from `\SHACKBOX\LOGS\IMPORT`: whole-log, then the **same file
+   again** (adds nothing); a bad record is skipped and reported; then
+   **awards only** (goes to `AWDLOG.ADI`, not the browse list).
+5. **Backup** (a dated `Lyymmdd.ADI` appears) and **tidy**: pull the power
+   during the tidy (while writing `LOG.NEW`, between the two renames, just
+   after) and confirm at the next start that `LOG.ADI` is whole — no contact
+   lost — and that `LOG.IDX`/`CALLS.IDX` were rebuilt by the base radio.
+6. **AWARDS**, the needed marks and the **station page** show a corrected,
+   deleted and imported contact correctly, and the awards-only import updates
+   the marks without the contacts appearing in the LOG browse.
+7. Walk every LOG screen in **English and Japanese** on the radio and confirm
+   nothing overlaps or is cut off (the detail/edit/delete screens especially,
+   which the cloud sim could not render).

@@ -231,6 +231,14 @@ int sdp_write_dir(int k, uint16_t date, uint16_t time, uint32_t *dir)
     return fat_mkdir(ic705_dir, kinds[k].old, date, time, dir);    /* as before there was \SHACKBOX */
 }
 
+void sdp_book_backup_name(char *out, uint32_t yyyymmdd)
+{
+    if (yyyymmdd)
+        format(out, 13, "L%06u.ADI", (unsigned)(yyyymmdd % 1000000u));
+    else
+        format(out, 13, "LOGBKUP.ADI");
+}
+
 int sdp_find(int k, const char *name, uint32_t *dir, uint32_t *cluster, uint32_t *size)
 {
     uint32_t d;

@@ -3252,6 +3252,49 @@ enum str_id {
     STR_LOGBK_SEARCH,
     STR_LOGBK_UNCONF,
     STR_LOGBK_FILTER,
+    STR_LOGBK_BACK,
+    STR_LOGBK_LOOK,
+    STR_LOGBK_CORRECT,
+    STR_LOGBK_DELETE,
+    STR_LOGBK_SAVE,
+    STR_LOGBK_DEL_ASK,
+    STR_LOGBK_YES,
+    STR_LOGBK_NO,
+    STR_LOGBK_SAVED,
+    STR_LOGBK_DELETED,
+    STR_LOGBK_WRERR,
+    STR_LOGBK_F_DATE,
+    STR_LOGBK_F_TIME,
+    STR_LOGBK_F_FREQ,
+    STR_LOGBK_F_MODE,
+    STR_LOGBK_F_SUBMODE,
+    STR_LOGBK_F_PARK,
+    STR_LOGBK_F_SUMMIT,
+    STR_LOGBK_F_WWFF,
+    STR_LOGBK_EXPORT,
+    STR_LOGBK_FORMAT,
+    STR_LOGBK_FROM,
+    STR_LOGBK_TO,
+    STR_LOGBK_EXPORTED,
+    STR_LOGBK_EXP_FAIL,
+    STR_LOGBK_EXPORTING,
+    STR_LOGBK_TOOLS,
+    STR_LOGBK_IMPORT,
+    STR_LOGBK_IMPORTING,
+    STR_LOGBK_IMP_FAIL,
+    STR_LOGBK_ADDED,
+    STR_LOGBK_SKIPPED,
+    STR_LOGBK_BADREC,
+    STR_LOGBK_NOTCHK,
+    STR_LOGBK_BACKUP,
+    STR_LOGBK_TIDY,
+    STR_LOGBK_BACKING_UP,
+    STR_LOGBK_TIDYING,
+    STR_LOGBK_BACKED_UP,
+    STR_LOGBK_TIDIED,
+    STR_LOGBK_JOB_FAIL,
+    STR_LOGBK_WHOLE,
+    STR_LOGBK_AWARDS_ONLY,
     STR_MSG_TITLE_RG,
     STR_MSG_TITLE_ICS,
     STR_MSG_NEW_RG,
@@ -6596,7 +6639,7 @@ enum str_id {
 #define STR_AWARD_NOLOG_EN "No log on the card yet"
 #define STR_AWARD_NOMEM_EN "Not enough memory for the tracker"
 #define STR_LOGBK_READING_EN "Reading the log..."
-#define STR_LOGBK_EMPTY_EN "No contacts yet"
+#define STR_LOGBK_EMPTY_EN "No contacts"
 #define STR_LOGBK_NOMEM_EN "Not enough memory"
 #define STR_LOGBK_NEWER_EN "NEWER"
 #define STR_LOGBK_OLDER_EN "OLDER"
@@ -6607,9 +6650,52 @@ enum str_id {
 #define STR_LOGBK_CONF_EN "CONF"
 #define STR_LOGBK_APPLY_EN "APPLY"
 #define STR_LOGBK_ANY_EN "Any"
-#define STR_LOGBK_SEARCH_EN "Search: band, mode, confirmation"
+#define STR_LOGBK_SEARCH_EN "Search"
 #define STR_LOGBK_UNCONF_EN "not confirmed"
 #define STR_LOGBK_FILTER_EN " [search]"
+#define STR_LOGBK_BACK_EN "BACK"
+#define STR_LOGBK_LOOK_EN "Tap a field to correct it"
+#define STR_LOGBK_CORRECT_EN "CORRECT"
+#define STR_LOGBK_DELETE_EN "DELETE"
+#define STR_LOGBK_SAVE_EN "SAVE"
+#define STR_LOGBK_DEL_ASK_EN "Delete this contact?"
+#define STR_LOGBK_YES_EN "YES"
+#define STR_LOGBK_NO_EN "NO"
+#define STR_LOGBK_SAVED_EN "Saved as a new revision"
+#define STR_LOGBK_DELETED_EN "Deleted"
+#define STR_LOGBK_WRERR_EN "Write failed"
+#define STR_LOGBK_F_DATE_EN "Date"
+#define STR_LOGBK_F_TIME_EN "Time"
+#define STR_LOGBK_F_FREQ_EN "Freq Hz"
+#define STR_LOGBK_F_MODE_EN "Mode"
+#define STR_LOGBK_F_SUBMODE_EN "Submode"
+#define STR_LOGBK_F_PARK_EN "Park"
+#define STR_LOGBK_F_SUMMIT_EN "Summit"
+#define STR_LOGBK_F_WWFF_EN "WWFF"
+#define STR_LOGBK_EXPORT_EN "EXPORT"
+#define STR_LOGBK_FORMAT_EN "Format"
+#define STR_LOGBK_FROM_EN "From"
+#define STR_LOGBK_TO_EN "To"
+#define STR_LOGBK_EXPORTED_EN "Exported"
+#define STR_LOGBK_EXP_FAIL_EN "Export failed"
+#define STR_LOGBK_EXPORTING_EN "Exporting..."
+#define STR_LOGBK_TOOLS_EN "TOOLS"
+#define STR_LOGBK_IMPORT_EN "IMPORT"
+#define STR_LOGBK_IMPORTING_EN "Importing..."
+#define STR_LOGBK_IMP_FAIL_EN "Import failed"
+#define STR_LOGBK_ADDED_EN "Added"
+#define STR_LOGBK_SKIPPED_EN "skipped"
+#define STR_LOGBK_BADREC_EN "bad"
+#define STR_LOGBK_NOTCHK_EN "not checked (log too large)"
+#define STR_LOGBK_BACKUP_EN "BACKUP"
+#define STR_LOGBK_TIDY_EN "TIDY"
+#define STR_LOGBK_BACKING_UP_EN "Backing up..."
+#define STR_LOGBK_TIDYING_EN "Tidying..."
+#define STR_LOGBK_BACKED_UP_EN "Backed up"
+#define STR_LOGBK_TIDIED_EN "Tidied, contacts:"
+#define STR_LOGBK_JOB_FAIL_EN "Failed"
+#define STR_LOGBK_WHOLE_EN "WHOLE"
+#define STR_LOGBK_AWARDS_ONLY_EN "AWARDS"
 #define STR_MSG_TITLE_RG_EN "Radiogram"
 #define STR_MSG_TITLE_ICS_EN "ICS-213"
 #define STR_MSG_NEW_RG_EN "New radiogram"
@@ -9962,6 +10048,49 @@ static const char *const lang_key_names[STR_N] = {
     "LOGBK_SEARCH",
     "LOGBK_UNCONF",
     "LOGBK_FILTER",
+    "LOGBK_BACK",
+    "LOGBK_LOOK",
+    "LOGBK_CORRECT",
+    "LOGBK_DELETE",
+    "LOGBK_SAVE",
+    "LOGBK_DEL_ASK",
+    "LOGBK_YES",
+    "LOGBK_NO",
+    "LOGBK_SAVED",
+    "LOGBK_DELETED",
+    "LOGBK_WRERR",
+    "LOGBK_F_DATE",
+    "LOGBK_F_TIME",
+    "LOGBK_F_FREQ",
+    "LOGBK_F_MODE",
+    "LOGBK_F_SUBMODE",
+    "LOGBK_F_PARK",
+    "LOGBK_F_SUMMIT",
+    "LOGBK_F_WWFF",
+    "LOGBK_EXPORT",
+    "LOGBK_FORMAT",
+    "LOGBK_FROM",
+    "LOGBK_TO",
+    "LOGBK_EXPORTED",
+    "LOGBK_EXP_FAIL",
+    "LOGBK_EXPORTING",
+    "LOGBK_TOOLS",
+    "LOGBK_IMPORT",
+    "LOGBK_IMPORTING",
+    "LOGBK_IMP_FAIL",
+    "LOGBK_ADDED",
+    "LOGBK_SKIPPED",
+    "LOGBK_BADREC",
+    "LOGBK_NOTCHK",
+    "LOGBK_BACKUP",
+    "LOGBK_TIDY",
+    "LOGBK_BACKING_UP",
+    "LOGBK_TIDYING",
+    "LOGBK_BACKED_UP",
+    "LOGBK_TIDIED",
+    "LOGBK_JOB_FAIL",
+    "LOGBK_WHOLE",
+    "LOGBK_AWARDS_ONLY",
     "MSG_TITLE_RG",
     "MSG_TITLE_ICS",
     "MSG_NEW_RG",

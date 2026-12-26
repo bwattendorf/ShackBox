@@ -26,7 +26,7 @@ static const char BOOK[] =
     "<CALL:5>K1AAA <QSO_DATE:8>20261201 <TIME_ON:6>120000 <BAND:3>20M <FREQ:9>14.074000 <MODE:3>FT8 <EOR>\n"
     "<CALL:5>K2BBB <QSO_DATE:8>20261202 <TIME_ON:6>120000 <BAND:3>40M <FREQ:8>7.030000 <MODE:2>CW <LOTW_QSL_RCVD:1>Y <EOR>\n"
     "<CALL:5>K3CCC <QSO_DATE:8>20261203 <TIME_ON:6>120000 <BAND:3>20M <FREQ:9>14.250000 <MODE:3>SSB <EOR>\n";
-static uint8_t ram[32768] __attribute__((aligned(8)));
+static uint8_t ram[256 * 1024] __attribute__((aligned(8)));
 
 int app_kit_spans(struct app_kit_span *s, int max)
 {
@@ -57,6 +57,76 @@ int fat_read_at(struct fat_reader *r, uint32_t off, uint8_t *dst, uint32_t n)
         return E_TOOBIG;
     memset(dst, 0, (n + 511) / 512 * 512);
     memcpy(dst, BOOK + off, n);
+    return 0;
+}
+
+/* the write side is not exercised here (read-only search); stub what
+ * log_card.c's correct/delete/export/import phases reference so it links. */
+int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n,
+               uint16_t date, uint16_t time)
+{
+    (void)dir, (void)name, (void)data, (void)n, (void)date, (void)time;
+    return 0;
+}
+
+int fat_stream_add(struct fat_stream *st, const uint8_t *data, uint32_t n)
+{
+    (void)st, (void)data, (void)n;
+    return 0;
+}
+
+int fat_stream_end(struct fat_stream *st, uint32_t dir, const char *name,
+                   uint16_t date, uint16_t time)
+{
+    (void)st, (void)dir, (void)name, (void)date, (void)time;
+    return 0;
+}
+
+void fat_stream_cancel(struct fat_stream *st)
+{
+    (void)st;
+}
+
+int fat_done(int r)
+{
+    return r;
+}
+
+int fat_rename(uint32_t dir, const char *from, const char *to)
+{
+    (void)dir, (void)from, (void)to;
+    return 0;
+}
+
+int fat_delete(uint32_t dir, const char *name)
+{
+    (void)dir, (void)name;
+    return 0;
+}
+
+int sdp_write_dir(int k, uint16_t date, uint16_t time, uint32_t *dir)
+{
+    (void)k, (void)date, (void)time;
+    *dir = 2;
+    return 0;
+}
+
+int sdp_each(int k, void (*fn)(const char *name, uint32_t size, int is_dir,
+                               void *ctx), void *ctx)
+{
+    (void)k, (void)fn, (void)ctx;
+    return 0;
+}
+
+void sdp_book_backup_name(char *out, uint32_t yyyymmdd)
+{
+    (void)yyyymmdd;
+    out[0] = 0;
+}
+
+const char *kit_launch_arg(const char *key)
+{
+    (void)key;
     return 0;
 }
 

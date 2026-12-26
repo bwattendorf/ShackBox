@@ -23,6 +23,7 @@ struct log_row {
     uint32_t time;      /* UTC HHMMSS */
     uint32_t freq_hz;   /* 0 if the record gave only a band */
     uint32_t id;        /* APP_SHACKBOX_ID, 0 unnumbered */
+    uint32_t rev;       /* APP_SHACKBOX_REV of the winning record (for delete) */
     char call[LOG_CALL];
     char mode[LOG_MODE];
     uint8_t conf;       /* confirmations: 1 card, 2 LoTW, 4 eQSL */

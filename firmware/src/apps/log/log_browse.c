@@ -32,6 +32,7 @@ int log_row_from_entry(const struct sbx_logj_entry *e, struct log_row *r)
     r->time = e->time;
     r->freq_hz = e->freq_hz;
     r->id = e->id;
+    r->rev = e->rev;
     r->conf = e->conf;
     copy_str(r->call, sizeof r->call, e->call);
     /* the submode is the mode people know it by (FT4, not MFSK); fall back */
