@@ -55,7 +55,7 @@ void settings_read(size_t off, void *dst, size_t n)
 {
     memset(dst, 0, n);
     if (off == offsetof(struct settings, ft8_call))
-        strcpy(dst, "K1ABC");
+        strcpy(dst, "Q0XYZ");
 }
 
 /* the worker: its work is done when the test says so */
@@ -147,7 +147,7 @@ static int make_card(void)
     ic705_dir = dir;
     CHECK_EQ(sdp_start(), 0);
     CHECK_EQ(sdp_new_dir(SDP_CONFIG, &cfg_dir), 0);
-    if (!(f = fopen(TESTDATA(TQ8_TESTDATA) "/k1abc_keyspass.p12", "rb")))
+    if (!(f = fopen(TESTDATA(TQ8_TESTDATA) "/q0xyz_keyspass.p12", "rb")))
         return 0;
     p12_len = (uint32_t)fread(p12, 1, sizeof p12, f);
     fclose(f);
@@ -156,7 +156,7 @@ static int make_card(void)
 
 static void put_p12(void)
 {
-    CHECK_EQ(fat_done(fat_write(0, "K1ABC.P12", p12, p12_len, 0x5D97, 0)), 0);
+    CHECK_EQ(fat_done(fat_write(0, "Q0XYZ.P12", p12, p12_len, 0x5D97, 0)), 0);
 }
 
 /* the certificates in the store */
@@ -268,7 +268,7 @@ static void go_to(int to)
     CHECK_EQ(u.sc, SC_LIST);
     touch(T(KEY_LOAD_NEW));
     touch(T(KEY_CARD));
-    touch("K1ABC.P12");
+    touch("Q0XYZ.P12");
     CHECK_EQ(u.sc, SC_PASS);
     if (to == AT_PASS) {
         type(file_pass, 0);
@@ -276,7 +276,7 @@ static void go_to(int to)
     }
     type(file_pass, 1);
     CHECK_EQ(u.sc, SC_CONFIRM);
-    CHECK(stub_shows("K1ABC") && stub_shows("291"));
+    CHECK(stub_shows("Q0XYZ") && stub_shows("291"));
     if (to == AT_CONFIRM)
         return;
     touch(T(KEY_MINE));
@@ -443,7 +443,7 @@ static void wrong_ones(void)
     /* a wrong password: said, that one wiped, asked again */
     touch(T(KEY_LOAD_NEW));
     touch(T(KEY_CARD));
-    touch("K1ABC.P12");
+    touch("Q0XYZ.P12");
     type(phrase, 1);
     CHECK_EQ(u.sc, SC_PASS);
     CHECK(stub_shows(T(WHY_PASSWORD)));
@@ -485,10 +485,10 @@ static void wrong_ones(void)
     check_gone(3000);
     touch(T(KEY_KEEP));
     CHECK_EQ(u.sc, SC_LIST);
-    CHECK(stub_shows("K1ABC"));
+    CHECK(stub_shows("Q0XYZ"));
     /* removed: asked twice */
     CHECK_EQ(u.n, 1);
-    touch("K1ABC");
+    touch("Q0XYZ");
     CHECK_EQ(u.sc, SC_DETAIL);
     touch(T(KEY_REMOVE));
     CHECK_EQ(loaded(), 1);
@@ -551,7 +551,7 @@ static void sealed_and_deleted(void)
     CHECK(card_has(p12 + 600, 32));
     touch(T(KEY_DELETE));
     CHECK(stub_shows(T(WHY_DELETED)));
-    CHECK_EQ(fat_find_in(0, "K1ABC.P12", 0, &cl, &size), E_NOFILE);
+    CHECK_EQ(fat_find_in(0, "Q0XYZ.P12", 0, &cl, &size), E_NOFILE);
     for (uint32_t i = 0; i + 32 <= p12_len; i += 32)
         CHECK(!card_has(p12 + i, 32));
     CHECK_EQ(loaded(), 1);
@@ -647,7 +647,7 @@ int main(void)
     again();
     no_random();
     sealed_and_deleted();
-    CHECK(!host_text_has("K1ABC"));             /* nor is the call in the log */
+    CHECK(!host_text_has("Q0XYZ"));             /* nor is the call in the log */
     CHECK_EQ(exited, 0);
     return check_done("test_logsend_flow");
 }

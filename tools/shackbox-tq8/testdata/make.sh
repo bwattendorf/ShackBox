@@ -77,12 +77,13 @@ mk_p12 k1abc_nopass.p12 ""
 mk_p12 k1abc_legacy.p12 "$PASS" -legacy
 mk_p12 k1abc_longpass.p12 "$LONGPASS"
 mk_p12 k1abc_shortpass.p12 "$SHORTPASS"
-# a password the radio's own keys can type (capitals, digits, / - space), for
-# firmware/src/tests/test_logsend_flow.c
-mk_p12 k1abc_keyspass.p12 "$KEYSPASS"
 # The former-call certificate, for the "two certificates, pick one" test.
 openssl pkcs12 -export -inkey ee.key -in ee_former.crt -name Q0XYZ \
   -passout "pass:$PASS" -out q0xyz_sha256.p12 2>/dev/null
+# The same with a password the radio's own keys can type (capitals, digits,
+# / - space), for firmware/src/tests/test_logsend_flow.c and the radio test.
+openssl pkcs12 -export -inkey ee.key -in ee_former.crt -name Q0XYZ \
+  -passout "pass:$KEYSPASS" -out q0xyz_keyspass.p12 2>/dev/null
 
 # --- wrong-kind files for the file-kind test -------------------------------
 # A gzip file (stands in for a .tq8 / backup).

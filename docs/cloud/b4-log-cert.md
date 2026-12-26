@@ -400,50 +400,71 @@ LOAD-where, HELP, web-wait, the card finder, the wrong-file message, the
 password keyboard, CONFIRM, the station location and the seal screen. The
 overlap on CONFIRM/LOCATION (the "step N of 6" over the key) was fixed.
 
-### What is NOT done, and why
+### The radio side (b4-logsend-radio, 2026-12-26)
 
-1. **The seal's secure random source is not wired on the radio.** `logsend_seal`
-   gets its salt and IV from `logsend_set_random`, set from the weak
-   `logsend_platform_random`. The simulator defines it (deterministic); a radio
-   build links it to 0, so **sealing refuses rather than use weak randomness**
-   (the SEAL screen shows the warning). The remaining radio step is a kit
-   random service (`kit_radio.c` -> the NWP's `SL_NETUTIL_TRUE_RANDOM`, as
-   `wifi/web.c nwp_random`) that the app sets at start. A card app cannot reach
-   the base `nwp_random` directly, so this needs a small kit addition and a
-   radio check; it was not added here (a base/kit change that cannot be
-   verified without the radio).
-2. **The on-card store add/replace/remove and the DONE screen were not
-   exercised here.** The cloud box has no `mkfs.fat`/`mtools`, and
-   `tools/mkfat.py` is NOT on `cloud/b4-log-app`, so the simulator has no card
-   and the FAT host tests (`test_sd_layout`, `test_fat`, ...) do not run. Per
-   the work order, **the card tests are a laptop step.** The crash-safe store
-   policy itself is host-tested on a RAM fake (`test_cert_store` 56/0); the
-   `cert_store_card` driver and `cert_store_card`-backed add/remove are
-   exercised on a card.
-3. **No ARM build here** (the ARM Rust lib lands at merge). The FFI changes are
-   additive and `cargo build -p shackbox-ffi` compiles; the firmware C compiles
-   in the simulator.
-4. **The station-location step keeps only the profile name.** The grid, state,
-   county and zones belong to the logbook LOCATIONS page (B5.4 note); the glue
-   there is not written. The CONFIRM screen uses today = "no date" (the radio
-   clock is not wired into the app yet; the no-date path is the design's).
+What the list of open points became:
 
-### How to test on the laptop / radio (with `mkfs.fat`/`mtools`, a made-up cert)
+1. **Random numbers.** `apps/kit/kit_random.h`: 64 bytes a call from the
+   Wi-Fi module's true random number generator (`nwp_random`, now in
+   `wifi/nwp.c` for the web server and this), looked at, 32 handed on. No
+   other source and no weak symbol: a program without one does not link.
+   Refused, with the reason on the SEAL screen: the module did not start, it
+   gave none or too few, no answer in 45 s, or what came is not random (one
+   value, a 4-byte word twice, a half of the last answer again). Only the
+   Wi-Fi task talks to the module; the app's worker task waits. **Wi-Fi OFF:**
+   the module gives nothing unless it runs, so it is started for the bytes
+   alone and switched off again: no network joined, no scan, no name
+   announced. What stock left in its flash is obeyed until those settings
+   reach it, so it cannot be excluded that it sends for a moment as it
+   starts; the screen says so before. `tools/test_fake_tq8_guard.py` looks at
+   the sources and at LOGSEND.elf.
+2. **The date** (`kit_guard.h kit_date`): the GPS's, or the GPS's of this run
+   up to 12 hours old. ShackBox's hand-over may be the clock chip's and is
+   never refused by; network time does not reach a card app. An expired
+   certificate and one not valid yet are both refused at LOAD with both dates
+   and where today's is from (B5.5 lets the second one in and only does not
+   sign with it: nothing could be done with it, and the date is the GPS's).
+   No good date: "not checked", as designed.
+3. **The location** (`app/log_locs.h`): `\SHACKBOX\LOGS\BOOK\LOCS.TXT`, up to
+   8 places; the certificate's record keeps the place's name. First guess:
+   the GPS's grid, else My Station's; the zones from the state or the entity.
+   Never logged; `tools/bug_scrub.py` drops the file.
+4. **The card.** `tests/test_cert_card.c` found that the store had never
+   worked on a card: `fat_load` reads whole sectors, the record's buffer was
+   shorter, so every list, add and remove failed. Also: a folder of 16
+   entries cannot hold 8 pairs (512-byte clusters), and a wipe by
+   `fat_write` of zeros left the old key in the clusters it gave back
+   (`fs/fat_wipe.h` zeroes the file's own sectors and reads them back).
+5. **The secrets.** `tests/test_logsend_flow.c` walks the whole flow with the
+   real library and looks through all of the program's memory, the screen's
+   words and the card after each way out of each step: EXIT, MENU, 5 minutes,
+   the microphone's key, the card out, POWER. The sums are done in a task of
+   the app's own (`logsend_job.h`), whose stack is overwritten after each.
+6. **The sealing time**, counted from the library's ARM code: 50,000 rounds
+   are 100,000 HMACs of 4 compressions and 192 bytes put in one by one,
+   about 20,000 cycles each: **5 to 7 seconds** at 384 MHz, not the 1 second
+   of B5.3. The worker shares its priority with the task that feeds the
+   watchdog and is under the screen's, so neither waits for it. Keeping the
+   two hashes' states after the pads (HMAC midstates) in `tq8::pbkdf2` would
+   more than halve it.
 
-1. Build `LOGSEND-sim` and run `sim/scripts/app_logsend.txt` with a card
-   (`-c` a dir) seeded with a couple of made-up `Cn.CRT`/`Cn.SEA` in
-   `\SHACKBOX\CONFIG\TQ8`: the CERTIFICATES list shows them, DETAILS opens,
-   REMOVE deletes (the key wiped first). Fill all 8 slots: the "REMOVE one
-   first" line shows and LOAD NEW is hidden. Shots for the empty, part-filled
-   and full store.
-2. On the radio, wire the kit RNG (item 1 above), then the whole flow both ways
-   in (web page and card) with a made-up `.p12`: LOOK -> the TQSL password ->
-   CONFIRM -> LOCATION -> SEAL (time the 50,000-round seal) -> store -> DONE;
-   power off at each step leaves the old OR the new certificate on the card,
-   never an open key. `get Cn.SEA`/`Cn.CRT`/`*.P12` refused over USB and Wi-Fi;
-   the bug bundle holds no passphrase or key; the password popup is NOT on the
-   `/screen` mirror and not typeable from the web keyboard. Only then the
-   owner's own certificate (B4.7); nothing against the real LoTW service.
+Open: **FROM THE WEB PAGE** is drawn off (`LOGSEND_WEB` 0): `wifi/web.c` has
+no `/cert` page and an app serves no pages. The radio's keys type capitals,
+digits, `/`, `-` and space, 24 at most, and a TQSL password may have small
+letters: the HELP and PASSWORD screens say to choose one the radio can type;
+B5.4's full keyboard with SHOW is not built.
+
+### How to test
+
+On the PC: `tests/test_cert_card.c`, `test_logsend_flow.c`, `test_entry.c`;
+`tools/test_sim_logsend.py` for the pictures with a card. On the radio, with a
+made-up `.p12` (`tools/shackbox-tq8/testdata/q0xyz_keyspass.p12`, its password
+in `make.sh`): the whole flow with Wi-Fi ON and OFF, the SEAL screen timed;
+power off at each step leaves the old or the new certificate on the card; the
+card pulled, PTT pressed (transmit off or into a dummy load) and POWER at a
+password; `get` of `Cn.SEA`, `Cn.CRT` and `*.P12` refused over USB and Wi-Fi.
+Only then the owner's own certificate (B4.7); nothing against the real LoTW
+service.
 
 ### The seam for `cloud/b4-log-upload` (the next job)
 
