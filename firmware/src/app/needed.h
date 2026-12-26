@@ -124,6 +124,16 @@ void needed_flag(const char *call, const char *band, const char *mode,
                  const char *submode, int path, const struct needed_extra *extra,
                  struct needed_result *out);
 
+/* The short row prefix for a list: the flag's LETTER and a trailing space
+ * ("E ", "Eb ", "S ", "S? ", "? ", "- "), into @out (@cap bytes, always
+ * NUL-terminated when @cap > 0). The letter already tells every flag apart
+ * in grey-scale, so a list row needs only to prepend this. Empty (returns 0)
+ * when the system is off or not indexed, or the station is worked and
+ * confirmed (no mark). Same inputs as needed_flag; never keys or tunes. */
+int needed_mark(const char *call, const char *band, const char *mode,
+                const char *submode, int path, const struct needed_extra *extra,
+                char *out, uint32_t cap);
+
 /* ---- for a row the operator touches: the words for every award ---- */
 
 /* Build, into @out (@cap bytes, NUL-terminated), one line per award that is
