@@ -70,6 +70,13 @@ int dextra_call8(const char *call, char out[DEXTRA_CALL_LEN + 1]);
  * bytes, capitals): 0, or -1 (and "") */
 int dextra_ref(const char *in, char out[DEXTRA_REF_LEN + 1]);
 
+/* a D-STAR reflector name reachable with the DExtra protocol: "XRF" and
+ * three digits, or "XLX" and three letters/digits (XLX reflectors run the
+ * DExtra protocol), case ignored, into @out (7 bytes, capitals): 0 and (if
+ * @is_xlx) *is_xlx set to 1 for an XLX name, 0 for XRF; -1 (and "") for
+ * anything else (REF/DPlus and DCS are refused: no open link). */
+int dextra_dstar_ref(const char *in, char out[DEXTRA_REF_LEN + 1], int *is_xlx);
+
 /* the reflector's host name as the XRF reflectors' DNS names go:
  * "XRF012" -> "xrf012.xreflector.net"; @out at least DEXTRA_HOST_MAX + 1 */
 void dextra_ref_host(const char *ref, char *out, int size);

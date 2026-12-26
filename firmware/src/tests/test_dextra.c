@@ -36,6 +36,30 @@ static void calls(void)
     CHECK_EQ(dextra_ref("XRFA12", r), -1);
     CHECK_STR(r, "");
 
+    /* dextra_dstar_ref: XRF and XLX accepted (both link as DExtra),
+     * REF and DCS refused */
+    int xlx = -1;
+    CHECK_EQ(dextra_dstar_ref("xrf012", r, &xlx), 0);
+    CHECK_STR(r, "XRF012");
+    CHECK_EQ(xlx, 0);
+    CHECK_EQ(dextra_dstar_ref("xlx307", r, &xlx), 0);
+    CHECK_STR(r, "XLX307");
+    CHECK_EQ(xlx, 1);
+    CHECK_EQ(dextra_dstar_ref("XLXusa", r, &xlx), 0);   /* XLX: letters allowed */
+    CHECK_STR(r, "XLXUSA");
+    CHECK_EQ(xlx, 1);
+    CHECK_EQ(dextra_dstar_ref("xlx012", r, 0), 0);      /* is_xlx may be NULL */
+    CHECK_STR(r, "XLX012");
+    xlx = -1;
+    CHECK_EQ(dextra_dstar_ref("XRFusa", r, &xlx), -1);  /* XRF: digits only */
+    CHECK_STR(r, "");
+    CHECK_EQ(xlx, 0);
+    CHECK_EQ(dextra_dstar_ref("REF001", r, &xlx), -1);  /* DPlus: no open link */
+    CHECK_EQ(dextra_dstar_ref("DCS002", r, &xlx), -1);  /* DCS: no open link */
+    CHECK_EQ(dextra_dstar_ref("XLX30", r, &xlx), -1);   /* too short */
+    CHECK_EQ(dextra_dstar_ref("XLX3070", r, &xlx), -1); /* too long */
+    CHECK_EQ(dextra_dstar_ref("", r, &xlx), -1);
+
     char h[40];
     dextra_ref_host("XRF012", h, sizeof h);
     CHECK_STR(h, "xrf012.xreflector.net");
