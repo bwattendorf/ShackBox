@@ -9,6 +9,18 @@ deliberate locks so Bruce can decide which come off for the release.
 Nothing was changed, built or keyed for the scan. CONFIRMED means read in
 the code; PLAUSIBLE means inferred and not checked.
 
+**Update 2026-12-26 (cloud/b4-rc-next, rc1-03, read-only):** several items
+below moved since the scan. The app dead path (A1), the missing Auto TX
+minutes setting (A2) and the short CW macro buffer (A3) are fixed on this
+branch (A1: `tx_enable_carry` + `handover_tx_take` and `gen_tx` in XARA;
+A2: SET > Function > Auto TX minutes, `tx_guard_auto_min`; A3:
+`CW_KEY_TEXT` is 256). The build power cap `TX_GUARD_POWER_MAX_PCT` is now
+100 and Max TX Power defaults to 100 %, `TX_AUDIO_ARM_ENABLED` is 1, and
+the `GEN_TX_BENCH_*` and `DV_TX_BENCH_*` switches are all 1 (so B2, B3, B5,
+B6 and B7 below are updated to the RC values). The rest of (A) and the
+other (B) rows are unchanged from the scan; the on-air bench checks in
+`firmware/docs/TX_STATUS.md` and `src/dsp/TX_AUDIO.md` are still to be done.
+
 ## In short
 
 - **The shared gate is sound.** In APP.BIN, with Transmit ON and the
@@ -18,10 +30,14 @@ the code; PLAUSIBLE means inferred and not checked.
   differently.
 - **The US plan covers the IC-705's bands**, except three deliberate
   gaps: 60 m, 420-430 MHz, and a 3 kHz margin at the HF band edges.
-- **Power can be raised, to a point.** Max TX Power goes up from the
-  menu, but a build cap holds the output at 10 % or less.
-- **One real dead path:** nothing inside an app (XARA.BIN, FREEDV.BIN)
-  can ever transmit. There are several smaller problems, listed in A.
+- **Power can be raised to full.** Since the release candidate (Bruce,
+  2026-12-24) the build cap `TX_GUARD_POWER_MAX_PCT` is 100 and Max TX
+  Power defaults to 100 %; the user may lower it from the menu.
+- **The app dead path is fixed (#109).** The Transmit switch and the
+  TX-on-Test-FPGA allowance now carry into an app (XARA.BIN, FREEDV.BIN)
+  in RAM (`tx_enable_carry` / `handover_tx_take`), and XARA's console has
+  `gen_tx`, so an app can key once Transmit is ON. See the update note
+  below for the other blockers listed in A.
 
 ## (A) Accidental blockers: fixes for branch bench-1223 (issue #109)
 
@@ -106,12 +122,12 @@ turned on (B1; remembered since 2026-12-26), the band plans (B4), B12, B14 to B1
 |---|---|---|---|
 | B1 | Transmit OFF until the operator turns it on (then remembered, 2026-12-26) | everything | SET > Function > Transmit (APP.BIN only, A1) |
 | B1a | No touch on the radio since the start (2026-12-26) | everything but the mic PTT, the BT PTT and the key | a key, the screen or a dial |
-| B2 | Build power cap 10 % (`TX_GUARD_POWER_MAX_PCT`) | Max TX Power above 10 % has no effect | build flag |
-| B3 | Max TX Power 1 % default | above 1 % | SET > Function > Max TX Power 1/2/5/10/25/50/100 |
+| B2 | Build power cap 100 % (`TX_GUARD_POWER_MAX_PCT`, 2026-12-24) | nothing above full (10 % / 25 % / 50 % builds still cap there) | build flag |
+| B3 | Max TX Power 100 % default (2026-12-24) | nothing; the user may lower it | SET > Function > Max TX Power 1/2/5/10/25/50/100 |
 | B4 | Narrowest plan on every radio but Bruce's | US: 160 above 1.825, 80 above 3.540, 40 above 7.100, 6 m above 52, 2 m 146-148, 70 cm 431-432 and 440-450 | USB `tx region us`, Transmit OFF |
-| B5 | ARM/USB transmit audio compiled off (`TX_AUDIO_ARM_ENABLED 0`) | PSK, Feld Hell, voice memory, ARDOP and Winlink over it, XARA, PC TX | build flag only |
-| B6 | Bench locks `GEN_TX_BENCH_*` (21 kinds) | ft8, ft4, jt65, wspr, rtty, fskhell, feld, psk, olivia, sstv, dtmf, vmem, aprs, tbeacon, bbs, sweep, ardop, usbaudio, xara, webptt, freedv | USB `gen_tx unlock NAME` after every start, or build flag |
-| B7 | DV TX settings ignored (`DV_TX_BENCH_*`) | keys with fixed values (DMR TG 91 / CC 1, YSF ALL, P25 NAC 293, NXDN RAN 1, M17 CAN 0) | USB `dvtx unlock MODE` |
+| B5 | ARM/USB transmit audio ON (`TX_AUDIO_ARM_ENABLED 1`, 2026-12-25) | nothing; PSK, Feld Hell, voice memory, ARDOP/Winlink over it, XARA and PC TX reach the audio path (on-air bench checks in `src/dsp/TX_AUDIO.md` still to do) | build flag to turn off |
+| B6 | Bench locks `GEN_TX_BENCH_*` (21 kinds) all 1 (2026-12-25) | nothing: ft8, ft4, jt65, wspr, rtty, fskhell, feld, psk, olivia, sstv, dtmf, vmem, aprs, tbeacon, bbs, sweep, ardop, usbaudio, xara, webptt, freedv may key with Transmit ON | USB `gen_tx lock NAME` shuts one until a restart |
+| B7 | DV TX settings honored (`DV_TX_BENCH_*` all 1, 2026-12-25) | nothing; the operator's DMR TG/CC, YSF, P25 NAC, NXDN RAN and M17 CAN are used | USB `dvtx lock MODE` shuts one |
 | B8 | D-STAR DV memory and auto reply | memory SEND (also not wired), auto reply | `dvtx unlock reply` / `mem` |
 | B9 | Hotspot net → RF | relayed calls | USB `hotspot unlock`, plus DV GW SETUP RF TX ON |
 | B10 | Network Terminal | never RF (by design) | `netterm unlock` for the network side |

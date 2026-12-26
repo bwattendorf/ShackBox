@@ -1,8 +1,10 @@
 # One-tap activity presets: the file format
 
-Status (2026-12-20): library and C interface only (`crates/presets`,
-`include/shackbox_presets.h`), PC-tested. No preset page or editor exists
-in the firmware yet, and nothing has run on a radio. An offline browser
+Status (2026-12-26): the library and C interface (`crates/presets`,
+`include/shackbox_presets.h`) are PC-tested, and a preset page and its
+on-radio editor are in the firmware (`app/preset.c`, `app/preset_ui.c`);
+job 09 of RC1_JOBS.md finishes them (the mode settings a preset carries,
+the editor and "nearest repeaters"). Not yet run on a radio. An offline browser
 editor for this file is at `web/presets.html` + `web/presets.js` (parse,
 validate with the same reasons, canonical rewrite; `cloud/presets-web`,
 PC-tested, not yet moved to `site/`). The C
@@ -19,8 +21,9 @@ never keys, and never changes the power or the power cap: the data type
 has no such field, the file has no such key (`tx=`, `ptt=`, `power=` and
 the like are refused as unknown settings), and the code that applies a
 preset has no way to reach transmit state. Everything that keys still goes
-through the transmit switch (OFF by default), the power cap (1 % by
-default), the SWR trip and the watchdog.
+through the transmit switch (OFF until the operator turns it on), the Max
+TX Power ceiling (100 % by default; the user may lower it), the SWR trip
+and the watchdog.
 
 ## The file
 
