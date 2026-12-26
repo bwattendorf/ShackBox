@@ -129,13 +129,40 @@ int main(void)
 
     /* cert_issuer_is_arrl: a real LoTW issuer reads true, the made-up test
      * CA and anything else reads false (B5.5 CERT_W_NON_ARRL). */
-    CHECK(cert_issuer_is_arrl("ARRL Logbook of the World") == 1);
-    CHECK(cert_issuer_is_arrl("arrl logbook of the world CA") == 1);
-    CHECK(cert_issuer_is_arrl("ShackBox TEST CA, not the ARRL") == 0);
-    CHECK(cert_issuer_is_arrl("TEST ARRL") == 0);       /* a test build of the name */
-    CHECK(cert_issuer_is_arrl("Some Other CA") == 0);
-    CHECK(cert_issuer_is_arrl("") == 0);
-    CHECK(cert_issuer_is_arrl(0) == 0);
+    CHECK(cert_issuer_is_arrl("ARRL Logbook of the World", "") == 1);
+    CHECK(cert_issuer_is_arrl("arrl logbook of the world CA", "") == 1);
+    CHECK(cert_issuer_is_arrl("ShackBox TEST CA, not the ARRL", "") == 0);
+    CHECK(cert_issuer_is_arrl("TEST ARRL", "") == 0);       /* a test build of the name */
+    CHECK(cert_issuer_is_arrl("Some Other CA", "") == 0);
+    CHECK(cert_issuer_is_arrl("", "") == 0);
+    CHECK(cert_issuer_is_arrl(0, "") == 0);
+    /* the League is in the organisation, the name is the authority's own
+     * (a user's certificate, shown in public) */
+    CHECK(cert_issuer_is_arrl("Logbook of the World Production CA", "American Radio Relay League") == 1);
+    CHECK(cert_issuer_is_arrl("Any name", "American Radio Relay League") == 1);
+    CHECK(cert_issuer_is_arrl("Logbook of the World Production CA", "") == 1);
+    CHECK(cert_issuer_is_arrl("", "AMERICAN RADIO RELAY LEAGUE, Inc.") == 1);
+    CHECK(cert_issuer_is_arrl("Some Other CA", "Some Radio Club") == 0);
+    CHECK(cert_issuer_is_arrl("ShackBox TEST CA, not the ARRL", "ShackBox TEST CA, not the ARRL") == 0);
+    CHECK(cert_issuer_is_arrl("TEST CA", "American Radio Relay League") == 0);
+    CHECK(cert_issuer_is_arrl("Logbook of the World Production CA", "ShackBox TEST CA, not the ARRL") == 0);
+    CHECK(cert_issuer_is_arrl(0, 0) == 0);
+
+    /* the ARRL's before a test one, whatever the dates; of two alike the
+     * later issued */
+    {
+        struct cert_fields two[2];
+
+        two[0] = cert("Q1ABC", D(2026, 1, 1), D(2029, 1, 1), D(2000, 1, 1), none);
+        two[0].issuer_is_arrl = 0;
+        two[1] = cert("Q1ABC", D(2020, 1, 1), D(2023, 1, 1), D(2000, 1, 1), D(2028, 1, 1));
+        CHECK(cert_pick(two, 2, "Q1ABC", D(2010, 1, 1)) == 1);
+        two[0] = two[1];
+        two[0].valid_from = D(2023, 1, 1);
+        CHECK(cert_pick(two, 2, "Q1ABC", D(2010, 1, 1)) == 0);
+        two[0].valid_from = D(2019, 1, 1);
+        CHECK(cert_pick(two, 2, "Q1ABC", D(2010, 1, 1)) == 1);
+    }
 
     return check_done("test_cert_logic");
 }

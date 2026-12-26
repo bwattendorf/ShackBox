@@ -143,15 +143,15 @@ static int has_ci(const char *hay, const char *needle)
     return 0;
 }
 
-int cert_issuer_is_arrl(const char *cn)
+int cert_issuer_is_arrl(const char *cn, const char *org)
 {
-    if (!cn || !cn[0])
-        return 0;
+    cn = cn ? cn : "";
+    org = org ? org : "";
     /* the made-up test CA is "ShackBox TEST CA, not the ARRL": both of these
      * keep it out, so a test certificate reads as not-ARRL (CERT_W_NON_ARRL) */
-    if (has_ci(cn, "TEST") || has_ci(cn, "NOT THE ARRL"))
+    if (has_ci(cn, "TEST") || has_ci(cn, "NOT THE ARRL") || has_ci(org, "TEST") || has_ci(org, "NOT THE ARRL"))
         return 0;
-    return has_ci(cn, "ARRL");
+    return has_ci(org, "AMERICAN RADIO RELAY LEAGUE") || has_ci(cn, "ARRL") || has_ci(cn, "LOGBOOK OF THE WORLD");
 }
 
 int cert_pick(const struct cert_fields *certs, int n,
@@ -169,7 +169,12 @@ int cert_pick(const struct cert_fields *certs, int n,
             continue;
         /* an open QSO end is the latest of all; otherwise the later ord wins */
         end = certs[i].qso_to.y == 0 ? (int32_t)0x7fffffff : cert_date_ord(certs[i].qso_to);
-        if (best < 0 || end > best_end) {
+        /* the ARRL's before a test one, whatever its dates; of two alike the
+         * one issued later (a replace whose old one could not be erased) */
+        if (best < 0 || certs[i].issuer_is_arrl > certs[best].issuer_is_arrl ||
+            (certs[i].issuer_is_arrl == certs[best].issuer_is_arrl &&
+             (end > best_end ||
+              (end == best_end && cert_date_ord(certs[i].valid_from) > cert_date_ord(certs[best].valid_from))))) {
             best = i;
             best_end = end;
         }

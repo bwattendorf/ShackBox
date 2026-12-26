@@ -69,7 +69,9 @@ int sbx_tq8_p12_password_state(const uint8_t *p, int len, sbx_tq8_go go, void *c
 int sbx_tq8_p12_info(const uint8_t *p12, int p12_len, const uint8_t *pass, int pass_len,
                      sbx_tq8_cert_info *out, sbx_tq8_go go, void *ctx)
 {
-    const char *cn = "ARRL Logbook of the World";
+    /* a file with "TEST" in it: one that the ARRL did not issue */
+    int test = p12 && p12_len > 10 && !memcmp(p12 + p12_len - 4, "TEST", 4);
+    const char *cn = test ? "Some other CA" : "Logbook of the World Production CA", *org = test ? "" : "American Radio Relay League";
     unsigned i;
 
     (void)go, (void)ctx;
@@ -93,6 +95,9 @@ int sbx_tq8_p12_info(const uint8_t *p12, int p12_len, const uint8_t *pass, int p
     for (i = 0; cn[i] && i < sizeof out->issuer; i++)
         out->issuer[i] = (uint8_t)cn[i];
     out->issuer_len = i;
+    for (i = 0; org[i] && i < sizeof out->issuer_org; i++)
+        out->issuer_org[i] = (uint8_t)org[i];
+    out->issuer_org_len = i;
     return 0;
 }
 

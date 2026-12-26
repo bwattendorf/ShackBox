@@ -373,7 +373,10 @@ static void build_list(void)
 
             if (!u.used[i])
                 continue;
-            row_tail(&u.recs[i], today, tail, sizeof tail);
+            if (u.recs[i].f.issuer_is_arrl)
+                row_tail(&u.recs[i], today, tail, sizeof tail);
+            else
+                lv_snprintf(tail, sizeof tail, "%s", T(ROW_TEST));
             lv_snprintf(entity, sizeof entity, T(ROW_ENTITY), (long)u.recs[i].f.dxcc);
             cert_row(y, i, (const char *)u.recs[i].f.call, entity, tail);
             y += u.why_now ? 18 : 20;
@@ -457,6 +460,8 @@ static void build_detail(void)
     label(4, u.top + 2, &ui_font_semi_14, UI_FG, (const char *)r->f.call);
     y = cert_lines(y, r);
     y = line(y, T(F_LOCATION), r->profile[0] ? r->profile : "--") + 3;
+    if (!r->f.issuer_is_arrl)
+        y = ls_para(4, y, KEY_X - 10, &ui_font_semi_10, UI_AMBER, T(TEST_CERT));
     /* a renewal note if it is near or past expiry (B5.5) */
     left = cert_days_to_expiry(&r->f, today);
     if (today.y && cert_date_status(&r->f, today) == CERT_DATE_EXPIRED) {
@@ -1079,6 +1084,8 @@ static void build_confirm(void)
                     date_text(d2, sizeof d2, today), date_from());
         y = ls_para(4, y, w, &ui_font_semi_12, UI_AMBER, b);
     }
+    if (flags & CERT_W_NON_ARRL)
+        y = ls_para(4, y, w, &ui_font_semi_10, UI_AMBER, T(TEST_CERT));
     if (flags & CERT_W_NO_DATE)
         y = ls_para(4, y, w, &ui_font_semi_10, UI_AMBER, T(NO_DATE));
     if (flags & CERT_W_OTHER_CALL) {

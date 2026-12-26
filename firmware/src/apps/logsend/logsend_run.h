@@ -47,6 +47,7 @@ struct ls_view {
     int slot;                           /* the certificate of the first one waiting, -1 none */
     char call[17];
     int others;                         /* those waiting that are another certificate's */
+    int test;                           /* that certificate is a test one, not the ARRL's: signed to the card at most */
     struct { char call[17], date[11]; uint8_t why; } list[LS_HELD_MAX];
     int listed;
 };
@@ -69,6 +70,7 @@ enum {
     LSE_GONE,                           /* the file is not on the card any more */
     LSE_MARKED,                         /* the file is down as uploaded by hand */
     LSE_ANEW,                           /* a file that is gone: its contacts wait again */
+    LSE_TEST,                           /* signed with a test certificate: a file to look at, in no journal, never sent */
     LSE_FULL,                           /* LS_FILES files are open: none signed */
     LSE_LINK, LSE_NO_LINK               /* CHECK LINK's: the server is LoTW's; no, or no link: @link */
 };

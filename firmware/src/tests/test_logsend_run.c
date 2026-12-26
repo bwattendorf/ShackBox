@@ -142,7 +142,7 @@ static void fresh(const char *type, int kb, int n)
     CHECK(card_make(type, kb));
     clock_now = NOW;
     places();
-    cert_load("q1abc_sha256.p12", "Q1ABC", "Home", 1);
+    cert_load("q1abc_form.p12", "Q1ABC", "Home", 1);
     adi_n = 0;
     for (int i = 1; i <= n; i++) {
         char call[12];
@@ -216,7 +216,7 @@ static void held(void)
     struct sbx_logj_entry e;
 
     CHECK(card_make("-F 16", 16384));
-    cert_load("q1abc_sha256.p12", "Q1ABC", "Home", 1);
+    cert_load("q1abc_form.p12", "Q1ABC", "Home", 1);
     server(YES);
     app_again();
     CHECK_EQ(ls_view()->state, LSV_NO_LOG);
@@ -297,7 +297,7 @@ static void held(void)
         struct cert_io io;
 
         cert_store_card_io(&io);
-        cert_load("q1abc_sha256.p12", "Q1ABC", "Home", 0);
+        cert_load("q1abc_form.p12", "Q1ABC", "Home", 0);
         look_();
         CHECK_EQ(why_of("Q1LATE"), LSH_NO_DER);
     }
@@ -632,6 +632,77 @@ static void many(void)
     ls_run_look();
     CHECK_EQ(ls_view()->state, LSV_STOPPED);
     CHECK_EQ(ls_view()->waiting, 0);
+}
+
+/* ---- a certificate the ARRL did not issue: signed to look at, never sent ---- */
+
+static int on_the_card(const char *name);
+static void test_one(void)
+{
+    struct sbx_logj_entry e;
+
+    CHECK(card_make("-F 16", 16384));
+    places();
+    cert_load("q1abc_sha256.p12", "Q1ABC", "Home", 1);
+    adi_n = 0;
+    ONE(1, "Q1ONE", (void)0);
+    ONE(2, "Q2TWO", e.time = 200);
+    ONE(3, "Q3THR", e.time = 300);
+    book_put("LOG.ADI", adi, adi_n);
+    server(YES);
+    app_again();
+    CHECK_EQ(ls_view()->waiting, 3);
+    CHECK(ls_view()->test);
+    for (int i = 0; i < 2; i++) {
+        CHECK_EQ(sign_(PHRASE), LSE_TEST);
+        CHECK_EQ(ls_end()->signed_, 3);
+        CHECK_STR(ls_end()->file, i ? "X261226B.TQ8" : "X261226A.TQ8");
+        CHECK(on_the_card(ls_end()->file) && !on_the_card("T261226A.TQ8"));
+        CHECK_EQ(book_text("LOG.STA"), -1);     /* in no journal: nothing that may go */
+        CHECK_EQ(ls_view()->files, 0);
+        CHECK_EQ(send_(), LSE_DONE);
+        CHECK_EQ(file_(ls_run_one, "X261226A.TQ8"), LSE_CARD);
+        app_again();
+        CHECK_EQ(ls_view()->waiting, 3);
+        CHECK_EQ(ls_view()->signed_ + ls_view()->files, 0);
+        CHECK_EQ(send_(), LSE_DONE);
+        CHECK_EQ(srv.opened, 0);
+    }
+    /* the real one beside it: that signs, and goes */
+    cert_load("q1abc_form.p12", "Q1ABC", "Home", 1);
+    look_();
+    CHECK(!ls_view()->test && ls_view()->waiting == 3 && !ls_view()->others);
+    CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+    CHECK_EQ(send_(), LSE_DONE);
+    check_post("T261226A.TQ8");
+    CHECK_EQ(srv.opened, 1);
+
+    /* a test one for another call, its contact the first in the log: the
+     * real one's go first all the same */
+    CHECK(card_make("-F 16", 16384));
+    places();
+    cert_load("q0xyz_sha256.p12", "Q0XYZ", "Home", 1);
+    cert_load("q1abc_form.p12", "Q1ABC", "Home", 1);
+    adi_n = 0;
+    ONE(1, "Q1ONE", e.station_callsign = "Q0XYZ"; e.date = 20050607);
+    ONE(2, "Q2TWO", (void)0);
+    ONE(3, "Q3THR", e.station_callsign = "Q0XYZ"; e.date = 20050608);
+    book_put("LOG.ADI", adi, adi_n);
+    server(YES);
+    app_again();
+    CHECK(!ls_view()->test);
+    CHECK_STR(ls_view()->call, "Q1ABC");
+    CHECK_EQ(ls_view()->waiting, 3);
+    CHECK_EQ(ls_view()->others, 2);
+    CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+    CHECK_EQ(ls_end()->signed_, 1);
+    app_again();
+    CHECK(ls_view()->test);
+    CHECK_EQ(ls_view()->waiting, 2);
+    CHECK_EQ(send_(), LSE_DONE);
+    check_post("T261226A.TQ8");
+    CHECK(strstr(plain, "Q2TWO") && !strstr(plain, "Q1ONE"));
+    CHECK(card_fsck());
 }
 
 /* ---- a power cut at every write, from the signing to the answer ---- */
@@ -1043,6 +1114,7 @@ int main(void)
     good("-F 32 -s 1", 40960);
     stopped_opening();
     wrong();
+    test_one();
     many();
     cuts("-F 16", 16384);
     cuts("-F 32 -s 1", 40960);

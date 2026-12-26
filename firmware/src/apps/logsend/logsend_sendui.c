@@ -235,6 +235,8 @@ static void on_send(lv_event_t *e)
     else if (v->signed_files || !v->waiting) {
         go_send(ls_run_send);
         return;
+    } else if (v->test) {
+        say(T(S_TEST), 0);
     } else {
         ask_phrase(0);
         return;
@@ -304,6 +306,13 @@ static const char *end_text(const struct ls_end *r)
     case LSE_GONE:
         lv_snprintf(b, sizeof b, T(E_GONE), r->file);
         return b;
+    case LSE_TEST: {
+        char dir[40];
+
+        sdp_path(SDP_LOGS, SDP_AT_WRITE, dir, sizeof dir);
+        lv_snprintf(b, sizeof b, T(E_TEST), r->signed_, dir, SDP_D_TQ8, r->file);
+        return b;
+    }
     case LSE_DONE:
         lv_snprintf(b, sizeof b, T(E_DONE), r->taken);
         return b;
@@ -345,7 +354,7 @@ static void say_end(const struct ls_end *r)
     say(end_text(r), r->why == LSE_DONE || r->why == LSE_SIGNED || r->why == LSE_MARKED || r->why == LSE_ANEW ||
         r->why == LSE_LINK);
     s.offer = r->link.why >= LSL_ROOT && r->link.why <= LSL_SIGNER && r->link.roots == LSR_OFF;
-    if (!r->file[0] || r->why == LSE_GONE)
+    if (!r->file[0] || r->why == LSE_GONE || r->why == LSE_TEST)
         return;
     sdp_path(SDP_LOGS, SDP_AT_WRITE, dir, sizeof dir);
     n = (int)strlen(s.said);
@@ -531,6 +540,8 @@ static void build_send(void)
             lv_snprintf(b, sizeof b, T(OTHERS), v->call, v->others);
             y = ls_para(4, y, LS_LEFT_W, &ui_font_semi_10, UI_DIM, b);
         }
+        if (v->test && !s.said[0])
+            y = ls_para(4, y, LS_LEFT_W, &ui_font_semi_10, UI_AMBER, T(S_TEST));
     }
     y = ls_why_line(y, LS_LEFT_W);
     if (s.said[0])

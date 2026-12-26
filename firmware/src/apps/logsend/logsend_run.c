@@ -342,6 +342,8 @@ static void c_new(void *arg)
         return;
     for (int k = 0; k < LS_DAY_FILES; k++) {
         ls_file_name(f->name, day, k);
+        if (view.test)
+            f->name[0] = 'X';           /* no name of a file that may go */
         if (ls_state_file(&state, f->name))
             continue;                   /* sent, and deleted since: its name stays its own */
         switch (fat_find_in(dir, f->name, 0, &cl, &size)) {
@@ -476,8 +478,14 @@ static void on_record(const uint8_t *rec, uint32_t n, void *user)
         listed(&r, r.why);
         return;
     }
+    if (view.test && r.slot != view.slot && with.cert[r.slot].f.issuer_is_arrl) {
+        view.others = view.waiting;     /* a real one before a test one, whichever contact came first */
+        view.slot = -1;
+        rows = 0;
+    }
     if (view.slot < 0) {
         view.slot = r.slot;
+        view.test = !with.cert[r.slot].f.issuer_is_arrl;
         memcpy(view.call, with.cert[r.slot].f.call, sizeof view.call - 1);
         view.call[sizeof view.call - 1] = 0;
     }
@@ -669,7 +677,7 @@ static int sign(void)
         return LSE_STOPPED;
     for (int i = 0; i < state.files; i++)
         open += ls_file_open(&state.file[i]);
-    if (open >= LS_FILES)
+    if (open >= LS_FILES && !view.test)
         return LSE_FULL;
     key_n = sbx_tq8_open_seal(k.sealed, (int)k.n, (const uint8_t *)secret.pass, (int)strlen(secret.pass), secret.key,
                               sizeof secret.key, opening, 0);
@@ -685,7 +693,7 @@ static int sign(void)
         struct file f = { o.name, 0, 0 };
         int len = 0;
 
-        if (open >= LS_FILES)
+        if (open >= LS_FILES && !view.test)
             break;                      /* the rest wait until some of them went */
         n = rows - from < LS_PER_FILE ? rows - from : LS_PER_FILE;
         for (int i = 0; i < n; i++) {
@@ -702,7 +710,7 @@ static int sign(void)
             LOGW("not signed: %d", r);
             return LSE_KEY;
         }
-        if (r < n && not_signed(how, &m.pick[from], n))
+        if (r < n && !view.test && not_signed(how, &m.pick[from], n))
             return LSE_CARD;
         if (!r)
             continue;
@@ -719,15 +727,17 @@ static int sign(void)
                 o.of[o.n++] = (struct member){ q->id, q->sum, q->rev };
             }
         /* from here on they are never signed again, whatever comes; cut
-         * before, the file is one nobody knows, and they still wait */
-        if (signed_down(&o))
+         * before, the file is one nobody knows, and they still wait. A test
+         * certificate's stays one nobody knows: only what LOG.STA has is
+         * ever sent */
+        if (!view.test && signed_down(&o))
             return LSE_CARD;
         if (!end.files++)
             memcpy(end.file, o.name, sizeof end.file);
         end.signed_ += o.n;
         open++;
     }
-    return LSE_SIGNED;
+    return view.test ? LSE_TEST : LSE_SIGNED;
 }
 
 void ls_run_sign(void)

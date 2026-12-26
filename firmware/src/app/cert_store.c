@@ -192,7 +192,7 @@ int cert_store_list(const struct cert_io *io, struct cert_rec recs[CERT_SLOTS],
     return n;
 }
 
-int cert_store_find(const struct cert_io *io, const char *call, int32_t dxcc)
+int cert_store_find(const struct cert_io *io, const char *call, int32_t dxcc, int arrl)
 {
     int s;
     struct cert_rec r;
@@ -200,7 +200,7 @@ int cert_store_find(const struct cert_io *io, const char *call, int32_t dxcc)
         int rv = slot_rec(io, s, &r);
         if (rv < 0)
             return -2;
-        if (rv && r.f.dxcc == dxcc && str_eq((const char *)r.f.call, call))
+        if (rv && r.f.dxcc == dxcc && !r.f.issuer_is_arrl == !arrl && str_eq((const char *)r.f.call, call))
             return s;
     }
     return -1;
@@ -228,7 +228,7 @@ int cert_store_add(const struct cert_io *io, const struct cert_rec *r,
     struct cert_rec check;
     int old, new_slot, n;
 
-    old = cert_store_find(io, (const char *)r->f.call, r->f.dxcc);
+    old = cert_store_find(io, (const char *)r->f.call, r->f.dxcc, r->f.issuer_is_arrl);
     if (old == -2)
         return CERT_ADD_IO;
 

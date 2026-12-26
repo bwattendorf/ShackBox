@@ -3269,6 +3269,7 @@ enum str_id {
     STR_LOGSEND_NOTHING,
     STR_LOGSEND_S_WAIT,
     STR_LOGSEND_S_OFF,
+    STR_LOGSEND_S_TEST,
     STR_LOGSEND_S_NO_LOOK,
     STR_LOGSEND_S_LATER,
     STR_LOGSEND_S_NO_TIME,
@@ -3285,6 +3286,7 @@ enum str_id {
     STR_LOGSEND_E_GONE,
     STR_LOGSEND_E_CARD,
     STR_LOGSEND_E_SIGNED,
+    STR_LOGSEND_E_TEST,
     STR_LOGSEND_E_WHERE,
     STR_LOGSEND_E_WHERE_N,
     STR_LOGSEND_E_MARKED,
@@ -3544,6 +3546,7 @@ enum str_id {
     STR_LOGSEND_ROW_LEFT,
     STR_LOGSEND_ROW_QSOS,
     STR_LOGSEND_ROW_TO,
+    STR_LOGSEND_ROW_TEST,
     STR_LOGSEND_SPAN,
     STR_LOGSEND_NO_END,
     STR_LOGSEND_F_CALL,
@@ -3555,6 +3558,7 @@ enum str_id {
     STR_LOGSEND_F_LOCATION,
     STR_LOGSEND_ISSUER_ARRL,
     STR_LOGSEND_ISSUER_OTHER,
+    STR_LOGSEND_TEST_CERT,
     STR_LOGSEND_EXPIRED,
     STR_LOGSEND_RENEW,
     STR_LOGSEND_REMOVE_HINT,
@@ -6947,6 +6951,7 @@ enum str_id {
 #define STR_LOGSEND_NOTHING_EN "Nothing waiting. Log some contacts first."
 #define STR_LOGSEND_S_WAIT_EN "The log is still being read. Touch SEND again in a moment."
 #define STR_LOGSEND_S_OFF_EN "Not sent: switch Sending and LoTW ON first."
+#define STR_LOGSEND_S_TEST_EN "TEST certificate, not issued by the ARRL: SIGN TO CARD only. It is never sent."
 #define STR_LOGSEND_S_NO_LOOK_EN "Not sent: the log could not be read."
 #define STR_LOGSEND_S_LATER_EN "A file had no answer. It may go again an hour after it was sent; HELD has TRY AGAIN."
 #define STR_LOGSEND_S_NO_TIME_EN "Not now: the radio does not know the time. Let the GPS find it."
@@ -6963,6 +6968,7 @@ enum str_id {
 #define STR_LOGSEND_E_GONE_EN "%s is not on the card any more. Touch FILES: MARK AS SENT if you uploaded it yourself, else SIGN ANEW."
 #define STR_LOGSEND_E_CARD_EN "The card could not be read or written."
 #define STR_LOGSEND_E_SIGNED_EN "%d contacts signed, not sent."
+#define STR_LOGSEND_E_TEST_EN "%d contacts signed with a TEST certificate, to look at: %s\\%s\\%s on the card. It is never sent, and the contacts still wait."
 #define STR_LOGSEND_E_WHERE_EN "The signed file is on the card: %s\\%s\\%s. Upload it on the LoTW web site from a PC, then FILES, MARK AS SENT. Or SEND again later."
 #define STR_LOGSEND_E_WHERE_N_EN "%d signed files are on the card, in %s\\%s, one of them %s. Upload them on the LoTW web site from a PC, then FILES, MARK AS SENT. Or SEND again later."
 #define STR_LOGSEND_E_MARKED_EN "Marked as sent by you. The radio does not send or sign them again."
@@ -7222,6 +7228,7 @@ enum str_id {
 #define STR_LOGSEND_ROW_LEFT_EN "%ld days left %s"
 #define STR_LOGSEND_ROW_QSOS_EN "QSOs to %s"
 #define STR_LOGSEND_ROW_TO_EN "to %s"
+#define STR_LOGSEND_ROW_TEST_EN "TEST: never sent"
 #define STR_LOGSEND_SPAN_EN "%s to %s"
 #define STR_LOGSEND_NO_END_EN "no end"
 #define STR_LOGSEND_F_CALL_EN "Call sign"
@@ -7233,6 +7240,7 @@ enum str_id {
 #define STR_LOGSEND_F_LOCATION_EN "Location"
 #define STR_LOGSEND_ISSUER_ARRL_EN "ARRL Logbook of the World"
 #define STR_LOGSEND_ISSUER_OTHER_EN "not the ARRL (a test certificate)"
+#define STR_LOGSEND_TEST_CERT_EN "TEST certificate: the ARRL did not issue it. What is signed with it stays on the card and is never sent."
 #define STR_LOGSEND_EXPIRED_EN "Ended on %s: renew it in TQSL, then load the new .p12."
 #define STR_LOGSEND_RENEW_EN "%ld days left: renew it in TQSL, then load the new .p12."
 #define STR_LOGSEND_REMOVE_HINT_EN "REMOVE overwrites the sealed key and deletes it from the card."
@@ -10619,6 +10627,7 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_NOTHING",
     "LOGSEND_S_WAIT",
     "LOGSEND_S_OFF",
+    "LOGSEND_S_TEST",
     "LOGSEND_S_NO_LOOK",
     "LOGSEND_S_LATER",
     "LOGSEND_S_NO_TIME",
@@ -10635,6 +10644,7 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_E_GONE",
     "LOGSEND_E_CARD",
     "LOGSEND_E_SIGNED",
+    "LOGSEND_E_TEST",
     "LOGSEND_E_WHERE",
     "LOGSEND_E_WHERE_N",
     "LOGSEND_E_MARKED",
@@ -10894,6 +10904,7 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_ROW_LEFT",
     "LOGSEND_ROW_QSOS",
     "LOGSEND_ROW_TO",
+    "LOGSEND_ROW_TEST",
     "LOGSEND_SPAN",
     "LOGSEND_NO_END",
     "LOGSEND_F_CALL",
@@ -10905,6 +10916,7 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_F_LOCATION",
     "LOGSEND_ISSUER_ARRL",
     "LOGSEND_ISSUER_OTHER",
+    "LOGSEND_TEST_CERT",
     "LOGSEND_EXPIRED",
     "LOGSEND_RENEW",
     "LOGSEND_REMOVE_HINT",

@@ -274,7 +274,7 @@ static int make_card(void)
     ic705_dir = dir;
     CHECK_EQ(sdp_start(), 0);
     CHECK_EQ(sdp_new_dir(SDP_CONFIG, &cfg_dir), 0);
-    if (!(f = fopen(TESTDATA(TQ8_TESTDATA) "/q0xyz_keyspass.p12", "rb")))
+    if (!(f = fopen(TESTDATA(TQ8_TESTDATA) "/q0xyz_form.p12", "rb")))
         return 0;
     p12_len = (uint32_t)fread(p12, 1, sizeof p12, f);
     fclose(f);
@@ -565,6 +565,59 @@ static void every_way_out(void)
 }
 
 static uint32_t test_file(const char *name, uint8_t *to, uint32_t size);
+static void put_log(int n);
+static int sta_there(void);
+static int counts(int waiting, int signed_, int doubt, int taken, int byhand);
+
+/* one the ARRL did not issue: said on CONFIRM, in the list and with it */
+static void a_test_one(void)
+{
+    static uint8_t b[LOGSEND_P12_MAX] __attribute__((aligned(4)));
+    uint32_t n = test_file("q0xyz_keyspass.p12", b, sizeof b);
+
+    go_to(AT_CONFIRM);
+    CHECK(stub_shows(T(ISSUER_ARRL)) && !stub_shows(T(TEST_CERT)));
+    again();
+    CHECK_EQ(fat_done(fat_wipe(0, "Q0XYZ.P12")), 0);    /* no rests of it for the wipe's test */
+    CHECK_EQ(fat_done(fat_write(0, "Q0XYZ.P12", b, n, 0x5D97, 0)), 0);
+    go_to(AT_CONFIRM);
+    CHECK(stub_shows(T(TEST_CERT)) && stub_shows(T(ISSUER_OTHER)));
+    touch(T(KEY_MINE));
+    touch(T(KEY_SAVE));
+    touch(T(KEY_SAME));
+    CHECK_EQ(u.sc, SC_DONE);
+    touch(T(KEY_KEEP));
+    CHECK(stub_shows(T(ROW_TEST)));
+    CHECK_EQ(loaded(), 1);
+    put_log(2);
+    set_flag = 0;
+    utc_now = 1798308000;
+    touch(T(SEND_KEY));
+    touch(T(GOTIT));
+    touch(T(MASTER));
+    touch("LoTW");
+    CHECK(ls_send_on() && counts(2, 0, 0, 0, 0));
+    CHECK(stub_shows(T(S_TEST)));
+    touch(T(SEND_KEY));                 /* never even the passphrase */
+    CHECK(!keys_open() && stub_shows(T(S_TEST)));
+    touch(T(SIGN_KEY));
+    type(file_pass, 1);
+    turn();
+    CHECK_EQ(u.sc, SC_SEND);
+    CHECK(stub_shows("X261226A.TQ8") && counts(2, 0, 0, 0, 0));
+    CHECK(!stub_shows(T(FILES_KEY)) && !sta_there());
+    CHECK_EQ(srv.opened, 0);
+    by_exit();
+    touch("Q0XYZ");
+    CHECK(stub_shows(T(TEST_CERT)));
+    touch(T(KEY_REMOVE));
+    touch(T(KEY_REMOVE_SURE));
+    CHECK_EQ(loaded(), 0);
+    CHECK_EQ(fat_done(fat_wipe(0, "Q0XYZ.P12")), 0);
+    put_p12();
+    set_flag = 0;
+    utc_now = 0;
+}
 
 /* nobody waits any more: the sums of the file's password end at once */
 static void given_up_reading(void)
@@ -1558,6 +1611,8 @@ int main(void)
     wrong_ones();
     again();
     given_up_reading();
+    again();
+    a_test_one();
     again();
     not_the_keys();
     again();

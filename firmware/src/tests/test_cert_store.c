@@ -197,7 +197,7 @@ int main(void)
         int used[CERT_SLOTS], e = 0;
         CHECK(cert_store_list(&io, recs, used, &e) == 0);
         CHECK(cert_store_free_slot(&io) == 0);
-        CHECK(cert_store_find(&io, "Q0ABC", 291) == -1);
+        CHECK(cert_store_find(&io, "Q0ABC", 291, 1) == -1);
     }
 
     /* ---- add to a free slot: SEA then CRT, no wipe ---- */
@@ -230,8 +230,8 @@ int main(void)
         CHECK(cert_store_list(&io, recs, used, &e) == 1);
         CHECK(used[0] && !used[1]);
         CHECK(!strcmp((char *)recs[0].f.call, "Q0ABC"));
-        CHECK(cert_store_find(&io, "Q0ABC", 291) == 0);
-        CHECK(cert_store_find(&io, "Q0ABC", 1) == -1);   /* different entity */
+        CHECK(cert_store_find(&io, "Q0ABC", 291, 1) == 0);
+        CHECK(cert_store_find(&io, "Q0ABC", 1, 1) == -1);   /* different entity */
         CHECK(cert_store_free_slot(&io) == 1);
     }
 
@@ -270,6 +270,25 @@ int main(void)
             memset(s2, 0xBB, sizeof s2);
             CHECK(cert_store_add(&io, &r2, der, sizeof der, s2, sizeof s2) == 0);
         }
+    }
+
+    /* ---- a test certificate never takes a real one's place, nor the other
+     *      way round ---- */
+    {
+        struct cert_rec test = r;
+        uint8_t sealed[20];
+        struct cert_rec recs[CERT_SLOTS];
+        int used[CERT_SLOTS], e = 0;
+
+        memset(sealed, 0xBB, sizeof sealed);
+        fake_init(&f, &io);
+        CHECK(cert_store_add(&io, &r, der, sizeof der, sealed, sizeof sealed) == 0);
+        test.f.issuer_is_arrl = 0;
+        CHECK(cert_store_find(&io, "Q0ABC", 291, 0) == -1);
+        CHECK(cert_store_add(&io, &test, der, sizeof der, sealed, sizeof sealed) == 1);
+        CHECK(op_after(&f, 0, "wipe") == -1);
+        CHECK(cert_store_list(&io, recs, used, &e) == 2);
+        CHECK(cert_store_find(&io, "Q0ABC", 291, 0) == 1 && cert_store_find(&io, "Q0ABC", 291, 1) == 0);
     }
 
     /* ---- power cut at ANY step of a replace leaves old OR new usable,

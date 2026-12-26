@@ -78,9 +78,10 @@ struct cert_io {
 int cert_store_list(const struct cert_io *io, struct cert_rec recs[CERT_SLOTS],
                     int used[CERT_SLOTS], int *err);
 
-/* The slot whose certificate has @call (upper-case, NUL-ended) and @dxcc,
- * or -1 if none; -2 on a card error. */
-int cert_store_find(const struct cert_io *io, const char *call, int32_t dxcc);
+/* The slot whose certificate has @call (upper-case, NUL-ended) and @dxcc and
+ * is (@arrl) the ARRL's or a test one, or -1 if none; -2 on a card error. A
+ * test certificate never takes the place of a real one. */
+int cert_store_find(const struct cert_io *io, const char *call, int32_t dxcc, int arrl);
 
 /* A free slot (0..CERT_SLOTS-1), or -1 if the store is full; -2 on a card
  * error. */
