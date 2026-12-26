@@ -51,7 +51,7 @@ void settings_set(const struct settings *s) __attribute__((weak));
 
 /* app/menu_ui.c, in the app only: a one-line note on the screen. BOOT.BIN
  * has no menu, so this is weak and called only when it is there. */
-void menu_ui_note(const char *text) __attribute__((weak));
+void menu_ui_note_ask(const char *text) __attribute__((weak));
 
 static void show_pins(void)
 {
@@ -365,7 +365,7 @@ int cmd_dsp(int argc, char **argv)
  * the status words it files, the S-meter), then says in plain words whether
  * the DSP is answering, whether its status words are arriving, and whether
  * the S-meter is moving. If the DSP has stopped answering, it also puts a
- * short note on the screen (menu_ui_note, the app only). Nothing here keys
+ * short note on the screen (menu_ui_note_ask, the app only). Nothing here keys
  * the transmitter. */
 #define RXCHECK_MS   800
 #define RXCHECK_STEP 40
@@ -415,8 +415,8 @@ int cmd_rxcheck(int argc, char **argv)
         say("the DSP is answering\n");
     } else {
         say("the DSP is NOT answering: no status words in ~%d ms (receive is dead)\n", RXCHECK_MS);
-        if (menu_ui_note)
-            menu_ui_note("DSP not answering: receive is dead");
+        if (menu_ui_note_ask)
+            menu_ui_note_ask("DSP not answering: receive is dead");
     }
 
     if (reads == 0)

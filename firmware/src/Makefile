@@ -1400,6 +1400,7 @@ test:
 	rt test_dv_lab_py python3 ../tools/test_dv_lab_py.py; \
 	rt test_fdv_absent python3 ../tools/fdv_absent.py --self-test; \
 	rt test_ui_open python3 ../tools/test_ui_open.py; \
+	rt test_gui_task python3 ../tools/test_gui_task.py; \
 	rt test_menu_tiles python3 ../tools/test_menu_tiles.py; \
 	rt test_tx_fp python3 ../tools/test_tx_fp.py; \
 	rt test_task_fp python3 ../tools/test_task_fp.py; \

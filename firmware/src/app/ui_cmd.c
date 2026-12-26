@@ -363,11 +363,11 @@ static int cmd_qso(int argc, char **argv)
         qso_draft_init(&d);
         if (argc >= 2)
             format(d.call, sizeof d.call, "%s", argv[1]);
-        qso_offer(&d);
+        say(qso_entry_ask(&d) ? "ok\n" : "busy: ask again\n");  /* opened by the GUI task */
         return CMD_OK;
     }
     if (argc >= 1 && same_text(argv[0], "close")) {
-        qso_entry_close();
+        say(qso_entry_ask(0) ? "ok\n" : "busy: ask again\n");
         return CMD_OK;
     }
     qso_entry_say();

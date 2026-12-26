@@ -24,6 +24,12 @@ void qso_draft_init(struct qso_draft *d);
  * goes back to that page. */
 void qso_offer(const struct qso_draft *d);
 
+/* The console's (the remote task: its stack is small and LVGL is the GUI
+ * task's): the card opened from @d (copied), or closed with 0, by the GUI
+ * task's next qso_entry_poll. 0 while one asked before is still waiting. */
+int qso_entry_ask(const struct qso_draft *d);
+void qso_entry_poll(void);              /* the GUI task, often (menu_ui_update) */
+
 /* Open the card for a contact made on the main screen (SSB/AM/FM/CW and the
  * DV modes): the draft from the radio now, and for a DV mode the call taken
  * from the last call received (call_log). The call is typed if none. */

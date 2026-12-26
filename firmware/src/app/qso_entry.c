@@ -497,6 +497,35 @@ void qso_offer_from_radio(void)
     qso_offer(&d);
 }
 
+/* asked from the remote task, taken by the GUI task: 0 none, 1 open, 2 close */
+static struct qso_draft ask_d;
+static volatile int ask_what;
+
+int qso_entry_ask(const struct qso_draft *d)
+{
+    if (ask_what)
+        return 0;
+    if (d)
+        ask_d = *d;
+    __asm__ volatile("" ::: "memory");
+    ask_what = d ? 1 : 2;
+    return 1;
+}
+
+void qso_entry_poll(void)
+{
+    int what = ask_what;
+
+    if (!what)
+        return;
+    if (what == 1)
+        qso_offer(&ask_d);
+    else
+        qso_entry_close();
+    __asm__ volatile("" ::: "memory");
+    ask_what = 0;
+}
+
 int qso_entry_is_open(void) { return k.open; }
 
 void qso_entry_close(void)
