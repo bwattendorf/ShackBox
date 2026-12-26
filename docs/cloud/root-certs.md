@@ -212,7 +212,7 @@ python3 tools/build_ca_bundle.py --check
 python3 tools/build_ca_bundle.py --out DIR
     Validate, then write:
       DIR/shackbox-roots.pem   one PEM block per root, with a header line
-      DIR/<root>.der           one DER file per root (what the module stores)
+      DIR/shackbox_<root>.der  one DER file per root (what the module stores)
       DIR/MANIFEST.txt         roots with sizes/expiry + which .der per host
 
 python3 tools/build_ca_bundle.py --host api.weather.gov

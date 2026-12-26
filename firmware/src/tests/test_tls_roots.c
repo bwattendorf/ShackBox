@@ -14,7 +14,12 @@
 #include "rtos.h"
 #include "../wifi/tcp_stream.c"
 #undef LOG_TAG
+#include "launch.h"
+static uint8_t kept[LAUNCH_KEPT_SIZE];
+#define WIFI_ROOTS_KEPT kept
 #include "../wifi/wifi_roots.c"
+
+void settings_read(size_t off, void *dst, size_t n) { memset(dst, 0, n); }      /* (the row is wifi_roots_poll's @want here) */
 
 void nwp_wake(void) {}
 _u16 sl_Htons(_u16 v) { return (_u16)(v >> 8 | v << 8); }
@@ -169,7 +174,7 @@ _i32 sl_FsRead(const _i32 h, _u32 off, _u8 *d, _u32 n)
 /* ------------------------------------------------------------- the tests */
 
 #define LOTW "lotw.arrl.org"
-#define G2   "go_daddy_root_g2.der"
+#define G2   "shackbox_go_daddy_root_g2.der"
 #define UTC  1798308000u                /* 2026-12-26 18:00 UTC */
 
 /* a connection to @host: how it ends, *@err the module's code; what the
@@ -204,7 +209,7 @@ static int link_to(const char *host_, int secure_, int *err)
 #define AFTER \
     "opt 5 1 24 len 4 01 00 00 00;" \
     "connect 5 02 00 01 bb 0a 00 00 01 00 00 00 00 00 00 00 00;"
-#define CA "opt 5 1 32 len 20 " G2 ";"
+#define CA "opt 5 1 32 len 29 " G2 ";"
 
 static void off_is_as_before(void)
 {

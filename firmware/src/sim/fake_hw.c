@@ -795,14 +795,23 @@ int tcp_stream_open(const char *host, uint16_t port, int secure, uint32_t utc)
 
 /* the root certificates (wifi_roots.h): the simulator's Wi-Fi ON has them,
  * with the row ON; no module, nothing written */
-void wifi_roots_status(struct wifi_roots_status *r)
+int wifi_roots_wanted(void)
 {
     uint8_t b;
 
     SETTINGS_FIELD(wifi_roots, &b);
+    return b == WIFI_ROOTS_ON;
+}
+
+void wifi_roots_status(struct wifi_roots_status *r)
+{
     memset(r, 0, sizeof *r);
     r->all = 6;
-    r->result = b != WIFI_ROOTS_ON ? WIFI_ROOTS_DISABLED : wifi.on ? WIFI_ROOTS_OK : WIFI_ROOTS_WAITING;
+    r->result = !wifi_roots_wanted() ? WIFI_ROOTS_DISABLED : wifi.on ? WIFI_ROOTS_OK : WIFI_ROOTS_WAITING;
+    if (r->result == WIFI_ROOTS_OK && getenv("SIM_ROOTS_GAVE_UP")) {      /* a module that does not keep one of them */
+        r->result = WIFI_ROOTS_GAVE_UP;
+        r->err = -10322;                 /* a code as the module's are */
+    }
     r->present = r->result == WIFI_ROOTS_OK ? 6 : 0;
 }
 

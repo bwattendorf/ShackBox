@@ -546,15 +546,6 @@ static void random_serve(void)
          : "the module did not start", mine ? " (Wi-Fi is off: started for them, off again)" : "");
 }
 
-/* SET > WLAN Set > Root certificates */
-static int roots_wanted(void)
-{
-    uint8_t b;
-
-    SETTINGS_FIELD(wifi_roots, &b);
-    return b == WIFI_ROOTS_ON;
-}
-
 static void wifi_task(void *arg)
 {
     /* runs shackbox-modes' code (built hard-float: VFP, NEON), the web PTT's login and keying, HamClock's feed and the other pages served; without
@@ -579,10 +570,12 @@ static void wifi_task(void *arg)
         if (!running) {
             connect_asked = scan_asked = 0;
             st.scanning = 0;                /* none will come */
+            if (!wifi_roots_wanted())
+                wifi_roots_set_enabled(0);  /* the row OFF and ON with the Wi-Fi off counts too */
             vTaskDelay(pdMS_TO_TICKS(50));
             continue;
         }
-        wifi_roots_poll(roots_wanted());    /* before any connection: one opened below finds them there */
+        wifi_roots_poll(wifi_roots_wanted());    /* before any connection: one opened below finds them there */
         if (connect_asked) {
             connect_asked = 0;
             join();

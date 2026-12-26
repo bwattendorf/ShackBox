@@ -89,8 +89,10 @@ int main(void)
     struct launch_w w;
     uint8_t *ih = LAUNCH_IN(block), *oh = LAUNCH_OUT(block);
     const uint32_t seq = 0xC0FFEE01u;
+    static uint8_t tail[300];
 
-    CHECK_EQ(LAUNCH_IN_SIZE + LAUNCH_OUT_SIZE, LAUNCH_SIZE);
+    CHECK_EQ(LAUNCH_IN_SIZE + LAUNCH_OUT_SIZE + LAUNCH_KEPT_SIZE, LAUNCH_SIZE);
+    CHECK(LAUNCH_KEPT(block) == LAUNCH_OUT(block) + LAUNCH_OUT_SIZE);
     CHECK(LAUNCH_SIZE <= RAM_STACK - RAM_LAUNCH);       /* below the stacks */
 
     /* ---- nothing there: zeros, or the other half's magic */
@@ -296,7 +298,10 @@ int main(void)
     launch_w_seal(&w, LAUNCH_OUT_MAGIC, seq);
     CHECK_EQ(launch_out_get(oh, seq, &o), LAUNCH_OK);
     CHECK_EQ(o.msg[0], 'm');
-    /* the OUT half fills: records dropped whole, the block stays whole */
+    /* the OUT half fills: records dropped whole, the block stays whole, and
+       what the programs keep behind it stays */
+    CHECK_EQ(launch_kept_get(LAUNCH_KEPT(block)), 0);
+    launch_kept_put(LAUNCH_KEPT(block), 3);
     launch_out_begin(&w, oh, seq);
     {
         int n = 0;
@@ -310,6 +315,26 @@ int main(void)
         CHECK(w.full);
         CHECK_EQ(launch_out_get(oh, seq, &o), LAUNCH_OK);
         CHECK_EQ(o.n_log, n);
+    }
+    memcpy(tail, oh + LAUNCH_OUT_SIZE - 300, sizeof tail);
+    launch_clear(ih);
+    launch_clear(oh);
+    launch_in_put(ih, seq + 1, &in);
+    CHECK_EQ(launch_kept_get(LAUNCH_KEPT(block)), 3);
+    launch_kept_put(LAUNCH_KEPT(block), 0);
+    CHECK_EQ(launch_kept_get(LAUNCH_KEPT(block)), 0);
+    CHECK(!memcmp(tail, oh + LAUNCH_OUT_SIZE - 300, sizeof tail));      /* nor is a contact touched by it */
+    /* the RAM as power-on leaves it */
+    for (int i = 0; i < 2000; i++) {
+        uint8_t k[LAUNCH_KEPT_SIZE];
+
+        for (unsigned j = 0; j < sizeof k; j++)
+            k[j] = (uint8_t)rnd();
+        CHECK_EQ(launch_kept_get(k), 0);
+        launch_kept_put(k, 7);
+        CHECK_EQ(launch_kept_get(k), 7);
+        k[i % 12] ^= (uint8_t)(1 << i % 8);
+        CHECK_EQ(launch_kept_get(k), 0);
     }
 
     /* ---- version skew: a newer writer's block (version 2, tags this

@@ -167,39 +167,35 @@ static void on_key(lv_event_t *e)
 
 /* ------------------------------------------------------------ Root certificates: the panel */
 
-static int roots_on(void)
-{
-    uint8_t b;
-
-    SETTINGS_FIELD(wifi_roots, &b);
-    return b == WIFI_ROOTS_ON;
-}
-
 /* the row's value and the panel's, when either changed */
 static void roots_update(void)
 {
     struct wifi_roots_status r;
-    int on = roots_on();
+    int on = wifi_roots_wanted(), gave_up;
     char t[64];
 
     wifi_roots_status(&r);
+    gave_up = r.result == WIFI_ROOTS_GAVE_UP;
     if (!on)
         format(t, sizeof t, "%s", tr(STR_WLAN_OFF_2));
     else if (r.result == WIFI_ROOTS_OK)
         format(t, sizeof t, tr(STR_WLAN_ROOTS_THERE), r.present, r.all);
     else if (r.result == WIFI_ROOTS_MODULE_ERR)
         format(t, sizeof t, tr(STR_WLAN_ROOTS_REFUSED), r.err);
+    else if (gave_up)
+        format(t, sizeof t, tr(STR_WLAN_ROOTS_GAVE_UP), r.err);
     else
         format(t, sizeof t, "%s", tr(STR_WLAN_ROOTS_WAIT));
     if (!strcmp(t, w.roots_shown))
         return;
     memcpy(w.roots_shown, t, sizeof t);
     lv_label_set_text(w.roots, t);
-    lv_obj_set_style_text_color(w.roots, ui_c(on && r.result == WIFI_ROOTS_MODULE_ERR ? UI_AMBER : on ? UI_FG : UI_DIM), 0);
+    lv_obj_set_style_text_color(w.roots, ui_c(on && (gave_up || r.result == WIFI_ROOTS_MODULE_ERR) ? UI_AMBER : on ? UI_FG : UI_DIM), 0);
     if (w.r_panel) {
         ui_tile_style(w.r_off, on ? UI_TILE_NORMAL : UI_TILE_CYAN);
         ui_tile_style(w.r_on, on ? UI_TILE_CYAN : UI_TILE_NORMAL);
-        lv_label_set_text(w.r_state, on ? t : "");
+        lv_label_set_text(w.r_state, !on ? "" : gave_up ? tr(STR_WLAN_ROOTS_AGAIN) : t);
+        lv_obj_set_style_text_font(w.r_state, on && gave_up ? &ui_font_semi_10 : &ui_font_semi_14, 0);
     }
 }
 

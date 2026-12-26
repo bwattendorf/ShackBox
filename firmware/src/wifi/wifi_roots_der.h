@@ -542,25 +542,25 @@ static const unsigned char wr_der_go_daddy_root_g2[969] = {
 };
 
 static const struct wifi_root wifi_roots_embedded[] = {
-    { "isrg_root_x1.der", wr_der_isrg_root_x1, 1391 },
-    { "amazon_root_ca_1.der", wr_der_amazon_root_ca_1, 837 },
-    { "starfield_services_root_g2.der", wr_der_starfield_services_root_g2, 1011 },
-    { "gts_root_r1.der", wr_der_gts_root_r1, 1371 },
-    { "gts_root_r4.der", wr_der_gts_root_r4, 525 },
-    { "go_daddy_root_g2.der", wr_der_go_daddy_root_g2, 969 },
+    { "shackbox_isrg_root_x1.der", wr_der_isrg_root_x1, 1391 },
+    { "shackbox_amazon_root_ca_1.der", wr_der_amazon_root_ca_1, 837 },
+    { "shackbox_starfield_services_root_g2.der", wr_der_starfield_services_root_g2, 1011 },
+    { "shackbox_gts_root_r1.der", wr_der_gts_root_r1, 1371 },
+    { "shackbox_gts_root_r4.der", wr_der_gts_root_r4, 525 },
+    { "shackbox_go_daddy_root_g2.der", wr_der_go_daddy_root_g2, 969 },
 };
 #define WIFI_ROOTS_EMBEDDED_N 6
 
 /* Each host -> the DER file name of its primary root (SL_SO_SECURE_FILES_CA_FILE_NAME). */
 static const struct wifi_root_host wifi_roots_hosts_embedded[] = {
-    { "shackbox.app", "isrg_root_x1.der" },
-    { "api.weather.gov", "isrg_root_x1.der" },
-    { "services.swpc.noaa.gov", "amazon_root_ca_1.der" },
-    { "wspr.live", "isrg_root_x1.der" },
-    { "api.winlink.org", "amazon_root_ca_1.der" },
-    { "report.pskreporter.info", "gts_root_r4.der" },
-    { "dvref.com", "isrg_root_x1.der" },
-    { "lotw.arrl.org", "go_daddy_root_g2.der" },
+    { "shackbox.app", "shackbox_isrg_root_x1.der" },
+    { "api.weather.gov", "shackbox_isrg_root_x1.der" },
+    { "services.swpc.noaa.gov", "shackbox_amazon_root_ca_1.der" },
+    { "wspr.live", "shackbox_isrg_root_x1.der" },
+    { "api.winlink.org", "shackbox_amazon_root_ca_1.der" },
+    { "report.pskreporter.info", "shackbox_gts_root_r4.der" },
+    { "dvref.com", "shackbox_isrg_root_x1.der" },
+    { "lotw.arrl.org", "shackbox_go_daddy_root_g2.der" },
 };
 #define WIFI_ROOTS_HOSTS_EMBEDDED_N 8
 

@@ -18,6 +18,15 @@ the code. What changed:
   host (`SL_SO_SECURE_FILES_CA_FILE_NAME`), after the name's check is set. Two
   programs open such connections: LOG SEND (`lotw.arrl.org`) and the Winlink
   gateway list (`api.winlink.org`).
+- **Three tries.** A root that does not read back as it was written is written
+  again at the next start of the module, and each program that is started starts
+  it. After three starts at which something was written, nothing is written any
+  more until the row was OFF or the power was. What is there is still read and
+  used, and the row says "given up after 3 tries". The count goes from program
+  to program in the last bytes of the launch block (`lib/launch.h`).
+- **Names.** Every file is `shackbox_....der`: the module's storage is one
+  folder, and other programs (Icom's) may write there too. A test build before 2026-12-26 wrote
+  the same files without `shackbox_`; they are not used and not deleted.
 - **Only ever stricter.** With a root named, a module that refuses the option
   for the name's check gets no connection at all. The date is checked as before.
   Nothing in ShackBox names `SL_SO_SECURE_DISABLE_CERTIFICATE_STORE`.

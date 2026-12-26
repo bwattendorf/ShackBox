@@ -97,6 +97,10 @@ back out.
 - **Out:** where a receiver was left, contacts for the log (ADIF records,
   added to `\SHACKBOX\LOGS\APPLOG.ADI`), and a line for the screen.
 
+The last 16 bytes of the block belong to neither half: a number that every
+program keeps up until the power goes (how often the Wi-Fi module's storage was
+written to for its root certificates).
+
 Each half has a magic, a version, a length, a CRC-32 and the number of the
 hand-over it belongs to. A half that is damaged, stale or missing is ignored
 whole; an unknown record is skipped, so old and new programs work together.

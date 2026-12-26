@@ -39,7 +39,7 @@
 
 /* A root certificate to write to the module. */
 struct wifi_root {
-    const char *module_name;    /* DER file name on the module, e.g. "isrg_root_x1.der" */
+    const char *module_name;    /* DER file name on the module, e.g. "shackbox_isrg_root_x1.der" */
     const uint8_t *der;         /* the certificate in DER form */
     uint16_t der_len;
 };
@@ -76,14 +76,23 @@ enum wifi_roots_result {
     WIFI_ROOTS_OK,              /* every shipped root is present on the module */
     WIFI_ROOTS_NO_ROOTS,        /* enabled, but no roots embedded in this build */
     WIFI_ROOTS_MODULE_ERR,      /* the module refused a write, read or verify */
+    WIFI_ROOTS_GAVE_UP,         /* the same, at WIFI_ROOTS_TRIES starts: nothing is written any more */
     WIFI_ROOTS_WAITING,         /* ON, and the module has not been asked yet (Wi-Fi off, starting) */
 };
 
 /* The Wi-Fi task, every turn while the module runs: @want the SET row. Turned
  * ON, or the module started with it ON: the roots provisioned, once; a
- * failure is not tried again before the next start or the row's next ON, so
- * nothing is written over and over. OFF: not one call to the module. */
+ * failure is not tried again before the next start or the row's next ON. And
+ * no more than WIFI_ROOTS_TRIES times is anything written: a module that does
+ * not keep a root would be written to at every start. After that they are
+ * only read, those that are there are used, and it says GAVE_UP, until the
+ * row was OFF, or the radio was (every program that is started starts the
+ * module anew: the count goes from one to the next, launch.h
+ * launch_kept_get). OFF: not one call to the module. */
+#define WIFI_ROOTS_TRIES 3
 void wifi_roots_poll(int want);
+/* any task: 1 the SET row is ON (settings.h: that one value only) */
+int wifi_roots_wanted(void);
 
 /* any task: how it stands, for the SET row and LOG SEND */
 struct wifi_roots_status {
