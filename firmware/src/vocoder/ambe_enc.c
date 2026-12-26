@@ -12,6 +12,7 @@
 
 #include "ambe.h"
 #include "vmath.h"
+#include "vsimd.h"
 #include "ambe_tables.h"
 
 #ifndef M_PI
@@ -65,46 +66,52 @@ enum { ST_NONE, ST_TRACK, ST_REFINE, ST_SUBMULT, ST_SUBREFINE, ST_HARMONICS, ST_
 
 /* ---- constant tables, made once ---- */
 
-static float P_GRID[NP], LOG_P[NP];
+#define NP4 ((NP + 3) & ~3)  /* a table read four at a time */
+static float P_GRID[NP], LOG_P[NP4];
 static int LO[NP], HI[NP];
 static float WI2[NI], SUM_W4;
 static float LPF[21];
 static float WIN[NW], SUM_WIN2;
 static int tables_ready;
 
-static void fft(float *re, float *im, int n)
+/* The spectrum of the NW windowed samples x and 3 NW zeros after them, NFFT = 4 NW points in place of the general
+   transform: with the samples in bit-reversed order the first two stages only copy each one four times over. */
+static void fft_padded(const float *x, float *re, float *im)
 {
-    for (int i = 1, j = 0; i < n; i++) {
-        int bit = n >> 1;
+    const int n = NFFT;
+    for (int i = 0, j = 0; i < NW; i++) { /* j: i's bits the other way round, times 4 */
+        re[j] = re[j + 1] = re[j + 2] = re[j + 3] = x[i];
+        im[j] = im[j + 1] = im[j + 2] = im[j + 3] = 0;
+        int bit = NFFT / 2;
         for (; j & bit; bit >>= 1) {
             j ^= bit;
         }
         j ^= bit;
-        if (i < j) {
-            float t = re[i];
-            re[i] = re[j];
-            re[j] = t;
-            t = im[i];
-            im[i] = im[j];
-            im[j] = t;
-        }
     }
-    /* each stage's twiddle e^(-j 2 pi j / len) turned on by one step per j, not a sine per butterfly */
-    for (int len = 2; len <= n; len <<= 1) {
+    /* each stage's twiddle e^(-j 2 pi j / len) turned on by one step per j, not a sine per butterfly; four
+       butterflies side by side */
+    for (int len = 8; len <= n; len <<= 1) {
         float ang = -2 * M_PI / len, sr = vm_sin(ang), cr = vm_cos(ang), wr = 1, wi = 0;
-        for (int j = 0; j < len / 2; j++) {
-            for (int i = 0; i < n; i += len) {
-                float ur = re[i + j], ui = im[i + j];
-                float vr = re[i + j + len / 2] * wr - im[i + j + len / 2] * wi;
-                float vi = re[i + j + len / 2] * wi + im[i + j + len / 2] * wr;
-                re[i + j] = ur + vr;
-                im[i + j] = ui + vi;
-                re[i + j + len / 2] = ur - vr;
-                im[i + j + len / 2] = ui - vi;
+        const int h = len / 2;
+        for (int j = 0; j < h; j += 4) {
+            float w4r[4], w4i[4];
+            for (int q = 0; q < 4; q++) {
+                w4r[q] = wr;
+                w4i[q] = wi;
+                float t = wr * cr - wi * sr;
+                wi = wr * sr + wi * cr;
+                wr = t;
             }
-            float t = wr * cr - wi * sr;
-            wi = wr * sr + wi * cr;
-            wr = t;
+            const v4f vwr = v4_ld(w4r), vwi = v4_ld(w4i);
+            for (int i = j; i < n; i += len) {
+                float *r0 = re + i, *i0 = im + i, *r1 = r0 + h, *i1 = i0 + h;
+                v4f xr = v4_ld(r1), xi = v4_ld(i1), ur = v4_ld(r0), ui = v4_ld(i0);
+                v4f vr = v4_mls(v4_mul(xr, vwr), xi, vwi), vi = v4_mla(v4_mul(xr, vwi), xi, vwr);
+                v4_st(r0, v4_add(ur, vr));
+                v4_st(i0, v4_add(ui, vi));
+                v4_st(r1, v4_sub(ur, vr));
+                v4_st(i1, v4_sub(ui, vi));
+            }
         }
     }
 }
@@ -175,7 +182,12 @@ static void make_tables(void)
 #define WT_RES 16
 #define WT_BINS 28
 #define WT_LEN (WT_BINS * WT_RES + 2)
-static float WT[WT_LEN];
+/* WT[i] is at row i % WT_RES, column i / WT_RES, so that a band's bins (WT_RES points apart) lie side by side; WD
+   what the next point has more. The columns past the end are 0. Written by make_tables() before they are read
+   (tables_ready, in .bss), so out of the 6 MB, as D-STAR's codebooks below. */
+#define WT_COLS (WT_BINS + 8)
+static float WT[WT_RES][WT_COLS] __attribute__((section(".lowram"), aligned(16)));
+static float WD[WT_RES][WT_COLS] __attribute__((section(".lowram"), aligned(16)));
 
 static float dirichlet(float w)
 {
@@ -186,59 +198,108 @@ static float dirichlet(float w)
 static void make_wt(void)
 {
     const float T = 2 * M_PI / (NW - 1);
+    float last = 0;
+    memset(WT, 0, sizeof(WT));
+    memset(WD, 0, sizeof(WD));
     for (int i = 0; i < WT_LEN; i++) {
         float w = 2 * M_PI * i / (NFFT * WT_RES);
-        WT[i] = 0.54f * dirichlet(w) + 0.23f * (dirichlet(w - T) + dirichlet(w + T));
+        float v = 0.54f * dirichlet(w) + 0.23f * (dirichlet(w - T) + dirichlet(w + T));
+        if (i > 0) {
+            WD[(i - 1) % WT_RES][(i - 1) / WT_RES] = v - last;
+        }
+        if (i < WT_LEN - 1) {
+            WT[i % WT_RES][i / WT_RES] = v;
+        }
+        last = v;
     }
 }
 
-/* Least-squares fit of the window's transform at l w0 to the spectrum over each harmonic's band
-   (l - 0.5) w0 <= w_k < (l + 0.5) w0: A_l = sum W S / sum W^2, the band's energy en_l = sum |S|^2 and the error
-   en_l - |sum W S|^2 / sum W^2. W is real: spectrum() takes the window's linear phase out of S.
-   A_re, A_im, err, en: L + 1 entries each, [0] = 0 */
-static void harmonic_fit(const float *s_re, const float *s_im, float w0, int L, float *A_re, float *A_im,
-                         float *err, float *en)
+/* spectrum() leaves |S|^2 of bin k at fr[POWER_AT + k], for every bin a band can hold: L <= 0.9254 pi / w0 (and the
+   searches stop at 3 kHz), so the last band ends by bin 508 (D-STAR code 2 and like it) */
+#define POWER_AT NBINS
+#define POWER_BINS (NFFT - POWER_AT)
+#define FIT_BAND 64             /* a band's bins at most: NFFT / PMIN = 52, and the refinement's 3 % */
+#define FIT_L 64                /* harmonics at most, a multiple of 4 */
+
+/* The sums of the fit of the window's transform at l w0 (l = 1 .. L) to the spectrum over each harmonic's band
+   (l - 0.5) w0 <= w_k < (l + 0.5) w0: s[l - 1] = {sum W Re S, sum W Im S, sum W^2, sum |S|^2}. W is real: spectrum()
+   takes the window's linear phase out of S. The bands' ends are worked out four at a time first, by the NEON
+   into memory: a float compared or moved to the ARM's registers costs it the wait for the whole pipeline. */
+static void fit_sums(const ambe_encoder *e, float w0, int L, float s[][4])
 {
     const float u = w0 * (NFFT / (2 * M_PI)); /* the harmonics' spacing, bins */
-    for (int l = 0; l <= L; l++) {
-        A_re[l] = A_im[l] = err[l] = en[l] = 0;
+    static const float first[4] = {1, 2, 3, 4};
+    int32_t k0s[FIT_L], k1s[FIT_L], ics[FIT_L];
+    float fcs[FIT_L], gcs[FIT_L];
+    const v4f one = v4_dup(1), vu = v4_dup(u), hu = v4_dup(0.5f * u);
+    v4f vl = v4_ld(first);
+    for (int l = 0; l < L; l += 4) {
+        /* the band's bins k, lo <= k < hi; the window at k - c, WT_RES table points a bin: k WT_RES is whole, so the
+           point between two table entries is the same on each side of c: fc below it, 1 - fc above */
+        v4f c = v4_mul(vl, vu), lo = v4_sub(c, hu), hi = v4_add(c, hu), cr = v4_mul(c, v4_dup(WT_RES));
+        v4f k0 = v4_trunc(lo), k1 = v4_trunc(hi), ic = v4_trunc(cr), fc = v4_sub(cr, ic);
+        v4_sti(&k0s[l], v4_add(k0, v4_and(v4_gt(lo, k0), one)));
+        v4_sti(&k1s[l], v4_add(k1, v4_and(v4_gt(hi, k1), one)));
+        v4_sti(&ics[l], ic);
+        v4_st(&fcs[l], fc);
+        v4_st(&gcs[l], v4_sub(one, fc));
+        vl = v4_add(vl, v4_dup(4));
     }
-    for (int l = 1; l <= L; l++) {
-        /* the band's bins k, lo <= k < hi; the window at k - c, WT_RES table points a bin: k WT_RES is whole,
-           so the point between two table entries is the same on each side of c: fc below it, 1 - fc above */
-        float c = l * u, lo = c - 0.5f * u, hi = c + 0.5f * u, cr = c * WT_RES;
-        int k = (int)vm_floor(lo), ic = (int)cr;
-        float fc = cr - ic;
-        if (k < lo) {
-            k++;
-        }
-        if (k < 0) {
-            k = 0;
-        }
-        float nr = 0, ni = 0, ww = 0, e = 0;
-        for (; k < NBINS && k < hi; k++) {
-            int i;
-            float f;
-            if (k <= c) {
-                i = ic - k * WT_RES;
-                f = fc;
-            } else {
-                i = k * WT_RES - ic - 1;
-                f = 1 - fc;
-            }
-            float w = i < WT_LEN - 1 ? WT[i] + (WT[i + 1] - WT[i]) * f : 0;
-            nr += w * s_re[k];
-            ni += w * s_im[k];
-            ww += w * w;
-            e += s_re[k] * s_re[k] + s_im[k] * s_im[k];
-        }
-        if (ww <= 0) {
+    for (int l = 0; l < L; l++) {
+        const int k0 = k0s[l], k1 = k1s[l] < NBINS ? k1s[l] : NBINS, ic = ics[l], row = ic % WT_RES;
+        const int below = ic / WT_RES - k0 + 1, n = k1 - k0; /* bins at or below c, bins */
+        if (n <= 0 || n > FIT_BAND) {
+            s[l][0] = s[l][1] = s[l][2] = s[l][3] = 0;
             continue;
         }
-        A_re[l] = nr / ww;
-        A_im[l] = ni / ww;
-        en[l] = e;
-        err[l] = e - (nr * nr + ni * ni) / ww;
+        /* the window over the band: below c the columns fall as k rises, above it they rise */
+        float wbuf[FIT_BAND + 12], *w = wbuf + 4;
+        v4f f = v4_dup(fcs[l]);
+        const float *a = WT[row], *b = WD[row];
+        for (int i = 0; i < below; i += 4) {
+            v4_st(w + below - 4 - i, v4_rev(v4_mla(v4_ld(a + i), v4_ld(b + i), f)));
+        }
+        f = v4_dup(gcs[l]);
+        a = WT[WT_RES - 1 - row];
+        b = WD[WT_RES - 1 - row];
+        for (int i = 0; i < n - below; i += 4) {
+            v4_st(w + below + i, v4_mla(v4_ld(a + i), v4_ld(b + i), f));
+        }
+        /* the four sums, a bin at a time */
+        v2f sum[2] = {v2_dup(0), v2_dup(0)};
+        const float *re = e->fr + k0, *im = e->fi + k0, *pw = e->fr + POWER_AT + k0;
+        int m = n;
+        for (; m >= 4; m -= 4, w += 4, re += 4, im += 4, pw += 4) {
+            v4f vw = v4_ld(w);
+            v4_rows_add(sum, v4_mul(vw, v4_ld(re)), v4_mul(vw, v4_ld(im)), v4_mul(vw, vw), v4_ld(pw), 4);
+        }
+        if (m > 0) {
+            v4f vw = v4_ld(w);
+            v4_rows_add(sum, v4_mul(vw, v4_ld(re)), v4_mul(vw, v4_ld(im)), v4_mul(vw, vw), v4_ld(pw), m);
+        }
+        v2_st(&s[l][0], sum[0]);
+        v2_st(&s[l][2], sum[1]);
+    }
+}
+
+/* Least-squares fit of the window's transform to the harmonics: A_l = sum W S / sum W^2, the band's energy
+   en_l = sum |S|^2 and the error en_l - |sum W S|^2 / sum W^2.
+   A_re, A_im, err, en: L + 1 entries each, [0] = 0 */
+static void harmonic_fit(const ambe_encoder *e, float w0, int L, float *A_re, float *A_im, float *err, float *en)
+{
+    float s[FIT_L][4]; /* nr, ni, ww, e */
+    fit_sums(e, w0, L, s);
+    A_re[0] = A_im[0] = err[0] = en[0] = 0;
+    for (int l = 1; l <= L; l++) {
+        const float *q = s[l - 1];
+        if (q[2] <= 0) {
+            A_re[l] = A_im[l] = err[l] = en[l] = 0;
+            continue;
+        }
+        A_re[l] = q[0] / q[2];
+        A_im[l] = q[1] / q[2];
+        en[l] = q[3];
+        err[l] = q[3] - (q[0] * q[0] + q[1] * q[1]) / q[2];
     }
 }
 
@@ -252,22 +313,34 @@ static inline float xin(const ambe_encoder *e, long a)
 }
 
 
+/* n input samples from absolute index a on */
+static void xcopy(const ambe_encoder *e, long a, float *out, int n)
+{
+    long i = a - (e->n_in - AMBE_ENC_HIST);
+    if (i >= 0 && i + n <= AMBE_ENC_HIST) {
+        memcpy(out, &e->x[i], sizeof(float) * n);
+        return;
+    }
+    for (int j = 0; j < n; j++) {
+        out[j] = xin(e, a + j);
+    }
+}
+
 /* the windowed spectrum of frame k (NW samples at CENTER, mean removed) */
 static void spectrum(ambe_encoder *e, long k)
 {
     float *r = e->fr, *m = e->fi;
     float s[NW], mean = 0;
     long a = N * k + CENTER - NW / 2;
+    xcopy(e, a, s, NW);
     for (int i = 0; i < NW; i++) {
-        s[i] = xin(e, a + i);
         mean += s[i];
     }
     mean /= NW;
-    for (int i = 0; i < NFFT; i++) {
-        r[i] = i < NW ? (s[i] - mean) * WIN[i] : 0;
-        m[i] = 0;
+    for (int i = 0; i < NW; i++) {
+        s[i] = (s[i] - mean) * WIN[i];
     }
-    fft(r, m, NFFT);
+    fft_padded(s, r, m);
     /* times e^(j w (NW - 1) / 2): the window centred, its transform real; the phase turned on a bin at a time */
     float st = vm_sin(M_PI * (NW - 1) / NFFT), ct = vm_cos(M_PI * (NW - 1) / NFFT), c = 1, sn = 0;
     for (int i = 0; i < NBINS; i++) {
@@ -278,14 +351,17 @@ static void spectrum(ambe_encoder *e, long k)
         sn = c * st + sn * ct;
         c = t;
     }
+    for (int i = 0; i < POWER_BINS; i++) {
+        r[POWER_AT + i] = r[i] * r[i] + m[i] * m[i];
+    }
 }
 
 static float frame_energy_db(const ambe_encoder *e, long k)
 {
     float s[NW], mean = 0, p = 0;
     long a = N * k + CENTER - NW / 2;
+    xcopy(e, a, s, NW);
     for (int i = 0; i < NW; i++) {
-        s[i] = xin(e, a + i);
         mean += s[i];
     }
     mean /= NW;
@@ -299,17 +375,20 @@ static float frame_energy_db(const ambe_encoder *e, long k)
 
 static void compute_E(const ambe_encoder *e, long k, float *E)
 {
-    float xs[NI + 20], s[NI], sw[NI], num0 = 0, raw = 0;
+    float xs[NI + 28] = {0}, s[NI + 7], sw[NI], num0 = 0, raw = 0;
     long a = N * k + CENTER - NI / 2;
-    for (int i = 0; i < NI + 20; i++) { /* the input, 10 samples more each side for the low-pass */
-        xs[i] = xin(e, a - 10 + i);
+    xcopy(e, a - 10, xs, NI + 20);      /* the input, 10 samples more each side for the low-pass */
+    for (int i = 0; i < NI; i += 8) {   /* low-passed to 1 kHz */
+        v4f v = v4_dup(0), w = v;
+        for (int t = 0; t < 21; t++) {
+            const v4f h = v4_dup(LPF[t]);
+            v = v4_mla(v, h, v4_ld(xs + i + t));
+            w = v4_mla(w, h, v4_ld(xs + i + t + 4));
+        }
+        v4_st(s + i, v);
+        v4_st(s + i + 4, w);
     }
     for (int i = 0; i < NI; i++) {
-        float v = 0;                    /* low-passed to 1 kHz */
-        for (int t = 0; t < 21; t++) {
-            v += LPF[t] * xs[i + t];
-        }
-        s[i] = v;
         float x = xs[i + 10];
         sw[i] = s[i] * WI2[i];
         num0 += s[i] * s[i] * WI2[i];
@@ -321,25 +400,37 @@ static void compute_E(const ambe_encoder *e, long k, float *E)
         }
         return;
     }
-    float r[NI / 2 + 2];
-    for (int t = 0; t <= NI / 2 + 1; t++) {
-        float c = 0;
-        for (int i = 0; i + t < NI; i++) {
-            c += sw[i] * sw[i + t];
+    float r[NI / 2 + 2]; /* 152 lags, 8 at a time */
+    for (int t = 0; t <= NI / 2 + 1; t += 8) {
+        v4f c = v4_dup(0), d = c;
+        const float *q = sw + t;
+        int i = 0;
+        for (; i + t + 7 < NI; i++) {
+            const v4f x = v4_dup(sw[i]);
+            c = v4_mla(c, x, v4_ld(q + i));
+            d = v4_mla(d, x, v4_ld(q + i + 4));
         }
-        r[t] = c;
+        v4_st(r + t, c);
+        v4_st(r + t + 4, d);
+        for (; i + t < NI; i++) {       /* the last ones of the shorter lags */
+            for (int m = 0; i + t + m < NI; m++) {
+                r[t + m] += sw[i] * sw[i + t + m];
+            }
+        }
     }
     for (int i = 0; i < NP; i++) {
         float P = P_GRID[i], tot = 0;
-        int nl = (int)((NI / 2) / P);
-        for (int m = 1; m <= nl; m++) {
-            float lag = P * m;
-            int t = (int)vm_floor(lag);
-            float f = lag - t;
-            tot += f == 0 ? r[t] : r[t] * (1 - f) + r[t + 1] * f;
+        if (P > TRACK_PMAX) {
+            E[i] = 1.0;
+            continue;
+        }
+        const int p2 = 2 * PMIN + i;    /* 2 P: the lags P m are halves of a sample */
+        for (int lag2 = p2; lag2 <= 2 * (NI / 2); lag2 += p2) {
+            int t = lag2 >> 1;
+            tot += lag2 & 1 ? r[t] * 0.5f + r[t + 1] * 0.5f : r[t];
         }
         tot = r[0] + 2 * tot;
-        E[i] = P > TRACK_PMAX ? 1.0 : (num0 - P * tot) / (num0 * (1 - P * SUM_W4));
+        E[i] = (num0 - P * tot) / (num0 * (1 - P * SUM_W4));
     }
 }
 
@@ -350,19 +441,13 @@ static void compute_E(const ambe_encoder *e, long k, float *E)
 static int window_E_step(ambe_encoder *e, long k)
 {
     if (e->E_need < 0) {
-        float tmp[3][NP];
-        int have[3] = {0, 0, 0};
-        for (int i = 0; i < 3; i++) {
-            long f = k + i;
-            if (f >= e->E_frame && f <= e->E_frame + 2) {
-                memcpy(tmp[i], e->E[f - e->E_frame], sizeof(tmp[i]));
-                have[i] = 1;
-            }
-        }
+        long d = k - e->E_frame; /* frames on since: those still there move down (k only rises) */
         e->E_need = 0;
         for (int i = 0; i < 3; i++) {
-            if (have[i]) {
-                memcpy(e->E[i], tmp[i], sizeof(tmp[i]));
+            if (d >= 0 && d + i <= 2) {
+                if (d > 0) {
+                    memcpy(e->E[i], e->E[d + i], sizeof(e->E[i]));
+                }
             } else {
                 e->E_need |= 1 << i;
             }
@@ -399,37 +484,63 @@ static void best_from(const float *cost, int j, float *val, int *idx)
 /* best_from() for every j, its value only: out[j] = the least over LO[j] <= i < HI[j] of
    cost[i] + a |LOG_P[i] - LOG_P[j]|. LOG_P rises with i, so it is the lesser of the least of cost[i] - a LOG_P[i]
    over [LO[j], j], plus a LOG_P[j], and of cost[i] + a LOG_P[i] over [j, HI[j]), less a LOG_P[j]: two sliding
-   minimums (LO and HI rise with j), each index in and out of a queue once, not 0.4 P compared for each j. */
+   minimums (LO and HI rise with j), each index in and out of a queue once, not 0.4 P compared for each j. The
+   queues compare the floats' bits as whole numbers (order()): the ARM waits for each comparison of floats. */
+static inline int32_t order(int32_t bits) /* a float's bits -> a whole number that rises with it */
+{
+    return bits ^ ((bits >> 31) & 0x7FFFFFFF);
+}
+
 static void best_all(const float *cost, float *out)
 {
-    const float a = PITCH_JUMP_COST;
-    float g[NP];
-    int q[NP], h = 0, t = 0;
+    union {
+        float f[NP + 3];
+        int32_t i[NP + 3];
+    } g;
+    int32_t o[NP]; /* order() of g */
+    uint8_t q[NP], at[NP + 3]; /* NP < 256 */
+    const v4f a = v4_dup(PITCH_JUMP_COST);
+    int h = 0, t = 0;
+    for (int j = 0; j < NP; j += 4) {
+        v4_st(&g.f[j], v4_sub(v4_ld(cost + j), v4_mul(a, v4_ld(LOG_P + j))));
+    }
     for (int j = 0; j < NP; j++) {
-        g[j] = cost[j] - a * LOG_P[j];
-        while (t > h && g[q[t - 1]] >= g[j]) {
+        const int32_t oj = order(g.i[j]);
+        const int lo = LO[j];
+        o[j] = oj;
+        while (t > h && o[q[t - 1]] >= oj) {
             t--;
         }
         q[t++] = j;
-        while (q[h] < LO[j]) {
+        while (q[h] < lo) {
             h++;
         }
-        out[j] = g[q[h]] + a * LOG_P[j];
+        at[j] = q[h];
+    }
+    for (int j = 0; j < NP; j++) {
+        out[j] = g.f[at[j]] + PITCH_JUMP_COST * LOG_P[j];
     }
     h = t = 0;
+    for (int j = 0; j < NP; j += 4) {
+        v4_st(&g.f[j], v4_add(v4_ld(cost + j), v4_mul(a, v4_ld(LOG_P + j))));
+    }
     for (int j = NP - 1; j >= 0; j--) {
-        g[j] = cost[j] + a * LOG_P[j];
-        while (t > h && g[q[t - 1]] >= g[j]) {
+        const int32_t oj = order(g.i[j]);
+        const int hi = HI[j];
+        o[j] = oj;
+        while (t > h && o[q[t - 1]] >= oj) {
             t--;
         }
         q[t++] = j;
-        while (q[h] >= HI[j]) {
+        while (q[h] >= hi) {
             h++;
         }
-        float r = g[q[h]] - a * LOG_P[j];
-        if (r < out[j]) {
-            out[j] = r;
-        }
+        at[j] = q[h];
+    }
+    for (int j = 0; j < NP; j += 4) {
+        const float r4[4] = {g.f[at[j]], g.f[at[j + 1]], g.f[at[j + 2]], g.f[at[j + 3]]};
+        v4f r = v4_sub(v4_ld(r4), v4_mul(a, v4_ld(LOG_P + j))), was = v4_ld(out + j);
+        v4_st(out + j, v4_sel(v4_gt(was, r), r, was));
     }
 }
 
@@ -444,7 +555,7 @@ static float track(ambe_encoder *e)
     int iB;
     best_from(E0, i1, &cB, &iB);
     float ceB = cB + e1 + e2;
-    float c12[NP], ceF[NP];
+    float c12[NP4], ceF[NP4];
     best_all(E2, c12);
     for (int j = 0; j < NP; j++) {
         c12[j] += E1[j];
@@ -462,8 +573,9 @@ static float track(ambe_encoder *e)
     float cF = ceF[iF];
     for (int d = (int)(P_GRID[iF] / PMIN); d > 1; d--) {
         float target = P_GRID[iF] / d;
-        int j = 0;
-        for (int i = 1; i < NP; i++) {
+        int near = (int)(2 * (target - PMIN)); /* the grid has a point each 0.5 */
+        int j = near > 1 ? near - 1 : 0;
+        for (int i = j + 1; i < NP && i <= near + 2; i++) {
             if (vm_fabs(P_GRID[i] - target) < vm_fabs(P_GRID[j] - target)) {
                 j = i;
             }
@@ -486,18 +598,20 @@ static float track(ambe_encoder *e)
 
 /* ---- pitch refinement (py Analyzer.refine, pitch) ---- */
 
-static float fit_error(const float *sr, const float *si, float q)
+static float fit_error(const ambe_encoder *enc, float q)
 {
     int L = (int)(REFINE_FMAX / ((float)FS / q));
     if (L < 1) {
         L = 1;
     }
-    float ar[64], ai[64], err[64], en[64];
-    harmonic_fit(sr, si, 2 * M_PI / q, L, ar, ai, err, en);
-    float se = 0, sn = 0;
-    for (int l = 1; l <= L; l++) {
-        se += err[l];
-        sn += en[l];
+    float s[FIT_L][4], se = 0, sn = 0; /* as harmonic_fit(), the errors and energies only */
+    fit_sums(enc, 2 * M_PI / q, L, s);
+    for (int l = 0; l < L; l++) {
+        if (s[l][2] <= 0) {
+            continue;
+        }
+        se += s[l][3] - (s[l][0] * s[l][0] + s[l][1] * s[l][1]) / s[l][2];
+        sn += s[l][3];
     }
     return se / (sn > 1e-9 ? sn : 1e-9);
 }
@@ -524,12 +638,11 @@ static void refine_start(ambe_encoder *e, float p)
 static int refine_run(ambe_encoder *e, int n)
 {
     const float span = 0.03;
-    const float *sr = e->fr, *si = e->fi;
     struct ambe_refine *r = &e->rf;
     for (; n > 0; n--) {
         if (r->ph == 0) {
             float qi = r->p * (1 - span) + (2 * r->p * span) * r->i / 12;
-            float ei = fit_error(sr, si, qi);
+            float ei = fit_error(e, qi);
             if (r->i == 0) {
                 r->e = ei;
                 r->q = qi;
@@ -544,9 +657,9 @@ static int refine_run(ambe_encoder *e, int n)
         } else if (r->ph == 1) {
             if (!(r->i & 1)) {
                 r->q0 = r->q;
-                r->em = fit_error(sr, si, r->q0 - r->step);
+                r->em = fit_error(e, r->q0 - r->step);
             } else {
-                float ep = fit_error(sr, si, r->q0 + r->step);
+                float ep = fit_error(e, r->q0 + r->step);
                 tmin(&r->e, &r->q, r->em, r->q0 - r->step);
                 tmin(&r->e, &r->q, ep, r->q0 + r->step);
                 r->step /= 2;
@@ -555,10 +668,10 @@ static int refine_run(ambe_encoder *e, int n)
                 r->ph = 2;
             }
         } else if (r->ph == 2) {
-            r->el = fit_error(sr, si, r->q - r->step);
+            r->el = fit_error(e, r->q - r->step);
             r->ph = 3;
         } else {
-            float el = r->el, er = fit_error(sr, si, r->q + r->step), e0 = r->e;
+            float el = r->el, er = fit_error(e, r->q + r->step), e0 = r->e;
             float den = el - 2 * e0 + er;
             if (den > 0) {
                 float t = 0.5 * (el - er) / den;
@@ -581,7 +694,7 @@ static float pitch_end(ambe_encoder *e, float w0)
         float h = w0 / 2;
         int n = (int)(2000 / (FS * h / (2 * M_PI)));
         float ar[64], ai[64], er[64], en[64];
-        harmonic_fit(e->fr, e->fi, h, n, ar, ai, er, en);
+        harmonic_fit(e, h, n, ar, ai, er, en);
         float odd = 0, even = 0;
         for (int l = 1; l <= n; l++) {
             float f = l * FS * h / (2 * M_PI);
@@ -689,12 +802,21 @@ static int vuv(int c, int j) /* voicing code c's decision for band j (0 .. 7) */
 
 static int nearest_b0(float w0)
 {
-    float lw = vm_log(w0 / (2 * M_PI));
-    int best = 0;
-    float bd = 0;
-    for (int i = 0; i < rate->nb0; i++) {
+    float f = w0 / (2 * M_PI), lw = vm_log(f), bd = 0;
+    /* the codes' pitch falls as they rise: the first at or below f, by halving; the nearest is it or one beside */
+    int lo = 0, hi = rate->nb0;
+    while (lo < hi) {
+        int m = (lo + hi) / 2;
+        if (f0_of(m) > f) {
+            lo = m + 1;
+        } else {
+            hi = m;
+        }
+    }
+    int first = lo > 2 ? lo - 2 : 0, best = first;
+    for (int i = first; i < rate->nb0 && i <= lo + 1; i++) {
         float d = vm_fabs(vm_log(f0_of(i)) - lw);
-        if (i == 0 || d < bd) {
+        if (i == first || d < bd) {
             bd = d;
             best = i;
         }
@@ -703,14 +825,14 @@ static int nearest_b0(float w0)
 }
 
 /* -> b0 of w0 and L; voiced[1..L], log2a[1..L], en[1..L] */
-static int harmonics(ambe_encoder *e, const float *sr, const float *si, float w0, float level, float track_e,
+static int harmonics(ambe_encoder *e, float w0, float level, float track_e,
                      int *voiced, float *log2a, float *en)
 {
     int b0 = nearest_b0(w0);
     w0 = 2 * M_PI * f0_of(b0);
     int L = L_of(b0);
     float ar[64], ai[64], err[64];
-    harmonic_fit(sr, si, w0, L, ar, ai, err, en);
+    harmonic_fit(e, w0, L, ar, ai, err, en);
     float e_b[9] = {0}, n_b[9] = {0};
     int band[64];
     for (int l = 1; l <= L; l++) {
@@ -736,17 +858,17 @@ static int harmonics(ambe_encoder *e, const float *sr, const float *si, float w0
     }
     for (int l = 1; l <= L; l++) {
         voiced[l] = vb[band[l] < 7 ? band[l] : 7] && en[l] > 0;
-        float av = 2 * vm_sqrt(ar[l] * ar[l] + ai[l] * ai[l]) / (dstar_rate ? DSTAR_OUT_GAIN : OUT_GAIN);
-        float au = vm_sqrt(4 * en[l] / (NFFT * SUM_WIN2)) / (dstar_rate ? DSTAR_OUT_GAIN : OUT_GAIN);
-        log2a[l] = vm_log2(voiced[l] ? (av > 1e-3 ? av : 1e-3) : (au > 1e-3 ? au : 1e-3));
+        float a = voiced[l] ? 2 * vm_sqrt(ar[l] * ar[l] + ai[l] * ai[l]) / (dstar_rate ? DSTAR_OUT_GAIN : OUT_GAIN)
+                            : vm_sqrt(4 * en[l] / (NFFT * SUM_WIN2)) / (dstar_rate ? DSTAR_OUT_GAIN : OUT_GAIN);
+        log2a[l] = vm_log2(a > 1e-3 ? a : 1e-3);
     }
     return b0;
 }
 
-static void noise_amplitudes(const float *sr, const float *si, float *log2a)
+static void noise_amplitudes(const ambe_encoder *e, float *log2a)
 {
     float ar[16], ai[16], err[16], en[16];
-    harmonic_fit(sr, si, 2 * M_PI / 32, 14, ar, ai, err, en);
+    harmonic_fit(e, 2 * M_PI / 32, 14, ar, ai, err, en);
     for (int l = 1; l <= 14; l++) {
         float a = vm_sqrt(4 * en[l] / (NFFT * SUM_WIN2)) / OUT_GAIN;
         log2a[l] = vm_log2(a > 1e-3 ? a : 1e-3);
@@ -760,13 +882,14 @@ static const float *hoc_table(int i, int c)
     return rate->hoc[i][c * rate->hoc_step[i]];
 }
 
-/* C(k) = 1/J sum_j x(j) vm_cos(pi k (j - 0.5) / J), k = 0..J-1 */
+/* C(k) = 1/J sum_j x(j) cos(pi k (j - 0.5) / J), k = 0..J-1 and under AMBE_KMAX (the quantizer takes no more) */
 static void dct(const float *x, int J, float *C)
 {
-    for (int k = 0; k < J; k++) {
+    for (int k = 0; k < J && k < AMBE_KMAX; k++) {
+        const float *cs = ambe_dct_cos(J, k);
         float s = 0;
-        for (int j = 1; j <= J; j++) {
-            s += x[j - 1] * vm_cos(M_PI * k * (j - 0.5) / J);
+        for (int j = 0; j < J; j++) {
+            s += x[j] * cs[j];
         }
         C[k] = s / J;
     }
@@ -779,7 +902,7 @@ static void recon_matrices(int L, float A24[][4], float A58[][4], float H[4][57]
     float CR[8][8];
     for (int i = 1; i <= 8; i++) {
         for (int m = 1; m <= 8; m++) {
-            CR[i - 1][m - 1] = (m == 1 ? 1 : 2) * vm_cos(M_PI * (m - 1) * (i - 0.5) / 8);
+            CR[i - 1][m - 1] = (m == 1 ? 1 : 2) * ambe_cos8[m - 1][i - 1];
         }
     }
     const float rc = 1 / (2 * vm_sqrt(2.0));
@@ -799,9 +922,9 @@ static void recon_matrices(int L, float A24[][4], float A58[][4], float H[4][57]
         int n = (J < 6 ? J : 6) - 2;
         hn[i] = n > 0 ? n : 0;
         for (int jj = 1; jj <= J; jj++) {
-            float idct[17];
-            for (int k = 1; k <= J; k++) {
-                idct[k - 1] = (k == 1 ? 1 : 2) * vm_cos(M_PI * (k - 1) * (jj - 0.5) / J);
+            float idct[AMBE_KMAX];
+            for (int k = 1; k <= J && k <= AMBE_KMAX; k++) {
+                idct[k - 1] = (k == 1 ? 1 : 2) * ambe_dct_cos(J, k - 1)[jj - 1];
             }
             for (int m = 0; m < 8; m++) {
                 A[s + jj - 1][m] += idct[0] * Cg[2 * i][m] + (J >= 2 ? idct[1] * Cg[2 * i + 1][m] : 0);
@@ -862,34 +985,36 @@ static int smallest(const float *v, int n, int k, int *out)
     return m;
 }
 
-/* sum_l w_l x_l y_l */
-static float wdot(const float *w, const float *x, const float *y, int L)
-{
-    float s = 0;
-    for (int l = 0; l < L; l++) {
-        s += (w ? w[l] : 1.0) * x[l] * y[l];
-    }
-    return s;
-}
-
-/* Gram matrix G = X' W X and b = X' W t of the n columns X[.][c] (stride 4) */
+/* Gram matrix G = X' W X and b = X' W t of the n columns X[.][c] (3: the fourth is 0), W the weights or NULL (1) */
 static void gram(const float *w, float X[][4], int n, const float *t, int L, float G[4][4], float *bv)
 {
-    float col[4][57];
-    for (int c = 0; c < n; c++) {
-        for (int l = 0; l < L; l++) {
-            col[c][l] = X[l][c];
+    v4f g0 = v4_dup(0), g1 = g0, g2 = g0, g3 = g0, b = g0;
+    for (int l = 0; l < L; l++) {
+        const v4f x = v4_ld(X[l]), wx = w ? v4_mul(v4_dup(w[l]), x) : x;
+        float c[4];
+        v4_st(c, wx);
+        g0 = v4_mla(g0, v4_dup(c[0]), x);
+        g1 = v4_mla(g1, v4_dup(c[1]), x);
+        g2 = v4_mla(g2, v4_dup(c[2]), x);
+        g3 = v4_mla(g3, v4_dup(c[3]), x);
+        b = v4_mla(b, wx, v4_dup(t[l]));
+    }
+    v4_st(G[0], g0);
+    v4_st(G[1], g1);
+    v4_st(G[2], g2);
+    v4_st(G[3], g3);
+    for (int c = 0; c < 4; c++) {
+        for (int d = 0; d < c; d++) {
+            G[c][d] = G[d][c];
         }
     }
+    float b4[4];
+    v4_st(b4, b);
     for (int c = 0; c < n; c++) {
-        for (int d = c; d < n; d++) {
-            G[c][d] = G[d][c] = wdot(w, col[c], col[d], L);
-        }
-        bv[c] = wdot(w, col[c], t, L);
+        bv[c] = b4[c];
     }
 }
 
-/* v' G v - 2 v' b */
 /* v' G v - 2 bv' v for v of n = 3 or 4: written out (the same sums in the same order as a loop), as the
    quantizer takes it some 800 times a frame */
 static float quad(float G[4][4], const float *bv, const float *v, int n)
@@ -907,12 +1032,42 @@ static float quad(float G[4][4], const float *bv, const float *v, int n)
            v3 * (G[3][0] * v0 + G[3][1] * v1 + G[3][2] * v2 + G[3][3] * v3 - 2 * bv[3]);
 }
 
+/* quad() of each of a codebook's cnt entries (a multiple of 4; n = 3 or 4 floats each), four at a time */
+static void quad_all(float G[4][4], const float *bv, const float *tab, int n, int cnt, float *out)
+{
+    v4f g[4][4], b2[4];
+    for (int c = 0; c < n; c++) {
+        for (int d = 0; d < n; d++) {
+            g[c][d] = v4_dup(G[c][d]);
+        }
+        b2[c] = v4_dup(2 * bv[c]);
+    }
+    for (int i = 0; i < cnt; i += 4, tab += 4 * n) {
+        v4f v[4], s = v4_dup(0);
+        if (n == 3) {
+            v4_ld3(tab, v);
+        } else {
+            v4_ld4(tab, v);
+        }
+        for (int c = 0; c < n; c++) {
+            v4f q = v4_mla(v4_mla(v4_mul(g[c][0], v[0]), g[c][1], v[1]), g[c][2], v[2]);
+            if (n == 4) {
+                q = v4_mla(q, g[c][3], v[3]);
+            }
+            q = v4_mul(v[c], v4_sub(q, b2[c]));
+            s = c ? v4_add(s, q) : q;
+        }
+        v4_st(out + i, s);
+    }
+}
+
 /* PRBA and HOC by the weighted error of the reconstructed residual (py Quantizer._weighted): sum_l w_l (T_l - r_l)^2
    with the means taken out, w_l = (M_l / max M)^0.5. b3 among its 32 best unweighted entries, b4 among its 16 best,
    every pair; then each block's HOC given the rest. The errors are quadratic forms in the 3 or 4 codebook values. */
 /* weighted() in two steps (ambe_enc_step), its state here: the matrices, the weights and the target, and the
    candidates the first step picks */
 static float A24[57][4], A58[57][4], H[4][57][4];
+static int recon_L, recon_hn[4]; /* the L they were made for (0: none yet) */
 static struct {
     int b[9], L, silence, hn[4], c3[32], c4[16];
     float r[58], w[57], rc[57], target[57];
@@ -923,15 +1078,19 @@ static void weighted_a(int *b, const float *r, const float *log2ml, int L)
 {
     float *w = Q.w, *rc = Q.rc, *target = Q.target;
     int *hn = Q.hn, *c3 = Q.c3, *c4 = Q.c4;
-    recon_matrices(L, A24, A58, H, hn);
-    float mx = log2ml[1], rm = 0;
+    if (L != recon_L) { /* they hang on L only: kept from the last frame when it had as many harmonics */
+        recon_matrices(L, A24, A58, H, recon_hn);
+        recon_L = L;
+    }
+    memcpy(hn, recon_hn, sizeof(recon_hn));
+    float mx = log2ml[1], rm = 0; /* vm_pow(2, y) is vm_exp2(y): vm_log2(2) is 1 */
     for (int l = 1; l <= L; l++) {
         mx = log2ml[l] > mx ? log2ml[l] : mx;
         rm += r[l];
     }
     rm /= L;
     for (int l = 0; l < L; l++) {
-        w[l] = vm_pow(2.0, 0.5 * (log2ml[l + 1] - mx));
+        w[l] = vm_exp2(0.5 * (log2ml[l + 1] - mx));
         rc[l] = r[l + 1] - rm;
         target[l] = rc[l];
     }
@@ -944,13 +1103,9 @@ static void weighted_a(int *b, const float *r, const float *log2ml, int L)
     /* candidates: the best unweighted entries */
     float G[4][4], g[4], e24[512], e58[128];
     gram(NULL, A24, 3, target, L, G, g);
-    for (int c = 0; c < 512; c++) {
-        e24[c] = quad(G, g, rate->prba24[c], 3);
-    }
+    quad_all(G, g, rate->prba24[0], 3, 512, e24);
     gram(NULL, A58, 4, target, L, G, g);
-    for (int c = 0; c < 128; c++) {
-        e58[c] = quad(G, g, rate->prba58[c], 4);
-    }
+    quad_all(G, g, rate->prba58[0], 4, 128, e58);
     smallest(e24, 512, 32, c3);
     smallest(e58, 128, 16, c4);
 }
@@ -1056,14 +1211,27 @@ static void quantize_a(ambe_encoder *e, int b0, const int *vl, const float *log2
     } else {
         f0 = f0_of(b0);
         L = L_of(b0);
-        float best = 0;
-        for (int c = 0; c < rate->nvuv; c++) {
-            float s = 0;
-            for (int l = 1; l <= L; l++) {
-                s += weight[l] * (vuv(c, (int)(l * 16.0 * f0)) != vl[l]);
+        /* each code's cost: the weights of the harmonics it has the other way, summed for four codes at a time */
+        uint32_t vm[8][32]; /* band j, code c: all ones when voiced */
+        float s[32] = {0}, best = 0;
+        const int nc = rate->nvuv; /* 16 or 32 */
+        for (int j = 0; j < 8; j++) {
+            for (int c = 0; c < nc; c++) {
+                vm[j][c] = vuv(c, j) ? 0xFFFFFFFFu : 0;
             }
-            if (c == 0 || s < best) {
-                best = s;
+        }
+        for (int l = 1; l <= L; l++) {
+            int j = (int)(l * 16.0 * f0);
+            const uint32_t *m = vm[j > 7 ? 7 : j];
+            const v4m have = v4_dupmask(vl[l] ? 0xFFFFFFFFu : 0);
+            const v4f wl = v4_dup(weight[l]);
+            for (int c = 0; c < nc; c += 4) {
+                v4_st(s + c, v4_add(v4_ld(s + c), v4_and(v4_xor(v4_ldmask(m + c), have), wl)));
+            }
+        }
+        for (int c = 0; c < nc; c++) {
+            if (c == 0 || s[c] < best) {
+                best = s[c];
                 b[1] = c;
             }
         }
@@ -1278,7 +1446,7 @@ int ambe_enc_step(ambe_encoder *e, uint8_t out9[9])
         }
         return 0;
     case ST_HARMONICS:
-        e->b0 = harmonics(e, e->fr, e->fi, pitch_end(e, e->w0), e->level, e->track_e, e->voiced, e->log2a, e->en);
+        e->b0 = harmonics(e, pitch_end(e, e->w0), e->level, e->track_e, e->voiced, e->log2a, e->en);
         e->st = ST_QUANTIZE;
         return 0;
     case ST_QUANTIZE:
@@ -1297,7 +1465,7 @@ int ambe_enc_step(ambe_encoder *e, uint8_t out9[9])
             e->st = ST_NONE;
             return 1;
         }
-        noise_amplitudes(e->fr, e->fi, e->log2a);
+        noise_amplitudes(e, e->log2a);
         quantize_a(e, 124, NULL, e->log2a, NULL);
         e->st = ST_PAIRS;
         return 0;

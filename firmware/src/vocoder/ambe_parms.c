@@ -12,8 +12,36 @@
 #define M_PI 3.14159265358979323846
 #endif
 
+/* Written before they are read (cos_ready, in .bss), so out of the 6 MB, as ambe_enc.c's D-STAR codebooks. A cosine
+   for each term of each DCT was some 4 x 250 (at most 4 x 800) a frame of a transcoded call */
+float ambe_dct_cos_tab[AMBE_KMAX * AMBE_JMAX * (AMBE_JMAX + 1) / 2] __attribute__((section(".lowram"), aligned(4)));
+float ambe_cos8[8][8] __attribute__((section(".lowram"), aligned(4)));
+static int cos_ready;
+
+void ambe_cos_init(void)
+{
+    if (cos_ready) {
+        return;
+    }
+    for (int J = 1; J <= AMBE_JMAX; J++) {
+        for (int k = 0; k < AMBE_KMAX; k++) {
+            float *c = &ambe_dct_cos_tab[AMBE_KMAX * (J * (J - 1) / 2) + J * k];
+            for (int j = 1; j <= J; j++) {
+                c[j - 1] = vm_cos(M_PI * k * (j - 0.5) / J);
+            }
+        }
+    }
+    for (int k = 0; k < 8; k++) {
+        for (int i = 1; i <= 8; i++) {
+            ambe_cos8[k][i - 1] = vm_cos(M_PI * k * (i - 0.5) / 8);
+        }
+    }
+    cos_ready = 1;
+}
+
 void ambe_parms_init(ambe_parms *p)
 {
+    ambe_cos_init();
     memset(p, 0, sizeof(*p));
     p->w0 = 0.09378;
     p->L = 30;
@@ -54,7 +82,7 @@ static void spectrum(ambe_parms *cur, ambe_parms *prev, const float prba24[3], c
     for (int i = 1; i <= 8; i++) {
         ambe_real s = 0;
         for (int m = 1; m <= 8; m++) {
-            s += (m == 1 ? 1 : 2) * Gm[m] * vm_cos(M_PI * (m - 1) * (i - 0.5) / 8);
+            s += (m == 1 ? 1 : 2) * Gm[m] * ambe_cos8[m - 1][i - 1];
         }
         Ri[i] = s;
     }
@@ -72,7 +100,7 @@ static void spectrum(ambe_parms *cur, ambe_parms *prev, const float prba24[3], c
     for (int i = 1; i <= 4; i++) {
         const float *h = hoc[i - 1];
         for (int k = 3; k <= Ji[i]; k++) {
-            Cik[i][k] = k > 6 ? 0.0 : h[k - 3];
+            Cik[i][k] = k > AMBE_KMAX ? 0.0 : h[k - 3];
         }
     }
     /* inverse DCT of each block: the prediction residuals Tl */
@@ -80,13 +108,17 @@ static void spectrum(ambe_parms *cur, ambe_parms *prev, const float prba24[3], c
     int n = 1;
     for (int i = 1; i <= 4; i++) {
         int ji = Ji[i];
-        for (int j = 1; j <= ji; j++) {
-            ambe_real s = 0;
-            for (int k = 1; k <= ji; k++) {
-                s += (k == 1 ? 1 : 2) * Cik[i][k] * vm_cos(M_PI * (k - 1) * (j - 0.5) / ji);
-            }
-            Tl[n++] = s;
+        for (int j = 0; j < ji; j++) {
+            Tl[n + j] = 0;
         }
+        for (int k = 1; k <= ji && k <= AMBE_KMAX; k++) { /* the rest are 0 */
+            const float *cs = ambe_dct_cos(ji, k - 1);
+            const ambe_real a = (k == 1 ? 1 : 2) * Cik[i][k];
+            for (int j = 0; j < ji; j++) {
+                Tl[n + j] += a * cs[j];
+            }
+        }
+        n += ji;
     }
     /* log2 Ml predicted from the previous frame */
     if (cur->L > prev->L) {
