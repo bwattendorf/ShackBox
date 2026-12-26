@@ -35,6 +35,10 @@ int i2c_read(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw, uint8_
     struct timeset_tm c;
     struct rtc_time t = { 0 };
 
+    if (dev != 0x32) {                  /* the scan's: another chip that answered */
+        memset(buf, 0x11, (size_t)n);
+        return 0;
+    }
     reads++;
     if (chip_gone)
         return -1;
@@ -46,7 +50,18 @@ int i2c_read(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw, uint8_
     return 0;
 }
 
-int i2c_write(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw) { writes++; return 0; }
+static int asked;                       /* addresses the bus scan asked, no data */
+int i2c_write(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw)
+{
+    if (nw) {
+        writes++;
+        return 0;
+    }
+    asked++;
+    CHECK(chip_gone);                   /* only when the clock chip is not there */
+    CHECK(dev >= 0x08 && dev < 0x78 && dev != 0x35 && dev != 0x6B);    /* never the charger's two */
+    return dev == 0x51 ? 0 : -1;
+}
 void settings_read(size_t off, void *dst, size_t n) { memcpy(dst, (const char *)&kept_set + off, n); }
 void settings_update(int (*fn)(struct settings *s, void *arg), void *arg) { saves += fn(&kept_set, arg) != 0; }
 int settings_ready(void) { return set_ready; }
@@ -380,5 +395,6 @@ int main(void)
     test_set_rule();
     test_console();
     CHECK_EQ(writes, 0);                /* nothing was ever written to the chip */
+    CHECK_EQ(asked, 0x78 - 0x08 - 2);   /* the bus scanned, once however often it did not answer */
     return check_done("test_utc_clock");
 }

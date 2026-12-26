@@ -4,6 +4,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "gps.h"
+#include "i2c.h"
 #include "lang.h"
 #include "lib.h"
 #include "log.h"
@@ -307,6 +308,33 @@ static void set_chip(uint32_t g, uint32_t now)
     taskEXIT_CRITICAL();
 }
 
+/* No clock chip where it should be: which addresses of its bus answer, once
+ * a start, in the log. Address bytes only and, of one that answers, its
+ * first 16 registers read; nothing is written to any. The gui task, as the
+ * charger's own use of the bus */
+static void bus_scan(void)
+{
+    static uint8_t done;
+    static const uint8_t from;
+
+    if (done)
+        return;
+    done = 1;
+    for (int dev = 0x08; dev < 0x78; dev++) {
+        uint8_t r[16];
+
+        if (dev == 0x35 || dev == 0x6B)
+            continue;                   /* the charger's two (charger.c): reading may clear their flags */
+        if (i2c_write(&i2c_riic1, (uint8_t)dev, 0, 0))
+            continue;
+        if (i2c_read(&i2c_riic1, (uint8_t)dev, &from, 1, r, sizeof r))
+            LOGI("clock chip's bus: 0x%02x answers, its registers do not read", dev);
+        else
+            LOGI("clock chip's bus: 0x%02x answers: %02x %02x %02x %02x %02x %02x %02x %02x  %02x %02x %02x %02x %02x %02x %02x %02x",
+                 dev, r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12], r[13], r[14], r[15]);
+    }
+}
+
 void utc_clock_poll(void)
 {
     uint32_t now = now_ms(), g = timeset_unix(&gps, now);
@@ -339,6 +367,8 @@ void utc_clock_poll(void)
         read_wanted = 0;
         if (st != (enum rtc_state)was)
             LOGI("clock chip: %s", rtc_state_text(st));
+        if (st == RTC_NO_ANSWER)
+            bus_scan();
         if (changed && (!save || rule.off - old >= UTC_KEEP_S || old - rule.off >= UTC_KEEP_S))
             LOGI("clock chip: %ld s from UTC by the GPS%s", (long)rule.off, save ? " (it was another)" : "");
         if (UTC_CLOCK_SET_CHIP)
