@@ -15,8 +15,11 @@
 #include "entry.h"
 #include "fat.h"
 #include "kit_page.h"
+#include "lang.h"
 #include "lib.h"
 #include "logsend_load.h"
+#include "logsend_queue.h"
+#include "logsend_send.h"
 #include "logsend_tq8.h"
 #include "popup.h"
 #include "sd_paths.h"
@@ -40,7 +43,10 @@ enum {                                  /* the screens (B5.4) */
     SC_CONFIRM,                         /* 4: is this your certificate? */
     SC_LOCATION,                        /* 5: the station location profile */
     SC_SEAL,                            /* 6: protect it (passphrase / PIN) */
-    SC_DONE                             /* ready; offer to delete the card .p12 */
+    SC_DONE,                            /* ready; offer to delete the card .p12 */
+    SC_SEND,                            /* SEND: master + per-service switches, counts (C3) */
+    SC_SEND_FIRST,                      /* the first-time "what is sent and to whom" page */
+    SC_SEND_LIST                        /* what is waiting / held with the reason */
 };
 
 #define CARD_FILES_MAX 24               /* the most card files the finder lists */
@@ -88,6 +94,14 @@ static struct {
     char seal_first[LOGSEND_PASS_MAX];  /* the passphrase typed once, awaiting the repeat (SECRET) */
     int pin_warned;                     /* the PIN warning accepted */
     uint8_t sealed[SEAL_CAP];
+
+    /* the SEND side (C3) */
+    struct ls_cfg cfg;                  /* the switches, from LOGSEND.CFG */
+    uint8_t sta[2048];                  /* a window of LOG.STA, for the counts/list */
+    uint32_t sta_len;
+    int net_checked;                    /* the live checked-TLS link (0 with no Wi-Fi) */
+    uint8_t have_login[LSVC_N];         /* a service's login or key is set */
+    int clublog_key_missing;            /* the per-program Club Log key is not available */
 } u;
 
 static uint32_t now_ms(void)
@@ -143,6 +157,9 @@ static int back_to(int sc)
     case SC_HELP:                       return SC_LOAD;
     case SC_LOAD:
     case SC_DETAIL:                     return SC_LIST;
+    case SC_SEND:
+    case SC_SEND_FIRST:                 return SC_LIST;
+    case SC_SEND_LIST:                  return SC_SEND;
     default:                            wipe_flow(); return SC_LIST;  /* LOOK..DONE: abandon */
     }
 }
@@ -189,6 +206,19 @@ static void on_load_new(lv_event_t *e)
 {
     (void)e;
     go(SC_LOAD);
+}
+
+static void cfg_load(void);
+static void sta_load(void);
+
+static void on_send_enter(lv_event_t *e)
+{
+    (void)e;
+    cfg_load();                         /* the switches from the card */
+    sta_load();                         /* a window of LOG.STA for the counts */
+    u.net_checked = 0;                  /* the live link; set by the radio when Wi-Fi is up */
+    u.clublog_key_missing = 1;          /* no per-program Club Log key yet */
+    go(SC_SEND);
 }
 
 static void on_row(lv_event_t *e)
@@ -252,6 +282,8 @@ static void build_list(void)
      * a plain line telling the operator what to do instead (B5.3) */
     if (u.n >= 0 && free_slots > 0)
         key(KEY_X, u.top + 2, KEY_W, KEY_H, "LOAD NEW", on_load_new);
+    /* SEND to the log services (C3): below LOAD NEW */
+    key(KEY_X, u.top + 2 + KEY_H + KEY_GAP, KEY_W, KEY_H, tr(STR_LOGSEND_SEND_KEY), on_send_enter);
     if (u.n >= CERT_SLOTS) {
         label(4, UI_PAGE_RETURN_Y - 16, &ui_font_semi_10, UI_AMBER,
               "All 8 slots are full. REMOVE one before loading another.");
@@ -940,6 +972,350 @@ static void build_done(void)
     return_key(on_done_keep);
 }
 
+/* ======== the SEND side (docs/LOGGING_DESIGN.md C3) ======== */
+
+/* the service names on the rows (brand names, the same in every language) */
+static const char *svc_name(int svc)
+{
+    switch (svc) {
+    case LSVC_LOTW:    return "LoTW";
+    case LSVC_QRZ:     return "QRZ";
+    case LSVC_EQSL:    return "eQSL";
+    case LSVC_CLUBLOG: return "Club Log";
+    case LSVC_HAMQTH:  return "HamQTH";
+    case LSVC_WAVELOG: return "Wavelog";
+    default:           return "?";
+    }
+}
+
+/* a held contact's reason (LSH_*) as its screen text */
+static const char *hold_text(int reason)
+{
+    switch (reason) {
+    case LSH_TIME_UNCHECKED: return tr(STR_LOGSEND_H_TIME);
+    case LSH_NO_CERT:        return tr(STR_LOGSEND_H_NOCERT);
+    case LSH_RPT:            return tr(STR_LOGSEND_H_RPT);
+    case LSH_INTERNET:       return tr(STR_LOGSEND_H_NET);
+    case LSH_ECHO:           return tr(STR_LOGSEND_H_ECHO);
+    case LSH_IRLP:           return tr(STR_LOGSEND_H_IRLP);
+    case LSH_BAD_ADIF:       return tr(STR_LOGSEND_H_BADADIF);
+    default:                 return "";
+    }
+}
+
+/* build the queue cfg from the saved switches and the live facts */
+static void build_queue_cfg(struct ls_queue_cfg *q)
+{
+    ls_cfg_to_queue(&u.cfg, u.net_checked, u.have_login, u.clublog_key_missing, q);
+}
+
+/* a service's one-word status on its row: OFF / the gate's reason / ready /
+ * stopped. Uses a representative direct, timed, certificate-backed contact
+ * so the row shows the service-wide gate, not a per-contact hold. */
+static const char *svc_status(int svc, const struct ls_queue_cfg *q)
+{
+    struct ls_contact direct = { LS_PATH_DIRECT, 1, 1, 1 };
+    int why = LSH_NONE;
+
+    if (logsend_svc_stopped(u.sta, u.sta_len, svc))
+        return tr(STR_LOGSEND_ST_STOPPED);
+    if (logsend_decide(&direct, svc, q, &why))
+        return tr(STR_LOGSEND_READY);
+    switch (why) {
+    case LSH_MASTER_OFF: return tr(STR_LOGSEND_ST_MASTER_OFF);
+    case LSH_SVC_OFF:    return tr(STR_LOGSEND_ST_OFF);
+    case LSH_NO_TLS:     return tr(STR_LOGSEND_ST_NO_TLS);
+    case LSH_NO_LOGIN:   return tr(STR_LOGSEND_ST_NO_LOGIN);
+    case LSH_NO_KEY:     return tr(STR_LOGSEND_ST_NO_KEY);
+    default:             return "";
+    }
+}
+
+/* ---- the card files: LOGSEND.CFG (the switches) and LOG.STA (the queue) ---- */
+
+#define LS_DATE 0x5D97                  /* a file date without a clock (as cert_store_card) */
+
+static int ls_config_dir(int make, uint32_t *dir)
+{
+    uint32_t cfg;
+    int r;
+    if (make) {
+        if ((r = sdp_write_dir(SDP_CONFIG, LS_DATE, 0, &cfg)))
+            return r;
+        *dir = cfg;
+        return 0;
+    }
+    if ((r = sdp_new_dir(SDP_CONFIG, &cfg)) && (r = sdp_old_dir(SDP_CONFIG, &cfg)))
+        return r;
+    *dir = cfg;
+    return 0;
+}
+
+static void cfg_load(void)
+{
+    uint32_t dir, cl, size;
+    uint8_t raw[64];
+
+    ls_cfg_default(&u.cfg);             /* everything off until proven otherwise */
+    if (ls_config_dir(0, &dir))
+        return;
+    if (fat_find_in(dir, "LOGSEND.CFG", 0, &cl, &size))
+        return;
+    if (size > sizeof raw)
+        size = sizeof raw;
+    if (fat_load(cl, size, raw, sizeof raw))
+        return;
+    ls_cfg_parse(raw, size, &u.cfg);    /* a damaged file -> stays at the defaults */
+}
+
+static void cfg_save(void)
+{
+    uint32_t dir;
+    uint8_t raw[64];
+    int n = ls_cfg_write(&u.cfg, raw, sizeof raw);
+    if (n <= 0)
+        return;
+    if (ls_config_dir(1, &dir))
+        return;                         /* no card: the switch stays in RAM only */
+    fat_done(fat_write(dir, "LOGSEND.CFG", raw, (uint32_t)n, LS_DATE, 0));
+}
+
+static void sta_load(void)
+{
+    uint32_t dir, cl, size;
+
+    u.sta_len = 0;
+    if (ls_config_dir(0, &dir))
+        return;
+    if (fat_find_in(dir, "LOG.STA", 0, &cl, &size))
+        return;
+    if (size > sizeof u.sta)
+        size = sizeof u.sta;            /* a window: the newest records matter most */
+    if (fat_load(cl, size, u.sta, sizeof u.sta) == 0)
+        u.sta_len = size;
+}
+
+/* ---- the first-time page (C3: say what is sent and to whom) ---- */
+
+static void para(int x, int y, int w, const lv_font_t *f, uint32_t c, const char *t)
+{
+    lv_obj_t *l = ui_text(u.root, f, c, t);
+    lv_obj_set_pos(l, x, y);
+    lv_obj_set_width(l, w);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+}
+
+static void on_gotit(lv_event_t *e)
+{
+    (void)e;
+    u.cfg.seen_first = 1;
+    cfg_save();
+    go(SC_SEND);
+}
+
+static void build_send_first(void)
+{
+    int w = LV_HOR_RES - 12, y = u.top + 34; /* below the title and the GOT IT key */
+
+    label(4, u.top + 2, &ui_font_semi_14, UI_FG, tr(STR_LOGSEND_FIRST_TITLE));
+    para(4, y, w, &ui_font_semi_12, UI_FG, tr(STR_LOGSEND_FIRST_1));
+    y += 20;
+    para(4, y, w, &ui_font_semi_10, UI_DIM, tr(STR_LOGSEND_FIRST_2));
+    y += 42;
+    para(4, y, w, &ui_font_semi_10, UI_AMBER, tr(STR_LOGSEND_FIRST_3));
+    y += 36;
+    para(4, y, w, &ui_font_semi_10, UI_FG, tr(STR_LOGSEND_FIRST_4));
+
+    key(KEY_X, u.top + 2, KEY_W, KEY_H, tr(STR_LOGSEND_GOTIT), on_gotit);
+    return_key(on_return);
+}
+
+/* ---- the SEND page: master + per-service switches, counts ---- */
+
+static void on_master(lv_event_t *e)
+{
+    (void)e;
+    u.cfg.master = !u.cfg.master;
+    cfg_save();
+    rebuild();
+}
+
+static void on_svc(lv_event_t *e)
+{
+    int svc = (int)(intptr_t)lv_event_get_user_data(e);
+    if (svc >= 0 && svc < LSVC_N) {
+        u.cfg.on[svc] = !u.cfg.on[svc];
+        cfg_save();
+        rebuild();
+    }
+}
+
+static void on_send_do(lv_event_t *e)
+{
+    (void)e;
+    /* The actual send loop runs on the radio over the kit's checked-TLS
+     * socket (ls_send_one / sbx_tq8_* ); with no Wi-Fi there is nothing to
+     * do here but say so. Nothing keys or tunes. */
+    if (!u.net_checked)
+        kit_note(tr(STR_LOGSEND_NEED_WIFI));
+    else
+        kit_note(tr(STR_LOGSEND_SENDING));
+}
+
+static void on_view(lv_event_t *e)
+{
+    (void)e;
+    go(SC_SEND_LIST);
+}
+
+/* one switch row: the name, its ON/OFF, and a short status */
+static void switch_row(int y, const char *name, int on, const char *status,
+                       lv_event_cb_t cb, int user)
+{
+    lv_obj_t *row = ui_box(u.root, 2, y, LV_HOR_RES - 100, 18);
+    lv_obj_t *l;
+
+    ui_tile_style(row, UI_TILE_NORMAL);
+    lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(row, cb, LV_EVENT_CLICKED, (void *)(intptr_t)user);
+    l = ui_text(row, &ui_font_semi_12, UI_FG, name);
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, 4, 0);
+    l = ui_text(row, &ui_font_semi_12, on ? UI_FG : UI_DIM,
+                on ? tr(STR_LOGSEND_ON) : tr(STR_LOGSEND_OFF));
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, 96, 0);
+    l = ui_text(row, &ui_font_semi_10, UI_DIM, status);
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, 140, 0);
+}
+
+static void build_send(void)
+{
+    struct ls_queue_cfg q;
+    int y, i, nc[LSQ_HELD + 1];
+    char line[80];
+
+    if (!u.cfg.seen_first) {            /* the first time: explain, then come back */
+        go(SC_SEND_FIRST);
+        return;
+    }
+
+    label(4, u.top + 2, &ui_font_semi_14, UI_FG, tr(STR_LOGSEND_SEND_TITLE));
+
+    build_queue_cfg(&q);
+
+    y = u.top + 22;
+    switch_row(y, tr(STR_LOGSEND_MASTER), u.cfg.master, "", on_master, -1);
+    y += 20;
+    for (i = 0; i < LSVC_N; i++) {
+        switch_row(y, svc_name(i), u.cfg.on[i], svc_status(i, &q), on_svc, i);
+        y += 18;
+    }
+
+    logsend_sta_tally(u.sta, u.sta_len, -1, nc);
+    lv_snprintf(line, sizeof line, tr(STR_LOGSEND_COUNTS),
+                nc[LSQ_WAITING], nc[LSQ_SENT], nc[LSQ_DONE],
+                nc[LSQ_REFUSED], nc[LSQ_HELD]);
+    label(4, y + 4, &ui_font_semi_10, UI_DIM, line);
+
+    key(KEY_X, u.top + 2, KEY_W, KEY_H, tr(STR_LOGSEND_SEND_KEY), on_send_do);
+    key(KEY_X, u.top + 2 + KEY_H + KEY_GAP, KEY_W, KEY_H, tr(STR_LOGSEND_VIEW_KEY), on_view);
+    return_key(on_return);
+}
+
+/* ---- WHAT IS WAITING: each contact's state and, if held, the reason ---- */
+
+/* read one unsigned from [*p, end), skipping leading spaces; 1 ok, 0 none */
+static int line_u(const char **p, const char *end, uint32_t *v)
+{
+    const char *s = *p;
+    while (s < end && *s == ' ')
+        s++;
+    if (s >= end || *s < '0' || *s > '9')
+        return 0;
+    uint32_t n = 0;
+    while (s < end && *s >= '0' && *s <= '9')
+        n = n * 10u + (uint32_t)(*s++ - '0');
+    *v = n;
+    *p = s;
+    return 1;
+}
+
+static void build_send_list(void)
+{
+    int nc[LSQ_HELD + 1], y, shown = 0;
+    char line[80];
+    struct { uint32_t id; uint16_t rev; uint8_t svc; } seen[16];
+    int nseen = 0;
+
+    label(4, u.top + 2, &ui_font_semi_14, UI_FG, tr(STR_LOGSEND_LIST_TITLE));
+    logsend_sta_tally(u.sta, u.sta_len, -1, nc);
+    lv_snprintf(line, sizeof line, tr(STR_LOGSEND_COUNTS),
+                nc[LSQ_WAITING], nc[LSQ_SENT], nc[LSQ_DONE],
+                nc[LSQ_REFUSED], nc[LSQ_HELD]);
+    label(4, u.top + 22, &ui_font_semi_12, UI_FG, line);
+
+    /* list each held or refused contact once, by its latest state */
+    y = u.top + 44;
+    {
+        const char *p = (const char *)u.sta, *end = p + u.sta_len;
+        while (p < end && shown < 9) {
+            const char *nl = p;
+            while (nl < end && *nl != '\n')
+                nl++;
+            if (nl >= end)
+                break;
+            const char *q2 = p;
+            uint32_t id, rev, sv, st;
+            p = nl + 1;
+            if (!line_u(&q2, nl, &id) || !line_u(&q2, nl, &rev) ||
+                !line_u(&q2, nl, &sv) || !line_u(&q2, nl, &st))
+                continue;
+            if (sv >= LSVC_N)
+                continue;
+
+            /* already shown this contact? */
+            int dup = 0, k;
+            for (k = 0; k < nseen; k++)
+                if (seen[k].id == id && seen[k].rev == rev && seen[k].svc == (uint8_t)sv)
+                    dup = 1;
+            if (dup)
+                continue;
+
+            struct ls_sta_rec r;
+            char msg[48];
+            if (!logsend_sta_latest(u.sta, u.sta_len, id, (uint16_t)rev, (int)sv,
+                                    &r, msg, sizeof msg))
+                continue;
+            if (nseen < (int)(sizeof seen / sizeof seen[0])) {
+                seen[nseen].id = id;
+                seen[nseen].rev = (uint16_t)rev;
+                seen[nseen].svc = (uint8_t)sv;
+                nseen++;
+            }
+            if (r.state != LSQ_HELD && r.state != LSQ_REFUSED)
+                continue;
+
+            /* a held reason is an LSH_* number we wrote; a refusal carries
+             * the service's own words */
+            const char *why = msg;
+            if (r.state == LSQ_HELD) {
+                const char *mp = msg;
+                uint32_t code = 0;
+                if (line_u(&mp, msg + sizeof msg, &code))
+                    why = hold_text((int)code);
+            }
+            lv_snprintf(line, sizeof line, "%s %s  %s",
+                        r.state == LSQ_HELD ? tr(STR_LOGSEND_L_HELD) : tr(STR_LOGSEND_L_NO),
+                        svc_name((int)sv), why);
+            label(4, y, &ui_font_semi_10, r.state == LSQ_HELD ? UI_DIM : UI_AMBER, line);
+            y += 15;
+            shown++;
+        }
+    }
+    if (shown == 0 && nc[LSQ_WAITING] == 0 && nc[LSQ_SENT] == 0)
+        label(4, y, &ui_font_semi_12, UI_DIM, tr(STR_LOGSEND_NOTHING));
+    return_key(on_return);
+}
+
 /* ---- the screen switch ---- */
 
 static void rebuild(void)
@@ -959,6 +1335,9 @@ static void rebuild(void)
     case SC_LOCATION: build_location(); break;
     case SC_SEAL:     build_seal();     break;
     case SC_DONE:     build_done();     break;
+    case SC_SEND:       build_send();       break;
+    case SC_SEND_FIRST: build_send_first(); break;
+    case SC_SEND_LIST:  build_send_list();  break;
     default:          build_list();     break;
     }
 }
@@ -1057,6 +1436,46 @@ void logsend_ui_demo(int kind)
         return;
     ui_popup_close_all();               /* dismiss a keyboard left open by a previous demo */
     wipe_flow();
+
+    /* the SEND screens: inject made-up switches and a made-up LOG.STA so the
+     * page can be shot without a card or Wi-Fi (sim only, never a radio) */
+    if (kind == 10 || kind == 11 || kind == 12) {
+        struct ls_sta_rec r;
+        char m[8];
+        ls_cfg_default(&u.cfg);
+        u.net_checked = 0;              /* no Wi-Fi in the sim */
+        u.clublog_key_missing = 1;
+        memset(u.have_login, 0, sizeof u.have_login);
+        if (kind == 10) {               /* the first-time page */
+            u.cfg.seen_first = 0;
+            go(SC_SEND);                /* redirects to SC_SEND_FIRST */
+            return;
+        }
+        /* kinds 11 and 12: the switches are set up, with a sample queue */
+        u.cfg.seen_first = 1;
+        u.cfg.master = 1;
+        u.cfg.on[LSVC_LOTW] = 1;
+        u.cfg.lotw_unchecked = 1;       /* owner allowed LoTW on the unchecked link */
+        u.cfg.on[LSVC_QRZ] = 1;
+        u.have_login[LSVC_QRZ] = 1;     /* QRZ has a login but no checked link */
+        u.cfg.on[LSVC_EQSL] = 1;        /* eQSL on but no login -> set up the login */
+        u.sta_len = 0;
+        r = (struct ls_sta_rec){ 1, 1, LSVC_LOTW, LSQ_DONE };
+        logsend_sta_append(u.sta, sizeof u.sta, &u.sta_len, &r, "");
+        r = (struct ls_sta_rec){ 2, 1, LSVC_LOTW, LSQ_HELD };
+        format(m, sizeof m, "%d", LSH_NO_CERT);
+        logsend_sta_append(u.sta, sizeof u.sta, &u.sta_len, &r, m);
+        r = (struct ls_sta_rec){ 3, 1, LSVC_LOTW, LSQ_HELD };
+        format(m, sizeof m, "%d", LSH_RPT);
+        logsend_sta_append(u.sta, sizeof u.sta, &u.sta_len, &r, m);
+        r = (struct ls_sta_rec){ 4, 1, LSVC_QRZ, LSQ_REFUSED };
+        logsend_sta_append(u.sta, sizeof u.sta, &u.sta_len, &r, "duplicate QSO");
+        r = (struct ls_sta_rec){ 5, 1, LSVC_QRZ, LSQ_SENT };
+        logsend_sta_append(u.sta, sizeof u.sta, &u.sta_len, &r, "");
+        go(kind == 12 ? SC_SEND_LIST : SC_SEND);
+        return;
+    }
+
     if (kind == 3) { go(SC_LOAD); return; }     /* where from (step 1) */
     if (kind == 6) { go(SC_HELP); return; }     /* the TQSL steps (B5.2) */
     if (kind == 7) { go(SC_WEB);  return; }     /* WAITING FOR THE FILE */

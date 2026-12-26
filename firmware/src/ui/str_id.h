@@ -2307,6 +2307,39 @@ enum str_id {
     STR_NAV_DIGI_LOG_WHAT,
     STR_NAV_DIGI_LOGSEND,
     STR_NAV_DIGI_LOGSEND_WHAT,
+    STR_LOGSEND_SEND_TITLE,
+    STR_LOGSEND_SEND_KEY,
+    STR_LOGSEND_VIEW_KEY,
+    STR_LOGSEND_MASTER,
+    STR_LOGSEND_ON,
+    STR_LOGSEND_OFF,
+    STR_LOGSEND_READY,
+    STR_LOGSEND_ST_MASTER_OFF,
+    STR_LOGSEND_ST_OFF,
+    STR_LOGSEND_ST_NO_TLS,
+    STR_LOGSEND_ST_NO_LOGIN,
+    STR_LOGSEND_ST_NO_KEY,
+    STR_LOGSEND_ST_STOPPED,
+    STR_LOGSEND_COUNTS,
+    STR_LOGSEND_NEED_WIFI,
+    STR_LOGSEND_SENDING,
+    STR_LOGSEND_NOTHING,
+    STR_LOGSEND_H_TIME,
+    STR_LOGSEND_H_NOCERT,
+    STR_LOGSEND_H_RPT,
+    STR_LOGSEND_H_NET,
+    STR_LOGSEND_H_ECHO,
+    STR_LOGSEND_H_IRLP,
+    STR_LOGSEND_H_BADADIF,
+    STR_LOGSEND_L_HELD,
+    STR_LOGSEND_L_NO,
+    STR_LOGSEND_LIST_TITLE,
+    STR_LOGSEND_FIRST_TITLE,
+    STR_LOGSEND_FIRST_1,
+    STR_LOGSEND_FIRST_2,
+    STR_LOGSEND_FIRST_3,
+    STR_LOGSEND_FIRST_4,
+    STR_LOGSEND_GOTIT,
     STR_NAV_DIGI_MESSAGES,
     STR_NAV_DIGI_MESSAGES_WHAT,
     STR_NAV_DIGI_NETS,
@@ -3405,7 +3438,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2448
+#define STR_N_BASE 2481
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5710,6 +5743,39 @@ enum str_id {
 #define STR_NAV_DIGI_LOG_WHAT_EN "the one logbook, newest first; search and export (card app)"
 #define STR_NAV_DIGI_LOGSEND_EN "LOG SEND"
 #define STR_NAV_DIGI_LOGSEND_WHAT_EN "load your LoTW certificate to sign the log (card app)"
+#define STR_LOGSEND_SEND_TITLE_EN "SEND TO LOG SERVICES"
+#define STR_LOGSEND_SEND_KEY_EN "SEND"
+#define STR_LOGSEND_VIEW_KEY_EN "LIST"
+#define STR_LOGSEND_MASTER_EN "Master"
+#define STR_LOGSEND_ON_EN "ON"
+#define STR_LOGSEND_OFF_EN "OFF"
+#define STR_LOGSEND_READY_EN "ready"
+#define STR_LOGSEND_ST_MASTER_OFF_EN "master off"
+#define STR_LOGSEND_ST_OFF_EN "off"
+#define STR_LOGSEND_ST_NO_TLS_EN "needs secure Wi-Fi"
+#define STR_LOGSEND_ST_NO_LOGIN_EN "set up the login"
+#define STR_LOGSEND_ST_NO_KEY_EN "needs a program key"
+#define STR_LOGSEND_ST_STOPPED_EN "stopped: open to retry"
+#define STR_LOGSEND_COUNTS_EN "Waiting %d  Sent %d  Done %d  Refused %d  Held %d"
+#define STR_LOGSEND_NEED_WIFI_EN "Connect Wi-Fi, then press SEND."
+#define STR_LOGSEND_SENDING_EN "Sending... watch each service."
+#define STR_LOGSEND_NOTHING_EN "Nothing waiting. Log some contacts first."
+#define STR_LOGSEND_H_TIME_EN "time not checked"
+#define STR_LOGSEND_H_NOCERT_EN "no certificate for this call"
+#define STR_LOGSEND_H_RPT_EN "via a repeater: log only"
+#define STR_LOGSEND_H_NET_EN "over the internet: log only"
+#define STR_LOGSEND_H_ECHO_EN "EchoLink: log only"
+#define STR_LOGSEND_H_IRLP_EN "IRLP: log only"
+#define STR_LOGSEND_H_BADADIF_EN "incomplete record"
+#define STR_LOGSEND_L_HELD_EN "HELD"
+#define STR_LOGSEND_L_NO_EN "NO"
+#define STR_LOGSEND_LIST_TITLE_EN "WHAT IS WAITING"
+#define STR_LOGSEND_FIRST_TITLE_EN "BEFORE YOU SEND"
+#define STR_LOGSEND_FIRST_1_EN "Turn on a service to send it your logged contacts."
+#define STR_LOGSEND_FIRST_2_EN "LoTW gets a signed file. QRZ, eQSL, Club Log, HamQTH and Wavelog each get one record over a secure link, with the login you set."
+#define STR_LOGSEND_FIRST_3_EN "Repeater, internet, EchoLink and IRLP contacts, and ones with no checked time, never go to an award service."
+#define STR_LOGSEND_FIRST_4_EN "Everything is off until you turn it on. Nothing is sent without this."
+#define STR_LOGSEND_GOTIT_EN "GOT IT"
 #define STR_NAV_DIGI_MESSAGES_EN "MESSAGES"
 #define STR_NAV_DIGI_MESSAGES_WHAT_EN "Radiogram and ICS-213 forms"
 #define STR_NAV_DIGI_NETS_EN "NETS"
@@ -9107,6 +9173,39 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_LOG_WHAT",
     "NAV_DIGI_LOGSEND",
     "NAV_DIGI_LOGSEND_WHAT",
+    "LOGSEND_SEND_TITLE",
+    "LOGSEND_SEND_KEY",
+    "LOGSEND_VIEW_KEY",
+    "LOGSEND_MASTER",
+    "LOGSEND_ON",
+    "LOGSEND_OFF",
+    "LOGSEND_READY",
+    "LOGSEND_ST_MASTER_OFF",
+    "LOGSEND_ST_OFF",
+    "LOGSEND_ST_NO_TLS",
+    "LOGSEND_ST_NO_LOGIN",
+    "LOGSEND_ST_NO_KEY",
+    "LOGSEND_ST_STOPPED",
+    "LOGSEND_COUNTS",
+    "LOGSEND_NEED_WIFI",
+    "LOGSEND_SENDING",
+    "LOGSEND_NOTHING",
+    "LOGSEND_H_TIME",
+    "LOGSEND_H_NOCERT",
+    "LOGSEND_H_RPT",
+    "LOGSEND_H_NET",
+    "LOGSEND_H_ECHO",
+    "LOGSEND_H_IRLP",
+    "LOGSEND_H_BADADIF",
+    "LOGSEND_L_HELD",
+    "LOGSEND_L_NO",
+    "LOGSEND_LIST_TITLE",
+    "LOGSEND_FIRST_TITLE",
+    "LOGSEND_FIRST_1",
+    "LOGSEND_FIRST_2",
+    "LOGSEND_FIRST_3",
+    "LOGSEND_FIRST_4",
+    "LOGSEND_GOTIT",
     "NAV_DIGI_MESSAGES",
     "NAV_DIGI_MESSAGES_WHAT",
     "NAV_DIGI_NETS",

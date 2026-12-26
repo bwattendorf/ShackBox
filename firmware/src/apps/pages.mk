@@ -173,6 +173,7 @@ WINLINK_STACK := ardop_task app/ardop.c:STACK 2048
 # separate app). The gui task (logsend_ui_*) is the default page_calls.
 LOGSEND_PAGE := apps/logsend/logsend_app.c apps/logsend/logsend_ui.c \
                 apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c \
+                apps/logsend/logsend_queue.c apps/logsend/logsend_send.c \
                 app/cert_store.c app/cert_store_card.c app/cert_logic.c app/cert_flow.c \
                 app/cert_recv.c
 

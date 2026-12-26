@@ -341,5 +341,49 @@ int main(void)
         }
     }
 
+    /* ============ the SEND config round-trips; a bad file -> defaults ============ */
+    {
+        struct ls_cfg c, c2;
+        uint8_t raw[64];
+        ls_cfg_default(&c);
+        CHECK(c.master == 0 && c.seen_first == 0 && c.on[LSVC_LOTW] == 0);
+        c.master = 1;
+        c.seen_first = 1;
+        c.on[LSVC_LOTW] = 1;
+        c.on[LSVC_QRZ] = 1;
+        c.lotw_unchecked = 1;
+        c.allow_log_only[LSVC_QRZ] = 1;
+        int n = ls_cfg_write(&c, raw, sizeof raw);
+        CHECK(n > 0);
+        CHECK(ls_cfg_parse(raw, (uint32_t)n, &c2) == 0);
+        CHECK(c2.master == 1 && c2.seen_first == 1 && c2.on[LSVC_LOTW] == 1 &&
+              c2.on[LSVC_QRZ] == 1 && c2.lotw_unchecked == 1 &&
+              c2.allow_log_only[LSVC_QRZ] == 1 && c2.on[LSVC_EQSL] == 0);
+        /* a damaged file reads as everything-off */
+        raw[3] ^= 0xFF; /* flip the master byte -> checksum fails */
+        CHECK(ls_cfg_parse(raw, (uint32_t)n, &c2) == -1);
+        CHECK(c2.master == 0 && c2.seen_first == 0); /* left at the defaults */
+        /* absent/too-short is also defaults */
+        CHECK(ls_cfg_parse(0, 0, &c2) == -1 && c2.master == 0);
+
+        /* to-queue bridge: a saved config + the live facts */
+        struct ls_queue_cfg q;
+        uint8_t have[LSVC_N] = { 1, 1, 0, 0, 0, 0 };
+        ls_cfg_default(&c);
+        c.master = 1;
+        c.on[LSVC_QRZ] = 1;
+        c.on[LSVC_LOTW] = 1;
+        ls_cfg_to_queue(&c, 0 /* no checked link */, have, 1 /* no clublog key */, &q);
+        int why;
+        struct ls_contact direct = { LS_PATH_DIRECT, 1, 1, 1 };
+        /* QRZ: on, has login, but no checked link -> held NO_TLS */
+        CHECK(logsend_decide(&direct, LSVC_QRZ, &q, &why) == 0 && why == LSH_NO_TLS);
+        /* with a checked link it would send */
+        ls_cfg_to_queue(&c, 1, have, 1, &q);
+        CHECK(logsend_decide(&direct, LSVC_QRZ, &q, &why) == 1);
+        /* a service left off is held SVC_OFF */
+        CHECK(logsend_decide(&direct, LSVC_EQSL, &q, &why) == 0 && why == LSH_SVC_OFF);
+    }
+
     return check_done("test_logsend_send");
 }

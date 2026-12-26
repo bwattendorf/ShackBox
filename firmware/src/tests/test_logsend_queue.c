@@ -335,6 +335,36 @@ int main(void)
         }
     }
 
+    /* ============ the SEND page's count tally (latest per key) ============ */
+    {
+        len = 0;
+        struct ls_sta_rec r;
+        /* contact 1 LoTW: SENT then DONE (latest DONE) */
+        r = (struct ls_sta_rec){ 1, 1, LSVC_LOTW, LSQ_SENT };
+        logsend_sta_append(buf, sizeof buf, &len, &r, "");
+        r.state = LSQ_DONE;
+        logsend_sta_append(buf, sizeof buf, &len, &r, "");
+        /* contact 2 LoTW: HELD */
+        r = (struct ls_sta_rec){ 2, 1, LSVC_LOTW, LSQ_HELD };
+        logsend_sta_append(buf, sizeof buf, &len, &r, "no cert");
+        /* contact 3 LoTW: REFUSED */
+        r = (struct ls_sta_rec){ 3, 1, LSVC_LOTW, LSQ_REFUSED };
+        logsend_sta_append(buf, sizeof buf, &len, &r, "rejected");
+        /* contact 4 QRZ: SENT (left waiting for an answer) */
+        r = (struct ls_sta_rec){ 4, 1, LSVC_QRZ, LSQ_SENT };
+        logsend_sta_append(buf, sizeof buf, &len, &r, "");
+
+        int nc[LSQ_HELD + 1];
+        logsend_sta_tally(buf, len, LSVC_LOTW, nc);
+        CHECK(nc[LSQ_DONE] == 1);      /* contact 1, latest DONE (not its earlier SENT) */
+        CHECK(nc[LSQ_HELD] == 1);      /* contact 2 */
+        CHECK(nc[LSQ_REFUSED] == 1);   /* contact 3 */
+        CHECK(nc[LSQ_SENT] == 0);      /* contact 1's SENT is superseded */
+        logsend_sta_tally(buf, len, -1, nc); /* all services */
+        CHECK(nc[LSQ_DONE] == 1 && nc[LSQ_HELD] == 1 && nc[LSQ_REFUSED] == 1 &&
+              nc[LSQ_SENT] == 1); /* the QRZ SENT */
+    }
+
     return check_done("test_logsend_queue");
 }
 

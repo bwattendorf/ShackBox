@@ -101,6 +101,36 @@ int ls_http_request(int svc, const char *adif, const struct ls_login *login,
  * An empty or clearly torn reply is LSS_NOANSWER. */
 int ls_http_reply(int svc, const uint8_t *reply, int len, char *msg, uint32_t msgcap);
 
+/* The SEND page's setup, saved in \SHACKBOX\CONFIG\LOGSEND.CFG. Everything
+ * OFF until the owner turns it on (C3). */
+struct ls_cfg {
+    uint8_t master;                 /* the one master switch */
+    uint8_t on[LSVC_N];             /* a switch per service */
+    uint8_t lotw_unchecked;         /* owner (E): LoTW may use the unchecked link */
+    uint8_t allow_log_only[LSVC_N]; /* operator lets log-only paths go here (never LoTW) */
+    uint8_t seen_first;             /* the first-time "what is sent" page was accepted */
+};
+
+/* Everything off, the first-time page not yet seen (a fresh install). */
+void ls_cfg_default(struct ls_cfg *c);
+
+/* Serialize @c into @out (a small record with a magic and a checksum).
+ * Returns the byte count, or -1 if @out is too small. */
+int ls_cfg_write(const struct ls_cfg *c, uint8_t *out, uint32_t cap);
+
+/* Parse LOGSEND.CFG bytes into @c. 0 and *@c filled, or -1 (bad magic,
+ * checksum or length) with *@c left at the defaults, so a damaged or absent
+ * file reads as "everything off". */
+int ls_cfg_parse(const uint8_t *data, uint32_t len, struct ls_cfg *c);
+
+/* Build the queue's cfg from the saved @c and the live facts: whether the
+ * link is a CHECKED TLS link, which services have a login/key set, and
+ * whether Club Log's program key is missing. Lets the SEND screen call
+ * logsend_decide to show each service's HELD reason. */
+void ls_cfg_to_queue(const struct ls_cfg *c, int checked_tls,
+                     const uint8_t have_login[LSVC_N], int clublog_key_missing,
+                     struct ls_queue_cfg *q);
+
 /* Append the SENT record for (@id, @rev, @svc) to LOG.STA before a request
  * goes out (so a cut leaves SENT, which resumes as a resend). 0, or -1 if
  * it will not fit. */

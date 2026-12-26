@@ -137,6 +137,12 @@ int logsend_sta_latest(const uint8_t *buf, uint32_t len,
                        uint32_t id, uint16_t rev, int svc,
                        struct ls_sta_rec *out, char *msg, uint32_t msgcap);
 
+/* Tally the latest state of each (id, rev, svc) in @buf for the SEND page's
+ * counts. @svc is a service, or -1 for every service. @n[s] gets the number
+ * of contacts whose latest state is s, for s in WAITING..HELD (STOP/CLEAR
+ * records are not counted). @n must have at least (LSQ_HELD + 1) slots. */
+void logsend_sta_tally(const uint8_t *buf, uint32_t len, int svc, int *n);
+
 /* 1 if service @svc is stopped: a STOP record with no later CLEAR (a bad
  * login/key/block stops the whole service until the operator reopens its
  * page, which appends a CLEAR). C3 Retries. */

@@ -419,6 +419,87 @@ int ls_http_reply(int svc, const uint8_t *reply, int len, char *msg, uint32_t ms
     }
 }
 
+/* ---- the SEND page's saved config ---- */
+
+#define LS_CFG_MAGIC0 'L'
+#define LS_CFG_MAGIC1 'S'
+#define LS_CFG_VER    1
+
+void ls_cfg_default(struct ls_cfg *c)
+{
+    zero_bytes(c, sizeof *c); /* everything off, first-time not seen */
+}
+
+static uint8_t cfg_sum(const uint8_t *b, uint32_t n)
+{
+    uint8_t s = 0;
+    for (uint32_t i = 0; i < n; i++)
+        s = (uint8_t)(s + b[i]);
+    return s;
+}
+
+/* Layout: 'L' 'S' VER master lotw_unchecked seen_first on[0..N-1]
+ * allow_log_only[0..N-1] checksum. */
+int ls_cfg_write(const struct ls_cfg *c, uint8_t *out, uint32_t cap)
+{
+    uint32_t n = 0;
+    uint32_t need = 6u + (uint32_t)LSVC_N * 2u + 1u;
+    if (cap < need)
+        return -1;
+    out[n++] = LS_CFG_MAGIC0;
+    out[n++] = LS_CFG_MAGIC1;
+    out[n++] = LS_CFG_VER;
+    out[n++] = c->master ? 1 : 0;
+    out[n++] = c->lotw_unchecked ? 1 : 0;
+    out[n++] = c->seen_first ? 1 : 0;
+    for (int i = 0; i < LSVC_N; i++)
+        out[n++] = c->on[i] ? 1 : 0;
+    for (int i = 0; i < LSVC_N; i++)
+        out[n++] = c->allow_log_only[i] ? 1 : 0;
+    out[n] = cfg_sum(out, n);
+    n++;
+    return (int)n;
+}
+
+int ls_cfg_parse(const uint8_t *data, uint32_t len, struct ls_cfg *c)
+{
+    ls_cfg_default(c);
+    uint32_t need = 6u + (uint32_t)LSVC_N * 2u + 1u;
+    if (!data || len < need)
+        return -1;
+    if (data[0] != LS_CFG_MAGIC0 || data[1] != LS_CFG_MAGIC1 || data[2] != LS_CFG_VER)
+        return -1;
+    if (cfg_sum(data, need - 1) != data[need - 1])
+        return -1;
+    c->master = data[3] ? 1 : 0;
+    c->lotw_unchecked = data[4] ? 1 : 0;
+    c->seen_first = data[5] ? 1 : 0;
+    uint32_t p = 6;
+    for (int i = 0; i < LSVC_N; i++)
+        c->on[i] = data[p++] ? 1 : 0;
+    for (int i = 0; i < LSVC_N; i++)
+        c->allow_log_only[i] = data[p++] ? 1 : 0;
+    return 0;
+}
+
+void ls_cfg_to_queue(const struct ls_cfg *c, int checked_tls,
+                     const uint8_t have_login[LSVC_N], int clublog_key_missing,
+                     struct ls_queue_cfg *q)
+{
+    zero_bytes(q, sizeof *q);
+    q->master_on = c->master;
+    q->lotw_allow_unchecked = c->lotw_unchecked;
+    for (int i = 0; i < LSVC_N; i++) {
+        q->svc[i].on = c->on[i];
+        q->svc[i].checked_tls = checked_tls ? 1 : 0;
+        q->svc[i].have_login = have_login ? (have_login[i] ? 1 : 0) : 0;
+        q->svc[i].allow_log_only = c->allow_log_only[i];
+    }
+    /* LoTW needs no login; its "login" is a loaded certificate, checked per
+     * contact by the queue's has_cert, so leave have_login as given. */
+    q->svc[LSVC_CLUBLOG].key_missing = clublog_key_missing ? 1 : 0;
+}
+
 /* ---- LOG.STA state writing ---- */
 
 int ls_sta_sent(uint8_t *sta, uint32_t cap, uint32_t *len,

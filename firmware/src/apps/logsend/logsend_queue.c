@@ -198,6 +198,66 @@ int logsend_sta_latest(const uint8_t *buf, uint32_t len,
     return 1;
 }
 
+struct tally_ctx {
+    const uint8_t *buf;
+    uint32_t len;
+    int svc;        /* a service, or -1 for all */
+    uint32_t off;   /* byte offset of the line being weighed */
+    int *n;
+};
+
+/* Is there a later line with the same (id,rev,svc) key than the one at
+ * @after in @buf? If so, this one is not the latest and is not tallied. */
+static int later_same(const uint8_t *buf, uint32_t len, uint32_t after,
+                      uint32_t id, uint16_t rev, uint8_t svc)
+{
+    const char *p = (const char *)buf + after;
+    const char *end = (const char *)buf + len;
+    /* step past this line */
+    while (p < end && *p != '\n')
+        p++;
+    if (p < end)
+        p++;
+    while (p < end) {
+        const char *nl = p;
+        while (nl < end && *nl != '\n')
+            nl++;
+        if (nl >= end)
+            break;
+        struct ls_sta_rec r;
+        const char *m, *me;
+        if (parse_line(p, nl, &r, &m, &me) && r.id == id && r.rev == rev &&
+            r.svc == svc)
+            return 1;
+        p = nl + 1;
+    }
+    return 0;
+}
+
+void logsend_sta_tally(const uint8_t *buf, uint32_t len, int svc, int *n)
+{
+    for (int i = 0; i <= LSQ_HELD; i++)
+        n[i] = 0;
+    const char *p = (const char *)buf;
+    const char *end = p + len;
+    while (p < end) {
+        const char *nl = p;
+        while (nl < end && *nl != '\n')
+            nl++;
+        if (nl >= end)
+            break;
+        struct ls_sta_rec r;
+        const char *m, *me;
+        if (parse_line(p, nl, &r, &m, &me) && r.state <= LSQ_HELD &&
+            (svc < 0 || (int)r.svc == svc)) {
+            uint32_t off = (uint32_t)(p - (const char *)buf);
+            if (!later_same(buf, len, off, r.id, r.rev, r.svc))
+                n[r.state]++;
+        }
+        p = nl + 1;
+    }
+}
+
 struct stop_ctx {
     int svc;
     int stopped; /* 1 after a STOP, back to 0 after a CLEAR */
