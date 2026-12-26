@@ -207,6 +207,7 @@
 #define BOOK_CALLS_FILE "CALLS.IDX"     /* the LOG app (SDP_BOOK, beta.4): the sorted worked-before call table cache (read here by qso_log) */
 #define BOOK_NEEDED_FILE "NEEDED.BIN"   /* needed_card.c (SDP_BOOK): the award worked/confirmed store, rebuilt from the log when stale */
 #define BOOK_AWARDS_FILE "AWARDS.TXT"   /* the "Awards I am working on" page (SDP_BOOK): one award name a line; needed_card.c reads it for the on-mask (all awards when missing) */
+#define BOOK_LOCS_FILE  "LOCS.TXT"      /* app/log_locs_card.c (SDP_BOOK): the places the operator transmits from (LOG SEND); never into a log or a bug report */
 #define POCSAG_DIR      "POCSAG"        /* pocsag_rx.c: pages heard, private (SDP_POCSAG) */
 #define POCSAG_FILE     "POCSAG.TXT"    /* pocsag_rx.c: appended; POCSAG1.TXT the older part */
 #define POCSAG_FILE_OLD "POCSAG1.TXT"
