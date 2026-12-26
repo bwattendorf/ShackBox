@@ -65,8 +65,23 @@ int radio_mode_ok(int mode, uint32_t hz)
     return RADIO_MODE_DV(mode) ? dv_ok : 1;
 }
 
+int radio_request_mode(int mode)        /* as radio.c, in one step */
+{
+    uint32_t hz = radio_want_hz ? radio_want_hz : radio.hz;
+
+    if (!hz || !radio_mode_ok(mode, hz))
+        return 0;
+    radio_request(hz, mode);
+    return 1;
+}
+
+/* another task's turn, while a command is worked out */
+static void (*meanwhile)(void);
+
 int radio_mode_filter(int mode)
 {
+    if (meanwhile)
+        meanwhile();
     return mode == RADIO_WFM || RADIO_MODE_DV(mode) ? -1 : 1;
 }
 
@@ -459,6 +474,14 @@ static void test_read(void)
     CHECK_EQ(requests, 0);
 }
 
+/* the operator tunes away while CI-V's mode command is worked out */
+static void he_leaves(void)
+{
+    radio_want_hz = radio.hz = 146520000;
+    radio_want_mode = radio.mode = RADIO_FM;
+    meanwhile = 0;
+}
+
 static void test_set(void)
 {
     /* the frequency, through radio_request(), the mode kept */
@@ -498,6 +521,18 @@ static void test_set(void)
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x00, 0x50, 0x45, 0x01, 0xFD);
     REPLIED(NG_FRAME);
     CHECK_EQ(requests, 0);
+
+    /* the mode alone, the operator leaving that frequency (a receive-only
+       code plug channel's) in the middle of it: the radio not brought back */
+    fresh();
+    radio_want_hz = radio.hz = 146940000;
+    meanwhile = he_leaves;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x05, 0x02, 0xFD);              /* FM FIL2 */
+    REPLIED(OK_FRAME);
+    CHECK(!meanwhile);
+    CHECK_EQ(requests, 1);
+    CHECK_EQ(req_hz, 146520000);
+    CHECK_EQ(req_mode, RADIO_FM);
 
     /* the mode, and the filter: at the frequency asked for last */
     fresh();

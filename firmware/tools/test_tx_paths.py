@@ -1152,7 +1152,8 @@ def main():
            "%s tunes behind radio_request()" % name)
         tunes = len(re.findall(r"\bradio_request\s*\(", s))
         if name == "app/civ.c":
-            ok(tunes == 2, "civ.c: radio_request() twice, the frequency and the mode (got %d)" % tunes)
+            ok(tunes == 1 and len(re.findall(r"\bradio_request_mode\s*\(", s)) == 1,
+               "civ.c: radio_request() once, the frequency, radio_request_mode() once, the mode (got %d)" % tunes)
             ok(len(re.findall(r"\bradio_want_filter\s*=", s)) == 1, "civ.c: the filter asked for once")
             ok(len(re.findall(r"\bradio_tx\b", s)) == 1 and re.search(r"\bradio_tx\.on\s*\?", s) is not None,
                "civ.c: radio_tx read once, its .on, for 1C 00 (transmitting?)")
@@ -1160,13 +1161,21 @@ def main():
                and re.search(r"n == 2 && d\[0\] == 0x00 && d\[1\] <= 0x01 && usb_tx_cat_ptt\(d\[1\]\) == 0\)", s) is not None,
                "civ.c: usb_tx_cat_ptt() once, for 1C 00 01/00 only, OK only when PC TX takes it")
         else:
-            ok(tunes == 0, "%s tunes (only civ.c may)" % name)
+            ok(tunes == 0 and "radio_request_mode" not in s, "%s tunes (only civ.c may)" % name)
     civ_c = strip_comments((root / "app/civ.c").read_text()) if (root / "app/civ.c").exists() else ""
-    for fn in ("set_freq", "set_mode"):
-        b = body(civ_c, fn)
-        i = b.find("radio_request(")
-        ok(i > 0 and b.find("radio_mode_ok(") >= 0 and b.find("radio_mode_ok(") < i,
-           "civ.c %s(): radio_mode_ok() before radio_request()" % fn)
+    b = body(civ_c, "set_freq")
+    i = b.find("radio_request(")
+    ok(i > 0 and b.find("radio_mode_ok(") >= 0 and b.find("radio_mode_ok(") < i,
+       "civ.c set_freq(): radio_mode_ok() before radio_request()")
+    # the mode alone: the frequency never read before and asked for after (one
+    # the operator has left meanwhile); radio_mode_ok() in the same step
+    b = body(civ_c, "set_mode")
+    ok("radio_request(" not in b and re.search(r"if\s*\(!radio_request_mode\(mode\)\)\s*return -1;", b) is not None
+       and not re.search(r"\bradio_want_hz\b|\bradio\.hz\b", b), "civ.c set_mode(): radio_request_mode(), no frequency of its own")
+    tci_c = strip_comments((root / "wifi/tci_server.c").read_text(encoding="utf-8"))
+    b = body(tci_c, "mode")
+    ok("radio_request(" not in b and re.search(r"if\s*\(!radio_request_mode\(settable\[i\]\.mode\)\)\s*return 0;", b) is not None
+       and not re.search(r"\bradio_want_hz\b|\bradio\.hz\b", b), "tci_server.c mode(): radio_request_mode(), no frequency of its own")
     ok(body(civ_c, "set_freq").find("radio_can_tune(") >= 0, "civ.c set_freq(): inside radio_can_tune()")
     usb_c = strip_comments((root / "drivers/usb.c").read_text())
     ok(not re.search(r'#include\s+"(radio|tx_guard|tx_enable|rf|sublink)\.h"', usb_c)

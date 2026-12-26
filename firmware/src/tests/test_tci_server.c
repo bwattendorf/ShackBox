@@ -15,9 +15,17 @@
 struct radio_state radio = { .hz = 145500000, .rx = 1, .mode = RADIO_FM, .smeter = 0x100 };
 struct radio_tx_state radio_tx;
 volatile int radio_want_tx, radio_tx_hold;
-void radio_request(uint32_t hz, int m) { (void)hz, (void)m; }
+volatile uint32_t radio_want_hz;
+volatile int radio_want_mode = -1;
+static int requests;
+void radio_request(uint32_t hz, int m) { requests++, radio_want_hz = hz, radio_want_mode = m; }
 int radio_can_tune(uint32_t hz) { return hz >= 30000 && hz <= 470000000; }
 int radio_mode_ok(int m, uint32_t hz) { (void)m, (void)hz; return 1; }
+int radio_request_mode(int m)           /* as radio.c, in one step */
+{
+    radio_request(radio_want_hz ? radio_want_hz : radio.hz, m);
+    return 1;
+}
 int radio_smeter_db(int m) { (void)m; return 0; }
 uint32_t web_audio_count(void) { return 0; }
 int16_t web_audio_at(uint32_t i) { (void)i; return 0; }
@@ -85,10 +93,42 @@ static void turn(void)
     host_rtos_ticks += 20;
 }
 
+/* a client's vfo and modulation, as they are asked of the radio */
+static void asks(void)
+{
+    CHECK_EQ(mode("usb"), 1);           /* nothing asked before: where the radio is */
+    CHECK_EQ(radio_want_hz, 145500000);
+    CHECK_EQ(radio_want_mode, RADIO_USB);
+    CHECK_EQ(tune(14074000), 1);        /* together, the radio at neither yet: the mode just asked, by name */
+    CHECK_EQ(radio_want_hz, 14074000);
+    CHECK_EQ(radio_want_mode, RADIO_USB);
+    CHECK_EQ(mode("cw"), 1);            /* and the other way round: the frequency just asked */
+    CHECK_EQ(radio_want_hz, 14074000);
+    CHECK_EQ(radio_want_mode, RADIO_CW);
+    radio.hz = 14074000;
+    radio.mode = RADIO_CW;
+    CHECK_EQ(tune(146940000), 1);       /* the mode it is in: none named */
+    CHECK_EQ(radio_want_mode, -1);
+    radio.hz = 146940000;
+    radio_request(146520000, RADIO_FM); /* the operator tunes away from there, then the client's modulation */
+    CHECK_EQ(mode("nfm"), 1);
+    CHECK_EQ(radio_want_hz, 146520000);
+    CHECK_EQ(radio_want_mode, RADIO_FM);
+    requests = 0;
+    CHECK_EQ(mode("dsb"), 0);           /* none of the radio's */
+    radio_tx.on = 1;
+    CHECK_EQ(mode("usb"), 0);
+    CHECK_EQ(tune(14074000), 0);
+    radio_tx.on = 0;
+    CHECK_EQ(requests, 0);
+}
+
 int main(void)
 {
     size_t used0 = host_heap_used, one = sizeof(struct tci_client);
     int blocks0 = host_heap_blocks;
+
+    asks();
 
     /* the state is the heap's: none until a client comes */
     CHECK(one > 16384);

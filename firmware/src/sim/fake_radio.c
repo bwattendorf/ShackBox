@@ -739,6 +739,16 @@ void radio_request(uint32_t hz, int mode)
     radio_want_seq++;
 }
 
+int radio_request_mode(int mode)        /* as radio.c */
+{
+    uint32_t hz = radio_want_hz ? radio_want_hz : radio.hz;
+
+    if (!hz || !radio_mode_ok(mode, hz))
+        return 0;
+    radio_request(hz, mode);
+    return 1;
+}
+
 /* as radio.c: what a PTT would send, of a code plug channel's */
 static uint32_t cp_id_now(void)
 {

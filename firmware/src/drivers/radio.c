@@ -3645,6 +3645,19 @@ void radio_request(uint32_t hz, int mode)
     pins_irq_restore(irq);
 }
 
+/* the mode alone: read and asked in one step, so a frequency the radio
+ * leaves meanwhile (a receive-only code plug channel's) is not asked again */
+int radio_request_mode(int mode)
+{
+    uint32_t irq = pins_irq_off(), hz = radio_want_hz ? radio_want_hz : radio.hz;
+    int ok = hz && radio_mode_ok(mode, hz);
+
+    if (ok)
+        radio_request(hz, mode);
+    pins_irq_restore(irq);
+    return ok;
+}
+
 #ifdef SBX_RX800
 /* The 800 MHz option's watch, every poll: the receiver above 470 MHz where
  * it may no longer be (the option turned OFF, the LO read unlocked after

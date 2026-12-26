@@ -153,11 +153,6 @@ static void ng(struct civ *c, uint8_t to)
 }
 
 /* where the radio is, or is about to be (a request not yet taken) */
-static uint32_t hz_now(void)
-{
-    return radio_want_hz ? radio_want_hz : radio.hz;
-}
-
 static int mode_now(void)
 {
     return radio_want_mode >= 0 ? radio_want_mode : radio.mode;
@@ -181,17 +176,15 @@ static int set_freq(const uint8_t *d, int n)
 static int set_mode(const uint8_t *d, int n)
 {
     int mode, f = -1;
-    uint32_t hz = hz_now();
 
     if (n < 1 || n > 2 || (mode = civ_mode_of(d[0])) < 0)
         return -1;
     if (n == 2 && (d[1] < 1 || d[1] > 3))
         return -1;
-    if (!radio_mode_ok(mode, hz))
-        return -1;
     if (n == 2 && radio_mode_filter(mode) >= 0)
         f = d[1] - 1 + (radio_filter_count(mode) > 3 ? radio_filter_count(mode) - 3 : 0);  /* SSB: after the two wide */
-    radio_request(hz, mode);
+    if (!radio_request_mode(mode))      /* there or not: where the radio is as it is asked */
+        return -1;
     if (f >= 0) {
         radio_want_filter = f;          /* radio_poll(): after the mode */
         radio_cp_hand = 1;              /* on a code plug channel: its own until the next pick */
