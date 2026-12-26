@@ -3201,6 +3201,15 @@ enum str_id {
     STR_LOGBK_NEWER,
     STR_LOGBK_OLDER,
     STR_LOGBK_EXIT,
+    STR_LOGBK_FIND,
+    STR_LOGBK_BAND,
+    STR_LOGBK_MODE,
+    STR_LOGBK_CONF,
+    STR_LOGBK_APPLY,
+    STR_LOGBK_ANY,
+    STR_LOGBK_SEARCH,
+    STR_LOGBK_UNCONF,
+    STR_LOGBK_FILTER,
     STR_MSG_TITLE_RG,
     STR_MSG_TITLE_ICS,
     STR_MSG_NEW_RG,
@@ -6508,6 +6517,15 @@ enum str_id {
 #define STR_LOGBK_NEWER_EN "NEWER"
 #define STR_LOGBK_OLDER_EN "OLDER"
 #define STR_LOGBK_EXIT_EN "EXIT"
+#define STR_LOGBK_FIND_EN "FIND"
+#define STR_LOGBK_BAND_EN "BAND"
+#define STR_LOGBK_MODE_EN "MODE"
+#define STR_LOGBK_CONF_EN "CONF"
+#define STR_LOGBK_APPLY_EN "APPLY"
+#define STR_LOGBK_ANY_EN "Any"
+#define STR_LOGBK_SEARCH_EN "Search: band, mode, confirmation"
+#define STR_LOGBK_UNCONF_EN "not confirmed"
+#define STR_LOGBK_FILTER_EN " [search]"
 #define STR_MSG_TITLE_RG_EN "Radiogram"
 #define STR_MSG_TITLE_ICS_EN "ICS-213"
 #define STR_MSG_NEW_RG_EN "New radiogram"
@@ -9809,6 +9827,15 @@ static const char *const lang_key_names[STR_N] = {
     "LOGBK_NEWER",
     "LOGBK_OLDER",
     "LOGBK_EXIT",
+    "LOGBK_FIND",
+    "LOGBK_BAND",
+    "LOGBK_MODE",
+    "LOGBK_CONF",
+    "LOGBK_APPLY",
+    "LOGBK_ANY",
+    "LOGBK_SEARCH",
+    "LOGBK_UNCONF",
+    "LOGBK_FILTER",
     "MSG_TITLE_RG",
     "MSG_TITLE_ICS",
     "MSG_NEW_RG",

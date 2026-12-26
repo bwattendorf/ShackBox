@@ -108,7 +108,50 @@ Register LOG (one commit, added lines): `build.py` APPS (`LOG.BIN`,
 the sim (the sim's fake card has no BOOK\LOG.ADI, so browse shows "No
 contacts yet"); a real on-radio browse.
 
-## Not done — the LOG card app (parts 2–6, 7, 8)
+### LOG card app — step 2: search (DONE, pushed)
+
+A FIND key on the browse list opens a search view that sets a filter; the
+list then shows only matching contacts, with " [search]" on the position
+line. APPLY applies and returns to the list; the physical BACK leaves the
+search view (not the app). The id table is not rebuilt for a search (the
+filter does not change which revision wins), so a search costs no extra card
+scan — only a re-count and re-page over the window.
+
+- `apps/log/log_search.c`/`.h` — the pure filter: `struct log_filter` (call
+  substring, date range, band id, mode class, park/summit substring,
+  not-confirmed, not-sent) and `log_match(entry, filter, sent)`,
+  `log_filter_all`, `log_filter_active`. Host-tested
+  (`tests/test_log_search.c`, 16 checks): each filter alone and combined,
+  case-insensitive call/park/summit.
+- `apps/log/log_browse.c`/`.h` — refactored so the driver can reuse the
+  windowing: `log_row_from_entry` (one parsed entry → a display row) and
+  `log_win_put` (one row → the window) are now public; `log_win_emit` =
+  parse + put. `test_log_browse` still 13/0 after the refactor.
+- `apps/log/log_card.c` — a filtered emit (`card_emit`): when a search is
+  set it parses each winning record, keeps it only if `log_match` accepts
+  it, then windows it; plain `log_win_emit` otherwise. `log_search_set`,
+  `log_filter_get`, `log_filter_on`.
+- `apps/log/log_ui.c` — the search view: BAND (cycle the common amateur
+  bands + Any), MODE (Any/CW/PHONE/IMAGE/DATA), CONF (only not-confirmed),
+  APPLY. Verified in the sim (`LOG-sim`): the view renders, the keys cycle
+  the summary ("BAND: 80M  MODE: PHONE  not confirmed: Y"), APPLY returns to
+  the list.
+- `apps/pages.mk`: `log_search.c` added to `LOG_PAGE`. `ui/lang/*`: the
+  `LOGBK_FIND/BAND/MODE/CONF/APPLY/ANY/SEARCH/UNCONF/FILTER` strings (EN+JA,
+  regenerated). `Makefile`: `test_log_search`.
+
+**Deferred in step 2, predicate ready and tested, UI/driver to come:** the
+call / park / summit text filters need on-screen text entry (the entry card,
+`cloud/b4-log-entry`, owns the keyboard); the date-range filter needs the
+clock; "not sent" needs the LOG.STA sent-set carved from the span (the
+driver passes `sent = 0` for now, so the UI does not offer "not sent" yet).
+These are wired once the entry card lands or a later step adds the sent-set.
+Verified: `test_log_search` 16/0, `test_log_browse` 13/0, `test_menu_tiles`
+0, `test_sd_paths` 0, `test_lang`/`test_lang_font` 0, `test_gui_task` 0,
+`test_tx_paths` 0, both sims link. ARM build + `test_stack_depth` are the
+laptop's.
+
+## Not done — the LOG card app (parts 3–6, 7, 8)
 
 Remaining steps. Everything needed to build them efficiently is below.
 

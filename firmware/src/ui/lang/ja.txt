@@ -3250,6 +3250,15 @@ LOGBK_NOMEM=メモリ不足
 LOGBK_NEWER=新しい
 LOGBK_OLDER=古い
 LOGBK_EXIT=戻る
+LOGBK_FIND=検索
+LOGBK_BAND=バンド
+LOGBK_MODE=モード
+LOGBK_CONF=確認
+LOGBK_APPLY=適用
+LOGBK_ANY=すべて
+LOGBK_SEARCH=検索: バンド・モード・確認
+LOGBK_UNCONF=未確認
+LOGBK_FILTER= [検索]
 
 # MESSAGES app (apps/messages): tile, UI and field labels
 NAV_DIGI_MESSAGES=メッセージ

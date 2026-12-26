@@ -1,6 +1,10 @@
-/* See log_ui.h. The browse list, newest first. The card driver does the
- * card reads; this only draws a snapshot and moves the view. Receive side
- * only: nothing here keys or tunes. */
+/* See log_ui.h. Two views on the one logbook: the browse list (newest first)
+ * and a search view that sets a filter (band, mode, confirmation). The card
+ * driver does the card reads; this only draws a snapshot, moves the view and
+ * hands the driver a filter. Call/date/park/summit search and "not sent" are
+ * in the engine (log_search) but need the keyboard or the clock to drive, so
+ * they wait for the entry card and are not offered here yet. Receive side
+ * only: nothing keys or tunes. */
 #include "log_ui.h"
 
 #include <string.h>
@@ -16,45 +20,149 @@
 #define KEY_W  70
 #define KEY_H  UI_POPUP_RETURN_H
 #define KEY_GAP 4
+#define NKEY   4
+
+enum { VIEW_LIST, VIEW_SEARCH };
+
+/* the bands offered in the search view: a band id (index into the ADIF band
+ * table, as sbx_logj_band_id gives) and its plain name. -1 is "any". */
+static const struct { int id; const char *name; } BANDS[] = {
+    { -1, 0 },                          /* name = Any (from the string table) */
+    { 3, "160M" }, { 4, "80M" }, { 5, "60M" }, { 6, "40M" }, { 7, "30M" },
+    { 8, "20M" }, { 9, "17M" }, { 10, "15M" }, { 11, "12M" }, { 12, "10M" },
+    { 14, "6M" }, { 17, "2M" }, { 18, "1.25M" }, { 19, "70CM" },
+};
+#define NBANDS ((int)(sizeof BANDS / sizeof BANDS[0]))
+
+static const char *MODES[] = { 0, "CW", "PHONE", "IMAGE", "DATA" };  /* [0] = Any */
+#define NMODES ((int)(sizeof MODES / sizeof MODES[0]))
 
 static struct {
     void (*exit)(void);
-    lv_obj_t *head;                     /* the column header */
+    int view;
+    lv_obj_t *head;                     /* the column header (list) */
     lv_obj_t *row[LOG_VIS];
-    lv_obj_t *foot;                     /* the state / position line */
-    lv_obj_t *key[3], *key_lbl[3];      /* OLDER, NEWER, EXIT */
+    lv_obj_t *sv;                        /* the filter summary (search) */
+    lv_obj_t *foot;                     /* the state / position / hint line */
+    lv_obj_t *key[NKEY], *key_lbl[NKEY];
     int shown_seq;
     uint32_t shown_top, shown_total;
-    int shown_state;
+    int shown_state, shown_view;
+    struct log_filter pend;              /* the filter being edited in search */
+    int bandi;                           /* index into BANDS of pend.band */
 } u;
+
+static void set_key(int i, const char *label)
+{
+    lv_label_set_text(u.key_lbl[i], label);
+}
+
+static void refresh_keys(void)
+{
+    if (u.view == VIEW_LIST) {
+        set_key(0, tr_id(STR_LOGBK_OLDER));
+        set_key(1, tr_id(STR_LOGBK_NEWER));
+        set_key(2, tr_id(STR_LOGBK_FIND));
+        set_key(3, tr_id(STR_LOGBK_EXIT));
+    } else {
+        set_key(0, tr_id(STR_LOGBK_BAND));
+        set_key(1, tr_id(STR_LOGBK_MODE));
+        set_key(2, tr_id(STR_LOGBK_CONF));
+        set_key(3, tr_id(STR_LOGBK_APPLY));
+    }
+}
+
+/* the search summary line: "BAND 20M  MODE FT8-class  not confirmed" */
+static void search_text(char *out, int cap)
+{
+    const char *band = u.bandi == 0 ? tr_id(STR_LOGBK_ANY) : BANDS[u.bandi].name;
+    const char *mode = u.pend.mode_class < 0 ? tr_id(STR_LOGBK_ANY)
+                                             : MODES[u.pend.mode_class + 1];
+    lv_snprintf(out, cap, "%s: %s   %s: %s   %s: %s",
+                tr_id(STR_LOGBK_BAND), band,
+                tr_id(STR_LOGBK_MODE), mode,
+                tr_id(STR_LOGBK_UNCONF), u.pend.unconfirmed ? "Y" : "-");
+}
+
+static void show_view(void)
+{
+    int search = u.view == VIEW_SEARCH;
+    char t[96];
+
+    if (search)
+        lv_obj_add_flag(u.head, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_clear_flag(u.head, LV_OBJ_FLAG_HIDDEN);
+    for (int i = 0; i < LOG_VIS; i++) {
+        if (search)
+            lv_obj_add_flag(u.row[i], LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_clear_flag(u.row[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    if (search) {
+        lv_obj_clear_flag(u.sv, LV_OBJ_FLAG_HIDDEN);
+        search_text(t, sizeof t);
+        lv_label_set_text(u.sv, t);
+        lv_label_set_text(u.foot, tr_id(STR_LOGBK_SEARCH));
+    } else {
+        lv_obj_add_flag(u.sv, LV_OBJ_FLAG_HIDDEN);
+    }
+    refresh_keys();
+}
 
 static void on_key(lv_event_t *e)
 {
     int k = (int)(intptr_t)lv_event_get_user_data(e);
 
-    switch (k) {
-    case 0:                             /* OLDER: down the list (back in time) */
-        log_scroll(LOG_VIS - 1);
+    if (u.view == VIEW_LIST) {
+        switch (k) {
+        case 0: log_scroll(LOG_VIS - 1); break;         /* OLDER */
+        case 1: log_scroll(-(LOG_VIS - 1)); break;      /* NEWER */
+        case 2:                                          /* FIND */
+            log_filter_get(&u.pend);
+            u.bandi = 0;
+            for (int i = 0; i < NBANDS; i++)
+                if (BANDS[i].id == u.pend.band) { u.bandi = i; break; }
+            u.view = VIEW_SEARCH;
+            show_view();
+            break;
+        case 3: u.exit(); break;                         /* EXIT */
+        default: break;
+        }
+        return;
+    }
+    switch (k) {                                         /* search view */
+    case 0:                                              /* BAND cycle */
+        u.bandi = (u.bandi + 1) % NBANDS;
+        u.pend.band = BANDS[u.bandi].id;
+        show_view();
         break;
-    case 1:                             /* NEWER */
-        log_scroll(-(LOG_VIS - 1));
+    case 1:                                              /* MODE cycle */
+        u.pend.mode_class = u.pend.mode_class + 1 >= NMODES - 1 ? -1
+                                                               : u.pend.mode_class + 1;
+        show_view();
         break;
-    case 2:
-        u.exit();
+    case 2:                                              /* CONF toggle */
+        u.pend.unconfirmed = !u.pend.unconfirmed;
+        show_view();
         break;
-    default:
+    case 3:                                              /* APPLY */
+        log_search_set(&u.pend);
+        u.view = VIEW_LIST;
+        show_view();
         break;
+    default: break;
     }
 }
 
-static lv_obj_t *key(lv_obj_t *root, int i, int x, const char *label)
+static lv_obj_t *key(lv_obj_t *root, int i, int x)
 {
     lv_obj_t *box = ui_box(root, x, UI_PAGE_RETURN_Y, KEY_W, KEY_H);
 
     ui_tile_style(box, UI_TILE_NORMAL);
     lv_obj_add_flag(box, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(box, on_key, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-    u.key_lbl[i] = ui_text(box, &ui_font_semi_14, UI_FG, label);
+    u.key_lbl[i] = ui_text(box, &ui_font_semi_14, UI_FG, "");
     lv_obj_center(u.key_lbl[i]);
     return box;
 }
@@ -65,8 +173,12 @@ void log_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
     memset(&u, 0, sizeof u);
     u.exit = exit;
+    u.view = VIEW_LIST;
     u.shown_seq = -1;
     u.shown_state = -1;
+    u.shown_view = -1;
+    log_filter_all(&u.pend);
+    u.bandi = 0;
 
     u.head = ui_text(root, &ui_font_semi_14, UI_FG, "DATE      TIME  CALL        FREQ     MODE");
     lv_obj_set_pos(u.head, LEFT, y);
@@ -75,12 +187,16 @@ void log_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         u.row[i] = ui_text(root, &ui_font_semi_14, UI_FG, "");
         lv_obj_set_pos(u.row[i], LEFT, y + i * ROW_H);
     }
+    u.sv = ui_text(root, &ui_font_semi_14, UI_FG, "");
+    lv_obj_set_pos(u.sv, LEFT, top + 4);
+    lv_obj_add_flag(u.sv, LV_OBJ_FLAG_HIDDEN);
+
     u.foot = ui_text(root, &ui_font_semi_14, UI_FG, "");
     lv_obj_set_pos(u.foot, LEFT, UI_PAGE_RETURN_Y + 4);
 
-    u.key[2] = key(root, 2, LV_HOR_RES - KEY_W - 6, tr_id(STR_LOGBK_EXIT));
-    u.key[1] = key(root, 1, LV_HOR_RES - 2 * KEY_W - 6 - KEY_GAP, tr_id(STR_LOGBK_NEWER));
-    u.key[0] = key(root, 0, LV_HOR_RES - 3 * KEY_W - 6 - 2 * KEY_GAP, tr_id(STR_LOGBK_OLDER));
+    for (int i = 0; i < NKEY; i++)
+        u.key[i] = key(root, i, LV_HOR_RES - (NKEY - i) * (KEY_W + KEY_GAP) - 6 + KEY_GAP);
+    refresh_keys();
     /* log_start() runs from the app's card_ready (the remote task) */
 }
 
@@ -117,6 +233,14 @@ void log_ui_update(void)
     struct log_snap s;
     char t[96];
 
+    if (u.view != u.shown_view) {       /* view just switched: redraw frame */
+        show_view();
+        u.shown_view = u.view;
+        u.shown_state = -1;             /* force the list/foot redraw below */
+    }
+    if (u.view == VIEW_SEARCH)
+        return;                          /* search view draws from keys, not snap */
+
     log_snap_get(&s);
     if (s.state == u.shown_state && s.top == u.shown_top && s.total == u.shown_total &&
         s.state != LGB_READY)
@@ -146,11 +270,13 @@ void log_ui_update(void)
         break;
     case LGB_READY:
         if (!s.total)
-            lv_label_set_text(u.foot, tr_id(STR_LOGBK_EMPTY));
+            lv_label_set_text(u.foot, log_filter_on() ? tr_id(STR_LOGBK_SEARCH)
+                                                      : tr_id(STR_LOGBK_EMPTY));
         else {
-            lv_snprintf(t, sizeof t, "%lu-%lu / %lu%s", (unsigned long)(s.top + 1),
+            lv_snprintf(t, sizeof t, "%lu-%lu / %lu%s%s", (unsigned long)(s.top + 1),
                         (unsigned long)(s.top + s.n), (unsigned long)s.total,
-                        s.truncated ? " +" : "");
+                        s.truncated ? " +" : "",
+                        log_filter_on() ? tr_id(STR_LOGBK_FILTER) : "");
             lv_label_set_text(u.foot, t);
         }
         break;
@@ -170,11 +296,16 @@ void log_ui_closed(void)
 
 void log_ui_main(int steps)
 {
-    if (steps)
+    if (u.view == VIEW_LIST && steps)
         log_scroll(steps);              /* a detent a contact */
 }
 
 int log_ui_back(void)
 {
+    if (u.view == VIEW_SEARCH) {        /* leave the search view, not the app */
+        u.view = VIEW_LIST;
+        show_view();
+        return 1;
+    }
     return 0;                           /* no sub-view: EXIT leaves the app */
 }

@@ -183,7 +183,7 @@ AWARDS_PAGE := apps/awards/awards_app.c apps/awards/awards_work.c apps/awards/aw
 # LOG: the one whole-radio logbook (BOOK\LOG.ADI), newest first, a screen at
 # a time; browse now, search/edit/export/import to come. Read-only, no TX.
 LOG_PAGE := apps/log/log_app.c apps/log/log_card.c apps/log/log_ui.c apps/log/log_browse.c \
-            app/qso_resolve.c
+            apps/log/log_search.c app/qso_resolve.c
 AWARDS_CALLS := awards_ui_build,awards_ui_update,awards_ui_closed
 MESSAGES_CALLS := msg_ui_build,msg_ui_update,msg_ui_closed
 
