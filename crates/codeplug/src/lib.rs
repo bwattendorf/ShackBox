@@ -38,6 +38,7 @@
 //! `no_std`, no allocation, never panics on any input.
 #![no_std]
 
+pub mod adms;
 pub mod anytone;
 pub mod chirpcsv;
 pub mod compile;

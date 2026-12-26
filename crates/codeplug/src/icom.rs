@@ -236,7 +236,7 @@ fn icom_channel(c: &Channel) -> bool {
 }
 
 /// The first zone that holds channel `ch`: its 1-based number and name.
-fn zone_of<'b>(book: &'b Book, ch: u16) -> Option<(u32, &'b [u8])> {
+pub(crate) fn zone_of<'b>(book: &'b Book, ch: u16) -> Option<(u32, &'b [u8])> {
     book.zones()
         .iter()
         .enumerate()

@@ -1,9 +1,10 @@
 //! What each export target cannot hold.
 //!
-//! The crate exports a code plug to four other programs' files: AnyTone
-//! CPS ([`crate::anytone`]), OpenGD77 CPS ([`crate::gd77`]), CHIRP
-//! ([`crate::chirpcsv`]) and an Icom D-STAR repeater list
-//! ([`crate::icom`]). None of them holds every mode or every field a
+//! The crate exports a code plug to other programs' files: AnyTone CPS
+//! ([`crate::anytone`]), OpenGD77 CPS ([`crate::gd77`]), CHIRP
+//! ([`crate::chirpcsv`]), an Icom D-STAR repeater list ([`crate::icom`]),
+//! an Icom memory-channel CSV ([`crate::icommem`]) and a Yaesu FTM-6000
+//! ADMS CSV ([`crate::adms`]). None of them holds every mode or every field a
 //! ShackBox channel can carry, so each export silently leaves some rows
 //! and fields out. [`report`] writes a plain, line-by-line account of
 //! exactly what each target drops, so the operator is never surprised by a
@@ -22,6 +23,8 @@ pub enum Fmt {
     Gd77,
     Chirp,
     Icom,
+    Icommem,
+    Adms,
 }
 
 impl Fmt {
@@ -32,6 +35,8 @@ impl Fmt {
             Fmt::Gd77 => b"OpenGD77: analog FM and DMR",
             Fmt::Chirp => b"CHIRP: analog FM/WFM/AM/SSB/CW/RTTY and D-STAR",
             Fmt::Icom => b"Icom repeater list: analog FM and D-STAR",
+            Fmt::Icommem => b"Icom memory CSV: analog FM/WFM/AM/SSB/CW/RTTY and D-STAR",
+            Fmt::Adms => b"Yaesu FTM-6000 ADMS: analog FM and AM",
         }
     }
 
@@ -39,7 +44,7 @@ impl Fmt {
     fn holds(self, c: &Channel) -> bool {
         match self {
             Fmt::Anytone | Fmt::Gd77 => matches!(c.mode, Mode::Fm | Mode::Dmr),
-            Fmt::Chirp => matches!(
+            Fmt::Chirp | Fmt::Icommem => matches!(
                 c.mode,
                 Mode::Fm
                     | Mode::Wfm
@@ -51,12 +56,20 @@ impl Fmt {
                     | Mode::Dv
             ),
             Fmt::Icom => matches!(c.mode, Mode::Fm | Mode::Dv),
+            Fmt::Adms => matches!(c.mode, Mode::Fm | Mode::Am),
         }
     }
 }
 
 /// Every target, in report order.
-pub const FORMATS: [Fmt; 4] = [Fmt::Anytone, Fmt::Gd77, Fmt::Chirp, Fmt::Icom];
+pub const FORMATS: [Fmt; 6] = [
+    Fmt::Anytone,
+    Fmt::Gd77,
+    Fmt::Chirp,
+    Fmt::Icom,
+    Fmt::Icommem,
+    Fmt::Adms,
+];
 
 /// `  CH <ch> <name>: ` to start a per-channel line.
 fn chan_head(o: &mut Out, c: &Channel) {
@@ -122,6 +135,56 @@ pub fn report(book: &Book, out: &mut [u8]) -> Option<usize> {
                                 }
                             }
                         }
+                    }
+                }
+                Fmt::Icommem => {
+                    if c.tx_hz == 0 {
+                        chan_head(&mut o, c);
+                        o.put(b"receive-only kept as simplex\r\n");
+                        any = true;
+                    }
+                    // A DCS channel whose transmit and receive codes differ
+                    // keeps the transmit code only.
+                    if let (crate::Sq::Dcs { code: t, .. }, crate::Sq::Dcs { code: r, .. }) =
+                        (c.tx_sq, c.rx_sq)
+                    {
+                        if t != r {
+                            chan_head(&mut o, c);
+                            o.put(b"DCS receive code left out (transmit code kept)\r\n");
+                            any = true;
+                        }
+                    }
+                    if c.mode == Mode::Dv {
+                        if let Target::Dest(i) = c.dest {
+                            if let Some(d) = book.dests().get(i as usize) {
+                                if d.kind == crate::Kind::Reflector {
+                                    chan_head(&mut o, c);
+                                    o.put(b"reflector link left out (set to CQCQCQ)\r\n");
+                                    any = true;
+                                }
+                            }
+                        }
+                    }
+                }
+                Fmt::Adms => {
+                    if c.tx_hz == 0 {
+                        chan_head(&mut o, c);
+                        o.put(b"receive-only kept as simplex\r\n");
+                        any = true;
+                    }
+                    if c.name.as_bytes().len() > 6 {
+                        chan_head(&mut o, c);
+                        o.put(b"name cut to 6 characters\r\n");
+                        any = true;
+                    }
+                    // The FTM-6000 CSV has a DCS code but no polarity and no
+                    // separate receive code.
+                    let dcs_lost =
+                        |s: crate::Sq| matches!(s, crate::Sq::Dcs { inverted: true, .. });
+                    if dcs_lost(c.tx_sq) || dcs_lost(c.rx_sq) {
+                        chan_head(&mut o, c);
+                        o.put(b"DCS polarity left out\r\n");
+                        any = true;
                     }
                 }
                 Fmt::Chirp => {}
