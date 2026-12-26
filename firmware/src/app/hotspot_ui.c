@@ -377,6 +377,7 @@ static void on_setup_row(lv_event_t *e)
         settings_get(&s);
         hs_set_next(&s, f);
         settings_set(&s);
+        settings_get(&s);               /* what was taken: none while a loaded copy waits for the restart */
         if (f == HSF_POWER)
             tx_guard_set_hotspot_power(tx_guard_hotspot_power_of(s.hsx_tx_pct));
         memset(&s, 0, sizeof s);

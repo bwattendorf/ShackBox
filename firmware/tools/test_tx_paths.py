@@ -454,6 +454,11 @@ def main():
     ok(re.search(r"int m = tx_guard_ceiling\(\), h = tx_guard_hotspot_power_of\(hotspot_pct\);\s*"
                  r"return tx_guard_keyed_src\(\) == TXG_SRC_HOTSPOT && m > h \? h : m;", now) is not None,
        "tx_guard_ceiling_now() is tx_guard_ceiling(), lower only, for the hotspot")
+    ok(re.search(r"tx_guard_keyed\(1\);[^;]*LOGI\(\"TX on: [^;]*tx_drive_of\(", tx_poll) is not None,
+       "tx_poll(): the drive logged is the one of who keyed")
+    ok(re.search(r"if \(!transmitting \|\| keyup != tx_guard_keyups\(\) \|\|[^{]*\{\s*keyup = tx_guard_keyups\(\);",
+                 (root / "app" / "voc_cmd.c").read_text(encoding="utf-8")) is not None,
+       "voc_cmd.c: a new key-up starts the modulator and chooses its voice again")
     ok(re.search(r"tx_guard_keyed\(1\);.*?\btx_on\(\);", tx_poll, re.S) is not None,
        "tx_poll(): the guard knows who keys before tx_on() sets the first drive")
     for p, s in files.items():

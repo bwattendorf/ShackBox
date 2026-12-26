@@ -50,7 +50,10 @@ int i2c_read(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw, uint8_
     return 0;
 }
 
-static int asked;                       /* addresses the bus scan asked, no data */
+static int asked;
+static int keyed_now = 1;               /* on the air at first: no scan then */
+int tx_guard_keyed_now(void) { return keyed_now; }
+/* asked: addresses the bus scan asked, no data */
 int i2c_write(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw)
 {
     if (nw) {
@@ -58,6 +61,7 @@ int i2c_write(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw)
         return 0;
     }
     asked++;
+    CHECK(!keyed_now);
     CHECK(chip_gone);                   /* only when the clock chip is not there */
     CHECK(dev >= 0x08 && dev < 0x78 && dev != 0x35 && dev != 0x6B);    /* never the charger's two */
     return dev == 0x51 ? 0 : -1;
@@ -298,7 +302,10 @@ static void test_bad_chip(void)
     chip_gone = 1;
     seconds(50);
     CHECK_EQ(reads, 5);
+    CHECK_EQ(asked, 0);                 /* transmitting: the bus is not scanned */
+    keyed_now = 0;
     seconds(600);
+    CHECK_EQ(asked, 0x78 - 0x08 - 2);   /* over: scanned */
     CHECK(reads >= 14 && reads <= 16);
     chip_gone = 0;                      /* and it comes back */
     seconds(61);

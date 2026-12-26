@@ -526,6 +526,9 @@ unsigned tx_guard_refusals(int src, int *why);
  * it); -1 while not keyed. Any task (the voc task: whose audio a DV
  * transmission carries, app/dv_send.c) */
 int tx_guard_keyed_src(void);
+/* counts the key-ups: another number, another transmission (who keyed may
+ * be the same). Any task */
+uint32_t tx_guard_keyups(void);
 /* The radio task: @on 1 at key-up, 0 once the transmitter is off again.
  * Each transmission starts unfolded, its counts at 0. */
 void tx_guard_keyed(int on);

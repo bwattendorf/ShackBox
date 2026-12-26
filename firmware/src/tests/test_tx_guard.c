@@ -3373,7 +3373,9 @@ static void hotspot_power(void)
         CHECK_EQ(tx_guard_ceiling_now(), max);
         CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_OK);
         CHECK_EQ(tx_guard_ceiling_now(), max);          /* granted, not keyed: nothing yet */
+        uint32_t n = tx_guard_keyups();
         tx_guard_keyed(1);                              /* radio.c: before the first drive */
+        CHECK_EQ(tx_guard_keyups(), n + 1);
         CHECK_EQ(tx_guard_ceiling_now(), 1);
         CHECK_EQ(tx_guard_ceiling(), max);              /* the knobs' */
         CHECK_EQ(tx_guard_power(100), max);

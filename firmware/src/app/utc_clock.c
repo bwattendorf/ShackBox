@@ -11,6 +11,7 @@
 #include "remote.h"
 #include "settings.h"
 #include "timeset.h"
+#include "tx_guard.h"
 #include "tz_clock.h"
 #include "utc_clock.h"
 
@@ -317,7 +318,7 @@ static void bus_scan(void)
     static uint8_t done;
     static const uint8_t from;
 
-    if (done)
+    if (done || tx_guard_keyed_now())   /* not during a transmission: the gui task is above the one that watches it */
         return;
     done = 1;
     for (int dev = 0x08; dev < 0x78; dev++) {
