@@ -155,6 +155,9 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power).
   you can turn it ON, on the radio itself: MENU > SET > Function >
   Transmit, touch the row so it reads ON. From then on the radio remembers
   it, ON or OFF, over a power-off and a restart. Max TX Power is kept too.
+  The setting is on the SD card: move the card to another IC-705 with
+  ShackBox and it is ON there too. That radio still waits for a touch, or
+  its own PTT or key. Turn Transmit OFF before you lend or swap a card.
 - **Nothing starts to transmit by itself after a power-on**, whatever you
   left ON. Until you have touched a key, the screen or a dial, only the
   microphone's PTT, a Bluetooth PTT and the key work. Everything automatic

@@ -78,6 +78,10 @@ radios; ShackBox speaks DMR and is not a Motorola product. **Cross-mode** (XCODE
   from away (beacons, the digipeater, the hotspot, the digital modes, Web
   PTT, PC TX, VOX) waits for a touch on the radio and must be started again
   by hand. A PTT or key held while the radio starts keys nothing.
+- **The Transmit setting is on the SD card.** Move the card to another
+  IC-705 with ShackBox and Transmit is ON there too, if it was ON here.
+  That radio still keys nothing by itself until somebody touches it or uses
+  its own PTT or key. Turn Transmit OFF before you lend or swap a card.
 - **No "TX on Test FPGA" question for this release's FPGA design.** Only
   the file that comes with the release, known by its SHA-256, is allowed to
   transmit without asking. Any other `FPGATEST.BIN` keeps the "TEST FPGA"
