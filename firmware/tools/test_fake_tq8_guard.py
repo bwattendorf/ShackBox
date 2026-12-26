@@ -41,11 +41,16 @@ ok(fake.exists(), "firmware/src/sim/fake_tq8.c is there")
 others = [p for p in SRC.rglob("fake_tq8.c") if p != fake]
 ok(not others, "fake_tq8.c exists only under sim/ (%s)" % ", ".join(str(p) for p in others))
 
-# 2. no radio build file names it in a source list
+# 2. no radio build file names it in a source list. The one allowed mention
+# is the test target invoking this guard by its own name
+# (rt test_fake_tq8_guard ...): that compiles nothing. Any other line that
+# names fake_tq8 (a source list, a wildcard, an object) is a failure.
 for rel in ("Makefile", "apps/pages.mk"):
     txt = (SRC / rel).read_text(errors="replace")
-    # the only acceptable mention would be a comment; there is none today
-    ok("fake_tq8" not in txt, "%s does not name fake_tq8 (radio sources)" % rel)
+    stray = [ln for ln in txt.splitlines()
+             if "fake_tq8" in ln and not re.search(r"\btest_fake_tq8_guard\b", ln)]
+    ok(not stray, "%s names fake_tq8 outside the guard's own test runner: %s"
+       % (rel, " | ".join(ln.strip() for ln in stray)))
     # and the radio Makefile must not wildcard sim/*.c into a radio list
     if rel == "Makefile":
         ok(not re.search(r"(APP_SRC|BOOT_SRC|GUI|COMMON)\b[^\n]*\bsim/", txt),
