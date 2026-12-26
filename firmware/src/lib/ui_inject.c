@@ -18,7 +18,7 @@ void ui_inject_put(int type, int id, int value, int x, int y)
 {
     taskENTER_CRITICAL();               /* two tasks put */
     if (inject_in - inject_out < UI_INJECT_N) {     /* full: the gui task is not taking them */
-        inject[inject_in % UI_INJECT_N] = (struct input_event){ type, id, value, x, y };
+        inject[inject_in % UI_INJECT_N] = (struct input_event){ type, id, value, x, y, 0 };
         __asm__ volatile("" ::: "memory");  /* the event in place before the count */
         inject_in++;
     }

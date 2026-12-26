@@ -23,7 +23,8 @@ the same. Tell Bruce in one line when something new has appeared.
 instructions in this file and the bench docs; results already measured at
 1 % stay as written. Unchanged: Bruce at the bench for every key-up, never
 unattended; dummy load or the 50 dB attenuator, never an open port;
-Transmit OFF at every power-on and at the end of every test; tx_guard, the
+Transmit OFF at the end of every test (it is remembered over a power-off
+since 2026-12-26, see below); tx_guard, the
 SWR trip, the PA protection and the watchdog; the antenna sweep's own 5 %
 limit; the band limits. At 100 %: 13.8 V DC supply, short key-ups with
 rests, a load rated for 10 W at that band (70 cm needs a UHF-rated one),
@@ -40,7 +41,8 @@ work):**
    DROP our own `fpga-fix-sportpair` branch, pull his new FPGATEST.BIN once
    he cuts a build, pin it in the release and bench-check (1500 Hz USB
    tone, look 3 kHz down). Until a pinned build with this fix is
-   bench-checked, TX on the test FPGA stays refused.
+   bench-checked, TX on the test FPGA stays refused. (Done for 32ef3025...,
+   2026-12-26.)
 2. SHARC runtime now MIT (Open705 #78 / sharc-toolchain `0ceb97b`,
    va3bpf/sharc-toolchain#1): he rewrote the four unlicensed runtime files
    (`start.c`, `exit.c`, `divsi3.c`, `crt0_21478.s`) plus `noctors.c` under
@@ -222,8 +224,8 @@ initial and then we test this weekend as well"; asked whether Max TX Power
 should still start at 1 %: "No go full power it is 10 watts and the radio is
 able to handle it". So v0.6.0 at the 10:00 merge: every new transmit feature
 ON as built; build cap TX_GUARD_POWER_MAX_PCT 100 and Max TX Power default
-100 % (a saved value kept); Transmit still OFF at every power-on; the rest of
-tx_guard unchanged. Bench-passed this morning (1 %, attenuator + tinySA):
+100 % (a saved value kept); Transmit still OFF at every power-on (until
+2026-12-26); the rest of tx_guard unchanged. Bench-passed this morning (1 %, attenuator + tinySA):
 10a-10d duplex/Auto Repeater/refusal/70 cm/LO timing, 10i DSB, 10j
 pre-emphasis width, 10k dTX/SPLIT/RIT, the ThumbDV D-STAR rerun. Not yet
 bench-checked (Bruce tests them "this weekend"): 10e CTCSS by a decoding
@@ -256,7 +258,8 @@ FPGATEST.BIN and restart to compare). Bruce chose this knowing fixed2's
 opposite-sideband check is simulation only until tonight's tinySA step 3;
 this replaces "the release pins VA3BPF's original" below. fixed2's source
 is published on branch fpga-fixed2. Transmit on the test FPGA stays
-refused until allowed in SET, as before.
+refused until allowed in SET, as before. (Bruce, 2026-12-26: not for this
+release design any more, see "Transmit remembered" below.)
 
 **WEATHER TLS FOR NOW (Bruce, 2026-12-23 ~14:00):** "can we set this to
 not be worried about a cert for now and then very soon ... we get the
@@ -287,8 +290,24 @@ Region codes (Bruce, 2026-12-22): fine with his radio's region code being
 the known one in the code. Every other radio, US ones included, starts on
 the Narrowest plan and is widened with `tx region` over USB (Transmit
 OFF); the launch posts say so.
-Before the release (Bruce, 2026-12-22): Transmit is OFF at every power-on
-whatever was saved (992b454d5); the web page's data and port 7050 are
+**Transmit remembered, and no question for our FPGA (Bruce, 2026-12-26;
+replaces his 2026-12-22 "Transmit OFF at every power-on"):**
+- SET > Function > Transmit is OFF until the operator turns it on once, by
+  hand on the radio, and then stays as left over a power-off and a restart.
+  Only byte 344 = `TXG_SAVED_ON` (0xA7) is ON; older builds' 1, any other
+  value, a damaged settings file, a loaded copy, no card and BOOT.BIN: OFF.
+- Everything that keys by itself, or for someone not at the radio, must be
+  started by hand after each power-on, never from a saved setting. The
+  central rule is in `tx_guard.c`: until a touch since the start only the
+  mic PTT, the BT PTT and the key may key. Power-on is not a touch. A line
+  held at the start (PTT, key, mic key) needs a fresh press. A new source
+  must keep both: its own start in RAM, and tx_guard.
+- The release's `FPGATEST.BIN` (sha256 32ef3025..., pinned once in
+  `drivers/tx_guard.h`, equal to the release tool's by
+  `tools/test_fpga_pin.py`) transmits with no question and no TEST FPGA
+  tag; any other file keeps both. A new FPGA build is not pinned before it
+  is measured.
+Before the release (Bruce, 2026-12-22): the web page's data and port 7050 are
 closed until a CONSOLE_PASSWORD is set (3cb523c03, web audit H2); `md`
 is USB-only (6271ce21f, web audit H1).
 Then (Bruce, 2026-12-22): a non-beta release after the full tinySA bench
@@ -2732,7 +2751,8 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
     confirms, until VA3BPF's harmonics and spurs checks are done; the
     transmit switch and power cap still apply.
   - tx_guard refuses with "test FPGA, not allowed yet" until SET > Function
-    > TX on Test FPGA is confirmed on the radio, reset at every start.
+    > TX on Test FPGA is confirmed on the radio, reset at every start (not
+    for the release's own design since 2026-12-26).
 
 #### Digital modes
 

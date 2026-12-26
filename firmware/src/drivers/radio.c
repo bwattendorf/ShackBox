@@ -45,6 +45,7 @@
 #include "ssb_rx.h"
 #include "rx_dsp.h"
 #include "../app/morse_play.h"
+#include "ptt_line.h"
 #include "ptt_route.h"
 #include "settings.h"
 #include "fm_sql.h"
@@ -2347,6 +2348,7 @@ void radio_key_poll(void)
         int dot = adc_read(4) < KEY_PRESSED, dash = adc_read(5) < KEY_PRESSED;
 
         raw = dot | dash << 1;          /* as wired: the trainer reverses by its own setting */
+        tx_guard_key(raw);              /* one held (or shorted) since the start keys nothing till let go */
         if (radio_key.reverse && radio_key.type != 2) {
             int t = dot;
 
@@ -2901,21 +2903,16 @@ int radio_ptt_held(void)
     return ptt_down;
 }
 
+static struct ptt_line ptt_line = PTT_LINE_INIT;        /* ptt_line.h: held since the start is no press */
+
 static int ptt_poll(uint32_t now)
 {
-    static int level, stable;
-    static uint32_t since;
     int v = (PPR(5) & P5_MICPTT) != 0 || bt_ptt();     /* or a Bluetooth headset's */
+    int edge = ptt_line_poll(&ptt_line, v, now, PTT_DEBOUNCE_MS * TICKS_PER_MS);
 
-    if (v != level) {
-        level = v;
-        since = now;
-    } else if (v != stable && now - since >= PTT_DEBOUNCE_MS * TICKS_PER_MS) {
-        stable = v;
-        ptt_down = v;
-        return v ? 1 : 0;               /* an edge: pressed, released */
-    }
-    return -1;
+    if (edge >= 0)
+        ptt_down = edge;
+    return edge;                        /* an edge: 1 pressed, 0 released */
 }
 
 /* What the mode would send that is not set (app/menu_ui.c, SET > My
@@ -3190,7 +3187,8 @@ static int tx_poll(void)
     int vox_st;
     int cw_want = 0;
 
-    tx_guard_ptt(ptt_down);
+    if (ptt_line_known(&ptt_line))      /* told only once it is known: the first tells tx_guard what is held since the start */
+        tx_guard_ptt(ptt_down);
     tx_guard_beat();                    /* the transmit owner is alive (tx_guard_watch) */
     {   /* the automatic-transmit watchdog's clock: ms since the last poll */
         static uint32_t clk_at, clk_frac;
@@ -3402,6 +3400,17 @@ static int tx_poll(void)
                  duplex_name(dtx.dir), (unsigned long)(tx_hz / 1000000), (unsigned long)(tx_hz % 1000000),
                  radio_pll_unlk(), (unsigned long)(radio_rx_hz(radio.hz) / 1000000),
                  (unsigned long)(radio_rx_hz(radio.hz) % 1000000));
+        }
+        /* an online update began while the LO was tuned above (upd_run.c looks
+           for a key-up only once, just after it says so) */
+        if (want > 0 && !radio_tx.on && why == TXG_OK && tx_guard_card_working()) {
+            if (radio.rx && tx_hz != radio_rx_hz(radio.hz))
+                rx_retune(radio_rx_hz(radio.hz));
+            why = TXG_CARD_WORK;
+            radio_tx_refused = tx_guard_why_text(why);
+            radio_tx_refused_band = 1;
+            radio_tx_refusals++;
+            LOGW("TX refused: %s", tx_guard_why_text(why));
         }
         if (asked && asked_src == TXG_SRC_HOTSPOT && want > 0 && !radio_tx.on && !by_ptt && !by_key && !by_vox)
             radio_tx_hotspot_why = missing && why == TXG_LOCKED ? TXG_OK : why;     /* for its page (hs_air.h); who we are: hs_air's own words */

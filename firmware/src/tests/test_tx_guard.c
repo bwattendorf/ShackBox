@@ -7,13 +7,18 @@
 
 /* The tests here were written for transmit allowed: each fresh start
  * also turns SET > Function > Transmit ON and Max TX Power to 100 %, so
- * the build's ceiling (TX_GUARD_POWER_MAX_PCT) is the one in force.
+ * the build's ceiling (TX_GUARD_POWER_MAX_PCT) is the one in force, and
+ * touches the radio (until 2026-12-26 the power-on counted as that).
  * test_tx_enable.c checks the switch OFF and the default (100 %) themselves. */
 static void init_transmit_on(void)
 {
     tx_guard_init();
     tx_guard_set_enabled(1);
     tx_guard_set_max_power(100);
+    tx_guard_ptt(0);                    /* radio.c's first polls: the PTT and the key at rest */
+    for (int i = 0; i < TXG_KEY_OPEN_POLLS; i++)    /* the key seen open, let go (tx_guard.h) */
+        tx_guard_key(0);
+    tx_guard_operator();                /* a hand on the radio since the start (test_tx_start.c: without) */
 }
 #define tx_guard_init init_transmit_on
 
@@ -1001,7 +1006,16 @@ static void operator_budget(void)
     CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_N + 3));    /* not known: automatic */
     CHECK(TXG_SRC_AUTOMATIC(-1));
 
-    /* power-on (a press of POWER) counts as a touch */
+    /* power-on is no touch (Bruce, 2026-12-26); the first one arms */
+#undef tx_guard_init
+    tx_guard_init();
+#define tx_guard_init init_transmit_on
+    tx_guard_ptt(0);
+    tx_guard_set_enabled(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, FT8_HZ, RADIO_USB, 1), TXG_NO_OPERATOR);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\nno operator: touch a key");
+    tx_guard_operator();
     CHECK(FT8_OK());
     /* 1 ms short of the time, then exactly the time with no touch */
     tx_guard_clock(10 * 60000 - 1);
@@ -1063,7 +1077,7 @@ static void operator_budget(void)
     tx_guard_set_auto_min(10);
     CHECK(FT8_OK());
 
-    /* the next power-on starts armed */
+    /* the next start, and its touch: armed */
     tx_guard_clock(3600000);
     tx_guard_init();
     CHECK(FT8_OK());
@@ -1901,7 +1915,7 @@ static void touched_within(void)
 {
     tx_guard_init();
     tx_guard_clock(0);
-    tx_guard_clock(5000);               /* power-on's touch, 5 s ago */
+    tx_guard_clock(5000);               /* the first touch, 5 s ago */
     CHECK(!tx_guard_touched_within(3000));
     CHECK(tx_guard_touched_within(5000));
     tx_guard_operator();                /* a key: the clock has not taken it yet */
@@ -3522,6 +3536,31 @@ static void ptt_mark(void)
     tx_guard_hold(TXG_HOLD_WAIT);
     CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_REGION);
     mark_same(__LINE__);
+    /* an online update at work; before the test FPGA's refusal */
+    init_transmit_on();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_card_work(1);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_CARD_WORK);
+    mark_same(__LINE__);
+    tx_guard_test_fpga(1);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_CARD_WORK);
+    mark_same(__LINE__);
+    tx_guard_card_work(0);
+    /* the PTT held since the start, till it is let go; the key's own hold is
+       not the PTT's; no touch since the start: the PTT may key all the same */
+    init_transmit_on();
+    tx_guard_set_ptt_lock(0);
+    st.ptt_told = 0;                    /* as at power-on */
+    tx_guard_ptt(1);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_HELD_START);
+    mark_same(__LINE__);
+    tx_guard_ptt(0);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_OK);
+    st.key_told = st.key_open = 0;
+    tx_guard_key(1);
+    au.hand = 0;
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_OK);
+    mark_same(__LINE__);
     /* the test FPGA not allowed; the time-out till the PTT is let go; a fault */
     init_transmit_on();
     tx_guard_set_ptt_lock(0);
@@ -3547,7 +3586,7 @@ static void ptt_mark(void)
     for (int w = 0; w < 31; w++)        /* each was met */
         if (w == TXG_OK || w == TXG_TX_OFF || w == TXG_OUT_OF_BAND || w == TXG_NO_MODE || w == TXG_LOCKED || w == TXG_REGION ||
             w == TXG_PTT_LOCK || w == TXG_RX_ONLY || w == TXG_RX_PAGE || w == TXG_DSB_DATA || w == TXG_BUSY ||
-            w == TXG_CP_RX_ONLY || w == TXG_CP_WAIT || w == TXG_CP_NOT || w == TXG_TEST_FPGA || w == TXG_TIME_OUT || w == TXG_FAULT)
+            w == TXG_CP_RX_ONLY || w == TXG_CP_WAIT || w == TXG_CP_NOT || w == TXG_CARD_WORK || w == TXG_HELD_START || w == TXG_TEST_FPGA || w == TXG_TIME_OUT || w == TXG_FAULT)
             CHECK(mark_said >> w & 1);
     tx_guard_init();
 }

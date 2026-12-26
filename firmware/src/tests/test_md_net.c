@@ -16,6 +16,7 @@ static char out[512];
 int remote_local(void) { return local; }
 int remote_may_leave(const char *what) { (void)what; return leave_ok; }
 int tx_guard_raw_ok(int l) { (void)l; return 0; }
+const char *tx_guard_raw_why(int l) { (void)l; return "off"; }
 void usb_flush(uint32_t ms) { (void)ms; }
 void usb_stop(void) {}
 void remote_poll(void) {}

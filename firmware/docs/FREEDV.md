@@ -44,7 +44,7 @@ operator's PTT (MIC, a Bluetooth headset, or the key line), which
 `drivers/radio.c` asks `tx_guard` for. These are the same objects
 `APP.BIN` is built from, so everything there applies here too:
 
-- **Transmit OFF** (SET > Function, OFF at every power-on): the PTT is
+- **Transmit OFF** (SET > Function, OFF until turned on): the PTT is
   refused (TXG_TX_OFF).
 - **FreeDV is bench-locked**: `GEN_TX_BENCH_FDV 0` in `app/gen_tx.h`.
   Until the FreeDV bench check in docs/TX_STATUS.md is done and that

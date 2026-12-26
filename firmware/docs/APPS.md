@@ -133,8 +133,8 @@ apps.
 
 Settings are ShackBox's: an app reads them (`settings_get`: our call,
 Max TX Power, the time-out timer, the Auto TX minutes, the region) and
-does not change them. Transmit and TX on Test FPGA are not read from the
-file (they are OFF and refused at every start): they come with the
+does not change them. Transmit and TX on Test FPGA are never read from the
+file by an app (OFF and refused there): they come with the
 hand-over, as the operator left them in ShackBox (byte `tx`,
 `handover_set_tx` / `handover_tx_take`, app/tx_enable.h `TX_CARRY_*`;
 Bruce, 2026-12-23, #109). That is RAM only and for that one start of the
@@ -302,7 +302,7 @@ from `app/hotspot.c` and `wifi/`, the DV modes, under the same rules.
 - **Transmit only through tx_guard and gen_tx.** An app keys the radio
   only by `gen_tx_start` (`app/gen_tx.h`) with a source of its own in
   `tx_guard` (`TXG_SRC_*`) and its rule there, so the Transmit switch
-  (OFF at every power-on; ON in the app only if ShackBox handed over with
+  (ON in the app only if ShackBox handed over with
   it ON), Max TX Power (100 % unless saved), the band plan, the
   SWR trip, the time-out timer and the automatic-transmit watchdog hold
   as in ShackBox. No `radio_tx_ask`, no `radio_want_tx`, no CAT PTT of

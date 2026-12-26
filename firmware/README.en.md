@@ -80,10 +80,10 @@ by an earlier version stays Stock. If `FPGATEST.BIN` is missing or fails
 to load, stock's FPGA is loaded instead (`FPGA.BIN` on the card if it is
 there, else the copy in the radio's own DSP/FPGA flash), the screen and
 the log say so, and the radio always starts. SET > Function > FPGA Running
-and a "TEST FPGA" tag in the status bar show which one runs. On Open705's
-FPGA transmit is refused until you allow it with SET > Function > TX on
-Test FPGA (asked again at every start): its harmonics and spurs are not
-bench-checked yet.
+shows which one runs. Transmit works on stock's and on the release's own
+design, known by its SHA-256. On any other `FPGATEST.BIN` the status bar
+shows "TEST FPGA" and transmit is refused until you allow it with SET >
+Function > TX on Test FPGA (asked again at every start).
 
 ## Start-up
 
@@ -97,7 +97,7 @@ bench-checked yet.
    it enters remote mode, where `tools/ic705_update.py` updates the
    programs over the USB serial port.
 4. `APP.BIN` loads the FPGA (`FPGATEST.BIN` when SET > Function > FPGA says
-   Open705 (test), the default; else, or if it does not start, stock's:
+   Open705, the default; else, or if it does not start, stock's:
    `FPGA.BIN` from the card, or the radio's own flash), then the SHARC
    from `DSPPROG.BIN`.
 

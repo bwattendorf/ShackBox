@@ -15,8 +15,8 @@
  *     check; the USB console's "gen_tx unlock webptt" for the bench):
  *     locked, hello answers {"on":0,"lk":1} (no login) and nothing is
  *     asked; locked while keyed, the transmission is stopped;
- *   - SET > Function > Web PTT (settings.web_ptt) must be ON: OFF by
- *     default, and OFF for every saved byte but WEB_PTT_ON (a file from
+ *   - SET > Function > Web PTT (settings.web_ptt) must be ON, turned on
+ *     by hand since the start (web_ptt_on): OFF by default, at every start, and OFF for every saved byte but WEB_PTT_ON (a file from
  *     before it, a reset). OFF, the gate has no key: every login refused,
  *     and a transmission it asked for is stopped;
  *   - the console password (CONSOLE_PASSWORD in WIFI.TXT) must be set: the
@@ -54,6 +54,13 @@
 
 /* the saved byte as the setting: 1 only for WEB_PTT_ON */
 int web_ptt_on_of(int saved);
+/* Web PTT in force: the saved byte ON and turned ON on the radio since this
+ * start. OFF at every start, whatever is saved (Bruce, 2026-12-26: Transmit
+ * is remembered now, and what keys for someone who is not at the radio is
+ * started by hand after each power-on, as the hotspot's LINK).
+ * web_ptt_start: the menu row alone (menu_ui.c F_WEB_PTT), never the page. */
+int web_ptt_on(int saved);
+void web_ptt_start(int on);
 
 /* 16 random bytes into @out: 0, or -1 when there are none to give. The
  * Wi-Fi task's (web.c: the NWP's true random number generator). */

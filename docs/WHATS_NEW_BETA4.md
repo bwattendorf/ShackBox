@@ -72,7 +72,19 @@ radios; ShackBox speaks DMR and is not a Motorola product. **Cross-mode** (XCODE
   platform and every new receive app were checked on a computer only.
   Reports are very welcome.
 - **The receive apps have not decoded a real signal yet.**
-- **Transmit is OFF at every power-on.** Every transmit feature — including
+- **Transmit stays as you left it.** It is OFF until you turn it on once at
+  SET > Function > Transmit (also after this update). From then on the radio
+  remembers it, ON or OFF. After each power-on, whatever keys by itself or
+  from away (beacons, the digipeater, the hotspot, the digital modes, Web
+  PTT, PC TX, VOX) waits for a touch on the radio and must be started again
+  by hand. A PTT or key held while the radio starts keys nothing.
+- **No "TX on Test FPGA" question for this release's FPGA design.** Only
+  the file that comes with the release, known by its SHA-256, is allowed to
+  transmit without asking. Any other `FPGATEST.BIN` keeps the "TEST FPGA"
+  tag and the question at every start.
+- **Web PTT is OFF at every start** until you turn it on at SET > Function >
+  Web PTT.
+- Every transmit feature — including
   the APRS beacon and digipeater, the keyboard modes and the hotspot — is **open once Transmit is ON, and most have never been measured on a radio**. Try each first with Transmit ON only
   at SET > Function > Transmit, into a dummy load, at low power.
 - **No general logbook and no log sending (LoTW/Club Log/etc.) in this

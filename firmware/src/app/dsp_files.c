@@ -10,6 +10,8 @@
 #include "log.h"
 #include "remote.h"
 #include "sd_paths.h"
+#include "sha256.h"
+#include "tx_guard.h"
 
 #define FPGA_FILE  SDP_FPGA
 #define PROG_FILE  SDP_DSPPROG
@@ -29,6 +31,7 @@ static uint8_t prog_data[PROG_ROOM] __attribute__((section(".lowram"), aligned(4
 static struct dsp_image fpga = { fpga_data, 0 }, prog = { prog_data, 0 };
 static int fpga_ours;                   /* fpga holds FPGATEST.BIN, not FPGA.BIN */
 static volatile int ours_there;         /* FPGATEST.BIN on the card at start, or at the last look */
+static volatile int ours_release = -1;  /* it is the release's design, at the last look; -1 not looked at */
 static volatile int done;               /* dsp_files_load() has run */
 static volatile unsigned look_asked, looked;    /* dsp_files_look's last ask; the last looked for */
 
@@ -99,6 +102,35 @@ unsigned dsp_files_look(void)
     return ++look_asked;                /* the gui task's alone */
 }
 
+/* FPGATEST.BIN on the card: the release's design? Read in pieces, as the
+ * buffer may hold the image the radio runs on; a read error is a no */
+static int card_release(uint32_t cluster, uint32_t size)
+{
+    static uint8_t piece[4096] __attribute__((aligned(4)));
+    struct fat_reader r;
+    struct sha256 h;
+    uint8_t sha[32];
+
+    if (size != TXG_RELEASE_FPGA_SIZE)
+        return 0;
+    fat_reader_open(&r, cluster, size);
+    sha256_init(&h);
+    for (uint32_t at = 0; at < size; at += sizeof piece) {
+        uint32_t n = size - at < sizeof piece ? size - at : sizeof piece;
+
+        if (fat_read_at(&r, at, piece, n))
+            return 0;
+        sha256_add(&h, piece, n);
+    }
+    sha256_end(&h, sha);
+    return tx_guard_is_release_fpga(size, sha);
+}
+
+int dsp_files_ours_release(void)
+{
+    return ours_release;
+}
+
 void dsp_files_poll(void)
 {
     uint32_t cluster, size;
@@ -106,8 +138,10 @@ void dsp_files_poll(void)
 
     if (!done || want == looked)
         return;
-    if (ic705_dir || !card_open())
+    if (ic705_dir || !card_open()) {
         ours_there = fat_find_in(ic705_dir, OURS_FILE, 0, &cluster, &size) == 0;
+        ours_release = ours_there && card_release(cluster, size);
+    }
     __asm__ volatile("" ::: "memory");  /* the answer before the count */
     looked = want;
 }

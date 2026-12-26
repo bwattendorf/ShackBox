@@ -167,6 +167,8 @@ static void fresh(int tx_on)
     bench_locked = 0;
     web_ptt_set_random(fake_random);
     tx_guard_init();
+    tx_guard_ptt(0);                    /* the PTT at rest, and a hand on the radio since the start (tx_guard.h) */
+    tx_guard_operator();
     tx_guard_set_ptt_lock(0);
     if (tx_on)
         tx_guard_set_enabled(1);
@@ -470,10 +472,12 @@ static void refused_without_login(void)
  * press of the PTT); the gui task's watch (main.c, every 100 ms) stops
  * the transmission at the first touch after it began; the page must let
  * go and press again */
+static void by_hand(void);
 static void touch_cancels(void)
 {
     uint32_t t0;
 
+    by_hand();
     /* the count: a touch and a PTT press each add one, a PTT held does not */
     fresh(1);
     t0 = tx_guard_touches();
@@ -629,6 +633,32 @@ static void guard_holds_it(void)
     CHECK_EQ(tx_guard_may_key(TXG_SRC_WEB, MHZ(146.52), RADIO_FM, 0), TXG_NO_OPERATOR);
     tx_guard_operator();
     CHECK_EQ(tx_guard_may_key(TXG_SRC_WEB, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+}
+
+/* the setting left ON is not enough at a start (Bruce, 2026-12-26): OFF
+ * until it is turned ON on the radio, each time; and tx_guard refuses the
+ * page until a hand touched the radio since the start */
+static void by_hand(void)
+{
+    CHECK_EQ(web_ptt_on(WEB_PTT_ON), 0);        /* power-on (.bss) */
+    fresh(1);
+    CHECK_EQ(web_ptt_config(web_ptt_on(WEB_PTT_ON), "secret"), 0);
+    web_ptt_start(1);
+    CHECK_EQ(web_ptt_on(WEB_PTT_ON), 1);
+    for (int b = 0; b < 256; b++)
+        CHECK_EQ(web_ptt_on(b), b == WEB_PTT_ON);
+    CHECK_EQ(web_ptt_config(web_ptt_on(WEB_PTT_ON), "secret"), 1);
+    web_ptt_start(0);
+    CHECK_EQ(web_ptt_on(WEB_PTT_ON), 0);
+    CHECK_EQ(web_ptt_config(web_ptt_on(WEB_PTT_ON), "secret"), 0);
+    fresh(1);
+    tx_guard_init();                    /* a start, Transmit left ON, no hand yet */
+    tx_guard_set_enabled(1);
+    web_ptt_config(1, "secret");
+    press(1000);
+    web_ptt_poll(1000);
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(last_why, TXG_NO_OPERATOR);
 }
 
 int main(void)

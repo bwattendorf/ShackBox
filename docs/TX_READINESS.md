@@ -99,12 +99,13 @@ B20 (its lock; the sweep's own 5 % ceiling stays) are open at power-on;
 `gen_tx lock NAME`, `dvtx lock NAME` and `hotspot lock` on the console
 shut one until the next start. None of this was measured on the air: the
 bench checks in `firmware/docs/TX_STATUS.md` and `src/dsp/TX_AUDIO.md` are
-still to be done, into a dummy load. As before: Transmit OFF at every
-power-on (B1), the band plans (B4), B12, B14 to B18 and B22.
+still to be done, into a dummy load. As before: Transmit OFF until
+turned on (B1; remembered since 2026-12-26), the band plans (B4), B12, B14 to B18 and B22.
 
 | # | Lock | What it refuses | How to lift |
 |---|---|---|---|
-| B1 | Transmit OFF at every power-on | everything | SET > Function > Transmit (APP.BIN only, A1) |
+| B1 | Transmit OFF until the operator turns it on (then remembered, 2026-12-26) | everything | SET > Function > Transmit (APP.BIN only, A1) |
+| B1a | No touch on the radio since the start (2026-12-26) | everything but the mic PTT, the BT PTT and the key | a key, the screen or a dial |
 | B2 | Build power cap 10 % (`TX_GUARD_POWER_MAX_PCT`) | Max TX Power above 10 % has no effect | build flag |
 | B3 | Max TX Power 1 % default | above 1 % | SET > Function > Max TX Power 1/2/5/10/25/50/100 |
 | B4 | Narrowest plan on every radio but Bruce's | US: 160 above 1.825, 80 above 3.540, 40 above 7.100, 6 m above 52, 2 m 146-148, 70 cm 431-432 and 440-450 | USB `tx region us`, Transmit OFF |
@@ -115,7 +116,7 @@ power-on (B1), the band plans (B4), B12, B14 to B18 and B22.
 | B9 | Hotspot net → RF | relayed calls | USB `hotspot unlock`, plus DV GW SETUP RF TX ON |
 | B10 | Network Terminal | never RF (by design) | `netterm unlock` for the network side |
 | B11 | Web PTT | the page's PTT | Web PTT ON, `gen_tx unlock webptt`, CONSOLE_PASSWORD; touch every 10 min |
-| B12 | TX on Test FPGA | everything on an Open705 FPGA | SET > Function > TX on Test FPGA, every start (APP.BIN only, A1) |
+| B12 | TX on Test FPGA | everything on an `FPGATEST.BIN` that is not the release's (SHA-256) | SET > Function > TX on Test FPGA, every start (APP.BIN only, A1) |
 | B13 | FreeDV | not in APP.BIN; FREEDV.BIN not on the card | build it, `gen_tx unlock freedv`, then A1 |
 | B14 | HF sideband not checked (`TX_GUARD_HF_SIDEBAND_CHECKED 0`) | SSB/data within 3 kHz of an HF band edge (e.g. 14.348 USB, 3.999 LSB) | build flag after the tinySA sideband step |
 | B15 | 60 m | all of 5.3 MHz | needs a channel table (code) |
@@ -187,7 +188,8 @@ power-on (B1), the band plans (B4), B12, B14 to B18 and B22.
 
 1. SET > Function > FPGA: Open705 (test), then restart.
 2. SET > Function > Transmit ON. Max TX Power up to 10 % takes effect.
-3. TX on Test FPGA: Allow. Repeat 2 and 3 after every restart.
+3. An `FPGATEST.BIN` that is not the release's: TX on Test FPGA: Allow,
+   after every restart. Any other: a touch on the radio after every restart.
 4. On the USB console, unlock what is under test:
    - `gen_tx unlock NAME` for each data mode (`ft8`, `ft4`, `jt65`
      separately);

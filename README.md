@@ -23,8 +23,11 @@ level.
 > here only to say which radio this runs on. Use it at your own risk.
 
 **Transmit warning.** Transmit is **OFF by default**: SET > Function >
-Transmit is OFF at every start, whatever was saved, and you turn it on,
-on the radio, each time. While it is OFF nothing keys the radio (the transmit code itself checks
+Transmit is OFF on a new install, after a settings reset and after an update
+from an older version, until you turn it on, on the radio. From then on it
+stays as you left it, over a power-off too. Nothing keys by itself after a
+power-on: every automatic or remote transmission waits for a touch on the
+radio, and must be started again by hand. While Transmit is OFF nothing keys the radio (the transmit code itself checks
 it, for every path). Next to it, **Max TX Power** is a ceiling no feature
 or knob goes above. It starts at **100 %** (full power, 10 W) on a new
 install or a settings reset; a value you saved is kept. Power by band is
@@ -43,10 +46,12 @@ been measured on a radio** (see
 
 **Open705's FPGA and transmit.** ShackBox now starts on Open705's own FPGA
 design (`FPGATEST.BIN`, by VA3BPF) when it is on the card, as it is in the
-release. That design has a known transmit fault: on SSB and the data modes
-the opposite sideband is only 14–34 dB down. So transmit on it stays
-**refused** unless you allow it at SET > Function > TX on Test FPGA (asked
-again at every start). To transmit, choose SET > Function > FPGA: Stock.
+release. The design in this release is ShackBox's fixed build of it, measured on the
+bench: transmit works on it as on stock's, with no question. ShackBox knows
+that file by its SHA-256. With **any other** `FPGATEST.BIN` (VA3BPF's
+original too, whose opposite sideband is only 14–34 dB down on SSB and data)
+the status bar says "TEST FPGA" and transmit is **refused** unless you allow
+it at SET > Function > TX on Test FPGA (asked again at every start).
 
 ## Contents
 
@@ -86,8 +91,10 @@ failed, 2 skipped). The full release notes, with what ran on a radio and
 the known issues: [docs/release/v0.6.0-beta.0.md](docs/release/v0.6.0-beta.0.md).
 Among what is new:
 
-- **Transmit is OFF at every start**, whatever was saved: turn it on, on
-  the radio, each time. Max TX Power (100 % on a new install) is kept.
+- **Transmit stays as you left it.** It is OFF until you turn it on once,
+  on the radio. Whatever keys by itself, or from away, must still be
+  started by hand after each power-on. Max TX Power (100 % on a new
+  install) is kept.
 
 - **Network Terminal mode** (MENU > DV GW > TERM): talk to a D-STAR
   (DExtra), DMR (Homebrew/BrandMeister), YSF or M17 network over Wi-Fi on
@@ -271,7 +278,7 @@ through automatically every night by the [nightly test](#tools-and-testing).
 | MENU > RECORD | **ON RADIO** | Records the receive audio to the card as WAV files. |
 | MENU > DTMF | **PC-TESTED** (in the firmware) | 16 DTMF memories of up to 24 digits in `DTMF.CSV`, with an on-screen keypad. SEND is **KEYS WHEN TRANSMIT IS ON**. |
 | SET > Function | **ON RADIO** | MAIN Dial Auto TS; Auto Power OFF (off, 30 to 120 min); PTT Lock; Time-Out Timer (1 to 30 min, default 3); TX Protection (shows a latched trip); RDS; FT8 in Background; REF Adjust (from Open705). |
-| SET > Function > Transmit, Max TX Power | **BETA** (checked on the bench, December 2026) | The master transmit switch, OFF at every start (whatever was saved; turn it on, on the radio, each time), and the power ceiling (kept), 100 % on a new install (1, 2, 5, 10, 25, 50, 100 %). The rows only set the values; the transmit guard checks them before any keying. On the bench, into a dummy load: keying was refused while OFF, turning it OFF during a transmission ended it at once, and the Max TX Power ceiling held RF POWER. See [Transmit safety](#transmit-safety). |
+| SET > Function > Transmit, Max TX Power | **BETA** (checked on the bench, December 2026) | The master transmit switch, OFF until you turn it on, on the radio, then kept as you left it, and the power ceiling (kept), 100 % on a new install (1, 2, 5, 10, 25, 50, 100 %). The rows only set the values; the transmit guard checks them before any keying. On the bench, into a dummy load: keying was refused while OFF, turning it OFF during a transmission ended it at once, and the Max TX Power ceiling held RF POWER. See [Transmit safety](#transmit-safety). |
 | SET > Function > Instant Replay | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | Keeps the last 10, 20, 30 or 60 s of receive audio (off by default). The SPEECH key plays it again; held for 1 s, it saves it to the card as a recording. Not on transmit or in digital voice modes. How it sounds on a radio is not known yet. See [firmware/docs/REPLAY.md](firmware/docs/REPLAY.md). |
 | SET > Function > USB Audio | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | The radio's receive audio to the PC as a second USB sound card ("ShackBox RX audio"), for WSJT-X, fldigi or a recorder. OFF by default. Nothing goes from the PC to the transmitter: the USB function has no audio output to the radio. See [firmware/docs/USB_AUDIO.md](firmware/docs/USB_AUDIO.md). |
 | SET > Function > CI-V USB | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | A second serial port on the USB cable that speaks Icom's CI-V, so wfview, WSJT-X and fldigi (hamlib's IC-705) and logging programs can read and set the frequency, mode and filter and read the S-meter. OFF by default. PTT and every command that touches transmit are answered NG. See [firmware/docs/CIV.md](firmware/docs/CIV.md). |
@@ -279,7 +286,7 @@ through automatically every night by the [nightly test](#tools-and-testing).
 | SET > Function > Web PTT | **COMING** (in the test build, not yet tried on a radio); transmit bench only | A PTT key on the radio's web page. **OFF by default.** It keys only when Web PTT is ON, Transmit is ON, and `CONSOLE_PASSWORD` is set in `WIFI.TXT`; the page must log in with that password, and every command is signed so it cannot be replayed. It stops when you let go, when the page closes or the network drops (no keep-alive for 1.5 s), and after **30 s** at most. The audio is the radio's own microphone, not the browser's. It goes through the same transmit guard as every other source: capped at Max TX Power (100 % on a new install), refused if nobody has touched the radio for 10 minutes. It has not been checked on a radio: leave Web PTT OFF unless you are testing into a dummy load. See [firmware/docs/WEB_PTT.md](firmware/docs/WEB_PTT.md). |
 | SET > Display > Theme: Tiles | **PC-TESTED** (in the test build, radio check pending) | The Tiles card theme, and the tile style lines in theme files and the theme editor (`tile_radius`, `tile_shape` raised or flat, `list_style` lines or tiles). See [firmware/docs/THEMES.md](firmware/docs/THEMES.md). |
 | QUICK MENU > SSB RX: DSB, ISB | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | DSB (suppressed carrier, both sides demodulated together) and ISB (two programmes, one in each sideband) inside SSB, with ISB Listen: both, USB or LSB. The audio to the jack is one channel for now, so ISB is not yet in stereo. Every keying is refused while either is chosen. See [firmware/docs/DSB_ISB.md](firmware/docs/DSB_ISB.md). |
-| SET > Function > FPGA | **ON RADIO** (receive) | Chooses stock's FPGA (Stock) or Open705's FPGA (Open705 (test), the file `FPGATEST.BIN`) for the next start; it offers a restart. SET > Function > FPGA Running shows which one runs. If `FPGATEST.BIN` is missing or fails, stock's runs. In builds from 2026-12-20 the default is Open705's FPGA when `FPGATEST.BIN` is on the card (a Stock choice you saved stays Stock); older builds start on Stock. Receive works on both (checked on the radio, December 2026). On Open705's FPGA the status bar says "TEST FPGA" and **transmit is refused**: SSB and data transmit on it leave a weak copy on the other sideband, and a fix is being made. SET > Function > TX on Test FPGA can allow it until the next start, for the bench only. For transmit, use Stock. |
+| SET > Function > FPGA | **ON RADIO** (receive) | Chooses stock's FPGA (Stock) or Open705's FPGA (Open705, the file `FPGATEST.BIN`; "Open705 (test)" for any other design than this release's) for the next start; it offers a restart. SET > Function > FPGA Running shows which one runs. If `FPGATEST.BIN` is missing or fails, stock's runs. In builds from 2026-12-20 the default is Open705's FPGA when `FPGATEST.BIN` is on the card (a Stock choice you saved stays Stock); older builds start on Stock. Receive works on both (checked on the radio, December 2026). Transmit works on stock's and on this release's Open705 design. On any other `FPGATEST.BIN` the status bar says "TEST FPGA" and **transmit is refused**; SET > Function > TX on Test FPGA can allow it until the next start, for the bench only. |
 | SET > Function > TX Band Plan | **PC-TESTED** (in the firmware, radio check pending) | Which band plan transmit is held to: US, Japan, UK, EU (CEPT) or Narrowest (only what the US, UK and EU plans all allow). At start ShackBox reads the radio's own destination code. A radio whose code it knows gets that plan; so far only one US radio's code is known. **Every other export (E) radio gets the Narrowest plan**, in the US too. A Japanese (J) radio keeps Japan's plan (locked). A radio whose region cannot be read transmits nothing until it is switched off. A touch on the row moves to a narrower plan; a wider one only from the USB console with Transmit OFF (`tx region us`, `uk`, `eu` or `jp`). The choice is kept for the next start. Keep to your own licence whatever the plan. |
 | SET > Function > FT8 in Background | **PC-TESTED** (new, in the firmware), **RX ONLY** | Keeps FT8 (or FT4) decoding with the FT8 page closed while the radio is in USB on an FT8 dial frequency, so the band scope and the CLOCK page still get calls. Off by default. It lets the receiver go when you tune away or open WSPR. Added on 2026-12-16; not yet checked on the radio. |
 | SET > Display | **ON RADIO** | LCD backlight (auto from the light sensor or fixed), screen saver, start screen on or off. |
@@ -345,7 +352,7 @@ none of them has run on a radio yet**.
 | **POCSAG** | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | Pager messages on an FM channel (DAPNET's 439.9875 MHz unless the radio was already in FM), at 512, 1200 or 2400 baud, listed and saved to the card. Needs ShackBox's `DSPPROG.BIN`. Not yet heard from a real pager transmitter. See [firmware/docs/POCSAG.md](firmware/docs/POCSAG.md). |
 | **AIS** | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | Ships' AIS on 161.975 or 162.025 MHz as a list and a radar around your position, saved as NMEA. **Not for navigation.** The digital receive channel is 12.5 kHz wide and AIS needs 25 kHz, so until that DSP work is done only strong, near ships may decode. Not yet tried on the air. See [firmware/docs/AIS.md](firmware/docs/AIS.md). |
 | **RPT DIR** | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | The repeaters nearest you (by GPS, else your grid square), from your own `REPEATER.CSV` in `\SHACKBOX\CONFIG`; no repeater list ships with ShackBox. In the simulator a made-up list showed no repeaters: being looked at. See [firmware/docs/RPTDIR.md](firmware/docs/RPTDIR.md). |
-| **VOICE MEM** | **PC-TESTED** (in the test build, radio check pending); SEND **KEYS WHEN TRANSMIT IS ON** | Eight clips of up to 20 s of the receive audio, recorded to the card and played through the speaker. SEND puts a clip on the air: Transmit is OFF at every start (SET > Function > Transmit) and goes up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first. See [firmware/docs/VMEM.md](firmware/docs/VMEM.md). |
+| **VOICE MEM** | **PC-TESTED** (in the test build, radio check pending); SEND **KEYS WHEN TRANSMIT IS ON** | Eight clips of up to 20 s of the receive audio, recorded to the card and played through the speaker. SEND puts a clip on the air once SET > Function > Transmit is ON (OFF until you turn it on), and goes up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first. See [firmware/docs/VMEM.md](firmware/docs/VMEM.md). |
 | **KEYER** | **BETA** (SEND keyed on the radio into a dummy load at 1 %, December 2026), **KEYS WHEN TRANSMIT IS ON** | Eight CW memories (M1 to M8) from `\SHACKBOX\CONFIG\KEYER.TXT`, with fields such as their call, RST and serial number filled in; SEND sends the picked one as CW at KEY SPEED. Transmit is OFF by default (SET > Function > Transmit) and capped at Max TX Power (1 % by default); try it into a dummy load first. KEY SPEED (the MULTI knob in CW) goes from 6 to 48 WPM, and SEND works at all of them (it was refused above 40 WPM in earlier builds). The TX line under the keys says what came of the last SEND: sending, or why it was refused, the transmit guard's own reason too. Both fixes: **fixed, radio check pending**. See [firmware/docs/KEYER.md](firmware/docs/KEYER.md). |
 | **CONTEST** | **PC-TESTED** (in the test build, radio check pending) | Field Day and four general contest kinds: a dupe check as you type, score, QSO count and rate, Cabrillo 3.0 and ADIF to the card. Logging only: nothing on the page keys, tunes or changes the mode. Field Day's shared log over Wi-Fi is not built yet. See [firmware/docs/CONTEST.md](firmware/docs/CONTEST.md). |
 | **APRS notices and QSY** | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | On the APRS page: a frequency heard in a packet is offered for 2 minutes as a QSY key that tunes the radio when touched; messages to your call and stations within 5 km are shown. Nothing is ever done by itself, and nothing is sent (no acknowledgements). See [firmware/docs/APRS_NOTICES.md](firmware/docs/APRS_NOTICES.md). |
@@ -390,7 +397,7 @@ warning at the top).
 | SET > DV Set, DV Repeater Monitor Set | **PC-TESTED** (in the firmware), **RX ONLY** | Digital squelch, RX history options; listening to the repeater input. |
 | MENU > DV GW (HOTSPOT) | **PAGES ON RADIO** (2026-12-22: SETUP's network and RF pages, RF TX and RELAY off); linking **PC-TESTED** (no Wi-Fi yet); RF transmit **KEYS WHEN TRANSMIT IS ON** | Links over Wi-Fi to a D-STAR reflector (DExtra), a DMR (Homebrew), YSF or M17 network, and plays what it sends through the radio's own receive path. SETUP has a network page (network, server, port, password shown as stars, talk group options) and an RF page (each DV mode on or off, RELAY, RF TX, TX MODE, TOT, HANG). RELAY ON sends a handheld's calls heard on the hotspot frequency to the network (D-STAR, DMR, YSF, M17; NXDN reframed to DMR or YSF). Putting network calls on the air to the handheld (RF TX) is OFF until turned on in SETUP and not yet checked on a radio; it goes through the transmit guard (Transmit ON, Max TX Power, 2 minutes a call, 60 an hour). Nothing has linked to a real network from ShackBox yet. Dashboard at `/hotspot` on the radio's web page. See [firmware/docs/HOTSPOT.md](firmware/docs/HOTSPOT.md). |
 | MENU > DV GW > TERM (Network Terminal) | **PC-TESTED** (in the firmware), never keys | Talk to the linked network on the radio's own microphone; nothing goes on the air. TERM on, Transmit ON, a 3-minute talk limit. Not yet tried against a real network. See [firmware/docs/NET_TERMINAL.md](firmware/docs/NET_TERMINAL.md). |
-| MENU > DIGITAL > DR | **PC-TESTED** (in the test build, radio check pending), **KEYS WHEN TRANSMIT IS ON** | D-STAR DR, as far as this radio can do it: FROM (simplex, or a DV repeater from your `RPT.CSV`, nearest first) and TO (CQ, gateway CQ, a callsign, link, unlink, echo, info), set as UR, R1 and R2. Simplex only: repeater duplex is not built. Transmit is OFF at every start (SET > Function > Transmit) and goes up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first. See [firmware/docs/DR.md](firmware/docs/DR.md). |
+| MENU > DIGITAL > DR | **PC-TESTED** (in the test build, radio check pending), **KEYS WHEN TRANSMIT IS ON** | D-STAR DR, as far as this radio can do it: FROM (simplex, or a DV repeater from your `RPT.CSV`, nearest first) and TO (CQ, gateway CQ, a callsign, link, unlink, echo, info), set as UR, R1 and R2. Simplex only: repeater duplex is not built. It transmits once SET > Function > Transmit is ON (OFF until you turn it on), and goes up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first. See [firmware/docs/DR.md](firmware/docs/DR.md). |
 | SET > DV Modes > dPMR | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | dPMR calls heard: the calling and called IDs, the channel code, voice or data, emergency; dPMR446's 16 channels. Voice through the AMBE+2 decoder is untested. Not yet heard from a real dPMR radio. See [firmware/docs/DPMR.md](firmware/docs/DPMR.md). |
 
 ### Winlink: ARDOP and the VARA monitor
@@ -427,7 +434,7 @@ above).
 ### HF transmit (test build)
 
 New ways to transmit on HF, all in the newest test build and none of them
-on the air yet. Transmit is OFF at every start (SET > Function > Transmit) and goes up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first. See [firmware/docs/HF_TX.md](firmware/docs/HF_TX.md).
+on the air yet. They transmit once SET > Function > Transmit is ON (OFF until you turn it on), and go up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first. See [firmware/docs/HF_TX.md](firmware/docs/HF_TX.md).
 
 | Feature | Status | Notes |
 |---|---|---|
@@ -447,9 +454,10 @@ bridge, which needs checking against a wattmeter.
 
 | Guard | What it does |
 |---|---|
-| Transmit switch (newer test build) | SET > Function > Transmit: OFF at every start, whatever was saved, and OFF until you turn it ON on the radio. Max TX Power is kept. While it is OFF the guard refuses every keying path and the screen says "transmit is off" instead of keying; a transmission in progress is cut when it goes OFF. Host-tested, including a check of every transmit path in the sources, and **checked on the radio** on the bench (December 2026): refused while OFF, and a key-up cut within a few milliseconds of turning it OFF. |
+| Transmit switch (newer test build) | SET > Function > Transmit: OFF until you turn it ON on the radio, then kept as you left it. A new install, a settings reset, settings from an older version, a damaged settings file or no card: OFF. Max TX Power is kept. While it is OFF the guard refuses every keying path and the screen says "transmit is off" instead of keying; a transmission in progress is cut when it goes OFF. Host-tested, including a check of every transmit path in the sources, and **checked on the radio** on the bench (December 2026): refused while OFF, and a key-up cut within a few milliseconds of turning it OFF. |
 | Max TX Power (newer test build) | SET > Function > Max TX Power: a ceiling in percent of RF POWER that no feature or knob goes above, 100 % (full power) on a new install; a saved value is kept. Host-tested and **checked on the radio** on the bench (December 2026): at 1 %, setting RF POWER to 50 % did not raise the output. Power by band is not yet calibrated ([Bench results](docs/MANUAL.md#bench-results-for-this-release)). |
-| Test FPGA (newer test build) | On Open705's test FPGA every keying is refused until you allow it at SET > Function > TX on Test FPGA, asked again at every start. Please do not allow it on the air: SSB and data transmit on that FPGA leave a weak copy on the other sideband (a fix is being made), and its harmonics and spurs are not checked yet. |
+| A touch since the start | After every power-on or restart, only the microphone's PTT, a Bluetooth PTT and the key keep working at once, and only with a fresh press: held while the radio starts, they key nothing. Everything automatic or remote (the digital modes, beacons, the digipeater, the hotspot, Web PTT, PC TX, VOX, the console) is refused until you have touched the radio, and none of them starts itself again. PC-tested, radio check pending. |
+| Test FPGA (newer test build) | This release's Open705 design, known by its SHA-256, transmits as stock's does. With any other `FPGATEST.BIN` every keying is refused until you allow it at SET > Function > TX on Test FPGA, asked again at every start. Please do not allow it on the air: such a design is not measured, and VA3BPF's original leaves a weak copy on the other sideband. |
 | Band-plan allow-list | Transmit is refused unless the whole emission lies inside an allocation of the plan in force (SET > Function > TX Band Plan). The US plan is a programmer's reading of 47 CFR 97.301/97.303 (70 cm starts at 430 MHz unless you are known to be south of Line A); the Japan, UK, EU (CEPT) and Narrowest plans do the same with theirs, and each is also kept inside the stock IC-705's own plan for that region. On HF, SSB and digital emissions must fit on both sides of the carrier until the HF sideband has been checked. Only a radio whose destination code ShackBox knows gets the US plan (so far one US radio); **every other export radio gets the Narrowest plan** (for example 80 m is 3.500-3.540 MHz and 2 m is 144-146 MHz); Japanese radios keep Japan's. A wider plan only from the USB console with Transmit OFF (`tx region us`, `uk`, `eu` or `jp`). PC-tested, radio check pending. The plans do not know your licence class: keep to your own licence. 4 m (70 MHz) is in the UK plan only, locked until bench-checked. |
 | Full power | Earlier betas held drive at the radio's calibrated 10 % point; this release allows full power (10 W), up to Max TX Power. Drive moves one step at a time, as stock's does. |
 | SWR fold-back and latch | Over 3:1 the drive folds back to minimum for the rest of the transmission; over 5:1 the transmitter goes off and stays off until the PTT is released and the trip is cleared on the screen. |
@@ -466,8 +474,7 @@ ShackBox is beta test firmware, provided as is with no warranty (MIT
 licence): **you transmit at your own risk.** You need an amateur licence
 and must keep to your country's bands and power limits; you are
 responsible for your signal. This release allows full power (10 W);
-power by band is not yet calibrated. Open705's test FPGA has not yet been checked for
-harmonics and spurs against stock's, and has a known sideband fault.
+power by band is not yet calibrated.
 
 1. Test first into a **dummy load** at Max TX Power 1 %, with an SDR or spectrum
    analyser (attenuated) watching. Never leave it transmitting unattended.
@@ -476,14 +483,14 @@ harmonics and spurs against stock's, and has a known sideband fault.
    touch it to OFF to use the microphone's PTT.
 4. SET > Function > **Max TX Power** starts at 100 % (full power) on a
    new install, a saved value is kept; it steps 1, 2, 5, 10, 25, 50,
-   100 %. Transmit on stock's FPGA (SET > Function > FPGA: Stock). Open705's
-   FPGA refuses transmit for now; do not allow SET > Function > **TX on
-   Test FPGA** on the air until its sideband fix is out.
+   100 %. Stock's FPGA and this release's Open705
+   design both transmit; with any other `FPGATEST.BIN` transmit is refused,
+   and SET > Function > **TX on Test FPGA** is for the bench only.
 5. To stop: Transmit back to OFF. Report anything odd with the
    [Beta bug report](https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml) form.
 
-Transmit is OFF again at every start: turn it on, on the radio, each
-time. Max TX Power is kept. The full
+Transmit stays ON over a power-off until you turn it OFF; the automatic and
+remote features do not start themselves again. Max TX Power is kept. The full
 steps, and what still protects you while it is ON:
 [docs/INSTALL.md](docs/INSTALL.md#turning-transmit-on-at-your-own-risk).
 
@@ -661,8 +668,8 @@ checked (see their rows above); nothing else here has run on a radio yet.
 
 What is still to come. Anything marked **PLANNED** is researched or wanted,
 not built; anything marked **IN PROGRESS** has a start (in the library, or
-on a firmware page not yet on a radio). Transmit sides are
-off at every start: dummy load first. [docs/FEATURES.md](docs/FEATURES.md) lists
+on a firmware page not yet on a radio). Transmit is
+OFF until you turn it on: dummy load first. [docs/FEATURES.md](docs/FEATURES.md) lists
 features asked for and their state.
 
 **Satellites** (the IC-705 is half duplex, so you cannot hear your own
@@ -941,8 +948,10 @@ and a prompt you can give Claude.
 
 ## Safety and the rules
 
-- **Transmit is OFF at every start.** SET > Function > Transmit is OFF at
-  every power-on, whatever was saved. Max TX Power starts at 100 % (full
+- **Transmit is OFF until you turn it on.** SET > Function > Transmit then
+  stays as you left it; what keys by itself or from away must be started by
+  hand after each power-on. If others can reach the radio, turn Transmit
+  OFF when you leave it. Max TX Power starts at 100 % (full
   power) on a new install.
 - **Transmit only after the bench checks.** Not every new transmit feature
   has been checked on the bench yet. Before any transmit test: 1 % power,

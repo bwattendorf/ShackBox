@@ -17,6 +17,7 @@
 #include "lib.h"
 #include "page_mem.h"
 #include "radio.h"
+#include "tx_guard.h"
 #include "batt_low.h"
 #include "remote.h"
 #include "sd_paths.h"
@@ -238,9 +239,20 @@ static int run_job(int op, int consent)
     job.result = UPD_E_ARG;
     job.busy = 1;
     upd_set_working(1);
+    if (op != OP_CHECK) {               /* it changes the card: no RF meanwhile (as app/upd_run.c) */
+        tx_guard_card_work(1);
+        vTaskDelay(pdMS_TO_TICKS(20));
+        if (radio_tx.on || tx_guard_keyed_now()) {
+            tx_guard_card_work(0);
+            job.busy = 0;
+            upd_set_working(0);
+            return -7;                  /* transmitting (docs/UPDATE_MANIFEST.md) */
+        }
+    }
     if (!heap_room(HEAP_TASK(STACK)) || xTaskCreate(upd_task, "upd", STACK, 0, tskIDLE_PRIORITY + 1, &t) != pdPASS) {
         job.busy = 0;
         upd_set_working(0);
+        tx_guard_card_work(0);
         fail("no room in the heap for the update's task\n");
         return UPD_E_NOMEM;
     }
@@ -249,6 +261,7 @@ static int run_job(int op, int consent)
         vTaskDelay(pdMS_TO_TICKS(10));
     }
     upd_set_working(0);
+    tx_guard_card_work(0);
     return job.result;
 }
 

@@ -1080,6 +1080,34 @@ static void test_network_writes(const char *file, const char *mkfs, int kbytes)
     cmd_rm(1, rm_argv);
     CHECK(host_text_has("ok WORLD.MAP deleted"));
 
+    /* a settings file with Transmit ON: written with it OFF, and said;
+       over the network and the cable alike, under any name (the rule on
+       good and bad files: test_settings.c) */
+    for (int k = 0; k < 4; k++) {
+        const char *name = k & 2 ? "SETTINGS.BAK" : "SETTINGS.BIN";
+        enum { N = sizeof(struct settings), TX = SETTINGS_HEADER + offsetof(struct settings, tx_enable) };
+
+        host_local = k & 1;
+        memset(file_b, 0x11, SETTINGS_HEADER + N);
+        memcpy(file_b, "IC705SET", 8);
+        file_b[10] = N & 255, file_b[11] = N >> 8;
+        for (int on = 1; on >= 0; on--) {       /* sent; then what is on the card */
+            uint32_t crc;
+
+            file_b[TX] = on ? 0xA7 : 0;
+            crc = crc32(file_b + SETTINGS_HEADER, N);
+            for (int i = 0; i < 4; i++)
+                file_b[16 + i] = (uint8_t)(crc >> 8 * i);
+            if (on)
+                put(name, file_b, SETTINGS_HEADER + N, 0);
+            CHECK(host_text_has("Transmit is OFF in it as written"));
+        }
+        CHECK(card_file_is(name, file_b, SETTINGS_HEADER + N));
+        put(name, file_b, SETTINGS_HEADER + N, 0);
+        CHECK(!host_text_has("Transmit is OFF"));
+        CHECK(card_file_is(name, file_b, SETTINGS_HEADER + N));
+    }
+
     remote_set_net_password(0);             /* the cable needs none */
     host_local = 1;
     put("WORLD.MAP", file_a, SMALL, 0);

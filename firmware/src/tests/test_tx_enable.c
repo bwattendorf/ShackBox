@@ -53,6 +53,7 @@ static void fresh(int on)
 
     tx_guard_init();
     tx_guard_set_ptt_lock(0);
+    tx_guard_operator();                /* a hand on the radio since the start (test_tx_start.c: without) */
     if (on)
         tx_guard_set_enabled(1);
     while (tx_guard_note(t, sizeof t))
@@ -171,12 +172,14 @@ static void switched_off_while_keyed(void)
 
 static void switch_values(void)
 {
-    /* only exactly 1 turns it on: from a byte, and from the call */
+    /* only exactly TXG_SAVED_ON from a byte (never 1, which older builds
+     * wrote: Bruce, 2026-12-26), only exactly 1 from the call */
     CHECK_EQ(tx_guard_enabled_of(0), 0);
-    CHECK_EQ(tx_guard_enabled_of(1), 1);
+    CHECK_EQ(tx_guard_enabled_of(1), 0);
+    CHECK_EQ(tx_guard_enabled_of(TXG_SAVED_ON), 1);
     for (int b = 2; b < 256; b++)
-        if (tx_guard_enabled_of(b))
-            CHECK(!"a byte other than 1 read as ON");
+        if (b != TXG_SAVED_ON && tx_guard_enabled_of(b))
+            CHECK(!"a byte other than TXG_SAVED_ON read as ON");
     CHECK_EQ(tx_guard_enabled_of(-1), 0);
     fresh(0);
     tx_guard_set_enabled(2);
@@ -199,6 +202,11 @@ static void switch_values(void)
     fresh(1);
     CHECK_EQ(tx_guard_raw_ok(1), 1);
     CHECK_EQ(tx_guard_raw_ok(0), 0);
+    /* ... and a hand on the radio since the start */
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    CHECK_EQ(tx_guard_raw_ok(1), 0);
+    fresh(1);
     /* never while keyed: "dsp dac 1 0 FF" would hold the drive over the
        Max TX Power cap for the whole transmission (review 2026-12-19) */
     tx_guard_keyed(1);
@@ -351,12 +359,18 @@ static void load_bytes(void)
     CHECK_EQ(tx_guard_max_power(), 1);
     CHECK_EQ(tx_guard_ceiling(), 1);
     CHECK_EQ(tx_guard_power(100), 1);
-    s.tx_enable = TXG_ENABLE_ON;                /* saved ON: still OFF at the start (Bruce, 2026-12-22) */
+    s.tx_enable = TXG_SAVED_ON;                 /* left ON: OFF here, tx_enable_remember's to turn on */
     s.tx_max_pct = 25;
     tx_guard_set_enabled(1);                    /* ON before: a start puts it OFF */
     tx_enable_load(&s);
     CHECK_EQ(tx_guard_enabled(), 0);
     CHECK_EQ(tx_guard_max_power(), 25);
+    tx_enable_remember(&s);                     /* ShackBox's start (Bruce, 2026-12-26): as left */
+    CHECK_EQ(tx_guard_enabled(), 1);
+    CHECK_EQ(tx_guard_max_power(), 25);
+    s.tx_enable = 1;                            /* an older build's file: OFF */
+    tx_enable_remember(&s);
+    CHECK_EQ(tx_guard_enabled(), 0);
     s.tx_enable = 0xFF;                         /* damaged: OFF */
     s.tx_max_pct = 0xFF;                        /* damaged: the default, 100 % */
     tx_enable_load(&s);
@@ -380,7 +394,7 @@ static void menu_rows(void)
     tx_enable_max_text(t, sizeof t);
     CHECK_STR(t, "100%");                       /* the default (Bruce, 2026-12-24) */
     tx_enable_toggle(&s);
-    CHECK_EQ(s.tx_enable, TXG_ENABLE_ON);
+    CHECK_EQ(s.tx_enable, TXG_SAVED_ON);
     CHECK_EQ(tx_guard_enabled(), 1);
     CHECK_EQ(tx_guard_keyed_now(), 0);          /* turned on: nothing keyed */
     CHECK_EQ(au.hour_n[TXG_SRC_ASKED] + au.hour_n[TXG_SRC_AUTO], 0);
@@ -670,6 +684,9 @@ static void handover_carry(void)
     CHECK_EQ(tx_guard_max_power(), 10);         /* the file's, as always */
     app_fpga(carried);
     CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_ALLOWED);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_NO_OPERATOR);    /* no hand in the app yet */
+    tx_guard_operator();
     CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
     /* taken once: the same block at a second start of the app: OFF, refused */
     CHECK_EQ(handover_peek(&h, &got), 1);       /* the rest kept for ShackBox's way back */
@@ -765,6 +782,7 @@ static void handover_carry(void)
         CHECK_EQ(handover_set_tx(&h, TX_CARRY_ON), 0);  /* on the VFO: as ever */
         app_start(&h, &s);
         CHECK_EQ(tx_guard_enabled(), 1);
+        tx_guard_operator();
         tx_guard_set_dial(MHZ(146.52));
         CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
         /* ShackBox's own start, whatever was before: OFF */

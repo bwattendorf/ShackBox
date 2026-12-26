@@ -37,7 +37,8 @@
 
 struct ui_status {
     bool tx;                            /* transmitting */
-    bool fpga_test;                     /* on Open705's test FPGA (radio_fpga_ours): "TEST FPGA" */
+    bool fpga_test;                     /* on Open705's test FPGA (radio_fpga_ours), another file than the
+                                           release's (TXG_FPGA_RELEASE): "TEST FPGA" */
     bool fpga_tx_refused;               /* and transmit on it not allowed: the tag amber */
     bool tx_ok;                         /* the PTT would key now (radio_tx_possible) */
     int batt_pct;                       /* the battery's charge, 0..100; < 0 unknown */

@@ -40,7 +40,7 @@ what has actually been done, not what is hoped.
 | **Tested on the radio** | Seen working on a real IC-705. For a receive page this means the page opens and runs with real signals or data; where its decoder has not yet been proven on real off-air signals, the text says so. "(earlier build)" means it ran on a radio in an earlier test build of December 2026. |
 | **Page checked on the radio** | The page opens on a real IC-705 and its keys answer, but the feature has not yet been used for real (a real import, a real contact, a real network). The text says what was checked. |
 | **PC-tested, radio check pending** | In this release and checked on a computer (host tests and the screen simulator), but not yet checked on a radio. Treat it as coming, not working. |
-| **Transmit: bench only** | Anything that can make the radio transmit. It is off at every power-on until you turn transmit on, held to the Max TX Power ceiling (100 % on a new install; set 1 % for bench work), and must be checked into a dummy load on the bench before it goes near an antenna. No transmit feature is locked in this release, and most have never been measured on a radio: the text says so. |
+| **Transmit: bench only** | Anything that can make the radio transmit. It is off until you turn transmit on, held to the Max TX Power ceiling (100 % on a new install; set 1 % for bench work), and must be checked into a dummy load on the bench before it goes near an antenna. No transmit feature is locked in this release, and most have never been measured on a radio: the text says so. |
 
 What has run on a radio in December 2026: basic receive and the S-meter,
 the SAT pass list, CLOCK, POTA, SCOUT (FT8 decodes on 80 m), FOX, ACARS,
@@ -141,17 +141,27 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power).
 
 ## 2. Safety first
 
-> **Nothing transmits until you turn transmit on.** ShackBox starts with
-> transmit **OFF** at every start, whatever was saved. When you turn it on,
-> the radio can send its full 10 W: check each new feature into a dummy
+> **Nothing transmits until you turn transmit on.** Transmit is
+> **OFF** until you turn it on yourself, on the radio; then it stays as you
+> left it. When you turn it on, the radio can send its full 10 W: check each new feature into a dummy
 > load first.
 
 ### The transmit switch: SET > Function > Transmit
 
-- **Transmit** is the master switch. It is **OFF at every start**,
-  whatever was saved. Only you can turn it ON, on the radio itself, each
-  time: MENU > SET > Function > Transmit, touch the row so it reads ON.
-  Max TX Power is kept.
+- **Transmit** is the master switch. It is **OFF** on a new
+  install, after a settings reset, after an update from an older version,
+  and when the settings on the card are damaged or there is no card. Only
+  you can turn it ON, on the radio itself: MENU > SET > Function >
+  Transmit, touch the row so it reads ON. From then on the radio remembers
+  it, ON or OFF, over a power-off and a restart. Max TX Power is kept too.
+- **Nothing starts to transmit by itself after a power-on**, whatever you
+  left ON. Until you have touched a key, the screen or a dial, only the
+  microphone's PTT, a Bluetooth PTT and the key work. Everything automatic
+  or remote (FT8 and the other digital modes, beacons, the digipeater, the
+  BBS, the hotspot, Web PTT, PC TX, VOX, the USB console) is refused
+  ("no operator: touch a key"), and each must be started again by hand.
+- **A PTT, a microphone key or a Morse key held while the radio starts**
+  keys nothing: let go and press again.
 - While it is OFF, nothing keys the radio: not the microphone's PTT, not a
   Bluetooth headset's PTT, not the web page, not FT8, CW, RTTY or any other
   feature. The screen says "transmit is off (SET > Function)" instead.
@@ -243,11 +253,11 @@ These hold for every transmission, whatever page started it:
   receive are open, every keying is refused ("TX refused: a receive-only
   page is open", or "mode is receive only (ISB)"). DSB transmits DSB, voice
   only ("DSB: voice only (data in SSB)" for the data modes).
-- **Open705's FPGA.** On Open705's FPGA (SET > Function > FPGA: Open705
-  (test)), every keying is refused: SSB and data transmit on it leave a
-  weak copy on the other sideband. Use stock's FPGA to transmit. (SET >
-  Function > TX on Test FPGA can allow it until the next start, for a
-  bench test into a dummy load only. Never on the air.)
+- **Another FPGA design than this release's.** Stock's FPGA and the
+  release's own `FPGATEST.BIN` (known by its SHA-256) transmit. On any
+  other `FPGATEST.BIN` the status bar says TEST FPGA and every keying is
+  refused. (SET > Function > TX on Test FPGA can allow it until the next
+  start, for a bench test into a dummy load only. Never on the air.)
 
 ### Bench first
 
@@ -332,13 +342,15 @@ measured again on a UHF-rated load. A calibration session follows.
    new install; a value you saved before is kept. It is a ceiling for
    every feature and for the RF POWER knob. Touch the row to step it: 1,
    2, 5, 10, 25, 50, 100 %, then round to 1 % again.
-4. **Transmit on stock's FPGA** (SET > Function > FPGA: Stock, then the
-   restart it offers). On Open705's FPGA transmit is refused in this
-   release. (SET > Function > **TX on Test FPGA** can allow it until the
-   next start, with a confirm, for a dummy-load test only.)
+4. **The FPGA**: stock's and this release's Open705 design both transmit.
+   Only with another `FPGATEST.BIN` (the status bar says TEST FPGA) is
+   transmit refused. (SET > Function > **TX on Test FPGA** can allow it
+   until the next start, with a confirm, for a dummy-load test only.)
 
-Transmit goes back to OFF at every start, whatever was saved: turn it on,
-on the radio, each time. Max TX Power is kept.
+Transmit stays ON, over a power-off too, until you turn it OFF. Turn it OFF
+when you leave the radio to others, or when you are done. Max TX Power is
+kept. (Turned ON from the USB console's `ui touch`, with no hand on the
+radio, it is OFF again at the next start.)
 
 > **All transmit features are open in this release.** Earlier betas kept
 > many of them locked whatever the switch said: FT8 and the other digital
@@ -834,9 +846,9 @@ Set), the radio's state, and ShackBox's own tags. Two tags matter for
 safety:
 
 - **TX** while the radio transmits.
-- **TEST FPGA** (amber) while the radio runs on Open705's FPGA design
-  (SET > Function > FPGA). Transmit is refused there: use Stock to
-  transmit.
+- **TEST FPGA** (amber) while the radio runs on another FPGA design than
+  stock's or this release's own (a different `FPGATEST.BIN` on the card).
+  Transmit is refused there until you allow it.
 
 ![SET > Function, with the amber TEST FPGA tag in the status bar](../site/manual/img/function-test-fpga.png)
 
@@ -1051,8 +1063,9 @@ back to SET on its own row.
 ![MENU > SET, the first of its groups](../site/manual/img/set-list.png)
 
 ShackBox saves its settings to `\IC-705\SETTINGS.BIN` (and `SETTINGS.BAK`,
-written in turn) when the radio switches off, not at every change. Pulling
-the battery loses the changes made since the last switch-off.
+written in turn) about 5 s after your last change, and when it switches
+off; a change of Transmit at once. Pulling the battery loses only a change
+of the last few seconds.
 
 #### SET > Function
 
@@ -1064,7 +1077,7 @@ The rows, top to bottom:
 | MAIN Dial Auto TS | The dial's speed-up | Tested on the radio (earlier build) |
 | Auto Power OFF | Switches off after a time with no use | Tested on the radio (earlier build) |
 | Beep Level, Screen Capture | Greyed: "not yet" | - |
-| **Transmit** | The master transmit switch, OFF at every start ([Safety first](#2-safety-first)) | Transmit: bench only |
+| **Transmit** | The master transmit switch, OFF until you turn it on, then kept as you left it ([Safety first](#2-safety-first)) | Transmit: bench only |
 | **Max TX Power** | The power ceiling: 100 % on a new install (a saved value is kept); steps 1, 2, 5, 10, 25, 50, 100 % | Transmit: bench only |
 | PTT Lock | While ON, the mic, Bluetooth PTT and the key jack key nothing. OFF at every start | Tested on the radio (earlier build) |
 | Busy Lockout | FM and DV: the PTT refused while the channel is busy, OFF by default ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) | Transmit: bench only |
@@ -1082,12 +1095,12 @@ The rows, top to bottom:
 | **CI-V USB** | A CI-V serial port for PC programs, OFF by default ([CI-V over USB](#ci-v-over-usb)) | PC-tested, radio check pending |
 | **CI-V Address** | A4h (the IC-705's, the default), or 94h, A2h, 98h, 88h, 70h | PC-tested, radio check pending |
 | **USB Audio** | The receive audio to the PC, OFF by default ([USB audio](#usb-audio)) | PC-tested, radio check pending |
-| **Web PTT** | A PTT key on the web page, OFF by default; leave it OFF ([Web PTT](#web-ptt)) | Transmit: bench only |
+| **Web PTT** | A PTT key on the web page, OFF by default and at every start; leave it OFF ([Web PTT](#web-ptt)) | Transmit: bench only |
 | **PSKReporter** | Reports the stations your decoders hear to the PSKReporter map over Wi-Fi, OFF by default ([PSKReporter](#pskreporter)) | PC-tested, radio check pending |
 | Heard Map | Greyed: "not yet". Meant to draw on the CLOCK map the stations that reported your call; its fetch is not built yet, so the row cannot be turned ON (an ON saved by an earlier beta acts as OFF) | - |
-| **FPGA** | Stock or Open705 (test), used at the next start; it offers a restart. Open705's is the default when `FPGATEST.BIN` is on the card (a saved Stock stays Stock). Transmit on Open705's is refused. The USB console's `fpga stock` does not switch a running radio: it answers with a pointer to this row and a restart | Tested on the radio (receive, December 2026 builds) |
+| **FPGA** | Stock or Open705 ("Open705 (test)" when the card's `FPGATEST.BIN` is not this release's), used at the next start; it offers a restart. Open705's is the default when `FPGATEST.BIN` is on the card (a saved Stock stays Stock). Transmit works on Stock and on this release's Open705 design. The USB console's `fpga stock` does not switch a running radio: it answers with a pointer to this row and a restart | Tested on the radio (receive, December 2026 builds) |
 | **FPGA Running** | Which FPGA runs now; a touch offers the restart | Tested on the radio (December 2026 builds) |
-| **TX on Test FPGA** | Allows transmit on Open705's FPGA until the next start (asks you to confirm). For a dummy-load test only: never on the air in this release | Transmit: bench only |
+| **TX on Test FPGA** | Greyed ("-") on Stock and on this release's Open705 design, which need no question. On any other `FPGATEST.BIN`: allows transmit until the next start (asks you to confirm), for a dummy-load test only, never on the air | Transmit: bench only |
 | **Emergency Key** | OFF (the default), CALL x5, CALL x4 ([EMERGENCY](#emergency)) | PC-tested, radio check pending |
 | **GPS Logger** | The GPS track log, OFF by default ([GPS logger](#gps-logger)) | PC-tested, radio check pending |
 | **GPS Log Interval** | Auto (the default), 1, 5, 10, 30, 60 s | PC-tested, radio check pending |
@@ -1098,8 +1111,9 @@ The rows, top to bottom:
 | **Backlight Dim** | OFF (the default), 15, 30, 60 s: the backlight at its darkest after that long | PC-tested, radio check pending |
 | **Wi-Fi / BT / GPS Off Asleep (Batt)** | Each OFF (the default) or ON: that module off while the radio sleeps on its battery and nothing uses it | PC-tested, radio check pending |
 
-All of these are saved in `SETTINGS.BIN` except PTT Lock (OFF at every
-start) and TX on Test FPGA (refused again at every start).
+All of these are saved in `SETTINGS.BIN` except PTT Lock and VOX (OFF at every
+start), Web PTT's ON (OFF at every start until you turn it on again) and TX
+on Test FPGA (asked again at every start).
 
 ##### Power save: sleep, dim, modules off
 
@@ -1346,8 +1360,8 @@ only what is missing gets a screen:
 - **All set**: a summary. **FINISH** closes it.
 
 The wizard never turns Transmit on, never changes Max TX Power or RF
-POWER, and never widens the band plan: Transmit stays OFF until you turn it
-on in SET > Function > Transmit. FINISH, SKIP or EXIT mark it seen (byte
+POWER, and never widens the band plan: it leaves Transmit as it is
+(OFF until you turn it on in SET > Function > Transmit). FINISH, SKIP or EXIT mark it seen (byte
 939 of the settings). Status: **PC-tested, radio check pending**.
 
 ### MENU 1 pages
@@ -1692,9 +1706,8 @@ Each page goes back to its DIGITAL tile page, except CLOCK, which goes
 straight back to the main screen. The most used ones are also on MENU 3.
 OLIVIA, JS8, ARDOP, WINLINK, WL GW, PC TX, FIELD DAY and APPS have not run on a
 radio yet: treat them as coming (see their sections below). Anything on
-them that could transmit goes through the same transmit guard (Transmit
-OFF at every power-on, and the Max TX Power ceiling: 100 % on a new
-install; set it to 1 % for the bench). All are open in this release, and most have never been measured on a radio: dummy load first.
+them that could transmit goes through the same transmit guard (Transmit OFF until you turn it on, a touch on the radio after every
+power-on, and the Max TX Power ceiling: 100 % on a new install; set it to 1 % for the bench). All are open in this release, and most have never been measured on a radio: dummy load first.
 
 Most digital pages decode the receive audio as the speaker gets it, before
 the volume knob: **the squelch must be open** (SQL to 0 for SSB work). Many
@@ -2741,8 +2754,9 @@ HAMCLOCK in 3, JS8, JT9, CW SKIM, WEFAX and NWR SAME in 5, FREEDV in 6 (Digital 
 HAMCLOCK in 3, JS8, JT9, CW SKIM, WEFAX and ALE in 5, FREEDV in 6 (Digital voice).
 Keep the files on the card, from the
 same release as APP.BIN. While such a page is open, the rest of ShackBox stops
-(FT8 decoding, the web page, the hotspot, APRS beacons), and Transmit is OFF
-when you come back. Status: **PC-tested, radio check pending**.
+(FT8 decoding, the web page, the hotspot, APRS beacons), and none of what
+keys by itself runs when you come back: start it again by hand. Transmit is
+as you left it. Status: **PC-tested, radio check pending**.
 
 The first app is **XARA.BIN**, the XARA ARQ modem (it needs more memory
 than ShackBox can spare beside its other pages). An app marked "may
@@ -2866,7 +2880,8 @@ its tile in the menu section it belongs to. A missing card file shows the
 tile dimmed ("not installed"), never a dead key; EXIT comes back to the
 section you opened it from. Nothing is written to the radio's flash. While a
 card app is open, the rest of ShackBox stops (FT8 decoding, the web page,
-the hotspot, APRS beacons), and Transmit is **OFF** when you come back.
+the hotspot, APRS beacons), and none of what keys by itself runs when you
+come back: start it again by hand. Transmit is as you left it.
 
 Each app below has its own section earlier in this chapter, where its
 controls and its receive history are described. The table is only a
@@ -3182,8 +3197,9 @@ Your track says where you have been: keep it private. Status: **PC-tested, radio
 ### Web PTT
 
 A PTT key on the radio's web page. It keys only when **all** of these are
-true: SET > Function > **Transmit** is ON, SET > Function > **Web PTT** is
-ON (OFF by default), `CONSOLE_PASSWORD` is set in `WIFI.TXT`, and the page
+true: SET > Function > **Transmit** is ON, SET > Function > **Web PTT** has been
+turned ON on the radio since it started (it is OFF at every start), the radio
+has been touched since it started, `CONSOLE_PASSWORD` is set in `WIFI.TXT`, and the page
 has logged in (every command is signed, so it cannot be replayed).
 
 - Held down, it asks to transmit; let go, it stops. It also stops when the
@@ -3371,7 +3387,7 @@ Two designs can run it:
 - **Open705's** (`\IC-705\FPGATEST.BIN`, by VA3BPF, MIT licence; it comes
   with the release): the default whenever the file is on the card. With it:
   the wide band scope (0 to 32 MHz) and WFM RDS. The status bar
-  says "TEST FPGA".
+  says "TEST FPGA" only for another design than this release's.
 - **Stock** (Icom's): loaded from the radio's own memory, so it needs no
   file. It runs when you choose it, and by itself when `FPGATEST.BIN` is
   missing or does not start (the screen says so).
@@ -3380,16 +3396,16 @@ Choose at SET > Function > **FPGA**; it takes effect at the next start (the
 row offers a restart). **FPGA Running** shows which one runs now. If you
 chose Stock in an earlier build, that choice is kept.
 
-**Transmit on Open705's FPGA is refused** until you allow it at SET >
-Function > TX on Test FPGA, again at every start. VA3BPF's original has a
+**Transmit on this release's Open705 design works as on stock's**, with no
+question: ShackBox takes the SHA-256 of the design it loads and knows the
+release's. On **any other** `FPGATEST.BIN` transmit is refused until you
+allow it at SET > Function > TX on Test FPGA, again at every start. If the
+file can not be read for the check, it counts as another. VA3BPF's original has a
 known fault: each transmit I sample is paired with the previous Q sample,
 so on SSB and the data modes the opposite sideband is only 14 to 34 dB
 down (FM and digital voice carry a mirror about 13 dB down). The card's
 default is ShackBox's fixed build ("fixed2"). It pairs each I with the
-same frame's Q: checked in simulation; bench measurement pending. On the
-bench (dummy load, 1 %) it matched the original's transmit level on every
-band. Until the other-sideband measurement is done, **transmit on Stock**.
-The original stays on the card as `\IC-705\FPGA\VA3BPF.BIN` for
+same frame's Q, and was measured on the bench in December 2026. The original stays on the card as `\IC-705\FPGA\VA3BPF.BIN` for
 comparison ("The FPGA in this release" in
 [Installing and updating](#3-installing-and-updating) says how to switch). Receive was checked on the radio on Stock and on VA3BPF's original
 (2026-12-19) and on fixed2 (2026-12-20 and 12-22: the UI self-test, FT8
@@ -4096,9 +4112,10 @@ Status: **tested on a PC and in the simulator, not yet on a radio.**
 | A frozen screen, a crash, or no start after a hang | [Recovering from a crash or hang](#recovering-from-a-crash-or-hang), below |
 | A digital page decodes nothing | Open the squelch (SQL to 0); check the mode (USB for FT8, WSPR, PSK; FM for APRS, POCSAG); for FT8 and WSPR, the GPS must have the time |
 | "No UTC time" | The GPS has no fix. Go outside, wait a few minutes, or use MENU 2 > GPS > COLD |
-| Pressing PTT does nothing | Transmit is OFF at every start (on purpose); check also that PTT Lock is OFF and that the radio runs stock's FPGA. See [Safety first](#2-safety-first) |
+| Pressing PTT does nothing | Transmit is OFF until you turn it on at SET > Function > Transmit; check also that PTT Lock is OFF and that the status bar does not say TEST FPGA. Held while the radio started, the PTT needs a fresh press. See [Safety first](#2-safety-first) |
 | A tap of POWER starts stock, though the card is in | The USB cable was plugged in while the radio was off, or stock ran last with USB or DC in. Switch off, unplug USB and DC, tap POWER. Plug USB in after ShackBox is running ([Known issues](#known-issues)) |
-| Transmit refused with TEST FPGA in the status bar | Transmit is refused on Open705's FPGA. Set SET > Function > FPGA to Stock and take the restart it offers |
+| Transmit refused with TEST FPGA in the status bar | The card's `FPGATEST.BIN` is not this release's. Put the release's file back, or set SET > Function > FPGA to Stock, and restart |
+| "no operator: touch a key" after a power-on | On purpose: whatever keys by itself or from away waits for a touch on the radio after every start |
 | The USB console's `fpga stock` says "no \"fpga try\" trial to end" | On purpose: switching a running radio's FPGA froze the receiver. Use SET > Function > FPGA, then restart |
 | MULTI's MONITOR or TPF says "not yet" | On purpose: there is no audio path for them yet |
 | An SWR trip that will not clear | Fix the antenna, let go of PTT, then SET > Function > TX Protection |
@@ -4188,14 +4205,17 @@ These are the release notes' known issues, from v0.6.0-beta.0 on.
 ShackBox keeps two copies of its settings on the card, `SETTINGS.BIN` and
 `SETTINGS.BAK`, written in turn. At start it reads both and uses the
 newer good one; if neither is good, it starts with the defaults
-(Transmit OFF, Max TX Power 100 %: set it lower before any bench test). It saves the settings only when it
-switches off normally, so a crash or a battery pull loses the changes
-made since the last switch-off, not the file. To restore:
+(Transmit OFF, Max TX Power 100 %: set it lower before any bench test). It saves a change about 5 s after the last one, and
+SET > Function > Transmit at once, so a crash or a battery pull loses only
+the last seconds' changes, not the file. To restore:
 
 - **SET > SD Card > Load copy**, if you made one with **Save copy**
   (`\IC-705\SETBAK.BIN`). Then switch off and on.
 - Or, with the radio off, copy `SETTINGS.BIN` and `SETTINGS.BAK` back to
   `\IC-705\` from your own copy of the card.
+  A file from another radio, or an old copy, brings its own Transmit with
+  it: look at SET > Function > Transmit after the first start. (Sent with
+  the console's `put` instead of a card reader, it always arrives OFF.)
 
 **Report it**
 
@@ -4249,9 +4269,10 @@ ShackBox only reads the EEPROMs, and keeps a backup on the card the first
 time. Copy those files somewhere safe and private.
 
 **Why will it not transmit?**
-Transmit is OFF at every start until you turn it on in SET > Function > Transmit, PTT Lock
-(OFF at every start) must be OFF, Open705's FPGA refuses transmit (use
-Stock), the band plan may refuse the frequency, and the power is held to
+Transmit is OFF until you turn it on in SET > Function > Transmit, PTT Lock
+(OFF at every start) must be OFF, an `FPGATEST.BIN` that is not this
+release's refuses transmit (the status bar says TEST FPGA), whatever keys by
+itself waits for a touch after each start, the band plan may refuse the frequency, and the power is held to
 SET > Function > Max TX Power (100 % on a new install, a value you set
 is kept). Transmit features are for
 a bench with a dummy load until they are checked.
@@ -4313,7 +4334,7 @@ yours is the cause.
 | Dummy load | A resistor that takes the transmitter's power without radiating it |
 | D-STAR, DMR, YSF, P25, NXDN, M17, dPMR | Digital voice modes |
 | EEPROM | The radio's memory chips holding its calibration |
-| FPGA | The radio's programmable logic chip; "stock" is Icom's design, "Open705 (test)" is VA3BPF's open design (`FPGATEST.BIN`) |
+| FPGA | The radio's programmable logic chip; "stock" is Icom's design, "Open705" is VA3BPF's open design (`FPGATEST.BIN`), "(test)" when the file is not this release's |
 | Grid square | A Maidenhead locator such as FN42: it says where you are |
 | Hook | The small file (`705SDB40.dat`) installed through the stock updater that makes the radio start ShackBox from the card |
 | Instant replay | Playing back the last seconds heard |

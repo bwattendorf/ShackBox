@@ -23,6 +23,7 @@
 #include "remote.h"
 #include "settings.h"
 #include "settings_own.h"
+#include "tx_guard.h"
 
 /* Version 3: int17's layout (docs/SETTINGS_MAP.md). Version 1 files were
  * written by every build before int16, and by test branches that each put
@@ -41,7 +42,7 @@
 #define V1_KEEP  424
 #define V2_KEEP  728
 #define V2_MORSE 760
-#define HEADER  20
+#define HEADER  SETTINGS_HEADER
 #define DATE    0x5B87                  /* 2025-12-07: no clock yet */
 
 static const char *const names[2] = { SDP_SETTINGS, SDP_SETTINGS_B };
@@ -67,6 +68,12 @@ static uint8_t more[sizeof buf - HEADER - sizeof(struct settings) + 1];
 static uint32_t more_n;
 static int held;                        /* the copy loaded: no change taken until the next start */
 static int dirty;                       /* changed since the last save */
+/* SET > Function > Transmit changed: saved at the remote task's next turn,
+ * not SETTINGS_SAVE_DELAY_MS later (a battery pulled just after it was turned
+ * OFF must not bring it back ON); a write the card refuses is tried again.
+ * The tries left, 0 none */
+static int tx_tries;
+#define TX_SAVE_TRIES 5
 static TickType_t changed;              /* when, the last time */
 
 static uint32_t le(const uint8_t *p, int n)
@@ -107,12 +114,13 @@ static int read_named(const char *name, int *missing)
 
 /* names[i] into buf, its data size; -1 if missing or not good. A card's
  * read error may pass: three tries */
-static int read_file(int i)
+static int read_file(int i, int *missing)
 {
-    int missing = 0, n = -1;
+    int n = -1;
 
-    for (int k = 0; k < 3 && n < 0 && !missing; k++)
-        n = read_named(names[i], &missing);
+    *missing = 0;
+    for (int k = 0; k < 3 && n < 0 && !*missing; k++)
+        n = read_named(names[i], missing);
     return n;
 }
 
@@ -148,24 +156,32 @@ static uint32_t make_file(const struct settings *s, uint32_t count)
 void settings_load(void)
 {
     struct settings s = now;            /* the defaults under what is read */
-    int n;
+    int n, missing, damaged = 0;
 
     if (!ic705_dir)
         return;
     loaded = 1;
     more_n = 0;
     for (int i = 0; i < 2; i++) {
-        n = read_file(i);
+        n = read_file(i, &missing);
         counts[i] = n >= 0 ? le(buf + 12, 4) : 0;
+        damaged |= n < 0 && !missing;
     }
     if (counts[0] || counts[1]) {
         from = counts[1] > counts[0];
-        n = read_file(from);
+        n = read_file(from, &missing);
         if (n > 0) {                    /* read well the first time, not now (a card error): the defaults */
             memcpy(&s, buf + HEADER, n < (int)sizeof s ? n : (int)sizeof s);
             keep_more(n);
             keep_beta0_power(&s, n);
         }
+    }
+    /* a file there but not good: it may have been the newer one, saved with
+       Transmit OFF; the other one's "left ON" is not taken (Bruce,
+       2026-12-26: a damaged file starts with Transmit OFF) */
+    if (damaged && s.tx_enable == TXG_SAVED_ON) {
+        LOGW("a settings file is damaged: Transmit OFF");
+        s.tx_enable = 0;
     }
     settings_dv_call_migrate(&s);       /* an older file's DV call kept or made to follow */
     s.starts++;
@@ -175,6 +191,7 @@ void settings_load(void)
     taskEXIT_CRITICAL();
     settings_set(&s);
     dirty = 0;                          /* a start alone is not worth a write */
+    tx_tries = 0;
     ready = 1;
 }
 
@@ -188,7 +205,7 @@ int settings_save(void)
     int to = counts[1] < counts[0];     /* the older one */
     uint32_t count = (counts[to ^ 1] > counts[to] ? counts[to ^ 1] : counts[to]) + 1;
     struct settings s;
-    int r;
+    int r, tries;
 
     if (!loaded)
         return E_NOCARD;
@@ -197,9 +214,19 @@ int settings_save(void)
     if (settings_card && !held)
         settings_card(&s);              /* on a code plug channel: the operator's own */
     dirty = 0;                          /* a change from here on saves again */
+    tries = tx_tries;
+    tx_tries = 0;
     taskEXIT_CRITICAL();
-    if ((r = fat_done(fat_write(ic705_dir, names[to], buf, make_file(&s, count), DATE, 0))))
+    if ((r = fat_done(fat_write(ic705_dir, names[to], buf, make_file(&s, count), DATE, 0)))) {
+        taskENTER_CRITICAL();
+        if (tries > 1 && !tx_tries) {
+            tx_tries = tries - 1;
+            dirty = 1;
+            changed = xTaskGetTickCount();
+        }
+        taskEXIT_CRITICAL();
         return r;
+    }
     counts[to] = count;
     from = to;
     return 0;
@@ -252,6 +279,7 @@ int settings_copy_load(void)
     keep_beta0_power(&s, n);
     settings_dv_call_migrate(&s);       /* an older copy's DV call kept or made to follow */
     taskENTER_CRITICAL();
+    s.tx_enable = 0;                    /* a copy never turns Transmit ON: by hand, on the radio */
     s.cp_ch = 0;                        /* the VFO at the restart, whatever an older copy says */
     s.cp_crc = 0;
     now = s;
@@ -285,8 +313,13 @@ void settings_read(size_t off, void *dst, size_t n)
 
 void settings_update(int (*fn)(struct settings *s, void *arg), void *arg)
 {
+    int tx;
+
     taskENTER_CRITICAL();
+    tx = now.tx_enable;
     if (!held && fn(&now, arg)) {
+        if (now.tx_enable != tx)
+            tx_tries = TX_SAVE_TRIES;
         settings_dv_call_follow(&now);  /* the DV call as settings_set leaves it */
         dirty = 1;
         changed = xTaskGetTickCount();
@@ -382,6 +415,8 @@ void settings_set(const struct settings *s)
            (settings_update's alone) */
         ch = now.cp_ch;
         crc = now.cp_crc;
+        if (now.tx_enable != s->tx_enable)
+            tx_tries = TX_SAVE_TRIES;
         if (s->cp_ch != ch)             /* from the other side of a pick or a leaving (another task's, between
                                            its get and its set): what they set stays, both ways */
             old = now;
@@ -401,13 +436,15 @@ void settings_poll(void)
 {
     int r;
 
-    if (!loaded || !dirty || xTaskGetTickCount() - changed < pdMS_TO_TICKS(SETTINGS_SAVE_DELAY_MS))
+    if (!loaded || !dirty || (tx_tries != TX_SAVE_TRIES &&
+                              xTaskGetTickCount() - changed < pdMS_TO_TICKS(SETTINGS_SAVE_DELAY_MS)))
         return;
     r = settings_save();
     if (r) {
         if (!failing)
             LOGW("not saved: %s", error_name(r));
-        dirty = 0;                      /* not again and again; switching off tries once more */
+        if (!tx_tries)                  /* (Transmit's change: tried again) */
+            dirty = 0;                  /* not again and again; switching off tries once more */
     }
     failing = r != 0;
 }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Every ShackBox card app for the IC-705, with what it does and whether it is receive only or has a transmit side. Transmit is off at every start.">
+<meta name="description" content="Every ShackBox card app for the IC-705, with what it does and whether it is receive only or has a transmit side. Transmit is OFF until you turn it on.">
 <meta name="color-scheme" content="light dark">
 <title>Apps: ShackBox</title>
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
@@ -121,8 +121,8 @@
       <li><span class="chip rx">RX only</span> never transmits: nothing on the page can key the radio</li>
       <li><span class="chip tx">Can transmit</span> has a transmit side, open once Transmit is ON, not yet checked on a radio (dummy load first)</li>
     </ul>
-    <p>Every transmit side goes through the one guarded path (Transmit OFF at power-on, the Max TX
-    Power cap, the SWR trip, the PA protection and the watchdog) and Transmit is OFF at every start, so until you turn it on an app marked <span class="chip tx">Can transmit</span> cannot put a
+    <p>Every transmit side goes through the one guarded path (Transmit OFF until you turn it on, a touch on the radio after every start, the Max TX
+    Power cap, the SWR trip, the PA protection and the watchdog) so until you turn it on an app marked <span class="chip tx">Can transmit</span> cannot put a
     signal on the air yet. Descriptions are the radio's own menu text. None of this has been tried
     on a radio by the session that wrote this page.</p>
     <p class="small">The list that the firmware builds from:

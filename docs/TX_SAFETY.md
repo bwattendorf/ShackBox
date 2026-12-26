@@ -13,10 +13,11 @@ dummy load (December 2026). For this release Bruce chose full power
 (2026-12-24: "No go full power it is 10 watts and the radio is able to
 handle it"):
 
-- **Transmit switch.** SET > Function > Transmit is OFF at every start,
-  whatever settings byte 344 says (`tx_enable_load`, 2026-12-22); the
-  operator turns it on, on the radio, each time. The byte is still saved.
-  While it is OFF, `tx_guard_may_key` refuses every source first.
+- **Transmit switch.** SET > Function > Transmit is OFF until the operator
+  turns it on, on the radio, and then stays as left (settings byte 344,
+  only 0xA7 is ON; `tx_enable_remember`, Bruce, 2026-12-26). After every
+  start all but the mic PTT, the BT PTT and the key wait for a touch
+  (firmware/docs/TX_WATCHDOG.md, 2b). While it is OFF, `tx_guard_may_key` refuses every source first.
 - **Max TX Power**, SET > Function: the operator's ceiling, 1..100 % of
   RF POWER, stepped 1, 2, 5, 10, 25, 50, 100 % on the radio
   (`app/tx_enable.c`). **100 % (full power, 10 W) by default** on a new
@@ -335,8 +336,8 @@ The ranking weighs likelihood × harm (to the radio, the load or the rules).
 > the audit of Open705 as it stood on 2026-12-15. Since then ShackBox has
 > added, host-tested and checked on the bench into a dummy load
 > (December 2026):
-> - **SET > Function > Transmit**, OFF at every start whatever was saved
->   (`tx_enable_load`, 2026-12-22); `tx_guard_may_key`
+> - **SET > Function > Transmit**, OFF until turned on, then remembered
+>   (`tx_enable_remember`, 2026-12-26); `tx_guard_may_key`
 >   refuses every source with "transmit is off" before any other check,
 >   and turning it OFF cuts a transmission (`tx_poll`).
 > - **SET > Function > Max TX Power**, default **100 %** on a new

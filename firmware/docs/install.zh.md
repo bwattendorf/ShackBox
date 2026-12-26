@@ -260,8 +260,8 @@ APRS、BBS 和数字中继，以后加入的也一样）都不行。屏幕会显
 3. SET > Function > **Max TX Power** 新安装时从 100 %（满功率）起；你之前保存的
    值会保留。它是每个功能和 RF POWER 旋钮的上限。点一下这一行换一档：1、2、5、
    10、25、50、100 %，然后回到 1 %。
-4. 在 Open705 的 FPGA 上（SET > Function > FPGA: Open705 (test)，默认），每次发射
-   都会被拒绝，直到你在 SET > Function > **TX on Test FPGA** 允许（要确认一次）。
+4. 在发布版自带的 Open705 FPGA 上（SET > Function > FPGA: Open705，默认，按
+   SHA-256 识别）可直接发射。换成其他 `FPGATEST.BIN` 时，每次发射都会被拒绝，直到你在 SET > Function > **TX on Test FPGA** 允许（要确认一次）。
    每次开机都会重新拒绝。
 
 全新安装或设置被重置之后（卡上没有 `SETTINGS.BIN`，或者是旧版本存的），
@@ -399,13 +399,15 @@ python3 tools/tci_rxcap.py --host ic705.local --seconds 10 rx.wav
 
 ShackBox 在卡上存两份设置，`SETTINGS.BIN` 和 `SETTINGS.BAK`，轮流写入。启动时
 两份都读，用较新的那份好的；两份都坏，就用默认值启动（Transmit 关闭，Max TX
-Power 100 %）。它只在正常关机时保存设置，所以崩溃或拔电池丢掉的是上次关机以后
-改的设置，不会丢掉文件。要恢复：
+Power 100 %）。改动后大约 5 秒保存一次，
+SET > Function > Transmit 立即保存，所以崩溃或拔电池只会丢掉最后几秒的改动，不会
+丢掉文件。要恢复：
 
 - **SET > SD Card > Load copy**，如果你用 **Save copy** 存过一份
   （`\IC-705\SETBAK.BIN`）。然后关机再开机。
 - 或者在关机状态下，从你自己备份的卡里把 `SETTINGS.BIN` 和 `SETTINGS.BAK` 拷回
-  `\IC-705\`。
+  `\IC-705\`。别的电台的文件会带着它自己的 Transmit 状态：第一次启动后请看一下
+  SET > Function > Transmit。（用控制台的 `put` 传进去的文件总是 OFF。）
 
 **报告问题**
 

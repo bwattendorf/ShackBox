@@ -18,5 +18,9 @@ unsigned keys_mic_sample(void);
 /* After sublink_poll(): the next key that went down (>0) or up (<0, as
  * -key); 0 when there is none left. */
 int keys_event(void);
+/* keys_event()'s last event: 1 if that key has been held since the start
+ * (not seen up before it was seen down: stuck, or held through the start),
+ * its release too */
+int keys_from_start(void);
 
 #endif

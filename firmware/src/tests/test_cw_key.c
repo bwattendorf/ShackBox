@@ -423,6 +423,7 @@ static void stuck_key(void)
 static void every_key_speed(void)
 {
     tx_guard_init();
+    tx_guard_operator();                /* a hand on the radio since the start (tx_guard.h) */
     tx_guard_set_enabled(1);
     CHECK_EQ(CW_KEY_WPM_MIN, 6);
     CHECK_EQ(CW_KEY_WPM_MAX, 48);
@@ -456,6 +457,7 @@ static void every_key_speed(void)
 static void start_speed(void)
 {
     tx_guard_init();
+    tx_guard_operator();                /* (a hand) */
     tx_guard_set_enabled(1);
     CHECK_EQ(cw_key_wpm_start(1, 0), CW_KEY_WPM_DEF);
     CHECK_EQ(CW_KEY_WPM_DEF, 20);
@@ -475,6 +477,7 @@ static void start_speed(void)
     cw_key_stop();
     CHECK_EQ(cw_key_send("CQ", 0, RADIO_CW), TXG_LOCKED);      /* what the start gave before */
     tx_guard_init();
+    tx_guard_operator();                /* (a hand) */
 }
 
 /* Transmit OFF: refused first, nothing asked, nothing queued; not CW;
@@ -482,6 +485,7 @@ static void start_speed(void)
 static void refusals(void)
 {
     tx_guard_init();
+    tx_guard_operator();                /* (a hand) */
     asks = 0;
     CHECK_EQ(cw_key_send("CQ", 20, RADIO_CW), TXG_TX_OFF);
     CHECK_EQ(cw_key_send("CQ", 20, RADIO_USB), TXG_TX_OFF);    /* the switch before anything */
@@ -533,6 +537,7 @@ static void long_text(void)
     static char t[CW_KEY_TEXT];
 
     tx_guard_init();
+    tx_guard_operator();                /* (a hand) */
     tx_guard_set_enabled(1);
     asks = 0;
     memset(t, 'E', sizeof t - 1);
@@ -555,6 +560,7 @@ static void sweep_id(void)
     static const uint8_t table[8] = { 0x10, 0x20, 0x40, 0x60, 0x90, 0xB0, 0xE0, 0xF0 };
 
     tx_guard_init();
+    tx_guard_operator();                /* (a hand) */
     asks = 0;
     CHECK_EQ(cw_key_send_id("N0CALL", 20, RADIO_CW), TXG_TX_OFF);
     CHECK_EQ(cw_key_send_id("N0CALL", 20, RADIO_USB), TXG_TX_OFF);
@@ -597,6 +603,7 @@ static void sweep_id(void)
     tx_guard_keyed(0);
     tx_guard_sweep_end();
     tx_guard_init();
+    tx_guard_operator();                /* (a hand) */
 }
 
 /* The power ceiling holds for keyed CW as for every mode: its drive is
@@ -609,6 +616,7 @@ static void ceiling(void)
     int pct;
 
     tx_guard_init();
+    tx_guard_operator();                /* (a hand) */
     /* the default, 100 % (Bruce, 2026-12-24): the table's 100 % point at most */
     CHECK_EQ(tx_guard_ceiling(), 100);
     for (pct = 0; pct <= 300; pct += 5)
@@ -624,6 +632,7 @@ static void ceiling(void)
 
 int main(void)
 {
+    tx_guard_operator();                /* a hand on the radio since the start (tx_guard.h) */
     keyer_config(0x68040005);           /* the keyer's rise time 5 ms (upstream's default 4) */
 #ifdef CW_FAKE_LIB
     printf("keyer: the test's stand-in (no host build of shackbox-modes)\n");
@@ -640,6 +649,7 @@ int main(void)
     sweep_id();
     ceiling();
     tx_guard_init();
+    tx_guard_operator();                /* (a hand) */
     tx_guard_set_enabled(1);
     {
         static const int wpm[] = { 6, 10, 13, 18, 20, 25, 30, 35, 40, 44, 48 };

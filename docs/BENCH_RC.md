@@ -44,7 +44,9 @@ File: `C:\open705\fpga-builds\fixed\FPGATEST.BIN`, sha256
 3. Same receive checks as 0.4; compare with the stock FPGA's numbers.
 
 **Then transmit, dummy load, 1 %:**
-1. Confirm SET > Function > TX on Test FPGA (resets at every start).
+1. With an `FPGATEST.BIN` other than the release's, confirm SET > Function >
+   TX on Test FPGA (resets at every start). After every start, touch the
+   radio once: `tx on` is refused until then.
 2. 14.200 USB, a 1500 Hz tone, 2 s key-ups: the opposite-sideband ghost
    at 14.1985 MHz must be gone. Without an attenuator the only check is
    the radio's own scope / a HackRF on its own antenna well away; note

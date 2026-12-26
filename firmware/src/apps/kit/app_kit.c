@@ -14,6 +14,7 @@
 #include "dsp_files.h"
 #include "duplex.h"
 #include "fpga_choice.h"
+#include "fpga_start.h"
 #include "gen_tx.h"
 #include "handover.h"
 #include "heap.h"
@@ -168,13 +169,14 @@ static void gui_task(void *arg)
     lv_refr_now(0);                     /* the first frame in place, then light */
     lcd_on((const void *)FB);
     lcd_auto_backlight(1);
+    input_dials_drop();                 /* as app/main.c: the encoders settling, nobody's */
     for (;;) {
         for (;;) {                      /* the panel's, then the console's "ui" (kit_ui.h) */
             int hand = input_get(&e);
 
-            if (hand)
+            if (hand && !e.from_start)  /* (a key stuck since the start is none) */
                 tx_guard_operator();    /* a hand on the radio (tx_guard.h): not the console's */
-            else if (!ui_inject_get(&e))
+            if (!hand && !ui_inject_get(&e))
                 break;
             last_input_ms = now_ms();
             if (e.type == INPUT_TOUCH)
@@ -290,7 +292,7 @@ static void dsp_task(void *arg)
 {
     const struct dsp_image *fpga, *prog;
     struct settings s;
-    int e = -1;
+    int e;
 
     portTASK_USES_FLOATING_POINT();     /* gen_tx_poll runs the modes' callbacks here, as in
                                            ShackBox's dsp_task: the library is hard-float */
@@ -299,27 +301,9 @@ static void dsp_task(void *arg)
     if (s.ref_trim)
         radio_ref_trim(s.ref_trim - 1);
     {
-        const struct dsp_image *ours = dsp_files_ours();
         const char *note;
-        int choice = fpga_choice_now, file = dsp_files_ours_present(), ok = 0;
 
-        if (fpga_choice_try(choice, file)) {
-            radio_fpga_ours = 1;
-            tx_guard_test_fpga(1);
-            if (ours)
-                e = dsp_start(ours, prog);
-            ok = e == DSP_OK;
-            if (!ok) {
-                radio_fpga_ours = 0;
-                tx_guard_test_fpga(0);
-            } else if (tx_enable_fpga_carried(tx_carried)) {
-                LOGW("transmit on Open705's test FPGA allowed, as the operator allowed it in ShackBox");
-            }
-        }
-        if (fpga_choice_start(choice, file, ok, &note) == FPGA_STOCK && e != DSP_OK)
-            e = dsp_start(fpga, prog);
-        if (note)
-            LOGW("%s", note);
+        e = fpga_start(fpga_choice_now, fpga, prog, tx_carried, &note);     /* as ShackBox (fpga_start.h) */
     }
     if (e != DSP_OK) {
         LOGE("the DSP did not start: %s", dsp_error(e));
@@ -384,8 +368,8 @@ static void card_ready(void)
     settings_get(&s);
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer */
     tx_guard_load_region(s.tx_region);  /* the operator's band plan, if chosen */
-    /* Transmit: OFF at every start, unless ShackBox handed over with it
-       ON (RAM only, this start only); Max TX Power: 100 % and Auto TX
+    /* Transmit: OFF, unless ShackBox handed over with it ON (RAM only,
+       this start only: the file's "left ON" is ShackBox's own); Max TX Power: 100 % and Auto TX
        minutes 10 unless saved */
     tx_carried = handover_tx_take(HANDOVER);
     if (!cp_kit_load(kit_launch()) && (tx_carried & TX_CARRY_CP))   /* a code plug channel in force before it */

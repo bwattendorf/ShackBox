@@ -430,8 +430,9 @@ unkeyed, has your own power.
 
 `src/app/hotspot_tx.h`: `GEN_TX_BENCH_HOTSPOT 1`, the owner's decision of
 2026-12-25: the hotspot's own lock is open at power-on. A network call
-still goes on the air only with SET > Function > Transmit ON (OFF at every
-power-on) and RF TX ON. The console's `hotspot lock` shuts the lock until
+still goes on the air only with SET > Function > Transmit ON, RF TX ON, and the hotspot
+started by hand since the power-on (LINK is never saved, and tx_guard
+refuses it until a touch: docs/TX_WATCHDOG.md, 2b). The console's `hotspot lock` shuts the lock until
 the next start (a call on the air ends, hs_route_net gives HSW_TX_LOCKED),
 `hotspot unlock` (USB only) opens it. app/hs_air.c asks
 `radio_tx_ask_at(s, TXG_SRC_HOTSPOT, hz, mode)` with the frequency and mode

@@ -5,8 +5,9 @@ or on the air.** Every piece is behind the existing transmit safety
 (`drivers/tx_guard.h`, `docs/TX_WATCHDOG.md`, shackbox-modes
 `docs/TX_SAFETY.md`):
 
-- **SET > Function > Transmit** is OFF at every start, whatever was
-  saved; while it is OFF nothing below keys (each entry point refuses
+- **SET > Function > Transmit** is OFF until the operator turns it on
+  (then kept as left; each feature below still needs a touch after every
+  start); while it is OFF nothing below keys (each entry point refuses
   first, and the radio task refuses and cuts again).
 - **Max TX Power** is 100 % by default (a saved value is kept); the drive
   DAC never goes above its point on the radio's calibrated table, whatever

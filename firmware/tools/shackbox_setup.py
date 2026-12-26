@@ -48,8 +48,8 @@ temporary folder for make_dat.py's output, which it deletes. 705SDB40.dat
 contains Icom's code: it is for your radio only, do not pass it on.
 
 No FPGA.BIN is made any more: the radio starts on ShackBox's FPGA
-(FPGATEST.BIN, fixed2; transmit on it is refused until allowed at SET > Function >
-TX on Test FPGA), and stock's FPGA, for SET > Function > FPGA: Stock or
+(FPGATEST.BIN, fixed2; any other FPGATEST.BIN is refused transmit until
+allowed at SET > Function > TX on Test FPGA), and stock's FPGA, for SET > Function > FPGA: Stock or
 when FPGATEST.BIN does not start, loads from the radio's own flash. An
 FPGA.BIN already on the card is left as it is. Python 3.8 or newer,
 standard library only.
@@ -765,10 +765,11 @@ Next steps (INSTALL.md has them in full, with pictures):
      (\IC-705\EEPR705.BIN, EEPR706.BIN) off the card (INSTALL.md, step 4).
 
 After every update by card reader: power down fully and tap POWER again.
-Transmit starts OFF, Max TX Power 100 % (INSTALL.md, step 9, before you
-turn it on). ShackBox starts on its FPGA (FPGATEST.BIN: ShackBox's fixed2
-build of VA3BPF's Open705 FPGA): transmit on it is refused until you allow
-it at SET > Function > TX on Test FPGA. To transmit on stock's FPGA, choose
+Transmit is OFF until you turn it on, then stays as you left it; Max TX
+Power 100 % (INSTALL.md, step 9, before you turn it on). ShackBox starts on its FPGA (FPGATEST.BIN: ShackBox's fixed2
+build of VA3BPF's Open705 FPGA) and transmits on it; with any other
+FPGATEST.BIN transmit is refused until you allow it at SET > Function >
+TX on Test FPGA. To use stock's FPGA, choose
 SET > Function > FPGA: Stock and restart. To compare with VA3BPF's original
 FPGA (\IC-705\FPGA\VA3BPF.BIN, when on the card), copy it over
 \IC-705\FPGATEST.BIN and restart; copy fixed2 back the same way

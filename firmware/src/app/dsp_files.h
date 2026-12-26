@@ -32,13 +32,16 @@ int dsp_files_ours_present(void);
 /* Any task (SET > Function > FPGA, menu_ui.c): look again whether
  * FPGATEST.BIN is on the card, as it may have been put there since the
  * start (the console's "put"); the remote task looks at its next turn
- * (dsp_files_poll). Only dsp_files_ours_present changes: nothing is read
- * or started. Returns the ask's number (dsp_files_looked). The gui task
+ * (dsp_files_poll). Only dsp_files_ours_present and dsp_files_ours_release
+ * change: read for its hash at most, nothing is started. Returns the ask's number (dsp_files_looked). The gui task
  * only (one writer). */
 unsigned dsp_files_look(void);
 /* the remote task, every turn: the look asked for, if one was and the
  * start's dsp_files_load has run */
 void dsp_files_poll(void);
+/* FPGATEST.BIN on the card is the release's design (fpga_choice.h), as of
+ * the last look: 1, 0 another; -1 not looked at yet since the start */
+int dsp_files_ours_release(void);
 /* the last ask looked for (dsp_files_look's number, wrapping): an ask
  * @n is answered once (int)(dsp_files_looked() - @n) >= 0 */
 unsigned dsp_files_looked(void);

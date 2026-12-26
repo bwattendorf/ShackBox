@@ -91,6 +91,7 @@ int tx_guard_expert(void) { return 0; }
 int tx_guard_folded(void) { return 0; }
 int tx_guard_held(void) { return 0; }
 uint32_t tx_guard_idle_ms(void) { return 0; }
+int tx_guard_hand(void) { return 1; }
 int tx_guard_latched(void) { return 0; }
 int tx_guard_max_power(void) { return 100; }
 int tx_guard_hotspot_power(void) { return 1; }
@@ -100,6 +101,7 @@ int tx_guard_radio_jp(void) { return 0; }
 int tx_guard_radio_plan(void) { return 0; }
 static int raw_allowed;                 /* raw hardware writes allowed (USB, Transmit ON) */
 int tx_guard_raw_ok(int local) { return raw_allowed; }
+const char *tx_guard_raw_why(int local) { return raw_allowed ? 0 : "nobody touched the radio"; }
 int tx_guard_region(void) { return 0; }
 const char *tx_guard_region_name(int region) { return "us"; }
 int tx_guard_region_of_name(const char *name) { return -1; }
@@ -307,6 +309,14 @@ int main(void)
     }
     raw_allowed = 0;
     radio_sub_reg = -1;
+    {   /* refused: tx_guard's own reason, whatever it is */
+        char w0[] = "sub", w1[] = "12", w2[] = "1", *argv[] = { w0, w1, w2, NULL };
+
+        host_text_clear();
+        CHECK_EQ(cmd_tx(3, argv), CMD_OK);
+        CHECK_EQ(radio_sub_reg, -1);
+        CHECK(host_text_has("refused; nobody touched the radio"));
+    }
 
     /* "dsp pins": shows the pin levels only, never resets the SHARC */
     {

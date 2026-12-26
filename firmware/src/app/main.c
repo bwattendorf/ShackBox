@@ -139,6 +139,7 @@
 #include "txfreq.h"
 #include "voice_radio.h"
 #include "fpga_choice.h"
+#include "fpga_start.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 #include "sd_paths.h"
 #include "theme_card.h"
@@ -208,10 +209,12 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
     int turned_now = 0;
 
     for (;;) {                          /* the panel's, then the console's */
-        if (input_get(&e))
-            tx_guard_operator();        /* a hand on the radio (tx_guard.h): not the console's */
-        else if (!ui_inject_get(&e))
+        if (input_get(&e)) {
+            if (!e.from_start)          /* (a key stuck since the start is none) */
+                tx_guard_operator();    /* a hand on the radio (tx_guard.h): not the console's */
+        } else if (!ui_inject_get(&e)) {
             break;
+        }
         if (!first_said) {              /* what ended the start-up greeting, if it did (startup_cw.h) */
             first_said = 1;
             if (e.type != INPUT_TOUCH)  /* never where */
@@ -694,42 +697,13 @@ static void dsp_task(void *arg)
     radio_dmr_cc = dvf_dmr_codes;               /* a code plug channel's COLOR CODE FREE */
     radio_tx_cc = cp_tune_sends_cc;             /* ... and the color code that sends */
     radio_tx_dv = cp_tune_sends;                /* what a DV key-up sends, for a code plug channel's */
-    /* Open705's FPGA (FPGATEST.BIN) when SET > Function > FPGA says so and
-     * it is on the card, else stock's; and stock's if ours does not start:
-     * the radio always comes up (with FPGATEST.BIN read, fpga is 0:
-     * stock's from the image flash). Transmit is refused on ours until the
-     * operator allows it (tx_guard.h TXG_TEST_FPGA), set before the radio
-     * runs. */
     {
-        const struct dsp_image *ours = dsp_files_ours();
         const char *note;
-        int choice = fpga_choice_now, file = dsp_files_ours_present(), ok = 0;
-        int e = -1;                     /* not started yet */
 
-        if (fpga_choice_try(choice, file)) {
-            radio_fpga_ours = 1;
-            tx_guard_test_fpga(1);
-            if (ours)                   /* read (not too big, no card error) */
-                e = dsp_start(ours, prog);
-            ok = e == DSP_OK;
-            if (!ok) {
-                LOGW("Open705's FPGA (FPGATEST.BIN) did not start: %s; stock's",
-                     ours ? dsp_error(e) : "not read");
-                radio_fpga_ours = 0;
-                tx_guard_test_fpga(0);
-            } else {
-                LOGI("started on Open705's FPGA (FPGATEST.BIN); transmit refused until allowed");
-            }
-        } else if (file) {
-            LOGI("FPGATEST.BIN on the card, not used: SET > Function > FPGA is Stock");
-        }
-        if (fpga_choice_start(choice, file, ok, &note) == FPGA_STOCK && e != DSP_OK)
-            e = dsp_start(fpga, prog);
-        if (note) {
-            LOGW("%s", note);
+        started = fpga_start(fpga_choice_now, fpga, prog, 0, &note) == DSP_OK;  /* SET > Function > FPGA's design,
+                                                                                   else stock's (fpga_start.h) */
+        if (note)
             fpga_start_note = note;     /* the gui task shows it */
-        }
-        started = e == DSP_OK;
     }
     if (!started) {
         eebackup_hold = 0;              /* no radio: the EEPROM backup may start */
@@ -853,6 +827,7 @@ static void dsp_task(void *arg)
 static void card_ready(void)
 {
     struct settings s;
+    int restarting;
 
     settings_get(&s);                   /* SET > Bluetooth Set, as saved (bt_ui.c) */
     memcpy(bt_prefer, s.bt_addr, sizeof bt_prefer);
@@ -873,8 +848,8 @@ static void card_ready(void)
     apo_load(s.apo_min);
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer (tx_guard.h) */                /* SET > Function > Auto Power OFF (apo.h) */
     tx_guard_load_region(s.tx_region);  /* "tx region": the operator's band plan, if chosen (tx_guard.h) */
-    tx_enable_load(&s);                 /* SET > Function > Transmit: OFF at every start; Max TX Power: 100 % unless
-                                           saved; Auto TX minutes: 10 unless saved */
+    tx_enable_load(&s);                 /* SET > Function > Transmit: OFF until tx_enable_remember below; Max TX
+                                           Power: 100 % unless saved; Auto TX minutes: 10 unless saved */
     duplex_load(&s);                    /* FM/DV duplex: DUP-/DUP+, Auto Repeater, the offsets (duplex.h);
                                            after the region (Auto's default is the US band plan's) */
     txfreq_load(&s);                    /* dTX and SPLIT, OFF unless saved (txfreq.h) */
@@ -893,8 +868,18 @@ static void card_ready(void)
     dsp_files_load(fpga_choice_try(fpga_choice_now, 1));
     card_boot_check();                  /* a fake-capacity card named, before anything writes it; reads only (card_boot.h) */
     sdp_start();                        /* \SHACKBOX and its folders, where missing (sd_paths.h) */
-    upd_run_start();                    /* a cut online update mended (and a restart) before anything else
+    restarting = upd_run_start();       /* a cut online update mended (and a restart) before anything else
                                            writes the card (upd_run.h); nothing taken when none */
+    if (!restarting) {
+        /* Transmit as the operator left it, last: after all that holds a
+           key-up, and after the update's start work, which refuses to put
+           an old version back while Transmit is ON (upd_run.c). The
+           settings again: the menu may have changed them meanwhile */
+        settings_get(&s);
+        tx_enable_remember(&s);
+        if (tx_guard_enabled())
+            LOGW("Transmit ON, as the operator left it (SET > Function)");
+    }
     sdp_move();                         /* \IC-705's MEMORY.CSV and the like, once, into \SHACKBOX\CONFIG */
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
     {

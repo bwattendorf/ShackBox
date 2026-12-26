@@ -67,6 +67,7 @@
 #include "radio.h"
 #include "remote.h"
 #include "sd_paths.h"
+#include "settings.h"
 #include "stage_mem.h"
 #include "../apps/morse/morse_card.h"
 #include "../app/sha256.h"
@@ -628,6 +629,8 @@ static void receive_done(void)
     }
     if (!(leaf = put_target(&dir)))     /* SAT\TLE.TXT, APPS\XARA.BIN: the folder found, or made */
         return;
+    if (settings_put(STAGE, rx.size))
+        say("note: Transmit is OFF in it as written: turn it on at the radio (SET > Function)\n");
     r = fat_write(dir, leaf, STAGE, rx.size, rx.date, rx.time);
     if (r && r != E_NOTFREED) {
         fail("writing %s: %s", rx.name, error_name(r));

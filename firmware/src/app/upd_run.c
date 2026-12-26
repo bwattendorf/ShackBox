@@ -31,6 +31,7 @@ static uint32_t proof[UPD_ALIVE_N];
 static volatile uint32_t turns[UPD_ALIVE_N];
 static int trial_counted;               /* this start is on the card as one that has not ended well */
 static int restarting;                  /* asked for by the job just run */
+#define UPD_E_KEYED (-7)                /* transmitting: the planner's own number (docs/UPDATE_MANIFEST.md) */
 
 uint32_t upd_run_seq(void)
 {
@@ -214,9 +215,20 @@ static int run_job(int op, int consent)
     job.result = UPD_E_ARG;
     job.busy = 1;
     upd_set_working(1);
+    if (op != UPR_CHECK) {              /* it changes the card, and may restart: no RF meanwhile */
+        tx_guard_card_work(1);
+        vTaskDelay(pdMS_TO_TICKS(20));  /* a key-up granted just before it is seen now */
+        if (radio_tx.on || tx_guard_keyed_now()) {
+            tx_guard_card_work(0);
+            job.busy = 0;
+            upd_set_working(0);
+            return UPD_E_KEYED;
+        }
+    }
     if (!heap_room(HEAP_TASK(STACK)) || xTaskCreate(net_task, "updnet", STACK, 0, tskIDLE_PRIORITY + 1, &t) != pdPASS) {
         job.busy = 0;
         upd_set_working(0);
+        tx_guard_card_work(0);
         return UPD_E_NOMEM;
     }
     while (job.busy) {
@@ -224,6 +236,8 @@ static int run_job(int op, int consent)
         vTaskDelay(pdMS_TO_TICKS(10));
     }
     upd_set_working(0);
+    if (!restarting)                    /* else no RF until the restart */
+        tx_guard_card_work(0);
     return job.result;
 }
 
@@ -330,7 +344,7 @@ static int start_job(int op, int *by_hand)
     return r;
 }
 
-void upd_run_start(void)
+int upd_run_start(void)
 {
     int r = 0, by_hand = 0, mended = 0, start_err = 0, trial_err = 0, unread = 0, mixed;
 
@@ -378,6 +392,7 @@ void upd_run_start(void)
     st.unread = unread;
     st.mixed = mixed;
     taskEXIT_CRITICAL();
+    return restarting;
 }
 
 void upd_run_alive(int who)

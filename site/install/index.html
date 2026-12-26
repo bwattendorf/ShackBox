@@ -55,10 +55,11 @@
   copy it over <code>FPGATEST.BIN</code> and restart (the manual says how). The page checks both against
   their pinned SHA-256. Stock's FPGA stays in your radio's flash: choose SET &gt;
   Function &gt; FPGA: Stock to use it, and the radio falls back to it by itself, and says so, if
-  <code>FPGATEST.BIN</code> is missing or does not start. Transmit on Open705's FPGA is refused until
-  you allow it at SET &gt; Function &gt; TX on Test FPGA (at every start). VA3BPF's original has a known
-  transmit fault (on SSB and data the opposite sideband is only 14&ndash;34&nbsp;dB down). Until fixed2's
-  bench measurement is done, transmit on stock's FPGA (SET &gt; Function &gt; FPGA: Stock).</p>
+  <code>FPGATEST.BIN</code> is missing or does not start. Transmit works on fixed2 as on
+  stock's FPGA (the radio knows the file by its SHA-256). On any other <code>FPGATEST.BIN</code>
+  transmit is refused until you allow it at SET &gt; Function &gt; TX on Test FPGA (at every start):
+  VA3BPF's original has a known transmit fault (on SSB and data the opposite sideband is only
+  14&ndash;34&nbsp;dB down).</p>
   <p id="release-status" class="status" role="status" aria-live="polite">Loading the ShackBox release files...</p>
 </section>
 
@@ -189,7 +190,7 @@
     <li>Installing the hook (step 2 of the list above) is the one risky moment: if the power fails while the radio
       writes it, the radio may not start at all, and only a flash programmer on the opened radio, with
       a backup, can bring it back. Back up first (INSTALL.md, step 0).</li>
-    <li>Transmit starts OFF at every start. Max TX Power starts at 100 % (full power, 10 W) on a
+    <li>Transmit is OFF until you turn it on, on the radio; then it stays as you left it. Max TX Power starts at 100 % (full power, 10 W) on a
       new install; power by band is not yet calibrated. Test first at 1 % into a dummy load, with
       deviation and spectrum watched. Turning it on is at
       your own risk: read <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md#turning-transmit-on-at-your-own-risk">INSTALL.md, Turning transmit on</a> first.</li>

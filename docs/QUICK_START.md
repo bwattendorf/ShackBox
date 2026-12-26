@@ -14,8 +14,8 @@ read [`INSTALL.md`](INSTALL.md); for how each screen works read
 > Icom. It runs from the SD card and never writes the radio's flash or
 > its calibration chips.
 >
-> **Transmit starts OFF, and transmit is not proven.** Transmit is OFF
-> every time the radio starts. The transmit features are built but have
+> **Transmit starts OFF, and transmit is not proven.** Transmit is
+> OFF until you turn it on, on the radio; after that it stays as you left it. The transmit features are built but have
 > not been checked on the air, and power by band is not calibrated, so do
 > not treat transmit as working. Leave Transmit OFF until you have read
 > the safety section of [`INSTALL.md`](INSTALL.md) and you accept the

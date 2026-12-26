@@ -8,11 +8,21 @@
 #include "settings.h"
 
 /* the saved settings into tx_guard, at start: Transmit OFF whatever the
- * file holds; Max TX Power the file's percentage 1..100, else
- * TX_GUARD_MAX_POWER_DEFAULT (100 %) */
+ * file holds, until tx_enable_remember; Max TX Power the file's percentage
+ * 1..100, else TX_GUARD_MAX_POWER_DEFAULT (100 %) */
 void tx_enable_load(const struct settings *s);
+/* ShackBox's own start (app/main.c card_ready) alone, the last of what
+ * tx_guard is told there: Transmit as the operator left it (Bruce,
+ * 2026-12-26), ON only for exactly TXG_SAVED_ON (tx_guard_enabled_of).
+ * Without a card or a good file the settings are the defaults: OFF. It
+ * keys nothing, and until the first touch since the start only the PTT and
+ * the key can (tx_guard.h). BOOT.BIN and the card apps never call it. */
+void tx_enable_remember(const struct settings *s);
 /* the menu row Transmit chosen: OFF <-> ON, into tx_guard and @s (the
- * caller saves @s) */
+ * caller saves @s). ON is saved as "left ON" only with a hand on the radio
+ * in the last TX_ENABLE_HAND_MS; turned on by the console's injected touch
+ * it is OFF again at the next start */
+#define TX_ENABLE_HAND_MS 3000
 void tx_enable_toggle(struct settings *s);
 /* the menu row Max TX Power chosen: the next of 1 2 5 10 25 50 100 %,
  * round, into tx_guard and @s */
@@ -35,9 +45,8 @@ void tx_enable_max_text(char *t, int size);
 
 /* -- the hand-over to an app (lib/handover.h; Bruce, 2026-12-23, #109):
  * SET > Function > Transmit and TX on Test FPGA as the operator left them
- * in ShackBox go with the app (XARA.BIN, FREEDV.BIN), in RAM only, so a
- * power-on still starts OFF and refused, and only for that one start of
- * the app. Every other check still holds in the app (tx_guard, the bench
+ * in ShackBox go with the app (XARA.BIN, FREEDV.BIN), in RAM only, and only
+ * for that one start of the app: it never takes the file's byte. Every other check still holds in the app (tx_guard, the bench
  * locks, unlocked again on the app's own USB console). */
 #define TX_CARRY_ON   1                 /* = HANDOVER_TX_ON */
 #define TX_CARRY_FPGA 2                 /* = HANDOVER_TX_FPGA */

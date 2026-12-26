@@ -1031,6 +1031,169 @@ static void test_not_freed(void)
     host_card_fail_after(0, 0);
 }
 
+/* Transmit as ShackBox's start has it from the settings, as main.c */
+static int started_on(void)
+{
+    struct settings s;
+
+    restart();
+    settings_load();
+    settings_get(&s);
+    tx_guard_init();
+    tx_enable_load(&s);
+    tx_enable_remember(&s);
+    return tx_guard_enabled();
+}
+
+/* SET > Function > Transmit remembered (Bruce, 2026-12-26): as left over a
+ * power-off, OFF too; OFF with no file, with a damaged one (even when the
+ * other of the two files, older, says ON), with a card that does not read,
+ * and from a copy */
+static void test_transmit_left(void)
+{
+    struct settings s;
+    uint8_t old[348], bad[400];
+
+    make_card();
+    CHECK_EQ(started_on(), 0);          /* a new install */
+    settings_get(&s);
+    tx_guard_operator();
+    tx_enable_toggle(&s);               /* the menu row, once, by hand */
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    for (int k = 0; k < 4; k++) {       /* every start since, saved again or not */
+        CHECK_EQ(started_on(), 1);
+        if (k & 1)
+            CHECK_EQ(settings_save(), 0);
+    }
+    settings_get(&s);
+    tx_enable_toggle(&s);
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(started_on(), 0);
+    CHECK_EQ(started_on(), 0);
+
+    /* one good file saying ON alone (the other never written): ON; the
+       other there and not good, whichever it is: OFF */
+    memset(old, 0, sizeof old);
+    old[344] = TXG_SAVED_ON;
+    memset(bad, 0xA7, sizeof bad);
+    for (int other = 0; other < 2; other++) {
+        const char *good = other ? "SETTINGS.BIN" : "SETTINGS.BAK", *broken = other ? "SETTINGS.BAK" : "SETTINGS.BIN";
+
+        make_card();
+        put_file(good, 40, old, 348, 1);
+        CHECK_EQ(started_on(), 1);
+        put_file(broken, 41, old, 348, 0);      /* a wrong CRC */
+        CHECK_EQ(started_on(), 0);
+        make_card();
+        put_file(good, 40, old, 348, 1);
+        put_file(broken, 0, "", 0, 0);          /* cut short */
+        CHECK_EQ(started_on(), 0);
+        make_card();
+        put_file(good, 40, old, 348, 1);
+        put_file(broken, 41, bad, 400, 0);
+        CHECK_EQ(started_on(), 0);
+        make_card();
+        put_file(good, 40, old, 348, 0);        /* it alone, damaged */
+        CHECK_EQ(started_on(), 0);
+    }
+    /* the newer good one counts */
+    old[344] = 0;
+    make_card();
+    put_file("SETTINGS.BIN", 51, old, 348, 1);
+    old[344] = TXG_SAVED_ON;
+    put_file("SETTINGS.BAK", 50, old, 348, 1);
+    CHECK_EQ(started_on(), 0);
+    put_file("SETTINGS.BAK", 52, old, 348, 1);
+    CHECK_EQ(started_on(), 1);
+    /* a copy loaded (from another radio, from before): never ON by it */
+    CHECK_EQ(settings_copy_save(), 0);
+    CHECK_EQ(settings_copy_load(), 0);
+    CHECK_EQ(started_on(), 0);
+    /* files sent by put (settings_put): ON goes, the rest stays, good files
+       still; a damaged one, another's, a short old one: left as they are */
+    {
+        uint8_t f[20 + 348], g[sizeof f];
+
+        for (int i = 0; i < 348; i++)
+            old[i] = (uint8_t)(i * 7);
+        old[344] = TXG_SAVED_ON;
+        make_card();
+        put_file("SETTINGS.BIN", 60, old, 348, 1);
+        memcpy(f, file, sizeof f);
+        memcpy(g, f, sizeof f);
+        CHECK_EQ(settings_put(g, sizeof g), 1);
+        CHECK_EQ(g[20 + 344], 0);
+        g[20 + 344] = TXG_SAVED_ON;
+        CHECK(memcmp(f + 16, g + 16, 4) != 0);          /* only the byte and the CRC */
+        memcpy(g + 16, f + 16, 4);
+        CHECK(memcmp(f, g, sizeof f) == 0);
+        CHECK_EQ(settings_put(g, sizeof g), 1);
+        CHECK_EQ(settings_put(g, sizeof g), 0);         /* OFF already */
+        put_file("SETTINGS.BIN", 61, g + 20, 348, 1);
+        CHECK_EQ(started_on(), 0);
+        settings_get(&s);
+        CHECK_EQ(s.lcd_light, old[offsetof(struct settings, lcd_light)]);      /* the restore is one */
+        memcpy(g, f, sizeof f);
+        g[30] ^= 1;
+        CHECK_EQ(settings_put(g, sizeof g), 0);
+        CHECK_EQ(g[20 + 344], TXG_SAVED_ON);
+        for (int n = 0; n < (int)sizeof f; n++) {       /* cut short: no such file */
+            memcpy(g, f, sizeof f);
+            CHECK_EQ(settings_put(g, (uint32_t)n), 0);
+        }
+    }
+    /* Transmit's change to the card at the next poll, OFF or ON; another
+       change after SETTINGS_SAVE_DELAY_MS as ever; a write refused is tried
+       again, not for ever */
+    make_card();
+    CHECK_EQ(started_on(), 0);
+    for (int k = 0; k < 6; k++) {
+        settings_get(&s);
+        tx_guard_operator();
+        tx_enable_toggle(&s);
+        settings_set(&s);
+        settings_poll();                /* and the battery pulled */
+        CHECK_EQ(started_on(), !(k & 1));
+    }
+    CHECK_EQ(started_on(), 0);
+    for (int bad = 0; bad < 2; bad++) {     /* the card refuses the write: for a while, then for good */
+        int n = 0;
+
+        settings_get(&s);
+        tx_guard_operator();
+        tx_enable_toggle(&s);
+        settings_set(&s);
+        host_card_all_write_fail(1);
+        settings_poll();
+        CHECK_EQ(dirty, 1);
+        if (!bad)
+            host_card_all_write_fail(0);
+        for (; dirty && n < 50; n++) {
+            host_rtos_ticks += pdMS_TO_TICKS(SETTINGS_SAVE_DELAY_MS);
+            settings_poll();
+        }
+        CHECK_EQ(n, bad ? TX_SAVE_TRIES - 1 : 1);
+        host_card_all_write_fail(0);
+        CHECK_EQ(started_on(), 1);      /* ON saved; then the OFF the card never took */
+    }
+    settings_get(&s);
+    s.lcd_light ^= 1;
+    settings_set(&s);
+    settings_poll();
+    CHECK_EQ(dirty, 1);                 /* not yet */
+    CHECK_EQ(settings_save(), 0);
+    /* no card, or none that reads: the defaults */
+    restart();
+    settings_get(&s);
+    tx_guard_init();
+    tx_enable_load(&s);
+    tx_enable_remember(&s);
+    CHECK_EQ(tx_guard_enabled(), 0);
+    make_card();
+}
+
 /* SET > Function > Transmit and Max TX Power (bytes 344, 345): every
  * file saved before them, of every size a layout has had (316, 320 and
  * 344 the layouts before rx_soft, fil_preset and Transmit), even with 0xFF
@@ -1072,19 +1235,22 @@ static void test_transmit_off(void)
     tx_enable_load(&s);
     CHECK_EQ(tx_guard_enabled(), 0);
     CHECK_EQ(tx_guard_max_power(), TX_GUARD_MAX_POWER_DEFAULT);
-    /* ON and 25 % saved and read back: the cap is kept, but Transmit
-     * starts OFF whatever was saved (Bruce, 2026-12-22; tx_enable_load);
-     * then a damaged byte: OFF, the default */
-    s.tx_enable = TXG_ENABLE_ON;
+    /* ON and 25 % saved by an older build (its byte 1) and read back: the
+     * cap is kept, Transmit starts OFF, after tx_enable_remember too (that 1
+     * was written while the switch started OFF); then a damaged byte: OFF,
+     * the default */
+    s.tx_enable = 1;
     s.tx_max_pct = 25;
     settings_set(&s);
     CHECK_EQ(settings_save(), 0);
     restart();
     settings_load();
     settings_get(&s);
-    CHECK_EQ(s.tx_enable, TXG_ENABLE_ON);
+    CHECK_EQ(s.tx_enable, 1);
     tx_guard_set_enabled(1);
     tx_enable_load(&s);
+    CHECK_EQ(tx_guard_enabled(), 0);
+    tx_enable_remember(&s);
     CHECK_EQ(tx_guard_enabled(), 0);
     CHECK_EQ(tx_guard_max_power(), 25);
     memset(old, 0, sizeof old);
@@ -1098,6 +1264,7 @@ static void test_transmit_off(void)
     tx_enable_load(&s);
     CHECK_EQ(tx_guard_enabled(), 0);
     CHECK_EQ(tx_guard_max_power(), TX_GUARD_MAX_POWER_DEFAULT);
+    test_transmit_left();
     /* v0.6.0-beta.0's file (864 bytes): its 0 meant 1 %, and stays 1 %, as
      * a start's file and as a copy; what its owner chose is kept; a later
      * file's 0 (972 bytes, beta.2 and 3) is the default */
@@ -3248,7 +3415,7 @@ static void test_newer_tail(void)
     static uint8_t old[sizeof(struct settings) + 24];
     uint32_t cluster, size;
     int big = sizeof d + HEADER <= sizeof buf ? (int)sizeof d : (int)(sizeof buf - HEADER);
-    int more = big - (int)sizeof(struct settings);
+    int more = big - (int)sizeof(struct settings), missing;
     struct settings s;
 
     CHECK(more > 0);
@@ -3264,7 +3431,7 @@ static void test_newer_tail(void)
         CHECK_EQ(settings_save(), 0);
         CHECK_EQ(fat_find_in(ic705_dir, k & 1 ? "SETTINGS.BIN" : "SETTINGS.BAK", 0, &cluster, &size), 0);
         CHECK_EQ((int)size, HEADER + big);
-        CHECK_EQ(read_file(!(k & 1)), big);
+        CHECK_EQ(read_file(!(k & 1), &missing), big);
         CHECK(!memcmp(buf + HEADER + sizeof s, d + sizeof s, (size_t)more));
         restart();
         settings_load();
@@ -3280,7 +3447,7 @@ static void test_newer_tail(void)
     CHECK_EQ((int)size, HEADER + (int)sizeof now);
     /* the copy brings its own back */
     CHECK_EQ(settings_copy_load(), 0);
-    CHECK_EQ(read_file(from), big);
+    CHECK_EQ(read_file(from, &missing), big);
     CHECK(!memcmp(buf + HEADER + sizeof s, d + sizeof s, (size_t)more));
     put_version = 1;
 }

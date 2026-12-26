@@ -26,6 +26,8 @@ SIM_NOT := app/main.c
 # sim/fake_update.c stands in for upd_run.h (idle, nothing offered), and
 # SET > Online Update's page (upd_ui.c, upd_view.c) is the real one
 SIM_NOT += app/update.c app/upd_sweep.c app/update_cmd.c app/upd_run.c app/upd_net.c
+# the radio's start on its FPGA design: no DSP here (sim_main.c fpga_started)
+SIM_NOT += app/fpga_start.c
 # FreeDV (VA3BPF's, on codec2 fetched into third_party/codec2 and built for
 # the radio only): sim/fake_fdv.c stands in
 SIM_NOT += modes/fdv.c modes/fdv_port.c modes/fdv_neon.c

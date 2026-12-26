@@ -16,6 +16,8 @@ struct input_event {
     uint8_t type, id;
     int16_t value;
     uint16_t x, y;
+    uint8_t from_start;                 /* a key or the screen held since the start (stuck, or held through
+                                           it): an event as ever, but no hand (tx_guard_operator) */
 };
 
 /* The drivers started, the touch calibration read from the EEPROM. Before

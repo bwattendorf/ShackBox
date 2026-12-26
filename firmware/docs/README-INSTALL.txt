@@ -47,8 +47,9 @@ You need
 ShackBox starts on IC-705/FPGATEST.BIN in this archive, when the archive
 has it: ShackBox's "fixed2" build of VA3BPF's Open705 FPGA design (MIT
 licence). VA3BPF's original puts out the opposite sideband only 14 to 34 dB
-down on SSB and data; fixed2 fixes that in simulation, and its bench
-measurement is pending. Transmit on it is refused until you allow it at
+down on SSB and data; fixed2 fixes that, and was measured on the
+bench. Transmit works on it with no question: ShackBox knows the file by its
+SHA-256. On any other FPGATEST.BIN transmit is refused until you allow it at
 SET > Function > TX on Test FPGA, at every start. VA3BPF's original is in
 the archive too, as IC-705/FPGA/VA3BPF.BIN, for comparison: the radio
 only loads FPGATEST.BIN, so to test it copy it over \IC-705\FPGATEST.BIN
@@ -136,8 +137,13 @@ radio: not the microphone's or a headset's PTT, the console, FT8 or any
 other feature. The screen says "transmit is off" instead.
 
 To transmit, turn it on at the radio: SET > Function > Transmit, touch
-the row so it reads ON. It is OFF again at every start, whatever was
-saved: turn it on, on the radio, each time. Max TX Power is kept.
+the row so it reads ON. From then on the radio
+remembers it: it stays ON, over a power-off too, until you turn it OFF.
+Turn it OFF when you are done testing. After every start only the PTT
+and the CW key work at once (one already held down while the radio starts
+does nothing until you let it go); everything that keys by itself or from
+away waits until you touch the radio. A new install, a settings reset or
+a damaged settings file is OFF. Max TX Power is kept.
 
 Next to it, SET > Function > Max TX Power is a ceiling on the output
 for every feature and for the RF POWER knob. It starts at 100 % (full
@@ -149,7 +155,7 @@ build does not. Power by band is not yet calibrated. Test into a dummy
 load first, and keep an SDR far enough away (or attenuated) that its
 front end is not overloaded.
 
-Through the beta, Transmit stays OFF by default.
+Transmit is OFF by default: ShackBox never turns it on by itself.
 
 Turning transmit on (at your own risk)
 --------------------------------------
@@ -158,8 +164,7 @@ ShackBox is beta test firmware, provided as is with no warranty (MIT
 licence). You transmit at your own risk. You need an amateur licence and
 must keep to your country's bands and power limits; you are responsible
 for your signal. This build allows full power (10 W); power by band is
-not yet calibrated, and Open705's test FPGA has not yet been checked for
-harmonics and spurs against stock's.
+not yet calibrated.
 
 1. Test first into a dummy load at 1 %, with an SDR or spectrum analyser
    (attenuated) watching. Never leave it transmitting unattended.
@@ -168,8 +173,9 @@ harmonics and spurs against stock's.
    touch it to ON to keep the microphone's PTT from keying. Transmit OFF
    (step 2) is still the master switch.
 4. SET > Function > Max TX Power starts at 100 % (see above); set it to
-   1 % for a first bench test. On the test FPGA, also allow SET >
-   Function > TX on Test FPGA (asked again at every start).
+   1 % for a first bench test. With an FPGATEST.BIN that is not the
+   release's, also allow SET > Function > TX on Test FPGA (asked again at
+   every start).
 5. To stop: SET > Function > Transmit back to OFF.
 
 While it is ON the band plan, the SWR trip (fold-back over 3:1, latched

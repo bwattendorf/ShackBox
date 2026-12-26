@@ -262,8 +262,9 @@ void upd_run_poll(void)
 {
 }
 
-void upd_run_start(void)
+int upd_run_start(void)
 {
+    return 0;
 }
 
 void upd_run_alive(int who)

@@ -35,6 +35,7 @@ struct bt_state {
     int audio;                  /* the audio link (SCO) is up */
     int link_auto;              /* open the audio link when audio is wanted (console "bt link") */
     volatile int ptt;           /* the headset's PTT button held (1E frames) */
+    volatile uint32_t links;    /* counts each connect (its 07 or 16, or a first 1E): bt_ptt */
     int volume;                 /* the headset's volume level (21 frames), not used yet */
     int log_frames;             /* log every frame in and out ("BT >", "BT <"): console "bt log" */
     int scanning;               /* a search runs: its "02 m" byte m, + 1 */
