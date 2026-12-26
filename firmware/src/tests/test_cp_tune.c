@@ -182,6 +182,7 @@ static void set_at(uint32_t hz, int mode)
     radio.hz = hz;
     radio.mode = mode;
     radio.filter = mode == RADIO_FM ? mode_f[RADIO_FM] : 0;
+    gap();
     tx_guard_set_dial(hz);
 }
 
@@ -233,7 +234,7 @@ static void track(void)
 {
     uint8_t f = (uint8_t)(radio.filter + 1);
 
-    if (radio.mode == RADIO_FM && radio_want_filter < 0 && radio_filter_before < 0 && saved.vs_filter[RADIO_FM] &&
+    if (radio.mode == RADIO_FM && radio.filter == mode_f[RADIO_FM] && radio_want_filter < 0 && radio_filter_before < 0 && saved.vs_filter[RADIO_FM] &&
         saved.vs_filter[RADIO_FM] != f)
         settings_update(put_width, &f);
 }
@@ -3730,13 +3731,14 @@ static void width_between(void)
 
 /* and a page leaving the narrow channel at any moment of the turn that
  * brings the radio to it */
-static int leave_at, leave_done;
+static int leave_at, leave_done, leave_off, left_now;   /* @leave_off: of the turn that takes it off again */
 static void leave_then(void)
 {
     if (leave_done || --leave_at >= 0)
         return;
     leave_done = 1;
-    if (!cp_tune_leave(MHZ(147.5), RADIO_DV))
+    left_now = !cp_tune_leave(MHZ(147.5), RADIO_DV);
+    if (left_now)
         radio_request(MHZ(147.5), RADIO_DV);
 }
 
@@ -3748,6 +3750,10 @@ static void width_in_turn(void)
     n.flags |= SBX_CP_FLAG_NARROW;
     for (int at = 0, more = 1; more; at++) {
         CHECK_EQ(cp_tune(&n, 0), 0);
+        if (leave_off) {
+            radio_turn();
+            radio_request(MHZ(146.94), -1);
+        }
         leave_at = at;
         leave_done = 0;
         between = leave_then;
@@ -3758,7 +3764,7 @@ static void width_in_turn(void)
         for (int i = 0; i < 2; i++)
             radio_turn();
         if (!cp_tune_channel()) {
-            CHECK_EQ(radio.hz, MHZ(147.5));
+            CHECK_EQ(radio.hz, leave_done && left_now ? MHZ(147.5) : MHZ(146.94));
             CHECK_EQ(radio_mode_filter(RADIO_FM), 2);
             CHECK_EQ(on_card().vs_filter[RADIO_FM], 3);
         }
@@ -4017,6 +4023,9 @@ int main(void)
     own_width();
     width_between();
     width_in_turn();
+    leave_off = 1;
+    width_in_turn();
+    leave_off = 0;
     refused_then_mode();
     pick_in_key_up();
     two_ask();

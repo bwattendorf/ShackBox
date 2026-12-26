@@ -119,20 +119,24 @@ void radio_funcs(int nb, int nr, int notch)
     sent_funcs++;
 }
 
-/* radio.c's radio_set, as far as this needs: the mode's kept filter / AGC */
-static void radio_go(uint32_t hz, int mode)
+int radio_mode_filter(int mode)
 {
     int n = radio_filter_count(mode);
 
+    if (!n)
+        return -1;
+    if (keep_filter[mode] && radio_filter_ok(mode, keep_filter[mode] - 1))
+        return keep_filter[mode] - 1;
+    return mode == RADIO_FM || n < 2 ? 0 : n - 2;
+}
+
+/* radio.c's radio_set, as far as this needs: the mode's kept filter / AGC */
+static void radio_go(uint32_t hz, int mode)
+{
     radio.hz = hz;
     radio.mode = mode;
     radio.rx = 1;
-    if (!n)
-        radio.filter = -1;
-    else if (keep_filter[mode] && radio_filter_ok(mode, keep_filter[mode] - 1))
-        radio.filter = keep_filter[mode] - 1;
-    else
-        radio.filter = mode == RADIO_FM ? 0 : n - 2;
+    radio.filter = radio_mode_filter(mode);
     radio.agc = !radio_func_ok(RADIO_FUNC_AGC, mode) ? RADIO_AGC_FAST
               : keep_agc[mode] ? keep_agc[mode] - 1 : RADIO_AGC_MID;
 }
@@ -1019,6 +1023,10 @@ static void channel_left(void)
         radio_mode_keep(RADIO_FM, 2, -1);       /* the retune, the VFO's own width with it */
         radio_go(146520000, RADIO_FM);
         cp_state = CP_VFO;
+        voice_radio_poll();
+        CHECK_EQ(set.vs_filter[RADIO_FM], 3);
+        radio.filter = 1;               /* on another than FM keeps now: put back by another task while the
+                                           radio tuned (cp_tune_leave) */
         voice_radio_poll();
         CHECK_EQ(set.vs_filter[RADIO_FM], 3);
         radio_filter(1);                /* and his FILTER key kept again */
