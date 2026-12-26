@@ -37,10 +37,12 @@ section lists the same items.
       transmit watchdog checked on the bench.
 - [ ] **Open705's FPGA transmit fault.** `FPGATEST.BIN` (the default
       FPGA) pairs each transmit I sample with the previous Q: on SSB and
-      data the opposite sideband is only 14-34 dB down. Transmit on it
-      stays refused (TX on Test FPGA); the release notes must say so and
-      tell testers to transmit on FPGA: Stock. Settled when a fixed build
-      is bench-checked and pinned in its place.
+      data the opposite sideband is only 14-34 dB down. Transmit on
+      any `FPGATEST.BIN` but the pinned one stays refused (TX on Test
+      FPGA). Bruce, 2026-12-26: the fixed build 32ef3025... is pinned in
+      its place, in the release tool and in `drivers/tx_guard.h`
+      (`firmware/tools/test_fpga_pin.py` holds the two equal), and
+      transmits without the question. A new pin needs a new measurement.
 - [ ] **FPGATEST.BIN redistribution.** A Quartus-made bitstream of an MIT
       design (only the `altpll` primitive from the vendor): generally
       distributable for Intel/Altera parts; Bruce confirms before the

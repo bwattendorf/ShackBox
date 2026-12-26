@@ -32,7 +32,7 @@ Operator paths (someone at the radio):
 | Mic PTT | radio.c `ptt_poll`/`tx_poll` | PTT held | TOT (3 min default, 1-30) | yes | yes | yes |
 | BT headset PTT | radio.c `ptt_poll` (`bt_ptt`) | headset PTT held | TOT | yes | yes | yes |
 | DV terminator tail | app/voc_cmd.c `radio_tx_hold` | after PTT let go | +800 ms (`TX_TAIL_MAX_MS`) inside the TOT | yes | yes | yes |
-| Console `tx on [S]` | remote/dsp_cmd.c `cmd_tx` → `radio_tx_ask(S, TXG_SRC_ASKED)` | typed command (USB, or the network console) | 30 s (radio.c), 31 s (tx_guard) | yes | yes | yes |
+| Console `tx on [S]` | remote/dsp_cmd.c `cmd_tx` → `radio_tx_ask(S, TXG_SRC_ASKED)` | typed command (USB, or the network console); refused until a touch on the radio since the start | 30 s (radio.c), 31 s (tx_guard) | yes | yes | yes |
 | VOX (#118) | drivers/vox.c → radio.c `tx_poll` (`TXG_SRC_VOX`) | speech into the microphone over VOX GAIN, VOX ON (OFF at every start, never saved) | TOT; VOX OFF after any cut or refusal | yes | yes | yes |
 
 VOX is the operator's own (a person talking), so the automatic watchdog
@@ -57,7 +57,7 @@ Automatic paths (keyed with no one at the PTT):
 | APRS digipeater | not in the firmware | — | per-hour budget 30 (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
 | Packet link and BBS | app/pkt_link.c `pkt_link_poll` (the aprs task) → after the channel access (pkt_csma: never while the squelch is open or a frame was heard in 300 ms) gen_tx_start (FREQ, FM) → `radio_tx_ask(6, TXG_SRC_BBS)`; the library's AFSK modulator run by the voc task, the link's next frame handed over by the aprs task (pkt_link_fast) | AUTO (a touch on the BBS page; OFF at every start, and when Transmit goes OFF or the arming is lost): answers a connect by itself only 6 m and up inside tx_guard's 97.221 segments and pkt_auto's limits (4 connections/h, 60 s rest, 10 min a connection, 2 min idle, 60 s keyed/h); or the operator's CONN (attended) | 5 key-ups with no frame from the far station; NOT the no-touch watchdog while AUTO is ON, inside the 97.221 segments (its one exception, below) (tx_guard_auto_reply on each frame heard from it); the link gives up after 4 retries | 6 s (radio.c), 10 s (tx_guard); at most 4 frames a transmission; 3 s between key-ups, 30 an hour | yes: GEN_TX_BENCH_BBS 0; `gen_tx unlock bbs` (USB console, not saved) for the bench | yes / yes / yes |
 | CW memory / beacon | drivers/cw_key.c `cw_key_send` → `radio_tx_ask(30, TXG_SRC_CW)`; the keyer (sbx_cw_*) run by radio.c `tx_poll` while keyed (docs/HF_TX.md); its only caller the keyer memories' `kmem_send` (MENU > DIGITAL > KEYER, SEND; docs/KEYER.md) | KEYER's SEND (a touch) | 5 sends without an operator touch (tx_guard) | 60 s (tx_guard); a key down over 1.5 s cuts it (cw_key.c, and the SHARC on its own count) | Transmit OFF refuses first; no unlock of its own | yes / yes / yes |
-| Web page PTT | app/web_ptt.c (wifi/web.c /ptt/*; docs/WEB_PTT.md) | the web page, behind SET > Function > Web PTT (OFF by default), the console password and the gate's signed login and heartbeat | 10 key-ups without an operator touch, 60 an hour; no touch on the radio for the watchdog's minutes: refused | 31 s (asks 30) | Web PTT OFF: the gate has no key | radio_tx_ask(30, TXG_SRC_WEB) → tx_poll |
+| Web page PTT | app/web_ptt.c (wifi/web.c /ptt/*; docs/WEB_PTT.md) | the web page, behind SET > Function > Web PTT (OFF by default, and at every start until turned ON on the radio), the console password and the gate's signed login and heartbeat | 10 key-ups without an operator touch, 60 an hour; no touch on the radio for the watchdog's minutes: refused | 31 s (asks 30) | Web PTT OFF: the gate has no key | radio_tx_ask(30, TXG_SRC_WEB) → tx_poll |
 | RTTY TX line | app/rtty_tx.c `rtty_tx_send` → gen_tx_start (app/gen_tx.c) → `radio_tx_ask(30, TXG_SRC_RTTY)`; the transmitter (sbx_rtty_tx_*) run by the voc task on gen_tx's FREQ carrier (docs/HF_TX_RTTY.md) | the operator's OK on the RTTY page's TX line (a touch on the panel arms it), HF, USB or LSB; one line per OK | 5 lines without an operator touch | 30 s (radio.c), 31 s (tx_guard); ends when the text is out | yes: GEN_TX_BENCH_RTTY 0; `gen_tx unlock rtty` (USB console, not saved) for the bench | yes / yes / yes |
 | APRS beacon | app/aprs_tx.c `aprs_tx_beacon` → gen_tx_start (app/gen_tx.c, FREQ, FM) → `radio_tx_ask(4, TXG_SRC_BEACON)`; the AFSK modulator (sbx_aprs_*) run by the voc task | the operator's press of the APRS page's BEACON key (a touch on the panel arms it), FM only, a call and a GPS fix; one beacon per press, never again by itself | 10 beacons without an operator touch | 4 s (radio.c), 5 s (tx_guard); ends when the frame is out (~0.7 s); 60 s between beacons | yes: GEN_TX_BENCH_APRS 0; `gen_tx unlock aprs` (USB console, not saved) for the bench | yes / yes / yes |
 | APRS timed beacon | app/aprs_tx.c `timer_poll` → `timer_send` → gen_tx_start (FREQ, FM) → `radio_tx_ask(4, TXG_SRC_TBEACON)`; the clock app/aprs_timer.c | the operator's TIMER key and N minutes typed (5..60; the ENT key's touch arms GEN_TX_TBEACON); then by itself every N minutes until TIMER, the page closed, Transmit OFF, the dial or mode moved, another mode armed, a refusal or cut, or 30 s with no beacon possible; never again by itself | 10 beacons without an operator touch (and the watchdog: Auto TX minutes, 10 by default) | 4 s (radio.c), 5 s (tx_guard); 290 s between beacons, 12 an hour | yes: GEN_TX_BENCH_TBEACON 0; `gen_tx unlock tbeacon` (USB console, not saved) for the bench | yes / yes / yes |
@@ -83,13 +83,25 @@ written and unlocked, provided it keys through `radio_tx_ask(seconds,
 TXG_SRC_x)`. A caller that writes `radio_want_tx` directly, without
 `radio_tx_ask`, is taken as TXG_SRC_AUTO, the strictest rule.
 
-### Transmit OFF by default, and Max TX Power (branch `tx-enable`)
+### Transmit OFF by default and remembered, and Max TX Power
 
-Bruce, 2026-12-16: ShackBox ships with transmit OFF. **SET > Function >
-Transmit** (settings byte 344, still saved) is OFF at every start
-whatever the byte says (`tx_enable_load`, Bruce 2026-12-22: the operator
-turns it on, on the radio, each time). It is checked in the transmit
-code, not the menu:
+Bruce, 2026-12-16: ShackBox ships with transmit OFF. Bruce, 2026-12-26
+(replacing his 2026-12-22 "OFF at every power-on"): the radio remembers
+**SET > Function > Transmit** (settings byte 344) as the operator left it.
+
+- Only the value `TXG_SAVED_ON` (0xA7) reads as ON. Older builds wrote 1
+  while the switch still came up OFF, so 1 is OFF, as is every other
+  value; those builds read 0xA7 as OFF.
+- A new install, a settings reset, a damaged or unreadable settings file
+  (even with a good backup copy), a settings copy loaded at SET > SD Card,
+  no card, BOOT.BIN: OFF.
+- It is saved as ON only when a hand on the radio turned it on (a touch in
+  the last 3 s). The console's `ui touch` turns it on for that start only.
+- `tx_enable_remember` (app/tx_enable.c) sets it, called once, by APP.BIN's
+  start. A card app never reads the byte: it gets Transmit with the
+  hand-over (`TX_CARRY_*`).
+
+It is checked in the transmit code, not the menu:
 
 - `tx_guard_may_key()` answers TXG_TX_OFF ("transmit is off (SET >
   Function)", the screen's note) for every source, the unknown ones too,
@@ -180,6 +192,34 @@ Limits (from `tx_guard.h`): |G| comes from stock's formula on the radio's
 own calibration points, so readings far above 2:1 are extrapolated; no SWR
 calibration on a band means no trip, only fold-back to MIN. Check against
 a wattmeter on the bench.
+
+## 2b. At a start: a hand first (Bruce, 2026-12-26)
+
+Transmit can now be ON at power-on, so nothing may rest on it being OFF.
+One rule in `tx_guard.c`: until a hand has touched the radio since this
+start (`tx_guard_operator()`), only the microphone's PTT, the Bluetooth PTT
+and the key may key. Every other source, unknown numbers included, gets
+TXG_NO_OPERATOR ("no operator: touch a key"): all the automatic ones, the
+hotspot and the BBS under AUTO too, the sweep, VOX, the console's `tx on`
+and the raw register writes (`tx_guard_raw_ok`). The power-on press is not
+such a touch: a restart, an update, a crash and a DC supply coming back
+start the radio with no hand near it.
+
+- **Held at the start**: a PTT, a Bluetooth PTT or a key line (`BK-IN`)
+  that is down when it is first read is refused (TXG_HELD_START, "held
+  since start: let go") until it was seen let go, and is no touch. A front
+  key, a microphone key or the screen held since the start gives its event
+  (`input_event.from_start`) but is no touch either.
+- **The touch opens the gate, it starts nothing.** Each automatic source
+  has its own start by hand, kept in RAM only (`gen_tx_arm`, AUTO, the
+  hotspot's LINK, VOX, Web PTT's ON, the CAT and ARQ sessions), so all are
+  off after every start whatever was saved.
+- **A restart is a start**: an update, `restart`, a crash and leaving a
+  card app all begin with no touch and nothing armed. The hand-over carries
+  Transmit and the TX on Test FPGA answer only.
+
+`tests/test_tx_start.c` has the table: every value of byte 344, and every
+source at a power-on with Transmit remembered ON.
 
 ## 3. The automatic-transmit watchdog
 
@@ -297,10 +337,12 @@ every file saved before the row; put into `tx_guard_set_auto_min` at
 start and on every change, app/tx_enable.c), until somebody does. A touch: a key,
 the screen, a dial (main.c `show_input`, the panel's own input only, not
 input injected from the console), or a press of the PTT (holding it down
-is not a new touch). Power-on counts as one. A touch also sets every
+is not a new touch). Power-on does not count as one (it did until
+2026-12-26, when Transmit was still OFF at every power-on). A touch also sets every
 source's tries back to 0 and ends the "ran to its limit" stop. A
 transmission already under way is not cut by it; its key-down max ends it.
-The PTTs and the console's `tx on` are never held by it. `tx guard` on the
+The PTTs are never held by it, and the console's `tx on` only until the
+first touch since the start. `tx guard` on the
 console shows the time since the last touch.
 
 Why these numbers: conservative first values, to be raised only after

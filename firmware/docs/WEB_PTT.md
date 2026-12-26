@@ -13,10 +13,12 @@ radio serves is linked there and named in a document.
 
 ## What has to be true for it to key
 
-1. **SET > Function > Transmit** is ON (OFF by default; tx_guard refuses
-   every source while it is OFF, this one included).
-2. **SET > Function > Web PTT** is ON (OFF by default, and after a reset or
-   with a settings file from before it; saved in byte 399).
+1. **SET > Function > Transmit** is ON (OFF until the operator turns it
+   on; tx_guard refuses every source while it is OFF, this one included),
+   and the radio has been touched since it started.
+2. **SET > Function > Web PTT** was turned ON on the radio since it
+   started. It is OFF by default and at every start, whatever byte 399 says
+   (Bruce, 2026-12-26: a remote source is started by hand each time).
 3. The console password is set (`CONSOLE_PASSWORD` in `WIFI.TXT`). With no
    password the whole web page is closed (since 2026-12-22,
    `web_guard_open`): the page says only "No console password is set, so

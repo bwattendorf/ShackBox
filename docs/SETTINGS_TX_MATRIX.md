@@ -234,12 +234,12 @@ in `\IC-705\SETTINGS.BIN` through `settings_set`/`settings_save`.
 
 | Setting | Menu | Byte (`settings.h`) | Default | Read by |
 |---|---|---|---|---|
-| Transmit | SET > Function > Transmit | 344 (`:195`) | OFF (only 1 is ON) | `app/tx_enable.c:9` → `tx_guard` |
+| Transmit | SET > Function > Transmit | 344 (`:195`) | OFF (only 0xA7 is ON, remembered since 2026-12-26; older builds' 1 is OFF) | `app/tx_enable.c:9` → `tx_guard` |
 | Max TX Power | SET > Function | 345 (`:198`) | 1 % | `app/tx_enable.c:8`; ceiling also ≤ 10 % by build |
 | Time-out timer | SET > Function | 276 (`:123`) | 0 → 3 min | `app/main.c:785`, `apps/kit/app_kit.c:288` |
-| TX on Test FPGA | SET > Function | not saved (RAM, every start refused) | refused | `tx_guard` (`TXG_TEST_FPGA`) |
+| TX on Test FPGA | SET > Function | not saved (RAM, every start refused) | refused; the release's own design needs no question | `tx_guard` (`TXG_TEST_FPGA`) |
 | FPGA | SET > Function > FPGA | 348 (`:207`) | **1, Open705's FPGA** (`settings.h:11`) | start-up FPGA choice |
-| Web PTT | SET > Function | 399 (`:281`) | OFF | `app/web_ptt.h:14`, `wifi/web.c:1391` |
+| Web PTT | SET > Function | 399 (`:281`), OFF at every start until turned ON by hand | OFF | `app/web_ptt.h:14`, `wifi/web.c:1391` |
 | My call (FT8, WSPR, APRS, BBS, ARDOP, Winlink, KEYER ...) | SET > My Station | 133 `ft8_call` (`:65`) | "" | 64 reads (e.g. `app/aprs_tx.c:204`, `app/wspr_tx.c:136`) |
 | My grid | SET > My Station | 145 `ft8_grid` (`:66`) | "" | 25 reads (`app/wspr_tx.c:139` ...) |
 | DV MY CALL / DMR / P25 / NXDN IDs | SET > DV My Station | 280, 296, 300, 304 (`:131-138`) | none: DV TX refused | `radio_tx_check`, `modes/` |

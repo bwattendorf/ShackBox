@@ -117,7 +117,9 @@ own presses are then taken (no "not yet" note).
 FUNCTION's **Web PTT** row lets the radio's web page show a PTT key
 (docs/WEB_PTT.md). A touch steps OFF (the default, and what every older
 settings file and a reset read) and ON; saved in the settings (byte 399).
-ON alone keys nothing: the page's PTT also needs Transmit ON, the console
+ON holds for this start only: after every power-on or restart Web PTT
+is OFF until the row is touched to ON again (Bruce, 2026-12-26). ON alone
+keys nothing: the page's PTT also needs Transmit ON, the console
 password set in WIFI.TXT, and a login to the gate; every keying still goes
 through tx_guard (power cap, SWR trip, time-out timer, watchdogs). The
 audio is the radio's own microphone.
@@ -131,15 +133,21 @@ row says "30 s: no room" and a note says so, and nothing is kept until the
 row is touched again.
 
 FUNCTION's **FPGA** row chooses the FPGA design the radio starts on:
-Open705 (test), `\IC-705\FPGATEST.BIN` (the default: a new card, and
+Open705, `\IC-705\FPGATEST.BIN` (the default: a new card, and
 every settings file older than the row, start on it), or Stock (a Stock
 saved in the settings stays Stock). A touch switches it; it is saved in the
 settings (byte 348) and used at the next start, and the screen asks
 whether to restart now. **FPGA Running** shows which one runs and whether
 a restart would change it (a touch offers the restart); stock's runs
 whenever FPGATEST.BIN is missing or does not start (`FPGA.BIN` from the
-card, else the radio's own flash), and the screen and the log say so. While the radio runs
-on the test FPGA the status bar shows "TEST FPGA" and every keying is
+card, else the radio's own flash), and the screen and the log say so. The release's own design is
+known by its size and SHA-256 (`TXG_RELEASE_FPGA_*`, the one pin, in
+drivers/tx_guard.h; `tools/test_fpga_pin.py` holds it to the release
+tool's; Bruce, 2026-12-26): on it the names say "Open705", the status bar
+shows no tag, transmit works as on stock's and **TX on Test FPGA** is
+greyed ("-"). On any other `FPGATEST.BIN`, one that could not be hashed
+included, the names say "Open705 (test)", the status bar shows "TEST FPGA"
+and every keying is
 refused ("test FPGA, not allowed yet", tx_guard's TXG_TEST_FPGA) until
 **TX on Test FPGA** is touched and confirmed on the radio itself; that is
 not saved and is asked again at every start. It applies alongside the
@@ -150,8 +158,12 @@ tests/test_fpga_choice.c and tests/test_tx_guard.c, and the transmit path
 in tools/test_tx_paths.py.
 
 FUNCTION's **Transmit** row is the master transmit switch: OFF after a
-fresh install or a settings reset, and OFF unless the operator turns it
-ON here (a touch switches it; saved in the settings). The row only sets
+fresh install, a settings reset or an update from an older version, until
+the operator turns it ON here (a touch switches it); then it stays as left,
+over a power-off too (byte 344, Bruce, 2026-12-26). A damaged settings
+file, a settings copy loaded, or no card: OFF. After a start, whatever keys
+by itself or from away also waits for a touch on the radio
+(docs/TX_WATCHDOG.md, 2b). The row only sets
 the value: tx_guard refuses every transmit request while it is OFF, the
 note "transmit is off (SET > Function)" shows instead of keying, and a
 transmission in progress is cut when it goes OFF (drivers/tx_guard.h,

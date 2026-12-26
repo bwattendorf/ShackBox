@@ -260,8 +260,8 @@ APRS、BBS 和数字中继，以后加入的也一样）都不行。屏幕会显
 3. SET > Function > **Max TX Power** 新安装时从 100 %（满功率）起；你之前保存的
    值会保留。它是每个功能和 RF POWER 旋钮的上限。点一下这一行换一档：1、2、5、
    10、25、50、100 %，然后回到 1 %。
-4. 在 Open705 的 FPGA 上（SET > Function > FPGA: Open705 (test)，默认），每次发射
-   都会被拒绝，直到你在 SET > Function > **TX on Test FPGA** 允许（要确认一次）。
+4. 在发布版自带的 Open705 FPGA 上（SET > Function > FPGA: Open705，默认，按
+   SHA-256 识别）可直接发射。换成其他 `FPGATEST.BIN` 时，每次发射都会被拒绝，直到你在 SET > Function > **TX on Test FPGA** 允许（要确认一次）。
    每次开机都会重新拒绝。
 
 全新安装或设置被重置之后（卡上没有 `SETTINGS.BIN`，或者是旧版本存的），

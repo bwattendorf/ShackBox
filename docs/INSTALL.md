@@ -21,8 +21,8 @@ zip. You do not need to be a programmer. Read it all once before you start.
 > [What is tested](#what-is-tested-and-what-is-not) and
 > [Release blockers](#release-blockers) at the end.
 >
-> **Transmit starts OFF.** Transmit is OFF at every start. When you turn
-> it on the radio can send its full 10 W: Max TX Power is 100 % after a
+> **Transmit starts OFF.** Transmit is OFF until you turn it on, on the
+> radio; after that it stays as you left it. When you turn it on the radio can send its full 10 W: Max TX Power is 100 % after a
 > fresh install, and power by band is not yet calibrated. See [step 9, Safety](#9-safety-and-the-rules) before you turn it on.
 
 ![The ShackBox start screen](images/start-screen.png)
@@ -538,9 +538,12 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
 
 - **Transmit starts OFF in this beta.** No ShackBox build has been
   bench-checked for transmit (low power into a dummy load, deviation and
-  spectrum measured). SET > Function > Transmit is OFF at every start,
-  whatever was saved: you turn it on, on the radio, each time. While it
-  is OFF nothing keys the radio. Max TX Power starts at 100 % (full
+  spectrum measured). SET > Function > Transmit is OFF on a new install,
+  after a settings reset and after an update from an older version, until
+  you turn it on, on the radio. Then it stays as you left it. After each
+  power-on whatever keys by itself, or from away, waits for a touch on the
+  radio and must be started again by hand. While Transmit is OFF nothing
+  keys the radio. Max TX Power starts at 100 % (full
   power, 10 W) on a new install; a saved value is kept. PTT Lock (SET >
   Function) is OFF at every start in the newer test builds and ON at
   every start in older ones. Some of ShackBox's own transmit features
@@ -586,16 +589,15 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
    new install; a value you saved before is kept. It is a ceiling for
    every feature and for the RF POWER knob. Touch the row to step it: 1,
    2, 5, 10, 25, 50, 100 %, then round to 1 % again.
-4. **Transmit on stock's FPGA** (SET > Function > FPGA: Stock, then
-   restart). In builds from 2026-12-20 the radio starts on Open705's FPGA
-   when `FPGATEST.BIN` is on the card. On Open705's FPGA every keying is
+4. **The FPGA.** The radio starts on Open705's FPGA when `FPGATEST.BIN` is
+   on the card. This release's own file (known by its SHA-256) transmits
+   without a question, as stock's FPGA does. With any other
+   `FPGATEST.BIN` the status bar says "TEST FPGA" and every keying is
    refused until you allow it at SET > Function > **TX on Test FPGA**
-   (with a confirm), and it is refused again at every start. Do not allow
-   it on the air for now: SSB and data transmit on that FPGA leave a weak
-   copy on the other sideband (a fix is being made).
+   (with a confirm), again at every start: for the bench only.
 
-Transmit goes back to OFF at every start, whatever was saved: turn it on,
-on the radio, each time. Max TX Power is kept. Some transmit
+Transmit stays ON, over a power-off too, until you turn it OFF. A settings
+reset, a damaged settings file or no card gives OFF. Max TX Power is kept. Some transmit
 features stay locked in this build whatever the switch says; the README's
 feature tables mark them **TX LOCKED**.
 
@@ -670,7 +672,7 @@ The README has the full list:
 | `705E141.dat` 1.41 (export radios) | **Untested: checked on a computer, not yet installed on a radio with ShackBox.** Refused unless you add `--untested`. Known by SHA-256 (`707d4010...74c6`); its bootstrap is the stock one and its `FPGA.BIN`, aux, DSP and WLAN parts are byte-identical to 1.40's, only Icom's main program differs; its `705SDB40.dat` passes the hook package check, and the web installer's files are byte-identical to `shackbox-setup`'s. Other 1.41 files are refused. |
 | `705J140.dat` 1.40 (Japanese radios) | **Never tried on a radio.** Refused unless you add `--untested` (or its old name `--japanese-untested`). With it, `shackbox-setup` builds the card on a computer (known by SHA-256; its `705SDB40.dat` differs from `705J140.dat` only at the hook's places, checked; its `FPGA.BIN` is the same as from `705E140.dat`). Other Japanese versions are refused. |
 | EEPROM backup tool | Run on a real radio over USB (2026-12-16): both chips read, the same bytes as ShackBox's own backup on the card. |
-| Transmit on ShackBox builds | **Partly checked on the bench** (December 2026, into a dummy load at 1 %): the switch, the 1 % cap and the time-out timer held. The signal was measured on a tinySA ([Bench results](MANUAL.md#bench-results-for-this-release)). OFF at every start; Max TX Power 100 % (full power) on a new install; power by band not yet calibrated. |
+| Transmit on ShackBox builds | **Partly checked on the bench** (December 2026, into a dummy load at 1 %): the switch, the 1 % cap and the time-out timer held. The signal was measured on a tinySA ([Bench results](MANUAL.md#bench-results-for-this-release)). OFF until you turn it on, then kept as you left it; Max TX Power 100 % (full power) on a new install; power by band not yet calibrated. |
 
 ## Release blockers
 

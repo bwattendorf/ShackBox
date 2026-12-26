@@ -137,13 +137,13 @@ on a radio. A setting that is saved but read by nothing counts as a bug.
 | AUDIO page | span, ref, time, notch | keys | | RAM | audio_ui | not done |
 | Wi-Fi / web | WLAN, SSID, password | SET > WLAN Set | | card WIFI.TXT | wifi | |
 | | console on, console password, name, power save, TCI | WIFI.TXT only | ON, "", IC705, OFF | card | wifi, netcon | no on-radio editor; one network only; no console password: web page and port 7050 closed |
-| | Web PTT | SET > Function | OFF | S 399 | web_ptt | |
+| | Web PTT | SET > Function | OFF | S 399, but OFF at every start until turned ON by hand | web_ptt | |
 | Themes / display | backlight, saver, start screen, theme, card theme, battery bars | SET > Display, Battery | AUTO, OFF, ON, Classic, -, % | S | display, status bar | Meter Peak Hold, Opening Message shown "not yet" |
 | SD / logs | save / load copy | SET > SD Card | | SETBAK.BIN | settings | log level / on-off: missing |
 | FPGA | choice | SET > Function | Open705's (1) | S 348 | main | note: CLAUDE.md's plan said Stock default; master's comment says Open705's on purpose |
-| | TX on Test FPGA | SET > Function | refused | RAM until restart (by design) | tx_guard | |
+| | TX on Test FPGA | SET > Function | refused | RAM until restart (by design) | tx_guard | not asked for the release's own design |
 | | chip watchdog | console `wdt` | off | S 349 | wdt | |
-| Transmit | Transmit | SET > Function | OFF | S 344 | tx_guard | **audited only, not changed** |
+| Transmit | Transmit | SET > Function | OFF | S 344 (0xA7 = left ON) | tx_guard | **audited only, not changed** |
 | | Max TX Power | SET > Function | 100 % | S 345 | tx_guard | default raised to 100 % for v0.6.0 (Bruce, 2026-12-24); a saved value is kept |
 | | Time-Out Timer, region, PTT Lock | SET > Function | 3 min, US, OFF each start | S 276, 313; RAM | tx_guard | audited only |
 | Antenna sweep | range, steps, power, ID WPM | nowhere (compile time) | 25 pts, 5 % cap, 20 WPM | - | sweep_tx | missing; bench-locked, laptop |

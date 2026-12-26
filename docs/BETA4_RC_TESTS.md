@@ -40,8 +40,8 @@ points to the detailed doc rather than repeat it:
 From `docs/BENCH_TINYSA.md` "RF safety reminders" and CLAUDE.md. The short
 form; read the full list before Part B.
 
-1. **Transmit OFF is the master switch** and is OFF at every power-on. Turn
-   it ON only for the step in hand; turn it **OFF at the end of every
+1. **Transmit OFF is the master switch** and
+   is remembered over a power-off (Bruce, 2026-12-26). Turn it ON only for the step in hand; turn it **OFF at the end of every
    session**. Check with `tx guard`: the first line reads `transmit: OFF`.
 2. **Never key into an open port.** The antenna jack goes only to a 50 Ω
    dummy load, or to the measured 50 dB attenuator into the tinySA — never
@@ -58,11 +58,12 @@ form; read the full list before Part B.
    fold-back or a trip during a step is a finding, not something to defeat.
 5. **Never move a cable while keyed.** Transmit OFF, wait for `tx st` to
    read `receiving`, then re-cable, then check the cabling before ON again.
-6. The FPGA note: on an Open705 FPGA every key-up is refused until
-   **SET > Function > TX on Test FPGA** is confirmed on the screen (it
-   resets at every start). Transmit on the test FPGA is not for on-air use;
-   the release tells users to transmit on **FPGA: Stock** (its opposite
-   sideband is only 14–34 dB down — `docs/RELEASE_CHECKLIST.md`).
+6. The FPGA note: the release's own design (fixed2, by its SHA-256)
+   transmits with no question. On any other `FPGATEST.BIN` every key-up is
+   refused until **SET > Function > TX on Test FPGA** is confirmed on the
+   screen (it resets at every start): not for on-air use.
+   After every start touch the radio once: the console's `tx on` is refused
+   ("no operator") until then.
 
 ---
 
@@ -130,7 +131,10 @@ ON through the launch block is **must-fix**.
 |---|---|---|---|
 | 1 | Run the full UI self-test (3600 s timeout) | **0 failed**; any failure retested once on its own, then a `Fix:` item | [ ] |
 | 2 | On FPGA: Stock (antenna): 14.074 USB, 162.55 FM, 146.52 FM, 446.0 FM, one WFM station | each receives; note the S-meter readings as the reference | [ ] |
-| 3 | Put the Open705 test FPGA (fixed2), SET > Function > FPGA: Open705 (test), restart | `tx guard` shows the test FPGA running and **refused**; the status bar shows TEST FPGA | [ ] |
+| 3 | Put the release's FPGA (fixed2), SET > Function > FPGA: Open705, restart | `tx guard` shows the release's design; no TEST FPGA tag; TX on Test FPGA greyed | [ ] |
+| 3a | Put VA3BPF's original as FPGATEST.BIN, restart; put fixed2 back afterwards | the names say Open705 (test), the status bar shows TEST FPGA, `tx guard` says **refused** | [ ] |
+| 3b | Transmit ON, power off and on | Transmit still ON; `tx on` and Web PTT refused until a touch; Web PTT OFF; nothing keys by itself in 15 min | [ ] |
+| 3c | Transmit ON, 1 %, dummy load: hold the PTT while the radio starts | no RF, "held since start: let go"; let go and press again: it keys | [ ] |
 | 4 | Three cold starts on the test FPGA | each: FPGA loads, SHARC runs, S-meter moves on 14.074 and 162.55, scope draws | [ ] |
 | 5 | Repeat the A3.2 receive checks on the test FPGA | receives on every band; compare the numbers with Stock's | [ ] |
 
@@ -269,7 +273,7 @@ Open705 FPGA for transmit or must keep users on Stock. Full tables:
 | 1 | 146.520 FM / 1 % / 3 s | Stock | keys ~3000 ms, FORL near the 12-20 reading, load cool | [ ] |
 | 2 | 160 m–70 cm, FM (30 m RTTY) / 1 % / 2 s, 3 key-ups a band | Stock | FORL/REFL match the 12-20 numbers; none fails to key/unkey | [ ] |
 | 3 | 14.250 FM / 1 % / 10 s, then `tx power 50` | Stock | 1 % output low and steady (≤ +23 dBm), unchanged by `tx power 50` (the cap holds) | [ ] |
-| 4 | 14.200 USB, 1500 Hz tone / 1 % / 2 s | Open705 test (fixed2), TX on Test FPGA allowed | the opposite-sideband ghost 3 kHz below is **gone** (fixed2 target ≥ 50 dB down); compare with the original FPGA's 14–34 dB | [ ] |
+| 4 | 14.200 USB, 1500 Hz tone / 1 % / 2 s | Open705 test (fixed2), (release's design: no question) | the opposite-sideband ghost 3 kHz below is **gone** (fixed2 target ≥ 50 dB down); compare with the original FPGA's 14–34 dB | [ ] |
 | 5 | 160 m–70 cm band list again / 1 % / 2 s | Open705 test (fixed2) | FORL/REFL as the original's, steady; no RF unkeyed, no burst at key-up, receive not deaf after | [ ] |
 | 6 | 2 m FM / 1 % / 2 s × 20 | Open705 test (fixed2) | none fails to key or to unkey | [ ] |
 

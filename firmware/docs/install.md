@@ -247,8 +247,9 @@ fully with or without cables, and the next short press starts it again.
 
 ### Transmit starts OFF
 
-ShackBox starts with transmit turned **OFF**, every time, whatever was
-saved. While it is OFF nothing keys the radio:
+ShackBox comes with transmit turned **OFF**: on a new install, after a
+settings reset, after an update from an older version, and when the
+settings on the card are damaged. While it is OFF nothing keys the radio:
 not the microphone's or a Bluetooth headset's PTT, the console's
 `tx on`, FT8 or any other feature (WSPR, CW, RTTY, APRS, the BBS and the
 digipeater too, as they come). The screen says "transmit is off"
@@ -256,8 +257,10 @@ instead, and the console's raw register and DAC writes (`mw`, `dsp w`,
 `dsp dac`, `dsp f40`/`f24`, `tx sub`, `tx subcmd`) are refused.
 
 To transmit, turn it on at the radio: **SET > Function > Transmit**,
-touch the row so it reads ON, each time: it is OFF again at the next
-start. Max TX Power is kept. The SWR trip, the heartbeat watchdog, the band plan,
+touch the row so it reads ON. The radio remembers it from then on, ON or
+OFF. After every start, whatever keys by itself or from away still waits
+for a touch on the radio and must be started again by hand. Max TX Power
+is kept. The SWR trip, the heartbeat watchdog, the band plan,
 the time-out timer and the rest of docs/TX_WATCHDOG.md still hold.
 
 Next to it, **SET > Function > Max TX Power** is a ceiling on the output
@@ -272,7 +275,8 @@ radio's Po meter reads high at low power). Test into a dummy load first,
 and keep the SDR far enough away, or attenuated, that its front end is not
 overloaded.
 
-Transmit is OFF at every start, whatever was saved (since 2026-12-22).
+(Transmit is remembered since 2026-12-26; builds from 2026-12-22 to then had
+it OFF at every start.)
 
 ### Turning transmit on (at your own risk)
 
@@ -281,8 +285,7 @@ Transmit is OFF at every start, whatever was saved (since 2026-12-22).
 > You need an amateur licence, and you must keep to your country's bands
 > and power limits. You are the control operator and responsible for your
 > signal. This release allows full power (10 W). Power by band is not yet
-> calibrated. On Open705's test FPGA, harmonics and spurs have not yet been
-> checked against stock's.
+> calibrated.
 
 **Before you go on the air**
 
@@ -303,15 +306,14 @@ Transmit is OFF at every start, whatever was saved (since 2026-12-22).
    new install; a value you saved before is kept. It is a ceiling for
    every feature and for the RF POWER knob. Touch the row to step it: 1,
    2, 5, 10, 25, 50, 100 %, then round to 1 % again.
-4. On Open705's FPGA (SET > Function > FPGA: Open705 (test), the
-   default), every keying is refused until you allow it at SET > Function
-   > **TX on Test FPGA** (with a confirm). It is refused again at every
-   start: its harmonics and spurs are not bench-checked yet. To transmit
-   on stock's FPGA instead, choose SET > Function > FPGA: Stock and
+4. On the release's own Open705 FPGA (SET > Function > FPGA: Open705, the
+   default; known by its SHA-256) transmit works with no question. On any
+   other `FPGATEST.BIN` ("Open705 (test)", TEST FPGA in the status bar)
+   every keying is refused until you allow it at SET > Function > **TX on
+   Test FPGA** (with a confirm), again at every start. To transmit on stock's FPGA instead, choose SET > Function > FPGA: Stock and
    restart.
 
-Transmit goes back to OFF at every start, whatever was saved. Max TX
-Power is kept. Some transmit
+Transmit stays as you left it, and so does Max TX Power. Some transmit
 features stay locked in this build whatever the switch says
 (`docs/TX_WATCHDOG.md` lists every path).
 
