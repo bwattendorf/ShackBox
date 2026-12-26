@@ -48,10 +48,13 @@ void settings_read(size_t off, void *dst, size_t n)
         strcpy(dst, "Q1ABC");
 }
 static int stop_at;                     /* the operator's STOP, at that call to the card */
+static void (*each_card)(void);
 int ls_on_card(void (*fn)(void *), void *arg)
 {
     if (stop_at && !--stop_at)
         ls_run_stop();
+    if (each_card)
+        each_card();
     fn(arg);
     return 0;
 }
@@ -653,6 +656,173 @@ static void kept_all_the_same(void)
     CHECK(card_fsck());
 }
 
+/* ---- the file on the card is what was signed, or it does not go ---- */
+
+static uint32_t tq8_at(const char *name, uint32_t *size)        /* its first sector's bytes in @image */
+{
+    uint32_t dir, cl;
+
+    CHECK_EQ(tq8_dir(0, &dir), 0);
+    CHECK_EQ(fat_find_in(dir, name, 0, &cl, size), 0);
+    return cluster_lba(cl) * 512;
+}
+static int spoiled;
+static void spoil(void)                 /* written and there: before the next call to the card a bit changes */
+{
+    uint32_t dir, cl, size;
+
+    if (!spoiled && !tq8_dir(0, &dir) && !fat_find_in(dir, "T261226A.TQ8", 0, &cl, &size)) {
+        image[cluster_lba(cl) * 512 + 100] ^= 1;
+        spoiled = 1;
+    }
+}
+static void changed(void)
+{
+    uint32_t at, size, dir;
+
+    /* the card has something else than what was signed: not signed, they wait */
+    fresh("-F 16", 16384, 3);
+    each_card = spoil;
+    CHECK_EQ(sign_(PHRASE), LSE_CARD);
+    each_card = 0;
+    CHECK(spoiled);
+    CHECK_EQ(ls_view()->signed_files, 0);
+    CHECK_EQ(book_text("LOG.STA"), -1);
+    app_again();
+    CHECK_EQ(ls_view()->waiting, 3);
+    CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+
+    /* two files; a bit of the first is another later: that one does not go,
+     * whoever asks, the other does */
+    fresh("-F 16", 16384, 2);
+    CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+    {
+        struct sbx_logj_entry e = contact(9, 1, "Q9NEW");
+
+        logged(&e);
+        book_put("LOG.ADI", adi, adi_n);
+    }
+    look_();
+    CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+    book_text("LOG.STA");
+    CHECK_EQ(times("F|T261226A.TQ8|") + times("F|T261226B.TQ8|"), 2);
+    at = tq8_at("T261226A.TQ8", &size);
+    CHECK(size > 64 && image[at] == 0x1f && image[at + 1] == 0x8b);
+    image[at + size - 1] ^= 1;
+    card_on();
+    app_again();
+    CHECK_EQ(file_(ls_run_one, "T261226A.TQ8"), LSE_CHANGED);
+    CHECK_STR(ls_end()->file, "T261226A.TQ8");
+    CHECK_EQ(srv.opened, 0);
+    CHECK_EQ(send_(), LSE_CHANGED);
+    CHECK_STR(ls_end()->file, "T261226A.TQ8");
+    CHECK_EQ(srv.opened, 1);
+    check_post("T261226B.TQ8");
+    CHECK_EQ(ls_view()->signed_files, 1);
+    image[at + size - 1] ^= 1;
+    card_on();
+    CHECK_EQ(send_(), LSE_DONE);
+    check_post("T261226A.TQ8");
+
+    /* one of another day under its name, longer; and taken off, signed anew */
+    fresh("-F 16", 16384, 2);
+    CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+    CHECK_EQ(tq8_dir(0, &dir), 0);
+    CHECK_EQ(fat_done(fat_write(dir, "T261226A.TQ8", text, 700, 0x5D97, 0)), 0);
+    CHECK_EQ(send_(), LSE_CHANGED);
+    CHECK_EQ(srv.opened, 0);
+    CHECK_EQ(fat_done(fat_delete(dir, "T261226A.TQ8")), 0);
+    CHECK_EQ(send_(), LSE_GONE);
+    CHECK_EQ(file_(ls_run_anew, "T261226A.TQ8"), LSE_ANEW);
+    look_();
+    CHECK_EQ(ls_view()->waiting, 2);
+    CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+    CHECK_EQ(send_(), LSE_DONE);
+    check_post("T261226B.TQ8");
+
+    /* its sum is not in LOG.STA (another program's work): not sent */
+    fresh("-F 16", 16384, 2);
+    CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+    {
+        int n = book_text("LOG.STA");
+        char *f = strstr((char *)text, "F|T2"), *e = f ? strchr(f, '\n') + 1 : 0;
+
+        CHECK(f != 0);
+        if (f) {
+            memmove(f, e, (size_t)((char *)text + n - e) + 1);
+            n -= (int)(e - f);
+        }
+        CHECK_EQ(sdp_write_dir(SDP_BOOK, 0x5D97, 0, &dir), 0);
+        CHECK_EQ(fat_done(fat_write(dir, "LOG.STA", text, (uint32_t)n, 0x5D97, 0)), 0);
+    }
+    app_again();
+    CHECK_EQ(ls_view()->signed_files, 1);
+    CHECK_EQ(send_(), LSE_CHANGED);
+    CHECK_EQ(srv.opened, 0);
+}
+
+/* only a page with "200" is an answer */
+static void status_line(void)
+{
+    static const char page[] = "<HTML><!-- .UPL. accepted -->\r\n<!-- .UPLMESSAGE. File queued -->\r\n</HTML>\r\n";
+    static const char *const first[] = { "HTTP/1.1 500 Error", "HTTP/1.1 403 Forbidden", "HTTP/1.0 302 Found",
+                                         "HTTP/1.1 2000 OK", "HTTP/1.1 20", "HTTP/2 200 OK", "FTP/1.1 200 OK", "" };
+    static char b[400];
+
+    for (unsigned i = 0; i < sizeof first / sizeof first[0]; i++)
+        for (int yes = 0; yes < 2; yes++) {
+            to_sign(2);
+            snprintf(b, sizeof b, "%s\r\nContent-Type: text/html\r\n\r\n%s", first[i],
+                     yes ? page : "<HTML><!-- .UPL. rejected -->\r\n<!-- .UPLMESSAGE. no -->\r\n</HTML>\r\n");
+            srv.answer = b;
+            CHECK_EQ(send_(), LSE_DOUBT);
+            app_again();
+            CHECK_EQ(ls_view()->doubt, 2);
+            CHECK_EQ(ls_view()->taken + ls_view()->refused + ls_view()->waiting, 0);
+        }
+    to_sign(2);
+    snprintf(b, sizeof b, "HTTP/1.0 200 OK\r\n\r\n%s", page);
+    srv.answer = b;
+    CHECK_EQ(send_(), LSE_DONE);
+}
+
+/* the link says it is open, the module has not checked it: asked twice */
+static void slack(void)
+{
+    to_sign(2);
+    srv.checked = 0;
+    srv.slack = 1;
+    CHECK_EQ(send_(), LSE_NOT_CHECKED);
+    CHECK_EQ(srv.sent, 0);
+    book_text("LOG.STA");
+    CHECK(!has("SENT"));
+    ls_run_with(NOW, today, 1);
+    ls_run_link();
+    CHECK_EQ(ls_end()->why, LSE_NO_LINK);
+}
+
+/* the passphrase goes as soon as it has opened the key: at every call to
+ * the card after that it is nowhere */
+static int left_in(const uint8_t *b, size_t n, const void *w, size_t k);
+static int looked, seen_;
+static void no_pass(void)
+{
+    if (phase == LSP_SIGN) {
+        looked++;
+        seen_ += secret.pass[0] != 0 || left_in((uint8_t *)span, sizeof span, PHRASE, 12);
+    }
+}
+static void pass_gone(void)
+{
+    fresh("-F 16", 16384, 3);
+    looked = seen_ = 0;
+    each_card = no_pass;
+    CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
+    each_card = 0;
+    CHECK(looked >= 2);
+    CHECK_EQ(seen_, 0);
+}
+
 /* ---- a certificate the ARRL did not issue: signed to look at, never sent ---- */
 
 static int on_the_card(const char *name);
@@ -1133,6 +1303,10 @@ int main(void)
     good("-F 32 -s 1", 40960);
     stopped_opening();
     wrong();
+    changed();
+    status_line();
+    slack();
+    pass_gone();
     kept_all_the_same();
     test_one();
     many();

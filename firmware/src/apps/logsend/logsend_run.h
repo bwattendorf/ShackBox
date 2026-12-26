@@ -68,6 +68,7 @@ enum {
     LSE_DAY,                            /* all of the day's file names used */
     LSE_OFF,                            /* a switch is OFF: nothing opened */
     LSE_GONE,                           /* the file is not on the card any more */
+    LSE_CHANGED,                        /* it is not what this radio signed: not sent */
     LSE_MARKED,                         /* the file is down as uploaded by hand */
     LSE_ANEW,                           /* a file that is gone: its contacts wait again */
     LSE_TEST,                           /* signed with a test certificate: a file to look at, in no journal, never sent */
@@ -78,7 +79,7 @@ struct ls_end {
     int why;                            /* LSE_* */
     int taken;                          /* contacts LoTW took, of this press */
     int signed_, files;                 /* contacts signed by it, and in how many files */
-    char file[13];                      /* a signed file on the card that was not sent; LSE_GONE: the one not there; "" none */
+    char file[13];                      /* a signed file on the card that was not sent; LSE_GONE, LSE_CHANGED: that one; "" none */
     char words[72];                     /* the server's, plain ASCII */
     struct ls_link link;                /* LSE_NOT_CHECKED, LSE_NO_NET, LSE_LINK, LSE_NO_LINK */
 };

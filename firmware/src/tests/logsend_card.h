@@ -194,6 +194,7 @@ static struct {
     const char *answer;                 /* 0: none, the line goes dead */
     int take;                           /* it breaks after so many bytes; 0 not */
     int dead_at;                        /* no answer at that opening (1 the first); 0 none */
+    int slack;                          /* it opens all the same when it was not checked */
     int stop_after;                     /* the operator's STOP after so many; 0 not */
     void (*on_byte)(void);              /* at its first byte */
     /* what it saw */
@@ -242,7 +243,7 @@ enum tcp_stream_state tcp_stream_state(int *err)
         *err = mod.err;
     if (!srv.open)
         return TCPS_IDLE;
-    if (srv.goes == TCPS_OPEN && !srv.checked && srv.secure == TCP_STREAM_TLS)
+    if (srv.goes == TCPS_OPEN && !srv.slack && !srv.checked && srv.secure == TCP_STREAM_TLS)
         return TCPS_NOT_VERIFIED;       /* as the real one: closed before a byte */
     if (srv_broken())
         return TCPS_BROKEN;

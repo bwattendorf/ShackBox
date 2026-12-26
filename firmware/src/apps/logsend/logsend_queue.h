@@ -149,10 +149,11 @@ struct ls_sta_file {
 /* A line of LOG.STA, read (logsend_queue.c has the forms). */
 #define LS_STA_LINE 160                 /* the longest, its end counted */
 struct ls_sta_line {
-    char kind;                          /* S N K G Q B */
+    char kind;                          /* S N K G Q B F */
     struct ls_sta_rec r;                /* S N K G Q; G: LSQ_SIGNED or LSQ_BYHAND */
     uint32_t sum;                       /* K G */
-    struct ls_sta_file f;               /* B */
+    struct ls_sta_file f;               /* B; F: its name only */
+    uint8_t hash[32];                   /* F: the file's SHA-256 */
     const char *words;                  /* N: into the line, not ended */
     uint32_t words_n;
     const uint8_t *at;                  /* where it begins */
@@ -165,6 +166,8 @@ int logsend_sta_line(const uint8_t *data, uint32_t n, struct ls_sta_line *l);
 int logsend_sta_sum(uint8_t *buf, uint32_t cap, uint32_t *len, uint32_t id, uint16_t rev, uint32_t sum);
 int logsend_sta_own(uint8_t *buf, uint32_t cap, uint32_t *len, uint32_t id, uint16_t rev, int state, uint32_t sum);
 int logsend_sta_file(uint8_t *buf, uint32_t cap, uint32_t *len, const struct ls_sta_file *f);
+/* what the signed file @name was when it was signed: its SHA-256 */
+int logsend_sta_hash(uint8_t *buf, uint32_t cap, uint32_t *len, const char *name, const uint8_t hash[32]);
 
 /* Append one record (one '\n'-ended line, the words in one after it) to
  * the LOG.STA bytes at @buf (used *@len of @cap), with @msg (may be "" or

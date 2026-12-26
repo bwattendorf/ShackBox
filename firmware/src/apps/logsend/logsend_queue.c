@@ -184,6 +184,16 @@ int logsend_sta_file(uint8_t *buf, uint32_t cap, uint32_t *len, const struct ls_
                               f->words));
 }
 
+int logsend_sta_hash(uint8_t *buf, uint32_t cap, uint32_t *len, const char *name, const uint8_t hash[32])
+{
+    char line[LS_STA_LINE];
+    int n = format(line, sizeof line, "F|%s|", name);
+
+    for (int i = 0; i < 32; i++)
+        n += format(line + n, sizeof line - (unsigned)n, "%02x", hash[i]);
+    return seal_put(buf, cap, len, line, n);
+}
+
 /* the next field of [*p, end) up to a '|', into @out: its length, or -1
  * none left or too long */
 static int field(const char **p, const char *end, char *out, int size)
@@ -295,6 +305,18 @@ int logsend_sta_line(const uint8_t *data, uint32_t n, struct ls_sta_line *l)
             return 0;
         l->r.state = same(t, "STOP") ? LSQ_STOP : LSQ_CLEAR;
         return same(t, "STOP") || same(t, "CLEAR");
+    case 'F':
+        if (field(&p, end, l->f.name, sizeof l->f.name) < 1 || end - p != 64)
+            return 0;
+        for (int i = 0; i < 64; i++) {
+            char h[2] = { p[i], 0 };
+            const char *q = h;
+
+            if (!number(&q, h + 1, 16, &v))
+                return 0;
+            l->hash[i / 2] = (uint8_t)(l->hash[i / 2] << 4 | v);
+        }
+        return 1;
     case 'B': {
         uint32_t tries, i;
 

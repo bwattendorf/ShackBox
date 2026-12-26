@@ -258,6 +258,20 @@ int main(void)
         CHECK_STR(l.f.words, "bad  cert  ");
         for (uint32_t n = 0; n < len - 2; n++)  /* a cut anywhere in it */
             CHECK(!logsend_sta_line(buf, n, &l));
+        {
+            uint8_t hash[32];
+            uint32_t at = 0;
+
+            for (int i = 0; i < 32; i++)
+                hash[i] = (uint8_t)(i * 37 + 5);
+            CHECK(logsend_sta_hash(buf + len, (uint32_t)sizeof buf - len, &at, "T261226A.TQ8", hash) == 0);
+            CHECK(at == 2 + 12 + 1 + 64 + 3 + 2);
+            CHECK(logsend_sta_line(buf + len, at, &l) && l.kind == 'F' && !strcmp(l.f.name, "T261226A.TQ8"));
+            CHECK(!memcmp(l.hash, hash, sizeof hash));
+            for (uint32_t n = 0; n < at - 2; n++)
+                CHECK(!logsend_sta_line(buf + len, n, &l));
+            CHECK(!logsend_sta_line((const uint8_t *)"F|T261226A.TQ8|0123*7A\n", 24, &l));
+        }
         CHECK(logsend_sta_file(buf, len - 1, &(uint32_t){ 0 }, &f) == -1);
 
         /* a contact in a signed file: no S line, so the rest of the radio

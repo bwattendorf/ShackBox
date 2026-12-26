@@ -3328,6 +3328,7 @@ LOGSEND_E_NO_NET=LoTW could not be reached. Nothing was sent.
 LOGSEND_E_NOT_CHECKED=Not sent: the radio could not check that the server is LoTW's.
 LOGSEND_E_DAY=Too many files today. Go on tomorrow.
 LOGSEND_E_GONE=%s is not on the card any more. Touch FILES: MARK AS SENT if you uploaded it yourself, else SIGN ANEW.
+LOGSEND_E_CHANGED=%s on the card is not the file that this radio signed, so it was not sent. Delete it from the card, then FILES, SIGN ANEW.
 LOGSEND_E_CARD=The card could not be read or written.
 LOGSEND_E_SIGNED=%d contacts signed, not sent.
 LOGSEND_E_TEST=%d contacts signed with a TEST certificate, to look at: %s\\%s\\%s on the card. It is never sent, and the contacts still wait.

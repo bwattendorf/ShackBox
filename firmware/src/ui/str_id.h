@@ -3284,6 +3284,7 @@ enum str_id {
     STR_LOGSEND_E_NOT_CHECKED,
     STR_LOGSEND_E_DAY,
     STR_LOGSEND_E_GONE,
+    STR_LOGSEND_E_CHANGED,
     STR_LOGSEND_E_CARD,
     STR_LOGSEND_E_SIGNED,
     STR_LOGSEND_E_TEST,
@@ -6969,6 +6970,7 @@ enum str_id {
 #define STR_LOGSEND_E_NOT_CHECKED_EN "Not sent: the radio could not check that the server is LoTW's."
 #define STR_LOGSEND_E_DAY_EN "Too many files today. Go on tomorrow."
 #define STR_LOGSEND_E_GONE_EN "%s is not on the card any more. Touch FILES: MARK AS SENT if you uploaded it yourself, else SIGN ANEW."
+#define STR_LOGSEND_E_CHANGED_EN "%s on the card is not the file that this radio signed, so it was not sent. Delete it from the card, then FILES, SIGN ANEW."
 #define STR_LOGSEND_E_CARD_EN "The card could not be read or written."
 #define STR_LOGSEND_E_SIGNED_EN "%d contacts signed, not sent."
 #define STR_LOGSEND_E_TEST_EN "%d contacts signed with a TEST certificate, to look at: %s\\%s\\%s on the card. It is never sent, and the contacts still wait."
@@ -10648,6 +10650,7 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_E_NOT_CHECKED",
     "LOGSEND_E_DAY",
     "LOGSEND_E_GONE",
+    "LOGSEND_E_CHANGED",
     "LOGSEND_E_CARD",
     "LOGSEND_E_SIGNED",
     "LOGSEND_E_TEST",

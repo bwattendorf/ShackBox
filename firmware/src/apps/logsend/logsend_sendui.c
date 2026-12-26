@@ -310,6 +310,9 @@ static const char *end_text(const struct ls_end *r)
     case LSE_GONE:
         lv_snprintf(b, sizeof b, T(E_GONE), r->file);
         return b;
+    case LSE_CHANGED:
+        lv_snprintf(b, sizeof b, T(E_CHANGED), r->file);
+        return b;
     case LSE_TEST: {
         char dir[40];
 
@@ -358,7 +361,7 @@ static void say_end(const struct ls_end *r)
     say(end_text(r), r->why == LSE_DONE || r->why == LSE_SIGNED || r->why == LSE_MARKED || r->why == LSE_ANEW ||
         r->why == LSE_LINK);
     s.offer = r->link.why >= LSL_ROOT && r->link.why <= LSL_SIGNER && r->link.roots == LSR_OFF;
-    if (!r->file[0] || r->why == LSE_GONE || r->why == LSE_TEST)
+    if (!r->file[0] || r->why == LSE_GONE || r->why == LSE_CHANGED || r->why == LSE_TEST)
         return;
     sdp_path(SDP_LOGS, SDP_AT_WRITE, dir, sizeof dir);
     n = (int)strlen(s.said);

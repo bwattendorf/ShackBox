@@ -8,6 +8,7 @@
 #include "errors.h"
 #include "fat.h"
 #include "lib.h"
+#include "sha256.h"
 #include "log.h"
 #include "log_locs.h"
 #include "logsend_job.h"
@@ -32,6 +33,7 @@
 struct member { uint32_t id, sum; uint16_t rev; };
 struct out {                            /* a file to go */
     char name[13];
+    uint8_t hash[32];                   /* its SHA-256 as it was signed; 0: not known */
     int n;
     struct member of[LS_PER_FILE];
 };
@@ -622,6 +624,15 @@ static void stamp(struct ls_sta_file *f)
     f->time = (uint32_t)(t.hh * 10000 + t.mm * 100 + t.ss);
 }
 
+/* is what was read into @m.tq8 what this radio signed? */
+static int as_signed(const struct out *o, uint32_t n)
+{
+    uint8_t is[32];
+
+    sha256(m.tq8, n, is);
+    return !memcmp(is, o->hash, sizeof is);
+}
+
 /* contacts of @m.pick the library did not sign, on the list of the
  * refused: they would be tried at every press */
 static int not_signed(const int32_t *how, const uint16_t *pick, int n)
@@ -645,7 +656,8 @@ static int not_signed(const int32_t *how, const uint16_t *pick, int n)
     return len ? append(len) : 0;
 }
 
-/* @o's contacts SIGNED, and the file's line after them, in one append */
+/* @o's file's sum and its contacts SIGNED, and the file's line after them,
+ * in one append */
 static int signed_down(const struct out *o)
 {
     struct ls_sta_file f = { .state = LSF_SIGNED };
@@ -653,6 +665,8 @@ static int signed_down(const struct out *o)
 
     memcpy(f.name, o->name, sizeof f.name);
     stamp(&f);
+    if (logsend_sta_hash(m.add, ADD_MAX, &len, o->name, o->hash))
+        return -1;
     for (int i = 0; i < o->n; i++)
         if (logsend_sta_own(m.add, ADD_MAX, &len, o->of[i].id, o->of[i].rev, LSQ_SIGNED, o->of[i].sum))
             return -1;
@@ -716,10 +730,16 @@ static int sign(void)
         if (!r)
             continue;
         f.n = (uint32_t)len;
+        sha256(m.tq8, f.n, o.hash);
         if (ls_on_card(c_new, &f))
             return LSE_CARD;
         if (f.r)
             return f.r;
+        /* the card may have said yes to something else: read back */
+        if (ls_on_card(c_load, &f) || f.r || !as_signed(&o, f.n)) {
+            LOGW("%s: not on the card as it was signed", o.name);
+            return LSE_CARD;
+        }
         o.n = 0;
         for (int i = 0; i < n; i++)
             if (!how[i]) {
@@ -807,7 +827,9 @@ static int send_file(const struct out *o, int first, int tries)
     stamp(&g.f);
     if (ls_on_card(c_load, &f))
         return LSE_CARD;
-    if (first || f.r == LSE_GONE)
+    if (!f.r && !as_signed(o, f.n))     /* (none known reads as zeros: no file's) */
+        f.r = LSE_CHANGED;
+    if (first || f.r == LSE_GONE || f.r == LSE_CHANGED)
         memcpy(end.file, o->name, sizeof end.file);
     if (f.r)
         return f.r;
@@ -833,7 +855,9 @@ static int send_file(const struct out *o, int first, int tries)
     case LSN_NO_NET:    return LSE_NO_NET;
     default:            return LSE_DOUBT;
     }
-    status = sbx_tq8_upload_reply(m.reply, (int)n, reply_words, sizeof reply_words, &w);
+    /* a yes or a no only in a page the server says is one: "200" */
+    status = n > 13 && !memcmp(m.reply, "HTTP/1.", 7) && !memcmp(m.reply + 8, " 200", 4) && m.reply[12] <= ' ' ?
+             sbx_tq8_upload_reply(m.reply, (int)n, reply_words, sizeof reply_words, &w) : SBX_TQ8_UPL_NONE;
     for (int i = 0; i < (int)sizeof end.words - 1 && i < w; i++)
         end.words[i] = reply_words[i] >= ' ' && reply_words[i] <= '~' ? (char)reply_words[i] : ' ';
     if (status != SBX_TQ8_UPL_ACCEPTED && status != SBX_TQ8_UPL_REJECTED) {
@@ -875,6 +899,11 @@ static void on_member(const struct ls_sta_line *l, void *ctx)
             c->run[c->n++] = (struct member){ l->r.id, l->sum, l->r.rev };
         return;
     }
+    if (l->kind == 'F') {
+        if (!strcmp(l->f.name, c->name))
+            memcpy(c->o->hash, l->hash, sizeof c->o->hash);
+        return;
+    }
     if (l->kind == 'K') {               /* of the SENT line before it */
         if (c->n && c->kind == 'S' && c->run[c->n - 1].id == l->r.id)
             c->run[c->n - 1].sum = l->sum;
@@ -894,7 +923,7 @@ static int members(const char *name, struct out *o)
     memset(&c, 0, sizeof c);
     c.name = name;
     c.o = o;
-    o->n = 0;
+    memset(o, 0, sizeof *o);
     memcpy(o->name, name, sizeof o->name);
     return sta_lines(on_member, &c) || !o->n ? -1 : 0;
 }
@@ -926,6 +955,7 @@ static int send(void)
     uint8_t want[LS_FILES];             /* as things are now: each file once a press, whatever comes of it */
     int n = state.files, r = may();
     char gone_[13] = "";
+    int why = LSE_DONE;
 
     if (r)
         return r;
@@ -933,12 +963,13 @@ static int send(void)
         want[i] = state.file[i].state == LSF_SIGNED || due(&state.file[i]);
     for (int i = 0; i < n; i++)
         if (want[i] && (r = go(&state.file[i]))) {
-            if (r != LSE_GONE)
+            if (r != LSE_GONE && r != LSE_CHANGED)
                 return r;               /* one that did not go stays, for the next press */
+            why = r;
             memcpy(gone_, end.file, sizeof gone_);      /* said at the end: the others go all the same */
         }
     memcpy(end.file, gone_, sizeof end.file);
-    return gone_[0] ? LSE_GONE : LSE_DONE;
+    return why;
 }
 
 void ls_run_send(void)
