@@ -85,7 +85,19 @@ radios; ShackBox speaks DMR and is not a Motorola product. **Cross-mode** (XCODE
   keep to your own licence.
 - JS8's word list (`\IC-705\JS8JSC.BIN`) is in the release's zip, not in
   the web installer or the online update. Without the file, JS8 text that
-  uses it shows as not readable.
+  uses it shows as not readable. Tested on a computer only.
+
+## Credit: JS8 and its word list
+
+JS8's word list comes from **JS8Core**, which states that it is relicensed
+under MIT. It is a separate file on the card (`JS8JSC.BIN`), and JS8 still
+works without it. JS8Core asks that third-party rights in it be reviewed
+before release. We have asked the JS8Call team and will remove it if they
+object.
+
+JS8Core: (c) 2025 js8core contributors, (c) 2018 Jordan Sherer, (c) 2026
+JS8Call (Official); its NOTICE also names Kelly-Shane Fuller. ShackBox is a
+separate project and is not endorsed by any of them.
 
 ## Report a bug
 
