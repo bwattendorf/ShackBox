@@ -64,6 +64,7 @@ enum tx_guard_why {
     TXG_TEMP_SENSOR,                    /* the PA's temperature sensor open or shorted: until it reads again */
     TXG_TEMP_STALE,                     /* the PA's temperature not read (since the start, or for a while) */
     TXG_SUPPLY,                         /* the supply's voltage under the radio's lowest threshold */
+    TXG_SUPPLY_HIGH,                    /* ... or too high: TX_GUARD_VDL_HIGH */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -1300,7 +1301,14 @@ const char *tx_guard_thermal_text(void);
  * under the lowest threshold 0, and TXG_SUPPLY (a transmission: at its
  * TX_GUARD_SUPPLY_LOWth such reading, running or not: a flat battery comes
  * back each time the drive goes down). VDL follows a falling reading at
- * once, a rising one only once it is 20 counts higher. */
+ * once, a rising one only once it is 20 counts higher.
+ * Too high (ours; what stock does is not known): Icom's upper limit is
+ * 15.9 V, TX_GUARD_VDL_HIGH. A reading there or over, the end of the scale
+ * too, holds the drive at MIN at once; the TX_GUARD_HIGH_N-th with no run of
+ * as many good ones between refuses every key-up and cuts a transmission,
+ * TXG_SUPPLY_HIGH (0.3 s in transmit, 1.5 s in receive). It ends by itself
+ * after TX_GUARD_HIGH_N readings running under TX_GUARD_VDL_HIGH_BACK. The
+ * raw reading, not the filtered one, and without the radio's thresholds. */
 enum { TXG_PWR_BATTERY, TXG_PWR_USB, TXG_PWR_DC };
 #define TX_GUARD_BATT_MAX_PCT 50        /* 5 W on the drive table (service manual 5-4) */
 #define TX_GUARD_PWR_OLD_MS   3000      /* the charger is asked once a second */
@@ -1309,6 +1317,9 @@ enum { TXG_PWR_BATTERY, TXG_PWR_USB, TXG_PWR_DC };
 #define TX_GUARD_VDL_FULL     1020      /* the end of the scale (1023: no sample): not known */
 #define TX_GUARD_SUPPLY_LOW   3
 #define TX_GUARD_DC_MISS      2
+#define TX_GUARD_VDL_HIGH     821       /* 15.9 V: 13.8 V + 15 % */
+#define TX_GUARD_VDL_HIGH_BACK 801      /* 15.5 V */
+#define TX_GUARD_HIGH_N       3
 void tx_guard_supply_feed(uint32_t ms, uint32_t word, uint32_t age, int power, unsigned polls, uint32_t power_age);
 /* the radio's own thresholds, 0.1 V each: @b[0] EEPROM 0x3FE33 no limit at
  * and over, [1] 0x3FE34 5 W at and under, [2] 0x3FE8D 5 W down to here, [3]
@@ -1317,6 +1328,11 @@ void tx_guard_supply_feed(uint32_t ms, uint32_t word, uint32_t age, int power, u
 int tx_guard_supply_cal(const uint8_t *b);
 int tx_guard_vdl_of(int tenths);        /* 0.1 V as VDL counts (stock's conversion) */
 int tx_guard_vdl_mv(int counts);        /* and back, mV */
+/* the bench check of "too high" without such a supply ("tx volt", the USB
+ * console): @counts taken for it where they are higher than the reading, and
+ * for nothing else, so it can only make transmit stricter. -1: off again. In
+ * RAM, gone at every start. 0 done, -1 refused (not @local, no such reading) */
+int tx_guard_supply_force(int counts, int local);
 /* the most the supply allows of a drive @d on the table @t */
 uint8_t tx_guard_supply_drive(const uint8_t *t, uint8_t d);
 struct tx_guard_supply {
@@ -1328,6 +1344,8 @@ struct tx_guard_supply {
     int cal;                            /* 1: the thresholds are the radio's */
     int th[4];                          /* them, counts, as tx_guard_supply_cal's order */
     int none;                           /* TXG_SUPPLY now */
+    int high;                           /* readings too high (the drive at MIN); TX_GUARD_HIGH_N: TXG_SUPPLY_HIGH now */
+    int forced;                         /* "tx volt"; -1 none */
 };
 void tx_guard_supply(struct tx_guard_supply *s);
 /* Max TX Power on the battery (stock's "Max TX Power (Battery Pack)"),

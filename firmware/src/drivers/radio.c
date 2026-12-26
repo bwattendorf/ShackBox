@@ -3258,13 +3258,13 @@ static int take_ask(int *src)
  * allow changes */
 static void tx_readings_log(void)
 {
-    static int down = -1, stop, late, dc, none;
+    static int down = -1, stop, late, dc, none, high;
     struct tx_guard_thermal t;
     struct tx_guard_supply s;
 
     tx_guard_thermal(&t);
     tx_guard_supply(&s);
-    if (down >= 0 && t.down == down && t.stop == stop && t.late == late && s.dc == dc && s.none == none)
+    if (down >= 0 && t.down == down && t.stop == stop && t.late == late && s.dc == dc && s.none == none && s.high == high)
         return;
     if (down >= 0 && (t.stop > stop || t.late > late || s.none > none || t.down > down))   /* not the start's "none yet" */
         LOGW("TX: PA temperature %d counts (sensor %d%s), %s", t.counts, t.real,
@@ -3272,8 +3272,8 @@ static void tx_readings_log(void)
     else
         LOGI("TX: PA temperature %d counts, %s", t.counts, tx_guard_thermal_text());
     LOGI("TX: %s, supply %d mV (VDL %d)%s: at most %d%% RF POWER, %s", s.dc ? "external DC" : "as on the battery",
-         s.vdl_mv, s.vdl, s.none ? ", TOO LOW" : "", tx_guard_ceiling(), tx_guard_ceiling_text());
-    down = t.down, stop = t.stop, late = t.late, dc = s.dc, none = s.none;
+         s.vdl_mv, s.vdl, s.none ? ", TOO LOW" : s.high >= TX_GUARD_HIGH_N ? ", TOO HIGH" : s.high ? ", a reading too high: MIN" : "", tx_guard_ceiling(), tx_guard_ceiling_text());
+    down = t.down, stop = t.stop, late = t.late, dc = s.dc, none = s.none, high = s.high;
 }
 
 /* radio_poll()'s part: 1 while transmitting (the rest waits) */
@@ -3647,10 +3647,10 @@ static int tx_poll(void)
         LOGW("TX cut: SWR above 5:1 (the interrupt's check); latched: let go of PTT, then \"tx clear\"");
         tx_cut = 1;
     }
-    if (!tx_cut) {                      /* the PA too hot, how hot not known, or its supply too low */
+    if (!tx_cut) {                      /* the PA too hot, how hot not known, or its supply too low or too high */
         int w = tx_guard_latched();
 
-        if (w == TXG_HOT || w == TXG_TEMP_SENSOR || w == TXG_TEMP_STALE || w == TXG_SUPPLY) {
+        if (w == TXG_HOT || w == TXG_TEMP_SENSOR || w == TXG_TEMP_STALE || w == TXG_SUPPLY || w == TXG_SUPPLY_HIGH) {
             struct tx_guard_thermal t;
 
             tx_guard_thermal(&t);

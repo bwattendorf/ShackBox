@@ -4218,9 +4218,9 @@ def stock_protections(root, files, radio, guard):
                  if "sim" not in p.parts and p.name != "tx_guard.c" and re.search(r"\b%s\(" % name, s)]
         ok(users == [("drivers/radio.c", 1)], "%s: radio.c alone, once (%s)" % (name, users))
     cut = re.search(r"if \(!tx_cut\) \{ int w = tx_guard_latched\(\); if \(w == TXG_HOT \|\| w == TXG_TEMP_SENSOR \|\| "
-                    r"w == TXG_TEMP_STALE \|\| w == TXG_SUPPLY\) \{[^{}]*tx_cut = 1; \} \}", poll)
+                    r"w == TXG_TEMP_STALE \|\| w == TXG_SUPPLY \|\| w == TXG_SUPPLY_HIGH\) \{[^{}]*tx_cut = 1; \} \}", poll)
     ok(cut is not None and poll.find("tx_guard_elapse(") < cut.start() < poll.find("tx_protect(&protect_drive)")
-       < poll.find("tx_off();"), "tx_poll(): too hot, not read or no supply cuts a transmission, on the normal way down")
+       < poll.find("tx_off();"), "tx_poll(): too hot, not read, no supply or too much cuts a transmission, on the normal way down")
     # once cut it stays cut: tx_cut goes back to 0 at a key-up and after tx_poll is through with the end, nowhere else
     zero = [m.start() for m in re.finditer(r"\btx_cut = 0;", flat(radio))]
     key = flat(radio).find("tx_guard_keyed(1)")
@@ -4269,22 +4269,28 @@ def stock_protections(root, files, radio, guard):
     # inside tx_guard: what the readings do reaches every key-up and every drive
     lat = flat(body(guard, "tx_guard_latched"))
     ok(re.search(r"if \(st\.fault\) return TXG_FAULT; if \(pa\.bad\) return TXG_TEMP_SENSOR; if \(st\.temp_stop\) return TXG_HOT; "
-                 r"if \(pa\.armed && pa\.late == 2\) return TXG_TEMP_STALE; if \(ps\.armed && ps\.none\) return TXG_SUPPLY;", lat)
-       is not None, "tx_guard_latched(): heat, its sensor, no reading, no supply")
+                 r"if \(pa\.armed && pa\.late == 2\) return TXG_TEMP_STALE; if \(ps\.armed && ps\.none\) return TXG_SUPPLY; "
+                 r"if \(ps\.armed && ps\.high >= TX_GUARD_HIGH_N\) return TXG_SUPPLY_HIGH;", lat)
+       is not None, "tx_guard_latched(): heat, its sensor, no reading, no supply, too much")
     ok("m = m < b ? m : b;" in flat(body(guard, "tx_guard_ceiling")) and "if (as_battery())" in body(guard, "tx_guard_ceiling") and
        re.fullmatch(r"\{? ?return ps\.armed && \(!ps\.dc \|\| \(ps\.kept && st\.keyed\)\); ?\}?", flat(body(guard, "as_battery")).strip()) is not None,
        "tx_guard_ceiling(): not on external DC, the battery's")
     tgt = flat(body(guard, "tx_guard_drive_target"))
     ok("if (held_at_min()) d = t[0];" in tgt and tgt.count("return") == 2 and
        "return tx_guard_supply_drive(t, d > cap ? cap : d);" in tgt, "tx_guard_drive_target(): MIN when hot or not read, and the supply's own limit")
-    ok("return st.folded || st.temp_down || (pa.armed && (pa.late || pa.odd));" in flat(body(guard, "held_at_min")), "held_at_min()")
+    ok("return st.folded || st.temp_down || (pa.armed && (pa.late || pa.odd)) || (ps.armed && ps.high);" in flat(body(guard, "held_at_min")), "held_at_min()")
     m = re.search(r"#define TX_GUARD_BATT_MAX_PCT (\d+)", (root / "drivers/tx_guard.h").read_text())
     ok(m is not None and int(m.group(1)) == 50, "the battery's most is the drive table's 5 W point")
     # the bench's made-up reading: the USB console's word, saved nowhere
     force = [(p.relative_to(root).as_posix(), re.findall(r"\btx_guard_temp_force\((\w+, \w+\(\)|[^()]*)\)", s)) for p, s in files.items()
              if p.name != "tx_guard.c" and "tx_guard_temp_force" in s]
     ok(force == [("remote/dsp_cmd.c", ["v, remote_local()"])], "tx_guard_temp_force: \"tx temp\" on the USB console only (%s)" % force)
-    ok('"temp",' in body(guard, "tx_guard_console_ok"), "tx_guard_console_ok: \"temp\" USB only")
+    ok('"temp", "volt",' in body(guard, "tx_guard_console_ok"), "tx_guard_console_ok: \"temp\" and \"volt\" USB only")
+    force = [(p.relative_to(root).as_posix(), re.findall(r"\btx_guard_supply_force\((\w+, \w+\(\)|[^()]*)\)", s)) for p, s in files.items()
+             if p.name != "tx_guard.c" and "tx_guard_supply_force" in s]
+    ok(force == [("remote/dsp_cmd.c", ["v, remote_local()"])], "tx_guard_supply_force: \"tx volt\" on the USB console only (%s)" % force)
+    ok(guard.count("ps.forced1 - 1") == 3 and guard.count("ps.forced1") == 4 and "r = ps.forced1 - 1;" in body(guard, "supply_high") and
+       "if (ps.forced1 - 1 > r)" in body(guard, "supply_high"), "\"tx volt\": the higher of the two, for \"too high\" alone")
     ok("pa.forced1 - 1 > c" in body(guard, "tx_guard_temp_feed"), "tx_guard_temp_feed(): the hotter of the two")
     # RF POWER is kept as the operator set it, under Max TX Power; what holds it now is asked at every drive
     ui = strip_comments((root / "app/radio_ui.c").read_text())

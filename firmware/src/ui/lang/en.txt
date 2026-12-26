@@ -1358,6 +1358,7 @@ HOTSPOT_RFW_SWR=high SWR (latched)
 HOTSPOT_RFW_HOT=PA temperature
 HOTSPOT_RFW_BATT=battery empty (no DC)
 HOTSPOT_RFW_SUPPLY=supply voltage too low
+HOTSPOT_RFW_SUPPLY_HIGH=supply voltage too high
 HOTSPOT_RFW_LIMIT=transmit limit reached
 HOTSPOT_RFW_PTT_LOCK=PTT Lock is on
 HOTSPOT_RFW_RX_PAGE=a receive-only page is open

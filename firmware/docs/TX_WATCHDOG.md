@@ -425,7 +425,7 @@ budget and key-down that keep the duty bounded while the gap is 0.
   may want `tx on` and `ft8 unlock` USB-only too.
 - The PA's temperature, the power source and the supply's voltage are fed
   to `tx_guard` at every poll since 2026-12-26 (docs/TX_SAFETY.md, top): too
-  hot, not read or too low refuses every source, the automatic ones too, and
+  hot, not read, too low or too high refuses every source, the automatic ones too, and
   cuts a transmission. Not yet seen on the radio.
 - The SWR thresholds rest on the radio's own calibration; check on the
   bench.

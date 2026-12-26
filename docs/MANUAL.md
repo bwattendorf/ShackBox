@@ -270,6 +270,12 @@ These hold for every transmission, whatever page started it:
   voltage too low"). A battery so flat that it gives way three times in one
   transmission ends it. The exact voltages are set in each radio at the
   factory; the USB console's `tx st` shows yours.
+- **High supply voltage.** From 15.9 V the radio does not transmit ("supply
+  voltage too high"), and a transmission ends after about a third of a
+  second. It comes back by itself under 15.5 V. This protects against a wrong
+  or faulty supply only while the radio still works: never connect more than
+  the 13.8 V DC (15.9 V at most) the radio is made for. Not yet checked
+  against a voltmeter on the radio.
 - **PA protection** (from Open705): too much reflected power or PA current
   folds the drive back, or ends the transmission.
 - **Time-out timer.** 3 minutes by default (1 to 30 minutes at SET >

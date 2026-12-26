@@ -109,11 +109,20 @@ handle it"):
   made-up THML in place of the real one only while it is the hotter; `tx
   temp off` or a restart ends it. `tx st` and `tx guard` say the reading,
   the source, the ceiling and why.
-- **Not there yet:** nothing acts on a supply that is too high (over
-  15.9 V; what stock does is not known). Proposed: refuse to key, and cut,
-  at VDL 821 counts (15.9 V) and over on three readings running, once the
-  scale has been checked against a voltmeter. TX Delay for an external
-  amplifier (1.8) is not built.
+- **Supply too high (the same; ours, what stock does is not known):** VDL
+  821 counts (15.9 V, Icom's upper limit) and over, the end of the scale
+  too, on the raw reading, not the filtered one, and also when the radio's
+  thresholds were not read. The first such reading holds the drive at MIN at
+  once. The third, with no three good ones running between, refuses every
+  keying and cuts a transmission by the normal way down: 0.3 s in transmit,
+  1.5 s in receive. Back by itself after three running under 801 (15.5 V);
+  one false reading costs only the MIN drive for three readings (0.3 s, in
+  receive 1.5 s). "supply voltage too high" on the screen. **The scale has
+  not been checked against a voltmeter at this end:** the volts come from
+  stock's own conversion. `tx volt N` (USB console) puts in a made-up reading
+  for this check alone, only while it is the higher; `tx volt off` or a
+  restart ends it.
+- **Not there yet:** TX Delay for an external amplifier (1.8) is not built.
 
 Sources and tags, in the style of Open705's own notes:
 

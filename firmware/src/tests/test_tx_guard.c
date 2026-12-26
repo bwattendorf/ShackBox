@@ -3988,6 +3988,147 @@ static void supply_curve(void)
     tx_guard_keyed(0);
 }
 
+/* the supply too high (15.9 V, VDL 821): MIN at the first reading, refused
+ * and cut at the third, back after three running under 801 */
+static void supply_too_high(void)
+{
+    static const int power[] = { TXG_PWR_DC, TXG_PWR_BATTERY, TXG_PWR_USB, -1 };
+    struct tx_guard_supply s;
+    char n[80];
+
+    CHECK_EQ(TX_GUARD_VDL_HIGH, 821);   /* the first count that is 15.9 V, rounded, on the scale the low side has */
+    CHECK_EQ((tx_guard_vdl_mv(TX_GUARD_VDL_HIGH) + 5) / 10, 1590);
+    CHECK_EQ((tx_guard_vdl_mv(TX_GUARD_VDL_HIGH - 1) + 5) / 10, 1588);
+    CHECK_EQ((tx_guard_vdl_mv(TX_GUARD_VDL_HIGH_BACK) + 5) / 10, 1552);
+    /* every reading, whatever the source, the thresholds read or not */
+    for (int cal = 0; cal < 2; cal++)
+        for (int p = 0; p < 4; p++)
+            for (int v = 0; v < 1024; v++) {
+                healthy();
+                if (!cal)
+                    tx_guard_supply_cal(0);
+                supply(10, 700, power[p]);
+                for (int k = 1; k <= 5; k++) {
+                    supply(10, v, power[p]);
+                    tx_guard_supply(&s);
+                    CHECK_EQ(s.high, v < 821 ? 0 : k < 3 ? k : 3);
+                    if (v >= 821) {
+                        CHECK(tx_guard_drive_target(drv, 100, -1) <= drv[0]);
+                        CHECK(tx_guard_drive_target(drv, 100, 0xFF) <= drv[0]);
+                        CHECK_EQ(tx_guard_latched(), k < 3 ? TXG_OK : TXG_SUPPLY_HIGH);
+                    } else {
+                        CHECK(tx_guard_latched() != TXG_SUPPLY_HIGH);
+                    }
+                }
+            }
+    /* refused, whoever asks; "tx clear" does not end it; every reading of
+       801 and over starts the way back again */
+    healthy();
+    for (int k = 0; k < 3; k++)
+        supply(500, 830, TXG_PWR_DC);
+    all_refused(TXG_SUPPLY_HIGH, __LINE__);
+    CHECK_STR(tx_guard_why_text(TXG_SUPPLY_HIGH), "supply voltage too high");
+    CHECK_EQ(tx_guard_clear(), 0);
+    CHECK_EQ(mic(), TXG_SUPPLY_HIGH);
+    for (int k = 0; k < 20; k++) {
+        supply(500, k % 3 == 2 ? 801 + k : 800, TXG_PWR_DC);
+        CHECK_EQ(mic(), TXG_SUPPLY_HIGH);
+        CHECK_EQ(tx_guard_drive_target(drv, 100, -1), drv[0]);
+    }
+    supply(500, 810, TXG_PWR_DC);
+    supply(500, 800, TXG_PWR_DC);
+    supply(500, 800, TXG_PWR_DC);
+    CHECK_EQ(mic(), TXG_SUPPLY_HIGH);
+    for (int k = 0; k < 100; k++)       /* polls without a new reading count nothing */
+        tx_guard_supply_feed(10, vdl_last, 0, TXG_PWR_DC, pw_polls, 0);
+    CHECK_EQ(mic(), TXG_SUPPLY_HIGH);
+    supply(500, 800, TXG_PWR_DC);
+    CHECK_EQ(mic(), TXG_OK);
+    CHECK_EQ(tx_guard_drive_target(drv, 100, -1), drv[6]);
+    /* and it does not come back with one reading more */
+    supply(500, 821, TXG_PWR_DC);
+    CHECK_EQ(mic(), TXG_OK);
+    /* one false one: MIN until three good ones, under 821 is good then */
+    healthy();
+    CHECK_EQ(mic(), TXG_OK);
+    tx_guard_keyed(1);
+    supply(100, 1023, TXG_PWR_DC);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    CHECK_EQ(tx_guard_drive_target(drv, 100, -1), drv[0]);
+    for (int k = 0; k < 3; k++) {
+        CHECK_EQ(tx_guard_drive_target(drv, 100, 0xFF), drv[0]);
+        supply(100, 815, TXG_PWR_DC);
+        CHECK_EQ(tx_guard_latched(), TXG_OK);
+    }
+    CHECK_EQ(tx_guard_drive_target(drv, 100, -1), drv[6]);
+    /* three, not running, are a supply that is too high; two then three good are not */
+    supply(100, 822, TXG_PWR_DC);
+    supply(100, 700, TXG_PWR_DC);
+    supply(100, 822, TXG_PWR_DC);
+    supply(100, 700, TXG_PWR_DC);
+    supply(100, 700, TXG_PWR_DC);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    tx_guard_note(n, sizeof n);
+    supply(100, 822, TXG_PWR_DC);
+    CHECK_EQ(tx_guard_latched(), TXG_SUPPLY_HIGH);
+    CHECK_EQ(tx_guard_note(n, sizeof n), 1);
+    CHECK_STR(n, "TX off:\nsupply voltage too high");
+    tx_guard_keyed(0);
+    CHECK_EQ(mic(), TXG_SUPPLY_HIGH);
+    /* rising in a transmission: MIN at 0.1 s, cut at 0.3 s */
+    healthy();
+    CHECK_EQ(mic(), TXG_OK);
+    tx_guard_keyed(1);
+    supply(100, 821, TXG_PWR_DC);
+    CHECK_EQ(tx_guard_drive_target(drv, 100, -1), drv[0]);
+    supply(100, 821, TXG_PWR_DC);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    supply(100, 821, TXG_PWR_DC);
+    CHECK_EQ(tx_guard_latched(), TXG_SUPPLY_HIGH);
+    tx_guard_keyed(0);
+    /* the bench's made-up one: the USB console only; higher only; no more
+       power from it */
+    for (int real = 280; real < 1024; real += 5)
+        for (int f = 0; f < 1024; f += 7) {
+            int d0, c0;
+
+            healthy();
+            for (int k = 0; k < 3; k++)
+                supply(100, real, TXG_PWR_DC);
+            d0 = tx_guard_drive_target(drv, 100, -1), c0 = tx_guard_ceiling();
+            healthy();
+            CHECK_EQ(tx_guard_supply_force(f, 1), 0);
+            for (int k = 0; k < 3; k++)
+                supply(100, real, TXG_PWR_DC);
+            CHECK(tx_guard_drive_target(drv, 100, -1) <= d0);
+            CHECK_EQ(tx_guard_ceiling(), c0);
+            if (real > 292)
+                CHECK_EQ(tx_guard_latched(), real >= 821 || f >= 821 ? TXG_SUPPLY_HIGH : TXG_OK);
+        }
+    healthy();
+    CHECK_EQ(tx_guard_supply_force(900, 0), -1);
+    CHECK_EQ(tx_guard_supply_force(1024, 1), -1);
+    CHECK_EQ(tx_guard_supply_force(-2, 1), -1);
+    tx_guard_supply(&s);
+    CHECK_EQ(s.forced, -1);
+    CHECK_EQ(tx_guard_supply_force(900, 1), 0);
+    tx_guard_supply(&s);
+    CHECK_EQ(s.forced, 900);
+    for (int k = 0; k < 3; k++)
+        supply(100, 700, TXG_PWR_DC);
+    CHECK_EQ(mic(), TXG_SUPPLY_HIGH);
+    CHECK_EQ(tx_guard_supply_force(-1, 1), 0);
+    for (int k = 0; k < 3; k++)
+        supply(100, 700, TXG_PWR_DC);
+    CHECK_EQ(mic(), TXG_OK);
+    CHECK_EQ(tx_guard_supply_force(900, 1), 0);
+    tx_guard_init();
+    tx_guard_supply(&s);
+    CHECK_EQ(s.forced, -1);
+    CHECK_EQ(tx_guard_console_ok("volt", 0), 0);
+    CHECK_EQ(tx_guard_console_ok("volt", 1), 1);
+}
+
 static void power_source(void)
 {
     static const int off_dc[] = { TXG_PWR_BATTERY, TXG_PWR_USB, -1 };
@@ -4726,6 +4867,7 @@ int main(void)
     supply_once();
     tot_real_overs();
     tot_mixed();
+    supply_too_high();
     temp_stale();
     temp_fed();
     temp_forced();

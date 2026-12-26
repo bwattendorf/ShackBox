@@ -69,7 +69,8 @@ radios; ShackBox speaks DMR and is not a Motorola product. **Cross-mode** (XCODE
 - **More of the stock radio's transmit protections** (tested on a computer
   only): 5 W at most on the battery, and on USB power; less power when the
   supply sags; minimum power when the final amplifier is hot, and no
-  transmit when it is too hot, until it has cooled. SET > Function has a
+  transmit when it is too hot, until it has cooled; and, not one of
+  stock's, no transmit from a supply of 15.9 V. SET > Function has a
   second ceiling, Max TX Power (Batt), and MENU > METER shows the final
   amplifier's temperature reading, with marks at the two levels.
   **You need about 13 V at the DC jack for the full 10 W.** At 12 V the

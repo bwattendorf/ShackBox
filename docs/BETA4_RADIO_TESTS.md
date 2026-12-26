@@ -206,7 +206,22 @@ and the protection cannot be trusted). Do not go for 531.
 | 5 | A variable supply at 12.0, 12.5 and 13.0 V **under load**, FM, `tx on 5`, `tx st` | the power goes up with the voltage, steady at each, no jumping. Write the three down |
 | 6 | The same three in USB with speech or two tones, the tinySA at 10 kHz span | look for splatter: the ALC's peak follows the ceiling, not the supply's curve, so at 12.0 V the PA is driven for more than it can give. **If the skirts grow as the voltage goes down, write it down: then the ALC's peak must follow the curve too** |
 
-Then Transmit OFF, `tx temp off`, the settings as they were.
+**F. The supply too high.** Made-up readings (`tx volt N`, USB console) and a
+voltmeter: **never put more than 15.0 V on the radio for this.** Max TX Power
+(DC) 10 %, Transmit ON.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | A variable supply at 12.0, 13.8 and 15.0 V (a voltmeter at the radio's plug), receiving, `tx st` at each | the voltage within about 0.3 V of the meter at all three. **If it is further off, write all three down**: then 15.9 V is not where we think, and the limit must be moved |
+| 2 | 13.8 V: `tx volt 820`, wait 2 s, `tx on 5` | keys at normal power |
+| 3 | `tx volt 821`, wait 2 s, `tx st`, PTT | "TOO HIGH to transmit"; refused with "supply voltage too high" |
+| 4 | `tx clear`, then SET > Function > TX Protection, PTT | still refused |
+| 5 | `tx volt 801`, wait 2 s, PTT; `tx volt 800`, wait 2 s, PTT | refused; keys |
+| 6 | `tx on 20`, and while it transmits `tx volt 821` | minimum power, then off within half a second; log `TX cut: supply voltage too high`; the note; the TX mark gone |
+| 7 | `tx volt off` first each time, then the same while it is keyed by the PTT, the paddle, VOX, FT8 and a DV mode | each off; nothing keys again by itself |
+| 8 | `tx volt 900`, power off and on, `tx st` | no TEST line |
+
+Then Transmit OFF, `tx temp off`, `tx volt off`, the settings as they were.
 
 ## 7. Code plug database
 

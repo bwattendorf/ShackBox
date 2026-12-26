@@ -58,7 +58,7 @@ protections".
 | 5 W at most on the battery, 10 W on 13.8 V | Built: 5 W unless external DC is certain (USB and "not known" count as the battery); DC pulled lowers a transmission at once |
 | Less power as the supply sags, none when it is too low | Built: stock's curve, from the radio's own thresholds; besides no transmit at 2 % battery and under |
 | Max TX Power for the battery and for DC, one each | Built: Max TX Power (DC) and (Batt), SET > Function |
-| Supply too high (over 15.9 V) | Not built. Not known what stock does. Proposal: no transmit from 15.9 V; Bruce to decide |
+| Supply too high (over 15.9 V) | Built, ours (not known what stock does): minimum drive at the first reading from 15.9 V, no transmit at the third, back under 15.5 V. Radio check pending (the voltage scale against a voltmeter) |
 | High SWR | There, more than stock: folded back, off over 5:1 |
 | PTT Lock, transmit only in the bands | There |
 | TX Delay for an amplifier | **Not there** (checked 2026-12-26): nothing holds the RF back after SEND. Needs a wait by band between the SEND line and the drive in tx_on, five settings bytes, a page and a scope check. Do not use an amplifier that needs one |
