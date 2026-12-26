@@ -1,6 +1,8 @@
 /* SET > Function > FPGA: see fpga_choice.h. No hardware here. */
 #include "fpga_choice.h"
 #include "settings.h"
+#include "sha256.h"
+#include "tx_guard.h"
 
 _Static_assert(FPGA_CHOICE_DEFAULT == FPGA_CHOICE_OURS, "the default is Open705's FPGA");
 
@@ -14,9 +16,29 @@ uint8_t fpga_choice_encode(int choice)
     return choice == FPGA_OURS ? FPGA_CHOICE_OURS : 0;
 }
 
-const char *fpga_choice_name(int which)
+int fpga_choice_is_release(const void *data, uint32_t size)
 {
-    return which == FPGA_OURS ? "Open705 (test)" : "Stock";
+    uint8_t sha[32];
+
+    if (!data || size != TXG_RELEASE_FPGA_SIZE)
+        return 0;                       /* not hashed: not it */
+    sha256(data, size, sha);
+    return tx_guard_is_release_fpga(size, sha);
+}
+
+int fpga_choice_started_release(const void *data, uint32_t size, int before)
+{
+    uint8_t sha[32];
+
+    if (!before || !data || size != TXG_RELEASE_FPGA_SIZE)
+        return 0;
+    sha256(data, size, sha);
+    return tx_guard_release_fpga(size, sha);
+}
+
+const char *fpga_choice_name(int which, int release)
+{
+    return which != FPGA_OURS ? "Stock" : release ? "Open705" : "Open705 (test)";
 }
 
 int fpga_choice_try(int choice, int file)
@@ -24,7 +46,7 @@ int fpga_choice_try(int choice, int file)
     return choice == FPGA_OURS && file;
 }
 
-int fpga_choice_start(int choice, int file, int ours_ok, const char **note)
+int fpga_choice_start(int choice, int file, int ours_ok, int release, const char **note)
 {
     *note = 0;
     if (choice != FPGA_OURS)
@@ -35,9 +57,12 @@ int fpga_choice_start(int choice, int file, int ours_ok, const char **note)
         return FPGA_STOCK;
     }
     if (!ours_ok) {
-        *note = "FPGA: Open705 (test) did not start (FPGATEST.BIN): running stock's FPGA";
+        *note = release ? "FPGA: Open705 did not start (FPGATEST.BIN): running stock's FPGA"
+                        : "FPGA: Open705 (test) did not start (FPGATEST.BIN): running stock's FPGA";
         return FPGA_STOCK;
     }
+    if (release)
+        return FPGA_OURS;               /* the release's design: nothing to allow, nothing to say */
     *note = "FPGA: running Open705 (test). Transmit is refused until you allow it: "
             "SET > Function > TX on Test FPGA";
     return FPGA_OURS;
@@ -51,22 +76,24 @@ int fpga_choice_toggle(uint8_t *saved)
     return to;
 }
 
-const char *fpga_choice_prompt(int chosen, int running, int file, int *restart)
+const char *fpga_choice_prompt(int chosen, int running, int file, int release, int *restart)
 {
     *restart = 0;
     if (chosen == FPGA_OURS && !file)
         return "FPGA: Open705 (test)\nFPGATEST.BIN is not on the card:\nstock's FPGA keeps running";
     if (chosen == running)
-        return chosen == FPGA_OURS ? "FPGA: Open705 (test)\nalready running" : "FPGA: Stock\nalready running";
+        return chosen != FPGA_OURS ? "FPGA: Stock\nalready running"
+               : release ? "FPGA: Open705\nalready running" : "FPGA: Open705 (test)\nalready running";
     *restart = 1;
-    return chosen == FPGA_OURS ? "FPGA: Open705 (test)\ntakes effect at the next start.\nRestart now?"
-                               : "FPGA: Stock\ntakes effect at the next start.\nRestart now?";
+    return chosen != FPGA_OURS ? "FPGA: Stock\ntakes effect at the next start.\nRestart now?"
+           : release ? "FPGA: Open705\ntakes effect at the next start.\nRestart now?"
+                     : "FPGA: Open705 (test)\ntakes effect at the next start.\nRestart now?";
 }
 
-const char *fpga_choice_running_text(int running, int chosen, int file)
+const char *fpga_choice_running_text(int running, int chosen, int file, int release)
 {
     if (running == FPGA_OURS)
-        return chosen == FPGA_OURS ? "Open705 (test)" : "Open705, to restart";
+        return chosen == FPGA_OURS ? fpga_choice_name(FPGA_OURS, release) : "Open705, to restart";
     if (chosen != FPGA_OURS)
         return "Stock";
     return file ? "Stock, to restart" : "Stock, no FPGATEST.BIN";

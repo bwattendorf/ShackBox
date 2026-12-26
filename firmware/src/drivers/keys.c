@@ -49,6 +49,11 @@ static const struct { unsigned char bit; const char *name; } keys[KEY_COUNT] = {
 
 static unsigned reported;                   /* the bitmap as last reported */
 static unsigned mic;                        /* the microphone's bit, as taken */
+static int mic_known;                       /* ... taken once since the start */
+static unsigned seen_up;                    /* the keys seen not pressed since the start */
+static int from_start;                      /* keys_from_start() */
+
+#define PANEL 0xFFFFu                       /* the sub-CPU's bits; the microphone's above */
 
 unsigned keys_mic_sample(void)
 {
@@ -57,15 +62,21 @@ unsigned keys_mic_sample(void)
         { 312, 397, KEY_MIC_UP }, { 509, 597, KEY_MIC_DN },
     };
     static unsigned last;
+    static int read_once;
     unsigned v = adc_read(MUDL), now = 0;
+    int between;
 
     for (unsigned i = 0; i < sizeof level / sizeof level[0]; i++)
         if (v >= level[i].from && v <= level[i].to)
             now = 1u << keys[level[i].key].bit;
-    if (v < 836 && !now)                    /* between the windows: as it was */
+    between = v < 836 && !now;
+    if (between)                            /* between the windows: as it was */
         now = last;
-    if (now == last)
+    if (now == last) {
         mic = now;
+        mic_known |= read_once && !between; /* two readings since the start, and it says which */
+    }
+    read_once = 1;
     last = now;
     return v;
 }
@@ -73,6 +84,11 @@ unsigned keys_mic_sample(void)
 const char *key_name(enum key k)
 {
     return k > KEY_NONE && k < KEY_COUNT ? keys[k].name : "?";
+}
+
+int keys_from_start(void)
+{
+    return from_start;
 }
 
 int keys_event(void)
@@ -84,9 +100,18 @@ int keys_event(void)
         unsigned m = 1u << keys[k].bit;
 
         if ((now ^ reported) & m) {
+            from_start = !(seen_up & m);
             reported ^= m;
+            if (!(now & m))
+                seen_up |= m;               /* let go: its next press is a fresh one */
             return now & m ? k : -k;
         }
     }
+    /* up, as far as known: the panel's once the sub-CPU has told all it has
+       (its registers read 0 before that), the microphone's once taken */
+    if (sublink_stats()->blocks)
+        seen_up |= ~now & PANEL;
+    if (mic_known)
+        seen_up |= ~now & ~PANEL;
     return 0;
 }

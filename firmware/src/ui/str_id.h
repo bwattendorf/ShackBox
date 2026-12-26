@@ -213,13 +213,16 @@ enum str_id {
     STR_MENU_TX_BAND_PLAN_NOT,
     STR_MENU_RESTART,
     STR_MENU_FPGA_OPEN705_TEST_IS,
+    STR_MENU_FPGA_OPEN705_IS,
     STR_MENU_FPGA_STOCK_IS_CHOSEN,
     STR_MENU_FPGA_RUNNING_OPEN705_TEST,
+    STR_MENU_FPGA_RUNNING_OPEN705,
     STR_MENU_FPGA_RUNNING_STOCK,
     STR_MENU_ALLOW_TRANSMIT_ON_OPEN705,
     STR_MENU_ALLOW_TX,
     STR_MENU_TX_ON_TEST_FPGA_4,
     STR_MENU_TX_ON_TEST_FPGA_5,
+    STR_MENU_TX_ON_TEST_FPGA_6,
     STR_MENU_MY_CALL_SIGN_2,
     STR_MENU_MY_CALL_NOTE,
     STR_MENU_DV_TX_MESSAGE_2,
@@ -3350,7 +3353,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2443
+#define STR_N_BASE 2446
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -3561,13 +3564,16 @@ enum str_id {
 #define STR_MENU_TX_BAND_PLAN_NOT_EN "TX Band Plan:\nnot from the screen"
 #define STR_MENU_RESTART_EN "Restart"
 #define STR_MENU_FPGA_OPEN705_TEST_IS_EN "FPGA: Open705 (test) is chosen.\nRestart now to run it?"
+#define STR_MENU_FPGA_OPEN705_IS_EN "FPGA: Open705 is chosen.\nRestart now to run it?"
 #define STR_MENU_FPGA_STOCK_IS_CHOSEN_EN "FPGA: Stock is chosen.\nRestart now to run it?"
 #define STR_MENU_FPGA_RUNNING_OPEN705_TEST_EN "FPGA Running:\nOpen705 (test)"
+#define STR_MENU_FPGA_RUNNING_OPEN705_EN "FPGA Running:\nOpen705"
 #define STR_MENU_FPGA_RUNNING_STOCK_EN "FPGA Running:\nStock"
 #define STR_MENU_ALLOW_TRANSMIT_ON_OPEN705_EN "Allow transmit on Open705's test FPGA? Its harmonics and spurs are not checked yet: dummy load, low power. Until the next start."
 #define STR_MENU_ALLOW_TX_EN "Allow TX"
 #define STR_MENU_TX_ON_TEST_FPGA_4_EN "TX on Test FPGA:\nrefused again"
 #define STR_MENU_TX_ON_TEST_FPGA_5_EN "TX on Test FPGA:\nstock's FPGA runs"
+#define STR_MENU_TX_ON_TEST_FPGA_6_EN "TX on Test FPGA:\nnot needed on this FPGA"
 #define STR_MENU_MY_CALL_SIGN_2_EN "MY CALL SIGN"
 #define STR_MENU_MY_CALL_NOTE_EN "MY CALL NOTE"
 #define STR_MENU_DV_TX_MESSAGE_2_EN "TX MESSAGE"
@@ -4036,7 +4042,7 @@ enum str_id {
 #define STR_SETUP_NEXT_EN "NEXT"
 #define STR_SETUP_FINISH_EN "FINISH"
 #define STR_SETUP_WELCOME_EN "Welcome to ShackBox"
-#define STR_SETUP_WELCOME_TEXT_EN "A few screens to get you going: what the radio already holds is filled in.\nTransmit stays OFF: this never turns it on, changes the power or widens the band plan.\nSET > Setup Wizard runs it again."
+#define STR_SETUP_WELCOME_TEXT_EN "A few screens to get you going: what the radio already holds is filled in.\nTransmit is left alone: this never turns it on, changes the power or widens the band plan.\nSET > Setup Wizard runs it again."
 #define STR_SETUP_STATION_EN "Your station"
 #define STR_SETUP_CALL_EN "Call sign: %s"
 #define STR_SETUP_GRID_EN "Grid: %s"
@@ -4066,7 +4072,7 @@ enum str_id {
 #define STR_SETUP_WLAN_SET_EN "WLAN SET"
 #define STR_SETUP_DONE_EN "All set"
 #define STR_SETUP_SUM_STATION_EN "Call %s, grid %s"
-#define STR_SETUP_DONE_TEXT_EN "Transmit is OFF. Turned on (SET > Function > Transmit) it gives full power, 100 % (10 W). 70 cm still needs testing."
+#define STR_SETUP_DONE_TEXT_EN "Transmit is OFF until you turn it on (SET > Function > Transmit), then stays as you leave it. ON, it gives full power, 100 % (10 W). 70 cm still needs testing."
 #define STR_SETUP_LANG_IS_EN "Screen language: %s"
 #define STR_SETUP_LANG_TEXT_EN "English, or a translation on the card (LANG.TXT). Change it in SET > Display > Language too. It takes effect at the next start."
 #define STR_SETUP_CLOCK_EN "Clock"
@@ -6903,13 +6909,16 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_TX_BAND_PLAN_NOT",
     "MENU_RESTART",
     "MENU_FPGA_OPEN705_TEST_IS",
+    "MENU_FPGA_OPEN705_IS",
     "MENU_FPGA_STOCK_IS_CHOSEN",
     "MENU_FPGA_RUNNING_OPEN705_TEST",
+    "MENU_FPGA_RUNNING_OPEN705",
     "MENU_FPGA_RUNNING_STOCK",
     "MENU_ALLOW_TRANSMIT_ON_OPEN705",
     "MENU_ALLOW_TX",
     "MENU_TX_ON_TEST_FPGA_4",
     "MENU_TX_ON_TEST_FPGA_5",
+    "MENU_TX_ON_TEST_FPGA_6",
     "MENU_MY_CALL_SIGN_2",
     "MENU_MY_CALL_NOTE",
     "MENU_DV_TX_MESSAGE_2",

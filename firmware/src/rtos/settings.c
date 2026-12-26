@@ -23,6 +23,7 @@
 #include "remote.h"
 #include "settings.h"
 #include "settings_own.h"
+#include "tx_guard.h"
 
 /* Version 3: int17's layout (docs/SETTINGS_MAP.md). Version 1 files were
  * written by every build before int16, and by test branches that each put
@@ -107,12 +108,13 @@ static int read_named(const char *name, int *missing)
 
 /* names[i] into buf, its data size; -1 if missing or not good. A card's
  * read error may pass: three tries */
-static int read_file(int i)
+static int read_file(int i, int *missing)
 {
-    int missing = 0, n = -1;
+    int n = -1;
 
-    for (int k = 0; k < 3 && n < 0 && !missing; k++)
-        n = read_named(names[i], &missing);
+    *missing = 0;
+    for (int k = 0; k < 3 && n < 0 && !*missing; k++)
+        n = read_named(names[i], missing);
     return n;
 }
 
@@ -148,24 +150,32 @@ static uint32_t make_file(const struct settings *s, uint32_t count)
 void settings_load(void)
 {
     struct settings s = now;            /* the defaults under what is read */
-    int n;
+    int n, missing, damaged = 0;
 
     if (!ic705_dir)
         return;
     loaded = 1;
     more_n = 0;
     for (int i = 0; i < 2; i++) {
-        n = read_file(i);
+        n = read_file(i, &missing);
         counts[i] = n >= 0 ? le(buf + 12, 4) : 0;
+        damaged |= n < 0 && !missing;
     }
     if (counts[0] || counts[1]) {
         from = counts[1] > counts[0];
-        n = read_file(from);
+        n = read_file(from, &missing);
         if (n > 0) {                    /* read well the first time, not now (a card error): the defaults */
             memcpy(&s, buf + HEADER, n < (int)sizeof s ? n : (int)sizeof s);
             keep_more(n);
             keep_beta0_power(&s, n);
         }
+    }
+    /* a file there but not good: it may have been the newer one, saved with
+       Transmit OFF; the other one's "left ON" is not taken (Bruce,
+       2026-12-26: a damaged file starts with Transmit OFF) */
+    if (damaged && s.tx_enable == TXG_SAVED_ON) {
+        LOGW("a settings file is damaged: Transmit OFF");
+        s.tx_enable = 0;
     }
     settings_dv_call_migrate(&s);       /* an older file's DV call kept or made to follow */
     s.starts++;
@@ -252,6 +262,7 @@ int settings_copy_load(void)
     keep_beta0_power(&s, n);
     settings_dv_call_migrate(&s);       /* an older copy's DV call kept or made to follow */
     taskENTER_CRITICAL();
+    s.tx_enable = 0;                    /* a copy never turns Transmit ON: by hand, on the radio */
     s.cp_ch = 0;                        /* the VFO at the restart, whatever an older copy says */
     s.cp_crc = 0;
     now = s;

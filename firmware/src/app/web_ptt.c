@@ -29,9 +29,21 @@ static volatile uint32_t ask_seq;       /* counts the transmissions asked for */
 static uint32_t watch_seq;              /* the ask_seq it last saw */
 static uint32_t touches_at;             /* tx_guard_touches() when it first saw that one */
 
+static volatile int started;            /* turned ON on the radio since the start; 0 at power-on */
+
 int web_ptt_on_of(int saved)
 {
     return saved == WEB_PTT_ON;
+}
+
+void web_ptt_start(int on)
+{
+    started = on == 1;
+}
+
+int web_ptt_on(int saved)
+{
+    return started && web_ptt_on_of(saved);
 }
 
 void web_ptt_set_random(web_ptt_random_fn fn)

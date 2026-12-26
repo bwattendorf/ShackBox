@@ -21,6 +21,7 @@
 static void choosing(void)
 {
     tx_guard_init();
+    tx_guard_operator();                /* a hand on the radio since the start (tx_guard.h) */
     ssb_rx_init();
     CHECK_EQ(ssb_rx_how(), SSBRX_SSB);
     CHECK_EQ(ssb_rx_listen(), SSBRX_BOTH);
@@ -58,6 +59,7 @@ static void choosing(void)
 static void words(void)
 {
     tx_guard_init();
+    tx_guard_operator();                /* (a hand) */
     ssb_rx_init();
     /* SSB: the words as they were, in every mode */
     for (int m = 0; m < RADIO_MODES; m++) {
@@ -123,6 +125,7 @@ static void passbands(void)
 static int fresh_key(int how, int src, uint32_t hz, int mode, int digital)
 {
     tx_guard_init();
+    tx_guard_operator();                /* (a hand) */
     ssb_rx_init();
     tx_guard_set_enabled(1);
     tx_guard_set_ptt_lock(0);
@@ -147,12 +150,14 @@ static void refusal(void)
                 int want = how == SSBRX_ISB ? TXG_RX_ONLY : digital ? TXG_DSB_DATA : TXG_OK;
 
                 tx_guard_init();
+                tx_guard_operator();    /* (a hand) */
                 ssb_rx_init();
                 tx_guard_set_enabled(1);
                 tx_guard_set_ptt_lock(0);
                 /* SSB: allowed (the same call, so the refusal below is DSB's or ISB's) */
                 CHECK_EQ(tx_guard_may_key(srcs[i], hz, RADIO_USB, digital), TXG_OK);
                 tx_guard_init();
+                tx_guard_operator();    /* (a hand) */
                 tx_guard_set_enabled(1);
                 tx_guard_set_ptt_lock(0);
                 CHECK_EQ(ssb_rx_set(how, -1, 1), 0);
@@ -178,6 +183,7 @@ static void refusal(void)
     }
     /* the other modes: as before (CW, AM and FM on their bands) */
     tx_guard_init();
+    tx_guard_operator();                /* (a hand) */
     tx_guard_set_enabled(1);
     tx_guard_set_ptt_lock(0);
     CHECK_EQ(ssb_rx_set(SSBRX_ISB, -1, 1), 0);
@@ -220,6 +226,7 @@ static void refusal(void)
     CHECK(!tx_guard_rx_only() && tx_guard_dsb());
     /* power-on: not refused, not DSB */
     tx_guard_init();
+    tx_guard_operator();                /* (a hand) */
     CHECK(!tx_guard_rx_only());
     CHECK(!tx_guard_dsb());
 }
@@ -235,6 +242,7 @@ static void dsb_edges(void)
     int32_t lo, hi;
 
     tx_guard_init();
+    tx_guard_operator();                /* (a hand) */
     ssb_rx_init();
     tx_guard_set_enabled(1);
     tx_guard_set_ptt_lock(0);
@@ -282,6 +290,7 @@ static void dsb_edges(void)
 static void touches(void)
 {
     tx_guard_init();
+    tx_guard_operator();                /* (a hand) */
     ssb_rx_init();
     CHECK_EQ(ssb_rx_touch(SSBRX_ROW_RX, 0), -1);         /* stock's program: no DSB */
     CHECK_EQ(ssb_rx_how(), SSBRX_SSB);

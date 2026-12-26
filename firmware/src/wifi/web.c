@@ -1658,7 +1658,7 @@ int web_send(void)
      * password (a new salt from the NWP's TRNG when either changed) */
     settings_get(&s);
     web_ptt_set_random(nwp_random);
-    web_ptt_config(web_ptt_on_of(s.web_ptt), password);
+    web_ptt_config(web_ptt_on(s.web_ptt), password);
 
     for (int i = 0; i < CONNS; i++) {
         struct conn *c = &conns[i];

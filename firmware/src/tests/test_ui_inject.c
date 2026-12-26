@@ -7,6 +7,7 @@
 #include "../drivers/keys.c"
 #include "../drivers/dials.c"
 
+const struct sublink_stats *sublink_stats(void) { static struct sublink_stats st; return &st; }
 const uint8_t *sublink_regs(void)
 {
     static uint8_t r[SUBLINK_REGS];

@@ -10,6 +10,13 @@ const uint8_t *sublink_regs(void)
     return sub_regs;
 }
 
+static struct sublink_stats sub_stats;
+
+const struct sublink_stats *sublink_stats(void)
+{
+    return &sub_stats;
+}
+
 unsigned adc_read(int ch)
 {
     return ch == MUDL ? mic_level : 1023;
@@ -21,8 +28,49 @@ static void mic_at(unsigned v)
     keys_mic_sample();
 }
 
+/* held since the start: a front key (the sub-CPU's first whole block has
+ * it), a microphone key (stuck): their events come, marked; let go and
+ * pressed again they are a hand's */
+static void from_the_start(void)
+{
+    mic_at(350);                                        /* UP, wedged */
+    CHECK_EQ(keys_event(), 0);                          /* the registers still all 0 */
+    mic_at(350);
+    CHECK_EQ(keys_event(), KEY_MIC_UP);
+    CHECK_EQ(keys_from_start(), 1);
+    CHECK_EQ(keys_event(), 0);
+    sub_regs[0x33] = 0x08;                              /* the block: MENU held */
+    sub_stats.blocks = 1;
+    CHECK_EQ(keys_event(), KEY_MENU);
+    CHECK_EQ(keys_from_start(), 1);
+    CHECK_EQ(keys_event(), 0);
+    sub_regs[0x33] = 0x88;                              /* FUNCTION, fresh, meanwhile */
+    CHECK_EQ(keys_event(), KEY_FUNCTION);
+    CHECK_EQ(keys_from_start(), 0);
+    sub_regs[0x33] = 0;
+    CHECK_EQ(keys_event(), -KEY_MENU);
+    CHECK_EQ(keys_from_start(), 1);
+    CHECK_EQ(keys_event(), -KEY_FUNCTION);
+    CHECK_EQ(keys_from_start(), 0);
+    CHECK_EQ(keys_event(), 0);
+    sub_regs[0x33] = 0x08;
+    CHECK_EQ(keys_event(), KEY_MENU);
+    CHECK_EQ(keys_from_start(), 0);
+    sub_regs[0x33] = 0;
+    CHECK_EQ(keys_event(), -KEY_MENU);
+    mic_at(1000), mic_at(1000);
+    CHECK_EQ(keys_event(), -KEY_MIC_UP);
+    CHECK_EQ(keys_from_start(), 1);
+    mic_at(350), mic_at(350);
+    CHECK_EQ(keys_event(), KEY_MIC_UP);
+    CHECK_EQ(keys_from_start(), 0);
+    mic_at(1000), mic_at(1000);
+    CHECK_EQ(keys_event(), -KEY_MIC_UP);
+}
+
 int main(void)
 {
+    from_the_start();
     CHECK_EQ(keys_event(), 0);
 
     sub_regs[0x33] = 0x08;                              /* MENU */

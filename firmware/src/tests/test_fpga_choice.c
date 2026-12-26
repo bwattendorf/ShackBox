@@ -36,9 +36,9 @@ static void decode(void)
     CHECK_EQ(fpga_choice_encode(7), 0);
     CHECK_EQ(fpga_choice_decode(fpga_choice_encode(FPGA_OURS)), FPGA_OURS);
     CHECK_EQ(fpga_choice_decode(fpga_choice_encode(FPGA_STOCK)), FPGA_STOCK);
-    CHECK_STR(fpga_choice_name(FPGA_STOCK), "Stock");
-    CHECK_STR(fpga_choice_name(FPGA_OURS), "Open705 (test)");
-    CHECK_STR(fpga_choice_name(-1), "Stock");
+    CHECK_STR(fpga_choice_name(FPGA_STOCK, 0), "Stock");
+    CHECK_STR(fpga_choice_name(FPGA_OURS, 0), "Open705 (test)");
+    CHECK_STR(fpga_choice_name(-1, 0), "Stock");
     /* where it is in SETTINGS.BIN: byte 348, the struct 972 (the scanner's bytes, CI-V's, the theme's, the GPS Logger's, Web PTT, Field Day's, COMP's, upstream's keyer and battery bytes, the DV TX settings and the hotspot's after it) */
     CHECK_EQ((int)offsetof(struct settings, tx_enable), 344);
     CHECK_EQ((int)offsetof(struct settings, fpga_choice), 348);
@@ -69,15 +69,15 @@ static void start_default(void)
     /* FPGATEST.BIN missing: nothing tried, stock's (card FPGA.BIN, else
      * the radio's flash, drivers/dsp.c), and the operator told */
     CHECK_EQ(fpga_choice_try(choice, 0), 0);
-    CHECK_EQ(fpga_choice_start(choice, 0, 0, &note), FPGA_STOCK);
+    CHECK_EQ(fpga_choice_start(choice, 0, 0, 0, &note), FPGA_STOCK);
     CHECK(note && has(note, "FPGATEST.BIN is not on the card"));
     CHECK(note && has(note, "running stock's FPGA"));
     /* on the card, did not start: stock's, told */
     CHECK_EQ(fpga_choice_try(choice, 1), 1);
-    CHECK_EQ(fpga_choice_start(choice, 1, 0, &note), FPGA_STOCK);
+    CHECK_EQ(fpga_choice_start(choice, 1, 0, 0, &note), FPGA_STOCK);
     CHECK(note && has(note, "did not start"));
     /* on the card and started: ours, transmit refused until allowed */
-    CHECK_EQ(fpga_choice_start(choice, 1, 1, &note), FPGA_OURS);
+    CHECK_EQ(fpga_choice_start(choice, 1, 1, 0, &note), FPGA_OURS);
     CHECK(note && has(note, "Transmit is refused until you allow it"));
     tx_guard_init();
     tx_guard_test_fpga(1);              /* as app/main.c, before the radio runs */
@@ -109,7 +109,7 @@ static void start(void)
         int runs;
 
         CHECK_EQ(fpga_choice_try(t[i].choice, t[i].file), t[i].tries);
-        runs = fpga_choice_start(t[i].choice, t[i].file, t[i].ok, &note);
+        runs = fpga_choice_start(t[i].choice, t[i].file, t[i].ok, 0, &note);
         CHECK_EQ(runs, t[i].runs);
         CHECK_EQ(note != 0, t[i].noted);
         if (t[i].says)
@@ -119,9 +119,9 @@ static void start(void)
         /* stock's after a try that failed, or none: says "stock's" */
         if (note && runs == FPGA_STOCK)
             CHECK(has(note, "running stock's FPGA") != 0);
-        printf("  %-14s | %-7s | %-3s | %-3s | %-14s | %s\n", fpga_choice_name(t[i].choice),
+        printf("  %-14s | %-7s | %-3s | %-3s | %-14s | %s\n", fpga_choice_name(t[i].choice, 0),
                t[i].file ? "present" : "absent", !fpga_choice_try(t[i].choice, t[i].file) ? "-" :
-               t[i].ok ? "ok" : "no", t[i].tries ? "yes" : "no", fpga_choice_name(runs),
+               t[i].ok ? "ok" : "no", t[i].tries ? "yes" : "no", fpga_choice_name(runs, 0),
                note ? note : "-");
     }
     /* a setting byte that is not 1 decodes to stock's, file or not */
@@ -129,7 +129,7 @@ static void start(void)
         const char *note;
 
         CHECK_EQ(fpga_choice_try(fpga_choice_decode((uint8_t)b), 1), 0);
-        CHECK_EQ(fpga_choice_start(fpga_choice_decode((uint8_t)b), 1, 1, &note), FPGA_STOCK);
+        CHECK_EQ(fpga_choice_start(fpga_choice_decode((uint8_t)b), 1, 1, 0, &note), FPGA_STOCK);
         CHECK(!note);
     }
 }
@@ -162,33 +162,63 @@ static void row(void)
     tx_guard_init();
 
     /* what it says: the next start, and a restart offered */
-    CHECK(has(fpga_choice_prompt(FPGA_OURS, FPGA_STOCK, 1, &restart), "next start"));
+    CHECK(has(fpga_choice_prompt(FPGA_OURS, FPGA_STOCK, 1, 0, &restart), "next start"));
     CHECK_EQ(restart, 1);
-    CHECK(has(fpga_choice_prompt(FPGA_STOCK, FPGA_OURS, 1, &restart), "Restart now?"));
+    CHECK(has(fpga_choice_prompt(FPGA_STOCK, FPGA_OURS, 1, 0, &restart), "Restart now?"));
     CHECK_EQ(restart, 1);
     /* ours chosen, no FPGATEST.BIN: says so, stock's keeps running, no restart */
-    CHECK(has(fpga_choice_prompt(FPGA_OURS, FPGA_STOCK, 0, &restart), "FPGATEST.BIN is not on the card"));
+    CHECK(has(fpga_choice_prompt(FPGA_OURS, FPGA_STOCK, 0, 0, &restart), "FPGATEST.BIN is not on the card"));
     CHECK_EQ(restart, 0);
     /* what runs already: nothing to restart for */
-    CHECK(has(fpga_choice_prompt(FPGA_STOCK, FPGA_STOCK, 1, &restart), "already running"));
+    CHECK(has(fpga_choice_prompt(FPGA_STOCK, FPGA_STOCK, 1, 0, &restart), "already running"));
     CHECK_EQ(restart, 0);
-    CHECK(has(fpga_choice_prompt(FPGA_OURS, FPGA_OURS, 1, &restart), "already running"));
+    CHECK(has(fpga_choice_prompt(FPGA_OURS, FPGA_OURS, 1, 0, &restart), "already running"));
     CHECK_EQ(restart, 0);
-    CHECK(has(fpga_choice_prompt(FPGA_STOCK, FPGA_STOCK, 0, &restart), "already running"));
+    CHECK(has(fpga_choice_prompt(FPGA_STOCK, FPGA_STOCK, 0, 0, &restart), "already running"));
     CHECK_EQ(restart, 0);
 
     /* FPGA Running */
-    CHECK_STR(fpga_choice_running_text(FPGA_STOCK, FPGA_STOCK, 0), "Stock");
-    CHECK_STR(fpga_choice_running_text(FPGA_STOCK, FPGA_STOCK, 1), "Stock");
-    CHECK_STR(fpga_choice_running_text(FPGA_STOCK, FPGA_OURS, 1), "Stock, to restart");
-    CHECK_STR(fpga_choice_running_text(FPGA_STOCK, FPGA_OURS, 0), "Stock, no FPGATEST.BIN");
-    CHECK_STR(fpga_choice_running_text(FPGA_OURS, FPGA_OURS, 1), "Open705 (test)");
-    CHECK_STR(fpga_choice_running_text(FPGA_OURS, FPGA_STOCK, 1), "Open705, to restart");
+    CHECK_STR(fpga_choice_running_text(FPGA_STOCK, FPGA_STOCK, 0, 0), "Stock");
+    CHECK_STR(fpga_choice_running_text(FPGA_STOCK, FPGA_STOCK, 1, 0), "Stock");
+    CHECK_STR(fpga_choice_running_text(FPGA_STOCK, FPGA_OURS, 1, 0), "Stock, to restart");
+    CHECK_STR(fpga_choice_running_text(FPGA_STOCK, FPGA_OURS, 0, 0), "Stock, no FPGATEST.BIN");
+    CHECK_STR(fpga_choice_running_text(FPGA_OURS, FPGA_OURS, 1, 0), "Open705 (test)");
+    CHECK_STR(fpga_choice_running_text(FPGA_OURS, FPGA_STOCK, 1, 0), "Open705, to restart");
+}
+
+/* the release's design (Bruce, 2026-12-26): no "(test)" anywhere, no note
+ * at the start; Stock's words the same; the rest as above */
+static void release(void)
+{
+    const char *note = (const char *)1;
+    int restart;
+
+    CHECK_STR(fpga_choice_name(FPGA_OURS, 1), "Open705");
+    CHECK_STR(fpga_choice_name(FPGA_STOCK, 1), "Stock");
+    CHECK_EQ(fpga_choice_start(FPGA_OURS, 1, 1, 1, &note), FPGA_OURS);
+    CHECK(!note);
+    CHECK_EQ(fpga_choice_start(FPGA_OURS, 1, 0, 1, &note), FPGA_STOCK);
+    CHECK(note && has(note, "Open705 did not start") && has(note, "running stock's FPGA"));
+    CHECK_EQ(fpga_choice_start(FPGA_STOCK, 1, 1, 1, &note), FPGA_STOCK);
+    CHECK(!note);
+    for (int running = FPGA_STOCK; running <= FPGA_OURS; running++)
+        for (int chosen = FPGA_STOCK; chosen <= FPGA_OURS; chosen++) {
+            const char *t = fpga_choice_prompt(chosen, running, 1, 1, &restart), *u;
+            int r;
+
+            CHECK(!has(t, "(test)"));
+            u = fpga_choice_prompt(chosen, running, 1, 0, &r);
+            CHECK_EQ(restart, r);
+            CHECK_EQ(has(u, "(test)") != 0, chosen == FPGA_OURS);       /* another file: as ever */
+            CHECK(!has(fpga_choice_running_text(running, chosen, 1, 1), "(test)"));
+        }
+    CHECK_STR(fpga_choice_running_text(FPGA_OURS, FPGA_OURS, 1, 1), "Open705");
 }
 
 int main(void)
 {
     decode();
+    release();
     start();
     start_default();
     row();

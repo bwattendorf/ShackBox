@@ -83,7 +83,7 @@ static void status(void)
 {
     struct ui_status s = {
         .tx = radio_tx.on != 0,
-        .fpga_test = radio_fpga_ours != 0,
+        .fpga_test = radio_fpga_ours != 0 && tx_guard_test_fpga_state() != TXG_FPGA_RELEASE,
         .fpga_tx_refused = radio_fpga_ours != 0 && tx_guard_test_fpga_state() == TXG_FPGA_REFUSED,
         .tx_ok = radio_tx_possible(),
         .minutes = local_minutes((uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS),

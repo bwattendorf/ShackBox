@@ -18,6 +18,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_TIME_OUT] = "time-out timer",
     [TXG_HOT] = "PA temperature",
     [TXG_NO_OPERATOR] = "no operator: touch a key",
+    [TXG_HELD_START] = "held since start: let go",
     [TXG_NO_REPLY] = "no reply: tries used",
     [TXG_BUDGET] = "hourly transmit budget used",
     [TXG_TOO_SOON] = "too soon after the last",
@@ -353,7 +354,7 @@ void tx_guard_set_enabled(int on)
 
 int tx_guard_enabled_of(int saved)
 {
-    return saved == TXG_ENABLE_ON;
+    return saved == TXG_SAVED_ON;       /* never 1: older files' (tx_guard.h) */
 }
 
 int tx_guard_raw_ok(int local)
@@ -361,7 +362,7 @@ int tx_guard_raw_ok(int local)
     /* never while keyed: a raw DAC or register write then (the drive DAC
        at 0xFF, say) stays for the whole transmission, round the Max TX
        Power cap that tx_poll only applies when its own drive changes */
-    return local && tx_enabled && !tx_guard_keyed_now();
+    return local && tx_enabled && tx_guard_hand() && !tx_guard_keyed_now();
 }
 
 int tx_guard_max_power(void)
@@ -628,6 +629,8 @@ int tx_guard_note(char *out, int size)
 static volatile struct {
     int keyed;                          /* between tx_guard_keyed(1) and (0) */
     int ptt;                            /* the PTT held, as last told */
+    int ptt_told, key_told;             /* told since the start */
+    int ptt_stuck, key_stuck;           /* held when first told, not let go since (tx_guard_ptt) */
     int swr_latch;                      /* SWR over 5:1 stopped one */
     int folded;                         /* this transmission held at MIN */
     int hi_fold, hi_trip;               /* passes in a row over 3:1, over 5:1 */
@@ -652,6 +655,7 @@ static volatile int ptt_lock = 0;
  * lock) */
 static volatile struct {
     unsigned touch, touch_seen;         /* tx_guard_operator's count, the last taken */
+    int hand;                           /* a touch since the start; 0 at power-on (tx_guard.h) */
     uint32_t idle_ms;                   /* since the last touch taken */
     int stopped;                        /* an automatic one ran to its limit: until a touch */
     int granted;                        /* the source of the last TXG_OK (tx_guard_keyed takes it) */
@@ -784,6 +788,12 @@ void tx_guard_set_auto_min(int min)
 void tx_guard_operator(void)
 {
     au.touch++;
+    au.hand = 1;
+}
+
+int tx_guard_hand(void)
+{
+    return au.hand;
 }
 
 uint32_t tx_guard_touches(void)
@@ -920,7 +930,7 @@ void tx_guard_clock(uint32_t ms)
 
 uint32_t tx_guard_idle_ms(void)
 {
-    return au.idle_ms;
+    return au.hand ? au.idle_ms : 0xFFFFFFFFu;
 }
 
 int tx_guard_ask_max(int src)
@@ -938,7 +948,7 @@ int tx_guard_ask_s(int src, int sec)
 
 int tx_guard_touched_within(uint32_t ms)
 {
-    return au.touch != au.touch_seen || au.idle_ms <= ms;
+    return au.hand && (au.touch != au.touch_seen || au.idle_ms <= ms);
 }
 
 void tx_guard_bbs_auto(int on)
@@ -1063,16 +1073,40 @@ int tx_guard_busy(void)
 /* the Open705 test FPGA: both 0 at power-on (.bss) and tx_guard_init */
 static volatile uint8_t test_fpga;      /* the radio runs on it */
 static volatile uint8_t test_fpga_ok;   /* the operator allowed transmit on it, this start */
+static volatile uint8_t release_fpga;   /* it runs on the release's design: nothing to allow */
 
 void tx_guard_test_fpga(int running)
 {
     test_fpga_ok = 0;                   /* asked again every time */
+    release_fpga = 0;
     test_fpga = running != 0;
+}
+
+int tx_guard_is_release_fpga(uint32_t size, const uint8_t sha256[32])
+{
+    static const char pin[] = TXG_RELEASE_FPGA_SHA256, digits[] = "0123456789abcdef";
+
+    _Static_assert(sizeof pin == 65, "a SHA-256 is 64 hex digits");
+    if (!sha256 || size != TXG_RELEASE_FPGA_SIZE)
+        return 0;
+    for (int i = 0; i < 32; i++)
+        if (pin[2 * i] != digits[sha256[i] >> 4] || pin[2 * i + 1] != digits[sha256[i] & 15])
+            return 0;
+    return 1;
+}
+
+int tx_guard_release_fpga(uint32_t size, const uint8_t sha256[32])
+{
+    if (!test_fpga || !tx_guard_is_release_fpga(size, sha256))
+        return 0;
+    release_fpga = 1;
+    test_fpga = test_fpga_ok = 0;       /* as on stock's from here */
+    return 1;
 }
 
 int tx_guard_test_fpga_state(void)
 {
-    return !test_fpga ? TXG_FPGA_STOCK : test_fpga_ok ? TXG_FPGA_ALLOWED : TXG_FPGA_REFUSED;
+    return !test_fpga ? release_fpga ? TXG_FPGA_RELEASE : TXG_FPGA_STOCK : test_fpga_ok ? TXG_FPGA_ALLOWED : TXG_FPGA_REFUSED;
 }
 
 /* ISB chosen (ssb_rx.c): LSB and USB refused. 0 at power-on (.bss) and tx_guard_init */
@@ -1454,6 +1488,18 @@ int tx_guard_vox_mode(int mode, int digital)
     return !digital && (mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_AM || mode == RADIO_FM);
 }
 
+/* the sources that are a hand on the PTT or the key themselves */
+static int own_hand(int src)
+{
+    return src == TXG_SRC_MIC || src == TXG_SRC_BT || src == TXG_SRC_KEY;
+}
+
+/* @src's own line held since the start, never let go */
+static int held_since_start(int src)
+{
+    return ((src == TXG_SRC_MIC || src == TXG_SRC_BT) && st.ptt_stuck) || (src == TXG_SRC_KEY && st.key_stuck);
+}
+
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
 {
     int chan = tx_guard_cp_why(hz, mode, digital);      /* a code plug channel's, asked once */
@@ -1470,6 +1516,10 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
                 ? TXG_PTT_LOCK
               : tx_guard_latched();
 
+    if (why == TXG_OK && held_since_start(src))
+        why = TXG_HELD_START;           /* a fresh press is needed */
+    if (why == TXG_OK && !own_hand(src) && !au.hand)
+        why = TXG_NO_OPERATOR;          /* nobody touched the radio since the start */
     if (why == TXG_OK && TXG_SRC_AUTOMATIC(src))
         why = sweep_src(src) ? sweep_check(src) : auto_check(src, hz, mode);
     if (why == TXG_OK)
@@ -1525,11 +1575,27 @@ void tx_guard_keyed(int on)
 
 void tx_guard_ptt(int held)
 {
-    if (held && !st.ptt)
+    if (!st.ptt_told) {
+        st.ptt_told = 1;
+        st.ptt_stuck = held != 0;       /* held since before the first look: nobody pressed it */
+    }
+    if (held && !st.ptt && !st.ptt_stuck)
         tx_guard_operator();            /* a press: a touch (held down is not a new one) */
+    if (!held)
+        st.ptt_stuck = 0;
     st.ptt = held != 0;
     if (!held && !st.keyed)
         st.tot_latch = 0;               /* as stock's: let go, and it may key again */
+}
+
+void tx_guard_key(int held)
+{
+    if (!st.key_told) {
+        st.key_told = 1;
+        st.key_stuck = held != 0;
+    }
+    if (!held)
+        st.key_stuck = 0;
 }
 
 int tx_guard_clear(void)
@@ -1883,6 +1949,7 @@ void tx_guard_init(void)
     st.fault = st.missed = 0;
     st.keyed_ms = 0;
     st.tot_latch = 0;
+    st.ptt_told = st.key_told = st.ptt_stuck = st.key_stuck = 0;
     st.temp_down = st.temp_stop = 0;
     st.swr_src = TXG_SRC_MIC;
     sw.open = sw.id_done = 0;
@@ -1893,7 +1960,8 @@ void tx_guard_init(void)
     bcl_on = bcl_busy = 0;              /* Busy Lockout: OFF until the settings say */
     bbs_auto = 0;                      /* the BBS's AUTO OFF at every start */
     hs_unattended = 0;                 /* the hotspot's too */
-    au.touch_seen = au.touch;           /* power-on: a press of POWER, a touch */
+    au.hand = 0;                        /* power-on is no touch (tx_guard.h) */
+    au.touch_seen = au.touch;
     au.idle_ms = 0;
     au.stopped = 0;
     au.granted = au.keyed_src = TXG_SRC_MIC;    /* radio.c keys only after TXG_OK, which sets it */
@@ -1917,6 +1985,7 @@ void tx_guard_init(void)
     max_pct = TX_GUARD_MAX_POWER_DEFAULT;
     hotspot_pct = TX_GUARD_HOTSPOT_PCT;
     test_fpga = test_fpga_ok = 0;
+    release_fpga = 0;
     rx_only = 0;
     dsb = 0;
     rx_page = 0;

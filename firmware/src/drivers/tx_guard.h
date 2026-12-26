@@ -59,6 +59,7 @@ enum tx_guard_why {
     TXG_CP_NOT,                         /* ... not as the channel says: its TX frequency, mode, width, tone or codes */
     TXG_CP_CC,                          /* ... its transmit rule COLOR CODE FREE: its color code in use */
     TXG_CP_TELL,                        /* ... its transmit rule: the radio cannot tell (SQL open, not listened yet) */
+    TXG_HELD_START,                     /* the PTT or the key held since the start: let go, then press (tx_guard_ptt, _key) */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -209,9 +210,15 @@ int tx_guard_held(void);                /* TXG_HOLD_* now */
 #endif
 
 /* -- the master switch, SET > Function > Transmit (Bruce, 2026-12-16).
- * OFF at power-on (and tx_guard_init), and OFF for every saved byte that
- * is not exactly TXG_ENABLE_ON: a settings file from before it (the byte
- * not there reads 0), a reset (no file: the defaults, 0), a damaged one.
+ * OFF at power-on (and tx_guard_init), until ShackBox's start has read the
+ * settings: then as the operator left it (Bruce, 2026-12-26; it was OFF at
+ * every start since 2026-12-22), app/tx_enable.h tx_enable_remember. OFF for
+ * every saved byte that is not exactly TXG_SAVED_ON: a settings file from
+ * before it (the byte not there reads 0, or 1: older builds wrote 1 while
+ * the switch still came up OFF, so 1 is no "remembered ON"), a reset (no
+ * file: the defaults, 0), a damaged one. An older build takes only exactly
+ * 1 as ON, so TXG_SAVED_ON is OFF there. ON at a start, nothing keys by
+ * itself: see tx_guard_operator and tx_guard_ptt.
  * While it is OFF every keying is refused, TXG_TX_OFF, whoever keys and
  * wherever (the PTTs, the console, FT8 and every automatic source),
  * before any other check, with the screen's note saying so; turned OFF
@@ -225,7 +232,9 @@ int tx_guard_held(void);                /* TXG_HOLD_* now */
 #define TXG_ENABLE_ON 1
 int tx_guard_enabled(void);
 void tx_guard_set_enabled(int on);
-/* the saved byte as the switch: 1 only for TXG_ENABLE_ON, else 0 */
+/* the saved byte (settings.h tx_enable) for "left ON": never 1 (above) */
+#define TXG_SAVED_ON 0xA7
+/* the saved byte as the switch: 1 only for TXG_SAVED_ON, else 0 */
 int tx_guard_enabled_of(int saved);
 /* May the console write raw values to the transmit hardware ("mw", "dsp
  * dac", "dsp f40", "dsp f24", "dsp w", "tx sub", "tx subcmd")? Only from
@@ -534,6 +543,11 @@ uint32_t tx_guard_keyups(void);
 void tx_guard_keyed(int on);
 /* The radio task, every poll: the PTT (mic or Bluetooth) held, 1 or 0 */
 void tx_guard_ptt(int held);
+/* ... and the same for the KEY jack (a paddle, a straight key), whenever it
+ * is read. Both: what is held when it is first told after a start was not
+ * pressed since: a PTT stuck, wedged or held during the start is no touch
+ * and keys nothing, TXG_HELD_START, until it was let go once. */
+void tx_guard_key(int held);
 /* The latches (high SWR; later ones too) cleared, by a key on the screen
  * or the console: only with the transmitter off and the PTT let go.
  * 0 cleared (or nothing to clear), -1 not now. */
@@ -586,8 +600,26 @@ int tx_guard_busy(void);
  *                             allows (0 done; -1 not on the test FPGA, or
  *                             with the transmitter keyed or the PTT held),
  *                             0 refuses again (0)
- * Any task (bytes). */
-enum { TXG_FPGA_STOCK, TXG_FPGA_REFUSED, TXG_FPGA_ALLOWED };
+ * Any task (bytes).
+ *
+ * The RELEASE's design (Bruce, 2026-12-26): FPGATEST.BIN as measured on the
+ * bench and shipped, known by its size and SHA-256 below, and by nothing
+ * else (a name or a version in the file is not looked at). On it nothing is
+ * asked: tx_guard refuses as on stock's. The pin is here only; the release
+ * tool has the same (tools/release.py, tools/test_fpga_pin.py compares).
+ *   tx_guard_release_fpga     the radio has just started on the test FPGA
+ *                             (tx_guard_test_fpga(1) before it) from an
+ *                             image of @size bytes with this SHA-256: 1 and
+ *                             TXG_FPGA_RELEASE if it is the release's, else
+ *                             0 and nothing changed: refused, and asked.
+ *                             app/main.c and the app kit, for the image
+ *                             they loaded (app/fpga_choice.h).
+ *   tx_guard_is_release_fpga  only the comparison, nothing set */
+#define TXG_RELEASE_FPGA_SIZE   333579u
+#define TXG_RELEASE_FPGA_SHA256 "32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a"
+int tx_guard_is_release_fpga(uint32_t size, const uint8_t sha256[32]);
+int tx_guard_release_fpga(uint32_t size, const uint8_t sha256[32]);
+enum { TXG_FPGA_STOCK, TXG_FPGA_REFUSED, TXG_FPGA_ALLOWED, TXG_FPGA_RELEASE };
 void tx_guard_test_fpga(int running);
 int tx_guard_test_fpga_allow(int yes);
 int tx_guard_test_fpga_state(void);     /* TXG_FPGA_* */
@@ -816,7 +848,17 @@ int tx_guard_feature(const char *what);
  * tx_guard_auto_min() minutes, until somebody does. A touch: a key, the
  * screen, a dial (main.c, the panel's own input only, not the console's
  * injected input) or a press of the PTT (tx_guard_ptt; a PTT held down
- * is not a new touch). Power-on counts as one. A transmission under way
+ * is not a new touch).
+ * POWER-ON IS NOT A TOUCH (Bruce, 2026-12-26; it was one until then).
+ * Transmit may be ON by itself now, and a start is not always a hand: a
+ * restart asked by the console, an update or an app's end, a crash, DC put
+ * back. So until the first touch since the start, only the operator's own
+ * PTT (TXG_SRC_MIC, _BT) and key (_KEY) may key; every other source is
+ * refused, TXG_NO_OPERATOR: all the automatic ones, the two exceptions
+ * below and the sweep included, and the console's "tx on" and VOX too.
+ * Nothing is armed by a start (tx_guard_touched_within 0, tx_guard_idle_ms
+ * the most there is), and the console's raw writes wait for it as well
+ * (tx_guard_raw_ok). A transmission under way
  * is not cut by it (its own key-down limit ends it); the next is
  * refused. The PTTs and the console's "tx on" are not held by it. */
 #define TX_GUARD_AUTO_MIN_DEFAULT 10
@@ -843,15 +885,20 @@ int tx_guard_bbs_auto_on(void);
  * call, the band plan, the TOT. No other source is excepted. */
 void tx_guard_hotspot_unattended(int on);
 int tx_guard_hotspot_unattended_on(void);
-/* a touch, from any task */
+/* a touch, from any task: a hand on the radio since the start. Never for
+ * the console's or the network's input, nor for a key or the screen held
+ * since the start (drivers/input.h from_start) */
 void tx_guard_operator(void);
+/* 1 once there was a touch since the start */
+int tx_guard_hand(void);
 /* the touches counted so far (tx_guard_operator's, a PTT press's), from
  * any task: a change says the operator touched the radio (web_ptt.h: the
  * web PTT stopped by the radio's own PTT or any key). Wraps. */
 uint32_t tx_guard_touches(void);
 /* The radio task, every poll: @ms since its last call (keyed or not) */
 void tx_guard_clock(uint32_t ms);
-/* ms since the last touch, as last taken (for the console) */
+/* ms since the last touch, as last taken (for the console); 0xFFFFFFFF with
+ * none since the start */
 uint32_t tx_guard_idle_ms(void);
 /* 1: the panel was touched in the last @ms, a touch not yet taken by the
  * radio task's clock included (gen_tx.c: a mode armed only by a hand on

@@ -55,6 +55,7 @@
 #include "lib.h"
 #include "log.h"
 #include "pins.h"
+#include "ptt_line.h"
 #include "spin_wait.h"
 #include "radio.h"
 #include "sublink.h"
@@ -1157,8 +1158,12 @@ static void bt_task(void *arg)
 }
 
 /* PTT: the module reports the headset's button in frames 1E (found with
- * the user's BT PTT); P5_6 (BTPTT) is the wire stock also reads. */
+ * the user's BT PTT); P5_6 (BTPTT) is the wire stock also reads. Counted
+ * only once seen let go since the module came up: a line it asserts while
+ * it starts is no press (ptt_line.h). The radio task's alone. */
 int bt_ptt(void)
 {
-    return bt.on && (bt.ptt || (PPR(5) & BTPTT) != 0);
+    static uint8_t open;
+
+    return ptt_line_fresh(&open, bt.on && bt.booted, bt.ptt || (PPR(5) & BTPTT) != 0);
 }

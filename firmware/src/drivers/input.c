@@ -19,7 +19,7 @@
 static struct input_event queue[QUEUE];
 static int head, count;
 
-static void put(int type, int id, int value, unsigned x, unsigned y)
+static void put(int type, int id, int value, unsigned x, unsigned y, int from_start)
 {
     struct input_event *e;
 
@@ -27,6 +27,7 @@ static void put(int type, int id, int value, unsigned x, unsigned y)
         head = (head + 1) % QUEUE, count--;
     e = &queue[(head + count++) % QUEUE];
     e->type = type, e->id = id, e->value = value, e->x = x, e->y = y;
+    e->from_start = from_start != 0;
 }
 
 void input_start(void)
@@ -42,7 +43,7 @@ static void read_keys(void)
     int k;
 
     while ((k = keys_event()))
-        put(INPUT_KEY, k > 0 ? k : -k, k > 0, 0, 0);
+        put(INPUT_KEY, k > 0 ? k : -k, k > 0, 0, 0, keys_from_start());
 }
 
 /* down at the first steady position, moves when it changes, up after
@@ -50,20 +51,25 @@ static void read_keys(void)
 static void read_touch(void)
 {
     static unsigned at_x, at_y, lifted;
-    static int down;
+    static int down, seen_up;           /* seen_up: not pressed for LIFTED rounds since the start */
+    static int stuck;                   /* the press now is one held since the start */
     unsigned raw_x, raw_y, x, y;
     int t = touch_read(&raw_x, &raw_y);
 
     lifted = t == TOUCH_NONE ? lifted + 1 : 0;
+    if (!down)
+        stuck = !seen_up;
+    if (lifted >= LIFTED)
+        seen_up = 1;
     if (t == TOUCH_AT) {
         touch_pixel(raw_x, raw_y, &x, &y);
         if (!down)                      /* the raw values too, to check the mapping */
             LOGD("touch raw %u %u -> %u, %u", raw_x, raw_y, x, y);
         if (!down || x != at_x || y != at_y)
-            put(INPUT_TOUCH, down ? TOUCH_MOVE : TOUCH_DOWN, 0, x, y);
+            put(INPUT_TOUCH, down ? TOUCH_MOVE : TOUCH_DOWN, 0, x, y, stuck);
         at_x = x, at_y = y, down = 1;
     } else if (down && lifted >= LIFTED) {
-        put(INPUT_TOUCH, TOUCH_UP, 0, at_x, at_y);
+        put(INPUT_TOUCH, TOUCH_UP, 0, at_x, at_y, stuck);
         down = 0;
     }
 }
@@ -78,7 +84,7 @@ static void read_all(void)
         int n = dials_take(d);
 
         if (n)
-            put(INPUT_DIAL, d, n, 0, 0);
+            put(INPUT_DIAL, d, n, 0, 0, 0);
     }
     read_touch();
 }

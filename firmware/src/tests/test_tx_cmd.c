@@ -91,6 +91,7 @@ int tx_guard_expert(void) { return 0; }
 int tx_guard_folded(void) { return 0; }
 int tx_guard_held(void) { return 0; }
 uint32_t tx_guard_idle_ms(void) { return 0; }
+int tx_guard_hand(void) { return 1; }
 int tx_guard_latched(void) { return 0; }
 int tx_guard_max_power(void) { return 100; }
 int tx_guard_hotspot_power(void) { return 1; }

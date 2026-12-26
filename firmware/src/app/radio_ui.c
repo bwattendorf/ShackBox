@@ -2035,7 +2035,7 @@ static void get(int bind, struct ui_value *v)
     case B_STATUS:
         status = (struct ui_status){
             .tx = radio_tx.on != 0,
-            .fpga_test = radio_fpga_ours != 0,     /* SET > Function > FPGA (fpga_choice.h) */
+            .fpga_test = radio_fpga_ours != 0 && tx_guard_test_fpga_state() != TXG_FPGA_RELEASE,     /* SET > Function > FPGA (fpga_choice.h) */
             .fpga_tx_refused = radio_fpga_ours != 0 && tx_guard_test_fpga_state() == TXG_FPGA_REFUSED,
             .vox = vox_on() != 0,           /* VOX ON: the mic may key (vox.h) */
             .tx_ok = radio_tx_possible() != 0,

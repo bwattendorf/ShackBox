@@ -15,6 +15,7 @@
 static void fresh(int transmit_on)
 {
     tx_guard_init();
+    tx_guard_operator();                /* a hand on the radio since the start (tx_guard.h) */
     tx_guard_set_enabled(transmit_on);
     tx_guard_set_bcl(0);
     tx_guard_set_busy(0);

@@ -444,11 +444,15 @@ static void guard_state(void)
         tx_guard_region_name(tx_guard_region()),
         tx_guard_held() == TXG_HOLD_NONE ? "no" : tx_guard_held() == TXG_HOLD_WAIT ? "waiting" : "until power-off");
     say("test FPGA: %s\n", tx_guard_test_fpga_state() == TXG_FPGA_STOCK ? "no (stock's)"
+        : tx_guard_test_fpga_state() == TXG_FPGA_RELEASE ? "no (Open705's, the release's design)"
         : tx_guard_test_fpga_state() == TXG_FPGA_ALLOWED ? "running, transmit allowed on the screen"
         : "running, transmit refused (SET > Function > TX on Test FPGA)");
-    say("automatic TX: %s; last touch %lu s ago, stops at %d min (docs/TX_WATCHDOG.md)\n",
-        tx_guard_idle_ms() >= (uint32_t)tx_guard_auto_min() * 60000u ? "stopped, touch a key" : "armed",
-        (unsigned long)(tx_guard_idle_ms() / 1000), tx_guard_auto_min());
+    if (!tx_guard_hand())
+        say("automatic TX: stopped, touch a key: no touch since the start (docs/TX_WATCHDOG.md)\n");
+    else
+        say("automatic TX: %s; last touch %lu s ago, stops at %d min (docs/TX_WATCHDOG.md)\n",
+            tx_guard_idle_ms() >= (uint32_t)tx_guard_auto_min() * 60000u ? "stopped, touch a key" : "armed",
+            (unsigned long)(tx_guard_idle_ms() / 1000), tx_guard_auto_min());
     say("4 m bench check: %s (docs/TX_4M.md)\n", tx_guard_bench4m_on() ? "ON, at most 1 %, the operator's own keying" : "off");
 }
 
@@ -555,6 +559,7 @@ int cmd_fpga(int argc, char **argv)
         }
         if (!radio_held)
             say("(the receiver was not running)\n");
+        tx_guard_test_fpga(1);          /* no design that may transmit unasked from here, until "fpga stock" */
         e = fpga_test_config(img, &n);
         fpga_trial = 1;                 /* until "fpga stock", whatever came of it */
         say("%s, %lu bytes: %s; CONF_DONE %d\n", name, (unsigned long)img->size, dsp_error(e),

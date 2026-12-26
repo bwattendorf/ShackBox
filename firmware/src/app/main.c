@@ -208,10 +208,12 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
     int turned_now = 0;
 
     for (;;) {                          /* the panel's, then the console's */
-        if (input_get(&e))
-            tx_guard_operator();        /* a hand on the radio (tx_guard.h): not the console's */
-        else if (!ui_inject_get(&e))
+        if (input_get(&e)) {
+            if (!e.from_start)          /* (a key stuck since the start is none) */
+                tx_guard_operator();    /* a hand on the radio (tx_guard.h): not the console's */
+        } else if (!ui_inject_get(&e)) {
             break;
+        }
         if (!first_said) {              /* what ended the start-up greeting, if it did (startup_cw.h) */
             first_said = 1;
             if (e.type != INPUT_TOUCH)  /* never where */
@@ -699,31 +701,37 @@ static void dsp_task(void *arg)
      * the radio always comes up (with FPGATEST.BIN read, fpga is 0:
      * stock's from the image flash). Transmit is refused on ours until the
      * operator allows it (tx_guard.h TXG_TEST_FPGA), set before the radio
-     * runs. */
+     * runs; but for the release's own design, known by the hash of the
+     * image loaded here (fpga_choice.h), on which nothing is asked. */
     {
         const struct dsp_image *ours = dsp_files_ours();
         const char *note;
         int choice = fpga_choice_now, file = dsp_files_ours_present(), ok = 0;
+        int release = 0;                /* the image loaded is the release's */
         int e = -1;                     /* not started yet */
 
         if (fpga_choice_try(choice, file)) {
             radio_fpga_ours = 1;
             tx_guard_test_fpga(1);
-            if (ours)                   /* read (not too big, no card error) */
+            if (ours) {                 /* read (not too big, no card error) */
+                release = fpga_choice_is_release(ours->data, ours->size);
                 e = dsp_start(ours, prog);
+            }
             ok = e == DSP_OK;
             if (!ok) {
                 LOGW("Open705's FPGA (FPGATEST.BIN) did not start: %s; stock's",
                      ours ? dsp_error(e) : "not read");
                 radio_fpga_ours = 0;
                 tx_guard_test_fpga(0);
+            } else if ((release = fpga_choice_started_release(ours->data, ours->size, release))) {
+                LOGI("started on Open705's FPGA (FPGATEST.BIN), the release's design");
             } else {
                 LOGI("started on Open705's FPGA (FPGATEST.BIN); transmit refused until allowed");
             }
         } else if (file) {
             LOGI("FPGATEST.BIN on the card, not used: SET > Function > FPGA is Stock");
         }
-        if (fpga_choice_start(choice, file, ok, &note) == FPGA_STOCK && e != DSP_OK)
+        if (fpga_choice_start(choice, file, ok, release, &note) == FPGA_STOCK && e != DSP_OK)
             e = dsp_start(fpga, prog);
         if (note) {
             LOGW("%s", note);
@@ -873,14 +881,17 @@ static void card_ready(void)
     apo_load(s.apo_min);
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer (tx_guard.h) */                /* SET > Function > Auto Power OFF (apo.h) */
     tx_guard_load_region(s.tx_region);  /* "tx region": the operator's band plan, if chosen (tx_guard.h) */
-    tx_enable_load(&s);                 /* SET > Function > Transmit: OFF at every start; Max TX Power: 100 % unless
-                                           saved; Auto TX minutes: 10 unless saved */
+    tx_enable_load(&s);                 /* SET > Function > Transmit: OFF until tx_enable_remember below; Max TX
+                                           Power: 100 % unless saved; Auto TX minutes: 10 unless saved */
     duplex_load(&s);                    /* FM/DV duplex: DUP-/DUP+, Auto Repeater, the offsets (duplex.h);
                                            after the region (Auto's default is the US band plan's) */
     txfreq_load(&s);                    /* dTX and SPLIT, OFF unless saved (txfreq.h) */
     cp_tune_load(&s, apps_back_moved());        /* the code plug channel the radio was on: nothing keys until it is
                                            picked again, or known gone (cp_tune.h) */
     tx_guard_set_bcl(tx_guard_bcl_of(s.bcl_on));    /* SET > Function > Busy Lockout, OFF unless saved */
+    tx_enable_remember(&s);             /* Transmit as the operator left it, after all that holds a key-up */
+    if (tx_guard_enabled())
+        LOGW("Transmit ON, as the operator left it (SET > Function)");
 #ifdef SBX_RX800
     rx800_load(s.rx800_on);             /* SET > Function > 800 MHz RX: OFF unless saved (rx800.h) */
 #endif

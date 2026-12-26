@@ -7,13 +7,17 @@
 
 /* The tests here were written for transmit allowed: each fresh start
  * also turns SET > Function > Transmit ON and Max TX Power to 100 %, so
- * the build's ceiling (TX_GUARD_POWER_MAX_PCT) is the one in force.
+ * the build's ceiling (TX_GUARD_POWER_MAX_PCT) is the one in force, and
+ * touches the radio (until 2026-12-26 the power-on counted as that).
  * test_tx_enable.c checks the switch OFF and the default (100 %) themselves. */
 static void init_transmit_on(void)
 {
     tx_guard_init();
     tx_guard_set_enabled(1);
     tx_guard_set_max_power(100);
+    tx_guard_ptt(0);                    /* radio.c's first polls: the PTT and the key at rest */
+    tx_guard_key(0);
+    tx_guard_operator();                /* a hand on the radio since the start (test_tx_start.c: without) */
 }
 #define tx_guard_init init_transmit_on
 
@@ -1001,7 +1005,16 @@ static void operator_budget(void)
     CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_N + 3));    /* not known: automatic */
     CHECK(TXG_SRC_AUTOMATIC(-1));
 
-    /* power-on (a press of POWER) counts as a touch */
+    /* power-on is no touch (Bruce, 2026-12-26); the first one arms */
+#undef tx_guard_init
+    tx_guard_init();
+#define tx_guard_init init_transmit_on
+    tx_guard_ptt(0);
+    tx_guard_set_enabled(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, FT8_HZ, RADIO_USB, 1), TXG_NO_OPERATOR);
+    CHECK(tx_guard_note(t, sizeof t));
+    CHECK_STR(t, "TX refused:\nno operator: touch a key");
+    tx_guard_operator();
     CHECK(FT8_OK());
     /* 1 ms short of the time, then exactly the time with no touch */
     tx_guard_clock(10 * 60000 - 1);
@@ -1063,7 +1076,7 @@ static void operator_budget(void)
     tx_guard_set_auto_min(10);
     CHECK(FT8_OK());
 
-    /* the next power-on starts armed */
+    /* the next start, and its touch: armed */
     tx_guard_clock(3600000);
     tx_guard_init();
     CHECK(FT8_OK());
@@ -1901,7 +1914,7 @@ static void touched_within(void)
 {
     tx_guard_init();
     tx_guard_clock(0);
-    tx_guard_clock(5000);               /* power-on's touch, 5 s ago */
+    tx_guard_clock(5000);               /* the first touch, 5 s ago */
     CHECK(!tx_guard_touched_within(3000));
     CHECK(tx_guard_touched_within(5000));
     tx_guard_operator();                /* a key: the clock has not taken it yet */

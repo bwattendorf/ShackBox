@@ -87,6 +87,7 @@ int main(void)
     CHECK(holds(p, dsp_prog, sizeof dsp_prog));
     CHECK(!dsp_files_ours());
     CHECK(!dsp_files_ours_present());
+    CHECK_EQ(dsp_files_ours_release(), -1);     /* not looked at: not known */
     /* ours asked for (SET > Function > FPGA), no FPGATEST.BIN: stock's */
     done = 0;
     dsp_files_load(1);
@@ -113,6 +114,7 @@ int main(void)
         dsp_files_poll();
         CHECK_EQ(dsp_files_looked(), ask);
         CHECK(dsp_files_ours_present());
+        CHECK_EQ(dsp_files_ours_release(), 0);  /* another design than the release's */
         CHECK(!dsp_files_ours());               /* seen only: not read, not started */
         dsp_files_wait(0, &f, &p);
         CHECK(holds(f, stock, sizeof stock));   /* the start's files as they were */
@@ -146,5 +148,28 @@ int main(void)
     CHECK(!dsp_files_ours());
     dsp_files_wait(0, &f, &p);
     CHECK(holds(f, stock, sizeof stock));
+
+    /* the release's design by its hash, read in pieces off the card: its
+     * size with other bytes is not it; the file itself, where the
+     * environment has it (SBX_FPGATEST_BIN) */
+    {
+        static uint8_t img[TXG_RELEASE_FPGA_SIZE + 1];
+        const char *path = getenv("SBX_FPGATEST_BIN");
+        FILE *fp = path ? fopen(path, "rb") : 0;
+
+        put("FPGATEST.BIN", img, TXG_RELEASE_FPGA_SIZE);
+        dsp_files_look();
+        dsp_files_poll();
+        CHECK_EQ(dsp_files_ours_release(), 0);
+        if (fp) {
+            CHECK_EQ(fread(img, 1, sizeof img, fp), TXG_RELEASE_FPGA_SIZE);
+            fclose(fp);
+            put("FPGATEST.BIN", img, TXG_RELEASE_FPGA_SIZE);
+            dsp_files_look();
+            dsp_files_poll();
+            CHECK_EQ(dsp_files_ours_release(), 1);
+            CHECK(holds(f, stock, sizeof stock));       /* the buffer in use left alone */
+        }
+    }
     return check_done("test_dsp_files");
 }

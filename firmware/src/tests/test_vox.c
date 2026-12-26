@@ -307,6 +307,7 @@ static void tot_cuts_it(void)
     int keyups = 0, cut = 0;
 
     tx_guard_init();
+    tx_guard_operator();                /* a hand on the radio since the start (tx_guard.h) */
     tx_guard_set_enabled(1);
     tx_guard_set_tot(1);
     fresh_on();
@@ -338,6 +339,7 @@ static void tot_cuts_it(void)
     CHECK(!vox_on());
     CHECK_STR(vox_why(), "time-out timer");
     tx_guard_init();
+    tx_guard_operator();                /* (a hand) */
 }
 
 static void saved_bytes(void)

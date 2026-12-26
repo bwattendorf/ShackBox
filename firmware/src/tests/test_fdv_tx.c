@@ -23,6 +23,7 @@ static void fresh(int on)
     char t[64];
 
     tx_guard_init();
+    tx_guard_operator();                /* a hand on the radio since the start (tx_guard.h) */
     tx_guard_set_ptt_lock(0);
     if (on)
         tx_guard_set_enabled(1);
@@ -42,6 +43,7 @@ static void locked_at_start(void)
     tx_guard_set_fdv_open(1);
     CHECK_EQ(tx_guard_fdv_locked(), 0);
     tx_guard_init();                    /* not saved: locked again */
+    tx_guard_operator();                /* (a hand) */
     CHECK_EQ(tx_guard_fdv_locked(), 1);
 }
 

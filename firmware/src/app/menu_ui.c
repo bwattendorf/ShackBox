@@ -1974,10 +1974,31 @@ static void quick_ssb_open(int i)
         menu_ui_note(tr(STR_MENU_SSB_RX_RX_ONLY));
 }
 
+/* a hand on the radio chose this row, not the console's "ui touch" */
+static int hand_now(void)
+{
+    return tx_guard_touched_within(TX_ENABLE_HAND_MS);
+}
+
 /* SET > Function > FPGA (fpga_choice.h): what runs now */
 static int fpga_running(void)
 {
     return radio_fpga_ours ? FPGA_OURS : FPGA_STOCK;
+}
+
+/* ... and is it the release's design (tx_guard.h TXG_FPGA_RELEASE)? */
+static int fpga_run_release(void)
+{
+    return tx_guard_test_fpga_state() == TXG_FPGA_RELEASE;
+}
+
+/* is FPGATEST.BIN on the card, the next start's, the release's: as last
+ * looked at, else as what runs from it now */
+static int fpga_next_release(void)
+{
+    int r = dsp_files_ours_release();
+
+    return r >= 0 ? r : fpga_run_release();
 }
 
 /* the prompt's Restart: as the console's "restart" (the setting saved) */
@@ -2168,7 +2189,7 @@ static int func_row(int i, const char **name, char *t, int size)
         return 0;
     case F_WEB_PTT:                     /* the web page's PTT may ask for transmit (web_ptt.h) */
         *name = tr(STR_MENU_WEB_PTT);
-        lv_snprintf(t, size, "%s", web_ptt_on_of(s.web_ptt) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        lv_snprintf(t, size, "%s", web_ptt_on(s.web_ptt) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));  /* OFF at every start */
         return 0;
     case F_PSKREP:                      /* PSKReporter's spots over Wi-Fi (pskrep.h) */
         *name = tr(STR_MENU_PSKREPORTER);
@@ -2206,19 +2227,19 @@ static int func_row(int i, const char **name, char *t, int size)
     }
     case F_FPGA:                        /* which FPGA at the next start (fpga_choice.h) */
         *name = tr(STR_MENU_FPGA);
-        lv_snprintf(t, size, "%s", fpga_choice_name(fpga_choice_decode(s.fpga_choice)));
+        lv_snprintf(t, size, "%s", fpga_choice_name(fpga_choice_decode(s.fpga_choice), fpga_next_release()));
         return 0;
     case F_FPGA_RUN:                    /* which one runs now (radio_fpga_ours) */
         *name = tr(STR_MENU_FPGA_RUNNING);
         lv_snprintf(t, size, "%s", fpga_choice_running_text(fpga_running(),
-                    fpga_choice_decode(s.fpga_choice), dsp_files_ours_present()));
+                    fpga_choice_decode(s.fpga_choice), dsp_files_ours_present(), fpga_run_release()));
         return 0;
     case F_FPGA_TX:                     /* transmit on Open705's FPGA (tx_guard.h TXG_TEST_FPGA) */
         *name = tr(STR_MENU_TX_ON_TEST_FPGA_3);
         switch (tx_guard_test_fpga_state()) {
         case TXG_FPGA_ALLOWED: lv_snprintf(t, size, tr(STR_MENU_ALLOWED)); return 0;
         case TXG_FPGA_REFUSED: lv_snprintf(t, size, tr(STR_MENU_REFUSED)); return 0;
-        default:               lv_snprintf(t, size, "-"); return 1;     /* stock's runs */
+        default:               lv_snprintf(t, size, "-"); return 1;     /* stock's or the release's runs: nothing to ask */
         }
     case F_TRACK:                       /* the GPS track to the card (track_card.h) */
         *name = tr(STR_MENU_GPS_LOGGER);
@@ -2442,8 +2463,10 @@ static void func_open(int i)
         LOGI("Emergency Key: CALL x%d (0: OFF) (SET > Function)", emg_presses_of(s.emg_key));
         break;
     case F_WEB_PTT:                     /* the value only: the Wi-Fi task reads it (web_ptt_config) */
-        s.web_ptt = web_ptt_on_of(s.web_ptt) ? 0 : WEB_PTT_ON;
+        s.web_ptt = web_ptt_on(s.web_ptt) ? 0 : WEB_PTT_ON;
         settings_set(&s);
+        /* for this start: by a hand on the radio, here only (not "ui touch") */
+        web_ptt_start(s.web_ptt == WEB_PTT_ON && hand_now());
         LOGW("Web PTT %s (SET > Function)", s.web_ptt == WEB_PTT_ON ? "ON" : "OFF");
         if (s.web_ptt == WEB_PTT_ON)
             menu_ui_note(tr(STR_MENU_WEB_PTT_NOTE));
@@ -2495,7 +2518,7 @@ static void func_open(int i)
         int to = fpga_choice_toggle(&s.fpga_choice);
 
         settings_set(&s);
-        LOGW("FPGA %s at the next start (SET > Function)", fpga_choice_name(to));
+        LOGW("FPGA %s at the next start (SET > Function)", fpga_choice_name(to, fpga_next_release()));
         fpga_look_for(F_FPGA);          /* then fpga_say: FPGATEST.BIN as on the card now */
         break;
     }
@@ -2513,7 +2536,7 @@ static void func_open(int i)
             menu_ui_note(tr(STR_MENU_TX_ON_TEST_FPGA_4));
             break;
         default:
-            menu_ui_note(tr(STR_MENU_TX_ON_TEST_FPGA_5));
+            menu_ui_note(fpga_run_release() ? tr(STR_MENU_TX_ON_TEST_FPGA_6) : tr(STR_MENU_TX_ON_TEST_FPGA_5));
             break;
         }
         break;
@@ -3301,17 +3324,19 @@ static void fpga_say(int item)
     SETTINGS_FIELD(fpga_choice, &choice);
     chosen = fpga_choice_decode(choice);
     if (item == F_FPGA) {
-        const char *say = fpga_choice_prompt(chosen, fpga_running(), dsp_files_ours_present(), &restart);
+        const char *say = fpga_choice_prompt(chosen, fpga_running(), dsp_files_ours_present(),
+                                             fpga_next_release(), &restart);
 
         ask(say, restart ? tr(STR_MENU_RESTART) : 0, restart ? fpga_restart : 0);
     } else if (item == F_FPGA_RUN) {
         int next = fpga_choice_try(chosen, dsp_files_ours_present()) ? FPGA_OURS : FPGA_STOCK;
 
         if (next != fpga_running())
-            ask(next == FPGA_OURS ? tr(STR_MENU_FPGA_OPEN705_TEST_IS)
-                                  : tr(STR_MENU_FPGA_STOCK_IS_CHOSEN), tr(STR_MENU_RESTART), fpga_restart);
+            ask(next != FPGA_OURS ? tr(STR_MENU_FPGA_STOCK_IS_CHOSEN)
+                : fpga_next_release() ? tr(STR_MENU_FPGA_OPEN705_IS) : tr(STR_MENU_FPGA_OPEN705_TEST_IS), tr(STR_MENU_RESTART), fpga_restart);
         else
-            menu_ui_note(fpga_running() == FPGA_OURS ? tr(STR_MENU_FPGA_RUNNING_OPEN705_TEST) : tr(STR_MENU_FPGA_RUNNING_STOCK));
+            menu_ui_note(fpga_running() != FPGA_OURS ? tr(STR_MENU_FPGA_RUNNING_STOCK)
+                         : fpga_run_release() ? tr(STR_MENU_FPGA_RUNNING_OPEN705) : tr(STR_MENU_FPGA_RUNNING_OPEN705_TEST));
     }
 }
 

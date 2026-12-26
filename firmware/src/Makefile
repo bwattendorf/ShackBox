@@ -392,7 +392,8 @@ $(eval $(call image,apps/XARA.BIN,$(call objs,$(XARA_SRC)),apps/kit/app.ld,0x200
 # HAMCLOCK.BIN: receive and display only, so no --app-tx. That flag is only
 # a label in the app's header (APP_F_TX, lib/app_image.h), not a lock: what
 # holds the transmitter in an app is the kit's path, the same as ShackBox's,
-# tx_guard (radio_tx_ask) and Transmit OFF at every start (tx_enable_load).
+# tx_guard (radio_tx_ask) and Transmit OFF unless ShackBox handed it over ON
+# (tx_enable_load_carried).
 # HamClock's own code asks for no transmit at all.
 $(OUT)/apps/HAMCLOCK.BIN: LDLIBS := $(call sbx_lib,HAMCLOCK) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/HAMCLOCK.BIN,$(sort $(call objs,$(HAMCLOCK_SRC))),apps/kit/app.ld,0x20010400,\
@@ -1008,6 +1009,15 @@ export TEST_SRC_launch := lib/launch.c lib/launch_cp.c -fsanitize=address,undefi
 # test_launch_tx: no block turns Transmit ON or raises a power, with the
 # real tx_guard, tx_enable, apps.c and the kit's side
 TESTS += launch_tx
+# test_tx_start: a start with Transmit remembered ON: every settings byte,
+# every keying source, held lines, the release's FPGA design
+TESTS += tx_start
+export TEST_SRC_tx_start := app/fpga_choice.c app/sha256.c
+# test_fpga_choice, test_settings, test_dsp_files: the release's FPGA design is known by its SHA-256
+export TEST_SRC_fpga_choice := app/sha256.c
+export TEST_SRC_settings := app/sha256.c
+export TEST_SRC_upgrade := app/sha256.c
+export TEST_SRC_dsp_files := drivers/tx_guard.c app/sha256.c
 # test_lang_base: ShackBox's own words, the card apps' left out
 TESTS += lang_base
 export TEST_SRC_lang_base := -Iui
@@ -1467,6 +1477,7 @@ test:
 	    fi; \
 	done; \
 	rt test_release python3 ../tools/test_release.py; \
+	rt test_fpga_pin python3 ../tools/test_fpga_pin.py; \
 	rt test_shackbox_setup python3 ../tools/test_shackbox_setup.py; \
 	rt test_build_apps python3 ../tools/test_build_apps.py; \
 	rt test_make_release python3 ../tools/test_make_release.py; \

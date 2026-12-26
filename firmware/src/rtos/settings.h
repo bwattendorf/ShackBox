@@ -195,9 +195,11 @@ struct settings {
      * which has no PBT) stays 0. Not valid: 0. */
     int8_t pbt[6];
     /* SET > Function > Transmit (drivers/tx_guard.h, app/tx_enable.h):
-     * TXG_ENABLE_ON (1) ON; anything else OFF, the default. Every file
-     * saved before it is shorter than 345 bytes, so the byte is not there
-     * and reads 0: OFF; so does a reset (no file, the defaults) */
+     * TXG_SAVED_ON (0xA7) left ON, and ON again at the next start (Bruce,
+     * 2026-12-26); anything else OFF, the default: 0 (files before it are
+     * shorter than 345 bytes, a reset, no file), and 1, which builds up to
+     * v0.6.0-beta.3 wrote while the switch still started OFF. A damaged
+     * file, or a copy loaded (settings_copy_load): 0 */
     uint8_t tx_enable;
     /* SET > Function > Max TX Power, percent 1..100; 0 (files before it,
      * a reset) or out of range: TX_GUARD_MAX_POWER_DEFAULT (100 %) */
@@ -286,7 +288,8 @@ struct settings {
      * default */
     uint8_t track_fmt;
     /* SET > Function > Web PTT (app/web_ptt.h, docs/WEB_PTT.md): exactly
-     * WEB_PTT_ON (1) lets the web page's PTT ask for transmit (still behind
+     * WEB_PTT_ON (1), and turned ON on the radio since this start
+     * (web_ptt_start), lets the web page's PTT ask for transmit (still behind
      * Transmit, the console password and the gate); anything else OFF, the
      * default. Byte 399 was named padding, saved as 0; every file before
      * it is 399 bytes or shorter or holds 0 there, so it reads 0: OFF; so

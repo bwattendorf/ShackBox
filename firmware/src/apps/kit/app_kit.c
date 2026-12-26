@@ -168,13 +168,14 @@ static void gui_task(void *arg)
     lv_refr_now(0);                     /* the first frame in place, then light */
     lcd_on((const void *)FB);
     lcd_auto_backlight(1);
+    input_dials_drop();                 /* as app/main.c: the encoders settling, nobody's */
     for (;;) {
         for (;;) {                      /* the panel's, then the console's "ui" (kit_ui.h) */
             int hand = input_get(&e);
 
-            if (hand)
+            if (hand && !e.from_start)  /* (a key stuck since the start is none) */
                 tx_guard_operator();    /* a hand on the radio (tx_guard.h): not the console's */
-            else if (!ui_inject_get(&e))
+            if (!hand && !ui_inject_get(&e))
                 break;
             last_input_ms = now_ms();
             if (e.type == INPUT_TOUCH)
@@ -302,21 +303,26 @@ static void dsp_task(void *arg)
         const struct dsp_image *ours = dsp_files_ours();
         const char *note;
         int choice = fpga_choice_now, file = dsp_files_ours_present(), ok = 0;
+        int release = 0;                /* the image loaded is the release's (fpga_choice.h) */
 
         if (fpga_choice_try(choice, file)) {
             radio_fpga_ours = 1;
             tx_guard_test_fpga(1);
-            if (ours)
+            if (ours) {
+                release = fpga_choice_is_release(ours->data, ours->size);
                 e = dsp_start(ours, prog);
+            }
             ok = e == DSP_OK;
             if (!ok) {
                 radio_fpga_ours = 0;
                 tx_guard_test_fpga(0);
+            } else if ((release = fpga_choice_started_release(ours->data, ours->size, release))) {
+                LOGI("started on Open705's FPGA (FPGATEST.BIN), the release's design");
             } else if (tx_enable_fpga_carried(tx_carried)) {
                 LOGW("transmit on Open705's test FPGA allowed, as the operator allowed it in ShackBox");
             }
         }
-        if (fpga_choice_start(choice, file, ok, &note) == FPGA_STOCK && e != DSP_OK)
+        if (fpga_choice_start(choice, file, ok, release, &note) == FPGA_STOCK && e != DSP_OK)
             e = dsp_start(fpga, prog);
         if (note)
             LOGW("%s", note);
@@ -384,8 +390,8 @@ static void card_ready(void)
     settings_get(&s);
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer */
     tx_guard_load_region(s.tx_region);  /* the operator's band plan, if chosen */
-    /* Transmit: OFF at every start, unless ShackBox handed over with it
-       ON (RAM only, this start only); Max TX Power: 100 % and Auto TX
+    /* Transmit: OFF, unless ShackBox handed over with it ON (RAM only,
+       this start only: the file's "left ON" is ShackBox's own); Max TX Power: 100 % and Auto TX
        minutes 10 unless saved */
     tx_carried = handover_tx_take(HANDOVER);
     if (!cp_kit_load(kit_launch()) && (tx_carried & TX_CARRY_CP))   /* a code plug channel in force before it */

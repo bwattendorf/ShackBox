@@ -151,6 +151,7 @@ static void card_ready(void)
     txfreq_load(&s);
     cp_tune_load(&s, 0);
     tx_guard_set_bcl(tx_guard_bcl_of(s.bcl_on));
+    tx_enable_remember(&s);             /* Transmit as left, last, as main.c */
     dvmode_ui_load(&s);
     /* the FPGA's files as main.c reads them (SET > Function > FPGA): the
      * simulator starts on stock's; script "fpga ours" as if on Open705's */
@@ -179,7 +180,7 @@ static void fpga_started(int ours)
     settings_get(&s);
     radio_fpga_ours = ours;
     tx_guard_test_fpga(ours);
-    fpga_choice_start(ours ? FPGA_OURS : fpga_choice_decode(s.fpga_choice), 1, ours, &note);
+    fpga_choice_start(ours ? FPGA_OURS : fpga_choice_decode(s.fpga_choice), 1, ours, 0, &note);
     if (note)
         radio_ui_toast(note);
 }
