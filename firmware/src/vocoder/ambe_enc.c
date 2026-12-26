@@ -186,8 +186,8 @@ static void make_tables(void)
    what the next point has more. The columns past the end are 0. Written by make_tables() before they are read
    (tables_ready, in .bss), so out of the 6 MB, as D-STAR's codebooks below. */
 #define WT_COLS (WT_BINS + 8)
-static float WT[WT_RES][WT_COLS] __attribute__((section(".lowram"), aligned(16)));
-static float WD[WT_RES][WT_COLS] __attribute__((section(".lowram"), aligned(16)));
+static float WT[WT_RES][WT_COLS] __attribute__((section(".highram"), aligned(16)));
+static float WD[WT_RES][WT_COLS] __attribute__((section(".highram"), aligned(16)));
 
 static float dirichlet(float w)
 {
