@@ -882,6 +882,10 @@ void settings_dv_call_migrate(struct settings *s);
  * it). 0 or an E_ code (E_NOFILE: no copy). */
 int settings_copy_save(void);
 int settings_copy_load(void);
+/* SET > Others > Reset: every setting back to its fresh-install default,
+ * Transmit OFF (it can never leave it ON), the start count kept. Saved at
+ * the remote task's next turn. RAM only, so always 0. Any task. */
+int settings_reset(void);
 /* A file sent by the console's "put", @size bytes at @file, before it is
  * written: a good settings file, whatever its name, has its Transmit turned
  * OFF (1; the CRC made again), so that nobody away from the radio turns it

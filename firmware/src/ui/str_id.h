@@ -645,6 +645,11 @@ enum str_id {
     STR_OTHERS_TOUCH_CAL_NOT_YET,
     STR_OTHERS_CLONE_NOT_YET,
     STR_OTHERS_RESET_NOT_YET,
+    STR_OTHERS_CLONE,
+    STR_OTHERS_RESET,
+    STR_OTHERS_CLONE_DONE,
+    STR_OTHERS_RESET_ASK,
+    STR_OTHERS_RESET_DONE,
     STR_OTHERS_FROM_THE,
     STR_OTHERS_CARD,
     STR_OTHERS_FLASH,
@@ -3572,7 +3577,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2467
+#define STR_N_BASE 2472
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4215,6 +4220,11 @@ enum str_id {
 #define STR_OTHERS_TOUCH_CAL_NOT_YET_EN "Touch Cal.\nnot yet"
 #define STR_OTHERS_CLONE_NOT_YET_EN "Clone\nnot yet"
 #define STR_OTHERS_RESET_NOT_YET_EN "Reset\nnot yet"
+#define STR_OTHERS_CLONE_EN "Clone"
+#define STR_OTHERS_RESET_EN "Reset"
+#define STR_OTHERS_CLONE_DONE_EN "Settings copied to the card. Load it on another radio with SET > SD Card > Load copy."
+#define STR_OTHERS_RESET_ASK_EN "Reset all settings to their defaults? Touch Reset again to confirm. Transmit stays OFF; memories and logs are kept."
+#define STR_OTHERS_RESET_DONE_EN "Settings reset to their defaults (Transmit OFF)"
 #define STR_OTHERS_FROM_THE_EN "%s / %s, from the %s"
 #define STR_OTHERS_CARD_EN "card"
 #define STR_OTHERS_FLASH_EN "flash"
@@ -7779,6 +7789,11 @@ static const char *const lang_key_names[STR_N] = {
     "OTHERS_TOUCH_CAL_NOT_YET",
     "OTHERS_CLONE_NOT_YET",
     "OTHERS_RESET_NOT_YET",
+    "OTHERS_CLONE",
+    "OTHERS_RESET",
+    "OTHERS_CLONE_DONE",
+    "OTHERS_RESET_ASK",
+    "OTHERS_RESET_DONE",
     "OTHERS_FROM_THE",
     "OTHERS_CARD",
     "OTHERS_FLASH",

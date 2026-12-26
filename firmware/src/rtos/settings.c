@@ -53,11 +53,14 @@
 
 static const char *const names[2] = { SDP_SETTINGS, SDP_SETTINGS_B };
 
-static struct settings now = {
-    .starts = 0,
-    .bt_af = 0x33,                      /* stock's (its 52808033 at the start) */
-    .fpga_choice = FPGA_CHOICE_DEFAULT, /* Open705's FPGA; a file's own byte over it */
-};
+/* the fresh-install defaults (every other field 0: Transmit OFF, the
+ * narrowest band plan, nothing saved). SET > Others > Reset goes back to
+ * these (settings_reset) */
+#define SETTINGS_DEFAULTS {             \
+    .bt_af = 0x33,              /* stock's (its 52808033 at the start) */ \
+    .fpga_choice = FPGA_CHOICE_DEFAULT, /* Open705's FPGA; a file's own byte over it */ \
+}
+static struct settings now = SETTINGS_DEFAULTS;
 void (*volatile settings_card)(struct settings *s);
 static int failing;                     /* the last save the card did not take: said once */
 static int loaded;                      /* the card was read: saving is possible */
@@ -340,6 +343,32 @@ int settings_copy_load(void)
     held = 1;                           /* the running program's changes not over it */
     taskEXIT_CRITICAL();
     return settings_save();
+}
+
+int settings_reset(void)
+{
+    /* SET > Others > Reset: back to the fresh-install defaults. The start
+     * count is not a setting, so it stays; Transmit is OFF (it is 0 in the
+     * defaults, set again here so a reset can never leave it ON); the VFO's
+     * code-plug channel is cleared. Saved at the remote task's next turn
+     * (tx_tries), as a Transmit change is, so a battery pull right after
+     * does not keep the old settings. RAM only here: it always succeeds. */
+    taskENTER_CRITICAL();
+    {
+        uint32_t starts = now.starts;
+
+        now = (struct settings)SETTINGS_DEFAULTS;
+        now.starts = starts;
+        now.tx_enable = 0;
+        now.cp_ch = 0;
+        now.cp_crc = 0;
+    }
+    held = 0;
+    dirty = 1;
+    tx_tries = TX_SAVE_TRIES;
+    changed = xTaskGetTickCount();
+    taskEXIT_CRITICAL();
+    return 0;
 }
 
 int settings_held(void)
