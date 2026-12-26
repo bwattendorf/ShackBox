@@ -987,11 +987,6 @@ enum { Q_HISTORY, Q_CALL, Q_N };
  * again: off; TIME SET's UTC Offset alone, its own way: list_open) */
 #define IS_EDIT(p) ((p) == P_TIME || (p) == P_KEYSET)
 
-/* The "Awards I flag" page's editing mask (SET > Function > Awards to Flag,
- * P_AWARDSEL): which awards the needed marks count. Loaded when the page
- * opens; saved to BOOK\AWARDS.TXT by the remote task when it closes. */
-static uint32_t aw_mask;
-
 #define ROWS 4
 
 static struct {
@@ -1123,8 +1118,6 @@ static void go_back(void)
     enum page to = menu_nav_back_via(pg.at, pg.at == pg.via ? pg.via_from : P_NONE);
     int row = pg.at == P_DVMODE ? pg.dv_mode : pg.at == P_DPMR && to == P_DVM ? DVMODE_N : menu_nav_back_row(pg.at);
 
-    if (pg.at == P_AWARDSEL)            /* leaving the awards list: the remote task saves AWARDS.TXT */
-        needed_card_set_awards(aw_mask);
 
     if (pg.wiz_to != P_NONE && pg.at == pg.wiz_to) {
         pg.wiz_to = P_NONE;             /* My Station or WLAN Set from the setup wizard: back to it */
@@ -2046,12 +2039,13 @@ static int menu_is_ja(void)
     return (unsigned char)tr(STR_MENU_NEEDED_MARKS)[0] >= 0xE3;
 }
 
-/* P_AWARDSEL row @i (award i): its name, ON/OFF in the editing mask into @t */
+/* P_AWARDSEL (SET > Function > Awards to Flag: which awards the needed marks
+ * count) row @i (award i): its name, ON/OFF into @t */
 static int awardsel_row(int i, const char **name, char *t, int size)
 {
     const char *nm = needed_award_name((uint32_t)i, menu_is_ja());
     *name = nm ? nm : "?";
-    lv_snprintf(t, size, "%s", (aw_mask & (1u << i)) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+    lv_snprintf(t, size, "%s", (needed_card_awards() & (1u << i)) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
     return 0;
 }
 
@@ -2493,7 +2487,6 @@ static void func_open(int i)
         LOGI("Needed sound %s (SET > Function)", s.needed_sound == NEEDED_SAVED_ON ? "ON" : "OFF");
         break;
     case F_NEEDED_AWARDS:               /* open the "Awards I flag" checklist */
-        aw_mask = needed_card_awards();
         pg.sel = pg.top = 0;
         want(P_AWARDSEL);
         break;
@@ -2797,9 +2790,9 @@ static void list_open(int i)
 {
     char t[48];
 
-    if (pg.at == P_AWARDSEL) {          /* a tap flips an award on or off in the editing mask */
+    if (pg.at == P_AWARDSEL) {          /* a tap flips an award; the remote task keeps it in AWARDS.TXT */
         if (i >= 0 && i < SBX_NA_COUNT)
-            aw_mask ^= (1u << i);
+            needed_card_set_awards(needed_card_awards() ^ (1u << i));
         return;
     }
     if (pg.at == P_KEYSET) {            /* KEYER SET (upstream's): the MAIN dial changes the value, or stops */
@@ -2901,8 +2894,6 @@ static void build_list(enum page p)
     int x = p == P_QUICK ? 52 : 0, w = LV_HOR_RES - x - 66, rh = (LV_VER_RES - TOP - BAR_H) / ROWS;
     lv_obj_t *k;
 
-    if (p == P_AWARDSEL)                /* the awards the marks count, as they stand now */
-        aw_mask = needed_card_awards();
     pg.list_x = x;
     pg.root = frame(x, p == P_QUICK ? tr(STR_MENU_QUICK_MENU) : p == P_TIME ? tr(STR_MENU_TIME_SET)
                        : p == P_FUNC ? tr(STR_MENU_FUNCTION)

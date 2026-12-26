@@ -79,6 +79,8 @@ static struct {
     int top;
     void (*exit)(void);
     uint32_t seq_shown;
+    uint32_t marks_shown;               /* needed_gen() the rows' marks are of */
+    uint32_t alerted;                   /* the decodes the needed alert has judged */
     uint32_t sel;                       /* the decode picked (its number); 0: none */
     int sel_shown, mark_shown;
     uint32_t lab_slot;                  /* the calls' slot (UTC s of the day); 0xFFFFFFFF none */
@@ -580,6 +582,7 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     f.root = root;
     f.exit = exit;
     f.seq_shown = ft8_rx_seq() + 1;     /* draw at once */
+    f.alerted = ft8_rx_seq();           /* no alert for what was there before */
     f.mode_shown = -1;
     f.page_mode_shown = -1;
     f.sel_shown = -1;
@@ -818,12 +821,28 @@ static void ft8_log_done_poll(void)
     }
 }
 
+/* the needed alert (needed_sound's @kind): on the speaker only, in place of
+ * the receive audio for a moment (the decoder's feed is taken before it),
+ * and never while transmitting (morse_play.h, the start-up greeting's way) */
+static void needed_alert(int kind)
+{
+    struct morse_tone t;
+
+    lv_memzero(&t, sizeof t);
+    t.wpm = 20;
+    t.weight = 50;
+    t.pitch = radio_key.pitch;
+    t.volume = 5;
+    t.rise_ms = 5;
+    morse_play_greet(kind == NEEDED_SOUND_NEW ? "A" : "E", &t);    /* di-dah a new one, a dit new on the band or mode */
+}
+
 void ft8_ui_update(void)
 {
     char t[64], me[FT8_CALL_MAX + 1], grid[8];
     struct settings set;
     uint32_t seq, prev_slot = 0xFFFFFFFFu;
-    int sel_row = -1, x;
+    int sel_row = -1, x, alert = NEEDED_SOUND_NONE;
 
     if (!f.root)
         return;
@@ -868,8 +887,9 @@ void ft8_ui_update(void)
             sel_row = r;
     if (f.sel && sel_row < 0 && seq - f.sel >= (uint32_t)rows())
         f.sel = 0;                      /* gone off the bottom */
-    if (seq == f.seq_shown && sel_row == f.sel_shown)
+    if (seq == f.seq_shown && sel_row == f.sel_shown && needed_gen() == f.marks_shown)
         return;
+    f.marks_shown = needed_gen();
     f.seq_shown = seq;
     f.sel_shown = sel_row;
     settings_get(&set);
@@ -917,21 +937,19 @@ void ft8_ui_update(void)
             if (!ft8_msg_grid(l.text, sg))
                 nx.grid = sg;
             const char *amode = l.mode == FT8_M_FT4 ? "FT4" : l.mode == FT8_M_JT65 ? "JT65" : "FT8";
-            needed_mark(call, qso_needed_band(tuned_hz()), amode, NULL, NEEDED_PATH_DIRECT, &nx, mk, sizeof mk);
+            /* the band it was heard on; the dial moved in the slot: not known, no mark */
+            const char *band = l.dial_hz ? qso_needed_band(l.dial_hz + l.hz) : NULL;
+            needed_mark(call, band, amode, NULL, NEEDED_PATH_DIRECT, &nx, mk, sizeof mk);
             lv_snprintf(disp, sizeof disp, "%s%s", mk, call);
             lv_label_set_text(f.call[r], disp);
-            if (r == 0) {               /* a short alert for the newest one (needed.h): speaker
-                                         * only (morse_play), never while transmitting; the engine
-                                         * sounds a call at most once in ten minutes, never a guess */
-                struct needed_result nr;
-                int kind;
-                needed_flag(call, qso_needed_band(tuned_hz()), amode, NULL, NEEDED_PATH_DIRECT, &nx, &nr);
-                kind = needed_sound(set.needed_sound == NEEDED_SAVED_ON, nr.flag, call,
-                                    radio_tx.on, (uint32_t)xTaskGetTickCount());
-                if (kind == NEEDED_SOUND_NEW)
-                    morse_play_text("A");       /* di-dah: a brand new one */
-                else if (kind == NEEDED_SOUND_BM)
-                    morse_play_text("E");       /* a dit: new on this band or mode */
+            if (set.needed_sound == NEEDED_SAVED_ON && (int32_t)(s - f.alerted) > 0) {
+                struct needed_result nr;    /* a slot's decodes come together: the best one sounds */
+                int k;
+
+                needed_flag(call, band, amode, NULL, NEEDED_PATH_DIRECT, &nx, &nr);
+                k = needed_sound(1, nr.flag, call, radio_tx.on, (uint32_t)xTaskGetTickCount());
+                if (k == NEEDED_SOUND_NEW || (k && !alert))
+                    alert = k;
             }
         } else {
             lv_label_set_text(f.call[r], "");
@@ -949,6 +967,9 @@ void ft8_ui_update(void)
         lv_label_set_text(f.km[r], t);
         lv_obj_align(f.msg[r], LV_ALIGN_RIGHT_MID, km >= 0 ? -6 - KM_W : -6, 0);
     }
+    f.alerted = seq;
+    if (alert)
+        needed_alert(alert);
     {                                   /* the RX bracket on the decode picked */
         struct ft8_line l;
 
