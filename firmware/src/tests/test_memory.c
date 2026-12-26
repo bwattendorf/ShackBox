@@ -23,6 +23,20 @@ static int has(const char *hay, const char *needle)
     return 0;
 }
 
+/* a file in \SHACKBOX\CONFIG (or \IC-705) read into @out (NUL-ended): its
+ * length, or -1 if there is none */
+static int read_file(const char *name, char *out, int size)
+{
+    uint32_t dir, cluster, len;
+
+    if (!sdp_file_dir(SDF_MEMEXT, &dir) && !fat_find_in(dir, name, 0, &cluster, &len) &&
+        (int)len < size && !fat_load(cluster, len, (uint8_t *)out, (uint32_t)size)) {
+        out[len] = 0;
+        return (int)len;
+    }
+    return -1;
+}
+
 static void make_card(void)
 {
     uint32_t cluster, size;
@@ -436,6 +450,89 @@ static void test_ext(void)
     }
 }
 
+/* the extras on the card: stored with a channel, read back; a MEMEXT.CSV
+ * line the radio does not own (its COMMENT) kept while the channel it is on
+ * is not re-stored */
+static void test_card_ext(void)
+{
+    struct mem_ch c, out;
+    static char text[EXT_MAX + 1];
+
+    make_card();
+    memset(chans, 0, sizeof chans);
+    card_read = unsaved = 0;
+    memory_load();                      /* no files yet */
+
+    /* a channel stored with a shift, a tone and FM-N */
+    memset(&c, 0, sizeof c);
+    c.hz = 146520000u;
+    c.mode = RADIO_FM;
+    strcpy(c.name, "RPT");
+    c.dup = MEM_DUP_MINUS;
+    c.offset = 600000u;
+    c.tmode = TONE_TSQL;
+    c.ctcss = 8;
+    c.narrow = 1;
+    memory_put(4, &c);
+    host_rtos_ticks += SAVE_DELAY;
+    memory_poll();
+    CHECK(read_file(MEMEXT_FILE, text, sizeof text) > 0);
+    CHECK(has(text, "5,146.520000,-,0.600000,T88.5,T88.5,,N,,"));
+
+    memset(chans, 0, sizeof chans);     /* as after a restart */
+    card_read = 0;
+    memory_load();
+    CHECK_EQ(memory_get(4, &out), 1);
+    CHECK_EQ(out.dup, MEM_DUP_MINUS);
+    CHECK_EQ(out.offset, 600000u);
+    CHECK_EQ(out.tmode, TONE_TSQL);
+    CHECK_EQ(out.ctcss, 8);
+    CHECK_EQ(out.narrow, 1);
+    CHECK_EQ(out.ext_keep, 1);
+
+    /* a MEMEXT line the CHIRP import left with a COMMENT (and a SKIP) on
+     * channel 5: a store of a DIFFERENT channel keeps channel 5's line,
+     * its comment and skip and all */
+    {
+        static const char withcom[] =
+            "# extras\r\nCH,FREQUENCY,DUPLEX,OFFSET,TXSQ,RXSQ,SKIP,NARROW,TX,COMMENT\r\n"
+            "5,146.520000,-,0.600000,T88.5,T88.5,S,N,,my repeater\r\n";
+        uint32_t edir;
+
+        CHECK_EQ(sdp_file_dir(SDF_MEMEXT, &edir), 0);
+        CHECK_EQ(fat_done(fat_write(edir, MEMEXT_FILE, (const uint8_t *)withcom,
+                                    (uint32_t)strlen(withcom), 0x5B87, 0)), 0);
+    }
+    memset(chans, 0, sizeof chans);
+    card_read = 0;
+    memory_load();                      /* reads the commented line */
+    CHECK_EQ(memory_get(4, &out), 1);
+    CHECK_EQ(out.ext_keep, 1);
+    memset(&c, 0, sizeof c);
+    c.hz = 7074000u;
+    c.mode = RADIO_USB;
+    memory_put(9, &c);                  /* channel 10, no extras */
+    host_rtos_ticks += SAVE_DELAY;
+    memory_poll();
+    CHECK(read_file(MEMEXT_FILE, text, sizeof text) > 0);
+    CHECK(has(text, "5,146.520000,-,0.600000,T88.5,T88.5,S,N,,my repeater"));
+
+    /* re-storing channel 5 with no extras drops its line (comment and all) */
+    memset(&c, 0, sizeof c);
+    c.hz = 146520000u;
+    c.mode = RADIO_FM;
+    memory_put(4, &c);
+    host_rtos_ticks += SAVE_DELAY;
+    memory_poll();
+    read_file(MEMEXT_FILE, text, sizeof text);
+    CHECK(!has(text, "5,146.520000,-"));
+    memset(chans, 0, sizeof chans);
+    memory_load();
+    CHECK_EQ(memory_get(4, &out), 1);
+    CHECK_EQ(out.tmode, TONE_OFF);
+    CHECK_EQ(out.dup, MEM_DUP_SIMPLEX);
+}
+
 int main(void)
 {
     test_parse();
@@ -445,5 +542,6 @@ int main(void)
     test_ext();
     test_card();
     test_card_config();
+    test_card_ext();
     return check_done("test_memory");
 }
