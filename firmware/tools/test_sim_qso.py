@@ -52,6 +52,12 @@ else:
         check('qso: call="K1ABC"' in out, "RX HISTORY LOG: the call is not on the card")
         check('submode="DSTAR"' in out, "RX HISTORY LOG: the DV kind is not the submode")
         check((pathlib.Path(d) / "qso_history.png").exists(), "no RX HISTORY LOG picture")
+        check('path="Direct"' in out, "RX HISTORY LOG: a call on a simplex channel is not direct")
+        r = subprocess.run([str(SIM), "-v", "-o", d, str(REPO / "sim/scripts/qso_history_rpt.txt")], cwd=REPO,
+                           capture_output=True, text=True, timeout=120)
+        out = r.stdout + r.stderr
+        check('qso: call="K1ABC"' in out, "RX HISTORY LOG, a repeater's: the call is not on the card")
+        check('path="Repeater"' in out, "RX HISTORY LOG: a call through a repeater is not logged so")
         # the FT8 LOG at 73: a finished contact offered on the card, mode FT8
         r = subprocess.run([str(SIM), "-v", "-o", d, str(REPO / "sim/scripts/qso_ft8.txt")], cwd=REPO,
                            capture_output=True, text=True, timeout=120)

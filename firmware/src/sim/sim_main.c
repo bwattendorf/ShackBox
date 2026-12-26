@@ -525,7 +525,7 @@ int sim_command(char *line)
         sim_step();
         return 0;
     }
-    if (same_text(argv[0], "dvheard") && argc == 2) {  /* dvheard K1ABC: a D-STAR call ended (RX HISTORY) */
+    if (same_text(argv[0], "dvheard") && argc >= 2) {  /* dvheard K1ABC [RPT1 [RPT2]]: a D-STAR call ended (RX HISTORY) */
         struct call_entry e;
         struct settings st;
 
@@ -536,6 +536,8 @@ int sim_command(char *line)
         e.mode = CALL_DSTAR;
         e.len_s = 5;
         snprintf(e.text[CALL_T_SRC], sizeof e.text[CALL_T_SRC], "%s", argv[1]);
+        for (int i = 2; i < argc && i < 4; i++)
+            snprintf(e.text[i == 2 ? CALL_T_RPT1 : CALL_T_RPT2], sizeof e.text[0], "%s", argv[i]);
         call_log_add(&e);
         sim_step();
         return 0;

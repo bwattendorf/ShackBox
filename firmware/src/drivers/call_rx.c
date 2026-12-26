@@ -74,6 +74,9 @@ static void alive(int mode)
 
 static void message(const uint8_t *p, int n, int type)
 {
+    int net = type & CALL_POST_NET;
+
+    type &= ~CALL_POST_NET;
     if (type == CI_FRAME) {             /* not the call's: to the vocoder */
         if (n >= 2 && call_rx_frame)
             call_rx_frame(p[0], p + 1, n - 1);
@@ -111,6 +114,8 @@ static void message(const uint8_t *p, int n, int type)
         }
         break;
     }
+    if (net && now_call.active)
+        now_call.net = 1;
     end_change();
 }
 

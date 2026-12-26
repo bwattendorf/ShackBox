@@ -15,6 +15,10 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "call_log.h"
+#include "call_path.h"
+#include "duplex.h"
+#include "hotspot.h"
+#include "nt.h"
 #include "call_rx.h"
 #include "call_ui.h"
 #include "dials.h"
@@ -165,6 +169,12 @@ static int radio_of(int mode)
     case CALL_NXDN48: return RADIO_NXDN48;
     default:          return RADIO_NXDN96;
     }
+}
+
+/* the repeater shift on @e's frequency in its mode, as the radio is set now */
+static int shift_on(const struct call_entry *e)
+{
+    return duplex_dir_at(radio_of(e->mode), e->hz, 0) != DUP_SIMPLEX;
 }
 
 /* the code plug's word on the caller (cp_call.h: its own contact, then
@@ -651,6 +661,7 @@ static void log_sel(void)
     qso_draft_init(&d);
     d.hz = e.hz;
     d.mode = radio_of(e.mode);
+    d.path = call_path_of(&e, shift_on(&e));    /* the call's, not the radio's now */
     lv_snprintf(d.call, sizeof d.call, "%s", e.text[CALL_T_SRC]);
     qso_offer(&d);
 }
@@ -862,9 +873,9 @@ static void list_update(void)
             char mk[8], disp[48];
             struct needed_extra nx;
             const char *who = d.caller[0] ? d.caller : "?";
-            memset(&nx, 0, sizeof nx);
+            lv_memzero(&nx, sizeof nx);
             needed_mark(who, qso_needed_band(e.hz), needed_dv_mode(e.mode), NULL,
-                        NEEDED_PATH_DIRECT, &nx, mk, sizeof mk);
+                        qso_needed_path(qso_path_prop(call_path_of(&e, shift_on(&e)))), &nx, mk, sizeof mk);
             lv_snprintf(disp, sizeof disp, "%s%s", mk, who);
             set(pg.row[r].caller, disp);
         }
@@ -1049,6 +1060,7 @@ void call_ui_update(uint32_t hz, int dv, int sig_db)
         if (!ended.have_ids && !ended.text[CALL_T_SRC][0])
             continue;                   /* nothing decoded of it: nothing to keep */
         call_log_make(&ended, hz, ended.start_ms == peak_of ? peak : -128, &e);
+        call_path_keep(&e, shift_on(&e), ended.net || nt_is_on() || hotspot_takes_rf());
         call_log_add(&e);
     }
 

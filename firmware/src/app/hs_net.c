@@ -145,7 +145,7 @@ static void post_mode(int type)
 {
     uint8_t m = (uint8_t)call_mode();
 
-    call_rx_post(type, &m, 1);
+    call_rx_post(type | CALL_POST_NET, &m, 1);
 }
 
 static void post_text(int f, const char *t)
@@ -159,7 +159,7 @@ static void post_text(int f, const char *t)
         p[2 + n] = (uint8_t)t[n];
         n++;
     }
-    if (call_rx_post(CI_TEXT, p, 2 + n))
+    if (call_rx_post(CI_TEXT | CALL_POST_NET, p, 2 + n))
         c.pending &= (uint8_t)~(1 << f);
 }
 
@@ -170,7 +170,7 @@ static void post_pending(void)
                           (uint8_t)(c.src >> 16), (uint8_t)(c.src >> 8), (uint8_t)c.src,
                           (uint8_t)(c.dst >> 16), (uint8_t)(c.dst >> 8), (uint8_t)c.dst, 0, 0 };
 
-        if (call_rx_post(CI_IDS, p, sizeof p))
+        if (call_rx_post(CI_IDS | CALL_POST_NET, p, sizeof p))
             c.pending = 0;              /* the IDs: the call display names them (IDS.BIN) */
         return;
     }
