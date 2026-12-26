@@ -240,6 +240,10 @@ extern volatile int radio_want_tx, radio_want_dsp_flash;
  * of radio_want_tx is taken as TXG_SRC_AUTO, the strictest automatic
  * source. Any task. */
 void radio_tx_ask(int seconds, int src);
+/* the hotspot's (TXG_SRC_HOTSPOT, app/hotspot.c only): made for @hz (as
+ * shown) in @mode (RADIO_*), and refused if the radio is anywhere else at
+ * the moment of keying (tx_ask.h). 0: another's request waits, not put */
+int radio_tx_ask_at(int seconds, int src, uint32_t hz, int mode);
 /* radio_hold = 1: radio_poll() stops using the DSP link (once a
  * transmission is over) and sets radio_held, so that the remote task may
  * reconfigure the FPGA ("fpga", remote/dsp_cmd.c); 0: it goes on. */

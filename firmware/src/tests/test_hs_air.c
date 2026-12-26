@@ -9,15 +9,24 @@
 #include "host.h"
 #include "../app/hs_core.c"
 #include "../app/hs_air.c"
+#include "tx_ask.h"
 
 /* the pretend radio and tx_guard */
 static int asks, ask_s, ask_src, keyed = -1, tx_on = 1;
 
-static void ask(int s, int src)
+static uint32_t ask_hz;
+static int ask_mode, ask_full;          /* @ask_full 1: another's request is waiting there */
+
+static int ask(int s, int src, uint32_t hz, int mode)
 {
+    if (ask_full)
+        return 0;
     asks++;
     ask_s = s;
     ask_src = src;
+    ask_hz = hz;
+    ask_mode = mode;
+    return 1;
 }
 
 static int keyed_src(void)
@@ -54,6 +63,7 @@ static struct hs_air_radio radio_in(int mode)
 
     r.mode = mode;
     r.hz = 438500000u;
+    r.radio_mode = 40 + mode;           /* (the radio's own number for it) */
     return r;
 }
 
@@ -176,6 +186,122 @@ static void t_cut(void)
         hs_air_poll(&ax, &c, &rd, &me, &fl, &ops, 9000 + HS_AIR_REFUSED_MS);
         CHECK_EQ(ax.state, HSA_IDLE);
     }
+}
+
+/* the place that was checked goes with the ask, and radio.c keys there or
+ * not at all (tx_ask.h, its tx_poll) */
+static void t_place(void)
+{
+    struct hs_floor fl;
+    struct hs_cfg c = cfg_of(HSN_DMR, 1, 1);
+    struct hs_air_radio rd = radio_in(HSM_DMR);
+    struct hs_air_call k = caller();
+
+    hs_floor_init(&fl, 3000);
+    hs_air_init(&ax);
+    reset();
+    CHECK_EQ(hs_air_begin(&ax, &c, &rd, &me, &fl, &k, &ops, 1000), HSA_OK);
+    CHECK_EQ(ask_hz, 438500000u);
+    CHECK_EQ(ask_mode, 40 + HSM_DMR);
+    hs_air_poll(&ax, &c, &rd, &me, &fl, &ops, 1000 + HS_AIR_REFUSED_MS);
+    CHECK_EQ(ax.why, HSA_REFUSED);
+    /* another's request waits there: ours is not put over it */
+    reset();
+    ask_full = 1;
+    CHECK_EQ(hs_air_begin(&ax, &c, &rd, &me, &fl, &k, &ops, 9000), HSA_BUSY);
+    ask_full = 0;
+    CHECK_EQ(hs_air_busy(&ax), 0);
+    CHECK_EQ(ax.why, HSA_BUSY);
+    CHECK_EQ(asks, 0);
+
+    /* a start: only there, in that mode, with nothing on */
+    CHECK_EQ(tx_ask_hotspot(60, 438500000u, 7, 438500000u, 7, 0, 0, 0), 60);
+    CHECK_EQ(tx_ask_hotspot(60, 438500000u, 7, 145670000u, 7, 0, 0, 0), -1);
+    CHECK_EQ(tx_ask_hotspot(60, 438500000u, 7, 438500000u, 8, 0, 0, 0), -1);
+    CHECK_EQ(tx_ask_hotspot(60, 438500000u, 7, 438500001u, 7, 0, 0, 0), -1);
+    CHECK_EQ(tx_ask_hotspot(60, 0, 7, 0, 7, 0, 0, 0), -1);              /* asked with no place */
+    CHECK_EQ(tx_ask_hotspot(60, 438500000u, 7, 438500000u, 7, 1, 0, 0), -1);
+    /* a stop: its own transmission only, and not once it is ending (it
+       would cut the mode's terminator) */
+    CHECK_EQ(tx_ask_hotspot(0, 0, 0, 438500000u, 7, 1, 1, 0), 0);
+    CHECK_EQ(tx_ask_hotspot(0, 0, 0, 438500000u, 7, 1, 0, 0), -1);
+    CHECK_EQ(tx_ask_hotspot(0, 0, 0, 438500000u, 7, 0, 0, 0), -1);
+    CHECK_EQ(tx_ask_hotspot(0, 0, 0, 438500000u, 7, 1, 1, 1), -1);
+    CHECK_EQ(tx_ask_hotspot(-1, 0, 0, 438500000u, 7, 1, 1, 0), -1);
+    /* over nobody's waiting request: a start or a stop of another */
+    CHECK_EQ(tx_ask_may_put(-1, TXG_SRC_AUTO, TXG_SRC_HOTSPOT), 1);
+    CHECK_EQ(tx_ask_may_put(60, TXG_SRC_HOTSPOT, TXG_SRC_HOTSPOT), 1);
+    CHECK_EQ(tx_ask_may_put(0, TXG_SRC_HOTSPOT, TXG_SRC_HOTSPOT), 1);
+    for (int src = 0; src < TXG_SRC_N; src++)
+        if (src != TXG_SRC_HOTSPOT)
+            for (int want = 0; want < 2; want++)
+                CHECK_EQ(tx_ask_may_put(want, src, TXG_SRC_HOTSPOT), 0);
+}
+
+/* the stop is said again at every poll until the transmitter is off: one
+ * lost (another's request put over it) does not leave it keyed to its time
+ * limit; and never once another has it */
+static void t_stop_again(void)
+{
+    struct hs_floor fl;
+    struct hs_cfg c = cfg_of(HSN_DMR, 1, 1);
+    struct hs_air_radio rd = radio_in(HSM_DMR);
+    struct hs_air_call k = caller();
+
+    for (int other = 0; other < 2; other++) {
+        hs_floor_init(&fl, 3000);
+        hs_air_init(&ax);
+        reset();
+        CHECK_EQ(hs_air_begin(&ax, &c, &rd, &me, &fl, &k, &ops, 1000), HSA_OK);
+        keyed = TXG_SRC_HOTSPOT;
+        hs_air_poll(&ax, &c, &rd, &me, &fl, &ops, 1005);
+        CHECK_EQ(asks, 1);
+        hs_air_end(&ax);
+        ask_full = 1;                   /* the first ones lost */
+        for (int t = 0; t < 10; t++)
+            hs_air_poll(&ax, &c, &rd, &me, &fl, &ops, 1010 + 5 * (uint32_t)t);
+        CHECK_EQ(ax.state, HSA_ENDING);
+        ask_full = 0;
+        for (int t = 0; t < 10; t++) {
+            hs_air_poll(&ax, &c, &rd, &me, &fl, &ops, 1100 + 5 * (uint32_t)t);
+            CHECK_EQ(asks, 2 + t);
+            CHECK_EQ(ask_s, 0);
+            CHECK_EQ(ask_src, TXG_SRC_HOTSPOT);
+        }
+        keyed = other ? TXG_SRC_MIC : -1;       /* off; or the operator has it by now */
+        for (int t = 0; t < 10; t++)
+            hs_air_poll(&ax, &c, &rd, &me, &fl, &ops, 1200 + 5 * (uint32_t)t);
+        CHECK_EQ(asks, 11);
+        CHECK_EQ(ax.state, HSA_IDLE);
+        CHECK_EQ(ax.why, HSA_SENT);
+    }
+}
+
+/* given up as refused in the same moment radio.c keyed it, and that stop
+ * lost: still let go */
+static void t_late_key(void)
+{
+    struct hs_floor fl;
+    struct hs_cfg c = cfg_of(HSN_DMR, 1, 1);
+    struct hs_air_radio rd = radio_in(HSM_DMR);
+    struct hs_air_call k = caller();
+
+    hs_floor_init(&fl, 3000);
+    hs_air_init(&ax);
+    reset();
+    CHECK_EQ(hs_air_begin(&ax, &c, &rd, &me, &fl, &k, &ops, 1000), HSA_OK);
+    ask_full = 1;
+    hs_air_poll(&ax, &c, &rd, &me, &fl, &ops, 1000 + HS_AIR_REFUSED_MS);
+    CHECK_EQ(ax.state, HSA_IDLE);
+    ask_full = 0;
+    keyed = TXG_SRC_HOTSPOT;
+    hs_air_poll(&ax, &c, &rd, &me, &fl, &ops, 1005 + HS_AIR_REFUSED_MS);
+    CHECK_EQ(asks, 2);
+    CHECK_EQ(ask_s, 0);
+    keyed = TXG_SRC_MIC;                /* anyone else's is not touched */
+    hs_air_poll(&ax, &c, &rd, &me, &fl, &ops, 1010 + HS_AIR_REFUSED_MS);
+    CHECK_EQ(asks, 2);
+    keyed = -1;
 }
 
 int main(void)
@@ -494,5 +620,8 @@ int main(void)
     CHECK_EQ(hs_air_own_header(-1), 0);
     CHECK_EQ(hs_air_own_header(TXG_SRC_N), 0);
     t_cut();
+    t_place();
+    t_stop_again();
+    t_late_key();
     return check_done("test_hs_air");
 }

@@ -580,7 +580,7 @@ static void t_to_reflector(void)
 /* a reflector's P25 call to a P25 handheld: hs_air.c gives the transmitter
  * the 18-byte frame, only with the bench lock open */
 static int asks, keyed = -1;
-static void ask(int s, int src) { (void)s; (void)src; asks++; }
+static int ask(int s, int src, uint32_t hz, int mode) { (void)s; (void)src; (void)hz; (void)mode; asks++; return 1; }
 static int keyed_src(void) { return keyed; }
 static int tx_enabled(void) { return 1; }
 

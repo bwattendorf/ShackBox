@@ -32,6 +32,9 @@
 #include "../app/hs_refl.h"
 #include "../app/hotspot.c"
 #include "../app/nt_enc.h"
+#ifndef HS_OLD
+#include "tx_ask.h"
+#endif
 
 #define PASS1 "passw0rd-test"           /* SETUP's: network 1's server's */
 #define PASS2 "an0ther-secret"          /* HOTSPOT.TXT's, for the second DMR server */
@@ -59,6 +62,9 @@ static struct {
     int keyups, key_mode, key_pending;  /* the hotspot's key-ups, the mode of the last; a mode change under way then */
     int key_wait, taken;                /* ms until keyed; frames taken by the voc task */
     int moved_keyed;                    /* the mode or frequency changed while keyed: never */
+    uint32_t at_hz;                     /* the place the hotspot's ask was checked for */
+    int at_mode;
+    int keyed, keyed_off, place_refused;        /* key-ups; elsewhere than checked: never; refused for that */
 } R = { .src = -1 };
 
 int radio_ptt_held(void) { return R.ptt; }
@@ -73,21 +79,39 @@ void radio_request(uint32_t hz, int mode)
     R.pending = 25;
     radio_want_seq++;
 }
+#ifdef HS_OLD
 void radio_tx_ask(int seconds, int src)
+#else
+int radio_tx_ask_at(int seconds, int src, uint32_t hz, int mode)
+#endif
 {
     CHECK_EQ(src, TXG_SRC_HOTSPOT);
     if (!seconds) {
         radio_tx.on = 0;
         R.src = -1;
         R.key_wait = 0;
+#ifdef HS_OLD
         return;
+#else
+        return 1;
+#endif
     }
+#ifdef HS_OLD
+    R.at_hz = radio.hz;                 /* (hs_air_begin checked it just now) */
+    R.at_mode = radio.mode;
+#else
+    R.at_hz = hz;
+    R.at_mode = mode;
+#endif
     CHECK(R.tx_on);
     CHECK(seconds <= 120);
     R.keyups++;
     R.key_mode = radio.mode;
     R.key_pending = R.pending;
     R.key_wait = 10;
+#ifndef HS_OLD
+    return 1;
+#endif
 }
 int tx_guard_enabled(void) { return R.tx_on; }
 int tx_guard_keyed_src(void) { return R.src; }
@@ -241,16 +265,29 @@ static void radio_step(int ms)
     static int voc;
     uint8_t f[18];
 
-    if (R.key_wait && (R.key_wait -= ms) <= 0) {
-        R.key_wait = 0;
-        radio_tx.on = 1;
-        R.src = TXG_SRC_HOTSPOT;
-    }
     if (R.pending && !radio_tx.on && (R.pending -= ms) <= 0) {
         R.pending = 0;
         if (!(R.refuse >> R.mode & 1)) {
             radio.hz = R.hz;
             radio.mode = R.mode;
+        }
+    }
+    /* radio.c tx_poll: in the task that retunes, so not while that is under
+       way but the moment it is done, at the new place */
+    if (R.key_wait)
+        R.key_wait = R.key_wait > ms ? R.key_wait - ms : 1;
+    if (R.key_wait == 1 && !R.pending) {
+        R.key_wait = 0;
+#ifndef HS_OLD
+        if (tx_ask_hotspot(1, R.at_hz, R.at_mode, radio.hz, radio.mode, radio_tx.on, 0, 0) < 0) {
+            R.place_refused++;
+        } else
+#endif
+        {
+            radio_tx.on = 1;
+            R.src = TXG_SRC_HOTSPOT;
+            R.keyed++;
+            R.keyed_off += R.at_hz != radio.hz || R.at_mode != radio.mode;
         }
     }
     if ((voc += ms) >= 20) {            /* the voc task: the feed's next frame while we send */
@@ -1213,6 +1250,50 @@ static void to_the_air(void)
     R.tx_on = 0;
 }
 
+/* a network call at the moment the radio goes home (FIXED chosen in AUTO):
+ * keyed on the hotspot's frequency, where it was checked, or not at all */
+static void keyed_where_checked(void)
+{
+    int n = 0, off = R.keyed_off, was = R.keyed, no = R.place_refused;
+
+    for (int d = 170; d >= 0; d -= 5) {
+        setup(HSN_DMR);
+        radio.hz = 145670000;           /* the operator's own: DMR elsewhere */
+        radio.mode = RADIO_DMR;
+        S.hsx_rf_auto = HSX_RF_AUTO;
+        S.hsx_rf_modes = HSM_BIT(HSM_DMR);
+        S.hsx_rf_tx = 1;
+        S.hsx_tx_mode = HSM_DMR;
+        R.tx_on = 1;
+        hotspot_tx_unlock(1, 1);
+        hotspot_link(1);
+        CHECK(wait_linked(1, 6000));
+        run(800);
+        S.hsx_rf_auto = 0;
+        run(d);
+        CHECK(net_call(0, HSN_DMR, 900, 0x7000 + (uint32_t)d));
+        run(500);
+        n++;
+        quiet();
+        CHECK_EQ(radio_tx.on, 0);
+        hotspot_link(0);
+        run(300);
+    }
+    if (R.keyed_off != off)
+        printf("%d of %d key-ups elsewhere than checked\n", R.keyed_off - off, R.keyed - was);
+    CHECK_EQ(R.keyed_off, off);
+#ifndef HS_OLD
+    CHECK(R.place_refused > no);        /* the moment was hit */
+#endif
+    CHECK_EQ(R.moved_keyed, 0);
+    printf("%d calls while the radio goes home: %d keyed, %d refused at the key-up for the place\n", n, R.keyed - was,
+           R.place_refused - no);
+    R.keyups = 0;
+    R.tx_on = 0;
+    hotspot_tx_unlock(0, 1);
+    operator_at_home();
+}
+
 /* ------------------------------------------------------ P25 and NXDN reflectors' calls */
 /* @frames of a P25 call from 4242 to TG 10200, encrypted from frame @crypt
  * on (as its records say it; -1 never): the lab sends one every 20 ms */
@@ -1624,6 +1705,7 @@ static const struct { const char *name; void (*run)(void); } parts[] = {
     PART(no_socket),
     PART(off_restores),
     PART(to_the_air),
+    PART(keyed_where_checked),
     PART(console_and_exit),
 };
 

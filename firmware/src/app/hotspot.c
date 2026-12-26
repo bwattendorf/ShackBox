@@ -236,16 +236,17 @@ static int feed_take(int codec, uint8_t *f)
     return lent ? hs_air_take(&lent->air, codec, f) : 0;
 }
 
-static void ask(int seconds, int src)
+static int ask(int seconds, int src, uint32_t hz, int mode)
 {
-    radio_tx_ask(seconds, src);         /* hs_air.c asks only with TXG_SRC_HOTSPOT */
+    return radio_tx_ask_at(seconds, src, hz, mode);     /* hs_air.c asks only with TXG_SRC_HOTSPOT */
 }
 
 static const struct hs_air_ops air_ops = { ask, tx_guard_keyed_src, tx_guard_enabled };
 
 static void radio_now(struct hs_air_radio *r)
 {
-    r->mode = hs_tune_hsm(radio.mode);
+    r->radio_mode = radio.mode;
+    r->mode = hs_tune_hsm(r->radio_mode);
     r->hz = radio.hz;
     r->rf_busy = dv_call_active() || (lent && lent->relay.state != HSRL_IDLE);  /* M17 has its own */
     r->nt_talking = nt_talking();

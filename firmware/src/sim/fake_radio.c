@@ -422,6 +422,15 @@ void radio_tx_ask(int seconds, int src)
         tx_guard_may_key(src, radio.hz, radio.mode, radio_tx_digital);
 }
 
+/* the hotspot's: no transmitter, so no moment of keying to compare at */
+int radio_tx_ask_at(int seconds, int src, uint32_t hz, int mode)
+{
+    if (seconds > 0 && (hz != radio.hz || mode != radio.mode))
+        return 1;
+    radio_tx_ask(seconds, src);
+    return 1;
+}
+
 /* The simulator's script console stands in for the USB console: local. */
 int remote_local(void)
 {

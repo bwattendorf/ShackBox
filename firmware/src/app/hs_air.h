@@ -1,10 +1,11 @@
 /* The hotspot's network -> RF path (hs_air.c): a call from the network put
  * on the air to the handheld. Pure (no OS): the hotspot task (hotspot.c)
- * runs it with the real radio_tx_ask and tx_guard; the host tests with
+ * runs it with the real radio_tx_ask_at and tx_guard; the host tests with
  * their own (tests/test_hs_air.c). docs/HOTSPOT_FULL.md.
  *
- * It keys ONLY by asking: ops->ask(seconds, TXG_SRC_HOTSPOT), radio.h's
- * radio_tx_ask, so radio.c's tx_guard decides at key-up (Transmit ON, Max
+ * It keys ONLY by asking: ops->ask(seconds, TXG_SRC_HOTSPOT, the frequency
+ * and mode it checked), radio.h's radio_tx_ask_at, so radio.c refuses it
+ * if the radio is elsewhere by the time it would key, and radio.c's tx_guard decides at key-up (Transmit ON, Max
  * TX Power, the band plan and the cellular block, the region, the SWR
  * trip, the watchdog, the TOT, the source's own limits: 2 min a call, 10
  * calls in a row with no RF call heard, 60 an hour). Before asking it
@@ -18,7 +19,8 @@
  *   HSA_RADIO_MODE the radio not in the TX MODE
  *   HSA_RF_BUSY    an RF call being received (half duplex)
  *   HSA_TERMINAL   Network Terminal talking
- *   HSA_BUSY       another transmission on or asked for
+ *   HSA_BUSY       another transmission on or asked for (a request
+ *                  waiting is never put over)
  *   HSA_FLOOR      the RF side has the channel (its call or hang time)
  *   HSA_XC_MEM     transcoded (XCODE on, another codec): no transcoder
  *                  hook, or the heap has not the room for one. The memory
@@ -30,7 +32,8 @@
  * the lock shut, RF TX off or the hotspot off, the radio's mode or
  * frequency changed, and it asks no more than its TOT (and never more than
  * HS_AIR_ASK_MAX_S, under tx_guard's 120 s, so radio.c ends it before the
- * source's key-down limit cuts it). Asked and not keyed within
+ * source's key-down limit cuts it). Letting go is asked at every poll until
+ * the transmitter is off, and never of another's transmission. Asked and not keyed within
  * HS_AIR_REFUSED_MS: refused (tx_guard's note says why).
  *
  * The frames: the network's, in a ring here (the hotspot task puts, the
@@ -77,7 +80,9 @@ const char *hs_air_why_text(int why);
 
 /* the radio and tx_guard, as hotspot.c gives them (the tests their own) */
 struct hs_air_ops {
-    void (*ask)(int seconds, int src);  /* radio_tx_ask */
+    /* radio_tx_ask_at: for this frequency and radio mode only; 0 another's
+       request waits: not asked */
+    int (*ask)(int seconds, int src, uint32_t hz, int radio_mode);
     int (*keyed_src)(void);             /* tx_guard_keyed_src: -1 not keyed */
     int (*tx_enabled)(void);            /* tx_guard_enabled */
 };
@@ -85,6 +90,7 @@ struct hs_air_ops {
 /* the radio now */
 struct hs_air_radio {
     int mode;                           /* HSM_* the radio is in; -1 not a DV mode */
+    int radio_mode;                     /* its own number for it (RADIO_*) */
     uint32_t hz;
     int rf_busy;                        /* an RF call being received */
     int nt_talking;

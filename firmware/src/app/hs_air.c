@@ -106,6 +106,20 @@ static void rpt(char out[9], const char *call, char m)
     out[8] = 0;
 }
 
+/* the channel let go */
+static void over(struct hs_air *a, struct hs_floor *fl, int why, uint32_t now)
+{
+    a->state = HSA_IDLE;
+    a->why = (uint8_t)why;
+    hs_floor_end(fl, HS_SIDE_NET, now);
+}
+
+/* radio.c ends it, the voc task its terminator; or an ask not taken yet is gone */
+static void let_go(const struct hs_air_ops *ops, const struct hs_air_radio *rd)
+{
+    ops->ask(0, TXG_SRC_HOTSPOT, rd->hz, rd->radio_mode);
+}
+
 static int refuse(struct hs_air *a, int why)
 {
     a->why = (uint8_t)why;
@@ -192,7 +206,11 @@ int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
     __asm__ volatile("" ::: "memory");  /* xc_mem and the rest before the state the voc task reads */
     a->state = HSA_ASKED;
     s = me->tot_s > 0 && me->tot_s < HS_AIR_ASK_MAX_S ? me->tot_s : HS_AIR_ASK_MAX_S;
-    ops->ask(s, TXG_SRC_HOTSPOT);       /* radio.c and tx_guard decide */
+    if (!ops->ask(s, TXG_SRC_HOTSPOT, rd->hz, rd->radio_mode)) {        /* radio.c and tx_guard decide */
+        over(a, fl, HSA_BUSY, now);     /* another's request came in between: not over it */
+        a->refused++;
+        return HSA_BUSY;
+    }
     return HSA_OK;
 }
 
@@ -296,13 +314,6 @@ int hs_air_take(struct hs_air *a, int codec, uint8_t *f)
     return r;
 }
 
-static void over(struct hs_air *a, struct hs_floor *fl, int why, uint32_t now)
-{
-    a->state = HSA_IDLE;
-    a->why = (uint8_t)why;
-    hs_floor_end(fl, HS_SIDE_NET, now);
-}
-
 void hs_air_poll(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air_radio *rd, const struct hs_air_me *me,
                  struct hs_floor *fl, const struct hs_air_ops *ops, uint32_t now)
 {
@@ -319,7 +330,7 @@ void hs_air_poll(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
             a->state = HSA_ON;          /* keyed now: on below */
             a->keyed++;
         } else if (stop || now - a->asked_ms >= HS_AIR_REFUSED_MS) {
-            ops->ask(0, TXG_SRC_HOTSPOT);       /* an ask never taken can not key later */
+            let_go(ops, rd);            /* an ask never taken can not key later */
             a->refused++;
             over(a, fl, stop ? HSA_STOPPED : HSA_REFUSED, now);
             return;
@@ -331,19 +342,24 @@ void hs_air_poll(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
         if (!mine) {
             over(a, fl, HSA_CUT, now);
         } else if (stop) {
-            ops->ask(0, TXG_SRC_HOTSPOT);       /* radio.c ends it, the voc task its terminator */
+            let_go(ops, rd);
             a->state = HSA_ENDING;
             a->why = HSA_STOPPED;
         } else if (a->xc_on && a->xc_why) {     /* the transcoder stopped (memory, the CPU guard) */
-            ops->ask(0, TXG_SRC_HOTSPOT);
+            let_go(ops, rd);
             a->state = HSA_ENDING;
             a->why = a->xc_why;
         } else if (a->net_ended && a->rd == a->wr && (!a->xc_on || a->xc_done)) {
-            ops->ask(0, TXG_SRC_HOTSPOT);
+            let_go(ops, rd);
             a->state = HSA_ENDING;
             a->why = HSA_SENT;
         }
-    } else if (a->state == HSA_ENDING && !mine) {
-        over(a, fl, a->why, now);
+    } else if (a->state == HSA_ENDING) {
+        if (mine)
+            let_go(ops, rd);            /* again, till it is off: the one before may be lost */
+        else
+            over(a, fl, a->why, now);
+    } else if (a->state == HSA_IDLE && mine) {
+        let_go(ops, rd);                /* keyed the very moment it was given up */
     }
 }
