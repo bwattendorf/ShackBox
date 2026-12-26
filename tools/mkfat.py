@@ -163,6 +163,8 @@ class Fat:
     @staticmethod
     def _pack_name(name):
         name = name.upper()
+        if name in (".", ".."):             # the dot entries are not base.ext
+            return name.ljust(11).encode("ascii")
         if "." in name:
             base, ext = name.split(".", 1)
         else:

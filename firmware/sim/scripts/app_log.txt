@@ -1,19 +1,37 @@
-# LOG.BIN (docs/APP_PLATFORM.md): the one logbook, browsed. The simulator's
-# card holds no logbook, so the list is empty; the page, its bottom keys and
-# the way back are what this shows. Nothing here transmits.
-#   src/build/sim/LOG-sim -f 14074000 USB -o OUT sim/scripts/app_log.txt
-wait 2500
-ui page
-shot log_1.png
-# the bottom row, right to left after EXIT
-ui touch 373 250
+# LOG.BIN (docs/MANUAL.md): the one whole-radio logbook, newest first. The
+# simulator links no Rust library, so the on-card logbook reads empty here
+# (the list shows "no log"); the search, tools, export and import views and
+# their softkeys still lay out. Softkeys sit on the bottom row, y=225.
+#   src/build/sim/LOG-sim -o OUT sim/scripts/app_log.txt
+# LIST keys: OLDER 143, NEWER 217, FIND 291, TOOLS 365, EXIT 439.
+# TOOLS keys: EXPORT 143, IMPORT 217, BACKUP 291, TIDY 365, BACK 439.
 wait 800
-shot log_2.png
-ui touch 303 250
-wait 800
-shot log_3.png
-ui dial MULTI 2
+shot log_1_list.png
+
+# FIND: the search view (band, mode, confirmation)
+ui touch 291 245
 wait 400
-shot log_4_dial.png
+shot log_2_search.png
 ui key EXIT
-wait 1000
+wait 300
+
+# TOOLS: export, import, backup, tidy (the five-key row)
+ui touch 365 245
+wait 400
+shot log_3_tools.png
+
+# EXPORT: format and the date range
+ui touch 143 245
+wait 400
+shot log_4_export.png
+ui key EXIT
+wait 300
+
+# IMPORT: whole log / awards only
+ui touch 365 245
+wait 300
+ui touch 217 245
+wait 400
+shot log_5_impsel.png
+ui key EXIT
+wait 300

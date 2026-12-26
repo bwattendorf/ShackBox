@@ -30,6 +30,7 @@
 #include "kit_station.h"
 #include "kit_ui.h"
 #include "kit_wifi.h"
+#include "lang_card.h"
 #include "launch.h"
 #include "lib.h"
 #include "lv_port.h"
@@ -278,6 +279,12 @@ int main(int argc, char **argv)
     card_open();
     settings_load();
     sim_choose_lang();
+    {
+        struct settings s;              /* a card app honours the card's language too */
+
+        settings_get(&s);
+        lang_card_load_if(lang_card_chosen(s.lang_card));
+    }
     sdp_start();
     if (app_def.shell)
         app_def.shell->card();
