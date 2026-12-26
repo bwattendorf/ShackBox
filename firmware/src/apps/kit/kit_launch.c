@@ -12,6 +12,21 @@ static struct launch_in in;
 static struct launch_w out;
 static uint32_t seq;                    /* this start's; 0: nothing to answer */
 
+/* the logbook time rule for a card app (kit_launch.h, docs/LOGGING_DESIGN.md):
+ * each kit_out_qso record whose UTC was not known at the press carries a
+ * fixed <APP_SBX_AGE:6> field, filled at the hand-back with the record's
+ * age in seconds so ShackBox stamps it with (its UTC now) minus the age. */
+#define KIT_QSO_PEND 32                 /* most such records in one session */
+#define AGE_OFF 52u                     /* the 6 age digits' offset in the record */
+static struct { uint32_t press_ms; uint16_t off; } qso_pend[KIT_QSO_PEND];
+static int qso_n_pend;
+static int (*utc_src)(uint32_t *date, uint32_t *time);  /* a real UTC, or NULL */
+
+static uint32_t qso_ms(void)
+{
+    return (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+}
+
 void kit_launch_take(void)
 {
     struct handover h;
@@ -22,6 +37,7 @@ void kit_launch_take(void)
     if (seq)
         r = launch_in_get(LAUNCH_IN(LAUNCH_BLOCK), seq, &in);
     launch_clear(LAUNCH_IN(LAUNCH_BLOCK));
+    qso_n_pend = 0;
     if (seq)
         launch_out_begin(&out, LAUNCH_OUT(LAUNCH_BLOCK), seq);
     LOGI("the launch block: %s, %d arguments%s", launch_why(r), in.n_args, in.has_tune ? ", a frequency" : "");
@@ -69,21 +85,50 @@ static int fld(char *b, int cap, int n, const char *name, const char *val)
     return n + format(b + n, cap - n, "<%s:%u>%s", name, (unsigned)strlen(val), val);
 }
 
+/* the LT_LOG record @adif (@n bytes), with the age slot at inner offset
+ * @age_inner (<0 when the UTC is already stamped): added and, for the age
+ * case, the press tick and the slot's place in the block kept for finalize */
+static int qso_add(const char *adif, int n, int age_inner)
+{
+    int r;
+    unsigned used_before;
+
+    if (!seq || !launch_adif_ok(adif, (unsigned)n))
+        return -1;
+    taskENTER_CRITICAL();               /* two tasks at once: one after the other */
+    used_before = out.used;
+    r = launch_out_add(&out, seq, LT_LOG, adif, (unsigned)n);
+    if (!r && age_inner >= 0 && qso_n_pend < KIT_QSO_PEND) {
+        qso_pend[qso_n_pend].press_ms = qso_ms();
+        qso_pend[qso_n_pend].off = (uint16_t)(LAUNCH_HEAD + used_before + 2 + (unsigned)age_inner);
+        qso_n_pend++;
+    }
+    taskEXIT_CRITICAL();
+    return r;
+}
+
 int kit_out_qso(const char *call, const char *grid, const char *mode, const char *submode,
                 const char *rst_sent, const char *rst_rcvd)
 {
     struct kit_rx rx;
     char adif[LAUNCH_LOG_MAX + 1], freq[20];
-    int n = 0, cap = (int)sizeof adif;
+    int n = 0, cap = (int)sizeof adif, age_inner = -1;
+    uint32_t date = 0, time = 0;
 
     if (!call || !call[0] || !mode || !mode[0])
         return -1;
     kit_rx_get(0, &rx);
-    /* QSO_DATE/TIME_ON first, at a fixed offset, as a placeholder ShackBox
-     * stamps when it saves (apps.c): a card app has no clock the logbook
-     * trusts. Fixed lengths and offset, so the stamp is an in-place
-     * overwrite. */
-    n += format(adif + n, cap - n, "<QSO_DATE:8>00000000<TIME_ON:6>000000");
+    /* QSO_DATE/TIME_ON first, at a fixed offset. A real UTC (utc_src) is
+     * written straight in; otherwise the placeholder, an <APP_SBX_AGE:6>
+     * slot kit_launch_finalize fills, and the pending note. Fixed lengths
+     * and offset so the slots are in-place overwrites. */
+    if (utc_src && utc_src(&date, &time) && date)
+        n += format(adif + n, cap - n, "<QSO_DATE:8>%08lu<TIME_ON:6>%06lu",
+                    (unsigned long)date, (unsigned long)time);
+    else {
+        n += format(adif + n, cap - n, "<QSO_DATE:8>00000000<TIME_ON:6>000000<APP_SBX_AGE:6>000000");
+        age_inner = (int)AGE_OFF;
+    }
     n = fld(adif, cap, n, "CALL", call);
     n = fld(adif, cap, n, "MODE", mode);
     if (submode && submode[0])
@@ -103,7 +148,34 @@ int kit_out_qso(const char *call, const char *grid, const char *mode, const char
         n += format(adif + n, cap - n, "<EOR>");
     if (n <= 0 || n >= cap)             /* overflowed: nothing sent */
         return -1;
-    return kit_out_log(adif);
+    return qso_add(adif, n, age_inner);
+}
+
+void kit_launch_set_utc_src(int (*fn)(uint32_t *date, uint32_t *time))
+{
+    utc_src = fn;
+}
+
+void kit_launch_finalize(void)
+{
+    uint32_t now, age;
+    char d[7];
+    int i;
+
+    if (!seq || !qso_n_pend)
+        return;
+    now = qso_ms();
+    taskENTER_CRITICAL();
+    for (i = 0; i < qso_n_pend; i++) {
+        age = (now - qso_pend[i].press_ms) / 1000u;
+        if (age > 999999u)
+            age = 999999u;
+        format(d, sizeof d, "%06lu", (unsigned long)age);
+        memcpy(out.half + qso_pend[i].off, d, 6);
+    }
+    launch_w_seal(&out, LAUNCH_OUT_MAGIC, seq);
+    qso_n_pend = 0;
+    taskEXIT_CRITICAL();
 }
 
 int kit_out_tuned(int rx, uint32_t hz, int mode)

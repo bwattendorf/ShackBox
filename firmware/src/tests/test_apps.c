@@ -63,13 +63,15 @@ int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, 
 }
 int fat_done(int r) { return r; }
 /* the radio's UTC the base stamps a card-app record with (apps.c
- * log_stamp_time): a fixed known time for the test */
+ * log_stamp_time): a known time the test may change (0 date = none known) */
+static uint32_t stub_date = 20261225, stub_time = 143000;
+static char stub_src = 'G';
 int qso_time_now(uint32_t *date, uint32_t *time, char *src)
 {
-    *date = 20261225;
-    *time = 143000;
-    *src = 'G';
-    return 1;
+    *date = stub_date;
+    *time = stub_time;
+    *src = stub_src;
+    return stub_date ? 1 : 0;
 }
 
 /* a card app's record now goes through the one logbook (qso_save_adif); the
@@ -188,6 +190,8 @@ int cp_tune_carry(struct launch_cp *o)
 }
 
 #include "../app/apps.c"
+#include "../app/civil.c"
+#include "../app/timeset.c"
 #include "../lib/app_image.c"
 #include "../lib/handover.c"
 #define put32 launch_put32              /* its own, beside app_image.c's */
@@ -724,6 +728,76 @@ static void test_launch_out(void)
     }
 }
 
+/* step 1 (TIME): a card-app record carries the time LOG was pressed, as the
+ * UTC the radio has now minus the record's age (the <APP_SBX_AGE:6> field the
+ * kit fills). The field never reaches the logbook. */
+#define QSO_PH "<QSO_DATE:8>00000000<TIME_ON:6>000000"
+static void test_qso_age(void)
+{
+    struct launch_w w;
+
+    card_reset();
+    logged_n = 0;
+    logged[0] = 0;
+    stub_date = 20261225;
+    stub_time = 143000;                 /* now = 2026-12-25 14:30:00 UTC */
+    stub_src = 'G';
+    /* two contacts 40 minutes apart in one session: age 0 and age 2400 s */
+    left(&w, 90);
+    CHECK_EQ(launch_out_text(&w, 90, LT_LOG,
+             QSO_PH "<APP_SBX_AGE:6>000000<CALL:5>K1ABC<MODE:3>JT9<EOR>"), 0);
+    CHECK_EQ(launch_out_text(&w, 90, LT_LOG,
+             QSO_PH "<APP_SBX_AGE:6>002400<CALL:5>K2ABC<MODE:3>JT9<EOR>"), 0);
+    apps_back_take();
+    for (int i = 0; i < 4; i++)
+        apps_card_poll();
+    CHECK(has(logged, "<QSO_DATE:8>20261225<TIME_ON:6>143000<CALL:5>K1ABC<MODE:3>JT9<EOR>"));
+    CHECK(has(logged, "<QSO_DATE:8>20261225<TIME_ON:6>135000<CALL:5>K2ABC<MODE:3>JT9<EOR>"));
+    CHECK(!has(logged, "APP_SBX_AGE"));
+
+    /* across midnight UTC: now 2026-12-25 00:10:00, age 2400 s -> 2026-12-24 23:30:00 */
+    logged_n = 0;
+    logged[0] = 0;
+    stub_time = 1000;                   /* 00:10:00 */
+    left(&w, 91);
+    CHECK_EQ(launch_out_text(&w, 91, LT_LOG,
+             QSO_PH "<APP_SBX_AGE:6>002400<CALL:5>K3ABC<MODE:3>JT9<EOR>"), 0);
+    apps_back_take();
+    for (int i = 0; i < 3; i++)
+        apps_card_poll();
+    CHECK(has(logged, "<QSO_DATE:8>20261224<TIME_ON:6>233000<CALL:5>K3ABC<MODE:3>JT9<EOR>"));
+    CHECK(!has(logged, "APP_SBX_AGE"));
+
+    /* no time known (src 'M'): the placeholder stays, the age field still goes */
+    logged_n = 0;
+    logged[0] = 0;
+    stub_date = 0;
+    stub_src = 'M';
+    left(&w, 92);
+    CHECK_EQ(launch_out_text(&w, 92, LT_LOG,
+             QSO_PH "<APP_SBX_AGE:6>002400<CALL:5>K4ABC<MODE:3>JT9<EOR>"), 0);
+    apps_back_take();
+    for (int i = 0; i < 3; i++)
+        apps_card_poll();
+    CHECK(has(logged, QSO_PH "<CALL:5>K4ABC<MODE:3>JT9<EOR>"));
+    CHECK(!has(logged, "APP_SBX_AGE"));
+
+    /* a record the app stamped itself (a real date): left exactly as it is */
+    logged_n = 0;
+    logged[0] = 0;
+    stub_date = 20261225;
+    stub_time = 143000;
+    stub_src = 'G';
+    left(&w, 93);
+    CHECK_EQ(launch_out_text(&w, 93, LT_LOG,
+             "<QSO_DATE:8>20261220<TIME_ON:6>101112<CALL:5>K5ABC<MODE:3>JT9<EOR>"), 0);
+    apps_back_take();
+    for (int i = 0; i < 3; i++)
+        apps_card_poll();
+    CHECK(has(logged, "<QSO_DATE:8>20261220<TIME_ON:6>101112<CALL:5>K5ABC<MODE:3>JT9<EOR>"));
+}
+#undef QSO_PH
+
 int main(void)
 {
     test_list();
@@ -733,5 +807,6 @@ int main(void)
     test_back();
     test_launch_in();
     test_launch_out();
+    test_qso_age();
     return check_done("apps");
 }

@@ -8,7 +8,9 @@
 #include "errors.h"
 #include "fat.h"
 #include "lib.h"
+#include "civil.h"
 #include "qso_time.h"
+#include "timeset.h"
 #include "log.h"
 #include "qso_log.h"
 #include "radio.h"
@@ -391,26 +393,68 @@ static void go(void)
  * no longer written: an old one is left for the LOG app to import. */
 #define LOG_TRIES 3
 
-/* A card app (kit_out_qso) has no clock the logbook trusts, so it leaves
- * QSO_DATE/TIME_ON as a fixed placeholder at the start of the record;
- * stamp it here with the radio's UTC now. The lengths and offset are
- * fixed, so it is an in-place overwrite that keeps the record valid. When
- * no time is known (src 'M') the placeholder is left and the contact is
- * marked by the logbook. A record an app stamped itself is left as it is. */
-static void log_stamp_time(char *t, int n)
+/* a YYYYMMDD date and HHMMSS time to Unix seconds */
+static uint32_t to_unix(uint32_t date, uint32_t time)
 {
-    uint32_t date = 0, time = 0;
+    int y = (int)(date / 10000), mo = (int)(date / 100 % 100), d = (int)(date % 100);
+    int hh = (int)(time / 10000), mm = (int)(time / 100 % 100), ss = (int)(time % 100);
+
+    return (uint32_t)(sat_days_from_civil(y, mo, d) * 86400 + hh * 3600 + mm * 60 + ss);
+}
+
+/* A card app (kit_out_qso) has no clock the logbook trusts, so it leaves
+ * QSO_DATE/TIME_ON as a fixed placeholder at the start of the record. Stamp
+ * it here with the time the contact was made: the UTC the radio has now
+ * minus the record's age in seconds, which the app wrote in a fixed
+ * <APP_SBX_AGE:6> field right after the placeholder (kit_launch_finalize).
+ * The age field is stripped before the record is logged; the record's
+ * length may shrink, so the new length is returned. The lengths and offsets
+ * are fixed, so the stamp is an in-place overwrite that keeps the record
+ * valid. When no time is known (src 'M') the placeholder is left and the
+ * contact is marked by the logbook. A record an app stamped itself (a real
+ * QSO_DATE, or no placeholder at all) is left as it is. */
+#define AGE_TAG "<APP_SBX_AGE:6>"
+#define AGE_LEN (int)(sizeof AGE_TAG - 1 + 6)   /* the tag plus six digits */
+static int log_stamp_time(char *t, int n)
+{
+    uint32_t date = 0, time = 0, age = 0;
     char src = 'M', buf[9];
+    int have_age = 0, i;
 
     if (n < 37 || memcmp(t, "<QSO_DATE:8>00000000<TIME_ON:6>000000", 37) != 0)
-        return;
+        return n;
+    if (n >= 37 + AGE_LEN && memcmp(t + 37, AGE_TAG, sizeof AGE_TAG - 1) == 0) {
+        have_age = 1;
+        for (i = 0; i < 6; i++) {
+            char c = t[37 + (int)(sizeof AGE_TAG - 1) + i];
+            if (c < '0' || c > '9') {
+                have_age = 0;
+                break;
+            }
+            age = age * 10 + (uint32_t)(c - '0');
+        }
+    }
     qso_time_now(&date, &time, &src);
-    if (!date)                          /* no time: leave 00000000 for the logbook to flag */
-        return;
-    format(buf, sizeof buf, "%08lu", (unsigned long)date);
-    memcpy(t + 12, buf, 8);
-    format(buf, sizeof buf, "%06lu", (unsigned long)time);
-    memcpy(t + 31, buf, 6);
+    if (date) {                         /* a time is known: stamp now - age */
+        uint32_t u = to_unix(date, time);
+        struct timeset_tm tm;
+
+        if (have_age && age <= u)
+            u -= age;
+        timeset_civil(u, &tm);
+        date = (uint32_t)(tm.year * 10000 + tm.month * 100 + tm.day);
+        time = (uint32_t)(tm.hh * 10000 + tm.mm * 100 + tm.ss);
+        format(buf, sizeof buf, "%08lu", (unsigned long)date);
+        memcpy(t + 12, buf, 8);
+        format(buf, sizeof buf, "%06lu", (unsigned long)time);
+        memcpy(t + 31, buf, 6);
+    }
+    /* the private age field never reaches the logbook, time known or not */
+    if (have_age) {
+        memmove(t + 37, t + 37 + AGE_LEN, (size_t)(n - 37 - AGE_LEN) + 1);
+        n -= AGE_LEN;
+    }
+    return n;
 }
 
 static void log_poll(void)
@@ -424,7 +468,7 @@ static void log_poll(void)
     if (n < 0) {                        /* overwritten meanwhile (the console's load) */
         LOGW("the app's log records are gone: %d of %u written", log_at, back_out.n_log);
         back_out.n_log = 0;
-    } else if (log_stamp_time(t, n), !launch_adif_ok(t, (unsigned)n)) {
+    } else if (n = log_stamp_time(t, n), !launch_adif_ok(t, (unsigned)n)) {
         LOGW("log record %d from %s is not ADIF: left out", log_at + 1, back.app);
         log_at++;
     } else {

@@ -60,6 +60,8 @@ const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit) { ret
 #undef get32
 #undef text_in
 #include "../app/apps.c"
+#include "../app/civil.c"
+#include "../app/timeset.c"
 #undef LOG_TAG
 #undef HEAD
 #define in kit_in
@@ -69,6 +71,19 @@ const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit) { ret
 #undef in
 #undef seq
 #undef add
+
+static int has(const char *t, const char *part)
+{
+    for (; t && *t; t++) {
+        int i = 0;
+
+        while (part[i] && t[i] == part[i])
+            i++;
+        if (!part[i])
+            return 1;
+    }
+    return 0;
+}
 
 static uint32_t rnd_state = 7;
 static uint32_t rnd(void)
@@ -84,6 +99,48 @@ static struct state now(void)
 {
     return (struct state){ tx_guard_enabled(), tx_guard_max_power(), tx_guard_auto_min(), tx_guard_test_fpga_state(),
                            tx_guard_region(), tx_guard_bcl(), tx_enable_carry() };
+}
+
+/* step 1 (TIME): kit_out_qso notes the press tick; kit_launch_finalize
+ * writes each record's age in seconds and re-seals the block; a registered
+ * UTC source stamps the record straight and writes no age field. */
+static int fake_utc(uint32_t *date, uint32_t *time) { *date = 20261225; *time = 101112; return 1; }
+static void test_qso_age_kit(void)
+{
+    struct launch_out o;
+    char rec[LAUNCH_LOG_MAX + 2];
+    uint32_t sq = 9;
+
+    kit_launch_set_utc_src(0);
+    handover_put(HANDOVER, 14105000, RADIO_USB + 1, 69, "JT9.BIN", 0);
+    handover_set_seq(HANDOVER, sq);
+    host_rtos_ticks = 100000;           /* the app's clock at the first press */
+    kit_launch_take();
+    CHECK_EQ(kit_out_qso("K1ABC", 0, "JT9", 0, 0, 0), 0);   /* age 0 at the hand-back... no */
+    host_rtos_ticks += 40u * 60u * 1000u;                   /* 40 minutes later */
+    CHECK_EQ(kit_out_qso("K2ABC", 0, "JT9", 0, 0, 0), 0);
+    host_rtos_ticks += 5u * 60u * 1000u;                    /* the app left 5 min after the 2nd */
+    kit_launch_finalize();
+    /* the block is still sound after the in-place age writes and the re-seal */
+    CHECK_EQ(launch_out_get(LAUNCH_OUT(LAUNCH_BLOCK), sq, &o), LAUNCH_OK);
+    CHECK_EQ(o.n_log, 2);
+    /* the first contact's age is 45 min (2700 s), the second's 5 min (300 s) */
+    CHECK(launch_out_log(LAUNCH_OUT(LAUNCH_BLOCK), sq, 0, rec, sizeof rec) > 0);
+    CHECK(has(rec, "<APP_SBX_AGE:6>002700"));
+    CHECK(has(rec, "<CALL:5>K1ABC"));
+    CHECK(launch_out_log(LAUNCH_OUT(LAUNCH_BLOCK), sq, 1, rec, sizeof rec) > 0);
+    CHECK(has(rec, "<APP_SBX_AGE:6>000300"));
+
+    /* a real UTC: the record is stamped straight, no age field */
+    kit_launch_set_utc_src(fake_utc);
+    handover_set_seq(HANDOVER, ++sq);
+    kit_launch_take();
+    CHECK_EQ(kit_out_qso("K3ABC", 0, "JT9", 0, 0, 0), 0);
+    kit_launch_finalize();
+    CHECK(launch_out_log(LAUNCH_OUT(LAUNCH_BLOCK), sq, 0, rec, sizeof rec) > 0);
+    CHECK(has(rec, "<QSO_DATE:8>20261225<TIME_ON:6>101112"));
+    CHECK(!has(rec, "APP_SBX_AGE"));
+    kit_launch_set_utc_src(0);
 }
 
 int main(void)
@@ -192,5 +249,6 @@ int main(void)
         CHECK_EQ(h.hz, 14105000u);
         CHECK_EQ(back_out.n_log, 1);
     }
+    test_qso_age_kit();
     return check_done("launch_tx");
 }
