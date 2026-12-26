@@ -8,10 +8,84 @@ reason — and the text the "Awards I am working on" page writes
 `firmware/src/app/qso_log.h` had landed there.
 
 **No radio. Nothing here was tried on a radio.** The flag engine, its text,
-the file formats and now the card owner that builds/loads BOOK\NEEDED.BIN
-are built and tested on a PC against the library's host build; the
-on-screen marks on each list and the on-radio pages are not wired yet (see
-"What is not done").
+the file formats, the card owner that builds/loads BOOK\NEEDED.BIN, the
+on-screen marks, the SET toggles, the "Awards I flag" page and the alert
+sound are built and tested on a PC against the library's host build and
+shown in the simulator; the radio build and the on-air behaviour are the
+laptop's and Bruce's (see "What is not done").
+
+## Session 3 (continuation, 2026-12-25): the marks, settings, page and sound
+
+`origin/cloud/b4-log-entry` was merged first (it adds LOG keys to the same
+lists). Then, each its own commit, pushed after each step:
+
+- **`needed_mark()`** (needed.c/.h): the one-line row prefix — the engine's
+  letter (`E`, `Eb`, `S`, `S?`, `?`, `-`) and a space. The letter already
+  tells every flag apart in grey-scale, so a list row only prepends it.
+  `test_needed` +8 (166/0).
+- **The marks on the lists** (each the letter before the call):
+  - FT8/FT4 decode list (`ft8_ui.c`) — simulator picture confirms
+    `E 5B4XYZ`, `S? G4ABC`, `Eb VE3ABC`, `? K1ABC`, etc.
+  - POTA/SOTA spots (`pota_ui.c`) — the spot's park/summit reference.
+  - DV RX HISTORY (`call_ui.c`, avoid-list: one mark block + a small
+    ADIF-mode helper) — simulator picture confirms `S? LU1JKL`, `Eb VE3GHI`,
+    `? K1ABC`.
+  - The entry card's line came in with the merge (`qso_needed.c` →
+    `needed_line`).
+  The sim's `fake_needed.c` renders a deterministic cosmetic flag per call
+  so the pictures show the marks; the radio links the real engine.
+- **SET > Function > Needed Marks / Needed Sound** (both OFF by default),
+  settings bytes 901/902 (`NEEDED_SAVED_ON` 0x5A). The card owner reads the
+  switch each recheck and turns the engine on (lends the heap, loads
+  BOOK\AWARDS.TXT for the on-mask, all awards when it is missing) or off,
+  and sets the UTC. `test_settings` bytes + round-trip, `test_settings_bytes`
+  217/0. Simulator picture confirms both rows OFF.
+- **The "Awards I Flag" page** (SET > Function > Awards to Flag, `P_AWARDSEL`,
+  an IS_LIST page of the 32 awards, each ON/OFF, a tap flips it). On leave
+  the remote task writes BOOK\AWARDS.TXT and tells the engine. `test_menu_nav`
+  registers the page (9157/0). Simulator pictures confirm the list and a
+  toggle (DXCC CW off).
+- **The alert sound** on a new FT8/FT4 decode: the newest decode goes to
+  `needed_sound()` (silent while transmitting, a call at most once in ten
+  minutes, never a guess); a di-dah for a new one, a dit for new-on-
+  band/mode, through `morse_play` (the receive-side side tone, never a
+  transmit path — `test_tx_paths` 68067/0). OFF by default; the tones are
+  Bruce's to tune at the bench.
+- **English and Japanese** for every new SET row and the page title; the
+  award names come localized from the engine. `test_lang` 3503/0. (Japanese
+  pixel pictures need a card's LANG.TXT, which this cloud container cannot
+  make — no mkfs.fat; the JA strings are in ja.txt and verified by
+  test_lang. The EN pictures show the layout.)
+
+Checks after the work (host tests that need `mkfs.vfat` can't run in this
+container — a pre-existing limit, not a regression): test_needed 166/0,
+test_needed_card 13/0, test_menu_nav 9157/0, test_settings_bytes 217/0,
+test_lang 3503/0, test_gui_task 18/0, test_tx_paths 68067/0,
+test_stack_depth 151/0; `make sim` clean.
+
+### Not done this session, with the reason
+
+- **The CW skimmer mark, and the "words on touch" via the station page.**
+  Both are blocked by the same app-platform barrier, not by time: a card
+  app (`apps/cwskim`) is a separate image that links only the app kit, and
+  the station page (`stn_ui.c`) is in `KIT_STATION_SRC` — compiled into the
+  card apps too — while the needed engine and its store live in APP.BIN's
+  heap and need the logbook. There is no synchronous app→base query that
+  returns a string, so neither can call `needed_flag`/`needed_mark` without
+  new app-platform plumbing (a beta.4 app-kit feature). The entry card
+  already shows the needed line (the words) at log time; the mark letters
+  are the at-a-glance signal on the lists. For the FT8/POTA/RX-history
+  holds, the station page is the natural detail surface but is shared with
+  the card apps, so it stays for the app-kit work.
+- **The alert sound on the other lists** (POTA/SOTA, DV heard): wired on
+  FT8/FT4 only this session; the same `needed_sound()` call fits each list's
+  new-row path when added.
+- **Japanese pixel screenshots**: not producible in this container (no
+  mkfs.fat to make a card for LANG.TXT); the JA strings are present and
+  checked by test_lang.
+- **A streaming rebuild** for a logbook larger than the heap can lend
+  (still left "not indexed" with a logged reason).
+
 
 ## Session 2 (continuation, 2026-12-25): the card owner
 

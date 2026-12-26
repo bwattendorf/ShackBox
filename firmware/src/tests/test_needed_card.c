@@ -23,6 +23,7 @@ static uint32_t f_log_len;
 static uint8_t f_needed[65536];
 static uint32_t f_needed_len; /* 0 = no NEEDED.BIN yet */
 static uint32_t g_next_id;
+static int g_marks_on;        /* the "Needed marks" setting the card owner reads */
 
 /* sd_paths / fat stubs the module calls */
 int sdp_find(int k, const char *name, uint32_t *dir, uint32_t *cl, uint32_t *size);
@@ -81,6 +82,18 @@ int fat_write(uint32_t dir, const char *name, const uint8_t *data, uint32_t size
 #include "../app/needed_card.c"
 void log_write(enum log_level level, const char *tag, const char *fmt, ...)
 { (void)level; (void)tag; (void)fmt; }
+/* the card owner reads the "Needed marks" switch and the clock */
+void settings_get(struct settings *s) { memset(s, 0, sizeof *s); s->needed_marks = g_marks_on ? 0x5A : 0; }
+int qso_time_now(uint32_t *date, uint32_t *time, char *src)
+{ if (date) *date = 20250601; if (time) *time = 120000; if (src) src[0] = 0; return 1; }
+
+/* turn the setting on/off and let the card owner act, as a radio does */
+static void marks(int on)
+{
+    g_marks_on = on;
+    needed_card_recheck();
+    needed_card_poll();
+}
 
 /* ---- a tiny ADIF record builder ---- */
 static char *fld(char *p, const char *tag, const char *val)
@@ -120,7 +133,6 @@ static struct needed_extra ex_dxcc(int d)
 int main(void)
 {
     struct needed_result r;
-    uint32_t mask = (1u << SBX_NA_DXCC_MIXED);
 
     /* a logbook: K1ABC (USA 291) logged then re-logged (rev 1 confirmed);
      * DL1ABC (Germany 230) logged then DELETED (rev 1) */
@@ -130,11 +142,11 @@ int main(void)
     add("DL1ABC", 230, NULL, NULL, 2, 1, 1); /* deleted */
     g_next_id = 3;                            /* newest id = 2 */
 
-    /* turn the flags on and let the card owner rebuild */
-    CHECK(needed_set_on(1, mask) == 1);
-    CHECK(!needed_is_indexed());
-    needed_card_recheck();
-    needed_card_poll();
+    /* the setting turns the flags on; the card owner lends the heap and
+     * rebuilds (no AWARDS.TXT on the fake card: the default all-awards mask) */
+    CHECK(!needed_is_on());
+    marks(1);
+    CHECK(needed_is_on());             /* the card owner turned it on */
     CHECK(needed_is_indexed());        /* rebuilt from LOG.ADI */
     CHECK(f_needed_len > 0);           /* NEEDED.BIN was saved */
 
@@ -147,12 +159,11 @@ int main(void)
     needed_flag("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, &r);
     CHECK(r.on && r.flag == SBX_FLAG_NEW_ENTITY);
 
-    /* turn off and on: now the saved NEEDED.BIN must LOAD (not rebuild) */
-    needed_set_on(0, mask);
+    /* the setting off gives the heap back; on again LOADS the saved
+     * NEEDED.BIN (not a rebuild) */
+    marks(0);
     CHECK(!needed_is_on());
-    CHECK(needed_set_on(1, mask) == 1);
-    needed_card_recheck();
-    needed_card_poll();
+    marks(1);
     CHECK(needed_is_indexed());        /* loaded from NEEDED.BIN */
     e = ex_dxcc(230);
     needed_flag("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, &r);
@@ -161,25 +172,22 @@ int main(void)
     /* the log grew (newest id now 7): the store built through 2 is STALE,
      * so the load is refused and it rebuilds */
     g_next_id = 8;
-    needed_set_on(0, mask);
-    CHECK(needed_set_on(1, mask) == 1);
-    needed_card_recheck();
-    needed_card_poll();
+    marks(0);
+    marks(1);
     CHECK(needed_is_indexed());        /* rebuilt for the newer log id */
 
     /* an empty logbook is still a valid (empty) index */
-    needed_set_on(0, mask);
+    marks(0);
     f_log_len = 0;
     f_needed_len = 0;
     g_next_id = 1;
-    CHECK(needed_set_on(1, mask) == 1);
-    needed_card_recheck();
-    needed_card_poll();
+    marks(1);
     CHECK(needed_is_indexed());
     needed_flag("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, &r);
     CHECK(r.flag == SBX_FLAG_NEW_ENTITY); /* nothing worked: a new entity */
 
-    needed_set_on(0, 0);
+    marks(0);
+    CHECK(!needed_is_on());
     return check_done("test_needed_card");
 }
 

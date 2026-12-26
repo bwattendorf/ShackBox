@@ -10,7 +10,9 @@
 #if NEEDED_BUILD
 
 #include "qso_log.h"     /* qso_log_status: the newest contact id */
-#include "sd_paths.h"    /* SDP_BOOK, BOOK_LOG_FILE, BOOK_NEEDED_FILE */
+#include "qso_time.h"    /* qso_time_now: the UTC for a decode's date */
+#include "sd_paths.h"    /* SDP_BOOK, BOOK_LOG_FILE, BOOK_NEEDED_FILE, BOOK_AWARDS_FILE */
+#include "settings.h"    /* settings_get: the "Needed marks" switch */
 #include "fat.h"         /* sdp_find is in sd_paths.h; fat_load / fat_write here */
 #define LOG_TAG "needed"
 #include "log.h"         /* LOGI / LOGW */
@@ -29,8 +31,17 @@ extern void vPortFree(void *p);
 #endif
 
 static int g_recheck = 1; /* check once at start */
+static uint32_t g_awards_pending;
+static int g_awards_dirty;
 
 void needed_card_recheck(void) { g_recheck = 1; }
+
+void needed_card_set_awards(uint32_t mask)
+{
+    g_awards_pending = mask;
+    g_awards_dirty = 1;
+    g_recheck = 1;
+}
 
 /* --- the pure fold (host-tested) --- */
 
@@ -139,11 +150,80 @@ static int rebuild(uint32_t log_id)
     return needed_is_indexed();
 }
 
+/* the on-mask from BOOK\AWARDS.TXT (the "Awards I flag" page); all awards
+ * when the file is missing or empty, so the marks work before the page is
+ * ever opened */
+static uint32_t awards_mask(void)
+{
+    uint32_t dir, cl, size, mask = 0xFFFFFFFFu;
+    uint8_t *buf;
+    if (sdp_find(SDP_BOOK, BOOK_AWARDS_FILE, &dir, &cl, &size) || !size || size > 4096u)
+        return mask;
+    buf = pvPortMalloc(size);
+    if (!buf)
+        return mask;
+    if (fat_load(cl, size, buf, size) == 0)
+        mask = needed_awards_load(buf, size);
+    vPortFree(buf);
+    return mask ? mask : 0xFFFFFFFFu;
+}
+
+uint32_t needed_card_awards(void)
+{
+    if (needed_is_on())
+        return needed_awards_mask();
+    return awards_mask();
+}
+
+/* write BOOK\AWARDS.TXT for @mask (one award name a line, readable) */
+static void write_awards(uint32_t mask)
+{
+    uint32_t dir;
+    char buf[1024];
+    int n = needed_awards_save(mask, buf, sizeof buf);
+    if (n <= 0)
+        return;
+    if (sdp_write_dir(SDP_BOOK, 0, 0, &dir) == 0)
+        fat_write(dir, BOOK_AWARDS_FILE, (const uint8_t *)buf, (uint32_t)n, 0, 0);
+    else
+        LOGW("needed: BOOK folder not writable; awards not saved");
+}
+
 void needed_card_poll(void)
 {
-    uint32_t log_id;
-    if (!g_recheck || !needed_is_on())
+    struct settings st;
+    uint32_t date, time, log_id;
+    int want;
+
+    if (!g_recheck)
         return;
+    if (g_awards_dirty) {               /* the page picked a new set of awards */
+        write_awards(g_awards_pending);
+        if (needed_is_on())
+            needed_set_awards(g_awards_pending);
+        g_awards_dirty = 0;
+    }
+    settings_get(&st);
+    want = st.needed_marks == NEEDED_SAVED_ON;
+    if (want && !needed_is_on()) {              /* turn the engine on: lend the heap */
+        if (!needed_set_on(1, awards_mask())) {
+            LOGW("needed: no heap to turn the flags on; off");
+            g_recheck = 0;
+            return;
+        }
+        LOGI("needed: flags ON");
+    } else if (!want && needed_is_on()) {       /* turn it off: give the heap back */
+        needed_set_on(0, 0);
+        LOGI("needed: flags OFF");
+        g_recheck = 0;
+        return;
+    }
+    if (!needed_is_on()) {
+        g_recheck = 0;
+        return;
+    }
+    if (qso_time_now(&date, &time, 0))          /* a valid clock: so a decode carries a date */
+        needed_set_now(date, time);
     g_recheck = 0;
     if (needed_is_indexed())
         return;
@@ -161,6 +241,8 @@ void needed_card_poll(void)
 
 void needed_card_poll(void) {}
 void needed_card_recheck(void) {}
+void needed_card_set_awards(uint32_t mask) { (void)mask; }
+uint32_t needed_card_awards(void) { return 0; }
 int needed_card_fold(const uint8_t *log, uint32_t len, uint32_t log_id,
                      void *slots, uint32_t nslots)
 {

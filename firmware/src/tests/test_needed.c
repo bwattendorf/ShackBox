@@ -108,6 +108,18 @@ int main(void)
     CHECK(r.on);
     CHECK_STR(tag, "E/solid");
 
+    /* (a2) needed_mark: the row prefix is the letter and a space */
+    {
+        char m[8];
+        int mw = needed_mark("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, m, sizeof m);
+        CHECK_STR(m, "E ");
+        CHECK_EQ(mw, 2);
+        /* a repeater contact that counts for nothing is marked "- " */
+        mw = needed_mark("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_REPEATER, &e, m, sizeof m);
+        CHECK_STR(m, "- ");
+        CHECK_EQ(mw, 2);
+    }
+
     /* (b) 60 m counts for nothing: every award "-" */
     needed_flag("DL1ABC", "60M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, &r);
     shot(&r, tag, sizeof tag);
@@ -135,6 +147,15 @@ int main(void)
     e = ex_dxcc(291);
     needed_flag("K1XYZ", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, &r);
     CHECK(strcmp(r.letter, "E") != 0); /* USA already worked+confirmed */
+    /* a worked+confirmed station with nothing new gets no row mark */
+    {
+        char m[8];
+        if (r.letter[0] == 0) {
+            int mw = needed_mark("K1XYZ", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, m, sizeof m);
+            CHECK_STR(m, "");
+            CHECK_EQ(mw, 0);
+        }
+    }
 
     /* (e) the grey-scale test: a set of distinct meanings must have
      *     distinct (letter, shape) pairs -- no two the same. */
@@ -190,6 +211,11 @@ int main(void)
     CHECK(!needed_is_on());
     needed_flag("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, &r);
     CHECK(!r.on && r.letter[0] == 0);
+    {   /* a list mark is blank while off: a list that always calls it is safe */
+        char m[8] = "x";
+        CHECK_EQ(needed_mark("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, m, sizeof m), 0);
+        CHECK_STR(m, "");
+    }
     /* back on and re-indexed works */
     CHECK(needed_set_on(1, mask) == 1);
     needed_index_begin(100);

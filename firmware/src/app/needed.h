@@ -33,6 +33,12 @@
 #define NEEDED_BUILD 1
 #endif
 
+/* The settings byte value (settings.h needed_marks / needed_sound) that
+ * means ON: any other value is OFF (the default, a reset, every older
+ * file). Both default OFF, so a radio that never turns them on spends no
+ * RAM and makes no sound. */
+#define NEEDED_SAVED_ON 0x5A
+
 /* The path a contact was heard or made on. It sets the ADIF PROP_MODE the
  * rules read, so a contact through a land repeater or a hotspot/reflector
  * counts for nothing (every award is "-"). */
@@ -123,6 +129,16 @@ void needed_set_now(uint32_t yyyymmdd, uint32_t hhmmss);
 void needed_flag(const char *call, const char *band, const char *mode,
                  const char *submode, int path, const struct needed_extra *extra,
                  struct needed_result *out);
+
+/* The short row prefix for a list: the flag's LETTER and a trailing space
+ * ("E ", "Eb ", "S ", "S? ", "? ", "- "), into @out (@cap bytes, always
+ * NUL-terminated when @cap > 0). The letter already tells every flag apart
+ * in grey-scale, so a list row needs only to prepend this. Empty (returns 0)
+ * when the system is off or not indexed, or the station is worked and
+ * confirmed (no mark). Same inputs as needed_flag; never keys or tunes. */
+int needed_mark(const char *call, const char *band, const char *mode,
+                const char *submode, int path, const struct needed_extra *extra,
+                char *out, uint32_t cap);
 
 /* ---- for a row the operator touches: the words for every award ---- */
 

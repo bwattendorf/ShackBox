@@ -857,6 +857,23 @@ static int recently_sounded(const char *call, uint32_t now_ms)
     return 0;
 }
 
+int needed_mark(const char *call, const char *band, const char *mode,
+                const char *submode, int path, const struct needed_extra *extra,
+                char *out, uint32_t cap)
+{
+    struct needed_result rz;
+    int w = 0;
+    if (!out || cap == 0)
+        return 0;
+    out[0] = 0;
+    needed_flag(call, band, mode, submode, path, extra, &rz);
+    if (!rz.on || !rz.letter[0])
+        return 0;
+    w = app(out, w, cap, rz.letter);
+    w = app(out, w, cap, " ");
+    return w;
+}
+
 static void remember_sound(const char *call, uint32_t now_ms)
 {
     int i, oldest = 0;
@@ -993,6 +1010,9 @@ int needed_detail_text(const char *c, const char *b, const char *m, const char *
 int needed_line(const char *c, const char *b, const char *m, const char *s,
                     int p, const struct needed_extra *e, int l, char *o, uint32_t cap)
 { (void)c; (void)b; (void)m; (void)s; (void)p; (void)e; (void)l; if (cap) o[0] = 0; return 0; }
+int needed_mark(const char *c, const char *b, const char *m, const char *s,
+                int p, const struct needed_extra *e, char *o, uint32_t cap)
+{ (void)c; (void)b; (void)m; (void)s; (void)p; (void)e; if (cap) o[0] = 0; return 0; }
 int needed_sound(int on, uint32_t f, const char *c, int tx, uint32_t t)
 { (void)on; (void)f; (void)c; (void)tx; (void)t; return 0; }
 uint32_t needed_awards_load(const uint8_t *t, uint32_t n) { (void)t; (void)n; return 0; }
