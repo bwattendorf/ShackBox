@@ -23,6 +23,7 @@ struct upeer {
         uint16_t port, local_port;
         udp_peer_rx_fn rx;
         uint32_t gen;                   /* counts the requests */
+        uint32_t from;                  /* out_wr as it was made: what was queued before is another host's */
     } req;
     struct {
         uint16_t n;
@@ -86,6 +87,7 @@ int udp_peer_open_n(int k, const char *host, uint32_t ip, uint16_t port, uint16_
         u->req.local_port = local_port;
         u->req.rx = rx;
         u->req.gen++;
+        u->req.from = u->out_wr;
         changed = 1;
     }
     taskEXIT_CRITICAL();
@@ -104,6 +106,7 @@ void udp_peer_close_n(int k)
     if (u->req.want) {
         u->req.want = 0;
         u->req.gen++;
+        u->req.from = u->out_wr;
     }
     taskEXIT_CRITICAL();
     nwp_wake();
@@ -233,7 +236,7 @@ static int open_socket(struct upeer *u, uint16_t port)
 static int poll_one(struct upeer *u, int have_ip)
 {
     char host[HOST_MAX];
-    uint32_t gen, ip;
+    uint32_t gen, ip, from, end;
     uint16_t port, local_port;
     udp_peer_rx_fn rx;
     int want, moved = 0, r;
@@ -246,9 +249,13 @@ static int poll_one(struct upeer *u, int have_ip)
     port = u->req.port;
     local_port = u->req.local_port;
     rx = u->req.rx;
+    from = u->req.from;
+    end = u->out_wr;                    /* these are for this host; one queued later may be for the next */
     taskEXIT_CRITICAL();
     if (gen != u->applied) {            /* a new request: from the start */
         close_socket(u);
+        if ((int32_t)(from - u->out_rd) > 0)
+            u->out_rd = from;           /* never to a host it was not made for (a login's digest) */
         u->applied = gen;
         u->dest_ip = 0;
         u->next_try = now_ms();
@@ -257,7 +264,7 @@ static int poll_one(struct upeer *u, int have_ip)
     if (!want || !have_ip) {
         close_socket(u);
         if (!want)
-            u->out_rd = u->out_wr;      /* nothing left for a peer no longer asked for */
+            u->out_rd = end;            /* nothing left for a peer no longer asked for */
         set_state(u, want ? UDPP_NO_NET : UDPP_CLOSED, u->dest_ip);
         return 0;
     }
@@ -292,7 +299,7 @@ static int poll_one(struct upeer *u, int have_ip)
         set_state(u, UDPP_OPEN, u->dest_ip);
     }
     /* out */
-    while (u->out_rd != u->out_wr) {
+    while (u->out_rd != end) {
         SlSockAddrIn_t to;
 
         memset(&to, 0, sizeof to);

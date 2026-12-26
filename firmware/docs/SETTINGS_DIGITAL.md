@@ -127,7 +127,7 @@ on a radio. A setting that is saved but read by nothing counts as a bug.
 | | NR (contest serial) | key | 1 | **RAM** -> dig_cfg2 (built here) | kmem | |
 | DV GW / hotspot | DExtra ref, module, host | DV GW keys | "", A, | S `hs_ref/hs_mod/hs_host` | hotspot | |
 | | network, server, port, slot, CC, ESSID, frequency, M17 module, position, TG, options | SETUP | DExtra, ..., none | S 464..613 | hs_net, hotspot | |
-| | password | SETUP (masked); HOTSPOT.TXT DMR_PASSWORD overrides | "" | S 524 (never logged) | hs_net | |
+| | password | SETUP (masked); HOTSPOT.TXT DMR_PASSWORD overrides; each only to its own server | "" | S 524 (never logged), 912..920 whose | hs_net, hs_pass | |
 | | **RF modes per DV mode (465), RELAY (466), RF TX (467), TX mode (478), RF time-out (479), hang time (612)** | **nowhere** | 0 | S 465..479, 612 | **nothing reads them** | **bug: saved, read by nothing**. The RF side (hs_route_rf/net) has no caller. RF-transmit wiring: laptop, bench-locked |
 | | TX frequency / offset | nowhere: TX = RX | | | | missing |
 | | P25, NXDN networks; YSF room/DG-ID; static TG list; manual location; Wi-Fi network choice | nowhere (OPTS text only for TGs) | | | | missing |

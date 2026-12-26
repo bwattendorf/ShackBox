@@ -2,6 +2,7 @@
 #include "lib.h"
 #include "hs_core.h"
 #include "hs_set.h"
+#include "hs_pass.h"
 
 const char *hs_set_net_name(int net)
 {
@@ -82,6 +83,7 @@ const char *hs_set_field(struct settings *s, int f, const char *t)
     case HSF_SERVER:
         if (!host_ok(t))
             return "letters, digits, '.', '-'";
+        hs_pass_moving(s, t, s->hsx_net);       /* the passwords stay with their server */
         memset(s->hsx_host, 0, sizeof s->hsx_host);
         memcpy(s->hsx_host, t, (unsigned)n);
         return 0;
@@ -98,6 +100,7 @@ const char *hs_set_field(struct settings *s, int f, const char *t)
                 return "no spaces";
         memset(s->hsx_pass, 0, sizeof s->hsx_pass);
         memcpy(s->hsx_pass, t, (unsigned)n);
+        hs_pass_typed(s);
         return 0;
     case HSF_OPTS:
         if (n >= (int)sizeof s->hsx_opts)
@@ -237,6 +240,7 @@ void hs_set_next(struct settings *s, int f)
     }
     switch (f) {
     case HSF_NET:       /* 0 DExtra, then DMR, YSF, M17, P25, NXDN, back to DExtra */
+        hs_pass_net_moving(s);
         switch (s->hsx_net) {
         case HSN_DMR:  s->hsx_net = HSN_YSF; break;
         case HSN_YSF:  s->hsx_net = HSN_M17; break;

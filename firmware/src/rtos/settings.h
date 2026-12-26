@@ -647,7 +647,16 @@ struct settings {
      * start, whatever these say */
     uint8_t vox_gain, vox_anti, vox_delay;
     uint8_t pad899;                     /* 899: padding, saved as 0 */
-    uint8_t pad900[24];                 /* 900..923: free, saved as 0 */
+    uint8_t pad900[12];                 /* 900..911: free, saved as 0 */
+    /* 912..920 which server the hotspot's DMR passwords are for
+     * (app/hs_pass.h): fingerprints (of its name, not of a password) of the
+     * typed one's 912 and HOTSPOT.TXT's DMR_PASSWORD='s 916, 0 not bound
+     * yet; and the network SERVER was set for 920, 0 not known. All 0 in
+     * every older file: its passwords stay its present server's */
+    uint32_t hsx_pass_srv;
+    uint32_t hsx_card_srv;
+    uint8_t hsx_host_net;
+    uint8_t pad921[3];                  /* 921..923: free, saved as 0 */
     /* 924..929 the code plug channel the radio is on (app/cp_tune.h): a
      * CRC-32 of it 924, its number 928 (0, every file before it and a
      * reset: none, the VFO). What a start picks again from CODEPLUG.BIN, if

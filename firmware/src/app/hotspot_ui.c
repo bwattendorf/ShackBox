@@ -9,6 +9,7 @@
 #include "hs_set.h"
 #include "hs_net.h"
 #include "hs_nets.h"
+#include "hs_pass.h"
 #include "hs_tune.h"
 #include "hs_pos.h"
 #include "nt.h"
@@ -259,6 +260,12 @@ static const char *net_word(int link)
            link == HS_RESOLVING ? tr(STR_HOTSPOT_FINDING_THE_REFLECTOR) : tr(STR_HOTSPOT_NOT_LINKED);
 }
 
+/* why a network is not linked, in the page's language where it has it */
+static const char *why_text(const char *w)
+{
+    return w == hs_pass_no_net ? tr(STR_HOTSPOT_NO_PASS_NET) : w == hs_pass_no_server ? tr(STR_HOTSPOT_NO_PASS_SERVER) : w;
+}
+
 /* what RF MODE AUTO does now, "" in FIXED */
 static void auto_line(char *t, int size)
 {
@@ -304,18 +311,20 @@ static void setup_nets(void)
         } else if (l->bad) {
             lv_snprintf(t, sizeof t, "NET%d  %s", i + 1, hs_xnet_why(l->bad));
         } else {
+            int no = (l->link == HS_WAITING || l->link == HS_NO_REF) && l->why && l->why[0];
+
             more[0] = 0;
-            if (l->tg)
+            if (l->tg && !no)           /* (the reason needs the room) */
                 lv_snprintf(more, sizeof more, "  TG %lu", (unsigned long)l->tg);
-            if (l->prefix)
+            if (l->prefix && !no)
                 lv_snprintf(more + strlen(more), sizeof more - strlen(more), "  %lu...", (unsigned long)l->prefix);
             lv_snprintf(t, sizeof t, "NET%d  %s %s%s%s%s  %s", i + 1, hs_net_name(l->net), l->ref, more,
-                        p.nets.count > 1 && l->is_default ? "  " : "",
-                        p.nets.count > 1 && l->is_default ? tr(STR_HOTSPOT_DEFAULT) : "",
-                        l->link == HS_WAITING && l->why && l->why[0] ? l->why : net_word(l->link));
+                        p.nets.count > 1 && l->is_default && !no ? "  " : "",
+                        p.nets.count > 1 && l->is_default && !no ? tr(STR_HOTSPOT_DEFAULT) : "",
+                        no ? why_text(l->why) : net_word(l->link));
         }
         lv_label_set_text(p.set_net[i], t);
-        lv_obj_set_style_text_color(p.set_net[i], ui_c(i && i >= p.nets.count ? UI_DIM : l->bad ? UI_AMBER :
+        lv_obj_set_style_text_color(p.set_net[i], ui_c(i && i >= p.nets.count ? UI_DIM : l->bad || (l->link == HS_NO_REF && l->why && l->why[0]) ? UI_AMBER :
                                                        l->link == HS_LINKED ? UI_GREEN : UI_FG), 0);
     }
     auto_line(t, sizeof t);
@@ -995,10 +1004,10 @@ void hotspot_ui_update(void)
     else if (s.link == HS_LINKING)
         lv_snprintf(t, sizeof t, "%s  %s %c", link_word(&s), s.ref, s.mod);
     else
-        lv_snprintf(t, sizeof t, "%s", link_word(&s));
+        lv_snprintf(t, sizeof t, "%s", s.link == HS_NO_REF && s.why && s.why[0] ? why_text(s.why) : link_word(&s));
     lv_label_set_text(p.link_val, t);
     lv_obj_set_style_text_color(p.link_val, ui_c(s.link == HS_LINKED ? UI_GREEN :
-                                                 s.link == HS_NO_CALL || s.link == HS_NO_ADDRESS ? UI_AMBER : UI_FG), 0);
+                                                 s.link == HS_NO_CALL || s.link == HS_NO_ADDRESS || (s.link == HS_NO_REF && s.why && s.why[0]) ? UI_AMBER : UI_FG), 0);
     if (!s.started)
         lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_COULD_NOT_START_NO));
     else if (s.link == HS_WAITING || (s.link == HS_NO_ADDRESS && s.retry_s))

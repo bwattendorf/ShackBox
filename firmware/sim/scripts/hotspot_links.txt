@@ -41,3 +41,13 @@ wait 1500
 echo page links_5_on
 fit
 shot links_5_on.png
+# SETUP > LINKS again: a DMR network with no password of its own says so
+ui touch 426 224
+wait 300
+ui touch 332 246
+wait 300
+ui touch 332 246
+wait 500
+echo page links_6_no_password
+fit
+shot links_6_no_password.png

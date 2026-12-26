@@ -47,6 +47,7 @@ static struct {
     uint16_t port;
 } P[UDP_PEERS];
 int udp_peer_host_full;                 /* 1: no socket to be had for peers 1, 2 */
+uint32_t udp_peer_host_rptk[UDP_PEERS]; /* DMR login digests (RPTK) sent */
 
 static int resolve(int k, const char *host, uint32_t ip, uint16_t port)
 {
@@ -141,6 +142,10 @@ int udp_peer_send_n(int k, const void *p, int n)
 {
     if (k < 0 || k >= UDP_PEERS || !P[k].fd || n <= 0 || n > UDP_PEER_MAX_OUT)
         return 0;
+    const char *t = p;
+
+    if (n == 40 && t[0] == 'R' && t[1] == 'P' && t[2] == 'T' && t[3] == 'K')
+        udp_peer_host_rptk[k]++;
     ssize_t w = send(P[k].fd - 1, p, (size_t)n, 0);
     if (w == n) {
         P[k].sent_n++;

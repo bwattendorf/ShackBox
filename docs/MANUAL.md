@@ -1611,7 +1611,7 @@ radio yet. RF transmit: **Transmit: bench only**. Details:
 
 BrandMeister, TGIF, FreeDMR and DMR+ hotspots use the same kind of login,
 and SETUP has every field it needs. **None has been linked from a radio
-yet.** One DMR network at a time.
+yet.** One DMR network at a time, or up to three with NETWORKS.
 
 - Use the **hotspot password** or security key from your account on that
   network, not the password you log in to its web site with.
@@ -3241,8 +3241,10 @@ has its own locks:
   private, like `WIFI.TXT`.
 - **More than one DMR network:** give each server its own line,
   `DMR_PASSWORD@master.example.net=...`, with the server's name exactly as
-  in SETUP. A line without a server is used for every other server. The
-  radio links to one DMR network at a time.
+  in SETUP. A line without a server, and the password typed in SETUP, are
+  sent only to the server they were first used with. Change SERVER and the
+  page says "no password for this server": type PASSWORD again, or add that
+  server's line. Nothing changes for one server.
 - **Private calls and parrots:** in SETUP's TG, or a saved NET VOICE room,
   add a P to the number for a private call: `9990P`. Some networks' parrot
   (it plays your call back) wants a private call, some a talk group call

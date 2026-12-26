@@ -44,6 +44,9 @@ int hs_net_call_link(void);
 void hs_net_configure(int net, const struct settings *s, const char *call, int want, const char **why);
 /* a datagram from the network */
 void hs_net_datagram(const uint8_t *p, int n, uint32_t now);
+/* hs_pass.h PWF_CARD or PWF_TYPED when the DMR server *@srv has taken that
+ * password and it is not bound to a server yet (hs_pass_used), else PWF_NONE */
+int hs_net_pass_taken(uint32_t *srv);
 /* the time passing: a packet to send into @out (HS_NET_OUT_MAX), its
  * length, else 0. Call until 0. */
 int hs_net_step(uint32_t now, int net_ok, uint8_t *out);

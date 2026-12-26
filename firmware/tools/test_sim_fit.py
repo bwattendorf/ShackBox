@@ -31,6 +31,7 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 SIM = REPO / "src" / "build" / "sim" / "shackbox-sim"
 SCRIPT = REPO / "sim" / "scripts" / "fit_pages.txt"
 
+FT8_CALL_AT, DMR_ID_AT, HSX_NET_AT, HSX_HOST_AT, HSX_PASS_AT = 133, 296, 464, 480, 524       # test_settings.c checks them
 LINKS_SCRIPT = REPO / "sim" / "scripts" / "hotspot_links.txt"
 CP_SCRIPT = REPO / "sim" / "scripts" / "cp_channel.txt"
 JA = REPO / "src" / "ui" / "lang" / "ja.txt"
@@ -67,14 +68,17 @@ def pages(out):
     return found
 
 
-def cp_card(ja, ch=60000):
-    """a card's folder: on channel @ch (0 none) at the last switch-off, and Japanese chosen (@ja)"""
+def cp_card(ja, ch=60000, put=()):
+    """a card's folder: on channel @ch (0 none) at the last switch-off, Japanese chosen (@ja),
+    and @put's settings bytes ((offset, bytes), ...)"""
     d = pathlib.Path(tempfile.mkdtemp(prefix="sim_cp_"))
     (d / "IC-705").mkdir()
     s = bytearray(SETTINGS_SIZE)
     if ch:
         struct.pack_into("<I", s, CP_CRC_AT, 0x12345678)
         struct.pack_into("<H", s, CP_CH_AT, ch)
+    for at, b in put:
+        s[at:at + len(b)] = b
     if ja:
         s[LANG_AT] = LANG_CARD
     (d / "IC-705" / "SETTINGS.BIN").write_bytes(
@@ -117,11 +121,13 @@ def hotspot_links(out_dir):
     ok(re.search(r"lv_(?:snprintf|label_set_text)\([^;]*LV_SYMBOL_", src) is None,
        "hotspot_ui.c: no LV_SYMBOL_ glyph in a text of the page")
     for lang in ("en", "ja"):
-        card = cp_card(lang == "ja", 0)
+        card = cp_card(lang == "ja", 0, ((FT8_CALL_AT, b"N0CALL"), (DMR_ID_AT, struct.pack("<I", 1234567)),
+                                         (HSX_NET_AT, b"\x01"), (HSX_HOST_AT, b"one.example.net"),
+                                         (HSX_PASS_AT, b"not-shown-1")))
         (card / "SHACKBOX" / "CONFIG").mkdir(parents=True)
         (card / "SHACKBOX" / "CONFIG" / "HOTSPOT.TXT").write_text(
             "NET2=DMR,tgif.example.net,TG=16776415,PREFIX=3100000,DEFAULT\r\n"
-            "NET3=YSF,ysf.example.net,42000,WHAT\r\nDMR_PASSWORD@tgif.example.net=not-shown\r\n")
+            "NET3=YSF,ysf.example.net,42000,WHAT\r\nDMR_PASSWORD=not-shown\r\n")
         r = subprocess.run([str(SIM), "-c", str(card), "-o", "%s/links_%s" % (out_dir, lang), str(LINKS_SCRIPT)],
                            capture_output=True, text=True, timeout=600)
         shutil.rmtree(card)

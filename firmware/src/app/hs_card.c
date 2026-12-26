@@ -66,9 +66,14 @@ int hs_card_refl_big(void)
     return state == HCF_DONE && refl_big;
 }
 
-const char *hs_card_dmr_pass(const char *host)
+const char *hs_card_dmr_own(const char *host)
 {
-    return state == HCF_DONE && dmr_pass ? nt_pass_for(dmr_pass, dmr_pass_n, host) : 0;
+    return state == HCF_DONE && dmr_pass && host[0] ? nt_pass_for(dmr_pass, dmr_pass_n, host) : 0;
+}
+
+const char *hs_card_dmr_plain(void)
+{
+    return state == HCF_DONE && dmr_pass ? nt_pass_for(dmr_pass, dmr_pass_n, "") : 0;
 }
 
 const struct hs_xnet *hs_card_nets(void)

@@ -100,6 +100,7 @@ int tx_guard_cp_vfo(void) { return 1; }
 static struct settings S;
 void settings_get(struct settings *s) { *s = S; }
 void settings_set(const struct settings *s) { S = *s; }
+void settings_update(int (*fn)(struct settings *s, void *arg), void *arg) { fn(&S, arg); }
 static uint32_t my_ip = 0x7F000001u;
 uint32_t wifi_address(int *on) { *on = 1; return my_ip; }
 int web_listening(void) { return 0; }
@@ -139,7 +140,11 @@ int hs_card_done(void) { return 1; }
 const struct hs_xnet *hs_card_nets(void) { return have_nets ? xnets : 0; }
 const char *hs_card_refl(int *n, int *bad) { if (n) *n = 1; if (bad) *bad = 0; return refl; }
 int hs_card_refl_big(void) { return 0; }
-const char *hs_card_dmr_pass(const char *host) { return host[0] == 'l' ? PASS2 : 0; }   /* localhost's */
+static int no_own;                      /* 1: HOTSPOT.TXT has no DMR_PASSWORD@localhost= line */
+static const char *plain;               /* its DMR_PASSWORD= line, 0 none */
+const char *hs_card_dmr_own(const char *host) { return host[0] == 'l' && !no_own ? PASS2 : 0; }
+const char *hs_card_dmr_plain(void) { return plain; }
+extern uint32_t udp_peer_host_rptk[];   /* login digests sent, a count a link */
 static void card(const char *text)       /* a %d each: port0's offsets there */
 {
     static char t[256];
@@ -852,6 +857,92 @@ static void off_restores(void)
     printf("off: the operator's frequency and mode back every time\n");
 }
 
+/* SETUP > SERVER and PORT typed */
+static void to_server(const char *host, int port)
+{
+    char t[8];
+
+    format(t, sizeof t, "%d", port0 + port);
+    CHECK(!hs_set_field(&S, HSF_SERVER, host));
+    CHECK(!hs_set_field(&S, HSF_PORT, t));
+}
+
+/* a password goes only to the server it is for: no login digest, however
+ * salted, to another (the first digest a server gets can be tried offline) */
+static void passwords_stay_home(void)
+{
+    uint32_t d0, d1;
+
+    if (lab[1].fd < 0)                  /* (three_networks stopped it) */
+        CHECK(lab_start(1));
+    CHECK(stat_of(1, "dmr", "naks") >= 0);
+    /* HOTSPOT.TXT's DMR_PASSWORD= is network 1's: NET2 without a line of
+       its own logs in nowhere */
+    setup(HSN_DMR);
+    memset(S.hsx_pass, 0, sizeof S.hsx_pass);
+    plain = PASS1;
+    no_own = 1;
+    card("#%d\n#%d\nNET2=DMR,localhost,%d,TG=31075\n");
+    S.hsx_links = HSX_LINKS_2;
+    d0 = udp_peer_host_rptk[0];
+    d1 = udp_peer_host_rptk[1];
+    hotspot_link(1);
+    CHECK(wait_linked(1, 4000));
+    run(3000);
+    CHECK(udp_peer_host_rptk[0] > d0);
+    CHECK_EQ(udp_peer_host_rptk[1], d1);
+    CHECK_EQ(lent->k[0].link, HS_LINKED);
+    CHECK(lent->k[1].link != HS_LINKED);
+    CHECK_STR(lent->k[1].why, "no password for this network");
+    /* its own line: in */
+    no_own = 0;
+    CHECK(wait_linked(2, 4000));
+
+    /* network 1's server changed: neither the card's nor the typed one
+       goes to the new one; back at the old one it is good again */
+    for (int typed = 0; typed < 2; typed++) {
+        setup(HSN_DMR);
+        no_own = 1;
+        plain = typed ? 0 : PASS1;
+        if (!typed)
+            memset(S.hsx_pass, 0, sizeof S.hsx_pass);
+        hotspot_link(1);
+        CHECK(wait_linked(1, 4000));
+        to_server("localhost", P_DMR2);
+        d0 = udp_peer_host_rptk[0];
+        run(3000);
+        CHECK_EQ(udp_peer_host_rptk[0], d0);
+        CHECK(lent->k[0].link != HS_LINKED);
+        CHECK_STR(lent->k[0].why, "no password for this server");
+        to_server("127.0.0.1", P_DMR);
+        CHECK(wait_linked(1, 4000));
+        /* and the new one's own typed for it */
+        to_server("localhost", P_DMR2);
+        run(500);
+        CHECK(!hs_set_field(&S, HSF_PASS, PASS2));
+        CHECK(wait_linked(1, 4000));
+        CHECK_EQ(stat_of(1, "dmr", "naks"), 0);
+    }
+    /* another network's server never gets it either: NET turned round to
+       DMR with the YSF reflector still in SERVER */
+    setup(HSN_YSF);
+    plain = PASS1;
+    to_server("localhost", P_DMR2);
+    S.hsx_net = 0;
+    for (int i = 0; i < 6 && S.hsx_net != HSN_YSF; i++)
+        hs_set_next(&S, HSF_NET);
+    to_server("localhost", P_DMR2);
+    while (S.hsx_net != HSN_DMR)
+        hs_set_next(&S, HSF_NET);
+    d0 = udp_peer_host_rptk[0];
+    hotspot_link(1);
+    run(3000);
+    CHECK_EQ(udp_peer_host_rptk[0], d0);
+    plain = 0;
+    no_own = 0;
+    printf("passwords: only to the server each is for\n");
+}
+
 /* D-STAR beside DMR: its stream has its own path in the task */
 static void dstar_too(void)
 {
@@ -1045,6 +1136,7 @@ int main(void)
     auto_finds();
     two_networks();
     three_networks();
+    passwords_stay_home();
     dstar_too();
     no_socket();
     off_restores();

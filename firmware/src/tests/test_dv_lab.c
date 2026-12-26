@@ -104,7 +104,8 @@ struct gps_state gps;
 static int we_talk;
 int nt_talking(void) { return we_talk; }
 static char card_pw[24];
-const char *hs_card_dmr_pass(const char *host) { return card_pw; }
+const char *hs_card_dmr_own(const char *host) { (void)host; return 0; }
+const char *hs_card_dmr_plain(void) { return card_pw; }
 void log_secret(int slot, const char *t) { (void)slot; (void)t; }
 
 static ambe_decoder spk_ad;

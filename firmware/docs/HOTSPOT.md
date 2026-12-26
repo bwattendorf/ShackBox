@@ -384,7 +384,8 @@ MENU > DV GW > TERM: talk to the linked network on the radio's own
 microphone, never on the air (stock Icom's D-STAR Terminal Mode, for
 DExtra, DMR, YSF and M17): docs/NET_TERMINAL.md. Its talk group is SETUP's
 TG (byte 472, hsx_tg; "9990P" is a private call, `HSX_TG_PRIVATE`); the DMR password can come from the card's
-`\SHACKBOX\CONFIG\HOTSPOT.TXT` (`DMR_PASSWORD=`, or `DMR_PASSWORD@host=` a server's own) in place of SETUP's.
+`\SHACKBOX\CONFIG\HOTSPOT.TXT` (`DMR_PASSWORD=`, or `DMR_PASSWORD@host=` a server's own) in place of SETUP's;
+each goes only to the server it is for (docs/HOTSPOT_AUTO.md).
 
 ## Automatic RF mode, several networks at once
 

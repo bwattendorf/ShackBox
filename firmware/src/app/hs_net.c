@@ -18,6 +18,7 @@
 #include "gps.h"
 #include "nt.h"
 #include "hs_card.h"
+#include "hs_pass.h"
 
 #define ALIVE_MS   500                  /* as hotspot.c: call_rx.c ends a call after 1.5 s without */
 #define CI_ALIVE   1                    /* call_rx.c's message types */
@@ -32,6 +33,8 @@ struct hsn_link {
     int net;                            /* HSN_* running, HSN_OFF none */
     uint8_t slot;                       /* DMR: the network's slot */
     char pass_was[sizeof ((struct settings *)0)->hsx_pass + 1];
+    uint8_t pass_from, pass_bind;       /* hs_pass.h: whose it is, and not bound to a server yet */
+    uint32_t pass_srv;
     struct hbl hb;
     struct ysfl ys;
     struct m17l mk;
@@ -522,7 +525,8 @@ void hs_net_play(uint32_t now)
 /* ------------------------------------------------------------ the links */
 void hs_net_configure(int n, const struct settings *s, const char *call, int want, const char **why)
 {
-    char pass[sizeof s->hsx_pass + 1], opts[sizeof s->hsx_opts + 1];
+    char opts[sizeof s->hsx_opts + 1];
+    struct hs_pass_got pw;
     struct hbp_config cfg;
     uint32_t id;
 
@@ -547,28 +551,27 @@ void hs_net_configure(int n, const struct settings *s, const char *call, int wan
     }
     if (n == HSN_DMR) {
         id = hs_dmr_hotspot_id(s->dmr_id, s->hsx_essid <= 99 ? s->hsx_essid : 0);
-        memcpy(pass, s->hsx_pass, sizeof s->hsx_pass);
-        pass[sizeof s->hsx_pass] = 0;
-        {                               /* the card's HOTSPOT.TXT, as WIFI.TXT: in place of SETUP's */
+        {                               /* only one that is this server's (hs_pass.h) */
             char host[sizeof s->hsx_host + 1];
-            const char *w;
 
             memcpy(host, s->hsx_host, sizeof s->hsx_host);
             host[sizeof s->hsx_host] = 0;
-            if ((w = hs_card_dmr_pass(host)) != 0)
-                format(pass, sizeof pass, "%s", w);
+            hs_pass_pick(s, cur, hs_card_dmr_own(host), cur ? 0 : hs_card_dmr_plain(), &pw);
         }
+        L->pass_from = pw.from;
+        L->pass_bind = pw.bind;
+        L->pass_srv = pw.srv;
         memcpy(opts, s->hsx_opts, sizeof s->hsx_opts);
         opts[sizeof s->hsx_opts] = 0;
-        if (strcmp(pass, L->pass_was)) {
-            log_secret(LOG_SECRET_HOTSPOT + cur, pass[0] ? pass : 0);      /* never in the log (log.h) */
-            memcpy(L->pass_was, pass, sizeof pass);
+        if (strcmp(pw.pass, L->pass_was)) {
+            log_secret(LOG_SECRET_HOTSPOT + cur, pw.pass[0] ? pw.pass : 0);        /* never in the log (log.h) */
+            memcpy(L->pass_was, pw.pass, sizeof L->pass_was);
         }
         if (want && !id) {
             *why = "no DMR ID (SET > My Station)";
             want = 0;
-        } else if (want && !pass[0]) {
-            *why = "no DMR network password";
+        } else if (want && !pw.pass[0]) {
+            *why = pw.why;
             want = 0;
         }
         memset(&cfg, 0, sizeof cfg);
@@ -580,8 +583,8 @@ void hs_net_configure(int n, const struct settings *s, const char *call, int wan
         hs_set_position(s, gps.fix, gps.lat_e6, gps.lon_e6, &cfg.lat_e6, &cfg.lon_e6);
         cfg.description = "ShackBox hotspot";
         L->slot = s->hsx_slot == 1 ? 1 : 2;
-        hbl_want(&L->hb, want, id, pass, opts, &cfg);
-        memset(pass, 0, sizeof pass);
+        hbl_want(&L->hb, want, id, pw.pass, opts, &cfg);
+        memset(&pw, 0, sizeof pw);
     } else if (n == HSN_YSF) {
         ysfl_want(&L->ys, want, call);
     } else if (n == HSN_M17) {
@@ -591,6 +594,16 @@ void hs_net_configure(int n, const struct settings *s, const char *call, int wan
     } else if (n == HSN_NXDN) {
         nxdnnet_configure(call, settings_hsx_tg_id(s), want, why);
     }
+}
+
+int hs_net_pass_taken(uint32_t *srv)
+{
+    int st = L->hb.state;
+
+    if (L->net != HSN_DMR || !L->pass_bind || (st != HBL_CONFIG && st != HBL_OPTIONS && st != HBL_LINKED))
+        return PWF_NONE;
+    *srv = L->pass_srv;
+    return L->pass_from;
 }
 
 int hs_net_step(uint32_t now, int net_ok, uint8_t *out)

@@ -1,0 +1,185 @@
+/* Which server a DMR password is for (app/hs_pass.c), through the ways the
+ * operator changes it: SETUP's fields (hs_set.c), a NET VOICE room
+ * (net_voice.c). Made-up servers and passwords. */
+#include "host.h"
+#include "lib.h"
+#include "hs_core.h"
+#include "hs_set.h"
+#include "net_voice.h"
+#include "hs_pass.h"
+
+static struct settings s;
+static struct hs_pass_got g;
+
+static void old_file(int net, const char *host, const char *pass)
+{
+    memset(&s, 0, sizeof s);
+    s.hsx_net = (uint8_t)net;
+    memcpy(s.hsx_host, host, strlen(host));
+    memcpy(s.hsx_pass, pass, strlen(pass));
+}
+
+static const char *pick(const char *own, const char *card)
+{
+    hs_pass_pick(&s, 0, own, card, &g);
+    CHECK_EQ(g.pass[0] == 0, g.why[0] != 0);            /* none is always said why */
+    CHECK_EQ(g.pass[0] == 0, g.from == PWF_NONE);
+    return g.pass;
+}
+
+static void server(const char *h) { CHECK(!hs_set_field(&s, HSF_SERVER, h)); }
+static void net_to(int net)
+{
+    for (int i = 0; i < 6 && s.hsx_net != net; i++)
+        hs_set_next(&s, HSF_NET);
+    CHECK_EQ(s.hsx_net, net);
+}
+
+/* a file of before works as it is, whatever is in it */
+static void as_before(void)
+{
+    old_file(HSN_DMR, "one.example.net", "typed");
+    CHECK_STR(pick(0, 0), "typed");
+    CHECK_EQ(g.from, PWF_TYPED);
+    CHECK_STR(pick(0, "card"), "card");         /* the card's in place of SETUP's */
+    CHECK_EQ(g.from, PWF_CARD);
+    CHECK_STR(pick("own", "card"), "own");
+    CHECK_EQ(g.from, PWF_OWN);
+    CHECK_STR(pick("", "card"), "");            /* a bad line: no login, not another password */
+    CHECK_STR(pick(0, ""), "");
+    CHECK_STR(g.why, hs_pass_no_pass);
+    old_file(HSN_DMR, "one.example.net", "");
+    CHECK_STR(pick(0, 0), "");
+    CHECK_STR(g.why, "no DMR network password");
+    /* all 24 bytes used, no NUL */
+    old_file(HSN_DMR, "one.example.net", "abcdefghijklmnopqrstuvwx");
+    CHECK_STR(pick(0, 0), "abcdefghijklmnopqrstuvwx");
+    /* on D-STAR, with the DMR server still in SERVER */
+    old_file(0, "one.example.net", "typed");
+    net_to(HSN_DMR);
+    CHECK_STR(pick(0, 0), "typed");
+    /* once round NET and back, and only then another server */
+    net_to(HSN_YSF);
+    net_to(HSN_DMR);
+    CHECK_STR(pick(0, "card"), "card");
+    CHECK_STR(pick(0, 0), "typed");
+    server("two.example.net");
+    CHECK_STR(pick(0, "card"), "");
+}
+
+/* the server changed: neither goes to the new one; back, both are good */
+static void moved(void)
+{
+    for (int bound = 0; bound < 2; bound++) {
+        old_file(HSN_DMR, "one.example.net", "typed");
+        if (bound) {
+            CHECK(hs_pass_used(&s, hs_pass_server("ONE.example.net"), PWF_TYPED));
+            CHECK(hs_pass_used(&s, hs_pass_server("one.example.net"), PWF_CARD));
+            CHECK(!hs_pass_used(&s, hs_pass_server("one.example.net"), PWF_CARD));
+        }
+        server("two.example.net");
+        CHECK_STR(pick(0, 0), "");
+        CHECK_STR(g.why, "no password for this server");
+        CHECK_STR(pick(0, "card"), "");
+        CHECK_STR(pick("own", "card"), "own");          /* its own line: always */
+        server("three.example.net");
+        CHECK_STR(pick(0, "card"), "");
+        server("One.Example.net");
+        CHECK_STR(pick(0, 0), "typed");
+        CHECK_STR(pick(0, "card"), "card");
+        /* typed for the new one: that goes there, the card's still not */
+        server("two.example.net");
+        CHECK(!hs_set_field(&s, HSF_PASS, "second"));
+        CHECK_STR(pick(0, "card"), "second");
+        CHECK_EQ(g.from, PWF_TYPED);
+        CHECK_EQ(g.bind, 0);
+        server("one.example.net");
+        CHECK_STR(pick(0, "card"), "card");
+        CHECK_STR(pick(0, 0), "");
+    }
+}
+
+static void room(int net, const char *host, const char *r)
+{
+    struct nv_dest d;
+
+    memset(&d, 0, sizeof d);
+    d.net = (uint8_t)net;
+    format(d.host, sizeof d.host, "%s", host);
+    format(d.room, sizeof d.room, "%s", r);
+    CHECK_EQ(nv_dest_set(&s, &d), 0);
+}
+
+static void rooms(void)
+{
+    old_file(HSN_DMR, "one.example.net", "typed");
+    room(NV_DMR, "two.example.net", "91");
+    CHECK_STR(pick(0, "card"), "");
+    room(NV_YSF, "ysf.example.net", "");
+    room(NV_DSTAR, "", "XRF012 C");
+    room(NV_DMR, "one.example.net", "9990P");
+    CHECK_STR(pick(0, "card"), "card");
+    CHECK_STR(pick(0, 0), "typed");
+}
+
+/* a new radio: the first DMR server it works with has it */
+static void first(void)
+{
+    old_file(0, "", "");
+    server("ysf.example.net");                  /* tried YSF first */
+    net_to(HSN_YSF);
+    server("ysf.example.net");
+    net_to(HSN_DMR);
+    CHECK_STR(pick(0, "card"), "");             /* that is no DMR server */
+    CHECK_STR(g.why, "no password for this server");
+    server("on.example.net");                   /* a slip of the finger, never logged in to */
+    CHECK_STR(pick(0, "card"), "card");
+    CHECK_EQ(g.bind, 1);
+    server("one.example.net");
+    CHECK_STR(pick(0, "card"), "card");
+    CHECK(!hs_pass_used(&s, hs_pass_server("on.example.net"), PWF_CARD));       /* moved since */
+    CHECK(hs_pass_used(&s, g.srv, g.from));
+    CHECK_STR(pick(0, "card"), "card");
+    CHECK_EQ(g.bind, 0);
+    server("two.example.net");
+    CHECK_STR(pick(0, "card"), "");
+    /* a file of before on YSF: its reflector never gets the DMR password */
+    old_file(HSN_YSF, "ysf.example.net", "typed");
+    net_to(HSN_DMR);
+    CHECK_STR(pick(0, "card"), "");
+    server("one.example.net");                  /* whose the typed one was, nobody knows */
+    CHECK_STR(pick(0, 0), "");
+    CHECK_STR(pick(0, "card"), "card");
+    CHECK_EQ(g.bind, 1);
+    CHECK(!hs_set_field(&s, HSF_PASS, "typed"));
+    CHECK_STR(pick(0, 0), "typed");
+    /* PASSWORD typed before any SERVER */
+    old_file(HSN_DMR, "", "");
+    CHECK(!hs_set_field(&s, HSF_PASS, "typed"));
+    server("one.example.net");
+    CHECK_STR(pick(0, 0), "typed");
+}
+
+/* networks 2 and 3: their own line or none */
+static void others(void)
+{
+    old_file(HSN_DMR, "one.example.net", "typed");
+    for (int link = 1; link < 3; link++) {
+        hs_pass_pick(&s, link, 0, "card", &g);
+        CHECK_STR(g.pass, "");
+        CHECK_STR(g.why, "no password for this network");
+        CHECK_EQ(g.from, PWF_NONE);
+        hs_pass_pick(&s, link, "own", "card", &g);
+        CHECK_STR(g.pass, "own");
+    }
+}
+
+int main(void)
+{
+    as_before();
+    moved();
+    rooms();
+    first();
+    others();
+    return check_done("test_hs_pass");
+}

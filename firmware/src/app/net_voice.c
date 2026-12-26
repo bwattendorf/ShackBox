@@ -1,5 +1,6 @@
 /* NET VOICE core: see net_voice.h. Pure; no screen, radio, socket or card. */
 #include "net_voice.h"
+#include "hs_pass.h"
 
 #include "hs_core.h"
 #include "lib.h"
@@ -429,6 +430,10 @@ int nv_dest_set(struct settings *s, const struct nv_dest *d)
         return NV_BAD_ROOM;
     }
     /* all good: only now is anything changed */
+    if (net == NV_DSTAR)
+        hs_pass_net_moving(s);
+    else
+        hs_pass_moving(s, host, hs);    /* a DMR password stays with its server */
     s->hsx_net = (uint8_t)hs;
     if (net == NV_DSTAR) {
         memset(s->hs_host, 0, sizeof s->hs_host);

@@ -58,6 +58,7 @@
 #include "hs_set.h"
 #include "hs_multi.h"
 #include "hs_nets.h"
+#include "hs_pass.h"
 #include "hs_tune.h"
 #include "scanner_found.h"
 #include "hs_relay.h"
@@ -1193,6 +1194,15 @@ static int web_json(char *out, int size)
     return hs_json(out, size, &lent->web_copy);
 }
 
+/* network 1's password was good at its server: it is that one's (hs_pass.h) */
+struct pass_bound { uint32_t srv; int from; };
+static int bind_pass(struct settings *s, void *arg)
+{
+    const struct pass_bound *b = arg;
+
+    return hs_pass_used(s, b->srv, b->from);
+}
+
 /* link @k: its session's packets, its state */
 static void run_link(struct hs_run *k, uint32_t now)
 {
@@ -1221,7 +1231,7 @@ static void run_link(struct hs_run *k, uint32_t now)
         }
         if (k->dx.want && k->want)
             k->link = link_state(k, &u);
-        k->why = k->dx.why ? k->dx.why : "";
+        k->why = k->dx.why && k->link != HS_NO_REF ? k->dx.why : "";
         k->retry_s = k->dx.state == DXL_WAITING && (int32_t)(k->dx.retry_at - now) > 0
                      ? (k->dx.retry_at - now + 999) / 1000 : u.retry_ms / 1000;
         k->polls = k->dx.polls;
@@ -1229,10 +1239,16 @@ static void run_link(struct hs_run *k, uint32_t now)
         while ((n = hs_net_step(now, u.state == UDPP_OPEN, lent->out_pkt)) > 0)
             if (!udp_peer_send_n(k->i, lent->out_pkt, n))
                 LOGW("a packet not queued");
+        if (!k->i) {
+            struct pass_bound b;
+
+            if ((b.from = hs_net_pass_taken(&b.srv)) != PWF_NONE)
+                settings_update(bind_pass, &b);
+        }
         st = hs_net_link(&why, &at);
         if (st && link_on && k->want)
             k->link = link_state(k, &u);
-        k->why = why[0] ? why : k->net_why;
+        k->why = st && why[0] ? why : k->net_why;
         k->retry_s = st == 3 && (int32_t)(at - now) > 0 ? (at - now + 999) / 1000 : u.retry_ms / 1000;
         k->polls = hs_net_polls();
     }
@@ -1248,6 +1264,8 @@ static void run_link(struct hs_run *k, uint32_t now)
              (unsigned long)lent->work.stack_free);
     } else if (k->link == HS_WAITING) {
         LOGW("NET%d not linked: %s; again in %lu s", k->i + 1, k->why, (unsigned long)k->retry_s);
+    } else if (k->link == HS_NO_REF && k->net_why[0]) {
+        LOGW("NET%d not linked: %s", k->i + 1, k->net_why);
     } else if (k->link == HS_NO_CALL) {
         LOGW("LINK: no My Call (SET > My Station)");
     } else if (k->link == HS_NO_WIFI) {
@@ -1571,6 +1589,8 @@ static void say_nets(void)
         say("NET%d: %s %s, %s", i + 1, hs_net_name(l->net), l->ref, hs_link_name((enum hs_link)l->link));
         if (l->link == HS_WAITING && l->why[0])
             say(" (%s; again in %lu s)", l->why, (unsigned long)l->retry_s);
+        else if (l->link == HS_NO_REF && l->why[0])
+            say(" (%s)", l->why);
         if (l->tg)
             say(", TG %lu", (unsigned long)l->tg);
         if (l->prefix)

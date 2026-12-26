@@ -212,15 +212,16 @@ static void card(void)
 #define N(t) nt_card_pass(t, (int)strlen(t), pw, NT_PASS_MAX)
 
     CHECK_EQ(N(a), 1);
-    CHECK_STR(nt_pass_for(pw, 1, "x.example.net"), "s3cret-Test");      /* the spaces around it skipped */
+    CHECK_STR(nt_pass_for(pw, 1, ""), "s3cret-Test");   /* the spaces around it skipped */
+    CHECK(!nt_pass_for(pw, 1, "x.example.net"));        /* it names no server: hs_pass.c says whose it is */
     CHECK_EQ(N(b), 1);
     CHECK_STR(nt_pass_for(pw, 1, ""), "second");        /* the last line wins; no newline at the end */
     CHECK_EQ(N(c), 0);
     CHECK(!nt_pass_for(pw, 0, "x.example.net"));
     CHECK_EQ(N(d), 1);                                  /* too long: no login, not SETUP's password instead */
-    CHECK_STR(nt_pass_for(pw, 1, "x.example.net"), "");
+    CHECK_STR(nt_pass_for(pw, 1, ""), "");
     CHECK_EQ(N(e), 1);
-    CHECK_STR(nt_pass_for(pw, 1, "x.example.net"), "");
+    CHECK_STR(nt_pass_for(pw, 1, ""), "");
     CHECK_EQ(N(f), 0);
     CHECK_EQ(nt_card_pass("", 0, pw, NT_PASS_MAX), 0);
     CHECK_EQ(nt_card_pass(a, 10, pw, NT_PASS_MAX), 0);  /* only @n bytes read */
@@ -228,9 +229,10 @@ static void card(void)
     CHECK_EQ(N(g), 4);
     CHECK_STR(nt_pass_for(pw, 4, "master.example.NET"), "one");
     CHECK_STR(nt_pass_for(pw, 4, "tgif.example.net"), "two");
-    CHECK_STR(nt_pass_for(pw, 4, "other.example.net"), "any");
-    CHECK_STR(nt_pass_for(pw, 4, "tgif.example.net.evil"), "any");
-    CHECK_STR(nt_pass_for(pw, 4, "tgif.example"), "any");
+    CHECK_STR(nt_pass_for(pw, 4, ""), "any");
+    CHECK(!nt_pass_for(pw, 4, "other.example.net"));    /* never the general one: it was not written for it */
+    CHECK(!nt_pass_for(pw, 4, "tgif.example.net.evil"));
+    CHECK(!nt_pass_for(pw, 4, "tgif.example"));
     CHECK_STR(nt_pass_for(pw, 4, "bad.example.net"), "");       /* its own line is bad: not the general one */
     CHECK_EQ(nt_card_pass(g, (int)strlen(g), pw, 2), 2);        /* never past @max */
     CHECK_STR(pw[2].host, "tgif.example.net");                  /* (what was there before) */

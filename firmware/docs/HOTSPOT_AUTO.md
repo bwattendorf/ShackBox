@@ -126,11 +126,32 @@ Network 1 is SETUP's NET, as before. The second and third are lines in
 | `OPTIONS=` | DMR | the network's options, to the line's end, so the last word |
 
 `NET1=` takes only PREFIX and DEFAULT. A password is never in a NET line:
-use `DMR_PASSWORD@server=`. SETUP's PASSWORD goes to network 1's server
-only; a line `DMR_PASSWORD=` without a server goes to **every** DMR server.
+use `DMR_PASSWORD@server=`, with the server's name exactly as in SERVER or
+the NET line. NET2 and NET3 take only their own such line; without one they
+do not log in ("no password for this network").
 Files without a NET line work exactly as before. The file is read once, when
 DV GW is first opened after a start. A line that does not read is not used;
 the page, the log and the console's `hotspot` say why.
+
+### Which server a password goes to
+
+A DMR login sends a salted hash of the password, which its receiver could
+try passwords against. So each goes only to its own server
+(`app/hs_pass.c`, `tests/test_hs_pass.c`):
+
+- `DMR_PASSWORD@server=` is that server's, on any network.
+- `DMR_PASSWORD=` without a server, and the PASSWORD typed in SETUP, are
+  for network 1, and for one server: the one it was typed for, or (the
+  line) the first DMR server the radio logged in to with it.
+- **An old settings file or HOTSPOT.TXT works as it is**: they belong to
+  the server that file already has.
+- **SERVER changed** (SETUP, LIST or a NET VOICE room): neither goes to the
+  new one; it says "no password for this server". Type PASSWORD again for
+  it, or give it a `DMR_PASSWORD@server=` line. Go back to the old server
+  and the old password is good again.
+- An old file that is on a YSF, M17, P25 or NXDN reflector with a DMR
+  password typed earlier: that one must be typed again, as nobody knows
+  which server it was for.
 
 **Where the handheld's call goes**, among the networks linked:
 
