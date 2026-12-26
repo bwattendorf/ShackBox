@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 3540 strings, 68952 bytes (the same text kept once) */
+/* 3540 strings, 68948 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2876,7 +2876,7 @@ const char lang_en_pool[] =
     "Ended on %s: renew it in TQSL, then load the new .p12." "\0"
     "%ld days left: renew it in TQSL, then load the new .p12." "\0"
     "REMOVE overwrites the sealed key and deletes it from the card." "\0"
-    "Touch REMOVE? to delete it from this card. It stays valid at the ARRL. If someone may have copied it, tell the ARRL." "\0"
+    "Touch REMOVE? to delete it from this card. The ARRL still accepts it. If someone may have copied it, tell the ARRL." "\0"
     "LOAD A CERTIFICATE" "\0"
     "a .p12 on the card: in its top folder, SHACKBOX or CONFIG" "\0"
     "phone or computer on this Wi-Fi" "\0"
@@ -2936,7 +2936,7 @@ const char lang_en_pool[] =
     "6 or more digits. Quick, but NOT safe if the card is lost." "\0"
     "The .p12's own password, if it has 12 or more." "\0"
     "It is asked when you send to LoTW. Nothing brings a forgotten one back." "\0"
-    "A computer can try every PIN in minutes. If you lose the card, treat the certificate as stolen and tell the ARRL. PIN ANYWAY: go on." "\0"
+    "A computer can try every PIN in minutes. If the card is lost, treat the certificate as stolen: tell the ARRL. PIN ANYWAY goes on." "\0"
     "NEW PASSPHRASE" "\0"
     "NEW PIN" "\0"
     "TYPE IT AGAIN" "\0"
@@ -3264,16 +3264,16 @@ static const uint32_t lang_en_at[STR_N] = {
     62991, 62999, 63011, 63029, 63034, 63042, 8553, 63052, 7618, 63063, 63074, 63091,
     63105, 915, 63110, 63123, 63150, 63219, 63288, 58913, 63362, 63371, 63382, 63399,
     63410, 63416, 63425, 63432, 63442, 28838, 63454, 63460, 63470, 63477, 63486, 63512,
-    63546, 63601, 63658, 63721, 63838, 63857, 63915, 39007, 63947, 64022, 64043, 64141,
-    64192, 64238, 64261, 64320, 64385, 64447, 64495, 64608, 62999, 64672, 64698, 64790,
-    64800, 64817, 64880, 64899, 64965, 65015, 65073, 65120, 65201, 65274, 65298, 65361,
-    65442, 65463, 65519, 65630, 65707, 65733, 65824, 918, 65892, 65909, 65969, 66059,
-    66114, 66202, 38075, 28728, 66235, 66241, 66250, 66257, 66265, 66274, 66284, 66310,
-    66351, 66387, 66443, 66519, 66543, 66618, 66677, 66724, 66796, 66929, 66944, 66952,
-    66966, 67111, 67128, 67144, 67156, 47634, 67298, 67331, 67358, 67405, 67507, 67541,
-    67585, 67632, 67661, 67722, 67773, 67804, 67830, 67889, 67929, 68026, 68090, 68154,
-    68253, 68306, 68359, 68456, 68494, 68550, 68609, 68698, 68741, 68777, 68833, 68880,
-    68923,
+    63546, 63601, 63658, 63721, 63837, 63856, 63914, 39007, 63946, 64021, 64042, 64140,
+    64191, 64237, 64260, 64319, 64384, 64446, 64494, 64607, 62999, 64671, 64697, 64789,
+    64799, 64816, 64879, 64898, 64964, 65014, 65072, 65119, 65200, 65273, 65297, 65360,
+    65441, 65462, 65518, 65629, 65706, 65732, 65823, 918, 65891, 65908, 65968, 66058,
+    66113, 66201, 38075, 28728, 66234, 66240, 66249, 66256, 66264, 66273, 66283, 66309,
+    66350, 66386, 66442, 66518, 66542, 66617, 66676, 66723, 66795, 66925, 66940, 66948,
+    66962, 67107, 67124, 67140, 67152, 47634, 67294, 67327, 67354, 67401, 67503, 67537,
+    67581, 67628, 67657, 67718, 67769, 67800, 67826, 67885, 67925, 68022, 68086, 68150,
+    68249, 68302, 68355, 68452, 68490, 68546, 68605, 68694, 68737, 68773, 68829, 68876,
+    68919,
 };
 uint32_t lang_en_off(unsigned id) { return lang_en_at[id]; }
 

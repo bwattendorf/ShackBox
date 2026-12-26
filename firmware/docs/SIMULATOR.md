@@ -122,6 +122,11 @@ a card of made-up people it makes itself (`tools/sim_station_card.py`). `stn
 page` in a script prints the page on show; in a card app's simulator `stn CALL`
 opens it. Nothing is fetched.
 
+`python3 tools/test_sim_logsend.py [--ja LANG.FNT] [OUTDIR]` walks LOG
+SEND's certificate screens with a card in: the list empty, part filled and
+full, DETAILS, REMOVE, and a made-up certificate loaded touch by touch to
+DONE; each picture goes through `fit text`.
+
 `sim/scripts/app_winlink.txt` runs WINLINK.BIN (`WINLINK-sim`: the inbox, the
 outbox, a new message and its keyboard), `app_wlgw.txt` WLGW.BIN (the list's
 lines and SETUP) and `app_ardop.txt` ARDOP.BIN, with the stand-in libraries

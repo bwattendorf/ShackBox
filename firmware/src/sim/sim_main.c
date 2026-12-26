@@ -485,10 +485,6 @@ int sim_command(char *line)
     }
     if (!(argc = sim_split(line, argv, 12)))
         return 0;
-    if (same_text(argv[0], "fit") && argc == 2 && same_text(argv[1], "text")) {
-        sim_fit_text();
-        return 0;
-    }
     if (same_text(argv[0], "fit") && argc == 2 && same_text(argv[1], "dots")) {
         sim_fit_dots();
         return 0;

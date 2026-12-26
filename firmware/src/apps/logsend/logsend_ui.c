@@ -62,6 +62,9 @@ enum {                                  /* the screens (B5.4) */
 
 enum { JOB_NONE, JOB_LOOK, JOB_FIELDS, JOB_SEAL };      /* the worker's */
 
+/* a text of the language file with its values in it: whole, however long the
+ * translation (the DONE screen's question was cut in Japanese, 2026-12-26) */
+#define TEXT_MAX (LANG_LINE_MAX + 64)
 #define CARD_FILES_MAX 24               /* the most card files the finder lists */
 #define SEAL_CAP       2048             /* the sealed key fits the card slot (cert_store_card CS_ZCAP) */
 #define PHRASE_MIN     12               /* a passphrase's least (B5.4 step 6) */
@@ -350,7 +353,7 @@ static void build_list(void)
         ls_para(4, y, KEY_X - 10, &ui_font_semi_10, UI_DIM, T(LIST_NONE_HOW));
     } else {
         for (i = 0; i < CERT_SLOTS; i++) {
-            char entity[24], tail[48];
+            char entity[48], tail[96];
 
             if (!u.used[i])
                 continue;
@@ -390,7 +393,7 @@ static int line(int y, const char *name, const char *value)
 /* the lines of @r both DETAILS and CONFIRM have: the y under them */
 static int cert_lines(int y, const struct cert_rec *r)
 {
-    char b[80];
+    char b[128];
 
     lv_snprintf(b, sizeof b, "%ld", (long)r->f.dxcc);
     y = line(y, T(F_ENTITY), b);
@@ -430,7 +433,7 @@ static void build_detail(void)
 {
     const struct cert_rec *r = &u.recs[u.detail_slot];
     struct cert_date today = today_good(0);
-    char b[128], d[16];
+    char b[TEXT_MAX], d[16];
     int y = u.top + 24;
     int32_t left;
 
@@ -988,7 +991,7 @@ static void build_confirm(void)
 {
     const struct cert_fields *c = &u.load.rec.f;
     struct cert_date today;
-    char call[16], b[160], d[16], d2[16];
+    char call[16], b[TEXT_MAX], d[16], d2[16];
     int flags, w = KEY_X - 10, y = u.top + 24;
 
     read_list();                                        /* for the replace/duplicate check */
@@ -1164,7 +1167,7 @@ static void on_done_keep(lv_event_t *e)
 
 static void build_done(void)
 {
-    char b[128], d[16];
+    char b[TEXT_MAX], d[16];
     int y = u.top + 28;
 
     ls_title(T(DONE_TITLE), 0);

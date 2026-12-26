@@ -56,11 +56,12 @@ def typed(text):
 
 
 ENT = touch(330, 239, 500)
-LOAD_NEW = touch(430, 40)
-KEY1, KEY2, KEY3 = (touch(80, y) for y in (63, 98, 133))    # a step's keys at the left
-RIGHT = touch(430, 40)                                      # the key at the top right
-ROW1 = touch(150, 55)                                       # the list's first
-RETURN = touch(430, 225)
+LOAD_NEW = touch(430, 62)
+KEY1, KEY2, KEY3 = (touch(80, y) for y in (87, 121, 156))    # a step's keys at the left
+TYPE_IT = touch(80, 175)                                    # after a wrong password
+RIGHT = touch(430, 62)                                      # the key at the top right
+ROW1, ROW2 = touch(150, 78), touch(150, 98)                                       # the list's first
+RETURN = touch(430, 247)
 
 
 def shot(name):
@@ -134,16 +135,27 @@ def all_of_it(out, ja):
     got = run("list8", 8, shot("ls_list_full") + LOAD_NEW + shot("ls_list_full_no_load") + "logsend\n", out, ja)
     check(got == [8], f"full: {got}")
 
+    # HELP, and TQSL's answer picked instead of the .p12
+    run("help", 0, LOAD_NEW + touch(430, 211) + shot("ls_help") + RETURN + KEY1 + ROW2 + shot("ls_not_p12"), out, ja)
+
+    # the date (the GPS's): a certificate that is over, or not valid yet, has no YES
+    for day, name in ("2030-01-02", "ls_expired"), ("2026-02-01", "ls_not_yet"):
+        got = run(name, 0, f"utc {day} 12:00:00\nwait 1500\n" + LOAD_NEW + KEY1 + ROW1 + typed("TEST1234") + ENT +
+                  shot(name) + RIGHT + shot(name + "_still") + "logsend\n", out, ja)
+        a, b = (pathlib.Path(out) / f"{'ja_' if ja else ''}{name}{x}.png" for x in ("", "_still"))
+        check(got == [0] and a.read_bytes() == b.read_bytes(), f"{name}: refused, no key goes on")
+
     # the whole LOAD, to DONE, and the .p12 off the card
     got = run("load", 1,
               LOAD_NEW + shot("ls_load") + KEY2 + shot("ls_load_no_web") + KEY1 + shot("ls_card") +
               ROW1 + shot("ls_password") + typed("WRONG") + shot("ls_password_typed") + ENT + shot("ls_password_wrong") +
-              "ui touch 80 160\nwait 300\n" + touch(80, 175) + typed("TEST1234") + ENT + shot("ls_confirm") + RIGHT +
-              shot("ls_place") + touch(430, 40, 800) + shot("ls_protect") + KEY2 + shot("ls_protect_pin") + KEY3 +
+              TYPE_IT + typed("TEST1234") + ENT + shot("ls_confirm") + RIGHT +
+              shot("ls_place") + touch(430, 88, 800) + shot("ls_protect") + KEY2 + shot("ls_protect_pin") + KEY3 +
               shot("ls_protect_short") + KEY1 + typed("FOUR PLAIN WORDS 73") + ENT + shot("ls_protect_again") +
               typed("FOUR PLAIN WORDS 74") + ENT + shot("ls_protect_differ") + KEY1 + typed("FOUR PLAIN WORDS 73") + ENT +
-              typed("FOUR PLAIN WORDS 73") + ENT + "wait 500\n" + shot("ls_done") + "logsend\n", out, ja)
-    check(got == [2], f"loaded: {got}")
+              typed("FOUR PLAIN WORDS 73") + ENT + "wait 500\n" + shot("ls_done") + "logsend\n" + touch(100, 184, 800) + shot("ls_done_deleted") +
+              "logsend\n", out, ja)
+    check(got == [2, 2], f"loaded: {got}")
 
 
 def main():
