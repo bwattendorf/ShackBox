@@ -1,0 +1,43 @@
+# MENU > DV GW > SETUP > LINKS (docs/HOTSPOT_AUTO.md): RF MODE and
+# NETWORKS, with the simulator's card's HOTSPOT.TXT (NET lines, made up);
+# nothing links or keys. "fit": no key off the screen, no text covered.
+#   src/build/sim/shackbox-sim -o OUT sim/scripts/hotspot_links.txt
+ui open HOTSPOT
+wait 600
+echo page dvgw
+fit
+shot links_0_dvgw.png
+# SETUP (NET), RF, LINKS: the NET / RF / LINKS key
+ui touch 426 224
+wait 300
+echo page links_1_net
+fit
+shot links_1_net.png
+ui touch 332 246
+wait 300
+echo page links_2_rf
+fit
+shot links_2_rf.png
+ui touch 332 246
+wait 300
+echo page links
+fit
+shot links_3_links.png
+# NETWORKS to 3, RF MODE to AUTO
+ui touch 360 85
+wait 300
+ui touch 360 85
+wait 500
+ui touch 120 85
+wait 500
+echo page links_4_three
+fit
+shot links_4_three.png
+# back to the page, LINK ON: no Wi-Fi network in the simulator
+ui key EXIT
+wait 300
+ui touch 426 70
+wait 1500
+echo page links_5_on
+fit
+shot links_5_on.png

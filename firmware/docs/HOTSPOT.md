@@ -386,6 +386,12 @@ DExtra, DMR, YSF and M17): docs/NET_TERMINAL.md. Its talk group is SETUP's
 TG (byte 472, hsx_tg; "9990P" is a private call, `HSX_TG_PRIVATE`); the DMR password can come from the card's
 `\SHACKBOX\CONFIG\HOTSPOT.TXT` (`DMR_PASSWORD=`, or `DMR_PASSWORD@host=` a server's own) in place of SETUP's.
 
+## Automatic RF mode, several networks at once
+
+SETUP's third page, LINKS: RF MODE (FIXED, or AUTO: the hotspot finds the
+handheld's mode) and NETWORKS (1 to 3 at once; the second and third are
+HOTSPOT.TXT's `NET2=` and `NET3=` lines). Off by default: docs/HOTSPOT_AUTO.md.
+
 ## TRANSMIT LOCKED
 
 `src/app/hotspot_tx.h`: `GEN_TX_BENCH_HOTSPOT 0`. A network call is never

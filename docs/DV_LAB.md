@@ -168,6 +168,10 @@ drive the lab.
   (and a wrong password), relay, parrot, play and the impairments.
 - The `test_dv_lab` host test (part of `make test`) runs the firmware's own
   link/receive/relay/NET-VOICE code against the lab over a real socket.
+- The `test_hs_e2e` host test runs the hotspot's whole task against it: RF
+  MODE AUTO, two and three networks at once (two labs, so two DMR servers),
+  conversion, a lost link and every way off
+  (`firmware/docs/HOTSPOT_AUTO.md`).
 
 Both prove the chain against a correct peer, not that a public reflector
 accepts ShackBox.

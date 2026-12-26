@@ -1,6 +1,6 @@
-# Automatic RF mode (SETUP > RF > RF MODE: AUTO)
+# Automatic RF mode, several networks (SETUP > LINKS)
 
-Branch `cloud/b4-hotspot-auto`, part 1. PC only; nothing here has run on a
+Built into the hotspot and tested on the PC only; nothing here has run on a
 radio.
 
 The built-in hotspot (docs/HOTSPOT.md) talks to a handheld on one simplex
@@ -62,53 +62,158 @@ The finder (`hs_auto_poll`) leaves the mode exactly where it is when the
 caller reports it **busy** — a call on either side, the floor's hang time,
 the radio transmitting, or the operator working the radio — and when the
 hotspot is off or in FIXED mode. When the hotspot is switched off, the task
-restores the operator's own frequency and mode (the glue below).
+restores the operator's own frequency and mode (below).
 
 FIXED is the default and the behaviour of every older settings file
 (`hsx_rf_auto` byte 614 is `HSX_RF_AUTO` = 0x5A only for AUTO; 0 or anything
 else is FIXED), so nothing changes for anyone who does not turn AUTO on.
 
-## What is built and tested (this branch, part 1)
+## How it is wired in
 
-- `app/hs_auto.c` / `.h`: the pure finder. State machine: enabled modes, the
-  mode to be in, the last-heard mode (tried first), held-during-a-call, the
-  per-mode dwell. No OS, radio, socket or screen; it decides only which mode
-  to tune to and never keys the radio or asks tx_guard.
-- `tests/test_hs_auto.c` (134 checks, 0 failed on the PC): FIXED leaves the
-  operator's mode alone; AUTO with one mode never cycles; AUTO cycles only
-  the enabled modes in a stable order; a call holds its mode and is tried
-  first afterwards; busy and off stop every change; a held call whose mode
-  is turned off is dropped; an empty enabled set deactivates; the last-heard
-  mode survives an off/on cycle; the worst/typical lost-start numbers above.
-- Settings byte 614 `hsx_rf_auto` (+ helper `settings_hsx_rf_auto`), FIXED
-  default, carried into `struct hs_cfg rf_auto` by `hs_set_cfg`
-  (`tests/test_hs_set.c`, 256 checks).
+- **SETUP > LINKS** (the third SETUP page: NET, RF, LINKS) has the keys
+  **RF MODE** (FIXED / AUTO) and **NETWORKS** (1 / 2 / 3), and below them
+  what AUTO is doing and a line for each network.
+- `app/hs_tune.c` is AUTO's hand on the receiver, between the finder and
+  the radio (`tests/test_hs_tune.c`):
+  - With LINK ON it keeps the operator's frequency and mode, goes to
+    SETUP's FREQ (none set: it stays on the frequency the radio is on) and
+    steps through SETUP > RF's enabled modes.
+  - It gives the operator's frequency and mode back when LINK is turned
+    off, FIXED is chosen, the radio takes none of the modes, or the radio is
+    switched off, restarted or leaves for an app. While AUTO has the radio
+    its frequency and modes are never saved as the operator's
+    (`hotspot_tuned()` in main.c), so they also come back after a power cut.
+  - A mode the radio refuses is left out of the turn.
+  - Tune the radio by hand and it is yours at once. AUTO goes on when the
+    radio is back on the hotspot's frequency in a digital voice mode and has
+    been left alone for 10 s. LINK off while you are elsewhere changes
+    nothing. A code plug channel is left alone.
+  - Nothing is asked while the radio transmits, is about to, or the PTT is
+    held. The check and the request are one step (`tune_ask()`).
+- The mode is held through a call either way, the hang time, Network
+  Terminal's talk, and while the mode's decoder hears a sync.
+- **Network to handheld**: the call goes out in the mode the handheld was
+  last heard in, else TX MODE. The receiver is brought to that mode first
+  (at most 0.7 s; the first frames wait or are lost), and only then
+  `hs_air_begin()` asks as before: same route, same lock, same Transmit ON,
+  same tx_guard.
 
-## What is NOT built yet (for the local session, with the radio)
+The operator's own PTT while AUTO runs transmits in the mode the finder is
+in at that moment: the screen shows it.
 
-These touch the LVGL page and the hotspot task, which are ARM/FreeRTOS code
-not host-testable and need the 480x272 screen and the gui-task / label-fit /
-lang tests to verify; they were deliberately left for the session that can
-build for ARM and check on the radio, rather than written blind:
+## Several networks at once
 
-1. **The SETUP > RF row "RF MODE: AUTO / FIXED"** (`app/hs_set.*`,
-   `app/hotspot_ui.c`). The RF SETUP page is a full 2x6 grid of 12 keys, so
-   this needs a layout change (a third page, a third shorter column, or
-   7 rows) checked on the real screen. Add a cycling field `HSF_RF_MODE`
-   (`hs_set_next` toggles `hsx_rf_auto` between 0 and `HSX_RF_AUTO`,
-   `hs_set_text` shows "AUTO" / "FIXED") with its label in `ui/lang/en.txt`
-   and `ja.txt`, passing the label-fit test.
-2. **The task glue** (`app/hotspot.c`, integer code, never drawing): own a
-   `struct hs_auto`, `hs_auto_init` it, call `hs_auto_set(cfg.rf_modes,
-   cfg.rf_auto, now)` on each configure and retune the receiver when it
-   returns 1; in the task poll, build `busy` from `hs_floor_owner != NONE ||
-   transmitting || operator-active`, call `hs_auto_poll` and retune on 1;
-   on a received RF call's begin/end call `hs_auto_call_begin` /
-   `hs_auto_call_end`; on hotspot-off, restore the operator's saved
-   frequency/mode. The net-to-handheld mode stays the last-heard handheld
-   mode, else TX MODE (as today), with XCODE converting when they differ.
-3. The console `hotspot` status line should show RF MODE and, in AUTO, the
-   mode being tried or held.
+Network 1 is SETUP's NET, as before. The second and third are lines in
+`\SHACKBOX\CONFIG\HOTSPOT.TXT`, used when NETWORKS is 2 or 3:
 
-Parts 2 (several networks at once) and 3 (cross-mode with AUTO + multi-link)
-are not started on this branch.
+    NET2=DMR,tgif.example.net,62031,TG=31075,PREFIX=310
+    NET3=YSF,ysf.example.net,42000
+    NET1=PREFIX=91,DEFAULT
+    DMR_PASSWORD@tgif.example.net=yourpassword
+
+`NETn=NETWORK,SERVER[,PORT][,WORD...]`. NETWORK: DMR, YSF, M17, D-STAR
+(DEXTRA), P25 or NXDN. SERVER: a host, an address, or a name in REFLECT.CSV
+(D-STAR: the reflector, `XRF012`). The words:
+
+| Word | For | What |
+| --- | --- | --- |
+| `TG=31075` | DMR, NXDN | that network's talk group; `9990P` a private call |
+| `PREFIX=310` | DMR | a handheld's talk groups that begin so go to this network |
+| `DEFAULT` | any | calls no rule places go here (else network 1) |
+| `MOD=C` | M17, D-STAR | the module |
+| `SLOT=1` | DMR | the network's slot (else 2) |
+| `HOST=` | D-STAR | the reflector's address |
+| `OPTIONS=` | DMR | the network's options, to the line's end, so the last word |
+
+`NET1=` takes only PREFIX and DEFAULT. A password is never in a NET line:
+use `DMR_PASSWORD@server=`. SETUP's PASSWORD goes to network 1's server
+only; a line `DMR_PASSWORD=` without a server goes to **every** DMR server.
+Files without a NET line work exactly as before. The file is read once, when
+DV GW is first opened after a start. A line that does not read is not used;
+the page, the log and the console's `hotspot` say why.
+
+**Where the handheld's call goes**, among the networks linked:
+
+1. DMR with a talk group: the DMR network whose TG it is, else the one whose
+   PREFIX it begins with. A private call: only a network whose TG is that ID.
+2. The first network of the handheld's own mode.
+3. The DEFAULT network, converted if XCODE is on and the codecs differ.
+
+**One call at a time.** Whoever is first has the channel for the call and
+the hang time. Every other call, from the handheld or another network, is
+turned away to its end: never kept for later, never begun in its middle.
+Nothing goes from one network to another.
+
+**What cannot be together** (refused, with the reason): two D-STAR links
+(DExtra answers go to one port), two P25 or two NXDN links (the library has
+one session of each), two DEFAULTs, the same TG twice, the same server and
+port twice. Network Terminal talks to network 1 only.
+
+**Sockets.** The Wi-Fi chip has 16 sockets in all (`SL_MAX_SOCKETS`). A
+network takes one. The rest can use 18 at the very worst (web server 1 + 8,
+network console 2, TCI 2, HOME 1, Winlink 1, Field Day 1, PSK Reporter 1,
+and the first network 1), so the worst case was already past 16 before; with
+three networks it is 20. In normal use (a browser or two) three networks
+fit. When the chip gives none, that network shows "the Wi-Fi chip has no
+socket free" and tries again, and the others go on.
+
+Memory: the second and third networks' packet buffers (about 2.6 KB each)
+come from the heap when first used; without room the page says so.
+
+## What is shown
+
+- DV GW: "2 of 3 networks linked" and each one's state; the handheld's last
+  call as "YSF heard > M17 reflector, converted", or "not sent" with the
+  reason; what RF MODE AUTO is doing. With one network the link lines are as
+  before.
+- The console's `hotspot`: a line for each network (never a password), how
+  many calls were turned away, RF MODE and the mode it is in or holds, the
+  last RF call's way.
+
+## What was tested, and what was not
+
+On the PC: `test_hs_auto`, `test_hs_tune`, `test_hs_multi`, `test_hs_nets`,
+`test_hs_set`, and `test_hs_e2e`, which runs the real task (`app/hotspot.c`)
+against `tools/dv_lab.py` over UDP: FIXED with one network, AUTO finding all
+six modes (0.5 to 3.1 s after the pretend handheld keyed, all six enabled),
+two and three networks, two DMR servers with different passwords, a second
+call turned away both ways, YSF to M17 converted, the Wi-Fi lost and a
+server gone in a call, no socket free, every way off, and network to RF in
+the handheld's mode.
+
+**Not tested: anything on a radio.** The receiver, the handheld and the
+transmitter are pretended there. How long the real receiver needs to change
+mode and to sync, whether 400 ms a mode is enough for each mode, the CPU load
+with three networks, and real servers are for the bench.
+
+## On the bench, with one DMR handheld
+
+Receive only first. Set > Function > Transmit stays **OFF** and RF TX
+**OFF** until step 8.
+
+1. DV GW > SETUP: NET DMR, your server, password, TG; FREQ your simplex
+   frequency. RF page: DMR ON, the other five OFF; RELAY ON; RF TX OFF.
+   Handheld: that frequency, simplex, the same colour code, lowest power, a
+   few metres away.
+2. Note the radio's frequency and mode (say 145.500 FM). LINKS page: RF MODE
+   AUTO. LINK ON. The radio goes to FREQ in DMR; DV GW says "RF MODE AUTO:
+   listens in DMR".
+3. Key the handheld to the network's parrot (docs/DV_LAB.md first, then your
+   own network's). DV GW: "DMR heard > DMR network".
+4. RF page: YSF ON too. The mode changes about twice a second. Key the
+   handheld ten times with pauses: note how often the first words are
+   missing. Then with all six ON.
+5. LINK OFF: 145.500 FM is back. Again with: LINK OFF while the handheld
+   talks; RF MODE FIXED while linked; the radio switched off and on while
+   AUTO runs; the dial turned while AUTO runs, then LINK OFF (your new
+   frequency stays).
+6. LINKS page: NETWORKS 2 with `NET2=` in HOTSPOT.TXT (the PC's dv_lab with
+   another port will do). Key TG after TG: each to its network. Start a call
+   from one network while the other plays: it must not be heard.
+7. XCODE ON, a YSF or M17 network as the only one: the DMR call arrives
+   converted.
+8. **This keys the radio.** Dummy load on the 705, 1 % power, the handheld on
+   its own antenna. Transmit ON, RF TX ON. A parrot call must come back in
+   DMR. While it is on the air the mode must not change. Then the same with
+   YSF and DMR ON, the handheld heard last in DMR.
+9. Transmit OFF, RF TX OFF.

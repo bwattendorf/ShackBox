@@ -1568,15 +1568,28 @@ duplex: one call at a time.
 - **RF TX** puts network calls on the air to the handheld. It is **OFF until you turn it on** in SETUP > RF, and not yet checked on a radio: first a dummy load, 1 % and a second radio decoding. DV GW shows "RF TX ON" while it may send. It
   goes through the transmit check like everything else: Transmit ON, Max TX Power, band plan, 2 minutes a call, 60 an
   hour, and Transmit OFF stops it at once.
+- **SETUP > LINKS** (the third SETUP page), both OFF until you choose them
+  and tested on the PC only:
+  - **RF MODE AUTO**: with LINK ON the radio goes to FREQ and steps through
+    the RF page's modes until it hears your handheld, then holds that mode
+    for the call and the hang time. Turn on only the modes you use: each
+    extra one can cost about half a second of a first call. LINK OFF gives
+    you back your own frequency and mode. Turning the dial takes the radio
+    back at once. FIXED: you set the mode, as before.
+  - **NETWORKS 2 or 3**: more networks at the same time, from `NET2=` and
+    `NET3=` lines in `\SHACKBOX\CONFIG\HOTSPOT.TXT`, for example
+    `NET2=DMR,tgif.example.net,TG=31075,PREFIX=310`. Your talk group, then
+    your mode, chooses the network. One call at a time; a call from one
+    network never goes to another.
 - **TERM** (Network Terminal) talks to the linked network on the radio's
   own microphone, never on the air.
 
 Settings from an older build load with NET DExtra, RELAY off and RF TX
-off. Status: **Page checked on the radio** (2026-12-22: SETUP's network
+off, one network and RF MODE FIXED. Status: **Page checked on the radio** (2026-12-22: SETUP's network
 and RF pages open, RF TX and RELAY off). Linking and relaying:
 **PC-tested, radio check pending**; no network has been linked from a
 radio yet. RF transmit: **Transmit: bench only**. Details:
-`firmware/docs/HOTSPOT.md`.
+`firmware/docs/HOTSPOT.md`, `firmware/docs/HOTSPOT_AUTO.md`.
 
 ##### Using the hotspot, step by step
 
