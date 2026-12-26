@@ -1,0 +1,25 @@
+# LOG.BIN (docs/APP_PLATFORM.md): the one whole-radio logbook over the card's
+# BOOK\LOG.ADI, newest first. The simulator's card holds no logbook, so the
+# list is empty; the keys, the two views (list and FIND) and the way back are
+# what this shows.
+#   src/build/sim/LOG-sim -o OUT sim/scripts/app_log.txt
+wait 2500
+ui page
+shot log_1_list.png
+# bottom row, left to right: OLDER, NEWER, FIND, EXIT
+# FIND (key 2) opens the search view
+ui touch 365 250
+wait 800
+shot log_2_search.png
+# BAND (key 0) and MODE (key 1) cycle the filters shown in the summary line
+ui touch 217 250
+wait 500
+ui touch 291 250
+wait 500
+shot log_3_search_filter.png
+# APPLY (key 3) goes back to the list
+ui touch 439 250
+wait 800
+shot log_4_list_again.png
+ui key EXIT
+wait 1000

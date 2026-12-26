@@ -143,6 +143,37 @@ static void test_qso_age_kit(void)
     kit_launch_set_utc_src(0);
 }
 
+/* item C: the session count rises with each contact, and when the block is
+ * full kit_out_qso returns -1 and kit_log_full() is set, with no silent
+ * drop (the count stops rising). kit_out_qso's 0/-1 return is unchanged. */
+static void test_qso_count_full(void)
+{
+    uint32_t sq = 40;
+    int r, saved = 0, i;
+
+    kit_launch_set_utc_src(0);
+    handover_put(HANDOVER, 14074000, RADIO_USB + 1, 69, "JT9.BIN", 0);
+    handover_set_seq(HANDOVER, sq);
+    kit_launch_take();
+    CHECK_EQ(kit_log_count(), 0);
+    CHECK_EQ(kit_log_full(), 0);
+    CHECK_EQ(kit_out_qso("K1ABC", 0, "JT9", 0, 0, 0), 0);
+    CHECK_EQ(kit_out_qso("K2ABC", 0, "JT9", 0, 0, 0), 0);
+    CHECK_EQ(kit_log_count(), 2);
+    CHECK_EQ(kit_log_full(), 0);
+    /* keep logging until the block is full; the count must equal the ones kept */
+    for (i = 0; i < 2000; i++) {
+        r = kit_out_qso("K3ABC", 0, "JT9", 0, 0, 0);
+        if (r == 0)
+            saved++;
+        else
+            break;
+    }
+    CHECK(i < 2000);                    /* it did fill */
+    CHECK_EQ(kit_log_full(), 1);
+    CHECK_EQ(kit_log_count(), 2 + saved);   /* every kept contact counted, none silently dropped */
+}
+
 int main(void)
 {
     static const char *const words[] = { "tx=1", "transmit=ON", "power=100", "tx_enable=1", "max=100", "fpga=allow" };
@@ -250,5 +281,6 @@ int main(void)
         CHECK_EQ(back_out.n_log, 1);
     }
     test_qso_age_kit();
+    test_qso_count_full();
     return check_done("launch_tx");
 }

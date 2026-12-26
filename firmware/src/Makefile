@@ -343,13 +343,13 @@ WEFAX_SRC := apps/wefax/wefax_app.c apps/wefax/wefax_run.c apps/wefax/wefax_kit.
 WEAK_SRC := apps/weak/weak_app.c apps/weak/weak_run.c apps/weak/weak_kit.c apps/rxkit/rx_clock.c app/timeset.c \
             $(KIT_STATION_OWN) $(RXKIT_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # CWSKIM (apps/cwskim/skim_run.h): the CW skimmer and its watch-list alerts
-CWSKIM_SRC := apps/cwskim/cwskim_app.c apps/cwskim/skim_run.c $(KIT_STATION_OWN) $(RXKIT_SRC) $(KIT_SRC)
+CWSKIM_SRC := apps/cwskim/cwskim_app.c apps/cwskim/skim_run.c apps/kit/kit_qso.c $(KIT_STATION_OWN) $(RXKIT_SRC) $(KIT_SRC)
 # NWRSAME (apps/nwrsame/same_run.h): NOAA Weather Radio SAME / EAS alerts
 NWRSAME_SRC := apps/nwrsame/nwrsame_app.c apps/nwrsame/same_run.c $(RXKIT_SRC) $(KIT_SRC)
 # ALE (apps/ale/ale_run.h): 2G ALE receive, the heard-stations list
 ALE_SRC := apps/ale/ale_app.c apps/ale/ale_run.c $(RXKIT_SRC) $(KIT_SRC)
 # The apps that are ShackBox's own pages: the kit's page and what they share
-PAGE_KIT := apps/kit/app_kit_big.c apps/kit/kit_page.c apps/kit/kit_scope.c apps/rxkit/rx_clock.c \
+PAGE_KIT := apps/kit/app_kit_big.c apps/kit/kit_page.c apps/kit/kit_scope.c apps/kit/kit_qso.c apps/rxkit/rx_clock.c \
             app/theme_card.c app/lang_card.c app/tz_clock.c app/tz.c app/tz_tab.c app/timeset.c app/page_mem.c \
             $(wildcard ui/*.c ui/fonts/*.c) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 $(OUT)/obj/apps/%.o: CFLAGS += $(PAGE_INC)
