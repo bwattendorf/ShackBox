@@ -117,7 +117,7 @@ int tx_guard_tot_min(void) { return 0; }
 const char *tx_guard_why_text(int why) { return "?"; }
 /* the PA's temperature and the supply, as told below ("tx temp") */
 static struct tx_guard_thermal therm = { .counts = 92, .real = 92, .forced = -1, .age_ms = 40 };
-static struct tx_guard_supply sup = { .power = TXG_PWR_DC, .dc = 1, .vdl = 645, .vdl_mv = 12575, .cal = 1 };
+static struct tx_guard_supply sup = { .power = TXG_PWR_DC, .dc = 1, .vdl = 645, .vdl_mv = 12575, .cal = 1, .forced = -1 };
 static int forced = -2;                 /* the last tx_guard_temp_force; -2 none */
 void tx_guard_thermal(struct tx_guard_thermal *t) { *t = therm; }
 void tx_guard_supply(struct tx_guard_supply *s) { *s = sup; }
@@ -126,6 +126,10 @@ const char *tx_guard_ceiling_text(void) { return "Max TX Power"; }
 int tx_guard_vdl_mv(int counts) { return counts * 19 + 400; }
 int tx_guard_max_power_batt(void) { return 50; }
 int tx_guard_temp_force(int counts, int local) { if (!local) return -1; forced = counts; return 0; }
+int tx_guard_delay_step(int group) { return group; }
+int tx_guard_delay_ms_of(int step) { return step ? 5 + 5 * step : 0; }
+static int volt = -2;                   /* the last tx_guard_supply_force; -2 none */
+int tx_guard_supply_force(int counts, int local) { if (!local) return -1; volt = counts; return 0; }
 
 /* ------------------------------------------- the rest dsp_cmd.c links */
 
@@ -496,10 +500,42 @@ int main(void)
         a[1] = NULL;
         CHECK_EQ(cmd_tx(1, a), CMD_OK);
         CHECK(host_text_has("TEST: \"tx temp 600\""));
+        CHECK(host_text_has("TX Delay, ms: HF 0, 50 10, 70 15, 144 20, 430 25"));
         a[0] = w0;
         a[1] = w2;
         CHECK_EQ(cmd_tx(2, a), CMD_OK);
         CHECK_EQ(forced, -1);
+        /* "tx volt", the same for a supply too high */
+        {
+            char v0[] = "volt", v1[] = "821", v2[] = "off", v3[] = "1024", v4[] = "x", *v[2] = { v0, NULL };
+
+            host_text_clear();
+            CHECK_EQ(cmd_tx(1, v), CMD_OK);
+            CHECK_EQ(volt, -2);
+            CHECK(host_text_has("supply too high: from 15.99 V (VDL 821), back under 15.61 V"));
+            CHECK(!host_text_has("tx volt"));
+            v[1] = v3;
+            CHECK_EQ(cmd_tx(2, v), CMD_USAGE);
+            v[1] = v4;
+            CHECK_EQ(cmd_tx(2, v), CMD_USAGE);
+            CHECK_EQ(volt, -2);
+            v[1] = v1;
+            CHECK_EQ(cmd_tx(2, v), CMD_OK);
+            CHECK_EQ(volt, 821);
+            sup.forced = 821, sup.high = 1;
+            host_text_clear();
+            CHECK_EQ(cmd_tx(1, v), CMD_OK);
+            CHECK(host_text_has("a reading too high: the drive at MIN"));
+            CHECK(host_text_has("TEST: \"tx volt 821\""));
+            sup.high = 3;
+            host_text_clear();
+            CHECK_EQ(cmd_tx(1, v), CMD_OK);
+            CHECK(host_text_has("TOO HIGH to transmit"));
+            v[1] = v2;
+            CHECK_EQ(cmd_tx(2, v), CMD_OK);
+            CHECK_EQ(volt, -1);
+            sup.forced = -1, sup.high = 0;
+        }
         /* the charger silent, the thresholds not read, too low: said */
         sup.power = -1, sup.cal = 0, sup.none = 1;
         host_text_clear();

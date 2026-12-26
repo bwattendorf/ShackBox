@@ -782,7 +782,12 @@ struct settings {
     uint8_t pad_j13[4];                   /* 1020..1023: job 13 */
     uint8_t pad_j14[4];                   /* 1024..1027: job 14 */
     uint8_t pad_j15[4];                   /* 1028..1031: job 15 */
-    uint8_t pad_j16[4];                   /* 1032..1035: job 16 */
+    /* 1032..1034 (job 16): SET > Function > TX Delay, one nibble a band
+     * group (TXG_DLY_*: HF 0x0F of the first, 50 0xF0, 70, 144, 430):
+     * 1..5 10 15 20 25 30 ms, anything else (every file before it, a
+     * reset) OFF */
+    uint8_t tx_delay[3];
+    uint8_t pad_j16;                      /* 1035 */
 };
 
 

@@ -167,6 +167,8 @@ enum str_id {
     STR_MENU_PTT_LOCK,
     STR_MENU_BUSY_LOCKOUT,
     STR_MENU_TIME_OUT_TIMER,
+    STR_MENU_TX_DELAY,
+    STR_MENU_TX_DELAY_NOTE,
     STR_MENU_VOX_GAIN,
     STR_MENU_ANTI_VOX,
     STR_MENU_VOX_DELAY,
@@ -1270,6 +1272,7 @@ enum str_id {
     STR_HOTSPOT_RFW_HOT,
     STR_HOTSPOT_RFW_BATT,
     STR_HOTSPOT_RFW_SUPPLY,
+    STR_HOTSPOT_RFW_SUPPLY_HIGH,
     STR_HOTSPOT_RFW_LIMIT,
     STR_HOTSPOT_RFW_PTT_LOCK,
     STR_HOTSPOT_RFW_RX_PAGE,
@@ -3582,7 +3585,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2477
+#define STR_N_BASE 2480
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -3747,6 +3750,8 @@ enum str_id {
 #define STR_MENU_PTT_LOCK_EN "PTT Lock"
 #define STR_MENU_BUSY_LOCKOUT_EN "Busy Lockout"
 #define STR_MENU_TIME_OUT_TIMER_EN "Time-Out Timer"
+#define STR_MENU_TX_DELAY_EN "TX Delay %s"
+#define STR_MENU_TX_DELAY_NOTE_EN "TX Delay: check the SEND line on a scope\nbefore you connect an amplifier (manual)"
 #define STR_MENU_VOX_GAIN_EN "VOX Gain"
 #define STR_MENU_ANTI_VOX_EN "Anti VOX"
 #define STR_MENU_VOX_DELAY_EN "VOX Delay"
@@ -4850,6 +4855,7 @@ enum str_id {
 #define STR_HOTSPOT_RFW_HOT_EN "PA temperature"
 #define STR_HOTSPOT_RFW_BATT_EN "battery empty (no DC)"
 #define STR_HOTSPOT_RFW_SUPPLY_EN "supply voltage too low"
+#define STR_HOTSPOT_RFW_SUPPLY_HIGH_EN "supply voltage too high"
 #define STR_HOTSPOT_RFW_LIMIT_EN "transmit limit reached"
 #define STR_HOTSPOT_RFW_PTT_LOCK_EN "PTT Lock is on"
 #define STR_HOTSPOT_RFW_RX_PAGE_EN "a receive-only page is open"
@@ -7321,6 +7327,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_PTT_LOCK",
     "MENU_BUSY_LOCKOUT",
     "MENU_TIME_OUT_TIMER",
+    "MENU_TX_DELAY",
+    "MENU_TX_DELAY_NOTE",
     "MENU_VOX_GAIN",
     "MENU_ANTI_VOX",
     "MENU_VOX_DELAY",
@@ -8424,6 +8432,7 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_RFW_HOT",
     "HOTSPOT_RFW_BATT",
     "HOTSPOT_RFW_SUPPLY",
+    "HOTSPOT_RFW_SUPPLY_HIGH",
     "HOTSPOT_RFW_LIMIT",
     "HOTSPOT_RFW_PTT_LOCK",
     "HOTSPOT_RFW_RX_PAGE",

@@ -13,7 +13,36 @@ void tx_enable_load(const struct settings *s)
     tx_guard_set_max_power_batt(tx_guard_max_power_batt_of(s->tx_max_batt_pct));
     tx_guard_set_hotspot_power(tx_guard_hotspot_power_of(s->hsx_tx_pct));
     tx_guard_set_auto_min(tx_enable_auto_of(s->tx_auto_min));
+    for (int g = 0; g < TXG_DLY_N; g++)
+        tx_guard_set_delay(g, tx_enable_delay_of(s, g));
     tx_guard_set_enabled(0);
+}
+
+int tx_enable_delay_of(const struct settings *s, int group)
+{
+    int v = group >= 0 && group < TXG_DLY_N ? s->tx_delay[group / 2] >> group % 2 * 4 & 0xF : 0;
+
+    return tx_guard_delay_ms_of(v) ? v : 0;
+}
+
+void tx_enable_next_delay(struct settings *s, int group)
+{
+    int sh = group % 2 * 4;
+
+    if (group < 0 || group >= TXG_DLY_N)
+        return;
+    tx_guard_set_delay(group, tx_guard_delay_step(group) + 1);  /* past 30 ms: OFF */
+    s->tx_delay[group / 2] = (uint8_t)((s->tx_delay[group / 2] & ~(0xF << sh)) | tx_guard_delay_step(group) << sh);
+}
+
+void tx_enable_delay_text(int group, char *t, int size)
+{
+    int ms = tx_guard_delay_ms_of(tx_guard_delay_step(group));
+
+    if (ms)
+        format(t, size, "%d ms", ms);
+    else
+        format(t, size, "OFF");
 }
 
 void tx_enable_remember(const struct settings *s)

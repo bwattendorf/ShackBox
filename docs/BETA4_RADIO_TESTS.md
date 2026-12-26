@@ -229,7 +229,40 @@ and the protection cannot be trusted). Do not go for 531.
 | 5 | A variable supply at 12.0, 12.5 and 13.0 V **under load**, FM, `tx on 5`, `tx st` | the power goes up with the voltage, steady at each, no jumping. Write the three down |
 | 6 | The same three in USB with speech or two tones, the tinySA at 10 kHz span | look for splatter: the ALC's peak follows the ceiling, not the supply's curve, so at 12.0 V the PA is driven for more than it can give. **If the skirts grow as the voltage goes down, write it down: then the ALC's peak must follow the curve too** |
 
-Then Transmit OFF, `tx temp off`, the settings as they were.
+**F. The supply too high.** Made-up readings (`tx volt N`, USB console) and a
+voltmeter: **never put more than 15.0 V on the radio for this.** Max TX Power
+(DC) 10 %, Transmit ON.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | A variable supply at 12.0, 13.8 and 15.0 V (a voltmeter at the radio's plug), receiving, `tx st` at each | the voltage within about 0.3 V of the meter at all three. **If it is further off, write all three down**: then 15.9 V is not where we think, and the limit must be moved |
+| 2 | 13.8 V: `tx volt 820`, wait 2 s, `tx on 5` | keys at normal power |
+| 3 | `tx volt 821`, wait 2 s, `tx st`, PTT | "TOO HIGH to transmit"; refused with "supply voltage too high" |
+| 4 | `tx clear`, then SET > Function > TX Protection, PTT | still refused |
+| 5 | `tx volt 801`, wait 2 s, PTT; `tx volt 800`, wait 2 s, PTT | refused; keys |
+| 6 | `tx on 20`, and while it transmits `tx volt 821` | minimum power, then off within half a second; log `TX cut: supply voltage too high`; the note; the TX mark gone |
+| 7 | `tx volt off` first each time, then the same while it is keyed by the PTT, the paddle, VOX, FT8 and a DV mode | each off; nothing keys again by itself |
+| 8 | `tx volt 900`, power off and on, `tx st` | no TEST line |
+
+**G. TX Delay and the SEND socket.** Needs a two-channel oscilloscope and
+**no amplifier**. Our documents do not say how the SEND socket is wired:
+look its contacts and limits up in Icom's manual first. Channel 1: its line,
+with a small pull-up (5 V over 4.7 kohm) if it only switches to ground.
+Channel 2: the RF behind the attenuator, on a detector or directly on HF.
+Trigger on channel 1. Max TX Power (DC) 5 %, Transmit ON.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | All five rows OFF, 14.2 MHz CW, `tx on 1` | does channel 1 switch at all? **If not, stop: SEND is not driven by the lines we know; write it down, and no amplifier with this release** |
+| 2 | The same | write down the time from SEND to the first RF (about 12 ms is expected from the code), and at the end from the last RF to SEND off (RF first) |
+| 3 | TX Delay HF 10, 15, 20, 25, 30 ms, `tx on 1` at each | the time of step 2 and that much more; never less than the set value |
+| 4 | HF 30 ms, 50, 70, 144 and 430 OFF: 50.1, 145.0 and 433.0 MHz | the time of step 2: the HF row is not theirs. Then each with its own row at 30 ms |
+| 5 | HF 30 ms, step 3 again, the end of the transmission | RF gone before SEND goes back, as in step 2 |
+| 6 | HF 30 ms: CW by the paddle with BK-IN, 20 WPM; a CW memory; the mic PTT in USB; an FT8 call (into the dummy load); a DV mode by the PTT on 433.0 MHz (its row at 30 ms) | the first dot late and of full length; the memory's text complete; FT8 and the DV call decoded by the other receiver |
+| 7 | HF 30 ms, Time-Out Timer 1 min, hold the PTT | off at 60 s |
+| 8 | HF 30 ms, PTT, and SET > Function > Transmit OFF while it is keyed | off at once |
+
+Then every TX Delay row OFF, Transmit OFF, `tx temp off`, `tx volt off`, the settings as they were.
 
 ## 7. Code plug database
 

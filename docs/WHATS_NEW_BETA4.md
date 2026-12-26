@@ -78,9 +78,12 @@ see [docs/CALL_ALERT.md](CALL_ALERT.md).
 - **More of the stock radio's transmit protections** (tested on a computer
   only): 5 W at most on the battery, and on USB power; less power when the
   supply sags; minimum power when the final amplifier is hot, and no
-  transmit when it is too hot, until it has cooled. SET > Function has a
+  transmit when it is too hot, until it has cooled; and, not one of
+  stock's, no transmit from a supply of 15.9 V. SET > Function has a
   second ceiling, Max TX Power (Batt), and MENU > METER shows the final
   amplifier's temperature reading, with marks at the two levels.
+  New too: SET > Function > TX Delay, for an external amplifier. Do not
+  connect one before the scope check in the manual.
   **You need about 13 V at the DC jack for the full 10 W.** At 12 V the
   radio gives less, as it does with the stock firmware.
 - **The time-out timer** no longer starts again when a PTT bounces: let go

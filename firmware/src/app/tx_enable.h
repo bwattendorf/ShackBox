@@ -25,6 +25,12 @@ void tx_enable_remember(const struct settings *s);
  * it is OFF again at the next start */
 #define TX_ENABLE_HAND_MS 3000
 void tx_enable_toggle(struct settings *s);
+/* SET > Function > TX Delay (tx_guard.h TXG_DLY_*): the saved step of
+ * @group, 0 (OFF) .. 5 (30 ms); the row chosen: the next, round, into
+ * tx_guard and @s; its value, "OFF" or "10 ms" */
+int tx_enable_delay_of(const struct settings *s, int group);
+void tx_enable_next_delay(struct settings *s, int group);
+void tx_enable_delay_text(int group, char *t, int size);
 /* the menu row Max TX Power chosen: the next of 1 2 5 10 25 50 100 %,
  * round, into tx_guard and @s */
 void tx_enable_next_max(struct settings *s);

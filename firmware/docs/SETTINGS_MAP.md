@@ -80,7 +80,7 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 1020..1023 | kept for job 13 of docs/cloud/RC1_JOBS.md (`pad_j13`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 | 1024..1027 | kept for job 14 of docs/cloud/RC1_JOBS.md (`pad_j14`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 | 1028..1031 | kept for job 15 of docs/cloud/RC1_JOBS.md (`pad_j15`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
-| 1032..1035 | kept for job 16 of docs/cloud/RC1_JOBS.md (`pad_j16`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 1032..1035 | SET > Function > TX Delay (`tx_delay`, 1032..1034; job 16 of docs/cloud/RC1_JOBS.md): one nibble a band group, HF the low one of 1032, 50 its high one, 70 and 144 in 1033, 430 the low one of 1034; 1..5 are 10, 15, 20, 25, 30 ms, anything else OFF; the high nibble of 1034 and 1035 (`pad_j16`) saved as 0. With one on, beta.0 to beta.4 refuse the file ("Going back") | b4-stockrest (2026-12-26) | 0: OFF |
 
 
 **Merge order for the bytes after 863 (2026-12-22):** rx800-fix keeps its
