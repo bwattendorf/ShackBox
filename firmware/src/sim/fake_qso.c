@@ -60,6 +60,23 @@ int qso_recent(int i, struct sbx_logj_entry *e, uint8_t *line, uint32_t cap)
     return 1;
 }
 
+/* stand-ins for the logbook library's band and mode-class maps (crates/logbook),
+ * which the simulator does not link: the FT8 page's "worked before" needs them.
+ * The simulator's qso_worked_answer returns UNKNOWN, so these values are not
+ * used to draw anything; they only let the page link and run. */
+int sbx_logj_band_id(uint32_t freq_hz)
+{
+    (void)freq_hz;
+    return 255;
+}
+
+int sbx_logj_mode_class(const char *mode, const char *submode)
+{
+    (void)mode;
+    (void)submode;
+    return 3;
+}
+
 void qso_worked_ask(const char *call, int band, int class)
 {
     (void)call;
