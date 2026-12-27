@@ -892,6 +892,11 @@ export TEST_SRC_tci_server := -Iwifi -Iwifi/port -I$(SIMPLELINK) wifi/tci.c
 SBX_MODES_HOST_LIB ?= $(patsubst %/armv7a-none-eabihf/release/libshackbox_modes.a,%/release/libshackbox_modes.a,$(SBX_MODES_LIB))
 # test_battery_est (above): the estimator from the host library
 export TEST_SRC_battery_est := $(SBX_MODES_HOST_LIB) -lpthread -ldl
+# test_mic_eq: the transmit microphone EQ glue (app/mic_eq.c, job 13), the
+# curve from the host library's sbx_eq_design_mic; neutral names, Flat the
+# default and an identity, no preset above 0 dB, and the measured cost
+TESTS += mic_eq
+export TEST_SRC_mic_eq := -I../../crates/shackbox-ffi/include $(SBX_MODES_HOST_LIB) -lpthread -ldl
 # test_wl_run: Winlink's mail and sessions (apps/winlink/wl_run.c) on a card image,
 # with the library's PC build (a made-up CMS in a second process), else
 # the simulator's stand-in (sessions not tried)
