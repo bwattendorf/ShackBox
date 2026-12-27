@@ -56,7 +56,7 @@ struct upd_io {
 
 /* The work memory, lent for as long as the module is used (an update
  * session, or a recovery): at its head the library's planner
- * (upd_plan_size(): sbx_upd_work_size(), about 7 KB, made there by
+ * (upd_plan_size(): sbx_upd_work_size(), about 13 KB, made there by
  * upd_init and marked unused by upd_end), then three manifests (12 KB)
  * and a buffer of at least one cluster (the card's: up to 64 KB) for
  * copying and streaming; the lost-cluster sweep uses all of it but the

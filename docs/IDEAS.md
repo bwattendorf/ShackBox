@@ -2864,3 +2864,18 @@ their dates and commits as recorded.
   the radios whose firmware is signed (IC-7300MK2, IC-7110): nothing in them
   changes. Transmit later and only with a time-out on the far radio too: its
   author warns that a lost network can leave the far radio transmitting.
+
+### Doom (2026-12-27)
+
+- Asked for by Bruce: Doom as a card app, started from MENU > DIGITAL > APPS.
+  Receive only, like every SDK app.
+- Doom's source is GPL-2 and ShackBox is MIT, so it is a project and a
+  download of its own, built with the ShackBox SDK. No Doom code comes into this
+  repository or its release zip.
+- The game file (WAD) goes on the card by hand: the owner's own, or Freedoom,
+  whose licence is free. None is shipped here.
+- What there is to work with: 480 pixels of screen width, close to 7 MB of RAM
+  for an app in one piece, the card for the WAD. To measure first: how many
+  frames a second the screen takes, then sound.
+- Controls to try: the main dial turns, touch zones walk and fire. PTT stays
+  PTT: it is never a fire key.
