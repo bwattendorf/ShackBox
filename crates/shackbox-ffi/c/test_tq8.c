@@ -24,6 +24,12 @@ static uint8_t *read_file(const char *path, long *len) {
     return buf;
 }
 
+static int stop_at_2(void *ctx, int done)
+{
+    (void)done;
+    return ++*(int *)ctx < 2;
+}
+
 int main(void) {
     /* --- file kind, from in-code bytes (no files needed) --- */
     const uint8_t gz[] = {0x1f, 0x8b, 0x08, 0x00};
@@ -72,6 +78,17 @@ int main(void) {
     int low = sbx_tq8_seal(plain, (int)(sizeof plain - 1), pass, (int)(sizeof pass - 1),
                            100, salt, iv, sealed, (int)(cap + 16));
     CHECK(low < 0, "rounds below the floor refused");
+
+    /* The stoppable one: the same bytes, and none when it is stopped. */
+    uint8_t *again = (uint8_t *)calloc(1, cap + 16);
+    int asked = 0;
+    CHECK(sbx_tq8_seal_while(plain, (int)(sizeof plain - 1), pass, (int)(sizeof pass - 1), 50000, salt, iv,
+                             again, (int)(cap + 16), stop_at_2, &asked) == SBX_TQ8_STOPPED, "stopped in its rounds");
+    CHECK(asked == 2 && again[0] == 0 && memcmp(again, again + 1, cap) == 0, "nothing written then");
+    CHECK(sbx_tq8_seal_while(plain, (int)(sizeof plain - 1), pass, (int)(sizeof pass - 1), 50000, salt, iv,
+                             again, (int)(cap + 16), 0, 0) == n && memcmp(again, sealed, (size_t)n) == 0,
+          "with nobody to stop it, as sbx_tq8_seal");
+    free(again);
     free(sealed);
 
     /* --- optional: the made-up .p12, if the test data is reachable --- */
