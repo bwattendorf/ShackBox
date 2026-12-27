@@ -190,15 +190,27 @@ int lv_snprintf(char *b, size_t n, const char *f, ...)
 void *lv_malloc(size_t n) { return malloc(n); }
 void lv_free(void *p) { free(p); }
 void lv_obj_clean(lv_obj_t *o) { stub_free(S(o)); }
+void lv_obj_delete(lv_obj_t *o) { stub_free(S(o)); }
 void lv_obj_delete_async(lv_obj_t *o) { S(o)->dead = 1; }
 lv_obj_t *lv_layer_top(void) { return (lv_obj_t *)&stub_top; }
 lv_obj_t *lv_obj_get_parent(const lv_obj_t *o) { return (lv_obj_t *)S(o)->parent; }
+uint32_t lv_obj_get_child_count(const lv_obj_t *o);
 lv_obj_t *lv_obj_get_child(const lv_obj_t *o, int32_t n)
 {
+    if (n < 0)                          /* from the last one, as LVGL's */
+        n += (int32_t)lv_obj_get_child_count(o);
     for (int i = 0; i < STUBS; i++)
         if (stub_o[i].live && stub_o[i].parent == S(o) && !n--)
             return (lv_obj_t *)&stub_o[i];
     return 0;
+}
+uint32_t lv_obj_get_child_count(const lv_obj_t *o)
+{
+    uint32_t n = 0;
+
+    for (int i = 0; i < STUBS; i++)
+        n += stub_o[i].live && stub_o[i].parent == S(o);
+    return n;
 }
 int32_t lv_obj_get_width(const lv_obj_t *o) { return 100; }
 int32_t lv_obj_get_height(const lv_obj_t *o) { return 14; }

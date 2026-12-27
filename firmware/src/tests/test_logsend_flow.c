@@ -408,8 +408,11 @@ static void type(const char *t, int all)
 
 static void leave(void) { exited++; }
 
+static struct stub *title;
+
 static void open_app(void)
 {
+    title = stub_new(&stub_page, "the page's title line");       /* the kit's, there before the page */
     logsend_ui_build((lv_obj_t *)&stub_page, 24, leave);
     turn();
     CHECK_EQ(u.sc, SC_LIST);
@@ -506,6 +509,7 @@ static void again(void)                 /* the page as at a start */
         logsend_ui_closed();
     }
     stub_turn();
+    CHECK(title->live && title->parent == &stub_page && !strcmp(title->text, "the page's title line"));    /* every screen since left it */
     lv_obj_clean((lv_obj_t *)&stub_page);
     memset(&u, 0, sizeof u);
     pending = 0;
