@@ -97,6 +97,7 @@
 #define SDP_LOG2        "LOG2.TXT"
 #define SDP_LOG3        "LOG3.TXT"
 #define JS8_DICT_FILE   "JS8JSC.BIN"    /* js8_dict.c (JS8.BIN): JS8's JSC dictionary, JS8Core's, read only; may be missing (docs/JS8.md) */
+#define JS8_INBOX_FILE  "JS8INBOX.BIN"  /* js8_inbox.c (JS8.BIN): the store-and-forward notes; made and rewritten by the app, private */
 #define IDS_FILE        "IDS.BIN"       /* ids.c: the DMR ID database, read only (megabytes: not moved) */
 #define LANG_CARD_NAME  "LANG.TXT"      /* lang_card.c: the screen's words in another language, read only */
 #define LANG_FONT_NAME  "LANG.FNT"      /* lang_card.c: the letters LANG.TXT needs (ui/lang_font.h), read only */
