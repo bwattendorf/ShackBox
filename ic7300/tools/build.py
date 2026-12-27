@@ -24,6 +24,9 @@ HERE = Path(__file__).resolve().parent.parent
 TARGET = "armv7a-none-eabihf"
 # d16 to d31 are lost when the radio changes thread; no NEON for the same reason
 FEATURES = "+thumb-mode,-d32,-neon"
+# Left for what the radio's own functions (the SD card's above all) take of an
+# app's stack; not measured, a guess on the safe side.
+SYSTEM_STACK = 4096
 HOOKS = ("on_audio", "on_tick", "on_touch", "on_key", "on_launch", "on_stop")
 WIDE = re.compile(r"\b[dD](1[6-9]|2\d|3[01])\b|\b[qQ]\d+\b")
 FLOAT = re.compile(r"^\s*v[a-z]+[.\s]")
@@ -43,6 +46,13 @@ def functions(asm: str) -> dict[str, list[str]]:
     return out
 
 
+def calls(funcs: dict[str, list[str]], f: str) -> set[str]:
+    """The app's own functions that `f` branches to; an address taken, as
+    that of the app's thread, does not count."""
+    found = (re.match(r"^\t(b\w*)(?:\.\w)?\t(\S+)", line) for line in funcs.get(f, []))
+    return {m[2] for m in found if m and m[2] in funcs and (m[2] != f or m[1] == "bl")}
+
+
 def reached(funcs: dict[str, list[str]], start: str) -> set[str]:
     """What a function calls, and what those call."""
     seen, todo = set(), [start]
@@ -51,10 +61,7 @@ def reached(funcs: dict[str, list[str]], start: str) -> set[str]:
         if f in seen:
             continue
         seen.add(f)
-        for line in funcs.get(f, []):
-            m = re.match(r"^\tb\w*(?:\.\w)?\t(\S+)", line)     # not the address of the app's thread
-            if m and m[1] in funcs:
-                todo.append(m[1])
+        todo += calls(funcs, f)
     return seen
 
 
@@ -98,6 +105,41 @@ def movable(asm: str) -> str:
     return "\n".join(out) + "\n"
 
 
+def regs(text: str) -> int:
+    """How many registers a push list names: "r4, r5, r6-r8, lr"."""
+    n = 0
+    for part in text.split(","):
+        ends = [int(x) for x in re.findall(r"[rd](\d+)", part)]
+        n += ends[1] - ends[0] + 1 if len(ends) == 2 else 1
+    return n
+
+
+def frame(app: str, name: str, lines: list[str]) -> int:
+    """The bytes of stack a function takes for itself."""
+    n = 0
+    for line in lines:
+        line = line.split("@")[0].strip()
+        if m := re.match(r"(v?)push(?:\.w)?\s+\{(.*)\}", line):
+            n += regs(m[2]) * (8 if m[1] else 4)
+        elif m := re.match(r"subw?(?:\.w)?\s+sp,\s*(?:sp,\s*)?#(\d+)", line):
+            n += int(m[1])
+        elif m := re.match(r"str\S*\s.*\[sp, #-(\d+)\]!", line):
+            n += int(m[1])
+        elif re.match(r"(sub|mov|add|and|bic|bfc)\S*\s+sp,", line) and not re.match(r"add\S*\s+sp,.*#|mov\S*\s+sp, (r7|r11)$|sub\S*\s+sp, (r7|r11), #", line):
+            sys.exit(f"{app}: {name} moves the stack in a way not understood: {line}")
+        elif re.match(r"blx?\s+r\d+", line):
+            sys.exit(f"{app}: {name} calls through a pointer, its stack is not known")
+    return n
+
+
+def deepest(app: str, funcs: dict[str, list[str]], f: str, on: tuple = ()) -> int:
+    """The most stack in use below a call of `f`, in the app's own code."""
+    if f in on:
+        sys.exit(f"{app}: {f} calls itself, its stack is not known")
+    under = [deepest(app, funcs, g, (*on, f)) for g in calls(funcs, f)]
+    return frame(app, f, funcs[f]) + max(under, default=0)
+
+
 def check(app: str, asm: str, spec: dict) -> None:
     perms = spec["permissions"]["list"] + spec["permissions"].get("optional", [])
     if any(p.startswith("tx") or p == "raw" for p in perms):
@@ -125,6 +167,18 @@ def check(app: str, asm: str, spec: dict) -> None:
                 sys.exit(f"{app}: a call from the audio interrupt: {line.strip()}")
 
 
+def check_stack(app: str, asm: str) -> None:
+    funcs = functions(asm)
+    worker = [f for f in funcs if f.endswith("6worker")]
+    if len(worker) != 1:
+        sys.exit(f"{app}: the app's thread was not found")
+    asked = re.search(r"STACK: u32 = ([\d_]+);", (HERE / "apps" / app / "src" / "lib.rs").read_text(encoding="utf-8"))
+    room, own = int(asked[1].replace("_", "")), deepest(app, funcs, worker[0])
+    print(f"{app}: the thread's stack: {own} bytes at the deepest of {room}, before the radio's own functions")
+    if own + SYSTEM_STACK > room:
+        sys.exit(f"{app}: {room - own} bytes are left for the radio's functions, {SYSTEM_STACK} wanted")
+
+
 def build(app: str, out: Path) -> Path:
     spec_file = HERE / "modules" / app / "module.toml"
     spec = tomllib.loads(spec_file.read_text(encoding="utf-8"))
@@ -136,6 +190,7 @@ def build(app: str, out: Path) -> Path:
     found = sorted((target / TARGET / "release" / "deps").glob(f"app_{app}-*.s"), key=lambda p: p.stat().st_mtime)
     asm = movable(plain(found[-1].read_text(encoding="utf-8")))
     check(app, asm, spec)
+    check_stack(app, asm)
     d = out / f"shackbox_{app}"
     (d / "src").mkdir(parents=True, exist_ok=True)
     (d / "src" / "app.S").write_text(asm, encoding="utf-8", newline="\n")
