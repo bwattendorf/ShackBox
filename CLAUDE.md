@@ -2711,6 +2711,7 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
 #### Safety & fixes
 
 - Planned: [ATU-10 antenna tuner](docs/IDEAS.md#atu-10-antenna-tuner)
+- **ShackBox SDK: build your own app** (planned, rc.2): [docs/IDEAS.md](docs/IDEAS.md#shackbox-sdk-build-your-own-app)
 - Planned: [Finish the transmit hooks](docs/IDEAS.md#finish-the-transmit-hooks)
   - Never: airband (ACARS), scanner, NAVTEX, AIS, POCSAG receive, 800 MHz,
     encrypted anything.
