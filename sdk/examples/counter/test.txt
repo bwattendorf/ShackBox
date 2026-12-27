@@ -1,0 +1,16 @@
+wait 500
+ui touch 395 163 100    # + three times
+ui touch 395 163 100
+ui touch 395 163 100
+counter
+ui touch 85 163 100     # - once
+counter
+ui dial MULTI 1         # steps of 10
+ui dial MAIN 16         # 4 steps of the dial (4 counts a step)
+counter
+fit
+shot counter.png
+ui touch 240 163 100    # RESET
+counter
+ui key EXIT
+wait 100

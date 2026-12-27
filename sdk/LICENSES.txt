@@ -1,0 +1,37 @@
+The licences of the ShackBox SDK, part by part
+==============================================
+
+You may make, share and sell your own apps. Your app's file holds the parts
+marked "in every app" below. Their licences ask one thing: that their
+notices go with the app. Put this folder next to your app when you share it.
+
+Part of the SDK                     Licence              Text
+----------------------------------  -------------------  ------------------------------
+sdk.py, tools/, template/,          MIT                  ShackBox-and-Open705-MIT.txt
+  examples/, docs/, include/
+kit/, lib/arm/libkit.a, app.ld      MIT                  ShackBox-and-Open705-MIT.txt
+  (in every app): ShackBox's
+  kit and drivers, on Open705's
+lib/arm/libshackbox_modes.a         MIT                  shackbox-modes-MIT.txt
+  (the parts your app uses)
+LVGL 9.2.2 (in every app)           MIT; its parts:      LVGL-MIT.txt and
+  include/lvgl, in libkit.a         BSD-3-Clause, OFL,   THIRD_PARTY_NOTICES.txt,
+                                    TJpgDec              section 5
+FreeRTOS kernel V11.1.0             MIT                  FreeRTOS-MIT.txt
+  (in every app), in libkit.a
+Fonts Atkinson Hyperlegible and     SIL OFL 1.1          THIRD_PARTY_NOTICES.txt,
+  Saira (in every app)                                   sections 7 and 12
+Rust's core library and libm        MIT                  THIRD_PARTY_NOTICES.txt,
+  (with a receiver of the library)                       section 9
+lib/linux-x64: the same parts,      as above             as above
+  for the test on a PC
+
+THIRD_PARTY_NOTICES.txt is ShackBox's own list for everything it ships. The
+SDK holds only what is in the table: none of the OpenDMR files (their licence
+does not allow commercial use), no vocoder, no codec2, no Wi-Fi driver.
+
+Not in the zip: the ARM compiler (GCC: GPL-3.0, with the runtime library
+exception, so your app is not under the GPL). "sdk.py compiler" gets it from
+the xPack project.
+
+Nothing of Icom's is in here.
