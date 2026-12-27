@@ -2522,14 +2522,19 @@ check pending** (simulator only so far).
 
 #### WEATHER
 
-DIGITAL > WEATHER: the forecast, alerts (the worst first, in red or
-amber), the conditions now and space weather (solar flux, K index), for
-the US only (the National Weather Service and NOAA SWPC). A card app
+DIGITAL > WEATHER (or the **WX** tile on the FUNCTION popup): the forecast,
+alerts (the worst first, in red or
+amber), the conditions now and space weather (solar flux, K index). In the
+US the forecast comes from the National Weather Service; **outside the US**
+it comes from Open-Meteo, giving the conditions now, the next few hours and
+a daily outlook (the page then credits "Weather data by Open-Meteo.com").
+Space weather (NOAA SWPC) is shown everywhere. A card app
 (`WEATHER.BIN`), from `\IC-705\APPS`. While it is open, with Wi-Fi set up and
 the GPS's time known, it fetches the data; **this sends your position to the
-National Weather Service** (4 decimals). It keeps the last answer in
-`\SHACKBOX\CONFIG\WEATHER.BIN` and says why when there is no fresh data. Status: **PC-tested, radio check pending**
-(simulator only so far).
+weather service** (4 decimals) and nothing that names you. It keeps the last
+answer in `\SHACKBOX\CONFIG\WEATHER.BIN` and says why when there is no fresh
+data. Status: **PC-tested, radio check pending** (simulator only so far; the
+Open-Meteo answer and the FUNCTION tile have not run on a radio).
 
 #### DX CLUSTER
 
