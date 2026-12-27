@@ -300,10 +300,11 @@ int main(int argc, char **argv)
     dv_voice = on_voice;
     for (int k = 0; k < N_MD; k++)
         make(k);
-    if (argc < 3 || argv[2][0] != 'o')
+    if (argc < 3 || argv[2][0] != 'o') {
         falses(mult);
-    own_heard(2, 90, 170);
-    own_heard(3, 170, 330);
+        own_heard(2, 90, 170);
+        own_heard(3, 170, 330);
+    }
     if (argc > 2 && argv[2][0] == 'o') {
         owns(2, 200, lv, 8);
         owns(3, 200, lv, 8);
