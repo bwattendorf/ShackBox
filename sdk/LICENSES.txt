@@ -21,6 +21,8 @@ FreeRTOS kernel V11.1.0             MIT                  FreeRTOS-MIT.txt
   (in every app), in libkit.a
 Fonts Atkinson Hyperlegible and     SIL OFL 1.1          THIRD_PARTY_NOTICES.txt,
   Saira (in every app)                                   sections 7 and 12
+Font DejaVu Sans Mono Bold          Bitstream Vera       THIRD_PARTY_NOTICES.txt,
+  (the crash screen)                                     section 7
 Rust's core library and libm        MIT                  THIRD_PARTY_NOTICES.txt,
   (with a receiver of the library)                       section 9
 lib/linux-x64: the same parts,      as above             as above
