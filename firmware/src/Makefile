@@ -867,7 +867,7 @@ TESTS += web_sess
 export TEST_SRC_web_sess := -Iwifi wifi/web_guard.c
 export TEST_SRC_psk_dec := app/psk_dec.c vocoder/vmath.c tests/host/psk_gen.c
 export TEST_SRC_dig_cfg := app/dig_tune.c app/pota.c
-export TEST_SRC_voice_set := app/dig_cfg.c app/dig_tune.c app/pota.c
+export TEST_SRC_voice_set := app/dig_cfg.c app/dig_tune.c app/pota.c app/mic_eq.c sim/fake_mic_eq.c -I../../crates/shackbox-ffi/include
 # test_nwp: the host driver's headers, ours (wifi/port) first
 export TEST_SRC_nwp := -Iwifi -Iwifi/port -I$(SIMPLELINK)
 # test_tcp_stream: the same headers, the module stood in for by the test
@@ -924,7 +924,8 @@ export TEST_SRC_cp_kit := app/cp_kit.c app/tx_enable.c lib/launch.c lib/launch_c
 # setters, and tx_guard deciding each key-up after it
 TESTS += cp_tune
 export TEST_SRC_cp_tune := drivers/tx_guard.c drivers/duplex.c drivers/txfreq.c drivers/tone_sql.c modes/dv_tx.c \
-    modes/dv_filter.c app/dv_cs.c app/dr.c -DCP_GOLDEN_DIR="$(abspath ../../crates/codeplug/tests/golden)" \
+    modes/dv_filter.c app/dv_cs.c app/dr.c app/mic_eq.c -I../../crates/shackbox-ffi/include \
+    -DCP_GOLDEN_DIR="$(abspath ../../crates/codeplug/tests/golden)" \
     $(SBX_MODES_HOST_LIB) -lpthread -ldl
 # test_cp_pages: the pages that leave a channel by themselves, their own code
 # (tests/pages) on that radio; what draws them is not linked
