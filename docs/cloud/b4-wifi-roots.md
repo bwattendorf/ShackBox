@@ -22,7 +22,7 @@ the code. What changed:
   again at the next start of the module, and each program that is started starts
   it. After three starts at which something was written, nothing is written any
   more until the row was OFF or the power was. What is there is still read and
-  used, and the row says "given up after 3 tries". The count goes from program
+  used, and the row says "failed 3 times". The count goes from program
   to program in the last bytes of the launch block (`lib/launch.h`).
 - **Names.** Every file is `shackbox_....der`: the module's storage is one
   folder, and other programs (Icom's) may write there too. A test build before 2026-12-26 wrote

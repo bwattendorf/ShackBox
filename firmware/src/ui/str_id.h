@@ -4554,7 +4554,7 @@ enum str_id {
 #define STR_WLAN_ROOTS_KEY_EN "CHANGE"
 #define STR_WLAN_ROOTS_THERE_EN "ON, %d of %d in the chip"
 #define STR_WLAN_ROOTS_REFUSED_EN "ON, not taken by the chip (%d)"
-#define STR_WLAN_ROOTS_GAVE_UP_EN "ON, given up after 3 tries (%d)"
+#define STR_WLAN_ROOTS_GAVE_UP_EN "ON, failed 3 times (%d)"
 #define STR_WLAN_ROOTS_AGAIN_EN "Not all could be written. Tried again after OFF and ON here, or once the radio was off."
 #define STR_WLAN_ROOTS_WAIT_EN "ON, once WLAN is on"
 #define STR_WLAN_ROOTS_WHAT_EN "ON writes six public root certificates (6 kB) to the Wi-Fi chip's own storage, once, so it can check that a server is the real one: for LOG SEND and the Winlink gateway list. No check is turned off. OFF: none is used; those written stay there."

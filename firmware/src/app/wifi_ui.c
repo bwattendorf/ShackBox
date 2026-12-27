@@ -32,7 +32,7 @@ static struct {
     lv_obj_t *k_off, *k_on, *status, *ssid, *pass, *ip, *mac, *con, *msg, *k_scan, *k_edit;
     lv_obj_t *list, *list_rows, *list_note;     /* the scan list, while open */
     lv_obj_t *roots;                            /* Root certificates' value on the page */
-    lv_obj_t *r_panel, *r_off, *r_on, *r_state; /* what it does and its switch, while open */
+    lv_obj_t *r_panel, *r_off, *r_on, *r_state, *r_again; /* what it does and its switch, while open */
     char roots_shown[64];
     lv_obj_t *kbd_panel, *kbd_ta;               /* the keyboard, while open */
     enum kbd_for kbd_for;
@@ -194,8 +194,8 @@ static void roots_update(void)
     if (w.r_panel) {
         ui_tile_style(w.r_off, on ? UI_TILE_NORMAL : UI_TILE_CYAN);
         ui_tile_style(w.r_on, on ? UI_TILE_CYAN : UI_TILE_NORMAL);
-        lv_label_set_text(w.r_state, !on ? "" : gave_up ? tr(STR_WLAN_ROOTS_AGAIN) : t);
-        lv_obj_set_style_text_font(w.r_state, on && gave_up ? &ui_font_semi_10 : &ui_font_semi_14, 0);
+        lv_label_set_text(w.r_state, on ? t : "");
+        lv_label_set_text(w.r_again, on && gave_up ? tr(STR_WLAN_ROOTS_AGAIN) : "");
     }
 }
 
@@ -214,6 +214,11 @@ static void open_roots(void)
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(l, pw - 20);
     lv_obj_set_pos(l, 10, 30);
+    /* under it: what to do when it stopped trying */
+    w.r_again = ui_text(w.r_panel, &ui_font_semi_14, UI_AMBER, "");
+    lv_label_set_long_mode(w.r_again, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(w.r_again, pw - 20);
+    lv_obj_set_pos(w.r_again, 10, 122);
     w.r_off = key(w.r_panel, 10, ph - KEY_H - 8, 64, KEY_H, K_ROOTS_OFF, tr(STR_WLAN_OFF_2));
     w.r_on = key(w.r_panel, 78, ph - KEY_H - 8, 64, KEY_H, K_ROOTS_ON, tr(STR_WLAN_ON));
     w.r_state = ui_text(w.r_panel, &ui_font_semi_14, UI_FG, "");
