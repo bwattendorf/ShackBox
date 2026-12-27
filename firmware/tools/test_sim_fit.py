@@ -14,7 +14,8 @@ Noto Sans SC (its letters as wide as Noto Sans JP's).
 
 Needs the simulator (python3 build.py --sim, or make -C src sim); without
 it, it says so and counts that as one failed check, as a test that did
-not run is not a pass. The shots are left in OUT (default a temporary
+not run is not a pass. MENU > DIGITAL > TUNER
+in each state (sim/scripts/tuner.txt) the same way. The shots are left in OUT (default a temporary
 folder). Prints "test_sim_fit: N checks, M failed" as the host tests do;
 exit status 1 on a failure.
 """
@@ -34,6 +35,7 @@ SCRIPT = REPO / "sim" / "scripts" / "fit_pages.txt"
 FT8_CALL_AT, DMR_ID_AT, HSX_NET_AT, HSX_HOST_AT, HSX_PASS_AT = 133, 296, 464, 480, 524       # test_settings.c checks them
 LINKS_SCRIPT = REPO / "sim" / "scripts" / "hotspot_links.txt"
 CP_SCRIPT = REPO / "sim" / "scripts" / "cp_channel.txt"
+TUNER_SCRIPT = REPO / "sim" / "scripts" / "tuner.txt"
 JA = REPO / "src" / "ui" / "lang" / "ja.txt"
 FONT = REPO / "src/third_party/lvgl/demos/multilang/assets/fonts/NotoSansSC-Medium.otf"
 LANG_AT, LANG_CARD = 933, 0x5A          # src/rtos/settings.h lang_card, LANG_SAVED_CARD
@@ -145,6 +147,23 @@ def hotspot_links(out_dir):
                "%s, %s: %s faults%s" % (p, lang, n, "".join("\n  " + x for x in rest)))
 
 
+def tuner(out_dir):
+    """MENU > DIGITAL > TUNER (docs/TUNER_ATU10.md) in every state, no text cut
+    off, in both languages"""
+    for lang in ("en", "ja"):
+        card = cp_card(lang == "ja", 0)
+        r = subprocess.run([str(SIM), "-c", str(card), "-o", "%s/tuner_%s" % (out_dir, lang), str(TUNER_SCRIPT)],
+                           capture_output=True, text=True, timeout=600)
+        shutil.rmtree(card)
+        ok(r.returncode == 0, "tuner.txt ran, %s (%s)" % (lang, r.stderr.strip()[-300:]))
+        found = pages(r.stdout)
+        want = re.findall(r"^echo page (\S+)", TUNER_SCRIPT.read_text(), re.M)
+        ok(len(want) >= 20, "tuner.txt shows every state")
+        for p in want:
+            n, lines = found.get(p, (None, []))
+            ok(n == 0, "%s, %s: %s faults%s" % (p, lang, n, "".join("\n  " + x for x in lines)))
+
+
 def main():
     if not SIM.exists():
         ok(False, "the simulator is not built (%s): make -C src sim" % SIM)
@@ -162,6 +181,7 @@ def main():
         ok(n == 0, "%s: %s faults%s" % (p, n, "".join("\n  " + x for x in lines)))
     cp_texts(out_dir)
     hotspot_links(out_dir)
+    tuner(out_dir)
     # the check itself: what it reports is parsed (a made-up output)
     ok(pages("page cp:LOST:note\nfit: cut off 1,2-3,4 \"x\"\nfit: 1 faults\n") ==
        {"cp:LOST:note": (1, ['fit: cut off 1,2-3,4 "x"'])}, "a text cut off read")

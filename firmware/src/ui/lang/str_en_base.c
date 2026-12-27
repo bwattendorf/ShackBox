@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 3777 strings, 48576 bytes (the same text kept once) */
+/* 3825 strings, 49945 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2215,7 +2215,51 @@ const char lang_en_pool[] =
     "Their call sign" "\0"
     "Logged: %d this session" "\0"
     "Log full: this one not kept" "\0"
-    "Stop sending first" "\0";
+    "Stop sending first" "\0"
+    "TUNER" "\0"
+    "antenna tuner (ATU-10); TX locked" "\0"
+    "ANTENNA TUNER" "\0"
+    "Ready" "\0"
+    "Starting" "\0"
+    "Sending a carrier" "\0"
+    "Letting go" "\0"
+    "Done" "\0"
+    "No power" "\0"
+    "Time is up" "\0"
+    "Stopped" "\0"
+    "Cut off" "\0"
+    "Not sent" "\0"
+    "Switch the tuner on, then press TUNE." "\0"
+    "No tuner is chosen: press TUNER." "\0"
+    "TX locked: bench check first. Nothing was sent." "\0"
+    "Transmit is OFF (SET > Function > Transmit)." "\0"
+    "Only a press on the radio itself starts it." "\0"
+    "Not on this frequency: an amateur band up to 54 MHz." "\0"
+    "Under 1 W is allowed now: raise RF POWER or Max TX Power." "\0"
+    "The radio is sending already." "\0"
+    "The radio did not send: its own note says why." "\0"
+    "Tuned." "\0"
+    "The SWR is good already: nothing to tune." "\0"
+    "The SWR is still over 3:1: no good match here." "\0"
+    "Under 1 W went out: too little for the tuner." "\0"
+    "No SWR reading: check the cable." "\0"
+    "The tuner did not start. Is it on? Press TUNE, then hold its button." "\0"
+    "The SWR did not settle in 19 seconds." "\0"
+    "By a key or a touch." "\0"
+    "By the PTT or the key." "\0"
+    "The page was closed." "\0"
+    "The frequency or mode changed." "\0"
+    "The radio's protection ended it." "\0"
+    "The radio did not stop at once: switch Transmit OFF." "\0"
+    "Waiting for the tuner: hold its button if it does not start. Any key or touch stops." "\0"
+    "The tuner is working. Any key or touch stops." "\0"
+    "The SWR stands still: the carrier ends." "\0"
+    "The tuner may be left on a poor setting: tune again." "\0"
+    "SWR BEFORE" "\0"
+    "SWR AFTER" "\0"
+    "POWER" "\0"
+    "TIME LEFT" "\0"
+    "No control cable. The tuner starts by itself when the SWR is bad and has changed, or by its button." "\0";
 
 static const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2430,7 +2474,11 @@ static const uint16_t lang_en_at[STR_N] = {
     47715, 47720, 47808, 47826, 47880, 47918, 10940, 47968, 735, 2854, 47973, 47982,
     48021, 48077, 48162, 48197, 48247, 48332, 6487, 8763, 48344, 29185, 48349, 48352,
     40508, 48355, 48359, 30822, 48361, 48370, 48383, 48392, 48408, 48426, 48433, 48446,
-    48455, 48465, 48472, 48481, 27522, 48489, 48505, 48529, 33127, 48557, 0, 0,
+    48455, 48465, 48472, 48481, 27522, 48489, 48505, 48529, 33127, 48557, 48576, 48582,
+    48616, 48630, 48636, 48645, 48663, 48674, 48679, 48688, 48699, 48707, 48715, 48724,
+    48762, 48795, 48843, 48888, 48932, 48985, 49043, 49073, 49120, 49127, 49169, 49216,
+    49262, 49295, 49364, 49402, 49423, 49446, 49467, 49498, 49531, 49584, 49669, 49715,
+    49755, 49808, 49819, 49829, 49835, 24222, 577, 48576, 1682, 49845, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -2857,7 +2905,13 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xd2c5abbe, 0x371280cf, 0x3f331114, 0x099ee430, 0x43575c90, 0x64a4ad94, 0x4f506be7, 0x7b7d2d76,
     0x7c7d2f09, 0xbf3de3f3, 0x7c867abd, 0xb4b1eb98, 0x1afe4e58, 0x10af7465, 0xec817cbb, 0x6ff307db,
     0x6e66ce79, 0x89bcde27, 0x2c07363c, 0xe629963b, 0xa3f71c8a, 0x995bfb80, 0xa40c28b6, 0x48d2c3aa,
-    0x1e507df6, 0x852ec8bb, 0x2246ad89, 0xc73a8aa6, 0x410385be, 0xf9d53986, 0x3972d525, 0xc5f7f9e4,
+    0x1e507df6, 0x3a3f33f7, 0x27ee2e1a, 0x3d917971, 0x07657f4e, 0x763e6aa4, 0x11dec7e0, 0x77f9dc5d,
+    0x443791a4, 0x103401fd, 0x9c24895f, 0x2dbbe2c5, 0x6288eecc, 0x75cec07c, 0x27974be9, 0xc5cb465f,
+    0x0b46c1f4, 0x1a781ba0, 0xf642b007, 0xd023ac79, 0x92838732, 0xa9304f57, 0x79a72e6a, 0xd656d8b8,
+    0x23faf32b, 0x543c2d8a, 0x91b51638, 0x855389ce, 0x081f1e12, 0xaf27e4ac, 0x69966535, 0xf7675956,
+    0x7978c1e9, 0x2b7be0e1, 0x321ae0e1, 0x00cdb036, 0x5437eaeb, 0x4f23abcf, 0xeb3b4168, 0x9b60e2b8,
+    0x2faaeabf, 0xe31c74ce, 0xc31d24cd, 0xd86326c5, 0x56ebbff2, 0xaa7b41cc, 0x480ee36c, 0x82afa96e,
+    0xc5ff2e7d, 0x852ec8bb, 0x2246ad89, 0xc73a8aa6, 0x410385be, 0xf9d53986, 0x3972d525, 0xc5f7f9e4,
     0x81308980, 0xfb35d8e2, 0x01b0e5bc, 0x538d1256, 0xc5b97cc9, 0xb78306ad, 0xed2e5f0e, 0xfc92feb8,
     0xe7a00b9c, 0x5f84f415, 0x1e8fd2dd, 0x3c042afe, 0x8f692732, 0x72fcfa87, 0x36859dda, 0x51d1c07d,
     0x0583c22b, 0xf37cea10, 0x02bda48f, 0x499e3bb3, 0xe28157cf, 0x076ea374, 0xcbcae841, 0x5d9caefa,

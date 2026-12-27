@@ -63,14 +63,14 @@ What follows from it:
   finished tune and leaves its relays wherever they are. So the radio waits
   until the SWR has been steady for 1.5 s, and after any early end the page
   says the tuner may be left on a poor setting: tune again.
-- **20 s at most.** That covers NG's rare 15 s and the time to press the
-  tuner's button.
+- **19 s at most**, and 20 s in the safeguards behind it. That covers NG's rare
+  15 s and the time to press the tuner's button.
 - **No start is normal.** The SWR may be under 1.2 already or not have changed
   by 0.3, or the tuner is in bypass or switched off. The page then says to
   hold the tuner's button.
 - NG's simulation found that firmware 1.6 can wait for minutes in hard cases:
   a strong mismatch makes 5 W read as more than 15 W. Low power helps; the
-  20 s limit ends it in any case.
+  19 s limit ends it in any case.
 
 ## 4. The control jack
 
@@ -259,7 +259,7 @@ Questions for the review:
 
 Only by the operator's own press on the panel; only with Transmit ON; only in
 the band plan, and not above 54 MHz (our assumption: the sources give no
-range, and it is built as an HF tuner); at most 20 s; never by itself on a frequency
+range, and it is built as an HF tuner); at most 19 s; never by itself on a frequency
 change; never from USB, Wi-Fi or Bluetooth (a touch the console makes is not
 an operator's). Any key, any touch, the PTT, a changed frequency or mode, and
 leaving the page all end it.
@@ -282,8 +282,8 @@ leaving the page all end it.
 | carrier | on the air, SWR read | settled, no power, timeout, stopped, cut |
 | settled | SWR steady 1.5 s, let go | off: done |
 | done | SWR before and after | TUNE |
-| no power | under the tuner's 1 W, or no SWR reading, for 1 s | TUNE |
-| timeout | 10 s with no change (the tuner did not start), or 20 s in all | TUNE |
+| no power | under 0.9 W on our meter (the tuner wants 1 W), or no SWR reading, for 1 s | TUNE |
+| timeout | 10 s with no change (the tuner did not start), or 19 s in all | TUNE |
 | stopped | the operator | TUNE |
 | cut | the radio's own protection ended it, or it did not let go | TUNE |
 | refused | tuner OFF, locked, Transmit OFF, out of band ... | TUNE |
@@ -335,7 +335,7 @@ rated 5 W or more: 100 ohm (2:1), 150 ohm (3:1), 250 ohm (5:1), 500 ohm
 | 4 | Bench build. Same, no tuner: TUNE | carrier, "SWR is good already", off in about 2 s | time on the air, power |
 | 5 | Same: TUNE, then stop it by a key, a touch, the PTT, Transmit OFF, EXIT, one each | off at once each time | each result's words |
 | 6 | Radio, meter, ATU-10, 100 ohm. TUNE; hold the tuner's button if it does not start in 3 s | tunes; SWR after under 1.5 | before, after, seconds; by itself or by button |
-| 7 | The same with 150, 250, then 500 ohm, 14 MHz first, then 3.6, 7.1, 21.1, 28.1 | tunes, or timeout in 20 s; never over 3 W | the same, and whether power dips under 1 W |
+| 7 | The same with 150, 250, then 500 ohm, 14 MHz first, then 3.6, 7.1, 21.1, 28.1 | tunes, or timeout in 19 s; never over 3 W | the same, and whether power dips under 1 W |
 | 8 | Only if 1 to 7 passed: your antenna, a clear frequency you listened on first; give your call | as 6 | the same |
 | 9 | Microphone or CW key, no tune, 250 to 500 ohm, 2 W | **the trip as before: off over 5:1, folded over 3:1** | that it did |
 | 10 | Tuner switched off, 100 ohm, TUNE | timeout after 10 s, "tuner did not start" | time |

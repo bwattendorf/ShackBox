@@ -843,6 +843,17 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   other GPL/LGPL programs included); shackbox-modes' `antenna` crate
   (MIT, ShackBox's own) only as its header and docs, and not used.
 
+## The antenna tuner (`src/app/tuner.c`, `tuner_ui.c`, `src/tests/test_tuner.c`, docs/TUNER_ATU10.md)
+
+- **Our own**: the sequence, its limits, the page, the words and the icon.
+- **Facts only**, no code or wording copied, read 2026-12-27: how much power
+  the ATU-10 needs, how long it takes, what starts it and what its control
+  jack does. From github.com/Dfinitski/ATU-10-10W-QRP-antenna-tuner (commit
+  d675bcef, Unlicense: README, firmware 1.6, the board's Gerbers) and
+  github.com/DL8UG/ATU-10_NG (commit f7da8d8a, Beerware: its manual,
+  comparison and code).
+- **Not read**: VK3PE's build document (its host could not be reached).
+
 ## The shared transmit path (`src/app/gen_tx.c`, `wspr_tx.c`, `psk_tx.c`, `rtty_tx.c`, `hell_tx.c`, `aprs_tx.c`, docs/TX_STATUS.md)
 
 - **gen_tx.c:** our own. Its 12-to-48 kHz interpolator is a 48-tap

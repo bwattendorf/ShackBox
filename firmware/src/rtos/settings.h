@@ -708,7 +708,12 @@ struct settings {
      * never takes them from its copy, a settings copy loaded neither */
     uint32_t cp_crc;
     uint16_t cp_ch;
-    uint8_t pad930[2];                  /* 930..931: free, saved as 0 */
+    /* 930, 931 MENU > DIGITAL > TUNER (app/tuner.h): the antenna tuner's
+     * type, exactly TUNER_SAVED_ATU10 (0xC5) the ATU-10, anything else OFF;
+     * and the tune power, 0xE1..0xE3 1..3 W, anything else 2 W. 0, every
+     * file before them and a reset: OFF, 2 W. They never key anything, and
+     * the power is only ever a lower limit (tuner_pct) */
+    uint8_t tuner_type, tuner_power;
     /* 932 SET > Function > Call Alert (app/call_alert.h ca_set_of): exactly
      * CA_SAVED_OFF (0xA0) OFF, exactly CA_SAVED_QUIET (0xA1) shown and
      * listed without the beep, anything else (0: every file before it, a

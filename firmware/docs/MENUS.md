@@ -300,7 +300,7 @@ numbers and the return key under them), a group a page
 | 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA / WSPR, HELL, SSTV, NAVTEX, ACARS |
 | 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP / WINLINK, WL GW (WL GATEWAYS), PC TX, XARA, HOME |
 | 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX / HAMCLOCK, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
-| 4 Tools | CW MEM (KEYER), MORSE, VOICE MEM, DMM, APPS, PRESETS |
+| 4 Tools | CW MEM (KEYER), MORSE, VOICE MEM, DMM, APPS / PRESETS, WWV, CODE PLUG, TUNER |
 | 5 More decoders | JS8, JT9, CW SKIM, WEFAX |
 | 6 Digital voice | FREEDV, dPMR, DR, RPT DIR |
 
@@ -342,6 +342,7 @@ page, except CLOCK (the radio's screen).
 | VOICE MEM | 4, tile 2 | bottom right | DIGITAL; a recording stopped unsaved, a clip playing stopped | receive audio only, played to the speaker (docs/VMEM.md); SEND locked (no ARM transmit audio yet); no microphone recording |
 | DR | 6, tile 3 | bottom right | DIGITAL; a call or reflector being typed first | sets MENU > CS's route; the PTT keys as before (through tx_guard); a repeater with an input offset is refused (no duplex transmit yet, docs/DR.md) |
 | KEYER | 4, tile 1 | bottom right | DIGITAL; a call or number being typed first | SEND keys CW in CW and CW-R through `cw_key_send()` and tx_guard (refused while Transmit is OFF; not yet bench-checked on the air, docs/KEYER.md); memories edited in KEYER.TXT |
+| TUNER | 4, tile 9 | bottom right | DIGITAL; a tune stopped | an antenna tuner on a steady carrier, the ATU-10 (docs/TUNER_ATU10.md): TUNE is TX-locked (`TUNER_BENCH_OPEN` 0) and says so; TUNER (OFF, ATU-10) and POWER (1, 2, 3 W) are kept |
 | FIELD DAY | 3, tile 8 | bottom right | DIGITAL; a call or exchange being typed first; the network stops with the page and its log's memory is given back (the others send it again) | logging only, never keys or tunes (docs/FIELDDAY.md); the node and last entry number in SETTINGS.BIN |
 | OLIVIA (card app OLIVIA.BIN) | 1, tile 5 | bottom right | DIGITAL; the TX line closes first; a line being sent stopped | TX line locked until its bench check (GEN_TX_BENCH_OLIVIA); our own waveform, untested against other Olivia programs; FT8 (page, Scout, Background) gives way while it is open |
 | JS8, JT9, CW SKIM, WEFAX (card apps) | 5, tiles 1 to 4 | EXIT key | DIGITAL | JS8's send TX-locked; the others receive only |

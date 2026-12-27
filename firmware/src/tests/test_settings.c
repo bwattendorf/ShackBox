@@ -17,6 +17,7 @@
 #include "../app/tx_enable.c"
 #include "../app/fpga_choice.c"
 #include "call_alert.h"
+#include "tuner.h"
 #include "../drivers/tone_sql.c"
 
 #define DIG_FIRST 640                   /* app/dig_cfg.h DIG_CFG_FIRST */
@@ -68,8 +69,8 @@ static int cp_words(const struct settings *s)
     v |= s->tx_max_batt_pct;            /* 922: a real setting since 2026-12-26, 0 still "not set" */
     v |= s->wifi_roots;
     v |= s->rtc_off != 0 || s->rtc_off_at != 0;
-    for (unsigned i = 0; i < sizeof s->pad930; i++)
-        v |= s->pad930[i];
+    v |= s->tuner_type;                 /* 930, 931: real settings since 2026-12-27, 0 still "not set" */
+    v |= s->tuner_power;
     v |= s->call_alert;                 /* 932: a real setting since 2026-12-26, 0 still "not set" */
     return v != 0;
 }
@@ -544,8 +545,8 @@ static void test_layouts(void)
     CHECK_EQ((int)sizeof ((struct settings *)0)->wifi_roots, 1);
     CHECK_EQ((int)offsetof(struct settings, cp_crc), 924);    /* the code plug channel the radio is on (cp_tune.h) */
     CHECK_EQ((int)offsetof(struct settings, cp_ch), 928);
-    CHECK_EQ((int)offsetof(struct settings, pad930), 930);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad930, 2);          /* 930..931, free */
+    CHECK_EQ((int)offsetof(struct settings, tuner_type), 930);
+    CHECK_EQ((int)offsetof(struct settings, tuner_power), 931);
     CHECK_EQ((int)offsetof(struct settings, call_alert), 932);        /* SET > Function > Call Alert (call_alert.h) */
     CHECK_EQ((int)sizeof ((struct settings *)0)->call_alert, 1);
     CHECK_EQ((int)offsetof(struct settings, lang_card), 933); /* SET > Display > Language (lang_card.h) */
@@ -2097,6 +2098,59 @@ static void test_needed_bytes(void)
  * and a reset read ON; the three choices saved and read back; only its own
  * two values are not ON, whatever a damaged file has there; its neighbours
  * and Transmit untouched */
+/* the antenna tuner's two (930, 931): OFF and 2 W for a file that ends before
+ * them, one with 0 there, a reset and any value but their own; kept over a
+ * restart; and neither is ever read as Transmit or as a power limit */
+static void test_tuner_bytes(void)
+{
+    static const int sizes[] = { 0, 344, 864, 928, 930, 972 };
+    static uint8_t f[sizeof(struct settings)];
+    struct settings s;
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(f, sizes[i] <= 930 ? 0xFF : 0, sizeof f);
+        put_version = 3;
+        make_card();
+        put_file("SETTINGS.BIN", 3400 + i, f, sizes[i], 3);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(tuner_type_of(s.tuner_type), TUNER_OFF);
+        CHECK_EQ(tuner_watts_of(s.tuner_power), 2);
+    }
+    for (int b = 0; b < 256; b++) {     /* every value, in the start's file */
+        memset(f, 0, sizeof f);
+        f[930] = (uint8_t)b;
+        f[931] = (uint8_t)b;
+        make_card();
+        put_file(b & 1 ? "SETTINGS.BIN" : "SETTINGS.BAK", 9, f, sizeof f, 3);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(tuner_type_of(s.tuner_type), b == 0xC5 ? TUNER_ATU10 : TUNER_OFF);
+        CHECK_EQ(tuner_watts_of(s.tuner_power), b >= 0xE1 && b <= 0xE3 ? b - 0xE0 : 2);
+        tx_enable_load(&s);
+        CHECK_EQ(tx_guard_enabled(), 0);
+        CHECK_EQ(tx_guard_max_power(), TX_GUARD_MAX_POWER_DEFAULT);
+        CHECK_EQ(tx_guard_max_power_batt(), 50);
+        CHECK_EQ(s.call_alert, 0);
+        CHECK_EQ(s.cp_ch, 0);
+    }
+    s.tuner_type = (uint8_t)tuner_type_saved(TUNER_ATU10);
+    s.tuner_power = (uint8_t)tuner_watts_saved(3);
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(tuner_type_of(s.tuner_type), TUNER_ATU10);
+    CHECK_EQ(tuner_watts_of(s.tuner_power), 3);
+    CHECK_EQ(settings_reset(), 0);
+    settings_get(&s);
+    CHECK_EQ(s.tuner_type, 0);
+    CHECK_EQ(s.tuner_power, 0);
+}
+
 static void test_call_alert_byte(void)
 {
     static const int sizes[] = { 0, 344, 728, 860, 930, 932, 933, 972 };
@@ -3891,7 +3945,7 @@ static void test_job_block(void)
 #undef AT_JOB
     CHECK_EQ((int)offsetof(struct settings, pad942), 942);      /* still free */
     CHECK_EQ((int)sizeof ((struct settings *)0)->pad942, 2);
-    CHECK_EQ((int)offsetof(struct settings, pad930), 930);
+    CHECK_EQ((int)offsetof(struct settings, tuner_type), 930);
     put_version = 3;
     /* every shorter file, and a copy of its size, with 0xFF to its own end:
        0 past it, also over a block in force */
@@ -4313,7 +4367,7 @@ static void test_sleep_bytes(void)
     static const int sizes[] = { 728, 900, 934, 939, 940, 972 };
     struct settings s;
 
-    CHECK(offsetof(struct settings, pad930) + 2 == offsetof(struct settings, call_alert));
+    CHECK(offsetof(struct settings, tuner_power) + 1 == offsetof(struct settings, call_alert));
     CHECK(offsetof(struct settings, call_alert) + 1 == offsetof(struct settings, lang_card));
     CHECK(offsetof(struct settings, lang_card) + 1 == offsetof(struct settings, sleep_code));
     CHECK(offsetof(struct settings, nap_gps) + 1 == offsetof(struct settings, setup_done));
@@ -4442,6 +4496,9 @@ int main(void)
     make_card();
     test_needed_bytes();
     test_call_alert_byte();
+    make_card();
+    test_tuner_bytes();
+    make_card();
     test_fd_last();
     make_card();
     test_pskrep_byte();
