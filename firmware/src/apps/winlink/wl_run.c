@@ -14,6 +14,7 @@
 #include "shackbox_winlink.h"
 #include "shackbox_wlgw.h"
 #include "tcp_stream.h"
+#include "wl_cfg.h"
 #include "wl_run.h"
 
 #undef LOG_TAG
@@ -60,6 +61,7 @@ struct mem {
     uint32_t rd_num;
     uint8_t pend[PUMP];                 /* ARDOP/PACKET: B2F's bytes the stream has not taken yet */
     int pend_n;
+    char wlcfg[WL_CFG_TEXT_MAX];        /* WINLINK.TXT read into here (heap, while open) */
 };
 
 enum { PH_NONE, PH_TCP, PH_CMS, PH_LINK, PH_B2F };
@@ -237,6 +239,34 @@ static int read_head(int box, uint32_t num, struct wl_head *h, uint8_t *sec)
     return 0;
 }
 
+/* WINLINK.TXT's PACKET route fields into the status (job 18 keeps no
+ * settings byte). The KEY in the same file is a secret: it is parsed but
+ * never kept, exposed or logged here; wlgw_run owns the key. A missing or
+ * bad file leaves the defaults ("" gateway, not preferred). */
+static void cfg_read(struct mem *m)
+{
+    struct wl_cfg c;
+    uint32_t dir, cl, size;
+    char pgw[WL_GW_MAX + 1];
+    int prefer = 0;
+
+    wl_cfg_default(&c);
+    pgw[0] = 0;
+    if (ic705_dir && !sdp_file_dir(SDF_WINLINK, &dir) &&
+        !fat_find_in(dir, WINLINK_FILE, 0, &cl, &size) && size && size <= sizeof m->wlcfg &&
+        !fat_load(cl, size, (uint8_t *)m->wlcfg, sizeof m->wlcfg)) {
+        wl_cfg_parse(m->wlcfg, (int)size, &c);
+        format(pgw, sizeof pgw, "%s", c.packet_gw);
+        prefer = c.route == WL_CFG_ROUTE_PACKET;
+    }
+    memset(m->wlcfg, 0, sizeof m->wlcfg);   /* the key's copy, gone */
+    memset(&c, 0, sizeof c);
+    taskENTER_CRITICAL();
+    memcpy(st.pkt_gw, pgw, sizeof st.pkt_gw);
+    st.pkt_prefer = prefer;
+    taskEXIT_CRITICAL();
+}
+
 static int job_load(struct mem *m)
 {
     struct scan *s;
@@ -245,6 +275,7 @@ static int job_load(struct mem *m)
 
     if (!ic705_dir)
         return WLR_NOCARD;
+    cfg_read(m);
     if (!heap_room(sizeof *s) || !(s = pvPortMalloc(sizeof *s)))
         return WLR_NOMEM;
     memset(s, 0, sizeof *s);

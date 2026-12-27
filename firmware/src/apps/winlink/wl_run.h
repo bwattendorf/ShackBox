@@ -88,6 +88,8 @@ struct wl_status {
     uint32_t done, total;               /* bytes of the message under way */
     int sent, received;                 /* this session */
     char line[80];                      /* the last status line (no secret in it) */
+    char pkt_gw[WL_GW_MAX + 1];         /* WINLINK.TXT's PACKET_GW ("" none): the PACKET gateway */
+    int pkt_prefer;                     /* WINLINK.TXT says ROUTE=PACKET */
 };
 
 /* ---- the GUI task */

@@ -928,7 +928,7 @@ export TEST_SRC_cp_pages := $(TEST_SRC_cp_tune) $(wildcard tests/pages/*.c) app/
     -DLV_CONF_INCLUDE_SIMPLE -ffunction-sections -fdata-sections -Wl,--gc-sections
 export TEST_SRC_cp_card := -DCP_GOLDEN="$(abspath ../../crates/codeplug/tests/golden/own.bin)" $(SBX_MODES_HOST_LIB) -lpthread -ldl
 export TEST_SRC_wlgw_run := -Iwifi apps/winlink/wl_cfg.c apps/winlink/wl_http.c apps/winlink/wl_cat.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
-export TEST_SRC_wl_run := -Iwifi apps/winlink/wl_msg.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
+export TEST_SRC_wl_run := -Iwifi apps/winlink/wl_msg.c apps/winlink/wl_cfg.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
 # (not FreeDV's: it needs codec2, fetched for the ARM build only)
 export TEST_SRC_dv_area := $(filter-out modes/rds.c modes/fdv.c modes/fdv_port.c modes/fdv_neon.c,$(MODES)) app/dr.c tests/host/dstar_lib_host.c \
                            $(addprefix vocoder/,ambe_enc.c ambe_frame.c ambe_parms.c ambe_tables.c \

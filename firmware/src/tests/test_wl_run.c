@@ -471,6 +471,16 @@ static void make_card(void)
     CHECK_EQ(sdp_start(), 0);
 }
 
+/* WINLINK.TXT on the card (the packet gateway and the saved route) */
+static void write_winlink(const char *text)
+{
+    uint32_t dir;
+
+    CHECK_EQ(sdp_file_dir(SDF_WINLINK, &dir), 0);
+    CHECK_EQ(fat_done(fat_write(dir, WINLINK_FILE, (const uint8_t *)text, (uint32_t)strlen(text), 0x5D92, 0)), 0);
+    cache_valid = 0;
+}
+
 /* ------------------------------------------------------------ helpers */
 
 static struct wl_status now_st(void)
@@ -909,6 +919,26 @@ __attribute__((unused)) static void packet(size_t used0)
     wl_password_forget();
 }
 
+/* WINLINK.TXT's PACKET_GW and ROUTE reach the status (no settings byte) */
+static void packet_cfg(size_t used0)
+{
+    make_card();
+    fresh_station();
+    write_winlink("PACKET_GW=QRMS-10\r\nROUTE=PACKET\r\n");
+    open_page();
+    CHECK_STR(now_st().pkt_gw, "QRMS-10");
+    CHECK(now_st().pkt_prefer);
+    close_page();
+    CHECK_EQ(host_heap_used, used0);
+    /* no file: the defaults (no gateway, not preferred) */
+    make_card();
+    open_page();
+    CHECK_STR(now_st().pkt_gw, "");
+    CHECK(!now_st().pkt_prefer);
+    close_page();
+    CHECK_EQ(host_heap_used, used0);
+}
+
 int main(void)
 {
     size_t used0 = host_heap_used;
@@ -916,6 +946,7 @@ int main(void)
     signal(SIGPIPE, SIG_IGN);
     memory(used0);
     compose(used0);
+    packet_cfg(used0);
 #ifdef WL_FAKE_LIB
     printf("test_wl_run: no PC build of shackbox-modes: the sessions not tried (the stand-in, sim/fake_winlink.c)\n");
 #else
