@@ -1558,8 +1558,8 @@ def main():
                      r"if \(radio_tx\.on \|\| tx_guard_keyed_now\(\)\) \{\s*tx_guard_card_work\(0\);[^}]*return [^}]*;\s*\}", rj)
            is not None and 0 <= rj.find("tx_guard_card_work(1)") < rj.find("xTaskCreate("),
            "%s run_job(): no job on the card with RF on, no RF during one" % rel)
-    ok(re.search(r": card_work \|\| leaving \? TXG_CARD_WORK", may_key) is not None
-       and may_key.find("card_work || leaving ?") < may_key.find("own_hand("), "tx_guard_may_key(): an update at work refuses every source")
+    ok(re.search(r": card_work \|\| leaving \|\| switching_off \? TXG_CARD_WORK", may_key) is not None
+       and may_key.find("card_work || leaving || switching_off ?") < may_key.find("own_hand("), "tx_guard_may_key(): an update at work refuses every source")
     tpb = body(strip_comments((root / "drivers/radio.c").read_text()), "tx_poll")
     ok(re.search(r"why == TXG_OK && tx_guard_card_working\(\)\) \{[^}]*why = TXG_CARD_WORK;", tpb) is not None
        and tpb.find("!tx_retune(tx_hz)") < tpb.find("tx_guard_card_working()") < tpb.find("tx_guard_keyed(1)"),
@@ -1584,7 +1584,14 @@ def main():
        and re.search(r"__asm__ volatile\(\"cpsid if\"\);\s*radio_tx_force_off\(0\);", again) is not None,
        "restart.c boot_again(): off and held off before the load, given back if there is none, off again with interrupts off")
     leave_c = src_of.get("drivers/tx_leave.c", "")
-    ok(in_order(body(leave_c, "tx_leave"), "tx_guard_leave(1);", "tx_guard_keyed_now() && ticks() - t < TX_LEAVE_MS * TICKS_PER_MS",
+    guard_c = src_of["drivers/tx_guard.c"]
+    ok(body(leave_c, "tx_leave").strip("{} \n\t") == "leave(1);"
+       and body(leave_c, "tx_leave_for_good").strip("{} \n\t") == "leave(TXG_LEAVE_FOR_GOOD);"
+       and len(re.findall(r"\bswitching_off = ", guard_c)) == 2
+       and "switching_off = 0;" in body(guard_c, "tx_guard_init")
+       and re.search(r"return leaving \|\| switching_off;", body(guard_c, "tx_guard_leaving")) is not None,
+       "tx_leave_for_good(): nothing but a new start takes it back")
+    ok(in_order(body(leave_c, "leave"), "tx_guard_leave(how);", "tx_guard_keyed_now() && ticks() - t < TX_LEAVE_MS * TICKS_PER_MS",
                 "if (!tx_leave_wait())", "break;", "radio_tx_force_off(0);")
        and re.search(r"if \(cpsr & 0x80 \|\| xTaskGetSchedulerState\(\) != taskSCHEDULER_RUNNING\)\s*return 0;\s*vTaskDelay\(1\);\s*return 1;",
                      body(src_of["rtos/locks.c"], "tx_leave_wait")) is not None and "weak" not in src_of["rtos/locks.c"]
@@ -1592,14 +1599,22 @@ def main():
        "tx_leave(): no key-up first, then the wait for the one that is on, then forced off")
     ok(users(r"\btx_guard_leave\(") == ["drivers/tx_guard.c", "drivers/tx_leave.c"]
        and users(r"\btx_leave_over\(") == ["drivers/tx_leave.c", "remote/restart.c"]
-       and users(r"\btx_leave\(") == ["app/main.c", "apps/kit/app_kit.c", "drivers/tx_leave.c", "remote/restart.c"],
+       and users(r"\btx_leave\(") == ["apps/kit/app_kit.c", "drivers/tx_leave.c", "remote/restart.c", "rtos/remote_task.c"]
+       and users(r"\btx_leave_for_good\(") == ["app/main.c", "apps/kit/app_kit.c", "drivers/tx_leave.c", "rtos/remote_task.c"],
        "tx_leave.h: its callers only, and only restart.c gives transmit back")
     for rel in ("app/main.c", "apps/kit/app_kit.c"):
         off = body(src_of[rel], "app_switch_off")
-        ok(re.match(r"\{?\s*tx_leave\(\);", off) is not None
+        ok(re.match(r"\{?\s*tx_leave_for_good\(\);", off) is not None
            and re.search(r"vTaskSuspendAll\(\);\s*radio_tx_force_off\(0\);", off) is not None
            and in_order(off, "vTaskSuspendAll();", "radio_tx_force_off(0);", "watchdog_stop();", "log_card_save_all(", "power_off();"),
            "%s app_switch_off(): the transmitter off first, and again once nothing watches it, before the card" % rel)
+    rt, kp = src_of["rtos/remote_task.c"], body(src_of["apps/kit/app_kit.c"], "card_poll")
+    ok(in_order(body(rt, "leaving"), "tx_leave();", "settings_save();", "gps_off_wait(", "app_leaving();")
+       and in_order(kp, "tx_leave();", "app_leaving();", "start_boot_home();"),
+       "leaving(), the kit's way back: the transmitter off before the seconds they take")
+    ok(in_order(body(rt, "cmd_hang"), "if (!remote_local())", 'remote_may_leave("hang")', "tx_leave_for_good();", '"cpsid if"',
+                "radio_tx_force_off(0);", "for (;;)"),
+       "hang irq: from USB, not while transmitting, the transmitter off before nothing watches it")
     rec = body(src_of["rtos/watchdog.c"], "recover_main")
     ok(in_order(rec, "radio_tx_force_off(0);", "wdt_stop();", "irq_stop();", "start_boot(text);", "RAM_BOOT)();")
        and re.search(r"radio_tx_force_off\(0\);\s*dma_stop_all\(\);\s*mmu_off\(\);\s*\(\(void \(\*\)\(void\)\)RAM_BOOT\)\(\);", rec) is not None,
@@ -1611,7 +1626,7 @@ def main():
        "no other way out of the program than those of TX_WATCHDOG.md")
     ton, tpo = body(src_of["drivers/radio.c"], "tx_on"), body(src_of["drivers/radio.c"], "tx_poll")
     first = ton.find("if (tx_guard_leaving())")
-    ok(re.search(r"if \(tx_guard_leaving\(\)\)\s*return;", ton) is not None and ton.count("tx_guard_leaving()") == 3
+    ok(re.search(r"if \(tx_guard_leaving\(\)\) \{\s*tx_cut = 1;\s*return;\s*\}", ton) is not None and ton.count("tx_guard_leaving()") == 3
        and all(first < ton.find(w) for w in ("cmd(", "pin_set(", "rf_dac(", "rf_frame(", "delay_ms(", "sub_tx = 1"))
        and ton.rfind("tx_guard_leaving()") < ton.find("rf_dac(RF_DAC2, 0, radio_tx.fidv)")
        and 0 <= tpo.find("tx_guard_keyed(1);") < tpo.find("tx_on();")

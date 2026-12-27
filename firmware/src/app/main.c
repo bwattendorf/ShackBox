@@ -577,7 +577,7 @@ static void info(void)
 
 void app_switch_off(void)
 {
-    tx_leave();                         /* the transmitter off first, and no key-up in the seconds this takes */
+    tx_leave_for_good();                /* the transmitter off first, and no key-up in the seconds this takes */
     gps_off_wait(6000);                 /* the GNSS receiver stopped and saved, as stock */
     bt_off_wait(2500);                  /* the BT module told and off first, as stock */
     hotspot_off_wait(1000);             /* the reflector told: unlinked (if the hotspot ran) */

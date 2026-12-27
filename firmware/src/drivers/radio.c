@@ -2819,8 +2819,10 @@ static void tx_on(void)
         f40[4] = (uint8_t)((f40[4] & ~0x42) | 0x84);
     }
     radio_tx.p3 = P(3) & P3_RXS_ALL;
-    if (tx_guard_leaving())             /* the program began to end since the look before keyed(1) */
-        return;                         /* no line touched (tx_poll ends it) */
+    if (tx_guard_leaving()) {           /* the program began to end since the look before keyed(1) */
+        tx_cut = 1;                     /* no line touched; tx_poll ends it, even if the program goes on after all */
+        return;
+    }
     cmd(audio_word(0));                 /* the receive audio gated */
     radio.squelch_open = 0;
     cmd(0x020011A0 | group_of(radio.mode, band));

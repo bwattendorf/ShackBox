@@ -12,6 +12,9 @@
  * radio task runs no more): no wait then. */
 #define TX_LEAVE_MS 1000
 void tx_leave(void);
+/* the same, switching off (app_switch_off): tx_leave_over() does not end it,
+ * as a restart in the remote task may fail while the power task waits */
+void tx_leave_for_good(void);
 /* the program goes on after all (BOOT.BIN could not be loaded): the
  * operator may transmit again */
 void tx_leave_over(void);

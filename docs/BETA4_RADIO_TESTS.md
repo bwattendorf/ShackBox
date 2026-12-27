@@ -281,7 +281,12 @@ each one the trace must be at the noise and the TX mark gone.
 | 1 | Start a card app (DIGITAL > APPS) and press the PTT at once, hold it until the app is there. Ten times, the press a little later each time | at most a short carrier before the page goes; never RF once the screen is dark; in the app no RF until the PTT is let go and pressed again |
 | 2 | The same with the app's EXIT, and with `restart` on the USB console | the same |
 | 3 | Transmit with the PTT and hold POWER for 2 s | RF stops as the radio begins to switch off, before the screen goes dark, not when it is off |
-| 4 | Take the card out, start an app; put it back, PTT | the app does not start, the radio goes on, the PTT transmits |
+| 4 | Take the card out, start an app; put it back, let go of the PTT and press it | the app does not start, the radio goes on, the PTT transmits |
+| 5 | Card out, start an app, hold POWER at once and press the PTT until the radio is off | no RF; it switches off |
+| 6 | Step 1 with FT8 sending, with the hotspot relaying, and with CW by the paddle (BK-IN) in place of the PTT | RF ends before the screen goes dark |
+| 7 | PTT held, `crash` on the USB console; again with `hang` | RF off at once (`hang`: when the watchdog acts); after the restart no RF until the PTT is let go and pressed |
+| 8 | PTT held, `off` on the USB console; Auto Power OFF while receiving | off, no RF after |
+| 9 | Into the dummy load only: `hang irq` with the PTT held, then without | refused; then the radio stops, no RF. A battery pull ends it (or the chip's watchdog, `wdt on`: note the T/R lines after its reset) |
 
 Then every TX Delay row OFF, Transmit OFF, `tx temp off`, `tx volt off`, the settings as they were.
 

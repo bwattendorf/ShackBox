@@ -4139,6 +4139,11 @@ static void supply_too_high(void)
             CHECK_EQ(s.high, k < 3 ? k : 3);
         }
         CHECK_EQ(st_supply_why(), TXG_SUPPLY_WAIT);
+        tx_guard_temp_feed(10, rd(96), 0);      /* the PA cool and read: the supply alone refuses */
+        CHECK_EQ(tx_guard_latched(), TXG_SUPPLY_WAIT);
+        if (!real)
+            all_refused(TXG_SUPPLY_WAIT, __LINE__);
+        CHECK_EQ(mic(), TXG_SUPPLY_WAIT);
         CHECK_EQ(s.wait, 1);
         CHECK_STR(tx_guard_why_text(TXG_SUPPLY_WAIT), "supply voltage not read yet");
         CHECK_EQ(tx_guard_drive_target(drv, 100, -1), drv[0]);

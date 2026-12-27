@@ -20,12 +20,14 @@
 #include "lib.h"
 #include "log.h"
 #include "mmu.h"
+#include "radio.h"
 #include "remote.h"
 #include "remote_task.h"
 #include "sd.h"
 #include "settings.h"
 #include "usb.h"
 #include "tx_guard.h"
+#include "tx_leave.h"
 #include "watchdog.h"
 #include "wdt.h"
 
@@ -79,8 +81,10 @@ static void info(void)
  * a network client hears all said until then) */
 static void leaving(void)
 {
-    int r = settings_save();
+    int r;
 
+    tx_leave();                         /* before the seconds this takes; boot_again gives it back if it cannot */
+    r = settings_save();
     gps_off_wait(6000);
     bt_off_wait(2500);
     app_leaving();
@@ -131,11 +135,20 @@ static int cmd_hang(int argc, char **argv)
 {
     if (argc && same_text(argv[0], "irq")) {
         /* interrupts off for good: the program's watchdog can not see it,
-         * only the chip's (wdt.h, "wdt on") resets it */
+         * only the chip's (wdt.h, "wdt on") resets it. Nor would anything
+         * watch the transmitter: off first, and from the USB cable only */
+        if (!remote_local()) {
+            say("hang irq: on the USB console only\n");
+            return CMD_OK;
+        }
+        if (!remote_may_leave("hang"))
+            return CMD_OK;
+        tx_leave_for_good();
         say("interrupts off for good: %s\n", wdt_running() ? "the chip's watchdog resets the radio in 131 ms"
                                                           : "the chip's watchdog is off: a battery pull ends it");
         remote_leave_usb();
         __asm__ volatile("cpsid if");
+        radio_tx_force_off(0);
         for (;;)
             __asm__ volatile("" ::: "memory");
     }

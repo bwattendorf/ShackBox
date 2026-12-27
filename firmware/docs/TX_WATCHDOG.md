@@ -241,7 +241,15 @@ is waited for, 1 s at most (`TX_LEAVE_MS`), then `radio_tx_force_off(0)`.
 | `go` | debug.c `cmd_go` (USB console) | not a way out: code called from the remote task, everything goes on. Refused while transmitting |
 | The chip's own watchdog (`wdt on`; OFF by default) | a reset into the stock firmware, 131 ms after interrupts hang | **no program runs, so nothing here can act.** The pins go back to inputs; whether the lines and the bias are then off is not measured |
 
-If BOOT.BIN cannot be read, `tx_leave_over()` gives transmit back
+| `hang irq` (USB console only, a test of the chip's watchdog) | remote_task.c `cmd_hang` | refused while transmitting; `tx_leave_for_good`, then interrupts off and `radio_tx_force_off(0)` |
+
+`leaving()` (remote_task.c) and the app kit's way back call `tx_leave()`
+before the seconds the GNSS receiver, Bluetooth, Wi-Fi and the files take.
+Switching off holds by `tx_leave_for_good()`: a restart that fails in the
+remote task meanwhile takes back its own hold only.
+
+If BOOT.BIN cannot be read, `tx_leave_over()` gives transmit back; a PTT
+held all along keys only once let go and pressed again
 (`tests/test_leave.c`; the wiring: `tools/test_tx_paths.py`).
 
 ## 2b. At a start: a hand first (Bruce, 2026-12-26)

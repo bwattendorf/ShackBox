@@ -391,20 +391,24 @@ void tx_guard_card_work(int on)
 }
 
 static volatile int leaving;            /* the program is ending (tx_leave.h); 0 at power-on */
+static volatile int switching_off;      /* ... for good: a word of its own, as another task may write leaving meanwhile */
 
 int tx_guard_card_working(void)
 {
-    return card_work || leaving;
+    return card_work || leaving || switching_off;
 }
 
 void tx_guard_leave(int on)
 {
-    leaving = on != 0;
+    if (on == TXG_LEAVE_FOR_GOOD)
+        switching_off = 1;
+    else
+        leaving = on != 0;
 }
 
 int tx_guard_leaving(void)
 {
-    return leaving;
+    return leaving || switching_off;
 }
 
 int tx_guard_max_power(void)
@@ -1715,7 +1719,7 @@ static int key_why(int src, uint32_t hz, int mode, int digital, uint32_t id, int
     int chan = cp_why(hz, mode, id);            /* a code plug channel's, asked once */
     int why = !tx_enabled ? TXG_TX_OFF          /* the master switch first, for every source */
               : hold != TXG_HOLD_NONE ? TXG_REGION
-              : card_work || leaving ? TXG_CARD_WORK    /* an online update at work, or the program ending */
+              : card_work || leaving || switching_off ? TXG_CARD_WORK    /* an online update at work, or the program ending */
               : test_fpga && !test_fpga_ok ? TXG_TEST_FPGA
               : tx_guard_rx_only_mode(mode) ? TXG_RX_ONLY       /* ISB: receive only */
               : digital && tx_guard_dsb_mode(mode) ? TXG_DSB_DATA   /* DSB: voice only */
@@ -2537,6 +2541,7 @@ void tx_guard_init(void)
     hold = TXG_HOLD_NONE;
     card_work = 0;
     leaving = 0;
+    switching_off = 0;
     tx_enabled = 0;                     /* Transmit OFF; Max TX Power the default until the settings say otherwise */
     max_pct = TX_GUARD_MAX_POWER_DEFAULT;
     hotspot_pct = TX_GUARD_HOTSPOT_PCT;

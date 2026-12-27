@@ -259,7 +259,10 @@ int tx_guard_card_working(void);        /* 1 while the program ends too */
 /* This program is ending (drivers/tx_leave.h, its only caller): every
  * key-up refused, TXG_CARD_WORK, one on its way sends nothing (radio.c
  * tx_on) and one that is on is ended (tx_poll). A word of its own: an
- * update's end does not take it back. 0 at power-on. */
+ * update's end does not take it back. 0 at power-on. TXG_LEAVE_FOR_GOOD:
+ * the radio switches off; nothing takes that back (a restart that fails
+ * in another task meanwhile takes back its own only). */
+#define TXG_LEAVE_FOR_GOOD 2
 void tx_guard_leave(int on);
 int tx_guard_leaving(void);
 

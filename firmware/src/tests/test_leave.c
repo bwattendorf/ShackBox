@@ -107,7 +107,7 @@ static void noted(const char *text)
 }
 
 /* ---- what boot_again calls */
-static int press_in_load, card_ok;
+static int press_in_load, card_ok, off_in_load;
 static struct header boot_bin = { .size = 64, .load = 0x20700000, .entry = 0x20700000 };
 const struct header *load_boot(uint8_t *at)
 {
@@ -115,6 +115,8 @@ const struct header *load_boot(uint8_t *at)
     for (int i = 0; i < 30; i++) {      /* 0.3 s of the card */
         if (i == press_in_load)
             ptt = 1;
+        if (i == off_in_load)           /* POWER held: the power task, app_switch_off */
+            tx_leave_for_good();
         radio_turn();
     }
     return card_ok ? &boot_bin : 0;
@@ -145,7 +147,7 @@ static void fresh(void)
     ptt = step = lines = bias = stuck = rogue = 0;
     delays = offs = irqs_off = off_after = keyups = jumps = 0;
     on_at_jump = -1;
-    press_in_load = -1;
+    press_in_load = off_in_load = -1;
     tasks_on = card_ok = 1;
     radio_tx.on = 0;
     stay = 0;
@@ -242,6 +244,33 @@ int main(void)
     for (int i = 0; i < 10; i++)
         radio_turn();
     CHECK_EQ(lines + bias, 2);          /* and it does transmit */
+    /* the hold already there from before the seconds of leaving(): given
+       back all the same */
+    fresh();
+    card_ok = 0;
+    tx_leave();
+    leave();
+    CHECK_EQ(tx_guard_leaving(), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, HZ_2M, RADIO_FM, 0), TXG_OK);
+    /* ... but not while the radio switches off, whenever that began: the
+       failed restart takes back its own hold only */
+    for (int at = 0; at < 30; at++)
+        for (int press = 0; press < 30; press += 7) {
+            fresh();
+            card_ok = 0;
+            off_in_load = at;
+            press_in_load = press;
+            leave();
+            CHECK_EQ(jumps, 0);
+            CHECK_EQ(tx_guard_leaving(), 1);
+            CHECK_EQ(tx_guard_card_working(), 1);
+            for (int i = 0; i < 20; i++)
+                radio_turn();
+            CHECK_EQ(lines + bias + keyups, 0);
+            CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, HZ_2M, RADIO_FM, 0), TXG_CARD_WORK);
+        }
+    fresh();
+    CHECK_EQ(tx_guard_leaving(), 0);    /* a new start */
     fresh();
     card_ok = 0;
     tx_guard_card_work(1);

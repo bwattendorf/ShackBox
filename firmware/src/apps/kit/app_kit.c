@@ -220,7 +220,7 @@ static void gui_task(void *arg)
 
 void app_switch_off(void)
 {
-    tx_leave();                         /* the transmitter off first, and no key-up from here on */
+    tx_leave_for_good();                /* the transmitter off first, and no key-up from here on */
     if (app_def.switching_off)
         app_def.switching_off();
     vTaskSuspendAll();                  /* nobody else draws or touches USB now */
@@ -419,6 +419,7 @@ static void card_poll(void)
         since = 0;
         exit_asked = 0;
         LOGI("%s over: back to ShackBox", app_def.name);
+        tx_leave();                     /* before the seconds this takes; start_boot_home gives it back if it cannot */
         app_leaving();
         {
             struct kit_rx r;
@@ -427,7 +428,6 @@ static void card_poll(void)
                 settings_update(keep_knobs, &r);
         }
         settings_flush();               /* a choice made just before: not yet on the card */
-        radio_tx_force_off(0);
         start_boot_home();              /* back here only if BOOT.BIN cannot be loaded */
         LOGE("BOOT.BIN could not be loaded: still in %s", app_def.name);
         exiting = 0;
