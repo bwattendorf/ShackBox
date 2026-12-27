@@ -1051,6 +1051,7 @@ SCANNER_UNLOCK=除外解除 %d
 # src/app/memory_ui.c
 MEM_MEMORY_EMPTY=メモリー %03d: 空き
 MEM_MEMORY_CAN_T_TUNE=メモリー %03d: 同調できません
+MEM_SHIFT_NOT_SET=レピーターのシフトを設定できません: シンプレックス
 MEM_WRITE_NO_FREQUENCY_YET=書込: 周波数がまだありません
 MEM_MEMORY_WRITTEN=メモリー %03d に書込
 MEM_CLEAR_THE_CHANNEL_IS=消去: chは空きです

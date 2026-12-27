@@ -978,6 +978,7 @@ enum str_id {
     STR_SCANNER_UNLOCK,
     STR_MEM_MEMORY_EMPTY,
     STR_MEM_MEMORY_CAN_T_TUNE,
+    STR_MEM_SHIFT_NOT_SET,
     STR_MEM_WRITE_NO_FREQUENCY_YET,
     STR_MEM_MEMORY_WRITTEN,
     STR_MEM_CLEAR_THE_CHANNEL_IS,
@@ -3602,7 +3603,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2497
+#define STR_N_BASE 2498
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4578,6 +4579,7 @@ enum str_id {
 #define STR_SCANNER_UNLOCK_EN "UNLOCK %d"
 #define STR_MEM_MEMORY_EMPTY_EN "MEMORY %03d: empty"
 #define STR_MEM_MEMORY_CAN_T_TUNE_EN "MEMORY %03d: can't tune"
+#define STR_MEM_SHIFT_NOT_SET_EN "Its repeater shift can not be set: simplex"
 #define STR_MEM_WRITE_NO_FREQUENCY_YET_EN "WRITE: no frequency yet"
 #define STR_MEM_MEMORY_WRITTEN_EN "MEMORY %03d written"
 #define STR_MEM_CLEAR_THE_CHANNEL_IS_EN "CLEAR: the channel is empty"
@@ -8172,6 +8174,7 @@ static const char *const lang_key_names[STR_N] = {
     "SCANNER_UNLOCK",
     "MEM_MEMORY_EMPTY",
     "MEM_MEMORY_CAN_T_TUNE",
+    "MEM_SHIFT_NOT_SET",
     "MEM_WRITE_NO_FREQUENCY_YET",
     "MEM_MEMORY_WRITTEN",
     "MEM_CLEAR_THE_CHANNEL_IS",

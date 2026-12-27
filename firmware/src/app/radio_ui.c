@@ -96,6 +96,7 @@
 #include "cw_key.h"
 #include "radio_ui.h"
 #include "cp_tune.h"
+#include "mem_extra.h"
 #include "memory.h"
 #include "vm_core.h"
 #include "duplex.h"
@@ -2707,9 +2708,11 @@ static int key_mic_dn(void)
 /* VFO / memory: a quick toggle (vm_core.h). On the VFO it saves the VFO
  * and recalls a memory (the one it last recalled if it still holds a
  * channel, else the lowest non-empty one); on a memory it puts the VFO
- * back. Receive side only (radio_request; never keys). The MEMORY page is
- * the way to pick a particular channel. */
+ * back, each with its shift, tone and width (mem_extra.h). Receive side
+ * only (radio_request; never keys). The MEMORY page is the way to pick a
+ * particular channel. */
 static struct vm vm_state = { 0, -1, 0, 0 };
+static struct mem_extra_vfo vm_vfo;
 
 static int key_mic_vm(void)
 {
@@ -2735,11 +2738,14 @@ static int key_mic_vm(void)
         menu_ui_note(tr(STR_RADIO_VM_NONE));
         return 1;
     }
+    if (r == VM_TO_MEM)
+        mem_extra_vfo_save(&vm_vfo, &c);
     radio_request(a.hz, a.mode);
     if (r == VM_TO_MEM) {
         lv_snprintf(t, sizeof t, tr(STR_RADIO_VM_MEM), a.ch + 1);
-        menu_ui_note(t);
+        menu_ui_note(mem_extra_apply(&c) ? tr(STR_MEM_SHIFT_NOT_SET) : t);
     } else {
+        mem_extra_vfo_back(&vm_vfo);
         menu_ui_note(tr(STR_RADIO_VM_VFO));
     }
     return 1;

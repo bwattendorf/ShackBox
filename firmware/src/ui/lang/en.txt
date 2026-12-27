@@ -1041,6 +1041,7 @@ SCANNER_UNLOCK=UNLOCK %d
 # src/app/memory_ui.c
 MEM_MEMORY_EMPTY=MEMORY %03d: empty
 MEM_MEMORY_CAN_T_TUNE=MEMORY %03d: can't tune
+MEM_SHIFT_NOT_SET=Its repeater shift can not be set: simplex
 MEM_WRITE_NO_FREQUENCY_YET=WRITE: no frequency yet
 MEM_MEMORY_WRITTEN=MEMORY %03d written
 MEM_CLEAR_THE_CHANNEL_IS=CLEAR: the channel is empty

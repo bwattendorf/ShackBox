@@ -971,7 +971,8 @@ the scanner.
 | MIC UP/DN | Tuning steps |
 | SPEECH | Instant replay: press and let go to play the last seconds heard; hold 1 s to save them (see [Instant replay](#instant-replay)) |
 | CALL | "not yet", unless SET > Function > Emergency Key is set (see [EMERGENCY](#emergency)) |
-| TWIN PBT push, MIC V/M, MIC 4th key | "not yet" |
+| MIC V/M | To a memory channel (the one recalled last, else the first stored) and back to the VFO, each with its repeater shift, tone and FM width |
+| TWIN PBT push, MIC 4th key | "not yet" |
 | XFC | Held: listen on the transmit frequency; with SPLIT on, turn the dial to move it |
 | VOX | VOX ON / OFF ([VOX](#vox-the-vox-key)) |
 | AUTO TUNE | "not yet" |
