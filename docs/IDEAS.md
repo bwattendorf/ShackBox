@@ -1582,6 +1582,27 @@ Status: In progress.
 
 ## Apps & UI
 
+### ShackBox SDK
+
+(Bruce, 2026-12-27, for v1.0.0-rc.2; branch cloud/rc2-sdk.) One zip with which
+anyone can write a ShackBox card app without our source tree.
+**In progress. PC-tested, radio check pending.**
+
+- `tools/make_sdk.py` makes `ShackBox-SDK-1.0.0-rc.2.zip`: the public headers,
+  the app kit and the receivers compiled for the radio, a simulator for a Linux
+  PC, the template, three examples, the guide and every licence. `sdk.py` has
+  five commands: compiler, new, build, test, copy.
+- Receive only. The headers have no transmit, and the build refuses the transmit
+  mark. That is not a lock: an app has full control of the hardware.
+- An app says which SDK version it was built for and who made it. The radio
+  refuses one that is too old or too new, and the APPS page shows "by NAME" and
+  "Not a ShackBox app".
+- Plan, with what is stable and how transmit could come later:
+  [SDK_PLAN.md](SDK_PLAN.md). Guide: [MAKE_AN_APP.md](MAKE_AN_APP.md). Tests and
+  radio steps: [cloud/rc2-sdk.md](cloud/rc2-sdk.md).
+- Missing: a radio run, real Windows and macOS, the PC test on macOS, Wi-Fi, GPS
+  and the station's own call for SDK apps, signed apps.
+
 ### Settings pass for every mode
 
 Status: Planned.
