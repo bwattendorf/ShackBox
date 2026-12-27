@@ -6,10 +6,13 @@ rate, and writes Cabrillo 3.0 and ADIF files to the card. The rules,
 scoring and Cabrillo lines come from shackbox-modes (`crates/contest`, its
 C interface `src/include/shackbox_contest.h`).
 
-**Logging only.** Nothing on this page keys, tunes, or changes the mode.
-It has no CW or voice keyer and no memories, and the band and mode are
-read from the radio. `tools/test_tx_paths.py` checks that the page's
-sources name no transmit entry point, change no setting, and never tune.
+**Logging (and the bonus claims).** Nothing on this page keys, tunes, or
+changes the mode: the band and mode are read from the radio, and
+`tools/test_tx_paths.py` checks that the page's sources name no transmit
+entry point, change no setting, and never tune. The CW keyer's memories
+are on MENU > DIGITAL > KEYER; a SEND key on the contest page keys the
+radio, so it is a bench-reviewed change (the plumbing that fills the
+keyer's macros from the log, `contest_keyctx`, is here already).
 
 ## The page
 
@@ -40,9 +43,12 @@ sources name no transmit entry point, change no setting, and never tune.
 - **The radio line**: the band, the mode and the frequency the contact
   will be logged with, and the UTC date and time from the GPS.
 - **QSOs, SCORE**: the contact count and the claimed score. Field Day's
-  score is points times the power multiplier. In the other contests it is
-  points times multipliers (states, zones per band, squares per band).
-  Field Day bonus points are not entered here.
+  score is points times the power multiplier, plus the bonus points. In the
+  other contests it is points times multipliers (states, zones per band,
+  squares per band).
+- **BONUS** (a key, Field Day only): the bonus points claimed. It opens the
+  keyboard with the current claims as a line of short codes (see below); the
+  score and the Cabrillo CLAIMED-SCORE follow at once.
 - **Rate**: contacts in the last 10 minutes (shown per hour, x6) and in
   the last 60 minutes, by the GPS clock.
 - **The list**: the five newest contacts. DUPE or BAD shows a contact
@@ -105,11 +111,14 @@ says how many lines it skipped.
 S|FD|N0CALL|1B CT|0*59
 Q|20260627|180100|14025000|CW|K1ABC|1B CT|3A CT*0D
 X|20260627|180100|K1ABC*13
+B|1|1*72
 ```
 
 `S` is the contest, your call, your exchange and the power. `Q` is a
 contact: date, UTC time, Hz, mode, call, sent, received. `X` removes a
-contact (DEL). `*HH` is the XOR of the characters before it.
+contact (DEL). `B` is a Field Day bonus claim: the kind (0..18, as
+`shackbox_contest.h` numbers them) and the count (0 unclaims it; a plain
+yes/no bonus is 1). `*HH` is the XOR of the characters before it.
 
 Lines wait in RAM for the card, 16 at most. With no card, or after a card
 error, the page says how many are waiting and writes them when the card
@@ -150,11 +159,31 @@ radio's frequency and mode to log them. Contact numbering survives a restart
 (the node's highest own entry number is kept in the settings). Built and
 host-tested; **not tried on a radio** (no Wi-Fi tent to test against yet).
 
+## Field Day bonus points
+
+**BONUS** (Field Day only) opens the keyboard with the current claims as a
+line of short codes; edit it and ENT. The codes, in kind order:
+
+```
+EMERG <n>   MEDIA   PUBLIC   INFO   MSGSM   MSGS <n>   SAT   ALTPWR
+BULLETIN   EDU   ELECTED   AGENCY   GOTA <n>   COACH   WEB   YOUTH <n>
+SOCIAL   SAFETY   SITE
+```
+
+A counted bonus takes a number after it (`EMERG 4`, `YOUTH 3`, `MSGS 2`,
+`GOTA 25`); the others are claimed by their code alone (`MEDIA`). The line
+replaces all claims, so leave out what you no longer claim. A code the
+editor does not know is counted and reported. The library (`crates/contest`
+`fieldday.rs`) applies the caps and the classes each bonus is allowed for,
+so a claim the class may not make, or one over its cap, adds only what the
+rules allow. The claims are kept as `B` lines in the journal, so they
+survive a restart, and NEW carries them into the next log.
+
 ## Not built yet
 
-- Field Day bonus points (shown in Cabrillo as the claimed score without
-  them).
-- CW and voice keyer memories, and anything else that transmits.
+- CW and voice keyer memories sent from this page (the plumbing is here,
+  `contest_keyctx`; a SEND key keys the radio, so it is a bench-reviewed
+  change). The keyer's memories are on MENU > DIGITAL > KEYER.
 - A USB or Bluetooth keyboard.
 - Contests beyond the five kinds above (named contests with their own
   rules).
@@ -167,7 +196,10 @@ host-tested; **not tried on a radio** (no Wi-Fi tent to test against yet).
   ADIF read back. With the PC build of shackbox-modes
   (`SBX_MODES_HOST_LIB`), it also runs the crate's hand-scored Field Day
   log through the journal and checks its Cabrillo lines character by
-  character.
+  character; the bonus claims (the `B` journal line, the codes, the score
+  and the Cabrillo claimed score, a new log clearing them); and
+  `contest_keyctx` filling the CW keyer's macros from the log (checked by
+  expanding memories with it).
 - `src/tests/test_contest_card.c`: on a FAT card image, it checks
   appending, restart recovery, a power cut at every byte of a line, card
   write and read errors, no card, a log too big to read, NEW, exports,

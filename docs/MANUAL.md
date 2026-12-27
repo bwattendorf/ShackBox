@@ -2174,8 +2174,8 @@ DSC audio.**
 
 #### CONTEST
 
-DIGITAL > CONTEST: a contest log on the radio, logging only (no keyer here;
-it never tunes or keys).
+DIGITAL > CONTEST: a contest log on the radio, logging only (it never tunes
+or keys; the CW keyer's memories are on the KEYER page).
 
 - **The contest** (top left; touch to step; only while the log is empty):
   FIELD DAY, RST + SERIAL, RST + STATE, RST + ZONE, GRID SQUARE.
@@ -2187,10 +2187,15 @@ it never tunes or keys).
   (green); ENT logs it with the radio's frequency and mode and the GPS's
   time.
 - **MODE:** logs FT8, FT4, RTTY or PSK31 by hand, for data sent on SSB.
+- **BONUS** (Field Day only): your Field Day bonus points. It opens the
+  keyboard with the current claims as short codes (`EMERG 4 MEDIA
+  YOUTH 3 ...`); the score and the Cabrillo claimed score follow. The codes
+  are in [CONTEST](../firmware/docs/CONTEST.md).
 - **DEL** (twice within 4 s) removes the last contact. **NEW** (twice)
   keeps this log and starts another. **EXPORT** writes Cabrillo 3.0 and
   ADIF.
-- The score, QSO count and rate (the last 10 and 60 minutes) are shown.
+- The score (Field Day: points x power + bonus), QSO count and rate (the
+  last 10 and 60 minutes) are shown.
 
 The log is `\SHACKBOX\LOGS\CONTEST.TXT`, appended a line at a time and read
 back when the page opens; 500 contacts a log. Status: **PC-tested, radio
