@@ -1705,4 +1705,12 @@ TESTS += usb_tx
 export TEST_SRC_usb_tx := drivers/tx_guard.c
 # MAP.BIN's drawing and text (apps/map/map_draw.c), pure: the test includes it
 TESTS += map_draw
+# test_aprs_map: the street map behind the APRS radar (app/aprs_map.c, RC1
+# job 11). Over the tiled fixture map through the real reader and geometry
+# in the host library: the street map drawn into an RGB565 buffer in the
+# radar's window, our place at the centre, the ODbL credit carried, a place
+# with no map and a damaged tile handled, work too small reported. Needs
+# the host library (sbx_mapfile_*, sbx_map_*).
+TESTS += aprs_map
+export TEST_SRC_aprs_map := -DAPRS_MAP_FIXTURE="$(abspath ../../tools/mapbake/tests/ocean-tiles.o7m)" $(SBX_MODES_HOST_LIB) -lpthread -ldl
 export TEST_SRC_ardop := drivers/tx_guard.c app/sstv_pic.c
