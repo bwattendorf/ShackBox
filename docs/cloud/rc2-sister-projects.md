@@ -25,7 +25,7 @@ estimates from the source; nothing was built to measure them.
    offset is read as a DMR ID. TAKE (fix 1).
 2. **Open705 0.8.0's `MEMORY.CSV` has our file name and other columns.** We
    skip every line, and the next save writes over the file. The user's
-   memories are lost. TAKE (fix 2).
+   memories are gone from the list. TAKE (fix 2).
 3. **On 13.8 V the battery charges as slowly as on a PC's USB port.** B found
    the unused row for external power in the charger's table. TAKE (fix 3).
 4. **B's work on the deaf receiver has three ideas ours lacks**: it pulses the
@@ -73,7 +73,7 @@ licence; the rest was not opened. The names above are a strong hint, not proof.
 | Sub-CPU frequency cleared at switch-off | B `93003860`, `drivers/lcd.c` | no | Not needed so far: our reset at the start clears it | MIT | est. 40 bytes | Start-up order | IDEA ONLY (same item) |
 | Band scope mirrored on Icom's FPGA | B `683f8c5`, `dsp/scope.c` | no: ours is as A's | Not known. A's notes say only that the main receiver's signal is mirrored there. ShackBox uses Open705's FPGA by default, so few users can see it | MIT | 1 line | Wrong sign if B is wrong | **IDEA ONLY**: a one-minute radio check, section 8 |
 | Audio codec AK4951 chosen at the start | A #60 | yes, `dsp/` codec detect | Same code | MIT | - | - | SKIP (have it) |
-| P.AMP on or off on V/UHF | B `fabb0fd`, `drivers/radio.c` | **no**: `preamp_of()` keeps it fixed on from 74.8 MHz up | B, if its bits are right. They come from no reading of stock that the commit names | MIT | est. 0.2 KB | The transmit front-end frame is built from the same bytes | **IDEA ONLY**: check on a radio first |
+| P.AMP on or off on V/UHF | B `fabb0fd`, `drivers/radio.c` | **no**: `preamp_of()` keeps it fixed on from 74.8 MHz up | B, if its bits are right. Its code names the places in stock 1.40 they were read from (byte 0 of the 24-bit word: bit 4 VHF, bit 3 UHF) | MIT | est. 0.2 KB | The transmit front-end frame is built from the same bytes | **IDEA ONLY**: check on a radio first |
 | Longer time-out for card writes (2 and 3 s) | B `9b76617`, `drivers/sd.c` | our own: 1.5 s a wait | Ours: chosen so that a bad card cannot stall the radio | MIT | - | - | SKIP |
 
 ### Voice, memories and the main screen
@@ -330,9 +330,64 @@ stored, turned when `rx_ours` is 0. Then go back to Open705's FPGA.
 
 ## What was built
 
-(Filled in below as each item is done.)
+Six items, one commit each, on `cloud/rc2-sister-projects`. For each, the test
+was run with the fix taken out, to see it fail.
 
 | # | Item | Commit | Test that fails without it |
 |---|---|---|---|
+| 1 | Open705's settings file told apart from ours: call, IDs and keyer come across, Transmit stays OFF | `22545d2a`, `c13789f3` | `test_settings`: 172 of 33,605 |
+| 2 | Open705 0.8.0's `MEMORY.CSV` read, and kept as `MEMORY.705` | `80a406b1` | `test_memory`: 21 of 196 |
+| 3 | Charger: external DC gives 2.8 A in and 192 mA into the battery | `fa9abfc4` | `test_charger`: 6 of 137 |
+| 4 | Battery % on the screen stays while transmitting | `8e17f730` | `test_charger`: 1 of 145 |
+| 5 | A mode change ends the digital voice call being received | `3f035f5a` | `test_call_path`: 3 of 53; `test_call_left`: 2 of 4 |
+| 6 | Big files over USB go to the card 128 KB at a time | `8f768d2f` | `test_transfer`: 2 of 3,649 |
+
+Known limits:
+
+- An Open705 0.8.0 settings file with no call sign and no FM tone ever set
+  looks the same as an old one of ours, and is still read as ours.
+- Item 1 does not carry over COMP: it changes transmit audio.
+- Item 2 reads the first 100 channels. Group names are not used. After the
+  first change to a memory, the rest are only in `MEMORY.705`.
+- Item 3: that stock's sixth row of limits is meant for the DC jack is F4JGF's
+  reading, and fits stock's table; it was not seen in stock's code.
+
+The eleven IDEA ONLY items are in `docs/IDEAS.md`, `CLAUDE.md` and on the
+site's workbench list as Planned.
+
+### Tests run (2026-12-27, on a PC)
+
+- Firmware host tests, the full list of `make test` run side by side:
+  491 programs, 0 failures left. Seven code plug, hotspot and digital voice
+  tests first failed to compile because the side-by-side runner passed a path
+  wrongly; run again, all seven passed.
+- Rust, `cargo test --workspace --release`: 3,990 passed, 0 failed, 51
+  ignored. No Rust code was changed.
+- Site and tools tests: 38 programs, 37 passed. `test_site_real.mjs` needs a
+  real Icom package and a release zip: not run.
+- `cargo clippy`: 2 notes in `crates/shackbox-ffi/src/tq8_if.rs`, and
+  `cargo fmt --check` is not clean. Both were so before this branch.
+- ARM build of APP.BIN with GCC 13.2 (not the pinned compiler): it links, with
+  964,700 bytes of RAM free (966,588 before this branch). The build's stack
+  check stops with this compiler, with or without this branch, as it looks for
+  functions this compiler merged. Run by hand on both builds, every task it
+  could measure uses the same stack as before.
+- Not run: the pinned compiler's build, the DSP build (no DSP file changed),
+  the card apps' ARM build, the screen simulator, and anything on a radio.
+
+### Radio checks
+
+1. **Charger.** DC 13.8 V and a PC's USB both in, battery not full: the battery
+   page shows the DC sign and about 192 mA into the battery, not 64. Pull DC:
+   back to the USB limits within a second or two.
+2. **Battery %.** On battery, dummy load, key 10 s: the % on the screen stays,
+   and the low-battery refusal still works with a nearly empty pack.
+3. **Mode change.** In the middle of a D-STAR or DMR call, change the mode: the
+   call leaves the screen at once, and the log shows it once, in its own mode.
+4. **Big file.** `put` an APP.BIN over USB: it ends with "ok", and the radio
+   starts with it.
+5. **From Open705** (a spare card with Open705's settings and memory
+   files): the call, IDs and first 100 memories are there,
+   Transmit is OFF, and `MEMORY.705` appears after the first change.
 
 Everything: PC-tested, radio check pending.
