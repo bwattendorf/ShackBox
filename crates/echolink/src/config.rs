@@ -70,7 +70,7 @@ impl Config {
     /// harmless.
     pub fn parse(text: &str) -> Config {
         let mut c = Config::default();
-        for raw in text.split(|ch| ch == '\n' || ch == '\r') {
+        for raw in text.split(['\n', '\r']) {
             let line = raw.trim();
             if line.is_empty() || line.starts_with('#') {
                 continue;
@@ -178,9 +178,9 @@ impl<const N: usize> Field<N> {
         self.len == 0
     }
     fn as_str(&self) -> &str {
-        match self.buf.get(..self.len).and_then(|s| core::str::from_utf8(s).ok()) {
-            Some(s) => s,
-            None => "",
-        }
+        self.buf
+            .get(..self.len)
+            .and_then(|s| core::str::from_utf8(s).ok())
+            .unwrap_or_default()
     }
 }

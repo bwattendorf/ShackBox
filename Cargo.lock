@@ -200,6 +200,13 @@ name = "dxcluster"
 version = "0.1.0"
 
 [[package]]
+name = "echolink"
+version = "0.1.0"
+dependencies = [
+ "gsm610",
+]
+
+[[package]]
 name = "emergency"
 version = "0.1.0"
 dependencies = [

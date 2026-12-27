@@ -27,7 +27,7 @@ pub fn frame_count(payload: &[u8]) -> usize {
 
 /// Whether the payload is a whole number of GSM frames with none left over.
 pub fn is_whole(payload: &[u8]) -> bool {
-    !payload.is_empty() && payload.len() % FRAME_BYTES == 0
+    !payload.is_empty() && payload.len().is_multiple_of(FRAME_BYTES)
 }
 
 /// Borrow the `i`-th 33-byte GSM frame of a payload, or `None` if there is

@@ -194,7 +194,10 @@ impl<const N: usize> JitterBuffer<N> {
                 None => return PopResult::Empty,
             };
             self.next_ts = Some(next.wrapping_add(FRAME_TS));
-            return PopResult::Frame { timestamp: ts, len: n };
+            return PopResult::Frame {
+                timestamp: ts,
+                len: n,
+            };
         }
         if self.is_empty() {
             PopResult::Empty

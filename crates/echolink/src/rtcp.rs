@@ -196,7 +196,11 @@ pub fn build_bye(out: &mut [u8], ssrc: u32, reason: &[u8]) -> Result<usize, Buil
         return Err(BuildError::TextTooLong);
     }
     // header(4) + SSRC(4) + (reason ? 1 + len : 0), padded to /4.
-    let body = 4 + if reason.is_empty() { 0 } else { 1 + reason.len() };
+    let body = 4 + if reason.is_empty() {
+        0
+    } else {
+        1 + reason.len()
+    };
     let padded = body.div_ceil(4) * 4;
     let total = 4 + padded;
     if out.len() < total {

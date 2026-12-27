@@ -58,7 +58,11 @@ pub struct Online<'a> {
 /// unconfirmed and belong to the firmware once captured). Non-ASCII and
 /// control bytes in the fields are dropped so the line is always printable.
 pub fn build_online(o: &Online, out: &mut [u8]) -> Result<usize, BuildError> {
-    let mut w = Writer { out, n: 0, ok: true };
+    let mut w = Writer {
+        out,
+        n: 0,
+        ok: true,
+    };
     w.ascii(b"ONLINE");
     w.clean(o.version.as_bytes());
     w.ascii(b"  ");
@@ -185,8 +189,7 @@ fn copy_clean(dst: &mut [u8], s: &str) {
 
 fn str_until_nul(buf: &[u8]) -> &str {
     let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
-    match buf.get(..end).and_then(|s| core::str::from_utf8(s).ok()) {
-        Some(s) => s,
-        None => "",
-    }
+    buf.get(..end)
+        .and_then(|s| core::str::from_utf8(s).ok())
+        .unwrap_or_default()
 }
