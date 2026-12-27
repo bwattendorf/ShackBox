@@ -2851,6 +2851,7 @@ WX_WIND=WIND
 WX_PRESS=PRESS
 WX_DIST=DIST
 WX_CREDIT=Weather: NWS (US). Space weather: NOAA SWPC. Over Wi-Fi
+WX_CREDIT_WORLD=Weather data by Open-Meteo.com (CC BY 4.0). Space weather: NOAA SWPC. Over Wi-Fi
 WX_PLACE=%s, %s
 WX_PLACE_AGE=%s, %s  (%s old)
 WX_NO_PLACE=No forecast on the card
@@ -2965,6 +2966,9 @@ MENU_MY_CALL_OWN=own
 # FM/DV repeater duplex (drivers/duplex.h): the FUNC popup tiles, SET > Function rows
 RADIO_DUP=DUP
 RADIO_REV=REV
+# FUNC popup: the WEATHER page shortcut (radio_ui.c F_WX)
+RADIO_WX=WX
+RADIO_OPEN=open
 MENU_AUTO_REPEATER=Auto Repeater
 MENU_DUPLEX_OFFSET=Duplex Offset
 MENU_DUPLEX_OFFSET_SET=USB console: dup offset 2m 600
