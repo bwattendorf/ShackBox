@@ -1353,7 +1353,7 @@ DTMF_TX_SENDING=送信: 送信中 (もう一度SENDで停止)
 DTMF_TX_STOP=停止
 
 # src/app/hotspot_ui.c
-HOTSPOT_REFLECTOR_XRF_AND_THREE=リフレクター: XRFと3桁 (XRF012)
+HOTSPOT_REFLECTOR_XRF_AND_THREE=リフレクター: XRFと3桁、またはXLX (XRF012, XLX307)
 # the English until translated again (2026-12-23: xreflector.net names are gone)
 HOTSPOT_HOST_A_NAME_OR=ホスト: 名前か IPv4 (XRFnnn.xreflector.net の名前は廃止)
 HOTSPOT_LINK=リンク
@@ -1410,6 +1410,8 @@ HOTSPOT_LINKED=リンク済
 HOTSPOT_LIST_PICKED=%s を選択
 HOTSPOT_LIST_XLX_DMR=XLX: DMRリンクは未対応
 HOTSPOT_LIST_FCS_NOT_BUILT=FCSリンクは未実装
+HOTSPOT_LIST_REF_REG=REF: D-STAR登録が必要
+HOTSPOT_LIST_DCS_NOPROTO=DCS: 公開プロトコルなし
 HOTSPOT_LIST_NOT_BUILT=リンクは未実装
 HOTSPOT_LIST_LINKED_TO=; リンク済: %s
 HOTSPOT_LIST_SEARCH_PROMPT=検索: 名前か番号の一部、そして OK

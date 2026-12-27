@@ -1305,6 +1305,8 @@ enum str_id {
     STR_HOTSPOT_LIST_PICKED,
     STR_HOTSPOT_LIST_XLX_DMR,
     STR_HOTSPOT_LIST_FCS_NOT_BUILT,
+    STR_HOTSPOT_LIST_REF_REG,
+    STR_HOTSPOT_LIST_DCS_NOPROTO,
     STR_HOTSPOT_LIST_NOT_BUILT,
     STR_HOTSPOT_LIST_LINKED_TO,
     STR_HOTSPOT_NOT_LINKED,
@@ -3585,7 +3587,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2480
+#define STR_N_BASE 2482
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4837,7 +4839,7 @@ enum str_id {
 #define STR_DTMF_TX_FM_NOTE_EN "SEND: FM only. NOT bench-checked (unlocked from the console)"
 #define STR_DTMF_TX_SENDING_EN "SEND: sending (SEND again stops)"
 #define STR_DTMF_TX_STOP_EN "STOP"
-#define STR_HOTSPOT_REFLECTOR_XRF_AND_THREE_EN "Reflector: XRF and three digits (XRF012)"
+#define STR_HOTSPOT_REFLECTOR_XRF_AND_THREE_EN "Reflector: XRF and 3 digits, or XLX (XRF012, XLX307)"
 #define STR_HOTSPOT_HOST_A_NAME_OR_EN "Host: a name or IPv4 (XRFnnn.xreflector.net names are gone)"
 #define STR_HOTSPOT_LINK_EN "LINK"
 #define STR_HOTSPOT_HEARD_EN "HEARD"
@@ -4888,6 +4890,8 @@ enum str_id {
 #define STR_HOTSPOT_LIST_PICKED_EN "%s picked"
 #define STR_HOTSPOT_LIST_XLX_DMR_EN "XLX: not on the DMR link yet"
 #define STR_HOTSPOT_LIST_FCS_NOT_BUILT_EN "FCS link not built yet"
+#define STR_HOTSPOT_LIST_REF_REG_EN "REF: needs D-STAR registration"
+#define STR_HOTSPOT_LIST_DCS_NOPROTO_EN "DCS: no open link protocol"
 #define STR_HOTSPOT_LIST_NOT_BUILT_EN "link not built yet"
 #define STR_HOTSPOT_LIST_LINKED_TO_EN "; linked: %s"
 #define STR_HOTSPOT_NOT_LINKED_EN "not linked"
@@ -8465,6 +8469,8 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_LIST_PICKED",
     "HOTSPOT_LIST_XLX_DMR",
     "HOTSPOT_LIST_FCS_NOT_BUILT",
+    "HOTSPOT_LIST_REF_REG",
+    "HOTSPOT_LIST_DCS_NOPROTO",
     "HOTSPOT_LIST_NOT_BUILT",
     "HOTSPOT_LIST_LINKED_TO",
     "HOTSPOT_NOT_LINKED",

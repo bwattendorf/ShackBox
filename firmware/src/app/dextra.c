@@ -55,6 +55,37 @@ int dextra_ref(const char *in, char out[DEXTRA_REF_LEN + 1])
     return 0;
 }
 
+int dextra_dstar_ref(const char *in, char out[DEXTRA_REF_LEN + 1], int *is_xlx)
+{
+    int n = 0, xlx;
+
+    out[0] = 0;
+    if (is_xlx)
+        *is_xlx = 0;
+    while (in[n] && n <= DEXTRA_REF_LEN)
+        n++;
+    if (n != DEXTRA_REF_LEN)
+        return -1;
+    /* XRF + three digits, or XLX + three letters/digits. XLX reflectors run
+     * the DExtra protocol, so the caller links them with the DExtra code it
+     * already has (F4FXL, docs/PROVENANCE.md: "to reach XLX208 module C you
+     * use XRF208C"). REF (DPlus) and DCS are not here: no open link. */
+    xlx = up(in[0]) == 'X' && up(in[1]) == 'L' && up(in[2]) == 'X';
+    if (xlx) {
+        if (!is_alnum(in[3]) || !is_alnum(in[4]) || !is_alnum(in[5]))
+            return -1;
+    } else if (up(in[0]) != 'X' || up(in[1]) != 'R' || up(in[2]) != 'F' ||
+               !is_digit(in[3]) || !is_digit(in[4]) || !is_digit(in[5])) {
+        return -1;
+    }
+    for (int i = 0; i < DEXTRA_REF_LEN; i++)
+        out[i] = (char)up(in[i]);
+    out[DEXTRA_REF_LEN] = 0;
+    if (is_xlx)
+        *is_xlx = xlx;
+    return 0;
+}
+
 void dextra_ref_host(const char *ref, char *out, int size)
 {
     static const char tail[] = ".xreflector.net";
