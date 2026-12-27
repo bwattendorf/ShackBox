@@ -113,6 +113,7 @@
 #include "ssb_rx.h"
 #include "lang.h"
 #include "duplex.h"
+#include "dup_ui.h"
 
 #define TOP      23                     /* under the status bar */
 #define BAR_H    22                     /* the title bar */
@@ -2337,7 +2338,7 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_AUTO_REPEATER);
         lv_snprintf(t, size, "%s", duplex_auto_on() ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
-    case F_DUP_OFFSET: {                /* the band tuned's (the console's "dup offset" sets it) */
+    case F_DUP_OFFSET: {                /* the band tuned's (a touch: dup_ui.h's keypad) */
         int b = duplex_band(radio_want_hz ? radio_want_hz : radio.hz);
 
         *name = tr(STR_MENU_DUPLEX_OFFSET);
@@ -2672,7 +2673,7 @@ static void func_open(int i)
         LOGI("Auto Repeater %s (SET > Function)", duplex_auto_on() ? "ON" : "OFF");
         break;
     case F_DUP_OFFSET:
-        menu_ui_note(tr(STR_MENU_DUPLEX_OFFSET_SET));
+        dup_ui_open(pg.root, BAR_H, radio_want_hz ? radio_want_hz : radio.hz);
         break;
     case F_SLEEP:                       /* OFF, 1, 2, 5, 10, 30 min, OFF; sleep_run reads it within 1 s */
     case F_DIM: {                       /* OFF, 15, 30, 60 s, OFF */
@@ -3352,6 +3353,8 @@ int menu_ui_input(const struct input_event *e)
     case KEY_EXIT:
         if (IS_EDIT(pg.at) && pg.edit)
             pg.edit = 0;
+        else if (pg.at == P_FUNC && dup_ui_back())
+            ;                           /* the repeater shift's keypad first */
         else if (pg.at == P_DISP && display_ui_back())
             ;                           /* Start-up Morse's keyboard closed first */
         else if (pg.at == P_STATION && station_ui_back())
@@ -3500,6 +3503,8 @@ void menu_ui_update(int dv)
             bt_ui_closed();
         if (pg.at == P_OTHERS)
             others_ui_closed();
+        if (pg.at == P_FUNC)
+            dup_ui_closed();
         if (pg.at == P_DISP)
             display_ui_closed();
         if (pg.at == P_SD)

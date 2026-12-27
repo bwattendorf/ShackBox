@@ -3072,7 +3072,9 @@ RADIO_WX=WX
 RADIO_OPEN=open
 MENU_AUTO_REPEATER=Auto Repeater
 MENU_DUPLEX_OFFSET=Duplex Offset
-MENU_DUPLEX_OFFSET_SET=USB console: dup offset 2m 600
+DUP_DEFAULT=DEFAULT
+DUP_RANGE=A shift of 1 to %lu kHz
+DUP_NO_BAND=Tune to 10 m, 6 m, 2 m or 70 cm first
 
 # src/app/upd_view.c, upd_ui.c: SET > Online Update (upd_view.h)
 UPD_L_RUNNING=Running

@@ -2209,7 +2209,6 @@ RADIO_DUP=DUP
 RADIO_REV=REV
 MENU_AUTO_REPEATER=Auto-Relais
 MENU_DUPLEX_OFFSET=Duplex-Ablage
-MENU_DUPLEX_OFFSET_SET=USB-Konsole: dup offset 2m 600
 
 # src/app/upd_view.c, upd_ui.c: SET > Online Update (upd_view.h)
 UPD_L_RUNNING=Läuft

@@ -1259,7 +1259,7 @@ The rows, top to bottom:
 | **GPS Log Interval** | Auto (the default), 1, 5, 10, 30, 60 s | PC-tested, radio check pending |
 | **GPS Log Format** | GPX (the default) or CSV | PC-tested, radio check pending |
 | **Auto Repeater** | FM on 2 m and 70 cm: DUP- or DUP+ set by itself from the US band plan, ON by default ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) | Works (bench) |
-| **Duplex Offset** | The tuned band's repeater offset; a touch says how to change it (the USB console's `dup offset`) | Works (bench) |
+| **Duplex Offset** | The tuned band's repeater offset: a touch opens a keypad in kHz (1 kHz up to 10 MHz on 70 cm; DEFAULT puts the band's own back). The USB console's `dup offset` does the same | Offset works (bench); keypad PC-tested, radio check pending |
 | **Sleep** | OFF (the default), 1, 2, 5, 10, 30 min: the backlight off after that long with no input ([Power save](#power-save-sleep-dim-modules-off)) | PC-tested, radio check pending |
 | **Backlight Dim** | OFF (the default), 15, 30, 60 s: the backlight at its darkest after that long | PC-tested, radio check pending |
 | **Wi-Fi / BT / GPS Off Asleep (Batt)** | Each OFF (the default) or ON: that module off while the radio sleeps on its battery and nothing uses it | PC-tested, radio check pending |
@@ -3877,7 +3877,8 @@ stock IC-705's.
   gives DUP- 600 kHz, 444.100 gives DUP+ 5 MHz). The tag DUP- or DUP+
   shows on the screen.
 - **SET > Function > Duplex Offset**: the band's offset (10 m 100 kHz, 6 m 1 MHz,
-  2 m 600 kHz, 70 cm 5 MHz by default).
+  2 m 600 kHz, 70 cm 5 MHz by default). Touch it to type another in kHz, for
+  example 9400 for a hotspot that listens 9.4 MHz lower.
 - Duplex applies to FM and DV voice (the microphone, Bluetooth, the web
   PTT, voice memories, DTMF). Data and CW stay simplex.
 - A repeater input outside the band plan is refused: for example 147.990

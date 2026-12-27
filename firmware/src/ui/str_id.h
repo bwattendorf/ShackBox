@@ -2309,7 +2309,9 @@ enum str_id {
     STR_RADIO_OPEN,
     STR_MENU_AUTO_REPEATER,
     STR_MENU_DUPLEX_OFFSET,
-    STR_MENU_DUPLEX_OFFSET_SET,
+    STR_DUP_DEFAULT,
+    STR_DUP_RANGE,
+    STR_DUP_NO_BAND,
     STR_UPD_L_RUNNING,
     STR_UPD_L_OFFERED,
     STR_UPD_L_NOTES,
@@ -3916,7 +3918,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2616
+#define STR_N_BASE 2618
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -6223,7 +6225,9 @@ enum str_id {
 #define STR_RADIO_OPEN_EN "open"
 #define STR_MENU_AUTO_REPEATER_EN "Auto Repeater"
 #define STR_MENU_DUPLEX_OFFSET_EN "Duplex Offset"
-#define STR_MENU_DUPLEX_OFFSET_SET_EN "USB console: dup offset 2m 600"
+#define STR_DUP_DEFAULT_EN "DEFAULT"
+#define STR_DUP_RANGE_EN "A shift of 1 to %lu kHz"
+#define STR_DUP_NO_BAND_EN "Tune to 10 m, 6 m, 2 m or 70 cm first"
 #define STR_UPD_L_RUNNING_EN "Running"
 #define STR_UPD_L_OFFERED_EN "Offered"
 #define STR_UPD_L_NOTES_EN "Notes"
@@ -10131,7 +10135,9 @@ static const char *const lang_key_names[STR_N] = {
     "RADIO_OPEN",
     "MENU_AUTO_REPEATER",
     "MENU_DUPLEX_OFFSET",
-    "MENU_DUPLEX_OFFSET_SET",
+    "DUP_DEFAULT",
+    "DUP_RANGE",
+    "DUP_NO_BAND",
     "UPD_L_RUNNING",
     "UPD_L_OFFERED",
     "UPD_L_NOTES",

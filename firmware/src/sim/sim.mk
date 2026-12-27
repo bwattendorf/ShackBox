@@ -87,7 +87,7 @@ endif
 SIM_SRC += apps/map/map_draw.c
 
 sim_objs = $(patsubst %,$(SIM_OUT)/obj/%.o,$(basename $(1)))
-SIM_OBJ  := $(call sim_objs,$(SIM_SRC))
+SIM_OBJ  := $(sort $(call sim_objs,$(SIM_SRC)))
 LVGL_OBJ := $(call sim_objs,$(LVGL_SRC))
 
 # The label-fit host test's render harness (tools/test_label_fit.py,

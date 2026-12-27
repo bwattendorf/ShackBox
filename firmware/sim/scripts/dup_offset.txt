@@ -1,0 +1,73 @@
+# SET > Function > Duplex Offset (app/dup_ui.h): the repeater shift's keypad.
+# 9400 kHz on 70 cm kept, 99999 refused, EXIT closes the keypad only, HF has
+# no band for it.
+#   src/build/sim/shackbox-sim -c CARD sim/scripts/dup_offset.txt
+utc 2026-12-27 18:00:00
+radio 439800000 FM
+wait 1000
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 4
+wait 300
+ui key MULTI_push
+wait 500
+ui dial MAIN 184
+wait 300
+shot dup_01_row.png
+ui key MULTI_push
+wait 500
+shot dup_02_keypad.png
+# CLEAR, 99999, OK: refused, the keypad stays
+ui touch 386 114
+wait 200
+ui touch 230 198
+wait 200
+ui touch 230 198
+wait 200
+ui touch 230 198
+wait 200
+ui touch 230 198
+wait 200
+ui touch 230 198
+wait 200
+ui touch 386 204
+wait 200
+shot dup_03_refused.png
+wait 3000
+# CLEAR, 9400, OK: kept
+ui touch 386 114
+wait 200
+ui touch 230 198
+wait 200
+ui touch 50 150
+wait 200
+ui touch 140 246
+wait 200
+ui touch 140 246
+wait 200
+shot dup_04_typed.png
+ui touch 386 204
+wait 200
+wait 300
+shot dup_05_kept.png
+# EXIT closes the keypad, not the page
+ui key MULTI_push
+wait 400
+ui key EXIT
+wait 400
+shot dup_06_exit.png
+# DEFAULT: 5000 again
+ui key MULTI_push
+wait 400
+ui touch 386 159
+wait 200
+wait 300
+shot dup_07_default.png
+# HF: no band for it
+radio 14074000 USB
+wait 1000
+ui key MULTI_push
+wait 400
+shot dup_08_hf.png

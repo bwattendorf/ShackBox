@@ -61,6 +61,8 @@
 #include "shackbox_kmem.h"
 #include "shackbox_pskreport.h"
 #include "lookup_net.h"
+#include "remote.h"
+#include "call_rx.h"
 #include "stn_text.h"
 #include "shackbox_heard.h"
 #include "shackbox_macro.h"
@@ -3273,4 +3275,10 @@ int sbx_wwv_take(struct sbx_wwv_time *out)
         out->seq = (uint32_t)wv_frames;
     }
     return 1;
+}
+
+/* ---- the call page's receive side (drivers/call_rx.c, not in the
+ * simulator: no receiver runs there) */
+void call_rx_left(void)
+{
 }

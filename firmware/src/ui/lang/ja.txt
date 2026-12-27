@@ -3078,7 +3078,9 @@ RADIO_WX=WX
 RADIO_OPEN=開く
 MENU_AUTO_REPEATER=オートレピータ
 MENU_DUPLEX_OFFSET=デュプレックスオフセット
-MENU_DUPLEX_OFFSET_SET=USBコンソール: dup offset 2m 600
+DUP_DEFAULT=標準
+DUP_RANGE=シフトは1~%lu kHz
+DUP_NO_BAND=先に10 m、6 m、2 m、70 cmに合わせてください
 
 # src/app/upd_view.c, upd_ui.c: 設定 > オンライン更新
 UPD_L_RUNNING=動作中
