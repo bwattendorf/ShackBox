@@ -2718,6 +2718,10 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
     blocked while OFF and clamped by the cap. Build and test them on the PC;
     each one is keyed for the first time only with Bruce at the bench, dummy
     load, SDR watching.
+- Planned: [Start-up front end made surer](docs/IDEAS.md#start-up-front-end-made-surer)
+  - It changes the start-up order: only with a test on the real radio; the
+    relay groups also carry the transmit filters, so a 1 % key-up into the
+    dummy load per band is part of that test.
 
 #### Radio basics
 
@@ -2754,6 +2758,11 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
   - tx_guard refuses with "test FPGA, not allowed yet" until SET > Function
     > TX on Test FPGA is confirmed on the radio, reset at every start (not
     for the release's own design since 2026-12-26).
+- Planned: [VFO A and B](docs/IDEAS.md#vfo-a-and-b)
+  - SPLIT's checks stay: tx_guard checks the TRANSMIT frequency.
+- Planned: [P.AMP on or off on VHF and UHF](docs/IDEAS.md#pamp-on-or-off-on-vhf-and-uhf)
+  - Receive only: the word sent while transmitting stays as it is.
+- Planned: [Band scope direction on Icom's FPGA](docs/IDEAS.md#band-scope-direction-on-icoms-fpga)
 
 #### Digital modes
 
@@ -2826,6 +2835,14 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
   - Path A keyed only by radio_tx_ask(TXG_SRC_WEB) through tx_guard, radio
     mic muted; bench (Bruce, dummy load, 1 %, SDR not cabled) first.
 - Built, radio check pending: [Call alert: somebody is calling you, in every digital voice mode](docs/IDEAS.md#call-alert-somebody-is-calling-you-in-every-digital-voice-mode)
+- Planned: [DMR through a repeater](docs/IDEAS.md#dmr-through-a-repeater)
+  - Written from ETSI's published documents only: F4JGF's code says it
+    follows OpenDMR, whose licence is not MIT.
+    Every burst goes through tx_guard; no repeater heard ends it without
+    keying on; bench-locked until Bruce's check (dummy load, 1 %, tinySA).
+- Planned: [Digital voice microphone level](docs/IDEAS.md#digital-voice-microphone-level)
+  - Transmit audio: built only with Bruce's bench test (a second radio
+    records DMR, YSF, D-STAR and M17 before and after).
 
 #### Receive-only decoders
 
@@ -2864,6 +2881,10 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
     airband data is restricted; say so in the docs.
   - Listening: allowed in the US; an offence in the UK (WTA s.48) and
     Germany; Japan forbids divulging or using it. Docs must say so.
+- Planned: [VDL2 receive](docs/IDEAS.md#vdl2-receive)
+  - Only from published documents (ICAO Annex 10, Doc 9776, ETSI EN 301
+    841); F4JGF's code does not say where it came from: not used.
+    Receive only; the legal notes in firmware/docs/ACARS.md apply.
 
 #### Operating (POTA/SOTA, contest, Field Day, fox, emergency)
 
@@ -3041,6 +3062,13 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
   - Must give byte-identical output to shackbox-setup. No Icom file is ever
     hosted or sent anywhere. Switching Pages on is a public step: Bruce's OK
     first.
+- Planned: [Memory editor over USB in the browser](docs/IDEAS.md#memory-editor-over-usb-in-the-browser)
+  - Writes from the PC never change the transmit switch, power cap or band
+    limits.
+- Planned: [Web installer saves the old card first](docs/IDEAS.md#web-installer-saves-the-old-card-first)
+- Planned: [Japanese firmware 1.41](docs/IDEAS.md#japanese-firmware-141)
+  - It touches the boot hook's tool: Bruce's OK first. No Icom file in the
+    repo.
 
 #### Hardware add-ons and other radios
 
@@ -3055,6 +3083,10 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
     specifics directly, so a new radio needs new drivers and a screen
     layout, not a rewrite.
   - Themes must allow other screen sizes.
+- Planned: [MeshCore messages through a Heltec board](docs/IDEAS.md#meshcore-messages-through-a-heltec-board)
+  - Our own code from MeshCore's published protocol, after its licence is
+    read at the source; F4JGF's code does not say where it came from.
+    OFF by default, with its row in docs/SERVICES.md and site/services/.
 
 ### Radio and bench test log (details in docs/IDEAS.md)
 

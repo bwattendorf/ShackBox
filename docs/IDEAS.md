@@ -262,6 +262,21 @@ Status: Planned.
   clamped by the cap. Build and test them on the PC; each one is keyed for
   the first time only with Bruce at the bench, dummy load, SDR watching.
 
+### Start-up front end made surer
+
+Status: Planned. Found 2026-12-27 in F4JGF's fork of Open705; the comparison and the exact
+steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md), section 1.
+
+All relay coils fire at once as the last step of our start. If the supply
+dips then, the front end's converters may stay off, and the receiver is
+deaf until the next start. Wanted: the coils in three groups, the
+converters set up once more after them and after a band change, and one
+log line when the S-meter stays at its lowest after a start. Not seen on
+Bruce's radio since the fix of 2026-12-25; the cause is F4JGF's
+explanation, not measured. It changes the start-up order, so nothing is
+built before a test on the radio (ten cold starts, ten warm ones, a weak
+pack; steps in the report).
+
 ## Radio basics
 
 ### Missing transmit features (Bruce, 2026-12-23)
@@ -462,6 +477,35 @@ Status: In progress.
   in the status bar; tx_guard refuses with "test FPGA, not allowed yet"
   until SET > Function > TX on Test FPGA is confirmed on the radio, reset
   at every start. Being merged into beta2. NOT radio-tested.
+
+### VFO A and B
+
+Status: Planned. Found 2026-12-27 in Open705 (its #76); the comparison and the exact
+steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md).
+
+ShackBox keeps a second frequency for SPLIT only. Wanted: VFO B with its
+own mode, A/B and A=B keys, kept over a power-off. SPLIT stays as ours
+is, its limits checked on the transmit frequency.
+
+### P.AMP on or off on VHF and UHF
+
+Status: Planned. Found 2026-12-27 in F4JGF's fork of Open705 (`fabb0fd`); the comparison and the exact
+steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md).
+
+Above HF our preamplifier is always on. F4JGF names the bits (byte 0 of
+the 24-bit front-end word: bit 4 on VHF, bit 3 on UHF) and where stock
+1.40 sets them. Check on the radio, receive only, that the S-meter falls
+on a NOAA and a 70 cm signal and comes back; the same bytes are used
+while transmitting, where nothing may change. On stays the default.
+
+### Band scope direction on Icom's FPGA
+
+Status: Planned. Found 2026-12-27 in F4JGF's fork of Open705 (`683f8c5`); the comparison and the exact
+steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md), section 8.
+
+F4JGF turns the scope round on Icom's FPGA. Ours is as Open705's. A strong
+FM station 5 kHz above the dial must show right of the middle; if not, it
+is one line in `firmware/src/dsp/scope.c`.
 
 ## Digital modes
 
@@ -1053,6 +1097,28 @@ says "YSF rooms", never WIRES-X; no Yaesu names or artwork; nothing new
 transmits (app/dvdir_pick.c, app/hotspot_ui.c, tests/test_dvdir_pick.c).
 The same LIST now serves every DV network (see DV network directory, #104).
 
+### DMR through a repeater
+
+Status: Planned. Found 2026-12-27 in F4JGF's fork of Open705; the comparison and the exact
+steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md), section 2.
+
+ShackBox hears both slots of a repeater but transmits direct mode only.
+Wanted: a wake-up burst (at most three tries), the slot clock from the
+repeater's CACH, then 30 ms on and 30 ms off with a soft ramp. Written
+from ETSI TS 102 361-1 and 361-2, with the slot clock and burst builder
+tested on a PC first.
+
+### Digital voice microphone level
+
+Status: Planned. Found 2026-12-27 in Open705 (its #80); the comparison and the exact
+steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md), section 4.
+
+Open705's users reported DMR, YSF, P25 and NXDN as much too sensitive;
+VA3BPF measured it against FM and lowered it by 12 dB. We have the same
+line as before his fix. The exact change is in the report. Network
+Terminal and the voice memories take the microphone elsewhere: check
+them at the same time.
+
 ## Receive-only decoders
 
 ### Scanner mode for public safety listening
@@ -1167,6 +1233,15 @@ Status: In progress.
   text in labels H1/20 (e.g. POS N43312W123174), units unconfirmed.
   Listening: allowed in the US; an offence in the UK (WTA s.48) and
   Germany; Japan forbids divulging or using it. Docs must say so.
+
+### VDL2 receive
+
+Status: Planned. Found 2026-12-27 in F4JGF's fork of Open705; the comparison and the exact
+steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md), section 5.
+
+31.5 kbit/s D8PSK in a 25 kHz channel: wider than our audio path, so the
+DSP must hand over a wider signal first. The same path would serve 9600
+baud packet and AIS.
 
 ## Operating (POTA/SOTA, contest, Field Day, fox, emergency)
 
@@ -2086,6 +2161,32 @@ Status: In progress.
   hook's places; E output unchanged (f656f60a...fe16). J still untested on
   a radio. make_dat.py also removes its output when the re-check refuses.
 
+### Memory editor over USB in the browser
+
+Status: Planned. Found 2026-12-27 in F4JGF's fork of Open705; the comparison and the exact
+steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md), section 6.
+
+Our page makes files that the user carries to the card. With Chrome's Web
+Serial the same page can fetch `MEMORY.CSV` and the code plug with `get`
+and send them back with `put`, both already on the console.
+
+### Web installer saves the old card first
+
+Status: Planned. Found 2026-12-27 in F4JGF's fork of Open705; the comparison and the exact
+steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md), section 6.
+
+Our guide asks for a backup; the page does not make one. Wanted: offer
+it before the first write, in the browser, nothing uploaded.
+
+### Japanese firmware 1.41
+
+Status: Planned. Found 2026-12-27 in Open705 (its #82 and #83); the comparison and the exact
+steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md), section 4.
+
+J 1.40 and E 1.41 are accepted; J 1.41 is not in our list of known files.
+A user in Open705's #82 reports that it works. Someone with their own
+copy has to read its size and SHA-256.
+
 ## Hardware add-ons and other radios
 
 ### Bluetooth keyboard
@@ -2169,6 +2270,16 @@ Status: Planned.
   in some versions, 70 MHz). Nick says it is close to the IC-705; not
   checked: which processor, DSP and FPGA it has, and its update file's
   format, come first. After the release, behind the IC-9700 and the IC-7110.
+
+### MeshCore messages through a Heltec board
+
+Status: Planned. Found 2026-12-27 in F4JGF's fork of Open705; the comparison and the exact
+steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md), section 5.
+
+A Heltec V3 board runs MeshCore's own companion firmware with Wi-Fi, and
+the radio shows messages, channels and nearby nodes over TCP. The IC-705
+itself never sends LoRa. Wanted: a small library for the published
+companion protocol, then a card app.
 
 ## Radio and bench test log
 
