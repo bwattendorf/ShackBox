@@ -56,9 +56,69 @@ static void pace(void)
     CHECK_EQ(ft8_pace_fast(&p, FT8_SLOT_MS), 0);
 }
 
+/* An hour of CQ, every other slot ours, @lost_ms of receive audio gone in
+ * each transmission: how late into our slot the decode of the one before is
+ * ready, at worst (ft8_rx.c's loop: 13.2 s heard, 1.9 s decoding, a look
+ * every 20 ms). @by_clock 0: our slot's end counted in samples, as before. */
+static int worst_late(int slot_ms, int heard_ms, int decode_ms, int lost_ms, int by_clock)
+{
+    uint32_t start = 86400000u - (uint32_t)slot_ms * 40u;       /* over midnight */
+    int64_t t = 0, slot_at = 0;         /* ms since then; our count's idea of where the slot starts */
+    int worst = 0;
+
+    for (int i = 0; i < 3600000 / slot_ms / 2; i++) {
+        uint32_t mine = (start + (uint32_t)(2 * i) * (uint32_t)slot_ms) % 86400000u;
+        int late;
+
+        /* ours, from slot_at: its end */
+        if (by_clock) {
+            int32_t over;
+
+            while ((over = ft8_slot_over((int32_t)((start + (uint64_t)t) % 86400000u), mine, slot_ms)) < 0)
+                t += 20;
+            slot_at = t - over;
+        } else {
+            slot_at += slot_ms + lost_ms;
+            t = slot_at;
+        }
+        /* theirs: heard and decoded, then ours again */
+        t = slot_at + heard_ms + decode_ms;
+        slot_at += slot_ms;
+        late = (int)(t - (int64_t)(2 * i + 2) * slot_ms);
+        if (late > worst)
+            worst = late;
+    }
+    return worst;
+}
+
+static void our_slots(void)
+{
+    /* over by the clock */
+    CHECK_EQ(ft8_slot_over(15000, 0, FT8_SLOT_MS), 0);
+    CHECK_EQ(ft8_slot_over(14999, 0, FT8_SLOT_MS), -1);
+    CHECK_EQ(ft8_slot_over(0, 0, FT8_SLOT_MS), -1);
+    CHECK_EQ(ft8_slot_over(15340, 0, FT8_SLOT_MS), 340);
+    CHECK_EQ(ft8_slot_over(7500, 0, FT4_SLOT_MS), 0);
+    CHECK_EQ(ft8_slot_over(60020, 0, JT65_SLOT_MS), 20);
+    CHECK_EQ(ft8_slot_over(86399999, 86385000u, FT8_SLOT_MS), -1);
+    CHECK_EQ(ft8_slot_over(0, 86385000u, FT8_SLOT_MS), 0);      /* midnight */
+    CHECK_EQ(ft8_slot_over(20, 86385000u, FT8_SLOT_MS), 20);
+    CHECK_EQ(ft8_slot_over(29900, 30000, FT8_SLOT_MS), -1);     /* the clock put back a little */
+    CHECK_EQ(ft8_slot_over(-1, 0, FT8_SLOT_MS), -1);
+    CHECK_EQ(ft8_slot_over(100, 0, 0), -1);
+    /* no audio lost: either way in time. 150 ms a transmission, as on the
+       radio: by samples past the 2 s to key in, by the clock never */
+    CHECK(worst_late(FT8_SLOT_MS, 13200, 1880, 0, 0) <= 100);
+    CHECK(worst_late(FT8_SLOT_MS, 13200, 1880, 150, 0) > 2000);
+    CHECK(worst_late(FT8_SLOT_MS, 13200, 1880, 150, 1) <= 100);
+    CHECK(worst_late(FT4_SLOT_MS, 5800, 900, 150, 1) <= 100);
+    CHECK(worst_late(JT65_SLOT_MS, 52000, 5000, 150, 1) <= 100);
+}
+
 int main(void)
 {
     pace();
+    our_slots();
     struct ft8_lines l = { 0 };
     struct ft8_line x = { .text = "CQ NF3R FN20", .snr_db = -7, .hz = 541 }, y;
 

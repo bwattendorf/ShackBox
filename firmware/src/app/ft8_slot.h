@@ -26,6 +26,13 @@ int ft8_slot_late_in(int32_t utc_ms, int slot_ms);
  * day), @slot_ms long: past midnight, 0 again */
 uint32_t ft8_slot_next(uint32_t start_ms, int slot_ms);
 
+/* Our own slot, from @start_ms (UTC ms of the day) and @slot_ms long, at
+ * @utc_ms: how long ago it ended, ms (0 and up), or -1: not yet. By the
+ * clock, never by the samples: the receive audio stops for 0.1 to 0.2 s
+ * around each transmission, and counted in samples our slots came that much
+ * later each time, after 13 CQs too late to key [HW, 2026-12-27]. */
+int32_t ft8_slot_over(int32_t utc_ms, uint32_t start_ms, int slot_ms);
+
 /* the slot's first sample: @w samples written so far at @rate Hz, @late_ms
  * into the slot */
 uint32_t ft8_slot_first(uint32_t w, int late_ms, uint32_t rate);

@@ -325,12 +325,18 @@ static void ft8_task(void *arg)
                      (unsigned long)(slot_s / 60 % 60), (unsigned long)(slot_s % 60));
                 continue;
             }
-            if (ours) {                 /* ours: past it, unheard */
-                if ((int32_t)(w - (first + slot_n())) < 0) {
+            if (ours) {                 /* ours: past it, unheard; its end by the clock (ft8_slot.h) */
+                int32_t utc = ft8_rx_utc_ms(), over = ft8_slot_over(utc, slot_t, slot_ms());
+
+                if (utc < 0 ? (int32_t)(w - (first + slot_n())) < 0 : over < 0) {
                     r = w;              /* nothing fed, nothing behind: JT65's minute outlasts the ring */
                     continue;
                 }
-                first = r = first + slot_n();
+                if (over > FT8_LATE_MS) {       /* the clock set forward: join the next slot afresh */
+                    listening = 0;
+                    continue;
+                }
+                first = r = utc < 0 ? first + slot_n() : ft8_slot_first(ring_w, over, RATE);
                 slot_t = ft8_slot_next(slot_t, slot_ms());
                 slot_begin(first, slot_t, &ours, &end);
                 continue;

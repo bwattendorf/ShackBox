@@ -26,6 +26,8 @@ const struct js8_sub js8_subs[JS8_SUBS] = {
     { SBX_JS8_SLOW,   30, 500, 3840, "Slow" },
 };
 
+#define SLIP_N ((int32_t)(FEED_RATE * 60 / 1000))     /* the samples and the clock apart by more: the clock's */
+
 static volatile int want, want_sub;
 static volatile uint32_t want_gen;      /* each js8_rx_on with a change */
 
@@ -247,9 +249,25 @@ void js8_rx_step(const int16_t *ring, uint32_t ring_n, uint32_t w, uint32_t *r, 
     for (uint32_t k = 0; *r != w && *r != end && k < FEED_MAX; k++)
         sbx_audio_feed(ring[(*r)++ % ring_n]);
     if (*r == end) {
-        finish_slot();
-        first = end;                    /* the next slot follows at once */
-        slot_t = (slot_t + slot_ms) % DAY_MS;
+        int32_t off, next = (slot_t + slot_ms) % DAY_MS;
+
+        off = (utc_ms - next + DAY_MS + DAY_MS / 2) % DAY_MS - DAY_MS / 2;    /* ms into it, now */
+        finish_slot();                  /* (its lines have slot_t, this slot's) */
+        slot_t = next;
+        if (off > 5000 || off < -5000) {    /* the clock was set: from the next start */
+            phase = IDLE;
+            return;
+        }
+        off = (int32_t)(w - end) - off * (int32_t)(FEED_RATE / 1000);    /* where the clock has it, samples from @end */
+        /* The next slot follows at once; by the clock again when audio was
+           lost (0.1 to 0.2 s around each of our transmissions, ft8_slot.h) */
+        first = off < -SLIP_N || off > SLIP_N ? end + (uint32_t)off : end;
+        if ((int32_t)(w - first) < 0) {     /* the clock put back a little: wait for it */
+            phase = ARMED;
+            *r = w;
+            return;
+        }
+        *r = first;
         if (sbx_js8_start(mem, (uint32_t)slot_t / 1000u))
             phase = IDLE;
     }

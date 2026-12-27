@@ -388,6 +388,35 @@ static void slot(const char *frame, int kind)
         js8_rx_step(ring, 16000 * 16, ring_w, &ring_r, now);
 }
 
+/* Twenty transmissions of ours, 150 ms of receive audio lost in each: the
+ * slots stay on the clock, so the frame after each is heard where it is */
+static void after_our_own(const char *frame, int kind)
+{
+    struct js8_line l;
+    int first_dt = 0;
+
+    for (int i = 0; i < 20; i++) {
+        uint32_t at = (uint32_t)now / 1000u;
+
+        js8_rx_clear();
+        slot(frame, kind);
+        CHECK_EQ(js8_rx_line(0, &l), 0);
+        CHECK(strcmp(l.text, "HELLO WORLD") == 0);
+        CHECK_EQ(l.slot_s, at);
+        if (!i)
+            first_dt = l.dt_cs;
+        CHECK(l.dt_cs - first_dt <= 7 && first_dt - l.dt_cs <= 7);      /* 60 ms: within SLIP_N */
+        now += 150;                     /* ours: the audio stops, the clock does not */
+        for (int t = 150; t < 10000; t += 10) {
+            for (int k = 0; k < 160; k++)
+                ring[ring_w++ % (16000 * 16)] = 0;
+            now += 10;
+            js8_rx_step(ring, 16000 * 16, ring_w, &ring_r, now);
+        }
+        CHECK_EQ(now % 10000, 0);
+    }
+}
+
 static void heard_with_and_without(void)
 {
     char frames[4][13];
@@ -443,6 +472,7 @@ static void heard_with_and_without(void)
     slot(frames[0], types[0]);
     CHECK_EQ(js8_rx_line(0, &l), 0);
     CHECK(strcmp(l.text, "HELLO WORLD") == 0);
+    after_our_own(frames[0], types[0]);
 }
 #endif
 

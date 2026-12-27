@@ -134,6 +134,16 @@ operator's own key press, Transmit ON, every protection as it is, a time
 limit, and a safety review before the first try. Goes together with the
 AH-705's start line.
 
+### Fix: FT8 went quiet after about 13 CQs
+
+Status: PC-tested, radio check pending (2026-12-27). Found on the radio with
+the 5-call stop taken out: each CQ started 0.1 to 0.2 s later than the last
+(0.49 s into the slot, then 1.97 s at the 13th), and past 2 s every slot was
+skipped. The slots were counted in receive samples, and some receive audio is
+lost around each transmission. Now our own slot ends by the clock
+(`app/ft8_slot.c` ft8_slot_over); FT4 and JT65 share it. JS8's receiver had
+the same drift (`app/js8_rx.c`). `tests/test_ft8_slot.c`, `test_js8_dict.c`.
+
 ### ShackBox SDK: build your own app
 
 Status: planned for v1.0.0-rc.2 (Bruce, 2026-12-27). A package with which
