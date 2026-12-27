@@ -93,14 +93,37 @@ Japanese radios (`705J140.dat`) can be prepared by the setup tool only as
 
 ### New in this release
 
-What is new in v0.6.0-beta.0 since v0.5.0-beta.1 (2026-12-16). "Works"
-means it ran on a radio; "beta" means it ran on a radio but needs more
-testing; "page checked" means the page opened and answered on a radio but
-the feature has not been used for real; "coming" means it is in the
-release but has only been tested on a PC (host tests, the screen
-simulator). Transmit always starts **OFF**. Max TX Power now starts at
-**100 %** (full power, 10 W) on a new install; a value you saved before is
-kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power-dc).
+v1.0.0-rc.1 "First Contact" is the first release candidate. This is what is
+new since v0.6.0-beta.3. "PC-tested" means tested on a computer only: it
+has not been tried on a radio in this build. Transmit is **OFF** until you
+turn it on once; then the radio remembers it.
+
+| What | State | In short |
+|---|---|---|
+| Card apps | PC-tested | 42 apps in `\IC-705\APPS`, each with its own icon. Copy the **whole card**, not only `APP.BIN` ([Card apps](#card-apps-overview)) |
+| One logbook, and LOG SEND | PC-tested | One log for every mode. LOG SEND signs it on the radio with your own certificate and sends it to LoTW, or writes the signed file to the card. Certificates sealed on the card, sending OFF until you switch it on ([Signing your log](#9-signing-your-log-for-the-arrl-logbook-works-with-lotw)) |
+| Awards, contest and Field Day | PC-tested | DXCC, WAS, VUCC, POTA and SOTA progress from your own log, and a contest page |
+| Hotspot, cross-mode and more networks | PC-tested | D-STAR (also XLX by address), DMR, YSF, M17, P25 and NXDN from the radio itself, one mode to another (XCODE), and scanning several modes. P25 reflectors: listen only. NXDN reflectors: who is talking, no sound ([DV GW](#dv-gw-hotspot)) |
+| Call alert | PC-tested | A note and a beep on any page when a digital voice call is for you |
+| Microphone equalizer | PC-tested | SET > Voice Modes > Mic EQ: Flat, Presence, Warm. Digital voice only; it only cuts, never boosts |
+| Memory channels | PC-tested | Shift, tone and width in each channel; CHIRP import and export |
+| Presets | PC-tested | Make, change and delete presets on the radio, and add the nearest repeaters ([PRESETS](#presets)) |
+| Maps and weather | PC-tested | An offline street map, also behind the APRS radar; the forecast outside the US too ([WEATHER](#weather)) |
+| JS8 inbox and relay | PC-tested | Messages kept for others; from the USB console only in this release |
+| Emergency page | PC-tested | Forms, precedence and a position page; its keys send nothing in this release ([EMERGENCY](#emergency)) |
+| Transmit protections | PC-tested | 5 W at most on the battery, less when hot, none when too hot or on a bad supply, and a time-out timer ([What else protects the transmitter](#what-else-protects-the-transmitter)) |
+| Online update | PC-tested | Signed updates over Wi-Fi with a way back ([Online update](#online-update-radio-check-pending)) |
+
+**Not in this release:** uploads to QRZ, eQSL, Club Log, HamQTH and Wavelog;
+call lookup at QRZ and HamQTH; AllStar and EchoLink (their tiles say so);
+following DMR and NXDN trunked systems; talking on P25 reflectors.
+
+### What the first betas brought
+
+From v0.5.0-beta.1 to v0.6.0-beta.0. "Works" means it ran on a radio;
+"beta" means it ran on a radio but needs more testing; "page checked" means
+the page opened and answered on a radio but the feature has not been used
+for real; "coming" meant it was in that release but only tested on a PC.
 
 | What | State | In short |
 |---|---|---|
@@ -112,7 +135,7 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power-d
 | FM pre-emphasis and mic high-pass | Works (bench) | 750 us pre-emphasis; occupied width 16.5 kHz at full clip |
 | CTCSS / DCS encode, tone squelch, 1750 Hz burst, tone scan | Beta | Built and host-tested; on the bench the 100 Hz tone was seen on the carrier, but a radio decoding it has not been tried yet |
 | Busy channel lockout, VOX, D-STAR TX message | Beta | Built and host-tested; bench check with a second radio and a microphone still to do |
-| FPGA choice (SET > Function > FPGA) | Works (receive) | Stock or Open705's FPGA for the next start. The release pins ShackBox's fixed2 build of VA3BPF's Open705 FPGA as `FPGATEST.BIN`; it is the default when the file is on the card. VA3BPF's original is on the card as a spare, `FPGA\VA3BPF.BIN`, for comparison. Transmit on Open705's FPGA is refused unless allowed: use Stock to transmit |
+| FPGA choice (SET > Function > FPGA) | Works (receive) | Stock or Open705's FPGA for the next start. The release pins ShackBox's fixed2 build of VA3BPF's Open705 FPGA as `FPGATEST.BIN`; it is the default when the file is on the card. VA3BPF's original is on the card as a spare, `FPGA\VA3BPF.BIN`, for comparison. The release's own file transmits without a question; any other `FPGATEST.BIN` is refused unless allowed |
 | KEYER | Beta | SEND has keyed CW into a dummy load on the radio. SEND at 6 to 48 WPM and the refusal reason on the page: fixed, radio check pending ([KEYER](#keyer)) |
 | PTT Lock | Beta | OFF at every start now. Transmit OFF still holds the microphone back |
 | Start-up and page fixes | Works | The DSP and 2 m / 70 cm receive start after a full power-off; AIS and NAVTEX no longer restart the radio's software; APRS's return key goes back to DIGITAL; the AF knob works on the MENU and SET pages; big program files stream to the card over USB; a bare `tx` on the USB console no longer restarts the radio's software |
@@ -1428,8 +1451,16 @@ radio check pending**.
 
 ShackBox's own group: the AGC and the filter kept for each of LSB, USB, AM
 and FM, WFM stereo or mono, and the SSB transmit bandwidth. MONITOR (the
-transmit monitor level) is live; tones, offset, VOX and TX EQ say "not
-yet". Status: **PC-tested, radio check pending**.
+transmit monitor level) is live; tones, offset and VOX say "not yet".
+
+**Mic EQ** shapes the transmit microphone with a tone curve: **Flat** (off,
+no change), **Presence** (cuts the lows, lifts the 1.5-3 kHz presence) or
+**Warm** (fuller lows). The key cycles the three. Flat is the default and
+is kept over a power-off. A curve only ever cuts: no frequency comes out
+louder than it went in, so it cannot overdrive the transmitter or widen
+the signal. It shapes digital-voice transmit (D-STAR, DMR, YSF and the
+rest); SSB/FM voice shaping is still to come. It keys nothing by itself.
+Status: **PC-tested, radio check pending**.
 
 #### SET > Setup Wizard
 
@@ -4445,7 +4476,7 @@ Status: **tested on a PC and in the simulator, not yet on a radio.**
 
 ### Known issues
 
-These are the release notes' known issues, from v0.6.0-beta.0 on.
+The release notes have the full list.
 
 - **Plug the USB cable in after switching on.** If USB is plugged into a
   radio ShackBox has switched off, the next tap of POWER can start Icom's
@@ -4461,8 +4492,18 @@ These are the release notes' known issues, from v0.6.0-beta.0 on.
   only moves to a narrower one. The choice is kept for the next start.
   Not yet checked on a radio. Whatever the plan, keep to your own licence
   (see [Band and legal notes](#band-and-legal-notes)).
-- **Open705's FPGA:** transmit is refused on it (it leaves a weak copy on
-  the other sideband). Use Stock to transmit.
+- **FPGA:** transmit works on the release's own `FPGATEST.BIN` and on Stock.
+  On any other `FPGATEST.BIN` (Open705's original leaves a weak copy on the
+  other sideband) it is refused until you allow it at SET > Function > TX on
+  Test FPGA, at every start.
+- **Most of this release was tested on a computer only.** The new card
+  apps, LOG SEND, the hotspot's networks and the online update have not been
+  proven on a radio. Keep a card reader at hand.
+- **Transmit protections (heat, battery, supply voltage, time-out)** are
+  tested on a computer. Keep key-ups short and do not leave the radio
+  transmitting unattended.
+- **External amplifier:** do not connect one until the TX Delay check in
+  this manual is done.
 - **Web PTT:** leave it OFF.
 - **S-meter in FM on 2 m and 70 cm** can read S9 or more on an empty
   channel. Use it to compare, not as a signal level.

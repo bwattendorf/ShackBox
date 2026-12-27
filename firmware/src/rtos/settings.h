@@ -793,7 +793,9 @@ struct settings {
                                              [0] icon pack choice (0 built-in; the renderer's step),
                                              [1] 0 use a valid \SHACKBOX\FONTS pack, 1 built-in fonts only;
                                              [2],[3] free */
-    uint8_t pad_j13[4];                   /* 1020..1023: job 13 */
+    uint8_t mic_eq;                       /* 1020: SET > Voice Modes' Mic EQ (app/mic_eq.h): 0 Flat, 1 Presence,
+                                             2 Warm, 3 Custom (no gains yet: flat); anything else Flat */
+    uint8_t pad_j13r[3];                  /* 1021..1023: job 13 reserved (0) */
     uint8_t pad_j14[4];                   /* 1024..1027: job 14 */
     uint8_t pad_j15[4];                   /* 1028..1031: job 15 */
     /* 1032..1034 (job 16): SET > Function > TX Delay, one nibble a band

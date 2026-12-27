@@ -67,6 +67,7 @@
  * hold is let go and radio.c switches the transmitter off.
  * "voc link [clear]": the samples, the mode's counters and its times. */
 #include "dv_send.h"
+#include "mic_eq.h"
 #include "FreeRTOS.h"
 #include "heap_room.h"
 #include "task.h"
@@ -402,6 +403,7 @@ static void link_run(void)
                hotspot keyed this one; every other transmission its own */
             dv_feed = tx_guard_keyed_src() == TXG_SRC_HOTSPOT ? dv_feed_hotspot : 0;
             m->tx_start();
+            mic_eq_reset();             /* a new transmission: no EQ ring-over from the last */
             play_audio_start();
         }
         if (radio_tx_end && !tx_stopping) {     /* the end asked: the mode's terminator */
@@ -409,12 +411,17 @@ static void link_run(void)
             m->tx_stop();
         }
         while ((n = (int)(ring_mic.wr - ring_mic.rd)) > 0) {
+            static int16_t mic[256];
             if (n > 256)
                 n = 256;
             t0 = ticks();
             for (int i = 0; i < n; i++)
-                if (!m->tx_sample(dv_send_mic(ring_mic.x[(ring_mic.rd + (uint32_t)i) & (LINK_RING - 1)]),
-                                  out + i * per) && !tx_sent)
+                mic[i] = dv_send_mic(ring_mic.x[(ring_mic.rd + (uint32_t)i) & (LINK_RING - 1)]);
+            /* the transmit microphone EQ (mic_eq.h): shapes the 24 kHz
+               microphone block before the vocoder; nothing when Flat/off */
+            mic_eq_run(mic, n);
+            for (int i = 0; i < n; i++)
+                if (!m->tx_sample(mic[i], out + i * per) && !tx_sent)
                     tx_sent = 1;
             ring_mic.rd += (uint32_t)n;
             t0 = ticks() - t0;
@@ -638,6 +645,8 @@ static void voc_task(void *arg)
         int got = xQueueReceive(voc_queue, &j, pdMS_TO_TICKS(5)) == pdTRUE;
 
         link_run();
+        if (!transmitting && !radio_tx.on && radio_want_tx <= 0)
+            mic_eq_poll();              /* a new curve is made while receiving (mic_eq.h) */
         tone_run();
         if (voc_tick_hook)
             voc_tick_hook();            /* the hotspot's transcoders (hs_xcode.h) */

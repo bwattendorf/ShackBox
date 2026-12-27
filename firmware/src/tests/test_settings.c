@@ -3878,7 +3878,10 @@ static void test_job_block(void)
     CHECK_EQ((int)offsetof(struct settings, pad_j11r), AT + 41);
     CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j11r, 3);
     AT_JOB(12);
-    AT_JOB(13);
+    /* job 13 (app/mic_eq.c) took its line: the microphone equalizer */
+    CHECK_EQ((int)offsetof(struct settings, mic_eq), AT + 48);
+    CHECK_EQ((int)offsetof(struct settings, pad_j13r), AT + 49);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j13r, 3);
     AT_JOB(14);
     AT_JOB(15);
     CHECK_EQ((int)offsetof(struct settings, tx_delay), AT + 4 * 15);    /* job 16: TX Delay */

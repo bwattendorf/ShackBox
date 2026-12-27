@@ -39,6 +39,22 @@ int main(void) {
         int got = tone_mdb(&e, 2000.0);
         CHECK(got - lift < 200 && lift - got < 200);
     }
+    /* the microphone curve: the same shape, but no frequency above 0 dB */
+    for (int r = 0; r < 4; r++) {
+        CHECK(sbx_eq_design_mic(SBX_EQ_K9EID, rates[r], NULL, &e) == 0);
+        CHECK(e.n > 0 && e.rate == rates[r]);
+        for (int f = 20; f < rates[r] / 2; f += 7) CHECK(sbx_eq_response_mdb(&e, f) <= 0);
+        /* the shape is kept: presence still well above the cut lows */
+        CHECK(sbx_eq_response_mdb(&e, 2000) - sbx_eq_response_mdb(&e, 150) > 5000);
+    }
+    /* Flat stays identity; a user curve that boosts is cut to 0 dB */
+    CHECK(sbx_eq_design_mic(SBX_EQ_FLAT, 12000, NULL, &e) == 0 && e.n == 0);
+    int16_t gm[5] = { 0, 0, 120, 0, 0 };
+    CHECK(sbx_eq_design_mic(SBX_EQ_USER, 12000, gm, &e) == 0);
+    for (int f = 20; f < 6000; f += 7) CHECK(sbx_eq_response_mdb(&e, f) <= 0);
+    CHECK(sbx_eq_design_mic(SBX_EQ_K9EID, 16000, NULL, &e) == -SBX_EQ_E_RATE);
+    CHECK(sbx_eq_design_mic(SBX_EQ_K9EID, 12000, NULL, NULL) == -SBX_EQ_E_ARG);
+
     CHECK(sbx_eq_design(SBX_EQ_FLAT, 12000, NULL, &e) == 0 && e.n == 0);
     int16_t s[4] = { -32768, -1, 7, 32767 };
     CHECK(sbx_eq_run(&e, s, 4) == 0 && s[0] == -32768 && s[1] == -1 && s[2] == 7 && s[3] == 32767);
