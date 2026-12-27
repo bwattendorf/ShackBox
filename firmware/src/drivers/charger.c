@@ -7,6 +7,8 @@
  *   watchdog), 192 mA, 8.384 V, input 500 mA. That is what we find.
  * - The detector (MAX14656) says what the source is: its register 3, low
  *   four bits, mapped to a kind 0..5 (DETECT[]). Stock only reads it.
+ *   No code of its gives kind 5: we take that for the DC jack, known by
+ *   the input's voltage (KIND_DC) [INF].
  * - Per kind, a limit on the input current and, with the radio on, the
  *   charge current (INPUT_MA[], CHARGE_MA[]: stock's table, the column it
  *   uses while on). Stock charges with more while off; we keep the
@@ -49,6 +51,7 @@ static const uint8_t DETECT[16] = { 0, 1, 3, 3, 1, 2, 4, 1, 0, 0, 0, 0, 4, 0, 0,
 /* each kind's input limit and, with the radio on, charge current (mA) */
 static const uint16_t INPUT_MA[6] = { 500, 500, 1000, 1500, 2000, 2800 };
 static const uint16_t CHARGE_MA[6] = { 64, 64, 64, 192, 192, 192 };
+#define KIND_DC 5                       /* external DC: the row no detector code gives */
 
 struct charger_state charger = { .enabled = 1 };
 uint16_t charger_regs[32];
@@ -125,30 +128,7 @@ void charger_poll(void)
     }
     charger.ok = 1;
     charger.status = st;
-    charger.source = !!(st & ST_SOURCE);
-    charger.type = 0;
-    charger.usb_code = -1;
-    if (charger.source && !charger_detector_reg(3, &code)) {
-        charger.type = DETECT[code & 15];
-        charger.usb_code = code;
-    }
-    want = charger.source && charger.enabled;
-
-    if (charger.source) {               /* the input's limit, charging or not */
-        charger.input_ma = INPUT_MA[charger.type];
-        set_reg(0x0E, (uint16_t)(charger.input_ma / 50 << 8));
-    }
-    if (want) {
-        charger.charge_ma = CHARGE_MA[charger.type];
-        set_reg(0x04, MAX_VOLTAGE);
-        set_reg(0x02, (uint16_t)(charger.charge_ma / 64 << 6));
-        set_reg(0x00, OPTION0_CHARGE);
-    } else {
-        charger.charge_ma = 0;
-        set_reg(0x00, OPTION0_INHIBIT);
-    }
-
-    /* the ADC's last one-shot, then the next */
+    /* the ADC's last one-shot, before the source's kind: its voltage says DC */
     if (!charger_reg(0x28, &v)) {
         charger.ichg_ma = (v >> 8 & 0x7F) * 64;
         charger.idchg_ma = (v & 0x7F) * 256;
@@ -169,6 +149,36 @@ void charger_poll(void)
     }
     if (!charger_reg(0x2A, &v))
         charger.iin_ma = (v >> 8) * 50;
+    charger.source = !!(st & ST_SOURCE);
+    charger.type = 0;
+    charger.usb_code = -1;
+    if (charger.source && !charger_detector_reg(3, &code)) {
+        charger.type = DETECT[code & 15];
+        charger.usb_code = code;
+    }
+    /* The DC jack: the detector sees only the USB port, so a PC there kept
+       the input at 500 mA and the charge at 64 with 13.8 V in (found by
+       F4JGF, github.com/Sebradio/Open705 c5a0466, MIT). Only by a voltage
+       read at this poll: an unread one leaves the detector's kind. */
+    if (charger.source && !unread && charger.vbus_mv > CHARGER_DC_MV)
+        charger.type = KIND_DC;
+    want = charger.source && charger.enabled;
+
+    if (charger.source) {               /* the input's limit, charging or not */
+        charger.input_ma = INPUT_MA[charger.type];
+        set_reg(0x0E, (uint16_t)(charger.input_ma / 50 << 8));
+    }
+    if (want) {
+        charger.charge_ma = CHARGE_MA[charger.type];
+        set_reg(0x04, MAX_VOLTAGE);
+        set_reg(0x02, (uint16_t)(charger.charge_ma / 64 << 6));
+        set_reg(0x00, OPTION0_CHARGE);
+    } else {
+        charger.charge_ma = 0;
+        set_reg(0x00, OPTION0_INHIBIT);
+    }
+
+    /* the ADC's next one-shot, read at the next poll */
     charger_write(0x3A, ADC_ONE_SHOT);
 
     charger.charging = want && (st & ST_CHARGING);
