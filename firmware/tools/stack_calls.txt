@@ -29,6 +29,13 @@ __udivmodsi4: -
 
 # ------------------------------------------------------- the remote task
 remote_task: =remote_task_extend:3 =remote_task_poll:1
+# the street map behind the APRS radar (aprs_map_card.c, aprs_map.c): the
+# file's reader, and the lines drawn (no label callback given)
+~7mapfile10fetch_into: aprs_map_card.c:src_read aprs_map_card.c:src_size
+~7mapfile4open: aprs_map_card.c:src_read aprs_map_card.c:src_size
+~10TileReader6crc_of: aprs_map_card.c:src_read aprs_map_card.c:src_size
+~5tiles8open_map: aprs_map_card.c:src_read aprs_map_card.c:src_size
+~16sbx_mapfile_draw: aprs_map.c:seg_cb
 # the commands (remote.h struct remote_command) and the links
 remote_poll: %commands %common %ui_commands %usb_link %netcon_link %web_links %config
 remote_open: %usb_link %netcon_link %web_links
@@ -130,6 +137,7 @@ udp_peer_poll: rx_in rx_in1 rx_in2
 # ------------------------------------------------------------ the voc task
 link_run: %dv_m17 %dv_dmr %dv_p25 %dv_ysf %dv_nxdn48 %dv_nxdn96 %dv_dstar %dv_gen voc_ticks xc_tick
 voc_task: %dv_m17 %dv_dmr %dv_p25 %dv_ysf %dv_nxdn48 %dv_nxdn96 %dv_dstar %dv_gen voc_ticks xc_tick
+~5eq_if11design_into: ~2eq10design_mic         # the microphone equalizer (sbx_eq_design_mic)
 voc_tx_start: %*_mode
 voc_tx_sample: %*_mode
 voc_tx_stop: %*_mode
