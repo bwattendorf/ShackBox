@@ -315,7 +315,7 @@ static void draw(uint32_t now)
     for (; k < DAYS; k++)
         lv_label_set_text(u.day[k], "");
     /* the data source's credit (Open-Meteo asks for it, CC BY 4.0) */
-    lv_label_set_text(u.credit, tr(st.source == 1 ? STR_WX_CREDIT_WORLD : STR_WX_CREDIT));
+    lv_label_set_text(u.credit, st.source == 1 ? tr(STR_WX_CREDIT_WORLD) : tr(STR_WX_CREDIT));
     if (!sbx_wx_space_in(u.w, &sp))
         wx_space_text(&sp, t, sizeof t);
     else

@@ -80,6 +80,8 @@ ifeq ($(SDL),1)
 SIM_CFLAGS += -DSIM_SDL=1 $(shell sdl2-config --cflags)
 SIM_LIBS   += $(shell sdl2-config --libs)
 endif
+# the APRS radar's street map draws with MAP.BIN's own lines (app/aprs_map.c)
+SIM_SRC += apps/map/map_draw.c
 
 sim_objs = $(patsubst %,$(SIM_OUT)/obj/%.o,$(basename $(1)))
 SIM_OBJ  := $(call sim_objs,$(SIM_SRC))
