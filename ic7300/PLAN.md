@@ -21,7 +21,7 @@ reported by EA2OY in LINCE-7300's documents; **[open]** not confirmed.
 | Time | The radio's own clock, local time, whole seconds [source]. The radio has no other time source |
 | SD card | Two files open at once. No list of a folder's files [source] |
 | Settings | One small file per app [source] |
-| Tuning | An app can set the frequency, 30 kHz to 74.8 MHz. It can not read or set the mode [source], so the operator sets AM or USB |
+| Tuning | An app can set the frequency, 30 kHz to 74.8 MHz, and the mode. It can not read the mode [source], so it could not put it back: our apps leave the mode alone and ask the operator to set AM or USB |
 | Work in the background | Threads of the lowest priority, stack up to 64 KB [source] |
 | Memory | 155,648 bytes for an app's code and small data together [tool]; 1,042,000 bytes left of a 1 MB area, and another 256 KB [tool] |
 | Transmit | Possible, with a permission called "tx". **We do not ask for it** |

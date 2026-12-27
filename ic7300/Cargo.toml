@@ -1,0 +1,22 @@
+# The IC-7300 apps: a workspace of their own, so the IC-705's build never
+# sees them. The mode crates are ShackBox's own, used where they are.
+[workspace]
+resolver = "2"
+members = ["kit"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Bruce, W1BAW"]
+repository = "https://github.com/bwattendorf/ShackBox"
+
+[profile.dev]
+panic = "abort"
+opt-level = 2
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1
