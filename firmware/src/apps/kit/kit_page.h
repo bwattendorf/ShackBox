@@ -42,10 +42,12 @@ extern const struct kit_shell kit_page_shell;
 int kit_page_open(void);                /* 1: built, and not closed */
 void kit_page_close(void);              /* the page's closed(), once */
 
+/* SDK: private */
 /* back to ShackBox, on its SET > WLAN Set (the network, Root certificates)
  * instead of the page this app was started from */
 void kit_page_wlan_set(void);
 
+/* SDK: public */
 /* a note over the page for a few seconds (menu_ui_note's look); any page */
 void kit_note(const char *t);
 void kit_note_in(const char *t, uint32_t colour);

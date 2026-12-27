@@ -12,6 +12,7 @@ enum key {
 };
 
 const char *key_name(enum key k);
+/* SDK: private */
 /* The microphone's keys, from the ADC: call every few ms, from the task
  * that owns the ADC, before keys_event(). Returns the reading. */
 unsigned keys_mic_sample(void);
@@ -23,4 +24,5 @@ int keys_event(void);
  * its release too */
 int keys_from_start(void);
 
+/* SDK: public */
 #endif

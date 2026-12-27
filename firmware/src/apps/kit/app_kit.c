@@ -380,6 +380,9 @@ static void card_ready(void)
        this start only: the file's "left ON" is ShackBox's own); Max TX Power: 100 % and Auto TX
        minutes 10 unless saved */
     tx_carried = handover_tx_take(HANDOVER);
+#ifdef APP_KIT_RX_ONLY                  /* the SDK's kit (app_kit_sdk.c): Transmit OFF in its apps, whatever ShackBox had */
+    tx_carried &= ~(TX_CARRY_ON | TX_CARRY_FPGA);
+#endif
     if (!cp_kit_load(kit_launch()) && (tx_carried & TX_CARRY_CP))   /* a code plug channel in force before it */
         LOGW("the code plug channel ShackBox is on did not come with the start: Transmit OFF");
     tx_enable_load_carried(&s, tx_carried);

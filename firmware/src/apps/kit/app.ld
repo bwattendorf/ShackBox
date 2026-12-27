@@ -35,14 +35,14 @@ SECTIONS {
         /* APP.BIN's .stagemem buffers (include/stage_mem.h), if the app
            links one of their files: its own .bss here, cleared, not in
            the staging area's part it lends */
-        *(EXCLUDE_FILE(*lib/mmu.o) .bss*) *(COMMON) *(.stagemem*) *lib/mmu.o(.bss)
+        *(EXCLUDE_FILE(*mmu.o) .bss*) *(COMMON) *(.stagemem*) *mmu.o(.bss)
         . = ALIGN(4);
         __bss_used = .;
     } > RAM
-    .mmu_table (NOLOAD) : ALIGN(0x4000) { __mmu_table = .; *lib/mmu.o(.bss.table) __bss_end = .; } > RAM
+    .mmu_table (NOLOAD) : ALIGN(0x4000) { __mmu_table = .; *mmu.o(.bss.table) __bss_end = .; } > RAM
     /* the LCD's drawing lines: drawn into for every frame, so cached, here;
        not cleared (filled before they are read) */
-    .lowram (NOLOAD) : ALIGN(8) { *gui/lv_port.o(.lowram*) } > RAM
+    .lowram (NOLOAD) : ALIGN(8) { *lv_port.o(.lowram*) } > RAM
     __kit_free_start = ALIGN(., 4096);
     __kit_free_end = ORIGIN(RAM) + LENGTH(RAM);
     .stagelow (NOLOAD) : { *(.lowram*) } > STAGELOW

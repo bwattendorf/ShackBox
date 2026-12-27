@@ -1,11 +1,11 @@
 /* The app's side of the launch block (lib/launch.h, docs/APP_PLATFORM.md):
  * what ShackBox told the app to do, and what the app hands back. Nothing
  * here can turn Transmit ON, raise a power or key the radio: an argument
- * is data, and an app that transmits still asks gen_tx and tx_guard after
- * the operator's own touch. */
+ * is data. */
 #ifndef KIT_LAUNCH_H
 #define KIT_LAUNCH_H
 
+/* SDK: private */
 #include "launch.h"
 
 /* main(), before the tasks: the block read (ignored whole if it is not
@@ -14,6 +14,7 @@ void kit_launch_take(void);
 /* any task: what ShackBox said (nothing set after a power-on, or from an
  * older ShackBox) */
 const struct launch_in *kit_launch(void);
+/* SDK: public */
 /* the argument @key's value ("peer=W1AW"), 0 if not given */
 const char *kit_launch_arg(const char *key);
 
@@ -25,9 +26,12 @@ const char *kit_launch_arg(const char *key);
  * left on @hz in @mode (radio.h RADIO_*, -1 as it was): ShackBox comes
  * back there and not where it was (app_def keep_tune does it by itself) */
 int kit_out_msg(const char *t);
+/* SDK: private */
 int kit_out_log(const char *adif);
+/* SDK: public */
 int kit_out_tuned(int rx, uint32_t hz, int mode);
 
+/* SDK: private */
 /* The one-touch LOG key of a card app: a contact it made into the one
  * whole-radio logbook. Builds one ADIF record from what the app knows and
  * hands it back through kit_out_log; the frequency is receiver 0's now, and
@@ -64,5 +68,6 @@ void kit_launch_finalize(void);
  * kit_out_qso's own 0/-1 return is unchanged. */
 int kit_log_count(void);
 int kit_log_full(void);
+/* SDK: public */
 
 #endif

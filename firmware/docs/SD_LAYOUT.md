@@ -73,6 +73,8 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
                             private (docs/WINLINK.md)
     MORSE\                  the Morse trainer: TRAINER.SET, PROGRESS.BIN, SCORES.TXT,
                             your training files NAME.TXT (docs/MORSE.md)
+    APPDATA\                the card apps' own files (kit_file.h, the SDK), a folder an app:
+                            APPDATA\COUNTER\.. ; made by an app's first write
     XARA\                   XARA.BIN's card queue: XARA.TXT, SEND.BIN, SENT.BIN, RECV.BIN
 ```
 
@@ -95,7 +97,7 @@ folder it uses itself: at every start, once the card is open (`main.c`
 screen), each of these, where missing, in this order (a folder after
 the one it is in):
 
-- `\SHACKBOX` and each folder of the tree above but `XARA`;
+- `\SHACKBOX` and each folder of the tree above but `APPDATA` and `XARA`;
 - `\IC-705\APPS` (the apps, `docs/APPS.md`) and `\IC-705\SAT` (the
   satellites' `TLE.TXT`, `SATS.TXT`, `docs/SAT.md`);
 - `\SHACKBOX\XARA`.

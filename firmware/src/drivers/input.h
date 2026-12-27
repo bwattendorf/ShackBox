@@ -20,6 +20,7 @@ struct input_event {
                                            it): an event as ever, but no hand (tx_guard_operator) */
 };
 
+/* SDK: private */
 /* The drivers started, the touch calibration read from the EEPROM. Before
  * the tasks start: it reads the EEPROM. */
 void input_start(void);
@@ -29,6 +30,7 @@ void input_start(void);
 int input_get(struct input_event *e);
 /* the dials' turns so far not counted (a start: the encoders' lines settle) */
 void input_dials_drop(void);
+/* SDK: public */
 const char *input_name(const struct input_event *e);   /* for logs */
 
 #endif

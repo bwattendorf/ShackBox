@@ -69,6 +69,7 @@ const char *ui_theme_key(int n);        /* "classic", "night" .. (the log; Engli
 extern uint32_t ui_th[UI_ROLES];
 extern uint8_t ui_th_wf;
 extern uint8_t ui_th_radius, ui_th_shape, ui_th_list;  /* its tile style, always in range */
+/* SDK: private */
 void ui_theme_use(const struct ui_theme *t);
 /* the theme in use, whole (the editor starts from it) */
 void ui_theme_get(struct ui_theme *t);
@@ -125,4 +126,5 @@ int ui_thm_parse(const char *text, int len, struct ui_theme *t, struct ui_thm_re
  * does not fit (UI_THM_MAX always does) */
 int ui_thm_write(const struct ui_theme *t, const char *title, char *out, int size);
 
+/* SDK: public */
 #endif
