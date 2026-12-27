@@ -1833,6 +1833,7 @@ TESTS += ardop
 # test_usb_tx: the PC's sound on the PC carrier, its level watched
 TESTS += usb_tx
 export TEST_SRC_usb_tx := drivers/tx_guard.c
+export TEST_SRC_usb_pass := drivers/usb_desc.c
 # MAP.BIN's drawing and text (apps/map/map_draw.c), pure: the test includes it
 TESTS += map_draw
 # test_aprs_map: the street map behind the APRS radar (app/aprs_map.c, RC1

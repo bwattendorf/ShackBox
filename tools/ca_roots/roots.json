@@ -71,62 +71,86 @@
   },
   "hosts": {
     "shackbox.app": {
-      "roots": ["ISRG_Root_X1"],
+      "roots": [
+        "ISRG_Root_X1"
+      ],
       "front": "GitHub Pages (Fastly edge)",
       "leaf_issuer": "Let's Encrypt",
       "note": "HTTPS site and online-update manifest/files."
     },
     "api.weather.gov": {
-      "roots": ["ISRG_Root_X1"],
+      "roots": [
+        "ISRG_Root_X1"
+      ],
       "front": "NWS (api.weather.gov / *.weather.gov)",
       "leaf_issuer": "Let's Encrypt",
       "note": "WEATHER page forecast and alerts (NWS)."
     },
     "services.swpc.noaa.gov": {
-      "roots": ["Amazon_Root_CA_1"],
-      "alt_roots": ["Starfield_Services_Root_G2"],
+      "roots": [
+        "Amazon_Root_CA_1"
+      ],
+      "alt_roots": [
+        "Starfield_Services_Root_G2"
+      ],
       "front": "Amazon CloudFront",
       "leaf_issuer": "Amazon RSA 2048 Mxx",
       "note": "Space-weather (SWPC) solar/propagation. Amazon Root CA 1 is cross-signed by Starfield Services Root G2; shipping either anchors the chain."
     },
     "wspr.live": {
-      "roots": ["ISRG_Root_X1"],
+      "roots": [
+        "ISRG_Root_X1"
+      ],
       "front": "self-hosted",
       "leaf_issuer": "Let's Encrypt",
       "note": "WSPR 'who heard me' query API."
     },
     "api.winlink.org": {
-      "roots": ["Amazon_Root_CA_1"],
+      "roots": [
+        "Amazon_Root_CA_1"
+      ],
       "front": "AWS (*.winlink.org)",
       "leaf_issuer": "Amazon RSA 2048 Mxx",
       "note": "Winlink HTTPS gateway list (carries the ham's API key). CMS mail login is plain CMS telnet (no TLS)."
     },
     "report.pskreporter.info": {
-      "roots": ["GTS_Root_R4"],
+      "roots": [
+        "GTS_Root_R4"
+      ],
       "front": "Google Trust Services leaf",
       "leaf_issuer": "GTS WE1 (ECDSA)",
       "note": "PSKReporter HTTPS retrieve ('who heard me'). The spot UPLOAD is plain UDP IPFIX (no TLS, no cert). GTS Root R4 is EC P-384: the module must do ECDHE-ECDSA."
     },
     "dvref.com": {
-      "roots": ["ISRG_Root_X1", "GTS_Root_R4", "GTS_Root_R1"],
+      "roots": [
+        "ISRG_Root_X1",
+        "GTS_Root_R4",
+        "GTS_Root_R1"
+      ],
       "front": "Cloudflare",
       "leaf_issuer": "Let's Encrypt or Google Trust Services (rotates)",
       "note": "DVRef DV room/network lists. Cloudflare serves a Let's Encrypt (ISRG) or a Google (GTS) leaf depending on the day and the negotiated key type, so all three anchors are needed to be safe."
     },
     "db1.wspr.live": {
-      "roots": ["ISRG_Root_X1"],
+      "roots": [
+        "ISRG_Root_X1"
+      ],
       "front": "self-hosted, as wspr.live",
       "leaf_issuer": "Let's Encrypt (taken from wspr.live's row, not seen for this name)",
       "note": "The Heard Map's query host (crates/heardmap WSPR_HOST). NOT SEEN: if its chain ends elsewhere the link is refused, nothing is sent."
     },
     "retrieve.pskreporter.info": {
-      "roots": ["GTS_Root_R4"],
+      "roots": [
+        "GTS_Root_R4"
+      ],
       "front": "as report.pskreporter.info",
       "leaf_issuer": "GTS (taken from report.pskreporter.info's row, not seen for this name)",
       "note": "The Heard Map's query host (crates/heardmap PSK_HOST). NOT SEEN: if its chain ends elsewhere the link is refused, nothing is sent."
     },
     "lotw.arrl.org": {
-      "roots": ["Go_Daddy_Root_G2"],
+      "roots": [
+        "Go_Daddy_Root_G2"
+      ],
       "front": "not looked into",
       "leaf_issuer": "GoDaddy TLS Intermediate CA EV - R1v1",
       "note": "LOG SEND's upload of signed logs, only over a checked link. Seen 2026-12-26: the server sends the leaf, the intermediate, GoDaddy TLS Root CA - R1 cross-signed by G2, and G2; with G2 alone trusted it verifies. If that cross certificate is ever left out, the second below is the one to add (docs/cloud/root-certs.md).",
@@ -138,6 +162,46 @@
         "not_after": "2040-08-24",
         "sha256_der": "25cf3da8e9b97addbf92543c2b82527c8a4e2cff2062a6483040d4b64ace719f"
       }
+    },
+    "xmldata.qrz.com": {
+      "roots": [
+        "ISRG_Root_X1"
+      ],
+      "front": "own server",
+      "leaf_issuer": "Let's Encrypt YE2",
+      "note": "QRZ call look-up. Its chain ends at ISRG Root X2, cross-signed by X1. Chain seen 2026-12-27 from a PC (TLS connection only, no request sent)."
+    },
+    "logbook.qrz.com": {
+      "roots": [
+        "ISRG_Root_X1"
+      ],
+      "front": "own server",
+      "leaf_issuer": "Let's Encrypt YE2",
+      "note": "LOG SEND to the QRZ logbook. Its chain ends at ISRG Root X2, cross-signed by X1. Chain seen 2026-12-27 from a PC (TLS connection only, no request sent)."
+    },
+    "www.eqsl.cc": {
+      "roots": [
+        "Go_Daddy_Root_G2"
+      ],
+      "front": "own server",
+      "leaf_issuer": "GoDaddy TLS Intermediate CA DV - R1v1",
+      "note": "LOG SEND to eQSL. GoDaddy TLS Root CA - R1, cross-signed by G2. Chain seen 2026-12-27 from a PC (TLS connection only, no request sent)."
+    },
+    "clublog.org": {
+      "roots": [
+        "ISRG_Root_X1"
+      ],
+      "front": "own server",
+      "leaf_issuer": "Let's Encrypt YR2",
+      "note": "LOG SEND to Club Log (nothing connects without an API key). Chain seen 2026-12-27 from a PC (TLS connection only, no request sent)."
+    },
+    "www.hamqth.com": {
+      "roots": [
+        "ISRG_Root_X1"
+      ],
+      "front": "own server",
+      "leaf_issuer": "Let's Encrypt YR2",
+      "note": "HamQTH call look-up and LOG SEND. Chain seen 2026-12-27 from a PC (TLS connection only, no request sent)."
     }
   }
 }

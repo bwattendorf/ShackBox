@@ -563,8 +563,13 @@ static const struct wifi_root_host wifi_roots_hosts_embedded[] = {
     { "db1.wspr.live", "shackbox_isrg_root_x1.der" },
     { "retrieve.pskreporter.info", "shackbox_gts_root_r4.der" },
     { "lotw.arrl.org", "shackbox_go_daddy_root_g2.der" },
+    { "xmldata.qrz.com", "shackbox_isrg_root_x1.der" },
+    { "logbook.qrz.com", "shackbox_isrg_root_x1.der" },
+    { "www.eqsl.cc", "shackbox_go_daddy_root_g2.der" },
+    { "clublog.org", "shackbox_isrg_root_x1.der" },
+    { "www.hamqth.com", "shackbox_isrg_root_x1.der" },
 };
-#define WIFI_ROOTS_HOSTS_EMBEDDED_N 10
+#define WIFI_ROOTS_HOSTS_EMBEDDED_N 15
 
-/* 6 roots, 6104 B DER total; 10 hosts mapped. */
+/* 6 roots, 6104 B DER total; 15 hosts mapped. */
 #endif

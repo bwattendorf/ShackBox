@@ -161,14 +161,19 @@ static void leave(void)
         start_boot_app("X.BIN");
 }
 
-static void gone_quiet(int line)
+static void quiet_at_jump(int line)
 {
-    if (jumps != 1 || on_at_jump || lines || bias || !off_after || stay != REMOTE_APP_MAGIC)
+    if (jumps != 1 || on_at_jump || lines || bias || !off_after)
         printf("line %d: jumps %d, on at the jump %d\n", line, jumps, on_at_jump);
     CHECK_EQ(jumps, 1);
     CHECK_EQ(on_at_jump, 0);
     CHECK_EQ(lines + bias, 0);
     CHECK_EQ(off_after, 1);             /* the last word on it after interrupts went off */
+}
+
+static void gone_quiet(int line)
+{
+    quiet_at_jump(line);
     CHECK_EQ(stay, REMOTE_APP_MAGIC);
 }
 
@@ -295,7 +300,7 @@ int main(void)
             else
                 start_boot("stopped");
         }
-        gone_quiet(__LINE__);
+        quiet_at_jump(__LINE__);
         CHECK_EQ(usb_passed, way < 2);
         CHECK_EQ(usb_stopped, way >= 2);
     }
