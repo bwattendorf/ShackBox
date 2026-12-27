@@ -1340,7 +1340,7 @@ DTMF_TX_SENDING=SEND: sending (SEND again stops)
 DTMF_TX_STOP=STOP
 
 # src/app/hotspot_ui.c
-HOTSPOT_REFLECTOR_XRF_AND_THREE=Reflector: XRF and three digits (XRF012)
+HOTSPOT_REFLECTOR_XRF_AND_THREE=Reflector: XRF and 3 digits, or XLX (XRF012, XLX307)
 HOTSPOT_HOST_A_NAME_OR=Host: a name or IPv4 (XRFnnn.xreflector.net names are gone)
 HOTSPOT_LINK=LINK
 HOTSPOT_HEARD=HEARD
@@ -1390,6 +1390,8 @@ HOTSPOT_LIST_SEARCH_PROMPT=Search: part of a name, or of a number, then OK
 HOTSPOT_LIST_PICKED=%s picked
 HOTSPOT_LIST_XLX_DMR=XLX: not on the DMR link yet
 HOTSPOT_LIST_FCS_NOT_BUILT=FCS link not built yet
+HOTSPOT_LIST_REF_REG=REF: needs D-STAR registration
+HOTSPOT_LIST_DCS_NOPROTO=DCS: no open link protocol
 HOTSPOT_LIST_NOT_BUILT=link not built yet
 HOTSPOT_LIST_LINKED_TO=; linked: %s
 HOTSPOT_NOT_LINKED=not linked
