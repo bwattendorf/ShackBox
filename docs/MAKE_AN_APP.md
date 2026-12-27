@@ -11,8 +11,9 @@ ShackBox back. Nothing is written into the radio itself.
 |---|---|
 | The first app you will build | Your app in the radio's APPS list |
 
-**PC-tested, radio check pending.** No app made with this SDK has run on a radio
-yet. The pictures are from the PC simulator.
+**Tried on a radio** (2026-12-27): the template, built on Windows with this
+guide, ran on an IC-705 and went back to ShackBox. The examples are PC-tested
+only. The pictures are from the PC simulator.
 
 ## Before you start: two things to know
 
@@ -202,10 +203,10 @@ tree instead: [APP_SPEC.md](APP_SPEC.md).
 
 | | Linux (x86-64) | Windows | macOS |
 |---|---|---|---|
-| `compiler` | yes | not tried | not tried |
-| `new`, `build`, `copy` | yes, in an automatic test | only under Wine: the same files as on Linux | not tried |
+| `compiler` | yes | yes (Windows 11) | not tried |
+| `new`, `build`, `copy` | yes, in an automatic test | yes (Windows 11), `copy` to a folder | not tried |
 | `test` | yes, in an automatic test | WSL: not tried | does not work |
-| On a radio | not yet | not yet | not yet |
+| On a radio | not yet | the template, sent over USB | not yet |
 
 ## Prompt for Claude
 

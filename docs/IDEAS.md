@@ -2879,6 +2879,13 @@ their dates and commits as recorded.
   frames a second the screen takes, then sound.
 - Controls to try: the main dial turns, touch zones walk and fire. PTT stays
   PTT: it is never a fire key.
+- Looked at 2026-12-27 (doomgeneric's source, the 1.0.0-rc.2 SDK; nothing built
+  yet). An SDK app has about 4.8 MB free. What the SDK lacks for it:
+  - a part of a big file read from the card (`kit_file_read` reads whole files
+    of 64 KB at most; a WAD is megabytes);
+  - a task of the app's own with a stack of its own: Doom's code calls itself,
+    and `sdk.py build` refuses that, rightly, for the page's task;
+  - sound out, for later.
 
 ### Repeater offset presets (Bruce, 2026-12-27, agreed for rc.3)
 
