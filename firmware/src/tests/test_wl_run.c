@@ -156,6 +156,39 @@ int ardop_data_link(int *idle)
     return attached ? alink : ARDOP_LINK_ENDED;
 }
 
+/* the packet stream stands in for pkt_link's PKT_DATA owner the same way
+ * (the connected link is the aprs task's, not keyed here): the same
+ * socket to the far gateway, driven by plink */
+static int plink = PKT_DATA_WAIT, pattached;
+int pkt_link_data_attach(void)
+{
+    if (pattached)
+        return -1;
+    pattached = 1;
+    return 0;
+}
+void pkt_link_data_detach(void) { pattached = 0; }
+int pkt_link_data_read(uint8_t *out, int cap)
+{
+    int n = pattached && plink == PKT_DATA_UP ? sock_read(out, cap) : 0;
+
+    if (pattached && plink == PKT_DATA_UP && sock < 0)
+        plink = PKT_DATA_ENDED;         /* the far end closed: the session over */
+    return n;
+}
+int pkt_link_data_write(const uint8_t *d, int n)
+{
+    if (!pattached || plink != PKT_DATA_UP)
+        return 0;
+    return sock_write(d, part_write && n > 7 ? 7 : n);
+}
+int pkt_link_data_link(int *idle)
+{
+    if (idle)
+        *idle = 1;
+    return pattached ? plink : PKT_DATA_ENDED;
+}
+
 /* ------------------------------------------------------------ the far end (a child process) */
 
 enum { FAR_TELNET = 1, FAR_WRONG_PASS = 2, FAR_REFUSE = 4 };
@@ -818,6 +851,64 @@ __attribute__((unused)) static void body_of(size_t used0)
     CHECK_EQ(host_heap_used, used0);
 }
 
+/* PACKET: the same B2F session over the packet connected mode's stream
+ * (nothing here keys: the link is the aprs task's, stood in for here) */
+__attribute__((unused)) static void packet(size_t used0)
+{
+    struct wl_head h;
+    uint32_t num;
+    int bits;
+
+    make_card();
+    fresh_station();
+    wl_password_set(PASS);
+    open_page();
+    CHECK_EQ(wl_ask_compose("K1ABC", "Hello from the field", "Over the air.", UTC), 0);
+    CHECK_EQ(finish(), WLR_OK);
+
+    /* the connection never comes up: given up in time, the stream let go */
+    plink = PKT_DATA_WAIT;
+    CHECK_EQ(wl_ask_connect(WL_ROUTE_PACKET, "QRMS-10"), 0);
+    for (int i = 0; i < 10; i++)
+        wl_poll();
+    CHECK(pattached);
+    CHECK_EQ(now_st().session, WLX_CONNECTING);
+    host_rtos_ticks += WL_LINK_WAIT_MS + 1;
+    CHECK_EQ(run_session(), WLX_FAILED);
+    CHECK(find_str(now_st().line, "not connected in time") != 0);
+    CHECK(!pattached);
+    CHECK(now_st().want_disc);
+    /* it ended before coming up */
+    plink = PKT_DATA_ENDED;
+    CHECK_EQ(wl_ask_connect(WL_ROUTE_PACKET, "QRMS-10"), 0);
+    CHECK_EQ(run_session(), WLX_FAILED);
+    CHECK(find_str(now_st().line, "no connection") != 0);
+
+    /* up: the whole session, the stream taking only 7 bytes a call */
+    far_start(0);
+    plink = PKT_DATA_WAIT;
+    part_write = 1;
+    CHECK_EQ(wl_ask_connect(WL_ROUTE_PACKET, "QRMS-10"), 0);
+    for (int i = 0; i < 10; i++)
+        wl_poll();
+    plink = PKT_DATA_UP;
+    CHECK_EQ(run_session(), WLX_DONE);
+    bits = far_end();
+    part_write = 0;
+    CHECK(bits >= 0 && (bits & LOGIN_OK));
+    CHECK(bits >= 0 && (bits & GOT_OURS));
+    CHECK(bits >= 0 && !(bits & SAW_PASS));         /* the password never travels */
+    CHECK_EQ(now_st().n[WL_SENT], 1);
+    CHECK_EQ(now_st().n[WL_IN], 1);
+    CHECK(now_st().want_disc);                      /* the page ends the packet link */
+    CHECK(!pattached);
+    CHECK_EQ(wl_row(WL_IN, 0, &h, &num), 0);
+    CHECK_STR(h.subject, "Net tonight");
+    close_page();
+    CHECK_EQ(host_heap_used, used0);
+    wl_password_forget();
+}
+
 int main(void)
 {
     size_t used0 = host_heap_used;
@@ -831,6 +922,7 @@ int main(void)
     telnet(used0);
     ardop(used0);
     body_of(used0);
+    packet(used0);
 #endif
     return check_done("test_wl_run");
 }

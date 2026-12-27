@@ -14,6 +14,14 @@
  *           (ardop.h ardop_data_*). The session is started only by the
  *           operator's CONNECT on the page (ardop_connect), through
  *           every ARDOP lock (GEN_TX_BENCH_ARDOP is 0: refused today)
+ *   PACKET  a packet RMS gateway over the air: the AX.25 connected mode
+ *           that the BBS uses (pkt_link.h pkt_link_data_*), 1200-baud
+ *           AFSK/FM. The B2F session rides the connected link's byte
+ *           stream, started only by the operator's CONNECT on the page
+ *           (pkt_link_data_connect), through every BBS transmit lock
+ *           (GEN_TX_BENCH_BBS is 0: refused today). The gateway call is
+ *           WINLINK.TXT's PACKET_GW (wl_cfg.h), job 18 keeping no settings
+ *           byte. The paid VARA speeds are not a packet thing and stay out.
  *
  * The account password: typed on the radio (wl_password_set), kept in RAM
  * only, never on the card and never in the log (log_secret), and given to
@@ -32,9 +40,9 @@
 #define WL_PASS_MAX    32
 #define WL_GW_MAX      10               /* a gateway's call: CALL or CALL-SSID */
 #define WL_TO_IN       200              /* the To line typed, at most */
-#define WL_LINK_WAIT_MS 120000          /* ARDOP: the session to come up, at most */
+#define WL_LINK_WAIT_MS 120000          /* ARDOP/PACKET: the session to come up, at most */
 
-enum { WL_ROUTE_TELNET, WL_ROUTE_ARDOP, WL_ROUTES };
+enum { WL_ROUTE_TELNET, WL_ROUTE_ARDOP, WL_ROUTE_PACKET, WL_ROUTES };
 
 /* the session, as the page shows it */
 enum {
@@ -76,7 +84,7 @@ struct wl_status {
     int last_job, result;               /* the last one finished: WLJ_*, WLR_* */
     int session;                        /* WLX_* */
     int route;
-    int want_disc;                      /* ARDOP: the mail is over, the page ends the session */
+    int want_disc;                      /* ARDOP/PACKET: the mail is over, the page ends the link */
     uint32_t done, total;               /* bytes of the message under way */
     int sent, received;                 /* this session */
     char line[80];                      /* the last status line (no secret in it) */
@@ -95,7 +103,9 @@ int wl_ask_delete(int box, uint32_t num);
 int wl_ask_compose(const char *to, const char *subject, const char *body, uint32_t utc);
 /* the gateway list's request (To INQUIRY, Subject REQUEST) into the outbox */
 int wl_ask_catalog(uint32_t utc);
-/* a session by @route; @gateway (ARDOP's) the gateway's call */
+/* a session by @route; @gateway (ARDOP's or PACKET's) the gateway's call.
+ * For PACKET the operator's CONNECT must also reach pkt_link_data_connect
+ * (the UI does both), as ARDOP's reaches ardop_connect. */
 int wl_ask_connect(int route, const char *gateway);
 void wl_ask_stop(void);
 /* after a READ answered WLR_OK: the text (NUL-ended, heap: vPortFree it),

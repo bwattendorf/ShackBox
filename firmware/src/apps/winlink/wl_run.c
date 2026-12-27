@@ -7,6 +7,7 @@
 #include "heap_room.h"
 #include "lib.h"
 #include "log.h"
+#include "pkt_link.h"
 #include "remote.h"
 #include "sd_paths.h"
 #include "settings.h"
@@ -57,7 +58,7 @@ struct mem {
     uint32_t sec_num, sec_at;           /* its message, its place; sec_num 0 none */
     struct fat_reader rd;
     uint32_t rd_num;
-    uint8_t pend[PUMP];                 /* ARDOP: B2F's bytes the stream has not taken yet */
+    uint8_t pend[PUMP];                 /* ARDOP/PACKET: B2F's bytes the stream has not taken yet */
     int pend_n;
 };
 
@@ -774,17 +775,38 @@ static int st_password(void *ctx, const char *call, char *out, int cap)
 
 /* ------------------------------------------------------------ the session */
 
+/* the over-the-air byte stream the B2F session rides: ARDOP's or the
+ * packet link's. The two link states line up (WAIT/UP/ENDED = 0/1/2), so
+ * the PH_LINK/PH_B2F code below uses the ARDOP_LINK_* names for both. */
+_Static_assert((int)ARDOP_LINK_WAIT == (int)PKT_DATA_WAIT && (int)ARDOP_LINK_UP == (int)PKT_DATA_UP &&
+                   (int)ARDOP_LINK_ENDED == (int)PKT_DATA_ENDED,
+               "ARDOP and packet link states must line up");
+static int ota_read(struct mem *m, uint8_t *b, int cap)
+{
+    return m->route == WL_ROUTE_PACKET ? pkt_link_data_read(b, cap) : ardop_data_read(b, cap);
+}
+static int ota_write(struct mem *m, const uint8_t *b, int n)
+{
+    return m->route == WL_ROUTE_PACKET ? pkt_link_data_write(b, n) : ardop_data_write(b, n);
+}
+static int ota_link(struct mem *m, int *idle)
+{
+    return m->route == WL_ROUTE_PACKET ? pkt_link_data_link(idle) : ardop_data_link(idle);
+}
+
 static void session_end(struct mem *m, int x, const char *line)
 {
     if (m->route == WL_ROUTE_TELNET)
         tcp_stream_close();
+    else if (m->route == WL_ROUTE_PACKET)
+        pkt_link_data_detach();
     else
         ardop_data_detach();
     in_free(m);
     m->phase = PH_NONE;
     m->rd_num = m->sec_num = 0;
     taskENTER_CRITICAL();
-    st.want_disc = m->route == WL_ROUTE_ARDOP;
+    st.want_disc = m->route == WL_ROUTE_ARDOP || m->route == WL_ROUTE_PACKET;
     st.job = WLJ_NONE;
     st.last_job = WLJ_CONNECT;
     st.result = x == WLX_DONE ? WLR_OK : WLR_CARD;
@@ -826,6 +848,12 @@ static int job_connect(struct mem *m)
             return WLR_NOMEM;
         m->phase = PH_TCP;
         status_line(WLX_CONNECTING, "Connecting to the CMS over Wi-Fi");
+    } else if (m->route == WL_ROUTE_PACKET) {
+        format(m->gw, sizeof m->gw, "%s", m->q.gw);
+        if (pkt_link_data_attach())
+            return WLR_NOMEM;
+        m->phase = PH_LINK;
+        status_line(WLX_CONNECTING, "Waiting for the packet connection (CONNECT)");
     } else {
         format(m->gw, sizeof m->gw, "%s", m->q.gw);
         if (ardop_data_attach())
@@ -939,9 +967,12 @@ static void session_turn(struct mem *m)
         status_line(WLX_LOGIN, "Logging in to the CMS");
     }
     if (m->phase == PH_LINK) {
-        link = ardop_data_link(0);
+        const char *name = m->route == WL_ROUTE_PACKET ? "Packet" : "ARDOP";
+
+        link = ota_link(m, 0);
         if (link == ARDOP_LINK_ENDED || now - m->t0 > WL_LINK_WAIT_MS) {
-            session_end(m, WLX_FAILED, link == ARDOP_LINK_ENDED ? "ARDOP: no connection" : "ARDOP: not connected in time");
+            format(line, sizeof line, "%s: %s", name, link == ARDOP_LINK_ENDED ? "no connection" : "not connected in time");
+            session_end(m, WLX_FAILED, line);
             return;
         }
         if (link != ARDOP_LINK_UP)
@@ -983,14 +1014,14 @@ static void session_turn(struct mem *m)
             return;
         }
     } else if (m->phase == PH_B2F) {
-        while ((n = ardop_data_read(b, sizeof b)) > 0)
+        while ((n = ota_read(m, b, sizeof b)) > 0)
             sbx_wl_rx(b, n);
-        link = ardop_data_link(&idle);
+        link = ota_link(m, &idle);
         /* what the stream did not take waits here: B2F's bytes are never dropped */
         if (link == ARDOP_LINK_UP && !m->pend_n && (n = sbx_wl_tx(m->pend, sizeof m->pend)) > 0)
             m->pend_n = n;
         if (link == ARDOP_LINK_UP && m->pend_n) {
-            n = ardop_data_write(m->pend, m->pend_n);
+            n = ota_write(m, m->pend, m->pend_n);
             memmove(m->pend, m->pend + n, (size_t)(m->pend_n - n));
             m->pend_n -= n;
         }
