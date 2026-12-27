@@ -4404,8 +4404,81 @@ static void test_lang_byte(void)
     CHECK_EQ(s.setup_done | s.tx_enable, 0);
 }
 
+/* A card from Open705 (or its Sebradio fork): the same names, mark and
+ * version 1, but its own fields from byte 130 on. Its call, IDs and keyer
+ * are kept, the rest is at the defaults: no field of ours reads a byte
+ * that means something else there. */
+static void test_open705_file(void)
+{
+    static const int sizes[] = { 156, 212, 216, 224, 240, 260, 292, 312, 316, 332 };
+
+    for (int call = 0; call < 2; call++)
+        for (int k = 0; k < (int)(sizeof sizes / sizeof sizes[0]); k++) {
+            static uint8_t old[332];
+            struct settings s, d;
+            int n = sizes[k];
+
+            if (!call && n == 312)
+                continue;                       /* nothing in it says whose it is: read as ours */
+            restart();
+            settings_get(&d);
+            memset(old, 0, sizeof old);
+            old[121] = (uint8_t)-20;            /* shared: the UTC offset */
+            if (call) {
+                memcpy(old + 130, "K1ABC", 6);
+                memcpy(old + 139, "705", 4);
+                put_le(old + 144, 1234567, 4);
+                put_le(old + 148, 7654321, 4);
+                put_le(old + 152, 4321, 2);
+                old[154] = 1;                   /* RDS off */
+            }
+            old[213] = 1;                       /* the keyer: reversed, 3.5, bars */
+            old[215] = 1;
+            old[217] = 35;
+            old[222] = 1;
+            memset(old + 256, 2, sizeof old - 256);     /* the fork's: P.AMP by band, offsets, talk groups */
+            old[313] = 3;                       /* the fork's CTCSS, TX+RX: our band plan choice */
+            put_version = 1;
+            put_file("SETTINGS.BIN", 900 + k, old, n, 1);
+            put_file("SETTINGS.BAK", 0, "", 0, 0);
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.utc_offset_q, -20);
+            CHECK_STR(s.my_call, call ? "K1ABC" : "");
+            CHECK_STR(s.my_note, call ? "705" : "");
+            CHECK_EQ(s.dmr_id, call ? 1234567u : 0u);
+            CHECK_EQ(s.p25_id, call ? 7654321u : 0u);
+            CHECK_EQ(s.nxdn_id, call ? 4321 : 0);
+            CHECK_EQ(s.rds_off, call);
+            CHECK_EQ(s.keyer_saved, n > 213);
+            CHECK_EQ(s.key_reverse, n > 215);
+            CHECK_EQ(s.key_ratio, n > 217 ? 35 : 0);
+            CHECK_EQ(s.batt_bars, n > 222);
+            CHECK_EQ(s.tx_region, 0);           /* no band plan chosen */
+            CHECK_EQ(s.tx_enable, 0);
+            CHECK_STR(s.ft8_call, d.ft8_call);
+            CHECK_EQ(s.scope_ref, d.scope_ref);
+            CHECK_EQ(s.scope_db_row, d.scope_db_row);
+            CHECK_EQ(s.lcd_light, d.lcd_light);
+            CHECK_EQ(s.tx_tot_min, d.tx_tot_min);
+            CHECK_EQ(s.tx_max_pct, d.tx_max_pct);
+            CHECK_EQ(s.comp_on, d.comp_on);
+            /* saved as ours, and read back the same */
+            CHECK_EQ(settings_save(), 0);
+            restart();
+            settings_load();
+            settings_get(&d);
+            CHECK_STR(d.my_call, s.my_call);
+            CHECK_EQ(d.dmr_id, s.dmr_id);
+            CHECK_EQ(d.tx_region, 0);
+        }
+    put_version = 1;
+}
+
 int main(void)
 {
+    make_card();
+    test_open705_file();
     make_card();
     test_no_card();
     make_card();
