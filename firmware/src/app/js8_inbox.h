@@ -4,7 +4,7 @@
  * heard directed at us is kept as a note, a QUERY MSGS from a station
  * queues that station's notes to be delivered, and a `>` relay (only when
  * relaying is turned on) queues the text to send on. The notes keep in one
- * card file, \IC-705\JS8INBOX.BIN.
+ * card file, \SHACKBOX\CONFIG\JS8INBOX.BIN.
  *
  * NO SETTINGS BYTE: the relay switch is in RAM and OFF at every start, and
  * the notes are the card file. Nothing here keys a radio. A delivery or a
@@ -57,7 +57,7 @@ int js8_inbox_pending_count(void);
 /* Queue note @i's delivery text (<to> MSG <body>) to send. */
 void js8_inbox_queue_deliver(int i);
 
-/* The card file \IC-705\JS8INBOX.BIN: the app reads it into a buffer and
+/* The card file \SHACKBOX\CONFIG\JS8INBOX.BIN: the app reads it into a buffer and
  * gives it here; and asks for the bytes to write back when dirty. */
 void js8_inbox_load(const uint8_t *buf, uint32_t len);
 uint32_t js8_inbox_save(uint8_t *buf, uint32_t cap);   /* bytes, or 0 (too small) */

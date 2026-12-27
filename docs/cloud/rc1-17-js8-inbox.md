@@ -23,7 +23,7 @@ mailbox. JS8's command set (`varicode::COMMANDS`):
 The trailing 16-bit message checksum JS8Core appends to a buffered
 command's text is verified and stripped. Notes keep in `Inbox<N>` (newest
 when full, an exact duplicate not stored twice), which serialises to one
-card file (`\IC-705\JS8INBOX.BIN`): magic `SBXJS8IB`, version, count,
+card file (`\SHACKBOX\CONFIG\JS8INBOX.BIN`): magic `SBXJS8IB`, version, count,
 fixed records, a CRC-32; a damaged file loads as empty (harmless). Nothing
 keys a radio: a relay or a delivery is handed back as the text the
 operator's own send would take.

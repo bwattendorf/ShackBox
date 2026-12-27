@@ -364,6 +364,7 @@ enum sdp_file {
     SDF_NETS,                           /* NETS.CSV, CONFIG, new (the NETS app's net list) */
     SDF_NETVOICE,                       /* NETVOICE.TXT, CONFIG, new (NET VOICE's saved rooms) */
     SDF_ALLSTAR,                        /* ALLSTAR.TXT, CONFIG, new (the AllStar node's config) */
+    SDF_JS8INBOX,                       /* JS8INBOX.BIN, CONFIG, new (JS8.BIN's notes kept for others) */
     SDF_FILES
 };
 

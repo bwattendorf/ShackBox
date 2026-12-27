@@ -87,7 +87,7 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 
 Jobs 17 to 22 of docs/cloud/RC1_JOBS.md keep their state in a card file,
 not in these bytes: **job 17 (JS8 inbox and relay)** keeps its notes in
-`\IC-705\JS8INBOX.BIN` (app/js8_inbox.c) and its relay switch in RAM, OFF
+`\SHACKBOX\CONFIG\JS8INBOX.BIN` (app/js8_inbox.c) and its relay switch in RAM, OFF
 at every start, so it takes no settings byte.
 
 

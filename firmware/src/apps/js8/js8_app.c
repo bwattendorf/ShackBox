@@ -151,7 +151,7 @@ static void start(void)
         xTaskCreate(js8_task, "js8", STACK, 0, 1, &task);
 }
 
-/* The store-and-forward inbox's card file (JS8INBOX.BIN in \IC-705) and
+/* The store-and-forward inbox's card file (JS8INBOX.BIN, sd_paths.h SDF_JS8INBOX) and
  * the feed of completed messages, all in the remote task (card_poll), so
  * the inbox is touched by one task only. Our call is SET > My Station's. */
 #define INBOX_DATE 0x5B87               /* no clock here (as kmem_file.c) */
@@ -174,13 +174,13 @@ static void inbox_mycall(char *out, int cap)
 
 static void inbox_card(void)
 {
-    uint32_t cluster, size, w, start;
+    uint32_t dir, cluster, size, w, start;
     char call[16];
 
-    if (!js8_inbox_ok() || !ic705_dir)
+    if (!js8_inbox_ok() || sdp_file_dir(SDF_JS8INBOX, &dir))
         return;
     if (!inbox_loaded) {                /* read the file once */
-        if (fat_find_in(ic705_dir, JS8_INBOX_FILE, 0, &cluster, &size) == 0
+        if (fat_find_in(dir, JS8_INBOX_FILE, 0, &cluster, &size) == 0
             && size <= sizeof inbox_buf
             && fat_load(cluster, size, inbox_buf, sizeof inbox_buf) == 0)
             js8_inbox_load(inbox_buf, size);
@@ -205,7 +205,7 @@ static void inbox_card(void)
      * is near (the dictionary read is paused then too) */
     if (js8_inbox_dirty() && !js8_tx_near()) {
         uint32_t n = js8_inbox_save(inbox_buf, sizeof inbox_buf);
-        if (n && fat_done(fat_write(ic705_dir, JS8_INBOX_FILE, inbox_buf, n, INBOX_DATE, 0)) == 0)
+        if (n && fat_done(fat_write(dir, JS8_INBOX_FILE, inbox_buf, n, INBOX_DATE, 0)) == 0)
             js8_inbox_saved();
         else
             LOGW(JS8_INBOX_FILE ": not written");

@@ -78,6 +78,7 @@ static const struct {
     [SDF_NETS]    = { NETS_FILE,     SDP_CONFIG, 0 },
     [SDF_NETVOICE] = { NETVOICE_FILE, SDP_CONFIG, 0 },
     [SDF_ALLSTAR] = { ALLSTAR_FILE,  SDP_CONFIG, 0 },
+    [SDF_JS8INBOX] = { JS8_INBOX_FILE, SDP_CONFIG, 0 },
 };
 
 static uint32_t ready;                  /* bit k: kind k's new folder, after sdp_start */

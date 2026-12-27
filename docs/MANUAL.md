@@ -2776,7 +2776,7 @@ offset.
 station that is not on the air now. When another station sends you
 `YOURCALL MSG some note`, or leaves one for a third station with
 `YOURCALL MSG TO:THIRDCALL some note`, the note is kept on the card
-(`\IC-705\JS8INBOX.BIN`). When a station sends `YOURCALL QUERY MSGS?`, the
+(`\SHACKBOX\CONFIG\JS8INBOX.BIN`). When a station sends `YOURCALL QUERY MSGS?`, the
 notes you hold for it are offered, ready for you to send. Relaying (a
 `A>B text` message asking you to pass it on one hop) is **off until you
 turn it on, and off again at every start**; even on, it never keys on its

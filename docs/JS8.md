@@ -50,7 +50,7 @@ the pieces:
 The trailing 16-bit message checksum JS8Core appends to a buffered
 command's text (` MSG`, ` MSG TO:`, `QUERY`, `>`) is verified and stripped.
 The notes keep in a fixed store (`Inbox<N>`) that serialises to one card
-file, `\IC-705\JS8INBOX.BIN` (magic, version, count, CRC-32; a damaged file
+file, `\SHACKBOX\CONFIG\JS8INBOX.BIN` (magic, version, count, CRC-32; a damaged file
 loads as empty). No settings byte is used.
 
 **Nothing in the inbox keys a radio.** A relay we accept, or a note we
