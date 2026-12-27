@@ -4,12 +4,20 @@
  * other key as unknown, and keeps the library's shipped defaults; the
  * library's own rules are tested in shackbox-modes (crates/presets) and
  * through its PC build by tests/test_preset.c. */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include "shackbox_presets.h"
+#include "shackbox_rptdir.h"
 
 #define TAG 0x31525046u                 /* "FPR1" */
+#define FPR_HEADER "# ShackBox presets v1: name;frequency;mode;filter;page[;key=value]... (docs/PRESETS.md)"
+
+static const char *const mode_names[] = { "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM", "DV", "DMR",
+                                          "YSF", "P25", "M17", "NXDN48", "NXDN96" };
+static const char *const page_names[] = { "MAIN", "FT8", "FT4", "WSPR", "KEYER", "RTTY", "PSK", "APRS",
+                                          "WINLINK", "POTA", "SSTV", "RPTDIR", "SAT", "SCANNER", "CLOCK", "DV" };
 
 /* one list (the page has one open at a time); the caller's memory only
  * carries a tag, so a work not made (or done) is refused as the library
@@ -109,6 +117,7 @@ int sbx_preset_line_in(void *work, const char *text, int len)
                                          "WINLINK", "POTA", "SSTV", "RPTDIR", "SAT", "SCANNER", "CLOCK", "DV" };
     const char *f[12];
     int fl[12], k = 0, mode, page, wpm = -1, pitch = -1, off = -1;
+    int dup = 0, tone = 0, dcs = 0;
     char name[25] = "", path[41] = "";
     uint32_t hz = 0, scale = 0;
 
@@ -175,12 +184,21 @@ int sbx_preset_line_in(void *work, const char *text, int len)
             off = v;
         else if (kl == 4 && !strncmp(f[i], "path", 4))
             memcpy(path, eq + 1, (size_t)(fl[i] - 5 < 40 ? fl[i] - 5 : 40));
+        else if (kl == 6 && !strncmp(f[i], "duplex", 6))
+            dup = atoi(eq + 1);
+        else if (kl == 4 && !strncmp(f[i], "tone", 4)) {
+            const char *dot = memchr(eq + 1, '.', (size_t)(fl[i] - 5));
+
+            tone = atoi(eq + 1) * 10 + (dot && dot[1] >= '0' && dot[1] <= '9' ? dot[1] - '0' : 0);
+        } else if (kl == 3 && !strncmp(f[i], "dcs", 3))
+            dcs = atoi(eq + 1);
         else
             return refuse(line, SBX_PRESET_E_UNKNOWN_KEY);
     }
     if (n >= SBX_PRESET_MAX)
         return refuse(line, SBX_PRESET_E_FULL);
     put(name, hz, mode, f[3][0] - '0', page, wpm, pitch, off, path);
+    list[n - 1].duplex_hz = dup, list[n - 1].tone_dhz = tone, list[n - 1].dcs = dcs;
     return 1;
 }
 
@@ -226,4 +244,161 @@ int sbx_preset_check_in(void *work, int i, const uint32_t *limits, int pairs)
         if (list[i].freq_hz >= limits[2 * k] && list[i].freq_hz <= limits[2 * k + 1])
             return 0;
     return -SBX_PRESET_R_OUT_OF_BAND;
+}
+
+/* the editor: the same checks as the file's rules, close enough for the
+ * simulator (the library's own round-trip is tested by cargo and the
+ * real-library host test) */
+static int dup_name(const char *name, int skip)
+{
+    for (int i = 0; i < n; i++)
+        if (i != skip && !strcasecmp(list[i].name, name))
+            return 1;
+    return 0;
+}
+
+int sbx_preset_set_in(void *work, int i, const struct sbx_preset *p)
+{
+    struct sbx_preset q;
+    int len;
+
+    if (!ok(work))
+        return SBX_PRESET_BAD_WORK;
+    if (!p || i < 0 || i > n)
+        return -SBX_PRESET_E_FIELDS;
+    q = *p;
+    q.name[sizeof q.name - 1] = 0;
+    q.aprs_path[sizeof q.aprs_path - 1] = 0;
+    len = (int)strlen(q.name);
+    if (len < 1 || len > 24)
+        return -SBX_PRESET_E_NAME;
+    if (!q.freq_hz)
+        return -SBX_PRESET_E_FREQ;
+    if (q.filter < 1 || q.filter > 3)
+        return -SBX_PRESET_E_FILTER;
+    /* a mode or page the line format cannot name, or a bad tone/DCS,
+     * cannot be written and read back: the library calls it a bad value */
+    if (q.mode < 0 || q.mode > SBX_PRESET_MODE_NXDN96 || q.page < 0 || q.page > SBX_PRESET_PAGE_DV)
+        return -SBX_PRESET_E_VALUE;
+    if (q.tone_dhz < 0 || q.dcs < 0 || q.dcs > 999)
+        return -SBX_PRESET_E_VALUE;
+    if (dup_name(q.name, i == n ? -1 : i))
+        return -SBX_PRESET_E_DUPLICATE;
+    if (i == n && n >= SBX_PRESET_MAX)
+        return -SBX_PRESET_E_FULL;
+    list[i] = q;
+    if (i == n)
+        n++;
+    return 0;
+}
+
+int sbx_preset_remove_in(void *work, int i)
+{
+    if (!ok(work))
+        return SBX_PRESET_BAD_WORK;
+    if (i < 0 || i >= n)
+        return -1;
+    for (int k = i; k < n - 1; k++)
+        list[k] = list[k + 1];
+    n--;
+    return 0;
+}
+
+int sbx_preset_write_in(void *work, int i, char *out, int cap)
+{
+    struct sbx_preset *p;
+    char line[256];
+    int m;
+
+    if (!ok(work))
+        return SBX_PRESET_BAD_WORK;
+    if (i < 0 || i >= n)
+        return -1;
+    p = &list[i];
+    m = snprintf(line, sizeof line, "%s;%lu;%s;%d;%s", p->name, (unsigned long)p->freq_hz,
+                 mode_names[p->mode], (int)p->filter, page_names[p->page]);
+    if (p->ft8_offset_hz >= 0)
+        m += snprintf(line + m, sizeof line - m, ";ft8off=%d", (int)p->ft8_offset_hz);
+    if (p->cw_wpm >= 0)
+        m += snprintf(line + m, sizeof line - m, ";wpm=%d", (int)p->cw_wpm);
+    if (p->cw_pitch_hz >= 0)
+        m += snprintf(line + m, sizeof line - m, ";pitch=%d", (int)p->cw_pitch_hz);
+    if (p->aprs_path[0])
+        m += snprintf(line + m, sizeof line - m, ";path=%s", p->aprs_path);
+    if (p->duplex_hz)
+        m += snprintf(line + m, sizeof line - m, ";duplex=%d", (int)p->duplex_hz);
+    if (p->tone_dhz > 0)
+        m += snprintf(line + m, sizeof line - m, ";tone=%d.%d", (int)(p->tone_dhz / 10), (int)(p->tone_dhz % 10));
+    if (p->dcs)
+        m += snprintf(line + m, sizeof line - m, ";dcs=%03d", (int)p->dcs);
+    if (m < 0 || m >= cap)
+        return -1;
+    memcpy(out, line, (size_t)m);
+    out[m] = 0;
+    return m;
+}
+
+int sbx_preset_header(char *out, int cap)
+{
+    int m = (int)strlen(FPR_HEADER);
+
+    if (!out || cap <= m)
+        return -1;
+    memcpy(out, FPR_HEADER, (size_t)m);
+    out[m] = 0;
+    return m;
+}
+
+static int rpt_mode(int m)
+{
+    switch (m) {
+    case SBX_RPT_FM:
+    case SBX_RPT_NFM:
+        return SBX_PRESET_MODE_FM;
+    case SBX_RPT_DV:
+        return SBX_PRESET_MODE_DV;
+    case SBX_RPT_DMR:
+        return SBX_PRESET_MODE_DMR;
+    case SBX_RPT_YSF:
+        return SBX_PRESET_MODE_YSF;
+    case SBX_RPT_P25:
+        return SBX_PRESET_MODE_P25;
+    case SBX_RPT_NXDN:
+        return SBX_PRESET_MODE_NXDN48;
+    case SBX_RPT_M17:
+        return SBX_PRESET_MODE_M17;
+    default:
+        return -1;
+    }
+}
+
+int sbx_preset_add_nearest_in(void *work, int max)
+{
+    int added = 0, cnt = sbx_rptdir_count();
+
+    if (!ok(work))
+        return SBX_PRESET_BAD_WORK;
+    for (int i = 0; i < cnt && added < max; i++) {
+        struct sbx_rpt r;
+        struct sbx_preset p;
+        int mode, d;
+
+        if (sbx_rptdir_get(i, &r) || !r.call[0] || (mode = rpt_mode(r.mode)) < 0)
+            continue;
+        memset(&p, 0, sizeof p);
+        snprintf(p.name, sizeof p.name, "%s %lu.%03lu", r.call, (unsigned long)(r.out_khz / 1000),
+                 (unsigned long)(r.out_khz % 1000));
+        p.freq_hz = r.out_khz * 1000;
+        p.mode = mode;
+        p.filter = 1;
+        p.page = mode == SBX_PRESET_MODE_FM ? SBX_PRESET_PAGE_MAIN : SBX_PRESET_PAGE_DV;
+        p.ft8_offset_hz = p.cw_wpm = p.cw_pitch_hz = -1;
+        p.duplex_hz = r.offset_khz * 1000;
+        p.tone_dhz = r.tone_dhz >= 600 && r.tone_dhz <= 2600 ? r.tone_dhz : 0;
+        d = r.dcs;
+        p.dcs = d > 0 && d <= 777 && d / 100 < 8 && d / 10 % 10 < 8 && d % 10 < 8 ? d : 0;
+        if (sbx_preset_set_in(work, n, &p) == 0)
+            added++;
+    }
+    return added;
 }

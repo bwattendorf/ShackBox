@@ -2129,6 +2129,42 @@ enum str_id {
     STR_PRESET_E_REPEATED,
     STR_PRESET_E_DUPLICATE,
     STR_PRESET_E_FULL,
+    STR_PRESET_NONE,
+    STR_PRESET_NEW_KEY,
+    STR_PRESET_EDIT_KEY,
+    STR_PRESET_DEL_KEY,
+    STR_PRESET_SAVE_KEY,
+    STR_PRESET_NEAR_KEY,
+    STR_PRESET_CANCEL_KEY,
+    STR_PRESET_EDIT_TITLE,
+    STR_PRESET_NEW_TITLE,
+    STR_PRESET_NEW_NAME,
+    STR_PRESET_F_NAME,
+    STR_PRESET_F_FREQ,
+    STR_PRESET_F_MODE,
+    STR_PRESET_F_FILTER,
+    STR_PRESET_F_PAGE,
+    STR_PRESET_F_FT8,
+    STR_PRESET_F_WPM,
+    STR_PRESET_F_PITCH,
+    STR_PRESET_F_PATH,
+    STR_PRESET_F_SHIFT,
+    STR_PRESET_F_TONE,
+    STR_PRESET_F_DCS,
+    STR_PRESET_UNSET,
+    STR_PRESET_ENTER_NAME,
+    STR_PRESET_ENTER_FREQ,
+    STR_PRESET_ENTER_FT8,
+    STR_PRESET_ENTER_WPM,
+    STR_PRESET_ENTER_PITCH,
+    STR_PRESET_ENTER_DCS,
+    STR_PRESET_SAVED,
+    STR_PRESET_SAVE_FAIL,
+    STR_PRESET_SAVE_FULL,
+    STR_PRESET_DELETED,
+    STR_PRESET_BAD,
+    STR_PRESET_ADDED_NEAR,
+    STR_PRESET_NO_NEAR,
     STR_STN_TITLE_ID,
     STR_STN_NAME,
     STR_STN_PLACE,
@@ -3570,7 +3606,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2465
+#define STR_N_BASE 2501
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5697,6 +5733,42 @@ enum str_id {
 #define STR_PRESET_E_REPEATED_EN "a setting twice"
 #define STR_PRESET_E_DUPLICATE_EN "a name already used"
 #define STR_PRESET_E_FULL_EN "more than 32 presets"
+#define STR_PRESET_NONE_EN "none"
+#define STR_PRESET_NEW_KEY_EN "NEW"
+#define STR_PRESET_EDIT_KEY_EN "EDIT"
+#define STR_PRESET_DEL_KEY_EN "DELETE"
+#define STR_PRESET_SAVE_KEY_EN "SAVE"
+#define STR_PRESET_NEAR_KEY_EN "ADD RPT"
+#define STR_PRESET_CANCEL_KEY_EN "CANCEL"
+#define STR_PRESET_EDIT_TITLE_EN "Edit preset"
+#define STR_PRESET_NEW_TITLE_EN "New preset"
+#define STR_PRESET_NEW_NAME_EN "New preset"
+#define STR_PRESET_F_NAME_EN "Name"
+#define STR_PRESET_F_FREQ_EN "Frequency"
+#define STR_PRESET_F_MODE_EN "Mode"
+#define STR_PRESET_F_FILTER_EN "Filter"
+#define STR_PRESET_F_PAGE_EN "Open page"
+#define STR_PRESET_F_FT8_EN "FT8 offset"
+#define STR_PRESET_F_WPM_EN "Keyer WPM"
+#define STR_PRESET_F_PITCH_EN "CW pitch"
+#define STR_PRESET_F_PATH_EN "APRS path"
+#define STR_PRESET_F_SHIFT_EN "Repeater shift"
+#define STR_PRESET_F_TONE_EN "CTCSS tone"
+#define STR_PRESET_F_DCS_EN "DCS code"
+#define STR_PRESET_UNSET_EN "(none)"
+#define STR_PRESET_ENTER_NAME_EN "Preset name"
+#define STR_PRESET_ENTER_FREQ_EN "Frequency in Hz"
+#define STR_PRESET_ENTER_FT8_EN "FT8 offset in Hz (empty: none)"
+#define STR_PRESET_ENTER_WPM_EN "Keyer WPM 5..40 (empty: none)"
+#define STR_PRESET_ENTER_PITCH_EN "CW pitch in Hz (empty: none)"
+#define STR_PRESET_ENTER_DCS_EN "DCS code, octal (empty: none)"
+#define STR_PRESET_SAVED_EN "Saved %d presets to %s"
+#define STR_PRESET_SAVE_FAIL_EN "Could not save to %s"
+#define STR_PRESET_SAVE_FULL_EN "The list is too big to write"
+#define STR_PRESET_DELETED_EN "Deleted %s"
+#define STR_PRESET_BAD_EN "Not saved: %s"
+#define STR_PRESET_ADDED_NEAR_EN "Added %d nearest repeaters"
+#define STR_PRESET_NO_NEAR_EN "No repeaters found: open RPT DIR and search first"
 #define STR_STN_TITLE_ID_EN "ID %lu"
 #define STR_STN_NAME_EN "NAME"
 #define STR_STN_PLACE_EN "PLACE"
@@ -9259,6 +9331,42 @@ static const char *const lang_key_names[STR_N] = {
     "PRESET_E_REPEATED",
     "PRESET_E_DUPLICATE",
     "PRESET_E_FULL",
+    "PRESET_NONE",
+    "PRESET_NEW_KEY",
+    "PRESET_EDIT_KEY",
+    "PRESET_DEL_KEY",
+    "PRESET_SAVE_KEY",
+    "PRESET_NEAR_KEY",
+    "PRESET_CANCEL_KEY",
+    "PRESET_EDIT_TITLE",
+    "PRESET_NEW_TITLE",
+    "PRESET_NEW_NAME",
+    "PRESET_F_NAME",
+    "PRESET_F_FREQ",
+    "PRESET_F_MODE",
+    "PRESET_F_FILTER",
+    "PRESET_F_PAGE",
+    "PRESET_F_FT8",
+    "PRESET_F_WPM",
+    "PRESET_F_PITCH",
+    "PRESET_F_PATH",
+    "PRESET_F_SHIFT",
+    "PRESET_F_TONE",
+    "PRESET_F_DCS",
+    "PRESET_UNSET",
+    "PRESET_ENTER_NAME",
+    "PRESET_ENTER_FREQ",
+    "PRESET_ENTER_FT8",
+    "PRESET_ENTER_WPM",
+    "PRESET_ENTER_PITCH",
+    "PRESET_ENTER_DCS",
+    "PRESET_SAVED",
+    "PRESET_SAVE_FAIL",
+    "PRESET_SAVE_FULL",
+    "PRESET_DELETED",
+    "PRESET_BAD",
+    "PRESET_ADDED_NEAR",
+    "PRESET_NO_NEAR",
     "STN_TITLE_ID",
     "STN_NAME",
     "STN_PLACE",
