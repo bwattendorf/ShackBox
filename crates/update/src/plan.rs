@@ -61,7 +61,7 @@ pub const KEPT: &[u8] = b"SHACKBOX/UPDATE/KEPT.TXT";
 /// back has worked.
 pub const MIXED: &[u8] = b"SHACKBOX/UPDATE/MIXED.TXT";
 /// Longest `KEPT.TXT`.
-pub const KEPT_MAX: usize = 2816;
+pub const KEPT_MAX: usize = 5120;
 /// The way back's bookkeeping step that deletes KEPT, the last one: the only
 /// one whose failure is harmless.
 const RB_KEPT: usize = 5;

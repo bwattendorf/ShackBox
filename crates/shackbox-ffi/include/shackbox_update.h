@@ -134,7 +134,7 @@ int  sbx_upd_verify_missing_in(void *work);
  * PREVIOUS.TXT. The text to write for SBX_UPD_SAVE_KEPT: its length, or
  * -10; and the card's text, given before a rollback or a recovery: 1
  * taken, 0 not a whole one. */
-#define SBX_UPD_KEPT_MAX 2816
+#define SBX_UPD_KEPT_MAX 5120
 int  sbx_upd_kept_text_in(void *work, uint8_t *out, uint32_t cap);
 int  sbx_upd_set_kept_in(void *work, const uint8_t *text, uint32_t len);
 int  sbx_upd_abort_in(void *work);

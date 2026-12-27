@@ -20,7 +20,7 @@ Only when the operator touches CHECK (no background check):
 HTTP/1.0 GET to shackbox.app port 443, `User-Agent: ShackBox`, nothing
 else about the radio or its owner. Redirects are followed only to
 shackbox.app itself (3 at most). Each file's Content-Length must be the
-manifest's size for it; the manifest is at most 4096 bytes; a quiet link
+manifest's size for it; the manifest is at most 8192 bytes (4096 up to beta.3); a quiet link
 for 20 s, a connection that does not open in 35 s, Wi-Fi lost or a body
 cut short all stop the download cleanly ("cut": the old version runs, the
 partial file is removed, and the next start finds nothing to mend).
@@ -50,7 +50,7 @@ release key (kept offline), and the firmware holds only the public key.
 
 ## The file
 
-Plain ASCII, lines ending in LF (no CR), at most 4096 bytes in all:
+Plain ASCII, lines ending in LF (no CR), at most 8192 bytes in all:
 
 ```
 SBXUPD 1
@@ -85,7 +85,7 @@ sig 3f2a...  (128 lowercase hex digits)
   page saying what the release changes, only right after `min-seq`: 1 to
   64 printable ASCII characters, single spaces, none at either end. It is
   signed with the rest, so a fake server cannot change it either.
-- `file <path> <size> <sha256>`: one line per file, 1 to 32 files, 1 byte
+- `file <path> <size> <sha256>`: one line per file, 1 to 64 files (32 up to beta.3), 1 byte
   to 16 MiB each, 64 MiB in all. The path is from the card's root, `/`
   between folders, capitals, digits, `_` and `-`, 8.3 names (the FAT code
   has no long names), 2 or 3 parts.

@@ -39,7 +39,7 @@
  * card. All but fetch_manifest, file_open, file_read may be 0. */
 struct upd_io {
     void *ctx;
-    /* the manifest (at most 4096 bytes) into @buf; 0, or < 0 failed */
+    /* the manifest (at most UPD_MANIFEST_MAX bytes) into @buf; 0, or < 0 failed */
     int (*fetch_manifest)(void *ctx, uint8_t *buf, uint32_t room, uint32_t *len);
     /* file @index of the manifest, @card_path ("IC-705/APP.BIN") @size
      * bytes: 0 opened, < 0 failed */
@@ -62,7 +62,7 @@ struct upd_io {
  * copying and streaming; the lost-cluster sweep uses all of it but the
  * planner for two bitmaps of the card's clusters (2 bits each: 64 KB for
  * 256K clusters, a 8 GB card of 32 KB clusters). 4-byte aligned. */
-#define UPD_MANIFEST_MAX 4096u
+#define UPD_MANIFEST_MAX 8192u
 #define UPD_WORK_MIN     (3u * UPD_MANIFEST_MAX + 512u)
 
 /* Results: >= 0 as said; < 0 one of these, or the planner's (-1..-29,
