@@ -284,6 +284,21 @@ firmware/src/app/dv_send.h), DTMF send (firmware/src/app/dtmf_tx.c).
 
 Status: In progress.
 
+Status (2026-12-26, branch cloud/rc1-13-mic-eq, RC1 job 13, PC-tested,
+NOT on a radio): the transmit microphone EQ is built as a SET > Voice
+Modes row with NEUTRAL names (no product name, that permission is still
+asked): Flat / Presence / Warm (and Custom from a card). Flat is the
+default (byte 1020, pad_j13[0]) and an identity. "Level never above what
+goes in": a new library entry sbx_eq_design_mic (crates/eq, shackbox_eq.h)
+caps the whole curve so no frequency is above 0 dB, so a preset only cuts,
+never boosts, and cannot overdrive the modulator or widen the signal. The
+EQ runs on the DV transmit microphone (voc_cmd.c, 24 kHz, app/mic_eq.c);
+the float design runs only on the voc task (FP context). CPU: 8 biquad
+sections worst case, ~32 ns/sample host gcc -O2. SSB/FM voice RF audio is
+on the SHARC and is the laptop's DSP EQ work (not this job). Heil Sound's
+courtesy note and the "K9EID"/"In memory of Bob Heil" naming are still
+Bruce's step; until then the page shows only the neutral names.
+
 - Transmit audio EQ presets, with a tribute to Bob Heil, K9EID (added
   2026-12-18, Bruce's request): SSB/AM/FM mic EQ presets (e.g. "DX punch":
   cut below ~300 Hz, lift the 1.5-3 kHz presence range; "Ragchew": fuller
