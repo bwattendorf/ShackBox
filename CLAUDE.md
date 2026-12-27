@@ -2949,6 +2949,10 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
 
 #### Apps & UI
 
+- In progress: [ShackBox SDK](docs/IDEAS.md#shackbox-sdk)
+  - Receive only: no transmit in its headers, and the build refuses the
+    transmit mark. Not a lock: an app has full control of the hardware.
+  - PC-tested, radio check pending.
 - In progress: [Settings pass for every mode](docs/IDEAS.md#settings-pass-for-every-mode)
   - Winlink call/grid/gateway (password masked, never logged)
   - Old settings files must still load (new bytes default safely; transmit

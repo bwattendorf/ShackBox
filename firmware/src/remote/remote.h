@@ -15,9 +15,13 @@
 #define REMOTE_H
 
 #include <stdint.h>
+/* SDK: private */
 #include "board.h"
+/* SDK: public */
 
+/* SDK: private */
 #define PROMPT "ic705> "
+/* SDK: public */
 
 /* A command: @argc arguments in @argv, the command's name not among them,
  * at least as many as min_args. Returns CMD_OK, or CMD_USAGE for the
@@ -32,6 +36,7 @@ struct remote_command {
     int (*run)(int argc, char **argv);
 };
 
+/* SDK: private */
 enum remote_event {
     REMOTE_PROGRESS,                    /* a file is arriving */
     REMOTE_DONE,                        /* a file was written */
@@ -72,19 +77,23 @@ int remote_read(void *p, int n);        /* from the current link */
 int remote_busy(void);                  /* a transfer under way: poll again soon */
 unsigned remote_lines(void);            /* command lines run so far */
 
+/* SDK: public */
 /* output to the port, while it is open */
-int remote_send(const void *p, int n);  /* raw bytes; how many were taken */
 void say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+/* SDK: private */
+int remote_send(const void *p, int n);  /* raw bytes; how many were taken */
 /* From here on say() waits for no network or web client: nothing sends to
  * them any more (recover_main: the tick is stopped, a wait would not end).
  * USB, which say() polls itself, as before. */
 void remote_no_wait(void);
+/* SDK: public */
 void fail(const char *fmt, ...) __attribute__((format(printf, 1, 2)));    /* "error: ..." */
 
 /* for commands */
 uint32_t parse_number(const char *s, int base, int *ok);   /* *ok = 0 if not one */
 int same_text(const char *a, const char *b);                /* case ignored */
 
+/* SDK: private */
 /* card.c: \IC-705 on the SD card */
 extern uint32_t ic705_dir;              /* its first cluster; 0: not open */
 extern char card_info[40];              /* "SDHC, FAT32", or what is wrong */
@@ -171,5 +180,6 @@ int transfer_busy(void);
 void transfer_poll(void);               /* prints the prompt when done */
 void transfer_cancel(void);
 void remote_event(enum remote_event e, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+/* SDK: public */
 
 #endif

@@ -71,7 +71,21 @@ def main():
         ok(app0[72:88] == b"HAMCLOCK".ljust(16, b"\0") and app0[88:104] == b"2".ljust(16, b"\0"),
            "name and version NUL padded to 16")
 
+        # the SDK's block (src/tests/test_app_image.c test_sdk expects the same bytes)
+        rc, sdk = mk(d, image, "--app", "DEMO", "--app-version", "1.0", "--maker", "K1ABC")
+        blk = sdk[128:176]
+        ok(rc == 0 and blk[:44] == b"SBXSDK1\0\1\0\0\0K1ABC".ljust(44, b"\0"), "--maker: the SDK block at byte 128")
+        ok(zlib.crc32(blk[:44]) == struct.unpack("<I", blk[44:])[0], "the SDK block's CRC")
+        ok(sdk[:64] == plain[:64] and sdk[176:512] == bytes(336) and sdk[512:] == image, "the rest as without it")
+        v = (MKBOOT.parent.parent / "src/lib/sdk_version.h").read_text(encoding="utf-8")
+        ver = tuple(int(re.search(r"#define SDK_%s (\d+)" % w, v).group(1)) for w in ("MAJOR", "MINOR"))
+        ok(struct.unpack("<HH", blk[8:12]) == ver, "the SDK version of sdk_version.h")
+
         for args, what in ((["--app", ""], "an empty name"),
+                           (["--app", "X", "--maker", ""], "an empty maker"),
+                           (["--app", "X", "--maker", "M" * 32], "a maker of 32"),
+                           (["--app", "X", "--maker", "M", "--app-tx"], "an SDK app with the transmit mark"),
+                           (["--maker", "M"], "a maker with no app"),
                            (["--app", "A" * 16], "a name of 16"),
                            (["--app", "X", "--app-version", "1\n"], "a version not printable"),
                            (["--app", "X\u00e9"], "a name not ASCII")):

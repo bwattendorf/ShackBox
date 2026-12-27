@@ -14,10 +14,10 @@
  *   dsp     (priority 1)  the FPGA and the DSP started as ShackBox starts
  *                         them, the radio on ShackBox's frequency, then
  *                         every 10 ms the radio, the scope's words (the
- *                         receive audio), the shared transmit path
- *                         (gen_tx_poll) and the app's own poll
- *
- * The settings are read from the card as ShackBox left them (Max TX
+ *                         receive audio) and the app's own poll
+ */
+/* SDK: private */
+/* The settings are read from the card as ShackBox left them (Max TX
  * Power, the time-out timer, the band plan's region, the FPGA's choice).
  * An app writes two things to them: AF GAIN, RF GAIN and SQL as the
  * operator left them, and, a ShackBox page, its page's own choices
@@ -31,21 +31,22 @@
  * tx_guard: the Transmit switch, the power cap, the band plan, the SWR
  * trip, the time-out timer and the watchdog hold in an app as in
  * ShackBox; each app's gen_tx kind has its own bench lock, 0 until its
- * bench check.
- *
- * Going back (app_kit_exit, the app's EXIT key or the console's "exit"):
+ * bench check. */
+/* SDK: public */
+/* Going back (app_kit_exit, the app's EXIT key or the console's "exit"):
  * the app's leaving() (its work stopped, its files closed), the log to the
  * card, then BOOT.BIN starts APP.BIN at once (start_boot_home); ShackBox
  * comes back on the page, frequency and mode it left (lib/handover.h), or
  * where the app left the radio (keep_tune). What ShackBox told the app and
  * what it hands back: kit_launch.h.
  * A fault or a hang ends in BOOT.BIN's remote mode, as in ShackBox
- * (rtos/watchdog.c).
- *
- * RAM (apps/kit/app.ld): the program from APP_KIT_LOAD up; what it does not
+ * (rtos/watchdog.c). */
+/* SDK: private */
+/* RAM (apps/kit/app.ld): the program from APP_KIT_LOAD up; what it does not
  * take below BOOT.BIN, the cached tail of BOOT.BIN's staging area and the
  * end of BOOT.BIN's megabyte are the app's own (app_kit_spans), for an
  * app that needs megabytes (XARA's modem). */
+/* SDK: public */
 #ifndef APP_KIT_H
 #define APP_KIT_H
 
@@ -147,6 +148,7 @@ int app_kit_radio_up(void);
 /* the panel's last touch or key, task ms (the gui task's clock) */
 uint32_t app_kit_now_ms(void);
 
+/* SDK: private */
 /* The RAM an app may have for itself, in spans: below BOOT.BIN past the
  * program, the cached tail of BOOT.BIN's staging area (while lent, the
  * console's put, get and load are refused: remote.h remote_stage_lent),
@@ -160,6 +162,7 @@ struct app_kit_span {
 };
 int app_kit_spans(struct app_kit_span *out, int max);
 
+/* SDK: public */
 /* the remote task, in app_def.leaving(): it waits, it does not hang (the
  * watchdog wants that task's word every 5 s; each wait there has its own end) */
 void app_kit_waiting(void);

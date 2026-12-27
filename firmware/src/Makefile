@@ -539,6 +539,16 @@ $$(eval $$(call image,apps/$(1).BIN,$$(sort $$(call objs,$$($(1)_PAGE) $$(PAGE_K
     --app $(1) --app-version 0.1$(if $(filter $(1),$(TX_PAGE_APPS)), --app-tx)))
 endef
 $(foreach a,$(PAGE_APPS) $(TX_PAGE_APPS) $(TEMPLATE_APPS),$(eval $(call page_app,$(a))))
+# The SDK (tools/make_sdk.py, docs/SDK_PLAN.md): its kit's objects, a page
+# app's but receive only (app_kit_sdk.c), and the parts only the SDK has;
+# "sdk-kit" builds and lists them, "sdk-flags" the compiler's flags
+SDK_KIT := apps/kit/app_kit_sdk.c apps/kit/kit_file.c apps/kit/kit_listen.c app/dig_half.c \
+           $(filter-out apps/kit/app_kit_big.c,$(PAGE_KIT))
+sdk-kit: $(sort $(call objs,$(SDK_KIT)))
+	@echo SDK_KIT $^
+sdk-flags:
+	@echo SDK_CFLAGS $(CFLAGS)
+.PHONY: sdk-kit sdk-flags
 # XARA.BIN's "xara bench" on the PC, for comparison (docs/XARA_APP.md): the
 # host library (SBX_MODES_HOST_LIB, below), the same noise
 xara-bench-pc: $(OUT)/test/xara_bench_pc
@@ -1223,6 +1233,10 @@ export TEST_SRC_kit_voice := -ffp-contract=off -Iapps/kit -Imodes -Ivocoder voco
 # test_kit_radio: the radio kit (apps/kit/kit_radio.c, #included)
 TESTS += kit_radio
 export TEST_SRC_kit_radio := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit
+# the SDK's own parts of the kit (docs/SDK_PLAN.md): an app's files, a receiver's task
+TESTS += kit_file kit_listen
+export TEST_SRC_kit_file := $(TEST_SRC_kit_radio)
+export TEST_SRC_kit_listen := $(TEST_SRC_kit_radio)
 # test_kit_status: a card app's status bar battery and Wi-Fi (apps/kit/kit_status.c, #included)
 TESTS += kit_status
 export TEST_SRC_kit_status := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit -Iui

@@ -5,19 +5,21 @@ runners so they do not have to run on the laptop. It fires on every pull
 request and every push to `master`.
 
 It runs ONLY host tests. It does **not** build the ARM firmware
-(`APP.BIN` / `BOOT.BIN` / `DSPPROG.BIN`), and it uses **no secrets**, so it
+(`APP.BIN` / `BOOT.BIN` / `DSPPROG.BIN`; the SDK job compiles only the app
+kit and small example apps), and it uses **no secrets**, so it
 never signs a release, deploys the site or touches a radio. Those stay on
 the laptop and the bench.
 
 ## What runs
 
-Three jobs run in parallel:
+Four jobs run in parallel:
 
 | Job | Command | What it checks |
 | --- | --- | --- |
 | `cargo fmt --check` | `cargo fmt --all --check` | Every crate is formatted to `rustfmt`'s rules. Nothing is compiled, so it is quick. |
 | `cargo clippy -D warnings` | `cargo clippy --workspace --all-targets -- -D warnings` | Clippy over every crate and every target (code, tests, benches), with warnings treated as errors (the repo's no-`unwrap`/no-panic lints among them). |
 | `cargo test (release) + C host tests` | `cargo test --workspace --release`, then `make test` in `firmware/src`, then `tools/test_lang.py` | The Rust crates' host tests in release mode, then the C host tests, then the language-table checker. |
+| `SDK zip and its examples` | both builds of the modes library, `sdk/sdk.py compiler`, then `tools/test_sdk.py` | The SDK's zip is the same bytes twice, holds nothing of Icom's, no keys and no transmit, and its template and examples build and run from the unpacked zip alone. |
 
 The toolchain is pinned by `rust-toolchain.toml` (currently 1.97.0 with
 `rustfmt` and `clippy`); `rustup` installs it automatically on the runner.

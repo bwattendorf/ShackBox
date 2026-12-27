@@ -928,8 +928,11 @@ not the newest master, whose added crates take about 26 KB more RAM. See
 ### Making your own app
 
 An app is one file on the SD card, started from the radio's menu.
-[docs/MAKE_AN_APP.md](docs/MAKE_AN_APP.md) has the steps, the integration spec
-and a prompt you can give Claude.
+[docs/MAKE_AN_APP.md](docs/MAKE_AN_APP.md) has the steps with the ShackBox SDK
+(one zip, receive only, no source tree needed) and a prompt you can give
+Claude. `tools/make_sdk.py` makes the zip. For an app inside this source tree,
+[docs/APP_SPEC.md](docs/APP_SPEC.md) has the integration spec. The SDK is
+PC-tested; its radio check is pending.
 
 ## Testing
 

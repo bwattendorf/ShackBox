@@ -48,8 +48,8 @@ SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            lib/lib.c lib/json.c lib/app_image.c lib/handover.c lib/launch.c lib/launch_cp.c lib/ui_inject.c fs/fat.c fs/fat_wipe.c fs/sd_paths.c fs/pack.c fs/pack_card.c tests/host/host.c tests/host/psk_gen.c \
            $(filter-out $(SIM_NOT),$(wildcard modes/*.c vocoder/*.c)) rtos/settings.c remote/card.c drivers/rtc_rx8803.c \
            drivers/keys.c drivers/dials.c drivers/bt_frames.c drivers/passband.c drivers/filpreset.c drivers/tx_guard.c drivers/ssb_rx.c drivers/rx_dsp.c drivers/cw_key.c drivers/flash_wait.c drivers/duplex.c drivers/txfreq.c drivers/tone_sql.c drivers/vox.c \
-           apps/kit/kit_radio.c apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c apps/hamclock/hc_clock.c \
-           $(filter-out sim/sim_app.c sim/label_fit.c sim/js8_fit.c sim/qso_card.c,$(wildcard sim/*.c))
+           apps/kit/kit_radio.c apps/map/map_draw.c apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c apps/hamclock/hc_clock.c \
+           $(filter-out sim/sdk_sim.c sim/sim_app.c sim/label_fit.c sim/js8_fit.c sim/qso_card.c,$(wildcard sim/*.c))
 # the card apps that are ShackBox pages (docs/APP_PLATFORM.md): a program
 # of each, its sources and the kit's page over the rest of the simulator
 # (what an app has a version of its own of, its text decoder's task, is
@@ -145,6 +145,19 @@ $(SIM_OUT)/obj/modes/ysf_core.o: SIM_CFLAGS += -Wno-maybe-uninitialized
 
 # the default layout goes in by .incbin, which -MMD does not see
 $(SIM_OUT)/obj/sim/layout.o: ui/layout/main.jsonc
+
+# The SDK's simulator (tools/make_sdk.py, sim/sdk_sim.c): the kit's page and
+# parts, the look and a small made-up receiver, nothing of ShackBox behind
+# them. "sdk-sim" builds the objects and lists them; make_sdk.py joins them
+SDK_SIM := sim/sdk_sim.c sim/sim_rtos.c sim/fit.c sim/png.c tests/host/host.c \
+           $(addprefix apps/kit/,kit_page.c kit_guard.c kit_ui.c kit_radio.c kit_launch.c kit_file.c kit_listen.c) \
+           apps/rxkit/rx_clock.c app/timeset.c app/dig_half.c drivers/keys.c drivers/dials.c drivers/radio_band.c \
+           lib/lib.c lib/app_image.c lib/handover.c lib/launch.c lib/launch_cp.c lib/ui_inject.c fs/fat.c fs/sd_paths.c \
+           gui/lv_port.c gui/tiles.c ui/status_bar.c ui/popup.c ui/theme.c ui/theme_set.c ui/level_box.c ui/lang.c ui/str_en.c \
+           $(wildcard ui/fonts/*.c)
+sdk-sim: $(sort $(call sim_objs,$(SDK_SIM))) $(SIM_OUT)/liblvgl.a
+	@echo SDK_SIM $^
+.PHONY: sdk-sim
 
 # the short soak: open and close every page and every app many times in a
 # random order and watch memory come back (tools/soak_pages.py,

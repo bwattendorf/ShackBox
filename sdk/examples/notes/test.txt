@@ -1,0 +1,9 @@
+wait 500
+notes                   # what an earlier run saved (nothing the first time)
+ui touch 56 247 100     # MARK
+wait 300
+notes
+fit
+shot notes.png
+ui key EXIT
+wait 100

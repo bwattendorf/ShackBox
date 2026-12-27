@@ -1,0 +1,10 @@
+# What "sdk.py test" does with the app: one step a line.
+wait 1000               # a second of the radio's time
+fit                     # stops if a key or a text is off the screen or covered
+shot start.png          # a picture, in build/test
+ui dial MAIN 40         # the big dial, 10 steps (4 counts a step)
+wait 200
+template                # the app's own word on the USB console
+shot tuned.png
+ui key EXIT             # back to ShackBox
+wait 100

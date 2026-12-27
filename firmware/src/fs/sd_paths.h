@@ -71,6 +71,9 @@
 #define SDP_D_MESSAGES  "MESSAGES"
 #define SDP_MSG_RG_DRAFT  "RGDRAFT.TXT"  /* a radiogram being written */
 #define SDP_MSG_ICS_DRAFT "ICSDRAFT.TXT" /* an ICS-213 being written */
+/* a card app's own files (apps/kit/kit_file.c, the SDK): \SHACKBOX\APPDATA\
+ * and a folder of the app's name, made by its first write */
+#define SDP_D_APPDATA   "APPDATA"
 #define SDP_APP_NETS    "NETS.BIN"      /* APPS\NETS.BIN: the net finder (apps/nets); its picture on APPS */
 #define SDP_APP_WWV     "WWV.BIN"       /* APPS\WWV.BIN: the WWV/WWVH time-signal app (apps/wwv); its picture on APPS */
 #define SDP_APP_SELCAL  "SELCAL.BIN"    /* APPS\SELCAL.BIN: the SELCAL alert page (apps/selcal); airband, RX only */

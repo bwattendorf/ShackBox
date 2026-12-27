@@ -1,7 +1,4 @@
-/* WEFAX: HF weather fax (radiofax). Receive only on the air so far; the
- * encoder makes audio (for tests and an SSB audio transmit path) or the
- * transmitter's frequency (sbx_wefax_tx_read_freq, for the digital FREQ path:
- * radiofax is FM, one tone at a time).
+/* WEFAX: HF weather fax (radiofax).
  *
  * Receive: 12 kHz audio from an SSB (USB) receiver tuned 1.9 kHz below the
  * station's published frequency (sbx_audio_add(12000, ...) feeds it), a
@@ -22,6 +19,12 @@
  * real station or recording. Integers and pointers only. One task;
  * callbacks must not call back in.
  */
+/* SDK: private */
+/* Receive only on the air so far; the encoder makes audio (for tests and an
+ * SSB audio transmit path) or the transmitter's frequency
+ * (sbx_wefax_tx_read_freq, for the digital FREQ path: radiofax is FM, one
+ * tone at a time); the pure sbx_wefax_tx_seconds works with no area lent. */
+/* SDK: public */
 #ifndef SHACKBOX_WEFAX_H
 #define SHACKBOX_WEFAX_H
 
@@ -35,7 +38,7 @@ extern "C" {
  * the caller lends, not a static: sbx_wefax_work_init(mem,
  * sbx_wefax_work_size()) before using the calls below, sbx_wefax_work_done()
  * before freeing it. With no area lent every call does nothing (returns 0 or
- * nothing); the pure sbx_wefax_width/sbx_wefax_tx_seconds work either way. */
+ * nothing); the pure sbx_wefax_width works either way. */
 uint32_t sbx_wefax_work_size(void);             /* bytes; any alignment */
 int  sbx_wefax_work_init(void *mem, uint32_t len); /* 0; -1 NULL, -2 small, -3 already lent */
 void sbx_wefax_work_done(void);                 /* every call does nothing until the next init */
@@ -66,6 +69,7 @@ int32_t sbx_wefax_rx_slant_ppm(void);        /* clock error the lines use */
 /* Pixels a line for an IOC (pi x IOC; 0 outside 1..576). */
 uint32_t sbx_wefax_width(int ioc);
 
+/* SDK: private */
 /* Transmit audio (start tone, 30 s phasing, lines, stop tone, 10 s black).
  * picture(y, grey) must fill grey[0 .. sbx_wefax_width(ioc)) with line y.
  * ioc 576 or 288, lpm 60..240, rate 8000..48000. Returns 1 if started. */
@@ -84,6 +88,7 @@ uint32_t sbx_wefax_tx_seconds(int ioc, int lpm, uint32_t lines);
  * finished. Key-down is the whole transmission (sbx_wefax_tx_seconds).
  * NOT bench tested. */
 uint32_t sbx_wefax_tx_read_freq(int16_t *out, uint32_t n);
+/* SDK: public */
 
 #ifdef __cplusplus
 }

@@ -1,12 +1,11 @@
 /* TEMPLATE.BIN: the smallest whole app, to copy (docs/MAKE_AN_APP.md). One
  * page: the frequency, the S-meter, how loud the receive audio is, and an
- * EXIT key. Receive only: there is nothing here that could transmit, and
- * tests/test_template.c checks that the transmit gate is never asked.
+ * EXIT key. Receive only: there is nothing here that could transmit.
  *
- * To make an app of your own: copy this folder, rename it, put your work
- * in level.c's place, and copy TEMPLATE's lines in apps/pages.mk. It is
- * built by the tests so that it always works, and is not on the card a
- * release makes. */
+ * To make an app of your own: "sdk.py new" copies this folder and renames
+ * it; put your work in level.c's place. (In ShackBox's own source tree:
+ * docs/APP_SPEC.md. There the tests build it, so that it always works, and
+ * tests/test_template.c checks that the transmit gate is never asked.) */
 #include "app_kit.h"
 #include "kit_page.h"
 #include "kit_radio.h"

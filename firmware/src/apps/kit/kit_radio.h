@@ -10,8 +10,11 @@
  * the main one.
  *
  * Receive only: nothing here keys the radio, turns Transmit ON or sets a
- * power. An app that transmits asks gen_tx (app/gen_tx.h), which asks
- * tx_guard. Any task, unless said. */
+ * power. Any task, unless said. */
+/* SDK: private */
+/* An app of ours that transmits asks gen_tx (app/gen_tx.h), which asks
+ * tx_guard. */
+/* SDK: public */
 #ifndef KIT_RADIO_H
 #define KIT_RADIO_H
 
@@ -22,10 +25,12 @@
 /* the modes: the numbers of the hand-over and the settings file (radio.h
  * RADIO_*; kit_radio.c checks they are the same) */
 enum { KIT_LSB, KIT_USB, KIT_CW, KIT_CWR, KIT_RTTY, KIT_AM, KIT_FM, KIT_WFM };
+/* SDK: private */
 /* the receive paths that give the discriminator (kit_disc.c), 12.5 and
  * 6.25 kHz wide: modes to tune to while a listener is set */
 #define KIT_DISC_12K5 9
 #define KIT_DISC_6K25 13
+/* SDK: public */
 #define KIT_MODE_KEEP (-1)              /* kit_rx_tune: the mode it is in */
 
 #define KIT_S_NONE (-1000)              /* no S-meter reading yet (ui/smeter.h UI_SMETER_NONE) */
@@ -73,7 +78,9 @@ int kit_rx_audio(int rx, void (*take)(int16_t s));
 const char *kit_mode_name(int mode);
 int kit_mode_channel(int mode);         /* 1: FM or a digital voice mode, on a channel of its own */
 
+/* SDK: private */
 /* the kit's own (app_kit.c, the radio's task): a sample of @rx's audio */
 void kit_rx_sample(int rx, int16_t s);
 
+/* SDK: public */
 #endif

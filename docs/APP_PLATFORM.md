@@ -15,7 +15,8 @@ other pages open (FT8, APRS, the scanner, the hotspot, voice modes,
 recording, the keyer), carries safety (transmit limits, the emergency key)
 or is the radio itself (tuning, the scope, settings).
 
-How to write an app: [MAKE_AN_APP.md](MAKE_AN_APP.md). The file format, the
+How to write an app: [MAKE_AN_APP.md](MAKE_AN_APP.md) with the SDK,
+[APP_SPEC.md](APP_SPEC.md) in this source tree. The file format, the
 RAM and every hook: [firmware/docs/APPS.md](../firmware/docs/APPS.md).
 
 ## What has moved

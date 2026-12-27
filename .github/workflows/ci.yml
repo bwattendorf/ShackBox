@@ -7,9 +7,11 @@
 #   - make test  (firmware/src)          (the C host tests, linked against
 #                                         the HOST build of the Rust library)
 #   - tools/test_lang.py                 (the language-table checker)
+#   - tools/test_sdk.py                  (the SDK's zip: made, unpacked in an
+#                                         empty folder, its examples built)
 #
 # It deliberately does NOT build the ARM firmware (APP.BIN / BOOT.BIN /
-# DSPPROG.BIN) and uses NO secrets, so it never signs, deploys or touches a
+# DSPPROG.BIN; the SDK job compiles the app kit and small example apps) and uses NO secrets, so it never signs, deploys or touches a
 # radio. The ARM build and anything on-radio stays on the laptop/bench.
 #
 # See docs/CI.md for what each job checks and how to read a failure.
@@ -112,3 +114,33 @@ jobs:
         run: python3 ../tools/test_lang.py
       - name: CA root bundle check (tools/test_ca_bundle.py)
         run: python3 tools/test_ca_bundle.py
+
+  # The ShackBox SDK (docs/SDK_PLAN.md): the zip is made twice (the same
+  # bytes), checked (nothing of Icom's, no keys, no transmit), unpacked in
+  # an empty folder, and the template and the examples are built and run.
+  # The ARM compiler is the one the SDK itself fetches, SHA-256 checked.
+  sdk:
+    name: SDK zip and its examples
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Cache cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ github.job }}-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Build the modes library for the PC and for the radio
+        run: |
+          cargo build --release -p shackbox-ffi
+          cargo build --release -p shackbox-ffi --target armv7a-none-eabihf
+      - name: Get the ARM compiler, as an SDK user does
+        run: |
+          python3 sdk/sdk.py compiler
+          dirname sdk/compiler/*/bin/arm-none-eabi-gcc | xargs realpath >> "$GITHUB_PATH"
+      - name: The SDK test (tools/test_sdk.py)
+        run: python3 tools/test_sdk.py

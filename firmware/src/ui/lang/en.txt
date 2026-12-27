@@ -2781,6 +2781,8 @@ APPS_NOT_INSTALLED=%s is not installed. Copy it from the release's IC-705 / APPS
 APPS_NOT_INSTALLED_TILE=not installed
 APPS_REFUSED=refused: %s
 APPS_TX=may transmit (locked until bench-checked)
+APPS_BY=by %s
+APPS_MADE_BY=Made by %s. Not a ShackBox app.
 # src/apps/morse/morse_ui.c, morse_run.c, morse_play.c: MENU > DIGITAL > MORSE
 MORSE_TAB_GEN=GEN
 MORSE_TAB_ECHO=ECHO

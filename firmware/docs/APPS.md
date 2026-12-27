@@ -170,18 +170,33 @@ adds its **app block** at byte 64 of the header (`lib/app_image.h`):
 | 88-103 | version | up to 15 characters, NUL-padded |
 | 104-107 | flags | 1: the app may transmit (`APP_F_TX`); others: refused ("made for a newer ShackBox") |
 | 108-111 | block CRC | CRC-32 of bytes 64-107 |
+| 112-115 | knows | what the app's kit holds itself to (`APP_K_*`) |
+| 128-135 | `SBXSDK1\0` | the SDK block's magic, in an app made with the SDK; 128-175 all zeros in ours and in older files |
+| 136-137 | SDK major | the SDK version the app was built for (`lib/sdk_version.h`) |
+| 138-139 | SDK minor | |
+| 140-171 | maker | who made it, 1 to 31 printable characters, NUL-padded |
+| 172-175 | SDK block CRC | CRC-32 of bytes 128-171 |
 
 (Little-endian; the CRC is the usual CRC-32, as `zlib.crc32`.) Refused:
 a header or image CRC that does not match, a load address outside
 0x20010400..0x20700000 or not 512-aligned, a file shorter than the
 header says, no app block or a bad one, a name or version not printable,
-an unknown flag, a file name that is not 1-8 of A-Z 0-9 _ - then `.BIN`,
+an unknown flag, an SDK block that is damaged, an SDK version this ShackBox
+does not have yet ("needs a newer ShackBox") or no longer takes ("too old
+for this ShackBox: get a newer one"), an SDK block with the transmit flag
+("an SDK app is receive only"), a file name that is not 1-8 of A-Z 0-9 _ - then `.BIN`,
 and APP.BIN and BOOT.BIN themselves.
 
 Make one with
 
     python3 tools/mkboot.py PROGRAM.raw NAME.BIN --load 0x20010400 \
-        --app NAME --app-version 0.1 [--app-tx]
+        --app NAME --app-version 0.1 [--app-tx | --maker WHO]
+
+`--maker` adds the SDK block (the SDK's `sdk.py build` does it). The APPS
+page then shows "by WHO" where one of ours has its size, and "Made by WHO.
+Not a ShackBox app." once it is picked; the console's `app` lists it too.
+The maker is a label the builder typed, not proof of who made the file.
+What the SDK is: `docs/SDK_PLAN.md` (the repo's), `docs/MAKE_AN_APP.md`.
 
 ## The RAM an app has
 
@@ -263,6 +278,24 @@ many there are (1 on the IC-705), and one that is not there is refused.
 It has nothing that transmits. `tools/app_port.py` fails the build's tests
 when an app names a driver, a register or a RAM address;
 `tools/app_port_known.txt` lists the ones that still do.
+
+### An app's own files (`kit_file.h`) and a receiver (`kit_listen.h`)
+
+Two small parts made for the SDK, and good for any app:
+
+- `kit_file_read` and `kit_file_write`: one file, whole, at most 64 KB, in
+  `\SHACKBOX\APPDATA\NAME` (made by the first write). The page asks and
+  looks at `kit_file_state()`; the app gives the kit `.card_poll =
+  kit_file_poll` and `.card_busy = kit_file_busy`.
+- `kit_listen`: the receive audio at 8, 12 or 16 kHz to the app's decoder,
+  in a task of its own with 32 KB of stack.
+
+`apps/kit/app_kit_sdk.c` is the kit of the SDK's apps: `app_kit_big.c`
+with `APP_KIT_RX_ONLY`, which does not take ShackBox's Transmit switch
+over. Transmit is OFF for as long as such an app runs.
+
+What the kit's headers have between `/* SDK: private */` and `/* SDK:
+public */` is left out of the SDK (`tools/make_sdk.py`).
 
 ### Who a callsign is (`kit_station.h`)
 

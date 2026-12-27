@@ -23,6 +23,7 @@ struct apps_entry {
     char version[APP_TEXT_MAX + 1];
     uint32_t size;                      /* the file's bytes */
     uint32_t flags, knows;              /* APP_F_*, APP_K_* */
+    char maker[SDK_MAKER_MAX + 1];      /* who made it, an app of the SDK's; "" one of ours, or an older file */
     const char *why;                    /* 0 good, else why it is refused */
 };
 

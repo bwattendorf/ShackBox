@@ -6,15 +6,17 @@
  * lets the others in.
  *
  * Receive: 12 kHz audio in (sbx_audio_add(12000, ...) feeds it), a
- * callback per line out. Transmit: audio samples out (an audio mode, so it
- * needs the audio transmit path the ShackBox firmware does not have yet), the picture
- * pulled line by line. Pixels are R, G, B bytes, width x 3 bytes a line.
+ * callback per line out. Pixels are R, G, B bytes, width x 3 bytes a line.
  * Integers and pointers only. One task; callbacks must not call back in.
  *
  * Timings and VIS codes are from the Dayton Paper (J. L. Barber N7CXI); none of
  * it has been checked against another SSTV program or a real recording. The receiver needs about 50 ms
  * of audio after the last line to finish it.
  */
+/* SDK: private */
+/* Transmit: audio samples out (an audio mode, so it needs the audio transmit
+ * path), the picture pulled line by line. */
+/* SDK: public */
 #ifndef SHACKBOX_SSTV_H
 #define SHACKBOX_SSTV_H
 
@@ -37,6 +39,7 @@ void sbx_sstv_rx_push(const int16_t *x, uint32_t n);
  * 0x3 (M1, M2). Returns the mask now in force; 0x3ff is every mode. */
 uint32_t sbx_sstv_rx_modes(uint32_t mask);
 
+/* SDK: private */
 /* picture(y, rgb) must fill rgb[0 .. width x 3) with line y. Returns 1 if
  * started. */
 int      sbx_sstv_tx_start(int mode, uint32_t rate, void (*picture)(int y, uint8_t *rgb));
@@ -48,6 +51,7 @@ uint32_t sbx_sstv_tx_read(int16_t *out, uint32_t n);
  * audio path. Use this or sbx_sstv_tx_read for a picture, not both.
  * Samples only: whether they go out is the firmware's transmit check. */
 uint32_t sbx_sstv_tx_read_freq(int16_t *out, uint32_t n);
+/* SDK: public */
 
 /* Receive in memory the caller gives (from its heap while the SSTV page is
  * open, say) instead of this library's static state: a program that

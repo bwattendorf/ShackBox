@@ -51,6 +51,12 @@ section lists the same items.
       install, short press to ShackBox, hold POWER to stock, going back to
       stock with `705E140.dat`.
 
+- [ ] **The SDK's zip** (from v1.0.0-rc.2): `tools/test_sdk.py` passes, the
+      radio steps of [cloud/rc2-sdk.md](cloud/rc2-sdk.md) are done, and
+      `tools/make_sdk.py`'s zip goes with the release. Its version is `VERSION`
+      in that file. Until the radio steps are done its guide says "PC-tested,
+      radio check pending".
+
 Settled: the EEPROM backup passed on a real radio (2026-12-16);
 `FPGA.BIN` no longer has to be made by the user (Open705's FPGA ships as
 `FPGATEST.BIN`, stock's loads from the radio's own flash).

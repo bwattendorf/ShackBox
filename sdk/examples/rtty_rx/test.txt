@@ -1,0 +1,8 @@
+wait 500
+audio cq.wav            # a made-up station (make_wav.py): the sound the app hears
+wait 9000
+rttyrx                  # what it read
+fit
+shot rtty.png
+ui key EXIT
+wait 100

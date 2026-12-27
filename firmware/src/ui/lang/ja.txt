@@ -2790,6 +2790,8 @@ APPS_NOT_INSTALLED=%s がカードにありません。PCで IC-705 フォルダ
 APPS_NOT_INSTALLED_TILE=カードになし
 APPS_REFUSED=使用不可: %s
 APPS_TX=送信あり (ベンチ確認までロック)
+APPS_BY=作者 %s
+APPS_MADE_BY=作者: %s。ShackBox のアプリではありません。
 # src/apps/morse/morse_ui.c, morse_run.c, morse_play.c: MENU > DIGITAL > MORSE
 MORSE_TAB_GEN=GEN
 MORSE_TAB_ECHO=ECHO
