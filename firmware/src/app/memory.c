@@ -20,12 +20,15 @@ static struct mem_ch chans[MEM_N];
 static uint32_t chans_seq = 1;
 static int unsaved;
 static TickType_t changed_at;
+static int keep_file;                      /* MEMORY.CSV is Open705's own: kept before ours is written (the card's task) */
 static int card_read;                      /* the card was read: writing may begin */
 
 /* the file's text, both ways (every channel's line, and the comments),
  * and the channels read or to write: from the heap while the card's task
  * reads or writes the file, not kept (about 11 KB) */
 #define TEXT_MAX (MEM_N * LINE_MAX + 512)
+#define PART     (TEXT_MAX & ~511u)      /* read this much at a time, whole sectors */
+#define FILE_MAX (128u * 1024)           /* Open705's own, 1000 channels, is under 70 KB */
 struct file_job {
     struct mem_ch ch[MEM_N];
     char text[TEXT_MAX] __attribute__((aligned(4)));
@@ -222,35 +225,131 @@ static int parse_line(char *line, struct mem_ch *out_list)
     return 1;
 }
 
-int memory_parse(const char *in, struct mem_ch *out_list, int *bad)
+/* the next field of the line at *@p, NUL-ended, a pair of double quotes
+ * around it taken off (two inside are one); *@p moves on, 0 at the end */
+static char *quoted_field(char **p)
 {
-    char line[96];
-    int found = 0, skipped = 0;
+    char *f = *p, *in = f, *to = f;
+    int quoted = *in == '"';
 
-    memset(out_list, 0, MEM_N * sizeof out_list[0]);
-    while (*in) {
-        int n = 0, r;
-
-        while (*in && *in != '\n') {
-            if (*in != '\r' && n < (int)sizeof line - 1)
-                line[n++] = *in;
+    in += quoted;
+    for (; *in && (quoted || *in != ','); in++) {
+        if (quoted && *in == '"') {
+            if (in[1] != '"') {
+                quoted = 0;
+                continue;
+            }
             in++;
         }
-        if (*in)
-            in++;
-        line[n] = 0;
-        r = parse_line(line, out_list);
-        if (r > 0)
-            found++;
-        else if (r < 0)
-            skipped++;
+        *to++ = *in;
     }
-    if (bad)
-        *bad = skipped;
-    /* a channel given twice counts once */
-    found = 0;
+    *p = *in ? in + 1 : 0;
+    *to = 0;
+    return f;
+}
+
+/* one line (changed) of Open705 0.8.0's own MEMORY.CSV, a file of the same
+ * name with other columns: Group,CH,Name,Frequency,Mode, Group and CH
+ * 00..99, or a group's name with CH empty. 1 a channel, into @c; 0 a
+ * group's name or the header; -1 not such a line. */
+static int open705_line(char *line, struct mem_ch *c)
+{
+    char *f[5] = { 0 }, *p = trim(line);
+    uint32_t v;
+    int k = 0, n = 0;
+
+    while (p && k < 5)
+        f[k++] = trim(quoted_field(&p));
+    if (k < 3 || p)
+        return -1;
+    if (same_name(f[0], "Group") && same_name(f[1], "CH"))
+        return 0;
+    if (!number(f[0], 99, &v))
+        return -1;
+    if (!*f[1])
+        return 0;
+    if (k != 5 || !number(f[1], 99, &v))
+        return -1;
+    memset(c, 0, sizeof *c);
+    c->mode = (int8_t)memory_parse_mode(f[4]);
+    if (c->mode < 0 || !frequency(f[3], &c->hz))
+        return -1;
+    if (!strchr(f[3], '.')) {           /* always MHz there: "145" */
+        if (c->hz > 1000)
+            return -1;
+        c->hz *= 1000000u;
+    }
+    for (const char *s = f[2]; *s && n < MEM_NAME; s++)
+        if (*s >= ' ' && *s < 0x7F)
+            c->name[n++] = *s == ',' ? ' ' : *s;    /* no commas in our file */
+    return 1;
+}
+
+/* the text read a part at a time */
+struct mem_rd {
+    struct mem_ch *list;
+    char line[96];
+    int n, bad;
+    int open705;                        /* channels read from Open705's own lines */
+    int more;                           /* ... past the last of ours: not in the list */
+};
+
+static void rd_line(struct mem_rd *r)
+{
+    char copy[sizeof r->line];
+    struct mem_ch c;
+    int v, ch = 0;
+
+    r->line[r->n] = 0;
+    memcpy(copy, r->line, sizeof copy);
+    r->n = 0;
+    if (parse_line(copy, r->list) >= 0)
+        return;
+    if ((v = open705_line(r->line, &c)) < 0)
+        r->bad++;
+    if (v <= 0)
+        return;
+    while (ch < MEM_N && r->list[ch].hz)
+        ch++;                           /* one after another, in the file's order */
+    if (ch < MEM_N)
+        r->list[ch] = c;
+    else
+        r->more++;
+    r->open705++;
+}
+
+static void rd_text(struct mem_rd *r, const char *in, uint32_t n)
+{
+    for (; n; n--, in++) {
+        if (*in == '\n')
+            rd_line(r);
+        else if (*in != '\r' && r->n < (int)sizeof r->line - 1)
+            r->line[r->n++] = *in;
+    }
+}
+
+/* the channels found, one given twice counted once */
+static int rd_end(struct mem_rd *r)
+{
+    int found = 0;
+
+    if (r->n)
+        rd_line(r);
     for (int i = 0; i < MEM_N; i++)
-        found += out_list[i].hz != 0;
+        found += r->list[i].hz != 0;
+    return found;
+}
+
+int memory_parse(const char *in, struct mem_ch *out_list, int *bad)
+{
+    struct mem_rd r = { .list = out_list };
+    int found;
+
+    memset(out_list, 0, MEM_N * sizeof out_list[0]);
+    rd_text(&r, in, strlen(in));
+    found = rd_end(&r);
+    if (bad)
+        *bad = r.bad;
     return found;
 }
 
@@ -455,8 +554,10 @@ int memory_ext_format_line(char *out, int size, int ch, const struct mem_ch *c)
 void memory_load(void)
 {
     struct file_job *j;
+    struct mem_rd r = { 0 };
+    struct fat_reader fr;
     uint32_t dir, cluster, size;
-    int found, bad;
+    int found, e = 0;
 
     card_read = 1;
     if (!ic705_dir || sdp_file_dir(SDF_MEMORY, &dir) || fat_find_in(dir, MEM_FILE, 0, &cluster, &size))
@@ -465,20 +566,31 @@ void memory_load(void)
         LOGW("%s: no room in the heap to read it", MEM_FILE);
         return;
     }
-    if (size >= TEXT_MAX || fat_load(cluster, size, (uint8_t *)j->text, TEXT_MAX)) {
+    memset(j->ch, 0, sizeof j->ch);
+    r.list = j->ch;
+    fat_reader_open(&fr, cluster, size);
+    for (uint32_t at = 0, n; at < size && size <= FILE_MAX && !e; at += n) {
+        n = size - at < PART ? size - at : PART;
+        if (!(e = fat_read_at(&fr, at, (uint8_t *)j->text, n)))
+            rd_text(&r, j->text, n);
+    }
+    if (size > FILE_MAX || e) {
         LOGW("%s: too big, or not read", MEM_FILE);
         vPortFree(j);
         return;
     }
-    j->text[size] = 0;
-    found = memory_parse(j->text, j->ch, &bad);
+    found = rd_end(&r);
     taskENTER_CRITICAL();
     memcpy(chans, j->ch, sizeof chans);
     chans_seq++;
     taskEXIT_CRITICAL();
     vPortFree(j);
-    if (bad)
-        LOGW("%s: %d channels, %d lines skipped (not CH,FREQUENCY,MODE,NAME)", MEM_FILE, found, bad);
+    keep_file = r.open705 > 0;
+    if (r.open705)
+        LOGW("%s is Open705's: %d of its channels read, %d more do not fit; kept as %s at the first change",
+             MEM_FILE, r.open705 - r.more, r.more, MEM_705_FILE);
+    if (r.bad)
+        LOGW("%s: %d channels, %d lines skipped (not CH,FREQUENCY,MODE,NAME)", MEM_FILE, found, r.bad);
     else
         LOGI("%s: %d channels", MEM_FILE, found);
     memext_load();
@@ -582,6 +694,13 @@ static void save(void)
         return;
     }
     r = sdp_file_dir(SDF_MEMORY, &dir);
+    if (!r && keep_file) {              /* Open705's own, maybe with more channels: never written over */
+        r = fat_done(fat_delete(dir, MEM_705_FILE));
+        if (!r || r == E_NOFILE)
+            r = fat_rename(dir, MEM_FILE, MEM_705_FILE);
+        if (!r || r == E_NOFILE)
+            keep_file = r = 0;
+    }
     if (!r)
         r = fat_done(fat_write(dir, MEM_FILE, (const uint8_t *)j->text, (uint32_t)n, DATE, 0));
     vPortFree(j);
