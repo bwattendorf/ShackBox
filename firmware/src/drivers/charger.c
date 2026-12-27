@@ -44,6 +44,11 @@
 
 #define VBUS_UNREAD 3                   /* polls, a second each: tx_guard.h TX_GUARD_PWR_OLD_MS */
 
+/* transmitting pulls the battery's voltage down: over HEAVY_MA out of it
+ * the percentage on the screen stays, down to LOW_MV (charger_percent_shown) */
+#define HEAVY_MA 1024
+#define LOW_MV   6200
+
 #define BATTDS (1u << 5)                /* P10_5: the CHARGE LED, high = on */
 
 /* the detector's code -> the kind of source (stock's 0x202da1d8) */
@@ -109,6 +114,8 @@ void charger_switch_off(void)
     led(0);
 }
 
+static int rest_mv;                     /* the battery's voltage when it last gave little current; 0 none */
+
 void charger_poll(void)
 {
     uint16_t st, v;
@@ -136,6 +143,8 @@ void charger_poll(void)
     if (!charger_reg(0x2C, &v)) {
         charger.vbat_mv = (v & 0xFF) * 64 + 2880;
         charger.vsys_mv = (v >> 8) * 64 + 2880;
+        if (!rest_mv || charger.idchg_ma < HEAVY_MA || charger.vbat_mv < LOW_MV)
+            rest_mv = charger.vbat_mv;
     }
     /* not read: this poll says nothing of the source and is not counted, so
        the transmitter's 10 W go when none came for 3 s (tx_guard.h
@@ -209,9 +218,9 @@ static const struct { uint16_t mv; uint8_t pct; } CELL[] = {
     { 3700, 35 }, { 3650, 25 }, { 3600, 16 }, { 3550, 9 }, { 3450, 4 }, { 3300, 0 },
 };
 
-int charger_percent(void)
+static int percent_of(int pack_mv)
 {
-    int mv = charger.vbat_mv / 2, n = (int)(sizeof CELL / sizeof CELL[0]);
+    int mv = pack_mv / 2, n = (int)(sizeof CELL / sizeof CELL[0]);
 
     if (!charger.ok || charger.polls < 2 || charger_no_battery())
         return -1;
@@ -222,4 +231,14 @@ int charger_percent(void)
             return CELL[i].pct + (CELL[i - 1].pct - CELL[i].pct) * (mv - CELL[i].mv) /
                    (CELL[i - 1].mv - CELL[i].mv);
     return 0;
+}
+
+int charger_percent(void)
+{
+    return percent_of(charger.vbat_mv);
+}
+
+int charger_percent_shown(void)
+{
+    return percent_of(rest_mv);
 }

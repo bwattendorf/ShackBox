@@ -111,6 +111,40 @@ static void test_kinds(void)
     charger.enabled = 1;
 }
 
+/* the percentage on the screen stays while transmitting; the one that
+ * decides follows the voltage */
+static void test_shown(void)
+{
+    int full;
+
+    memset(reg, 0, sizeof reg);
+    charger.polls = 0;
+    reg[0x2C] = (7600 - 2880) / 64;     /* 7.6 V, 512 mA out */
+    reg[0x28] = 2;
+    for (int i = 0; i < 3; i++)
+        charger_poll();
+    full = charger_percent();
+    CHECK(full > 40);
+    CHECK_EQ(charger_percent_shown(), full);
+    reg[0x2C] = (7000 - 2880) / 64;     /* keyed: 2 A, 7.0 V */
+    reg[0x28] = 8;
+    charger_poll();
+    CHECK(charger_percent() < 10);
+    CHECK_EQ(charger_percent_shown(), full);
+    reg[0x2C] = (6100 - 2880) / 64;     /* so low that it is no sag */
+    charger_poll();
+    CHECK_EQ(charger_percent_shown(), 0);
+    reg[0x2C] = (7400 - 2880) / 64;     /* unkeyed: the new one at once */
+    reg[0x28] = 2;
+    charger_poll();
+    CHECK_EQ(charger_percent_shown(), charger_percent());
+    CHECK(charger_percent_shown() < full);
+    reg[0x20] = ST_SOURCE;              /* no battery: none shown */
+    reg[0x2C] = 0;
+    charger_poll();
+    CHECK_EQ(charger_percent_shown(), -1);
+}
+
 int main(void)
 {
     unsigned n;
@@ -165,5 +199,6 @@ int main(void)
     reg[0x26] = 0;
     CHECK_EQ(second(), 50);
     test_kinds();
+    test_shown();
     return check_done("test_charger");
 }

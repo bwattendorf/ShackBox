@@ -18,7 +18,7 @@
 struct charger_state charger;
 static int stub_pct, stub_power, stub_none;
 
-int charger_percent(void) { return stub_pct; }
+int charger_percent_shown(void) { return stub_pct; }
 int charger_power(void) { return stub_power; }
 int charger_no_battery(void) { return stub_none; }
 

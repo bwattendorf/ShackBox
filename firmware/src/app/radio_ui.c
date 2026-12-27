@@ -1961,7 +1961,7 @@ static int local_minutes(void)
 static void battery_state(struct ui_status *st)
 {
     struct settings s;
-    int p = charger_percent(), pw = charger_power();
+    int p = charger_percent_shown(), pw = charger_power();
 
     settings_get(&s);
     st->batt_pct = p;
