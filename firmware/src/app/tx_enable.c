@@ -57,7 +57,7 @@ int tx_enable_auto_of(int saved)
 
 void tx_enable_next_auto(struct settings *s)
 {
-    static const uint8_t steps[] = { 1, 2, 3, 5, 10, 15, 20, 30, 45, TX_GUARD_AUTO_MIN_MAX };
+    static const uint8_t steps[] = { 0, 1, 2, 3, 5, 10, 15, 20, 30, 45, TX_GUARD_AUTO_MIN_MAX };
     int k = 0;
 
     while (k < (int)sizeof steps && steps[k] <= tx_guard_auto_min())
@@ -68,7 +68,10 @@ void tx_enable_next_auto(struct settings *s)
 
 void tx_enable_auto_text(char *t, int size)
 {
-    format(t, size, "%d min", tx_guard_auto_min());
+    if (tx_guard_auto_min())
+        format(t, size, "%d min", tx_guard_auto_min());
+    else
+        format(t, size, "OFF");
 }
 
 void tx_enable_toggle(struct settings *s)

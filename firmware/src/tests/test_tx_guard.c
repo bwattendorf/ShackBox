@@ -973,6 +973,45 @@ static void swr_fast(void)
 #define FT8_HZ MHZ(14.074)
 #define FT8_OK() (tx_guard_may_key(TXG_SRC_FT8, FT8_HZ, RADIO_USB, 1) == TXG_OK)
 
+/* Auto TX minutes OFF, as every radio starts: after one touch since the
+ * start no automatic source is ever refused for want of another, however
+ * long; the first touch (tests/test_tx_start.c), a source's tries, its hour and a fault's stop hold
+ * as before */
+static void no_idle_limit(void)
+{
+    for (int s = TXG_SRC_AUTO; s < TXG_SRC_N; s++) {
+        if (s == TXG_SRC_SWEEP || s == TXG_SRC_SWEEP_ID)        /* inside a sweep only */
+            continue;
+        tx_guard_init();
+        tx_guard_set_enabled(1);
+        tx_guard_operator();
+        tx_guard_clock(0);
+        CHECK_EQ(tx_guard_idle_stop(), 0);
+        for (int h = 0; h < 48; h++)
+            tx_guard_clock(3600000u);
+        CHECK_EQ(tx_guard_idle_stop(), 0);
+        CHECK(tx_guard_may_key(s, MHZ(145.010), RADIO_FM, 0) != TXG_NO_OPERATOR);
+        tx_guard_set_auto_min(1);                               /* a limit chosen: at once */
+        CHECK_EQ(tx_guard_idle_stop(), 1);
+        CHECK_EQ(tx_guard_may_key(s, MHZ(145.010), RADIO_FM, 0), TXG_NO_OPERATOR);
+        tx_guard_set_auto_min(0);                               /* and OFF again */
+        CHECK(tx_guard_may_key(s, MHZ(145.010), RADIO_FM, 0) != TXG_NO_OPERATOR);
+        tx_guard_set_enabled(0);
+        CHECK_EQ(tx_guard_may_key(s, MHZ(145.010), RADIO_FM, 0), TXG_TX_OFF);
+    }
+    /* FT8's 5 tries with no reply still stop it */
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    tx_guard_operator();
+    for (int i = 0; i < 5; i++) {
+        tx_guard_clock(30000);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, FT8_HZ, RADIO_USB, 1), TXG_OK);
+    }
+    tx_guard_clock(30000);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, FT8_HZ, RADIO_USB, 1), TXG_NO_REPLY);
+    tx_guard_init();
+}
+
 /* Automatic transmit stops once the operator has touched nothing (key,
  * touch, dial, PTT press) for tx_guard_auto_min() minutes */
 static void operator_budget(void)
@@ -982,14 +1021,15 @@ static void operator_budget(void)
     tx_guard_init();
     tx_guard_set_ptt_lock(0);
     CHECK_EQ(tx_guard_auto_min(), TX_GUARD_AUTO_MIN_DEFAULT);
-    CHECK_EQ(TX_GUARD_AUTO_MIN_DEFAULT, 10);
+    CHECK_EQ(TX_GUARD_AUTO_MIN_DEFAULT, 0);     /* OFF (Bruce, 2026-12-27) */
+    tx_guard_set_auto_min(10);
     tx_guard_set_auto_min(0);
-    CHECK_EQ(tx_guard_auto_min(), 10);
+    CHECK_EQ(tx_guard_auto_min(), 0);
     tx_guard_set_auto_min(90);
     CHECK_EQ(tx_guard_auto_min(), TX_GUARD_AUTO_MIN_MAX);
     CHECK_EQ(TX_GUARD_AUTO_MIN_MAX, 60);
     tx_guard_set_auto_min(-5);
-    CHECK_EQ(tx_guard_auto_min(), 10);
+    CHECK_EQ(tx_guard_auto_min(), 0);
     tx_guard_set_auto_min(1);
     CHECK_EQ(tx_guard_auto_min(), 1);
     tx_guard_set_auto_min(10);
@@ -1011,6 +1051,7 @@ static void operator_budget(void)
 #undef tx_guard_init
     tx_guard_init();
 #define tx_guard_init init_transmit_on
+    tx_guard_set_auto_min(10);                  /* a limit the operator chose (OFF by default) */
     tx_guard_ptt(0);
     tx_guard_set_enabled(1);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, FT8_HZ, RADIO_USB, 1), TXG_NO_OPERATOR);
@@ -1388,8 +1429,9 @@ static void auto_limits(void)
     tx_guard_clock(230000);
     tx_guard_operator();
     CHECK_EQ(ask(TXG_SRC_WSPR), TXG_BUDGET);
-    /* with the default 10 minutes, only 3 fit before the operator limit */
+    /* with a limit of 10 minutes, only 3 fit before the operator limit */
     tx_guard_init();
+    tx_guard_set_auto_min(10);
     for (int i = 0; i < 3; i++) {
         CHECK_EQ(ask(TXG_SRC_WSPR), TXG_OK);
         tx_guard_clock(230000);
@@ -2117,7 +2159,8 @@ static void sweep_source(void)
     CHECK_EQ(tx_guard_sweep_begin(), TXG_OK);
     tx_guard_sweep_end();
     /* no operator for the watchdog's minutes: no sweep */
-    tx_guard_clock((uint32_t)tx_guard_auto_min() * 60000u);
+    tx_guard_set_auto_min(10);           /* the operator chose a limit: OFF by default */
+    tx_guard_clock(10 * 60000u);
     CHECK_EQ(tx_guard_sweep_begin(), TXG_NO_OPERATOR);
     tx_guard_init();
 }
@@ -2377,7 +2420,8 @@ static void ardop_session(void)
     tx_guard_init();
     tx_guard_operator();
     CHECK_EQ(tx_guard_ardop_session(1), TXG_OK);
-    tx_guard_clock((uint32_t)tx_guard_auto_min() * 60000u);
+    tx_guard_set_auto_min(10);           /* the operator chose a limit: OFF by default */
+    tx_guard_clock(10 * 60000u);
     tx_guard_auto_reply(TXG_SRC_ARDOP);
     CHECK_EQ(ardop_frame(0), TXG_NO_OPERATOR);
 
@@ -2517,7 +2561,8 @@ static void pctx_session(void)
     tx_guard_init();
     tx_guard_operator();
     CHECK_EQ(tx_guard_pctx_session(1), TXG_OK);
-    tx_guard_clock((uint32_t)tx_guard_auto_min() * 60000u);
+    tx_guard_set_auto_min(10);           /* the operator chose a limit: OFF by default */
+    tx_guard_clock(10 * 60000u);
     CHECK_EQ(pctx_frame(0, 0), TXG_NO_OPERATOR);
     /* and the band plan */
     tx_guard_init();
@@ -2629,7 +2674,8 @@ static void watchdog_bbs_auto_exception(void)
     tx_guard_init();
     CHECK_EQ(tx_guard_bbs_auto_on(), 0);
     /* past Auto TX minutes with no touch */
-    tx_guard_clock(TX_GUARD_AUTO_MIN_DEFAULT * 60000u);
+    tx_guard_set_auto_min(10);           /* the operator chose a limit: OFF by default */
+    tx_guard_clock(10 * 60000u);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_NO_OPERATOR);   /* AUTO off: held */
     tx_guard_bbs_auto(1);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_OK);   /* the exception */
@@ -2698,7 +2744,8 @@ static void hotspot_unattended(void)
     CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_OK);
     tx_guard_auto_reply(TXG_SRC_HOTSPOT);
     /* past Auto TX minutes with no touch: held, flag off */
-    tx_guard_clock(TX_GUARD_AUTO_MIN_DEFAULT * 60000u);
+    tx_guard_set_auto_min(10);           /* the operator chose a limit: OFF by default */
+    tx_guard_clock(10 * 60000u);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_NO_OPERATOR);
     tx_guard_hotspot_unattended(1);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_OK);
@@ -2748,7 +2795,8 @@ static void hotspot_unattended(void)
     CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_OK);
     /* the flag off: held again at once after the idle time */
     tx_guard_hotspot_unattended(0);
-    tx_guard_clock(TX_GUARD_AUTO_MIN_DEFAULT * 60000u);
+    tx_guard_set_auto_min(10);           /* the operator chose a limit: OFF by default */
+    tx_guard_clock(10 * 60000u);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, hz, RADIO_DMR, 0), TXG_NO_OPERATOR);
     tx_guard_init();
 }
@@ -5036,6 +5084,7 @@ int main(void)
     temperature();
     swr_fast();
     swr_fast_full();
+    no_idle_limit();
     operator_budget();
     key_caps();
     auto_limits();

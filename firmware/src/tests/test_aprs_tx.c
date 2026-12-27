@@ -650,8 +650,9 @@ static void timed_guard(void)
 {
     /* Auto TX 60: ten in 45 minutes with no touch, then its own rule */
     timed_watchdog(60, 0, 10, TXG_NO_REPLY);
-    /* Auto TX 10 (the default; an older file's 0): the watchdog at 10 min */
-    timed_watchdog(0, 0, 2, TXG_NO_OPERATOR);
+    /* Auto TX OFF (the default; an older file's 0): the same, no watchdog */
+    timed_watchdog(0, 0, 10, TXG_NO_REPLY);
+    /* Auto TX 10: the watchdog at 10 min */
     timed_watchdog(10, 0, 2, TXG_NO_OPERATOR);
     /* Auto TX 60 and a touch at 32 min: twelve in the hour, its own limit */
     timed_watchdog(60, 32 * 60, 12, TXG_OK);
@@ -1121,6 +1122,12 @@ static void digi_watchdog_status(void)
     gen_tx_unlock(GEN_TX_DIGI, 1, 1);
     tx_guard_operator();
     CHECK_EQ(aprs_digi_set(APRS_DIGI_FILLIN), TXG_OK);
+    /* no limit, as at first: never waiting */
+    tx_guard_clock(24 * 3600000u);
+    CHECK(aprs_digi_status(t, sizeof t) && !has(t, "waiting"));
+    tx_guard_set_auto_min(10);
+    tx_guard_operator();
+    tx_guard_clock(1);
     limit_ms = (uint32_t)tx_guard_auto_min() * 60000u;
 
     /* just turned on: running, not waiting */

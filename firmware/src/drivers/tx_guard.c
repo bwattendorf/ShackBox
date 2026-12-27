@@ -924,7 +924,12 @@ int tx_guard_auto_min(void)
 
 void tx_guard_set_auto_min(int min)
 {
-    auto_min = min <= 0 ? TX_GUARD_AUTO_MIN_DEFAULT : min > TX_GUARD_AUTO_MIN_MAX ? TX_GUARD_AUTO_MIN_MAX : min;
+    auto_min = min <= 0 ? 0 : min > TX_GUARD_AUTO_MIN_MAX ? TX_GUARD_AUTO_MIN_MAX : min;
+}
+
+int tx_guard_idle_stop(void)
+{
+    return auto_min && tx_guard_idle_ms() >= (uint32_t)auto_min * 60000u;
 }
 
 void tx_guard_operator(void)
@@ -1125,7 +1130,7 @@ static int auto_check(int src, uint32_t hz, int mode)
     const struct tx_guard_rule *r = &tx_guard_rules[k];
 
     take_touch();
-    if (au.stopped || (au.idle_ms >= (uint32_t)auto_min * 60000u && !bbs_auto_excepted(src, hz, mode) &&
+    if (au.stopped || (tx_guard_idle_stop() && !bbs_auto_excepted(src, hz, mode) &&
                        !(k == TXG_SRC_HOTSPOT && hs_unattended)))
         return TXG_NO_OPERATOR;
     if (tx_guard_tries(k) && au.tries[k] >= tx_guard_tries(k))
@@ -1143,7 +1148,7 @@ static int auto_check(int src, uint32_t hz, int mode)
 static int sweep_check(int src)
 {
     take_touch();
-    if (au.stopped || au.idle_ms >= (uint32_t)auto_min * 60000u)
+    if (au.stopped || tx_guard_idle_stop())
         return TXG_NO_OPERATOR;
     if (!sw.open)
         return TXG_LOCKED;

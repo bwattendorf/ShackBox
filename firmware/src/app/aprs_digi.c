@@ -145,7 +145,7 @@ int aprs_digi_status(char *out, int size)
      * repeating. Any key (or TX+ > Off, EXIT, SET > Function > Transmit OFF)
      * brings it back / stops it. Read-only tx_guard calls; nothing changed
      * there. */
-    if (tx_guard_idle_ms() >= (uint32_t)tx_guard_auto_min() * 60000u)
+    if (!tx_guard_hand() || tx_guard_idle_stop())
         wait = ", waiting for operator";
     format(out, size, "APRS digipeater: %s, %lu repeated%s%s",
            sel == APRS_DIGI_WIDE ? "wide" : "fill-in", (unsigned long)repeats,

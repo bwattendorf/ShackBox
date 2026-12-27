@@ -84,7 +84,7 @@ through a connection (a connection is ended when one stops holding):
    FM; outside them the watchdog holds the BBS as before. Every other
    automatic source, the timed APRS beacon included, and the operator's
    own connection (TERM) still stop after Auto TX minutes without a
-   touch. A cut (SWR, TOT, key-down) still stops the BBS until a touch,
+   touch, if a time is set (OFF by default since 2026-12-27). A cut (SWR, TOT, key-down) still stops the BBS until a touch,
    and AUTO is still OFF at every start and goes OFF with Transmit OFF.
 4. **The channel is clear** (`src/app/pkt_csma.h`): never keyed while
    the squelch is open or a frame was heard in the last 300 ms; then
@@ -208,7 +208,7 @@ On the bench, never on an antenna:
     at 145.010; leave the panel alone 2 minutes; a connect from the
     second TNC is answered. The same at 144.390 (outside the segments):
     nothing. The timed APRS beacon (if unlocked) still stops after the
-    minute. Auto TX minutes back to 10 (it is saved: it stays at 1 over
+    minute. Auto TX minutes back to OFF (it is saved: it stays at 1 over
     a restart otherwise).
 12. **The limits**: `bbs set conns 1` on the USB console; the second
     connect within the hour gets nothing; the page's AUTO LIMITS shows 1

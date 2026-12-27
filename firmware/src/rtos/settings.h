@@ -209,9 +209,9 @@ struct settings {
     /* SET > Function > Auto TX minutes (app/tx_enable.h; Bruce,
      * 2026-12-23, #109): the automatic-transmit watchdog's minutes with no
      * touch on the panel, 1..60 (tx_guard_set_auto_min); 0 or anything
-     * else the default, 10 (TX_GUARD_AUTO_MIN_DEFAULT). Byte 346 was named
+     * else OFF, the default (TX_GUARD_AUTO_MIN_DEFAULT; 10 until 2026-12-27). Byte 346 was named
      * padding, saved as 0; files before it (346 bytes or shorter) do not
-     * have it: 10 */
+     * have it: OFF */
     uint8_t tx_auto_min;
     /* byte 347: padding, named so files saved from now hold 0 there */
     uint8_t pad347;

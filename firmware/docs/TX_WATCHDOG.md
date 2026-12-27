@@ -406,10 +406,18 @@ more).
 
 ### (c) The operator
 
+**OFF by default since 2026-12-27** (Bruce: Icom's radio asks for no touch
+every so often; a setting for who wants it). What holds with it OFF: the
+first touch since the start (2b), each source's key-down, tries, hour and
+gap, the "ran to its limit" stop, the time-out timer, the band plan, the
+SWR trip, heat and supply. The timed beacon and the digipeater then go on
+until they, or Transmit, are turned OFF. (`tests/test_tx_guard.c`,
+no_idle_limit; what follows is with minutes set.)
+
 Every automatic keying is refused (TXG_NO_OPERATOR) once nobody has
 touched the radio for **Auto TX minutes** (SET > Function > Auto TX
-minutes: 1 2 3 5 10 15 20 30 45 60, a touch steps it; saved in the
-settings, byte 346; 10 by default, `TX_GUARD_AUTO_MIN_DEFAULT`, and for
+minutes: OFF 1 2 3 5 10 15 20 30 45 60, a touch steps it; saved in the
+settings, byte 346; OFF by default, `TX_GUARD_AUTO_MIN_DEFAULT`, and for
 every file saved before the row; put into `tx_guard_set_auto_min` at
 start and on every change, app/tx_enable.c), until somebody does. A touch: a key,
 the screen, a dial (main.c `show_input`, the panel's own input only, not
@@ -427,7 +435,7 @@ bench and on-air experience. FT8: the 5 tries of the requirement;
 WSPR's 230 s gap and 6 an hour keep it at or under the usual 20 % duty;
 APRS's 60 s floor is the fastest SmartBeaconing rate in common use, 5 s
 key-down is a long frame at 1200 bd with its TXDELAY. The 10 minutes are
-long enough for a whole FT8 contact and short enough that a radio left
+long enough (the default until 2026-12-27) for a whole FT8 contact and short enough that a radio left
 alone stops itself soon. Icom's own behaviour was looked at only for the
 order of magnitude of such limits (its TOT is 3 min by default); no Icom
 code or data is used.

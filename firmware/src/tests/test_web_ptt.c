@@ -629,7 +629,8 @@ static void guard_holds_it(void)
     tx_guard_keyed(0);
     /* nobody at the radio for the watchdog's time: refused */
     fresh(1);
-    tx_guard_clock(tx_guard_auto_min() * 60000u);
+    tx_guard_set_auto_min(10);           /* the operator chose a limit: OFF by default */
+    tx_guard_clock(10 * 60000u);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_WEB, MHZ(146.52), RADIO_FM, 0), TXG_NO_OPERATOR);
     tx_guard_operator();
     CHECK_EQ(tx_guard_may_key(TXG_SRC_WEB, MHZ(146.52), RADIO_FM, 0), TXG_OK);

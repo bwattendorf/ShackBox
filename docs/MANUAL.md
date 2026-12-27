@@ -487,8 +487,9 @@ the signal itself on a tinySA (see
 - **Heartbeat:** if the radio's task stops while keyed, the transmitter
   is off within about 0.4 s.
 - **Automatic sources** (FT8, the CW keyer, RTTY, the web page's PTT)
-  have their own limits on key-down time, tries and key-ups an hour, and
-  stop after 10 minutes with no touch on the radio
+  have their own limits on key-down time, tries and key-ups an hour. A
+  time limit with no touch on the radio is OFF unless you set one (SET >
+  Function > Auto TX minutes)
   (`firmware/docs/TX_WATCHDOG.md`).
 - When a keying is refused, the screen says why: for example "transmit is
   off (SET > Function)", "PTT Lock is on", "high SWR (latched)", "outside
@@ -1208,7 +1209,7 @@ The rows, top to bottom:
 | Time-Out Timer | 3 minutes by default, 1 to 30 | Tested on the radio (earlier build) |
 | TX Delay HF, 50, 70, 144, 430 | A wait of 10 to 30 ms before the RF, for an external amplifier; OFF by default ([TX Delay](#tx-delay-for-an-external-amplifier-set--function--tx-delay)). No amplifier before the scope check | Tested on a computer only |
 | VOX Gain, Anti VOX, VOX Delay | VOX's settings ([VOX](#vox-the-vox-key)); VOX itself is the VOX key | Transmit: bench only |
-| **Auto TX minutes** | The automatic sources' watchdog (FT8, the CW keyer, RTTY, Web PTT): with no touch on the radio for this long they stop. 10 minutes by default; steps 1, 2, 3, 5, 10, 15, 20, 30, 45, 60 | Transmit: bench only |
+| **Auto TX minutes** | A time limit for what the radio sends by itself (FT8, the CW keyer, RTTY, Web PTT): with no touch on the radio for this long it stops. **OFF by default**; a touch steps OFF, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60 | Transmit: bench only |
 | TX Protection | Shows a latched SWR trip or fault, and clears it (let go of the PTT first) | Transmit: bench only |
 | TX Band Plan | The transmit band plan in force: US, Japan, UK, EU (CEPT) or Narrowest, from the radio's own code at start ([Band and legal notes](#band-and-legal-notes)). A touch moves to a narrower plan; a wider one only from the USB console with Transmit OFF (`tx region us`, `uk`, `eu`, `jp`). On a Japanese radio: "Japan (locked)" | Transmit: bench only |
 | RDS | WFM broadcast station names (needs Open705's FPGA) | Tested on the radio (earlier build) |
@@ -1986,7 +1987,7 @@ says so.
 DIGITAL > FT8. Receives FT8, or FT4 (7.5 s cycles, receive only). **TUNE**
 goes to the band's FT8 (or FT4) dial frequency in USB. Decodes are listed,
 with a waterfall; the GPS's time sets the slots ("No UTC time: the GPS on"
-otherwise). **CQ**, **REPLY** and **STOP** are the transmit keys: they send once Transmit is ON, and stop after 10 minutes with no touch on the radio (SET > Function > Auto TX minutes). SET > Function > FT8 in Background keeps decoding with the page closed.
+otherwise). **CQ**, **REPLY** and **STOP** are the transmit keys: they send once Transmit is ON. FT8 stops by itself after 5 calls with no answer; a time limit with no touch on the radio is OFF unless you set one (SET > Function > Auto TX minutes). SET > Function > FT8 in Background keeps decoding with the page closed.
 Status: receive **Tested on the radio** (earlier build); transmit: **Transmit: bench only**.
 
 #### CW
@@ -2048,9 +2049,10 @@ before. **BEACON** (one position beacon) and **TIMER**
   new-N rule (Fill-in handles `WIDE1-1`; Wide handles `WIDEn-N` up to 2). It
   only keys in band (6 m and up) and in FM, only when the channel is free
   and the frame is new, and it answers to your call (SET > My Station). It
-  is a station under automatic control, so it stops after the Auto TX
-  minutes without a touch (SET > Function), like the beacon; a full
-  unattended digipeater (Part 97.221) is a later decision.
+  is a station under automatic control: it goes on, at most 30 frames an
+  hour, until you turn it or Transmit OFF, so follow your country's rules
+  for a station left alone. SET > Function > Auto TX minutes (OFF by
+  default) makes it stop after that long with no touch.
 
 One automatic transmit runs at a time: starting a beacon stops the
 digipeater, and the other way round. Both are **OFF at every power-on**; you turn them on, with Transmit ON. The page closing stops them. The page
@@ -3536,7 +3538,8 @@ has logged in (every command is signed, so it cannot be replayed).
   browser.
 - The page is plain HTTP: anyone on your Wi-Fi who sees the password can
   log in. Web PTT is treated as an automatic source: with nobody touching
-  the radio for the watchdog's time (10 minutes by default), it is refused.
+  the radio for the time set in SET > Function > Auto TX minutes (OFF by
+  default), it is refused.
 - **Open in this release, not checked on a radio.** It works once Web PTT and Transmit are both ON and a console password is set. `gen_tx lock webptt` on the USB console shuts it until the next start.
 
 Status: **Transmit: bench only** (not yet tried on a radio). **Leave Web

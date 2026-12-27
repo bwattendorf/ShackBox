@@ -908,8 +908,10 @@ int tx_guard_feature(const char *what);
 
 /* -- the automatic-transmit watchdog (docs/TX_WATCHDOG.md): the operator
  * stays the control operator. Every automatic keying (TXG_SRC_AUTOMATIC)
- * is refused, TXG_NO_OPERATOR, once nobody has touched the radio for
- * tx_guard_auto_min() minutes, until somebody does. A touch: a key, the
+ * is refused, TXG_NO_OPERATOR, until somebody has touched the radio since
+ * its start; and, only if the operator sets minutes in SET > Function > Auto
+ * TX minutes (OFF by default, Bruce 2026-12-27: Icom's radio asks for no
+ * touch every so often), once nobody has for that long, until somebody does. A touch: a key, the
  * screen, a dial (main.c, the panel's own input only, not the console's
  * injected input) or a press of the PTT (tx_guard_ptt; a PTT held down
  * is not a new touch).
@@ -925,10 +927,11 @@ int tx_guard_feature(const char *what);
  * (tx_guard_raw_ok). A transmission under way
  * is not cut by it (its own key-down limit ends it); the next is
  * refused. The PTTs and the console's "tx on" are not held by it. */
-#define TX_GUARD_AUTO_MIN_DEFAULT 10
+#define TX_GUARD_AUTO_MIN_DEFAULT 0      /* OFF: no such limit */
 #define TX_GUARD_AUTO_MIN_MAX     60
 int tx_guard_auto_min(void);
-void tx_guard_set_auto_min(int min);    /* 1..60; 0 or less: the default */
+void tx_guard_set_auto_min(int min);    /* 1..60; 0 or less: OFF */
+int tx_guard_idle_stop(void);           /* 1: no touch for that long (never while OFF) */
 /* Its ONE exception (Bruce, 2026-12-18): while the packet BBS's AUTO is ON
  * (pkt_link.c says so each poll; off at tx_guard_init, so at every start),
  * TXG_SRC_BBS answering under AUTO is not refused for want of a touch,

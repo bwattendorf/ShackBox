@@ -140,7 +140,8 @@ static void allowed_when_on(void)
     tx_guard_keyed(0);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_TIME_OUT);
     fresh(1);                                   /* the automatic watchdog */
-    tx_guard_clock((uint32_t)tx_guard_auto_min() * 60000u);
+    tx_guard_set_auto_min(10);           /* the operator chose a limit: OFF by default */
+    tx_guard_clock(10 * 60000u);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, MHZ(14.074), RADIO_USB, 1), TXG_NO_OPERATOR);
     /* the latches' clear does not turn Transmit on, nor off */
     fresh(0);
@@ -702,10 +703,10 @@ static void vox_guarded(void)
 /* SET > Function > Auto TX minutes (#109 A2, Bruce 2026-12-23): a touch
  * steps 1 2 3 5 10 15 20 30 45 60, round; the value is tx_guard's at once
  * and the byte saved; at the next start the byte is put back; files
- * without it (0) and bytes out of range start at the default, 10 */
+ * without it (0) and bytes out of range start at the default, OFF */
 static void auto_tx_minutes(void)
 {
-    static const int steps[] = { 15, 20, 30, 45, 60, 1, 2, 3, 5, 10, 15 };
+    static const int steps[] = { 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 0, 1 };
     struct settings s, saved;
     char t[32];
 
@@ -714,9 +715,9 @@ static void auto_tx_minutes(void)
     tx_guard_set_auto_min(33);                  /* whatever was set before the start */
     tx_enable_load(&s);
     CHECK_EQ(tx_guard_auto_min(), TX_GUARD_AUTO_MIN_DEFAULT);
-    CHECK_EQ(TX_GUARD_AUTO_MIN_DEFAULT, 10);
+    CHECK_EQ(TX_GUARD_AUTO_MIN_DEFAULT, 0);
     tx_enable_auto_text(t, sizeof t);
-    CHECK_STR(t, "10 min");
+    CHECK_STR(t, "OFF");
     tx_guard_set_enabled(1);
     for (int i = 0; i < (int)(sizeof steps / sizeof steps[0]); i++) {
         tx_enable_next_auto(&s);
@@ -752,8 +753,8 @@ static void auto_tx_minutes(void)
     for (int b = 0; b < 256; b++) {
         s.tx_auto_min = (uint8_t)b;
         tx_enable_load(&s);
-        CHECK_EQ(tx_guard_auto_min(), b >= 1 && b <= 60 ? b : 10);
-        CHECK_EQ(tx_enable_auto_of(b), b >= 1 && b <= 60 ? b : 10);
+        CHECK_EQ(tx_guard_auto_min(), b >= 1 && b <= 60 ? b : 0);
+        CHECK_EQ(tx_enable_auto_of(b), b >= 1 && b <= 60 ? b : 0);
     }
     CHECK_EQ((int)offsetof(struct settings, tx_auto_min), 346);
 }

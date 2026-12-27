@@ -622,8 +622,9 @@ feature tables mark them **TX LOCKED**.
 - **Heartbeat:** if the radio's task stops while keyed, the transmitter
   is off within about 0.4 s.
 - **Automatic sources** (FT8, the CW keyer, RTTY, the web page's PTT)
-  have their own limits on key-down time, tries and key-ups an hour, and
-  stop after 10 minutes with no touch on the radio
+  have their own limits on key-down time, tries and key-ups an hour. A
+  time limit with no touch on the radio is OFF unless you set one (SET >
+  Function > Auto TX minutes)
   (`firmware/docs/TX_WATCHDOG.md`).
 - When a keying is refused, the screen says why: for example "transmit is
   off (SET > Function)", "PTT Lock is on", "high SWR (latched)", "outside

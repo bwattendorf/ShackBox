@@ -530,9 +530,12 @@ static void guard_state(void)
         : "running, transmit refused (SET > Function > TX on Test FPGA)");
     if (!tx_guard_hand())
         say("automatic TX: stopped, touch a key: no touch since the start (docs/TX_WATCHDOG.md)\n");
+    else if (!tx_guard_auto_min())
+        say("automatic TX: armed; last touch %lu s ago, no limit (docs/TX_WATCHDOG.md)\n",
+            (unsigned long)(tx_guard_idle_ms() / 1000));
     else
         say("automatic TX: %s; last touch %lu s ago, stops at %d min (docs/TX_WATCHDOG.md)\n",
-            tx_guard_idle_ms() >= (uint32_t)tx_guard_auto_min() * 60000u ? "stopped, touch a key" : "armed",
+            tx_guard_idle_stop() ? "stopped, touch a key" : "armed",
             (unsigned long)(tx_guard_idle_ms() / 1000), tx_guard_auto_min());
     say("4 m bench check: %s (docs/TX_4M.md)\n", tx_guard_bench4m_on() ? "ON, at most 1 %, the operator's own keying" : "off");
     readings_state();
