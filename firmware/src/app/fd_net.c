@@ -275,3 +275,40 @@ int fd_net_row(int k, char *t, int size, int *state)
     }
     return 1;
 }
+
+/* @s into the library's feed_in (shackbox_fdnet.h) */
+static void feed_in(const struct fd_net_station *s, struct sbx_fdnet_feed_in *in)
+{
+    memset(in, 0, sizeof *in);
+    in->utc = s->utc;
+    in->call = s->call;
+    in->transmitters = s->transmitters;
+    in->class_letter = s->class_letter;
+    in->section = s->section;
+    in->max_mw = s->max_mw;
+    in->natural = s->natural;
+    in->bonus = s->bonus;
+    in->n_bonus = s->n_bonus;
+    in->heard = s->heard;
+    in->n_heard = s->n_heard;
+}
+
+int fd_net_feed_json(const struct fd_net_station *s, uint32_t from, uint8_t *out, int cap)
+{
+    struct sbx_fdnet_feed_in in;
+
+    if (!n.work)
+        return -3;
+    feed_in(s, &in);
+    return sbx_fdnet_feed_json_in(n.work, &in, from, out, cap);
+}
+
+int fd_net_log_json(const struct fd_net_station *s, uint32_t from, uint8_t *out, int cap)
+{
+    struct sbx_fdnet_feed_in in;
+
+    if (!n.work)
+        return -3;
+    feed_in(s, &in);
+    return sbx_fdnet_log_json_in(n.work, &in, from, out, cap);
+}
