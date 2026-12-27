@@ -309,7 +309,7 @@ static int cmd_inbox(int argc, char **argv)
         js8_inbox_pending_count());
     for (int i = 0; i < n; i++)
         if (js8_inbox_note(i, &nt) == 0)
-            say("  %2d. for %-9s from %-9s%s %s\n", i, nt.to, nt.from,
+            say("  %d. for %s from %s%s: %s\n", i, nt.to, nt.from,
                 (nt.flags & 1) ? " (sent)" : "", nt.body);
     if (js8_inbox_pending(line, sizeof line) > 0)
         say("  next to send: %s\n", line);
