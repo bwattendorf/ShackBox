@@ -20,7 +20,7 @@ Wi-Fi itself, and nothing of them runs while ShackBox does.
 |---|---|
 | INBOX / OUTBOX / SENT | the box listed (newest first); a row opens the message |
 | NEW | a new message: TO (call signs or `name@domain`, up to 4, `;` between), SUBJ, TEXT on the keyboard; SEND puts it in the outbox (it needs the GPS's time for its date); REQ puts the gateway list's request there instead (below) |
-| ROUTE | the CMS over Wi-Fi, or an ARDOP gateway (its call typed) |
+| ROUTE | the CMS over Wi-Fi, an ARDOP gateway (its call typed), or a packet RMS gateway (PACKET_GW in WINLINK.TXT, or typed) |
 | PASS | your Winlink password, typed masked (below) |
 | CONNECT / STOP | the session: the outbox goes, new mail comes into the inbox; the two lines show the state, the message under way and the counts |
 
@@ -58,11 +58,25 @@ private: it is your mail.
    `GEN_TX_BENCH_ARDOP` is 0: refused, nothing keys.** When the mail is
    over the page ends the ARDOP session in order (DISC and the CW ID);
    STOP or closing the page does too.
-3. Other routes (VARA, Pactor, packet) are not built here: VARA runs on a
+3. **A packet RMS gateway over PACKET** (job 18): the B2F session over the
+   AX.25 connected mode the BBS already uses (`pkt_link.h`
+   `pkt_link_data_*`), 1200-baud Bell 202 AFSK on FM. CONNECT on the
+   WINLINK page opens the connected link with `pkt_link_data_connect()`,
+   the operator's own touch, keyed through the same path as the BBS and
+   the packet TERM connection: Transmit ON, the band plan, TXG_SRC_BBS's
+   limits, the SWR trip and the watchdog, `gen_tx` FM. **Today
+   `GEN_TX_BENCH_BBS` is 0: refused, nothing keys.** The bytes flow
+   through the aprs task (the library's only caller) over two heap rings;
+   the packet owner is refused while the BBS (AUTO or TERM) has the link
+   and the reverse. The gateway call and `ROUTE=PACKET` live in
+   `WINLINK.TXT` (`PACKET_GW=`), job 18 keeping no settings byte. When the
+   mail is over the page ends the link (DISC); STOP or closing the page
+   does too. The paid VARA speeds are not a packet thing and stay out.
+4. Other routes (VARA, Pactor) are not built here: VARA runs on a
    PC (docs/USB_AUDIO.md, PC TX).
 
 The order follows CLAUDE.md "More decisions": the CMS over Wi-Fi first
-(no RF), ARDOP next, behind its locks.
+(no RF), ARDOP and packet next, behind their locks.
 
 ## The gateway list (MENU > DIGITAL > WL GATEWAYS)
 

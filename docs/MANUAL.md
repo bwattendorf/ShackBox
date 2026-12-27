@@ -2660,8 +2660,12 @@ own (`WINLINK.BIN`, from `\IC-705\APPS`); it joins your Wi-Fi itself.
   between), **SUBJ**, **TEXT**, then **SEND** puts it in the outbox (it
   needs the GPS time). **REQ** puts a gateway list request in the outbox
   instead.
-- **ROUTE**: the Winlink server (CMS) over Wi-Fi, or an RMS gateway over
-  ARDOP (its call typed).
+- **ROUTE**: the Winlink server (CMS) over Wi-Fi, an RMS gateway over
+  ARDOP (its call typed), or a packet RMS gateway over 1200-baud packet on
+  2 m/70 cm (the AX.25 connected mode the BBS uses). The packet gateway is
+  typed here for the session, or set once as `PACKET_GW=` in
+  `\SHACKBOX\CONFIG\WINLINK.TXT`; `ROUTE=PACKET` in that file makes the
+  page open on the packet route.
 - **PASS** types your Winlink password. It is kept in memory only: never
   on the card, never in the log, gone at EXIT. An empty one forgets
   it.
@@ -2669,9 +2673,11 @@ own (`WINLINK.BIN`, from `\IC-705\APPS`); it joins your Wi-Fi itself.
   goes and new mail comes in. Messages over 64 KB are left at the server.
 
 Over Wi-Fi nothing is keyed: it is a network connection. Over ARDOP the
-CONNECT is ARDOP's own and transmits (see
-[ARDOP](#ardop)). Status: **PC-tested, radio check pending** (host tests
-and the simulator; never connected to Winlink from a radio); ARDOP route: **Transmit: bench only**.
+CONNECT is ARDOP's own and transmits (see [ARDOP](#ardop)); over PACKET
+the CONNECT is the packet link's and transmits like the BBS (same
+transmit switch, power cap, SWR trip and watchdog). Status: **PC-tested,
+radio check pending** (host tests and the simulator; never connected to
+Winlink from a radio); ARDOP and PACKET routes: **Transmit: bench only**.
 
 #### WL GW
 

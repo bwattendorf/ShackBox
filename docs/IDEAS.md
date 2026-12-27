@@ -401,12 +401,21 @@ Status: In progress.
 
 ### Winlink in the firmware
 
-Status: In progress.
+Status: In progress. TELNET, ARDOP and PACKET routes built; packet is
+over the AX.25 connected mode the BBS uses (job 18, branch
+cloud/rc1-18-winlink-packet): bench-locked and radio-untested like any
+transmit path.
 
 - Winlink in the firmware (Bruce, 2026-12-18): after the library merge
   (crates/winlink from cloud/winlink), an inbox/outbox on the card and a
   compose/read page; first over telnet to the CMS via Wi-Fi, then ARDOP and
   packet as their transmit lands; VARA/XARA waits for the research report.
+- Packet route (job 18, 2026-12-26): the B2F session rides the existing
+  AX.25 connected mode (pkt_link's new PKT_DATA owner), 1200-baud AFSK/FM,
+  the operator's own CONNECT through the BBS transmit lock
+  (GEN_TX_BENCH_BBS). The packet gateway and ROUTE=PACKET live in
+  WINLINK.TXT (no settings byte). The paid VARA speeds stay out. Still to
+  do: a bench check with Bruce (dummy load, a real packet RMS gateway).
   The Winlink password is entered on the radio, never on the card or in the
   log. Gateway list: GET it and STORE it on the card (Bruce): through
   Winlink's documented routes only (its API within its published terms,
