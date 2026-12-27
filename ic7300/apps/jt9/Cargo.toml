@@ -1,0 +1,11 @@
+[package]
+name = "app-jt9"
+description = "IC-7300 app: JT9 receive, a minute at a time. Receive only."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+kit = { path = "../../kit" }
+jt9 = { path = "../../../crates/jt9" }

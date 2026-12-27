@@ -11,6 +11,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-jt9"
+version = "0.1.0"
+dependencies = [
+ "jt9",
+ "kit",
+]
+
+[[package]]
 name = "app-wwv"
 version = "0.1.0"
 dependencies = [
@@ -22,6 +30,21 @@ dependencies = [
 name = "hell"
 version = "0.1.0"
 dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "jt65"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "jt9"
+version = "0.1.0"
+dependencies = [
+ "jt65",
  "libm",
 ]
 

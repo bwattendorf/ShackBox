@@ -1,0 +1,57 @@
+[module]
+models = ["ic7300"]
+id = "org.shackbox.jt9"
+name = "SHACKBOX JT9"
+short = "SBXJT9"
+version = "0.1.0"
+authors = ["ShackBox"]
+license = "MIT"
+description = "JT9 receive, decoded after each minute of the radio clock. Receive only."
+sdk = ">=0.2.2, <0.3"
+
+[firmware]
+supports = ["7300-1.43"]
+
+[hooks]
+"audio.rx" = "on_audio"
+"ui.tick" = "on_tick"
+"touch.event" = "on_touch"
+"key.filter" = "on_key"
+
+[launcher]
+name = "JT9 RX"
+entry = "on_launch"
+stop = "on_stop"
+order = 62
+modes = ["any"]
+
+[resources]
+code_bytes = 65536
+ram_bytes = 1000000
+variables = "heap"
+
+# receive only: no "tx"
+[permissions]
+list = ["audio.read", "thread", "heap", "fpu", "libc", "log", "ui.draw", "ui.input", "time.read", "radio.read", "radio.tune", "settings", "sd"]
+
+[[settings]]
+key = "band"
+type = "int"
+label = "The band chosen last (0 = 160 m to 8 = 10 m)"
+default = 4
+min = 0
+max = 8
+
+[[settings]]
+key = "fast"
+type = "int"
+label = "The radio's clock is fast by, tenths of a second"
+default = 0
+min = -50
+max = 50
+
+[[settings]]
+key = "log"
+type = "bool"
+label = "Add every message to SBXJT9.TXT"
+default = true
