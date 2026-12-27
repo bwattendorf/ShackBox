@@ -152,6 +152,18 @@ pub struct Manifest {
 }
 
 impl Manifest {
+    pub(crate) const EMPTY: Manifest = Manifest {
+        seq: 0,
+        min_seq: 0,
+        channel: Channel::Release,
+        label: [0; LABEL_MAX],
+        label_len: 0,
+        model: [0; MODEL_MAX],
+        model_len: 0,
+        files: [Entry::EMPTY; MAX_FILES],
+        nfiles: 0,
+    };
+
     /// The version text shown to the operator (e.g. `0.5.0-beta3`).
     pub fn label(&self) -> &[u8] {
         self.label.get(..usize::from(self.label_len)).unwrap_or(&[])
@@ -190,6 +202,40 @@ impl Manifest {
 /// release public keys (built into the firmware; at most [`MAX_KEYS`]
 /// are looked at).
 pub fn read(bytes: &[u8], keys: &[[u8; 32]]) -> Result<Manifest, MfError> {
+    let mut m = Manifest::EMPTY;
+    read_to(bytes, keys, &mut m)?;
+    Ok(m)
+}
+
+/// As [`read`], into `slot` where it lies: a manifest is about 7 KB, and
+/// the radio's update tasks have 24 KB of stack. `None` if it was refused.
+pub(crate) fn read_slot(
+    bytes: &[u8],
+    keys: &[[u8; 32]],
+    slot: &mut Option<Manifest>,
+) -> Result<(), MfError> {
+    if slot.is_none() {
+        put(slot, &Manifest::EMPTY);
+    }
+    let r = match slot.as_mut() {
+        Some(m) => read_to(bytes, keys, m),
+        None => Err(MfError::Size), // not reached: just put there
+    };
+    if r.is_err() {
+        *slot = None;
+    }
+    r
+}
+
+/// `m` copied into `slot`; a call of its own, so that its copy is never on
+/// the stack under the signature check.
+#[inline(never)]
+pub(crate) fn put(slot: &mut Option<Manifest>, m: &Manifest) {
+    *slot = Some(*m);
+}
+
+/// As [`read`], into `m`: only good if this says Ok.
+pub(crate) fn read_to(bytes: &[u8], keys: &[[u8; 32]], m: &mut Manifest) -> Result<(), MfError> {
     if bytes.is_empty() || bytes.len() > MAX_LEN {
         return Err(MfError::Size);
     }
@@ -212,7 +258,7 @@ pub fn read(bytes: &[u8], keys: &[[u8; 32]]) -> Result<Manifest, MfError> {
     {
         return Err(MfError::Signature);
     }
-    parse(body)
+    parse(body, m)
 }
 
 /// Lowercase hex of exactly `out.len()` bytes.
@@ -393,24 +439,25 @@ pub fn allowed(p: &[u8]) -> bool {
         })
 }
 
-fn parse(body: &[u8]) -> Result<Manifest, MfError> {
+fn parse(body: &[u8], m: &mut Manifest) -> Result<(), MfError> {
     if !body
         .iter()
         .all(|&c| c == b'\n' || (0x20..0x7f).contains(&c))
     {
         return Err(MfError::Format(0));
     }
-    let mut m = Manifest {
-        seq: 0,
-        min_seq: 0,
-        channel: Channel::Release,
-        label: [0; LABEL_MAX],
-        label_len: 0,
-        model: [0; MODEL_MAX],
-        model_len: 0,
-        files: [Entry::EMPTY; MAX_FILES],
-        nfiles: 0,
-    };
+    // Nothing of an earlier manifest stays, one field at a time.
+    m.seq = 0;
+    m.min_seq = 0;
+    m.channel = Channel::Release;
+    m.label = [0; LABEL_MAX];
+    m.label_len = 0;
+    m.model = [0; MODEL_MAX];
+    m.model_len = 0;
+    m.nfiles = 0;
+    for e in &mut m.files {
+        *e = Entry::EMPTY;
+    }
     // The body ends with "\n", so the last piece of the split is empty.
     let lines = body.strip_suffix(b"\n").unwrap_or(body);
     let mut total: u64 = 0;
@@ -530,5 +577,5 @@ fn parse(body: &[u8]) -> Result<Manifest, MfError> {
     if m.nfiles == 0 {
         return Err(MfError::FileCount);
     }
-    Ok(m)
+    Ok(())
 }

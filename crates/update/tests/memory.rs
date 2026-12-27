@@ -11,7 +11,9 @@ fn sizes() {
     let p = std::mem::size_of::<Planner>();
     let m = std::mem::size_of::<update::Manifest>();
     println!("Planner {p} bytes, Manifest {m} bytes");
-    assert!(p < 8 * 1024, "Planner {p}");
+    // Two manifests of 64 files; the firmware asks for its size at run time
+    // (sbx_upd_work_size) and takes it from the heap while updating.
+    assert!(p < 14 * 1024, "Planner {p}");
 }
 
 #[test]
@@ -23,7 +25,7 @@ fn a_whole_update_fits_in_a_24k_stack() {
     let om = manifest(1, &old);
     let nm = manifest(2, &new);
     let mut card = Card::with_release(&old, Some(&om));
-    // The planner itself lives in the firmware's .bss, not on the stack.
+    // The planner itself lives in the firmware's heap, not on the stack.
     let mut p = Box::new(Planner::new(
         &[test_pk()],
         TEST_MODEL.as_bytes(),

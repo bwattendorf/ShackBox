@@ -694,6 +694,18 @@ impl Planner {
         self.keys.get(..self.nkeys).unwrap_or(&[])
     }
 
+    /// `base` read where it lies; `None` (and false) without a good one.
+    fn read_base(&mut self, b: Option<&[u8]>) -> bool {
+        let keys = self.keys.get(..self.nkeys).unwrap_or(&[]);
+        match b {
+            Some(b) => manifest::read_slot(b, keys, &mut self.base).is_ok(),
+            None => {
+                self.base = None;
+                false
+            }
+        }
+    }
+
     fn model(&self) -> &[u8] {
         self.model.get(..self.model_len).unwrap_or(&[])
     }
@@ -757,7 +769,8 @@ impl Planner {
             return Err(PlanError::Busy);
         }
         self.last_check = Some(now_s);
-        let m = manifest::read(bytes, self.keys()).map_err(PlanError::Manifest)?;
+        let mut m = Manifest::EMPTY;
+        manifest::read_to(bytes, self.keys(), &mut m).map_err(PlanError::Manifest)?;
         // The model is signed, so a release for another radio cannot be
         // offered here, whatever the network does (M1).
         if m.model() != self.model() {
@@ -774,8 +787,8 @@ impl Planner {
         } else {
             Verdict::Older
         };
-        self.base = installed.and_then(|b| manifest::read(b, self.keys()).ok());
-        self.new = Some(m);
+        self.read_base(installed);
+        manifest::put(&mut self.new, &m);
         self.id = sha(bytes);
         self.verdict = verdict;
         self.state = State::Offer;
@@ -1726,11 +1739,15 @@ impl Planner {
         if !cond.battery_ok {
             return Err(PlanError::LowBattery);
         }
-        let Ok(new) = manifest::read(installed, self.keys()) else {
+        let mut new = Manifest::EMPTY;
+        if manifest::read_to(installed, self.keys(), &mut new).is_err() {
             return Err(PlanError::NothingToRollBack);
-        };
-        let base = manifest::read(previous, self.keys()).ok();
-        if new.model() != self.model() || base.as_ref().is_some_and(|b| b.model() != self.model()) {
+        }
+        let mut base = Manifest::EMPTY;
+        let base = manifest::read_to(previous, self.keys(), &mut base)
+            .is_ok()
+            .then_some(&base);
+        if new.model() != self.model() || base.is_some_and(|b| b.model() != self.model()) {
             return Err(PlanError::WrongModel);
         }
         // The last refusal, with an offer (if any) still as it was: is
@@ -1742,7 +1759,7 @@ impl Planner {
             && new.files().iter().enumerate().any(|(i, e)| {
                 !matches!(self.old_at(i), Old::File { size, sha } if size == e.size && sha == e.sha256)
             });
-        let prev = base.as_ref().is_some_and(|b| {
+        let prev = base.is_some_and(|b| {
             new.files().iter().any(|e| {
                 b.find(e.path())
                     .is_none_or(|f| f.size != e.size || f.sha256 != e.sha256)
@@ -1754,8 +1771,11 @@ impl Planner {
         if !kept {
             self.kept_id = None;
         }
-        self.new = Some(new);
-        self.base = base;
+        manifest::put(&mut self.new, &new);
+        match base {
+            Some(b) => manifest::put(&mut self.base, b),
+            None => self.base = None,
+        }
         self.id = id;
         self.know_old();
         self.mixed = false;
@@ -1775,8 +1795,9 @@ impl Planner {
         if !self.idle() {
             return Err(PlanError::Busy);
         }
-        let m = manifest::read(trial, self.keys()).map_err(PlanError::Manifest)?;
-        self.new = Some(m);
+        let mut m = Manifest::EMPTY;
+        manifest::read_to(trial, self.keys(), &mut m).map_err(PlanError::Manifest)?;
+        manifest::put(&mut self.new, &m);
         self.base = None;
         self.state = State::Busy;
         self.reason = Reason::None;
@@ -1828,16 +1849,16 @@ impl Planner {
         if !self.idle() {
             return Err(PlanError::Busy);
         }
-        let read = |b: Option<&[u8]>| b.and_then(|b| manifest::read(b, self.keys()).ok());
-        let base = read(installed).or_else(|| read(previous));
+        if !self.read_base(installed) {
+            self.read_base(previous);
+        }
         self.state = State::Busy;
         self.reason = Reason::None;
         self.kept_ours = false;
         self.mixed = false;
-        match manifest::read(pending, self.keys()) {
-            Ok(m) => {
-                self.new = Some(m);
-                self.base = base;
+        let keys = self.keys.get(..self.nkeys).unwrap_or(&[]);
+        match manifest::read_slot(pending, keys, &mut self.new) {
+            Ok(()) => {
                 self.id = sha(pending);
                 self.know_old();
                 self.restart_after = true;
