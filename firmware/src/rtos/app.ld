@@ -14,11 +14,12 @@ ENTRY(_start)
  * stages use it before; only the console's "load" writes there after). Not
  * cleared at start: for buffers filled before they are read (.lowram).
  * BOOTGAP: the end of BOOT.BIN's megabyte, past BOOT.BIN's code, data and
- * .bss (it ends near 0x20745000), unused while APP.BIN runs: the bulk of
- * the FreeRTOS heap (rtos/heap.c, boot_gap.h). From 0x20748000 (the online
- * update, 2026-12-24; 0x2074C000 from ramfree, 2026-12-23; 0x20750000
- * before): each time 16 KB more of it there and 16 KB less in .bss, the
- * heap's size the same, about 12 KB left for BOOT.BIN to grow. Not cleared by start.S:
+ * .bss (it ends near 0x20748800), unused while APP.BIN runs: the bulk of
+ * the FreeRTOS heap (rtos/heap.c, boot_gap.h). From 0x2074C000 (rc.2,
+ * 2026-12-27: BOOT.BIN had outgrown 0x20748000, the online update's,
+ * 2026-12-24; 0x2074C000 from ramfree too, 2026-12-23; 0x20750000
+ * before): each time 16 KB moves between there and .bss, the heap's size
+ * the same; about 14 KB left for BOOT.BIN to grow. Not cleared by start.S:
  * heap.c clears it once it knows BOOT.BIN in RAM ends below it, and
  * tools/boot_gap.py fails the build if the BOOT.BIN built with this one
  * does not. Same cached mapping as RAM (lib/mmu.c).
@@ -38,7 +39,7 @@ ENTRY(_start)
  * restart.c (__stage_room) keep to the window before it. */
 MEMORY { RAM (rwx) : ORIGIN = 0x20100000, LENGTH = 6M
          LOW (rw)  : ORIGIN = 0x20010200, LENGTH = 0x20100000 - 0x20010200
-         BOOTGAP (rw) : ORIGIN = 0x20748000, LENGTH = 0x20800000 - 0x20748000
+         BOOTGAP (rw) : ORIGIN = 0x2074C000, LENGTH = 0x20800000 - 0x2074C000
          MID (rw)  : ORIGIN = 0x209C0400, LENGTH = 0x209C8000 - 0x209C0400
          HIGH (rw) : ORIGIN = 0x209D1000, LENGTH = 0x209E8000 - 0x209D1000
          STAGEMEM (rw) : ORIGIN = 0x20900000, LENGTH = 0x209C0000 - 0x20900000 }

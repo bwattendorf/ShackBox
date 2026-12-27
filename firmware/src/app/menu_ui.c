@@ -2091,7 +2091,7 @@ static void fpga_allow(void)
         menu_ui_note(tr(STR_MENU_TX_ON_TEST_FPGA));
         return;
     }
-    LOGW("transmit allowed on Open705's test FPGA by the operator (SET > Function)");
+    LOGW("transmit allowed on ShackBox's test FPGA by the operator (SET > Function)");
     menu_ui_note(tr(STR_MENU_TX_ON_TEST_FPGA_2));
 }
 
@@ -2642,7 +2642,7 @@ static void func_open(int i)
             break;
         case TXG_FPGA_ALLOWED:
             tx_guard_test_fpga_allow(0);
-            LOGW("transmit refused again on Open705's test FPGA (SET > Function)");
+            LOGW("transmit refused again on ShackBox's test FPGA (SET > Function)");
             menu_ui_note(tr(STR_MENU_TX_ON_TEST_FPGA_4));
             break;
         default:

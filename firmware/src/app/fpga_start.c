@@ -26,17 +26,17 @@ int fpga_start(int choice, const struct dsp_image *stock, const struct dsp_image
         }
         ok = e == DSP_OK && given;
         if (!ok) {
-            LOGW("Open705's FPGA (FPGATEST.BIN) did not start: %s; stock's",
+            LOGW("ShackBox's FPGA (FPGATEST.BIN) did not start: %s; stock's",
                  !ours ? "not read" : e == DSP_OK ? "the FPGA did not take it" : dsp_error(e));
             tx_guard_test_fpga(0);
         } else {
             radio_fpga_ours = 1;
             if ((release = fpga_choice_started_release(ours->data, ours->size, release)))
-                LOGI("started on Open705's FPGA (FPGATEST.BIN), the release's design");
+                LOGI("started on ShackBox's FPGA (FPGATEST.BIN), the release's design");
             else if (tx_enable_fpga_carried(carried))
-                LOGW("transmit on Open705's test FPGA allowed, as the operator allowed it in ShackBox");
+                LOGW("transmit on ShackBox's test FPGA allowed, as the operator allowed it in ShackBox");
             else
-                LOGI("started on Open705's FPGA (FPGATEST.BIN); transmit refused until allowed");
+                LOGI("started on ShackBox's FPGA (FPGATEST.BIN); transmit refused until allowed");
         }
     } else if (file) {
         LOGI("FPGATEST.BIN on the card, not used: SET > Function > FPGA is Stock");

@@ -684,7 +684,8 @@ from the radio's own memory.
    POWER.
 
 This is Open705's procedure, done on real radios with `705E140.dat`. A card
-made by `shackbox-setup` has not itself been tried on a radio yet.
+made by the web site's card maker started ShackBox on one IC-705 on
+2026-12-27; one made by the `shackbox-setup` program has not been tried yet.
 
 ### Power down fully, then power up into ShackBox
 
@@ -1250,7 +1251,7 @@ The rows, top to bottom:
 | **PSKReporter** | Reports the stations your decoders hear to the PSKReporter map over Wi-Fi, OFF by default ([PSKReporter](#pskreporter)) | PC-tested, radio check pending |
 | **Heard Map** | Draws on the CLOCK map the stations that reported your call to wspr.live and PSKReporter in the last 2 hours, OFF by default. Needs Wi-Fi, your call and locator, the time, and SET > WLAN Set > Root certificates ON. Each site is asked every 5 minutes at most, less often after a failure; only your call is sent | PC-tested, radio check pending |
 | **Call Lookup** | LOOK UP on a station's page asks QRZ, then HamQTH, with your own login, OFF by default ([The station page](#who-is-this-station)) | PC-tested, radio check pending |
-| **FPGA** | Stock or Open705 ("Open705 (test)" when the card's `FPGATEST.BIN` is not this release's), used at the next start; it offers a restart. Open705's is the default when `FPGATEST.BIN` is on the card (a saved Stock stays Stock). Transmit works on Stock and on this release's Open705 design. The USB console's `fpga stock` does not switch a running radio: it answers with a pointer to this row and a restart | Tested on the radio (receive, December 2026 builds) |
+| **FPGA** | Stock or ShackBox ("ShackBox (test)" when the card's `FPGATEST.BIN` is not this release's), used at the next start; it offers a restart. ShackBox's is the default when `FPGATEST.BIN` is on the card (a saved Stock stays Stock). Transmit works on Stock and on this release's ShackBox design. The USB console's `fpga stock` does not switch a running radio: it answers with a pointer to this row and a restart | Tested on the radio (receive, December 2026 builds) |
 | **FPGA Running** | Which FPGA runs now; a touch offers the restart | Tested on the radio (December 2026 builds) |
 | **TX on Test FPGA** | Greyed ("-") on Stock and on this release's Open705 design, which need no question. On any other `FPGATEST.BIN`: allows transmit until the next start (asks you to confirm), for a dummy-load test only, never on the air | Transmit: bench only |
 | **Emergency Key** | OFF (the default), CALL x5, CALL x4 ([EMERGENCY](#emergency)) | PC-tested, radio check pending |

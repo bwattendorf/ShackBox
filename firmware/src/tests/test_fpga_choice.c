@@ -37,7 +37,7 @@ static void decode(void)
     CHECK_EQ(fpga_choice_decode(fpga_choice_encode(FPGA_OURS)), FPGA_OURS);
     CHECK_EQ(fpga_choice_decode(fpga_choice_encode(FPGA_STOCK)), FPGA_STOCK);
     CHECK_STR(fpga_choice_name(FPGA_STOCK, 0), "Stock");
-    CHECK_STR(fpga_choice_name(FPGA_OURS, 0), "Open705 (test)");
+    CHECK_STR(fpga_choice_name(FPGA_OURS, 0), "ShackBox (test)");
     CHECK_STR(fpga_choice_name(-1, 0), "Stock");
     /* where it is in SETTINGS.BIN: byte 348, the struct 1036 (the scanner's bytes, CI-V's, the theme's, the GPS Logger's, Web PTT, Field Day's, COMP's, upstream's keyer and battery bytes, the DV TX settings and the hotspot's after it) */
     CHECK_EQ((int)offsetof(struct settings, tx_enable), 344);
@@ -182,8 +182,8 @@ static void row(void)
     CHECK_STR(fpga_choice_running_text(FPGA_STOCK, FPGA_STOCK, 1, 0), "Stock");
     CHECK_STR(fpga_choice_running_text(FPGA_STOCK, FPGA_OURS, 1, 0), "Stock, to restart");
     CHECK_STR(fpga_choice_running_text(FPGA_STOCK, FPGA_OURS, 0, 0), "Stock, no FPGATEST.BIN");
-    CHECK_STR(fpga_choice_running_text(FPGA_OURS, FPGA_OURS, 1, 0), "Open705 (test)");
-    CHECK_STR(fpga_choice_running_text(FPGA_OURS, FPGA_STOCK, 1, 0), "Open705, to restart");
+    CHECK_STR(fpga_choice_running_text(FPGA_OURS, FPGA_OURS, 1, 0), "ShackBox (test)");
+    CHECK_STR(fpga_choice_running_text(FPGA_OURS, FPGA_STOCK, 1, 0), "ShackBox, to restart");
 }
 
 /* the release's design (Bruce, 2026-12-26): no "(test)" anywhere, no note
@@ -193,12 +193,12 @@ static void release(void)
     const char *note = (const char *)1;
     int restart;
 
-    CHECK_STR(fpga_choice_name(FPGA_OURS, 1), "Open705");
+    CHECK_STR(fpga_choice_name(FPGA_OURS, 1), "ShackBox");
     CHECK_STR(fpga_choice_name(FPGA_STOCK, 1), "Stock");
     CHECK_EQ(fpga_choice_start(FPGA_OURS, 1, 1, 1, &note), FPGA_OURS);
     CHECK(!note);
     CHECK_EQ(fpga_choice_start(FPGA_OURS, 1, 0, 1, &note), FPGA_STOCK);
-    CHECK(note && has(note, "Open705 did not start") && has(note, "running stock's FPGA"));
+    CHECK(note && has(note, "ShackBox did not start") && has(note, "running stock's FPGA"));
     CHECK_EQ(fpga_choice_start(FPGA_STOCK, 1, 1, 1, &note), FPGA_STOCK);
     CHECK(!note);
     for (int running = FPGA_STOCK; running <= FPGA_OURS; running++)
@@ -212,7 +212,7 @@ static void release(void)
             CHECK_EQ(has(u, "(test)") != 0, chosen == FPGA_OURS);       /* another file: as ever */
             CHECK(!has(fpga_choice_running_text(running, chosen, 1, 1), "(test)"));
         }
-    CHECK_STR(fpga_choice_running_text(FPGA_OURS, FPGA_OURS, 1, 1), "Open705");
+    CHECK_STR(fpga_choice_running_text(FPGA_OURS, FPGA_OURS, 1, 1), "ShackBox");
 }
 
 int main(void)

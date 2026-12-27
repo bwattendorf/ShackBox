@@ -4,7 +4,7 @@
 #include "sha256.h"
 #include "tx_guard.h"
 
-_Static_assert(FPGA_CHOICE_DEFAULT == FPGA_CHOICE_OURS, "the default is Open705's FPGA");
+_Static_assert(FPGA_CHOICE_DEFAULT == FPGA_CHOICE_OURS, "the default is ShackBox's FPGA");
 
 int fpga_choice_decode(uint8_t saved)
 {
@@ -38,7 +38,7 @@ int fpga_choice_started_release(const void *data, uint32_t size, int before)
 
 const char *fpga_choice_name(int which, int release)
 {
-    return which != FPGA_OURS ? "Stock" : release ? "Open705" : "Open705 (test)";
+    return which != FPGA_OURS ? "Stock" : release ? "ShackBox" : "ShackBox (test)";
 }
 
 int fpga_choice_try(int choice, int file)
@@ -52,18 +52,18 @@ int fpga_choice_start(int choice, int file, int ours_ok, int release, const char
     if (choice != FPGA_OURS)
         return FPGA_STOCK;              /* FPGATEST.BIN or not: the setting says stock's */
     if (!file) {
-        *note = "FPGA: Open705 (test) chosen, but FPGATEST.BIN is not on the card: "
+        *note = "FPGA: ShackBox (test) chosen, but FPGATEST.BIN is not on the card: "
                 "running stock's FPGA";
         return FPGA_STOCK;
     }
     if (!ours_ok) {
-        *note = release ? "FPGA: Open705 did not start (FPGATEST.BIN): running stock's FPGA"
-                        : "FPGA: Open705 (test) did not start (FPGATEST.BIN): running stock's FPGA";
+        *note = release ? "FPGA: ShackBox did not start (FPGATEST.BIN): running stock's FPGA"
+                        : "FPGA: ShackBox (test) did not start (FPGATEST.BIN): running stock's FPGA";
         return FPGA_STOCK;
     }
     if (release)
         return FPGA_OURS;               /* the release's design: nothing to allow, nothing to say */
-    *note = "FPGA: running Open705 (test). Transmit is refused until you allow it: "
+    *note = "FPGA: running ShackBox (test). Transmit is refused until you allow it: "
             "SET > Function > TX on Test FPGA";
     return FPGA_OURS;
 }
@@ -80,20 +80,20 @@ const char *fpga_choice_prompt(int chosen, int running, int file, int release, i
 {
     *restart = 0;
     if (chosen == FPGA_OURS && !file)
-        return "FPGA: Open705 (test)\nFPGATEST.BIN is not on the card:\nstock's FPGA keeps running";
+        return "FPGA: ShackBox (test)\nFPGATEST.BIN is not on the card:\nstock's FPGA keeps running";
     if (chosen == running)
         return chosen != FPGA_OURS ? "FPGA: Stock\nalready running"
-               : release ? "FPGA: Open705\nalready running" : "FPGA: Open705 (test)\nalready running";
+               : release ? "FPGA: ShackBox\nalready running" : "FPGA: ShackBox (test)\nalready running";
     *restart = 1;
     return chosen != FPGA_OURS ? "FPGA: Stock\ntakes effect at the next start.\nRestart now?"
-           : release ? "FPGA: Open705\ntakes effect at the next start.\nRestart now?"
-                     : "FPGA: Open705 (test)\ntakes effect at the next start.\nRestart now?";
+           : release ? "FPGA: ShackBox\ntakes effect at the next start.\nRestart now?"
+                     : "FPGA: ShackBox (test)\ntakes effect at the next start.\nRestart now?";
 }
 
 const char *fpga_choice_running_text(int running, int chosen, int file, int release)
 {
     if (running == FPGA_OURS)
-        return chosen == FPGA_OURS ? fpga_choice_name(FPGA_OURS, release) : "Open705, to restart";
+        return chosen == FPGA_OURS ? fpga_choice_name(FPGA_OURS, release) : "ShackBox, to restart";
     if (chosen != FPGA_OURS)
         return "Stock";
     return file ? "Stock, to restart" : "Stock, no FPGATEST.BIN";

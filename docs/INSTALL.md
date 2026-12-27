@@ -10,8 +10,10 @@ zip. You do not need to be a programmer. Read it all once before you start.
 > **What has and has not been tried.** The way the boot hook is installed
 > (step 3) is Open705's, and Open705 has installed it on real radios with
 > `705E140.dat`. The `shackbox-setup` tool in this release makes the same
-> files as Open705's build (checked byte for byte on a computer), but **a
-> card made by `shackbox-setup` has not yet been tried on a radio.**
+> files as Open705's build (checked byte for byte on a computer). A card made
+> by the web site's card maker started ShackBox on one IC-705 on 2026-12-27
+> (a radio that had run ShackBox before). **A card made by the
+> `shackbox-setup` program itself has not yet been tried on a radio.**
 > Version 1.41 (`705E141.dat`, what Icom offers now) is **untested**:
 > `shackbox-setup --untested` builds the card from it (checked on a
 > computer), but it has not yet been installed on a radio with ShackBox.
@@ -695,7 +697,8 @@ solved.
    the transmit watchdog checked on the bench.
 5. **The opposite sideband is to be measured again** with better gear: the
    original design's fault is fixed in ShackBox's own FPGA, the default.
-6. **A card made by `shackbox-setup` has not been tried on a radio yet.**
+6. **A card made by the `shackbox-setup` program has not been tried on a
+   radio yet.** One made by the web site was (one IC-705, 2026-12-27).
 
 (Settled since earlier releases: the EEPROM backup passed on a real radio
 on 2026-12-16; `FPGA.BIN` no longer has to be made, since ShackBox's FPGA
