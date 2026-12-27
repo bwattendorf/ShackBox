@@ -62,12 +62,9 @@
     <ul>
       <li><strong>An app has full control of the radio's hardware.</strong> There is no sandbox. Read the
       source, or trust who built it, before you put one on your card.</li>
-      <li>The interface is beta.4's, still being built. Expect to rebuild an app for each release for
-      now.</li>
-      <li>New in beta.4: ShackBox can start an app with a frequency and arguments, and the app can hand
-      back a message, a contact for the log, or a new frequency. None of these can transmit.</li>
-      <li>Also new: apps tune, read the S-meter and get audio through the app kit, which names the receiver.
-      An app written that way can move to a radio with two receivers.</li>
+      <li><strong>The SDK is receive only.</strong> It has no transmit and refuses to build an app that tries
+      to use it. That stops mistakes; it is not a lock.</li>
+      <li>PC-tested, radio check pending: no app made with the SDK has run on a radio yet.</li>
     </ul>
   </div>
 </section>
@@ -75,17 +72,17 @@
 <section class="sec" aria-labelledby="steps-h">
   <div class="wrap">
     <h2 id="steps-h">The steps</h2>
+    <p>You need the ShackBox SDK (one zip, coming with v1.0.0-rc.2) and Python 3.8 or later. You do not
+    need the ShackBox source. On Windows, type <code>py</code> for <code>python3</code>.</p>
     <ol>
-      <li>Clone the <a href="https://github.com/bwattendorf/ShackBox">source</a> on Linux, or in WSL on
-      Windows.</li>
-      <li>Copy the template, <code>firmware/src/apps/template</code>: one page with the frequency, the S-meter,
-      the audio level and an EXIT key. Then look at the shipped app closest to yours: CWSKIM for text, WEFAX
-      for pictures, JT9 for timed slots, HAMCLOCK for a display.</li>
-      <li>Write the logic and its PC tests, then the screen.</li>
-      <li>Build and test with <code>python3 build.py --test</code> in <code>firmware</code>.</li>
-      <li>Copy the file to <code>\IC-705\APPS</code> and try it with Transmit OFF.</li>
-      <li>Share it with a pull request, saying what you tested on a radio.</li>
+      <li>Get the free compiler, once: <code>python3 sdk.py compiler</code></li>
+      <li>Make your app: <code>python3 sdk.py new MYAPP --maker "MY CALL"</code></li>
+      <li>Build it: <code>python3 sdk.py build MYAPP</code></li>
+      <li>See its screen on the PC (Linux, or WSL on Windows): <code>python3 sdk.py test MYAPP</code></li>
+      <li>Put it on the SD card: <code>python3 sdk.py copy MYAPP E:\</code></li>
+      <li>On the radio, with Transmit OFF: MENU &gt; DIGITAL &gt; APPS, your app, START.</li>
     </ol>
+    <p>Three examples come with it: touch keys and dials, a receiver, and a file on the card.</p>
     <p>The full guide: <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/MAKE_AN_APP.md">docs/MAKE_AN_APP.md</a>.</p>
   </div>
 </section>
@@ -96,16 +93,16 @@
     <ul>
       <li><strong>Built on the app kit.</strong> It never touches radio registers directly, so apps can move
       to other radios later.</li>
-      <li><strong>EXIT always works</strong>, and returns to the same frequency and mode.</li>
-      <li><strong>Receive-only apps contain no transmit code.</strong> An app that transmits goes through
-      ShackBox's one transmit check (the Transmit switch, Max TX Power, band plan, SWR trip and time-outs)
-      and stays locked until it is checked into a dummy load.</li>
-      <li><strong>ShackBox's settings are read-only.</strong> Bad or missing files give a message, never a
-      crash.</li>
-      <li><strong>Nothing leaves the radio</strong> unless the user turned that on.</li>
+      <li><strong>Never wait.</strong> The kit calls your functions; do a little and return.</li>
+      <li><strong>EXIT always works</strong>, and ShackBox comes back.</li>
+      <li><strong>No transmit code.</strong></li>
+      <li><strong>Bad or missing files give a message</strong>, never a crash.</li>
+      <li><strong>Say who made it.</strong> The radio shows the name next to the app, and that it is not one of
+      ShackBox's. The name is what the maker typed; it proves nothing.</li>
       <li><strong>No GPL code.</strong> Work from published specifications and list your sources.</li>
     </ul>
-    <p>The complete list: the <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/MAKE_AN_APP.md#integration-spec">integration spec</a>. The
+    <p>For an app inside ShackBox's own source tree: the
+    <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/APP_SPEC.md#integration-spec">integration spec</a>. The
     file format and memory map: <a href="https://github.com/bwattendorf/ShackBox/blob/master/firmware/docs/APPS.md">APPS.md</a>.</p>
   </div>
 </section>
@@ -113,47 +110,46 @@
 <section class="sec" aria-labelledby="prompt-h">
   <div class="wrap">
     <h2 id="prompt-h">A prompt for Claude</h2>
-    <p>Open Claude Code in your clone of the repository, fill in the first four lines, and paste this:</p>
-<pre id="claude-prompt" tabindex="0">Build a ShackBox card app for the Icom IC-705.
+    <p>Open Claude Code in the unpacked SDK folder, fill in the first four lines, and paste this:</p>
+<pre id="claude-prompt" tabindex="0">Build a ShackBox card app for the Icom IC-705 with the ShackBox SDK in this
+folder.
 
-App name (up to 8 letters): MYAPP
+App name (1 to 8 capital letters or digits): MYAPP
+Who makes it (shown on the radio): ...
 What it does: ...
-What it needs from the radio (audio, frequency, GPS, card files): ...
-Receive only, or does it transmit: receive only
+What it needs (audio, frequency, dials, card files): ...
 
-Read these first: docs/MAKE_AN_APP.md (its integration spec is the set of
-rules), firmware/docs/APPS.md, firmware/src/apps/kit/app_kit.h,
-kit_page.h, kit_radio.h and kit_station.h, the template app in
-firmware/src/apps/template,
-and the shipped app closest to mine. Start from a copy of the template.
+Read these first: docs/MAKE_AN_APP.md, the headers in include/ (app_kit.h,
+kit_page.h, kit_radio.h, kit_listen.h, kit_file.h, theme.h), and the example
+in examples/ closest to my app. docs/SDK_PLAN.md says what is stable.
 
-Before writing code, show me a short plan: the screen layout with its keys,
-the tasks, the memory it needs, the files it reads or writes, the published
-specifications you will work from, and anything the app kit cannot do yet.
-Wait for my OK.
+Before writing code, show me a short plan in plain words: the screen with
+its keys, what each dial does, the files it reads or writes, the published
+specifications you will work from, and anything the SDK cannot do. Wait for
+my OK.
 
 Then build it:
-1. Put the logic in files with no screen or radio calls. Write its PC tests
-   first, including bad input, missing files and full buffers.
-2. Add the app_def, the screen and an EXIT key.
-3. Add its lines to firmware/src/apps/pages.mk and firmware/build.py as the
-   template's guide says, keeping the memory and stack checks. Give it a tile
-   in its DIGITAL section and an icon of its own (docs/APP_PLATFORM.md, Tiles).
-4. Run "python3 build.py --test" in firmware/ and fix what fails. Do not
-   skip or weaken a test, and do not change the memory limits.
+1. Make it with "python3 sdk.py new MYAPP --maker NAME", with
+   "--like EXAMPLE" if an example fits.
+2. Put the logic in a C file of its own, with no screen or radio calls.
+3. Write test.txt so that it uses every key and dial, checks "fit", and takes
+   a picture of each state. Try a missing, an empty and a damaged file.
+4. Run "python3 sdk.py build MYAPP" and "python3 sdk.py test MYAPP". Fix
+   what fails, and look at the pictures. No compiler warnings. Do not skip
+   or weaken a test, and do not change the SDK's own files.
 
 Limits:
+- Receive only. Include no transmit code, and do not go around the SDK to
+  reach the radio's hardware, its flash or its settings. If my idea needs
+  transmit, stop and tell me.
+- Use only what is in include/. Do not declare other functions yourself.
 - Do not read or copy GPL, LGPL or AGPL source, or code with no licence. Work
-  from published specifications and list each one in docs/PROVENANCE.md.
-- If it is receive only, include no transmit code. If it transmits, key only
-  through gen_tx, leave its bench lock at 0, and test that it is refused with
-  Transmit OFF and held to Max TX Power.
-- Do not load anything onto a radio, key a transmitter, push, or open a pull
-  request unless I ask.
+  from published specifications, and list each one in the app's README.
+- Do not copy anything to a card, publish or push unless I ask.
 
-When you finish, tell me what you built, the test counts, how much memory it
-uses, how to install it, what to check on the radio with Transmit OFF, and
-what is untested.
+When you finish, tell me what you built, what the test showed, how much
+memory it uses, how to put it on the card, what to check on the radio with
+Transmit OFF, and what is untested.
 </pre>
     <p>Check what it builds as you would anyone's code, and keep Transmit OFF the first time you run it.</p>
   </div>

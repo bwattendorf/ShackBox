@@ -160,6 +160,22 @@ def test_notes_again(sdk):
     ok(code == 0 and "NOTES: 0" in text and "NOTES: 2" not in text, "--new-card is not an empty card:\n" + text)
 
 
+def test_guide(sdk):
+    """the guide's pictures are what the examples draw now, and its "whole app" is one"""
+    for made, shown in (("template", "start"), ("examples/counter", "counter"), ("examples/rtty_rx", "rtty"),
+                        ("examples/notes", "notes")):
+        png = sdk.at / made / "build/test" / (shown + ".png")
+        ok(png.is_file() and png.read_bytes() == (ROOT / "docs/images/sdk" / (shown + ".png")).read_bytes(),
+           "docs/images/sdk/%s.png is not what the example draws now" % shown)
+    code = (sdk.at / "docs/MAKE_AN_APP.md").read_text().split("```c\n")[1].split("```")[0]
+    at = sdk.at / "guide"
+    at.mkdir()
+    (at / "myapp.c").write_text(code)
+    (at / "app.json").write_text('{"name": "MYAPP", "version": "0.1", "maker": "W1BAW"}')
+    (at / "test.txt").write_text("wait 500\nfit\nshot start.png\nui key EXIT\nwait 100\n")
+    example(sdk, "guide", "MYAPP", "W1BAW", [], ["start.png"])
+
+
 def test_new(sdk):
     """an app of one's own from nothing, and the same .BIN from the same source"""
     code, text = sdk("new", "MYAPP", "--maker", "W1BAW")
@@ -295,10 +311,12 @@ def main():
                             ["COUNTER: 3\n", "COUNTER: 2\n", "COUNTER: 42\n", "COUNTER: 0\n"], ["counter.png"]),
                 pool.submit(example, sdk, "examples/rtty_rx", "RTTYRX", ex, ["RYRYRY CQ CQ DE W1BAW W1BAW K"], ["rtty.png"]),
                 pool.submit(example, sdk, "examples/notes", "NOTES", ex, ["NOTES: 0", "NOTES: 1\n14074.000 USB"], ["notes.png"]),
+                pool.submit(example, sdk, "template", "TEMPLATE", "YOUR NAME", ["TEMPLATE: audio"], ["start.png", "tuned.png"]),
                 pool.submit(test_new, sdk), pool.submit(test_refusals, sdk), pool.submit(test_copy, sdk),
             ]
             for j in jobs:
                 j.result()
+        test_guide(sdk)
         test_notes_again(sdk)
         if a.keep:
             shutil.copytree(sdk.at, a.keep, dirs_exist_ok=True)

@@ -35,6 +35,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 EXE = ".exe" if os.name == "nt" else ""
+PY = "py" if os.name == "nt" else "python3"    # how one starts Python here
 PREFIX = "arm-none-eabi-"
 LOAD = 0x20010400               # where an app starts in the radio's memory
 ROOM = 0x20700000 - LOAD        # what there is for its program and data
@@ -140,7 +141,7 @@ def find_compiler():
 def need_compiler():
     where = find_compiler()
     if not where:
-        raise Stop("there is no ARM compiler yet. Get it once with: python3 sdk.py compiler")
+        raise Stop("there is no ARM compiler yet. Get it once with: %s sdk.py compiler" % PY)
     return where
 
 
@@ -208,7 +209,7 @@ def cmd_new(a):
             (folder / f.name).write_bytes(data)
     (folder / "app.json").write_text(
         json.dumps({"name": name, "version": "0.1", "maker": a.maker}, indent=4) + "\n", encoding="utf-8")
-    print("%s is made. Now: python3 sdk.py build %s" % (folder, a.folder))
+    print("%s is made. Now: %s sdk.py build %s" % (folder, PY, a.folder))
 
 
 # --------------------------------------------------------------- the build
@@ -416,7 +417,7 @@ def cmd_copy(a):
     folder, app = app_of(a.folder)
     made = folder / "build" / (app["name"] + ".BIN")
     if not made.is_file():
-        raise Stop("build it first: python3 sdk.py build %s" % a.folder)
+        raise Stop("build it first: %s sdk.py build %s" % (PY, a.folder))
     check_bin(made)
     home = Path(a.card) / "IC-705"
     if not home.is_dir():

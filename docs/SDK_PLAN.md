@@ -7,7 +7,8 @@ The SDK is one zip, `ShackBox-SDK-VERSION.zip`. With it, Python and one free
 compiler, anyone can write a ShackBox card app without our source tree. It is
 built on what we have: the app kit (`firmware/src/apps/kit`), the template,
 the checked `.BIN` format and the simulator. The guide is
-[MAKE_AN_APP.md](MAKE_AN_APP.md).
+[MAKE_AN_APP.md](MAKE_AN_APP.md); for apps inside our source tree it is
+[APP_SPEC.md](APP_SPEC.md).
 
 **Receive only.** The SDK offers no transmit. See "Receive only" and "Transmit,
 later" below.
@@ -224,20 +225,30 @@ take before this is offered to everyone.
 | Folder | What | Licence |
 |---|---|---|
 | `sdk.py` | the one tool: `new`, `build`, `test`, `copy`, `compiler` | MIT |
-| `include/` | the public headers | MIT |
+| `include/` | the public headers: the kit's and the 13 receivers' that need only the radio's audio | MIT |
 | `include/lvgl/` | LVGL's headers | MIT |
 | `lib/arm/` | the kit and shackbox-modes, compiled for the radio; `app.ld`; `symbols.txt` | see `licenses/` |
 | `kit/` | the kit's source, to read | MIT |
 | `template/`, `examples/` | the app to copy, three examples | MIT |
-| `sim/` | the simulator's source, and shackbox-modes for a Linux PC | see `licenses/` |
+| `lib/linux-x64/` | the simulator and shackbox-modes, compiled for a Linux PC | see `licenses/` |
+| `tools/` | what `sdk.py` uses: `mkboot.py` (the checked `.BIN`), `stack_depth.py`, `mkfat.py` | MIT |
 | `docs/` | the guide, its pictures, the reference | MIT |
 | `licenses/` | the licence of every part | |
 
 Left out: OpenDMR's vocoders (allowed in ShackBox only), codec2 (LGPL), TI's
 Wi-Fi code (not needed), anything from Icom, every key.
 
+The library is not whole: only the functions the headers offer, and what they
+need, are in it. The simulator is compiled, not source: its source is in the
+repository (`firmware/src/sim/sdk_sim.c`).
+
+Receivers left out: pocsag, ais and aprs (they need the FM discriminator), olivia
+and detect (they need memory the kit does not hand out yet), and the digital
+voice ones.
+
 **Same input, same zip.** Files in a fixed order, one fixed date, no build
-paths in the libraries. The test makes the zip twice and compares.
+paths in the libraries. The test makes the zip twice and compares. "Same input"
+includes the compiled Rust library: another Rust compiler makes another one.
 
 **The compiler** is not in the zip (it is GPL, and large). `sdk.py compiler`
 fetches xPack's GNU Arm Embedded GCC 9.3.1 for the PC it runs on, and checks
@@ -259,4 +270,5 @@ What of this was really tried is in
 
 `tools/test_sdk.py` unpacks the zip in an empty folder outside the repo, builds
 all three and the template there, checks each `.BIN`, and runs each page on the
-PC.
+PC. It also puts Icom files, keys, addresses and transmit calls into a copy to
+see that the check finds them, and tries what `sdk.py` must refuse.
