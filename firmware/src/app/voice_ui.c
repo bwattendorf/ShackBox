@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include "lang.h"
 #include "lib.h"
+#include "mic_eq.h"
 #include "passband.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -38,11 +39,17 @@ static const uint16_t not_yet[][2] = {
     { STR_VOICE_DV, STR_VOICE_DV_WHERE },
 };
 
+/* the microphone EQ preset's button text (mic_eq.h; the page cycles the
+ * first three, Custom shows if a card set it) */
+static const uint16_t eq_name[MIC_EQ_PRESETS] = {
+    STR_VOICE_EQ_FLAT, STR_VOICE_EQ_PRESENCE, STR_VOICE_EQ_WARM, STR_VOICE_EQ_CUSTOM,
+};
+
 static struct {
     lv_obj_t *root;
-    lv_obj_t *agc[ROWS], *fil[ROWS], *now[ROWS], *start, *wfm, *tbw, *deemph, *nb[3], *nr, *mon;
+    lv_obj_t *agc[ROWS], *fil[ROWS], *now[ROWS], *start, *wfm, *tbw, *deemph, *nb[3], *nr, *mon, *mic_eq;
     void (*exit)(void);
-    int agc_shown[ROWS], fil_shown[ROWS], now_shown[ROWS], start_shown, wfm_shown, tbw_shown, deemph_shown, nb_shown[3], nr_shown, mon_shown;
+    int agc_shown[ROWS], fil_shown[ROWS], now_shown[ROWS], start_shown, wfm_shown, tbw_shown, deemph_shown, nb_shown[3], nr_shown, mon_shown, mic_eq_shown;
 } v;
 
 static void on_return(lv_event_t *e)
@@ -164,6 +171,31 @@ static void on_tbw(lv_event_t *e)
     voice_set_req = VOICE_REQ(VOICE_REQ_TBW, 0, voice_set_next_tbw(voice_set_tbw(&s)));
 }
 
+/* only mic_eq (the microphone EQ preset), in the settings as they are
+ * now (settings_update): a whole copy taken before could put back what
+ * another task has just saved. Short, calls nothing. */
+static int set_mic_eq_byte(struct settings *s, void *arg)
+{
+    uint8_t p = *(uint8_t *)arg;
+
+    if (s->mic_eq == p)
+        return 0;
+    s->mic_eq = p;
+    return 1;
+}
+
+static void on_mic_eq(lv_event_t *e)
+{
+    struct settings s;
+    uint8_t next;
+
+    (void)e;
+    settings_get(&s);
+    next = (uint8_t)((s.mic_eq + 1) % 3);   /* Flat -> Presence -> Warm */
+    settings_update(set_mic_eq_byte, &next);
+    mic_eq_set(next, 0);                          /* apply it live; audio only, keys nothing */
+}
+
 static lv_obj_t *key(int x, int y, int w, int h, lv_event_cb_t cb, intptr_t id, lv_obj_t **val)
 {
     lv_obj_t *k = ui_box(v.root, x, y, w, h);
@@ -217,6 +249,11 @@ void voice_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     }
     text(LBL_X, y + 3, tr(STR_VOICE_FUNCS_AT_START), UI_DIM);
     key(FIL_X, y, KEY_W, KEY_H, on_start, 0, &v.start);
+    /* the transmit microphone EQ (mic_eq.h): neutral names, Flat the
+       default; audio only, keys nothing */
+    v.mic_eq_shown = -2;
+    small(NOW_X, y + 4, tr(STR_VOICE_MIC_EQ), UI_DIM);
+    key(NOW_X + 50, y, 78, KEY_H, on_mic_eq, 0, &v.mic_eq);
     y += ROW_H;
     v.wfm_shown = v.tbw_shown = v.deemph_shown = v.mon_shown = -1;
     text(LBL_X, y + 3, tr(STR_VOICE_WFM_AUDIO), UI_DIM);
@@ -284,6 +321,16 @@ void voice_ui_update(void)
         if (off != v.start_shown) {
             v.start_shown = off;
             lv_label_set_text(v.start, off ? tr(STR_VOICE_START_OFF) : tr(STR_VOICE_AS_LEFT));
+        }
+    }
+    {
+        int p = s.mic_eq;                   /* the microphone EQ preset */
+
+        if (p < 0 || p >= MIC_EQ_PRESETS)
+            p = MIC_EQ_FLAT;                    /* a damaged value is Flat */
+        if (v.mic_eq && p != v.mic_eq_shown) {
+            v.mic_eq_shown = p;
+            lv_label_set_text(v.mic_eq, tr_id(eq_name[p]));
         }
     }
     {

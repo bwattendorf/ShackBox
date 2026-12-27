@@ -173,6 +173,64 @@ fn no_curve_adds_gain_above_3_khz() {
     }
 }
 
+fn every_mic_curve() -> Vec<Curve> {
+    let mut v = Vec::new();
+    for rate in RATES {
+        for p in [Preset::Flat, Preset::K9eid, Preset::Ragchew] {
+            v.push(design_mic(p, rate, &ZERO).unwrap());
+        }
+        let steps = [USER_MIN_DB10, 0, USER_MAX_DB10];
+        for k in 0..3usize.pow(5) {
+            let mut g = ZERO;
+            let mut r = k;
+            for x in g.iter_mut() {
+                *x = steps[r % 3];
+                r /= 3;
+            }
+            v.push(design_mic(Preset::User, rate, &g).unwrap());
+        }
+        for k in 0..200i32 {
+            let g = core::array::from_fn(|i| ((k * 37 + i as i32 * 53) % 241 - 120) as i16);
+            v.push(design_mic(Preset::User, rate, &g).unwrap());
+        }
+    }
+    v
+}
+
+#[test]
+fn a_mic_curve_never_raises_the_level_at_any_frequency() {
+    // The microphone rule: the loudest point is at most what went in, so
+    // no frequency from 20 Hz to Nyquist is above 0 dB. A 1 Hz grid,
+    // finer than the design's own check. (The presets lift a band, so
+    // this fails for the plain `design`; `design_mic` lowers the whole
+    // curve until it holds.)
+    for c in every_mic_curve() {
+        let mut f = f64::from(MIC_CAP_FROM_HZ);
+        while f < f64::from(c.rate) / 2.0 {
+            let d = c.response_db(f);
+            assert!(
+                d <= 0.0,
+                "rate {} {} sections: {d} dB at {f} Hz",
+                c.rate,
+                c.n
+            );
+            f += 1.0;
+        }
+    }
+}
+
+#[test]
+fn the_plain_presets_do_rise_above_0db_so_the_mic_rule_is_real() {
+    // Guards that design_mic is doing something: the un-capped presets
+    // really do lift a band above 0 dB, and design_mic takes it out.
+    let up = design(Preset::K9eid, 12_000, &ZERO).unwrap();
+    assert!(up.response_db(2000.0) > 0.5, "the plain preset does lift");
+    let mic = design_mic(Preset::K9eid, 12_000, &ZERO).unwrap();
+    assert!(mic.response_db(2000.0) <= 0.0, "the mic curve does not");
+    // the shape is kept: presence still well above the cut lows
+    assert!(mic.response_db(2000.0) - mic.response_db(150.0) > 5.0);
+}
+
 #[test]
 fn every_curve_is_stable_in_fixed_point() {
     for c in every_curve() {

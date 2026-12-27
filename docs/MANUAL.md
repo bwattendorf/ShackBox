@@ -1428,8 +1428,16 @@ radio check pending**.
 
 ShackBox's own group: the AGC and the filter kept for each of LSB, USB, AM
 and FM, WFM stereo or mono, and the SSB transmit bandwidth. MONITOR (the
-transmit monitor level) is live; tones, offset, VOX and TX EQ say "not
-yet". Status: **PC-tested, radio check pending**.
+transmit monitor level) is live; tones, offset and VOX say "not yet".
+
+**Mic EQ** shapes the transmit microphone with a tone curve: **Flat** (off,
+no change), **Presence** (cuts the lows, lifts the 1.5-3 kHz presence) or
+**Warm** (fuller lows). The key cycles the three. Flat is the default and
+is kept over a power-off. A curve only ever cuts: no frequency comes out
+louder than it went in, so it cannot overdrive the transmitter or widen
+the signal. It shapes digital-voice transmit (D-STAR, DMR, YSF and the
+rest); SSB/FM voice shaping is still to come. It keys nothing by itself.
+Status: **PC-tested, radio check pending**.
 
 #### SET > Setup Wizard
 
