@@ -47,10 +47,13 @@ All on one x86-64 Linux PC (Ubuntu 24.04, in the cloud).
 | Firmware host tests, the Python and node ones | 98,310 checks, 0 failed |
 | Simulator tests (`test_sim_*.py`, all 14) | 7,487 checks, 0 failed |
 | Site tests | 0 failed |
-| Rust: `cargo test --workspace --release` | still running |
+| Rust: `cargo test --workspace --release` | 3,990 passed, 0 failed, 51 ignored (as marked in the code) |
 | Our own radio code (`lib/app_image.c`, in the full simulator) reads the SDK's `.BIN` files and shows "by NAME" on the APPS page | yes |
 
 The C tests ran in parts beside each other, not in one `make test`.
+
+`cargo fmt --all --check` fails in `crates/js8` (`inbox.rs`). It did so before this
+branch, which changes no Rust file; it is left alone here. CI will stop on it.
 
 ## Not tested
 
