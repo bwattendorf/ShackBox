@@ -2347,8 +2347,15 @@ never transmits and never turns transmit on.
   backlight, screen saver, frequency and mode back.
 
 No nets ship: you write your own list (see [EMNETS.CSV](#emnetscsv)). A
-repeater's shift and tone are shown, not set. ICS-213 forms are not there
-yet. Status: **PC-tested, radio check pending**.
+repeater's shift and tone are shown, not set. Status: **PC-tested, radio
+check pending**.
+
+Sending from this page — an **APRS emergency beacon** (your position with a
+precedence word and a short message) and **ICS-213 / radiogram forms over
+packet** — is built but **closed** for now: the EMERGENCY page waits for a
+safety review before it may key. For now, write and read forms in
+[MESSAGES](#messages-radiogram-and-ics-213), and send APRS and packet from
+their own pages.
 
 #### POCSAG
 

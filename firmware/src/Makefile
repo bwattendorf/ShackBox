@@ -722,6 +722,14 @@ TESTS += battery_est
 # is transport only: it forwards signed packets to shackbox-modes behind
 # the web PTT gate, counts them, and never keys or asks to transmit
 TESTS += web_mic
+# test_emg_send: the EMERGENCY page's forms-over-packet and APRS-beacon
+# pieces (app/emg_send.c, RC1 job 08), BUILT CLOSED: the master gate
+# EMG_SEND_ENABLED is 0, it keys nothing and calls no transmit path; the
+# test checks that, the beacon-comment sanitising/clamping, the form line
+# splitter and the peer-call check. It #includes the .c (no TEST_SRC); the
+# file is not in APP_SRC until the page is wired (Bruce's yes, the safety
+# review; docs/cloud/rc1-08-emergency-send.md)
+TESTS += emg_send
 # test_needed: the needed-flags module (app/needed.c) over the library's PC
 # build: a prepared log, each list's letter and shape for a set of stations,
 # 60 m and the repeater/hotspot path all "-", the grey-scale test, a stale

@@ -1268,6 +1268,14 @@ Status: In progress.
   stack) with no laptop. Anything that keys up still goes through the
   transmit switch, power cap and watchdog; the mode never turns transmit
   on by itself. Add it to shackbox.app once tested on the radio.
+- Sending, built closed (RC1 job 08, 2026-12-26): the APRS emergency
+  beacon and ICS-213 / radiogram forms over packet are the page's own
+  transmit moves, which wait for Bruce's yes and a safety review. Their
+  logic is built and host-tested in `firmware/src/app/emg_send.c`
+  (beacon comment, form-to-packet line split, peer-call check) but kept
+  closed: `EMG_SEND_ENABLED` is 0, the file is not in APP.BIN, and the
+  EMERGENCY page still never transmits (`tools/test_tx_paths.py`). What
+  opening it needs is in docs/EMERGENCY.md "Sending (built closed)".
 
 ### Fox hunting and direction finding
 
