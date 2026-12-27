@@ -18,6 +18,31 @@ int wl_key_ok(const char *k)
     return n ? 0 : -1;
 }
 
+int wl_packet_gw_ok(const char *g)
+{
+    int n = 0;
+
+    for (; g[n] && g[n] != '-'; n++) {
+        char c = g[n];
+
+        if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) || n >= 6)
+            return -1;
+    }
+    if (n < 1)
+        return -1;
+    if (g[n] == '-') {
+        int ssid = 0, k = n + 1;
+
+        if (!g[k])
+            return -1;
+        for (; g[k]; k++) {
+            if (g[k] < '0' || g[k] > '9' || (ssid = ssid * 10 + g[k] - '0') > 15)
+                return -1;
+        }
+    }
+    return 0;
+}
+
 static int same_upper(const char *a, int n, const char *b)
 {
     int i = 0;
@@ -91,6 +116,28 @@ static int line(const char *s, int n, struct wl_cfg *c)
         c->hours = h;
         return 1;
     }
+    if (same_upper(s, k, "PACKET_GW")) {
+        if (!vn) {                      /* an empty value clears it */
+            c->packet_gw[0] = 0;
+            return 1;
+        }
+        for (int i = 0; i < vn; i++)    /* a call is upper case */
+            if (val[i] >= 'a' && val[i] <= 'z')
+                val[i] = (char)(val[i] - 32);
+        if (vn > WL_PACKET_GW_MAX || wl_packet_gw_ok(val))
+            return 0;
+        format(c->packet_gw, sizeof c->packet_gw, "%s", val);
+        return 1;
+    }
+    if (same_upper(s, k, "ROUTE")) {
+        if (same_upper(val, vn, "PACKET"))
+            c->route = WL_CFG_ROUTE_PACKET;
+        else if (same_upper(val, vn, "TELNET") || same_upper(val, vn, "ARDOP"))
+            c->route = WL_CFG_ROUTE_NONE;    /* kept in the settings file, not here */
+        else
+            return 0;
+        return 1;
+    }
     return 0;
 }
 
@@ -116,8 +163,11 @@ int wl_cfg_format(const struct wl_cfg *c, char *out, int cap)
                    "# It is a secret: never shown or logged, sent only to api.winlink.org.\r\n"
                    "# AUTO_REFRESH ON: fetch the list when older than REFRESH_HOURS\r\n"
                    "# (Wi-Fi only, while the WL GATEWAYS page is open). REFRESH_HOURS 12..720.\r\n"
-                   "KEY=%s\r\nAUTO_REFRESH=%s\r\nREFRESH_HOURS=%d\r\n",
-                   c->key, c->auto_refresh ? "ON" : "OFF", c->hours);
+                   "# PACKET_GW: the packet RMS gateway to call on the PACKET route,\r\n"
+                   "# \"CALL\" or \"CALL-SSID\" (e.g. QRMS-10). ROUTE: TELNET, ARDOP or PACKET.\r\n"
+                   "KEY=%s\r\nAUTO_REFRESH=%s\r\nREFRESH_HOURS=%d\r\nPACKET_GW=%s\r\nROUTE=%s\r\n",
+                   c->key, c->auto_refresh ? "ON" : "OFF", c->hours, c->packet_gw,
+                   c->route == WL_CFG_ROUTE_PACKET ? "PACKET" : "");
 
     return n < cap ? n : -1;
 }

@@ -11,6 +11,16 @@
  *                   REFRESH_HOURS, over Wi-Fi only, with a key, while
  *                   MENU > DIGITAL > WL GATEWAYS is open
  *   REFRESH_HOURS=24   12..720 (Winlink asks for requests only as needed)
+ *   PACKET_GW=      the packet RMS gateway to call on the PACKET route
+ *                   (wl_run.h WL_ROUTE_PACKET): "CALL" or "CALL-SSID",
+ *                   "" none. Job 18 keeps no settings byte, so the
+ *                   PACKET route's default gateway lives here, not in the
+ *                   settings file. Not a secret.
+ *   ROUTE=          the Winlink route last picked on the WINLINK page:
+ *                   TELNET, ARDOP or PACKET. Only PACKET is kept here (so
+ *                   the choice survives without a settings byte); TELNET
+ *                   and ARDOP stay in the settings file as before, so a
+ *                   missing or other value means "use the settings file".
  *
  * The Winlink account password is NOT in this file: it is typed on the
  * radio and kept in RAM only (wl_run.h). */
@@ -21,12 +31,17 @@
 #define WL_HOURS_DEFAULT  24
 #define WL_HOURS_MIN      12
 #define WL_HOURS_MAX      720
+#define WL_PACKET_GW_MAX  10            /* "CALL" or "CALL-SSID" */
 #define WL_CFG_TEXT_MAX   768
+/* ROUTE= values; WL_CFG_ROUTE_NONE means the line is absent or unknown */
+enum { WL_CFG_ROUTE_NONE, WL_CFG_ROUTE_PACKET };
 
 struct wl_cfg {
     char key[WL_KEY_MAX + 1];           /* "" none */
     int auto_refresh;                   /* 0 OFF (the default), 1 ON */
     int hours;                          /* WL_HOURS_MIN..WL_HOURS_MAX */
+    char packet_gw[WL_PACKET_GW_MAX + 1];    /* "" none */
+    int route;                          /* WL_CFG_ROUTE_* (NONE the default) */
 };
 
 void wl_cfg_default(struct wl_cfg *c);
@@ -38,5 +53,8 @@ int wl_cfg_parse(const char *text, int n, struct wl_cfg *c);
 int wl_cfg_format(const struct wl_cfg *c, char *out, int cap);
 /* a key typed: 1..WL_KEY_MAX printable characters, no spaces: 0 or -1 */
 int wl_key_ok(const char *k);
+/* a packet gateway call: "CALL" or "CALL-SSID", 1..6 of A-Z/0-9 with an
+ * optional -0..15: 0 or -1 */
+int wl_packet_gw_ok(const char *g);
 
 #endif

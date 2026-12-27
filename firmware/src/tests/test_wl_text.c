@@ -177,6 +177,8 @@ static void config(void)
     CHECK_STR(c.key, "");
     CHECK_EQ(c.auto_refresh, 0);
     CHECK_EQ(c.hours, 24);
+    CHECK_STR(c.packet_gw, "");
+    CHECK_EQ(c.route, WL_CFG_ROUTE_NONE);
     format(t, sizeof t, "%s", "# a comment\r\nkey = Ab-12_xyz%2F\r\nAUTO_REFRESH=on\nREFRESH_HOURS=48\nBOGUS=1\n");
     CHECK_EQ(wl_cfg_parse(t, (int)strlen(t), &c), 3);
     CHECK_STR(c.key, "Ab-12_xyz%2F");
@@ -188,14 +190,32 @@ static void config(void)
     CHECK_EQ(c.hours, 48);
     CHECK_EQ(c.auto_refresh, 1);
     CHECK_STR(c.key, "Ab-12_xyz%2F");
-    /* written and read back the same */
+    /* the PACKET route's gateway and the saved route (Winlink's file, no
+       settings byte) */
+    CHECK_EQ(wl_cfg_parse("PACKET_GW=qrms-10\nROUTE=PACKET\n", 31, &c), 2);
+    CHECK_STR(c.packet_gw, "QRMS-10");      /* upper-cased */
+    CHECK_EQ(c.route, WL_CFG_ROUTE_PACKET);
+    CHECK_EQ(wl_cfg_parse("ROUTE=ARDOP\n", 12, &c), 1);
+    CHECK_EQ(c.route, WL_CFG_ROUTE_NONE);   /* TELNET/ARDOP live in the settings file */
+    CHECK_EQ(wl_cfg_parse("PACKET_GW=\n", 11, &c), 1);
+    CHECK_STR(c.packet_gw, "");             /* empty clears it */
+    /* bad gateways and routes skipped, kept as before */
+    c.route = WL_CFG_ROUTE_PACKET;
+    format(c.packet_gw, sizeof c.packet_gw, "%s", "QRMS-10");
+    CHECK_EQ(wl_cfg_parse("PACKET_GW=TOOLONGCALL-9\nPACKET_GW=K1ABC-16\nROUTE=NOPE\n", 54, &c), 0);
+    CHECK_STR(c.packet_gw, "QRMS-10");
+    CHECK_EQ(c.route, WL_CFG_ROUTE_PACKET);
+    /* written and read back the same (KEY, AUTO_REFRESH, REFRESH_HOURS,
+       PACKET_GW and ROUTE=PACKET are kept) */
     n = wl_cfg_format(&c, t, sizeof t);
     CHECK(n > 0);
     wl_cfg_default(&d);
-    CHECK_EQ(wl_cfg_parse(t, n, &d), 3);
+    CHECK_EQ(wl_cfg_parse(t, n, &d), 5);
     CHECK_STR(d.key, c.key);
     CHECK_EQ(d.auto_refresh, 1);
     CHECK_EQ(d.hours, 48);
+    CHECK_STR(d.packet_gw, "QRMS-10");
+    CHECK_EQ(d.route, WL_CFG_ROUTE_PACKET);
     CHECK_EQ(wl_cfg_format(&c, t, 40), -1);
     /* KEY= empty: none */
     CHECK_EQ(wl_cfg_parse("KEY=\n", 5, &d), 1);
@@ -203,6 +223,13 @@ static void config(void)
     CHECK_EQ(wl_key_ok(""), -1);
     CHECK_EQ(wl_key_ok("a b"), -1);
     CHECK_EQ(wl_key_ok("ABCDEF0123456789"), 0);
+    CHECK_EQ(wl_packet_gw_ok(""), -1);
+    CHECK_EQ(wl_packet_gw_ok("K1ABC"), 0);
+    CHECK_EQ(wl_packet_gw_ok("K1ABC-10"), 0);
+    CHECK_EQ(wl_packet_gw_ok("K1ABC-16"), -1);
+    CHECK_EQ(wl_packet_gw_ok("K1ABC-"), -1);
+    CHECK_EQ(wl_packet_gw_ok("TOOLONG"), -1);
+    CHECK_EQ(wl_packet_gw_ok("k1abc"), -1);     /* lower case: the parser upper-cases first */
 }
 
 static char body_got[512];
