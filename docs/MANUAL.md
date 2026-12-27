@@ -135,7 +135,7 @@ for real; "coming" meant it was in that release but only tested on a PC.
 | FM pre-emphasis and mic high-pass | Works (bench) | 750 us pre-emphasis; occupied width 16.5 kHz at full clip |
 | CTCSS / DCS encode, tone squelch, 1750 Hz burst, tone scan | Beta | Built and host-tested; on the bench the 100 Hz tone was seen on the carrier, but a radio decoding it has not been tried yet |
 | Busy channel lockout, VOX, D-STAR TX message | Beta | Built and host-tested; bench check with a second radio and a microphone still to do |
-| FPGA choice (SET > Function > FPGA) | Works (receive) | Stock or Open705's FPGA for the next start. The release pins ShackBox's fixed2 build of VA3BPF's Open705 FPGA as `FPGATEST.BIN`; it is the default when the file is on the card. VA3BPF's original is on the card as a spare, `FPGA\VA3BPF.BIN`, for comparison. The release's own file transmits without a question; any other `FPGATEST.BIN` is refused unless allowed |
+| FPGA choice (SET > Function > FPGA) | Works (receive) | Stock's or ShackBox's own FPGA (shown as Open705) for the next start. Ours, `FPGATEST.BIN`, is built from VA3BPF's Open705 design with our fixes; it is the default when the file is on the card. VA3BPF's original is on the card as a spare, `FPGA\VA3BPF.BIN`, for comparison. The release's own file transmits without a question; any other `FPGATEST.BIN` is refused unless allowed |
 | KEYER | Beta | SEND has keyed CW into a dummy load on the radio. SEND at 6 to 48 WPM and the refusal reason on the page: fixed, radio check pending ([KEYER](#keyer)) |
 | PTT Lock | Beta | OFF at every start now. Transmit OFF still holds the microphone back |
 | Start-up and page fixes | Works | The DSP and 2 m / 70 cm receive start after a full power-off; AIS and NAVTEX no longer restart the radio's software; APRS's return key goes back to DIGITAL; the AF knob works on the MENU and SET pages; big program files stream to the card over USB; a bare `tx` on the USB console no longer restarts the radio's software |
@@ -458,7 +458,7 @@ radio, it is OFF again at the next start.)
 > D-STAR auto reply, hotspot RF TX) stay off until you turn them on.
 
 Still refused, always: outside the band plan, on 4 m (70 MHz), after an
-SWR trip, and on Open705's FPGA unless you allow it. Sending PICTUREs is
+SWR trip, and on another FPGA design than the release's unless you allow it. Sending PICTUREs is
 not built.
 
 To shut one again until the next start, use the USB console, for example
@@ -619,8 +619,8 @@ they hold your radio's own calibration.
 There are two ways. Both build the one file that comes from Icom's
 package, the hook package `705SDB40.dat`, on your own computer, from your
 own copy. ShackBox never ships an Icom file. `FPGA.BIN` is no longer made
-or needed: the card carries Open705's FPGA (`FPGATEST.BIN`, by VA3BPF, MIT
-licence), and stock's FPGA is loaded from the radio's own memory when you
+or needed: the card carries ShackBox's own FPGA (`FPGATEST.BIN`, from VA3BPF's MIT
+design), and stock's FPGA is loaded from the radio's own memory when you
 choose it (see [Choosing the FPGA](#choosing-the-fpga)).
 
 - **shackbox-setup** (in the release zip). On Windows, double-click
@@ -774,7 +774,7 @@ and `WIFI.TXT` itself is never sent off the radio by `get`.
 ### Updating
 
 New ShackBox versions only change files on the card; the hook stays. A
-release also brings `FPGATEST.BIN` (Open705's FPGA): copy it too.
+release also brings `FPGATEST.BIN` (ShackBox's FPGA): copy it too.
 
 Copy the card's `\IC-705` and `\SHACKBOX` folders to your computer first.
 

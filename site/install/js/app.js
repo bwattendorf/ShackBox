@@ -11,7 +11,7 @@ const state = { release: null, name: null, data: null, result: null };
 const WHAT = {
   'BOOT.BIN': "ShackBox's boot stage", 'APP.BIN': 'ShackBox', 'DSPPROG.BIN': "ShackBox's DSP program",
   'WORLD.MAP': 'the world map', 'SPLASH.BMP': 'the start screen picture',
-  'FPGATEST.BIN': "the FPGA the radio loads: ShackBox's fixed2 build of VA3BPF's Open705 FPGA (MIT); transmit on it refused until you allow it",
+  'FPGATEST.BIN': "the FPGA the radio loads: ShackBox's own, built from VA3BPF's Open705 design with our fixes (MIT)",
   'VA3BPF.BIN': "a spare: VA3BPF's original Open705 FPGA, for comparison testing; to use it, copy it over FPGATEST.BIN",
   'SHA256SUMS.txt': 'checksums of the files above',
   '705SDB40.dat': "the hook package (Icom's + our hook; do not share)",

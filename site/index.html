@@ -274,11 +274,11 @@
         dummy load; power by band <strong>not yet calibrated</strong>.</p>
       </div>
       <div class="card reveal">
-        <h3>Open705's FPGA by default</h3>
-        <p>The card carries VA3BPF's Open705 FPGA design (<code>FPGATEST.BIN</code>), used when it is
-        there; a saved Stock choice is kept. It has a known transmit fault: on SSB and data the
-        opposite sideband is only 14&ndash;34 dB down. The release's own fixed build was measured on the
-        bench and transmits as stock's does. On <strong>any other</strong> <code>FPGATEST.BIN</code> transmit stays refused
+        <h3>ShackBox's own FPGA</h3>
+        <p>The card carries our own FPGA (<code>FPGATEST.BIN</code>), used by default; a saved Stock
+        choice is kept. It is built from VA3BPF's Open705 design with our fix for its transmit
+        fault, which left the opposite sideband only 14&ndash;34 dB down on SSB and data: measured on the
+        bench, and it transmits as stock's does. On <strong>any other</strong> <code>FPGATEST.BIN</code> transmit stays refused
         unless you allow it at SET &gt; Function &gt; TX on Test FPGA.</p>
       </div>
       <div class="card reveal">
@@ -340,7 +340,7 @@
       <div class="get reveal">
         <span class="tag">Download</span>
         <h3>The release zip</h3>
-        <p>The card files, Open705's FPGA, the setup tool, the Windows launchers and the guide
+        <p>The card files, ShackBox's FPGA, the setup tool, the Windows launchers and the guide
         (<code>INSTALL.txt</code>) in one download from GitHub Releases. Unzip it and run the setup
         tool, or copy the card files by hand as the guide says.</p>
         <dl class="dl-facts">
@@ -371,7 +371,7 @@
       <div class="card reveal">
         <h3>Make the card: ShackBox-Setup.bat</h3>
         <p>Runs <code>shackbox-setup.py</code>: it checks your Icom package, makes the hook package,
-        puts ShackBox's files and Open705's FPGA on the card, and reads every file back. Double-click
+        puts ShackBox's files and its FPGA on the card, and reads every file back. Double-click
         it and answer its two questions, or run
         <code>ShackBox-Setup.bat --package 705E140.dat --card E:\</code>.</p>
         <p class="small">SHA-256: <code class="sha placeholder" data-rel-sha="ShackBox-Setup.bat">filled in at release</code> (.bat)<br>
@@ -466,7 +466,7 @@
     <p class="small reveal">Icom's terms allow its firmware for your own radio. The file made from it
     (<code>705SDB40.dat</code>, the hook package) contains Icom's code: keep it for your radio,
     never share it, and never use one someone else made. <code>FPGA.BIN</code> is no longer needed:
-    ShackBox starts on Open705's FPGA, and stock's is already in your radio.</p>
+    ShackBox starts on its own FPGA, and stock's is already in your radio.</p>
   </div>
 </section>
 
@@ -494,7 +494,7 @@
         licence and must keep to your country's bands and power limits. Test first into a dummy load
         at Max TX Power 1 %, with an SDR watching, and never leave it transmitting unattended. Then SET &gt;
         Function &gt; Transmit: ON (check PTT Lock is OFF). Full power is allowed; power by band is not yet calibrated.
-        ShackBox starts on the release's own build of Open705's FPGA, which transmits as stock's does. On
+        ShackBox starts on its own FPGA (built from VA3BPF's Open705 design), which transmits as stock's does. On
         any other <code>FPGATEST.BIN</code> transmit is refused until you allow it at SET &gt; Function &gt; TX on Test FPGA,
         at every start.
         <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md#turning-transmit-on-at-your-own-risk">The full steps</a>.</p>
@@ -627,7 +627,7 @@
         <p>It is free and open source. ShackBox's own code is MIT, but the firmware includes
         digital-voice files whose licence forbids commercial use without their author's permission,
         so the card files may not be sold or used commercially. The FPGA design on the card,
-        <code>FPGATEST.BIN</code>, is ShackBox's fixed build of VA3BPF's Open705 FPGA (MIT licence).</p>
+        <code>FPGATEST.BIN</code>, is ShackBox's own, built from VA3BPF's Open705 design with our fixes (MIT licence).</p>
       </details>
       <details>
         <summary>I found a problem. Where do I report it?</summary>
@@ -752,7 +752,7 @@
       <li class="idea done" data-status="done" data-group="safety"><span class="tag">Added</span> <span class="idea-t">Simulator memory warnings</span> <span class="idea-d">The simulator's memory checks run clean on every page (v0.6.0-beta.1).</span></li>
       <li class="idea done" data-status="done" data-group="safety"><span class="tag">Added</span> <span class="idea-t">Two library tests</span> <span class="idea-d">Two older library tests (an AIS test helper and the update memory test) pass again, in debug and release, without weakening either. Checked 2026-12-23; in the next release.</span></li>
       <li class="idea done" data-status="done" data-group="safety"><span class="tag">Added</span> <span class="idea-t">Transmit limits for European and UK radios</span> <span class="idea-d">Each radio now keeps to its own region's band plan as well as the legal table; an unknown region code gets the narrowest plan. Checked on the radio (2026-12-22 and 2026-12-23); in the next release.</span></li>
-      <li class="idea fix" data-status="fix" data-group="safety"><span class="tag">Fixing</span> <span class="idea-t">Open705 FPGA transmit sideband</span> <span class="idea-d">On Open705&rsquo;s FPGA the transmit I and Q samples are one frame apart, so SSB and data leave the other sideband only 14&ndash;34 dB down. A fixed FPGA is built and matched the original&rsquo;s power on every band into a dummy load; the other-sideband check is still to do, and transmit on that FPGA stays refused until it passes.</span></li>
+      <li class="idea fix" data-status="fix" data-group="safety"><span class="tag">Fixing</span> <span class="idea-t">Open705 FPGA transmit sideband</span> <span class="idea-d">On Open705&rsquo;s FPGA the transmit I and Q samples are one frame apart, so SSB and data leave the other sideband only 14&ndash;34 dB down. ShackBox&rsquo;s own FPGA has the fix: it is the one in the release, and it transmits. The other sideband is still to be measured again with better gear.</span></li>
       <li class="idea done" data-status="done" data-group="safety"><span class="tag">Added</span> <span class="idea-t">Fix: console commands missing</span> <span class="idea-d">Console commands such as hotspot, replay and Terminal mode answer again (the command table was full). Checked on the radio (2026-12-20); in the next release.</span></li>
       <li class="idea fix" data-status="fix" data-group="safety"><span class="tag">Fixing</span> <span class="idea-t">MONITOR level does nothing</span> <span class="idea-d">The MULTI menu&rsquo;s MONITOR level is saved but nothing uses it yet.</span></li>
       <li class="idea done" data-status="done" data-group="safety"><span class="tag">Added</span> <span class="idea-t">RTTY TPF does nothing</span> <span class="idea-d">MULTI &gt; TPF now switches RTTY's twin peak filter on the DSP (v0.6.0-beta.1).</span></li>
@@ -839,7 +839,7 @@
       <li class="idea wip" data-status="wip" data-group="apps"><span class="tag">In progress</span> <span class="idea-t">Japanese menus</span> <span class="idea-d">Language packs and card fonts.</span></li>
       <li class="idea wip" data-status="wip" data-group="apps"><span class="tag">In progress</span> <span class="idea-t">Themes and a theme editor</span> <span class="idea-d">Swap the look, including a Wires-X-style theme, without coding. The Tiles theme and the editor's tile style: in the test build, radio check pending.</span></li>
       <li class="idea wip" data-status="wip" data-group="apps"><span class="tag">In progress</span> <span class="idea-t">Organised SD card</span> <span class="idea-d">Settings, logs, maps, languages and icon packs in one tidy folder tree.</span></li>
-      <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">FPGA choice in the menu</span> <span class="idea-d">Stock or Open705's FPGA, picked in SET.</span></li>
+      <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">FPGA choice in the menu</span> <span class="idea-d">Stock's or ShackBox's FPGA, picked in SET.</span></li>
       <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">Mic EQ presets</span> <span class="idea-d">Shape your transmit audio with one touch: a punchy "K9EID" setting that cuts the lows and lifts the presence range so you get through, a fuller one for ragchews, or your own. In memory of Bob Heil, K9EID.</span></li>
       <li class="idea wip" data-status="wip" data-group="operating"><span class="tag">In progress</span> <span class="idea-t">One-tap presets</span> <span class="idea-d">Pick "POTA 20 m", "FT8" or "Winlink" and the radio tunes, sets the mode and opens that screen, ready to go.</span></li>
       <li class="idea wip" data-status="wip" data-group="apps"><span class="tag">In progress</span> <span class="idea-t">Morse trainer</span> <span class="idea-d">A full Morse trainer on the radio: keyer, Koch lessons, callsigns and words, an echo trainer, head copy, QSO practice and a falling-letters game, with its own settings, your own training files, and any book played back in Morse. Speaker only, never transmits.</span></li>

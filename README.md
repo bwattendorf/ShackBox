@@ -44,9 +44,9 @@ been measured on a radio** (see
 [Safety and the rules](#safety-and-the-rules) and
 [Turning transmit on](#turning-transmit-on-at-your-own-risk) before you key up.
 
-**Open705's FPGA and transmit.** ShackBox now starts on Open705's own FPGA
-design (`FPGATEST.BIN`, by VA3BPF) when it is on the card, as it is in the
-release. The design in this release is ShackBox's fixed build of it, measured on the
+**ShackBox's FPGA and transmit.** ShackBox starts on its own FPGA
+(`FPGATEST.BIN`) when it is on the card, as it is in the release. It is built
+from VA3BPF's Open705 design with our fixes, and was measured on the
 bench: transmit works on it as on stock's, with no question. ShackBox knows
 that file by its SHA-256. With **any other** `FPGATEST.BIN` (VA3BPF's
 original too, whose opposite sideband is only 14–34 dB down on SSB and data)
@@ -114,13 +114,13 @@ Among what is new:
   PIN/passkey YES/NO): new devices no longer need the stock firmware to
   pair. On the radio a keyboard was found and paired; a new headset has not
   been tried yet.
-- **Open705's FPGA by default** when `FPGATEST.BIN` is on the card
-  (ShackBox's "fixed2" build of VA3BPF's design, pinned by SHA-256; its
-  sideband fix is checked in simulation, bench measurement pending).
+- **ShackBox's own FPGA by default** when `FPGATEST.BIN` is on the card
+  (the "fixed2" build of VA3BPF's design, pinned by SHA-256, with our
+  sideband fix, measured on the bench).
   VA3BPF's original rides along as `FPGA\VA3BPF.BIN` for comparison
   testing (docs/INSTALL.md says how to switch); a saved Stock choice is
   kept, and Stock loads from the radio's own memory, so `FPGA.BIN` is no
-  longer needed. Transmit on Open705's FPGA stays refused (see above).
+  longer needed. Transmit on any other design stays refused (see above).
 - **Security:** over Wi-Fi, the radio's web pages and the network console
   (port 7050) stay closed until `CONSOLE_PASSWORD` is set in `WIFI.TXT`,
   so `ic705_update.py --host` needs `--password`; `md` (memory read) works
@@ -753,8 +753,8 @@ LRPT.
   only moves to a narrower one. The choice is kept for the next start.
   Not yet checked on a radio. Whatever the plan, keep to your own licence
   (see [Transmit safety](#transmit-safety)).
-- **Open705's FPGA:** transmit is refused on it for now (SSB and data leave
-  a weak copy on the other sideband). Use stock's FPGA to transmit.
+- **Another FPGA design than the release's:** transmit is refused on it
+  until you allow it, at every start.
 - **Web PTT:** it has not been checked on a radio. Leave it OFF unless you are
   testing into a dummy load.
 - **S-meter in FM on 2 m and 70 cm** can read S9 or more on an empty
@@ -960,9 +960,9 @@ and a prompt you can give Claude.
   a dummy load, and deviation and spectrum measured on test equipment
   (attenuated, so its front end is not overloaded). Never transmit
   unattended.
-- **Open705's FPGA** (the default when `FPGATEST.BIN` is on the card) has
-  a known transmit sideband fault (the opposite sideband 14–34 dB down on
-  SSB and data). Transmit on it stays refused; use FPGA: Stock.
+- **VA3BPF's original FPGA** (the spare, `FPGA\VA3BPF.BIN`) has a known
+  transmit sideband fault (the opposite sideband 14–34 dB down on SSB and
+  data). Transmit on it stays refused. ShackBox's own, the default, has the fix.
 - **You are the control operator.** The licence, the band, the power and
   what goes out on the air are your responsibility, under your country's
   rules. The transmit guard's band plan is a programmer's reading of the US

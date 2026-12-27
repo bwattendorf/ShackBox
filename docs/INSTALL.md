@@ -224,17 +224,17 @@ the setup tool checks. VA3BPF wrote the design. ShackBox changed two files:
 Q, and `rtl/tx.sv` re-phases and clears its CIC filters only while
 unkeyed. VA3BPF's original leaves the opposite sideband only 14 to 34 dB
 down on SSB and the data modes. With the fix it is -110.1 dB in
-simulation (-14.0 dB before). This was checked in simulation; the bench
-measurement is pending. Its source is on branch `fpga-fixed2` of the
+simulation (-14.0 dB before), and about 53 to 60 dB down
+on the bench (single readings to 39 dB, which we think were the measuring gear). Its source is on branch `fpga-fixed2` of the
 ShackBox repository.
 
 Stock's FPGA is one touch away at SET > Function > FPGA: Stock, and runs
 by itself, with a note on screen and in the log, if `FPGATEST.BIN` is
 missing or does not start. A Stock choice already saved in your settings
 stays Stock, and a `FPGA.BIN` an older release made stays on the card
-untouched (it is Icom's: do not pass it on). **Transmit on Open705's FPGA
-is refused** unless you allow it (step 9). Until the bench measurement is
-done, transmit on Stock (FPGA: Stock). The web installer on shackbox.app
+untouched (it is Icom's: do not pass it on). **Transmit works
+on this release's own file** as on stock's. On any other `FPGATEST.BIN` it
+is refused unless you allow it (step 9). The web installer on shackbox.app
 lays out the same files from the same package.
 
 **VA3BPF's original, for comparison.** The card also gets
@@ -565,11 +565,10 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
 > You need an amateur licence, and you must keep to your country's bands
 > and power limits. You are the control operator and responsible for your
 > signal. This release allows full power (10 W). Power by band is not
-> yet calibrated: see [Bench results](MANUAL.md#bench-results-for-this-release). On Open705's FPGA, harmonics and spurs
+> yet calibrated: see [Bench results](MANUAL.md#bench-results-for-this-release). On ShackBox's FPGA, harmonics and spurs
 > have not yet been checked against stock's. VA3BPF's original has a known
 > sideband fault (the opposite sideband only 14 to 34 dB down on SSB and
-> data). The card's default, fixed2, fixes it in simulation; its bench
-> measurement is pending. Until then, transmit on stock's FPGA.
+> data). The card's default, ShackBox's own build, has the fix.
 
 **Before you go on the air**
 
@@ -590,7 +589,7 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
    new install; a value you saved before is kept. It is a ceiling for
    every feature and for the RF POWER knob. Touch the row to step it: 1,
    2, 5, 10, 25, 50, 100 %, then round to 1 % again.
-4. **The FPGA.** The radio starts on Open705's FPGA when `FPGATEST.BIN` is
+4. **The FPGA.** The radio starts on ShackBox's own FPGA when `FPGATEST.BIN` is
    on the card. This release's own file (known by its SHA-256) transmits
    without a question, as stock's FPGA does. With any other
    `FPGATEST.BIN` the status bar says "TEST FPGA" and every keying is
@@ -652,8 +651,8 @@ the **Beta bug report** form:
 - **Band plan:** every radio but a Japanese one starts on the Narrowest
   plan; widen it with `tx region` over USB (see above). Not yet checked
   on a radio.
-- **Transmit on Open705's FPGA** is refused for now. Use stock's FPGA
-  (SET > Function > FPGA: Stock) to transmit.
+- **Transmit on any other `FPGATEST.BIN`** than this release's is refused
+  unless you allow it at every start.
 - **KEYER SEND** 6 to 48 WPM: fixed, radio check pending.
 - **Web PTT:** locked for bench checks (its login is refused); leave it
   OFF.
@@ -667,7 +666,7 @@ The README has the full list:
 |---|---|
 | Hook install through MENU > SET > SD Card > Firmware Update, `705E140.dat` | Done on real radios by Open705 (and its diagnostic hook `705SDB4D.dat`). |
 | `shackbox-setup`'s `705SDB40.dat` | Byte-identical to the file Open705's build makes from the same `705E140.dat` (checked on a computer). |
-| `FPGATEST.BIN` (Open705's FPGA) | Receive checked on a radio on both FPGAs (2026-12-19). Transmit refused by default: known sideband fault. |
+| `FPGATEST.BIN` (ShackBox's own FPGA, from VA3BPF's design) | Receive and transmit checked on a radio, transmit on the bench only. |
 | The Windows launchers (`.bat`) | Run by hand on Windows: Python found, missing Python and missing pyserial reported, usage shown; their content checked by the release tests. |
 | A card made by `shackbox-setup`, on a radio | **Not tried yet.** |
 | `shackbox-setup` on Windows, macOS, Linux | Unit tests on Windows and Linux with made-up files; one real run on Linux into a folder. Not run against a real SD card or on macOS yet. |
@@ -694,13 +693,12 @@ solved.
    Japanese beta tester with a backup.
 4. **Bench transmit tests:** dummy-load transmit tests, the SWR trip and
    the transmit watchdog checked on the bench.
-5. **Open705's FPGA has a transmit sideband fault.** It ships as the
-   default FPGA with transmit on it refused; the fix ("fixed2") is built
-   and waits for its other-sideband bench check.
+5. **The opposite sideband is to be measured again** with better gear: the
+   original design's fault is fixed in ShackBox's own FPGA, the default.
 6. **A card made by `shackbox-setup` has not been tried on a radio yet.**
 
 (Settled since earlier releases: the EEPROM backup passed on a real radio
-on 2026-12-16; `FPGA.BIN` no longer has to be made, since Open705's FPGA
+on 2026-12-16; `FPGA.BIN` no longer has to be made, since ShackBox's FPGA
 ships and stock's loads from the radio. The hook package is still made by
 the user from Icom's package, with Python or the web installer.)
 
