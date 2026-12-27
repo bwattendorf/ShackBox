@@ -2879,3 +2879,25 @@ their dates and commits as recorded.
   frames a second the screen takes, then sound.
 - Controls to try: the main dial turns, touch zones walk and fire. PTT stays
   PTT: it is never a fire key.
+
+### Remote station screen, RS-BA1 style (Bruce, 2026-12-27, for rc.3)
+
+- Bruce: the RS-BA1 idea, "but also have more on the screen to show", with data
+  from the web where the radio is not needed, "like propagation data and such",
+  "very dynamic and informative".
+- Control and receive first: frequency, mode, filter, meters, spectrum and
+  waterfall, receive audio. Around it, live panels to pick and arrange:
+  propagation and solar data, the grey line and a map, DX spots and who hears
+  me, weather and alerts, satellite passes, the log.
+- The screen's own device fetches the web data, not the radio, so the radio's
+  small Wi-Fi link stays free for audio and the waterfall. Each panel says where
+  its data is from and how old it is, and a panel that fails leaves the others
+  running. Each service's terms are read first (docs/SERVICES.md).
+- To decide with Bruce: a page in a browser (PC, tablet, phone), the IC-705's
+  own screen as the panel of another Icom (see "Remote front panel for another
+  Icom"), or both, and which comes first.
+- RS-BA1's protocol is not published by Icom. Open programs that speak it are
+  read for their licence first: GPL code is never copied into ShackBox.
+- Transmit last, after a safety review: a lost link must end a transmission at
+  the radio itself, and tx_guard's rules stay as they are. No open port to the
+  internet by default.

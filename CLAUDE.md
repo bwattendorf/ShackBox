@@ -3156,6 +3156,7 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
     licence and list it in docs/PROVENANCE.md.
 - Done: [Splash screen](docs/IDEAS.md#splash-screen)
 - Planned: [Remote front panel for another Icom (IU2FRL, 2026-12-27)](docs/IDEAS.md#remote-front-panel-for-another-icom-iu2frl-2026-12-27)
+- Planned: [Remote station screen, RS-BA1 style (Bruce, 2026-12-27, for rc.3)](docs/IDEAS.md#remote-station-screen-rs-ba1-style-bruce-2026-12-27-for-rc3)
 - Planned: [Doom (2026-12-27)](docs/IDEAS.md#doom-2026-12-27)
 
 ## From Bruce's email "ShackBox: ideas and to-dos" (2026-12-16)
