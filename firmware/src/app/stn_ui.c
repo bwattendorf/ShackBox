@@ -4,6 +4,7 @@
 #include "task.h"
 #include "gps.h"
 #include "lang.h"
+#include "lookup_net.h"
 #include "lookup_view.h"
 #include "maiden.h"
 #include "popup.h"
@@ -45,8 +46,15 @@ static struct {
     int open, whole, saved;             /* saved: SAVED's lines on show */
     char head[24];                      /* the title's text */
     int why;                            /* LOOK UP touched: STN_WHY_* + 1; 0 not */
+    int asked;                          /* ... and it was taken: why follows lookup_net_said() */
     uint32_t since;                     /* ms at the opening: "2 min ago" goes on */
 } k;
+
+/* A program without the online look-up (every card app, the simulator):
+ * ShackBox's own are lookup_net.c's */
+__attribute__((weak)) int lookup_net_ask(const char *call) { (void)call; return -2; }
+__attribute__((weak)) int lookup_net_said(const char *call) { (void)call; return -1; }
+__attribute__((weak)) void lookup_net_words(char *out, int size) { if (size > 0) out[0] = 0; }
 
 static uint32_t now_ms(void)
 {
@@ -152,7 +160,10 @@ static void draw_saved(uint32_t now)
 static void note_text(const struct stn_view *v, int why, int saved, char *t, int size)
 {
     if (why) {
-        lv_snprintf(t, size, "%s", stn_why_text(why - 1));
+        char w[64];                     /* and the service's own words, which it asks to have shown */
+
+        lookup_net_words(w, sizeof w);
+        lv_snprintf(t, size, w[0] ? "%s (%s)" : "%s", stn_why_text(why - 1), w);
     } else if (saved) {
         struct sbx_lookup_rec r;
         int aprsfi = 0;
@@ -173,6 +184,12 @@ static void draw(void)
     struct stn_info i;
     int whole = stn_ask(&k.o.q, STN_ASK_PAGE, &i);
 
+    if (k.asked) {                      /* a call this page did not ask for says -1 */
+        int said = lookup_net_said(i.call);
+
+        k.why = said >= 0 ? said + 1 : 0;
+        k.asked = said >= 0;
+    }
     taskENTER_CRITICAL();               /* the console's task copies it (stn_ui_say) */
     k.i = i;
     k.whole = whole;
@@ -209,8 +226,11 @@ static void on_tick(lv_timer_t *t)
 
 static void on_look_up(lv_event_t *e)
 {
+    int r = k.i.call[0] ? lookup_net_ask(k.i.call) : -2;
+
+    k.asked = r == 0;                   /* the remote task asks; draw() says how it stands */
+    k.why = 1 + (r == 0 ? STN_WHY_ASKING : r == -1 ? STN_WHY_WAIT : stn_lookup_why(&k.i));
     (void)e;
-    k.why = stn_lookup_why(&k.i) + 1;   /* nothing is sent: it says why */
     draw();
 }
 
@@ -218,7 +238,7 @@ static void on_saved(lv_event_t *e)
 {
     (void)e;
     k.saved = !k.saved;
-    k.why = 0;
+    k.why = k.asked = 0;
     draw();
 }
 

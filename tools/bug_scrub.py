@@ -51,7 +51,7 @@ OPTIONAL = ("INFO.TXT", "LOG.TXT", "SETTINGS.BIN", "CARDLIST.TXT",
 # whole (reported as a "dropped_file"), never redacted and kept: they are
 # either all secret or of no use in a bug report. Matched by name, any case.
 # LOCS.TXT: the places a ham transmits from, home first (firmware/src/app/log_locs.h).
-FORBIDDEN_NAMES = ("WIFI.TXT", "HOTSPOT.TXT", "WINLINK.TXT", "LOCS.TXT")
+FORBIDDEN_NAMES = ("WIFI.TXT", "HOTSPOT.TXT", "WINLINK.TXT", "LOCS.TXT", "LOOKUP.TXT")
 # ...plus these name patterns: the EEPROM backups (EEPR705/706.BIN and the
 # dated A/B<YYMMDD>.BIN copies), any Icom .DAT package, and any logbook
 # certificate file (docs/LOGGING_DESIGN.md B5.7): the loaded .p12, the sealed

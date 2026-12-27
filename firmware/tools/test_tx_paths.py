@@ -786,8 +786,26 @@ def main():
     ok(unchecked == ["app/upd_net.c", "apps/weather/wx_fetch.c", "wifi/tcp_stream.c"],
        "an unchecked TLS link: WEATHER and the online update only (%s)" % unchecked)
     why = body(strip_comments((root / "app/stn_text.c").read_text()), "stn_lookup_why")
-    ok(re.sub(r"\s+", " ", why).strip(" {}") == "return i->call[0] ? STN_WHY_NO_TLS : STN_WHY_NO_CALL;",
-       "stn_text.c: LOOK UP says there is no checked link (%s)" % why)
+    ok(re.sub(r"\s+", " ", why).strip(" {}") == "return i->call[0] ? STN_WHY_APP : STN_WHY_NO_CALL;",
+       "stn_text.c: LOOK UP in a program without a look-up asks nothing (%s)" % why)
+    # LOOK UP online and the Heard Map's fetch (app/lookup_net.c, app/heard_run.c): both through
+    # app/net_get.c, which asks for the checked link and no other and asks again before a byte;
+    # they name nothing that tunes, keys or transmits, and set nothing
+    ng = strip_comments((root / "app/net_get.c").read_text(errors="replace"))
+    ok(re.findall(r"tcp_stream_open\(([^;{]*)\)\)", ng) == ["g->host, 443, TCP_STREAM_TLS, g->utc"]
+       and ng.count("tcp_stream_open(") == 1, "net_get.c: one link, checked, port 443")
+    st = body(ng, "net_get_step")
+    ok(0 <= st.find("if (!tcp_stream_checked())") < st.find("tcp_stream_write(") and ng.count("tcp_stream_write(") == 1,
+       "net_get.c: the check asked once more before the first byte")
+    for name in ("app/net_get.c", "app/lookup_net.c", "app/lookup_cfg.c", "app/heard_run.c"):
+        s2 = strip_comments((root / name).read_text(errors="replace"))
+        ok(not re.search(r"\b(radio_\w+|gen_tx\w*|tx_\w+|TXG_\w+|cw_key\w*|dv_\w+|web_ptt\w*|settings_(set|put|store|save|update)\w*)\b", s2),
+           "%s tunes, keys and sets nothing" % name)
+        ok(name == "app/net_get.c" or not re.search(r"\b(tcp_stream_\w+|sl_\w+|udp_\w+|tcp_client_\w+)\s*\(", s2),
+           "%s opens no link of its own" % name)
+    ln = strip_comments((root / "app/lookup_net.c").read_text(errors="replace"))
+    ok(not re.search(r"\b(LOG[EWID]|say|format)\s*\([^;]*(\bpath\b|\bpass\b|\bkey\b|\buser\b|\bbuf\b)", ln),
+       "lookup_net.c: no request, login or session key in a log line, the console or a text")
     # the same in a card app (apps/kit/kit_station.c): the card's files, the page, no more
     ks = strip_comments((root / "apps/kit/kit_station.c").read_text(errors="replace"))
     calls = set(re.findall(r"\b(\w+)\s*\(", ks)) - {"if", "defined", "__has_include", "PLUG_POLL", "void"}

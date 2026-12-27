@@ -122,6 +122,15 @@ int tcp_stream_unsent(void)
     return rings ? (int)bring_used(&rings->tx) : 0;
 }
 
+/* the rings to the heap, wiped: a login may have gone through them (the call
+ * look-up's, Winlink's key) */
+static void give_back(struct rings *r)
+{
+    memset(r, 0, sizeof *r);
+    __asm__ volatile("" : : "r"(r) : "memory");
+    vPortFree(r);
+}
+
 void tcp_stream_close(void)
 {
     struct rings *r = 0;
@@ -137,7 +146,7 @@ void tcp_stream_close(void)
     state = TCPS_IDLE;
     taskEXIT_CRITICAL();
     if (r)
-        vPortFree(r);
+        give_back(r);
     nwp_wake();
 }
 
@@ -420,7 +429,7 @@ int tcp_stream_poll(int have_ip)
     }
     taskEXIT_CRITICAL();
     if (give)
-        vPortFree(give);
+        give_back(give);
     return moved;
 }
 

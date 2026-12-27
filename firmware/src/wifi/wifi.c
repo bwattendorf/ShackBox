@@ -36,7 +36,6 @@
 #include "nwp.h"
 #include "wifi.h"
 #include "settings.h"
-#include "../app/heard_run.h"          /* "who heard my call": the planner and the map (app/heard_run.h) */
 #include <ti/drivers/net/wifi/simplelink.h>
 
 #define RETRY_MS        10000           /* joining again after a loss or a failure */
@@ -612,16 +611,7 @@ static void wifi_task(void *arg)
         busy |= udp_bcast_poll(st.state == WIFI_CONNECTED);     /* MENU > DIGITAL > FIELD DAY (udp_bcast.h) */
         busy |= udp_psk_poll(st.state == WIFI_CONNECTED);       /* PSKReporter's spots (udp_psk.h, app/pskrep.h) */
         busy |= tcp_client_poll(st.state == WIFI_CONNECTED);    /* MENU > DIGITAL > HOME (tcp_client.h) */
-        busy |= tcp_stream_poll(st.state == WIFI_CONNECTED);   /* Winlink: the CMS and the gateway list (tcp_stream.h) */
-        {   /* "who heard my call": the planner, paced; the fetch itself is
-             * not wired yet (app/heard_run.h, docs/cloud/heard-fetch.md).
-             * Only the two fields it reads are copied, so no copy of the
-             * settings' hotspot and other passwords is made here (#107) */
-            struct heard_run_set hs;
-
-            heard_run_settings(&hs);
-            heard_run_poll(now_ms(), &hs);
-        }
+        busy |= tcp_stream_poll(st.state == WIFI_CONNECTED);   /* the one long link: LOOK UP, the Heard Map, the update; Winlink (tcp_stream.h) */
         if (netcon_listening() != con_listening || netcon_client() != con_client) {
             con_listening = netcon_listening();     /* for the WLAN page */
             con_client = netcon_client();

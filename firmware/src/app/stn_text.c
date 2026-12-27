@@ -267,7 +267,12 @@ const char *stn_why_text(int why)
         [STN_WHY_NO_ACCOUNT] = STR_STN_WHY_NO_ACCOUNT, [STN_WHY_REFUSED] = STR_STN_WHY_REFUSED,
         [STN_WHY_NO_SUBSCRIPTION] = STR_STN_WHY_NO_SUB, [STN_WHY_DAILY] = STR_STN_WHY_DAILY,
         [STN_WHY_WAIT] = STR_STN_WHY_WAIT, [STN_WHY_NOT_LISTED] = STR_STN_WHY_NOT_LISTED,
-        [STN_WHY_NO_CALL] = STR_STN_NO_CALL,
+        [STN_WHY_NO_CALL] = STR_STN_NO_CALL, [STN_WHY_APP] = STR_STN_WHY_APP, [STN_WHY_ASKING] = STR_STN_WHY_ASKING,
+        [STN_WHY_SAVED] = STR_STN_WHY_SAVED, [STN_WHY_FRESH] = STR_STN_WHY_FRESH,
+        [STN_WHY_NOT_SAVED] = STR_STN_WHY_NOT_SAVED, [STN_WHY_NO_LINK] = STR_STN_WHY_NO_LINK,
+        [STN_WHY_BUSY] = STR_STN_WHY_BUSY, [STN_WHY_NO_CLOCK] = STR_STN_WHY_NO_CLOCK,
+        [STN_WHY_ANSWER] = STR_STN_WHY_ANSWER, [STN_WHY_NO_MEM] = STR_STN_ST_NOMEM,
+        [STN_WHY_NOT_CHECKED] = STR_STN_WHY_NOT_CHECKED,
     };
 
     return tr_id(t[why >= 0 && why < STN_WHY_N ? why : STN_WHY_NO_TLS]);
@@ -275,7 +280,7 @@ const char *stn_why_text(int why)
 
 int stn_lookup_why(const struct stn_info *i)
 {
-    return i->call[0] ? STN_WHY_NO_TLS : STN_WHY_NO_CALL;
+    return i->call[0] ? STN_WHY_APP : STN_WHY_NO_CALL;
 }
 
 void stn_offer(const struct stn_info *i, char *out, int size)

@@ -1,4 +1,4 @@
-/* "Who heard my call" in the firmware (heard_run.c): the Wi-Fi task drives
+/* "Who heard my call" in the firmware (heard_run.c): the remote task drives
  * the fetch planner (app/heard.h) and keeps the receiving stations the
  * CLOCK world map draws. The pure parts (the planner, the cache, the
  * drawing) are in heard.c; this is the radio glue. See docs/cloud/
@@ -27,7 +27,7 @@
 
 /* the spots the CLOCK map draws: the stations that reported our own call,
  * with our position (the lines' other end) and the time they were fetched.
- * The Wi-Fi task keeps it; the GUI task copies it (heard_run_snapshot). */
+ * The remote task keeps it; the GUI task copies it (heard_run_snapshot). */
 struct heard_map {
     sbx_heard_spot s[HEARD_MAX];
     int n;
@@ -47,15 +47,14 @@ struct heard_run_set {
 /* any task: @out from the settings now */
 void heard_run_settings(struct heard_run_set *out);
 
-/* the Wi-Fi task, every pass (it keeps to once a second itself): the
- * settings and the network into the planner, a due query built and sent
- * (the HTTPS fetch; a stub until it is wired), the answer -- once wired --
- * parsed into the map and cached */
-void heard_run_poll(uint32_t now_ms, const struct heard_run_set *s);
+/* the remote task, every turn (it owns the card): the settings and the
+ * network into the planner once a second, a due query over a checked link
+ * (net_get.h) a step a turn, the answer into the map and HEARD.BIN. The
+ * station page's LOOK UP goes before it. OFF: one byte read a second */
+void heard_run_poll(uint32_t now_ms);
 
-/* any task: replace the map's spots (@n capped at HEARD_MAX, copied). The
- * sim feeds made-up spots this way; once the fetch is wired the parse path
- * does. */
+/* any task: replace the map's spots (@n capped at HEARD_MAX, copied): the
+ * fetch's, and the simulator's made-up ones */
 void heard_run_feed(const sbx_heard_spot *s, int n, int have_own, int32_t own_lat_e6, int32_t own_lon_e6,
                     int64_t as_of_utc);
 

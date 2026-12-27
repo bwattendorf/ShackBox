@@ -14,7 +14,6 @@
 #include "web.h"
 #include "wifi.h"
 #include "wifi_roots.h"
-#include "../../app/heard_run.h"
 
 void kit_wifi_start(void)
 {
@@ -116,5 +115,3 @@ ABSENT int tcp_client_poll(int have_ip) { (void)have_ip; return 0; }
 ABSENT void tcp_client_lost(void) { }
 ABSENT int tcp_stream_poll(int have_ip) { (void)have_ip; return 0; }
 ABSENT void tcp_stream_lost(void) { }
-ABSENT void heard_run_settings(struct heard_run_set *out) { (void)out; }
-ABSENT void heard_run_poll(uint32_t now_ms, const struct heard_run_set *s) { (void)now_ms; (void)s; }

@@ -57,9 +57,12 @@ s = strip_comments(src)
 decls = list(re.finditer(r"^[ \t]*(static[ \t]+)?struct[ \t]+settings[ \t]+(\w+)[ \t]*;", s, flags=re.M))
 gets = list(re.finditer(r"settings_get\s*\(\s*&\s*(\w+)\s*\)", s))
 fields = re.search(r"heard_run_settings\s*\(\s*&\s*\w+\s*\)", s)
-ok(len(gets) > 0 or fields is not None,
-   "wifi.c reads the settings somewhere (the check has something to check)")
-if fields is not None:
+# Since rc1-04 the heard planner runs in the remote task (main.c) and wifi.c
+# reads no setting at all: nothing to wipe there. heard_run_settings is held
+# to its two fields wherever it is called from.
+ok(gets or fields is not None or not re.search(r"\bstruct\s+settings\b|\bsettings_(get|read)\b|\bSETTINGS_FIELD\b", s),
+   "wifi.c: reads settings in a way this check does not know")
+if True:
     # the two fields only: heard_run_settings's body copies ft8_call and heard,
     # through SETTINGS_FIELD, and nothing else of the settings
     run = strip_comments((Path(__file__).resolve().parent.parent / "src" / "app" / "heard_run.c")

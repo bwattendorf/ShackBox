@@ -14,7 +14,7 @@
  *                (\SHACKBOX\CONFIG\HEARD.BIN) and the DRAWING data
  *                (a spot to a pixel on the map and the line from us).
  *                Host tested (tests/test_heard.c).
- *   heard_run.c  the firmware: the Wi-Fi task drives the planner, hands
+ *   heard_run.c  the firmware: the remote task drives the planner, hands
  *                the built query to the HTTPS fetch and the answer to the
  *                library's parser, keeps the map's spots and caches them.
  *
@@ -36,12 +36,12 @@
 #define HEARD_SAVED_ON 0x5A
 int heard_on_of(int saved);
 
-/* THE FETCH WIRED: 0 while heard_run.c's HTTPS fetch is a stub (nothing
- * is ever fetched or drawn). Until it is 1, SET > Function > Heard Map is
- * greyed "not yet" and cannot be turned ON, and an ON already saved acts
- * as OFF (heard_active): the row never says the map shows what it cannot. */
+/* THE FETCH WIRED: heard_run.c fetches (net_get.h). A build with 0 has the
+ * row SET > Function > Heard Map greyed "not yet", and an ON already saved
+ * acts as OFF (heard_active): the row never says the map shows what it
+ * cannot. */
 #ifndef HEARD_FETCH_WIRED
-#define HEARD_FETCH_WIRED 0
+#define HEARD_FETCH_WIRED 1
 #endif
 /* the saved byte as it acts: heard_on_of(@saved), and only when the
  * fetch is wired */
@@ -90,6 +90,16 @@ void heard_plan_sent(struct heard_plan *p, int which, int64_t now_utc);
 /* seconds until a query of either source is allowed, 0 if one is allowed
  * now; -1 when nothing will be queried (off, not ready, or no time) */
 int32_t heard_plan_wait_s(const struct heard_plan *p, const struct heard_in *in);
+
+/* the wait before a source is asked again, with @fails failures in a row
+ * behind it: @min_s doubled for each, an hour at most (never under @min_s) */
+#define HEARD_WAIT_MAX_S 3600
+uint32_t heard_plan_interval(uint32_t min_s, int fails);
+
+/* @src's new answer @in (@n_in spots) into the map's @s (@n of HEARD_MAX):
+ * the other source's spots stay, @src's old ones go, the newest first, the
+ * oldest past HEARD_MAX dropped. The spots in @s after. */
+int heard_merge(sbx_heard_spot *s, int n, const sbx_heard_spot *in, int n_in, int src);
 
 /* ------------------------------------------------- the card cache */
 /* \SHACKBOX\CONFIG\HEARD.BIN: a header, the spots copied raw (the

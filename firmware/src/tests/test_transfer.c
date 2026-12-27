@@ -1316,6 +1316,7 @@ static void test_get(const char *file, const char *mkfs, int kbytes)
     static const char *const wifi_names[] = {
         "WIFI.TXT", "wifi.txt", "Wifi.Txt", "CONFIG\\WIFI.TXT", "logs/wifi.txt", "SAT\\WIFI.TXT",
         "WIFI.TXT 0 10",
+        "LOOKUP.TXT", "lookup.txt", "CONFIG\\LOOKUP.TXT", "CONFIG\\Lookup.Txt 0 10",   /* the call look-up's logins */
     };
     uint32_t d, sat, logs, pota;
 

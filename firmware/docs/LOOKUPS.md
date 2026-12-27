@@ -92,38 +92,55 @@ each file and the newest 64 POTA files are read.
 | `LOOKUP.BIN`, `LOOKUP.CSV` | saved online answers (QRZ, HamQTH, RadioID, aprs.fi). SAVED shows each as it was given, aprs.fi's with its credit |
 | the ADIF logs, `CONTEST.TXT` | past contacts |
 
-Nothing in the firmware writes `LOOKUP.BIN` yet.
+`LOOKUP.BIN` is written by LOOK UP (64 records of 192 bytes: a new answer takes
+the call's own place, else a free one, else the oldest's).
 
-## LOOK UP: online, and why it is not there yet
+## LOOK UP: online
 
-LOOK UP says: "LOOK UP needs a secure link that checks the server, which this
-version does not have. Nothing was sent." No request is built and there is no
-place to type a login.
+OFF until SET > Function > **Call Lookup** is ON (settings byte 984) and
+`\SHACKBOX\CONFIG\LOOKUP.TXT` has a login:
 
-A QRZ or HamQTH look-up sends the user's own login, so it may only go over a
-link whose server was checked. What there is and what is missing:
+```
+QRZ_USER=...
+QRZ_PASSWORD=...
+HAMQTH_USER=...
+HAMQTH_PASSWORD=...
+```
 
-- `wifi/tcp_stream.h` has a strict link (`TCP_STREAM_TLS`): the Wi-Fi module
-  makes the TLS link, checks the certificate, and the link is closed before a
-  byte is sent if the check fails.
-- **Missing:** the module has no root certificates to check against, so the
-  strict link is always refused. They have to be written into the module's own
-  flash, which this firmware never does (issue #108,
-  docs/cloud/root-certs.md).
-- **Missing:** QRZ's and HamQTH's own roots. `tools/ca_roots` has those of the
-  servers used today; which root `xmldata.qrz.com` and `www.hamqth.com` need has
-  not been established.
-- **Never** for this: `TCP_STREAM_TLS_UNCHECKED`, which WEATHER and the online
-  update use. They send no secret.
-- The strict link has not been tried on a radio.
-- Then: the switch (OFF at first), the login page (masked, never logged), the
-  daily limit, one request at a time, and writing `LOOKUP.BIN`.
-  `crates/lookups` builds the requests and reads the answers, tested with
-  canned answers.
+The login is a file and not a page because ShackBox's screen is also the web
+page's: only a card app may ask for a password (`tools/test_secret_kbd.py`).
+A password is 1 to 64 printable characters without a blank (the library's rule).
 
-The words for each reason (off, no Wi-Fi, no login, login refused, no QRZ
-subscription, daily limit, too soon, not listed, no call) are in
-`app/stn_text.c` and tested, ready for the fetch.
+What a touch does, in order:
+
+1. The row OFF, no Wi-Fi, or no time yet: said, and nothing more.
+2. QRZ, then HamQTH; one with no login is passed over. An answer of that
+   service on the card less than 30 days old is shown, and nothing is sent.
+3. The library's rules: a look-up every 10 s, 500 requests a UTC day for each
+   service (counted in RAM: a restart begins again), a longer wait after each
+   failure. The touch stands for "heard": the library refuses other calls.
+4. A login if there is no session, then the call. QRZ's session is kept until
+   QRZ drops it, HamQTH's 55 minutes; a dropped one is made again once.
+5. The answer into `LOOKUP.BIN`; the page reads the card again and shows it.
+
+HamQTH is asked when QRZ refuses the login, does not have the call, fails or
+must wait. When neither answers, a refused login is what the page says.
+
+**The login's way.** Read from the card for a login alone; the request built in
+one buffer on the heap; given to `app/net_get.c`, which asks for the checked link
+(`TCP_STREAM_TLS`) and no other, asks once more before the first byte, and never
+follows a redirect; wiped as soon as it is sent, and the link's own buffers when
+it closes. The session key is in RAM until the row is OFF or the radio is.
+Nothing of it is logged, shown or written; the log stars both passwords besides;
+`get` refuses `LOOKUP.TXT` over the cable too, and a bug report leaves it out.
+A refused login is remembered as a checksum and not sent again until the file
+changes.
+
+**What it still needs** is in docs/cloud/rc1-04-call-lookup.md: the root
+certificates of QRZ and HamQTH, and a radio.
+
+USB console: `lookup` says ON or OFF, which logins the card has, the counts and
+how the last one ended.
 
 ## In an app
 
@@ -138,6 +155,8 @@ subscription, daily limit, too soon, not listed, no call) are in
 | `src/app/stn_text.c` | the page's words, and the web's (`stn_json`) |
 | `src/app/stn_ui.c` | the page |
 | `src/app/stn_touch.c` | the one tap or hold every page uses |
+| `src/app/lookup_net.c`, `lookup_cfg.c` | LOOK UP online; `LOOKUP.TXT` |
+| `src/app/net_get.c` | the one HTTPS GET over a checked link, the Heard Map's too |
 | `src/app/stn_heard.c` | when and where it was heard: RX HISTORY, the map |
 | `src/app/stn_offer.c` | the name offered while a call is typed |
 | `src/apps/kit/kit_station.c` | all of it in a card app |
@@ -145,7 +164,9 @@ subscription, daily limit, too soon, not listed, no call) are in
 Tests: `test_stn_look`, `test_stn_card` (100,000 people, missing and damaged
 files), `test_stn_text` (every reason), `test_stn_offer`, `test_kit_station`,
 `tools/test_sim_station.py` (each page in the simulator),
-`tools/test_web_station.js`, `tools/test_tx_paths.py`.
+`tools/test_web_station.js`, `tools/test_tx_paths.py`; LOOK UP online:
+`test_net_get`, `test_lookup_cfg`, `test_lookup_net` (made-up servers, the
+library's PC build).
 
 ## Not checked on a radio
 

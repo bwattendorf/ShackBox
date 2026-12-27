@@ -781,7 +781,9 @@ struct settings {
     uint8_t pad_j01[4];                   /* 972..975: job 01 */
     uint8_t pad_j02[4];                   /* 976..979: job 02 */
     uint8_t pad_j03[4];                   /* 980..983: job 03 */
-    uint8_t pad_j04[4];                   /* 984..987: job 04 */
+    /* 984..987: job 04 (the station page's LOOK UP online, app/lookup_net.h) */
+    uint8_t lookup_on;                    /* 984: LOOKUP_SAVED_ON is ON, anything else OFF */
+    uint8_t pad_j04r[3];                  /* 985..987: job 04 reserved (0) */
     /* 988..991: job 05 (the DVRef lists fetched by the radio, app/dvref_cfg.h) */
     uint8_t dvref_auto;                   /* 988: DVREF_AUTO_ON is ON, anything else OFF */
     uint8_t dvref_lists;                  /* 989: which lists, a bit each; 0 none */

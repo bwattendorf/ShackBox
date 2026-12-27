@@ -56,6 +56,8 @@
 #include "ui_cmd.h"
 #include "call_rx.h"
 #include "ids.h"
+#include "heard_run.h"
+#include "lookup_net.h"
 #include "stn_card.h"
 #include "cp_card.h"
 #include "cp_call.h"
@@ -911,6 +913,8 @@ static void card_poll(void)
     log_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* the log to the card (log_card.h) */
     ids_poll();
     stn_card_poll();                    /* the station look-up every page asks (stn_card.h) */
+    lookup_net_poll();                  /* the station page's LOOK UP, when asked (lookup_net.h; OFF by default) */
+    heard_run_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);  /* SET > Function > Heard Map (heard_run.h; OFF by default) */
     cp_card_poll();                     /* CODEPLUG.BIN: a new one opened and checked, a part a turn (cp_card.h) */
     cp_call_poll();                     /* the callers asked of the code plug (cp_call.h) */
     cp_list_poll();                     /* MENU > DIGITAL > CODE PLUG: its lists, when asked (cp_list.h) */
