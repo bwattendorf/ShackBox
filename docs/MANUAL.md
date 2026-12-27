@@ -1818,7 +1818,16 @@ a band recording.
 
 DIGITAL > APRS: APRS receive on 144.390 MHz FM (**TUNE** goes there).
 **LIST** and **RADAR** (the stations around your GPS position; **IN** and
-**OUT** set its range). **BEACON** (one position beacon) and **TIMER**
+**OUT** set its range). On the radar you can show an offline street map
+behind the dots, so you see where stations are on the roads around you: put
+an OpenStreetMap map for your area in `\SHACKBOX\MAPS` (make it on the
+website's map maker, the same files the MAP app uses) and turn the overlay
+on with the console `aprs map on` (`off` hides it again; it is off until you
+do, and is saved). It draws in the same window as the radar — your place at
+the centre, the same range — and shows "(c) OpenStreetMap contributors" as
+the map's licence asks. Receive only: the map never keys the radio. With no
+GPS fix, no map for where you are, or the overlay off, the radar looks as
+before. **BEACON** (one position beacon) and **TIMER**
 (a beacon every 5 to 60 minutes) send your position on the air once Transmit is ON.
 **TX+** opens a small transmit panel with two more:
 
