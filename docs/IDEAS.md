@@ -256,7 +256,7 @@ New items (site status, issue):
 | CTCSS and DCS encode | yes | missing for voice: only DTMF adds its own CTCSS (firmware/src/app/dtmf_tx.h:52); FM modulator has no tone path (firmware/src/dsp/tx.c:349); library encoders in crates/tonesq/src/encode.rs, no caller | tone deviation about 500-700 Hz, checked on the bench; tone after the pre-emphasis | being built for v0.6.0, In progress, #112 |
 | Tone squelch (CTCSS/DCS decode, TSQL/DTCS) | yes | missing in the firmware; decoders in crates/tonesq (ctcss.rs, dcs.rs); squelch is S-meter only (firmware/src/drivers/radio.c:1597) | receive only | being built for v0.6.0, In progress, #113 |
 | 1750 Hz tone burst | yes (EU) | missing (DTMF only, firmware/src/app/dtmf_tx.c) | about 0.5 s at the start of an over | being built for v0.6.0, In progress, #114 |
-| DSB-SC transmit | no (stock has none) | built, host-tested (2026-12-23, branch dsbsq): QUICK MENU SSB RX DSB also transmits DSB (dsp/tx.c RX_DSB, USB's real part; tx_guard +-3 kHz at band edges, voice only, TXG_DSB_DATA); ISB still receive only (TXG_RX_ONLY) | twice SSB's bandwidth; carrier suppression checked on the tinySA (firmware/docs/DSB_ISB.md, "Transmit"); see [DSB and ISB](#dsb-and-isb) (#65) | bench check pending, In progress, #115 |
+| DSB-SC transmit | no (stock has none) | built, host-tested (2026-12-23, branch dsbsq): QUICK MENU SSB RX DSB also transmits DSB (dsp/tx.c RX_DSB, USB's real part; tx_guard +-3 kHz at band edges, voice only, TXG_DSB_DATA); ISB still receive only (TXG_RX_ONLY) | twice SSB's bandwidth; carrier suppression checked on the tinySA (firmware/docs/DSB_ISB.md, "Transmit"); see [DSB and ISB](#dsb-and-isb) (#65); ISB transmit researched RC1 job 20 (docs/ISB_TX_RESEARCH.md): feasible but needs two audio sources, a laptop + Bruce TX path, not rc.1 | bench check pending, In progress, #115 |
 | FM noise squelch | yes | built, host-tested (2026-12-23, branch dsbsq): nfm.c's quieting reading above 6 kHz in the S-meter's word (dsp/armlink.h), drivers/fm_sql.c (SQL 1..49 % noise thresholds 2..10 dB, 3 dB hysteresis, 150 ms hang; from 50 % noise and S-meter), the mute faded over 5 ms (dsp/sqramp.h); TSQL hook in radio.c squelch() | receive only; docs/MANUAL.md "The squelch" | bench check pending, In progress, #116 |
 | FM pre-emphasis (750 us) and TX deviation setting | fixed / no | pre-emphasis built, host-tested (2026-12-23, branch dsbsq): the 750 us curve within 0.7 dB from 300 to 3000 Hz, a 260 Hz 2nd-order high-pass (100 Hz 29.5 dB under 1 kHz), 1 kHz at full scale 3 kHz deviation (FM-N 1.5), peaks still held to 5 / 2.5 kHz (firmware/src/dsp/tx.c fm_pre, tests/test_fm_pre.c); deviation setting not built (fixed 5 kHz, FM-N 2.5 kHz) | measure deviation on the tinySA/SDR (bench check pending) | In progress, #117 |
 | VOX (gain, anti-VOX, delay) | yes | built, host-tested (2026-12-23, branch voxbk): the SHARC's mic and speaker levels (dsp/voxlvl.c, 5B word, 2A answer), the decision in drivers/vox.c (threshold, anti-VOX, delay, hysteresis, 250 ms staleness), keyed only through tx_poll as TXG_SRC_VOX (PTT Lock, TOT, voice modes only, TXG_VOX_MODE), VOX OFF at every start and after any cut or refusal, VOX key, status bar tag, SET > Function VOX Gain / Anti VOX / VOX Delay (settings 896..898; 874..876 on the branch) | levels uncalibrated: bench check with a real mic, dummy load, 1 % (docs/MANUAL.md "VOX") | bench check pending, In progress, #118 |
@@ -265,7 +265,7 @@ New items (site status, issue):
 | Busy channel lockout | not sure (not checked in the manual) | built on branch xitbcl, host-tested only: SET > Function > Busy Lockout (OFF default, saved), FM squelch open / DV call coming in refuses the key-up, "busy channel" | stricter only: refuses, never keys | In progress, #121 |
 | CW full break-in (QSK) | yes | partly: semi break-in and delay exist (firmware/src/rtos/settings.h:326). Not offered (2026-12-23): the HF T/R path is latching relays pulsed through 74HC4094 on the PA unit (VA3BPF's docs/ic705/DSP.md; stock's key-up takes about 35 ms plus a ~10 ms set-coil pulse, key-down an 11 ms reset pulse, docs/TX_SAFETY.md 1.9); nothing in the docs shows solid-state T/R switching, so switching per element would wear the relays and clip the first element (firmware/docs/HF_TX.md) | needs the relays' speed and life measured, or a solid-state path found, before any QSK | Not offered (semi break-in only), #122 |
 | D-STAR TX message and GPS position (D-PRS) | yes | message built on branch xitbcl, host-tested only (round trip through our own receiver): SET > DV My Station > TX Message, 20 characters, saved; D-PRS position NOT sent (waits for Bruce's privacy default), decoded only (firmware/src/modes/dprs.h) | position OFF by default; never a stored position in the repo | In progress (message), #123 |
-| AH-705 tuner start (TUNE) | yes | missing. Research 2026-12-23 (no code): the IC-705's AUTO TUNE key is CW's zero-beat (VA3BPF's DSP.md, type 7 word), not the tuner; stock starts the AH-705 from the FUNCTION screen's [TUNER] (held 1 s: a manual tune) or by PTT Start on a new frequency (0.5 % below 14 MHz, 1 % above; SET > Function > Tuner, Icom's IC-705 v1.20 additions); it transmits while the tuner tunes, 2-3 s, up to 15 s; the AH-705 needs 5 or 10 W to tune (its 10 W maximum) and is updated over the same control cable (so the [TUNER] jack is a data link, not plain start/key lines). Neither VA3BPF's IO_MAP/BOARD nor our TX_SAFETY.md 1.10 has traced that link | not tonight: the link is untraced, and 5 W is 50 times the beta's 1 % cap (an exception Bruce must decide); trace stock's [TUNER] jack on the bench first | Planned, research done, #124 |
+| AH-705 tuner start (TUNE) | yes | missing. Research 2026-12-23 (no code): the IC-705's AUTO TUNE key is CW's zero-beat (VA3BPF's DSP.md, type 7 word), not the tuner; stock starts the AH-705 from the FUNCTION screen's [TUNER] (held 1 s: a manual tune) or by PTT Start on a new frequency (0.5 % below 14 MHz, 1 % above; SET > Function > Tuner, Icom's IC-705 v1.20 additions); it transmits while the tuner tunes, 2-3 s, up to 15 s; the AH-705 needs 5 or 10 W to tune (its 10 W maximum) and is updated over the same control cable (so the [TUNER] jack is a data link, not plain start/key lines). Neither VA3BPF's IO_MAP/BOARD nor our TX_SAFETY.md 1.10 has traced that link | not tonight: the link is untraced, and 5 W is 50 times the beta's 1 % cap (an exception Bruce must decide); trace stock's [TUNER] jack on the bench first; fuller write-up RC1 job 20, docs/TUNER_AH705_RESEARCH.md | Planned, research done, #124 |
 
 Already on the list (not added again): TX EQ, bass/treble (Mic EQ
 presets, #78; crates/eq, no hook); speech compressor (#67, built:
@@ -433,7 +433,9 @@ them, and back on at waking or external power. The ARM idles with WFI in
 the FreeRTOS idle hook (it used to spin). tests/test_sleep.c,
 test_settings test_sleep_bytes. Not done: receiver power save (stock's
 DSP words are only partly known, docs/ic705/DSP.md "The power saver
-cycle"; none is in the code, so none is sent), a SLEEP key, the
+cycle"; none is in the code, so none is sent; researched RC1 job 20,
+docs/RX_POWER_SAVE_RESEARCH.md: the blocker is a bench current
+measurement, keep it out of rc.1), a SLEEP key, the
 SHARC/FPGA kept from busy work. Still on the radio: the current drawn
 before and after each step (receive only, battery), the time to wake,
 that the dial and keys wake it while the backlight is off, and Wi-Fi
@@ -582,6 +584,12 @@ Status: In progress.
   439.9875 MHz); (5) IL2P and FX.25 on the packet and APRS stack; (6) a CW
   skimmer; (7) Olivia; (8) WEFAX; (9) MSK144 and JT65/JT9; (10) 9600 baud
   packet (then AIS and 9600 satellite telemetry), after DSP work.
+  9600 packet research (RC1 job 20, 2026-12-26, no code,
+  docs/PACKET_9600_RESEARCH.md): the flat 24 kHz digital discriminator feed
+  is right for direct-FSK 9600 at the symbol rate; the 12.5 kHz channel is
+  marginal (same limit as AIS), robust copy needs a wider channel (SHARC
+  work or the FPGA wide stream); a receive decoder is SHARC/ARM only, no
+  FPGA work. Transmit is a new TX path for the laptop + Bruce.
 
 ## Digital voice & networks
 
@@ -706,7 +714,10 @@ Status: Planned.
 
 ### Talk DV from the web page's microphone
 
-Status: In progress.
+Status: In progress. The blocker (a browser gives the mic only to an
+https page) is researched in RC1 job 20, docs/WEB_HTTPS_RESEARCH.md: what
+a server-side TLS socket on the Wi-Fi module needs, and that the first
+step is proving the NWP's TLS server socket on the radio.
 
 - Web mic for DV (Bruce, 2026-12-20; cloud/web-mic-dv, docs/WEB_MIC_DV.md
   and docs/cloud/web-mic-dv.md on that branch): talk digital voice with the
