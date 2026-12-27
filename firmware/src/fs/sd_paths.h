@@ -167,6 +167,7 @@
 #define NETS_FILE       "NETS.CSV"      /* apps/nets/nets_card.c: the NETS app's net list (docs/NETS.md), read only */
 #define NETVOICE_FILE   "NETVOICE.TXT"  /* net_voice_ui.c (cfg_file.c): NET VOICE's saved rooms (FAVORITES), yours */
 #define CODEPLUG_FILE   "CODEPLUG.BIN"  /* cp_card.c: the code plug (docs/CODEPLUG.md), the builder's card file, read only; \SHACKBOX\CONFIG only */
+#define ALLSTAR_FILE    "ALLSTAR.TXT"   /* allstar.c: the AllStar node's config (ON, NODE, SERVER, PORT, PASSWORD), the operator's own; the node password is private, never logged */
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
  * the logs' folders (DMM, POTA, FOX, TRACK) are in \SHACKBOX\LOGS */
@@ -356,6 +357,7 @@ enum sdp_file {
     SDF_DXC,                            /* DXC.TXT, CONFIG, new (DX CLUSTER's server and filters) */
     SDF_NETS,                           /* NETS.CSV, CONFIG, new (the NETS app's net list) */
     SDF_NETVOICE,                       /* NETVOICE.TXT, CONFIG, new (NET VOICE's saved rooms) */
+    SDF_ALLSTAR,                        /* ALLSTAR.TXT, CONFIG, new (the AllStar node's config) */
     SDF_FILES
 };
 
