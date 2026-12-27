@@ -471,19 +471,19 @@ pub fn wmo_text(code: u16) -> &'static str {
     }
 }
 
-/// Write a coordinate (microdegrees) rounded to 4 decimals (~11 m, enough
-/// for a forecast and no more precise than the operator's own position
-/// needs to be), no trailing zeros.
+/// Write a coordinate (microdegrees) rounded to 2 decimals (about 1 km:
+/// enough for a forecast, and the operator's own place is not told any
+/// closer), no trailing zeros.
 fn coord(w: &mut SliceWriter, e6: i32) {
     let v = i64::from(e6);
-    // Round to 1e-4 degree (100 microdegrees), halves away from zero.
-    let t = div_round(v, 100);
+    // Round to 1e-2 degree (10,000 microdegrees), halves away from zero.
+    let t = div_round(v, 10_000);
     let neg = t < 0;
     let a = t.unsigned_abs();
-    let (int, mut frac) = (a / 10_000, a % 10_000);
+    let (int, mut frac) = (a / 100, a % 100);
     let _ = write!(w, "{}{}", if neg && a != 0 { "-" } else { "" }, int);
     if frac != 0 {
-        let mut digits = 4;
+        let mut digits = 2;
         while frac % 10 == 0 {
             frac /= 10;
             digits -= 1;
@@ -578,7 +578,7 @@ mod tests {
     fn urls_round_coordinates_and_carry_no_operator_data() {
         let u = url_str(51_507_400, -127_900);
         assert!(u.starts_with(
-            "https://api.open-meteo.com/v1/forecast?latitude=51.5074&longitude=-0.1279&"
+            "https://api.open-meteo.com/v1/forecast?latitude=51.51&longitude=-0.13&"
         ));
         assert!(u.contains("&forecast_days=7&timeformat=unixtime&timezone=GMT"));
         assert!(u.contains("current=temperature_2m"));
