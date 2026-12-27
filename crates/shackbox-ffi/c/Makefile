@@ -171,7 +171,7 @@ test_fst4w: test_fst4w.c ../include/shackbox_fst4w.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_fst4w.c $(LIB) -lm -lpthread -ldl -o $@
 
-test_msk144: test_msk144.c ../include/shackbox_msk144.h $(LIB)
+test_msk144: test_msk144.c msk_ping.h ../include/shackbox_msk144.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_msk144.c $(LIB) -lm -lpthread -ldl -o $@
 

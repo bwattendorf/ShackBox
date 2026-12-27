@@ -1,22 +1,22 @@
 /* JT9.BIN's work (weak_run.c; docs/APPS.md, MANUAL "JT9"): shackbox-
  * modes' slotted weak-signal receivers, one at a time. With the default
- * flags only JT9 is offered and built: MSK144 and FST4W here are
- * ShackBox's own codes, which decode no real on-air signal, so they are
- * compiled out unless WEAK_OWN_CODES is 1 (kept for the day a compatible
- * code from a citable source replaces them; Bruce, 2026-12-24). With it,
- * the mode is chosen as FT8's page chooses it:
+ * flags JT9 and MSK144 are offered and built. FST4W here is ShackBox's own
+ * code, which decodes no real on-air signal, so it is compiled out unless
+ * WEAK_OWN_CODES is 1 (kept for the day a compatible code from a citable
+ * source replaces it; Bruce, 2026-12-24). The mode is chosen as FT8's page
+ * chooses it:
  *
  *   MSK144  15 s slots (meteor scatter): the slot kept (180,000 samples),
- *           decoded at its end (sbx_msk144_decode);
+ *           decoded at its end (sbx_msk144_decode); strong pings only, no
+ *           error correction (shackbox_msk144.h; Bruce, 2026-12-27);
  *   JT9     60 s slots: the receiver in the library's shared work area
  *           (sbx_rxmode_claim), fed as the audio comes, finished at the
  *           slot's end (sbx_jt9_*);
  *   FST4W   120 s slots on the even minutes (FST4W-120): fed as the audio
  *           comes, finished at the slot's end (sbx_fst4w_*).
  *
- * MSK144 and FST4W here are ShackBox's own codes, built to the published
- * shapes: NOT compatible with WSJT-X's (they decode only ShackBox's own
- * encoding). JT9 is the real JT9.
+ * JT9 and MSK144 are the real ones. FST4W here is built to the published
+ * shape only: NOT compatible with WSJT-X's.
  *
  * The app's task says where each slot begins (weak_run_begin) and ends
  * (weak_run_end, which decodes: seconds on the radio); the 12 kHz audio
@@ -31,7 +31,7 @@
 #include <stdint.h>
 
 #ifndef WEAK_OWN_CODES
-#define WEAK_OWN_CODES 0                /* 1: MSK144 and FST4W (our own codes) offered too */
+#define WEAK_OWN_CODES 0                /* 1: FST4W (our own code) offered too */
 #endif
 
 enum { WEAK_JT9, WEAK_MSK144, WEAK_FST4W, WEAK_MODES };
@@ -39,7 +39,7 @@ enum { WEAK_JT9, WEAK_MSK144, WEAK_FST4W, WEAK_MODES };
 #define WEAK_RATE       12000
 #define WEAK_MSK_SLOT_S 15
 #define WEAK_LINES      64              /* decodes kept, newest first */
-#define WEAK_TEXT       24
+#define WEAK_TEXT       32
 
 struct weak_line {
     uint32_t slot_utc;                  /* the slot's start, Unix seconds (0 not known) */
@@ -65,8 +65,8 @@ struct weak_status {
 uint32_t weak_run_period_s(int mode);
 /* the mode's short name ("MSK144", "JT9", "FST4W"); "?" */
 const char *weak_run_name(int mode);
-/* the next mode offered, in the MODE key's order (JT9 alone with the
- * default flags: JT9 again) */
+/* the next mode offered, in the MODE key's order (JT9, MSK144, and
+ * round again with the default flags) */
 int weak_run_next_mode(int mode);
 /* change mode (the slot being taken dropped); 0, or -1 (a mode not
  * offered in this build, or JT9's work area held by another receiver:

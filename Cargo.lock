@@ -511,7 +511,7 @@ version = "0.1.0"
 name = "msk144"
 version = "0.1.0"
 dependencies = [
- "jt65",
+ "ft8",
  "libm",
 ]
 

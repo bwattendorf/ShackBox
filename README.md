@@ -518,6 +518,7 @@ static library for the radio's Cortex-A9.
 | `olivia` | Olivia MFSK, 4 to 64 tones, 125 to 2000 Hz: receiver and modulator, written from the published draft specification. See [docs/cloud/olivia.md](docs/cloud/olivia.md) | **PC-TESTED** against itself only: compatibility with real Olivia stations or programs is not shown; transmit (audio) **KEYS WHEN TRANSMIT IS ON** |
 | `wefax` | HF weather fax receive (IOC 576 and 288, 60 to 240 lines a minute): start tone, phasing, slant correction, lines handed out one at a time. See [docs/cloud/wefax.md](docs/cloud/wefax.md) | **PC-TESTED** on synthetic audio only (no real fax recording yet), **RX ONLY** |
 | `jt65`, `jt9` | JT65 (A/B/C) and JT9: message packing, Reed-Solomon or convolutional code, one-minute receivers in the shared work area, transmit samples. See [docs/cloud/jt65.md](docs/cloud/jt65.md) | **PC-TESTED**, including real recordings from the WSJT project's samples (JT65 on HF and EME, JT9); transmit **KEYS WHEN TRANSMIT IS ON** |
+| `msk144` | MSK144 meteor scatter receive for strong pings: no error correction and no "Sh" messages. In the JT9 card app | **PC-TESTED** on synthetic audio and two real recordings from the WSJT project's samples, **RX ONLY** |
 | `marschat` | MarsChat (M0NKA mcHF text chat carried in WSPR frames). See [docs/MARSCHAT.md](docs/MARSCHAT.md) | **PC-TESTED** on synthetic audio, **RX ONLY**; on the WSPR page in the firmware |
 | `navtex` | NAVTEX receive (SITOR-B: CCIR 476 FEC, 100 baud, 170 Hz shift): demodulator with AFC, DX/RX time-diversity repair, phasing sync, ZCZC/NNNN messages, repeat list, station/kind filter | **PC-TESTED** on synthetic audio only, **RX ONLY** |
 | `acars` | ACARS receive (VHF airband, 2400 bit/s MSK on AM): demodulator, block fields, parity, BCS (confirmed on a real recording), multi-block joining, positions (scaling unconfirmed); see [ACARS receive](#acars-receive) | **PC-TESTED** on one real recording and synthetic audio, **RX ONLY** |
@@ -704,7 +705,9 @@ operator against effort; MIT-compatible specifications only):
    the library only.
 7. Olivia: **IN PROGRESS**, in the library only.
 8. WEFAX (HF radiofax): **IN PROGRESS**, in the library only.
-9. JT65 and JT9: **IN PROGRESS**, in the library only. MSK144: **PLANNED**.
+9. JT65 and JT9: **IN PROGRESS**, in the library only. MSK144 receive, strong
+   pings only: **IN PROGRESS**, in the JT9 card app, PC-tested on real
+   recordings, not yet on a radio.
 10. A 9600 baud path (then AIS and 9600 satellite telemetry), which needs
     DSP-side work first: **PLANNED**.
 

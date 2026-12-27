@@ -3122,8 +3122,13 @@ volume knob: **the squelch must be open**. Status of all three:
   the start and the GPS's once it has it (shown at the top). The minute
   you start in is not decoded; the next whole one is. Decodes are listed
   newest first (UTC, dB, DT, Hz, message). **CLEAR** clears the list.
-  MSK144 and FST4W are not offered: ShackBox's own versions of them
-  cannot decode real signals yet. Console: `weak`.
+  Console: `weak`.
+- **MSK144** (in the JT9 app: press **MODE**): meteor scatter receive in
+  15 s slots, USB, for example 50.260 MHz. It hears **strong pings only**:
+  it cannot repair a damaged message as WSJT-X does, so weak pings are
+  missed, and the short "Sh" messages are not shown. It has decoded real
+  recordings on a PC but has not been tried on a radio. FST4W is not
+  offered: ShackBox's own version of it cannot decode real signals yet.
 
 #### CUBESAT (card app, receive only)
 
@@ -3225,7 +3230,7 @@ earlier build). **Every transmit feature is open once Transmit is ON, and has no
 | POCSAG | POCSAG pager messages | **Receive only** |
 | CWSKIM | CW skimmer: signals in the passband, calls heard | **Receive only** |
 | WEFAX | HF weather-fax charts | **Receive only** |
-| JT9 | JT9 weak-signal receive (MSK144/FST4W not offered) | **Receive only** |
+| JT9 | JT9 weak-signal receive, and MSK144 meteor scatter (strong pings only; press MODE). FST4W is not offered | **Receive only** |
 | PSK | PSK31 / PSK63 receive | **Receive only** |
 | DPMR | dPMR calls heard | **Receive only** |
 | SAT | satellite passes: list, sky plot, Doppler-tuned downlink | **Receive only** in this release |

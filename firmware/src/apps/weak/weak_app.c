@@ -1,8 +1,7 @@
 /* JT9.BIN: the app (apps/kit/app_kit.h) around the slotted weak-signal
- * receiver (weak_run.h): JT9. MSK144 and FST4W (ShackBox's own codes,
- * which decode no real on-air signal) are compiled out unless
- * WEAK_OWN_CODES is 1; then the MODE key steps through them as FT8's page
- * chooses its mode.
+ * receiver (weak_run.h): JT9 and MSK144, stepped by the MODE key as FT8's
+ * page chooses its mode. FST4W (ShackBox's own code, which decodes no real
+ * on-air signal) is compiled out unless WEAK_OWN_CODES is 1.
  *
  * Receive only: nothing here sends or keys, of any kind; the dial is the
  * operator's. The receive audio is the kit's feed (rx_feed.h); the slots
@@ -137,16 +136,11 @@ static void on_key(lv_event_t *e)
 
 static const char *mode_note(int mode)
 {
-#if !WEAK_OWN_CODES
-    (void)mode;
-    return "JT9 (K1JT), 60 s slots, sync tone searched 1000 to 2757 Hz audio. Receive only.";
-#else
-    return mode == WEAK_JT9 ? "JT9: the real JT9 (K1JT), sync tone searched 1000 to 2757 Hz audio. Receive only."
+    return mode == WEAK_MSK144 ? "MSK144 meteor scatter, 15 s slots, USB. Strong pings only: no error "
+                                 "correction, no Sh messages. Receive only."
          : mode == WEAK_FST4W ? "FST4W-120: ShackBox's own code, NOT WSJT-X compatible: only ShackBox's own "
                                 "encoding decodes. 1390 to 1610 Hz audio. Receive only."
-         : "MSK144: ShackBox's own code, NOT WSJT-X compatible: only ShackBox's own encoding decodes. "
-           "Pings in 15 s slots, 1400 to 1600 Hz. Receive only.";
-#endif
+         : "JT9 (K1JT), 60 s slots, sync tone searched 1000 to 2757 Hz audio. Receive only.";
 }
 
 /* a message tapped: the page of the station that sent it */
@@ -280,9 +274,8 @@ static int cmd_weak(int argc, char **argv)
 
         if (m < 0)
             return CMD_USAGE;
-        if (m != WEAK_JT9 && !WEAK_OWN_CODES) {
-            say("weak: %s is not in this build (JT9 only: ShackBox's own %s decodes no real signal)\n",
-                weak_run_name(m), weak_run_name(m));
+        if (m == WEAK_FST4W && !WEAK_OWN_CODES) {
+            say("weak: FST4W is not in this build (ShackBox's own FST4W decodes no real signal)\n");
             return CMD_OK;
         }
         taskENTER_CRITICAL();
@@ -328,8 +321,8 @@ static int cmd_weak(int argc, char **argv)
 }
 
 static const struct remote_command commands[] = {
-    { "weak", WEAK_OWN_CODES ? "[mode msk144|jt9|fst4w | clear]" : "[clear]", 0,
-      "JT9: the decodes, the clock (receive only)", cmd_weak },
+    { "weak", WEAK_OWN_CODES ? "[mode msk144|jt9|fst4w | clear]" : "[mode jt9|msk144 | clear]", 0,
+      "JT9 and MSK144: the decodes, the clock (receive only)", cmd_weak },
 };
 
 /* --------------------------------------------------------------- the app */

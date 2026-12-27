@@ -1,6 +1,8 @@
-/* Host test of the MSK144 C interface: build a burst with the modulator,
- * drop it into a slot, decode it back. No noise, so it is deterministic. */
+/* Host test of the MSK144 C interface: a made-up ping (msk_ping.h) put into
+ * a slot and decoded. No noise, so it is deterministic. */
+#include "shackbox_ft8.h"
 #include "shackbox_msk144.h"
+#include "msk_ping.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -11,18 +13,9 @@ static int16_t slot[SLOT];
 static int16_t slot2[60000];
 
 int main(void) {
-    /* sizing */
-    int cap = sbx_msk144_tx_len(3);
-    assert(cap > 0 && cap <= (int)(sizeof(sig) / sizeof(sig[0])));
-
-    /* bad text and too-small buffer */
-    int16_t tiny[10];
-    assert(sbx_msk144_tx("no@good", 1, 10000, tiny, 10) == -1);
-    assert(sbx_msk144_tx("CQ K1ABC FN42", 1, 10000, tiny, 10) == -2);
-
-    /* build three frames */
-    int n = sbx_msk144_tx("CQ K1ABC FN42", 3, 10000, sig, cap);
-    assert(n == cap);
+    assert(MSK_PING_LEN(3) <= (int)(sizeof(sig) / sizeof(sig[0])));
+    int n = msk_ping("CQ K1ABC FN42", 3, 1500, 10000, sig);
+    assert(n == MSK_PING_LEN(3));
 
     /* place at sample 4000 in a quiet slot */
     memset(slot, 0, sizeof(slot));
@@ -40,14 +33,12 @@ int main(void) {
            out[0].text, out[0].start_sample, out[0].frames, out[0].freq_off_hz, out[0].snr_db);
 
     /* two different messages in one slot */
-    int na = sbx_msk144_tx("CQ K1ABC FN42", 3, 10000, sig, cap);
-    (void)na;
     memset(slot2, 0, sizeof(slot2));
     for (int i = 0; i < n; i++) {
         slot2[4000 + i] = sig[i];
     }
-    int nb = sbx_msk144_tx("K1ABC W9XYZ -11", 3, 10000, sig, cap);
-    assert(nb == cap);
+    int nb = msk_ping("K1ABC W9XYZ -11", 3, 1460, 10000, sig);
+    assert(nb == n);
     for (int i = 0; i < nb; i++) {
         slot2[30000 + i] = sig[i];
     }
@@ -60,6 +51,12 @@ int main(void) {
         if (strcmp(out2[i].text, "K1ABC W9XYZ -11") == 0) seen_b = 1;
     }
     assert(seen_a && seen_b);
+
+    /* nothing in silence, or for bad arguments */
+    memset(slot, 0, sizeof(slot));
+    assert(sbx_msk144_decode(slot, SLOT, out, SBX_MSK144_MAX_DECODES) == 0);
+    assert(sbx_msk144_decode(0, SLOT, out, SBX_MSK144_MAX_DECODES) == 0);
+    assert(sbx_msk144_decode(slot, SLOT, 0, 1) == 0);
 
     printf("msk144: all C tests passed\n");
     return 0;

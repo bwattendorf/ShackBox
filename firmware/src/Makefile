@@ -339,10 +339,10 @@ RXKIT_SRC := apps/rxkit/rx_feed.c apps/rxkit/rx_ui.c
 # WEFAX (apps/wefax/wefax_run.h): HF weather fax charts on the screen
 WEFAX_SRC := apps/wefax/wefax_app.c apps/wefax/wefax_run.c apps/wefax/wefax_kit.c \
              $(RXKIT_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
-# JT9 (apps/weak/weak_run.h): JT9 receive, the slots cut by UTC (the
-# hand-over's, then the app's own GPS); MSK144 and FST4W (our own codes)
-# compiled out (WEAK_OWN_CODES 0); the kit with a 512 KB FreeRTOS heap for
-# the decoder's 160 KB stack (weak_kit.c)
+# JT9 (apps/weak/weak_run.h): JT9 and MSK144 receive, the slots cut by UTC
+# (the hand-over's, then the app's own GPS); FST4W (our own code) compiled
+# out (WEAK_OWN_CODES 0); the kit with a 512 KB FreeRTOS heap for the
+# decoder's 160 KB stack (weak_kit.c)
 WEAK_SRC := apps/weak/weak_app.c apps/weak/weak_run.c apps/weak/weak_kit.c apps/rxkit/rx_clock.c app/timeset.c \
             $(KIT_STATION_OWN) $(RXKIT_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # CWSKIM (apps/cwskim/skim_run.h): the CW skimmer and its watch-list alerts
@@ -502,12 +502,11 @@ $(eval $(call image,apps/WEFAX.BIN,$(call objs,$(WEFAX_SRC)),apps/kit/app.ld,0x2
     --app WEFAX --app-version 0.1))
 # JT9.BIN: the JT9 receiver in the library's shared work area in its .bss;
 # the decoder's task on 160 KB (weak_app.c WEAK_STACK). The build
-# fails if MSK144 or FST4W (our own codes, which decode no real signal)
-# were linked in
+# fails if FST4W (our own code, which decodes no real signal) were linked in
 $(OUT)/apps/JT9.BIN: LDLIBS := $(call sbx_lib,JT9) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/JT9.BIN,$(sort $(call objs,$(WEAK_SRC))),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JT9.elf --need 0 && \
-     ! $(NM) $(OUT)/apps/JT9.elf | grep -E ' sbx_(msk144|fst4w)_' && \
+     ! $(NM) $(OUT)/apps/JT9.elf | grep -E ' sbx_fst4w_' && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JT9.elf && \
      $(call app_stacks,JT9,gui_build gui_tick,weak_task apps/weak/weak_app.c:WEAK_STACK 32768 --via weak_run_audio),\
     --app JT9 --app-version 0.1))
@@ -1317,14 +1316,14 @@ WEFAX_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_
 export TEST_SRC_wefax_app := -Iapps/rxkit -Iapps/wefax drivers/tx_guard.c \
     $(if $(WEFAX_HOST_LIB),apps/rxkit/rx_feed.c apps/wefax/wefax_run.c $(WEFAX_HOST_LIB) -lpthread -ldl,-DWEFAX_NO_LIB)
 # test_weak_app: JT9.BIN's slots and decoder (apps/weak/weak_run.c) on the
-# app's receive audio with shackbox-modes' JT9, its PC build, when that
-# build has it; JT9 the only mode offered; the app's clock
+# app's receive audio with shackbox-modes' JT9 and MSK144, its PC build,
+# when that build has them; no other mode offered; the app's clock
 # (apps/rxkit/rx_clock.c) always; tx_guard linked, never asked.
-# test_weak_own: the same with WEAK_OWN_CODES=1 (MSK144 and FST4W, our own
-# codes, compiled out of JT9.BIN)
+# test_weak_own: the same with WEAK_OWN_CODES=1 (FST4W, our own code,
+# compiled out of JT9.BIN)
 TESTS += weak_app weak_own
 WEAK_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_fst4w_finish' && echo $(SBX_MODES_HOST_LIB)))
-export TEST_SRC_weak_app := -Iapps/rxkit -Iapps/weak drivers/tx_guard.c apps/rxkit/rx_clock.c app/timeset.c \
+export TEST_SRC_weak_app := -Iapps/rxkit -Iapps/weak -I../../crates/shackbox-ffi/c drivers/tx_guard.c apps/rxkit/rx_clock.c app/timeset.c \
     $(if $(WEAK_HOST_LIB),apps/rxkit/rx_feed.c apps/weak/weak_run.c $(WEAK_HOST_LIB) -lpthread -ldl,-DWEAK_NO_LIB)
 export TEST_SRC_weak_own := -DWEAK_OWN_CODES=1 $(TEST_SRC_weak_app)
 # test_awards_app: AWARDS.BIN's engine (apps/awards/awards_work.c) with the

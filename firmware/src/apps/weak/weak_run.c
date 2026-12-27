@@ -1,12 +1,12 @@
 /* JT9.BIN's work: see weak_run.h */
 #include <string.h>
 #include "shackbox_jt9.h"
+#include "shackbox_msk144.h"
 #include "shackbox_rxmode.h"
 #include "rx_feed.h"
 #include "weak_run.h"
 #if WEAK_OWN_CODES
 #include "shackbox_fst4w.h"
-#include "shackbox_msk144.h"
 #endif
 
 #define MSK_SAMPLES (WEAK_MSK_SLOT_S * WEAK_RATE)
@@ -14,9 +14,7 @@
 #define JT9_FMAX    2778
 #define LATE_MS     1000                /* begun later than this: not decoded */
 
-#if WEAK_OWN_CODES
 static int16_t msk_slot[MSK_SAMPLES];   /* MSK144's slot: decoded whole at its end */
-#endif
 static struct weak_line lines[WEAK_LINES];
 
 static struct {
@@ -36,17 +34,12 @@ const char *weak_run_name(int mode)
 
 static int offered(int mode)
 {
-    return mode == WEAK_JT9 || (WEAK_OWN_CODES && (mode == WEAK_MSK144 || mode == WEAK_FST4W));
+    return mode == WEAK_JT9 || mode == WEAK_MSK144 || (WEAK_OWN_CODES && mode == WEAK_FST4W);
 }
 
 int weak_run_next_mode(int mode)
 {
-#if WEAK_OWN_CODES
-    return mode == WEAK_JT9 ? WEAK_MSK144 : mode == WEAK_MSK144 ? WEAK_FST4W : WEAK_JT9;
-#else
-    (void)mode;
-    return WEAK_JT9;                    /* the only one */
-#endif
+    return mode == WEAK_JT9 ? WEAK_MSK144 : mode == WEAK_MSK144 && WEAK_OWN_CODES ? WEAK_FST4W : WEAK_JT9;
 }
 
 uint32_t weak_run_slot_of(int mode, uint64_t utc_ms, uint32_t *into_ms)
@@ -108,11 +101,11 @@ void weak_run_audio(const int16_t *x, int n)
     if (!w.late) {
         if (w.mode == WEAK_JT9) {
             sbx_jt9_push(x, (uint32_t)n);
-#if WEAK_OWN_CODES
         } else if (w.mode == WEAK_MSK144) {
             uint32_t room = MSK_SAMPLES - w.taken, k = (uint32_t)n < room ? (uint32_t)n : room;
 
             memcpy(&msk_slot[w.taken], x, k * sizeof x[0]);
+#if WEAK_OWN_CODES
         } else {
             sbx_fst4w_push(x, (uint32_t)n);
 #endif
@@ -159,16 +152,13 @@ int weak_run_end(void)
     w.in_slot = 0;
     if (w.late)
         return -1;
-    if (0) {
-#if WEAK_OWN_CODES
-    } else if (w.mode == WEAK_MSK144) {
+    if (w.mode == WEAK_MSK144) {
         struct sbx_msk144_decode d[SBX_MSK144_MAX_DECODES];
 
         n = sbx_msk144_decode(msk_slot, (int)w.taken, d, SBX_MSK144_MAX_DECODES);
         for (int i = 0; i < n; i++)
             put(d[i].text, d[i].snr_db, (int16_t)(d[i].start_sample / (WEAK_RATE / 10)),
                 (1500 + d[i].freq_off_hz) * 10, d[i].frames);
-#endif
     } else if (w.mode == WEAK_JT9) {
         struct sbx_jt9_decode d;
         int got = sbx_jt9_finish();

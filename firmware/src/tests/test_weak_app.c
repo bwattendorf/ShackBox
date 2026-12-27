@@ -5,13 +5,13 @@
  * runs it (weak_run_step every 50 ms):
  *
  *   JT9: "CQ K1ABC FN20" from 1 s into a minute, 1500 Hz;
- *   with WEAK_OWN_CODES=1 only (test_weak_own; off by default: they are
- *   ShackBox's own codes, which decode no real on-air signal):
- *   MSK144: a 1.4 s ping of "CQ K1ABC FN42" 3 s into a 15 s slot;
+ *   MSK144: a 0.4 s ping of "CQ K1ABC FN42" 3 s into a 15 s slot;
+ *   with WEAK_OWN_CODES=1 only (test_weak_own; off by default: ShackBox's
+ *   own code, which decodes no real on-air signal):
  *   FST4W: K1ABC FN42 37 dBm from 1 s into an even minute, 1500 Hz.
  *
- * With the default flags the app offers JT9 alone: no MSK144 or FST4W in
- * its mode list, and setting either is refused.
+ * With the default flags the app offers JT9 and MSK144: no FST4W in its
+ * mode list, and setting it is refused.
  *
  * Each decoded once, in the slot it was sent in, at its time and
  * frequency; the slot the app started in the middle of is not decoded;
@@ -36,9 +36,11 @@
 
 #ifndef WEAK_NO_LIB
 #include "shackbox_fst4w.h"
+#include "shackbox_ft8.h"
 #include "shackbox_jt9.h"
 #include "shackbox_msk144.h"
 #include "shackbox_rxmode.h"
+#include "msk_ping.h"
 
 #define FS 16000
 #define T0 1797999960u                  /* a Unix time on an even minute (x 120) */
@@ -101,14 +103,13 @@ static void put12(const int16_t *x, int n, double at)
 
 static struct weak_line l[8];
 
-#if WEAK_OWN_CODES
 static void msk144(void)
 {
-    static int16_t ping[40000];
+    static int16_t ping[MSK_PING_LEN(6)];
     int n, got;
 
     memset(band, 0, sizeof band);
-    n = sbx_msk144_tx("CQ K1ABC FN42", 20, 8000, ping, (int)(sizeof ping / sizeof ping[0]));
+    n = msk_ping("CQ K1ABC FN42", 6, 1500, 2000, ping);
     CHECK(n > 0);
     put12(ping, n, 15.0 + 3.0);         /* 3 s into the second slot */
     CHECK_EQ(weak_run_set_mode(WEAK_MSK144), 0);
@@ -125,11 +126,14 @@ static void msk144(void)
         CHECK_EQ(l[0].slot_utc, T0 + 15u);
         CHECK(l[0].dt_ds >= 28 && l[0].dt_ds <= 32);    /* 3 s into the slot */
         CHECK(l[0].freq_dhz >= 14900 && l[0].freq_dhz <= 15100);
-        CHECK(l[0].frames >= 1);
+        CHECK(l[0].frames >= 2);
     }
+    /* noise alone, the slot under way and three more: nothing */
+    memset(band, 0, sizeof band);
+    weak_run_clear();
+    CHECK_EQ(run((uint64_t)(T0 + 60u) * 1000u, 0, 45 * FS + FS / 2, 300.0), 4);
+    CHECK_EQ(weak_run_lines(l, 8), 0);
 }
-
-#endif
 
 static void jt9(void)
 {
@@ -260,8 +264,8 @@ static void slots(void)
     CHECK_EQ(weak_run_set_mode(-1), -1);
 }
 
-/* the modes offered (the MODE key's list, from JT9 round to JT9): JT9
- * alone with the default flags; with WEAK_OWN_CODES=1 MSK144 and FST4W too */
+/* the modes offered (the MODE key's list, from JT9 round to JT9): JT9 and
+ * MSK144 with the default flags; with WEAK_OWN_CODES=1 FST4W too */
 static void modes_offered(void)
 {
     struct weak_status s;
@@ -275,16 +279,14 @@ static void modes_offered(void)
         m = weak_run_next_mode(m);
     } while (m != WEAK_JT9 && ++n < 10);
     CHECK_EQ(saw[WEAK_JT9], 1);
+    CHECK_EQ(saw[WEAK_MSK144], 1);
 #if WEAK_OWN_CODES
     CHECK_EQ(n, 2);
-    CHECK_EQ(saw[WEAK_MSK144], 1);
     CHECK_EQ(saw[WEAK_FST4W], 1);
 #else
-    CHECK_EQ(n, 0);                     /* JT9 is the whole list */
-    CHECK_EQ(saw[WEAK_MSK144], 0);
+    CHECK_EQ(n, 1);                     /* the two are the whole list */
     CHECK_EQ(saw[WEAK_FST4W], 0);
-    CHECK_EQ(weak_run_set_mode(WEAK_MSK144), -1);   /* refused, not just unlisted */
-    CHECK_EQ(weak_run_set_mode(WEAK_FST4W), -1);
+    CHECK_EQ(weak_run_set_mode(WEAK_FST4W), -1);    /* refused, not just unlisted */
     weak_run_status(&s);
     CHECK_EQ(s.mode, WEAK_JT9);
 #endif
@@ -332,8 +334,8 @@ int main(void)
     no_clock_no_slots();
     jt9_area_held();
     jt9();
-#if WEAK_OWN_CODES
     msk144();
+#if WEAK_OWN_CODES
     fst4w();
 #endif
     noise_alone();

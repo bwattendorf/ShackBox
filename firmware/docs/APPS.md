@@ -39,14 +39,20 @@ it does. The three share
 through the library's converter; the UTC clock; the screen's labels and
 keys).
 
-JT9.BIN has no MSK144 or FST4W (Bruce, 2026-12-24): shackbox-modes'
-MSK144 and FST4W are ShackBox's own codes (the published papers leave out
-WSJT-X's LDPC matrices and sync words), so they decode no real on-air
-signal, and shipping them as modes would present a placeholder as
-working. Their code stays in `apps/weak/weak_run.c` behind WEAK_OWN_CODES
-(0 by default, so JT9.BIN offers JT9 alone and its build fails if either
-were linked); test_weak_own builds and tests them with it on, for the
-day a compatible code from a citable source replaces them. None of the three has a transmit path
+JT9.BIN's MODE key steps between JT9 and MSK144 (meteor scatter, 15 s
+slots, receive only; Bruce, 2026-12-27). MSK144 is the real format since
+then: it decodes three stations in the WSJT project's two sample
+recordings, on a PC. It takes strong pings only: the parity bits are not
+used, so no errors are corrected, and Sh messages are not read. Its decode
+time on the radio is not measured.
+
+JT9.BIN has no FST4W (Bruce, 2026-12-24): shackbox-modes' FST4W is
+ShackBox's own code (the published papers leave out WSJT-X's LDPC matrix
+and sync words), so it decodes no real on-air signal, and shipping it as a
+mode would present a placeholder as working. Its code stays in
+`apps/weak/weak_run.c` behind WEAK_OWN_CODES (0 by default, and JT9.BIN's
+build fails if it were linked); test_weak_own builds and tests it with it
+on, for the day a compatible code from a citable source replaces it. None of the three has a transmit path
 (tools/test_tx_paths.py checks their sources); their host tests
 (test_cwskim, test_wefax_app, test_weak_app, test_weak_own) link tx_guard and check it
 sees no request. Not done: WEFAX charts are not saved to the card; the

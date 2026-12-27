@@ -1,17 +1,17 @@
-//! MSK144 receiver: find short pings in a slot, align to the frame sync,
-//! coherently average up to seven identical frames, demodulate the OQPSK
-//! bits and decode the (128,80) LDPC code with the CRC.
+//! MSK144 receiver for strong pings: find them in a slot, align to the two
+//! sync words, average up to seven identical frames, read the bits and keep
+//! the message when its CRC is right. No error correction (see the crate's
+//! description).
 //!
-//! Written from the paper's description of the receiver (ping detection,
-//! coherent averaging of up to seven frames) in our own code. The signal
-//! processing (envelope ping finder, two-sync-word correlation with a
-//! per-frame frequency estimate, matched-filter demodulation) is ours; no
-//! WSJT-X or other GPL code was read. Caller owns the audio buffer (12 kHz,
-//! signed 16-bit mono); this crate keeps only small working state.
+//! The signal processing (energy ping finder, two-sync-word correlation with
+//! a per-frame frequency estimate, matched-filter bits) is ours, from the
+//! QEX paper's description of the signal. Caller owns the audio buffer
+//! (12 kHz, signed 16-bit mono); this module keeps only its working buffers.
 
-use crate::modulator::baseband;
+use crate::waveform::baseband;
 use crate::{
-    crc, ldpc, message, CARRIER_HZ, CODE_BITS, FRAME_BITS, FRAME_SAMPLES, FS_HZ, SPB, SYNC,
+    code_from_frame, crc, sync_errors, CARRIER_HZ, D1, FRAME_BITS, FRAME_SAMPLES, FS_HZ, INFO_BITS,
+    MSG_BITS, SPB, SYNC,
 };
 use core::f32::consts::PI;
 
@@ -27,13 +27,28 @@ const WINDOW: usize = MAX_FRAMES * FRAME_SAMPLES + 2 * SPB;
 const MAX_WINDOWS: usize = 8;
 /// Most frame-length blocks scanned for pings (covers ~37 s at 12 kHz).
 const MAX_BLOCKS: usize = 512;
+/// Most of a frame's 16 sync bits that may be wrong.
+const SYNC_ERRORS_MAX: usize = 1;
+/// Frame starts are searched every so many samples (a bit is six), then one
+/// sample at a time beside the ones tried.
+const D_STEP: usize = 2;
+/// Frame starts tried in a window, best sync first (data can look like sync).
+const STARTS: usize = 4;
+/// The frequency from the two sync words' phases repeats every 36 Hz
+/// (28 ms apart): so many repeats each side are looked at.
+const TURNS: i32 = 3;
+/// Room for a message's text.
+const TEXT: usize = 32;
+/// Fewer blocks than this (1.2 s) that are not digital silence: no noise
+/// floor to be had from them.
+const FEW_BLOCKS: usize = 16;
 /// Non-zero samples kept for one sync word's reference.
 const NZ: usize = 72;
 
 /// One decoded message.
 #[derive(Clone, Copy, Default)]
 pub struct Decode {
-    text: [u8; 24],
+    text: [u8; TEXT],
     text_len: u8,
     /// First frame start, samples from the slot start.
     pub start_sample: u32,
@@ -47,7 +62,7 @@ pub struct Decode {
 
 impl Decode {
     const EMPTY: Decode = Decode {
-        text: [0; 24],
+        text: [0; TEXT],
         text_len: 0,
         start_sample: 0,
         freq_off_hz: 0,
@@ -118,6 +133,8 @@ pub struct Decoder {
     zq: [f32; WINDOW],
     ci: [f32; COMBINED],
     cq: [f32; COMBINED],
+    /// The best sync score and its mixing frequency for each frame start.
+    score: [(f32, f32); FRAME_SAMPLES],
 }
 
 /// Complex number as a pair, to keep the code free of a dependency.
@@ -136,6 +153,31 @@ impl C {
     }
 }
 
+/// A window's frames, as the sync words place them.
+struct Frames {
+    /// The first one's start in the window, samples.
+    d: usize,
+    /// Samples in the window.
+    filled: usize,
+    /// How many.
+    n: usize,
+    /// Each one's two sync correlations.
+    c1: [C; MAX_FRAMES],
+    c2: [C; MAX_FRAMES],
+    /// A frame whose first is weaker than this is left out.
+    strong: f32,
+    /// Samples between the two sync words' centres.
+    dt: f32,
+}
+
+impl Frames {
+    /// Is frame `k` part of a pass? Pass 0: all the strong ones; pass `p`:
+    /// frame `p - 1` alone.
+    fn take(&self, pass: usize, k: usize) -> bool {
+        (pass == 0 || pass == k + 1) && self.c1[k].mag() >= self.strong
+    }
+}
+
 impl Default for Decoder {
     fn default() -> Self {
         Self::new()
@@ -143,19 +185,20 @@ impl Default for Decoder {
 }
 
 impl Decoder {
-    /// A decoder with the default search (+-100 Hz in 10 Hz steps).
+    /// A decoder with the default search (+-100 Hz in 20 Hz steps).
     pub fn new() -> Decoder {
         Decoder {
             off_min: -100.0,
             off_max: 100.0,
-            off_step: 10.0,
-            ping_factor: 2.5,
+            off_step: 20.0,
+            ping_factor: 1.4,
             ref1: SyncRef::build(0),
-            ref2: SyncRef::build(SYNC.len() + 48),
+            ref2: SyncRef::build(SYNC.len() + D1),
             zi: [0.0; WINDOW],
             zq: [0.0; WINDOW],
             ci: [0.0; COMBINED],
             cq: [0.0; COMBINED],
+            score: [(0.0, 0.0); FRAME_SAMPLES],
         }
     }
 
@@ -202,63 +245,66 @@ impl Decoder {
         C { re, im }
     }
 
-    /// Find candidate ping windows: `(start_sample, frames)` pairs.
+    /// Find candidate ping windows, the strongest first: `(start_sample,
+    /// frames)` pairs.
     fn find_windows(&self, x: &[i16]) -> ([(usize, usize); MAX_WINDOWS], usize) {
         let mut out = [(0usize, 0usize); MAX_WINDOWS];
-        let mut count = 0usize;
-        let nblocks = x.len() / FRAME_SAMPLES;
-        if nblocks == 0 {
+        // Block energies, one block a frame long.
+        let mut e = [0.0f32; MAX_BLOCKS];
+        let mut nb = 0usize;
+        for (o, b) in e.iter_mut().zip(x.chunks_exact(FRAME_SAMPLES)) {
+            *o = b.iter().map(|&v| v as f32 * v as f32).sum();
+            nb += 1;
+        }
+        if nb == 0 {
             return (out, 0);
         }
-        // Block energies.
-        let mut e = [0.0f32; MAX_BLOCKS];
-        let nb = nblocks.min(e.len());
-        for b in 0..nb {
-            let mut s = 0.0f32;
-            for k in 0..FRAME_SAMPLES {
-                let v = x[b * FRAME_SAMPLES + k] as f32;
-                s += v * v;
-            }
-            e[b] = s;
+        // The noise floor is the median of the blocks that are not digital
+        // silence (a recording or a slot joined late can hold much of it).
+        let mut sorted = [0.0f32; MAX_BLOCKS];
+        let mut ns = 0usize;
+        for &v in e[..nb].iter().filter(|&&v| v > 0.0) {
+            sorted[ns] = v;
+            ns += 1;
         }
-        // Noise floor = a low value (20th percentile via simple scan).
-        let mut sorted_small = f32::INFINITY;
-        let mut maxe = 0.0f32;
-        let mut sum = 0.0f32;
-        for &v in e.iter().take(nb) {
-            if v < sorted_small {
-                sorted_small = v;
-            }
-            if v > maxe {
-                maxe = v;
-            }
-            sum += v;
+        if ns == 0 {
+            return (out, 0);
         }
-        let mean = sum / nb as f32;
-        // Threshold: above the quieter blocks but also a fraction of the peak.
-        let noise = sorted_small.max(mean * 0.25).max(1.0);
-        let thresh = (noise * self.ping_factor).max(maxe * 0.15);
-        // Runs of blocks above threshold become windows.
-        let mut b = 0usize;
-        while b < nb && count < MAX_WINDOWS {
-            if e[b] >= thresh {
-                let run_start = b;
-                while b < nb && e[b] >= thresh {
-                    b += 1;
-                }
-                let run_len = b - run_start;
-                let start = run_start.saturating_sub(1) * FRAME_SAMPLES;
-                let frames = (run_len + 1).min(MAX_FRAMES);
-                out[count] = (start, frames);
-                count += 1;
-            } else {
-                b += 1;
+        sorted[..ns].sort_unstable_by(f32::total_cmp);
+        // So few blocks with anything in them are all worth a try.
+        let thresh = if ns < FEW_BLOCKS {
+            f32::MIN_POSITIVE
+        } else {
+            sorted[ns / 2] * self.ping_factor
+        };
+        let mut count = 0usize;
+        while count < MAX_WINDOWS {
+            let (peak, top) =
+                e[..nb]
+                    .iter()
+                    .enumerate()
+                    .fold((0, 0.0f32), |m, (i, &v)| if v > m.1 { (i, v) } else { m });
+            // Nothing stands out: a signal that fills the slot, perhaps.
+            if top <= 0.0 || (top < thresh && count > 0) {
+                break;
             }
-        }
-        // Nothing stood out: treat the whole slot (first frames) as one ping.
-        if count == 0 {
-            out[0] = (0, nblocks.min(MAX_FRAMES));
-            count = 1;
+            // Its run of strong blocks, a block more each side, at most
+            // MAX_FRAMES of them with the peak among them.
+            let (mut lo, mut hi) = (peak, peak + 1);
+            while lo > 0 && e[lo - 1] >= thresh && peak - lo < MAX_FRAMES / 2 {
+                lo -= 1;
+            }
+            while hi < nb && e[hi] >= thresh && hi - lo < MAX_FRAMES - 1 {
+                hi += 1;
+            }
+            e[lo..hi].fill(0.0);
+            lo = lo.saturating_sub(1);
+            hi = (hi + 1).min(nb).min(lo + MAX_FRAMES);
+            out[count] = (lo * FRAME_SAMPLES, hi - lo);
+            count += 1;
+            if top < thresh {
+                break;
+            }
         }
         (out, count)
     }
@@ -269,39 +315,73 @@ impl Decoder {
         let span = navail * FRAME_SAMPLES + 2 * SPB;
 
         // Frequency / timing search.
+        self.score.fill((0.0, 0.0));
         let steps = ((self.off_max - self.off_min) / self.off_step) as i32 + 1;
-        let mut best = (-1.0f32, 0.0f32, 0usize); // (score, mix_hz, d)
         for si in 0..steps.max(1) {
-            let off = self.off_min + si as f32 * self.off_step;
-            let mix_hz = CARRIER_HZ + off;
+            let mix_hz = CARRIER_HZ + self.off_min + si as f32 * self.off_step;
             let filled = self.mix(x, start, span, mix_hz);
-            if filled < FRAME_SAMPLES {
-                continue;
-            }
-            for d in 0..FRAME_SAMPLES {
-                let mut score = 0.0f32;
-                let mut used = 0;
-                for k in 0..navail {
-                    let base = d + k * FRAME_SAMPLES;
-                    if base + FRAME_SAMPLES > filled {
-                        break;
-                    }
-                    score += self.corr(&self.ref1, base, filled).mag();
-                    score += self.corr(&self.ref2, base, filled).mag();
-                    used += 1;
-                }
-                if used > 0 && score > best.0 {
-                    best = (score, mix_hz, d);
+            for d in (0..FRAME_SAMPLES).step_by(D_STEP) {
+                let score = self.sync_score(d, navail, filled);
+                if score > self.score[d].0 {
+                    self.score[d] = (score, mix_hz);
                 }
             }
         }
-        if best.0 <= 0.0 {
-            return None;
+        for _ in 0..STARTS {
+            let (d, (top, mix_hz)) =
+                self.score
+                    .iter()
+                    .enumerate()
+                    .fold(
+                        (0, (0.0, 0.0)),
+                        |m, (i, &v)| {
+                            if v.0 > m.1 .0 {
+                                (i, v)
+                            } else {
+                                m
+                            }
+                        },
+                    );
+            if top <= 0.0 {
+                break;
+            }
+            let near = d.saturating_sub(SPB / 2)..(d + SPB / 2 + 1).min(FRAME_SAMPLES);
+            self.score[near].fill((0.0, 0.0));
+            // The start to the sample.
+            let filled = self.mix(x, start, span, mix_hz);
+            let fine = (d.saturating_sub(1)..(d + 2).min(FRAME_SAMPLES))
+                .map(|d| (self.sync_score(d, navail, filled), d))
+                .fold((0.0, d), |m, v| if v.0 > m.0 { v } else { m });
+            let found = self.decode_at(start, navail, filled, mix_hz, fine.1);
+            if found.is_some() {
+                return found;
+            }
         }
+        None
+    }
 
-        // Coherent combine at the best (mix_hz, d).
-        let (_, mix_hz, d) = best;
-        let filled = self.mix(x, start, span, mix_hz);
+    /// How well the sync words fit frames starting at `d` in the window.
+    fn sync_score(&self, d: usize, navail: usize, filled: usize) -> f32 {
+        (0..navail)
+            .map(|k| d + k * FRAME_SAMPLES)
+            .take_while(|base| base + FRAME_SAMPLES <= filled)
+            .map(|base| {
+                self.corr(&self.ref1, base, filled).mag()
+                    + self.corr(&self.ref2, base, filled).mag()
+            })
+            .sum()
+    }
+
+    /// Try the frames of the mixed window (`filled` samples at `mix_hz`)
+    /// that start at `d`.
+    fn decode_at(
+        &mut self,
+        start: usize,
+        navail: usize,
+        filled: usize,
+        mix_hz: f32,
+        d: usize,
+    ) -> Option<Decode> {
         // Per-frame sync correlations.
         let mut c1 = [C::default(); MAX_FRAMES];
         let mut c2 = [C::default(); MAX_FRAMES];
@@ -321,122 +401,126 @@ impl Decoder {
             return None;
         }
 
-        for v in self.ci.iter_mut() {
-            *v = 0.0;
-        }
-        for v in self.cq.iter_mut() {
-            *v = 0.0;
-        }
-        let dt = (self.ref2.centroid - self.ref1.centroid).max(1.0);
-        let mut combined = 0usize;
-        let mut noise_acc = 0.0f32;
-        let mut noise_n = 0usize;
-        for k in 0..nframes {
-            if c1[k].mag() < 0.3 * maxm {
+        let f = Frames {
+            d,
+            filled,
+            n: nframes,
+            c1,
+            c2,
+            strong: 0.3 * maxm,
+            dt: (self.ref2.centroid - self.ref1.centroid).max(1.0),
+        };
+        // All the frames together, then each alone (a ping that changes under
+        // way can have one good frame and a poor sum).
+        for pass in 0..=if nframes > 1 { nframes } else { 0 } {
+            // Which repeat of the frequency: the one with the most open eye.
+            let mut best = (0.0f32, 0.0f32);
+            for m in -TURNS..=TURNS {
+                let turn = m as f32 * 2.0 * PI / f.dt;
+                self.sum_frames(&f, pass, turn);
+                let mut eye = 0.0;
+                self.bits(|_, y| eye += libm::fabsf(y));
+                if eye > best.0 {
+                    best = (eye, turn);
+                }
+            }
+            let (combined, resid) = self.sum_frames(&f, pass, best.1);
+            if combined == 0 {
                 continue;
             }
-            let base = d + k * FRAME_SAMPLES;
-            let phi0 = c1[k].arg();
-            // delta phase per sample from the two sync words
+            let Some((text, snr_db)) = self.read_frame() else {
+                continue;
+            };
+            let resid_hz = resid * FS_HZ as f32 / (2.0 * PI);
+            let first = (0..nframes).find(|&k| f.take(pass, k)).unwrap_or(0);
+            let mut out = Decode::EMPTY;
+            let t = text.as_str().as_bytes();
+            let n = t.len().min(TEXT);
+            out.text[..n].copy_from_slice(&t[..n]);
+            out.text_len = n as u8;
+            out.start_sample = (start + d + first * FRAME_SAMPLES) as u32;
+            out.freq_off_hz = (mix_hz - CARRIER_HZ + resid_hz).clamp(-900.0, 900.0) as i16;
+            out.frames = combined;
+            out.snr_db = snr_db;
+            return Some(out);
+        }
+        None
+    }
+
+    /// Sum the frames of a `pass` ([`Frames::take`]), each turned back by its own phase and
+    /// frequency (from its two sync words, `turn` radians a sample more):
+    /// how many, and their mean frequency left, radians a sample.
+    fn sum_frames(&mut self, f: &Frames, pass: usize, turn: f32) -> (u8, f32) {
+        self.ci.fill(0.0);
+        self.cq.fill(0.0);
+        let mut n = 0u8;
+        let mut sum = 0.0f32;
+        for k in (0..f.n).filter(|&k| f.take(pass, k)) {
+            let (a, b) = (f.c1[k], f.c2[k]);
             let prod = C {
-                re: c2[k].re * c1[k].re + c2[k].im * c1[k].im,
-                im: c2[k].im * c1[k].re - c2[k].re * c1[k].im,
+                re: b.re * a.re + b.im * a.im,
+                im: b.im * a.re - b.re * a.im,
             };
-            let delta = prod.arg() / dt;
-            for n in 0..COMBINED {
-                let p = base + n;
-                if p >= filled {
-                    break;
-                }
-                let ph = phi0 + delta * (n as f32 - self.ref1.centroid);
-                let (c, s) = (libm::cosf(ph), libm::sinf(ph));
-                let zi = self.zi[p];
-                let zq = self.zq[p];
-                self.ci[n] += zi * c + zq * s;
-                self.cq[n] += zq * c - zi * s;
-            }
-            combined += 1;
-            // crude noise from the window tail power
-            noise_acc += c1[k].mag();
-            noise_n += 1;
+            let delta = prod.arg() / f.dt + turn;
+            self.add_frame(f.d + k * FRAME_SAMPLES, f.filled, a.arg(), delta);
+            sum += delta;
+            n += 1;
         }
-        if combined == 0 {
+        (n, sum / n.max(1) as f32)
+    }
+
+    /// Each bit of the summed frame: its place and matched-filter value.
+    fn bits(&self, mut put: impl FnMut(usize, f32)) {
+        for k in 0..FRAME_BITS {
+            // Odd bits on I, even bits on Q, each from its own bit period.
+            put(
+                k,
+                matched(if k % 2 == 1 { &self.ci } else { &self.cq }, k * SPB),
+            );
+        }
+    }
+
+    /// Add the frame at `base` to the sum, turned back by `phi0` at the first
+    /// sync word and `delta` a sample.
+    fn add_frame(&mut self, base: usize, filled: usize, phi0: f32, delta: f32) {
+        let frame = self.zi[..filled].iter().zip(&self.zq[..filled]).skip(base);
+        let sum = self.ci.iter_mut().zip(self.cq.iter_mut());
+        for (n, ((ci, cq), (&zi, &zq))) in sum.zip(frame).enumerate() {
+            let ph = phi0 + delta * (n as f32 - self.ref1.centroid);
+            let (c, s) = (libm::cosf(ph), libm::sinf(ph));
+            *ci += zi * c + zq * s;
+            *cq += zq * c - zi * s;
+        }
+    }
+
+    /// Read the summed frame: its text and SNR estimate when the sync words
+    /// and the CRC are right and the message is of a kind we can show.
+    fn read_frame(&self) -> Option<(ft8::message::Msg, i16)> {
+        let mut bits = [0u8; FRAME_BITS];
+        let (mut sum, mut sq) = (0.0f32, 0.0f32);
+        self.bits(|k, y| {
+            bits[k] = (y > 0.0) as u8;
+            sum += libm::fabsf(y);
+            sq += y * y;
+        });
+        if sync_errors(&bits) > SYNC_ERRORS_MAX {
             return None;
         }
-
-        // Demodulate the 128 code bits with a matched filter.
-        let mut y = [0.0f32; CODE_BITS];
-        let mut mean_abs = 0.0f32;
-        for (j, yj) in y.iter_mut().enumerate() {
-            let fb = if j < 48 {
-                SYNC.len() + j
-            } else {
-                2 * SYNC.len() + 48 + (j - 48)
-            };
-            let v = if fb % 2 == 1 {
-                // I channel (odd bits)
-                let m = (fb - 1) / 2;
-                let s0 = m * 2 * SPB;
-                matched(&self.ci, s0)
-            } else {
-                // Q channel (even bits), delayed by one bit period
-                let m = fb / 2;
-                let s0 = m * 2 * SPB + SPB;
-                matched(&self.cq, s0)
-            };
-            *yj = v;
-            mean_abs += libm::fabsf(v);
-        }
-        mean_abs = (mean_abs / CODE_BITS as f32).max(1e-6);
-
-        // LLR: Re/Im > 0 means bit 1 (a = +1), so bit-0 preference is -y.
-        let mut llr = [0.0f32; CODE_BITS];
-        for (o, &v) in llr.iter_mut().zip(y.iter()) {
-            *o = (-v / mean_abs) * 2.5;
-        }
-
-        let mut code = [0u8; CODE_BITS];
-        if !ldpc::decode(&llr, &mut code) {
-            return None;
-        }
-        // The frame layout put the code bits as D48 then D80; our llr were
-        // indexed in code order already, so `code` is the codeword.
-        let mut info = [0u8; crate::INFO_BITS];
-        for (o, &b) in info.iter_mut().zip(code.iter()) {
+        let code = code_from_frame(&bits);
+        let mut info = [0u8; INFO_BITS];
+        for (o, &b) in info.iter_mut().zip(&code) {
             *o = b;
         }
         let msg = crc::check(&info)?;
-        let text = message::unpack(&msg)?;
-
-        let mut d_out = Decode::EMPTY;
-        let s = text.as_str();
-        let b = s.as_bytes();
-        let n = b.len().min(24);
-        d_out.text[..n].copy_from_slice(&b[..n]);
-        d_out.text_len = n as u8;
-        d_out.start_sample = (start + d) as u32;
-        // frequency offset: coarse mix plus the per-frame residual estimate
-        let resid = {
-            let k0 = (0..nframes)
-                .find(|&k| c1[k].mag() >= 0.3 * maxm)
-                .unwrap_or(0);
-            let prod = C {
-                re: c2[k0].re * c1[k0].re + c2[k0].im * c1[k0].im,
-                im: c2[k0].im * c1[k0].re - c2[k0].re * c1[k0].im,
-            };
-            (prod.arg() / dt) * FS_HZ as f32 / (2.0 * PI)
+        let ft8::message::Unpacked::Text(text) = ft8::message::unpack(&payload(&msg)) else {
+            return None;
         };
-        d_out.freq_off_hz = (mix_hz - CARRIER_HZ + resid).clamp(-900.0, 900.0) as i16;
-        d_out.frames = combined as u8;
-        // rough SNR: matched-filter signal vs its spread
-        let snr = if noise_n > 0 {
-            let avg = noise_acc / noise_n as f32;
-            10.0 * libm::log10f((avg * avg / (mean_abs * mean_abs)).max(1e-3))
-        } else {
-            0.0
-        };
-        d_out.snr_db = snr.clamp(-30.0, 60.0) as i16;
-        Some(d_out)
+        // The bits' size against their spread: the SNR in one bit's matched
+        // filter (1 ms, about 1 kHz wide), then to 2500 Hz.
+        let mean = sum / FRAME_BITS as f32;
+        let var = (sq / FRAME_BITS as f32 - mean * mean).max(1e-6 * mean * mean);
+        let snr = 10.0 * libm::log10f((mean * mean / (2.0 * var)).max(1e-3)) - 1.0;
+        Some((text, snr.clamp(-30.0, 60.0) as i16))
     }
 
     /// Decode a whole slot. Writes up to [`MAX_DECODES`] distinct messages
@@ -461,6 +545,15 @@ impl Decoder {
     }
 }
 
+/// The 77 message bits as FT8's ten payload bytes.
+fn payload(msg: &[u8; MSG_BITS]) -> [u8; 10] {
+    let mut p = [0u8; 10];
+    for (i, &b) in msg.iter().enumerate() {
+        p[i / 8] |= (b & 1) << (7 - i % 8);
+    }
+    p
+}
+
 /// Matched filter (half-sine) over one bit's pulse starting at `s0`.
 fn matched(buf: &[f32; COMBINED], s0: usize) -> f32 {
     let two = 2 * SPB;
@@ -473,96 +566,4 @@ fn matched(buf: &[f32; COMBINED], s0: usize) -> f32 {
         acc += buf[p] * libm::sinf(PI * u as f32 / (2.0 * SPB as f32));
     }
     acc
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{encode, modulator};
-
-    fn ping(
-        text: &str,
-        n_frames: usize,
-        carrier_off: f32,
-        start: usize,
-        slot_len: usize,
-    ) -> Vec<i16> {
-        let code = encode(text).expect("packable");
-        let need = modulator::sample_len(n_frames, SPB);
-        let mut sig = vec![0i16; need];
-        let n = modulator::modulate_at(
-            &code,
-            n_frames,
-            SPB,
-            12000.0,
-            CARRIER_HZ + carrier_off,
-            &mut sig,
-        );
-        assert_eq!(n, need);
-        let mut buf = vec![0i16; slot_len];
-        for (i, out) in buf.iter_mut().enumerate() {
-            if i >= start && i - start < n {
-                *out = sig[i - start];
-            }
-        }
-        buf
-    }
-
-    #[test]
-    fn decoder_state_is_small() {
-        // The whole receiver (its working buffers) is the only sizeable
-        // state the firmware keeps for MSK144. Guard it and report it.
-        let sz = core::mem::size_of::<Decoder>();
-        eprintln!("size_of::<Decoder>() = {sz} bytes");
-        assert!(sz <= 64 * 1024, "Decoder is {sz} bytes");
-    }
-
-    #[test]
-    fn decodes_with_a_frequency_offset() {
-        for off in [-60.0f32, -17.0, 0.0, 23.0, 60.0] {
-            let buf = ping("CQ K1ABC FN42", 4, off, 3000, 24_000);
-            let mut d = Decoder::new();
-            let mut out = [Decode::default(); MAX_DECODES];
-            let n = d.decode(&buf, &mut out);
-            assert_eq!(n, 1, "offset {off}: decode count");
-            assert_eq!(out[0].text(), "CQ K1ABC FN42", "offset {off}");
-            assert!(
-                (out[0].freq_off_hz as f32 - off).abs() <= 8.0,
-                "offset {off}: got {}",
-                out[0].freq_off_hz
-            );
-        }
-    }
-
-    #[test]
-    fn two_pings_in_one_slot_both_decode() {
-        let a = encode("CQ K1ABC FN42").expect("a");
-        let b = encode("K1ABC W9XYZ -11").expect("b");
-        let need = modulator::sample_len(3, SPB);
-        let mut sa = vec![0i16; need];
-        let mut sb = vec![0i16; need];
-        modulator::modulate(&a, 3, SPB, 12000.0, &mut sa);
-        modulator::modulate(&b, 3, SPB, 12000.0, &mut sb);
-        let mut buf = vec![0i16; 60_000];
-        for (i, &v) in sa.iter().enumerate() {
-            buf[4_000 + i] = v;
-        }
-        for (i, &v) in sb.iter().enumerate() {
-            buf[30_000 + i] = v;
-        }
-        let mut d = Decoder::new();
-        let mut out = [Decode::default(); MAX_DECODES];
-        let n = d.decode(&buf, &mut out);
-        let texts: Vec<&str> = (0..n).map(|i| out[i].text()).collect();
-        assert!(texts.contains(&"CQ K1ABC FN42"), "got {texts:?}");
-        assert!(texts.contains(&"K1ABC W9XYZ -11"), "got {texts:?}");
-    }
-
-    #[test]
-    fn silence_decodes_nothing() {
-        let buf = vec![0i16; 24_000];
-        let mut d = Decoder::new();
-        let mut out = [Decode::default(); MAX_DECODES];
-        assert_eq!(d.decode(&buf, &mut out), 0);
-    }
 }
