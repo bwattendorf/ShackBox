@@ -17,7 +17,8 @@ holds itself to (APP_K_*). Copy it to \\IC-705\\APPS.
 --maker NAME adds the SDK block at byte 128 (docs/SDK_PLAN.md): the SDK
 version the app was built for (src/lib/sdk_version.h) and who made it, for
 an app that is not one of ShackBox's own. Never with --app-tx: the SDK is
-receive only. The SDK's sdk.py uses this file as it is.
+receive only. The SDK has this file with the parts between the lines
+"# SDK: private" and "# SDK: public" cut out (../tools/make_sdk.py).
 """
 import argparse
 import struct
@@ -61,10 +62,13 @@ def main():
     ap.add_argument("--entry", type=lambda s: int(s, 0), help="default: the load address")
     ap.add_argument("--app", help="a ShackBox app: the name its page shows")
     ap.add_argument("--app-version", default="1", help="the app's version, as its page shows it")
+    # SDK: private
     ap.add_argument("--app-tx", action="store_true", help="the app has a transmit path")
+    # SDK: public
     ap.add_argument("--maker", help="an SDK app: who made it")
     a = ap.parse_args()
-    if a.maker is not None and (a.app is None or a.app_tx):
+    app_tx = getattr(a, "app_tx", False)
+    if a.maker is not None and (a.app is None or app_tx):
         sys.exit("mkboot: --maker is for an app (--app) made with the SDK, which is receive only (no --app-tx)")
     image = a.image.read_bytes()
     entry = a.load if a.entry is None else a.entry
@@ -75,7 +79,7 @@ def main():
     head = struct.pack("<8sIIIII", b"IC705SDB", 1, a.load, len(image), entry, zlib.crc32(image))
     head += struct.pack("<I", zlib.crc32(head))
     if a.app is not None:
-        head = head.ljust(APP_BLOCK_AT, b"\0") + app_block(a.app, a.app_version, APP_F_TX if a.app_tx else 0)
+        head = head.ljust(APP_BLOCK_AT, b"\0") + app_block(a.app, a.app_version, APP_F_TX if app_tx else 0)
         head = head.ljust(APP_KNOWS_AT, b"\0") + struct.pack("<I", APP_K_CP)
     if a.maker is not None:
         head = head.ljust(SDK_BLOCK_AT, b"\0") + sdk_block(a.maker)
