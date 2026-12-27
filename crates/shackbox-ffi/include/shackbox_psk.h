@@ -5,12 +5,14 @@
  * Receive: push SSB audio (8000, 12000, 16000, 24000 or 48000 Hz, signed
  * 16-bit mono) with the signal near centre_hz; the AFC follows it up to
  * about 50 Hz away (60 Hz at most), and the squelch prints nothing on
- * noise. Transmit: queue text and take audio samples; a 0 bit is a phase
- * reversal with cosine amplitude shaping. The transmit side is AUDIO
- * ONLY: it keys nothing, needs an SSB audio transmit path the firmware
- * does not have yet, and must go through the transmit switch, power cap
- * and watchdog. Tested on synthetic audio only; nothing on air.
+ * noise. Tested on synthetic audio only.
  * Integers and pointers only; one task. */
+/* SDK: private */
+/* Transmit: queue text and take audio samples; a 0 bit is a phase
+ * reversal with cosine amplitude shaping. The transmit side is AUDIO
+ * ONLY: it keys nothing, and must go through the transmit switch, power
+ * cap and watchdog. Nothing on air. */
+/* SDK: public */
 #ifndef SHACKBOX_PSK_H
 #define SHACKBOX_PSK_H
 
@@ -42,6 +44,7 @@ int  sbx_psk_rx_quality(void);                               /* 0..100 */
 int  sbx_psk_rx_afc_dhz(void);                               /* AFC, tenths of a Hz */
 void sbx_psk_rx_counts(struct sbx_psk_counts *out);
 
+/* SDK: private */
 int  sbx_psk_tx_config(int mode, int rate_hz, int freq_hz, int level); /* 0, or -1 */
 int  sbx_psk_tx_send(const char *text);     /* bytes queued (256 max), -1 not configured */
 int  sbx_psk_tx_queued(void);
@@ -50,6 +53,7 @@ void sbx_psk_tx_finish(void);               /* after the queue: carrier tail, fa
 void sbx_psk_tx_stop(void);                 /* at once, queue dropped */
 int  sbx_psk_tx_active(void);
 int  sbx_psk_tx_audio(int16_t *out, int n); /* samples written; < n only at the end */
+/* SDK: public */
 
 #ifdef __cplusplus
 }
