@@ -1522,8 +1522,13 @@ SCAN's **SCANNER** key opens it and starts scanning.
 - Groups turned off and lockouts are kept while `SCANNER.CSV` stays the
   same.
 
-No frequencies ship with ShackBox: you write your own list. Trunked systems
-are not followed yet. Check the law where you are (see
+No frequencies ship with ShackBox: you write your own list. A trunked
+system (one control channel moving its calls around a pool of frequencies)
+is followed by a separate trunk-following mode, not by this plain scan: P25
+Phase 1 and Phase 2, DMR Tier III and NXDN Type-C. That following is built
+and tested on the PC (receive only, clear calls only) but not yet wired into
+a page on the radio; see [SCANNER.md](SCANNER.md). Check the law where you
+are (see
 [Band and legal notes](#band-and-legal-notes)). Status: **PC-tested,
 radio check pending**: the groups, the CODE column, the SET lines, AUTO
 and the cellular block have not yet been checked on a radio. Receive only.
