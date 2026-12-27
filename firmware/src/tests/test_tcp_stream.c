@@ -11,7 +11,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "rtos.h"
+/* the rings as they go back to the heap: nothing that went over is in them */
+static int given, dirty_;
+static void looked_free(void *p)
+{
+    given++;
+    for (size_t i = 0; i < 8192; i++)
+        dirty_ += ((uint8_t *)p)[i] != 0;
+    vPortFree(p);
+}
+#define vPortFree looked_free
 #include "../wifi/tcp_stream.c"
+#undef vPortFree
 
 void nwp_wake(void) {}
 /* no root of ours: SET > WLAN Set > Root certificates OFF (with them: test_tls_roots) */
@@ -316,6 +327,8 @@ static void tls(size_t used0)
     polls(1);
     CHECK_EQ(host_heap_used, used0);
     CHECK_EQ(tcp_stream_checked(), 0);  /* closed */
+    CHECK(sizeof(struct rings) >= 8192 && given > 5);
+    CHECK_EQ(dirty_, 0);                /* a login that went over it (LOG SEND's) is not in the heap after it */
 
     /* Bruce 2026-12-23 (issue #108): the WEATHER page's mode keeps a
      * link the module made with no root given (-453), marked unchecked */

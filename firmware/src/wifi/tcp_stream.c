@@ -58,6 +58,23 @@ static void copy_host(char *to, const char *from)
     to[i] = 0;
 }
 
+/* zeros the compiler may not leave out: what went over a checked link may be
+ * a login (LOG SEND's), and neither the heap nor a stack keeps it */
+static void wipe(void *p, size_t n)
+{
+    volatile uint8_t *b = p;
+
+    while (n--)
+        *b++ = 0;
+}
+
+/* the rings back to the heap, with nothing in them */
+static void give_back(struct rings *r)
+{
+    wipe(r, sizeof *r);
+    vPortFree(r);
+}
+
 int tcp_stream_open(const char *h, uint16_t p, int sec, uint32_t when)
 {
     struct rings *r;
@@ -137,7 +154,7 @@ void tcp_stream_close(void)
     state = TCPS_IDLE;
     taskEXIT_CRITICAL();
     if (r)
-        vPortFree(r);
+        give_back(r);
     nwp_wake();
 }
 
@@ -314,6 +331,8 @@ static int move(struct rings *g)
 
     if ((n = bring_peek(&g->tx, b, sizeof b)) > 0) {
         r = sl_Send(sd, b, (_i16)n, 0);
+        if (secure == TCP_STREAM_TLS)
+            wipe(b, (size_t)n);
         if (r > 0) {
             bring_drop(&g->tx, r);
             moved = 1;
@@ -420,7 +439,7 @@ int tcp_stream_poll(int have_ip)
     }
     taskEXIT_CRITICAL();
     if (give)
-        vPortFree(give);
+        give_back(give);
     return moved;
 }
 
