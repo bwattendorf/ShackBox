@@ -80,6 +80,7 @@
 #include "splash.h"
 #include "start_why.h"
 #include "wdt.h"
+#include "card_packs.h"
 #include "lang_card.h"
 #include "audio_ui.h"
 #include "rec.h"
@@ -884,8 +885,12 @@ static void card_ready(void)
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
     {
         int rebuild = lang_card_load_if(lang_card_chosen(s.lang_card));    /* LANG.TXT if chosen (lang_card.h) */
+        uint32_t fonts_dir = 0, icons_dir = 0;
 
         rebuild |= theme_card_start(&s);    /* SET > Display > Theme (theme_card.h) */
+        sdp_new_dir(SDP_FONTS, &fonts_dir); /* a UI font pack, icon packs (card_packs.h): after the */
+        sdp_new_dir(SDP_ICONS, &icons_dir); /* language font, which wins; a damaged pack is ignored */
+        card_packs_start(&s, fonts_dir, icons_dir);
         ui_cmd_started(rebuild);        /* then LAYOUT.JSN; the screen built again if either changed it */
     }
     call_log_load();

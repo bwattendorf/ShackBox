@@ -772,7 +772,10 @@ struct settings {
     uint8_t pad_j09[4];                   /* 1004..1007: job 09 */
     uint8_t pad_j10[4];                   /* 1008..1011: job 10 */
     uint8_t pad_j11[4];                   /* 1012..1015: job 11 */
-    uint8_t pad_j12[4];                   /* 1016..1019: job 12 */
+    uint8_t pad_j12[4];                   /* 1016..1019: job 12 (themes and packs, card_packs.c):
+                                             [0] icon pack choice (0 built-in; the renderer's step),
+                                             [1] 0 use a valid \SHACKBOX\FONTS pack, 1 built-in fonts only;
+                                             [2],[3] free */
     uint8_t pad_j13[4];                   /* 1020..1023: job 13 */
     uint8_t pad_j14[4];                   /* 1024..1027: job 14 */
     uint8_t pad_j15[4];                   /* 1028..1031: job 15 */
