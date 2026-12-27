@@ -604,7 +604,12 @@ dependencies = [
 name = "shackbox-beside"
 version = "0.1.0"
 dependencies = [
+ "audio",
  "civ",
+ "hell",
+ "jt65",
+ "jt9",
+ "wwv",
 ]
 
 [[package]]
@@ -836,6 +841,13 @@ dependencies = [
 
 [[package]]
 name = "wspr"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "wwv"
 version = "0.1.0"
 dependencies = [
  "libm",

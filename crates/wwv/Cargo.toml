@@ -1,0 +1,10 @@
+[package]
+name = "wwv"
+description = "no_std WWV/WWVH 100 Hz subcarrier time-code receiver for ShackBox: the 60-second BCD frame (UTC time, year, day of year, DST, leap-second warning, UT1 correction) decoded from AM audio, with a confidence figure. Receive only; nothing keys a radio."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
