@@ -40,6 +40,8 @@ static const struct {
     [SDP_BOOK]    = { SDP_D_BOOK,    SDP_D_BOOK, SDP_LOGS },
     [SDP_IMPORT]  = { SDP_D_IMPORT,  SDP_D_IMPORT, SDP_LOGS },
     [SDP_TQ8]     = { SDP_D_TQ8,     "",         SDP_CONFIG },
+    [SDP_FONTS]   = { SDP_D_FONTS,   "",         TOP },
+    [SDP_ICONS]   = { SDP_D_ICONS,   "",         TOP },
 };
 
 static const struct {

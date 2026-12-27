@@ -245,6 +245,9 @@
 #define SDP_D_THEMES    "THEMES"        /* theme_card.c: colour themes, NAME.THM (docs/THEMES.md) */
 #define SDP_THEME_EXT   "THM"           /* ... their extension */
 #define SDP_THEME_TMP   "THEME.TMP"     /* ... one being saved, renamed NAME.THM once written */
+#define SDP_D_FONTS     "FONTS"         /* a UI font pack: PACK.TXT (KIND=fonts) + UI.FNT (card_packs.c) */
+#define SDP_FONT_FILE   "UI.FNT"        /* ... the font, SBXFONT1 (ui/lang_font.h) */
+#define SDP_D_ICONS     "ICONS"         /* icon packs, each a subfolder with its PACK.TXT (KIND=icons) */
 #define SDP_D_TRACK     "TRACK"         /* in LOGS: the GPS track log */
 #define SDP_D_BOOK      "BOOK"          /* in LOGS: the one whole-radio logbook (qso_log.c): LOG.ADI and its caches */
 #define SDP_D_IMPORT    "IMPORT"        /* in LOGS: ADIF files the operator drops in for the LOG app to import (beta.4) */
@@ -318,6 +321,8 @@ enum sdp_kind {                         /* each a folder in \SHACKBOX (or its LO
     SDP_BOOK,                           /* \SHACKBOX\LOGS\BOOK; \IC-705\BOOK (new) */
     SDP_IMPORT,                         /* \SHACKBOX\LOGS\IMPORT; \IC-705\IMPORT (new) */
     SDP_TQ8,                            /* \SHACKBOX\CONFIG\TQ8: LOG SEND's sealed certificates (new) */
+    SDP_FONTS,                          /* \SHACKBOX\FONTS: a UI font pack (new; card_packs.c) */
+    SDP_ICONS,                          /* \SHACKBOX\ICONS: icon packs, each a subfolder (new) */
     SDP_KINDS
 };
 
