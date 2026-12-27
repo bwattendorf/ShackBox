@@ -1,0 +1,11 @@
+[package]
+name = "app-wwv"
+description = "IC-7300 app: the WWV time code, and how far the radio's clock is off. Receive only."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+kit = { path = "../../kit" }
+wwv = { path = "../../../crates/wwv" }

@@ -1,0 +1,35 @@
+[module]
+models = ["ic7300"]
+id = "org.shackbox.wwv"
+name = "SHACKBOX WWV"
+short = "SBXWWV"
+version = "0.1.0"
+authors = ["ShackBox"]
+license = "MIT"
+description = "Reads the WWV / WWVH time code from AM audio and says how far the radio's clock is off. Receive only."
+sdk = ">=0.2.2, <0.3"
+
+[firmware]
+supports = ["7300-1.43"]
+
+[hooks]
+"audio.rx" = "on_audio"
+"ui.tick" = "on_tick"
+"touch.event" = "on_touch"
+"key.filter" = "on_key"
+
+[launcher]
+name = "WWV TIME"
+entry = "on_launch"
+stop = "on_stop"
+order = 60
+modes = ["any"]
+
+[resources]
+code_bytes = 65536
+ram_bytes = 65536
+variables = "heap"
+
+# receive only: no "tx"
+[permissions]
+list = ["audio.read", "thread", "heap", "fpu", "libc", "log", "ui.draw", "ui.input", "time.read", "radio.read", "radio.tune", "settings", "sd"]
