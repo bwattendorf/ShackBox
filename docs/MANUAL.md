@@ -122,7 +122,7 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power-d
 | Hotspot (MENU 2 > DV GW) | Page checked | SETUP's network and RF pages open, RF TX and RELAY off until you turn them on. No network linked from a radio yet ([DV GW](#dv-gw-hotspot)) |
 | Scanner groups, codes, AUTO, cellular block | Coming | `SCANNER.CSV` groups and times, a CODE column, AUTO channels. Receive only ([SCAN > SCANNER](#scan--scanner)) |
 | Morse trainer (DIGITAL > MORSE) | Coming | Generator, echo trainer, Koch lessons, a game and a BOOK view. Speaker only, never keys ([MORSE](#morse)) |
-| PRESETS page | Coming | One touch sets frequency, mode and filter and opens that page; it never touches transmit or power ([PRESETS](#presets)) |
+| PRESETS page | Simulator-tested | One touch sets frequency, mode and filter and opens that page; edit the list on the radio (NEW/EDIT/DELETE, nearest repeaters); it never touches transmit or power ([PRESETS](#presets)) |
 | WEATHER | Coming | Fetches over Wi-Fi while it is open; not yet checked on a radio ([WEATHER](#weather)) |
 | PSKReporter spotting | Coming | OFF by default. Reports what your decoders hear to the public PSKReporter map, over Wi-Fi ([PSKReporter](#pskreporter)) |
 | Holiday Morse greeting | Coming | On 24 and 25 December (local date), "HAPPY HOLIDAYS DE" and your call in Morse at switch-on, through the speaker only. It never keys the radio |
@@ -1050,6 +1050,32 @@ screens, white text, rounded tiles and each list row its own tile. Copy
 Status: the four built-in themes, the editor and the Tiles theme:
 **PC-tested, radio check pending.**
 
+### Fonts and icon packs
+
+A **pack** is a folder on the card that carries something swappable, with a
+small `PACK.TXT` beside it that says what it is (its name, version, author,
+licence and kind). ShackBox reads `PACK.TXT` before it uses a folder; a
+missing, damaged, oversize or wrong-kind `PACK.TXT` is simply ignored and the
+built-in default stays, so a bad pack never stops the radio starting. What it
+found (used, or why not) goes in the log.
+
+- **A font pack** (`\SHACKBOX\FONTS\`): put a `PACK.TXT` with `KIND=fonts` and
+  a `UI.FNT` font file (made by `tools/lang_font.py`) in the folder. Its faces
+  are added to the built-in text fonts as extra coverage: the usual Latin
+  letters look the same, and characters the built-in fonts lack come from the
+  pack. A translation that brings its own font takes priority over a font pack.
+  To ignore font packs and keep only the built-in fonts, set the UI-font byte
+  (`SETTINGS.BIN` byte 1017) to 1.
+
+- **Icon packs** (`\SHACKBOX\ICONS\<name>\`, one subfolder each with a
+  `PACK.TXT`, `KIND=icons`): this version finds and lists the valid icon packs
+  on the card and names them in the log, so you can see they are recognised.
+  Drawing the icons from a pack comes next (the radio's icons are drawn in
+  code today); until then the built-in icons are shown.
+
+Status: the pack reader and the font pack: **PC-tested, radio check pending.**
+Icon-pack drawing: **not built yet.**
+
 ### Who is this station?
 
 Touch a callsign and its **station page** opens: name, place, grid, distance
@@ -1335,6 +1361,17 @@ Password (EDIT; 8 to 63 characters, empty for an open network), IP Address,
 MAC Address and the Console's port. A change is written back to
 `WIFI.TXT`. Status: **Tested on the radio** (Wi-Fi joined, December 2026).
 
+**Root certificates** (OFF as delivered, and after a settings reset): touch
+**CHANGE** to read what it does and to switch it. ON writes six public root
+certificates (6 kB) to the Wi-Fi chip's own storage, once, so that the chip can
+check that a server is the real one. They are used for LOG SEND and for the
+Winlink gateway list, and turn no check off. The row then says how many are in
+the chip, or the number of the chip's error if it did not take them. If the
+chip does not keep them, the radio stops writing after three tries; touch OFF
+and then ON, or switch the radio off and on, to let it try again. OFF: none
+is used; those already written stay in the chip. Status: **Not tested on the
+radio yet.**
+
 This page shows your network's name, your radio's address and its MAC
 address: leave them out of screenshots you share.
 
@@ -1596,8 +1633,13 @@ SCAN's **SCANNER** key opens it and starts scanning.
 - Groups turned off and lockouts are kept while `SCANNER.CSV` stays the
   same.
 
-No frequencies ship with ShackBox: you write your own list. Trunked systems
-are not followed yet. Check the law where you are (see
+No frequencies ship with ShackBox: you write your own list. A trunked
+system (one control channel moving its calls around a pool of frequencies)
+is followed by a separate trunk-following mode, not by this plain scan: P25
+Phase 1 and Phase 2, DMR Tier III and NXDN Type-C. That following is built
+and tested on the PC (receive only, clear calls only) but not yet wired into
+a page on the radio; see [SCANNER.md](SCANNER.md). Check the law where you
+are (see
 [Band and legal notes](#band-and-legal-notes)). Status: **PC-tested,
 radio check pending**: the groups, the CODE column, the SET lines, AUTO
 and the cellular block have not yet been checked on a radio. Receive only.
@@ -1949,7 +1991,16 @@ a band recording.
 
 DIGITAL > APRS: APRS receive on 144.390 MHz FM (**TUNE** goes there).
 **LIST** and **RADAR** (the stations around your GPS position; **IN** and
-**OUT** set its range). **BEACON** (one position beacon) and **TIMER**
+**OUT** set its range). On the radar you can show an offline street map
+behind the dots, so you see where stations are on the roads around you: put
+an OpenStreetMap map for your area in `\SHACKBOX\MAPS` (make it on the
+website's map maker, the same files the MAP app uses) and touch the view key
+again: it goes from **LIST** to **RADAR** to **MAP** and back, and the choice
+is saved (USB console: `aprs map on|off`). It draws in the same window as the radar — your place at
+the centre, the same range — and shows "(c) OpenStreetMap contributors" as
+the map's licence asks. Receive only: the map never keys the radio. With no
+GPS fix, no map for where you are, or the overlay off, the radar looks as
+before. **BEACON** (one position beacon) and **TIMER**
 (a beacon every 5 to 60 minutes) send your position on the air once Transmit is ON.
 **TX+** opens a small transmit panel with two more:
 
@@ -2362,8 +2413,15 @@ never transmits and never turns transmit on.
   backlight, screen saver, frequency and mode back.
 
 No nets ship: you write your own list (see [EMNETS.CSV](#emnetscsv)). A
-repeater's shift and tone are shown, not set. ICS-213 forms are not there
-yet. Status: **PC-tested, radio check pending**.
+repeater's shift and tone are shown, not set. Status: **PC-tested, radio
+check pending**.
+
+Sending from this page — an **APRS emergency beacon** (your position with a
+precedence word and a short message) and **ICS-213 / radiogram forms over
+packet** — is built but **closed** for now: the EMERGENCY page waits for a
+safety review before it may key. For now, write and read forms in
+[MESSAGES](#messages-radiogram-and-ics-213), and send APRS and packet from
+their own pages.
 
 #### POCSAG
 
@@ -2620,12 +2678,32 @@ draft survives a power-off. Japanese and English screens are both included.
 DIGITAL > PRESETS: one-tap presets such as "FT8 40m" or "2m APRS". A touch
 on a row checks the preset against the receiver's range, tunes the
 frequency, mode and filter, and opens that mode's page. What else a preset
-carries (FT8 offset, keyer speed, repeater shift, tone) is shown, not set,
-in this release. **A preset never turns transmit on, never keys and never
-changes the power.** Your list is `\SHACKBOX\CONFIG\PRESETS.TXT`; with no
-file, 5 shipped presets are shown. Refused lines are shown with their line
-number. **RELOAD** reads the file again. Status: **PC-tested, radio check
-pending** (simulator only so far).
+carries (FT8 offset, keyer speed and pitch, APRS path, repeater shift,
+CTCSS tone, DCS) is shown, not set, when you tune it. **A preset never
+turns transmit on, never keys and never changes the power.** Your list is
+`\SHACKBOX\CONFIG\PRESETS.TXT`; with no file, 5 shipped presets are shown.
+Refused lines are shown with their line number.
+
+Edit the list on the radio. Turn the MULTI dial to pick a preset (the row
+highlights) without tuning it, then:
+
+- **NEW** makes a preset; **EDIT** opens the picked one. The editor shows
+  Name, Frequency, Mode, Filter and the page it opens, and the mode
+  settings that bear on it: FT8 offset on an FT8 preset; keyer WPM and
+  pitch on CW or the KEYER page; APRS path on an APRS preset; repeater
+  shift, CTCSS tone and DCS on FM. Touch Name or a number to type it;
+  touch Mode, Filter, the page, the shift, the tone or the path to step
+  it (the MULTI dial steps the last one you touched, both ways).
+- **SAVE** keeps the preset (a bad name, frequency or setting is refused
+  and said) and writes the whole file; **CANCEL** or the return key goes
+  back to the list without saving.
+- **DELETE** drops the picked preset and writes the file.
+- **ADD RPT** adds the nearest repeaters as presets, named like
+  `N0CALL 146.940` with the output, shift and tone, from your last search
+  on the **RPT DIR** page (open it first so it has a search to use).
+
+Status: **simulator-tested, radio check pending** (the list, the editor,
+SAVE, DELETE and ADD RPT run in the screen simulator; not yet on a radio).
 
 #### NETS
 
@@ -2658,14 +2736,19 @@ check pending** (simulator only so far).
 
 #### WEATHER
 
-DIGITAL > WEATHER: the forecast, alerts (the worst first, in red or
-amber), the conditions now and space weather (solar flux, K index), for
-the US only (the National Weather Service and NOAA SWPC). A card app
+DIGITAL > WEATHER (or the **WX** tile on the FUNCTION popup): the forecast,
+alerts (the worst first, in red or
+amber), the conditions now and space weather (solar flux, K index). In the
+US the forecast comes from the National Weather Service; **outside the US**
+it comes from Open-Meteo, giving the conditions now, the next few hours and
+a daily outlook (the page then credits "Weather data by Open-Meteo.com").
+Space weather (NOAA SWPC) is shown everywhere. A card app
 (`WEATHER.BIN`), from `\IC-705\APPS`. While it is open, with Wi-Fi set up and
 the GPS's time known, it fetches the data; **this sends your position to the
-National Weather Service** (4 decimals). It keeps the last answer in
-`\SHACKBOX\CONFIG\WEATHER.BIN` and says why when there is no fresh data. Status: **PC-tested, radio check pending**
-(simulator only so far).
+weather service** (4 decimals) and nothing that names you. It keeps the last
+answer in `\SHACKBOX\CONFIG\WEATHER.BIN` and says why when there is no fresh
+data. Status: **PC-tested, radio check pending** (simulator only so far; the
+Open-Meteo answer and the FUNCTION tile have not run on a radio).
 
 #### DX CLUSTER
 
@@ -2739,6 +2822,21 @@ offset.
 - **CLEAR** empties the list.
 - **TX** opens a keyboard for one message (up to 40 characters), sent a
   frame a slot, USB and HF only. **STOP** ends it; EXIT does too.
+
+**Inbox and relay (store-and-forward).** JS8 can carry a short note to a
+station that is not on the air now. When another station sends you
+`YOURCALL MSG some note`, or leaves one for a third station with
+`YOURCALL MSG TO:THIRDCALL some note`, the note is kept on the card
+(`\SHACKBOX\CONFIG\JS8INBOX.BIN`). When a station sends `YOURCALL QUERY MSGS?`, the
+notes you hold for it are offered, ready for you to send. Relaying (a
+`A>B text` message asking you to pass it on one hop) is **off until you
+turn it on, and off again at every start**; even on, it never keys on its
+own — it queues the text for you to send. Nothing here transmits by
+itself: a delivery or a relay goes out only when you send it, through the
+usual transmit path (Transmit ON). Over the USB console the `inbox`
+command lists the notes, `inbox relay on` / `inbox relay off` turns
+relaying on and off, and `inbox clear` empties the box. (The on-screen
+inbox view and a SEND key come with the radio testing.)
 
 Heartbeats, CQs, directed commands, compound calls and plain text are
 read. JSC-compressed text needs JS8's dictionary, the file
@@ -4080,6 +4178,8 @@ Never post them, attach them to a bug report or put them on a shared card:
 | `LOG.TXT` .. `LOG3.TXT` | The radio's log: may show positions, networks and calls heard |
 | `\SHACKBOX\LOGS\TRACK\`, `FOX\`, `POTA\`, `CONTEST.TXT`, `SCANLOG.CSV`, `EMLOG.*` | Where you have been, who you worked, what you listened to |
 | `HOME.CSV` | Your home system's addresses, tokens and PIN |
+| `*.P12`, `\SHACKBOX\CONFIG\TQ8\` | Your LoTW certificate and its key, sealed (chapter 9) |
+| `\SHACKBOX\LOGS\TQ8\`, `LOCS.TXT` | Your signed contacts, and where you were |
 | `ACARS\`, `POCSAG\`, `AIS\` | Messages heard; pager messages can be personal |
 
 The ShackBox tools never pack or overwrite these files.
@@ -4529,9 +4629,9 @@ When the radio fetches weather or other data over Wi-Fi, it uses a secure
 identity, because it does not hold the public "root certificates" the check
 needs. So the WEATHER page keeps the link and labels it "not checked", and
 ShackBox never sends anything secret (a Winlink key, a lookup password) over a
-link it could not check. A coming release adds those root certificates to the
-Wi-Fi module so the server is verified; it is being built now and is off until
-it has been checked on a radio. Nothing you do is wrong, and no setting of
+link it could not check. SET > WLAN Set > Root certificates can put them in the
+module, but the WEATHER page does not use them yet, and says "not checked" with
+it ON too. Nothing you do is wrong, and no setting of
 yours is the cause.
 
 ---
@@ -4571,17 +4671,16 @@ yours is the cause.
 
 ## 9. Signing your log for the ARRL logbook (works with LoTW)
 
-*This is being built. The engine (reading your certificate, keeping its key
-sealed, signing contacts, writing the upload file) is done and tested on a
-PC; the on-radio screens and the one-touch upload come in a later beta. The
-feature ships OFF, and only after the ARRL has been asked and the owner has
-run one real upload. Nothing here uses the ARRL's marks; "works with LoTW"
-is only a description.*
+*LOG SEND is a card app (MENU > DIGITAL > LOG SEND). It never transmits. It
+is new: it has been tested on a computer with made-up certificates, and no
+log has been sent to the ARRL with it yet. Sending is OFF until you turn it
+on. Nothing here uses the ARRL's marks; "works with LoTW" is only a
+description.*
 
 You already use TQSL on a computer to sign your contacts for the ARRL's
-logbook. ShackBox can do the signing itself, so you can send a log with no
-laptop. It never makes or changes your certificate; you still get that from
-the ARRL through TQSL on a computer, once.
+logbook. The radio can sign and send them itself, with no laptop. It never
+makes or changes your certificate; you still get that from the ARRL through
+TQSL on a computer, once.
 
 **Your key stays on the radio.** The private key is the whole value of your
 logbook record: if it is lost, the ARRL can remove every contact signed
@@ -4591,14 +4690,99 @@ in a bug report or a screen picture. If you lose the card, treat the
 certificate as lost: write to `LoTW-help@arrl.org` and make a new one in
 TQSL.
 
-**Getting your certificate onto the radio.** On the computer where TQSL
-holds your certificate, open *Callsign Certificates*, click your call, and
-choose *Save Callsign Certificate to File…*. Give it a passphrase you will
-remember (plain English letters and digits the radio's keyboard has) — do
-not leave it blank. You get a `.p12` file. Load that file into the radio
-(from the SD card, or over the radio's web page), type the file's
-passphrase on the radio, and choose a new passphrase to protect it on the
-card. TQSL on your computer still has the certificate.
+### Loading your certificate
+
+You need the computer where TQSL holds your certificate, once.
+
+1. **In TQSL** open *Callsign Certificates*, click your call, and choose
+   *Save Callsign Certificate to File…*. TQSL asks for a password: type one
+   and do not leave it blank. You get a file that ends in `.p12`.
+2. **Copy the `.p12` to the SD card's top folder** and put the card back in
+   the radio. Then: MENU > DIGITAL > LOG SEND, **LOAD NEW**, **ON THE CARD**,
+   and touch the file. (**FROM THE WEB PAGE**, sending it over Wi-Fi, is not
+   in this version; the key is grey.)
+3. **Type the file's password on the radio** (the one from step 1). The keys
+   have small letters, capitals (**ABC**), digits and signs (**!#$**). Stars
+   are shown; hold **SHOW** to see what you typed. Type it nowhere but in
+   TQSL and on the radio.
+4. **Is this yours?** The radio shows the call, the entity and the dates.
+   Touch YES.
+5. **Where are you transmitting from?** Check the grid, the state, the county
+   and the zones. They are signed with every contact, as TQSL's station
+   location is.
+6. **Protect it.** Choose a passphrase, twice: several words are best. The
+   radio asks for it each time you sign. A PIN of digits is offered too; it
+   is easier to guess if the card is lost. The radio takes a few seconds, and
+   starts its Wi-Fi module for a moment if it was off, because it gets good
+   random numbers from there.
+7. **DONE.** Touch **DELETE** to take the `.p12` off the card. TQSL on your
+   computer still has your certificate.
+
+Up to eight certificates fit (a club's, an old call). Touch one for its dates
+and for REMOVE. "Damaged" is one whose record on the card can not be read, or
+says something else than the certificate itself (its call, its entity or who
+issued it): nothing is signed with it. REMOVE it, and load the certificate
+again. If you leave in the middle, pull the card, press PTT, or
+touch nothing for five minutes, the radio forgets all of it and you start
+again.
+
+**A test certificate.** One whose issuer does not name the ARRL is shown as a
+TEST certificate. You can try LOG SEND with it: SIGN TO CARD makes a file whose
+name begins with X. It is never sent, and its contacts still wait for your
+real certificate. The radio looks into each file before it sends it: one that
+was signed with a TEST certificate stays on the card, and the page says so.
+
+### Sending your log
+
+1. Touch **SEND** on the certificates' page. The first time it tells you what
+   is sent and to whom: the ARRL, and nobody else.
+2. Switch **Sending** and **LoTW** ON. Both stay as you set them; a settings
+   reset turns them OFF.
+3. Touch **SEND** and type the certificate's passphrase. The radio signs what
+   is waiting, forgets the key and the passphrase, and only then connects.
+   **STOP** ends it at any time.
+4. The page says what LoTW answered. "Taken" means that LoTW has the file; it
+   checks the contacts later, and your matches are on its web site as always.
+
+**When the radio can not check the server.** The radio sends only to a server
+that it could check is LoTW's. Today the Wi-Fi module may not be able to.
+Then nothing is sent, and the page names the signed file on the card: it is in
+`\SHACKBOX\LOGS\TQ8`, for example `T261226A.TQ8`. Upload that file on the LoTW
+web site from a PC (Upload File), then touch **FILES** and **MARK AS SENT**.
+Or leave it: **SEND** tries the same file again later, with no passphrase.
+
+The page also says why, with the Wi-Fi module's error number. If the module had
+no root certificate to check the server by, and
+[Root certificates](#set--wlan-set) is OFF, there is a key **WLAN SET**: it
+leaves LOG SEND and opens that page. Switch it ON, then come back and try
+again.
+
+**CHECK LINK** tries only this: it connects to `lotw.arrl.org`, checks the
+server, closes, and says YES or why not. No log, no certificate and no request
+is sent, and no switch has to be ON. Use it before your first SEND.
+
+**SIGN TO CARD** only signs, and needs no Wi-Fi and no switch. Its files wait
+in the same place.
+
+**FILES** lists the signed files that wait. **TRY AGAIN** sends the same file.
+**MARK AS SENT** asks first; from then on the radio counts those contacts as
+sent by you, and does not send or sign them again. **SIGN ANEW** is there when
+a file is not on the card any more; use it only if you did not upload it. If
+a file on the card is not the one that the radio signed (a worn card, an older
+copy), it is not sent, and the page names it: delete it, then **SIGN ANEW**.
+
+**In doubt** means that a file was sent and no answer came. Its contacts are
+not signed again; the same file goes once more after an hour, at your next
+SEND. LoTW ignores a contact it has already.
+
+**HELD** lists what is not sent, and why: contacts through a repeater, the
+internet, EchoLink or IRLP; a time that you typed or that the radio had only
+held (confirm it in the LOG app); no certificate for that call and date; no
+place known; a mode LoTW does not have. **TRY AGAIN** there puts refused and
+doubtful contacts back.
+
+QRZ, eQSL, Club Log, HamQTH and Wavelog are not in this version: they need
+your password sent, and that will only ever go to a checked server.
 
 **The PC helper (available now).** On a computer you can also use the
 `shackbox-tq8` tool:
@@ -4613,5 +4797,4 @@ card. TQSL on your computer still has the certificate.
   look inside a file, or compare two.
 
 The tool never asks for a password on the command line and never uploads
-anything; you upload `log.tq8` yourself, or let the radio do it once that
-part is built.
+anything; you upload `log.tq8` yourself.

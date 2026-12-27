@@ -99,6 +99,19 @@ pub enum Error {
     OutputTooSmall,
     /// A number too big for the fixed-size big integer.
     NumberTooBig,
+    /// The caller asked for no more (the operator's STOP).
+    Stopped,
+    /// No certificate here belongs to the private key.
+    NotTheKeysCert,
+}
+
+/// Asked now and then during the long sums (a password's rounds): `false`
+/// ends them with [`Error::Stopped`].
+pub type Go<'a> = &'a dyn Fn() -> bool;
+
+/// Never stopped.
+pub fn always() -> bool {
+    true
 }
 
 /// A fixed, stable integer for each [`Error`], for the C interface and the
@@ -123,6 +136,8 @@ impl Error {
             Error::RoundsTooLow => -15,
             Error::OutputTooSmall => -16,
             Error::NumberTooBig => -17,
+            Error::Stopped => -18,
+            Error::NotTheKeysCert => -19,
         }
     }
 }

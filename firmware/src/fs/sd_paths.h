@@ -97,6 +97,7 @@
 #define SDP_LOG2        "LOG2.TXT"
 #define SDP_LOG3        "LOG3.TXT"
 #define JS8_DICT_FILE   "JS8JSC.BIN"    /* js8_dict.c (JS8.BIN): JS8's JSC dictionary, JS8Core's, read only; may be missing (docs/JS8.md) */
+#define JS8_INBOX_FILE  "JS8INBOX.BIN"  /* js8_inbox.c (JS8.BIN): the store-and-forward notes; made and rewritten by the app, private */
 #define IDS_FILE        "IDS.BIN"       /* ids.c: the DMR ID database, read only (megabytes: not moved) */
 #define LANG_CARD_NAME  "LANG.TXT"      /* lang_card.c: the screen's words in another language, read only */
 #define LANG_FONT_NAME  "LANG.FNT"      /* lang_card.c: the letters LANG.TXT needs (ui/lang_font.h), read only */
@@ -208,6 +209,7 @@
 #define BOOK_CALLS_FILE "CALLS.IDX"     /* the LOG app (SDP_BOOK, beta.4): the sorted worked-before call table cache (read here by qso_log) */
 #define BOOK_NEEDED_FILE "NEEDED.BIN"   /* needed_card.c (SDP_BOOK): the award worked/confirmed store, rebuilt from the log when stale */
 #define BOOK_AWARDS_FILE "AWARDS.TXT"   /* the "Awards I am working on" page (SDP_BOOK): one award name a line; needed_card.c reads it for the on-mask (all awards when missing) */
+#define LOGSEND_CFG_FILE "LOGSEND.CFG"  /* logsend_sendui.c (SDP_CONFIG): LOG SEND's switches; no secret in it */
 #define BOOK_LOCS_FILE  "LOCS.TXT"      /* app/log_locs_card.c (SDP_BOOK): the places the operator transmits from (LOG SEND); never into a log or a bug report */
 #define POCSAG_DIR      "POCSAG"        /* pocsag_rx.c: pages heard, private (SDP_POCSAG) */
 #define POCSAG_FILE     "POCSAG.TXT"    /* pocsag_rx.c: appended; POCSAG1.TXT the older part */
@@ -238,7 +240,8 @@
 #define SDP_D_POCSAG    "POCSAG"
 #define SDP_D_AIS       "AIS"
 #define SDP_D_CONFIG    "CONFIG"        /* the files you edit on a PC (enum sdp_file) */
-#define SDP_D_TQ8       "TQ8"           /* \SHACKBOX\CONFIG\TQ8: LOG SEND's sealed LoTW certificates (cert_store_card.c) */
+#define SDP_D_TQ8       "TQ8"           /* \SHACKBOX\CONFIG\TQ8: LOG SEND's sealed LoTW certificates (cert_store_card.c);
+                                           \SHACKBOX\LOGS\TQ8: the signed files it sent (logsend_run.c) */
 #define SDP_D_LOGS      "LOGS"          /* the logs: SCANLOG.CSV, and the folders below */
 #define SDP_D_DMM       "DMM"           /* in LOGS: the meter's day logs */
 #define SDP_D_POTA      "POTA"          /* in LOGS: POTA/SOTA's ADIF logs, the self-spot queue, the spot lists */
@@ -246,6 +249,9 @@
 #define SDP_D_THEMES    "THEMES"        /* theme_card.c: colour themes, NAME.THM (docs/THEMES.md) */
 #define SDP_THEME_EXT   "THM"           /* ... their extension */
 #define SDP_THEME_TMP   "THEME.TMP"     /* ... one being saved, renamed NAME.THM once written */
+#define SDP_D_FONTS     "FONTS"         /* a UI font pack: PACK.TXT (KIND=fonts) + UI.FNT (card_packs.c) */
+#define SDP_FONT_FILE   "UI.FNT"        /* ... the font, SBXFONT1 (ui/lang_font.h) */
+#define SDP_D_ICONS     "ICONS"         /* icon packs, each a subfolder with its PACK.TXT (KIND=icons) */
 #define SDP_D_TRACK     "TRACK"         /* in LOGS: the GPS track log */
 #define SDP_D_BOOK      "BOOK"          /* in LOGS: the one whole-radio logbook (qso_log.c): LOG.ADI and its caches */
 #define SDP_D_IMPORT    "IMPORT"        /* in LOGS: ADIF files the operator drops in for the LOG app to import (beta.4) */
@@ -319,6 +325,8 @@ enum sdp_kind {                         /* each a folder in \SHACKBOX (or its LO
     SDP_BOOK,                           /* \SHACKBOX\LOGS\BOOK; \IC-705\BOOK (new) */
     SDP_IMPORT,                         /* \SHACKBOX\LOGS\IMPORT; \IC-705\IMPORT (new) */
     SDP_TQ8,                            /* \SHACKBOX\CONFIG\TQ8: LOG SEND's sealed certificates (new) */
+    SDP_FONTS,                          /* \SHACKBOX\FONTS: a UI font pack (new; card_packs.c) */
+    SDP_ICONS,                          /* \SHACKBOX\ICONS: icon packs, each a subfolder (new) */
     SDP_KINDS
 };
 
@@ -358,6 +366,7 @@ enum sdp_file {
     SDF_NETS,                           /* NETS.CSV, CONFIG, new (the NETS app's net list) */
     SDF_NETVOICE,                       /* NETVOICE.TXT, CONFIG, new (NET VOICE's saved rooms) */
     SDF_ALLSTAR,                        /* ALLSTAR.TXT, CONFIG, new (the AllStar node's config) */
+    SDF_JS8INBOX,                       /* JS8INBOX.BIN, CONFIG, new (JS8.BIN's notes kept for others) */
     SDF_FILES
 };
 

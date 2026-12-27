@@ -125,6 +125,28 @@ static int pieces(int kind)
     return n;
 }
 
+/* and the certificate itself, as that key's */
+#define DER_LEN 1210
+static uint8_t derb[CERT_DER_MAX];
+static uint32_t make_der(int kind)
+{
+    make_key(kind + 40);
+    memcpy(derb, keyb, DER_LEN);
+    derb[0] = 0x30;
+    return DER_LEN;
+}
+
+/* slot @slot's Cn.DER is @kind's, whole, read into a place not aligned */
+static int der_is_kind(int slot, int kind)
+{
+    static uint8_t room[CERT_DER_MAX + 8];
+    uint32_t n = 0, want = make_der(kind);
+
+    memset(room, 0x5a, sizeof room);
+    return cert_store_read_der(&io, slot, room + 1, CERT_DER_MAX, &n) == CERT_IO_OK && n == want &&
+           !memcmp(room + 1, derb, want) && room[0] == 0x5a && room[1 + want] == 0x5a;
+}
+
 /* slot @slot's Cn.SEA is key @kind, whole */
 static int key_is_kind(int slot, int kind)
 {
@@ -154,9 +176,9 @@ static struct cert_rec rec(const char *call, int year)
 static int add(const char *call, int year, int kind)
 {
     struct cert_rec r = rec(call, year);
-    uint32_t n = make_key(kind);
+    uint32_t d = make_der(kind), n = make_key(kind);
 
-    return cert_store_add(&io, &r, keyb, n);
+    return cert_store_add(&io, &r, derb, d, keyb, n);
 }
 
 static int list(void)
@@ -179,6 +201,7 @@ static void in_and_out(void)
     CHECK_STR(recs[s].profile, "Home");
     CHECK_EQ(recs[s].f.valid_to.y, 2029);
     CHECK(key_is_kind(s, 1));
+    CHECK(der_is_kind(s, 1));
 
     /* replaced: the new one, and of the old key nothing anywhere */
     t = add("Q0AAA", 2028, 2);
@@ -186,13 +209,35 @@ static void in_and_out(void)
     CHECK_EQ(list(), 1);
     CHECK_EQ(recs[t].f.valid_to.y, 2031);
     CHECK(key_is_kind(t, 2));
+    CHECK(der_is_kind(t, 2));
     CHECK_EQ(pieces(1), 0);
+    CHECK_EQ(pieces(41), 0);                    /* the ham's name and e-mail are in it */
     CHECK(pieces(2) > 100);
 
     /* removed: nothing anywhere */
     CHECK_EQ(cert_store_remove(&io, t), 0);
     CHECK_EQ(list(), 0);
     CHECK_EQ(pieces(2), 0);
+    CHECK_EQ(pieces(42), 0);
+
+    /* loaded by a build before Cn.DER: listed, and said to have none, not
+     * the one a power cut left there of another */
+    t = add("Q0AAA", 2026, 1);
+    CHECK_EQ(cs_wipe(0, t, CERT_WHICH_CRT), 0);
+    CHECK_EQ(cs_wipe(0, t, CERT_WHICH_SEA), 0);
+    {
+        struct cert_rec r = rec("Q0AAB", 2026);
+        uint8_t b[600];
+        uint32_t n = 7;
+
+        CHECK_EQ(cert_store_add(&io, &r, 0, 0, keyb, make_key(3)), t);
+        CHECK_EQ(list(), 1);
+        CHECK_EQ(cert_store_read_der(&io, t, b, sizeof b, &n), CERT_IO_NONE);
+        CHECK_EQ(cert_store_remove(&io, t), 0);
+        t = add("Q0AAA", 2026, 1);
+        CHECK_EQ(cert_store_read_der(&io, t, b, sizeof b, &n), CERT_IO_NONE);   /* no room for it */
+        CHECK_EQ(cert_store_remove(&io, t), 0);
+    }
     CHECK(fsck());
 }
 
@@ -206,6 +251,8 @@ static void full(void)
         CHECK(add(call, 2026, 10 + i) >= 0);
     }
     CHECK_EQ(list(), CERT_SLOTS);
+    for (int i = 0; i < CERT_SLOTS; i++)
+        CHECK(der_is_kind(i, 10 + i));
     /* a ninth, and a replace: refused, and all eight as they were */
     memcpy(kept, image, (size_t)image_size);
     CHECK_EQ(add("Q9CCC", 2026, 30), CERT_ADD_FULL);
@@ -255,8 +302,15 @@ static void cuts(int what)
         CHECK(n >= 0);
         /* it is said, but for a cut in giving back a wiped file's clusters:
          * by then it is done */
-        if (r >= 0)
-            CHECK_EQ(n, what == 2 ? 1 : 2);
+        if (r >= 0)                     /* (or the old one's key is there still, and that is said too) */
+            CHECK_EQ(n, what == 2 ? 1 : r & CERT_ADD_OLD_KEPT && n == 3 ? 3 : 2);
+        CHECK(cert_store_tidy(&io) >= 0);
+        CHECK_EQ(list(), n);                    /* nothing listed is touched, */
+        for (int s = 0; s < CERT_SLOTS; s++) {  /* and no rests are left (a cut add's key: written over by the next) */
+            CHECK(io.state(io.ctx, s) != CERT_AT_RESTS);
+            CHECK(!used[s] || io.state(io.ctx, s) == CERT_AT_KEY);
+            CHECK(what != 2 || used[s] || io.state(io.ctx, s) == CERT_AT_EMPTY);
+        }
         for (int s = 0; s < CERT_SLOTS; s++) {
             int kind;
 
@@ -265,12 +319,14 @@ static void cuts(int what)
             if (host_same((char *)recs[s].f.call, "Q7ZZZ")) {
                 other++;
                 CHECK(key_is_kind(s, 7));
+                CHECK(der_is_kind(s, 7));
                 continue;
             }
             /* every one listed is whole: its own fields with its own key */
             CHECK_STR((char *)recs[s].f.call, "Q0AAA");
             kind = recs[s].f.valid_to.y == 2029 ? 1 : 2;
             CHECK(key_is_kind(s, kind));
+            CHECK(der_is_kind(s, kind));
             mine++;
             whole_old += kind == 1;
             whole_new += kind == 2;
@@ -291,8 +347,10 @@ static void cuts(int what)
                 if (used[s] && recs[s].f.valid_to.y == 2029)
                     CHECK_EQ(cert_store_remove(&io, s), 0);
         }
-        if (what)
+        if (what) {
             CHECK_EQ(pieces(1), 0);
+            CHECK_EQ(pieces(41), 0);
+        }
     }
     if (what == 1)
         CHECK(whole_old && whole_new && !none);

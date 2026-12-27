@@ -6,7 +6,9 @@
  *
  * Nothing checks the address: a register that is not there can stop the bus
  * and with it this program, and RAM holds the Wi-Fi and console passwords,
- * so "md" is taken only from the USB console (cloud/web-audit H1). A write can key the transmitter (TRAS, the
+ * so "md" is taken only from the USB console (cloud/web-audit H1), and not
+ * while an app says that it holds a password or an opened key (LOG SEND's:
+ * remote_secret()). A write can key the transmitter (TRAS, the
  * drive DAC), so "mw" is taken only from the USB console with SET >
  * Function > Transmit ON (tx_guard_raw_ok; BOOT.BIN has no menu, so
  * never there), and "go" only from USB. */
@@ -45,6 +47,12 @@ static int width(int argc, char **argv, int i)
     return ok && (w == 8 || w == 16 || w == 32) ? (int)w : 0;
 }
 
+/* an app that can hold one has its own (apps/logsend/logsend_ui.c) */
+__attribute__((weak)) int remote_secret(void)
+{
+    return 0;
+}
+
 int cmd_md(int argc, char **argv)
 {
     int ok1, ok2 = 1, w = width(argc, argv, 2);
@@ -57,10 +65,19 @@ int cmd_md(int argc, char **argv)
         say("md: refused; the USB console only\n");
         return CMD_OK;
     }
+    if (remote_secret()) {
+        say("md: refused while a password or a key is in memory\n");
+        return CMD_OK;
+    }
     a &= ~(uint32_t)(w / 8 - 1);
     for (uint32_t i = 0; i < count && i < MD_MAX; i++, a += w / 8) {
-        if (i % (128 / w) == 0)         /* 16 bytes a line */
+        if (i % (128 / w) == 0) {       /* 16 bytes a line */
+            if (remote_secret()) {      /* it came meanwhile */
+                say("\nmd: stopped; a password or a key is in memory\n");
+                return CMD_OK;
+            }
             say(i ? "\n%08lx:" : "%08lx:", a);
+        }
         if (w == 8)
             say(" %02x", REG8(a));
         else if (w == 16)

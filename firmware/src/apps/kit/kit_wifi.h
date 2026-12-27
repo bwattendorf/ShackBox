@@ -21,11 +21,19 @@ struct kit_net {
     int joined;                         /* on the network, with an address */
 };
 
+/* ShackBox's SET > WLAN Set > Root certificates (wifi/wifi_roots.h) */
+struct kit_roots {
+    int on;                             /* the row is ON */
+    int there;                          /* and they are on the module */
+    int err;                            /* its code when it did not take them, 0 none */
+};
+
 void kit_wifi_start(void);              /* app_def.start: the task */
 void kit_wifi_card(void);               /* app_def.card_ready: WIFI.TXT read; then it joins */
 void kit_wifi_leave(void);              /* app_def.leaving: stopped, 3 s at most */
 void kit_wifi_off(void);                /* app_def.switching_off: stopped and off */
 void kit_net_get(struct kit_net *out);  /* any task */
+void kit_roots_get(struct kit_roots *out);      /* any task */
 int kit_wifi_cmd(int argc, char **argv);        /* the console's "wifi": the state only */
 
 #endif

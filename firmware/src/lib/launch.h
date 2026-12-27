@@ -17,6 +17,7 @@
  * OUT is the rest, cleared by the app's kit at its start and written by
  * the app. APP.BIN takes both at its start after the app (and wipes the
  * block), so each is used once. A power-off loses it.
+ * The block's last LAUNCH_KEPT_SIZE bytes are neither's: launch_kept_get.
  *
  * Each half: a 16-byte header, then records.
  *   header   u32 magic ("SBXI" IN, "SBXO" OUT), u16 version (LAUNCH_VERSION;
@@ -44,7 +45,8 @@
 
 #define LAUNCH_SIZE      RAM_LAUNCH_SIZE
 #define LAUNCH_IN_SIZE   1024u
-#define LAUNCH_OUT_SIZE  (LAUNCH_SIZE - LAUNCH_IN_SIZE)
+#define LAUNCH_KEPT_SIZE 16u
+#define LAUNCH_OUT_SIZE  (LAUNCH_SIZE - LAUNCH_IN_SIZE - LAUNCH_KEPT_SIZE)
 #define LAUNCH_HEAD      16u
 #define LAUNCH_IN_MAGIC  0x49584253u    /* "SBXI" */
 #define LAUNCH_OUT_MAGIC 0x4F584253u    /* "SBXO" */
@@ -58,6 +60,7 @@ extern uint8_t sim_launch[LAUNCH_SIZE]; /* sim/sim_main.c: no RAM_LAUNCH on a PC
 #endif
 #define LAUNCH_IN(b)  (b)
 #define LAUNCH_OUT(b) ((b) + LAUNCH_IN_SIZE)
+#define LAUNCH_KEPT(b) ((b) + LAUNCH_SIZE - LAUNCH_KEPT_SIZE)
 
 /* the tags; 0 is none */
 enum {
@@ -191,6 +194,13 @@ int launch_out_log(const uint8_t *half, uint32_t seq, int i, char *out, int size
  * line of printable ASCII, whole <NAME:LEN>data fields ending in <EOR>,
  * a CALL of 3..15 of A-Z 0-9 /, a QSO_DATE of 8 digits */
 int launch_adif_ok(const char *s, unsigned n);
+
+/* A number that every program keeps up, whoever starts it, until the power
+ * goes: @kept is LAUNCH_KEPT of the block. How often the Wi-Fi module's
+ * storage was written to for its root certificates (wifi/wifi_roots.c). 0
+ * when none was put there. */
+uint32_t launch_kept_get(const uint8_t *kept);
+void launch_kept_put(uint8_t *kept, uint32_t n);
 
 /* tune record <-> bytes (LAUNCH_TUNE_LEN) */
 void launch_tune_put(uint8_t *b, const struct launch_tune *t);

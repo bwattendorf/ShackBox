@@ -24,7 +24,8 @@
 #define LIST_X   2
 #define LIST_W   (DIG_UI_KEYS_X - 8)
 #define LINE_H   16
-#define DAYS     6                      /* 12-hour periods shown: about the next three days */
+#define DAYS     6                      /* forecast rows: about the next three days (NWS 12-hour periods) */
+#define WX_HOURS_SHOWN 3                 /* world source: the next few hours shown before the daily outlook */
 #define ALERTS   1                      /* the worst; "(+2 more)" after it */
 #define LOOK_MS  1000
 
@@ -257,6 +258,8 @@ static void draw(uint32_t now)
     struct sbx_wx_alert a;
     struct sbx_wx_current c;
     struct sbx_wx_period p;
+    struct sbx_wx_day wd;
+    struct sbx_wx_hour wh;
     struct sbx_wx_space sp;
     char t[160], age[24], path[48];
     int k = 0;
@@ -289,13 +292,30 @@ static void draw(uint32_t now)
     else
         t[0] = 0;
     lv_label_set_text(u.now, t);
-    for (int i = 0; i < st.periods && k < DAYS; i++)
-        if (!sbx_wx_period_in(u.w, i, &p) && (!now || p.end > now)) {
-            wx_period_text(u.w, &p, t, sizeof t);
-            lv_label_set_text(u.day[k++], t);
-        }
+    if (st.source == 1) {
+        /* The world source (outside NWS coverage): the next few hours,
+         * then the daily outlook fills the rest of the rows. */
+        for (int i = 0; i < st.hours && i < WX_HOURS_SHOWN && k < DAYS; i++)
+            if (!sbx_wx_hour_in(u.w, i, &wh) && (!now || wh.time + 3600 > now)) {
+                wx_hour_text(u.w, &wh, t, sizeof t);
+                lv_label_set_text(u.day[k++], t);
+            }
+        for (int i = 0; i < st.periods && k < DAYS; i++)
+            if (!sbx_wx_day_in(u.w, i, &wd)) {
+                wx_day_text(u.w, &wd, t, sizeof t);
+                lv_label_set_text(u.day[k++], t);
+            }
+    } else {
+        for (int i = 0; i < st.periods && k < DAYS; i++)
+            if (!sbx_wx_period_in(u.w, i, &p) && (!now || p.end > now)) {
+                wx_period_text(u.w, &p, t, sizeof t);
+                lv_label_set_text(u.day[k++], t);
+            }
+    }
     for (; k < DAYS; k++)
         lv_label_set_text(u.day[k], "");
+    /* the data source's credit (Open-Meteo asks for it, CC BY 4.0) */
+    lv_label_set_text(u.credit, tr(st.source == 1 ? STR_WX_CREDIT_WORLD : STR_WX_CREDIT));
     if (!sbx_wx_space_in(u.w, &sp))
         wx_space_text(&sp, t, sizeof t);
     else

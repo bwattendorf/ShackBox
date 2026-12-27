@@ -73,6 +73,9 @@ int lfont_make(const struct lfont_face *fc, void *mem, char *why, int why_n);
  * px not above its own size, else the smallest. Once, at start, before
  * the translation is used. */
 void lfont_attach(void *const mem[], const struct lfont_file *f);
+/* 1 once a fallback has been attached (lfont_attach): the card font pack
+ * (app/card_packs.c) does not attach over a translation's own font */
+int lfont_attached(void);
 /* tests: the built-in fonts' fallbacks taken away */
 void lfont_detach(void);
 

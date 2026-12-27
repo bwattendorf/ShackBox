@@ -57,6 +57,16 @@
       "der_bytes": 525,
       "not_after": "2036-06-22",
       "sha256_der": "349dfa4058c5e263123b398ae795573c4e1313c83fe68f93556cd5e8031b3c7d"
+    },
+    "Go_Daddy_Root_G2": {
+      "file": "pem/Go_Daddy_Root_G2.pem",
+      "common_name": "Go Daddy Root Certificate Authority - G2",
+      "publisher": "GoDaddy.com, Inc.",
+      "source_url": "https://certs.godaddy.com/repository",
+      "key": "RSA 2048",
+      "der_bytes": 969,
+      "not_after": "2037-12-31",
+      "sha256_der": "45140b3247eb9cc8c5b4f0d7b53091f73292089e6e5a63e2749dd3aca9198eda"
     }
   },
   "hosts": {
@@ -102,6 +112,20 @@
       "front": "Cloudflare",
       "leaf_issuer": "Let's Encrypt or Google Trust Services (rotates)",
       "note": "DVRef DV room/network lists. Cloudflare serves a Let's Encrypt (ISRG) or a Google (GTS) leaf depending on the day and the negotiated key type, so all three anchors are needed to be safe."
+    },
+    "lotw.arrl.org": {
+      "roots": ["Go_Daddy_Root_G2"],
+      "front": "not looked into",
+      "leaf_issuer": "GoDaddy TLS Intermediate CA EV - R1v1",
+      "note": "LOG SEND's upload of signed logs, only over a checked link. Seen 2026-12-26: the server sends the leaf, the intermediate, GoDaddy TLS Root CA - R1 cross-signed by G2, and G2; with G2 alone trusted it verifies. If that cross certificate is ever left out, the second below is the one to add (docs/cloud/root-certs.md).",
+      "second_not_embedded": {
+        "common_name": "GoDaddy TLS Root CA - R1",
+        "source_url": "https://certs.godaddy.com/repository",
+        "key": "RSA 4096",
+        "der_bytes": 1373,
+        "not_after": "2040-08-24",
+        "sha256_der": "25cf3da8e9b97addbf92543c2b82527c8a4e2cff2062a6483040d4b64ace719f"
+      }
     }
   }
 }

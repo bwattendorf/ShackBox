@@ -1,0 +1,10 @@
+[package]
+name = "nxdntrunk"
+description = "NXDN Type-C control channel (RCCH/CAC) receive and a receive-only trunk follower, clear calls only, from published NXDN specification descriptions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+trunkfollow = { path = "../trunkfollow" }

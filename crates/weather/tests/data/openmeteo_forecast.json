@@ -47,5 +47,21 @@
     "precipitation_probability_max": [20, 85, 60, 5],
     "wind_speed_10m_max": [22.0, 35.5, 18.0, 9.0],
     "wind_direction_10m_dominant": [230, 250, 300, 10]
+  },
+  "hourly_units": {
+    "time": "unixtime",
+    "temperature_2m": "°C",
+    "precipitation_probability": "%",
+    "weather_code": "wmo code",
+    "wind_speed_10m": "km/h",
+    "wind_direction_10m": "°"
+  },
+  "hourly": {
+    "time": [1766577600, 1766581200, 1766584800, 1766588400, 1766592000],
+    "temperature_2m": [5.3, 5.0, 4.6, 4.1, 3.8],
+    "precipitation_probability": [20, 30, 45, 60, 55],
+    "weather_code": [3, 61, 63, 71, 73],
+    "wind_speed_10m": [14.8, 16.0, 18.5, 20.0, 19.0],
+    "wind_direction_10m": [230, 235, 240, 250, 255]
   }
 }

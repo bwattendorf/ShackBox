@@ -343,9 +343,9 @@ Two points that change the plan:
   the root-certificate work (#108) is done. On an unchecked link a man in
   the middle could not forge or change a contact, but could swallow the
   file and answer "accepted". Today only WEATHER may use the unchecked
-  link (`tcp_stream.h`), so this is the owner's call (E). Every other
-  service, and LoTW's report download, sends a password or key and must
-  wait for a checked link.
+  link (`tcp_stream.h`). Decided 2026-12-26: LoTW waits for a checked link
+  like every other service. Until then the radio signs the file to the card,
+  and the owner uploads it from a PC (docs/cloud/b4-log-upload.md).
 - **POTA and SOTA are file-only**, by their own word. The radio must never
   call either. For SOTA that includes reading spots.
 

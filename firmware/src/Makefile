@@ -132,7 +132,7 @@ SL_FILES   := $(addprefix $(SL_SRC)/,device.c driver.c flowcont.c fs.c netapp.c 
                          sl_socket.c wlan.c)
 WIFI       := wifi/nwp.c wifi/wifi.c wifi/netcon.c wifi/web.c wifi/web_enc.c wifi/web_guard.c wifi/web_sess.c wifi/web_page.S wifi/hamclock_page.S wifi/udp_peer.c wifi/udp_bcast.c wifi/udp_psk.c wifi/tcp_client.c wifi/tcp_stream.c wifi/wifi_roots.c wifi/tci.c wifi/tci_server.c \
               $(SL_FILES)
-APP_SRC := app/main.c app/civil.c lib/ui_inject.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/fpga_start.c app/ids.c app/call_log.c app/call_ui.c app/call_alert.c app/alert_tone.c app/call_alert_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/battery_est.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_found.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/dig_ui.c app/cw_ui.c app/gen_tx.c app/dv_tx_cmd.c app/dv_send.c app/dv_send_ui.c app/sweep_tx.c app/bt_ui.c app/bt_cmd.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/sleep.c app/sleep_run.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_tx.c app/aprs_digi.c app/aprs_timer.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/setup_wiz.c app/setup_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c app/net_voice.c app/net_voice_ui.c app/hs_core.c app/hbp.c app/m17net.c app/ysfnet.c app/hs_frame.c app/hs_pos.c app/hs_lookup.c app/hs_net.c app/hs_card.c app/hs_pass.c app/refl_list.c app/dvdir_pick.c app/dvdir_card.c app/hs_set.c app/hs_auto.c app/hs_multi.c app/hs_nets.c app/hs_tune.c app/hs_relay.c app/hs_air.c app/hs_xcode.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c app/nt.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/bbs_cmd.c app/pkt_csma.c app/pkt_auto.c app/pkt_cfg.c app/pkt_link.c app/voc_wait.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/sstv_pic.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_tx.c app/wspr_ui.c app/splash.c app/start_why.c app/batt_low.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/fd_net.c app/fd_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c app/app_go.c app/app_tiles.c app/voice_set.c app/voice_radio.c app/voice_ui.c app/dig_cfg.c app/dig_cfg2.c app/morse_play.c app/startup_cw.c app/web_kbd.c app/web_kbd_lv.c app/cfg_file.c app/preset.c app/preset_ui.c app/pskrep.c app/pskrep_run.c app/macro_set.c app/macro_ui.c app/lookup_view.c app/https_get.c app/heard.c app/heard_run.c app/card_check.c app/card_boot.c app/bug_report.c app/bug_card.c app/band_cmd.c app/prefix_name.c app/stn_look.c app/stn_cp.c app/stn_card.c app/stn_text.c app/stn_ui.c app/stn_guard.c app/stn_own.c app/stn_touch.c app/stn_offer.c app/stn_heard.c app/cp_card.c app/cp_call.c app/cp_list.c app/cp_ui.c app/cp_tune.c app/p25net.c app/nxdnnet.c app/qso_time.c app/qso_ntp.c app/qso_log.c app/qso_entry_logic.c app/qso_needed.c app/qso_entry.c app/qso_resolve.c app/hs_refl.c app/utc_clock.c app/call_path.c app/allstar.c app/capture.c app/capture_bmp.c app/vm_core.c app/mem_extra.c
+APP_SRC := app/main.c app/civil.c lib/ui_inject.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/fpga_start.c app/ids.c app/call_log.c app/call_ui.c app/call_alert.c app/alert_tone.c app/call_alert_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/battery_est.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_found.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/dig_ui.c app/cw_ui.c app/gen_tx.c app/dv_tx_cmd.c app/dv_send.c app/dv_send_ui.c app/sweep_tx.c app/bt_ui.c app/bt_cmd.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/sleep.c app/sleep_run.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_tx.c app/aprs_digi.c app/aprs_timer.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/setup_wiz.c app/setup_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c app/net_voice.c app/net_voice_ui.c app/hs_core.c app/hbp.c app/m17net.c app/ysfnet.c app/hs_frame.c app/hs_pos.c app/hs_lookup.c app/hs_net.c app/hs_card.c app/hs_pass.c app/refl_list.c app/dvdir_pick.c app/dvdir_card.c app/hs_set.c app/hs_auto.c app/hs_multi.c app/hs_nets.c app/hs_tune.c app/hs_relay.c app/hs_air.c app/hs_xcode.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c app/nt.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/bbs_cmd.c app/pkt_csma.c app/pkt_auto.c app/pkt_cfg.c app/pkt_link.c app/voc_wait.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/sstv_pic.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_tx.c app/wspr_ui.c app/splash.c app/start_why.c app/batt_low.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/fd_net.c app/fd_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c app/app_go.c app/app_tiles.c app/voice_set.c app/voice_radio.c app/voice_ui.c app/dig_cfg.c app/dig_cfg2.c app/morse_play.c app/startup_cw.c app/web_kbd.c app/web_kbd_lv.c app/cfg_file.c app/preset.c app/preset_ui.c app/pskrep.c app/pskrep_run.c app/macro_set.c app/macro_ui.c app/lookup_view.c app/https_get.c app/heard.c app/heard_run.c app/card_check.c app/card_boot.c app/bug_report.c app/bug_card.c app/band_cmd.c app/prefix_name.c app/stn_look.c app/stn_cp.c app/stn_card.c app/stn_text.c app/stn_ui.c app/stn_guard.c app/stn_own.c app/stn_touch.c app/stn_offer.c app/stn_heard.c app/cp_card.c app/cp_call.c app/cp_list.c app/cp_ui.c app/cp_tune.c app/p25net.c app/nxdnnet.c app/qso_time.c app/qso_ntp.c app/qso_log.c app/qso_entry_logic.c app/qso_needed.c app/qso_entry.c app/qso_resolve.c app/hs_refl.c app/utc_clock.c app/call_path.c app/allstar.c app/capture.c app/capture_bmp.c app/vm_core.c app/mem_extra.c app/aprs_map.c app/aprs_map_card.c apps/map/map_draw.c app/card_packs.c fs/pack_card.c
 # The online update (app/update.c, docs/cloud/update-radio.md): the card's
 # side, the Wi-Fi transport (upd_net.c), the radio's glue and task
 # (upd_run.c), the page SET > Online Update (upd_ui.c) and the console's
@@ -324,7 +324,7 @@ MAP_SRC := apps/map/map_app.c apps/map/map_ui.c apps/map/map_render.c apps/map/m
 # (0.2 to 1.6 MB by speed) and the JSC dictionary beside it (app/js8_dict.c,
 # 3.7 MB, when the card has it); its screen app/js8_ui.c; transmit on gen_tx,
 # TXG_SRC_JS8, locked by GEN_TX_BENCH_JS8 0
-JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c apps/kit/kit_qso.c app/js8_dict.c app/js8_rx.c app/js8_tx.c app/js8_ui.c \
+JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c apps/kit/kit_qso.c app/js8_dict.c app/js8_inbox.c app/js8_rx.c app/js8_tx.c app/js8_ui.c \
             app/ft8_slot.c \
             $(KIT_STATION_OWN) $(KIT_SRC)
 # The receive-only card apps (apps/rxkit/rx_feed.h, docs/APPS.md): the
@@ -611,7 +611,10 @@ $(OUT)/obj/lib/ui_inject.o: CFLAGS += -Os
 # others' code as it is, without our warnings
 $(OUT)/obj/third_party/%.o: CFLAGS += -w
 # the host driver's headers, with our porting/user.h before TI's tree
-$(call objs,$(WIFI) apps/kit/kit_wifi.c): CFLAGS += -Iwifi/port -I$(SIMPLELINK)
+$(call objs,$(WIFI) apps/kit/kit_wifi.c wifi/cert_web.c): CFLAGS += -Iwifi/port -I$(SIMPLELINK)
+# the root certificates' table (6 kB) in every program with the Wi-Fi task;
+# written to the module and used only with SET > WLAN Set > Root certificates ON
+$(OUT)/obj/wifi/wifi_roots.o: CFLAGS += -DWIFI_ROOTS_EMBED
 # the port saves the VFP registers of tasks that ask for it
 $(OUT)/obj/$(PORT)/port.o: CFLAGS += -mfloat-abi=softfp -mfpu=vfpv3-d16
 # The VFP for the vocoders: the soft-float calling convention, as the rest
@@ -698,7 +701,7 @@ $(OUT)/obj/%.o: %.S
 # names kept apart from the C library's; no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 HOSTCC ?= gcc
-TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd divsi3 fat settings upgrade txreview_cp tx_open touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json hs_core hbp m17net ysfnet hs_frame hs_pos hs_set hs_auto hs_multi hs_nets hs_pass udp_peer hs_tune bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region rx800 radio_band radio_band800 wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv chirp_file scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx sweep_tx wspr_tx ft8_tx sstv_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib route_sim meter_draw fd_net fd_net_sim hc_feed hc_card sdcard refcal wl_text tcp_stream wl_run wlgw_run dv_tx dv_tx_air dv_send olivia_tx js8_tx tx_auto pkt_csma pkt_auto bbs_cmd pkt_link aprs_timer pkt_cfg guard audio_pair splash start_why batt_low voice_set dig_cfg dig_cfg2 tci tci_server board recover morse flash_wait web_kbd bt_frames usb_pkt layout_mem cfg_file preset wx pskrep nfm_meter macro_set p25_trunk wfm_deemph nb nr tpf mon heard https_get wx_fetch cubesat packet_mon input dsc_msg p25net nxdnnet qso_time qso_ntp qso_log qso_entry
+TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd divsi3 fat settings upgrade txreview_cp tx_open touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json hs_core hbp m17net ysfnet hs_frame hs_pos hs_set hs_auto hs_multi hs_nets hs_pass udp_peer hs_tune bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region rx800 radio_band radio_band800 wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack pack_card sd_layout lang lang_card  card_packs pota pota_spot pota_card scout replay fox_log fox_card chirp_csv chirp_file scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx sweep_tx wspr_tx ft8_tx sstv_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib route_sim meter_draw fd_net fd_net_sim hc_feed hc_card sdcard refcal wl_text tcp_stream wl_run wlgw_run dv_tx dv_tx_air dv_send olivia_tx js8_tx tx_auto pkt_csma pkt_auto bbs_cmd pkt_link aprs_timer pkt_cfg guard audio_pair splash start_why batt_low voice_set dig_cfg dig_cfg2 tci tci_server board recover morse flash_wait web_kbd bt_frames usb_pkt layout_mem cfg_file preset wx pskrep nfm_meter macro_set p25_trunk wfm_deemph nb nr tpf mon heard https_get wx_fetch cubesat packet_mon input dsc_msg p25net nxdnnet qso_time qso_ntp qso_log qso_entry
 # test_nfm_distortion: the FM receiver's THD+N and its channel filter's
 # noise bandwidth (dsp/nfm.c, #included)
 TESTS += nfm_distortion
@@ -722,6 +725,14 @@ TESTS += battery_est
 # is transport only: it forwards signed packets to shackbox-modes behind
 # the web PTT gate, counts them, and never keys or asks to transmit
 TESTS += web_mic
+# test_emg_send: the EMERGENCY page's forms-over-packet and APRS-beacon
+# pieces (app/emg_send.c, RC1 job 08), BUILT CLOSED: the master gate
+# EMG_SEND_ENABLED is 0, it keys nothing and calls no transmit path; the
+# test checks that, the beacon-comment sanitising/clamping, the form line
+# splitter and the peer-call check. It #includes the .c (no TEST_SRC); the
+# file is not in APP_SRC until the page is wired (Bruce's yes, the safety
+# review; docs/cloud/rc1-08-emergency-send.md)
+TESTS += emg_send
 # test_needed: the needed-flags module (app/needed.c) over the library's PC
 # build: a prepared log, each list's letter and shape for a set of stations,
 # 60 m and the repeater/hotspot path all "-", the grey-scale test, a stale
@@ -826,7 +837,7 @@ export TEST_SRC_dig_half := -fsanitize=address,undefined -fno-sanitize-recover=a
 export TEST_SRC_fox_log := -Iapps/fox -fsanitize=address,undefined -fno-sanitize-recover=all
 export TEST_SRC_voc_bench := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c vocoder/voc_bench.c
 # test_transfer: the apps' check, for put's APPS\NAME.BIN, and SHA-256 (Icom's files)
-export TEST_SRC_transfer := lib/app_image.c app/sha256.c remote/settings_put.c
+export TEST_SRC_transfer := lib/app_image.c app/sha256.c remote/settings_put.c tests/host/private.c
 # test_cert_recv: the certificate web upload window and its RAM buffer
 TESTS += cert_recv
 export TEST_SRC_cert_recv := app/cert_recv.c
@@ -854,20 +865,46 @@ export TEST_SRC_log_locs := app/log_locs.c
 # numbers refused, the wipes
 TESTS += logsend_flow
 LOGSEND_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_tq8_p12_seal' && echo $(SBX_MODES_HOST_LIB)))
-export TEST_SRC_logsend_flow := $(if $(LOGSEND_HOST_LIB),-DLV_CONF_INCLUDE_SIMPLE -DTQ8_TESTDATA=$(abspath ../../tools/shackbox-tq8/testdata) -Isim/include -I$(LVGL) -Iui -Itests -Iapp -Iapps/kit -Iapps/logsend -I../../crates/shackbox-ffi/include apps/logsend/logsend_loc.c apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c apps/kit/kit_random.c app/cert_store.c app/cert_store_card.c app/cert_flow.c app/cert_logic.c app/cert_recv.c app/log_locs.c app/log_locs_card.c app/dxcc.c app/dxcc_tab.c fs/fat.c fs/fat_wipe.c fs/sd_paths.c ui/entry.c ui/popup.c ui/lang.c ui/str_en.c $(LOGSEND_HOST_LIB) -lpthread -ldl,-DLOGSEND_NO_LIB)
+export TEST_SRC_logsend_flow := $(if $(LOGSEND_HOST_LIB),-DLV_CONF_INCLUDE_SIMPLE -DTQ8_TESTDATA=$(abspath ../../tools/shackbox-tq8/testdata) -Isim/include -I$(LVGL) -Iui -Itests -Iapp -Iwifi -Iapps/kit -Iapps/logsend -I../../crates/shackbox-ffi/include apps/logsend/logsend_app.c apps/logsend/logsend_loc.c apps/logsend/logsend_web.c apps/logsend/logsend_sendui.c apps/logsend/logsend_run.c apps/logsend/logsend_rows.c apps/logsend/logsend_queue.c apps/logsend/logsend_send.c app/qso_resolve.c app/timeset.c app/sha256.c apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c apps/kit/kit_random.c app/cert_store.c app/cert_store_card.c app/cert_flow.c app/cert_logic.c app/log_locs.c app/log_locs_card.c app/dxcc.c app/dxcc_tab.c fs/fat.c fs/fat_wipe.c fs/sd_paths.c ui/entry.c ui/secret_kbd.c ui/popup.c ui/lang.c ui/str_en.c $(LOGSEND_HOST_LIB) -lpthread -ldl,-DLOGSEND_NO_LIB)
 # test_entry: the entry popup's secret kind, with ui/popup.c and stand-ins for
 # LVGL (tests/host/lv_stub.h): masked, out of the web's reach, wiped
 TESTS += entry
 export TEST_SRC_entry := -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iui -Itests ui/lang.c ui/str_en.c
+# test_secret_kbd: the password's own keys (ui/secret_kbd.c), the same way
+TESTS += secret_kbd
+export TEST_SRC_secret_kbd := -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iui -Itests ui/entry.c ui/lang.c ui/str_en.c
 # test_kit_random: random bytes for a key, good ones or none (apps/kit/kit_random.c, #included)
 TESTS += kit_random
 export TEST_SRC_kit_random := -Iapps/kit
 # test_kit_guard: the date good enough to refuse a certificate by (apps/kit/kit_guard.c, #included)
 TESTS += kit_guard
 export TEST_SRC_kit_guard := -Iapps/kit -Iapp
+# test_logsend_run: LOG SEND's sending from the log to LoTW's answer, on a FAT
+# image, with the library's PC build and a server that is not there
+# (tests/logsend_card.h): what is held, a power cut at every write, nothing
+# twice, no secret on the wire or left in RAM
+TESTS += logsend_run
+export TEST_SRC_logsend_run := $(if $(LOGSEND_HOST_LIB),-DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iui -DTQ8_TESTDATA=$(abspath ../../tools/shackbox-tq8/testdata) -Itests -Iapp -Iwifi -Iapps/kit -Iapps/logsend -I../../crates/shackbox-ffi/include apps/logsend/logsend_queue.c apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c apps/logsend/logsend_rows.c app/cert_store.c app/cert_store_card.c app/cert_flow.c app/cert_logic.c app/log_locs.c app/log_locs_card.c app/dxcc.c app/dxcc_tab.c app/qso_resolve.c app/timeset.c app/sha256.c fs/fat_wipe.c $(LOGSEND_HOST_LIB) -lpthread -ldl,-DLOGSEND_NO_LIB)
+# test_logsend_job: LOG SEND's worker on a stack that is searched when it is
+# over, or ended by force: nothing of the opened key is left on it
+TESTS += logsend_job
+export TEST_SRC_logsend_job := -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iui -Iapps/logsend -Iapps/kit
+# test_logsend_queue: the upload queue's gate and never-sent decision (C4.2),
+# the LOG.STA state machine (SENT before / DONE after, a cut leaves SENT), a
+# scripted fake server, bad-login stops the service, no secret written
+TESTS += logsend_queue
+export TEST_SRC_logsend_queue := apps/logsend/logsend_queue.c
+# test_logsend_send: the sending side (apps/logsend/logsend_send.c): secrets
+# wiped on every way out, each record service's request builder and answer
+# reader driven by a fake server, the LOG.STA states a send writes, no secret
+# written. -Werror on implicit declarations (the radio compiler is strict)
+TESTS += logsend_send
+export TEST_SRC_logsend_send := apps/logsend/logsend_send.c apps/logsend/logsend_queue.c -Iwifi -Werror=implicit-function-declaration
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
+# test_md_net: "md" from the network, and while an app holds a secret (remote/debug.c)
 TESTS += md_net
+export TEST_SRC_md_net := tests/host/private.c
 # test_dvdir_card: DV GW SETUP's LIST file (app/dvdir_card.c) on a card image
 TESTS += dvdir_card
 # test_nets: the NETS app's pure helpers (apps/nets/nets_band.c, nets_view.c,
@@ -899,7 +936,11 @@ export TEST_SRC_tcp_stream := -Iwifi -Iwifi/port -I$(SIMPLELINK)
 # issue #108) against a stand-in file system; WIFI_ROOTS_EMBED pulls the real
 # generated DER table so the shipped roots are checked too
 TESTS += wifi_roots
-export TEST_SRC_wifi_roots := -DWIFI_ROOTS_EMBED -Iwifi -Iwifi/port -I$(SIMPLELINK)
+export TEST_SRC_wifi_roots := lib/launch.c lib/launch_cp.c -DWIFI_ROOTS_EMBED -Iwifi -Iwifi/port -I$(SIMPLELINK)
+# test_tls_roots: those roots and a TLS connection together (tcp_stream.c on
+# wifi_roots.c): what the module is asked, OFF and ON
+TESTS += tls_roots
+export TEST_SRC_tls_roots := lib/launch.c lib/launch_cp.c -DWIFI_ROOTS_EMBED -Iwifi -Iwifi/port -I$(SIMPLELINK)
 export TEST_SRC_wx_fetch := -Iwifi apps/weather/wx.c
 # test_upd_net: the online update's Wi-Fi transport (app/upd_net.c and
 # app/https_get.c, included by the test) on a fake module and server
@@ -908,6 +949,9 @@ export TEST_SRC_upd_net := -Iwifi app/http_req.c
 # test_upd_view: what SET > Online Update shows and lets be touched
 TESTS += upd_view
 export TEST_SRC_upd_view = -Iwifi $(LANG_SRC)
+# test_cert_web: LOG SEND's certificate page: who may send a file, and nothing left of one
+TESTS += cert_web
+export TEST_SRC_cert_web := -Iwifi -Iwifi/port -I$(SIMPLELINK) app/cert_recv.c wifi/web_guard.c wifi/web_sess.c wifi/web_enc.c
 export TEST_SRC_tci_server := -Iwifi -Iwifi/port -I$(SIMPLELINK) wifi/tci.c
 # shackbox-modes' PC build, next to the ARM library (SBX_MODES_LIB) by
 # default: set before the first test that reads it (the := lines below
@@ -915,6 +959,13 @@ export TEST_SRC_tci_server := -Iwifi -Iwifi/port -I$(SIMPLELINK) wifi/tci.c
 SBX_MODES_HOST_LIB ?= $(patsubst %/armv7a-none-eabihf/release/libshackbox_modes.a,%/release/libshackbox_modes.a,$(SBX_MODES_LIB))
 # test_battery_est (above): the estimator from the host library
 export TEST_SRC_battery_est := $(SBX_MODES_HOST_LIB) -lpthread -ldl
+# test_js8_inbox: the JS8 inbox/relay glue (app/js8_inbox.c) over the real
+# sbx_js8_inbox_* in the host library: a note stored and read back, the card
+# buffer round trip, a query queueing deliveries, the relay switch off by
+# default then on, and the pending queue. It #includes the .c; the library
+# gives the inbox. No transmit code is linked (a key-up from it is impossible).
+TESTS += js8_inbox
+export TEST_SRC_js8_inbox := $(SBX_MODES_HOST_LIB) -lpthread -ldl -I../../crates/shackbox-ffi/include
 # test_wl_run: Winlink's mail and sessions (apps/winlink/wl_run.c) on a card image,
 # with the library's PC build (a made-up CMS in a second process), else
 # the simulator's stand-in (sessions not tried)
@@ -1309,12 +1360,17 @@ export TEST_SRC_lang := -fsanitize=address,undefined -fno-sanitize-recover=all
 export TEST_SRC_themes := -fsanitize=address,undefined -fno-sanitize-recover=all
 # test_theme_card: the card part, on a card image
 export TEST_SRC_theme_card := -Iui -fsanitize=address,undefined -fno-sanitize-recover=all
+# test_pack_card: the pack gate (fs/pack_card.c) on a card image
+export TEST_SRC_pack_card := -fsanitize=address,undefined -fno-sanitize-recover=all
 # the card's font (ui/lang_font.c) with LVGL's own glyph lookup, nothing
 # drawn (tests/host/lang_font_host.c stands in for the rest)
 LFONT_SRC := -Igui -Iui -I$(LVGL) -DLV_CONF_INCLUDE_SIMPLE ui/lang_font.c tests/host/lang_font_host.c \
              $(LVGL)/src/font/lv_font.c $(LVGL)/src/font/lv_font_fmt_txt.c $(LVGL)/src/misc/lv_utils.c
 export TEST_SRC_lang_card := $(LFONT_SRC) -fsanitize=address,undefined -fno-sanitize-recover=all
 export TEST_SRC_lang_font := $(LFONT_SRC) -fsanitize=address,undefined -fno-sanitize-recover=all
+# test_card_packs: the font and icon packs loaded at start (app/card_packs.c)
+# with the real lfont machinery, on a card image
+export TEST_SRC_card_packs := $(LFONT_SRC) -fsanitize=address,undefined -fno-sanitize-recover=all
 # test_meter_draw: ui/meter.c's scales drawn on stand-ins for LVGL's
 # drawing calls, under the address checker (its tags read within them)
 export TEST_SRC_meter_draw := -Igui -Iui -I$(LVGL) -DLV_CONF_INCLUDE_SIMPLE -fsanitize=address,undefined \
@@ -1345,7 +1401,7 @@ export TEST_SRC_wx := $(if $(WX_HOST_LIB),$(WX_HOST_LIB) -lpthread -ldl,sim/fake
 HEARD_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_heard_due' && echo $(SBX_MODES_HOST_LIB)))
 export TEST_SRC_heard := $(if $(HEARD_HOST_LIB),$(HEARD_HOST_LIB) -lpthread -ldl,-DHEARD_NO_LIB)
 export TEST_SRC_preset := $(LANG_SRC) drivers/tx_guard.c \
-    $(if $(PRESET_HOST_LIB),$(PRESET_HOST_LIB) -lpthread -ldl,sim/fake_presets.c -DPRESET_FAKE_LIB)
+    $(if $(PRESET_HOST_LIB),$(PRESET_HOST_LIB) -lpthread -ldl,sim/fake_presets.c sim/fake_rptdir.c -DPRESET_FAKE_LIB)
 export TEST_SRC_dstar_pos := $(TEST_SRC_dv_area)
 # test_dstar_msg: D-STAR's TX message in the slow data, heard back by our own receiver (#123)
 TESTS += dstar_msg
@@ -1641,6 +1697,7 @@ test:
 	rt test_sd_paths python3 ../tools/test_sd_paths.py; \
 	rt test_settings_bytes python3 ../tools/test_settings_bytes.py; \
 	rt test_utc_users python3 ../tools/test_utc_users.py; \
+	rt test_secret_kbd_apps python3 ../tools/test_secret_kbd.py; \
 	rt test_log_secrets python3 ../tools/test_log_secrets.py; \
 	rt test_device_ids python3 ../tools/test_device_ids.py; \
 	rt test_fpga_link python3 ../tools/test_fpga_link.py; \
@@ -1695,7 +1752,8 @@ $(GZ)/%.js.gz: wifi/%.js ../tools/web_gz.py
 $(OUT)/obj/wifi/web_page.o: $(GZ)/web_page.html.gz $(GZ)/hotspot_page.html.gz $(GZ)/kbd_page.html.gz
 $(OUT)/obj/wifi/bbs_page.o: $(GZ)/bbs_page.html.gz
 $(OUT)/obj/wifi/hamclock_page.o: $(GZ)/hamclock_page.html.gz $(GZ)/hamclock.js.gz
-$(OUT)/obj/wifi/web_page.o $(OUT)/obj/wifi/bbs_page.o $(OUT)/obj/wifi/hamclock_page.o: CFLAGS += -Wa,-I$(GZ)
+$(OUT)/obj/wifi/cert_page.o: $(GZ)/cert_page.html.gz
+$(OUT)/obj/wifi/web_page.o $(OUT)/obj/wifi/bbs_page.o $(OUT)/obj/wifi/hamclock_page.o $(OUT)/obj/wifi/cert_page.o: CFLAGS += -Wa,-I$(GZ)
 -include $(shell find $(OUT) -path $(OUT)/sim -prune -o -name '*.d' -print 2>/dev/null)
 
 # test_tx_bands: the transmit band tables from the board (board/ic705/
@@ -1738,4 +1796,12 @@ TESTS += usb_tx
 export TEST_SRC_usb_tx := drivers/tx_guard.c
 # MAP.BIN's drawing and text (apps/map/map_draw.c), pure: the test includes it
 TESTS += map_draw
+# test_aprs_map: the street map behind the APRS radar (app/aprs_map.c, RC1
+# job 11). Over the tiled fixture map through the real reader and geometry
+# in the host library: the street map drawn into an RGB565 buffer in the
+# radar's window, our place at the centre, the ODbL credit carried, a place
+# with no map and a damaged tile handled, work too small reported. Needs
+# the host library (sbx_mapfile_*, sbx_map_*).
+TESTS += aprs_map
+export TEST_SRC_aprs_map := -DAPRS_MAP_FIXTURE="$(abspath ../../tools/mapbake/tests/ocean-tiles.o7m)" $(SBX_MODES_HOST_LIB) -lpthread -ldl
 export TEST_SRC_ardop := drivers/tx_guard.c app/sstv_pic.c

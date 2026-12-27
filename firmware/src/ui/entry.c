@@ -1,5 +1,7 @@
 /* The entry popup (entry.h): keys in the tiles' style, the text so far at
  * the top right, amber, with a '_' where the next character goes. */
+#include "FreeRTOS.h"
+#include "task.h"
 #include "entry.h"
 #include "lib.h"
 #include "popup.h"
@@ -30,7 +32,10 @@ static char title_text[40];
 static int opened;                      /* popups so far */
 static int popup;                       /* the one all this is of (ui_popup_id) */
 static uint8_t is_open, kind_now, web_enter_ok;     /* for the web keyboard (ui_entry_web_*) */
-static uint8_t secret;                  /* a radio-only passphrase: masked, never mirrored */
+static volatile uint8_t secret;         /* a radio-only passphrase: masked, never mirrored */
+static volatile uint8_t was_secret_;    /* one was open, and closed at @secret_at */
+static volatile TickType_t secret_at;
+#define DRAWN_MS 300                    /* closed: what was under it is drawn again within this */
 static uint8_t ent_closing;             /* ENT is closing the popup: its @done still needs the text */
 
 /* Zero the typed text (and the one '_'-slot byte past it) so a radio-only
@@ -75,6 +80,10 @@ static void closed(void)
      * passphrase is wiped from RAM here and now (B5.7). */
     if (secret && !ent_closing)
         wipe_text();
+    if (secret) {
+        secret_at = xTaskGetTickCount();
+        was_secret_ = 1;
+    }
     secret = 0;
     is_open = web_enter_ok = 0;         /* the web-ENT mark is cleared at every close */
     done_cb = 0;
@@ -101,6 +110,11 @@ void ui_entry_offer(const char *who)
     w = lv_obj_get_width(lv_obj_get_parent(offer)) - lv_obj_get_width(field) - 28;
     lv_obj_set_width(offer, w > 20 ? w : 20);
     lv_label_set_text(offer, w > 20 ? who : "");
+}
+
+int ui_entry_private(void)
+{
+    return secret || (was_secret_ && xTaskGetTickCount() - secret_at < pdMS_TO_TICKS(DRAWN_MS));
 }
 
 int ui_entry_now(void)

@@ -56,6 +56,47 @@ void wx_period_text(void *wx, const struct sbx_wx_period *p, char *out, int size
         ADD("  %s", p->text);
 }
 
+/* The UTC weekday of a UTC-seconds time (1970-01-01 was a Thursday). */
+static const char *wx_weekday(uint32_t t)
+{
+    static const char *const d[7] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+    return d[(t / 86400 + 4) % 7];
+}
+
+void wx_day_text(void *wx, const struct sbx_wx_day *d, char *out, int size)
+{
+    int n = 0;
+
+    out[0] = 0;
+    ADD("%s ", wx_weekday(d->date));
+    if (d->has_hi > 0 && d->has_lo > 0)
+        ADD(" %d/%d%s", wx_round10(d->hi_x10), wx_round10(d->lo_x10), sbx_wx_unit_label_in(wx, 0));
+    else if (d->has_hi > 0)
+        ADD(" %d%s", wx_round10(d->hi_x10), sbx_wx_unit_label_in(wx, 0));
+    if (d->pop >= 0)
+        ADD("  %d%%", (int)d->pop);
+    if (d->wind_hi_x10 >= 0)
+        ADD("  %s %d %s", d->wind_dir_name, wx_round10(d->wind_hi_x10), sbx_wx_unit_label_in(wx, 1));
+    if (d->text[0])
+        ADD("  %s", d->text);
+}
+
+void wx_hour_text(void *wx, const struct sbx_wx_hour *h, char *out, int size)
+{
+    int n = 0;
+
+    out[0] = 0;
+    ADD("%02dz", (int)(h->time / 3600 % 24));   /* the hour, UTC */
+    if (h->has_temp > 0)
+        ADD(" %d%s", wx_round10(h->temp_x10), sbx_wx_unit_label_in(wx, 0));
+    if (h->pop >= 0)
+        ADD("  %d%%", (int)h->pop);
+    if (h->wind_x10 >= 0)
+        ADD("  %s %d %s", h->wind_dir_name, wx_round10(h->wind_x10), sbx_wx_unit_label_in(wx, 1));
+    if (h->text[0])
+        ADD("  %s", h->text);
+}
+
 void wx_current_text(void *wx, const struct sbx_wx_current *c, char *out, int size)
 {
     int n = 0;
@@ -104,6 +145,7 @@ const char *wx_res_name(int res)
         [SBX_WX_RES_FORECAST] = "the forecast", [SBX_WX_RES_STATIONS] = "the station list",
         [SBX_WX_RES_OBS] = "the conditions now", [SBX_WX_RES_SCALES] = "the NOAA scales",
         [SBX_WX_RES_KP] = "Kp", [SBX_WX_RES_F107] = "the solar flux", [SBX_WX_RES_GEOMAG] = "the A index",
+        [SBX_WX_RES_WORLD] = "the forecast",
     };
 
     return res > 0 && res < (int)(sizeof names / sizeof names[0]) && names[res] ? names[res] : "?";

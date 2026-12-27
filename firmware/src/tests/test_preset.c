@@ -12,6 +12,7 @@
 #include "rtos.h"                       /* first: the counted heap the list is lent from */
 #include "host.h"
 #include "log.h"
+#include "shackbox_rptdir.h"
 #include "../app/menu_nav.c"
 #include "../app/page_mem.c"
 #include "../app/preset.c"
@@ -289,6 +290,201 @@ static void test_lend(void)
     CHECK_EQ(xPortGetFreeHeapSize(), before);
 }
 
+/* the editor's file text: the header, then one line a preset, read back
+ * to the same list (the mode settings a preset carries round-trip too) */
+static void test_file_text(void)
+{
+    static char buf[8 * 1024];
+    struct sbx_preset a, b;
+    void *w2;
+    int n, len;
+
+    CHECK(sbx_preset_defaults_in(w) >= 5);
+    /* one with every setting a preset may carry */
+    CHECK_EQ(sbx_preset_get_in(w, 0, &a), 0);
+    a.ft8_offset_hz = 1200, a.cw_wpm = 22, a.cw_pitch_hz = 700;
+    strcpy(a.aprs_path, "WIDE1-1,WIDE2-1");
+    a.duplex_hz = -600000, a.tone_dhz = 1000, a.dcs = 23;
+    CHECK_EQ(sbx_preset_set_in(w, 0, &a), 0);
+    n = sbx_preset_count_in(w);
+    len = preset_file_text(w, buf, sizeof buf);
+    CHECK(len > 0);
+    CHECK_EQ(buf[0], '#');               /* the header first */
+    CHECK_EQ(buf[len - 1], '\n');
+    CHECK_EQ(buf[len], 0);
+    w2 = preset_open();
+    CHECK(w2 != 0);
+    preset_load(w2, buf, len);
+    CHECK_EQ(sbx_preset_count_in(w2), n);
+    for (int i = 0; i < n; i++) {
+        CHECK_EQ(sbx_preset_get_in(w, i, &a), 0);
+        CHECK_EQ(sbx_preset_get_in(w2, i, &b), 0);
+        CHECK_STR(b.name, a.name);
+        CHECK_EQ(b.freq_hz, a.freq_hz);
+        CHECK_EQ(b.mode, a.mode);
+        CHECK_EQ(b.filter, a.filter);
+        CHECK_EQ(b.page, a.page);
+        CHECK_EQ(b.ft8_offset_hz, a.ft8_offset_hz);
+        CHECK_EQ(b.cw_wpm, a.cw_wpm);
+        CHECK_EQ(b.cw_pitch_hz, a.cw_pitch_hz);
+        CHECK_STR(b.aprs_path, a.aprs_path);
+        CHECK_EQ(b.duplex_hz, a.duplex_hz);
+        CHECK_EQ(b.tone_dhz, a.tone_dhz);
+        CHECK_EQ(b.dcs, a.dcs);
+    }
+    preset_close(w2);
+    /* too small a buffer: refused, not a half file */
+    CHECK_EQ(preset_file_text(w, buf, 10), -1);
+}
+
+/* stepping the enumerated fields wraps and clamps */
+static void test_steps(void)
+{
+    CHECK_EQ(preset_mode_step(SBX_PRESET_MODE_LSB, 1), SBX_PRESET_MODE_USB);
+    CHECK_EQ(preset_mode_step(SBX_PRESET_MODE_LSB, -1), SBX_PRESET_MODE_NXDN96);
+    CHECK_EQ(preset_mode_step(SBX_PRESET_MODE_NXDN96, 1), SBX_PRESET_MODE_LSB);
+    CHECK_EQ(preset_mode_step(99, 1), SBX_PRESET_MODE_LSB);
+    CHECK_EQ(preset_page_step(SBX_PRESET_PAGE_MAIN, -1), SBX_PRESET_PAGE_DV);
+    CHECK_EQ(preset_page_step(SBX_PRESET_PAGE_DV, 1), SBX_PRESET_PAGE_MAIN);
+    CHECK_EQ(preset_filter_step(1, -1), 3);
+    CHECK_EQ(preset_filter_step(3, 1), 1);
+    CHECK_EQ(preset_filter_step(2, 1), 3);
+    CHECK_EQ(preset_filter_step(9, 1), 1);
+}
+
+/* the shift, tone and path tables the editor steps through */
+static void test_tables(void)
+{
+    char t[32];
+
+    CHECK(preset_shift_count() >= 3);
+    CHECK_EQ(preset_shift_hz(0), 0);
+    preset_shift_text(0, t, sizeof t);
+    CHECK_STR(t, "none");
+    preset_shift_text(-600000, t, sizeof t);
+    CHECK_STR(t, "-600 kHz");
+    preset_shift_text(5000000, t, sizeof t);
+    CHECK_STR(t, "+5.000 MHz");
+    CHECK_EQ(preset_shift_hz(preset_shift_index(-600000)), -600000);
+    CHECK_EQ(preset_shift_index(12345), 0);
+
+    CHECK(preset_tone_count() >= 50);
+    CHECK_EQ(preset_tone_dhz(0), 0);
+    preset_tone_text(0, t, sizeof t);
+    CHECK_STR(t, "none");
+    preset_tone_text(1000, t, sizeof t);
+    CHECK_STR(t, "100.0 Hz");
+    CHECK_EQ(preset_tone_dhz(preset_tone_index(1000)), 1000);
+    CHECK_EQ(preset_tone_index(3), 0);   /* not a standard tone */
+
+    CHECK(preset_path_count() >= 2);
+    CHECK_STR(preset_path_at(0), "");
+    CHECK_EQ(preset_path_index("WIDE1-1,WIDE2-1"), 2);
+    CHECK_STR(preset_path_at(2), "WIDE1-1,WIDE2-1");
+    CHECK_EQ(preset_path_index("ZZZ"), 0);
+}
+
+/* the editor: set appends and replaces, bad values and a used name are
+ * refused, remove keeps the order, 32 is the most */
+static void test_set_remove(void)
+{
+    struct sbx_preset p = { 0 }, q;
+
+    sbx_preset_clear_in(w);
+    p.freq_hz = 14074000, p.mode = SBX_PRESET_MODE_USB, p.filter = 1, p.page = SBX_PRESET_PAGE_FT8;
+    p.ft8_offset_hz = p.cw_wpm = p.cw_pitch_hz = -1;
+    strcpy(p.name, "A");
+    CHECK_EQ(sbx_preset_set_in(w, 0, &p), 0);          /* append */
+    CHECK_EQ(sbx_preset_count_in(w), 1);
+    strcpy(p.name, "B");
+    CHECK_EQ(sbx_preset_set_in(w, 1, &p), 0);
+    CHECK_EQ(sbx_preset_count_in(w), 2);
+    /* a used name (another slot) is refused */
+    strcpy(p.name, "A");
+    CHECK_EQ(sbx_preset_set_in(w, 1, &p), -SBX_PRESET_E_DUPLICATE);
+    /* replacing a slot with its own name is fine */
+    CHECK_EQ(sbx_preset_get_in(w, 0, &q), 0);
+    q.filter = 2;
+    CHECK_EQ(sbx_preset_set_in(w, 0, &q), 0);
+    CHECK_EQ(sbx_preset_get_in(w, 0, &q), 0);
+    CHECK_EQ(q.filter, 2);
+    /* bad values */
+    strcpy(p.name, "");
+    CHECK_EQ(sbx_preset_set_in(w, 0, &p), -SBX_PRESET_E_NAME);
+    strcpy(p.name, "Z");
+    p.freq_hz = 0;
+    CHECK_EQ(sbx_preset_set_in(w, 2, &p), -SBX_PRESET_E_FREQ);
+    p.freq_hz = 14074000, p.filter = 4;
+    CHECK_EQ(sbx_preset_set_in(w, 2, &p), -SBX_PRESET_E_FILTER);
+    /* a mode or page the line format cannot name reads back as a bad value */
+    p.filter = 1, p.mode = 99;
+    CHECK_EQ(sbx_preset_set_in(w, 2, &p), -SBX_PRESET_E_VALUE);
+    p.mode = SBX_PRESET_MODE_USB, p.page = 99;
+    CHECK_EQ(sbx_preset_set_in(w, 2, &p), -SBX_PRESET_E_VALUE);
+    CHECK_EQ(sbx_preset_count_in(w), 2);               /* nothing added */
+    /* remove the middle, order kept */
+    strcpy(p.name, "C"), p.page = SBX_PRESET_PAGE_MAIN;
+    CHECK_EQ(sbx_preset_set_in(w, 2, &p), 0);
+    CHECK_EQ(sbx_preset_remove_in(w, 1), 0);           /* drop B */
+    CHECK_EQ(sbx_preset_count_in(w), 2);
+    CHECK_EQ(sbx_preset_get_in(w, 0, &q), 0);
+    CHECK_STR(q.name, "A");
+    CHECK_EQ(sbx_preset_get_in(w, 1, &q), 0);
+    CHECK_STR(q.name, "C");
+    CHECK_EQ(sbx_preset_remove_in(w, 9), -1);
+    /* fill to 32, one more is refused */
+    sbx_preset_clear_in(w);
+    for (int i = 0; i < SBX_PRESET_MAX; i++) {
+        char nm[8];
+
+        format(nm, sizeof nm, "P%d", i);
+        strcpy(p.name, nm);
+        CHECK_EQ(sbx_preset_set_in(w, i, &p), 0);
+    }
+    strcpy(p.name, "over");
+    CHECK_EQ(sbx_preset_set_in(w, SBX_PRESET_MAX, &p), -SBX_PRESET_E_FULL);
+}
+
+/* "nearest repeaters" as presets, from the last repeater-directory search */
+static void test_nearest(void)
+{
+    struct sbx_preset p;
+    int found_fm = 0, found_dmr = 0;
+
+    static const char *const csv[] = {
+        "Frequency,Offset,Tone,Mode,Call,Name,Lat,Lon",
+        "146.940,-0.600,100.0,FM,Q1ABC,Hill,41.0,-71.0",
+        "445.000,+5.000,,DMR,Q2DEF,Tower,41.001,-71.0",
+    };
+
+    CHECK_EQ(sbx_rptdir_begin(410000000, -710000000, 0, 0, 0, -1, 0), 0);
+    for (unsigned i = 0; i < sizeof csv / sizeof csv[0]; i++)
+        sbx_rptdir_line(csv[i], (int)strlen(csv[i]));
+    CHECK_EQ(sbx_rptdir_count(), 2);
+    sbx_preset_clear_in(w);
+    CHECK_EQ(sbx_preset_add_nearest_in(w, 5), 2);
+    for (int i = 0; i < sbx_preset_count_in(w); i++) {
+        CHECK_EQ(sbx_preset_get_in(w, i, &p), 0);
+        if (p.mode == SBX_PRESET_MODE_FM && p.freq_hz == 146940000) {
+            found_fm = 1;
+            CHECK_EQ(p.page, SBX_PRESET_PAGE_MAIN);
+            CHECK_EQ(p.duplex_hz, -600000);
+            CHECK_EQ(p.tone_dhz, 1000);
+            CHECK(p.name[0] == 'Q');
+        }
+        if (p.mode == SBX_PRESET_MODE_DMR && p.freq_hz == 445000000) {
+            found_dmr = 1;
+            CHECK_EQ(p.page, SBX_PRESET_PAGE_DV);
+            CHECK_EQ(p.duplex_hz, 5000000);
+        }
+    }
+    CHECK(found_fm);
+    CHECK(found_dmr);
+    /* adding again adds nothing: the names are already in the list */
+    CHECK_EQ(sbx_preset_add_nearest_in(w, 5), 0);
+    CHECK_EQ(sbx_preset_count_in(w), 2);
+}
+
 int main(void)
 {
     w = preset_open();
@@ -299,6 +495,11 @@ int main(void)
     test_refused();
     test_pages();
     test_texts();
+    test_file_text();
+    test_steps();
+    test_tables();
+    test_set_remove();
+    test_nearest();
     preset_close(w);
     w = 0;
     test_lend();

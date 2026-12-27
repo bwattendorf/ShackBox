@@ -423,11 +423,11 @@ mod tests {
     #[test]
     fn parse_adif_header_and_records() {
         let adif = b"a log\n<ADIF_VER:5>3.1.4<EOH>\
-                     <CALL:5>K1XYZ<BAND:3>20M<MODE:3>FT8<QSO_DATE:8>20261225<TIME_ON:6>180500<EOR>\
+                     <CALL:5>Q1XYZ<BAND:3>20M<MODE:3>FT8<QSO_DATE:8>20261225<TIME_ON:6>180500<EOR>\
                      <CALL:5>K9ABC<BAND:3>40M<MODE:2>CW<QSO_DATE:8>20261224<TIME_ON:4>1200<EOR>";
         let qsos = parse_adif(adif);
         assert_eq!(qsos.len(), 2);
-        assert_eq!(get(&qsos[0], "CALL"), "K1XYZ");
+        assert_eq!(get(&qsos[0], "CALL"), "Q1XYZ");
         assert_eq!(get(&qsos[0], "MODE"), "FT8");
         assert_eq!(get(&qsos[1], "BAND"), "40M");
     }
@@ -435,7 +435,7 @@ mod tests {
     #[test]
     fn build_qso_maps_fields() {
         let q: Qso = vec![
-            ("CALL".into(), "K1XYZ".into()),
+            ("CALL".into(), "Q1XYZ".into()),
             ("BAND".into(), "20M".into()),
             ("MODE".into(), "MFSK".into()),
             ("SUBMODE".into(), "FT4".into()),
@@ -444,7 +444,7 @@ mod tests {
             ("MY_GRIDSQUARE".into(), "FN42".into()),
         ];
         let (loc, con) = build_qso(&q);
-        assert_eq!(con.call, "K1XYZ");
+        assert_eq!(con.call, "Q1XYZ");
         assert_eq!(con.mode, "FT4"); // SUBMODE wins over MODE
         assert_eq!(con.qso_date, "2026-12-25");
         assert_eq!(con.qso_time, "18:05:00Z");

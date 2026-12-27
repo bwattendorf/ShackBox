@@ -608,7 +608,14 @@ radio's pages are still the remaining work.
 
 ### JS8Call (JS8)
 
-Status: In progress (issue #125).
+Status: In progress (issue #125). Inbox and relay built 2026-12-26 (RC1
+job 17, branch cloud/rc1-17-js8-inbox): `crates/js8` `inbox` (MSG, MSG TO:,
+QUERY MSGS and the `>` one-hop relay, with the card file JS8INBOX.BIN),
+the `sbx_js8_inbox_*` C interface, and the JS8.BIN glue (app/js8_inbox.c:
+relay off by default, nothing keys by itself, a console `inbox` command).
+PC- and host-tested (cargo 19, C interface 40, app glue 41 checks, 0
+failed); the on-screen view and the radio test are the merge step. See
+docs/cloud/rc1-17-js8-inbox.md and docs/JS8.md.
 
 Research 2026-12-24: no clean published description covers JS8's
 LDPC(174,87) matrix, its message packing or its text tables (varicode and
@@ -1060,6 +1067,16 @@ Status: In progress.
   encrypted calls skipped (other modes don't flag encryption);
   SCANLOG.CSV heard log (rotates at 64 KB). 7.3 KB heap only while
   scanning. Trunking: phase 2.
+  Trunk following (2026-12-26, RC1 job 19, shackbox-modes, host-tested, NOT
+  on a radio): P25 Phase 1 (crates/p25trunk) and now DMR Tier III
+  (crates/dmrtrunk) and NXDN Type-C (crates/nxdntrunk) over a shared
+  receive-only follower (crates/trunkfollow), with the C interface
+  (sbx_p25t_* / sbx_dmrt_* / sbx_nxdnt_*). Receive only, clear calls only;
+  band plan from the operator's file for DMR/NXDN. P25 Phase 2 (TDMA) voice
+  framing is built (crates/p25p2, sbx_p25p2_*). Left for the laptop: the
+  firmware TRUNK.CSV readers and page wiring, and the radio checks (the DMR
+  CSBK CRC mask, the NXDN CRC convention, the grant field positions). See
+  firmware/docs/SCANNER.md and docs/cloud/rc1-19-trunking.md.
   Channel lists: the user's own file on the card (a simple CSV, documented),
   plus an import of CHIRP-style CSV; no frequency database is shipped
   (RadioReference's data may not be redistributed: check its terms before
@@ -1170,6 +1187,22 @@ Status: In progress.
   is only a placeholder); (8) the nightly UI test walking the preset page;
   (9) workbench entry on the site moves to Added only after it runs on a
   radio.
+  Status (2026-12-26, cloud/rc1-09-presets, job 09): the firmware page and
+  editor are built and simulator-tested. app/preset.c + app/preset_ui.c:
+  the list, tune and open-page (1-3 above), the on-radio editor writing
+  \SHACKBOX\CONFIG\PRESETS.TXT with NEW/EDIT/DELETE and SAVE (the editor
+  edits name/frequency/mode/filter/page and the mode settings that bear on
+  the preset: FT8 offset, keyer WPM/pitch, APRS path, repeater shift,
+  CTCSS tone, DCS), and an ADD RPT key that adds the nearest repeaters from
+  the last RPT DIR search (5 above). test_preset.c covers the editor logic
+  against the real library (441 checks) and the fake (438); tools/
+  test_tx_paths.py (81,025 checks) proves the page and editor never tune a
+  transmit frequency, key, or touch Transmit, the power cap, the PTT or RF
+  POWER. The web page editor (6) exists at web/presets.html; applying a
+  preset's mode settings when you tune it (4) stays out on purpose, since
+  tone and duplex are transmit-side and the preset page is kept clear of
+  settings writes; the preset only carries them, shown not set. Not done:
+  a radio test (8, 9), the default-frequency region review (7).
 
 ### POTA/SOTA mode
 
@@ -1306,6 +1339,14 @@ Status: In progress.
   stack) with no laptop. Anything that keys up still goes through the
   transmit switch, power cap and watchdog; the mode never turns transmit
   on by itself. Add it to shackbox.app once tested on the radio.
+- Sending, built closed (RC1 job 08, 2026-12-26): the APRS emergency
+  beacon and ICS-213 / radiogram forms over packet are the page's own
+  transmit moves, which wait for Bruce's yes and a safety review. Their
+  logic is built and host-tested in `firmware/src/app/emg_send.c`
+  (beacon comment, form-to-packet line split, peer-call check) but kept
+  closed: `EMG_SEND_ENABLED` is 0, the file is not in APP.BIN, and the
+  EMERGENCY page still never transmits (`tools/test_tx_paths.py`). What
+  opening it needs is in docs/EMERGENCY.md "Sending (built closed)".
 
 ### Fox hunting and direction finding
 
@@ -1433,6 +1474,18 @@ Status: Planned.
   site workbench (In progress). Outside the US no source is chosen yet
   (the page says "US only"); the radar/precip map is not built (needs a
   source whose terms allow it).
+  RC1 update (job 06, branch cloud/rc1-06-weather; PC/host-tested, not on a
+  radio): the outside-US source is now wired. Open-Meteo is fetched when
+  /points says the place is outside NWS coverage (planner fallback), giving
+  current + daily + an hour-by-hour forecast; the WEATHER page shows the
+  next hours then the daily outlook, with the "Weather data by
+  Open-Meteo.com" credit (CC BY 4.0). A WX tile on the FUNCTION popup opens
+  the page. Radar picture: a free global source (RainViewer) allows personal
+  use with attribution but is PNG map tiles the radio cannot render, so it
+  is not built; terms and the recommendation are in
+  docs/cloud/rc1-06-weather.md. Still to do: the radio checks, persisting
+  the world forecast in the cache, a place name outside the US, and the
+  no-US-source gap is now closed.
 
 ### HamClock web page
 
@@ -1494,6 +1547,23 @@ Status: In progress.
   docs/MAP_FORMAT.md; until then the credit is a kind 0 place label at the
   area's south-west corner); (7) later: relations (big lakes; mapbake
   lacks them too), ready-made maps per state on the site, docs/MAPS.md.
+  Status (2026-12-26, RC1 job 11, branch cloud/rc1-11-street-map; step (5)
+  above, the radar side): the street map is drawn behind the APRS radar's
+  dots, not a whole MAP app. app/aprs_map.c (pure, host-tested) draws the
+  map for the radar's own view (our place centred, the same metres a pixel
+  as the dots) into an RGB565 buffer, reusing the MAP app's reader
+  (sbx_mapfile_*), the APRS geometry (sbx_map_*) and map_draw's rasteriser;
+  test_aprs_map runs it over the ocean-tiles fixture (27 checks, 0 failed).
+  app/aprs_map_card.c (remote task) scans \SHACKBOX\MAPS, lends the buffer
+  from the heap only while the overlay is on (page_mem; refused gracefully),
+  and renders; aprs_ui.c puts the canvas behind the dots and shows the ODbL
+  credit. Off by default (settings 1012); console `aprs map on|off`.
+  Receive only, tx_guard untouched. NOT on a radio, NOT ARM-built (the
+  cloud cannot): the LVGL wiring, the heap headroom for the ~166 KB block
+  and that it does not slow the radar are the laptop's and the bench's.
+  Pan/zoom-by-touch of the map itself and the attribution-label kind are
+  still the full MAP-app item, not this overlay. See
+  docs/cloud/rc1-11-street-map.md.
 
 ## Apps & UI
 
@@ -1760,6 +1830,18 @@ Status: In progress.
   moves them to CONFIG with a migration), DMM logs. PACK.TXT manifest
   parser only (fuzzed). One path module, src/fs/sd_paths.c, with a test
   that no other code spells a card path. docs/SD_LAYOUT.md. NOT on a radio.
+  Status (2026-12-26, cloud/rc1-12-themes-packs, RC1 job 12; PC-tested,
+  NOT on a radio): the pack parser is now wired through one gate,
+  fs/pack_card.c (a missing, bad, oversize or wrong-kind PACK.TXT, no heap
+  and a card error all keep the built-in default: a damaged pack never
+  stops the start). \SHACKBOX\FONTS and \SHACKBOX\ICONS are made at start.
+  app/card_packs.c loads a UI font pack (FONTS\PACK.TXT KIND=fonts +
+  UI.FNT, made the built-in fonts' fallback through lfont; off with
+  pad_j12[1] or behind a translation's own font) and finds+lists the valid
+  icon packs under ICONS (logged; pad_j12[0] and the actual icon drawing
+  are the renderer's next step). Tests: test_pack_card (50), test_card_packs
+  (39, with the real lfont machinery). The browser pack tools on the site
+  are job 10's.
 
 ### Japanese menus
 

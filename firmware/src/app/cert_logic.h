@@ -60,13 +60,15 @@ int cert_file_message(int kind, int pw_state, int old_format, int from_card);
  * 0 if it must be refused (the web way). */
 int cert_nopass_taken(int from_card);
 
-/* Does the certificate's issuer common name @cn (NUL-ended, any case) read
- * as the ARRL's LoTW certificate authority (B5.5: an issuer that is not the
- * ARRL's marks a test certificate, CERT_W_NON_ARRL)? Best-effort from the
- * name alone -- true when it mentions "ARRL" and is not a "TEST" or
- * "...not the ARRL" CA (the made-up test CA reads false); to be confirmed
- * against a real LoTW certificate on the radio (B4.7). @cn may be "". */
-int cert_issuer_is_arrl(const char *cn);
+/* Does the certificate's issuer, its common name @cn and its organisation
+ * @org (NUL-ended, any case, may be ""), read as the ARRL's LoTW certificate
+ * authority (B5.5)? An issuer that is not the ARRL's marks a TEST
+ * certificate (CERT_W_NON_ARRL): it signs to the card and is never sent.
+ * A user's certificate shown in public has O=American Radio Relay League,
+ * OU=Logbook of the World, CN=Logbook of the World Production CA: no "ARRL"
+ * in the name. By the names alone: whether the ARRL really signed it, LoTW
+ * says. */
+int cert_issuer_is_arrl(const char *cn, const char *org);
 
 /* A date's day ordinal (proleptic Gregorian), for comparisons. 0 for y == 0. */
 int32_t cert_date_ord(struct cert_date d);
@@ -96,7 +98,8 @@ int cert_covers_qso(const struct cert_fields *c, struct cert_date date);
 
 /* Pick the certificate to sign a contact with (B5.5): the one whose call is
  * @station_call and whose QSO range covers @qso_date; if more than one fits,
- * the one whose QSO range ends later (an open end is the latest). Returns the
+ * the ARRL's before a test one, then the one whose QSO range ends later (an
+ * open end is the latest), then the one valid from the later day. Returns the
  * index into @certs, or -1 if none fits (the contact is held). */
 int cert_pick(const struct cert_fields *certs, int n,
               const char *station_call, struct cert_date qso_date);

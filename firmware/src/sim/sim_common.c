@@ -327,6 +327,13 @@ int sim_common(int argc, char **argv)
                (unsigned long)(mon.total_size - mon.free_size), (unsigned long)mon.free_size, timers);
         return 0;
     }
+    if (same_text(argv[0], "ui") && argc == 5 && same_text(argv[1], "touch") &&
+        (same_text(argv[2], "down") || same_text(argv[2], "up"))) {     /* a finger that stays: a picture meanwhile */
+        char b[40];
+
+        snprintf(b, sizeof b, "touch %s %s %s", argv[2], argv[3], argv[4]);
+        return ui_remote_input(b) ? 0 : -1;
+    }
     if (same_text(argv[0], "ui") && argc == 5 && same_text(argv[1], "touch"))
         return touch_held(argv + 1) ? (fprintf(stderr, "sim: ui touch X Y MS: X, Y on the screen\n"), -1) : 0;
     /* an SD card fault (tools/test_sim_card_faults.py) and the soak tests'

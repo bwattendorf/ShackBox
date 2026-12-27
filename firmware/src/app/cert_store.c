@@ -160,7 +160,7 @@ int cert_rec_parse(const uint8_t *data, uint32_t len, struct cert_rec *r)
 
 /* ---- the store ---- */
 
-/* read + parse slot: 1 present (and *@r), 0 empty, -1 card error */
+/* read + parse slot: CERT_USED (and *@r), CERT_DAMAGED, 0 empty, -1 card error */
 static int slot_rec(const struct cert_io *io, int slot, struct cert_rec *r)
 {
     uint8_t buf[CERT_REC_MAX];
@@ -170,9 +170,31 @@ static int slot_rec(const struct cert_io *io, int slot, struct cert_rec *r)
         return 0;
     if (rv < 0)
         return -1;
-    if (cert_rec_parse(buf, len, r))
-        return 0;                       /* garbage: treat the slot as empty */
-    return 1;
+    if (rv == CERT_IO_BAD || cert_rec_parse(buf, len, r)) {
+        memset(r, 0, sizeof *r);        /* garbage, and a key beside it: not ours to write over */
+        r->f.dxcc = -1;
+        return CERT_DAMAGED;
+    }
+    return CERT_USED;
+}
+
+int cert_store_tidy(const struct cert_io *io)
+{
+    int n = 0, s;
+
+    for (s = 0; s < CERT_SLOTS; s++) {
+        int at = io->state(io->ctx, s);
+
+        if (at < 0)
+            return -1;
+        if (at != CERT_AT_RESTS)
+            continue;
+        if (io->wipe(io->ctx, s, CERT_WHICH_SEA) < 0 || io->wipe(io->ctx, s, CERT_WHICH_CER) < 0 ||
+            io->wipe(io->ctx, s, CERT_WHICH_CRT) < 0)
+            return -1;
+        n++;
+    }
+    return n;
 }
 
 int cert_store_list(const struct cert_io *io, struct cert_rec recs[CERT_SLOTS],
@@ -187,12 +209,12 @@ int cert_store_list(const struct cert_io *io, struct cert_rec recs[CERT_SLOTS],
             return -1;
         }
         used[s] = rv;
-        n += rv;
+        n += rv != 0;
     }
     return n;
 }
 
-int cert_store_find(const struct cert_io *io, const char *call, int32_t dxcc)
+int cert_store_find(const struct cert_io *io, const char *call, int32_t dxcc, int arrl)
 {
     int s;
     struct cert_rec r;
@@ -200,7 +222,7 @@ int cert_store_find(const struct cert_io *io, const char *call, int32_t dxcc)
         int rv = slot_rec(io, s, &r);
         if (rv < 0)
             return -2;
-        if (rv && r.f.dxcc == dxcc && str_eq((const char *)r.f.call, call))
+        if (rv == CERT_USED && r.f.dxcc == dxcc && !r.f.issuer_is_arrl == !arrl && str_eq((const char *)r.f.call, call))
             return s;
     }
     return -1;
@@ -221,13 +243,14 @@ int cert_store_free_slot(const struct cert_io *io)
 }
 
 int cert_store_add(const struct cert_io *io, const struct cert_rec *r,
+                   const uint8_t *cert_der, uint32_t cert_der_len,
                    const uint8_t *sealed, uint32_t sealed_len)
 {
     uint8_t crt[CERT_REC_MAX];
     struct cert_rec check;
     int old, new_slot, n;
 
-    old = cert_store_find(io, (const char *)r->f.call, r->f.dxcc);
+    old = cert_store_find(io, (const char *)r->f.call, r->f.dxcc, r->f.issuer_is_arrl);
     if (old == -2)
         return CERT_ADD_IO;
 
@@ -238,25 +261,39 @@ int cert_store_add(const struct cert_io *io, const struct cert_rec *r,
     if (new_slot < 0)
         return CERT_ADD_FULL;           /* a replace needs a free slot too */
 
-    /* the key first, then the public record: an interrupted write leaves
-     * the new slot without a Cn.CRT (so it does not list) while the old is
-     * still whole */
+    /* the key first, then the public certificate DER, then the public
+     * record: the Cn.CRT is written last, so a complete (listing) slot
+     * always has its key and its DER too, while an interrupted write leaves
+     * the new slot without a Cn.CRT (it does not list) and the old whole */
     if (io->put(io->ctx, new_slot, CERT_WHICH_SEA, sealed, sealed_len) < 0)
         return CERT_ADD_IO;
+    /* with none, not one that a power cut left there of another certificate */
+    if (!cert_der_len && io->wipe(io->ctx, new_slot, CERT_WHICH_CER) < 0) {
+        io->wipe(io->ctx, new_slot, CERT_WHICH_SEA);
+        return CERT_ADD_IO;
+    }
+    if (cert_der_len &&
+        io->put(io->ctx, new_slot, CERT_WHICH_CER, cert_der, cert_der_len) < 0) {
+        io->wipe(io->ctx, new_slot, CERT_WHICH_SEA);
+        return CERT_ADD_IO;
+    }
     n = cert_rec_write(r, crt, sizeof crt);
     if (n < 0) {
+        io->wipe(io->ctx, new_slot, CERT_WHICH_CER);
         io->wipe(io->ctx, new_slot, CERT_WHICH_SEA);    /* tidy the orphan key */
         return CERT_ADD_IO;
     }
     if (io->put(io->ctx, new_slot, CERT_WHICH_CRT, crt, (uint32_t)n) < 0) {
         io->wipe(io->ctx, new_slot, CERT_WHICH_CRT);
+        io->wipe(io->ctx, new_slot, CERT_WHICH_CER);
         io->wipe(io->ctx, new_slot, CERT_WHICH_SEA);
         return CERT_ADD_IO;
     }
 
     /* check the new slot is readable before touching the old one */
-    if (slot_rec(io, new_slot, &check) != 1) {
+    if (slot_rec(io, new_slot, &check) != CERT_USED || !str_eq(check.f.call, r->f.call) || check.f.dxcc != r->f.dxcc) {
         io->wipe(io->ctx, new_slot, CERT_WHICH_CRT);
+        io->wipe(io->ctx, new_slot, CERT_WHICH_CER);
         io->wipe(io->ctx, new_slot, CERT_WHICH_SEA);
         return CERT_ADD_IO;
     }
@@ -265,11 +302,23 @@ int cert_store_add(const struct cert_io *io, const struct cert_rec *r,
      * key first (B5.5 Replace, B5.7). A crash here leaves the new whole. */
     if (old >= 0 && old != new_slot) {
         if (io->wipe(io->ctx, old, CERT_WHICH_SEA) < 0)
-            return CERT_ADD_IO;
-        if (io->wipe(io->ctx, old, CERT_WHICH_CRT) < 0)
-            return CERT_ADD_IO;
+            return new_slot | CERT_ADD_OLD_KEPT;
+        /* no secret, but the ham's name and e-mail: if one fails, the next
+         * look at the store does it (cert_store_tidy) */
+        io->wipe(io->ctx, old, CERT_WHICH_CER);
+        io->wipe(io->ctx, old, CERT_WHICH_CRT);
     }
     return new_slot;
+}
+
+int cert_store_read_der(const struct cert_io *io, int slot, uint8_t *buf,
+                        uint32_t cap, uint32_t *len)
+{
+    if (slot < 0 || slot >= CERT_SLOTS)
+        return -1;
+    if (!io->read_der)
+        return CERT_IO_NONE;        /* a provider that predates Cn.DER */
+    return io->read_der(io->ctx, slot, buf, cap, len);
 }
 
 int cert_store_remove(const struct cert_io *io, int slot)
@@ -278,6 +327,8 @@ int cert_store_remove(const struct cert_io *io, int slot)
     if (slot < 0 || slot >= CERT_SLOTS)
         return -1;
     if ((r = io->wipe(io->ctx, slot, CERT_WHICH_SEA)) < 0)
+        return r;
+    if ((r = io->wipe(io->ctx, slot, CERT_WHICH_CER)) < 0)
         return r;
     if ((r = io->wipe(io->ctx, slot, CERT_WHICH_CRT)) < 0)
         return r;

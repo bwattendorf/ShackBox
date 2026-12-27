@@ -1,0 +1,30 @@
+# SET > WLAN SET > Root certificates (app/wifi_ui.c, wifi/wifi_roots.h): the
+# row, CHANGE's panel OFF, ON and ON with the Wi-Fi on. The simulator has no
+# Wi-Fi module: nothing is written anywhere. "fit" where no panel covers the page.
+# With SIM_ROOTS_GAVE_UP=1 in the environment: a module that did not keep them.
+#   src/build/sim/shackbox-sim -o OUT sim/scripts/wlan_roots.txt
+wait 1500
+ui open WLAN_SET
+wait 800
+echo page wlan
+fit
+shot wlan_1.png
+ui touch 430 224
+wait 500
+shot wlan_2_roots_off.png
+ui touch 110 248
+wait 500
+shot wlan_3_roots_on.png
+ui key EXIT
+wait 500
+ui touch 260 60
+wait 500
+fit
+shot wlan_4_on.png
+ui touch 430 224
+wait 500
+shot wlan_5_panel_on.png
+ui key EXIT
+wait 500
+ui key EXIT
+wait 300

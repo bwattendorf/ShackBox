@@ -1,0 +1,44 @@
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Cache-Control: public, max-age=3600
+Date: Wed, 24 Dec 2026 12:00:00 GMT
+Content-Length: 1127
+Connection: close
+
+{
+  "latitude": 40.5,
+  "longitude": -75.5,
+  "generationtime_ms": 0.2,
+  "utc_offset_seconds": 0,
+  "timezone": "GMT",
+  "elevation": 95.0,
+  "current": {
+    "time": 1766577600,
+    "interval": 900,
+    "temperature_2m": 1.4,
+    "relative_humidity_2m": 74,
+    "apparent_temperature": -2.0,
+    "weather_code": 71,
+    "surface_pressure": 1009.8,
+    "wind_speed_10m": 12.0,
+    "wind_direction_10m": 300,
+    "wind_gusts_10m": 25.5
+  },
+  "daily": {
+    "time": [1766534400, 1766620800, 1766707200, 1766793600],
+    "weather_code": [71, 73, 3, 1],
+    "temperature_2m_max": [2.0, 0.5, 4.0, 6.5],
+    "temperature_2m_min": [-3.0, -5.5, -1.0, 1.0],
+    "precipitation_probability_max": [80, 90, 30, 10],
+    "wind_speed_10m_max": [18.0, 24.0, 14.0, 10.0],
+    "wind_direction_10m_dominant": [300, 310, 280, 250]
+  },
+  "hourly": {
+    "time": [1766577600, 1766581200, 1766584800, 1766588400],
+    "temperature_2m": [1.4, 1.0, 0.6, 0.2],
+    "precipitation_probability": [80, 85, 70, 60],
+    "weather_code": [71, 73, 71, 3],
+    "wind_speed_10m": [12.0, 13.0, 14.0, 12.5],
+    "wind_direction_10m": [300, 305, 310, 300]
+  }
+}

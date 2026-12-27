@@ -49,6 +49,11 @@ static const struct {
 };
 #define N_PAGES (int)(sizeof pages / sizeof pages[0])
 
+const char *preset_page_name(int page)
+{
+    return page >= 0 && page < N_PAGES ? pages[page].name : "?";
+}
+
 enum page preset_page(const struct sbx_preset *p, int *digi)
 {
     enum page to = p && p->page >= 0 && p->page < N_PAGES ? pages[p->page].page : P_NONE;
@@ -117,10 +122,10 @@ static void freq_text(char *out, int size, uint32_t hz)
 void preset_row(const struct sbx_preset *p, char *out, int size)
 {
     char f[16];
-    const char *page = p->page >= 0 && p->page < N_PAGES ? pages[p->page].name : "?";
 
     freq_text(f, sizeof f, p->freq_hz);
-    format(out, size, "%s  %s  FIL%d  > %s", f, preset_mode_name(p->mode), (int)p->filter, page);
+    format(out, size, "%s  %s  FIL%d  > %s", f, preset_mode_name(p->mode), (int)p->filter,
+           preset_page_name(p->page));
 }
 
 /* @s appended to @out (@n its length so far), ", " between */
@@ -184,4 +189,151 @@ const char *preset_error_text(int code)
     };
 
     return code > 0 && code < (int)(sizeof why / sizeof why[0]) ? tr_id(why[code]) : "?";
+}
+
+/* ---- the editor: see preset.h. Pure; nothing here reaches the radio. */
+
+int preset_file_text(void *work, char *out, int cap)
+{
+    int n = sbx_preset_header(out, cap), c = sbx_preset_count_in(work), r;
+
+    if (n < 0 || c < 0)
+        return -1;
+    for (int i = 0; i < c; i++) {
+        if (n + 1 >= cap)
+            return -1;
+        out[n++] = '\n';
+        r = sbx_preset_write_in(work, i, out + n, cap - n);
+        if (r < 0)
+            return -1;
+        n += r;                         /* its NUL at out[n], overwritten next */
+    }
+    if (n + 1 >= cap)
+        return -1;
+    out[n++] = '\n';
+    out[n] = 0;
+    return n;
+}
+
+static int wrap(int v, int lo, int hi, int dir)
+{
+    if (v < lo || v > hi)
+        return lo;
+    v += dir < 0 ? -1 : 1;
+    if (v > hi)
+        v = lo;
+    if (v < lo)
+        v = hi;
+    return v;
+}
+
+int preset_mode_step(int mode, int dir)
+{
+    return wrap(mode, SBX_PRESET_MODE_LSB, SBX_PRESET_MODE_NXDN96, dir);
+}
+
+int preset_page_step(int page, int dir)
+{
+    return wrap(page, SBX_PRESET_PAGE_MAIN, SBX_PRESET_PAGE_DV, dir);
+}
+
+int preset_filter_step(int filter, int dir)
+{
+    return wrap(filter, 1, 3, dir);
+}
+
+/* repeater shifts: none first, then the standard pairs */
+static const int32_t shifts[] = {
+    0, -600000, 600000, -1600000, 1600000, -5000000, 5000000,
+};
+#define N_SHIFTS (int)(sizeof shifts / sizeof shifts[0])
+
+int preset_shift_count(void)
+{
+    return N_SHIFTS;
+}
+
+int32_t preset_shift_hz(int i)
+{
+    return i >= 0 && i < N_SHIFTS ? shifts[i] : 0;
+}
+
+void preset_shift_text(int32_t hz, char *out, int size)
+{
+    const char *sign = hz < 0 ? "-" : "+";
+    int32_t a = hz < 0 ? -hz : hz;
+
+    if (!hz)
+        format(out, size, "%s", tr(STR_PRESET_NONE));
+    else if (a % 1000000 == 0)
+        format(out, size, "%s%d.000 MHz", sign, (int)(a / 1000000));
+    else
+        format(out, size, "%s%d kHz", sign, (int)(a / 1000));
+}
+
+int preset_shift_index(int32_t hz)
+{
+    for (int i = 0; i < N_SHIFTS; i++)
+        if (shifts[i] == hz)
+            return i;
+    return 0;
+}
+
+/* the 50 standard CTCSS tones in 0.1 Hz, none first */
+static const int16_t tones[] = {
+    0, 670, 693, 719, 744, 770, 797, 825, 854, 885, 915, 948, 974, 1000, 1035, 1072, 1109, 1148,
+    1188, 1230, 1273, 1318, 1365, 1413, 1462, 1500, 1514, 1567, 1598, 1622, 1655, 1679, 1713,
+    1738, 1773, 1799, 1835, 1862, 1899, 1928, 1966, 1995, 2035, 2065, 2107, 2181, 2257, 2291,
+    2336, 2418, 2503, 2541,
+};
+#define N_TONES (int)(sizeof tones / sizeof tones[0])
+
+int preset_tone_count(void)
+{
+    return N_TONES;
+}
+
+int32_t preset_tone_dhz(int i)
+{
+    return i >= 0 && i < N_TONES ? tones[i] : 0;
+}
+
+void preset_tone_text(int32_t dhz, char *out, int size)
+{
+    if (dhz <= 0)
+        format(out, size, "%s", tr(STR_PRESET_NONE));
+    else
+        format(out, size, "%d.%d Hz", (int)(dhz / 10), (int)(dhz % 10));
+}
+
+int preset_tone_index(int32_t dhz)
+{
+    for (int i = 0; i < N_TONES; i++)
+        if (tones[i] == dhz)
+            return i;
+    return 0;
+}
+
+/* common APRS digipeat paths, none first */
+static const char *const paths[] = {
+    "", "WIDE1-1", "WIDE1-1,WIDE2-1", "WIDE2-1", "WIDE2-2",
+};
+#define N_PATHS (int)(sizeof paths / sizeof paths[0])
+
+int preset_path_count(void)
+{
+    return N_PATHS;
+}
+
+const char *preset_path_at(int i)
+{
+    return i >= 0 && i < N_PATHS ? paths[i] : "";
+}
+
+int preset_path_index(const char *path)
+{
+    for (int i = 0; i < N_PATHS; i++)
+        if (!strcmp(paths[i], path))
+            return i;
+    return 0;
 }

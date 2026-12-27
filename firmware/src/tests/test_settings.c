@@ -64,9 +64,9 @@ static int cp_words(const struct settings *s)
     int v = s->cp_ch != 0 || s->cp_crc != 0;
 
     v |= s->hsx_tx_pct;
-    v |= s->pad921;
+    v |= s->logsend_set;
     v |= s->tx_max_batt_pct;            /* 922: a real setting since 2026-12-26, 0 still "not set" */
-    v |= s->pad923;
+    v |= s->wifi_roots;
     v |= s->rtc_off != 0 || s->rtc_off_at != 0;
     for (unsigned i = 0; i < sizeof s->pad930; i++)
         v |= s->pad930[i];
@@ -536,11 +536,12 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, hsx_pass_srv), 912);
     CHECK_EQ((int)offsetof(struct settings, hsx_card_srv), 916);
     CHECK_EQ((int)offsetof(struct settings, hsx_host_net), 920);
-    CHECK_EQ((int)offsetof(struct settings, pad921), 921);    /* LOG SEND's: never the power's */
+    CHECK_EQ((int)offsetof(struct settings, logsend_set), 921);         /* LOG SEND's: never the power's */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->logsend_set, 1);
     CHECK_EQ((int)offsetof(struct settings, tx_max_batt_pct), 922);     /* Max TX Power (Batt) */
     CHECK_EQ((int)sizeof ((struct settings *)0)->tx_max_batt_pct, 1);
-    CHECK_EQ((int)offsetof(struct settings, pad923), 923);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad923, 1);
+    CHECK_EQ((int)offsetof(struct settings, wifi_roots), 923);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->wifi_roots, 1);
     CHECK_EQ((int)offsetof(struct settings, cp_crc), 924);    /* the code plug channel the radio is on (cp_tune.h) */
     CHECK_EQ((int)offsetof(struct settings, cp_ch), 928);
     CHECK_EQ((int)offsetof(struct settings, pad930), 930);
@@ -1602,21 +1603,25 @@ static void test_batt_power(void)
         CHECK_EQ(tx_guard_max_power(), 25);
         CHECK_EQ(tx_guard_tot_of(b), b >= 1 && b <= 30 ? b : 3);
     }
-    for (int b = 0; b < 256; b++) {     /* 921 is LOG SEND's (0x5a: set; any other, not): no value of
-                                           it is a power, whether 922 is not set or set */
-        memset(f, 0, sizeof f);
-        f[921] = (uint8_t)b;
-        f[922] = b & 1 ? 5 : 0;
-        make_card();
-        put_file(b & 2 ? "SETTINGS.BIN" : "SETTINGS.BAK", 9, f, sizeof f, 3);
-        restart();
-        settings_load();
-        settings_get(&s);
-        CHECK_EQ(s.tx_max_batt_pct, b & 1 ? 5 : 0);
-        tx_enable_load(&s);
-        CHECK_EQ(tx_guard_max_power_batt(), b & 1 ? 5 : 50);
-        CHECK_EQ(tx_guard_max_power(), 100);
-    }
+    for (int at = 921; at <= 923; at += 2)          /* 921 is LOG SEND's tag, 923 the Root certificates row's: no
+                                                       value of either is a power, whether 922 is not set or set */
+        for (int b = 0; b < 256; b++)
+            for (int set = 0; set <= 5; set += 5) {
+                memset(f, 0, sizeof f);
+                f[at] = (uint8_t)b;
+                f[922] = (uint8_t)set;
+                make_card();
+                put_file(b & 2 ? "SETTINGS.BIN" : "SETTINGS.BAK", 9, f, sizeof f, 3);
+                restart();
+                settings_load();
+                settings_get(&s);
+                CHECK_EQ(s.logsend_set, at == 921 ? b : 0);
+                CHECK_EQ(s.wifi_roots, at == 923 ? b : 0);
+                CHECK_EQ(s.tx_max_batt_pct, set);
+                tx_enable_load(&s);
+                CHECK_EQ(tx_guard_max_power_batt(), set ? 5 : 50);
+                CHECK_EQ(tx_guard_max_power(), 100);
+            }
     CHECK_EQ(tx_guard_max_power_batt_of(0x5a), 50);     /* and in 922 itself it is none */
     make_card();
     restart();
@@ -3868,7 +3873,10 @@ static void test_job_block(void)
     AT_JOB(08);
     AT_JOB(09);
     AT_JOB(10);
-    AT_JOB(11);
+    /* job 11 (app/aprs_map_card.c) took its line: the map behind the radar */
+    CHECK_EQ((int)offsetof(struct settings, aprs_map), AT + 40);
+    CHECK_EQ((int)offsetof(struct settings, pad_j11r), AT + 41);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j11r, 3);
     AT_JOB(12);
     AT_JOB(13);
     AT_JOB(14);

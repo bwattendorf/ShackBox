@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""The password's keys (ui/secret_kbd.c) are for the radio's own screen
+alone, and so are the PIN's (ui/entry.c's secret ones). While they are open the console gives no picture of the screen
+(ui_private(), remote/transfer.c), but ShackBox's web page has its own ways
+to it: the screen's mirror (wifi/web.c) and the browser's keyboard, which
+types into an lv_keyboard (app/web_kbd_lv.c). So only a card app may open
+them, and one that links neither. The day web.c is to be in such an app, or
+ShackBox itself asks for a password this way, web.c must ask ui_private()
+first; this test then changes with it.
+
+    python3 tools/test_secret_kbd.py
+
+Reads the sources and the page apps' lists (apps/pages.mk). Prints
+"test_secret_kbd N checks, M failed".
+"""
+import pathlib
+import re
+import sys
+
+SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
+WEB = ("wifi/web.c", "app/web_kbd_lv.c", "wifi/netcon.c")
+checks = failed = 0
+
+
+def check(ok, what):
+    global checks, failed
+    checks += 1
+    if not ok:
+        failed += 1
+        print(f"test_secret_kbd: {what}")
+
+
+def code(path):
+    """@path's C without its comments"""
+    return re.sub(r"/\*.*?\*/|//[^\n]*", "", path.read_text(errors="replace"), flags=re.S)
+
+
+def lists():
+    """apps/pages.mk's variables, continued lines joined"""
+    text = (SRC / "apps" / "pages.mk").read_text().replace("\\\n", " ")
+    return dict(re.findall(r"^(\w+)\s*:?=\s*(.*)$", text, re.M))
+
+
+def files(v, text, deep=0):
+    """the words of @text, its variables' too"""
+    if deep > 5:
+        return []
+    out = []
+    for w in re.findall(r"\$\(\w+\)|[\w/.-]+", text):
+        m = re.fullmatch(r"\$\((\w+)\)", w)
+        out += files(v, v.get(m[1], ""), deep + 1) if m else [w]
+    return out
+
+
+def main():
+    users = [p.relative_to(SRC).as_posix() for d in ("app", "apps", "ui", "gui", "wifi", "remote", "rtos", "lib")
+             for p in sorted((SRC / d).rglob("*.c")) if re.search(r"ui_secret_kbd_open|ui_entry_open_secret", code(p))]
+    users.remove("ui/secret_kbd.c")
+    users.remove("ui/entry.c")
+    check(users, "nobody opens the password's keys: is this test looking for the right name?")
+    v = lists()
+    v.update(dict(re.findall(r"^(KIT_WIFI_SRC|PAGE_KIT|KIT_SRC)\s*:?=\s*(.*)$",
+                             (SRC / "Makefile").read_text().replace("\\\n", " "), re.M)))
+    pages = {n[:-5]: files(v, t) for n, t in v.items() if n.endswith("_PAGE")}
+    for u in users:
+        check(u.startswith("apps/"), f"{u} opens the password's keys: ShackBox's web page would show them")
+        by = [n for n, f in pages.items() if u in f]
+        check(by, f"{u}: in no page app's list")
+        for n in by:
+            check("ui/secret_kbd.c" in pages[n], f"{n} asks for a secret without ui/secret_kbd.c: its ui_private() is always 0")
+            for w in WEB:
+                check(w not in pages[n], f"{n} links {w} and opens the password's keys")
+    # what makes them private, and what asks
+    kbd = code(SRC / "ui" / "secret_kbd.c")
+    check(not re.search(r"lv_(keyboard|textarea)_", kbd), "secret_kbd.c has an lv_keyboard: the web's finds it")
+    check(not re.search(r"\b(LOG[IWE]|say|log_write)\s*\(", kbd), "secret_kbd.c logs")
+    check(re.search(r"int ui_private\(void\)\s*\{[^}]*ui_entry_private\(\)", kbd),
+          "ui_private() leaves out the PIN's keys (ui/entry.c)")
+    check("lv_label_set_text(field" not in kbd, "the field's text copied to LVGL's heap")
+    shot = code(SRC / "remote" / "transfer.c")
+    check(len(re.findall(r"\bui_private\(\)", shot)) >= 2, "transfer.c gives a picture without asking ui_private()")
+    print(f"test_secret_kbd {checks} checks, {failed} failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

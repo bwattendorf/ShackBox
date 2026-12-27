@@ -51,7 +51,7 @@ int logsend_rec_from_info(const sbx_tq8_cert_info *in, const char *profile,
                           struct cert_rec *out)
 {
     static const char hex[] = "0123456789ABCDEF";
-    char issuer[65];
+    char issuer[65], org[65];
     uint32_t i;
     int j;
 
@@ -78,7 +78,9 @@ int logsend_rec_from_info(const sbx_tq8_cert_info *in, const char *profile,
     /* the issuer text decides the ARRL/test flag (B5.5) */
     copy_bytes(issuer, (int)sizeof issuer, in->issuer,
                in->issuer_len < sizeof issuer ? in->issuer_len : (uint32_t)sizeof issuer - 1);
-    out->f.issuer_is_arrl = (uint8_t)cert_issuer_is_arrl(issuer);
+    copy_bytes(org, (int)sizeof org, in->issuer_org,
+               in->issuer_org_len < sizeof org ? in->issuer_org_len : (uint32_t)sizeof org - 1);
+    out->f.issuer_is_arrl = (uint8_t)cert_issuer_is_arrl(issuer, org);
 
     /* the serial as upper-case hex, trimmed of leading zeros, into the text
      * field; "" if none */

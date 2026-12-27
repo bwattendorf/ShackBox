@@ -63,6 +63,7 @@ void js8_rx_on(int on, int sub_i);
 /* the list's line @i (0 the newest) into *@out: 0, or -1 no such line */
 int js8_rx_line(int i, struct js8_line *out);
 uint32_t js8_rx_seq(void);              /* changes with each line put or the list cleared */
+uint32_t js8_rx_total(void);            /* lines ever put (absolute); the last JS8_LINES are kept */
 void js8_rx_clear(void);
 
 struct js8_rx_status {

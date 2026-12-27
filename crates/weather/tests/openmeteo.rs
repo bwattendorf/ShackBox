@@ -3,7 +3,7 @@
 //! values). No answer was fetched; the layout is from Open-Meteo's
 //! documentation (docs/PROVENANCE.md).
 
-use weather::openmeteo::{self, wmo_text, Error, Forecast};
+use weather::openmeteo::{self, wmo_text, Error, Forecast, Hourly};
 use weather::time::parse_iso;
 
 fn data(name: &str) -> Vec<u8> {
@@ -67,6 +67,85 @@ fn iso_times_and_short_arrays() {
     assert_eq!(d[1].wind_hi_kmh10, None); // wind array had only one entry
     assert_eq!(d[2].pop, None); // pop array had only two entries
     assert_eq!(d[2].wind_dir, Some(70));
+}
+
+#[test]
+fn hourly_forecast() {
+    let mut h: Hourly<24> = Hourly::new();
+    h.parse_into(&data("openmeteo_forecast.json")).unwrap();
+    let hr = h.hours();
+    assert_eq!(hr.len(), 5);
+    assert_eq!(hr[0].time, 1_766_577_600);
+    assert_eq!(hr[0].temp_c10, Some(53)); // 5.3 C
+    assert_eq!(hr[0].pop, Some(20));
+    assert_eq!(hr[0].code, Some(3));
+    assert_eq!(wmo_text(hr[0].code.unwrap()), "Overcast");
+    assert_eq!(hr[0].wind_kmh10, Some(148));
+    assert_eq!(hr[0].wind_dir, Some(230));
+    assert_eq!(hr[3].pop, Some(60));
+    assert_eq!(hr[4].code, Some(73));
+    // The hours are an hour apart.
+    assert_eq!(hr[1].time - hr[0].time, 3600);
+}
+
+#[test]
+fn hourly_cap_and_no_block() {
+    // H caps the hours kept.
+    let mut h: Hourly<3> = Hourly::new();
+    h.parse_into(&data("openmeteo_forecast.json")).unwrap();
+    assert_eq!(h.n, 3);
+    // An answer with no hourly block is Missing, and the last good hours
+    // are left in place.
+    let good = h;
+    assert_eq!(
+        h.parse_into(&data("openmeteo_current_only.json")),
+        Err(Error::Missing)
+    );
+    assert_eq!(h, good);
+    // A broken document is NotJson and changes nothing.
+    assert_eq!(h.parse_into(b"{bad"), Err(Error::NotJson));
+    assert_eq!(h, good);
+    // Open-Meteo's own error answer is reported.
+    assert_eq!(
+        h.parse_into(&data("openmeteo_error.json")),
+        Err(Error::Api)
+    );
+    assert_eq!(h, good);
+}
+
+#[test]
+fn hourly_never_panics_on_junk() {
+    let d = data("openmeteo_forecast.json");
+    for n in 0..=d.len() {
+        let mut h: Hourly<24> = Hourly::new();
+        if h.parse_into(&d[..n]).is_ok() {
+            for hr in h.hours() {
+                assert!(hr.pop.map(|p| p <= 100).unwrap_or(true));
+                assert!(hr.wind_dir.map(|w| w <= 360).unwrap_or(true));
+            }
+        }
+    }
+    // A wall of hours: the first H kept, no overrun.
+    let mut s = String::from(r#"{"hourly":{"time":["#);
+    for i in 0..5000u64 {
+        if i > 0 {
+            s.push(',');
+        }
+        s.push_str(&format!("{}", 1_766_577_600u64 + i * 3600));
+    }
+    s.push_str(r#"],"weather_code":["#);
+    for i in 0..5000 {
+        if i > 0 {
+            s.push(',');
+        }
+        s.push('3');
+    }
+    s.push_str("]}}");
+    let mut h: Hourly<24> = Hourly::new();
+    h.parse_into(s.as_bytes()).unwrap();
+    assert_eq!(h.n, 24);
+    let _ = h.parse_into(&vec![b'{'; 100_000]);
+    let _ = h.parse_into(&vec![0xffu8; 10_000]);
 }
 
 #[test]

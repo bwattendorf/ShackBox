@@ -94,7 +94,12 @@ kept on, and no setting was changed.
 
 ### What it does not do
 
-- It never transmits (no beacon, no ICS-213 over packet, no keying).
+- It never transmits (no beacon, no ICS-213 over packet, no keying). The
+  logic for an APRS emergency beacon and for ICS-213 / radiogram forms over
+  packet is built but **closed** (`app/emg_send.c`, RC1 job 08): the gate
+  `EMG_SEND_ENABLED` is 0 and the page does not reach it, because the
+  page's own transmit moves wait for a safety review. See docs/EMERGENCY.md
+  "Sending (built closed)".
 - It does not set a repeater offset or a CTCSS tone squelch: listening is
   on the net's frequency (a repeater's output), and the tone and offset
   are shown for you.

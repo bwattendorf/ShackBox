@@ -3,7 +3,9 @@
  *
  * Starting: the module powered as stock does it, sl_Start, then the
  * NWP's settings made non-persistent (SL_DEVICE_GENERAL_PERSISTENT 0) so
- * that nothing done here reaches its flash. No connection policy or
+ * that nothing done here reaches its flash, but for the public root
+ * certificates when SET > WLAN Set > Root certificates is ON (wifi_roots.h;
+ * OFF by default). No connection policy or
  * profile is set: joining is sl_WlanConnect with what WIFI.TXT holds,
  * again 10 s after the network is lost. DHCP is the NWP's own (its
  * default). The NWP's role (station or access point) is stock's, kept
@@ -28,6 +30,7 @@
 #include "udp_psk.h"
 #include "tcp_client.h"
 #include "tcp_stream.h"
+#include "wifi_roots.h"
 #include "tci.h"
 #include "tci_server.h"
 #include "nwp.h"
@@ -227,6 +230,7 @@ static void stop(int keep_power)
     udp_psk_lost();
     tcp_client_lost();
     tcp_stream_lost();
+    wifi_roots_lost();
     if (!keep_power)
         nwp_power(0);
     rx_stat_on = 0;
@@ -566,9 +570,12 @@ static void wifi_task(void *arg)
         if (!running) {
             connect_asked = scan_asked = 0;
             st.scanning = 0;                /* none will come */
+            if (!wifi_roots_wanted())
+                wifi_roots_set_enabled(0);  /* the row OFF and ON with the Wi-Fi off counts too */
             vTaskDelay(pdMS_TO_TICKS(50));
             continue;
         }
+        wifi_roots_poll(wifi_roots_wanted());    /* before any connection: one opened below finds them there */
         if (connect_asked) {
             connect_asked = 0;
             join();

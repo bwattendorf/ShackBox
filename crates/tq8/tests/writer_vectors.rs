@@ -1,16 +1,17 @@
 //! The `.tq8` writer against OpenSSL test data. Builds a signed file, has
 //! the system gzip decompress it, and checks the records, the signed
-//! string and the signature. Made-up data only (K1ABC / K1XYZ).
+//! string and the signature. Made-up data only (Q1ABC / Q1XYZ).
 
 use std::io::Write;
 use std::process::{Command, Stdio};
 
 use tq8::cert;
 use tq8::p12::{self, Scratch};
-use tq8::writer::{Contact, FieldReader, Location, TqWriter};
-use tq8::{base64, Error, Sink};
+use tq8::secret::Secret;
+use tq8::writer::{build_lotw, build_lotw_each, Contact, FieldReader, Item, Location, TqWriter};
+use tq8::{base64, seal, sha1, Error, Sink};
 
-const SHA256_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1abc_sha256.p12");
+const SHA256_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q1abc_sha256.p12");
 const Q0XYZ_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q0xyz_sha256.p12");
 const SIGNDATA2: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/signdata2.txt");
 const SIGNDATA2_SIG: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/signdata2.sig");
@@ -49,7 +50,7 @@ fn example_loc() -> Location<'static> {
 }
 fn example_contact() -> Contact<'static> {
     Contact {
-        call: "K1XYZ",
+        call: "Q1XYZ",
         band: "20M",
         freq: "14.074",
         mode: "FT8",
@@ -119,8 +120,32 @@ fn writes_signed_contact_matching_openssl() {
     assert!(rec_types.contains(&&b"tSTATION"[..]));
     assert!(rec_types.contains(&&b"tCONTACT"[..]));
     // The station carries the certificate's call and DXCC.
-    assert_eq!(find(&fs, b"CALL"), Some(&b"K1ABC"[..])); // first CALL is the station's
+    assert_eq!(find(&fs, b"CALL"), Some(&b"Q1ABC"[..])); // first CALL is the station's
     assert_eq!(find(&fs, b"DXCC"), Some(&b"291"[..]));
+}
+
+/// The certificate that goes into the file is looked at once more: on the
+/// card it is a file of its own (Cn.DER), and the key signs only for its own.
+#[test]
+fn a_certificate_of_another_key_signs_nothing() {
+    const OTHER_DER: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/other.der");
+    let mut s = Scratch::new();
+    let opened = p12::open(SHA256_P12, PASS, &mut s).unwrap();
+    let mut sink = VecSink(Vec::new());
+    let items = [Item {
+        loc: example_loc(),
+        contact: example_contact(),
+    }];
+    let r = build_lotw(
+        opened.key_der,
+        OTHER_DER,
+        "x",
+        &items,
+        &mut [0; 1],
+        &mut sink,
+    );
+    assert_eq!(r.map_err(|e| e.code()), Err(-19));
+    assert!(sink.0.is_empty());
 }
 
 #[test]
@@ -166,7 +191,7 @@ fn satellite_contact() {
         w.ident("x").unwrap();
         w.cert(opened.cert_der).unwrap();
         let c = Contact {
-            call: "K1XYZ",
+            call: "Q1XYZ",
             band: "70CM",
             freq: "435.300",
             band_rx: "2M",
@@ -239,9 +264,25 @@ fn refusals() {
         Err(Error::SatMismatch)
     ));
 
-    // A date before the certificate is valid.
+    // A contact older than the certificate, inside its QSO range (from
+    // 2009-05-01): signed, as a renewed certificate must. It was refused
+    // until 2026-12-26.
     let mut c = example_contact();
     c.qso_date = "2020-01-01";
+    assert!(sink_write(SHA256_P12, PASS, &c).is_ok());
+    c.qso_date = "2009-05-01";
+    assert!(sink_write(SHA256_P12, PASS, &c).is_ok());
+    c.qso_date = "2009-04-30";
+    assert!(matches!(
+        sink_write(SHA256_P12, PASS, &c),
+        Err(Error::DateOutOfRange)
+    ));
+    // The former call's, from its own years.
+    c.qso_date = "2005-06-07";
+    assert!(sink_write(Q0XYZ_P12, PASS, &c).is_ok());
+
+    // A date after the certificate's own end.
+    c.qso_date = "2040-01-01";
     assert!(matches!(
         sink_write(SHA256_P12, PASS, &c),
         Err(Error::CertNotValidNow)
@@ -253,4 +294,214 @@ fn refusals() {
         sink_write(Q0XYZ_P12, PASS, &c),
         Err(Error::DateOutOfRange)
     ));
+}
+
+// --- The sender's path: open the sealed key, build a whole batch ----------
+
+const PHRASE: &[u8] = b"four random words battery staple seventythree";
+
+/// Seal the .p12's key, open the seal back (exactly what the upload app
+/// does), and build a .tq8 for a batch with build_lotw. One contact is held
+/// by the service's own refusal (a bad call); it must write nothing and be
+/// reported, while the good ones are signed and verify against the cert's
+/// public key.
+#[test]
+fn build_lotw_from_sealed_key() {
+    let mut s = Scratch::new();
+    let opened = p12::open(SHA256_P12, PASS, &mut s).unwrap();
+    let cert_der = opened.cert_der.to_vec();
+    let pubkey = opened.key.public();
+
+    // Seal the PKCS#8 key under a radio passphrase (B5.4 step 6) ...
+    let (phrase, ok) = Secret::<128>::from_bytes(PHRASE);
+    assert!(ok);
+    let salt = [7u8; 16];
+    let iv = [9u8; 16];
+    let mut sealed = vec![0u8; seal::sealed_len(opened.key_der.len())];
+    let sn = seal::seal(
+        opened.key_der,
+        &phrase,
+        seal::MIN_ROUNDS,
+        &salt,
+        &iv,
+        &mut sealed,
+    )
+    .unwrap();
+    sealed.truncate(sn);
+    // ... then open it, as the sender does before signing (seam in b4-log-cert).
+    let mut key_der = vec![0u8; 4096];
+    let kn = seal::open(&sealed, &phrase, &mut key_der).unwrap();
+    key_der.truncate(kn);
+
+    let good = example_contact();
+    let mut good2 = example_contact();
+    good2.band = "40M";
+    good2.freq = "7.074";
+    let bad = Contact {
+        call: "", // not a call: check_contact refuses it -> held
+        ..example_contact()
+    };
+    let items = [
+        Item {
+            loc: example_loc(),
+            contact: good,
+        },
+        Item {
+            loc: example_loc(),
+            contact: bad,
+        },
+        Item {
+            loc: example_loc(),
+            contact: good2,
+        },
+    ];
+    let mut outcomes = [1i32; 3];
+    let mut sink = VecSink(Vec::new());
+    let signed = build_lotw(
+        &key_der,
+        &cert_der,
+        "ShackBox tq8 build_lotw test",
+        &items,
+        &mut outcomes,
+        &mut sink,
+    )
+    .unwrap();
+
+    assert_eq!(signed, 2, "two signed, one held");
+    assert_eq!(outcomes[0], 0);
+    assert!(outcomes[1] < 0, "the empty-call contact is held");
+    assert_eq!(outcomes[1], Error::BadCall.code());
+    assert_eq!(outcomes[2], 0);
+
+    // The file reads back, has exactly two tCONTACT records, and each
+    // signature verifies against the certificate's own public key over the
+    // SHA-1 of the SIGNDATA it carries.
+    let text = gunzip(&sink.0);
+    let contacts = text
+        .windows(b"tCONTACT".len())
+        .filter(|w| *w == b"tCONTACT")
+        .count();
+    assert_eq!(contacts, 2, "the held contact wrote nothing");
+
+    // Walk the records, pairing each SIGNDATA with its signature.
+    // In each tCONTACT the SIGN_LOTW_V2.0 field comes before its SIGNDATA.
+    let mut r = FieldReader::new(&text);
+    let mut last_sig: Option<Vec<u8>> = None;
+    let mut verified = 0;
+    while let Some(f) = r.next_field() {
+        let f = f.unwrap();
+        if f.name == b"SIGN_LOTW_V2.0" {
+            let mut sig = [0u8; 256];
+            let n = base64::decode(f.value, &mut sig).unwrap();
+            last_sig = Some(sig[..n].to_vec());
+        } else if f.name == b"SIGNDATA" {
+            let sig = last_sig.take().expect("the signature precedes SIGNDATA");
+            let hash = sha1::sha1(f.value);
+            assert!(
+                pubkey.verify_sha1(&hash, &sig),
+                "the signature verifies against the certificate's public key"
+            );
+            verified += 1;
+        }
+    }
+    assert_eq!(verified, 2);
+}
+
+/// A key or certificate that will not parse is a fatal error (nothing is
+/// written), not a per-contact hold.
+#[test]
+fn build_lotw_bad_key_is_fatal() {
+    let mut s = Scratch::new();
+    let opened = p12::open(SHA256_P12, PASS, &mut s).unwrap();
+    let items = [Item {
+        loc: example_loc(),
+        contact: example_contact(),
+    }];
+    let mut outcomes = [1i32; 1];
+    let mut sink = VecSink(Vec::new());
+    let r = build_lotw(
+        b"not a key",
+        opened.cert_der,
+        "x",
+        &items,
+        &mut outcomes,
+        &mut sink,
+    );
+    assert!(r.is_err());
+    assert!(sink.0.is_empty());
+}
+
+/// The sender's STOP: asked before every contact, and a file stopped is no
+/// file. And every mode name the logbook gives for a contact it sends is
+/// one the writer signs (digital voice was refused here, 2026-12-26).
+#[test]
+fn stopped_and_every_mode() {
+    let mut s = Scratch::new();
+    let opened = p12::open(SHA256_P12, PASS, &mut s).unwrap();
+    let modes = [
+        "CW",
+        "SSB",
+        "AM",
+        "FM",
+        "DIGITALVOICE",
+        "FT8",
+        "FT4",
+        "FST4",
+        "Q65",
+        "DATA",
+        "MSK144",
+        "JT65",
+        "JT9",
+        "PSK31",
+        "PSK63",
+        "RTTY",
+        "HELL",
+        "OLIVIA",
+        "ARDOP",
+        "PACKET",
+        "SSTV",
+        "FAX",
+        "WSPR",
+    ];
+    let item = |i: usize| {
+        Some(Item {
+            loc: example_loc(),
+            contact: Contact {
+                mode: modes[i],
+                ..example_contact()
+            },
+        })
+    };
+    let mut out = [1i32; 23];
+    let mut asked = 0;
+    let mut sink = VecSink(Vec::new());
+    let n = build_lotw_each(
+        opened.key_der,
+        opened.cert_der,
+        "x",
+        modes.len(),
+        item,
+        &mut out,
+        &mut sink,
+        |i| {
+            assert_eq!(i, asked);
+            asked += 1;
+            true
+        },
+    );
+    assert_eq!(out, [0i32; 23]);
+    assert_eq!(n, Ok(23));
+    assert_eq!(asked, 23);
+    let mut sink = VecSink(Vec::new());
+    let r = build_lotw_each(
+        opened.key_der,
+        opened.cert_der,
+        "x",
+        modes.len(),
+        item,
+        &mut out,
+        &mut sink,
+        |i| i < 5,
+    );
+    assert_eq!(r, Err(Error::Stopped));
 }

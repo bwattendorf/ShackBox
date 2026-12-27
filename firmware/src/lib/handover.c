@@ -65,6 +65,20 @@ int handover_set_tx(struct handover *h, int tx)
     return 0;
 }
 
+int handover_set_page(struct handover *h, int page)
+{
+    struct handover t;
+    int was;
+
+    if (page < 0 || page > 255 || !handover_peek(h, &t))
+        return -1;
+    was = t.page;
+    t.page = (uint8_t)page;
+    reseal(&t);
+    memcpy(h, &t, sizeof t);
+    return was;
+}
+
 int handover_set_seq(struct handover *h, uint32_t seq)
 {
     struct handover t;

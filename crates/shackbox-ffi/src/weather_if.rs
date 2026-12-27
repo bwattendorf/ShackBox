@@ -18,6 +18,7 @@
 use core::ffi::{c_char, c_int, c_void, CStr};
 use weather::fetch::{self, End, Fetch, Progress, Reply};
 use weather::nws::{self, Error};
+use weather::openmeteo;
 use weather::plan::{Outcome, Planner, Res};
 use weather::store::PosSrc;
 use weather::swpc::File;
@@ -28,9 +29,20 @@ use weather::{cache, request, Weather};
 
 use crate::work;
 
+/// Days of the world (Open-Meteo) daily forecast kept (today + 3).
+const WORLD_D: usize = request::WORLD_DAYS as usize;
+/// Hours of the world hour-by-hour forecast kept.
+const WORLD_H: usize = request::WORLD_HOURS as usize;
+
 struct State {
     wx: Weather,
     plan: Planner,
+    /// The world source's forecast (current + daily) and hourly forecast,
+    /// used outside NWS coverage ([`Planner::is_world`]). Not in the cache
+    /// record: refetched after a restart.
+    world_fc: openmeteo::Forecast<WORLD_D>,
+    world_hr: openmeteo::Hourly<WORLD_H>,
+    world_at: u32,
     units: Units,
     wifi_on: bool,
     joined: bool,
@@ -131,6 +143,9 @@ pub unsafe extern "C" fn sbx_wx_work_init(mem: *mut c_void, len: u32) -> c_int {
         work::place::<State>(mem, len, TAG, |p| {
             core::ptr::addr_of_mut!((*p).wx).write(Weather::new());
             core::ptr::addr_of_mut!((*p).plan).write(Planner::new());
+            core::ptr::addr_of_mut!((*p).world_fc).write(openmeteo::Forecast::new());
+            core::ptr::addr_of_mut!((*p).world_hr).write(openmeteo::Hourly::new());
+            core::ptr::addr_of_mut!((*p).world_at).write(0);
             core::ptr::addr_of_mut!((*p).units).write(Units::US);
             core::ptr::addr_of_mut!((*p).wifi_on).write(false);
             core::ptr::addr_of_mut!((*p).joined).write(false);
@@ -183,6 +198,9 @@ pub unsafe extern "C" fn sbx_wx_reset_in(work: *mut c_void) {
     s.plan = Planner::new();
     s.plan.background = bg;
     s.plan.set_net(s.wifi_on, s.joined);
+    s.world_fc = openmeteo::Forecast::new();
+    s.world_hr = openmeteo::Hourly::new();
+    s.world_at = 0;
     s.fetch.cancel();
 }
 
@@ -318,8 +336,9 @@ fn pos(s: &State) -> Option<weather::store::Pos> {
 /// for a bad work).
 ///
 /// # Safety
-/// `work` as for `sbx_wx_work_done`; `url` points to `url_len` bytes (256
-/// is plenty).
+/// `work` as for `sbx_wx_work_done`; `url` points to `url_len` bytes (560
+/// is plenty: the world forecast URL is the longest, about 500 bytes; NWS
+/// and SWPC URLs are far shorter).
 #[no_mangle]
 pub unsafe extern "C" fn sbx_wx_next_in(
     work: *mut c_void,
@@ -375,7 +394,8 @@ pub const DONE_NO_ANSWER: c_int = -6;
 /// connection.
 pub const DONE_REDIRECT: c_int = 1;
 
-fn read(wx: &mut Weather, r: Res, now: u32, body: &[u8]) -> Result<(), Error> {
+fn read(s: &mut State, r: Res, now: u32, body: &[u8]) -> Result<(), Error> {
+    let wx = &mut s.wx;
     match r {
         Res::Points => {
             let p = nws::parse_point(body)?;
@@ -394,6 +414,17 @@ fn read(wx: &mut Weather, r: Res, now: u32, body: &[u8]) -> Result<(), Error> {
         Res::Obs => {
             wx.obs = Some(nws::parse_obs(body)?);
             wx.obs_at = now;
+        }
+        Res::World => {
+            // One Open-Meteo answer carries current, daily and hourly. The
+            // forecast must read (a Missing/NotJson/Api leaves the last
+            // good data in place); the hourly block is a bonus, so a
+            // missing hourly block is not an error.
+            s.world_fc
+                .parse_into(body)
+                .map_err(|_| Error::Missing)?;
+            let _ = s.world_hr.parse_into(body);
+            s.world_at = now;
         }
         Res::Scales | Res::Kp | Res::F107 | Res::Geomag => {
             let f = match r {
@@ -468,7 +499,7 @@ fn answer(
     let (outcome, code) = match http_status {
         0 => (Outcome::NoAnswer, DONE_NO_ANSWER),
         // A bad answer leaves the last good data as it was.
-        200 => match read(&mut s.wx, r, now, body) {
+        200 => match read(s, r, now, body) {
             Ok(()) => (Outcome::Ok { max_age }, DONE_OK),
             Err(e) => {
                 s.last.why = why_text(format_args!("read {e:?}"));
@@ -516,7 +547,8 @@ pub extern "C" fn sbx_wx_fetch_buf_size() -> u32 {
 /// The request for the fetch `sbx_wx_next_in` (or a redirect) started: the
 /// host to connect to (TLS, port 443, also the TLS server name) into
 /// `host` (NUL-terminated; 32 bytes is plenty) and the request bytes into
-/// `req` (400 is plenty). Returns the request's length, or -1 (no
+/// `req` (640 is plenty: the world forecast request is the longest, about
+/// 580 bytes). Returns the request's length, or -1 (no
 /// request in progress, NULL, or too small), or `SBX_WX_BAD_WORK`.
 ///
 /// # Safety
@@ -753,8 +785,13 @@ pub struct SbxWxStatus {
     pub age: i32,
     /// 0 no position, 1 GPS, 2 grid square centre.
     pub pos_src: i32,
-    /// Forecast periods, active alerts, current conditions (0/1).
+    /// The forecast source: 0 the NWS (12-hour periods, US), 1 the world
+    /// source (daily + hourly, elsewhere).
+    pub source: i32,
+    /// Forecast rows (NWS periods, or world days), hour-by-hour rows (world
+    /// only), active alerts, current conditions (0/1).
     pub periods: i32,
+    pub hours: i32,
     pub alerts: i32,
     pub alerts_red: i32,
     pub have_current: i32,
@@ -769,6 +806,19 @@ fn copy<const N: usize>(t: &Text<N>, out: &mut [c_char]) {
     // SAFETY: c_char and u8 have the same size and alignment.
     let b = unsafe { core::slice::from_raw_parts_mut(out.as_mut_ptr().cast::<u8>(), out.len()) };
     t.copy_c(b);
+}
+
+/// When the world forecast was last fetched, if it holds anything.
+fn world_last_good(s: &State) -> Option<u32> {
+    (s.world_at != 0 && (s.world_fc.current.is_some() || s.world_fc.daily.n > 0))
+        .then_some(s.world_at)
+}
+
+/// A WMO weather code's plain-English name into `out` (empty for `None`).
+fn wmo(code: Option<u16>, out: &mut [c_char]) {
+    if let Some(c) = code {
+        copy(&Text::<33>::from_plain(openmeteo::wmo_text(c).as_bytes()), out);
+    }
 }
 
 /// The page's state line. Returns 0, or -1 for NULL, `SBX_WX_BAD_WORK`.
@@ -790,17 +840,34 @@ pub unsafe extern "C" fn sbx_wx_status_in(
         return -1;
     }
     let p = pos(s);
+    let world = s.plan.is_world();
+    let last_good = if world {
+        world_last_good(s)
+    } else {
+        s.wx.last_good()
+    };
     let st = why::diagnose(&Inputs {
         now,
         wifi_on: s.wifi_on,
         joined: s.joined,
         pos: p,
         last_err: s.plan.last_err,
-        last_good: s.wx.last_good(),
+        last_good,
         stale_after: why::STALE_AFTER,
     });
+    // The world source carries no alerts (Open-Meteo has none).
     let active = s.wx.alerts.as_slice().iter().filter(|a| a.active(now));
     let red = active.clone().filter(|a| a.severity.is_red()).count();
+    let periods = if world {
+        i32::from(s.world_fc.daily.n)
+    } else {
+        i32::from(s.wx.forecast.n)
+    };
+    let have_current = if world {
+        i32::from(s.world_fc.current.is_some())
+    } else {
+        i32::from(s.wx.obs.is_some())
+    };
     let mut o = SbxWxStatus {
         reason: st.reason as i32,
         age: st.age.map_or(-1, |a| i32::try_from(a).unwrap_or(i32::MAX)),
@@ -809,20 +876,25 @@ pub unsafe extern "C" fn sbx_wx_status_in(
             Some(PosSrc::Gps) => 1,
             Some(PosSrc::Grid) => 2,
         },
-        periods: i32::from(s.wx.forecast.n),
+        source: i32::from(world),
+        periods,
+        hours: if world { i32::from(s.world_hr.n) } else { 0 },
         alerts: active.count() as i32,
         alerts_red: red as i32,
-        have_current: i32::from(s.wx.obs.is_some()),
+        have_current,
         alerts_dropped: i32::from(s.wx.alerts.dropped),
         city: [0; 25],
         state: [0; 5],
         station: [0; 9],
     };
-    if let Some(pt) = &s.wx.point {
-        copy(&pt.city, &mut o.city);
-        copy(&pt.state, &mut o.state);
+    // The world source has no place name: the page shows the position.
+    if !world {
+        if let Some(pt) = &s.wx.point {
+            copy(&pt.city, &mut o.city);
+            copy(&pt.state, &mut o.state);
+        }
+        copy(&s.wx.station, &mut o.station);
     }
-    copy(&s.wx.station, &mut o.station);
     // SAFETY: checked non-NULL; the caller's struct.
     unsafe { *out = o };
     0
@@ -956,10 +1028,14 @@ pub unsafe extern "C" fn sbx_wx_current_in(work: *mut c_void, out: *mut SbxWxCur
     let Some(s) = (unsafe { g(work) }) else {
         return SBX_WX_BAD_WORK;
     };
-    let Some(c) = s.wx.obs else { return -1 };
     if out.is_null() {
         return -1;
     }
+    // Outside NWS coverage the conditions come from the world source.
+    if s.plan.is_world() {
+        return world_current(s, out);
+    }
+    let Some(c) = s.wx.obs else { return -1 };
     let u = s.units;
     let t = |v: Option<i16>| (i32::from(v.is_some()), v.map_or(0, |v| u.temp_x10(v)));
     let (has_temp, temp_x10) = t(c.temp_c10);
@@ -991,6 +1067,160 @@ pub unsafe extern "C" fn sbx_wx_current_in(work: *mut c_void, out: *mut SbxWxCur
     dir_name(c.wind_dir, &mut o.wind_dir_name);
     copy(&c.text, &mut o.text);
     copy(&c.station, &mut o.station);
+    // SAFETY: checked non-NULL; the caller's struct.
+    unsafe { *out = o };
+    0
+}
+
+/// Current conditions from the world source (Open-Meteo): no dew point,
+/// no visibility, no station.
+///
+/// # Safety
+/// `out` is non-NULL (the caller checked) and points to a `SbxWxCurrent`.
+fn world_current(s: &State, out: *mut SbxWxCurrent) -> c_int {
+    let Some(c) = s.world_fc.current else {
+        return -1;
+    };
+    let u = s.units;
+    let (has_temp, temp_x10) = (i32::from(c.temp_c10.is_some()), c.temp_c10.map_or(0, |v| u.temp_x10(v)));
+    let (has_feels, feels_x10) = (
+        i32::from(c.feels_c10.is_some()),
+        c.feels_c10.map_or(0, |v| u.temp_x10(v)),
+    );
+    let (press, press_dec) = c.press_hpa10.map_or((-1, 0), |p| {
+        let (v, d) = u.press(p);
+        (v, i32::from(d))
+    });
+    let mut o = SbxWxCurrent {
+        time: c.time,
+        has_temp,
+        temp_x10,
+        has_dew: 0,
+        dew_x10: 0,
+        has_feels,
+        feels_x10,
+        wind_dir: c.wind_dir.map_or(-1, i32::from),
+        wind_x10: c.wind_kmh10.map_or(-1, |w| u.speed_x10(w)),
+        gust_x10: c.gust_kmh10.map_or(-1, |w| u.speed_x10(w)),
+        press,
+        press_dec,
+        rh: c.rh.map_or(-1, i32::from),
+        vis_x10: -1,
+        wind_dir_name: [0; 4],
+        text: [0; 33],
+        station: [0; 9],
+    };
+    dir_name(c.wind_dir, &mut o.wind_dir_name);
+    wmo(c.code, &mut o.text);
+    // SAFETY: the caller checked non-NULL.
+    unsafe { *out = o };
+    0
+}
+
+/// A day of the world (Open-Meteo) daily forecast, in the operator's
+/// units; -1 where unknown.
+#[repr(C)]
+pub struct SbxWxDay {
+    /// The day's start, UTC seconds since 1970.
+    pub date: u32,
+    pub has_hi: i32,
+    pub hi_x10: i32,
+    pub has_lo: i32,
+    pub lo_x10: i32,
+    pub pop: i32,
+    /// Greatest wind that day, tenths of mph or km/h.
+    pub wind_hi_x10: i32,
+    pub wind_dir: i32,
+    pub wind_dir_name: [c_char; 4],
+    pub text: [c_char; 33],
+}
+
+/// Day `i` of the world daily forecast (0 is today). Returns 0, or -1 for
+/// NULL, no such day, or not on the world source, `SBX_WX_BAD_WORK`.
+///
+/// # Safety
+/// `work` as for `sbx_wx_work_done`; `out` is NULL or points to a `struct
+/// sbx_wx_day`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_wx_day_in(work: *mut c_void, i: c_int, out: *mut SbxWxDay) -> c_int {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_WX_BAD_WORK;
+    };
+    if out.is_null() || !s.plan.is_world() {
+        return -1;
+    }
+    let Some(d) = usize::try_from(i).ok().and_then(|i| s.world_fc.daily.days().get(i)) else {
+        return -1;
+    };
+    let u = s.units;
+    let mut o = SbxWxDay {
+        date: d.date,
+        has_hi: i32::from(d.hi_c10.is_some()),
+        hi_x10: d.hi_c10.map_or(0, |t| u.temp_x10(t)),
+        has_lo: i32::from(d.lo_c10.is_some()),
+        lo_x10: d.lo_c10.map_or(0, |t| u.temp_x10(t)),
+        pop: d.pop.map_or(-1, i32::from),
+        wind_hi_x10: d.wind_hi_kmh10.map_or(-1, |w| u.speed_x10(w)),
+        wind_dir: d.wind_dir.map_or(-1, i32::from),
+        wind_dir_name: [0; 4],
+        text: [0; 33],
+    };
+    dir_name(d.wind_dir, &mut o.wind_dir_name);
+    wmo(d.code, &mut o.text);
+    // SAFETY: checked non-NULL; the caller's struct.
+    unsafe { *out = o };
+    0
+}
+
+/// An hour of the world (Open-Meteo) hour-by-hour forecast, in the
+/// operator's units; -1 where unknown.
+#[repr(C)]
+pub struct SbxWxHour {
+    /// The hour's start, UTC seconds since 1970.
+    pub time: u32,
+    pub has_temp: i32,
+    pub temp_x10: i32,
+    pub pop: i32,
+    /// Wind, tenths of mph or km/h.
+    pub wind_x10: i32,
+    pub wind_dir: i32,
+    pub wind_dir_name: [c_char; 4],
+    pub text: [c_char; 33],
+}
+
+/// Hour `i` of the world hour-by-hour forecast (0 is the current hour).
+/// Returns 0, or -1 for NULL, no such hour, or not on the world source,
+/// `SBX_WX_BAD_WORK`.
+///
+/// # Safety
+/// `work` as for `sbx_wx_work_done`; `out` is NULL or points to a `struct
+/// sbx_wx_hour`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_wx_hour_in(work: *mut c_void, i: c_int, out: *mut SbxWxHour) -> c_int {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_WX_BAD_WORK;
+    };
+    if out.is_null() || !s.plan.is_world() {
+        return -1;
+    }
+    let Some(h) = usize::try_from(i).ok().and_then(|i| s.world_hr.hours().get(i)) else {
+        return -1;
+    };
+    let u = s.units;
+    let mut o = SbxWxHour {
+        time: h.time,
+        has_temp: i32::from(h.temp_c10.is_some()),
+        temp_x10: h.temp_c10.map_or(0, |t| u.temp_x10(t)),
+        pop: h.pop.map_or(-1, i32::from),
+        wind_x10: h.wind_kmh10.map_or(-1, |w| u.speed_x10(w)),
+        wind_dir: h.wind_dir.map_or(-1, i32::from),
+        wind_dir_name: [0; 4],
+        text: [0; 33],
+    };
+    dir_name(h.wind_dir, &mut o.wind_dir_name);
+    wmo(h.code, &mut o.text);
     // SAFETY: checked non-NULL; the caller's struct.
     unsafe { *out = o };
     0
@@ -1350,6 +1580,99 @@ mod tests {
         let c = unsafe { CStr::from_ptr(sbx_wx_user_agent()) };
         assert_eq!(c.to_bytes(), request::USER_AGENT.as_bytes());
         assert_eq!(c.to_bytes(), b"ShackBox");
+    }
+
+    /// The day/hour counts the FFI stores match the request the library
+    /// builds, so the answer carries what the page shows.
+    #[test]
+    fn world_counts_match_the_request() {
+        assert_eq!(WORLD_D, request::WORLD_DAYS as usize);
+        assert_eq!(WORLD_H, request::WORLD_HOURS as usize);
+    }
+
+    const OPEN_METEO_BODY: &[u8] = br#"{"latitude":51.5,"longitude":-0.1,"elevation":25.0,
+"current":{"time":1766577600,"temperature_2m":5.3,"apparent_temperature":2.1,"relative_humidity_2m":82,"weather_code":3,"surface_pressure":1012.4,"wind_speed_10m":14.8,"wind_direction_10m":230,"wind_gusts_10m":31.0},
+"daily":{"time":[1766534400,1766620800,1766707200,1766793600],"weather_code":[3,61,71,0],"temperature_2m_max":[7.1,6.0,1.5,3.2],"temperature_2m_min":[2.0,1.1,-3.4,-1.0],"precipitation_probability_max":[20,85,60,5],"wind_speed_10m_max":[22.0,35.5,18.0,9.0],"wind_direction_10m_dominant":[230,250,300,10]},
+"hourly":{"time":[1766577600,1766581200,1766584800],"temperature_2m":[5.3,5.0,4.6],"precipitation_probability":[20,30,45],"weather_code":[3,61,63],"wind_speed_10m":[14.8,16.0,18.5],"wind_direction_10m":[230,235,240]}}"#;
+
+    /// Outside NWS coverage the page's forecast comes from the world
+    /// source: `/points` 404 switches to it, the Open-Meteo answer fills
+    /// the current conditions, the daily days and the hour-by-hour rows,
+    /// and the status says the source is the world one.
+    #[test]
+    fn outside_coverage_the_world_source_fills_the_page() {
+        let need = sbx_wx_work_size();
+        let mut m = vec![0u8; need as usize];
+        let w = m.as_mut_ptr().cast::<c_void>();
+        assert_eq!(unsafe { sbx_wx_work_init(w, need) }, 0);
+        let now = 1_800_000_000u32;
+        unsafe {
+            sbx_wx_set_net_in(w, 1, 1);
+            sbx_wx_set_position_in(w, 1, 51_500_000, -100_000, core::ptr::null());
+            // /points first.
+            let mut url = [0u8; 560];
+            let r = sbx_wx_next_in(w, now, 1, url.as_mut_ptr().cast(), 560);
+            assert_eq!(r, Res::Points as c_int);
+            // It is 404: outside NWS coverage, switch to the world source.
+            assert_eq!(
+                sbx_wx_done_in(w, r, now, 404, core::ptr::null(), 0, -1, -1),
+                DONE_OUTSIDE
+            );
+            // Now the world forecast is fetched.
+            let r = sbx_wx_next_in(w, now + 3, 1, url.as_mut_ptr().cast(), 560);
+            assert_eq!(r, Res::World as c_int);
+            let u = CStr::from_ptr(url.as_ptr().cast()).to_bytes();
+            assert!(u.starts_with(b"https://api.open-meteo.com/v1/forecast?"), "{:?}", u);
+            assert!(u.windows(7).any(|w| w == b"hourly="));
+            assert_eq!(
+                sbx_wx_done_in(
+                    w,
+                    r,
+                    now + 3,
+                    200,
+                    OPEN_METEO_BODY.as_ptr(),
+                    OPEN_METEO_BODY.len() as u32,
+                    3600,
+                    -1
+                ),
+                DONE_OK
+            );
+            // Status: on the world source, with days and hours.
+            let mut st = core::mem::zeroed::<SbxWxStatus>();
+            assert_eq!(sbx_wx_status_in(w, now + 4, &mut st), 0);
+            assert_eq!(st.source, 1);
+            assert_eq!(st.periods, 4);
+            assert_eq!(st.hours, 3);
+            assert_eq!(st.have_current, 1);
+            assert_eq!(st.reason, Reason::Ok as i32);
+            // Current conditions from Open-Meteo (default units, °F etc.).
+            let mut cu = core::mem::zeroed::<SbxWxCurrent>();
+            assert_eq!(sbx_wx_current_in(w, &mut cu), 0);
+            assert_eq!(cu.has_temp, 1);
+            assert_eq!(CStr::from_ptr(cu.text.as_ptr()).to_bytes(), b"Overcast");
+            // No NWS periods on the world source.
+            let mut pe = core::mem::zeroed::<SbxWxPeriod>();
+            assert_eq!(sbx_wx_period_in(w, 0, &mut pe), -1);
+            // Day 0 and hour 0 are there.
+            let mut d0 = core::mem::zeroed::<SbxWxDay>();
+            assert_eq!(sbx_wx_day_in(w, 0, &mut d0), 0);
+            assert_eq!(d0.date, 1_766_534_400);
+            assert_eq!(d0.has_hi, 1);
+            assert_eq!(d0.pop, 20);
+            let mut h0 = core::mem::zeroed::<SbxWxHour>();
+            assert_eq!(sbx_wx_hour_in(w, 0, &mut h0), 0);
+            assert_eq!(h0.time, 1_766_577_600);
+            assert_eq!(h0.pop, 20);
+            assert_eq!(CStr::from_ptr(h0.text.as_ptr()).to_bytes(), b"Overcast");
+            // No such hour: -1, never a panic.
+            assert_eq!(sbx_wx_hour_in(w, 99, &mut h0), -1);
+            // Driving far enough to re-check coverage: /points is asked
+            // again (the RV may be back in the US).
+            sbx_wx_set_position_in(w, 1, 40_000_000, -75_000_000, core::ptr::null());
+            let r = sbx_wx_next_in(w, now + 100, 1, url.as_mut_ptr().cast(), 560);
+            assert_eq!(r, Res::Points as c_int);
+            sbx_wx_work_done(w);
+        }
     }
 
     #[test]

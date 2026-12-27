@@ -10,7 +10,7 @@ TI-signed trusted root-certificate catalog).
 
 This tool turns the public root certificates in tools/ca_roots/ into:
   * a single PEM bundle (all roots), for inspection / a desktop client;
-  * one DER file per root, named <root>.der, for the module's file system
+  * one DER file per root, named shackbox_<root>.der, for the module's file system
     (SimpleLink secure files must be DER; see SWRU368C);
   * a MANIFEST.txt listing each root with its host(s), key type, DER size,
     expiry and SHA-256, and per host which .der file to attach.
@@ -29,7 +29,7 @@ Usage:
       Validate every root against its pin and expiry. Exit non-zero on any
       problem. No files written.
   python3 tools/build_ca_bundle.py --out DIR
-      Validate, then write DIR/shackbox-roots.pem, DIR/<root>.der and
+      Validate, then write DIR/shackbox-roots.pem, DIR/shackbox_<root>.der and
       DIR/MANIFEST.txt.
   python3 tools/build_ca_bundle.py --host api.weather.gov
       Print the root(s) and the .der file name(s) that host needs.
@@ -226,8 +226,9 @@ def validate_root(name, info, warn_days):
 
 
 def der_filename(name):
-    """File name for a root on the module's file system (8.3-friendly-ish)."""
-    return name.lower().replace("-", "_") + ".der"
+    """File name for a root on the module's file system: ours by its prefix, for
+    the module's storage is one folder that its other users write to as well."""
+    return "shackbox_" + name.lower().replace("-", "_") + ".der"
 
 
 def cmd_check(cfg, warn_days):
