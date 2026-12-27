@@ -130,6 +130,10 @@ copy of the card's file in the same radio. `ls_run_with()` hands the switches to
 worker, which looks at them again before each connection. The byte that was
 once "Server not checked" in `LOGSEND.CFG` is written 0 and not read.
 
+(2026-12-26: QRZ, eQSL, Club Log, HamQTH and Wavelog were added later:
+[rc1-15-log-uploads.md](rc1-15-log-uploads.md). What follows is how it was
+before.)
+
 **QRZ, eQSL, Club Log, HamQTH and Wavelog are not in this version.** Their
 request builders and answer readers are here and tested
 (`logsend_send.c`), and nothing calls them on a radio: each needs a password

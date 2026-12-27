@@ -1240,7 +1240,11 @@ Status: In progress.
 
 ### Awards and log sync
 
-Status: Planned.
+Status: In progress. LOG SEND's direct uploads to QRZ, eQSL, Club Log, HamQTH
+and Wavelog are built and PC-tested (2026-12-26, branch cloud/rc1-15-log-uploads,
+[what is built and what is open](cloud/rc1-15-log-uploads.md)): each OFF, not on
+a radio, not tried at a real service. Open: the root certificates of their
+servers, Club Log's key for the program, Wavelog servers' roots.
 
 - Awards and log sync: DXCC, WAS, WAZ, VUCC, IOTA, POTA, SOTA and the
   rest (added 2026-12-18, Bruce's request; "the true ShackBox"). From the

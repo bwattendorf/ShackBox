@@ -98,6 +98,11 @@ USB or Wi-Fi. You do not have to back it up at all: if the card is lost you
 load the `.p12` from TQSL again. If you believe a copy was taken, write to
 LoTW-help@arrl.org and ask for a new certificate in TQSL.
 
+Your logins for QRZ, eQSL, HamQTH and Wavelog, if you typed any (LOG SEND), are
+in the same folder in `LOGINS0.SEA` or `LOGINS1.SEA`, all sealed under one
+passphrase of yours. The same holds for them. If you believe a copy was taken,
+make a new key or password at each service.
+
 ## Restoring
 
 - **ShackBox settings:** copy your saved `SETTINGS.BIN` and `SETTINGS.BAK`

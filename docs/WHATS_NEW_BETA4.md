@@ -117,8 +117,10 @@ see [docs/CALL_ALERT.md](CALL_ALERT.md).
 - **Logbook and LoTW are new.** The LOG app keeps one logbook for every
   mode. LOG SEND signs it on the radio with your own LoTW certificate and
   writes the signed file to the card; upload that file from a PC on the
-  LoTW web site. Tested on a computer only. QRZ, eQSL, Club Log, HamQTH and
-  Wavelog can not be sent to in this release.
+  LoTW web site. Tested on a computer only. QRZ, eQSL, HamQTH and
+  Wavelog have pages for your login, all OFF, but nothing can be sent there
+  yet: the radio can not check their servers. Club Log waits for a key that
+  it gives to each program.
 - **Max TX Power starts at 100 % (about 10 W)** on a new install; set it low
   for any first test. Power is not yet calibrated.
 - **Most radios start on the Narrowest transmit band plan.** Widen it from

@@ -696,3 +696,30 @@ The link (Wi-Fi joined, on the internet; the GPS's time in; both switches OFF):
     three with it OFF again.
 27. SET > reset the settings: the row is OFF again.
 
+**QRZ, eQSL, Club Log, HamQTH, Wavelog** (docs/cloud/rc1-15-log-uploads.md;
+receive only, nothing keys). Until the servers' root certificates are in the
+radio only 28 to 34 can be done.
+
+28. LOG SEND, SEND, the row QRZ, eQSL, ...: all five OFF, no login; Club Log
+    says that ShackBox has no key, and its page has nothing to touch.
+29. QRZ, "Send my contacts there": it does not go ON without a login. LOGIN, the
+    key field: type a **made-up** key. Stars are shown; the web page and a
+    screenshot show nothing of it. SAVE, a passphrase twice: saved in
+    some seconds. The log's "worked ... bytes of the stack left": write it down.
+30. The card in a PC: `\SHACKBOX\CONFIG\TQ8` has one `LOGINS0.SEA` or
+    `LOGINS1.SEA`; the made-up key is nowhere on the card. Over USB `get` of it is
+    refused.
+31. Leave the login half typed by EXIT, MENU, the card pulled, PTT and five
+    minutes: back at LOGIN every field is empty.
+32. QRZ ON, Sending ON, one contact logged today, Wi-Fi joined, SEND, the
+    passphrase: it ends with "could not check that the server is the real one".
+    `LOG.STA` has no new line, and "waiting" is still 1. A wrong passphrase says
+    so, and nothing connects.
+33. SET > reset the settings: all OFF again; the login is still on the card.
+    FORGET ALL, FORGET?: the file is gone.
+34. The other pages of LOG SEND as before: one LoTW SEND, and one with STOP.
+35. Later, with the roots in: one contact each at the owner's own QRZ, eQSL,
+    HamQTH and Wavelog. Look at the service's web site. SEND again: nothing goes.
+    A second contact with the Wi-Fi router switched off just after SEND: "in
+    doubt", and it does not go again until TRY AGAIN.
+
