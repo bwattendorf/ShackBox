@@ -478,10 +478,12 @@ SET > Function's Auto Power OFF. Wanted:
 Bruce, 2026-12-24: "can you also add qrz look up for a call sign if we have
 web access and also make sure the codeplug and callsign database [works]
 accross all of the system including the world map and such". Issue #130.
-Built for beta.4 except part 3, not checked on a radio
+Built, not checked on a radio
 ([how it works](../firmware/docs/LOOKUPS.md)). Part 3, QRZ and HamQTH over
-Wi-Fi, waits for the root certificates on the Wi-Fi module (#108): LOOK UP says
-so and sends nothing. The code plug's people answer once the code plug's
+Wi-Fi, is built since rc1-04 (OFF by default, only over a checked link;
+[report](cloud/rc1-04-call-lookup.md)) but for the automatic lookup of heard
+stations. Before it can answer on a radio, the root certificates of QRZ and
+HamQTH have to be found and added. The code plug's people answer once the code plug's
 transmit branch is merged.
 
 Before it (read in the code): `crates/lookups` builds and reads QRZ's requests

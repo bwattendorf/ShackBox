@@ -71,6 +71,7 @@ The firmware never puts these in the bundle, and the PC tool drops any that slip
 
 - `WIFI.TXT` (the Wi-Fi name, the Wi-Fi password, `CONSOLE_PASSWORD`),
 - `HOTSPOT.TXT` (`DMR_PASSWORD=`), `WINLINK.TXT` (the Winlink API key),
+- `LOOKUP.TXT` (the QRZ and HamQTH logins),
 - `LOCS.TXT` (LOG SEND's places the operator transmits from: a home's grid and county),
 - the EEPROM backups `EEPR705.BIN`, `EEPR706.BIN` and the dated `A/B<YYMMDD>.BIN`,
 - any Icom `.DAT` package.

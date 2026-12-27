@@ -1096,9 +1096,34 @@ nothing. EXIT goes back to the page you were on.
 While you type a call in CONTEST, POTA or the EMERGENCY log, the name and state
 are shown beside it. They are never typed in for you.
 
-**SAVED** shows the saved online answers. **LOOK UP** does not look anything up
-yet: a QRZ or HamQTH login may only be sent over a link whose server was
-checked, and this version has none. The page says so and sends nothing.
+**SAVED** shows the saved online answers. **LOOK UP** asks QRZ, then HamQTH, for
+this one call over Wi-Fi, with your own login, and saves the answer on the card.
+It is OFF until you set it up:
+
+1. On a PC, make the file `\SHACKBOX\CONFIG\LOOKUP.TXT` on the card, with the
+   login you have (one service is enough):
+
+   ```
+   QRZ_USER=your user name
+   QRZ_PASSWORD=your password
+   HAMQTH_USER=your user name
+   HAMQTH_PASSWORD=your password
+   ```
+2. SET > WLAN Set > **Root certificates** ON, with Wi-Fi joined. Without it no
+   server can be checked, and nothing is sent.
+3. SET > Function > **Call Lookup** ON.
+
+- Nothing is looked up by itself: only when you touch LOOK UP, one station at a
+  time. An answer less than 30 days old is shown from the card and nothing is sent.
+- The password is sent only over a secure link whose server was checked, and is
+  never on the screen, in the log or in a bug report. Keep `LOOKUP.TXT` private,
+  like `WIFI.TXT`: anyone with the card can read it.
+- QRZ gives the full record (locator, position) only to its XML subscribers.
+  HamQTH is free with a registration.
+- If it can not look the call up, the page says why. A refused login is not sent
+  again until you change `LOOKUP.TXT`.
+
+Status of LOOK UP: **PC-tested against made-up servers, radio check pending**.
 
 The station page never tunes and never transmits. While it is open the keys and
 dials (but AF) do nothing to the page under it. It does not open while the radio
@@ -1195,7 +1220,8 @@ The rows, top to bottom:
 | **USB Audio** | The receive audio to the PC, OFF by default ([USB audio](#usb-audio)) | PC-tested, radio check pending |
 | **Web PTT** | A PTT key on the web page, OFF by default and at every start; leave it OFF ([Web PTT](#web-ptt)) | Transmit: bench only |
 | **PSKReporter** | Reports the stations your decoders hear to the PSKReporter map over Wi-Fi, OFF by default ([PSKReporter](#pskreporter)) | PC-tested, radio check pending |
-| Heard Map | Greyed: "not yet". Meant to draw on the CLOCK map the stations that reported your call; its fetch is not built yet, so the row cannot be turned ON (an ON saved by an earlier beta acts as OFF) | - |
+| **Heard Map** | Draws on the CLOCK map the stations that reported your call to wspr.live and PSKReporter in the last 2 hours, OFF by default. Needs Wi-Fi, your call and locator, the time, and SET > WLAN Set > Root certificates ON. Each site is asked every 5 minutes at most, less often after a failure; only your call is sent | PC-tested, radio check pending |
+| **Call Lookup** | LOOK UP on a station's page asks QRZ, then HamQTH, with your own login, OFF by default ([The station page](#who-is-this-station)) | PC-tested, radio check pending |
 | **FPGA** | Stock or Open705 ("Open705 (test)" when the card's `FPGATEST.BIN` is not this release's), used at the next start; it offers a restart. Open705's is the default when `FPGATEST.BIN` is on the card (a saved Stock stays Stock). Transmit works on Stock and on this release's Open705 design. The USB console's `fpga stock` does not switch a running radio: it answers with a pointer to this row and a restart | Tested on the radio (receive, December 2026 builds) |
 | **FPGA Running** | Which FPGA runs now; a touch offers the restart | Tested on the radio (December 2026 builds) |
 | **TX on Test FPGA** | Greyed ("-") on Stock and on this release's Open705 design, which need no question. On any other `FPGATEST.BIN`: allows transmit until the next start (asks you to confirm), for a dummy-load test only, never on the air | Transmit: bench only |

@@ -94,8 +94,27 @@ On each row also look that the frequency did not move and the radio did not key.
 | 14 | `/hamclock` and `/hotspot` on a phone: touch a station | the same facts within about 2 s |
 | 15 | A card with a full `CODEPLUG.BIN` (once the code plug branch is in) | the first page within 2 s; sound, scope and decoding go on |
 | 16 | Take the card out, open a page | each source says "no card"; nothing hangs |
-| 17 | LOOK UP | says it needs a secure link and that nothing was sent |
+| 17 | LOOK UP, SET > Function > Call Lookup OFF (as it comes) | says it is off and that nothing was sent; the steps with it ON are in the next table |
 | 18 | FT8, a row held, the station page open: turn and push MULTI, turn MAIN, press MENU | nothing happens; after EXIT the FT8 page is as it was, nothing picked, nothing answered |
+
+### LOOK UP online and the Heard Map (docs/cloud/rc1-04-call-lookup.md)
+
+Receive only, Transmit OFF. Your own QRZ or HamQTH login in
+`\SHACKBOX\CONFIG\LOOKUP.TXT`, Wi-Fi joined, the GPS time known. Write the log
+down after each (`log`), without LOOKUP.TXT.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | SET > WLAN Set > Root certificates OFF, Call Lookup ON, LOOK UP | "The server could not be checked", nothing sent; `lookup` says 0 requests |
+| 2 | Root certificates ON, LOOK UP | the answer in a few seconds, NAME and PLACE from it; `lookup` says 1 asked. "No certificate that vouches": the service's root is not in the build (see the document) |
+| 3 | The same call again | "Already saved": `lookup`'s requests do not go up |
+| 4 | A wrong password in LOOKUP.TXT, LOOK UP twice | "refused the login" both times; one request only |
+| 5 | Wi-Fi off, LOOK UP | says so at once |
+| 6 | `log`, `lookup`, `get LOOKUP.TXT` over USB | no user name, password or key anywhere; `get` refuses |
+| 7 | Heard Map ON after an FT8 or WSPR evening of your own (sent before, Transmit OFF now) | within a minute lines from you to who heard you on CLOCK; `heard` says ready and answers |
+| 8 | LOOK UP while `heard` says a query is under way | LOOK UP goes first |
+| 9 | Restart, open CLOCK | the last map is there from the card |
+| 10 | While 2 and 7 run: scope, sound, dial, a page change | no stutter; `info`'s stack of the remote task not under its margin |
 
 ### JS8's dictionary (`\IC-705\JS8JSC.BIN`, docs/JS8.md)
 

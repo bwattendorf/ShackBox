@@ -1,5 +1,9 @@
 # heard-fetch: wiring "who heard my call" into the firmware
 
+**Since rc1-04 (2026-12-26) the fetch is built** and runs in the remote task, not
+the Wi-Fi task: [rc1-04-call-lookup.md](rc1-04-call-lookup.md). The rest of this
+page is the first step's own record.
+
 Branch `cloud/heard-fetch`, based on `cloud/heard-map` (master did not yet
 have `crates/heardmap`, so this branch is built on the branch that added
 it; the parser crate is not rebuilt here, only wired in).

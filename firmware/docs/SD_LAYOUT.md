@@ -47,7 +47,10 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
                             WEATHER.BIN (MENU > DIGITAL > WEATHER's cached forecast, the
                             library's record: docs/WEATHER.md), new here
                             LOOKUP.BIN (the station page's saved online answers, the
-                            library's records, read only here: docs/LOOKUPS.md), new here
+                            library's records, written after a LOOK UP), LOOKUP.TXT (your
+                            own QRZ and HamQTH logins, private, read only, never logged
+                            or sent by "get"), both new here: docs/LOOKUPS.md
+                            HEARD.BIN (the Heard Map's last spots, SBHEARD1), new here
                             CODEPLUG.BIN (the code plug, made by the builder on the web
                             site, read only, a block at a time: docs/CODEPLUG.md), new here
                             ALLSTAR.TXT (the AllStar node's config: ON, NODE, SERVER, PORT,
