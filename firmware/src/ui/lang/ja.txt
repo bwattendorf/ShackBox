@@ -2177,6 +2177,7 @@ CONTEST_MODE=モード
 CONTEST_DEL=削除
 CONTEST_EXPORT=書出し
 CONTEST_NEW=新規
+CONTEST_BONUS=ボーナス
 CONTEST_CALL_TITLE=コール ナンバー
 CONTEST_MY_TITLE=自局 %s
 CONTEST_MY=自局 %s
@@ -2234,6 +2235,10 @@ CONTEST_EXPORT_NO_CALL=コールサインなし (設定 > 自局): なしで書�
 CONTEST_EXPORT_FAILED=書込めません: %s
 CONTEST_EXPORTED=%s に書込み: %s, %s
 CONTEST_WAITING=%d 件カード待ち (カードエラー)
+CONTEST_BONUS_TITLE=ボーナス コード
+CONTEST_BONUS_FD=ボーナス点はフィールドデーのみ
+CONTEST_BONUS_SET=ボーナス %u 件、%u 点
+CONTEST_BONUS_BAD=ボーナス %u 件、%d 件は不明
 
 # src/app/emg.c, emg_ui.c: MENU > DIGITAL > EMERGENCY (receive and logging only)
 EMG_E_NO_HEADER=見出し行がありません

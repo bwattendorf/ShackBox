@@ -29,6 +29,7 @@
 #define FD_NET_H
 
 #include <stdint.h>
+#include "shackbox_fdnet.h"
 
 #define FD_NET_PORT       52705         /* UDP, every node the same */
 #define FD_NET_STATUS_MS  5000
@@ -92,5 +93,33 @@ void fd_net_tally(struct sbx_fdnet_tally *t);
  * "DUPE", "VOID"); 1 filled, 0 none. @state: 1 counts, 0 dupe, -1 struck
  * out, 2 a void */
 int fd_net_row(int k, char *t, int size, int *state);
+
+/* ---- the Field Day web page's JSON (docs/FIELDDAY_ENDPOINTS.md)
+ *
+ * The radio's web server (wifi/web.c) answers GET /fieldday/feed.json and
+ * /fieldday/log.json from the shared log here, a page at a time (@from,
+ * the answer's `next` until it has none). The station's own class, section
+ * and power are not in the log, so the web task gives them (from the
+ * contest setup the operator keeps); the heard list is when a message from
+ * each node last arrived. The library (sbx_fdnet_feed_json / _log_json)
+ * writes whole JSON or nothing. Nothing here keys or tunes. */
+struct fd_net_station {
+    uint32_t utc;                       /* now, seconds since 1970 (the radio clock) */
+    const char *call;                   /* this station's call */
+    int transmitters;                   /* 1..99 */
+    int class_letter;                   /* 'A'..'F' */
+    const char *section;                /* ARRL/RAC section or DX */
+    uint32_t max_mw;                    /* highest output power used */
+    int natural;                        /* 1: neither mains nor a generator */
+    const struct sbx_fdnet_bonus *bonus;
+    int n_bonus;
+    const struct sbx_fdnet_heard *heard;
+    int n_heard;
+};
+/* the board and dupe sheet (feed) or the log, from entry @from, into @out
+ * (@cap): the library's length, 0 @cap too small, -2 the setup is not
+ * right (transmitters 1..99, class A..F), -3 the network is not on */
+int fd_net_feed_json(const struct fd_net_station *s, uint32_t from, uint8_t *out, int cap);
+int fd_net_log_json(const struct fd_net_station *s, uint32_t from, uint8_t *out, int cap);
 
 #endif

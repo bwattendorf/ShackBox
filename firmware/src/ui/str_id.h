@@ -1771,6 +1771,7 @@ enum str_id {
     STR_CONTEST_DEL,
     STR_CONTEST_EXPORT,
     STR_CONTEST_NEW,
+    STR_CONTEST_BONUS,
     STR_CONTEST_CALL_TITLE,
     STR_CONTEST_MY_TITLE,
     STR_CONTEST_MY,
@@ -1828,6 +1829,10 @@ enum str_id {
     STR_CONTEST_EXPORT_FAILED,
     STR_CONTEST_EXPORTED,
     STR_CONTEST_WAITING,
+    STR_CONTEST_BONUS_TITLE,
+    STR_CONTEST_BONUS_FD,
+    STR_CONTEST_BONUS_SET,
+    STR_CONTEST_BONUS_BAD,
     STR_EMG_E_NO_HEADER,
     STR_EMG_E_BAD_HEADER,
     STR_EMG_E_LINE_TOO_LONG,
@@ -3587,7 +3592,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2482
+#define STR_N_BASE 2487
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5356,6 +5361,7 @@ enum str_id {
 #define STR_CONTEST_DEL_EN "DEL"
 #define STR_CONTEST_EXPORT_EN "EXPORT"
 #define STR_CONTEST_NEW_EN "NEW"
+#define STR_CONTEST_BONUS_EN "BONUS"
 #define STR_CONTEST_CALL_TITLE_EN "CALL EXCH"
 #define STR_CONTEST_MY_TITLE_EN "MY %s"
 #define STR_CONTEST_MY_EN "MY %s"
@@ -5413,6 +5419,10 @@ enum str_id {
 #define STR_CONTEST_EXPORT_FAILED_EN "Not written: %s"
 #define STR_CONTEST_EXPORTED_EN "Written to %s: %s, %s"
 #define STR_CONTEST_WAITING_EN "%d waiting for the card (card error)"
+#define STR_CONTEST_BONUS_TITLE_EN "BONUS CODES"
+#define STR_CONTEST_BONUS_FD_EN "Bonus points are Field Day only"
+#define STR_CONTEST_BONUS_SET_EN "%u bonus claimed, %u points"
+#define STR_CONTEST_BONUS_BAD_EN "%u bonus claimed, %d not understood"
 #define STR_EMG_E_NO_HEADER_EN "no header line"
 #define STR_EMG_E_BAD_HEADER_EN "the header is not name,freq_hz,mode,tone,offset_hz,schedule"
 #define STR_EMG_E_LINE_TOO_LONG_EN "line too long (160 at most)"
@@ -8935,6 +8945,7 @@ static const char *const lang_key_names[STR_N] = {
     "CONTEST_DEL",
     "CONTEST_EXPORT",
     "CONTEST_NEW",
+    "CONTEST_BONUS",
     "CONTEST_CALL_TITLE",
     "CONTEST_MY_TITLE",
     "CONTEST_MY",
@@ -8992,6 +9003,10 @@ static const char *const lang_key_names[STR_N] = {
     "CONTEST_EXPORT_FAILED",
     "CONTEST_EXPORTED",
     "CONTEST_WAITING",
+    "CONTEST_BONUS_TITLE",
+    "CONTEST_BONUS_FD",
+    "CONTEST_BONUS_SET",
+    "CONTEST_BONUS_BAD",
     "EMG_E_NO_HEADER",
     "EMG_E_BAD_HEADER",
     "EMG_E_LINE_TOO_LONG",

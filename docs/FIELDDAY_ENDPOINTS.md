@@ -125,9 +125,31 @@ checker wants them.
 
 ## Firmware to-do
 
-1. Route `GET /fieldday/log.json` next to the feed, parse `from` (400 on
-   anything but a whole number), answer per the table above.
-2. Use the feed's buffer (or a 4 kB one); one request at a time.
-3. Fill `sbx_fdnet_feed_in` as for the feed.
-4. Serve the updated `fieldday.html`, `.js`, `.css` (gzipped like the
-   other pages).
+Done so far (branch `cloud/rc1-07-contest`, PC-tested, NOT on a radio):
+
+- `firmware/src/include/shackbox_fdnet.h` synced with the crate header, so
+  the firmware has the feed API (it had outgrown the firmware copy).
+- `app/fd_net.c` `fd_net_feed_json()` / `fd_net_log_json()`
+  (`fd_net.h`, `struct fd_net_station`): fill `sbx_fdnet_feed_in` from the
+  station's own fields and the heard list and run it over the shared log;
+  `-3` off the network, `-2` a bad setup. This is the one call the web
+  route makes. `src/tests/test_fd_net.c` (PC library) covers it; a
+  stand-in in `sim/fake_fdnet.c` keeps the other builds linking.
+
+Left for the laptop (needs the ARM build and a radio's Wi-Fi):
+
+1. Route `GET /fieldday/feed.json` and `/fieldday/log.json` in
+   `wifi/web.c` next to the HamClock feed, parse `from` (400 on anything
+   but a whole number), call `fd_net_feed_json` / `fd_net_log_json` with a
+   buffer (the HamClock feed's, or a 4 kB one), answer per the table
+   above, one request at a time.
+2. **Where the station's class, section and power come from.** The feed
+   needs them, but the networked FIELD DAY page (`fd_ui`) does not keep
+   them (it keeps the node and logs each contact's exchange). The contest
+   page keeps the operator's class, section and power (its setup) and the
+   bonus claims; share those (or add a small FIELD DAY setup), then fill
+   `struct fd_net_station` from them. A decision for Bruce.
+3. Serve the `fieldday.html`, `.js`, `.css` (now in `web/`) gzipped like
+   the other pages: move them to `wifi/`, add their `web_gz.py` pack
+   rules, a `.S`, the `extern` symbols and `WEB_GZ_CHECK` entries, as
+   `hamclock_page` has.

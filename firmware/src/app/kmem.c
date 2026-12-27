@@ -130,6 +130,23 @@ int kmem_locked_why(int wpm)
     return wpm < CW_KEY_WPM_MIN || wpm > CW_KEY_WPM_MAX ? KMEM_LOCKED_SPEED : KMEM_LOCKED_BUSY;
 }
 
+int kmem_send_note(int r, int wpm)
+{
+    if (r == TXG_OK)
+        return KMEM_NOTE_SENT;
+    if (r == TXG_TX_OFF)
+        return KMEM_NOTE_OFF;
+    if (r == KMEM_TOO_LONG)
+        return KMEM_NOTE_TOOLONG;
+    if (r < 0)                          /* kmem_text's error: the memory not filled in */
+        return KMEM_NOTE_BAD;
+    if (r == TXG_NO_MODE || r == TXG_RX_ONLY || r == TXG_RX_PAGE)
+        return KMEM_NOTE_NOMODE;
+    if (r == TXG_LOCKED)
+        return kmem_locked_why(wpm) == KMEM_LOCKED_SPEED ? KMEM_NOTE_SPEED : KMEM_NOTE_BUSY;
+    return KMEM_NOTE_REFUSED;           /* another tx_guard reason: the KEYER page says which */
+}
+
 int kmem_tx_why(void)
 {
     int why;

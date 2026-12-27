@@ -1073,6 +1073,190 @@ static void with_library(void)
         CHECK_STR(t, "QSO: 14030 CW 2026-06-27 1400 N0CALL        599 CT W1AA          599 MA\r\n");
     }
 }
+
+/* Field Day bonus points: claimed on the page, kept as journal B lines,
+ * read back after a restart, added to the score after the power
+ * multiplier, and carried into the Cabrillo CLAIMED-SCORE */
+static void with_bonus(void)
+{
+    struct contest_setup s;
+    struct contest_load r;
+    char line[CONTEST_LINE_MAX], jt[2048], t[256];
+    uint32_t c;
+    int n;
+
+    /* the B line writer and its reader agree, and bad ones are refused */
+    contest_book_clear(&bk);
+    n = contest_line_bonus(line, sizeof line, 1, 1);               /* media (a plain yes/no) */
+    CHECK(n > 0);
+    CHECK_EQ(contest_apply(&bk, line, n), CONTEST_L_BONUS);
+    CHECK(contest_bonus_get(&bk, 1, &c) && c == 1);
+    n = contest_line_bonus(line, sizeof line, 0, 3);               /* emergency power x3 */
+    CHECK_EQ(contest_apply(&bk, line, n), CONTEST_L_BONUS);
+    CHECK(contest_bonus_get(&bk, 0, &c) && c == 3);
+    CHECK(!contest_bonus_get(&bk, 2, &c));              /* never claimed */
+    CHECK_EQ(contest_line_bonus(line, sizeof line, CONTEST_BONUS_N, 0), -1);   /* out of range */
+    CHECK_EQ(contest_line_bonus(line, sizeof line, -1, 0), -1);
+    /* a second claim of a kind replaces the first (a count corrected) */
+    n = contest_line_bonus(line, sizeof line, 0, 5);
+    CHECK_EQ(contest_apply(&bk, line, n), CONTEST_L_BONUS);
+    CHECK(contest_bonus_get(&bk, 0, &c) && c == 5);
+    /* count 0 unclaims it */
+    n = contest_line_bonus(line, sizeof line, 0, 0);
+    CHECK_EQ(contest_apply(&bk, line, n), CONTEST_L_BONUS);
+    CHECK(!contest_bonus_get(&bk, 0, &c));
+    /* a damaged B line is skipped, not misread */
+    CHECK_EQ(contest_apply(&bk, "B|99|0*42", 9), -1);               /* kind out of range */
+    CHECK_EQ(contest_apply(&bk, "B|0|70000*00", 11), -1);          /* count over 65535 */
+    CHECK_EQ(contest_apply(&bk, "B|5*4A", 6), -1);                 /* a field missing */
+    CHECK_EQ(contest_apply(&bk, "B|x|0*10", 8), -1);               /* not a number */
+
+    /* the editor's token line: codes, counts, round-trip and bad tokens */
+    CHECK(contest_bonus_kind("MEDIA") == 1 && contest_bonus_kind("media") == 1);
+    CHECK(contest_bonus_kind("EMERG") == 0 && contest_bonus_kind("YOUTH") == 15);
+    CHECK(contest_bonus_kind("NOPE") == -1 && contest_bonus_kind("") == -1);
+    CHECK(contest_bonus_counted(0) && contest_bonus_counted(5) && contest_bonus_counted(12) && contest_bonus_counted(15));
+    CHECK(!contest_bonus_counted(1) && !contest_bonus_counted(6));
+    CHECK_STR(contest_bonus_code(1), "MEDIA");
+    CHECK_STR(contest_bonus_code(CONTEST_BONUS_N), "");
+    {
+        int bad = -1, set;
+        char tl[128];
+
+        contest_book_clear(&bk);
+        set = contest_bonus_parse(&bk, "media emerg 4 youth 3 sat nope", &bad);
+        CHECK_EQ(set, 4);                               /* media, emerg, youth, sat */
+        CHECK_EQ(bad, 1);                               /* "nope" */
+        CHECK(contest_bonus_get(&bk, 1, &c) && c == 1); /* media */
+        CHECK(contest_bonus_get(&bk, 0, &c) && c == 4); /* emergency transmitters */
+        CHECK(contest_bonus_get(&bk, 15, &c) && c == 3);/* youth */
+        CHECK(contest_bonus_get(&bk, 6, &c) && c == 1); /* satellite */
+        /* a counted code with no number is not understood */
+        set = contest_bonus_parse(&bk, "emerg media", &bad);
+        CHECK(bad == 1 && contest_bonus_get(&bk, 1, &c));
+        CHECK(!contest_bonus_get(&bk, 0, &c));          /* emerg had no number */
+        /* the formatter and the parser round-trip */
+        contest_book_clear(&bk);
+        contest_bonus_set(&bk, 1, 1);
+        contest_bonus_set(&bk, 0, 4);
+        contest_bonus_set(&bk, 12, 25);
+        CHECK(contest_bonus_text(&bk, tl, sizeof tl) > 0);
+        CHECK_STR(tl, "EMERG 4 MEDIA GOTA 25");
+        contest_book_clear(&bk);
+        contest_bonus_parse(&bk, tl, &bad);
+        CHECK(contest_bonus_get(&bk, 0, &c) && c == 4);
+        CHECK(contest_bonus_get(&bk, 12, &c) && c == 25);
+        CHECK(contest_bonus_get(&bk, 1, &c) && c == 1);
+        /* an empty line clears all */
+        CHECK_EQ(contest_bonus_parse(&bk, "", &bad), 0);
+        CHECK(!contest_bonus_get(&bk, 0, &c));
+    }
+
+    /* the page's way: a FD log read back from its journal, with B lines */
+    memset(&s, 0, sizeof s);
+    s.preset = CONTEST_FD;
+    s.power = CONTEST_PWR_QRP_NATURAL;                 /* 5 W natural: x5 */
+    strcpy(s.my_call, "N0CALL");
+    strcpy(s.my_exch, "1B CT");                        /* class B */
+    jt[0] = 0;
+    contest_line_setup(line, sizeof line, &s);
+    append(jt, line);
+    {
+        struct contest_qso q = qso("K1ABC", 180100, 14025, "CW", "3A CT");  /* 2 pts */
+
+        contest_line_qso(line, sizeof line, &q);
+        append(jt, line);
+        q = qso("W2XYZ", 180500, 7025, "CW", "1D ENY");                     /* another band: 2 pts */
+        contest_line_qso(line, sizeof line, &q);
+        append(jt, line);
+    }
+    contest_line_bonus(line, sizeof line, 1, 1);       /* media: 100 */
+    append(jt, line);
+    contest_line_bonus(line, sizeof line, 0, 3);       /* emergency power x3 (class B allowed): 300 */
+    append(jt, line);
+    contest_load(&bk, jt, (int)strlen(jt), &r);
+    CHECK_EQ(r.lines, 5);
+    CHECK_EQ(r.bad, 0);
+    CHECK_EQ(bk.n, 2);
+    CHECK(contest_bonus_get(&bk, 1, &c) && c == 1);
+    CHECK(contest_bonus_get(&bk, 0, &c) && c == 3);
+    contest_lib_load(&bk);
+    CHECK_EQ(sbx_contest_points_in(W), 4);             /* two CW contacts */
+    CHECK_EQ(sbx_fd_power_mult_in(W), 5);
+    CHECK_EQ(sbx_fd_bonus_total_in(W), 400);           /* 100 + 300 */
+    CHECK_EQ(contest_lib_score(&bk), 4 * 5 + 400);     /* points x power + bonus */
+    /* the export carries the bonus in the claimed score */
+    {
+        struct contest_export x;
+        char out[CONTEST_CHUNK + 1];
+        int which, first, k;
+
+        contest_export_start(&x);
+        k = contest_export_next(&x, &bk, "N0CALL", out, CONTEST_CHUNK, &which, &first);
+        CHECK(k > 0);
+        out[k] = 0;
+        CHECK(find(out, "CLAIMED-SCORE: 420\r\n") != 0);
+    }
+    /* claiming the same kind again (a corrected count) changes the score;
+     * a count of 0 for a counted kind takes it back to nothing */
+    contest_bonus_set(&bk, 0, 5);                      /* 500 now */
+    contest_lib_load(&bk);
+    CHECK_EQ(sbx_fd_bonus_total_in(W), 600);           /* 100 + 500 */
+    contest_bonus_set(&bk, 0, 0);                      /* emergency power back to 0 */
+    contest_lib_load(&bk);
+    CHECK_EQ(sbx_fd_bonus_total_in(W), 100);           /* media only */
+    CHECK_EQ(contest_lib_score(&bk), 4 * 5 + 100);
+    /* a new log clears every claim */
+    contest_book_clear(&bk);
+    CHECK(!contest_bonus_get(&bk, 0, &c) && !contest_bonus_get(&bk, 1, &c));
+    contest_lib_load(&bk);
+    CHECK_EQ(sbx_fd_bonus_total_in(W), 0);
+    (void)t;
+}
+
+/* contest_keyctx fills the CW keyer's macros from the log, so a memory
+ * sent on the contest page expands {MYCALL} {CALL} {RST} {CLASS} {SECT}
+ * {EXCH} {GRID} from the setup and the call being worked */
+static void keyer_ctx(void)
+{
+    struct contest_keybuf buf;
+    struct sbx_kmem_ctx c;
+    char t[64];
+
+    contest_book_clear(&bk);
+    bk.set.preset = CONTEST_FD;
+    strcpy(bk.set.my_exch, "1B CT");
+    contest_keyctx(&bk, "N0CALL", "K1ABC", "CW", 7, &buf, &c);
+    CHECK_STR(c.mycall, "N0CALL");
+    CHECK_STR(c.call, "K1ABC");
+    CHECK_STR(c.rst, "599");                         /* CW */
+    CHECK_STR(c.class_, "1B");
+    CHECK_STR(c.section, "CT");
+    CHECK_STR(c.exch, "1B CT");
+    CHECK(c.grid == 0);                              /* not a grid contest */
+    CHECK_EQ(sbx_kmem_set(0, "{MYCALL} CQ FD"), 0);
+    CHECK(sbx_kmem_expand(0, &c, SBX_KMEM_CUT_NONE, t, sizeof t) > 0);
+    CHECK_STR(t, "N0CALL CQ FD");
+    CHECK_EQ(sbx_kmem_set(1, "TU {CALL} {RST} {CLASS} {SECT}"), 0);
+    CHECK(sbx_kmem_expand(1, &c, SBX_KMEM_CUT_NONE, t, sizeof t) > 0);
+    CHECK_STR(t, "TU K1ABC 599 1B CT");
+    /* a phone mode sends 59; no worked call makes {CALL} an empty field */
+    contest_keyctx(&bk, "N0CALL", "", "SSB", 0, &buf, &c);
+    CHECK_STR(c.rst, "59");
+    CHECK(c.call == 0);
+    CHECK_EQ(sbx_kmem_set(2, "{CALL}"), 0);
+    CHECK(sbx_kmem_expand(2, &c, SBX_KMEM_CUT_NONE, t, sizeof t) < 0);   /* empty field: an error, never half a message */
+    /* a grid contest fills {GRID} from our exchange */
+    contest_book_clear(&bk);
+    bk.set.preset = CONTEST_GRID;
+    strcpy(bk.set.my_exch, "FN42");
+    contest_keyctx(&bk, "N0CALL", "K1ABC", "CW", 0, &buf, &c);
+    CHECK_STR(c.grid, "FN42");
+    CHECK(c.class_ == 0 && c.section == 0);
+    CHECK_EQ(sbx_kmem_set(3, "{GRID}"), 0);
+    CHECK(sbx_kmem_expand(3, &c, SBX_KMEM_CUT_NONE, t, sizeof t) > 0);
+    CHECK_STR(t, "FN42");
+}
 #endif
 
 /* the engine's log in memory the page lends (contest_lib.h): a NULL or
@@ -1140,6 +1324,8 @@ int main(void)
     printf("test_contest: no host build of shackbox-modes (SBX_MODES_HOST_LIB): the library's scoring and Cabrillo not checked\n");
 #else
     with_library();
+    with_bonus();
+    keyer_ctx();
 #endif
     return check_done("test_contest");
 }

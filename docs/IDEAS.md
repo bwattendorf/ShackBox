@@ -1287,6 +1287,14 @@ Status: In progress.
   entry, CW and voice keyer memories, a rate meter, Cabrillo export. On
   rigs with two receivers, watch a second band for multipliers while
   running. Any keying goes through the transmit switch, cap and watchdog.
+  - RC1 job 07 (2026-12-26, `cloud/rc1-07-contest`): Field Day **bonus
+    points** are entered on the page now (a BONUS key, kept as journal
+    lines, in the score and the Cabrillo claimed score); host-tested, the
+    screen not yet seen on a radio. The **CW keyer** from the contest page
+    is not wired (sending keys the radio, which the transmit-path audit
+    lets the KEYER page alone do), but its plumbing is in and tested
+    (`contest_keyctx` fills the keyer's macros from the log); the SEND key
+    is a bench-reviewed laptop change.
 
 ### Field Day
 
@@ -1296,6 +1304,12 @@ Status: In progress.
   the Field Day rules, plus networked logging over Wi-Fi so every station
   in the tent shares one log and one dupe list, and a running points and
   bonus-points tally everyone can see (also on the web page).
+  - RC1 job 07 (2026-12-26): the web page (`web/fieldday.*`) and its
+    feed/log JSON (crates/fdnet) are built and node-tested; the firmware
+    now has the feed API (header synced) and a tested accessor
+    (`fd_net_feed_json`/`fd_net_log_json`). The web.c route, the page's
+    gzip embedding, and where the networked station's class/section/power
+    come from are the laptop's integration (docs/FIELDDAY_ENDPOINTS.md).
 
 ## Maps, weather and APRS
 
