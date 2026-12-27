@@ -167,6 +167,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "dmrtrunk"
+version = "0.1.0"
+dependencies = [
+ "trunkfollow",
+]
+
+[[package]]
 name = "dpmr"
 version = "0.1.0"
 dependencies = [
@@ -555,6 +562,13 @@ name = "nwrsame"
 version = "0.1.0"
 dependencies = [
  "libm",
+]
+
+[[package]]
+name = "nxdntrunk"
+version = "0.1.0"
+dependencies = [
+ "trunkfollow",
 ]
 
 [[package]]
@@ -985,6 +999,10 @@ version = "0.1.0"
 dependencies = [
  "libm",
 ]
+
+[[package]]
+name = "trunkfollow"
+version = "0.1.0"
 
 [[package]]
 name = "tz"
