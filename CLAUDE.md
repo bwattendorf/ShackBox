@@ -3058,6 +3058,7 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
 
 ### Radio and bench test log (details in docs/IDEAS.md)
 
+- Test: [Fix: "NXDN heard" with nobody there](docs/IDEAS.md#fix-nxdn-heard-with-nobody-there)
 - Test: [int16.2 full UI test on the radio (2026-12-19)](docs/IDEAS.md#int162-full-ui-test-on-the-radio-2026-12-19)
 - Test: [FT8 30 m, stock and VA3BPF FPGA (2026-12-19)](docs/IDEAS.md#ft8-30-m-stock-and-va3bpf-fpga-2026-12-19)
 - Test: [NOAA 162.550 FM audio, both FPGAs (2026-12-19)](docs/IDEAS.md#noaa-162550-fm-audio-both-fpgas-2026-12-19)
