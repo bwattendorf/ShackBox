@@ -1,9 +1,11 @@
 # One-tap activity presets: the file format
 
-Status (2026-12-20): library and C interface only (`crates/presets`,
-`include/shackbox_presets.h`), PC-tested. No preset page or editor exists
-in the firmware yet, and nothing has run on a radio. An offline browser
-editor for this file is at `web/presets.html` + `web/presets.js` (parse,
+Status (2026-12-26): the library and C interface (`crates/presets`,
+`include/shackbox_presets.h`) and the firmware page and editor
+(`app/preset.c`, `app/preset_ui.c`: list, tune, NEW/EDIT/DELETE, the
+nearest repeaters) are built and simulator-tested; nothing has run on a
+radio yet. An offline browser editor for this file is at
+`web/presets.html` + `web/presets.js` (parse,
 validate with the same reasons, canonical rewrite; `cloud/presets-web`,
 PC-tested, not yet moved to `site/`). The C
 calls keep the list in memory the caller lends (`sbx_preset_work_size`,
@@ -19,8 +21,9 @@ never keys, and never changes the power or the power cap: the data type
 has no such field, the file has no such key (`tx=`, `ptt=`, `power=` and
 the like are refused as unknown settings), and the code that applies a
 preset has no way to reach transmit state. Everything that keys still goes
-through the transmit switch (OFF by default), the power cap (1 % by
-default), the SWR trip and the watchdog.
+through the transmit switch (OFF until the operator turns it on), the Max
+TX Power ceiling (100 % by default; the user may lower it), the SWR trip
+and the watchdog.
 
 ## The file
 
@@ -103,6 +106,24 @@ valid octal one. FM and narrow FM open the main screen; D-STAR, DMR, YSF,
 P25, NXDN (as NXDN48) and M17 open the DV screen. A repeater whose mode is
 unknown, or which has no call, is skipped; a name already in the list is
 skipped (no duplicates).
+
+## Editing on the radio
+
+MENU > DIGITAL > PRESETS edits the list as well as tunes it. Picking a
+preset with the MULTI dial highlights it without tuning; then **NEW** or
+**EDIT** opens an editor for its name, frequency, mode, filter, the page
+it opens, and the mode settings that bear on it (FT8 offset, keyer WPM and
+pitch, APRS path, repeater shift, CTCSS tone, DCS). Names and numbers are
+typed on a keypad; the mode, filter, page, shift, tone and path are
+stepped. **SAVE** commits the preset through the library's own rules
+(`sbx_preset_set_in`: a bad name, frequency, filter, duplicate name or
+setting is refused, never corrected) and writes the whole file back;
+**DELETE** drops the picked preset; **ADD RPT** adds the nearest
+repeaters. Each of these writes `\SHACKBOX\CONFIG\PRESETS.TXT` whole,
+header line first (`preset_file_text`, from `sbx_preset_header` and
+`sbx_preset_write_in`). The editor only shapes a preset: it never tunes,
+keys, or touches Transmit, the power cap, the PTT or RF POWER
+(`firmware/tools/test_tx_paths.py`).
 
 ## Writing
 

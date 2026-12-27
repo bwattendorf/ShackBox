@@ -72,6 +72,8 @@
 #include "replay.h"
 #include "rpt_file.h"
 #include "rptdir_file.h"
+#include "aprs_map_card.h"
+#include "capture.h"
 #include "cfg_file.h"
 #include "vmem.h"
 #include "sdcard.h"
@@ -205,7 +207,9 @@ static void card_poll(void)
     mpad_poll();
     rpt_file_poll();
     rptdir_file_poll();
+    aprs_map_card_poll();               /* the street map behind the APRS radar (aprs_map_card.h) */
     cfg_file_poll();
+    capture_poll();                     /* SET > Function > Screen Capture (capture.h) */
     vmem_card_poll();
     dtmf_poll();
     sdcard_poll();

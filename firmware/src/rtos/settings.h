@@ -12,6 +12,7 @@
 #define FPGA_CHOICE_DEFAULT 1
 
 /* A new field goes at the end, with its default in settings.c */
+#define WIFI_ROOTS_ON 0x5a              /* wifi_roots */
 struct settings {
     uint32_t starts;                    /* times the program started with the card */
     /* the lvgl program's receiver, as it was left */
@@ -685,15 +686,20 @@ struct settings {
     uint32_t hsx_pass_srv;
     uint32_t hsx_card_srv;
     uint8_t hsx_host_net;
-    /* 921: LOG SEND's (`logsend_set`, on its own branch), never a power:
-     * free here, saved as 0 */
-    uint8_t pad921;
+    /* 921: the tag (1..255, another at each change) of the LOGSEND.CFG that
+     * this radio wrote last: LOG SEND's switches on a card count only while
+     * the file has the same one; 0, or another: they are all OFF */
+    uint8_t logsend_set;
     /* 922 SET > Function > Max TX Power (battery): percent 1..50 (5 W); 0
      * (every older file, a reset) or anything else 50, the most there is
      * on the battery whatever is saved (drivers/tx_guard.h
      * tx_guard_max_power_batt_of) */
     uint8_t tx_max_batt_pct;
-    uint8_t pad923;                     /* 923: the "Root certificates" row's; free here, saved as 0 */
+    /* 923: SET > WLAN Set > Root certificates: WIFI_ROOTS_ON: public root
+     * certificates written to the Wi-Fi module's storage and used for the
+     * links that must be checked (wifi/wifi_roots.h). Anything else OFF (the
+     * default, a reset, every older file): nothing written, none named */
+    uint8_t wifi_roots;
     /* 924..929 the code plug channel the radio is on (app/cp_tune.h): a
      * CRC-32 of it 924, its number 928 (0, every file before it and a
      * reset: none, the VFO). What a start picks again from CODEPLUG.BIN, if
@@ -771,15 +777,25 @@ struct settings {
     uint8_t pad_j02[4];                   /* 976..979: job 02 */
     uint8_t pad_j03[4];                   /* 980..983: job 03 */
     uint8_t pad_j04[4];                   /* 984..987: job 04 */
-    uint8_t pad_j05[4];                   /* 988..991: job 05 */
+    /* 988..991: job 05 (the DVRef lists fetched by the radio, app/dvref_cfg.h) */
+    uint8_t dvref_auto;                   /* 988: DVREF_AUTO_ON is ON, anything else OFF */
+    uint8_t dvref_lists;                  /* 989: which lists, a bit each; 0 none */
+    uint8_t pad_j05r[2];                  /* 990..991: job 05 reserved (0) */
     uint8_t pad_j06[4];                   /* 992..995: job 06 */
     uint8_t pad_j07[4];                   /* 996..999: job 07 */
     uint8_t pad_j08[4];                   /* 1000..1003: job 08 */
     uint8_t pad_j09[4];                   /* 1004..1007: job 09 */
     uint8_t pad_j10[4];                   /* 1008..1011: job 10 */
-    uint8_t pad_j11[4];                   /* 1012..1015: job 11 */
-    uint8_t pad_j12[4];                   /* 1016..1019: job 12 */
-    uint8_t pad_j13[4];                   /* 1020..1023: job 13 */
+    /* 1012..1015: job 11 (the street map behind the APRS radar, app/aprs_map_card.c) */
+    uint8_t aprs_map;                     /* 1012: 1 is ON, anything else OFF */
+    uint8_t pad_j11r[3];                  /* 1013..1015: job 11 reserved (0) */
+    uint8_t pad_j12[4];                   /* 1016..1019: job 12 (themes and packs, card_packs.c):
+                                             [0] icon pack choice (0 built-in; the renderer's step),
+                                             [1] 0 use a valid \SHACKBOX\FONTS pack, 1 built-in fonts only;
+                                             [2],[3] free */
+    uint8_t mic_eq;                       /* 1020: SET > Voice Modes' Mic EQ (app/mic_eq.h): 0 Flat, 1 Presence,
+                                             2 Warm, 3 Custom (no gains yet: flat); anything else Flat */
+    uint8_t pad_j13r[3];                  /* 1021..1023: job 13 reserved (0) */
     uint8_t pad_j14[4];                   /* 1024..1027: job 14 */
     uint8_t pad_j15[4];                   /* 1028..1031: job 15 */
     /* 1032..1034 (job 16): SET > Function > TX Delay, one nibble a band
@@ -893,6 +909,10 @@ void settings_dv_call_migrate(struct settings *s);
  * it). 0 or an E_ code (E_NOFILE: no copy). */
 int settings_copy_save(void);
 int settings_copy_load(void);
+/* SET > Others > Reset: every setting back to its fresh-install default,
+ * Transmit OFF (it can never leave it ON), the start count kept. Saved at
+ * the remote task's next turn. RAM only, so always 0. Any task. */
+int settings_reset(void);
 /* A file sent by the console's "put", @size bytes at @file, before it is
  * written: a good settings file, whatever its name, has its Transmit turned
  * OFF (1; the CRC made again), so that nobody away from the radio turns it

@@ -22,10 +22,10 @@ Then choose the <b>.p12</b> file that TQSL saved on this computer.</p>
 <div id="msg" class="info">Choose your .p12 file.</div>
 <p class="d" id="steps">In TQSL: open the <b>Callsign Certificates</b> tab, click your call,
 <b>Save Callsign Certificate to File&hellip;</b>, and <b>type a passphrase</b> (do not leave it blank).
-You will type that passphrase on the radio, never here. <a href="/">The radio's page</a></p>
+You will type that passphrase on the radio, never here. This page is there only while the radio waits.</p>
 <script>
-// Load a certificate onto the radio over its own Wi-Fi page (src/wifi/web.c
-// routes GET /cert and POST /cert/p12; docs/LOGGING_DESIGN.md B5). The page
+// Load a certificate onto the radio over its own Wi-Fi page (src/wifi/cert_web.c
+// serves GET /cert and POST /cert/p12; docs/LOGGING_DESIGN.md B5). The page
 // is plain HTTP, so it may carry ONLY the file, which is still sealed by the
 // passphrase the ham set in TQSL. The passphrase itself is NEVER typed here:
 // it is typed on the radio. Before a single byte leaves this browser, the
@@ -219,15 +219,24 @@ async function login(p){
 }
 // POST the sealed file; 403 means log in first.
 async function postP12(bytes){
-  for(;;){
+  for(let logged=false,again='';;){
     let r;
     try{ r=await fetch('/cert/p12',{method:'POST',body:bytes,cache:'no-store'}); }
     catch(e){ return {net:false}; }
-    if(r.status===403){
-      if(pw && await login(pw)) continue;
-      const p=prompt('IC-705 console password:');
-      if(p===null) return {cancelled:true};
-      if(await login(p)){ pw=p; try{sessionStorage.setItem('pw',pw);}catch(e){} }
+    // logged in and refused all the same (the browser keeps no cookie): no
+    // going round for ever
+    if(r.status===403 && !logged){
+      if(pw){
+        logged=await login(pw);
+        if(!logged) pw='';              // the radio's password has changed
+      }
+      while(!logged){
+        const p=prompt('IC-705 console password:'+again);
+        if(p===null) return {cancelled:true};
+        logged=await login(p);
+        if(logged){ pw=p; try{sessionStorage.setItem('pw',pw);}catch(e){} }
+        else again=' (not right, or too soon after a wrong one: wait a few seconds)';
+      }
       continue;
     }
     let body=''; try{ body=await r.text(); }catch(e){}
@@ -243,7 +252,8 @@ async function handle(bytes){
   const r=await postP12(bytes);
   if(r.cancelled){ msg('info','Cancelled.'); return; }
   if(r.net===false){ msg('no','Could not reach the radio. Check you are on its Wi-Fi.'); return; }
-  if(r.ok){ msg('ok','The radio has the file. Now finish on the radio: type the passphrase and seal it. You can close this page.'); return; }
+  if(r.ok){ msg('ok','The radio has the file. Now finish on the radio: touch CONTINUE, type the passphrase and seal it. You can close this page.'); return; }
+  if(r.status===403){ msg('no','The radio did not keep the login. Let this browser keep cookies for this page, then choose the file again.'); return; }
   if(r.status===409){ msg('no','The radio is not waiting for a file. On the radio: LOG SEND > CERTIFICATES > LOAD NEW > FROM THE WEB PAGE, then choose the file here.'); return; }
   if(r.status===413){ msg('no','That file is too large to be a certificate (over 16 kB).'); return; }
   msg('no','The radio refused the file ('+(r.status||'?')+'). '+(r.body||''));

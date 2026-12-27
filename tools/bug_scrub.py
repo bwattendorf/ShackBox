@@ -55,7 +55,9 @@ FORBIDDEN_NAMES = ("WIFI.TXT", "HOTSPOT.TXT", "WINLINK.TXT", "LOCS.TXT")
 # ...plus these name patterns: the EEPROM backups (EEPR705/706.BIN and the
 # dated A/B<YYMMDD>.BIN copies), any Icom .DAT package, and any logbook
 # certificate file (docs/LOGGING_DESIGN.md B5.7): the loaded .p12, the sealed
-# private key (CONFIG\TQ8\*.SEA) and its record (*.CRT). A bug bundle that
+# private key (CONFIG\TQ8\*.SEA), its record (*.CRT), the certificate itself
+# (*.DER, with the ham's name and e-mail) and a signed log made with it
+# (LOGS\TQ8\*.TQ8: the certificate is in it too). A bug bundle that
 # holds one is REFUSED (validate() fails), not just scrubbed, so a tester
 # cannot attach a private key to a public issue by accident.
 FORBIDDEN_PATTERNS = (
@@ -68,6 +70,8 @@ CERT_PATTERNS = (
     re.compile(r"(?i)^.+\.P12$"),
     re.compile(r"(?i)^.+\.SEA$"),
     re.compile(r"(?i)^.+\.CRT$"),
+    re.compile(r"(?i)^.+\.DER$"),
+    re.compile(r"(?i)^.+\.TQ8$"),
 )
 
 # Extensions we treat as text (everything else is sniffed; see is_text_bytes).
@@ -103,7 +107,7 @@ _GRID = re.compile(r"\b([A-R]{2}\d{2})([a-x]{2}(?:\d{2})?)\b")
 # older build): the CONFIG\TQ8 folder or a .p12/.sea/.crt file name. The
 # folder and files themselves are dropped; this clears a stray reference.
 _CERTREF = re.compile(r"(?i)(?:[\\/][^\s\\/]*)*[\\/]?TQ8[\\/][^\s]*"
-                      r"|\b[^\s\\/]+\.(?:P12|SEA|CRT)\b")
+                      r"|\b[^\s\\/]+\.(?:P12|SEA|CRT|DER|TQ8)\b")
 
 MIN_SWEEP = 4  # don't backstop-sweep values shorter than this (too noisy)
 

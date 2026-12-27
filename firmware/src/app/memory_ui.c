@@ -3,7 +3,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "chirp_file.h"
-#include "duplex.h"
+#include "mem_extra.h"
 #include "memory.h"
 #include "memory_ui.h"
 #include "menu_ui.h"
@@ -43,63 +43,6 @@ static void freq_text(char *t, int size, uint32_t hz)
 {
     lv_snprintf(t, size, "%lu.%03lu.%02lu", (unsigned long)(hz / 1000000),
                 (unsigned long)(hz / 1000 % 1000), (unsigned long)(hz % 1000 / 10));
-}
-
-/* the channel's shift and tone go to FM; its shift to the digital voice
- * modes too (duplex.h); nothing to the others */
-#define mem_mode_fm(m) ((m) == RADIO_FM)
-#define mem_mode_dv(m) RADIO_MODE_DV(m)
-
-/* the channel's repeater shift, tone/squelch and FM-N width to the radio,
- * the way the operator would set them by hand: the receive side and the
- * settings only, never the keying (tx_guard still decides at a key-up) */
-static void apply_extras(const struct mem_ch *c)
-{
-    if (mem_mode_fm(c->mode) || mem_mode_dv(c->mode)) {
-        duplex_set(c->dup);             /* MEM_DUP_* are DUP_* */
-        if (c->dup != MEM_DUP_SIMPLEX && c->offset) {
-            int band = duplex_band(c->hz);
-
-            if (band >= 0)
-                duplex_set_offset(band, c->offset);
-        }
-    }
-    if (mem_mode_fm(c->mode)) {
-        radio_tone.mode = c->tmode;
-        radio_tone.ctcss = c->ctcss;
-        radio_tone.dcs = c->dcs;
-        radio_tone.dcs_inv = c->dcs_inv;
-        if (radio_filter_count(RADIO_FM) >= 2)
-            radio_want_filter = c->narrow ? 1 : 0;
-    }
-}
-
-/* the radio's shift, tone/squelch and FM-N into @c, to store with a
- * channel: as apply_extras reads them back */
-static void capture_extras(struct mem_ch *c)
-{
-    c->dup = MEM_DUP_SIMPLEX;
-    c->offset = 0;
-    c->tmode = TONE_OFF;
-    c->ctcss = 0;
-    c->dcs = 0;
-    c->dcs_inv = 0;
-    c->narrow = 0;
-    c->ext_keep = 0;                    /* re-stored: a fresh MEMEXT line */
-    if (mem_mode_fm(c->mode) || mem_mode_dv(c->mode)) {
-        int dir = duplex_get(), band = duplex_band(c->hz);
-
-        c->dup = dir == DUP_MINUS ? MEM_DUP_MINUS : dir == DUP_PLUS ? MEM_DUP_PLUS : MEM_DUP_SIMPLEX;
-        if (c->dup != MEM_DUP_SIMPLEX && band >= 0)
-            c->offset = duplex_offset(band);
-    }
-    if (mem_mode_fm(c->mode)) {
-        c->tmode = (uint8_t)radio_tone.mode;
-        c->ctcss = (uint8_t)radio_tone.ctcss;
-        c->dcs = (uint16_t)radio_tone.dcs;
-        c->dcs_inv = (uint8_t)radio_tone.dcs_inv;
-        c->narrow = radio_filter_count(RADIO_FM) >= 2 && radio.filter >= 1;
-    }
 }
 
 /* a short tag for the list: the shift, the tone/squelch and FM-N */
@@ -152,7 +95,8 @@ static void tune_to(int ch)
         return;
     }
     radio_request(c.hz, c.mode);
-    apply_extras(&c);                   /* its shift, tone and width */
+    if (mem_extra_apply(&c))            /* its shift, tone and width */
+        menu_ui_note(tr(STR_MEM_SHIFT_NOT_SET));
     if (m.done)
         m.done();
 }
@@ -196,7 +140,7 @@ static void on_write(lv_event_t *e)
         c.name[0] = 0;                  /* a new channel: no name yet */
     c.hz = hz;
     c.mode = (int8_t)mode;
-    capture_extras(&c);                 /* the radio's shift, tone and width now */
+    mem_extra_capture(&c);              /* the radio's shift, tone and width now */
     memory_put(sel, &c);
     m.clear_armed = 0;
     lv_snprintf(t, sizeof t, tr(STR_MEM_MEMORY_WRITTEN), sel + 1);

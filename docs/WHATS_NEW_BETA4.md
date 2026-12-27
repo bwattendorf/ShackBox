@@ -51,6 +51,14 @@ over Wi-Fi. **P25 reflectors have sound too** (new; checked against published ex
 DMR is the open digital-voice standard used by MOTOTRBO and other DMR
 radios; ShackBox speaks DMR and is not a Motorola product. **Cross-mode** (XCODE) converts the voice, so a DMR handheld can use a D-STAR, YSF or M17 network. **NET VOICE** is one page to pick a network and room. **Network Terminal** lets you talk to a network on the radio's own microphone, never on the air. RF transmit to a handheld is off until you turn it on, and has its own power setting (SETUP > LINKS > TX POWER), 1 % until you change it. **Encrypted DMR calls are blocked** by the hotspot both ways: shown as ENC and never sent on. On the radio's own speaker such a call goes quiet as soon as it is known. A radio whose "basic privacy" does not mark its calls can not be recognised. All of this is tested on a computer only.
 
+**The hotspot's REFL, MOD and HOST keys** now belong to the network you chose:
+the YSF, M17, P25 and NXDN lists, the DMR talk group, or the D-STAR reflector.
+Before, they always opened the D-STAR editor.
+
+**"NXDN heard" with nobody there** is fixed. On an empty channel the receiver
+took noise for an NXDN call about once every 10 seconds; it now asks for more
+than one short checksum before it says a call is there.
+
 **Call alert:** when somebody calls your own call sign or ID, the radio tells
 you on any page: a note with who, mode and time, a short beep, CALL on the
 status bar until you have looked, and a list of who called. D-STAR (UR is your
@@ -59,6 +67,18 @@ the caller's radio really sends your call sign. The "Call Alert" button of a
 DMR handheld is each maker's own signal and is not shown. SET > Function >
 Call Alert: ON, NO BEEP, OFF. It never transmits. Tested on a computer only;
 see [docs/CALL_ALERT.md](CALL_ALERT.md).
+
+## Also new
+
+- **Contest and Field Day** page, and an **EMERGENCY** page (forms and your
+  position; its keys send nothing in this release).
+- **Presets** made and changed on the radio, with the nearest repeaters.
+- **Memory channels** keep shift, tone and width; CHIRP import and export.
+- **A street map behind the APRS radar:** the view key goes LIST, RADAR, MAP.
+- **Weather outside the US** (Open-Meteo), by the hour and the day, and a WX
+  key on the FUNC screen. Your position is sent to about 1 km.
+- **Microphone equalizer** for digital voice: Flat, Presence, Warm.
+- **JS8 inbox and one-hop relay** (USB console only), and font packs.
 
 ## Other changes
 
@@ -116,8 +136,9 @@ see [docs/CALL_ALERT.md](CALL_ALERT.md).
   at SET > Function > Transmit, into a dummy load, at low power.
 - **Logbook and LoTW are new.** The LOG app keeps one logbook for every
   mode. LOG SEND signs it on the radio with your own LoTW certificate and
-  writes the signed file to the card; upload that file from a PC on the
-  LoTW web site. Tested on a computer only. QRZ, eQSL, Club Log, HamQTH and
+  sends it to LoTW over Wi-Fi once you switch sending on, or writes the
+  signed file to the card for you to upload from a PC. Tested on a computer
+  only; try it first with a few contacts. QRZ, eQSL, Club Log, HamQTH and
   Wavelog can not be sent to in this release.
 - **Max TX Power starts at 100 % (about 10 W)** on a new install; set it low
   for any first test. Power is not yet calibrated.

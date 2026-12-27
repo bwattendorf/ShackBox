@@ -15,7 +15,7 @@ use logbook::index;
 use logbook::journal::{self, JournalReader};
 use logbook::merge;
 use logbook::record::{
-    service_mode, lotw_prop, lotw_sat_ok, mode_class, ModeClass, PropForLotw, Record, TimeSrc,
+    lotw_prop, lotw_sat_ok, mode_class, service_mode, ModeClass, PropForLotw, Record, TimeSrc,
     CONF_CARD, CONF_EQSL, CONF_LOTW,
 };
 use logbook::status::{Service, StatusLine, UpState};

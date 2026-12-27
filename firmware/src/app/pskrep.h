@@ -1,5 +1,6 @@
 /* PSKReporter spots (pskrep.c, pskrep_run.c; docs/PSKREPORTER.md): what
- * this radio's own decoders hear (FT8, FT4, JT65, WSPR) reported to
+ * this radio's own decoders hear (FT8, FT4, JT65, WSPR, and -- added in
+ * RC1 -- JT9 and the free-text modes PSK/RTTY/Olivia/CW) reported to
  * PSKReporter (https://pskreporter.info) as a receiving station, over the
  * radio's Wi-Fi. Bruce (W1BAW, 2026-12-20): ShackBox SENDS spots.
  *
@@ -125,6 +126,34 @@ void pskrep_new_socket(struct pskrep *p);
  * (shackbox_pskreport.h: -7 already reported) */
 int pskrep_ft8(struct pskrep *p, const struct ft8_line *l, uint32_t mono_s, uint32_t unix_now);
 int pskrep_wspr(struct pskrep *p, const struct wspr_spot *s, uint32_t mono_s, uint32_t unix_now);
+
+/* JT9 (its messages are WSJT-X's, the same shape as FT8's): the sender's
+ * call and, when the message carries one, its 4-character grid, reported
+ * as JT9. @text the decoded message, @freq_hz the signal (the dial plus
+ * the audio tone, 0 none), @slot_s the minute's start as UTC seconds into
+ * the day. 0 queued; 1 not one to report; < 0 the library's refusal.
+ * (JT9 decodes in beta.3 come from the JT9 card app; feeding this needs
+ * the app-kit bridge, so pskrep_run.c does not call it yet: see
+ * docs/cloud/rc1-05-pskrep-lists.md.) */
+int pskrep_jt9(struct pskrep *p, const char *text, uint32_t freq_hz, uint32_t mono_s, uint32_t unix_now,
+               uint32_t slot_s);
+
+/* a free-text mode's decode (PSK31/63/125, RTTY, Olivia, CW): the sender's
+ * call is taken ONLY where the text makes it certain -- the call right
+ * after "DE" (the last one, so "W2XYZ DE W1ABC" gives W1ABC), or a
+ * "CQ <call>" opening (a plain "CQ DX"/"CQ POTA" qualifier skipped, as on
+ * the air). A ragchew, a part of a call, or no such anchor is NOT
+ * reported, so a garbled line never spots a wrong call. @text the decoded
+ * line, @freq_hz the signal (0 none), @mode an SBX_PSK_REP_* value, @unix_s
+ * the moment it was heard (a continuous mode has no slot). 0 queued; 1 not
+ * one to report; < 0 the library's refusal. No grid is ever taken from
+ * free text (its certainty is too low). */
+int pskrep_text(struct pskrep *p, const char *text, uint32_t freq_hz, int mode, uint32_t mono_s, uint32_t unix_s);
+
+/* the certain sender call in @text into @call (@size bytes), upper case:
+ * 0 and the call, or -1 and @call "" when the text is not certain. The
+ * rule pskrep_text uses; exposed for the host test. */
+int pskrep_text_call(const char *text, char *call, int size);
 
 /* the firmware (pskrep_run.c): main.c's dsp task, every pass (it keeps
  * to once a second itself); @s the settings it already holds */

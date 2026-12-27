@@ -64,9 +64,9 @@ static int cp_words(const struct settings *s)
     int v = s->cp_ch != 0 || s->cp_crc != 0;
 
     v |= s->hsx_tx_pct;
-    v |= s->pad921;
+    v |= s->logsend_set;
     v |= s->tx_max_batt_pct;            /* 922: a real setting since 2026-12-26, 0 still "not set" */
-    v |= s->pad923;
+    v |= s->wifi_roots;
     v |= s->rtc_off != 0 || s->rtc_off_at != 0;
     for (unsigned i = 0; i < sizeof s->pad930; i++)
         v |= s->pad930[i];
@@ -536,11 +536,12 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, hsx_pass_srv), 912);
     CHECK_EQ((int)offsetof(struct settings, hsx_card_srv), 916);
     CHECK_EQ((int)offsetof(struct settings, hsx_host_net), 920);
-    CHECK_EQ((int)offsetof(struct settings, pad921), 921);    /* LOG SEND's: never the power's */
+    CHECK_EQ((int)offsetof(struct settings, logsend_set), 921);         /* LOG SEND's: never the power's */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->logsend_set, 1);
     CHECK_EQ((int)offsetof(struct settings, tx_max_batt_pct), 922);     /* Max TX Power (Batt) */
     CHECK_EQ((int)sizeof ((struct settings *)0)->tx_max_batt_pct, 1);
-    CHECK_EQ((int)offsetof(struct settings, pad923), 923);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad923, 1);
+    CHECK_EQ((int)offsetof(struct settings, wifi_roots), 923);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->wifi_roots, 1);
     CHECK_EQ((int)offsetof(struct settings, cp_crc), 924);    /* the code plug channel the radio is on (cp_tune.h) */
     CHECK_EQ((int)offsetof(struct settings, cp_ch), 928);
     CHECK_EQ((int)offsetof(struct settings, pad930), 930);
@@ -1513,6 +1514,53 @@ static void test_transmit_off(void)
     CHECK_EQ(TX_GUARD_MAX_POWER_DEFAULT, 100);
 }
 
+/* SET > Others > Reset (settings_reset): every setting back to its
+ * fresh-install default, Transmit OFF whatever it was, the start count
+ * kept, and the defaults saved so they survive a restart. */
+static void test_reset(void)
+{
+    struct settings s;
+    uint32_t starts;
+
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    starts = s.starts;
+    /* set a spread of non-default values, Transmit ON, and save */
+    s.tx_enable = TXG_SAVED_ON;
+    s.tx_max_pct = 50;
+    s.apo_min = 30;
+    s.bt_af = 0x11;
+    s.dial_fast_off = 1;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    settings_get(&s);
+    CHECK_EQ(s.tx_enable, TXG_SAVED_ON);        /* it took */
+
+    settings_reset();
+    settings_get(&s);
+    CHECK_EQ(s.tx_enable, 0);                    /* never left ON by a reset */
+    CHECK_EQ(s.tx_max_pct, 0);
+    CHECK_EQ(s.apo_min, 0);
+    CHECK_EQ(s.bt_af, 0x33);                     /* the one non-zero default */
+    CHECK_EQ(s.fpga_choice, FPGA_CHOICE_DEFAULT);
+    CHECK_EQ(s.dial_fast_off, 0);
+    CHECK_EQ(s.cp_ch, 0);
+    CHECK_EQ(s.starts, starts);                  /* the start count is not a setting */
+    CHECK(!settings_held());                     /* the running radio may change settings again */
+
+    /* saved, and the defaults come back after a restart */
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.tx_enable, 0);
+    CHECK_EQ(s.tx_max_pct, 0);
+    CHECK_EQ(s.apo_min, 0);
+    CHECK_EQ(s.bt_af, 0x33);
+}
+
 /* Max TX Power (Batt), byte 922: free and 0 in every file before it; those
  * shorter, of any size and fill, and a reset read the default, 5 W; a
  * damaged byte too; what was saved comes back from either file, and the DC
@@ -1555,21 +1603,25 @@ static void test_batt_power(void)
         CHECK_EQ(tx_guard_max_power(), 25);
         CHECK_EQ(tx_guard_tot_of(b), b >= 1 && b <= 30 ? b : 3);
     }
-    for (int b = 0; b < 256; b++) {     /* 921 is LOG SEND's (0x5a: set; any other, not): no value of
-                                           it is a power, whether 922 is not set or set */
-        memset(f, 0, sizeof f);
-        f[921] = (uint8_t)b;
-        f[922] = b & 1 ? 5 : 0;
-        make_card();
-        put_file(b & 2 ? "SETTINGS.BIN" : "SETTINGS.BAK", 9, f, sizeof f, 3);
-        restart();
-        settings_load();
-        settings_get(&s);
-        CHECK_EQ(s.tx_max_batt_pct, b & 1 ? 5 : 0);
-        tx_enable_load(&s);
-        CHECK_EQ(tx_guard_max_power_batt(), b & 1 ? 5 : 50);
-        CHECK_EQ(tx_guard_max_power(), 100);
-    }
+    for (int at = 921; at <= 923; at += 2)          /* 921 is LOG SEND's tag, 923 the Root certificates row's: no
+                                                       value of either is a power, whether 922 is not set or set */
+        for (int b = 0; b < 256; b++)
+            for (int set = 0; set <= 5; set += 5) {
+                memset(f, 0, sizeof f);
+                f[at] = (uint8_t)b;
+                f[922] = (uint8_t)set;
+                make_card();
+                put_file(b & 2 ? "SETTINGS.BIN" : "SETTINGS.BAK", 9, f, sizeof f, 3);
+                restart();
+                settings_load();
+                settings_get(&s);
+                CHECK_EQ(s.logsend_set, at == 921 ? b : 0);
+                CHECK_EQ(s.wifi_roots, at == 923 ? b : 0);
+                CHECK_EQ(s.tx_max_batt_pct, set);
+                tx_enable_load(&s);
+                CHECK_EQ(tx_guard_max_power_batt(), set ? 5 : 50);
+                CHECK_EQ(tx_guard_max_power(), 100);
+            }
     CHECK_EQ(tx_guard_max_power_batt_of(0x5a), 50);     /* and in 922 itself it is none */
     make_card();
     restart();
@@ -3811,15 +3863,25 @@ static void test_job_block(void)
     AT_JOB(02);
     AT_JOB(03);
     AT_JOB(04);
-    AT_JOB(05);
+    /* job 05 (app/dvref_cfg.h) took its line: the DVRef refresh */
+    CHECK_EQ((int)offsetof(struct settings, dvref_auto), AT + 16);
+    CHECK_EQ((int)offsetof(struct settings, dvref_lists), AT + 17);
+    CHECK_EQ((int)offsetof(struct settings, pad_j05r), AT + 18);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j05r, 2);
     AT_JOB(06);
     AT_JOB(07);
     AT_JOB(08);
     AT_JOB(09);
     AT_JOB(10);
-    AT_JOB(11);
+    /* job 11 (app/aprs_map_card.c) took its line: the map behind the radar */
+    CHECK_EQ((int)offsetof(struct settings, aprs_map), AT + 40);
+    CHECK_EQ((int)offsetof(struct settings, pad_j11r), AT + 41);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j11r, 3);
     AT_JOB(12);
-    AT_JOB(13);
+    /* job 13 (app/mic_eq.c) took its line: the microphone equalizer */
+    CHECK_EQ((int)offsetof(struct settings, mic_eq), AT + 48);
+    CHECK_EQ((int)offsetof(struct settings, pad_j13r), AT + 49);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j13r, 3);
     AT_JOB(14);
     AT_JOB(15);
     CHECK_EQ((int)offsetof(struct settings, tx_delay), AT + 4 * 15);    /* job 16: TX Delay */
@@ -4358,6 +4420,8 @@ int main(void)
     test_not_freed();
     make_card();
     test_transmit_off();
+    make_card();
+    test_reset();
     make_card();
     test_hw_wdt_off();
     make_card();

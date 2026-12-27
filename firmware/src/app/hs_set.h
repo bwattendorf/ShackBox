@@ -66,6 +66,26 @@ const char *hs_set_net_name(int net);
 /* 1: a tap on @f cycles it (hs_set_next); 0: it is typed (hs_set_field) */
 int hs_set_cycles(int f);
 
+/* The network @s has the hotspot on: HSN_DEXTRA (also for a value not
+ * known), HSN_DMR, HSN_YSF, HSN_M17, HSN_P25 or HSN_NXDN */
+int hs_set_net(const struct settings *s);
+
+/* MENU > DV GW's keys REFL, MOD and HOST: what each does on the network @net
+ * (issue #105: they always opened D-STAR's fields). Only what the network
+ * keeps is opened; a key it has nothing for says so. None of them links,
+ * unlinks or changes RF TX. */
+enum hs_key { HSK_REFL, HSK_MOD, HSK_HOST };
+enum hs_key_does {
+    HSD_NOTHING,        /* the network has no such thing: said */
+    HSD_REF,            /* DExtra's reflector, typed: XRF and three digits (hs_ref) */
+    HSD_REF_MOD,        /* DExtra's module, the next (hs_mod) */
+    HSD_REF_HOST,       /* DExtra's host, typed (hs_host) */
+    HSD_LIST,           /* the network's reflectors: DVDIR.BIN's list (dvdir_pick.h), a pick fills SETUP */
+    HSD_TYPE,           /* SETUP's field *@field, typed */
+    HSD_NEXT,           /* SETUP's field *@field, the next */
+};
+int hs_key_does(int net, int key, int *field);
+
 /* What the hotspot task reads (hs_core.h's struct hs_cfg and the times):
  * the six RF bytes, each with its fixed value when out of range, as the
  * settings.h comments say. @on: LINK on; @unlocked: the bench lock open

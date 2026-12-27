@@ -74,6 +74,10 @@ static void nets(void)
     CHECK_EQ(dvdir_pick_net(&s), HSN_YSF);
     s.hsx_net = HSN_M17;
     CHECK_EQ(dvdir_pick_net(&s), HSN_M17);
+    s.hsx_net = HSN_P25;                                       /* its own, not D-STAR's (#105) */
+    CHECK_EQ(dvdir_pick_net(&s), HSN_P25);
+    s.hsx_net = HSN_NXDN;
+    CHECK_EQ(dvdir_pick_net(&s), HSN_NXDN);
     s.hsx_net = 77;
     CHECK_EQ(dvdir_pick_net(&s), HSN_DEXTRA);
 }
@@ -270,8 +274,8 @@ static void ysf_fcs(void)
 
 /* every DV network on the one LIST: D-STAR's other kinds greyed, DMR
  * talk groups set the TG on the DMR link (nothing else), M17 fills the
- * module too; P25 and NXDN have no NET (no link code) so no LIST shows
- * them */
+ * module too, NXDN the talk group; P25 and NXDN reflectors are on their
+ * own network's LIST only (they link since beta.4) */
 static void all_nets(void)
 {
     static struct settings s, typed;
@@ -279,16 +283,52 @@ static void all_nets(void)
     struct dvdir_fill f;
 
     CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_XRF, 1), DVG_OK);
-    CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_REF, 0), DVG_NOT_BUILT);
-    CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_DCS, 0), DVG_NOT_BUILT);
-    CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_XLX, 1), DVG_NOT_BUILT);
+    /* XLX links with the DExtra code (it runs the DExtra protocol): pickable */
+    CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_XLX, 1), DVG_OK);
+    /* REF (DPlus) needs D-STAR registration; DCS has no open link protocol */
+    CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_REF, 0), DVG_REF_REG);
+    CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_DCS, 0), DVG_DCS_NOPROTO);
+    CHECK_EQ(dvdir_pick_ok(HSN_DEXTRA, SBX_DV_XLX, 1), 1);
+    CHECK_EQ(dvdir_pick_ok(HSN_DEXTRA, SBX_DV_REF, 1), 0);
+    CHECK_EQ(dvdir_pick_ok(HSN_DEXTRA, SBX_DV_DCS, 1), 0);
+    /* an XLX entry fills REFL (XLX name) and HOST, linked via DExtra */
+    e = entry(SBX_DV_XLX, 1, "XLX307", "xlx307.example.net", 0);
+    CHECK(dvdir_pick_fill(HSN_DEXTRA, &e, &f) == 0);
+    CHECK_EQ(f.dextra, 1);
+    CHECK_STR(f.refl, "XLX307");
+    CHECK_STR(f.host, "xlx307.example.net");
+    /* a greyed REF/DCS row, if a fill is tried, says why */
+    e = entry(SBX_DV_REF, 1, "REF001", "ref.example.net", 0);
+    CHECK_STR(dvdir_pick_fill(HSN_DEXTRA, &e, &f), "REF: needs D-STAR registration");
     e = entry(SBX_DV_DCS, 0, "DCS001", "dcs.example.net", 0);
-    CHECK_STR(dvdir_pick_fill(HSN_DEXTRA, &e, &f), "link not built yet");
+    CHECK_STR(dvdir_pick_fill(HSN_DEXTRA, &e, &f), "DCS: no open link protocol");
     CHECK_EQ(dvdir_pick_grey(HSN_DMR, SBX_DV_TG, 1), DVG_OK);
     for (int net = HSN_OFF; net < HSN_N; net++) {
         CHECK(!(dvdir_pick_mask(net) & SBX_DV_BIT(SBX_DV_P25)));
         CHECK(!(dvdir_pick_mask(net) & SBX_DV_BIT(SBX_DV_NXDN)));
         CHECK(!(dvdir_pick_mask(net) & SBX_DV_BIT(SBX_DV_REPEATER)));
+    }
+    CHECK_EQ(dvdir_pick_mask(HSN_P25), SBX_DV_BIT(SBX_DV_P25));
+    CHECK_EQ(dvdir_pick_mask(HSN_NXDN), SBX_DV_BIT(SBX_DV_NXDN));
+    e = entry(SBX_DV_P25, 1, "10100", "p25.example.net", 41000);
+    e.number = 10100;
+    same_as_typed(HSN_P25, &e, "p25.example.net", "41000");      /* no talk group on that link */
+    CHECK(dvdir_pick_fill(HSN_NXDN, &e, &f) != 0);
+    CHECK(dvdir_pick_fill(HSN_DEXTRA, &e, &f) != 0);
+    e = entry(SBX_DV_NXDN, 1, "20200", "nxdn.example.net", 41400);
+    for (int k = 0; k < 3; k++) {       /* its number is the talk group; one that cannot be: the TG kept */
+        static const uint32_t no[3] = { 20200, 0, 70000 };
+
+        memset(&s, 0, sizeof s);
+        s.hsx_net = HSN_NXDN;
+        s.hsx_tg = 91;
+        e.number = no[k];
+        CHECK(dvdir_pick_fill(HSN_NXDN, &e, &f) == 0);
+        CHECK(dvdir_pick_apply(&s, &f) == 0);
+        CHECK_STR(s.hsx_host, "nxdn.example.net");
+        CHECK_EQ(s.hsx_port, 41400);
+        CHECK_EQ(s.hsx_tg, k ? 91 : 20200);
+        CHECK_EQ(s.hsx_net, HSN_NXDN);
     }
     CHECK(!(dvdir_pick_mask(HSN_YSF) & SBX_DV_BIT(SBX_DV_TG)));
 

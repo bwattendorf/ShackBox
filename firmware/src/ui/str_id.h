@@ -55,6 +55,8 @@ enum str_id {
     STR_VIEWPOP_SCOPE_VIEW,
     STR_MENU_BEEP_LEVEL,
     STR_MENU_SCREEN_CAPTURE,
+    STR_MENU_CAP_SAVE,
+    STR_MENU_CAP_SAVING,
     STR_MENU_MY_CALL_SIGN,
     STR_MENU_MY_CALL_NOTE_D,
     STR_MENU_DV_TX_MESSAGE,
@@ -443,6 +445,9 @@ enum str_id {
     STR_RADIO_NB,
     STR_RADIO_NR,
     STR_RADIO_VFO_A,
+    STR_RADIO_VM_VFO,
+    STR_RADIO_VM_MEM,
+    STR_RADIO_VM_NONE,
     STR_RADIO_TS_KHZ,
     STR_RADIO_TS_HZ,
     STR_RADIO_NB_2,
@@ -646,6 +651,11 @@ enum str_id {
     STR_OTHERS_TOUCH_CAL_NOT_YET,
     STR_OTHERS_CLONE_NOT_YET,
     STR_OTHERS_RESET_NOT_YET,
+    STR_OTHERS_CLONE,
+    STR_OTHERS_RESET,
+    STR_OTHERS_CLONE_DONE,
+    STR_OTHERS_RESET_ASK,
+    STR_OTHERS_RESET_DONE,
     STR_OTHERS_FROM_THE,
     STR_OTHERS_CARD,
     STR_OTHERS_FLASH,
@@ -790,6 +800,11 @@ enum str_id {
     STR_VOICE_TONES,
     STR_VOICE_NOT_YET_TX,
     STR_VOICE_DV,
+    STR_VOICE_MIC_EQ,
+    STR_VOICE_EQ_FLAT,
+    STR_VOICE_EQ_PRESENCE,
+    STR_VOICE_EQ_WARM,
+    STR_VOICE_EQ_CUSTOM,
     STR_VOICE_DV_WHERE,
     STR_TONE_OFF,
     STR_TONE_LSB,
@@ -834,6 +849,14 @@ enum str_id {
     STR_WLAN_PORT,
     STR_WLAN_PASSWORD_2,
     STR_WLAN_ONCE_CONNECTED,
+    STR_WLAN_ROOTS,
+    STR_WLAN_ROOTS_KEY,
+    STR_WLAN_ROOTS_THERE,
+    STR_WLAN_ROOTS_REFUSED,
+    STR_WLAN_ROOTS_GAVE_UP,
+    STR_WLAN_ROOTS_AGAIN,
+    STR_WLAN_ROOTS_WAIT,
+    STR_WLAN_ROOTS_WHAT,
     STR_LOG_LOG_NOTHING_TO_CLEAR,
     STR_LOG_RX_HISTORY_LOG,
     STR_LOG_ON_EVERY_DIGITAL_VOICE,
@@ -968,6 +991,7 @@ enum str_id {
     STR_SCANNER_UNLOCK,
     STR_MEM_MEMORY_EMPTY,
     STR_MEM_MEMORY_CAN_T_TUNE,
+    STR_MEM_SHIFT_NOT_SET,
     STR_MEM_WRITE_NO_FREQUENCY_YET,
     STR_MEM_MEMORY_WRITTEN,
     STR_MEM_CLEAR_THE_CHANNEL_IS,
@@ -1306,6 +1330,8 @@ enum str_id {
     STR_HOTSPOT_LIST_PICKED,
     STR_HOTSPOT_LIST_XLX_DMR,
     STR_HOTSPOT_LIST_FCS_NOT_BUILT,
+    STR_HOTSPOT_LIST_REF_REG,
+    STR_HOTSPOT_LIST_DCS_NOPROTO,
     STR_HOTSPOT_LIST_NOT_BUILT,
     STR_HOTSPOT_LIST_LINKED_TO,
     STR_HOTSPOT_NOT_LINKED,
@@ -1341,6 +1367,8 @@ enum str_id {
     STR_HOTSPOT_LINK_OFF,
     STR_HOTSPOT_REFL,
     STR_HOTSPOT_MOD,
+    STR_HOTSPOT_NO_MODULE,
+    STR_HOTSPOT_DMR_NO_REFLECTOR,
     STR_HOTSPOT_UR,
     STR_HOTSPOT_RPT1_RPT2,
     STR_HOTSPOT_WEB_HTTP_HOTSPOT,
@@ -1442,6 +1470,8 @@ enum str_id {
     STR_APRS_APRS_144_390_MHZ_2,
     STR_APRS_LIST,
     STR_APRS_RADAR,
+    STR_APRS_MAP,
+    STR_APRS_NO_MAP_HERE,
     STR_APRS_NO_GPS_POSITION_NO,
     STR_APRS_IN,
     STR_APRS_OUT,
@@ -1770,6 +1800,7 @@ enum str_id {
     STR_CONTEST_DEL,
     STR_CONTEST_EXPORT,
     STR_CONTEST_NEW,
+    STR_CONTEST_BONUS,
     STR_CONTEST_CALL_TITLE,
     STR_CONTEST_MY_TITLE,
     STR_CONTEST_MY,
@@ -1827,6 +1858,10 @@ enum str_id {
     STR_CONTEST_EXPORT_FAILED,
     STR_CONTEST_EXPORTED,
     STR_CONTEST_WAITING,
+    STR_CONTEST_BONUS_TITLE,
+    STR_CONTEST_BONUS_FD,
+    STR_CONTEST_BONUS_SET,
+    STR_CONTEST_BONUS_BAD,
     STR_EMG_E_NO_HEADER,
     STR_EMG_E_BAD_HEADER,
     STR_EMG_E_LINE_TOO_LONG,
@@ -2145,6 +2180,42 @@ enum str_id {
     STR_PRESET_E_REPEATED,
     STR_PRESET_E_DUPLICATE,
     STR_PRESET_E_FULL,
+    STR_PRESET_NONE,
+    STR_PRESET_NEW_KEY,
+    STR_PRESET_EDIT_KEY,
+    STR_PRESET_DEL_KEY,
+    STR_PRESET_SAVE_KEY,
+    STR_PRESET_NEAR_KEY,
+    STR_PRESET_CANCEL_KEY,
+    STR_PRESET_EDIT_TITLE,
+    STR_PRESET_NEW_TITLE,
+    STR_PRESET_NEW_NAME,
+    STR_PRESET_F_NAME,
+    STR_PRESET_F_FREQ,
+    STR_PRESET_F_MODE,
+    STR_PRESET_F_FILTER,
+    STR_PRESET_F_PAGE,
+    STR_PRESET_F_FT8,
+    STR_PRESET_F_WPM,
+    STR_PRESET_F_PITCH,
+    STR_PRESET_F_PATH,
+    STR_PRESET_F_SHIFT,
+    STR_PRESET_F_TONE,
+    STR_PRESET_F_DCS,
+    STR_PRESET_UNSET,
+    STR_PRESET_ENTER_NAME,
+    STR_PRESET_ENTER_FREQ,
+    STR_PRESET_ENTER_FT8,
+    STR_PRESET_ENTER_WPM,
+    STR_PRESET_ENTER_PITCH,
+    STR_PRESET_ENTER_DCS,
+    STR_PRESET_SAVED,
+    STR_PRESET_SAVE_FAIL,
+    STR_PRESET_SAVE_FULL,
+    STR_PRESET_DELETED,
+    STR_PRESET_BAD,
+    STR_PRESET_ADDED_NEAR,
+    STR_PRESET_NO_NEAR,
     STR_STN_TITLE_ID,
     STR_STN_NAME,
     STR_STN_PLACE,
@@ -2220,6 +2291,8 @@ enum str_id {
     STR_MENU_MY_CALL_OWN,
     STR_RADIO_DUP,
     STR_RADIO_REV,
+    STR_RADIO_WX,
+    STR_RADIO_OPEN,
     STR_MENU_AUTO_REPEATER,
     STR_MENU_DUPLEX_OFFSET,
     STR_MENU_DUPLEX_OFFSET_SET,
@@ -3044,6 +3117,7 @@ enum str_id {
     STR_WX_PRESS,
     STR_WX_DIST,
     STR_WX_CREDIT,
+    STR_WX_CREDIT_WORLD,
     STR_WX_PLACE,
     STR_WX_PLACE_AGE,
     STR_WX_NO_PLACE,
@@ -3272,6 +3346,119 @@ enum str_id {
     STR_AWARD_READING,
     STR_AWARD_NOLOG,
     STR_AWARD_NOMEM,
+    STR_LOGSEND_SEND_TITLE,
+    STR_LOGSEND_SEND_KEY,
+    STR_LOGSEND_VIEW_KEY,
+    STR_LOGSEND_SIGN_KEY,
+    STR_LOGSEND_FILES_KEY,
+    STR_LOGSEND_KEY_MORE,
+    STR_LOGSEND_KEY_AGAIN,
+    STR_LOGSEND_KEY_STOP,
+    STR_LOGSEND_KEY_MARK,
+    STR_LOGSEND_KEY_MARK_SURE,
+    STR_LOGSEND_KEY_ANEW,
+    STR_LOGSEND_MASTER,
+    STR_LOGSEND_ON,
+    STR_LOGSEND_OFF,
+    STR_LOGSEND_ST_MASTER_OFF,
+    STR_LOGSEND_ST_LOTW,
+    STR_LOGSEND_COUNTS,
+    STR_LOGSEND_OTHERS,
+    STR_LOGSEND_NOT_YET,
+    STR_LOGSEND_NEED_WIFI,
+    STR_LOGSEND_NOTHING,
+    STR_LOGSEND_S_WAIT,
+    STR_LOGSEND_S_OFF,
+    STR_LOGSEND_S_TEST,
+    STR_LOGSEND_S_NO_LOOK,
+    STR_LOGSEND_S_LATER,
+    STR_LOGSEND_S_NO_TIME,
+    STR_LOGSEND_S_PHRASE,
+    STR_LOGSEND_E_DONE,
+    STR_LOGSEND_E_REFUSED,
+    STR_LOGSEND_E_DOUBT,
+    STR_LOGSEND_E_PASS,
+    STR_LOGSEND_E_KEY,
+    STR_LOGSEND_E_STOPPED,
+    STR_LOGSEND_E_NO_NET,
+    STR_LOGSEND_E_NOT_CHECKED,
+    STR_LOGSEND_E_DAY,
+    STR_LOGSEND_E_GONE,
+    STR_LOGSEND_E_CHANGED,
+    STR_LOGSEND_E_TEST_FILE,
+    STR_LOGSEND_E_CARD,
+    STR_LOGSEND_E_SIGNED,
+    STR_LOGSEND_E_TEST,
+    STR_LOGSEND_E_WHERE,
+    STR_LOGSEND_E_WHERE_N,
+    STR_LOGSEND_E_MARKED,
+    STR_LOGSEND_E_ANEW,
+    STR_LOGSEND_E_FULL,
+    STR_LOGSEND_KEY_LINK,
+    STR_LOGSEND_KEY_WLAN,
+    STR_LOGSEND_LINK_TITLE,
+    STR_LOGSEND_LINK_HOW,
+    STR_LOGSEND_E_LINK,
+    STR_LOGSEND_E_LINK_OURS,
+    STR_LOGSEND_E_LINK_OWN,
+    STR_LOGSEND_E_NO_LINK,
+    STR_LOGSEND_L_NEED_WIFI,
+    STR_LOGSEND_L_ERR,
+    STR_LOGSEND_L_NET,
+    STR_LOGSEND_L_HOST,
+    STR_LOGSEND_L_REFUSED,
+    STR_LOGSEND_L_LATE,
+    STR_LOGSEND_L_MEM,
+    STR_LOGSEND_L_ROOT,
+    STR_LOGSEND_L_FILE,
+    STR_LOGSEND_L_LIST,
+    STR_LOGSEND_L_SIGNER,
+    STR_LOGSEND_L_DATE,
+    STR_LOGSEND_L_NAME,
+    STR_LOGSEND_L_REVOKED,
+    STR_LOGSEND_L_TLS,
+    STR_LOGSEND_L_ROOTS_OFF,
+    STR_LOGSEND_L_ROOTS_NOT,
+    STR_LOGSEND_V_NO_MEM,
+    STR_LOGSEND_V_STOPPED,
+    STR_LOGSEND_SENDING,
+    STR_LOGSEND_SENDING_HOW,
+    STR_LOGSEND_SIGNING,
+    STR_LOGSEND_SIGNING_HOW,
+    STR_LOGSEND_P_LOG,
+    STR_LOGSEND_P_OPEN,
+    STR_LOGSEND_P_SIGN,
+    STR_LOGSEND_P_LINK,
+    STR_LOGSEND_P_SEND,
+    STR_LOGSEND_P_ANSWER,
+    STR_LOGSEND_H_TIME,
+    STR_LOGSEND_H_NOCERT,
+    STR_LOGSEND_H_RPT,
+    STR_LOGSEND_H_NET,
+    STR_LOGSEND_H_ECHO,
+    STR_LOGSEND_H_IRLP,
+    STR_LOGSEND_H_BADADIF,
+    STR_LOGSEND_H_ENDED,
+    STR_LOGSEND_H_MODE,
+    STR_LOGSEND_H_PLACE,
+    STR_LOGSEND_H_DER,
+    STR_LOGSEND_H_REFUSED,
+    STR_LOGSEND_WAIT_TITLE,
+    STR_LOGSEND_LIST_EMPTY,
+    STR_LOGSEND_AGAIN_WHAT,
+    STR_LOGSEND_FILES_TITLE,
+    STR_LOGSEND_FILE_N,
+    STR_LOGSEND_FILE_SIGNED,
+    STR_LOGSEND_FILE_DOUBT,
+    STR_LOGSEND_FILE_GONE,
+    STR_LOGSEND_FILES_HOW,
+    STR_LOGSEND_MARK_ASK,
+    STR_LOGSEND_FIRST_TITLE,
+    STR_LOGSEND_FIRST_1,
+    STR_LOGSEND_FIRST_2,
+    STR_LOGSEND_FIRST_3,
+    STR_LOGSEND_FIRST_4,
+    STR_LOGSEND_GOTIT,
     STR_LOGBK_READING,
     STR_LOGBK_EMPTY,
     STR_LOGBK_NOMEM,
@@ -3448,6 +3635,8 @@ enum str_id {
     STR_LOGSEND_KEY_DELETE,
     STR_LOGSEND_KEY_KEEP,
     STR_LOGSEND_KEY_OK,
+    STR_LOGSEND_KEY_CONTINUE,
+    STR_LOGSEND_KEY_SHOW,
     STR_LOGSEND_LIST_TITLE,
     STR_LOGSEND_LIST_NONE,
     STR_LOGSEND_LIST_NONE_HOW,
@@ -3459,6 +3648,8 @@ enum str_id {
     STR_LOGSEND_ROW_LEFT,
     STR_LOGSEND_ROW_QSOS,
     STR_LOGSEND_ROW_TO,
+    STR_LOGSEND_ROW_TEST,
+    STR_LOGSEND_ROW_DAMAGED,
     STR_LOGSEND_SPAN,
     STR_LOGSEND_NO_END,
     STR_LOGSEND_F_CALL,
@@ -3470,6 +3661,8 @@ enum str_id {
     STR_LOGSEND_F_LOCATION,
     STR_LOGSEND_ISSUER_ARRL,
     STR_LOGSEND_ISSUER_OTHER,
+    STR_LOGSEND_TEST_CERT,
+    STR_LOGSEND_DAMAGED,
     STR_LOGSEND_EXPIRED,
     STR_LOGSEND_RENEW,
     STR_LOGSEND_REMOVE_HINT,
@@ -3477,12 +3670,20 @@ enum str_id {
     STR_LOGSEND_LOAD_TITLE,
     STR_LOGSEND_LOAD_CARD,
     STR_LOGSEND_LOAD_WEB,
-    STR_LOGSEND_LOAD_WEB_NOT,
     STR_LOGSEND_LOAD_NEED,
     STR_LOGSEND_WEB_TITLE,
     STR_LOGSEND_WEB_HOW,
     STR_LOGSEND_WEB_NO_PASS,
     STR_LOGSEND_WEB_LEFT,
+    STR_LOGSEND_WEB_STARTING,
+    STR_LOGSEND_WEB_CAME,
+    STR_LOGSEND_WEB_CAME_FROM,
+    STR_LOGSEND_WEB_CAME_HOW,
+    STR_LOGSEND_WEB_NOT_HERE,
+    STR_LOGSEND_WEB_NOT_WLAN,
+    STR_LOGSEND_WEB_NOT_JOINED,
+    STR_LOGSEND_WEB_NOT_OPEN,
+    STR_LOGSEND_WEB_NOT_PASS,
     STR_LOGSEND_HELP_TITLE,
     STR_LOGSEND_HELP_1,
     STR_LOGSEND_HELP_2,
@@ -3551,13 +3752,16 @@ enum str_id {
     STR_LOGSEND_DONE_READY,
     STR_LOGSEND_DONE_VALID,
     STR_LOGSEND_DONE_LOCKED,
+    STR_LOGSEND_DONE_OLD,
     STR_LOGSEND_DONE_DELETE,
     STR_LOGSEND_WHY_REMOVED,
     STR_LOGSEND_WHY_NOT_REMOVED,
-    STR_LOGSEND_WHY_NO_WEB,
+    STR_LOGSEND_WHY_WEB_LATE,
     STR_LOGSEND_WHY_READ,
     STR_LOGSEND_WHY_BUSY,
+    STR_LOGSEND_WHY_RESTART,
     STR_LOGSEND_WHY_PASSWORD,
+    STR_LOGSEND_WHY_NOT_KEYS,
     STR_LOGSEND_WHY_PHRASE_SHORT,
     STR_LOGSEND_WHY_PIN_SHORT,
     STR_LOGSEND_WHY_FILE_SHORT,
@@ -3586,7 +3790,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2481
+#define STR_N_BASE 2554
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -3639,6 +3843,8 @@ enum str_id {
 #define STR_VIEWPOP_SCOPE_VIEW_EN "SCOPE VIEW"
 #define STR_MENU_BEEP_LEVEL_EN "Beep Level"
 #define STR_MENU_SCREEN_CAPTURE_EN "Screen Capture"
+#define STR_MENU_CAP_SAVE_EN "touch: save a BMP"
+#define STR_MENU_CAP_SAVING_EN "saving to the card"
 #define STR_MENU_MY_CALL_SIGN_EN "My Call Sign"
 #define STR_MENU_MY_CALL_NOTE_D_EN "My Call Note (D-STAR)"
 #define STR_MENU_DV_TX_MESSAGE_EN "TX Message (D-STAR)"
@@ -4027,6 +4233,9 @@ enum str_id {
 #define STR_RADIO_NB_EN "NB"
 #define STR_RADIO_NR_EN "NR"
 #define STR_RADIO_VFO_A_EN "VFO A"
+#define STR_RADIO_VM_VFO_EN "VFO"
+#define STR_RADIO_VM_MEM_EN "Memory %d"
+#define STR_RADIO_VM_NONE_EN "No memory channels to recall"
 #define STR_RADIO_TS_KHZ_EN "TS %lukHz"
 #define STR_RADIO_TS_HZ_EN "TS %luHz"
 #define STR_RADIO_NB_2_EN "NB "
@@ -4230,6 +4439,11 @@ enum str_id {
 #define STR_OTHERS_TOUCH_CAL_NOT_YET_EN "Touch Cal.\nnot yet"
 #define STR_OTHERS_CLONE_NOT_YET_EN "Clone\nnot yet"
 #define STR_OTHERS_RESET_NOT_YET_EN "Reset\nnot yet"
+#define STR_OTHERS_CLONE_EN "Clone"
+#define STR_OTHERS_RESET_EN "Reset"
+#define STR_OTHERS_CLONE_DONE_EN "Settings copied to the card. Load it on another radio with SET > SD Card > Load copy."
+#define STR_OTHERS_RESET_ASK_EN "Reset all settings to their defaults? Touch Reset again to confirm. Transmit stays OFF; memories and logs are kept."
+#define STR_OTHERS_RESET_DONE_EN "Settings reset to their defaults (Transmit OFF)"
 #define STR_OTHERS_FROM_THE_EN "%s / %s, from the %s"
 #define STR_OTHERS_CARD_EN "card"
 #define STR_OTHERS_FLASH_EN "flash"
@@ -4371,9 +4585,14 @@ enum str_id {
 #define STR_VOICE_NO_FILTER_EN "no other filter to choose in this mode"
 #define STR_VOICE_MON_OFF_EN "MON OFF"
 #define STR_VOICE_MON_ON_EN "MON ON"
-#define STR_VOICE_TONES_EN "Tones, offset, VOX, EQ"
+#define STR_VOICE_TONES_EN "Tones, offset, VOX"
 #define STR_VOICE_NOT_YET_TX_EN "not yet: TX not bench-checked"
 #define STR_VOICE_DV_EN "Digital voice"
+#define STR_VOICE_MIC_EQ_EN "Mic EQ"
+#define STR_VOICE_EQ_FLAT_EN "Flat"
+#define STR_VOICE_EQ_PRESENCE_EN "Presence"
+#define STR_VOICE_EQ_WARM_EN "Warm"
+#define STR_VOICE_EQ_CUSTOM_EN "Custom"
 #define STR_VOICE_DV_WHERE_EN "in SET > DV Modes, DV Set"
 #define STR_TONE_OFF_EN "OFF"
 #define STR_TONE_LSB_EN "LSB: "
@@ -4418,6 +4637,14 @@ enum str_id {
 #define STR_WLAN_PORT_EN "port %d%s%s"
 #define STR_WLAN_PASSWORD_2_EN ", password"
 #define STR_WLAN_ONCE_CONNECTED_EN " (once connected)"
+#define STR_WLAN_ROOTS_EN "Root certificates"
+#define STR_WLAN_ROOTS_KEY_EN "CHANGE"
+#define STR_WLAN_ROOTS_THERE_EN "ON, %d of %d in the chip"
+#define STR_WLAN_ROOTS_REFUSED_EN "ON, not taken by the chip (%d)"
+#define STR_WLAN_ROOTS_GAVE_UP_EN "ON, failed 3 times (%d)"
+#define STR_WLAN_ROOTS_AGAIN_EN "Not all could be written. Tried again after OFF and ON here, or once the radio was off."
+#define STR_WLAN_ROOTS_WAIT_EN "ON, once WLAN is on"
+#define STR_WLAN_ROOTS_WHAT_EN "ON writes six public root certificates (6 kB) to the Wi-Fi chip's own storage, once, so it can check that a server is the real one: for LOG SEND and the Winlink gateway list. No check is turned off. OFF: none is used; those written stay there."
 #define STR_LOG_LOG_NOTHING_TO_CLEAR_EN "Log: nothing to clear"
 #define STR_LOG_RX_HISTORY_LOG_EN "RX History Log"
 #define STR_LOG_ON_EVERY_DIGITAL_VOICE_EN "ON: every digital voice call"
@@ -4552,6 +4779,7 @@ enum str_id {
 #define STR_SCANNER_UNLOCK_EN "UNLOCK %d"
 #define STR_MEM_MEMORY_EMPTY_EN "MEMORY %03d: empty"
 #define STR_MEM_MEMORY_CAN_T_TUNE_EN "MEMORY %03d: can't tune"
+#define STR_MEM_SHIFT_NOT_SET_EN "Its repeater shift can not be set: simplex"
 #define STR_MEM_WRITE_NO_FREQUENCY_YET_EN "WRITE: no frequency yet"
 #define STR_MEM_MEMORY_WRITTEN_EN "MEMORY %03d written"
 #define STR_MEM_CLEAR_THE_CHANNEL_IS_EN "CLEAR: the channel is empty"
@@ -4838,7 +5066,7 @@ enum str_id {
 #define STR_DTMF_TX_FM_NOTE_EN "SEND: FM only. NOT bench-checked (unlocked from the console)"
 #define STR_DTMF_TX_SENDING_EN "SEND: sending (SEND again stops)"
 #define STR_DTMF_TX_STOP_EN "STOP"
-#define STR_HOTSPOT_REFLECTOR_XRF_AND_THREE_EN "Reflector: XRF and three digits (XRF012)"
+#define STR_HOTSPOT_REFLECTOR_XRF_AND_THREE_EN "Reflector: XRF and 3 digits, or XLX (XRF012, XLX307)"
 #define STR_HOTSPOT_HOST_A_NAME_OR_EN "Host: a name or IPv4 (XRFnnn.xreflector.net names are gone)"
 #define STR_HOTSPOT_LINK_EN "LINK"
 #define STR_HOTSPOT_HEARD_EN "HEARD"
@@ -4890,6 +5118,8 @@ enum str_id {
 #define STR_HOTSPOT_LIST_PICKED_EN "%s picked"
 #define STR_HOTSPOT_LIST_XLX_DMR_EN "XLX: not on the DMR link yet"
 #define STR_HOTSPOT_LIST_FCS_NOT_BUILT_EN "FCS link not built yet"
+#define STR_HOTSPOT_LIST_REF_REG_EN "REF: needs D-STAR registration"
+#define STR_HOTSPOT_LIST_DCS_NOPROTO_EN "DCS: no open link protocol"
 #define STR_HOTSPOT_LIST_NOT_BUILT_EN "link not built yet"
 #define STR_HOTSPOT_LIST_LINKED_TO_EN "; linked: %s"
 #define STR_HOTSPOT_NOT_LINKED_EN "not linked"
@@ -4925,6 +5155,8 @@ enum str_id {
 #define STR_HOTSPOT_LINK_OFF_EN "LINK OFF"
 #define STR_HOTSPOT_REFL_EN "REFL"
 #define STR_HOTSPOT_MOD_EN "MOD %c"
+#define STR_HOTSPOT_NO_MODULE_EN "%s has no module"
+#define STR_HOTSPOT_DMR_NO_REFLECTOR_EN "DMR has no reflector: type its talk group, then OK"
 #define STR_HOTSPOT_UR_EN "UR %s"
 #define STR_HOTSPOT_RPT1_RPT2_EN "RPT1 %s   RPT2 %s"
 #define STR_HOTSPOT_WEB_HTTP_HOTSPOT_EN "Web: http://%lu.%lu.%lu.%lu/hotspot"
@@ -5026,6 +5258,8 @@ enum str_id {
 #define STR_APRS_APRS_144_390_MHZ_2_EN "APRS: 144.390 MHz FM"
 #define STR_APRS_LIST_EN "LIST"
 #define STR_APRS_RADAR_EN "RADAR"
+#define STR_APRS_MAP_EN "MAP"
+#define STR_APRS_NO_MAP_HERE_EN "No street map on the card for this place"
 #define STR_APRS_NO_GPS_POSITION_NO_EN "No GPS position: no radar"
 #define STR_APRS_IN_EN "IN"
 #define STR_APRS_OUT_EN "OUT"
@@ -5354,6 +5588,7 @@ enum str_id {
 #define STR_CONTEST_DEL_EN "DEL"
 #define STR_CONTEST_EXPORT_EN "EXPORT"
 #define STR_CONTEST_NEW_EN "NEW"
+#define STR_CONTEST_BONUS_EN "BONUS"
 #define STR_CONTEST_CALL_TITLE_EN "CALL EXCH"
 #define STR_CONTEST_MY_TITLE_EN "MY %s"
 #define STR_CONTEST_MY_EN "MY %s"
@@ -5411,6 +5646,10 @@ enum str_id {
 #define STR_CONTEST_EXPORT_FAILED_EN "Not written: %s"
 #define STR_CONTEST_EXPORTED_EN "Written to %s: %s, %s"
 #define STR_CONTEST_WAITING_EN "%d waiting for the card (card error)"
+#define STR_CONTEST_BONUS_TITLE_EN "BONUS CODES"
+#define STR_CONTEST_BONUS_FD_EN "Bonus points are Field Day only"
+#define STR_CONTEST_BONUS_SET_EN "%u bonus claimed, %u points"
+#define STR_CONTEST_BONUS_BAD_EN "%u bonus claimed, %d not understood"
 #define STR_EMG_E_NO_HEADER_EN "no header line"
 #define STR_EMG_E_BAD_HEADER_EN "the header is not name,freq_hz,mode,tone,offset_hz,schedule"
 #define STR_EMG_E_LINE_TOO_LONG_EN "line too long (160 at most)"
@@ -5729,6 +5968,42 @@ enum str_id {
 #define STR_PRESET_E_REPEATED_EN "a setting twice"
 #define STR_PRESET_E_DUPLICATE_EN "a name already used"
 #define STR_PRESET_E_FULL_EN "more than 32 presets"
+#define STR_PRESET_NONE_EN "none"
+#define STR_PRESET_NEW_KEY_EN "NEW"
+#define STR_PRESET_EDIT_KEY_EN "EDIT"
+#define STR_PRESET_DEL_KEY_EN "DELETE"
+#define STR_PRESET_SAVE_KEY_EN "SAVE"
+#define STR_PRESET_NEAR_KEY_EN "ADD RPT"
+#define STR_PRESET_CANCEL_KEY_EN "CANCEL"
+#define STR_PRESET_EDIT_TITLE_EN "Edit preset"
+#define STR_PRESET_NEW_TITLE_EN "New preset"
+#define STR_PRESET_NEW_NAME_EN "New preset"
+#define STR_PRESET_F_NAME_EN "Name"
+#define STR_PRESET_F_FREQ_EN "Frequency"
+#define STR_PRESET_F_MODE_EN "Mode"
+#define STR_PRESET_F_FILTER_EN "Filter"
+#define STR_PRESET_F_PAGE_EN "Open page"
+#define STR_PRESET_F_FT8_EN "FT8 offset"
+#define STR_PRESET_F_WPM_EN "Keyer WPM"
+#define STR_PRESET_F_PITCH_EN "CW pitch"
+#define STR_PRESET_F_PATH_EN "APRS path"
+#define STR_PRESET_F_SHIFT_EN "Repeater shift"
+#define STR_PRESET_F_TONE_EN "CTCSS tone"
+#define STR_PRESET_F_DCS_EN "DCS code"
+#define STR_PRESET_UNSET_EN "(none)"
+#define STR_PRESET_ENTER_NAME_EN "Preset name"
+#define STR_PRESET_ENTER_FREQ_EN "Frequency in Hz"
+#define STR_PRESET_ENTER_FT8_EN "FT8 offset in Hz (empty: none)"
+#define STR_PRESET_ENTER_WPM_EN "Keyer WPM 5..40 (empty: none)"
+#define STR_PRESET_ENTER_PITCH_EN "CW pitch in Hz (empty: none)"
+#define STR_PRESET_ENTER_DCS_EN "DCS code, octal (empty: none)"
+#define STR_PRESET_SAVED_EN "Saved %d presets to %s"
+#define STR_PRESET_SAVE_FAIL_EN "Could not save to %s"
+#define STR_PRESET_SAVE_FULL_EN "The list is too big to write"
+#define STR_PRESET_DELETED_EN "Deleted %s"
+#define STR_PRESET_BAD_EN "Not saved: %s"
+#define STR_PRESET_ADDED_NEAR_EN "Added %d nearest repeaters"
+#define STR_PRESET_NO_NEAR_EN "No repeaters found: open RPT DIR and search first"
 #define STR_STN_TITLE_ID_EN "ID %lu"
 #define STR_STN_NAME_EN "NAME"
 #define STR_STN_PLACE_EN "PLACE"
@@ -5804,6 +6079,8 @@ enum str_id {
 #define STR_MENU_MY_CALL_OWN_EN "own"
 #define STR_RADIO_DUP_EN "DUP"
 #define STR_RADIO_REV_EN "REV"
+#define STR_RADIO_WX_EN "WX"
+#define STR_RADIO_OPEN_EN "open"
 #define STR_MENU_AUTO_REPEATER_EN "Auto Repeater"
 #define STR_MENU_DUPLEX_OFFSET_EN "Duplex Offset"
 #define STR_MENU_DUPLEX_OFFSET_SET_EN "USB console: dup offset 2m 600"
@@ -6628,6 +6905,7 @@ enum str_id {
 #define STR_WX_PRESS_EN "PRESS"
 #define STR_WX_DIST_EN "DIST"
 #define STR_WX_CREDIT_EN "Weather: NWS (US). Space weather: NOAA SWPC. Over Wi-Fi"
+#define STR_WX_CREDIT_WORLD_EN "Weather data by Open-Meteo.com (CC BY 4.0). Space weather: NOAA SWPC. Over Wi-Fi"
 #define STR_WX_PLACE_EN "%s, %s"
 #define STR_WX_PLACE_AGE_EN "%s, %s  (%s old)"
 #define STR_WX_NO_PLACE_EN "No forecast on the card"
@@ -6856,6 +7134,119 @@ enum str_id {
 #define STR_AWARD_READING_EN "Reading the log..."
 #define STR_AWARD_NOLOG_EN "No log on the card yet"
 #define STR_AWARD_NOMEM_EN "Not enough memory for the tracker"
+#define STR_LOGSEND_SEND_TITLE_EN "SEND THE LOG TO LoTW"
+#define STR_LOGSEND_SEND_KEY_EN "SEND"
+#define STR_LOGSEND_VIEW_KEY_EN "HELD"
+#define STR_LOGSEND_SIGN_KEY_EN "SIGN TO CARD"
+#define STR_LOGSEND_FILES_KEY_EN "FILES"
+#define STR_LOGSEND_KEY_MORE_EN "MORE"
+#define STR_LOGSEND_KEY_AGAIN_EN "TRY AGAIN"
+#define STR_LOGSEND_KEY_STOP_EN "STOP"
+#define STR_LOGSEND_KEY_MARK_EN "MARK AS SENT"
+#define STR_LOGSEND_KEY_MARK_SURE_EN "YES, SENT"
+#define STR_LOGSEND_KEY_ANEW_EN "SIGN ANEW"
+#define STR_LOGSEND_MASTER_EN "Sending"
+#define STR_LOGSEND_ON_EN "ON"
+#define STR_LOGSEND_OFF_EN "OFF"
+#define STR_LOGSEND_ST_MASTER_OFF_EN "nothing is sent"
+#define STR_LOGSEND_ST_LOTW_EN "the ARRL's logbook, signed"
+#define STR_LOGSEND_COUNTS_EN "Waiting %d. Signed, not sent %d. In doubt %d. Taken by LoTW %d. Sent by you %d. Refused %d. Held %d."
+#define STR_LOGSEND_OTHERS_EN "Of those waiting %d are for another certificate: %s goes first."
+#define STR_LOGSEND_NOT_YET_EN "QRZ, eQSL, Club Log, HamQTH and Wavelog: not in this version. They need your password sent, and that only goes to a checked server."
+#define STR_LOGSEND_NEED_WIFI_EN "Not sent: no Wi-Fi network now. SIGN TO CARD needs none."
+#define STR_LOGSEND_NOTHING_EN "Nothing waiting. Log some contacts first."
+#define STR_LOGSEND_S_WAIT_EN "The log is still being read. Touch SEND again in a moment."
+#define STR_LOGSEND_S_OFF_EN "Not sent: switch Sending and LoTW ON first."
+#define STR_LOGSEND_S_TEST_EN "TEST certificate (its issuer does not name the ARRL): SIGN TO CARD only. It is never sent."
+#define STR_LOGSEND_S_NO_LOOK_EN "Not sent: the log could not be read."
+#define STR_LOGSEND_S_LATER_EN "A file had no answer. It may go again an hour after it was sent; HELD has TRY AGAIN."
+#define STR_LOGSEND_S_NO_TIME_EN "Not now: the radio does not know the time. Let the GPS find it."
+#define STR_LOGSEND_S_PHRASE_EN "PASSPHRASE OF %s"
+#define STR_LOGSEND_E_DONE_EN "LoTW took it: %d contacts."
+#define STR_LOGSEND_E_REFUSED_EN "LoTW refused the file: %s"
+#define STR_LOGSEND_E_DOUBT_EN "Sent, but no answer came. The contacts are in doubt: they are not signed again; the same file may go once more in an hour. %s"
+#define STR_LOGSEND_E_PASS_EN "Wrong passphrase. Nothing was sent."
+#define STR_LOGSEND_E_KEY_EN "The certificate could not sign. Load it again."
+#define STR_LOGSEND_E_STOPPED_EN "Stopped. Nothing of it was sent."
+#define STR_LOGSEND_E_NO_NET_EN "LoTW could not be reached. Nothing was sent."
+#define STR_LOGSEND_E_NOT_CHECKED_EN "Not sent: the radio could not check that the server is LoTW's."
+#define STR_LOGSEND_E_DAY_EN "Too many files today. Go on tomorrow."
+#define STR_LOGSEND_E_GONE_EN "%s is not on the card any more. Touch FILES: MARK AS SENT if you uploaded it yourself, else SIGN ANEW."
+#define STR_LOGSEND_E_CHANGED_EN "%s on the card is not the file that this radio signed, so it was not sent. Delete it from the card, then FILES, SIGN ANEW."
+#define STR_LOGSEND_E_TEST_FILE_EN "%s was signed with a TEST certificate, so it was not sent. Delete it from the card, then FILES, SIGN ANEW."
+#define STR_LOGSEND_E_CARD_EN "The card could not be read or written."
+#define STR_LOGSEND_E_SIGNED_EN "%d contacts signed, not sent."
+#define STR_LOGSEND_E_TEST_EN "%d contacts signed with a TEST certificate, to look at: %s\\%s\\%s on the card. It is never sent, and the contacts still wait."
+#define STR_LOGSEND_E_WHERE_EN "The signed file is on the card: %s\\%s\\%s. Upload it on the LoTW web site from a PC, then FILES, MARK AS SENT. Or SEND again later."
+#define STR_LOGSEND_E_WHERE_N_EN "%d signed files are on the card, in %s\\%s, one of them %s. Upload them on the LoTW web site from a PC, then FILES, MARK AS SENT. Or SEND again later."
+#define STR_LOGSEND_E_MARKED_EN "Marked as sent by you. The radio does not send or sign them again."
+#define STR_LOGSEND_E_ANEW_EN "Its contacts are waiting again."
+#define STR_LOGSEND_E_FULL_EN "32 signed files are waiting already. Send some, or mark them as sent."
+#define STR_LOGSEND_KEY_LINK_EN "CHECK LINK"
+#define STR_LOGSEND_KEY_WLAN_EN "WLAN SET"
+#define STR_LOGSEND_LINK_TITLE_EN "CHECK THE LINK TO LoTW"
+#define STR_LOGSEND_LINK_HOW_EN "Only connects, checks that the server is LoTW's and closes. No log, no certificate and no request goes out."
+#define STR_LOGSEND_E_LINK_EN "YES: lotw.arrl.org answered and it is the real one. Closed again, nothing was sent."
+#define STR_LOGSEND_E_LINK_OURS_EN "Checked by ShackBox's root certificate."
+#define STR_LOGSEND_E_LINK_OWN_EN "Checked by the Wi-Fi chip with no root certificate of ours."
+#define STR_LOGSEND_E_NO_LINK_EN "NO. Nothing was sent."
+#define STR_LOGSEND_L_NEED_WIFI_EN "Not tried: no Wi-Fi network now."
+#define STR_LOGSEND_L_ERR_EN "%s (module error %d)."
+#define STR_LOGSEND_L_NET_EN "No Wi-Fi network"
+#define STR_LOGSEND_L_HOST_EN "The server's name was not found"
+#define STR_LOGSEND_L_REFUSED_EN "No connection came about"
+#define STR_LOGSEND_L_LATE_EN "It took too long"
+#define STR_LOGSEND_L_MEM_EN "Not enough memory"
+#define STR_LOGSEND_L_ROOT_EN "The Wi-Fi chip has no root certificate to check it by"
+#define STR_LOGSEND_L_FILE_EN "The Wi-Fi chip can not read the root certificate"
+#define STR_LOGSEND_L_LIST_EN "Our root certificate is not in the Wi-Fi chip's own list of known ones"
+#define STR_LOGSEND_L_SIGNER_EN "The server's certificate comes from another root than ours"
+#define STR_LOGSEND_L_DATE_EN "A certificate's dates do not fit the radio's clock"
+#define STR_LOGSEND_L_NAME_EN "The certificate is for another name"
+#define STR_LOGSEND_L_REVOKED_EN "A certificate was revoked"
+#define STR_LOGSEND_L_TLS_EN "The secure connection failed"
+#define STR_LOGSEND_L_ROOTS_OFF_EN "Root certificates is OFF in SET: touch WLAN SET."
+#define STR_LOGSEND_L_ROOTS_NOT_EN "The chip refused ours (%d)."
+#define STR_LOGSEND_V_NO_MEM_EN "The log is too long for the radio's memory. Nothing is sent."
+#define STR_LOGSEND_V_STOPPED_EN "Stopped. Go back and touch SEND to read the log again."
+#define STR_LOGSEND_SENDING_EN "SENDING TO LoTW"
+#define STR_LOGSEND_SENDING_HOW_EN "The passphrase and the key are gone from memory before the radio connects. STOP ends it; a file half sent is then in doubt."
+#define STR_LOGSEND_SIGNING_EN "SIGNING TO THE CARD"
+#define STR_LOGSEND_SIGNING_HOW_EN "Nothing is sent and no Wi-Fi is needed. STOP ends it; a file that is signed already stays."
+#define STR_LOGSEND_P_LOG_EN "Reading the log..."
+#define STR_LOGSEND_P_OPEN_EN "Opening the key..."
+#define STR_LOGSEND_P_SIGN_EN "Signing: %lu of %lu contacts"
+#define STR_LOGSEND_P_LINK_EN "Connecting..."
+#define STR_LOGSEND_P_SEND_EN "Sending: %lu of %lu bytes"
+#define STR_LOGSEND_P_ANSWER_EN "Sent. Waiting for the answer..."
+#define STR_LOGSEND_H_TIME_EN "time not checked"
+#define STR_LOGSEND_H_NOCERT_EN "no certificate for its call and date"
+#define STR_LOGSEND_H_RPT_EN "via a repeater: log only"
+#define STR_LOGSEND_H_NET_EN "over the internet: log only"
+#define STR_LOGSEND_H_ECHO_EN "EchoLink: log only"
+#define STR_LOGSEND_H_IRLP_EN "IRLP: log only"
+#define STR_LOGSEND_H_BADADIF_EN "incomplete record"
+#define STR_LOGSEND_H_ENDED_EN "its certificate has ended"
+#define STR_LOGSEND_H_MODE_EN "LoTW has no such mode"
+#define STR_LOGSEND_H_PLACE_EN "its place (grid) is not one of yours"
+#define STR_LOGSEND_H_DER_EN "load its certificate again"
+#define STR_LOGSEND_H_REFUSED_EN "refused by LoTW"
+#define STR_LOGSEND_WAIT_TITLE_EN "HELD, AND WHY"
+#define STR_LOGSEND_LIST_EMPTY_EN "None is held."
+#define STR_LOGSEND_AGAIN_WHAT_EN "TRY AGAIN lets the refused ones and a file with no answer go once more."
+#define STR_LOGSEND_FILES_TITLE_EN "SIGNED FILES ON THE CARD"
+#define STR_LOGSEND_FILE_N_EN "%d contacts"
+#define STR_LOGSEND_FILE_SIGNED_EN "signed, not sent"
+#define STR_LOGSEND_FILE_DOUBT_EN "sent, no answer"
+#define STR_LOGSEND_FILE_GONE_EN "not on the card now"
+#define STR_LOGSEND_FILES_HOW_EN "They are in %s\\%s. Touch one, then a key. TRY AGAIN sends the same file. MARK AS SENT is for one that you uploaded on the LoTW web site from a PC. SIGN ANEW: one that is not on the card now, and that you did not upload."
+#define STR_LOGSEND_MARK_ASK_EN "Did you upload %s on the LoTW web site yourself? YES, SENT: its %d contacts count as sent, and the radio never sends or signs them again."
+#define STR_LOGSEND_FIRST_TITLE_EN "BEFORE YOU SEND"
+#define STR_LOGSEND_FIRST_1_EN "SEND signs your new contacts with your certificate and sends them to LoTW, the ARRL's logbook. Only when you touch it."
+#define STR_LOGSEND_FIRST_2_EN "In the file: your call, place and certificate, and of each contact the call, date, time, band, frequency and mode. No name, notes or reports."
+#define STR_LOGSEND_FIRST_3_EN "Never sent: contacts over a repeater, the internet, EchoLink or IRLP, those with a time you typed, and those made from a place not in your list."
+#define STR_LOGSEND_FIRST_4_EN "Everything is OFF until you switch it ON."
+#define STR_LOGSEND_GOTIT_EN "GOT IT"
 #define STR_LOGBK_READING_EN "Reading the log..."
 #define STR_LOGBK_EMPTY_EN "No contacts"
 #define STR_LOGBK_NOMEM_EN "Not enough memory"
@@ -7032,6 +7423,8 @@ enum str_id {
 #define STR_LOGSEND_KEY_DELETE_EN "DELETE (best)"
 #define STR_LOGSEND_KEY_KEEP_EN "KEEP"
 #define STR_LOGSEND_KEY_OK_EN "OK"
+#define STR_LOGSEND_KEY_CONTINUE_EN "CONTINUE"
+#define STR_LOGSEND_KEY_SHOW_EN "SHOW"
 #define STR_LOGSEND_LIST_TITLE_EN "CERTIFICATES"
 #define STR_LOGSEND_LIST_NONE_EN "No certificate loaded yet."
 #define STR_LOGSEND_LIST_NONE_HOW_EN "Load the .p12 file that TQSL saves on your computer: touch LOAD NEW."
@@ -7043,6 +7436,8 @@ enum str_id {
 #define STR_LOGSEND_ROW_LEFT_EN "%ld days left %s"
 #define STR_LOGSEND_ROW_QSOS_EN "QSOs to %s"
 #define STR_LOGSEND_ROW_TO_EN "to %s"
+#define STR_LOGSEND_ROW_TEST_EN "TEST: never sent"
+#define STR_LOGSEND_ROW_DAMAGED_EN "damaged: touch to remove it"
 #define STR_LOGSEND_SPAN_EN "%s to %s"
 #define STR_LOGSEND_NO_END_EN "no end"
 #define STR_LOGSEND_F_CALL_EN "Call sign"
@@ -7053,7 +7448,9 @@ enum str_id {
 #define STR_LOGSEND_F_SERIAL_EN "Serial"
 #define STR_LOGSEND_F_LOCATION_EN "Location"
 #define STR_LOGSEND_ISSUER_ARRL_EN "ARRL Logbook of the World"
-#define STR_LOGSEND_ISSUER_OTHER_EN "not the ARRL (a test certificate)"
+#define STR_LOGSEND_ISSUER_OTHER_EN "does not name the ARRL (a test certificate)"
+#define STR_LOGSEND_TEST_CERT_EN "TEST certificate: one whose issuer does not name the ARRL. What is signed with it stays on the card and is never sent."
+#define STR_LOGSEND_DAMAGED_EN "This certificate's record on the card can not be read, or does not fit the certificate. Nothing can be signed with it. Remove it, and load the certificate again."
 #define STR_LOGSEND_EXPIRED_EN "Ended on %s: renew it in TQSL, then load the new .p12."
 #define STR_LOGSEND_RENEW_EN "%ld days left: renew it in TQSL, then load the new .p12."
 #define STR_LOGSEND_REMOVE_HINT_EN "REMOVE overwrites the sealed key and deletes it from the card."
@@ -7061,18 +7458,26 @@ enum str_id {
 #define STR_LOGSEND_LOAD_TITLE_EN "LOAD A CERTIFICATE"
 #define STR_LOGSEND_LOAD_CARD_EN "a .p12 on the card: in its top folder, SHACKBOX or CONFIG"
 #define STR_LOGSEND_LOAD_WEB_EN "phone or computer on this Wi-Fi"
-#define STR_LOGSEND_LOAD_WEB_NOT_EN "not in this version"
 #define STR_LOGSEND_LOAD_NEED_EN "You need the .p12 file that TQSL saves: Save Callsign Certificate to File."
 #define STR_LOGSEND_WEB_TITLE_EN "WAITING FOR THE FILE"
-#define STR_LOGSEND_WEB_HOW_EN "On a phone or computer on this Wi-Fi open the radio's web page, /cert, and choose your .p12 file."
-#define STR_LOGSEND_WEB_NO_PASS_EN "The password is NOT typed there. You type it here."
+#define STR_LOGSEND_WEB_HOW_EN "On a phone or computer on this Wi-Fi open this address, give the console password and choose your .p12 file."
+#define STR_LOGSEND_WEB_NO_PASS_EN "The certificate's password is NOT typed there. You type it here."
 #define STR_LOGSEND_WEB_LEFT_EN "Open for %lu s more. The return key stops it."
+#define STR_LOGSEND_WEB_STARTING_EN "Starting..."
+#define STR_LOGSEND_WEB_CAME_EN "A FILE CAME"
+#define STR_LOGSEND_WEB_CAME_FROM_EN "%lu bytes from %lu.%lu.%lu.%lu"
+#define STR_LOGSEND_WEB_CAME_HOW_EN "Go on only if you sent it just now. The return key throws it away."
+#define STR_LOGSEND_WEB_NOT_HERE_EN "Not in this version. Use the card."
+#define STR_LOGSEND_WEB_NOT_WLAN_EN "Not now: Wi-Fi is OFF. Use the card."
+#define STR_LOGSEND_WEB_NOT_JOINED_EN "Not now: not on a Wi-Fi network. Use the card."
+#define STR_LOGSEND_WEB_NOT_OPEN_EN "Not here: this Wi-Fi has no password, so anyone near could copy the file. Use the card."
+#define STR_LOGSEND_WEB_NOT_PASS_EN "It needs CONSOLE=ON and a CONSOLE_PASSWORD in WIFI.TXT. Or use the card."
 #define STR_LOGSEND_HELP_TITLE_EN "GET THE .p12 FROM TQSL"
 #define STR_LOGSEND_HELP_1_EN "1. In TQSL open Callsign Certificates and click your call."
 #define STR_LOGSEND_HELP_2_EN "2. Menu Callsign Certificate: Save Callsign Certificate to File."
 #define STR_LOGSEND_HELP_3_EN "3. TQSL asks for a password: type one, do not leave it blank."
-#define STR_LOGSEND_HELP_4_EN "4. Copy the .p12 to this card and load it here."
-#define STR_LOGSEND_HELP_KEYS_EN "This radio's keys type CAPITAL letters, digits, / - and space, 24 at most. Choose a password in TQSL from those."
+#define STR_LOGSEND_HELP_4_EN "4. Copy the .p12 to this card."
+#define STR_LOGSEND_HELP_KEYS_EN "The radio types small and capital letters, digits and every sign of a US keyboard, 128 at most. Accented letters it can not."
 #define STR_LOGSEND_HELP_CARD_EN "Once it is loaded, let the radio delete the .p12 from the card."
 #define STR_LOGSEND_CARD_TITLE_EN "ON THE CARD"
 #define STR_LOGSEND_CARD_NONE_EN "No .p12 file on the card."
@@ -7093,7 +7498,7 @@ enum str_id {
 #define STR_LOGSEND_PASS_TITLE_EN "PASSWORD OF THE FILE"
 #define STR_LOGSEND_PASS_WHAT_EN "The password you typed in TQSL when you saved the .p12."
 #define STR_LOGSEND_PASS_NONE_EN "This file has no password: just touch ENT. Anyone with the card could have copied it, so delete it at the end."
-#define STR_LOGSEND_PASS_ONLY_HERE_EN "Typed on the radio only: the web keyboard is off and the screen shows stars."
+#define STR_LOGSEND_PASS_ONLY_HERE_EN "Typed on the radio only: the web keyboard is off and the screen shows stars. Hold SHOW to look at it."
 #define STR_LOGSEND_CONFIRM_TITLE_EN "IS THIS YOUR CERTIFICATE?"
 #define STR_LOGSEND_REFUSE_EXPIRED_EN "Not loaded: it ended on %s and today is %s (%s). Renew it in TQSL, then load the new .p12."
 #define STR_LOGSEND_REFUSE_NOT_YET_EN "Not loaded: it is valid from %s and today is %s (%s). Load it then."
@@ -7135,13 +7540,16 @@ enum str_id {
 #define STR_LOGSEND_DONE_READY_EN "The certificate for %s is ready."
 #define STR_LOGSEND_DONE_VALID_EN "Valid to %s. Location: %s."
 #define STR_LOGSEND_DONE_LOCKED_EN "Locked: the passphrase is asked when you send."
+#define STR_LOGSEND_DONE_OLD_EN "The new one is stored, but the old one could not be erased. If it is still in the list, REMOVE it there; if that fails too, the card may be worn out: use another."
 #define STR_LOGSEND_DONE_DELETE_EN "Delete %s from the card? The radio keeps its own sealed copy, and TQSL on your computer still has it."
 #define STR_LOGSEND_WHY_REMOVED_EN "Removed: its key was overwritten."
 #define STR_LOGSEND_WHY_NOT_REMOVED_EN "Not removed: the card could not be written."
-#define STR_LOGSEND_WHY_NO_WEB_EN "Not in this version. Put the .p12 on the card."
+#define STR_LOGSEND_WHY_WEB_LATE_EN "The 5 minutes are over. Open it again when you are ready."
 #define STR_LOGSEND_WHY_READ_EN "That file could not be read."
-#define STR_LOGSEND_WHY_BUSY_EN "The last one is still being put away: try again in a moment."
+#define STR_LOGSEND_WHY_BUSY_EN "The last work is not over yet: try again in a moment."
+#define STR_LOGSEND_WHY_RESTART_EN "The last work had to be ended by force. Restart the radio to go on here."
 #define STR_LOGSEND_WHY_PASSWORD_EN "Wrong password, or the file is damaged. Try again."
+#define STR_LOGSEND_WHY_NOT_KEYS_EN "Not loaded: no certificate in this file belongs to its private key. Save it from TQSL again."
 #define STR_LOGSEND_WHY_PHRASE_SHORT_EN "12 characters or more, please."
 #define STR_LOGSEND_WHY_PIN_SHORT_EN "6 digits or more, please."
 #define STR_LOGSEND_WHY_FILE_SHORT_EN "The file's password is shorter than 12: choose PASSPHRASE."
@@ -7217,6 +7625,8 @@ static const char *const lang_key_names[STR_N] = {
     "VIEWPOP_SCOPE_VIEW",
     "MENU_BEEP_LEVEL",
     "MENU_SCREEN_CAPTURE",
+    "MENU_CAP_SAVE",
+    "MENU_CAP_SAVING",
     "MENU_MY_CALL_SIGN",
     "MENU_MY_CALL_NOTE_D",
     "MENU_DV_TX_MESSAGE",
@@ -7605,6 +8015,9 @@ static const char *const lang_key_names[STR_N] = {
     "RADIO_NB",
     "RADIO_NR",
     "RADIO_VFO_A",
+    "RADIO_VM_VFO",
+    "RADIO_VM_MEM",
+    "RADIO_VM_NONE",
     "RADIO_TS_KHZ",
     "RADIO_TS_HZ",
     "RADIO_NB_2",
@@ -7808,6 +8221,11 @@ static const char *const lang_key_names[STR_N] = {
     "OTHERS_TOUCH_CAL_NOT_YET",
     "OTHERS_CLONE_NOT_YET",
     "OTHERS_RESET_NOT_YET",
+    "OTHERS_CLONE",
+    "OTHERS_RESET",
+    "OTHERS_CLONE_DONE",
+    "OTHERS_RESET_ASK",
+    "OTHERS_RESET_DONE",
     "OTHERS_FROM_THE",
     "OTHERS_CARD",
     "OTHERS_FLASH",
@@ -7952,6 +8370,11 @@ static const char *const lang_key_names[STR_N] = {
     "VOICE_TONES",
     "VOICE_NOT_YET_TX",
     "VOICE_DV",
+    "VOICE_MIC_EQ",
+    "VOICE_EQ_FLAT",
+    "VOICE_EQ_PRESENCE",
+    "VOICE_EQ_WARM",
+    "VOICE_EQ_CUSTOM",
     "VOICE_DV_WHERE",
     "TONE_OFF",
     "TONE_LSB",
@@ -7996,6 +8419,14 @@ static const char *const lang_key_names[STR_N] = {
     "WLAN_PORT",
     "WLAN_PASSWORD_2",
     "WLAN_ONCE_CONNECTED",
+    "WLAN_ROOTS",
+    "WLAN_ROOTS_KEY",
+    "WLAN_ROOTS_THERE",
+    "WLAN_ROOTS_REFUSED",
+    "WLAN_ROOTS_GAVE_UP",
+    "WLAN_ROOTS_AGAIN",
+    "WLAN_ROOTS_WAIT",
+    "WLAN_ROOTS_WHAT",
     "LOG_LOG_NOTHING_TO_CLEAR",
     "LOG_RX_HISTORY_LOG",
     "LOG_ON_EVERY_DIGITAL_VOICE",
@@ -8130,6 +8561,7 @@ static const char *const lang_key_names[STR_N] = {
     "SCANNER_UNLOCK",
     "MEM_MEMORY_EMPTY",
     "MEM_MEMORY_CAN_T_TUNE",
+    "MEM_SHIFT_NOT_SET",
     "MEM_WRITE_NO_FREQUENCY_YET",
     "MEM_MEMORY_WRITTEN",
     "MEM_CLEAR_THE_CHANNEL_IS",
@@ -8468,6 +8900,8 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_LIST_PICKED",
     "HOTSPOT_LIST_XLX_DMR",
     "HOTSPOT_LIST_FCS_NOT_BUILT",
+    "HOTSPOT_LIST_REF_REG",
+    "HOTSPOT_LIST_DCS_NOPROTO",
     "HOTSPOT_LIST_NOT_BUILT",
     "HOTSPOT_LIST_LINKED_TO",
     "HOTSPOT_NOT_LINKED",
@@ -8503,6 +8937,8 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_LINK_OFF",
     "HOTSPOT_REFL",
     "HOTSPOT_MOD",
+    "HOTSPOT_NO_MODULE",
+    "HOTSPOT_DMR_NO_REFLECTOR",
     "HOTSPOT_UR",
     "HOTSPOT_RPT1_RPT2",
     "HOTSPOT_WEB_HTTP_HOTSPOT",
@@ -8604,6 +9040,8 @@ static const char *const lang_key_names[STR_N] = {
     "APRS_APRS_144_390_MHZ_2",
     "APRS_LIST",
     "APRS_RADAR",
+    "APRS_MAP",
+    "APRS_NO_MAP_HERE",
     "APRS_NO_GPS_POSITION_NO",
     "APRS_IN",
     "APRS_OUT",
@@ -8932,6 +9370,7 @@ static const char *const lang_key_names[STR_N] = {
     "CONTEST_DEL",
     "CONTEST_EXPORT",
     "CONTEST_NEW",
+    "CONTEST_BONUS",
     "CONTEST_CALL_TITLE",
     "CONTEST_MY_TITLE",
     "CONTEST_MY",
@@ -8989,6 +9428,10 @@ static const char *const lang_key_names[STR_N] = {
     "CONTEST_EXPORT_FAILED",
     "CONTEST_EXPORTED",
     "CONTEST_WAITING",
+    "CONTEST_BONUS_TITLE",
+    "CONTEST_BONUS_FD",
+    "CONTEST_BONUS_SET",
+    "CONTEST_BONUS_BAD",
     "EMG_E_NO_HEADER",
     "EMG_E_BAD_HEADER",
     "EMG_E_LINE_TOO_LONG",
@@ -9307,6 +9750,42 @@ static const char *const lang_key_names[STR_N] = {
     "PRESET_E_REPEATED",
     "PRESET_E_DUPLICATE",
     "PRESET_E_FULL",
+    "PRESET_NONE",
+    "PRESET_NEW_KEY",
+    "PRESET_EDIT_KEY",
+    "PRESET_DEL_KEY",
+    "PRESET_SAVE_KEY",
+    "PRESET_NEAR_KEY",
+    "PRESET_CANCEL_KEY",
+    "PRESET_EDIT_TITLE",
+    "PRESET_NEW_TITLE",
+    "PRESET_NEW_NAME",
+    "PRESET_F_NAME",
+    "PRESET_F_FREQ",
+    "PRESET_F_MODE",
+    "PRESET_F_FILTER",
+    "PRESET_F_PAGE",
+    "PRESET_F_FT8",
+    "PRESET_F_WPM",
+    "PRESET_F_PITCH",
+    "PRESET_F_PATH",
+    "PRESET_F_SHIFT",
+    "PRESET_F_TONE",
+    "PRESET_F_DCS",
+    "PRESET_UNSET",
+    "PRESET_ENTER_NAME",
+    "PRESET_ENTER_FREQ",
+    "PRESET_ENTER_FT8",
+    "PRESET_ENTER_WPM",
+    "PRESET_ENTER_PITCH",
+    "PRESET_ENTER_DCS",
+    "PRESET_SAVED",
+    "PRESET_SAVE_FAIL",
+    "PRESET_SAVE_FULL",
+    "PRESET_DELETED",
+    "PRESET_BAD",
+    "PRESET_ADDED_NEAR",
+    "PRESET_NO_NEAR",
     "STN_TITLE_ID",
     "STN_NAME",
     "STN_PLACE",
@@ -9382,6 +9861,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_MY_CALL_OWN",
     "RADIO_DUP",
     "RADIO_REV",
+    "RADIO_WX",
+    "RADIO_OPEN",
     "MENU_AUTO_REPEATER",
     "MENU_DUPLEX_OFFSET",
     "MENU_DUPLEX_OFFSET_SET",
@@ -10206,6 +10687,7 @@ static const char *const lang_key_names[STR_N] = {
     "WX_PRESS",
     "WX_DIST",
     "WX_CREDIT",
+    "WX_CREDIT_WORLD",
     "WX_PLACE",
     "WX_PLACE_AGE",
     "WX_NO_PLACE",
@@ -10434,6 +10916,119 @@ static const char *const lang_key_names[STR_N] = {
     "AWARD_READING",
     "AWARD_NOLOG",
     "AWARD_NOMEM",
+    "LOGSEND_SEND_TITLE",
+    "LOGSEND_SEND_KEY",
+    "LOGSEND_VIEW_KEY",
+    "LOGSEND_SIGN_KEY",
+    "LOGSEND_FILES_KEY",
+    "LOGSEND_KEY_MORE",
+    "LOGSEND_KEY_AGAIN",
+    "LOGSEND_KEY_STOP",
+    "LOGSEND_KEY_MARK",
+    "LOGSEND_KEY_MARK_SURE",
+    "LOGSEND_KEY_ANEW",
+    "LOGSEND_MASTER",
+    "LOGSEND_ON",
+    "LOGSEND_OFF",
+    "LOGSEND_ST_MASTER_OFF",
+    "LOGSEND_ST_LOTW",
+    "LOGSEND_COUNTS",
+    "LOGSEND_OTHERS",
+    "LOGSEND_NOT_YET",
+    "LOGSEND_NEED_WIFI",
+    "LOGSEND_NOTHING",
+    "LOGSEND_S_WAIT",
+    "LOGSEND_S_OFF",
+    "LOGSEND_S_TEST",
+    "LOGSEND_S_NO_LOOK",
+    "LOGSEND_S_LATER",
+    "LOGSEND_S_NO_TIME",
+    "LOGSEND_S_PHRASE",
+    "LOGSEND_E_DONE",
+    "LOGSEND_E_REFUSED",
+    "LOGSEND_E_DOUBT",
+    "LOGSEND_E_PASS",
+    "LOGSEND_E_KEY",
+    "LOGSEND_E_STOPPED",
+    "LOGSEND_E_NO_NET",
+    "LOGSEND_E_NOT_CHECKED",
+    "LOGSEND_E_DAY",
+    "LOGSEND_E_GONE",
+    "LOGSEND_E_CHANGED",
+    "LOGSEND_E_TEST_FILE",
+    "LOGSEND_E_CARD",
+    "LOGSEND_E_SIGNED",
+    "LOGSEND_E_TEST",
+    "LOGSEND_E_WHERE",
+    "LOGSEND_E_WHERE_N",
+    "LOGSEND_E_MARKED",
+    "LOGSEND_E_ANEW",
+    "LOGSEND_E_FULL",
+    "LOGSEND_KEY_LINK",
+    "LOGSEND_KEY_WLAN",
+    "LOGSEND_LINK_TITLE",
+    "LOGSEND_LINK_HOW",
+    "LOGSEND_E_LINK",
+    "LOGSEND_E_LINK_OURS",
+    "LOGSEND_E_LINK_OWN",
+    "LOGSEND_E_NO_LINK",
+    "LOGSEND_L_NEED_WIFI",
+    "LOGSEND_L_ERR",
+    "LOGSEND_L_NET",
+    "LOGSEND_L_HOST",
+    "LOGSEND_L_REFUSED",
+    "LOGSEND_L_LATE",
+    "LOGSEND_L_MEM",
+    "LOGSEND_L_ROOT",
+    "LOGSEND_L_FILE",
+    "LOGSEND_L_LIST",
+    "LOGSEND_L_SIGNER",
+    "LOGSEND_L_DATE",
+    "LOGSEND_L_NAME",
+    "LOGSEND_L_REVOKED",
+    "LOGSEND_L_TLS",
+    "LOGSEND_L_ROOTS_OFF",
+    "LOGSEND_L_ROOTS_NOT",
+    "LOGSEND_V_NO_MEM",
+    "LOGSEND_V_STOPPED",
+    "LOGSEND_SENDING",
+    "LOGSEND_SENDING_HOW",
+    "LOGSEND_SIGNING",
+    "LOGSEND_SIGNING_HOW",
+    "LOGSEND_P_LOG",
+    "LOGSEND_P_OPEN",
+    "LOGSEND_P_SIGN",
+    "LOGSEND_P_LINK",
+    "LOGSEND_P_SEND",
+    "LOGSEND_P_ANSWER",
+    "LOGSEND_H_TIME",
+    "LOGSEND_H_NOCERT",
+    "LOGSEND_H_RPT",
+    "LOGSEND_H_NET",
+    "LOGSEND_H_ECHO",
+    "LOGSEND_H_IRLP",
+    "LOGSEND_H_BADADIF",
+    "LOGSEND_H_ENDED",
+    "LOGSEND_H_MODE",
+    "LOGSEND_H_PLACE",
+    "LOGSEND_H_DER",
+    "LOGSEND_H_REFUSED",
+    "LOGSEND_WAIT_TITLE",
+    "LOGSEND_LIST_EMPTY",
+    "LOGSEND_AGAIN_WHAT",
+    "LOGSEND_FILES_TITLE",
+    "LOGSEND_FILE_N",
+    "LOGSEND_FILE_SIGNED",
+    "LOGSEND_FILE_DOUBT",
+    "LOGSEND_FILE_GONE",
+    "LOGSEND_FILES_HOW",
+    "LOGSEND_MARK_ASK",
+    "LOGSEND_FIRST_TITLE",
+    "LOGSEND_FIRST_1",
+    "LOGSEND_FIRST_2",
+    "LOGSEND_FIRST_3",
+    "LOGSEND_FIRST_4",
+    "LOGSEND_GOTIT",
     "LOGBK_READING",
     "LOGBK_EMPTY",
     "LOGBK_NOMEM",
@@ -10610,6 +11205,8 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_KEY_DELETE",
     "LOGSEND_KEY_KEEP",
     "LOGSEND_KEY_OK",
+    "LOGSEND_KEY_CONTINUE",
+    "LOGSEND_KEY_SHOW",
     "LOGSEND_LIST_TITLE",
     "LOGSEND_LIST_NONE",
     "LOGSEND_LIST_NONE_HOW",
@@ -10621,6 +11218,8 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_ROW_LEFT",
     "LOGSEND_ROW_QSOS",
     "LOGSEND_ROW_TO",
+    "LOGSEND_ROW_TEST",
+    "LOGSEND_ROW_DAMAGED",
     "LOGSEND_SPAN",
     "LOGSEND_NO_END",
     "LOGSEND_F_CALL",
@@ -10632,6 +11231,8 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_F_LOCATION",
     "LOGSEND_ISSUER_ARRL",
     "LOGSEND_ISSUER_OTHER",
+    "LOGSEND_TEST_CERT",
+    "LOGSEND_DAMAGED",
     "LOGSEND_EXPIRED",
     "LOGSEND_RENEW",
     "LOGSEND_REMOVE_HINT",
@@ -10639,12 +11240,20 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_LOAD_TITLE",
     "LOGSEND_LOAD_CARD",
     "LOGSEND_LOAD_WEB",
-    "LOGSEND_LOAD_WEB_NOT",
     "LOGSEND_LOAD_NEED",
     "LOGSEND_WEB_TITLE",
     "LOGSEND_WEB_HOW",
     "LOGSEND_WEB_NO_PASS",
     "LOGSEND_WEB_LEFT",
+    "LOGSEND_WEB_STARTING",
+    "LOGSEND_WEB_CAME",
+    "LOGSEND_WEB_CAME_FROM",
+    "LOGSEND_WEB_CAME_HOW",
+    "LOGSEND_WEB_NOT_HERE",
+    "LOGSEND_WEB_NOT_WLAN",
+    "LOGSEND_WEB_NOT_JOINED",
+    "LOGSEND_WEB_NOT_OPEN",
+    "LOGSEND_WEB_NOT_PASS",
     "LOGSEND_HELP_TITLE",
     "LOGSEND_HELP_1",
     "LOGSEND_HELP_2",
@@ -10713,13 +11322,16 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_DONE_READY",
     "LOGSEND_DONE_VALID",
     "LOGSEND_DONE_LOCKED",
+    "LOGSEND_DONE_OLD",
     "LOGSEND_DONE_DELETE",
     "LOGSEND_WHY_REMOVED",
     "LOGSEND_WHY_NOT_REMOVED",
-    "LOGSEND_WHY_NO_WEB",
+    "LOGSEND_WHY_WEB_LATE",
     "LOGSEND_WHY_READ",
     "LOGSEND_WHY_BUSY",
+    "LOGSEND_WHY_RESTART",
     "LOGSEND_WHY_PASSWORD",
+    "LOGSEND_WHY_NOT_KEYS",
     "LOGSEND_WHY_PHRASE_SHORT",
     "LOGSEND_WHY_PIN_SHORT",
     "LOGSEND_WHY_FILE_SHORT",

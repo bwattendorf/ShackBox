@@ -203,6 +203,19 @@ static void test_handover(void)
     CHECK_EQ(handover_take(&h, &got), 1);       /* ShackBox's way back still there */
     CHECK_EQ(got.utc, 1797897600u);
     CHECK_EQ(got.tx, 0);
+    /* another page for the way back (LOG SEND's key to WLAN Set): into a whole
+       hand-over only, the rest as it was */
+    memset(&h, 0x5A, sizeof h);
+    CHECK_EQ(handover_set_page(&h, 9), -1);
+    CHECK_EQ(h.page, 0x5A);
+    CHECK_EQ(handover_put(&h, 14105000, 2, 63, "XARA.BIN", 1797897600u), 0);
+    CHECK_EQ(handover_set_page(&h, 256), -1);
+    CHECK_EQ(handover_set_page(&h, -1), -1);
+    CHECK_EQ(handover_set_page(&h, 9), 63);     /* the one it was */
+    CHECK_EQ(handover_take(&h, &got), 1);
+    CHECK_EQ(got.page, 9);
+    CHECK_EQ(got.hz, 14105000);
+    CHECK_EQ(got.utc, 1797897600u);
     /* nothing written for a name BOOT.BIN would not take, or a bad page */
     memset(&h, 0, sizeof h);
     CHECK_EQ(handover_put(&h, 1, 1, 1, "APP.BIN", 0), -1);

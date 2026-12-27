@@ -23,6 +23,8 @@ static lv_font_t *const ui_fonts[] = {
 };
 static const uint8_t ui_px[] = { 10, 12, 14, 16, 18, 28 };
 
+static int attached;                    /* a fallback is set (lfont_attached) */
+
 static uint32_t get16(const uint8_t *p)
 {
     return p[0] | (uint32_t)p[1] << 8;
@@ -184,11 +186,18 @@ void lfont_attach(void *const mem[], const struct lfont_file *f)
             continue;
         __asm__ volatile("" ::: "memory");      /* the face whole before the gui task can see it */
         ui_fonts[u]->fallback = &((struct lfont_mem *)mem[best])->font;
+        attached = 1;
     }
+}
+
+int lfont_attached(void)
+{
+    return attached;
 }
 
 void lfont_detach(void)
 {
     for (unsigned u = 0; u < sizeof ui_fonts / sizeof ui_fonts[0]; u++)
         ui_fonts[u]->fallback = NULL;
+    attached = 0;
 }

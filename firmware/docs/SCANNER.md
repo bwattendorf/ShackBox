@@ -87,7 +87,8 @@ are not checked (nothing marks them).
 
 The IDs come from the radio's own decoders (the same as the call display):
 DMR, NXDN and P25 give the unit (from) and talkgroup or unit (to) IDs.
-Trunked systems are not followed (phase 2).
+Conventional scanning does not follow a trunked system; DMR Tier III, NXDN
+Type-C and P25 Phase 1/2 trunk following are separate modes (below).
 
 ## SCANNER.CSV
 
@@ -207,7 +208,8 @@ is muted that long every time: give analog channels FM.
 Receive only: the search changes only the mode the receiver listens in,
 through the same call as every tune. Decoded are only what the radio
 decodes already, in the clear; an encrypted call is never decoded.
-Trunked systems are still not followed.
+Trunked systems are followed by the separate trunk-following modes below
+(P25 Phase 1/2, DMR Tier III, NXDN Type-C), not by conventional scanning.
 
 ## The heard log
 
@@ -364,6 +366,85 @@ into `APP.BIN` (the Makefile `APP_SRC`), a TRUNK.CSV path in `sd_paths`,
 the radio task feeding the discriminator and calling `p25_trunk_poll`, the
 SCAN page's trunk mode and its screen, a console command, and the
 settings. Nothing has run on a radio.
+
+## DMR Tier III and NXDN Type-C trunk following (receive only)
+
+The same park-and-follow idea for the two narrowband trunked families the
+radio can hear below 470 MHz. Receive only, clear calls only: nothing keys,
+encrypted calls are shown and skipped, every tune goes through
+`radio_can_tune` (cellular and out-of-range frequencies refused and counted).
+
+### What a control channel says, and the difference from P25
+
+- **DMR Tier III** control channel (TSCC): CSBKs carry the aloha, the site
+  broadcasts and the channel grants. The follower parks on the TSCC, and on a
+  group or private *voice* grant for a wanted talkgroup it tunes to the
+  payload channel (frequency **and timeslot**) for the call and returns.
+  Data grants are shown, not followed. A DMR grant carries no privacy bit, so
+  encryption is found on the payload channel's embedded Link Control
+  (`dmr_lc_privacy`): when it reports a protected call the follower leaves.
+- **NXDN Type-C** control channel: RCCH messages carry the site/service
+  broadcasts and the voice/data channel assignments (VCALL_ASSGN). NXDN is
+  single-slot FDMA, so there is no timeslot. A grant whose cipher field is set
+  is skipped, and the traffic channel's own encryption indicator also leaves
+  the call.
+- Unlike P25 Phase 1, neither family reliably carries a channel/frequency
+  relationship over the air, so the **band plan is the operator's file**
+  (`base + (channel - offset) * spacing`, plus an exact table for the odd
+  channels), not learned from the control channel.
+
+### The code
+
+The decoding and following are in shackbox-modes:
+
+- `crates/trunkfollow`: the shared receive-only follower (control-channel
+  list, wanted-talkgroup allow/deny/priority, grant -> voice -> control, the
+  blocked and receive ranges, the timers) and the channel-plan resolver.
+- `crates/dmrtrunk`: DMR Tier III CSBK decode (CRC, opcodes, the grant
+  layout) over that follower, through `sbx_dmrt_*` in `include/shackbox_dmrt.h`.
+- `crates/nxdntrunk`: NXDN Type-C RCCH decode over the same follower, through
+  `sbx_nxdnt_*` in `include/shackbox_nxdnt.h`.
+
+The firmware's existing DMR layer-2 (`src/modes/dmr_l2.*`: SYNC, Slot Type,
+BPTC(196,96)) and NXDN receive already turn a control-channel burst into the
+12-byte CSBK / 11-byte RCCH these crates read, so nothing is duplicated.
+
+### TRUNK.CSV (extended)
+
+The DMR/NXDN systems reuse the same card file as the P25 trunk follower, with
+a line that names the system kind and the band plan. Proposed (the reader is
+the laptop part, see below), on top of the P25 lines:
+
+```
+SYS,DMR                  the lines that follow are a DMR Tier III system
+SYS,NXDN                 ... or an NXDN Type-C system
+CC,453.012500            a control channel of the current system
+PLAN,451.000000,25000,1  band plan: base freq, spacing Hz, channel at base
+CHAN,5,460.000000        an exact channel->frequency entry (odd channels)
+TG,1001                  follow talkgroup 1001 (priority 0; DENY/PRI as P25)
+UNLISTED,ON              follow unlisted talkgroups too
+SET,HANG_MS,2500         the timers (HANG_MS/VOICE_MS/CC_LOST_MS/DWELL_MS/RECENT_MS)
+```
+
+### What is built and what is not
+
+Built and host-tested in shackbox-modes (no radio): the follower
+(`crates/trunkfollow/tests/follow.rs`, 18 checks, plus the plan, 6), the DMR
+CSBK decode and follower driver (`crates/dmrtrunk`, 8 + 8 + 6 checks, incl. a
+20k-message fuzz that never panics and never tunes a blocked frequency), the
+NXDN RCCH decode and driver (`crates/nxdntrunk`, 7 + 5 checks, incl. the same
+fuzz), and the C interface for both (`crates/shackbox-ffi/tests/trunk_ffi_e2e.rs`,
+a whole call through `sbx_dmrt_*` / `sbx_nxdnt_*`).
+
+Not done (needs the radio build; left for the laptop): the firmware modules
+that read the extended TRUNK.CSV and drive `sbx_dmrt_*` / `sbx_nxdnt_*` (like
+`p25_trunk.c` does for P25), feeding the decoded CSBK/RCCH from the DMR/NXDN
+receive and each `radio_can_tune` gate; the SCAN page's DMR/NXDN trunk mode
+and screen; a console command; and the settings. And two values must be seen
+on a real control channel: the DMR CSBK CRC mask (0xA5A5 vs 0x5A5A,
+`sbx_dmrt_set_crc_alt`) and the NXDN RCCH CRC convention; the grant field
+positions (DMR documented, NXDN modelled) must be confirmed against a real
+grant. Nothing has run on a radio.
 
 ## The code
 

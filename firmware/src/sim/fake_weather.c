@@ -278,6 +278,43 @@ int sbx_wx_current_in(void *work, struct sbx_wx_current *o)
     return 0;
 }
 
+/* The world source (Open-Meteo, outside NWS coverage). The stand-in keeps
+ * to the NWS view (world == 0), so these answer -1; the real library's
+ * world rules are tested in shackbox-modes and its PC build. The symbols
+ * exist so the simulator and the WX_FAKE_LIB test build link. */
+static int world;
+
+int sbx_wx_day_in(void *work, int i, struct sbx_wx_day *o)
+{
+    if (!made(work) || !have || !world || i < 0 || i >= 4)
+        return -1;
+    memset(o, 0, sizeof *o);
+    o->date = loaded_at + (uint32_t)i * 86400u;
+    o->has_hi = 1, o->hi_x10 = temp(20 - (int32_t)i * 10);
+    o->has_lo = 1, o->lo_x10 = temp(-30 - (int32_t)i * 10);
+    o->pop = i % 3 ? 20 : 60;
+    o->wind_hi_x10 = speed(180);
+    o->wind_dir = 315;
+    strcpy(o->wind_dir_name, "NW");
+    strcpy(o->text, "Light rain");
+    return 0;
+}
+
+int sbx_wx_hour_in(void *work, int i, struct sbx_wx_hour *o)
+{
+    if (!made(work) || !have || !world || i < 0 || i >= 12)
+        return -1;
+    memset(o, 0, sizeof *o);
+    o->time = loaded_at + (uint32_t)i * 3600u;
+    o->has_temp = 1, o->temp_x10 = temp(-20);
+    o->pop = 30;
+    o->wind_x10 = speed(150);
+    o->wind_dir = 300;
+    strcpy(o->wind_dir_name, "NW");
+    strcpy(o->text, "Rain");
+    return 0;
+}
+
 int sbx_wx_alert_in(void *work, uint32_t now, int i, struct sbx_wx_alert *o)
 {
     (void)now;

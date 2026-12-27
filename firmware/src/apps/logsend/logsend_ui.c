@@ -1,8 +1,8 @@
 /* LOG SEND: the CERTIFICATES screens. See logsend_ui.h. One page root, a
  * small screen state machine (rebuilt on each change); the list reads the
  * card store, LOAD NEW walks B5.4's steps. The words are ui/lang/en.txt's
- * and ja.txt's (LOGSEND_*). Receive side only: nothing keys, tunes or
- * contacts a service.
+ * and ja.txt's (LOGSEND_*). Nothing here keys or tunes; the sending to
+ * LoTW is logsend_sendui.c's.
  *
  * Which task does what (logsend_job.h): the screens here, in the gui task;
  * every file on the card in the remote task; the .p12's reader, the sealing
@@ -12,15 +12,17 @@
  * once) are in @u alone, and gone on every way out: DONE, the return key,
  * EXIT, MENU, an error, five minutes without a touch, the card taken out,
  * the microphone's key pressed, POWER, "exit" and "restart" of the console
- * (wipe_flow, abandon, logsend_ui_forget). */
+ * (wipe_flow, abandon, logsend_ui_forget); those of the sending are
+ * logsend_run.c's, and go the same ways. */
+#define LOG_TAG "logsend"
 #include "FreeRTOS.h"
 #include "task.h"
 
 #include "app_kit.h"
 #include "cert_flow.h"
 #include "cert_logic.h"
-#include "cert_recv.h"
 #include "cert_store.h"
+#include "cert_web.h"
 #include "entry.h"
 #include "fat.h"
 #include "fat_wipe.h"
@@ -29,14 +31,18 @@
 #include "kit_random.h"
 #include "kit_wifi.h"
 #include "lib.h"
+#include "log.h"
 #include "logsend_in.h"
 #include "logsend_job.h"
 #include "logsend_load.h"
+#include "logsend_run.h"
 #include "logsend_tq8.h"
 #include "logsend_ui.h"
 #include "popup.h"
 #include "sd_paths.h"
+#include "secret_kbd.h"
 #include "settings.h"
+#include "shackbox_tq8.h"
 #include "theme.h"
 
 #define KEY_X   LS_KEY_X
@@ -44,23 +50,7 @@
 #define KEY_H   LS_KEY_H
 #define KEY_GAP LS_KEY_GAP
 
-enum {                                  /* the screens (B5.4) */
-    SC_LIST,                            /* 0: CERTIFICATES */
-    SC_DETAIL,                          /* 0a: one certificate's fields, REMOVE */
-    SC_LOAD,                            /* 1: LOAD A CERTIFICATE (where) */
-    SC_WEB,                             /* 1a: WAITING FOR THE FILE */
-    SC_HELP,                            /* the TQSL steps */
-    SC_CARD,                            /* 1b: ON THE CARD, pick a .p12 */
-    SC_LOOK,                            /* 2: the file is looked at (cert_file_message) */
-    SC_PASS,                            /* 3: the TQSL password (radio-only keyboard) */
-    SC_CONFIRM,                         /* 4: is this your certificate? */
-    SC_LOCATION,                        /* 5: the station location profile */
-    SC_SEAL,                            /* 6: protect it (passphrase / PIN) */
-    SC_DONE,                            /* ready; offer to delete the card .p12 */
-    SC_WORK                             /* the worker is at it: reading, or sealing */
-};
-
-enum { JOB_NONE, JOB_LOOK, JOB_FIELDS, JOB_SEAL };      /* the worker's */
+enum { JOB_NONE, JOB_LOOK, JOB_FIELDS, JOB_SEAL, JOB_SEND };    /* the worker's */
 
 /* a text of the language file with its values in it: whole, however long the
  * translation (the DONE screen's question was cut in Japanese, 2026-12-26) */
@@ -77,11 +67,8 @@ static struct {
     int sc;
     volatile int built;
     struct cert_io io;                  /* the remote task's: ls_on_card() */
+    int dead_said;                      /* the screen is drawn since the worker was ended by force */
     const char *why, *why_now;          /* ls_why(): for the next screen, and this one's */
-
-    struct cert_recv recv;              /* the web upload window (16 kB .bss) */
-    uint32_t web_opened_ms;
-    lv_obj_t *web_secs;                 /* the WAITING screen's countdown line */
 
     /* the list: a few small files, read whole on entry */
     struct cert_rec recs[CERT_SLOTS];
@@ -114,6 +101,9 @@ static struct {
     int pin_warned;                     /* the PIN warning accepted */
     uint8_t sealed[SEAL_CAP];
     int sealed_n;
+    uint8_t der[CERT_DER_MAX];          /* the certificate itself, public: Cn.DER */
+    int der_n;
+    int old_kept;                       /* the one it replaces could not be erased: said on DONE */
 
     /* the worker (JOB_*) */
     int job, job_r;
@@ -137,6 +127,11 @@ int ls_top(void)
     return u.top;
 }
 
+lv_obj_t *ls_root(void)
+{
+    return u.root;
+}
+
 lv_obj_t *ls_key(int x, int y, int w, int h, const char *text, lv_event_cb_t cb, void *ud)
 {
     lv_obj_t *k = ui_box(u.root, x, y, w, h);
@@ -156,6 +151,11 @@ lv_obj_t *ls_key(int x, int y, int w, int h, const char *text, lv_event_cb_t cb,
 static lv_obj_t *key(int x, int y, int w, int h, const char *text, lv_event_cb_t cb)
 {
     return ls_key(x, y, w, h, text, cb, 0);
+}
+
+void ls_text(int x, int y, const lv_font_t *f, uint32_t c, const char *t)
+{
+    lv_obj_set_pos(ui_text(u.root, f, c, t), x, y);
 }
 
 static void label(int x, int y, const lv_font_t *f, uint32_t c, const char *t)
@@ -198,6 +198,11 @@ int ls_why_line(int y, int w)
     return u.why_now ? ls_para(4, y, w, &ui_font_semi_12, UI_AMBER, u.why_now) : y;
 }
 
+const char *ls_busy_why(void)
+{
+    return ls_job_dead() ? T(WHY_RESTART) : T(WHY_BUSY);
+}
+
 static void return_key(void (*on)(lv_event_t *))
 {
     lv_obj_t *k = ui_box(u.root, KEY_X, UI_PAGE_RETURN_Y, KEY_W, UI_POPUP_RETURN_H);
@@ -207,7 +212,18 @@ static void return_key(void (*on)(lv_event_t *))
     ui_return_icon(k);
 }
 
+static void on_return(lv_event_t *e);
+void ls_return_key(void)
+{
+    return_key(on_return);
+}
+
 static void go(int sc);
+void ls_go(int sc)
+{
+    go(sc);
+}
+
 static void rebuild(void);
 static void wipe_flow(void);
 static void look_file(void);
@@ -220,11 +236,14 @@ static int back_to(int sc)
 {
     switch (sc) {
     case SC_LIST:                       return -1;      /* leave the app */
-    case SC_WEB:    cert_recv_close(&u.recv); return SC_LOAD;
+    case SC_WEB:    cert_web_close();   return SC_LOAD;
     case SC_CARD:
     case SC_HELP:                       return SC_LOAD;
     case SC_LOAD:
     case SC_DETAIL:                     return SC_LIST;
+    case SC_SEND_LIST:
+    case SC_SEND_FILES:                 return SC_SEND;
+    case SC_SENDING: ls_send_stop();    return SC_SENDING;      /* it ends by itself, and says how */
     default:                            wipe_flow(); return SC_LIST;  /* LOOK..WORK: abandon */
     }
 }
@@ -273,7 +292,8 @@ static const char *date_text(char *b, int cap, struct cert_date d)
 static void card_list(void *arg)
 {
     (void)arg;
-    u.n = cert_store_list(&u.io, u.recs, u.used, &u.list_err);
+    cert_store_tidy(&u.io);             /* a removal the power cut is finished first */
+    u.n = logsend_certs(&u.io, u.recs, u.used, 0, &u.list_err);
 }
 
 static void read_list(void)
@@ -311,6 +331,12 @@ static void on_load_new(lv_event_t *e)
 {
     (void)e;
     go(SC_LOAD);
+}
+
+static void on_send(lv_event_t *e)
+{
+    (void)e;
+    ls_send_enter();
 }
 
 static void on_row(lv_event_t *e)
@@ -357,7 +383,16 @@ static void build_list(void)
 
             if (!u.used[i])
                 continue;
-            row_tail(&u.recs[i], today, tail, sizeof tail);
+            if (u.used[i] == CERT_DAMAGED) {
+                lv_snprintf(entity, sizeof entity, "C%d", i);
+                cert_row(y, i, entity, "", T(ROW_DAMAGED));
+                y += u.why_now ? 18 : 20;
+                continue;
+            }
+            if (u.recs[i].f.issuer_is_arrl)
+                row_tail(&u.recs[i], today, tail, sizeof tail);
+            else
+                lv_snprintf(tail, sizeof tail, "%s", T(ROW_TEST));
             lv_snprintf(entity, sizeof entity, T(ROW_ENTITY), (long)u.recs[i].f.dxcc);
             cert_row(y, i, (const char *)u.recs[i].f.call, entity, tail);
             y += u.why_now ? 18 : 20;
@@ -368,6 +403,7 @@ static void build_list(void)
     }
     if (u.n >= 0 && u.n < CERT_SLOTS)
         key(KEY_X, u.top + 2, KEY_W, KEY_H, T(KEY_LOAD_NEW), on_load_new);
+    key(KEY_X, u.top + 2 + KEY_H + KEY_GAP, KEY_W, KEY_H, T(SEND_KEY), on_send);
     return_key(on_return);
 }
 
@@ -437,9 +473,17 @@ static void build_detail(void)
     int y = u.top + 24;
     int32_t left;
 
+    if (u.used[u.detail_slot] == CERT_DAMAGED) {        /* nothing to say of it but that; REMOVE */
+        lv_snprintf(b, sizeof b, "C%d", u.detail_slot);
+        ls_title(b, 0);
+        y = ls_para(4, y, KEY_X - 10, &ui_font_semi_12, UI_AMBER, T(DAMAGED));
+        goto remove;
+    }
     label(4, u.top + 2, &ui_font_semi_14, UI_FG, (const char *)r->f.call);
     y = cert_lines(y, r);
     y = line(y, T(F_LOCATION), r->profile[0] ? r->profile : "--") + 3;
+    if (!r->f.issuer_is_arrl)
+        y = ls_para(4, y, KEY_X - 10, &ui_font_semi_10, UI_AMBER, T(TEST_CERT));
     /* a renewal note if it is near or past expiry (B5.5) */
     left = cert_days_to_expiry(&r->f, today);
     if (today.y && cert_date_status(&r->f, today) == CERT_DATE_EXPIRED) {
@@ -449,6 +493,7 @@ static void build_detail(void)
         lv_snprintf(b, sizeof b, T(RENEW), (long)left);
         y = ls_para(4, y, KEY_X - 10, &ui_font_semi_10, UI_AMBER, b);
     }
+remove:
     if (u.detail_confirm)
         ls_para(4, y, KEY_X - 10, &ui_font_semi_12, UI_AMBER, T(REMOVE_SURE));
     else
@@ -462,12 +507,12 @@ static void build_detail(void)
 static void on_web(lv_event_t *e)
 {
     (void)e;
-#if LOGSEND_WEB
+    if (ls_web_why_not()) {
+        ls_why(ls_web_why_not());
+        ls_again();
+        return;
+    }
     go(SC_WEB);
-#else
-    ls_why(T(WHY_NO_WEB));              /* no page takes a file yet, and none is served in an app */
-    ls_again();
-#endif
 }
 
 static void on_card(lv_event_t *e)
@@ -490,8 +535,8 @@ static void build_load(void)
     key(4, y, 200, KEY_H, T(KEY_CARD), on_card);
     ls_para(212, y + 2, LV_HOR_RES - 218, &ui_font_semi_10, UI_DIM, T(LOAD_CARD));
     y += KEY_H + KEY_GAP;
-    ui_tile_style(key(4, y, 200, KEY_H, T(KEY_WEB), on_web), LOGSEND_WEB ? UI_TILE_NORMAL : UI_TILE_OFF);
-    ls_para(212, y + 2, LV_HOR_RES - 218, &ui_font_semi_10, UI_DIM, LOGSEND_WEB ? T(LOAD_WEB) : T(LOAD_WEB_NOT));
+    ui_tile_style(key(4, y, 200, KEY_H, T(KEY_WEB), on_web), ls_web_why_not() ? UI_TILE_OFF : UI_TILE_NORMAL);
+    ls_para(212, y + 2, LV_HOR_RES - 218, &ui_font_semi_10, UI_DIM, ls_web_why_not() ? ls_web_why_not() : T(LOAD_WEB));
     y += KEY_H + KEY_GAP + 4;
     y = ls_why_line(y, LS_ALL_W);
     ls_para(4, y, LS_ALL_W, &ui_font_semi_10, UI_DIM, T(LOAD_NEED));
@@ -501,17 +546,27 @@ static void build_load(void)
 
 /* ---- WAITING FOR THE FILE (the web way) ---- */
 
-static void build_web(void)
+/* CONTINUE: the file that came joins the card's at LOOK (B5.4) */
+static void on_web_go_on(lv_event_t *e)
 {
-    int y = u.top + 28;
+    uint32_t n;
 
-    ls_title(T(WEB_TITLE), 0);
-    y = ls_para(4, y, LS_ALL_W, &ui_font_semi_12, UI_FG, T(WEB_HOW));
-    y = ls_para(4, y + 4, LS_ALL_W, &ui_font_semi_10, UI_DIM, T(WEB_NO_PASS));
-    /* the live countdown, refreshed by logsend_ui_update */
-    u.web_secs = ui_text(u.root, &ui_font_semi_12, UI_AMBER, "");
-    lv_obj_set_pos(u.web_secs, 4, y + 8);
-    return_key(on_return);              /* CANCEL */
+    (void)e;
+    if (ls_job_busy()) {
+        ls_why(ls_busy_why());
+        ls_again();
+        return;
+    }
+    n = cert_web_take(u.load.p12, LOGSEND_P12_MAX);
+    if (!n) {
+        ls_why(T(WHY_READ));
+        go(SC_LOAD);
+        return;
+    }
+    u.load.p12_len = n;
+    u.load.from_card = 0;               /* never on the card */
+    u.load.card_name[0] = 0;
+    look_file();
 }
 
 /* ---- HELP: the TQSL steps (B5.2) ---- */
@@ -543,7 +598,7 @@ static void wipe_now(void)
 }
 
 /* wipe every secret of the load session (both passphrases, the file bytes,
- * the fields, the half-typed seal passphrase) and the web buffer. Called on
+ * the fields, the half-typed seal passphrase) and the web page's file. Called on
  * finishing, abandoning, EXIT, an error, or the 5-minute time-out (B5.7).
  * While the worker reads them (a few seconds at most) they stay until it is
  * over (job_over, or logsend_ui_forget once the page is closed); one that
@@ -551,21 +606,23 @@ static void wipe_now(void)
 static void wipe_flow(void)
 {
     u.cancel = 1;                       /* before @sums is looked at: random_in does it the other way */
-    if (!u.sums)
+    ls_send_stop();
+    if (!u.sums || !ls_job_busy())
         wipe_now();
-    if (!ls_job_busy())
-        u.cancel = 0;
+    if (!ls_job_busy() && u.job == JOB_NONE)
+        u.cancel = 0;                   /* (one whose end the screen has not seen yet is given up too: job_over) */
     u.look_msg = 0;
     u.seal_method = 0;
     u.pin_warned = 0;
     ls_loc_forget();
-    cert_recv_wipe(&u.recv);
+    cert_web_close();
 }
 
 /* 1 while there is anything of a certificate's in RAM */
 static int holding(void)
 {
-    return u.load.p12_len || u.seal_first[0] || logsend_load_has_secret(&u.load);
+    return u.load.p12_len || u.seal_first[0] || logsend_load_has_secret(&u.load) || cert_web_held(0, 0) ||
+           ls_run_secret() || ui_secret_kbd_now();
 }
 
 /* the flow given up, for the reason @why */
@@ -604,11 +661,24 @@ static int random_in(uint8_t *out, int n)
     return 0;
 }
 
+/* the long sums go on only while somebody waits for them */
+static int wanted(void *ctx, int done)
+{
+    (void)ctx, (void)done;
+    return !u.cancel;
+}
+
 static void job_seal(void)
 {
     u.sealed_n = 0;
+    u.der_n = 0;
     u.job_r = logsend_seal(u.load.p12, u.load.p12_len, u.load.file_pass, u.load.seal_pass,
                            u.sealed, sizeof u.sealed);
+    if (u.job_r > 0) {                  /* what signs a log is in the file too: with no way to it, no key */
+        u.der_n = logsend_cert_der(u.load.p12, u.load.p12_len, u.load.file_pass, u.der, sizeof u.der);
+        if (u.der_n <= 0)
+            u.job_r = u.der_n = 0;
+    }
 }
 
 static void work(int job)
@@ -621,8 +691,20 @@ static void work(int job)
     go(SC_WORK);
     if (ls_job_start(fn[job])) {        /* can not be: every way here asks first */
         u.sums = 0;
-        abandon(T(WHY_BUSY));
+        abandon(ls_busy_why());
     }
+}
+
+int ls_work(void (*work_)(void))
+{
+    if (ls_job_busy()) {
+        ls_why(ls_busy_why());
+        return -1;
+    }
+    u.job = JOB_SEND;
+    u.cancel = 0;
+    u.sums = 0;
+    return ls_job_start(work_);
 }
 
 static void look_over(void)
@@ -643,7 +725,7 @@ static void fields_over(void)
         return;
     }
     memset(u.load.file_pass, 0, sizeof u.load.file_pass);
-    ls_why(T(WHY_PASSWORD));
+    ls_why(u.job_r == SBX_TQ8_NOT_KEYS ? T(WHY_NOT_KEYS) : T(WHY_PASSWORD));
     go(SC_PASS);
 }
 
@@ -659,7 +741,7 @@ static const char *random_why(void)
 
 static void card_add(void *arg)
 {
-    *(int *)arg = cert_store_add(&u.io, &u.load.rec, u.sealed, (uint32_t)u.sealed_n);
+    *(int *)arg = cert_store_add(&u.io, &u.load.rec, u.der, (uint32_t)u.der_n, u.sealed, (uint32_t)u.sealed_n);
 }
 
 static void seal_over(void)
@@ -674,6 +756,7 @@ static void seal_over(void)
     memset(u.sealed, 0, sizeof u.sealed);
     u.sealed_n = 0;
     if (n > 0 && slot >= 0) {
+        u.old_kept = (slot & CERT_ADD_OLD_KEPT) != 0;
         /* the DONE screen reads the public fields (u.load.rec, kept); both
          * passphrases and the file are wiped now that the key is sealed and
          * stored (B5.7) */
@@ -702,9 +785,13 @@ static void job_over(void)
     if (u.cancel) {                     /* given up meanwhile: what was kept for it goes now */
         u.cancel = 0;
         wipe_now();
+        if (job == JOB_SEND)
+            ls_send_over(1);
         return;
     }
-    if (job == JOB_LOOK)
+    if (job == JOB_SEND)
+        ls_send_over(0);
+    else if (job == JOB_LOOK)
         look_over();
     else if (job == JOB_FIELDS)
         fields_over();
@@ -748,7 +835,7 @@ static int loaded_fields(struct cert_fields *out)
     int i, n = 0;
 
     for (i = 0; i < CERT_SLOTS; i++)
-        if (u.used[i])
+        if (u.used[i] == CERT_USED)
             out[n++] = u.recs[i].f;
     return n;
 }
@@ -830,7 +917,7 @@ static void on_file(lv_event_t *e)
     if (i < 0 || i >= u.n_files)
         return;
     if (ls_job_busy()) {                /* one given up is still at its sums */
-        ls_why(T(WHY_BUSY));
+        ls_why(ls_busy_why());
         ls_again();
         return;
     }
@@ -912,6 +999,16 @@ static void build_look(void)
 
 /* ---- step 3: the TQSL password (radio-only, masked) ---- */
 
+static void ask(const char *title, void (*done)(const char *text))
+{
+    ui_secret_kbd_open(title, T(KEY_SHOW), LOGSEND_PASS_MAX - 1, done);
+}
+
+void ls_ask(const char *title, void (*done)(const char *text))
+{
+    ask(title, done);
+}
+
 static void on_pass(const char *text)
 {
     int i;
@@ -924,7 +1021,7 @@ static void on_pass(const char *text)
 
 static void open_pass(void)
 {
-    ui_entry_open_secret(T(PASS_TITLE), "", LOGSEND_PASS_MAX - 1, on_pass);
+    ask(T(PASS_TITLE), on_pass);
 }
 
 static void on_type(lv_event_t *e)
@@ -1011,6 +1108,8 @@ static void build_confirm(void)
                     date_text(d2, sizeof d2, today), date_from());
         y = ls_para(4, y, w, &ui_font_semi_12, UI_AMBER, b);
     }
+    if (flags & CERT_W_NON_ARRL)
+        y = ls_para(4, y, w, &ui_font_semi_10, UI_AMBER, T(TEST_CERT));
     if (flags & CERT_W_NO_DATE)
         y = ls_para(4, y, w, &ui_font_semi_10, UI_AMBER, T(NO_DATE));
     if (flags & CERT_W_OTHER_CALL) {
@@ -1062,7 +1161,7 @@ static void on_seal_1(const char *text)
     if (pin)
         ui_entry_open_secret_digits(T(SEAL_AGAIN), LOGSEND_PASS_MAX - 1, on_seal_2);
     else
-        ui_entry_open_secret(T(SEAL_AGAIN), "", LOGSEND_PASS_MAX - 1, on_seal_2);
+        ask(T(SEAL_AGAIN), on_seal_2);
 }
 
 static void on_seal_2(const char *text)
@@ -1085,7 +1184,7 @@ static void on_seal_passphrase(lv_event_t *e)
 {
     (void)e;
     u.seal_method = LS_SEAL_PASSPHRASE;
-    ui_entry_open_secret(T(SEAL_NEW), "", LOGSEND_PASS_MAX - 1, on_seal_1);
+    ask(T(SEAL_NEW), on_seal_1);
 }
 
 static void on_seal_pin_key(lv_event_t *e)
@@ -1176,6 +1275,8 @@ static void build_done(void)
     lv_snprintf(b, sizeof b, T(DONE_VALID), date_text(d, sizeof d, u.load.rec.f.valid_to), u.load.rec.profile);
     y = ls_para(4, y, LS_ALL_W, &ui_font_semi_10, UI_DIM, b);
     y = ls_para(4, y, LS_ALL_W, &ui_font_semi_10, UI_DIM, T(DONE_LOCKED));
+    if (u.old_kept)
+        y = ls_para(4, y, LS_ALL_W, &ui_font_semi_10, UI_AMBER, T(DONE_OLD));
     if (u.load.from_card && u.load.card_name[0]) {
         lv_snprintf(b, sizeof b, T(DONE_DELETE), u.load.card_name);
         y = ls_para(4, y + 6, LS_ALL_W, &ui_font_semi_12, UI_FG, b);
@@ -1192,14 +1293,14 @@ static void build_done(void)
 static void rebuild(void)
 {
     lv_obj_clean(u.root);
-    u.web_secs = 0;
-    u.why_now = u.why;
+    u.why_now = ls_job_dead() ? T(WHY_RESTART) : u.why;     /* (BOOT.BIN could not be loaded after it) */
     u.why = 0;
+    u.dead_said = ls_job_dead();
     switch (u.sc) {
     case SC_LIST:     build_list();     break;
     case SC_DETAIL:   build_detail();   break;
     case SC_LOAD:     build_load();     break;
-    case SC_WEB:      build_web();      break;
+    case SC_WEB:      ls_web_build(on_web_go_on); return_key(on_return); break;
     case SC_HELP:     build_help();     break;
     case SC_CARD:     build_card();     break;
     case SC_LOOK:     build_look();     break;
@@ -1209,6 +1310,8 @@ static void rebuild(void)
     case SC_SEAL:     build_seal();     break;
     case SC_DONE:     build_done();     break;
     case SC_WORK:     build_work();     break;
+    case SC_SEND_FIRST: case SC_SEND: case SC_SEND_LIST: case SC_SEND_FILES: case SC_SENDING:
+        ls_send_build(u.sc); break;
     default:          build_list();     break;
     }
 }
@@ -1220,10 +1323,8 @@ void ls_again(void)
 
 static void go(int sc)
 {
-    if (sc == SC_WEB) {
-        cert_recv_open(&u.recv, now_ms());
-        u.web_opened_ms = now_ms();
-    }
+    if (sc == SC_WEB)
+        cert_web_open();
     u.sc = sc;
     u.step_ms = now_ms();
     rebuild();
@@ -1238,10 +1339,16 @@ void logsend_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     u.top = top;
     u.exit = exit;
     cert_store_card_io(&u.io);
-    cert_recv_init(&u.recv);
     logsend_set_random(random_in);
+    logsend_set_go(wanted);
     u.built = 1;
     go(SC_LIST);
+}
+
+/* a password's keys, a PIN's or a place's are open */
+static int keys_open(void)
+{
+    return ui_entry_now() || ui_secret_kbd_now();
 }
 
 /* what ends the flow from outside its screens: 1 if it did */
@@ -1254,7 +1361,7 @@ static int watch(void)
         u.forget = 0;
         return 1;
     }
-    if (u.seal_first[0] && !ui_entry_now())
+    if (u.seal_first[0] && !keys_open())
         memset(u.seal_first, 0, sizeof u.seal_first);   /* the repeat's keys closed without ENT */
     if (!holding() || u.cancel) {       /* nothing there, or given up already: job_over wipes it */
         u.card_out = 0;
@@ -1266,7 +1373,7 @@ static int watch(void)
         abandon(T(WHY_MIC));
     else if (u.card_out)
         abandon(T(WHY_CARD_OUT));
-    else if (u.sc != SC_WORK && (idle < step ? idle : step) >= LOGSEND_IDLE_MS)
+    else if (u.sc != SC_WORK && u.sc != SC_SENDING && (idle < step ? idle : step) >= LOGSEND_IDLE_MS)
         abandon(T(WHY_LATE));
     else
         return 0;
@@ -1283,6 +1390,18 @@ void logsend_ui_update(void)
         job_over();
         return;
     }
+    if (ls_job_dead() && !u.dead_said) {
+        ls_again();
+        return;
+    }
+    if ((u.sc == SC_LIST || u.sc == SC_SEND) && !ls_job_busy() && !keys_open() && ls_send_link_asked()) {
+        ls_send_link();
+        return;
+    }
+    if (u.sc >= SC_SEND_FIRST) {
+        ls_send_update(u.sc);
+        return;
+    }
     if (u.sc == SC_CONFIRM) {                   /* the GPS came, or went: its dates again */
         struct kit_date d;
         enum kit_date_src s = kit_date(&d);
@@ -1291,33 +1410,14 @@ void logsend_ui_update(void)
             ls_again();
         return;
     }
-    if (u.sc == SC_WEB) {
-        uint32_t secs;
-        const uint8_t *p;
-        uint32_t plen;
-        char b[64];
-
-        cert_recv_tick(&u.recv, now_ms());      /* shut the window if it timed out */
-        /* a file arrived on the /cert page: copy it into the load buffer and
-         * join the card path at LOOK (B5.4: "The web upload joins it at LOOK") */
-        if (cert_recv_held(&u.recv, &p, &plen) && plen && plen <= LOGSEND_P12_MAX && !ls_job_busy()) {
-            memcpy(u.load.p12, p, plen);
-            u.load.p12_len = plen;
-            u.load.from_card = 0;               /* from the web: never on the card */
-            u.load.card_name[0] = 0;
-            cert_recv_wipe(&u.recv);            /* out of the receive buffer at once */
-            look_file();
-            return;
-        }
-        secs = cert_recv_secs_left(&u.recv, now_ms());
-        if (secs == 0) {                        /* the window closed: back to where-from */
-            go(SC_LOAD);
-            return;
-        }
-        if (u.web_secs) {
-            lv_snprintf(b, sizeof b, T(WEB_LEFT), (unsigned long)secs);
-            lv_label_set_text(u.web_secs, b);
-        }
+    if (u.sc == SC_LOAD && ls_web_changed()) {  /* the network came, or went: its key again */
+        u.why = u.why_now;
+        ls_again();
+        return;
+    }
+    if (u.sc == SC_WEB && !ls_web_update()) {
+        cert_web_close();
+        go(SC_LOAD);                            /* over: why is said there */
     }
 }
 
@@ -1332,7 +1432,7 @@ int logsend_ui_back(void)
 {
     int to;
 
-    if (ui_entry_now()) {               /* EXIT with the keys open: them only, as their return key */
+    if (keys_open()) {                  /* EXIT with the keys open: them only, as their return key */
         ui_popup_close_all();
         return 1;
     }
@@ -1359,8 +1459,28 @@ void logsend_ui_card_poll(void)
 
 int logsend_ui_busy(void)
 {
-    return ls_job_busy() && u.sums;
+    return ls_job_busy() && !ls_job_dead() && (u.sums || ls_run_secret());
 }
+
+/* any task: a password or a key is here, or may be: the console's "md"
+ * reads no memory then (remote/debug.c). Whatever the worker is at: its
+ * stack is overwritten before it says that it is over */
+int remote_secret(void)
+{
+    return holding() || ls_job_busy();
+}
+
+/* the worker has something of a secret, or may have: not a look at the log
+ * or a sending (the key went before), nor a seal that waits for its random
+ * numbers (it has read none, and will not: random_in) */
+static int at_secrets(void)
+{
+    return ls_job_busy() && (u.job == JOB_SEND ? ls_send_signing() : u.job != JOB_SEAL || u.sums);
+}
+
+/* STOP is looked for many times a second in all the long sums, so the worker
+ * is over within one signature's time or a file's on the card */
+#define FORGET_MS 3000
 
 void logsend_ui_forget(void)
 {
@@ -1372,13 +1492,29 @@ void logsend_ui_forget(void)
      * wiped with them) and the rest; it comes round every 5 ms */
     if (u.built) {
         u.forget = 1;
-        for (int i = 0; i < 60 && u.forget; i++)
+        for (int i = 0; i < 60 && u.forget; i++) {
+            ls_card_turn();             /* (the gui task may be waiting for the card) */
             vTaskDelay(pdMS_TO_TICKS(5));
+        }
     }
 #endif
-    if (ls_job_busy())
+    if (ls_job_busy() || u.job != JOB_NONE)
         u.cancel = 1;
+    ls_send_stop();
+#if !SIM
+    for (uint32_t t0 = now_ms(); at_secrets() && !ls_job_dead() && now_ms() - t0 < FORGET_MS;) {
+        ls_card_turn();
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
+    if (at_secrets()) {                 /* it never runs again: what it had is overwritten here */
+        int r = ls_job_kill();
+
+        LOGW("the worker did not end in %d ms: ended by force%s", FORGET_MS, r ? ", the card still at work for it" : "");
+    }
+#endif
     wipe_now();                         /* and whatever the worker kept */
+    ls_run_wipe();
+    cert_web_close();
 }
 
 #if SIM
@@ -1391,9 +1527,23 @@ void logsend_ui_demo(int kind)
         return;
     ui_popup_close_all();               /* dismiss a keyboard left open by a previous demo */
     wipe_flow();
+    if (kind == 25 || kind == 26) {     /* DONE, the old one still there; no certificate of the key's in the file */
+        strcpy((char *)u.load.rec.f.call, "Q0XYZ");
+        strcpy(u.load.rec.profile, "Home");
+        u.load.rec.f.valid_to = (struct cert_date){ 2029, 3, 14 };
+        u.load.from_card = 1;
+        lv_snprintf(u.load.card_name, sizeof u.load.card_name, "%s.%s", (char *)u.load.rec.f.call, "P12");
+        u.old_kept = 1;
+        if (kind == 26)
+            ls_why(T(WHY_NOT_KEYS));
+        go(kind == 25 ? SC_DONE : SC_PASS);
+        return;
+    }
+    if (kind >= 10) { ls_send_demo(kind); return; }
     if (kind == 3) { go(SC_LOAD); return; }     /* where from (step 1) */
     if (kind == 6) { go(SC_HELP); return; }     /* the TQSL steps (B5.2) */
-    if (kind == 7) { go(SC_WEB);  return; }     /* WAITING FOR THE FILE */
+    if (kind == 7) { cert_web_sim(0); go(SC_WEB); return; }     /* WAITING FOR THE FILE */
+    if (kind == 9) { cert_web_sim(1); go(SC_WEB); return; }     /* ... it came */
     if (kind == 8) { go(SC_CARD); return; }     /* ON THE CARD (the finder) */
     if (kind == 1) {
         memcpy(u.load.p12, tq6, sizeof tq6);
@@ -1410,7 +1560,7 @@ void logsend_ui_demo(int kind)
         return;
     }
     u.load.from_card = 0;
-    strcpy(u.load.file_pass, "test1234");
+    strcpy(u.load.file_pass, "Test/1234");
     if (logsend_read_fields(u.load.p12, u.load.p12_len, u.load.file_pass, "", &u.load.rec) != 0)
         return;
     u.load.have_fields = 1;
@@ -1426,6 +1576,19 @@ void logsend_ui_demo(int kind)
 }
 #endif
 
+int logsend_ui_link(void)
+{
+    struct kit_net net;
+
+    kit_net_get(&net);
+    if (!net.on || !net.joined || !kit_utc())
+        return -2;
+    if (!u.built || (u.sc != SC_LIST && u.sc != SC_SEND) || ls_job_busy() || keys_open())
+        return -1;
+    ls_send_ask_link();
+    return 0;
+}
+
 /* the console's line, in the remote task: the card is its own */
 void logsend_ui_status(char *out, int size)
 {
@@ -1434,10 +1597,10 @@ void logsend_ui_status(char *out, int size)
     int used[CERT_SLOTS], e = 0, n;
 
     cert_store_card_io(&io);
-    n = cert_store_list(&io, recs, used, &e);
+    n = logsend_certs(&io, recs, used, 0, &e);
     if (n < 0)
-        lv_snprintf(out, (uint32_t)size, "LOG SEND: the card could not be read (receive only, nothing sent)");
+        lv_snprintf(out, (uint32_t)size, "LOG SEND: the card could not be read");
     else
-        lv_snprintf(out, (uint32_t)size, "LOG SEND: %d certificate%s loaded (receive only, nothing sent)",
-               n, n == 1 ? "" : "s");
+        lv_snprintf(out, (uint32_t)size, "LOG SEND: %d certificate%s loaded; sending to LoTW is %s",
+                    n, n == 1 ? "" : "s", ls_send_on() ? "ON" : "OFF");
 }

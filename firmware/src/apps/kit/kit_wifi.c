@@ -13,6 +13,7 @@
 #include "udp_psk.h"
 #include "web.h"
 #include "wifi.h"
+#include "wifi_roots.h"
 #include "../../app/heard_run.h"
 
 void kit_wifi_start(void)
@@ -44,6 +45,16 @@ int kit_random_source(uint8_t *out, int n, uint32_t ms)
     case WIFI_RANDOM_LATE:      return KIT_RANDOM_LATE;
     default:                    return KIT_RANDOM_NO_ANSWER;
     }
+}
+
+void kit_roots_get(struct kit_roots *out)
+{
+    struct wifi_roots_status r;
+
+    wifi_roots_status(&r);
+    out->on = r.result != WIFI_ROOTS_DISABLED;
+    out->there = r.result == WIFI_ROOTS_OK;
+    out->err = r.err;
 }
 
 void kit_net_get(struct kit_net *out)

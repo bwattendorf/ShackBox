@@ -1,12 +1,15 @@
 /* The WLAN SET page (wifi_ui.h): the Wi-Fi's switch, state and network,
- * the scan list and the keyboard for a name or a password. */
+ * the scan list and the keyboard for a name or a password, and the root
+ * certificates' switch (wifi_roots.h) with what it does. */
 #include <stdint.h>
 
 #include "lib.h"
 #include "menu_ui.h"
 #include "popup.h"
+#include "settings.h"
 #include "theme.h"
 #include "wifi.h"
+#include "wifi_roots.h"
 #include "netcon.h"
 #include "wifi_ui.h"
 #include "lang.h"
@@ -14,13 +17,13 @@
 
 #define LBL_X   14
 #define VAL_X   140
-#define ROW_H   28
+#define ROW_H   23
 #define KEY_W   88
 #define KEY_H   34
 #define SIDE_X  (LV_HOR_RES - 10 - KEY_W)       /* SCAN, EDIT */
 #define NET_H   34                              /* a row of the scan list */
 
-enum { K_OFF, K_ON, K_SCAN, K_EDIT, K_SSID, K_RETURN, K_RESCAN, K_LIST_CLOSE };
+enum { K_OFF, K_ON, K_SCAN, K_EDIT, K_SSID, K_RETURN, K_RESCAN, K_LIST_CLOSE, K_ROOTS, K_ROOTS_OFF, K_ROOTS_ON, K_ROOTS_CLOSE };
 enum kbd_for { KBD_NONE, KBD_SSID, KBD_PASS };
 
 static struct {
@@ -28,6 +31,9 @@ static struct {
     int top, h;
     lv_obj_t *k_off, *k_on, *status, *ssid, *pass, *ip, *mac, *con, *msg, *k_scan, *k_edit;
     lv_obj_t *list, *list_rows, *list_note;     /* the scan list, while open */
+    lv_obj_t *roots;                            /* Root certificates' value on the page */
+    lv_obj_t *r_panel, *r_off, *r_on, *r_state, *r_again; /* what it does and its switch, while open */
+    char roots_shown[64];
     lv_obj_t *kbd_panel, *kbd_ta;               /* the keyboard, while open */
     enum kbd_for kbd_for;
     char want_ssid[WIFI_SSID_MAX + 1];          /* the network the password is for */
@@ -40,6 +46,9 @@ static void open_list(void);
 static void close_list(void);
 static void open_keyboard(enum kbd_for what, const char *title);
 static void close_keyboard(void);
+static void open_roots(void);
+static void close_roots(void);
+static void roots_update(void);
 
 /* ------------------------------------------------------------ helpers */
 
@@ -57,21 +66,46 @@ static lv_obj_t *key(lv_obj_t *parent, int x, int y, int kw, int kh, int id, con
     return k;
 }
 
+/* the first row, with the switch, is the higher one */
+static int row_y(int i)
+{
+    return w.top + 5 + i * ROW_H - (i ? 0 : 2);
+}
+
 /* a row's dim label, and the label for its value */
 static lv_obj_t *row(int i, const char *name)
 {
-    int y = w.top + 8 + i * ROW_H;
+    int y = row_y(i);
     lv_obj_t *l = ui_text(w.root, &ui_font_semi_14, UI_DIM, name);
 
-    lv_obj_set_pos(l, LBL_X, y + 4);
+    lv_obj_set_pos(l, LBL_X, y + 3);
     l = ui_text(w.root, &ui_font_bold_16, UI_FG, "");
-    lv_obj_set_pos(l, VAL_X, y + 3);
+    lv_obj_set_pos(l, VAL_X, y + 2);
     return l;
 }
 
 static void ip_text(char *t, int size, uint32_t ip)
 {
     format(t, size, "%lu.%lu.%lu.%lu", ip >> 24 & 255, ip >> 16 & 255, ip >> 8 & 255, ip & 255);
+}
+
+/* ------------------------------------------------------------ Root certificates */
+
+static int roots_mark(struct settings *s, void *arg)
+{
+    uint8_t to = *(int *)arg ? WIFI_ROOTS_ON : 0;
+
+    if (s->wifi_roots == to)
+        return 0;
+    s->wifi_roots = to;
+    return 1;
+}
+
+/* the Wi-Fi task follows it at its next turn (wifi.c) */
+static void roots_set(int on)
+{
+    settings_update(roots_mark, &on);
+    roots_update();
 }
 
 /* ------------------------------------------------------------ keys */
@@ -114,11 +148,91 @@ static void on_key(lv_event_t *e)
     case K_LIST_CLOSE:
         close_list();
         break;
+    case K_ROOTS:
+        open_roots();
+        break;
+    case K_ROOTS_OFF:
+    case K_ROOTS_ON:
+        roots_set((int)(intptr_t)lv_event_get_user_data(e) == K_ROOTS_ON);
+        break;
+    case K_ROOTS_CLOSE:
+        close_roots();
+        break;
     default:
         if (w.exit)
             w.exit();
         break;
     }
+}
+
+/* ------------------------------------------------------------ Root certificates: the panel */
+
+/* the row's value and the panel's, when either changed */
+static void roots_update(void)
+{
+    struct wifi_roots_status r;
+    int on = wifi_roots_wanted(), gave_up;
+    char t[64];
+
+    wifi_roots_status(&r);
+    gave_up = r.result == WIFI_ROOTS_GAVE_UP;
+    if (!on)
+        format(t, sizeof t, "%s", tr(STR_WLAN_OFF_2));
+    else if (r.result == WIFI_ROOTS_OK)
+        format(t, sizeof t, tr(STR_WLAN_ROOTS_THERE), r.present, r.all);
+    else if (r.result == WIFI_ROOTS_MODULE_ERR)
+        format(t, sizeof t, tr(STR_WLAN_ROOTS_REFUSED), r.err);
+    else if (gave_up)
+        format(t, sizeof t, tr(STR_WLAN_ROOTS_GAVE_UP), r.err);
+    else
+        format(t, sizeof t, "%s", tr(STR_WLAN_ROOTS_WAIT));
+    if (!strcmp(t, w.roots_shown))
+        return;
+    memcpy(w.roots_shown, t, sizeof t);
+    lv_label_set_text(w.roots, t);
+    lv_obj_set_style_text_color(w.roots, ui_c(on && (gave_up || r.result == WIFI_ROOTS_MODULE_ERR) ? UI_AMBER : on ? UI_FG : UI_DIM), 0);
+    if (w.r_panel) {
+        ui_tile_style(w.r_off, on ? UI_TILE_NORMAL : UI_TILE_CYAN);
+        ui_tile_style(w.r_on, on ? UI_TILE_CYAN : UI_TILE_NORMAL);
+        lv_label_set_text(w.r_state, on ? t : "");
+        lv_label_set_text(w.r_again, on && gave_up ? tr(STR_WLAN_ROOTS_AGAIN) : "");
+    }
+}
+
+static void open_roots(void)
+{
+    int ph = w.h - w.top - 8, pw = LV_HOR_RES - 12;
+    lv_obj_t *l;
+
+    if (w.r_panel)
+        return;
+    w.r_panel = ui_box(w.root, 6, w.top + 4, pw, ph);
+    ui_panel_style(w.r_panel, 6, UI_PANEL, UI_PANEL_HI, UI_EDGE);
+    lv_obj_add_flag(w.r_panel, LV_OBJ_FLAG_CLICKABLE);      /* touches stop here */
+    lv_obj_set_pos(ui_text(w.r_panel, &ui_font_bold_16, UI_FG, tr(STR_WLAN_ROOTS)), 10, 6);
+    l = ui_text(w.r_panel, &ui_font_semi_14, UI_FG, tr(STR_WLAN_ROOTS_WHAT));
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(l, pw - 20);
+    lv_obj_set_pos(l, 10, 30);
+    /* under it: what to do when it stopped trying */
+    w.r_again = ui_text(w.r_panel, &ui_font_semi_14, UI_AMBER, "");
+    lv_label_set_long_mode(w.r_again, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(w.r_again, pw - 20);
+    lv_obj_set_pos(w.r_again, 10, 122);
+    w.r_off = key(w.r_panel, 10, ph - KEY_H - 8, 64, KEY_H, K_ROOTS_OFF, tr(STR_WLAN_OFF_2));
+    w.r_on = key(w.r_panel, 78, ph - KEY_H - 8, 64, KEY_H, K_ROOTS_ON, tr(STR_WLAN_ON));
+    w.r_state = ui_text(w.r_panel, &ui_font_semi_14, UI_FG, "");
+    lv_obj_set_pos(w.r_state, 152, ph - KEY_H + 1);
+    ui_return_icon(key(w.r_panel, pw - KEY_W - 8, ph - KEY_H - 8, KEY_W, KEY_H, K_ROOTS_CLOSE, ""));
+    w.roots_shown[0] = 0;
+    roots_update();
+}
+
+static void close_roots(void)
+{
+    if (w.r_panel)
+        lv_obj_delete_async(w.r_panel);
+    w.r_panel = 0;
 }
 
 /* ------------------------------------------------------------ the scan list */
@@ -277,13 +391,14 @@ void wifi_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     w.root = root;
     w.top = top;
     w.exit = exit;
-    w.list = w.kbd_panel = 0;
+    w.list = w.kbd_panel = w.r_panel = 0;
+    w.roots_shown[0] = 0;
     w.kbd_for = KBD_NONE;
     ky = w.h - KEY_H - 4;
 
     row(0, tr(STR_WLAN_WLAN));
-    w.k_off = key(root, VAL_X, top + 6, 64, 26, K_OFF, tr(STR_WLAN_OFF_2));
-    w.k_on = key(root, VAL_X + 68, top + 6, 64, 26, K_ON, tr(STR_WLAN_ON));
+    w.k_off = key(root, VAL_X, top + 2, 64, 24, K_OFF, tr(STR_WLAN_OFF_2));
+    w.k_on = key(root, VAL_X + 68, top + 2, 64, 24, K_ON, tr(STR_WLAN_ON));
     w.status = row(1, tr(STR_WLAN_STATUS));
     w.ssid = row(2, tr(STR_WLAN_SSID));
     /* the SSID's value is a key too: typing a hidden network's name */
@@ -294,8 +409,10 @@ void wifi_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     w.ip = row(4, tr(STR_WLAN_IP_ADDRESS));
     w.mac = row(5, tr(STR_WLAN_MAC_ADDRESS));
     w.con = row(6, tr(STR_WLAN_CONSOLE));
-    w.k_scan = key(root, SIDE_X, top + 8 + 2 * ROW_H - 4, KEY_W, 26, K_SCAN, tr(STR_WLAN_SCAN));
-    w.k_edit = key(root, SIDE_X, top + 8 + 3 * ROW_H - 2, KEY_W, 26, K_EDIT, tr(STR_WLAN_EDIT));
+    w.k_scan = key(root, SIDE_X, row_y(2) - 1, KEY_W, 21, K_SCAN, tr(STR_WLAN_SCAN));
+    w.k_edit = key(root, SIDE_X, row_y(3) - 1, KEY_W, 21, K_EDIT, tr(STR_WLAN_EDIT));
+    w.roots = row(7, tr(STR_WLAN_ROOTS));
+    key(root, SIDE_X, row_y(7) - 1, KEY_W, 21, K_ROOTS, tr(STR_WLAN_ROOTS_KEY));
     w.msg = ui_text(root, &ui_font_semi_14, UI_DIM, "");
     lv_obj_set_pos(w.msg, LBL_X, ky + 9);
     ui_return_icon(key(root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, ky, UI_POPUP_RETURN_W, KEY_H,
@@ -313,7 +430,7 @@ int wifi_ui_typing_secret(void)
 
 void wifi_ui_closed(void)
 {
-    w.root = w.list = w.kbd_panel = 0;
+    w.root = w.list = w.kbd_panel = w.r_panel = 0;
 }
 
 int wifi_ui_back(void)
@@ -324,6 +441,10 @@ int wifi_ui_back(void)
     }
     if (w.list) {
         close_list();
+        return 1;
+    }
+    if (w.r_panel) {
+        close_roots();
         return 1;
     }
     return 0;
@@ -343,6 +464,7 @@ void wifi_ui_update(void)
 
     if (!w.root)
         return;
+    roots_update();
     wifi_status(&s);
     if (s.changes == w.changes)
         return;

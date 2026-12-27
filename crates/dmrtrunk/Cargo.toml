@@ -1,0 +1,10 @@
+[package]
+name = "dmrtrunk"
+description = "DMR Tier III control channel (CSBK) receive and a receive-only trunk follower, clear calls only, from published ETSI TS 102 361 descriptions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+trunkfollow = { path = "../trunkfollow" }

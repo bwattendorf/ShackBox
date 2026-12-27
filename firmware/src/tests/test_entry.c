@@ -209,5 +209,33 @@ int main(void)
     ent();
     CHECK_STR(got[0], "654321");
     CHECK(clean());
+    /* no picture of the screen while a secret one is on it, nor before it is
+     * drawn over; a plain one hides nothing */
+    ui_popup_close_all();
+    host_rtos_ticks += 1000;
+    follow = 0;
+    CHECK(!ui_entry_private());
+    ui_entry_open("PLAIN", UI_ENTRY_CALL, "", 20, done);
+    CHECK(!ui_entry_private());
+    ui_popup_close();
+    CHECK(!ui_entry_private());
+    for (int i = 0; i < 2; i++) {
+        if (i)
+            ui_entry_open_secret("PASS", "", 20, done);
+        else
+            ui_entry_open_secret_digits("PIN", 20, done);
+        CHECK(ui_entry_private());
+        press('1');
+        if (i)
+            press('\n');
+        else
+            ui_popup_close();
+        CHECK(!ui_entry_now() && ui_entry_private());
+        host_rtos_ticks += DRAWN_MS - 1;
+        CHECK(ui_entry_private());
+        host_rtos_ticks += 1;
+        CHECK(!ui_entry_private());
+    }
+
     return check_done("test_entry");
 }

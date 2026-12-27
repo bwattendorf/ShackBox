@@ -138,7 +138,9 @@ static int start(struct wx_fetch *f, void *w, uint32_t ms)
 
 int wx_fetch_step(struct wx_fetch *f, void *w, uint32_t utc, uint32_t ms, int may)
 {
-    char url[256];
+    /* Big enough for the Open-Meteo forecast URL (the world source: about
+     * 500 bytes); the NWS and SWPC URLs are far shorter. */
+    char url[560];
     int s, k;
 
     if (!w)

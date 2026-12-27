@@ -3,7 +3,9 @@
  * that it only ADDS trust anchors and never disables or weakens a check. */
 
 #define LOG_TAG "roots"
+#include "launch.h"
 #include "log.h"
+#include "settings.h"
 #include "wifi_roots.h"
 #include <ti/drivers/net/wifi/simplelink.h>    /* also pulls <string.h>: strcmp, memcmp */
 
@@ -25,6 +27,17 @@ static const struct wifi_root_host wifi_roots_hosts_embedded[1];
 #define WIFI_ROOTS_ENABLE 0
 #endif
 
+/* provisionings that wrote, or tried to, since the row's ON */
+#ifndef WIFI_ROOTS_KEPT                         /* (the tests have no such block) */
+#define WIFI_ROOTS_KEPT LAUNCH_KEPT(LAUNCH_BLOCK)
+#endif
+static uint32_t tries(void) { return launch_kept_get(WIFI_ROOTS_KEPT); }
+static void tries_are(uint32_t n)
+{
+    if (n != tries())
+        launch_kept_put(WIFI_ROOTS_KEPT, n);
+}
+
 static int g_enabled = WIFI_ROOTS_ENABLE;
 
 static const struct wifi_root *g_roots;
@@ -33,6 +46,14 @@ static const struct wifi_root_host *g_hosts;
 static int g_nhosts;
 static int g_init;
 static uint8_t g_present[WIFI_ROOTS_MAX];       /* 1 = confirmed on the module */
+static int g_done;                              /* provisioned, well or not, since the start or the row's ON */
+static volatile int g_result = WIFI_ROOTS_DISABLED, g_err;
+
+static void failed(int code)
+{
+    if (!g_err)
+        g_err = code;
+}
 
 static void ensure(void)
 {
@@ -57,6 +78,7 @@ void wifi_roots_use(const struct wifi_root *roots, int n,
     g_nroots = n < 0 ? 0 : (n > WIFI_ROOTS_MAX ? WIFI_ROOTS_MAX : n);
     g_hosts = hosts;
     g_nhosts = nh < 0 ? 0 : nh;
+    tries_are(0);
     for (int i = 0; i < WIFI_ROOTS_MAX; i++)
         g_present[i] = 0;
 }
@@ -69,6 +91,8 @@ int wifi_roots_enabled(void)
 void wifi_roots_set_enabled(int on)
 {
     g_enabled = on ? 1 : 0;
+    if (!on)
+        tries_are(0);
 }
 
 const struct wifi_root *wifi_roots_all(int *count)
@@ -130,6 +154,9 @@ void wifi_roots_lost(void)
     ensure();
     for (int i = 0; i < WIFI_ROOTS_MAX; i++)
         g_present[i] = 0;
+    g_done = 0;
+    if (g_result != WIFI_ROOTS_DISABLED)
+        g_result = WIFI_ROOTS_WAITING;
 }
 
 /* Does the module already hold exactly this root? Read it back in small
@@ -193,6 +220,7 @@ static int write_root(const struct wifi_root *r)
                   &tok);
     if (h < 0) {
         LOGW("open %s: %ld", r->module_name, (long)h);
+        failed((int)h);
         return 0;
     }
     w = sl_FsWrite(h, 0, (_u8 *)r->der, r->der_len);
@@ -200,11 +228,13 @@ static int write_root(const struct wifi_root *r)
         /* the write failed or short-wrote: abort so the old copy stands */
         sl_FsClose(h, 0, &WIFI_ROOTS_ABORT_SIG, 1);
         LOGW("write %s: w=%ld (aborted)", r->module_name, (long)w);
+        failed(w < 0 ? (int)w : 0);
         return 0;
     }
     c = sl_FsClose(h, 0, 0, 0);     /* commit the fail-safe copy */
     if (c != 0) {
         LOGW("close %s: c=%ld", r->module_name, (long)c);
+        failed(c);
         return 0;
     }
     return 1;
@@ -214,8 +244,11 @@ enum wifi_roots_result wifi_roots_provision(int *written)
 {
     int wrote = 0;
     int err = 0;
+    int may = tries() < WIFI_ROOTS_TRIES, tried = 0;
 
     ensure();
+    if (may)
+        g_err = 0;                              /* else the last try's is still why */
     if (written)
         *written = 0;
     if (!g_enabled)
@@ -234,6 +267,12 @@ enum wifi_roots_result wifi_roots_provision(int *written)
             g_present[i] = 1;
             continue;
         }
+        if (!may) {
+            err = 1;
+            continue;
+        }
+        if (!tried++)                           /* before it: a power that goes in the middle, or a crash, counts */
+            tries_are(tries() + 1);
         if (!write_root(r)) {                   /* a power loss or a module error */
             err = 1;
             continue;                           /* the old copy (if any) stands */
@@ -243,12 +282,51 @@ enum wifi_roots_result wifi_roots_provision(int *written)
             wrote++;
         } else {
             err = 1;                            /* wrote but cannot read it back */
+            LOGW("%s: written, but it does not read back the same", r->module_name);
         }
     }
     if (written)
         *written = wrote;
     if (err)
-        return WIFI_ROOTS_MODULE_ERR;
+        return tries() >= WIFI_ROOTS_TRIES ? WIFI_ROOTS_GAVE_UP : WIFI_ROOTS_MODULE_ERR;
     LOGI("roots on the module: %d/%d", wifi_roots_count_present(), g_nroots);
     return WIFI_ROOTS_OK;
+}
+
+int wifi_roots_wanted(void)
+{
+    uint8_t b;
+
+    SETTINGS_FIELD(wifi_roots, &b);
+    return b == WIFI_ROOTS_ON;
+}
+
+void wifi_roots_poll(int want)
+{
+    int wrote = 0;
+
+    wifi_roots_set_enabled(want);
+    if (!want) {
+        g_done = 0;
+        g_result = WIFI_ROOTS_DISABLED;
+        g_err = 0;
+        return;
+    }
+    if (g_done)
+        return;
+    g_done = 1;
+    g_result = wifi_roots_provision(&wrote);
+    if (g_result == WIFI_ROOTS_MODULE_ERR || g_result == WIFI_ROOTS_GAVE_UP)
+        LOGW("only %d/%d roots are on the module (%d)%s", wifi_roots_count_present(), g_nroots, g_err,
+             g_result == WIFI_ROOTS_GAVE_UP ? "; not written again before OFF and ON" : "");
+    else if (wrote)
+        LOGI("%d root certificates written to the module's storage", wrote);
+}
+
+void wifi_roots_status(struct wifi_roots_status *s)
+{
+    s->present = wifi_roots_count_present();
+    wifi_roots_all(&s->all);
+    s->result = g_result;
+    s->err = g_err;
 }

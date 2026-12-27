@@ -69,15 +69,15 @@ const td = (f) => new Uint8Array(fs.readFileSync(path.join(root, 'tools', 'shack
   // Self-check the hashes (known vectors) through the page's own code.
   // (certCheck uses them; a broken hash would fail every p12 check below,
   // but check the vectors directly too via a tiny p12-independent path.)
-  ok(cc(td('k1abc_nopass.p12')).kind === 'p12' && cc(td('k1abc_nopass.p12')).hasPassword === false,
+  ok(cc(td('q1abc_nopass.p12')).kind === 'p12' && cc(td('q1abc_nopass.p12')).hasPassword === false,
      'nopass .p12 is seen as a p12 with NO passphrase');
-  for (const f of ['k1abc_sha256.p12', 'k1abc_sha1.p12', 'k1abc_longpass.p12', 'k1abc_shortpass.p12', 'q0xyz_sha256.p12']) {
+  for (const f of ['q1abc_sha256.p12', 'q1abc_sha1.p12', 'q1abc_longpass.p12', 'q1abc_shortpass.p12', 'q0xyz_sha256.p12']) {
     const r = cc(td(f));
     ok(r.kind === 'p12' && r.hasPassword === true, f + ' is a p12 WITH a passphrase');
   }
   // A legacy (old-format) .p12 still has a passphrase: the browser passes it;
   // the radio gives the old-format message.
-  ok(cc(td('k1abc_legacy.p12')).kind === 'p12' && cc(td('k1abc_legacy.p12')).hasPassword === true,
+  ok(cc(td('q1abc_legacy.p12')).kind === 'p12' && cc(td('q1abc_legacy.p12')).hasPassword === true,
      'legacy .p12 has a passphrase (browser passes it, radio decides)');
   // Wrong kinds.
   ok(cc(td('a_pem.pem')).kind === 'pem', 'a .pem is named pem');
@@ -87,10 +87,10 @@ const td = (f) => new Uint8Array(fs.readFileSync(path.join(root, 'tools', 'shack
   ok(cc(new Uint8Array([1, 2, 3])).kind === 'unknown', 'random bytes are unknown');
   ok(cc(new Uint8Array([])).kind === 'unknown', 'an empty file is unknown');
   // Every non-p12 and the nopass p12 is NOT ok to send.
-  for (const f of ['k1abc_nopass.p12', 'a_pem.pem', 'a_gzip.bin', 'a_tq5.tq5', 'a_tq6.tq6']) {
+  for (const f of ['q1abc_nopass.p12', 'a_pem.pem', 'a_gzip.bin', 'a_tq5.tq5', 'a_tq6.tq6']) {
     ok(cc(td(f)).ok === false, f + ' is refused (ok=false)');
   }
-  for (const f of ['k1abc_sha256.p12', 'k1abc_legacy.p12', 'q0xyz_sha256.p12']) {
+  for (const f of ['q1abc_sha256.p12', 'q1abc_legacy.p12', 'q0xyz_sha256.p12']) {
     ok(cc(td(f)).ok === true, f + ' is allowed (ok=true)');
   }
 }
@@ -100,14 +100,14 @@ const td = (f) => new Uint8Array(fs.readFileSync(path.join(root, 'tools', 'shack
   // A good file, already logged in: it is sent, and the "radio has it" message shows.
   {
     const p = page({ secret: 'pw', reply: { ok: true, status: 204 } });
-    await p.ctx.handle(td('k1abc_sha256.p12'));
+    await p.ctx.handle(td('q1abc_sha256.p12'));
     ok(p.log.posts.length === 1, 'good file: POSTed once');
     ok(p.msg().className === 'ok', 'good file: success message');
   }
   // A no-passphrase file: never sent.
   {
     const p = page({ secret: 'pw' });
-    await p.ctx.handle(td('k1abc_nopass.p12'));
+    await p.ctx.handle(td('q1abc_nopass.p12'));
     ok(p.log.posts.length === 0, 'nopass file: NEVER sent');
     ok(p.msg().className === 'no' && /passphrase/.test(p.msg().textContent), 'nopass file: refused with the reason');
   }
@@ -121,15 +121,38 @@ const td = (f) => new Uint8Array(fs.readFileSync(path.join(root, 'tools', 'shack
   // The window is closed (409): the file was sent once, the message explains.
   {
     const p = page({ secret: 'pw', reply: { ok: false, status: 409 } });
-    await p.ctx.handle(td('k1abc_sha256.p12'));
+    await p.ctx.handle(td('q1abc_sha256.p12'));
     ok(p.log.posts.length === 1 && /LOAD NEW/.test(p.msg().textContent), 'closed window: told to open LOAD NEW');
   }
   // Not logged in: the page logs in (with a prompt) then sends.
   {
     const p = page({ secret: 'pw', needLogin: true, answers: ['pw'], reply: { ok: true, status: 204 } });
-    await p.ctx.handle(td('k1abc_sha256.p12'));
+    await p.ctx.handle(td('q1abc_sha256.p12'));
     ok(p.log.prompts.length === 1 && p.log.logins.includes('pw'), '403: asked for the console password and logged in');
     ok(p.log.posts.length === 1 && p.msg().className === 'ok', '403: then the file went through');
+  }
+
+  // A browser that keeps no cookie: logged in, refused again, and said so
+  // (it went round for ever).
+  {
+    const p = page({ secret: 'pw', answers: ['pw'], reply: { ok: false, status: 403 } });
+    await p.ctx.handle(td('q1abc_sha256.p12'));
+    ok(p.log.posts.length === 2 && p.log.prompts.length === 1 && /cookies/.test(p.msg().textContent),
+       'no cookie kept: tried once more, then told');
+  }
+  // A wrong console password: asked again and said why; the old one, kept from
+  // before the radio's was changed, is tried once.
+  {
+    const p = page({ secret: 'new', needLogin: true, answers: ['old', 'bad', 'new'], reply: { ok: true, status: 204 } });
+    await p.ctx.handle(td('q1abc_sha256.p12'));
+    ok(p.log.logins.join() === 'old,bad,new' && /not right/.test(p.log.prompts[1]) && p.msg().className === 'ok',
+       'a wrong console password: asked again');
+  }
+  // Cancelled: nothing is sent.
+  {
+    const p = page({ secret: 'pw', needLogin: true, answers: [] });
+    await p.ctx.handle(td('q1abc_sha256.p12'));
+    ok(p.log.posts.length === 0 && /Cancelled/.test(p.msg().textContent), 'cancelled at the password: not sent');
   }
 
   console.log(`test_cert_page ${checks} checks, ${failed} failed`);

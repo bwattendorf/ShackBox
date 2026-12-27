@@ -52,6 +52,32 @@ pub unsafe extern "C" fn sbx_eq_design(
     user_db10: *const i16,
     out: *mut SbxEq,
 ) -> c_int {
+    unsafe { design_into(preset, rate_hz, user_db10, out, eq::design) }
+}
+
+/// The microphone curve: the same shape, lowered so no frequency is above
+/// 0 dB. See `include/shackbox_eq.h`.
+///
+/// # Safety
+/// `out` points to a `struct sbx_eq`; `user_db10` is NULL or points to 5
+/// values.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_eq_design_mic(
+    preset: c_int,
+    rate_hz: c_int,
+    user_db10: *const i16,
+    out: *mut SbxEq,
+) -> c_int {
+    unsafe { design_into(preset, rate_hz, user_db10, out, eq::design_mic) }
+}
+
+unsafe fn design_into(
+    preset: c_int,
+    rate_hz: c_int,
+    user_db10: *const i16,
+    out: *mut SbxEq,
+    f: fn(Preset, u32, &[i16; 5]) -> Result<eq::Curve, eq::EqError>,
+) -> c_int {
     if out.is_null() {
         return -1;
     }
@@ -64,7 +90,7 @@ pub unsafe extern "C" fn sbx_eq_design(
         unsafe { core::ptr::read(user_db10 as *const [i16; 5]) }
     };
     let rate = u32::try_from(rate_hz).unwrap_or(0);
-    let c = match eq::design(p, rate, &gains) {
+    let c = match f(p, rate, &gains) {
         Ok(c) => c,
         Err(e) => return -(e as c_int),
     };

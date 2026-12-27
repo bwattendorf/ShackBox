@@ -72,6 +72,7 @@
 #include "rpt_file.h"
 #include "rptdir_file.h"
 #include "kmem_file.h"
+#include "capture.h"
 #include "cfg_file.h"
 #include "dtmf.h"
 #include "sdcard.h"
@@ -80,6 +81,7 @@
 #include "splash.h"
 #include "start_why.h"
 #include "wdt.h"
+#include "card_packs.h"
 #include "lang_card.h"
 #include "audio_ui.h"
 #include "rec.h"
@@ -123,6 +125,7 @@
 #include "home.h"
 #include "world_feed.h"
 #include "world_file.h"
+#include "aprs_map_card.h"
 #include "hc_card.h"
 #include "pota_card.h"
 #include "contest_card.h"
@@ -887,8 +890,12 @@ static void card_ready(void)
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
     {
         int rebuild = lang_card_load_if(lang_card_chosen(s.lang_card));    /* LANG.TXT if chosen (lang_card.h) */
+        uint32_t fonts_dir = 0, icons_dir = 0;
 
         rebuild |= theme_card_start(&s);    /* SET > Display > Theme (theme_card.h) */
+        sdp_new_dir(SDP_FONTS, &fonts_dir); /* a UI font pack, icon packs (card_packs.h): after the */
+        sdp_new_dir(SDP_ICONS, &icons_dir); /* language font, which wins; a damaged pack is ignored */
+        card_packs_start(&s, fonts_dir, icons_dir);
         ui_cmd_started(rebuild);        /* then LAYOUT.JSN; the screen built again if either changed it */
     }
     call_log_load();
@@ -922,6 +929,7 @@ static void card_poll(void)
     vmem_card_poll();                   /* MENU > DIGITAL > VOICE MEM: its files, when asked */
     kmem_file_poll();                   /* MENU > DIGITAL > KEYER: KEYER.TXT, when asked */
     cfg_file_poll();                    /* a page's \SHACKBOX\CONFIG file (PRESETS.TXT ...), when asked */
+    capture_poll();                     /* SET > Function > Screen Capture: the screen to the card, when asked (capture.h) */
 #ifdef SBX_BUGRPT
     bug_card_poll();                    /* SET > SD Card > Bug report, when asked (bug_card.h; BUGRPT=1 builds) */
 #endif
@@ -936,6 +944,7 @@ static void card_poll(void)
     home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
     dmm_poll();                         /* MENU > DIGITAL > DMM: the bridge, its log (nothing until opened) */
     world_file_poll();                  /* MENU > DIGITAL > CLOCK: WORLD.MAP while the page is open */
+    aprs_map_card_poll();               /* APRS radar's street map: \SHACKBOX\MAPS while the overlay is on (aprs_map_card.h) */
     hc_card_poll(world_feed_now());     /* the HamClock web page: WORLD.MAP while browsers ask, SWPC files (hc_card.h) */
     pota_card_poll();                   /* MENU > DIGITAL > POTA: contacts, spots, the queue */
     civ_usb_poll();                     /* the CI-V port, when ON (civ_usb.h) */

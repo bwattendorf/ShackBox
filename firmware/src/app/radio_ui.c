@@ -96,6 +96,9 @@
 #include "cw_key.h"
 #include "radio_ui.h"
 #include "cp_tune.h"
+#include "mem_extra.h"
+#include "memory.h"
+#include "vm_core.h"
 #include "duplex.h"
 #include "ssb_rx.h"
 #include "remote.h"
@@ -1057,7 +1060,7 @@ static void open_filter_popup(void)
  * DUP and REV after those (drivers/duplex.h): DUP steps SIMPLEX -> DUP- ->
  * DUP+ (saved), REV listens on the input. In FM TONE in COMP's place
  * (drivers/tone_sql.h): OFF -> TONE -> TSQL -> DTCS (saved) */
-enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_COMP, F_CALL, F_HISTORY, F_BKIN, F_SPLIT, F_DUP, F_REV, F_TONE, F_LOG, F_COUNT };
+enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_COMP, F_CALL, F_HISTORY, F_BKIN, F_SPLIT, F_DUP, F_REV, F_TONE, F_LOG, F_WX, F_COUNT };
 static const uint16_t preamp_names[RADIO_PREAMPS] = { STR_RADIO_P_AMP1, STR_RADIO_P_AMP2, STR_RADIO_OFF, STR_RADIO_ATT };
 static int func_state[F_COUNT];         /* what the popup shows */
 static int func_tiles[UI_FUNC_MAX], func_n;     /* the popup's tiles: F_* */
@@ -1066,7 +1069,7 @@ static void func_item(int i, struct ui_func_item *it)
 {
     static const uint16_t names[F_COUNT] = { STR_RADIO_P_AMP, STR_RADIO_NB, STR_RADIO_NR, STR_RADIO_NOTCH, STR_RADIO_COMP,
                                              STR_RADIO_CALL, STR_RADIO_HISTORY, STR_RADIO_BK_IN, STR_RADIO_SPLIT,
-                                             STR_RADIO_DUP, STR_RADIO_REV, STR_NONE, STR_QSO_LOG };
+                                             STR_RADIO_DUP, STR_RADIO_REV, STR_NONE, STR_QSO_LOG, STR_RADIO_WX };
     static char comp[24];
     static const int func[F_NOTCH + 1] = { RADIO_FUNC_PREAMP, RADIO_FUNC_NB, RADIO_FUNC_NR,
                                            RADIO_FUNC_NOTCH };
@@ -1133,6 +1136,12 @@ static void func_item(int i, struct ui_func_item *it)
         it->on = false;
         return;
     }
+    if (i == F_WX) {                    /* opens the WEATHER page; keys nothing */
+        it->enabled = true;
+        it->value = tr(STR_RADIO_OPEN);
+        it->on = false;
+        return;
+    }
     it->enabled = radio.rx && radio_func_ok(func[i], radio.mode);
     if (i == F_PREAMP) {
         it->value = tr_id(preamp_names[v]);
@@ -1155,6 +1164,10 @@ static void func_tapped(int tile)
     }
     if (i == F_LOG) {                   /* the entry card, filled from the radio; keys nothing */
         qso_offer_from_radio();
+        return;
+    }
+    if (i == F_WX) {                    /* the WEATHER page (closes the popup) */
+        menu_ui_show(P_WEATHER);
         return;
     }
     if (i == F_DUP) {                   /* SIMPLEX -> DUP- -> DUP+, saved (duplex_store) */
@@ -1262,6 +1275,7 @@ static void open_func_popup(void)
         func_tiles[func_n++] = F_REV;
     }
     func_tiles[func_n++] = F_LOG;       /* last, so the other tiles keep their places */
+    func_tiles[func_n++] = F_WX;        /* the WEATHER page shortcut */
     for (int t = 0; t < func_n; t++)
         func_item(func_tiles[t], &items[t]);
     ui_func_popup_open(items, func_n, where_text(), func_tapped);
@@ -2702,7 +2716,51 @@ static int key_mic_dn(void)
     return 1;
 }
 
-static int key_mic_vm(void) { return not_yet(KEY_MIC_VM); }     /* VFO / memory */
+/* VFO / memory: a quick toggle (vm_core.h). On the VFO it saves the VFO
+ * and recalls a memory (the one it last recalled if it still holds a
+ * channel, else the lowest non-empty one); on a memory it puts the VFO
+ * back, each with its shift, tone and width (mem_extra.h). Receive side
+ * only (radio_request; never keys). The MEMORY page is the way to pick a
+ * particular channel. */
+static struct vm vm_state = { 0, -1, 0, 0 };
+static struct mem_extra_vfo vm_vfo;
+
+static int key_mic_vm(void)
+{
+    struct mem_ch c;
+    struct vm_act a;
+    char t[40];
+    int ch, ok = 0, r;
+
+    if (!vm_state.on_mem) {             /* going to a memory: choose one */
+        ch = vm_state.ch;
+        if (ch < 0 || ch >= MEM_N || !memory_get(ch, &c))
+            for (ch = 0; ch < MEM_N; ch++)
+                if (memory_get(ch, &c))
+                    break;
+        ok = ch >= 0 && ch < MEM_N && memory_get(ch, &c) &&
+             radio_can_tune(c.hz) && radio_mode_ok(c.mode, c.hz);
+    } else {
+        ch = -1;
+    }
+    r = vm_toggle(&vm_state, radio.hz, radio.mode, ok, ok ? c.hz : 0,
+                  ok ? c.mode : 0, ok ? ch : -1, &a);
+    if (r == VM_NONE) {
+        menu_ui_note(tr(STR_RADIO_VM_NONE));
+        return 1;
+    }
+    if (r == VM_TO_MEM)
+        mem_extra_vfo_save(&vm_vfo, &c);
+    radio_request(a.hz, a.mode);
+    if (r == VM_TO_MEM) {
+        lv_snprintf(t, sizeof t, tr(STR_RADIO_VM_MEM), a.ch + 1);
+        menu_ui_note(mem_extra_apply(&c) ? tr(STR_MEM_SHIFT_NOT_SET) : t);
+    } else {
+        mem_extra_vfo_back(&vm_vfo);
+        menu_ui_note(tr(STR_RADIO_VM_VFO));
+    }
+    return 1;
+}
 static int key_mic_4(void) { return not_yet(KEY_MIC_4); }       /* the fourth level (HM-243: none) */
 
 static int (*const key_fn[KEY_COUNT])(void) = {

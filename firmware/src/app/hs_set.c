@@ -182,7 +182,7 @@ int hs_set_tot_s(const struct settings *s)
 }
 
 /* hs_net.c hs_net_of's rule, here so the core's view needs no task code */
-static int net_of(const struct settings *s)
+int hs_set_net(const struct settings *s)
 {
     return s->hsx_net == HSN_DMR || s->hsx_net == HSN_YSF || s->hsx_net == HSN_M17 || s->hsx_net == HSN_P25 ||
                    s->hsx_net == HSN_NXDN
@@ -190,12 +190,34 @@ static int net_of(const struct settings *s)
                : HSN_DEXTRA;
 }
 
+int hs_key_does(int net, int key, int *field)
+{
+    *field = HSF_N;
+    if (net == HSN_DEXTRA)
+        return key == HSK_REFL ? HSD_REF : key == HSK_MOD ? HSD_REF_MOD : HSD_REF_HOST;
+    switch (key) {
+    case HSK_REFL:
+        if (net != HSN_DMR)
+            return HSD_LIST;
+        *field = HSF_TG;                /* a master (HOST) has talk groups, no reflectors */
+        return HSD_TYPE;
+    case HSK_MOD:
+        if (net != HSN_M17)
+            return HSD_NOTHING;
+        *field = HSF_MOD;
+        return HSD_NEXT;
+    default:                            /* HOST: a name, an address or a name in REFLECT.CSV */
+        *field = HSF_SERVER;
+        return HSD_TYPE;
+    }
+}
+
 void hs_set_cfg(const struct settings *s, int on, int unlocked, struct hs_cfg *c)
 {
     memset(c, 0, sizeof *c);
     c->on = on == 1;
     c->rf_modes = (uint8_t)(s->hsx_rf_modes & HSM_ALL);
-    c->net = (uint8_t)net_of(s);
+    c->net = (uint8_t)hs_set_net(s);
     c->relay = s->hsx_relay == 1;
     c->rf_tx = s->hsx_rf_tx == 1;
     c->rf_tx_mode = (uint8_t)hs_set_tx_mode(s);

@@ -992,15 +992,102 @@
     return out;
   }
 
+  // ---------------------------------------------------------------- export: Icom memory CSV
+  // Mirrors crates/codeplug/src/icommem.rs write(): byte for byte.
+  var MEM_HEADS = ['Group No', 'Group Name', 'CH No', 'Name', 'SEL', 'Frequency', 'Dup', 'Offset', 'Mode', 'DATA',
+    'Filter', 'TONE', 'Repeater Tone', 'TSQL Frequency', 'DTCS Code', 'DTCS Polarity', 'DV SQL', 'DV CSQL Code',
+    'Your Call Sign', 'RPT1 Call Sign', 'RPT2 Call Sign', 'Split', 'Frequency(2)'];
+  function memChannel(c) { return [M.FM, M.WFM, M.AM, M.USB, M.LSB, M.CW, M.RTTY, M.DV].indexOf(c.mode) >= 0; }
+  function memMode(c) { return c.mode === M.FM ? (c.narrow ? 'FM-N' : 'FM') : modeName(c.mode); }
+  function dcsDigits(code) { return '' + ((code >> 6) & 7) + ((code >> 3) & 7) + (code & 7); }
+  function icomMemWrite(book) {
+    var out = MEM_HEADS.join(',') + '\r\n';
+    book.chans.forEach(function (c) {
+      if (!memChannel(c)) return;
+      var dv = c.mode === M.DV, z = zoneOf(book, c.ch);
+      out += (z ? (z.no + ',' + field(z.name)) : ',') + ',';
+      out += c.ch + ',';
+      out += field(c.name);
+      out += ',OFF,';
+      out += mhz(c.rx) + ',';
+      if (c.tx !== 0 && c.tx > c.rx) out += 'DUP+,' + mhz(c.tx - c.rx);
+      else if (c.tx !== 0 && c.tx < c.rx) out += 'DUP-,' + mhz(c.rx - c.tx);
+      else out += 'OFF,';
+      out += ',';
+      out += memMode(c) + ',OFF,1,';
+      var isTone = function (s) { return s !== null && s.t !== undefined; };
+      var isDcs = function (s) { return s !== null && s.t === undefined; };
+      if (dv) { out += 'OFF,,,,,'; }
+      else if (isTone(c.txSq) && sqEq(c.txSq, c.rxSq)) { out += 'TSQL,' + sqText(c.txSq) + ',' + sqText(c.txSq) + ',,'; }
+      else if (isTone(c.txSq)) { out += 'TONE,' + sqText(c.txSq) + ',,,,'; }
+      else if (isDcs(c.txSq) || isDcs(c.rxSq)) {
+        var tcode = isDcs(c.txSq) ? c.txSq.d : null, ti = isDcs(c.txSq) ? !!c.txSq.i : false;
+        var rcode = isDcs(c.rxSq) ? c.rxSq.d : null, ri = isDcs(c.rxSq) ? !!c.rxSq.i : false;
+        var code = tcode !== null ? tcode : (rcode !== null ? rcode : 0);
+        out += 'DTCS,,,' + dcsDigits(code) + ',' + (ti === ri ? (ti ? 'BOTH R' : 'BOTH N') : ('T' + (ti ? 'R' : 'N') + '-R' + (ri ? 'R' : 'N'))) + ',';
+      } else { out += 'OFF,,,,,'; }
+      out += ',,';
+      if (dv) out += 'CQCQCQ,' + field(c.rpt1) + ',' + field(c.rpt2);
+      else out += ',,';
+      out += ',OFF,';
+      out += '\r\n';
+    });
+    return out;
+  }
+
+  // ---------------------------------------------------------------- export: Yaesu FTM-6000 ADMS CSV
+  // Mirrors crates/codeplug/src/adms.rs write(): analog FM/AM only, no header.
+  function admsChannel(c) { return c.mode === M.FM || c.mode === M.AM; }
+  function admsField(s, max) {
+    var out = '';
+    for (var i = 0; i < s.length && out.length < max; i++) {
+      var code = s.charCodeAt(i);
+      out += (code === 44 || code === 13 || code === 10 || code < 32 || code > 126) ? ' ' : s[i];
+    }
+    return out;
+  }
+  function admsCtcss(t) { return Math.floor(t / 10) + '.' + (t % 10) + ' Hz'; }
+  function admsWrite(book) {
+    var out = '', slot = 0;
+    book.chans.forEach(function (c) {
+      if (!admsChannel(c)) return;
+      slot++;
+      var tx = c.tx === 0 ? c.rx : c.tx, off, dir;
+      if (c.tx !== 0 && c.tx > c.rx) { off = c.tx - c.rx; dir = '+RPT'; }
+      else if (c.tx !== 0 && c.tx < c.rx) { off = c.rx - c.tx; dir = '-RPT'; }
+      else { off = 0; dir = 'OFF'; }
+      out += slot + ',' + mhz(c.rx) + ',' + mhz(tx) + ',' + mhz(off) + ',' + dir + ',';
+      out += (c.mode === M.AM ? 'AM' : 'FM') + ',OFF,';
+      out += admsField(c.name, 6) + ',';
+      var isTone = function (s) { return s !== null && s.t !== undefined; };
+      var isDcs = function (s) { return s !== null && s.t === undefined; };
+      if (isTone(c.txSq)) {
+        out += (isTone(c.rxSq) && sqEq(c.txSq, c.rxSq) ? 'TONE SQL,' : 'TONE,') + admsCtcss(c.txSq.t) + ',,';
+      } else if (isDcs(c.txSq)) {
+        out += 'DCS,,' + dcsDigits(c.txSq.d) + ',';
+      } else { out += 'OFF,,,'; }
+      out += ',HIGH,';
+      out += (c.skip ? 'NO,' : 'YES,');
+      out += '25.0KHz,';
+      out += (c.narrow ? 'ON,' : 'OFF,');
+      out += 'OFF,';
+      out += admsField(c.comment, 64) + ',';
+      out += '0\r\n';
+    });
+    return out;
+  }
+
   // ---------------------------------------------------------------- export: what each target leaves out
-  var EXPORT_FORMATS = ['anytone', 'gd77', 'chirp', 'icom'];
+  var EXPORT_FORMATS = ['anytone', 'gd77', 'chirp', 'icom', 'icommem', 'adms'];
   function fmtLabel(f) {
     return { anytone: 'AnyTone: analog FM and DMR', gd77: 'OpenGD77: analog FM and DMR',
-      chirp: 'CHIRP: analog FM/WFM/AM/SSB/CW/RTTY and D-STAR', icom: 'Icom repeater list: analog FM and D-STAR' }[f];
+      chirp: 'CHIRP: analog FM/WFM/AM/SSB/CW/RTTY and D-STAR', icom: 'Icom repeater list: analog FM and D-STAR',
+      icommem: 'Icom memory CSV: analog FM/WFM/AM/SSB/CW/RTTY and D-STAR', adms: 'Yaesu FTM-6000 ADMS: analog FM and AM' }[f];
   }
   function fmtHolds(f, c) {
     if (f === 'anytone' || f === 'gd77') return c.mode === M.FM || c.mode === M.DMR;
-    if (f === 'chirp') return [M.FM, M.WFM, M.AM, M.USB, M.LSB, M.CW, M.RTTY, M.DV].indexOf(c.mode) >= 0;
+    if (f === 'chirp' || f === 'icommem') return [M.FM, M.WFM, M.AM, M.USB, M.LSB, M.CW, M.RTTY, M.DV].indexOf(c.mode) >= 0;
+    if (f === 'adms') return c.mode === M.FM || c.mode === M.AM;
     return c.mode === M.FM || c.mode === M.DV;
   }
   function exportReport(book) {
@@ -1020,6 +1107,22 @@
           if (c.mode === M.DV && c.dest.k === 'dest' && book.dests[c.dest.i] && book.dests[c.dest.i].kind === 4) {
             out += head(c) + 'reflector link left out (set to CQCQCQ)\r\n'; any = true;
           }
+        }
+        if (f === 'icommem') {
+          if (c.tx === 0) { out += head(c) + 'receive-only kept as simplex\r\n'; any = true; }
+          var isDcs = function (s) { return s !== null && s.t === undefined; };
+          if (isDcs(c.txSq) && isDcs(c.rxSq) && c.txSq.d !== c.rxSq.d) {
+            out += head(c) + 'DCS receive code left out (transmit code kept)\r\n'; any = true;
+          }
+          if (c.mode === M.DV && c.dest.k === 'dest' && book.dests[c.dest.i] && book.dests[c.dest.i].kind === 4) {
+            out += head(c) + 'reflector link left out (set to CQCQCQ)\r\n'; any = true;
+          }
+        }
+        if (f === 'adms') {
+          if (c.tx === 0) { out += head(c) + 'receive-only kept as simplex\r\n'; any = true; }
+          if (c.name.length > 6) { out += head(c) + 'name cut to 6 characters\r\n'; any = true; }
+          var dcsInv = function (s) { return s !== null && s.t === undefined && !!s.i; };
+          if (dcsInv(c.txSq) || dcsInv(c.rxSq)) { out += head(c) + 'DCS polarity left out\r\n'; any = true; }
         }
         if (f !== 'anytone' && c.rule) { out += head(c) + 'transmit rule left out\r\n'; any = true; }
       });
@@ -1946,6 +2049,10 @@
         ' <span class="mute">OpenGD77 (analog + DMR)</span></p>' +
         '<p>' + link('RPT.csv', toBytes(icomWrite(b)), 'text/csv') +
         ' <span class="mute">Icom repeater list (analog + D-STAR)</span></p>' +
+        '<p>' + link('MEMORY.csv', toBytes(icomMemWrite(b)), 'text/csv') +
+        ' <span class="mute">Icom memory CSV (analog + D-STAR)</span></p>' +
+        '<p>' + link('ADMS.csv', toBytes(admsWrite(b)), 'text/csv') +
+        ' <span class="mute">Yaesu FTM-6000 ADMS (analog FM/AM)</span></p>' +
         '<p>' + link('export-report.txt', toBytes(exportReport(b)), 'text/plain') +
         ' <span class="mute">what each radio leaves out</span></p>';
       $('cp-out').classList.remove('hide');
@@ -1958,7 +2065,7 @@
     Book: Book, Sink: Sink, load: load, options: options, anytone: anytone, gd77: gd77, icom: icom, icomMem: icomMem, chirp: chirp,
     importPeople: importPeople, importDests: importDests, dvref: dvref, compile: compile, size: size, sharedIds: sharedIds,
     writeChannels: writeChannels, writeDests: writeDests, writeRxgroups: writeRxgroups, writeZones: writeZones, writeChirp: writeChirp, anytoneChannels: anytoneChannels, anytoneTalkgroups: anytoneTalkgroups, anytoneZones: anytoneZones,
-    gd77Channels: gd77Channels, gd77Contacts: gd77Contacts, gd77TgLists: gd77TgLists, gd77Zones: gd77Zones, icomWrite: icomWrite, exportReport: exportReport,
+    gd77Channels: gd77Channels, gd77Contacts: gd77Contacts, gd77TgLists: gd77TgLists, gd77Zones: gd77Zones, icomWrite: icomWrite, icomMemWrite: icomMemWrite, admsWrite: admsWrite, exportReport: exportReport,
     writePeople: writePeople, problemText: problemText, summaryText: summaryText, whyText: whyText, FILES: FILES,
     toBytes: toBytes, fromBytes: fromBytes, crc32: crc32, sniffDelim: sniffDelim, classify: classify, build: build,
     loadInto: loadInto

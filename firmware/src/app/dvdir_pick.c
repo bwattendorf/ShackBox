@@ -11,14 +11,14 @@
 
 int dvdir_pick_net(const struct settings *s)
 {
-    return s->hsx_net == HSN_DMR || s->hsx_net == HSN_YSF || s->hsx_net == HSN_M17 ? s->hsx_net : HSN_DEXTRA;
+    return hs_set_net(s);
 }
 
 /* The LIST, one row a kind a NET shows: how a pick of it fills SETUP,
  * or why it is greyed. A network's kinds are its rows; a new network or
  * kind is a new row. Only kinds with ShackBox's own link code are
  * pickable; the rest are listed so the operator sees them, greyed. */
-enum { HOW_HOST = 100, HOW_DEXTRA, HOW_TG, HOW_M17 };  /* above the DVG_* reasons */
+enum { HOW_HOST = 100, HOW_DEXTRA, HOW_TG, HOW_M17, HOW_NXDN };  /* above the DVG_* reasons */
 static const struct pick_row {
     uint8_t net, kind, how;             /* HSN_*, SBX_DV_*, HOW_* or a DVG_* reason */
 } rows[] = {
@@ -28,16 +28,18 @@ static const struct pick_row {
     { HSN_YSF,    SBX_DV_YSF, HOW_HOST },       /* ysfnet.c: SERVER, PORT */
     { HSN_YSF,    SBX_DV_FCS, DVG_FCS },        /* no FCS link (WIRESX_RESEARCH.md) */
     { HSN_M17,    SBX_DV_M17, HOW_M17 },        /* m17net.c: SERVER, PORT, MOD */
+    { HSN_P25,    SBX_DV_P25, HOW_HOST },       /* p25net.c: SERVER, PORT */
+    { HSN_NXDN,   SBX_DV_NXDN, HOW_NXDN },      /* nxdnnet.c: SERVER, PORT, and its number the TG */
     { HSN_DEXTRA, SBX_DV_XRF, HOW_DEXTRA },     /* dextra.c: REFL, HOST */
-    { HSN_DEXTRA, SBX_DV_REF, DVG_NOT_BUILT },  /* DPlus: no link code */
-    { HSN_DEXTRA, SBX_DV_DCS, DVG_NOT_BUILT },  /* DCS: no link code */
-    { HSN_DEXTRA, SBX_DV_XLX, DVG_NOT_BUILT },
+    { HSN_DEXTRA, SBX_DV_XLX, HOW_DEXTRA },     /* XLX runs DExtra: REFL, HOST */
+    { HSN_DEXTRA, SBX_DV_REF, DVG_REF_REG },    /* DPlus: needs D-STAR registration, no open link */
+    { HSN_DEXTRA, SBX_DV_DCS, DVG_DCS_NOPROTO },/* DCS: no open link protocol */
 };
 #define N_ROWS ((int)(sizeof rows / sizeof rows[0]))
 
 static int net_of(int net)
 {
-    return net == HSN_DMR || net == HSN_YSF || net == HSN_M17 ? net : HSN_DEXTRA;
+    return net == HSN_DMR || net == HSN_YSF || net == HSN_M17 || net == HSN_P25 || net == HSN_NXDN ? net : HSN_DEXTRA;
 }
 
 static const struct pick_row *row_of(int net, int kind)
@@ -111,11 +113,13 @@ const char *dvdir_pick_fill(int net, const struct sbx_dv_entry *e, struct dvdir_
 
     memset(f, 0, sizeof *f);
     switch (dvdir_pick_grey(net, e->kind, e->supported)) {
-    case DVG_OK:        break;
-    case DVG_XLX_DMR:   return "XLX: not on the DMR link yet";
-    case DVG_FCS:       return "FCS link not built yet";
-    case DVG_NOT_BUILT: return "link not built yet";
-    default:            return "ShackBox cannot link this one yet";
+    case DVG_OK:          break;
+    case DVG_XLX_DMR:     return "XLX: not on the DMR link yet";
+    case DVG_FCS:         return "FCS link not built yet";
+    case DVG_REF_REG:     return "REF: needs D-STAR registration";
+    case DVG_DCS_NOPROTO: return "DCS: no open link protocol";
+    case DVG_NOT_BUILT:   return "link not built yet";
+    default:              return "ShackBox cannot link this one yet";
     }
     if (row_of(net, e->kind)->how == HOW_TG) {
         if (!e->number || e->number > 16776415)
@@ -135,8 +139,11 @@ const char *dvdir_pick_fill(int net, const struct sbx_dv_entry *e, struct dvdir_
 
         memcpy(name, e->name, sizeof name);
         name[sizeof name - 1] = 0;
-        if (dextra_ref(name, r))
-            return "not XRF and three digits";
+        /* XRF or XLX: both link with the DExtra code (dextra.c). An XLX
+         * reflector has no xreflector.net name, so its HOST must be in the
+         * directory entry; the firmware links it by host. */
+        if (dextra_dstar_ref(name, r, 0))
+            return "not XRF or XLX";
         if (!dextra_host_ok(host))
             return "host: letters, digits, '.', '-'";
         f->dextra = 1;
@@ -153,6 +160,8 @@ const char *dvdir_pick_fill(int net, const struct sbx_dv_entry *e, struct dvdir_
         format(f->port, sizeof f->port, "%d", (int)e->port);
     if (row_of(net, e->kind)->how == HOW_M17 && e->module >= 'A' && e->module <= 'Z')
         f->mod = (char)e->module;
+    if (row_of(net, e->kind)->how == HOW_NXDN && e->number >= 1 && e->number <= 65535)
+        f->nxdn_tg = e->number;
     return 0;
 }
 
@@ -191,6 +200,8 @@ const char *dvdir_pick_apply(struct settings *s, const struct dvdir_fill *f)
         return why;
     if (f->mod >= 'A' && f->mod <= 'Z')
         s->hsx_mod = (uint8_t)f->mod;   /* M17: the module (SETUP's MOD cycles) */
+    if (f->nxdn_tg)
+        s->hsx_tg = f->nxdn_tg;         /* NXDN: 1 to 65535, a group call's (as typing it) */
     return 0;
 }
 

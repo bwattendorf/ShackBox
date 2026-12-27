@@ -72,17 +72,49 @@ want a byte-for-byte re-read and a bench check against a live reflector.
 | **YSF reflector** (UDP 42000) | Vexillum `https://vexdv.io/reference/ysf/` (as above); N6JET states Vexillum's YSF **follows the MMDVM YSFReflector convention** | Same as P25 | **Yes** — and this one tracks the mainstream hobby protocol | Closest to interoperable: N6JET reports a hotspot logs in with the usual YSFReflector poll. `YSFP`/`YSFU`/`YSFD`/`YSFS` tags and ports are widely published. Byte offsets (42-byte `YSFS` status, `frame[34] & 0x01` end bit) still want a byte-level re-read + bench check. |
 | **FCS rooms** (UDP 42001) | **Room naming only** — N6JET `https://www.n6jet.com/ysf-ycs-fcs-reflectors.html` (`FCS00nnn`, `FCSxxx-yy`) and the port at `dv-ports-guide.html` | N6JET: no licence stated (public facts) | Naming: **yes.** Native FCS connect/ping handshake: **no clean source found** | `crates/hsnet` builds **only** FCS room-name validation, not the native FCS link. Correctly left out; needs a citable byte-level source or an operator packet capture. Many clients reach FCS via a YSF→FCS gateway using the YSF framing. |
 | **D-STAR DExtra** (XRF, UDP 30001) | Vexillum `https://vexdv.io/reference/dextra/` (page exists, sidebar-confirmed) and `https://vexdv.io/developers/reflector-availability/` (shows D-STAR `DEXP`/`DEXO` byte layout) | Vexillum docs: "all rights reserved" (published docs) | **Yes** — a public byte-level description exists | DExtra linking lives in the firmware (`dextra.c`), built from this reference; `crates/hsnet::dstar` adds only XRF *addressing*. Clean. |
-| **D-STAR DPlus** (REF, UDP 20001) | **Addressing only** (name/module/port = public Icom/community convention). **No** citable non-GPL byte-level description of the DPlus *link handshake* found | Public convention (facts) for the naming | Addressing: **yes.** Link handshake: **no clean source** | `crates/hsnet` builds only `REF` name/module/port parsing; the DPlus connect/poll/voice packets are **not** built (would need reflector/gateway source — off-limits — or guessed bytes). Correctly left out. |
-| **D-STAR DCS** (UDP 30051) | **Addressing only** (as DPlus) | Public convention (facts) | Addressing: **yes.** Link handshake: **no clean source** | Same as DPlus: `DCS` name/module/port only; the native DCS handshake is not built. The one protocol wiki the prior session found (`ycs-wiki.xreflector.net`) served a wrong-host TLS cert and was not bypassed. |
+| **D-STAR XLX** (reached on UDP 30001) | F4FXL "REF, XRF, DCS, XLX: what's the difference?" `https://f4fxl.org/ref-xrf-dcs-xlx-whats-the-difference` (read 2026-12-26): an XLX reflector *runs the REF, XRF and DCS protocols* plus its own interlink, and a client reaches an XLX module with the DExtra protocol ("to reach XLX208 module C you use XRF208C ... not XLX208C") | Published article (facts) | **Yes — through DExtra.** XLX needs no new link code: it speaks DExtra, which is already built | **Built (RC1 job 14).** The hotspot links XLX via DExtra: `dextra_dstar_ref` accepts `XLX`+3 characters, `configure_link` reaches it by host (no xreflector.net DNS for XLX), and DV GW SETUP's LIST makes XLX pickable under D-STAR. `crates/hsnet::dstar::Family::Xlx::link_with()` returns `Xrf`. XLX is also reachable on DMR and Fusion with transcoding; those use the existing DMR / YSF networks pointed at the XLX's DMR / YSF module (configuration, no new protocol). |
+| **D-STAR DPlus** (REF, UDP 20001) | **Addressing only** (name/module/port = public Icom/community convention). **No** citable non-GPL byte-level description of the DPlus *link handshake* found (re-searched 2026-12-26) | Public convention (facts) for the naming | Addressing: **yes.** Link handshake: **no clean source**, and see the registration note | `crates/hsnet` builds only `REF` name/module/port parsing; the DPlus connect/poll/voice packets are **not** built. **Two blockers, not one:** (a) no citable non-GPL byte-level handshake (off-limits gateway source only); (b) DPlus reflectors accept a link only from a callsign **registered in the D-STAR "US Trust" gateway system** (F4FXL, same page: "DPlus requires US-Trust registration") — a closed registration ShackBox cannot satisfy on its own, so even a correct protocol would be refused for an unregistered call. The LIST greys REF with "REF: needs D-STAR registration". Correctly left out. |
+| **D-STAR DCS** (UDP 30051) | **Addressing only** (as DPlus). Re-searched 2026-12-26: the Vexillum reference has **no** DCS page; the qsl.net/KB9MWR DCS pages and `DSTARUncovered.pdf` describe the over-the-air stream, not the reflector link | Public convention (facts) | Addressing: **yes.** Link handshake: **no clean source** | Same as DPlus's blocker (a): `DCS` name/module/port only; the native DCS handshake is not built (byte-level form lives only in GPL gateway source). The LIST greys DCS with "DCS: no open link protocol". |
+
+## RC1 job 14 (2026-12-26): XLX linked, DCS/REF/FCS re-researched
+
+Job 14 of `docs/cloud/RC1_JOBS.md` asked for DCS, XLX and FCS "from published
+descriptions", REF "as far as it can be done without a closed registration",
+and to "say what is not possible". The research was repeated:
+
+- **XLX — now linkable, through DExtra.** An XLX reflector runs the DExtra
+  protocol (F4FXL, above), which ShackBox already has (`dextra.c`). So XLX
+  needed no new link code: the hotspot now recognises `XLX`+3-character names
+  and links them with the existing DExtra link, by host (XLX has no
+  `xreflector.net` DNS). DV GW SETUP's LIST makes XLX pickable under the
+  D-STAR network. Still to see on the radio: an actual link to a live XLX
+  module and audio.
+- **DCS, native FCS, DPlus link handshakes — still no citable source.** The
+  Vexillum reference has pages only for DExtra, DMR, M17, NXDN, P25, VAFM and
+  YSF (confirmed again 2026-12-26: no DCS/DPlus/FCS pages, no XLX page). The
+  qsl.net/KB9MWR D-STAR documents (`DSTARUncovered.pdf`, the DCS-reflectors
+  overview, the ON1ARF "formats of files and UDP-streams" PDF) describe the
+  over-the-air / gateway stream, not the reflector link handshakes. The
+  byte-level form of the DCS/DPlus/FCS link handshakes is published only in
+  GPL gateway/reflector source (ircDDBGateway, xlxd, YSFClients, …), which is
+  off-limits. They remain addressing-only, correctly not built.
+- **REF (DPlus) additionally needs a closed registration.** Even with a
+  correct protocol, a DPlus reflector links only a callsign registered in the
+  D-STAR "US Trust" gateway system — a registration ShackBox cannot grant
+  itself. This is the "what is not possible" the job asked to state.
+
+No settings byte was used for job 14 (XLX rides the existing D-STAR network,
+host and module); `pad_j14` stays reserved at 0.
 
 ### Clean-room verdict
 
-No off-limits GPL/closed source needed to be read to build `crates/hsnet` as
-scoped. Every format it *does* build has a public, non-GPL description
-(Vexillum's published reference pages and the N6JET guides); the two places
-where no clean public byte-level source exists (native FCS, and the DPlus/DCS
-link handshakes) are exactly the places the crate **declined to build** and
-left as addressing-only. That is the correct clean-room outcome.
+No off-limits GPL/closed source needed to be read to build `crates/hsnet` or
+the XLX linking as scoped. Every format that *is* built has a public, non-GPL
+description (Vexillum's published reference pages, the N6JET guides, the F4FXL
+article); the places where no clean public byte-level source exists (native
+FCS, and the DPlus/DCS link handshakes) are exactly the places that **declined
+to build** and were left as addressing-only. That is the correct clean-room
+outcome.
 
 Two provenance qualifications for the record:
 
@@ -200,7 +232,12 @@ the operator actually links to before it is relied on.
 4. **Native FCS and the DPlus/DCS link handshakes have no clean public byte
    source** and are deliberately not built (addressing only). Finishing them
    later needs a citable description or a packet capture from a reflector the
-   operator runs.
+   operator runs. **DPlus (REF) also needs US-Trust registration**, so it
+   cannot be offered even with the protocol. **XLX is now linked via DExtra**
+   (RC1 job 14, see the dated section above): XLX needs none of this because
+   it speaks the DExtra protocol the firmware already has. A capture to
+   finish FCS/DCS/DPlus must come from a reflector the operator runs
+   themselves, never from off-limits gateway source.
 5. The byte-level content of the Vexillum P25/NXDN/YSF/DExtra reference pages
    was **not re-fetched this session** (pages exist, but were not search-
    indexed and the scheduled run had no approver for a direct fetch). A later
@@ -209,8 +246,15 @@ the operator actually links to before it is relied on.
 
 ## Sources
 
+- F4FXL, "REF, XRF, DCS, XLX: what's the difference?" (published article, no
+  licence stated), read 2026-12-26,
+  `https://f4fxl.org/ref-xrf-dcs-xlx-whats-the-difference`: XLX runs the
+  REF/XRF/DCS protocols plus its own interlink and is reached via DExtra
+  ("XRF208C ... not XLX208C"); DPlus (REF) requires US-Trust registration.
+  (RC1 job 14.)
 - Vexillum reflector docs (© 2026 KC1AWV, Vexillum Developers, et al. All
-  rights reserved), read 2026-12-22:
+  rights reserved), read 2026-12-22 (re-checked 2026-12-26: still no
+  DCS/DPlus/FCS/XLX reference page):
   - `https://vexdv.io/`
   - `https://vexdv.io/reference/vafm/` (read in full; confirms the P25/NXDN/
     YSF/DExtra reference pages exist via its sidebar)

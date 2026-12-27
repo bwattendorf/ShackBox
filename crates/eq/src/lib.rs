@@ -40,6 +40,11 @@ pub const USER_MIN_DB10: i16 = -120;
 pub const USER_MAX_DB10: i16 = 120;
 /// Lowest frequency the "no gain" rule covers, Hz.
 pub const NO_GAIN_ABOVE_HZ: u32 = 3_000;
+/// Lowest frequency the microphone curve's "no gain anywhere" rule covers,
+/// Hz (see [`design_mic`]): low enough to take in the whole voice band, so
+/// the loudest point of a microphone curve is at most the level that went
+/// in, never above it.
+pub const MIC_CAP_FROM_HZ: u32 = 20;
 
 /// A preset.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -134,7 +139,13 @@ impl Curve {
     /// The largest gain from 3 kHz up to just below half the rate, on a
     /// grid of `step_hz`.
     pub fn max_db_above_3k(&self, step_hz: u32) -> f64 {
-        max_above(self.sections(), self.rate, step_hz)
+        max_from(self.sections(), self.rate, NO_GAIN_ABOVE_HZ, step_hz)
+    }
+
+    /// The largest gain from `from_hz` up to just below half the rate, on a
+    /// grid of `step_hz`.
+    pub fn max_db_from(&self, from_hz: u32, step_hz: u32) -> f64 {
+        max_from(self.sections(), self.rate, from_hz, step_hz)
     }
 }
 
@@ -166,10 +177,10 @@ fn response_db(s: &[Biquad], rate: u32, f_hz: f64) -> f64 {
     db
 }
 
-fn max_above(s: &[Biquad], rate: u32, step_hz: u32) -> f64 {
+fn max_from(s: &[Biquad], rate: u32, from_hz: u32, step_hz: u32) -> f64 {
     let step = step_hz.max(1);
     let top = rate / 2;
-    let mut f = NO_GAIN_ABOVE_HZ;
+    let mut f = from_hz.max(1);
     let mut max = f64::NEG_INFINITY;
     while f < top {
         let db = response_db(s, rate, f64::from(f));
@@ -277,7 +288,34 @@ fn quantise(c: [f64; 5]) -> Result<Biquad, EqError> {
 /// Design `preset` at `rate`. `user_db10` (tenths of a dB, one per
 /// [`USER_BANDS`]) is used only by [`Preset::User`], and checked against
 /// the hard range even then.
+///
+/// The curve is lowered as a whole until it has no gain above
+/// [`NO_GAIN_ABOVE_HZ`] (the rule that keeps a transmitted SSB signal
+/// narrow). For a microphone curve that must never raise the level at any
+/// frequency, use [`design_mic`] instead.
 pub fn design(preset: Preset, rate: u32, user_db10: &[i16; 5]) -> Result<Curve, EqError> {
+    design_capped(preset, rate, user_db10, NO_GAIN_ABOVE_HZ, 10)
+}
+
+/// Design `preset` at `rate` as a microphone curve: the same shape as
+/// [`design`], but lowered as a whole until **no frequency is above 0 dB**
+/// (the cap runs from [`MIC_CAP_FROM_HZ`] up). So its loudest point is at
+/// most the level that went in; a preset that would lift a band (the
+/// presence or low-shelf curves) becomes that shape cut down, never a
+/// boost, so it cannot overdrive the modulator or widen the signal.
+pub fn design_mic(preset: Preset, rate: u32, user_db10: &[i16; 5]) -> Result<Curve, EqError> {
+    design_capped(preset, rate, user_db10, MIC_CAP_FROM_HZ, 5)
+}
+
+/// Design `preset`, lowering the whole curve until it has no gain above
+/// `cap_from_hz` (scanned on a `scan_step` Hz grid).
+fn design_capped(
+    preset: Preset,
+    rate: u32,
+    user_db10: &[i16; 5],
+    cap_from_hz: u32,
+    scan_step: u32,
+) -> Result<Curve, EqError> {
     if !RATES.contains(&rate) {
         return Err(EqError::BadRate);
     }
@@ -365,15 +403,18 @@ pub fn design(preset: Preset, rate: u32, user_db10: &[i16; 5]) -> Result<Curve, 
     if n == 0 {
         return Ok(c);
     }
-    // The no-gain-above-3-kHz rule, on the quantised curve.
-    let max = c.max_db_above_3k(10);
+    // The no-gain rule, on the quantised curve: lower the whole curve (by
+    // scaling the first section) until nothing above `cap_from_hz` is over
+    // 0 dB. Scaling one section's numerator scales the cascade's magnitude
+    // by the same factor at every frequency.
+    let max = c.max_db_from(cap_from_hz, scan_step);
     if max > 0.0 {
         let k = libm::pow(10.0, -(max + 0.05) / 20.0);
         if let (Some(q), Some(s)) = (c.sections.first_mut(), specs.first()) {
             let [b0, b1, b2, a1, a2] = coefs(*s, rate);
             *q = quantise([b0 * k, b1 * k, b2 * k, a1, a2])?;
         }
-        if c.max_db_above_3k(10) > 0.0 {
+        if c.max_db_from(cap_from_hz, scan_step) > 0.0 {
             return Err(EqError::Widens);
         }
     }

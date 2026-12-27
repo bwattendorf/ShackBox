@@ -1,6 +1,7 @@
 /* The firmware card driver behind cert_store (docs/LOGGING_DESIGN.md B5.3):
  * it fills a struct cert_io with fat.h calls over \SHACKBOX\CONFIG\TQ8, the
- * eight certificate slots Cn.CRT (public) and Cn.SEA (the sealed key). The
+ * eight certificate slots Cn.CRT (the record), Cn.DER (the certificate as the
+ * signed file wants it; public) and Cn.SEA (the sealed key). The
  * pure policy (which slot, the crash-safe add/replace order, zeros over the
  * old file first) is cert_store.c's; this is only the bytes-to-the-card
  * part, so it stays small and ports with the radio. It is the remote (card)
@@ -43,7 +44,7 @@ static int cs_dir(int make, uint32_t *dir)
     if (make) {
         if ((r = sdp_write_dir(SDP_CONFIG, CS_DATE, 0, &cfg)))
             return r;
-        /* 8 pairs of files, "." and "..", and the one written beside an old
+        /* 8 times three files, "." and "..", and one written beside an old
          * one: more than a 512-byte cluster's 16 (fat.c makes no folder longer) */
         return fat_mkdir_n(cfg, CS_DIR, 32, CS_DATE, 0, dir);
     }
@@ -61,7 +62,10 @@ static int cs_dir(int make, uint32_t *dir)
 /* "Cn.CRT" / "Cn.SEA" for @slot into @name (8 bytes enough) */
 static void cs_name(char *name, int slot, int which)
 {
-    format(name, 12, "C%d.%s", slot, which == CERT_WHICH_SEA ? "SEA" : "CRT");
+    const char *ext = which == CERT_WHICH_SEA ? "SEA"
+                      : which == CERT_WHICH_CER ? "DER"
+                                                : "CRT";
+    format(name, 12, "C%d.%s", slot, ext);
 }
 
 /* 1: slot's Cn.SEA is there and begins as a sealed key; 0 not; -1 the card */
@@ -103,13 +107,81 @@ static int cs_read_crt(void *ctx, int slot, uint8_t *buf, uint32_t cap, uint32_t
         return CERT_IO_NONE;
     if (r)
         return -1;
-    if (!size || size > cap || size > CS_ZCAP)
-        return CERT_IO_NONE;            /* not one of ours: the slot counts as free */
     if ((r = cs_has_key(dir, slot)) <= 0)
         return r ? -1 : CERT_IO_NONE;
+    if (!size || size > cap || size > CS_ZCAP)
+        return CERT_IO_BAD;             /* not one of ours, but the key beside it may be */
     if (fat_load(cl, size, (uint8_t *)cs_buf, sizeof cs_buf))   /* whole sectors: @buf is shorter than one */
         return -1;
     memcpy(buf, cs_buf, size);
+    *len = size;
+    return CERT_IO_OK;
+}
+
+static int cs_state(void *ctx, int slot)
+{
+    uint32_t dir, cl, size;
+    char name[12];
+    int r;
+
+    (void)ctx;
+    if ((r = cs_dir(0, &dir)))
+        return r == E_NOFILE ? CERT_AT_EMPTY : -1;
+    if ((r = cs_has_key(dir, slot)))
+        return r < 0 ? -1 : CERT_AT_KEY;
+    for (int which = CERT_WHICH_CRT; which <= CERT_WHICH_CER; which++) {
+        cs_name(name, slot, which);
+        if (!(r = fat_find_in(dir, name, 0, &cl, &size)))
+            return CERT_AT_RESTS;
+        if (r != E_NOFILE)
+            return -1;
+    }
+    return CERT_AT_EMPTY;
+}
+
+/* the sealed key of @slot, for the sender: it is opened in RAM only, under
+ * the passphrase typed then */
+int cert_store_card_key(int slot, uint8_t *buf, uint32_t cap, uint32_t *len)
+{
+    uint32_t dir, cl, size;
+    char name[12];
+
+    if (cs_dir(0, &dir))
+        return -1;
+    cs_name(name, slot, CERT_WHICH_SEA);
+    if (fat_find_in(dir, name, 0, &cl, &size) || !size || size > cap || size > CS_ZCAP ||
+        fat_load(cl, size, (uint8_t *)cs_buf, sizeof cs_buf))
+        return -1;
+    memcpy(buf, cs_buf, size);
+    *len = size;
+    return 0;
+}
+
+/* the certificate itself, for the signed file (B4.2). A slot of a build
+ * before it has none: that certificate has to be loaded again to sign */
+static int cs_read_der(void *ctx, int slot, uint8_t *buf, uint32_t cap, uint32_t *len)
+{
+    uint32_t dir, cl, size;
+    char name[12];
+    int r;
+
+    (void)ctx;
+    if ((r = cs_dir(0, &dir)) == E_NOFILE)
+        return CERT_IO_NONE;
+    if (r)
+        return -1;
+    cs_name(name, slot, CERT_WHICH_CER);
+    if ((r = fat_find_in(dir, name, 0, &cl, &size)) == E_NOFILE)
+        return CERT_IO_NONE;
+    if (r)
+        return -1;
+    if (!size || size > cap || size > CS_ZCAP)
+        return CERT_IO_NONE;            /* not one of ours */
+    if (fat_load(cl, size, (uint8_t *)cs_buf, sizeof cs_buf))   /* whole sectors, aligned: @buf need not be */
+        return -1;
+    memcpy(buf, cs_buf, size);
+    if (buf[0] != 0x30)                 /* a DER SEQUENCE: a wipe cut short left zeros */
+        return CERT_IO_NONE;
     *len = size;
     return CERT_IO_OK;
 }
@@ -165,7 +237,9 @@ static int cs_put(void *ctx, int slot, int which, const uint8_t *buf, uint32_t l
 void cert_store_card_io(struct cert_io *io)
 {
     io->read_crt = cs_read_crt;
+    io->read_der = cs_read_der;
     io->wipe = cs_wipe;
     io->put = cs_put;
+    io->state = cs_state;
     io->ctx = 0;
 }

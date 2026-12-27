@@ -22,8 +22,9 @@ pub const OID_QSO_NOT_AFTER: &str = "1.3.6.1.4.1.12348.1.3";
 /// 1.3.6.1.4.1.12348.1.4 — the DXCC entity number.
 pub const OID_DXCC: &str = "1.3.6.1.4.1.12348.1.4";
 
-/// commonName, 2.5.4.3.
+/// commonName, 2.5.4.3, and organizationName, 2.5.4.10.
 const OID_CN: &str = "2.5.4.3";
+const OID_O: &str = "2.5.4.10";
 
 /// A date, compared as `yyyymmdd`.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -44,6 +45,7 @@ impl Date {
 pub struct CertInfo<'a> {
     pub serial: &'a [u8],
     pub issuer_cn: &'a [u8],
+    pub issuer_o: &'a [u8],
     pub subject_cn: &'a [u8],
     pub not_before: Date,
     pub not_after: Date,
@@ -56,17 +58,21 @@ pub struct CertInfo<'a> {
 }
 
 impl<'a> CertInfo<'a> {
-    /// Is the certificate valid for a QSO on `date` (cert window and, if
-    /// present, the QSO window)? Returns the specific refusal.
+    /// May the certificate sign a QSO of `date`? The QSO range says so, and
+    /// it begins years before the certificate was issued: a renewed one, or
+    /// one of a former call, signs contacts older than itself. Only one
+    /// without a range goes by its own first day; none signs a contact past
+    /// its own end. (That today is not past the end is the caller's to see.)
+    /// Returns the specific refusal.
     pub fn valid_on(&self, date: Date) -> Result<()> {
         let d = date.ord();
-        if d < self.not_before.ord() || d > self.not_after.ord() {
+        if d > self.not_after.ord() {
             return Err(Error::CertNotValidNow);
         }
-        if let Some(nb) = self.qso_not_before {
-            if d < nb.ord() {
-                return Err(Error::DateOutOfRange);
-            }
+        match self.qso_not_before {
+            Some(nb) if d < nb.ord() => return Err(Error::DateOutOfRange),
+            None if d < self.not_before.ord() => return Err(Error::CertNotValidNow),
+            _ => {}
         }
         if let Some(na) = self.qso_not_after {
             if d > na.ord() {
@@ -90,14 +96,15 @@ pub fn parse(der_bytes: &[u8]) -> Result<CertInfo<'_>> {
     let serial = tbs.int()?;
     let _sigalg = tbs.seq()?; // signature AlgorithmIdentifier
     let issuer = tbs.seq()?; // issuer Name
-    let issuer_cn = name_cn(issuer).unwrap_or(&[]);
+    let issuer_cn = name_part(issuer, OID_CN).unwrap_or(&[]);
+    let issuer_o = name_part(issuer, OID_O).unwrap_or(&[]);
 
     let mut validity = tbs.seq()?;
     let not_before = read_time(&mut validity)?;
     let not_after = read_time(&mut validity)?;
 
     let subject = tbs.seq()?;
-    let subject_cn = name_cn(subject).unwrap_or(&[]);
+    let subject_cn = name_part(subject, OID_CN).unwrap_or(&[]);
 
     let (rsa_n, rsa_e) = read_spki(&mut tbs)?;
 
@@ -138,6 +145,7 @@ pub fn parse(der_bytes: &[u8]) -> Result<CertInfo<'_>> {
     Ok(CertInfo {
         serial,
         issuer_cn,
+        issuer_o,
         subject_cn,
         not_before,
         not_after,
@@ -150,8 +158,8 @@ pub fn parse(der_bytes: &[u8]) -> Result<CertInfo<'_>> {
     })
 }
 
-/// The commonName string content from a Name (RDNSequence).
-fn name_cn(name: Reader<'_>) -> Option<&[u8]> {
+/// The string content of the attribute `which` from a Name (RDNSequence).
+fn name_part<'a>(name: Reader<'a>, which: &str) -> Option<&'a [u8]> {
     let mut rdns = name;
     let mut found: Option<&[u8]> = None;
     while !rdns.is_empty() {
@@ -160,7 +168,7 @@ fn name_cn(name: Reader<'_>) -> Option<&[u8]> {
             let mut atv = set.seq().ok()?;
             let oid = atv.oid().ok()?;
             let v = atv.tlv().ok()?;
-            if der::oid_is(oid, OID_CN) {
+            if der::oid_is(oid, which) {
                 found = Some(v.content);
             }
         }

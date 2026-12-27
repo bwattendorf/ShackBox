@@ -75,6 +75,11 @@ int handover_peek(const struct handover *h, struct handover *out);
 int handover_set_seq(struct handover *h, uint32_t seq);
 uint32_t handover_seq(const struct handover *h);
 
+/* the app, before it ends: ShackBox opens @page (menu_nav.h) instead of the
+ * one it was started from. The page it was, or -1 (nothing written) if @h
+ * holds no whole hand-over */
+int handover_set_page(struct handover *h, int page);
+
 #define HANDOVER_TX_ON   1              /* Transmit was ON */
 #define HANDOVER_TX_FPGA 2              /* TX on Test FPGA was allowed */
 #define HANDOVER_TX_CP   4              /* ShackBox is on a code plug channel (launch.h LT_CP): an app that

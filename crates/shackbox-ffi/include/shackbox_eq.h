@@ -42,6 +42,12 @@ struct sbx_eq {
 };
 
 int     sbx_eq_design(int preset, int rate_hz, const int16_t *user_db10, struct sbx_eq *out); /* 0, or -SBX_EQ_E_* */
+/* the microphone curve: the same shape, lowered so no frequency is above
+ * 0 dB (the loudest point is at most the level that went in), so it never
+ * overdrives the modulator or widens the signal. Use this one for the
+ * transmit microphone; sbx_eq_design (gain above the lows allowed below
+ * 3 kHz) for receive. 0, or -SBX_EQ_E_*. */
+int     sbx_eq_design_mic(int preset, int rate_hz, const int16_t *user_db10, struct sbx_eq *out);
 void    sbx_eq_reset(struct sbx_eq *e);
 int     sbx_eq_run(struct sbx_eq *e, int16_t *buf, int n);       /* in place: 0, or -1 */
 int32_t sbx_eq_response_mdb(const struct sbx_eq *e, int freq_hz); /* 0.001 dB; INT32_MIN if bad */

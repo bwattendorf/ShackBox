@@ -50,6 +50,9 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
                             library's records, read only here: docs/LOOKUPS.md), new here
                             CODEPLUG.BIN (the code plug, made by the builder on the web
                             site, read only, a block at a time: docs/CODEPLUG.md), new here
+                            ALLSTAR.TXT (the AllStar node's config: ON, NODE, SERVER, PORT,
+                            PASSWORD; the node password private, never logged: docs/ALLSTAR.md),
+                            new here
                             KP.JSN, F107.JSN, XRAY.JSN, DSOLAR.TXT, DGEOMAG.TXT (NOAA SWPC
                             solar files you copy there for the HamClock web page, read only:
                             docs/HAMCLOCK_WEB.md)
@@ -330,16 +333,28 @@ KIND=icons
   file, allocates nothing and is tested on cut-off files, random bytes and
   random changes to a good file (`src/tests/test_pack.c`).
 
-Phase 1 has the parser only: nothing loads a pack yet.
+The parser (`pack.c`) is used through one gate, `fs/pack_card.c`
+(`pack_card_read`): it reads a folder's `PACK.TXT` into a small heap block,
+checks it for the kind wanted, and leaves the built-in default in place on
+anything wrong (no file, bad, oversize, wrong kind, no heap, a card error),
+with the reason for the log. `app/card_packs.c` drives it at start for the
+font and icon folders (below); a damaged pack never stops the start.
 
 ## Phase 2
 
 - `\SHACKBOX\LANG\`: one text file a language (en, ja, fr ..), every UI
   string from it, none hard-coded;
-- `\SHACKBOX\FONTS\`: fonts loaded from the card, not flash (Japanese needs
-  a large CJK font);
-- `\SHACKBOX\ICONS\<pack>\`: the default pack and the user's, picked in a
-  setting (our own drawings: no Icom or Yaesu artwork);
+- (done: `\SHACKBOX\FONTS\`, a UI font pack: `PACK.TXT` (`KIND=fonts`) +
+  `UI.FNT` (the SBXFONT1 file, `tools/lang_font.py`). Its faces become the
+  built-in text fonts' fallback, so the pack adds glyph coverage and the
+  built-in Latin faces stay primary. Off with the UI-font setting byte, or
+  when a translation's own font is already in use, which wins.
+  `app/card_packs.c`, `src/tests/test_card_packs.c`);
+- (part done: `\SHACKBOX\ICONS\<pack>\`, icon packs, one subfolder each with
+  a `PACK.TXT` (`KIND=icons`). The valid packs are found, listed and logged
+  at start (`card_packs_icons_found`, for a later SET row and the renderer);
+  drawing a pack's icons is the next step, since the icons are drawn shapes
+  in code today. Our own drawings: no Icom or Yaesu artwork);
 - (done: `\SHACKBOX\THEMES\`, colour themes from SET > Display's
   editor or a PC, checked on load (docs/THEMES.md); themes of sizes and
   controls, not only colours, are still to come);

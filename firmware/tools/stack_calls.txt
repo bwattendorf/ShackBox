@@ -145,7 +145,7 @@ nxdn_rx_samples: nxdn.c:on_frame
 on_bit: voice_in pic_tap
 dmr.c:on_burst: voice_in
 on_symbol: voice_in
-nxdn.c:on_frame: voice_in
+nxdn.c:take: voice_in
 ysf.c:voice: voice_in
 p25.c:voice: voice_in
 dstar.c:call_begin: pic_tap

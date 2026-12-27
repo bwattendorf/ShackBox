@@ -50,7 +50,7 @@ int cert_confirm_flags(const struct cert_fields *c, struct cert_date today,
         flags |= CERT_W_NON_ARRL;
 
     for (i = 0; i < n_loaded; i++) {
-        if (loaded[i].dxcc == c->dxcc &&
+        if (loaded[i].dxcc == c->dxcc && !loaded[i].issuer_is_arrl == !c->issuer_is_arrl &&
             call_eq((const char *)loaded[i].call, (const char *)c->call)) {
             flags |= CERT_W_REPLACE;
             break;

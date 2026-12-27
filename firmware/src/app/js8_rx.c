@@ -73,6 +73,16 @@ uint32_t js8_rx_seq(void)
     return seq;
 }
 
+uint32_t js8_rx_total(void)
+{
+    uint32_t w;
+
+    taskENTER_CRITICAL();
+    w = lines_w;
+    taskEXIT_CRITICAL();
+    return w;
+}
+
 void js8_rx_clear(void)
 {
     taskENTER_CRITICAL();

@@ -70,6 +70,25 @@ int kmem_locked_why(int wpm);
  * a new card) */
 int kmem_wpm(void);
 
+/* A kmem_send result turned into a plain note code, for a page that may
+ * not name the transmit codes itself (the contest page, which the
+ * transmit-path audit keeps clear of transmit identifiers,
+ * tools/test_tx_paths.py). @r is kmem_send's return, @wpm the speed it was
+ * asked at (to tell a speed refusal from a busy one). The detail of a
+ * refusal is still on the KEYER page (kmem_tx_why); this is one of: */
+enum {
+    KMEM_NOTE_SENT,     /* the message went out or waits for the radio task */
+    KMEM_NOTE_OFF,      /* SET > Function > Transmit is OFF */
+    KMEM_NOTE_NOMODE,   /* not a CW mode now (or a receive-only mode/page) */
+    KMEM_NOTE_SPEED,    /* KEY SPEED outside the keyer's range */
+    KMEM_NOTE_BUSY,     /* a message is still going out */
+    KMEM_NOTE_TOOLONG,  /* longer than the keyer sends at once */
+    KMEM_NOTE_BAD,      /* the memory could not be filled in (an empty or unknown field) */
+    KMEM_NOTE_REFUSED,  /* transmit refused for another reason (see the KEYER page) */
+    KMEM_NOTE_N,
+};
+int kmem_send_note(int r, int wpm);
+
 /* The KEYER page's TX line (kmem_ui.c): what the last kmem_send came to.
  *   TXG_TX_OFF      Transmit is OFF now (first, SEND or not)
  *   KMEM_TX_NONE    nothing to say: no SEND since kmem_tx_clear, or the

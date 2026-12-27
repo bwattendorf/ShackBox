@@ -134,6 +134,15 @@ transmitter here: only what row 11 hears on a network.
 | 11 | Hotspot linked: a private call from the network, if one can be made | the same alert, once |
 | 12 | A private call while the radio sends (a dummy load, at the bench only, on the owner's yes) | the note and the beep after the over, not in it |
 
+### Hotspot keys and "NXDN heard"
+
+| # | Do | Expect |
+| --- | --- | --- |
+| 1 | DV GW, SETUP > NET on each network; touch the second key, MOD and HOST, then EXIT | the network's own list, talk group or field; nothing changed, LINK still OFF, RF TX as it was |
+| 2 | NXDN48 and then NXDN96 on an empty channel, squelch open, 10 minutes each, SET > DV Modes > NXDN open | "Heard" does not change (`voc`: calls stay 0) |
+| 3 | DV GW, RF MODE AUTO with NXDN on, nobody transmitting, 10 minutes | the page never says "NXDN heard" |
+| 4 | A real NXDN handheld or repeater, strong and weak | heard as soon as before |
+
 ## 6. Transmit, at the bench only
 
 Not for the first evening. Into a dummy load through the attenuator, Max TX
@@ -596,25 +605,115 @@ its lowest and the dummy load on:
    `cannot tell if the channel is free (SQL)`. `fm status on`: keys.
 22. Transmit OFF again.
 
-## 8. LOG SEND: loading a certificate (receive only)
+## 8. LOG SEND: a certificate, and the log signed (receive only)
 
 A made-up certificate on the card: `q0xyz_keyspass.p12` from
 `tools/shackbox-tq8/testdata`, its password `QTH FN42 4 LOWLANDS`. Transmit
-OFF. Nothing is sent to any service.
+OFF. **Sending stays OFF in 1 to 12**, and the made-up certificate is never
+sent to LoTW: 13 to 17 stop before a byte goes. **The link** (19 to 27) sends
+nothing either and needs no certificate: it can be done first.
+
+Loading:
 
 1. Wi-Fi ON: MENU > DIGITAL > LOG SEND, LOAD NEW, ON THE CARD, the file, the
    password, YES, the place, PASSPHRASE twice. DONE comes; note the seconds
-   from the last ENT (5 to 10 expected) and that the screen and the clock go
-   on meanwhile.
+   from the last ENT (2.5 to 3.5 expected) and that the screen and the clock
+   go on meanwhile. The log's "worked ... ms" of that piece is the time of
+   50,000 rounds: write it down, the number of rounds is set by it.
+   CONFIRM, the list and its details say TEST certificate, in amber.
 2. DELETE: the `.P12` is gone from the card. The list shows Q0XYZ.
 3. Wi-Fi OFF, the power off and on: the same again. SEAL says that the
    module is started for a moment; it takes some seconds more, and Wi-Fi is
    still OFF after (no address, no name on the network).
-4. At the password half typed: EXIT, MENU, the card pulled, the microphone's
-   key pressed, five minutes of nothing. Each goes back to the list with its
-   reason and asks for everything again.
-5. With the GPS's time in: CONFIRM does not say that the date is not known.
+4. The keys: a passphrase with small letters, capitals and signs; SHOW shows
+   it only while it is held.
+5. At the password half typed, each on its own: EXIT, MENU, the card pulled,
+   the microphone's key pressed, five minutes of nothing. Each goes back to
+   the list with its reason and asks for everything again.
+6. POWER held at the password half typed: the radio goes off as always (its
+   lights too), and on again asks for everything again.
+7. While the password's keys are open: `shot` over USB and over Wi-Fi is
+   refused; a browser at the radio's address shows no screen and no keys (the
+   app serves no such page); the browser's keyboard types nothing into them.
+   On the radio's own main screen after EXIT the mirror works again.
+8. With the GPS's time in: CONFIRM does not say that the date is not known.
    Without it: it does, and YES is still there.
-6. REMOVE twice: Q0XYZ is gone, and still gone after the power was off.
-7. `get` of the `.P12`, and of `C0.SEA` and `C0.CRT` in
-   `\SHACKBOX\CONFIG\TQ8`, over USB: refused.
+9. FROM THE WEB PAGE is grey and says that it is not in this version. With
+   Wi-Fi joined, CONSOLE=ON and a CONSOLE_PASSWORD, the radio's address
+   answers nothing at all while the app runs (ports 80 and 23).
+10. REMOVE twice: Q0XYZ is gone, and still gone after the power was off.
+11. `get` of the `.P12`, and of `C0.SEA`, `C0.DER` and `C0.CRT` in
+    `\SHACKBOX\CONFIG\TQ8`, over USB: refused.
+12. After every piece of the app's sums the log has a line "worked ... ms,
+    ... bytes of the stack left": note the least of 1, 14 and 17 (2048
+    bytes wanted; the build's check says at least 2512).
+
+Sending (a card with a made-up log of Q calls, one of them by a repeater and
+one with a typed time). First with the TEST certificate of 1: SEND says that it
+is never sent and asks for no passphrase; SIGN TO CARD makes `X......A.TQ8`,
+and the counts stay as they were. Then REMOVE it and load `q0xyz_form.p12`
+(the same password; made up too, but its issuer's names read as the ARRL's).
+**With that one never have both switches ON on a network with internet.**
+Before you remove the TEST certificate, once: on a PC change `ARRL 0` to
+`ARRL 1` in `C0.CRT` (`\SHACKBOX\CONFIG\TQ8`). The list must say "damaged" and
+SEND must find no certificate for the contacts. Change it back.
+
+13. The first SEND shows what is sent and to whom; both switches are OFF, and
+    SEND with them OFF says so. SET > reset the settings: OFF again with the
+    same card.
+14. Wi-Fi OFF and both switches OFF: SIGN TO CARD asks for the passphrase,
+    signs (note the seconds for 100 contacts, and that the clock goes on),
+    and names the file. It is in `\SHACKBOX\LOGS\TQ8`; the counts say "Signed,
+    not sent". The power off and on: still so, and SIGN TO CARD says that
+    nothing waits.
+15. Wi-Fi joined to a network **without internet**, then Sending and LoTW ON:
+    SEND asks for no passphrase, says that LoTW could not be reached, and
+    where the file is. Nothing was sent. Both switches OFF again.
+16. FILES: MARK AS SENT asks first; the return key instead leaves it as it
+    was; YES, SENT counts the contacts as "Sent by you", and nothing waits.
+    Sign another, delete its file on a computer: FILES says that it is not on
+    the card, and SIGN ANEW makes the contacts wait again.
+17. STOP while it signs, POWER while it signs, the card pulled while it signs:
+    each ends it; the counts are right the next time and nothing waits twice.
+    After POWER and after `restart` in the middle of it the log has no "the
+    worker did not end"; if it has, write down what was being done.
+    HELD names the repeater's and the typed time's contact with the reason.
+    While the passphrase is typed and while it signs, `md` over USB is refused;
+    after it, it reads again.
+18. The owner alone, with the owner's own certificate and two or three real
+    contacts: SIGN TO CARD, and the file uploaded on the LoTW web site from a
+    PC; LoTW's own page says if it took it. Then MARK AS SENT. SEND over Wi-Fi
+    only if CHECK LINK (19, 21) says YES.
+
+The link (Wi-Fi joined, on the internet; the GPS's time in; both switches OFF):
+
+19. **Root certificates OFF** (SET > WLAN Set; it is OFF as delivered). LOG SEND,
+    SEND, **CHECK LINK**. Write down the whole answer and the number.
+    - YES, "with no root certificate of ours": the module's own catalog does it.
+      Say so; 20 and 21 are still wanted.
+    - NO, "no root certificate to check it by (module error -453)", the line
+      "Root certificates is OFF in SET" and the key WLAN SET: as expected.
+20. Touch **WLAN SET** (or go there): ShackBox starts on SET > WLAN Set. CHANGE,
+    read it, **ON**, the return key. With Wi-Fi joined the row says "ON, 6 of 6
+    in the chip" within some seconds. "Not taken by the chip" and a number: stop,
+    write it down. The log says "roots on the module: 6/6" and how many
+    were written.
+21. LOG SEND, SEND, **CHECK LINK** again.
+    - YES, "Checked by ShackBox's root certificate": done.
+    - NO with **-468**, "not in the Wi-Fi chip's own list": our file was read,
+      and TI's catalog in the module does not have that root. Stop here. Nothing
+      was sent and nothing is to be switched off; the choices are in
+      docs/cloud/b4-wifi-roots.md.
+    - NO with another number: write it down with the log.
+22. Over USB: `logsend link`, then `logsend`: the same answer. Over Wi-Fi (the
+    network console) an app serves no console at all; there is nothing to try.
+23. The power off and on, CHECK LINK: the same answer. The log says
+    "roots on the module: 6/6" and nothing of any being written.
+24. Wrong date: with no GPS and a clock set two years ahead, CHECK LINK says NO,
+    the certificate's dates (or that the time is not known). Set the clock right.
+25. Wi-Fi off: CHECK LINK says "Not tried". STOP while it connects ends it.
+26. With the row ON: WEATHER gets its forecast, a search for updates works, and
+    the Winlink gateway list loads or says why, as with the row OFF. The same
+    three with it OFF again.
+27. SET > reset the settings: the row is OFF again.
+

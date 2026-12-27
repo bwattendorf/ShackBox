@@ -160,4 +160,8 @@ struct app_kit_span {
 };
 int app_kit_spans(struct app_kit_span *out, int max);
 
+/* the remote task, in app_def.leaving(): it waits, it does not hang (the
+ * watchdog wants that task's word every 5 s; each wait there has its own end) */
+void app_kit_waiting(void);
+
 #endif

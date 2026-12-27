@@ -997,21 +997,24 @@ static void configure_link(struct hs_run *k, struct settings *s, const char *cal
 {
     char ref[DEXTRA_REF_LEN + 1], host[DEXTRA_HOST_MAX + 1];
     uint32_t ip = 0;
-    int ok_call = call[0] != 0, ok_ref, want, from, list_n, list_bad, net = hs_net_of(s);
+    int ok_call = call[0] != 0, ok_ref, want, from, list_n, list_bad, net = hs_net_of(s), is_xlx = 0;
     uint16_t lport;
     const char *list;
     char mod;
 
     s->hs_ref[sizeof s->hs_ref - 1] = 0;
     s->hs_host[sizeof s->hs_host - 1] = 0;
-    ok_ref = !dextra_ref(s->hs_ref, ref);
+    ok_ref = !dextra_dstar_ref(s->hs_ref, ref, &is_xlx);
     mod = s->hs_mod >= 'A' && s->hs_mod <= 'Z' ? (char)s->hs_mod : 'A';
     /* DExtra's host: HOST as typed; else the REFL in the card's list
        (REFLECT.CSV, refl_list.h); else its old xreflector.net name (none
-       of those resolve now, seen 2026-12-23: kept as the last resort) */
+       of those resolve now, seen 2026-12-23: kept as the last resort).
+       An XLX reflector has no xreflector.net name: its host must come from
+       HOST or REFLECT.CSV (XLX runs the DExtra protocol, so the link is the
+       same DExtra link from here on). */
     list = hs_card_refl(&list_n, &list_bad);
     from = refl_pick(list, HSN_DEXTRA, s->hs_host, ok_ref ? ref : "", host, sizeof host, &lport);
-    if (from == REFL_NONE && ok_ref) {
+    if (from == REFL_NONE && ok_ref && !is_xlx) {
         dextra_ref_host(ref, host, sizeof host);
         from = REFL_OLD;
     }
@@ -1607,8 +1610,8 @@ const char *hotspot_set_ref(const char *ref)
     struct settings s;
     char r[DEXTRA_REF_LEN + 1];
 
-    if (dextra_ref(ref, r))
-        return "XRF and three digits";
+    if (dextra_dstar_ref(ref, r, 0))
+        return "XRF and 3 digits, or XLX and 3 characters";
     settings_get(&s);
     memset(s.hs_ref, 0, sizeof s.hs_ref);
     memcpy(s.hs_ref, r, DEXTRA_REF_LEN);

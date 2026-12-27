@@ -428,14 +428,14 @@ static void ending(void)
     CHECK_EQ(gen_tx_result(), GEN_TX_STOPPED);
     tx_guard_set_enabled(1);
     sbx_rtty_tx_stop();
-    /* refused by radio.c (tx_guard): never on, given up after 500 ms */
+    /* refused by radio.c (tx_guard): never on, given up after GEN_TX_REFUSED_MS */
     reset();
     CHECK_EQ(rtty_tx_send("CQ", 0, 2125, 170, 0, HZ_14, RADIO_USB), TXG_OK);
     host_rtos_ticks += 400;
     gen_tx_poll();
     rtty_tx_poll();
     CHECK_EQ(rtty_tx_on_air(), 1);
-    host_rtos_ticks += 200;
+    host_rtos_ticks += GEN_TX_REFUSED_MS - 400 + 1;
     gen_tx_poll();
     rtty_tx_poll();
     CHECK_EQ(rtty_tx_on_air(), 0);

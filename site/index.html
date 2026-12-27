@@ -50,7 +50,7 @@
   <div class="stars" aria-hidden="true"></div>
   <div class="hero-in">
     <div class="hero-text">
-      <p class="pill"><span class="dot" aria-hidden="true"></span> <span id="version">Beta</span> &middot; free &middot; MIT licence</p>
+      <p class="pill"><span class="dot" aria-hidden="true"></span> <span id="version">Release candidate</span> &middot; free &middot; MIT licence</p>
       <h1 id="hero-h">Shack<b>Box</b></h1>
       <p class="motto">Built for the end of the world, tested on a back road in Rhode Island.</p>
       <p class="tagline">Open replacement firmware for the <span class="nw">Icom IC-705</span> that puts digital modes,
@@ -61,7 +61,7 @@
         <a class="btn primary" href="install/">Open the web installer</a>
         <a class="btn ghost" href="#get">Downloads</a>
       </div>
-      <p class="fine">Beta. Transmit starts OFF; full power (10 W) once you turn it on, not yet calibrated by band.
+      <p class="fine">Release candidate, still for testers. Transmit starts OFF; full power (10 W) once you turn it on, not yet calibrated by band.
       Not made or endorsed by Icom. <a href="#safety">Read the safety notes</a>.</p>
     </div>
     <figure class="hero-screen">
@@ -84,7 +84,7 @@
 
 <section class="strip" aria-label="At a glance">
   <ul class="glance">
-    <li><strong>8</strong><span>data-mode receive pages in the firmware: FT8, FT4, WSPR, CW, RTTY, APRS, Hell, SSTV</span></li>
+    <li><strong>42</strong><span>apps on the card: digital modes, decoders, maps, weather, a logbook and more</span></li>
     <li><strong>253</strong><span>screen checks passed by the UI self-test on a real IC-705 with the v0.6.0-beta.0 release card (0 failed, 2 skipped)</span></li>
     <li><strong>0</strong><span>writes to the radio's calibration or stock settings</span></li>
     <li><strong>1</strong><span>short press of POWER to start it; hold for stock</span></li>
@@ -117,13 +117,13 @@
 <section id="features" class="sec alt" aria-labelledby="feat-h">
   <div class="wrap">
     <h2 id="feat-h" class="reveal">What is inside</h2>
-    <p class="lead reveal">Only what exists today, with honest labels. Status as of the current beta;
+    <p class="lead reveal">Only what exists today, with honest labels. Status as of v1.0.0-rc.1;
     the <a href="https://github.com/bwattendorf/ShackBox#status-labels">README</a> has the full tables.</p>
     <ul class="legend reveal" aria-label="What the labels mean">
       <li><span class="chip on">On radio</span> runs on a real IC-705</li>
       <li><span class="chip pc">PC-tested</span> tested on a computer, not yet seen on the radio</li>
       <li><span class="chip rx">RX only</span> never transmits</li>
-      <li><span class="chip tx">TX locked</span> transmit side locked until bench-checked</li>
+      <li><span class="chip tx">TX not proven</span> can transmit once you turn Transmit ON, not yet checked on the air</li>
     </ul>
 
     <article class="feature reveal">
@@ -144,11 +144,12 @@
         <img src="img/ft8.png" width="480" height="272" alt="The FT8 page" loading="lazy"></button>
       <div class="ftext">
         <h3>FT8 and FT4, decoded in the radio</h3>
-        <p class="chips"><span class="chip on">FT8 receive on radio</span> <span class="chip pc">FT4 PC-tested</span> <span class="chip tx">TX locked</span></p>
+        <p class="chips"><span class="chip on">FT8 receive on radio</span> <span class="chip pc">FT4 PC-tested</span> <span class="chip tx">TX not proven</span></p>
         <p>FT8 decodes real signals on the radio (tried on 40 m, where it heard the same stations as
         a PC decoder). Touch a call on the waterfall to pick it; rows show who the call is to and
         how far away. The FT8/FT4 key switches to FT4, which so far has only met synthesised
-        signals. CQ, REPLY and the contact sequencer are built and locked.</p>
+        signals. CQ, REPLY and the contact sequencer are built and open once Transmit is ON; try them
+        into a dummy load first.</p>
       </div>
     </article>
 
@@ -156,12 +157,13 @@
       <button type="button" class="shot" data-full="img/digital-list.png" aria-label="Enlarge: the DIGITAL list">
         <img src="img/digital-list.png" width="480" height="272" alt="MENU, DIGITAL: the list of digital-mode pages" loading="lazy"></button>
       <div class="ftext">
-        <h3>A whole menu of receive modes</h3>
-        <p class="chips"><span class="chip on">Pages on radio</span> <span class="chip pc">Decoders PC-tested</span> <span class="chip rx">RX only</span></p>
-        <p>MENU &gt; DIGITAL holds WSPR, a CW decoder that follows the strongest tone, an RTTY
-        decoder for any shift and 45 to 100 baud, Feld Hell and SSTV (Martin M1/M2). The pages run
-        on the radio; most decoders are proven on recordings and synthetic audio so far, and SSTV
-        has not yet met a real signal.</p>
+        <h3>Forty-two apps on the card</h3>
+        <p class="chips"><span class="chip on">Pages on radio</span> <span class="chip pc">Most apps PC-tested</span></p>
+        <p>WSPR, CW, RTTY, PSK31, Olivia, Hell, SSTV, JS8 and FreeDV; ships (AIS), aircraft (ACARS),
+        pagers, NAVTEX, weather radio alerts and satellites; plus a street map, routes, nets,
+        propagation, DX spots and a Morse trainer. Each is its own file on the card. Most have only
+        been tested on a computer so far, on recordings and made-up signals.
+        <a href="apps/">See the apps</a>.</p>
       </div>
     </article>
 
@@ -170,10 +172,10 @@
         <img src="img/aprs.png" width="480" height="272" alt="The APRS page, waiting for stations" loading="lazy"></button>
       <div class="ftext">
         <h3>APRS and a packet mailbox</h3>
-        <p class="chips"><span class="chip on">Pages on radio</span> <span class="chip pc">PC-tested</span> <span class="chip tx">TX locked</span></p>
-        <p>A station list and a radar view with true distance and bearing, one touch from
-        144.390 MHz. A personal packet BBS on AX.25 connected mode monitors what it hears and keeps
-        mail on the card; answering calls stays locked until the bench checks are done.</p>
+        <p class="chips"><span class="chip on">Pages on radio</span> <span class="chip pc">PC-tested</span> <span class="chip tx">TX not proven</span></p>
+        <p>A station list and a radar view with true distance and bearing, and an offline street map
+        behind it, one touch from 144.390 MHz. A personal packet BBS on AX.25 connected mode monitors what it hears and keeps
+        mail on the card. Beacons and automatic answers never start by themselves after a power-on.</p>
       </div>
     </article>
 
@@ -208,13 +210,14 @@
         keeps them and adds per-mode receive filters. Not re-tested on ShackBox builds.</p>
       </div>
       <div class="card reveal">
-        <h3>Hotspot and Network Terminal</h3>
-        <p>Link to a D-STAR (DExtra), DMR (Homebrew/BrandMeister), YSF or M17 reflector over Wi-Fi
-        and hear it on the speaker, with a dashboard at <code>/hotspot</code> on the radio's web page.
+        <h3>A hotspot in the radio, no Raspberry Pi</h3>
+        <p>D-STAR, DMR, YSF, M17, P25 and NXDN networks over Wi-Fi, from one digital mode to another
+        (cross-mode), with a dashboard at <code>/hotspot</code> on the radio's web page.
         TERM (Terminal mode) lets you talk to the network on the radio's own microphone: the PTT
         goes over Wi-Fi only, the radio <strong>never keys on the air</strong>. Behind its own
         console switch, Transmit ON, and a 3-minute talk limit.
-        <span class="chip pc">PC-tested</span> Not yet tried against a real network.</p>
+        P25 reflectors are listen only, and NXDN ones show who is talking without sound.
+        <span class="chip pc">PC-tested</span></p>
       </div>
       <div class="card reveal">
         <h3>Type from your phone</h3>
@@ -243,19 +246,31 @@
         DTMF goes out in the clear: never use it for locks or alarms. <span class="chip on">Page on radio</span></p>
       </div>
       <div class="card reveal">
-        <h3>Winlink pieces</h3>
-        <p>How far Winlink has got: the ARDOP modem and connection are built and work
-        against the reference ARDOP program on a computer; packet (AX.25) is built;
-        a receive-only VARA HF monitor hears VARA stations and reads their calls (for sending,
-        we are looking at XARA, an open-source MIT modem that says it talks to VARA stations). Still to come: the Winlink
-        login and mail exchange on top of ARDOP or packet, and sending, so the radio
-        can pick up and send email with no computer.
-        <span class="chip pc">PC-tested</span> Not in the firmware yet.</p>
+        <h3>Winlink mail</h3>
+        <p>Pick up and send Winlink mail with no computer: over Wi-Fi, or over the air with ARDOP.
+        Packet is planned for the next release.
+        <span class="chip pc">PC-tested</span> <span class="chip tx">TX not proven</span></p>
+      </div>
+      <div class="card reveal">
+        <h3>One logbook, sent to LoTW from the radio</h3>
+        <p>Every mode writes to one log. LOG SEND signs it on the radio with your own LoTW certificate
+        and sends it over Wi-Fi; it is off until you switch it on. The award page counts your DXCC, WAS,
+        VUCC, POTA and SOTA from that log. <span class="chip pc">PC-tested</span> No real upload yet.</p>
+      </div>
+      <div class="card reveal">
+        <h3>Knows when someone calls you</h3>
+        <p>A digital voice call to your call sign or ID shows a note on any page, with a short beep.
+        It never answers by itself. <span class="chip pc">PC-tested</span></p>
+      </div>
+      <div class="card reveal">
+        <h3>Weather, maps and an emergency page</h3>
+        <p>The forecast and alerts over Wi-Fi, in the US and outside it; an offline street map; and forms
+        and your position for when things go wrong. <span class="chip pc">PC-tested</span></p>
       </div>
       <div class="card reveal">
         <h3>A transmit guard</h3>
         <p>Transmit OFF until you turn it on, nothing keying by itself after a power-on, a Max TX Power ceiling (100 % on a new install), a band-plan
-        allow-list, SWR fold-back and trip, time-out timer and heartbeat. Checked on the bench into a
+        allow-list, SWR fold-back and trip, time-out timer and heartbeat, and, new and PC-tested, less power when the radio is hot or on battery. Checked on the bench into a
         dummy load; power by band <strong>not yet calibrated</strong>.</p>
       </div>
       <div class="card reveal">
@@ -469,8 +484,8 @@
         <h3>Transmit starts OFF</h3>
         <p>SET &gt; Function &gt; Transmit is OFF until you turn it on, then stays as you left it. When you turn it on the radio can
         send its full 10 W: Max TX Power starts at 100 % on a new install (a saved value is kept).
-        Power by band is not yet calibrated. Some of ShackBox's own transmit features (FT8 replies, the SWR sweep, DTMF
-        send, the BBS, the hotspot's transmit) stay locked. PTT Lock is OFF by default; Transmit OFF
+        Power by band is not yet calibrated. ShackBox's own transmit features (FT8 replies, the SWR sweep, DTMF
+        send, the BBS, the hotspot) are open once Transmit is ON, and most have not been checked on the air. PTT Lock is OFF by default; Transmit OFF
         is the master switch. You are the control operator.</p>
       </div>
       <div class="sbox warn reveal">
@@ -556,18 +571,18 @@
         <summary>Can I transmit with it?</summary>
         <p>Only at your own risk, and only after a dummy-load test. Transmit starts OFF; you turn it
         on at SET &gt; Function &gt; Transmit. Max TX Power starts at 100 % (full power) on a new
-        install: set 1 % for a first test. Some of ShackBox's own transmit features stay locked
-        until each has been tried at low power into a dummy load with deviation and spectrum
-        measured. Open705 reports its digital-voice transmit working into a dummy load; ShackBox
+        install: set 1 % for a first test. ShackBox's own transmit
+        features open with that one switch, and most have not been checked on the air yet: try each one
+        at low power into a dummy load first. Open705 reports its digital-voice transmit working into a dummy load; ShackBox
         builds have not been re-tested. See
         <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md#turning-transmit-on-at-your-own-risk">turning transmit on</a>.</p>
       </details>
       <details>
         <summary>What does not work yet?</summary>
-        <p>Transmit on Open705's FPGA (see above). CI-V over USB and USB audio are built, receive
+        <p>Most of the new apps have only been tested on a computer. CI-V over USB and USB audio are built, receive
         only, and not yet checked on a radio. A Bluetooth keyboard cannot connect to the radio
-        itself (use the phone keyboard). Network Terminal mode has not yet been tried against a real
-        network. Logbook and full map screens are planned. The
+        itself (use the phone keyboard). Uploads to QRZ, eQSL and Club Log, call lookup, AllStar, EchoLink and talking on P25 reflectors
+        are not in this release. The
         <a href="#ideas">workbench list</a> and the README's roadmap list the rest.</p>
       </details>
       <details>
@@ -612,7 +627,7 @@
         <p>It is free and open source. ShackBox's own code is MIT, but the firmware includes
         digital-voice files whose licence forbids commercial use without their author's permission,
         so the card files may not be sold or used commercially. The FPGA design on the card,
-        <code>FPGATEST.BIN</code>, is VA3BPF's Open705 FPGA (MIT licence), shipped unchanged.</p>
+        <code>FPGATEST.BIN</code>, is ShackBox's fixed build of VA3BPF's Open705 FPGA (MIT licence).</p>
       </details>
       <details>
         <summary>I found a problem. Where do I report it?</summary>
@@ -673,7 +688,7 @@
   <div class="wrap">
     <h2 id="ideas-h" class="reveal">On the workbench</h2>
     <p class="reveal">Everything on the ideas list, and what has been done. Finished items stay here,
-    crossed off. Anything that transmits stays locked until it has been checked on the bench.</p>
+    crossed off. Anything that transmits needs Transmit ON, and is marked here until it has been checked on the bench.</p>
     <p class="idea-count reveal" id="idea-count" aria-live="polite"></p>
     <div class="idea-filter" id="idea-filter" role="group" aria-label="Show items by status" hidden>
       <button type="button" data-filter="all" aria-pressed="true">All</button>
@@ -696,12 +711,12 @@
       <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">Sleep and battery saving</span> <span class="idea-d">A sleep mode with the screen off that wakes on a touch, key or a signal, receiver power save like stock&#39;s, and Wi-Fi, Bluetooth and GPS off when nothing uses them, to make the battery last longer.</span></li>
       <li class="idea wip" data-status="wip" data-group="dv"><span class="tag">In progress</span> <span class="idea-t">DV code plugs and a builder</span> <span class="idea-d">Channels with each digital voice mode's own settings (DMR colour code, slot and talk group, D-STAR repeaters, YSF DG-ID, P25, NXDN, M17), contact and talk-group lists and zones, imported from AnyTone, GD-77 and CHIRP files or made in a builder page on this site.</span></li>
       <li class="idea wip" data-status="wip" data-group="digital"><span class="tag">In progress</span> <span class="idea-t">JS8Call (JS8)</span> <span class="idea-d">Keyboard chat on 8-FSK slots: heartbeats, CQs, directed messages and plain text. Our own MIT code, ported from JS8Core. A card app (JS8.BIN) started from DIGITAL &gt; JS8. Receive PC-tested, radio check pending; transmit locked until its bench check. JSC-compressed text waits on the dictionary&#39;s rights review.</span></li>
-      <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">Repeater offset and duplex</span> <span class="idea-d">Talk through FM repeaters: DUP- and DUP+ with the offset (600 kHz on 2 m, 5 MHz on 70 cm), set by the band plan on its own (auto repeater), a reverse key to listen on the input, and memories that keep the offset. Being built for v0.6.0. Transmit is OFF until you turn it on and goes up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first.</span></li>
-      <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">CTCSS and DCS encode</span> <span class="idea-d">The sub-audible tone (CTCSS) or digital code (DCS) most FM repeaters need before they open, sent under your voice. Being built for v0.6.0. Transmit is OFF until you turn it on and goes up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first.</span></li>
-      <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">Tone squelch (CTCSS/DCS decode)</span> <span class="idea-d">Stay quiet until a station sends your tone or code (TSQL and DTCS), as on the stock radio. Being built for v0.6.0.</span></li>
-      <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">1750 Hz tone burst</span> <span class="idea-d">The short 1750 Hz tone that opens many European repeaters. Being built for v0.6.0. Transmit is OFF until you turn it on and goes up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first.</span></li>
-      <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">DSB transmit</span> <span class="idea-d">Double sideband with suppressed carrier on the air (DSB receive is already there). Twice the bandwidth of SSB, so mind busy bands. Being built for v0.6.0, after the FM fixes. Transmit is OFF until you turn it on and goes up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first.</span></li>
-      <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">FM noise squelch</span> <span class="idea-d">A real FM squelch that closes on noise and opens on a signal, in place of today's S-meter squelch. Being built for v0.6.0, after the FM fixes.</span></li>
+      <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">Repeater offset and duplex</span> <span class="idea-d">Talk through FM repeaters: DUP- and DUP+ with the offset (600 kHz on 2 m, 5 MHz on 70 cm), set by the band plan on its own (auto repeater), a reverse key to listen on the input, and memories that keep the offset. In this release, radio checks still to do. Transmit is OFF until you turn it on and goes up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first.</span></li>
+      <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">CTCSS and DCS encode</span> <span class="idea-d">The sub-audible tone (CTCSS) or digital code (DCS) most FM repeaters need before they open, sent under your voice. In this release, radio checks still to do. Transmit is OFF until you turn it on and goes up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first.</span></li>
+      <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">Tone squelch (CTCSS/DCS decode)</span> <span class="idea-d">Stay quiet until a station sends your tone or code (TSQL and DTCS), as on the stock radio. In this release, radio checks still to do.</span></li>
+      <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">1750 Hz tone burst</span> <span class="idea-d">The short 1750 Hz tone that opens many European repeaters. In this release, radio checks still to do. Transmit is OFF until you turn it on and goes up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first.</span></li>
+      <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">DSB transmit</span> <span class="idea-d">Double sideband with suppressed carrier on the air (DSB receive is already there). Twice the bandwidth of SSB, so mind busy bands. In this release, radio checks still to do. Transmit is OFF until you turn it on and goes up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first.</span></li>
+      <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">FM noise squelch</span> <span class="idea-d">A real FM squelch that closes on noise and opens on a signal, in place of today's S-meter squelch. In this release, radio checks still to do.</span></li>
       <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">FM pre-emphasis and deviation</span> <span class="idea-d">Standard 750 &micro;s FM pre-emphasis and a TX deviation setting, so 2 m and 70 cm FM sounds like other radios on the repeater. Transmit is OFF until you turn it on and goes up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first.</span></li>
       <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">VOX</span> <span class="idea-d">Voice-operated transmit with gain, anti-VOX and delay, as on the stock radio. Built and tested on a computer; OFF at every start, a VOX tag on screen while on, and it turns itself off after any cut. Transmit is OFF until you turn it on and goes up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first.</span></li>
       <li class="idea wip" data-status="wip" data-group="basics"><span class="tag">In progress</span> <span class="idea-t">Split and XIT</span> <span class="idea-d">Transmit on a different frequency from the one you listen on (split, with XFC to listen on the transmit side) and a small transmit offset (XIT, stock's delta TX). Built and tested on the PC, not yet on a radio. Transmit is OFF until you turn it on and goes up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first.</span></li>
@@ -851,6 +866,7 @@
       <li><a href="https://buymeacoffee.com/bwattendorf">Donate</a></li>
       <li><a href="manual/">Manual</a></li>
       <li><a href="apps/">Apps</a></li>
+      <li><a href="tools/">Browser tools</a></li>
       <li><a href="make-an-app/">Make an app</a></li>
       <li><a href="contact/">Contact</a></li>
     </ul>

@@ -17,6 +17,8 @@
 //! - [`varicode`], [`jsc`], [`message`]: the message layer (heartbeat, CQ,
 //!   directed commands, compound calls, groups, Huffman and JSC text) and
 //!   [`assemble`]: joining a message's frames.
+//! - [`inbox`]: store-and-forward notes and the one-hop relay (MSG,
+//!   MSG TO:, QUERY MSGS, `>`), with one card file.
 //!
 //! The protocol constants, tables and the message-layer rules are from
 //! JS8Core (github.com/JS8Call-improved/JS8Core, MIT, commit 3d9fc41), whose
@@ -29,6 +31,7 @@
 pub mod assemble;
 pub mod code;
 pub mod fft;
+pub mod inbox;
 pub mod jsc;
 pub mod ldpc;
 pub mod message;
