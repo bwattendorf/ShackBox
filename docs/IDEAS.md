@@ -122,6 +122,18 @@ REFLECT.CSV takes P25 and NXDN as a network. P25, NXDN and D-STAR calls in
 HEARD are no longer named M17. `tests/test_hs_set.c`, `test_dvdir_pick.c`,
 `tools/test_sim_hotspot_keys.py`.
 
+### ATU-10 antenna tuner
+
+Status: planned for v1.0.0-rc.2 (Bruce, 2026-12-26; Bruce has one, so it can
+be tested on the bench). Start a tune from the radio, a steady low-power
+carrier for as long as the tuner needs it, and the result on the screen. To
+find out first, from published documents and by measuring: how the ATU-10 is
+wired to the radio's tuner jack and what it expects there, how much power and
+for how long, and how it says that it is done. A tune transmits: only by the
+operator's own key press, Transmit ON, every protection as it is, a time
+limit, and a safety review before the first try. Goes together with the
+AH-705's start line.
+
 ### Fix: "NXDN heard" with nobody there
 
 Status: PC-tested, radio check pending (2026-12-26). The NXDN receiver began a
