@@ -1149,6 +1149,22 @@ Status: In progress.
   is only a placeholder); (8) the nightly UI test walking the preset page;
   (9) workbench entry on the site moves to Added only after it runs on a
   radio.
+  Status (2026-12-26, cloud/rc1-09-presets, job 09): the firmware page and
+  editor are built and simulator-tested. app/preset.c + app/preset_ui.c:
+  the list, tune and open-page (1-3 above), the on-radio editor writing
+  \SHACKBOX\CONFIG\PRESETS.TXT with NEW/EDIT/DELETE and SAVE (the editor
+  edits name/frequency/mode/filter/page and the mode settings that bear on
+  the preset: FT8 offset, keyer WPM/pitch, APRS path, repeater shift,
+  CTCSS tone, DCS), and an ADD RPT key that adds the nearest repeaters from
+  the last RPT DIR search (5 above). test_preset.c covers the editor logic
+  against the real library (441 checks) and the fake (438); tools/
+  test_tx_paths.py (81,025 checks) proves the page and editor never tune a
+  transmit frequency, key, or touch Transmit, the power cap, the PTT or RF
+  POWER. The web page editor (6) exists at web/presets.html; applying a
+  preset's mode settings when you tune it (4) stays out on purpose, since
+  tone and duplex are transmit-side and the preset page is kept clear of
+  settings writes; the preset only carries them, shown not set. Not done:
+  a radio test (8, 9), the default-frequency region review (7).
 
 ### POTA/SOTA mode
 

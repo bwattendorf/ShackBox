@@ -68,5 +68,48 @@ void preset_extras(const struct sbx_preset *p, char *out, int size);
 const char *preset_error_text(int code);
 /* the mode's name ("USB", "FM") */
 const char *preset_mode_name(int mode);
+/* the page's name on a row ("FT8", "POTA"); "?" for an unknown code */
+const char *preset_page_name(int page);
+
+/* ---- the editor (preset.c): pure helpers; MENU > DIGITAL > PRESETS'
+ * page (preset_ui.c) does the screen. A preset is edited as a struct
+ * sbx_preset, committed with the library's sbx_preset_set_in (its own
+ * rules), and the whole list written to the card as one file. None of
+ * this reaches the radio, a setting, the transmit switch, the power cap,
+ * the PTT or RF POWER: struct sbx_preset has no such field and nothing
+ * here drives the radio (tools/test_tx_paths.py). */
+
+/* The whole \SHACKBOX\CONFIG\PRESETS.TXT: the header line, then one line
+ * per preset, each ended by a newline. @out gets at most @cap bytes and a
+ * final NUL; the length without the NUL, or -1 (a preset will not write,
+ * or it would not fit @cap). */
+int preset_file_text(void *work, char *out, int cap);
+
+/* Step a field to the next (@dir >= 0) or the previous (@dir < 0) value,
+ * wrapping; a value out of range comes back the first. */
+int preset_mode_step(int mode, int dir);        /* 0 .. 14 */
+int preset_page_step(int page, int dir);         /* 0 .. 15 */
+int preset_filter_step(int filter, int dir);     /* 1 .. 3 */
+
+/* The repeater shift list (duplex_hz): how many, the @i-th value (index 0
+ * is none, 0 Hz), its text ("none", "-600 kHz", "+5.000 MHz") and the
+ * index @hz is at (0 when it is none or not in the list). */
+int     preset_shift_count(void);
+int32_t preset_shift_hz(int i);
+void    preset_shift_text(int32_t hz, char *out, int size);
+int     preset_shift_index(int32_t hz);
+
+/* The CTCSS tone list (tone_dhz, 0.1 Hz): how many, the @i-th (index 0 is
+ * none, 0), its text ("none", "100.0 Hz") and the index @dhz is at. */
+int     preset_tone_count(void);
+int32_t preset_tone_dhz(int i);
+void    preset_tone_text(int32_t dhz, char *out, int size);
+int     preset_tone_index(int32_t dhz);
+
+/* The APRS digipeat path list: how many, the @i-th ("" is none) and the
+ * index @path is at (0 none or not in the list). */
+int         preset_path_count(void);
+const char *preset_path_at(int i);
+int         preset_path_index(const char *path);
 
 #endif

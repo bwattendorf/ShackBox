@@ -8,19 +8,30 @@
  * nothing is tuned. A preset never turns Transmit on and never keys: it
  * has no way to (preset.h, tools/test_tx_paths.py).
  *
+ * The page also edits the list: NEW and EDIT open an editor (name,
+ * frequency, mode, filter, the page it opens, and the mode settings a
+ * preset carries: FT8 offset, keyer WPM and pitch, APRS path, repeater
+ * shift, CTCSS tone, DCS), SAVE commits it through the library's own
+ * rules, DELETE drops the picked one, and ADD RPT adds the nearest
+ * repeaters from the last RPT DIR search; each writes the whole file back
+ * to the card (cfg_file_write). The editor only shapes a preset; it never
+ * tunes, keys, or touches Transmit, the power cap, the PTT or RF POWER.
+ *
  * The file's buffer (8 KB) is taken from the heap when the page opens and
- * given back once the file is read, or when the page closes. The return
- * key and EXIT go back to the DIGITAL list. */
+ * given back once the file is read or written, or when the page closes.
+ * The return key goes back to the list from the editor, and to the
+ * DIGITAL list from the list; EXIT closes the page. */
 #ifndef PRESET_UI_H
 #define PRESET_UI_H
 
 #include "lvgl.h"
 
-#define PRESET_FILE_MAX (8 * 1024)      /* PRESETS.TXT read at most, with its NUL */
+#define PRESET_FILE_MAX (8 * 1024)      /* PRESETS.TXT read/written at most, with its NUL */
+#define PRESET_NEAR_MAX 8               /* ADD RPT adds at most this many */
 
 void preset_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void preset_ui_update(void);            /* often, while the page is open */
 void preset_ui_closed(void);            /* the page's @root deleted: the buffer given back */
-void preset_ui_dial(int steps);         /* MULTI: the preset picked */
+void preset_ui_dial(int steps);         /* MULTI: the preset picked, or a field stepped */
 
 #endif
