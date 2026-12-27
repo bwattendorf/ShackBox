@@ -162,6 +162,11 @@ back. To do, in this order:
 Transmit still ends before the change, and a new program still needs a
 finger on the panel before it transmits.
 
+Then on the bench: part H of `docs/BETA4_RADIO_TESTS.md` again, the PTT held
+through each change, with Transmit turned ON by a finger (ON over USB ends at
+the next change). On 2026-12-27 one round passed (nothing sent in the dark,
+1 W); the rest of H waits for this (Bruce).
+
 ### ShackBox SDK: build your own app
 
 Status: planned for v1.0.0-rc.2 (Bruce, 2026-12-27). A package with which
