@@ -2559,6 +2559,54 @@ enum str_id {
     STR_QSO_FULL,
     STR_QSO_NOTLOGGED,
     STR_QSO_BUSY,
+    STR_NAV_DIGI_TUNER,
+    STR_NAV_DIGI_TUNER_WHAT,
+    STR_MENU_TUNER,
+    STR_TUNER_IDLE,
+    STR_TUNER_ASKED,
+    STR_TUNER_CARRIER,
+    STR_TUNER_SETTLED,
+    STR_TUNER_DONE,
+    STR_TUNER_NO_POWER,
+    STR_TUNER_TIMEOUT,
+    STR_TUNER_STOPPED,
+    STR_TUNER_CUT,
+    STR_TUNER_REFUSED,
+    STR_TUNER_W_READY,
+    STR_TUNER_W_OFF,
+    STR_TUNER_W_LOCKED,
+    STR_TUNER_W_TX_OFF,
+    STR_TUNER_W_HAND,
+    STR_TUNER_W_BAND,
+    STR_TUNER_W_WEAK,
+    STR_TUNER_W_BUSY,
+    STR_TUNER_W_NO_CARRIER,
+    STR_TUNER_W_TUNED,
+    STR_TUNER_W_GOOD,
+    STR_TUNER_W_POOR,
+    STR_TUNER_W_LOW,
+    STR_TUNER_W_NO_READING,
+    STR_TUNER_W_NO_START,
+    STR_TUNER_W_LONG,
+    STR_TUNER_W_TOUCH,
+    STR_TUNER_W_PTT,
+    STR_TUNER_W_PAGE,
+    STR_TUNER_W_MOVED,
+    STR_TUNER_W_PROTECT,
+    STR_TUNER_W_STUCK,
+    STR_TUNER_WAITING,
+    STR_TUNER_WORKING,
+    STR_TUNER_LETTING_GO,
+    STR_TUNER_AGAIN,
+    STR_TUNER_BEFORE,
+    STR_TUNER_AFTER,
+    STR_TUNER_POWER,
+    STR_TUNER_LEFT,
+    STR_TUNER_TUNE,
+    STR_TUNER_STOP,
+    STR_TUNER_TYPE,
+    STR_TUNER_TYPE_OFF,
+    STR_TUNER_HINT,
     STR_RTTY_SHIFT,
     STR_RTTY_BAUD,
     STR_RTTY_REV,
@@ -3790,7 +3838,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2554
+#define STR_N_BASE 2602
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -6347,6 +6395,54 @@ enum str_id {
 #define STR_QSO_FULL_EN "Log full: this one not kept"
 #define STR_QSO_NOTLOGGED_EN "Not logged"
 #define STR_QSO_BUSY_EN "Stop sending first"
+#define STR_NAV_DIGI_TUNER_EN "TUNER"
+#define STR_NAV_DIGI_TUNER_WHAT_EN "antenna tuner (ATU-10); TX locked"
+#define STR_MENU_TUNER_EN "ANTENNA TUNER"
+#define STR_TUNER_IDLE_EN "Ready"
+#define STR_TUNER_ASKED_EN "Starting"
+#define STR_TUNER_CARRIER_EN "Sending a carrier"
+#define STR_TUNER_SETTLED_EN "Letting go"
+#define STR_TUNER_DONE_EN "Done"
+#define STR_TUNER_NO_POWER_EN "No power"
+#define STR_TUNER_TIMEOUT_EN "Time is up"
+#define STR_TUNER_STOPPED_EN "Stopped"
+#define STR_TUNER_CUT_EN "Cut off"
+#define STR_TUNER_REFUSED_EN "Not sent"
+#define STR_TUNER_W_READY_EN "Switch the tuner on, then press TUNE."
+#define STR_TUNER_W_OFF_EN "No tuner is chosen: press TUNER."
+#define STR_TUNER_W_LOCKED_EN "TX locked: bench check first. Nothing was sent."
+#define STR_TUNER_W_TX_OFF_EN "Transmit is OFF (SET > Function > Transmit)."
+#define STR_TUNER_W_HAND_EN "Only a press on the radio itself starts it."
+#define STR_TUNER_W_BAND_EN "Not on this frequency: an amateur band up to 54 MHz."
+#define STR_TUNER_W_WEAK_EN "Under 1 W is allowed now: raise RF POWER or Max TX Power."
+#define STR_TUNER_W_BUSY_EN "The radio is sending already."
+#define STR_TUNER_W_NO_CARRIER_EN "The radio did not send: its own note says why."
+#define STR_TUNER_W_TUNED_EN "Tuned."
+#define STR_TUNER_W_GOOD_EN "The SWR is good already: nothing to tune."
+#define STR_TUNER_W_POOR_EN "The SWR is still over 3:1: no good match here."
+#define STR_TUNER_W_LOW_EN "Under 1 W went out: too little for the tuner."
+#define STR_TUNER_W_NO_READING_EN "No SWR reading: check the cable."
+#define STR_TUNER_W_NO_START_EN "The tuner did not start. Is it on? Press TUNE, then hold its button."
+#define STR_TUNER_W_LONG_EN "The SWR did not settle in 19 seconds."
+#define STR_TUNER_W_TOUCH_EN "By a key or a touch."
+#define STR_TUNER_W_PTT_EN "By the PTT or the key."
+#define STR_TUNER_W_PAGE_EN "The page was closed."
+#define STR_TUNER_W_MOVED_EN "The frequency or mode changed."
+#define STR_TUNER_W_PROTECT_EN "The radio's protection ended it."
+#define STR_TUNER_W_STUCK_EN "The radio did not stop at once: switch Transmit OFF."
+#define STR_TUNER_WAITING_EN "Waiting for the tuner: hold its button if it does not start. Any key or touch stops."
+#define STR_TUNER_WORKING_EN "The tuner is working. Any key or touch stops."
+#define STR_TUNER_LETTING_GO_EN "The SWR stands still: the carrier ends."
+#define STR_TUNER_AGAIN_EN "The tuner may be left on a poor setting: tune again."
+#define STR_TUNER_BEFORE_EN "SWR BEFORE"
+#define STR_TUNER_AFTER_EN "SWR AFTER"
+#define STR_TUNER_POWER_EN "POWER"
+#define STR_TUNER_LEFT_EN "TIME LEFT"
+#define STR_TUNER_TUNE_EN "TUNE"
+#define STR_TUNER_STOP_EN "STOP"
+#define STR_TUNER_TYPE_EN "TUNER"
+#define STR_TUNER_TYPE_OFF_EN "OFF"
+#define STR_TUNER_HINT_EN "No control cable. The tuner starts by itself when the SWR is bad and has changed, or by its button."
 #define STR_RTTY_SHIFT_EN "SHIFT"
 #define STR_RTTY_BAUD_EN "BAUD"
 #define STR_RTTY_REV_EN "REV"
@@ -10129,6 +10225,54 @@ static const char *const lang_key_names[STR_N] = {
     "QSO_FULL",
     "QSO_NOTLOGGED",
     "QSO_BUSY",
+    "NAV_DIGI_TUNER",
+    "NAV_DIGI_TUNER_WHAT",
+    "MENU_TUNER",
+    "TUNER_IDLE",
+    "TUNER_ASKED",
+    "TUNER_CARRIER",
+    "TUNER_SETTLED",
+    "TUNER_DONE",
+    "TUNER_NO_POWER",
+    "TUNER_TIMEOUT",
+    "TUNER_STOPPED",
+    "TUNER_CUT",
+    "TUNER_REFUSED",
+    "TUNER_W_READY",
+    "TUNER_W_OFF",
+    "TUNER_W_LOCKED",
+    "TUNER_W_TX_OFF",
+    "TUNER_W_HAND",
+    "TUNER_W_BAND",
+    "TUNER_W_WEAK",
+    "TUNER_W_BUSY",
+    "TUNER_W_NO_CARRIER",
+    "TUNER_W_TUNED",
+    "TUNER_W_GOOD",
+    "TUNER_W_POOR",
+    "TUNER_W_LOW",
+    "TUNER_W_NO_READING",
+    "TUNER_W_NO_START",
+    "TUNER_W_LONG",
+    "TUNER_W_TOUCH",
+    "TUNER_W_PTT",
+    "TUNER_W_PAGE",
+    "TUNER_W_MOVED",
+    "TUNER_W_PROTECT",
+    "TUNER_W_STUCK",
+    "TUNER_WAITING",
+    "TUNER_WORKING",
+    "TUNER_LETTING_GO",
+    "TUNER_AGAIN",
+    "TUNER_BEFORE",
+    "TUNER_AFTER",
+    "TUNER_POWER",
+    "TUNER_LEFT",
+    "TUNER_TUNE",
+    "TUNER_STOP",
+    "TUNER_TYPE",
+    "TUNER_TYPE_OFF",
+    "TUNER_HINT",
     "RTTY_SHIFT",
     "RTTY_BAUD",
     "RTTY_REV",

@@ -1961,7 +1961,7 @@ for the next):
 | 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA, WSPR, HELL, SSTV, NAVTEX, ACARS |
 | 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP, WINLINK, WL GW, PC TX, XARA, HOME |
 | 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX, HAMCLOCK, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
-| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS, WWV, CODE PLUG |
+| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS, WWV, CODE PLUG, TUNER |
 | 5 More decoders | JS8, JT9, CW SKIM, WEFAX, CUBESAT, PACKET, DSC, SELCAL, NWR SAME, ALE |
 | 6 Digital voice | FREEDV, dPMR, DR, RPT DIR, P25 TRUNK |
 | 7 Planning and awards | MAP, ROUTE, PROP, DX CLUSTER, AWARDS, MESSAGES, NETS, BEACONS |
@@ -2637,6 +2637,29 @@ run, with fields filled in from the contact.
 Status: SEND has **keyed CW on the radio** into a dummy load at 1 %
 (December 2026); **Transmit: bench only**. Seen in the
 simulator: the key row runs off the right edge of the screen.
+
+#### TUNER
+
+*PC-tested, radio check pending. TUNE is locked in this version: nothing is
+sent.*
+
+DIGITAL > TUNER is for an antenna tuner that tunes on a steady carrier,
+without a control cable: the ATU-10. Once it is unlocked, TUNE sends a carrier
+of a few watts, the tuner does its work, and the page shows the SWR before and
+after.
+
+- **TUNER** chooses the tuner: OFF (the default) or ATU-10.
+- **POWER** is the tune power: 1, 2 (the default) or 3 W. RF POWER, Max TX Power
+  and the battery's limit still hold when they are lower.
+- **TUNE** says "TX locked: bench check first" for now.
+- Switch the tuner on first: it does not wake up from the radio's signal. It
+  starts by itself only when the SWR is bad and has changed; otherwise hold its
+  button for a moment while the carrier is on.
+- A tune lasts 19 seconds at most. Any key, touch or the PTT ends it; the tuner
+  may then be left on a poor setting, so tune again.
+
+Leave the radio's [TUNER] jack empty: which cable would fit is not known.
+Details: [TUNER_ATU10.md](TUNER_ATU10.md).
 
 #### MORSE
 

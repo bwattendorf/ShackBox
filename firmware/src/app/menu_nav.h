@@ -49,6 +49,7 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_CODEPLUG,                 /* MENU > DIGITAL > CODE PLUG: CODEPLUG.BIN's zones, channels, sites, stations (cp_ui.h) */
             P_DSC,                      /* MENU > DIGITAL > DSC: marine DSC receive (dsc_ui.h; receive only) */
             P_NETVOICE,                 /* MENU > DIGITAL > NET VOICE: pick a voice network/room, listen (net_voice_ui.h; no TX key) */
+            P_TUNER,                    /* MENU > DIGITAL > TUNER: an antenna tuner on a carrier (tuner_ui.h; TX locked) */
             P_AWARDSEL,                 /* SET > Function > Awards to Flag: which awards the needed marks count (needed.h; receive only) */
             P_N };
 
@@ -81,7 +82,7 @@ struct menu_digi {
     enum page page;
 };
 extern const struct menu_digi menu_digi_modes[];
-#define MENU_DIGI_N 64
+#define MENU_DIGI_N 65
 
 /* MENU > DIGITAL's tiles: MENU_DIGI_PAGES pages of MENU_TILES (5 x 2, as
  * MENU's), each a page of menu_digi_modes (P_NONE: an empty place), a

@@ -1,0 +1,152 @@
+/* An antenna tuner that tunes on a steady carrier, the ATU-10 (docs/
+ * TUNER_ATU10.md): the tune's sequence, and the two settings.
+ *
+ * A pure state machine: no radio call, no clock, no task. The page
+ * (tuner_ui.c) gives it what the radio reads and shows what it says.
+ *
+ *   IDLE -> ASKED -> CARRIER -> SETTLED -> DONE
+ *             |         |          \-> CUT (the transmitter did not let go)
+ *             |         |-> NO_POWER, TIMEOUT, STOPPED, CUT
+ *             |-> STOPPED, REFUSED
+ *
+ * There is no cable to the tuner: it starts by its own button, or by itself
+ * when the SWR is bad and has changed, and the SWR standing still again is
+ * how the radio knows that it is done.
+ *
+ * LOCKED: TUNER_BENCH_OPEN is 0, so tuner_ask() refuses. It is a constant
+ * of the build, not one of gen_tx's locks, so no console command opens it.
+ * Nothing takes tuner_want() to the transmitter in this build either; that
+ * comes with the change to tx_guard in docs/TUNER_ATU10.md section 6, after
+ * its safety review (tools/test_tx_paths.py holds both). */
+#ifndef TUNER_H
+#define TUNER_H
+
+#include <stdint.h>
+
+#define TUNER_BENCH_OPEN 0              /* 0: LOCKED. 1 only after the safety review, for the bench */
+
+#define TUNER_MAX_MS      19000         /* the carrier at most, whatever happens */
+#define TUNER_START_MS    10000         /* no change of SWR for this long: the tuner did not start */
+#define TUNER_STILL_MS    1500          /* the SWR standing still this long: done */
+#define TUNER_WAIT_ON_MS  700           /* asked, and no carrier */
+#define TUNER_WAIT_OFF_MS 1500          /* let go, and still on */
+#define TUNER_LOW_MS      1000          /* too little power, or no SWR reading */
+#define TUNER_MIN_MW      900           /* the tuner wants 1 W; our meter's margin off */
+#define TUNER_MIN_PCT     10            /* 1 W of the radio's 10 */
+#define TUNER_MAX_HZ      54000000u     /* taken as an HF and 6 m tuner */
+#define TUNER_HAND_MS     1000          /* the operator's press at most this old */
+
+enum tuner_type { TUNER_OFF, TUNER_ATU10, TUNER_TYPES };
+
+enum tuner_state {
+    TUNER_IDLE, TUNER_ASKED, TUNER_CARRIER, TUNER_SETTLED, TUNER_DONE,
+    TUNER_NO_POWER, TUNER_TIMEOUT, TUNER_STOPPED, TUNER_CUT, TUNER_REFUSED,
+    TUNER_STATES
+};
+
+/* why it is in that state */
+enum tuner_why {
+    TUNER_W_NONE,
+    /* REFUSED */
+    TUNER_W_OFF,                        /* the setting is OFF */
+    TUNER_W_LOCKED,                     /* TUNER_BENCH_OPEN */
+    TUNER_W_TX_OFF,                     /* Transmit OFF (also STOPPED: turned OFF during it) */
+    TUNER_W_HAND,                       /* no press on the radio itself */
+    TUNER_W_BAND,                       /* outside the band plan, or over TUNER_MAX_HZ */
+    TUNER_W_WEAK,                       /* the power allowed is under 1 W */
+    TUNER_W_BUSY,                       /* sending already, or the PTT held */
+    TUNER_W_NO_CARRIER,                 /* asked, nothing came: the safeguards' note says why */
+    /* DONE */
+    TUNER_W_TUNED,
+    TUNER_W_GOOD,                       /* it was good already */
+    TUNER_W_POOR,                       /* over 3:1 still */
+    /* NO_POWER */
+    TUNER_W_LOW,
+    TUNER_W_NO_READING,
+    /* TIMEOUT */
+    TUNER_W_NO_START,
+    TUNER_W_LONG,
+    /* STOPPED */
+    TUNER_W_TOUCH,                      /* a key, a dial, the screen */
+    TUNER_W_PTT,
+    TUNER_W_PAGE,                       /* the page closed */
+    TUNER_W_MOVED,                      /* the frequency or the mode changed */
+    /* CUT */
+    TUNER_W_PROTECT,                    /* the transmitter went off by itself */
+    TUNER_W_STUCK,                      /* it did not go off */
+    TUNER_WHYS
+};
+
+/* what tuner_ask() decides from */
+struct tuner_ask {
+    int type;                           /* enum tuner_type */
+    int open;                           /* TUNER_BENCH_OPEN */
+    int tx_on;                          /* SET > Function > Transmit */
+    int hand;                           /* a press on the radio in the last TUNER_HAND_MS: never the console's,
+                                           the web page's or CI-V's */
+    int band_ok;                        /* the band plan allows a carrier at @hz */
+    int busy;                           /* transmitting, or asked to, or the PTT held */
+    int pct;                            /* the power it would have, % (tuner_pct) */
+    uint32_t hz;
+    int mode;
+    uint32_t touches;                   /* tx_guard_touches() */
+};
+
+/* what the radio reads, at each poll */
+struct tuner_in {
+    int dt_ms;                          /* since the poll before */
+    int on;                             /* the carrier is on */
+    int mw;                             /* forward power, mW; -1 not known */
+    int swr;                            /* SWR x 10; -1 no reading */
+    int tx_on;                          /* Transmit is still ON */
+    int ptt;                            /* the PTT, or the CW key */
+    int closed;                         /* the page is closed */
+    uint32_t hz;
+    int mode;
+    uint32_t touches;
+};
+
+struct tuner {
+    int state, why;                     /* enum tuner_state, tuner_why */
+    int before, after;                  /* SWR x 10, 0 not measured */
+    int mw;                             /* the last forward power, -1 */
+    int swr;                            /* the last SWR x 10, 0 none */
+    int wait_ms, on_ms;                 /* in ASKED or SETTLED; the carrier so far */
+    int still_ms, ref;                  /* the SWR near @ref for this long */
+    int low_ms, dark_ms;                /* too little power; no SWR reading */
+    int moved;                          /* it went away from @before: the tuner works */
+    int agree;                          /* readings alike, for @before */
+    uint32_t hz, touches;
+    int mode;
+};
+
+void tuner_init(struct tuner *t);
+/* the operator's TUNE: ASKED (returns 1), or REFUSED with the reason (0).
+ * Nothing while a tune runs (0) */
+int tuner_ask(struct tuner *t, const struct tuner_ask *a);
+void tuner_poll(struct tuner *t, const struct tuner_in *in);
+/* STOP, a touch on the key itself */
+void tuner_stop(struct tuner *t);
+/* 1 only in ASKED and CARRIER: a carrier is wanted */
+int tuner_want(const struct tuner *t);
+int tuner_running(const struct tuner *t);
+/* seconds the carrier may still last, rounded up; 0 when none runs */
+int tuner_left_s(const struct tuner *t);
+/* 1: it ended while the tuner may have been at work: its setting may be poor */
+int tuner_half_done(const struct tuner *t);
+
+/* the power a tune would have, %: the lowest of the tune power @w (watts),
+ * RF POWER and the ceiling in force; nothing raises it */
+int tuner_pct(int w, int rf_pct, int ceiling_pct);
+
+/* SETTINGS.BIN bytes 930 and 931 (docs/SETTINGS_MAP.md) */
+#define TUNER_SAVED_ATU10 0xC5          /* the type; anything else OFF */
+#define TUNER_SAVED_1W    0xE1          /* the power: 0xE1..0xE3 1..3 W; anything else TUNER_W_DEFAULT */
+#define TUNER_W_MAX       3
+#define TUNER_W_DEFAULT   2
+int tuner_type_of(int saved);
+int tuner_type_saved(int type);
+int tuner_watts_of(int saved);
+int tuner_watts_saved(int w);
+
+#endif

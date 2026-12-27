@@ -81,6 +81,8 @@
 #include "lang_card.h"
 #include "track_card.h"
 #include "emg_card.h"
+#include "tuner.h"
+#include "tuner_ui.h"
 #include "gps.h"
 #include "modes.h"
 #include "voc_cmd.h"
@@ -496,6 +498,31 @@ int sim_command(char *line)
     if (same_text(argv[0], "cptexts") && argc <= 2) {
         sim_cp_texts(argc == 2 ? argv[1] : 0);
         return 0;
+    }
+    if (same_text(argv[0], "tuner") && argc == 2) {   /* tuner NAME: MENU > DIGITAL > TUNER so, from made-up readings */
+        static const struct {
+            const char *name;
+            int state, why;
+        } as[] = {
+            { "idle", TUNER_IDLE, 0 }, { "asked", TUNER_ASKED, 0 }, { "waiting", TUNER_CARRIER, 0 },
+            { "working", TUNER_CARRIER, TUNER_W_TUNED }, { "settled", TUNER_SETTLED, TUNER_W_TUNED },
+            { "done", TUNER_DONE, TUNER_W_TUNED }, { "good", TUNER_DONE, TUNER_W_GOOD },
+            { "poor", TUNER_DONE, TUNER_W_POOR }, { "nopower", TUNER_NO_POWER, TUNER_W_LOW },
+            { "nostart", TUNER_TIMEOUT, TUNER_W_NO_START }, { "long", TUNER_TIMEOUT, TUNER_W_LONG },
+            { "stopped", TUNER_STOPPED, TUNER_W_TOUCH }, { "moved", TUNER_STOPPED, TUNER_W_MOVED },
+            { "cut", TUNER_CUT, TUNER_W_PROTECT }, { "stuck", TUNER_CUT, TUNER_W_STUCK },
+            { "txoff", TUNER_REFUSED, TUNER_W_TX_OFF }, { "band", TUNER_REFUSED, TUNER_W_BAND },
+            { "weak", TUNER_REFUSED, TUNER_W_WEAK }, { "nocarrier", TUNER_REFUSED, TUNER_W_NO_CARRIER },
+        };
+
+        for (unsigned i = 0; i < sizeof as / sizeof as[0]; i++)
+            if (same_text(argv[1], as[i].name)) {
+                tuner_ui_sim(as[i].state, as[i].why);
+                sim_step();
+                return 0;
+            }
+        fprintf(stderr, "sim: tuner: no state %s\n", argv[1]);
+        return -1;
     }
     if (same_text(argv[0], "cpch") && argc == 2) {
         if (sim_cp_channel(atoi(argv[1]))) {

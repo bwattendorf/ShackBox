@@ -202,7 +202,10 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_LOGBOOK), P_DIGI);     /* LOG: the logbook, a card app */
     CHECK_EQ(menu_nav_back(P_LOGSEND), P_DIGI);     /* LOG SEND: the certificate manager, a card app */
     CHECK_EQ(menu_nav_digi_page(P_LOGSEND), 6);     /* with LOG and AWARDS: the operating row */
-    CHECK_EQ(MENU_DIGI_N, 64);
+    CHECK_EQ(MENU_DIGI_N, 65);
+    CHECK_EQ(menu_nav_back_row(P_TUNER), 64);   /* TUNER's, the last */
+    CHECK_EQ(menu_nav_back(P_TUNER), P_DIGI);
+    CHECK_EQ(menu_nav_digi_page(P_TUNER), 3);   /* the tools page */
     CHECK_EQ(menu_nav_back_row(P_DSC), 51);     /* DSC's, the marine DSC card app */
     CHECK_EQ(menu_nav_back(P_DSC), P_DIGI);
     CHECK_EQ(menu_nav_digi_page(P_DSC), 4);

@@ -77,6 +77,7 @@
 #include "apps_ui.h"
 #include "dr_ui.h"
 #include "kmem_ui.h"
+#include "tuner_ui.h"
 #include "fd_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
@@ -161,6 +162,7 @@ enum icon {
     I_NETVOICE,                         /* NET VOICE: a globe with sound waves and a small mic (voice over a network) */
     I_LOG,                              /* LOG: a bound ledger, ruled entry rows, a tick column (the one logbook) */
     I_LOGSEND,                          /* LOG SEND: a certificate page with a wax seal and its ribbon */
+    I_TUNER,                            /* TUNER: an aerial over a coil and a variable capacitor (SWR has the dip) */
 };
 
 static lv_layer_t *ilayer;
@@ -688,6 +690,19 @@ static void draw_digi_icon(enum icon ic)
         arc(24, 15, 5, 305, 55, 2);     /* waves to the right */
         arc(24, 15, 10, 305, 55, 2);
         arc(24, 15, 15, 305, 55, 2);
+        break;
+    case I_TUNER:                       /* the aerial, the coil's turns, the capacitor with its arrow */
+        ln(4, 1, 10, 8, 2);
+        ln(16, 1, 10, 8, 2);
+        ln(10, 1, 10, 17, 2);
+        for (int i = 0; i < 4; i++)
+            arc(14 + i * 6, 17, 3, 180, 360, 2);
+        ln(35, 17, 39, 17, 2);
+        ln(35, 17, 35, 21, 2);
+        ln(29, 21, 40, 21, 2);
+        ln(29, 25, 40, 25, 2);
+        ln(35, 25, 35, 30, 2);
+        ln(28, 30, 38, 15, 1);
         break;
     case I_BEACONS:                     /* a beacon broadcasting: a dot with waves each side */
         rect(18, 14, 4, 4, 2, 1);
@@ -1441,6 +1456,13 @@ static void build_kmem(void)
     kmem_ui_build(pg.root, BAR_H, go_back);
 }
 
+/* MENU > DIGITAL > TUNER: the antenna tuner's carrier (TUNE locked: app/tuner.h) */
+static void build_tuner(void)
+{
+    pg.root = frame(0, tr(STR_MENU_TUNER));
+    tuner_ui_build(pg.root, BAR_H, go_back);
+}
+
 /* MENU > DIGITAL > POTA: POTA/SOTA activator and hunter (receive and logging only) */
 static void build_pota(void)
 {
@@ -1790,6 +1812,7 @@ static enum icon digi_icon(enum page p)
     case P_FD: return I_TENT;
     case P_EMG: return I_WARN;
     case P_KEYER: return I_CWMEM;
+    case P_TUNER: return I_TUNER;
     case P_MORSE: return I_MORSE;
     case P_VMEM: return I_SPEAKER;
     case P_DMM: return I_DMM;
@@ -3556,6 +3579,8 @@ void menu_ui_update(int dv)
             dr_ui_closed();
         if (pg.at == P_KEYER)
             kmem_ui_closed();
+        if (pg.at == P_TUNER)
+            tuner_ui_closed();          /* a tune stopped */
         if (pg.at == P_FD)
             fd_ui_closed();             /* the network closed, the log kept */
         if (app_tile(pg.at))
@@ -3679,6 +3704,8 @@ void menu_ui_update(int dv)
                 build_dr();
             else if (pg.at == P_KEYER)
                 build_kmem();
+            else if (pg.at == P_TUNER)
+                build_tuner();
             else if (pg.at == P_FD)
                 build_fd();
             else if (pg.at == P_DIGI)
@@ -3801,6 +3828,8 @@ void menu_ui_update(int dv)
         dr_ui_update();
     if (pg.at == P_KEYER)
         kmem_ui_update();
+    if (pg.at == P_TUNER)
+        tuner_ui_update();
     if (pg.at == P_FD)
         fd_ui_update();
     if (app_tile(pg.at))

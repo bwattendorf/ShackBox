@@ -58,7 +58,8 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 923..923 | SET > WLAN Set > Root certificates (`wifi_roots`, wifi/wifi_roots.h): exactly `WIFI_ROOTS_ON` 0x5A ON (six public root certificates written to the Wi-Fi module's own storage, and the one for its host used on a link that must be checked), anything else OFF (the default): nothing is written and none is used. Never read as a power (`test_batt_power`) | b4-lotw-root (2026-12-26) | 0: OFF (`test_wifi_roots`) |
 | 924..927 | a CRC-32 of the code plug channel the radio is on (`cp_crc`, u32, app/cp_tune.h): at a start the channel is picked again only if CODEPLUG.BIN still has it unchanged. Read only with `cp_ch` | codeplug-radio (2026-12-25) | 0 (`test_settings` `test_cp_bytes`) |
 | 928..929 | the code plug channel the radio is on (`cp_ch`, u16): 1..10000; anything else none, the operator's own VFO. The file has the VFO's own frequency, mode and settings beside it, never the channel's (`settings_card`), and it never gives a transmit: Transmit is byte 344's alone, and nothing keys by itself at a start. `settings_set` never changes the two; a saved copy of the settings has 0 | codeplug-radio (2026-12-25) | 0: the VFO (every older file, `test_settings` `test_cp_bytes`) |
-| 930..931 | padding, saved as 0: free | codeplug-radio gave 932 back (2026-12-25) | 0 |
+| 930..930 | MENU > DIGITAL > TUNER, the antenna tuner's type (`tuner_type`, app/tuner.h): exactly `TUNER_SAVED_ATU10` 0xC5 the ATU-10, anything else OFF. It never keys anything: TUNE is locked in this build (docs/TUNER_ATU10.md) | rc2-atu10 (2026-12-27) | 0: OFF (`test_settings` `test_tuner_bytes`) |
+| 931..931 | the tune power (`tuner_power`, app/tuner.h): 0xE1..0xE3 1..3 W; anything else 2 W. Only ever a lower limit: RF POWER, Max TX Power and the battery's limit hold too (`tuner_pct`) | rc2-atu10 (2026-12-27) | 0: 2 W (`test_settings` `test_tuner_bytes`) |
 | 932..932 | SET > Function > Call Alert (`call_alert`, app/call_alert.h `ca_set_of`): exactly `CA_SAVED_OFF` 0xA0 OFF, exactly `CA_SAVED_QUIET` 0xA1 shown and listed without the beep, anything else ON. The screen and the speaker only, never transmits. Taken from the end of the free range | b4-call-alert (2026-12-26) | 0: ON (`test_settings` `test_call_alert_byte`) |
 | 933..933 | SET > Display > Language (`lang_card`, app/lang_card.h): exactly `LANG_SAVED_CARD` 0x5A the card's `\IC-705\LANG.TXT` from the next start; anything else English. Taken from the end of the free range, below the sleep branch's 934..938 | b3fix (2026-12-24) | 0: English (every older file, a reset) |
 | 934..938 | SET > Function's power save rows (app/sleep.h, issue #127): Sleep 934 (`sleep_code`: 0xB1..0xB5, the time's index + 1, 1/2/5/10/30 min), Dim 935 (`dim_code`: 0xD1..0xD3, 15/30/60 s), Wi-Fi 936, Bluetooth 937 and GPS 938 off while asleep on the battery (`nap_wifi`, `nap_bt`, `nap_gps`: exactly `SLEEP_SAVED_ON` 0x5A ON); any other value OFF. Taken from the END of the free range (before the wizard's 939) so 900.. stay free. Only the screen and those three modules: never transmit, the power or the receiver | sleep (2026-12-24) | 0: all OFF, nothing changes for a file from before (`test_settings` `test_sleep_bytes`, `test_sleep`) |
@@ -267,7 +268,7 @@ plan whatever the byte says.
   same: the apps of one release go together.
 
 Each job says in its own row what its line holds and that 0 is its default.
-942..943 and 930..931 stay free.
+942..943 stay free (930..931 are the antenna tuner's since 2026-12-27).
 
 Tests: `src/tests/test_settings.c` (every offset and the size;
 `test_pskrep_byte`: int17's 860-byte version 3 file, a full-size file of

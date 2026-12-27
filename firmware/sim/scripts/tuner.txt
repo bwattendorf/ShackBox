@@ -1,0 +1,133 @@
+# MENU > DIGITAL > TUNER (docs/TUNER_ATU10.md): the page as it is in this
+# build (TUNE locked), its two settings, then each state from made-up
+# readings ("tuner NAME": the real sequence, nothing transmits).
+#   src/build/sim/shackbox-sim -o OUT sim/scripts/tuner.txt
+utc 2026-12-27 15:04:00
+radio 14100000 CW
+wait 1500
+ui open DIGITAL_4
+wait 500
+shot tuner_tile.png
+ui open TUNER
+wait 400
+echo page tuner_off
+fit text
+shot tuner_off.png
+# TUNE with no tuner chosen; then the ATU-10, 3 W, 1 W and 2 W again
+ui touch 426 66
+wait 200
+shot tuner_press_off.png
+ui touch 426 108
+wait 200
+ui touch 426 150
+wait 200
+echo page tuner_atu10
+fit text
+shot tuner_atu10.png
+# TUNE: locked
+ui touch 426 66
+wait 300
+echo page tuner_locked
+fit text
+shot tuner_locked.png
+ui touch 426 150
+wait 200
+ui touch 426 150
+wait 200
+tuner idle
+wait 100
+echo page tuner_idle
+fit text
+shot tuner_idle.png
+tuner asked
+wait 100
+echo page tuner_asked
+fit text
+shot tuner_asked.png
+tuner waiting
+wait 100
+echo page tuner_waiting
+fit text
+shot tuner_waiting.png
+tuner working
+wait 100
+echo page tuner_working
+fit text
+shot tuner_working.png
+tuner settled
+wait 100
+echo page tuner_settled
+fit text
+shot tuner_settled.png
+tuner done
+wait 100
+echo page tuner_done
+fit text
+shot tuner_done.png
+tuner good
+wait 100
+echo page tuner_good
+fit text
+shot tuner_good.png
+tuner poor
+wait 100
+echo page tuner_poor
+fit text
+shot tuner_poor.png
+tuner nopower
+wait 100
+echo page tuner_nopower
+fit text
+shot tuner_nopower.png
+tuner nostart
+wait 100
+echo page tuner_nostart
+fit text
+shot tuner_nostart.png
+tuner long
+wait 100
+echo page tuner_long
+fit text
+shot tuner_long.png
+tuner stopped
+wait 100
+echo page tuner_stopped
+fit text
+shot tuner_stopped.png
+tuner moved
+wait 100
+echo page tuner_moved
+fit text
+shot tuner_moved.png
+tuner cut
+wait 100
+echo page tuner_cut
+fit text
+shot tuner_cut.png
+tuner stuck
+wait 100
+echo page tuner_stuck
+fit text
+shot tuner_stuck.png
+tuner txoff
+wait 100
+echo page tuner_txoff
+fit text
+shot tuner_txoff.png
+tuner band
+wait 100
+echo page tuner_band
+fit text
+shot tuner_band.png
+tuner weak
+wait 100
+echo page tuner_weak
+fit text
+shot tuner_weak.png
+tuner nocarrier
+wait 100
+echo page tuner_nocarrier
+fit text
+shot tuner_nocarrier.png
+ui key EXIT
+wait 300

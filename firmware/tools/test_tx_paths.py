@@ -151,6 +151,10 @@ the code that keys asks it, and that nothing else keys:
     Transmit OFF first there too, radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW)
     only) and nothing else; only kmem_send() calls cw_key_send(). The
     other keyer files name no transmit entry point.
+  - MENU > DIGITAL > TUNER (app/tuner*.c, docs/TUNER_ATU10.md) keys
+    nothing: TUNER_BENCH_OPEN is 0, a constant of the build that no console
+    command and no compiler option opens; its sources name no transmit entry
+    point, and nothing outside tuner.c reads tuner_want().
   - the web page's PTT (app/web_ptt.c, wifi/web.c /ptt/*, docs/WEB_PTT.md)
     keys only by radio_tx_ask(WEB_PTT_ASK_S, TXG_SRC_WEB) in
     web_ptt_poll(), only when the gate (which has a key only with SET >
@@ -2849,6 +2853,37 @@ def main():
         s2 = strip_comments(q.read_text(errors="replace")) if q.exists() else ""
         hit = re.search(entry, s2)
         ok(q.exists() and hit is None, "%s names a transmit entry point (%s)" % (name, hit.group(0) if hit else ""))
+
+    # -- MENU > DIGITAL > TUNER: locked, and no way out at all
+    entry = (r"\b(radio_tx_ask\w*|radio_want_tx\w*|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|tx_guard_set_\w+|"
+             r"tx_guard_clear|tx_guard_operator|tx_guard_sweep_\w+|tx_guard_test_fpga_allow|tx_enable_\w+|"
+             r"radio_tx_hold|radio_tx_end|radio_tx_digital|radio_tx_audio_\w+|radio_request\w*|rf_dac|rf_frame|"
+             r"pin_set|tx_on\s*\(|radio_tx_force_off|gen_tx_\w+|sweep_\w+|cw_key\w*|kmem_send\w*|sbx_cw_\w+)\b")
+    for name in ("app/tuner.c", "app/tuner.h", "app/tuner_ui.c", "app/tuner_ui.h"):
+        q = root / name
+        ok(q.exists(), "%s is there" % name)
+        if not q.exists():
+            continue
+        s = strip_comments(q.read_text(errors="replace"))
+        hit = re.search(entry, re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s))
+        ok(hit is None, "%s names a transmit entry point (%s)" % (name, hit.group(0) if hit else ""))
+        ok(re.search(r"\bradio_tx\.\w+(\[\w+\])?\s*(=[^=]|\+\+|--|[-+|&^]=)|\bradio\.\w+\s*=[^=]", s) is None,
+           "%s writes the radio's state" % name)
+    th = strip_comments((root / "app/tuner.h").read_text())
+    tc = strip_comments((root / "app/tuner.c").read_text())
+    tui = strip_comments((root / "app/tuner_ui.c").read_text())
+    ok(re.findall(r"#\s*define\s+TUNER_BENCH_OPEN\s+(\S+)", th) == ["0"] and "ifndef TUNER_BENCH_OPEN" not in th,
+       "tuner.h: TUNER_BENCH_OPEN is 0 (LOCKED), and no compiler option sets it")
+    ok(re.search(r"TUNER_BENCH_OPEN", (root / "Makefile").read_text()) is None, "the Makefile sets TUNER_BENCH_OPEN")
+    ok(tc.count('#include "') == 1 and '#include "tuner.h"' in tc, "tuner.c includes its own header only: pure")
+    ok(re.search(r"!a->open \? TUNER_W_LOCKED", body(tc, "tuner_ask")) is not None, "tuner_ask(): the lock refuses")
+    real = re.sub(r"#ifdef SIM\b.*?#endif", "", tui, flags=re.S)
+    ok(re.findall(r"\.open\s*=\s*(\w+)", real) == ["TUNER_BENCH_OPEN"] and len(re.findall(r"\btuner_ask\(", real)) == 1,
+       "tuner_ui.c: tuner_ask() once, open only as TUNER_BENCH_OPEN says")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/tuner.c", "app/tuner.h", "app/tuner_ui.c", "app/tuner_ui.h"):
+            ok(re.search(r"\btuner_(want|ask|poll|init|stop)\s*\(", s) is None, "%s runs the tuner's sequence" % rel)
 
     # -- MENU > DIGITAL > KEYER: one way out, kmem_send(), through tx_guard
     entry = (r"\b(radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|tx_guard_set_\w+|"
