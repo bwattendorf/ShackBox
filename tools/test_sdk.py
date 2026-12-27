@@ -176,6 +176,15 @@ def test_guide(sdk):
     example(sdk, "guide", "MYAPP", "W1BAW", [], ["start.png"])
 
 
+def test_words(sdk):
+    code, text = sdk("--version")
+    ok(code == 0 and "SDK version %s" % make_sdk.sdk_version() in text and make_sdk.VERSION in text, "--version: " + text)
+    code, text = sdk()
+    ok(code == 0 and "sdk.py new MYAPP" in text, "no command: the help: " + text)
+    r = subprocess.run([sys.executable, str(ROOT / "sdk/sdk.py"), "--version"], capture_output=True, text=True)
+    ok(r.returncode == 1 and "unpack the zip" in r.stderr, "in the repository: " + r.stdout + r.stderr)
+
+
 def test_new(sdk):
     """an app of one's own from nothing, and the same .BIN from the same source"""
     code, text = sdk("new", "MYAPP", "--maker", "W1BAW")
@@ -317,6 +326,7 @@ def main():
             for j in jobs:
                 j.result()
         test_guide(sdk)
+        test_words(sdk)
         test_notes_again(sdk)
         if a.keep:
             shutil.copytree(sdk.at, a.keep, dirs_exist_ok=True)

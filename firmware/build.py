@@ -247,6 +247,10 @@ def build_linux(args):
         # the app to copy (docs/MAKE_AN_APP.md): it must build; it is not on the card
         build_apps(env, jobs, TEMPLATE_APPS)
         run(["make", "-C", REPO / "src", "test"], env=env)
+        # the SDK's zip made, unpacked elsewhere and used (needs the whole repository, and its libraries)
+        sdk = REPO.parent / "tools" / "test_sdk.py"
+        if sdk.exists() and sys.platform == "linux" and platform.machine() == "x86_64":
+            run([sys.executable, sdk], env=env)
 
     sys.path.insert(0, str(REPO / "tools" / "sharc"))
     import build_dsp

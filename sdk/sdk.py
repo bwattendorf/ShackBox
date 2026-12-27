@@ -71,7 +71,10 @@ class Stop(Exception):
 
 
 def settings():
-    return json.loads((HERE / "sdk.json").read_text(encoding="utf-8"))
+    try:
+        return json.loads((HERE / "sdk.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:           # in ShackBox's repository: only "compiler" works there
+        raise Stop("this is not an unpacked SDK (no sdk.json): unpack the zip and work in its folder")
 
 
 def printable(text, most):
@@ -442,8 +445,8 @@ def cmd_copy(a):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--version", action="version", version="ShackBox SDK %(package)s, SDK version %(sdk)s" % settings())
-    sub = ap.add_subparsers(dest="cmd", required=True, metavar="compiler|new|build|test|copy")
+    ap.add_argument("--version", action="store_true", help="which SDK this is")
+    sub = ap.add_subparsers(dest="cmd", metavar="compiler|new|build|test|copy")
     p = sub.add_parser("compiler", help="get the free ARM compiler (once)")
     p.add_argument("--again", action="store_true", help="get it though there is one")
     p.set_defaults(run=cmd_compiler)
@@ -467,7 +470,12 @@ def main(argv=None):
     p.set_defaults(run=cmd_copy)
     a = ap.parse_args(argv)
     try:
-        a.run(a)
+        if a.version:
+            print("ShackBox SDK %(package)s, SDK version %(sdk)s" % settings())
+        elif not a.cmd:
+            ap.print_help()
+        else:
+            a.run(a)
     except Stop as e:
         print("sdk: %s" % e, file=sys.stderr)
         return 1

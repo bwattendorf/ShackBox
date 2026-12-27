@@ -101,3 +101,7 @@ tools/js8ref/js8ref
 firmware/src/*.img
 firmware/src/*.out
 firmware/src/build/
+# the SDK: what sdk.py fetches and builds, and the zip
+/sdk/compiler/
+/sdk/**/build/
+/dist/
