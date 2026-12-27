@@ -184,7 +184,7 @@ static void gui_build(lv_obj_t *scr)
         u.line[i] = rx_ui_label(scr, &lv_font_montserrat_14, RX_UI_FG, 8, 52 + i * 20, 464);
     u.note = rx_ui_label(scr, &lv_font_montserrat_14, RX_UI_AMBER, 8, 206, 464);
     rx_ui_keys(scr, key_names, K_N, on_key, u.keys);
-    lv_label_set_text(u.note, "Receive only. TUNE a NOAA weather channel (162 MHz, FM) and leave it on.");
+    lv_label_set_text(u.note, "Receive only. TUNE a weather channel (162 MHz, FM).");
 }
 
 static void freq_text(char *t, int size, uint32_t hz)
@@ -242,7 +242,7 @@ static void gui_tick(void)
     } else if (v.counties == 0 && v.n) {
         lv_label_set_text(u.note, "Set " COUNTIES_FILE " in the card's config folder to flag alerts for your area.");
     } else {
-        lv_label_set_text(u.note, "Receive only. TUNE a NOAA weather channel (162 MHz, FM) and leave it on.");
+        lv_label_set_text(u.note, "Receive only. TUNE a weather channel (162 MHz, FM).");
     }
 }
 

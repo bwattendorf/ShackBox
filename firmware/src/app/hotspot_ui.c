@@ -858,7 +858,7 @@ static void build_setup(void)
                 p.set_page ? "Hotspot RF: one simplex FREQ (NET page), TX = RX" : tr(STR_HOTSPOT_SETUP_TITLE));
     lv_obj_set_pos(t, 10, 4);
     for (int f = first; f < last; f++) {
-        int i = f - first, x = 10 + (i / 6) * (col + 10), y = 24 + (i % 6) * (row_h + 6);  /* 6 a column, 12 a page */
+        int i = f - first, x = 10 + (i / 6) * (col + 10), y = 24 + (i % 6) * (row_h + 4);  /* 6 a column, 12 a page */
 
         if (links) {                    /* three keys, side by side, and what they do below */
             col = (LV_HOR_RES - 40) / 3;

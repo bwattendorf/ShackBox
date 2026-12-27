@@ -116,7 +116,7 @@ static void gui_build(lv_obj_t *scr)
         u.line[i] = rx_ui_label(scr, &lv_font_montserrat_14, RX_UI_FG, 8, 68 + i * 19, 464);
     u.note = rx_ui_label(scr, &lv_font_montserrat_14, RX_UI_AMBER, 8, 206, 464);
     rx_ui_keys(scr, key_names, K_N, on_key, u.keys);
-    lv_label_set_text(u.note, "Receive only. Tune USB on an ALE calling channel; stations heard are listed.");
+    lv_label_set_text(u.note, "Receive only. Tune USB on an ALE calling channel.");
 }
 
 /* "14.109.00" for @hz, "-" for 0 */

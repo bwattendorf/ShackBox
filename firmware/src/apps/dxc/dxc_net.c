@@ -247,7 +247,7 @@ int dxc_net_count(void)
 
 int dxc_net_get(int i, struct sbx_dxc_spot *out)
 {
-    return d.have_work ? sbx_dxc_get_filtered(d.work, i, out) : -1;
+    return d.have_work && sbx_dxc_get_filtered(d.work, i, out) == 1 ? 0 : -1;    /* the library: 1 a spot, 0 past the end */
 }
 
 void dxc_net_worked_clear(void)
@@ -264,9 +264,9 @@ int dxc_net_worked_add(uint16_t dxcc, uint8_t band, int mode)
     if (!d.have_work)
         return -1;
     r = sbx_dxc_worked_add(d.work, dxcc, band, mode);
-    if (r == 0)
+    if (r == 1)                         /* the library: 1 added, 0 not (full, there already) */
         d.worked_n++;
-    return r;
+    return r == 1 ? 0 : -1;
 }
 
 int dxc_net_feed_text(const char *s, int len, uint32_t ms)

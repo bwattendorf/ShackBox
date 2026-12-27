@@ -16,7 +16,7 @@
 #define KEY_DY   38
 #define BODY_W   (KEYS_X - 4 - BODY_X)
 #define ROW_H    18
-#define ROWS     8                      /* frame rows on the main view */
+#define ROWS     7                      /* frame rows on the main view */
 #define SROWS    9                      /* satellite rows on the SATELLITES view */
 #define NOTE_Y   (UI_PAGE_RETURN_Y + 8)
 
@@ -113,8 +113,9 @@ void cubesat_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     u.centre = row_label(root, BODY_X, top + 22, BODY_W, &ui_font_semi_12, UI_DIM);
     u.counts = row_label(root, BODY_X, top + 40, BODY_W, &ui_font_semi_12, UI_DIM);
     for (int i = 0; i < ROWS; i++)
-        u.row[i] = row_label(root, BODY_X, top + 62 + i * ROW_H, BODY_W, &ui_font_semi_14, UI_FG);
-    u.note = row_label(root, BODY_X, NOTE_Y, BODY_W, &ui_font_semi_12, UI_AMBER);
+        u.row[i] = row_label(root, BODY_X, top + 60 + i * ROW_H, BODY_W, &ui_font_semi_14, UI_FG);
+    u.note = row_label(root, BODY_X, UI_PAGE_RETURN_Y + 3, BODY_W, &ui_font_semi_12, UI_AMBER);
+    lv_label_set_long_mode(u.note, LV_LABEL_LONG_WRAP);         /* two lines, beside the return key */
 
     /* the SATELLITES view (hidden until SATS) */
     u.s_title = row_label(root, BODY_X, top + 2, BODY_W, &ui_font_bold_16, UI_CYAN);
@@ -210,6 +211,7 @@ static void update_main(const struct cubesat_status *s)
         else
             lv_label_set_text(u.row[i], "");
     }
+    lv_label_set_long_mode(u.row[0], s->n ? LV_LABEL_LONG_CLIP : LV_LABEL_LONG_WRAP);
     if (s->n == 0) {
         format(t, sizeof t, tr(STR_CUBESAT_NO_FRAMES), s->centre_hz);
         lv_label_set_text(u.row[0], t);

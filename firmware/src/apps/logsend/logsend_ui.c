@@ -62,6 +62,7 @@ enum { JOB_NONE, JOB_LOOK, JOB_FIELDS, JOB_SEAL, JOB_SEND };    /* the worker's 
 
 static struct {
     lv_obj_t *root;
+    int kept;                           /* the root's first children: the page's title line */
     int top;
     void (*exit)(void);
     int sc;
@@ -1292,7 +1293,8 @@ static void build_done(void)
 
 static void rebuild(void)
 {
-    lv_obj_clean(u.root);
+    while ((int)lv_obj_get_child_count(u.root) > u.kept)        /* all but the page's own title line */
+        lv_obj_delete(lv_obj_get_child(u.root, -1));
     u.why_now = ls_job_dead() ? T(WHY_RESTART) : u.why;     /* (BOOT.BIN could not be loaded after it) */
     u.why = 0;
     u.dead_said = ls_job_dead();
@@ -1336,6 +1338,7 @@ void logsend_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     memset(&u, 0, sizeof u);
     u.root = root;
+    u.kept = (int)lv_obj_get_child_count(root);
     u.top = top;
     u.exit = exit;
     cert_store_card_io(&u.io);

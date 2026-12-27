@@ -196,3 +196,34 @@ ui key EXIT
 wait 500
 ui main
 wait 300
+
+# found in the radio's own pictures, 2026-12-27: FT8's last key off the screen,
+# ONLINE UPDATE's keys and lines over each other, hotspot SETUP's last row under the keys
+
+ui open FT8
+wait 1500
+echo page ft8
+fit
+shot fit_ft8.png
+ui key EXIT
+wait 400
+ui key EXIT
+wait 400
+ui key EXIT
+wait 400
+ui key EXIT
+wait 400
+
+ui open ONLINE_UPDATE
+wait 1500
+echo page update
+fit
+shot fit_update.png
+ui key EXIT
+wait 400
+ui key EXIT
+wait 400
+ui key EXIT
+wait 400
+ui key EXIT
+wait 400

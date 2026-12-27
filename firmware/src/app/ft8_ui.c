@@ -694,13 +694,13 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_align(f.tx_status, LV_ALIGN_TOP_RIGHT, -(LV_HOR_RES - w), top + strip + ROWS_WF * rh + 2);
     f.top = top;
     layout();
-    key(top + 2, 36, on_cq, tr(STR_FT8_CQ), UI_FG);
-    key(top + 42, 36, on_reply, tr(STR_FT8_REPLY), UI_FG);
-    key(top + 82, 36, on_stop, tr(STR_FT8_STOP), UI_RED);
-    key(top + 122, 36, on_tune, tr(STR_FT8_TUNE), UI_FG);
-    ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0, 0));
-    f.mode_key = ui_text(key(top + 212, 36, on_mode, 0, 0), &ui_font_bold_16, UI_CYAN, "");    /* FT8 / FT4 / JT65 */
+    key(top + 2, 32, on_cq, tr(STR_FT8_CQ), UI_FG);
+    key(top + 38, 32, on_reply, tr(STR_FT8_REPLY), UI_FG);
+    key(top + 74, 32, on_stop, tr(STR_FT8_STOP), UI_RED);
+    key(top + 110, 32, on_tune, tr(STR_FT8_TUNE), UI_FG);
+    f.mode_key = ui_text(key(top + 146, 32, on_mode, 0, 0), &ui_font_bold_16, UI_CYAN, "");    /* FT8 / FT4 / JT65 */
     lv_obj_center(f.mode_key);
+    ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0));      /* where every page has it */
     ft8_rx_on(1);
 }
 

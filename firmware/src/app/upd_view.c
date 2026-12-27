@@ -117,10 +117,17 @@ void upd_view_make(const struct upd_run_status *s, const struct upd_view_in *in,
 {
     static const uint16_t verdicts[5] = { STR_UPD_V_NEWER, STR_UPD_V_SAME, STR_UPD_V_OLDER, STR_UPD_V_CHANNEL,
                                           STR_UPD_V_TOO_OLD };
-    int blocked = in->keyed || in->tx_on || !in->battery_ok;
+    int blocked = in->keyed || in->tx_on || !in->battery_ok, n;
+    char app[UPV_LINE];
 
     memset(v, 0, sizeof *v);
-    format(v->running, UPV_LINE, tr(STR_UPD_RUNNING), in->app ? in->app : "ShackBox", (unsigned)in->seq,
+    for (n = 0; in->app && in->app[n] && n < (int)sizeof app - 1; n++) {
+        if (in->app[n] == ' ' && in->app[n + 1] == '(')    /* the name and version, not what it is built of */
+            break;
+        app[n] = in->app[n];
+    }
+    app[n] = 0;
+    format(v->running, UPV_LINE, tr(STR_UPD_RUNNING), n ? app : "ShackBox", (unsigned)in->seq,
            in->channel ? tr(STR_UPD_CH_BETA) : tr(STR_UPD_CH_RELEASE));
     if (s->offered) {
         int vd = s->info.verdict >= 0 && s->info.verdict <= 4 ? s->info.verdict : 4;

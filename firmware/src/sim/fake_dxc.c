@@ -445,11 +445,12 @@ static int get(int i, struct sbx_dxc_spot *out, int filtered)
             order[b] = order[b - 1];
             order[b - 1] = t;
         }
-    if (i < 0 || i >= k)
+    if (!out || i < 0)
         return -1;
-    if (out)
-        *out = st.e[order[i]].s;
-    return 0;
+    if (i >= k)                         /* as the library (shackbox_dxc.h): 1 a spot, 0 past the end */
+        return 0;
+    *out = st.e[order[i]].s;
+    return 1;
 }
 
 int sbx_dxc_get(void *w, int i, struct sbx_dxc_spot *out)
@@ -493,7 +494,7 @@ int sbx_dxc_worked_add(void *w, uint16_t dxcc, uint8_t band, int32_t mode)
 {
     (void)w;
     if (!dxcc || st.worked_n >= (int)(sizeof st.worked / sizeof st.worked[0]))
-        return -1;
+        return 0;                       /* 1 added, 0 not, as the library */
     st.worked[st.worked_n].dxcc = dxcc;
     st.worked[st.worked_n].band = band;
     st.worked[st.worked_n].mode = (uint8_t)mode;
@@ -501,7 +502,7 @@ int sbx_dxc_worked_add(void *w, uint16_t dxcc, uint8_t band, int32_t mode)
     for (int e = 0; e < N; e++)
         if (st.e[e].used)
             st.e[e].s.needed = needed_of(st.e[e].s.dxcc, st.e[e].s.band, st.e[e].s.mode);
-    return 0;
+    return 1;
 }
 
 int sbx_dxc_resolve(const uint8_t *call, int len, uint16_t *out_dxcc, uint8_t *out_cont)
@@ -522,7 +523,7 @@ int sbx_dxc_resolve(const uint8_t *call, int len, uint16_t *out_dxcc, uint8_t *o
         out_cont[1] = (uint8_t)cont[1];
         out_cont[2] = 0;
     }
-    return d ? 0 : -1;
+    return d ? 1 : 0;
 }
 
 uint32_t sbx_dxc_band_bit(uint8_t idx)

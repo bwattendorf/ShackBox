@@ -81,9 +81,11 @@ void map_ui_build(lv_obj_t *root, void (*exit)(void))
 
     /* the panel beside the map */
     u.status = label(root, 0xFFC040, PANEL_X, 4, PANEL_W);
-    u.zoom = label(root, 0x8890A0, PANEL_X, 22, PANEL_W);
-    u.focus = label(root, 0xE8ECF4, PANEL_X, 44, PANEL_W);
-    u.legend = label(root, 0x8890A0, PANEL_X, 92, PANEL_W);
+    lv_obj_set_height(u.status, 34);     /* two lines at most */
+    lv_label_set_long_mode(u.status, LV_LABEL_LONG_DOT);
+    u.zoom = label(root, 0x8890A0, PANEL_X, 38, PANEL_W);
+    u.focus = label(root, 0xE8ECF4, PANEL_X, 57, PANEL_W);
+    u.legend = label(root, 0x8890A0, PANEL_X, 112, PANEL_W);
     lv_label_set_text(u.legend, "You +\nStations .");
 
     button(root, "ZOOM+", PANEL_X, 150, PANEL_W, K_ZIN);

@@ -20,7 +20,7 @@
 #define VAL_X 84
 #define ROW_H 22
 #define KEY_H 34
-#define KEY_W 92
+#define KEY_W 87                        /* four and the return key fit side by side */
 
 enum { L_RUN, L_OFFER, L_NOTES, L_STATUS, L_N };
 
@@ -109,6 +109,10 @@ void upd_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_set_pos(p.val[i], VAL_X, y + 2);
         lv_obj_set_width(p.val[i], LV_HOR_RES - VAL_X - 8);
         lv_label_set_long_mode(p.val[i], LV_LABEL_LONG_WRAP);
+        if (i == L_RUN || i == L_OFFER) {     /* one line each: the next row is right under it */
+            lv_obj_set_height(p.val[i], ROW_H - 3);
+            lv_label_set_long_mode(p.val[i], LV_LABEL_LONG_DOT);
+        }
     }
     p.hint = ui_text(root, &ui_font_semi_12, UI_FAINT, "");
     lv_obj_set_pos(p.hint, LBL_X, ky - 22);
