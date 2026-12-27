@@ -4,14 +4,17 @@
  * from the web page or the card (cert_recv, crates/tq8), its private key
  * sealed under the passphrase the ham typed on the radio, and signs and sends
  * the log's contacts to LoTW (logsend_run.c) when the operator has switched
- * that ON and touches SEND: never by itself.
+ * that ON and touches SEND: never by itself. So it does with QRZ, eQSL, Club
+ * Log, HamQTH and Wavelog, a contact a request (logsend_rec.c), with the
+ * owner's own logins, sealed on the card as the certificates' keys are.
  *
  * Nothing here keys, transmits, asks gen_tx or tunes the radio. A passphrase
  * is typed on the radio and never leaves it (docs/LOGGING_DESIGN.md B5.7).
  *
  * Wi-Fi: the kit's own (kit_wifi.h), for the module's random numbers that
  * seal a key (kit_random.h), for the web page that takes a certificate's
- * file, and for the one connection to LoTW (logsend_net.c).
+ * file, and for the one connection at a time to LoTW or another log service
+ * (logsend_net.c).
  *
  * Arguments (lib/launch.h): none. */
 #include "app_kit.h"
@@ -37,7 +40,8 @@ static int cmd_logsend(int argc, char **argv)
                    c0 == 'q' ? 10 : c0 == 'p' ? 11 : c0 == 'v' ? 12 : c0 == 'x' ? 13 : c0 == 'm' ? 14 :
                    c0 == 'n' ? 15 : c0 == 'o' ? 16 : c0 == 'u' ? 17 :
                    c0 == 'k' ? 18 : c0 == 'y' ? 19 : c0 == 'i' ? 20 : c0 == 'j' ? 21 : c0 == 'z' ? 22 :
-                   c0 == 'a' ? 23 : c0 == 'e' ? 24 : c0 == 't' ? 25 : c0 == 'g' ? 26 : 0;
+                   c0 == 'a' ? 23 : c0 == 'e' ? 24 : c0 == 't' ? 25 : c0 == 'g' ? 26 :
+                   c0 >= '0' && c0 <= '9' ? 30 + c0 - '0' : 0;
         logsend_ui_demo(kind);
         return CMD_OK;
     }

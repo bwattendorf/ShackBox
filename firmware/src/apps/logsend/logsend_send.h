@@ -59,7 +59,8 @@ enum {
     LSS_REFUSED,    /* a "no" for this one contact (the service's words) */
     LSS_BAD_LOGIN,  /* a bad login/key/block -> stop the whole service */
     LSS_NOANSWER,   /* empty or torn: the link dropped -> leave SENT, retry */
-    LSS_BADARG      /* a programming error (bad service, buffer too small) */
+    LSS_BADARG,     /* a programming error (bad service, buffer too small) */
+    LSS_LATER       /* the service says that it did not take it in now, and not why not ever: it still waits */
 };
 
 /* One service's login, as pointers into the caller's secret store (never
@@ -87,6 +88,44 @@ struct ls_endpoint {
  * for a bad service or a missing Wavelog server. */
 int ls_endpoint_for(int svc, const struct ls_login *login, struct ls_endpoint *ep);
 
+/* One request in its parts, for logsend_net.h: every text of it that is not
+ * a constant is in the caller's one buffer, so that one wipe is enough. */
+struct ls_req {
+    const char *host;
+    uint16_t port;
+    const char *path;
+    const char *type;      /* Content-Type */
+    const char *head;      /* more lines of the head, each with its end, or "" (SECRET) */
+    const char *body;      /* SECRET */
+    int len;
+};
+#define LS_REQ_TAIL 192     /* of the buffer: what is not the body */
+
+/* Build the upload of the one record @adif to @svc (never LoTW) into @out:
+ * the body's length, or -1 and @out all zeros. */
+int ls_req_build(int svc, const char *adif, const struct ls_login *login, struct ls_req *r, char *out, int cap);
+
+/* The next field of the ADIF text @adif from *@at on: 1, or 0 at <EOR>, the
+ * end, or a field longer than the text. */
+struct ls_field { const char *name, *value; int name_n, value_n; };
+int ls_adif_next(const char *adif, int *at, struct ls_field *f);
+/* Of the record @adif only the fields that service @svc gets, NUL-ended into
+ * @out: the length, or -1. Never the other operator's name, nor the notes. */
+int ls_adif_for(int svc, const char *adif, char *out, int cap);
+
+/* The owner's own server as typed, "log.example.org", with a port or a
+ * folder if it has them; "https://" may be there. 1, or 0: not one, "http://"
+ * too. */
+struct ls_server { char host[64]; uint16_t port; char dir[40]; };
+int ls_server_read(const char *typed, struct ls_server *out);
+
+/* A whole answer, head and all, as it came: an LSS_*, and the service's words
+ * into @msg. A yes or a no only from what the service has written down as one
+ * (docs/PROVENANCE.md): its status, and its own words in the body, never in
+ * the head. Anything else is LSS_NOANSWER. The radio's reader; ls_http_reply
+ * below is for a body alone. */
+int ls_http_answer(int svc, const uint8_t *reply, int len, char *msg, uint32_t msgcap);
+
 /* Build the full HTTP/1.1 request for a one-record upload to @svc (QRZ,
  * eQSL, Club Log, HamQTH or Wavelog -- never LoTW) into @out (at most @cap),
  * from the ADIF record text @adif and @login. Returns the request length,
@@ -106,6 +145,7 @@ struct ls_cfg {
     uint8_t master;                 /* the one master switch */
     uint8_t on[LSVC_N];             /* a switch per service */
     uint8_t allow_log_only[LSVC_N]; /* operator lets log-only paths go here (never LoTW) */
+    uint32_t from[LSVC_N];          /* contacts of before this day (YYYYMMDD) are not sent; 0 not set yet, 1 all of them go (not LoTW's) */
     uint8_t seen_first;             /* the first-time "what is sent" page was accepted */
     uint8_t tag;                    /* the radio that wrote it has the same one in its settings (logsend_sendui.c) */
 };

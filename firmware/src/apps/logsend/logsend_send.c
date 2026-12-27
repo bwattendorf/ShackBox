@@ -101,11 +101,11 @@ static int put_form(char *out, int cap, int *n, const char *s)
     return 1;
 }
 
-/* JSON string escape of @s (without the surrounding quotes). */
-static int put_json(char *out, int cap, int *n, const char *s)
+/* JSON string escape of @s's @len bytes (without the surrounding quotes). */
+static int put_json_n(char *out, int cap, int *n, const char *s, int len)
 {
     static const char hex[] = "0123456789abcdef";
-    for (; *s; s++) {
+    for (; len > 0; s++, len--) {
         unsigned char c = (unsigned char)*s;
         if (c == '"' || c == '\\') {
             if (*n + 2 >= cap)
@@ -128,6 +128,11 @@ static int put_json(char *out, int cap, int *n, const char *s)
         }
     }
     return 1;
+}
+
+static int put_json(char *out, int cap, int *n, const char *s)
+{
+    return put_json_n(out, cap, n, s, (int)strlen(s));
 }
 
 /* A naive case-sensitive substring test. */
@@ -177,178 +182,297 @@ int ls_endpoint_for(int svc, const struct ls_login *login, struct ls_endpoint *e
 
 /* Assemble "POST <path> HTTP/1.1\r\nHost:..\r\n<extra>Content-Type:..\r\n
  * Content-Length:..\r\nConnection: close\r\nUser-Agent:..\r\n\r\n<body>". */
-static int http_post(char *out, int cap, const char *host, const char *path,
-                     const char *ctype, const char *ua, const char *extra,
-                     const char *body, int body_len)
+static int http_post(char *out, int cap, const char *ua, const struct ls_req *r, const char *body)
 {
     int n = 0;
     char num[16];
-    if (!put(out, cap, &n, "POST ") || !put(out, cap, &n, path) ||
-        !put(out, cap, &n, " HTTP/1.1\r\nHost: ") || !put(out, cap, &n, host) ||
-        !put(out, cap, &n, "\r\n"))
-        return -1;
-    if (extra && !put(out, cap, &n, extra))
-        return -1;
-    if (!put(out, cap, &n, "User-Agent: ") ||
+    if (!put(out, cap, &n, "POST ") || !put(out, cap, &n, r->path) ||
+        !put(out, cap, &n, " HTTP/1.1\r\nHost: ") || !put(out, cap, &n, r->host) ||
+        !put(out, cap, &n, "\r\n") || !put(out, cap, &n, r->head) ||
+        !put(out, cap, &n, "User-Agent: ") ||
         !put(out, cap, &n, ua && ua[0] ? ua : "ShackBox") ||
-        !put(out, cap, &n, "\r\nContent-Type: ") || !put(out, cap, &n, ctype) ||
+        !put(out, cap, &n, "\r\nContent-Type: ") || !put(out, cap, &n, r->type) ||
         !put(out, cap, &n, "\r\nContent-Length: "))
         return -1;
-    format(num, sizeof num, "%d", body_len);
+    format(num, sizeof num, "%d", r->len);
     if (!put(out, cap, &n, num) ||
         !put(out, cap, &n, "\r\nConnection: close\r\n\r\n") ||
-        !putn(out, cap, &n, body, body_len))
+        !putn(out, cap, &n, body, r->len))
         return -1;
     return n;
 }
 
-/* ---- per-service request builders (B2) ---- */
+/* ---- a record's fields ---- */
+
+static char low(char c)
+{
+    return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c;
+}
+
+int ls_adif_next(const char *adif, int *at, struct ls_field *f)
+{
+    int i = *at, n = 0;
+
+    while (adif[i] && adif[i] != '<')
+        i++;
+    if (!adif[i])
+        return 0;
+    f->name = adif + ++i;
+    while (adif[i] && adif[i] != ':' && adif[i] != '>')
+        i++;
+    f->name_n = (int)(adif + i - f->name);
+    if (adif[i] != ':')
+        return 0;                       /* <EOR>, or torn */
+    for (i++; adif[i] >= '0' && adif[i] <= '9' && n < 10000; i++)
+        n = n * 10 + adif[i] - '0';
+    while (adif[i] && adif[i] != '>')
+        i++;
+    if (!adif[i])
+        return 0;
+    f->value = adif + ++i;
+    f->value_n = n;
+    for (; n; n--, i++)
+        if (!adif[i])
+            return 0;                   /* longer than what is there */
+    *at = i;
+    return 1;
+}
+
+/* What each service gets of a contact, and no more: never the name, the
+ * comment, or a field that a later log has and this list does not. */
+#define TO(s) (1u << LSVC_##s)
+#define TO_ALL (TO(QRZ) | TO(EQSL) | TO(CLUBLOG) | TO(HAMQTH) | TO(WAVELOG))
+#define TO_BOOK (TO(QRZ) | TO(WAVELOG))
+static const struct { const char *name; uint8_t to; } sent[] = {
+    { "CALL", TO_ALL }, { "QSO_DATE", TO_ALL }, { "TIME_ON", TO_ALL }, { "BAND", TO_ALL }, { "FREQ", TO_ALL },
+    { "MODE", TO_ALL }, { "SUBMODE", TO_ALL }, { "RST_SENT", TO_ALL }, { "RST_RCVD", TO_ALL & ~TO(EQSL) },
+    { "GRIDSQUARE", TO_ALL & ~TO(EQSL) }, { "DXCC", TO_ALL & ~TO(EQSL) }, { "STATE", TO_BOOK },
+    { "PROP_MODE", TO_ALL & ~TO(HAMQTH) }, { "SAT_NAME", TO_ALL & ~TO(HAMQTH) },
+    { "STATION_CALLSIGN", TO_ALL & ~TO(HAMQTH) }, { "OPERATOR", TO_BOOK }, { "MY_GRIDSQUARE", TO_BOOK },
+    { "TX_PWR", TO_BOOK }, { "POTA_REF", TO_BOOK }, { "SOTA_REF", TO_BOOK }, { "WWFF_REF", TO_BOOK },
+    { "MY_POTA_REF", TO_BOOK }, { "MY_SOTA_REF", TO_BOOK }, { "MY_WWFF_REF", TO_BOOK },
+};
+
+static int goes(int svc, const struct ls_field *f)
+{
+    for (unsigned i = 0; i < sizeof sent / sizeof sent[0]; i++)
+        if ((int)strlen(sent[i].name) == f->name_n && !memcmp(sent[i].name, f->name, (unsigned)f->name_n))
+            return sent[i].to >> svc & 1;
+    return 0;
+}
+
+int ls_adif_for(int svc, const char *adif, char *out, int cap)
+{
+    struct ls_field f;
+    int n = 0;
+    char len[16];
+
+    for (int at = 0; ls_adif_next(adif, &at, &f);) {
+        if (!f.value_n || !goes(svc, &f))
+            continue;
+        format(len, sizeof len, ":%d>", f.value_n);
+        if (!put(out, cap, &n, "<") || !putn(out, cap, &n, f.name, f.name_n) || !put(out, cap, &n, len) ||
+            !putn(out, cap, &n, f.value, f.value_n) || !put(out, cap, &n, " "))
+            return -1;
+    }
+    if (!n || !put(out, cap, &n, "<EOR>"))
+        return -1;
+    out[n] = 0;
+    return n;
+}
+
+/* ---- per-service request builders (B2; docs/PROVENANCE.md) ---- */
+
+static int bad(const char *s) { return !s || !s[0]; }
+
+static int body_qrz(const char *adif, const struct ls_login *login, struct ls_req *r, char *out, int cap)
+{
+    int b = 0;
+
+    if (bad(login->secret))
+        return -1;
+    r->path = "/api";
+    r->type = "application/x-www-form-urlencoded";
+    return put(out, cap, &b, "KEY=") && put_form(out, cap, &b, login->secret) &&
+           put(out, cap, &b, "&ACTION=INSERT&ADIF=") && put_form(out, cap, &b, adif) ? b : -1; /* never OPTION=REPLACE */
+}
+
+static int body_clublog(const char *adif, const struct ls_login *login, struct ls_req *r, char *out, int cap)
+{
+    int b = 0;
+
+    if (bad(login->user) || bad(login->secret) || bad(login->prog_key))
+        return -1;
+    r->path = "/realtime.php";
+    r->type = "application/x-www-form-urlencoded";
+    return put(out, cap, &b, "email=") && put_form(out, cap, &b, login->user) &&
+           put(out, cap, &b, "&password=") && put_form(out, cap, &b, login->secret) &&
+           put(out, cap, &b, "&callsign=") && put_form(out, cap, &b, login->profile ? login->profile : "") &&
+           put(out, cap, &b, "&api=") && put_form(out, cap, &b, login->prog_key) &&
+           put(out, cap, &b, "&adif=") && put_form(out, cap, &b, adif) ? b : -1;
+}
+
+/* HamQTH's version 2: the contact as JSON, the names small, and the user's
+ * own API key in a header line. (/api/v2/log/uploads replaces the whole log
+ * there: never used.) */
+static int body_hamqth(const char *adif, const struct ls_login *login, struct ls_req *r, char *out, int cap)
+{
+    struct ls_field f;
+    int b = 0, n = 0;
+
+    if (bad(login->secret))
+        return -1;
+    r->path = "/api/v2/log/qso";
+    r->type = "application/json";
+    if (!put(out, cap, &b, "{\"qso\":{"))
+        return -1;
+    for (int at = 0; ls_adif_next(adif, &at, &f); n++) {
+        if (!put(out, cap, &b, n ? ",\"" : "\""))
+            return -1;
+        for (int i = 0; i < f.name_n; i++) {
+            char c[2] = { low(f.name[i]), 0 };
+
+            if (!put(out, cap, &b, c))
+                return -1;
+        }
+        if (!put(out, cap, &b, "\":\"") || !put_json_n(out, cap, &b, f.value, f.value_n) || !put(out, cap, &b, "\""))
+            return -1;
+    }
+    return n && put(out, cap, &b, "}}") ? b : -1;
+}
+
+static int body_wavelog(const char *adif, const struct ls_login *login, struct ls_req *r, char *out, int cap)
+{
+    int b = 0;
+
+    if (bad(login->server) || bad(login->secret) || bad(login->profile))
+        return -1;
+    r->type = "application/json";
+    return put(out, cap, &b, "{\"key\":\"") && put_json(out, cap, &b, login->secret) &&
+           put(out, cap, &b, "\",\"station_profile_id\":\"") && put_json(out, cap, &b, login->profile) &&
+           put(out, cap, &b, "\",\"type\":\"adif\",\"string\":\"") && put_json(out, cap, &b, adif) &&
+           put(out, cap, &b, "\"}") ? b : -1;
+}
+
+/* A multipart body: the user/password as form fields and the ADIF (an
+ * <EOH> header then the record) as the file field "Filename". */
+#define EQSL_BND "shackboxEQSL"
+#define EQSL_PART "--" EQSL_BND "\r\nContent-Disposition: form-data; name="
+static int body_eqsl(const char *adif, const struct ls_login *login, struct ls_req *r, char *out, int cap)
+{
+    int b = 0;
+
+    if (bad(login->user) || bad(login->secret))
+        return -1;
+    r->path = "/qslcard/ImportADIF.cfm";
+    r->type = "multipart/form-data; boundary=" EQSL_BND;
+    return put(out, cap, &b, EQSL_PART "\"EQSL_USER\"\r\n\r\n") && put(out, cap, &b, login->user) &&
+           put(out, cap, &b, "\r\n" EQSL_PART "\"EQSL_PSWD\"\r\n\r\n") && put(out, cap, &b, login->secret) &&
+           put(out, cap, &b, "\r\n" EQSL_PART "\"Filename\"; filename=\"u.adi\"\r\n"
+                             "Content-Type: application/octet-stream\r\n\r\n<PROGRAMID:8>ShackBox <EOH>\r\n") &&
+           put(out, cap, &b, adif) && put(out, cap, &b, "\r\n--" EQSL_BND "--\r\n") ? b : -1;
+}
+
+int ls_req_build(int svc, const char *adif, const struct ls_login *login, struct ls_req *r, char *out, int cap)
+{
+    static int (*const body_of[LSVC_N])(const char *adif, const struct ls_login *login, struct ls_req *r, char *out,
+                                        int cap) = {
+        [LSVC_QRZ] = body_qrz, [LSVC_EQSL] = body_eqsl, [LSVC_CLUBLOG] = body_clublog,
+        [LSVC_HAMQTH] = body_hamqth, [LSVC_WAVELOG] = body_wavelog,
+    };
+    struct ls_endpoint ep;
+    int n;
+
+    memset(r, 0, sizeof *r);
+    r->head = "";
+    if (svc <= LSVC_LOTW || svc >= LSVC_N || !login || !adif || cap <= LS_REQ_TAIL || ls_endpoint_for(svc, login, &ep))
+        return -1;                      /* LoTW is built with sbx_tq8_multipart, not here */
+    cap -= LS_REQ_TAIL;                 /* the texts of its head, after the body: all of it is wiped together */
+    r->host = ep.host;
+    r->port = ep.port;
+    if (svc == LSVC_WAVELOG) {
+        struct ls_server v;
+
+        if (!ls_server_read(login->server, &v) ||
+            format(out + cap, TCP_STREAM_HOST_MAX + 1, "%s", v.host) > TCP_STREAM_HOST_MAX)
+            goto no;
+        r->host = out + cap;
+        r->port = v.port;
+        r->path = out + cap + TCP_STREAM_HOST_MAX + 1;
+        format(out + cap + TCP_STREAM_HOST_MAX + 1, LS_REQ_TAIL - TCP_STREAM_HOST_MAX - 1, "%s/index.php/api/qso", v.dir);
+    }
+    if ((n = body_of[svc](adif, login, r, out, cap)) < 0)
+        goto no;
+    if (svc == LSVC_HAMQTH) {
+        if (strlen(login->secret) > LS_REQ_TAIL - 32)
+            goto no;
+        format(out + cap, LS_REQ_TAIL, "Authorization: Bearer %s\r\n", login->secret);
+        r->head = out + cap;
+    }
+    r->body = out;
+    r->len = n;
+    return n;
+no:
+    zero_bytes(out, (uint32_t)(cap + LS_REQ_TAIL));     /* half of one may have the password in it */
+    return -1;
+}
 
 /* the body while it is built: a login's password is in it, so it is one
- * place, zeros again after every request (ls_http_request) */
-static char body[2048];
-
-static int req_qrz(const char *adif, const struct ls_login *login,
-                   char *out, int cap)
-{
-    if (!login || !login->secret || !login->secret[0])
-        return -1;
-    int b = 0;
-    if (!put(body, (int)sizeof body, &b, "KEY=") ||
-        !put_form(body, (int)sizeof body, &b, login->secret) ||
-        !put(body, (int)sizeof body, &b, "&ACTION=INSERT&ADIF=") ||
-        !put_form(body, (int)sizeof body, &b, adif)) /* never OPTION=REPLACE */
-        return -1;
-    return http_post(out, cap, "logbook.qrz.com", "/api",
-                     "application/x-www-form-urlencoded", login->app_name,
-                     0, body, b);
-}
-
-static int req_clublog(const char *adif, const struct ls_login *login,
-                       char *out, int cap)
-{
-    if (!login || !login->user || !login->user[0] || !login->secret ||
-        !login->secret[0] || !login->prog_key || !login->prog_key[0])
-        return -1;
-    int b = 0;
-    if (!put(body, (int)sizeof body, &b, "email=") ||
-        !put_form(body, (int)sizeof body, &b, login->user) ||
-        !put(body, (int)sizeof body, &b, "&password=") ||
-        !put_form(body, (int)sizeof body, &b, login->secret) ||
-        !put(body, (int)sizeof body, &b, "&callsign=") ||
-        !put_form(body, (int)sizeof body, &b, login->profile ? login->profile : "") ||
-        !put(body, (int)sizeof body, &b, "&api=") ||
-        !put_form(body, (int)sizeof body, &b, login->prog_key) ||
-        !put(body, (int)sizeof body, &b, "&adif=") ||
-        !put_form(body, (int)sizeof body, &b, adif))
-        return -1;
-    return http_post(out, cap, "clublog.org", "/realtime.php",
-                     "application/x-www-form-urlencoded", login->app_name,
-                     0, body, b);
-}
-
-static int req_hamqth(const char *adif, const struct ls_login *login,
-                      char *out, int cap)
-{
-    if (!login || !login->secret || !login->secret[0])
-        return -1;
-    /* v2: an ADIF upload keyed by the user's API key, sent as JSON. */
-    int b = 0;
-    if (!put(body, (int)sizeof body, &b, "{\"key\":\"") ||
-        !put_json(body, (int)sizeof body, &b, login->secret) ||
-        !put(body, (int)sizeof body, &b, "\",\"adif\":\"") ||
-        !put_json(body, (int)sizeof body, &b, adif) ||
-        !put(body, (int)sizeof body, &b, "\"}"))
-        return -1;
-    return http_post(out, cap, "www.hamqth.com", "/api/v2/log/qso",
-                     "application/json", login->app_name, 0, body, b);
-}
-
-static int req_wavelog(const char *adif, const struct ls_login *login,
-                       char *out, int cap)
-{
-    if (!login || !login->server || !login->server[0] || !login->secret ||
-        !login->secret[0] || !login->profile || !login->profile[0])
-        return -1;
-    int b = 0;
-    if (!put(body, (int)sizeof body, &b, "{\"key\":\"") ||
-        !put_json(body, (int)sizeof body, &b, login->secret) ||
-        !put(body, (int)sizeof body, &b, "\",\"station_profile_id\":\"") ||
-        !put_json(body, (int)sizeof body, &b, login->profile) ||
-        !put(body, (int)sizeof body, &b, "\",\"type\":\"adif\",\"string\":\"") ||
-        !put_json(body, (int)sizeof body, &b, adif) ||
-        !put(body, (int)sizeof body, &b, "\"}"))
-        return -1;
-    return http_post(out, cap, login->server, "/index.php/api/qso",
-                     "application/json", login->app_name, 0, body, b);
-}
-
-static int req_eqsl(const char *adif, const struct ls_login *login,
-                    char *out, int cap)
-{
-    if (!login || !login->user || !login->user[0] || !login->secret ||
-        !login->secret[0])
-        return -1;
-    /* A multipart body: the user/password as form fields and the ADIF (an
-     * <EOH> header then the record) as the file field "Filename". */
-    const char *bnd = "shackboxEQSL";
-    int b = 0;
-    /* EQSL_USER */
-    if (!put(body, (int)sizeof body, &b, "--") || !put(body, (int)sizeof body, &b, bnd) ||
-        !put(body, (int)sizeof body, &b,
-             "\r\nContent-Disposition: form-data; name=\"EQSL_USER\"\r\n\r\n") ||
-        !put(body, (int)sizeof body, &b, login->user) || !put(body, (int)sizeof body, &b, "\r\n"))
-        return -1;
-    /* EQSL_PSWD */
-    if (!put(body, (int)sizeof body, &b, "--") || !put(body, (int)sizeof body, &b, bnd) ||
-        !put(body, (int)sizeof body, &b,
-             "\r\nContent-Disposition: form-data; name=\"EQSL_PSWD\"\r\n\r\n") ||
-        !put(body, (int)sizeof body, &b, login->secret) || !put(body, (int)sizeof body, &b, "\r\n"))
-        return -1;
-    /* the ADIF file */
-    if (!put(body, (int)sizeof body, &b, "--") || !put(body, (int)sizeof body, &b, bnd) ||
-        !put(body, (int)sizeof body, &b,
-             "\r\nContent-Disposition: form-data; name=\"Filename\"; "
-             "filename=\"u.adi\"\r\nContent-Type: application/octet-stream\r\n\r\n") ||
-        !put(body, (int)sizeof body, &b, "<EOH>\r\n") ||
-        !put(body, (int)sizeof body, &b, adif) || !put(body, (int)sizeof body, &b, "\r\n"))
-        return -1;
-    if (!put(body, (int)sizeof body, &b, "--") || !put(body, (int)sizeof body, &b, bnd) ||
-        !put(body, (int)sizeof body, &b, "--\r\n"))
-        return -1;
-    return http_post(out, cap, "www.eqsl.cc", "/qslcard/ImportADIF.cfm",
-                     "multipart/form-data; boundary=shackboxEQSL",
-                     login->app_name, 0, body, b);
-}
-
-static int http_request(int svc, const char *adif, const struct ls_login *login,
-                    char *out, int cap)
-{
-    switch (svc) {
-    case LSVC_QRZ:
-        return req_qrz(adif, login, out, cap);
-    case LSVC_EQSL:
-        return req_eqsl(adif, login, out, cap);
-    case LSVC_CLUBLOG:
-        return req_clublog(adif, login, out, cap);
-    case LSVC_HAMQTH:
-        return req_hamqth(adif, login, out, cap);
-    case LSVC_WAVELOG:
-        return req_wavelog(adif, login, out, cap);
-    default:
-        return -1; /* LoTW is built with sbx_tq8_multipart, not here */
-    }
-}
+ * place, zeros again after every request */
+static char body[2048 + LS_REQ_TAIL];
 
 int ls_http_request(int svc, const char *adif, const struct ls_login *login,
                     char *out, int cap)
 {
-    int n = http_request(svc, adif, login, out, cap);
+    struct ls_req r;
+    int n = ls_req_build(svc, adif, login, &r, body, sizeof body);
 
+    if (n >= 0)
+        n = http_post(out, cap, login->app_name, &r, body);
     zero_bytes(body, sizeof body);
     if (n < 0 && out && cap > 0)
         zero_bytes(out, (uint32_t)cap);         /* half of one may have the password in it */
     return n;
+}
+
+/* ---- the owner's own server ---- */
+
+int ls_server_read(const char *s, struct ls_server *v)
+{
+    int n = 0;
+    uint32_t port = 0;
+
+    memset(v, 0, sizeof *v);
+    if (!strncmp(s, "https://", 8))
+        s += 8;
+    for (; *s && *s != ':' && *s != '/'; s++) {
+        char c = low(*s);
+
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-') || n >= TCP_STREAM_HOST_MAX)
+            return 0;
+        v->host[n++] = c;
+    }
+    if (n < 4 || v->host[0] == '.' || v->host[n - 1] == '.' || !strchr(v->host, '.'))
+        return 0;
+    v->port = 443;
+    if (*s == ':') {
+        for (s++; *s >= '0' && *s <= '9' && port < 100000; s++)
+            port = port * 10 + (uint32_t)(*s - '0');
+        if (!port || port > 65535)
+            return 0;
+        v->port = (uint16_t)port;
+    }
+    for (n = 0; *s; s++) {
+        char c = low(*s);
+
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_' || c == '/' ||
+              c == '~') || n >= (int)sizeof v->dir - 1)
+            return 0;
+        v->dir[n++] = *s;
+    }
+    while (n && v->dir[n - 1] == '/')
+        v->dir[--n] = 0;
+    return !n || v->dir[0] == '/';
 }
 
 /* ---- per-service answer readers (B2) ---- */
@@ -429,11 +553,175 @@ int ls_http_reply(int svc, const uint8_t *reply, int len, char *msg, uint32_t ms
     }
 }
 
+/* ---- a whole answer, as the radio gets it ---- */
+
+/* the status of the HTTP answer @b, and its body at *@at; 0 it is none */
+static int http_status(const uint8_t *b, int n, int *at)
+{
+    int st;
+
+    if (n < 16 || memcmp(b, "HTTP/1.", 7) || (b[7] != '0' && b[7] != '1') || b[8] != ' ' || b[12] > ' ')
+        return 0;
+    for (int i = 9; i < 12; i++)
+        if (b[i] < '0' || b[i] > '9')
+            return 0;
+    st = (b[9] - '0') * 100 + (b[10] - '0') * 10 + b[11] - '0';
+    for (int i = 12; i + 4 <= n; i++)
+        if (!memcmp(b + i, "\r\n\r\n", 4)) {
+            *at = i + 4;
+            return st;
+        }
+    return 0;                           /* the line broke before its head's end */
+}
+
+/* @word (small letters) in @b, whatever letters that has */
+static int says(const uint8_t *b, int n, const char *word)
+{
+    int k = (int)strlen(word);
+
+    for (int i = 0; i + k <= n; i++) {
+        int j = 0;
+
+        while (j < k && low((char)b[i + j]) == word[j])
+            j++;
+        if (j == k)
+            return i + 1;
+    }
+    return 0;
+}
+
+/* the first line of @b with something on it, its tags left out */
+static void words_of(char *msg, uint32_t cap, const uint8_t *b, int n)
+{
+    uint32_t k = 0;
+    int tag = 0;
+
+    for (int i = 0; i < n && k + 1 < cap; i++) {
+        if (b[i] == '<')
+            tag = 1;
+        else if (b[i] == '>')
+            tag = 0;
+        else if ((b[i] == '\n' || b[i] == '\r') && k)
+            break;
+        else if (!tag && (b[i] > ' ' || k) && b[i] >= ' ' && b[i] <= '~')
+            msg[k++] = (char)b[i];
+    }
+    msg[k] = 0;
+}
+
+/* the value of RESULT= or REASON= in QRZ's answer: its place + 1 */
+static int qrz_field(const uint8_t *b, int n, const char *name)
+{
+    int k = (int)strlen(name);
+
+    for (int i = 0; i + k <= n; i++)
+        if ((!i || b[i - 1] == '&' || b[i - 1] <= ' ') && !memcmp(b + i, name, (unsigned)k))
+            return i + k + 1;
+    return 0;
+}
+
+/* @word stands at @at of @b */
+static int here(const uint8_t *b, int n, int at, const char *word)
+{
+    int k = (int)strlen(word);
+
+    return at >= 0 && at + k <= n && !memcmp(b + at, word, (unsigned)k);
+}
+
+static int answer_qrz(const uint8_t *b, int n, char *msg, uint32_t cap)
+{
+    int r = qrz_field(b, n, "RESULT=") - 1, y = qrz_field(b, n, "REASON=") - 1, len = 0;
+
+    if (y >= 0) {
+        while (y + len < n && b[y + len] != '&')
+            len++;
+        words_of(msg, cap, b + y, len);
+    }
+    if (here(b, n, r, "AUTH"))
+        return LSS_BAD_LOGIN;
+    if (here(b, n, r, "OK"))
+        return LSS_OK;
+    if (!here(b, n, r, "FAIL"))
+        return LSS_NOANSWER;
+    return says(b + (y < 0 ? 0 : y), len, "duplicate") ? LSS_DUP :
+           says(b + (y < 0 ? 0 : y), len, "api key") || says(b + (y < 0 ? 0 : y), len, "subscription") ? LSS_BAD_LOGIN :
+           LSS_REFUSED;
+}
+
+/* Club Log's three kinds of yes, in the status line or the body */
+static int answer_clublog(const uint8_t *all, int at, int len)
+{
+    int line = 12;
+
+    while (line < at && all[line] != '\r')
+        line++;
+    if (says(all + 12, line - 12, "duplicate") || says(all + at, len - at, "duplicate"))
+        return LSS_DUP;
+    if (says(all + 12, line - 12, "qso ok") || says(all + 12, line - 12, "modified") ||
+        says(all + at, len - at, "qso ok") || says(all + at, len - at, "modified") || here(all, len, at, "OK"))
+        return LSS_OK;
+    return LSS_NOANSWER;
+}
+
+static int answer_eqsl(const uint8_t *b, int n, char *msg, uint32_t cap)
+{
+    int e = says(b, n, "error:"), r = says(b, n, "result:"), w = says(b, n, "warning:");
+
+    if (e) {
+        words_of(msg, cap, b + e - 1, n - e + 1);
+        /* the login's; every other one of these says that nothing was taken in */
+        return says(b, n, "eqsl_user") || says(b, n, "eqsl_pswd") || says(b, n, "password") ? LSS_BAD_LOGIN : LSS_LATER;
+    }
+    if (!r || !says(b, n, "records added"))
+        return LSS_NOANSWER;
+    for (r += 6; r < n && b[r] == ' '; r++)
+        ;
+    if (r < n && b[r] >= '1' && b[r] <= '9')
+        return LSS_OK;
+    if (r >= n || b[r] != '0')
+        return LSS_NOANSWER;
+    words_of(msg, cap, b + (w ? w : says(b, n, "result:")) - 1, n - (w ? w : says(b, n, "result:")) + 1);
+    return says(b, n, "duplicate") ? LSS_DUP : LSS_REFUSED;
+}
+
+int ls_http_answer(int svc, const uint8_t *reply, int len, char *msg, uint32_t msgcap)
+{
+    int at = 0, st = reply && len > 0 ? http_status(reply, len, &at) : 0, n = len - at, r;
+    const uint8_t *b = reply + at;
+
+    msg[0] = 0;
+    if (!st)
+        return LSS_NOANSWER;
+    if (st == 429) {                    /* too many: it did not look at it */
+        words_of(msg, msgcap, reply, len);
+        return LSS_LATER;
+    }
+    if (svc == LSVC_QRZ && st == 200)
+        return answer_qrz(b, n, msg, msgcap);
+    if (svc == LSVC_EQSL && st == 200)
+        return answer_eqsl(b, n, msg, msgcap);
+    words_of(msg, msgcap, b, n);
+    if (!msg[0])
+        words_of(msg, msgcap, reply, len);      /* "HTTP/1.1 403 Forbidden" */
+    if (st == 401 || st == 403)
+        return LSS_BAD_LOGIN;
+    r = LSS_NOANSWER;
+    if (svc == LSVC_CLUBLOG)
+        r = st == 200 ? answer_clublog(reply, at, len) : st == 400 ? LSS_REFUSED : st == 500 ? LSS_LATER : r;
+    if (svc == LSVC_HAMQTH)
+        r = st == 201 ? LSS_OK : st == 409 ? LSS_DUP : st == 400 || st == 422 ? LSS_REFUSED : r;
+    if (svc == LSVC_WAVELOG)
+        r = st / 100 == 2 ? (says(b, n, "\"created\"") ? LSS_OK : says(b, n, "duplicate") ? LSS_DUP : r) :
+            st == 400 ? (says(b, n, "duplicate") ? LSS_DUP : LSS_REFUSED) : r;
+    return r;
+}
+
 /* ---- the SEND page's saved config ---- */
 
 #define LS_CFG_MAGIC0 'L'
 #define LS_CFG_MAGIC1 'S'
-#define LS_CFG_VER    2
+#define LS_CFG_VER    3
+#define LS_CFG_NEED(v) (6u + (uint32_t)LSVC_N * ((v) == 2 ? 2u : 6u) + 2u)
 
 void ls_cfg_default(struct ls_cfg *c)
 {
@@ -449,13 +737,12 @@ static uint8_t cfg_sum(const uint8_t *b, uint32_t n)
 }
 
 /* Layout: 'L' 'S' VER master 0 seen_first on[0..N-1] allow_log_only[0..N-1]
- * tag checksum. The 0 was once a leave to use a link not checked: whatever a
+ * from[0..N-1] (4 bytes each, not in version 2) tag checksum. The 0 was once a leave to use a link not checked: whatever a
  * file has there, there is no such leave. */
 int ls_cfg_write(const struct ls_cfg *c, uint8_t *out, uint32_t cap)
 {
     uint32_t n = 0;
-    uint32_t need = 6u + (uint32_t)LSVC_N * 2u + 2u;
-    if (cap < need)
+    if (cap < LS_CFG_NEED(LS_CFG_VER))
         return -1;
     out[n++] = LS_CFG_MAGIC0;
     out[n++] = LS_CFG_MAGIC1;
@@ -467,6 +754,8 @@ int ls_cfg_write(const struct ls_cfg *c, uint8_t *out, uint32_t cap)
         out[n++] = c->on[i] ? 1 : 0;
     for (int i = 0; i < LSVC_N; i++)
         out[n++] = c->allow_log_only[i] ? 1 : 0;
+    for (int i = 0; i < LSVC_N * 4; i++)
+        out[n++] = (uint8_t)(c->from[i / 4] >> (i % 4 * 8));
     out[n++] = c->tag;
     out[n] = cfg_sum(out, n);
     n++;
@@ -476,10 +765,12 @@ int ls_cfg_write(const struct ls_cfg *c, uint8_t *out, uint32_t cap)
 int ls_cfg_parse(const uint8_t *data, uint32_t len, struct ls_cfg *c)
 {
     ls_cfg_default(c);
-    uint32_t need = 6u + (uint32_t)LSVC_N * 2u + 2u;
-    if (!data || len < need)
+    uint32_t need;
+    if (!data || len < 3 || data[0] != LS_CFG_MAGIC0 || data[1] != LS_CFG_MAGIC1 ||
+        (data[2] != LS_CFG_VER && data[2] != 2))
         return -1;
-    if (data[0] != LS_CFG_MAGIC0 || data[1] != LS_CFG_MAGIC1 || data[2] != LS_CFG_VER)
+    need = LS_CFG_NEED(data[2]);
+    if (len < need)
         return -1;
     if (cfg_sum(data, need - 1) != data[need - 1])
         return -1;
@@ -490,6 +781,8 @@ int ls_cfg_parse(const uint8_t *data, uint32_t len, struct ls_cfg *c)
         c->on[i] = data[p++] ? 1 : 0;
     for (int i = 0; i < LSVC_N; i++)
         c->allow_log_only[i] = data[p++] ? 1 : 0;
+    for (int i = 0; data[2] != 2 && i < LSVC_N * 4; i++)
+        c->from[i / 4] |= (uint32_t)data[p++] << (i % 4 * 8);
     c->tag = data[p];
     return 0;
 }

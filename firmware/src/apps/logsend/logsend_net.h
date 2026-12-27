@@ -1,10 +1,13 @@
-/* LOG SEND's one way out: a file posted to LoTW over the Wi-Fi module's TLS
- * (wifi/tcp_stream.h), a request and its answer, then closed. The worker's:
- * it waits. Nothing else in the app opens a connection.
+/* LOG SEND's one way out: a file posted to LoTW, or a contact to one of the
+ * other log services, over the Wi-Fi module's TLS (wifi/tcp_stream.h), a
+ * request and its answer, then closed. The worker's: it waits. Nothing else in
+ * the app opens a connection.
  *
  * The server is checked by the module (TCP_STREAM_TLS); a link whose server
- * was not is closed before a byte, and nobody can allow it. The request is
- * the signed file: no password, key or passphrase is ever here. */
+ * was not is closed before a byte, and nobody can allow it. To LoTW goes the
+ * signed file: no password, key or passphrase. To the others the owner's own
+ * login goes with the contact: it is in ls_post's @body and @head, the
+ * caller's to wipe, and is copied into nothing here. */
 #ifndef LOGSEND_NET_H
 #define LOGSEND_NET_H
 
@@ -12,6 +15,8 @@
 
 #define LS_HOST "lotw.arrl.org"
 #define LS_PATH "/lotw/upload"
+/* to the others: QRZ asks for a name and a version (in pieces: no path on the card) */
+#define LS_AGENT "ShackBox" "/" "1.0.0"
 #define LS_NET_QUIET_MS 60000           /* no byte either way for that long: given up */
 #define LS_NET_ALL_MS  180000           /* the whole of it, at most */
 
@@ -46,6 +51,10 @@ const struct ls_link *ls_net_link(void);
 int ls_net_check(uint32_t utc, const volatile int *stop);
 
 struct ls_post {
+    const char *host;                   /* 0: LoTW's, with its port and path */
+    uint16_t port;
+    const char *path;
+    const char *head;                   /* 0, or more lines of the head, each with its end (SECRET) */
     const char *type;                   /* the Content-Type's value */
     const uint8_t *body;
     uint32_t len;
@@ -57,6 +66,8 @@ struct ls_post {
     const volatile int *stop;           /* not 0: the operator wants no more */
     volatile uint32_t *sent;            /* bytes of @body gone, for the screen */
 };
+/* 10 ms of nothing: between two requests */
+void ls_net_rest(void);
 /* the answer, headers and all, into @reply (@cap bytes, *@n of them) */
 int ls_net_post(const struct ls_post *p, uint8_t *reply, uint32_t cap, uint32_t *n);
 

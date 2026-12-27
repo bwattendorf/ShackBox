@@ -43,6 +43,7 @@
 #include "secret_kbd.h"
 #include "settings.h"
 #include "shackbox_tq8.h"
+#include "tcp_stream.h"
 #include "theme.h"
 
 #define KEY_X   LS_KEY_X
@@ -244,6 +245,13 @@ static int back_to(int sc)
     case SC_DETAIL:                     return SC_LIST;
     case SC_SEND_LIST:
     case SC_SEND_FILES:                 return SC_SEND;
+    case SC_SVC:     ls_send_look();    return SC_SEND;
+    case SC_SVC_LOGIN:                  /* what was typed is gone; the worker has none of it while this is there */
+        if (!ls_job_busy())
+            ls_run_wipe();
+        ls_svc_wipe();                  /* fall through */
+    case SC_SVC_LIST:                   return SC_SVC_ONE;
+    case SC_SVC_ONE:                    return SC_SVC;
     case SC_SENDING: ls_send_stop();    return SC_SENDING;      /* it ends by itself, and says how */
     default:                            wipe_flow(); return SC_LIST;  /* LOOK..WORK: abandon */
     }
@@ -596,6 +604,7 @@ static void wipe_now(void)
     memset(u.seal_first, 0, sizeof u.seal_first);
     memset(u.sealed, 0, sizeof u.sealed);
     u.sealed_n = 0;
+    ls_svc_wipe();
 }
 
 /* wipe every secret of the load session (both passphrases, the file bytes,
@@ -623,7 +632,7 @@ static void wipe_flow(void)
 static int holding(void)
 {
     return u.load.p12_len || u.seal_first[0] || logsend_load_has_secret(&u.load) || cert_web_held(0, 0) ||
-           ls_run_secret() || ui_secret_kbd_now();
+           ls_run_secret() || ls_svc_secret() || ui_secret_kbd_now();
 }
 
 /* the flow given up, for the reason @why */
@@ -1010,6 +1019,11 @@ void ls_ask(const char *title, void (*done)(const char *text))
     ask(title, done);
 }
 
+void ls_ask_most(const char *title, int max, void (*done)(const char *text))
+{
+    ui_secret_kbd_open(title, T(KEY_SHOW), max, done);
+}
+
 static void on_pass(const char *text)
 {
     int i;
@@ -1314,6 +1328,8 @@ static void rebuild(void)
     case SC_WORK:     build_work();     break;
     case SC_SEND_FIRST: case SC_SEND: case SC_SEND_LIST: case SC_SEND_FILES: case SC_SENDING:
         ls_send_build(u.sc); break;
+    case SC_SVC: case SC_SVC_ONE: case SC_SVC_LIST: case SC_SVC_LOGIN:
+        ls_svc_build(u.sc); break;
     default:          build_list();     break;
     }
 }
@@ -1366,6 +1382,8 @@ static int watch(void)
     }
     if (u.seal_first[0] && !keys_open())
         memset(u.seal_first, 0, sizeof u.seal_first);   /* the repeat's keys closed without ENT */
+    if (ls_svc_secret() && !keys_open())
+        ls_svc_wipe();
     if (!holding() || u.cancel) {       /* nothing there, or given up already: job_over wipes it */
         u.card_out = 0;
         return 0;
@@ -1512,6 +1530,8 @@ void logsend_ui_forget(void)
     if (at_secrets()) {                 /* it never runs again: what it had is overwritten here */
         int r = ls_job_kill();
 
+        tcp_stream_close();             /* a request may be on its way in its rings: they are wiped */
+
         LOGW("the worker did not end in %d ms: ended by force%s", FORGET_MS, r ? ", the card still at work for it" : "");
     }
 #endif
@@ -1542,6 +1562,7 @@ void logsend_ui_demo(int kind)
         go(kind == 25 ? SC_DONE : SC_PASS);
         return;
     }
+    if (kind >= 30) { ls_svc_demo(kind); return; }
     if (kind >= 10) { ls_send_demo(kind); return; }
     if (kind == 3) { go(SC_LOAD); return; }     /* where from (step 1) */
     if (kind == 6) { go(SC_HELP); return; }     /* the TQSL steps (B5.2) */

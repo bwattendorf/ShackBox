@@ -173,6 +173,14 @@ int sbx_tq8_seal(const uint8_t *plain, int plain_len, const uint8_t *pass, int p
     return fake_seal(plain, plain_len, out, out_cap);
 }
 
+int sbx_tq8_seal_while(const uint8_t *plain, int plain_len, const uint8_t *pass, int pass_len,
+                       uint32_t rounds, const uint8_t *salt, const uint8_t *iv,
+                       uint8_t *out, int out_cap, sbx_tq8_go go, void *ctx)
+{
+    (void)go, (void)ctx;
+    return sbx_tq8_seal(plain, plain_len, pass, pass_len, rounds, salt, iv, out, out_cap);
+}
+
 int sbx_tq8_p12_seal(const uint8_t *p12, int p12_len,
                      const uint8_t *file_pass, int file_pass_len,
                      const uint8_t *seal_pass, int seal_pass_len,

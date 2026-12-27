@@ -31,7 +31,8 @@
  * that it is connected (EISCONN). NOT TRIED ON A RADIO: the module's TLS and its
  * certificate store have not been used yet (docs/WINLINK.md).
  *
- * Nothing here logs the bytes that pass through it. */
+ * Nothing here logs the bytes that pass through it, and its rings are zeros
+ * before they go back to the heap. */
 #ifndef TCP_STREAM_H
 #define TCP_STREAM_H
 

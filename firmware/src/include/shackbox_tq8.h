@@ -119,6 +119,14 @@ int sbx_tq8_seal(const uint8_t *plain, int plain_len,
                  const uint8_t *salt, const uint8_t *iv,
                  uint8_t *out, int out_cap);
 
+/* The same, ended by @go (SBX_TQ8_STOPPED, and @out as it was). */
+int sbx_tq8_seal_while(const uint8_t *plain, int plain_len,
+                       const uint8_t *pass, int pass_len,
+                       uint32_t rounds,
+                       const uint8_t *salt, const uint8_t *iv,
+                       uint8_t *out, int out_cap,
+                       sbx_tq8_go go, void *ctx);
+
 /* Open a .p12 with its TQSL password `file_pass` and seal the private key
  * under the radio-typed `seal_pass` into `out`, in one call so the plaintext
  * key never crosses to C (B5.4 step 6, B5.7). Returns the sealed length or a

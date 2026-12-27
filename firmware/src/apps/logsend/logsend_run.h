@@ -87,7 +87,7 @@ struct ls_end {
 const struct ls_end *ls_end(void);
 
 /* where the job is, for the screen; any task */
-enum { LSP_LOG, LSP_OPEN, LSP_SIGN, LSP_LINK, LSP_SEND, LSP_ANSWER };
+enum { LSP_LOG, LSP_OPEN, LSP_SIGN, LSP_LINK, LSP_SEND, LSP_ANSWER, LSP_REC, LSP_SAVE };        /* the last two: logsend_rec.h's */
 void ls_progress(int *phase, uint32_t *done, uint32_t *of);
 
 /* before a job: the time now (0 not known) and today good enough to say a

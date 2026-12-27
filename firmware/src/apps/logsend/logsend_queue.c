@@ -54,6 +54,9 @@ int logsend_decide(const struct ls_contact *c, int svc,
                 : c->no_place ? LSH_NO_PLACE
                               : LSH_NONE;
         }
+        /* a log there is one call's: no other call's contacts go into it */
+        if (r == LSH_NONE && svc != LSVC_LOTW && c->other_call)
+            r = LSH_OTHER_CALL;
     }
 
     if (reason)
@@ -152,13 +155,20 @@ int logsend_sta_append(uint8_t *buf, uint32_t cap, uint32_t *len,
     return 0;
 }
 
-int logsend_sta_sum(uint8_t *buf, uint32_t cap, uint32_t *len, uint32_t id, uint16_t rev, uint32_t sum)
+int logsend_sta_sum_of(uint8_t *buf, uint32_t cap, uint32_t *len, uint32_t id, uint16_t rev, int svc, uint32_t sum)
 {
     char line[LS_STA_LINE];
 
+    if (svc < 0 || svc >= LSVC_N)
+        return -1;
     return seal_put(buf, cap, len, line,
-                    format(line, sizeof line, "K|%lu|%u|LOTW|%08lx", (unsigned long)id, (unsigned)rev,
+                    format(line, sizeof line, "K|%lu|%u|%s|%08lx", (unsigned long)id, (unsigned)rev, svc_names[svc],
                            (unsigned long)sum));
+}
+
+int logsend_sta_sum(uint8_t *buf, uint32_t cap, uint32_t *len, uint32_t id, uint16_t rev, uint32_t sum)
+{
+    return logsend_sta_sum_of(buf, cap, len, id, rev, LSVC_LOTW, sum);
 }
 
 int logsend_sta_own(uint8_t *buf, uint32_t cap, uint32_t *len, uint32_t id, uint16_t rev, int state, uint32_t sum)

@@ -170,7 +170,10 @@ WINLINK_STACK := ardop_task app/ardop.c:STACK 2048
 # loads a new .p12 from the card and seals
 # the key under the radio-typed passphrase (crates/tq8). The decisions are the
 # pure, host-tested app/cert_logic.c and app/cert_flow.c. It signs the log's
-# contacts and sends them to LoTW (logsend_run.c, wifi/tcp_stream.c). No
+# contacts and sends them to LoTW (logsend_run.c, wifi/tcp_stream.c), and to
+# QRZ, eQSL, Club Log, HamQTH and Wavelog (logsend_rec.c). Club Log needs a key
+# that it gives ShackBox: a build that has it adds -DLS_CLUBLOG_KEY to its
+# CFLAGS; it is never in a file here. No
 # decoder task, no transmit. The gui task (logsend_ui_*) is the default page_calls.
 # FROM THE WEB PAGE is not in it: nothing serves in an app (docs/APP_PLATFORM.md,
 # tools/test_app_port.py). With that rule's exception this is cert_web.c,
@@ -181,6 +184,7 @@ LOGSEND_PAGE := apps/logsend/logsend_app.c apps/logsend/logsend_ui.c \
                 apps/logsend/logsend_job.c apps/logsend/logsend_loc.c apps/logsend/logsend_web.c \
                 apps/logsend/logsend_queue.c apps/logsend/logsend_send.c apps/logsend/logsend_rows.c \
                 apps/logsend/logsend_run.c apps/logsend/logsend_net.c apps/logsend/logsend_sendui.c \
+                apps/logsend/logsend_login.c apps/logsend/logsend_rec.c apps/logsend/logsend_svcui.c \
                 app/cert_store.c app/cert_store_card.c app/cert_logic.c app/cert_flow.c \
                 app/cert_recv.c app/log_locs.c app/log_locs_card.c app/dxcc.c app/dxcc_tab.c fs/fat_wipe.c \
                 ui/secret_kbd.c $(LOGSEND_WEB) \
@@ -191,7 +195,7 @@ LOGSEND_PAGE := apps/logsend/logsend_app.c apps/logsend/logsend_ui.c \
 # Its jobs are called through a pointer (ls_job_start), and so are the two
 # the sending's sums and link call back: each named, or the check passes a
 # job deeper than the stack. (A name that is static in two files is not found.)
-LOGSEND_JOBS  := job_look,job_fields,job_seal,ls_run_look,ls_run_sign,ls_run_send,ls_run_again,ls_run_one,ls_run_mark,ls_run_anew,ls_run_link,go_on,opening,wanted,begin,on_record,on_sta,on_member
+LOGSEND_JOBS  := job_look,job_fields,job_seal,ls_run_look,ls_run_sign,ls_run_send,ls_run_again,ls_run_one,ls_run_mark,ls_run_anew,ls_run_link,go_on,opening,wanted,begin,on_record,on_sta,on_member,ls_rec_run_look,ls_rec_run_send,ls_rec_run_again,ls_rec_run_save,ls_rec_run_forget,rec_go,rec_begin,rec_record,rec_sta,rec_read,random_in,body_qrz,body_eqsl,body_clublog,body_hamqth,body_wavelog
 LOGSEND_STACK := ls_task apps/logsend/logsend_job.h:LS_JOB_STACK 2048 --call $(LOGSEND_JOBS)
 
 # the net finder and calendar (apps/nets): the net list on the card, what is

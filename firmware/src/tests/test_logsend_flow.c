@@ -28,6 +28,7 @@ static void vTaskDelay(TickType_t t);
 #include "logsend_send.h"
 #include "shackbox_logj.h"
 #include "tcp_stream.h"
+#include "logsend_rec.h"
 #include "errors.h"
 #include "gps.h"
 #include "log_locs.h"
@@ -103,6 +104,7 @@ int app_kit_spans(struct app_kit_span *s, int max)
 }
 
 /* the server that is not there */
+static const char *srv_host = "lotw.arrl.org";
 static struct {
     int opened, open, secure, checked, sent, read;
     void (*opening)(void);              /* while it connects */
@@ -110,7 +112,7 @@ static struct {
 } srv;
 int tcp_stream_open(const char *host, uint16_t port, int secure, uint32_t utc)
 {
-    CHECK_STR(host, "lotw.arrl.org");
+    CHECK_STR(host, srv_host);
     CHECK(port == 443 && utc && secure != TCP_STREAM_PLAIN);
     srv.opened++;
     srv.open = 1;
@@ -1840,6 +1842,224 @@ static void linking(void)
     by_exit();
 }
 
+/* ---- QRZ, eQSL, Club Log, HamQTH and Wavelog: the screens (what is sent,
+ * and what never is, is test_logsend_rec's) */
+
+static const char qrz_key[] = "QZKEY-1111-2222";
+static const char of_logins[] = "one phrase for them";
+
+static void none_left(int line)
+{
+    static const char *const what[] = { qrz_key, of_logins };
+
+    for (int i = 0; i < 2; i++) {
+        unsigned n = strlen(what[i]);
+
+        if (left_of(what[i], n) || left_of(what[i], n / 2 + 1) || card_has(what[i], n) || stub_shows(what[i])) {
+            printf("line %d: \"%s\" is still there\n", line, what[i]);
+            CHECK(!"the login is gone");
+        }
+        CHECK(!host_text_has(what[i]));
+    }
+    check_gone(line);
+    turn();                             /* a look through the log it began on its way out */
+    CHECK(!remote_secret());
+}
+
+static void to_others(void)
+{
+    to_send();
+    touch(T(U_ROW));
+    CHECK_EQ(u.sc, SC_SVC);
+}
+
+static void to_login(void)
+{
+    to_others();
+    touch("QRZ");
+    CHECK_EQ(u.sc, SC_SVC_ONE);
+    touch(T(U_KEY_LOGIN));
+    CHECK_EQ(u.sc, SC_SVC_LOGIN);
+}
+
+/* a login being typed, at step @at */
+enum { L_TYPING, L_TYPED, L_FIRST, L_REPEAT, L_STEPS };
+static void login_to(int at)
+{
+    to_login();
+    CHECK(stub_shows(T(U_EMPTY)));
+    touch(T(U_F_KEY));
+    type(qrz_key, at != L_TYPING);
+    if (at == L_TYPING)
+        return;
+    CHECK(!keys_open() && !stub_shows(qrz_key) && !stub_shows(T(U_EMPTY)));
+    CHECK(ls_rec_secret() && remote_secret());
+    if (at == L_TYPED)
+        return;
+    touch(T(KEY_SAVE));
+    type(of_logins, at != L_FIRST);
+    if (at == L_FIRST)
+        return;
+    type(of_logins, at != L_REPEAT);
+}
+
+static void others(void)
+{
+    char b[400];
+    int opened, rec = srv.opened;
+
+    srv.checked = 1;
+    wifi_on = joined = 1;
+    utc_now = 1798308000;
+    put_log(3);
+    again();
+    /* all OFF as it comes, and no login: a touch of SEND asks for nothing */
+    to_others();
+    for (int i = LSVC_QRZ; i < LSVC_N; i++)
+        CHECK(!ls_send_cfg()->on[i] && !ls_send_cfg()->from[i] && !ls_send_cfg()->allow_log_only[i]);
+    CHECK(stub_shows(T(OFF)) && stub_shows(T(U_NO_LOGIN)));
+    CHECK(stub_shows(T(U_NEEDS_KEY)));          /* Club Log's */
+    CHECK(!stub_shows(T(U_KEY_FORGET)));
+    CHECK(!ls_send_cfg()->master);
+    touch(T(SEND_KEY));
+    CHECK(!keys_open() && stub_shows(T(U_MASTER)));
+    again();
+    to_send();
+    touch(T(MASTER));                   /* the one above them ON: each of them stays OFF */
+    touch(T(U_ROW));
+    touch(T(SEND_KEY));
+    CHECK(!keys_open() && stub_shows(T(U_E_OFF)));
+    /* Club Log offers nothing until the program has its key */
+    touch("Club Log");
+    CHECK_EQ(u.sc, SC_SVC_ONE);
+    CHECK(stub_shows(T(U_KEY_FIRST)));
+    CHECK(!stub_shows(T(SEND_KEY)) && !stub_shows(T(U_KEY_LOGIN)) && !stub_shows(T(U_SWITCH)));
+    by_back();
+    CHECK_EQ(u.sc, SC_SVC);
+    /* the switch does not go ON without a login */
+    touch("QRZ");
+    touch(T(U_SWITCH));
+    CHECK(!ls_send_cfg()->on[LSVC_QRZ] && stub_shows(T(U_W_LOGIN)));
+    touch(T(SEND_KEY));
+    CHECK(!keys_open() && stub_shows(T(U_E_OFF)));
+
+    /* every way out of typing a login: nothing of it is anywhere */
+    for (int at = 0; at < L_STEPS; at++)
+        for (int w = 0; w < WAYS; w++) {
+            again();
+            login_to(at);
+            CHECK(remote_secret());
+            ways[w]();
+            none_left(9000 + at * 10 + w);
+        }
+    /* the passphrase too short, and the repeat another one */
+    again();
+    login_to(L_TYPED);
+    touch(T(KEY_SAVE));
+    type("too short", 1);
+    CHECK(stub_shows(T(WHY_PHRASE_SHORT)) && !keys_open());
+    touch(T(KEY_SAVE));
+    type(of_logins, 1);
+    type("something other than it", 1);
+    CHECK(stub_shows(T(WHY_NO_MATCH)) && !ls_job_busy());
+    CHECK(!left_of(of_logins, sizeof of_logins - 1));
+    /* saved: it is for this call, and it did not switch anything ON */
+    touch(T(KEY_SAVE));
+    type(of_logins, 1);
+    type(of_logins, 1);
+    CHECK_EQ(u.sc, SC_SVC_ONE);
+    CHECK(stub_shows(T(U_E_SAVED)));
+    none_left(9100);
+    CHECK(!ls_send_cfg()->on[LSVC_QRZ]);
+    CHECK_STR(ls_rec_logins()->call[LSVC_QRZ], "Q0XYZ");
+    opened = srv.opened;
+    CHECK_EQ(opened, rec);
+
+    /* ON: only contacts from today on, until "older too" */
+    touch(T(U_SWITCH));
+    CHECK(ls_send_cfg()->on[LSVC_QRZ]);
+    CHECK_EQ(ls_send_cfg()->from[LSVC_QRZ], 20261226);
+    CHECK_EQ(ls_rec_view()->waiting, 0);
+    CHECK_EQ(ls_rec_view()->older, 3);
+    touch(T(U_OLD));
+    CHECK_EQ(ls_rec_view()->waiting, 3);
+    CHECK_EQ(ls_rec_view()->older, 0);
+
+    /* every way out while the passphrase is typed, and while it connects */
+    srv_host = "logbook.qrz.com";
+    srv.answer = "HTTP/1.1 200 OK\r\n\r\nRESULT=OK&COUNT=1";
+    keep_card();
+    for (int w = 0; w < WAYS; w++) {
+        again();
+        to_others();
+        touch(T(SEND_KEY));
+        type(of_logins, 0);
+        ways[w]();
+        none_left(9200 + w);
+        CHECK_EQ(srv.opened, opened);
+    }
+    for (int w = 0; w < WAYS; w++) {
+        if (ways[w] == by_time)
+            continue;
+        again();
+        to_others();
+        touch(T(SEND_KEY));
+        srv.opening = ways[w] == by_exit ? by_back : ways[w];
+        type(of_logins, 1);
+        CHECK(!srv.opening);
+        killed = 0;                     /* (asked for in the worker's own turn here, it can not end before) */
+        if (!u.built)
+            logsend_ui_forget();
+        turn();
+        turn();
+        CHECK_EQ(srv.sent, 0);
+        CHECK(!sta_has("|QRZ|SENT|"));
+        none_left(9300 + w);
+        CHECK_EQ(srv.opened, opened + 1);
+        srv.opened = opened;
+        old_card();
+    }
+    /* sent: three, each once */
+    again();
+    to_others();
+    touch(T(SEND_KEY));
+    type(of_logins, 1);
+    for (int i = 0; i < 9 && u.sc == SC_SENDING; i++)
+        turn();
+    CHECK_EQ(u.sc, SC_SVC);
+    lv_snprintf(b, sizeof b, T(U_S_LINE), "QRZ", 3, 0, 0, "");
+    CHECK(stub_shows(b));
+    CHECK_EQ(srv.opened, opened + 3);
+    CHECK(sta_has("|1|QRZ|DONE|"));
+    none_left(9400);
+    touch(T(SEND_KEY));
+    type(of_logins, 1);
+    CHECK_EQ(srv.opened, opened + 3);
+
+    /* the radio's settings reset: OFF, all of it, though the card has the login still */
+    {
+        uint8_t mine = set_flag;
+
+        set_flag = 0;
+        again();
+        touch(T(SEND_KEY));
+        CHECK_EQ(u.sc, SC_SEND_FIRST);
+        CHECK(!ls_send_cfg()->master && !ls_send_cfg()->on[LSVC_QRZ] && !ls_send_cfg()->from[LSVC_QRZ]);
+        set_flag = mine;
+    }
+    /* FORGET ALL asks once more, then the logins are gone from the card */
+    again();
+    to_others();
+    CHECK(card_has("SBLG", 4));
+    touch(T(U_KEY_FORGET));
+    CHECK(stub_shows(T(U_FORGET_ASK)) && card_has("SBLG", 4));
+    touch(T(U_KEY_FORGET_SURE));
+    CHECK(stub_shows(T(U_FORGOTTEN)) && !card_has("SBLG", 4));
+    CHECK_EQ(ls_rec_logins_state(), 1);
+    none_left(9500);
+    srv_host = "lotw.arrl.org";
+}
+
 int main(void)
 {
     if (!make_card()) {
@@ -1872,6 +2092,7 @@ int main(void)
     again();
     sending();
     linking();
+    others();
     CHECK(!host_text_has("Q0XYZ"));             /* nor is the call in the log */
     CHECK_EQ(exited, 0);
     return check_done("test_logsend_flow");

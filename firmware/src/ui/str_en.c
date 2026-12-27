@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 3839 strings, 79789 bytes (the same text kept once) */
+/* 3903 strings, 82673 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2879,7 +2879,6 @@ const char lang_en_pool[] =
     "the ARRL's logbook, signed" "\0"
     "Waiting %d. Signed, not sent %d. In doubt %d. Taken by LoTW %d. Sent by you %d. Refused %d. Held %d." "\0"
     "Of those waiting %d are for another certificate: %s goes first." "\0"
-    "QRZ, eQSL, Club Log, HamQTH and Wavelog: not in this version. They need your password sent, and that only goes to a checked server." "\0"
     "Not sent: no Wi-Fi network now. SIGN TO CARD needs none." "\0"
     "Nothing waiting. Log some contacts first." "\0"
     "The log is still being read. Touch SEND again in a moment." "\0"
@@ -2971,6 +2970,69 @@ const char lang_en_pool[] =
     "Never sent: contacts over a repeater, the internet, EchoLink or IRLP, those with a time you typed, and those made from a place not in your list." "\0"
     "Everything is OFF until you switch it ON." "\0"
     "GOT IT" "\0"
+    "QRZ, eQSL, Club Log, HamQTH, Wavelog" "\0"
+    "OTHER LOG SERVICES" "\0"
+    "login for %s" "\0"
+    "no login yet" "\0"
+    "not yet: ShackBox has no key" "\0"
+    "Touch one to set it up. Each is OFF until you switch it ON. SEND sends to all that are ON." "\0"
+    "Nothing goes while Sending is OFF: switch it ON on the page before this one." "\0"
+    "FORGET ALL" "\0"
+    "FORGET?" "\0"
+    "Touch FORGET? to overwrite and delete every login on this card. Nothing changes at the services." "\0"
+    "Every login was overwritten and deleted." "\0"
+    "Send my contacts there" "\0"
+    "Older contacts too" "\0"
+    "only from %04u-%02u-%02u on" "\0"
+    "the whole log, 100 at a time" "\0"
+    "Repeater, internet too" "\0"
+    "Waiting %d. Older, not sent %d. In doubt %d. Taken %d. Refused %d. Held %d." "\0"
+    "%d were edited after they were taken: change them on its web site." "\0"
+    "What goes there, with your login: your call, and of each contact the call, date, time, band, frequency, mode, reports, grids and park or summit. Never the name or your notes." "\0"
+    "Not yet. Club Log gives each program a key of its own, and ShackBox has none. Until it has one nothing can be sent there." "\0"
+    "LOGIN" "\0"
+    "PASSPHRASE OF THE LOGINS" "\0"
+    "LOGIN: %s" "\0"
+    "USER NAME" "\0"
+    "E-MAIL" "\0"
+    "PASSWORD" "\0"
+    "APPLICATION PASSWORD" "\0"
+    "API KEY" "\0"
+    "STATION NUMBER" "\0"
+    "typed: %d characters" "\0"
+    "touch to type it" "\0"
+    "The API key of your logbook, from qrz.com. QRZ asks for a subscription for it. It is not your password." "\0"
+    "Your user name and password at eQSL.cc." "\0"
+    "Your e-mail address at Club Log and an application password that you make there, not your own password." "\0"
+    "An API key that you make at hamqth.com. It begins with hqk_. It is not your password." "\0"
+    "Your server, like log.example.org, a key that you make there, and the number of your station location. The server needs https." "\0"
+    "For contacts made as %s. It stays on this card, sealed under a passphrase, and goes only to a server that the radio could check." "\0"
+    "Not saved: %s is missing or not right." "\0"
+    "Not without a login: touch LOGIN." "\0"
+    "Not saved: set your call first, in SET > My Station." "\0"
+    "%d taken, %d refused." "\0"
+    "More wait: SEND again." "\0"
+    "Nothing waits." "\0"
+    "Not sent: it is OFF." "\0"
+    "It had refused the login, so nothing goes there. Touch LOGIN to type it again, or TRY AGAIN." "\0"
+    "It refused the login. Nothing more goes there until you type it again (LOGIN) or touch TRY AGAIN." "\0"
+    "It refused contacts, so the radio stopped." "\0"
+    "The last one had no answer: it is in doubt. The radio does not send it again by itself. Look on the web site; TRY AGAIN if it is not there." "\0"
+    "It takes nothing in just now: SEND again later." "\0"
+    "Not sent: the radio could not check that the server is the real one." "\0"
+    "Not sent: it could not be reached." "\0"
+    "Stopped." "\0"
+    "Wrong passphrase, or the file of the logins is damaged. Nothing was sent." "\0"
+    "The login is saved, sealed." "\0"
+    "The login is saved, but the file of before could not be erased. The card may be worn out: use another." "\0"
+    "They wait again: touch SEND." "\0"
+    "%s: %d taken, %d refused, %d still wait. %s" "\0"
+    "Touch it to see why." "\0"
+    "made with another station call" "\0"
+    "refused by it" "\0"
+    "One contact a request, a second apart. STOP ends it; one half sent is then in doubt. The logins leave the memory when it is over." "\0"
+    "Sending: contact %lu of %lu" "\0"
+    "Sealing the login: some seconds..." "\0"
     "NEWER" "\0"
     "OLDER" "\0"
     "EXIT" "\0"
@@ -3533,41 +3595,47 @@ static const uint32_t lang_en_at[STR_N] = {
     23675, 23981, 10276, 16772, 65509, 65517, 65525, 65538, 65560, 65578, 65614, 65631,
     65650, 65672, 65691, 65713, 65727, 65746, 65769, 65803, 20890, 65824, 65829, 65842,
     29353, 65848, 577, 65858, 65871, 65881, 65891, 1686, 1682, 65899, 65915, 65942,
-    66043, 66107, 66239, 66296, 66338, 66397, 66441, 66532, 66569, 66654, 66718, 66735,
-    66762, 66788, 66914, 66950, 66997, 67030, 67075, 67138, 67176, 67279, 67402, 67509,
-    67548, 67578, 67703, 67834, 67984, 68051, 68083, 68153, 970, 68164, 68187, 68295,
-    68379, 68419, 68479, 68501, 68534, 68556, 68573, 68605, 68630, 68647, 68665, 68719,
-    68768, 68839, 68898, 68949, 68985, 69011, 69040, 69089, 69117, 69178, 69233, 69249,
-    69373, 69393, 65727, 69484, 69503, 69532, 69546, 69572, 69604, 69621, 69658, 69683,
-    69711, 69730, 69745, 69763, 69789, 69811, 69848, 69875, 69891, 69905, 69919, 69991,
-    41208, 70016, 70033, 70049, 70069, 70289, 70427, 70443, 70562, 70704, 70849, 70891,
-    65727, 31817, 68647, 70898, 70904, 70910, 70915, 9, 383, 70920, 70925, 33668,
-    70931, 70938, 70952, 10276, 70962, 70988, 17603, 8931, 70996, 7645, 7649, 71017,
-    71041, 71049, 71062, 24046, 71067, 12322, 71075, 71083, 71088, 71095, 16772, 71100,
-    71107, 23996, 71112, 65713, 71121, 71134, 16765, 71140, 71153, 71167, 71173, 71181,
-    71185, 71213, 71220, 71225, 71239, 71250, 71260, 12732, 71278, 46472, 71284, 71294,
-    71302, 71316, 71328, 71370, 71405, 71411, 36569, 13725, 8931, 71448, 17603, 71455,
-    8579, 10687, 40623, 71041, 71463, 71484, 71503, 71522, 71564, 71611, 71636, 71656,
-    71687, 71715, 71743, 71759, 71767, 71784, 71800, 71815, 71823, 71850, 71874, 71888,
-    71897, 71910, 71921, 59588, 71062, 24046, 24003, 71936, 71951, 71970, 71990, 71996,
-    72008, 72024, 72041, 72053, 72065, 72079, 72086, 72097, 72111, 72129, 72135, 72151,
-    72162, 72170, 72180, 72196, 72201, 72211, 15972, 72229, 24073, 72242, 72249, 72256,
-    72269, 28007, 63196, 72280, 72285, 72291, 72298, 72312, 72326, 72348, 72367, 51641,
-    72371, 72396, 72485, 9, 72514, 72521, 72525, 72533, 24390, 72537, 72569, 72605,
-    72622, 72635, 72664, 72685, 72698, 72707, 72714, 72722, 72734, 72752, 72757, 72765,
-    8931, 72775, 7996, 72786, 72797, 72814, 72828, 952, 72833, 72842, 72847, 72860,
-    72887, 72956, 73025, 63573, 73099, 73108, 73119, 73136, 73147, 73153, 73170, 73198,
-    73207, 73214, 73224, 30882, 73236, 73242, 73252, 73259, 73268, 73294, 73338, 73457,
-    73619, 73674, 73731, 73794, 73910, 73929, 73987, 74019, 74094, 74115, 74224, 74289,
-    7491, 74335, 74347, 74378, 74445, 74480, 74517, 74564, 74652, 74725, 74748, 74807,
-    74872, 74934, 74965, 75090, 72722, 75154, 75180, 75272, 75282, 75299, 75362, 75381,
-    75447, 75497, 75555, 75602, 75683, 75756, 75780, 75843, 75924, 75945, 76001, 76112,
-    76214, 76240, 76331, 955, 76399, 76416, 76476, 76566, 76621, 76709, 40719, 30766,
-    76742, 76748, 76757, 76764, 76772, 76781, 76791, 76817, 76858, 76894, 76950, 77026,
-    77050, 77125, 77184, 77231, 77303, 77433, 77448, 77456, 77470, 77615, 77632, 77648,
-    77660, 52225, 77802, 77835, 77862, 77909, 78072, 78174, 78208, 78252, 78310, 78339,
-    78393, 78466, 78517, 78610, 78641, 78667, 78726, 78766, 78863, 78927, 78991, 79090,
-    79143, 79196, 79293, 79331, 79387, 79446, 79535, 79578, 79614, 79670, 79717, 79760,
+    66043, 66107, 66164, 66206, 66265, 66309, 66400, 66437, 66522, 66586, 66603, 66630,
+    66656, 66782, 66818, 66865, 66898, 66943, 67006, 67044, 67147, 67270, 67377, 67416,
+    67446, 67571, 67702, 67852, 67919, 67951, 68021, 970, 68032, 68055, 68163, 68247,
+    68287, 68347, 68369, 68402, 68424, 68441, 68473, 68498, 68515, 68533, 68587, 68636,
+    68707, 68766, 68817, 68853, 68879, 68908, 68957, 68985, 69046, 69101, 69117, 69241,
+    69261, 65727, 69352, 69371, 69400, 69414, 69440, 69472, 69489, 69526, 69551, 69579,
+    69598, 69613, 69631, 69657, 69679, 69716, 69743, 69759, 69773, 69787, 69859, 41208,
+    69884, 69901, 69917, 69937, 70157, 70295, 70311, 70430, 70572, 70717, 70759, 70766,
+    70803, 70822, 70835, 70848, 70877, 70968, 71045, 71056, 71064, 71161, 71202, 71225,
+    71244, 71272, 71301, 71324, 71400, 71467, 71642, 71764, 71770, 71795, 63764, 71805,
+    71815, 71822, 71831, 71852, 71860, 71875, 71896, 71913, 72017, 72057, 72161, 72247,
+    72374, 72503, 72542, 72576, 72629, 72651, 72674, 72689, 72710, 72803, 72901, 72944,
+    73084, 73132, 73201, 73236, 73245, 73319, 73347, 73450, 73479, 73523, 73544, 73575,
+    70803, 73589, 73719, 73747, 65727, 31817, 68515, 73782, 73788, 73794, 73799, 9,
+    383, 73804, 73809, 33668, 73815, 73822, 73836, 10276, 73846, 73872, 17603, 8931,
+    73880, 7645, 7649, 73901, 73925, 73933, 73946, 24046, 73951, 12322, 73959, 73967,
+    73972, 73979, 16772, 73984, 73991, 23996, 73996, 65713, 74005, 74018, 16765, 74024,
+    74037, 74051, 74057, 74065, 74069, 74097, 74104, 74109, 74123, 74134, 74144, 12732,
+    74162, 46472, 74168, 74178, 74186, 74200, 74212, 74254, 74289, 74295, 36569, 13725,
+    8931, 74332, 17603, 74339, 8579, 10687, 40623, 73925, 74347, 74368, 74387, 74406,
+    74448, 74495, 74520, 74540, 74571, 74599, 74627, 74643, 74651, 74668, 74684, 74699,
+    74707, 74734, 74758, 74772, 74781, 74794, 74805, 59588, 73946, 24046, 24003, 74820,
+    74835, 74854, 74874, 74880, 74892, 74908, 74925, 74937, 74949, 74963, 74970, 74981,
+    74995, 75013, 75019, 75035, 75046, 75054, 75064, 75080, 75085, 75095, 15972, 75113,
+    24073, 75126, 75133, 75140, 75153, 28007, 63196, 75164, 75169, 75175, 75182, 75196,
+    75210, 75232, 75251, 51641, 75255, 75280, 75369, 9, 75398, 75405, 75409, 75417,
+    24390, 75421, 75453, 75489, 75506, 75519, 75548, 75569, 75582, 75591, 75598, 75606,
+    75618, 75636, 75641, 75649, 8931, 75659, 7996, 75670, 75681, 75698, 75712, 952,
+    75717, 75726, 75731, 75744, 75771, 75840, 75909, 63573, 75983, 75992, 76003, 76020,
+    76031, 76037, 76054, 76082, 76091, 76098, 76108, 30882, 76120, 76126, 76136, 76143,
+    76152, 76178, 76222, 76341, 76503, 76558, 76615, 76678, 76794, 76813, 76871, 76903,
+    76978, 76999, 77108, 77173, 7491, 77219, 77231, 77262, 77329, 77364, 77401, 77448,
+    77536, 77609, 77632, 77691, 77756, 77818, 77849, 77974, 75606, 78038, 78064, 78156,
+    78166, 78183, 78246, 78265, 78331, 78381, 78439, 78486, 78567, 78640, 78664, 78727,
+    78808, 78829, 78885, 78996, 79098, 79124, 79215, 955, 79283, 79300, 79360, 79450,
+    79505, 79593, 40719, 30766, 79626, 79632, 79641, 79648, 79656, 79665, 79675, 79701,
+    79742, 79778, 79834, 79910, 79934, 80009, 80068, 80115, 80187, 80317, 80332, 80340,
+    80354, 80499, 80516, 80532, 80544, 52225, 80686, 80719, 80746, 80793, 80956, 81058,
+    81092, 81136, 81194, 81223, 81277, 81350, 81401, 81494, 81525, 81551, 81610, 81650,
+    81747, 81811, 81875, 81974, 82027, 82080, 82177, 82215, 82271, 82330, 82419, 82462,
+    82498, 82554, 82601, 82644,
 };
 uint32_t lang_en_off(unsigned id) { return lang_en_at[id]; }
 
@@ -4000,19 +4068,27 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x4a7ec12a, 0x5c19caa9, 0x8ca4afd1, 0xdafe72df, 0x3f6c12f8, 0xe9020b4b, 0xfc116d1a, 0x930bb679,
     0x7b3a4fb2, 0xf2034611, 0xc02fe107, 0xa3aa50f6, 0x0883c16d, 0x5c924fa5, 0xba9567b3, 0x6d4a0c6d,
     0xd09cafb8, 0xb42460cc, 0x9596475d, 0xfa768443, 0x2962151f, 0x6cbef722, 0xc218a59d, 0x37b94479,
-    0x40ef2af4, 0xb25247fc, 0x13d19be8, 0x1497491f, 0xdd7f220c, 0xf15d6598, 0xb26f5501, 0xd76639c3,
-    0x3039690b, 0x851b2e76, 0x24ef375d, 0xafecd3e0, 0xb746e5df, 0x2e0dd70b, 0x60928454, 0x01689c6c,
-    0x099006be, 0x7471e76d, 0x9422e053, 0xef0ff0d5, 0x59b3242f, 0x0dad949f, 0x77e9f0ce, 0x63b68783,
-    0xccb3de60, 0x93e9747b, 0x8d8f8c0a, 0x9bf4ca7c, 0x9cf28750, 0xe774491f, 0x3a1a3c8a, 0x1f522834,
-    0xcf6dc0af, 0x09398859, 0xe062d614, 0x631f865c, 0xe6f9e72d, 0x758183e1, 0x82356d44, 0x17ae2a3a,
-    0x7afeb4cb, 0x90f64f34, 0x5feaeb93, 0xc2b682dc, 0x798de9e8, 0xd4d054df, 0x2167ac73, 0x56cdf271,
-    0x011beb2e, 0x1a824175, 0x0b353833, 0xff132af1, 0xfc800ca3, 0x542dfbe9, 0x26914456, 0x6c2222e5,
-    0x713609da, 0xc50deb84, 0xffd444d8, 0xf90195f6, 0x3952a250, 0x0366d896, 0xcc6e536f, 0x406a9fab,
-    0x8461b5fa, 0xc0445775, 0x65df4375, 0xe37084b8, 0x5705c63d, 0x60729deb, 0xffb0a0cb, 0x0b827ce8,
-    0x4f07af40, 0xc6ecf6cd, 0xa9073824, 0x08b5b290, 0xfea50c62, 0x5b2827ea, 0xbb811077, 0xc9ecb5ee,
-    0x90049920, 0xaf4098c4, 0xda836bbf, 0x6b322128, 0x9b4e16b2, 0x01bfe8df, 0xe663ab22, 0x1f9f9dab,
-    0xbe142313, 0x454cd313, 0x4e8f1c44, 0x70c15202, 0x99a04e3b, 0xe1d5da67, 0x7001d57a, 0x6f01d3e7,
-    0x6e01d254, 0x6d01d0c1, 0x699a3daf, 0x986bc8c9, 0x400056b8, 0x81b02ac1, 0x0e810d68, 0x35de7fab,
+    0x40ef2af4, 0xb25247fc, 0x13d19be8, 0x1497491f, 0xf15d6598, 0xb26f5501, 0xd76639c3, 0x3039690b,
+    0x851b2e76, 0x24ef375d, 0xafecd3e0, 0xb746e5df, 0x2e0dd70b, 0x60928454, 0x01689c6c, 0x099006be,
+    0x7471e76d, 0x9422e053, 0xef0ff0d5, 0x59b3242f, 0x0dad949f, 0x77e9f0ce, 0x63b68783, 0xccb3de60,
+    0x93e9747b, 0x8d8f8c0a, 0x9bf4ca7c, 0x9cf28750, 0xe774491f, 0x3a1a3c8a, 0x1f522834, 0xcf6dc0af,
+    0x09398859, 0xe062d614, 0x631f865c, 0xe6f9e72d, 0x758183e1, 0x82356d44, 0x17ae2a3a, 0x7afeb4cb,
+    0x90f64f34, 0x5feaeb93, 0xc2b682dc, 0x798de9e8, 0xd4d054df, 0x2167ac73, 0x56cdf271, 0x011beb2e,
+    0x1a824175, 0x0b353833, 0xff132af1, 0xfc800ca3, 0x542dfbe9, 0x26914456, 0x6c2222e5, 0x713609da,
+    0xc50deb84, 0xffd444d8, 0xf90195f6, 0x3952a250, 0x0366d896, 0xcc6e536f, 0x406a9fab, 0x8461b5fa,
+    0xc0445775, 0x65df4375, 0xe37084b8, 0x5705c63d, 0x60729deb, 0xffb0a0cb, 0x0b827ce8, 0x4f07af40,
+    0xc6ecf6cd, 0xa9073824, 0x08b5b290, 0xfea50c62, 0x5b2827ea, 0xbb811077, 0xc9ecb5ee, 0x90049920,
+    0xaf4098c4, 0xda836bbf, 0x6b322128, 0x9b4e16b2, 0x01bfe8df, 0xe663ab22, 0x1f9f9dab, 0xbe142313,
+    0x454cd313, 0x4e8f1c44, 0x70c15202, 0x99a04e3b, 0xe1d5da67, 0x7001d57a, 0x6f01d3e7, 0x6e01d254,
+    0x6d01d0c1, 0x699a3daf, 0x27babba0, 0x662a04f2, 0x6c185901, 0xd832bf49, 0x19edb3e1, 0xa56fe5f2,
+    0xb24e5892, 0x66c81aa5, 0x0853cf8b, 0xd6b94ec3, 0xca962386, 0x4dada5b0, 0x2cd2d639, 0x6134036f,
+    0xc60b9d0b, 0xd1ce9485, 0xa2c4fb58, 0xcd8994c1, 0x8c2e75e6, 0x5869758a, 0x79b762a9, 0x400d4739,
+    0x0670f6d4, 0xee144258, 0x3c23f938, 0xf9d3ccd9, 0x5d9b0f1a, 0xc82ce24f, 0x73cf6982, 0xd8a26af1,
+    0x9179102c, 0x06e7c645, 0xd5e5a74e, 0xfc74036a, 0x9c5d6827, 0x1e256032, 0xe649ba44, 0x93fe4c92,
+    0xa57efb06, 0x796606c7, 0xf54d00a6, 0xe0041f2a, 0x2a3d1465, 0xe80ba171, 0x886c5d09, 0xe2f7c7df,
+    0x94428519, 0x50a9c35c, 0x8183300e, 0x7878a0ee, 0x965fb5ac, 0x0aacb32f, 0x1d7939a5, 0xcfc8a8bd,
+    0xc08a023f, 0x60103cde, 0x2491ef98, 0x0274f9d4, 0x677e3769, 0x04491bc5, 0x53af4c2f, 0x72b40866,
+    0x29d5467f, 0x5180bffd, 0x21802afc, 0x986bc8c9, 0x400056b8, 0x81b02ac1, 0x0e810d68, 0x35de7fab,
     0xd4af69cb, 0xf84dcdd8, 0x97163c0c, 0x9479e364, 0x411b9055, 0xeec2d3dd, 0xeebd78db, 0x6b29c483,
     0xae3768ea, 0x317fc4e5, 0x0635ab74, 0x1727a428, 0x5a366657, 0x8890f988, 0xac4c4056, 0x1facae1e,
     0x01fb425e, 0x1e39f320, 0x4e08dc56, 0xc8393c24, 0x46ef3345, 0x786a9e5c, 0xc8ba5a41, 0xe0127b12,

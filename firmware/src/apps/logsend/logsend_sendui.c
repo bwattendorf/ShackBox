@@ -20,6 +20,7 @@
 #include "lib.h"
 #include "logsend_in.h"
 #include "logsend_job.h"
+#include "logsend_rec.h"
 #include "logsend_run.h"
 #include "logsend_send.h"
 #include "popup.h"
@@ -31,7 +32,7 @@ static struct {
     struct ls_cfg cfg;
     volatile int on;                    /* the master and LoTW both, for the console */
     int have_cfg;
-    enum { AT_NOTHING, AT_LOOK, AT_SIGN, AT_SEND, AT_AGAIN, AT_MARK, AT_LINK } at;
+    enum { AT_NOTHING, AT_LOOK, AT_SIGN, AT_SEND, AT_AGAIN, AT_MARK, AT_LINK, AT_REC, AT_REC_LOOK } at;
     int only_sign;                      /* SIGN TO CARD: nothing is sent after it */
     volatile int stopped;               /* STOP, or given up: until the operator's next touch that starts something */
     char said[4 * LANG_LINE_MAX + 160]; /* how the last SEND ended, until the next */
@@ -145,6 +146,7 @@ static int start(int what, void (*work)(void))
         return -1;
     }
     ls_run_with(kit_utc(), today(), s.on);
+    ls_rec_with(&s.cfg);
     if (s.stopped)                      /* it came since the last job looked for it: not lost */
         ls_run_stop();
     s.at = what;                        /* before it begins: ls_send_signing() */
@@ -156,12 +158,23 @@ static int start(int what, void (*work)(void))
     return 0;
 }
 
-int ls_send_signing(void) { return s.at == AT_SIGN; }
+int ls_send_signing(void) { return s.at == AT_SIGN || ls_rec_reading(); }
+
+struct ls_cfg *ls_send_cfg(void) { return &s.cfg; }
+void ls_send_cfg_save(void) { cfg_save(); }
+void ls_send_begun(void) { begun(); }
+int ls_send_rec(void (*work)(void), int look) { return start(look ? AT_REC_LOOK : AT_REC, work); }
 
 static void look(void)
 {
     if (start(AT_LOOK, ls_run_look))
         s.at = AT_NOTHING;
+}
+
+void ls_send_look(void)
+{
+    begun();
+    look();
 }
 
 void ls_send_enter(void)
@@ -322,6 +335,8 @@ static void link_text(char *b, int size, const struct ls_link *l)
     }
 }
 
+void ls_send_link_text(char *b, int size, const struct ls_link *l) { link_text(b, size, l); }
+
 static const char *end_text(const struct ls_end *r)
 {
     static char b[3 * LANG_LINE_MAX + 160];
@@ -406,6 +421,11 @@ void ls_send_over(int dropped)
     int was = s.at;
 
     s.at = AT_NOTHING;
+    if (was == AT_REC || was == AT_REC_LOOK) {
+        s.stopped = 0;
+        ls_svc_over(was == AT_REC_LOOK, dropped);
+        return;
+    }
     if (dropped)
         return;
     if (was == AT_LOOK) {
@@ -520,6 +540,17 @@ static int switch_row(int y, int which, const char *name, int on, const char *mo
     return y + 23;
 }
 
+static void on_others(lv_event_t *e)
+{
+    (void)e;
+    if (s.at != AT_NOTHING || ls_job_busy()) {
+        ls_why(wait_why());
+        ls_again();
+        return;
+    }
+    ls_svc_enter();
+}
+
 static const char *look_text(int state)
 {
     switch (state) {
@@ -559,7 +590,13 @@ static void build_send(void)
     ls_title(T(SEND_TITLE), 0);
     y = switch_row(y, SW_MASTER, T(MASTER), s.cfg.master, s.cfg.master ? "" : T(ST_MASTER_OFF));
     y = switch_row(y, SW_LOTW, "LoTW", s.cfg.on[LSVC_LOTW], T(ST_LOTW));
-    y += 2;
+    {
+        lv_obj_t *k = ls_key(2, y, LS_KEY_X - 8, 21, "", on_others, 0);
+
+        lv_obj_align(ui_text(k, &ui_font_semi_12, UI_FG, T(U_ROW)), LV_ALIGN_LEFT_MID, 4, 0);
+        lv_obj_align(ui_text(k, &ui_font_semi_12, UI_FG, ">"), LV_ALIGN_RIGHT_MID, -6, 0);
+        y += 25;
+    }
     s.line = 0;
     if (s.at == AT_LOOK) {
         s.line = ui_text(ls_root(), &ui_font_semi_12, UI_FG, T(P_LOG));
@@ -580,8 +617,6 @@ static void build_send(void)
     y = ls_why_line(y, LS_LEFT_W);
     if (s.said[0])
         ls_para(4, y, LS_LEFT_W, &ui_font_semi_12, s.said_well ? UI_FG : UI_AMBER, s.said);
-    else
-        ls_para(4, y, LS_LEFT_W, &ui_font_semi_10, UI_DIM, T(NOT_YET));
     if (files && offer)                 /* six: closer, so that the last is not under the return key */
         kh = 26, step = 30;
     ls_key(LS_KEY_X, k, LS_KEY_W, kh, T(SEND_KEY), on_send, 0);
@@ -793,8 +828,11 @@ static void progress(void)
     case LSP_SEND:
         lv_snprintf(b, sizeof b, T(P_SEND), (unsigned long)d, (unsigned long)o);
         break;
+    case LSP_REC:
+        lv_snprintf(b, sizeof b, T(P_REC), (unsigned long)d, (unsigned long)o);
+        break;
     default:
-        lv_snprintf(b, sizeof b, "%s", p == LSP_OPEN ? T(P_OPEN) : p == LSP_LINK ? T(P_LINK) : T(P_ANSWER));
+        lv_snprintf(b, sizeof b, "%s", p == LSP_OPEN ? T(P_OPEN) : p == LSP_SAVE ? T(P_SAVE) : p == LSP_LINK ? T(P_LINK) : T(P_ANSWER));
         break;
     }
     lv_label_set_text(s.line, b);
@@ -802,14 +840,14 @@ static void progress(void)
 
 static void build_sending(void)
 {
-    int y = ls_top() + 30, sign = s.at == AT_SIGN && s.only_sign, link = s.at == AT_LINK;
+    int y = ls_top() + 30, sign = s.at == AT_SIGN && s.only_sign, link = s.at == AT_LINK, rec = s.at == AT_REC;
 
-    ls_title(link ? T(LINK_TITLE) : sign ? T(SIGNING) : T(SENDING), 0);
+    ls_title(rec ? T(U_SENDING) : link ? T(LINK_TITLE) : sign ? T(SIGNING) : T(SENDING), 0);
     s.line = ui_text(ls_root(), &ui_font_semi_14, UI_FG, "");
     lv_obj_set_pos(s.line, 4, y);
     s.line_phase = -1;
     progress();
-    ls_para(4, y + 28, LS_LEFT_W, &ui_font_semi_10, UI_DIM, link ? T(LINK_HOW) : sign ? T(SIGNING_HOW) : T(SENDING_HOW));
+    ls_para(4, y + 28, LS_LEFT_W, &ui_font_semi_10, UI_DIM, rec ? T(U_SENDING_HOW) : link ? T(LINK_HOW) : sign ? T(SIGNING_HOW) : T(SENDING_HOW));
     ls_key(LS_KEY_X, ls_top() + 2, LS_KEY_W, LS_KEY_H, T(KEY_STOP), on_stop, 0);
 }
 

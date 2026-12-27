@@ -3101,7 +3101,7 @@ next export holds only what is newer. The file is written whole and then
 named (a power cut leaves the old file in place; at worst the same
 contacts export again), and only contacts the card apps numbered are
 exported. Copy `EXPORT.ADI` to a PC and upload it to LoTW, Club Log, QRZ
-or eQSL yourself; ShackBox sends nothing and signs nothing.
+or eQSL yourself; this app sends nothing and signs nothing (LOG SEND does).
 
 **What counts, and the LoTW file.** The AWARDS app and the main program
 count by one set of award rules, so a contact is credited the same way
@@ -4884,8 +4884,59 @@ held (confirm it in the LOG app); no certificate for that call and date; no
 place known; a mode LoTW does not have. **TRY AGAIN** there puts refused and
 doubtful contacts back.
 
-QRZ, eQSL, Club Log, HamQTH and Wavelog are not in this version: they need
-your password sent, and that will only ever go to a checked server.
+### Sending to QRZ, eQSL, HamQTH and Wavelog
+
+On SEND's page, touch the row **QRZ, eQSL, Club Log, HamQTH, Wavelog**. Each
+of the five is OFF until you switch it ON, and each needs your own login
+there. **Sending** on the page before must be ON too.
+
+**Today none of them can be reached.** The radio sends a login only to a
+server that it could check, and it does not have the root certificates for
+these servers yet. Until a later release brings them, SEND says that the radio
+could not check the server, and nothing is sent. The pages were tried on a
+computer only, never at a real service.
+
+1. Touch the service, then **LOGIN**, and type what it asks for:
+
+   | Service | What you type |
+   |---|---|
+   | QRZ | The API key of your QRZ logbook (its settings on qrz.com). QRZ asks for a paid subscription. |
+   | eQSL | Your eQSL user name and password |
+   | HamQTH | An API key that you make in your HamQTH account; it begins with `hqk_`. Not your password. |
+   | Wavelog | Your server's address (it must have https), an API key with write access, and your station location's number |
+
+2. Touch **SAVE** and choose a passphrase of 12 characters or more, twice. One
+   passphrase protects all these logins. It is kept nowhere: if you forget it,
+   use **FORGET ALL** and type the logins again.
+3. Switch **Send my contacts there** ON. Only contacts from that day on are
+   sent. For QRZ, eQSL and Wavelog, **Older contacts too** sends the whole log,
+   100 contacts at each SEND.
+4. Touch **SEND** and type the passphrase. **STOP** ends it.
+
+**What goes there:** your call, and of each contact the call, date, time, band,
+frequency, mode, reports, grids, and the park or summit. Never the name and
+never your notes.
+
+**A contact goes to each service once.** If the line breaks before an answer
+came, the contact is **in doubt**: it may be there. The radio does not send it
+again by itself. Look at the service's web site, and touch **TRY AGAIN** if it
+is not there. A contact that you edit after the service took it is not sent
+again either; change it on the service's site.
+
+**HELD** lists what is not sent, and why. A contact through a repeater, the
+internet, EchoLink or IRLP stays on the radio; for QRZ and Wavelog the switch
+**Repeater, internet too** sends those as well. A contact made under another
+call than your login's is held.
+
+If a service says no to your login, the radio stops at once and sends nothing
+more there until you save the login again or touch **TRY AGAIN**.
+
+**Your logins** are on the SD card, sealed. They are never shown again, never
+in the log or a bug report, and never leave the radio over USB or Wi-Fi. A
+login belongs to the call that was in SET > My Station when you saved it.
+
+**Club Log** gives each program a key of its own, and ShackBox does not have
+one yet. Its page says so, and there is nothing to set.
 
 **The PC helper (available now).** On a computer you can also use the
 `shackbox-tq8` tool:

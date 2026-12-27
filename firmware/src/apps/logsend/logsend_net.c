@@ -20,6 +20,8 @@ static void rest(void)
     vTaskDelay(pdMS_TO_TICKS(10));
 }
 
+void ls_net_rest(void) { rest(); }
+
 static int no(int why, int err, int r)
 {
     how.why = (uint8_t)why;
@@ -51,7 +53,8 @@ static int up(const struct ls_post *p)
     how.roots = !roots.on ? LSR_OFF : roots.there ? LSR_THERE : LSR_NOT;
     how.roots_err = roots.err;
     /* the Wi-Fi task may hold the last link's buffers for a turn yet */
-    while (tcp_stream_open(LS_HOST, 443, TCP_STREAM_TLS, p->utc)) {
+    while (p->host ? tcp_stream_open(p->host, p->port, TCP_STREAM_TLS, p->utc) :
+           tcp_stream_open(LS_HOST, 443, TCP_STREAM_TLS, p->utc)) {
         if (*p->stop)
             return LSN_STOPPED;
         if (tcp_stream_state(0) == TCPS_NO_MEM || now() - t0 > 3000)
@@ -135,7 +138,7 @@ static int whole(const uint8_t *b, uint32_t n)
 int ls_net_post(const struct ls_post *p, uint8_t *reply, uint32_t cap, uint32_t *n)
 {
     static const uint8_t crlf[] = "\r\n\r\n";
-    char head[320];
+    char head[400];
     uint32_t t0 = now(), quiet;
     int k, r;
 
@@ -153,8 +156,12 @@ int ls_net_post(const struct ls_post *p, uint8_t *reply, uint32_t cap, uint32_t 
     }
     r = LSN_LOST;                       /* from here on nobody knows until the answer */
     /* HTTP/1.0: the answer comes in one piece, not in chunks */
-    k = format(head, sizeof head, "POST " LS_PATH " HTTP/1.0\r\nHost: " LS_HOST "\r\nUser-Agent: ShackBox\r\n"
-               "Content-Type: %s\r\nContent-Length: %lu\r\nConnection: close", p->type,
+    k = format(head, sizeof head, "POST %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: %s\r\n",
+               p->host ? p->path : LS_PATH, p->host ? p->host : LS_HOST, p->host ? LS_AGENT : "ShackBox");
+    if (k <= 0 || k >= (int)sizeof head - 1 || put(p, (const uint8_t *)head, (uint32_t)k, t0) ||
+        (p->head && put(p, (const uint8_t *)p->head, strlen(p->head), t0)))
+        goto out;
+    k = format(head, sizeof head, "Content-Type: %s\r\nContent-Length: %lu\r\nConnection: close", p->type,
                (unsigned long)p->len);
     if (k <= 0 || k >= (int)sizeof head - 1 || put(p, (const uint8_t *)head, (uint32_t)k, t0) ||
         put(p, crlf, 4, t0) || put(p, p->body, p->len, t0))

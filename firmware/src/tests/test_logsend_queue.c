@@ -141,6 +141,18 @@ int main(void)
         for (int i = 0; i < LSVC_N; i++)
             CHECK(logsend_decide(&c, i, &q, &why) == 0 && why == LSH_NO_TLS);
 
+        /* made under another call than the login is for: held, and no leave
+         * for that; LoTW goes by its certificates instead */
+        q = all_on();
+        c.other_call = 1;
+        for (int i = 0; i < LSVC_N; i++) {
+            q.svc[i].allow_log_only = 1;
+            CHECK_EQ(logsend_decide(&c, i, &q, &why), i == LSVC_LOTW);
+            if (i != LSVC_LOTW)
+                CHECK_EQ(why, LSH_OTHER_CALL);
+        }
+        c.other_call = 0;
+
         /* a service with no login set */
         q = all_on();
         q.svc[LSVC_HAMQTH].have_login = 0;

@@ -405,6 +405,43 @@ pub unsafe extern "C" fn sbx_tq8_seal(
     }
 }
 
+/// [`sbx_tq8_seal`], ended by `go` (LOG SEND's logins, whose STOP is looked
+/// for in the passphrase's rounds as in every other long sum).
+///
+/// # Safety
+/// `plain`, `pass`, `salt`, `iv` and `out` point to their stated lengths.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_tq8_seal_while(
+    plain: *const u8,
+    plain_len: c_int,
+    pass: *const u8,
+    pass_len: c_int,
+    rounds: u32,
+    salt: *const u8,
+    iv: *const u8,
+    out: *mut u8,
+    out_cap: c_int,
+    go: SbxTq8Go,
+    ctx: *mut core::ffi::c_void,
+) -> c_int {
+    let (Some(pl), Some(pw)) = (slice(plain, plain_len), slice(pass, pass_len)) else {
+        return -1;
+    };
+    let (Some(salt), Some(iv)) = (read16(salt), read16(iv)) else {
+        return -1;
+    };
+    if out.is_null() || out_cap < 0 {
+        return -1;
+    }
+    // SAFETY: `out` has `out_cap` writable bytes.
+    let obuf = unsafe { core::slice::from_raw_parts_mut(out, out_cap as usize) };
+    let (secret, _) = Secret::<128>::from_bytes(pw);
+    match tq8::seal::seal_while(pl, &secret, rounds, &salt, &iv, obuf, &|| goes_on(go, ctx)) {
+        Ok(n) => n as c_int,
+        Err(e) => e.code(),
+    }
+}
+
 /// Open a `.p12` with its TQSL password `file_pass` and seal the private
 /// key under the radio-typed `seal_pass` into `out`, in one call so the
 /// plaintext key never crosses to C (B5.4 step 6, B5.7). Returns the sealed

@@ -48,6 +48,15 @@ int logsend_seal(const uint8_t *p12, uint32_t len,
                  const char *file_pass, const char *seal_pass,
                  uint8_t *out, uint32_t cap);
 
+/* 32 fresh random bytes for logsend_seal_bytes(): 0, or LOGSEND_SEAL_NORNG and
+ * zeros. Asked for first: it may wait long, and nothing secret is read yet. */
+int logsend_seal_random(uint8_t rnd[32]);
+/* Seal @n bytes that are no certificate's key (the log services' logins) as
+ * logsend_seal() does, with @rnd. @go as sbx_tq8_go. The sealed length, or a
+ * negative tq8 error. */
+int logsend_seal_bytes(const uint8_t *plain, uint32_t n, const char *pass, const uint8_t rnd[32],
+                       uint8_t *out, uint32_t cap, int (*go)(void *ctx, int done), void *ctx);
+
 /* The certificate itself (DER, public) out of @p12, for the signed file's
  * record of it: its length into @out, or a negative tq8 error. */
 int logsend_cert_der(const uint8_t *p12, uint32_t len, const char *file_pass,

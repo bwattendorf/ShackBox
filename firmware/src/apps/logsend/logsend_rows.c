@@ -49,6 +49,8 @@ void ls_state_line(struct ls_state *s, const struct ls_sta_line *l)
     struct ls_sent *t;
     int n;
 
+    if (l->kind == 'B' && s->svc != LSVC_LOTW)
+        return;                         /* the files are LoTW's */
     if (l->kind == 'B') {
         struct ls_sta_file *f = ls_state_file(s, l->f.name);
 
@@ -72,7 +74,7 @@ void ls_state_line(struct ls_state *s, const struct ls_sta_line *l)
         s->run = 0;
         return;
     }
-    if ((l->kind != 'S' && l->kind != 'K' && l->kind != 'G') || l->r.svc != LSVC_LOTW || !l->r.id)
+    if ((l->kind != 'S' && l->kind != 'K' && l->kind != 'G') || l->r.svc != s->svc || !l->r.id)
         return;
     if (l->r.state == (l->kind == 'S' ? LSQ_SENT : LSQ_SIGNED) && l->kind != 'K')
         s->run++;

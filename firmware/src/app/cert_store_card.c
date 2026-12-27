@@ -44,8 +44,8 @@ static int cs_dir(int make, uint32_t *dir)
     if (make) {
         if ((r = sdp_write_dir(SDP_CONFIG, CS_DATE, 0, &cfg)))
             return r;
-        /* 8 times three files, "." and "..", and one written beside an old
-         * one: more than a 512-byte cluster's 16 (fat.c makes no folder longer) */
+        /* 8 times three files, "." and "..", one written beside an old one, and
+         * the logins' two (logsend_login.c): more than a 512-byte cluster's 16 (fat.c makes no folder longer) */
         return fat_mkdir_n(cfg, CS_DIR, 32, CS_DATE, 0, dir);
     }
     if ((r = sdp_new_dir(SDP_CONFIG, &cfg)) && (r = sdp_old_dir(SDP_CONFIG, &cfg)))
@@ -57,6 +57,11 @@ static int cs_dir(int make, uint32_t *dir)
         *dir = cl;
         return 0;
     }
+}
+
+int cert_store_card_dir(int make, uint32_t *dir)
+{
+    return cs_dir(make, dir);
 }
 
 /* "Cn.CRT" / "Cn.SEA" for @slot into @name (8 bytes enough) */

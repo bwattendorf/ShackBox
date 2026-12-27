@@ -3426,7 +3426,6 @@ enum str_id {
     STR_LOGSEND_ST_LOTW,
     STR_LOGSEND_COUNTS,
     STR_LOGSEND_OTHERS,
-    STR_LOGSEND_NOT_YET,
     STR_LOGSEND_NEED_WIFI,
     STR_LOGSEND_NOTHING,
     STR_LOGSEND_S_WAIT,
@@ -3521,6 +3520,71 @@ enum str_id {
     STR_LOGSEND_FIRST_3,
     STR_LOGSEND_FIRST_4,
     STR_LOGSEND_GOTIT,
+    STR_LOGSEND_U_ROW,
+    STR_LOGSEND_U_TITLE,
+    STR_LOGSEND_U_LOGIN_FOR,
+    STR_LOGSEND_U_NO_LOGIN,
+    STR_LOGSEND_U_NEEDS_KEY,
+    STR_LOGSEND_U_HOW,
+    STR_LOGSEND_U_MASTER,
+    STR_LOGSEND_U_KEY_FORGET,
+    STR_LOGSEND_U_KEY_FORGET_SURE,
+    STR_LOGSEND_U_FORGET_ASK,
+    STR_LOGSEND_U_FORGOTTEN,
+    STR_LOGSEND_U_SWITCH,
+    STR_LOGSEND_U_OLD,
+    STR_LOGSEND_U_OLD_OFF,
+    STR_LOGSEND_U_OLD_ON,
+    STR_LOGSEND_U_RELAY,
+    STR_LOGSEND_U_COUNTS,
+    STR_LOGSEND_U_EDITED,
+    STR_LOGSEND_U_WHAT,
+    STR_LOGSEND_U_KEY_FIRST,
+    STR_LOGSEND_U_KEY_LOGIN,
+    STR_LOGSEND_U_PHRASE,
+    STR_LOGSEND_U_LOGIN_TITLE,
+    STR_LOGSEND_U_F_SERVER,
+    STR_LOGSEND_U_F_USER,
+    STR_LOGSEND_U_F_EMAIL,
+    STR_LOGSEND_U_F_PASSWORD,
+    STR_LOGSEND_U_F_APPPASS,
+    STR_LOGSEND_U_F_KEY,
+    STR_LOGSEND_U_F_STATION,
+    STR_LOGSEND_U_SET,
+    STR_LOGSEND_U_EMPTY,
+    STR_LOGSEND_U_HOW_QRZ,
+    STR_LOGSEND_U_HOW_EQSL,
+    STR_LOGSEND_U_HOW_CLUBLOG,
+    STR_LOGSEND_U_HOW_HAMQTH,
+    STR_LOGSEND_U_HOW_WAVELOG,
+    STR_LOGSEND_U_HOW_SAFE,
+    STR_LOGSEND_U_W_FIELD,
+    STR_LOGSEND_U_W_LOGIN,
+    STR_LOGSEND_U_W_CALL,
+    STR_LOGSEND_U_E_SENT,
+    STR_LOGSEND_U_E_LEFT,
+    STR_LOGSEND_U_E_NOTHING,
+    STR_LOGSEND_U_E_OFF,
+    STR_LOGSEND_U_E_BEFORE,
+    STR_LOGSEND_U_E_LOGIN,
+    STR_LOGSEND_U_E_REFUSED,
+    STR_LOGSEND_U_E_DOUBT,
+    STR_LOGSEND_U_E_LATER,
+    STR_LOGSEND_U_E_CHECK,
+    STR_LOGSEND_U_E_NET,
+    STR_LOGSEND_U_E_STOPPED,
+    STR_LOGSEND_U_E_PASS,
+    STR_LOGSEND_U_E_SAVED,
+    STR_LOGSEND_U_E_OLD_KEPT,
+    STR_LOGSEND_U_E_AGAIN,
+    STR_LOGSEND_U_S_LINE,
+    STR_LOGSEND_U_S_SEE,
+    STR_LOGSEND_U_H_CALL,
+    STR_LOGSEND_U_H_REFUSED,
+    STR_LOGSEND_U_SENDING,
+    STR_LOGSEND_U_SENDING_HOW,
+    STR_LOGSEND_P_REC,
+    STR_LOGSEND_P_SAVE,
     STR_LOGBK_READING,
     STR_LOGBK_EMPTY,
     STR_LOGBK_NOMEM,
@@ -7276,7 +7340,6 @@ enum str_id {
 #define STR_LOGSEND_ST_LOTW_EN "the ARRL's logbook, signed"
 #define STR_LOGSEND_COUNTS_EN "Waiting %d. Signed, not sent %d. In doubt %d. Taken by LoTW %d. Sent by you %d. Refused %d. Held %d."
 #define STR_LOGSEND_OTHERS_EN "Of those waiting %d are for another certificate: %s goes first."
-#define STR_LOGSEND_NOT_YET_EN "QRZ, eQSL, Club Log, HamQTH and Wavelog: not in this version. They need your password sent, and that only goes to a checked server."
 #define STR_LOGSEND_NEED_WIFI_EN "Not sent: no Wi-Fi network now. SIGN TO CARD needs none."
 #define STR_LOGSEND_NOTHING_EN "Nothing waiting. Log some contacts first."
 #define STR_LOGSEND_S_WAIT_EN "The log is still being read. Touch SEND again in a moment."
@@ -7371,6 +7434,71 @@ enum str_id {
 #define STR_LOGSEND_FIRST_3_EN "Never sent: contacts over a repeater, the internet, EchoLink or IRLP, those with a time you typed, and those made from a place not in your list."
 #define STR_LOGSEND_FIRST_4_EN "Everything is OFF until you switch it ON."
 #define STR_LOGSEND_GOTIT_EN "GOT IT"
+#define STR_LOGSEND_U_ROW_EN "QRZ, eQSL, Club Log, HamQTH, Wavelog"
+#define STR_LOGSEND_U_TITLE_EN "OTHER LOG SERVICES"
+#define STR_LOGSEND_U_LOGIN_FOR_EN "login for %s"
+#define STR_LOGSEND_U_NO_LOGIN_EN "no login yet"
+#define STR_LOGSEND_U_NEEDS_KEY_EN "not yet: ShackBox has no key"
+#define STR_LOGSEND_U_HOW_EN "Touch one to set it up. Each is OFF until you switch it ON. SEND sends to all that are ON."
+#define STR_LOGSEND_U_MASTER_EN "Nothing goes while Sending is OFF: switch it ON on the page before this one."
+#define STR_LOGSEND_U_KEY_FORGET_EN "FORGET ALL"
+#define STR_LOGSEND_U_KEY_FORGET_SURE_EN "FORGET?"
+#define STR_LOGSEND_U_FORGET_ASK_EN "Touch FORGET? to overwrite and delete every login on this card. Nothing changes at the services."
+#define STR_LOGSEND_U_FORGOTTEN_EN "Every login was overwritten and deleted."
+#define STR_LOGSEND_U_SWITCH_EN "Send my contacts there"
+#define STR_LOGSEND_U_OLD_EN "Older contacts too"
+#define STR_LOGSEND_U_OLD_OFF_EN "only from %04u-%02u-%02u on"
+#define STR_LOGSEND_U_OLD_ON_EN "the whole log, 100 at a time"
+#define STR_LOGSEND_U_RELAY_EN "Repeater, internet too"
+#define STR_LOGSEND_U_COUNTS_EN "Waiting %d. Older, not sent %d. In doubt %d. Taken %d. Refused %d. Held %d."
+#define STR_LOGSEND_U_EDITED_EN "%d were edited after they were taken: change them on its web site."
+#define STR_LOGSEND_U_WHAT_EN "What goes there, with your login: your call, and of each contact the call, date, time, band, frequency, mode, reports, grids and park or summit. Never the name or your notes."
+#define STR_LOGSEND_U_KEY_FIRST_EN "Not yet. Club Log gives each program a key of its own, and ShackBox has none. Until it has one nothing can be sent there."
+#define STR_LOGSEND_U_KEY_LOGIN_EN "LOGIN"
+#define STR_LOGSEND_U_PHRASE_EN "PASSPHRASE OF THE LOGINS"
+#define STR_LOGSEND_U_LOGIN_TITLE_EN "LOGIN: %s"
+#define STR_LOGSEND_U_F_SERVER_EN "SERVER"
+#define STR_LOGSEND_U_F_USER_EN "USER NAME"
+#define STR_LOGSEND_U_F_EMAIL_EN "E-MAIL"
+#define STR_LOGSEND_U_F_PASSWORD_EN "PASSWORD"
+#define STR_LOGSEND_U_F_APPPASS_EN "APPLICATION PASSWORD"
+#define STR_LOGSEND_U_F_KEY_EN "API KEY"
+#define STR_LOGSEND_U_F_STATION_EN "STATION NUMBER"
+#define STR_LOGSEND_U_SET_EN "typed: %d characters"
+#define STR_LOGSEND_U_EMPTY_EN "touch to type it"
+#define STR_LOGSEND_U_HOW_QRZ_EN "The API key of your logbook, from qrz.com. QRZ asks for a subscription for it. It is not your password."
+#define STR_LOGSEND_U_HOW_EQSL_EN "Your user name and password at eQSL.cc."
+#define STR_LOGSEND_U_HOW_CLUBLOG_EN "Your e-mail address at Club Log and an application password that you make there, not your own password."
+#define STR_LOGSEND_U_HOW_HAMQTH_EN "An API key that you make at hamqth.com. It begins with hqk_. It is not your password."
+#define STR_LOGSEND_U_HOW_WAVELOG_EN "Your server, like log.example.org, a key that you make there, and the number of your station location. The server needs https."
+#define STR_LOGSEND_U_HOW_SAFE_EN "For contacts made as %s. It stays on this card, sealed under a passphrase, and goes only to a server that the radio could check."
+#define STR_LOGSEND_U_W_FIELD_EN "Not saved: %s is missing or not right."
+#define STR_LOGSEND_U_W_LOGIN_EN "Not without a login: touch LOGIN."
+#define STR_LOGSEND_U_W_CALL_EN "Not saved: set your call first, in SET > My Station."
+#define STR_LOGSEND_U_E_SENT_EN "%d taken, %d refused."
+#define STR_LOGSEND_U_E_LEFT_EN "More wait: SEND again."
+#define STR_LOGSEND_U_E_NOTHING_EN "Nothing waits."
+#define STR_LOGSEND_U_E_OFF_EN "Not sent: it is OFF."
+#define STR_LOGSEND_U_E_BEFORE_EN "It had refused the login, so nothing goes there. Touch LOGIN to type it again, or TRY AGAIN."
+#define STR_LOGSEND_U_E_LOGIN_EN "It refused the login. Nothing more goes there until you type it again (LOGIN) or touch TRY AGAIN."
+#define STR_LOGSEND_U_E_REFUSED_EN "It refused contacts, so the radio stopped."
+#define STR_LOGSEND_U_E_DOUBT_EN "The last one had no answer: it is in doubt. The radio does not send it again by itself. Look on the web site; TRY AGAIN if it is not there."
+#define STR_LOGSEND_U_E_LATER_EN "It takes nothing in just now: SEND again later."
+#define STR_LOGSEND_U_E_CHECK_EN "Not sent: the radio could not check that the server is the real one."
+#define STR_LOGSEND_U_E_NET_EN "Not sent: it could not be reached."
+#define STR_LOGSEND_U_E_STOPPED_EN "Stopped."
+#define STR_LOGSEND_U_E_PASS_EN "Wrong passphrase, or the file of the logins is damaged. Nothing was sent."
+#define STR_LOGSEND_U_E_SAVED_EN "The login is saved, sealed."
+#define STR_LOGSEND_U_E_OLD_KEPT_EN "The login is saved, but the file of before could not be erased. The card may be worn out: use another."
+#define STR_LOGSEND_U_E_AGAIN_EN "They wait again: touch SEND."
+#define STR_LOGSEND_U_S_LINE_EN "%s: %d taken, %d refused, %d still wait. %s"
+#define STR_LOGSEND_U_S_SEE_EN "Touch it to see why."
+#define STR_LOGSEND_U_H_CALL_EN "made with another station call"
+#define STR_LOGSEND_U_H_REFUSED_EN "refused by it"
+#define STR_LOGSEND_U_SENDING_EN "OTHER LOG SERVICES"
+#define STR_LOGSEND_U_SENDING_HOW_EN "One contact a request, a second apart. STOP ends it; one half sent is then in doubt. The logins leave the memory when it is over."
+#define STR_LOGSEND_P_REC_EN "Sending: contact %lu of %lu"
+#define STR_LOGSEND_P_SAVE_EN "Sealing the login: some seconds..."
 #define STR_LOGBK_READING_EN "Reading the log..."
 #define STR_LOGBK_EMPTY_EN "No contacts"
 #define STR_LOGBK_NOMEM_EN "Not enough memory"
@@ -11120,7 +11248,6 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_ST_LOTW",
     "LOGSEND_COUNTS",
     "LOGSEND_OTHERS",
-    "LOGSEND_NOT_YET",
     "LOGSEND_NEED_WIFI",
     "LOGSEND_NOTHING",
     "LOGSEND_S_WAIT",
@@ -11215,6 +11342,71 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_FIRST_3",
     "LOGSEND_FIRST_4",
     "LOGSEND_GOTIT",
+    "LOGSEND_U_ROW",
+    "LOGSEND_U_TITLE",
+    "LOGSEND_U_LOGIN_FOR",
+    "LOGSEND_U_NO_LOGIN",
+    "LOGSEND_U_NEEDS_KEY",
+    "LOGSEND_U_HOW",
+    "LOGSEND_U_MASTER",
+    "LOGSEND_U_KEY_FORGET",
+    "LOGSEND_U_KEY_FORGET_SURE",
+    "LOGSEND_U_FORGET_ASK",
+    "LOGSEND_U_FORGOTTEN",
+    "LOGSEND_U_SWITCH",
+    "LOGSEND_U_OLD",
+    "LOGSEND_U_OLD_OFF",
+    "LOGSEND_U_OLD_ON",
+    "LOGSEND_U_RELAY",
+    "LOGSEND_U_COUNTS",
+    "LOGSEND_U_EDITED",
+    "LOGSEND_U_WHAT",
+    "LOGSEND_U_KEY_FIRST",
+    "LOGSEND_U_KEY_LOGIN",
+    "LOGSEND_U_PHRASE",
+    "LOGSEND_U_LOGIN_TITLE",
+    "LOGSEND_U_F_SERVER",
+    "LOGSEND_U_F_USER",
+    "LOGSEND_U_F_EMAIL",
+    "LOGSEND_U_F_PASSWORD",
+    "LOGSEND_U_F_APPPASS",
+    "LOGSEND_U_F_KEY",
+    "LOGSEND_U_F_STATION",
+    "LOGSEND_U_SET",
+    "LOGSEND_U_EMPTY",
+    "LOGSEND_U_HOW_QRZ",
+    "LOGSEND_U_HOW_EQSL",
+    "LOGSEND_U_HOW_CLUBLOG",
+    "LOGSEND_U_HOW_HAMQTH",
+    "LOGSEND_U_HOW_WAVELOG",
+    "LOGSEND_U_HOW_SAFE",
+    "LOGSEND_U_W_FIELD",
+    "LOGSEND_U_W_LOGIN",
+    "LOGSEND_U_W_CALL",
+    "LOGSEND_U_E_SENT",
+    "LOGSEND_U_E_LEFT",
+    "LOGSEND_U_E_NOTHING",
+    "LOGSEND_U_E_OFF",
+    "LOGSEND_U_E_BEFORE",
+    "LOGSEND_U_E_LOGIN",
+    "LOGSEND_U_E_REFUSED",
+    "LOGSEND_U_E_DOUBT",
+    "LOGSEND_U_E_LATER",
+    "LOGSEND_U_E_CHECK",
+    "LOGSEND_U_E_NET",
+    "LOGSEND_U_E_STOPPED",
+    "LOGSEND_U_E_PASS",
+    "LOGSEND_U_E_SAVED",
+    "LOGSEND_U_E_OLD_KEPT",
+    "LOGSEND_U_E_AGAIN",
+    "LOGSEND_U_S_LINE",
+    "LOGSEND_U_S_SEE",
+    "LOGSEND_U_H_CALL",
+    "LOGSEND_U_H_REFUSED",
+    "LOGSEND_U_SENDING",
+    "LOGSEND_U_SENDING_HOW",
+    "LOGSEND_P_REC",
+    "LOGSEND_P_SAVE",
     "LOGBK_READING",
     "LOGBK_EMPTY",
     "LOGBK_NOMEM",

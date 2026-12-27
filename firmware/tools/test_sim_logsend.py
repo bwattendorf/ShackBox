@@ -196,6 +196,15 @@ def all_of_it(out, ja):
                              ("t", "done_old_kept"), ("g", "not_the_keys"))) +
         "logsend demo m\nwait 400\n" + touch(150, 102) + shot("ls_send_files_gone"), out, ja)
 
+    # QRZ, eQSL, Club Log, HamQTH and Wavelog, as the operator comes there: all OFF, nothing typed, nothing sent
+    run("svc", 3, SEND + RIGHT + touch(100, 120, 600) + shot("ls_svc_off") + SEND_IT + shot("ls_svc_says_off") +
+        "".join(touch(100, 77 + 23 * i, 600) + shot(f"ls_svc_{n}_new") + RETURN
+                for i, n in enumerate(("qrz", "eqsl", "clublog", "hamqth", "wavelog"))), out, ja)
+    # ... with made-up logins and ends
+    run("svc_demo", 3, "".join(f"logsend demo {k}\nwait 400\n" + shot(f"ls_{name}") for k, name in enumerate(
+        ("svc_first", "svc_on", "svc_said", "svc_one", "svc_one_said", "svc_held", "svc_needs_key", "svc_login_typed",
+         "svc_forget", "svc_login"))), out, ja)
+
     # six keys on SEND's page: each is where it is seen, the last above the return key
     said = {}
     run("six", 3, "logsend demo j\nwait 400\n" + touch(430, 211, 1500), out, ja, said)
