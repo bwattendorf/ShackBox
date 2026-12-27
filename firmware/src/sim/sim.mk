@@ -33,7 +33,7 @@ SIM_NOT += app/fpga_start.c
 SIM_NOT += modes/fdv.c modes/fdv_port.c modes/fdv_neon.c
 # JS8's receiver, sender and page: APPS\JS8.BIN's (src/Makefile JS8_SRC), not
 # APP.BIN's; APP.BIN has only its tile (app/app_tiles.c), which starts the app
-SIM_NOT += app/js8_dict.c app/js8_rx.c app/js8_tx.c app/js8_ui.c
+SIM_NOT += app/js8_inbox.c app/js8_dict.c app/js8_rx.c app/js8_tx.c app/js8_ui.c
 # the pages that transmit and are apps now (apps/pages.mk TX_PAGE_APPS)
 SIM_NOT += app/hell_rx.c app/hell_tx.c app/hell_ui.c app/feld_tx.c app/ardop.c app/ardop_tx.c app/ardop_id.c app/ardop_ui.c app/rtty_ui.c app/rtty_tx.c app/psk_ui.c app/psk_tx.c app/olivia_ui.c app/olivia_rx.c app/olivia_tx.c app/sstv_pd.c app/sstv_rx.c app/sstv_tx.c app/sstv_ui.c
 # the logbook writer and its SNTP time source use crates/logbook / crates/sntp
@@ -44,7 +44,7 @@ SIM_NOT += app/qso_log.c app/qso_ntp.c
 # the simulator does not link: sim/fake_needed.c stands in (flags off)
 SIM_NOT += app/needed.c
 SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
-           $(wildcard ui/*.c ui/fonts/*.c) gui/lv_port.c gui/tiles.c \
+           $(wildcard ui/*.c ui/fonts/*.c) apps/map/map_draw.c gui/lv_port.c gui/tiles.c \
            lib/lib.c lib/json.c lib/app_image.c lib/handover.c lib/launch.c lib/launch_cp.c lib/ui_inject.c fs/fat.c fs/fat_wipe.c fs/sd_paths.c fs/pack.c fs/pack_card.c tests/host/host.c tests/host/psk_gen.c \
            $(filter-out $(SIM_NOT),$(wildcard modes/*.c vocoder/*.c)) rtos/settings.c remote/card.c drivers/rtc_rx8803.c \
            drivers/keys.c drivers/dials.c drivers/bt_frames.c drivers/passband.c drivers/filpreset.c drivers/tx_guard.c drivers/ssb_rx.c drivers/rx_dsp.c drivers/cw_key.c drivers/flash_wait.c drivers/duplex.c drivers/txfreq.c drivers/tone_sql.c drivers/vox.c \
