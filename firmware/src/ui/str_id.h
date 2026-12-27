@@ -2875,6 +2875,7 @@ enum str_id {
     STR_WL_BODY_LINE,
     STR_WL_PASS_LINE,
     STR_WL_GW_LINE,
+    STR_WL_PGW_LINE,
     STR_WL_NEW_TO,
     STR_WL_NEW_SUBJ,
     STR_WL_COUNTS,
@@ -2882,6 +2883,7 @@ enum str_id {
     STR_WL_ROUTE_LINE,
     STR_WL_ROUTE_CMS,
     STR_WL_ROUTE_ARDOP,
+    STR_WL_ROUTE_PACKET,
     STR_WL_PASS_SET,
     STR_WL_PASS_NONE,
     STR_WL_X_IDLE,
@@ -6443,6 +6445,7 @@ enum str_id {
 #define STR_WL_BODY_LINE_EN "The message"
 #define STR_WL_PASS_LINE_EN "Your Winlink password (kept in memory only; empty forgets it)"
 #define STR_WL_GW_LINE_EN "The ARDOP gateway to call (CALL or CALL-SSID)"
+#define STR_WL_PGW_LINE_EN "The packet gateway to call (CALL or CALL-SSID; or set PACKET_GW in WINLINK.TXT)"
 #define STR_WL_NEW_TO_EN "New message to %s"
 #define STR_WL_NEW_SUBJ_EN "Subject: %s (%d characters of text)"
 #define STR_WL_COUNTS_EN "Inbox %d, outbox %d, sent %d"
@@ -6450,6 +6453,7 @@ enum str_id {
 #define STR_WL_ROUTE_LINE_EN "Route: %s%s; password %s"
 #define STR_WL_ROUTE_CMS_EN "CMS over Wi-Fi"
 #define STR_WL_ROUTE_ARDOP_EN "ARDOP to "
+#define STR_WL_ROUTE_PACKET_EN "Packet to "
 #define STR_WL_PASS_SET_EN "typed"
 #define STR_WL_PASS_NONE_EN "not typed"
 #define STR_WL_X_IDLE_EN "Winlink"
@@ -10005,6 +10009,7 @@ static const char *const lang_key_names[STR_N] = {
     "WL_BODY_LINE",
     "WL_PASS_LINE",
     "WL_GW_LINE",
+    "WL_PGW_LINE",
     "WL_NEW_TO",
     "WL_NEW_SUBJ",
     "WL_COUNTS",
@@ -10012,6 +10017,7 @@ static const char *const lang_key_names[STR_N] = {
     "WL_ROUTE_LINE",
     "WL_ROUTE_CMS",
     "WL_ROUTE_ARDOP",
+    "WL_ROUTE_PACKET",
     "WL_PASS_SET",
     "WL_PASS_NONE",
     "WL_X_IDLE",

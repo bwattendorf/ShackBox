@@ -1,6 +1,7 @@
 /* MENU > DIGITAL > WINLINK: see wl_ui.h. Over ARDOP, keys only through
- * ardop.c's CONNECT (the operator's touch here) and DISCONNECT; nothing
- * else here transmits. */
+ * ardop.c's CONNECT (the operator's touch here) and DISCONNECT; over
+ * PACKET, only through pkt_link_data_connect/bye (the same operator's
+ * touch, the BBS transmit lock); nothing else here transmits. */
 #include "FreeRTOS.h"
 #include "task.h"
 #include "ardop.h"
@@ -13,6 +14,7 @@
 #include "gen_tx_text.h"
 #include "lang.h"
 #include "lib.h"
+#include "pkt_link.h"
 #include "popup.h"
 #include "theme.h"
 #include "timeset.h"
@@ -31,26 +33,33 @@
 #define KEYS    5
 
 enum { V_LIST, V_READ, V_NEW };
-enum { F_TO, F_SUBJ, F_BODY, F_PASS, F_GW };
+enum { F_TO, F_SUBJ, F_BODY, F_PASS, F_GW, F_PGW };
 
-/* the route and the gateway as last left: saved in the settings
- * (dig_cfg2.h; a gateway that is not a plain call is kept only while the
- * radio is on), read when the page first opens after a start. The
- * password never: wl_run.c keeps it in RAM only. An ARDOP route opens
- * ARDOP's receiver with the page, as before; CONNECT is still the
- * operator's touch */
+/* the route and the gateway as last left: the TELNET/ARDOP routes and the
+ * ARDOP gateway are saved in the settings (dig_cfg2.h; a gateway that is
+ * not a plain call is kept only while the radio is on), read when the page
+ * first opens after a start. The PACKET route and its gateway keep NO
+ * settings byte (job 18): the gateway default and ROUTE=PACKET live in
+ * WINLINK.TXT (wl_run reads them into the status), and the packet gateway
+ * typed here lives in RAM for the session. The password never: wl_run.c
+ * keeps it in RAM only. An ARDOP route opens ARDOP's receiver with the
+ * page; CONNECT is still the operator's touch */
 static int route = WL_ROUTE_TELNET, cfg_restored;
-static char gw[WL_GW_MAX + 1];
+static char gw[WL_GW_MAX + 1];          /* the ARDOP gateway (dig_cfg2) */
+static char pgw[WL_GW_MAX + 1];         /* the packet gateway typed here, this session */
 
 _Static_assert(DIG_CFG2_CALL_MAX == WL_GW_MAX, "dig_cfg2 keeps a whole gateway call");
-_Static_assert(DIG_CFG2_WL_ROUTES == WL_ROUTES, "dig_cfg2 keeps every route");
+/* dig_cfg2 keeps only the network routes (TELNET, ARDOP); PACKET is kept
+   in WINLINK.TXT, so WL_ROUTES may be larger */
+_Static_assert(DIG_CFG2_WL_ROUTES <= WL_ROUTES, "dig_cfg2 keeps the network routes");
 
 static void cfg_save(void)
 {
     struct dig_cfg2 c;
 
     dig_cfg2_load(&c);
-    c.wl.route = route;
+    if (route < DIG_CFG2_WL_ROUTES)     /* PACKET is kept in WINLINK.TXT, not here */
+        c.wl.route = route;
     memcpy(c.wl.gw, gw, sizeof gw);
     dig_cfg2_store(&c);
 }
@@ -85,6 +94,7 @@ static struct {
     uint32_t read_num, read_date;
     int read_box, read_catalog;
     int ardop_mine, disc_sent;
+    int pkt_session, pkt_applied;       /* a PACKET session is ours; WINLINK.TXT route applied */
     int gw_mine, gw_pending, gw_asked;
     struct wl_status shown;
 } u;
@@ -170,6 +180,9 @@ static void on_kbd(lv_event_t *e)
             upcase_into(gw, sizeof gw, t);
             cfg_save();
             break;
+        case F_PGW:
+            upcase_into(pgw, sizeof pgw, t);    /* this session's packet gateway (RAM) */
+            break;
         }
     } else if (u.field == F_PASS && u.kbd_ta) {
         lv_textarea_set_text(u.kbd_ta, "");
@@ -198,7 +211,7 @@ static void open_kbd(int field, const char *title, const char *text, int max, in
     lv_obj_set_size(u.kbd_ta, LV_HOR_RES - 20, th);
     lv_obj_set_pos(u.kbd_ta, 10, 24);
     kb = lv_keyboard_create(u.kbd_panel);
-    lv_keyboard_set_mode(kb, field == F_GW ? LV_KEYBOARD_MODE_TEXT_UPPER : LV_KEYBOARD_MODE_TEXT_LOWER);
+    lv_keyboard_set_mode(kb, field == F_GW || field == F_PGW ? LV_KEYBOARD_MODE_TEXT_UPPER : LV_KEYBOARD_MODE_TEXT_LOWER);
     lv_obj_set_size(kb, LV_HOR_RES, ph - th - 30);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_keyboard_set_textarea(kb, u.kbd_ta);
@@ -265,10 +278,34 @@ static void connect(void)
         wl_ask_stop();
         if (u.ardop_mine)
             ardop_disconnect();         /* an orderly end of the ARDOP session (DISC, the ID) */
+        if (u.pkt_session)
+            pkt_link_data_bye();        /* the packet link let go (DISC) */
         return;
     }
     if (!wl_password_known()) {
         kit_note(result_text(WLR_NO_PASS));
+        return;
+    }
+    if (route == WL_ROUTE_PACKET) {
+        const char *g = pgw[0] ? pgw : u.shown.pkt_gw;
+
+        if (!g[0]) {                    /* no gateway: type one (or set PACKET_GW) */
+            open_kbd(F_PGW, tr(STR_WL_PGW_LINE), "", WL_GW_MAX, 1);
+            return;
+        }
+        if (wl_ask_connect(WL_ROUTE_PACKET, g)) {
+            kit_note(result_text(WLR_BUSY));
+            return;
+        }
+        u.waiting = WLJ_CONNECT;
+        u.disc_sent = 0;
+        u.pkt_session = 1;
+        why = pkt_link_data_connect(g);     /* the operator's touch: every BBS transmit lock */
+        if (why != TXG_OK) {
+            wl_ask_stop();
+            u.pkt_session = 0;
+            kit_note(gen_tx_why_tr(why));
+        }
         return;
     }
     if (route == WL_ROUTE_ARDOP) {
@@ -318,11 +355,13 @@ static void on_key(lv_event_t *e)
             set_view(V_NEW);
             break;
         case 2:
-            route = route == WL_ROUTE_TELNET ? WL_ROUTE_ARDOP : WL_ROUTE_TELNET;
+            route = (route + 1) % WL_ROUTES;    /* TELNET -> ARDOP -> PACKET -> TELNET */
             cfg_save();
             ardop_route(route == WL_ROUTE_ARDOP);
             if (route == WL_ROUTE_ARDOP)
                 open_kbd(F_GW, tr(STR_WL_GW_LINE), gw, WL_GW_MAX, 1);
+            else if (route == WL_ROUTE_PACKET && !pgw[0] && !u.shown.pkt_gw[0])
+                open_kbd(F_PGW, tr(STR_WL_PGW_LINE), "", WL_GW_MAX, 1);
             break;
         case 3:
             open_kbd(F_PASS, tr(STR_WL_PASS_LINE), "", WL_PASS_MAX, 1);
@@ -545,8 +584,11 @@ static void lines_draw(const struct wl_status *s)
         lv_snprintf(t, sizeof t, tr(STR_WL_PROGRESS), (unsigned)s->done, (unsigned)s->total, s->sent, s->received);
     else
         lv_snprintf(t, sizeof t, tr(STR_WL_ROUTE_LINE),
-                    route == WL_ROUTE_TELNET ? tr(STR_WL_ROUTE_CMS) : tr(STR_WL_ROUTE_ARDOP),
-                    route == WL_ROUTE_TELNET ? "" : gw[0] ? gw : "-",
+                    route == WL_ROUTE_TELNET ? tr(STR_WL_ROUTE_CMS) :
+                        route == WL_ROUTE_ARDOP ? tr(STR_WL_ROUTE_ARDOP) : tr(STR_WL_ROUTE_PACKET),
+                    route == WL_ROUTE_TELNET ? "" :
+                        route == WL_ROUTE_ARDOP ? (gw[0] ? gw : "-") :
+                        pgw[0] ? pgw : s->pkt_gw[0] ? s->pkt_gw : "-",
                     wl_password_known() ? tr(STR_WL_PASS_SET) : tr(STR_WL_PASS_NONE));
     lv_label_set_text(u.line[1], t);
 }
@@ -559,6 +601,15 @@ void wl_ui_update(void)
     if (!u.built)
         return;
     wl_status(&s);
+    /* WINLINK.TXT says ROUTE=PACKET: start there, once, after the load */
+    if (!u.pkt_applied && s.loaded) {
+        u.pkt_applied = 1;
+        if (s.pkt_prefer && route != WL_ROUTE_PACKET) {
+            ardop_route(0);
+            route = WL_ROUTE_PACKET;
+            u.dirty = 1;
+        }
+    }
     /* the job we asked for finished: what it says */
     if (u.waiting && s.job == WLJ_NONE && s.last_job == u.waiting) {
         u.waiting = 0;
@@ -581,6 +632,12 @@ void wl_ui_update(void)
     if (s.want_disc && u.ardop_mine && !u.disc_sent) {
         u.disc_sent = 1;
         ardop_disconnect();
+    }
+    /* PACKET: the mail over, the page ends the link (DISC) */
+    if (s.want_disc && u.pkt_session && !u.disc_sent) {
+        u.disc_sent = 1;
+        u.pkt_session = 0;
+        pkt_link_data_bye();
     }
     /* the gateway list from the message read */
     if (u.gw_mine && u.gw_pending) {
@@ -633,5 +690,5 @@ void wl_ui_closed(void)
         vPortFree(u.m);
     }
     u.m = 0;
-    u.open = u.ardop_mine = u.gw_mine = 0;
+    u.open = u.ardop_mine = u.gw_mine = u.pkt_session = u.pkt_applied = 0;
 }
