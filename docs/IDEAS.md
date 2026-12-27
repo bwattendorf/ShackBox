@@ -144,6 +144,24 @@ lost around each transmission. Now our own slot ends by the clock
 (`app/ft8_slot.c` ft8_slot_over); FT4 and JT65 share it. JS8's receiver had
 the same drift (`app/js8_rx.c`). `tests/test_ft8_slot.c`, `test_js8_dict.c`.
 
+### USB stays connected when an app starts
+
+Status: planned for rc.2 (Bruce, 2026-12-27: the drop is annoying). Every
+app is a whole program in place of ShackBox, and each change stops the USB
+and starts it again (`usb_stop` in `app/main.c` and `boot/main.c`). Measured
+on the radio: gone for about 4 s when an app starts, about 10 s when it goes
+back. To do, in this order:
+
+1. Find where the seconds go, and shorten the gap in both directions.
+2. Our PC tools wait for the radio and connect again by themselves, with the
+   same port, and say so in one line.
+3. Study whether the connection can stay up through the change (the boot
+   stage keeps the USB alive while it loads). A large change to the start:
+   only with a way back, and not if it can hold up a start or a stop.
+
+Transmit still ends before the change, and a new program still needs a
+finger on the panel before it transmits.
+
 ### ShackBox SDK: build your own app
 
 Status: planned for v1.0.0-rc.2 (Bruce, 2026-12-27). A package with which
