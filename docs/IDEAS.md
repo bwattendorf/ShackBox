@@ -2893,9 +2893,16 @@ their dates and commits as recorded.
   small Wi-Fi link stays free for audio and the waterfall. Each panel says where
   its data is from and how old it is, and a panel that fails leaves the others
   running. Each service's terms are read first (docs/SERVICES.md).
-- To decide with Bruce: a page in a browser (PC, tablet, phone), the IC-705's
-  own screen as the panel of another Icom (see "Remote front panel for another
-  Icom"), or both, and which comes first.
+- Decided (Bruce, 2026-12-27): the page is hosted on the radio's own web server
+  (`http://ic705.local/`), behind the console password like its other pages.
+  The IC-705 as another Icom's panel stays an idea of its own.
+- The browser gets the page from the radio and the web data from its sources.
+  Looked at 2026-12-27 (one request each, only whether a page from another
+  address may read the answer): NOAA SWPC, the US weather service, wspr.live,
+  CelesTrak and POTA allow it; PSKReporter answered 403. What does not allow it
+  comes through the radio, seldom, or is left out.
+- To measure first: the page's size and load time over the radio's Wi-Fi, and
+  audio and waterfall together while the page is open.
 - RS-BA1's protocol is not published by Icom. Open programs that speak it are
   read for their licence first: GPL code is never copied into ShackBox.
 - Transmit last, after a safety review: a lost link must end a transmission at
