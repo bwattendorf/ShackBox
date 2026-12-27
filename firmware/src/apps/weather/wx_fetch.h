@@ -43,7 +43,10 @@ struct wx_fetch {
     int res;                            /* SBX_WX_RES_* being fetched; 0 none */
     int redirects;
     char host[40];
-    uint8_t req[400];
+    /* The request bytes. Big enough for the Open-Meteo forecast request
+     * (the world source outside the US: a ~480-byte path plus the fixed
+     * headers); the NWS and SWPC requests are far shorter. */
+    uint8_t req[640];
     int req_n, sent;
     uint32_t got;                       /* answer bytes from this connection (for the log) */
     uint32_t reopen_ms;                 /* ms: the first refused open of this try */

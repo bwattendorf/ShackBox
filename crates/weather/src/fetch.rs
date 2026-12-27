@@ -20,8 +20,10 @@ use crate::request::{self, Host};
 
 /// Redirects followed for one request.
 pub const MAX_REDIRECTS: u8 = 3;
-/// The longest path (with query) kept.
-pub const PATH_CAP: usize = 240;
+/// The longest path (with query) kept. The Open-Meteo forecast path (the
+/// world source's current + daily + hourly request) is the longest, about
+/// 480 bytes; the NWS and SWPC paths are far shorter.
+pub const PATH_CAP: usize = 512;
 /// The work buffer the firmware should lend (bytes): every answer seen
 /// reduces to well under this.
 pub const WORK_SIZE: usize = 16 * 1024;

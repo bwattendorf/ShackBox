@@ -490,6 +490,39 @@ mod tests {
     }
 
     #[test]
+    fn the_world_url_and_request_fit_the_buffers() {
+        // The longest URL the planner makes is the Open-Meteo forecast at
+        // an extreme position. It must fit the firmware's URL buffer, its
+        // path must fit the Fetch path cap, and its request must fit the
+        // firmware's request buffer.
+        let w = Weather::new();
+        let pos = Pos {
+            lat_e6: -89_999_900,
+            lon_e6: -179_999_900,
+            src: PosSrc::Gps,
+        };
+        let mut url = [0u8; 560];
+        let n = url_for(Res::World, &w, Some(&pos), &mut url).expect("world URL fits 560");
+        let (host, path) = split_url(&url[..n]).expect("world URL splits");
+        assert_eq!(host, Host::World);
+        assert!(
+            path.len() <= crate::fetch::PATH_CAP,
+            "path {} > PATH_CAP {}",
+            path.len(),
+            crate::fetch::PATH_CAP
+        );
+        // The firmware's request buffer is 640 bytes.
+        let mut req = [0u8; 640];
+        let rn = build_request(host, path, accept(Res::World), &mut req)
+            .expect("world request fits 640");
+        let req = core::str::from_utf8(&req[..rn]).unwrap();
+        assert!(req.starts_with("GET /v1/forecast?"));
+        assert!(req.contains("Host: api.open-meteo.com\r\n"));
+        // World needs a position, like the NWS point lookup.
+        assert_eq!(url_for(Res::World, &w, None, &mut url), None);
+    }
+
+    #[test]
     fn urls_for_each_resource() {
         let pos = Pos {
             lat_e6: 40_500_000,
