@@ -7,14 +7,14 @@ JJ1BBY's app loader. We do not replace the radio's firmware in this job.
 Receive only. Nothing here has run on a real radio.
 
 Where each fact comes from: **[tool]** measured here with JJ1BBY's real build
-tool; **[source]** read in his SDK's source (commit 21cd2a48); **[LINCE]**
+tool; **[source]** read in the SDK's source (commit 21cd2a48); **[LINCE]**
 reported by EA2OY in LINCE-7300's documents; **[open]** not confirmed.
 
 ## What the loader gives an app
 
 | Thing | What we get |
 |---|---|
-| Receive audio | 48 kHz, 16-bit, mono, 36 samples a call, about 1,333 calls a second [source]. The 48 kHz is marked as an assumption in his profile, so our apps check it against the clock. The call is an interrupt: no floating point in it |
+| Receive audio | 48 kHz, 16-bit, mono, 36 samples a call, about 1,333 calls a second [source]. The 48 kHz is marked as an assumption in the tool's profile, so our apps check it against the clock. The call is an interrupt: no floating point in it |
 | Screen | An overlay of 480 x 272 in 256 colours; boxes, lines, triangles, circles and 5x7 text in four sizes [source]. No call to copy a picture in |
 | Touch and keys | Finger position, and every key's number. An app can take the touches and leave the dial to the radio [source] |
 | Dial | Stays the radio's. We read the frequency |
@@ -33,10 +33,10 @@ not save the others when it changes thread [source].
 
 | Thing | IC-7300 | How we know |
 |---|---|---|
-| GPS | No receiver | His model table: "has no GPS receiver" |
-| Wi-Fi | None | His model table: "has no wireless LAN" |
-| D-STAR and other digital voice | None | His model table: "has no D-STAR (DV)" |
-| 2 m and 70 cm | None: receive ends at 74.8 MHz | His table, and Icom's published range |
+| GPS | No receiver | JJ1BBY's model table: "has no GPS receiver" |
+| Wi-Fi | None | JJ1BBY's model table: "has no wireless LAN" |
+| D-STAR and other digital voice | None | JJ1BBY's model table: "has no D-STAR (DV)" |
+| 2 m and 70 cm | None: receive ends at 74.8 MHz | The same table, and Icom's published range |
 | Battery | None: 13.8 V DC, 21 A on transmit | Icom's specification lists only that supply |
 | Bluetooth | No call for it in the SDK | **[open]**: we found no Icom page that says so in words |
 
@@ -67,6 +67,9 @@ the screen and the app itself. "RAM" can go in the 1 MB area.
 | msk144 | not measured since it changed | about 70,000 | Fits by size. Since 2026-12-27 it reads the real format, strong pings only. JJ1BBY's own MSK144 app already does this here |
 | q65 | 15,988 | 512,520 | **Do not use**: our own code, decodes no real signal |
 | fst4w | 16,008 | 919,028 | **Do not use**: the same |
+
+The finished apps, with the screen and everything else: WWV 15,988 bytes of
+code, HELL 20,504 and JT9 31,056 ([README.md](README.md) has the rest).
 
 ## What LINCE already does well
 

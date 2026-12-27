@@ -208,3 +208,61 @@ fn bands_step_and_the_frequency_comes_back() {
     assert_eq!(with(|r| r.freq), 14_078_000);
     assert_eq!(with(|r| r.settings[c"band"]), 3);
 }
+
+/// A real recording through the whole app (ignored: third-party audio, used
+/// in place, not in the repository): the WSJT project's sample
+/// `JT9+JT65/130610_2343.wav`, one HF minute at 12 kHz. Set JT9_SAMPLE to
+/// the file. Its JT9 signals sit 2 kHz higher in the sound than at our
+/// dials, so it is first moved down by 2 kHz, as tuning up would.
+#[test]
+#[ignore]
+fn real_recording() {
+    let b = std::fs::read(std::env::var("JT9_SAMPLE").expect("JT9_SAMPLE")).expect("the recording");
+    let x: Vec<f64> = b[44..]
+        .chunks_exact(2)
+        .map(|c| i16::from_le_bytes([c[0], c[1]]) as f64)
+        .collect();
+    // To 48 kHz and 2 kHz down: the upper part only (one sideband, a
+    // windowed sinc for 2 to 5.6 kHz), then mixed.
+    const HALF: isize = 240;
+    let w = |hz: f64| 2.0 * std::f64::consts::PI * hz / 48_000.0;
+    let h: Vec<(f64, f64)> = (-HALF..=HALF)
+        .map(|k| {
+            let k = k as f64;
+            let win = 0.5 + 0.5 * (std::f64::consts::PI * k / HALF as f64).cos();
+            let low = if k == 0.0 {
+                w(1800.0) / std::f64::consts::PI
+            } else {
+                (w(1800.0) * k).sin() / (std::f64::consts::PI * k)
+            };
+            (
+                win * low * (w(3800.0) * k).cos(),
+                win * low * (w(3800.0) * k).sin(),
+            )
+        })
+        .collect();
+    let y: Vec<i16> = (0..x.len() * 4)
+        .map(|n| {
+            let (mut re, mut im) = (0.0, 0.0);
+            // Only every fourth sample is not zero.
+            let first = (n as isize - HALF).max(0) as usize;
+            for i in first.div_ceil(4)..x.len().min((n + HALF as usize) / 4 + 1) {
+                let (a, b) = h[(n as isize - 4 * i as isize + HALF) as usize];
+                re += x[i] * a;
+                im += x[i] * b;
+            }
+            let p = w(2000.0) * n as f64;
+            (8.0 * (re * p.cos() + im * p.sin())).clamp(-32_000.0, 32_000.0) as i16
+        })
+        .collect();
+    let mut s = open(59);
+    s.hear(&vec![0; 48_000]);
+    s.hear(&y);
+    s.hear(&vec![0; 48_000]);
+    for m in app(&mut s).messages() {
+        println!("{m}");
+    }
+    println!("{}", s.shell.status_for_tests());
+    s.page("jt9_real");
+    assert!(app(&mut s).messages().count() >= 3);
+}

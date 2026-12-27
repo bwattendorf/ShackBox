@@ -1,0 +1,110 @@
+# ShackBox apps for the Icom IC-7300
+
+Three receive apps for the **original IC-7300 with firmware 1.43** (not the
+MK2). They run from the SD card on top of Icom's own firmware, with JJ1BBY's
+app loader.
+
+> **Nothing here has run on a real radio, or in the emulator.** Nothing here
+> transmits.
+
+| App | What it does | Radio set to |
+|---|---|---|
+| WWV TIME | Reads the time code of WWV and WWVH, and says how far the radio's clock is off | AM, 2.5, 5, 10 or 15 MHz |
+| HELL RX | Feld Hell as a picture; SAVE puts it on the card as a BMP | USB |
+| JT9 RX | Decodes JT9 after each minute, and logs it to the card | USB, 9 band channels |
+
+- [PLAN.md](PLAN.md): what the radio gives an app, what fits, what comes later.
+- [LAPTOP.md](LAPTOP.md): how to build it with your own firmware file, try it
+  in the emulator, then on a radio, and how to go back.
+
+## What is proven, and how
+
+"Host test" is made-up sound and a made-up radio on a PC.
+
+| Item | Host test | Emulator | Real radio |
+|---|---|---|---|
+| Shared part: opening, leaving, frequency put back, help page, touch, keys | yes, 11 tests | no | no |
+| Shared part: 48 to 12 kHz, sound buffer, text | yes, 7 tests | no | no |
+| Messages for no sound, wrong sample rate, no card, full card | yes | no | no |
+| WWV: right time and clock error; nothing from noise or silence | yes, 6 tests | no | no |
+| HELL: readable letters, clean and in noise; white paper in silence; the BMP | yes, 7 tests | no | no |
+| JT9: right messages, clock correction, nothing from noise or silence, log | yes, 8 tests | no | no |
+| JT9 on a real recording (played on the PC, not through a 7300) | yes: 7 messages, the same 7 our library finds | no | no |
+| Every page drawn at 480 x 272 and looked at | yes | no | no |
+| JJ1BBY's build tool takes the apps and they fit | yes, with the real link step, **without** Icom's firmware | no | no |
+| The finished update file (`mod.dat`) | **no**: needs your firmware file | no | no |
+
+## Sizes
+
+Measured with JJ1BBY's tool (SDK 0.2.3) and Arm gcc 13.2.1.
+
+| App | Code | of 155,648 | Memory | of 1,042,000 | Thread stack used | of |
+|---|---|---|---|---|---|---|
+| WWV | 15,988 | 10 % | 33,736 | 3 % | 1,344 | 8,192 |
+| HELL | 20,504 | 13 % | 104,184 | 10 % | 2,080 | 8,192 |
+| JT9 | 31,056 | 20 % | 954,280 | 92 % | 10,328 | 32,768 |
+
+The stack figures are worked out from our own code by the build script. What
+the radio's functions add is not known; the build keeps 4,096 bytes for them.
+
+## Not known until a radio is on the bench
+
+- Whether the radio's sound to the apps is really 48 kHz. The apps check it
+  against the clock and say WRONG SOUND SPEED if not.
+- Whether WWV's 100 Hz time code gets through the radio's receive audio. If
+  it does not, the WWV app can not work.
+- The WWV reader has never been tried on a real recording.
+- How long JT9's decoding takes. It took 0.1 to 0.2 s on the PC. There are
+  about 10 s until the next minute, and a buffer for 5 s more.
+- Whether setting the frequency from an app changes the mode.
+- JT9's channels: 1.839, 3.572 and 7.078 MHz were found in a published list.
+  The others are the usual ones, from memory: check them.
+
+An app can not read the radio's mode, so it can not put one back. It never
+changes the mode; each page says which one to set.
+
+## Folders
+
+| Folder | What |
+|---|---|
+| `kit/` | The shared part: the SDK's functions as safe Rust, sound, screen, card, an app's life; and the made-up radio for tests |
+| `apps/` | The three apps, each with its tests |
+| `modules/` | Each app's `module.toml` for the build tool |
+| `tools/build.py` | Rust to a folder that the build tool takes, with our own checks |
+
+Tests: `cargo test` in this folder. The pages land in `out/pages/`. The real
+recording: set `JT9_SAMPLE` and run
+`cargo test -p app-jt9 --release -- --ignored --nocapture`.
+
+What `tools/build.py` refuses: any "tx" permission or transmit function,
+floating point in the audio interrupt, registers the radio does not keep, a
+panic outside the app's own thread, and a stack that is too small.
+
+The floating-point calling conventions differ: Rust's target is hard-float
+and the SDK is softfp. Only whole numbers and addresses pass between the two
+(`kit/src/sys.rs`), so the difference never matters.
+
+## Credits
+
+- **JJ1BBY** made the app loader, SDK and build tool
+  ([ic_cfw_apps](https://github.com/JJ1BBY/ic_cfw_apps)) and the emulator
+  ([ic705-emulator](https://github.com/JJ1BBY/ic705-emulator)). Without them
+  there would be nothing here.
+- **EA2OY** made [LINCE-7300](https://github.com/EA2OY/LINCE-7300), 18 apps on
+  that loader. Their documents gave the real limits, and their radio showed that
+  apps work on an IC-7300.
+
+## Licences and sources
+
+ShackBox is MIT. IC-7300 is a trademark of Icom Inc.; ShackBox is not
+connected with Icom.
+
+| What | From | Licence |
+|---|---|---|
+| Function names and numbers in `kit/src/sys.rs` | ic_cfw_apps `sdk/`, commit 21cd2a48 | MIT |
+| `kit/font/` (tests only) | the same | MIT, with its licence file |
+| Real JT9 recording | WSJT project sample `JT9+JT65/130610_2343.wav`, SourceForge, fetched 2026-12-27 | Not in this repository |
+| LINCE-7300 | Facts from its documents only | GPL-3.0, nothing copied |
+| ic705-emulator, `tools/ic705mod` | Outside tools | GPL-2.0, nothing copied |
+
+No Icom file, or anything taken out of one, is or may be in this repository.
