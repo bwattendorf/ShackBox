@@ -59,7 +59,7 @@ SIM_APPS := $(PAGE_APPS) $(TX_PAGE_APPS) $(TEMPLATE_APPS)
 LVGL_SRC := $(shell find $(LVGL)/src -name '*.c' 2>/dev/null)
 
 SIM_INC := -Isim/include -Isim -Iapp -Iapps/hamclock -Iapps/cwskim -Iapps/wefax $(PAGE_INC) -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos \
-           -Igui -Iui -I$(LVGL) -Iwifi -Imodes -Ivocoder -DLV_CONF_INCLUDE_SIMPLE
+           -Igui -Iui -I$(LVGL) -Iwifi -Imodes -Ivocoder -I../../crates/shackbox-ffi/include -DLV_CONF_INCLUDE_SIMPLE
 # as the host tests (src/Makefile, test): no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 SIM_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-builtin \

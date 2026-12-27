@@ -773,7 +773,7 @@ struct settings {
     uint8_t pad_j10[4];                   /* 1008..1011: job 10 */
     uint8_t pad_j11[4];                   /* 1012..1015: job 11 */
     uint8_t pad_j12[4];                   /* 1016..1019: job 12 */
-    uint8_t pad_j13[4];                   /* 1020..1023: job 13 */
+    uint8_t pad_j13[4];                   /* 1020..1023: job 13; [0] = microphone EQ preset (0 Flat, 1 Presence, 2 Warm, 3 Custom), SET > Voice Modes (app/mic_eq.c); 0 default, a damaged value is Flat; [1..3] spare */
     uint8_t pad_j14[4];                   /* 1024..1027: job 14 */
     uint8_t pad_j15[4];                   /* 1028..1031: job 15 */
     uint8_t pad_j16[4];                   /* 1032..1035: job 16 */

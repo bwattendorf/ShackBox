@@ -787,6 +787,11 @@ enum str_id {
     STR_VOICE_TONES,
     STR_VOICE_NOT_YET_TX,
     STR_VOICE_DV,
+    STR_VOICE_MIC_EQ,
+    STR_VOICE_EQ_FLAT,
+    STR_VOICE_EQ_PRESENCE,
+    STR_VOICE_EQ_WARM,
+    STR_VOICE_EQ_CUSTOM,
     STR_VOICE_DV_WHERE,
     STR_TONE_OFF,
     STR_TONE_LSB,
@@ -3570,7 +3575,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2465
+#define STR_N_BASE 2470
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4352,9 +4357,14 @@ enum str_id {
 #define STR_VOICE_NO_FILTER_EN "no other filter to choose in this mode"
 #define STR_VOICE_MON_OFF_EN "MON OFF"
 #define STR_VOICE_MON_ON_EN "MON ON"
-#define STR_VOICE_TONES_EN "Tones, offset, VOX, EQ"
+#define STR_VOICE_TONES_EN "Tones, offset, VOX"
 #define STR_VOICE_NOT_YET_TX_EN "not yet: TX not bench-checked"
 #define STR_VOICE_DV_EN "Digital voice"
+#define STR_VOICE_MIC_EQ_EN "Mic EQ"
+#define STR_VOICE_EQ_FLAT_EN "Flat"
+#define STR_VOICE_EQ_PRESENCE_EN "Presence"
+#define STR_VOICE_EQ_WARM_EN "Warm"
+#define STR_VOICE_EQ_CUSTOM_EN "Custom"
 #define STR_VOICE_DV_WHERE_EN "in SET > DV Modes, DV Set"
 #define STR_TONE_OFF_EN "OFF"
 #define STR_TONE_LSB_EN "LSB: "
@@ -7917,6 +7927,11 @@ static const char *const lang_key_names[STR_N] = {
     "VOICE_TONES",
     "VOICE_NOT_YET_TX",
     "VOICE_DV",
+    "VOICE_MIC_EQ",
+    "VOICE_EQ_FLAT",
+    "VOICE_EQ_PRESENCE",
+    "VOICE_EQ_WARM",
+    "VOICE_EQ_CUSTOM",
     "VOICE_DV_WHERE",
     "TONE_OFF",
     "TONE_LSB",

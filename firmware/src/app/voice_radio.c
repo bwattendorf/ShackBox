@@ -1,5 +1,6 @@
 /* SET > Voice Modes, the radio task's side: see voice_radio.h */
 #include "dig_cfg.h"
+#include "mic_eq.h"
 #include "passband.h"
 #include "radio.h"
 #include "radio_region.h"
@@ -47,6 +48,10 @@ void voice_radio_keep(const struct settings *s)
         radio_mode_keep(m, voice_set_filter(s, m), voice_set_agc(s, m));
     extras(s);                                  /* before the first radio_set: its words carry them */
     rx_dsp_options(s);
+    /* the transmit microphone EQ (mic_eq.h, job 13): the saved preset,
+       Flat if the byte is damaged; the voc task builds it. Audio only,
+       never keys. */
+    mic_eq_set(s->pad_j13[0], 0);
 }
 
 void voice_radio_funcs(const struct settings *s)
