@@ -46,7 +46,8 @@ other parts of `test_sim_ui_deep` (inputs, states, walk).
   VK3PE's build document could not be reached.
 - The way to the transmitter (`app/tuner_run.c`): after the safety review.
 - The ARM build, its RAM and the size of the word table (92 % used).
-- No site workbench item and no GitHub issue made (docs/IDEAS.md has the row).
+- Issue #131 and the site's workbench item (In progress) are made; CLAUDE.md's
+  Ideas list has no line for it yet.
 
 ## To be seen on the radio (receive only, Transmit OFF)
 
