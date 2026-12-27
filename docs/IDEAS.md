@@ -128,7 +128,36 @@ Status: PC-tested, radio check pending (2026-12-26). The NXDN receiver began a
 call on one frame whose SACCH checksum held, 6 bits: 1 in 64 by chance, after
 a 10-symbol sync that noise gives all the time. Every user of a call had it:
 the hotspot's page and RF MODE AUTO, SET > DV Modes' "Heard", the speaker.
-FIGURES
+Now one frame begins a call only when nearly all its bits are as sent; else a
+second frame has to follow in time with the same RAN and the superframe's next
+part, or a whole VCALL message (CRC 12) has to be there. The held frame's voice
+is played once it is confirmed. In a call, a RAN from a doubtful frame is
+ignored.
+
+Measured on the PC (`tests/test_dv_heard.c`, all signals from our own encoders),
+false calls of the two NXDN receivers together:
+
+| Input | before | now |
+| --- | --- | --- |
+| empty channel, 25 min each | 287 | 0 |
+| FM voice at 25, 10, 5 dB, 5 min each | 97 | 0 |
+| P25, DMR, YSF, D-STAR, M17 and the other NXDN, the same | 738 | 1 |
+
+A real call from its start (200 tries each; heard in the first second, mean
+time to "heard"):
+
+| Signal | NXDN96 before | now | NXDN48 before | now |
+| --- | --- | --- | --- | --- |
+| 7 dB and up | all, 83 ms | all, 83 ms | all, 157 ms | all, 159 ms |
+| 5 dB | all, 95 ms | all, 98 ms | 199, 227 ms | 197, 278 ms |
+| 4 dB | all, 119 ms | all, 133 ms | 177, 423 ms | 158, 517 ms |
+| 3 dB | all, 212 ms | 198, 293 ms | 82, 527 ms | 38, 678 ms |
+
+So nothing changes down to 7 dB. Weaker than that it is up to some 50 ms
+slower at 5 dB, and NXDN48 at 4 dB and below (half its voice frames or more
+are lost there) is caught less often in its first second. The P25, DMR, YSF, D-STAR and M17
+receivers gave no false call in the same runs and are unchanged.
+
 ### Fix: WEATHER page fetches nothing
 
 Status: Fixing (issue #103). Found on the radio 2026-12-23 (beta.1, Wi-Fi
