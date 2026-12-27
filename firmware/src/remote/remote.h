@@ -116,6 +116,7 @@ const struct header *load_boot(uint8_t *dest);
 #define REMOTE_WHY        ((char *)(RAM_TRAMP + 0x104))  /* why, if APP.BIN stopped */
 #define REMOTE_WHY_SIZE   64
 void remote_leave_usb(void);            /* USB off once the host has read what was said */
+void remote_pass_usb(void);             /* the same, but the connection kept for the next program (usb_pass_on) */
 /* BOOT.BIN again, in remote mode, @why (0: none) for its screen; returns
  * only if it cannot */
 void start_boot(const char *why);

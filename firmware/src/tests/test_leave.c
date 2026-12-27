@@ -123,7 +123,9 @@ const struct header *load_boot(uint8_t *at)
 }
 void usb_flush(uint32_t ms) { (void)ms; radio_turn(); }
 void usb_poll(void) { radio_turn(); }
-void usb_stop(void) { if (rogue) lines = bias = 1; }
+static int usb_stopped, usb_passed;
+void usb_stop(void) { usb_stopped++; if (rogue) lines = bias = 1; }
+int usb_pass_on(void) { usb_passed++; if (rogue) lines = bias = 1; return 1; }
 void wdt_stop(void) {}
 static int on_at_jump;
 void mmu_off(void) { on_at_jump = lines || bias; }
@@ -278,5 +280,24 @@ int main(void)
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, HZ_2M, RADIO_FM, 0), TXG_CARD_WORK);
     tx_guard_card_work(0);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, HZ_2M, RADIO_FM, 0), TXG_OK);
+    /* to an app and back the PC keeps its port; "restart", "boot" and a
+     * program that stopped let it go */
+    for (int way = 0; way < 4; way++) {
+        fresh();
+        usb_stopped = usb_passed = 0;
+        if (!setjmp(back)) {
+            if (way == 0)
+                start_boot_app("X.BIN");
+            else if (way == 1)
+                start_boot_home();
+            else if (way == 2)
+                start_boot_run();
+            else
+                start_boot("stopped");
+        }
+        gone_quiet(__LINE__);
+        CHECK_EQ(usb_passed, way < 2);
+        CHECK_EQ(usb_stopped, way >= 2);
+    }
     return check_done("test_leave");
 }

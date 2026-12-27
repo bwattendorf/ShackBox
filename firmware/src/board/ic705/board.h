@@ -35,6 +35,7 @@
 #define RAM_FB      0x20800000UL
 #define RAM_STAGE   0x20840000UL
 #define RAM_TRAMP   0x209C0000UL
+#define RAM_USB_NOTE 0x209C0180UL       /* drivers/usb.c usb_pass_on: from one program to the next */
 #define RAM_HANDOVER 0x209C0200UL       /* lib/handover.h: kept from program to program */
 #define RAM_LAUNCH  0x209E8000UL        /* lib/launch.h: kept from program to program */
 #define RAM_LAUNCH_SIZE 4096u

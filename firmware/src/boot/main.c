@@ -23,7 +23,8 @@
  *     once, the same way;
  *   - APP.BIN missing or damaged: remote mode, with why on the screen.
  *
- * APP.BIN gets the radio to itself, always in the same state: USB stopped,
+ * APP.BIN gets the radio to itself, always in the same state: USB stopped
+ * (to an app and back: as the program before left it, usb_pass_on()),
  * the LCD and the POWER LED off, interrupts off, the MMU and the caches
  * off, the SD card set up, the cycle counter running. It does not come
  * back.
@@ -116,11 +117,13 @@ static void start_program(const char *name, int app, int quiet)
         }
     }
     say("starting %s, %lu bytes at %08lx\n", name, h->size, h->load);
-    remote_leave_usb();
-    if (quiet)
+    if (quiet) {
+        remote_pass_usb();              /* an app and the way back: the PC keeps its port */
         lcd_off();                      /* the hand-over state: the LCD off */
-    else
+    } else {
+        remote_leave_usb();
         screen_off();                   /* the hand-over state, whatever came before */
+    }
     power_led(0);
     __asm__ volatile("cpsid if");
     forget_old_code();
@@ -299,7 +302,10 @@ int main(void)
         LOGW("the last reset was the chip's watchdog's (wdt.h)");
     power_on = ticks();
     power_init();
-    usb_init();
+    if (app || home)
+        usb_init_between();             /* the PC's connection, on its way to the next program */
+    else
+        usb_init();
     remote_init(&remote);
     sd_adopt();                         /* SDHI0 as the hook left it */
     card_open();
@@ -320,7 +326,6 @@ int main(void)
          * "restart"), showing its last frame, and off just before the
          * next program starts (start_program), as the hand-over wants */
         lcd_on((const void *)FB);
-        usb_stop();
         if (app && app_file[0]) {
             LOGI("starting the app %s", app_file);
             start_program(app_file, 1, 1);  /* returns only if it cannot */
@@ -329,6 +334,7 @@ int main(void)
             LOGE("an app asked for with no good file name: APP.BIN instead");
         }
         start_program(SDP_APP, 0, 1);   /* returns only if it cannot */
+        usb_stop();                     /* with the ports of the program before: ours now */
         usb_init();
         screen_on();
         screen_note(C_RED, "APP.BIN did not start: see the log");

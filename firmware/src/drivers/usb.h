@@ -25,6 +25,7 @@ struct usb_stats {
     uint32_t audio_packets;     /* USB audio: packets with samples given to the PC */
     uint32_t audio_bytes;       /* ... their bytes */
     uint32_t audio_starts;      /* times the PC opened the stream */
+    uint8_t kept;               /* 1: usb_init() went on with the last program's connection */
 };
 
 void usb_init(void);
@@ -41,6 +42,20 @@ int usb_write(const void *buf, int n);
 void usb_puts(const char *s);
 void usb_flush(uint32_t ms);             /* until the queue has gone, at most @ms */
 void usb_stop(void);                    /* detach, hub off, USB0 stopped */
+
+/* The connection from one program to the next (an app started, an app
+ * over), so that the PC does not see the cable pulled. usb_pass_on()
+ * instead of usb_stop(), last thing: the hub, D+ and the pipes stay on and
+ * a note is left in RAM. Nobody serves the port until the next program's
+ * usb_init(): USB0 answers the PC "not now" (NAK) by itself. That
+ * usb_init() takes the note, once, and goes on if the hardware is just as
+ * the note says and the PC sees the ports the program wants; if not, it
+ * detaches and starts afresh, as always. Not set up by a PC: usb_stop().
+ * 1: passed on. */
+int usb_pass_on(void);
+/* usb_init() for BOOT.BIN on the way from one program to the next: goes on
+ * with whatever ports the PC sees, only to pass them on */
+void usb_init_between(void);
 
 /* The CI-V port (docs/CIV.md): a second serial port next to the console,
  * for PC programs that speak Icom's CI-V. Asked for (1) or not (0, the

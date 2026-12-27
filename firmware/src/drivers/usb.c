@@ -45,6 +45,7 @@
 #include "usb.h"
 #include "usb_desc.h"
 #include "usb_pkt.h"
+#include "lib.h"
 
 
 #define STBCR7   REG8(0xFCFE0430)
@@ -402,6 +403,23 @@ static void string_desc(const char *s)
 
 static int running;                     /* between usb_init() and usb_stop() */
 
+/* usb_pass_on()'s note to the next program */
+struct usb_note {
+    uint32_t magic;
+    uint8_t size, flags;                /* sizeof; desc_flags() */
+    uint8_t address, audio_alt;
+    uint16_t con_line, civ_line;        /* DTR and RTS */
+    uint8_t con_coding[7], civ_coding[7];
+    uint8_t busy;                       /* bit 0, 1: a packet waits in the IN pipe (console, CI-V) */
+    uint8_t zlp;                        /* the same: a zero-length packet is due */
+    uint32_t crc;                       /* CRC-32 of everything before it */
+};
+#define NOTE_MAGIC 0x4B425355u          /* "USBK" */
+#ifndef USB_NOTE
+#define USB_NOTE ((struct usb_note *)RAM_USB_NOTE)
+#endif
+#define NOTE_CRC(n) crc32((n), (uint32_t)((const uint8_t *)&(n)->crc - (const uint8_t *)(n)))
+
 static void pipe_setup(int n, uint16_t cfg, uint16_t buf, uint16_t maxp, uint16_t ctr_pid)
 {
     PIPECTR(n) = PID_NAK;
@@ -727,7 +745,106 @@ static void move_data(void)
 
 /* ------------------------------------------------------------- public */
 
+/* USB0 is on, attached and set up by the PC at @address, as usb_pass_on()
+ * left it; the clock first: without it the registers cannot be read */
+static int still_attached(uint8_t address)
+{
+    unsigned sq;
+
+    if ((STBCR7 & MSTP71) || !(P7 & UPWS) || (PPR3 & VBUS))
+        return 0;
+    if ((SYSCFG0 & (USBE | UPLLE | DPRPU)) != (USBE | UPLLE | DPRPU) || !(SUSPMODE & SUSM))
+        return 0;
+    sq = DVSQ(INTSTS0);                 /* 3: configured; 7: and suspended */
+    return (INTSTS0 & VBSTS) && (sq == 3 || sq == 7) && (USBADDR & 0x7F) == address;
+}
+
+/* The last program's connection, if its note is here and true: 1 and
+ * running. @any: whatever ports the PC sees. The note is good once. */
+static int take_over(int any)
+{
+    struct usb_note n = *USB_NOTE;
+
+    USB_NOTE->magic = 0;
+    if (n.magic != NOTE_MAGIC || n.size != sizeof n || n.crc != NOTE_CRC(&n))
+        return 0;
+    if (STBCR7 & MSTP71)
+        return 0;                       /* stopped since: nothing to detach */
+    civ_on = (n.flags & USB_DESC_CIV) != 0;
+    audio_on = (n.flags & USB_DESC_AUDIO) != 0;
+    con.pipe_out = audio_on ? PIPE_OUT_A : PIPE_OUT;
+    running = 1;
+    if ((!any && (civ_on != civ_asked || audio_on != audio_asked)) || !still_attached(n.address)) {
+        usb_stop();                     /* the PC sees it go; then afresh */
+        return 0;
+    }
+    chan_empty(&con);
+    chan_empty(&civ);
+    con.line_state = n.con_line;
+    civ.line_state = n.civ_line;
+    for (int i = 0; i < 7; i++) {
+        con.line_coding[i] = n.con_coding[i];
+        civ.line_coding[i] = n.civ_coding[i];
+    }
+    con.tx_busy = n.busy & 1;
+    civ.tx_busy = n.busy >> 1 & 1;
+    con.zlp_due = n.zlp & 1;
+    civ.zlp_due = n.zlp >> 1 & 1;
+    audio_alt = n.audio_alt;
+    configuration = 1;
+    vbus_stable = 2;
+    stats.address = n.address;
+    stats.kept = 1;
+    state = (con.line_state & 1) ? USB_OPEN : USB_CONFIGURED;
+    return 1;
+}
+
+static void start_afresh(void);
+
 void usb_init(void)
+{
+    if (!take_over(0))
+        start_afresh();
+}
+
+void usb_init_between(void)
+{
+    if (!take_over(1))
+        start_afresh();
+}
+
+int usb_pass_on(void)
+{
+    struct usb_note n = { 0 };
+
+    if (!running)
+        return 0;
+    if (!configuration || vbus_stable != 2 || !still_attached(USBADDR & 0x7F)) {
+        usb_stop();
+        return 0;
+    }
+    n.magic = NOTE_MAGIC;
+    n.size = sizeof n;
+    n.flags = (uint8_t)desc_flags();
+    n.address = USBADDR & 0x7F;
+    n.audio_alt = audio_alt;
+    n.con_line = con.line_state;
+    n.civ_line = civ.line_state;
+    for (int i = 0; i < 7; i++) {
+        n.con_coding[i] = con.line_coding[i];
+        n.civ_coding[i] = civ.line_coding[i];
+    }
+    n.busy = (uint8_t)((con.tx_busy != 0) | (civ.tx_busy != 0) << 1);
+    n.zlp = (uint8_t)((con.zlp_due != 0) | (civ.zlp_due != 0) << 1);
+    n.crc = NOTE_CRC(&n);
+    *USB_NOTE = n;
+    running = 0;                        /* usb_poll() touches nothing more; usb_flush() ends at once */
+    configuration = 0;
+    state = USB_NO_CABLE;
+    return 1;
+}
+
+static void start_afresh(void)
 {
     running = 1;
     civ_on = civ_asked;                 /* the layout the host is about to see */

@@ -27,12 +27,23 @@ extern const uint32_t tramp_start[], tramp_end[];
 
 /* Windows drops what a program has not read yet when the device goes: the
  * last words sent, then a moment for the host to read them */
-void remote_leave_usb(void)
+static void last_words(void)
 {
     usb_flush(100);
     for (uint32_t t = ticks(); ticks() - t < LINGER;)
         usb_poll();
+}
+
+void remote_leave_usb(void)
+{
+    last_words();
     usb_stop();
+}
+
+void remote_pass_usb(void)
+{
+    last_words();
+    usb_pass_on();
 }
 
 static void boot_again(const char *why, uint32_t magic)
@@ -53,7 +64,13 @@ static void boot_again(const char *why, uint32_t magic)
         return;
     }
     say("starting BOOT.BIN, %lu bytes at %08lx\n", h->size, h->load);
-    remote_leave_usb();
+    /* to an app and back the PC keeps its port. "restart", "boot" and a
+     * program that stopped let it go, as ever: tools/ic705_update.py waits
+     * for that, and after a fault USB starts afresh */
+    if (magic == REMOTE_APP_MAGIC || magic == REMOTE_HOME_MAGIC)
+        remote_pass_usb();
+    else
+        remote_leave_usb();
     wdt_stop();                         /* BOOT.BIN does not kick the chip's watchdog */
     __asm__ volatile("cpsid if");       /* whatever ran, it stops here */
     radio_tx_force_off(0);              /* once more, now that nothing can run after it */
