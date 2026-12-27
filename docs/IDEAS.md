@@ -2896,6 +2896,8 @@ their dates and commits as recorded.
 - Decided (Bruce, 2026-12-27): the page is hosted on the radio's own web server
   (`http://ic705.local/`), behind the console password like its other pages.
   The IC-705 as another Icom's panel stays an idea of its own.
+- Bruce, 2026-12-27: "I just want a full page": one page that fills the whole
+  browser window, radio and live data together, no menus to dig through.
 - The browser gets the page from the radio and the web data from its sources.
   Looked at 2026-12-27 (one request each, only whether a page from another
   address may read the answer): NOAA SWPC, the US weather service, wspr.live,
