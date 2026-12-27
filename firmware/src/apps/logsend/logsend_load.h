@@ -18,7 +18,7 @@
 #include "shackbox_tq8.h"               /* sbx_tq8_cert_info */
 
 #define LOGSEND_P12_MAX  16384          /* the most a .p12 may be (cert_recv.h) */
-#define LOGSEND_PASS_MAX 64             /* a TQSL file password can be long */
+#define LOGSEND_PASS_MAX 129            /* 128 characters: ui/secret_kbd.h, crates/tq8 p12.rs MAX_PASSWORD */
 
 /* step 6's seal method (B5.4 step 6) */
 enum {

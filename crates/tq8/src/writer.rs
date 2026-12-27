@@ -82,6 +82,15 @@ const MODE_MAP: &[(&str, &str)] = &[
     ("LSB", "SSB"),
     ("FM", "FM"),
     ("AM", "AM"),
+    // the names `logbook::service_mode` gives that are not a mode of ours:
+    // D-STAR, DMR, C4FM ... are DIGITALVOICE, JS8 is DATA
+    ("DIGITALVOICE", "DIGITALVOICE"),
+    ("DATA", "DATA"),
+    ("Q65", "Q65"),
+    ("PACKET", "PACKET"),
+    ("ARDOP", "ARDOP"),
+    ("FAX", "FAX"),
+    ("WSPR", "WSPR"),
 ];
 
 /// Map a ShackBox mode to the logbook service's mode name.
@@ -524,6 +533,20 @@ impl<'a> FieldReader<'a> {
     }
 }
 
+/// The certificate (DER) in the text of a `.tq8` that this module wrote, into
+/// `out`; its length. A file with none, or with more than one, has no answer.
+pub fn file_cert(text: &[u8], out: &mut [u8]) -> Result<usize> {
+    let mut r = FieldReader::new(text);
+    let mut found = None;
+    while let Some(f) = r.next_field() {
+        let f = f?;
+        if !f.is_marker && f.name.eq_ignore_ascii_case(b"CERTIFICATE") && found.replace(f.value).is_some() {
+            return Err(Error::BadInput);
+        }
+    }
+    base64::decode(found.ok_or(Error::BadInput)?, out)
+}
+
 fn find(buf: &[u8], from: usize, byte: u8) -> Option<usize> {
     let mut i = from;
     while i < buf.len() {
@@ -549,6 +572,119 @@ fn ascii_usize(b: &[u8]) -> Option<usize> {
     Some(n)
 }
 
+/// One contact to sign, with the station location it was made from. A
+/// batch is a slice of these (the sender groups a batch by certificate, so
+/// every item in one call signs with the same key and certificate).
+pub struct Item<'a> {
+    pub loc: Location<'a>,
+    pub contact: Contact<'a>,
+}
+
+/// Build one complete `.tq8` (gzip) for a batch of contacts that share one
+/// certificate, into `sink`. This is the sender's one entry point
+/// (docs/LOGGING_DESIGN.md C3): the upload app opens the sealed key file to
+/// its PKCS#8 DER with [`seal::open`](crate::seal::open), passes that as
+/// `key_der` and the public certificate DER as `cert_der`, and streams the
+/// result to the card file before it is sent.
+///
+/// `ident` is the `TQSL_IDENT` line's text. For item `i`, `outcomes[i]` is
+/// set to `0` if the contact was signed and written, or to a negative
+/// [`Error::code`] if the service's own refusals ([`check_contact`]) hold
+/// it (a bad call, a date outside the certificate, an unknown mode, a
+/// satellite contact missing its name, ...); a held contact writes nothing
+/// and the caller shows the reason. `outcomes` must be at least `items.len()`.
+///
+/// Returns the number of contacts signed (0 or more), or a negative
+/// [`Error`] for a fatal problem that stops the whole file: a key that will
+/// not parse, a certificate that will not parse, or a sink write error.
+/// `outcomes` is left untouched for items past a fatal error.
+pub fn build_lotw<S: Sink>(
+    key_der: &[u8],
+    cert_der: &[u8],
+    ident: &str,
+    items: &[Item],
+    outcomes: &mut [i32],
+    sink: &mut S,
+) -> Result<usize> {
+    if outcomes.len() < items.len() {
+        return Err(Error::OutputTooSmall);
+    }
+    let item = |i: usize| {
+        items.get(i).map(|it| Item {
+            loc: it.loc,
+            contact: it.contact,
+        })
+    };
+    build_lotw_each(
+        key_der,
+        cert_der,
+        ident,
+        items.len(),
+        item,
+        outcomes,
+        sink,
+        |_| true,
+    )
+}
+
+/// [`build_lotw`] with each contact asked for as its turn comes (`item`:
+/// `None` is a contact that is not text, which stops the file), so the
+/// caller needs no list of them, and with `go` asked before each one, with
+/// the number done: `false` stops the file with [`Error::Stopped`]. Each
+/// signature takes the radio some tens of milliseconds.
+#[allow(clippy::too_many_arguments)]
+pub fn build_lotw_each<'i, S: Sink>(
+    key_der: &[u8],
+    cert_der: &[u8],
+    ident: &str,
+    n: usize,
+    mut item: impl FnMut(usize) -> Option<Item<'i>>,
+    outcomes: &mut [i32],
+    sink: &mut S,
+    mut go: impl FnMut(usize) -> bool,
+) -> Result<usize> {
+    if outcomes.len() < n {
+        return Err(Error::OutputTooSmall);
+    }
+    let key = crate::p12::rsa_from_pkcs8(key_der)?;
+    let cert = crate::cert::parse(cert_der)?;
+    if !key.has_modulus(cert.rsa_n) {
+        return Err(Error::NotTheKeysCert);
+    }
+    let mut w = TqWriter::new(sink);
+    w.ident(ident)?;
+    w.cert(cert_der)?;
+    let mut signed = 0usize;
+    for (i, out) in outcomes.iter_mut().take(n).enumerate() {
+        if !go(i) {
+            return Err(Error::Stopped);
+        }
+        let it = item(i).ok_or(Error::BadInput)?;
+        match w.contact(&key, &cert, &it.loc, &it.contact) {
+            Ok(()) => {
+                *out = 0;
+                signed += 1;
+            }
+            // The service's own refusals (check_contact): the contact is
+            // held, nothing was written for it (contact() checks and signs
+            // before it writes anything), so the file stays valid and the
+            // rest carry on. Anything else -- a sink write that failed, a
+            // buffer too small -- is fatal and stops the whole file.
+            Err(
+                e @ (Error::BadCall
+                | Error::DateOutOfRange
+                | Error::CertNotValidNow
+                | Error::BadPropMode
+                | Error::SatMismatch
+                | Error::UnknownMode),
+            ) => *out = e.code(),
+            Err(e) => return Err(e),
+        }
+    }
+    w.finish()?;
+    Ok(signed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -558,11 +694,11 @@ mod tests {
         assert_eq!(service_mode("FT8").unwrap(), "FT8");
         assert_eq!(service_mode("usb").unwrap(), "SSB");
         assert!(matches!(service_mode("MFSK"), Err(Error::UnknownMode)));
-        assert!(valid_call("K1ABC"));
+        assert!(valid_call("Q1ABC"));
         assert!(valid_call("KH6/Q0ABC"));
         assert!(!valid_call("HELLO")); // no digit
         assert!(!valid_call("12345")); // no letter
-        assert!(!valid_call("/K1ABC"));
+        assert!(!valid_call("/Q1ABC"));
         assert!(!valid_call("AB"));
     }
 
@@ -577,7 +713,7 @@ mod tests {
             ..Default::default()
         };
         let c = Contact {
-            call: "K1XYZ",
+            call: "Q1XYZ",
             band: "20M",
             freq: "14.074",
             mode: "FT8",
@@ -589,8 +725,37 @@ mod tests {
         let n = build_signdata(&loc, &c, "FT8", &mut out).unwrap();
         assert_eq!(
             &out[..n],
-            b"5FN428MIDDLESEXMA20MK1XYZ14.074FT82026-12-2518:05:00Z"
+            b"5FN428MIDDLESEXMA20MQ1XYZ14.074FT82026-12-2518:05:00Z"
         );
+    }
+
+    #[test]
+    fn the_certificate_of_a_file() {
+        extern crate std;
+        use std::{format, string::String, vec::Vec};
+        struct V(Vec<u8>);
+        impl Sink for V {
+            fn put(&mut self, d: &[u8]) -> Result<()> {
+                self.0.extend_from_slice(d);
+                Ok(())
+            }
+        }
+        let der: Vec<u8> = (0..1300u32).map(|i| (i * 7) as u8).collect();
+        let mut v = V(Vec::new());
+        let mut w = TqWriter::new(&mut v);
+        w.ident("test").unwrap();
+        w.cert(&der).unwrap();
+        w.finish().unwrap();
+        let mut text = std::vec![0u8; 8000];
+        let n = crate::gzip::unstore(&v.0, &mut text).unwrap();
+        text.truncate(n);
+        let mut out = std::vec![0u8; 2048];
+        assert_eq!(file_cert(&text, &mut out), Ok(der.len()));
+        assert_eq!(out[..der.len()], der[..]);
+        assert!(file_cert(&text, &mut [0u8; 100]).is_err());
+        assert!(file_cert(b"<TQSL_IDENT:4>test\n", &mut out).is_err());
+        let twice = format!("{}<certificate:4>AAAA\n<eor>\n", String::from_utf8(text).unwrap());
+        assert!(file_cert(twice.as_bytes(), &mut out).is_err());
     }
 
     #[test]

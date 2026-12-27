@@ -1,0 +1,80 @@
+# LOGSEND.BIN, the SEND side (docs/LOGGING_DESIGN.md C3): the logged contacts
+# signed and sent to LoTW. Nothing here keys, tunes or asks to transmit, and
+# the simulator has no Wi-Fi: nothing leaves it. Every SEND screen is shot,
+# by the sim-only "logsend demo" command (never in a radio build,
+# apps/logsend/logsend_app.c), which puts made-up counts and a made-up list
+# there. The switches touched for real: tools/test_sim_logsend.py.
+#   src/build/sim/LOGSEND-sim -o OUT sim/scripts/app_logsend_send.txt
+wait 1200
+# the CERTIFICATES list carries the SEND key (receive side)
+ui page
+fit
+shot logsend_send_1_list.png
+# BEFORE YOU SEND: the first-time page, what is sent and to whom
+logsend demo q
+wait 400
+fit
+shot logsend_send_2_first.png
+# the SEND page: the switches, the counts, how the last one ended
+logsend demo p
+wait 400
+fit
+shot logsend_send_3_switches.png
+# WHAT IS WAITING: each held or refused contact with the reason
+logsend demo v
+wait 400
+fit
+shot logsend_send_4_list.png
+# SIGNING, with STOP
+logsend demo x
+wait 400
+fit
+shot logsend_send_5_sending.png
+# a server that could not be checked: nothing sent, and where the signed file is
+logsend demo u
+wait 400
+fit
+shot logsend_send_6_not_checked.png
+# the signed files that wait: sent again, or marked as uploaded by hand
+logsend demo m
+wait 400
+fit
+shot logsend_send_7_files.png
+# MARK AS SENT asks first
+logsend demo n
+wait 400
+fit
+shot logsend_send_8_mark.png
+# SIGN TO CARD at work: nothing is sent
+logsend demo o
+wait 400
+fit
+shot logsend_send_9_signing.png
+# CHECK LINK at work, and how it can end: YES by ShackBox's root; the module's
+# own list does not have that root; SET's Root certificates OFF, with the key
+# to it; ON and not taken by the module
+logsend demo k
+wait 400
+fit
+shot logsend_send_10_link.png
+logsend demo y
+wait 400
+fit
+shot logsend_send_11_link_yes.png
+logsend demo i
+wait 400
+fit
+shot logsend_send_12_link_list.png
+logsend demo j
+wait 400
+fit
+shot logsend_send_13_link_off.png
+logsend demo z
+wait 400
+fit
+shot logsend_send_14_link_not_taken.png
+# EXIT hands back to ShackBox
+ui key EXIT
+wait 300
+ui key EXIT
+wait 600

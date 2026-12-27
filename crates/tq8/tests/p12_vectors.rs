@@ -1,6 +1,6 @@
 //! PKCS #12 reader against real OpenSSL-made test data (tools/shackbox-tq8/
 //! testdata/make.sh). All made-up: the CA is "ShackBox TEST CA, not the
-//! ARRL" and the call is K1ABC. No real certificate or key.
+//! ARRL" and the call is Q1ABC. No real certificate or key.
 
 use tq8::cert;
 use tq8::p12::{self, PwState, Scratch};
@@ -11,23 +11,27 @@ const PASS: &[u8] = b"rhodeisland73";
 const LONGPASS: &[u8] = b"correct-horse-battery-staple-correct-horse-battery-staple-73!!";
 const SHORTPASS: &[u8] = b"x";
 
-const SHA256_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1abc_sha256.p12");
-const SHA1_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1abc_sha1.p12");
-const NOPASS_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1abc_nopass.p12");
-const LEGACY_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1abc_legacy.p12");
-const LONG_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1abc_longpass.p12");
-const SHORT_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1abc_shortpass.p12");
+const SHA256_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q1abc_sha256.p12");
+const SHA1_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q1abc_sha1.p12");
+const NOPASS_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q1abc_nopass.p12");
+const LEGACY_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q1abc_legacy.p12");
+const LONG_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q1abc_longpass.p12");
+const EVERYKEY_P12: &[u8] =
+    include_bytes!("../../../tools/shackbox-tq8/testdata/q0xyz_everykey.p12");
+const SHORT_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q1abc_shortpass.p12");
 const Q0XYZ_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q0xyz_sha256.p12");
+const CHAIN_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q1abc_chain.p12");
+const OTHERS_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q1abc_others.p12");
 const SIGNDATA1: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/signdata1.txt");
 const SIGNDATA1_SIG: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/signdata1.sig");
 
 fn open_ok(p12: &[u8], pw: &[u8]) {
     let mut s = Scratch::new();
     let opened = p12::open(p12, pw, &mut s).expect("should open");
-    // The certificate reads as K1ABC, USA, with the ARRL fields.
+    // The certificate reads as Q1ABC, USA, with the ARRL fields.
     let info = cert::parse(opened.cert_der).expect("cert parses");
-    assert_eq!(info.subject_cn, b"K1ABC");
-    assert_eq!(info.call, Some(&b"K1ABC"[..]));
+    assert_eq!(info.subject_cn, b"Q1ABC");
+    assert_eq!(info.call, Some(&b"Q1ABC"[..]));
     assert_eq!(info.dxcc, Some(291));
     assert!(info.qso_not_before.is_some());
     // The key signs and self-verifies.
@@ -90,10 +94,42 @@ fn sha1_mac() {
     open_ok(SHA1_P12, PASS);
 }
 
+/// A .p12 may hold its authority's certificates too, and in any order: the
+/// key's own is taken, not the first. One that has only others is refused.
+#[test]
+fn the_certificate_is_the_keys_own() {
+    open_ok(CHAIN_P12, PASS);
+    let mut s = Scratch::new();
+    match p12::open(OTHERS_P12, PASS, &mut s) {
+        Err(e) => assert_eq!(e.code(), -19),
+        Ok(o) => panic!(
+            "took the certificate of {:?}",
+            cert::parse(o.cert_der).unwrap().subject_cn
+        ),
+    }
+}
+
 #[test]
 fn long_and_short_passwords() {
     open_ok(LONG_P12, LONGPASS);
     open_ok(SHORT_P12, SHORTPASS);
+}
+
+/// 128 characters, the most: every one the radio's keyboard types (space to
+/// `~`), then the first 33 again. One more is not taken for a wrong one cut
+/// short: it is refused.
+#[test]
+fn every_key_and_the_longest_password() {
+    let mut pw = [0u8; 129];
+    for (i, b) in pw.iter_mut().enumerate() {
+        *b = 32 + (i % 95) as u8;
+    }
+    let mut s = Scratch::new();
+    let opened = p12::open(EVERYKEY_P12, &pw[..p12::MAX_PASSWORD], &mut s).expect("should open");
+    let info = cert::parse(opened.cert_der).expect("cert parses");
+    assert_eq!(info.call, Some(&b"Q0XYZ"[..]));
+    assert!(p12::open(EVERYKEY_P12, &pw, &mut s).is_err());
+    assert!(p12::open(EVERYKEY_P12, &pw[..127], &mut s).is_err());
 }
 
 #[test]

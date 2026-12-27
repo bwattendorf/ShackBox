@@ -8,7 +8,7 @@
  *
  * Driven by the pure logic modules: cert_logic (the file messages and the
  * dates), cert_flow (the confirm warnings, the list rows and the renewal
- * note), cert_recv (the web upload window), cert_store + cert_store_card
+ * note), cert_web (the page a phone or computer sends the file to), cert_store + cert_store_card
  * (the \SHACKBOX\CONFIG\TQ8 store), and the tq8 library (the .p12 reader
  * and the seal). Made-up certificates only in tests. */
 #ifndef LOGSEND_UI_H
@@ -16,10 +16,6 @@
 
 #include "lvgl.h"
 
-/* 1: FROM THE WEB PAGE opens the window (cert_recv.h). 0 until a web page
- * takes a file: no route does yet, and nothing is served while an app runs
- * (kit_wifi.h); the key then says so */
-#define LOGSEND_WEB 0
 /* a certificate half loaded is given up, all of it wiped, after this long
  * without a touch or a step (B5.7) */
 #define LOGSEND_IDLE_MS (5u * 60u * 1000u)
@@ -38,6 +34,9 @@ int logsend_ui_busy(void);
  * off: every secret wiped, whatever the page was doing (0.3 s at most) */
 void logsend_ui_forget(void);
 
+/* the console's "logsend link": 0 asked for, -1 not now (a certificate is being
+ * loaded, or the worker is busy), -2 no Wi-Fi network or the time not known */
+int logsend_ui_link(void);
 /* the console's "logsend": one line of what is loaded (receive only) */
 void logsend_ui_status(char *out, int size);
 

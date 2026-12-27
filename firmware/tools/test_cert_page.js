@@ -132,6 +132,29 @@ const td = (f) => new Uint8Array(fs.readFileSync(path.join(root, 'tools', 'shack
     ok(p.log.posts.length === 1 && p.msg().className === 'ok', '403: then the file went through');
   }
 
+  // A browser that keeps no cookie: logged in, refused again, and said so
+  // (it went round for ever).
+  {
+    const p = page({ secret: 'pw', answers: ['pw'], reply: { ok: false, status: 403 } });
+    await p.ctx.handle(td('k1abc_sha256.p12'));
+    ok(p.log.posts.length === 2 && p.log.prompts.length === 1 && /cookies/.test(p.msg().textContent),
+       'no cookie kept: tried once more, then told');
+  }
+  // A wrong console password: asked again and said why; the old one, kept from
+  // before the radio's was changed, is tried once.
+  {
+    const p = page({ secret: 'new', needLogin: true, answers: ['old', 'bad', 'new'], reply: { ok: true, status: 204 } });
+    await p.ctx.handle(td('k1abc_sha256.p12'));
+    ok(p.log.logins.join() === 'old,bad,new' && /not right/.test(p.log.prompts[1]) && p.msg().className === 'ok',
+       'a wrong console password: asked again');
+  }
+  // Cancelled: nothing is sent.
+  {
+    const p = page({ secret: 'pw', needLogin: true, answers: [] });
+    await p.ctx.handle(td('k1abc_sha256.p12'));
+    ok(p.log.posts.length === 0 && /Cancelled/.test(p.msg().textContent), 'cancelled at the password: not sent');
+  }
+
   console.log(`test_cert_page ${checks} checks, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();

@@ -611,7 +611,10 @@ $(OUT)/obj/lib/ui_inject.o: CFLAGS += -Os
 # others' code as it is, without our warnings
 $(OUT)/obj/third_party/%.o: CFLAGS += -w
 # the host driver's headers, with our porting/user.h before TI's tree
-$(call objs,$(WIFI) apps/kit/kit_wifi.c): CFLAGS += -Iwifi/port -I$(SIMPLELINK)
+$(call objs,$(WIFI) apps/kit/kit_wifi.c wifi/cert_web.c): CFLAGS += -Iwifi/port -I$(SIMPLELINK)
+# the root certificates' table (6 kB) in every program with the Wi-Fi task;
+# written to the module and used only with SET > WLAN Set > Root certificates ON
+$(OUT)/obj/wifi/wifi_roots.o: CFLAGS += -DWIFI_ROOTS_EMBED
 # the port saves the VFP registers of tasks that ask for it
 $(OUT)/obj/$(PORT)/port.o: CFLAGS += -mfloat-abi=softfp -mfpu=vfpv3-d16
 # The VFP for the vocoders: the soft-float calling convention, as the rest
@@ -834,7 +837,7 @@ export TEST_SRC_dig_half := -fsanitize=address,undefined -fno-sanitize-recover=a
 export TEST_SRC_fox_log := -Iapps/fox -fsanitize=address,undefined -fno-sanitize-recover=all
 export TEST_SRC_voc_bench := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c vocoder/voc_bench.c
 # test_transfer: the apps' check, for put's APPS\NAME.BIN, and SHA-256 (Icom's files)
-export TEST_SRC_transfer := lib/app_image.c app/sha256.c remote/settings_put.c
+export TEST_SRC_transfer := lib/app_image.c app/sha256.c remote/settings_put.c tests/host/private.c
 # test_cert_recv: the certificate web upload window and its RAM buffer
 TESTS += cert_recv
 export TEST_SRC_cert_recv := app/cert_recv.c
@@ -862,20 +865,46 @@ export TEST_SRC_log_locs := app/log_locs.c
 # numbers refused, the wipes
 TESTS += logsend_flow
 LOGSEND_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_tq8_p12_seal' && echo $(SBX_MODES_HOST_LIB)))
-export TEST_SRC_logsend_flow := $(if $(LOGSEND_HOST_LIB),-DLV_CONF_INCLUDE_SIMPLE -DTQ8_TESTDATA=$(abspath ../../tools/shackbox-tq8/testdata) -Isim/include -I$(LVGL) -Iui -Itests -Iapp -Iapps/kit -Iapps/logsend -I../../crates/shackbox-ffi/include apps/logsend/logsend_loc.c apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c apps/kit/kit_random.c app/cert_store.c app/cert_store_card.c app/cert_flow.c app/cert_logic.c app/cert_recv.c app/log_locs.c app/log_locs_card.c app/dxcc.c app/dxcc_tab.c fs/fat.c fs/fat_wipe.c fs/sd_paths.c ui/entry.c ui/popup.c ui/lang.c ui/str_en.c $(LOGSEND_HOST_LIB) -lpthread -ldl,-DLOGSEND_NO_LIB)
+export TEST_SRC_logsend_flow := $(if $(LOGSEND_HOST_LIB),-DLV_CONF_INCLUDE_SIMPLE -DTQ8_TESTDATA=$(abspath ../../tools/shackbox-tq8/testdata) -Isim/include -I$(LVGL) -Iui -Itests -Iapp -Iwifi -Iapps/kit -Iapps/logsend -I../../crates/shackbox-ffi/include apps/logsend/logsend_app.c apps/logsend/logsend_loc.c apps/logsend/logsend_web.c apps/logsend/logsend_sendui.c apps/logsend/logsend_run.c apps/logsend/logsend_rows.c apps/logsend/logsend_queue.c apps/logsend/logsend_send.c app/qso_resolve.c app/timeset.c app/sha256.c apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c apps/kit/kit_random.c app/cert_store.c app/cert_store_card.c app/cert_flow.c app/cert_logic.c app/log_locs.c app/log_locs_card.c app/dxcc.c app/dxcc_tab.c fs/fat.c fs/fat_wipe.c fs/sd_paths.c ui/entry.c ui/secret_kbd.c ui/popup.c ui/lang.c ui/str_en.c $(LOGSEND_HOST_LIB) -lpthread -ldl,-DLOGSEND_NO_LIB)
 # test_entry: the entry popup's secret kind, with ui/popup.c and stand-ins for
 # LVGL (tests/host/lv_stub.h): masked, out of the web's reach, wiped
 TESTS += entry
 export TEST_SRC_entry := -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iui -Itests ui/lang.c ui/str_en.c
+# test_secret_kbd: the password's own keys (ui/secret_kbd.c), the same way
+TESTS += secret_kbd
+export TEST_SRC_secret_kbd := -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iui -Itests ui/entry.c ui/lang.c ui/str_en.c
 # test_kit_random: random bytes for a key, good ones or none (apps/kit/kit_random.c, #included)
 TESTS += kit_random
 export TEST_SRC_kit_random := -Iapps/kit
 # test_kit_guard: the date good enough to refuse a certificate by (apps/kit/kit_guard.c, #included)
 TESTS += kit_guard
 export TEST_SRC_kit_guard := -Iapps/kit -Iapp
+# test_logsend_run: LOG SEND's sending from the log to LoTW's answer, on a FAT
+# image, with the library's PC build and a server that is not there
+# (tests/logsend_card.h): what is held, a power cut at every write, nothing
+# twice, no secret on the wire or left in RAM
+TESTS += logsend_run
+export TEST_SRC_logsend_run := $(if $(LOGSEND_HOST_LIB),-DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iui -DTQ8_TESTDATA=$(abspath ../../tools/shackbox-tq8/testdata) -Itests -Iapp -Iwifi -Iapps/kit -Iapps/logsend -I../../crates/shackbox-ffi/include apps/logsend/logsend_queue.c apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c apps/logsend/logsend_rows.c app/cert_store.c app/cert_store_card.c app/cert_flow.c app/cert_logic.c app/log_locs.c app/log_locs_card.c app/dxcc.c app/dxcc_tab.c app/qso_resolve.c app/timeset.c app/sha256.c fs/fat_wipe.c $(LOGSEND_HOST_LIB) -lpthread -ldl,-DLOGSEND_NO_LIB)
+# test_logsend_job: LOG SEND's worker on a stack that is searched when it is
+# over, or ended by force: nothing of the opened key is left on it
+TESTS += logsend_job
+export TEST_SRC_logsend_job := -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iui -Iapps/logsend -Iapps/kit
+# test_logsend_queue: the upload queue's gate and never-sent decision (C4.2),
+# the LOG.STA state machine (SENT before / DONE after, a cut leaves SENT), a
+# scripted fake server, bad-login stops the service, no secret written
+TESTS += logsend_queue
+export TEST_SRC_logsend_queue := apps/logsend/logsend_queue.c
+# test_logsend_send: the sending side (apps/logsend/logsend_send.c): secrets
+# wiped on every way out, each record service's request builder and answer
+# reader driven by a fake server, the LOG.STA states a send writes, no secret
+# written. -Werror on implicit declarations (the radio compiler is strict)
+TESTS += logsend_send
+export TEST_SRC_logsend_send := apps/logsend/logsend_send.c apps/logsend/logsend_queue.c -Iwifi -Werror=implicit-function-declaration
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
+# test_md_net: "md" from the network, and while an app holds a secret (remote/debug.c)
 TESTS += md_net
+export TEST_SRC_md_net := tests/host/private.c
 # test_dvdir_card: DV GW SETUP's LIST file (app/dvdir_card.c) on a card image
 TESTS += dvdir_card
 # test_nets: the NETS app's pure helpers (apps/nets/nets_band.c, nets_view.c,
@@ -907,7 +936,11 @@ export TEST_SRC_tcp_stream := -Iwifi -Iwifi/port -I$(SIMPLELINK)
 # issue #108) against a stand-in file system; WIFI_ROOTS_EMBED pulls the real
 # generated DER table so the shipped roots are checked too
 TESTS += wifi_roots
-export TEST_SRC_wifi_roots := -DWIFI_ROOTS_EMBED -Iwifi -Iwifi/port -I$(SIMPLELINK)
+export TEST_SRC_wifi_roots := lib/launch.c lib/launch_cp.c -DWIFI_ROOTS_EMBED -Iwifi -Iwifi/port -I$(SIMPLELINK)
+# test_tls_roots: those roots and a TLS connection together (tcp_stream.c on
+# wifi_roots.c): what the module is asked, OFF and ON
+TESTS += tls_roots
+export TEST_SRC_tls_roots := lib/launch.c lib/launch_cp.c -DWIFI_ROOTS_EMBED -Iwifi -Iwifi/port -I$(SIMPLELINK)
 export TEST_SRC_wx_fetch := -Iwifi apps/weather/wx.c
 # test_upd_net: the online update's Wi-Fi transport (app/upd_net.c and
 # app/https_get.c, included by the test) on a fake module and server
@@ -916,6 +949,9 @@ export TEST_SRC_upd_net := -Iwifi app/http_req.c
 # test_upd_view: what SET > Online Update shows and lets be touched
 TESTS += upd_view
 export TEST_SRC_upd_view = -Iwifi $(LANG_SRC)
+# test_cert_web: LOG SEND's certificate page: who may send a file, and nothing left of one
+TESTS += cert_web
+export TEST_SRC_cert_web := -Iwifi -Iwifi/port -I$(SIMPLELINK) app/cert_recv.c wifi/web_guard.c wifi/web_sess.c wifi/web_enc.c
 export TEST_SRC_tci_server := -Iwifi -Iwifi/port -I$(SIMPLELINK) wifi/tci.c
 # shackbox-modes' PC build, next to the ARM library (SBX_MODES_LIB) by
 # default: set before the first test that reads it (the := lines below
@@ -1659,6 +1695,7 @@ test:
 	rt test_sd_paths python3 ../tools/test_sd_paths.py; \
 	rt test_settings_bytes python3 ../tools/test_settings_bytes.py; \
 	rt test_utc_users python3 ../tools/test_utc_users.py; \
+	rt test_secret_kbd_apps python3 ../tools/test_secret_kbd.py; \
 	rt test_log_secrets python3 ../tools/test_log_secrets.py; \
 	rt test_device_ids python3 ../tools/test_device_ids.py; \
 	rt test_fpga_link python3 ../tools/test_fpga_link.py; \
@@ -1713,7 +1750,8 @@ $(GZ)/%.js.gz: wifi/%.js ../tools/web_gz.py
 $(OUT)/obj/wifi/web_page.o: $(GZ)/web_page.html.gz $(GZ)/hotspot_page.html.gz $(GZ)/kbd_page.html.gz
 $(OUT)/obj/wifi/bbs_page.o: $(GZ)/bbs_page.html.gz
 $(OUT)/obj/wifi/hamclock_page.o: $(GZ)/hamclock_page.html.gz $(GZ)/hamclock.js.gz
-$(OUT)/obj/wifi/web_page.o $(OUT)/obj/wifi/bbs_page.o $(OUT)/obj/wifi/hamclock_page.o: CFLAGS += -Wa,-I$(GZ)
+$(OUT)/obj/wifi/cert_page.o: $(GZ)/cert_page.html.gz
+$(OUT)/obj/wifi/web_page.o $(OUT)/obj/wifi/bbs_page.o $(OUT)/obj/wifi/hamclock_page.o $(OUT)/obj/wifi/cert_page.o: CFLAGS += -Wa,-I$(GZ)
 -include $(shell find $(OUT) -path $(OUT)/sim -prune -o -name '*.d' -print 2>/dev/null)
 
 # test_tx_bands: the transmit band tables from the board (board/ic705/

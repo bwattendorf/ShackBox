@@ -79,9 +79,9 @@ except b.CertError:
 for host, h in cfg["hosts"].items():
     for r in h["roots"] + h.get("alt_roots", []):
         check(r in cfg["roots"], "host %s references unknown root %s" % (host, r))
-check(b.der_filename("ISRG_Root_X1") == "isrg_root_x1.der", "der_filename form")
+check(b.der_filename("ISRG_Root_X1") == "shackbox_isrg_root_x1.der", "der_filename form")
 check(b.der_filename("Starfield_Services_Root_G2")
-      == "starfield_services_root_g2.der", "der_filename hyphen->underscore")
+      == "shackbox_starfield_services_root_g2.der", "der_filename hyphen->underscore")
 
 # 7. The seven task hosts are all present.
 for host in ("shackbox.app", "api.weather.gov", "services.swpc.noaa.gov",
@@ -144,6 +144,14 @@ if os.path.exists(header_path):
           "`python3 tools/build_ca_bundle.py --c-header firmware/src/wifi/wifi_roots_der.h`")
 else:
     check(False, "firmware/src/wifi/wifi_roots_der.h is missing")
+
+# 11. The Wi-Fi task follows the SET row and nothing else (what counts as ON:
+#     firmware/src/tests/test_wifi_roots.c).
+wifi_c = open(os.path.join(os.path.dirname(header_path), "wifi.c"), "r", encoding="utf-8").read()
+check(wifi_c.count("wifi_roots_poll(") == 1 and "wifi_roots_poll(wifi_roots_wanted());" in wifi_c,
+      "wifi.c asks for the roots by the SET row")
+check("if (!wifi_roots_wanted())\n                wifi_roots_set_enabled(0);" in wifi_c,
+      "wifi.c sees the row OFF with the Wi-Fi off too")
 
 if fails:
     print("%d test(s) failed." % fails)

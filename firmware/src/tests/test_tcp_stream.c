@@ -14,6 +14,8 @@
 #include "../wifi/tcp_stream.c"
 
 void nwp_wake(void) {}
+/* no root of ours: SET > WLAN Set > Root certificates OFF (with them: test_tls_roots) */
+const char *wifi_roots_ca_for_host(const char *h) { (void)h; return 0; }
 _u16 sl_Htons(_u16 v) { return (_u16)(v >> 8 | v << 8); }
 _u32 sl_Htonl(_u32 v) { return v >> 24 | (v >> 8 & 0xFF00) | (v << 8 & 0xFF0000) | v << 24; }
 
@@ -23,7 +25,7 @@ static int dns_ok = 1, sockets, closes, open_sd = -1;
 static int last_proto, set_method = -1, set_nb;
 static char set_domain[80];
 static SlDateTime_t set_date;
-static int date_sets;
+static int date_sets, refuse_opt = -1, refuse_date;     /* the option, or the clock, the module says no to */
 static int connect_script[8], connect_n, connect_at;
 static uint8_t sent[8192];
 static int sent_n, send_limit = 1 << 30, send_error;
@@ -57,7 +59,7 @@ _i16 sl_SetSockOpt(_i16 sd, _i16 level, _i16 name, const void *val, SlSocklen_t 
         set_domain[len] = 0;
     } else if (name == SL_SO_NONBLOCKING)
         set_nb = ((const SlSockNonblocking_t *)val)->NonBlockingEnabled;
-    return 0;
+    return name == refuse_opt ? SL_ERROR_BSD_EINVAL : 0;
 }
 
 _i16 sl_DeviceSet(const _u8 id, const _u8 opt, const _u16 len, const _u8 *v)
@@ -67,7 +69,7 @@ _i16 sl_DeviceSet(const _u8 id, const _u8 opt, const _u16 len, const _u8 *v)
         memcpy(&set_date, v, sizeof set_date);
         date_sets++;
     }
-    return 0;
+    return refuse_date ? SL_ERROR_BSD_EINVAL : 0;
 }
 
 _i16 sl_Connect(_i16 sd, const SlSockAddr_t *a, _i16 len)
@@ -126,6 +128,8 @@ static void reset(void)
     send_limit = 1 << 30;
     send_error = 0;
     recv_n = recv_at = recv_closed = recv_error = 0;
+    refuse_opt = -1;
+    refuse_date = 0;
 }
 
 static void polls(int n)
@@ -264,6 +268,40 @@ static void tls(size_t used0)
         CHECK_EQ(date_sets, 0);         /* no time known: the clock not set */
         CHECK_EQ(sent_n, 0);
         tcp_stream_close();
+    }
+    /* a check the module will not make is not made: no link at all, and the
+     * reason. WEATHER's mode, which says that it is not checked, goes on */
+    for (int k = 0; k < 5; k++) {
+        for (int un = 0; un < 2; un++) {
+            reset();
+            if (k == 0)
+                refuse_opt = SL_SO_SECMETHOD;
+            if (k == 1)
+                refuse_opt = SL_SO_SECURE_DOMAIN_NAME_VERIFICATION;
+            if (k == 2)
+                refuse_date = 1;
+            if (k == 4) {               /* connected, and no word on the server */
+                connect_script[0] = SL_ERROR_BSD_EALREADY;
+                connect_script[1] = SL_ERROR_BSD_EISCONN;
+                connect_n = 2;
+            }
+            CHECK_EQ(tcp_stream_open("api.example.org", 443, un ? TCP_STREAM_TLS_UNCHECKED : TCP_STREAM_TLS,
+                                     k == 3 ? 0 : 1797600000u), 0);
+            polls(4);
+            CHECK_EQ(tcp_stream_state(&err), un ? TCPS_OPEN : TCPS_NOT_VERIFIED);
+            CHECK_EQ(tcp_stream_checked(), un && k != 4);
+            tcp_stream_write((const uint8_t *)"key=secret", 10);
+            polls(2);
+            CHECK_EQ(sent_n, un ? 10 : 0);
+            if (!un) {
+                CHECK_EQ(err, k == 3 ? 0 : k == 4 ? SL_ERROR_BSD_EISCONN : SL_ERROR_BSD_EINVAL);
+                CHECK_EQ(connect_at, k == 4 ? 2 : 0);
+                CHECK_EQ(open_sd, -1);
+            }
+            tcp_stream_close();
+            polls(1);
+            CHECK_EQ(host_heap_used, used0);
+        }
     }
     /* checked: open */
     reset();

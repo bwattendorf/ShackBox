@@ -3,9 +3,9 @@
 //! line, and it is overwritten when it is dropped, so a used key does not
 //! sit in RAM (docs/LOGGING_DESIGN.md B4.4, B5.7).
 //!
-//! Without `unsafe` the overwrite cannot be a volatile store, so a very
-//! aggressive compiler could in theory elide it; a compiler fence after
-//! the loop makes that unlikely, and the crate forbids `unsafe`. On the
+//! Without `unsafe` the overwrite cannot be a volatile store (the crate
+//! forbids `unsafe`), so a compiler could in theory leave it out; the bytes
+//! are given to `black_box` after the loop, which it takes for a reader. On the
 //! radio the firmware also drops the page's RAM after use (B5.7). Tested:
 //! the bytes read back as zero after `wipe`, which is what a caller that
 //! lends its own buffer can check.
@@ -42,6 +42,18 @@ impl<const N: usize> Secret<N> {
         (s, bytes.len() <= N)
     }
 
+    /// `len` zeros (at most `N`), to be written into.
+    pub(crate) fn zeros(len: usize) -> Self {
+        Secret {
+            buf: [0u8; N],
+            len: len.min(N),
+        }
+    }
+
+    pub(crate) fn bytes_mut(&mut self) -> &mut [u8] {
+        self.buf.get_mut(..self.len).unwrap_or(&mut [])
+    }
+
     /// The secret's bytes. Kept inside the crate's own use: callers that
     /// need the material pass a `Secret` on, they do not read it out to
     /// print or store it.
@@ -63,6 +75,7 @@ impl<const N: usize> Secret<N> {
             *b = 0;
         }
         self.len = 0;
+        core::hint::black_box(&mut *self);
         compiler_fence(Ordering::SeqCst);
     }
 }

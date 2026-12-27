@@ -9,7 +9,7 @@ use tq8::secret::Secret;
 use tq8::writer::{Contact, Location, TqWriter};
 use tq8::{Error, Sink};
 
-const P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1abc_sha256.p12");
+const P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q1abc_sha256.p12");
 const PASS: &[u8] = b"rhodeisland73";
 const PHRASE: &[u8] = b"four random words battery staple seventythree";
 
@@ -41,7 +41,7 @@ fn artifacts_do_not_leak_secrets() {
         w.ident("x").unwrap();
         w.cert(opened.cert_der).unwrap();
         let c = Contact {
-            call: "K1XYZ",
+            call: "Q1XYZ",
             band: "20M",
             freq: "14.074",
             mode: "FT8",

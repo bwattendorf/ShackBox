@@ -33,7 +33,7 @@ static void dirty(struct logsend_load *s)
     s->method = LS_SEAL_PASSPHRASE;
 }
 
-static sbx_tq8_cert_info info_k1abc(const char *issuer)
+static sbx_tq8_cert_info info_q1abc(const char *issuer)
 {
     sbx_tq8_cert_info in;
     unsigned i;
@@ -93,7 +93,7 @@ int main(void)
 
     /* a certificate from the ARRL reads as a store record, issuer_is_arrl 1 */
     {
-        sbx_tq8_cert_info in = info_k1abc("ARRL Logbook of the World");
+        sbx_tq8_cert_info in = info_q1abc("ARRL Logbook of the World");
         CHECK(logsend_rec_from_info(&in, "Home", &rec) == 0);
         CHECK(strcmp(rec.f.call, "Q0ABC") == 0);
         CHECK(rec.f.dxcc == 291);
@@ -107,7 +107,7 @@ int main(void)
 
     /* the made-up test CA reads as not-ARRL (CERT_W_NON_ARRL) */
     {
-        sbx_tq8_cert_info in = info_k1abc("ShackBox TEST CA, not the ARRL");
+        sbx_tq8_cert_info in = info_q1abc("ShackBox TEST CA, not the ARRL");
         CHECK(logsend_rec_from_info(&in, "", &rec) == 0);
         CHECK(rec.f.issuer_is_arrl == 0);
         CHECK(rec.profile[0] == 0);
@@ -115,7 +115,7 @@ int main(void)
 
     /* no call -> unusable */
     {
-        sbx_tq8_cert_info in = info_k1abc("ARRL");
+        sbx_tq8_cert_info in = info_q1abc("ARRL");
         in.call_len = 0;
         CHECK(logsend_rec_from_info(&in, "Home", &rec) == -1);
     }

@@ -66,7 +66,8 @@ ok(app_port.problems({("a", "x")}, {("a", "x")}) == [], "a known one passes")
 # (KIT_WIFI_SRC), and no server on the network, not one of APP.BIN's
 mk = (SRC / "apps" / "pages.mk").read_text()
 wifi = set(re.findall(r"\bwifi/\w+\.c\b", mk))
-ok(wifi <= {"wifi/nwp.c", "wifi/wifi.c", "wifi/tcp_stream.c", "wifi/tcp_client.c", "wifi/udp_bcast.c"},
+ok(wifi <= {"wifi/nwp.c", "wifi/wifi.c", "wifi/tcp_stream.c", "wifi/tcp_client.c", "wifi/udp_bcast.c",
+            "wifi/wifi_roots.c"},
    "a page app links Wi-Fi's client parts only: %s" % sorted(wifi))
 ok(mk.count("wifi/wifi.c") == 1 and mk.count("wifi/nwp.c") == 1, "wifi.c and nwp.c only in KIT_WIFI_SRC")
 kw = app_port.strip((SRC / "apps" / "kit" / "kit_wifi.c").read_text())

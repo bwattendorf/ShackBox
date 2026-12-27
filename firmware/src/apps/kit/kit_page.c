@@ -28,6 +28,7 @@
 #include "theme_card.h"
 #include "tx_guard.h"
 #include "tz_clock.h"
+#include "../../app/menu_nav.h"          /* P_WLAN */
 
 #define NOTE_MS   1500                  /* as menu_ui.c's */
 #define STATUS_MS 100
@@ -37,6 +38,7 @@ static struct {
     TickType_t note_at, status_at;
     int open, ever;
     int counts;                         /* MAIN's, towards a detent */
+    int back_was;                       /* kit_page_wlan_set: the page the way back had, + 1; 0 not asked */
 } u;
 static struct rx_clock utc;             /* the status bar's clock, the gui task's */
 static volatile int card_done;          /* the settings, the theme and the language read */
@@ -149,6 +151,15 @@ void kit_page_close(void)
         app_def.page->closed();
 }
 
+void kit_page_wlan_set(void)
+{
+    int was = handover_set_page(HANDOVER, P_WLAN);
+
+    if (was >= 0 && !u.back_was)
+        u.back_was = was + 1;
+    on_exit();
+}
+
 int kit_page_open(void)
 {
     return u.open;
@@ -187,6 +198,29 @@ enum kit_date_src kit_date(struct kit_date *out)
     out->m = (uint8_t)tm.month;
     out->d = (uint8_t)tm.day;
     return src;
+}
+
+static int logsend_mark(struct settings *s, void *arg)
+{
+    uint8_t to = (uint8_t)*(int *)arg;
+
+    if (s->logsend_set == to)
+        return 0;
+    s->logsend_set = to;
+    return 1;
+}
+
+void kit_logsend_set(int tag)
+{
+    settings_update(logsend_mark, &tag);
+}
+
+uint32_t kit_utc(void)
+{
+    uint64_t ms = 0;
+
+    rx_clock_ms(&utc, &gps, (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS), &ms);
+    return (uint32_t)(ms / 1000);
 }
 
 static void start(void)
@@ -235,6 +269,9 @@ static void pass(void)
         theme_card_take();              /* ShackBox's theme, before anything is drawn in it */
         if (u.ever)
             kit_note_in("BOOT.BIN could not be loaded", UI_RED);
+        if (u.back_was)                 /* stayed: EXIT goes where it went before */
+            handover_set_page(HANDOVER, u.back_was - 1);
+        u.back_was = 0;
         build();
     }
     if (u.note && now - u.note_at > pdMS_TO_TICKS(NOTE_MS)) {

@@ -1,7 +1,7 @@
 /* C test for the ARRL logbook signer interface (works with LoTW).
  * Build and run from this directory:
  *   make -C crates/shackbox-ffi/c test_tq8 && ./test_tq8
- * Made-up data only (K1ABC). Never uploads.
+ * Made-up data only (Q1ABC). Never uploads.
  */
 #include "../include/shackbox_tq8.h"
 #include <stdio.h>
@@ -53,7 +53,7 @@ int main(void) {
     CHECK((size_t)n == cap, "seal length matches sbx_tq8_sealed_len");
 
     uint8_t out[256];
-    int m = sbx_tq8_open_seal(sealed, n, pass, (int)(sizeof pass - 1), out, sizeof out);
+    int m = sbx_tq8_open_seal(sealed, n, pass, (int)(sizeof pass - 1), out, sizeof out, 0, 0);
     CHECK(m == (int)(sizeof plain - 1), "open returns the key length");
     CHECK(m > 0 && memcmp(out, plain, (size_t)m) == 0, "open recovers the key");
 
@@ -65,7 +65,7 @@ int main(void) {
 
     /* A wrong passphrase is refused (a negative error code). */
     const uint8_t wrong[] = "a different passphrase";
-    int r = sbx_tq8_open_seal(sealed, n, wrong, (int)(sizeof wrong - 1), out, sizeof out);
+    int r = sbx_tq8_open_seal(sealed, n, wrong, (int)(sizeof wrong - 1), out, sizeof out, 0, 0);
     CHECK(r < 0, "wrong passphrase refused");
 
     /* Rounds below the floor are refused. */
@@ -76,19 +76,19 @@ int main(void) {
 
     /* --- optional: the made-up .p12, if the test data is reachable --- */
     long plen = 0;
-    uint8_t *p12 = read_file("../../../tools/shackbox-tq8/testdata/k1abc_sha256.p12", &plen);
+    uint8_t *p12 = read_file("../../../tools/shackbox-tq8/testdata/q1abc_sha256.p12", &plen);
     if (p12) {
         CHECK(sbx_tq8_file_kind(p12, (int)plen) == SBX_TQ8_KIND_P12, "p12 kind");
-        CHECK(sbx_tq8_p12_password_state(p12, (int)plen) == SBX_TQ8_PW_NEEDED, "p12 needs a password");
+        CHECK(sbx_tq8_p12_password_state(p12, (int)plen, 0, 0) == SBX_TQ8_PW_NEEDED, "p12 needs a password");
         sbx_tq8_cert_info info;
         const uint8_t pw[] = "rhodeisland73";
-        int rc = sbx_tq8_p12_info(p12, (int)plen, pw, (int)(sizeof pw - 1), &info);
+        int rc = sbx_tq8_p12_info(p12, (int)plen, pw, (int)(sizeof pw - 1), &info, 0, 0);
         CHECK(rc == 0, "p12 info ok");
-        CHECK(info.call_len == 5 && memcmp(info.call, "K1ABC", 5) == 0, "p12 call is K1ABC");
+        CHECK(info.call_len == 5 && memcmp(info.call, "Q1ABC", 5) == 0, "p12 call is Q1ABC");
         CHECK(info.dxcc == 291, "p12 dxcc is 291");
         /* wrong password refused */
         const uint8_t bad[] = "nope";
-        CHECK(sbx_tq8_p12_info(p12, (int)plen, bad, (int)(sizeof bad - 1), &info) < 0,
+        CHECK(sbx_tq8_p12_info(p12, (int)plen, bad, (int)(sizeof bad - 1), &info, 0, 0) < 0,
               "wrong p12 password refused");
         free(p12);
     } else {

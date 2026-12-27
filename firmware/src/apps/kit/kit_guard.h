@@ -23,6 +23,13 @@ struct kit_date { uint16_t y; uint8_t m, d; };
 /* the gui task: the date into @out (all 0 when none) and where it is from */
 enum kit_date_src kit_date(struct kit_date *out);
 
+/* the gui task: LOG SEND's switches on the card count while the file has the
+ * tag @tag, 1..255; 0 none does (settings.h logsend_set; its one byte) */
+void kit_logsend_set(int tag);
+
+/* the gui task: the same clock in Unix seconds, 0 none */
+uint32_t kit_utc(void);
+
 /* the rule, for the host tests: @src the page's clock's (rx_clock.h RX_T_*)
  * and @gps_age_ms since the GPS was last heard (UINT32_MAX never) */
 enum kit_date_src kit_date_good(int src, uint32_t gps_age_ms);

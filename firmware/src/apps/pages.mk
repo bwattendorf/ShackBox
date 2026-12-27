@@ -84,7 +84,8 @@ PACKET_DISC := pkt_rx_start,pkt_rx_samples
 
 # Wi-Fi in an app (apps/kit/kit_wifi.h): the module's driver and task, and
 # TI's host driver; an app adds the connections it makes
-KIT_WIFI_SRC := apps/kit/kit_wifi.c wifi/nwp.c wifi/wifi.c $(SL_FILES)
+# (wifi_roots.c: the root certificates a checked link names, SET > WLAN Set)
+KIT_WIFI_SRC := apps/kit/kit_wifi.c wifi/nwp.c wifi/wifi.c wifi/wifi_roots.c $(SL_FILES)
 WEATHER_PAGE := apps/weather/weather_app.c apps/weather/wx.c apps/weather/wx_fetch.c apps/weather/wx_ui.c app/cfg_file.c \
                 app/track_log.c app/dig_ui.c wifi/tcp_stream.c $(KIT_WIFI_SRC)
 WEATHER_CALLS := wx_ui_build,wx_ui_update,wx_ui_closed
@@ -166,20 +167,32 @@ WINLINK_STACK := ardop_task app/ardop.c:STACK 2048
 
 # LOG SEND (apps/logsend): the LoTW certificate manager. Lists the certs
 # sealed on the card (app/cert_store.c over the fat.h driver app/cert_store_card.c),
-# loads a new .p12 from the web page (app/cert_recv.c) or the card and seals
+# loads a new .p12 from the card and seals
 # the key under the radio-typed passphrase (crates/tq8). The decisions are the
-# pure, host-tested app/cert_logic.c and app/cert_flow.c. Receive side only:
-# no decoder task, no transmit, nothing sent to a service (the log upload is a
-# separate app). The gui task (logsend_ui_*) is the default page_calls.
+# pure, host-tested app/cert_logic.c and app/cert_flow.c. It signs the log's
+# contacts and sends them to LoTW (logsend_run.c, wifi/tcp_stream.c). No
+# decoder task, no transmit. The gui task (logsend_ui_*) is the default page_calls.
+# FROM THE WEB PAGE is not in it: nothing serves in an app (docs/APP_PLATFORM.md,
+# tools/test_app_port.py). With that rule's exception this is cert_web.c,
+# cert_page.S, web_guard.c, web_sess.c and web_enc.c, all of the Wi-Fi folder.
+LOGSEND_WEB  := apps/logsend/logsend_noweb.c
 LOGSEND_PAGE := apps/logsend/logsend_app.c apps/logsend/logsend_ui.c \
                 apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c \
-                apps/logsend/logsend_job.c apps/logsend/logsend_loc.c \
+                apps/logsend/logsend_job.c apps/logsend/logsend_loc.c apps/logsend/logsend_web.c \
+                apps/logsend/logsend_queue.c apps/logsend/logsend_send.c apps/logsend/logsend_rows.c \
+                apps/logsend/logsend_run.c apps/logsend/logsend_net.c apps/logsend/logsend_sendui.c \
                 app/cert_store.c app/cert_store_card.c app/cert_logic.c app/cert_flow.c \
                 app/cert_recv.c app/log_locs.c app/log_locs_card.c app/dxcc.c app/dxcc_tab.c fs/fat_wipe.c \
+                ui/secret_kbd.c $(LOGSEND_WEB) \
+                app/qso_resolve.c wifi/tcp_stream.c \
                 apps/kit/kit_random.c $(KIT_WIFI_SRC)
-# its own task: the .p12's reader and the sealing (crates/tq8), a second or
-# more of sums and 12 kB of buffers on the stack
-LOGSEND_STACK := ls_task apps/logsend/logsend_job.h:LS_JOB_STACK 2048
+# its own task: the .p12's reader, the sealing and the signing (crates/tq8),
+# seconds of sums and 12 kB of buffers on the stack
+# Its jobs are called through a pointer (ls_job_start), and so are the two
+# the sending's sums and link call back: each named, or the check passes a
+# job deeper than the stack. (A name that is static in two files is not found.)
+LOGSEND_JOBS  := job_look,job_fields,job_seal,ls_run_look,ls_run_sign,ls_run_send,ls_run_again,ls_run_one,ls_run_mark,ls_run_anew,ls_run_link,go_on,opening,wanted,begin,on_record,on_sta,on_member
+LOGSEND_STACK := ls_task apps/logsend/logsend_job.h:LS_JOB_STACK 2048 --call $(LOGSEND_JOBS)
 
 # the net finder and calendar (apps/nets): the net list on the card, what is
 # on now and next, a touch tunes. No decoder task, no transmit, receive only.

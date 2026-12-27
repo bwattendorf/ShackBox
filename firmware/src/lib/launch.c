@@ -88,6 +88,23 @@ void launch_clear(uint8_t *half)
     memset(half, 0, LAUNCH_HEAD);
 }
 
+/* the number, and as the RAM never has it by itself after power-on */
+#define KEPT_MAGIC 0x4B584253u          /* "SBXK" */
+uint32_t launch_kept_get(const uint8_t *kept)
+{
+    uint32_t w[3];
+
+    memcpy(w, kept, sizeof w);
+    return w[0] == KEPT_MAGIC && w[2] == ~w[1] ? w[1] : 0;
+}
+
+void launch_kept_put(uint8_t *kept, uint32_t n)
+{
+    uint32_t w[3] = { KEPT_MAGIC, n, ~n };
+
+    memcpy(kept, w, sizeof w);
+}
+
 /* ------------------------------------------------------------ reading */
 
 int launch_r_open(struct launch_r *r, const uint8_t *half, unsigned size, uint32_t magic, uint32_t seq)

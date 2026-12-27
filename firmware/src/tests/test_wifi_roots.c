@@ -13,7 +13,18 @@
  * P-384 root) is an on-radio question, see docs/cloud/b4-wifi-roots.md. */
 #include "host.h"
 #include <ti/drivers/net/wifi/simplelink.h>    /* also pulls <string.h> */
+#include "launch.h"
+static uint8_t kept[LAUNCH_KEPT_SIZE];
+#define WIFI_ROOTS_KEPT kept
 #include "../wifi/wifi_roots.c"
+
+static uint8_t row;                     /* settings.h wifi_roots, byte 923 */
+void settings_read(size_t off, void *dst, size_t n)
+{
+    CHECK_EQ(off, 923);
+    CHECK_EQ(n, 1);
+    *(uint8_t *)dst = row;
+}
 
 /* ----------------------------------------------------------- the module */
 
@@ -40,6 +51,7 @@ static int close_err;           /* sl_FsClose returns this (<0) when set */
 static int power_loss;          /* close discards the staging (no commit) */
 static int read_eof_err;        /* a read at/after EOF returns this (<0) when
                                  * set, instead of 0 (some real modules do) */
+static const char *forgets;     /* a file with this name reads back one bit wrong */
 static int short_write;         /* when >0, sl_FsWrite stages only this many
                                  * bytes and returns that count (a short write) */
 
@@ -145,6 +157,8 @@ _i32 sl_FsRead(const _i32 h, _u32 off, _u8 *data, _u32 len)
     if (n > (int)len)
         n = (int)len;
     memcpy(data, fs[i].data + off, (unsigned)n);
+    if (forgets && !strcmp(fs[i].name, forgets) && off == 0)
+        data[1] ^= 1;
     return n;
 }
 
@@ -155,6 +169,7 @@ static void module_reset(void)
     w_open = 0;
     open_err = write_err = close_err = power_loss = read_eof_err = 0;
     short_write = 0;
+    forgets = 0;
     opens_w = opens_r = writes = closes = reads = 0;
 }
 
@@ -322,6 +337,84 @@ static void t_short_write_keeps_old(void)
     CHECK_EQ(wifi_roots_count_present(), 3);
 }
 
+/* what is written is read back: a module that says yes to a write and has
+ * something else then does not have the root, and it is not named */
+static void t_read_back(void)
+{
+    int w = -1;
+
+    module_reset();
+    use_fake();
+    wifi_roots_set_enabled(0);
+    wifi_roots_set_enabled(1);
+    forgets = "root_b.der";
+    CHECK_EQ(wifi_roots_provision(&w), WIFI_ROOTS_MODULE_ERR);
+    CHECK_EQ(w, 2);
+    CHECK_EQ(writes, 3);
+    CHECK(!wifi_roots_present("root_b.der") && wifi_roots_present("root_a.der") && wifi_roots_present("root_c.der"));
+    CHECK(wifi_roots_ca_for_host("b.example") == 0);
+    CHECK_STR(wifi_roots_ca_for_host("a.example"), "root_a.der");
+}
+
+/* ... and is not written to at every start for ever: three starts, then no
+ * more until the row was OFF. The others are used all the time */
+static void t_gives_up(void)
+{
+    struct wifi_roots_status s;
+
+    module_reset();
+    use_fake();
+    wifi_roots_poll(0);
+    forgets = "root_b.der";
+    for (int start = 1; start <= 8; start++) {
+        int o = opens_w;
+
+        for (int i = 0; i < 5; i++)
+            wifi_roots_poll(1);
+        CHECK_EQ(opens_w - o, start == 1 ? 3 : start <= WIFI_ROOTS_TRIES ? 1 : 0);
+        wifi_roots_status(&s);
+        CHECK_EQ(s.result, start < WIFI_ROOTS_TRIES ? WIFI_ROOTS_MODULE_ERR : WIFI_ROOTS_GAVE_UP);
+        CHECK(s.present == 2 && s.all == 3);
+        CHECK_STR(wifi_roots_ca_for_host("a.example"), "root_a.der");
+        CHECK(wifi_roots_ca_for_host("b.example") == 0);
+        wifi_roots_lost();              /* the module off, and on again */
+        if (start & 1) {                /* ... for another program: nothing of this one's is left */
+            memset(g_present, 0, sizeof g_present);
+            g_done = g_result = g_err = 0;
+        }
+    }
+    /* one that is well at the start after its writing, and not at the next:
+     * written again each time, and that ends too; the module's code is kept */
+    wifi_roots_poll(0);
+    write_err = SL_ERROR_FS_CORRUPTED_ERR;
+    for (int start = 1; start <= 5; start++) {
+        wifi_roots_poll(1);
+        wifi_roots_status(&s);
+        CHECK_EQ(s.err, SL_ERROR_FS_CORRUPTED_ERR);
+        wifi_roots_lost();
+    }
+    write_err = 0;
+    CHECK_EQ(s.result, WIFI_ROOTS_GAVE_UP);
+    forgets = 0;
+    wifi_roots_poll(0);
+    for (int start = 1; start <= 5; start++) {
+        int o = opens_w;
+
+        fs[fs_slot("root_c.der")].data[0] ^= 1;
+        wifi_roots_poll(1);
+        CHECK_EQ(opens_w - o, start <= WIFI_ROOTS_TRIES ? 1 : 0);
+        CHECK_EQ(wifi_roots_present("root_c.der"), start <= WIFI_ROOTS_TRIES || start == 5);
+        wifi_roots_lost();
+    }
+    /* OFF and ON: tried again, and it goes */
+    fs[fs_slot("root_c.der")].data[0] ^= 1;
+    wifi_roots_poll(0);
+    wifi_roots_poll(1);
+    wifi_roots_status(&s);
+    CHECK(s.result == WIFI_ROOTS_OK && s.present == 3 && s.err == 0);
+    wifi_roots_poll(0);
+}
+
 static void t_power_loss_then_finish(void)
 {
     int w = -1;
@@ -405,6 +498,16 @@ static void t_no_roots(void)
     CHECK_EQ(opens_w, 0);
 }
 
+/* the row: ON is one value of the byte's 256; any other, which a settings
+ * file of another program may have there, is OFF */
+static void t_wanted(void)
+{
+    for (int b = 0; b < 256; b++) {
+        row = (uint8_t)b;
+        CHECK_EQ(wifi_roots_wanted(), b == 0x5a);
+    }
+}
+
 /* the real embedded catalog (wifi_roots_der.h), when this build has it */
 static void t_embedded(void)
 {
@@ -412,13 +515,13 @@ static void t_embedded(void)
     int n = -1;
     const struct wifi_root *r = wifi_roots_all(&n);   /* ensure() loads the embedded table */
 
-    CHECK_EQ(n, 5);                     /* the five shipped roots (issue #108) */
+    CHECK_EQ(n, 6);                     /* the six shipped roots (issue #108, LoTW) */
     CHECK(r != 0);
-    CHECK_STR(r[0].module_name, "isrg_root_x1.der");
+    CHECK_STR(r[0].module_name, "shackbox_isrg_root_x1.der");
     CHECK(r[0].der_len == 1391 && r[0].der[0] == 0x30);
-    /* the module file names are 8.3-friendly DER names, not PEM */
+    /* each a file that says whose it is */
     for (int i = 0; i < n; i++)
-        CHECK(r[i].der && r[i].der_len > 0 && r[i].module_name);
+        CHECK(r[i].der && r[i].der_len > 0 && r[i].module_name && !strncmp(r[i].module_name, "shackbox_", 9));
     /* the host map points at a real root name */
     wifi_roots_set_enabled(1);
     /* nothing is present until provisioned, so ca_for_host is 0 even enabled */
@@ -429,6 +532,7 @@ static void t_embedded(void)
 int main(void)
 {
     t_embedded();
+    t_wanted();
     t_disabled();
     t_provision_fresh();
     t_one_already_there();
@@ -436,6 +540,8 @@ int main(void)
     t_wrong_size_rewritten();
     t_write_refused();
     t_short_write_keeps_old();
+    t_read_back();
+    t_gives_up();
     t_power_loss_then_finish();
     t_eof_returns_error();
     t_host_map();
