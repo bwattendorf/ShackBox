@@ -235,12 +235,11 @@ is waited for, 1 s at most (`TX_LEAVE_MS`), then `radio_tx_force_off(0)`.
 | `restart`, an online update's restart, a trial put back | remote_task.c `cmd_restart` -> `start_boot_run` -> `boot_again` | the same; the update's own hold (`tx_guard_card_work`) besides |
 | A card app started (APPS, `app`) | `remote_task_run_app` -> `start_boot_app` -> `boot_again` | the same |
 | A card app left (EXIT, `exit`) | app_kit.c -> `start_boot_home` -> `boot_again` | the same |
-| Switching off: POWER, Auto Power OFF, the battery nearly empty, `off` | `app_switch_off` (app/main.c, app_kit.c) -> `power_off` | `tx_leave` before anything else; `radio_tx_force_off(0)` right after the scheduler stops, before the card is written; `power_off` once more |
+| Switching off: POWER, Auto Power OFF, the battery nearly empty, `off` | `app_switch_off` (app/main.c, app_kit.c) -> `power_off` | `tx_leave_for_good` before anything else; `radio_tx_force_off(0)` right after the scheduler stops, before the card is written; `power_off` once more |
 | A crash, a full heap or stack, a failed assert, the remote task hung | `rtos_recover` -> watchdog.c `recover_main` -> `start_boot`, or BOOT.BIN in RAM | off before anything else, interrupts off for good, so no wait; again before the jump, whole, as the first may have come in the middle of a DAC's word |
 | `dsp fpga`, `dsp up`, `fpga try` | dsp_cmd.c `fpga_begin` and its like | not a way out: the program and its watch go on. Refused while transmitting; the radio task held (`radio_hold`) first, and held it keys nothing |
 | `go` | debug.c `cmd_go` (USB console) | not a way out: code called from the remote task, everything goes on. Refused while transmitting |
 | The chip's own watchdog (`wdt on`; OFF by default) | a reset into the stock firmware, 131 ms after interrupts hang | **no program runs, so nothing here can act.** The pins go back to inputs; whether the lines and the bias are then off is not measured |
-
 | `hang irq` (USB console only, a test of the chip's watchdog) | remote_task.c `cmd_hang` | refused while transmitting; `tx_leave_for_good`, then interrupts off and `radio_tx_force_off(0)` |
 
 `leaving()` (remote_task.c) and the app kit's way back call `tx_leave()`
