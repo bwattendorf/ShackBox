@@ -81,6 +81,11 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 1028..1031 | kept for job 15 of docs/cloud/RC1_JOBS.md (`pad_j15`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 | 1032..1035 | kept for job 16 of docs/cloud/RC1_JOBS.md (`pad_j16`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 
+Jobs 17 to 22 of docs/cloud/RC1_JOBS.md keep their state in a card file,
+not in these bytes: **job 17 (JS8 inbox and relay)** keeps its notes in
+`\IC-705\JS8INBOX.BIN` (app/js8_inbox.c) and its relay switch in RAM, OFF
+at every start, so it takes no settings byte.
+
 
 **Merge order for the bytes after 863 (2026-12-22):** rx800-fix keeps its
 byte at 872 with a distinctive ON value (0x5A), so it collides with none of

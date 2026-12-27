@@ -24,9 +24,49 @@ app JS8.BIN (below), its transmit locked.
 - Receiver (`rx`): spectrogram, Costas search, soft bits, BP, then (audio
   kept) re-measure at a refined start and frequency, OSD, and subtraction
   with up to three passes. Buffers lent by the caller.
+- Inbox and relay (`inbox`, ShackBox's own; JS8Core leaves this to its
+  host application): store-and-forward notes and a one-hop relay. See the
+  next section.
 - C interface: `crates/shackbox-ffi/include/shackbox_js8.h`
   (`sbx_js8_*`), integers and pointers only, the receiver in caller
-  memory; host test `crates/shackbox-ffi/c/test_js8.c`.
+  memory; host tests `crates/shackbox-ffi/c/test_js8.c` and
+  `test_js8_inbox.c`.
+
+## Inbox and relay (store-and-forward)
+
+`crates/js8/src/inbox.rs` reads a completed message (the joined text
+[`assemble`]/`render` produce, e.g. `Q1AAA: Q2BBB MSG TO: Q3CCC HI`) and
+keeps the station's mailbox. JS8's command set (`varicode::COMMANDS`) has
+the pieces:
+
+- ` MSG` (9): a note left for the operator. Stored for us.
+- ` MSG TO:` (10): a note to pass on to a third station (the first word of
+  the text). Stored for that station.
+- ` QUERY MSGS` / ` QUERY MSGS?` (12): a station asks whether we hold
+  anything for it; the app lists its notes and may send them.
+- `>` (5): a relay. `TO1>TO2 text` directed at us (TO1) asks us to send
+  `TO2 text` on, one hop.
+
+The trailing 16-bit message checksum JS8Core appends to a buffered
+command's text (` MSG`, ` MSG TO:`, `QUERY`, `>`) is verified and stripped.
+The notes keep in a fixed store (`Inbox<N>`) that serialises to one card
+file, `\IC-705\JS8INBOX.BIN` (magic, version, count, CRC-32; a damaged file
+loads as empty). No settings byte is used.
+
+**Nothing in the inbox keys a radio.** A relay we accept, or a note we
+deliver on a query, is handed back as the text the operator's own send
+would take; the firmware passes it through the JS8 transmit path that
+already exists (`js8_tx`, `gen_tx`, `tx_guard`), which the operator starts.
+**Relaying is off by default** (a RAM switch, off at every start) and even
+when on it never keys by itself — it only queues the text for the operator.
+
+On the radio the card app JS8.BIN wires this (`app/js8_inbox.c`): the
+remote task reads and writes the card file and feeds completed messages
+(our call from SET > My Station), and the console `inbox` command lists the
+notes, turns relaying on or off, and shows what is queued to send. The
+on-screen inbox view and a SEND key are added with the radio at the merge.
+C interface `sbx_js8_inbox_*`; host tests `test_js8_inbox.c` (the C
+interface) and `firmware/src/tests/test_js8_inbox.c` (the app glue).
 
 ## The JSC dictionary card file
 
