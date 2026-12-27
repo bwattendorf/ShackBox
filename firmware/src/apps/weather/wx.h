@@ -30,6 +30,10 @@ int wx_round10(int32_t x10);
 void wx_age_text(int32_t age, char *out, int size);
 /* a 12-hour period: "Tonight  28F  40%  NW 5-10 mph  Chance Snow" */
 void wx_period_text(void *wx, const struct sbx_wx_period *p, char *out, int size);
+/* a world-source day: "Thu  5/-1C  60%  NW 20 km/h  Light rain" (high/low) */
+void wx_day_text(void *wx, const struct sbx_wx_day *d, char *out, int size);
+/* a world-source hour: "14z  5C  45%  NW 18 km/h  Rain" (the hour, UTC) */
+void wx_hour_text(void *wx, const struct sbx_wx_hour *h, char *out, int size);
 /* the conditions now: "Now 28F (feels 20F), NW 12 mph gusts 20, 30.12 inHg, 65%  Light Snow" */
 void wx_current_text(void *wx, const struct sbx_wx_current *c, char *out, int size);
 /* space weather: "SFI 152  Kp 2.33  A 8  R0 S0 G1"; "" if nothing known */
