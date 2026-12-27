@@ -16,6 +16,7 @@
 #define CI_IDS   3
 #define CI_TEXT  4
 #define CI_FRAME 5              /* a voice frame: codec, its bytes */
+#define CI_LEFT  6              /* ours: the receiver left its mode (call_rx_left) */
 
 /* the vocoders' hook for CI_FRAME (the app's voc_cmd.c sets it) */
 void (*call_rx_frame)(int codec, const uint8_t *b, int n);
@@ -90,6 +91,10 @@ static void message(const uint8_t *p, int n, int type)
         break;
     case CI_END:
         if (n >= 1 && now_call.active && now_call.mode == p[0])
+            finish();
+        break;
+    case CI_LEFT:
+        if (!now_call.net)              /* the network's call does not end with the receiver's mode */
             finish();
         break;
     case CI_IDS:
@@ -182,11 +187,17 @@ int call_rx_post(int type, const uint8_t *p, int n)
     }
     posted[post_wr % POST_N].type = (uint8_t)type;
     posted[post_wr % POST_N].n = (uint8_t)n;
-    memcpy(posted[post_wr % POST_N].p, p, (unsigned)n);
+    if (n)
+        memcpy(posted[post_wr % POST_N].p, p, (unsigned)n);
     __asm__ volatile("dmb" ::: "memory");
     post_wr++;
     pins_irq_restore(irq);
     return 1;
+}
+
+void call_rx_left(void)
+{
+    call_rx_post(CI_LEFT, 0, 0);
 }
 
 void call_rx_poll(uint32_t now_ms)

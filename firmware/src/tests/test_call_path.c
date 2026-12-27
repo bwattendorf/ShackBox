@@ -35,6 +35,40 @@ static int heard(int mode, const char *rpt1, const char *rpt2, int s, int n)
     return call_path_of(&e, !s);
 }
 
+/* the radio's mode changed in the middle of a call: over at that moment,
+ * kept with its own mode, and no call of the new one; a network's goes on */
+static void test_left(void)
+{
+    static const uint8_t dmr = CALL_DMR, ysf = CALL_YSF;
+    struct call c;
+
+    while (call_rx_ended(&c))
+        ;
+    call_rx_poll(100000);               /* whatever was on: over */
+    while (call_rx_ended(&c))
+        ;
+    CHECK_EQ(call_rx_active(), 0);
+    call_rx_left();                     /* no call: nothing */
+    call_rx_poll(100010);
+    CHECK_EQ(call_rx_ended(&c), 0);
+
+    call_rx_post(CI_ALIVE, &dmr, 1);
+    call_rx_left();                     /* said before the poll took the first word */
+    call_rx_poll(100100);
+    CHECK_EQ(call_rx_active(), 0);
+    CHECK_EQ(call_rx_ended(&c), 1);
+    CHECK_EQ(c.mode, CALL_DMR);
+    CHECK_EQ(c.last_ms, 100100u);
+    CHECK_EQ(call_rx_ended(&c), 0);
+
+    call_rx_post(CI_ALIVE | CALL_POST_NET, &ysf, 1);
+    call_rx_poll(100200);
+    call_rx_left();
+    call_rx_poll(100300);
+    CHECK_EQ(call_rx_active(), 1);
+    call_rx_poll(110000);
+}
+
 int main(void)
 {
     struct call_entry e;
@@ -78,5 +112,6 @@ int main(void)
     call_rx_post(CI_IDS | CALL_POST_NET, ids, 10);
     call_rx_poll(1300);
     CHECK(call_rx_get(&c) && c.net && c.src == 1 && c.dst == 2 && c.flags == CALL_GROUP);
+    test_left();
     return check_done("test_call_path");
 }

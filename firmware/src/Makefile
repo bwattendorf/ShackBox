@@ -1709,6 +1709,7 @@ test:
 	rt test_log_secrets python3 ../tools/test_log_secrets.py; \
 	rt test_device_ids python3 ../tools/test_device_ids.py; \
 	rt test_fpga_link python3 ../tools/test_fpga_link.py; \
+	rt test_call_left python3 ../tools/test_call_left.py; \
 	rt test_lmx_start python3 ../tools/test_lmx_start.py; \
 	rt check_fpga_pins python3 ../tools/check_fpga_pins.py; \
 	rt test_mkboot_app python3 ../tools/test_mkboot_app.py; \
