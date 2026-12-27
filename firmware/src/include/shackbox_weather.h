@@ -1,22 +1,27 @@
 /* WEATHER page data for ShackBox (shackbox-modes, crates/weather and
  * crates/shackbox-ffi/src/weather_if.rs): US National Weather Service
- * forecast, current conditions and alerts, NOAA SWPC solar flux, Kp, A
- * and the NOAA R/S/G scales; display units; a cache record for the card;
- * the "why no data" reason; and a fetch planner.
+ * forecast, current conditions and alerts; Open-Meteo's current, daily and
+ * hour-by-hour forecast for outside NWS coverage (the world source,
+ * SBX_WX_RES_WORLD, chosen when /points says the place is outside the US);
+ * NOAA SWPC solar flux, Kp, A and the NOAA R/S/G scales; display units; a
+ * cache record for the card; the "why no data" reason; and a fetch planner.
  *
  * This library has NO network code (no sockets, no TLS). The firmware
  * does the I/O; the library builds the request, reads the HTTP answer in
  * any piece size, follows redirects (3 at most, https on the same host
  * only), reduces the JSON into a lent answer buffer and updates the page's
- * data and the planner. Sources: the NWS (api.weather.gov) and NOAA SWPC
- * (services.swpc.noaa.gov) only. The request carries only Host,
+ * data and the planner. Sources: the NWS (api.weather.gov), NOAA SWPC
+ * (services.swpc.noaa.gov) and Open-Meteo (api.open-meteo.com) only. The
+ * request carries only Host,
  * User-Agent ("ShackBox" only: never a version, call sign or e-mail),
- * Accept and Connection: close. The radio's position goes to the NWS in
- * the URL (4 decimals). The firmware loop:
+ * Accept and Connection: close. The radio's position goes to the NWS, or
+ * to Open-Meteo outside NWS coverage, in the URL (4 decimals). The
+ * firmware loop:
  *
  *   uint8_t *buf = malloc(sbx_wx_fetch_buf_size());   (16 kB; for this
  *                                        request only, or kept)
- *   char url[256], host[32]; uint8_t req[400];
+ *   char url[560], host[32]; uint8_t req[640];        (the world forecast
+ *                                        URL/request is the longest)
  *   int res = sbx_wx_next_in(work, now, page_open, url, sizeof url);
  *   while (res) {
  *       int n = sbx_wx_request_in(work, host, sizeof host, req, sizeof req);
@@ -70,6 +75,7 @@ extern "C" {
 #define SBX_WX_RES_KP        7   /* SWPC noaa-planetary-k-index.json */
 #define SBX_WX_RES_F107      8   /* SWPC f107_cm_flux.json */
 #define SBX_WX_RES_GEOMAG    9   /* SWPC daily-geomagnetic-indices.txt (A) */
+#define SBX_WX_RES_WORLD    10   /* Open-Meteo: current + daily + hourly, outside NWS coverage */
 
 /* sbx_wx_done results. */
 #define SBX_WX_DONE_OK            0
@@ -116,8 +122,10 @@ struct sbx_wx_status {
     int32_t reason;          /* SBX_WX_WHY_* */
     int32_t age;             /* seconds since the last good forecast, -1 none */
     int32_t pos_src;         /* 0 none, 1 GPS, 2 grid square centre */
-    int32_t periods;         /* forecast periods kept */
-    int32_t alerts;          /* alerts in force now */
+    int32_t source;          /* 0 NWS (12-hour periods, US), 1 world (daily + hourly) */
+    int32_t periods;         /* forecast rows: NWS periods, or world days */
+    int32_t hours;           /* hour-by-hour rows (world source only) */
+    int32_t alerts;          /* alerts in force now (none on the world source) */
     int32_t alerts_red;      /* of which Moderate or worse (show in red) */
     int32_t have_current;    /* current conditions known */
     int32_t alerts_dropped;  /* alerts left out for lack of room */
@@ -155,6 +163,31 @@ struct sbx_wx_current {      /* -1 where unknown */
     char wind_dir_name[4];
     char text[33];           /* "Light Snow" */
     char station[9];
+};
+
+/* A day of the world (Open-Meteo) daily forecast, in the chosen units;
+ * -1 where unknown. Read with sbx_wx_day_in on the world source. */
+struct sbx_wx_day {
+    uint32_t date;           /* the day's start, UTC seconds since 1970 */
+    int32_t has_hi, hi_x10;  /* high temperature, tenths of the chosen degrees */
+    int32_t has_lo, lo_x10;  /* low temperature */
+    int32_t pop;             /* greatest chance of precipitation that day, % */
+    int32_t wind_hi_x10;     /* greatest wind, tenths of mph or km/h */
+    int32_t wind_dir;        /* dominant direction, degrees */
+    char wind_dir_name[4];   /* "NW" */
+    char text[33];           /* "Light rain" */
+};
+
+/* An hour of the world hour-by-hour forecast, in the chosen units; -1
+ * where unknown. Read with sbx_wx_hour_in on the world source. */
+struct sbx_wx_hour {
+    uint32_t time;           /* the hour's start, UTC seconds since 1970 */
+    int32_t has_temp, temp_x10;
+    int32_t pop;             /* chance of precipitation, % */
+    int32_t wind_x10;        /* wind, tenths of mph or km/h */
+    int32_t wind_dir;        /* degrees */
+    char wind_dir_name[4];
+    char text[33];
 };
 
 struct sbx_wx_alert {
@@ -239,6 +272,11 @@ int sbx_wx_status_in(void *work, uint32_t now, struct sbx_wx_status *out);
 const char *sbx_wx_reason_text(int reason);
 int sbx_wx_period_in(void *work, int i, struct sbx_wx_period *out);
 int sbx_wx_current_in(void *work, struct sbx_wx_current *out);
+/* Day i (0 today) and hour i (0 the current hour) of the world forecast,
+ * used outside NWS coverage (status.source == 1). 0, or -1 (no such row,
+ * or not on the world source), or SBX_WX_BAD_WORK. */
+int sbx_wx_day_in(void *work, int i, struct sbx_wx_day *out);
+int sbx_wx_hour_in(void *work, int i, struct sbx_wx_hour *out);
 /* i-th alert in force at now, most important first. */
 int sbx_wx_alert_in(void *work, uint32_t now, int i, struct sbx_wx_alert *out);
 int sbx_wx_space_in(void *work, struct sbx_wx_space *out);

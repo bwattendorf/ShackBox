@@ -2275,6 +2275,8 @@ enum str_id {
     STR_MENU_MY_CALL_OWN,
     STR_RADIO_DUP,
     STR_RADIO_REV,
+    STR_RADIO_WX,
+    STR_RADIO_OPEN,
     STR_MENU_AUTO_REPEATER,
     STR_MENU_DUPLEX_OFFSET,
     STR_MENU_DUPLEX_OFFSET_SET,
@@ -3099,6 +3101,7 @@ enum str_id {
     STR_WX_PRESS,
     STR_WX_DIST,
     STR_WX_CREDIT,
+    STR_WX_CREDIT_WORLD,
     STR_WX_PLACE,
     STR_WX_PLACE_AGE,
     STR_WX_NO_PLACE,
@@ -3641,7 +3644,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2536
+#define STR_N_BASE 2538
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5914,6 +5917,8 @@ enum str_id {
 #define STR_MENU_MY_CALL_OWN_EN "own"
 #define STR_RADIO_DUP_EN "DUP"
 #define STR_RADIO_REV_EN "REV"
+#define STR_RADIO_WX_EN "WX"
+#define STR_RADIO_OPEN_EN "open"
 #define STR_MENU_AUTO_REPEATER_EN "Auto Repeater"
 #define STR_MENU_DUPLEX_OFFSET_EN "Duplex Offset"
 #define STR_MENU_DUPLEX_OFFSET_SET_EN "USB console: dup offset 2m 600"
@@ -6738,6 +6743,7 @@ enum str_id {
 #define STR_WX_PRESS_EN "PRESS"
 #define STR_WX_DIST_EN "DIST"
 #define STR_WX_CREDIT_EN "Weather: NWS (US). Space weather: NOAA SWPC. Over Wi-Fi"
+#define STR_WX_CREDIT_WORLD_EN "Weather data by Open-Meteo.com (CC BY 4.0). Space weather: NOAA SWPC. Over Wi-Fi"
 #define STR_WX_PLACE_EN "%s, %s"
 #define STR_WX_PLACE_AGE_EN "%s, %s  (%s old)"
 #define STR_WX_NO_PLACE_EN "No forecast on the card"
@@ -9547,6 +9553,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_MY_CALL_OWN",
     "RADIO_DUP",
     "RADIO_REV",
+    "RADIO_WX",
+    "RADIO_OPEN",
     "MENU_AUTO_REPEATER",
     "MENU_DUPLEX_OFFSET",
     "MENU_DUPLEX_OFFSET_SET",
@@ -10371,6 +10379,7 @@ static const char *const lang_key_names[STR_N] = {
     "WX_PRESS",
     "WX_DIST",
     "WX_CREDIT",
+    "WX_CREDIT_WORLD",
     "WX_PLACE",
     "WX_PLACE_AGE",
     "WX_NO_PLACE",

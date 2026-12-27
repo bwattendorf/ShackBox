@@ -8,19 +8,33 @@ flux, Kp, A, the NOAA R/S/G scales), drawn from shackbox-modes' weather data
 (`wx_fetch.c`, which says what goes over the link), and shows the last data
 from the card until then.
 
+Outside NWS coverage (the NWS `/points` answers 404) the forecast comes
+from Open-Meteo (api.open-meteo.com) instead: current conditions, a daily
+outlook and an hour-by-hour forecast in one answer. The planner
+(shackbox-modes `crates/weather/plan.rs`) switches to it on its own and
+back to the NWS after a far move that lands back in the US; the fetch loop
+here is the same (the URL and host come from the library). Space weather
+is global and comes from SWPC either way. The page's status says which
+source is in use (`source`); the credit line switches to "Weather data by
+Open-Meteo.com" (CC BY 4.0). Open-Meteo has no alerts.
+
 Status: PC-tested; the fetch and Wi-Fi in an app have not been checked on a
 radio.
 
 ## The page
 
-MENU 2 > DIGITAL > page 3 (Maps and field) > **WEATHER** (`ui open WEATHER`).
+MENU 2 > DIGITAL > page 3 (Maps and field) > **WEATHER** (`ui open WEATHER`),
+and a **WX** shortcut tile on the FUNCTION popup (`app/radio_ui.c`, the F_WX
+tile) that opens the page from the main screen.
 
 - The place (city, state) and how old the data is; `(grid square)` when
   the position came from the grid square set for FT8, not the GPS.
 - The worst alert in force in red (Moderate or worse) or amber, with how
   many more.
 - The conditions now (temperature, feels-like, wind and gusts, pressure,
-  humidity, the words), then the 12-hour periods still to come (six).
+  humidity, the words), then the 12-hour periods still to come (six). On
+  the world source the rows show the next few hours (`wx_hour_text`, the
+  hour in UTC) and then the daily high/low outlook (`wx_day_text`).
 - Space weather: SFI, Kp, A, R/S/G now.
 - **Why** there is no fresh data, never a bare "no data": the card (no
   `WEATHER.BIN`, no card, a record the library refused) and the library's
@@ -57,10 +71,15 @@ empty lines and says why. Each visit reads WEATHER.BIN again.
 ## Checks
 
 - tests/test_wx.c on the library's PC build: units one at a time and the
-  saved byte, the lines in each unit, every reason has words, the planner
+  saved byte, the lines in each unit (the world-source day and hour lines
+  too), every reason has words, the planner
   names only space weather with no position and the NWS grid point once a
   grid square is set, the record round-trips and a cut or damaged one is
   refused (and changes nothing).
+- shackbox-modes: `crates/weather` (the Open-Meteo reader, the planner's
+  world fallback, the request/path/buffer sizes) and `crates/shackbox-ffi`
+  (`weather_if`: an outside-coverage end-to-end test that fills the page
+  from an Open-Meteo answer).
 - tests/test_settings.c `test_wx_units_byte`: older files (version 1, 2
   and int17's 860-byte version 3, full of 0xFF) read the units 0 and
   Transmit OFF; a unit saved is read back.
@@ -72,6 +91,17 @@ empty lines and says why. Each visit reads WEATHER.BIN again.
 
 ## Not done
 
-- Fetching while the page is closed; an alert's full text; a FUNCTION key.
+- Fetching while the page is closed; an alert's full text.
+- The world forecast is not kept in the cache record (WEATHER.BIN): after a
+  restart outside the US the page re-fetches it (one extra `/points` 404
+  first). Persisting it is a later change (a cache version bump).
+- Outside the US the place line shows no city name (Open-Meteo gives only a
+  position); the grid note still shows when the position is from the grid.
+- A radar picture: a free global source (RainViewer) allows it for personal
+  use with attribution, but it is PNG map tiles that the radio cannot
+  render; not built. See docs/cloud/rc1-06-weather.md for the terms and the
+  recommendation.
 - Radio check: the page with a real record on the card, the units keys and
-  the setting kept over a restart, the reasons with Wi-Fi off and on.
+  the setting kept over a restart, the reasons with Wi-Fi off and on, a real
+  Open-Meteo answer outside the US (field names and the hourly block), and
+  the FUNCTION WX tile opening the page.

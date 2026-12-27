@@ -58,10 +58,11 @@ static void test_numbers(void)
     CHECK_STR(t, "2 days");
     wx_age_text(-1, t, sizeof t);
     CHECK_STR(t, "?");
-    for (int r = SBX_WX_RES_POINTS; r <= SBX_WX_RES_GEOMAG; r++)
+    for (int r = SBX_WX_RES_POINTS; r <= SBX_WX_RES_WORLD; r++)
         CHECK(strcmp(wx_res_name(r), "?") != 0);
+    CHECK_STR(wx_res_name(SBX_WX_RES_WORLD), "the forecast");
     CHECK_STR(wx_res_name(0), "?");
-    CHECK_STR(wx_res_name(10), "?");
+    CHECK_STR(wx_res_name(11), "?");
     CHECK_STR(wx_res_name(-3), "?");
 }
 
@@ -70,6 +71,8 @@ static void test_lines(void)
     struct sbx_wx_period p;
     struct sbx_wx_current c;
     struct sbx_wx_space s;
+    struct sbx_wx_day d;
+    struct sbx_wx_hour h;
     char t[160], small[12];
 
     sbx_wx_set_units_in(W, 0);
@@ -112,6 +115,34 @@ static void test_lines(void)
     s.r = -1;
     wx_space_text(&s, t, sizeof t);
     CHECK_STR(t, "SFI 152  Kp 2.33  A 8");
+
+    /* The world source's day and hour lines (high/low; the hour in UTC).
+     * 1766534400 is 2025-12-24 00:00 UTC, a Wednesday; 1766577600 is 12:00. */
+    sbx_wx_set_units_in(W, 0);          /* US units */
+    memset(&d, 0, sizeof d);
+    d.date = 1766534400u;
+    d.has_hi = 1, d.hi_x10 = 71, d.has_lo = 1, d.lo_x10 = -34;
+    d.pop = 60, d.wind_hi_x10 = 180, d.wind_dir = 315;
+    memcpy(d.wind_dir_name, "NW", 3);
+    memcpy(d.text, "Light rain", 11);
+    wx_day_text(W, &d, t, sizeof t);
+    CHECK_STR(t, "Wed  7/-3F  60%  NW 18 mph  Light rain");
+    d.has_lo = 0, d.pop = -1, d.wind_hi_x10 = -1, d.text[0] = 0;
+    wx_day_text(W, &d, t, sizeof t);
+    CHECK_STR(t, "Wed  7F");
+    wx_day_text(W, &d, small, sizeof small);   /* cut, still ended */
+    CHECK(strlen(small) < sizeof small);
+
+    memset(&h, 0, sizeof h);
+    h.time = 1766577600u;               /* 12:00 UTC */
+    h.has_temp = 1, h.temp_x10 = 53, h.pop = 20, h.wind_x10 = 148, h.wind_dir = 230;
+    memcpy(h.wind_dir_name, "SW", 3);
+    memcpy(h.text, "Overcast", 9);
+    wx_hour_text(W, &h, t, sizeof t);
+    CHECK_STR(t, "12z 5F  20%  SW 15 mph  Overcast");
+    h.has_temp = 0, h.pop = -1, h.wind_x10 = -1, h.text[0] = 0;
+    wx_hour_text(W, &h, t, sizeof t);
+    CHECK_STR(t, "12z");
 }
 
 /* the planner only says what it would fetch (the page asks it only with

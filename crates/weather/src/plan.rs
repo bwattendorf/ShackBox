@@ -37,14 +37,19 @@ pub enum Res {
     Kp = 7,
     F107 = 8,
     Geomag = 9,
+    /// Open-Meteo: current conditions, the daily forecast and the
+    /// hour-by-hour forecast in one answer, used outside NWS coverage
+    /// (see [`Planner::world`]).
+    World = 10,
 }
 
-pub const ALL: [Res; 9] = [
+pub const ALL: [Res; 10] = [
     Res::Points,
     Res::Alerts,
     Res::Forecast,
     Res::Stations,
     Res::Obs,
+    Res::World,
     Res::Scales,
     Res::Kp,
     Res::F107,
@@ -75,6 +80,8 @@ impl Res {
             Res::Scales => 3600,
             Res::Kp | Res::F107 => 3 * 3600,
             Res::Geomag => 12 * 3600,
+            // Open-Meteo updates about hourly.
+            Res::World => 3600,
         }
     }
 
@@ -128,11 +135,18 @@ struct Slot {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Planner {
-    slots: [Slot; 9],
+    slots: [Slot; 10],
     in_flight: Option<(Res, u32, Option<Pos>)>,
     last_request: Option<u32>,
     nws_hold: u32,
     swpc_hold: u32,
+    world_hold: u32,
+    /// This place is served by the world source (Open-Meteo), not the NWS:
+    /// set when `/points` says the place is outside NWS coverage, cleared
+    /// when `/points` later answers (an RV driven back into the US). While
+    /// it is set the NWS resources are not asked for (only `/points` on a
+    /// far move, to re-check coverage) and [`Res::World`] is fetched.
+    world: bool,
     /// Fetch once an hour with the page closed (the SET switch; OFF by
     /// default).
     pub background: bool,
@@ -189,11 +203,13 @@ impl Planner {
                 not_before: 0,
                 fresh_until: 0,
                 fails: 0,
-            }; 9],
+            }; 10],
             in_flight: None,
             last_request: None,
             nws_hold: 0,
             swpc_hold: 0,
+            world_hold: 0,
+            world: false,
             background: false,
             move_m: MOVE_M,
             point_pos: None,
@@ -254,12 +270,26 @@ impl Planner {
     }
 
     fn due(&self, r: Res, now: u32, page_open: bool, pos: Option<&Pos>) -> bool {
+        // The source in use gates which resources are asked for. On the
+        // world source the NWS is not asked for, except `/points` on a far
+        // move (to re-check whether the new place is in NWS coverage);
+        // off it, the world source is not asked for. SWPC (space weather)
+        // is global and is asked for either way.
+        let moved_point = self.moved(self.point_pos, pos);
+        if r == Res::World && !self.world {
+            return false;
+        }
+        if r.is_nws() && self.world && !(r == Res::Points && moved_point) {
+            return false;
+        }
         let s = self.slot(r);
         if now < s.not_before {
             return false;
         }
         let hold = if r.is_nws() {
             self.nws_hold
+        } else if r == Res::World {
+            self.world_hold
         } else {
             self.swpc_hold
         };
@@ -267,7 +297,7 @@ impl Planner {
             return false;
         }
         let ready = match r {
-            Res::Points | Res::Alerts => pos.is_some(),
+            Res::Points | Res::Alerts | Res::World => pos.is_some(),
             Res::Forecast | Res::Stations => self.have_point,
             Res::Obs => self.have_station,
             _ => true,
@@ -284,11 +314,17 @@ impl Planner {
             return age >= r.interval().max(BACKGROUND_INTERVAL) && now >= s.fresh_until;
         }
         let moved = match r {
-            Res::Points => self.moved(self.point_pos, pos),
+            Res::Points | Res::World => moved_point,
             Res::Alerts => self.moved(self.alerts_pos, pos),
             _ => false,
         };
         moved || (age >= r.interval() && now >= s.fresh_until)
+    }
+
+    /// Whether the current place is served by the world source (Open-Meteo)
+    /// rather than the NWS.
+    pub fn is_world(&self) -> bool {
+        self.world
     }
 
     /// What to fetch now, if anything. `pos` is where the radio is (from
@@ -342,6 +378,9 @@ impl Planner {
                 }
                 match r {
                     Res::Points => {
+                        // `/points` answered: this place is in NWS
+                        // coverage, so leave the world source.
+                        self.world = false;
                         place_changed = self.point_pos.is_none()
                             || self.moved(self.point_pos, asked_pos.as_ref())
                             || !self.have_point;
@@ -362,25 +401,36 @@ impl Planner {
                     }
                     Res::Alerts => self.alerts_pos = asked_pos.or(self.alerts_pos),
                     Res::Stations => self.have_station = true,
+                    // The world source's place, for move detection.
+                    Res::World => self.point_pos = asked_pos.or(self.point_pos),
                     _ => {}
                 }
                 LastErr::None
             }
             Outcome::Outside => {
-                // Treated as an answer for the place: ask again when moved
-                // or after a day.
+                // `/points` 404: the place is outside NWS coverage. Switch
+                // to the world source (Open-Meteo) rather than give up.
+                // Treated as an answer for the place: ask `/points` again
+                // only on a far move (to re-check coverage).
                 if let Some(s) = self.slot_mut(r) {
                     s.last_ok = now;
                     s.fails = 0;
                 }
                 if r == Res::Points {
+                    self.world = true;
                     if asked_pos.is_some() {
                         self.point_pos = asked_pos;
                     }
                     self.have_point = false;
                     self.have_station = false;
+                    // The world forecast is due now.
+                    if let Some(s) = self.slot_mut(Res::World) {
+                        s.last_ok = 0;
+                        s.fresh_until = 0;
+                        s.not_before = s.not_before.min(now);
+                    }
                 }
-                LastErr::Outside
+                LastErr::None
             }
             Outcome::RateLimited { retry_after } => {
                 let fails = self.slot(r).fails.saturating_add(1);
@@ -392,6 +442,8 @@ impl Planner {
                 }
                 if nws {
                     self.nws_hold = until;
+                } else if r == Res::World {
+                    self.world_hold = until;
                 } else {
                     self.swpc_hold = until;
                 }
@@ -410,7 +462,9 @@ impl Planner {
                 }
             }
         };
-        if nws {
+        // The "why no data" line follows whichever source gives the page's
+        // main forecast: the NWS, or the world source while it is in use.
+        if nws || r == Res::World {
             self.last_err = err;
         }
         place_changed
@@ -477,6 +531,20 @@ mod tests {
 
     const OK: Outcome = Outcome::Ok { max_age: None };
 
+    /// The resources asked for on the NWS path: everything but the world
+    /// source, which is fetched only outside NWS coverage (its own tests).
+    const NWS_PATH: [Res; 9] = [
+        Res::Points,
+        Res::Alerts,
+        Res::Forecast,
+        Res::Stations,
+        Res::Obs,
+        Res::Scales,
+        Res::Kp,
+        Res::F107,
+        Res::Geomag,
+    ];
+
     #[test]
     fn nothing_is_asked_for_while_wifi_is_down() {
         for (on, joined) in [(false, false), (false, true), (true, false)] {
@@ -492,7 +560,7 @@ mod tests {
         // Up: everything is asked for; down again: nothing more.
         let mut p = Planner::new();
         p.set_net(true, true);
-        assert_eq!(run(&mut p, T0, 120, true, Some(&A), OK).len(), ALL.len());
+        assert_eq!(run(&mut p, T0, 120, true, Some(&A), OK).len(), NWS_PATH.len());
         p.set_net(true, false);
         assert!(run(&mut p, T0 + 3600, 4 * 3600, true, Some(&A), OK).is_empty());
     }
@@ -525,7 +593,7 @@ mod tests {
         let mut p = up();
         let got = run(&mut p, T0, 120, true, Some(&A), OK);
         let order: Vec<_> = got.iter().map(|g| g.0).collect();
-        assert_eq!(order, ALL);
+        assert_eq!(order, NWS_PATH);
         // Requests at least MIN_GAP apart.
         assert!(got.windows(2).all(|w| w[1].1 - w[0].1 >= MIN_GAP));
         // Sitting still: nothing new until the alerts' 5 minutes run out.
@@ -550,7 +618,7 @@ mod tests {
     fn each_resource_no_more_often_than_its_interval() {
         let mut p = up();
         let got = run(&mut p, T0, 6 * 3600, true, Some(&A), OK);
-        for r in ALL {
+        for r in NWS_PATH {
             let n = count(&got, r);
             let most = 6 * 3600 / r.interval() + 1;
             assert!(n >= 1 && n as u32 <= most, "{r:?}: {n}");
@@ -571,7 +639,7 @@ mod tests {
         let mut p = up();
         p.background = true;
         let got = run(&mut p, T0, 6 * 3600, false, Some(&A), OK);
-        for r in ALL {
+        for r in NWS_PATH {
             let times: Vec<_> = got.iter().filter(|g| g.0 == r).map(|g| g.1).collect();
             assert!(!times.is_empty(), "{r:?}");
             assert!(
@@ -701,18 +769,105 @@ mod tests {
         assert_eq!(backoff(200), MAX_BACKOFF);
     }
 
+    /// Run the planner answering `/points` with [`Outcome::Outside`] and
+    /// everything else with `Ok`, so a place outside NWS coverage falls
+    /// onto the world source.
+    fn run_world(
+        p: &mut Planner,
+        from: u32,
+        secs: u32,
+        open: bool,
+        pos: Option<&Pos>,
+    ) -> Vec<(Res, u32)> {
+        let mut out = vec![];
+        for t in from..from + secs {
+            if let Some(r) = p.next(t, open, pos) {
+                p.started(r, t, pos);
+                let outcome = if r == Res::Points {
+                    Outcome::Outside
+                } else {
+                    OK
+                };
+                p.done(r, t, outcome);
+                out.push((r, t));
+            }
+        }
+        out
+    }
+
     #[test]
-    fn outside_the_us_is_not_asked_again_until_moved() {
+    fn outside_the_us_falls_onto_the_world_source() {
+        let mut p = up();
+        // First `/points` says the place is outside NWS coverage.
+        p.next(T0, true, Some(&A));
+        p.started(Res::Points, T0, Some(&A));
+        p.done(Res::Points, T0, Outcome::Outside);
+        assert!(p.is_world());
+        // Outside is no longer an error to show: the world source answers.
+        assert_eq!(p.last_err, LastErr::None);
+        // The world forecast is fetched; the NWS forecast/obs/alerts are
+        // not asked for while on the world source.
+        let got = run_world(&mut p, T0 + 1, 3600, true, Some(&A));
+        assert!(count(&got, Res::World) >= 1);
+        assert_eq!(count(&got, Res::Points), 0);
+        assert_eq!(count(&got, Res::Forecast), 0);
+        assert_eq!(count(&got, Res::Alerts), 0);
+        // Space weather is still fetched (global).
+        assert!(count(&got, Res::Scales) >= 1);
+    }
+
+    #[test]
+    fn world_forecast_refreshes_hourly_and_on_a_far_move() {
         let mut p = up();
         p.next(T0, true, Some(&A));
         p.started(Res::Points, T0, Some(&A));
         p.done(Res::Points, T0, Outcome::Outside);
-        assert_eq!(p.last_err, LastErr::Outside);
-        let got = run(&mut p, T0 + 1, 3600, true, Some(&A), OK);
-        assert_eq!(count(&got, Res::Points), 0);
-        assert_eq!(count(&got, Res::Forecast), 0);
-        let got = run(&mut p, T0 + 3601, 60, true, Some(&FAR), OK);
+        // One world fetch, then nothing for an hour.
+        let got = run_world(&mut p, T0 + 1, 3600, true, Some(&A));
+        assert_eq!(count(&got, Res::World), 1);
+        // After an hour, refreshed.
+        let got = run_world(&mut p, T0 + 3700, 120, true, Some(&A));
+        assert_eq!(count(&got, Res::World), 1);
+        // A far move re-checks NWS coverage (/points) and refetches the
+        // world forecast for the new place.
+        let got = run_world(&mut p, T0 + 4000, 120, true, Some(&FAR));
         assert_eq!(count(&got, Res::Points), 1);
+        assert!(count(&got, Res::World) >= 1);
+        assert!(p.is_world());
+    }
+
+    #[test]
+    fn driving_into_the_us_returns_to_the_nws() {
+        let mut p = up();
+        p.next(T0, true, Some(&A));
+        p.started(Res::Points, T0, Some(&A));
+        p.done(Res::Points, T0, Outcome::Outside);
+        assert!(p.is_world());
+        run_world(&mut p, T0 + 1, 100, true, Some(&A));
+        // A far move: /points now answers (back in NWS coverage).
+        let r = p.next(T0 + 200, true, Some(&FAR)).unwrap();
+        assert_eq!(r, Res::Points);
+        p.started(Res::Points, T0 + 200, Some(&FAR));
+        p.done(Res::Points, T0 + 200, OK);
+        assert!(!p.is_world());
+        // Now the NWS forecast is fetched and the world source is not.
+        let got = run(&mut p, T0 + 201, 300, true, Some(&FAR), OK);
+        assert!(count(&got, Res::Forecast) >= 1);
+        assert_eq!(count(&got, Res::World), 0);
+    }
+
+    #[test]
+    fn a_failed_world_fetch_shows_a_reason() {
+        let mut p = up();
+        p.next(T0, true, Some(&A));
+        p.started(Res::Points, T0, Some(&A));
+        p.done(Res::Points, T0, Outcome::Outside);
+        p.started(Res::World, T0 + 3, Some(&A));
+        p.done(Res::World, T0 + 3, Outcome::NoAnswer);
+        assert_eq!(p.last_err, LastErr::NoInternet);
+        p.started(Res::World, T0 + 100, Some(&A));
+        p.done(Res::World, T0 + 100, Outcome::RateLimited { retry_after: Some(30) });
+        assert_eq!(p.last_err, LastErr::RateLimited);
     }
 
     #[test]

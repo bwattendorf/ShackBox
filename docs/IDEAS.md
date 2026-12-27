@@ -1436,6 +1436,18 @@ Status: Planned.
   site workbench (In progress). Outside the US no source is chosen yet
   (the page says "US only"); the radar/precip map is not built (needs a
   source whose terms allow it).
+  RC1 update (job 06, branch cloud/rc1-06-weather; PC/host-tested, not on a
+  radio): the outside-US source is now wired. Open-Meteo is fetched when
+  /points says the place is outside NWS coverage (planner fallback), giving
+  current + daily + an hour-by-hour forecast; the WEATHER page shows the
+  next hours then the daily outlook, with the "Weather data by
+  Open-Meteo.com" credit (CC BY 4.0). A WX tile on the FUNCTION popup opens
+  the page. Radar picture: a free global source (RainViewer) allows personal
+  use with attribution but is PNG map tiles the radio cannot render, so it
+  is not built; terms and the recommendation are in
+  docs/cloud/rc1-06-weather.md. Still to do: the radio checks, persisting
+  the world forecast in the cache, a place name outside the US, and the
+  no-US-source gap is now closed.
 
 ### HamClock web page
 

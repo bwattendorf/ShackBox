@@ -10,6 +10,7 @@ use weather::fetch::{self, End, Fetch, Progress, Reply, Unreadable};
 use weather::http::{self, Response};
 use weather::jsonr;
 use weather::nws::{self, Forecast};
+use weather::openmeteo;
 use weather::plan::{Outcome, Res};
 use weather::swpc::{File, SpaceWx};
 
@@ -50,6 +51,13 @@ fn read(r: Res, body: &[u8]) -> String {
         }
         Res::Stations => format!("{:?}", nws::parse_stations(body)),
         Res::Obs => format!("{:?}", nws::parse_obs(body)),
+        Res::World => {
+            let mut f: openmeteo::Forecast<4> = openmeteo::Forecast::new();
+            let mut h: openmeteo::Hourly<12> = openmeteo::Hourly::new();
+            let fr = f.parse_into(body);
+            let hr = h.parse_into(body);
+            format!("{fr:?} {f:?} {hr:?} {h:?}")
+        }
         Res::Scales | Res::Kp | Res::F107 | Res::Geomag => {
             let f = match r {
                 Res::Scales => File::ScalesJson,
@@ -86,6 +94,7 @@ fn url_of(r: Res) -> &'static [u8] {
         Res::Forecast => b"https://api.weather.gov/gridpoints/PHI/35,102/forecast",
         Res::Stations => b"https://api.weather.gov/gridpoints/PHI/35,102/stations",
         Res::Obs => b"https://api.weather.gov/stations/KUKT/observations/latest",
+        Res::World => b"https://api.open-meteo.com/v1/forecast?latitude=40.5&longitude=-75.5&current=temperature_2m&daily=weather_code&hourly=temperature_2m&forecast_hours=12&forecast_days=4&timeformat=unixtime&timezone=GMT",
         Res::Scales => weather::request::SWPC_SCALES.as_bytes(),
         Res::Kp => weather::request::SWPC_KP.as_bytes(),
         Res::F107 => weather::request::SWPC_F107.as_bytes(),
@@ -93,9 +102,12 @@ fn url_of(r: Res) -> &'static [u8] {
     }
 }
 
-const FILES: [(&str, Res); 12] = [
+const FILES: [(&str, Res); 13] = [
     ("points.http", Res::Points),
     ("forecast.http", Res::Forecast),
+    // Open-Meteo (the world source outside NWS coverage): current, daily
+    // and hourly in one answer, reduced with the Open-Meteo key set.
+    ("world.http", Res::World),
     ("alerts.http", Res::Alerts),
     ("alerts_many.http", Res::Alerts),
     ("stations.http", Res::Stations),
