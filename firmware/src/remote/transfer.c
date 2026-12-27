@@ -76,15 +76,19 @@
 #define GET_PART 4096u                  /* get: read from the card this much at a time */
 #define DEFAULT_DATE 0x5B87             /* 2025-12-07, for a put without one */
 #define GR2_BASE REG32(0xFCFF770C)      /* VDC5: the frame buffer on show */
-#define PIECE_MAX 0x100000u             /* a big put: written a MB at a time, or the room (stage_mem.h) */
+/* a big put: written this much at a time, or the room (stage_mem.h). The
+ * remote task, and with it the USB console, waits for the card meanwhile:
+ * by his figures about 0.1 s a piece, not most of a second (F4JGF's size,
+ * github.com/Sebradio/Open705 a051c386, MIT) */
+#define PIECE_MAX 0x20000u
 
 /* Icom's files, checked by their SHA-256 only when held whole (icom_data),
  * fit the smallest room, APP.BIN's USB window */
 _Static_assert(SDP_FPGA_MAX <= STAGE_USB_SIZE && SDP_DSPPROG_MAX <= STAGE_USB_SIZE,
                "Icom's FPGA.BIN and DSPPROG.BIN held whole by put");
 
-/* a big put's piece: the program's room in the staging area, at most a MB
- * (a whole number of clusters on any card: 768 KB is 12 of 64 KB) */
+/* a big put's piece: at most the program's room in the staging area (a
+ * whole number of clusters on any card: 128 KB is 2 of 64 KB) */
 static uint32_t piece(void)
 {
     return STAGE_ROOM < PIECE_MAX ? STAGE_ROOM : PIECE_MAX;
