@@ -1494,6 +1494,10 @@ the signal. It shapes digital-voice transmit (D-STAR, DMR, YSF and the
 rest); SSB/FM voice shaping is still to come. It keys nothing by itself.
 Status: **PC-tested, radio check pending**.
 
+**The Wi-Fi password** (SET > WLAN Set > EDIT) is typed as stars; the SHOW key
+beside it shows it until HIDE, and it starts with stars each time. Status:
+**PC-tested, radio check pending**.
+
 #### SET > Setup Wizard
 
 A few screens that get a new radio going. It opens by itself once, at the

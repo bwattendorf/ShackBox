@@ -25,6 +25,7 @@
 
 enum { K_OFF, K_ON, K_SCAN, K_EDIT, K_SSID, K_RETURN, K_RESCAN, K_LIST_CLOSE, K_ROOTS, K_ROOTS_OFF, K_ROOTS_ON, K_ROOTS_CLOSE };
 enum kbd_for { KBD_NONE, KBD_SSID, KBD_PASS };
+#define SHOW_W 84                       /* the password's SHOW key */
 
 static struct {
     lv_obj_t *root;
@@ -346,6 +347,19 @@ static void on_kbd(lv_event_t *e)
     close_keyboard();
 }
 
+/* SHOW / HIDE beside the password: stars, or what was typed. Each time the
+ * keyboard opens it starts with stars */
+static void on_show(lv_event_t *e)
+{
+    bool hide;
+
+    if (!w.kbd_ta || w.kbd_for != KBD_PASS)
+        return;
+    hide = !lv_textarea_get_password_mode(w.kbd_ta);
+    lv_textarea_set_password_mode(w.kbd_ta, hide);
+    lv_label_set_text(lv_event_get_user_data(e), hide ? tr(STR_WLAN_SHOW) : tr(STR_WLAN_HIDE));
+}
+
 static void open_keyboard(enum kbd_for what, const char *title)
 {
     lv_obj_t *t, *kb;
@@ -361,8 +375,21 @@ static void open_keyboard(enum kbd_for what, const char *title)
     lv_textarea_set_one_line(w.kbd_ta, true);
     lv_textarea_set_max_length(w.kbd_ta, what == KBD_SSID ? WIFI_SSID_MAX : WIFI_PASS_MAX);
     lv_obj_set_style_text_font(w.kbd_ta, &ui_font_bold_16, 0);
-    lv_obj_set_size(w.kbd_ta, LV_HOR_RES - 20, 36);
+    lv_obj_set_size(w.kbd_ta, LV_HOR_RES - 20 - (what == KBD_PASS ? SHOW_W + 6 : 0), 36);
     lv_obj_set_pos(w.kbd_ta, 10, 24);
+    if (what == KBD_PASS) {
+        lv_obj_t *k = ui_box(w.kbd_panel, LV_HOR_RES - 10 - SHOW_W, 24, SHOW_W, 36), *l;
+
+        lv_textarea_set_password_bullet(w.kbd_ta, "*");
+        lv_textarea_set_password_show_time(w.kbd_ta, 0);        /* never the last key, only SHOW */
+        lv_textarea_set_password_mode(w.kbd_ta, true);
+        ui_tile_style(k, UI_TILE_NORMAL);
+        lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+        lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+        l = ui_text(k, &ui_font_semi_14, UI_FG, tr(STR_WLAN_SHOW));
+        lv_obj_center(l);
+        lv_obj_add_event_cb(k, on_show, LV_EVENT_CLICKED, l);
+    }
     kb = lv_keyboard_create(w.kbd_panel);
     lv_obj_set_size(kb, LV_HOR_RES, ph - 66);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);

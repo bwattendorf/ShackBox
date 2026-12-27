@@ -829,6 +829,8 @@ enum str_id {
     STR_WLAN_PASSWORD_EMPTY_AN_OPEN,
     STR_WLAN_NETWORK_NAME_SSID,
     STR_WLAN_PASSWORD_FOR,
+    STR_WLAN_SHOW,
+    STR_WLAN_HIDE,
     STR_WLAN_SCANNING,
     STR_WLAN_NO_NETWORK_HEARD,
     STR_WLAN_WPA,
@@ -3923,7 +3925,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2623
+#define STR_N_BASE 2625
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4750,6 +4752,8 @@ enum str_id {
 #define STR_WLAN_PASSWORD_EMPTY_AN_OPEN_EN "Password (empty: an open network)"
 #define STR_WLAN_NETWORK_NAME_SSID_EN "Network name (SSID)"
 #define STR_WLAN_PASSWORD_FOR_EN "Password for %s"
+#define STR_WLAN_SHOW_EN "SHOW"
+#define STR_WLAN_HIDE_EN "HIDE"
 #define STR_WLAN_SCANNING_EN "Scanning..."
 #define STR_WLAN_NO_NETWORK_HEARD_EN "No network heard"
 #define STR_WLAN_WPA_EN "WPA"
@@ -8665,6 +8669,8 @@ static const char *const lang_key_names[STR_N] = {
     "WLAN_PASSWORD_EMPTY_AN_OPEN",
     "WLAN_NETWORK_NAME_SSID",
     "WLAN_PASSWORD_FOR",
+    "WLAN_SHOW",
+    "WLAN_HIDE",
     "WLAN_SCANNING",
     "WLAN_NO_NETWORK_HEARD",
     "WLAN_WPA",
