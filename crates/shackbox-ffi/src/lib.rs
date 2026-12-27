@@ -33,9 +33,9 @@ pub mod civ_if;
 pub mod codeplug_if;
 pub mod contest_if;
 pub mod crossmode_if;
-pub mod tq8_if;
 pub mod cw_if;
 pub mod cw_sidetone_if;
+pub mod dmrt_if;
 pub mod dpmr_if;
 pub mod dvdir_if;
 pub mod eq_if;
@@ -48,6 +48,7 @@ pub mod mqtt_if;
 pub mod msk144_if;
 pub mod ncdxf_if;
 pub mod needed_if;
+pub mod nxdnt_if;
 pub mod p25p2_if;
 pub mod p25t_if;
 pub mod pota_if;
@@ -56,6 +57,7 @@ pub mod prop_if;
 pub mod rotator_if;
 pub mod route_if;
 pub mod rptdir_if;
+pub mod tq8_if;
 pub mod track_if;
 pub mod xara_heap;
 pub mod xara_if;
@@ -713,6 +715,8 @@ mod abi_guard {
             include_str!("lookup_if.rs"),
             include_str!("xara_if.rs"),
             include_str!("xara_heap.rs"),
+            include_str!("dmrt_if.rs"),
+            include_str!("nxdnt_if.rs"),
             include_str!("p25t_if.rs"),
             include_str!("p25p2_if.rs"),
             include_str!("net_if.rs"),

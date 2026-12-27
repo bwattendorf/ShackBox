@@ -1022,6 +1022,16 @@ Status: In progress.
   encrypted calls skipped (other modes don't flag encryption);
   SCANLOG.CSV heard log (rotates at 64 KB). 7.3 KB heap only while
   scanning. Trunking: phase 2.
+  Trunk following (2026-12-26, RC1 job 19, shackbox-modes, host-tested, NOT
+  on a radio): P25 Phase 1 (crates/p25trunk) and now DMR Tier III
+  (crates/dmrtrunk) and NXDN Type-C (crates/nxdntrunk) over a shared
+  receive-only follower (crates/trunkfollow), with the C interface
+  (sbx_p25t_* / sbx_dmrt_* / sbx_nxdnt_*). Receive only, clear calls only;
+  band plan from the operator's file for DMR/NXDN. P25 Phase 2 (TDMA) voice
+  framing is built (crates/p25p2, sbx_p25p2_*). Left for the laptop: the
+  firmware TRUNK.CSV readers and page wiring, and the radio checks (the DMR
+  CSBK CRC mask, the NXDN CRC convention, the grant field positions). See
+  firmware/docs/SCANNER.md and docs/cloud/rc1-19-trunking.md.
   Channel lists: the user's own file on the card (a simple CSV, documented),
   plus an import of CHIRP-style CSV; no frequency database is shipped
   (RadioReference's data may not be redistributed: check its terms before
