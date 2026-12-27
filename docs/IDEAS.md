@@ -134,6 +134,34 @@ operator's own key press, Transmit ON, every protection as it is, a time
 limit, and a safety review before the first try. Goes together with the
 AH-705's start line.
 
+### ShackBox SDK: build your own app
+
+Status: planned for v1.0.0-rc.2 (Bruce, 2026-12-27). A package with which
+anyone can write a ShackBox card app without our source tree. Much of it is
+there: the app kit (`firmware/src/apps/kit`), the app to copy
+(`apps/template`), the file format and its checks (firmware/docs/APPS.md,
+APP_PLATFORM.md) and the simulator. To do:
+
+- One download: the kit's headers and code, the linker script, the shackbox-modes
+  library built for the radio with its headers, the template, the tool that
+  makes a checked NAME.BIN, and the licences of all of it.
+- One command each to build an app, to run it in the simulator on a PC and to
+  copy it to the card; Windows, macOS and Linux.
+- A numbered interface: which calls an app may use and which stay the same
+  from release to release; an app says which it was built for, and the APPS
+  page says so when the radio's is too old.
+- A guide with three worked examples: a page with keys, a receiver that
+  decodes, one that reads and writes the card. An app of no more than the
+  guide's steps built from the package alone, on a clean PC, is the test.
+- Transmit: receive only first. An app has the whole radio while it runs, so
+  the header's transmit mark is a label, not a lock: how the band plan, the
+  power limit, SWR, heat and the key-down time hold for an app that we did
+  not write needs a design and a safety review before the SDK offers it.
+- Apps from others: the APPS page says who made an app and that we have not
+  checked it.
+- Laid out so that another radio (the IC-7300 study, cloud/ic7300) can have
+  its own drivers under the same interface where that is possible.
+
 ### Fix: "NXDN heard" with nobody there
 
 Status: PC-tested, radio check pending (2026-12-26). The NXDN receiver began a
