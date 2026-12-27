@@ -18,6 +18,11 @@ against its source before building on it.
   blog (9H1LO, 2026-12-03) that did not reproduce it; the European package not
   checked [Comm]. Not confirmed, but plan as if it is true. Details and what
   would settle it: `IC7110.md` section 2.
+- **M9XDT's Part 2 (added 2026-12-27):** the same researcher reports five
+  component signatures and the Japanese package signature good offline, separate
+  Main CPU and RF CPU programs, regional structures, and a CR2032 backup battery
+  inside [Comm]. The same source as above, so still not confirmed:
+  `M9XDT_R17.md`.
 - **Parts of 1.02 (added 2026-12-24, Icom's page):** Main CPU 1.02, Front CPU
   1.00, Main DSP Program and Data 1.00, RF CPU 1.00, RF DSP Program 1.02 and
   Data 1.00, RF FPGA 1.00, RF DV DSP 1.00, GPS, Bluetooth, Wi-Fi [Icom]. So

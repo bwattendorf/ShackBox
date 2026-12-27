@@ -17,12 +17,13 @@ here was opened for this list.**
 
 ## For the IC-7110 itself
 
-**No custom firmware exists for it in public.** Two things do:
+**No custom firmware exists for it in public.** Three things do:
 
 | Project | What it is | Proven | Last push | Licence |
 |---|---|---|---|---|
 | [M9XDT Icom-Reader](https://github.com/Craig-M-M9XDT/Icom-Reader) | Windows tool: reads the radio's ID over CI-V and records chip markings from a photo | No: its page says no live IC-7110 was used | 2026-12-22 | none |
 | Craig Magee's signature check, told by [9H1LO](https://www.9h1lo.net/index.php/2026/12/03/icom-signed-firmware-amateur-radio-experimentation/) | Report that the Japanese 1.02 package is signed (ECDSA P-384) | Offline check only; 9H1LO did not reproduce it | article 2026-12-03 | text only |
+| M9XDT, IC-7110 research Part 2 (R17), summed up in `M9XDT_R17.md` | Research on the 1.02 packages and the hardware: signatures, regional structures, backup battery. Names a repository, Icom-Research, that the cloud session could not read | Offline only; the firmware findings are not confirmed on a radio | December 2026 | not known |
 
 ## Icom radios
 
