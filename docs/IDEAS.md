@@ -543,6 +543,18 @@ Wanted:
 - Library first (crates/codeplug, PC tests), then the builder, then the
   radio's pages.
 
+RC1 (job 10, cloud/rc1-10-site-tools): the browser code plug builder now
+also exports to an **Icom memory CSV** (CS-705 / `Csv\MemoryCh`;
+round-trips through our own importer) and a **Yaesu FTM-6000 ADMS CSV**
+(analog FM/AM only, the one cleanly published Yaesu layout; golden-tested,
+no importer to round-trip, not checked against ADMS or a radio). A Yaesu
+ADMS *import* is still deferred (no single ADMS format). The builder and
+the other browser tools (map maker, presets editor, theme editor) are
+published as pages of the site under `site/tools/`, byte-identical to the
+`web/` tools; everything in the browser, nothing uploaded
+(docs/cloud/rc1-10-site-tools.md). The code plug's own card format and the
+radio's pages are still the remaining work.
+
 ### JS8Call (JS8)
 
 Status: In progress (issue #125).

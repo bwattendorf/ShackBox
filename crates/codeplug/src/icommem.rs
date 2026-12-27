@@ -22,7 +22,10 @@
 
 use crate::csv::Record;
 use crate::directory::{add_imported, name16, num_fix, rows, unset, Notes};
-use crate::{text_of, trim, Book, ChanCol, ChanRow, File, Options, Sink, Why, NAME_LEN};
+use crate::{
+    text_of, trim, Book, ChanCol, ChanRow, Channel, File, Mode, Options, Out, Sink, Sq, Why,
+    NAME_LEN,
+};
 
 const GN: usize = 0;
 const GNAME: usize = 1;
@@ -252,4 +255,207 @@ pub fn import(text: &[u8], book: &mut Book, opts: &Options, rec: &mut Record, si
             }
         },
     );
+}
+
+// ------------------------------------------------------------------ export
+
+/// The first-block columns of the memory-channel CSV we write, in the
+/// order and with the names a real IC-705 memory export uses (the second,
+/// `(2)`, split block is not written: a split is kept as a repeater
+/// `Dup`/`Offset` instead, see [`write`]). Matched by [`import`]'s aliases
+/// (docs/PROVENANCE.md).
+pub const MEM_HEADS: [&str; 23] = [
+    "Group No",
+    "Group Name",
+    "CH No",
+    "Name",
+    "SEL",
+    "Frequency",
+    "Dup",
+    "Offset",
+    "Mode",
+    "DATA",
+    "Filter",
+    "TONE",
+    "Repeater Tone",
+    "TSQL Frequency",
+    "DTCS Code",
+    "DTCS Polarity",
+    "DV SQL",
+    "DV CSQL Code",
+    "Your Call Sign",
+    "RPT1 Call Sign",
+    "RPT2 Call Sign",
+    "Split",
+    "Frequency(2)",
+];
+
+/// Is a channel one an Icom memory file can hold (an analog voice/CW/RTTY
+/// mode, FM broadcast, or D-STAR)? The digital-voice network modes (DMR,
+/// YSF, P25, NXDN, M17) are left out, reported by [`crate::export::report`].
+/// This is the same set CHIRP holds, so the two exports leave out the same
+/// channels.
+fn mem_channel(c: &Channel) -> bool {
+    matches!(
+        c.mode,
+        Mode::Fm | Mode::Wfm | Mode::Am | Mode::Usb | Mode::Lsb | Mode::Cw | Mode::Rtty | Mode::Dv
+    )
+}
+
+/// The MODE token for a channel: "FM"/"FM-N" for FM, else the plain mode
+/// name ("AM", "USB", "WFM", "DV", ...).
+fn mem_mode(c: &Channel) -> &'static [u8] {
+    match c.mode {
+        Mode::Fm => {
+            if c.narrow {
+                b"FM-N"
+            } else {
+                b"FM"
+            }
+        }
+        m => m.name().as_bytes(),
+    }
+}
+
+/// Write a DCS code as three octal-style digits ("023", "754"), the form
+/// the DTCS Code column uses.
+fn dcs_digits(o: &mut Out, code: u16) {
+    o.put(&[
+        b'0' + ((code >> 6) & 7) as u8,
+        b'0' + ((code >> 3) & 7) as u8,
+        b'0' + (code & 7) as u8,
+    ]);
+}
+
+/// Write an Icom memory-channel CSV (CS-705 / the IC-705's own
+/// `Csv\MemoryCh` export). Each analog FM/NFM/AM/SSB/CW/RTTY/WFM and
+/// D-STAR channel becomes one row, numbered in book order; its group is
+/// the first zone that holds it.
+///
+/// What is kept and what is not:
+/// - FM/NFM keeps a CTCSS tone (TONE / TSQL) or a DCS code (DTCS Code and
+///   Polarity); a DCS channel whose transmit and receive codes differ
+///   keeps the transmit code only (reported by [`crate::export::report`]).
+/// - A repeater shift is written as `Dup` DUP+/DUP- with `Offset`; the
+///   `Split` second block is not used.
+/// - A receive-only channel (TX OFF) is written as simplex (the memory
+///   format has no transmit-off mark), reported.
+/// - D-STAR keeps Your Call Sign / RPT1 / RPT2; a reflector link is not a
+///   memory field, so Your Call Sign is CQCQCQ and the link is reported.
+///
+/// This round-trips through this crate's own [`import`] with no refusals;
+/// it is **not** verified against a real CS-705 or an IC-705. Bytes
+/// written, or `None` if `out` is too small. The delimiter is a comma with
+/// a `.` decimal; some installs use `;` with a decimal comma, which
+/// [`import`] also reads.
+pub fn write(book: &Book, out: &mut [u8]) -> Option<usize> {
+    let mut o = Out::new(out);
+    for (i, h) in MEM_HEADS.iter().enumerate() {
+        if i > 0 {
+            o.put(b",");
+        }
+        o.put(h.as_bytes());
+    }
+    o.put(b"\r\n");
+    for c in book.channels() {
+        if !mem_channel(c) {
+            continue;
+        }
+        let dv = c.mode == Mode::Dv;
+        // Group No, Group Name (the first zone that holds the channel)
+        match crate::icom::zone_of(book, c.ch) {
+            Some((no, name)) => {
+                o.num(no);
+                o.put(b",");
+                o.field(name);
+            }
+            None => o.put(b","),
+        }
+        o.put(b",");
+        // CH No
+        o.num(c.ch.into());
+        o.put(b",");
+        // Name
+        o.field(c.name.as_bytes());
+        // SEL, (empty), ...
+        o.put(b",OFF,");
+        // Frequency
+        o.mhz(c.rx_hz);
+        o.put(b",");
+        // Dup, Offset (a repeater shift; a receive-only channel is simplex)
+        if c.tx_hz != 0 && c.tx_hz > c.rx_hz {
+            o.put(b"DUP+,");
+            o.mhz(c.tx_hz - c.rx_hz);
+        } else if c.tx_hz != 0 && c.tx_hz < c.rx_hz {
+            o.put(b"DUP-,");
+            o.mhz(c.rx_hz - c.tx_hz);
+        } else {
+            o.put(b"OFF,");
+        }
+        o.put(b",");
+        // Mode, DATA, Filter
+        o.put(mem_mode(c));
+        o.put(b",OFF,1,");
+        // TONE, Repeater Tone, TSQL Frequency, DTCS Code, DTCS Polarity
+        if !dv {
+            let tone = |s: Sq| matches!(s, Sq::Tone(_));
+            let dcs = |s: Sq| matches!(s, Sq::Dcs { .. });
+            if tone(c.tx_sq) && c.tx_sq == c.rx_sq {
+                o.put(b"TSQL,");
+                o.sq(c.tx_sq);
+                o.put(b",");
+                o.sq(c.tx_sq);
+                o.put(b",,"); // no DTCS code / polarity
+            } else if tone(c.tx_sq) {
+                o.put(b"TONE,");
+                o.sq(c.tx_sq);
+                o.put(b",,,,"); // Repeater Tone only
+            } else if dcs(c.tx_sq) || dcs(c.rx_sq) {
+                // DTCS: one shared code (the transmit code when present);
+                // polarity from the transmit/receive inversions.
+                let (tcode, ti) = match c.tx_sq {
+                    Sq::Dcs { code, inverted } => (Some(code), inverted),
+                    _ => (None, false),
+                };
+                let (rcode, ri) = match c.rx_sq {
+                    Sq::Dcs { code, inverted } => (Some(code), inverted),
+                    _ => (None, false),
+                };
+                let code = tcode.or(rcode).unwrap_or(0);
+                o.put(b"DTCS,,,"); // Repeater Tone / TSQL Frequency empty
+                dcs_digits(&mut o, code);
+                o.put(b",");
+                if ti == ri {
+                    o.put(if ti { b"BOTH R" } else { b"BOTH N" });
+                } else {
+                    o.put(b"T");
+                    o.put(if ti { b"R" } else { b"N" });
+                    o.put(b"-R");
+                    o.put(if ri { b"R" } else { b"N" });
+                }
+                o.put(b",");
+            } else {
+                o.put(b"OFF,,,,,");
+            }
+        } else {
+            o.put(b"OFF,,,,,");
+        }
+        // DV SQL, DV CSQL Code
+        o.put(b",,");
+        // Your Call Sign, RPT1 Call Sign, RPT2 Call Sign
+        if dv {
+            // A plain memory UR is CQCQCQ: a reflector link is not a memory
+            // field (reported by export::report). RPT1/RPT2 are kept.
+            o.put(b"CQCQCQ,");
+            o.field(c.rpt1.as_bytes());
+            o.put(b",");
+            o.field(c.rpt2.as_bytes());
+        } else {
+            o.put(b",,");
+        }
+        // Split, Frequency(2)
+        o.put(b",OFF,");
+        o.put(b"\r\n");
+    }
+    o.done()
 }

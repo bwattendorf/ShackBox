@@ -1,0 +1,9 @@
+Group No,Group Name,CH No,Name,SEL,Frequency,Dup,Offset,Mode,DATA,Filter,TONE,Repeater Tone,TSQL Frequency,DTCS Code,DTCS Polarity,DV SQL,DV CSQL Code,Your Call Sign,RPT1 Call Sign,RPT2 Call Sign,Split,Frequency(2)
+1,Test Site,1,Q1RPT FM,OFF,146.940,DUP-,0.600,FM,OFF,1,TSQL,100.0,100.0,,,,,,,OFF,
+1,Test Site,3,Q1RPT DV,OFF,145.130,DUP-,0.600,DV,OFF,1,OFF,,,,,,,CQCQCQ,Q1RPT  B,Q1RPT  G,OFF,
+1,Test Site,4,Q1RPT REF,OFF,145.130,DUP-,0.600,DV,OFF,1,OFF,,,,,,,CQCQCQ,Q1RPT  B,Q1RPT  G,OFF,
+3,Simplex,10,Simplex 2m,OFF,146.520,OFF,,FM,OFF,1,OFF,,,,,,,,,,OFF,
+,,11,NOAA,OFF,162.550,OFF,,WFM,OFF,1,OFF,,,,,,,,,,OFF,
+,,12,Out of band,OFF,150.000,OFF,,FM,OFF,1,OFF,,,,,,,,,,OFF,
+3,Simplex,13,"Quoted, name",OFF,446.000,OFF,,FM-N,OFF,1,DTCS,,,023,BOTH N,,,,,,OFF,
+,,27,Free simplex,OFF,146.550,OFF,,FM,OFF,1,OFF,,,,,,,,,,OFF,

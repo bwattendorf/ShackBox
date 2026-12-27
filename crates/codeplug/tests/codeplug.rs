@@ -831,6 +831,96 @@ fn icom_export() {
 }
 
 #[test]
+fn icommem_export() {
+    use chirp::Mode;
+    let mut sp = Space::new(1000);
+    let mut book = sp.book();
+    load_own(&mut book, &own_files());
+    let mut buf = vec![0u8; 1 << 20];
+    let n = codeplug::icommem::write(&book, &mut buf).expect("fits");
+    golden("own.icommem.csv", &buf[..n]);
+
+    // round trip: the memory CSV read back through our own importer refuses
+    // nothing (only notes >= 40 are allowed, e.g. a receive-only channel).
+    let mut sp2 = Space::new(1000);
+    let mut b2 = sp2.book();
+    let mut rec = Box::new(Record::new());
+    let mut whys: Vec<u8> = Vec::new();
+    {
+        let mut put = |p: Problem| whys.push(p.why as u8);
+        let mut sink = Sink::new(&mut put);
+        codeplug::icommem::import(&buf[..n], &mut b2, &opts(), &mut rec, &mut sink);
+        b2.finish(&mut sink);
+    }
+    assert!(
+        whys.iter().all(|&w| w >= 40),
+        "Icom memory round trip refused a row: {whys:?}"
+    );
+    // only analog FM/WFM/AM/SSB/CW/RTTY and D-STAR channels are written
+    // (the same set CHIRP holds); the digital network modes are left out.
+    let exported = book
+        .channels()
+        .iter()
+        .filter(|c| {
+            matches!(
+                c.mode,
+                Mode::Fm
+                    | Mode::Wfm
+                    | Mode::Am
+                    | Mode::Usb
+                    | Mode::Lsb
+                    | Mode::Cw
+                    | Mode::Rtty
+                    | Mode::Dv
+            )
+        })
+        .count();
+    let data_lines = String::from_utf8(buf[..n].to_vec())
+        .unwrap()
+        .split("\r\n")
+        .filter(|l| !l.is_empty())
+        .count()
+        - 1;
+    assert_eq!(data_lines, exported, "Icom memory channel count");
+    assert!(exported < book.channels().len(), "some modes were skipped");
+}
+
+#[test]
+fn adms_export() {
+    use chirp::Mode;
+    let mut sp = Space::new(1000);
+    let mut book = sp.book();
+    load_own(&mut book, &own_files());
+    let mut buf = vec![0u8; 1 << 20];
+    let n = codeplug::adms::write(&book, &mut buf).expect("fits");
+    golden("own.adms.csv", &buf[..n]);
+
+    // No Yaesu importer exists to round-trip against; check the documented
+    // shape instead: every line has 19 comma-separated fields and ends in 0.
+    let text = String::from_utf8(buf[..n].to_vec()).unwrap();
+    let lines: Vec<&str> = text.split("\r\n").filter(|l| !l.is_empty()).collect();
+    assert!(!lines.is_empty(), "ADMS export has lines");
+    for (i, l) in lines.iter().enumerate() {
+        let fields: Vec<&str> = l.split(',').collect();
+        assert_eq!(fields.len(), 19, "line {i} has 19 fields: {l}");
+        assert_eq!(fields[0], &(i + 1).to_string(), "channel numbered from 1");
+        assert_eq!(fields[18], "0", "line {i} ends in zero");
+        assert!(
+            fields[5] == "FM" || fields[5] == "AM",
+            "line {i} mode FM or AM: {l}"
+        );
+    }
+    // only analog FM/NFM and AM channels are written
+    let exported = book
+        .channels()
+        .iter()
+        .filter(|c| matches!(c.mode, Mode::Fm | Mode::Am))
+        .count();
+    assert_eq!(lines.len(), exported, "ADMS channel count");
+    assert!(exported < book.channels().len(), "some modes were skipped");
+}
+
+#[test]
 fn export_report_lists_what_each_target_drops() {
     use chirp::Mode;
     let mut sp = Space::new(1000);
@@ -855,9 +945,27 @@ fn export_report_lists_what_each_target_drops() {
         anytone.contains(&format!("{left_out}DV channel left out")),
         "AnyTone section should drop the DV channel:\n{anytone}"
     );
-    let icom = text.split("Icom repeater list:").nth(1).unwrap();
+    let icom = text
+        .split("Icom repeater list:")
+        .nth(1)
+        .unwrap()
+        .split("Icom memory CSV:")
+        .next()
+        .unwrap();
     assert!(
         !icom.contains(&format!("{left_out}DV channel left out")),
         "Icom should keep the DV channel:\n{icom}"
+    );
+    // The Icom memory CSV also keeps a D-STAR channel.
+    let icommem = text
+        .split("Icom memory CSV:")
+        .nth(1)
+        .unwrap()
+        .split("Yaesu FTM-6000 ADMS:")
+        .next()
+        .unwrap();
+    assert!(
+        !icommem.contains(&format!("{left_out}DV channel left out")),
+        "Icom memory CSV should keep the DV channel:\n{icommem}"
     );
 }

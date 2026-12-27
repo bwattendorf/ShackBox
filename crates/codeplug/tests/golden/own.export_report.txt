@@ -45,3 +45,33 @@ Icom repeater list: analog FM and D-STAR
   CH 13 Quoted, name: DCS tone left out
   CH 22 YSF local: YSF channel left out
   CH 27 Free simplex: transmit rule left out
+Icom memory CSV: analog FM/WFM/AM/SSB/CW/RTTY and D-STAR
+  CH 1 Q1RPT FM: transmit rule left out
+  CH 2 Q1RPT DMR TG9: DMR channel left out
+  CH 4 Q1RPT REF: reflector link left out (set to CQCQCQ)
+  CH 5 YSF ROOM: YSF channel left out
+  CH 6 P25 TG10200: P25 channel left out
+  CH 7 NXDN 65000: NXDN channel left out
+  CH 8 M17 REFLECT: M17 channel left out
+  CH 9 M17 CALL: M17 channel left out
+  CH 11 NOAA: receive-only kept as simplex
+  CH 22 YSF local: YSF channel left out
+  CH 27 Free simplex: transmit rule left out
+Yaesu FTM-6000 ADMS: analog FM and AM
+  CH 1 Q1RPT FM: name cut to 6 characters
+  CH 1 Q1RPT FM: transmit rule left out
+  CH 2 Q1RPT DMR TG9: DMR channel left out
+  CH 3 Q1RPT DV: DV channel left out
+  CH 4 Q1RPT REF: DV channel left out
+  CH 5 YSF ROOM: YSF channel left out
+  CH 6 P25 TG10200: P25 channel left out
+  CH 7 NXDN 65000: NXDN channel left out
+  CH 8 M17 REFLECT: M17 channel left out
+  CH 9 M17 CALL: M17 channel left out
+  CH 10 Simplex 2m: name cut to 6 characters
+  CH 11 NOAA: WFM channel left out
+  CH 12 Out of band: name cut to 6 characters
+  CH 13 Quoted, name: name cut to 6 characters
+  CH 22 YSF local: YSF channel left out
+  CH 27 Free simplex: name cut to 6 characters
+  CH 27 Free simplex: transmit rule left out

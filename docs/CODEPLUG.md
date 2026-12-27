@@ -299,25 +299,64 @@ skipped or receive-only channel, position). The DMR/YSF/P25/NXDN/M17
 channels are left out; a D-STAR reflector link has no place in a repeater
 row and becomes CQCQCQ; a DCS tone and a receive-only (TX OFF) state have
 no place either. A round trip through our own Icom importer refuses
-nothing. The Icom **memory** CSV export is not built (only the repeater
-list).
+nothing.
+
+`icommem::write` (JS `icomMemWrite`) writes an Icom **memory-channel** CSV
+(CS-705 / the IC-705's own `Csv\MemoryCh` export): each analog
+FM/WFM/AM/SSB/CW/RTTY and D-STAR channel becomes a row, numbered in book
+order, with its group from the first zone that holds it. FM/NFM keeps a
+CTCSS tone (TONE / TSQL) or a DCS code (DTCS Code and Polarity; a channel
+whose transmit and receive DCS codes differ keeps the transmit code); a
+repeater shift is Dup DUP+/DUP- with Offset; a receive-only channel is
+written simplex; D-STAR keeps Your/RPT1/RPT2 Call Sign with Your = CQCQCQ.
+The digital network modes (DMR, YSF, P25, NXDN, M17) are left out. It
+writes a comma with a `.` decimal; the importer also reads the `;` +
+decimal-comma form. A round trip through our own Icom memory importer
+refuses nothing; it is not verified against a real CS-705 or IC-705.
+
+`adms::write` (JS `admsWrite`) writes a **Yaesu FTM-6000 ADMS** memory CSV:
+analog FM/NFM and AM channels only, in the published header-less 19-field
+layout (channel, rx/tx freq, tx offset, offset dir, mode, name tag, name,
+tone mode, ctcss freq, dcs code, user ctcss, tx power, scan, step, narrow,
+clock shift, comment, zero). There is no single "ADMS format" — each ADMS
+version and radio differs, several column-position based with model C4FM
+fields — so only the FTM-6000's cleanly documented analog layout is
+written; every other mode (WFM, SSB, CW, RTTY and the digital modes) is
+left out. Fields a ShackBox channel does not track are fixed defaults (tx
+power HIGH, step 25 kHz, name tag OFF, clock shift OFF); names are cut to 6
+characters. There is no FTM-6000 importer, so the output is checked only
+against a golden of the documented shape — **not** round-tripped and
+**not** verified against ADMS or a radio; Yaesu's own full export pads to
+999 lines, while this writes only the channels that fit. See
+`docs/cloud/codeplug-export.md` and `docs/cloud/rc1-10-site-tools.md`.
 
 `export::report` (JS `exportReport`) writes a plain report of what each of
-the four targets (AnyTone, OpenGD77, CHIRP, Icom) leaves out: a line for
-every channel whose mode the target cannot hold, and for every field it
-cannot keep on a channel it does hold (a DMR talk group with no named
-contact for AnyTone/OpenGD77; a receive-only state, a DCS tone or a
-reflector link for the Icom repeater list; the transmit rule for
-OpenGD77, CHIRP and Icom, whose files have no such column). It is for the operator, not a
-file any radio reads; the builder offers it as `export-report.txt`.
+the six targets (AnyTone, OpenGD77, CHIRP, the Icom repeater list, the Icom
+memory CSV and the Yaesu FTM-6000 ADMS CSV) leaves out: a line for every
+channel whose mode the target cannot hold, and for every field it cannot
+keep on a channel it does hold (a DMR talk group with no named contact for
+AnyTone/OpenGD77; a receive-only state, a DCS tone or a reflector link for
+the Icom repeater list; a receive-only state, a differing DCS receive code
+or a reflector link for the Icom memory CSV; a receive-only state, a
+cut name or a lost DCS polarity for the ADMS CSV; the transmit rule for
+every target but AnyTone, whose files have no such column). It is for the
+operator, not a file any radio reads; the builder offers it as
+`export-report.txt`.
 
-Not built: a **Yaesu ADMS** export or import. RepeaterBook's wiki does
-publish ADMS import/export field pages, but there is no one "ADMS format":
-each version (ADMS-7 through ADMS-17, and the FTM-6000's own CSV) uses a
-different, often column-position-based layout with model-specific C4FM
-fields, and no real ADMS file was available to test an importer against.
-It is deferred rather than shipped untested; see
-`docs/cloud/codeplug-export.md`.
+A **Yaesu ADMS import** is still not built: RepeaterBook's wiki publishes
+per-model ADMS field pages, but with no one "ADMS format" and no real ADMS
+file to test an importer against, reading one is deferred rather than
+shipped untested; see `docs/cloud/codeplug-export.md`.
+
+## Browser tools on the site
+
+The code plug builder and the other browser tools (map maker, presets
+editor, theme editor) are published as pages of the ShackBox site under
+`site/tools/`, byte-identical copies of the `web/` tools the radio serves
+from its own Wi-Fi page, so they can be used with no radio. Everything runs
+in the browser: files come in through a file picker and leave as downloads,
+nothing is uploaded and nothing is fetched. `tools/site_test/test_tools.mjs`
+keeps the site copies in step with `web/`.
 
 ## The card file CODEPLUG.BIN
 
