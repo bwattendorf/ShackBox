@@ -2746,6 +2746,21 @@ offset.
 - **TX** opens a keyboard for one message (up to 40 characters), sent a
   frame a slot, USB and HF only. **STOP** ends it; EXIT does too.
 
+**Inbox and relay (store-and-forward).** JS8 can carry a short note to a
+station that is not on the air now. When another station sends you
+`YOURCALL MSG some note`, or leaves one for a third station with
+`YOURCALL MSG TO:THIRDCALL some note`, the note is kept on the card
+(`\IC-705\JS8INBOX.BIN`). When a station sends `YOURCALL QUERY MSGS?`, the
+notes you hold for it are offered, ready for you to send. Relaying (a
+`A>B text` message asking you to pass it on one hop) is **off until you
+turn it on, and off again at every start**; even on, it never keys on its
+own — it queues the text for you to send. Nothing here transmits by
+itself: a delivery or a relay goes out only when you send it, through the
+usual transmit path (Transmit ON). Over the USB console the `inbox`
+command lists the notes, `inbox relay on` / `inbox relay off` turns
+relaying on and off, and `inbox clear` empties the box. (The on-screen
+inbox view and a SEND key come with the radio testing.)
+
 Heartbeats, CQs, directed commands, compound calls and plain text are
 read. JSC-compressed text needs JS8's dictionary, the file
 `\IC-705\JS8JSC.BIN` (3.7 MB, in the release's zip when it carries it;

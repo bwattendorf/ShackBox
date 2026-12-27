@@ -19,10 +19,12 @@
 #include "task.h"
 #include "app_kit.h"
 #include "dials.h"
+#include "fat.h"
 #include "ft8_slot.h"
 #include "gen_tx.h"
 #include "gps.h"
 #include "js8_dict.h"
+#include "js8_inbox.h"
 #include "js8_rx.h"
 #include "js8_tx.h"
 #include "js8_ui.h"
@@ -33,6 +35,7 @@
 #include "lib.h"
 #include "log.h"
 #include "remote.h"
+#include "sd_paths.h"
 #include "settings.h"
 #include "shackbox_audio.h"
 #include "shackbox_js8.h"
@@ -139,11 +142,74 @@ static void js8_task(void *arg)
 /* the message's tones once keyed (kit_tx.h; TX-locked, gen_tx.h GEN_TX_BENCH_JS8) */
 static void start(void)
 {
+    if (js8_inbox_init())               /* RAM only; relay off; the file read in card_poll */
+        LOGW("JS8 inbox: no room");
     if (kit_tx_start())
         LOGE("no room for the transmit signal's task");
     gps_init();
     if (!task)
         xTaskCreate(js8_task, "js8", STACK, 0, 1, &task);
+}
+
+/* The store-and-forward inbox's card file (JS8INBOX.BIN in \IC-705) and
+ * the feed of completed messages, all in the remote task (card_poll), so
+ * the inbox is touched by one task only. Our call is SET > My Station's. */
+#define INBOX_DATE 0x5B87               /* no clock here (as kmem_file.c) */
+static uint8_t inbox_buf[5120];         /* >= 32 notes (save_len ~4.3 kB, rounded to a sector) */
+static uint32_t inbox_fed_w;            /* lines fed so far (js8_rx_total) */
+static int inbox_loaded;
+
+static void inbox_mycall(char *out, int cap)
+{
+    struct settings s;
+    int k;
+
+    settings_get(&s);
+    k = (int)sizeof s.ft8_call;
+    if (k > cap - 1)
+        k = cap - 1;
+    memcpy(out, s.ft8_call, (unsigned)k);
+    out[k] = 0;
+}
+
+static void inbox_card(void)
+{
+    uint32_t cluster, size, w, start;
+    char call[16];
+
+    if (!js8_inbox_ok() || !ic705_dir)
+        return;
+    if (!inbox_loaded) {                /* read the file once */
+        if (fat_find_in(ic705_dir, JS8_INBOX_FILE, 0, &cluster, &size) == 0
+            && size <= sizeof inbox_buf
+            && fat_load(cluster, size, inbox_buf, sizeof inbox_buf) == 0)
+            js8_inbox_load(inbox_buf, size);
+        inbox_loaded = 1;
+        inbox_fed_w = js8_rx_total();   /* skip what was heard before we loaded */
+    }
+    /* feed the completed messages heard since last time (dedup in the
+     * library; QUERY/RELAY act once because each line is fed once) */
+    inbox_mycall(call, sizeof call);
+    w = js8_rx_total();
+    start = w > JS8_LINES ? w - JS8_LINES : 0;
+    if (inbox_fed_w < start)
+        inbox_fed_w = start;            /* older lines rolled out of the ring */
+    while (inbox_fed_w < w) {
+        struct js8_line l;
+        int off = (int)(w - 1 - inbox_fed_w);
+        if (call[0] && js8_rx_line(off, &l) == 0 && l.complete)
+            js8_inbox_feed(call, l.text, l.slot_s);
+        inbox_fed_w++;
+    }
+    /* write the file when the store changed, never while a transmission
+     * is near (the dictionary read is paused then too) */
+    if (js8_inbox_dirty() && !js8_tx_near()) {
+        uint32_t n = js8_inbox_save(inbox_buf, sizeof inbox_buf);
+        if (n && fat_done(fat_write(ic705_dir, JS8_INBOX_FILE, inbox_buf, n, INBOX_DATE, 0)) == 0)
+            js8_inbox_saved();
+        else
+            LOGW(JS8_INBOX_FILE ": not written");
+    }
 }
 
 static void card_ready(void)
@@ -158,6 +224,7 @@ static void card_ready(void)
 static void card_poll(void)
 {
     js8_dict_poll(js8_tx_near());
+    inbox_card();                       /* the inbox file and the feed, one task */
 }
 
 static void on_exit(void)
@@ -216,8 +283,44 @@ static int cmd_js8(int argc, char **argv)
     return CMD_OK;
 }
 
+/* JS8 inbox and relay on the console (the remote task, as card_poll, so
+ * the inbox is one task's): list the notes, turn relaying on or off, clear.
+ * Never keys: a delivery or relay goes out through the screen's SEND. */
+static int cmd_inbox(int argc, char **argv)
+{
+    struct sbx_js8_note nt;
+    char line[160];
+    int n;
+
+    if (argc >= 1 && same_text(argv[0], "relay")) {
+        if (argc >= 2 && same_text(argv[1], "on"))
+            js8_inbox_set_relay(1);
+        else if (argc >= 2 && same_text(argv[1], "off"))
+            js8_inbox_set_relay(0);
+        else
+            return CMD_USAGE;
+    } else if (argc >= 1 && same_text(argv[0], "clear")) {
+        js8_inbox_clear_all();
+    } else if (argc >= 1) {
+        return CMD_USAGE;
+    }
+    n = js8_inbox_count();
+    say("JS8 inbox: %d note(s), relay %s; %d to send\n", n, js8_inbox_relay() ? "ON" : "off",
+        js8_inbox_pending_count());
+    for (int i = 0; i < n; i++)
+        if (js8_inbox_note(i, &nt) == 0)
+            say("  %2d. for %-9s from %-9s%s %s\n", i, nt.to, nt.from,
+                (nt.flags & 1) ? " (sent)" : "", nt.body);
+    if (js8_inbox_pending(line, sizeof line) > 0)
+        say("  next to send: %s\n", line);
+    return CMD_OK;
+}
+
 static const struct remote_command commands[] = {
     { "js8", "", 0, "JS8: the receiver's state and the frames heard", cmd_js8 },
+    { "inbox", "[relay on|off | clear]", 0,
+      "JS8 store-and-forward: the notes, the relay switch (off by default), what is queued to send",
+      cmd_inbox },
     { "gen_tx", "[unlock|lock js8]", 0,
       "the transmit locks; unlock js8 for the bench (USB only, not saved, NOT bench-tested) (gen_tx.c)",
       gen_tx_cmd },

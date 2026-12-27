@@ -324,7 +324,7 @@ MAP_SRC := apps/map/map_app.c apps/map/map_ui.c apps/map/map_render.c apps/map/m
 # (0.2 to 1.6 MB by speed) and the JSC dictionary beside it (app/js8_dict.c,
 # 3.7 MB, when the card has it); its screen app/js8_ui.c; transmit on gen_tx,
 # TXG_SRC_JS8, locked by GEN_TX_BENCH_JS8 0
-JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c apps/kit/kit_qso.c app/js8_dict.c app/js8_rx.c app/js8_tx.c app/js8_ui.c \
+JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c apps/kit/kit_qso.c app/js8_dict.c app/js8_inbox.c app/js8_rx.c app/js8_tx.c app/js8_ui.c \
             app/ft8_slot.c \
             $(KIT_STATION_OWN) $(KIT_SRC)
 # The receive-only card apps (apps/rxkit/rx_feed.h, docs/APPS.md): the
@@ -923,6 +923,13 @@ export TEST_SRC_tci_server := -Iwifi -Iwifi/port -I$(SIMPLELINK) wifi/tci.c
 SBX_MODES_HOST_LIB ?= $(patsubst %/armv7a-none-eabihf/release/libshackbox_modes.a,%/release/libshackbox_modes.a,$(SBX_MODES_LIB))
 # test_battery_est (above): the estimator from the host library
 export TEST_SRC_battery_est := $(SBX_MODES_HOST_LIB) -lpthread -ldl
+# test_js8_inbox: the JS8 inbox/relay glue (app/js8_inbox.c) over the real
+# sbx_js8_inbox_* in the host library: a note stored and read back, the card
+# buffer round trip, a query queueing deliveries, the relay switch off by
+# default then on, and the pending queue. It #includes the .c; the library
+# gives the inbox. No transmit code is linked (a key-up from it is impossible).
+TESTS += js8_inbox
+export TEST_SRC_js8_inbox := $(SBX_MODES_HOST_LIB) -lpthread -ldl -I../../crates/shackbox-ffi/include
 # test_wl_run: Winlink's mail and sessions (apps/winlink/wl_run.c) on a card image,
 # with the library's PC build (a made-up CMS in a second process), else
 # the simulator's stand-in (sessions not tried)

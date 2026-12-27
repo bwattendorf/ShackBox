@@ -570,7 +570,14 @@ radio's pages are still the remaining work.
 
 ### JS8Call (JS8)
 
-Status: In progress (issue #125).
+Status: In progress (issue #125). Inbox and relay built 2026-12-26 (RC1
+job 17, branch cloud/rc1-17-js8-inbox): `crates/js8` `inbox` (MSG, MSG TO:,
+QUERY MSGS and the `>` one-hop relay, with the card file JS8INBOX.BIN),
+the `sbx_js8_inbox_*` C interface, and the JS8.BIN glue (app/js8_inbox.c:
+relay off by default, nothing keys by itself, a console `inbox` command).
+PC- and host-tested (cargo 19, C interface 40, app glue 41 checks, 0
+failed); the on-screen view and the radio test are the merge step. See
+docs/cloud/rc1-17-js8-inbox.md and docs/JS8.md.
 
 Research 2026-12-24: no clean published description covers JS8's
 LDPC(174,87) matrix, its message packing or its text tables (varicode and
