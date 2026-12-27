@@ -1,6 +1,7 @@
 //! One page for a browser on this computer, and the numbers behind it.
 //! It answers GET only and takes no orders.
 
+use crate::listen::{Heard, Sound};
 use crate::session::{Halt, Rx, State, View};
 use civ::ic7110::{meter, Band};
 
@@ -67,9 +68,101 @@ pub fn json(v: &View) -> String {
     )
 }
 
+/// Text for JSON, quotes and all.
+fn text(s: &str) -> String {
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' | '\\' => out.extend(['\\', c]),
+            c if c < ' ' => out.push(' '),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// What the sound is like, in words.
+pub fn sound_words(s: Sound) -> &'static str {
+    match s {
+        Sound::Off => "No sound source. Start the program with --device or --wav",
+        Sound::Waiting => "No sound is coming. Check the cable and the device name",
+        Sound::Silent => "The sound is silent. Check the radio's USB output level and squelch",
+        Sound::Good => "Sound is good",
+        Sound::TooLoud => "The sound is too loud. Turn down the radio's USB output level",
+        Sound::Ended => "The sound has ended",
+    }
+}
+
+/// Everything heard but the Hell picture.
+pub fn heard_json(h: &Heard) -> String {
+    let time = h.wwv.as_ref().map(|t| {
+        format!(
+            "{{\"utc\":{},\"confidence\":{},\"agree\":{},\"dst\":{},\"leap\":{},\"ut1\":{},\"ahead_ms\":{},\"ago_s\":{}}}",
+            text(&t.utc),
+            t.confidence,
+            t.agree,
+            t.dst,
+            t.leap_warning,
+            t.ut1_dsec,
+            num(t.clock_ahead_ms),
+            h.wwv_ago_s,
+        )
+    });
+    let lines: Vec<String> = (h.jt.iter())
+        .map(|l| {
+            format!(
+                "{{\"time\":{},\"mode\":{},\"snr\":{},\"dt\":{:.1},\"hz\":{},\"text\":{}}}",
+                text(&l.time),
+                text(l.mode),
+                l.snr_db,
+                l.dt_s,
+                l.hz,
+                text(&l.text)
+            )
+        })
+        .collect();
+    format!(
+        "{{\"sound\":{},\"ok\":{},\"ended\":{},\"trouble\":{},\"peak\":{},\"wwv\":{{\"signal\":{},\"synced\":{},\"time\":{}}},\"hell\":{{\"hz\":{},\"signal\":{}}},\"jt\":{{\"second\":{},\"minutes\":{},\"lines\":[{}]}}}}",
+        text(sound_words(h.sound)),
+        h.sound == Sound::Good,
+        h.sound == Sound::Ended,
+        num(h.trouble.as_deref().map(text)),
+        h.peak,
+        h.wwv_signal,
+        h.wwv_synced,
+        num(time),
+        h.hell_hz,
+        h.hell_signal,
+        num(h.jt_second),
+        h.jt_minutes,
+        lines.join(","),
+    )
+}
+
+/// The Hell columns from number `from` on: 14 hex digits each, top first, 0
+/// for blank to f for ink.
+pub fn hell_json(h: &Heard, from: u64) -> String {
+    let oldest = h.hell_count - (h.hell.len() as u64).min(h.hell_count);
+    // a number from before the program was started again
+    let from = if from > h.hell_count { 0 } else { from };
+    let skip = usize::try_from(from.max(oldest) - oldest).unwrap_or(usize::MAX);
+    let cols: String = (h.hell.iter().skip(skip).flatten())
+        .map(|v| char::from_digit(u32::from(v >> 4), 16).unwrap_or('0'))
+        .collect();
+    format!("{{\"next\":{},\"cols\":\"{cols}\"}}", h.hell_count)
+}
+
+const NO_RADIO: &str = "{\"running\":false,\"state\":\"Sound only. This version cannot open the radio's control port\",\"main\":null,\"sub\":null,\"transmitting\":null,\"selected\":null,\"stuck\":false}";
+
+/// Answer one request, with no sound to tell of.
+pub fn answer(request: &str, view: &View) -> String {
+    respond(request, Some(view), &Heard::default())
+}
+
 /// Answer one request. `host` names other than this computer are refused, so
 /// a web site cannot read the page through the operator's browser.
-pub fn answer(request: &str, view: &View) -> String {
+pub fn respond(request: &str, view: Option<&View>, heard: &Heard) -> String {
     let mut lines = request.split("\r\n");
     let mut first = lines.next().unwrap_or("").split(' ');
     let (method, path) = (first.next().unwrap_or(""), first.next().unwrap_or(""));
@@ -84,9 +177,23 @@ pub fn answer(request: &str, view: &View) -> String {
     } else if method != "GET" {
         ("405 Method Not Allowed", "text/plain", "GET only".into())
     } else {
+        let (path, query) = path.split_once('?').unwrap_or((path, ""));
         match path {
             "/" => ("200 OK", "text/html; charset=utf-8", PAGE.to_string()),
-            "/state.json" => ("200 OK", "application/json", json(view)),
+            "/state.json" => (
+                "200 OK",
+                "application/json",
+                view.map_or_else(|| NO_RADIO.into(), json),
+            ),
+            "/heard.json" => ("200 OK", "application/json", heard_json(heard)),
+            "/hell.json" => {
+                let from = query.strip_prefix("from=").and_then(|n| n.parse().ok());
+                (
+                    "200 OK",
+                    "application/json",
+                    hell_json(heard, from.unwrap_or(0)),
+                )
+            }
             _ => ("404 Not Found", "text/plain", "no such page".into()),
         }
     };

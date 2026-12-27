@@ -1,6 +1,6 @@
 [package]
 name = "shackbox-beside"
-description = "ShackBox beside a stock IC-7110: follows both receivers over CI-V, reading only, and shows them on a page on this computer. Runs against a made-up radio only for now"
+description = "ShackBox beside a stock IC-7110: follows both receivers over CI-V, reading only, and decodes WWV, Hell, JT65 and JT9 from its sound, on a page on this computer. No code opens the radio's control port yet"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,3 +8,8 @@ authors.workspace = true
 
 [dependencies]
 civ = { path = "../../crates/civ", features = ["ic7110"] }
+audio = { path = "../../crates/audio" }
+wwv = { path = "../../crates/wwv" }
+hell = { path = "../../crates/hell" }
+jt65 = { path = "../../crates/jt65" }
+jt9 = { path = "../../crates/jt9" }

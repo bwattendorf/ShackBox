@@ -5,41 +5,188 @@
 <title>ShackBox beside the radio</title>
 <style>
 body{margin:0;background:#10151c;color:#e8edf3;font:16px system-ui,sans-serif}
-main{max-width:760px;margin:auto;padding:16px}
-.rx{border:1px solid #33404f;border-radius:8px;padding:12px 16px;margin:12px 0}
-.rx.sel{border-color:#6cb6ff}
-.hz{font-size:clamp(28px,9vw,52px);font-variant-numeric:tabular-nums}
+main{max-width:760px;margin:auto;padding:12px 16px}
+.box{border:1px solid #33404f;border-radius:8px;padding:12px 16px;margin:12px 0}
+.box.sel{border-color:#6cb6ff}
+.big{font-size:clamp(28px,9vw,52px);font-variant-numeric:tabular-nums}
 .warn{background:#7a1f1f;padding:12px;border-radius:8px}
-h1{font-size:18px}h2{font-size:14px;margin:0;color:#a9b8c8}
-[hidden]{display:none}
+.dim{color:#a9b8c8}
+h1{font-size:18px;margin:4px 0}h2{font-size:14px;margin:0;color:#a9b8c8}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:12px 0}
+button{min-height:48px;font:inherit;font-weight:600;color:#e8edf3;background:#1d2630;border:1px solid #33404f;border-radius:8px}
+button[aria-selected=true]{background:#1c5fa8;border-color:#6cb6ff}
+button:focus-visible{outline:3px solid #ffd166}
+meter{width:100%;height:14px}
+canvas{width:100%;display:block;background:#fff;margin:6px 0;image-rendering:pixelated}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:4px 8px;white-space:nowrap}
+th{color:#a9b8c8;font-size:13px}
+th:last-child,td:last-child{text-align:left;width:99%}
+li{margin:6px 0}
+@media(max-width:560px){th,td{padding:4px}th:nth-child(4),td:nth-child(4),th:nth-child(5),td:nth-child(5){display:none}}
+[hidden]{display:none!important}
 </style>
 <main>
 <h1>ShackBox beside the radio</h1>
-<p id="state" role="status">Starting</p>
-<p id="stuck" class="warn" hidden>The radio may still have the Sub band selected. Press Main on the radio.</p>
 <p id="tx" class="warn" hidden>The radio is transmitting</p>
-<div class="rx" id="main"><h2>Main</h2><div class="hz">-</div><div class="info">-</div></div>
-<div class="rx" id="sub"><h2>Sub</h2><div class="hz">-</div><div class="info">-</div></div>
+<p id="stuck" class="warn" hidden>The radio may still have the Sub band selected. Press Main on the radio.</p>
+<p id="trouble" class="warn" role="alert" hidden></p>
+<p id="sound" role="status">Starting</p>
+<meter id="peak" min="0" max="32768" high="29000" aria-label="Sound level"></meter>
+<nav role="tablist">
+<button role="tab" data-tab="wwv">WWV</button>
+<button role="tab" data-tab="hell">HELL</button>
+<button role="tab" data-tab="jt">JT65 / JT9</button>
+<button role="tab" data-tab="radio">RADIO</button>
+<button role="tab" data-tab="help">HELP</button>
+</nav>
+<p id="hint" class="warn" hidden></p>
+
+<section id="wwv">
+<div class="box"><h2>UTC from WWV</h2><div class="big" id="utc">-</div><div id="utcinfo" class="dim">-</div></div>
+<div class="box"><h2>This computer's clock</h2><div class="big" id="ahead">-</div><div class="dim" id="aheadinfo"></div></div>
+<p id="wwvstate"></p>
+</section>
+
+<section id="hell">
+<p id="hellstate"></p>
+<div id="strips"></div>
+<button id="clear">CLEAR</button>
+</section>
+
+<section id="jt">
+<p id="jtstate"></p>
+<div class="scroll"><table><thead><tr><th>UTC<th>Mode<th>dB<th>DT<th>Hz<th>Message</thead><tbody id="lines"></tbody></table></div>
+</section>
+
+<section id="radio">
+<p id="state"></p>
+<div class="box" id="main"><h2>Main</h2><div class="big">-</div><div class="info">-</div></div>
+<div class="box" id="sub"><h2>Sub</h2><div class="big">-</div><div class="info">-</div></div>
+</section>
+
+<section id="help">
+<p>All modes listen all the time. Tune the radio by hand; this page cannot tune or key it.</p>
+<ul>
+<li><b>WWV:</b> AM on 2.5, 5, 10, 15 or 20 MHz, with the widest filter. The time code is a 100 Hz hum, so a filter or tone control that cuts the bass will hide it. The first time takes two to three minutes, the clock check one more.</li>
+<li><b>HELL:</b> USB. Tune until the signal's tone is at <span id="tone"></span> Hz. The letters are drawn twice, one above the other: read whichever row is whole.</li>
+<li><b>JT65 / JT9:</b> USB, for example 14.076 MHz. This computer's clock must be right to about a second. Messages appear near the end of each minute. An SNR of -20 dB is normal.</li>
+<li><b>No sound?</b> Check the USB cable, the device name, and the radio's USB output level. The squelch must be open.</li>
+</ul>
+</section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
+const TABS = ['wwv', 'hell', 'jt', 'radio', 'help'];
+let tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'wwv';
+function show(t) {
+  tab = t;
+  history.replaceState(null, '', '#' + t);
+  for (const n of TABS) $(n).hidden = n !== t;
+  for (const b of document.querySelectorAll('[role=tab]')) b.setAttribute('aria-selected', b.dataset.tab === t);
+}
+for (const b of document.querySelectorAll('[role=tab]')) b.onclick = () => { show(b.dataset.tab); hint(); };
+
+let radio = null;
 function rx(id, r, sel) {
   const e = $(id);
   e.classList.toggle('sel', sel);
-  e.querySelector('.hz').textContent = r && r.hz !== null
+  e.querySelector('.big').textContent = r && r.hz !== null
     ? (r.hz / 1e6).toFixed(6).replace(/(\d{3})$/, '.$1') : '-';
   e.querySelector('.info').textContent = r ? (r.mode ?? '-') + '   ' + (r.s ?? '-') : '-';
 }
+function hint() {
+  const m = radio && radio.main && radio.main.mode;
+  const want = {wwv: 'AM', hell: 'USB', jt: 'USB'}[tab];
+  const off = !!(want && m && !m.startsWith(want));
+  $('hint').hidden = !off;
+  if (off) $('hint').textContent = 'The radio is on ' + m + '. This mode needs ' + want + '.';
+}
+
+// Hell: strips of paper, the newest at the bottom
+// a column is as wide as two rows are high, as on paper
+const WIDE = innerWidth < 560 ? 91 : 175, KEEP = 10, ROWS = 14;
+let next = 0, col = WIDE;
+function column(hex) {
+  const s = $('strips');
+  if (col >= WIDE) {
+    const c = document.createElement('canvas');
+    c.width = 2 * WIDE; c.height = 2 * ROWS;
+    c.setAttribute('role', 'img');
+    c.setAttribute('aria-label', 'Received Hell picture');
+    s.append(c);
+    while (s.children.length > KEEP) s.firstChild.remove();
+    col = 0;
+  }
+  const g = s.lastChild.getContext('2d');
+  for (let y = 0; y < ROWS; y++) {
+    const v = 255 - 17 * parseInt(hex[y], 16);
+    g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+    g.fillRect(2 * col, y, 2, 1);
+    g.fillRect(2 * col, y + ROWS, 2, 1);
+  }
+  col++;
+}
+$('clear').onclick = () => { $('strips').replaceChildren(); col = WIDE; };
+
+function wwv(w, ended) {
+  const t = w.time;
+  $('utc').textContent = t ? t.utc : '-';
+  const bits = [];
+  if (t) {
+    bits.push(t.ago_s < 65 ? 'the minute that just ended' : 'heard ' + Math.round(t.ago_s / 60) + ' min ago');
+    bits.push('confidence ' + t.confidence + ' %', t.agree + (t.agree === 1 ? ' minute' : ' minutes agree'));
+    if (t.dst) bits.push('US summer time');
+    if (t.leap) bits.push('leap second this month');
+    bits.push('UT1 ' + (t.ut1 < 0 ? '-' : '+') + '0.' + Math.abs(t.ut1) + ' s');
+  }
+  $('utcinfo').textContent = bits.join(', ') || 'no time yet';
+  const a = t ? t.ahead_ms : null;
+  $('ahead').textContent = a === null ? '-'
+    : Math.abs(a) < 150 ? 'right' : (Math.abs(a) / 1000).toFixed(1) + ' s ' + (a > 0 ? 'fast' : 'slow');
+  $('aheadinfo').textContent = a === null ? 'needs live sound and two minutes that agree'
+    : 'Within about 0.2 s: the way through the air, the radio and USB all add a little.';
+  $('wwvstate').textContent = ended ? '' : w.signal && w.synced ? 'Receiving the time code'
+    : w.signal ? 'Time code heard, looking for the start of a minute' : 'No time code heard';
+}
+function jt(j, ended) {
+  $('jtstate').textContent = (ended ? '' : j.second === null ? 'Waiting for a minute to begin. ' : 'Listening, second ' + j.second + '. ')
+    + 'Minutes decoded: ' + j.minutes + (j.minutes && !j.lines.length ? '. Nothing found yet' : '');
+  $('lines').replaceChildren(...j.lines.slice().reverse().map(l => {
+    const r = document.createElement('tr');
+    for (const v of [l.time, l.mode, l.snr, l.dt.toFixed(1), l.hz, l.text]) r.insertCell().textContent = v;
+    return r;
+  }));
+}
+const get = async u => { try { return await (await fetch(u)).json(); } catch (e) { return null; } };
 async function go() {
-  let v = null;
-  try { v = await (await fetch('/state.json')).json(); } catch (e) { /* shown below */ }
+  const [v, h, p] = await Promise.all([get('/state.json'), get('/heard.json'), get('/hell.json?from=' + next)]);
+  radio = v;
   $('state').textContent = v ? v.state : 'The program has stopped';
   $('stuck').hidden = !(v && v.stuck);
   $('tx').hidden = !(v && v.transmitting);
   rx('main', v && v.main, !!v && v.selected === 'main');
   rx('sub', v && v.sub, !!v && v.selected === 'sub');
+  $('sound').textContent = h ? h.sound : 'The program has stopped';
+  $('trouble').hidden = !(h && h.trouble);
+  if (h) {
+    if (h.trouble) $('trouble').textContent = h.trouble;
+    $('peak').value = h.peak;
+    wwv(h.wwv, h.ended);
+    jt(h.jt, h.ended);
+    $('tone').textContent = h.hell.hz;
+    $('hellstate').textContent = h.ended ? '' : (h.hell.signal ? 'Signal at ' : 'No Hell signal at ') + h.hell.hz + ' Hz';
+  }
+  if (p) {
+    if (p.next < next) { $('strips').replaceChildren(); col = WIDE; }
+    next = p.next;
+    for (let i = 0; i + ROWS <= p.cols.length; i += ROWS) column(p.cols.slice(i, i + ROWS));
+  }
+  hint();
   setTimeout(go, 500);
 }
+show(tab);
 go();
 </script>
 </html>

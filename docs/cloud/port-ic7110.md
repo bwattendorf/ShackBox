@@ -194,3 +194,14 @@ line, which is what the test looks for.
   started on it in this cloud session.
 - Started: `tools/shackbox-beside` (`docs/ports/BESIDE.md`), against a made-up
   radio only. 15 tests.
+
+### WWV, Hell, JT65 and JT9 (2026-12-27)
+
+- `tools/shackbox-beside` receives all four from USB sound, a WAV file or
+  another program. Receive only. How to run it and what is proven:
+  `docs/ports/BESIDE.md`. Not tested on a real radio or a real sound device.
+- `crates/wwv` was brought over unchanged from `cloud/b4-rc-next`.
+- JT65/JT9 instead of Q65: our Q65 crate uses its own code and sync, so it
+  cannot read other stations' Q65.
+- Not possible today: these modes on the radio itself. No loader for the
+  IC-7110 is known.
