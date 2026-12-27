@@ -4,8 +4,10 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "dsp.h"
+#include "errors.h"
 #include "gps.h"
 #include "lib.h"
+#include "menu_ui.h"
 #include "others.h"
 #include "others_ui.h"
 #include "radio_region.h"
@@ -14,6 +16,8 @@
 #include "settings.h"
 #include "theme.h"
 #include "lang.h"
+
+#define RESET_CONFIRM_MS 5000           /* the second Reset touch must come within this */
 
 #define LBL_X   14
 #define VAL_X   110
@@ -27,6 +31,7 @@ static struct {
     lv_obj_t *root;
     lv_obj_t *val[R_N];
     uint32_t shown;                     /* the uptime shown, seconds; ~0 none */
+    TickType_t reset_at;                /* Reset touched once; 0 none */
     void (*exit)(void);
 } o;
 
@@ -35,6 +40,35 @@ static void on_return(lv_event_t *e)
     (void)e;
     if (o.exit)
         o.exit();
+}
+
+/* Clone: this radio's settings to the card, so SET > SD Card > Load copy
+ * on another radio makes it a twin (settings_copy_save, as that page's
+ * Save copy). Never keys, never changes the running radio. */
+static void on_clone(lv_event_t *e)
+{
+    int r = settings_copy_save();
+
+    (void)e;
+    menu_ui_note(r ? error_name(r) : tr(STR_OTHERS_CLONE_DONE));
+}
+
+/* Reset: back to the fresh-install defaults, asked twice. The first touch
+ * arms it and says what it erases; a second touch within RESET_CONFIRM_MS
+ * does it. It never turns Transmit on (settings_reset forces it OFF). */
+static void on_reset(lv_event_t *e)
+{
+    TickType_t now = xTaskGetTickCount();
+
+    (void)e;
+    if (o.reset_at && now - o.reset_at <= pdMS_TO_TICKS(RESET_CONFIRM_MS)) {
+        o.reset_at = 0;
+        settings_reset();
+        menu_ui_note(tr(STR_OTHERS_RESET_DONE));
+    } else {
+        o.reset_at = now;
+        menu_ui_note(tr(STR_OTHERS_RESET_ASK));
+    }
 }
 
 /* a key; @cb 0: greyed, not touchable */
@@ -85,8 +119,9 @@ void others_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_style_text_color(o.val[R_RADIO], ui_c(UI_FAINT), 0);
 
     key(10, ky, KEY_W, tr(STR_OTHERS_TOUCH_CAL_NOT_YET), 0);
-    key(10 + KEY_W + 6, ky, KEY_W, tr(STR_OTHERS_CLONE_NOT_YET), 0);
-    key(10 + 2 * (KEY_W + 6), ky, KEY_W, tr(STR_OTHERS_RESET_NOT_YET), 0);
+    key(10 + KEY_W + 6, ky, KEY_W, tr(STR_OTHERS_CLONE), on_clone);
+    key(10 + 2 * (KEY_W + 6), ky, KEY_W, tr(STR_OTHERS_RESET), on_reset);
+    o.reset_at = 0;
     ui_return_icon(key(LV_HOR_RES - 10 - UI_POPUP_RETURN_W, ky, UI_POPUP_RETURN_W, "", on_return));
     o.shown = ~0u;
     others_ui_update();

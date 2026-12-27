@@ -127,7 +127,7 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power-d
 | PSKReporter spotting | Coming | OFF by default. Reports what your decoders hear to the public PSKReporter map, over Wi-Fi ([PSKReporter](#pskreporter)) |
 | Holiday Morse greeting | Coming | On 24 and 25 December (local date), "HAPPY HOLIDAYS DE" and your call in Morse at switch-on, through the speaker only. It never keys the radio |
 | Transmit band plans by country | Coming | US, Japan, UK, EU and a narrowest plan, picked from the radio's own code ([Band and legal notes](#band-and-legal-notes)) |
-| MULTI: MONITOR and TPF | Coming | Shown as "not yet": there is no audio path for them yet |
+| MULTI: MONITOR and TPF | Yes | MONITOR sets the transmit monitor level (heard while transmitting); RTTY's TPF is the twin-peak filter. Both live (`dsp/mon.c`, `dsp/tpf.c`) |
 | Web PTT | Coming | Not yet tried on a radio; leave it OFF ([Web PTT](#web-ptt)) |
 | 4 m (70 MHz) | Coming | UK plan only, locked until bench-checked |
 | Network Terminal mode (DV GW > TERM) | Coming | Talk to a linked D-STAR, DMR, YSF or M17 network on the radio's own microphone; the radio never keys on the air. TERM on, Transmit ON, a 3-minute talk limit ([Network Terminal mode](#network-terminal-mode)) |
@@ -959,7 +959,7 @@ the scanner.
 | Control | What it does |
 |---|---|
 | MAIN dial | Tunes; on a list page, moves the selection or a value |
-| MULTI dial | Push: the MULTI popup (RF POWER, MIC GAIN, COMP, KEY SPEED, CW PITCH, BK-IN delay and the like, by mode); turn: the value picked. **MONITOR** and RTTY's **TPF** show "not yet" and do not change: there is no audio path for them yet. With the scope's REF or grid picked, it sets them |
+| MULTI dial | Push: the MULTI popup (RF POWER, MIC GAIN, COMP, KEY SPEED, CW PITCH, BK-IN delay and the like, by mode); turn: the value picked. **MONITOR** sets the transmit monitor level (heard while transmitting) and RTTY's **TPF** turns the twin-peak filter on or off; both are live. With the scope's REF or grid picked, it sets them |
 | AF knob | Volume. Push: RF GAIN / SQL (see [The squelch](#the-squelch)). It works on the menu pages too |
 | MENU | The MENU pages (three pages of tiles) |
 | FUNCTION | The FUNCTION popup (or closes a popup) |
@@ -1389,9 +1389,9 @@ radio check pending**.
 #### SET > Voice Modes
 
 ShackBox's own group: the AGC and the filter kept for each of LSB, USB, AM
-and FM, WFM stereo or mono, and the SSB transmit bandwidth. MONITOR,
-tones, offset, VOX and TX EQ say "not yet". Status: **PC-tested, radio
-check pending**.
+and FM, WFM stereo or mono, and the SSB transmit bandwidth. MONITOR (the
+transmit monitor level) is live; tones, offset, VOX and TX EQ say "not
+yet". Status: **PC-tested, radio check pending**.
 
 #### SET > Setup Wizard
 
@@ -4319,7 +4319,7 @@ Status: **tested on a PC and in the simulator, not yet on a radio.**
 | Transmit refused with TEST FPGA in the status bar | The card's `FPGATEST.BIN` is not this release's. Put the release's file back, or set SET > Function > FPGA to Stock, and restart |
 | "no operator: touch a key" after a power-on | On purpose: whatever keys by itself or from away waits for a touch on the radio after every start |
 | The USB console's `fpga stock` says "no \"fpga try\" trial to end" | On purpose: switching a running radio's FPGA froze the receiver. Use SET > Function > FPGA, then restart |
-| MULTI's MONITOR or TPF says "not yet" | On purpose: there is no audio path for them yet |
+| MONITOR heard only while transmitting | On purpose: it is the transmit monitor, so there is nothing to hear on receive |
 | An SWR trip that will not clear | Fix the antenna, let go of PTT, then SET > Function > TX Protection |
 | A page's file is not read | 8.3 name, right folder (`\SHACKBOX\CONFIG` for most), plain text. The log (`LOG.TXT`) says which line was skipped and why |
 | Settings lost | They are written at switch-off: switch off with POWER, do not pull the battery. SET > SD Card > Save copy keeps a spare |
@@ -4350,8 +4350,8 @@ These are the release notes' known issues, from v0.6.0-beta.0 on.
 - **Web PTT:** leave it OFF.
 - **S-meter in FM on 2 m and 70 cm** can read S9 or more on an empty
   channel. Use it to compare, not as a signal level.
-- **MULTI menu:** MONITOR and RTTY's TPF show "not yet" (no audio path for
-  them yet).
+- **MULTI menu:** MONITOR sets the transmit monitor level (heard only
+  while transmitting); RTTY's TPF is the twin-peak filter. Both are live.
 - **USB console:** `log all` can go unanswered after the radio has run a
   while. `fpga stock` is refused: use SET > Function > FPGA and restart.
 - **Start screen:** the main screen can show briefly before and after the

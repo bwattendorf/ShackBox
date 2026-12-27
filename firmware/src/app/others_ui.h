@@ -11,11 +11,16 @@
  *   Uptime        1:02:03
  *   Memory        81234 bytes of heap free, 11 tasks
  *   [Touch Cal.] [ Clone ] [ Reset ]                     [ return ]
- *                  (greyed: not yet)
+ *    (not yet)
  *
  * The values as the console's "info" and "dsp" give them; the lines'
  * text is others.c's. Touch Screen Calibration is the radio's own (its
- * EEPROM, drivers/touch.c), so not here; Clone and Reset not yet. */
+ * EEPROM, drivers/touch.c), so not here, still greyed. Clone copies this
+ * radio's settings to the card (settings_copy_save, like SET > SD Card >
+ * Save copy) so another radio can Load copy them. Reset puts every
+ * setting back to its fresh-install default (settings_reset), asked twice;
+ * it never turns Transmit on, and leaves the memories, logs and card
+ * files alone. */
 #ifndef OTHERS_UI_H
 #define OTHERS_UI_H
 
