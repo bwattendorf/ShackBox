@@ -560,7 +560,10 @@ mod tests {
         // Up: everything is asked for; down again: nothing more.
         let mut p = Planner::new();
         p.set_net(true, true);
-        assert_eq!(run(&mut p, T0, 120, true, Some(&A), OK).len(), NWS_PATH.len());
+        assert_eq!(
+            run(&mut p, T0, 120, true, Some(&A), OK).len(),
+            NWS_PATH.len()
+        );
         p.set_net(true, false);
         assert!(run(&mut p, T0 + 3600, 4 * 3600, true, Some(&A), OK).is_empty());
     }
@@ -866,7 +869,13 @@ mod tests {
         p.done(Res::World, T0 + 3, Outcome::NoAnswer);
         assert_eq!(p.last_err, LastErr::NoInternet);
         p.started(Res::World, T0 + 100, Some(&A));
-        p.done(Res::World, T0 + 100, Outcome::RateLimited { retry_after: Some(30) });
+        p.done(
+            Res::World,
+            T0 + 100,
+            Outcome::RateLimited {
+                retry_after: Some(30),
+            },
+        );
         assert_eq!(p.last_err, LastErr::RateLimited);
     }
 

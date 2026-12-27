@@ -702,11 +702,8 @@ mod tests {
     fn bad_callsign_is_refused_and_leaves_state() {
         let _g = crate::SHARED.lock().unwrap();
         // A good start, then a bad one must not wipe the good session.
-        assert_eq!(
-            unsafe { sbx_p25_start(b"K1ABC\0".as_ptr() as *const c_char) },
-            0
-        );
-        assert!(unsafe { sbx_p25_start(b"\0".as_ptr() as *const c_char) } < 0);
+        assert_eq!(unsafe { sbx_p25_start(c"K1ABC".as_ptr()) }, 0);
+        assert!(unsafe { sbx_p25_start(c"".as_ptr()) } < 0);
         assert!(unsafe { sbx_p25_start(core::ptr::null()) } < 0);
         // The session from the good start still answers.
         sbx_p25_want(1);
@@ -719,10 +716,7 @@ mod tests {
     #[test]
     fn step_refuses_a_too_small_buffer() {
         let _g = crate::SHARED.lock().unwrap();
-        assert_eq!(
-            unsafe { sbx_nxdn_start(b"K1ABC\0".as_ptr() as *const c_char, 1) },
-            0
-        );
+        assert_eq!(unsafe { sbx_nxdn_start(c"K1ABC".as_ptr(), 1) }, 0);
         sbx_nxdn_want(1);
         let mut tiny = [0u8; 3];
         // The poll is 17 bytes: it does not fit, so nothing is written.
@@ -736,10 +730,7 @@ mod tests {
     #[test]
     fn junk_and_null_never_panic() {
         let _g = crate::SHARED.lock().unwrap();
-        assert_eq!(
-            unsafe { sbx_p25_start(b"K1ABC\0".as_ptr() as *const c_char) },
-            0
-        );
+        assert_eq!(unsafe { sbx_p25_start(c"K1ABC".as_ptr()) }, 0);
         let mut ev = SbxHsnEvent::default();
         assert_eq!(
             unsafe { sbx_p25_on_packet(0, core::ptr::null(), 0, &mut ev) },

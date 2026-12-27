@@ -418,7 +418,9 @@ fn parse_hourly<const H: usize>(o: &[u8]) -> Hourly<H> {
         let Some(t) = nth(Some(time), i).and_then(time_val) else {
             break;
         };
-        let Some(slot) = h.hours.get_mut(n) else { break };
+        let Some(slot) = h.hours.get_mut(n) else {
+            break;
+        };
         *slot = Hour {
             time: t,
             code: nth(code_a, i).and_then(code),
@@ -577,9 +579,9 @@ mod tests {
     #[test]
     fn urls_round_coordinates_and_carry_no_operator_data() {
         let u = url_str(51_507_400, -127_900);
-        assert!(u.starts_with(
-            "https://api.open-meteo.com/v1/forecast?latitude=51.51&longitude=-0.13&"
-        ));
+        assert!(
+            u.starts_with("https://api.open-meteo.com/v1/forecast?latitude=51.51&longitude=-0.13&")
+        );
         assert!(u.contains("&forecast_days=7&timeformat=unixtime&timezone=GMT"));
         assert!(u.contains("current=temperature_2m"));
         assert!(u.contains("daily=weather_code"));

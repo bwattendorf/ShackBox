@@ -106,10 +106,7 @@ fn hourly_cap_and_no_block() {
     assert_eq!(h.parse_into(b"{bad"), Err(Error::NotJson));
     assert_eq!(h, good);
     // Open-Meteo's own error answer is reported.
-    assert_eq!(
-        h.parse_into(&data("openmeteo_error.json")),
-        Err(Error::Api)
-    );
+    assert_eq!(h.parse_into(&data("openmeteo_error.json")), Err(Error::Api));
     assert_eq!(h, good);
 }
 

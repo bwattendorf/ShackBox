@@ -273,14 +273,21 @@ mod tests {
             more.push(0);
             assert!(unstore(&more, &mut out).is_err());
             // every bit that says something: header (but time, flags, OS), lengths, data, end
-            for at in (0..4).chain(10..file.len().min(200)).chain(file.len() - 8..file.len()) {
+            for at in (0..4)
+                .chain(10..file.len().min(200))
+                .chain(file.len() - 8..file.len())
+            {
                 let mut bad = file.clone();
                 bad[at] ^= 0x04;
                 assert!(unstore(&bad, &mut out).is_err(), "{at}");
             }
         }
         // a compressed one is not ours
-        assert!(unstore(&[0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0], &mut [0; 9]).is_err());
+        assert!(unstore(
+            &[0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            &mut [0; 9]
+        )
+        .is_err());
     }
 
     #[test]

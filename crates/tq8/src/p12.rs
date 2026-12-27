@@ -427,24 +427,14 @@ fn collect_cert(
         if der::oid_is(oid, OID_DATA) {
             let mut c0 = ci.explicit(der::TAG_CTX0)?;
             let contents = c0.octet()?;
-            if find_cert_in_safecontents(
-                contents,
-                &mut scratch.cert,
-                &mut scratch.cert_len,
-                key,
-            )? {
+            if find_cert_in_safecontents(contents, &mut scratch.cert, &mut scratch.cert_len, key)? {
                 return Ok(());
             }
         } else if der::oid_is(oid, OID_ENCRYPTED) {
             let mut c0 = ci.explicit(der::TAG_CTX0)?;
             let n = decrypt_encrypted_data(&mut c0, password, &mut scratch.work, go)?;
             let bags = scratch.work.get(..n).ok_or(Error::BadInput)?;
-            if find_cert_in_safecontents(
-                bags,
-                &mut scratch.cert,
-                &mut scratch.cert_len,
-                key,
-            )? {
+            if find_cert_in_safecontents(bags, &mut scratch.cert, &mut scratch.cert_len, key)? {
                 return Ok(());
             }
         }

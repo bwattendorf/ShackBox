@@ -25,7 +25,7 @@ use tq8::secret::Secret;
 pub type SbxTq8Go = Option<extern "C" fn(ctx: *mut core::ffi::c_void, done: c_int) -> c_int>;
 
 fn goes_on(go: SbxTq8Go, ctx: *mut core::ffi::c_void) -> bool {
-    go.map_or(true, |f| f(ctx, 0) != 0)
+    go.is_none_or(|f| f(ctx, 0) != 0)
 }
 
 /// File-kind codes from [`sbx_tq8_file_kind`].
@@ -258,7 +258,11 @@ fn put_info(info: &tq8::cert::CertInfo, o: &mut SbxTq8CertInfo) {
 /// # Safety
 /// `der` points to its length of readable bytes; `out` is writable.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_tq8_cert_info_der(der: *const u8, der_len: c_int, out: *mut SbxTq8CertInfo) -> c_int {
+pub unsafe extern "C" fn sbx_tq8_cert_info_der(
+    der: *const u8,
+    der_len: c_int,
+    out: *mut SbxTq8CertInfo,
+) -> c_int {
     let Some(d) = slice(der, der_len) else {
         return -1;
     };
@@ -453,15 +457,9 @@ pub unsafe extern "C" fn sbx_tq8_p12_seal(
         }
     };
     let (secret, _) = Secret::<128>::from_bytes(spw);
-    let r = match tq8::seal::seal_while(
-        opened.key_der,
-        &secret,
-        rounds,
-        &salt,
-        &iv,
-        obuf,
-        &|| goes_on(go, ctx),
-    ) {
+    let r = match tq8::seal::seal_while(opened.key_der, &secret, rounds, &salt, &iv, obuf, &|| {
+        goes_on(go, ctx)
+    }) {
         Ok(n) => n as c_int,
         Err(e) => e.code(),
     };
@@ -652,7 +650,10 @@ pub unsafe extern "C" fn sbx_tq8_build_lotw(
     }
     impl tq8::Sink for BufSink<'_> {
         fn put(&mut self, data: &[u8]) -> tq8::Result<()> {
-            let end = self.n.checked_add(data.len()).ok_or(tq8::Error::OutputTooSmall)?;
+            let end = self
+                .n
+                .checked_add(data.len())
+                .ok_or(tq8::Error::OutputTooSmall)?;
             self.buf
                 .get_mut(self.n..end)
                 .ok_or(tq8::Error::OutputTooSmall)?
@@ -670,7 +671,7 @@ pub unsafe extern "C" fn sbx_tq8_build_lotw(
         |i| its.get(i).and_then(SbxTq8Item::item),
         outc,
         &mut sink,
-        |i| go.map_or(true, |f| f(ctx, i as c_int) != 0),
+        |i| go.is_none_or(|f| f(ctx, i as c_int) != 0),
     );
     match done {
         Ok(signed) => {
@@ -811,10 +812,16 @@ mod send_tests {
     const PASS: &[u8] = b"rhodeisland73";
 
     fn empty() -> SbxStr {
-        SbxStr { ptr: core::ptr::null(), len: 0 }
+        SbxStr {
+            ptr: core::ptr::null(),
+            len: 0,
+        }
     }
     fn s(b: &[u8]) -> SbxStr {
-        SbxStr { ptr: b.as_ptr(), len: b.len() as c_int }
+        SbxStr {
+            ptr: b.as_ptr(),
+            len: b.len() as c_int,
+        }
     }
 
     #[test]
@@ -826,16 +833,32 @@ mod send_tests {
         let cert_der = opened.cert_der.to_vec();
 
         let item = SbxTq8Item {
-            au_state: empty(), ca_province: empty(), ca_us_park: empty(),
-            cn_province: empty(), cqz: s(b"5"), dx_us_park: empty(),
-            fi_kunta: empty(), gridsquare: s(b"FN42"), iota: empty(),
-            ituz: s(b"8"), ja_city_gun_ku: empty(), ja_prefecture: empty(),
-            ru_oblast: empty(), us_county: s(b"Middlesex"), us_park: empty(),
+            au_state: empty(),
+            ca_province: empty(),
+            ca_us_park: empty(),
+            cn_province: empty(),
+            cqz: s(b"5"),
+            dx_us_park: empty(),
+            fi_kunta: empty(),
+            gridsquare: s(b"FN42"),
+            iota: empty(),
+            ituz: s(b"8"),
+            ja_city_gun_ku: empty(),
+            ja_prefecture: empty(),
+            ru_oblast: empty(),
+            us_county: s(b"Middlesex"),
+            us_park: empty(),
             us_state: s(b"MA"),
-            call: s(b"Q1XYZ"), band: s(b"20M"), band_rx: empty(),
-            freq: s(b"14.074"), freq_rx: empty(), mode: s(b"FT8"),
-            prop_mode: empty(), qso_date: s(b"2026-12-25"),
-            qso_time: s(b"18:05:00Z"), sat_name: empty(),
+            call: s(b"Q1XYZ"),
+            band: s(b"20M"),
+            band_rx: empty(),
+            freq: s(b"14.074"),
+            freq_rx: empty(),
+            mode: s(b"FT8"),
+            prop_mode: empty(),
+            qso_date: s(b"2026-12-25"),
+            qso_time: s(b"18:05:00Z"),
+            sat_name: empty(),
         };
         let items = [item];
         let mut outcomes = [1i32; 1];
@@ -844,13 +867,20 @@ mod send_tests {
         let ident = b"ShackBox ffi test";
         let signed = unsafe {
             sbx_tq8_build_lotw(
-                key_der.as_ptr(), key_der.len() as c_int,
-                cert_der.as_ptr(), cert_der.len() as c_int,
-                ident.as_ptr(), ident.len() as c_int,
-                items.as_ptr(), 1,
+                key_der.as_ptr(),
+                key_der.len() as c_int,
+                cert_der.as_ptr(),
+                cert_der.len() as c_int,
+                ident.as_ptr(),
+                ident.len() as c_int,
+                items.as_ptr(),
+                1,
                 outcomes.as_mut_ptr(),
-                out.as_mut_ptr(), out.len() as c_int,
-                &mut out_len, None, core::ptr::null_mut(),
+                out.as_mut_ptr(),
+                out.len() as c_int,
+                &mut out_len,
+                None,
+                core::ptr::null_mut(),
             )
         };
         assert_eq!(signed, 1);
@@ -865,9 +895,12 @@ mod send_tests {
         let mut der = vec![0u8; 2048];
         let cert = |f: &[u8], text: &mut [u8], der: &mut [u8]| unsafe {
             sbx_tq8_file_cert(
-                f.as_ptr(), f.len() as c_int,
-                text.as_mut_ptr(), text.len() as c_int,
-                der.as_mut_ptr(), der.len() as c_int,
+                f.as_ptr(),
+                f.len() as c_int,
+                text.as_mut_ptr(),
+                text.len() as c_int,
+                der.as_mut_ptr(),
+                der.len() as c_int,
             )
         };
         assert_eq!(cert(file, &mut text, &mut der), cert_der.len() as c_int);
@@ -878,11 +911,19 @@ mod send_tests {
         let mut a = std::mem::MaybeUninit::<SbxTq8CertInfo>::zeroed();
         let mut b = std::mem::MaybeUninit::<SbxTq8CertInfo>::zeroed();
         let (a, b) = unsafe {
-            assert_eq!(sbx_tq8_cert_info_der(cert_der.as_ptr(), cert_der.len() as c_int, a.as_mut_ptr()), 0);
+            assert_eq!(
+                sbx_tq8_cert_info_der(cert_der.as_ptr(), cert_der.len() as c_int, a.as_mut_ptr()),
+                0
+            );
             assert_eq!(
                 sbx_tq8_p12_info(
-                    P12.as_ptr(), P12.len() as c_int, PASS.as_ptr(), PASS.len() as c_int,
-                    b.as_mut_ptr(), None, core::ptr::null_mut(),
+                    P12.as_ptr(),
+                    P12.len() as c_int,
+                    PASS.as_ptr(),
+                    PASS.len() as c_int,
+                    b.as_mut_ptr(),
+                    None,
+                    core::ptr::null_mut(),
                 ),
                 0
             );
@@ -890,8 +931,14 @@ mod send_tests {
         };
         assert_eq!((a.call, a.call_len, a.dxcc), (b.call, b.call_len, b.dxcc));
         assert_eq!((a.issuer, a.issuer_len), (b.issuer, b.issuer_len));
-        assert_eq!((a.issuer_org, a.issuer_org_len), (b.issuer_org, b.issuer_org_len));
-        assert_eq!((a.serial, a.not_after_y, a.qso_from_y), (b.serial, b.not_after_y, b.qso_from_y));
+        assert_eq!(
+            (a.issuer_org, a.issuer_org_len),
+            (b.issuer_org, b.issuer_org_len)
+        );
+        assert_eq!(
+            (a.serial, a.not_after_y, a.qso_from_y),
+            (b.serial, b.not_after_y, b.qso_from_y)
+        );
         assert!(a.call_len > 0 && a.issuer_len > 0);
         let mut c = std::mem::MaybeUninit::<SbxTq8CertInfo>::zeroed();
         assert!(unsafe { sbx_tq8_cert_info_der(cert_der.as_ptr(), 40, c.as_mut_ptr()) } < 0);
@@ -902,16 +949,32 @@ mod send_tests {
         let mut scratch = tq8::p12::Scratch::new();
         let opened = tq8::p12::open(P12, PASS, &mut scratch).unwrap();
         let item = SbxTq8Item {
-            au_state: empty(), ca_province: empty(), ca_us_park: empty(),
-            cn_province: empty(), cqz: empty(), dx_us_park: empty(),
-            fi_kunta: empty(), gridsquare: s(b"FN42"), iota: empty(),
-            ituz: empty(), ja_city_gun_ku: empty(), ja_prefecture: empty(),
-            ru_oblast: empty(), us_county: empty(), us_park: empty(),
+            au_state: empty(),
+            ca_province: empty(),
+            ca_us_park: empty(),
+            cn_province: empty(),
+            cqz: empty(),
+            dx_us_park: empty(),
+            fi_kunta: empty(),
+            gridsquare: s(b"FN42"),
+            iota: empty(),
+            ituz: empty(),
+            ja_city_gun_ku: empty(),
+            ja_prefecture: empty(),
+            ru_oblast: empty(),
+            us_county: empty(),
+            us_park: empty(),
             us_state: empty(),
-            call: empty(), band: s(b"20M"), band_rx: empty(),
-            freq: empty(), freq_rx: empty(), mode: s(b"FT8"),
-            prop_mode: empty(), qso_date: s(b"2026-12-25"),
-            qso_time: s(b"18:05:00Z"), sat_name: empty(),
+            call: empty(),
+            band: s(b"20M"),
+            band_rx: empty(),
+            freq: empty(),
+            freq_rx: empty(),
+            mode: s(b"FT8"),
+            prop_mode: empty(),
+            qso_date: s(b"2026-12-25"),
+            qso_time: s(b"18:05:00Z"),
+            sat_name: empty(),
         };
         let items = [item];
         let mut outcomes = [1i32; 1];
@@ -919,13 +982,20 @@ mod send_tests {
         let mut out_len: c_int = 0;
         let signed = unsafe {
             sbx_tq8_build_lotw(
-                opened.key_der.as_ptr(), opened.key_der.len() as c_int,
-                opened.cert_der.as_ptr(), opened.cert_der.len() as c_int,
-                b"x".as_ptr(), 1,
-                items.as_ptr(), 1,
+                opened.key_der.as_ptr(),
+                opened.key_der.len() as c_int,
+                opened.cert_der.as_ptr(),
+                opened.cert_der.len() as c_int,
+                b"x".as_ptr(),
+                1,
+                items.as_ptr(),
+                1,
                 outcomes.as_mut_ptr(),
-                out.as_mut_ptr(), out.len() as c_int,
-                &mut out_len, None, core::ptr::null_mut(),
+                out.as_mut_ptr(),
+                out.len() as c_int,
+                &mut out_len,
+                None,
+                core::ptr::null_mut(),
             )
         };
         assert_eq!(signed, 0);
@@ -940,9 +1010,14 @@ mod send_tests {
         let mut out = vec![0u8; 4096];
         let n = unsafe {
             sbx_tq8_p12_cert_der(
-                P12.as_ptr(), P12.len() as c_int,
-                PASS.as_ptr(), PASS.len() as c_int,
-                out.as_mut_ptr(), out.len() as c_int, None, core::ptr::null_mut(),
+                P12.as_ptr(),
+                P12.len() as c_int,
+                PASS.as_ptr(),
+                PASS.len() as c_int,
+                out.as_mut_ptr(),
+                out.len() as c_int,
+                None,
+                core::ptr::null_mut(),
             )
         };
         assert!(n > 0);
@@ -950,9 +1025,14 @@ mod send_tests {
         // a wrong password is an error, nothing copied
         let bad = unsafe {
             sbx_tq8_p12_cert_der(
-                P12.as_ptr(), P12.len() as c_int,
-                b"wrong".as_ptr(), 5,
-                out.as_mut_ptr(), out.len() as c_int, None, core::ptr::null_mut(),
+                P12.as_ptr(),
+                P12.len() as c_int,
+                b"wrong".as_ptr(),
+                5,
+                out.as_mut_ptr(),
+                out.len() as c_int,
+                None,
+                core::ptr::null_mut(),
             )
         };
         assert!(bad < 0);
@@ -972,25 +1052,52 @@ mod send_tests {
         let mut asked: c_int = 0;
         let r = unsafe {
             sbx_tq8_p12_info(
-                FORM.as_ptr(), FORM.len() as c_int, PASS.as_ptr(), PASS.len() as c_int,
-                info.as_mut_ptr(), None, core::ptr::null_mut(),
+                FORM.as_ptr(),
+                FORM.len() as c_int,
+                PASS.as_ptr(),
+                PASS.len() as c_int,
+                info.as_mut_ptr(),
+                None,
+                core::ptr::null_mut(),
             )
         };
         assert_eq!(r, 0);
         let i = unsafe { info.assume_init() };
-        assert_eq!(&i.issuer_org[..i.issuer_org_len as usize], b"American Radio Relay League");
-        assert_eq!(&i.issuer[..i.issuer_len as usize], b"Made up by ShackBox, of no authority");
+        assert_eq!(
+            &i.issuer_org[..i.issuer_org_len as usize],
+            b"American Radio Relay League"
+        );
+        assert_eq!(
+            &i.issuer[..i.issuer_len as usize],
+            b"Made up by ShackBox, of no authority"
+        );
         let ctx = &mut asked as *mut c_int as *mut core::ffi::c_void;
         let mut out = vec![0u8; 4096];
         let mut info = core::mem::MaybeUninit::<SbxTq8CertInfo>::uninit();
         let (salt, iv) = ([1u8; 16], [2u8; 16]);
-        let (p, pl, w, wl) = (FORM.as_ptr(), FORM.len() as c_int, PASS.as_ptr(), PASS.len() as c_int);
+        let (p, pl, w, wl) = (
+            FORM.as_ptr(),
+            FORM.len() as c_int,
+            PASS.as_ptr(),
+            PASS.len() as c_int,
+        );
         let (o, ol) = (out.as_mut_ptr(), out.len() as c_int);
         let mut sealed = vec![0u8; 4096];
         let n = unsafe {
             sbx_tq8_p12_seal(
-                p, pl, w, wl, w, wl, 50_000, salt.as_ptr(), iv.as_ptr(), sealed.as_mut_ptr(), 4096,
-                None, core::ptr::null_mut(),
+                p,
+                pl,
+                w,
+                wl,
+                w,
+                wl,
+                50_000,
+                salt.as_ptr(),
+                iv.as_ptr(),
+                sealed.as_mut_ptr(),
+                4096,
+                None,
+                core::ptr::null_mut(),
             )
         };
         assert!(n > 0);
@@ -999,7 +1106,21 @@ mod send_tests {
                 sbx_tq8_p12_password_state(p, pl, Some(stop), ctx),
                 sbx_tq8_p12_info(p, pl, w, wl, info.as_mut_ptr(), Some(stop), ctx),
                 sbx_tq8_p12_cert_der(p, pl, w, wl, o, ol, Some(stop), ctx),
-                sbx_tq8_p12_seal(p, pl, w, wl, w, wl, 50_000, salt.as_ptr(), iv.as_ptr(), o, ol, Some(stop), ctx),
+                sbx_tq8_p12_seal(
+                    p,
+                    pl,
+                    w,
+                    wl,
+                    w,
+                    wl,
+                    50_000,
+                    salt.as_ptr(),
+                    iv.as_ptr(),
+                    o,
+                    ol,
+                    Some(stop),
+                    ctx,
+                ),
                 sbx_tq8_open_seal(sealed.as_ptr(), n, w, wl, o, ol, Some(stop), ctx),
             ]
         } {
@@ -1015,10 +1136,14 @@ mod send_tests {
         let mut out = vec![0u8; 256];
         let n = unsafe {
             sbx_tq8_multipart(
-                b"abc123".as_ptr(), 6,
-                b"T261226A.TQ8".as_ptr(), 12,
-                content.as_ptr(), content.len() as c_int,
-                out.as_mut_ptr(), out.len() as c_int,
+                b"abc123".as_ptr(),
+                6,
+                b"T261226A.TQ8".as_ptr(),
+                12,
+                content.as_ptr(),
+                content.len() as c_int,
+                out.as_mut_ptr(),
+                out.len() as c_int,
             )
         };
         assert!(n > 0);
@@ -1031,8 +1156,11 @@ mod send_tests {
         let mut mlen: c_int = 0;
         let r = unsafe {
             sbx_tq8_upload_reply(
-                html.as_ptr(), html.len() as c_int,
-                msg.as_mut_ptr(), msg.len() as c_int, &mut mlen,
+                html.as_ptr(),
+                html.len() as c_int,
+                msg.as_mut_ptr(),
+                msg.len() as c_int,
+                &mut mlen,
             )
         };
         assert_eq!(r, SBX_TQ8_UPL_ACCEPTED);
@@ -1041,8 +1169,11 @@ mod send_tests {
         let html2 = b"<!-- .UPL. rejected -->";
         let r2 = unsafe {
             sbx_tq8_upload_reply(
-                html2.as_ptr(), html2.len() as c_int,
-                msg.as_mut_ptr(), msg.len() as c_int, core::ptr::null_mut(),
+                html2.as_ptr(),
+                html2.len() as c_int,
+                msg.as_mut_ptr(),
+                msg.len() as c_int,
+                core::ptr::null_mut(),
             )
         };
         assert_eq!(r2, SBX_TQ8_UPL_REJECTED);

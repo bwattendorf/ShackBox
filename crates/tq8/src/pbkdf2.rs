@@ -416,12 +416,39 @@ mod tests {
         let mut a = [0u8; 32];
         let mut b = [0u8; 32];
         let pw = b"\x00a\x00b\x00c\x00\x00"; // "abc" as BMPString
-        p12_kdf(Hash::Sha256, ID_MAC, pw, b"\x01\x02\x03\x04", 2048, &mut a, &always).unwrap();
-        p12_kdf(Hash::Sha256, ID_MAC, pw, b"\x01\x02\x03\x04", 2048, &mut b, &always).unwrap();
+        p12_kdf(
+            Hash::Sha256,
+            ID_MAC,
+            pw,
+            b"\x01\x02\x03\x04",
+            2048,
+            &mut a,
+            &always,
+        )
+        .unwrap();
+        p12_kdf(
+            Hash::Sha256,
+            ID_MAC,
+            pw,
+            b"\x01\x02\x03\x04",
+            2048,
+            &mut b,
+            &always,
+        )
+        .unwrap();
         assert_eq!(a, b);
         // A different diversifier gives different bytes.
         let mut c = [0u8; 32];
-        p12_kdf(Hash::Sha256, ID_KEY, pw, b"\x01\x02\x03\x04", 2048, &mut c, &always).unwrap();
+        p12_kdf(
+            Hash::Sha256,
+            ID_KEY,
+            pw,
+            b"\x01\x02\x03\x04",
+            2048,
+            &mut c,
+            &always,
+        )
+        .unwrap();
         assert_ne!(a, c);
     }
 }

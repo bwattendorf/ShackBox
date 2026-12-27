@@ -3,7 +3,8 @@
 //! `journal_roundtrip.rs` (it needs the journal writer and reader).
 
 use logbook::record::{
-    service_mode, lotw_prop, lotw_sat_ok, mode_class, within_30_min, ModeClass, PropForLotw, TimeSrc,
+    lotw_prop, lotw_sat_ok, mode_class, service_mode, within_30_min, ModeClass, PropForLotw,
+    TimeSrc,
 };
 
 #[test]

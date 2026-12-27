@@ -158,10 +158,7 @@ pub fn seal_while<const N: usize>(
 
     // MAC over everything before it
     let mac_off = HDR + ctlen;
-    let tag = sha256::hmac_sha256(
-        &keys.mac,
-        &[out.get(..mac_off).ok_or(Error::BadInput)?],
-    );
+    let tag = sha256::hmac_sha256(&keys.mac, &[out.get(..mac_off).ok_or(Error::BadInput)?]);
     out.get_mut(mac_off..mac_off + MAC_LEN)
         .ok_or(Error::OutputTooSmall)?
         .copy_from_slice(&tag);
@@ -315,7 +312,15 @@ mod tests {
         let mut out = [0u8; 256];
         let r = open_while(&sealed[..n], &pass(), &mut out, &never);
         assert_eq!(r, Err(Error::RoundsTooLow));
-        let r = seal_while(b"k", &pass(), MAX_ROUNDS + 1, &[0; 16], &[0; 16], &mut out, &never);
+        let r = seal_while(
+            b"k",
+            &pass(),
+            MAX_ROUNDS + 1,
+            &[0; 16],
+            &[0; 16],
+            &mut out,
+            &never,
+        );
         assert_eq!(r, Err(Error::RoundsTooLow));
     }
 

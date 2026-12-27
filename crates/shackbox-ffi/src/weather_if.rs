@@ -420,9 +420,7 @@ fn read(s: &mut State, r: Res, now: u32, body: &[u8]) -> Result<(), Error> {
             // forecast must read (a Missing/NotJson/Api leaves the last
             // good data in place); the hourly block is a bonus, so a
             // missing hourly block is not an error.
-            s.world_fc
-                .parse_into(body)
-                .map_err(|_| Error::Missing)?;
+            s.world_fc.parse_into(body).map_err(|_| Error::Missing)?;
             let _ = s.world_hr.parse_into(body);
             s.world_at = now;
         }
@@ -817,7 +815,10 @@ fn world_last_good(s: &State) -> Option<u32> {
 /// A WMO weather code's plain-English name into `out` (empty for `None`).
 fn wmo(code: Option<u16>, out: &mut [c_char]) {
     if let Some(c) = code {
-        copy(&Text::<33>::from_plain(openmeteo::wmo_text(c).as_bytes()), out);
+        copy(
+            &Text::<33>::from_plain(openmeteo::wmo_text(c).as_bytes()),
+            out,
+        );
     }
 }
 
@@ -1082,7 +1083,10 @@ fn world_current(s: &State, out: *mut SbxWxCurrent) -> c_int {
         return -1;
     };
     let u = s.units;
-    let (has_temp, temp_x10) = (i32::from(c.temp_c10.is_some()), c.temp_c10.map_or(0, |v| u.temp_x10(v)));
+    let (has_temp, temp_x10) = (
+        i32::from(c.temp_c10.is_some()),
+        c.temp_c10.map_or(0, |v| u.temp_x10(v)),
+    );
     let (has_feels, feels_x10) = (
         i32::from(c.feels_c10.is_some()),
         c.feels_c10.map_or(0, |v| u.temp_x10(v)),
@@ -1150,7 +1154,10 @@ pub unsafe extern "C" fn sbx_wx_day_in(work: *mut c_void, i: c_int, out: *mut Sb
     if out.is_null() || !s.plan.is_world() {
         return -1;
     }
-    let Some(d) = usize::try_from(i).ok().and_then(|i| s.world_fc.daily.days().get(i)) else {
+    let Some(d) = usize::try_from(i)
+        .ok()
+        .and_then(|i| s.world_fc.daily.days().get(i))
+    else {
         return -1;
     };
     let u = s.units;
@@ -1205,7 +1212,10 @@ pub unsafe extern "C" fn sbx_wx_hour_in(work: *mut c_void, i: c_int, out: *mut S
     if out.is_null() || !s.plan.is_world() {
         return -1;
     }
-    let Some(h) = usize::try_from(i).ok().and_then(|i| s.world_hr.hours().get(i)) else {
+    let Some(h) = usize::try_from(i)
+        .ok()
+        .and_then(|i| s.world_hr.hours().get(i))
+    else {
         return -1;
     };
     let u = s.units;
@@ -1622,7 +1632,11 @@ mod tests {
             let r = sbx_wx_next_in(w, now + 3, 1, url.as_mut_ptr().cast(), 560);
             assert_eq!(r, Res::World as c_int);
             let u = CStr::from_ptr(url.as_ptr().cast()).to_bytes();
-            assert!(u.starts_with(b"https://api.open-meteo.com/v1/forecast?"), "{:?}", u);
+            assert!(
+                u.starts_with(b"https://api.open-meteo.com/v1/forecast?"),
+                "{:?}",
+                u
+            );
             assert!(u.windows(7).any(|w| w == b"hourly="));
             assert_eq!(
                 sbx_wx_done_in(

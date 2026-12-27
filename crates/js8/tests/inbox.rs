@@ -107,17 +107,32 @@ fn messages_not_directed_at_us_are_ignored() {
 #[test]
 fn the_to_match_ignores_case() {
     let mut ib = Box8::new();
-    assert_eq!(ib.handle(b"q2bbb", b"Q1AAA: Q2BBB MSG HI", 0), Action::Stored(0));
+    assert_eq!(
+        ib.handle(b"q2bbb", b"Q1AAA: Q2BBB MSG HI", 0),
+        Action::Stored(0)
+    );
 }
 
 #[test]
 fn plain_chatter_and_other_commands_are_ignored() {
     let mut ib = Box8::new();
-    assert_eq!(ib.handle(b"Q2BBB", b"Q1AAA: Q2BBB SNR -10", 0), Action::Ignore);
-    assert_eq!(ib.handle(b"Q2BBB", b"Q1AAA: @ALLCALL CQ CQ CQ", 0), Action::Ignore);
-    assert_eq!(ib.handle(b"Q2BBB", b"just some text with no colon", 0), Action::Ignore);
+    assert_eq!(
+        ib.handle(b"Q2BBB", b"Q1AAA: Q2BBB SNR -10", 0),
+        Action::Ignore
+    );
+    assert_eq!(
+        ib.handle(b"Q2BBB", b"Q1AAA: @ALLCALL CQ CQ CQ", 0),
+        Action::Ignore
+    );
+    assert_eq!(
+        ib.handle(b"Q2BBB", b"just some text with no colon", 0),
+        Action::Ignore
+    );
     assert_eq!(ib.handle(b"Q2BBB", b"Q1AAA: Q2BBB MSG", 0), Action::Ignore); // empty body
-    assert_eq!(ib.handle(b"Q2BBB", b"Q1AAA: Q2BBB MSG TO: Q3CCC", 0), Action::Ignore); // no text
+    assert_eq!(
+        ib.handle(b"Q2BBB", b"Q1AAA: Q2BBB MSG TO: Q3CCC", 0),
+        Action::Ignore
+    ); // no text
     assert_eq!(ib.len(), 0);
 }
 
@@ -138,8 +153,8 @@ fn full_inbox_replaces_the_oldest_delivered_first() {
     let mut ib: Inbox<2> = Inbox::new();
     ib.handle(b"Q2BBB", b"Q1AAA: Q2BBB MSG ONE", 10);
     ib.handle(b"Q1AAA", b"Q4DDD: Q1AAA MSG TWO", 20); // for Q1AAA? no: to=Q1AAA, mycall Q1AAA
-    // Both slots used. Mark the newer delivered, then store a third:
-    // the delivered one goes first even though it is newer.
+                                                      // Both slots used. Mark the newer delivered, then store a third:
+                                                      // the delivered one goes first even though it is newer.
     ib.mark_delivered(1);
     let a = ib.handle(b"Q2BBB", b"Q5EEE: Q2BBB MSG THREE", 30);
     assert_eq!(ib.len(), 2);
@@ -294,11 +309,18 @@ fn end_to_end_msg_to_a_third_station() {
 fn end_to_end_plain_msg_and_query() {
     let text = completed(b"Q1AAA", b"Q2BBB MSG SEE YOU TONIGHT");
     let mut ib = Box8::new();
-    assert_eq!(ib.handle(b"Q2BBB", text.as_bytes(), 1), Action::Stored(0), "{text:?}");
+    assert_eq!(
+        ib.handle(b"Q2BBB", text.as_bytes(), 1),
+        Action::Stored(0),
+        "{text:?}"
+    );
     assert_eq!(body_of(ib.get(0).unwrap()), "SEE YOU TONIGHT");
 
     let q = completed(b"Q3CCC", b"Q2BBB QUERY MSGS?");
-    assert!(matches!(ib.handle(b"Q2BBB", q.as_bytes(), 2), Action::Query(_)), "{q:?}");
+    assert!(
+        matches!(ib.handle(b"Q2BBB", q.as_bytes(), 2), Action::Query(_)),
+        "{q:?}"
+    );
 }
 
 #[test]
@@ -307,7 +329,11 @@ fn end_to_end_relay() {
     let mut ib = Box8::new();
     match ib.handle(b"Q2BBB", text.as_bytes(), 0) {
         Action::Relay(t) => {
-            assert!(t.as_str().starts_with("Q3CCC"), "{:?} from {text:?}", t.as_str());
+            assert!(
+                t.as_str().starts_with("Q3CCC"),
+                "{:?} from {text:?}",
+                t.as_str()
+            );
             assert!(t.as_str().contains("RELAY ME"));
         }
         other => panic!("{other:?} from {text:?}"),

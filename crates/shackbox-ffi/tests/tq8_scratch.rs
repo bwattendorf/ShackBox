@@ -35,9 +35,19 @@ static HEAP: Watch = Watch;
 extern "C" {
     fn sbx_tq8_scratch_wipe() -> c_int;
     fn sbx_tq8_p12_seal(
-        p12: *const u8, p12_len: c_int, file_pass: *const u8, file_pass_len: c_int, seal_pass: *const u8,
-        seal_pass_len: c_int, rounds: u32, salt: *const u8, iv: *const u8, out: *mut u8, out_cap: c_int,
-        go: Option<extern "C" fn(*mut c_void, c_int) -> c_int>, ctx: *mut c_void,
+        p12: *const u8,
+        p12_len: c_int,
+        file_pass: *const u8,
+        file_pass_len: c_int,
+        seal_pass: *const u8,
+        seal_pass_len: c_int,
+        rounds: u32,
+        salt: *const u8,
+        iv: *const u8,
+        out: *mut u8,
+        out_cap: c_int,
+        go: Option<extern "C" fn(*mut c_void, c_int) -> c_int>,
+        ctx: *mut c_void,
     ) -> c_int;
 }
 
@@ -66,7 +76,9 @@ extern "C" fn cut(_: *mut c_void, _: c_int) -> c_int {
             assert_eq!(sbx_tq8_scratch_wipe() as usize, SIZE);
             assert_eq!(CALLS.load(SeqCst), calls, "the heap was asked");
             SEEN.2 += found(key) as usize;
-            assert!(std::slice::from_raw_parts(AT.load(SeqCst), SIZE).iter().all(|&b| b == 0));
+            assert!(std::slice::from_raw_parts(AT.load(SeqCst), SIZE)
+                .iter()
+                .all(|&b| b == 0));
             assert_eq!(sbx_tq8_scratch_wipe(), 0);
             return 0;
         }
@@ -85,8 +97,18 @@ fn nothing_of_the_key_is_left_when_its_task_is_ended() {
     let mut out = [0u8; 4096];
     let r = unsafe {
         sbx_tq8_p12_seal(
-            P12.as_ptr(), P12.len() as c_int, PASS.as_ptr(), PASS.len() as c_int, PASS.as_ptr(), PASS.len() as c_int,
-            50_000, [1u8; 16].as_ptr(), [2u8; 16].as_ptr(), out.as_mut_ptr(), out.len() as c_int, Some(cut),
+            P12.as_ptr(),
+            P12.len() as c_int,
+            PASS.as_ptr(),
+            PASS.len() as c_int,
+            PASS.as_ptr(),
+            PASS.len() as c_int,
+            50_000,
+            [1u8; 16].as_ptr(),
+            [2u8; 16].as_ptr(),
+            out.as_mut_ptr(),
+            out.len() as c_int,
+            Some(cut),
             std::ptr::null_mut(),
         )
     };

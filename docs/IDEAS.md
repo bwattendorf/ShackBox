@@ -2710,3 +2710,18 @@ their dates and commits as recorded.
 ### Splash screen
 
 - Splash screen: built, \IC-705\SPLASH.BMP, SET > Display > Start screen.
+
+### Remote front panel for another Icom (IU2FRL, 2026-12-27)
+
+- IU2FRL's app turns an IC-705 into the front panel of another Icom over the
+  network (RS-BA1): tuning, mode and filter, scope and waterfall, receive
+  audio, PTT. Their article tells of tests with an IC-7300MK2 and an IC-9700:
+  <https://www.iu2frl.it/client-remoto-rs-ba1-su-ic-705/>,
+  <https://github.com/iu2frl/ic705-remote-client-applet>.
+- It runs on Icom's firmware with SQ6EMM's patch, not on ShackBox. Only the
+  finished `.app` files are published, without source, and the MIT licence
+  covers the patcher, "not automatically" the apps: idea only, nothing copied.
+- For ShackBox: a card app of our own over Wi-Fi, receive first. It also fits
+  the radios whose firmware is signed (IC-7300MK2, IC-7110): nothing in them
+  changes. Transmit later and only with a time-out on the far radio too: its
+  author warns that a lost network can leave the far radio transmitting.

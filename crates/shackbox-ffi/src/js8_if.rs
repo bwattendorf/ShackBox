@@ -814,7 +814,10 @@ pub unsafe extern "C" fn sbx_js8_inbox_deliver(
 #[no_mangle]
 pub unsafe extern "C" fn sbx_js8_inbox_mark(mem: *mut c_void, i: c_int) {
     // SAFETY: as the caller promises.
-    if let (Some(ib), Ok(i)) = (unsafe { work::get::<Box32>(mem, INBOX_TAG) }, usize::try_from(i)) {
+    if let (Some(ib), Ok(i)) = (
+        unsafe { work::get::<Box32>(mem, INBOX_TAG) },
+        usize::try_from(i),
+    ) {
         ib.mark_delivered(i);
     }
 }
@@ -826,7 +829,10 @@ pub unsafe extern "C" fn sbx_js8_inbox_mark(mem: *mut c_void, i: c_int) {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_js8_inbox_remove(mem: *mut c_void, i: c_int) {
     // SAFETY: as the caller promises.
-    if let (Some(ib), Ok(i)) = (unsafe { work::get::<Box32>(mem, INBOX_TAG) }, usize::try_from(i)) {
+    if let (Some(ib), Ok(i)) = (
+        unsafe { work::get::<Box32>(mem, INBOX_TAG) },
+        usize::try_from(i),
+    ) {
         ib.remove(i);
     }
 }

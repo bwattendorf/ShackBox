@@ -133,10 +133,7 @@ fn skip_spaces(s: &[u8], mut at: usize) -> usize {
 
 /// Case-insensitive equality of two byte slices.
 fn eq_ci(a: &[u8], b: &[u8]) -> bool {
-    a.len() == b.len()
-        && a.iter()
-            .zip(b)
-            .all(|(x, y)| x.eq_ignore_ascii_case(y))
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.eq_ignore_ascii_case(y))
 }
 
 /// Copy up to `N` bytes of `src` into a fresh [`Text`] (longer is cut).

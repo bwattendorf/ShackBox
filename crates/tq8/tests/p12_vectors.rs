@@ -61,7 +61,6 @@ fn seal_private_key_from_p12_roundtrips() {
     let mut der = [0u8; 4096];
     let dlen = opened.key_der.len();
     der[..dlen].copy_from_slice(opened.key_der);
-    drop(opened);
     s.wipe();
     // after wipe the scratch holds no plaintext key any more
     // (a fresh open would refill it; here we only proved the DER we kept).

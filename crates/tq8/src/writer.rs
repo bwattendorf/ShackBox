@@ -540,7 +540,10 @@ pub fn file_cert(text: &[u8], out: &mut [u8]) -> Result<usize> {
     let mut found = None;
     while let Some(f) = r.next_field() {
         let f = f?;
-        if !f.is_marker && f.name.eq_ignore_ascii_case(b"CERTIFICATE") && found.replace(f.value).is_some() {
+        if !f.is_marker
+            && f.name.eq_ignore_ascii_case(b"CERTIFICATE")
+            && found.replace(f.value).is_some()
+        {
             return Err(Error::BadInput);
         }
     }
@@ -754,7 +757,10 @@ mod tests {
         assert_eq!(out[..der.len()], der[..]);
         assert!(file_cert(&text, &mut [0u8; 100]).is_err());
         assert!(file_cert(b"<TQSL_IDENT:4>test\n", &mut out).is_err());
-        let twice = format!("{}<certificate:4>AAAA\n<eor>\n", String::from_utf8(text).unwrap());
+        let twice = format!(
+            "{}<certificate:4>AAAA\n<eor>\n",
+            String::from_utf8(text).unwrap()
+        );
         assert!(file_cert(twice.as_bytes(), &mut out).is_err());
     }
 
