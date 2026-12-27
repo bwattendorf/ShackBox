@@ -6,15 +6,17 @@
 //! at all). Format and terms as published in its documentation, read
 //! 2026-12-24; see docs/cloud/weather-world.md and docs/PROVENANCE.md.
 //!
-//! The request this reader is built for asks for `current` and `daily`
-//! blocks with `timeformat=unixtime` and `timezone=GMT`, so times arrive
-//! as plain seconds since 1970 UTC and no local-offset guessing is
+//! The request this reader is built for asks for `current`, `hourly` and
+//! `daily` blocks with `timeformat=unixtime` and `timezone=GMT`, so times
+//! arrive as plain seconds since 1970 UTC and no local-offset guessing is
 //! needed; an ISO-8601 time (`2026-12-24T12:00`) is read too, in case a
 //! request asks for the default time format. Default units (°C, km/h,
 //! hPa) are turned into the crate's fixed units (tenths of °C, tenths of
 //! km/h, tenths of hPa), the same inside units as the NWS reader, so the
 //! same [`crate::units`] conversions and the same page serve both
-//! sources.
+//! sources. The `hourly` block is the next hours of the forecast (the
+//! "hourly forecast" the US NWS reader gets from its own 12-hour periods);
+//! it is parsed like `daily`, as parallel arrays.
 //!
 //! `no_std`, no allocation. The body is untrusted: bad, cut or huge input
 //! gives an error, never a panic; values out of a sane range and text
@@ -36,6 +38,14 @@ weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m";
 /// The `daily` variables the request asks for.
 pub const DAILY_VARS: &str = "weather_code,temperature_2m_max,temperature_2m_min,\
 precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant";
+
+/// The `hourly` variables the request asks for.
+pub const HOURLY_VARS: &str = "temperature_2m,weather_code,precipitation_probability,\
+wind_speed_10m,wind_direction_10m";
+
+/// How many hours of the `hourly` block are kept (a bounded, small array:
+/// the firmware parses an [`Forecast`] on its fetch task's stack).
+pub const HOURS: usize = 12;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
@@ -188,8 +198,59 @@ impl<const N: usize> Daily<N> {
     }
 }
 
-/// A whole forecast answer: where it is for, current conditions and the
-/// daily forecast.
+/// One hour of the hourly forecast.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Hour {
+    /// The hour's start, seconds since 1970 UTC.
+    pub time: u32,
+    pub code: Option<u16>,
+    pub temp_c10: Option<i16>,
+    /// Chance of precipitation that hour, percent.
+    pub pop: Option<u8>,
+    pub wind_kmh10: Option<u16>,
+    pub wind_dir: Option<u16>,
+}
+
+impl Hour {
+    const EMPTY: Hour = Hour {
+        time: 0,
+        code: None,
+        temp_c10: None,
+        pop: None,
+        wind_kmh10: None,
+        wind_dir: None,
+    };
+}
+
+/// The first [`HOURS`] hours of the hourly forecast. The request asks for
+/// `forecast_hours`, so the answer's hours start at the current hour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Hourly {
+    pub n: u8,
+    pub hours: [Hour; HOURS],
+}
+
+impl Default for Hourly {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Hourly {
+    pub const fn new() -> Self {
+        Hourly {
+            n: 0,
+            hours: [Hour::EMPTY; HOURS],
+        }
+    }
+
+    pub fn hours(&self) -> &[Hour] {
+        self.hours.get(..usize::from(self.n)).unwrap_or(&[])
+    }
+}
+
+/// A whole forecast answer: where it is for, current conditions, the next
+/// hours and the daily forecast.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Forecast<const N: usize> {
     /// The grid cell Open-Meteo used, microdegrees (may be a few km from
@@ -199,6 +260,7 @@ pub struct Forecast<const N: usize> {
     /// Cell elevation, metres; `None` if the answer had none.
     pub elevation_m: Option<i32>,
     pub current: Option<Current>,
+    pub hourly: Hourly,
     pub daily: Daily<N>,
 }
 
@@ -215,6 +277,7 @@ impl<const N: usize> Forecast<N> {
             lon_e6: 0,
             elevation_m: None,
             current: None,
+            hourly: Hourly::new(),
             daily: Daily::new(),
         }
     }
@@ -229,6 +292,7 @@ impl<const N: usize> Forecast<N> {
         let mut lon = None;
         let mut elev = None;
         let mut cur: Option<&[u8]> = None;
+        let mut hourly: Option<&[u8]> = None;
         let mut daily: Option<&[u8]> = None;
         let mut api_error = false;
         for (k, v) in m.by_ref() {
@@ -238,6 +302,7 @@ impl<const N: usize> Forecast<N> {
                 (b"longitude", v) => lon = v.scaled(6),
                 (b"elevation", v) => elev = v.scaled(0),
                 (b"current", Val::Obj(o)) => cur = Some(o),
+                (b"hourly", Val::Obj(o)) => hourly = Some(o),
                 (b"daily", Val::Obj(o)) => daily = Some(o),
                 _ => {}
             }
@@ -249,14 +314,16 @@ impl<const N: usize> Forecast<N> {
             return Err(Error::Api);
         }
         let current = cur.map(parse_current);
+        let hours = hourly.map(parse_hourly).unwrap_or_default();
         let days = daily.map(parse_daily::<N>).unwrap_or_default();
-        if current.is_none() && days.n == 0 {
+        if current.is_none() && hours.n == 0 && days.n == 0 {
             return Err(Error::Missing);
         }
         self.lat_e6 = lat.and_then(|v| i32::try_from(v).ok()).unwrap_or(0);
         self.lon_e6 = lon.and_then(|v| i32::try_from(v).ok()).unwrap_or(0);
         self.elevation_m = elev.and_then(|v| i32::try_from(v).ok());
         self.current = current;
+        self.hourly = hours;
         self.daily = days;
         Ok(())
     }
@@ -305,6 +372,43 @@ fn parse_daily<const N: usize>(o: &[u8]) -> Daily<N> {
     }
     d.n = u8::try_from(n).unwrap_or(u8::MAX);
     d
+}
+
+/// The `hourly` block: parallel arrays, one entry per hour. Hour `i` takes
+/// element `i` of each array; the first [`HOURS`] hours with a time are
+/// kept, an hour with no time ends the walk.
+fn parse_hourly(o: &[u8]) -> Hourly {
+    let arr = |k: &[u8]| match Members::get(o, k) {
+        Some(Val::Arr(a)) => Some(a),
+        _ => None,
+    };
+    let Some(time) = arr(b"time") else {
+        return Hourly::new();
+    };
+    let code_a = arr(b"weather_code");
+    let temp_a = arr(b"temperature_2m");
+    let pop_a = arr(b"precipitation_probability");
+    let wind_a = arr(b"wind_speed_10m");
+    let dir_a = arr(b"wind_direction_10m");
+    let mut h = Hourly::new();
+    let mut n = 0usize;
+    for i in 0..HOURS {
+        let Some(t) = nth(Some(time), i).and_then(time_val) else {
+            break;
+        };
+        let Some(slot) = h.hours.get_mut(n) else { break };
+        *slot = Hour {
+            time: t,
+            code: nth(code_a, i).and_then(code),
+            temp_c10: nth(temp_a, i).and_then(temp_c10),
+            pop: nth(pop_a, i).and_then(pct),
+            wind_kmh10: nth(wind_a, i).and_then(kmh10),
+            wind_dir: nth(dir_a, i).and_then(deg),
+        };
+        n += 1;
+    }
+    h.n = u8::try_from(n).unwrap_or(u8::MAX);
+    h
 }
 
 /// A short, plain-English name for a WMO weather code (our own wording,
@@ -367,11 +471,19 @@ fn coord(w: &mut SliceWriter, e6: i32) {
 }
 
 /// The forecast-request URL for a position (microdegrees) into `buf`; its
-/// length, or `None` if it does not fit. Asks for the [`CURRENT_VARS`] and
-/// [`DAILY_VARS`] blocks, `forecast_days` days, unix times and GMT. No
-/// API key and nothing that names the operator.
-pub fn url(lat_e6: i32, lon_e6: i32, forecast_days: u8, buf: &mut [u8]) -> Option<usize> {
+/// length, or `None` if it does not fit. Asks for the [`CURRENT_VARS`],
+/// [`HOURLY_VARS`] and [`DAILY_VARS`] blocks, `forecast_days` days and
+/// `forecast_hours` hours (the hourly block starts at the current hour),
+/// unix times and GMT. No API key and nothing that names the operator.
+pub fn url(
+    lat_e6: i32,
+    lon_e6: i32,
+    forecast_days: u8,
+    forecast_hours: u8,
+    buf: &mut [u8],
+) -> Option<usize> {
     let days = forecast_days.clamp(1, 16);
+    let hours = forecast_hours.clamp(1, 48);
     let mut w = SliceWriter::new(buf);
     w.put(b"https://api.open-meteo.com/v1/forecast?latitude=");
     coord(&mut w, lat_e6);
@@ -379,9 +491,11 @@ pub fn url(lat_e6: i32, lon_e6: i32, forecast_days: u8, buf: &mut [u8]) -> Optio
     coord(&mut w, lon_e6);
     w.put(b"&current=");
     w.put(CURRENT_VARS.as_bytes());
+    w.put(b"&hourly=");
+    w.put(HOURLY_VARS.as_bytes());
     w.put(b"&daily=");
     w.put(DAILY_VARS.as_bytes());
-    let _ = write!(w, "&forecast_days={days}");
+    let _ = write!(w, "&forecast_days={days}&forecast_hours={hours}");
     w.put(b"&timeformat=unixtime&timezone=GMT");
     (!w.full).then_some(w.len)
 }
@@ -430,8 +544,8 @@ mod tests {
     }
 
     fn url_str(lat: i32, lon: i32) -> String {
-        let mut b = [0u8; 512];
-        let n = url(lat, lon, 7, &mut b).unwrap();
+        let mut b = [0u8; 640];
+        let n = url(lat, lon, 7, 12, &mut b).unwrap();
         String::from_utf8(b[..n].to_vec()).unwrap()
     }
 
@@ -441,20 +555,21 @@ mod tests {
         assert!(u.starts_with(
             "https://api.open-meteo.com/v1/forecast?latitude=51.5074&longitude=-0.1279&"
         ));
-        assert!(u.contains("&forecast_days=7&timeformat=unixtime&timezone=GMT"));
+        assert!(u.contains("&forecast_days=7&forecast_hours=12&timeformat=unixtime&timezone=GMT"));
         assert!(u.contains("current=temperature_2m"));
+        assert!(u.contains("&hourly=temperature_2m,weather_code,precipitation_probability,"));
         assert!(u.contains("daily=weather_code"));
         // Nothing but the position is in it.
         assert!(!u.contains("apikey") && !u.contains("@"));
-        assert_eq!(url_str(0, 0), "https://api.open-meteo.com/v1/forecast?latitude=0&longitude=0&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant&forecast_days=7&timeformat=unixtime&timezone=GMT");
+        assert_eq!(url_str(0, 0), "https://api.open-meteo.com/v1/forecast?latitude=0&longitude=0&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m,wind_direction_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant&forecast_days=7&forecast_hours=12&timeformat=unixtime&timezone=GMT");
         // A buffer too small fits nothing.
         let mut small = [0u8; 40];
-        assert_eq!(url(0, 0, 7, &mut small), None);
-        // forecast_days is clamped to 1..=16.
-        let mut b = [0u8; 512];
-        let n = url(0, 0, 200, &mut b).unwrap();
-        assert!(core::str::from_utf8(&b[..n])
-            .unwrap()
-            .contains("forecast_days=16"));
+        assert_eq!(url(0, 0, 7, 12, &mut small), None);
+        // forecast_days is clamped to 1..=16, forecast_hours to 1..=48.
+        let mut b = [0u8; 640];
+        let n = url(0, 0, 200, 200, &mut b).unwrap();
+        let s = core::str::from_utf8(&b[..n]).unwrap();
+        assert!(s.contains("forecast_days=16"));
+        assert!(s.contains("forecast_hours=48"));
     }
 }

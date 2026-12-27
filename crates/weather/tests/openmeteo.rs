@@ -29,6 +29,19 @@ fn full_forecast_unix_times() {
     assert_eq!(c.gust_kmh10, Some(310));
     assert_eq!(c.wind_dir, Some(230));
 
+    let h = f.hourly.hours();
+    assert_eq!(h.len(), 4);
+    assert_eq!(h[0].time, 1_766_577_600);
+    assert_eq!(h[0].temp_c10, Some(53)); // 5.3 C
+    assert_eq!(h[0].code, Some(3));
+    assert_eq!(h[0].pop, Some(20));
+    assert_eq!(h[0].wind_kmh10, Some(148));
+    assert_eq!(h[0].wind_dir, Some(230));
+    assert_eq!(h[3].time, 1_766_588_400);
+    assert_eq!(h[3].temp_c10, Some(39)); // 3.9 C
+    assert_eq!(h[3].code, Some(71));
+    assert_eq!(h[3].pop, Some(70));
+
     let d = f.daily.days();
     assert_eq!(d.len(), 4);
     assert_eq!(d[0].date, 1_766_534_400);
@@ -169,6 +182,10 @@ fn every_cut_and_byte_change_never_panics() {
             let _ = f.parse_into(&m);
             for day in f.daily.days() {
                 assert!(day.rh_ok());
+            }
+            for hour in f.hourly.hours() {
+                assert!(hour.pop.map(|p| p <= 100).unwrap_or(true));
+                assert!(hour.wind_dir.map(|d| d <= 360).unwrap_or(true));
             }
         }
     }
