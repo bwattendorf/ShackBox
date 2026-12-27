@@ -134,6 +134,15 @@ transmitter here: only what row 11 hears on a network.
 | 11 | Hotspot linked: a private call from the network, if one can be made | the same alert, once |
 | 12 | A private call while the radio sends (a dummy load, at the bench only, on the owner's yes) | the note and the beep after the over, not in it |
 
+### Hotspot keys and "NXDN heard"
+
+| # | Do | Expect |
+| --- | --- | --- |
+| 1 | DV GW, SETUP > NET on each network; touch the second key, MOD and HOST, then EXIT | the network's own list, talk group or field; nothing changed, LINK still OFF, RF TX as it was |
+| 2 | NXDN48 and then NXDN96 on an empty channel, squelch open, 10 minutes each, SET > DV Modes > NXDN open | "Heard" does not change (`voc`: calls stay 0) |
+| 3 | DV GW, RF MODE AUTO with NXDN on, nobody transmitting, 10 minutes | the page never says "NXDN heard" |
+| 4 | A real NXDN handheld or repeater, strong and weak | heard as soon as before |
+
 ## 6. Transmit, at the bench only
 
 Not for the first evening. Into a dummy load through the attenuator, Max TX

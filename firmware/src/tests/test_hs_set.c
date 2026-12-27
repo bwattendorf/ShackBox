@@ -66,6 +66,39 @@ static void links_page(void)
     CHECK_EQ(HSF_RF_FIRST, HSF_PAGE_N);
 }
 
+/* DV GW's REFL, MOD, HOST (issue #105): each network its own fields, never
+ * D-STAR's; and what a key opens changes nothing that links or transmits */
+static void net_keys(void)
+{
+    static const struct { int net, refl, refl_f, mod, mod_f; } n[] = {
+        { HSN_DMR, HSD_TYPE, HSF_TG, HSD_NOTHING, HSF_N }, { HSN_YSF, HSD_LIST, HSF_N, HSD_NOTHING, HSF_N },
+        { HSN_M17, HSD_LIST, HSF_N, HSD_NEXT, HSF_MOD },   { HSN_P25, HSD_LIST, HSF_N, HSD_NOTHING, HSF_N },
+        { HSN_NXDN, HSD_LIST, HSF_N, HSD_NOTHING, HSF_N },
+    };
+    static struct settings s;
+    int f;
+
+    CHECK_EQ(hs_key_does(HSN_DEXTRA, HSK_REFL, &f), HSD_REF);
+    CHECK_EQ(hs_key_does(HSN_DEXTRA, HSK_MOD, &f), HSD_REF_MOD);
+    CHECK_EQ(hs_key_does(HSN_DEXTRA, HSK_HOST, &f), HSD_REF_HOST);
+    for (unsigned i = 0; i < sizeof n / sizeof n[0]; i++) {
+        CHECK_EQ(hs_key_does(n[i].net, HSK_REFL, &f), n[i].refl);
+        CHECK_EQ(f, n[i].refl_f);
+        CHECK_EQ(hs_key_does(n[i].net, HSK_MOD, &f), n[i].mod);
+        CHECK_EQ(f, n[i].mod_f);
+        CHECK_EQ(hs_key_does(n[i].net, HSK_HOST, &f), HSD_TYPE);
+        CHECK_EQ(f, HSF_SERVER);
+        CHECK(!hs_set_cycles(HSF_SERVER) && !hs_set_cycles(HSF_TG) && hs_set_cycles(HSF_MOD));
+        memset(&s, 0, sizeof s);
+        s.hsx_net = (uint8_t)n[i].net;
+        CHECK_EQ(hs_set_net(&s), n[i].net);
+    }
+    memset(&s, 0, sizeof s);
+    CHECK_EQ(hs_set_net(&s), HSN_DEXTRA);
+    s.hsx_net = 77;
+    CHECK_EQ(hs_set_net(&s), HSN_DEXTRA);
+}
+
 int main(void)
 {
     links_page();
@@ -422,5 +455,6 @@ int main(void)
         hs_set_cfg(&z, 1, 0, &c);
         CHECK_EQ(c.net, HSN_DEXTRA);
     }
+    net_keys();
     return check_done("test_hs_set");
 }

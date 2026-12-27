@@ -45,6 +45,10 @@ static int net_of(const char *t, int n)
         return HSN_YSF;
     if (same(t, n, "M17"))
         return HSN_M17;
+    if (same(t, n, "P25"))
+        return HSN_P25;
+    if (same(t, n, "NXDN"))
+        return HSN_NXDN;
     return -1;
 }
 
@@ -255,6 +259,8 @@ const char *refl_net_word(int net)
     case HSN_DMR:    return "DMR";
     case HSN_YSF:    return "YSF";
     case HSN_M17:    return "M17";
+    case HSN_P25:    return "P25";
+    case HSN_NXDN:   return "NXDN";
     default:         return "";
     }
 }

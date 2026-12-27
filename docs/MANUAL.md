@@ -1643,6 +1643,21 @@ duplex: one call at a time.
   hotspot frequency), MODULE (M17), POSITION (NONE by default, or the GPS
   position sent to the DMR network) and TG (the DMR talk group, and the
   NXDN reflector's talk group).
+- **The three keys under LINK** belong to the network you chose. They only
+  open or set what that network keeps; none of them links, unlinks or turns
+  RF TX on, and EXIT leaves everything as it was.
+
+  | NET | second key | MOD | HOST |
+  | --- | --- | --- | --- |
+  | DExtra (D-STAR) | the reflector, typed: XRF and three digits | the next module | its host, typed |
+  | YSF, P25 | REFL: the list of rooms or reflectors | none: it says so | SERVER, typed |
+  | M17 | REFL: the list | the next module | SERVER, typed |
+  | NXDN | REFL: the list; its number becomes the TG | none | SERVER, typed |
+  | DMR | TG: DMR has no reflector, so you type the talk group | none | SERVER (the master), typed |
+
+  The list is `DVDIR.BIN` on the card (as SETUP > LIST); without that file
+  the page says so. In HOST you can also type a name from your own
+  `REFLECT.CSV`.
 - **P25 and NXDN** reflectors use no password: LINK joins the reflector
   over Wi-Fi (type its SERVER and PORT, and for NXDN a TG; no server list
   is shipped) and HEARD/RECENT show who is talking.

@@ -127,13 +127,6 @@ static void on_term(lv_event_t *e)
     p.shown = 0;
 }
 
-static void on_mod(lv_event_t *e)
-{
-    (void)e;
-    hotspot_next_module();
-    p.shown = 0;
-}
-
 static void on_kbd(lv_event_t *e)
 {
     lv_event_code_t c = lv_event_get_code(e);
@@ -206,7 +199,8 @@ static void open_keyboard(enum kbd_for what)
     if (what == KBD_FIELD)
         lv_snprintf(prompt, sizeof prompt, tr(STR_HOTSPOT_SETUP_TYPE), hs_set_name(p.field));
     t = ui_text(p.kbd_panel, &ui_font_semi_14, UI_DIM,
-                what == KBD_FIELD ? prompt
+                what == KBD_FIELD && p.field == HSF_TG && !p.set_panel ? tr(STR_HOTSPOT_DMR_NO_REFLECTOR)   /* the page's key */
+                : what == KBD_FIELD ? prompt
                 : what == KBD_SEARCH ? tr(STR_HOTSPOT_LIST_SEARCH_PROMPT)
                 : what == KBD_REF ? tr(STR_HOTSPOT_REFLECTOR_XRF_AND_THREE)
                                   : tr(STR_HOTSPOT_HOST_A_NAME_OR));
@@ -248,9 +242,70 @@ static void close_keyboard(void)
     p.kbd_for = KBD_NONE;
 }
 
-static void on_edit(lv_event_t *e)
+static void setup_next(int f);
+static void on_list(lv_event_t *e);
+
+static int net_now(void)
 {
-    open_keyboard((enum kbd_for)(intptr_t)lv_event_get_user_data(e));
+    struct settings s;
+    int n;
+
+    settings_get(&s);
+    n = hs_set_net(&s);
+    memset(&s, 0, sizeof s);
+    return n;
+}
+
+/* REFL, MOD, HOST: the network's own (hs_set.h hs_key_does, issue #105) */
+static void on_net_key(lv_event_t *e)
+{
+    int key = (int)(intptr_t)lv_event_get_user_data(e), net = net_now(), field;
+    char t[64];
+
+    switch (hs_key_does(net, key, &field)) {
+    case HSD_REF:       open_keyboard(KBD_REF); break;
+    case HSD_REF_HOST:  open_keyboard(KBD_HOST); break;
+    case HSD_REF_MOD:   hotspot_next_module(); break;
+    case HSD_LIST:      on_list(0); break;
+    case HSD_NEXT:      setup_next(field); break;
+    case HSD_TYPE:
+        p.field = field;
+        open_keyboard(KBD_FIELD);
+        break;
+    default:
+        lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_NO_MODULE), hs_set_net_name(net));
+        menu_ui_note(t);
+        break;
+    }
+    p.shown = 0;
+}
+
+/* the keys' labels: what the network has, as saved */
+static void net_keys(void)
+{
+    struct settings s;
+    char c[16];
+    int net, field, mod;
+
+    settings_get(&s);
+    net = hs_set_net(&s);
+    s.hs_ref[sizeof s.hs_ref - 1] = 0;
+    if (net == HSN_DEXTRA && s.hs_ref[0])
+        lv_snprintf(c, sizeof c, "%s", s.hs_ref);
+    else if (net == HSN_DMR && settings_hsx_tg_id(&s))
+        lv_snprintf(c, sizeof c, settings_hsx_tg_private(&s) ? "ID %lu" : "TG %lu", (unsigned long)settings_hsx_tg_id(&s));
+    else
+        lv_snprintf(c, sizeof c, "%s", net == HSN_DMR ? "TG" : tr(STR_HOTSPOT_REFL));
+    lv_label_set_text(p.k_ref_t, c);
+    mod = net == HSN_DEXTRA ? s.hs_mod : s.hsx_mod;
+    memset(&s, 0, sizeof s);            /* the password in it */
+    if (hs_key_does(net, HSK_MOD, &field) == HSD_NOTHING)
+        mod = '-';
+    else if (mod < 'A' || mod > 'Z')
+        mod = 'A';
+    lv_snprintf(c, sizeof c, tr(STR_HOTSPOT_MOD), mod);
+    lv_label_set_text(p.k_mod_t, c);
+    lv_obj_set_style_text_color(p.k_mod_t, ui_c(mod == '-' ? UI_DIM : UI_FG), 0);
 }
 
 /* ---------------------------------------------------------------- SETUP
@@ -370,22 +425,28 @@ static void close_setup(void)
     p.set_auto = 0;
 }
 
+/* a field that cycles, to its next value */
+static void setup_next(int f)
+{
+    struct settings s;
+
+    settings_get(&s);
+    hs_set_next(&s, f);
+    settings_set(&s);
+    settings_get(&s);                   /* what was taken: none while a loaded copy waits for the restart */
+    if (f == HSF_POWER)
+        tx_guard_set_hotspot_power(tx_guard_hotspot_power_of(s.hsx_tx_pct));
+    memset(&s, 0, sizeof s);
+    setup_values();
+    p.shown = 0;
+}
+
 static void on_setup_row(lv_event_t *e)
 {
     int f = (int)(intptr_t)lv_event_get_user_data(e);
 
     if (hs_set_cycles(f)) {
-        struct settings s;
-
-        settings_get(&s);
-        hs_set_next(&s, f);
-        settings_set(&s);
-        settings_get(&s);               /* what was taken: none while a loaded copy waits for the restart */
-        if (f == HSF_POWER)
-            tx_guard_set_hotspot_power(tx_guard_hotspot_power_of(s.hsx_tx_pct));
-        memset(&s, 0, sizeof s);
-        setup_values();
-        p.shown = 0;
+        setup_next(f);
         return;
     }
     p.field = f;
@@ -404,7 +465,8 @@ static void on_setup_close(lv_event_t *e)
  * the NET SETUP shows, greyed where they cannot be picked; a search by
  * name or number (the keyboard; on YSF five digits typed pick that
  * room); the MAIN dial or a touch moves; a pick fills SERVER and PORT
- * (DMR, YSF, M17; M17's module too), REFL and HOST (DExtra), or a DMR
+ * (DMR, YSF, M17, P25, NXDN; M17's module and NXDN's talk group too),
+ * REFL and HOST (DExtra), or a DMR
  * talk group's TG on the master SETUP has, as typing them does; LINK
  * ON / OFF here as on the main page, and the room linked in the title.
  * Kinds a NET lists without a link (FCS on YSF ...) are greyed with why.
@@ -420,16 +482,6 @@ static const char *grey_text(int g)
     case DVG_NOT_BUILT: return tr(STR_HOTSPOT_LIST_NOT_BUILT);
     default:            return 0;
     }
-}
-static int list_net(void)
-{
-    struct settings s;
-    int n;
-
-    settings_get(&s);
-    n = dvdir_pick_net(&s);
-    memset(&s, 0, sizeof s);
-    return n;
 }
 
 /* the library's hold and the heap given back (the page's objects stay) */
@@ -459,7 +511,7 @@ static void list_close(void)
 /* the entries for the NET and the search into l_hit */
 static void list_filter(void)
 {
-    uint32_t mask = dvdir_pick_mask(list_net());
+    uint32_t mask = dvdir_pick_mask(net_now());
     struct sbx_dv_entry e;
 
     p.l_n = p.l_top = p.l_sel = 0;
@@ -487,7 +539,7 @@ static void list_draw(void)
     char t[112], age[16];
     const uint8_t *data;
     uint32_t n;
-    int net = list_net(), why;
+    int net = net_now(), why;
 
     if (!p.l_panel || p.l_refused)
         return;
@@ -610,7 +662,7 @@ static void list_search(const char *q)
 
     dvdir_pick_query(p.l_q, (int)sizeof p.l_q, q);  /* cut at a whole character */
     list_filter();
-    if (list_net() == HSN_YSF && dvdir_pick_room(p.l_q, &room)) {
+    if (net_now() == HSN_YSF && dvdir_pick_room(p.l_q, &room)) {
         struct sbx_dv_entry e;          /* a YSF room's number typed whole: that room */
 
         for (int j = 0; j < p.l_n; j++)
@@ -649,7 +701,7 @@ static void list_pick(int j)
     struct settings s;
     const char *why;
     char t[64];
-    int net = list_net();
+    int net = net_now();
 
     if (j < 0 || j >= p.l_n || sbx_dvdir_get(p.l_hit[j], &e))
         return;
@@ -692,7 +744,7 @@ static void on_list_row(lv_event_t *e)
 static void on_list_key(lv_event_t *e)
 {
     switch ((int)(intptr_t)lv_event_get_user_data(e)) {
-    case 0: list_close(); break;                        /* back to SETUP */
+    case 0: list_close(); break;                        /* back to SETUP, or the page (REFL) */
     case 1: list_move(-LIST_ROWS); break;
     case 2: list_move(LIST_ROWS); break;
     case 3: open_keyboard(KBD_SEARCH); break;
@@ -953,9 +1005,9 @@ void hotspot_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     p.term = text(LBL_X, top + 184, &ui_font_semi_14, UI_FG, "");
     p.term_why = text(LBL_X, top + 202, &ui_font_semi_12, UI_DIM, "");
     p.k_link_t = key(0, on_link, 0, &p.k_link);
-    p.k_ref_t = key(1, on_edit, KBD_REF, 0);
-    p.k_mod_t = key(2, on_mod, 0, 0);
-    lv_label_set_text(key(3, on_edit, KBD_HOST, 0), tr(STR_HOTSPOT_HOST));
+    p.k_ref_t = key(1, on_net_key, HSK_REFL, 0);
+    p.k_mod_t = key(2, on_net_key, HSK_MOD, 0);
+    lv_label_set_text(key(3, on_net_key, HSK_HOST, 0), tr(STR_HOTSPOT_HOST));
     lv_label_set_text(key(4, on_setup, 0, 0), tr(STR_HOTSPOT_SETUP));
     p.k_term = ui_box(root, KEY_X - UI_POPUP_RETURN_W - 8, p.h - UI_POPUP_RETURN_H - 4, UI_POPUP_RETURN_W,
                       UI_POPUP_RETURN_H);
@@ -1105,9 +1157,7 @@ void hotspot_ui_update(void)
     /* the keys: LINK as it is, the reflector, the module */
     lv_label_set_text(p.k_link_t, s.link_on ? tr(STR_HOTSPOT_LINK_ON) : tr(STR_HOTSPOT_LINK_OFF));
     ui_tile_style(p.k_link, s.link_on ? UI_TILE_CYAN : UI_TILE_NORMAL);
-    lv_label_set_text(p.k_ref_t, s.ref[0] ? s.ref : tr(STR_HOTSPOT_REFL));
-    lv_snprintf(c, sizeof c, tr(STR_HOTSPOT_MOD), s.mod);
-    lv_label_set_text(p.k_mod_t, c);
+    net_keys();
     /* the last call */
     if (s.have_last) {
         const struct hs_call *l = &s.last;
@@ -1162,8 +1212,7 @@ void hotspot_ui_update(void)
                     lv_snprintf(who, sizeof who, "%s %.16s", id.callsign, id.name);
             }
             hs_pos_note(h, note, sizeof note);
-            lv_snprintf(t, sizeof t, "%s  %s %s", who, note, h->mode < HSM_N ? hs_set_net_name(
-                        h->mode == HSM_DMR ? HSN_DMR : h->mode == HSM_YSF ? HSN_YSF : HSN_M17) : "");
+            lv_snprintf(t, sizeof t, "%s  %s %s", who, note, h->mode < HSM_N ? hs_mode_name(h->mode) : "");
             if (i == 0) {
                 lv_label_set_text(p.heard, t);
                 lv_obj_set_style_text_color(p.heard, ui_c(h->active ? UI_GREEN : UI_FG), 0);

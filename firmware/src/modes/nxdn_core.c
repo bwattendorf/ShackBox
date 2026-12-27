@@ -330,6 +330,33 @@ static bool sacch(const int16_t *sym, uint8_t *sr, uint32_t *data)
     return crc_ok(bits, 26, 6, 0x27);
 }
 
+static int32_t iabs(int32_t v)
+{
+    return (v < 0) ? -v : v;
+}
+
+static void sacch_encode(uint8_t sr, uint32_t data18, uint8_t out[SACCH_SYMS]);
+
+// [IC-705] of the LICH's and the SACCH's 68 bits (@p: the descrambled symbols), those not as this content is sent:
+// a signal's are few; noise whose CRC6 holds by chance (1 in 64) is some way from any SACCH
+static int sacch_wrong(const int16_t *p, uint8_t lich, uint8_t sr, uint32_t data)
+{
+    uint8_t d[LICH_SYMS + SACCH_SYMS];
+    int n = 0, par = 0;
+    for (int i = 0; i < 7; i++) {
+        int b = (lich >> (6 - i)) & 1;
+        par ^= (i < 4) ? b : 0;
+        d[i] = b ? 3 : 1;
+    }
+    d[7] = par ? 3 : 1;
+    sacch_encode(sr, data, &d[LICH_SYMS]);
+    for (int i = 0; i < LICH_SYMS + SACCH_SYMS; i++) {
+        int32_t v = p[i];
+        n += ((v < 0) != (d[i] >> 1)) + ((iabs(v) >= 512) != (d[i] & 1));
+    }
+    return n;
+}
+
 static bool facch1(const int16_t *sym, uint8_t msg[10])
 {
     uint8_t bits[96];
@@ -358,11 +385,6 @@ static bool is_superframe(uint8_t lich)
 {
     uint8_t func = NXDN_LICH_FUNC(lich);
     return (func == 2); // SACCH superframe
-}
-
-static int32_t iabs(int32_t v)
-{
-    return (v < 0) ? -v : v;
 }
 
 #ifdef NXDN_DEBUG
@@ -451,6 +473,7 @@ static bool frame_decode(const nxdn_rx *r, int32_t t0, int polarity, int32_t c, 
     memset(&f, 0, sizeof(f));
     f.fsw_corr = (uint16_t)((c < 0) ? 0 : c);
     f.level = 3 * a;
+    f.at = r->base + (uint32_t)(t0 >> Q);
     uint8_t lb[8];
     for (int k = 0; k < LICH_SYMS; k++) {
         lb[k] = (p[k] < 0) ? 1 : 0;
@@ -465,6 +488,14 @@ static bool frame_decode(const nxdn_rx *r, int32_t t0, int polarity, int32_t c, 
     bool lich_traffic = f.lich_ok && ((rf == 1) || (rf == 2));
     if (lich_traffic || can_coast) { // traffic: SACCH + two halves
         f.sacch_ok = sacch(&p[LICH_SYMS], &f.sacch_sr, &f.sacch_data);
+        for (int i = 0; i < 2 * SACCH_SYMS; i++) {
+            int32_t v = p[LICH_SYMS + i / 2];
+            int bit = (i & 1) ? (iabs(v) >= 512) : (v < 0);
+            f.sacch_raw[i >> 3] |= (uint8_t)(bit << (7 - (i & 7)));
+        }
+        if (f.sacch_ok) {
+            f.wrong = (uint8_t)sacch_wrong(p, f.lich, f.sacch_sr, f.sacch_data);
+        }
         int option = lich_traffic ? NXDN_LICH_OPTION(f.lich) : NXDN_LICH_OPTION(r->last_lich);
         for (int h = 0; h < 2; h++) {
             const int16_t *half = &p[LICH_SYMS + SACCH_SYMS + h * 2 * VCH_SYMS];
@@ -741,6 +772,7 @@ void nxdn_rx_samples(nxdn_rx *r, const int16_t *x, int count)
     // the times kept small (32-bit Q12 times need them under 2^19 samples), moved back by a multiple of the ring
     if (r->ring.n >= REBASE_AT) {
         fsk4_rebase(&r->ring, REBASE_BY);
+        r->base += REBASE_BY;
         r->t0 -= (int32_t)(REBASE_BY << Q);
         r->hunt_t -= (int32_t)(REBASE_BY << Q);
         if (r->hunt_first >= 0) {
@@ -857,6 +889,18 @@ static void sacch_encode(uint8_t sr, uint32_t data18, uint8_t out[SACCH_SYMS])
         bits[8 + i] = (uint8_t)((data18 >> (17 - i)) & 1u);
     }
     encode(bits, 26, 6, 0x27, SACCH_KEEP, 12, 5, 12, out);
+}
+
+int nxdn_sr_wrong(const nxdn_frame_t *f, uint8_t sr)
+{
+    uint8_t d[SACCH_SYMS];
+    int n = 0;
+    sacch_encode(sr, 0, d);
+    for (int s = 0; s < 14; s++) { // the coder's first 8 inputs' outputs, 2 of the 16 not sent; 5 rows of 12
+        int i = (s % 12) * 5 + s / 12;
+        n += ((d[i / 2] >> (1 - (i & 1))) & 1) != ((f->sacch_raw[i >> 3] >> (7 - (i & 7))) & 1);
+    }
+    return n;
 }
 
 void nxdn_tx_facch1(const uint8_t msg[10], uint8_t out[72])

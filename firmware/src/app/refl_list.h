@@ -9,7 +9,7 @@
  * NAME: up to REFL_NAME_MAX letters, digits, '-' or '_' ("XRF757",
  * "M17-M17"), matched case-insensitively. HOST: a name or IPv4, letters,
  * digits, '.', '-', up to DEXTRA_HOST_MAX. PORT: 1..65535, or empty for
- * the network's own. NETWORK: DEXTRA, DMR, YSF or M17 (any case), or
+ * the network's own. NETWORK: DEXTRA, DMR, YSF, M17, P25 or NXDN (any case), or
  * empty for any network; a third field that is a network's word (no
  * fourth) is the NETWORK ("REFLECTOR,ysf.example.net,YSF"). Spaces around
  * a field are dropped; a CR before the line's end is. A line starting
@@ -29,7 +29,7 @@ struct refl_entry {
     char name[REFL_NAME_MAX + 1];       /* as written */
     char host[DEXTRA_HOST_MAX + 1];
     uint16_t port;                      /* 0: the network's own */
-    int net;                            /* hs_core.h HSN_DEXTRA, HSN_DMR, HSN_YSF, HSN_M17; HSN_OFF: any */
+    int net;                            /* hs_core.h HSN_DEXTRA, HSN_DMR, HSN_YSF, HSN_M17, HSN_P25, HSN_NXDN; HSN_OFF: any */
 };
 
 /* one line (@n bytes, no '\n'): 1 an entry into @e, 0 a line to skip
@@ -65,7 +65,7 @@ void refl_from_text(int from, int list, int entries, int bad, char *out, int siz
  *    bare name typed there ("XRF757") is looked up in the list (#93: a
  *    typed name finds its host), kept as typed if not in it; an empty
  *    HOST: @name (the REFL, "XRF757") looked up.
- *  - DMR, YSF, M17 have no reflector-name field: a SERVER that is a bare
+ *  - The others have no reflector-name field: a SERVER that is a bare
  *    name (no '.': "M17-M17", "REFLECTOR") is looked up in the list first
  *    (@name is not used); a SERVER with a '.' (a host or IPv4) always wins;
  *    a bare name not in the list is kept as typed.
@@ -74,7 +74,7 @@ void refl_from_text(int from, int list, int entries, int bad, char *out, int siz
 int refl_pick(const char *text, int net, const char *typed, const char *name, char *host, int size,
               uint16_t *port);
 
-/* "DEXTRA", "DMR", "YSF", "M17", "" (any) */
+/* "DEXTRA", "DMR", "YSF", "M17", "P25", "NXDN", "" (any) */
 const char *refl_net_word(int net);
 
 #endif

@@ -489,7 +489,8 @@ One reflector a line, `NAME,HOST[,PORT][,NETWORK]`:
 - HOST: a host name or IPv4 address (letters, digits, `.`, `-`; up to 39).
 - PORT: 1..65535, or empty for the network's own (DExtra 30001, YSF
   42000, M17 17000, DMR 62031).
-- NETWORK: `DEXTRA`, `DMR`, `YSF` or `M17` (any case), or empty for any.
+- NETWORK: `DEXTRA`, `DMR`, `YSF`, `M17`, `P25` or `NXDN` (any case), or
+  empty for any.
   `NAME,HOST,NETWORK` (a network's word in the third place) works too.
 - Lines starting with `#`, empty lines and a `NAME,...` header row are
   skipped. Any other line that does not read is skipped and counted. The
@@ -553,19 +554,23 @@ contact go only to DVRef in the request headers; they are not stored.
 
 - What is shown: DMR: DMR masters, and XLX greyed (the DMR link logs in to
   a Homebrew master only); YSF: YSF rooms (with their numbers); M17: M17
-  reflectors; DExtra: XRF reflectors. An entry ShackBox cannot link
+  reflectors; P25 and NXDN: theirs; DExtra: XRF reflectors. An entry ShackBox cannot link
   (supported 0, e.g. D-STAR REF/DCS) is greyed and not picked.
 - Moving: the MAIN dial moves the highlighted entry; PG UP / PG DN by six;
   a touch on a row picks it; PICK picks the highlighted one.
 - SEARCH opens the keyboard: part of a name (any case), or digits for part
   of a number (a YSF room's 5 digits). The library's filter keeps the
   first 256 matches; the title says when the list is cut there.
-- A pick fills the settings exactly as typing them would: DMR, YSF, M17:
+- A pick fills the settings exactly as typing them would: DMR, YSF, M17, P25, NXDN:
   SERVER (the host) and PORT (empty: the protocol's own); DExtra: REFL and
   HOST. Then the page goes back to SETUP. A host longer than SETUP's 39
   characters, or with other characters, is refused with the reason. Never
   a password: the directory has none, and the DMR password stays typed
-  (SETUP's PASSWORD or HOTSPOT.TXT). M17's MODULE is not changed.
+  (SETUP's PASSWORD or HOTSPOT.TXT). M17's MODULE is set when the directory
+  gives one, and NXDN's TG to the reflector's number.
+- The main page's REFL key opens the same list on YSF, M17, P25 and NXDN
+  (`app/hs_set.c` hs_key_does says what REFL, MOD and HOST do on each
+  network; issue #105); EXIT goes back to where it was opened.
 - The footer: "Directory: DVRef (CC BY 4.0), N entries, built 3 h ago"
   (the credit when the file's header says DVRef's data; "built <date>
   UTC" without GPS time), or why there is none: "no DVDIR.BIN: build it
