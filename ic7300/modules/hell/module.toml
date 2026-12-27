@@ -1,0 +1,57 @@
+[module]
+models = ["ic7300"]
+id = "org.shackbox.hell"
+name = "SHACKBOX HELL"
+short = "SBXHELL"
+version = "0.1.0"
+authors = ["ShackBox"]
+license = "MIT"
+description = "Feld Hell receive: the letters as a picture, saved to the SD card on request. Receive only."
+sdk = ">=0.2.2, <0.3"
+
+[firmware]
+supports = ["7300-1.43"]
+
+[hooks]
+"audio.rx" = "on_audio"
+"ui.tick" = "on_tick"
+"touch.event" = "on_touch"
+"key.filter" = "on_key"
+
+[launcher]
+name = "HELL RX"
+entry = "on_launch"
+stop = "on_stop"
+order = 61
+modes = ["any"]
+
+[resources]
+code_bytes = 65536
+ram_bytes = 131072
+variables = "heap"
+
+# receive only: no "tx"
+[permissions]
+list = ["audio.read", "thread", "heap", "fpu", "libc", "log", "ui.draw", "ui.input", "time.read", "radio.read", "radio.tune", "settings", "sd"]
+
+[[settings]]
+key = "tone"
+type = "int"
+label = "The tone listened to, Hz"
+default = 980
+min = 500
+max = 2000
+
+[[settings]]
+key = "auto"
+type = "bool"
+label = "Straighten the letters by itself"
+default = true
+
+[[settings]]
+key = "next"
+type = "int"
+label = "The number of the next picture saved"
+default = 1
+min = 1
+max = 9999
