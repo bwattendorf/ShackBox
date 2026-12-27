@@ -531,6 +531,12 @@ int main(void)
             host_text_clear();
             CHECK_EQ(cmd_tx(1, v), CMD_OK);
             CHECK(host_text_has("TOO HIGH to transmit"));
+            sup.wait = 1;               /* the start's "no sample yet" is not a voltage */
+            host_text_clear();
+            CHECK_EQ(cmd_tx(1, v), CMD_OK);
+            CHECK(host_text_has("not read yet since the start: no transmit"));
+            CHECK(!host_text_has("TOO HIGH"));
+            sup.wait = 0;
             v[1] = v2;
             CHECK_EQ(cmd_tx(2, v), CMD_OK);
             CHECK_EQ(volt, -1);

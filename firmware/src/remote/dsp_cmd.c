@@ -489,7 +489,7 @@ static void readings_state(void)
     say("power source: %s; supply %d.%02d V (VDL %d)%s\n",
         s.power >= 0 && s.power <= 2 ? power[s.power] : "not known (the charger does not answer)",
         s.vdl_mv < 0 ? 0 : s.vdl_mv / 1000, s.vdl_mv < 0 ? 0 : s.vdl_mv % 1000 / 10, s.vdl,
-        s.none ? ", TOO LOW to transmit" : s.high >= TX_GUARD_HIGH_N ? ", TOO HIGH to transmit"
+        s.none ? ", TOO LOW to transmit" : s.wait ? ", not read yet since the start: no transmit" : s.high >= TX_GUARD_HIGH_N ? ", TOO HIGH to transmit"
         : s.high ? ", a reading too high: the drive at MIN" : "");
     say("supply too high: from %d.%02d V (VDL %d), back under %d.%02d V\n", tx_guard_vdl_mv(TX_GUARD_VDL_HIGH) / 1000,
         tx_guard_vdl_mv(TX_GUARD_VDL_HIGH) % 1000 / 10, TX_GUARD_VDL_HIGH, tx_guard_vdl_mv(TX_GUARD_VDL_HIGH_BACK) / 1000,

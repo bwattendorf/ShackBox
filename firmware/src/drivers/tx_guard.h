@@ -1371,6 +1371,7 @@ struct tx_guard_supply {
     int th[4];                          /* them, counts, as tx_guard_supply_cal's order */
     int none;                           /* TXG_SUPPLY now */
     int high;                           /* readings too high (the drive at MIN); TX_GUARD_HIGH_N: TXG_SUPPLY_HIGH now */
+    int wait;                           /* 1: those are the start's "no sample yet": TXG_SUPPLY_WAIT */
     int forced;                         /* "tx volt"; -1 none */
 };
 void tx_guard_supply(struct tx_guard_supply *s);

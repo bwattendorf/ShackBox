@@ -3287,7 +3287,7 @@ static void tx_readings_log(void)
     else
         LOGI("TX: PA temperature %d counts, %s", t.counts, tx_guard_thermal_text());
     LOGI("TX: %s, supply %d mV (VDL %d)%s: at most %d%% RF POWER, %s", s.dc ? "external DC" : "as on the battery",
-         s.vdl_mv, s.vdl, s.none ? ", TOO LOW" : s.high >= TX_GUARD_HIGH_N ? ", TOO HIGH" : s.high ? ", a reading too high: MIN" : "", tx_guard_ceiling(), tx_guard_ceiling_text());
+         s.vdl_mv, s.vdl, s.none ? ", TOO LOW" : s.wait ? ", not read yet" : s.high >= TX_GUARD_HIGH_N ? ", TOO HIGH" : s.high ? ", a reading too high: MIN" : "", tx_guard_ceiling(), tx_guard_ceiling_text());
     down = t.down, stop = t.stop, late = t.late, dc = s.dc, none = s.none, high = s.high;
 }
 

@@ -2173,6 +2173,7 @@ void tx_guard_supply(struct tx_guard_supply *s)
         s->th[i] = ps.th[i];
     s->none = ps.armed && ps.none;
     s->high = ps.armed ? ps.high : 0;
+    s->wait = s->high && ps.wait;
     s->forced = ps.forced1 - 1;
 }
 

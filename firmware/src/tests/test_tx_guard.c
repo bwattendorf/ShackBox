@@ -4139,6 +4139,7 @@ static void supply_too_high(void)
             CHECK_EQ(s.high, k < 3 ? k : 3);
         }
         CHECK_EQ(st_supply_why(), TXG_SUPPLY_WAIT);
+        CHECK_EQ(s.wait, 1);
         CHECK_STR(tx_guard_why_text(TXG_SUPPLY_WAIT), "supply voltage not read yet");
         CHECK_EQ(tx_guard_drive_target(drv, 100, -1), drv[0]);
         for (int k = 1; k <= 3; k++) {
@@ -4151,6 +4152,8 @@ static void supply_too_high(void)
         for (int k = 0; k < 3; k++)     /* the end of the scale later on: too high */
             supply(100, 1023, TXG_PWR_DC);
         CHECK_EQ(st_supply_why(), TXG_SUPPLY_HIGH);
+        tx_guard_supply(&s);
+        CHECK_EQ(s.wait, 0);
     }
     /* one false one: MIN until three good ones, under 821 is good then */
     healthy();
