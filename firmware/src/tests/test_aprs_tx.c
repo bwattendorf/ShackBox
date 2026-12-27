@@ -279,7 +279,7 @@ static void rules(void)
     CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_BEACON));
     CHECK(APRS_TX_ASK_S < r->key_s);
     CHECK(APRS_TX_ASK_S <= tx_guard_ask_max(TXG_SRC_BEACON));
-    CHECK(r->tries > 0 && r->per_hour > 0 && r->gap_s >= 60);
+    CHECK(r->tries == 0 && r->per_hour > 0 && r->gap_s >= 60);
 }
 
 /* L2 (duty bound while the digipeater gap is 0): the APRS digipeater keeps
@@ -586,9 +586,8 @@ static void timed(void)
  * radio's stand-in asks tx_guard_may_key as radio.c does and counts the
  * key-up, and the watchdog's clock runs with the page's. With SET >
  * Function > Auto TX minutes at 60 (saved, put back by tx_enable_load),
- * a 5-minute timer goes on without a touch until its own rule stops it
- * (TXG_SRC_TBEACON: 10 without a touch, TXG_NO_REPLY), not the watchdog;
- * with the default 10 the watchdog stops it at its third beacon (no touch
+ * a 5-minute timer goes on without a touch (no try limit), as with it OFF, the default;
+ * with 10 the watchdog stops it at its third beacon (no touch
  * for 10 minutes). With a touch in between, 12 in the hour, its own
  * hourly limit. */
 static int guard_refused;               /* the last tx_guard refusal, TXG_OK none */
@@ -648,10 +647,10 @@ static void timed_watchdog(int auto_min, int touch_at_s, int want_beacons, int w
 
 static void timed_guard(void)
 {
-    /* Auto TX 60: ten in 45 minutes with no touch, then its own rule */
-    timed_watchdog(60, 0, 10, TXG_NO_REPLY);
+    /* Auto TX 60: all twelve of the hour with no touch */
+    timed_watchdog(60, 0, 12, TXG_OK);
     /* Auto TX OFF (the default; an older file's 0): the same, no watchdog */
-    timed_watchdog(0, 0, 10, TXG_NO_REPLY);
+    timed_watchdog(0, 0, 12, TXG_OK);
     /* Auto TX 10: the watchdog at 10 min */
     timed_watchdog(10, 0, 2, TXG_NO_OPERATOR);
     /* Auto TX 60 and a touch at 32 min: twelve in the hour, its own limit */

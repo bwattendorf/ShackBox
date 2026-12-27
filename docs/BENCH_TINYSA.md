@@ -1113,7 +1113,8 @@ centred where the page says. A hotspot network call longer than 2 minutes
 
 ### 5f. The 10-minute operator watchdog (optional, takes 10 min)
 
-Every automatic keying is refused after 10 min without a touch on the
+With SET > Function > Auto TX minutes at 10 (OFF by default since
+2026-12-27) every automatic keying is refused after 10 min without a touch on the
 panel; a touch makes it work again. The PTTs and `tx on` are never held
 by it, so it needs an automatic source. TX_WATCHDOG.md bench item 8 does
 it with FT8 (`ft8 unlock`, CQ by injected `ui touch` after 10 untouched

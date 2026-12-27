@@ -846,9 +846,10 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_KEY]    = {   0,  0,  0,   0 },    /* BK-IN, the paddle: the operator's, the TOT alone */
     [TXG_SRC_VOX]    = {   0,  0,  0,   0 },    /* VOX: the operator's speech, the TOT alone (as the mic PTT) */
     [TXG_SRC_AUTO]  = {  16,  3, 12,  60 },    /* not said: the strictest */
-    [TXG_SRC_FT8]    = {  16,  5, 60,  14 },    /* 12.64 s of symbols; radio.c 14 s + 0.8 s tail */
-    [TXG_SRC_WSPR]   = { 120,  5,  6, 230 },    /* 110.6 s; a slot free between, 20 % at most */
-    [TXG_SRC_BEACON] = {   5, 10, 30,  60 },    /* a long APRS frame at 1200 bd, with TXDELAY */
+    [TXG_SRC_FT8]    = {  16,  0, 130, 14 },    /* 12.64 s of symbols; radio.c 14 s + 0.8 s tail; no try limit (Bruce, 2026-12-27);
+                                                 every other slot is 120 an hour */
+    [TXG_SRC_WSPR]   = { 120,  0,  6, 230 },    /* 110.6 s; no try limit; a slot free between, 20 % at most */
+    [TXG_SRC_BEACON] = {   5,  0, 30,  60 },    /* a long APRS frame at 1200 bd, with TXDELAY; no try limit */
     [TXG_SRC_DIGI]   = {   5,  0, 30,   0 },    /* no reply to wait for: the budget alone */
     [TXG_SRC_BBS]    = {  10,  5, 30,   3 },
     [TXG_SRC_CW]     = {  60,  5, 12,  60 },
@@ -862,8 +863,8 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_SWEEP]  = {   1,  5,  6,  60 },
     /* its ID: an 11-character call at 20 WPM is about 9 s; once a sweep */
     [TXG_SRC_SWEEP_ID] = { 20, 5,  6,   0 },
-    [TXG_SRC_TBEACON] = {  5, 10, 12, 290 },    /* the timed beacon: every 5 min at most, 12 an hour, 10 without a touch */
-    [TXG_SRC_FT4]    = {   8,  5, 60,   7 },    /* 5.04 s of symbols; asks 7 s; every other 7.5 s cycle */
+    [TXG_SRC_TBEACON] = {  5,  0, 12, 290 },    /* the timed beacon: every 5 min at most, 12 an hour, no try limit */
+    [TXG_SRC_FT4]    = {   8,  0, 250,  7 },    /* 5.04 s of symbols; asks 7 s; every other 7.5 s cycle: 240 an hour; no try limit */
     [TXG_SRC_SSTV]   = { 120,  5,  8, 240 },    /* Martin M1 115.2 s at most; asks 118; 4 min apart, 8 an hour */
     [TXG_SRC_JT65]   = {  51,  5, 30, 115 },    /* 46.8 s of symbols; asks 50; every other minute at most */
     [TXG_SRC_OLIVIA] = {  41,  5, 30,   3 },    /* a line in 8/250 about 33 s; asks 40; as FSK Hell's lines */

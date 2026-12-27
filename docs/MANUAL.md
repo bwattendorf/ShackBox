@@ -1987,7 +1987,7 @@ says so.
 DIGITAL > FT8. Receives FT8, or FT4 (7.5 s cycles, receive only). **TUNE**
 goes to the band's FT8 (or FT4) dial frequency in USB. Decodes are listed,
 with a waterfall; the GPS's time sets the slots ("No UTC time: the GPS on"
-otherwise). **CQ**, **REPLY** and **STOP** are the transmit keys: they send once Transmit is ON. FT8 stops by itself after 5 calls with no answer; a time limit with no touch on the radio is OFF unless you set one (SET > Function > Auto TX minutes). SET > Function > FT8 in Background keeps decoding with the page closed.
+otherwise). **CQ**, **REPLY** and **STOP** are the transmit keys: they send once Transmit is ON. CQ, or your call to a station, goes on every other slot until it is answered or you touch **STOP**: the radio does not stop it for you, so stay with it. A finished contact ends by itself. A time limit with no touch on the radio is OFF unless you set one (SET > Function > Auto TX minutes). SET > Function > FT8 in Background keeps decoding with the page closed.
 Status: receive **Tested on the radio** (earlier build); transmit: **Transmit: bench only**.
 
 #### CW

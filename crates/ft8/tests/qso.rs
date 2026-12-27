@@ -88,17 +88,48 @@ fn a_lost_message_is_sent_again_and_the_contact_still_completes() {
 }
 
 #[test]
-fn silence_ends_the_attempt_after_a_few_tries() {
+fn a_station_is_called_until_it_answers_or_we_stop() {
     let mut cc = Sequencer::new("K1ABC", "FN31");
     cc.answer("W1BAW", -9);
-    let mut sent = 0;
-    while cc.next_tx().is_some() {
-        sent += 1;
-        assert!(sent <= 20);
+    for _ in 0..600 {
+        assert_eq!(cc.next_tx().unwrap().as_str(), "W1BAW K1ABC FN31");
     }
-    assert_eq!(sent, MAX_TRIES as usize);
-    assert_eq!(cc.state(), State::Idle);
+    assert!(cc.hear("K1ABC W1BAW -07", -9)); // and still answers
+    for _ in 0..600 {
+        assert_eq!(cc.next_tx().unwrap().as_str(), "W1BAW K1ABC R-09");
+    }
+    cc.abort();
+    assert!(cc.next_tx().is_none());
     assert!(cc.take_done().is_none());
+}
+
+#[test]
+fn a_caller_gone_silent_is_given_up_on_and_cq_goes_on() {
+    let mut cq = Sequencer::new("W1BAW", "FN42");
+    cq.call_cq();
+    assert!(cq.hear("W1BAW K1ABC FN31", -5));
+    for _ in 0..MAX_TRIES {
+        assert_eq!(cq.next_tx().unwrap().as_str(), "K1ABC W1BAW -05");
+    }
+    for _ in 0..50 {
+        assert_eq!(cq.next_tx().unwrap().as_str(), "CQ W1BAW FN42");
+    }
+    assert_eq!((cq.state(), cq.partner()), (State::Cq, ""));
+    assert!(cq.take_done().is_none());
+    assert!(cq.hear("W1BAW N2XYZ FN20", -3)); // the next one is worked
+}
+
+#[test]
+fn a_complete_contact_ends_by_itself() {
+    let mut cq = Sequencer::new("W1BAW", "FN42");
+    cq.call_cq();
+    assert!(cq.hear("W1BAW K1ABC FN31", -5));
+    assert!(cq.hear("W1BAW K1ABC R-12", -5));
+    for _ in 0..MAX_TRIES {
+        assert_eq!(cq.next_tx().unwrap().as_str(), "K1ABC W1BAW RR73");
+    }
+    assert!(cq.next_tx().is_none());
+    assert_eq!(cq.state(), State::Idle);
 }
 
 #[test]

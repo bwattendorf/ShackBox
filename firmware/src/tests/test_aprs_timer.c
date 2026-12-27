@@ -97,14 +97,14 @@ static void stops(void)
 }
 
 /* its own source in tx_guard: automatic (the watchdog holds it), at most
- * one beacon every 290 s, 12 an hour, 10 without a touch, 5 s keyed */
+ * one beacon every 290 s, 12 an hour, no try limit, 5 s keyed */
 static void source(void)
 {
     const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_TBEACON];
 
     CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_TBEACON));
     CHECK_EQ(r->key_s, 5);
-    CHECK_EQ(r->tries, 10);
+    CHECK_EQ(r->tries, 0);              /* until the operator stops it */
     CHECK_EQ(r->per_hour, 12);
     CHECK_EQ(r->gap_s, 290);
     CHECK(r->gap_s < APRS_TIMER_MIN_MIN * 60);          /* the shortest timer fits */
@@ -185,7 +185,7 @@ static void smart_source(void)
 
     CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_BEACON));
     CHECK_EQ(b->key_s, 5);
-    CHECK_EQ(b->tries, 10);
+    CHECK_EQ(b->tries, 0);
     CHECK_EQ(b->per_hour, 30);
     CHECK_EQ(b->gap_s, 60);
     /* the digipeater's source is there too (no reply to wait for) */

@@ -437,6 +437,12 @@ static void cq_ft4(void)
     CHECK_EQ(asks, 1);
     CHECK_EQ(t.slot, -1);
     CHECK(has(t.note, "too late"));
+    /* nobody for 200 more: CQ goes on (Bruce, 2026-12-27), until STOP */
+    for (int i = 0; i < 200; i++) {
+        ft8_tx_heard_done(22);
+        CHECK_EQ(t.active, 1);
+        CHECK_EQ(t.slot, 4);
+    }
     ft8_tx_stop();
     ft8_tx_work();
     CHECK_EQ(t.active, 0);

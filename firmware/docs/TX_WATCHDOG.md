@@ -323,10 +323,10 @@ watchdog_bbs_auto_exception checks each).
 | Source | Key-down max | Tries without a reply | Per hour | Key-up to key-up at least |
 |---|---|---|---|---|
 | TXG_SRC_AUTO (not said) | 16 s | 3 | 12 | 60 s |
-| FT8 | 16 s | 5 | 60 | 14 s |
-| WSPR | 120 s | 5 | 6 | 230 s |
-| APRS beacon | 5 s | 10 | 30 | 60 s |
-| APRS timed beacon | 5 s | 10 | 12 | 290 s |
+| FT8 | 16 s | none | 130 (every other slot is 120) | 14 s |
+| WSPR | 120 s | none | 6 | 230 s |
+| APRS beacon | 5 s | none | 30 | 60 s |
+| APRS timed beacon | 5 s | none | 12 | 290 s |
 | APRS digipeater | 5 s | — (budget only) | 30 | 0 |
 | BBS | 10 s | 5 | 30 | 3 s |
 | CW memory / beacon | 60 s | 5 | 12 | 60 s |
@@ -334,7 +334,7 @@ watchdog_bbs_auto_exception checks each).
 | RTTY TX line | 31 s | 5 | 30 | 3 s |
 | PSK TX line | 31 s | 5 | 30 | 3 s |
 | FSK Hell TX line | 31 s | 5 | 30 | 3 s |
-| FT4 (branch tx3b) | 8 s | 5 | 60 | 7 s |
+| FT4 | 8 s | none | 250 (every other cycle is 240) | 7 s |
 | SSTV send (branch tx3b) | 120 s | 5 | 8 | 240 s |
 | JT65 (branch tx3c) | 51 s | 5 | 30 | 115 s |
 | Olivia TX line (branch tx3c-olivia) | 41 s | 5 | 30 | 3 s |
@@ -354,6 +354,14 @@ counts the sweep once against its rule, and the steps (each its own
 key-up) are refused unless a sweep is open and while its 20 s on the air
 are left. docs/ANTENNA_SWEEP.md has the rest.
 
+- **FT8, FT4, WSPR and the APRS beacons have no try limit** (Bruce,
+  2026-12-27; 5, 5, 5 and 10 until then), and FT8 and FT4 no hourly
+  limit below their own pace (60 until then): they go on until the
+  operator stops them. FT8's sequencer (crates/ft8 qso.rs) calls until
+  answered; a caller gone silent after our CQ is given 5 reports, then CQ
+  goes on; RR73 is sent 5 times at most. Everything else holds them: the
+  key-down, the gap, the TOT, the band plan, the SWR trip, heat, supply,
+  Transmit OFF and the "ran to its limit" stop. JT65 keeps its 5.
 - **Tries**: every key-up granted counts one. `tx_guard_auto_reply(src)`
   (the far station answered: FT8's sequencer moved on, a BBS ack) or any
   operator touch sets it back to 0. At the limit: TXG_NO_REPLY.
@@ -431,7 +439,7 @@ first touch since the start. `tx guard` on the
 console shows the time since the last touch.
 
 Why these numbers: conservative first values, to be raised only after
-bench and on-air experience. FT8: the 5 tries of the requirement;
+bench and on-air experience. (FT8 and FT4: their own pace, Bruce 2026-12-27.)
 WSPR's 230 s gap and 6 an hour keep it at or under the usual 20 % duty;
 APRS's 60 s floor is the fastest SmartBeaconing rate in common use, 5 s
 key-down is a long frame at 1200 bd with its TXDELAY. The 10 minutes are
@@ -514,9 +522,10 @@ unlock`, which is undone at its end.
    back on.
 7. FT8 into the load (20 m, USB): `ft8 unlock`, `ft8 call ...`, `ft8
    grid ...`; CQ on the FT8 page. Each transmission "TX off after ~13000
-   ms"; nobody answers, so after 5 CQs: "CQ 5 times, no answer" and no
-   more key-ups.
-8. The operator limit: leave every key, the screen and the dials alone
+   ms"; nobody answers, and CQ goes on every other slot until STOP: let
+   it send 8, watching the temperature, then STOP: no more key-ups.
+8. The operator limit (SET > Function > Auto TX minutes 10 for this test,
+   then OFF again): leave every key, the screen and the dials alone
    for 10 minutes (`tx guard` shows the time), then press CQ by the
    console (`ui touch X Y` on the CQ key: injected input is not a touch).
    The first slot is refused "no operator: touch a key" and the page says

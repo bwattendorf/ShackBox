@@ -10,7 +10,10 @@
 //! the next slot of ours. A QSO is complete when both reports have been
 //! exchanged; it is reported once through `take_done`. A message that does
 //! not repeat the other station's call is ignored while a QSO runs, and a
-//! station that does not answer is given up on after `MAX_TRIES` sends.
+//! station we call is called until it answers or the operator stops (Bruce,
+//! 2026-12-27). One that answered our CQ and went silent is given up on after
+//! `MAX_TRIES` reports, and CQ goes on; RR73 is sent `MAX_TRIES` times at most
+//! (that contact is complete).
 //!
 //! Choosing whom to answer, and when to transmit (even or odd slot), is the
 //! caller's job.
@@ -273,8 +276,11 @@ impl Sequencer {
     }
 
     /// What to send in our next slot, or `None` when there is nothing (idle,
-    /// or the other station stopped answering).
+    /// or a complete contact whose 73 never came).
     pub fn next_tx(&mut self) -> Option<Text> {
+        if self.state == State::SendReport && self.tries >= MAX_TRIES {
+            self.call_cq();
+        }
         let mut t = Text::new();
         let (me, his) = (self.me.as_str(), self.his.as_str());
         let ok = match self.state {
@@ -295,14 +301,12 @@ impl Sequencer {
             self.state = State::Idle;
             return Some(t);
         }
-        // CQ is repeated until answered; the others give up.
-        if self.state != State::Cq {
-            if self.tries >= MAX_TRIES {
-                self.abort();
-                return None;
-            }
-            self.tries += 1;
+        // CQ and our own calls are repeated until answered; RR73 is not.
+        if self.state == State::SendRR73 && self.tries >= MAX_TRIES {
+            self.abort();
+            return None;
         }
+        self.tries = self.tries.saturating_add(1);
         Some(t)
     }
 }

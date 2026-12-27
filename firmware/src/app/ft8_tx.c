@@ -34,7 +34,6 @@
    starts up to 5 s late), let go by 50 s after the key */
 #define JT65_KEY_AT_MS 900
 #define JT65_TX_MAX_S 50
-#define CQ_TIMES     5                  /* CQ this often unanswered, then stop (tx_guard's FT8 tries) */
 #define TEXT_N       40
 
 enum req { REQ_NONE, REQ_CQ, REQ_ANSWER, REQ_STOP };
@@ -51,7 +50,7 @@ static struct {
     int mode;                           /* FT8_M_FT8 (15 s), FT8_M_FT4 (7.5 s), FT8_M_JT65 (60 s) */
     int active;
     unsigned parity;                    /* the slots we send in */
-    int cq_left;
+    int cq_n;                           /* CQs sent with no answer (JT65 stops at its rule's tries) */
     /* what to send, in which slot (number in the day; -1 none) */
     char text[TEXT_N];
     int32_t slot;
@@ -480,11 +479,11 @@ static void begin(enum req r)
         sbx_ft8q_call_cq();
         /* the next slot to come, whichever its turn */
         t.parity = (unsigned)(utc / ms + (utc % ms > key_at_ms(t.mode) - 100)) & 1u;
-        t.cq_left = CQ_TIMES;
+        t.cq_n = 0;
     } else {
         sbx_ft8q_answer(t.req_call, t.req_snr);
         t.parity = ((unsigned)cycle_of(t.mode, t.req_slot_s) & 1u) ^ 1u;  /* the other turn to theirs */
-        t.cq_left = 0;
+        t.cq_n = 0;
     }
     t.active = 1;
     t.note[0] = 0;
@@ -532,11 +531,13 @@ void ft8_tx_heard_done(uint32_t slot_s)
 
     if (!t.active || (unsigned)(n & 1) != t.parity)
         return;
-    if (sbx_ft8q_state() == 1 && --t.cq_left <= 0) {   /* CQ: nobody came */
+    int most = tx_guard_rules[mode_of(t.mode)->src].tries;      /* 0: CQ until the operator stops it */
+
+    if (sbx_ft8q_state() == 1 && most && ++t.cq_n >= most) {    /* CQ: nobody came */
         sbx_ft8q_abort();
         t.active = 0;
         gen_tx_disarm(kind_of(t.mode));
-        format(t.note, sizeof t.note, "CQ %d times, no answer", CQ_TIMES);
+        format(t.note, sizeof t.note, "CQ %d times, no answer", most);
         return;
     }
     schedule(n);

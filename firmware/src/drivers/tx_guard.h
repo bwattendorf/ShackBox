@@ -442,7 +442,9 @@ int tx_guard_vox_mode(int mode, int digital);
  * The automatic sources also have, each counted on its own:
  *   tries: key-ups in a row with no reply (tx_guard_auto_reply) and no
  *     operator touch; then TXG_NO_REPLY. 0: no limit (the digipeater,
- *     which waits for no reply: its hourly budget holds it).
+ *     which waits for no reply; FT8, FT4, WSPR and the APRS beacons, Bruce
+ *     2026-12-27: they go on until the operator stops them). The hourly
+ *     budget, the gap and every protection hold them.
  *   per_hour: key-ups in an hour, the hour from the first; then
  *     TXG_BUDGET until it is over. A touch does not reset it.
  *   gap_s: key-up to key-up at least; nearer, TXG_TOO_SOON.
