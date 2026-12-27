@@ -60,6 +60,18 @@ DMR handheld is each maker's own signal and is not shown. SET > Function >
 Call Alert: ON, NO BEEP, OFF. It never transmits. Tested on a computer only;
 see [docs/CALL_ALERT.md](CALL_ALERT.md).
 
+## Also new
+
+- **Contest and Field Day** page, and an **EMERGENCY** page (forms and your
+  position; its keys send nothing in this release).
+- **Presets** made and changed on the radio, with the nearest repeaters.
+- **Memory channels** keep shift, tone and width; CHIRP import and export.
+- **A street map behind the APRS radar:** the view key goes LIST, RADAR, MAP.
+- **Weather outside the US** (Open-Meteo), by the hour and the day, and a WX
+  key on the FUNC screen. Your position is sent to about 1 km.
+- **Microphone equalizer** for digital voice: Flat, Presence, Warm.
+- **JS8 inbox and one-hop relay** (USB console only), and font packs.
+
 ## Other changes
 
 - Battery time-left estimate on SET > Battery (on battery only).
@@ -116,8 +128,9 @@ see [docs/CALL_ALERT.md](CALL_ALERT.md).
   at SET > Function > Transmit, into a dummy load, at low power.
 - **Logbook and LoTW are new.** The LOG app keeps one logbook for every
   mode. LOG SEND signs it on the radio with your own LoTW certificate and
-  writes the signed file to the card; upload that file from a PC on the
-  LoTW web site. Tested on a computer only. QRZ, eQSL, Club Log, HamQTH and
+  sends it to LoTW over Wi-Fi once you switch sending on, or writes the
+  signed file to the card for you to upload from a PC. Tested on a computer
+  only; try it first with a few contacts. QRZ, eQSL, Club Log, HamQTH and
   Wavelog can not be sent to in this release.
 - **Max TX Power starts at 100 % (about 10 W)** on a new install; set it low
   for any first test. Power is not yet calibrated.
