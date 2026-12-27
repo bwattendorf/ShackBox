@@ -256,8 +256,10 @@ static int keep_knobs(struct settings *s, void *arg)
 /* "boot", "restart", going back: the app's work stopped first */
 void app_leaving(void)
 {
+    watchdog_feed();                    /* rtos/remote_task.c leaving(): after each step */
     if (app_def.leaving)
         app_def.leaving();
+    watchdog_feed();
     if (app_def.keep_tune) {
         struct kit_rx r;
 

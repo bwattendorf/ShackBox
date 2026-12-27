@@ -1702,6 +1702,7 @@ test:
 	rt test_ic705_update python3 ../tools/test_ic705_update.py; \
 	rt test_update_keys python3 ../tools/test_update_keys.py; \
 	rt test_upd_start python3 ../tools/test_upd_start.py; \
+	rt test_leave_feeds python3 ../tools/test_leave_feeds.py; \
 	rt test_region_code_line python3 ../tools/test_region_code_line.py; \
 	rt mktz python3 ../tools/mktz.py --check; \
 	rt test_tx_paths python3 ../tools/test_tx_paths.py; \

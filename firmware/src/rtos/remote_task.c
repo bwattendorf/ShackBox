@@ -85,9 +85,16 @@ static void leaving(void)
 
     tx_leave();                         /* before the seconds this takes; boot_again gives it back if it cannot */
     r = settings_save();
-    gps_off_wait(6000);
+    /* fed after each step, every one with its own end: together they may take
+     * 15 s, and the watchdog gives 5. With the Wi-Fi module slow to stop it
+     * called this a hang, and the PC's port went [radio, 2026-12-27] */
+    watchdog_feed();
+    gps_off_wait(6000);                 /* feeds as it waits */
+    watchdog_feed();
     bt_off_wait(2500);
+    watchdog_feed();
     app_leaving();
+    watchdog_feed();
     if (r && r != E_NOCARD)
         say("settings not saved: %s\n", error_name(r));
 }

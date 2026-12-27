@@ -616,7 +616,9 @@ void app_leaving(void)
     cp_tune_close();                    /* no code plug pick in the seconds this takes */
     settings_save();
     hotspot_off_wait(1000);             /* the reflector told: unlinked */
+    watchdog_feed();                    /* rtos/remote_task.c leaving(): after each step */
     wifi_leave_wait(3000);
+    watchdog_feed();
     wifi_file_poll();
     memory_flush();
     mpad_flush();
@@ -625,6 +627,7 @@ void app_leaving(void)
     pic_flush();
     track_card_flush();
     upd_run_leaving();                  /* a version on trial ended as it should (upd_run.h) */
+    watchdog_feed();
     log_card_save_all(2000);            /* the log's last lines (log_card.h) */
 }
 

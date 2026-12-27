@@ -2880,6 +2880,15 @@ their dates and commits as recorded.
 - Controls to try: the main dial turns, touch zones walk and fire. PTT stays
   PTT: it is never a fire key.
 
+### Repeater offset presets (Bruce, 2026-12-27, agreed for rc.3)
+
+- SET > Function > Duplex Offset opens with the band's usual offsets as keys
+  (10 m 100 kHz; 6 m 500 kHz, 1 MHz, 1.7 MHz; 2 m 600 kHz; 70 cm 5 MHz,
+  7.6 MHz, 9.4 MHz, 1.6 MHz), and CUSTOM for the keypad.
+- CUSTOM is kept as the band's own preset, or used ONE TIME: until another
+  frequency or band is tuned or the radio goes off, and marked on the main
+  screen while it is on. tx_guard's limits as they are.
+
 ### Remote station screen, RS-BA1 style (Bruce, 2026-12-27, for rc.3)
 
 - Bruce: the RS-BA1 idea, "but also have more on the screen to show", with data

@@ -426,6 +426,8 @@ static int command(const char *cmd)
 
 /* ------------------------------------------------------------ the task */
 
+void watchdog_feed(void) __attribute__((weak));     /* rtos/watchdog.h */
+
 static char request[48];
 static volatile int request_pending;
 static volatile int stop_asked = -1;        /* 1 asked, 0 done, -1 never */
@@ -578,8 +580,11 @@ void gps_off_wait(uint32_t ms)
     if (!task_started || !gps.on)
         return;
     stop_asked = 1;
-    for (uint32_t t0 = ticks(); stop_asked == 1 && ticks() - t0 < ms * TICKS_PER_MS;)
+    for (uint32_t t0 = ticks(); stop_asked == 1 && ticks() - t0 < ms * TICKS_PER_MS;) {
+        if (watchdog_feed)
+            watchdog_feed();            /* longer than it waits, and with an end: @ms */
         vTaskDelay(pdMS_TO_TICKS(10));
+    }
 }
 
 /* the status bar's clock: the receiver's UTC while its RMC keeps coming */
