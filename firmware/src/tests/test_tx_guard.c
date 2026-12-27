@@ -3668,6 +3668,32 @@ static int mic(void)
     return why;
 }
 
+/* the program ending (drivers/tx_leave.h): refused, every source; an
+ * update's end does not take it back, nor this the update's */
+static void leaving_refuses(void)
+{
+    healthy();
+    CHECK_EQ(tx_guard_leaving(), 0);
+    CHECK_EQ(mic(), TXG_OK);
+    tx_guard_leave(1);
+    CHECK_EQ(tx_guard_leaving(), 1);
+    CHECK_EQ(tx_guard_card_working(), 1);
+    all_refused(TXG_CARD_WORK, __LINE__);
+    CHECK(tx_guard_enabled());
+    tx_guard_card_work(1);
+    tx_guard_card_work(0);
+    CHECK_EQ(mic(), TXG_CARD_WORK);
+    tx_guard_card_work(1);
+    tx_guard_leave(0);
+    CHECK_EQ(tx_guard_card_working(), 1);
+    CHECK_EQ(mic(), TXG_CARD_WORK);
+    tx_guard_card_work(0);
+    CHECK_EQ(mic(), TXG_OK);
+    tx_guard_leave(1);
+    tx_guard_init();
+    CHECK_EQ(tx_guard_leaving(), 0);
+}
+
 static void temp_stale(void)
 {
     struct tx_guard_thermal t;
@@ -4031,6 +4057,16 @@ static void tx_delay(void)
 
 /* the supply too high (15.9 V, VDL 821): MIN at the first reading, refused
  * and cut at the third, back after three running under 801 */
+/* the supply's own latch, whatever else is latched (no temperature is fed
+ * at a bare start) */
+static int st_supply_why(void)
+{
+    struct tx_guard_supply s;
+
+    tx_guard_supply(&s);
+    return s.high < TX_GUARD_HIGH_N ? 0 : ps.wait ? TXG_SUPPLY_WAIT : TXG_SUPPLY_HIGH;
+}
+
 static void supply_too_high(void)
 {
     static const int power[] = { TXG_PWR_DC, TXG_PWR_BATTERY, TXG_PWR_USB, -1 };
@@ -4091,6 +4127,31 @@ static void supply_too_high(void)
     /* and it does not come back with one reading more */
     supply(500, 821, TXG_PWR_DC);
     CHECK_EQ(mic(), TXG_OK);
+    /* from the start, before any reading: the sub-CPU's "no sample yet".
+       Refused and at MIN as a high one is, poll for poll; only the words
+       differ. The first real reading, high: too high it is */
+    for (int real = 0; real < 1024; real += 11) {
+        init_transmit_on();
+        tx_guard_set_ptt_lock(0);
+        for (int k = 1; k <= 6; k++) {
+            supply(100, 1023, TXG_PWR_DC);
+            tx_guard_supply(&s);
+            CHECK_EQ(s.high, k < 3 ? k : 3);
+        }
+        CHECK_EQ(st_supply_why(), TXG_SUPPLY_WAIT);
+        CHECK_STR(tx_guard_why_text(TXG_SUPPLY_WAIT), "supply voltage not read yet");
+        CHECK_EQ(tx_guard_drive_target(drv, 100, -1), drv[0]);
+        for (int k = 1; k <= 3; k++) {
+            supply(100, real, TXG_PWR_DC);
+            CHECK_EQ(st_supply_why(), real >= 821 ? TXG_SUPPLY_HIGH : real > 800 || k < 3 ? TXG_SUPPLY_WAIT : 0);
+        }
+        for (int k = 0; k < 3; k++)
+            supply(100, 700, TXG_PWR_DC);
+        CHECK_EQ(st_supply_why(), 0);
+        for (int k = 0; k < 3; k++)     /* the end of the scale later on: too high */
+            supply(100, 1023, TXG_PWR_DC);
+        CHECK_EQ(st_supply_why(), TXG_SUPPLY_HIGH);
+    }
     /* one false one: MIN until three good ones, under 821 is good then */
     healthy();
     CHECK_EQ(mic(), TXG_OK);
@@ -4912,6 +4973,7 @@ int main(void)
     tot_mixed();
     supply_too_high();
     tx_delay();
+    leaving_refuses();
     temp_stale();
     temp_fed();
     temp_forced();

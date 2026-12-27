@@ -474,6 +474,20 @@ static void freq_ends(void)
     gen_tx_poll();
     CHECK_EQ(asks, 1);
 
+    /* the longest key-up there is, retuned for SPLIT or dTX, about 580 ms:
+       waited for, not called a refusal and let go while it comes on */
+    reset();
+    ready_to_go(GEN_TX_WSPR);
+    CHECK_EQ(gen_tx_start(&fm, HZ_14, RADIO_USB), TXG_OK);
+    for (int ms = 0; ms < 600; ms += 10) {
+        tick(10);
+        gen_tx_poll();
+        CHECK_EQ(gen_tx_state(), GEN_TX_ASKED);
+    }
+    radio_takes(1);
+    gen_tx_poll();
+    CHECK_EQ(gen_tx_state(), GEN_TX_ON);
+
     /* an ask radio.c never took is taken back */
     reset();
     ready_to_go(GEN_TX_WSPR);

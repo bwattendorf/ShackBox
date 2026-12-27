@@ -259,8 +259,20 @@ Trigger on channel 1. Max TX Power (DC) 5 %, Transmit ON.
 | 4 | HF 30 ms, 50, 70, 144 and 430 OFF: 50.1, 145.0 and 433.0 MHz | the time of step 2: the HF row is not theirs. Then each with its own row at 30 ms |
 | 5 | HF 30 ms, step 3 again, the end of the transmission | RF gone before SEND goes back, as in step 2 |
 | 6 | HF 30 ms: CW by the paddle with BK-IN, 20 WPM; a CW memory; the mic PTT in USB; an FT8 call (into the dummy load); a DV mode by the PTT on 433.0 MHz (its row at 30 ms) | the first dot late and of full length; the memory's text complete; FT8 and the DV call decoded by the other receiver |
+| 6a | HF 30 ms: a straight key (keyer STRAIGHT) with BK-IN, single dots of about 100 ms with pauses that let it go back to receive; then with the row OFF; then a bug's dash side (keyer BUG) | the first dot is **shorter** by about 30 ms than with the row OFF, the ones after it in the same over are not. Write both lengths down; if a dot is lost altogether, write down how short it was |
 | 7 | HF 30 ms, Time-Out Timer 1 min, hold the PTT | off at 60 s |
 | 8 | HF 30 ms, PTT, and SET > Function > Transmit OFF while it is keyed | off at once |
+
+**H. Leaving the program with the PTT pressed.** Into the attenuator, the
+tinySA in zero span on 145.0 MHz FM, Max TX Power 1 %, Transmit ON. After
+each one the trace must be at the noise and the TX mark gone.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | Start a card app (DIGITAL > APPS) and press the PTT at once, hold it until the app is there. Ten times, the press a little later each time | at most a short carrier before the page goes; never RF once the screen is dark; in the app no RF until the PTT is let go and pressed again |
+| 2 | The same with the app's EXIT, and with `restart` on the USB console | the same |
+| 3 | Transmit with the PTT and hold POWER for 2 s | RF stops as the radio begins to switch off, before the screen goes dark, not when it is off |
+| 4 | Take the card out, start an app; put it back, PTT | the app does not start, the radio goes on, the PTT transmits |
 
 Then every TX Delay row OFF, Transmit OFF, `tx temp off`, `tx volt off`, the settings as they were.
 

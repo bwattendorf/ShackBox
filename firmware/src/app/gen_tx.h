@@ -183,7 +183,8 @@ enum gen_tx_kind {
 enum gen_tx_carrier { GEN_TX_FREQ, GEN_TX_AUDIO, GEN_TX_PC };
 
 #define GEN_TX_PRESS_MS   3000          /* arming: the panel touched this recently */
-#define GEN_TX_REFUSED_MS 500           /* asked, not on by then: refused */
+#define GEN_TX_REFUSED_MS 700           /* asked, not on by then: refused. The longest key-up, retuned for
+                                           SPLIT or dTX: about 580 ms */
 #define GEN_TX_AHEAD_MS   40            /* AUDIO: fed this far ahead of the SHARC */
 #define GEN_TX_RATE       12000         /* AUDIO: the modes' rate */
 #define GEN_TX_UP         4             /* .. to 48 kHz */

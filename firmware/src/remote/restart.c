@@ -14,6 +14,7 @@
 #include "mmu.h"
 #include "radio.h"
 #include "remote.h"
+#include "tx_leave.h"
 #include "usb.h"
 #include "wdt.h"
 #include "sd_paths.h"
@@ -38,19 +39,24 @@ static void boot_again(const char *why, uint32_t magic)
 {
     int n = 0;
 
-    radio_tx_force_off(0);              /* the next program starts receiving */
+    /* the next program starts receiving: the transmitter off, and no key-up
+     * from here on, while the tasks still run (the load, USB's last words) */
+    tx_leave();
     /* into USB's window only, in every program (card.c load_boot,
      * stage_mem.h BOOT_FILE_MAX): APP.BIN's buffers are after it, and an
      * app has lent the rest to its heap */
     const struct header *h = load_boot(STAGE);
     void (*tramp)(const void *, void *, uint32_t, uint32_t) = (void *)TRAMP;
 
-    if (!h)
+    if (!h) {
+        tx_leave_over();                /* this program goes on */
         return;
+    }
     say("starting BOOT.BIN, %lu bytes at %08lx\n", h->size, h->load);
     remote_leave_usb();
     wdt_stop();                         /* BOOT.BIN does not kick the chip's watchdog */
     __asm__ volatile("cpsid if");       /* whatever ran, it stops here */
+    radio_tx_force_off(0);              /* once more, now that nothing can run after it */
     /* every DMA channel too: one may still be writing into RAM that the
      * next program is loaded over (the band scope, drivers/scope_rx.c) */
     dma_stop_all();

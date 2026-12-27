@@ -487,6 +487,8 @@ static void summary(void)
 
 static void refusals(void)
 {
+    CHECK(SWEEP_REFUSED_MS >= 700);     /* over the longest key-up, retuned for SPLIT or dTX: about 580 ms */
+    CHECK_EQ(SWEEP_REFUSED_MS, GEN_TX_REFUSED_MS);
     /* Transmit OFF first, whatever else is wrong */
     fresh();
     tx_guard_set_enabled(0);

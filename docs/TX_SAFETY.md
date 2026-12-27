@@ -117,7 +117,9 @@ handle it"):
   keying and cuts a transmission by the normal way down: 0.3 s in transmit,
   1.5 s in receive. Back by itself after three running under 801 (15.5 V);
   one false reading costs only the MIN drive for three readings (0.3 s, in
-  receive 1.5 s). "supply voltage too high" on the screen. **The scale has
+  receive 1.5 s). "supply voltage too high" on the screen; "supply
+  voltage not read yet" while the sub-CPU has no sample since the start (it
+  says 1023 then), refused just the same. **The scale has
   not been checked against a voltmeter at this end:** the volts come from
   stock's own conversion. `tx volt N` (USB console) puts in a made-up reading
   for this check alone, only while it is the higher; `tx volt off` or a
@@ -136,8 +138,11 @@ handle it"):
     active first), and is worth nothing if it is neither. An amplifier only
     after the scope check in docs/BETA4_RADIO_TESTS.md section 6 G.
   - What it does in each mode: everything starts later by the delay and
-    nothing is cut off, as the modulators and the keyer start from the
-    transmit bit or later. Voice: the first 30 ms at most of speech are not
+    nothing is cut off where the radio does the timing, as the modulators
+    and the keyer start from the transmit bit or later. **Not so with a
+    straight key, nor on a bug's dash side:** there the hand times the
+    element, and the first one of each key-up is short by the delay (and by
+    the key-up itself, as without it). Voice: the first 30 ms at most of speech are not
     sent (the key-up itself already takes longer). CW: the first element of
     a key-up is late, not short; the rest of that over keeps its timing.
     With BK-IN each new key-up has the delay again. DV: the frames start

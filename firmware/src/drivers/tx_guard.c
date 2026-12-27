@@ -38,11 +38,12 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_CP_NOT] = "not as the code plug channel says",
     [TXG_CP_CC] = "the channel's color code is in use",
     [TXG_CP_TELL] = "cannot tell if the channel is free (SQL)",
-    [TXG_CARD_WORK] = "an online update is at work",
+    [TXG_CARD_WORK] = "an online update or a restart is at work",
     [TXG_TEMP_SENSOR] = "PA temperature sensor",
     [TXG_TEMP_STALE] = "PA temperature not read",
     [TXG_SUPPLY] = "supply voltage too low",
     [TXG_SUPPLY_HIGH] = "supply voltage too high",
+    [TXG_SUPPLY_WAIT] = "supply voltage not read yet",
 };
 
 const char *tx_guard_why_text(int why)
@@ -389,9 +390,21 @@ void tx_guard_card_work(int on)
     card_work = on != 0;
 }
 
+static volatile int leaving;            /* the program is ending (tx_leave.h); 0 at power-on */
+
 int tx_guard_card_working(void)
 {
-    return card_work;
+    return card_work || leaving;
+}
+
+void tx_guard_leave(int on)
+{
+    leaving = on != 0;
+}
+
+int tx_guard_leaving(void)
+{
+    return leaving;
 }
 
 int tx_guard_max_power(void)
@@ -763,6 +776,7 @@ static volatile struct {
     int low, none;                      /* readings at or under the lowest threshold in this transmission; TXG_SUPPLY */
     int miss;                           /* ... under what external DC gives */
     int high, good, forced1;            /* readings too high (up to TX_GUARD_HIGH_N); good ones in a row since; "tx volt" + 1 */
+    int seen, wait;                     /* a real reading came since the start; the high ones are "no sample yet" */
     int th[4], cal;
     unsigned polls;
     int told, power1;
@@ -1163,7 +1177,7 @@ int tx_guard_latched(void)
     if (ps.armed && ps.none)
         return TXG_SUPPLY;
     if (ps.armed && ps.high >= TX_GUARD_HIGH_N)
-        return TXG_SUPPLY_HIGH;
+        return ps.wait ? TXG_SUPPLY_WAIT : TXG_SUPPLY_HIGH;
     if (st.swr_latch)
         return TXG_HIGH_SWR;
     if (st.tot_latch)
@@ -1701,7 +1715,7 @@ static int key_why(int src, uint32_t hz, int mode, int digital, uint32_t id, int
     int chan = cp_why(hz, mode, id);            /* a code plug channel's, asked once */
     int why = !tx_enabled ? TXG_TX_OFF          /* the master switch first, for every source */
               : hold != TXG_HOLD_NONE ? TXG_REGION
-              : card_work ? TXG_CARD_WORK       /* an online update at work */
+              : card_work || leaving ? TXG_CARD_WORK    /* an online update at work, or the program ending */
               : test_fpga && !test_fpga_ok ? TXG_TEST_FPGA
               : tx_guard_rx_only_mode(mode) ? TXG_RX_ONLY       /* ISB: receive only */
               : digital && tx_guard_dsb_mode(mode) ? TXG_DSB_DATA   /* DSB: voice only */
@@ -2039,10 +2053,14 @@ static void supply_high(int r)
 {
     if (ps.forced1 - 1 > r)
         r = ps.forced1 - 1;             /* the higher of the two */
+    if (r != 0x3FF)
+        ps.seen = 1;
+    if (r >= TX_GUARD_VDL_HIGH)
+        ps.wait = !ps.seen;             /* only the words for it: refused either way */
     if (r >= TX_GUARD_VDL_HIGH) {
         ps.good = 0;
         if (ps.high < TX_GUARD_HIGH_N && ++ps.high == TX_GUARD_HIGH_N && st.keyed)
-            note_set("TX off:", tx_guard_why_text(TXG_SUPPLY_HIGH));
+            note_set("TX off:", tx_guard_why_text(ps.wait ? TXG_SUPPLY_WAIT : TXG_SUPPLY_HIGH));
     } else if (ps.high >= TX_GUARD_HIGH_N && r >= TX_GUARD_VDL_HIGH_BACK) {
         ps.good = 0;                    /* not low enough again */
     } else if (ps.high && ++ps.good >= TX_GUARD_HIGH_N) {
@@ -2517,6 +2535,7 @@ void tx_guard_init(void)
     region_update();
     hold = TXG_HOLD_NONE;
     card_work = 0;
+    leaving = 0;
     tx_enabled = 0;                     /* Transmit OFF; Max TX Power the default until the settings say otherwise */
     max_pct = TX_GUARD_MAX_POWER_DEFAULT;
     hotspot_pct = TX_GUARD_HOTSPOT_PCT;

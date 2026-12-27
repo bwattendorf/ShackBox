@@ -132,6 +132,7 @@
 #include "scout_run.h"
 #include "menu_ui.h"
 #include "tx_guard.h"
+#include "tx_leave.h"
 #include "vox.h"                         /* VOX (#118): OFF at every start, its levels from the file */
 #include "rx800.h"
 #include "tx_enable.h"
@@ -573,12 +574,14 @@ static void info(void)
 
 void app_switch_off(void)
 {
+    tx_leave();                         /* the transmitter off first, and no key-up in the seconds this takes */
     gps_off_wait(6000);                 /* the GNSS receiver stopped and saved, as stock */
     bt_off_wait(2500);                  /* the BT module told and off first, as stock */
     hotspot_off_wait(1000);             /* the reflector told: unlinked (if the hotspot ran) */
     wifi_off_wait(3000);                /* the Wi-Fi module stopped (sl_Stop), as stock */
     upd_run_off_wait(15000);            /* an online update's card write: its file whole (upd_run.h) */
     vTaskSuspendAll();                  /* nobody else draws or touches USB now */
+    radio_tx_force_off(0);              /* and nobody watches the transmitter any more: before the card's work */
     charger_switch_off();               /* the CHARGE LED off; the charger goes on as set */
     watchdog_stop();                    /* the remote task stops too; POWER may stay held */
     if (!remote_busy() && !upd_working()) {     /* not with the card mid-write */
@@ -976,7 +979,7 @@ int main(void)
     input_start();                      /* before the tasks: it reads the EEPROM */
     eebackup_hold = 1;                  /* no EEPROM backup until the radio has started */
     xTaskCreate(gui_task, "gui", 8192, 0, 2, 0);
-    xTaskCreate(power_task, "power", 1024, 0, 3, 0);    /* 1672 bytes deep: switching off saves */
+    xTaskCreate(power_task, "power", 1024, 0, 3, 0);    /* XXXX */
     xTaskCreate(dsp_task, "dsp", 2048, 0, 1, 0);       /* 5284 bytes deep at a D-STAR key-up (tools/stack_depth.py, Makefile DSP_VIA) */
     pic_init();                         /* D-STAR calls with data kept (pic.c), before the radio runs */
     voc_start();                        /* the vocoders' task (voc_cmd.c) */

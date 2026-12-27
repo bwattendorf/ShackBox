@@ -257,9 +257,13 @@ and wait 10, 15, 20, 25 or 30 ms before it sends anything. There is a row for
 each of **HF, 50, 70, 144 and 430** MHz; the band you transmit on decides.
 They are all **OFF** on a new install. Touch a row to step it.
 
-- Everything starts later by that time and nothing is cut off: the CW
-  keyer, the digital voice modes, FT8 and the others start after it. In
-  voice, begin to speak a moment after you press the PTT, as always.
+- Everything starts later by that time. The CW keyer, the digital voice
+  modes, FT8 and the others start after it, and nothing of theirs is cut
+  off. In voice, begin to speak a moment after you press the PTT, as always.
+- **With a straight key, or the dash side of a bug, the first dot or dash is
+  cut short by the delay**, each time the radio goes to transmit: there your
+  hand sets the length. Hold the first one longer, or set a longer BK-IN
+  delay so that the radio stays in transmit between words.
 - With BK-IN, each time the radio goes back to transmit there is a new
   delay before the first dot or dash.
 - The delay counts as transmitting for the time-out timer: no transmission

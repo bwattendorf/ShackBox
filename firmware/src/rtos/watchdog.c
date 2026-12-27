@@ -129,6 +129,7 @@ void __attribute__((noreturn)) recover_main(const char *why)
         REMOTE_WHY[n] = text[n];
     REMOTE_STAY = REMOTE_STAY_MAGIC;
     usb_stop();
+    radio_tx_force_off(0);              /* once more, whole: the first may have come in the middle of a DAC's word */
     /* every DMA channel, as boot_again does: one may still be writing into
      * the RAM BOOT.BIN and the next APP.BIN use (the band scope) */
     dma_stop_all();

@@ -2819,6 +2819,8 @@ static void tx_on(void)
         f40[4] = (uint8_t)((f40[4] & ~0x42) | 0x84);
     }
     radio_tx.p3 = P(3) & P3_RXS_ALL;
+    if (tx_guard_leaving())             /* the program began to end since the look before keyed(1) */
+        return;                         /* no line touched (tx_poll ends it) */
     cmd(audio_word(0));                 /* the receive audio gated */
     radio.squelch_open = 0;
     cmd(0x020011A0 | group_of(radio.mode, band));
@@ -2872,7 +2874,7 @@ static void tx_on(void)
         if (wait > 0) {
             delay_ms(wait < TX_GUARD_DELAY_MAX_MS ? wait : TX_GUARD_DELAY_MAX_MS);
             tx_guard_beat();
-            if (tx_guard_latched() != TXG_OK || !tx_guard_enabled() ||
+            if (tx_guard_latched() != TXG_OK || !tx_guard_enabled() || tx_guard_leaving() ||
                 cp_refuses_now(tx_guard_keyed_src(), radio_tx.hz) != TXG_OK)
                 return;                 /* nothing sent (tx_poll ends it) */
         }
@@ -2889,9 +2891,9 @@ static void tx_on(void)
     }
     delay_ms(5);
     tx_guard_beat();
-    if (tx_guard_latched() != TXG_OK || !tx_guard_enabled() ||
+    if (tx_guard_latched() != TXG_OK || !tx_guard_enabled() || tx_guard_leaving() ||
         cp_refuses_now(tx_guard_keyed_src(), radio_tx.hz) != TXG_OK)
-        return;                         /* forced, switched off or a code plug channel picked meanwhile: no bias (tx_poll ends it) */
+        return;                         /* forced, switched off, the program ending or a code plug channel picked meanwhile: no bias (tx_poll ends it) */
     rf_dac(RF_DAC1, 1, tx_bias(band));
     tx_bias_of(band, &radio_tx.fidv, &radio_tx.didv);
     rf_dac(RF_DAC2, 0, radio_tx.fidv);  /* the PA's bias, last */
@@ -3630,6 +3632,10 @@ static int tx_poll(void)
         LOGW("TX cut: %s", tx_guard_why_text(TXG_TX_OFF));
         tx_cut = 1;
     }
+    if (tx_guard_leaving() && !tx_cut) {   /* the program ends (tx_leave.h): it waits for this */
+        LOGW("TX cut: the radio restarts or switches off");
+        tx_cut = 1;
+    }
     if (tx_guard_rx_only_mode(radio.mode) && !tx_cut) {    /* ISB chosen meanwhile */
         LOGW("TX cut: %s", tx_guard_why_text(TXG_RX_ONLY));
         tx_cut = 1;
@@ -3663,7 +3669,7 @@ static int tx_poll(void)
     if (!tx_cut) {                      /* the PA too hot, how hot not known, or its supply too low or too high */
         int w = tx_guard_latched();
 
-        if (w == TXG_HOT || w == TXG_TEMP_SENSOR || w == TXG_TEMP_STALE || w == TXG_SUPPLY || w == TXG_SUPPLY_HIGH) {
+        if (w == TXG_HOT || w == TXG_TEMP_SENSOR || w == TXG_TEMP_STALE || w == TXG_SUPPLY || w == TXG_SUPPLY_HIGH || w == TXG_SUPPLY_WAIT) {
             struct tx_guard_thermal t;
 
             tx_guard_thermal(&t);

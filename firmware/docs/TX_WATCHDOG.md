@@ -218,6 +218,32 @@ own calibration points, so readings far above 2:1 are extrapolated; no SWR
 calibration on a band means no trip, only fold-back to MIN. Check against
 a wattmeter on the bench.
 
+## 2a. Leaving the program (2026-12-26)
+
+BOOT.BIN is read from the card and USB says its last words while the tasks
+still run, and nothing watches the transmitter once the program has ended:
+its lines and the PA's bias stay as they are until the next program sets its
+pins. Before, a PTT pressed in that time, or a key-up in its first 39 ms, was
+left on. Now `tx_leave()` (drivers/tx_leave.c) comes first: `tx_guard_leave(1)`
+refuses every source's key-up, one on its way touches no line or sends
+nothing (`tx_on`), one that is on is ended by the radio task as always; that
+is waited for, 1 s at most (`TX_LEAVE_MS`), then `radio_tx_force_off(0)`.
+
+| Way out | Through | The transmitter |
+|---|---|---|
+| `boot` | console.c `cmd_boot` -> `start_boot` -> restart.c `boot_again` | refused while transmitting (`remote_may_leave`); `tx_leave` before the load; `radio_tx_force_off(0)` again after interrupts are off, before the jump |
+| `restart`, an online update's restart, a trial put back | remote_task.c `cmd_restart` -> `start_boot_run` -> `boot_again` | the same; the update's own hold (`tx_guard_card_work`) besides |
+| A card app started (APPS, `app`) | `remote_task_run_app` -> `start_boot_app` -> `boot_again` | the same |
+| A card app left (EXIT, `exit`) | app_kit.c -> `start_boot_home` -> `boot_again` | the same |
+| Switching off: POWER, Auto Power OFF, the battery nearly empty, `off` | `app_switch_off` (app/main.c, app_kit.c) -> `power_off` | `tx_leave` before anything else; `radio_tx_force_off(0)` right after the scheduler stops, before the card is written; `power_off` once more |
+| A crash, a full heap or stack, a failed assert, the remote task hung | `rtos_recover` -> watchdog.c `recover_main` -> `start_boot`, or BOOT.BIN in RAM | off before anything else, interrupts off for good, so no wait; again before the jump, whole, as the first may have come in the middle of a DAC's word |
+| `dsp fpga`, `dsp up`, `fpga try` | dsp_cmd.c `fpga_begin` and its like | not a way out: the program and its watch go on. Refused while transmitting; the radio task held (`radio_hold`) first, and held it keys nothing |
+| `go` | debug.c `cmd_go` (USB console) | not a way out: code called from the remote task, everything goes on. Refused while transmitting |
+| The chip's own watchdog (`wdt on`; OFF by default) | a reset into the stock firmware, 131 ms after interrupts hang | **no program runs, so nothing here can act.** The pins go back to inputs; whether the lines and the bias are then off is not measured |
+
+If BOOT.BIN cannot be read, `tx_leave_over()` gives transmit back
+(`tests/test_leave.c`; the wiring: `tools/test_tx_paths.py`).
+
 ## 2b. At a start: a hand first (Bruce, 2026-12-26)
 
 Transmit can now be ON at power-on, so nothing may rest on it being OFF.

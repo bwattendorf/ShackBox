@@ -46,7 +46,7 @@
 #define SWEEP_STEP_MAX_MS  600          /* keyed this long with no steady reading: let go */
 #define SWEEP_TUNE_MS      1000         /* the radio on the step's frequency by then */
 #define SWEEP_TUNE_SETTLE_MS 20         /* tuned: this long before keying */
-#define SWEEP_REFUSED_MS   500          /* asked, not on by then: refused */
+#define SWEEP_REFUSED_MS   700          /* asked, not on by then: refused (as GEN_TX_REFUSED_MS) */
 #define SWEEP_OFF_MS       1500         /* let go, off by then */
 #define SWEEP_LOW_RUN      3            /* steps in a row too weak to read: stop */
 #define SWEEP_ID_WPM       20           /* the ID: on the step with the lowest SWR */

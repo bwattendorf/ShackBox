@@ -60,11 +60,12 @@ enum tx_guard_why {
     TXG_CP_CC,                          /* ... its transmit rule COLOR CODE FREE: its color code in use */
     TXG_CP_TELL,                        /* ... its transmit rule: the radio cannot tell (SQL open, not listened yet) */
     TXG_HELD_START,                     /* the PTT or the key held since the start: let go, then press (tx_guard_ptt, _key) */
-    TXG_CARD_WORK,                      /* an online update is changing the card (tx_guard_card_work) */
+    TXG_CARD_WORK,                      /* an online update is changing the card (tx_guard_card_work), or the program ends (tx_guard_leave) */
     TXG_TEMP_SENSOR,                    /* the PA's temperature sensor open or shorted: until it reads again */
     TXG_TEMP_STALE,                     /* the PA's temperature not read (since the start, or for a while) */
     TXG_SUPPLY,                         /* the supply's voltage under the radio's lowest threshold */
     TXG_SUPPLY_HIGH,                    /* ... or too high: TX_GUARD_VDL_HIGH */
+    TXG_SUPPLY_WAIT,                    /* ... not read since the start: the sub-CPU has no sample yet */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -254,7 +255,13 @@ const char *tx_guard_raw_why(int local);
  * meanwhile, TXG_CARD_WORK, whatever Transmit says. It does not end one
  * already on: the job looks for that first. 0 at power-on. */
 void tx_guard_card_work(int on);
-int tx_guard_card_working(void);
+int tx_guard_card_working(void);        /* 1 while the program ends too */
+/* This program is ending (drivers/tx_leave.h, its only caller): every
+ * key-up refused, TXG_CARD_WORK, one on its way sends nothing (radio.c
+ * tx_on) and one that is on is ended (tx_poll). A word of its own: an
+ * update's end does not take it back. 0 at power-on. */
+void tx_guard_leave(int on);
+int tx_guard_leaving(void);
 
 /* 70 cm from 420 MHz: 97.303(m)(1) takes 420-430 MHz away north of Line A
  * (near the Canadian border), so the plan starts at 430 unless this is 1
@@ -1324,7 +1331,10 @@ int tx_guard_delay_ms(uint32_t hz);     /* 0 (OFF) .. TX_GUARD_DELAY_MAX_MS */
  * as many good ones between refuses every key-up and cuts a transmission,
  * TXG_SUPPLY_HIGH (0.3 s in transmit, 1.5 s in receive). It ends by itself
  * after TX_GUARD_HIGH_N readings running under TX_GUARD_VDL_HIGH_BACK. The
- * raw reading, not the filtered one, and without the radio's thresholds. */
+ * raw reading, not the filtered one, and without the radio's thresholds.
+ * The same readings at the start, before any other came, are the sub-CPU's
+ * "no sample yet" (1023): refused just the same, but as TXG_SUPPLY_WAIT,
+ * "not read yet" and not "too high". */
 enum { TXG_PWR_BATTERY, TXG_PWR_USB, TXG_PWR_DC };
 #define TX_GUARD_BATT_MAX_PCT 50        /* 5 W on the drive table (service manual 5-4) */
 #define TX_GUARD_PWR_OLD_MS   3000      /* the charger is asked once a second */

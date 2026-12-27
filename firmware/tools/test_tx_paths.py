@@ -1558,8 +1558,8 @@ def main():
                      r"if \(radio_tx\.on \|\| tx_guard_keyed_now\(\)\) \{\s*tx_guard_card_work\(0\);[^}]*return [^}]*;\s*\}", rj)
            is not None and 0 <= rj.find("tx_guard_card_work(1)") < rj.find("xTaskCreate("),
            "%s run_job(): no job on the card with RF on, no RF during one" % rel)
-    ok(re.search(r": card_work \? TXG_CARD_WORK", may_key) is not None
-       and may_key.find("card_work ?") < may_key.find("own_hand("), "tx_guard_may_key(): an update at work refuses every source")
+    ok(re.search(r": card_work \|\| leaving \? TXG_CARD_WORK", may_key) is not None
+       and may_key.find("card_work || leaving ?") < may_key.find("own_hand("), "tx_guard_may_key(): an update at work refuses every source")
     tpb = body(strip_comments((root / "drivers/radio.c").read_text()), "tx_poll")
     ok(re.search(r"why == TXG_OK && tx_guard_card_working\(\)\) \{[^}]*why = TXG_CARD_WORK;", tpb) is not None
        and tpb.find("!tx_retune(tx_hz)") < tpb.find("tx_guard_card_working()") < tpb.find("tx_guard_keyed(1)"),
@@ -1569,6 +1569,52 @@ def main():
         if rel not in ("app/upd_run.c", "app/update_cmd.c", "drivers/tx_guard.c", "drivers/tx_guard.h"):
             ok(not re.search(r"\btx_guard_card_work\((?!0\))", s) and (rel == "rtos/remote_task.c" or "tx_guard_card_work(" not in s),
                "%s says an update is at work (its two runners only; remote_task.c ends it)" % rel)
+    # every way out of the program (docs/TX_WATCHDOG.md, "Leaving the
+    # program"): the transmitter off and no key-up from before anything slow
+    # on, and off once more when nothing can run after it
+    def in_order(s, *w):
+        at = [s.find(x) for x in w]
+        return 0 <= at[0] and at == sorted(at) and len(set(at)) == len(at)
+    src_of = {p.relative_to(root).as_posix(): s for p, s in files.items()}
+    users = lambda pat: sorted(r for r, s in src_of.items() if re.search(pat, s))
+    again = body(src_of["remote/restart.c"], "boot_again")
+    ok(in_order(again, "tx_leave();", "load_boot(", "remote_leave_usb();", "wdt_stop();", '"cpsid if"', "radio_tx_force_off(0);",
+                "dma_stop_all();", "mmu_off();", "tramp(")
+       and re.search(r"if \(!h\) \{\s*tx_leave_over\(\);\s*return;\s*\}", again) is not None and again.count("return") == 1
+       and re.search(r"__asm__ volatile\(\"cpsid if\"\);\s*radio_tx_force_off\(0\);", again) is not None,
+       "restart.c boot_again(): off and held off before the load, given back if there is none, off again with interrupts off")
+    leave_c = src_of.get("drivers/tx_leave.c", "")
+    ok(in_order(body(leave_c, "tx_leave"), "tx_guard_leave(1);", "tasks_run()", "tx_guard_keyed_now() && ticks() - t < TX_LEAVE_MS * TICKS_PER_MS",
+                "vTaskDelay(1);", "radio_tx_force_off(0);")
+       and body(leave_c, "tx_leave_over").strip("{} \n\t") == "tx_guard_leave(0);",
+       "tx_leave(): no key-up first, then the wait for the one that is on, then forced off")
+    ok(users(r"\btx_guard_leave\(") == ["drivers/tx_guard.c", "drivers/tx_leave.c"]
+       and users(r"\btx_leave_over\(") == ["drivers/tx_leave.c", "remote/restart.c"]
+       and users(r"\btx_leave\(") == ["app/main.c", "apps/kit/app_kit.c", "drivers/tx_leave.c", "remote/restart.c"],
+       "tx_leave.h: its callers only, and only restart.c gives transmit back")
+    for rel in ("app/main.c", "apps/kit/app_kit.c"):
+        off = body(src_of[rel], "app_switch_off")
+        ok(re.match(r"\{?\s*tx_leave\(\);", off) is not None
+           and re.search(r"vTaskSuspendAll\(\);\s*radio_tx_force_off\(0\);", off) is not None
+           and in_order(off, "vTaskSuspendAll();", "radio_tx_force_off(0);", "watchdog_stop();", "log_card_save_all(", "power_off();"),
+           "%s app_switch_off(): the transmitter off first, and again once nothing watches it, before the card" % rel)
+    rec = body(src_of["rtos/watchdog.c"], "recover_main")
+    ok(in_order(rec, "radio_tx_force_off(0);", "wdt_stop();", "irq_stop();", "start_boot(text);", "RAM_BOOT)();")
+       and re.search(r"radio_tx_force_off\(0\);\s*dma_stop_all\(\);\s*mmu_off\(\);\s*\(\(void \(\*\)\(void\)\)RAM_BOOT\)\(\);", rec) is not None,
+       "watchdog.c recover_main(): off before anything else, and again before BOOT.BIN in RAM")
+    ok(users(r"\(void \(\*\)\(void\)\)\s*[\w(>-]+\)\(\)") == ["boot/main.c", "rtos/watchdog.c"]
+       and users(r"\btramp\(") == ["remote/restart.c"] and users(r"\bboot_again\(") == ["remote/restart.c"]
+       and users(r"\brecover_main\(") == ["rtos/watchdog.c"]
+       and users(r"(?<!static void )\bapp_switch_off\(") == ["app/main.c", "apps/kit/app_kit.c", "rtos/remote_task.c"],
+       "no other way out of the program than those of TX_WATCHDOG.md")
+    ton, tpo = body(src_of["drivers/radio.c"], "tx_on"), body(src_of["drivers/radio.c"], "tx_poll")
+    first = ton.find("if (tx_guard_leaving())")
+    ok(re.search(r"if \(tx_guard_leaving\(\)\)\s*return;", ton) is not None and ton.count("tx_guard_leaving()") == 3
+       and all(first < ton.find(w) for w in ("cmd(", "pin_set(", "rf_dac(", "rf_frame(", "delay_ms(", "sub_tx = 1"))
+       and ton.rfind("tx_guard_leaving()") < ton.find("rf_dac(RF_DAC2, 0, radio_tx.fidv)")
+       and 0 <= tpo.find("tx_guard_keyed(1);") < tpo.find("tx_on();")
+       and re.search(r"if \(tx_guard_leaving\(\) && !tx_cut\) \{[^}]*tx_cut = 1;\s*\}", tpo) is not None,
+       "radio.c: a key-up on its way when the program ends touches no line, or sends nothing; one that is on is cut")
     # "dsp fpga" loads stock's design under the radio: as "fpga try"
     dfp = body(dsp, "fpga_begin")
     i = [dfp.find(w) for w in ("radio_hold = 1;", "if (radio_tx.on || (!radio_held && radio.rx)) {", "return 0;",
@@ -4218,7 +4264,7 @@ def stock_protections(root, files, radio, guard):
                  if "sim" not in p.parts and p.name != "tx_guard.c" and re.search(r"\b%s\(" % name, s)]
         ok(users == [("drivers/radio.c", 1)], "%s: radio.c alone, once (%s)" % (name, users))
     cut = re.search(r"if \(!tx_cut\) \{ int w = tx_guard_latched\(\); if \(w == TXG_HOT \|\| w == TXG_TEMP_SENSOR \|\| "
-                    r"w == TXG_TEMP_STALE \|\| w == TXG_SUPPLY \|\| w == TXG_SUPPLY_HIGH\) \{[^{}]*tx_cut = 1; \} \}", poll)
+                    r"w == TXG_TEMP_STALE \|\| w == TXG_SUPPLY \|\| w == TXG_SUPPLY_HIGH \|\| w == TXG_SUPPLY_WAIT\) \{[^{}]*tx_cut = 1; \} \}", poll)
     ok(cut is not None and poll.find("tx_guard_elapse(") < cut.start() < poll.find("tx_protect(&protect_drive)")
        < poll.find("tx_off();"), "tx_poll(): too hot, not read, no supply or too much cuts a transmission, on the normal way down")
     # once cut it stays cut: tx_cut goes back to 0 at a key-up and after tx_poll is through with the end, nowhere else
@@ -4235,13 +4281,13 @@ def stock_protections(root, files, radio, guard):
        "tx_poll(): a cut ends it in this poll, with no tail")
     # a latch set while the key-up is on its way: no bias, so no power
     on = flat(body(radio, "tx_on"))
-    ok(len(re.findall(r"if \(tx_guard_latched\(\) != TXG_OK \|\| !tx_guard_enabled\(\) \|\| "
+    ok(len(re.findall(r"if \(tx_guard_latched\(\) != TXG_OK \|\| !tx_guard_enabled\(\) \|\| tx_guard_leaving\(\) \|\| "
                       r"cp_refuses_now\(tx_guard_keyed_src\(\), radio_tx\.hz\) != TXG_OK\) return; rf_dac\(RF_DAC1, 1, tx_bias\(band\)\);", on)) == 1 and
        on.count("tx_bias(") == 1 and on.count("RF_DAC2, 0, radio_tx.fidv") == 1 and
        on.find("tx_guard_latched()") < on.find("RF_DAC2, 0, radio_tx.fidv"),
        "tx_on(): every latch asked just before the PA's bias")
     # TX Delay (tx_guard.h): both transmit lines first, then the wait, every latch again, and only then anything that sends
-    why3 = (r"if \(tx_guard_latched\(\) != TXG_OK \|\| !tx_guard_enabled\(\) \|\| "
+    why3 = (r"if \(tx_guard_latched\(\) != TXG_OK \|\| !tx_guard_enabled\(\) \|\| tx_guard_leaving\(\) \|\| "
             r"cp_refuses_now\(tx_guard_keyed_src\(\), radio_tx\.hz\) != TXG_OK\) return;")
     m = re.search(r"pin_set\(4, P4_SCTXS, 1\); delay_ms\(2\); \{ int wait = tx_guard_delay_ms\(radio_tx\.hz\); if \(wait > 0\) \{ "
                   r"delay_ms\(wait < TX_GUARD_DELAY_MAX_MS \? wait : TX_GUARD_DELAY_MAX_MS\); tx_guard_beat\(\); " + why3 + r" \} \} "
@@ -4295,7 +4341,7 @@ def stock_protections(root, files, radio, guard):
     lat = flat(body(guard, "tx_guard_latched"))
     ok(re.search(r"if \(st\.fault\) return TXG_FAULT; if \(pa\.bad\) return TXG_TEMP_SENSOR; if \(st\.temp_stop\) return TXG_HOT; "
                  r"if \(pa\.armed && pa\.late == 2\) return TXG_TEMP_STALE; if \(ps\.armed && ps\.none\) return TXG_SUPPLY; "
-                 r"if \(ps\.armed && ps\.high >= TX_GUARD_HIGH_N\) return TXG_SUPPLY_HIGH;", lat)
+                 r"if \(ps\.armed && ps\.high >= TX_GUARD_HIGH_N\) return ps\.wait \? TXG_SUPPLY_WAIT : TXG_SUPPLY_HIGH;", lat)
        is not None, "tx_guard_latched(): heat, its sensor, no reading, no supply, too much")
     ok("m = m < b ? m : b;" in flat(body(guard, "tx_guard_ceiling")) and "if (as_battery())" in body(guard, "tx_guard_ceiling") and
        re.fullmatch(r"\{? ?return ps\.armed && \(!ps\.dc \|\| \(ps\.kept && st\.keyed\)\); ?\}?", flat(body(guard, "as_battery")).strip()) is not None,

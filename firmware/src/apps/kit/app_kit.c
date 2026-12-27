@@ -39,6 +39,7 @@
 #include "tone_sql.h"
 #include "tx_enable.h"
 #include "tx_guard.h"
+#include "tx_leave.h"
 #include "ui_inject.h"
 #include "txfreq.h"
 #include "usb.h"
@@ -214,9 +215,11 @@ static void gui_task(void *arg)
 
 void app_switch_off(void)
 {
+    tx_leave();                         /* the transmitter off first, and no key-up from here on */
     if (app_def.switching_off)
         app_def.switching_off();
     vTaskSuspendAll();                  /* nobody else draws or touches USB now */
+    radio_tx_force_off(0);              /* and nobody watches the transmitter any more: before the card's work */
     watchdog_stop();
     if (!remote_busy()) {
         log_write(LOG_INFO, "power", "switching off");
