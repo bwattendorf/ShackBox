@@ -30,11 +30,18 @@
 #define COLS     6                      /* UTC, call, band, mode, exchange, points */
 #define ROW_H    17
 #define LEFT_W   (DIG_UI_KEYS_X - 8)
-#define KEY_H    32
-#define KEY_STEP 36
+#define KEY_H    26                     /* six keys fit above the return icon */
+#define KEY_STEP 30
+#define KEY_TOP  2                      /* the first key below the top boxes */
 #define AGAIN_MS 4000                   /* DEL, NEW: the second press within this */
 
-enum { K_LOG, K_MODE, K_DEL, K_EXPORT, K_NEW, K_N };
+/* BONUS edits the Field Day bonus claims (shown only in Field Day). The CW
+ * keyer messages stay on MENU > DIGITAL > KEYER: sending one from here keys
+ * the radio, which the transmit-path audit lets the KEYER page alone do
+ * (tools/test_tx_paths.py), so the page's own SEND key is a bench-reviewed
+ * laptop change; contest_keyctx (contest.h) already fills the keyer's
+ * macros from the log for it. */
+enum { K_LOG, K_MODE, K_DEL, K_EXPORT, K_NEW, K_BONUS, K_N };
 enum { B_CONTEST, B_MY, B_PWR, B_N };
 
 /* kept while the page is closed (until the radio restarts) */
@@ -53,6 +60,7 @@ static struct {
     char note_text[96];
     char pend_call[CONTEST_CALL_MAX + 1];       /* the call waiting for its exchange */
     char pend_exch[CONTEST_TYPED_MAX + 1];
+    char bonus_edit[96];                        /* the bonus editor's buffer (the keyboard edits it) */
     TickType_t del_at, new_at;          /* the first press, 0 none */
     struct contest_export x;            /* the export: where it is */
     int xrun, xparts, xwhich;           /* running; parts handed over; the last one's file */
@@ -420,6 +428,73 @@ static void on_export(void)
     say(u.my_call[0] ? tr(STR_CONTEST_EXPORTING) : tr(STR_CONTEST_EXPORT_NO_CALL));
 }
 
+/* the bonus claims that changed from @old written to the journal (only the
+ * changed ones, so the card's small queue is not flooded): 0, -1 the card
+ * is behind */
+static int write_bonus(struct contest_book *b, const uint16_t *old)
+{
+    char line[CONTEST_LINE_MAX];
+    uint32_t d = 0, t = 0;
+
+    if (!utc_now(&d, &t))
+        d = t = 0;
+    for (int k = 0; k < CONTEST_BONUS_N; k++) {
+        uint32_t now = 0, was = old ? old[k] : 0;   /* old == 0: write every claim (a new log) */
+        int n;
+
+        contest_bonus_get(b, k, &now);
+        if (now == was)
+            continue;
+        n = contest_line_bonus(line, sizeof line, k, now);
+        if (n <= 0 || contest_card_line(line, n, d, t))
+            return -1;
+    }
+    return 0;
+}
+
+static void bonus_done(const char *text)
+{
+    struct contest_book *b = bk();
+    uint16_t old[CONTEST_BONUS_N];
+    char t[96];
+    int bad = 0, set;
+
+    if (!b || !text)
+        return;
+    memcpy(old, b->bonus, sizeof old);
+    set = contest_bonus_parse(b, text, &bad);
+    if (write_bonus(b, old)) {
+        memcpy(b->bonus, old, sizeof old);      /* not kept on the card: back to what was */
+        say(tr(STR_CONTEST_CARD_BEHIND));
+        return;
+    }
+    contest_lib_load(b);
+    if (bad)
+        lv_snprintf(t, sizeof t, tr(STR_CONTEST_BONUS_BAD), (unsigned)set, bad);
+    else
+        lv_snprintf(t, sizeof t, tr(STR_CONTEST_BONUS_SET), (unsigned)set,
+                    (unsigned)sbx_fd_bonus_total_in(contest_lib_work()));
+    say(t);
+    u.seq_shown = 0;
+}
+
+static void on_bonus(void)
+{
+    struct contest_book *b = bk();
+
+    if (!b) {
+        say(u.no_room ? HEAP_NO_ROOM : tr(STR_CONTEST_READING));
+        return;
+    }
+    if (b->set.preset != CONTEST_FD) {
+        say(tr(STR_CONTEST_BONUS_FD));
+        return;
+    }
+    contest_bonus_text(b, u.bonus_edit, sizeof u.bonus_edit);
+    ui_entry_open(tr(STR_CONTEST_BONUS_TITLE), UI_ENTRY_CALL, u.bonus_edit, (int)sizeof u.bonus_edit - 1, bonus_done);
+    ui_entry_web_enter_ok();            /* its ENT sends nothing (entry.h) */
+}
+
 static void on_key(lv_event_t *e)
 {
     int k = (int)(intptr_t)lv_event_get_user_data(e);
@@ -454,6 +529,9 @@ static void on_key(lv_event_t *e)
         break;
     case K_NEW:
         on_new();
+        break;
+    case K_BONUS:
+        on_bonus();
         break;
     }
     u.seq_shown = 0;
@@ -571,7 +649,7 @@ static int engine_open(void)
 void contest_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     static const uint16_t names[K_N] = { STR_CONTEST_LOG, STR_CONTEST_MODE, STR_CONTEST_DEL, STR_CONTEST_EXPORT,
-                                         STR_CONTEST_NEW };
+                                         STR_CONTEST_NEW, STR_CONTEST_BONUS };
     const int bx[B_N] = { 6, 150, 268 }, bw[B_N] = { 138, 112, LEFT_W - 268 };
     int y;
 
@@ -583,7 +661,7 @@ void contest_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     for (int k = 0; k < K_N; k++) {
         lv_obj_t *l;
 
-        u.key[k] = box(DIG_UI_KEYS_X, top + 4 + k * KEY_STEP, DIG_UI_KEY_W, KEY_H, on_key, (void *)(intptr_t)k);
+        u.key[k] = box(DIG_UI_KEYS_X, top + KEY_TOP + k * KEY_STEP, DIG_UI_KEY_W, KEY_H, on_key, (void *)(intptr_t)k);
         l = ui_text(u.key[k], &ui_font_semi_14, UI_FG, tr_id(names[k]));
         lv_obj_center(l);
     }
@@ -723,8 +801,10 @@ static void draw(const struct contest_book *b, uint32_t date, uint32_t time)
     if (b->set.preset == CONTEST_FD) {
         lv_obj_clear_flag(u.box[B_PWR], LV_OBJ_FLAG_HIDDEN);
         lv_label_set_text(u.box_lbl[B_PWR], tr_id(pwr_name[b->set.power]));
+        lv_obj_clear_flag(u.key[K_BONUS], LV_OBJ_FLAG_HIDDEN);      /* bonus points: Field Day only */
     } else {
         lv_obj_add_flag(u.box[B_PWR], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(u.key[K_BONUS], LV_OBJ_FLAG_HIDDEN);
     }
     /* the radio: where a contact made now is logged */
     lv_snprintf(t, sizeof t, "%s  %s  %u.%03u.%02u%s", pota_band(radio.hz)[0] ? pota_band(radio.hz) : "--",
@@ -808,8 +888,10 @@ static void card_news(const struct contest_card_status *s)
             if (b)
                 contest_lib_load(b);
         }
-        if (b)
+        if (b) {
             write_setup(b);             /* the new log's first line */
+            write_bonus(b, 0);          /* and its bonus claims (the setup carries over) */
+        }
         if (s->new_k > 0 && !contest_old_name(name, sizeof name, s->new_k))
             lv_snprintf(t, sizeof t, tr(STR_CONTEST_NEW_DONE), name);
         else

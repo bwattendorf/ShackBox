@@ -2149,6 +2149,7 @@ CONTEST_MODE=MODE
 CONTEST_DEL=DEL
 CONTEST_EXPORT=EXPORT
 CONTEST_NEW=NEW
+CONTEST_BONUS=BONUS
 CONTEST_CALL_TITLE=CALL EXCH
 CONTEST_MY_TITLE=MY %s
 CONTEST_MY=MY %s
@@ -2206,6 +2207,10 @@ CONTEST_EXPORT_NO_CALL=No call sign (SET > My Station): writing without it...
 CONTEST_EXPORT_FAILED=Not written: %s
 CONTEST_EXPORTED=Written to %s: %s, %s
 CONTEST_WAITING=%d waiting for the card (card error)
+CONTEST_BONUS_TITLE=BONUS CODES
+CONTEST_BONUS_FD=Bonus points are Field Day only
+CONTEST_BONUS_SET=%u bonus claimed, %u points
+CONTEST_BONUS_BAD=%u bonus claimed, %d not understood
 
 # src/app/emg.c
 EMG_E_NO_HEADER=no header line
