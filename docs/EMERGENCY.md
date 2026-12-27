@@ -228,7 +228,34 @@ is not decided for the operator what the message should say.
   runs (the sub-CPU handles power and keys).
 - Real battery figures: the radio's battery reading, its voltage curve and
   current draws are all unmeasured.
-- APRS position beaconing and sending ICS-213 or radiograms over packet or
-  Winlink (these transmit: they will go through the transmit switch, power
-  cap and watchdog). The entry screens for both forms.
 - Nothing has run on a radio.
+
+## Sending (built closed, RC1 job 08)
+
+The APRS emergency beacon and sending ICS-213 / radiograms over packet are
+the EMERGENCY page's own transmit moves, and those **wait for Bruce's yes
+and a safety review** (CLAUDE.md, 2026-12-24). So the logic for them is
+built and host-tested in `firmware/src/app/emg_send.c` (`emg_send.h`) but
+kept **closed**: the gate `EMG_SEND_ENABLED` is 0, the file is not in
+`APP_SRC`, and the page does not reach it (so `app/emg*` still name no
+transmit path; `tools/test_tx_paths.py` holds that).
+
+- `emg_beacon_comment()` makes an APRS comment `"<PRECEDENCE> <message>"`
+  (ROUTINE / WELFARE / PRIORITY / EMERGENCY) sanitised to an APRS comment's
+  rules (1..36 printable ASCII, no `|` or `~`). The position itself is the
+  GPS's, taken by the existing APRS beacon path (`app/aprs_tx.c`) at send
+  time.
+- `emg_form_lines()` splits a built form (the library's `sbx_ics213_build`
+  / radiogram text, `shackbox_traffic.h`) into lines for the existing
+  attended packet link (`app/pkt_link.c` `pkt_link_connect` / `_send` /
+  `_bye`), each within the link's line length.
+- `emg_peer_ok()` checks a packet peer call for a CONNECT.
+
+Opening it (a later step, with Bruce): set `EMG_SEND_ENABLED` to 1, add
+`app/emg_send.c` to `APP_SRC`, and wire the EMERGENCY page's two new keys
+to the existing transmit paths — the beacon through `app/aprs_tx.c` (its
+`TXG_SRC_BEACON`), forms through `app/pkt_link.c` (bench-locked by
+`GEN_TX_BENCH_BBS` until its own bench check). Each starts by the
+operator's own touch, keeps Transmit-ON / band-plan / SWR / watchdog, and
+gets the separate transmit safety review. Then `tools/test_tx_paths.py`'s
+EMERGENCY block is rewritten for the new, allowed paths.
