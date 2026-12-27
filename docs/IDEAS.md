@@ -345,6 +345,19 @@ Status: In progress.
 
 Status: In progress.
 
+- Greyed keys wired (rc1-03 of RC1_JOBS.md, 2026-12-26, branch
+  cloud/rc1-03-greyed-keys): SET > Function > Screen Capture (the screen
+  to \SHACKBOX\PICTURE\SCRNnnnn.BMP), SET > Others > Clone (settings to the
+  card) and Reset (back to the fresh-install defaults, asked twice, never
+  turns Transmit on), and the microphone's V/M key (toggle the VFO and a
+  memory channel). Host-tested on the PC (test_capture, test_vm,
+  test_settings' test_reset) and the simulator builds; the card writes,
+  the beep sound and the on-radio feel are radio checks. Still greyed and
+  deferred for the radio/laptop: the CALL key (needs a per-band call
+  channel stored on the card and a write gesture) and SET > Function >
+  Beep Level (needs a key beep through the receive-audio DSP line and the
+  input hooks, neither verifiable in the cloud).
+
 - Stock parity and older items (moved here 2026-12-16 from "Added late in
   the chat", Bruce's request): restore what stock has and ShackBox drops
   (D-STAR DR and Terminal/AP, CI-V, USB audio, RTTY decoder screen, voice
