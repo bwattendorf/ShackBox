@@ -141,7 +141,8 @@ static int is_open705(const uint8_t *d, uint32_t n)
 /* Open705's file of @n bytes at @d into our layout, V1_KEEP bytes: the shared bytes as
  * they are, the station's call and IDs, the keyer and the battery display
  * from where Open705 has them, and every other field as it is now (at a
- * start, the default). Transmit is never ON from it. */
+ * start, the default: Transmit OFF; a copy loaded later never turns it ON,
+ * settings_copy_load). */
 static void from_open705(uint8_t *d, uint32_t n)
 {
     uint8_t up[UP_END - UP_CALL];
@@ -160,7 +161,6 @@ static void from_open705(uint8_t *d, uint32_t n)
     s->nxdn_id = (uint16_t)le(up + (UP_NXDN - UP_CALL), 2);
     s->rds_off = up[UP_RDS - UP_CALL];
     memcpy(&s->keyer_saved, up + (UP_KEYER - UP_CALL), UP_END - UP_KEYER);
-    s->tx_enable = 0;
 }
 
 /* \IC-705\@name into buf, its data size; -1 if missing or not good, and
