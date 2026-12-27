@@ -34,12 +34,11 @@ tx_guard, radio.c, power, ALC, SWR trip and relay code: not touched.
 |---|---|
 | The host C tests, 421 result lines (baseline 420: `test_tuner` is the new one) | all pass. Run in three parallel parts in deeper folders, 12 tests that open files by a relative path failed or stopped there, in the unchanged tree too; each run again in the normal folder: 0 failed, in both trees |
 | The rest of `make test` (Python, Node) | 98,934 checks, 0 failed (baseline 97,853) |
-| Simulator: all pages 1,425, apps 812, fit 221, label fit 115, station 146, QSO 28, call alert 27, theme 23, filters 15, link 1 | 0 failed. No baseline: the simulator did not link |
+| Simulator: all pages 1,425, apps 812, fit 221, label fit 115, station 146, QSO 28, call alert 27, theme 23, filters 15, link 1, hotspot keys 309, LOG SEND 187, HamClock 31, card faults 3,646, every page in each theme (`test_sim_ui_deep --part fit`) 9 | 0 failed. No baseline: the simulator did not link |
 | `tools/test_manual_render.py`, `test_ideas`, `test_services` | 0 failed |
 
-Not run: the Rust tests (no Rust file changed), the ARM build, the slower
-simulator tests (`test_sim_ui_deep`, `test_sim_card_faults`,
-`test_sim_hamclock`, `test_sim_hotspot_keys`, `test_sim_logsend`).
+Not run: the Rust tests (no Rust file changed), the ARM build, the
+other parts of `test_sim_ui_deep` (inputs, states, walk).
 
 ## Not done, not known
 
