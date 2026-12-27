@@ -1455,6 +1455,34 @@ and wrote them. Not yet tried with a file from a real CHIRP.
 
 ![MEMORY > CHIRP: what IMPORT would do, before anything is written](../site/manual/img/chirp-import.png)
 
+#### Browser tools on the site
+
+A few jobs are easier on a big screen with a keyboard. ShackBox puts four
+browser tools on its website at `https://shackbox.app/tools/`, the same
+tools the radio serves from its own Wi-Fi page, so you can use them with no
+radio. Each runs entirely in your browser: your files are read with a file
+picker and leave as downloads; nothing is uploaded and nothing is fetched.
+
+- **Code plug builder.** One code plug for every mode (FM, D-STAR, DMR,
+  YSF, P25, NXDN, M17). Drop in your AnyTone, OpenGD77, Icom or CHIRP
+  exports and it merges them into the card files. It also exports back to
+  CHIRP, AnyTone, OpenGD77, an Icom D-STAR repeater list, an **Icom memory
+  CSV** (CS-705 / the IC-705's `Csv\MemoryCh`) and a **Yaesu FTM-6000 ADMS
+  CSV** (analog FM/AM), plus a plain report of what each radio's file cannot
+  hold. The two Yaesu/Icom-memory exports are written from the published
+  file descriptions; they have not been checked against a real CS-705, IC-705
+  or ADMS, so load the result into the radio's own software and look before
+  you rely on it.
+- **Map maker.** Turns an OpenStreetMap `.osm.pbf` extract into a ShackBox
+  offline map file for the MAP app.
+- **Presets editor.** Edits your `PRESETS.TXT` one-tap presets.
+- **Theme editor.** Designs a theme file for a card pack, previewed at the
+  radio's real screen size.
+
+The card files these make go in `\SHACKBOX\CONFIG` (or `\SHACKBOX\MAPS` for
+a map). Nothing a code plug or preset holds lets the radio transmit where it
+may not: the transmit guard checks every channel again at key-up.
+
 #### The squelch
 
 SQL is 0 to 100 %. In FM (FM and FM-N), with ShackBox's own SHARC program
