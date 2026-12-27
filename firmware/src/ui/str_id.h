@@ -1454,6 +1454,8 @@ enum str_id {
     STR_APRS_APRS_144_390_MHZ_2,
     STR_APRS_LIST,
     STR_APRS_RADAR,
+    STR_APRS_MAP,
+    STR_APRS_NO_MAP_HERE,
     STR_APRS_NO_GPS_POSITION_NO,
     STR_APRS_IN,
     STR_APRS_OUT,
@@ -3603,7 +3605,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2498
+#define STR_N_BASE 2500
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5055,6 +5057,8 @@ enum str_id {
 #define STR_APRS_APRS_144_390_MHZ_2_EN "APRS: 144.390 MHz FM"
 #define STR_APRS_LIST_EN "LIST"
 #define STR_APRS_RADAR_EN "RADAR"
+#define STR_APRS_MAP_EN "MAP"
+#define STR_APRS_NO_MAP_HERE_EN "No street map on the card for this place"
 #define STR_APRS_NO_GPS_POSITION_NO_EN "No GPS position: no radar"
 #define STR_APRS_IN_EN "IN"
 #define STR_APRS_OUT_EN "OUT"
@@ -8650,6 +8654,8 @@ static const char *const lang_key_names[STR_N] = {
     "APRS_APRS_144_390_MHZ_2",
     "APRS_LIST",
     "APRS_RADAR",
+    "APRS_MAP",
+    "APRS_NO_MAP_HERE",
     "APRS_NO_GPS_POSITION_NO",
     "APRS_IN",
     "APRS_OUT",

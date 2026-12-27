@@ -52,4 +52,9 @@ int aprs_map_draw(void *work, uint32_t work_len,
                   int fix, int32_t lat_e6, int32_t lon_e6, uint32_t m_per_px,
                   const struct map_fb *fb, struct aprs_map_result *out);
 
+/* 1: the view is not the one last drawn to a pixel. A GPS standing still
+ * wanders by less, and each drawing reads the card. Any task. */
+int aprs_map_moved(int fix0, int32_t lat0, int32_t lon0, uint32_t mpp0,
+                   int fix, int32_t lat, int32_t lon, uint32_t mpp);
+
 #endif

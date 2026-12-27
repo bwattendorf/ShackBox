@@ -57,3 +57,18 @@ int aprs_map_draw(void *work, uint32_t work_len,
         out->damaged = 1;
     return rc;
 }
+
+int aprs_map_moved(int fix0, int32_t lat0, int32_t lon0, uint32_t mpp0,
+                   int fix, int32_t lat, int32_t lon, uint32_t mpp)
+{
+    int64_t a = (int64_t)lat - lat0, b = (int64_t)lon - lon0, d;
+
+    if (!fix != !fix0 || mpp != mpp0)
+        return 1;
+    if (!fix)
+        return 0;
+    d = (a < 0 ? -a : a) > (b < 0 ? -b : b) ? a : b;
+    if (d < 0)
+        d = -d;
+    return d * 11132 / 100000 >= (int64_t)mpp;  /* a millionth of a degree: 0.11132 m (of longitude: less) */
+}

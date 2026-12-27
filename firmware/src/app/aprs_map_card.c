@@ -61,7 +61,7 @@ int aprs_map_overlay_on(void)
 {
     uint8_t v = 0;
 
-    SETTINGS_FIELD(pad_j11[0], &v);
+    SETTINGS_FIELD(aprs_map, &v);
     return v == 1;                      /* only 1 is ON; 0, any other, a damaged file: OFF */
 }
 
@@ -69,9 +69,9 @@ static int set_fn(struct settings *s, void *arg)
 {
     uint8_t v = *(const int *)arg ? 1 : 0;
 
-    if (s->pad_j11[0] == v)
+    if (s->aprs_map == v)
         return 0;
-    s->pad_j11[0] = v;
+    s->aprs_map = v;
     return 1;
 }
 
@@ -101,7 +101,7 @@ void aprs_map_card_close(void)
 void aprs_map_card_view(int fix, int32_t lat_e6, int32_t lon_e6, uint32_t m_per_px)
 {
     taskENTER_CRITICAL();
-    if (fix != v_fix || lat_e6 != v_lat || lon_e6 != v_lon || m_per_px != v_mpp) {
+    if (aprs_map_moved(v_fix, v_lat, v_lon, v_mpp, fix, lat_e6, lon_e6, m_per_px)) {
         v_fix = fix;
         v_lat = lat_e6;
         v_lon = lon_e6;
@@ -264,13 +264,18 @@ void aprs_map_card_poll(void)
 
     if (!want) {
         if (st) {                       /* the GUI stopped: give the block back */
-            void *p = st;
+            void *p = 0;
 
             taskENTER_CRITICAL();
-            st = 0;
+            if (!want) {                /* not opened again meanwhile: the GUI may hold it then */
+                p = st;
+                st = 0;
+            }
             taskEXIT_CRITICAL();
-            vPortFree(p);
-            LOGI("the overlay buffer given back");
+            if (p) {
+                vPortFree(p);
+                LOGI("the overlay buffer given back");
+            }
         }
         return;
     }

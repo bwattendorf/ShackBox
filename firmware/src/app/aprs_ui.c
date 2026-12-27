@@ -163,14 +163,24 @@ static void show_view(void)
         lv_obj_add_flag(a.radar, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(a.list, LV_OBJ_FLAG_HIDDEN);
     }
-    lv_label_set_text(lv_obj_get_child(a.view_key, 0), radar_on ? tr(STR_APRS_LIST) : tr(STR_APRS_RADAR));
+    lv_label_set_text(lv_obj_get_child(a.view_key, 0), !radar_on ? tr(STR_APRS_RADAR) :
+                      aprs_map_overlay_on() ? tr(STR_APRS_LIST) : tr(STR_APRS_MAP));
     a.dirty = 1;
 }
 
 static void on_view(lv_event_t *e)
 {
+    /* the key names the next view: the list, the radar, the radar with the
+     * street map behind it */
     (void)e;
-    radar_on = !radar_on;
+    if (!radar_on) {
+        aprs_map_overlay_set(0);
+        radar_on = 1;
+    } else if (!aprs_map_overlay_on()) {
+        aprs_map_overlay_set(1);
+    } else {
+        radar_on = 0;
+    }
     show_view();
 }
 
@@ -705,8 +715,16 @@ static void map_tick(void)
     }
     aprs_map_card_view(gps.on && gps.fix, gps.lat_e6, gps.lon_e6, scale);
     buf = aprs_map_card_buffer(&bw, &bh);
-    if (!buf || !a.map_canvas)
-        return;                         /* the remote task has not taken the buffer yet */
+    if (!a.map_canvas)
+        return;
+    if (!buf) {                         /* the remote task has not taken the buffer yet */
+        if (a.map_buf) {                /* or gave the last one back: not that one any more */
+            lv_canvas_set_buffer(a.map_canvas, map_dummy, 1, 1, LV_COLOR_FORMAT_RGB565);
+            lv_obj_add_flag(a.map_canvas, LV_OBJ_FLAG_HIDDEN);
+            a.map_buf = 0;
+        }
+        return;
+    }
     if (a.map_buf != buf) {
         lv_canvas_set_buffer(a.map_canvas, (void *)buf, bw, bh, LV_COLOR_FORMAT_RGB565);
         lv_obj_set_size(a.map_canvas, bw, bh);
@@ -723,6 +741,9 @@ static void map_tick(void)
         aprs_map_card_status(&r);
         if (r.has_map && r.credit_len) {
             lv_label_set_text(a.credit, (const char *)r.credit);
+            lv_obj_clear_flag(a.credit, LV_OBJ_FLAG_HIDDEN);
+        } else if (gps.on && gps.fix) {
+            lv_label_set_text(a.credit, tr(STR_APRS_NO_MAP_HERE));
             lv_obj_clear_flag(a.credit, LV_OBJ_FLAG_HIDDEN);
         } else {
             lv_obj_add_flag(a.credit, LV_OBJ_FLAG_HIDDEN);

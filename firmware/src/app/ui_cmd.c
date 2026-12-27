@@ -418,7 +418,7 @@ static int cmd_aprs(int argc, char **argv)
             return CMD_USAGE;
         on = same_text(argv[1], "on");
         aprs_map_overlay_set(on);       /* saved; receive only, nothing keys */
-        say("APRS radar map overlay: %s (shows the \\SHACKBOX\\MAPS street map behind the radar)\n",
+        say("APRS radar map overlay: %s (the street map behind the radar)\n",
             on ? "ON" : "OFF");
         return CMD_OK;
     } else if (argc) {

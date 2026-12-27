@@ -3868,7 +3868,10 @@ static void test_job_block(void)
     AT_JOB(08);
     AT_JOB(09);
     AT_JOB(10);
-    AT_JOB(11);
+    /* job 11 (app/aprs_map_card.c) took its line: the map behind the radar */
+    CHECK_EQ((int)offsetof(struct settings, aprs_map), AT + 40);
+    CHECK_EQ((int)offsetof(struct settings, pad_j11r), AT + 41);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j11r, 3);
     AT_JOB(12);
     AT_JOB(13);
     AT_JOB(14);

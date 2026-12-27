@@ -136,5 +136,19 @@ int main(void)
         CHECK_EQ(out.damaged, 0);
     }
 
+    /* the view moved by a pixel or more: drawn again; a GPS standing still
+     * (a few metres, at 20 m a pixel) is not */
+    CHECK_EQ(aprs_map_moved(1, CLAT, CLON, 20, 1, CLAT, CLON, 20), 0);
+    CHECK_EQ(aprs_map_moved(1, CLAT, CLON, 20, 1, CLAT + 90, CLON - 90, 20), 0);    /* 10 m */
+    CHECK_EQ(aprs_map_moved(1, CLAT, CLON, 20, 1, CLAT + 180, CLON, 20), 1);
+    CHECK_EQ(aprs_map_moved(1, CLAT, CLON, 20, 1, CLAT - 180, CLON, 20), 1);
+    CHECK_EQ(aprs_map_moved(1, CLAT, CLON, 20, 1, CLAT, CLON + 180, 20), 1);
+    CHECK_EQ(aprs_map_moved(1, CLAT, CLON, 20, 1, CLAT + 5, CLON - 180, 20), 1);
+    CHECK_EQ(aprs_map_moved(1, CLAT, CLON, 20, 1, CLAT, CLON, 40), 1);              /* IN, OUT */
+    CHECK_EQ(aprs_map_moved(0, 0, 0, 20, 1, 0, 0, 20), 1);                          /* a fix, or lost */
+    CHECK_EQ(aprs_map_moved(1, CLAT, CLON, 20, 0, 0, 0, 20), 1);
+    CHECK_EQ(aprs_map_moved(0, 1, 1, 20, 0, 5000, 5000, 20), 0);
+    CHECK_EQ(aprs_map_moved(1, -90000000, -180000000, 1, 1, 90000000, 180000000, 1), 1);
+
     return check_done("aprs_map");
 }

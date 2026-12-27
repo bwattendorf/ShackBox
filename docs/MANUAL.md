@@ -1937,9 +1937,9 @@ DIGITAL > APRS: APRS receive on 144.390 MHz FM (**TUNE** goes there).
 **OUT** set its range). On the radar you can show an offline street map
 behind the dots, so you see where stations are on the roads around you: put
 an OpenStreetMap map for your area in `\SHACKBOX\MAPS` (make it on the
-website's map maker, the same files the MAP app uses) and turn the overlay
-on with the console `aprs map on` (`off` hides it again; it is off until you
-do, and is saved). It draws in the same window as the radar — your place at
+website's map maker, the same files the MAP app uses) and touch the view key
+again: it goes from **LIST** to **RADAR** to **MAP** and back, and the choice
+is saved (USB console: `aprs map on|off`). It draws in the same window as the radar — your place at
 the centre, the same range — and shows "(c) OpenStreetMap contributors" as
 the map's licence asks. Receive only: the map never keys the radio. With no
 GPS fix, no map for where you are, or the overlay off, the radar looks as
