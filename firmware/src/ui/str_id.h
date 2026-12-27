@@ -442,6 +442,9 @@ enum str_id {
     STR_RADIO_NB,
     STR_RADIO_NR,
     STR_RADIO_VFO_A,
+    STR_RADIO_VM_VFO,
+    STR_RADIO_VM_MEM,
+    STR_RADIO_VM_NONE,
     STR_RADIO_TS_KHZ,
     STR_RADIO_TS_HZ,
     STR_RADIO_NB_2,
@@ -3577,7 +3580,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2472
+#define STR_N_BASE 2475
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4017,6 +4020,9 @@ enum str_id {
 #define STR_RADIO_NB_EN "NB"
 #define STR_RADIO_NR_EN "NR"
 #define STR_RADIO_VFO_A_EN "VFO A"
+#define STR_RADIO_VM_VFO_EN "VFO"
+#define STR_RADIO_VM_MEM_EN "Memory %d"
+#define STR_RADIO_VM_NONE_EN "No memory channels to recall"
 #define STR_RADIO_TS_KHZ_EN "TS %lukHz"
 #define STR_RADIO_TS_HZ_EN "TS %luHz"
 #define STR_RADIO_NB_2_EN "NB "
@@ -7586,6 +7592,9 @@ static const char *const lang_key_names[STR_N] = {
     "RADIO_NB",
     "RADIO_NR",
     "RADIO_VFO_A",
+    "RADIO_VM_VFO",
+    "RADIO_VM_MEM",
+    "RADIO_VM_NONE",
     "RADIO_TS_KHZ",
     "RADIO_TS_HZ",
     "RADIO_NB_2",
