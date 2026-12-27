@@ -16,6 +16,7 @@ use core::mem::size_of;
 
 use js8::assemble::{Assembler, Event, Piece, MESSAGE_MAX};
 use js8::code::Frame;
+use js8::inbox::{Action, Inbox};
 use js8::jsc::{BlockRead, Dict};
 use js8::message::{self, Message};
 use js8::rx::{Bufs, Config, Decode, Layout, Rx};
@@ -586,6 +587,309 @@ pub extern "C" fn sbx_js8_start_ms(sub: c_int) -> c_int {
 #[no_mangle]
 pub extern "C" fn sbx_js8_symbol_samples(sub: c_int) -> c_int {
     submode(sub).map_or(-1, |s| s.symbol_samples() as c_int)
+}
+
+// ---------------------------------------------------------------------------
+// The store-and-forward inbox and relay (crates/js8 inbox.rs). Its notes
+// live in memory the caller lends (sbx_js8_inbox_bytes), like the receiver;
+// it serialises to one card file the firmware reads and writes. Nothing
+// here keys a radio: a relay or a delivery is handed back as text.
+// ---------------------------------------------------------------------------
+
+/// How many notes the inbox holds.
+pub const INBOX_N: usize = 32;
+type Box32 = Inbox<INBOX_N>;
+const INBOX_TAG: u32 = 0x4a38_4942; // "J8IB"
+
+/// A call field with its NUL.
+pub const INBOX_CALL: usize = 17;
+/// A note's body with its NUL.
+pub const INBOX_BODY: usize = 97;
+
+pub const INBOX_IGNORE: c_int = 0;
+pub const INBOX_STORED: c_int = 1;
+pub const INBOX_QUERY: c_int = 2;
+pub const INBOX_RELAY: c_int = 3;
+
+/// One stored note, for `sbx_js8_inbox_get`.
+#[repr(C)]
+pub struct Js8Note {
+    pub to: [c_char; INBOX_CALL],
+    pub from: [c_char; INBOX_CALL],
+    pub body: [c_char; INBOX_BODY],
+    pub utc_s: u32,
+    pub flags: u8,
+}
+
+/// What a completed message meant, for `sbx_js8_inbox_handle`.
+#[repr(C)]
+pub struct Js8Action {
+    /// `INBOX_IGNORE`, `INBOX_STORED`, `INBOX_QUERY` or `INBOX_RELAY`.
+    pub kind: c_int,
+    /// The stored note's index (STORED only).
+    pub index: c_int,
+    /// The station that asked (QUERY only), NUL-ended.
+    pub call: [c_char; INBOX_CALL],
+    /// The text to relay (RELAY only), NUL-ended.
+    pub text: [c_char; INBOX_BODY],
+}
+
+/// Write `src` into a C string buffer of `dst.len()` bytes, NUL-ended.
+fn put_cstr(dst: &mut [c_char], src: &[u8]) {
+    let k = src.len().min(dst.len().saturating_sub(1));
+    for (d, &s) in dst.iter_mut().zip(&src[..k]) {
+        *d = s as c_char;
+    }
+    if let Some(end) = dst.get_mut(k) {
+        *end = 0;
+    }
+}
+
+/// The bytes of a NUL-ended C string, or empty if `p` is null.
+///
+/// # Safety
+/// `p` is null or a NUL-ended string.
+unsafe fn cstr<'a>(p: *const c_char) -> &'a [u8] {
+    if p.is_null() {
+        &[]
+    } else {
+        // SAFETY: as the caller promises.
+        unsafe { CStr::from_ptr(p) }.to_bytes()
+    }
+}
+
+/// Bytes the caller must lend for the inbox (`sbx_js8_inbox_init`).
+#[no_mangle]
+pub extern "C" fn sbx_js8_inbox_bytes() -> u32 {
+    work::size::<Box32>()
+}
+
+/// Make an empty inbox in `mem` (`len` bytes, any alignment, the caller's
+/// until `sbx_js8_inbox_done`). 0; -1 NULL; -2 too small.
+///
+/// # Safety
+/// `mem` is null or `len` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_js8_inbox_init(mem: *mut c_void, len: u32) -> c_int {
+    // SAFETY: the caller's memory; Inbox::new() is all-zero and small.
+    unsafe { work::place::<Box32>(mem, len, INBOX_TAG, |p| p.write(Inbox::new())) }
+}
+
+/// Mark `mem` unused; the caller may then free it.
+///
+/// # Safety
+/// `mem` is null or an area `sbx_js8_inbox_init` made.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_js8_inbox_done(mem: *mut c_void) {
+    // SAFETY: as the caller promises.
+    unsafe { work::done::<Box32>(mem, INBOX_TAG) }
+}
+
+/// # Safety
+/// `mem` is an inbox area; `my_call` and `text` are NUL-ended or NULL;
+/// `out` is NULL or a writable `Js8Action`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_js8_inbox_handle(
+    mem: *mut c_void,
+    my_call: *const c_char,
+    text: *const c_char,
+    now_s: u32,
+    out: *mut Js8Action,
+) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(ib) = (unsafe { work::get::<Box32>(mem, INBOX_TAG) }) else {
+        return SBX_JS8_BAD_WORK;
+    };
+    // SAFETY: as the caller promises.
+    let (call, msg) = unsafe { (cstr(my_call), cstr(text)) };
+    let act = ib.handle(call, msg, now_s);
+    let mut v = Js8Action {
+        kind: INBOX_IGNORE,
+        index: -1,
+        call: [0; INBOX_CALL],
+        text: [0; INBOX_BODY],
+    };
+    match &act {
+        Action::Ignore => {}
+        Action::Stored(i) => {
+            v.kind = INBOX_STORED;
+            v.index = *i as c_int;
+        }
+        Action::Query(c) => {
+            v.kind = INBOX_QUERY;
+            put_cstr(&mut v.call, c.as_bytes());
+        }
+        Action::Relay(t) => {
+            v.kind = INBOX_RELAY;
+            put_cstr(&mut v.text, t.as_bytes());
+        }
+    }
+    let kind = v.kind;
+    if !out.is_null() {
+        // SAFETY: the caller's writable Js8Action.
+        unsafe { out.write(v) };
+    }
+    kind
+}
+
+/// How many notes are held, or -9 on a bad area.
+///
+/// # Safety
+/// `mem` is null or an inbox area.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_js8_inbox_count(mem: *mut c_void) -> c_int {
+    // SAFETY: as the caller promises.
+    (unsafe { work::get::<Box32>(mem, INBOX_TAG) }).map_or(SBX_JS8_BAD_WORK, |ib| ib.len() as c_int)
+}
+
+/// Read note `i` into `out`. 0, or -1 (no such note) / -9 (bad area).
+///
+/// # Safety
+/// `mem` is an inbox area; `out` is a writable `Js8Note`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_js8_inbox_get(mem: *mut c_void, i: c_int, out: *mut Js8Note) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(ib) = (unsafe { work::get::<Box32>(mem, INBOX_TAG) }) else {
+        return SBX_JS8_BAD_WORK;
+    };
+    let Some(e) = usize::try_from(i).ok().and_then(|i| ib.get(i)) else {
+        return -1;
+    };
+    let mut v = Js8Note {
+        to: [0; INBOX_CALL],
+        from: [0; INBOX_CALL],
+        body: [0; INBOX_BODY],
+        utc_s: e.utc_s,
+        flags: e.flags,
+    };
+    put_cstr(&mut v.to, e.to.as_bytes());
+    put_cstr(&mut v.from, e.from.as_bytes());
+    put_cstr(&mut v.body, e.body.as_bytes());
+    if !out.is_null() {
+        // SAFETY: the caller's writable Js8Note.
+        unsafe { out.write(v) };
+    }
+    0
+}
+
+/// Write the text to deliver note `i` (`<to> MSG <body>`) into `buf`
+/// (`len` bytes, NUL-ended). Its length, or -1 (no such note / no room) /
+/// -9 (bad area). Does not key anything.
+///
+/// # Safety
+/// `mem` is an inbox area; `buf` is `len` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_js8_inbox_deliver(
+    mem: *mut c_void,
+    i: c_int,
+    buf: *mut c_char,
+    len: u32,
+) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(ib) = (unsafe { work::get::<Box32>(mem, INBOX_TAG) }) else {
+        return SBX_JS8_BAD_WORK;
+    };
+    let Ok(i) = usize::try_from(i) else {
+        return -1;
+    };
+    let mut t: Text<160> = Text::new();
+    if !ib.deliver_text(i, &mut t) {
+        return -1;
+    }
+    let bytes = t.as_bytes();
+    if buf.is_null() || (len as usize) < bytes.len() + 1 {
+        return -1;
+    }
+    // SAFETY: buf has len >= bytes.len()+1 writable bytes.
+    let dst = unsafe { core::slice::from_raw_parts_mut(buf as *mut u8, len as usize) };
+    dst[..bytes.len()].copy_from_slice(bytes);
+    dst[bytes.len()] = 0;
+    bytes.len() as c_int
+}
+
+/// Mark note `i` delivered.
+///
+/// # Safety
+/// `mem` is null or an inbox area.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_js8_inbox_mark(mem: *mut c_void, i: c_int) {
+    // SAFETY: as the caller promises.
+    if let (Some(ib), Ok(i)) = (unsafe { work::get::<Box32>(mem, INBOX_TAG) }, usize::try_from(i)) {
+        ib.mark_delivered(i);
+    }
+}
+
+/// Drop note `i`.
+///
+/// # Safety
+/// `mem` is null or an inbox area.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_js8_inbox_remove(mem: *mut c_void, i: c_int) {
+    // SAFETY: as the caller promises.
+    if let (Some(ib), Ok(i)) = (unsafe { work::get::<Box32>(mem, INBOX_TAG) }, usize::try_from(i)) {
+        ib.remove(i);
+    }
+}
+
+/// Drop every note.
+///
+/// # Safety
+/// `mem` is null or an inbox area.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_js8_inbox_clear(mem: *mut c_void) {
+    // SAFETY: as the caller promises.
+    if let Some(ib) = unsafe { work::get::<Box32>(mem, INBOX_TAG) } {
+        ib.clear();
+    }
+}
+
+/// Bytes `sbx_js8_inbox_save` needs now.
+///
+/// # Safety
+/// `mem` is null or an inbox area.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_js8_inbox_save_len(mem: *mut c_void) -> u32 {
+    // SAFETY: as the caller promises.
+    (unsafe { work::get::<Box32>(mem, INBOX_TAG) }).map_or(0, |ib| ib.save_len() as u32)
+}
+
+/// Write the notes to `buf` (`len` bytes). The length written, or 0 (too
+/// small / bad area).
+///
+/// # Safety
+/// `mem` is an inbox area; `buf` is `len` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_js8_inbox_save(mem: *mut c_void, buf: *mut u8, len: u32) -> u32 {
+    // SAFETY: as the caller promises.
+    let Some(ib) = (unsafe { work::get::<Box32>(mem, INBOX_TAG) }) else {
+        return 0;
+    };
+    if buf.is_null() {
+        return 0;
+    }
+    // SAFETY: buf has len writable bytes.
+    let dst = unsafe { core::slice::from_raw_parts_mut(buf, len as usize) };
+    ib.save(dst) as u32
+}
+
+/// Read notes from `buf` (`len` bytes). 1 if it was a sound file; 0 on
+/// anything else (the inbox is then empty) or a bad area.
+///
+/// # Safety
+/// `mem` is an inbox area; `buf` is `len` readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_js8_inbox_load(mem: *mut c_void, buf: *const u8, len: u32) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(ib) = (unsafe { work::get::<Box32>(mem, INBOX_TAG) }) else {
+        return 0;
+    };
+    if buf.is_null() {
+        ib.clear();
+        return 0;
+    }
+    // SAFETY: buf has len readable bytes.
+    let src = unsafe { core::slice::from_raw_parts(buf, len as usize) };
+    ib.load(src) as c_int
 }
 
 #[cfg(test)]

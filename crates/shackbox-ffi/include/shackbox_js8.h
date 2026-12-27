@@ -89,6 +89,54 @@ int      sbx_js8_slot_seconds(int submode);
 int      sbx_js8_start_ms(int submode);
 int      sbx_js8_symbol_samples(int submode);
 
+/* Store-and-forward inbox and one-hop relay (crates/js8 inbox.rs). The
+ * notes live in memory the caller lends (sbx_js8_inbox_bytes), like the
+ * receiver, and serialise to one card file (sbx_js8_inbox_save/_load).
+ * sbx_js8_inbox_handle reads a completed message (sbx_js8_message's joined
+ * text): it stores a MSG / MSG TO: note, reports a QUERY MSGS, or hands
+ * back the text of a `>` relay. Nothing here keys a radio: a relay or a
+ * delivery (sbx_js8_inbox_deliver) is text the operator's own send takes.
+ * Relaying is a firmware switch, off by default; delivery and relay still
+ * go through the transmit path that already exists. */
+#define SBX_JS8_INBOX_CALL  17   /* a callsign field, with its NUL */
+#define SBX_JS8_INBOX_BODY  97   /* a note's body, with its NUL */
+#define SBX_JS8_INBOX_IGNORE 0   /* sbx_js8_inbox_handle's kinds */
+#define SBX_JS8_INBOX_STORED 1
+#define SBX_JS8_INBOX_QUERY  2
+#define SBX_JS8_INBOX_RELAY  3
+
+struct sbx_js8_note {
+    char     to[SBX_JS8_INBOX_CALL];    /* the station it is for, NUL */
+    char     from[SBX_JS8_INBOX_CALL];  /* who left it, NUL */
+    char     body[SBX_JS8_INBOX_BODY];  /* the note, NUL */
+    uint32_t utc_s;                     /* when stored (0 if the clock was unknown) */
+    uint8_t  flags;                     /* bit 0: delivered */
+};
+
+struct sbx_js8_action {
+    int32_t  kind;                      /* SBX_JS8_INBOX_IGNORE .. RELAY */
+    int32_t  index;                     /* the stored note (STORED), else -1 */
+    char     call[SBX_JS8_INBOX_CALL];  /* the station that asked (QUERY), NUL */
+    char     text[SBX_JS8_INBOX_BODY];  /* the text to relay (RELAY), NUL */
+};
+
+uint32_t sbx_js8_inbox_bytes(void);                 /* lend this many for the inbox */
+int      sbx_js8_inbox_init(void *mem, uint32_t len);   /* 0, -1 NULL, -2 small */
+void     sbx_js8_inbox_done(void *mem);
+/* read a completed message as mycall at utc now_s; the kind (also in *out) */
+int      sbx_js8_inbox_handle(void *mem, const char *my_call, const char *text,
+                              uint32_t now_s, struct sbx_js8_action *out);
+int      sbx_js8_inbox_count(void *mem);                /* notes held, or -9 */
+int      sbx_js8_inbox_get(void *mem, int i, struct sbx_js8_note *out);  /* 0, -1, -9 */
+/* the text to deliver note i ("<to> MSG <body>"): its length, or -1 / -9 */
+int      sbx_js8_inbox_deliver(void *mem, int i, char *buf, uint32_t len);
+void     sbx_js8_inbox_mark(void *mem, int i);          /* note i delivered */
+void     sbx_js8_inbox_remove(void *mem, int i);
+void     sbx_js8_inbox_clear(void *mem);
+uint32_t sbx_js8_inbox_save_len(void *mem);             /* bytes save needs now */
+uint32_t sbx_js8_inbox_save(void *mem, uint8_t *buf, uint32_t len);  /* length, or 0 */
+int      sbx_js8_inbox_load(void *mem, const uint8_t *buf, uint32_t len);  /* 1 sound, else 0 */
+
 #ifdef __cplusplus
 }
 #endif
