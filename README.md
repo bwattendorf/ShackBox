@@ -167,7 +167,7 @@ The card's `\IC-705\` folder holds:
 |---|---|
 | `BOOT.BIN`, `APP.BIN` | the boot stage and the ShackBox radio program |
 | `DSPPROG.BIN` | Open705's own DSP (SHARC) program |
-| `FPGATEST.BIN` | Open705's own FPGA design (VA3BPF, MIT), shipped with the release and used by default when present; stock's FPGA is loaded from the radio's own memory when you choose Stock or if it fails |
+| `FPGATEST.BIN` | ShackBox's own FPGA, built from VA3BPF's Open705 design with our fixes (MIT), shipped with the release and used by default when present; stock's FPGA is loaded from the radio's own memory when you choose Stock or if it fails |
 | `FPGA.BIN` | optional: stock's FPGA cut from Icom's package on your own computer (older cards; `shackbox-setup` up to v0.6.0-beta.0 made it). Not needed: stock's FPGA loads from the radio's own memory (no Icom code is in this project) |
 | `SETTINGS.BIN`, `SETTINGS.BAK` | the settings, written in turn so one good copy always stays; `SETBAK.BIN` is a copy you save and load yourself |
 | `SPLASH.BMP` | optional: the start screen picture (480 x 272 BMP) |
@@ -412,11 +412,10 @@ warning at the top).
 
 ShackBox is merged with Open705 v0.4.0. Its main additions, all Open705's work:
 
-- **Open705's own FPGA design** (`FPGATEST.BIN`): ShackBox's default since
-  this release when it is on the card; if it fails to load, stock's FPGA is
+- **An open FPGA design** (`FPGATEST.BIN`): the card carries ShackBox's own
+  build of it, with our transmit fixes, and it is the default when it is on the card; if it fails to load, stock's FPGA is
   loaded from the radio's own memory, so the radio always starts. It does
-  HF receive, WFM, the wide band scope and transmit (transmit refused in
-  ShackBox until its sideband fault is fixed: see the top of this page).
+  HF receive, WFM, the wide band scope and transmit.
 - **Band scope up to 0–32 MHz wide** (with Open705's FPGA): all of HF on one
   screen.
 - **Transmit on 28 and 50 MHz.**

@@ -24,10 +24,12 @@
   <ul>
     <li><strong>Beta, and not made by Icom.</strong> ShackBox is a free hobby project (a fork of
       va3bpf's Open705). It is not made, supported or endorsed by Icom. You use it at your own risk.</li>
-    <li><strong>Not yet tried on a radio this way.</strong> The boot hook install itself is Open705's
-      and has been done on real radios with <code>705E140.dat</code>. This page makes the same files
-      as the <code>shackbox-setup</code> tool, byte for byte (checked on a computer), but a card made
-      by this page or by <code>shackbox-setup</code> has <strong>not been tried on a radio</strong> yet.</li>
+    <li><strong>A first install is not yet tested with this release.</strong> A card made by this page
+      starts ShackBox on a real radio that already had the boot hook, and holding POWER still starts
+      Icom's firmware. The boot hook install itself is Open705's and has been done on real radios
+      with <code>705E140.dat</code>.</li>
+    <li><strong>No amplifier with this release.</strong> The timing of the SEND socket has not been
+      measured yet, so an amplifier could be switched while power is on it.</li>
     <li><strong>Transmit starts OFF.</strong> Turned on, it goes up to full power (10 W); power by band is not yet calibrated.</li>
     <li>Read the full guide too: <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md">INSTALL.md</a>
       (backups first, the one risky moment, and the way back to stock).</li>
@@ -203,13 +205,13 @@
   <h2 id="tested-h">What is tested and what is not</h2>
   <ul>
     <li>Tested on a computer: with Icom's <code>705E140.dat</code>, this page's <code>705SDB40.dat</code>
-      is byte-identical to <code>shackbox-setup</code>'s. Both now lay out the same files in the same
-      order (<code>FPGATEST.BIN</code>, no <code>FPGA.BIN</code>), checked by the site's tests on made-up
-      files; the byte-for-byte run of the whole folder with Icom's real package is due again for this
-      release.</li>
+      is byte-identical to <code>shackbox-setup</code>'s, and so is every other file on the card. The
+      one difference: <code>JS8JSC.BIN</code>, the JS8 app's word list, is only in the release zip.</li>
     <li>When the card is written straight to a folder, every file is read back and checked against
       the card's <code>SHA256SUMS.txt</code>; a file that does not match is deleted and the page says so.</li>
-    <li>Not tried on a radio: a card made by this page.</li>
+    <li>Tried on one radio (USA version, boot hook already installed): a card made by this page starts
+      ShackBox, and holding POWER starts Icom's firmware. Not tried: a first install with this
+      release's <code>705SDB40.dat</code>.</li>
     <li>Version 1.41 (<code>705E141.dat</code>): untested, never installed on a radio with ShackBox. With
       the box ticked, this page's files are byte-identical to <code>shackbox-setup --untested</code>'s
       (checked on a computer); see step 1.</li>

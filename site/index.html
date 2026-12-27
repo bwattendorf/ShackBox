@@ -62,7 +62,7 @@
         <a class="btn ghost" href="#get">Downloads</a>
       </div>
       <p class="fine">Release candidate, still for testers. Transmit starts OFF; full power (10 W) once you turn it on, not yet calibrated by band.
-      Not made or endorsed by Icom. <a href="#safety">Read the safety notes</a>.</p>
+      <strong>Do not connect an amplifier with this release.</strong> Not made or endorsed by Icom. <a href="#safety">Read the safety notes</a>.</p>
     </div>
     <figure class="hero-screen">
       <div class="bezel">
@@ -85,7 +85,7 @@
 <section class="strip" aria-label="At a glance">
   <ul class="glance">
     <li><strong>42</strong><span>apps on the card: digital modes, decoders, maps, weather, a logbook and more</span></li>
-    <li><strong>253</strong><span>screen checks passed by the UI self-test on a real IC-705 with the v0.6.0-beta.0 release card (0 failed, 2 skipped)</span></li>
+    <li><strong>4,710</strong><span>screen checks passed on a real IC-705 overnight, on a build from the day before v1.0.0-rc.1 (2 failed, 4 skipped). <a href="#tested">What we tested</a></span></li>
     <li><strong>0</strong><span>writes to the radio's calibration or stock settings</span></li>
     <li><strong>1</strong><span>short press of POWER to start it; hold for stock</span></li>
   </ul>
@@ -475,10 +475,16 @@
     <h2 id="safety-h" class="reveal">Safety and status</h2>
     <div class="safety">
       <div class="sbox warn reveal">
-        <h3>It is a beta</h3>
-        <p>A card made by the web installer or <code>shackbox-setup</code> has not yet been tried on
-        a radio. The hook install itself is Open705's and has been done on real radios with
-        <code>705E140.dat</code>.</p>
+        <h3>It is a test release</h3>
+        <p>A card made by the web installer starts ShackBox on a real radio that already had the boot
+        hook, and holding POWER still starts Icom's firmware. A first install on a radio that never
+        had ShackBox has not been tested with this release. The hook install itself is Open705's and
+        has been done on real radios with <code>705E140.dat</code>.</p>
+      </div>
+      <div class="sbox warn reveal">
+        <h3>No amplifier with this release</h3>
+        <p>Do not connect an amplifier. The timing of the SEND socket has not been measured yet, so
+        an amplifier could be switched while power is on it.</p>
       </div>
       <div class="sbox warn reveal">
         <h3>Transmit starts OFF</h3>
@@ -527,6 +533,36 @@
   </div>
 </section>
 
+<section id="tested" class="sec" aria-labelledby="tested-h">
+  <div class="wrap">
+    <h2 id="tested-h" class="reveal">What we tested</h2>
+    <p class="lead reveal">For v1.0.0-rc.1, on one IC-705 (USA version) and on a computer. The
+    <a href="https://github.com/bwattendorf/ShackBox/releases/tag/v1.0.0-rc.1">release notes</a> have the details.</p>
+    <div class="safety">
+      <div class="sbox reveal">
+        <h3>On the radio, Transmit OFF</h3>
+        <p>An automatic test pressed through the screens for five and a half hours, on a build from
+        the day before: 4,710 checks passed, 2 failed, 4 skipped. The two: the hotspot page's NET key
+        did not go back to its network view, and one of six memory readings was low (the next two
+        were normal). Some page layouts and FT8's timing were changed after that run.</p>
+      </div>
+      <div class="sbox reveal">
+        <h3>Transmit, on the bench only</h3>
+        <p>Into a 50 dB attenuator, never an antenna. FT8 called CQ 24 times in 12 minutes, each call
+        on time. The time-out timer, set to 1 minute, cut a held transmission at 60 seconds. The heat
+        and high supply voltage protections refused or cut transmit, tested with made-up readings,
+        not a really hot radio or a real high voltage.</p>
+      </div>
+      <div class="sbox warn reveal">
+        <h3>Not tested yet</h3>
+        <p>Anything on the air. The apps' decoders with real signals. Transmit in the modes that were
+        not on the bench. An amplifier. A real upload to LoTW. A first install of this release on a
+        radio that never had ShackBox. Icom 1.41 and Japanese radios.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section id="faq" class="sec alt" aria-labelledby="faq-h">
   <div class="wrap narrow">
     <h2 id="faq-h" class="reveal">Questions</h2>
@@ -547,12 +583,13 @@
         <p>For the hook package (<code>705SDB40.dat</code>), which installs the SD-card start on the
         first install. It is made from Icom's package and contains Icom's code, so ShackBox cannot
         ship it: it is made on your computer, from your own download, for your radio.</p>
-        <p>You no longer need <code>FPGA.BIN</code>. ShackBox starts on Open705's own FPGA design
-        (<code>FPGATEST.BIN</code>, by VA3BPF, MIT licence), which comes with the card files. Stock's
+        <p>You no longer need <code>FPGA.BIN</code>. ShackBox starts on its own FPGA
+        (<code>FPGATEST.BIN</code>, built from VA3BPF's Open705 design with our fixes, MIT licence),
+        which comes with the card files. Stock's
         FPGA is one touch away at SET &gt; Function &gt; FPGA: Stock, and it also runs by itself if
         <code>FPGATEST.BIN</code> is missing or does not start: the radio loads it from its own flash
         and says so. If you chose Stock before, that choice is kept. Transmit works on the release's own
-        file, a fixed build of Open705's design. On any other <code>FPGATEST.BIN</code> it is refused until you allow it
+        file. On any other <code>FPGATEST.BIN</code> it is refused until you allow it
         (SET &gt; Function &gt; TX on Test FPGA, at every start): Open705's original leaves the opposite
         sideband only 14&ndash;34 dB down on SSB and data.</p>
       </details>
