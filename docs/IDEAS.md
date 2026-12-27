@@ -1764,6 +1764,18 @@ Status: In progress.
   moves them to CONFIG with a migration), DMM logs. PACK.TXT manifest
   parser only (fuzzed). One path module, src/fs/sd_paths.c, with a test
   that no other code spells a card path. docs/SD_LAYOUT.md. NOT on a radio.
+  Status (2026-12-26, cloud/rc1-12-themes-packs, RC1 job 12; PC-tested,
+  NOT on a radio): the pack parser is now wired through one gate,
+  fs/pack_card.c (a missing, bad, oversize or wrong-kind PACK.TXT, no heap
+  and a card error all keep the built-in default: a damaged pack never
+  stops the start). \SHACKBOX\FONTS and \SHACKBOX\ICONS are made at start.
+  app/card_packs.c loads a UI font pack (FONTS\PACK.TXT KIND=fonts +
+  UI.FNT, made the built-in fonts' fallback through lfont; off with
+  pad_j12[1] or behind a translation's own font) and finds+lists the valid
+  icon packs under ICONS (logged; pad_j12[0] and the actual icon drawing
+  are the renderer's next step). Tests: test_pack_card (50), test_card_packs
+  (39, with the real lfont machinery). The browser pack tools on the site
+  are job 10's.
 
 ### Japanese menus
 

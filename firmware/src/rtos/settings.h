@@ -783,7 +783,10 @@ struct settings {
     /* 1012..1015: job 11 (the street map behind the APRS radar, app/aprs_map_card.c) */
     uint8_t aprs_map;                     /* 1012: 1 is ON, anything else OFF */
     uint8_t pad_j11r[3];                  /* 1013..1015: job 11 reserved (0) */
-    uint8_t pad_j12[4];                   /* 1016..1019: job 12 */
+    uint8_t pad_j12[4];                   /* 1016..1019: job 12 (themes and packs, card_packs.c):
+                                             [0] icon pack choice (0 built-in; the renderer's step),
+                                             [1] 0 use a valid \SHACKBOX\FONTS pack, 1 built-in fonts only;
+                                             [2],[3] free */
     uint8_t pad_j13[4];                   /* 1020..1023: job 13 */
     uint8_t pad_j14[4];                   /* 1024..1027: job 14 */
     uint8_t pad_j15[4];                   /* 1028..1031: job 15 */

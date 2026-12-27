@@ -1050,6 +1050,32 @@ screens, white text, rounded tiles and each list row its own tile. Copy
 Status: the four built-in themes, the editor and the Tiles theme:
 **PC-tested, radio check pending.**
 
+### Fonts and icon packs
+
+A **pack** is a folder on the card that carries something swappable, with a
+small `PACK.TXT` beside it that says what it is (its name, version, author,
+licence and kind). ShackBox reads `PACK.TXT` before it uses a folder; a
+missing, damaged, oversize or wrong-kind `PACK.TXT` is simply ignored and the
+built-in default stays, so a bad pack never stops the radio starting. What it
+found (used, or why not) goes in the log.
+
+- **A font pack** (`\SHACKBOX\FONTS\`): put a `PACK.TXT` with `KIND=fonts` and
+  a `UI.FNT` font file (made by `tools/lang_font.py`) in the folder. Its faces
+  are added to the built-in text fonts as extra coverage: the usual Latin
+  letters look the same, and characters the built-in fonts lack come from the
+  pack. A translation that brings its own font takes priority over a font pack.
+  To ignore font packs and keep only the built-in fonts, set the UI-font byte
+  (`SETTINGS.BIN` byte 1017) to 1.
+
+- **Icon packs** (`\SHACKBOX\ICONS\<name>\`, one subfolder each with a
+  `PACK.TXT`, `KIND=icons`): this version finds and lists the valid icon packs
+  on the card and names them in the log, so you can see they are recognised.
+  Drawing the icons from a pack comes next (the radio's icons are drawn in
+  code today); until then the built-in icons are shown.
+
+Status: the pack reader and the font pack: **PC-tested, radio check pending.**
+Icon-pack drawing: **not built yet.**
+
 ### Who is this station?
 
 Touch a callsign and its **station page** opens: name, place, grid, distance
