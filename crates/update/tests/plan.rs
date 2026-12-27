@@ -1499,7 +1499,7 @@ fn a_kept_text_that_is_cut_damaged_or_anothers_is_not_used() {
     let (r, _, _) = go_back(&mut w2, false, Faults::default());
     assert_eq!(r, Err(PlanError::NothingToRollBack));
     // The largest there can be fits.
-    let names: Vec<String> = (0..32).map(|i| format!("IC-705/APPS/A{i}.BIN")).collect();
+    let names: Vec<String> = (0..update::manifest::MAX_FILES).map(|i| format!("IC-705/APPS/A{i}.BIN")).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     let big = release(5, &names);
     let line = 10 + 1 + 64 + 1;

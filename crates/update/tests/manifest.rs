@@ -135,6 +135,15 @@ fn no_files_and_too_many_files_are_refused() {
     let b = with(&l);
     // Either too long for MAX_LEN or too many files: refused either way.
     assert!(read(&b, &[test_pk()]).is_err());
+    // The most files there may be, with names as long as an app's can be and
+    // sizes of seven digits, fit and are all read.
+    let mut l = String::new();
+    for i in 0..MAX_FILES {
+        l += &line(&format!("IC-705/APPS/APPNAM{i:02}.BIN"), 999_999);
+    }
+    let full = with(&l);
+    assert!(full.len() <= MAX_LEN, "{} bytes", full.len());
+    assert_eq!(read(&full, &[test_pk()]).unwrap().files().len(), MAX_FILES);
     assert!(b.len() > MAX_LEN || read(&b, &[test_pk()]) == Err(MfError::FileCount));
 }
 

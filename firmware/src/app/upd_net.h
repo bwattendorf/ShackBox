@@ -20,7 +20,7 @@
  * HTTP/1.0 (no chunked answers), one connection a file, closed after it.
  * A redirect is followed only to the same host (an absolute
  * https://shackbox.app/... or a path), at most UPD_NET_REDIRECTS. The
- * manifest's answer at most its 4096 bytes; a file's answer at most the
+ * manifest's answer at most its 8192 bytes; a file's answer at most the
  * size the manifest gives it (its Content-Length, when sent, must be that
  * size). Every wait has a time-out; the Wi-Fi lost while a file comes is
  * a failed read (the planner: "cut", every temporary file deleted; a
@@ -61,7 +61,7 @@ enum upd_net_err {
     UPN_LOST,                           /* the connection or Wi-Fi lost mid-way */
     UPN_HTTP,                           /* an answer other than 200 (upd_net.http) */
     UPN_REDIRECT,                       /* a redirect to another host, or too many */
-    UPN_TOO_BIG,                        /* longer than the manifest (or 4096 bytes) allows */
+    UPN_TOO_BIG,                        /* longer than the manifest (or 8192 bytes) allows */
     UPN_SIZE,                           /* Content-Length is not the manifest's size */
     UPN_SHORT,                          /* closed before all of it came */
     UPN_BAD_ANSWER,                     /* not an HTTP answer, headers too long, chunked */

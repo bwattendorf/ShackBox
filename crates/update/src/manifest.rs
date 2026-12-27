@@ -10,9 +10,9 @@ use crate::ed25519;
 /// The first line: the format and its version. Any other is refused.
 pub const MAGIC: &[u8] = b"SBXUPD 1";
 /// Longest manifest accepted, signature line included.
-pub const MAX_LEN: usize = 4096;
-/// Most files in one manifest.
-pub const MAX_FILES: usize = 32;
+pub const MAX_LEN: usize = 8192;
+/// Most files in one manifest (v1.0.0-rc.1 has 46).
+pub const MAX_FILES: usize = 64;
 /// Longest card path, e.g. `SHACKBOX/MAPS/ABCDEFGH.MAP` is 26.
 pub const PATH_MAX: usize = 40;
 /// Largest single file (APP.BIN is about 1.7 MB today).
