@@ -3,7 +3,9 @@
 #include "task.h"
 #include "bbs.h"
 #include "bbs_cmd.h"
+#include "bring.h"
 #include "gen_tx.h"
+#include "heap_room.h"
 #include "lib.h"
 #include "log.h"
 #include "modes.h"
@@ -43,14 +45,31 @@ static struct {
     struct bbs_cmd cmd;
     char out[PKT_OUT];                  /* the BBS's text waiting for the link */
     int out_n;
+    int data_link;                      /* PKT_DATA_*: the Winlink stream's link */
     uint8_t buf[PKT_PACLEN];
 } P;
+
+/* the Winlink byte stream (PKT_DATA): two rings from the heap while
+ * attached. The aprs task touches dpipe only inside data_move (under
+ * dpipe_using); attach, detach, read and write are the remote task's,
+ * serialised with each other there. */
+struct dpipe {
+    struct bring rx, tx;
+    uint8_t rx_buf[PKT_DATA_RING], tx_buf[PKT_DATA_RING];
+    volatile int link;                  /* PKT_DATA_* */
+    volatile int idle;                  /* nothing of ours waiting or unacknowledged */
+    volatile int fresh;                 /* just attached: the aprs task resets its link once */
+};
+static struct dpipe *dpipe;             /* under a critical section */
+static uint8_t dpipe_using, dpipe_free_later;
 
 /* the gui task's requests: each written, then its flag; the aprs task
  * takes it and clears the flag */
 static volatile int8_t req_auto = -1;
 static volatile uint8_t req_connect, req_line, req_bye;
+static volatile uint8_t req_data_connect, req_data_bye;
 static char req_peer[BBS_CALL];
+static char req_data_peer[BBS_CALL];
 static char req_text[PKT_LINE + 1];
 static volatile uint8_t heard_peer;     /* pkt_link_frame: a frame from the peer */
 /* AUTO's limits: set by the gui or the console, read by the aprs task
@@ -222,12 +241,64 @@ static void end_session(int e)
     LOGI("%s", t + 4);
     if (P.kind == PKT_AUTO)
         pkt_auto_ended(&P.au, now_ms() / 1000);
-    if (P.kind == PKT_HAND && !pkt_auto_on(&P.au))
+    if ((P.kind == PKT_HAND || P.kind == PKT_DATA) && !pkt_auto_on(&P.au))
         gen_tx_disarm(GEN_TX_BBS);      /* the operator's connection over */
+    if (P.kind == PKT_DATA)
+        P.data_link = PKT_DATA_ENDED;   /* data_move tells the stream */
     P.kind = PKT_NONE;
     P.closing = 0;
     P.out_n = 0;
     P.peer[0] = 0;
+}
+
+/* the aprs task: the Winlink stream's bytes to and from the link, the
+ * link state kept for it, and the deferred free of a detached pipe. Run
+ * every poll, so a detach while idle is still freed. */
+static void data_move(void)
+{
+    struct dpipe *p;
+    uint8_t b[64];
+    int k, state = sbx_ax25_state();
+
+    taskENTER_CRITICAL();
+    p = dpipe;
+    dpipe_using = p != 0;
+    taskEXIT_CRITICAL();
+    if (p) {
+        if (p->fresh) {                 /* a new session's stream: start it waiting */
+            P.data_link = PKT_DATA_WAIT;
+            p->fresh = 0;
+        }
+        if (P.data_link != PKT_DATA_ENDED)  /* once ended it stays, until a fresh pipe */
+            P.data_link = P.kind == PKT_DATA ? (state == 2 ? PKT_DATA_UP : PKT_DATA_WAIT)
+                          : P.data_link == PKT_DATA_UP ? PKT_DATA_ENDED : P.data_link;
+        if (P.kind == PKT_DATA && P.data_link == PKT_DATA_UP) {
+            while ((k = (int)bring_room(&p->rx)) > 0) {    /* library -> the stream */
+                if (k > (int)sizeof b)
+                    k = sizeof b;
+                if ((k = sbx_ax25_read(b, k)) <= 0)
+                    break;
+                bring_put(&p->rx, b, k);
+            }
+            if ((k = bring_peek(&p->tx, b, sizeof b)) > 0 && (k = sbx_ax25_send(b, k)) > 0)
+                bring_drop(&p->tx, k);   /* the stream -> library */
+        }
+        p->link = P.data_link;
+        p->idle = !bring_used(&p->tx) && (P.kind != PKT_DATA || sbx_ax25_idle());
+    }
+    taskENTER_CRITICAL();
+    dpipe_using = 0;
+    if (dpipe_free_later && dpipe) {
+        struct dpipe *give = dpipe;
+
+        dpipe_free_later = 0;
+        dpipe = 0;
+        taskEXIT_CRITICAL();
+        vPortFree(give);
+        return;
+    }
+    dpipe_free_later = 0;
+    taskEXIT_CRITICAL();
 }
 
 static void events(uint32_t now_s, int tx_on)
@@ -347,6 +418,21 @@ void pkt_link_poll(void)
         }
         req_connect = 0;
     }
+    if (req_data_connect) {             /* Winlink over packet: the operator's CONNECT */
+        P.data_link = PKT_DATA_ENDED;   /* unless it starts now */
+        if (dpipe && P.kind == PKT_NONE && state == 0 && P.bbs_call[0] && tx_on && armed) {
+            set_call(P.bbs_call);
+            if (!strcmp(P.link_call, P.bbs_call) && !sbx_ax25_connect(req_data_peer, 0)) {
+                P.kind = PKT_DATA;
+                format(P.peer, sizeof P.peer, "%s", req_data_peer);
+                P.data_link = PKT_DATA_WAIT;
+                LOGI("Winlink packet: connecting to %s", req_data_peer);
+            } else {
+                LOGW("Winlink packet: %s not connected", req_data_peer);
+            }
+        }
+        req_data_connect = 0;
+    }
 
     events(now_s, tx_on);
     state = sbx_ax25_state();
@@ -406,8 +492,13 @@ void pkt_link_poll(void)
         }
         if (req_bye || !tx_on || !armed)
             sbx_ax25_disconnect();
+    } else if (P.kind == PKT_DATA) {
+        /* the bytes move in data_move; here only the link's end */
+        if (req_data_bye || !tx_on || !armed)
+            sbx_ax25_disconnect();
     }
     req_bye = 0;
+    req_data_bye = 0;
     if (P.out_n && state == 2) {        /* the text to the link, as it has room */
         int n = sbx_ax25_send((const uint8_t *)P.out, P.out_n);
 
@@ -416,6 +507,7 @@ void pkt_link_poll(void)
             P.out_n -= n;
         }
     }
+    data_move();                        /* the Winlink stream and the pipe's free */
 
     /* the link's call: the BBS's only while it may answer or the operator
        connects; else a call nobody has */
@@ -433,7 +525,7 @@ void pkt_link_poll(void)
 
         P.may_tx = (c == PKT_AUTO_YES || c == PKT_AUTO_TOO_LONG || c == PKT_AUTO_IDLE) &&
                    pkt_auto_may_key(&P.au, now_s);
-    } else if (P.kind == PKT_HAND) {
+    } else if (P.kind == PKT_HAND || P.kind == PKT_DATA) {
         P.may_tx = tx_on && armed;
     } else {
         P.may_tx = why == PKT_AUTO_YES && armed && !strcmp(P.link_call, P.bbs_call);
@@ -626,6 +718,109 @@ int pkt_link_send(const char *line)
 void pkt_link_bye(void)
 {
     req_bye = 1;
+}
+
+/* ---- the Winlink byte stream (the remote task) */
+
+int pkt_link_data_attach(void)
+{
+    struct dpipe *p;
+    int busy;
+
+    taskENTER_CRITICAL();
+    busy = dpipe != 0;
+    taskEXIT_CRITICAL();
+    if (busy || !heap_room(sizeof *p) || !(p = pvPortMalloc(sizeof *p)))
+        return -1;
+    bring_init(&p->rx, p->rx_buf, PKT_DATA_RING);
+    bring_init(&p->tx, p->tx_buf, PKT_DATA_RING);
+    p->link = PKT_DATA_WAIT;
+    p->idle = 1;
+    p->fresh = 1;
+    taskENTER_CRITICAL();
+    dpipe = p;
+    taskEXIT_CRITICAL();
+    return 0;
+}
+
+void pkt_link_data_detach(void)
+{
+    struct dpipe *give = 0;
+
+    req_data_bye = 1;                   /* the link let go at the next poll */
+    taskENTER_CRITICAL();
+    if (dpipe && !dpipe_using) {
+        give = dpipe;
+        dpipe = 0;
+    } else if (dpipe) {
+        dpipe_free_later = 1;
+    }
+    taskEXIT_CRITICAL();
+    if (give)
+        vPortFree(give);
+}
+
+int pkt_link_data_connect(const char *peer)
+{
+    char call[BBS_CALL];
+    int why, n = 0;
+
+    if (!dpipe)
+        return TXG_LOCKED;
+    if (!tx_guard_enabled())
+        return TXG_TX_OFF;
+    if (!peer)
+        return TXG_LOCKED;
+    while (peer[n] == ' ')
+        n++;
+    if (bbs_call_make(peer + n, 0, call) || shown.kind != PKT_NONE || req_connect || req_data_connect)
+        return TXG_LOCKED;
+    {
+        const char *d = strchr(peer + n, '-');   /* its SSID kept */
+
+        if (d && d[1]) {
+            int ssid = 0;
+
+            for (int k = 1; d[k]; k++) {
+                if (d[k] < '0' || d[k] > '9' || (ssid = ssid * 10 + d[k] - '0') > 15)
+                    return TXG_LOCKED;
+            }
+            if (bbs_call_make(peer + n, ssid, call))
+                return TXG_LOCKED;
+        }
+    }
+    why = gen_tx_arm(GEN_TX_BBS);
+    if (why != TXG_OK)
+        return why;
+    bbs_listen(1);                      /* the modem hears (its monitor on) */
+    format(req_data_peer, sizeof req_data_peer, "%s", call);
+    __asm__ volatile("" ::: "memory");
+    req_data_connect = 1;
+    return TXG_OK;
+}
+
+void pkt_link_data_bye(void)
+{
+    req_data_bye = 1;
+}
+
+int pkt_link_data_read(uint8_t *out, int cap)
+{
+    return dpipe ? bring_get(&dpipe->rx, out, cap) : 0;
+}
+
+int pkt_link_data_write(const uint8_t *d, int n)
+{
+    return dpipe && dpipe->link == PKT_DATA_UP ? bring_put(&dpipe->tx, d, n) : 0;
+}
+
+int pkt_link_data_link(int *idle)
+{
+    struct dpipe *p = dpipe;
+
+    if (idle)
+        *idle = p ? p->idle : 1;
+    return p ? p->link : PKT_DATA_ENDED;
 }
 
 void pkt_link_snap(struct pkt_snap *out)

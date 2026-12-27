@@ -65,7 +65,20 @@
 #define PKT_TERM_W       64
 #define PKT_LINE         80             /* a line the operator sends */
 
-enum { PKT_NONE, PKT_AUTO, PKT_HAND };  /* who has the link */
+enum { PKT_NONE, PKT_AUTO, PKT_HAND, PKT_DATA };  /* who has the link */
+
+/* Winlink over packet (wl_run.c): a raw byte stream over the same AX.25
+ * connected mode, the operator's own OUTGOING connection to a packet RMS
+ * gateway. The B2F bytes flow through the aprs task (the only task that
+ * may call the library); another task (the Winlink remote task) attaches
+ * the stream, asks to connect, then reads and writes it. One owner at a
+ * time: it is refused while the BBS has the link (AUTO or the TERM
+ * connection), and the BBS is refused while it is in use. It keys through
+ * the very same path as the BBS and the TERM connection (gen_tx,
+ * TXG_SRC_BBS, GEN_TX_BENCH_BBS): bench-locked until that bench check,
+ * and started only by the operator's CONNECT on the Winlink page. */
+#define PKT_DATA_RING   2048            /* a power of two; the stream's two rings */
+enum { PKT_DATA_WAIT, PKT_DATA_UP, PKT_DATA_ENDED };
 
 struct pkt_snap {
     uint32_t seq;
@@ -95,6 +108,20 @@ int pkt_link_auto(int on);
 int pkt_link_connect(const char *peer);
 int pkt_link_send(const char *line);    /* a line to the far end: 0, or -1 (none, one waiting) */
 void pkt_link_bye(void);                /* the operator's connection ended */
+/* the Winlink byte stream (wl_run.c), called by its remote task only:
+ * attach the rings (from the heap), connect to @peer, read and write the
+ * stream, then detach. attach: 0, or -1 (in use, or no heap). connect:
+ * TXG_OK asked (then the aprs task calls the library), else why not
+ * (TXG_TX_OFF, TXG_LOCKED: a bad call, no BBS call, the link in use, or
+ * not attached). link: PKT_DATA_* and, through @idle, whether nothing of
+ * ours is waiting or unacknowledged. */
+int  pkt_link_data_attach(void);
+void pkt_link_data_detach(void);
+int  pkt_link_data_connect(const char *peer);
+void pkt_link_data_bye(void);
+int  pkt_link_data_read(uint8_t *out, int cap);
+int  pkt_link_data_write(const uint8_t *d, int n);
+int  pkt_link_data_link(int *idle);
 void pkt_link_snap(struct pkt_snap *out);
 /* AUTO's limits (pkt_cfg.h), any task but the aprs task's: item @i to @v,
  * 0, or -1 refused (out of its range, nothing changed); in force at the

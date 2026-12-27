@@ -25,7 +25,7 @@
 #include <math.h>
 #include "host.h"
 #include "lib.h"
-#include "FreeRTOS.h"
+#include "rtos.h"                       /* the counted heap: the Winlink stream's rings */
 #include "radio.h"
 #include "settings.h"
 #include "tx_guard.h"
@@ -757,6 +757,106 @@ static void by_hand(void)
     tx_guard_set_enabled(0);
     CHECK_EQ(pkt_link_connect("W1AW-4"), TXG_TX_OFF);
 }
+
+/* Winlink over packet (PKT_DATA): a raw byte stream over the same link.
+ * The operator's own outgoing connection to a packet RMS gateway; the
+ * B2F bytes go both ways, nothing line-oriented. */
+static void by_hand_data(void)
+{
+    struct pkt_snap s;
+    uint8_t b[256];
+    const char *mine = "[WL2K-5.0-B2FIHM$]\r;FW: N0CALL\r";
+    uint8_t f[300];
+    int n, got_n;
+
+    reset_world();
+    host_rtos_ticks += 3600 * 1000;
+    pkt_link_auto(0);
+    run(300);
+    far.vr = far.vs = far.n = 0;
+
+    /* no stream attached yet: a connect is refused */
+    tx_guard_operator();
+    CHECK_EQ(pkt_link_data_connect("K1ABC-7"), TXG_LOCKED);
+    /* attach; a second attach is refused (one at a time) */
+    CHECK_EQ(pkt_link_data_attach(), 0);
+    CHECK_EQ(pkt_link_data_attach(), -1);
+    CHECK_EQ(pkt_link_data_link(0), PKT_DATA_WAIT);
+
+    tx_guard_operator();
+    CHECK_EQ(pkt_link_data_connect("K1ABC-7"), TXG_OK);
+    n = run(3000);
+    CHECK(n >= 1 && ctl(&got[0]) == 0x3F);          /* SABM, P */
+    CHECK(n >= 1 && !memcmp(got[0].b, "\x96\x62\x82\x84\x86\x40", 6));  /* to K1ABC */
+    CHECK_EQ(got[0].b[6] >> 1 & 15, 7);             /* the destination SSID: -7 */
+    pkt_link_snap(&s);
+    CHECK_EQ(s.kind, PKT_DATA);
+    CHECK_EQ(s.auto_on, 0);
+    CHECK_EQ(tx_guard_bbs_auto_on(), 0);            /* the operator's own: no watchdog exception */
+
+    /* the far gateway answers UA: the stream comes up */
+    peer_send(f, build(f, "N0CALL", 1, 0, 0x73, 0));
+    run(200);
+    CHECK_EQ(pkt_link_data_link(0), PKT_DATA_UP);
+
+    /* we send B2F bytes: they go out as I frames, in order, as the far end hears */
+    CHECK_EQ(pkt_link_data_write((const uint8_t *)mine, (int)strlen(mine)), (int)strlen(mine));
+    for (int k = 0; k < 12; k++) {
+        if (!run(3000))
+            break;
+        if (far_hear())
+            far_rr();
+        run(200);
+        if (has(far.text, ";FW: N0CALL"))
+            break;
+    }
+    CHECK(has(far.text, "[WL2K-5.0-B2FIHM$]"));
+    CHECK(has(far.text, ";FW: N0CALL"));
+
+    /* the far gateway sends bytes to us: they come out of the stream, in order */
+    far.n = 0;
+    peer_send(f, build(f, "N0CALL", 1, 1, (uint8_t)(far.vr << 5 | far.vs << 1), ";PR: 12345\rCMS>\r"));
+    far.vs = (far.vs + 1) & 7;
+    got_n = 0;
+    for (int k = 0; k < 12; k++) {
+        run(3000);
+        if (far_hear())
+            far_rr();
+        while ((n = pkt_link_data_read(b + got_n, (int)sizeof b - 1 - got_n)) > 0 && got_n < (int)sizeof b - 1)
+            got_n += n;
+        b[got_n] = 0;
+        if (has((char *)b, "CMS>"))
+            break;
+    }
+    CHECK(has((char *)b, ";PR: 12345"));
+    CHECK(has((char *)b, "CMS>"));
+
+    /* the page ends it: DISC goes out, the far end UAs, the stream ends */
+    pkt_link_data_bye();
+    for (int k = 0; k < 40 && sbx_ax25_state() && pkt_link_data_link(0) != PKT_DATA_ENDED; k++) {
+        int disc = 0;
+
+        if (!run(3000))
+            run(200);
+        for (int i = 0; i < n_got; i++)
+            disc |= ctl(&got[i]) == 0x53;            /* DISC */
+        if (disc)
+            peer_send(f, build(f, "N0CALL", 1, 0, 0x73, 0));    /* UA */
+    }
+    run(200);
+    CHECK_EQ(pkt_link_data_link(0), PKT_DATA_ENDED);
+    pkt_link_snap(&s);
+    CHECK_EQ(s.kind, PKT_NONE);
+    pkt_link_data_detach();
+    CHECK_EQ(gen_tx_armed(GEN_TX_BBS), 0);          /* disarmed once over */
+
+    /* Transmit OFF: attached, but a connect is refused */
+    CHECK_EQ(pkt_link_data_attach(), 0);
+    tx_guard_set_enabled(0);
+    CHECK_EQ(pkt_link_data_connect("K1ABC-7"), TXG_TX_OFF);
+    pkt_link_data_detach();
+    tx_guard_set_enabled(1);
+}
 #endif
 
 /* the limits set by the gui or the console: refused out of range; in
@@ -879,6 +979,7 @@ int main(void)
     refusals();
     per_hour();
     by_hand();
+    by_hand_data();
 #endif
     settings();
     return check_done("test_pkt_link");
