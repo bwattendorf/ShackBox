@@ -54,8 +54,11 @@ private: it is your mail.
    byte stream (`ardop.h` `ardop_data_*`). CONNECT on the WINLINK page
    opens the ARDOP session with `ardop_connect()`, exactly as ARDOP's own
    CONNECT: the operator's touch, Transmit ON, every ARDOP lock and
-   TXG_SRC_ARDOP's limits (docs/TX_STATUS.md). **Today
-   `GEN_TX_BENCH_ARDOP` is 0: refused, nothing keys.** When the mail is
+   TXG_SRC_ARDOP's limits (docs/TX_STATUS.md). **`GEN_TX_BENCH_ARDOP` is 1
+   for the release candidate (Bruce, 2026-12-25): it keys behind Transmit
+   ON and the ARDOP locks; the on-the-air bench check into a dummy load is
+   still to be done, and `gen_tx lock ardop` shuts it until a restart.**
+   When the mail is
    over the page ends the ARDOP session in order (DISC and the CW ID);
    STOP or closing the page does too.
 3. Other routes (VARA, Pactor, packet) are not built here: VARA runs on a

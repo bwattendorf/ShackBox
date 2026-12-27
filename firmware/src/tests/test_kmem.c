@@ -452,6 +452,28 @@ static void test_layout(void)
     }
 }
 
+/* kmem_send_note: a send result collapsed to a plain note code for a page
+ * that may not name the transmit codes (the contest page) */
+static void test_note(void)
+{
+    CHECK_EQ(kmem_send_note(TXG_OK, 20), KMEM_NOTE_SENT);
+    CHECK_EQ(kmem_send_note(TXG_TX_OFF, 20), KMEM_NOTE_OFF);
+    CHECK_EQ(kmem_send_note(TXG_NO_MODE, 20), KMEM_NOTE_NOMODE);
+    CHECK_EQ(kmem_send_note(TXG_RX_ONLY, 20), KMEM_NOTE_NOMODE);
+    CHECK_EQ(kmem_send_note(TXG_RX_PAGE, 20), KMEM_NOTE_NOMODE);
+    CHECK_EQ(kmem_send_note(KMEM_TOO_LONG, 20), KMEM_NOTE_TOOLONG);
+    CHECK_EQ(kmem_send_note(-1, 20), KMEM_NOTE_BAD);         /* a kmem_text error */
+    CHECK_EQ(kmem_send_note(-3, 20), KMEM_NOTE_BAD);
+    /* TXG_LOCKED: a speed out of range vs a message still going out */
+    CHECK_EQ(kmem_send_note(TXG_LOCKED, 3), KMEM_NOTE_SPEED);
+    CHECK_EQ(kmem_send_note(TXG_LOCKED, 99), KMEM_NOTE_SPEED);
+    CHECK_EQ(kmem_send_note(TXG_LOCKED, 20), KMEM_NOTE_BUSY);
+    /* any other tx_guard reason: the generic refusal (the KEYER page says why) */
+    CHECK_EQ(kmem_send_note(TXG_HIGH_SWR, 20), KMEM_NOTE_REFUSED);
+    CHECK_EQ(kmem_send_note(TXG_TIME_OUT, 20), KMEM_NOTE_REFUSED);
+    CHECK_EQ(kmem_send_note(TXG_BATTERY, 20), KMEM_NOTE_REFUSED);
+}
+
 int main(void)
 {
     test_parse();
@@ -461,6 +483,7 @@ int main(void)
     test_send_long();
     test_send_speed();
     test_tx_line();
+    test_note();
     test_layout();
     return check_done("test_kmem");
 }

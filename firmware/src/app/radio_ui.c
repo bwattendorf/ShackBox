@@ -96,6 +96,9 @@
 #include "cw_key.h"
 #include "radio_ui.h"
 #include "cp_tune.h"
+#include "mem_extra.h"
+#include "memory.h"
+#include "vm_core.h"
 #include "duplex.h"
 #include "ssb_rx.h"
 #include "remote.h"
@@ -2702,7 +2705,51 @@ static int key_mic_dn(void)
     return 1;
 }
 
-static int key_mic_vm(void) { return not_yet(KEY_MIC_VM); }     /* VFO / memory */
+/* VFO / memory: a quick toggle (vm_core.h). On the VFO it saves the VFO
+ * and recalls a memory (the one it last recalled if it still holds a
+ * channel, else the lowest non-empty one); on a memory it puts the VFO
+ * back, each with its shift, tone and width (mem_extra.h). Receive side
+ * only (radio_request; never keys). The MEMORY page is the way to pick a
+ * particular channel. */
+static struct vm vm_state = { 0, -1, 0, 0 };
+static struct mem_extra_vfo vm_vfo;
+
+static int key_mic_vm(void)
+{
+    struct mem_ch c;
+    struct vm_act a;
+    char t[40];
+    int ch, ok = 0, r;
+
+    if (!vm_state.on_mem) {             /* going to a memory: choose one */
+        ch = vm_state.ch;
+        if (ch < 0 || ch >= MEM_N || !memory_get(ch, &c))
+            for (ch = 0; ch < MEM_N; ch++)
+                if (memory_get(ch, &c))
+                    break;
+        ok = ch >= 0 && ch < MEM_N && memory_get(ch, &c) &&
+             radio_can_tune(c.hz) && radio_mode_ok(c.mode, c.hz);
+    } else {
+        ch = -1;
+    }
+    r = vm_toggle(&vm_state, radio.hz, radio.mode, ok, ok ? c.hz : 0,
+                  ok ? c.mode : 0, ok ? ch : -1, &a);
+    if (r == VM_NONE) {
+        menu_ui_note(tr(STR_RADIO_VM_NONE));
+        return 1;
+    }
+    if (r == VM_TO_MEM)
+        mem_extra_vfo_save(&vm_vfo, &c);
+    radio_request(a.hz, a.mode);
+    if (r == VM_TO_MEM) {
+        lv_snprintf(t, sizeof t, tr(STR_RADIO_VM_MEM), a.ch + 1);
+        menu_ui_note(mem_extra_apply(&c) ? tr(STR_MEM_SHIFT_NOT_SET) : t);
+    } else {
+        mem_extra_vfo_back(&vm_vfo);
+        menu_ui_note(tr(STR_RADIO_VM_VFO));
+    }
+    return 1;
+}
 static int key_mic_4(void) { return not_yet(KEY_MIC_4); }       /* the fourth level (HM-243: none) */
 
 static int (*const key_fn[KEY_COUNT])(void) = {

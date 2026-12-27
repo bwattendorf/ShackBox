@@ -58,10 +58,10 @@ protections".
 | 5 W at most on the battery, 10 W on 13.8 V | Built: 5 W unless external DC is certain (USB and "not known" count as the battery); DC pulled lowers a transmission at once |
 | Less power as the supply sags, none when it is too low | Built: stock's curve, from the radio's own thresholds; besides no transmit at 2 % battery and under |
 | Max TX Power for the battery and for DC, one each | Built: Max TX Power (DC) and (Batt), SET > Function |
-| Supply too high (over 15.9 V) | Not built. Not known what stock does. Proposal: no transmit from 15.9 V; Bruce to decide |
+| Supply too high (over 15.9 V) | Built, ours (not known what stock does): minimum drive at the first reading from 15.9 V, no transmit at the third, back under 15.5 V. Radio check pending (the voltage scale against a voltmeter) |
 | High SWR | There, more than stock: folded back, off over 5:1 |
 | PTT Lock, transmit only in the bands | There |
-| TX Delay for an amplifier | **Not there** (checked 2026-12-26): nothing holds the RF back after SEND. Needs a wait by band between the SEND line and the drive in tx_on, five settings bytes, a page and a scope check. Do not use an amplifier that needs one |
+| TX Delay for an amplifier | Built: SET > Function > TX Delay, OFF or 10 to 30 ms for HF, 50, 70, 144 and 430 MHz. **Which line the SEND socket follows is not proven: do not connect an amplifier before the scope check** (docs/BETA4_RADIO_TESTS.md section 6 G) |
 
 ### Fix: start picture missing from site cards
 
@@ -261,11 +261,11 @@ New items (site status, issue):
 
 | Feature | Stock IC-705 | ShackBox today | Notes | Status, issue |
 |---|---|---|---|---|
-| Repeater offset and duplex (DUP-/DUP+, 600 kHz on 2 m, 5 MHz on 70 cm, auto repeater by band plan, reverse) | yes | missing: DR refuses a repeater with an input offset (firmware/src/app/dr.h:57); memories keep no offset or tone (firmware/src/app/memory.h:18), CHIRP import drops them; crates/repeaters reads the offset | memories, CHIRP and the repeater directory should keep and use offset and tone | being built for v0.6.0, In progress, #111 |
+| Repeater offset and duplex (DUP-/DUP+, 600 kHz on 2 m, 5 MHz on 70 cm, auto repeater by band plan, reverse) | yes | memory channels now keep and use the shift, CTCSS/DCS tone and FM-N (firmware/src/app/memory.h, MEMEXT.CSV), applied on recall and captured on WRITE (RC1 job 01, cloud/rc1-01-memory-ch; not yet on the radio); still missing: DR refuses a repeater with an input offset (firmware/src/app/dr.h:57); crates/repeaters reads the offset | the repeater directory should keep and use offset and tone too | memory part built (RC1 job 01); duplex itself #111 |
 | CTCSS and DCS encode | yes | missing for voice: only DTMF adds its own CTCSS (firmware/src/app/dtmf_tx.h:52); FM modulator has no tone path (firmware/src/dsp/tx.c:349); library encoders in crates/tonesq/src/encode.rs, no caller | tone deviation about 500-700 Hz, checked on the bench; tone after the pre-emphasis | being built for v0.6.0, In progress, #112 |
 | Tone squelch (CTCSS/DCS decode, TSQL/DTCS) | yes | missing in the firmware; decoders in crates/tonesq (ctcss.rs, dcs.rs); squelch is S-meter only (firmware/src/drivers/radio.c:1597) | receive only | being built for v0.6.0, In progress, #113 |
 | 1750 Hz tone burst | yes (EU) | missing (DTMF only, firmware/src/app/dtmf_tx.c) | about 0.5 s at the start of an over | being built for v0.6.0, In progress, #114 |
-| DSB-SC transmit | no (stock has none) | built, host-tested (2026-12-23, branch dsbsq): QUICK MENU SSB RX DSB also transmits DSB (dsp/tx.c RX_DSB, USB's real part; tx_guard +-3 kHz at band edges, voice only, TXG_DSB_DATA); ISB still receive only (TXG_RX_ONLY) | twice SSB's bandwidth; carrier suppression checked on the tinySA (firmware/docs/DSB_ISB.md, "Transmit"); see [DSB and ISB](#dsb-and-isb) (#65) | bench check pending, In progress, #115 |
+| DSB-SC transmit | no (stock has none) | built, host-tested (2026-12-23, branch dsbsq): QUICK MENU SSB RX DSB also transmits DSB (dsp/tx.c RX_DSB, USB's real part; tx_guard +-3 kHz at band edges, voice only, TXG_DSB_DATA); ISB still receive only (TXG_RX_ONLY) | twice SSB's bandwidth; carrier suppression checked on the tinySA (firmware/docs/DSB_ISB.md, "Transmit"); see [DSB and ISB](#dsb-and-isb) (#65); ISB transmit researched RC1 job 20 (docs/ISB_TX_RESEARCH.md): feasible but needs two audio sources, a laptop + Bruce TX path, not rc.1 | bench check pending, In progress, #115 |
 | FM noise squelch | yes | built, host-tested (2026-12-23, branch dsbsq): nfm.c's quieting reading above 6 kHz in the S-meter's word (dsp/armlink.h), drivers/fm_sql.c (SQL 1..49 % noise thresholds 2..10 dB, 3 dB hysteresis, 150 ms hang; from 50 % noise and S-meter), the mute faded over 5 ms (dsp/sqramp.h); TSQL hook in radio.c squelch() | receive only; docs/MANUAL.md "The squelch" | bench check pending, In progress, #116 |
 | FM pre-emphasis (750 us) and TX deviation setting | fixed / no | pre-emphasis built, host-tested (2026-12-23, branch dsbsq): the 750 us curve within 0.7 dB from 300 to 3000 Hz, a 260 Hz 2nd-order high-pass (100 Hz 29.5 dB under 1 kHz), 1 kHz at full scale 3 kHz deviation (FM-N 1.5), peaks still held to 5 / 2.5 kHz (firmware/src/dsp/tx.c fm_pre, tests/test_fm_pre.c); deviation setting not built (fixed 5 kHz, FM-N 2.5 kHz) | measure deviation on the tinySA/SDR (bench check pending) | In progress, #117 |
 | VOX (gain, anti-VOX, delay) | yes | built, host-tested (2026-12-23, branch voxbk): the SHARC's mic and speaker levels (dsp/voxlvl.c, 5B word, 2A answer), the decision in drivers/vox.c (threshold, anti-VOX, delay, hysteresis, 250 ms staleness), keyed only through tx_poll as TXG_SRC_VOX (PTT Lock, TOT, voice modes only, TXG_VOX_MODE), VOX OFF at every start and after any cut or refusal, VOX key, status bar tag, SET > Function VOX Gain / Anti VOX / VOX Delay (settings 896..898; 874..876 on the branch) | levels uncalibrated: bench check with a real mic, dummy load, 1 % (docs/MANUAL.md "VOX") | bench check pending, In progress, #118 |
@@ -274,7 +274,7 @@ New items (site status, issue):
 | Busy channel lockout | not sure (not checked in the manual) | built on branch xitbcl, host-tested only: SET > Function > Busy Lockout (OFF default, saved), FM squelch open / DV call coming in refuses the key-up, "busy channel" | stricter only: refuses, never keys | In progress, #121 |
 | CW full break-in (QSK) | yes | partly: semi break-in and delay exist (firmware/src/rtos/settings.h:326). Not offered (2026-12-23): the HF T/R path is latching relays pulsed through 74HC4094 on the PA unit (VA3BPF's docs/ic705/DSP.md; stock's key-up takes about 35 ms plus a ~10 ms set-coil pulse, key-down an 11 ms reset pulse, docs/TX_SAFETY.md 1.9); nothing in the docs shows solid-state T/R switching, so switching per element would wear the relays and clip the first element (firmware/docs/HF_TX.md) | needs the relays' speed and life measured, or a solid-state path found, before any QSK | Not offered (semi break-in only), #122 |
 | D-STAR TX message and GPS position (D-PRS) | yes | message built on branch xitbcl, host-tested only (round trip through our own receiver): SET > DV My Station > TX Message, 20 characters, saved; D-PRS position NOT sent (waits for Bruce's privacy default), decoded only (firmware/src/modes/dprs.h) | position OFF by default; never a stored position in the repo | In progress (message), #123 |
-| AH-705 tuner start (TUNE) | yes | missing. Research 2026-12-23 (no code): the IC-705's AUTO TUNE key is CW's zero-beat (VA3BPF's DSP.md, type 7 word), not the tuner; stock starts the AH-705 from the FUNCTION screen's [TUNER] (held 1 s: a manual tune) or by PTT Start on a new frequency (0.5 % below 14 MHz, 1 % above; SET > Function > Tuner, Icom's IC-705 v1.20 additions); it transmits while the tuner tunes, 2-3 s, up to 15 s; the AH-705 needs 5 or 10 W to tune (its 10 W maximum) and is updated over the same control cable (so the [TUNER] jack is a data link, not plain start/key lines). Neither VA3BPF's IO_MAP/BOARD nor our TX_SAFETY.md 1.10 has traced that link | not tonight: the link is untraced, and 5 W is 50 times the beta's 1 % cap (an exception Bruce must decide); trace stock's [TUNER] jack on the bench first | Planned, research done, #124 |
+| AH-705 tuner start (TUNE) | yes | missing. Research 2026-12-23 (no code): the IC-705's AUTO TUNE key is CW's zero-beat (VA3BPF's DSP.md, type 7 word), not the tuner; stock starts the AH-705 from the FUNCTION screen's [TUNER] (held 1 s: a manual tune) or by PTT Start on a new frequency (0.5 % below 14 MHz, 1 % above; SET > Function > Tuner, Icom's IC-705 v1.20 additions); it transmits while the tuner tunes, 2-3 s, up to 15 s; the AH-705 needs 5 or 10 W to tune (its 10 W maximum) and is updated over the same control cable (so the [TUNER] jack is a data link, not plain start/key lines). Neither VA3BPF's IO_MAP/BOARD nor our TX_SAFETY.md 1.10 has traced that link | not tonight: the link is untraced, and 5 W is 50 times the beta's 1 % cap (an exception Bruce must decide); trace stock's [TUNER] jack on the bench first; fuller write-up RC1 job 20, docs/TUNER_AH705_RESEARCH.md | Planned, research done, #124 |
 
 Already on the list (not added again): TX EQ, bass/treble (Mic EQ
 presets, #78; crates/eq, no hook); speech compressor (#67, built:
@@ -353,6 +353,19 @@ Status: In progress.
 ### Stock parity and older items
 
 Status: In progress.
+
+- Greyed keys wired (rc1-03 of RC1_JOBS.md, 2026-12-26, branch
+  cloud/rc1-03-greyed-keys): SET > Function > Screen Capture (the screen
+  to \SHACKBOX\PICTURE\SCRNnnnn.BMP), SET > Others > Clone (settings to the
+  card) and Reset (back to the fresh-install defaults, asked twice, never
+  turns Transmit on), and the microphone's V/M key (toggle the VFO and a
+  memory channel). Host-tested on the PC (test_capture, test_vm,
+  test_settings' test_reset) and the simulator builds; the card writes,
+  the beep sound and the on-radio feel are radio checks. Still greyed and
+  deferred for the radio/laptop: the CALL key (needs a per-band call
+  channel stored on the card and a write gesture) and SET > Function >
+  Beep Level (needs a key beep through the receive-audio DSP line and the
+  input hooks, neither verifiable in the cloud).
 
 - Stock parity and older items (moved here 2026-12-16 from "Added late in
   the chat", Bruce's request): restore what stock has and ShackBox drops
@@ -442,7 +455,9 @@ them, and back on at waking or external power. The ARM idles with WFI in
 the FreeRTOS idle hook (it used to spin). tests/test_sleep.c,
 test_settings test_sleep_bytes. Not done: receiver power save (stock's
 DSP words are only partly known, docs/ic705/DSP.md "The power saver
-cycle"; none is in the code, so none is sent), a SLEEP key, the
+cycle"; none is in the code, so none is sent; researched RC1 job 20,
+docs/RX_POWER_SAVE_RESEARCH.md: the blocker is a bench current
+measurement, keep it out of rc.1), a SLEEP key, the
 SHARC/FPGA kept from busy work. Still on the radio: the current drawn
 before and after each step (receive only, battery), the time to wake,
 that the dial and keys wake it while the backlight is off, and Wi-Fi
@@ -550,6 +565,18 @@ Wanted:
 - Library first (crates/codeplug, PC tests), then the builder, then the
   radio's pages.
 
+RC1 (job 10, cloud/rc1-10-site-tools): the browser code plug builder now
+also exports to an **Icom memory CSV** (CS-705 / `Csv\MemoryCh`;
+round-trips through our own importer) and a **Yaesu FTM-6000 ADMS CSV**
+(analog FM/AM only, the one cleanly published Yaesu layout; golden-tested,
+no importer to round-trip, not checked against ADMS or a radio). A Yaesu
+ADMS *import* is still deferred (no single ADMS format). The builder and
+the other browser tools (map maker, presets editor, theme editor) are
+published as pages of the site under `site/tools/`, byte-identical to the
+`web/` tools; everything in the browser, nothing uploaded
+(docs/cloud/rc1-10-site-tools.md). The code plug's own card format and the
+radio's pages are still the remaining work.
+
 ### JS8Call (JS8)
 
 Status: In progress (issue #125).
@@ -591,6 +618,12 @@ Status: In progress.
   439.9875 MHz); (5) IL2P and FX.25 on the packet and APRS stack; (6) a CW
   skimmer; (7) Olivia; (8) WEFAX; (9) MSK144 and JT65/JT9; (10) 9600 baud
   packet (then AIS and 9600 satellite telemetry), after DSP work.
+  9600 packet research (RC1 job 20, 2026-12-26, no code,
+  docs/PACKET_9600_RESEARCH.md): the flat 24 kHz digital discriminator feed
+  is right for direct-FSK 9600 at the symbol rate; the 12.5 kHz channel is
+  marginal (same limit as AIS), robust copy needs a wider channel (SHARC
+  work or the FPGA wide stream); a receive decoder is SHARC/ARM only, no
+  FPGA work. Transmit is a new TX path for the laptop + Bruce.
 
 ## Digital voice & networks
 
@@ -715,7 +748,10 @@ Status: Planned.
 
 ### Talk DV from the web page's microphone
 
-Status: In progress.
+Status: In progress. The blocker (a browser gives the mic only to an
+https page) is researched in RC1 job 20, docs/WEB_HTTPS_RESEARCH.md: what
+a server-side TLS socket on the Wi-Fi module needs, and that the first
+step is proving the NWP's TLS server socket on the radio.
 
 - Web mic for DV (Bruce, 2026-12-20; cloud/web-mic-dv, docs/WEB_MIC_DV.md
   and docs/cloud/web-mic-dv.md on that branch): talk digital voice with the
@@ -788,7 +824,12 @@ specification or on the air before it is built):
 
 ### AllStar Link node
 
-Status: Planned (Bruce, 2026-12-23).
+Status: In progress. The wire side (crates/iax2) and the radio side's pure
+core are built and host-tested (app/allstar.c, the ALLSTAR.TXT config and
+the gate that keeps the node off; cloud/rc1-21-allstar-node, docs/ALLSTAR.md);
+the socket, task, microphone/speaker path and the page are the merge's
+remaining work, and nothing connects until AllStarLink answers (OFF by
+default; docs/ALLSTAR_TERMS.md, docs/SERVICES.md).
 
 ShackBox as an AllStar node over Wi-Fi. AllStar is analog FM on RF; nodes
 are linked over the internet with IAX2 (IETF RFC 5456) carrying G.711
@@ -813,13 +854,22 @@ network's rules on bridges are checked and Bruce decides.
 
 ### EchoLink
 
-Status: Planned, research first (Bruce, 2026-12-23).
+Status: In progress — library built (`crates/echolink`), never connects,
+OFF by default (2026-12-26, job 22; research `docs/ECHOLINK_RESEARCH.md`).
 
-EchoLink from the radio over Wi-Fi, the same two ways as AllStar. Before any
-code: is EchoLink's protocol published anywhere other than GPL programs
-(never read), what do Synergenics' terms say about third-party clients, and
-how does it check the user's licence (the user's own account, masked, never
-logged). The report goes to Bruce first. The rules are in CLAUDE.md.
+EchoLink from the radio over Wi-Fi: the operator's microphone and speaker
+talk to one EchoLink station or conference (the Network-Terminal way), using
+the operator's own validated callsign and account password (masked, never
+logged). Built from open standards (RFC 3550 RTP, RFC 3551 GSM payload
+type 3, RFC 3550 RTCP) and the public ETSI GSM 06.10 codec (`crates/gsm610`)
+only; no GPL source was read. The crate has the RTP/RTCP packet coding, the
+GSM audio packetisation, a jitter buffer, the directory-login fields, the
+card config file and the half-duplex session state machine. **No cross-mode
+and no bridge to any other network** (access policy item 4). The directory
+*wire framing* is not published outside GPL code and is left out, to be
+captured from the operator's own use; see `docs/cloud/rc1-22-echolink.md`.
+Firmware wiring (sockets, the SET/menu page, mic/speaker) and the first live
+connection are the laptop's/radio's step, not the cloud's.
 
 Cross-mode (Bruce, 2026-12-23): as for AllStar, plus EchoLink's GSM 06.10
 audio codec written from the ETSI specification; DV to EchoLink passes
@@ -881,13 +931,34 @@ NET, with search; a pick fills SERVER/PORT (or REFL/HOST for DExtra), never
 a password. First the PC tool (tools/dvdir_fetch.py) builds the file; the
 radio's own Wi-Fi refresh comes once its TLS is proven on the radio.
 
+On-radio refresh planner (RC1, rc1-05-pskrep-lists, cloud): the picking
+and the one-per-six-hours limit are built in crates/dvdir (refresh.rs, 7
+host tests) -- which of the five DVRef lists (YSF/DMR/M17/P25/NXDN) is due,
+a failed try waiting its six hours too. OFF by default in a job-05
+settings byte (app/dvref_cfg.h, byte 988; byte 989 the enabled lists). The
+Wi-Fi HTTPS fetch, the rebuild of DVDIR.BIN and the SET row that drives
+the planner are the laptop/radio step (docs/cloud/rc1-05-pskrep-lists.md).
+
 Room picker on every network (2026-12-24, cloud-rest; not on a radio): the
 one LIST page, a table row a kind (app/dvdir_pick.c). DMR: masters (SERVER,
 PORT) and talk groups (the TG on the master SETUP has; the slot as set:
 the directory gives none); M17: SERVER, PORT and the module; YSF: rooms,
-FCS greyed; D-STAR: XRF (REFL, HOST), REF, DCS and XLX greyed "link not
-built yet". P25 and NXDN are in the file but no NET links them (no link
-code of ours), so no LIST shows them yet. Nothing new transmits.
+FCS greyed; D-STAR: XRF and XLX (REFL, HOST) pickable, REF and DCS greyed.
+P25 and NXDN are in the file but no NET links them (no link code of ours),
+so no LIST shows them yet. Nothing new transmits.
+
+XLX linked via DExtra (RC1 job 14, 2026-12-26; not on a radio): an XLX
+reflector runs the DExtra protocol, so the hotspot reaches it with the
+DExtra link it already has — `dextra_dstar_ref` accepts `XLX`+3 characters,
+`configure_link` links an XLX name by host (no xreflector.net DNS), and the
+LIST makes XLX pickable under D-STAR. DCS and native FCS stay greyed: no
+citable non-GPL byte-level link handshake exists (only GPL gateway source).
+REF (DPlus) stays greyed too and is greyed as "REF: needs D-STAR
+registration": a DPlus reflector links only a callsign registered in the
+US-Trust gateway system, which ShackBox cannot grant. XLX's DMR and Fusion
+sides are reachable through the existing DMR / YSF networks pointed at the
+XLX module (configuration, no new protocol). See docs/HS_NETWORKS.md.
+Encrypted calls stay blocked as on the other networks. No settings byte.
 
 ### WIRES-X rooms and nodes
 
@@ -1243,6 +1314,14 @@ Status: In progress.
   entry, CW and voice keyer memories, a rate meter, Cabrillo export. On
   rigs with two receivers, watch a second band for multipliers while
   running. Any keying goes through the transmit switch, cap and watchdog.
+  - RC1 job 07 (2026-12-26, `cloud/rc1-07-contest`): Field Day **bonus
+    points** are entered on the page now (a BONUS key, kept as journal
+    lines, in the score and the Cabrillo claimed score); host-tested, the
+    screen not yet seen on a radio. The **CW keyer** from the contest page
+    is not wired (sending keys the radio, which the transmit-path audit
+    lets the KEYER page alone do), but its plumbing is in and tested
+    (`contest_keyctx` fills the keyer's macros from the log); the SEND key
+    is a bench-reviewed laptop change.
 
 ### Field Day
 
@@ -1252,6 +1331,12 @@ Status: In progress.
   the Field Day rules, plus networked logging over Wi-Fi so every station
   in the tent shares one log and one dupe list, and a running points and
   bonus-points tally everyone can see (also on the web page).
+  - RC1 job 07 (2026-12-26): the web page (`web/fieldday.*`) and its
+    feed/log JSON (crates/fdnet) are built and node-tested; the firmware
+    now has the feed API (header synced) and a tested accessor
+    (`fd_net_feed_json`/`fd_net_log_json`). The web.c route, the page's
+    gzip embedding, and where the networked station's class/section/power
+    come from are the laptop's integration (docs/FIELDDAY_ENDPOINTS.md).
 
 ## Maps, weather and APRS
 
@@ -1715,7 +1800,14 @@ Status: Planned.
 
 ### PSKReporter spotting
 
-Status: In progress.
+Status: In progress. FT8/FT4/JT65/WSPR are wired and PC-tested; RC1
+(rc1-05-pskrep-lists) added item (6)'s glue for JT9 and the free-text
+modes (PSK/RTTY/Olivia/CW): pskrep_jt9() (a WSJT-X message, its grid) and
+pskrep_text() (a certain call only -- after "DE", or a "CQ <call>"
+opening; no grid from free text), host-tested in test_pskrep (504 checks
+with the library). Not wired into pskrep_run.c yet: JT9 is a card app and
+the free-text pages feed a screen, so connecting them is the app-kit /
+laptop step (docs/cloud/rc1-05-pskrep-lists.md).
 
 - PSKReporter spotting (Bruce, 2026-12-20; cloud/pskreporter,
   docs/cloud/pskreporter.md on that branch): report what ShackBox's own

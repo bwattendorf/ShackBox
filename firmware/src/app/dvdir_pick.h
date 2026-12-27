@@ -22,7 +22,8 @@ int dvdir_pick_net(const struct settings *s);
  * (dvdir_pick.c's table, one row a kind): DMR: DMR masters and XLX (XLX
  * greyed: the DMR link logs in to a Homebrew master only) and talk
  * groups; YSF: YSF rooms and FCS rooms (FCS greyed: no FCS link yet);
- * M17: M17; DExtra: XRF, and REF, DCS, XLX greyed (no link for them).
+ * M17: M17; DExtra: XRF and XLX (both link with the DExtra code), and
+ * REF, DCS greyed (REF needs D-STAR registration, DCS has no open link);
  * P25: P25 reflectors; NXDN: NXDN reflectors */
 uint32_t dvdir_pick_mask(int net);
 
@@ -78,7 +79,7 @@ void dvdir_pick_age(uint32_t built_unix, uint32_t now_unix, char *out, int size)
  * pickable; DVG_NO not linkable (the directory's supported byte not 1, or
  * not @net's kind); the rest a kind @net lists that ShackBox has no link
  * for (the table's) */
-enum dvdir_grey { DVG_OK, DVG_NO, DVG_XLX_DMR, DVG_FCS, DVG_NOT_BUILT };
+enum dvdir_grey { DVG_OK, DVG_NO, DVG_XLX_DMR, DVG_FCS, DVG_NOT_BUILT, DVG_REF_REG, DVG_DCS_NOPROTO };
 int dvdir_pick_grey(int net, int kind, int supported);
 /* 1 and *@n if @q is a room number typed whole: exactly five digits, not 0 */
 int dvdir_pick_room(const char *q, uint32_t *n);

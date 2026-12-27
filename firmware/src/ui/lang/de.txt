@@ -115,6 +115,7 @@ MENU_MAX_TX_POWER_BATT=Max. TX-Leistung (Akku)
 MENU_PTT_LOCK=PTT-Sperre
 MENU_BUSY_LOCKOUT=Belegt-Sperre
 MENU_TIME_OUT_TIMER=Zeitabschaltung
+MENU_TX_DELAY=TX-Verzögerung %s
 MENU_VOX_GAIN=VOX-Verstärkung
 MENU_ANTI_VOX=Anti-VOX
 MENU_VOX_DELAY=VOX-Verzögerung

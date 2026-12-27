@@ -63,6 +63,15 @@ void contest_lib_load(const struct contest_book *b)
     else
         sbx_contest_define_in(work, &p->rules);
     contest_lib_power(b);
+    if (b->set.preset == CONTEST_FD) {          /* the claimed bonuses (contest.h B lines) */
+        sbx_fd_bonus_clear_in(work);
+        for (int k = 0; k < CONTEST_BONUS_N; k++) {
+            uint32_t count;
+
+            if (contest_bonus_get(b, k, &count))
+                sbx_fd_bonus_in(work, k, count);
+        }
+    }
     for (int i = 0; i < b->n; i++)
         contest_lib_add(b, i);
 }

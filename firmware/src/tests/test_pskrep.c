@@ -70,6 +70,8 @@ static int set_at(const uint8_t *b, int n, unsigned id)
     return -1;
 }
 
+static void text_extract(void);
+
 static void pure_parts(void)
 {
     char g[5];
@@ -108,6 +110,52 @@ static void pure_parts(void)
     CHECK_EQ(pskrep_slot_unix(0, 100), 0);
     CHECK_EQ(pskrep_slot_unix(T0, 86400), 0);
     CHECK_STR(PSKREP_SOFTWARE, "ShackBox " SHACKBOX_VERSION);
+    text_extract();
+}
+
+/* the certain sender call from a free-text line (pskrep_text_call): a
+ * "DE <call>" or a "CQ <call>" opening and nothing else. Made-up calls. */
+static void text_extract(void)
+{
+    char c[16];
+    struct { const char *text, *want; } ok[] = {
+        { "CQ CQ CQ DE Q1ABC Q1ABC K", "Q1ABC" },   /* the call after DE */
+        { "cq cq de q2abc q2abc k", "Q2ABC" },       /* lower case upper-cased */
+        { "Q3XYZ DE Q4ABC", "Q4ABC" },               /* the sender, not the called */
+        { "QRZ? DE Q5ABC/P UP 5", "Q5ABC/P" },       /* a /P call */
+        { "CQ DX DE Q6ABC PSE K", "Q6ABC" },         /* CQ with a DE later */
+        { "CQ Q7ABC EM12", "Q7ABC" },                /* a CQ opening, no DE */
+        { "CQ DX Q8ABC", "Q8ABC" },                  /* CQ, a qualifier, the call */
+        { "CQ POTA Q9ABC/P", "Q9ABC/P" },
+        { "de Q0ABC de Q1BCD", "Q1BCD" },            /* the LAST DE wins */
+    };
+    const char *no[] = {
+        "TNX FER QSO 73 GL",            /* a ragchew: no anchor */
+        "RST 599 599 IN BOSTON MA",
+        "DE",                           /* DE with nothing after */
+        "DE K",                         /* not a call */
+        "CQ CQ CQ",                     /* no call after CQ */
+        "CQ DX",                        /* a qualifier, no call */
+        "DE <...>",                     /* a hashed/bracket word */
+        "DE ABCDE",                     /* a word with no digit: not a call */
+        "DE 12345",                     /* no letter */
+        "DE QQ",                        /* too short */
+        "DE Q1ABCDEFGHIJK",             /* 13 chars: too long */
+        "",
+    };
+    unsigned i;
+
+    for (i = 0; i < sizeof ok / sizeof ok[0]; i++) {
+        CHECK_EQ(pskrep_text_call(ok[i].text, c, sizeof c), 0);
+        CHECK_STR(c, ok[i].want);
+    }
+    for (i = 0; i < sizeof no / sizeof no[0]; i++) {
+        CHECK_EQ(pskrep_text_call(no[i], c, sizeof c), -1);
+        CHECK_STR(c, "");
+    }
+    CHECK_EQ(pskrep_text_call(0, c, sizeof c), -1);
+    /* a call that would not fit the caller's buffer: refused, not truncated */
+    CHECK_EQ(pskrep_text_call("DE Q1ABC", c, 5), -1);
 }
 
 #ifndef PSKREP_NO_LIB
@@ -422,6 +470,54 @@ static void lent_only_while_active(void)
     CHECK(p.work == 0 && lent == 0);
 }
 
+/* the modes added in RC1: JT9 (a structured message, a grid when it has
+ * one) and the free-text modes through pskrep_text (a certain call only,
+ * no grid). Their spots reach a datagram with the right mode name. */
+static void other_modes(void)
+{
+    struct pskrep_in in = { 1, "N0CALL", "FN42", 1, 1000, T0 };
+    uint32_t slot = (T0 - 60) % 86400u;
+    int n = 0;
+
+    start(31);
+    pskrep_step(&p, &in, out, sizeof out);
+    /* JT9: the sender and its grid, reported as JT9 */
+    CHECK_EQ(pskrep_jt9(&p, "CQ Q1ABC FN31", 14078700, 1000, T0, slot), 0);
+    /* JT9 with no call: refused here */
+    CHECK_EQ(pskrep_jt9(&p, "TNX 73", 14078700, 1000, T0, slot), 1);
+    /* JT9 with no frequency or no time: refused */
+    CHECK_EQ(pskrep_jt9(&p, "CQ Q2ABC FN31", 0, 1000, T0, slot), 1);
+    CHECK_EQ(pskrep_jt9(&p, "CQ Q2ABC FN31", 14078700, 1000, 0, slot), 1);
+    /* a free-text line with a certain call: reported as PSK31 */
+    CHECK_EQ(pskrep_text(&p, "CQ CQ DE Q3ABC Q3ABC K", 14070150, SBX_PSK_REP_PSK31, 1000, T0), 0);
+    /* RTTY, a DE-anchored call */
+    CHECK_EQ(pskrep_text(&p, "Q9XYZ DE Q4ABC", 14083000, SBX_PSK_REP_RTTY, 1000, T0), 0);
+    /* a ragchew with no certain call: nothing */
+    CHECK_EQ(pskrep_text(&p, "TNX FER QSO 73 GL", 14070150, SBX_PSK_REP_PSK31, 1000, T0), 1);
+    /* our own call heard back: never reported */
+    CHECK_EQ(pskrep_text(&p, "CQ DE N0CALL", 14070150, SBX_PSK_REP_PSK31, 1000, T0), 1);
+    /* a free-text decode with no time (clock unknown): refused */
+    CHECK_EQ(pskrep_text(&p, "CQ DE Q5ABC", 14070150, SBX_PSK_REP_PSK31, 1000, 0), 1);
+    {
+        sbx_psk_rep_stats_t st;
+
+        CHECK(!sbx_psk_rep_stats_in(p.work, &st) && st.queued == 3);  /* JT9 + 2 text */
+    }
+    for (int t = 1; t <= 400 && n <= 0; t++) {
+        in.mono_s = 1000 + (uint32_t)t;
+        in.unix_s = T0 + (uint32_t)t;
+        n = pskrep_step(&p, &in, out, sizeof out);
+    }
+    CHECK(n > 16);
+    if (n <= 16)
+        return;
+    CHECK(has_text(out, n, "Q1ABC") && has_text(out, n, "Q3ABC") && has_text(out, n, "Q4ABC"));
+    CHECK(has_text(out, n, "FN31"));                            /* JT9's grid */
+    CHECK(has_text(out, n, "JT9") && has_text(out, n, "PSK31") && has_text(out, n, "RTTY"));
+    CHECK(!has_text(out, n, "Q9XYZ"));      /* the called station, not the sender: not spotted */
+    CHECK(!has_text(out, n, "Q5ABC"));      /* no time: never queued */
+}
+
 #endif
 
 int main(void)
@@ -435,6 +531,7 @@ int main(void)
     the_bytes();
     what_is_not_reported();
     station_change();
+    other_modes();
     lent_only_while_active();
     start(1);                           /* what is still lent given back: none other */
     CHECK_EQ(lent, 0);

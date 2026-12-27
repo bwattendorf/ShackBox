@@ -283,11 +283,25 @@ static void all_nets(void)
     struct dvdir_fill f;
 
     CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_XRF, 1), DVG_OK);
-    CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_REF, 0), DVG_NOT_BUILT);
-    CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_DCS, 0), DVG_NOT_BUILT);
-    CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_XLX, 1), DVG_NOT_BUILT);
+    /* XLX links with the DExtra code (it runs the DExtra protocol): pickable */
+    CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_XLX, 1), DVG_OK);
+    /* REF (DPlus) needs D-STAR registration; DCS has no open link protocol */
+    CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_REF, 0), DVG_REF_REG);
+    CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_DCS, 0), DVG_DCS_NOPROTO);
+    CHECK_EQ(dvdir_pick_ok(HSN_DEXTRA, SBX_DV_XLX, 1), 1);
+    CHECK_EQ(dvdir_pick_ok(HSN_DEXTRA, SBX_DV_REF, 1), 0);
+    CHECK_EQ(dvdir_pick_ok(HSN_DEXTRA, SBX_DV_DCS, 1), 0);
+    /* an XLX entry fills REFL (XLX name) and HOST, linked via DExtra */
+    e = entry(SBX_DV_XLX, 1, "XLX307", "xlx307.example.net", 0);
+    CHECK(dvdir_pick_fill(HSN_DEXTRA, &e, &f) == 0);
+    CHECK_EQ(f.dextra, 1);
+    CHECK_STR(f.refl, "XLX307");
+    CHECK_STR(f.host, "xlx307.example.net");
+    /* a greyed REF/DCS row, if a fill is tried, says why */
+    e = entry(SBX_DV_REF, 1, "REF001", "ref.example.net", 0);
+    CHECK_STR(dvdir_pick_fill(HSN_DEXTRA, &e, &f), "REF: needs D-STAR registration");
     e = entry(SBX_DV_DCS, 0, "DCS001", "dcs.example.net", 0);
-    CHECK_STR(dvdir_pick_fill(HSN_DEXTRA, &e, &f), "link not built yet");
+    CHECK_STR(dvdir_pick_fill(HSN_DEXTRA, &e, &f), "DCS: no open link protocol");
     CHECK_EQ(dvdir_pick_grey(HSN_DMR, SBX_DV_TG, 1), DVG_OK);
     for (int net = HSN_OFF; net < HSN_N; net++) {
         CHECK(!(dvdir_pick_mask(net) & SBX_DV_BIT(SBX_DV_P25)));

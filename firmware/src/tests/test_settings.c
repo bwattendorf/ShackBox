@@ -1513,6 +1513,53 @@ static void test_transmit_off(void)
     CHECK_EQ(TX_GUARD_MAX_POWER_DEFAULT, 100);
 }
 
+/* SET > Others > Reset (settings_reset): every setting back to its
+ * fresh-install default, Transmit OFF whatever it was, the start count
+ * kept, and the defaults saved so they survive a restart. */
+static void test_reset(void)
+{
+    struct settings s;
+    uint32_t starts;
+
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    starts = s.starts;
+    /* set a spread of non-default values, Transmit ON, and save */
+    s.tx_enable = TXG_SAVED_ON;
+    s.tx_max_pct = 50;
+    s.apo_min = 30;
+    s.bt_af = 0x11;
+    s.dial_fast_off = 1;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    settings_get(&s);
+    CHECK_EQ(s.tx_enable, TXG_SAVED_ON);        /* it took */
+
+    settings_reset();
+    settings_get(&s);
+    CHECK_EQ(s.tx_enable, 0);                    /* never left ON by a reset */
+    CHECK_EQ(s.tx_max_pct, 0);
+    CHECK_EQ(s.apo_min, 0);
+    CHECK_EQ(s.bt_af, 0x33);                     /* the one non-zero default */
+    CHECK_EQ(s.fpga_choice, FPGA_CHOICE_DEFAULT);
+    CHECK_EQ(s.dial_fast_off, 0);
+    CHECK_EQ(s.cp_ch, 0);
+    CHECK_EQ(s.starts, starts);                  /* the start count is not a setting */
+    CHECK(!settings_held());                     /* the running radio may change settings again */
+
+    /* saved, and the defaults come back after a restart */
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.tx_enable, 0);
+    CHECK_EQ(s.tx_max_pct, 0);
+    CHECK_EQ(s.apo_min, 0);
+    CHECK_EQ(s.bt_af, 0x33);
+}
+
 /* Max TX Power (Batt), byte 922: free and 0 in every file before it; those
  * shorter, of any size and fill, and a reset read the default, 5 W; a
  * damaged byte too; what was saved comes back from either file, and the DC
@@ -3811,7 +3858,11 @@ static void test_job_block(void)
     AT_JOB(02);
     AT_JOB(03);
     AT_JOB(04);
-    AT_JOB(05);
+    /* job 05 (app/dvref_cfg.h) took its line: the DVRef refresh */
+    CHECK_EQ((int)offsetof(struct settings, dvref_auto), AT + 16);
+    CHECK_EQ((int)offsetof(struct settings, dvref_lists), AT + 17);
+    CHECK_EQ((int)offsetof(struct settings, pad_j05r), AT + 18);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j05r, 2);
     AT_JOB(06);
     AT_JOB(07);
     AT_JOB(08);
@@ -3822,7 +3873,10 @@ static void test_job_block(void)
     AT_JOB(13);
     AT_JOB(14);
     AT_JOB(15);
-    AT_JOB(16);
+    CHECK_EQ((int)offsetof(struct settings, tx_delay), AT + 4 * 15);    /* job 16: TX Delay */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->tx_delay, 3);
+    CHECK_EQ((int)offsetof(struct settings, pad_j16), AT + 4 * 15 + 3);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j16, 1);
 #undef AT_JOB
     CHECK_EQ((int)offsetof(struct settings, pad942), 942);      /* still free */
     CHECK_EQ((int)sizeof ((struct settings *)0)->pad942, 2);
@@ -4355,6 +4409,8 @@ int main(void)
     test_not_freed();
     make_card();
     test_transmit_off();
+    make_card();
+    test_reset();
     make_card();
     test_hw_wdt_off();
     make_card();

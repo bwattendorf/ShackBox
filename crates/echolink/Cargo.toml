@@ -1,0 +1,11 @@
+[package]
+name = "echolink"
+description = "no_std EchoLink client building blocks for ShackBox: RTP (RFC 3550/3551, GSM payload type 3) and RTCP packet coding, GSM 06.10 audio packetisation, a jitter buffer, the directory-login fields (TCP 5200), the card config file and the half-duplex session state machine. No sockets or network code; nothing connects. Microphone and speaker only, no cross-mode. OFF by default."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+gsm610 = { path = "../gsm610" }

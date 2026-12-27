@@ -115,6 +115,7 @@ MENU_MAX_TX_POWER_BATT=Potencia TX máx. (bat.)
 MENU_PTT_LOCK=Bloqueo de PTT
 MENU_BUSY_LOCKOUT=Bloqueo por ocupado
 MENU_TIME_OUT_TIMER=Temporizador de corte
+MENU_TX_DELAY=Retardo de TX %s
 MENU_VOX_GAIN=Ganancia VOX
 MENU_ANTI_VOX=Anti-VOX
 MENU_VOX_DELAY=Retardo VOX

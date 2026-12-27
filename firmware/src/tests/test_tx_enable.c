@@ -497,6 +497,69 @@ static void menu_batt(void)
     tx_guard_init();
 }
 
+/* TX Delay: every saved byte; each row changes its own band group only; Transmit untouched */
+static void tx_delay(void)
+{
+    static const char *const text[] = { "OFF", "10 ms", "15 ms", "20 ms", "25 ms", "30 ms" };
+    struct settings s, was;
+    char t[16];
+
+    for (int k = 0; k < 3; k++)
+        for (int b = 0; b < 256; b++) {
+            memset(&s, 0, sizeof s);
+            s.tx_delay[k] = (uint8_t)b;
+            for (int g = 0; g < TXG_DLY_N; g++)
+                tx_guard_set_delay(g, 4);
+            tx_enable_load(&s);
+            for (int g = 0; g < TXG_DLY_N; g++) {
+                int v = g / 2 != k ? 0 : g & 1 ? b >> 4 : b & 15;
+
+                CHECK_EQ(tx_guard_delay_step(g), v <= 5 ? v : 0);
+                CHECK_EQ(tx_enable_delay_of(&s, g), v <= 5 ? v : 0);
+            }
+            CHECK_EQ(tx_guard_enabled(), 0);
+        }
+    CHECK_EQ(tx_enable_delay_of(&s, -1), 0);
+    CHECK_EQ(tx_enable_delay_of(&s, TXG_DLY_N), 0);
+    for (int g = 0; g < TXG_DLY_N; g++) {
+        memset(&s, 0, sizeof s);
+        for (int o = 0; o < TXG_DLY_N; o++)
+            s.tx_delay[o / 2] |= (uint8_t)(o == g ? 0 : (1 + o) << (o & 1 ? 4 : 0));
+        tx_enable_load(&s);
+        for (int n = 0; n <= 12; n++) {
+            struct settings r = s;
+
+            tx_enable_delay_text(g, t, sizeof t);
+            CHECK_STR(t, text[n % 6]);
+            for (int o = 0; o < TXG_DLY_N; o++) {
+                CHECK_EQ(tx_guard_delay_step(o), o == g ? n % 6 : 1 + o);
+                CHECK_EQ(tx_enable_delay_of(&s, o), o == g ? n % 6 : 1 + o);
+            }
+            was = s;
+            tx_enable_next_delay(&s, g);
+            memcpy(r.tx_delay, s.tx_delay, sizeof r.tx_delay);
+            CHECK_EQ(memcmp(&r, &was, sizeof r) == 0, 0);   /* it did change */
+            memcpy(r.tx_delay, was.tx_delay, sizeof r.tx_delay);
+            CHECK_EQ(memcmp(&r, &was, sizeof r), 0);        /* and nothing else */
+            CHECK_EQ(tx_guard_enabled(), 0);
+        }
+    }
+    s.tx_delay[2] |= 0x30;              /* no group's: left as it is */
+    was = s;
+    tx_enable_next_delay(&s, -1);
+    tx_enable_next_delay(&s, TXG_DLY_N);
+    CHECK_EQ(memcmp(&s, &was, sizeof s), 0);
+    /* a damaged nibble: OFF, and the next is 10 ms */
+    memset(&s, 0xFF, sizeof s);
+    tx_enable_load(&s);
+    tx_enable_next_delay(&s, TXG_DLY_50);
+    CHECK_EQ(s.tx_delay[0], 0x1F);
+    CHECK_EQ(s.pad_j16, 0xFF);
+    memset(&s, 0, sizeof s);
+    tx_enable_load(&s);
+    tx_guard_init();
+}
+
 static void alc_peak_capped(void)
 {
     fresh(1);                           /* the default: 100 % */
@@ -856,6 +919,7 @@ int main(void)
     ceiling_values();
     power_never_above();
     alc_peak_capped();
+    tx_delay();
     load_bytes();
     menu_rows();
     bkin_key_guarded();

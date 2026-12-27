@@ -1821,9 +1821,9 @@ def main():
     calls = set(re.findall(r"\b([a-z_][a-z0-9_]*)\s*\(", re.sub(r'"(?:\\.|[^"\\])*"', '""', apply)))
     calls -= {"if", "for", "while", "return"}
     ok(calls <= {"chirp_file_dir", "sdp_file_dir", "backup", "memset", "memcpy", "memory_put", "memory_flush",
-                 "heap_room", "pvPortMalloc", "vPortFree", "ext_text", "fat_done", "fat_write", "LOGI", "LOGW",
-                 "error_name"},
-       "chirp_file.c apply() calls only the card's, the heap's and memory_put/flush (got %s)" % sorted(calls))
+                 "memory_reload_ext", "heap_room", "pvPortMalloc", "vPortFree", "ext_text", "fat_done", "fat_write",
+                 "LOGI", "LOGW", "error_name"},
+       "chirp_file.c apply() calls only the card's, the heap's and memory_put/flush/reload_ext (got %s)" % sorted(calls))
     # the library's CHIRP reader (shackbox_chirp.h) is given the receiver's
     # coverage and the region only, and is used by chirp_file.c alone (the
     # page shows its reasons); its receive-only mark is a mark in
@@ -4218,9 +4218,9 @@ def stock_protections(root, files, radio, guard):
                  if "sim" not in p.parts and p.name != "tx_guard.c" and re.search(r"\b%s\(" % name, s)]
         ok(users == [("drivers/radio.c", 1)], "%s: radio.c alone, once (%s)" % (name, users))
     cut = re.search(r"if \(!tx_cut\) \{ int w = tx_guard_latched\(\); if \(w == TXG_HOT \|\| w == TXG_TEMP_SENSOR \|\| "
-                    r"w == TXG_TEMP_STALE \|\| w == TXG_SUPPLY\) \{[^{}]*tx_cut = 1; \} \}", poll)
+                    r"w == TXG_TEMP_STALE \|\| w == TXG_SUPPLY \|\| w == TXG_SUPPLY_HIGH\) \{[^{}]*tx_cut = 1; \} \}", poll)
     ok(cut is not None and poll.find("tx_guard_elapse(") < cut.start() < poll.find("tx_protect(&protect_drive)")
-       < poll.find("tx_off();"), "tx_poll(): too hot, not read or no supply cuts a transmission, on the normal way down")
+       < poll.find("tx_off();"), "tx_poll(): too hot, not read, no supply or too much cuts a transmission, on the normal way down")
     # once cut it stays cut: tx_cut goes back to 0 at a key-up and after tx_poll is through with the end, nowhere else
     zero = [m.start() for m in re.finditer(r"\btx_cut = 0;", flat(radio))]
     key = flat(radio).find("tx_guard_keyed(1)")
@@ -4240,6 +4240,31 @@ def stock_protections(root, files, radio, guard):
        on.count("tx_bias(") == 1 and on.count("RF_DAC2, 0, radio_tx.fidv") == 1 and
        on.find("tx_guard_latched()") < on.find("RF_DAC2, 0, radio_tx.fidv"),
        "tx_on(): every latch asked just before the PA's bias")
+    # TX Delay (tx_guard.h): both transmit lines first, then the wait, every latch again, and only then anything that sends
+    why3 = (r"if \(tx_guard_latched\(\) != TXG_OK \|\| !tx_guard_enabled\(\) \|\| "
+            r"cp_refuses_now\(tx_guard_keyed_src\(\), radio_tx\.hz\) != TXG_OK\) return;")
+    m = re.search(r"pin_set\(4, P4_SCTXS, 1\); delay_ms\(2\); \{ int wait = tx_guard_delay_ms\(radio_tx\.hz\); if \(wait > 0\) \{ "
+                  r"delay_ms\(wait < TX_GUARD_DELAY_MAX_MS \? wait : TX_GUARD_DELAY_MAX_MS\); tx_guard_beat\(\); " + why3 + r" \} \} "
+                  r"cmd\(fpga_link_word00\(1, 0x00000002 \| dd\)\);", on)
+    ok(m is not None, "tx_on(): TX Delay between SCTXS and the SHARC's transmit bit, every latch asked again after it")
+    ok(m is not None and 0 < on.find("pin_set(5, P5_TRAS, 1);") < on.find("tx_guard_beat();") < m.start() and
+       "fpga_link_word00(1" not in on[:m.start()] and on.count("fpga_link_word00(1") == 3 and
+       "tx_bias" not in on[:m.end()] and on.find("RF_DAC2, 0,") > m.end(),
+       "tx_on(): TRAS on and the watchdog told before it; no transmit bit and no bias before it")
+    ok(radio.count("tx_guard_delay_ms(") == 1, "radio.c: TX Delay in tx_on() alone")
+    ok(0 < poll.find("tot_at = now;") < poll.find("tx_on();") and "radio_tx.until = now + (uint32_t)want * 1000u * TICKS_PER_MS;" in poll and
+       not re.search(r"\bnow\s*(?:[-+]?=)(?!=)", poll[poll.find("tot_at = now;"):poll.find("radio_tx.until = now + (uint32_t)want")]),
+       "tx_poll(): the time-out and the length asked for count from before TX Delay")
+    off = flat(body(radio, "tx_off"))
+    ok(0 <= off.find("rf_dac(RF_DAC2, 0, 0); rf_dac(RF_DAC2, 1, 0); pin_set(5, P5_TRAS, 0);") < off.find("pin_set(4, P4_SCTXS, 0);") and
+       "tx_guard_delay" not in off, "tx_off(): the bias off first, the transmit lines after it, no TX Delay")
+    for name in ("tx_guard_set_delay",):
+        users = sorted(p.relative_to(root).as_posix() for p, s in files.items() if re.search(r"\b%s\(" % name, s) and p.name != "tx_guard.c")
+        ok(users == ["app/tx_enable.c"], "%s: from the saved settings and their rows alone (%s)" % (name, users))
+    fo = flat(body(strip_comments((root / "app/menu_ui.c").read_text()), "func_open"))
+    m = re.search(r"if \(i >= F_TX_DELAY && i <= F_TX_DELAY_LAST\) \{(.*?return; )\}", fo)
+    ok(m is not None and "tx_enable_next_delay(&s, g); settings_set(&s);" in m.group(1) and
+       not re.search(r"radio_tx_ask|radio_want_tx|tx_guard_may_key|rf_dac|tx_on", m.group(1)), "menu: TX Delay's rows only set the value")
     # radio_poll() reaches tx_poll() whatever else it does
     ok(re.search(r"^\{ static unsigned done; int v = [^;]*; if \(radio_hold && !radio_tx\.on\) \{ radio_held = 1; return; \} "
                  r"radio_held = 0; if \(tx_poll\(\)\) return;", flat(body(radio, "radio_poll"))) is not None,
@@ -4269,22 +4294,28 @@ def stock_protections(root, files, radio, guard):
     # inside tx_guard: what the readings do reaches every key-up and every drive
     lat = flat(body(guard, "tx_guard_latched"))
     ok(re.search(r"if \(st\.fault\) return TXG_FAULT; if \(pa\.bad\) return TXG_TEMP_SENSOR; if \(st\.temp_stop\) return TXG_HOT; "
-                 r"if \(pa\.armed && pa\.late == 2\) return TXG_TEMP_STALE; if \(ps\.armed && ps\.none\) return TXG_SUPPLY;", lat)
-       is not None, "tx_guard_latched(): heat, its sensor, no reading, no supply")
+                 r"if \(pa\.armed && pa\.late == 2\) return TXG_TEMP_STALE; if \(ps\.armed && ps\.none\) return TXG_SUPPLY; "
+                 r"if \(ps\.armed && ps\.high >= TX_GUARD_HIGH_N\) return TXG_SUPPLY_HIGH;", lat)
+       is not None, "tx_guard_latched(): heat, its sensor, no reading, no supply, too much")
     ok("m = m < b ? m : b;" in flat(body(guard, "tx_guard_ceiling")) and "if (as_battery())" in body(guard, "tx_guard_ceiling") and
        re.fullmatch(r"\{? ?return ps\.armed && \(!ps\.dc \|\| \(ps\.kept && st\.keyed\)\); ?\}?", flat(body(guard, "as_battery")).strip()) is not None,
        "tx_guard_ceiling(): not on external DC, the battery's")
     tgt = flat(body(guard, "tx_guard_drive_target"))
     ok("if (held_at_min()) d = t[0];" in tgt and tgt.count("return") == 2 and
        "return tx_guard_supply_drive(t, d > cap ? cap : d);" in tgt, "tx_guard_drive_target(): MIN when hot or not read, and the supply's own limit")
-    ok("return st.folded || st.temp_down || (pa.armed && (pa.late || pa.odd));" in flat(body(guard, "held_at_min")), "held_at_min()")
+    ok("return st.folded || st.temp_down || (pa.armed && (pa.late || pa.odd)) || (ps.armed && ps.high);" in flat(body(guard, "held_at_min")), "held_at_min()")
     m = re.search(r"#define TX_GUARD_BATT_MAX_PCT (\d+)", (root / "drivers/tx_guard.h").read_text())
     ok(m is not None and int(m.group(1)) == 50, "the battery's most is the drive table's 5 W point")
     # the bench's made-up reading: the USB console's word, saved nowhere
     force = [(p.relative_to(root).as_posix(), re.findall(r"\btx_guard_temp_force\((\w+, \w+\(\)|[^()]*)\)", s)) for p, s in files.items()
              if p.name != "tx_guard.c" and "tx_guard_temp_force" in s]
     ok(force == [("remote/dsp_cmd.c", ["v, remote_local()"])], "tx_guard_temp_force: \"tx temp\" on the USB console only (%s)" % force)
-    ok('"temp",' in body(guard, "tx_guard_console_ok"), "tx_guard_console_ok: \"temp\" USB only")
+    ok('"temp", "volt",' in body(guard, "tx_guard_console_ok"), "tx_guard_console_ok: \"temp\" and \"volt\" USB only")
+    force = [(p.relative_to(root).as_posix(), re.findall(r"\btx_guard_supply_force\((\w+, \w+\(\)|[^()]*)\)", s)) for p, s in files.items()
+             if p.name != "tx_guard.c" and "tx_guard_supply_force" in s]
+    ok(force == [("remote/dsp_cmd.c", ["v, remote_local()"])], "tx_guard_supply_force: \"tx volt\" on the USB console only (%s)" % force)
+    ok(guard.count("ps.forced1 - 1") == 3 and guard.count("ps.forced1") == 4 and "r = ps.forced1 - 1;" in body(guard, "supply_high") and
+       "if (ps.forced1 - 1 > r)" in body(guard, "supply_high"), "\"tx volt\": the higher of the two, for \"too high\" alone")
     ok("pa.forced1 - 1 > c" in body(guard, "tx_guard_temp_feed"), "tx_guard_temp_feed(): the hotter of the two")
     # RF POWER is kept as the operator set it, under Max TX Power; what holds it now is asked at every drive
     ui = strip_comments((root / "app/radio_ui.c").read_text())

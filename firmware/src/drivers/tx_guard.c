@@ -42,6 +42,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_TEMP_SENSOR] = "PA temperature sensor",
     [TXG_TEMP_STALE] = "PA temperature not read",
     [TXG_SUPPLY] = "supply voltage too low",
+    [TXG_SUPPLY_HIGH] = "supply voltage too high",
 };
 
 const char *tx_guard_why_text(int why)
@@ -424,6 +425,44 @@ int tx_guard_set_max_power_batt(int pct)
     return 0;
 }
 
+/* ------------------------------------------------ TX Delay (tx_guard.h) */
+
+static uint8_t delay_step[TXG_DLY_N];
+
+int tx_guard_delay_ms_of(int step)
+{
+    return step >= 1 && step <= 5 ? 5 + 5 * step : 0;
+}
+
+int tx_guard_delay_group(uint32_t hz)
+{
+    return hz < 50000000u ? TXG_DLY_HF : hz < 60000000u ? TXG_DLY_50 : hz < 100000000u ? TXG_DLY_70
+        : hz < 300000000u ? TXG_DLY_144 : TXG_DLY_430;
+}
+
+const char *tx_guard_delay_name(int group)
+{
+    static const char *const name[TXG_DLY_N] = { "HF", "50", "70", "144", "430" };
+
+    return group >= 0 && group < TXG_DLY_N ? name[group] : "?";
+}
+
+void tx_guard_set_delay(int group, int step)
+{
+    if (group >= 0 && group < TXG_DLY_N)
+        delay_step[group] = tx_guard_delay_ms_of(step) ? (uint8_t)step : 0;
+}
+
+int tx_guard_delay_step(int group)
+{
+    return group >= 0 && group < TXG_DLY_N ? delay_step[group] : 0;
+}
+
+int tx_guard_delay_ms(uint32_t hz)
+{
+    return tx_guard_delay_ms_of(tx_guard_delay_step(tx_guard_delay_group(hz)));
+}
+
 int tx_guard_max_power_batt_of(int saved)
 {
     return saved >= 1 && saved <= TX_GUARD_BATT_MAX_PCT ? saved : TX_GUARD_BATT_MAX_PCT;
@@ -723,6 +762,7 @@ static volatile struct {
     int vdl, level1;                    /* the last VDL + 1; the filtered one + 1 */
     int low, none;                      /* readings at or under the lowest threshold in this transmission; TXG_SUPPLY */
     int miss;                           /* ... under what external DC gives */
+    int high, good, forced1;            /* readings too high (up to TX_GUARD_HIGH_N); good ones in a row since; "tx volt" + 1 */
     int th[4], cal;
     unsigned polls;
     int told, power1;
@@ -1122,6 +1162,8 @@ int tx_guard_latched(void)
         return TXG_TEMP_STALE;
     if (ps.armed && ps.none)
         return TXG_SUPPLY;
+    if (ps.armed && ps.high >= TX_GUARD_HIGH_N)
+        return TXG_SUPPLY_HIGH;
     if (st.swr_latch)
         return TXG_HIGH_SWR;
     if (st.tot_latch)
@@ -1992,6 +2034,30 @@ int tx_guard_supply_cal(const uint8_t *b)
     return 1;
 }
 
+/* a new reading of the supply: too high? (tx_guard.h) */
+static void supply_high(int r)
+{
+    if (ps.forced1 - 1 > r)
+        r = ps.forced1 - 1;             /* the higher of the two */
+    if (r >= TX_GUARD_VDL_HIGH) {
+        ps.good = 0;
+        if (ps.high < TX_GUARD_HIGH_N && ++ps.high == TX_GUARD_HIGH_N && st.keyed)
+            note_set("TX off:", tx_guard_why_text(TXG_SUPPLY_HIGH));
+    } else if (ps.high >= TX_GUARD_HIGH_N && r >= TX_GUARD_VDL_HIGH_BACK) {
+        ps.good = 0;                    /* not low enough again */
+    } else if (ps.high && ++ps.good >= TX_GUARD_HIGH_N) {
+        ps.high = ps.good = 0;
+    }
+}
+
+int tx_guard_supply_force(int counts, int local)
+{
+    if (!local || counts < -1 || counts > 1023)
+        return -1;
+    ps.forced1 = counts + 1;
+    return 0;
+}
+
 void tx_guard_supply_feed(uint32_t ms, uint32_t word, uint32_t age, int power, unsigned polls, uint32_t power_age)
 {
     int r = (int)(word & 0x3FF);
@@ -1999,6 +2065,7 @@ void tx_guard_supply_feed(uint32_t ms, uint32_t word, uint32_t age, int power, u
     if (word >> 16 && word != ps.word) {        /* a new VDL */
         ps.age = age;
         ps.vdl = r + 1;
+        supply_high(r);
         if (r >= TX_GUARD_VDL_FULL)
             ps.level1 = 0;              /* no sample, or past the scale: not known */
         else if (!ps.level1 || r < ps.level1 - 1)
@@ -2087,6 +2154,8 @@ void tx_guard_supply(struct tx_guard_supply *s)
     for (int i = 0; i < 4; i++)
         s->th[i] = ps.th[i];
     s->none = ps.armed && ps.none;
+    s->high = ps.armed ? ps.high : 0;
+    s->forced = ps.forced1 - 1;
 }
 
 const char *tx_guard_ceiling_text(void)
@@ -2216,7 +2285,7 @@ uint8_t tx_guard_drive_of(const uint8_t *t, int pct)
  * not known any more */
 static int held_at_min(void)
 {
-    return st.folded || st.temp_down || (pa.armed && (pa.late || pa.odd));
+    return st.folded || st.temp_down || (pa.armed && (pa.late || pa.odd)) || (ps.armed && ps.high);
 }
 
 uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand)
@@ -2378,7 +2447,7 @@ int tx_guard_console_ok(const char *word, int local)
 {
     static const char *const usb_only[] = {
         "on", "unlock", "sub", "subcmd", "flash", "drive", "bias", "level", "power", "ref", "bench4m",
-        "temp",
+        "temp", "volt",
     };
 
     if (local || !word)

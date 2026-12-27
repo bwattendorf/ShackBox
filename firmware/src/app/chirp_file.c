@@ -438,6 +438,8 @@ static int apply(void)
         vPortFree(text);
     }
     vPortFree(ext_old);
+    if (ext_ok)
+        memory_reload_ext();            /* the channels keep the extras just written */
     LOGI("%s: %d channels imported (%d receive-only); %s %s", CHIRP_FILE, applied, job->imp.rx_only,
          MEMEXT_FILE, ext_ok ? "written" : "NOT written");
     return CHIRP_F_APPLIED;

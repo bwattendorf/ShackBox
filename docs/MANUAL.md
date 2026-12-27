@@ -127,7 +127,7 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power-d
 | PSKReporter spotting | Coming | OFF by default. Reports what your decoders hear to the public PSKReporter map, over Wi-Fi ([PSKReporter](#pskreporter)) |
 | Holiday Morse greeting | Coming | On 24 and 25 December (local date), "HAPPY HOLIDAYS DE" and your call in Morse at switch-on, through the speaker only. It never keys the radio |
 | Transmit band plans by country | Coming | US, Japan, UK, EU and a narrowest plan, picked from the radio's own code ([Band and legal notes](#band-and-legal-notes)) |
-| MULTI: MONITOR and TPF | Coming | Shown as "not yet": there is no audio path for them yet |
+| MULTI: MONITOR and TPF | Yes | MONITOR sets the transmit monitor level (heard while transmitting); RTTY's TPF is the twin-peak filter. Both live (`dsp/mon.c`, `dsp/tpf.c`) |
 | Web PTT | Coming | Not yet tried on a radio; leave it OFF ([Web PTT](#web-ptt)) |
 | 4 m (70 MHz) | Coming | UK plan only, locked until bench-checked |
 | Network Terminal mode (DV GW > TERM) | Coming | Talk to a linked D-STAR, DMR, YSF or M17 network on the radio's own microphone; the radio never keys on the air. TERM on, Transmit ON, a 3-minute talk limit ([Network Terminal mode](#network-terminal-mode)) |
@@ -243,6 +243,31 @@ These levels have not been set against a real microphone yet: check on the
 bench (dummy load, 1 %) that normal speech keys it, that the room's noise
 and the speaker do not, and that it lets go after the delay.
 
+### TX Delay, for an external amplifier: SET > Function > TX Delay
+
+**Status: built and tested on a computer only. Do not connect an amplifier
+yet:** we have not proven which of the radio's transmit lines the SEND socket
+follows, so check it on an oscilloscope first (into a dummy load, without
+the amplifier): the socket must switch before the RF starts, and the RF must
+stop before it switches back.
+
+An amplifier's relay needs time to switch over. If RF reaches it before,
+its contacts burn. TX Delay makes the radio switch its transmit lines first
+and wait 10, 15, 20, 25 or 30 ms before it sends anything. There is a row for
+each of **HF, 50, 70, 144 and 430** MHz; the band you transmit on decides.
+They are all **OFF** on a new install. Touch a row to step it.
+
+- Everything starts later by that time and nothing is cut off: the CW
+  keyer, the digital voice modes, FT8 and the others start after it. In
+  voice, begin to speak a moment after you press the PTT, as always.
+- With BK-IN, each time the radio goes back to transmit there is a new
+  delay before the first dot or dash.
+- The delay counts as transmitting for the time-out timer: no transmission
+  gets longer.
+- Going back to beta.4 or before: put every TX Delay row to OFF first. With
+  one on, the older version cannot read the settings and starts with its
+  own defaults, Transmit OFF.
+
 ### What else protects the transmitter
 
 These hold for every transmission, whatever page started it:
@@ -270,6 +295,12 @@ These hold for every transmission, whatever page started it:
   voltage too low"). A battery so flat that it gives way three times in one
   transmission ends it. The exact voltages are set in each radio at the
   factory; the USB console's `tx st` shows yours.
+- **High supply voltage.** From 15.9 V the radio does not transmit ("supply
+  voltage too high"), and a transmission ends after about a third of a
+  second. It comes back by itself under 15.5 V. This protects against a wrong
+  or faulty supply only while the radio still works: never connect more than
+  the 13.8 V DC (15.9 V at most) the radio is made for. Not yet checked
+  against a voltmeter on the radio.
 - **PA protection** (from Open705): too much reflected power or PA current
   folds the drive back, or ends the transmission.
 - **Time-out timer.** 3 minutes by default (1 to 30 minutes at SET >
@@ -928,7 +959,7 @@ the scanner.
 | Control | What it does |
 |---|---|
 | MAIN dial | Tunes; on a list page, moves the selection or a value |
-| MULTI dial | Push: the MULTI popup (RF POWER, MIC GAIN, COMP, KEY SPEED, CW PITCH, BK-IN delay and the like, by mode); turn: the value picked. **MONITOR** and RTTY's **TPF** show "not yet" and do not change: there is no audio path for them yet. With the scope's REF or grid picked, it sets them |
+| MULTI dial | Push: the MULTI popup (RF POWER, MIC GAIN, COMP, KEY SPEED, CW PITCH, BK-IN delay and the like, by mode); turn: the value picked. **MONITOR** sets the transmit monitor level (heard while transmitting) and RTTY's **TPF** turns the twin-peak filter on or off; both are live. With the scope's REF or grid picked, it sets them |
 | AF knob | Volume. Push: RF GAIN / SQL (see [The squelch](#the-squelch)). It works on the menu pages too |
 | MENU | The MENU pages (three pages of tiles) |
 | FUNCTION | The FUNCTION popup (or closes a popup) |
@@ -940,7 +971,8 @@ the scanner.
 | MIC UP/DN | Tuning steps |
 | SPEECH | Instant replay: press and let go to play the last seconds heard; hold 1 s to save them (see [Instant replay](#instant-replay)) |
 | CALL | "not yet", unless SET > Function > Emergency Key is set (see [EMERGENCY](#emergency)) |
-| TWIN PBT push, MIC V/M, MIC 4th key | "not yet" |
+| MIC V/M | To a memory channel (the one recalled last, else the first stored) and back to the VFO, each with its repeater shift, tone and FM width |
+| TWIN PBT push, MIC 4th key | "not yet" |
 | XFC | Held: listen on the transmit frequency; with SPLIT on, turn the dial to move it |
 | VOX | VOX ON / OFF ([VOX](#vox-the-vox-key)) |
 | AUTO TUNE | "not yet" |
@@ -1121,6 +1153,7 @@ The rows, top to bottom:
 | PTT Lock | While ON, the mic, Bluetooth PTT and the key jack key nothing. OFF at every start | Tested on the radio (earlier build) |
 | Busy Lockout | FM and DV: the PTT refused while the channel is busy, OFF by default ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) | Transmit: bench only |
 | Time-Out Timer | 3 minutes by default, 1 to 30 | Tested on the radio (earlier build) |
+| TX Delay HF, 50, 70, 144, 430 | A wait of 10 to 30 ms before the RF, for an external amplifier; OFF by default ([TX Delay](#tx-delay-for-an-external-amplifier-set--function--tx-delay)). No amplifier before the scope check | Tested on a computer only |
 | VOX Gain, Anti VOX, VOX Delay | VOX's settings ([VOX](#vox-the-vox-key)); VOX itself is the VOX key | Transmit: bench only |
 | **Auto TX minutes** | The automatic sources' watchdog (FT8, the CW keyer, RTTY, Web PTT): with no touch on the radio for this long they stop. 10 minutes by default; steps 1, 2, 3, 5, 10, 15, 20, 30, 45, 60 | Transmit: bench only |
 | TX Protection | Shows a latched SWR trip or fault, and clears it (let go of the PTT first) | Transmit: bench only |
@@ -1357,9 +1390,9 @@ radio check pending**.
 #### SET > Voice Modes
 
 ShackBox's own group: the AGC and the filter kept for each of LSB, USB, AM
-and FM, WFM stereo or mono, and the SSB transmit bandwidth. MONITOR,
-tones, offset, VOX and TX EQ say "not yet". Status: **PC-tested, radio
-check pending**.
+and FM, WFM stereo or mono, and the SSB transmit bandwidth. MONITOR (the
+transmit monitor level) is live; tones, offset, VOX and TX EQ say "not
+yet". Status: **PC-tested, radio check pending**.
 
 #### SET > Setup Wizard
 
@@ -1409,10 +1442,18 @@ POWER, and never widens the band plan: it leaves Transmit as it is
 #### MEMORY
 
 MENU > MEMORY. The memory channels: touch one to tune to it; **WRITE**
-stores the frequency, mode and name now; **CLEAR** empties a channel
-(SURE? to confirm). A channel holds a frequency, a mode and a name only (no
-offset or tone). Kept in `\SHACKBOX\CONFIG\MEMORY.CSV`. Status: **Tested on
-the radio** (earlier build).
+stores the frequency and mode now (its name stays), with its repeater
+shift (DUP-/DUP+ and the offset), its CTCSS or DCS tone and squelch and
+its FM-N width on FM and the digital voice modes; **CLEAR** empties a
+channel (SURE? to confirm). Tuning to a channel sets all of these on the
+radio, the way you would by hand -- it never keys up by itself (the
+transmit check still decides when PTT is pressed). The list shows a short
+tag for each channel's shift and tone (`-`, `+`, `T`, `TSQL`, `DCS`, `N`).
+The frequency, mode and name are kept in `\SHACKBOX\CONFIG\MEMORY.CSV`;
+the shift, tone and width beside them in `\SHACKBOX\CONFIG\MEMEXT.CSV`,
+the same file the CHIRP import writes. Status: **Not yet tested on the
+radio** (the extras are new in this build; earlier builds held frequency,
+mode and name only).
 
 #### MEMORY > CHIRP
 
@@ -1437,12 +1478,16 @@ start; the old copy is kept as `CHIRP.OLD`.)
   file is there).
 - **BACK** (or EXIT) closes the panel.
 
-A memory channel still holds a frequency, a mode and a name. What else the
-file had (duplex and offset, tones and DCS, skip, narrow, the receive-only
-mark, the comment) is kept beside it in `\SHACKBOX\CONFIG\MEMEXT.CSV`, but
-the radio does not use those yet: a recall sets frequency and mode only.
-The receive-only mark is a note, not a lock; the transmit check decides
-when PTT is pressed, as for any frequency.
+What the file had is kept beside the channel in
+`\SHACKBOX\CONFIG\MEMEXT.CSV`. The radio now uses the repeater shift
+(duplex and offset), the CTCSS/DCS tone and squelch and the FM-N width
+when a channel is recalled; the skip, the receive-only mark and the
+comment are kept in the file but the radio does not act on them. The
+receive-only mark is a note, not a lock; the transmit check decides when
+PTT is pressed, as for any frequency. When you re-store a channel with
+WRITE, its line is written fresh from the radio (any comment the import
+had on it is dropped); channels you do not re-store keep their line as it
+was.
 
 An import never touches the transmit switch, the power cap or the band
 limits, and never tunes the radio. CHIRP itself does not support the
@@ -1455,6 +1500,34 @@ it to `\SHACKBOX\CONFIG`), was imported: the preview named channels
 and wrote them. Not yet tried with a file from a real CHIRP.
 
 ![MEMORY > CHIRP: what IMPORT would do, before anything is written](../site/manual/img/chirp-import.png)
+
+#### Browser tools on the site
+
+A few jobs are easier on a big screen with a keyboard. ShackBox puts four
+browser tools on its website at `https://shackbox.app/tools/`, the same
+tools the radio serves from its own Wi-Fi page, so you can use them with no
+radio. Each runs entirely in your browser: your files are read with a file
+picker and leave as downloads; nothing is uploaded and nothing is fetched.
+
+- **Code plug builder.** One code plug for every mode (FM, D-STAR, DMR,
+  YSF, P25, NXDN, M17). Drop in your AnyTone, OpenGD77, Icom or CHIRP
+  exports and it merges them into the card files. It also exports back to
+  CHIRP, AnyTone, OpenGD77, an Icom D-STAR repeater list, an **Icom memory
+  CSV** (CS-705 / the IC-705's `Csv\MemoryCh`) and a **Yaesu FTM-6000 ADMS
+  CSV** (analog FM/AM), plus a plain report of what each radio's file cannot
+  hold. The two Yaesu/Icom-memory exports are written from the published
+  file descriptions; they have not been checked against a real CS-705, IC-705
+  or ADMS, so load the result into the radio's own software and look before
+  you rely on it.
+- **Map maker.** Turns an OpenStreetMap `.osm.pbf` extract into a ShackBox
+  offline map file for the MAP app.
+- **Presets editor.** Edits your `PRESETS.TXT` one-tap presets.
+- **Theme editor.** Designs a theme file for a card pack, previewed at the
+  radio's real screen size.
+
+The card files these make go in `\SHACKBOX\CONFIG` (or `\SHACKBOX\MAPS` for
+a map). Nothing a code plug or preset holds lets the radio transmit where it
+may not: the transmit guard checks every channel again at key-up.
 
 #### The squelch
 
@@ -1649,7 +1722,7 @@ duplex: one call at a time.
 
   | NET | second key | MOD | HOST |
   | --- | --- | --- | --- |
-  | DExtra (D-STAR) | the reflector, typed: XRF and three digits | the next module | its host, typed |
+  | DExtra (D-STAR) | the reflector, typed: `XRF012` or `XLX307` | the next module | its host, typed |
   | YSF, P25 | REFL: the list of rooms or reflectors | none: it says so | SERVER, typed |
   | M17 | REFL: the list | the next module | SERVER, typed |
   | NXDN | REFL: the list; its number becomes the TG | none | SERVER, typed |
@@ -1658,6 +1731,21 @@ duplex: one call at a time.
   The list is `DVDIR.BIN` on the card (as SETUP > LIST); without that file
   the page says so. In HOST you can also type a name from your own
   `REFLECT.CSV`.
+- **D-STAR reflectors.** With NET = DExtra, REFLECTOR takes an **XRF** name
+  (XRF + three digits, such as `XRF012`) or an **XLX** name (XLX + three
+  characters, such as `XLX307`), and MODULE the module letter. XLX
+  reflectors run the DExtra protocol, so the radio links them the same way;
+  an XLX reflector has no `xreflector.net` name, so give its HOST (typed, or
+  in `\SHACKBOX\CONFIG\REFLECT.CSV`). In DV GW SETUP's **LIST** (the DV
+  network directory), XRF and XLX reflectors are pickable; **REF** and
+  **DCS** are shown greyed. ShackBox does not link **REF** (DPlus): a DPlus
+  reflector links only a call sign registered in the D-STAR "US Trust"
+  gateway system, which the radio cannot arrange on its own ("REF: needs
+  D-STAR registration"). It does not link native **DCS** either: no openly
+  published description of the DCS link exists to build it from ("DCS: no
+  open link protocol"). An XLX reflector's **DMR** or **Fusion (YSF)** side
+  can still be reached by setting NET to DMR or YSF and pointing it at the
+  XLX reflector's DMR / YSF address and module.
 - **P25 and NXDN** reflectors use no password: LINK joins the reflector
   over Wi-Fi (type its SERVER and PORT, and for NXDN a TG; no server list
   is shipped) and HEARD/RECENT show who is talking.
@@ -2217,8 +2305,8 @@ DSC audio.**
 
 #### CONTEST
 
-DIGITAL > CONTEST: a contest log on the radio, logging only (no keyer here;
-it never tunes or keys).
+DIGITAL > CONTEST: a contest log on the radio, logging only (it never tunes
+or keys; the CW keyer's memories are on the KEYER page).
 
 - **The contest** (top left; touch to step; only while the log is empty):
   FIELD DAY, RST + SERIAL, RST + STATE, RST + ZONE, GRID SQUARE.
@@ -2230,10 +2318,15 @@ it never tunes or keys).
   (green); ENT logs it with the radio's frequency and mode and the GPS's
   time.
 - **MODE:** logs FT8, FT4, RTTY or PSK31 by hand, for data sent on SSB.
+- **BONUS** (Field Day only): your Field Day bonus points. It opens the
+  keyboard with the current claims as short codes (`EMERG 4 MEDIA
+  YOUTH 3 ...`); the score and the Cabrillo claimed score follow. The codes
+  are in [CONTEST](../firmware/docs/CONTEST.md).
 - **DEL** (twice within 4 s) removes the last contact. **NEW** (twice)
   keeps this log and starts another. **EXPORT** writes Cabrillo 3.0 and
   ADIF.
-- The score, QSO count and rate (the last 10 and 60 minutes) are shown.
+- The score (Field Day: points x power + bonus), QSO count and rate (the
+  last 10 and 60 minutes) are shown.
 
 The log is `\SHACKBOX\LOGS\CONTEST.TXT`, appended a line at a time and read
 back when the page opens; 500 contacts a log. Status: **PC-tested, radio
@@ -3362,6 +3455,12 @@ over Wi-Fi, as a receiving station. Nothing goes on the air.
 - **OFF by default**, also after a settings reset and on a card from an
   older build. Nothing is sent until you set the row to ON.
 - The USB console's `pskrep` shows its state.
+- **Modes:** FT8, FT4, JT65 and WSPR are reported today. RC1 added the
+  glue to report JT9 and the free-text modes (PSK, RTTY, Olivia, CW) too,
+  taking a station's call only where the text makes it certain (after a
+  "DE", or a "CQ <call>" opening); those are not wired into the reporter
+  yet (JT9 is a card app, and the free-text pages feed a screen), so they
+  start reporting once the laptop connects them.
 
 Status: **PC-tested, radio check pending**: nothing has been sent to
 PSKReporter from a radio yet.
@@ -3425,7 +3524,25 @@ its own and has no transmit key.
   dimmed, and a touch on it says so. **NXDN shows who is talking but has
   no sound yet** ("IDs only"): the voice inside its network packets has no
   published description. AllStar and EchoLink wait on
-  their networks' terms.
+  their networks' terms, and neither is in the firmware as a page yet.
+  **EchoLink (not built in yet):** the library is there. When it is finished,
+  the radio's own microphone and speaker talk to one EchoLink station or room
+  over Wi-Fi (no RF, no cross-mode), OFF until you turn it on and enter your
+  own validated EchoLink call sign and password in
+  `\SHACKBOX\CONFIG\ECHOLINK.TXT`.
+  **AllStar Link (over Wi-Fi, not built in yet).** ShackBox carries the wire
+  side of an AllStar node (crates/iax2, written from RFC 5456 and G.711) and,
+  on this card, the config file and the safety gate for it. When it is
+  finished it will be a "network node": the radio's own microphone and
+  speaker talk to an AllStar node or hub over Wi-Fi, and **nothing is keyed on
+  the air** (like Network Terminal). Its settings live in
+  `\SHACKBOX\CONFIG\ALLSTAR.TXT` (`ON=`, `NODE=` your own node number,
+  `SERVER=` the registration server, `PORT=` usually 4569, `PASSWORD=` your
+  own portal password; the password is private and never written to a log or
+  a bug report). It starts **OFF**, and in this release it **will not connect
+  at all**: ShackBox has not yet had AllStarLink's answer about third-party
+  node software (docs/ALLSTAR_TERMS.md). Only your own node number and
+  password are ever used, and only once that answer is recorded.
 - **Your saved rooms** (FAVORITES) are kept in
   `\SHACKBOX\CONFIG\NETVOICE.TXT`, one line per room:
   `NET;LABEL;HOST;ROOM`. HOST is the server, with `:port` only when it
@@ -4218,7 +4335,7 @@ Status: **tested on a PC and in the simulator, not yet on a radio.**
 | Transmit refused with TEST FPGA in the status bar | The card's `FPGATEST.BIN` is not this release's. Put the release's file back, or set SET > Function > FPGA to Stock, and restart |
 | "no operator: touch a key" after a power-on | On purpose: whatever keys by itself or from away waits for a touch on the radio after every start |
 | The USB console's `fpga stock` says "no \"fpga try\" trial to end" | On purpose: switching a running radio's FPGA froze the receiver. Use SET > Function > FPGA, then restart |
-| MULTI's MONITOR or TPF says "not yet" | On purpose: there is no audio path for them yet |
+| MONITOR heard only while transmitting | On purpose: it is the transmit monitor, so there is nothing to hear on receive |
 | An SWR trip that will not clear | Fix the antenna, let go of PTT, then SET > Function > TX Protection |
 | A page's file is not read | 8.3 name, right folder (`\SHACKBOX\CONFIG` for most), plain text. The log (`LOG.TXT`) says which line was skipped and why |
 | Settings lost | They are written at switch-off: switch off with POWER, do not pull the battery. SET > SD Card > Save copy keeps a spare |
@@ -4249,8 +4366,8 @@ These are the release notes' known issues, from v0.6.0-beta.0 on.
 - **Web PTT:** leave it OFF.
 - **S-meter in FM on 2 m and 70 cm** can read S9 or more on an empty
   channel. Use it to compare, not as a signal level.
-- **MULTI menu:** MONITOR and RTTY's TPF show "not yet" (no audio path for
-  them yet).
+- **MULTI menu:** MONITOR sets the transmit monitor level (heard only
+  while transmitting); RTTY's TPF is the twin-peak filter. Both are live.
 - **USB console:** `log all` can go unanswered after the radio has run a
   while. `fpga stock` is refused: use SET > Function > FPGA and restart.
 - **Start screen:** the main screen can show briefly before and after the

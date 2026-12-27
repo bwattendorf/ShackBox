@@ -771,7 +771,10 @@ struct settings {
     uint8_t pad_j02[4];                   /* 976..979: job 02 */
     uint8_t pad_j03[4];                   /* 980..983: job 03 */
     uint8_t pad_j04[4];                   /* 984..987: job 04 */
-    uint8_t pad_j05[4];                   /* 988..991: job 05 */
+    /* 988..991: job 05 (the DVRef lists fetched by the radio, app/dvref_cfg.h) */
+    uint8_t dvref_auto;                   /* 988: DVREF_AUTO_ON is ON, anything else OFF */
+    uint8_t dvref_lists;                  /* 989: which lists, a bit each; 0 none */
+    uint8_t pad_j05r[2];                  /* 990..991: job 05 reserved (0) */
     uint8_t pad_j06[4];                   /* 992..995: job 06 */
     uint8_t pad_j07[4];                   /* 996..999: job 07 */
     uint8_t pad_j08[4];                   /* 1000..1003: job 08 */
@@ -782,7 +785,12 @@ struct settings {
     uint8_t pad_j13[4];                   /* 1020..1023: job 13 */
     uint8_t pad_j14[4];                   /* 1024..1027: job 14 */
     uint8_t pad_j15[4];                   /* 1028..1031: job 15 */
-    uint8_t pad_j16[4];                   /* 1032..1035: job 16 */
+    /* 1032..1034 (job 16): SET > Function > TX Delay, one nibble a band
+     * group (TXG_DLY_*: HF 0x0F of the first, 50 0xF0, 70, 144, 430):
+     * 1..5 10 15 20 25 30 ms, anything else (every file before it, a
+     * reset) OFF */
+    uint8_t tx_delay[3];
+    uint8_t pad_j16;                      /* 1035 */
 };
 
 
@@ -888,6 +896,10 @@ void settings_dv_call_migrate(struct settings *s);
  * it). 0 or an E_ code (E_NOFILE: no copy). */
 int settings_copy_save(void);
 int settings_copy_load(void);
+/* SET > Others > Reset: every setting back to its fresh-install default,
+ * Transmit OFF (it can never leave it ON), the start count kept. Saved at
+ * the remote task's next turn. RAM only, so always 0. Any task. */
+int settings_reset(void);
 /* A file sent by the console's "put", @size bytes at @file, before it is
  * written: a good settings file, whatever its name, has its Transmit turned
  * OFF (1; the CRC made again), so that nobody away from the radio turns it

@@ -477,10 +477,12 @@ static void on_setup_close(lv_event_t *e)
 static const char *grey_text(int g)
 {
     switch (g) {
-    case DVG_XLX_DMR:   return tr(STR_HOTSPOT_LIST_XLX_DMR);
-    case DVG_FCS:       return tr(STR_HOTSPOT_LIST_FCS_NOT_BUILT);
-    case DVG_NOT_BUILT: return tr(STR_HOTSPOT_LIST_NOT_BUILT);
-    default:            return 0;
+    case DVG_XLX_DMR:     return tr(STR_HOTSPOT_LIST_XLX_DMR);
+    case DVG_FCS:         return tr(STR_HOTSPOT_LIST_FCS_NOT_BUILT);
+    case DVG_REF_REG:     return tr(STR_HOTSPOT_LIST_REF_REG);
+    case DVG_DCS_NOPROTO: return tr(STR_HOTSPOT_LIST_DCS_NOPROTO);
+    case DVG_NOT_BUILT:   return tr(STR_HOTSPOT_LIST_NOT_BUILT);
+    default:              return 0;
     }
 }
 
@@ -1084,6 +1086,7 @@ static int rf_why_line(char *t, int size, const struct hs_status *s)
         case TXG_HOT: case TXG_TEMP_SENSOR: case TXG_TEMP_STALE:
                                 w = tr(STR_HOTSPOT_RFW_HOT); break;
         case TXG_SUPPLY:        w = tr(STR_HOTSPOT_RFW_SUPPLY); break;
+        case TXG_SUPPLY_HIGH:   w = tr(STR_HOTSPOT_RFW_SUPPLY_HIGH); break;
         case TXG_BATTERY:       w = tr(STR_HOTSPOT_RFW_BATT); break;
         case TXG_BUDGET: case TXG_TOO_SOON: case TXG_NO_REPLY:
             w = tr(STR_HOTSPOT_RFW_LIMIT); break;

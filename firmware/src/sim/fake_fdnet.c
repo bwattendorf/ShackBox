@@ -312,3 +312,21 @@ void udp_bcast_info(struct udp_bcast_info *i)
     i->sent = ub.sent;
     i->received = ub.received;
 }
+
+/* the web page's JSON feed and log: the stand-in writes an empty object,
+ * so a build without the real library links and the page shows nothing
+ * (the real feed is tested with the PC build, test_fd_net + crates/fdnet) */
+int sbx_fdnet_feed_json_in(void *w, const struct sbx_fdnet_feed_in *in, uint32_t from, uint8_t *out, int cap)
+{
+    (void)w, (void)in, (void)from;
+    if (!out || cap < 2)
+        return 0;
+    out[0] = '{';
+    out[1] = '}';
+    return 2;
+}
+
+int sbx_fdnet_log_json_in(void *w, const struct sbx_fdnet_feed_in *in, uint32_t from, uint8_t *out, int cap)
+{
+    return sbx_fdnet_feed_json_in(w, in, from, out, cap);
+}

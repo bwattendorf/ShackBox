@@ -374,6 +374,127 @@ void contest_book_clear(struct contest_book *b)
     b->set.power = CONTEST_PWR_QRP_NATURAL;
 }
 
+void contest_bonus_set(struct contest_book *b, int kind, uint32_t count)
+{
+    if (kind < 0 || kind >= CONTEST_BONUS_N)
+        return;
+    b->bonus[kind] = count > 0xFFFF ? 0xFFFF : (uint16_t)count;
+}
+
+int contest_bonus_get(const struct contest_book *b, int kind, uint32_t *count)
+{
+    if (kind < 0 || kind >= CONTEST_BONUS_N)
+        return 0;
+    if (count)
+        *count = b->bonus[kind];
+    return b->bonus[kind] > 0;
+}
+
+/* the bonus codes, in kind order (shackbox_contest.h sbx_fd_bonus); the
+ * counted ones (a number follows) are marked in bonus_counted */
+static const char *const bonus_code[CONTEST_BONUS_N] = {
+    "EMERG", "MEDIA", "PUBLIC", "INFO", "MSGSM", "MSGS", "SAT", "ALTPWR",
+    "BULLETIN", "EDU", "ELECTED", "AGENCY", "GOTA", "COACH", "WEB", "YOUTH",
+    "SOCIAL", "SAFETY", "SITE",
+};
+
+const char *contest_bonus_code(int kind)
+{
+    return kind >= 0 && kind < CONTEST_BONUS_N ? bonus_code[kind] : "";
+}
+
+int contest_bonus_kind(const char *code)
+{
+    char t[16];
+
+    contest_norm(code, t, sizeof t);
+    for (int k = 0; k < CONTEST_BONUS_N; k++)
+        if (!strcmp(t, bonus_code[k]))
+            return k;
+    return -1;
+}
+
+int contest_bonus_counted(int kind)
+{
+    /* emergency transmitters, messages handled, GOTA contacts, youth */
+    return kind == 0 || kind == 5 || kind == 12 || kind == 15;
+}
+
+int contest_bonus_text(const struct contest_book *b, char *out, int size)
+{
+    char t[24];
+    int n = 0;
+
+    if (size < 1)
+        return 0;
+    out[0] = 0;
+    for (int k = 0; k < CONTEST_BONUS_N; k++) {
+        if (!b->bonus[k])
+            continue;
+        if (contest_bonus_counted(k))
+            format(t, sizeof t, "%s%s %u", n ? " " : "", bonus_code[k], (unsigned)b->bonus[k]);
+        else
+            format(t, sizeof t, "%s%s", n ? " " : "", bonus_code[k]);
+        if (n + (int)strlen(t) >= size - 1)
+            break;
+        for (const char *p = t; *p; p++)
+            out[n++] = *p;
+    }
+    out[n] = 0;
+    return n;
+}
+
+int contest_bonus_parse(struct contest_book *b, const char *text, int *bad)
+{
+    char t[CONTEST_TYPED_MAX * 2 + 2];
+    int n = contest_norm(text, t, sizeof t), i = 0, set = 0;
+
+    if (bad)
+        *bad = 0;
+    for (int k = 0; k < CONTEST_BONUS_N; k++)
+        b->bonus[k] = 0;
+    while (i < n) {
+        char word[16];
+        int w = 0, kind;
+        uint32_t count = 1;
+
+        while (i < n && t[i] == ' ')
+            i++;
+        while (i < n && t[i] != ' ') {
+            if (w < (int)sizeof word - 1)
+                word[w++] = t[i];
+            i++;
+        }
+        word[w] = 0;
+        if (!w)
+            break;
+        kind = contest_bonus_kind(word);
+        if (kind < 0) {
+            if (bad)
+                (*bad)++;
+            continue;
+        }
+        if (contest_bonus_counted(kind)) {      /* a number must follow */
+            int d = 0;
+
+            while (i < n && t[i] == ' ')
+                i++;
+            count = 0;
+            for (; i < n && is_digit(t[i]); i++, d++)
+                if (d < 7)
+                    count = count * 10 + (uint32_t)(t[i] - '0');
+            if (!d) {                           /* no number: not understood */
+                if (bad)
+                    (*bad)++;
+                continue;
+            }
+        }
+        contest_bonus_set(b, kind, count);
+        set++;
+    }
+    return set;
+}
+
 static int date_ok(uint32_t d)
 {
     static const uint8_t days[12] = { 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
@@ -463,6 +584,40 @@ int contest_sent(const struct contest_book *b, const char *mode, int serial, cha
         return 0;
     }
     return n;
+}
+
+void contest_keyctx(const struct contest_book *b, const char *mycall, const char *call, const char *mode,
+                    int serial, struct contest_keybuf *buf, struct sbx_kmem_ctx *c)
+{
+    const struct contest_preset *p = contest_preset(b->set.preset);
+    int i = 0, at, n;
+
+    memset(buf, 0, sizeof *buf);
+    memset(c, 0, sizeof *c);
+    format(buf->rst, sizeof buf->rst, "%s", contest_group(mode) == CONTEST_PHONE ? "59" : "599");
+    format(buf->exch, sizeof buf->exch, "%s", b->set.my_exch);
+    c->mycall = mycall && mycall[0] ? mycall : 0;
+    c->call = call && call[0] ? call : 0;
+    c->rst = buf->rst;
+    c->serial = serial > 0 ? (uint32_t)serial : 0;
+    c->exch = buf->exch[0] ? buf->exch : 0;
+    if (b->set.preset == CONTEST_FD) {              /* class and section from "1B CT" */
+        n = word(b->set.my_exch, &i, &at);
+        if (n > 0 && n < (int)sizeof buf->cls) {
+            memcpy(buf->cls, b->set.my_exch + at, (unsigned)n);
+            buf->cls[n] = 0;
+            c->class_ = buf->cls;
+        }
+        n = word(b->set.my_exch, &i, &at);
+        if (n > 0 && n < (int)sizeof buf->sect) {
+            memcpy(buf->sect, b->set.my_exch + at, (unsigned)n);
+            buf->sect[n] = 0;
+            c->section = buf->sect;
+        }
+    } else if (p && p->my_kind == SBX_K_GRID && b->set.my_exch[0]) {
+        format(buf->grid, sizeof buf->grid, "%s", b->set.my_exch);
+        c->grid = buf->grid;
+    }
 }
 
 void contest_rates(const struct contest_book *b, uint32_t now, uint32_t *per10, uint32_t *per60)
@@ -575,6 +730,19 @@ int contest_line_del(char *out, int size, const struct contest_qso *q)
     format(t, sizeof t, "X|%08u|%06u", (unsigned)q->date, (unsigned)q->time);
     puts_(&o, t);
     text_field(&o, q->call, CONTEST_CALL_MAX);
+    return seal(&o);
+}
+
+int contest_line_bonus(char *out, int size, int kind, uint32_t count)
+{
+    struct out o = { out, size, 0, 0 };
+    char t[40];
+
+    if (size < 1 || kind < 0 || kind >= CONTEST_BONUS_N)
+        return -1;
+    out[0] = 0;
+    format(t, sizeof t, "B|%d|%u", kind, (unsigned)count);
+    puts_(&o, t);
     return seal(&o);
 }
 
@@ -711,6 +879,17 @@ int contest_apply(struct contest_book *b, const char *line, int n)
             field_at(line, body, 3, q.call, sizeof q.call))
             return -1;
         return contest_book_remove(b, contest_book_find(b, &q)) ? -3 : CONTEST_L_DEL;
+    }
+    case 'B': {
+        uint32_t kind, count;
+
+        if (fields_in(line, body) != 3)
+            return -1;
+        if (field_at(line, body, 1, f, sizeof f) || number(f, &kind) || kind >= CONTEST_BONUS_N ||
+            field_at(line, body, 2, f, sizeof f) || number(f, &count) || count > 0xFFFF)
+            return -1;
+        contest_bonus_set(b, (int)kind, count);
+        return CONTEST_L_BONUS;
     }
     default:
         return -1;

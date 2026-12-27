@@ -463,6 +463,50 @@ static void times(void)
     CHECK_EQ(fd_net_unix(2026, 6, 0, 0, 0, 0), 0u);
 }
 
+#ifdef FDNET_REAL_LIB
+extern char *strstr(const char *haystack, const char *needle);   /* libc; lib.h does not declare it */
+/* the Field Day web page's JSON (docs/FIELDDAY_ENDPOINTS.md): the station's
+ * own class, section and power are given, the log is this node's; the feed
+ * has the board and dupe sheet, the log has each live contact. Off the
+ * network, both say so (-3). */
+static void web_feed(void)
+{
+    struct fd_net_station s;
+    uint8_t out[9000];
+    int n;
+
+    memset(&s, 0, sizeof s);
+    s.utc = 1782583200u;
+    s.call = "N0CALL";
+    s.transmitters = 1;
+    s.class_letter = 'B';
+    s.section = "CT";
+    s.max_mw = 5000;
+    s.natural = 1;
+    /* not on: refused */
+    power_off();
+    CHECK_EQ(fd_net_feed_json(&s, 0, out, sizeof out), -3);
+    CHECK_EQ(fd_net_log_json(&s, 0, out, sizeof out), -3);
+    /* on, a contact logged: the feed and log carry it */
+    CHECK_EQ(fd_net_start(3, &io, s.utc), 0);
+    CHECK_EQ(fd_net_log(s.utc, 14025, SBX_FDNET_CW, "K1ABC", "2A", "CT"), 0);
+    n = fd_net_feed_json(&s, 0, out, sizeof out);
+    CHECK(n > 0 && out[0] == '{');
+    out[n < (int)sizeof out ? n : (int)sizeof out - 1] = 0;
+    CHECK(strstr((char *)out, "N0CALL") != 0);          /* our station on the board */
+    CHECK(strstr((char *)out, "K1ABC") != 0);           /* the call on the dupe sheet */
+    n = fd_net_log_json(&s, 0, out, sizeof out);
+    CHECK(n > 0 && out[0] == '{');
+    out[n < (int)sizeof out ? n : (int)sizeof out - 1] = 0;
+    CHECK(strstr((char *)out, "K1ABC") != 0);           /* the contact in the log */
+    CHECK(strstr((char *)out, "\"3A\"") == 0);          /* their class is 2A, not 3A */
+    /* a setup that is not right: the library refuses it (-2) */
+    s.class_letter = 'Z';
+    CHECK_EQ(fd_net_feed_json(&s, 0, out, sizeof out), -2);
+    power_off();
+}
+#endif
+
 int main(void)
 {
     modes();
@@ -474,6 +518,9 @@ int main(void)
     full();
     numbered_on_after_restart();
     send_full_ok();
+#ifdef FDNET_REAL_LIB
+    web_feed();
+#endif
 #ifdef FDNET_SIM
     sim_net();
 #endif

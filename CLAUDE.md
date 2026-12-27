@@ -1022,6 +1022,7 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   /hamclock web page and HAMCLOCK.BIN (cloud/hamclock-app) show the same.
   Receive and Wi-Fi only; nothing transmits for it.
 
+- Fixing (release blocker): [Stock's transmit protections, all of them](docs/IDEAS.md#stocks-transmit-protections-all-of-them-release-blocker)
 - AllStar Link node (Bruce, 2026-12-23; [details](docs/IDEAS.md#allstar-link-node)):
   ShackBox as an AllStar node over Wi-Fi. On RF AllStar is plain analog
   FM; the link is IAX2 (IETF RFC 5456) carrying G.711 mu-law at 8 kHz over
@@ -2824,6 +2825,7 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
     ShackBox's own; the LGPL codec2 library stays unread).
   - Path A keyed only by radio_tx_ask(TXG_SRC_WEB) through tx_guard, radio
     mic muted; bench (Bruce, dummy load, 1 %, SDR not cabled) first.
+- Built, radio check pending: [Call alert: somebody is calling you, in every digital voice mode](docs/IDEAS.md#call-alert-somebody-is-calling-you-in-every-digital-voice-mode)
 
 #### Receive-only decoders
 

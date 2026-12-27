@@ -472,7 +472,7 @@ int cmd_rxcheck(int argc, char **argv)
 }
 
 /* the PA's temperature, the power source and the ceiling now, with why
- * (drivers/tx_guard.h); for "tx guard", "tx st" and "tx temp" */
+ * (drivers/tx_guard.h); for "tx guard", "tx st", "tx temp" and "tx volt" */
 static void readings_state(void)
 {
     static const char *const power[] = { "battery", "USB", "DC" };
@@ -489,7 +489,13 @@ static void readings_state(void)
     say("power source: %s; supply %d.%02d V (VDL %d)%s\n",
         s.power >= 0 && s.power <= 2 ? power[s.power] : "not known (the charger does not answer)",
         s.vdl_mv < 0 ? 0 : s.vdl_mv / 1000, s.vdl_mv < 0 ? 0 : s.vdl_mv % 1000 / 10, s.vdl,
-        s.none ? ", TOO LOW to transmit" : "");
+        s.none ? ", TOO LOW to transmit" : s.high >= TX_GUARD_HIGH_N ? ", TOO HIGH to transmit"
+        : s.high ? ", a reading too high: the drive at MIN" : "");
+    say("supply too high: from %d.%02d V (VDL %d), back under %d.%02d V\n", tx_guard_vdl_mv(TX_GUARD_VDL_HIGH) / 1000,
+        tx_guard_vdl_mv(TX_GUARD_VDL_HIGH) % 1000 / 10, TX_GUARD_VDL_HIGH, tx_guard_vdl_mv(TX_GUARD_VDL_HIGH_BACK) / 1000,
+        tx_guard_vdl_mv(TX_GUARD_VDL_HIGH_BACK) % 1000 / 10);
+    if (s.forced >= 0)
+        say("  TEST: \"tx volt %d\" in force for \"too high\" where it is the higher; \"tx volt off\" or a restart ends it\n", s.forced);
     if (s.cal)
         say("supply limits (the radio's own): full power from %d.%d V, 5 W at %d.%d..%d.%d V, none at %d.%d V\n",
             tx_guard_vdl_mv(s.th[0]) / 1000, tx_guard_vdl_mv(s.th[0]) % 1000 / 100,
@@ -514,6 +520,10 @@ static void guard_state(void)
         tx_guard_expert() ? "on" : "off", tx_guard_ptt_lock() ? "on" : "off", tx_guard_tot_min(),
         tx_guard_region_name(tx_guard_region()),
         tx_guard_held() == TXG_HOLD_NONE ? "no" : tx_guard_held() == TXG_HOLD_WAIT ? "waiting" : "until power-off");
+    say("TX Delay, ms: HF %d, 50 %d, 70 %d, 144 %d, 430 %d (0 OFF; SET > Function)\n",
+        tx_guard_delay_ms_of(tx_guard_delay_step(TXG_DLY_HF)), tx_guard_delay_ms_of(tx_guard_delay_step(TXG_DLY_50)),
+        tx_guard_delay_ms_of(tx_guard_delay_step(TXG_DLY_70)), tx_guard_delay_ms_of(tx_guard_delay_step(TXG_DLY_144)),
+        tx_guard_delay_ms_of(tx_guard_delay_step(TXG_DLY_430)));
     say("test FPGA: %s\n", tx_guard_test_fpga_state() == TXG_FPGA_STOCK ? "no (stock's)"
         : tx_guard_test_fpga_state() == TXG_FPGA_RELEASE ? "no (Open705's, the release's design)"
         : tx_guard_test_fpga_state() == TXG_FPGA_ALLOWED ? "running, transmit allowed on the screen"
@@ -858,6 +868,25 @@ int cmd_tx(int argc, char **argv)
             LOGW("PA temperature: %s (\"tx temp\", a test; it can only make transmit stricter)",
                  off ? "the sensor's again" : "a made-up reading");
             delay_ms(50);               /* the radio task takes it at its next poll */
+        }
+        readings_state();
+        return CMD_OK;
+    }
+    if (argc >= 1 && argc <= 2 && same_text(argv[0], "volt")) {     /* the bench check of a supply too high */
+        if (argc == 2) {
+            int off = same_text(argv[1], "off"), v = -1;
+
+            if (!off)
+                v = (int)parse_number(argv[1], 10, &ok);
+            if (!off && (!ok || v < 0 || v > 1023))
+                return CMD_USAGE;
+            if (tx_guard_supply_force(v, remote_local())) {
+                say("tx volt: refused; the USB console only\n");
+                return CMD_OK;
+            }
+            LOGW("supply voltage: %s (\"tx volt\", a test; it can only make transmit stricter)",
+                 off ? "the reading's again" : "a made-up reading");
+            delay_ms(50);               /* the radio task takes it at the next reading */
         }
         readings_state();
         return CMD_OK;

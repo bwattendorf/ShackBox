@@ -55,6 +55,8 @@ enum str_id {
     STR_VIEWPOP_SCOPE_VIEW,
     STR_MENU_BEEP_LEVEL,
     STR_MENU_SCREEN_CAPTURE,
+    STR_MENU_CAP_SAVE,
+    STR_MENU_CAP_SAVING,
     STR_MENU_MY_CALL_SIGN,
     STR_MENU_MY_CALL_NOTE_D,
     STR_MENU_DV_TX_MESSAGE,
@@ -167,6 +169,8 @@ enum str_id {
     STR_MENU_PTT_LOCK,
     STR_MENU_BUSY_LOCKOUT,
     STR_MENU_TIME_OUT_TIMER,
+    STR_MENU_TX_DELAY,
+    STR_MENU_TX_DELAY_NOTE,
     STR_MENU_VOX_GAIN,
     STR_MENU_ANTI_VOX,
     STR_MENU_VOX_DELAY,
@@ -441,6 +445,9 @@ enum str_id {
     STR_RADIO_NB,
     STR_RADIO_NR,
     STR_RADIO_VFO_A,
+    STR_RADIO_VM_VFO,
+    STR_RADIO_VM_MEM,
+    STR_RADIO_VM_NONE,
     STR_RADIO_TS_KHZ,
     STR_RADIO_TS_HZ,
     STR_RADIO_NB_2,
@@ -644,6 +651,11 @@ enum str_id {
     STR_OTHERS_TOUCH_CAL_NOT_YET,
     STR_OTHERS_CLONE_NOT_YET,
     STR_OTHERS_RESET_NOT_YET,
+    STR_OTHERS_CLONE,
+    STR_OTHERS_RESET,
+    STR_OTHERS_CLONE_DONE,
+    STR_OTHERS_RESET_ASK,
+    STR_OTHERS_RESET_DONE,
     STR_OTHERS_FROM_THE,
     STR_OTHERS_CARD,
     STR_OTHERS_FLASH,
@@ -966,6 +978,7 @@ enum str_id {
     STR_SCANNER_UNLOCK,
     STR_MEM_MEMORY_EMPTY,
     STR_MEM_MEMORY_CAN_T_TUNE,
+    STR_MEM_SHIFT_NOT_SET,
     STR_MEM_WRITE_NO_FREQUENCY_YET,
     STR_MEM_MEMORY_WRITTEN,
     STR_MEM_CLEAR_THE_CHANNEL_IS,
@@ -1270,6 +1283,7 @@ enum str_id {
     STR_HOTSPOT_RFW_HOT,
     STR_HOTSPOT_RFW_BATT,
     STR_HOTSPOT_RFW_SUPPLY,
+    STR_HOTSPOT_RFW_SUPPLY_HIGH,
     STR_HOTSPOT_RFW_LIMIT,
     STR_HOTSPOT_RFW_PTT_LOCK,
     STR_HOTSPOT_RFW_RX_PAGE,
@@ -1302,6 +1316,8 @@ enum str_id {
     STR_HOTSPOT_LIST_PICKED,
     STR_HOTSPOT_LIST_XLX_DMR,
     STR_HOTSPOT_LIST_FCS_NOT_BUILT,
+    STR_HOTSPOT_LIST_REF_REG,
+    STR_HOTSPOT_LIST_DCS_NOPROTO,
     STR_HOTSPOT_LIST_NOT_BUILT,
     STR_HOTSPOT_LIST_LINKED_TO,
     STR_HOTSPOT_NOT_LINKED,
@@ -1768,6 +1784,7 @@ enum str_id {
     STR_CONTEST_DEL,
     STR_CONTEST_EXPORT,
     STR_CONTEST_NEW,
+    STR_CONTEST_BONUS,
     STR_CONTEST_CALL_TITLE,
     STR_CONTEST_MY_TITLE,
     STR_CONTEST_MY,
@@ -1825,6 +1842,10 @@ enum str_id {
     STR_CONTEST_EXPORT_FAILED,
     STR_CONTEST_EXPORTED,
     STR_CONTEST_WAITING,
+    STR_CONTEST_BONUS_TITLE,
+    STR_CONTEST_BONUS_FD,
+    STR_CONTEST_BONUS_SET,
+    STR_CONTEST_BONUS_BAD,
     STR_EMG_E_NO_HEADER,
     STR_EMG_E_BAD_HEADER,
     STR_EMG_E_LINE_TOO_LONG,
@@ -3584,7 +3605,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2479
+#define STR_N_BASE 2500
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -3637,6 +3658,8 @@ enum str_id {
 #define STR_VIEWPOP_SCOPE_VIEW_EN "SCOPE VIEW"
 #define STR_MENU_BEEP_LEVEL_EN "Beep Level"
 #define STR_MENU_SCREEN_CAPTURE_EN "Screen Capture"
+#define STR_MENU_CAP_SAVE_EN "touch: save a BMP"
+#define STR_MENU_CAP_SAVING_EN "saving to the card"
 #define STR_MENU_MY_CALL_SIGN_EN "My Call Sign"
 #define STR_MENU_MY_CALL_NOTE_D_EN "My Call Note (D-STAR)"
 #define STR_MENU_DV_TX_MESSAGE_EN "TX Message (D-STAR)"
@@ -3749,6 +3772,8 @@ enum str_id {
 #define STR_MENU_PTT_LOCK_EN "PTT Lock"
 #define STR_MENU_BUSY_LOCKOUT_EN "Busy Lockout"
 #define STR_MENU_TIME_OUT_TIMER_EN "Time-Out Timer"
+#define STR_MENU_TX_DELAY_EN "TX Delay %s"
+#define STR_MENU_TX_DELAY_NOTE_EN "TX Delay: check the SEND line on a scope\nbefore you connect an amplifier (manual)"
 #define STR_MENU_VOX_GAIN_EN "VOX Gain"
 #define STR_MENU_ANTI_VOX_EN "Anti VOX"
 #define STR_MENU_VOX_DELAY_EN "VOX Delay"
@@ -4023,6 +4048,9 @@ enum str_id {
 #define STR_RADIO_NB_EN "NB"
 #define STR_RADIO_NR_EN "NR"
 #define STR_RADIO_VFO_A_EN "VFO A"
+#define STR_RADIO_VM_VFO_EN "VFO"
+#define STR_RADIO_VM_MEM_EN "Memory %d"
+#define STR_RADIO_VM_NONE_EN "No memory channels to recall"
 #define STR_RADIO_TS_KHZ_EN "TS %lukHz"
 #define STR_RADIO_TS_HZ_EN "TS %luHz"
 #define STR_RADIO_NB_2_EN "NB "
@@ -4226,6 +4254,11 @@ enum str_id {
 #define STR_OTHERS_TOUCH_CAL_NOT_YET_EN "Touch Cal.\nnot yet"
 #define STR_OTHERS_CLONE_NOT_YET_EN "Clone\nnot yet"
 #define STR_OTHERS_RESET_NOT_YET_EN "Reset\nnot yet"
+#define STR_OTHERS_CLONE_EN "Clone"
+#define STR_OTHERS_RESET_EN "Reset"
+#define STR_OTHERS_CLONE_DONE_EN "Settings copied to the card. Load it on another radio with SET > SD Card > Load copy."
+#define STR_OTHERS_RESET_ASK_EN "Reset all settings to their defaults? Touch Reset again to confirm. Transmit stays OFF; memories and logs are kept."
+#define STR_OTHERS_RESET_DONE_EN "Settings reset to their defaults (Transmit OFF)"
 #define STR_OTHERS_FROM_THE_EN "%s / %s, from the %s"
 #define STR_OTHERS_CARD_EN "card"
 #define STR_OTHERS_FLASH_EN "flash"
@@ -4548,6 +4581,7 @@ enum str_id {
 #define STR_SCANNER_UNLOCK_EN "UNLOCK %d"
 #define STR_MEM_MEMORY_EMPTY_EN "MEMORY %03d: empty"
 #define STR_MEM_MEMORY_CAN_T_TUNE_EN "MEMORY %03d: can't tune"
+#define STR_MEM_SHIFT_NOT_SET_EN "Its repeater shift can not be set: simplex"
 #define STR_MEM_WRITE_NO_FREQUENCY_YET_EN "WRITE: no frequency yet"
 #define STR_MEM_MEMORY_WRITTEN_EN "MEMORY %03d written"
 #define STR_MEM_CLEAR_THE_CHANNEL_IS_EN "CLEAR: the channel is empty"
@@ -4834,7 +4868,7 @@ enum str_id {
 #define STR_DTMF_TX_FM_NOTE_EN "SEND: FM only. NOT bench-checked (unlocked from the console)"
 #define STR_DTMF_TX_SENDING_EN "SEND: sending (SEND again stops)"
 #define STR_DTMF_TX_STOP_EN "STOP"
-#define STR_HOTSPOT_REFLECTOR_XRF_AND_THREE_EN "Reflector: XRF and three digits (XRF012)"
+#define STR_HOTSPOT_REFLECTOR_XRF_AND_THREE_EN "Reflector: XRF and 3 digits, or XLX (XRF012, XLX307)"
 #define STR_HOTSPOT_HOST_A_NAME_OR_EN "Host: a name or IPv4 (XRFnnn.xreflector.net names are gone)"
 #define STR_HOTSPOT_LINK_EN "LINK"
 #define STR_HOTSPOT_HEARD_EN "HEARD"
@@ -4852,6 +4886,7 @@ enum str_id {
 #define STR_HOTSPOT_RFW_HOT_EN "PA temperature"
 #define STR_HOTSPOT_RFW_BATT_EN "battery empty (no DC)"
 #define STR_HOTSPOT_RFW_SUPPLY_EN "supply voltage too low"
+#define STR_HOTSPOT_RFW_SUPPLY_HIGH_EN "supply voltage too high"
 #define STR_HOTSPOT_RFW_LIMIT_EN "transmit limit reached"
 #define STR_HOTSPOT_RFW_PTT_LOCK_EN "PTT Lock is on"
 #define STR_HOTSPOT_RFW_RX_PAGE_EN "a receive-only page is open"
@@ -4884,6 +4919,8 @@ enum str_id {
 #define STR_HOTSPOT_LIST_PICKED_EN "%s picked"
 #define STR_HOTSPOT_LIST_XLX_DMR_EN "XLX: not on the DMR link yet"
 #define STR_HOTSPOT_LIST_FCS_NOT_BUILT_EN "FCS link not built yet"
+#define STR_HOTSPOT_LIST_REF_REG_EN "REF: needs D-STAR registration"
+#define STR_HOTSPOT_LIST_DCS_NOPROTO_EN "DCS: no open link protocol"
 #define STR_HOTSPOT_LIST_NOT_BUILT_EN "link not built yet"
 #define STR_HOTSPOT_LIST_LINKED_TO_EN "; linked: %s"
 #define STR_HOTSPOT_NOT_LINKED_EN "not linked"
@@ -5350,6 +5387,7 @@ enum str_id {
 #define STR_CONTEST_DEL_EN "DEL"
 #define STR_CONTEST_EXPORT_EN "EXPORT"
 #define STR_CONTEST_NEW_EN "NEW"
+#define STR_CONTEST_BONUS_EN "BONUS"
 #define STR_CONTEST_CALL_TITLE_EN "CALL EXCH"
 #define STR_CONTEST_MY_TITLE_EN "MY %s"
 #define STR_CONTEST_MY_EN "MY %s"
@@ -5407,6 +5445,10 @@ enum str_id {
 #define STR_CONTEST_EXPORT_FAILED_EN "Not written: %s"
 #define STR_CONTEST_EXPORTED_EN "Written to %s: %s, %s"
 #define STR_CONTEST_WAITING_EN "%d waiting for the card (card error)"
+#define STR_CONTEST_BONUS_TITLE_EN "BONUS CODES"
+#define STR_CONTEST_BONUS_FD_EN "Bonus points are Field Day only"
+#define STR_CONTEST_BONUS_SET_EN "%u bonus claimed, %u points"
+#define STR_CONTEST_BONUS_BAD_EN "%u bonus claimed, %d not understood"
 #define STR_EMG_E_NO_HEADER_EN "no header line"
 #define STR_EMG_E_BAD_HEADER_EN "the header is not name,freq_hz,mode,tone,offset_hz,schedule"
 #define STR_EMG_E_LINE_TOO_LONG_EN "line too long (160 at most)"
@@ -7213,6 +7255,8 @@ static const char *const lang_key_names[STR_N] = {
     "VIEWPOP_SCOPE_VIEW",
     "MENU_BEEP_LEVEL",
     "MENU_SCREEN_CAPTURE",
+    "MENU_CAP_SAVE",
+    "MENU_CAP_SAVING",
     "MENU_MY_CALL_SIGN",
     "MENU_MY_CALL_NOTE_D",
     "MENU_DV_TX_MESSAGE",
@@ -7325,6 +7369,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_PTT_LOCK",
     "MENU_BUSY_LOCKOUT",
     "MENU_TIME_OUT_TIMER",
+    "MENU_TX_DELAY",
+    "MENU_TX_DELAY_NOTE",
     "MENU_VOX_GAIN",
     "MENU_ANTI_VOX",
     "MENU_VOX_DELAY",
@@ -7599,6 +7645,9 @@ static const char *const lang_key_names[STR_N] = {
     "RADIO_NB",
     "RADIO_NR",
     "RADIO_VFO_A",
+    "RADIO_VM_VFO",
+    "RADIO_VM_MEM",
+    "RADIO_VM_NONE",
     "RADIO_TS_KHZ",
     "RADIO_TS_HZ",
     "RADIO_NB_2",
@@ -7802,6 +7851,11 @@ static const char *const lang_key_names[STR_N] = {
     "OTHERS_TOUCH_CAL_NOT_YET",
     "OTHERS_CLONE_NOT_YET",
     "OTHERS_RESET_NOT_YET",
+    "OTHERS_CLONE",
+    "OTHERS_RESET",
+    "OTHERS_CLONE_DONE",
+    "OTHERS_RESET_ASK",
+    "OTHERS_RESET_DONE",
     "OTHERS_FROM_THE",
     "OTHERS_CARD",
     "OTHERS_FLASH",
@@ -8124,6 +8178,7 @@ static const char *const lang_key_names[STR_N] = {
     "SCANNER_UNLOCK",
     "MEM_MEMORY_EMPTY",
     "MEM_MEMORY_CAN_T_TUNE",
+    "MEM_SHIFT_NOT_SET",
     "MEM_WRITE_NO_FREQUENCY_YET",
     "MEM_MEMORY_WRITTEN",
     "MEM_CLEAR_THE_CHANNEL_IS",
@@ -8428,6 +8483,7 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_RFW_HOT",
     "HOTSPOT_RFW_BATT",
     "HOTSPOT_RFW_SUPPLY",
+    "HOTSPOT_RFW_SUPPLY_HIGH",
     "HOTSPOT_RFW_LIMIT",
     "HOTSPOT_RFW_PTT_LOCK",
     "HOTSPOT_RFW_RX_PAGE",
@@ -8460,6 +8516,8 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_LIST_PICKED",
     "HOTSPOT_LIST_XLX_DMR",
     "HOTSPOT_LIST_FCS_NOT_BUILT",
+    "HOTSPOT_LIST_REF_REG",
+    "HOTSPOT_LIST_DCS_NOPROTO",
     "HOTSPOT_LIST_NOT_BUILT",
     "HOTSPOT_LIST_LINKED_TO",
     "HOTSPOT_NOT_LINKED",
@@ -8926,6 +8984,7 @@ static const char *const lang_key_names[STR_N] = {
     "CONTEST_DEL",
     "CONTEST_EXPORT",
     "CONTEST_NEW",
+    "CONTEST_BONUS",
     "CONTEST_CALL_TITLE",
     "CONTEST_MY_TITLE",
     "CONTEST_MY",
@@ -8983,6 +9042,10 @@ static const char *const lang_key_names[STR_N] = {
     "CONTEST_EXPORT_FAILED",
     "CONTEST_EXPORTED",
     "CONTEST_WAITING",
+    "CONTEST_BONUS_TITLE",
+    "CONTEST_BONUS_FD",
+    "CONTEST_BONUS_SET",
+    "CONTEST_BONUS_BAD",
     "EMG_E_NO_HEADER",
     "EMG_E_BAD_HEADER",
     "EMG_E_LINE_TOO_LONG",

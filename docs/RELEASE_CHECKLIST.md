@@ -70,8 +70,11 @@ Pick the version before making anything: the release's tag is
    `hook_diag.bin`; needs the pinned arm-none-eabi-gcc on the PATH).
 3. `python3 tools/make_release.py --version X.Y.Z` writes
    `dist/ShackBox-X.Y.Z.zip`: the card files, `IC-705/FPGATEST.BIN`
-   (from `card/`, or `--fpgatest FILE`; refused unless it has the pinned
-   SHA-256 `64aeef0a...5f65`), `shackbox-setup.py`, the tools, the
+   (ShackBox's fixed2 FPGA, from `card/`, or `--fpgatest FILE`; refused
+   unless it has the pinned SHA-256 `32ef3025...a13a`, `release.FPGATEST_SHA256`,
+   equal to the firmware's `TXG_RELEASE_FPGA_SHA256`; VA3BPF's original
+   `64aeef0a...5f65` ships only as the spare `IC-705/FPGA/VA3BPF.BIN`),
+   `shackbox-setup.py`, the tools, the
    Windows launchers (`ShackBox-Setup.bat`, `ShackBox-Update.bat`,
    `ShackBox-EEPROM-Backup.bat`, CRLF) and `README-WINDOWS.txt` (version
    filled in), the guide, the notices and `SHA256SUMS.txt`. It refuses,
@@ -88,10 +91,13 @@ Pick the version before making anything: the release's tag is
 
 1. Upload the zip to a new GitHub release (pre-release) with the tag
    `vX.Y.Z...`, under its own name `ShackBox-X.Y.Z.zip`. The release notes
-   say: Transmit starts OFF, Max TX Power 1 %, the bench rule (dummy load,
-   1 %), Open705's FPGA sideband fault (transmit on Stock), the console
-   password for Wi-Fi updates, credit to Open705/VA3BPF, and the SHA-256
-   of the zip.
+   say: Transmit starts OFF until the operator turns it on once (then
+   remembered over a power-off, Bruce 2026-12-26), Max TX Power 100 %
+   default (Bruce 2026-12-24; the user may lower it), the bench rule (Bruce
+   at the radio, dummy load or the 50 dB attenuator), the pinned fixed2
+   `FPGATEST.BIN` transmits without the TEST FPGA question (any other
+   FPGATEST.BIN still refuses transmit), the console password for Wi-Fi
+   updates, credit to Open705/VA3BPF, and the SHA-256 of the zip.
 2. Fill the site from that very file, from the repository's top level:
    `python3 tools/site_card.py firmware/dist/ShackBox-X.Y.Z.zip --tag vX.Y.Z...`.
    It copies the card files to `site/card/`, writes `SHA256SUMS.txt`,

@@ -12,6 +12,38 @@ AllStarLink registration server or a real node. Before one does, Bruce
 reads AllStarLink's current terms (`docs/ALLSTAR_TERMS.md`) and decides;
 only the operator's own node number and password would ever be used.
 
+## Built on the radio side so far: the pure core (`app/allstar.c`)
+
+`app/allstar.c`/`allstar.h` is the radio side's pure core, with no screen,
+radio, socket, clock or card (like `app/net_voice.c`), host-tested in
+`tests/test_allstar.c` (103 checks):
+
+- **The config file** `\SHACKBOX\CONFIG\ALLSTAR.TXT` (`sd_paths.h`
+  `ALLSTAR_FILE`, `SDF_ALLSTAR`): `key=value` lines `ON`, `NODE`, `SERVER`,
+  `PORT`, `PASSWORD`, parsed and written by `as_cfg_parse` / `as_cfg_write`.
+  A blank or `#` line is a comment; a line with no `=`, an unknown key, or a
+  value that does not fit or parse is skipped and counted, never a crash.
+  The password is masked by `as_cfg_write` for the screen and the log, and a
+  bug report already drops any `PASSWORD` line (`app/bug_report.c`).
+- **The gate** `as_gate` / `as_may_connect`: OFF by default, and while
+  `AS_TERMS_OK` is 0 (AllStarLink's answer is not in yet) it returns
+  `AS_TERMS` and **never** lets the node connect, whatever the card file
+  says. The reasons (`as_block_text`) guide setup: off, no node, no server,
+  no password, no Wi-Fi, then the terms block.
+- **The node state** `as_node_from` maps `crates/iax2`'s registrant and
+  call state codes (`sbx_iax2_reg_state` / `sbx_iax2_call_state`) to one
+  word for the page (`as_node_text`): offline, registering, registered,
+  connecting, in a call, failed.
+- **The media frame** constants: 20 ms of 8 kHz mu-law is 160 bytes
+  (`AS_FRAME_BYTES`), what the glue encodes with `sbx_iax2_ulaw_encode` and
+  plays with `sbx_iax2_ulaw_decode`.
+
+This core is the settings page's and the task's single source of truth for
+whether the node may run and what state to show. The socket, the 20 ms task
+and the microphone/speaker path (steps 2, 4, 5, 6, 8 below) are the merge's
+remaining firmware work, built on the laptop and the radio; none of it
+connects until AllStarLink answers.
+
 ## Tested on the PC
 
 All in memory, between two of our own endpoints (`cargo test -p iax2`):
@@ -38,13 +70,20 @@ radio.
 ## What the radio side needs
 
 In the order they would be built. Each is firmware work in
-`firmware/src`, none of it started.
+`firmware/src`; step 1's config and gate are built (the pure core above),
+the rest is not started.
 
-1. **A settings page, OFF by default.** SET > Network > AllStar: node
-   number, the registration server's host, the node password (masked on
-   screen, never logged, never in a bug report: `app/bug_report.c` drops
-   any line with a password), and ON / OFF. A settings byte from
-   `firmware/docs/SETTINGS_MAP.md`; nothing registers while it is OFF.
+1. **A settings page, OFF by default.** DONE as a card file and gate
+   (`app/allstar.c`, above): node number, the registration server's host,
+   the port, the node password (masked, never logged, dropped from a bug
+   report) and ON / OFF in `\SHACKBOX\CONFIG\ALLSTAR.TXT`, not a settings
+   byte (it is more than four bytes and holds a secret). `as_gate` keeps
+   the node off while OFF and never connects while the terms are open. STILL
+   TO DO on the radio: a page (NET VOICE's AllStar tile, or SET > Network >
+   AllStar) that shows the config (`as_cfg_write` masked), the gate's reason
+   (`as_block_text`) and the node state (`as_node_text`), and lets the
+   operator edit the file; nothing on it may connect while `AS_TERMS_OK` is
+   0.
 2. **The UDP socket.** `wifi/udp_peer.c` already gives the hotspot one
    socket to one peer, from the Wi-Fi task. AllStar needs the same with
    two differences: calls come *in* from nodes other than the registration

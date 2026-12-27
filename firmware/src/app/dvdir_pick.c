@@ -31,9 +31,9 @@ static const struct pick_row {
     { HSN_P25,    SBX_DV_P25, HOW_HOST },       /* p25net.c: SERVER, PORT */
     { HSN_NXDN,   SBX_DV_NXDN, HOW_NXDN },      /* nxdnnet.c: SERVER, PORT, and its number the TG */
     { HSN_DEXTRA, SBX_DV_XRF, HOW_DEXTRA },     /* dextra.c: REFL, HOST */
-    { HSN_DEXTRA, SBX_DV_REF, DVG_NOT_BUILT },  /* DPlus: no link code */
-    { HSN_DEXTRA, SBX_DV_DCS, DVG_NOT_BUILT },  /* DCS: no link code */
-    { HSN_DEXTRA, SBX_DV_XLX, DVG_NOT_BUILT },
+    { HSN_DEXTRA, SBX_DV_XLX, HOW_DEXTRA },     /* XLX runs DExtra: REFL, HOST */
+    { HSN_DEXTRA, SBX_DV_REF, DVG_REF_REG },    /* DPlus: needs D-STAR registration, no open link */
+    { HSN_DEXTRA, SBX_DV_DCS, DVG_DCS_NOPROTO },/* DCS: no open link protocol */
 };
 #define N_ROWS ((int)(sizeof rows / sizeof rows[0]))
 
@@ -113,11 +113,13 @@ const char *dvdir_pick_fill(int net, const struct sbx_dv_entry *e, struct dvdir_
 
     memset(f, 0, sizeof *f);
     switch (dvdir_pick_grey(net, e->kind, e->supported)) {
-    case DVG_OK:        break;
-    case DVG_XLX_DMR:   return "XLX: not on the DMR link yet";
-    case DVG_FCS:       return "FCS link not built yet";
-    case DVG_NOT_BUILT: return "link not built yet";
-    default:            return "ShackBox cannot link this one yet";
+    case DVG_OK:          break;
+    case DVG_XLX_DMR:     return "XLX: not on the DMR link yet";
+    case DVG_FCS:         return "FCS link not built yet";
+    case DVG_REF_REG:     return "REF: needs D-STAR registration";
+    case DVG_DCS_NOPROTO: return "DCS: no open link protocol";
+    case DVG_NOT_BUILT:   return "link not built yet";
+    default:              return "ShackBox cannot link this one yet";
     }
     if (row_of(net, e->kind)->how == HOW_TG) {
         if (!e->number || e->number > 16776415)
@@ -137,8 +139,11 @@ const char *dvdir_pick_fill(int net, const struct sbx_dv_entry *e, struct dvdir_
 
         memcpy(name, e->name, sizeof name);
         name[sizeof name - 1] = 0;
-        if (dextra_ref(name, r))
-            return "not XRF and three digits";
+        /* XRF or XLX: both link with the DExtra code (dextra.c). An XLX
+         * reflector has no xreflector.net name, so its HOST must be in the
+         * directory entry; the firmware links it by host. */
+        if (dextra_dstar_ref(name, r, 0))
+            return "not XRF or XLX";
         if (!dextra_host_ok(host))
             return "host: letters, digits, '.', '-'";
         f->dextra = 1;
