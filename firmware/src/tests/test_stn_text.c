@@ -199,7 +199,7 @@ static void test_why(void)
     CHECK_STR(stn_why_text(-1), stn_why_text(STN_WHY_NO_TLS));
     CHECK_STR(stn_why_text(STN_WHY_N), stn_why_text(STN_WHY_NO_TLS));
     fresh();
-    CHECK_EQ(stn_lookup_why(&i), STN_WHY_NO_TLS);       /* this build: none verified, none made */
+    CHECK_EQ(stn_lookup_why(&i), STN_WHY_APP);          /* a program without a look-up */
     i.call[0] = 0;
     CHECK_EQ(stn_lookup_why(&i), STN_WHY_NO_CALL);
 }

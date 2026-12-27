@@ -55,11 +55,10 @@ void stn_looked(const struct stn_view *v, char *out, int size);
 /* @f in words: "IDS.BIN 2026-12-07", "QRZ, 12 days ago", "sent 2 min ago" */
 void stn_from_text(struct stn_from f, uint32_t now, char *out, int size);
 
-/* The online look-up. This firmware has no verified HTTPS on its Wi-Fi
- * module (issue #108: the root certificates), so none is made: each reason
- * has its own words, for the page now and for a fetch later. */
+/* The online look-up (lookup_net.c, ShackBox's own; a card app has none):
+ * how it stands or ended, each with its own words. */
 enum {
-    STN_WHY_NO_TLS,                     /* no link that checks the server's certificate */
+    STN_WHY_NO_TLS,                     /* the root certificates are OFF, so no server is checked: nothing was sent */
     STN_WHY_OFF,                        /* the look-up is off */
     STN_WHY_NO_WIFI,
     STN_WHY_NO_ACCOUNT,
@@ -69,10 +68,21 @@ enum {
     STN_WHY_WAIT,                       /* too soon after the last */
     STN_WHY_NOT_LISTED,                 /* asked: the service does not have it */
     STN_WHY_NO_CALL,                    /* only an ID is known, and it is asked by call */
+    STN_WHY_APP,                        /* a card app: it has no look-up of its own */
+    STN_WHY_ASKING,                     /* under way */
+    STN_WHY_SAVED,                      /* an answer came and is on the card */
+    STN_WHY_FRESH,                      /* a saved answer is new enough: nothing was sent */
+    STN_WHY_NOT_SAVED,                  /* an answer came, and the card did not take it */
+    STN_WHY_NO_LINK,                    /* no connection, or it broke */
+    STN_WHY_BUSY,                       /* another page has the one link */
+    STN_WHY_NO_CLOCK,                   /* the time is not known: no certificate can be checked */
+    STN_WHY_ANSWER,                     /* the service's error, or an answer that is none */
+    STN_WHY_NO_MEM,
+    STN_WHY_NOT_CHECKED,                /* they are ON, and this server was refused: nothing was sent */
     STN_WHY_N
 };
 const char *stn_why_text(int why);
-/* why LOOK UP cannot ask now for @i: STN_WHY_* */
+/* what LOOK UP says for @i in a program without a look-up: STN_WHY_* */
 int stn_lookup_why(const struct stn_info *i);
 
 /* what a page may offer beside a call being typed, never written for the

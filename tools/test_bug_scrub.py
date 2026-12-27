@@ -111,6 +111,8 @@ def build_fixture(root, include_forbidden=True):
           "NAME=IC705\r\nCONSOLE_PASSWORD=%s\r\n"
           % (FAKE_SSID, FAKE_WIFI_PW, FAKE_CONSOLE_PW))
         w("HOTSPOT.TXT", "DMR_PASSWORD=%s\r\n" % FAKE_DMR_PW)
+        w("LOOKUP.TXT", "QRZ_USER=%s\r\nQRZ_PASSWORD=%s\r\nHAMQTH_PASSWORD=%s\r\n"
+          % (CALLSIGN, FAKE_API_KEY, FAKE_DMR_PW))
         w("EEPR705.BIN", "")
         w("A261222.BIN", "")
         # a key=value secret in a kept text file (Winlink settings copied in)
@@ -148,7 +150,7 @@ def test_scrub_removes_all_secrets():
 
         # Forbidden files are gone.
         names = {n.upper() for n in b.gather_names(work)}
-        for gone in ("WIFI.TXT", "HOTSPOT.TXT", "EEPR705.BIN", "A261222.BIN"):
+        for gone in ("WIFI.TXT", "HOTSPOT.TXT", "LOOKUP.TXT", "EEPR705.BIN", "A261222.BIN"):
             check(gone not in names, "forbidden file not dropped: %s" % gone)
 
         # Kept files are still there.
@@ -168,8 +170,8 @@ def test_report_counts():
         build_fixture(work)
         _result, report = b.process(work, in_place=True)
         c = report["counts"]
-        # 4 forbidden files dropped: WIFI, HOTSPOT, EEPR705, A261222.
-        check(c.get("dropped_file") == 4,
+        # 5 forbidden files dropped: WIFI, HOTSPOT, LOOKUP, EEPR705, A261222.
+        check(c.get("dropped_file") == 5,
               "dropped_file count wrong: %r" % c.get("dropped_file"))
         # The SSID appears as SSID= only in the dropped WIFI.TXT, but its value
         # is learned before that file is dropped and then swept out of the

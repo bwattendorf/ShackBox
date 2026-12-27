@@ -69,6 +69,7 @@
 #include "band_cmd.h"
 #include "pskrep.h"
 #include "heard_run.h"
+#include "lookup_net.h"
 #ifdef SBX_UPDATE
 #include "update_cmd.h"
 #endif
@@ -776,6 +777,15 @@ static int cmd_heard(int argc, char **argv)
     return CMD_OK;
 }
 
+/* the station page's LOOK UP online (lookup_net.h): how it stands, no secret */
+static int cmd_lookup(int argc, char **argv)
+{
+    if (argc)
+        return CMD_USAGE;
+    lookup_net_report();
+    return CMD_OK;
+}
+
 /* "100", "100.0", "88.5": tenths of a hertz; -1 not a number like that */
 static int tone_dhz(const char *s)
 {
@@ -1081,7 +1091,8 @@ const struct remote_command ui_commands[] = {
     { "dvtx", "[unlock|lock dmr|ysf|p25|nxdn|m17|mem|reply]", 0,
       "the DV modes' TX settings: what a PTT sends now (the fixed values while locked); unlock for the bench (USB only, not saved, NOT bench-tested) (dv_tx_cmd.c)", dv_tx_cmd },
     { "pskrep", "", 0, "PSKReporter (SET > Function): on or off, our call and 4-character grid, the socket, the next report, the spots (pskrep_run.c)", cmd_pskrep },
-    { "heard", "", 0, "who heard my call (SET > Function > Heard Map): on or off, ready, the stations on the map, the next query; the HTTPS fetch is not wired yet (heard_run.c)", cmd_heard },
+    { "heard", "", 0, "who heard my call (SET > Function > Heard Map): on or off, ready, the stations on the map, the next query, how the last one ended (heard_run.c)", cmd_heard },
+    { "lookup", "", 0, "the station page's LOOK UP online (SET > Function > Call Lookup): on or off, which logins the card has, how the last one ended; no name, no password (lookup_net.c)", cmd_lookup },
     { "tone", "[off|tone|tsql|dtcs|ctcss HZ|dcs NNN [n|r]|burst [MS]|scan [stop|set]]", 0,
       "FM's tone squelch: its state; the mode, CTCSS tone, DCS code (saved); the 1750 Hz burst on a transmission going; tone scan: the CTCSS tone heard, set it (USB only; keys nothing) (drivers/tone_sql.h)", cmd_tone },
     { "replay", "[play|stop|save]", 0, "instant replay (SET > Function, the SPEECH key): play, stop or save the last seconds heard; its state (replay.c)", cmd_replay },

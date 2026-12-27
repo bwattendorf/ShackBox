@@ -50,7 +50,7 @@ static const struct remote_command common[] = {
     { "boot", "",                          0, "start BOOT.BIN, in remote mode",    cmd_boot },
     { "shot", "",                          0, "the screen: \"shot 480 272 RGB565 N\", N bytes", cmd_shot },
     { "get",  "NAME [OFFSET [LEN]]",       1, "a file of " SDP_OLD_PATH " or FOLDER\\NAME (LOGS, POTA, ...): \"get NAME SIZE OFFSET N\","
-      " N bytes, \"crc C\"; over the network only the log; never " WIFI_FILE, cmd_get },
+      " N bytes, \"crc C\"; over the network only the log; never " WIFI_FILE " or " LOOKUP_TXT_FILE, cmd_get },
     { "load", "ADDR SIZE CRC",             3, "into RAM: SIZE bytes after \"ready\"", cmd_load },
     { "go",   "ADDR",                      1, "call the code at ADDR",             cmd_go },
     { "md",   "ADDR [COUNT] [8|16|32]",    1, "show memory or registers",          cmd_md },

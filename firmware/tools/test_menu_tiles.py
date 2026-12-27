@@ -99,6 +99,8 @@ def check_heard(src):
     stub = "return 0;" in block_of(nocomment(read(src, "app/heard_run.c")), "static int heard_fetch(", "\n}")
     if stub:
         check(wired == "0", "heard_run.c's fetch is a stub, so HEARD_FETCH_WIRED is 0")
+    if wired == "1":
+        check("net_get_start(" in nocomment(read(src, "app/heard_run.c")), "heard_run.c fetches, so HEARD_FETCH_WIRED may be 1")
     table = block_of(menu, "func_not_yet[] = {", "};")
     m = re.search(r"#if\s+!HEARD_FETCH_WIRED\s*\n\s*\[F_HEARD\]\s*=\s*STR_MENU_HEARD_MAP", table)
     check(m is not None, "F_HEARD is in func_not_yet under #if !HEARD_FETCH_WIRED (greyed \"not yet\")")

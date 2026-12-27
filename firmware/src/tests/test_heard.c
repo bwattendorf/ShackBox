@@ -83,6 +83,65 @@ static void test_active(void)
     }
 }
 
+/* the wait after failures, and two sources' spots in one map */
+static void test_merge(void)
+{
+    static sbx_heard_spot m[HEARD_MAX], in[HEARD_MAX];
+    int n;
+
+    CHECK_EQ(heard_plan_interval(300, 0), 300);
+    CHECK_EQ(heard_plan_interval(300, 1), 600);
+    CHECK_EQ(heard_plan_interval(300, 3), 2400);
+    CHECK_EQ(heard_plan_interval(300, 4), HEARD_WAIT_MAX_S);
+    CHECK_EQ(heard_plan_interval(300, 1000), HEARD_WAIT_MAX_S);
+    CHECK_EQ(heard_plan_interval(7200, 5), 7200);       /* a service's own longer one stays */
+    for (int i = 0; i < HEARD_MAX; i++) {
+        memset(&in[i], 0, sizeof in[i]);
+        in[i].has_time = 1;
+        in[i].time_utc = 10000 - 10 * i;
+        in[i].source = SBX_HEARD_SRC_WSPR_LIVE;
+    }
+    n = heard_merge(m, 0, in, 5, SBX_HEARD_SRC_WSPR_LIVE);
+    CHECK_EQ(n, 5);
+    for (int i = 0; i < 3; i++) {
+        in[i].time_utc = 9995 - 10 * i;
+        in[i].source = SBX_HEARD_SRC_PSKREPORTER;
+    }
+    in[2].has_time = 0;                 /* no time: the oldest */
+    n = heard_merge(m, n, in, 3, SBX_HEARD_SRC_PSKREPORTER);
+    CHECK_EQ(n, 8);
+    CHECK_EQ(m[0].time_utc, 10000);
+    CHECK_EQ(m[1].time_utc, 9995);
+    CHECK_EQ(m[2].time_utc, 9990);
+    CHECK_EQ(m[7].has_time, 0);
+    /* a source's new answer takes its own old spots' place, not the other's */
+    n = heard_merge(m, n, in, 1, SBX_HEARD_SRC_PSKREPORTER);
+    CHECK_EQ(n, 6);
+    n = heard_merge(m, n, in, 0, SBX_HEARD_SRC_WSPR_LIVE);
+    CHECK_EQ(n, 1);
+    CHECK_EQ(m[0].source, SBX_HEARD_SRC_PSKREPORTER);
+    CHECK_EQ(heard_merge(m, n, in, 1, SBX_HEARD_SRC_WSPR_LIVE), 0 + 1);  /* another source's row is not taken */
+    /* full: the oldest go */
+    for (int i = 0; i < HEARD_MAX; i++) {
+        in[i].has_time = 1;
+        in[i].time_utc = 5000 - i;
+        in[i].source = SBX_HEARD_SRC_WSPR_LIVE;
+    }
+    n = heard_merge(m, 0, in, HEARD_MAX, SBX_HEARD_SRC_WSPR_LIVE);
+    CHECK_EQ(n, HEARD_MAX);
+    for (int i = 0; i < 4; i++) {
+        in[i].time_utc = 6000 - i;
+        in[i].source = SBX_HEARD_SRC_PSKREPORTER;
+    }
+    in[3].time_utc = 10;                /* older than all of them: no room */
+    n = heard_merge(m, n, in, 4, SBX_HEARD_SRC_PSKREPORTER);
+    CHECK_EQ(n, HEARD_MAX);
+    CHECK_EQ(m[2].time_utc, 5998);
+    CHECK_EQ(m[HEARD_MAX - 1].time_utc, 5000 - (HEARD_MAX - 4));
+    for (int i = 1; i < n; i++)
+        CHECK(m[i - 1].time_utc >= m[i].time_utc);
+}
+
 static struct heard_in make_in(int on, int ready, int64_t now)
 {
     struct heard_in in;
@@ -357,6 +416,7 @@ int main(void)
 {
     test_on_of();
     test_active();
+    test_merge();
     test_planner();
     test_fade();
     test_cache();

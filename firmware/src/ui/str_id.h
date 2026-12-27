@@ -200,6 +200,8 @@ enum str_id {
     STR_MENU_PSKREPORTER_NOTE,
     STR_MENU_HEARD_MAP,
     STR_MENU_HEARD_MAP_NOTE,
+    STR_MENU_CALL_LOOKUP,
+    STR_MENU_CALL_LOOKUP_NOTE,
     STR_MENU_NEEDED_MARKS,
     STR_MENU_NEEDED_SOUND,
     STR_MENU_CALL_ALERT,
@@ -2277,6 +2279,16 @@ enum str_id {
     STR_STN_WHY_DAILY,
     STR_STN_WHY_WAIT,
     STR_STN_WHY_NOT_LISTED,
+    STR_STN_WHY_APP,
+    STR_STN_WHY_ASKING,
+    STR_STN_WHY_SAVED,
+    STR_STN_WHY_FRESH,
+    STR_STN_WHY_NOT_SAVED,
+    STR_STN_WHY_NO_LINK,
+    STR_STN_WHY_BUSY,
+    STR_STN_WHY_NO_CLOCK,
+    STR_STN_WHY_ANSWER,
+    STR_STN_WHY_NOT_CHECKED,
     STR_STN_SENDING,
     STR_STN_CARD_ONLY,
     STR_MENU_MY_CALL_FROM_STATION,
@@ -3782,7 +3794,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2546
+#define STR_N_BASE 2558
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -3980,6 +3992,8 @@ enum str_id {
 #define STR_MENU_PSKREPORTER_NOTE_EN "PSKReporter ON: the stations FT8, FT4, JT65 and WSPR decode are reported over Wi-Fi with your call and 4-character grid (never 6), every 5 minutes at most"
 #define STR_MENU_HEARD_MAP_EN "Heard Map"
 #define STR_MENU_HEARD_MAP_NOTE_EN "Heard Map ON: the stations that reported your own call to wspr.live and PSKReporter are drawn on the CLOCK map over Wi-Fi; receive only, nothing transmits"
+#define STR_MENU_CALL_LOOKUP_EN "Call Lookup"
+#define STR_MENU_CALL_LOOKUP_NOTE_EN "Call Lookup ON: LOOK UP on a station's page asks QRZ, then HamQTH, for that one call with your own login (LOOKUP.TXT on the card), only over a checked link"
 #define STR_MENU_NEEDED_MARKS_EN "Needed Marks"
 #define STR_MENU_NEEDED_SOUND_EN "Needed Sound"
 #define STR_MENU_CALL_ALERT_EN "Call Alert"
@@ -6048,17 +6062,27 @@ enum str_id {
 #define STR_STN_ST_NOMEM_EN "no memory: close a page"
 #define STR_STN_ST_NOBUILD_EN "not in this version"
 #define STR_STN_ST_CHECKING_EN "being checked, try soon"
-#define STR_STN_WHY_NO_TLS_EN "LOOK UP needs a secure link that checks the server, which this version does not have. Nothing was sent."
-#define STR_STN_WHY_OFF_EN "The online look-up is off (nothing was sent)"
+#define STR_STN_WHY_NO_TLS_EN "The server could not be checked: nothing was sent. SET > WLAN Set > Root certificates ON, then try again."
+#define STR_STN_WHY_OFF_EN "The online look-up is off (SET > Function > Call Lookup). Nothing was sent."
 #define STR_STN_WHY_NO_WIFI_EN "No Wi-Fi: not looked up"
-#define STR_STN_WHY_NO_ACCOUNT_EN "No login entered: not looked up"
+#define STR_STN_WHY_NO_ACCOUNT_EN "No login to use in LOOKUP.TXT on the card: not looked up"
 #define STR_STN_WHY_REFUSED_EN "The service refused the login"
 #define STR_STN_WHY_NO_SUB_EN "QRZ gives the full record to its XML subscribers only"
 #define STR_STN_WHY_DAILY_EN "Today's limit of look-ups is reached"
 #define STR_STN_WHY_WAIT_EN "Too soon after the last look-up: try again shortly"
 #define STR_STN_WHY_NOT_LISTED_EN "The service does not have this call"
+#define STR_STN_WHY_APP_EN "LOOK UP works on ShackBox's own pages, not in a card app. Nothing was sent."
+#define STR_STN_WHY_ASKING_EN "Looking it up ..."
+#define STR_STN_WHY_SAVED_EN "Found, and saved on the card"
+#define STR_STN_WHY_FRESH_EN "Already saved, less than 30 days old: nothing was sent"
+#define STR_STN_WHY_NOT_SAVED_EN "An answer came, but the card did not take it"
+#define STR_STN_WHY_NO_LINK_EN "No connection to the service: try again later"
+#define STR_STN_WHY_BUSY_EN "Another page is using the Wi-Fi link: try again shortly"
+#define STR_STN_WHY_NO_CLOCK_EN "The time is not known yet (GPS): the server can not be checked, nothing was sent"
+#define STR_STN_WHY_ANSWER_EN "The service's answer was an error or not readable"
+#define STR_STN_WHY_NOT_CHECKED_EN "The Wi-Fi chip has no certificate that vouches for this server: nothing was sent"
 #define STR_STN_SENDING_EN "Station page: not while sending or armed to send"
-#define STR_STN_CARD_ONLY_EN "Saved answers from the card, each as its service gave it. Nothing is fetched."
+#define STR_STN_CARD_ONLY_EN "Saved answers from the card, each as its service gave it."
 #define STR_MENU_MY_CALL_FROM_STATION_EN "from My Station"
 #define STR_MENU_MY_CALL_OWN_EN "own"
 #define STR_RADIO_DUP_EN "DUP"
@@ -7754,6 +7778,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_PSKREPORTER_NOTE",
     "MENU_HEARD_MAP",
     "MENU_HEARD_MAP_NOTE",
+    "MENU_CALL_LOOKUP",
+    "MENU_CALL_LOOKUP_NOTE",
     "MENU_NEEDED_MARKS",
     "MENU_NEEDED_SOUND",
     "MENU_CALL_ALERT",
@@ -9831,6 +9857,16 @@ static const char *const lang_key_names[STR_N] = {
     "STN_WHY_DAILY",
     "STN_WHY_WAIT",
     "STN_WHY_NOT_LISTED",
+    "STN_WHY_APP",
+    "STN_WHY_ASKING",
+    "STN_WHY_SAVED",
+    "STN_WHY_FRESH",
+    "STN_WHY_NOT_SAVED",
+    "STN_WHY_NO_LINK",
+    "STN_WHY_BUSY",
+    "STN_WHY_NO_CLOCK",
+    "STN_WHY_ANSWER",
+    "STN_WHY_NOT_CHECKED",
     "STN_SENDING",
     "STN_CARD_ONLY",
     "MENU_MY_CALL_FROM_STATION",

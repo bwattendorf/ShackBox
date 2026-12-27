@@ -804,6 +804,8 @@ static const char *get_refused(int kind, const char *name, int local)
 
     if (same_text(name, WIFI_FILE))     /* in any folder: CONFIG\ falls back to \IC-705 */
         return "it holds the Wi-Fi and console passwords: never sent (read it with a card reader)";
+    if (same_text(name, LOOKUP_TXT_FILE))
+        return "it holds the QRZ and HamQTH passwords: never sent (read it with a card reader)";
     /* a logbook certificate: the loaded .p12, the sealed key (CONFIG\TQ8\
      * *.SEA), its record (*.CRT) and the certificate itself (*.DER: the
      * ham's name and e-mail are in it) hold or guard the private key and never

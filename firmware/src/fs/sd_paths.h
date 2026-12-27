@@ -154,9 +154,10 @@
 #define WLGW_IMPORT     "WLGW.JSN"      /* ... a list you copy here (the Winlink API's JSON), read only */
 #define STATIONS_FILE   "STATIONS.CSV"  /* hs_pos.c: your own list of where stations are (the hotspot map), read only */
 #define LOOKUP_FILE     "LOOKUP.CSV"    /* hs_pos.c: the hotspot map's cache of online lookups */
-#define LOOKUPS_FILE    "LOOKUP.BIN"    /* stn_card.c: the station page's saved answers, shackbox-modes' cache of call lookups, read only here */
+#define LOOKUPS_FILE    "LOOKUP.BIN"    /* stn_card.c: the station page's saved answers, shackbox-modes' cache of call lookups; lookup_net.c writes it after an answer */
+#define LOOKUP_TXT_FILE "LOOKUP.TXT"    /* lookup_net.c: the operator's own QRZ and HamQTH logins, private, never logged, never sent by "get" */
 #define WEATHER_FILE    "WEATHER.BIN"   /* wx_ui.c (cfg_file.c): MENU > DIGITAL > WEATHER's cached forecast, the library's record */
-#define HEARD_FILE      "HEARD.BIN"     /* SET > Function > Heard Map's cached spots (SBHEARD1, app/heard.h heard_cache_*); to be written after a fetch and read at CLOCK once the HTTPS fetch is wired (docs/cloud/heard-fetch.md) */
+#define HEARD_FILE      "HEARD.BIN"     /* SET > Function > Heard Map's cached spots (SBHEARD1, app/heard.h heard_cache_*); heard_run.c writes it after an answer and reads it at its start */
 #define PRESETS_FILE    "PRESETS.TXT"   /* preset_ui.c (cfg_file.c): MENU > DIGITAL > PRESETS' one-tap presets, yours, read only */
 #define HOTSPOT_FILE    "HOTSPOT.TXT"   /* hs_card.c: DMR_PASSWORD=, the DMR network's password, private, never logged */
 #define REFL_FILE       "REFLECT.CSV"   /* hs_card.c (app/refl_list.h): the hotspot's reflector host list, yours, read only */
@@ -367,6 +368,7 @@ enum sdp_file {
     SDF_NETVOICE,                       /* NETVOICE.TXT, CONFIG, new (NET VOICE's saved rooms) */
     SDF_ALLSTAR,                        /* ALLSTAR.TXT, CONFIG, new (the AllStar node's config) */
     SDF_JS8INBOX,                       /* JS8INBOX.BIN, CONFIG, new (JS8.BIN's notes kept for others) */
+    SDF_LOOKUP_TXT,                     /* LOOKUP.TXT, CONFIG, new (the call look-up's logins) */
     SDF_FILES
 };
 

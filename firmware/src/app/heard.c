@@ -89,6 +89,46 @@ int32_t heard_plan_wait_s(const struct heard_plan *p, const struct heard_in *in)
     return (int32_t)w;
 }
 
+uint32_t heard_plan_interval(uint32_t min_s, int fails)
+{
+    uint32_t v = min_s;
+
+    while (fails-- > 0 && v < HEARD_WAIT_MAX_S)
+        v *= 2;
+    return v > HEARD_WAIT_MAX_S && min_s < HEARD_WAIT_MAX_S ? HEARD_WAIT_MAX_S : v;
+}
+
+/* when a spot was heard, for the order: one without a time is the oldest */
+static int64_t spot_time(const sbx_heard_spot *s)
+{
+    return s->has_time ? s->time_utc : INT64_MIN;
+}
+
+int heard_merge(sbx_heard_spot *s, int n, const sbx_heard_spot *in, int n_in, int src)
+{
+    int kept = 0;
+
+    for (int i = 0; i < n; i++)
+        if (s[i].source != src)
+            s[kept++] = s[i];
+    for (int i = 0; i < n_in; i++) {
+        int at = kept;
+
+        if (in[i].source != src)
+            continue;
+        while (at > 0 && spot_time(&s[at - 1]) < spot_time(&in[i]))
+            at--;
+        if (at >= HEARD_MAX)
+            continue;                   /* older than all there is room for */
+        if (kept < HEARD_MAX)
+            kept++;
+        for (int k = kept - 1; k > at; k--)
+            s[k] = s[k - 1];
+        s[at] = in[i];
+    }
+    return kept;
+}
+
 /* ------------------------------------------------- the card cache */
 
 static void put_u16(uint8_t *p, uint16_t v)

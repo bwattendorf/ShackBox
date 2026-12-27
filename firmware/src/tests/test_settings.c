@@ -3862,7 +3862,10 @@ static void test_job_block(void)
     AT_JOB(01);
     AT_JOB(02);
     AT_JOB(03);
-    AT_JOB(04);
+    /* job 04 (app/lookup_net.h) took its line: LOOK UP online */
+    CHECK_EQ((int)offsetof(struct settings, lookup_on), AT + 12);
+    CHECK_EQ((int)offsetof(struct settings, pad_j04r), AT + 13);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j04r, 3);
     /* job 05 (app/dvref_cfg.h) took its line: the DVRef refresh */
     CHECK_EQ((int)offsetof(struct settings, dvref_auto), AT + 16);
     CHECK_EQ((int)offsetof(struct settings, dvref_lists), AT + 17);

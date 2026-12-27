@@ -60,6 +60,8 @@
 #include "shackbox_dstar.h"
 #include "shackbox_kmem.h"
 #include "shackbox_pskreport.h"
+#include "lookup_net.h"
+#include "stn_text.h"
 #include "shackbox_heard.h"
 #include "shackbox_macro.h"
 #include "shackbox_webptt.h"
@@ -2682,8 +2684,8 @@ int sbx_psk_rep_stats_in(void *work, sbx_psk_rep_stats_t *out)
 }
 
 /* ---- "who heard my call" (shackbox_heard.h): the simulator builds no
- * real query and fetches nothing (heard_run.c's fetch is a stub either
- * way); the CLOCK map's spots are fed in made up (sim_main.c "heard").
+ * real query and has no network (fake_hw.c's tcp_stream), so heard_run.c
+ * gets no answer; the CLOCK map's spots are fed in made up (sim_main.c "heard").
  * Only the few calls heard_run.c makes are stood in for. */
 uint32_t sbx_heard_max_call(void)
 {
@@ -2730,6 +2732,43 @@ int32_t sbx_heard_psk_query(const uint8_t *call, uint32_t call_len, uint32_t sec
     out[0] = '?';
     out[1] = 0;
     return 1;
+}
+
+int32_t sbx_heard_parse_wspr(const uint8_t *body, uint32_t body_len, int32_t own_lat_e6, int32_t own_lon_e6,
+                             int64_t now_utc, uint32_t max_age_s, sbx_heard_spot *out, uint32_t out_cap)
+{
+    (void)body, (void)body_len, (void)own_lat_e6, (void)own_lon_e6, (void)now_utc, (void)max_age_s, (void)out, (void)out_cap;
+    return 0;
+}
+
+int32_t sbx_heard_parse_psk(const uint8_t *body, uint32_t body_len, int32_t own_lat_e6, int32_t own_lon_e6,
+                            int64_t now_utc, uint32_t max_age_s, sbx_heard_spot *out, uint32_t out_cap)
+{
+    return sbx_heard_parse_wspr(body, body_len, own_lat_e6, own_lon_e6, now_utc, max_age_s, out, out_cap);
+}
+
+/* ---- LOOK UP online (app/lookup_net.c, not in the simulator: sim.mk):
+ * as with SET > Function > Call Lookup OFF, the default */
+int lookup_net_ask(const char *call)
+{
+    (void)call;
+    return 0;
+}
+
+int lookup_net_said(const char *call)
+{
+    (void)call;
+    return STN_WHY_OFF;
+}
+
+int lookup_net_busy(void)
+{
+    return 0;
+}
+
+void lookup_net_report(void)
+{
+    say("lookup: not in the simulator\n");
 }
 
 /* ---- text macros (shackbox_macro.h): the simulator lends nothing, so

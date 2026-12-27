@@ -101,6 +101,7 @@
 #include "civ_usb.h"
 #include "usb_audio.h"
 #include "web_ptt.h"
+#include "lookup_net.h"
 #include "pskrep.h"
 #include "rx800.h"
 #include "heard.h"
@@ -973,6 +974,7 @@ enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_TX_BA
        /* Power Save (sleep.h, sleep_run.h, #127): last, so the rows above stay put */
        F_SLEEP, F_DIM, F_NAP_WIFI, F_NAP_BT, F_NAP_GPS,
        F_CALL_ALERT,                    /* somebody calls us in a digital voice mode (call_alert_ui.h) */
+       F_LOOKUP,                        /* the station page's LOOK UP online (lookup_net.h) */
        F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const uint16_t func_not_yet[] = {
@@ -2251,6 +2253,10 @@ static int func_row(int i, const char **name, char *t, int size)
         lv_snprintf(t, size, "%s", heard_on_of(s.heard) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
 #endif
+    case F_LOOKUP:                      /* the station page's LOOK UP online (lookup_net.h) */
+        *name = tr(STR_MENU_CALL_LOOKUP);
+        lv_snprintf(t, size, "%s", lookup_on_of(s.lookup_on) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
     case F_NEEDED:                      /* "is this station needed?" marks on every list (needed.h) */
         *name = tr(STR_MENU_NEEDED_MARKS);
         lv_snprintf(t, size, "%s", s.needed_marks == NEEDED_SAVED_ON ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
@@ -2569,6 +2575,13 @@ static void func_open(int i)
             menu_ui_note(tr(STR_MENU_HEARD_MAP_NOTE));
         break;
 #endif
+    case F_LOOKUP:                      /* the value only: lookup_net_poll reads it */
+        s.lookup_on = lookup_on_of(s.lookup_on) ? 0 : LOOKUP_SAVED_ON;
+        settings_set(&s);
+        LOGI("Call Lookup %s (SET > Function)", lookup_on_of(s.lookup_on) ? "ON" : "OFF");
+        if (lookup_on_of(s.lookup_on))
+            menu_ui_note(tr(STR_MENU_CALL_LOOKUP_NOTE));
+        break;
     case F_NEEDED:                      /* the card owner (needed_card.c) turns the engine on/off */
         s.needed_marks = s.needed_marks == NEEDED_SAVED_ON ? 0 : NEEDED_SAVED_ON;
         settings_set(&s);
