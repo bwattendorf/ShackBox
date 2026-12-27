@@ -3508,11 +3508,25 @@ its own and has no transmit key.
   dimmed, and a touch on it says so. **NXDN shows who is talking but has
   no sound yet** ("IDs only"): the voice inside its network packets has no
   published description. AllStar and EchoLink wait on
-  their networks' terms. **EchoLink** talks from the radio's own microphone
-  and speaker to one EchoLink station or room over Wi-Fi (no RF, no
-  cross-mode); it is off until you turn it on and enter your own validated
-  EchoLink callsign and password (kept in `\SHACKBOX\CONFIG\ECHOLINK.TXT`,
-  masked and never logged), and nothing connects until then.
+  their networks' terms, and neither is in the firmware as a page yet.
+  **EchoLink (not built in yet):** the library is there. When it is finished,
+  the radio's own microphone and speaker talk to one EchoLink station or room
+  over Wi-Fi (no RF, no cross-mode), OFF until you turn it on and enter your
+  own validated EchoLink call sign and password in
+  `\SHACKBOX\CONFIG\ECHOLINK.TXT`.
+  **AllStar Link (over Wi-Fi, not built in yet).** ShackBox carries the wire
+  side of an AllStar node (crates/iax2, written from RFC 5456 and G.711) and,
+  on this card, the config file and the safety gate for it. When it is
+  finished it will be a "network node": the radio's own microphone and
+  speaker talk to an AllStar node or hub over Wi-Fi, and **nothing is keyed on
+  the air** (like Network Terminal). Its settings live in
+  `\SHACKBOX\CONFIG\ALLSTAR.TXT` (`ON=`, `NODE=` your own node number,
+  `SERVER=` the registration server, `PORT=` usually 4569, `PASSWORD=` your
+  own portal password; the password is private and never written to a log or
+  a bug report). It starts **OFF**, and in this release it **will not connect
+  at all**: ShackBox has not yet had AllStarLink's answer about third-party
+  node software (docs/ALLSTAR_TERMS.md). Only your own node number and
+  password are ever used, and only once that answer is recorded.
 - **Your saved rooms** (FAVORITES) are kept in
   `\SHACKBOX\CONFIG\NETVOICE.TXT`, one line per room:
   `NET;LABEL;HOST;ROOM`. HOST is the server, with `:port` only when it

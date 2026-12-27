@@ -50,6 +50,9 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
                             library's records, read only here: docs/LOOKUPS.md), new here
                             CODEPLUG.BIN (the code plug, made by the builder on the web
                             site, read only, a block at a time: docs/CODEPLUG.md), new here
+                            ALLSTAR.TXT (the AllStar node's config: ON, NODE, SERVER, PORT,
+                            PASSWORD; the node password private, never logged: docs/ALLSTAR.md),
+                            new here
                             KP.JSN, F107.JSN, XRAY.JSN, DSOLAR.TXT, DGEOMAG.TXT (NOAA SWPC
                             solar files you copy there for the HamClock web page, read only:
                             docs/HAMCLOCK_WEB.md)

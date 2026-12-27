@@ -802,7 +802,12 @@ specification or on the air before it is built):
 
 ### AllStar Link node
 
-Status: Planned (Bruce, 2026-12-23).
+Status: In progress. The wire side (crates/iax2) and the radio side's pure
+core are built and host-tested (app/allstar.c, the ALLSTAR.TXT config and
+the gate that keeps the node off; cloud/rc1-21-allstar-node, docs/ALLSTAR.md);
+the socket, task, microphone/speaker path and the page are the merge's
+remaining work, and nothing connects until AllStarLink answers (OFF by
+default; docs/ALLSTAR_TERMS.md, docs/SERVICES.md).
 
 ShackBox as an AllStar node over Wi-Fi. AllStar is analog FM on RF; nodes
 are linked over the internet with IAX2 (IETF RFC 5456) carrying G.711
