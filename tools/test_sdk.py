@@ -135,7 +135,9 @@ def built(sdk, folder, name, maker):
     ok(struct.unpack_from("<I", data, 104)[0] == 0, "%s.BIN is receive only" % name)
     ok(data[128:136] == b"SBXSDK1\0" and maker.encode() in data[136:176], "%s.BIN has the SDK's block and its maker" % name)
     for place in (sdk.at / folder / "build").rglob("*.map"):
-        ok(str(ROOT) not in place.read_text(), "%s was linked with something of the repository's" % name)
+        text = place.read_text()        # (the compiler may be in the repository: sdk/compiler)
+        ok("libkit.a" in text and not any(str(ROOT / d) in text for d in ("firmware", "target", "crates")),
+           "%s was linked with something of the repository's" % name)
 
 
 def example(sdk, folder, name, maker, says, pictures):
