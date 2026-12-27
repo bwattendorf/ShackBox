@@ -228,7 +228,7 @@ def licences(pkg):
 
 def package(pkg, arm, arm_rust, pc_rust, work):
     flags = [f for f in make_words("sdk-flags", "SDK_CFLAGS")
-             if not f.startswith("-I") and f not in ("-MMD", "-MP")]
+             if not f.startswith("-I") and f not in ("-MMD", "-MP")] + ["-Werror=implicit-function-declaration"]
     headers(pkg, arm)
     names = offered(pkg, arm, flags)
     receivers = {n for n in names if n.startswith("sbx_")}
@@ -248,6 +248,7 @@ def package(pkg, arm, arm_rust, pc_rust, work):
         "package": VERSION, "sdk": sdk_version(), "arm_cflags": flags,
         "libm_flags": ["-mcpu=cortex-a9", "-marm", "-mfloat-abi=softfp", "-mfpu=neon"],
         "pc_cflags": ["-O1", "-g", "-Wall", "-Wextra", "-Wno-unused-parameter", "-Wno-format", "-fno-builtin",
+                      "-Werror=implicit-function-declaration",
                       "-ffunction-sections", "-DSIM=1", "-DLV_CONF_INCLUDE_SIMPLE"],
     }, indent=4) + "\n")
     pkg.copy(ROOT / "sdk" / "sdk.py", "sdk.py")
