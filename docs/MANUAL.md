@@ -122,7 +122,7 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power-d
 | Hotspot (MENU 2 > DV GW) | Page checked | SETUP's network and RF pages open, RF TX and RELAY off until you turn them on. No network linked from a radio yet ([DV GW](#dv-gw-hotspot)) |
 | Scanner groups, codes, AUTO, cellular block | Coming | `SCANNER.CSV` groups and times, a CODE column, AUTO channels. Receive only ([SCAN > SCANNER](#scan--scanner)) |
 | Morse trainer (DIGITAL > MORSE) | Coming | Generator, echo trainer, Koch lessons, a game and a BOOK view. Speaker only, never keys ([MORSE](#morse)) |
-| PRESETS page | Coming | One touch sets frequency, mode and filter and opens that page; it never touches transmit or power ([PRESETS](#presets)) |
+| PRESETS page | Simulator-tested | One touch sets frequency, mode and filter and opens that page; edit the list on the radio (NEW/EDIT/DELETE, nearest repeaters); it never touches transmit or power ([PRESETS](#presets)) |
 | WEATHER | Coming | Fetches over Wi-Fi while it is open; not yet checked on a radio ([WEATHER](#weather)) |
 | PSKReporter spotting | Coming | OFF by default. Reports what your decoders hear to the public PSKReporter map, over Wi-Fi ([PSKReporter](#pskreporter)) |
 | Holiday Morse greeting | Coming | On 24 and 25 December (local date), "HAPPY HOLIDAYS DE" and your call in Morse at switch-on, through the speaker only. It never keys the radio |
@@ -2484,12 +2484,32 @@ draft survives a power-off. Japanese and English screens are both included.
 DIGITAL > PRESETS: one-tap presets such as "FT8 40m" or "2m APRS". A touch
 on a row checks the preset against the receiver's range, tunes the
 frequency, mode and filter, and opens that mode's page. What else a preset
-carries (FT8 offset, keyer speed, repeater shift, tone) is shown, not set,
-in this release. **A preset never turns transmit on, never keys and never
-changes the power.** Your list is `\SHACKBOX\CONFIG\PRESETS.TXT`; with no
-file, 5 shipped presets are shown. Refused lines are shown with their line
-number. **RELOAD** reads the file again. Status: **PC-tested, radio check
-pending** (simulator only so far).
+carries (FT8 offset, keyer speed and pitch, APRS path, repeater shift,
+CTCSS tone, DCS) is shown, not set, when you tune it. **A preset never
+turns transmit on, never keys and never changes the power.** Your list is
+`\SHACKBOX\CONFIG\PRESETS.TXT`; with no file, 5 shipped presets are shown.
+Refused lines are shown with their line number.
+
+Edit the list on the radio. Turn the MULTI dial to pick a preset (the row
+highlights) without tuning it, then:
+
+- **NEW** makes a preset; **EDIT** opens the picked one. The editor shows
+  Name, Frequency, Mode, Filter and the page it opens, and the mode
+  settings that bear on it: FT8 offset on an FT8 preset; keyer WPM and
+  pitch on CW or the KEYER page; APRS path on an APRS preset; repeater
+  shift, CTCSS tone and DCS on FM. Touch Name or a number to type it;
+  touch Mode, Filter, the page, the shift, the tone or the path to step
+  it (the MULTI dial steps the last one you touched, both ways).
+- **SAVE** keeps the preset (a bad name, frequency or setting is refused
+  and said) and writes the whole file; **CANCEL** or the return key goes
+  back to the list without saving.
+- **DELETE** drops the picked preset and writes the file.
+- **ADD RPT** adds the nearest repeaters as presets, named like
+  `N0CALL 146.940` with the output, shift and tone, from your last search
+  on the **RPT DIR** page (open it first so it has a search to use).
+
+Status: **simulator-tested, radio check pending** (the list, the editor,
+SAVE, DELETE and ADD RPT run in the screen simulator; not yet on a radio).
 
 #### NETS
 
