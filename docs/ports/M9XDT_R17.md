@@ -19,6 +19,7 @@ updates. That repository could not be read from the cloud session on
 |---|---|
 | Japanese and international packages analysed | Verified |
 | Separate Main CPU and RF CPU programs in the package | Verified |
+| Main CPU program: system control, screen, configuration. RF CPU program: RF control, frequencies, band control. Each shown with its own ECDSA P-384 / SHA-384 signature | From the page's diagram, no status given |
 | Regional configuration structures, with differences between the packages | Verified |
 | Separate frequency profile structures; region and transmit ranges may be set independently of each other | Preliminary |
 | Signatures: ECDSA P-384 over SHA-384 | Verified |
