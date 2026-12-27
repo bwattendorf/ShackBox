@@ -339,12 +339,21 @@ static long digits(const char *s)
 }
 
 /* the entry popup's answer for the field in u.ed_sel */
+/* text into a field of size bytes: cut to fit, the rest zeros (the radio's
+ * lib has no strncpy) */
+static void text_in(char *field, const char *text, unsigned size)
+{
+    unsigned n = strlen(text);
+
+    memset(field, 0, size);
+    memcpy(field, text, n < size ? n : size - 1);
+}
+
 static void on_entry(const char *text)
 {
     switch (u.ed_sel) {
     case F_NAME:
-        strncpy(u.ed.name, text, sizeof u.ed.name - 1);
-        u.ed.name[sizeof u.ed.name - 1] = 0;
+        text_in(u.ed.name, text, sizeof u.ed.name);
         break;
     case F_FREQ:
         if (text[0])
@@ -385,8 +394,7 @@ static void ed_step(int field, int dir)
         int i = preset_path_index(u.ed.aprs_path) + (dir < 0 ? -1 : 1), n = preset_path_count();
 
         i = i < 0 ? n - 1 : i >= n ? 0 : i;
-        strncpy(u.ed.aprs_path, preset_path_at(i), sizeof u.ed.aprs_path - 1);
-        u.ed.aprs_path[sizeof u.ed.aprs_path - 1] = 0;
+        text_in(u.ed.aprs_path, preset_path_at(i), sizeof u.ed.aprs_path);
         break;
     }
     case F_SHIFT: {
@@ -475,8 +483,7 @@ static void open_editor(int is_new, int i)
         u.ed.filter = 1;
         u.ed.page = SBX_PRESET_PAGE_MAIN;
         u.ed.ft8_offset_hz = u.ed.cw_wpm = u.ed.cw_pitch_hz = -1;
-        strncpy(u.ed.name, tr(STR_PRESET_NEW_NAME), sizeof u.ed.name - 1);
-        u.ed.name[sizeof u.ed.name - 1] = 0;
+        text_in(u.ed.name, tr(STR_PRESET_NEW_NAME), sizeof u.ed.name);
     } else if (sbx_preset_get_in(u.work, i, &u.ed)) {
         return;
     }
