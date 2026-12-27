@@ -16,7 +16,8 @@
 #include "logsend_queue.h"
 #include "shackbox_tq8.h"
 
-/* ---- what LOG.STA says of LoTW, a contact a slot ---- */
+/* ---- what LOG.STA says of LoTW (or of one other service: ls_state.svc), a
+ * contact a slot ---- */
 
 struct ls_sent {
     uint32_t id;                        /* 0: a free slot */
@@ -33,6 +34,7 @@ struct ls_state {
     struct ls_sta_file file[LS_FILES];
     int files;
     int run;                            /* contacts of the file whose line comes next */
+    uint8_t svc;                        /* LSVC_*: whose lines; LoTW's from ls_state_start on */
 };
 void ls_state_start(struct ls_state *s, struct ls_sent *mem, uint32_t room);
 void ls_state_line(struct ls_state *s, const struct ls_sta_line *l);

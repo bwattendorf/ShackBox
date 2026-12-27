@@ -210,6 +210,7 @@
 #define BOOK_NEEDED_FILE "NEEDED.BIN"   /* needed_card.c (SDP_BOOK): the award worked/confirmed store, rebuilt from the log when stale */
 #define BOOK_AWARDS_FILE "AWARDS.TXT"   /* the "Awards I am working on" page (SDP_BOOK): one award name a line; needed_card.c reads it for the on-mask (all awards when missing) */
 #define LOGSEND_CFG_FILE "LOGSEND.CFG"  /* logsend_sendui.c (SDP_CONFIG): LOG SEND's switches; no secret in it */
+#define LOGSEND_LOGIN_FILES { "LOGINS0.SEA", "LOGINS1.SEA" }   /* logsend_login.c (CONFIG\TQ8): the log services' logins, sealed; one of the two is the newest. Never into a log or a bug report, never sent (.SEA: remote/transfer.c) */
 #define BOOK_LOCS_FILE  "LOCS.TXT"      /* app/log_locs_card.c (SDP_BOOK): the places the operator transmits from (LOG SEND); never into a log or a bug report */
 #define POCSAG_DIR      "POCSAG"        /* pocsag_rx.c: pages heard, private (SDP_POCSAG) */
 #define POCSAG_FILE     "POCSAG.TXT"    /* pocsag_rx.c: appended; POCSAG1.TXT the older part */

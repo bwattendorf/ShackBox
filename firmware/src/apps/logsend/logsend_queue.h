@@ -76,7 +76,8 @@ enum {
     LSH_CERT_ENDED,     /* LoTW: the certificate for it is past its end */
     LSH_NO_MODE,        /* LoTW has no such mode */
     LSH_NO_PLACE,       /* LoTW: where it was made from is not known (LOCS.TXT) */
-    LSH_NO_DER          /* LoTW: that certificate was loaded by a version that did not keep all of it */
+    LSH_NO_DER,         /* LoTW: that certificate was loaded by a version that did not keep all of it */
+    LSH_OTHER_CALL      /* not LoTW: made with another station call than the login is for */
 };
 
 /* What SEND does with a (contact, revision, service) that resumes in a
@@ -99,6 +100,7 @@ struct ls_contact {
     uint8_t no_mode;       /* LoTW: 1 if it has no name for the mode */
     uint8_t no_place;      /* LoTW: 1 if no station location is known for it */
     uint8_t no_der;        /* LoTW: 1 if the certificate's own file (Cn.DER) is not there */
+    uint8_t other_call;    /* not LoTW: 1 if the login there is for another station call */
 };
 
 /* One service's setup (no secret: only whether one is present). */
@@ -164,6 +166,7 @@ int logsend_sta_line(const uint8_t *data, uint32_t n, struct ls_sta_line *l);
 /* and written, as logsend_sta_append(): what was sent of a contact; a
  * contact that is LSQ_SIGNED or LSQ_BYHAND; and a file's state */
 int logsend_sta_sum(uint8_t *buf, uint32_t cap, uint32_t *len, uint32_t id, uint16_t rev, uint32_t sum);
+int logsend_sta_sum_of(uint8_t *buf, uint32_t cap, uint32_t *len, uint32_t id, uint16_t rev, int svc, uint32_t sum);     /* any service's; the one above is LoTW's */
 int logsend_sta_own(uint8_t *buf, uint32_t cap, uint32_t *len, uint32_t id, uint16_t rev, int state, uint32_t sum);
 int logsend_sta_file(uint8_t *buf, uint32_t cap, uint32_t *len, const struct ls_sta_file *f);
 /* what the signed file @name was when it was signed: its SHA-256 */

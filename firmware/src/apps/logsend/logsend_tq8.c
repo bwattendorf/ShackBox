@@ -87,6 +87,21 @@ int logsend_seal(const uint8_t *p12, uint32_t len,
     return n;
 }
 
+int logsend_seal_random(uint8_t rnd[32])
+{
+    if (rngf && !rngf(rnd, 32))
+        return 0;
+    memset(rnd, 0, 32);
+    return LOGSEND_SEAL_NORNG;
+}
+
+int logsend_seal_bytes(const uint8_t *plain, uint32_t n, const char *pass, const uint8_t rnd[32],
+                       uint8_t *out, uint32_t cap, int (*go)(void *ctx, int done), void *ctx)
+{
+    return sbx_tq8_seal_while(plain, (int)n, (const uint8_t *)pass, (int)strlen(pass), SEAL_ROUNDS_C, rnd, rnd + 16,
+                              out, (int)cap, go, ctx);
+}
+
 int logsend_cert_der(const uint8_t *p12, uint32_t len, const char *file_pass,
                      uint8_t *out, uint32_t cap)
 {

@@ -27,6 +27,232 @@ static int contains(const char *hay, const char *needle)
     return 0;
 }
 
+static struct ls_login a_login(void)
+{
+    struct ls_login l;
+    memset(&l, 0, sizeof l);
+    l.user = "q0test@example.invalid"; /* made-up */
+    l.secret = "MADE-UP-SECRET-KEY";
+    l.prog_key = "MADE-UP-PROGRAM-KEY";
+    l.server = "wavelog.example.invalid";
+    l.profile = "Q0ABC-home";
+    l.app_name = "ShackBox/1.0.0";
+    return l;
+}
+
+/* what ls_http_answer() makes of a whole answer */
+static int answer(int svc, const char *status, const char *head, const char *body, char *msg)
+{
+    char b[600];
+
+    snprintf(b, sizeof b, "HTTP/1.1 %s\r\nServer: made-up\r\n%s\r\n%s", status, head, body);
+    return ls_http_answer(svc, (const uint8_t *)b, (int)strlen(b), msg, 80);
+}
+
+static void answers(void)
+{
+    static const struct { int svc; const char *status, *body; int want; const char *words; } a[] = {
+        /* QRZ: logbook.qrz.com/api's own fields */
+        { LSVC_QRZ, "200 OK", "RESULT=OK&LOGIDS=130877825&COUNT=1", LSS_OK, "" },
+        { LSVC_QRZ, "200 OK", "COUNT=1&LOGID=5&RESULT=OK", LSS_OK, "" },
+        { LSVC_QRZ, "200 OK", "RESULT=FAIL&REASON=Unable to add QSO to database: duplicate&EXTENDED=", LSS_DUP,
+          "Unable to add QSO to database: duplicate" },
+        { LSVC_QRZ, "200 OK", "STATUS=FAIL&RESULT=FAIL&REASON=bad band", LSS_REFUSED, "bad band" },
+        { LSVC_QRZ, "200 OK", "REASON=invalid api key made&RESULT=FAIL", LSS_BAD_LOGIN, "invalid api key made" },
+        { LSVC_QRZ, "200 OK", "RESULT=AUTH&REASON=no subscription", LSS_BAD_LOGIN, "no subscription" },
+        { LSVC_QRZ, "200 OK", "<html>down, RESULT=OK some day</html>", LSS_OK, "" },    /* its field all the same */
+        { LSVC_QRZ, "200 OK", "<html>NORESULT=OK</html>", LSS_NOANSWER, "" },
+        { LSVC_QRZ, "200 OK", "RESULT=", LSS_NOANSWER, "" },
+        { LSVC_QRZ, "500 Error", "RESULT=OK", LSS_NOANSWER, "RESULT=OK" },
+        /* eQSL: ImportADIF.txt's texts */
+        { LSVC_EQSL, "200 OK", "<HTML><!-- Reply -->\r\nResult: 1 out of 1 records added<BR>\r\n</HTML>", LSS_OK, "" },
+        { LSVC_EQSL, "200 OK", "Warning: Y=2026 M=12 D=25 Bad record: Duplicate<BR>\r\nResult: 0 out of 1 records added", LSS_DUP,
+          "Warning: Y=2026 M=12 D=25 Bad record: Duplicate" },
+        { LSVC_EQSL, "200 OK", "Warning: Bad Mode: XYZ\r\nResult: 0 out of 1 records added", LSS_REFUSED, "Warning: Bad Mode: XYZ" },
+        { LSVC_EQSL, "200 OK", "Error: No match on eQSL_User/eQSL_Pswd<BR>", LSS_BAD_LOGIN, "Error: No match on eQSL_User/eQSL_Pswd" },
+        { LSVC_EQSL, "200 OK", "Error: The system is down until 0800", LSS_LATER, "Error: The system is down until 0800" },
+        { LSVC_EQSL, "200 OK", "Caution: ProgramID or Logger not found", LSS_NOANSWER, "" },
+        { LSVC_EQSL, "503 Busy", "Result: 1 out of 1 records added", LSS_NOANSWER, "Result: 1 out of 1 records added" },
+        /* Club Log: its help page's codes */
+        { LSVC_CLUBLOG, "200 QSO OK", "", LSS_OK, 0 },
+        { LSVC_CLUBLOG, "200 OK", "QSO OK", LSS_OK, 0 },
+        { LSVC_CLUBLOG, "200 OK", "QSO Duplicate", LSS_DUP, 0 },
+        { LSVC_CLUBLOG, "200 OK", "QSO Modified: band", LSS_OK, 0 },
+        { LSVC_CLUBLOG, "200 OK", "<html>a page of something else</html>", LSS_NOANSWER, 0 },
+        { LSVC_CLUBLOG, "400 QSO Rejected", "bad band", LSS_REFUSED, "bad band" },
+        { LSVC_CLUBLOG, "403 Forbidden", "", LSS_BAD_LOGIN, "HTTP/1.1 403 Forbidden" },
+        { LSVC_CLUBLOG, "500 Internal error", "parser", LSS_LATER, "parser" },
+        /* HamQTH: developers.php, version 2 */
+        { LSVC_HAMQTH, "201 Created", "{\"call\":\"Q1AAB\"}", LSS_OK, 0 },
+        { LSVC_HAMQTH, "200 OK", "{\"status\":\"ok\"}", LSS_NOANSWER, 0 },
+        { LSVC_HAMQTH, "409 Conflict", "{\"error\":\"exists\"}", LSS_DUP, 0 },
+        { LSVC_HAMQTH, "401 Unauthorized", "{\"error\":\"key\"}", LSS_BAD_LOGIN, 0 },
+        { LSVC_HAMQTH, "422 Unprocessable", "{\"error\":\"band\"}", LSS_REFUSED, "{\"error\":\"band\"}" },
+        { LSVC_HAMQTH, "429 Too Many Requests", "", LSS_LATER, "HTTP/1.1 429 Too Many Requests" },
+        /* Wavelog: only its own word counts */
+        { LSVC_WAVELOG, "201 Created", "{\"status\":\"created\",\"type\":\"adif\"}", LSS_OK, 0 },
+        { LSVC_WAVELOG, "200 OK", "{\"status\":\"something\"}", LSS_NOANSWER, 0 },
+        { LSVC_WAVELOG, "401 Unauthorized", "{\"status\":\"failed\",\"reason\":\"missing api key\"}", LSS_BAD_LOGIN, 0 },
+        { LSVC_WAVELOG, "400 Bad Request", "{\"reason\":\"Duplicate\"}", LSS_DUP, 0 },
+        { LSVC_WAVELOG, "400 Bad Request", "{\"reason\":\"no band\"}", LSS_REFUSED, 0 },
+        { LSVC_WAVELOG, "302 Found", "{\"status\":\"created\"}", LSS_NOANSWER, 0 },
+    };
+    static const char trap[] = "Set-Cookie: token=created; ok\r\nX: RESULT=OK Result: 1 out of 1 records added QSO OK success\r\n";
+    char msg[80];
+
+    for (unsigned i = 0; i < sizeof a / sizeof a[0]; i++) {
+        CHECK_EQ(answer(a[i].svc, a[i].status, "", a[i].body, msg), a[i].want);
+        if (a[i].words)
+            CHECK_STR(msg, a[i].words);
+        /* what stands in the head is never a yes ("cookie" has an "ok" in it) */
+        CHECK_EQ(answer(a[i].svc, a[i].status, trap, a[i].body, msg), a[i].want);
+    }
+    for (int svc = LSVC_QRZ; svc < LSVC_N; svc++) {
+        static const char *const none[] = { "", "HTTP/1.1 200 OK\r\nSet-Cookie: ok", "RESULT=OK", "OK", "HTTP/2 200 OK\r\n\r\nRESULT=OK",
+                                            "HTTP/1.1 2000 OK\r\n\r\nQSO OK \"created\" RESULT=OK" };
+
+        for (unsigned i = 0; i < sizeof none / sizeof none[0]; i++)
+            CHECK_EQ(ls_http_answer(svc, (const uint8_t *)none[i], (int)strlen(none[i]), msg, sizeof msg), LSS_NOANSWER);
+        for (int st = 300; st < 600; st += 7) {
+            char line[40];
+
+            snprintf(line, sizeof line, "%d X", st);
+            if (st != 400 && st != 401 && st != 403 && st != 409 && st != 422 && st != 429 && st != 500)
+                CHECK_EQ(answer(svc, line, trap, "RESULT=OK QSO OK \"created\" Result: 1 out of 1 records added", msg), LSS_NOANSWER);
+        }
+    }
+    {   /* every cut of a good one: a yes, or nobody knows; never a no */
+        static const char ok[] = "HTTP/1.1 200 OK\r\nContent-Length: 33\r\n\r\nRESULT=OK&LOGID=130877825&COUNT=1";
+
+        for (int n = 0; n <= (int)sizeof ok - 1; n++) {
+            int r = ls_http_answer(LSVC_QRZ, (const uint8_t *)ok, n, msg, sizeof msg);
+
+            CHECK(r == LSS_OK || r == LSS_NOANSWER);
+        }
+    }
+}
+
+/* the parts of each request: what goes, and that nothing else does */
+static void requests(void)
+{
+    static const char full[] = "<CALL:5>Q2XYZ <QSO_DATE:8>20261225 <TIME_ON:6>180500 <BAND:3>20M <FREQ:9>14.074000 <MODE:3>FT8 "
+        "<RST_SENT:3>-05 <RST_RCVD:3>-07 <NAME:6>Secret <GRIDSQUARE:4>FN42 <STATE:2>MA <COMMENT:11>my \"note\" x "
+        "<MY_GRIDSQUARE:6>FN42ab <STATION_CALLSIGN:5>Q1ABC <APP_SHACKBOX_ID:1>7 <EOR>\n";
+    char adif[600], out[4096];
+    struct ls_login l = a_login();
+    struct ls_req r;
+    struct ls_field f;
+    int at = 0, n = 0;
+
+    while (ls_adif_next(full, &at, &f))
+        n++;
+    CHECK_EQ(n, 15);
+    for (int k = 0; k < (int)sizeof full; k++) {        /* a torn one never reads past its end */
+        char torn[sizeof full + 1];
+
+        memset(torn, 0, sizeof torn);
+        memcpy(torn, full, (unsigned)k);
+        for (at = 0; ls_adif_next(torn, &at, &f);)
+            CHECK(f.value + f.value_n <= torn + k);
+    }
+    for (int svc = LSVC_QRZ; svc < LSVC_N; svc++) {
+        n = ls_adif_for(svc, full, adif, sizeof adif);
+        CHECK(n > 0 && n == (int)strlen(adif));
+        CHECK(contains(adif, "<CALL:5>Q2XYZ ") && contains(adif, "<TIME_ON:6>180500 ") && contains(adif, "<EOR>"));
+        CHECK(!contains(adif, "Secret") && !contains(adif, "note") && !contains(adif, "APP_"));
+        CHECK_EQ(contains(adif, "FN42ab"), svc == LSVC_QRZ || svc == LSVC_WAVELOG);
+        CHECK_EQ(ls_adif_for(svc, full, adif, n), -1);
+        CHECK(ls_adif_for(svc, full, adif, sizeof adif) == n);
+        l.server = "Log.Example.invalid:8443/wave/";
+        n = ls_req_build(svc, adif, &l, &r, out, sizeof out);
+        CHECK(n > 0 && r.len == n && r.body == out && n == (int)strlen(out));
+        CHECK(contains(out, "MADE-UP-SECRET-KEY") == (svc != LSVC_HAMQTH));
+        CHECK(contains(r.head, "Authorization: Bearer MADE-UP-SECRET-KEY\r\n") == (svc == LSVC_HAMQTH));
+        CHECK(r.head >= out || !r.head[0]);
+        if (svc == LSVC_HAMQTH) {
+            CHECK(contains(out, "{\"qso\":{\"call\":\"Q2XYZ\",\"qso_date\":\"20261225\",\"time_on\":\"180500\""));
+            CHECK(contains(out, "\"rst_rcvd\":\"-07\"") && out[n - 1] == '}');
+        }
+        if (svc == LSVC_WAVELOG) {
+            CHECK_STR(r.host, "log.example.invalid");
+            CHECK_EQ(r.port, 8443);
+            CHECK_STR(r.path, "/wave/index.php/api/qso");
+        } else {
+            CHECK_EQ(r.port, 443);
+        }
+        /* no room: nothing of the login is left there */
+        for (int cap = 1; cap < n + LS_REQ_TAIL; cap += 13) {
+            memset(out, 0, sizeof out);
+            CHECK_EQ(ls_req_build(svc, adif, &l, &r, out, cap), -1);
+            for (int i = 0; i < (int)sizeof out; i++)
+                if (out[i]) {
+                    CHECK(!out[i]);
+                    break;
+                }
+        }
+        {
+            struct ls_login none = a_login();
+
+            none.secret = "";
+            CHECK_EQ(ls_req_build(svc, adif, &none, &r, out, sizeof out), -1);
+        }
+    }
+    CHECK_EQ(ls_req_build(LSVC_LOTW, adif, &l, &r, out, sizeof out), -1);
+
+    {   /* the owner's server as typed */
+        static const struct { const char *t; int ok; const char *host; int port; const char *dir; } v[] = {
+            { "log.example.org", 1, "log.example.org", 443, "" },
+            { "https://log.example.org/", 1, "log.example.org", 443, "" },
+            { "log.example.org:8443/wavelog", 1, "log.example.org", 8443, "/wavelog" },
+            { "http://log.example.org", 0, "", 0, "" }, { "", 0, "", 0, "" }, { "log", 0, "", 0, "" },
+            { "log.example.org:0", 0, "", 0, "" }, { "log.example.org:70000", 0, "", 0, "" },
+            { "log.example.org\r\nX: y", 0, "", 0, "" }, { "me@log.example.org", 0, "", 0, "" },
+            { "log.example.org/a b", 0, "", 0, "" }, { "log.example.org/a?b", 0, "", 0, "" }, { ".org.", 0, "", 0, "" },
+            { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.org", 0, "", 0, "" },
+        };
+        struct ls_server s;
+
+        for (unsigned i = 0; i < sizeof v / sizeof v[0]; i++) {
+            CHECK_EQ(ls_server_read(v[i].t, &s), v[i].ok);
+            if (v[i].ok) {
+                CHECK_STR(s.host, v[i].host);
+                CHECK_EQ(s.port, v[i].port);
+                CHECK_STR(s.dir, v[i].dir);
+            }
+        }
+    }
+}
+
+/* LOGSEND.CFG: from which day on, and one of the version before */
+static void days(void)
+{
+    static const uint8_t two[20] = { 'L', 'S', 2, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 7 };
+    struct ls_cfg c, d;
+    uint8_t raw[64], old[20];
+    int n;
+
+    ls_cfg_default(&c);
+    for (int i = 0; i < LSVC_N; i++)
+        CHECK(!c.on[i] && !c.from[i] && !c.allow_log_only[i]);
+    c.master = c.on[LSVC_QRZ] = 1;
+    c.from[LSVC_QRZ] = 20261226;
+    c.from[LSVC_WAVELOG] = 1;
+    n = ls_cfg_write(&c, raw, sizeof raw);
+    CHECK_EQ(ls_cfg_parse(raw, (uint32_t)n, &d), 0);
+    CHECK(!memcmp(&c, &d, sizeof c));
+    for (int i = 0; i < n; i++) {       /* any cut or changed byte: all OFF */
+        CHECK(ls_cfg_parse(raw, (uint32_t)i, &d) && !d.master && !d.on[LSVC_QRZ]);
+        raw[i] ^= 0x10;
+        CHECK(ls_cfg_parse(raw, (uint32_t)n, &d) && !d.master && !d.on[LSVC_QRZ]);
+        raw[i] ^= 0x10;
+    }
+    memcpy(old, two, sizeof old);
+    for (int i = 0; i < 19; i++)
+        old[19] = (uint8_t)(old[19] + old[i]);
+    CHECK_EQ(ls_cfg_parse(old, sizeof old, &d), 0);
+    CHECK(d.master && d.on[LSVC_LOTW] && d.on[LSVC_QRZ] && d.allow_log_only[LSVC_QRZ] && d.tag == 7 && !d.from[LSVC_QRZ]);
+}
+
 /* ---- the fake server: a canned reply per (service, scenario) ---- */
 enum { SC_ACCEPT, SC_REFUSE, SC_NOANS, SC_CUT, SC_WRONGCERT, SC_BADLOGIN };
 
@@ -108,19 +334,6 @@ static int fake_send(void *ctx, const uint8_t *req, int reqlen,
     for (int i = 0; i < n; i++)
         reply[i] = (uint8_t)r[i];
     return n;
-}
-
-static struct ls_login a_login(void)
-{
-    struct ls_login l;
-    memset(&l, 0, sizeof l);
-    l.user = "q0test@example.invalid"; /* made-up */
-    l.secret = "MADE-UP-SECRET-KEY";
-    l.prog_key = "MADE-UP-PROGRAM-KEY";
-    l.server = "wavelog.example.invalid";
-    l.profile = "Q0ABC-home";
-    l.app_name = "ShackBox/1.0.0";
-    return l;
 }
 
 int main(void)
@@ -404,5 +617,8 @@ int main(void)
         CHECK(logsend_decide(&direct, LSVC_EQSL, &q, &why) == 0 && why == LSH_SVC_OFF);
     }
 
+    answers();
+    requests();
+    days();
     return check_done("test_logsend_send");
 }

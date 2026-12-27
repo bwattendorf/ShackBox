@@ -159,4 +159,8 @@ void cert_store_card_io(struct cert_io *io);
 /* the same card's Cn.SEA of @slot, as it is (sealed), into @buf: 0, or -1 */
 int cert_store_card_key(int slot, uint8_t *buf, uint32_t cap, uint32_t *len);
 
+/* the folder they are in (LOG SEND's sealed logins are there too): 0,
+ * E_NOFILE (none yet, and not @make), or a card error */
+int cert_store_card_dir(int make, uint32_t *dir);
+
 #endif /* CERT_STORE_H */

@@ -14,7 +14,9 @@
 #include "logsend_job.h"
 #include "logsend_net.h"
 #include "logsend_rows.h"
+#include "logsend_rec.h"
 #include "logsend_run.h"
+#include "logsend_run_in.h"
 #include "logsend_tq8.h"
 #include "logsend_send.h"
 #include "qso_resolve.h"
@@ -75,7 +77,7 @@ static volatile uint32_t done, of;
 
 const struct ls_view *ls_view(void) { return &view; }
 const struct ls_end *ls_end(void) { return &end; }
-int ls_run_secret(void) { return has_secret; }
+int ls_run_secret(void) { return has_secret || ls_rec_secret(); }
 void ls_run_stop(void) { stop = 1; }
 
 void ls_progress(int *p, uint32_t *d, uint32_t *o)
@@ -128,6 +130,7 @@ void ls_run_wipe(void)
 {
     gone(&secret, sizeof secret);
     has_secret = 0;
+    ls_rec_wipe();
 }
 
 /* ---- the RAM ---- */
@@ -539,13 +542,40 @@ static void c_there(void *arg)
         view.file[i].gone = r == E_NOFILE || (!r && fat_find_in(dir, view.file[i].name, 0, &cl, &size) == E_NOFILE);
 }
 
-static int look(void)
+/* each contact of the log as it is now to @fn: LSV_READY, or why not */
+static int log_through(void (*fn)(const uint8_t *rec, uint32_t n, void *user))
 {
     static const enum qso_rpass pass[2] = { QSO_R_REVISED, QSO_R_EMIT };
     struct qso_rstream t;
     struct book b;
+    int r;
+
+    if ((r = book_open(&b, BOOK_LOG_FILE)))
+        return r == E_NOFILE ? LSV_NO_LOG : LSV_CARD;
+    if (!b.size)
+        return LSV_NO_LOG;
+    at(LSP_LOG, b.size / 512);
+    memset(m.slot, 0, m.slots * sizeof *m.slot);
+    for (int p = 0; p < 2; p++) {
+        qso_rslv_start(&t, 0);
+        do {
+            if (stop)
+                return LSV_STOPPED;
+            r = qso_rslv_step(&t, &b, book_read, b.size, m.win, WIN, m.slot, m.slots, pass[p], fn, 0);
+            done = (t.pos + (p ? b.size : 0)) / 1024;
+        } while (r == 1);
+        if (r < 0)
+            return LSV_CARD;
+        if (t.flag & QSO_R_FULL)
+            return LSV_NO_MEM;          /* an older revision could be taken for the last */
+    }
+    return LSV_READY;
+}
+
+static int look(void)
+{
     char call[sizeof ((struct settings *)0)->ft8_call];
-    int bad = 1, r;
+    int bad = 1;
 
     memset(&view, 0, sizeof view);
     view.slot = -1;
@@ -565,26 +595,7 @@ static int look(void)
     files();
     if (view.files && ls_on_card(c_there, 0))
         return LSV_CARD;
-    if ((r = book_open(&b, BOOK_LOG_FILE)))
-        return r == E_NOFILE ? LSV_NO_LOG : LSV_CARD;
-    if (!b.size)
-        return LSV_NO_LOG;
-    at(LSP_LOG, b.size / 512);
-    memset(m.slot, 0, m.slots * sizeof *m.slot);
-    for (int p = 0; p < 2; p++) {
-        qso_rslv_start(&t, 0);
-        do {
-            if (stop)
-                return LSV_STOPPED;
-            r = qso_rslv_step(&t, &b, book_read, b.size, m.win, WIN, m.slot, m.slots, pass[p], on_record, 0);
-            done = (t.pos + (p ? b.size : 0)) / 1024;
-        } while (r == 1);
-        if (r < 0)
-            return LSV_CARD;
-        if (t.flag & QSO_R_FULL)
-            return LSV_NO_MEM;          /* an older revision could be taken for the last */
-    }
-    return LSV_READY;
+    return log_through(on_record);
 }
 
 void ls_run_look(void)
@@ -856,7 +867,8 @@ static int send_file(const struct out *o, int first, int tries)
     if (len <= 0)
         return LSE_CARD;
     at(LSP_LINK, (uint32_t)len);
-    p = (struct ls_post){ type, m.body, (uint32_t)len, utc, begin, &g, &stop, &done };
+    p = (struct ls_post){ .type = type, .body = m.body, .len = (uint32_t)len, .utc = utc, .begin = begin, .ctx = &g,
+                          .stop = &stop, .sent = &done };
     r = ls_net_post(&p, m.reply, REPLY_MAX, &n);
     end.link = *ls_net_link();
     switch (r) {
@@ -1146,6 +1158,49 @@ void ls_run_again(void)
 {
     memset(&end, 0, sizeof end);
     end.why = again();
+}
+
+/* ---- for logsend_rec.c (logsend_run_in.h) ---- */
+
+int lsr_begin(struct lsr_mem *to)
+{
+    if (memory())
+        return -1;
+    /* the two share the RAM: what the look for LoTW found is not there any
+     * more, and nothing is signed or sent by it before the next look */
+    memset(&state, 0, sizeof state);
+    memset(&view, 0, sizeof view);
+    view.slot = -1;
+    rows = 0;
+    *to = (struct lsr_mem){ m.tq8, TQ8_MAX, m.body, BODY_MAX, m.reply, REPLY_MAX, m.add, ADD_MAX, m.sent, m.sents };
+    return 0;
+}
+
+uint32_t lsr_utc(void) { return utc; }
+const volatile int *lsr_stop(void) { return &stop; }
+char *lsr_pass(void) { return secret.pass; }
+void lsr_pass_gone(void)
+{
+    gone(&secret, sizeof secret);
+    has_secret = 0;
+}
+void lsr_at(int p, uint32_t n) { at(p, n); }
+void lsr_done(uint32_t n) { done = n; }
+uint32_t lsr_today(void)
+{
+    struct ls_sta_file f;
+
+    if (!utc)
+        return 0;
+    stamp(&f);
+    return f.date;
+}
+int lsr_append(uint32_t n) { return append(n); }
+int lsr_sta(void (*fn)(const struct ls_sta_line *l, void *ctx), void *ctx) { return sta_lines(fn, ctx); }
+
+int lsr_log(void (*fn)(const uint8_t *rec, uint32_t n, void *user))
+{
+    return log_through(fn);
 }
 
 #if SIM
