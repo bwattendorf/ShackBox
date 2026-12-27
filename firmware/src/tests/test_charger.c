@@ -8,6 +8,8 @@
 
 struct i2c_bus i2c_riic1;
 static uint16_t reg[64];
+static uint16_t wrote[64];
+static uint8_t det;                     /* the detector's register 3 */
 static int dead[64], bus_dead;          /* a register, or all, that does not answer */
 
 int i2c_read(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw, uint8_t *buf, int n)
@@ -15,7 +17,7 @@ int i2c_read(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw, uint8_
     if (bus_dead || (dev == CHARGER && dead[wr[0]]))
         return -1;
     if (dev == DETECTOR) {
-        buf[0] = 0;
+        buf[0] = det;
         return 0;
     }
     buf[0] = (uint8_t)reg[wr[0]];
@@ -25,7 +27,10 @@ int i2c_read(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw, uint8_
 
 int i2c_write(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw)
 {
-    return bus_dead ? -1 : 0;
+    if (bus_dead)
+        return -1;
+    wrote[wr[0]] = (uint16_t)(wr[1] | wr[2] << 8);
+    return 0;
 }
 
 #define VBUS(mv) (uint16_t)(((mv) - 3200) / 64 << 8)
@@ -61,6 +66,83 @@ static void on_dc(void)
     CHECK_EQ(charger_power(), CHARGER_ON_DC);
     tx_guard_keyed(1);
     CHECK_EQ(second(), 100);
+}
+
+/* the input's limit and the charge current by source: the DC jack's own,
+ * with a PC on the USB port too; without a voltage, the detector's */
+static void test_kinds(void)
+{
+    memset(reg, 0, sizeof reg);
+    memset(dead, 0, sizeof dead);
+    bus_dead = 0;
+    det = 1;                            /* a PC's port */
+    reg[0x20] = ST_SOURCE;
+    reg[0x26] = VBUS(5000);
+    charger_poll();
+    CHECK_EQ(charger.input_ma, 500);
+    CHECK_EQ(charger.charge_ma, 64);
+    reg[0x26] = VBUS(13800);            /* DC in as well */
+    charger_poll();
+    CHECK_EQ(charger.input_ma, 2800);
+    CHECK_EQ(charger.charge_ma, 192);
+    CHECK_EQ(wrote[0x0E], 2800 / 50 << 8);
+    CHECK_EQ(wrote[0x02], 192 / 64 << 6);
+    CHECK_EQ(charger.usb_code, 1);      /* the screen still says what the port sees */
+    dead[0x26] = 1;                     /* not read: never more than the port may give */
+    charger_poll();
+    CHECK_EQ(charger.input_ma, 500);
+    dead[0x26] = 0;
+    reg[0x26] = VBUS(5000);             /* DC out: at that poll */
+    charger_poll();
+    CHECK_EQ(charger.input_ma, 500);
+    CHECK_EQ(wrote[0x0E], 500 / 50 << 8);
+    det = 0;                            /* DC alone */
+    reg[0x26] = VBUS(13800);
+    charger_poll();
+    CHECK_EQ(charger.input_ma, 2800);
+    reg[0x20] = 0;                      /* nothing in: nothing charged */
+    charger_poll();
+    CHECK_EQ(charger.charge_ma, 0);
+    reg[0x20] = ST_SOURCE;              /* Charging (Power ON) off: the limit only */
+    charger.enabled = 0;
+    charger_poll();
+    CHECK_EQ(charger.charge_ma, 0);
+    CHECK_EQ(charger.input_ma, 2800);
+    charger.enabled = 1;
+}
+
+/* the percentage on the screen stays while transmitting; the one that
+ * decides follows the voltage */
+static void test_shown(void)
+{
+    int full;
+
+    memset(reg, 0, sizeof reg);
+    charger.polls = 0;
+    reg[0x2C] = (7600 - 2880) / 64;     /* 7.6 V, 512 mA out */
+    reg[0x28] = 2;
+    for (int i = 0; i < 3; i++)
+        charger_poll();
+    full = charger_percent();
+    CHECK(full > 40);
+    CHECK_EQ(charger_percent_shown(), full);
+    reg[0x2C] = (7000 - 2880) / 64;     /* keyed: 2 A, 7.0 V */
+    reg[0x28] = 8;
+    charger_poll();
+    CHECK(charger_percent() < 10);
+    CHECK_EQ(charger_percent_shown(), full);
+    reg[0x2C] = (6100 - 2880) / 64;     /* so low that it is no sag */
+    charger_poll();
+    CHECK_EQ(charger_percent_shown(), 0);
+    reg[0x2C] = (7400 - 2880) / 64;     /* unkeyed: the new one at once */
+    reg[0x28] = 2;
+    charger_poll();
+    CHECK_EQ(charger_percent_shown(), charger_percent());
+    CHECK(charger_percent_shown() < full);
+    reg[0x20] = ST_SOURCE;              /* no battery: none shown */
+    reg[0x2C] = 0;
+    charger_poll();
+    CHECK_EQ(charger_percent_shown(), -1);
 }
 
 int main(void)
@@ -116,5 +198,7 @@ int main(void)
     on_dc();
     reg[0x26] = 0;
     CHECK_EQ(second(), 50);
+    test_kinds();
+    test_shown();
     return check_done("test_charger");
 }

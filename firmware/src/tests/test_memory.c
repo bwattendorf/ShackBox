@@ -109,6 +109,70 @@ static void test_parse(void)
     CHECK_EQ(got[0].hz, 147000000u);
 }
 
+/* Open705 0.8.0's own MEMORY.CSV: other columns, 1000 channels at most */
+static void test_open705(void)
+{
+    static char t[70000], back[70000];
+    uint32_t dir, cluster, size;
+    struct mem_ch out, c = { .hz = 145500000, .mode = RADIO_FM, .name = "NEW" };
+    int bad = -1, n;
+
+    CHECK_EQ(memory_parse("# Open705 memory channels (MENU > MEMORY): a line a channel.\r\n"
+                          "Group,CH,Name,Frequency,Mode\r\n"
+                          "00,,HF\r\n"
+                          "00,00,40M FT8,7.074000,USB\r\n"
+                          "01,,\"VHF, near\"\r\n"
+                          "01,05,\"a \"\"b\"\", c\",145.500000,FM\r\n"
+                          "02,07,,145,dv\r\n"
+                          "03,01,bad mode,145.5,XX\r\n"
+                          "03,100,bad CH,145.5,FM\r\n", got, &bad), 3);
+    CHECK_EQ(bad, 2);
+    CHECK_EQ(got[0].hz, 7074000u);
+    CHECK_EQ(got[0].mode, RADIO_USB);
+    CHECK_STR(got[0].name, "40M FT8");
+    CHECK_EQ(got[1].hz, 145500000u);
+    CHECK_STR(got[1].name, "a \"b\"  c");
+    CHECK_EQ(got[2].hz, 145000000u);
+    CHECK_EQ(got[2].mode, RADIO_DV);
+
+    /* 1000 of them on the card: the first 100 read, and the file, with the
+     * other 900, still there after ours is written */
+    make_card();
+    memset(chans, 0, sizeof chans);
+    n = sprintf(t, "Group,CH,Name,Frequency,Mode\r\n");
+    for (int i = 0; i < 1000; i++)
+        n += sprintf(t + n, "%02d,%02d,\"Channel, number %d\",%d.%06d,FM\r\n", i / 100, i % 100, i, 144 + i / 500, i);
+    CHECK_EQ(fat_write(ic705_dir, MEM_FILE, (const uint8_t *)t, (uint32_t)n, 0x5B87, 0), 0);
+    host_text_clear();
+    memory_load();
+    CHECK(host_text_has("100 of its channels read, 900 more"));
+    CHECK_EQ(memory_get(99, &out), 1);
+    CHECK_EQ(out.hz, 144000099u);
+    CHECK_STR(out.name, "Channel  number ");
+    CHECK_EQ(host_heap_used, 0);
+    memory_put(0, &c);
+    host_rtos_ticks += SAVE_DELAY;
+    memory_poll();
+    CHECK_EQ(unsaved, 0);
+    CHECK_EQ(sdp_file_dir(SDF_MEMORY, &dir), 0);
+    CHECK_EQ(fat_find_in(dir, MEM_705_FILE, 0, &cluster, &size), 0);
+    CHECK_EQ(size, (uint32_t)n);
+    CHECK_EQ(fat_load(cluster, size, (uint8_t *)back, sizeof back), 0);
+    CHECK(!memcmp(back, t, (size_t)n));
+    memset(chans, 0, sizeof chans);
+    memory_load();                      /* ours now */
+    CHECK_EQ(memory_get(0, &out), 1);
+    CHECK_STR(out.name, "NEW");
+    CHECK_EQ(memory_get(99, &out), 1);
+    CHECK_EQ(memory_get(98, &out), 1);
+    memory_put(1, &c);                  /* a second change does not touch it */
+    host_rtos_ticks += SAVE_DELAY;
+    memory_poll();
+    CHECK_EQ(fat_find_in(dir, MEM_705_FILE, 0, &cluster, &size), 0);
+    CHECK_EQ(size, (uint32_t)n);
+    memset(chans, 0, sizeof chans);
+}
+
 /* the fields on their own, for other files (mpad.c) */
 static void test_fields(void)
 {
@@ -541,6 +605,7 @@ int main(void)
     test_round_trip();
     test_ext();
     test_card();
+    test_open705();
     test_card_config();
     test_card_ext();
     return check_done("test_memory");

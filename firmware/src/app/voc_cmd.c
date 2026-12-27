@@ -266,6 +266,7 @@ static int listen_run(void)
         return 0;
     }
     if (l != listen_on) {               /* its receiver from the start; no mode's meanwhile */
+        call_rx_left();
         listen_on = l;
         link_mode = 0;
         transmitting = 0;
@@ -356,6 +357,7 @@ static void link_run(void)
         return;
     m = mode_of(radio.mode);
     if (m != link_mode) {               /* another mode: its receiver from the start */
+        call_rx_left();
         link_mode = m;
         transmitting = 0;
         radio_tx_hold = 0;

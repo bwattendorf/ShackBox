@@ -469,7 +469,7 @@ A program is linked from its own directory and whatever it needs of
 | `0x20700000` – `0x207FFFFF` | `BOOT.BIN` (code, data and `.bss` end near `0x20745000`); while `APP.BIN` runs, `0x20748000` up is the bulk of its heap, used only when `BOOT.BIN` in RAM is seen to end below it (`rtos/boot_gap.h`): the `BOOT.BIN` that a recovery without the card jumps to stays whole |
 | `0x20800000` | the LCD frame buffer |
 | `0x20840000` – `0x208FFFFF` | USB's window (uncached): received files, `BOOT.BIN` read for `boot` and `restart`; under `APP.BIN` a `put` up to 768 KB is held whole here, a bigger one passes through 768 KB at a time (`src/include/stage_mem.h`) |
-| `0x20900000` – `0x209BFFFF` | under `BOOT.BIN`: the rest of the staging area (at most 1.5 MB whole; a bigger `put` passes through a megabyte at a time); under `APP.BIN`: its `.stagemem`, FT8's ring (512 KB) and RECORD's (256 KB), cleared at its start; an app lends it to its heap |
+| `0x20900000` – `0x209BFFFF` | under `BOOT.BIN`: the rest of the staging area (at most 1.5 MB whole; a bigger `put` passes through 128 KB at a time); under `APP.BIN`: its `.stagemem`, FT8's ring (512 KB) and RECORD's (256 KB), cleared at its start; an app lends it to its heap |
 | `0x209C0000` | the copy loop for `boot`, and at `+0x100` the word that keeps the new `BOOT.BIN` in remote mode |
 | `0x209F0000` – `0x209FFFFF` | the stack (top `0x20A00000`); under FreeRTOS the SVC stack at the top, IRQ below `0x209F4000`, abort and undefined below `0x209F2000` (tasks have theirs in the heap) |
 

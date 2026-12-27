@@ -114,6 +114,7 @@
  * once from \IC-705 (sdp_move); found with sdp_file_dir. SCANLOG.CSV is
  * in \SHACKBOX\LOGS, not moved. */
 #define MEM_FILE        "MEMORY.CSV"    /* memory.c */
+#define MEM_705_FILE    "MEMORY.705"    /* memory.c: Open705's own MEMORY.CSV, kept when ours is first written; private */
 #define CHIRP_FILE      "CHIRP.CSV"     /* chirp_file.c: MENU > MEMORY's CHIRP import and export, private */
 #define MEMEXT_FILE     "MEMEXT.CSV"    /* chirp_file.c: the channels' extras beside MEMORY.CSV (tones, offset,
                                          * receive-only mark), written by a CHIRP import; private */

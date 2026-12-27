@@ -1528,6 +1528,12 @@ the same file the CHIRP import writes. Status: **Not yet tested on the
 radio** (the extras are new in this build; earlier builds held frequency,
 mode and name only).
 
+**Coming from Open705.** Open705 0.8.0 keeps its memories in a `MEMORY.CSV`
+too, with groups and up to 1,000 channels. ShackBox reads it: the first 100
+channels become CH 1 to 100, in the file's order. At the first change to a
+memory, Open705's file is kept as `MEMORY.705` in the same folder, with all
+its channels. Group names are not used. PC-tested, radio check pending.
+
 #### MEMORY > CHIRP
 
 The **CHIRP** key on MEMORY opens a panel that brings channel lists in from

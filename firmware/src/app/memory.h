@@ -13,6 +13,11 @@
  * NXDN-N NXDN); the name up to MEM_NAME characters, no commas. A line that
  * is not right is skipped (and said in the log).
  *
+ * Open705 0.8.0's own MEMORY.CSV (the same name, other columns:
+ * Group,CH,Name,Frequency,Mode, up to 1000 channels) is read too: its
+ * channels one after another from CH 1, as many as fit, and the file kept
+ * as MEMORY.705 beside ours at the first change.
+ *
  * The GUI task reads and changes the channels; the remote task, the card's
  * owner, loads the file at start-up and writes it a while after a change.
  *

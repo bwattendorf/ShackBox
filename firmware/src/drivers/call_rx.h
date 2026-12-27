@@ -56,6 +56,12 @@ void call_rx_poll(uint32_t now_ms);     /* often: the clock, and timeouts */
 #define POST_MAX 60
 #define CALL_POST_NET 0x80      /* with the type: the hotspot's network said it, not a receiver */
 int call_rx_post(int type, const uint8_t *p, int n);
+/* The receivers' task, on a change of mode (or the discriminator given to
+ * a receive-only page): the call being received is over at once, not 1.5 s
+ * later under the new mode's name. After all it posted of the call; a
+ * network's call goes on. (F4JGF's idea, github.com/Sebradio/Open705
+ * 5202a94b, MIT.) */
+void call_rx_left(void);
 
 /* the call now (active or the last one) into *out, and a count that
  * changes with it (never 0); 0 when it was changing: *out unusable, ask

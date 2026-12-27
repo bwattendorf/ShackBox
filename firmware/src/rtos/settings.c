@@ -46,6 +46,10 @@
  * Start-up Morse bytes exactly as here (V2_MORSE). */
 #define VERSION  3
 #define V1_KEEP  424
+/* Open705's own files (from_open705): the bytes shared with ours, and where
+ * its fields after them are (its settings.h, release 0.8.0) */
+enum { UP_KEEP = 129, UP_CALL = 130, UP_NOTE = 139, UP_DMR = 144, UP_P25 = 148, UP_NXDN = 152, UP_RDS = 154,
+       UP_KEYER = 213, UP_END = 223 };
 #define V2_KEEP  728
 #define V2_MORSE 760
 #define HEADER  SETTINGS_HEADER
@@ -109,6 +113,56 @@ static void put_le(uint8_t *p, uint32_t v, int n)
         p[i] = v;
 }
 
+/* A version 1 file of @n bytes at @d: is it Open705's own (or its Sebradio
+ * fork's), not a ShackBox build's? All three have the same names, mark and
+ * version, and the same first UP_KEEP bytes, but what follows differs: the
+ * fork's CTCSS choice is where our band plan choice is (tx_region). The
+ * sizes each has written: Open705 156, 212, 216, 224 and 240, the fork
+ * 260, 292, 312, 316 and 332 more. Early ShackBox builds (none released)
+ * wrote 312 and 316 too: there Open705's call sign and note tell, a letter
+ * or a digit first, where ours has the scope's REF (-20..20). With neither
+ * set, the high byte of the fork's CTCSS tone (670..2541, so 2..9) tells,
+ * where ours has scope_labels (0 or 1). */
+static int is_open705(const uint8_t *d, uint32_t n)
+{
+    static const uint16_t sizes[] = { 156, 212, 216, 224, 240, 260, 292, 332 };
+
+    for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++)
+        if (n == sizes[i])
+            return 1;
+    if (n != 312 && n != 316)
+        return 0;
+    for (int i = UP_CALL; i < UP_DMR; i++)
+        if (d[i])
+            return i == UP_CALL && d[i] >= '0' && d[i] <= 'Z';
+    return n == 316 && d[315] >= 2 && d[315] <= 9;
+}
+
+/* Open705's file of @n bytes at @d into our layout, V1_KEEP bytes: the shared bytes as
+ * they are, the station's call and IDs, the keyer and the battery display
+ * from where Open705 has them, and every other field as it is now (at a
+ * start, the default: Transmit OFF; a copy loaded later never turns it ON,
+ * settings_copy_load). */
+static void from_open705(uint8_t *d, uint32_t n)
+{
+    uint8_t up[UP_END - UP_CALL];
+    struct settings *s = (struct settings *)(void *)d;
+
+    if (n < UP_END)
+        memset(d + n, 0, UP_END - n);   /* fields newer than the file: not set */
+    memcpy(up, d + UP_CALL, sizeof up);
+    memcpy(d + UP_KEEP, (const uint8_t *)&now + UP_KEEP, V1_KEEP - UP_KEEP);
+    memcpy(s->my_call, up, sizeof s->my_call);
+    s->my_call[sizeof s->my_call - 1] = 0;
+    memcpy(s->my_note, up + (UP_NOTE - UP_CALL), sizeof s->my_note);
+    s->my_note[sizeof s->my_note - 1] = 0;
+    s->dmr_id = le(up + (UP_DMR - UP_CALL), 4);
+    s->p25_id = le(up + (UP_P25 - UP_CALL), 4);
+    s->nxdn_id = (uint16_t)le(up + (UP_NXDN - UP_CALL), 2);
+    s->rds_off = up[UP_RDS - UP_CALL];
+    memcpy(&s->keyer_saved, up + (UP_KEYER - UP_CALL), UP_END - UP_KEYER);
+}
+
 /* \IC-705\@name into buf, its data size; -1 if missing or not good, and
  * *@missing set if there is no such file */
 static int read_named(const char *name, int *missing)
@@ -123,6 +177,11 @@ static int read_named(const char *name, int *missing)
     if (memcmp(buf, "IC705SET", 8) || HEADER + n != size ||
         crc32(buf + HEADER, n) != le(buf + 16, 4))
         return -1;
+    if (le(buf + 8, 2) < 2 && is_open705(buf + HEADER, n)) {
+        from_open705(buf + HEADER, n);
+        LOGI("%s is Open705's: its call, IDs and keyer kept, the rest at the defaults", name);
+        n = V1_KEEP;
+    }
     if (le(buf + 8, 2) < 2 && n > V1_KEEP)
         n = V1_KEEP;                    /* version 1: the layout every build shared, no more */
     else if (le(buf + 8, 2) == 2 && n > V2_KEEP && n != V2_MORSE)

@@ -35,6 +35,7 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
                             tones, offsets, the receive-only mark; docs/CHIRP.md), new here;
                             MEMORY.OLD and MEMEXT.OLD (the two as they were before the
                             last CHIRP import)
+                            MEMORY.705 (Open705's own MEMORY.CSV, as it came)
                             KEYER.TXT (the CW keyer's memories, new here);
                             SKIMCALL.TXT (CWSKIM.BIN's watch list: the calls the CW
                             skimmer alerts on, one or more a line, # comments; new here,

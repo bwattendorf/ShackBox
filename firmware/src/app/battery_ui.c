@@ -258,7 +258,7 @@ void battery_ui_update(void)
     uint32_t colour, pwr_col = UI_FG;   /* pwr_col: the Power Source row's, by charge on battery */
     char t[96], v[16];                  /* Japanese is longer */
     struct settings s;
-    int pw = charger_power(), pct = charger_percent();
+    int pw = charger_power(), pct = charger_percent_shown();
 
     if (!b.root || c->polls == b.polls)
         return;

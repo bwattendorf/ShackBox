@@ -81,6 +81,7 @@ char __image_start[4], __bss_end[4];    /* the program running: not in the way *
 static uint8_t *image;
 static long image_size;
 static long writes;                     /* sd_write calls so far */
+static uint32_t poll_wrote, poll_most;  /* sectors this transfer_poll() wrote, and the most one did */
 static long cut_at = -1;                /* the power goes at this write: it and all after are lost */
 static long fail_one = -1;              /* this write alone fails */
 #define LOGGED 200000
@@ -120,6 +121,7 @@ int sd_write(uint32_t sector, uint32_t count, const void *buffer)
 
     if (w < LOGGED)
         wrote[w] = sector;
+    poll_wrote += count;
     if (cut_at >= 0 && w >= cut_at)
         return E_CARD;                  /* no power: nothing reaches the card */
     if (w == fail_one)
@@ -281,8 +283,13 @@ static int put(const char *name, const uint8_t *d, uint32_t n, uint32_t crc)
     feed = d;
     feed_left = n;
     r = cmd_put(3, argv);
-    for (long i = 0; transfer_busy() && i < 100000000L; i++)
+    poll_most = 0;
+    for (long i = 0; transfer_busy() && i < 100000000L; i++) {
+        poll_wrote = 0;
         transfer_poll();
+        if (poll_wrote > poll_most)
+            poll_most = poll_wrote;
+    }
     return r;
 }
 
@@ -1561,6 +1568,10 @@ static void test_room(const char *file, const char *mkfs, int kbytes)
     CHECK(host_text_has("ok APP.BIN 1698496 bytes written"));
     CHECK(card_holds("APP.BIN", file_b, BIG));
     CHECK(guard_whole());
+    /* USB is answered between the pieces: never long at the card in one go
+     * (128 KB, and what the FAT needs) */
+    CHECK(poll_most > 0);
+    CHECK(poll_most <= 160 * 1024 / 512);
     /* BOOT.BIN: as big as restart.c reads (BOOT_FILE_MAX, the room)
      * held whole and written; its image damaged, refused; one byte more,
      * or 1 MB (within BOOT_MAX), refused before "ready", the old one kept */

@@ -7,6 +7,8 @@
  *   watchdog), 192 mA, 8.384 V, input 500 mA. That is what we find.
  * - The detector (MAX14656) says what the source is: its register 3, low
  *   four bits, mapped to a kind 0..5 (DETECT[]). Stock only reads it.
+ *   No code of its gives kind 5: we take that for the DC jack, known by
+ *   the input's voltage (KIND_DC) [INF].
  * - Per kind, a limit on the input current and, with the radio on, the
  *   charge current (INPUT_MA[], CHARGE_MA[]: stock's table, the column it
  *   uses while on). Stock charges with more while off; we keep the
@@ -42,6 +44,11 @@
 
 #define VBUS_UNREAD 3                   /* polls, a second each: tx_guard.h TX_GUARD_PWR_OLD_MS */
 
+/* transmitting pulls the battery's voltage down: over HEAVY_MA out of it
+ * the percentage on the screen stays, down to LOW_MV (charger_percent_shown) */
+#define HEAVY_MA 1024
+#define LOW_MV   6200
+
 #define BATTDS (1u << 5)                /* P10_5: the CHARGE LED, high = on */
 
 /* the detector's code -> the kind of source (stock's 0x202da1d8) */
@@ -49,6 +56,7 @@ static const uint8_t DETECT[16] = { 0, 1, 3, 3, 1, 2, 4, 1, 0, 0, 0, 0, 4, 0, 0,
 /* each kind's input limit and, with the radio on, charge current (mA) */
 static const uint16_t INPUT_MA[6] = { 500, 500, 1000, 1500, 2000, 2800 };
 static const uint16_t CHARGE_MA[6] = { 64, 64, 64, 192, 192, 192 };
+#define KIND_DC 5                       /* external DC: the row no detector code gives */
 
 struct charger_state charger = { .enabled = 1 };
 uint16_t charger_regs[32];
@@ -106,6 +114,8 @@ void charger_switch_off(void)
     led(0);
 }
 
+static int rest_mv;                     /* the battery's voltage when it last gave little current; 0 none */
+
 void charger_poll(void)
 {
     uint16_t st, v;
@@ -125,6 +135,29 @@ void charger_poll(void)
     }
     charger.ok = 1;
     charger.status = st;
+    /* the ADC's last one-shot, before the source's kind: its voltage says DC */
+    if (!charger_reg(0x28, &v)) {
+        charger.ichg_ma = (v >> 8 & 0x7F) * 64;
+        charger.idchg_ma = (v & 0x7F) * 256;
+    }
+    if (!charger_reg(0x2C, &v)) {
+        charger.vbat_mv = (v & 0xFF) * 64 + 2880;
+        charger.vsys_mv = (v >> 8) * 64 + 2880;
+        if (!rest_mv || charger.idchg_ma < HEAVY_MA || charger.vbat_mv < LOW_MV)
+            rest_mv = charger.vbat_mv;
+    }
+    /* not read: this poll says nothing of the source and is not counted, so
+       the transmitter's 10 W go when none came for 3 s (tx_guard.h
+       tx_guard_supply_feed). Not read again and again: 0, so an old one
+       does not say "DC" for good (charger_power) */
+    if (!charger_reg(0x26, &v)) {
+        charger.vbus_mv = v >> 8 ? (v >> 8) * 64 + 3200 : 0;
+        unread = 0;
+    } else if (++unread >= VBUS_UNREAD) {
+        charger.vbus_mv = 0;
+    }
+    if (!charger_reg(0x2A, &v))
+        charger.iin_ma = (v >> 8) * 50;
     charger.source = !!(st & ST_SOURCE);
     charger.type = 0;
     charger.usb_code = -1;
@@ -132,6 +165,12 @@ void charger_poll(void)
         charger.type = DETECT[code & 15];
         charger.usb_code = code;
     }
+    /* The DC jack: the detector sees only the USB port, so a PC there kept
+       the input at 500 mA and the charge at 64 with 13.8 V in (found by
+       F4JGF, github.com/Sebradio/Open705 c5a0466, MIT). Only by a voltage
+       read at this poll: an unread one leaves the detector's kind. */
+    if (charger.source && !unread && charger.vbus_mv > CHARGER_DC_MV)
+        charger.type = KIND_DC;
     want = charger.source && charger.enabled;
 
     if (charger.source) {               /* the input's limit, charging or not */
@@ -148,27 +187,7 @@ void charger_poll(void)
         set_reg(0x00, OPTION0_INHIBIT);
     }
 
-    /* the ADC's last one-shot, then the next */
-    if (!charger_reg(0x28, &v)) {
-        charger.ichg_ma = (v >> 8 & 0x7F) * 64;
-        charger.idchg_ma = (v & 0x7F) * 256;
-    }
-    if (!charger_reg(0x2C, &v)) {
-        charger.vbat_mv = (v & 0xFF) * 64 + 2880;
-        charger.vsys_mv = (v >> 8) * 64 + 2880;
-    }
-    /* not read: this poll says nothing of the source and is not counted, so
-       the transmitter's 10 W go when none came for 3 s (tx_guard.h
-       tx_guard_supply_feed). Not read again and again: 0, so an old one
-       does not say "DC" for good (charger_power) */
-    if (!charger_reg(0x26, &v)) {
-        charger.vbus_mv = v >> 8 ? (v >> 8) * 64 + 3200 : 0;
-        unread = 0;
-    } else if (++unread >= VBUS_UNREAD) {
-        charger.vbus_mv = 0;
-    }
-    if (!charger_reg(0x2A, &v))
-        charger.iin_ma = (v >> 8) * 50;
+    /* the ADC's next one-shot, read at the next poll */
     charger_write(0x3A, ADC_ONE_SHOT);
 
     charger.charging = want && (st & ST_CHARGING);
@@ -199,9 +218,9 @@ static const struct { uint16_t mv; uint8_t pct; } CELL[] = {
     { 3700, 35 }, { 3650, 25 }, { 3600, 16 }, { 3550, 9 }, { 3450, 4 }, { 3300, 0 },
 };
 
-int charger_percent(void)
+static int percent_of(int pack_mv)
 {
-    int mv = charger.vbat_mv / 2, n = (int)(sizeof CELL / sizeof CELL[0]);
+    int mv = pack_mv / 2, n = (int)(sizeof CELL / sizeof CELL[0]);
 
     if (!charger.ok || charger.polls < 2 || charger_no_battery())
         return -1;
@@ -212,4 +231,14 @@ int charger_percent(void)
             return CELL[i].pct + (CELL[i - 1].pct - CELL[i].pct) * (mv - CELL[i].mv) /
                    (CELL[i - 1].mv - CELL[i].mv);
     return 0;
+}
+
+int charger_percent(void)
+{
+    return percent_of(charger.vbat_mv);
+}
+
+int charger_percent_shown(void)
+{
+    return percent_of(rest_mv);
 }

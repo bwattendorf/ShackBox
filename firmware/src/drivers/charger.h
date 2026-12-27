@@ -40,6 +40,11 @@ int charger_power(void);
 /* the battery's charge, 0..100 %, from its voltage (two Li-ion cells);
  * -1 not known (no reading yet), or no battery (charger_no_battery) */
 int charger_percent(void);
+/* ... for the screen only: the last one with little current drawn, so it
+ * does not fall while transmitting and come back after (F4JGF's idea,
+ * github.com/Sebradio/Open705 0abd120, MIT). What decides anything, the
+ * transmit check and the low-battery notes, asks charger_percent(). */
+int charger_percent_shown(void);
 /* 1: a source, and no battery to be seen (its voltage under 5.5 V) */
 int charger_no_battery(void);
 

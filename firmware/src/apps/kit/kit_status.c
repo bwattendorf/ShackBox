@@ -7,12 +7,12 @@
 #include "status_bar.h"
 
 /* as app/radio_ui.c's battery_state(): the charger's reading, which
- * app_kit.c polls once a second. charger_percent() is < 0 (shown "--")
+ * app_kit.c polls once a second. charger_percent_shown() is < 0 (shown "--")
  * until it has a reading. */
 void kit_status_battery(struct ui_status *s)
 {
     struct settings set;
-    int p = charger_percent(), pw = charger_power();
+    int p = charger_percent_shown(), pw = charger_power();
 
     settings_get(&set);
     s->batt_pct = p;

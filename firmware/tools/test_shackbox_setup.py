@@ -613,7 +613,7 @@ def main():
                    "SHACKBOX/ACARS/ACARS1.TXT": b"N0SBX2",
                    "SHACKBOX/CONFIG/MEMORY.CSV": b"CH,FREQUENCY", "SHACKBOX/CONFIG/CALLLOG.BIN": b"IC705LOG",
                    "SHACKBOX/CONFIG/HOME.CSV": b"#pin", "SHACKBOX/CONFIG/MOVING.TMP": b"CH",
-                   "IC-705/MEMORY.OLD": b"CH,FREQUENCY", "IC-705/CALLLOG.OLD": b"IC705LOG",
+                   "IC-705/MEMORY.OLD": b"CH,FREQUENCY", "IC-705/MEMORY.705": b"Group,CH", "IC-705/CALLLOG.OLD": b"IC705LOG",
                    "SHACKBOX/LOGS/SCANLOG.CSV": b"utc\r\n", "SHACKBOX/LOGS/DMM/20261216.CSV": b"1,2",
                    "SHACKBOX/LOGS/POTA/H261216.ADI": b"<eor>", "SHACKBOX/LOGS/FOX/FOX0001.CSV": b"time",
                    "SHACKBOX/LOGS/TRACK/TRK0001.CSV": b"time"}

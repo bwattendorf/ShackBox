@@ -256,6 +256,17 @@ plan whatever the byte says.
   lost). Builds whose buffer was 512 bytes refuse it (too big) and start
   on their defaults, Transmit OFF.
 
+**Coming from Open705** (VA3BPF's releases, or the Sebradio fork): their
+`SETTINGS.BIN` has the same mark, version 1, and the same bytes 0..128, but
+other fields after them (the fork's CTCSS choice at 313 is our band plan
+choice). `settings.c` `is_open705` knows such a file by its size (156, 212,
+216, 224, 240, 260, 292, 332) or, at 312 and 316, which early ShackBox builds
+wrote too, by its call sign. It keeps 0..128, the call, note, DMR, P25 and
+NXDN IDs, RDS, the keyer and the battery display, and puts every other field
+at its default: no band plan chosen, Transmit OFF, COMP OFF. A 312-byte file
+with no call sign set is still read as ours (`test_settings`
+`test_open705_file`).
+
 **Going back** from a build with the jobs' block: beta.0 to beta.4 have a
 1024-byte buffer and refuse a longer file (over 1004 bytes of data).
 

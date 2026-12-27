@@ -476,6 +476,11 @@ int charger_percent(void)
     return mv >= 4200 ? 100 : mv <= 3300 ? 0 : (mv - 3300) / 9;      /* near enough for the screens */
 }
 
+int charger_percent_shown(void)
+{
+    return charger_percent();
+}
+
 static unsigned backlight = 300;
 
 void lcd_backlight(unsigned level)
