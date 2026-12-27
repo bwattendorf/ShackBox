@@ -780,7 +780,8 @@ struct settings {
     uint8_t pad_j08[4];                   /* 1000..1003: job 08 */
     uint8_t pad_j09[4];                   /* 1004..1007: job 09 */
     uint8_t pad_j10[4];                   /* 1008..1011: job 10 */
-    uint8_t pad_j11[4];                   /* 1012..1015: job 11 */
+    uint8_t pad_j11[4];                   /* 1012..1015: job 11 (street map behind the APRS radar);
+                                           * [0] overlay on/off (1 ON, else OFF); aprs_map_card.c */
     uint8_t pad_j12[4];                   /* 1016..1019: job 12 */
     uint8_t pad_j13[4];                   /* 1020..1023: job 13 */
     uint8_t pad_j14[4];                   /* 1024..1027: job 14 */

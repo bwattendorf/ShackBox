@@ -34,6 +34,7 @@
 #include "qso_entry.h"
 #include "cp_card.h"
 #include "dig_cfg2.h"
+#include "aprs_map_card.h"
 #include "duplex.h"
 #include "cp_tune.h"
 #include "tx_guard.h"
@@ -410,9 +411,20 @@ static int cmd_aprs(int argc, char **argv)
             return CMD_OK;
         }
         dig_cfg2_store(&c);
+    } else if (argc >= 1 && same_text(argv[0], "map")) {
+        int on;
+
+        if (argc < 2 || (!same_text(argv[1], "on") && !same_text(argv[1], "off")))
+            return CMD_USAGE;
+        on = same_text(argv[1], "on");
+        aprs_map_overlay_set(on);       /* saved; receive only, nothing keys */
+        say("APRS radar map overlay: %s (shows the \\SHACKBOX\\MAPS street map behind the radar)\n",
+            on ? "ON" : "OFF");
+        return CMD_OK;
     } else if (argc) {
         return CMD_USAGE;
     }
+    say("APRS radar map overlay: %s (aprs map on|off)\n", aprs_map_overlay_on() ? "ON" : "OFF");
     say("APRS beacon: SSID %d (when the call has none; 0 none), path %s, symbol %s (%s), comment \"%s\"\n",
         c.aprs.ssid, dig_cfg2_aprs_path(c.aprs.path_i), dig_cfg2_aprs_symbol(c.aprs.sym_i),
         dig_cfg2_aprs_symbol_name(c.aprs.sym_i), c.aprs.comment);
@@ -1060,8 +1072,8 @@ const struct remote_command ui_commands[] = {
     { "qso", "[offer [CALL]|close|page]", 0, "the one-touch entry card (qso_entry.c): open it filled from the radio (offer), close it, or read it (page); saves a contact, keys nothing", cmd_qso },
     { "ft8", "[call CALL|grid GRID|unlock|lock|offset HZ]", 0,
       "FT8 transmit: our call and grid, the TX offset; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },
-    { "aprs", "[set ssid N|path N|symbol N|comment TEXT]", 0,
-      "the APRS beacon's SSID, path, symbol and comment, from fixed lists (USB only; saved, app/dig_cfg2.h); sends nothing", cmd_aprs },
+    { "aprs", "[set ssid N|path N|symbol N|comment TEXT | map on|off]", 0,
+      "the APRS beacon's SSID, path, symbol and comment (USB only, saved), and the radar's street-map overlay on/off (saved); sends nothing", cmd_aprs },
     { "bbs", "[set conns|conn|idle|keyed|rest|frame|window VALUE]", 0,
       "the packet BBS's AUTO limits, each with its range; set one (USB only; kept on the card, BBS\\BBS.CFG) (pkt_link.c, pkt_cfg.h)", pkt_link_cmd },
     { "gen_tx", "[unlock|lock ft8|wspr|psk|freedv|...]", 0,

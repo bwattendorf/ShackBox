@@ -1464,6 +1464,23 @@ Status: In progress.
   docs/MAP_FORMAT.md; until then the credit is a kind 0 place label at the
   area's south-west corner); (7) later: relations (big lakes; mapbake
   lacks them too), ready-made maps per state on the site, docs/MAPS.md.
+  Status (2026-12-26, RC1 job 11, branch cloud/rc1-11-street-map; step (5)
+  above, the radar side): the street map is drawn behind the APRS radar's
+  dots, not a whole MAP app. app/aprs_map.c (pure, host-tested) draws the
+  map for the radar's own view (our place centred, the same metres a pixel
+  as the dots) into an RGB565 buffer, reusing the MAP app's reader
+  (sbx_mapfile_*), the APRS geometry (sbx_map_*) and map_draw's rasteriser;
+  test_aprs_map runs it over the ocean-tiles fixture (27 checks, 0 failed).
+  app/aprs_map_card.c (remote task) scans \SHACKBOX\MAPS, lends the buffer
+  from the heap only while the overlay is on (page_mem; refused gracefully),
+  and renders; aprs_ui.c puts the canvas behind the dots and shows the ODbL
+  credit. Off by default (settings 1012); console `aprs map on|off`.
+  Receive only, tx_guard untouched. NOT on a radio, NOT ARM-built (the
+  cloud cannot): the LVGL wiring, the heap headroom for the ~166 KB block
+  and that it does not slow the radar are the laptop's and the bench's.
+  Pan/zoom-by-touch of the map itself and the attribution-label kind are
+  still the full MAP-app item, not this overlay. See
+  docs/cloud/rc1-11-street-map.md.
 
 ## Apps & UI
 
