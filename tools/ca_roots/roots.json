@@ -113,6 +113,18 @@
       "leaf_issuer": "Let's Encrypt or Google Trust Services (rotates)",
       "note": "DVRef DV room/network lists. Cloudflare serves a Let's Encrypt (ISRG) or a Google (GTS) leaf depending on the day and the negotiated key type, so all three anchors are needed to be safe."
     },
+    "db1.wspr.live": {
+      "roots": ["ISRG_Root_X1"],
+      "front": "self-hosted, as wspr.live",
+      "leaf_issuer": "Let's Encrypt (taken from wspr.live's row, not seen for this name)",
+      "note": "The Heard Map's query host (crates/heardmap WSPR_HOST). NOT SEEN: if its chain ends elsewhere the link is refused, nothing is sent."
+    },
+    "retrieve.pskreporter.info": {
+      "roots": ["GTS_Root_R4"],
+      "front": "as report.pskreporter.info",
+      "leaf_issuer": "GTS (taken from report.pskreporter.info's row, not seen for this name)",
+      "note": "The Heard Map's query host (crates/heardmap PSK_HOST). NOT SEEN: if its chain ends elsewhere the link is refused, nothing is sent."
+    },
     "lotw.arrl.org": {
       "roots": ["Go_Daddy_Root_G2"],
       "front": "not looked into",

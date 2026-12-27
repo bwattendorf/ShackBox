@@ -560,9 +560,11 @@ static const struct wifi_root_host wifi_roots_hosts_embedded[] = {
     { "api.winlink.org", "shackbox_amazon_root_ca_1.der" },
     { "report.pskreporter.info", "shackbox_gts_root_r4.der" },
     { "dvref.com", "shackbox_isrg_root_x1.der" },
+    { "db1.wspr.live", "shackbox_isrg_root_x1.der" },
+    { "retrieve.pskreporter.info", "shackbox_gts_root_r4.der" },
     { "lotw.arrl.org", "shackbox_go_daddy_root_g2.der" },
 };
-#define WIFI_ROOTS_HOSTS_EMBEDDED_N 8
+#define WIFI_ROOTS_HOSTS_EMBEDDED_N 10
 
-/* 6 roots, 6104 B DER total; 8 hosts mapped. */
+/* 6 roots, 6104 B DER total; 10 hosts mapped. */
 #endif

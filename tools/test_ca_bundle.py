@@ -89,6 +89,16 @@ for host in ("shackbox.app", "api.weather.gov", "services.swpc.noaa.gov",
              "dvref.com"):
     check(host in cfg["hosts"], "host %s must be mapped" % host)
 
+# 7b. The Heard Map asks these two names, not the ones above (the Wi-Fi task
+#     looks a root up by the exact host): read from the library itself.
+query = open(os.path.join(os.path.dirname(b.HERE), "crates", "heardmap", "src", "query.rs"), encoding="utf-8").read()
+import re  # noqa: E402
+
+asked = re.findall(r'pub const \w+_HOST: &str = "([^"]+)";', query)
+check(len(asked) == 2, "the Heard Map's two hosts are read from crates/heardmap")
+for host in asked:
+    check(host in cfg["hosts"], "host %s (the Heard Map's) must be mapped" % host)
+
 # 8. A build writes a PEM bundle and per-root DER files that match the pins.
 with tempfile.TemporaryDirectory() as out:
     check(b.cmd_build(cfg, out, warn_days=0) == 0, "cmd_build should succeed")
