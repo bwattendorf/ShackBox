@@ -218,6 +218,12 @@ const char *fat_type(void) { return "?"; }
 
 #define LOAD 0x20010400u
 
+/* file @i made with the SDK (docs/SDK_PLAN.md): its block, for SDK 1.@minor */
+static void made_by(int i, const char *maker, int minor)
+{
+    CHECK_EQ(sdk_block_make(card[i].data + SDK_BLOCK_AT, maker, SDK_MAJOR, minor), 0);
+}
+
 /* file @i: an app image of @image bytes, as mkboot.py --app makes it */
 static void make(int i, const char *file, const char *name, uint32_t image, uint32_t flags)
 {
@@ -308,6 +314,7 @@ static void test_many(void)
     CHECK_EQ(apps_state(), APPS_SCANNING);
     CHECK_EQ(apps_list(e, APPS_MAX), 2);
     CHECK_STR(e[1].file, "NAVTEX.BIN");                 /* a tile's app too: APPS lists every one */
+    CHECK_STR(e[1].maker, "");                          /* ours: no maker */
     turns();
     CHECK_EQ(apps_list(e, APPS_MAX), 10);
     CHECK_STR(e[9].file, "A9.BIN");
@@ -334,6 +341,33 @@ static void test_many(void)
 }
 
 /* the tiles that are apps: is their file on the card (names only) */
+/* apps made with the SDK (docs/SDK_PLAN.md): the maker listed, one for a
+ * newer ShackBox refused and never started */
+static void test_made_by(void)
+{
+    struct apps_entry e[APPS_MAX];
+
+    card_reset();
+    make(0, "DEMO.BIN", "DEMO", 1000, 0);
+    made_by(0, "K1ABC", SDK_MINOR);
+    make(1, "OURS.BIN", "OURS", 1000, 0);
+    make(2, "NEWER.BIN", "NEWER", 1000, 0);
+    made_by(2, "K1ABC", SDK_MINOR + 1);
+    n_files = 3;
+    apps_scan();
+    turns();
+    CHECK_EQ(apps_list(e, APPS_MAX), 3);
+    CHECK_STR(e[0].maker, "K1ABC");
+    CHECK(e[0].why == 0);
+    CHECK_STR(e[1].maker, "");
+    CHECK(e[1].why == 0);
+    CHECK_STR(e[2].why, "needs a newer ShackBox");
+    CHECK_EQ(apps_start("NEWER.BIN", 7074000, 1, 9, 0), 0);     /* asked by hand (the console): */
+    for (int i = 0; i < 4; i++)
+        apps_card_poll();
+    CHECK_STR(apps_note(), "needs a newer ShackBox");           /* refused, and it says why */
+}
+
 static void test_there(void)
 {
     unsigned seq;
@@ -802,6 +836,7 @@ int main(void)
 {
     test_list();
     test_many();
+    test_made_by();
     test_there();
     test_start();
     test_back();

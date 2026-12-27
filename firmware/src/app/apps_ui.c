@@ -155,6 +155,11 @@ static void show(void)
 
             lv_snprintf(r, sizeof r, tr(STR_APPS_REFUSED), e->why);
             lv_snprintf(t, sizeof t, "%s\n%s", e->file, r);
+        } else if (e->maker[0]) {       /* not one of ours: who made it, where ours has its size */
+            char by[48];
+
+            lv_snprintf(by, sizeof by, tr(STR_APPS_BY), e->maker);
+            lv_snprintf(t, sizeof t, "%s\n%s  %s", e->name, e->version, by);
         } else {
             lv_snprintf(t, sizeof t, "%s\n%s  %lu KB%s", e->name, e->version, (unsigned long)(e->size >> 10),
                         e->flags & APP_F_TX ? "  TX" : "");
@@ -173,7 +178,10 @@ static void show(void)
         lv_label_set_text(u.head, tr(STR_APPS_READING));
     else if (u.state == APPS_LISTED && !u.n)
         lv_label_set_text(u.head, tr(STR_APPS_NONE));
-    else if (u.pick >= 0 && u.list[u.pick].flags & APP_F_TX)
+    else if (u.pick >= 0 && u.list[u.pick].maker[0]) {
+        lv_snprintf(t, sizeof t, tr(STR_APPS_MADE_BY), u.list[u.pick].maker);
+        lv_label_set_text(u.head, t);
+    } else if (u.pick >= 0 && u.list[u.pick].flags & APP_F_TX)
         lv_label_set_text(u.head, tr(STR_APPS_TX));
     else if (u.state == APPS_LISTED)
         lv_label_set_text(u.head, tr(STR_APPS_PICK));

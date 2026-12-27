@@ -2143,6 +2143,8 @@ enum str_id {
     STR_APPS_NOT_INSTALLED_TILE,
     STR_APPS_REFUSED,
     STR_APPS_TX,
+    STR_APPS_BY,
+    STR_APPS_MADE_BY,
     STR_MPLAY_NOT_TRANSMITTING,
     STR_MPLAY_REPLAY_PLAYING,
     STR_PRESET_NOTE,
@@ -3790,7 +3792,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2554
+#define STR_N_BASE 2556
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5931,6 +5933,8 @@ enum str_id {
 #define STR_APPS_NOT_INSTALLED_TILE_EN "not installed"
 #define STR_APPS_REFUSED_EN "refused: %s"
 #define STR_APPS_TX_EN "may transmit (locked until bench-checked)"
+#define STR_APPS_BY_EN "by %s"
+#define STR_APPS_MADE_BY_EN "Made by %s. Not a ShackBox app."
 #define STR_MPLAY_NOT_TRANSMITTING_EN "Not while transmitting"
 #define STR_MPLAY_REPLAY_PLAYING_EN "Instant replay is playing"
 #define STR_PRESET_NOTE_EN "A touch tunes the preset's frequency, mode and filter and opens its page. Presets never transmit."
@@ -9713,6 +9717,8 @@ static const char *const lang_key_names[STR_N] = {
     "APPS_NOT_INSTALLED_TILE",
     "APPS_REFUSED",
     "APPS_TX",
+    "APPS_BY",
+    "APPS_MADE_BY",
     "MPLAY_NOT_TRANSMITTING",
     "MPLAY_REPLAY_PLAYING",
     "PRESET_NOTE",

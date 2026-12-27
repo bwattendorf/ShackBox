@@ -15,6 +15,18 @@
  * holds itself to beyond the flags. 0 in an app made before 2026-12-25;
  * an older ShackBox does not look at it, so it starts a newer app as ever.
  *
+ * An app made with the SDK (docs/SDK_PLAN.md) has an SDK block too, at byte
+ * SDK_BLOCK_AT:
+ *
+ *   magic    8 bytes  "SBXSDK1\0"
+ *   major    2 bytes  the SDK version it was built for (lib/sdk_version.h)
+ *   minor    2 bytes
+ *   maker   32 bytes  who made it: 1 to 31 printable ASCII, NUL padded
+ *   crc      4 bytes  CRC-32 of the 44 bytes before it
+ *
+ * All zeros there: one of ShackBox's own apps, or a file from before the
+ * SDK. The maker is a label, not proof of who made the file.
+ *
  * Little-endian, as the header. BOOT.BIN checks only the header it checks
  * for APP.BIN (remote/card.c check_header); ShackBox checks all of it
  * before it asks BOOT.BIN to start one (app/apps.c), and says why not.
@@ -39,9 +51,16 @@
  * rule (no channel in the launch block), so it is never read or set again */
 #define APP_K_CP       2u               /* it holds a key-up to the code plug channel ShackBox is on (app/cp_kit.h) */
 
+#define SDK_BLOCK_AT   128              /* bytes into the header */
+#define SDK_BLOCK_SIZE 48
+#define SDK_MAGIC      "SBXSDK1"        /* and its NUL: 8 bytes */
+#define SDK_MAKER_MAX  31               /* without the NUL */
+
 struct app_info {
     char name[APP_TEXT_MAX + 1];
     char version[APP_TEXT_MAX + 1];
+    char maker[SDK_MAKER_MAX + 1];          /* "" one of ours, or from before the SDK */
+    uint16_t sdk_major, sdk_minor;          /* 0, 0: the same */
     uint32_t flags, knows;
     uint32_t load, size, entry, image_crc;  /* from the header */
 };
@@ -66,5 +85,10 @@ int app_image_name_ok(const char *name);
  * make their images with it). 0, or -1 if a text is empty, too long or
  * not printable. */
 int app_block_make(uint8_t *out, const char *name, const char *version, uint32_t flags);
+
+/* The SDK block for @maker, built for SDK @major.@minor, into @out
+ * (SDK_BLOCK_SIZE bytes), as tools/mkboot.py --maker writes it. 0, or -1
+ * if @maker is empty, too long or not printable. */
+int sdk_block_make(uint8_t *out, const char *maker, int major, int minor);
 
 #endif

@@ -138,6 +138,64 @@ static void test_refused(void)
     CHECK_EQ(app_block_make(b, "X", "1\n", 0), -1);
 }
 
+/* the SDK's block (docs/SDK_PLAN.md): none, ours or an old file; the version
+ * rule; the maker; never with the transmit mark */
+static void sdk(int major, int minor)
+{
+    make("DEMO", "1.0", 0);
+    CHECK_EQ(sdk_block_make(file + SDK_BLOCK_AT, "K1ABC", major, minor), 0);
+}
+
+static void test_sdk(void)
+{
+    struct app_info a;
+    uint8_t *b = file + SDK_BLOCK_AT;
+    /* the bytes tools/mkboot.py --maker K1ABC makes for SDK 1.0
+     * (tools/test_mkboot_app.py checks the same 48) */
+    static const uint8_t k1abc[44] = "SBXSDK1\0\1\0\0\0K1ABC";
+
+    make("XARA", "0.1", APP_F_TX);      /* none: a file from before, as ever */
+    memset(&a, 0x5A, sizeof a);
+    CHECK(app_image_check(file, sizeof file, APP_MAX, &a) == 0);
+    CHECK_STR(a.maker, "");
+    CHECK_EQ(a.sdk_major, 0);
+    sdk(SDK_MAJOR, SDK_MINOR);
+    CHECK(app_image_check(file, sizeof file, APP_MAX, &a) == 0);
+    CHECK_STR(a.maker, "K1ABC");
+    CHECK_EQ(a.sdk_major, SDK_MAJOR);
+    CHECK_EQ(a.sdk_minor, SDK_MINOR);
+    sdk(1, 0);
+    CHECK(!memcmp(b, k1abc, sizeof k1abc));
+    /* newer than this ShackBox: a minor, a major, one that needs two bytes */
+    sdk(SDK_MAJOR, SDK_MINOR + 1);
+    CHECK_STR(app_image_check(file, sizeof file, APP_MAX, &a), "needs a newer ShackBox");
+    sdk(SDK_MAJOR + 1, 0);
+    CHECK_STR(app_image_check(file, sizeof file, APP_MAX, &a), "needs a newer ShackBox");
+    sdk(SDK_MAJOR + 256, 0);
+    CHECK_STR(app_image_check(file, sizeof file, APP_MAX, &a), "needs a newer ShackBox");
+    sdk(SDK_OLDEST_MAJOR - 1, 9);
+    CHECK_STR(app_image_check(file, sizeof file, APP_MAX, &a), "too old for this ShackBox: get a newer one");
+    /* every byte of it changed: never taken for an app of ours */
+    for (int i = 0; i < SDK_BLOCK_SIZE; i++) {
+        sdk(SDK_MAJOR, SDK_MINOR);
+        b[i] ^= 0x10;
+        CHECK_STR(app_image_check(file, sizeof file, APP_MAX, &a), "SDK block damaged");
+    }
+    sdk(SDK_MAJOR, SDK_MINOR);          /* a maker with a control character, whatever its CRC */
+    b[13] = '\n';
+    put32(b + 44, crc32(b, 44));
+    CHECK_STR(app_image_check(file, sizeof file, APP_MAX, &a), "SDK block damaged");
+    /* receive only */
+    make("DEMO", "1.0", APP_F_TX);
+    CHECK_EQ(sdk_block_make(b, "K1ABC", SDK_MAJOR, SDK_MINOR), 0);
+    CHECK_STR(app_image_check(file, sizeof file, APP_MAX, &a), "an SDK app is receive only");
+    CHECK_EQ(sdk_block_make(b, "", 1, 0), -1);
+    CHECK_EQ(sdk_block_make(b, "0123456789012345678901234567890", 1, 0), 0);
+    CHECK_EQ(sdk_block_make(b, "01234567890123456789012345678901", 1, 0), -1);
+    /* clear of the blocks before it, inside the header */
+    CHECK(SDK_BLOCK_AT >= APP_KNOWS_AT + 4 && SDK_BLOCK_AT + SDK_BLOCK_SIZE <= 512);
+}
+
 static void test_names(void)
 {
     static const char *const good[] = { "XARA.BIN", "HAMCLOCK.BIN", "A.BIN", "MY_APP-2.BIN" };
@@ -232,6 +290,7 @@ int main(void)
 {
     test_good();
     test_refused();
+    test_sdk();
     test_names();
     test_handover();
     return check_done("app_image");

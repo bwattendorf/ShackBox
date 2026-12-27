@@ -224,6 +224,7 @@ const char *apps_check(uint32_t dir, const char *file, uint32_t size, struct app
         return e->why = "damaged: its checksum does not match";
     memcpy(e->name, info.name, sizeof e->name);
     memcpy(e->version, info.version, sizeof e->version);
+    memcpy(e->maker, info.maker, sizeof e->maker);
     e->flags = info.flags;
     e->knows = info.knows;
     return 0;
