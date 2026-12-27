@@ -43,7 +43,7 @@ All on one x86-64 Linux PC (Ubuntu 24.04, in the cloud).
 | `tools/test_sdk.py`: the zip alone in an empty folder outside the repo; template and three examples built and run | 196 checks, 0 failed |
 | The same in a fresh clone, as the CI job does it, with the compiler `sdk.py` fetched | 196 checks, 0 failed |
 | The zip made in two different checkouts | the same bytes |
-| Firmware host tests, the C ones | 425 of 426 programs: 26,137,872 checks, 0 failed; the last, `hs_e2e`, still running |
+| Firmware host tests, the C ones | all 426 programs: 26,139,749 checks, 0 failed |
 | Firmware host tests, the Python and node ones | 98,310 checks, 0 failed |
 | Simulator tests (`test_sim_*.py`, all 14) | 7,487 checks, 0 failed |
 | Site tests | 0 failed |
