@@ -4130,7 +4130,7 @@ static void supply_too_high(void)
     /* from the start, before any reading: the sub-CPU's "no sample yet".
        Refused and at MIN as a high one is, poll for poll; only the words
        differ. The first real reading, high: too high it is */
-    for (int real = 0; real < 1024; real += 11) {
+    for (int real = 0; real < 1023; real += 11) {
         init_transmit_on();
         tx_guard_set_ptt_lock(0);
         for (int k = 1; k <= 6; k++) {

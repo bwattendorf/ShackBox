@@ -3,6 +3,7 @@
 #include "FreeRTOS.h"
 #include "semphr.h"
 #include "task.h"
+#include "tx_leave.h"
 #include "sublink.h"
 #include "eeprom.h"
 
@@ -82,4 +83,17 @@ void hc_unlock(void)
     if (xTaskGetSchedulerState() != taskSCHEDULER_RUNNING || !hc_mutex)
         return;
     xSemaphoreGive(hc_mutex);
+}
+
+/* drivers/tx_leave.c: the radio task's turn, to end a transmission. None
+ * with interrupts off (rtos_recover: no task runs any more) */
+int tx_leave_wait(void)
+{
+    uint32_t cpsr;
+
+    __asm__ volatile("mrs %0, cpsr" : "=r"(cpsr));
+    if (cpsr & 0x80 || xTaskGetSchedulerState() != taskSCHEDULER_RUNNING)
+        return 0;
+    vTaskDelay(1);
+    return 1;
 }

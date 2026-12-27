@@ -979,7 +979,7 @@ int main(void)
     input_start();                      /* before the tasks: it reads the EEPROM */
     eebackup_hold = 1;                  /* no EEPROM backup until the radio has started */
     xTaskCreate(gui_task, "gui", 8192, 0, 2, 0);
-    xTaskCreate(power_task, "power", 1280, 0, 3, 0);    /* XXXX */
+    xTaskCreate(power_task, "power", 1280, 0, 3, 0);    /* 2008 bytes deep of 5120: switching off saves (tools/stack_depth.py) */
     xTaskCreate(dsp_task, "dsp", 2048, 0, 1, 0);       /* 5284 bytes deep at a D-STAR key-up (tools/stack_depth.py, Makefile DSP_VIA) */
     pic_init();                         /* D-STAR calls with data kept (pic.c), before the radio runs */
     voc_start();                        /* the vocoders' task (voc_cmd.c) */

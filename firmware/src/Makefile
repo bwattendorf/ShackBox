@@ -708,7 +708,7 @@ TESTS += nfm_distortion
 TESTS += setup_wiz
 TESTS += charger
 export TEST_SRC_charger := drivers/tx_guard.c
-export TEST_SRC_leave := drivers/tx_guard.c
+export TEST_SRC_leave := drivers/tx_guard.c drivers/tx_leave.c
 # test_sleep: SET > Function's power save rules (app/sleep.c, #127): dim, sleep,
 # waking, never while transmitting, the modules off on the battery; and
 # no name on the way to the transmitter in the sleep code

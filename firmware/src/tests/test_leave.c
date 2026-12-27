@@ -10,7 +10,6 @@
 #include <setjmp.h>
 #include <stdio.h>
 #include "host.h"
-#include "FreeRTOS.h"
 #include "board.h"
 #include "radio.h"
 #include "remote.h"
@@ -41,8 +40,7 @@ static uint32_t stay;
 #undef __asm__
 const uint32_t tramp_start[1];
 
-static void vTaskDelay(TickType_t t);
-#include "../drivers/tx_leave.c"
+#include "tx_leave.h"
 
 #define HZ_2M 146520000u
 
@@ -51,7 +49,6 @@ static int ptt, step, lines, bias;      /* step: 0 not keying, 1.. in tx_on */
 static int stuck, rogue;                /* the task hangs; something else keys the lines */
 static int tasks_on, delays, offs, irqs_off, off_after;
 static int keyups;
-int tasks_run(void) { return tasks_on; }
 
 static void radio_turn(void)
 {
@@ -94,11 +91,13 @@ void radio_tx_force_off(int irq)
     off_after = irqs_off;
 }
 
-static void vTaskDelay(TickType_t t)
+int tx_leave_wait(void)                 /* rtos/locks.c's */
 {
-    (void)t;
+    if (!tasks_on)
+        return 0;
     delays++;
     radio_turn();
+    return 1;
 }
 
 static void noted(const char *text)

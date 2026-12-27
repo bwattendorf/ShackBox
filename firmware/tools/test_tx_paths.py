@@ -1584,8 +1584,10 @@ def main():
        and re.search(r"__asm__ volatile\(\"cpsid if\"\);\s*radio_tx_force_off\(0\);", again) is not None,
        "restart.c boot_again(): off and held off before the load, given back if there is none, off again with interrupts off")
     leave_c = src_of.get("drivers/tx_leave.c", "")
-    ok(in_order(body(leave_c, "tx_leave"), "tx_guard_leave(1);", "tasks_run()", "tx_guard_keyed_now() && ticks() - t < TX_LEAVE_MS * TICKS_PER_MS",
-                "vTaskDelay(1);", "radio_tx_force_off(0);")
+    ok(in_order(body(leave_c, "tx_leave"), "tx_guard_leave(1);", "tx_guard_keyed_now() && ticks() - t < TX_LEAVE_MS * TICKS_PER_MS",
+                "if (!tx_leave_wait())", "break;", "radio_tx_force_off(0);")
+       and re.search(r"if \(cpsr & 0x80 \|\| xTaskGetSchedulerState\(\) != taskSCHEDULER_RUNNING\)\s*return 0;\s*vTaskDelay\(1\);\s*return 1;",
+                     body(src_of["rtos/locks.c"], "tx_leave_wait")) is not None and "weak" not in src_of["rtos/locks.c"]
        and body(leave_c, "tx_leave_over").strip("{} \n\t") == "tx_guard_leave(0);",
        "tx_leave(): no key-up first, then the wait for the one that is on, then forced off")
     ok(users(r"\btx_guard_leave\(") == ["drivers/tx_guard.c", "drivers/tx_leave.c"]

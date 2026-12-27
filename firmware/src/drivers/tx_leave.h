@@ -15,5 +15,8 @@ void tx_leave(void);
 /* the program goes on after all (BOOT.BIN could not be loaded): the
  * operator may transmit again */
 void tx_leave_over(void);
+/* the other tasks' turn, 1 ms; 0: none can run (no tasks, not started yet,
+ * interrupts off for good) */
+int tx_leave_wait(void);
 
 #endif
