@@ -38,6 +38,8 @@ static struct setup_have have(const char *call, const char *grid, const char *dv
     put(h.dv_call, sizeof h.dv_call, dv);
     put(h.gps, sizeof h.gps, gps);
     h.wifi_net = wifi;
+    h.dmr_id = h.nxdn_id = h.p25_id = 1;
+    h.lookup = 1;
     return h;
 }
 
@@ -66,7 +68,8 @@ static void steps_shown(void)
     CHECK(SW_ALWAYS & SW_BIT(SW_PLAN));
     CHECK(SW_ALWAYS & SW_BIT(SW_CARD));                 /* the SD card is always checked */
     CHECK(SW_ALWAYS & SW_BIT(SW_DONE));
-    CHECK(!(SW_ALWAYS & (SW_BIT(SW_LANG) | SW_BIT(SW_STATION) | SW_BIT(SW_CLOCK) | SW_BIT(SW_WIFI))));
+    CHECK(!(SW_ALWAYS & (SW_BIT(SW_LANG) | SW_BIT(SW_STATION) | SW_BIT(SW_CLOCK) | SW_BIT(SW_WIFI) |
+                         SW_BIT(SW_IDS) | SW_BIT(SW_KEYS))));
     h = have("W1BAW", "FN42", "W1BAW", "FN42ab", 1);
     h.lang_avail = 1;
     CHECK_EQ(setup_wiz_steps(&h), SW_ALWAYS | SW_BIT(SW_LANG));        /* a card language to pick */
@@ -83,7 +86,17 @@ static void steps_shown(void)
     CHECK_EQ(setup_wiz_steps(&h), SW_ALWAYS | SW_BIT(SW_STATION));     /* not a grid */
     h = have("W1BAW", "FN42", "", "", 0);
     CHECK_EQ(setup_wiz_steps(&h), SW_ALWAYS | SW_BIT(SW_WIFI));        /* no network */
+    for (int i = 0; i < 3; i++) {       /* any one of the three IDs missing */
+        h = have("W1BAW", "FN42", "", "", 1);
+        *(i == 0 ? &h.dmr_id : i == 1 ? &h.nxdn_id : &h.p25_id) = 0;
+        CHECK_EQ(setup_wiz_steps(&h), SW_ALWAYS | SW_BIT(SW_IDS));
+    }
+    h = have("W1BAW", "FN42", "", "", 1);
+    h.lookup = 0;
+    CHECK_EQ(setup_wiz_steps(&h), SW_ALWAYS | SW_BIT(SW_KEYS));        /* Call Lookup is OFF */
     h = have("", "", "", "", 0);
+    h.dmr_id = h.nxdn_id = h.p25_id = 0;
+    h.lookup = 0;
     h.lang_avail = 1;
     h.clock_manual = 1;
     CHECK_EQ(setup_wiz_steps(&h), (unsigned)(SW_BIT(SW_N) - 1));       /* a fresh radio: every screen */
@@ -100,7 +113,9 @@ static void walk(void)
     CHECK_EQ(setup_wiz_next(SW_STATION, all), SW_CLOCK);
     CHECK_EQ(setup_wiz_next(SW_CLOCK, all), SW_PLAN);
     CHECK_EQ(setup_wiz_next(SW_PLAN, all), SW_WIFI);
-    CHECK_EQ(setup_wiz_next(SW_WIFI, all), SW_CARD);
+    CHECK_EQ(setup_wiz_next(SW_WIFI, all), SW_IDS);
+    CHECK_EQ(setup_wiz_next(SW_IDS, all), SW_KEYS);
+    CHECK_EQ(setup_wiz_next(SW_KEYS, all), SW_CARD);
     CHECK_EQ(setup_wiz_next(SW_CARD, all), SW_DONE);
     CHECK_EQ(setup_wiz_next(SW_DONE, all), SW_DONE);
     CHECK_EQ(setup_wiz_prev(SW_DONE, all), SW_CARD);
@@ -125,8 +140,8 @@ static void walk(void)
         CHECK_EQ(seen | SW_BIT(SW_DONE), steps);
     }
     CHECK_EQ(setup_wiz_place(SW_WELCOME, all, &n), 1);
-    CHECK_EQ(n, 8);
-    CHECK_EQ(setup_wiz_place(SW_DONE, all, &n), 8);
+    CHECK_EQ(n, 10);
+    CHECK_EQ(setup_wiz_place(SW_DONE, all, &n), 10);
     CHECK_EQ(setup_wiz_place(SW_PLAN, few, &n), 2);
     CHECK_EQ(n, 4);
     CHECK_EQ(setup_wiz_place(SW_DONE, few, &n), 4);

@@ -735,6 +735,11 @@ enum str_id {
     STR_SETUP_WIFI_IS,
     STR_SETUP_WIFI_TEXT,
     STR_SETUP_WLAN_SET,
+    STR_SETUP_IDS,
+    STR_SETUP_IDS_TEXT,
+    STR_SETUP_KEYS,
+    STR_SETUP_KEYS_TEXT,
+    STR_SETUP_HOTSPOT,
     STR_SETUP_DONE,
     STR_SETUP_SUM_STATION,
     STR_SETUP_DONE_TEXT,
@@ -3918,7 +3923,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2618
+#define STR_N_BASE 2623
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4651,6 +4656,11 @@ enum str_id {
 #define STR_SETUP_WIFI_IS_EN "Wi-Fi: %s"
 #define STR_SETUP_WIFI_TEXT_EN "WLAN SET: pick your network and type its password there, then come back here. Or edit WIFI.TXT on the card from a PC. No Wi-Fi? NEXT."
 #define STR_SETUP_WLAN_SET_EN "WLAN SET"
+#define STR_SETUP_IDS_EN "Digital voice IDs"
+#define STR_SETUP_IDS_TEXT_EN "Free for licensed hams at radioid.net. Not using these modes? NEXT.\nEDIT opens SET > DV My Station, then comes back here."
+#define STR_SETUP_KEYS_EN "Accounts"
+#define STR_SETUP_KEYS_TEXT_EN "All optional.\nQRZ, HamQTH look-ups: LOOKUP.TXT on the card.\nLoTW and online logs: APPS > LOG SEND.\nDMR network password: the HOTSPOT page.\nPasswords are never shown here."
+#define STR_SETUP_HOTSPOT_EN "HOTSPOT"
 #define STR_SETUP_DONE_EN "All set"
 #define STR_SETUP_SUM_STATION_EN "Call %s, grid %s"
 #define STR_SETUP_DONE_TEXT_EN "Transmit is OFF until you turn it on (SET > Function > Transmit), then stays as you leave it. ON, it gives full power, 100 % (10 W). 70 cm still needs testing."
@@ -8561,6 +8571,11 @@ static const char *const lang_key_names[STR_N] = {
     "SETUP_WIFI_IS",
     "SETUP_WIFI_TEXT",
     "SETUP_WLAN_SET",
+    "SETUP_IDS",
+    "SETUP_IDS_TEXT",
+    "SETUP_KEYS",
+    "SETUP_KEYS_TEXT",
+    "SETUP_HOTSPOT",
     "SETUP_DONE",
     "SETUP_SUM_STATION",
     "SETUP_DONE_TEXT",

@@ -1,0 +1,32 @@
+# SET > Setup Wizard: the DV IDs and the accounts (app/setup_wiz.h IDS, KEYS), and back from their pages
+utc 2026-12-27 18:00:00
+radio 14074000 USB
+wait 1500
+ui open SETUP WIZARD
+wait 600
+ui touch 422 248
+wait 250
+ui touch 422 248
+wait 250
+ui touch 422 248
+wait 250
+ui touch 422 248
+wait 250
+ui touch 422 248
+wait 250
+shot wiz_ids.png
+ui touch 60 205
+wait 500
+shot wiz_ids_edit.png
+ui key EXIT
+wait 500
+shot wiz_ids_back.png
+ui touch 422 248
+wait 300
+shot wiz_keys.png
+ui touch 60 205
+wait 500
+shot wiz_hotspot.png
+ui key EXIT
+wait 500
+shot wiz_keys_back.png

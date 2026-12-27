@@ -27,6 +27,12 @@
  *             Transmit OFF), and the screen says so
  *   WIFI      no network chosen: hands over to SET > WLAN Set (the network
  *             and its password are typed there, masked) or names WIFI.TXT
+ *   IDS       a DMR, NXDN or P25 ID not set: the three, and DV MY STATION
+ *             hands over to SET > DV My Station, where they are typed
+ *   KEYS      Call Lookup is OFF: which logins there are and where each one
+ *             goes (LOOKUP.TXT, LOG SEND, the hotspot's page: HOTSPOT hands
+ *             over to it). Words only: no login or password is read, shown
+ *             or asked for here, and nothing is switched on
  *   CARD      always: the SD card checked, that it is there and ShackBox
  *             reads and writes its settings, with its size; a plain line
  *             when there is none or it could not be saved. Read-only: it
@@ -42,7 +48,7 @@
 #include <stdint.h>
 #include "settings.h"                   /* SETUP_DONE_SAVED: byte 939, setup_done */
 
-enum setup_step { SW_WELCOME, SW_LANG, SW_STATION, SW_CLOCK, SW_PLAN, SW_WIFI, SW_CARD, SW_DONE, SW_N };
+enum setup_step { SW_WELCOME, SW_LANG, SW_STATION, SW_CLOCK, SW_PLAN, SW_WIFI, SW_IDS, SW_KEYS, SW_CARD, SW_DONE, SW_N };
 #define SW_BIT(s) (1u << (s))
 /* the screens every run shows */
 #define SW_ALWAYS (SW_BIT(SW_WELCOME) | SW_BIT(SW_PLAN) | SW_BIT(SW_CARD) | SW_BIT(SW_DONE))
@@ -55,6 +61,8 @@ struct setup_have {
     char gps[8];                        /* gps_grid(): the GPS's locator, "" without a fix */
     int wifi_net;                       /* 1: Wi-Fi has a network chosen */
     int lang_avail;                     /* 1: a card translation is there to choose (LANG screen) */
+    uint32_t dmr_id, nxdn_id, p25_id;   /* SET > DV My Station's, 0 not set */
+    int lookup;                         /* 1: SET > Function > Call Lookup is ON (KEYS screen: 0) */
     int clock_manual;                   /* 1: the UTC offset is Manual, not Auto (GPS) (CLOCK screen) */
 };
 
@@ -68,7 +76,8 @@ int setup_wiz_at_start(uint8_t done, int ready, int from_app);
 /* the screens to show for @h: SW_BIT()s, SW_ALWAYS and STATION when the
  * call or the grid is missing (or not a good one), WIFI when no network
  * is chosen, LANG when a card translation is there to choose (lang_avail),
- * CLOCK when the UTC offset is Manual (clock_manual). Taken once when the
+ * CLOCK when the UTC offset is Manual (clock_manual), IDS when one of the
+ * three IDs is not set, KEYS when Call Lookup is OFF. Taken once when the
  * wizard opens, so a screen does not go away under the operator once its
  * value is set. */
 unsigned setup_wiz_steps(const struct setup_have *h);

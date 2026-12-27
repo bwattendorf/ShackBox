@@ -24,6 +24,10 @@ unsigned setup_wiz_steps(const struct setup_have *h)
         steps |= SW_BIT(SW_CLOCK);
     if (!h->wifi_net)
         steps |= SW_BIT(SW_WIFI);
+    if (!h->dmr_id || !h->nxdn_id || !h->p25_id)
+        steps |= SW_BIT(SW_IDS);
+    if (!h->lookup)
+        steps |= SW_BIT(SW_KEYS);
     return steps;
 }
 

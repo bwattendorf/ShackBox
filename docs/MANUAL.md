@@ -1537,6 +1537,13 @@ POWER, and never widens the band plan: it leaves Transmit as it is
 (OFF until you turn it on in SET > Function > Transmit). FINISH, SKIP or EXIT mark it seen (byte
 939 of the settings). Status: **PC-tested, radio check pending**.
 
+- **Digital voice IDs** (shown while a DMR, NXDN or P25 ID is not set): what is
+  saved; EDIT opens SET > DV My Station to type them, then comes back.
+- **Accounts** (shown while Call Lookup is OFF): which logins there are and
+  where each goes. No password is asked for or shown there.
+
+These two screens are new in rc.2: **PC-tested, radio check pending**.
+
 ### MENU 1 pages
 
 #### MEMORY

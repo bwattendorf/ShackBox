@@ -9,6 +9,7 @@
 #include "lang_card.h"
 #include "lib.h"
 #include "log.h"
+#include "lookup_net.h"
 #include "menu_ui.h"
 #include "popup.h"
 #include "radio.h"
@@ -39,7 +40,7 @@
 
 enum { K_BACK, K_SKIP, K_NEXT, K_ACT, K_N = K_ACT + 3 };
 enum { ACT_NONE, ACT_USE_CALL, ACT_USE_GRID, ACT_EDIT, ACT_NARROW, ACT_WLAN,
-       ACT_LANG_EN, ACT_LANG_CARD, ACT_AUTO_TZ, ACT_TIME };
+       ACT_LANG_EN, ACT_LANG_CARD, ACT_AUTO_TZ, ACT_TIME, ACT_IDS, ACT_HOTSPOT };
 
 static struct {
     lv_obj_t *root;
@@ -79,6 +80,17 @@ static int read_have(struct setup_have *h)
     h->grid[STATION_GRID_LEN] = 0;
     SETTINGS_FIELD(my_call, &h->dv_call);
     h->dv_call[sizeof h->dv_call - 1] = 0;
+    {
+        uint16_t nxdn = 0;
+        uint8_t on = 0;
+
+        SETTINGS_FIELD(dmr_id, &h->dmr_id);
+        SETTINGS_FIELD(p25_id, &h->p25_id);
+        SETTINGS_FIELD(nxdn_id, &nxdn);
+        SETTINGS_FIELD(lookup_on, &on);
+        h->nxdn_id = nxdn;
+        h->lookup = lookup_on_of(on);
+    }
     gps_grid(h->gps);
     h->gps[6] = 0;
     h->lang_avail = lang_card_state() != LANG_C_NONE;   /* a card translation to choose */
@@ -229,6 +241,7 @@ static void fill(void)
     static const enum str_id titles[SW_N] = {
         [SW_WELCOME] = STR_SETUP_WELCOME, [SW_LANG] = STR_DISP_LANGUAGE, [SW_STATION] = STR_SETUP_STATION,
         [SW_CLOCK] = STR_SETUP_CLOCK, [SW_PLAN] = STR_SETUP_PLAN, [SW_WIFI] = STR_SETUP_WIFI,
+        [SW_IDS] = STR_SETUP_IDS, [SW_KEYS] = STR_SETUP_KEYS,
         [SW_CARD] = STR_SETUP_CARD, [SW_DONE] = STR_SETUP_DONE,
     };
     struct setup_have h;
@@ -323,6 +336,26 @@ static void fill(void)
         su.act[0] = ACT_WLAN;
         keys[0] = tr(STR_SETUP_WLAN_SET);
         break;
+    case SW_IDS: {
+        const uint32_t id[3] = { h.dmr_id, h.nxdn_id, h.p25_id };
+        const char *const name[3] = { tr(STR_MENU_DMR_ID), tr(STR_MENU_NXDN_ID), tr(STR_MENU_P25_ID) };
+
+        for (int i = 0; i < 3; i++)
+            if (id[i])
+                lv_snprintf(v[i], sizeof v[i], "%s: %lu", name[i], (unsigned long)id[i]);
+            else
+                lv_snprintf(v[i], sizeof v[i], "%s: %s", name[i], tr(STR_SETUP_NOT_SET));
+        nv = 3;
+        body = tr(STR_SETUP_IDS_TEXT);
+        su.act[0] = ACT_IDS;
+        keys[0] = tr(STR_SETUP_EDIT);
+        break;
+    }
+    case SW_KEYS:                       /* words only: no login is read here */
+        body = tr(STR_SETUP_KEYS_TEXT);
+        su.act[0] = ACT_HOTSPOT;
+        keys[0] = tr(STR_SETUP_HOTSPOT);
+        break;
     case SW_CARD: {
         int present = sd_card_present(), saved = settings_ready();
 
@@ -398,6 +431,14 @@ static void act(int what)
     case ACT_WLAN:
         su.handing = 1;
         su.open(P_WLAN);
+        return;
+    case ACT_IDS:
+        su.handing = 1;
+        su.open(P_MYST);
+        return;
+    case ACT_HOTSPOT:
+        su.handing = 1;
+        su.open(P_HOTSPOT);
         return;
     case ACT_LANG_EN:                   /* English, or the card's LANG.TXT; used from the next start */
     case ACT_LANG_CARD: {
