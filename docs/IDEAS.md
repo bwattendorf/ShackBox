@@ -144,6 +144,14 @@ lost around each transmission. Now our own slot ends by the clock
 (`app/ft8_slot.c` ft8_slot_over); FT4 and JT65 share it. JS8's receiver had
 the same drift (`app/js8_rx.c`). `tests/test_ft8_slot.c`, `test_js8_dict.c`.
 
+### Online update takes a whole release
+
+Status: planned for rc.2 (Bruce, 2026-12-27). The radio takes at most 32
+files and a 4,096-byte manifest; v1.0.0-rc.1 has 46 files and needs about
+4,900 bytes, so it is installed from a computer, and so is rc.2. The change
+to 64 files and 8 KB is on the branch `b4-upd64`: run all its tests, check
+the stacks, then a real update on the radio before anything is announced.
+
 ### USB stays connected when an app starts
 
 Status: planned for rc.2 (Bruce, 2026-12-27: the drop is annoying). Every
