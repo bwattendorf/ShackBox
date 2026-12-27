@@ -10,9 +10,14 @@
  *     call starts only on a SACCH of it (a FACCH1 has no RAN).
  *   - A frame counts when its LICH's parity holds, or, in a call, when it
  *     carries voice (coasting through a bad LICH).
- *   - A call starts with a frame whose SACCH or FACCH1 CRC holds: the
- *     LICH's parity alone holds one time in two by chance, and noise
- *     would be played as voice.
+ *   - A call starts, and a RAN is said to be heard, only on what noise,
+ *     FM audio and other modes do not give (alone(), a_vcall(), follows()). A CRC that
+ *     holds is not enough: the SACCH's is 6 bits, and on an empty channel
+ *     one held by chance every 10 s ("NXDN heard" with nobody there,
+ *     fixed 2026-12-26; tests/test_dv_heard.c). One frame does when nearly
+ *     all of its LICH and SACCH bits are as its content is sent and its
+ *     voice is AMBE, or with a VCALL; else a second one that goes with it (follows()). The first
+ *     one's voice is then played too.
  *   - Its frames' voice (two halves of two AMBE+2 frames each) goes to
  *     the vocoder (modes.h dv_voice, codec 1).
  *   - It is over with a TX_REL (in a FACCH1 or the SACCH superframe), or
@@ -64,7 +69,9 @@ static nxdn_sacch_super super;  /* the SACCH superframe being gathered */
 static int active;              /* a call is played */
 static uint32_t now;            /* samples since the start */
 static uint32_t last_voice;     /* now at the last voice frame */
-static int ran = -1;            /* the RAN of the last good SACCH */
+static int ran = -1;            /* the RAN of the call's last good SACCH; -1 none */
+static nxdn_frame_t held;       /* no call yet: a frame with a good SACCH, not enough alone */
+static int have_held;
 
 static void call_begin(void)
 {
@@ -80,63 +87,135 @@ static void call_begin(void)
 static void call_end(void)
 {
     memset(&super, 0, sizeof super);
+    have_held = 0;
+    ran = -1;
     if (active) {
         active = 0;
         dv_call_end();
     }
 }
 
-/* a VCALL or a TX_REL, from a FACCH1 or the SACCH superframe */
-static void message(const uint8_t *msg, int len)
+/* @f, its SACCH's CRC holding, is a real frame by itself: of its LICH's and
+ * SACCH's 68 bits few are not as its content is sent, and its voice is AMBE
+ * (the bits its four frames' eight Golay codes corrected are few). Measured
+ * (tests/test_dv_heard.c's channel, 2026-12-26), a CRC held by chance 480
+ * times on an empty channel, an FM voice and P25: 8 bits or more, 4 of them
+ * under 9, and 19 corrected or more, most 22 to 24; real ones at 7 dB in
+ * 12.5 kHz: 0 to 5, and 0 to 15 */
+#define FSW_SURE 3891                   /* 0.95: the FSW's correlation, Q12 */
+
+static int alone(const nxdn_frame_t *f)
+{
+    uint8_t d49[49];
+    int bad = 0;
+
+    if (f->wrong > 11)
+        return 0;
+    if (f->halves != 3)                 /* no whole frame of voice: its FSW good as well */
+        return f->wrong <= 6 || (f->wrong <= 8 && f->fsw_corr >= FSW_SURE);
+    for (int k = 0; k < 4; k++)
+        bad += ambe_decode_frame(f->vch[k], d49);
+    return bad <= (f->wrong <= 6 ? 21 : f->wrong <= 8 ? 19 : 16);
+}
+
+/* @f is a frame of the transmission @held is one of, both together: to the
+ * symbol a whole number of frames later (*@frames), both of a voice call's
+ * SACCH superframe, this part of it the one due (voice may be in every other
+ * frame: NXDN96), which another mode's frames, repeating, are not; and
+ *   - a good SACCH with the same RAN, within FOLLOW frames; or
+ *   - its SACCH damaged, but the bits of its part and RAN nearly all as
+ *     due, the same LICH and a clear FSW, within NEAR. A weak signal needs
+ *     this one: at 5 dB its SACCH's CRC holds in one frame of two */
+#define FOLLOW   16
+#define NEAR     4
+#define FSW_SEEN 3072                   /* 0.75; nxdn_core.c hunting takes 0.85, but here it is due */
+
+static int follows(const nxdn_frame_t *f, uint32_t *frames)
+{
+    uint32_t sym = nxdn96 ? 5 : 10, len = NXDN_FRAME_SYMS * sym, d = f->at - held.at, n = (d + len / 2) / len;
+    uint32_t off = d - n * len;
+
+    *frames = n;
+    if (n < 1 || n > FOLLOW || off + sym > 2 * sym || NXDN_LICH_FUNC(held.lich) != 2 || !f->lich_ok ||
+        NXDN_LICH_FUNC(f->lich) != 2)
+        return 0;
+    for (uint32_t step = n; ; step = n / 2) {
+        uint8_t sr = (uint8_t)((held.sacch_sr & 0x3F) | (((uint32_t)(held.sacch_sr >> 6) - step) & 3u) << 6);
+
+        if (f->sacch_ok ? f->sacch_sr == sr :
+            n <= NEAR && f->lich == held.lich && f->fsw_corr >= FSW_SEEN && nxdn_sr_wrong(f, sr) <= 3)
+            return 1;
+        if (step != n || (n & 1))
+            return 0;
+    }
+}
+
+/* a VCALL of @f that is one: its FACCH1's CRC12 holds by chance as well,
+ * about once in 7 hours with the message's type right: something else of the
+ * frame with it */
+#define FSW_VCALL 3686                  /* 0.90 */
+
+static int a_vcall(const nxdn_frame_t *f)
+{
+    uint8_t type;
+    uint16_t src, dst;
+
+    for (int h = 0; h < 2; h++)
+        if ((f->facch_ok & (1u << h)) && (f->facch[h][0] & 0x3F) == NXDN_MSG_VCALL &&
+            nxdn_msg_call(f->facch[h], 10, &type, &src, &dst))
+            return f->sacch_ok || f->fsw_corr >= FSW_VCALL ||
+                   (f->facch_ok == 3 && !memcmp(f->facch[0], f->facch[1], 10));
+    return 0;
+}
+
+/* a VCALL or a TX_REL, from a FACCH1 or the SACCH superframe; 1 a TX_REL */
+static int message(const uint8_t *msg, int len)
 {
     uint8_t type;
     uint16_t src, dst;
 
     if (!nxdn_msg_call(msg, len, &type, &src, &dst))
-        return;
+        return 0;
     if ((msg[0] & 0x3F) == NXDN_MSG_TX_REL) {
         call_end();
-    } else {
-        call_begin();
-        dvf_heard_ids(DVF_NXDN, type == 1, src, dst);
-        dv_call_ids(dv_nxdn_flags(type), src, dst, ran < 0 ? 0 : ran, 0);
+        return 1;
     }
+    call_begin();
+    dvf_heard_ids(DVF_NXDN, type == 1, src, dst);
+    dv_call_ids(dv_nxdn_flags(type), src, dst, ran < 0 ? 0 : ran, 0);
+    return 0;
 }
 
-static void on_frame(void *ctx, const nxdn_frame_t *f)
+/* a frame of a call, or one that begins it */
+static void take(const nxdn_frame_t *f)
 {
     uint8_t msg[9];
+    int over = 0, code = f->sacch_ok ? f->sacch_sr & 0x3F : -1;
 
-    (void)ctx;
-    nxdn_stats.frames++;
-    if (!f->lich_ok) {
-        nxdn_stats.lich_bad++;
-        if (!active || !f->halves)
-            return;
-    }
-    if (f->sacch_ok) {
-        dvf_heard_code(DVF_NXDN, f->sacch_sr & 0x3F);
-        if (!dvf_nxdn_ok(&dv_filter, f->sacch_sr & 0x3F)) {
+    /* in a call, another RAN is a SACCH damaged past its CRC, unless it is
+     * surely one: the RAN shown stays, the voice goes on */
+    if (code >= 0 && active && ran >= 0 && code != ran && dv_filter.nxdn_ran <= 0 && !alone(f))
+        code = -1;
+    if (code >= 0) {
+        dvf_heard_code(DVF_NXDN, code);
+        if (!dvf_nxdn_ok(&dv_filter, code)) {
             dvf_heard_pass(DVF_NXDN, 0);
             return;                     /* another RAN */
         }
+        ran = code;
+        nxdn_stats.sacchs++;
+        call_begin();                   /* the call begins now, its VCALL or not */
+        if (nxdn_sacch_add(&super, f, msg))
+            over |= message(msg, 9);
     } else if (!active && dv_filter.nxdn_ran > 0) {
         return;                         /* a RAN set: a call starts on its SACCH */
     }
-    if (f->sacch_ok) {
-        ran = f->sacch_sr & 0x3F;
-        nxdn_stats.sacchs++;
-        if (!active)
-            call_begin();       /* the call begins now, its VCALL or not */
-    }
-    if (nxdn_sacch_add(&super, f, msg))
-        message(msg, 9);
     for (int h = 0; h < 2; h++)
         if (f->facch_ok & (1u << h)) {
             nxdn_stats.facchs++;
-            message(f->facch[h], 10);
+            over |= message(f->facch[h], 10);
         }
-    if (f->halves && (active || f->sacch_ok || f->facch_ok)) {
+    if (f->halves && !over && (active || code >= 0 || f->facch_ok)) {
         call_begin();
         last_voice = now;
         for (int k = 0; k < 4; k++)
@@ -148,11 +227,40 @@ static void on_frame(void *ctx, const nxdn_frame_t *f)
     }
 }
 
+static void on_frame(void *ctx, const nxdn_frame_t *f)
+{
+    (void)ctx;
+    nxdn_stats.frames++;
+    if (!f->lich_ok) {
+        nxdn_stats.lich_bad++;
+        if (!active || !f->halves)
+            return;
+    }
+    if (!active) {
+        uint32_t n = 0;
+        int with = have_held && follows(f, &n);
+
+        if (!with && !a_vcall(f) && !(f->sacch_ok && (f->facch_ok || alone(f)))) {
+            if (f->sacch_ok) {          /* may be the first of one */
+                held = *f;
+                have_held = 1;
+            }
+            return;
+        }
+        have_held = 0;
+        if (with) {
+            if (n > NEAR)               /* its voice is too old to play */
+                held.halves = 0;
+            take(&held);
+        }
+    }
+    take(f);
+}
+
 static void rx_start(int is96)
 {
     nxdn96 = is96;
     nxdn_rx_init(nxr, on_frame, NULL, is96 != 0);
-    ran = -1;
     call_end();
     now = last_voice = 0;
 }

@@ -62,7 +62,15 @@ static void lines(void)
     CHECK_EQ(line("XRF901,host.example.net,65536", &e), -1);
     CHECK_EQ(line("XRF901,host.example.net,65535", &e), 1);
     CHECK_EQ(line("XRF901,host.example.net,12a", &e), -1);
-    CHECK_EQ(line("XRF901,host.example.net,30001,P25", &e), -1);   /* no such network */
+    CHECK_EQ(line("XRF901,host.example.net,30001,WIRES", &e), -1); /* no such network */
+    /* P25 and NXDN: networks since the hotspot links to them (#105) */
+    CHECK_EQ(line("P25-10100,host.example.net,41000,P25", &e), 1);
+    CHECK_EQ(e.net, HSN_P25);
+    CHECK_EQ(e.port, 41000);
+    CHECK_EQ(line("NX20200,host.example.net,nxdn", &e), 1);
+    CHECK_EQ(e.net, HSN_NXDN);
+    CHECK_STR(refl_net_word(HSN_P25), "P25");
+    CHECK_STR(refl_net_word(HSN_NXDN), "NXDN");
     CHECK_EQ(line("XRF901,host.example.net,30001,DEXTRA,x", &e), -1);  /* a fifth field */
     CHECK_EQ(line("XRF901,host.example.net,FOO", &e), -1);
     CHECK_EQ(line("XRF901,host.example.net,YSF,30001", &e), -1);   /* network then port */

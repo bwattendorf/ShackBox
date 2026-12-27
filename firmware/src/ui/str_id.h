@@ -1366,6 +1366,8 @@ enum str_id {
     STR_HOTSPOT_LINK_OFF,
     STR_HOTSPOT_REFL,
     STR_HOTSPOT_MOD,
+    STR_HOTSPOT_NO_MODULE,
+    STR_HOTSPOT_DMR_NO_REFLECTOR,
     STR_HOTSPOT_UR,
     STR_HOTSPOT_RPT1_RPT2,
     STR_HOTSPOT_WEB_HTTP_HOTSPOT,
@@ -3787,7 +3789,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2551
+#define STR_N_BASE 2553
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5151,6 +5153,8 @@ enum str_id {
 #define STR_HOTSPOT_LINK_OFF_EN "LINK OFF"
 #define STR_HOTSPOT_REFL_EN "REFL"
 #define STR_HOTSPOT_MOD_EN "MOD %c"
+#define STR_HOTSPOT_NO_MODULE_EN "%s has no module"
+#define STR_HOTSPOT_DMR_NO_REFLECTOR_EN "DMR has no reflector: type its talk group, then OK"
 #define STR_HOTSPOT_UR_EN "UR %s"
 #define STR_HOTSPOT_RPT1_RPT2_EN "RPT1 %s   RPT2 %s"
 #define STR_HOTSPOT_WEB_HTTP_HOTSPOT_EN "Web: http://%lu.%lu.%lu.%lu/hotspot"
@@ -8930,6 +8934,8 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_LINK_OFF",
     "HOTSPOT_REFL",
     "HOTSPOT_MOD",
+    "HOTSPOT_NO_MODULE",
+    "HOTSPOT_DMR_NO_REFLECTOR",
     "HOTSPOT_UR",
     "HOTSPOT_RPT1_RPT2",
     "HOTSPOT_WEB_HTTP_HOTSPOT",

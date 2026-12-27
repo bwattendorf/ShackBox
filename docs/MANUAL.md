@@ -1789,6 +1789,21 @@ duplex: one call at a time.
   hotspot frequency), MODULE (M17), POSITION (NONE by default, or the GPS
   position sent to the DMR network) and TG (the DMR talk group, and the
   NXDN reflector's talk group).
+- **The three keys under LINK** belong to the network you chose. They only
+  open or set what that network keeps; none of them links, unlinks or turns
+  RF TX on, and EXIT leaves everything as it was.
+
+  | NET | second key | MOD | HOST |
+  | --- | --- | --- | --- |
+  | DExtra (D-STAR) | the reflector, typed: `XRF012` or `XLX307` | the next module | its host, typed |
+  | YSF, P25 | REFL: the list of rooms or reflectors | none: it says so | SERVER, typed |
+  | M17 | REFL: the list | the next module | SERVER, typed |
+  | NXDN | REFL: the list; its number becomes the TG | none | SERVER, typed |
+  | DMR | TG: DMR has no reflector, so you type the talk group | none | SERVER (the master), typed |
+
+  The list is `DVDIR.BIN` on the card (as SETUP > LIST); without that file
+  the page says so. In HOST you can also type a name from your own
+  `REFLECT.CSV`.
 - **D-STAR reflectors.** With NET = DExtra, REFLECTOR takes an **XRF** name
   (XRF + three digits, such as `XRF012`) or an **XLX** name (XLX + three
   characters, such as `XLX307`), and MODULE the module letter. XLX

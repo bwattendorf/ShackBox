@@ -69,7 +69,14 @@ typedef struct {
     uint8_t vch[4][9];    // the AMBE+2 frames (DMR's bit order), valid where halves says voice
     uint16_t fsw_corr;    // how well its FSW matched, Q12 (4096: perfectly)
     int32_t level;        // the +-3 deviation in sample units (the FSW fit)
+    uint8_t wrong;        // [IC-705] of the 68 bits of the LICH and the SACCH, those not as its content is sent (sacch_ok)
+    uint8_t sacch_raw[8]; // [IC-705] the SACCH's 60 bits as received (hard), the first the top bit of [0]
+    uint32_t at;          // [IC-705] where its FSW started: samples since nxdn_rx_init(), wrapping
 } nxdn_frame_t;
+
+// [IC-705] a traffic frame's SACCH, its CRC holding or not: of the 14 bits that the structure and RAN @sr alone decide,
+// those that are not as sent (a chance frame has some 7; 3 or fewer 1 in 35)
+int nxdn_sr_wrong(const nxdn_frame_t *f, uint8_t sr);
 
 typedef void (*nxdn_frame_cb)(void *ctx, const nxdn_frame_t *frame);
 
@@ -106,6 +113,7 @@ typedef struct {
     int budget;                  // [IC-705] hunting starts left in this call (nxdn_rx_samples)
     int decodes;                 // [IC-705] frames this call may still decode (one)
     int tried;                   // [IC-705] state 2: the candidates tried so far
+    uint32_t base;               // [IC-705] samples the times were moved back by (nxdn_frame_t's at)
 } nxdn_rx;
 
 // nxdn96: 4800 symbols/s (the input through the root raised cosine at 4800, fsk4.h), else NXDN48's 2400
