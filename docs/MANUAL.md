@@ -1615,6 +1615,21 @@ duplex: one call at a time.
   hotspot frequency), MODULE (M17), POSITION (NONE by default, or the GPS
   position sent to the DMR network) and TG (the DMR talk group, and the
   NXDN reflector's talk group).
+- **D-STAR reflectors.** With NET = DExtra, REFLECTOR takes an **XRF** name
+  (XRF + three digits, such as `XRF012`) or an **XLX** name (XLX + three
+  characters, such as `XLX307`), and MODULE the module letter. XLX
+  reflectors run the DExtra protocol, so the radio links them the same way;
+  an XLX reflector has no `xreflector.net` name, so give its HOST (typed, or
+  in `\SHACKBOX\CONFIG\REFLECT.CSV`). In DV GW SETUP's **LIST** (the DV
+  network directory), XRF and XLX reflectors are pickable; **REF** and
+  **DCS** are shown greyed. ShackBox does not link **REF** (DPlus): a DPlus
+  reflector links only a call sign registered in the D-STAR "US Trust"
+  gateway system, which the radio cannot arrange on its own ("REF: needs
+  D-STAR registration"). It does not link native **DCS** either: no openly
+  published description of the DCS link exists to build it from ("DCS: no
+  open link protocol"). An XLX reflector's **DMR** or **Fusion (YSF)** side
+  can still be reached by setting NET to DMR or YSF and pointing it at the
+  XLX reflector's DMR / YSF address and module.
 - **P25 and NXDN** reflectors use no password: LINK joins the reflector
   over Wi-Fi (type its SERVER and PORT, and for NXDN a TG; no server list
   is shipped) and HEARD/RECENT show who is talking.

@@ -869,9 +869,22 @@ Room picker on every network (2026-12-24, cloud-rest; not on a radio): the
 one LIST page, a table row a kind (app/dvdir_pick.c). DMR: masters (SERVER,
 PORT) and talk groups (the TG on the master SETUP has; the slot as set:
 the directory gives none); M17: SERVER, PORT and the module; YSF: rooms,
-FCS greyed; D-STAR: XRF (REFL, HOST), REF, DCS and XLX greyed "link not
-built yet". P25 and NXDN are in the file but no NET links them (no link
-code of ours), so no LIST shows them yet. Nothing new transmits.
+FCS greyed; D-STAR: XRF and XLX (REFL, HOST) pickable, REF and DCS greyed.
+P25 and NXDN are in the file but no NET links them (no link code of ours),
+so no LIST shows them yet. Nothing new transmits.
+
+XLX linked via DExtra (RC1 job 14, 2026-12-26; not on a radio): an XLX
+reflector runs the DExtra protocol, so the hotspot reaches it with the
+DExtra link it already has — `dextra_dstar_ref` accepts `XLX`+3 characters,
+`configure_link` links an XLX name by host (no xreflector.net DNS), and the
+LIST makes XLX pickable under D-STAR. DCS and native FCS stay greyed: no
+citable non-GPL byte-level link handshake exists (only GPL gateway source).
+REF (DPlus) stays greyed too and is greyed as "REF: needs D-STAR
+registration": a DPlus reflector links only a callsign registered in the
+US-Trust gateway system, which ShackBox cannot grant. XLX's DMR and Fusion
+sides are reachable through the existing DMR / YSF networks pointed at the
+XLX module (configuration, no new protocol). See docs/HS_NETWORKS.md.
+Encrypted calls stay blocked as on the other networks. No settings byte.
 
 ### WIRES-X rooms and nodes
 

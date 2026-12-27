@@ -77,7 +77,7 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 1012..1015 | kept for job 11 of docs/cloud/RC1_JOBS.md (`pad_j11`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 | 1016..1019 | kept for job 12 of docs/cloud/RC1_JOBS.md (`pad_j12`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 | 1020..1023 | kept for job 13 of docs/cloud/RC1_JOBS.md (`pad_j13`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
-| 1024..1027 | kept for job 14 of docs/cloud/RC1_JOBS.md (`pad_j14`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 1024..1027 | job 14 (hotspot networks) uses no settings byte: XLX rides the existing D-STAR network, host and module. `pad_j14` stays reserved at 0 (a damaged value harmless) | b4-stockrest (2026-12-26); job 14 cloud/rc1-14-hotspot-xlx (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 | 1028..1031 | kept for job 15 of docs/cloud/RC1_JOBS.md (`pad_j15`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 | 1032..1035 | kept for job 16 of docs/cloud/RC1_JOBS.md (`pad_j16`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 
