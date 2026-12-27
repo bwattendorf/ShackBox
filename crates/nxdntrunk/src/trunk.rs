@@ -41,11 +41,16 @@ impl Default for NxdnTrunk {
 
 impl NxdnTrunk {
     /// Empty: no control channels, no talkgroups, no plan, cellular blocked.
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             follow: Follow::new(),
             plan: Plan::new(),
-            counts: NxdnCounts::default(),
+            counts: NxdnCounts {
+                msg_ok: 0,
+                msg_bad: 0,
+                grants: 0,
+                data_grants: 0,
+            },
             site: 0,
             crc_init: 0xFFFF,
         }

@@ -44,11 +44,16 @@ impl Default for DmrTrunk {
 
 impl DmrTrunk {
     /// Empty: no control channels, no talkgroups, no plan, cellular blocked.
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             follow: Follow::new(),
             plan: Plan::new(),
-            counts: DmrCounts::default(),
+            counts: DmrCounts {
+                csbk_ok: 0,
+                csbk_bad: 0,
+                grants: 0,
+                data_grants: 0,
+            },
             sysid: 0,
             crc_mask: crate::crc::MASK_CSBK,
         }
