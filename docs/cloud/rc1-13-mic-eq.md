@@ -97,8 +97,15 @@ keys nothing and changes no power.
 - `test_lang.py`: **3531 / 0**; `lang.py gen --check`: ok;
   `lang.py check ja.txt`: 3562/3562 translated, 0 skipped.
 - **Simulator builds** (whole UI). The VOICE MODES page shows "Mic EQ"
-  with the preset and cycles Flat → Presence → Warm (screenshots read in
-  the session).
+  with the preset and cycles Flat → Presence → Warm, and the choice shows
+  again after EXIT and reopening (read back from the settings byte) —
+  screenshots read in the session.
+
+Not run in the cloud (no `mkfs.fat`/`mtools` available): the card-based
+nightly simulator tests (`test_ui_open.py`, `test_menu_tiles.py`) and the
+full `make test` sweep. The VOICE MODES page's own UI check only confirms
+the page title, which is unchanged; the page was exercised by hand in the
+simulator instead. These run on the laptop/radio at the merge.
 
 ## What is NOT done / not in this job
 
