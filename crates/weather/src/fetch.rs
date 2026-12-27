@@ -108,6 +108,36 @@ const SCALES_KEYS: &[&[u8]] = &[
     b"Prob",
 ];
 
+/// Member names the Open-Meteo reader ([`crate::openmeteo`]) uses: the
+/// top-level position and the `current`, `daily` and `hourly` blocks with
+/// the field names the request asks for.
+const WORLD_KEYS: &[&[u8]] = &[
+    b"latitude",
+    b"longitude",
+    b"elevation",
+    b"error",
+    b"reason",
+    b"current",
+    b"daily",
+    b"hourly",
+    b"time",
+    b"interval",
+    b"temperature_2m",
+    b"relative_humidity_2m",
+    b"apparent_temperature",
+    b"weather_code",
+    b"surface_pressure",
+    b"wind_speed_10m",
+    b"wind_direction_10m",
+    b"wind_gusts_10m",
+    b"temperature_2m_max",
+    b"temperature_2m_min",
+    b"precipitation_probability_max",
+    b"wind_speed_10m_max",
+    b"wind_direction_10m_dominant",
+    b"precipitation_probability",
+];
+
 /// What is kept of `r`'s answer; `None`: a text file, kept as it is.
 pub fn keep_for(r: Res) -> Option<Keep> {
     let k = |names| {
@@ -119,6 +149,7 @@ pub fn keep_for(r: Res) -> Option<Keep> {
     match r {
         Res::Points | Res::Alerts | Res::Forecast | Res::Obs => k(NWS_KEYS),
         Res::Stations => k(STATION_KEYS),
+        Res::World => k(WORLD_KEYS),
         Res::Kp => k(KP_KEYS),
         Res::F107 => k(F107_KEYS),
         Res::Scales => Some(Keep {
@@ -278,8 +309,9 @@ impl Fetch {
     }
 
     /// Start a request for `r` at `url` (from [`request::url_for`]).
-    /// `false` if the URL is not an https URL on one of the two weather
-    /// hosts with a safe path (nothing is started then).
+    /// `false` if the URL is not an https URL on one of the weather hosts
+    /// (NWS, SWPC or Open-Meteo) with a safe path (nothing is started
+    /// then).
     pub fn begin(&mut self, r: Res, url: &[u8]) -> bool {
         let Some((host, path)) = request::split_url(url) else {
             self.st = St::Idle;

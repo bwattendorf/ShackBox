@@ -5,10 +5,17 @@
 //! NWS, in the `/points` and `/alerts` URLs (rounded to 4 decimals, about
 //! 11 m), as it must for a local forecast.
 
+use crate::openmeteo;
 use crate::plan::Res;
 use crate::store::{Pos, Weather};
 use core::fmt::Write;
 use hamclock::SliceWriter;
+
+/// Days of the daily forecast the world ([`Res::World`]) request asks for
+/// (the page shows today and the next three days).
+pub const WORLD_DAYS: u8 = 4;
+/// Hours of the hour-by-hour forecast the world request asks for.
+pub const WORLD_HOURS: u8 = 12;
 
 /// The `User-Agent` of every weather request: the product's name only,
 /// no version. The NWS requires a User-Agent that
@@ -136,6 +143,10 @@ pub fn url_for(r: Res, w: &Weather, pos: Option<&Pos>, buf: &mut [u8]) -> Option
             (!wr.full).then_some(wr.len)
         }
         Res::Obs => obs_url(w.station.as_bytes(), buf),
+        Res::World => {
+            let p = pos?;
+            openmeteo::url(p.lat_e6, p.lon_e6, WORLD_DAYS, WORLD_HOURS, buf)
+        }
         Res::Scales => fixed(SWPC_SCALES, buf),
         Res::Kp => fixed(SWPC_KP, buf),
         Res::F107 => fixed(SWPC_F107, buf),
@@ -220,6 +231,8 @@ pub fn http_date(v: &[u8]) -> Option<u32> {
 pub enum Host {
     Nws,
     Swpc,
+    /// Open-Meteo (the world forecast source, [`openmeteo::HOST`]).
+    World,
 }
 
 impl Host {
@@ -227,6 +240,7 @@ impl Host {
         match self {
             Host::Nws => NWS_HOST,
             Host::Swpc => SWPC_HOST,
+            Host::World => openmeteo::HOST,
         }
     }
 
@@ -235,6 +249,8 @@ impl Host {
             Some(Host::Nws)
         } else if h.eq_ignore_ascii_case(SWPC_HOST.as_bytes()) {
             Some(Host::Swpc)
+        } else if h.eq_ignore_ascii_case(openmeteo::HOST.as_bytes()) {
+            Some(Host::World)
         } else {
             None
         }
