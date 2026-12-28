@@ -113,7 +113,7 @@ this version as an online update ([Updating](#updating)).
 | Log uploads | PC-tested | LOG SEND also to QRZ, eQSL and HamQTH, each OFF at first. Wavelog and Club Log have a page but cannot be reached yet ([Sending your log](#sending-to-qrz-eqsl-hamqth-and-wavelog)) |
 | Heard Map | PC-tested | The stations that heard you, on the CLOCK map. OFF at first ([SET > Function](#set--function)) |
 | TUNER | PC-tested | A page for the ATU-10 antenna tuner. It does not transmit yet ([TUNER](#tuner)) |
-| Online update | PC-tested | Can take a release of this size, from rc.2 on ([Online update](#online-update-radio-check-pending)) |
+| Online update | PC-tested | Can take a release of this size, from rc.2 on ([Online update](#online-update)) |
 | Battery and memories | PC-tested | External DC charges with Icom's own limits; the battery percentage stays still while you transmit; memories from Open705 0.8.0 are read |
 
 **Not in this release:** Club Log and Wavelog uploads; AllStar and EchoLink (their tiles
@@ -140,7 +140,7 @@ turn it on once; then the radio remembers it.
 | JS8 inbox and relay | PC-tested | Messages kept for others; from the USB console only in this release |
 | Emergency page | PC-tested | Forms, precedence and a position page; its keys send nothing in this release ([EMERGENCY](#emergency)) |
 | Transmit protections | PC-tested | 5 W at most on the battery, less when hot, none when too hot or on a bad supply, and a time-out timer ([What else protects the transmitter](#what-else-protects-the-transmitter)) |
-| Online update | PC-tested | Signed updates over Wi-Fi with a way back ([Online update](#online-update-radio-check-pending)) |
+| Online update | PC-tested | Signed updates over Wi-Fi with a way back ([Online update](#online-update)) |
 
 ### What the first betas brought
 
@@ -835,9 +835,10 @@ After a USB or Wi-Fi update the radio restarts by itself. If it then shows
 Icom's firmware, or nothing,
 [power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox).
 
-### Online update (radio check pending)
+### Online update
 
-**Not yet checked on a radio.** v1.0.0-rc.1 cannot take rc.2 this way: install
+Checked on an IC-705 with rc.2's test builds: CHECK, DOWNLOAD, INSTALL and
+the first minute's trial. **v1.0.0-rc.1 cannot take rc.2 this way**: install
 rc.2 from a computer.
 
 SET > Online Update updates ShackBox over Wi-Fi from shackbox.app, only
@@ -849,15 +850,17 @@ when you touch it:
 2. **CHECK** shows what shackbox.app offers: its version, size, whether it
    is newer than yours, and a line of notes.
 3. **DOWNLOAD** fetches the files to temporary names on the card, with
-   progress. Every file is checked against the signed list before
-   anything changes; a download that is cut (Wi-Fi lost, the server)
-   or does not match is removed and your version keeps running.
+   progress; on a weak Wi-Fi signal it can take 15 minutes. If the
+   connection is lost it tries again by itself and goes on from where it
+   stopped. Files you already have are not fetched again. Every file is
+   checked against the signed list before anything changes; one that does
+   not match is removed and your version keeps running.
 4. **INSTALL** swaps the files in and restarts. The version before is kept
    on the card, also at your first online update.
 5. **GO BACK** puts the kept version back and restarts. If a kept file is
    missing or damaged it says so and changes nothing.
 
-**Keep a card reader at hand** until this has been checked on a radio.
+**Keep a card reader at hand**, in case a card fails during an update.
 
 **The first minute.** A new version is on trial until it has run for about
 a minute with the screen and the radio working. You need do nothing.
@@ -1204,6 +1207,36 @@ data is sent. It refuses requests made by other web sites (a page you
 visit cannot drive the radio) and gives each open page its own random
 token. A PTT key can be added (see [Web PTT](#web-ptt)).
 
+### The station page
+
+`http://ic705.local/station`, or **Station** in the web page's top bar, shows
+the whole station on one page, for a computer, a TV or a phone. It asks for
+the [console password](#console-password) once.
+
+- **The live spectrum and waterfall**, in 3D or flat, under a globe with the
+  stations your radio heard. Click a signal or a station to tune there.
+  Tuning is refused while transmitting.
+- **Lists:** stations heard, decodes, digital voice calls, spots and your
+  last contacts, with a mark on the ones you still need.
+- **Voice** comes up by itself in the digital voice modes: who is talking,
+  large. A call made to you is shown over the page.
+- **Radio:** power out, SWR, PA current and temperature while transmitting;
+  the power setting, supply voltage and battery otherwise.
+- **Contest or Field Day:** while MENU > DIGITAL > CONTEST is open on the
+  radio, contacts, score, rates, bands worked and the last contacts. Type the
+  end time for a countdown.
+- **Radio screen:** the radio's own screen, with touch.
+- **TV view** is for a screen across the room (`/station?tv`). **Remote** is
+  for a phone in the hand (`/station?remote`): tuning, modes, keys and
+  volume, while the TV shows the rest.
+- **Panels** chooses what is shown. Park spots from pota.app can be turned on
+  there: your browser then asks that site once a minute. They are off at
+  first.
+
+At most two pages can be live at a time. **Nothing on this page makes the
+radio transmit.** Status: **PC-tested; on the radio, only the page's loading and its
+password are checked.**
+
 ---
 
 ## 5. The menus, page by page
@@ -1235,7 +1268,7 @@ MENU > SET (on any MENU page) lists, in order: Tone Control/TBW,
 Function, My Station, DV Set, DV Repeater Monitor Set, QSO/RX Log,
 Connectors, Display, Time Set, Bluetooth Set, WLAN Set, SD Card, Others,
 Battery, DV Modes, DV My Station, Voice Modes, Setup Wizard, Online
-Update ([Online update](#online-update-radio-check-pending)). Each goes
+Update ([Online update](#online-update)). Each goes
 back to SET on its own row.
 
 ![MENU > SET, the first of its groups](../site/manual/img/set-list.png)

@@ -1724,6 +1724,7 @@ test:
 	rt "test_web_ptt_login" node ../tools/test_web_ptt_login.js; \
 	rt test_cert_page node ../tools/test_cert_page.js; \
 	rt test_web_station node ../tools/test_web_station.js; \
+	rt test_station_page node ../tools/test_station_page.js; \
 	rt test_hotspot_text python3 ../tools/test_hotspot_text.py; \
 	rt test_dv_lab_py python3 ../tools/test_dv_lab_py.py; \
 	rt test_dv_capture python3 ../../tools/test_dv_capture.py; \
