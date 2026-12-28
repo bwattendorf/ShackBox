@@ -19,17 +19,20 @@ and the radio. The order is a proposal; Bruce decides.
 
 ## A. Bugs and faults still open
 
-1. #135 Wi-Fi "module error 3", 1 of 24 starts, recovers by itself
-2. #8 transmit sideband on the Open705 FPGA; #9 MONITOR level does nothing;
-   #12 card write errors: check each against today's code, fix or close
+1. #135 Wi-Fi "module error 3", 1 of 24 starts, recovers by itself: a longer
+   wait after a command is in (a guess from the log), to be tried on a radio
+2. #8 transmit sideband, #9 MONITOR level, #12 card write errors: fixed in
+   the code since beta.1; their issues can be closed
 3. #102 region codes of EU and UK radios (needs owners' codes)
-4. `log all` on the USB console can go unanswered
-5. FM S-meter reads high on an empty 2 m / 70 cm channel
+4. `log all` unanswered: fixed on 2026-12-17 (test_log_all); taken out of the
+   known issues
+5. FM S-meter high on an empty 2 m / 70 cm channel: the calculation was fixed
+   on 2026-12-22 (about 15 dB); whether the rest is gone: bench, FM against CW
 6. POWER after USB was plugged into a switched-off radio can start stock
 7. Start-up front end made surer (deaf receiver): bench
 8. Digital voice microphone 12 dB too hot (Open705 #80): bench
-9. stn_card heap alignment, ambe_enc padding, Bluetooth after an online
-   update, GitHub CI
+9. Bluetooth after an online update, GitHub CI (stn_card heap alignment and
+   ambe_enc padding: fixed 2026-12-28)
 
 ## B. Asked for, still to build
 

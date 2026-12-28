@@ -498,6 +498,7 @@ static void best_all(const float *cost, float *out)
     } g;
     int32_t o[NP]; /* order() of g */
     uint8_t q[NP], at[NP + 3]; /* NP < 256 */
+    at[NP] = at[NP + 1] = at[NP + 2] = 0; /* read four at a time below, their answers not used */
     const v4f a = v4_dup(PITCH_JUMP_COST);
     int h = 0, t = 0;
     for (int j = 0; j < NP; j += 4) {

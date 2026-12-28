@@ -144,7 +144,7 @@ struct log_name {
 };
 
 struct work {
-    uint8_t buf[PART] __attribute__((aligned(32)));
+    uint8_t buf[PART] __attribute__((aligned(8)));    /* what the heap gives; the card needs 4 */
     struct stn_q q;
     struct stn_info i;
     uint32_t gen;
