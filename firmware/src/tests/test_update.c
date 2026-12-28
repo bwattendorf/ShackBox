@@ -1620,6 +1620,7 @@ void vTaskDelay(uint32_t ticks)
 {
     CHECK(!sched_held);                 /* FreeRTOS's assert: the crash screen, not off */
     paused++;
+    host_rtos_ticks += ticks;           /* a wait takes its time: upd_net.c's pause ends */
 }
 static int fed;                         /* the watchdog fed while the console waits */
 #define WATCHDOG_H
