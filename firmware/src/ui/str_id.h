@@ -1495,6 +1495,36 @@ enum str_id {
     STR_FT8_NO_UTC_TIME_THE,
     STR_FT8_S_DEC,
     STR_FT8_S_DEC_2,
+    STR_FT8V_VIEW,
+    STR_FT8V_SORT,
+    STR_FT8V_NEWEST,
+    STR_FT8V_STRONGEST,
+    STR_FT8V_FARTHEST,
+    STR_FT8V_TONE,
+    STR_FT8V_CALL,
+    STR_FT8V_SHOW,
+    STR_FT8V_ALL,
+    STR_FT8V_CQ,
+    STR_FT8V_CQ_73,
+    STR_FT8V_WHERE,
+    STR_FT8V_ANYWHERE,
+    STR_FT8V_COUNTRIES,
+    STR_FT8V_CONTINENTS,
+    STR_FT8V_WORKED,
+    STR_FT8V_SHOWN,
+    STR_FT8V_HIDDEN,
+    STR_FT8V_MIN_SNR,
+    STR_FT8V_MIN_KM,
+    STR_FT8V_ANY,
+    STR_FT8V_NEEDED,
+    STR_FT8V_ONLY_THESE,
+    STR_FT8V_FILTERS,
+    STR_FT8V_ON,
+    STR_FT8V_PAUSED,
+    STR_FT8V_COUNT,
+    STR_FT8V_HINT,
+    STR_FT8V_NEEDED_OFF,
+    STR_FT8V_ALL_HIDDEN,
     STR_CW_PITCH,
     STR_CW_CLEAR,
     STR_CW_AUTO,
@@ -3963,7 +3993,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2663
+#define STR_N_BASE 2693
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5456,6 +5486,36 @@ enum str_id {
 #define STR_FT8_NO_UTC_TIME_THE_EN "No UTC time: the GPS on"
 #define STR_FT8_S_DEC_EN "%ds  dec %d"
 #define STR_FT8_S_DEC_2_EN "%ds  dec -"
+#define STR_FT8V_VIEW_EN "VIEW"
+#define STR_FT8V_SORT_EN "SORT BY"
+#define STR_FT8V_NEWEST_EN "NEWEST"
+#define STR_FT8V_STRONGEST_EN "STRONGEST"
+#define STR_FT8V_FARTHEST_EN "FARTHEST"
+#define STR_FT8V_TONE_EN "TONE (Hz)"
+#define STR_FT8V_CALL_EN "CALL A-Z"
+#define STR_FT8V_SHOW_EN "MESSAGES"
+#define STR_FT8V_ALL_EN "ALL"
+#define STR_FT8V_CQ_EN "CQ ONLY"
+#define STR_FT8V_CQ_73_EN "CQ AND 73"
+#define STR_FT8V_WHERE_EN "WHERE"
+#define STR_FT8V_ANYWHERE_EN "ANYWHERE"
+#define STR_FT8V_COUNTRIES_EN "OTHER\nCOUNTRIES"
+#define STR_FT8V_CONTINENTS_EN "OTHER\nCONTINENTS"
+#define STR_FT8V_WORKED_EN "WORKED HERE"
+#define STR_FT8V_SHOWN_EN "SHOWN"
+#define STR_FT8V_HIDDEN_EN "HIDDEN"
+#define STR_FT8V_MIN_SNR_EN "AT LEAST"
+#define STR_FT8V_MIN_KM_EN "FARTHER THAN"
+#define STR_FT8V_ANY_EN "ANY"
+#define STR_FT8V_NEEDED_EN "NEEDED"
+#define STR_FT8V_ONLY_THESE_EN "ONLY THESE"
+#define STR_FT8V_FILTERS_EN "FILTERS"
+#define STR_FT8V_ON_EN "ON"
+#define STR_FT8V_PAUSED_EN "PAUSED"
+#define STR_FT8V_COUNT_EN "%d of %d shown"
+#define STR_FT8V_HINT_EN "Stations calling you are always shown. Sorted, each station is listed once, if heard in the last 3 minutes. MULTI scrolls the list."
+#define STR_FT8V_NEEDED_OFF_EN "The needed marks are off: nothing hidden"
+#define STR_FT8V_ALL_HIDDEN_EN "The filters hide them all: VIEW"
 #define STR_CW_PITCH_EN "PITCH"
 #define STR_CW_CLEAR_EN "CLEAR"
 #define STR_CW_AUTO_EN "AUTO"
@@ -9411,6 +9471,36 @@ static const char *const lang_key_names[STR_N] = {
     "FT8_NO_UTC_TIME_THE",
     "FT8_S_DEC",
     "FT8_S_DEC_2",
+    "FT8V_VIEW",
+    "FT8V_SORT",
+    "FT8V_NEWEST",
+    "FT8V_STRONGEST",
+    "FT8V_FARTHEST",
+    "FT8V_TONE",
+    "FT8V_CALL",
+    "FT8V_SHOW",
+    "FT8V_ALL",
+    "FT8V_CQ",
+    "FT8V_CQ_73",
+    "FT8V_WHERE",
+    "FT8V_ANYWHERE",
+    "FT8V_COUNTRIES",
+    "FT8V_CONTINENTS",
+    "FT8V_WORKED",
+    "FT8V_SHOWN",
+    "FT8V_HIDDEN",
+    "FT8V_MIN_SNR",
+    "FT8V_MIN_KM",
+    "FT8V_ANY",
+    "FT8V_NEEDED",
+    "FT8V_ONLY_THESE",
+    "FT8V_FILTERS",
+    "FT8V_ON",
+    "FT8V_PAUSED",
+    "FT8V_COUNT",
+    "FT8V_HINT",
+    "FT8V_NEEDED_OFF",
+    "FT8V_ALL_HIDDEN",
     "CW_PITCH",
     "CW_CLEAR",
     "CW_AUTO",

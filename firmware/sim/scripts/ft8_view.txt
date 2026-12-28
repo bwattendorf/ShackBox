@@ -1,0 +1,21 @@
+# the FT8 page's VIEW (app/ft8_list.h): the list as it was, VIEW's page, the
+# strongest first, CQs only, and the list scrolled by MULTI
+radio 14074000 USB
+ui open FT8
+wait 35000
+shot ft8_view_0.png
+ui touch 363 40
+wait 400
+shot ft8_view_1.png
+ui touch 50 85
+wait 400
+ui touch 150 85
+wait 400
+shot ft8_view_2.png
+ui touch 442 245
+wait 400
+shot ft8_view_3.png
+ui dial MULTI 1
+ui dial MULTI 8
+wait 400
+shot ft8_view_4.png

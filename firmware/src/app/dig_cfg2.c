@@ -198,7 +198,7 @@ void dig_cfg2_write(struct settings *s, const struct dig_cfg2 *c)
     memset(s->aprs_comment, 0, sizeof s->aprs_comment);
     if (dig_cfg2_comment_ok(c->aprs.comment, sizeof c->aprs.comment) && strcmp(c->aprs.comment, APRS_COMMENT_DEF))
         memcpy(s->aprs_comment, c->aprs.comment, strlen(c->aprs.comment));
-    memset(s->pad853, 0, sizeof s->pad853);
+    s->pad855 = 0;                      /* 853, 854: the FT8 page's own (ft8_list.h) */
     s->navtex_center = in(c->navtex.center, DIG_CFG2_NAVTEX_LO, DIG_CFG2_NAVTEX_HI) ? (uint16_t)c->navtex.center : 0;
     s->wlgw_band = in(c->wlgw.band_i, 1, DIG_CFG2_WLGW_BANDS - 1) ? (uint8_t)(c->wlgw.band_i + 1) : 0;
     s->wlgw_fam = in(c->wlgw.fam_i, 1, DIG_CFG2_WLGW_FAMS - 1) ? (uint8_t)(c->wlgw.fam_i + 1) : 0;

@@ -9,6 +9,9 @@
 #include "ft8_tx.h"
 #include "ft8_ui.h"
 #include "ft8_view.h"
+#include "ft8_list.h"
+#include "dxcc.h"
+#include "prefix.h"
 #include "gps.h"
 #include "maiden.h"
 #include "menu_ui.h"
@@ -29,6 +32,9 @@
 #include "theme.h"
 #include "lang.h"
 
+#define OPTS    8                       /* VIEW's choices */
+#define LIST_OLD 180                    /* s: sorted, a station not heard for longer is left out */
+#define SCROLL_MS 20000                 /* scrolled down and MULTI let be this long: back to the top */
 #define ROWS    8                       /* the most rows: the waterfall hidden */
 #define ROWS_WF 7                       /* with it */
 #define ROW_H   22
@@ -92,7 +98,21 @@ static struct {
     char status_shown[64], tx_shown[64], info_shown[24];
     int problem_shown, par_shown, fill_shown, colour_shown;
     int held;                           /* a row held (its station): its release is no touch */
+    uint32_t down;                      /* the decode on the row the finger went down on */
+    lv_obj_t *view_t, *panel, *opt[OPTS], *count;       /* VIEW, its page and the choices on it */
+    char sel_call[FT8_CALL_MAX + 1], view_shown[16];
+    int first, first_shown;             /* the list's line on the top row */
+    TickType_t dial_at, list_at;
+    uint32_t list_seq, list_gen, list_sum;
+    int list_dirty, list_wait;          /* build it again: a choice made; answers still to come */
 } f;
+
+/* the decodes as VIEW lists them (ft8_list.h), the top row's first; how many,
+ * and of how many; and what is known of each decode kept, by its number */
+static struct ft8_item list[FT8_LINES], known[FT8_LINES];
+static int list_n, list_of;
+static struct ft8_opt opt;              /* the choices in force */
+static int paused;                      /* FILTERS PAUSED: all shown, the choices kept; not saved */
 
 /* the calls over the waterfall as labels() placed them (ft8_labels):
  * decode number, place and row (-1 not shown), for a tap on one */
@@ -114,12 +134,29 @@ static int rows(void)
     return wf_hidden ? ROWS : ROWS_WF;
 }
 
-/* row @r's decode number (newest first), 0 none */
+/* row @r's decode number, 0 none: as last drawn, never what came since */
 static uint32_t row_seq(int r)
 {
-    uint32_t seq = ft8_rx_seq();
+    return f.first + r < list_n ? list[f.first + r].num : 0;
+}
 
-    return seq > (uint32_t)r ? seq - (uint32_t)r : 0;
+/* the place of decode @num in the list, -1 not in it */
+static int list_at(uint32_t num)
+{
+    for (int i = 0; num && i < list_n; i++)
+        if (list[i].num == num)
+            return i;
+    return -1;
+}
+
+/* the rows moved so that place @i is on one of them */
+static void scroll_to(int i)
+{
+    if (i < f.first)
+        f.first = i;
+    else if (i >= f.first + rows())
+        f.first = i - rows() + 1;
+    f.dial_at = xTaskGetTickCount();
 }
 
 /* the page's mode's name */
@@ -205,10 +242,21 @@ static void on_cq(lv_event_t *e)
     ft8_tx_cq();                        /* in the page's mode */
 }
 
+static void panel_close(void)
+{
+    if (f.panel)
+        lv_obj_delete_async(f.panel);   /* from a key's event too */
+    f.panel = 0;
+}
+
 static void reply(void)
 {
     struct ft8_line l;
 
+    if (f.panel) {                      /* the list is under VIEW: seen first, answered next */
+        panel_close();
+        return;
+    }
     if (!f.sel || ft8_rx_line(f.sel - 1, &l)) {
         menu_ui_note(tr(STR_FT8_FT8_PICK_A_CALL));
         return;
@@ -231,14 +279,17 @@ static void on_stop(lv_event_t *e)
 static void on_return(lv_event_t *e)
 {
     (void)e;
-    if (f.exit)
+    if (f.panel)
+        panel_close();
+    else if (f.exit)
         f.exit();
 }
 
 static void on_row(lv_event_t *e)
 {
-    uint32_t s = row_seq((int)(intptr_t)lv_event_get_user_data(e));
+    uint32_t s = f.down;                /* the row may have another by now */
 
+    (void)e;
     if (f.held) {                       /* the release of a row held: the station page had it */
         f.held = 0;
         return;
@@ -252,18 +303,19 @@ static void on_row(lv_event_t *e)
 /* a row pressed: not held yet */
 static void on_row_down(lv_event_t *e)
 {
-    (void)e;
     f.held = 0;
+    f.down = row_seq((int)(intptr_t)lv_event_get_user_data(e));
 }
 
 /* a row held: the station page for who sent it (stn_touch.h). Its release
  * then picks nothing and answers nothing (on_row) */
 static int pick_row(intptr_t r, struct stn_open *o)
 {
-    uint32_t s = row_seq((int)r);
+    uint32_t s = f.down;
     static const char *const modes[FT8_MODES] = { "FT8", "FT4", "JT65" };
     struct ft8_line l;
 
+    (void)r;
     f.held = 1;
     if (!s || ft8_rx_line(s - 1, &l) || ft8_sender(l.text, o->q.call, sizeof o->q.call))
         return 0;
@@ -299,6 +351,12 @@ static int worked_before(const char *call)
 
     qso_worked_ask(call, band, cls);
     return qso_worked_answer(call, band, cls) == QSO_WB_WORKED;
+}
+
+/* 1: worked_before's answer for @call is still to come from the card */
+static int worked_wait(const char *call)
+{
+    return qso_worked_answer(call, sbx_logj_band_id(tuned_hz()), sbx_logj_mode_class("FT8", 0)) == QSO_WB_PENDING;
 }
 
 /* held on the waterfall: hidden; a tap on the bar left: shown again */
@@ -337,8 +395,11 @@ static void on_wf_pick(lv_event_t *e)
     lv_obj_get_coords(f.wf, &a);
     k = ft8_label_at(lab.n, lab.x, lab.w, lab.lane, LAB_H, LAB_SLOP, p.x - a.x1, p.y - a.y1);
     if (k >= 0) {
-        if (ft8_rx_seq() - lab.num[k] < (uint32_t)rows()) {
+        int i = list_at(lab.num[k]);
+
+        if (i >= 0) {
             f.sel = lab.num[k];
+            scroll_to(i);
         } else {
             char t[40];
 
@@ -570,6 +631,253 @@ static void layout(void)
     lv_obj_invalidate(f.root);
 }
 
+/* ---------------------------------------------------------------- VIEW */
+
+/* the choice @k one on */
+static int next_opt(struct settings *s, void *arg)
+{
+    struct ft8_opt o;
+    int k = (int)(intptr_t)arg;
+
+    ft8_opt_read(s->ft8_view, &o);
+    switch (k) {
+    case 0: o.sort = (o.sort + 1) % FT8_SORTS; break;
+    case 1: o.who = (o.who + 1) % FT8_WHOS; break;
+    case 2: o.where = (o.where + 1) % FT8_WHERES; break;
+    case 3: o.worked = !o.worked; break;
+    case 4: o.snr = (o.snr + 1) % FT8_SNR_STEPS; break;
+    case 5: o.km = (o.km + 1) % FT8_KM_STEPS; break;
+    case 6: o.needed = !o.needed; break;
+    }
+    ft8_opt_write(&o, s->ft8_view);
+    return 1;
+}
+
+/* the choices on VIEW's page as they are */
+static void panel_show(void)
+{
+    static const uint16_t sort[FT8_SORTS] = { STR_FT8V_NEWEST, STR_FT8V_STRONGEST, STR_FT8V_FARTHEST, STR_FT8V_TONE,
+                                              STR_FT8V_CALL };
+    static const uint16_t who[FT8_WHOS] = { STR_FT8V_ALL, STR_FT8V_CQ, STR_FT8V_CQ_73 };
+    static const uint16_t where[FT8_WHERES] = { STR_FT8V_ANYWHERE, STR_FT8V_COUNTRIES, STR_FT8V_CONTINENTS };
+    struct ft8_opt o;
+    uint8_t b[2];
+    char t[64];
+
+    if (!f.panel)
+        return;
+    SETTINGS_FIELD(ft8_view, &b);
+    ft8_opt_read(b, &o);
+    lv_label_set_text(f.opt[0], tr_id(sort[o.sort]));
+    lv_label_set_text(f.opt[1], tr_id(who[o.who]));
+    lv_label_set_text(f.opt[2], tr_id(where[o.where]));
+    lv_label_set_text(f.opt[3], tr_id(o.worked ? STR_FT8V_HIDDEN : STR_FT8V_SHOWN));
+    lv_snprintf(t, sizeof t, "%+d dB", ft8_list_snr(o.snr));
+    lv_label_set_text(f.opt[4], o.snr ? t : tr(STR_FT8V_ANY));
+    lv_snprintf(t, sizeof t, "%d km", ft8_list_km(o.km));
+    lv_label_set_text(f.opt[5], o.km ? t : tr(STR_FT8V_ANY));
+    lv_label_set_text(f.opt[6], tr_id(o.needed ? STR_FT8V_ONLY_THESE : STR_FT8V_ALL));
+    lv_label_set_text(f.opt[7], tr_id(paused ? STR_FT8V_PAUSED : STR_FT8V_ON));
+    lv_obj_set_style_text_color(f.opt[7], ui_c(paused ? UI_AMBER : UI_FG), 0);
+    lv_snprintf(t, sizeof t, tr(STR_FT8V_COUNT), list_n, list_of);
+    if (strcmp(lv_label_get_text(f.count), t))
+        lv_label_set_text(f.count, t);
+}
+
+static void on_opt(lv_event_t *e)
+{
+    int k = (int)(intptr_t)lv_event_get_user_data(e);
+
+    if (k == 6 && !needed_is_on())
+        menu_ui_note(tr(STR_FT8V_NEEDED_OFF));
+    if (k == 7)
+        paused = !paused;
+    else
+        settings_update(next_opt, (void *)(intptr_t)k);
+    f.list_dirty = 1;
+    f.first = 0;
+    panel_show();
+}
+
+static void on_view(lv_event_t *e)
+{
+    static const uint16_t names[OPTS] = { STR_FT8V_SORT, STR_FT8V_SHOW, STR_FT8V_WHERE, STR_FT8V_WORKED,
+                                          STR_FT8V_MIN_SNR, STR_FT8V_MIN_KM, STR_FT8V_NEEDED, STR_FT8V_FILTERS };
+    int w = (KEYS_X - 6 - 5 * 6) / 4, h = 56;
+    lv_obj_t *l;
+
+    (void)e;
+    if (f.panel) {
+        panel_close();
+        return;
+    }
+    f.panel = ui_box(f.root, 0, f.top, KEYS_X - 6, lv_obj_get_height(f.root) - f.top);
+    lv_obj_set_style_bg_opa(f.panel, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(f.panel, ui_c(UI_BG0), 0);
+    lv_obj_add_flag(f.panel, LV_OBJ_FLAG_CLICKABLE);    /* touches stop here; STOP stays beside it */
+    for (int i = 0; i < OPTS; i++) {
+        lv_obj_t *k = ui_box(f.panel, 6 + i % 4 * (w + 6), 6 + i / 4 * (h + 6), w, h);
+
+        ui_tile_style(k, UI_TILE_NORMAL);
+        lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+        lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(k, on_opt, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        l = ui_text(k, &ui_font_semi_12, UI_DIM, tr_id(names[i]));
+        lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 5);
+        f.opt[i] = ui_text(k, &ui_font_semi_14, UI_FG, "");
+        lv_obj_set_style_text_align(f.opt[i], LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_align(f.opt[i], LV_ALIGN_CENTER, 0, 9);
+    }
+    f.count = ui_text(f.panel, &ui_font_bold_16, UI_CYAN, "");
+    lv_obj_set_pos(f.count, 8, 6 + 2 * (h + 6) + 4);
+    l = ui_text(f.panel, &ui_font_semi_12, UI_DIM, tr(STR_FT8V_HINT));
+    lv_obj_set_pos(l, 8, 6 + 2 * (h + 6) + 28);
+    lv_obj_set_width(l, KEYS_X - 6 - 16);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    panel_show();
+}
+
+/* what the awards ask of @call in @l, for its mark and the alert */
+static void needed_of(const struct ft8_line *l, const char *call, struct needed_result *nr)
+{
+    char g[5], us[3];
+    struct needed_extra nx;
+
+    memset(&nx, 0, sizeof nx);
+    if (!ft8_msg_grid(l->text, g))
+        nx.grid = g;
+    needed_who(&nx, call, us);
+    /* the band it was heard on; the dial moved in the slot: not known */
+    needed_flag(call, l->dial_hz ? qso_needed_band(l->dial_hz + l->hz) : NULL,
+                l->mode == FT8_M_FT4 ? "FT4" : l->mode == FT8_M_JT65 ? "JT65" : "FT8", NULL, NEEDED_PATH_DIRECT, &nx, nr);
+}
+
+/* decode @num, @l, as the list is made from: what does not change */
+static void item_of(uint32_t num, const struct ft8_line *l, const char *me, const char *grid, struct ft8_item *x)
+{
+    struct dxcc_info his, ours;
+    char g[5];
+    const char *end = 0;
+    int32_t la, lo, la2, lo2;
+
+    memset(x, 0, sizeof *x);
+    x->num = num;
+    x->km = -1;
+    x->snr = l->snr_db;
+    x->hz = l->hz;
+    x->cq = !strncmp(l->text, "CQ ", 3);
+    x->me = ft8_kind(l->text, me) == FT8_ME;
+    for (const char *c = l->text; *c; c++)
+        end = *c == ' ' ? c : end;
+    x->bye = end && (!strcmp(end, " RR73") || !strcmp(end, " 73") || !strcmp(end, " RRR"));
+    if (ft8_sender(l->text, x->call, sizeof x->call)) {
+        x->call[0] = 0;
+        return;
+    }
+    if (ft8_msg_grid(l->text, g))
+        g[0] = 0;
+    if (grid[0] && g[0])
+        x->km = maiden_km(grid, g);
+    else if (grid[0] && !maiden_pos(grid, &la, &lo) && !prefix_pos(x->call, &la2, &lo2))
+        x->km = (int32_t)maiden_geo_km(la, lo, la2, lo2);       /* no locator: its country's */
+    /* a guess is no answer: "other" only what the call tells surely */
+    if (me[0] && dxcc_of(me, grid[0] ? grid : NULL, &ours) && dxcc_of(x->call, g[0] ? g : NULL, &his) && his.sure) {
+        x->dxcc = his.dxcc != ours.dxcc;
+        x->cont = his.cont[0] && ours.cont[0] && strcmp(his.cont, ours.cont);
+    }
+}
+
+/* the list again, when it may be another: 1 it is */
+static int list_build(const struct settings *set, const char *me, const char *grid)
+{
+    static char me_was[FT8_CALL_MAX + 1], grid_was[8];
+    uint32_t seq = ft8_rx_seq(), sum = 2166136261u, gen = needed_gen();
+    TickType_t now = xTaskGetTickCount(), age = now - f.list_at;
+    int32_t utc = ft8_rx_utc_ms();
+    int n = 0;
+
+    if (seq == f.list_seq && gen == f.list_gen && !f.list_dirty && !(f.list_wait && age >= pdMS_TO_TICKS(200)) &&
+        !(opt.sort && age >= pdMS_TO_TICKS(5000)))
+        return 0;
+    if (strcmp(me, me_was) || strcmp(grid, grid_was)) {         /* what was worked out from these */
+        memset(known, 0, sizeof known);
+        lv_snprintf(me_was, sizeof me_was, "%s", me);
+        lv_snprintf(grid_was, sizeof grid_was, "%s", grid);
+    }
+    f.list_seq = seq;
+    f.list_gen = gen;
+    f.list_at = now;
+    f.list_dirty = f.list_wait = 0;
+    ft8_opt_read(set->ft8_view, &opt);
+    if (paused) {
+        int sort = opt.sort;
+
+        memset(&opt, 0, sizeof opt);
+        opt.sort = sort;
+    }
+    if (!needed_is_on() || !needed_is_indexed())
+        opt.needed = 0;                 /* no answers: nothing hidden for it */
+    for (uint32_t i = seq > FT8_LINES ? seq - FT8_LINES : 0; i < seq; i++) {
+        struct ft8_item *x = &known[i % FT8_LINES];
+        struct ft8_line l;
+
+        if (ft8_rx_line(i, &l))
+            continue;
+        if (opt.sort && ((utc >= 0 && (utc / 1000 - (int32_t)l.slot_s + 86400) % 86400 > LIST_OLD) ||
+                         (l.dial_hz && l.dial_hz != tuned_hz())))
+            continue;                   /* sorted: who is there now, on this dial */
+        if (x->num != i + 1)
+            item_of(i + 1, &l, me, grid, x);
+        list[n] = *x;
+        if (opt.worked && x->call[0]) {
+            list[n].worked = (uint8_t)worked_before(x->call);
+            f.list_wait |= worked_wait(x->call);
+        }
+        if (opt.needed && x->call[0]) {
+            struct needed_result nr;
+
+            needed_of(&l, x->call, &nr);
+            list[n].needed = nr.on && nr.flag && (nr.shape == NEEDED_SHAPE_SOLID || nr.shape == NEEDED_SHAPE_HOLLOW);
+        }
+        n++;
+    }
+    list_n = ft8_list(&opt, list, n, &list_of);
+    for (int i = 0; i < list_n; i++)
+        sum = (sum ^ list[i].num) * 16777619u;
+    n = sum != f.list_sum;
+    f.list_sum = sum;
+    return n;
+}
+
+/* the pick and the rows after the list changed or MULTI moved: the row of
+ * the pick, -1 none */
+static int list_place(void)
+{
+    int i = list_at(f.sel);
+
+    if (i < 0 && f.sel && opt.sort)     /* sorted: the station picked, heard again */
+        for (int k = 0; k < list_n && i < 0 && f.sel_call[0]; k++)
+            if (!strcmp(list[k].call, f.sel_call))
+                i = k;
+    if (f.first && xTaskGetTickCount() - f.dial_at >= pdMS_TO_TICKS(SCROLL_MS))
+        f.first = 0;
+    if (f.first && i >= 0) {            /* scrolled down: the pick stays in sight */
+        TickType_t at = f.dial_at;
+
+        scroll_to(i);
+        f.dial_at = at;
+    }
+    if (f.first > list_n - rows())
+        f.first = list_n > rows() ? list_n - rows() : 0;
+    if (i < f.first || i >= f.first + rows()) {
+        f.sel = 0;                      /* gone off the bottom, or hidden */
+        return -1;
+    }
+    f.sel = list[i].num;
+    lv_snprintf(f.sel_call, sizeof f.sel_call, "%s", list[i].call);
+    return i - f.first;
+}
+
 void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     static const char *const scale[4] = { "0", "1 kHz", "2 kHz", "3 kHz" };
@@ -587,6 +895,8 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     f.mode_shown = -1;
     f.page_mode_shown = -1;
     f.sel_shown = -1;
+    f.list_dirty = 1;
+    list_n = list_of = 0;
     f.mark_shown = -1;
     f.lab_slot = 0xFFFFFFFFu;
     f.problem_shown = -1;
@@ -602,6 +912,14 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_pos(f.freq, 8, 2);
     f.mode = ui_text(root, &ui_font_bold_16, UI_GREEN, "");
     lv_obj_set_pos(f.mode, 92, 2);
+    l = ui_box(root, KEYS_X - 96, 2, 90, top - 4);              /* VIEW, on the title's line */
+    ui_tile_style(l, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(l, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_flag(l, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(l, on_view, LV_EVENT_CLICKED, 0);
+    lv_obj_set_ext_click_area(l, 6);
+    f.view_t = ui_text(l, &ui_font_semi_14, UI_FG, "");
+    lv_obj_center(f.view_t);
     if (wf_px) {
         memset(wf_px, 0, WF_BYTES);
         f.wf = lv_canvas_create(root);
@@ -654,7 +972,7 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_set_style_bg_color(b, ui_c(SEL_BG), 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
-        lv_obj_add_event_cb(b, on_row_down, LV_EVENT_PRESSED, 0);
+        lv_obj_add_event_cb(b, on_row_down, LV_EVENT_PRESSED, (void *)(intptr_t)r);
         stn_touch(b, STN_HOLD, pick_row, r);
         f.row[r] = b;
         f.time[r] = ui_text(b, &ui_font_semi_12, UI_DIM, "");
@@ -843,7 +1161,7 @@ void ft8_ui_update(void)
     char t[64], me[FT8_CALL_MAX + 1], grid[8];
     struct settings set;
     uint32_t seq, prev_slot = 0xFFFFFFFFu;
-    int sel_row = -1, x, alert = NEEDED_SOUND_NONE;
+    int sel_row, x, alert = NEEDED_SOUND_NONE, changed;
 
     if (!f.root)
         return;
@@ -883,20 +1201,29 @@ void ft8_ui_update(void)
     ft8_tx_status(t, sizeof t);
     set_if(f.tx_status, f.tx_shown, t);
     seq = ft8_rx_seq();
-    for (int r = 0; r < rows(); r++)
-        if (f.sel && row_seq(r) == f.sel)
-            sel_row = r;
-    if (f.sel && sel_row < 0 && seq - f.sel >= (uint32_t)rows())
-        f.sel = 0;                      /* gone off the bottom */
-    if (seq == f.seq_shown && sel_row == f.sel_shown && needed_gen() == f.marks_shown && !needed_who_due())
-        return;
-    f.marks_shown = needed_gen();
-    f.seq_shown = seq;
-    f.sel_shown = sel_row;
     settings_get(&set);
     memcpy(me, set.ft8_call, sizeof set.ft8_call);
     me[sizeof set.ft8_call - 1] = 0;
     my_grid(&set, grid);
+    changed = list_build(&set, me, grid);
+    sel_row = list_place();
+    if (ft8_opt_filters(&opt))
+        lv_snprintf(t, sizeof t, "%s %d/%d", tr(STR_FT8V_VIEW), list_n, list_of);
+    else
+        lv_snprintf(t, sizeof t, "%s", tr(STR_FT8V_VIEW));
+    if (strcmp(t, f.view_shown)) {      /* cyan with the count: some are hidden */
+        lv_snprintf(f.view_shown, sizeof f.view_shown, "%s", t);
+        lv_label_set_text(f.view_t, t);
+        lv_obj_set_style_text_color(f.view_t, ui_c(ft8_opt_filters(&opt) ? UI_CYAN : UI_FG), 0);
+    }
+    panel_show();
+    if (!changed && f.first == f.first_shown && seq == f.seq_shown && sel_row == f.sel_shown &&
+        needed_gen() == f.marks_shown && !needed_who_due())
+        return;
+    f.first_shown = f.first;
+    f.marks_shown = needed_gen();
+    f.seq_shown = seq;
+    f.sel_shown = sel_row;
     for (int r = 0; r < rows(); r++) {    /* the newest first */
         struct ft8_line l, next;
         uint32_t s = row_seq(r);
@@ -909,7 +1236,8 @@ void ft8_ui_update(void)
             lv_label_set_text(f.time[r], "");
             lv_label_set_text(f.snr[r], "");
             lv_label_set_text(f.call[r], "");
-            lv_label_set_text(f.msg[r], "");
+            /* why there is nothing */
+            lv_label_set_text(f.msg[r], !r && list_of ? tr(STR_FT8V_ALL_HIDDEN) : "");
             lv_label_set_text(f.km[r], "");
             prev_slot = 0xFFFFFFFFu;
             continue;
@@ -919,7 +1247,7 @@ void ft8_ui_update(void)
         lv_obj_set_style_bg_opa(f.row[r], r == sel_row || kind != FT8_PLAIN ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         lv_obj_set_style_bg_color(f.row[r], ui_c(r == sel_row ? SEL_BG : kind == FT8_ME ? ME_BG : CQ_BG), 0);
         /* the slot's time once, on its first (newest) row; a line under its last */
-        if (l.slot_s != prev_slot)
+        if (opt.sort || l.slot_s != prev_slot)
             lv_snprintf(t, sizeof t, "%02lu:%02lu", (unsigned long)(l.slot_s / 60 % 60),
                         (unsigned long)(l.slot_s % 60));
         else
@@ -928,7 +1256,7 @@ void ft8_ui_update(void)
         prev_slot = l.slot_s;
         last = r == rows() - 1 || !row_seq(r + 1) || ft8_rx_line(row_seq(r + 1) - 1, &next) ||
                next.slot_s != l.slot_s;
-        lv_obj_set_style_border_color(f.row[r], ui_c(last && r < rows() - 1 ? UI_DIM : UI_EDGE), 0);
+        lv_obj_set_style_border_color(f.row[r], ui_c(last && !opt.sort && r < rows() - 1 ? UI_DIM : UI_EDGE), 0);
         lv_snprintf(t, sizeof t, "%+d", l.snr_db);
         lv_label_set_text(f.snr[r], t);
         if (have_call) {                  /* a NEEDED mark before the call (needed.h) */
@@ -944,15 +1272,6 @@ void ft8_ui_update(void)
             needed_mark(call, band, amode, NULL, NEEDED_PATH_DIRECT, &nx, mk, sizeof mk);
             lv_snprintf(disp, sizeof disp, "%s%s", mk, call);
             lv_label_set_text(f.call[r], disp);
-            if (set.needed_sound == NEEDED_SAVED_ON && (int32_t)(s - f.alerted) > 0) {
-                struct needed_result nr;    /* a slot's decodes come together: the best one sounds */
-                int k;
-
-                needed_flag(call, band, amode, NULL, NEEDED_PATH_DIRECT, &nx, &nr);
-                k = needed_sound(1, nr.flag, call, radio_tx.on, (uint32_t)xTaskGetTickCount());
-                if (k == NEEDED_SOUND_NEW || (k && !alert))
-                    alert = k;
-            }
         } else {
             lv_label_set_text(f.call[r], "");
         }
@@ -964,10 +1283,26 @@ void ft8_ui_update(void)
             km = maiden_km(grid, g);
         if (km >= 0)
             lv_snprintf(t, sizeof t, "%ldkm", (long)km);
+        else if ((opt.km || opt.sort == FT8_BY_KM) && (km = (int)list[f.first + r].km) >= 0)
+            lv_snprintf(t, sizeof t, "~%d", km);        /* by its country, no locator sent */
         else
             t[0] = 0;
         lv_label_set_text(f.km[r], t);
         lv_obj_align(f.msg[r], LV_ALIGN_RIGHT_MID, km >= 0 ? -6 - KM_W : -6, 0);
+    }
+    /* the alert: every new one in the list, on a row or not (a slot's
+     * decodes come together: the best one sounds); never one hidden */
+    for (int i = 0; set.needed_sound == NEEDED_SAVED_ON && i < list_n; i++) {
+        struct needed_result nr;
+        struct ft8_line l;
+        int k;
+
+        if ((int32_t)(list[i].num - f.alerted) <= 0 || !list[i].call[0] || ft8_rx_line(list[i].num - 1, &l))
+            continue;
+        needed_of(&l, list[i].call, &nr);
+        k = needed_sound(1, nr.flag, list[i].call, radio_tx.on, (uint32_t)xTaskGetTickCount());
+        if (k == NEEDED_SOUND_NEW || (k && !alert))
+            alert = k;
     }
     f.alerted = seq;
     if (alert)
@@ -985,22 +1320,17 @@ void ft8_ui_update(void)
     labels(sel_row >= 0 ? f.sel : 0, me);
 }
 
+/* MULTI: the pick down (clockwise) or up the list, the rows with it */
 void ft8_ui_dial(int steps)
 {
-    uint32_t seq = ft8_rx_seq();
-    int r = -1;
+    int i = list_at(f.sel);
 
-    for (int i = 0; i < rows(); i++)
-        if (f.sel && row_seq(i) == f.sel)
-            r = i;
-    r = r < 0 ? (steps > 0 ? 0 : rows() - 1) : r + steps;     /* clockwise: down the list */
-    if (r < 0)
-        r = 0;
-    if (r > rows() - 1)
-        r = rows() - 1;
-    while (r > 0 && !row_seq(r))
-        r--;
-    f.sel = seq ? row_seq(r) : 0;
+    if (f.panel || !list_n)             /* VIEW over the list: nothing picked unseen */
+        return;
+    i = i < 0 ? (steps > 0 ? f.first : f.first + rows() - 1) : i + steps;
+    i = i < 0 ? 0 : i > list_n - 1 ? list_n - 1 : i;
+    f.sel = list[i].num;
+    scroll_to(i);
 }
 
 void ft8_ui_push(void)

@@ -531,7 +531,11 @@ struct settings {
     uint8_t aprs_sym;                   /* 814 dig_cfg2's symbols[] index + 1; 0 the first, "/[" */
     uint8_t pad815;                     /* 815: padding, saved as 0 */
     char aprs_comment[37];              /* 816 printable, NUL-ended, up to 36; "" "ShackBox" */
-    uint8_t pad853[3];                  /* 853..855: padding, saved as 0 */
+    /* 853, 854 the FT8 page's VIEW (app/ft8_list.h ft8_opt_read): its order
+     * and filters; 0, 0 (every file before them, a reset): the newest
+     * first, all shown. The screen only */
+    uint8_t ft8_view[2];
+    uint8_t pad855;                     /* 855: padding, saved as 0 */
     uint16_t navtex_center;             /* 856 NAVTEX: the tones' centre, Hz 385..1415; 0 1000 */
     uint8_t wlgw_band;                  /* 858 WL GATEWAYS: BAND filter's index + 1; 0 all bands */
     uint8_t wlgw_fam;                   /* 859 .. MODE filter's index + 1; 0 all modes */
