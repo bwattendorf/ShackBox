@@ -286,6 +286,7 @@ static void as_task(void *arg)
     struct run *r = R;
 
     (void)arg;
+    portTASK_USES_FLOATING_POINT();     /* the library is built hard-float (VFP, NEON) */
     for (;;) {
         struct as_live live = { wifi_address(0) != 0 };
         int tx_on = tx_guard_enabled() == TXG_ENABLE_ON;

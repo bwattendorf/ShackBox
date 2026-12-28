@@ -581,7 +581,7 @@ RAM_MARGIN := 32768
 # in no list, and the online update's planner, built on their stack, overflowed
 # it (2026-12-25). LVGL's text box puts a text in itself once more at most
 # (insert_handler)
-DSP_VIA := menu_ui_tx_missing,cp_tune_sends,cp_tune_sends_cc,left,dvf_dmr_codes,nt_poll,ptt_edge,vmem_up32,vmem_send_pcm
+DSP_VIA := menu_ui_tx_missing,cp_tune_sends,cp_tune_sends_cc,left,dvf_dmr_codes,nt_poll,ptt_edge,as_radio_poll,as_ptt_edge,vmem_up32,vmem_send_pcm
 STACK_CHECK := --all . 2048 --via dig_task=cw_text --via dsp_task=$(DSP_VIA) --via remote_task=to_card --via power_task=to_card --calls ../tools/stack_calls.txt --deep refr_obj=16,value=33,insert_handler=2
 # the web pages APP.BIN must serve whole (tools/web_gz.py check; their .gz below)
 WEB_GZ_CHECK := web_page=wifi/web_page.html hotspot_page=wifi/hotspot_page.html bbs_page=wifi/bbs_page.html \
