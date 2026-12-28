@@ -30,8 +30,8 @@
 #define QUIET_MS 1500
 #define SCALE0   100u                   /* m a pixel at the start: about 7 km to the radar's top */
 
-static const uint16_t col_x[COLS] = { 4, 78, 166, 316, 378 };
-static const uint8_t col_w[COLS] = { 72, 86, 146, 58, 24 };
+static const uint16_t col_x[COLS] = { 4, 76, 168, 316, 378 };
+static const uint8_t col_w[COLS] = { 70, 86, 144, 58, 24 };
 
 /* kept while the radio is on (not saved), but chan_b and SAVE: those in
  * the settings file (app/dig_cfg.h, bytes 671..672), read again when the
@@ -297,6 +297,10 @@ void ais_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         u.row[i] = b;
         for (int c = 0; c < COLS; c++)
             u.cell[i][c] = clipped(b, col_x[c], 2, col_w[c], &ui_font_semi_12, UI_FG);
+        /* a long name ends in "...", clear of the position; the dots need
+         * the height of one line */
+        lv_obj_set_height(u.cell[i][1], lv_font_get_line_height(&ui_font_semi_12));
+        lv_label_set_long_mode(u.cell[i][1], LV_LABEL_LONG_DOT);
     }
     u.status = clipped(root, LIST_X + 4, top + LIST_Y + ROWS * ROW_H + 4, LIST_W - 8, &ui_font_semi_12, UI_FG);
     u.note = ui_text(root, &ui_font_semi_12, UI_AMBER, tr(STR_AIS_NOTE));

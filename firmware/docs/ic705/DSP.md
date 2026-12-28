@@ -302,7 +302,7 @@ FP_TXD) and pulsed PA10 (FP_STB):
 - So the 10 Hz and 1 Hz part goes to whatever is on FP_* (IO_MAP.md calls it the front-unit serial). The DSP gets 100 Hz steps [VM]. Only CW was checked.
 - **FP_* goes to the FPGA, which tunes by it** (2026-12-14). The three lines are drawn to the FPGA (K15 FP_STB, K16 FP_CLK, L16 FP_TXD; fpga/pins.csv). With stock's FPGA and SHARC, tuning 10.001500 → 10.001550 → 10.001590 MHz (the same `13` word) moved a carrier in SPORT4A's I/Q by 49.0 and 89.9 Hz [HW]. Our FPGA (fpga/rtl/fp_freq.sv) takes the word the same way.
 - **The format** [FW, the sub-CPU's program]: USART1 synchronous (CR2 CLKEN, CPOL 0, CPHA 0, LBCL; CR1 OVER8, BRR 0x10: about 2 MHz; set up at `0x080025AA`). Each byte LSB first, taken as FP_CLK rises; 4 bytes, the top one first. After the last bit (TC, `0x0800288E`) it raises FP_STB (PA10); the main loop lowers it later (`0x0800282C`).
-- **What the word is** [FW, `0x080024CE`]: below 25 MHz the frequency in Hz. From 25 MHz up, 25 170 192 Hz + the frequency's part below 1 MHz, and the MHz part + 39 350 000 Hz goes to another device (`0x080028D8`, a front-end oscillator): the front end mixes those bands down. Either way the word is where the FPGA's NCO goes.
+- **What the word is** [FW, `0x080024CE`]: below 25 MHz the frequency in Hz. From 25 MHz up, 25 162 000 Hz + the frequency's part below 1 MHz (SUBCPU.md 5.2, with traces), and the MHz part + 39 350 000 Hz goes to another device (`0x080028D8`, a front-end oscillator): the front end mixes those bands down. Either way the word is where the FPGA's NCO goes.
 
 **Mode** (14.1036 MHz, from the MODE screen). Order of the words as sent;
 `—` means not sent, so the earlier value stays:

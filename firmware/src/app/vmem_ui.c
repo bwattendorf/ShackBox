@@ -160,11 +160,12 @@ void vmem_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_label_set_long_mode(u.status, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(u.status, LIST_W - 8);
     lv_obj_set_pos(u.status, LIST_X + 4, top + LIST_Y + SBX_VM_SLOTS * ROW_H + 4);
-    key(top + 4, 34, on_rec, tr(STR_VMEM_REC), &u.rec_l);
-    key(top + 42, 34, on_play, tr(STR_VMEM_PLAY), &u.play_l);
-    key(top + 80, 34, on_delete, tr(STR_VMEM_DELETE), &u.del_l);
-    key(top + 118, 34, on_send, tr(STR_VMEM_SEND), &u.send_l);
-    key(top + 156, 34, on_mic, tr(STR_VMEM_MIC), &u.mic_l);
+    /* five keys, the last one clear of the return key (UI_PAGE_RETURN_Y) */
+    key(top + 4, 32, on_rec, tr(STR_VMEM_REC), &u.rec_l);
+    key(top + 40, 32, on_play, tr(STR_VMEM_PLAY), &u.play_l);
+    key(top + 76, 32, on_delete, tr(STR_VMEM_DELETE), &u.del_l);
+    key(top + 112, 32, on_send, tr(STR_VMEM_SEND), &u.send_l);
+    key(top + 148, 32, on_mic, tr(STR_VMEM_MIC), &u.mic_l);
     ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0));
     if (picked < 0 || picked >= SBX_VM_SLOTS)
         picked = 0;

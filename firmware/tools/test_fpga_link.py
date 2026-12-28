@@ -18,7 +18,7 @@ hold:
     with bit 23, "transmit", set: his transmitter runs on that bit;
   - the numbers of his receiver and scope: the ADC's rate (64512000, and
     half of it, 32256000), where the ADC sees a station from 25 MHz up
-    (25170192), and his test designs' ID words (4C53....).
+    (25162000), and his test designs' ID words (4C53....).
 
 The SHARC's program (src/dsp, the other end of these words, with its own
 tests), the host tests (src/tests spell words on purpose), the simulator's
@@ -52,7 +52,7 @@ ALLOWED = [
 ]
 
 HEX8 = re.compile(r"\b0[xX]([0-9A-Fa-f]{8})[uUlL]*\b")
-NUMBERS = re.compile(r"\b(64512000|32256000|25170192)[uUlL]*\b")
+NUMBERS = re.compile(r"\b(64512000|32256000|25162000)[uUlL]*\b")
 
 
 def ok(cond, what):
@@ -127,7 +127,7 @@ def samples():
     ok(n("drivers/dsp.c", "0x00FFFFFF,") == 1, "sample: a 00 word, bit 23 set")
     ok(n("app/x.c", "#define TOP 32256000u") == 1, "sample: half the ADC's rate")
     ok(n("app/x.c", "r = 64512000ull * 4 / 5 / span;") == 1, "sample: the ADC's rate")
-    ok(n("app/x.c", "return 25170192u + hz % 1000000u;") == 1, "sample: the ADC's view from 25 MHz up")
+    ok(n("app/x.c", "return 25162000u + hz % 1000000u;") == 1, "sample: the ADC's view from 25 MHz up")
     ok(n("app/x.c", "#define ID 0x4C530500u") == 1, "sample: a test design's ID")
     # not ours to forbid
     ok(n("drivers/radio.c", "cmd(0x00000002 | dd); cmd(0x00400006);") == 0, "sample: 00 words, receiving")
@@ -194,7 +194,7 @@ def main():
     # the layer itself holds the words (or this test looks for the wrong ones)
     layer = "".join((src / rel).read_text(encoding="utf-8") for rel in sorted(LAYER) if (src / rel).is_file())
     for word in ("0x1A000001u", "0x16000000u", "0x18000000u", "0x19000000u", "0x00800000u",
-                 "32256000u", "25170192u", "0x4C530500u"):
+                 "32256000u", "25162000u", "0x4C530500u"):
         ok(word in code(layer), f"fpga_link does not hold {word}")
     for rel, text in ALLOWED:
         f = src / rel

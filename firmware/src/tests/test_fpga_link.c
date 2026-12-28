@@ -197,15 +197,22 @@ static void scope_centre(void)
     CHECK_EQ(fpga_link_scope_centre(16777215, 14000000), 0x16FFFFFFu);
     CHECK_EQ(fpga_link_scope_centre(16777216, 14000000), 0x17000000u);
     CHECK_EQ(fpga_link_scope_centre(0, 100000), 0x16000000u);
-    /* from 25 MHz up: 25 170 192 Hz + the tuned frequency's part below
+    /* from 25 MHz up: 25 162 000 Hz + the tuned frequency's part below
      * 1 MHz, and the window's offset from the tuned frequency kept */
-    CHECK_EQ(fpga_link_adc_hz(145500000, 145500000), 25670192u);
-    CHECK_EQ(fpga_link_scope_centre(145500000, 145500000), 0x1787B230u);
-    CHECK_EQ(fpga_link_adc_hz(145600000, 145500000), 25770192u);
-    CHECK_EQ(fpga_link_adc_hz(145400000, 145500000), 25570192u);
-    CHECK_EQ(fpga_link_adc_hz(433000000, 433000000), 25170192u);
+    CHECK_EQ(fpga_link_adc_hz(145500000, 145500000), 25662000u);
+    CHECK_EQ(fpga_link_scope_centre(145500000, 145500000), 0x17879230u);
+    CHECK_EQ(fpga_link_adc_hz(145600000, 145500000), 25762000u);
+    CHECK_EQ(fpga_link_adc_hz(145400000, 145500000), 25562000u);
+    CHECK_EQ(fpga_link_adc_hz(433000000, 433000000), 25162000u);
     CHECK_EQ(fpga_link_adc_hz(24999999, 24999999), 24999999u);
-    CHECK_EQ(fpga_link_adc_hz(25000000, 25000000), 25170192u);
+    CHECK_EQ(fpga_link_adc_hz(25000000, 25000000), 25162000u);
+    /* that is where the station is: the oscillator 39.35 MHz above its MHz
+     * part, and the ADC (64.512 MHz) folding what comes out */
+    for (uint32_t hz = 25000000; hz < 470000000u; hz += 1234567) {
+        uint32_t lo = hz - hz % 1000000u + 39350000u;
+
+        CHECK_EQ(fpga_link_adc_hz(hz, hz), 64512000u - (lo - hz));
+    }
 }
 
 static void scope_clamp(void)
@@ -223,10 +230,10 @@ static void scope_clamp(void)
     CHECK_EQ(fpga_link_scope_clamp(7100000, 7100000, 32256000), 16128000u);
     CHECK_EQ(fpga_link_scope_clamp(7100000, 7100000, 40000000), 16128000u);
     /* from 25 MHz up, in the ADC's terms: 145.5 MHz is seen at
-     * 25 670 192 Hz, a 1 MHz window fits; a 20 MHz one is pushed down by
-     * 25 670 192 + 10 000 000 - 32 256 000 = 3 414 192 Hz */
+     * 25 662 000 Hz, a 1 MHz window fits; a 20 MHz one is pushed down by
+     * 25 662 000 + 10 000 000 - 32 256 000 = 3 406 000 Hz */
     CHECK_EQ(fpga_link_scope_clamp(145500000, 145500000, 1000000), 145500000u);
-    CHECK_EQ(fpga_link_scope_clamp(145500000, 145500000, 20000000), 142085808u);
+    CHECK_EQ(fpga_link_scope_clamp(145500000, 145500000, 20000000), 142094000u);
     /* whatever is asked, the window as the ADC sees it lies in 0 .. top */
     for (uint32_t hz = 30000; hz < 470000000u; hz += 1234567)
         for (uint32_t span = 1000; span <= 32256000u; span *= 2) {

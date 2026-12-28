@@ -72,7 +72,7 @@ static int first_copy(void)
 {
     uint32_t cl, size, crc[2];
     int have = 0, r;
-    char text[160] __attribute__((aligned(4)));
+    char text[256] __attribute__((aligned(4)));
 
     for (int c = 0; c < 2; c++)
         if (!fat_find_in(ic705_dir, names[c], 0, &cl, &size) && size == CHIP_SIZE)

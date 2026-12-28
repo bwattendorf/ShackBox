@@ -51,7 +51,7 @@ uint32_t fpga_link_adc_hz(uint32_t hz, uint32_t tuned)
 {
     if (tuned < FPGA_LINK_MIX_HZ)
         return hz;
-    return 25170192u + tuned % 1000000u + (hz - tuned);
+    return FPGA_LINK_MIX_AT + tuned % 1000000u + (hz - tuned);
 }
 
 uint32_t fpga_link_scope_centre(uint32_t centre, uint32_t tuned)
@@ -80,11 +80,11 @@ void fpga_link_scope_rate(int khz, uint32_t w[2])
 uint32_t fpga_link_scope_clamp(uint32_t c, uint32_t hz, uint32_t span)
 {
     /* From 25 MHz up the front end mixes the band down, and the ADC sees
-     * a station at 25 170 192 Hz + its part below 1 MHz
+     * a station at 25 162 000 Hz + its part below 1 MHz
      * (fpga_link_adc_hz): the window is pushed in there, in the ADC's
      * terms. How wide the front end's IF lets through there is to be
      * seen on the screen. */
-    int64_t d = hz < FPGA_LINK_MIX_HZ ? 0 : (int64_t)(25170192u + hz % 1000000u) - hz;
+    int64_t d = hz < FPGA_LINK_MIX_HZ ? 0 : (int64_t)(FPGA_LINK_MIX_AT + hz % 1000000u) - hz;
     int64_t a = (int64_t)c + d, half = span / 2;
 
     if (span >= FPGA_LINK_TOP_HZ)

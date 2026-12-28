@@ -135,8 +135,9 @@ void pocsag_rx_heard(const struct sbx_pocsag_msg *m, uint32_t hz)
         st.seq++;
     }
     taskEXIT_CRITICAL();
-    LOGI("RIC %lu F%d %s %u bit/s: %d characters%s", (unsigned long)e.ric, e.function, pocsag_kind_name(e.kind),
-         (unsigned)e.baud, len, e.bad ? " (codewords not put right)" : "");
+    /* never the RIC: it is somebody's pager, and logs are sent with bug reports (#136) */
+    LOGI("F%d %s %u bit/s: %d characters%s", e.function, pocsag_kind_name(e.kind), (unsigned)e.baud, len,
+         e.bad ? " (codewords not put right)" : "");
 }
 
 /* the decoder's pages and counts */

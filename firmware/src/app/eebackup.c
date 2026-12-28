@@ -209,7 +209,7 @@ static void plan_first(void)
 
 static void write_note(void)
 {
-    char text[160] __attribute__((aligned(4)));
+    char text[256] __attribute__((aligned(4)));
     int n = format(text, sizeof text,
                    "IC-705 EEPROM backup (ShackBox)\r\n"
                    "EEPR705.BIN %lu bytes CRC-32 %08lx\r\n"

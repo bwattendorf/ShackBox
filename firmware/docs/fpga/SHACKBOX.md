@@ -75,7 +75,7 @@ module, `src/drivers/fpga_link.h` and `.c`:
 | The `1A` word: "Open705's FPGA runs", sent to our SHARC program so it reads his sample formats | `src/dsp/main.c`, his `rx_scope.sv` |
 | The `00` word's bit 23, "transmit": his transmitter runs while it is set | `trx.sv` |
 | The scope's words: `16`/`17` centre (25 bits of Hz as the ADC sees it), `18` decimation and gain, `19` span | `scope_set.sv`, `fpga/model/scope.py` |
-| The scope's numbers: the ADC sees 0 to 32.256 MHz; from 25 MHz up a station is at 25 170 192 Hz plus its part below 1 MHz | `rx_scope.sv`, PLAN.md step 11 |
+| The scope's numbers: the ADC sees 0 to 32.256 MHz; from 25 MHz up a station is at 25 162 000 Hz plus its part below 1 MHz | `rx_scope.sv`, PLAN.md step 11 |
 | The marks of his test designs' streams (`fpga read`, `fpga check`, `fpga snap`) | `listen.sv`, `patterns.sv`, `adc_snap.sv` |
 | The flag "his FPGA runs" (`radio_fpga_ours`) | set at the start and by the console's `fpga sharc` / `fpga stock` |
 

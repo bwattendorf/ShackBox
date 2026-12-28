@@ -172,6 +172,21 @@ int main(void)
     check_chip(0);
     check_chip(1);
     CHECK_EQ(fat_find_in(ic705_dir, "EEPROM.TXT", 0, &cl, &size), 0);
+    {
+        /* the whole note, and nothing after it */
+        static const char last[] = "Keep copies off the radio. Read only; never written to the chips.\r\n";
+        uint8_t text[512] __attribute__((aligned(4)));
+        uint32_t len = sizeof last - 1;
+
+        CHECK(size > len && size <= sizeof text);
+        if (size > len && size <= sizeof text) {
+            CHECK_EQ(fat_load(cl, size, text, sizeof text), 0);
+            CHECK(!memcmp(text, "IC-705 EEPROM backup (ShackBox)\r\n", 33));
+            CHECK(!memcmp(text + size - len, last, len));
+            for (uint32_t i = 0; i < size; i++)
+                CHECK(text[i] != 0);
+        }
+    }
 
     /* once a boot: a second call does nothing */
     host_text_clear();

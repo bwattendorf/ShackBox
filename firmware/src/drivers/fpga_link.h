@@ -74,10 +74,13 @@ int fpga_link_keyed(void);
  *                 CIC drops, the top bit of R^4 less 6 (fpga/model/scope.py)
  *   19 nnnnnn     the span, 100 Hz
  * The ADC sees a station below 25 MHz where it is; from 25 MHz up at
- * 25 170 192 Hz + its part below 1 MHz (the sub-CPU's FP word, DSP.md),
- * which the window follows. */
+ * 25 162 000 Hz + its part below 1 MHz (the sub-CPU's FP word,
+ * docs/ic705/SUBCPU.md 5.2), which the window follows: the oscillator is
+ * 39.35 MHz above the station's MHz part, and the ADC folds what comes out
+ * at 64.512 MHz less it. */
 #define FPGA_LINK_TOP_HZ 32256000u      /* what the ADC sees: 0 .. 64.512 MHz / 2 */
 #define FPGA_LINK_MIX_HZ 25000000u      /* from here up the front end mixes down */
+#define FPGA_LINK_MIX_AT 25162000u      /*   a whole MHz to here: 64.512 MHz - 39.35 MHz */
 
 /* @hz as the ADC sees it, with the radio tuned to @tuned */
 uint32_t fpga_link_adc_hz(uint32_t hz, uint32_t tuned);
