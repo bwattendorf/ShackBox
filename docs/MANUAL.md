@@ -1015,7 +1015,7 @@ the scanner.
 |---|---|
 | MAIN dial | Tunes; on a list page, moves the selection or a value |
 | MULTI dial | Push: the MULTI popup (RF POWER, MIC GAIN, COMP, KEY SPEED, CW PITCH, BK-IN delay and the like, by mode); turn: the value picked, one step a click. **MONITOR** sets the transmit monitor level (heard while transmitting) and RTTY's **TPF** turns the twin-peak filter on or off; both are live. With the scope's REF or grid picked, it sets them |
-| AF knob | Volume. Push: RF GAIN / SQL (see [The squelch](#the-squelch)). It works on the menu pages too |
+| AF knob | Volume, 1 % a click (4 % when spun fast). Push: RF GAIN / SQL (see [The squelch](#the-squelch)). It works on the menu pages too |
 | MENU | The MENU pages (three pages of tiles) |
 | FUNCTION | The FUNCTION popup (or closes a popup) |
 | M.SCOPE | The band scope on or off |
@@ -1164,7 +1164,7 @@ It is OFF until you set it up:
    HAMQTH_USER=your user name
    HAMQTH_PASSWORD=your password
    ```
-2. SET > WLAN Set > **Root certificates** ON, with Wi-Fi joined. Without it no
+2. Wi-Fi joined, and SET > WLAN Set > **Root certificates** left ON. Without it no
    server can be checked, and nothing is sent.
 3. SET > Function > **Call Lookup** ON.
 
@@ -1444,7 +1444,7 @@ MAC Address and the Console's port. A change is written back to
 beside it shows it until HIDE, and it starts with stars each time. Status:
 **Tested on the radio** (December 2026).
 
-**Root certificates** (OFF as delivered, and after a settings reset): touch
+**Root certificates** (ON unless you turn it OFF): touch
 **CHANGE** to read what it does and to switch it. ON writes six public root
 certificates (6 kB) to the Wi-Fi chip's own storage, once, so that the chip can
 check that a server is the real one. They are used for LOG SEND and for the

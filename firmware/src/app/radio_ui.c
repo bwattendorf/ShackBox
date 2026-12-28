@@ -482,14 +482,20 @@ static int rf_gain(void)
     return radio_want_rf_gain >= 0 ? radio_want_rf_gain : radio.rf_gain;
 }
 
-static int clamp255(int v)
+static int percent(int v);
+
+/* @v (0..255) moved by @by percent as the box shows it */
+static int level_by(int v, int by)
 {
-    return v < 0 ? 0 : v > 255 ? 255 : v;
+    int p = percent(v) + by;
+
+    p = p < 0 ? 0 : p > 100 ? 100 : p;
+    return (p * 255 + 99) / 100;        /* percent() of it is @p */
 }
 
-static void volume_by(int steps)
+static void volume_by(int by)
 {
-    int v = clamp255(volume() + steps * 4);
+    int v = level_by(volume(), by);
 
     if (radio_af_is_bt())
         radio_want_bt_volume = v;
@@ -542,8 +548,26 @@ static void knob_af_show(void)
     ui_level_box_show(&item, 1, 0, KNOB_AF_MS, 0);
 }
 
-static void knob_turn(int steps)
+/* 1 % a click, KNOB_FAST_BY a click when the clicks come fast: the whole
+ * way is then two short twists and one click is still the smallest step */
+#define KNOB_FAST_MS 35
+#define KNOB_FAST_BY 4
+
+static void knob_turn(int counted)
 {
+    static int part;
+    static uint32_t last;
+    uint32_t now = xTaskGetTickCount();
+    int steps;
+
+    part += counted;
+    steps = part / DIAL_AF_CLICK;
+    part %= DIAL_AF_CLICK;
+    if (!steps)
+        return;
+    if (steps > 1 || steps < -1 || now - last < pdMS_TO_TICKS(KNOB_FAST_MS))
+        steps *= KNOB_FAST_BY;
+    last = now;
     if (knob_rf_sql && !ui_level_box_is_open())
         knob_rf_sql = 0;                /* the box timed out: AF again */
     if (!knob_rf_sql) {
@@ -551,9 +575,9 @@ static void knob_turn(int steps)
         knob_af_show();
     } else {
         if (knob_item == KNOB_RF)
-            radio_want_rf_gain = clamp255(rf_gain() + steps * 4);
+            radio_want_rf_gain = level_by(rf_gain(), steps);
         else
-            radio_sql(radio.sql + steps * 4);
+            radio_sql(level_by(radio.sql, steps));
         knob_rf_sql_show();
     }
 }

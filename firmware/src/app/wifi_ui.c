@@ -94,7 +94,7 @@ static void ip_text(char *t, int size, uint32_t ip)
 
 static int roots_mark(struct settings *s, void *arg)
 {
-    uint8_t to = *(int *)arg ? WIFI_ROOTS_ON : 0;
+    uint8_t to = *(int *)arg ? WIFI_ROOTS_ON : WIFI_ROOTS_OFF;
 
     if (s->wifi_roots == to)
         return 0;

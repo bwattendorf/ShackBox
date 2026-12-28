@@ -195,6 +195,8 @@ void upd_view_make(const struct upd_run_status *s, const struct upd_view_in *in,
     else
         format(v->hint, UPV_LINE, "%s", tr(STR_UPD_H_CHECKED));
 
+    v->hint_bad = !in->keys || blocked || (!in->wifi_joined && !s->downloaded);
+
     /* the keys: nothing while a job runs or with no key built in; nothing
      * that writes the card while keyed, Transmit ON or the battery low */
     if (s->busy || !in->keys)

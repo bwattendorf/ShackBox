@@ -298,7 +298,7 @@ int wifi_roots_wanted(void)
     uint8_t b;
 
     SETTINGS_FIELD(wifi_roots, &b);
-    return b == WIFI_ROOTS_ON;
+    return b != WIFI_ROOTS_OFF;         /* ON with Wi-Fi unless turned OFF (Bruce, 2026-12-27: 6 of 6 taken by the chip) */
 }
 
 void wifi_roots_poll(int want)

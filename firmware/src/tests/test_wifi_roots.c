@@ -498,13 +498,13 @@ static void t_no_roots(void)
     CHECK_EQ(opens_w, 0);
 }
 
-/* the row: ON is one value of the byte's 256; any other, which a settings
- * file of another program may have there, is OFF */
+/* the row: OFF is one value of the byte's 256, the owner's; any other (never
+ * asked, a settings file of another program) is ON */
 static void t_wanted(void)
 {
     for (int b = 0; b < 256; b++) {
         row = (uint8_t)b;
-        CHECK_EQ(wifi_roots_wanted(), b == 0x5a);
+        CHECK_EQ(wifi_roots_wanted(), b != 0xa5);
     }
 }
 

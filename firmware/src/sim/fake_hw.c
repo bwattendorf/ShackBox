@@ -805,7 +805,7 @@ int wifi_roots_wanted(void)
     uint8_t b;
 
     SETTINGS_FIELD(wifi_roots, &b);
-    return b == WIFI_ROOTS_ON;
+    return b != WIFI_ROOTS_OFF;
 }
 
 void wifi_roots_status(struct wifi_roots_status *r)

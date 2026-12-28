@@ -15,13 +15,11 @@
  * table (wifi_roots_der.h) is generated from them by
  * `tools/build_ca_bundle.py --c-header`.
  *
- * OFF BY DEFAULT. Writing to the module's storage changes a device the owner
- * paid for, and whether a user CA file alone verifies on this module (or its
- * TI-signed list of known roots refuses it) is unconfirmed until it runs on a
- * radio. So nothing here writes to the module or attaches a CA file unless
- * the owner opts in: SET > WLAN Set > Root certificates (settings.h
- * wifi_roots), which the Wi-Fi task follows with wifi_roots_poll(). While
- * OFF the live TLS path in tcp_stream.c is byte-for-byte unchanged
+ * ON UNLESS TURNED OFF (Bruce, 2026-12-27, once a radio's module had taken
+ * all six; OFF as delivered before that). SET > WLAN Set > Root certificates
+ * (settings.h wifi_roots) turns it OFF, and the Wi-Fi task follows with
+ * wifi_roots_poll(). While OFF nothing is written to the module, no CA file
+ * is named and the live TLS path in tcp_stream.c is byte-for-byte unchanged
  * (tests/test_tls_roots.c). Turned OFF again, the files stay on the module
  * and nothing names them.
  *
