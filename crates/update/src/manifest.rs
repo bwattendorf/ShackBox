@@ -415,7 +415,10 @@ pub fn allowed(p: &[u8]) -> bool {
     let base = f.next().unwrap_or(&[]);
     let ext = f.next().unwrap_or(&[]);
     // Icom's packages (705E140.dat and the like) and anything we never write.
-    if ext.eq_ignore_ascii_case(b"DAT") || NEVER_BASE.contains(&base) {
+    // The names are the user's files elsewhere: in IC-705/APPS a .BIN is an
+    // app of ours (LOG.BIN and WINLINK.BIN are two of them).
+    let app = p.starts_with(b"IC-705/APPS/") && ext == b"BIN";
+    if ext.eq_ignore_ascii_case(b"DAT") || (!app && NEVER_BASE.contains(&base)) {
         return false;
     }
     ALLOWED
