@@ -26,6 +26,11 @@
  *                             WAIT_MS, then 204
  *   POST /type?s=B&t=T&p=PW   keys typed into the console
  *   POST /ui?s=B&t=T&p=PW     controls, a line each (web_set_input)
+ *   GET  /panel.json          the knobs and receive functions as they are
+ *   POST /panel/set?k=K&v=N   one of them set (app/panel_ctl.h); 400 not
+ *                             there, 409 while transmitting
+ *   GET  /panel/pages         the radio's pages by name, a line each
+ *   POST /panel/open?n=N      the Nth opened on its screen, as "ui open"
  *   GET  /audio?s=B&t=T&p=PW  the receive audio as it comes: 16 kHz, pairs
  *                             of 16-bit little-endian samples, left then
  *                             right (the same twice but in WFM stereo),
@@ -145,6 +150,9 @@
 #include "../app/web_mic.h"
 #include "../app/station_feed.h"
 #include "../app/station_live.h"
+#include "../app/panel_ctl.h"
+#include "../app/menu_nav.h"
+#include "../app/menu_ui.h"
 #include "../app/web_kbd.h"
 #include "scope_rx.h"
 #include "../app/hc_card.h"
@@ -1454,6 +1462,62 @@ static void serve_station(struct conn *c, const char *path, const char *q, int p
     reply_short(c, ok ? "204 No Content" : "400 Bad Request");
 }
 
+/* the page's own controls, the password given: see panel_ctl.h. A page is
+ * opened as a touch on its tile would, nothing on it pressed */
+static void serve_panel(struct conn *c, const char *path, const char *q, int post)
+{
+    char k[12], v[8];
+    int ok = 1, n = 0;
+
+    if (!post && !strcmp(path, "/panel.json")) {
+        _Static_assert(PANEL_JSON_MAX <= REQ_MAX, "made where the request was");
+        if ((n = panel_json(c->req, sizeof c->req)) <= 0) {
+            reply_short(c, "500 Internal Server Error");
+            return;
+        }
+        reply_start(c, "200 OK", "application/json", n);
+        c->body = B_PAGE;
+        c->src = (const uint8_t *)c->req;
+        c->src_left = (uint32_t)n;
+        return;
+    }
+    if (!post && !strcmp(path, "/panel/pages")) {
+        const char *name;
+
+        if (!hc_take(c, STATION_JSON_MAX)) {
+            reply_short(c, "503 Service Unavailable");
+            return;
+        }
+        for (int i = 0; (name = menu_nav_open_name(i)) && n < STATION_JSON_MAX - 48; i++)
+            n += format(hc_buf + n, STATION_JSON_MAX - n, "%s\n", name);
+        reply_start(c, "200 OK", "text/plain; charset=utf-8", n);
+        c->body = B_HC;
+        c->src = (const uint8_t *)hc_buf;
+        c->src_left = (uint32_t)n;
+        return;
+    }
+    if (post && !strcmp(path, "/panel/open") && param(q, "n", v, sizeof v)) {
+        const char *name;
+        int digi;
+        enum page p = P_NONE;
+
+        n = (int)parse_number(v, 10, &ok);
+        if (ok && n >= 0 && n < 1000 && (name = menu_nav_open_name(n)))
+            p = menu_nav_find(name, &digi);
+        if (p != P_NONE)
+            menu_ui_ask(p, digi);
+        reply_short(c, p != P_NONE ? "204 No Content" : "400 Bad Request");
+        return;
+    }
+    if (post && !strcmp(path, "/panel/set") && param(q, "k", k, sizeof k) && param(q, "v", v, sizeof v)) {
+        n = (int)parse_number(v[0] == '-' ? v + 1 : v, 10, &ok);
+        n = ok ? panel_set(k, v[0] == '-' ? -n : n) : PANEL_BAD;
+        reply_short(c, n == PANEL_OK ? "204 No Content" : n == PANEL_ON_AIR ? "409 Conflict" : "400 Bad Request");
+        return;
+    }
+    reply_short(c, "404 Not Found");
+}
+
 static void serve(struct conn *c, char *body, int body_len)
 {
     /* the headers first: header() reads from the request line's end */
@@ -1510,6 +1574,10 @@ static void serve(struct conn *c, char *body, int body_len)
     }
     if (!strncmp(path, "/station/", 9)) {
         serve_station(c, path, q, post);
+        return;
+    }
+    if (!strncmp(path, "/panel", 6)) {
+        serve_panel(c, path, q, post);
         return;
     }
     if (post && !strncmp(path, "/ptt/", 5)) {

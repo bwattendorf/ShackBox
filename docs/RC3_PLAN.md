@@ -62,11 +62,15 @@ and the radio. The order is a proposal; Bruce decides.
 2. BUILT 2026-12-28: P.AMP on or off on VHF and UHF
 3. Band scope direction on Icom's FPGA: one look at a strong station
 4. DONE already: card folders made at every start
-5. Web installer offers a backup of the old card first
-6. Memories and code plug over USB in the browser
+5. BUILT 2026-12-28: the web installer copies the old card to the computer first
+6. BUILT 2026-12-28: memories over USB in the browser (site/tools/memories.html); the code plug still by card
 7. BUILT 2026-12-28: meter peak hold, standby beep, beep level
 
-To try on the radio: P.AMP off on NOAA and on 70 cm (the S-meter falls and
+8. BUILT 2026-12-28 (Bruce's idea): the radio's web page rebuilt as a full
+   remote: spectrum, meter, every key, knob, mode and page
+
+To try on the radio: the new web page (each control, two browsers, a phone);
+the memory editor over USB (read, change, send); P.AMP off on NOAA and on 70 cm (the S-meter falls and
 comes back, the same after a transmission); the key beep in USB and in DMR;
 the standby beep after a DMR over; Bluetooth after an online update.
 

@@ -1200,10 +1200,29 @@ in sight. Status: **PC-tested, radio check pending**.
 ### The radio's web page
 
 With Wi-Fi joined, a browser at `http://ic705.local/` (your `NAME` from
-`WIFI.TXT` plus `.local`) shows the radio's front panel: its screen as it
-changes (touch and drag with the mouse; the wheel turns the main dial), its
-keys and knobs, the receive audio (AUDIO, in the speaker grille) and, below,
-the console. The BBS mail is shown read-only at `/bbs` and the hotspot's
+`WIFI.TXT` plus `.local`) runs the whole radio from one page (new in rc.3:
+PC-tested, radio check pending):
+
+- **Frequency.** Turn the wheel over a digit, or click its top or bottom
+  half. The arrow keys left and right turn the main dial.
+- **Meter.** S units while receiving; watts and SWR while transmitting.
+- **Spectrum and waterfall.** Click a signal to tune to it. SPAN, four
+  colour sets, FLOOR and CONTRAST are below; the last three are this
+  browser's own and change nothing on the radio.
+- **Buttons.** Bands (each goes back to where this browser last left it),
+  every mode, the filters, AGC, P.AMP / ATT, NB, NR, NOTCH, RIT and the
+  radio's front keys. One the band or mode does not have is dimmed.
+- **Knobs.** The main dial, AF, RF GAIN, SQUELCH, MULTI, TWIN PBT and RIT:
+  drag round, or use the wheel; click MULTI or TWIN PBT to push it.
+- **The radio's screen**, live: touch and drag with the mouse.
+- **Settings and pages.** Type a name to find any page; a click opens it on
+  the radio's screen, where you change it.
+- **Sound** (AUDIO) and, folded at the bottom, the console.
+
+While the radio transmits, only the AF volume can be changed. Two browsers
+can show the spectrum at once.
+
+ The BBS mail is shown read-only at `/bbs` and the hotspot's
 dashboard at `/hotspot`; the top bar links them, and **Keyboard** opens
 the [phone keyboard](#phone-keyboard) at `/kbd`. The page is plain HTTP on
 your own network, so it needs `CONSOLE_PASSWORD` in `WIFI.TXT` (see
@@ -1696,6 +1715,13 @@ tools the radio serves from its own Wi-Fi page, so you can use them with no
 radio. Each runs entirely in your browser: your files are read with a file
 picker and leave as downloads; nothing is uploaded and nothing is fetched.
 
+- **Memory editor** (new in rc.3: PC-tested, radio check pending). The
+  radio's 100 memory channels in a table on your computer. In Chrome or Edge,
+  connect the USB cable and press **Read from the radio**, edit, then
+  **Send to the radio**: the radio checks every line, keeps its old list if
+  one is wrong, and uses the new list at once. If a memory was changed on
+  the radio meanwhile, nothing is sent. Any browser can edit the card's
+  `MEMORY.CSV` and `MEMEXT.CSV` instead.
 - **Code plug builder.** One code plug for every mode (FM, D-STAR, DMR,
   YSF, P25, NXDN, M17). Drop in your AnyTone, OpenGD77, Icom or CHIRP
   exports and it merges them into the card files. It also exports back to
