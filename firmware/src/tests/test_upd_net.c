@@ -371,6 +371,17 @@ static void test_again(void)
         CHECK_EQ(read_all(got, sizeof got, 1500), -1);
         CHECK_EQ(net.err, UPN_BAD_ANSWER);
         CHECK(closed());
+        /* nor another part of the file, or a part of another file, even of the right length */
+        for (int w = 1; w <= 2; w++) {
+            fresh(1);
+            *(how == 0 ? &fs.close_at : how == 1 ? &fs.lose_at : &fs.stall_at) = 20000;
+            fs.lose_state = TCPS_BROKEN;
+            fs.wrong_range = w;
+            CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), 0);
+            CHECK_EQ(read_all(got, sizeof got, 1500), -1);
+            CHECK_EQ(net.err, UPN_BAD_ANSWER);
+            CHECK(closed());
+        }
     }
     /* the last bytes and the close between a read and the look at the state:
      * no cut at all, nothing asked again */

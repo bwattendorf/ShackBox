@@ -37,6 +37,8 @@ static struct {
     int stall_at;                       /* at this answer byte: nothing more, the link left open */
     int late;                           /* the last bytes and the close come between a read and the state (seen on the radio) */
     int no_range;                       /* the server ignores Range: 200 and the whole file */
+    int wrong_range;                    /* 206 with as many bytes, but 1: from 16 bytes before the one asked;
+                                           2: of a file of another size */
     int close_at;                       /* at this answer byte: the server closes */
     int checked;                        /* the module checked the server (never, until #108) */
     int held;                           /* opens refused (idle) after a close: the rings not back yet */
@@ -157,9 +159,11 @@ static void fs_answer_now(void)
     if ((p = fs_strstr(fs.req, "\r\nRange: bytes=")) && a.status == 200 && !fs.no_range) {
         uint32_t from = (uint32_t)strtoul(p + 15, 0, 10);
 
-        hn = snprintf(head, sizeof head, "HTTP/1.1 206 X\r\ncontent-range: bytes %u-%u/%u\r\n", (unsigned)from,
-                      (unsigned)a.len - 1, (unsigned)a.len);
-        a.body += from;
+        uint32_t back = fs.wrong_range == 1 ? 16 : 0;
+
+        hn = snprintf(head, sizeof head, "HTTP/1.1 206 X\r\ncontent-range: bytes %u-%u/%u\r\n", (unsigned)(from - back),
+                      (unsigned)(a.len - 1 - back), (unsigned)a.len + (fs.wrong_range == 2));
+        a.body += from - back;
         a.len -= from;
         fs.ranges++;
     } else
