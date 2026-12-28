@@ -1,5 +1,5 @@
 # Routine host tests for ShackBox, run on GitHub's runners instead of the
-# laptop. On every pull request and every push to master it runs:
+# laptop. On every pull request and every push to master or rc3 it runs:
 #
 #   - cargo fmt --all --check            (formatting)
 #   - cargo clippy ... -D warnings       (lints; warnings are errors)
@@ -20,7 +20,7 @@ name: CI (host tests)
 on:
   pull_request:
   push:
-    branches: [master]
+    branches: [master, rc3]
 
 # One run per branch or PR; a newer push cancels an older run still going.
 concurrency:
@@ -71,21 +71,11 @@ jobs:
       - name: cargo clippy --workspace --all-targets -- -D warnings
         run: cargo clippy --workspace --all-targets -- -D warnings
 
-  # The Rust host tests, then the C host tests. They share one release build:
-  # the C tests (make test) link against the host build of libshackbox_modes,
-  # which the release build above has already produced, so building the FFI
-  # staticlib here is cheap.
-  rust-and-c-tests:
-    name: cargo test (release) + C host tests
+  # The Rust host tests.
+  rust-tests:
+    name: cargo test (release)
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      # make test links each C test against the HOST build of the Rust modes
-      # library. The firmware Makefile reads SBX_MODES_LIB to find it; the
-      # host .a lives at target/release/libshackbox_modes.a and make test
-      # never needs the ARM build, so point it straight there.
-      SBX_MODES_LIB: ${{ github.workspace }}/target/release/libshackbox_modes.a
-      SBX_MODES_HOST_LIB: ${{ github.workspace }}/target/release/libshackbox_modes.a
     steps:
       - uses: actions/checkout@v4
         with:
@@ -99,21 +89,65 @@ jobs:
             ~/.cargo/registry
             target
           key: ${{ github.job }}-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-      # mkfs.vfat / fsck.vfat for the FAT and SD-card host tests.
-      - name: Install dosfstools
-        run: sudo apt-get update && sudo apt-get install -y dosfstools
       - name: cargo test --workspace --release
         run: cargo test --workspace --release
-      - name: Build the host modes library (for the C tests)
-        run: cargo build --release -p shackbox-ffi
-      - name: C host tests (make test)
-        working-directory: firmware/src
-        run: make test
-      - name: Language table check (tools/test_lang.py)
-        working-directory: firmware/src
-        run: python3 ../tools/test_lang.py
       - name: CA root bundle check (tools/test_ca_bundle.py)
         run: python3 tools/test_ca_bundle.py
+
+  # The C host tests (make test), shared out over four runners; the last one
+  # also runs the test scripts of firmware/tools. One after the other they
+  # came within minutes of the hour's limit.
+  c-tests:
+    name: C host tests (part ${{ matrix.part }} of 4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    env:
+      # make test links each C test against the HOST build of the Rust modes
+      # library. The firmware Makefile reads SBX_MODES_LIB to find it; the
+      # host .a lives at target/release/libshackbox_modes.a and make test
+      # never needs the ARM build, so point it straight there.
+      SBX_MODES_LIB: ${{ github.workspace }}/target/release/libshackbox_modes.a
+      SBX_MODES_HOST_LIB: ${{ github.workspace }}/target/release/libshackbox_modes.a
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: rustc --version && cargo --version
+      - name: Cache cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ github.job }}-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      # mkfs.vfat / fsck.vfat for the FAT and SD-card host tests; Pillow for
+      # the font and picture scripts.
+      - name: Install dosfstools and Pillow
+        run: sudo apt-get update && sudo apt-get install -y dosfstools python3-pil
+      - name: Build the host modes library (for the C tests)
+        run: cargo build --release -p shackbox-ffi
+      - name: This part's C host tests
+        working-directory: firmware/src
+        run: |
+          all=$(make -s print-tests | tail -n 1)
+          mine=$(echo $all | tr ' ' '\n' | awk -v p="$PART" 'NR % 4 == p % 4' | tr '\n' ' ')
+          echo "$(echo $mine | wc -w) of $(echo $all | wc -w) tests"
+          test -n "$mine"
+          make test C_ONLY=1 TESTS="$mine"
+      - name: The test scripts (make test's, with one C test)
+        if: matrix.part == 4 && !cancelled()
+        working-directory: firmware/src
+        run: /usr/bin/python3 -c 'import PIL' && PATH=/usr/bin:$PATH make test TESTS="lib"
+      - name: Language table check (tools/test_lang.py)
+        if: matrix.part == 4 && !cancelled()
+        working-directory: firmware/src
+        run: python3 ../tools/test_lang.py
 
   # The ShackBox SDK (docs/SDK_PLAN.md): the zip is made twice (the same
   # bytes), checked (nothing of Icom's, no keys, no transmit), unpacked in

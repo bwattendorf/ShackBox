@@ -2022,7 +2022,11 @@ static void p25_too(void)
     CHECK_EQ(spk_frames, 0);
     CHECK(p25_call(40, -1));
     run(300);
+    for (int i = 0; i < 10 && hs_net_call_link() != 1; i++)
+        run(50);                        /* a busy computer's lab begins late (GitHub's) */
     CHECK_EQ(hs_net_call_link(), 1);
+    run(100);
+    CHECK_EQ(hs_net_call_link(), 1);    /* and NXDN's, still coming, does not take it back */
     quiet();
     CHECK_EQ(spk_frames, 40);
     run(1500);

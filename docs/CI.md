@@ -2,7 +2,7 @@
 
 `.github/workflows/ci.yml` runs ShackBox's routine host tests on GitHub's
 runners so they do not have to run on the laptop. It fires on every pull
-request and every push to `master`.
+request and every push to `master` or `rc3`.
 
 It runs ONLY host tests. It does **not** build the ARM firmware
 (`APP.BIN` / `BOOT.BIN` / `DSPPROG.BIN`; the SDK job compiles only the app
@@ -12,13 +12,14 @@ the laptop and the bench.
 
 ## What runs
 
-Four jobs run in parallel:
+These jobs run in parallel:
 
 | Job | Command | What it checks |
 | --- | --- | --- |
 | `cargo fmt --check` | `cargo fmt --all --check` | Every crate is formatted to `rustfmt`'s rules. Nothing is compiled, so it is quick. |
 | `cargo clippy -D warnings` | `cargo clippy --workspace --all-targets -- -D warnings` | Clippy over every crate and every target (code, tests, benches), with warnings treated as errors (the repo's no-`unwrap`/no-panic lints among them). |
-| `cargo test (release) + C host tests` | `cargo test --workspace --release`, then `make test` in `firmware/src`, then `tools/test_lang.py` | The Rust crates' host tests in release mode, then the C host tests, then the language-table checker. |
+| `cargo test (release)` | `cargo test --workspace --release`, `tools/test_ca_bundle.py` | The Rust crates' host tests in release mode, and the CA roots. |
+| `C host tests (part N of 4)` | `make test C_ONLY=1 TESTS=...` in `firmware/src`; part 4 also the test scripts and `tools/test_lang.py` | Every fourth C host test each, so that a run ends well within the hour. |
 | `SDK zip and its examples` | both builds of the modes library, `sdk/sdk.py compiler`, then `tools/test_sdk.py` | The SDK's zip is the same bytes twice, holds nothing of Icom's, no keys and no transmit, and its template and examples build and run from the unpacked zip alone. |
 
 The toolchain is pinned by `rust-toolchain.toml` (currently 1.97.0 with
@@ -30,8 +31,9 @@ per job, so repeat runs skip most of the compile.
 
 `make test` (in `firmware/src`) builds each `tests/test_*.c` with the host
 `gcc` and runs it, then runs the Python test scripts in `firmware/tools`.
-Two things it needs on the runner, which the job sets up:
+Three things it needs on the runner, which the job sets up:
 
+- **Pillow** (`python3-pil`): the font and picture scripts.
 - **`dosfstools`** (`mkfs.vfat` / `fsck.vfat`). The FAT and SD-card tests
   build real FAT images with `mkfs.vfat`. Without the package every one of
   them fails with `mkfs.vfat made an image` — that message means the tool is

@@ -1691,6 +1691,11 @@ TX_SWITCHES := $(shell sed -nE 's/^.define ((GEN_TX|DV_SEND|DV_TX)_BENCH_[A-Z0-9
 TEST_CFLAGS += $(addsuffix =0,$(addprefix -D,$(TX_SWITCHES)))
 export TEST_SRC_tx_open := $(addprefix -U,$(TX_SWITCHES)) drivers/tx_guard.c
 
+# make test TESTS="a b" C_ONLY=1: those C tests alone, without the scripts
+# (GitHub's runs share the tests out, .github/workflows/ci.yml)
+print-tests:
+	@echo $(TESTS)
+
 test:
 	@mkdir -p $(OUT)/test
 	@$(BIG_PEOPLE)
@@ -1709,6 +1714,7 @@ test:
 	        echo "test_$$t: did not build, 1 checks, 1 failed"; \
 	    fi; \
 	done; \
+	if [ -z "$(C_ONLY)" ]; then \
 	rt test_release python3 ../tools/test_release.py; \
 	rt test_fpga_pin python3 ../tools/test_fpga_pin.py; \
 	rt test_shackbox_setup python3 ../tools/test_shackbox_setup.py; \
@@ -1778,6 +1784,7 @@ test:
 	rt test_app_exit python3 ../tools/test_app_exit.py; \
 	rt test_format_subset python3 ../tools/test_format_subset.py; \
 	rt "lang gen" python3 ../tools/lang.py gen --check; \
+	fi; \
 	} | awk '{ print } / checks, / { n += $$(NF-3); m += $$(NF-1) } \
 	    END { printf "all: %d checks, %d failed\n", n, m; exit m != 0 }'
 
