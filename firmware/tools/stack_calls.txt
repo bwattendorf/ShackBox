@@ -112,7 +112,13 @@ bbs_cmd.c:find: %store
 ~2cw7matched: ~5cw_if
 ~5cw_if: cw_text
 ~5audio: push12k                                # sbx_audio_add (ft8_rx.c)
-~3ft82rx: ~3ft82rx ~3ft83ft4                    # each mode's tones and data places
+# each mode's tones and data places
+~8subtractCs: ~9ft8_tones ~3ft83ft45tones
+~3snrCs: ~9ft8_tones ~3ft83ft45tones
+~9soft_bitsCs: ~12ft8_data_sym ~11data_symbol
+# a decode's messages as they come, and its time (sbx_ft8_finish_while)
+~12finish_whileCs: ~10while_into ~13finish_passes
+~10while_into: ~6ft8_if2st ~6ft4_if2st dec_go_on
 
 # ------------------------------------------------------------ the hotspot
 hotspot_task: voc_cmd.c:frame_in                # an echoed frame (call_rx_frame)

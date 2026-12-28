@@ -1,0 +1,71 @@
+# What goes in before v1.0.0-rc.3
+
+Made 2026-12-28 from every list we keep: the open GitHub issues and
+discussions, the known issues of rc.2, the README's roadmap, docs/IDEAS.md,
+docs/cloud/rc2-sister-projects.md and Bruce's requests. "Bench" needs Bruce
+and the radio. The order is a proposal; Bruce decides.
+
+## Done on the rc3 branch, PC-tested, not yet on a radio
+
+- MENU editor on the radio; up to 8 Wi-Fi networks; bolder keyboards
+- MAIN knob tunes in the digital modes, pages open on the usual frequency
+- 630 m transmit setting, OFF by default (needs its bench check)
+- TUNER page: more antenna tuners (TUNE locked)
+- FT8/FT4: a decode keeps to a time (#106), messages shown as found
+- FT8 page: VIEW, sort and filters
+- #133 scope 8 kHz off, #134 EEPROM.TXT, #136 pager address in the log,
+  #137 AIS and VOICE MEM layouts
+- AllStar: the connection library
+
+## A. Bugs and faults still open
+
+1. #135 Wi-Fi "module error 3", 1 of 24 starts, recovers by itself
+2. #8 transmit sideband on the Open705 FPGA; #9 MONITOR level does nothing;
+   #12 card write errors: check each against today's code, fix or close
+3. #102 region codes of EU and UK radios (needs owners' codes)
+4. `log all` on the USB console can go unanswered
+5. FM S-meter reads high on an empty 2 m / 70 cm channel
+6. POWER after USB was plugged into a switched-off radio can start stock
+7. Start-up front end made surer (deaf receiver): bench
+8. Digital voice microphone 12 dB too hot (Open705 #80): bench
+9. stn_card heap alignment, ambe_enc padding, Bluetooth after an online
+   update, GitHub CI
+
+## B. Asked for, still to build
+
+1. AllStar, the radio as the node
+2. Waterfall closer to Icom's, with the Black Cat style settings (#128)
+3. DV dashboard screens
+4. Receive filters: noise reduction, manual notch, CW peak, bass and treble,
+   a FILTER page
+5. Transmit audio page: bass and treble, bandwidth: bench
+6. Duplex offset for hotspots (discussion 129): in the menu since rc.2,
+   answer to be sent
+
+## C. Small, from the ideas lists, good for rc.3
+
+1. VFO A and B, each with its own mode; A/B and A=B
+2. P.AMP on or off on VHF and UHF
+3. Band scope direction on Icom's FPGA: one look at a strong station
+4. Card folders made at every start
+5. Web installer offers a backup of the old card first
+6. Memories and code plug over USB in the browser
+7. "Not yet" rows: meter peak hold, standby beep, beep level
+
+## D. Bigger, proposed for rc.4 or later
+
+DMR through a repeater; satellite transmit (#27); VDL2; MeshCore; MSK144;
+HamClock web page (#25); where your signal went (#24); POTA/SOTA spots (waits
+for their yes); EchoLink (#89); WIRES-X (#92); ISB transmit; FST4 app (own
+repository); Japanese firmware 1.41; analog bridge; RS-BA1; Doom.
+
+## E. Bench list for Bruce
+
+Everything under "Done"; ATU-10 TUNE after its safety review; 630 m with a
+low-pass filter; AF knob, Duplex Offset page, Station page, cold start on
+2 m and 70 cm (from rc.2); uploads and look-ups at the real services.
+
+## F. Before the release
+
+Full test suite; manual, notes, site; online update number 5; close the old
+"in progress" issues that already shipped.

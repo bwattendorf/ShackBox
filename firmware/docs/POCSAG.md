@@ -5,9 +5,10 @@ card. **Receive only**: while the page is open every keying is refused
 (the PTTs, the console, FT8 and every automatic source; the screen says
 "TX refused: a receive-only page is open").
 
-Built and tested on the PC only (host tests, the screen simulator). It has
-not run on a radio or heard a real pager transmitter yet: see *Not yet
-checked* below.
+Built and tested on the PC (host tests, the screen simulator). On a radio a
+tester (datosg, #136) read three pages of a real VHF transmitter with rc.2:
+1200 bit/s, alphanumeric. The rest is under *Not yet checked* below. The log
+never holds a pager's address (RIC).
 
 ## Using it
 

@@ -2101,6 +2101,15 @@ with a waterfall; the GPS's time sets the slots ("No UTC time: the GPS on"
 otherwise). **CQ**, **REPLY** and **STOP** are the transmit keys: they send once Transmit is ON. CQ, or your call to a station, goes on every other slot until it is answered or you touch **STOP**: the radio does not stop it for you, so stay with it. A finished contact ends by itself. A time limit with no touch on the radio is OFF unless you set one (SET > Function > Auto TX minutes). SET > Function > FT8 in Background keeps decoding with the page closed.
 Status: receive **Tested on the radio** (earlier build); transmit: **Transmit: bench only**.
 
+**VIEW**, on the title's line, chooses what the list shows. *Sort by* newest,
+strongest, farthest, tone or call; *messages* all, CQs, or CQs and 73s;
+*where* anywhere, other countries or other continents; *worked here* shown or
+hidden (this band, from the log); the least signal; the least distance; only
+the stations your awards need. *Filters* pauses them all with one touch. VIEW
+turns cyan with a count while something is hidden, and a station calling you
+is always shown. **MULTI** scrolls the list. The first messages of a slot
+show as soon as they are found. (PC-tested, radio check pending.)
+
 #### CW
 
 DIGITAL > CW: a CW decoder with a waterfall (the radio in CW or SSB).
