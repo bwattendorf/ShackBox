@@ -5,7 +5,7 @@
 #include "settings.h"
 #include "tx_guard.h"
 
-static volatile int dtx_on, split_on;
+static volatile int dtx_on, split_on, xband;
 static volatile uint32_t split_hz;
 
 void txfreq_set_dtx(int on)
@@ -49,9 +49,52 @@ static int same_band(uint32_t a, uint32_t b)
     return i >= 0 && i == tx_guard_band_of(b, b);
 }
 
+void txfreq_set_xband(int how)
+{
+    xband = how > TXF_XB_OFF && how < TXF_XB_N ? how : TXF_XB_OFF;
+}
+
+int txfreq_xband(void)
+{
+    return xband;
+}
+
+/* 2: 2 m, 70: 70 cm, 0: any other, or outside the region's plan */
+static int vu_band(uint32_t hz)
+{
+    if (tx_guard_band_of(hz, hz) < 0)
+        return 0;
+    return hz >= 144000000 && hz < 148000001 ? 2 : hz >= 420000000 && hz < 450000001 ? 70 : 0;
+}
+
+int txfreq_cross(uint32_t rx, uint32_t tx)
+{
+    int a, b;
+
+    if (xband == TXF_XB_OFF)
+        return 0;
+    a = vu_band(rx);
+    b = vu_band(tx);
+    return a && b && a != b;
+}
+
+int txfreq_track(uint32_t from, uint32_t to)
+{
+    int64_t d = (int64_t)to - from, hz = split_hz + d;
+
+    if (xband != TXF_XB_TRACK || !split_on || !d || d > TXF_TRACK_MAX || d < -TXF_TRACK_MAX ||
+        hz <= 0 || hz > TXF_SPLIT_HZ_MAX)
+        return 0;
+    if (!txfreq_cross(from, split_hz) || !txfreq_cross(to, (uint32_t)hz) || !same_band(from, to) ||
+        !same_band(split_hz, (uint32_t)hz))
+        return 0;
+    split_hz = (uint32_t)hz;
+    return 1;
+}
+
 void txfreq_split_from(uint32_t shown)
 {
-    if (!split_hz || !same_band(shown, split_hz))
+    if (!split_hz || (!same_band(shown, split_hz) && !txfreq_cross(shown, split_hz)))
         txfreq_set_split_hz(shown);
 }
 
@@ -95,7 +138,7 @@ int txfreq_plan(int src, int mode, uint32_t shown, uint32_t base, int dtx, uint3
 
         if (!s)
             return TXF_SPLIT_UNSET;
-        if (!same_band(shown, s))       /* no cross-band split */
+        if (!same_band(shown, s) && !txfreq_cross(shown, s))    /* no cross-band split, but 2 m / 70 cm when set */
             return TXF_SPLIT_BAND;
         hz = s;
     }
@@ -121,6 +164,7 @@ void txfreq_load(const struct settings *s)
     dtx_on = s->dtx_on == TXF_SAVED_ON;
     split_on = s->split_on == TXF_SAVED_ON;
     split_hz = hz && hz <= TXF_SPLIT_HZ_MAX ? hz : 0;
+    xband = s->split_xband == TXF_SAVED_ON ? TXF_XB_ON : s->split_xband == TXF_SAVED_TRACK ? TXF_XB_TRACK : TXF_XB_OFF;
 }
 
 void txfreq_store(struct settings *s)
@@ -128,10 +172,11 @@ void txfreq_store(struct settings *s)
     s->dtx_on = dtx_on ? TXF_SAVED_ON : 0;
     s->split_on = split_on ? TXF_SAVED_ON : 0;
     s->split_hz = split_hz;
+    s->split_xband = xband == TXF_XB_ON ? TXF_SAVED_ON : xband == TXF_XB_TRACK ? TXF_SAVED_TRACK : 0;
 }
 
 void txfreq_init(void)
 {
-    dtx_on = split_on = 0;
+    dtx_on = split_on = xband = 0;
     split_hz = 0;
 }

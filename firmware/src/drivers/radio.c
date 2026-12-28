@@ -2113,7 +2113,9 @@ void radio_sub_apply(void)
  * this, then tx_on): the
  * DSP's 13 word and the sub-CPU's LO, as radio_set sends them; not the
  * front end, the display or the band memory, and never in another band
- * record (refused: its filters would be the receiver's). The gui task
+ * record (refused: its filters would be the receiver's) but for a
+ * cross-band split (txfreq_cross): then the front end and all, by set_at,
+ * so every later step works on the transmit band's record. The gui task
  * sends the LO's frequency (radio_sub_apply), so this waits until it
  * has, DUP_SEND_MS at most, then LO_LOCK_MS more, the margin UNLK is
  * trusted after everywhere else (radio_lo_bad: the sub-CPU takes the
@@ -2133,8 +2135,17 @@ static int tx_retune(uint32_t hz)
     struct radio_route route;
     uint32_t t0;
 
-    if (radio_band_route(hz, hz, &route) < 0 || route.band != radio.band)
+    if (radio_band_route(hz, hz, &route) < 0)
         return 0;
+    if (route.band != radio.band) {
+        /* cross-band split, 2 m and 70 cm only, set by the operator: the
+           whole radio to the other band, as radio_set tunes it; its audio
+           stays shut (tx_on's word). Receive only, as XFC held */
+        if (!txfreq_split() || !txfreq_cross(radio.hz, hz) || set_at(radio.hz, hz, radio.mode) < 0)
+            return 0;
+        cmd(audio_word(0));
+        radio.squelch_open = 0;
+    }
     cmd(0x13000000 | (hz / 100 & 0xFFFFFF));    /* in 100 Hz, as radio_set */
     sub_hz = route.sub_hz;
     hw_hz = hz;                         /* XFC held: tuned back to its frequency after the key-up */
@@ -2154,8 +2165,9 @@ static int tx_retune(uint32_t hz)
 
 /* after a key-up tx_retune moved (or one refused after it): the frequency
  * words back to the receiver's, @rx_hz (radio_rx_hz, RIT included);
- * the gui task sends the LO's. Only if that route is gone (it cannot be:
- * the receiver was there): the whole receiver tuned again. */
+ * the gui task sends the LO's. After a cross-band split (the radio
+ * is in the other band), or if that route is gone (it cannot be: the
+ * receiver was there): the whole receiver tuned again. */
 static void rx_retune(uint32_t rx_hz)
 {
     struct radio_route route;

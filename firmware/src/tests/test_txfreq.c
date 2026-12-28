@@ -189,6 +189,72 @@ static void split(void)
     CHECK(host_same(txfreq_why_text(TXF_N), "?"));
 }
 
+/* cross-band split: 2 m and 70 cm only, and only when set */
+static void cross(void)
+{
+    uint32_t tx = 0, dn = MHZ(435.5), up = MHZ(145.9);
+
+    fresh();
+    txfreq_set_split(1);
+    CHECK_EQ(txfreq_xband(), TXF_XB_OFF);
+    CHECK_EQ(txfreq_set_split_hz(up), 0);
+    CHECK_EQ(txfreq_plan(TXG_SRC_MIC, RADIO_USB, dn, dn, 0, &tx), TXF_SPLIT_BAND);
+    CHECK_EQ(tx, dn);
+    for (int how = TXF_XB_ON; how < TXF_XB_N; how++) {
+        txfreq_set_xband(how);
+        CHECK_EQ(tx_of(TXG_SRC_MIC, RADIO_USB, dn, 0), up);
+        txfreq_split_from(dn);                          /* kept */
+        CHECK_EQ(txfreq_split_hz(), up);
+        CHECK_EQ(txfreq_set_split_hz(dn), 0);           /* the other way round */
+        CHECK_EQ(tx_of(TXG_SRC_MIC, RADIO_USB, up, 0), dn);
+        /* never with HF or 6 m, nor outside the plan */
+        CHECK_EQ(txfreq_plan(TXG_SRC_MIC, RADIO_USB, MHZ(14.2), MHZ(14.2), 0, &tx), TXF_SPLIT_BAND);
+        CHECK_EQ(txfreq_plan(TXG_SRC_MIC, RADIO_USB, MHZ(50.2), MHZ(50.2), 0, &tx), TXF_SPLIT_BAND);
+        CHECK_EQ(txfreq_plan(TXG_SRC_MIC, RADIO_FM, MHZ(155.0), MHZ(155.0), 0, &tx), TXF_SPLIT_BAND);
+        CHECK_EQ(txfreq_set_split_hz(MHZ(14.2)), 0);
+        CHECK_EQ(txfreq_plan(TXG_SRC_MIC, RADIO_USB, dn, dn, 0, &tx), TXF_SPLIT_BAND);
+        CHECK_EQ(txfreq_set_split_hz(MHZ(155.0)), 0);
+        CHECK_EQ(txfreq_plan(TXG_SRC_MIC, RADIO_FM, dn, dn, 0, &tx), TXF_SPLIT_BAND);
+        CHECK_EQ(txfreq_set_split_hz(up), 0);
+        /* the unattended sources: the frequency shown, as ever */
+        CHECK_EQ(txfreq_plan(TXG_SRC_HOTSPOT, RADIO_FM, dn, dn, 0, &tx), TXF_OK);
+        CHECK_EQ(tx, dn);
+    }
+    /* TRACK: along with the dial, not by a jump, not over the edge */
+    CHECK_EQ(txfreq_track(dn, dn + 1500), 1);
+    CHECK_EQ(txfreq_split_hz(), up + 1500);
+    CHECK_EQ(txfreq_track(dn, dn - 1500), 1);
+    CHECK_EQ(txfreq_split_hz(), up);
+    CHECK_EQ(txfreq_track(dn, dn), 0);
+    CHECK_EQ(txfreq_track(dn, dn + TXF_TRACK_MAX + 1), 0);
+    CHECK_EQ(txfreq_track(dn, up), 0);                  /* another band */
+    CHECK_EQ(txfreq_set_split_hz(MHZ(144.0) + 100), 0);
+    CHECK_EQ(txfreq_track(dn, dn - 200), 0);
+    CHECK_EQ(txfreq_split_hz(), MHZ(144.0) + 100);
+    CHECK_EQ(txfreq_set_split_hz(MHZ(435.6)), 0);       /* a split in one band stays */
+    CHECK_EQ(txfreq_track(dn, dn + 100), 0);
+    CHECK_EQ(txfreq_set_split_hz(up), 0);
+    txfreq_set_split(0);
+    CHECK_EQ(txfreq_track(dn, dn + 100), 0);
+    txfreq_set_split(1);
+    txfreq_set_xband(TXF_XB_ON);
+    CHECK_EQ(txfreq_track(dn, dn + 100), 0);
+    CHECK_EQ(txfreq_split_hz(), up);
+    /* saved: exactly the two bytes */
+    for (int v = 0; v < 256; v++) {
+        struct settings s = { 0 };
+
+        s.split_xband = (uint8_t)v;
+        txfreq_load(&s);
+        CHECK_EQ(txfreq_xband(), v == 0x5A ? TXF_XB_ON : v == 0x5B ? TXF_XB_TRACK : TXF_XB_OFF);
+        txfreq_store(&s);
+        CHECK_EQ(s.split_xband, v == 0x5A || v == 0x5B ? v : 0);
+    }
+    txfreq_set_xband(TXF_XB_N);
+    CHECK_EQ(txfreq_xband(), TXF_XB_OFF);
+    txfreq_init();
+}
+
 /* tx_guard asked about the transmit frequency: the emission's edge on the
  * band's edge passes, 1 Hz over is refused, though the receive frequency
  * shown would pass */
@@ -291,6 +357,7 @@ static void saved(void)
 
 int main(void)
 {
+    cross();
     off_is_simplex();
     dtx_math();
     sources();

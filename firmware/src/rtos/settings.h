@@ -805,9 +805,9 @@ struct settings {
     uint8_t dvref_auto;                   /* 988: DVREF_AUTO_ON is ON, anything else OFF */
     uint8_t dvref_lists;                  /* 989: which lists, a bit each; 0 none */
     uint8_t pad_j05r[2];                  /* 990..991: job 05 reserved (0) */
-    /* 992..999 (jobs 06 and 07's lines): SCOPE SET (ui/scope_look.h) */
+    /* 992..999 (jobs 06 and 07's lines): SCOPE SET (ui/scope_look.h), cross-band split */
     uint8_t scope_look[7];                /* 992..998: SLK_*, a byte each; 0 as it always was */
-    uint8_t pad_j07r;                     /* 999: reserved (0) */
+    uint8_t split_xband;                  /* 999: cross-band split (txfreq.h): 0x5A ON, 0x5B TRACK, else OFF */
     uint8_t pad_j08[4];                   /* 1000..1003: job 08 */
     uint8_t pad_j09[4];                   /* 1004..1007: job 09 */
     uint8_t pad_j10[4];                   /* 1008..1011: job 10 */

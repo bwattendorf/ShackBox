@@ -14,7 +14,10 @@
  *   SPLIT the transmitter on the other VFO's frequency (split_hz), the
  *         receiver where it is; dTX on top when on. The TX frequency must
  *         lie in the same amateur allocation as the receive frequency
- *         (tx_guard_band_of): no cross-band split (refused, TXF_SPLIT_BAND).
+ *         (tx_guard_band_of): no cross-band split (refused, TXF_SPLIT_BAND),
+ *         but for one pair, when the operator has set it (txfreq_xband):
+ *         2 m and 70 cm, one each, for satellites and transverters. HF and
+ *         6 m stay out of it.
  *   none  the frequency shown (RIT moves only the receiver, as stock).
  *
  * DUPLEX (branch duplex, drivers/duplex.h): its key-up frequency, shown
@@ -58,10 +61,27 @@ int txfreq_split(void);
 int txfreq_set_split_hz(uint32_t hz);
 uint32_t txfreq_split_hz(void);         /* 0: not set yet */
 /* SPLIT being turned on, the receiver at @shown: the other VFO kept if it
- * is set and in the same band (tx_guard_band_of), else set to @shown (the
+ * is set and in the same band (tx_guard_band_of) or an allowed cross-band
+ * pair (txfreq_cross), else set to @shown (the
  * stock "A=B" before a quick split), so it starts simplex, never on a
  * frequency left over from another band or another branch's bytes */
 void txfreq_split_from(uint32_t shown);
+
+/* Cross-band split, SET > Function: OFF (the default), ON, or TRACK: the
+ * transmit frequency moves with the receiver's dial, by as much (a linear
+ * satellite that does not invert, as QO-100) */
+enum { TXF_XB_OFF, TXF_XB_ON, TXF_XB_TRACK, TXF_XB_N };
+void txfreq_set_xband(int how);
+int txfreq_xband(void);
+/* 1: receive on @rx, transmit on @tx is a cross-band pair that is allowed
+ * now: not OFF, one in 2 m and the other in 70 cm, both in the region's
+ * plan */
+int txfreq_cross(uint32_t rx, uint32_t tx);
+/* The dial went from @from to @to: with TRACK, SPLIT on and such a pair,
+ * SPLIT's frequency goes along. Not past its band's edge, and not when the
+ * step is over TXF_TRACK_MAX (a memory, another band typed in). 1 if moved */
+#define TXF_TRACK_MAX 500000
+int txfreq_track(uint32_t from, uint32_t to);
 
 /* the sources that honour dTX and SPLIT (tx_guard.h TXG_SRC_*) */
 int txfreq_src_ok(int src);
@@ -89,6 +109,7 @@ int txfreq_plan(int src, int mode, uint32_t shown, uint32_t base, int dtx, uint3
  * or another branch's byte there never moves the transmitter; a split
  * frequency of 0 or over TXF_SPLIT_HZ_MAX reads as not set */
 #define TXF_SAVED_ON 0x5A
+#define TXF_SAVED_TRACK 0x5B            /* byte 999 (split_xband): TRACK; TXF_SAVED_ON ON, else OFF */
 void txfreq_load(const struct settings *s);
 void txfreq_store(struct settings *s);
 

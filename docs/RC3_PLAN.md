@@ -57,6 +57,13 @@ and the radio. The order is a proposal; Bruce decides.
 4. Receive filters: noise reduction, manual notch, CW peak, bass and treble,
    a FILTER page
 5. Transmit audio page: bass and treble, bandwidth: bench
+5b. BUILT 2026-12-28 (discussion 139, EA5SW): cross-band split 2 m / 70 cm,
+   OFF by default, with TRACK. Before it is called supported: transmit bench
+   with Bruce (both ways, low power, 50 dB attenuator, frequency, power,
+   spurs, and the receiver back after each key-up)
+5c. Ideas from BI1BIF's screens (no open licence: looks only, 2026-12-28): the
+   APRS map over the whole screen, dragged by a finger, station labels and
+   symbols, a station card with a small map; FT8 list with country and flag
 6. Duplex offset for hotspots (discussion 129): in the menu since rc.2,
    answer to be sent
 

@@ -3934,7 +3934,7 @@ static void test_job_block(void)
     /* jobs 06 and 07's lines: SCOPE SET (ui/scope_look.h) */
     CHECK_EQ((int)offsetof(struct settings, scope_look), AT + 20);
     CHECK_EQ((int)sizeof ((struct settings *)0)->scope_look, 7);
-    CHECK_EQ((int)offsetof(struct settings, pad_j07r), AT + 27);
+    CHECK_EQ((int)offsetof(struct settings, split_xband), AT + 27);
     AT_JOB(08);
     AT_JOB(09);
     AT_JOB(10);

@@ -4079,6 +4079,14 @@ stock IC-705's.
   keeps the frequency shown as the transmit frequency; tune away to listen.
   Hold **XFC** to listen on the transmit frequency (the MAIN dial then
   moves it).
+- **SET > Function > Cross-band Split** (OFF by default): lets SPLIT receive on
+  2 m and transmit on 70 cm, or the other way round, for satellites and
+  transverters. Set VFO A to the receive and VFO B to the transmit frequency,
+  go back to VFO A and turn SPLIT on. **TRACK** also moves the transmit
+  frequency with the dial, by as much (QO-100 and other satellites that do not
+  invert). HF and 6 m are left out, both sides use the same mode, and the radio
+  can not listen while it transmits. **Not yet checked on a radio: first into a
+  dummy load, at low power, on both bands.**
 - dTX goes on top of the frequency; SPLIT replaces it; RIT never moves the
   transmitter.
 - Checked on the bench 2026-12-24: dTX +1 kHz transmitted 1 kHz up, SPLIT

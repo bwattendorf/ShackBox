@@ -97,6 +97,7 @@
 #include "tz_clock.h"
 #include "utc_clock.h"
 #include "tx_guard.h"
+#include "txfreq.h"
 #include "vox.h"
 #include "tx_enable.h"
 #include "dsp_files.h"
@@ -1000,7 +1001,7 @@ static enum page menu_page(int m)
 }
 
 /* FUNCTION's rows */
-enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_TX_BATT, F_PTT_LOCK, F_BCL, F_TOT,
+enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_TX_BATT, F_PTT_LOCK, F_BCL, F_XSPLIT, F_TOT,
        F_TX_DELAY, F_TX_DELAY_LAST = F_TX_DELAY + TXG_DLY_N - 1,    /* a row a band group (tx_guard.h) */
        F_VOX_GAIN, F_VOX_ANTI, F_VOX_DELAY,     /* VOX's (vox.h, #118); VOX itself: the VOX key */
        F_TX_AUTO, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_FT8_LOGASK, F_SCOPE_ID,
@@ -2690,6 +2691,11 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_BUSY_LOCKOUT);
         lv_snprintf(t, size, "%s", tx_guard_bcl() ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
+    case F_XSPLIT:                      /* SPLIT between 2 m and 70 cm (txfreq.h) */
+        *name = tr(STR_MENU_XSPLIT);
+        lv_snprintf(t, size, "%s", txfreq_xband() == TXF_XB_TRACK ? tr(STR_MENU_XSPLIT_TRACK)
+                    : txfreq_xband() ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
     case F_BEEP:                        /* a key or a touch heard (beep.h) */
         *name = tr(STR_MENU_BEEP_LEVEL);
         if (beep_level_ok(s.beep_level))
@@ -2967,6 +2973,12 @@ static void func_open(int i)
         s.bcl_on = tx_guard_bcl() ? TXG_BCL_SAVED_ON : 0;
         settings_set(&s);
         LOGW("Busy Lockout %s (SET > Function)", tx_guard_bcl() ? "on" : "off");
+        break;
+    case F_XSPLIT:                      /* OFF, ON, TRACK, round; it never keys */
+        txfreq_set_xband((txfreq_xband() + 1) % TXF_XB_N);
+        txfreq_store(&s);
+        settings_set(&s);
+        LOGW("Cross-band split %d (SET > Function)", txfreq_xband());
         break;
     case F_TOT: {                       /* the next of 1 2 3 5 10 15 20 30, round */
         static const uint8_t steps[] = { 1, 2, 3, 5, 10, 15, 20, 30 };

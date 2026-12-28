@@ -1359,6 +1359,8 @@ static void func_tapped(int tile)
             radio_key.bkin = func_state[i];     /* radio.c radio_key_poll */
             radio_ui_keyer_save();
         } else if (i == F_SPLIT) {
+            if (func_state[i] && vfos.hz && txfreq_cross(tuned(), vfos.hz))
+                txfreq_set_split_hz(vfos.hz);   /* cross-band split: the other VFO's */
             if (func_state[i])
                 txfreq_split_from(tuned());     /* the other VFO: kept in this band, else from here */
             txfreq_set_split(func_state[i]);
@@ -3504,6 +3506,21 @@ void radio_ui_update(void)
     /* the saved view and size: the settings are read from the card (the
      * remote task) after the screen was built, so apply them here, not
      * only at setup_scope(); no change, nothing happens */
+    {   /* cross-band split's TRACK: SPLIT's frequency along with the dial, kept once it rests */
+        static uint32_t was, moved_at;
+        static int moved;
+        uint32_t hz = tuned();
+
+        if (was && hz != was && txfreq_track(was, hz)) {
+            moved = 1;
+            moved_at = lv_tick_get();
+        }
+        was = hz;
+        if (moved && lv_tick_elaps(moved_at) > 2000) {
+            moved = 0;
+            txfreq_keep();
+        }
+    }
     scope_apply();
     /* a new span: its label, and the waterfall cleared (its lines were
      * another width) */

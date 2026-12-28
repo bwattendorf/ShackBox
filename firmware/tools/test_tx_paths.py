@@ -4579,6 +4579,11 @@ def duplex_paths(root, files, radio):
        and "radio_pll_unlk()" in tr and re.search(r"ms < LO_LOCK_MS;[^}]*delay_ms\(50\);\s*tx_guard_beat\(\);", tr) is not None
        and tr.find("LO_LOCK_MS") < tr.find("radio_pll_unlk()"),
        "tx_retune(): the band record kept, waits for the sub-CPU's frequency, settles, reads UNLK")
+    # cross-band split: another band record only for the pair txfreq_cross allows, SPLIT on
+    ok(re.search(r"if \(route\.band != radio\.band\) \{\s*if \(!txfreq_split\(\) \|\| !txfreq_cross\(radio\.hz, hz\) \|\| "
+                 r"set_at\(radio\.hz, hz, radio\.mode\) < 0\)\s*return 0;", tr) is not None
+       and tr.count("set_at(") == 1 and tr.find("set_at(") < tr.find("sub_sent != route.sub_hz") < tr.find("radio_pll_unlk()"),
+       "tx_retune(): another band only for an allowed cross-band split, before the lock wait")
     rr = body(radio, "rx_retune")
     ok(rr != "" and not re.search(r"\bsub_tx\b|pin_set\(|rf_dac\(", rr), "rx_retune(): frequency words only")
     # only radio.c plans; only the console, the screen and the start set it
