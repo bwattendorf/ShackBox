@@ -10,6 +10,8 @@ enum dial {
     DIAL_COUNT
 };
 
+#define DIAL_MULTI_CLICK 4              /* MULTI's counts a click (10 clicks gave 36 of MIC GAIN) [HW, 2026-12-27] */
+
 void dials_start(void);
 void dials_sample(void);                /* the small encoders: call every 1 ms, from one task */
 const char *dial_name(enum dial d);

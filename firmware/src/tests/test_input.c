@@ -79,11 +79,25 @@ int main(void)
     CHECK_EQ(e.id, 3);
     CHECK(!input_get(&e));              /* and no dial */
     /* from then on every turn counts */
-    turns[DIAL_MULTI] = -2;
+    turns[DIAL_MULTI] = -DIAL_MULTI_CLICK;
     CHECK(input_get(&e));
     CHECK_EQ(e.type, INPUT_DIAL);
     CHECK_EQ(e.id, DIAL_MULTI);
-    CHECK_EQ(e.value, -2);
+    CHECK_EQ(e.value, -1);              /* one click, one step (RF POWER went up a few % a click) */
     CHECK(!input_get(&e));
+    for (int i = 1; i < DIAL_MULTI_CLICK; i++) {
+        turns[DIAL_MULTI] = 1;          /* part of a click: nothing yet */
+        CHECK(!input_get(&e));
+    }
+    turns[DIAL_MULTI] = 1;
+    CHECK(input_get(&e));
+    CHECK_EQ(e.value, 1);
+    turns[DIAL_MULTI] = 1;              /* a shake there and back: nothing */
+    CHECK(!input_get(&e));
+    turns[DIAL_MULTI] = -1;
+    CHECK(!input_get(&e));
+    turns[DIAL_MULTI] = 5 * DIAL_MULTI_CLICK;   /* turned fast: none lost */
+    CHECK(input_get(&e));
+    CHECK_EQ(e.value, 5);
     return check_done("test_input");
 }

@@ -2671,7 +2671,7 @@ static int key_pbt_push(void)
 }
 
 /* the PBT dial: the passband moved PASSBAND_SHIFT_STEP a click (two counts,
- * as the AF knob's [inferred]), shown by the scope's passband lane */
+ * as the AF knob's: 10 clicks gave 31 % [HW, 2026-12-27]), shown by the scope's passband lane */
 static void pbt_turn(int value)
 {
     static int counts;

@@ -31,7 +31,7 @@ void display_ui_closed(void);           /* @root deleted */
 /* the theme editor (Theme's EDIT): the MAIN dial changes the colour's
  * channel picked, MULTI picks the role */
 void display_ui_dial(int steps);
-int display_ui_multi(int counts);       /* 1 if taken (the editor open) */
+int display_ui_multi(int clicks);       /* 1 if taken (the editor open) */
 /* EXIT: Start-up Morse's keyboard closed, 1; 0 if none was open */
 int display_ui_back(void);
 

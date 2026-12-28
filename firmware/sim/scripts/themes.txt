@@ -97,7 +97,7 @@ shot th11_editor.png
 ui dial MAIN -40
 wait 300
 shot th12_editor_changed.png
-ui dial MULTI 24
+ui dial MULTI 6
 wait 300
 shot th13_editor_role.png
 # SAVE: as USER.THM, or the card theme's name
