@@ -516,14 +516,14 @@ static void handle(int n)
     case 0x16:                              /* a device connected (16 addr 00) or not */
     case 0x17:                              /* the link lost [inferred] */
         bt.link_events++;
+        bt.links++;                         /* any link's: a held PTT is let go (bt_ptt) */
+        bt.ptt = 0;
         if (n - 2 <= (int)sizeof bt.link) {
             memcpy(bt.link, frame + 2, (unsigned)(n - 2));
             bt.link_n = n - 2;
         }
         if (!link_of_headset(frame + 2, n - 2))
-            break;                          /* a phone's or computer's: the headset stays as it is */
-        bt.links++;
-        bt.ptt = 0;
+            break;                          /* a phone's or computer's: the headset stays connected */
         bt.connected = cmd == 0x16 && frame[n - 1] == 0;
         if (!bt.connected)
             bt.audio = 0;
