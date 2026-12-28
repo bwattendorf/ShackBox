@@ -1038,7 +1038,7 @@ enum { T_MODE, T_OFFSET, T_ZONE, T_LOCAL, T_DATE, T_UTC, T_SYNC, T_NTP, T_N };
 
 /* the QUICK MENU's items: in the digital voice modes these; in LSB and
  * USB ssb_rx.h's rows, SSB RX (SSB, DSB, ISB) and ISB Listen */
-enum { Q_HISTORY, Q_CALL, Q_TO_YOU, Q_N };
+enum { Q_DASH, Q_HISTORY, Q_CALL, Q_TO_YOU, Q_N };
 
 /* ------------------------------------------------------------ the pages */
 
@@ -2458,7 +2458,7 @@ static void list_move(int by)
 
 static const char *quick_name(int i)
 {
-    return i == Q_HISTORY ? tr(STR_MENU_RX_HISTORY) : i == Q_CALL ? tr(STR_MENU_CALL_DISPLAY) : tr(STR_CALLTO_QUICK);
+    return i == Q_DASH ? tr(STR_CALL_DASH) : i == Q_HISTORY ? tr(STR_MENU_RX_HISTORY) : i == Q_CALL ? tr(STR_MENU_CALL_DISPLAY) : tr(STR_CALLTO_QUICK);
 }
 
 /* the QUICK MENU in LSB and USB: DSB and ISB (ssb_rx.h, docs/DSB_ISB.md) */
@@ -3574,7 +3574,10 @@ static void list_open(int i)
         quick_ssb_open(i);
         return;
     }
-    if (i == Q_HISTORY) {
+    if (i == Q_DASH) {
+        close_all();
+        call_ui_dash_open();
+    } else if (i == Q_HISTORY) {
         close_all();
         call_ui_history_open();
     } else if (i == Q_CALL) {           /* OFF -> LINE -> CARD, in place */

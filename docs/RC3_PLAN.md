@@ -53,7 +53,8 @@ and the radio. The order is a proposal; Bruce decides.
    Bruce present, then a radio check
 2. BUILT 2026-12-28: waterfall closer to Icom's, with the Black Cat style
    settings (#128): SCOPE SET; a look on the radio
-3. DV dashboard screens
+3. BUILT 2026-12-28: DV DASHBOARD (#144), who is talking in large letters and
+   the last four heard; a look on the radio with real calls
 4. Receive filters: noise reduction, manual notch, CW peak, bass and treble,
    a FILTER page
 5. Transmit audio page: bass and treble, bandwidth: bench

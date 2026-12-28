@@ -14,7 +14,7 @@
 #include "ui_inject.h"
 
 /* "ui main|debug|demo|nodemo": taken, and set back to 0, by the gui task */
-enum { UI_REQ_NONE, UI_REQ_MAIN, UI_REQ_DEBUG, UI_REQ_DEMO, UI_REQ_NODEMO, UI_REQ_HISTORY };
+enum { UI_REQ_NONE, UI_REQ_MAIN, UI_REQ_DEBUG, UI_REQ_DEMO, UI_REQ_NODEMO, UI_REQ_HISTORY, UI_REQ_DASH };
 extern volatile int ui_request;
 
 /* A new layout: the remote task points ui_layout_text at the file's text,

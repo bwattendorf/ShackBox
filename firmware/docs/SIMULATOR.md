@@ -233,6 +233,7 @@ pictures every time.
 | `sub E\|J\|none` | the sub-CPU's region letter (and the EEPROM tag's), before 1 s (first in a script): `J` a Japanese radio, `none` it never reports (transmit held, app/radio_region.h); `E` by default |
 | `fox LAT LON`, `fox off` | a hidden transmitter at LAT LON (degrees) on the frequency tuned now (within 5 kHz), for MENU > DIGITAL > FOX: the S-meter and the scope from the GPS's distance to it (S9+40 at 10 m, 20 dB less a decade, +-3 dB; 20 dB less with ATT, and the RF gain's cut) |
 | `busy HZ [HZ ...]`, `busy none`, `busy all` | the squelch open only on those frequencies (Hz, as tuned), on none, or everywhere (the default: the made-up radio's squelch is always open) |
+| `heard MODE FROM TO [net]`, `heard dstar FROM TO msg TEXT` | a call not to us, in `dstar`, `dmr`, `ysf`, `p25`, `nxdn` or `m17`; the one before it ends and goes to the RX HISTORY (`callme off` ends the last): the DV dashboard |
 | `callme MODE FROM [crypt] [net]`, `callme off` | the radio's own call and IDs set to made-up ones, and a call to them in `dstar`, `dmr`, `ysf`, `p25`, `nxdn` or `m17` from FROM (a call sign, or an ID in DMR, P25 and NXDN): the call alert |
 | `dvcall SRC DST [group] [crypt]`, `dvcall off` | a digital call (P25) being received while the radio is in a digital mode with its squelch open: its IDs, to a talkgroup, flagged encrypted; for SCAN > SCANNER and the call display |
 | `gps off`, `gps on` | the GPS switched off (no fix, no time) and on again |

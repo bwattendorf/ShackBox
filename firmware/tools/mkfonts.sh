@@ -21,6 +21,8 @@ $PY tools/mkfont.py $R 16 ui_font_bold_16 $O/bold_16.c --fallback $S --writable
 $PY tools/mkfont.py $R 18 ui_font_bold_18 $O/bold_18.c --fallback $S --writable
 # the caller's callsign on the call card (radio_ui.c)
 $PY tools/mkfont.py $R 28 ui_font_bold_28 $O/bold_28.c --fallback $S --writable
+# the caller on the DV dashboard: what a callsign or an ID is written with
+$PY tools/mkfont.py tools/fonts/Saira-VF.ttf 46 ui_font_call_46 $O/call_46.c --chars "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/- ?" --variation SemiBold --tight
 # the frequency: digits and the dot only, every digit the same width; Saira
 # SemiBold, as OpenDMR's large frequencies (tools/fonts, SIL OFL 1.1)
 $PY tools/mkfont.py tools/fonts/Saira-VF.ttf 60 ui_font_freq_60 $O/freq_60.c --chars "0123456789. -" --tabular --variation SemiBold --tight

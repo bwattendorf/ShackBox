@@ -47,6 +47,11 @@ const char *call_ui_show_name(int show);        /* "OFF", "LINE", "CARD" */
 void call_ui_fdv(int on);
 
 void call_ui_history_open(void);
+/* the DV DASHBOARD: a page of who is talking, its callsign as large as fits,
+ * and under it the last ones heard. Between calls it keeps the last one, dim.
+ * The MAIN dial goes on tuning the radio. Off the air and over the hotspot's
+ * network alike. From QUICK in the digital voice modes and the RX HISTORY. */
+void call_ui_dash_open(void);
 /* the station page (station_feed.c), the GUI task: the call now (@i -1) or
  * the RX HISTORY's @i (0 the newest) as the pages show it: 1, 0 none */
 struct call_web {

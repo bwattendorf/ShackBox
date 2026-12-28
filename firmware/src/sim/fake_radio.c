@@ -954,10 +954,17 @@ int call_rx_post(int type, const uint8_t *p, int n)
     return 0;
 }
 
-static struct call sim_call;
+static struct call sim_call, sim_over;
+static int sim_over_n;
 
 void sim_dvcall(int on, uint32_t src, uint32_t dst, int group, int crypt)
 {
+    if (sim_call.start_ms) {            /* the one before is over: to the RX HISTORY */
+        sim_over = sim_call;
+        sim_over.active = 0;
+        sim_over.last_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+        sim_over_n = 1;
+    }
     sim_call = (struct call){ 0 };
     if (!on)
         return;
@@ -967,6 +974,25 @@ void sim_dvcall(int on, uint32_t src, uint32_t dst, int group, int crypt)
     sim_call.src = src;
     sim_call.dst = dst;
     sim_call.flags = (group ? CALL_GROUP : 0) | (crypt ? CALL_CRYPT : 0);
+}
+
+/* heard: @from (a call sign, or an ID in the modes with IDs) to @to, not for me */
+void sim_heard(int mode, const char *from, const char *to, const char *msg, int net)
+{
+    int ids = mode == CALL_DMR || mode == CALL_P25 || mode == CALL_NXDN96;
+
+    sim_dvcall(1, ids ? (uint32_t)atol(from) : 0, ids ? (uint32_t)atol(to) : 0, 1, 0);
+    sim_call.mode = mode;
+    sim_call.net = (uint8_t)net;
+    if (!ids) {
+        sim_call.have_ids = 0;
+        format(sim_call.text[CALL_T_SRC], sizeof sim_call.text[0], "%s", from);
+        format(sim_call.text[CALL_T_DST], sizeof sim_call.text[0], "%s", to);
+        format(sim_call.text[CALL_T_MSG], sizeof sim_call.text[0], "%s", msg);
+    } else if (mode == CALL_DMR) {
+        sim_call.x1 = 1;
+        sim_call.x2 = 1;
+    }
 }
 
 void sim_callme(int mode, const char *from, int crypt, int net)
@@ -1011,7 +1037,11 @@ int call_rx_active(void)
 
 int call_rx_ended(struct call *out)
 {
-    return 0;
+    if (!sim_over_n)
+        return 0;
+    *out = sim_over;
+    sim_over_n = 0;
+    return 1;
 }
 
 struct play_stats play_stats;

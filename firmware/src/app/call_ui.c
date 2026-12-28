@@ -24,6 +24,7 @@
 #include "call_ui.h"
 #include "beep.h"
 #include "dials.h"
+#include "flags.h"
 #include "ids.h"
 #include "cp_call.h"
 #include "keys.h"
@@ -49,6 +50,7 @@
 
 #define HOLD_MS 5000                    /* a call stays on show this long after it ends */
 #define ROWS    7                       /* the history list's rows on a page */
+#define DASH_ROWS 4                     /* the dashboard's last heard */
 #define CLEAR_MS 3000                   /* CLEAR: a second touch within this clears */
 
 #define ARROW "\xE2\x86\x92"            /* -> */
@@ -407,7 +409,10 @@ static int station_of(const struct call_entry *e, struct stn_open *o)
 }
 
 static struct call_entry live;          /* the call on show, for its touch */
-static int live_on;
+static int live_on;                     /* shown on the main screen */
+static int now_on;                      /* @live is a call now, or one just over: shown or not */
+static int now_active, now_net, now_sig;
+static uint32_t now_len_s;
 
 /* the call on show, held: its station (a tap opens the history) */
 static int pick_live(intptr_t user, struct stn_open *o)
@@ -617,6 +622,8 @@ const char *call_ui_show_name(int v)
 static struct {
     lv_obj_t *root;                     /* the page open, 0 when none */
     int detail;                         /* the details page, else the list */
+    int dash;                           /* the DV dashboard */
+    int from_dash;                      /* the list was opened from it: back to it */
     int sel, top;                       /* the list: the entry chosen, the first shown */
     TickType_t clear_at;                /* CLEAR touched once, then (0: not) */
     int want;                           /* the page to go to: W_* (W_STAY: none) */
@@ -627,6 +634,9 @@ static struct {
     } row[ROWS];
     /* the details page */
     lv_obj_t *caller, *name, *place, *k[7], *v[7];
+    /* the dashboard */
+    lv_obj_t *edge, *none, *state, *mode, *dst, *time, *flag, *sig, *bar;
+    struct { lv_obj_t *ago, *mode, *flag, *caller, *name, *dst; int shown; } heard[DASH_ROWS];
 } pg;
 
 /* the history's row held, its STATION key, the details' callsign */
@@ -650,6 +660,24 @@ static void page_close(void)
     if (pg.root)
         lv_obj_delete(pg.root);
     pg.root = 0;
+    pg.dash = 0;
+}
+
+/* the dashboard's caller: the call now, else the last one */
+static int pick_dash(intptr_t user, struct stn_open *o)
+{
+    struct call_entry e;
+
+    (void)user;
+    return now_on ? station_of(&live, o) : call_log_get(0, &e) ? station_of(&e, o) : 0;
+}
+
+/* a row of its last heard: @r from the top, as shown */
+static int pick_heard(intptr_t r, struct stn_open *o)
+{
+    struct call_entry e;
+
+    return pg.heard[r].shown >= 0 && call_log_get(pg.heard[r].shown, &e) ? station_of(&e, o) : 0;
 }
 
 /* the one-touch entry card (qso_entry.c) for the row chosen: its call, the
@@ -674,7 +702,10 @@ static void page_build(int detail);
 
 /* Going to another page waits for the next update: a touch's handler must
  * not delete the key or row it runs for (LVGL is still using it). */
-enum { W_STAY, W_LIST, W_DETAIL, W_CLOSE };
+enum { W_STAY, W_LIST, W_DETAIL, W_CLOSE, W_DASH };
+
+static void dash_build(void);
+static void dash_update(void);
 
 static void go(int where)
 {
@@ -698,6 +729,18 @@ static void list_move(int by)
 
 static void on_key(int i)
 {
+    if (pg.dash) {                      /* HISTORY  ...  STATION  BACK */
+        if (i == 0) {
+            pg.sel = pg.top = 0;
+            pg.from_dash = 1;
+            go(W_LIST);
+        } else if (i == 4) {
+            stn_pick_open(pick_dash, 0);
+        } else if (i == 5) {
+            go(W_CLOSE);
+        }
+        return;
+    }
     if (i == 4) {                       /* STATION: the one chosen */
         stn_pick_open(pick_sel, 0);
         return;
@@ -727,7 +770,7 @@ static void on_key(int i)
             pg.clear_at = xTaskGetTickCount();  /* a second touch clears */
         }
         break;
-    case 5: go(W_CLOSE); break;
+    case 5: go(pg.from_dash ? W_DASH : W_CLOSE); break;
     default: break;
     }
 }
@@ -776,6 +819,12 @@ static lv_obj_t *cell(lv_obj_t *parent, const lv_font_t *font, uint32_t rgb, int
 /* the columns: x and width */
 enum { C_AGO = 6, C_MODE = 44, C_CALLER = 110, C_NAME = 220, C_DST = 352, C_LEN = 436 };
 
+static void on_dash_tap(lv_event_t *e)
+{
+    (void)e;
+    go(W_DASH);
+}
+
 static void page_build(int detail)
 {
     lv_obj_t *l;
@@ -786,6 +835,13 @@ static void page_build(int detail)
     pg.detail = detail;
     pg.want = W_STAY;
     pg.clear_at = 0;
+    if (!detail) {
+        l = ui_text(lv_obj_get_parent(pg.title), &ui_font_semi_12, UI_CYAN, tr(STR_CALL_DASH_KEY));
+        lv_obj_align(l, LV_ALIGN_LEFT_MID, 10, 0);
+        lv_obj_add_flag(l, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_ext_click_area(l, 10);
+        lv_obj_add_event_cb(l, on_dash_tap, LV_EVENT_CLICKED, 0);
+    }
     if (!detail) {
         static const struct { uint16_t name; int x; } heads[] = {
             { STR_CALL_AGO, C_AGO }, { STR_CALL_MODE, C_MODE }, { STR_CALL_CALLER, C_CALLER },
@@ -973,17 +1029,258 @@ static void detail_update(void)
     }
 }
 
+/* ------------------------------------------------------------ the DV dashboard
+ *
+ *  +------------------------------------------------------+
+ *  | DMR  TS1 . CC1                               ON AIR  |
+ *  | BD4ABC            Wang Wei                           |
+ *  |                   [flag] Nanjing, Jiangsu, China      |
+ *  | TG 46001                        S9+10 ======    0:12  |
+ *  +------------------------------------------------------+
+ *    2m  DMR     [flag] VA3BPF   Rick            TG 3
+ *    ... */
+
+enum { D_X = 14, D_NAME_X = 236, D_W = 468, D_H = 106, D_BAR_W = 104 };
+
+static LV_ATTRIBUTE_MEM_ALIGN uint16_t dash_px[DASH_ROWS + 1][FLAG_W * FLAG_H];
+static lv_image_dsc_t dash_flag[DASH_ROWS + 1];
+
+static lv_obj_t *flag_box(lv_obj_t *parent, int k, int x, int y)
+{
+    lv_obj_t *o = lv_image_create(parent);
+
+    dash_flag[k] = (lv_image_dsc_t){
+        .header = { .magic = LV_IMAGE_HEADER_MAGIC, .cf = LV_COLOR_FORMAT_RGB565, .w = FLAG_W, .h = FLAG_H,
+                    .stride = FLAG_W * 2 },
+        .data_size = sizeof dash_px[k], .data = (const uint8_t *)dash_px[k],
+    };
+    lv_image_set_src(o, &dash_flag[k]);
+    lv_obj_set_pos(o, x, y);
+    show(o, 0);
+    return o;
+}
+
+/* the country @call stands for: its flag in @o (hidden: not a call), 1 shown */
+static int flag_set(lv_obj_t *o, int k, const char *call)
+{
+    static int8_t was[DASH_ROWS + 1];
+    static int of[DASH_ROWS + 1];
+    struct call_place at;
+
+    if (!call[0] || !call_place(call, NULL, &at)) {
+        show(o, 0);
+        return 0;
+    }
+    if (!was[k] || of[k] != at.flag) {
+        flag_draw(at.flag, dash_px[k]);
+        lv_obj_invalidate(o);
+        was[k] = 1;
+        of[k] = at.flag;
+    }
+    show(o, 1);
+    return 1;
+}
+
+/* 1: the large font has every character of @s, and it fits */
+static int large_ok(const char *s)
+{
+    for (const char *p = s; *p; p++)
+        if (!(*p >= '0' && *p <= '9') && !(*p >= 'A' && *p <= 'Z') && *p != '/' && *p != '-' && *p != ' ' && *p != '?')
+            return 0;
+    return lv_text_get_width(s, lv_strlen(s), &ui_font_call_46, 0) <= D_NAME_X - D_X - 8;
+}
+
+static void dash_build(void)
+{
+    lv_obj_t *o;
+
+    page_close();
+    pg.root = frame();
+    pg.dash = 1;
+    pg.detail = 0;
+    pg.from_dash = 0;
+    set(pg.title, tr(STR_CALL_DASH));
+
+    o = ui_box(pg.root, 6, 49, D_W, D_H);
+    ui_panel_style(o, 8, UI_PANEL, UI_PANEL_HI, UI_EDGE);
+    lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    stn_touch(o, STN_TAP, pick_dash, 0);
+    pg.edge = ui_box(o, 3, 10, 4, D_H - 20);
+    lv_obj_set_style_bg_opa(pg.edge, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(pg.edge, 2, 0);
+    pg.mode = ui_text(o, &ui_font_bold_16, UI_CYAN, "");
+    lv_obj_set_pos(pg.mode, D_X, 5);
+    pg.state = ui_text(o, &ui_font_bold_16, UI_GREEN, "");
+    lv_obj_align(pg.state, LV_ALIGN_TOP_RIGHT, -12, 5);
+    pg.none = ui_text(o, &ui_font_bold_16, UI_DIM, "");
+    lv_obj_align(pg.none, LV_ALIGN_CENTER, 0, 0);
+    pg.caller = ui_text(o, &ui_font_bold_28, UI_FG, "");
+    one_line(pg.caller, D_NAME_X - D_X - 8);
+    pg.name = ui_text(o, &ui_font_bold_18, UI_FG, "");
+    lv_obj_set_pos(pg.name, D_NAME_X, 32);
+    one_line(pg.name, D_W - D_NAME_X - 10);
+    pg.flag = flag_box(o, DASH_ROWS, D_NAME_X, 58);
+    pg.place = ui_text(o, &ui_font_semi_14, UI_DIM, "");
+    lv_obj_set_pos(pg.place, D_NAME_X, 55);
+    pg.dst = ui_text(o, &ui_font_bold_16, UI_CYAN, "");
+    lv_obj_set_pos(pg.dst, D_X, D_H - 26);
+    one_line(pg.dst, D_NAME_X - D_X - 8);
+    pg.sig = ui_text(o, &ui_font_semi_14, UI_DIM, "");
+    lv_obj_set_pos(pg.sig, D_NAME_X, D_H - 25);
+    pg.bar = lv_bar_create(o);
+    lv_obj_set_size(pg.bar, D_BAR_W, 8);
+    lv_obj_set_pos(pg.bar, D_NAME_X + 52, D_H - 20);
+    lv_bar_set_range(pg.bar, -54, 60);
+    lv_obj_set_style_radius(pg.bar, 2, 0);
+    lv_obj_set_style_radius(pg.bar, 2, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(pg.bar, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(pg.bar, ui_c(UI_KEY), 0);
+    lv_obj_set_style_bg_opa(pg.bar, LV_OPA_COVER, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(pg.bar, ui_c(UI_GREEN), LV_PART_INDICATOR);
+    pg.time = ui_text(o, &ui_font_bold_18, UI_FG, "");
+    lv_obj_align(pg.time, LV_ALIGN_BOTTOM_RIGHT, -12, -5);
+
+    for (int r = 0; r < DASH_ROWS; r++) {
+        o = ui_box(pg.root, 6, 158 + r * 19, D_W, 19);
+        lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
+        stn_touch(o, STN_TAP, pick_heard, r);
+        pg.heard[r].shown = -1;
+        pg.heard[r].ago = cell(o, &ui_font_semi_12, UI_DIM, 8, 40);
+        pg.heard[r].mode = cell(o, &ui_font_semi_12, UI_CYAN, 52, 58);
+        pg.heard[r].flag = flag_box(o, r, 114, 4);
+        pg.heard[r].caller = cell(o, &ui_font_bold_16, UI_FG, 136, 98);
+        pg.heard[r].name = cell(o, &ui_font_semi_14, UI_FG, D_NAME_X, 128);
+        pg.heard[r].dst = cell(o, &ui_font_semi_14, UI_DIM, 368, 96);
+    }
+    ui_softkeys_set(pg.keys, 0, tr(STR_RADIO_HISTORY), 0, false);
+    for (int i = 1; i < 4; i++) {
+        ui_softkeys_set(pg.keys, i, "", 0, false);
+        ui_softkeys_enable(pg.keys, i, false);
+    }
+    ui_softkeys_set(pg.keys, 4, tr(STR_STN_INFO_KEY), 0, false);
+    ui_softkeys_return(pg.keys, 5);
+}
+
+static void dash_update(void)
+{
+    struct call_entry e;
+    struct desc d;
+    const lv_font_t *font;
+    char t[48], t2[16];
+    int have = now_on || call_log_get(0, &e), from = now_active ? 0 : 1, net, text, w;
+
+    if (now_on)
+        e = live;
+    /* the caller */
+    text = now_active ? UI_FG : UI_DIM;
+    if (!have) {
+        lv_memzero(&e, sizeof e);
+        lv_memzero(&d, sizeof d);
+    } else {
+        describe(&e, &d);
+    }
+    lv_obj_set_style_bg_color(pg.edge, ui_c(now_active ? UI_GREEN : UI_KEY), 0);
+    set(pg.mode, "");
+    if (have) {
+        lv_snprintf(t, sizeof t, "%s%s%s", mode_name(e.mode), d.extra[0] ? "   " : "", d.extra);
+        set(pg.mode, t);
+    }
+    net = now_on ? now_net : 0;
+    if (!have)
+        set(pg.state, "");
+    else if (now_active)
+        set(pg.state, net ? tr(STR_CALL_DASH_NET) : tr(STR_CALL_DASH_AIR));
+    else if (now_on)
+        set(pg.state, tr(STR_CALL_NOW));
+    else {
+        ago(t, sizeof t, &e);
+        set(pg.state, t);
+    }
+    set_colour(pg.state, now_active ? UI_GREEN : UI_DIM);
+    font = d.caller[0] && large_ok(d.caller) ? &ui_font_call_46 : &ui_font_bold_28;
+    if (lv_obj_get_style_text_font(pg.caller, 0) != font) {
+        lv_obj_set_style_text_font(pg.caller, font, 0);
+        one_line(pg.caller, D_NAME_X - D_X - 8);
+    }
+    lv_obj_set_pos(pg.caller, D_X, font == &ui_font_call_46 ? 34 : 38);
+    set(pg.caller, !have ? "" : d.caller[0] ? d.caller : "?");
+    set_colour(pg.caller, text);
+    set(pg.name, have ? d.name : "");
+    set_colour(pg.name, text);
+    w = have && flag_set(pg.flag, DASH_ROWS, d.caller) ? FLAG_W + 8 : 0;
+    if (!have)
+        show(pg.flag, 0);
+    set(pg.none, have ? "" : tr(STR_CALL_DASH_NONE));
+    set(pg.place, have ? d.place : "");
+    set_colour(pg.place, have && d.place_msg ? UI_AMBER : UI_DIM);
+    lv_obj_set_y(pg.place, have && d.name[0] ? 55 : 42);        /* no name: in the middle */
+    lv_obj_set_y(pg.flag, have && d.name[0] ? 58 : 45);
+    lv_obj_set_x(pg.place, D_NAME_X + w);
+    one_line(pg.place, D_W - D_NAME_X - w - 10);
+    set(pg.dst, have ? d.dst : "");
+    set_colour(pg.dst, now_active ? UI_CYAN : UI_DIM);
+    /* the signal: a call off the air alone */
+    show(pg.bar, now_active && !net && now_sig > -128);
+    if (now_active && !net && now_sig > -128) {
+        s_units(t2, sizeof t2, now_sig);
+        set(pg.sig, t2);
+        lv_bar_set_value(pg.bar, now_sig, LV_ANIM_OFF);
+    } else {
+        set(pg.sig, "");
+    }
+    if (have) {
+        duration(t2, sizeof t2, now_on ? now_len_s : e.len_s);
+        set(pg.time, t2);
+    } else {
+        set(pg.time, "");
+    }
+    set_colour(pg.time, text);
+
+    /* the last heard, without the one above */
+    for (int r = 0; r < DASH_ROWS; r++) {
+        int is = have && call_log_get(from + r, &e);
+
+        pg.heard[r].shown = is ? from + r : -1;
+        if (!is) {
+            set(pg.heard[r].ago, "");
+            set(pg.heard[r].mode, "");
+            set(pg.heard[r].caller, "");
+            set(pg.heard[r].name, "");
+            set(pg.heard[r].dst, "");
+            show(pg.heard[r].flag, 0);
+            continue;
+        }
+        describe(&e, &d);
+        ago(t, sizeof t, &e);
+        set(pg.heard[r].ago, t);
+        set(pg.heard[r].mode, mode_name(e.mode));
+        set(pg.heard[r].caller, d.caller[0] ? d.caller : "?");
+        set(pg.heard[r].name, d.place_msg ? d.place : d.name);
+        set_colour(pg.heard[r].name, d.place_msg ? UI_AMBER : UI_FG);
+        set(pg.heard[r].dst, d.dst);
+        flag_set(pg.heard[r].flag, r, d.caller);
+    }
+}
+
 /* at the next update (the FUNC popup's tile asks from its own touch) */
 void call_ui_history_open(void)
 {
     pg.want = W_LIST;
     pg.sel = pg.top = 0;
+    pg.from_dash = 0;
+}
+
+void call_ui_dash_open(void)
+{
+    pg.want = W_DASH;
 }
 
 int call_ui_input(const struct input_event *e)
 {
     if (!pg.root)
         return 0;
+    if (e->type == INPUT_DIAL && pg.dash)
+        return 0;                       /* the dashboard: the radio's, as on the main screen */
     if (e->type == INPUT_DIAL && e->id == DIAL_MAIN) {
         static int counts;              /* a step a detent (4 counts) */
 
@@ -997,7 +1294,7 @@ int call_ui_input(const struct input_event *e)
         if (ui_popup_is_open())
             return 0;                   /* the station page over this one: EXIT is its (radio_ui.c) */
         if (e->value)
-            go(pg.detail ? W_LIST : W_CLOSE);
+            go(pg.dash ? W_CLOSE : pg.detail ? W_LIST : pg.from_dash ? W_DASH : W_CLOSE);
         return 1;
     }
     return 0;
@@ -1092,14 +1389,20 @@ void call_ui_update(uint32_t hz, int dv, int sig_db)
         call_log_add(&e);
     }
 
-    on = dv && mode != CALL_SHOW_OFF && (c.have_ids || c.text[CALL_T_SRC][0]) &&
-         (c.active || now - c.last_ms < HOLD_MS);
-    live_on = on;
-    if (on) {
+    now_on = (dv || c.net) && (c.have_ids || c.text[CALL_T_SRC][0]) && (c.active || now - c.last_ms < HOLD_MS);
+    now_active = now_on && c.active;
+    now_net = c.net || hotspot_takes_rf();
+    now_sig = sig_db;
+    if (now_on) {
         call_log_make(&c, hz, peak, &e);
         live = e;
+        now_len_s = ((c.active ? now : c.last_ms) - c.start_ms) / 1000;
+    }
+    on = now_on && dv && mode != CALL_SHOW_OFF;
+    live_on = on;
+    if (on) {
         describe(&e, &d);
-        duration(t, sizeof t, ((c.active ? now : c.last_ms) - c.start_ms) / 1000);
+        duration(t, sizeof t, now_len_s);
         if (mode == CALL_SHOW_CARD && card.box)
             update_card(&e, &d, t, c.active);
     }
@@ -1113,12 +1416,16 @@ void call_ui_update(uint32_t hz, int dv, int sig_db)
             ui_popup_close();           /* opened from the FUNC popup */
         if (pg.want == W_CLOSE)
             page_close();
+        else if (pg.want == W_DASH)
+            dash_build();
         else
             page_build(pg.want == W_DETAIL);
         pg.want = W_STAY;
     }
     if (pg.root) {                      /* a history page: as the list is now */
-        if (pg.detail)
+        if (pg.dash)
+            dash_update();
+        else if (pg.detail)
             detail_update();
         else
             list_update();
@@ -1144,7 +1451,7 @@ int call_ui_web(int i, struct call_web *o)
 
     lv_memzero(o, sizeof *o);
     if (i < 0) {
-        if (!live_on || !call_rx_get(&c) || !c.active)
+        if (!now_on || !call_rx_get(&c) || !c.active)
             return 0;
         e = live;
         o->on = 1;

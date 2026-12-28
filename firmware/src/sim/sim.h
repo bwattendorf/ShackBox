@@ -27,6 +27,7 @@ void sim_dvcall(int on, uint32_t src, uint32_t dst, int group, int crypt);
 /* ... a call to this radio's own call or ID, which it sets (the script's
  * "callme"): @mode CALL_*, @from a call sign or an ID, as the mode has */
 void sim_callme(int mode, const char *from, int crypt, int net);
+void sim_heard(int mode, const char *from, const char *to, const char *msg, int net);
 
 /* the fake hardware (fake_hw.c) */
 extern int sim_card_lang;               /* -l: the card's LANG.TXT chosen (SET > Display > Language) */

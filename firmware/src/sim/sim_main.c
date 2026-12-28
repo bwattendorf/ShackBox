@@ -296,6 +296,7 @@ static void tenth(void)
     case UI_REQ_DEMO:   radio_ui_demo(1); break;
     case UI_REQ_NODEMO: radio_ui_demo(0); break;
     case UI_REQ_HISTORY: radio_ui_show(); call_ui_history_open(); break;
+    case UI_REQ_DASH: radio_ui_show(); call_ui_dash_open(); break;
     }
     ui_request = UI_REQ_NONE;
     if (ui_layout_state == UI_LAYOUT_WANTED) {
@@ -654,6 +655,20 @@ int sim_command(char *line)
         }
         sim_dvcall(1, (uint32_t)atol(argv[1]), (uint32_t)atol(argv[2]), group, crypt);
         return 0;
+    }
+    if (same_text(argv[0], "heard") && argc >= 4) {   /* heard dmr 3027527 91 [net]; heard dstar VA3BPF CQCQCQ [msg TEXT] */
+        static const struct { const char *name; int mode; } M[] = {
+            { "dstar", CALL_DSTAR }, { "dmr", CALL_DMR }, { "ysf", CALL_YSF }, { "p25", CALL_P25 },
+            { "nxdn", CALL_NXDN96 }, { "m17", CALL_M17 },
+        };
+        int net = argc >= 5 && same_text(argv[4], "net"), msg = argc >= 6 && same_text(argv[4], "msg");
+
+        for (unsigned i = 0; i < sizeof M / sizeof M[0]; i++)
+            if (same_text(argv[1], M[i].name)) {
+                sim_heard(M[i].mode, argv[2], argv[3], msg ? argv[5] : "", net);
+                return 0;
+            }
+        goto usage;
     }
     if (same_text(argv[0], "callme") && argc >= 2) {  /* callme dstar Q0ABC [crypt] [net]; callme off: call alert */
         static const struct { const char *name; int mode; } M[] = {

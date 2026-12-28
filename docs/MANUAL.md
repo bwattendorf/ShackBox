@@ -1904,6 +1904,19 @@ page. See [RPT.CSV](#rptcsv). Status: **PC-tested, radio check pending**.
 MENU > CS: the D-STAR call sign settings UR, R1, R2, MY and Note, with EDIT,
 CQ, RX>CS (the last caller heard) and DIRECT (simplex). Status: **PC-tested, radio check pending**.
 
+#### DV DASHBOARD
+
+QUICK > DV DASHBOARD in the digital voice modes, or **DASHBOARD** at the top
+left of the RX HISTORY: who is talking, to be read across the shack. The call
+sign (or the ID) is as large as fits, with the mode, the time slot, colour code
+or NAC, the country's flag from the call sign, the name and place when they are
+known, a D-STAR message in amber, the talk group, the signal and how long the
+call has lasted. **ON AIR** is a call your receiver hears, **NETWORK** one that
+comes over the hotspot. Between calls the last one stays, dim. Under it are the
+last four heard; a touch on any of them opens its station page. The MAIN dial
+goes on tuning the radio. **HISTORY** opens the whole list, EXIT closes the page.
+It never transmits. Status: PC-tested, radio check pending.
+
 #### CD (RX HISTORY)
 
 MENU > CD, or QUICK > RX History: the last 100 digital voice calls (mode,

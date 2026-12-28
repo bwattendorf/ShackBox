@@ -48,6 +48,7 @@ extern lv_font_t ui_font_semi_14;       /* secondary text */
 extern lv_font_t ui_font_bold_16;       /* values, chips, tile names */
 extern lv_font_t ui_font_bold_18;       /* titles */
 extern lv_font_t ui_font_bold_28;       /* the caller's callsign on the call card */
+extern const lv_font_t ui_font_call_46; /* ... on the DV dashboard: A-Z, 0-9, "/- ?" only */
 LV_FONT_DECLARE(ui_font_freq_60)        /* digits and '.', all digits one width */
 LV_FONT_DECLARE(ui_font_freq_36)
 

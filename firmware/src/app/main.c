@@ -458,6 +458,7 @@ static void gui_task(void *arg)
             case UI_REQ_DEMO:   radio_ui_demo(1); break;
             case UI_REQ_NODEMO: radio_ui_demo(0); break;
             case UI_REQ_HISTORY: radio_ui_show(); call_ui_history_open(); break;
+            case UI_REQ_DASH: radio_ui_show(); call_ui_dash_open(); break;
             }
             ui_request = UI_REQ_NONE;
             if (ui_layout_state == UI_LAYOUT_WANTED) {         /* "ui reload", start-up */

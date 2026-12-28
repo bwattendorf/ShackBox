@@ -1462,6 +1462,11 @@ enum str_id {
     STR_CALL_NOW,
     STR_CALL_RX,
     STR_CALL_RX_HISTORY,
+    STR_CALL_DASH,
+    STR_CALL_DASH_KEY,
+    STR_CALL_DASH_AIR,
+    STR_CALL_DASH_NET,
+    STR_CALL_DASH_NONE,
     STR_CALL_AGO,
     STR_CALL_MODE,
     STR_CALL_CALLER,
@@ -4080,7 +4085,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2780
+#define STR_N_BASE 2785
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5540,6 +5545,11 @@ enum str_id {
 #define STR_CALL_NOW_EN "now"
 #define STR_CALL_RX_EN "RX"
 #define STR_CALL_RX_HISTORY_EN "RX HISTORY"
+#define STR_CALL_DASH_EN "DV DASHBOARD"
+#define STR_CALL_DASH_KEY_EN "DASHBOARD"
+#define STR_CALL_DASH_AIR_EN "ON AIR"
+#define STR_CALL_DASH_NET_EN "NETWORK"
+#define STR_CALL_DASH_NONE_EN "No calls heard yet"
 #define STR_CALL_AGO_EN "AGO"
 #define STR_CALL_MODE_EN "MODE"
 #define STR_CALL_CALLER_EN "CALLER"
@@ -9612,6 +9622,11 @@ static const char *const lang_key_names[STR_N] = {
     "CALL_NOW",
     "CALL_RX",
     "CALL_RX_HISTORY",
+    "CALL_DASH",
+    "CALL_DASH_KEY",
+    "CALL_DASH_AIR",
+    "CALL_DASH_NET",
+    "CALL_DASH_NONE",
     "CALL_AGO",
     "CALL_MODE",
     "CALL_CALLER",
