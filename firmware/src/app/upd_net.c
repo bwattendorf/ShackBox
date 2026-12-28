@@ -1,4 +1,6 @@
 /* The online update's Wi-Fi transport: see upd_net.h */
+#include "FreeRTOS.h"
+#include "heap_room.h"
 #include "https_get.h"
 #include "lib.h"
 #include "tcp_stream.h"
@@ -314,7 +316,8 @@ took:
     if (n->left > 0)
         n->left -= (int32_t)room;
     n->got += room;
-    n->got_all += room;
+    if (!n->z)
+        n->got_all += room;
     return (int)room;
 }
 
@@ -331,7 +334,7 @@ static int ask(struct upd_net *n)
     for (;;) {
         n->from = n->got;
         n->tries++;
-        if (!get(n, n->size - n->from, 1))
+        if (!get(n, n->size - n->from, n->sized))
             return 0;
         if (n->tries >= UPD_NET_TRIES || !passing(n->err))
             return -1;
@@ -340,16 +343,45 @@ static int ask(struct upd_net *n)
     }
 }
 
-int upd_net_read(void *ctx, uint8_t *buf, uint32_t room)
+/* the file's bytes as the server has them */
+static int read_raw(struct upd_net *n, uint8_t *buf, uint32_t room)
 {
-    struct upd_net *n = ctx;
-
     for (;;) {
         int k = read_some(n, buf, room);
 
         if (k >= 0 || !n->size || n->got >= n->size || n->tries >= UPD_NET_TRIES || !passing(n->err) || ask(n))
             return k;
     }
+}
+
+static int next_in(void *ctx)
+{
+    struct upd_net *n = ctx;
+
+    if (n->z->in_at >= n->z->in_n) {
+        n->z->in_at = 0;
+        n->z->in_n = read_raw(n, n->z->in, sizeof n->z->in);
+        if (n->z->in_n <= 0) {
+            if (!n->z->in_n)
+                net_fail(n, UPN_BAD_ANSWER);    /* it ends before what is packed does */
+            n->z->in_n = 0;
+            return -1;
+        }
+    }
+    return n->z->in[n->z->in_at++];
+}
+
+int upd_net_read(void *ctx, uint8_t *buf, uint32_t room)
+{
+    struct upd_net *n = ctx;
+    int k;
+
+    if (!n->z)
+        return read_raw(n, buf, room);
+    k = inflate_read(&n->z->f, buf, room);
+    if (k > 0)
+        n->got_all += (uint32_t)k;      /* what it unpacks to: the manifest's sizes */
+    return k == INF_BAD ? net_fail(n, UPN_BAD_ANSWER) : k < 0 ? -1 : k;
 }
 
 void upd_net_close(void *ctx)
@@ -359,6 +391,9 @@ void upd_net_close(void *ctx)
     if (n->open)
         tcp_stream_close();
     n->open = 0;
+    if (n->z)
+        vPortFree(n->z);
+    n->z = 0;
 }
 
 static void folder(const struct upd_net *n, char *out, int room, const char *file)
@@ -373,6 +408,7 @@ int upd_net_manifest(void *ctx, uint8_t *buf, uint32_t room, uint32_t *len)
 
     *len = 0;
     folder(n, n->path, sizeof n->path, UPD_NET_MANIFEST);
+    upd_net_close(n);
     n->size = n->from = 0;
     if (get(n, room, 0))
         return -1;
@@ -407,10 +443,32 @@ int upd_net_open(void *ctx, uint32_t index, const char *card_path, uint32_t size
         if (!((*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '/' || *p == '.' || *p == '_' ||
               *p == '-'))
             return net_fail(n, UPN_BAD_ANSWER);     /* the planner's 8.3 paths only */
-    folder(n, n->path, sizeof n->path, card_path);
+    upd_net_close(n);
     n->size = size;                     /* one connection of many failing must not end the whole download */
     n->got = 0;
     n->tries = 0;
+    if (!n->no_packed && heap_room(sizeof *n->z) && (n->z = pvPortMalloc(sizeof *n->z))) {
+        folder(n, n->path, sizeof n->path, card_path);
+        format(n->path + strlen(n->path), sizeof n->path - strlen(n->path), "%s", UPD_NET_PACKED);
+        n->sized = 0;
+        if (!ask(n) && n->left > 0) {
+            n->size = (uint32_t)n->left;        /* its own size: what a cut one's rest must be of */
+            n->sized = 1;
+            n->z->in_n = n->z->in_at = 0;
+            inflate_init(&n->z->f, next_in, n);
+            n->packed_seen = 1;
+            return 0;
+        }
+        if (n->err != UPN_OK && !(n->err == UPN_HTTP && n->http == 404) && n->err != UPN_SIZE && n->err != UPN_TOO_BIG)
+            return -1;                  /* the link, not the file (upd_net_close: the memory) */
+        n->no_packed = !n->packed_seen;     /* one file without does not end it for the rest */
+        upd_net_close(n);
+        n->size = size;
+        n->got = 0;
+        n->tries = 0;
+    }
+    folder(n, n->path, sizeof n->path, card_path);
+    n->sized = 1;
     return ask(n);
 }
 

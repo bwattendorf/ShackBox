@@ -117,6 +117,10 @@ int upd_mixed(void);
 /* 1 once an install or a way back is done and the restart is due: the
  * program running is not the card's any more. */
 int upd_card_changed(void);
+/* the card was opened again under a download (maybe another card): its open
+ * file is let go as it is, nothing more is written or deleted, and the
+ * marker stays on the card it was for: that card's next start mends it */
+void upd_card_gone(void);
 
 /* Bytes of the work memory the planner takes (a multiple of 4). */
 uint32_t upd_plan_size(void);

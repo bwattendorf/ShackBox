@@ -2387,6 +2387,10 @@ enum str_id {
     STR_UPD_R_CARD,
     STR_UPD_R_ABORTED,
     STR_UPD_H_TX,
+    STR_UPD_H_BACKGROUND,
+    STR_UPD_POP_READY,
+    STR_UPD_POP_STOPPED,
+    STR_UPD_POP_OPEN,
     STR_UPD_H_WIFI,
     STR_UPD_H_BATTERY,
     STR_UPD_H_MENDED,
@@ -3939,7 +3943,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2639
+#define STR_N_BASE 2643
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -6324,6 +6328,10 @@ enum str_id {
 #define STR_UPD_R_CARD_EN "Stopped: card error %d; the old version is kept"
 #define STR_UPD_R_ABORTED_EN "Stopped; the old version is kept"
 #define STR_UPD_H_TX_EN "Transmit is ON: turn it OFF (SET > Function > Transmit) to update"
+#define STR_UPD_H_BACKGROUND_EN "You may leave this page: a message tells when it is done. No TX until then"
+#define STR_UPD_POP_READY_EN "Update ready: downloaded and checked.\nOPEN its page to install it."
+#define STR_UPD_POP_STOPPED_EN "The update is not downloaded.\n%s"
+#define STR_UPD_POP_OPEN_EN "OPEN"
 #define STR_UPD_H_WIFI_EN "Wi-Fi is not joined: SET > WLAN Set"
 #define STR_UPD_H_BATTERY_EN "Battery low: charge it or connect power to update"
 #define STR_UPD_H_MENDED_EN "This start mended a cut update: the old version runs"
@@ -10255,6 +10263,10 @@ static const char *const lang_key_names[STR_N] = {
     "UPD_R_CARD",
     "UPD_R_ABORTED",
     "UPD_H_TX",
+    "UPD_H_BACKGROUND",
+    "UPD_POP_READY",
+    "UPD_POP_STOPPED",
+    "UPD_POP_OPEN",
     "UPD_H_WIFI",
     "UPD_H_BATTERY",
     "UPD_H_MENDED",

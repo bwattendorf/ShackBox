@@ -13,7 +13,8 @@
 
 /* the page under @root's title bar (@top high); @exit: the return key */
 void upd_ui_build(lv_obj_t *root, int top, void (*exit)(void));
-void upd_ui_update(void);               /* often, while it is open */
+void upd_ui_update(void);
+void upd_ui_watch(void);                 /* every turn of the screen, whatever page is open */               /* often, while it is open */
 void upd_ui_closed(void);               /* @root deleted */
 
 #endif

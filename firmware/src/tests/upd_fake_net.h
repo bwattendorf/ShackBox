@@ -43,6 +43,7 @@ static struct {
     int hold_after_close;               /* ... how many after each close */
     /* what happened */
     int opens, closes, secure, requests, ranges;
+    int no_pack;                        /* packed files asked for and not there */
     uint16_t port;
     char host[64];
     char req[1024];
@@ -144,11 +145,15 @@ static void fs_answer_now(void)
         memcpy(fs.path, p + 4, (size_t)(e - p - 4));
         fs.path[e - p - 4] = 0;
     }
-    if (fs.requests < 16)
-        snprintf(fs.paths[fs.requests], sizeof fs.paths[0], "%s", fs.path);
-    fs.requests++;
     if (fs_route)
         fs_route(fs.path, &a);
+    if (a.status == 404 && strlen(fs.path) > 4 && !strcmp(fs.path + strlen(fs.path) - 4, ".DFZ")) {
+        fs.no_pack++;                   /* a server without packed files: the plain one is asked for next */
+    } else {
+        if (fs.requests < 16)
+            snprintf(fs.paths[fs.requests], sizeof fs.paths[0], "%s", fs.path);
+        fs.requests++;
+    }
     if ((p = fs_strstr(fs.req, "\r\nRange: bytes=")) && a.status == 200 && !fs.no_range) {
         uint32_t from = (uint32_t)strtoul(p + 15, 0, 10);
 

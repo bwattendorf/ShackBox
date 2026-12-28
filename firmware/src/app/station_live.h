@@ -39,4 +39,9 @@ int station_mode(const char *name);
 /* a span the page may set: 1 */
 int station_span_ok(int khz);
 
+/* station_radio.c: the radio as it is; 1 while it transmits or is about to
+ * (tuning would move a signal on the air) */
+void station_now(struct station_now *n, uint32_t sweeps);
+int station_on_air(void);
+
 #endif

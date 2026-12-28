@@ -1266,6 +1266,19 @@ static void ask(const char *text, const char *yes, void (*on_yes)(void))
     ask_yes = on_yes;
 }
 
+static void open_update(void)
+{
+    menu_ui_ask(P_UPDATE, 0);
+}
+
+int menu_ui_update_said(const char *text, const char *open)
+{
+    if (ask_box)
+        return -1;
+    ask(text, open, open_update);
+    return 0;
+}
+
 static void build_gps(void)
 {
     pg.root = frame(0, tr(STR_MENU_GPS));
@@ -3479,6 +3492,7 @@ void menu_ui_update(int dv)
     int a = asked;
     const char *n = note_asked;
 
+    upd_ui_watch();
     pg.dv = dv;
     if (a) {
         asked = 0;

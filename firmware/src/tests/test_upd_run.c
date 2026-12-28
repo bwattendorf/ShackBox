@@ -27,6 +27,9 @@ extern uint32_t unit_seq;
 extern int unit_tx_on, unit_restarts, unit_heap_short, unit_card_work, unit_worked, unit_keyed;
 void unit_power_off(void);
 int unit_holds_work(void);
+void unit_run_all(void (*between)(void));
+extern uint32_t unit_lent_turns;
+extern volatile uint32_t card_opens;
 
 /* the TEST key the radio trusts: 0 if tools/upd_testsign.py did not run */
 static int test_key(void)
@@ -228,7 +231,7 @@ static void test_transmit_on(void)
     start();
     radio_vd_mv = 7400;
     CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
-    upd_run_poll();
+    unit_run_all(0);
     upd_run_status(&s);
     CHECK_EQ(s.result, -7);
     CHECK_EQ(which_set(&r1, &r2), 2);
@@ -241,7 +244,7 @@ static void test_transmit_on(void)
     unit_heap_short = 1;
     unit_worked = 0;
     CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
-    upd_run_poll();
+    unit_run_all(0);
     upd_run_status(&s);
     CHECK_EQ(s.result, UPD_E_NOMEM);
     CHECK_EQ(unit_worked, 1);
@@ -250,12 +253,12 @@ static void test_transmit_on(void)
     /* a restart that did not come (BOOT.BIN not loaded: remote_task.c lets
        key-ups go on): the next job is a new one, and ends */
     CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
-    upd_run_poll();
+    unit_run_all(0);
     CHECK_EQ(unit_restarts, 1);
     CHECK_EQ(unit_card_work, 1);
     unit_card_work = 0;
     CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
-    upd_run_poll();
+    unit_run_all(0);
     upd_run_status(&s);
     CHECK(s.result < 0);                /* nothing to go back to */
     CHECK_EQ(unit_restarts, 1);
@@ -269,7 +272,7 @@ static void test_transmit_on(void)
         writes = 0;
         (how ? (void)(unit_keyed = 1) : (void)(radio_tx.on = 1));
         CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
-        upd_run_poll();
+        unit_run_all(0);
         upd_run_status(&s);
         CHECK_EQ(s.result, -7);
         CHECK_EQ(writes, 0);
@@ -277,7 +280,7 @@ static void test_transmit_on(void)
         CHECK_EQ(unit_card_work, 0);
         radio_tx.on = unit_keyed = 0;
         CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
-        upd_run_poll();
+        unit_run_all(0);
         CHECK_EQ(unit_restarts, 1);
         CHECK_EQ(unit_card_work, 1);
         CHECK(back_to_r1(1));
@@ -294,26 +297,26 @@ static void test_go_back(void)
     updated(0);
     start();
     CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
-    upd_run_poll();
+    unit_run_all(0);
     upd_run_status(&s);
     CHECK_EQ(s.result, -6);             /* not measured: not known to be enough */
     CHECK_EQ(which_set(&r1, &r2), 2);
     radio_vd_mv = 7400;
     unit_tx_on = 1;
     CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
-    upd_run_poll();
+    unit_run_all(0);
     upd_run_status(&s);
     CHECK_EQ(s.result, -7);
     unit_tx_on = 0;
     CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
-    upd_run_poll();
+    unit_run_all(0);
     upd_run_status(&s);
     CHECK_EQ(s.result, 0);
     CHECK_EQ(unit_restarts, 1);
     CHECK(back_to_r1(0));
     CHECK(fsck());
     CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
-    upd_run_poll();
+    unit_run_all(0);
     upd_run_status(&s);
     CHECK_EQ(s.result, -8);             /* nothing more to go back to */
 
@@ -499,7 +502,7 @@ static void test_count_left(void)
     CHECK_EQ(count(), 2);
     radio_vd_mv = 7400;
     CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
-    upd_run_poll();
+    unit_run_all(0);
     CHECK(back_to_r1(1));
     /* and one from an older program: gone before the next trial begins */
     bookkeeping_path(p, sizeof p, SDP_UPD_TRYCNT);
@@ -535,10 +538,10 @@ static void test_confirm(void)
         net_serve(&r3);
         upd_end();                      /* net_serve's own session */
         CHECK_EQ(upd_run_ask(UPR_CHECK, 0), 0);
-        upd_run_poll();
+        unit_run_all(0);
         if (get) {
             CHECK_EQ(upd_run_ask(UPR_GET, 0), 0);
-            upd_run_poll();
+            unit_run_all(0);
         }
         upd_run_status(&s);
         CHECK_EQ(s.result, 0);
@@ -549,7 +552,7 @@ static void test_confirm(void)
         CHECK(unit_holds_work());
         CHECK_EQ(upd_downloaded(), get);
         CHECK_EQ(upd_run_ask(UPR_INSTALL, 0), 0);
-        upd_run_poll();
+        unit_run_all(0);
         upd_run_status(&s);
         CHECK_EQ(s.result, 0);
         CHECK_EQ(which_set(&r2, &r3), 2);
@@ -598,9 +601,9 @@ static void test_two_trials(void)
     net_serve(&r3);
     upd_end();
     CHECK_EQ(upd_run_ask(UPR_CHECK, 0), 0);
-    upd_run_poll();
+    unit_run_all(0);
     CHECK_EQ(upd_run_ask(UPR_INSTALL, 0), 0);
-    upd_run_poll();
+    unit_run_all(0);
     upd_run_status(&s);
     CHECK_EQ(s.result, 0);
     CHECK_EQ(unit_restarts, 1);         /* asked for, not done yet */
@@ -655,7 +658,7 @@ static void test_lost_writes(int cut, int record)
         if (on_card(SDP_UPD_KEPT)) {    /* left over: no way "back" with it */
             radio_vd_mv = 7400;
             CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
-            upd_run_poll();
+            unit_run_all(0);
             CHECK_EQ(upd_run_result(), -8);
             left++;
         }
@@ -1075,24 +1078,170 @@ static void test_offer_kept(void)
     unit_seq = 1;
     radio_vd_mv = 7400;
     CHECK_EQ(upd_run_ask(UPR_CHECK, 0), 0);
-    upd_run_poll();
+    unit_run_all(0);
     upd_run_status(&a);
     CHECK(a.offered);
     CHECK_EQ(a.info.seq, 2);
     CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
-    upd_run_poll();
+    unit_run_all(0);
     upd_run_status(&b);
     CHECK_EQ(b.result, -8);
     CHECK(b.offered);
     CHECK_EQ(b.info.seq, 2);
     CHECK_EQ(b.info.verdict, a.info.verdict);
     CHECK_EQ(upd_run_ask(UPR_GET, 0), 0);
-    upd_run_poll();
+    unit_run_all(0);
     CHECK_EQ(upd_run_result(), 0);
     CHECK_EQ(upd_run_ask(UPR_INSTALL, 0), 0);
-    upd_run_poll();
+    unit_run_all(0);
     CHECK_EQ(upd_run_result(), 0);
     CHECK_EQ(which_set(&r1, &r2), 2);
+}
+
+/* DOWNLOAD in the background: the other card jobs go on in every turn it
+ * lends the card, on the same card, and neither harms the other's files */
+static uint32_t wrote, swap_at;
+static struct fat_stream other;
+static uint8_t part64[65536] __attribute__((aligned(4)));
+
+static void other_jobs(void)
+{
+    uint32_t dir, size;
+    char line[16];
+    int n;
+
+    n = format(line, sizeof line, "%u\r\n", (unsigned)wrote);
+    CHECK_EQ(fat_find_in(0, "IC-705", 1, &dir, &size), 0);
+    CHECK_EQ(fat_append(dir, "OTHER.TXT", (const uint8_t *)line, (uint32_t)n, 0x5B99, 0x6123), 0);
+    if (wrote < 3)                      /* and a recording under way, in parts */
+        CHECK_EQ(fat_stream_add(&other, part64, sizeof part64), 0);
+    wrote++;
+}
+
+static void swap_card(void)
+{
+    if (unit_lent_turns == swap_at)
+        card_opens++;
+}
+
+static void test_background(void)
+{
+    static uint8_t seen[1 << 20] __attribute__((aligned(4)));
+    struct upd_run_status s;
+    uint32_t dir, cl, size, n = 0;
+
+    r1_card(1, 0);
+    net_serve(&r2);
+    upd_end();
+    unit_seq = 1;
+    radio_vd_mv = 7400;
+    memset(&other, 0, sizeof other);
+    memset(part64, 0x5A, sizeof part64);
+    wrote = unit_lent_turns = 0;
+    CHECK_EQ(upd_run_ask(UPR_CHECK, 0), 0);
+    unit_run_all(0);
+    CHECK_EQ(unit_lent_turns, 0);       /* CHECK never lends */
+    CHECK_EQ(upd_run_ask(UPR_GET, 0), 0);
+    unit_run_all(other_jobs);
+    upd_run_status(&s);
+    CHECK_EQ(s.result, 0);
+    CHECK_EQ(s.downloaded, 1);
+    CHECK_EQ(s.ended, 2);
+    CHECK(unit_lent_turns >= 4);        /* once a file at least */
+    CHECK(wrote >= 1);
+    CHECK_EQ(unit_card_work, 0);        /* key-ups may go on after it */
+    CHECK_EQ(fat_find_in(0, "IC-705", 1, &dir, &size), 0);
+    CHECK_EQ(fat_stream_end(&other, dir, "OTHER.WAV", 0x5B99, 0x6123), 0);
+    CHECK_EQ(fat_find_in(dir, "OTHER.WAV", 0, &cl, &size), 0);
+    CHECK_EQ(size, (wrote < 3 ? wrote : 3) * sizeof part64);
+    CHECK_EQ(fat_load(cl, size, seen, sizeof seen), 0);
+    for (uint32_t i = 0; i < size; i++)
+        n += seen[i] == 0x5A;
+    CHECK_EQ(n, size);
+    CHECK_EQ(fat_find_in(dir, "OTHER.TXT", 0, &cl, &size), 0);
+    CHECK_EQ(fat_load(cl, size, seen, sizeof seen), 0);
+    n = 0;
+    for (uint32_t i = 0; i < size; i++)
+        n += seen[i] == '\n';
+    CHECK_EQ(n, wrote);
+    CHECK(fsck());
+    CHECK_EQ(upd_run_ask(UPR_INSTALL, 0), 0);
+    unit_run_all(0);
+    CHECK_EQ(upd_run_result(), 0);
+    CHECK_EQ(which_set(&r1, &r2), 2);
+    CHECK(fsck());
+
+    /* the card opened again under it, at one turn and another: it stops,
+       writes no more, and the next start clears up */
+    for (uint32_t at = 1; at < 8; at++) {
+        r1_card(1, 0);
+        net_serve(&r2);
+        upd_end();
+        unit_seq = 1;
+        radio_vd_mv = 7400;
+        CHECK_EQ(upd_run_ask(UPR_CHECK, 0), 0);
+        unit_run_all(0);
+        unit_lent_turns = 0;
+        swap_at = at;
+        CHECK_EQ(upd_run_ask(UPR_GET, 0), 0);
+        unit_run_all(swap_card);
+        upd_run_status(&s);
+        if (at <= 4)
+            CHECK(s.result < 0);
+        if (s.downloaded)
+            continue;                   /* over before that turn */
+        CHECK_EQ(unit_card_work, 0);
+        CHECK_EQ(which_set(&r1, &r2), 1);
+        start();
+        CHECK_EQ(which_set(&r1, &r2), 1);
+        CHECK(fsck());
+    }
+    power_on();
+    no_faults();
+}
+
+/* packed files that unpack to other bytes than the signed manifest's: that
+ * DOWNLOAD fails, the next one asks for the plain files and is whole */
+static void test_packed_then_plain(void)
+{
+    struct upd_run_status s;
+    int packs;
+
+    r1_card(1, 0);
+    net_packed = 1;
+    net_packs = 0;
+    net_serve(&r2);
+    net_bad_file = 1;
+    upd_end();
+    unit_seq = 1;
+    radio_vd_mv = 7400;
+    CHECK_EQ(upd_run_ask(UPR_CHECK, 0), 0);
+    unit_run_all(0);
+    CHECK_EQ(upd_run_ask(UPR_GET, 0), 0);
+    unit_run_all(0);
+    upd_run_status(&s);
+    CHECK(s.result < 0);
+    CHECK_EQ(s.downloaded, 0);
+    CHECK(net_packs >= 1);
+    CHECK_EQ(which_set(&r1, &r2), 1);
+    packs = net_packs;
+    net_bad_file = -1;
+    CHECK_EQ(upd_run_ask(UPR_CHECK, 0), 0);
+    unit_run_all(0);
+    CHECK_EQ(upd_run_ask(UPR_GET, 0), 0);
+    unit_run_all(0);
+    upd_run_status(&s);
+    CHECK_EQ(s.result, 0);
+    CHECK_EQ(s.downloaded, 1);
+    CHECK_EQ(net_packs, packs);         /* not one packed */
+    CHECK_EQ(upd_run_ask(UPR_INSTALL, 0), 0);
+    unit_run_all(0);
+    CHECK_EQ(upd_run_result(), 0);
+    CHECK_EQ(which_set(&r1, &r2), 2);
+    CHECK(fsck());
+    net_packed = 0;
+    power_on();
+    no_faults();
 }
 
 /* a first online update cut, and KEPT.TXT lost: the kept files go back, what
@@ -1337,7 +1486,7 @@ static void test_no_way_back(void)
             CHECK_EQ(count(), UPD_TRIAL_BOOTS);         /* not given up */
             radio_vd_mv = 7400;
             CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
-            upd_run_poll();
+            unit_run_all(0);
             upd_run_status(&s);
             CHECK_EQ(s.result, -30);
             CHECK_EQ(which_set(&r1, &r2), 2);
@@ -1378,7 +1527,7 @@ static void test_shared(void)
     upd_radio_init(2);
     CHECK_EQ(upd_check(0), 0);          /* the console's offer */
     CHECK_EQ(upd_run_ask(UPR_CHECK, 0), 0);
-    upd_run_poll();
+    unit_run_all(0);
     upd_run_status(&s);
     CHECK_EQ(s.result, UPD_E_STATE);
     CHECK(!unit_holds_work());
@@ -1387,7 +1536,7 @@ static void test_shared(void)
     net_serve(&r3);
     upd_end();
     CHECK_EQ(upd_run_ask(UPR_CHECK, 0), 0);
-    upd_run_poll();
+    unit_run_all(0);
     CHECK(unit_holds_work());
     {
         char a0[] = "check", *argv[] = { a0 };
@@ -1407,6 +1556,23 @@ static void test_shared(void)
     up(70, 1, 1);
     CHECK_EQ(on_card(SDP_UPD_TRIAL), 0);
 }
+
+/* UPD_PART=I/N in the environment: only every Nth test from the Ith on (0
+ * the first), for N runs side by side, each in a folder of its own; without
+ * it, all */
+static int part_no;
+static int mine(void)
+{
+    const char *p = getenv("UPD_PART");
+    int i = 0, n = 1;
+
+    if (p && (sscanf(p, "%d/%d", &i, &n) != 2 || n < 1 || i < 0 || i >= n)) {
+        CHECK(!"UPD_PART is I/N");
+        return 0;
+    }
+    return part_no++ % n == i;
+}
+#define PART(test) do { if (mine()) test; } while (0)
 
 int main(void)
 {
@@ -1435,50 +1601,52 @@ int main(void)
     fresh_card();
     clean = malloc(image_size);
     memcpy(clean, image, image_size);
-    test_crash_loop();
-    test_transmit_on();
-    test_go_back();
-    test_ordinary_use();
-    test_by_hand();
-    test_count_left();
-    test_confirm();
-    test_two_trials();
-    test_lost_writes(0, 0);
-    test_lost_writes(0, 1);
-    test_lost_writes(1, 0);
-    test_lost_writes(1, 1);
-    test_lost_reads(0);
-    test_lost_reads(1);
-    test_offer_kept();
-    test_mixed_said();
-    test_mixed_cut();
-    test_mixed_ended();
-    test_off_card_error();
-    test_card_unread();
-    test_passing_error(0, 3);
-    test_passing_error(1, 3);
-    test_working();
-    test_named_unread(0, 0);
-    test_named_unread(0, 1);
-    test_named_unread(1, 0);
-    test_named_unread(1, 1);
+    PART(test_crash_loop());
+    PART(test_transmit_on());
+    PART(test_go_back());
+    PART(test_ordinary_use());
+    PART(test_by_hand());
+    PART(test_count_left());
+    PART(test_confirm());
+    PART(test_two_trials());
+    PART(test_lost_writes(0, 0));
+    PART(test_lost_writes(0, 1));
+    PART(test_lost_writes(1, 0));
+    PART(test_lost_writes(1, 1));
+    PART(test_lost_reads(0));
+    PART(test_lost_reads(1));
+    PART(test_offer_kept());
+    PART(test_background());
+    PART(test_packed_then_plain());
+    PART(test_mixed_said());
+    PART(test_mixed_cut());
+    PART(test_mixed_ended());
+    PART(test_off_card_error());
+    PART(test_card_unread());
+    PART(test_passing_error(0, 3));
+    PART(test_passing_error(1, 3));
+    PART(test_working());
+    PART(test_named_unread(0, 0));
+    PART(test_named_unread(0, 1));
+    PART(test_named_unread(1, 0));
+    PART(test_named_unread(1, 1));
     /* every 23rd read, another one at each cut; UPD_EVERY=1 in the
      * environment: every read (about an hour) */
     {
         const char *every = getenv("UPD_EVERY");
         int step = every && atoi(every) > 0 ? atoi(every) : 23;
 
-        test_cut_then_unread(0, 0, 1, step);
-        test_cut_then_unread(0, 1, 1, step);
-        test_cut_then_unread(0, 1, 0, step);
-        test_cut_then_unread(1, 0, 1, step);
-        test_cut_then_unread(1, 1, 0, step);
-        test_cut_then_unread(2, 0, 1, step);
-        test_cut_then_unread(2, 1, 0, step);
+        PART(test_cut_then_unread(0, 0, 1, step));
+        PART(test_cut_then_unread(0, 1, 1, step));
+        PART(test_cut_then_unread(0, 1, 0, step));
+        PART(test_cut_then_unread(1, 0, 1, step));
+        PART(test_cut_then_unread(1, 1, 0, step));
+        PART(test_cut_then_unread(2, 0, 1, step));
+        PART(test_cut_then_unread(2, 1, 0, step));
     }
-    test_bad_swap();
-    test_no_way_back();
-    test_shared();
+    PART(test_bad_swap());
+    PART(test_no_way_back());
+    PART(test_shared());
     unit_power_off();
     CHECK_EQ(heap_out, 0);
     CHECK_EQ(freed_live, 0);

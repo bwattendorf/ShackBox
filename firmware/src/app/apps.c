@@ -18,6 +18,7 @@
 #include "remote_task.h"
 #include "sd_paths.h"
 #include "tx_enable.h"
+#include "update.h"
 
 #undef LOG_TAG
 #define LOG_TAG "apps"
@@ -332,7 +333,7 @@ static void go(void)
     taskENTER_CRITICAL();
     memcpy(file, s.go, sizeof file);
     taskEXIT_CRITICAL();
-    why = apps_dir(&dir);
+    why = upd_working() ? "an update is downloading: try again when it is done" : apps_dir(&dir);
     if (!why && fat_find_in(dir, file, 0, &cl, &size))
         why = apps_not_there;
     if (!why)

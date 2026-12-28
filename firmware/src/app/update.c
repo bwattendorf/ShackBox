@@ -604,6 +604,13 @@ static int have_it(const char *path, uint32_t size, uint32_t chunk, struct fat_r
 
 /* The file into its temporary place, from the network, or from the card when
  * it has the same one already: the planner checks either alike. */
+static volatile int gone;               /* upd_card_gone: this download's card may not be the one in the slot */
+
+void upd_card_gone(void)
+{
+    gone = 1;
+}
+
 static int download(const struct sbx_upd_action *a)
 {
     struct fat_reader own;
@@ -635,11 +642,14 @@ static int download(const struct sbx_upd_action *a)
             else if (n && u.io->copied)
                 u.io->copied(u.io->ctx, (uint32_t)n);
             taken += n > 0 ? (uint32_t)n : 0;
+            if (gone)
+                n = -1;
         } else {
             n = u.io->file_read(u.io->ctx, u.buf + fill, chunk - fill);
         }
         if (n < 0) {                    /* the connection failed */
-            fat_stream_cancel(&s);
+            if (!gone)
+                fat_stream_cancel(&s);
             if (!mine && u.io->file_close)
                 u.io->file_close(u.io->ctx);
             return sbx_upd_download_failed_in(u.plan);
@@ -650,7 +660,8 @@ static int download(const struct sbx_upd_action *a)
             n = (int)(chunk - fill);
         sbx_upd_data_in(u.plan, u.buf + fill, (uint32_t)n, battery_ok(), transmitting());
         if (!sbx_upd_is_downloading_in(u.plan)) {    /* too long, low battery, transmitting */
-            fat_stream_cancel(&s);
+            if (!gone)
+                fat_stream_cancel(&s);
             if (!mine && u.io->file_close)
                 u.io->file_close(u.io->ctx);
             return 0;
@@ -781,6 +792,8 @@ static int act(const struct sbx_upd_action *a)
         u.restart_asked = 1;
         return 1;
     }
+    if (gone)                           /* the marker stays on its card, whose next start clears up */
+        return a->kind == SBX_UPD_DELETE;
     if (!upd_path_allowed(a->path) || ((a->kind == SBX_UPD_RENAME || a->kind == SBX_UPD_MOVE_IF ||
                                         a->kind == SBX_UPD_COPY) && !upd_path_allowed(a->path2))) {
         log_write(LOG_ERROR, TAG, "refused a card action outside the update's files: %s", a->path);
@@ -1139,7 +1152,13 @@ int upd_get(int consent)
         unmark_busy();
         return r;
     }
+    gone = 0;
     run(1);
+    if (gone) {
+        log_write(LOG_WARN, TAG, "the card was opened again under the download: stopped");
+        gone = 0;
+        return UPD_E_NOTREADY;
+    }
     if (sbx_upd_state_in(u.plan) == 2) {         /* every file in, the swap next */
         u.got = 1;
         return 0;

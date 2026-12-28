@@ -29,6 +29,7 @@ ALLOWED = {
     "app/hotspot_ui.c": "a list's age in days: shown",
     "app/hc_feed.c": "the HamClock web page's clock: shown",
     "app/qso_time.c": "a contact's time, source H: 'check time', not uploaded by itself",
+    "app/station_feed.c": "the contest's contacts an hour: shown on the station page",
     "app/startup_cw.c": "the start-up Morse's date, the speaker only",
     "app/app_cmd.c": "handed to a card app as ShackBox's time (receive and show; js8 asks the GPS)",
     "app/app_go.c": "handed to a card app, the same",

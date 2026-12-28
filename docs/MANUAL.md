@@ -850,8 +850,10 @@ when you touch it:
 2. **CHECK** shows what shackbox.app offers: its version, size, whether it
    is newer than yours, and a line of notes.
 3. **DOWNLOAD** fetches the files to temporary names on the card, with
-   progress; on a weak Wi-Fi signal it can take 15 minutes. If the
-   connection is lost it tries again by itself and goes on from where it
+   progress; on a weak Wi-Fi signal it can take 15 minutes. You can leave
+   the page and use the radio to listen meanwhile: a message says when the
+   update is ready, or why it stopped. The radio does not transmit until
+   the download is over, and apps do not start. If the connection is lost it tries again by itself and goes on from where it
    stopped. Files you already have are not fetched again. Every file is
    checked against the signed list before anything changes; one that does
    not match is removed and your version keeps running.

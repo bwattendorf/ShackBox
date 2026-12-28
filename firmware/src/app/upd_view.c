@@ -178,6 +178,8 @@ void upd_view_make(const struct upd_run_status *s, const struct upd_view_in *in,
         format(v->hint, UPV_LINE, "%s", tr(STR_UPD_E_NOKEY));
     else if (in->keyed || in->tx_on)
         format(v->hint, UPV_LINE, "%s", tr(STR_UPD_H_TX));
+    else if (s->busy && s->op == UPR_GET)
+        format(v->hint, UPV_LINE, "%s", tr(STR_UPD_H_BACKGROUND));
     else if (!in->battery_ok)
         format(v->hint, UPV_LINE, "%s", tr(STR_UPD_H_BATTERY));
     else if (s->start_err && s->unread)

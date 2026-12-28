@@ -15,6 +15,12 @@
 #include "radio.h"
 #include "sd_paths.h"
 
+static int fake_updating;
+int upd_working(void)
+{
+    return fake_updating;
+}
+
 /* @t has @part in it */
 static int has(const char *t, const char *part)
 {
@@ -565,6 +571,14 @@ static void test_start(void)
     CHECK(has(apps_note(), "BOOT.BIN") != 0);
     fake_carry = 0;
     ran = 1;
+    /* an online update downloading: not started, and said */
+    fake_updating = 1;
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
+    apps_card_poll();
+    CHECK_EQ(ran, 1);
+    CHECK(has(apps_note(), "update is downloading"));
+    CHECK_EQ(handover_take(HANDOVER, &h), 0);
+    fake_updating = 0;
     /* no BOOT.BIN on the card: said before anything is stopped */
     boot_there = 0;
     CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);

@@ -147,7 +147,6 @@
 #include "../app/station_live.h"
 #include "../app/web_kbd.h"
 #include "scope_rx.h"
-#include "tx_guard.h"
 #include "../app/hc_card.h"
 #include "../app/hc_feed.h"
 #include "../app/stn_card.h"
@@ -707,50 +706,16 @@ static void fill_audio(struct conn *c)
 #define LIVE_MAX  2                     /* pages at once */
 _Static_assert(STATION_BINS == SCOPE_BINS && STATION_FRAME <= OUT_MAX, "a sweep a frame, a frame a segment");
 
-/* tuning would move a signal on the air (tci_server.c) */
-static int on_the_air(void)
-{
-    return radio_tx.on || radio_want_tx > 0 || radio_tx_hold;
-}
-
 /* B_LIVE: a frame, when there is something to say. c->audio_at: the sweeps
  * at the last one */
 static void fill_live(struct conn *c)
 {
     uint32_t t = now_ms() - c->at, sweeps = scope_sweeps;
-    int s = radio.smeter;
     struct station_now n;
-    struct tx_guard_thermal h;
 
     if (t < LIVE_MS || (sweeps == c->audio_at && t < LIVE_IDLE))
         return;
-    memset(&n, 0, sizeof n);
-    n.hz = radio.hz;
-    n.centre = radio.scope_centre;
-    n.span_khz = radio.scope_khz;
-    n.sweeps = sweeps;
-    n.mode = radio.mode;
-    n.tx = radio_tx.on;
-    n.smeter_ok = radio.rx && s >= 0;
-    n.smeter = n.smeter_ok ? radio_smeter_db(s) : 0;
-    n.battery = charger_percent();
-    n.power = charger.source;
-    n.charging = charger.charging;
-    n.vd_mv = radio_vd_mv;
-    n.batt_ma = charger.ok ? charger.idchg_ma : 0;
-    n.rf_pct = radio_tx_power;
-    n.max_pct = tx_guard_ceiling_now();
-    n.tx_on = tx_guard_enabled();
-    tx_guard_thermal(&h);
-    n.temp = h.counts < 0 || h.late == 2 ? 0 : h.stop ? 3 : h.down ? 2 : 1;
-    if (n.tx) {                         /* the METER page's */
-        int band = radio.band, forl = radio_tx.now[0];
-
-        n.po_mw = radio_tx_po_mw(band, forl);
-        n.swr_x10 = radio_tx_swr_x10(radio_tx_gamma(band, forl, radio_tx.now[1]));
-        n.id_ma = radio_tx_id_ma(radio_tx.now[2]);
-        n.alc_pct = radio_tx_alc_pct(band, radio_tx.alcl);
-    }
+    station_now(&n, sweeps);
     station_frame(&n, scope_line(), c->out);
     c->out_len = STATION_FRAME;
     c->audio_at = sweeps;
@@ -1472,7 +1437,7 @@ static void serve_station(struct conn *c, const char *path, const char *q, int p
         reply_short(c, "400 Bad Request");
         return;
     }
-    if ((hz || mode >= 0) && on_the_air()) {
+    if ((hz || mode >= 0) && station_on_air()) {
         reply_short(c, "409 Conflict");
         return;
     }

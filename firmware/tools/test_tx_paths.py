@@ -1574,12 +1574,21 @@ def main():
     # ... and an online update's job and a key-up shut each other out: the
     # hold first, then the look for RF on; tx_guard refuses every source; a
     # key-up under way when the hold came (tx_retune) looks again
-    for rel, op in (("app/upd_run.c", "UPR_CHECK"), ("app/update_cmd.c", "OP_CHECK")):
-        rj = body(files.get(root / rel, ""), "run_job")
+    for rel, op, fn in (("app/upd_run.c", "UPR_CHECK", "begin_job"), ("app/update_cmd.c", "OP_CHECK", "run_job")):
+        rj = body(files.get(root / rel, ""), fn)
         ok(re.search(r"if \(op != " + op + r"\) \{\s*tx_guard_card_work\(1\);\s*vTaskDelay\(pdMS_TO_TICKS\(20\)\);\s*"
                      r"if \(radio_tx\.on \|\| tx_guard_keyed_now\(\)\) \{\s*tx_guard_card_work\(0\);[^}]*return [^}]*;\s*\}", rj)
            is not None and 0 <= rj.find("tx_guard_card_work(1)") < rj.find("xTaskCreate("),
-           "%s run_job(): no job on the card with RF on, no RF during one" % rel)
+           "%s %s(): no job on the card with RF on, no RF during one" % (rel, fn))
+    # upd_run.c: DOWNLOAD goes on in the background: the hold is let go in
+    # end_job alone (begin_job's refusals apart), and that only once the
+    # job's task is done
+    ur = files.get(root / "app/upd_run.c", "")
+    ok(ur.count("tx_guard_card_work(0)") == body(ur, "begin_job").count("tx_guard_card_work(0)") + 1 and
+       "tx_guard_card_work(0)" in body(ur, "end_job") and ur.count("end_job()") == 2 and
+       re.search(r"while \(job\.busy\)\s*its_turn\(\);\s*return end_job\(\);", body(ur, "run_job")) is not None and
+       re.search(r"if \(job\.busy\)\s*return;\s*in_back = 0;\s*r = end_job\(\);", body(ur, "upd_run_poll")) is not None,
+       "app/upd_run.c: no RF until the download's task is done")
     ok(re.search(r": card_work \|\| leaving \|\| switching_off \? TXG_CARD_WORK", may_key) is not None
        and may_key.find("card_work || leaving || switching_off ?") < may_key.find("own_hand("), "tx_guard_may_key(): an update at work refuses every source")
     tpb = body(strip_comments((root / "drivers/radio.c").read_text()), "tx_poll")

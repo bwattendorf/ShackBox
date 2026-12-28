@@ -99,6 +99,7 @@ extern uint32_t ic705_dir;              /* its first cluster; 0: not open */
 extern char card_info[40];              /* "SDHC, FAT32", or what is wrong */
 extern int card_result;                 /* card_open: 1 not tried, 0 open, else an E_ code */
 int card_open(void);
+extern volatile uint32_t card_opens;    /* times card_open() ran: another number, maybe another card */
 
 struct header {                         /* tools/mkboot.py */
     char magic[8];

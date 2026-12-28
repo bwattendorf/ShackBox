@@ -9,6 +9,7 @@
 #include "log.h"
 #include "page_mem.h"
 #include "radio.h"
+#include "remote.h"
 #include "remote_task.h"
 #include "timeset.h"
 #include "track_log.h"
@@ -25,6 +26,7 @@ static struct upd_run_status st;        /* the copy the page reads (taskENTER_CR
 static volatile int asked_op, asked_consent;
 static uint8_t *work;
 static struct upd_net net;
+static int plain;                       /* no packed files any more until the next start */
 static uint32_t trial_watch;            /* H1: ms when a core install's trial boot was kept (0 none) */
 static uint32_t proof_at;               /* ... when the tasks' turns were noted (0 not yet) */
 static uint32_t proof[UPD_ALIVE_N];
@@ -82,6 +84,40 @@ static struct {
 } job;
 static volatile int switching_off;
 
+/* DOWNLOAD runs in the background: the update's task has the card only
+ * while the remote task waits in upd_run_poll. It lends the card back
+ * while it waits for the network (net_open, net_read) and between the
+ * parts of a file taken from the card (took), and takes it again before it
+ * goes on, so the card still has one user at a time, and the other card
+ * jobs, USB and the web go on meanwhile. The other jobs keep it all along. */
+enum { CARD_OURS, CARD_LENT, CARD_WANTED };
+static volatile int card_turn;
+static int in_back;                     /* the remote task's: a DOWNLOAD under way */
+static uint32_t lent_opens;             /* card_opens when lent */
+
+static void lend(void)
+{
+    if (job.op != UPR_GET)
+        return;
+    lent_opens = card_opens;
+    card_turn = CARD_LENT;
+}
+
+/* 0, or -1 the card was opened again meanwhile: maybe another card, so
+ * nothing more of this download may touch it (upd_card_gone) */
+static int take(void)
+{
+    if (job.op != UPR_GET)
+        return 0;
+    card_turn = CARD_WANTED;
+    while (card_turn != CARD_OURS)
+        vTaskDelay(1);
+    if (card_opens == lent_opens)
+        return 0;
+    upd_card_gone();
+    return -1;
+}
+
 static int battery_ok(void *ctx)
 {
     (void)ctx;
@@ -109,38 +145,61 @@ static void restart(void *ctx)
     remote_task_restart();              /* the remote task does it once this job is over */
 }
 
-/* the file's bytes, the page's progress kept up as they come */
-static int net_read(void *ctx, uint8_t *buf, uint32_t room)
+static void progress(uint32_t more)
 {
-    int k = upd_net_read(ctx, buf, room);
     uint32_t done, total;
 
     upd_progress(&done, &total);
     taskENTER_CRITICAL();
-    st.done = done + (k > 0 ? (uint32_t)k : 0);
+    st.done = done + more;
     st.total = total;
     taskEXIT_CRITICAL();
-    return k;
+}
+
+static int net_open(void *ctx, uint32_t index, const char *path, uint32_t size)
+{
+    int r;
+
+    lend();
+    r = upd_net_open(ctx, index, path, size);
+    return take() ? -1 : r;
+}
+
+/* the file's bytes, the page's progress kept up as they come: as many as
+ * fit, so that the card is asked back once a part, not once a packet. A
+ * failure with bytes before it is told at the next call (upd_net_read says
+ * it again); Transmit ON, a low battery or POWER held end the wait. */
+static int net_read(void *ctx, uint8_t *buf, uint32_t room)
+{
+    uint32_t n = 0;
+    int k = 0;
+
+    lend();
+    while (n < room && (k = upd_net_read(ctx, buf + n, room - n)) > 0) {
+        n += (uint32_t)k;
+        progress(n);
+        if (job.op != UPR_GET || switching_off || transmitting(0) || !battery_ok(0))
+            break;
+    }
+    if (take() || (switching_off && job.op == UPR_GET))
+        return -1;
+    return n ? (int)n : k;
 }
 
 /* an unchanged file's, from the card */
 static void took(void *ctx, uint32_t n)
 {
-    uint32_t done, total;
-
     (void)ctx;
-    upd_progress(&done, &total);
-    taskENTER_CRITICAL();
-    st.done = done + n;
-    st.total = total;
-    taskEXIT_CRITICAL();
+    progress(n);
+    lend();
+    take();                             /* -1: update.c asks upd_card_gone's flag */
 }
 
 static const struct upd_io net_io = {
     .copied = took,
     .ctx = &net,
     .fetch_manifest = upd_net_manifest,
-    .file_open = upd_net_open,
+    .file_open = net_open,
     .file_read = net_read,
     .file_close = upd_net_close,
     .battery_ok = battery_ok,
@@ -200,7 +259,12 @@ static void net_task(void *arg)
         job.result = upd_check(net.utc);
         break;
     case UPR_GET:
+        net.no_packed = plain;
         job.result = upd_get(job.consent);
+        /* packed files that do not unpack, or to other bytes than the signed
+         * manifest's: the next DOWNLOAD asks for the plain ones */
+        if (job.result < 0 && net.packed_seen && (net.err == UPN_BAD_ANSWER || upd_reason() == 1))
+            plain = 1;
         break;
     case UPR_INSTALL:
         job.result = upd_install(job.consent);
@@ -219,8 +283,8 @@ static void net_task(void *arg)
     vTaskDelete(0);                     /* the stack back to the heap */
 }
 
-/* @op in the update's task while this one (the remote task) waits */
-static int run_job(int op, int consent)
+/* @op started in the update's task, which has the card: 0, or why not */
+static int begin_job(int op, int consent)
 {
     TaskHandle_t t;
 
@@ -228,6 +292,7 @@ static int run_job(int op, int consent)
     job.consent = consent;
     job.result = UPD_E_ARG;
     job.busy = 1;
+    card_turn = CARD_OURS;
     restarting = 0;                     /* an earlier job's, if the restart could not be done */
     upd_set_working(1);
     if (op != UPR_CHECK) {              /* it changes the card, and may restart: no RF meanwhile */
@@ -246,14 +311,37 @@ static int run_job(int op, int consent)
         tx_guard_card_work(0);
         return UPD_E_NOMEM;
     }
-    while (job.busy) {
+    return 0;
+}
+
+/* the update's task has the card: wait until it lends it or is done */
+static void its_turn(void)
+{
+    while (job.busy && card_turn == CARD_OURS) {
         watchdog_feed();                /* this task is alive: it waits for the card's one user */
-        vTaskDelay(pdMS_TO_TICKS(10));
+        vTaskDelay(1);
     }
+}
+
+static int end_job(void)
+{
     upd_set_working(0);
     if (!restarting)                    /* else no RF until the restart */
         tx_guard_card_work(0);
     return job.result;
+}
+
+/* @op in the update's task while this one (the remote task) waits: the
+ * start's jobs, CHECK, INSTALL and GO BACK, which never lend the card */
+static int run_job(int op, int consent)
+{
+    int r = begin_job(op, consent);
+
+    if (r)
+        return r;
+    while (job.busy)
+        its_turn();
+    return end_job();
 }
 
 /* the status the page reads, from the module (this task's) */
@@ -307,28 +395,11 @@ void upd_run_status(struct upd_run_status *out)
     taskEXIT_CRITICAL();
 }
 
-void upd_run_poll(void)
+/* a job over: what the page reads, and the memory back or kept */
+static void finish(int op, int r)
 {
-    int op, consent, r, keep, st_now;
+    int st_now, keep;
 
-    taskENTER_CRITICAL();
-    op = asked_op;
-    consent = asked_consent;
-    asked_op = UPR_NONE;
-    taskEXIT_CRITICAL();
-    if (op == UPR_NONE)
-        return;
-    taskENTER_CRITICAL();
-    st.op = op;
-    st.result = 0;
-    st.done = st.total = 0;
-    taskEXIT_CRITICAL();
-    if ((r = open_work()) == 0) {
-        r = run_job(op, consent);
-        publish();
-    } else {
-        net.err = 0;
-    }
     /* kept for the next touch: an offer (to download; refused at the touch,
        Transmit ON ...: still offered), a failed download (RETRY), a
        download to install */
@@ -343,7 +414,52 @@ void upd_run_poll(void)
     if (!keep)
         st.offered = st.downloaded = 0;
     st.busy = 0;
+    st.ended++;
     taskEXIT_CRITICAL();
+}
+
+void upd_run_poll(void)
+{
+    int op, consent, r;
+
+    if (in_back) {                      /* a DOWNLOAD under way: the card, if it wants it */
+        if (card_turn == CARD_WANTED)
+            card_turn = CARD_OURS;
+        its_turn();
+        if (job.busy)
+            return;
+        in_back = 0;
+        r = end_job();
+        publish();
+        finish(UPR_GET, r);
+        return;
+    }
+    taskENTER_CRITICAL();
+    op = asked_op;
+    consent = asked_consent;
+    asked_op = UPR_NONE;
+    taskEXIT_CRITICAL();
+    if (op == UPR_NONE)
+        return;
+    taskENTER_CRITICAL();
+    st.op = op;
+    st.result = 0;
+    st.done = st.total = 0;
+    taskEXIT_CRITICAL();
+    if ((r = open_work())) {
+        net.err = 0;
+    } else if (op == UPR_GET) {
+        if (!(r = begin_job(op, consent))) {
+            in_back = 1;
+            its_turn();                 /* it has the card from its start: not back before it lends it */
+            return;                     /* its end, if already: at the next poll */
+        }
+        publish();
+    } else {
+        r = run_job(op, consent);
+        publish();
+    }
+    finish(op, r);
 }
 
 /* one of the start's jobs, with the work memory only for it */
@@ -439,8 +555,8 @@ void upd_run_confirm_tick(void)
 {
     uint32_t now;
 
-    if (!trial_watch)
-        return;                         /* nothing on trial this boot */
+    if (!trial_watch || in_back)
+        return;                         /* nothing on trial this boot; or a download under way: after it */
     if (upd_card_changed()) {           /* another version is on the card, waiting for the restart: */
         trial_watch = 0;                /* the trial there is its own, and not proved by this one */
         return;
