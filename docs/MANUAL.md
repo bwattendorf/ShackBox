@@ -1,17 +1,17 @@
 # ShackBox operator's manual
 
 For owners of the Icom IC-705. This manual covers **ShackBox
-v1.0.0-rc.1 "First Contact", the first release candidate** (December 2026). It describes
+v1.0.0-rc.2, the second release candidate** (December 2026). It describes
 what that release does, in plain words, page by page. Where something is
 not finished, or has only been tried on a computer, it says so. What is new
 in this release is in [New in this release](#new-in-this-release), and what
 does not work yet is in [Known issues](#known-issues). The release notes
-are `docs/release/v1.0.0-rc.1.md` in the ShackBox repository.
+are `docs/release/v1.0.0-rc.2.md` in the ShackBox repository.
 
 Almost every page is a **card app** (a file
 in `\IC-705\APPS`); see [Card apps](#card-apps-overview)
 for the list and [The newest card apps](#the-newest-card-apps)
-for the newest ones. **Every transmit feature is open in this release:** see [Turning transmit on](#turning-transmit-on-at-your-own-risk) before you use one. Anything marked as new in this release has only been tested on a computer and has not been tried on a radio.
+for the newest ones. **Every transmit feature is open in this release:** see [Turning transmit on](#turning-transmit-on-at-your-own-risk) before you use one. What is new in this release is marked with what was tried on a radio and what was only tested on a computer.
 
 Examples use made-up call signs (N0CALL, K1ABC), made-up park and summit
 references and made-up frequencies. Nothing in this manual is anyone's real
@@ -93,7 +93,35 @@ Japanese radios (`705J140.dat`) can be prepared by the setup tool only as
 
 ### New in this release
 
-v1.0.0-rc.1 "First Contact" is the first release candidate. This is what is
+v1.0.0-rc.2 is the second release candidate. This is what is new since
+v1.0.0-rc.1. "PC-tested" means tested on a computer only. Transmit is **OFF**
+until you turn it on once; then the radio remembers it.
+
+**Copy the whole card, and install from a computer:** v1.0.0-rc.1 cannot take
+this version as an online update ([Updating](#updating)).
+
+| What | State | In short |
+|---|---|---|
+| USB stays connected | Tested on the radio | The computer keeps its USB connection when an app opens or closes. In rc.1 it dropped every time |
+| Opening an app | Tested on the radio | If the Wi-Fi module was slow to stop, the radio could restart itself. Fixed |
+| MULTI knob | PC-tested | One click is one step. In rc.1 a click of RF POWER moved several % ([Keys and knobs](#keys-and-knobs)) |
+| Make your own app | Tested on the radio | The ShackBox SDK: a receive-only app from your PC to the APPS page ([Make your own app](#make-your-own-app)) |
+| Duplex Offset keypad | PC-tested | The band's repeater offset, typed on the radio ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) |
+| Setup wizard | PC-tested | Pages for the digital voice IDs and the accounts ([Setup Wizard](#set--setup-wizard)) |
+| Wi-Fi password | PC-tested | Typed as stars, with SHOW and HIDE ([WLAN Set](#set--wlan-set)) |
+| Call lookup | PC-tested | QRZ and HamQTH, with your own login, OFF at first ([Who is this station?](#who-is-this-station)) |
+| Log uploads | PC-tested | LOG SEND also to QRZ, eQSL and HamQTH, each OFF at first. Wavelog and Club Log have a page but cannot be reached yet ([Sending your log](#sending-to-qrz-eqsl-hamqth-and-wavelog)) |
+| Heard Map | PC-tested | The stations that heard you, on the CLOCK map. OFF at first ([SET > Function](#set--function)) |
+| TUNER | PC-tested | A page for the ATU-10 antenna tuner. It does not transmit yet ([TUNER](#tuner)) |
+| Online update | PC-tested | Can take a release of this size, from rc.2 on ([Online update](#online-update-radio-check-pending)) |
+| Battery and memories | PC-tested | External DC charges with Icom's own limits; the battery percentage stays still while you transmit; memories from Open705 0.8.0 are read |
+
+**Not in this release:** Club Log and Wavelog uploads; AllStar and EchoLink (their tiles
+say so); following DMR and NXDN trunked systems; talking on P25 reflectors.
+
+### What rc.1 brought
+
+v1.0.0-rc.1 "First Contact" was the first release candidate. This is what was
 new since v0.6.0-beta.3. "PC-tested" means tested on a computer only: it
 has not been tried on a radio in this build. Transmit is **OFF** until you
 turn it on once; then the radio remembers it.
@@ -113,10 +141,6 @@ turn it on once; then the radio remembers it.
 | Emergency page | PC-tested | Forms, precedence and a position page; its keys send nothing in this release ([EMERGENCY](#emergency)) |
 | Transmit protections | PC-tested | 5 W at most on the battery, less when hot, none when too hot or on a bad supply, and a time-out timer ([What else protects the transmitter](#what-else-protects-the-transmitter)) |
 | Online update | PC-tested | Signed updates over Wi-Fi with a way back ([Online update](#online-update-radio-check-pending)) |
-
-**Not in this release:** uploads to QRZ, eQSL, Club Log, HamQTH and Wavelog;
-call lookup at QRZ and HamQTH; AllStar and EchoLink (their tiles say so);
-following DMR and NXDN trunked systems; talking on P25 reflectors.
 
 ### What the first betas brought
 
@@ -813,7 +837,9 @@ Icom's firmware, or nothing,
 
 ### Online update (radio check pending)
 
-**Not yet checked on a radio, and no update is published yet.**
+**Not yet checked on a radio.** v1.0.0-rc.1 cannot take rc.2 this way: install
+rc.2 from a computer.
+
 SET > Online Update updates ShackBox over Wi-Fi from shackbox.app, only
 when you touch it:
 
@@ -988,7 +1014,7 @@ the scanner.
 | Control | What it does |
 |---|---|
 | MAIN dial | Tunes; on a list page, moves the selection or a value |
-| MULTI dial | Push: the MULTI popup (RF POWER, MIC GAIN, COMP, KEY SPEED, CW PITCH, BK-IN delay and the like, by mode); turn: the value picked. **MONITOR** sets the transmit monitor level (heard while transmitting) and RTTY's **TPF** turns the twin-peak filter on or off; both are live. With the scope's REF or grid picked, it sets them |
+| MULTI dial | Push: the MULTI popup (RF POWER, MIC GAIN, COMP, KEY SPEED, CW PITCH, BK-IN delay and the like, by mode); turn: the value picked, one step a click. **MONITOR** sets the transmit monitor level (heard while transmitting) and RTTY's **TPF** turns the twin-peak filter on or off; both are live. With the scope's REF or grid picked, it sets them |
 | AF knob | Volume. Push: RF GAIN / SQL (see [The squelch](#the-squelch)). It works on the menu pages too |
 | MENU | The MENU pages (three pages of tiles) |
 | FUNCTION | The FUNCTION popup (or closes a popup) |
@@ -1253,7 +1279,7 @@ The rows, top to bottom:
 | **Call Lookup** | LOOK UP on a station's page asks QRZ, then HamQTH, with your own login, OFF by default ([The station page](#who-is-this-station)) | PC-tested, radio check pending |
 | **FPGA** | Stock or ShackBox ("ShackBox (test)" when the card's `FPGATEST.BIN` is not this release's), used at the next start; it offers a restart. ShackBox's is the default when `FPGATEST.BIN` is on the card (a saved Stock stays Stock). Transmit works on Stock and on this release's ShackBox design. The USB console's `fpga stock` does not switch a running radio: it answers with a pointer to this row and a restart | Tested on the radio (receive, December 2026 builds) |
 | **FPGA Running** | Which FPGA runs now; a touch offers the restart | Tested on the radio (December 2026 builds) |
-| **TX on Test FPGA** | Greyed ("-") on Stock and on this release's Open705 design, which need no question. On any other `FPGATEST.BIN`: allows transmit until the next start (asks you to confirm), for a dummy-load test only, never on the air | Transmit: bench only |
+| **TX on Test FPGA** | Greyed ("-") on Stock and on this release's ShackBox design, which need no question. On any other `FPGATEST.BIN`: allows transmit until the next start (asks you to confirm), for a dummy-load test only, never on the air | Transmit: bench only |
 | **Emergency Key** | OFF (the default), CALL x5, CALL x4 ([EMERGENCY](#emergency)) | PC-tested, radio check pending |
 | **GPS Logger** | The GPS track log, OFF by default ([GPS logger](#gps-logger)) | PC-tested, radio check pending |
 | **GPS Log Interval** | Auto (the default), 1, 5, 10, 30, 60 s | PC-tested, radio check pending |
@@ -1379,13 +1405,11 @@ the radio** (heard after a power-on, December 2026).
   borders: switch to Manual if it is wrong).
 - **UTC Offset:** set with the MAIN dial in quarter hours (Manual only).
 - Time Zone, Local Time, Date (UTC), Time (UTC), GPS Time Sync: read only.
-  GPS Time Sync says where the time shown comes from: *from the GPS*; *runs
-  on, GPS lost 60 s* (up to 12 hours); *from the clock chip* (the radio's own
-  battery-backed clock, used from power-on until the GPS has the time); or
-  *clock chip, zone unknown* (the first time, until the GPS has had a fix
-  once: the time is then not shown). After you change the clock in the stock
-  firmware, the clock chip's time is wrong until the next GPS fix.
-  The radio has no clock of its own: the time comes from the GPS.
+  GPS Time Sync says where the time shown comes from: *from the GPS* or *runs
+  on, GPS lost 60 s* (up to 12 hours).
+  **After switch-on there is no time until the GPS has it.** ShackBox can also
+  show *from the clock chip* or *clock chip, zone unknown*, but on our radio the
+  clock chip did not answer it, so do not count on it.
 - NTP Function: "not yet".
 
 Status: Time Set **Tested on the radio** (earlier build); Auto (GPS):
@@ -1415,6 +1439,10 @@ WLAN ON/OFF, Status, SSID (SCAN lists the networks heard; touch one),
 Password (EDIT; 8 to 63 characters, empty for an open network), IP Address,
 MAC Address and the Console's port. A change is written back to
 `WIFI.TXT`. Status: **Tested on the radio** (Wi-Fi joined, December 2026).
+
+**The Wi-Fi password** (EDIT) is typed as stars; the SHOW key
+beside it shows it until HIDE, and it starts with stars each time. Status:
+**PC-tested, radio check pending**.
 
 **Root certificates** (OFF as delivered, and after a settings reset): touch
 **CHANGE** to read what it does and to switch it. ON writes six public root
@@ -1494,10 +1522,6 @@ the signal. It shapes digital-voice transmit (D-STAR, DMR, YSF and the
 rest); SSB/FM voice shaping is still to come. It keys nothing by itself.
 Status: **PC-tested, radio check pending**.
 
-**The Wi-Fi password** (SET > WLAN Set > EDIT) is typed as stars; the SHOW key
-beside it shows it until HIDE, and it starts with stars each time. Status:
-**PC-tested, radio check pending**.
-
 #### SET > Setup Wizard
 
 A few screens that get a new radio going. It opens by itself once, at the
@@ -1529,6 +1553,10 @@ only what is missing gets a screen:
 - **Wi-Fi** (only if no network is chosen): **WLAN SET** opens SET > WLAN
   Set, where you pick the network and type its password, then comes back
   here; or edit `WIFI.TXT` in `\IC-705` on the card from a PC.
+- **Digital voice IDs** (shown while a DMR, NXDN or P25 ID is not set): what is
+  saved; EDIT opens SET > DV My Station to type them, then comes back.
+- **Accounts** (shown while Call Lookup is OFF): which logins there are and
+  where each goes ([Call lookup](#who-is-this-station), [log uploads](#sending-to-qrz-eqsl-hamqth-and-wavelog)). No password is asked for or shown there.
 - **SD card** (always): that the card is in and that ShackBox reads and
   writes its settings, with the card's size. If there is no card, or the
   settings could not be saved, it says so and suggests another card (a
@@ -1541,12 +1569,7 @@ POWER, and never widens the band plan: it leaves Transmit as it is
 (OFF until you turn it on in SET > Function > Transmit). FINISH, SKIP or EXIT mark it seen (byte
 939 of the settings). Status: **PC-tested, radio check pending**.
 
-- **Digital voice IDs** (shown while a DMR, NXDN or P25 ID is not set): what is
-  saved; EDIT opens SET > DV My Station to type them, then comes back.
-- **Accounts** (shown while Call Lookup is OFF): which logins there are and
-  where each goes. No password is asked for or shown there.
 
-These two screens are new in rc.2: **PC-tested, radio check pending**.
 
 ### MENU 1 pages
 
@@ -3146,18 +3169,36 @@ loaded into memory each time.
 their own in `\IC-705\APPS`. Their tiles are where they were: touch one and
 the page opens after a few seconds, while the radio loads it; EXIT comes back
 to the tile. Every other app in the release has its tile too: XARA in DIGITAL 2,
-HAMCLOCK in 3, JS8, JT9, CW SKIM, WEFAX and NWR SAME in 5, FREEDV in 6 (Digital voice).
-HAMCLOCK in 3, JS8, JT9, CW SKIM, WEFAX and ALE in 5, FREEDV in 6 (Digital voice).
+HAMCLOCK in 3, JS8, JT9, CW SKIM, WEFAX, NWR SAME and ALE in 5, FREEDV in 6
+(Digital voice).
 Keep the files on the card, from the
 same release as APP.BIN. While such a page is open, the rest of ShackBox stops
 (FT8 decoding, the web page, the hotspot, APRS beacons), and none of what
 keys by itself runs when you come back: start it again by hand. Transmit is
-as you left it. Status: **PC-tested, radio check pending**.
+as you left it. A USB cable stays connected through the change. Status:
+**Tested on the radio** with Transmit OFF: all 42 apps opened and closed twice
+(December 2026). What each app does is not proven by that: see its own section.
 
 The first app is **XARA.BIN**, the XARA ARQ modem (it needs more memory
 than ShackBox can spare beside its other pages). An app marked "may
 transmit" can key only through the transmit guard, with Transmit ON. XARA's transmit is open but has never been tried on a radio. Status:
 **PC-tested, radio check pending**.
+
+##### Make your own app
+
+The **ShackBox SDK** (`ShackBox-SDK-1.0.0-rc.2.zip`, with the release) lets you
+write a program for the radio on your own computer. You need Python and one
+free compiler. The guide, for beginners, is [MAKE_AN_APP.md](MAKE_AN_APP.md):
+make a new app, try it on the PC, build it, copy its `.BIN` file to
+`\IC-705\APPS` and open it from DIGITAL > APPS.
+
+- Apps made with the SDK are **receive only**.
+- **Only run apps from people you trust.** "Receive only" is a rule of the SDK,
+  not a lock: an app has full control of the radio's hardware.
+- The APPS page shows who made an app, and that it is not a ShackBox app.
+
+Status: **Tested on the radio** (one example app, built on Windows 11, opened,
+tuned and closed, December 2026).
 
 #### CWSKIM, WEFAX and JT9 (card apps, receive only)
 
@@ -3282,9 +3323,9 @@ come back: start it again by hand. Transmit is as you left it.
 Each app below has its own section earlier in this chapter, where its
 controls and its receive history are described. The table is only a
 reminder of what each one is and whether it can key the radio. As **card
-apps** they are all **radio check pending** in this form (built and tested
-on a computer; the detailed sections note where a page ran on a radio in an
-earlier build). **Every transmit feature is open once Transmit is ON, and has not been tried on the air:** dummy load first.
+apps** they all open and close on a radio (December 2026, Transmit OFF); what
+they decode or send is **radio check pending** unless their own section says
+otherwise. **Every transmit feature is open once Transmit is ON, and has not been tried on the air:** dummy load first.
 
 | Card app (`APPS\…`) | What it is | Transmit |
 |---|---|---|
@@ -3726,8 +3767,8 @@ its own and has no transmit key.
   it (Wi-Fi, your callsign, or a DMR ID); one that is not built yet is
   dimmed, and a touch on it says so. **NXDN shows who is talking but has
   no sound yet** ("IDs only"): the voice inside its network packets has no
-  published description. AllStar and EchoLink wait on
-  their networks' terms, and neither is in the firmware as a page yet.
+  published description. AllStar and EchoLink are not in the firmware as
+  pages yet.
   **EchoLink (not built in yet):** the library is there. When it is finished,
   the radio's own microphone and speaker talk to one EchoLink station or room
   over Wi-Fi (no RF, no cross-mode), OFF until you turn it on and enter your
@@ -3743,9 +3784,9 @@ its own and has no transmit key.
   `SERVER=` the registration server, `PORT=` usually 4569, `PASSWORD=` your
   own portal password; the password is private and never written to a log or
   a bug report). It starts **OFF**, and in this release it **will not connect
-  at all**: ShackBox has not yet had AllStarLink's answer about third-party
-  node software (docs/ALLSTAR_TERMS.md). Only your own node number and
-  password are ever used, and only once that answer is recorded.
+  at all**: the page is not built yet. Only your own node number and password
+  will ever be used. AllStarLink and AllStar are trademarks of AllStarLink,
+  Inc. ShackBox is not affiliated with or endorsed by AllStarLink.
 - **Your saved rooms** (FAVORITES) are kept in
   `\SHACKBOX\CONFIG\NETVOICE.TXT`, one line per room:
   `NET;LABEL;HOST;ROOM`. HOST is the server, with `:port` only when it
@@ -3805,8 +3846,8 @@ phone).
 The FPGA is the chip that turns the radio's signals into numbers and back.
 Two designs can run it:
 
-- **Open705's** (`\IC-705\FPGATEST.BIN`, by VA3BPF, MIT licence; it comes
-  with the release): the default whenever the file is on the card. With it:
+- **ShackBox's** (`\IC-705\FPGATEST.BIN`, built from VA3BPF's Open705 design,
+  MIT licence, with our fixes; it comes with the release): the default whenever the file is on the card. With it:
   the wide band scope (0 to 32 MHz) and WFM RDS. The status bar
   says "TEST FPGA" only for another design than this release's.
 - **Stock** (Icom's): loaded from the radio's own memory, so it needs no
@@ -3817,7 +3858,7 @@ Choose at SET > Function > **FPGA**; it takes effect at the next start (the
 row offers a restart). **FPGA Running** shows which one runs now. If you
 chose Stock in an earlier build, that choice is kept.
 
-**Transmit on this release's Open705 design works as on stock's**, with no
+**Transmit on this release's ShackBox design works as on stock's**, with no
 question: ShackBox takes the SHA-256 of the design it loads and knows the
 release's. On **any other** `FPGATEST.BIN` transmit is refused until you
 allow it at SET > Function > TX on Test FPGA, again at every start. If the
@@ -4571,9 +4612,15 @@ The release notes have the full list.
   On any other `FPGATEST.BIN` (Open705's original leaves a weak copy on the
   other sideband) it is refused until you allow it at SET > Function > TX on
   Test FPGA, at every start.
-- **Most of this release was tested on a computer only.** The new card
-  apps, LOG SEND, the hotspot's networks and the online update have not been
-  proven on a radio. Keep a card reader at hand.
+- **Much of this release was tested on a computer only.** What the card apps
+  decode, LOG SEND, call lookup, the hotspot's networks and the online update
+  have not been proven on our radio. Keep a card reader at hand.
+- **The Wi-Fi module sometimes restarts by itself** and joins again. We are
+  looking for the cause.
+- **The time comes from the GPS.** The radio's clock chip did not answer
+  ShackBox on our radio, so the clock and the log have no time until the GPS
+  does. Indoors that can take minutes.
+- **REV:** switch it off before you switch off the radio or open an app.
 - **Transmit protections (heat, battery, supply voltage, time-out)** are
   tested on a computer. Keep key-ups short and do not leave the radio
   transmitting unattended.
@@ -4682,7 +4729,7 @@ Use the beta bug form on GitHub:
 
 Include:
 
-- The **version** (as v1.0.0-rc.1) and the lines from **SET > Others** (ShackBox
+- The **version** (as v1.0.0-rc.2) and the lines from **SET > Others** (ShackBox
   build, radio firmware, region).
 - Your radio: IC-705 E or J model, and Icom's firmware version.
 - The mode, band and frequency.
@@ -4903,11 +4950,12 @@ On SEND's page, touch the row **QRZ, eQSL, Club Log, HamQTH, Wavelog**. Each
 of the five is OFF until you switch it ON, and each needs your own login
 there. **Sending** on the page before must be ON too.
 
-**Today none of them can be reached.** The radio sends a login only to a
-server that it could check, and it does not have the root certificates for
-these servers yet. Until a later release brings them, SEND says that the radio
-could not check the server, and nothing is sent. The pages were tried on a
-computer only, never at a real service.
+**Not yet tried at a real service.** The pages were tried on a computer only.
+The radio sends a login only to a server it could check, so SET > WLAN Set >
+**Root certificates** must be ON, with Wi-Fi joined. This release carries the
+certificates for QRZ, eQSL and HamQTH. A Wavelog server is your own, and the
+radio has no certificate matched to it yet: SEND then says that it could not
+check the server, and nothing is sent.
 
 1. Touch the service, then **LOGIN**, and type what it asks for:
 

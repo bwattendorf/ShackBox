@@ -8,6 +8,7 @@ firmware/
 
 # build output
 build/
+build_*/
 dist/
 src/third_party/
 *.elf
