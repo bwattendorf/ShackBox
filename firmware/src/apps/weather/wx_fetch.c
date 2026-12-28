@@ -197,13 +197,13 @@ int wx_fetch_step(struct wx_fetch *f, void *w, uint32_t utc, uint32_t ms, int ma
         f->t0 = ms;
         return 0;
     case WXF_RECV:
+        s = tcp_stream_state(0);        /* before the read: what came before the close is still read */
         while ((k = tcp_stream_read(f->piece, sizeof f->piece)) > 0) {
             f->t0 = ms;
             f->got += (uint32_t)k;
             if (sbx_wx_feed_in(w, f->piece, (uint32_t)k, f->ans, f->ans_len) != SBX_WX_FEED_MORE)
                 return end(f, w, SBX_WX_END_CLOSED);    /* all of it (or refused): closed by us */
         }
-        s = tcp_stream_state(0);
         if (s == TCPS_CLOSED)           /* the server closed and all it sent is read */
             return end(f, w, SBX_WX_END_CLOSED);
         if (s != TCPS_OPEN) {
