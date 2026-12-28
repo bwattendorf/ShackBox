@@ -19,6 +19,12 @@ counts.)
 
 Made with an AI assistant? Fine: say so, and read the change yourself first.
 
+## Bugs are ours
+
+A bug we find ourselves gets an issue like anybody else's: what is wrong, who it
+touches, how to see it, and who is fixing it. It is closed when the fix is in and
+checked, not before. A bug in a release is named in its release notes.
+
 ## What has to be tested
 
 | Change | Needed in the pull request |
