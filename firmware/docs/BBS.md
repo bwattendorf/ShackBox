@@ -1,9 +1,8 @@
 # The packet BBS and the packet link (MENU > DIGITAL > BBS)
 
-NOT BENCH-TESTED. Transmit is locked by `GEN_TX_BENCH_BBS 0`
-(`src/app/gen_tx.h`) until the bench check below has passed against a
-second TNC. `gen_tx unlock bbs` on the USB console unlocks it for that
-check only (not saved, gone at the next start).
+NOT BENCH-TESTED. Since 2026-12-25 (Bruce) it is no longer locked: it keys
+when Transmit is ON and AUTO or CONN is used (both are OFF at every
+start). The bench check below against a second TNC has still to be done.
 
 ## What it does
 
@@ -138,18 +137,60 @@ and at least every 10 minutes without an extra ID frame.
 
 ## The BBS's commands (what a caller types)
 
-Lines end in CR. `L` list (the caller's mail, mail the caller sent, mail
-to ALL; N marks new mail for the caller), `R n` read, `S call` send (the
-subject on the next line, then the text, a line `/EX` ends it; `S ALL`
-for everyone), `K n` kill (the caller's own, sent or received), `B` bye
-(73, then the BBS disconnects), `H` or `?` help. The mailbox holds the 24
-newest messages in RAM, each also a file on the card as before.
+Lines end in CR; small letters, whole words (`LIST`, `READ 3`) and `R3`
+are taken too.
+
+| Command | What |
+|---|---|
+| `L`, `L n` | list: the caller's mail, mail the caller sent, the bulletins; N marks new mail; `L n` the newest n |
+| `LM`, `LN`, `LB` | only mail to the caller, only the new, only bulletins |
+| `R n`, `RM` | read message n; the caller's next new one |
+| `S call` (`SP`) | send: the subject on the next line, then the text; `/EX` alone on a line ends it |
+| `SB topic` | a bulletin, for everyone to read (`ALL`, `SALE`, `NET`: a name without a digit) |
+| `SR n` | reply to message n (alone: to the last one read) |
+| `K n`, `KM` | kill message n (the caller's own); all the caller's read mail |
+| `G`, `G n` | the games; play one. `/Q` leaves it, `/NEW` starts it afresh |
+| `W`, `D n` | the operator's text files on the card (`*.TXT` in the BBS folder, up to 32 kB); read file n |
+| `J` | the stations heard; `U` the last callers |
+| `T` | talk to the operator (the lines come on the TERM view; SEND answers); `/Q` ends it |
+| `I`, `V` | about this station (`INFO.TXT` in the BBS folder, up to 4 kB); the version |
+| `B`, `H`, `HELP` | bye (73, then the BBS disconnects); help, short and long |
+
+The mailbox holds the 24 newest messages in RAM, each also a file on the
+card as before.
+
+### The games
+
+- **Zork I, II and III** (Infocom), released by Microsoft under the MIT
+  licence in November 2025: `ZORK1.Z3`, `ZORK2.Z3`, `ZORK3.Z3` in the BBS
+  folder, put there by setup. Any other version 3 story file (`*.Z3`) you
+  have the right to use can be copied beside them; at most 12 files are
+  listed. The player (`src/app/zmach.c`) is ours, written from the public
+  Z-Machine Standards Document 1.1. It checks everything a file says: a
+  damaged one stops with a message and nothing else happens.
+- Each caller has their own game: `SAVE` and `RESTORE` in the game, and
+  the game as it was left (`/Q`, `B` or a lost connection) goes on at the
+  next `G`. They are files `CALL.Snn` and `CALL.Ann` in the BBS folder.
+- **GUESS**, **HANGMAN**, **TICTAC**, **LANDER**: short ones, no files.
+- On the air each answer takes at least one transmission, and tx_guard
+  allows the BBS 30 an hour: about 30 moves an hour. AUTO's own limits (10
+  minutes a connection, 2 without a line) hold too; the game waits.
+
+### LOCAL: on the radio itself
+
+VIEW to TERM, then **LOCAL**: the BBS as a caller has it, on the radio's own
+screen, for its mail, bulletins and games. Nothing is sent and Transmit may
+be OFF. SEND types a line, the MAIN dial scrolls back, BYE ends it (so do 10
+minutes without a line). While it is on, the BBS answers nobody.
+
+Not there: connecting onward to another station from the BBS, NET/ROM
+nodes, and passing mail to other BBSes.
 
 ## The operator's own connection (TERM)
 
 TERM shows the link's last lines. CONN asks for a call (`W1AW-4`) and
 connects (SABM from the BBS's call); the far station's text shows as it
-comes; SEND types a line (letters, digits, space, `/`, `-`); BYE ends it.
+comes; SEND types a line (up to 72 characters); BYE ends it.
 Held by tx_guard only (Transmit ON, the band plan, TXG_SRC_BBS's rule,
 the watchdog), anywhere packet is allowed. AUTO's limits do not apply.
 
@@ -168,8 +209,11 @@ AUTO on. Until the BBS page has been opened on the radio, `/bbs` says so.
 The link's state (`ax25_if::G`, 4424 bytes, with its 8 x 256-byte window
 and 1 kB queues) was already in APP.BIN's .data with the APRS modem; it
 costs nothing new. The firmware's own (pkt_link.c: the BBS's text queue
-2 kB, the command state with one draft message, the terminal's lines,
-AUTO's counts) is in .bss; see the commit for the numbers.
+4 kB, the command state with one draft message, the terminal's lines,
+AUTO's counts) is in .bss; see the commit for the numbers. A story takes
+about 140 kB of the heap while it is played (the story, its changed part
+twice, the player's stack); with less free the BBS says "No room for it
+now".
 
 ## Bench check (Bruce, before `GEN_TX_BENCH_BBS 1`)
 
@@ -180,7 +224,7 @@ On the bench, never on an antenna:
    program) on 145.010 MHz FM (or another 2 m data frequency inside the
    segments), set to 1200 baud. The SDR or a service monitor on the
    frequency.
-2. `gen_tx unlock bbs` on the USB console.
+2. MENU > DIGITAL > BBS open.
 3. **Deviation**: with the service monitor, the AFSK's peak deviation
    2.5-3.5 kHz (3 kHz set); the spectrum inside the FM channel.
 4. **A connection by the second TNC**: AUTO ON; from the second TNC
@@ -215,4 +259,6 @@ On the bench, never on an antenna:
     (amber). `bbs set conns 11`: refused, still 1. Power off and on: still
     1 (the card), AUTO OFF. `bbs set conns 4` back.
 
-Then set `GEN_TX_BENCH_BBS 1` (one line, `src/app/gen_tx.h`).
+13. **A game**: from the second TNC `G 1`, a few moves, then pull the
+    second TNC's cable: the link times out; connect again, `G 1`: "goes
+    on where you left it".

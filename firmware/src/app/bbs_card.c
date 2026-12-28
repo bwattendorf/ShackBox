@@ -1,5 +1,6 @@
 /* The BBS's message files on the card: see bbs_card.h */
 #include "bbs_card.h"
+#include "bbs_game.h"
 #include "errors.h"
 #include "lib.h"
 #include "fat.h"
@@ -109,6 +110,101 @@ int bbs_card_delete(uint32_t ic705, uint16_t number)
             return 0;                   /* none (left): done */
         r = fat_done(fat_delete(dir, name));
         if (r)
+            return r == E_NOFILE ? 0 : r;
+    }
+    return 0;
+}
+
+struct files { struct bbs_file *f; int n, max; const char *ext; };
+
+static int letter(int c)
+{
+    return c >= 'a' && c <= 'z' ? c - 32 : c;
+}
+
+/* @a before (< 0), the same as (0) or after @b, case ignored */
+static int order(const char *a, const char *b)
+{
+    while (*a && letter(*a) == letter(*b))
+        a++, b++;
+    return letter(*a) - letter(*b);
+}
+
+static void each_file(const char *name, uint32_t size, int is_dir, void *ctx)
+{
+    struct files *s = ctx;
+    const char *dot = name;
+    int at = 0;
+
+    while (*dot && *dot != '.')
+        dot++;
+    if (is_dir || !*dot || order(dot + 1, s->ext) || strlen(name) > 12)
+        return;
+    while (at < s->n && order(s->f[at].name, name) < 0)
+        at++;
+    if (at < s->n && !order(s->f[at].name, name))
+        return;                         /* in both folders: the new one's */
+    if (s->n == s->max) {
+        if (at == s->n)
+            return;
+        s->n--;
+    }
+    memmove(&s->f[at + 1], &s->f[at], sizeof s->f[0] * (unsigned)(s->n - at));
+    memcpy(s->f[at].name, name, strlen(name) + 1);
+    s->f[at].size = size;
+    s->n++;
+}
+
+int bbs_card_files(uint32_t ic705, const char *ext, struct bbs_file *f, int max)
+{
+    struct files s = { f, 0, max, ext };
+    int r;
+
+    if (!ic705)
+        return E_NOCARD;
+    r = sdp_each(SDP_BBS, each_file, &s);
+    return r && r != E_NOFILE ? r : s.n;
+}
+
+int bbs_card_get(uint32_t ic705, const char *name, uint8_t *buf, uint32_t room)
+{
+    uint32_t dir, cluster, size;
+    int r;
+
+    if (!ic705)
+        return E_NOCARD;
+    if ((r = sdp_find(SDP_BBS, name, &dir, &cluster, &size)))
+        return r;
+    if (!size || size > room)
+        return E_TOOBIG;
+    if ((r = fat_load(cluster, size, buf, room)))
+        return r;
+    return (int)size;
+}
+
+int bbs_card_put(uint32_t ic705, const char *name, const uint8_t *buf, uint32_t n)
+{
+    uint32_t dir, cluster, size;
+    int r;
+
+    if (!ic705)
+        return E_NOCARD;
+    if (sdp_find(SDP_BBS, name, &dir, &cluster, &size) && (r = sdp_write_dir(SDP_BBS, DATE, 0, &dir)))
+        return r;
+    return fat_done(fat_write(dir, name, buf, n, DATE, 0));
+}
+
+int bbs_card_drop(uint32_t ic705, const char *name)
+{
+    uint32_t dir, cluster, size;
+    int r;
+
+    if (!ic705)
+        return E_NOCARD;
+    for (int k = 0; k < 2; k++) {
+        if (sdp_find(SDP_BBS, name, &dir, &cluster, &size))
+            return 0;
+        if ((r = fat_done(fat_delete(dir, name))))
             return r == E_NOFILE ? 0 : r;
     }
     return 0;

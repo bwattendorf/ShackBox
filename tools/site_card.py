@@ -162,6 +162,8 @@ def read_release(zip_path):
         apps = sorted(set(k for k in sums if k.startswith(APPS))
                       | set(k[len(top) + 1:] for k in names if k.startswith(top + "/" + APPS) and not k.endswith("/")))
         fpgas = tuple(n for n in (FPGATEST, VA3BPF) if n in names_in(top, names))
+        # the BBS's adventures (release.py's GAMES, by their pins); none before rc.3
+        fpgas += tuple("IC-705/" + n for n in getattr(release, "GAMES", {}) if "IC-705/" + n in names_in(top, names))
         for n in CARD + (HOOK,) + OPTIONAL + tuple(apps) + fpgas:
             data = get(n)
             if data is None:

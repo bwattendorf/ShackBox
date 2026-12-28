@@ -49,7 +49,8 @@ static struct {
     lv_obj_t *reader, *r_head, *r_subj, *r_body;
     lv_obj_t *read_l, *del_l;
     void (*exit)(void);
-    uint32_t seq_shown, pkt_shown;
+    lv_obj_t *ssid_l;
+    uint32_t seq_shown, pkt_shown, term_shown;
     TickType_t drawn_at, armed_at;
     int dirty, first, armed;
     uint16_t sel;                       /* MAIL: the message picked (its number), 0 none */
@@ -161,6 +162,11 @@ static void set_view(enum view v)
     }
     lv_label_set_text(a.read_l, v == V_READ ? tr(STR_BBS_BACK) : v == V_TERM ? tr(STR_BBS_CONN) : tr(STR_BBS_READ));
     lv_label_set_text(a.del_l, v == V_TERM ? tr(STR_BBS_SEND) : tr(STR_BBS_DEL));
+    lv_label_set_text(a.ssid_l, v == V_TERM ? tr(STR_BBS_LOCAL) : tr(STR_BBS_SSID));
+    for (int r = 0; r < ROWS; r++) {    /* TERM: no times, the whole width for text */
+        lv_obj_set_x(a.text[r], v == V_TERM ? 6 : 50);
+        lv_obj_set_width(a.text[r], LIST_W - (v == V_TERM ? 12 : 56));
+    }
     a.dirty = 1;
 }
 
@@ -259,7 +265,7 @@ static void on_read(lv_event_t *e)
         return;
     }
     if (view == V_TERM) {               /* CONN, or BYE while connected */
-        if (M->pkt.kind == PKT_HAND)
+        if (M->pkt.kind == PKT_HAND || M->pkt.kind == PKT_LOCAL)
             pkt_link_bye();
         else if (M->pkt.kind == PKT_AUTO)
             menu_ui_note(tr(STR_BBS_LINK_IN_USE));
@@ -287,10 +293,10 @@ static void on_del(lv_event_t *e)
         return;
     }
     if (view == V_TERM) {               /* SEND: a line to the far end */
-        if (M->pkt.kind != PKT_HAND || M->pkt.state != 2)
+        if (M->pkt.kind == PKT_NONE || M->pkt.state != 2)
             menu_ui_note(tr(STR_BBS_NOT_CONNECTED));
         else
-            ui_entry_open(tr(STR_BBS_SEND_LINE), UI_ENTRY_CALL, "", UI_ENTRY_MAX, line_typed);
+            ui_entry_open(tr(STR_BBS_SEND_LINE), UI_ENTRY_LINE, "", UI_ENTRY_LINE_MAX, line_typed);
         return;
     }
     if (!n || (view == V_MAIL && sel_row() < 0)) {
@@ -321,6 +327,12 @@ static void on_ssid(lv_event_t *e)
     struct settings s;
 
     (void)e;
+    if (view == V_TERM) {               /* LOCAL: the BBS and its games here, nothing sent */
+        if (pkt_link_local())
+            menu_ui_note(tr(STR_BBS_LINK_IN_USE));
+        a.dirty = 1;
+        return;
+    }
     settings_get(&s);
     s.bbs_ssid = bbs_ssid_value((bbs_ssid(&s) + 1) % 16);
     settings_set(&s);
@@ -451,7 +463,7 @@ void bbs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(top + 2, 36, on_view, tr(STR_BBS_VIEW), 0);
     key(top + 42, 36, on_read, tr(STR_BBS_READ), &a.read_l);
     key(top + 82, 36, on_del, tr(STR_BBS_DEL), &a.del_l);
-    key(top + 122, 36, on_ssid, tr(STR_BBS_SSID), 0);
+    key(top + 122, 36, on_ssid, tr(STR_BBS_SSID), &a.ssid_l);
     ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0, 0));
     a.seq_shown = bbs_seq() - 1;        /* draw at once */
     a.pkt_shown = pkt_link_seq() - 1;
@@ -539,7 +551,7 @@ static void draw_set(void)
 static void draw_term(void)
 {
     const struct pkt_snap *p = &M->pkt;
-    int first = p->n_term > ROWS ? p->n_term - ROWS : 0;
+    int first = p->n_term > ROWS + a.first ? p->n_term - ROWS - a.first : 0;    /* a.first: lines back */
 
     for (int r = 0; r < ROWS; r++) {
         int i = first + r;
@@ -683,7 +695,7 @@ static void draw_top(void)
     lv_label_set_text(a.del_l, view == V_TERM ? tr(STR_BBS_SEND) : a.armed ? tr(STR_BBS_SURE) : tr(STR_BBS_DEL));
     lv_obj_set_style_text_color(a.del_l, ui_c(a.armed ? UI_AMBER : UI_FG), 0);
     if (view == V_TERM)
-        lv_label_set_text(a.read_l, M->pkt.kind == PKT_HAND ? tr(STR_BBS_BYE) : tr(STR_BBS_CONN));
+        lv_label_set_text(a.read_l, M->pkt.kind == PKT_HAND || M->pkt.kind == PKT_LOCAL ? tr(STR_BBS_BYE) : tr(STR_BBS_CONN));
     /* AUTO: ON amber (the BBS may answer by itself), OFF; why beside it */
     {
         const struct pkt_snap *p = &M->pkt;
@@ -721,6 +733,9 @@ void bbs_ui_update(void)
     a.seq_shown = seq;
     a.pkt_shown = pkt_link_seq();
     pkt_link_snap(&M->pkt);
+    if (view == V_TERM && M->pkt.term_seq != a.term_shown)
+        a.first = 0;                    /* a new line: back to the newest */
+    a.term_shown = M->pkt.term_seq;
     a.dirty = 0;
     a.drawn_at = xTaskGetTickCount();
     bbs_snap(&M->snap);

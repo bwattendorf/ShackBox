@@ -118,7 +118,7 @@ def main():
             names = set(zf.namelist())
             p = "ShackBox-0.5.0/"
             want = {p + "IC-705/" + n for n in card} | {p + n for n in tools} | {p + n for n in docs}
-            want |= {p + n for n in extra}
+            want |= {p + n for n in extra} | {p + "IC-705/" + n for n in release.GAMES}
             want |= {p + n for n in ("shackbox-setup.py", "INSTALL.md", "INSTALL.txt", "README-WINDOWS.txt",
                                      "ShackBox-Setup.bat", "ShackBox-Update.bat", "ShackBox-EEPROM-Backup.bat",
                                      "IC-705/FPGATEST.BIN", "images/start-screen.png", "images/time-set.png",

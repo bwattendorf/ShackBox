@@ -335,7 +335,7 @@ none of them has run on a radio yet**.
 | **CW decoder** | **ON RADIO** (page), **PC-TESTED** (decoder), **RX ONLY** | Decoded text, speed, pitch and S/N; PITCH AUTO follows the strongest tone (200 to 1400 Hz) or LOCK holds it; waterfall to tune by. On synthetic audio about 0.4% of characters wrong at 11 dB in 250 Hz. The CW keyer is built in the library; the key-line driver is not. |
 | **RTTY decoder** | **ON RADIO** (page), **PC-TESTED** (decoder), **RX ONLY** | 45.45 to 100 baud, any shift, reverse, unshift-on-space; touch the mark tone on the waterfall to tune. One real 45-baud recording decoded on the PC. RTTY transmit is built in the library and **KEYS WHEN TRANSMIT IS ON**. |
 | **APRS** | **ON RADIO** (page), **PC-TESTED** (decoder), **RX ONLY** | Station list and a radar view (true distance and bearing around your position, range rings, fading by age), TUNE to 144.390 MHz FM. Parsing matches aprslib on the PC. Beacons, messages and the digipeater are built in the library and **KEYS WHEN TRANSMIT IS ON**. |
-| **Packet BBS** | **ON RADIO** (page), **PC-TESTED** (AX.25), **KEYS WHEN TRANSMIT IS ON** | A personal mailbox (list, read, send, kill, bye) on AX.25 connected mode. Today the page monitors: frames heard and connect requests to your call. Mail is kept on the card (`\IC-705\BBS`) and shown read-only on the radio's web page at `/bbs`. Answering calls is OFF until turned on; it is held to its band list (see [Safety](#safety-and-the-rules)) and sends its station ID. |
+| **Packet BBS** | **ON RADIO** (page), **PC-TESTED** (AX.25), **KEYS WHEN TRANSMIT IS ON** | A personal mailbox on AX.25 connected mode: mail, bulletins, files, talk to the operator, and games (Zork I, II, III and four short ones). LOCAL uses it on the radio itself with nothing sent. It also monitors: frames heard and connect requests to your call. Mail is kept on the card (`\SHACKBOX\BBS`) and shown read-only on the radio's web page at `/bbs`. Answering calls is OFF until turned on; it is held to its band list (see [Safety](#safety-and-the-rules)) and sends its station ID. |
 | **Feld Hell** | **ON RADIO** (page), **PC-TESTED** (decoder), **RX ONLY** | The received picture as a strip; SLIP to straighten the letters, contrast setting. Tested on synthetic audio; a real recording showed shapes but was not read as text. |
 | **SSTV (Martin M1/M2)** | **ON RADIO** (page), **PC-TESTED** (decoder), **RX ONLY**; transmit **KEYS WHEN TRANSMIT IS ON** | Waits for a VIS header, draws the picture line by line, saves it to the card (`\IC-705\SSTV`, or `\SHACKBOX\SSTV` in newer builds) automatically or on SAVE. The format is from the published Martin descriptions and has **not** been checked against a real SSTV signal yet. |
 | **SSTV: Scottie, Robot, PD** | **PC-TESTED** (in the firmware), **RX ONLY** | The SSTV page in the newer test build also receives Scottie S1/S2/DX, Robot 36/72 and PD90/120/180 (PD is what ISS events use), scaled to the page's 320-wide picture. Timings and VIS codes from the Dayton SSTV paper (N7CXI, 2000). Synthetic audio only; no real SSTV signal decoded yet. |
@@ -1008,6 +1008,9 @@ Donations do not unlock features or priority support.
   (The Saira Project Authors), both SIL Open Font License 1.1, as used by
   Open705.
 - **World map:** made with Natural Earth (public domain).
+- **Zork I, II and III:** by Infocom, released by Microsoft under the MIT
+  licence (2025). The names are trademarks of their owner, who has no part in
+  ShackBox. The player is our own.
 - **FT8 LDPC tables:** generated from kgoba's ft8_lib (MIT).
 - **ARDOP:** written from the public ARDOP specification, with ardopcf (MIT)
   as a reference; its notice is kept with the crate.

@@ -60,18 +60,20 @@
 #define PKT_DEAF_CALL    "Q0DEAF"
 #define PKT_HOLD_MS      5000           /* a start refused: the next try no sooner */
 #define PKT_CLOSE_MS     30000          /* closing: the goodbye's time */
-#define PKT_OUT          2048           /* the BBS's text waiting for the link */
-#define PKT_TERM_LINES   8              /* the TERM view's lines */
+#define PKT_OUT          4096           /* the BBS's text waiting for the link */
+#define PKT_TERM_LINES   40             /* the TERM view's lines (the dial goes back) */
+#define PKT_TERM_SEE     50             /* text broken here: what the page shows of a line */
 #define PKT_TERM_W       64
 #define PKT_LINE         80             /* a line the operator sends */
 
-enum { PKT_NONE, PKT_AUTO, PKT_HAND };  /* who has the link */
+enum { PKT_NONE, PKT_AUTO, PKT_HAND,    /* who has the link */
+       PKT_LOCAL };                     /* the BBS tried on the TERM view: nothing sent, the link deaf */
 
 struct pkt_snap {
     uint32_t seq;
     uint8_t auto_on;                    /* AUTO ON */
     uint8_t locked;                     /* the bench switch (gen_tx_locked) */
-    uint8_t kind;                       /* PKT_NONE, PKT_AUTO, PKT_HAND */
+    uint8_t kind;                       /* PKT_NONE, PKT_AUTO, PKT_HAND, PKT_LOCAL */
     uint8_t state;                      /* sbx_ax25_state: 0 down, 1 connecting, 2 up, 3 closing */
     uint8_t on_air;                     /* a transmission asked or on */
     int16_t why;                        /* pkt_auto_may_answer's now (pkt_auto_text) */
@@ -82,6 +84,7 @@ struct pkt_snap {
     uint16_t air_max_s;
     uint32_t air_ms;                    /* AUTO's keyed time this hour */
     uint32_t sent;                      /* transmissions made */
+    uint32_t term_seq;                  /* changes with a new line */
     int n_term;
     char term[PKT_TERM_LINES][PKT_TERM_W + 1];    /* oldest first */
 };
@@ -93,8 +96,13 @@ int pkt_link_auto(int on);
 /* the operator's connection to @peer ("K1ABC-1"): TXG_OK asked, else why
  * not (also TXG_LOCKED: a bad call, no BBS call, the link in use) */
 int pkt_link_connect(const char *peer);
-int pkt_link_send(const char *line);    /* a line to the far end: 0, or -1 (none, one waiting) */
-void pkt_link_bye(void);                /* the operator's connection ended */
+/* the BBS as a caller gets it, for the operator on the TERM view: its mail
+ * and games, nothing sent (Transmit may be OFF): 0, or -1 (the link in use) */
+int pkt_link_local(void);
+/* a line to the far end (the BBS's caller too: the operator talking; to
+ * the BBS itself while LOCAL): 0, or -1 (none, one waiting) */
+int pkt_link_send(const char *line);
+void pkt_link_bye(void);                /* the operator's connection, or LOCAL, ended */
 void pkt_link_snap(struct pkt_snap *out);
 /* AUTO's limits (pkt_cfg.h), any task but the aprs task's: item @i to @v,
  * 0, or -1 refused (out of its range, nothing changed); in force at the

@@ -16,6 +16,14 @@ export const FPGATEST_SHA256 = '32ef302512a9a48f152bff6956151a8b2de36223ab05cf54
 // The radio never loads it from there: to test it, copy it over FPGATEST.BIN.
 export const VA3BPF_SPARE = 'FPGA/VA3BPF.BIN';
 export const VA3BPF_SHA256 = '64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65';
+/** The packet BBS's adventures and their licence (MIT, Microsoft 2025), in the user's own BBS
+ * folder; the same pins as firmware/tools/release.py. A release before rc.3 has none. */
+export const GAMES = {
+  'BBS/ZORK.LIC': '98a96c38494df4963951e32b81ec4effebe4c8a812ab8d9e7d185d59e86fe2fc',
+  'BBS/ZORK1.Z3': '37084966477dff679282de42974b2077156b1bd68fad92a65d4ea94d8eb64d79',
+  'BBS/ZORK2.Z3': '3ae7d5558943e9721f3e4b273c8a7faec1a03a604e1ae4ee1cde472c21cb24ac',
+  'BBS/ZORK3.Z3': 'b637a242865d059890184164ce8dec28554cc80901dcbf26c740b2d1ed0d4eb8',
+};
 export const HOOK_FILE = 'tools/hook/hook.bin';
 
 // the user's own files on the card (shackbox_setup.py PRIVATE_NAMES, PRIVATE_DIRS)
@@ -29,6 +37,7 @@ export const PRIVATE_DIRS = new Set(['DMM', 'REC', 'BBS', 'SSTV', 'PICTURE', 'LO
 export function isPrivate(rel) {
   const parts = rel.replace(/\\/g, '/').toUpperCase().split('/');
   const last = parts[parts.length - 1];
+  if (parts.join('/').replace(/^IC-705\//, '') in GAMES) return false;    // ours, in the BBS folder
   // Python's re.fullmatch: "." does not match a newline; neither does JS's
   return PRIVATE_NAMES.some((p) => p.test(last)) || parts.slice(0, -1).some((d) => PRIVATE_DIRS.has(d));
 }
@@ -73,6 +82,7 @@ export async function loadRelease(get, getText) {
     return data;
   };
   const files = {};
+  const games = {};
   for (const n of CARD_FILES) files[n] = await one('IC-705/' + n);
   const fpgaSha = await sha256hex(files['FPGATEST.BIN']);
   if (fpgaSha !== FPGATEST_SHA256) {
@@ -81,11 +91,18 @@ export async function loadRelease(get, getText) {
       `(fixed2, SHA-256 ${FPGATEST_SHA256})${orig}: refused. Reload the page; if it stays, use the release zip`);
   }
   // the spare, VA3BPF's original, as shackbox_setup.release_files adds it (after the card files)
+  for (const [n, pin] of Object.entries(GAMES)) {
+    const data = await one('IC-705/' + n, true);
+    if (data === null) continue;
+    if ((await sha256hex(data)) !== pin) throw new SetupError(`IC-705/${n} is not the file ShackBox ships: refused`);
+    games[n] = data;
+  }
   files[VA3BPF_SPARE] = await one('IC-705/' + VA3BPF_SPARE);
   if ((await sha256hex(files[VA3BPF_SPARE])) !== VA3BPF_SHA256) {
     throw new SetupError(`IC-705/${VA3BPF_SPARE} in this site's release is not VA3BPF's original Open705 FPGA ` +
       `(SHA-256 ${VA3BPF_SHA256}): refused. Reload the page; if it stays, use the release zip`);
   }
+  Object.assign(files, games);
   // the release's apps (IC-705/APPS/NAME.BIN, each in SHA256SUMS.txt), sorted, after the
   // card files, as shackbox_setup.release_files adds them
   const apps = Object.keys(sums).filter((k) => k.startsWith('IC-705/APPS/')).map((k) => k.slice(12)).sort();

@@ -2287,11 +2287,39 @@ radio check pending**; BEACON, TIMER, **Smart beacon** and the
 
 #### BBS
 
-DIGITAL > BBS: your personal packet mailbox. Today it monitors: HEARD
+DIGITAL > BBS: your personal packet mailbox. **VIEW** steps through HEARD
 (frames heard), CONNECTS (connect requests to your call), MAIL (messages
-kept on the card in `\SHACKBOX\BBS\`: READ, BACK, VIEW, DEL), MON ON/OFF,
-SSID. Answering calls is OFF until you turn it on ("BBS OFF"), needs Transmit ON, refuses frequencies outside its band list and sends its station ID. It answers by itself: read [Band and legal notes](#band-and-legal-notes) first. Status: the page **Tested on the radio** (earlier build);
-answering: **Transmit: bench only**.
+kept on the card in `\SHACKBOX\BBS\`: READ, BACK, DEL), TERM and AUTO
+LIMITS. MON ON/OFF; SSID.
+
+**Try it on the radio, nothing sent:** VIEW to TERM, then **LOCAL**. SEND
+types a line, the MAIN dial scrolls back, BYE ends it. Type `G` for the
+games: **Zork I, II and III**, and four short ones. A game you leave with
+`/Q` goes on where you left it. While LOCAL is on, the BBS answers nobody.
+
+What a caller (or you, in LOCAL) can type:
+
+| Type | For |
+|---|---|
+| `L`, `R 3`, `RM` | list the mail, read message 3, read your next new one |
+| `S W1AW`, `SR 3`, `SB SALE` | write to a station, reply to 3, post a bulletin; `/EX` alone on a line ends the text |
+| `K 3`, `KM` | delete message 3, delete all you have read |
+| `G`, `G 1` | the games; play the first |
+| `W`, `D 1` | your text files for callers; read the first |
+| `J`, `U`, `I` | stations heard, last callers, about this station |
+| `T` | talk to the operator; `/Q` ends it |
+| `H`, `HELP`, `B` | help, more help, goodbye |
+
+Put `.TXT` files for your callers in `\SHACKBOX\BBS\`; `INFO.TXT` there is
+what `I` shows.
+
+Answering calls (**AUTO**) is OFF at every start until you turn it on, needs
+Transmit ON, refuses frequencies outside its band list and sends its station
+ID. It answers by itself: read [Band and legal notes](#band-and-legal-notes)
+first. On the air a caller gets about 30 moves of a game an hour: the BBS may
+key the radio 30 times an hour. Status: the page **Tested on the radio**
+(earlier build); mail commands, games and LOCAL: **PC-tested, radio check
+pending**; answering: **Transmit: bench only**.
 
 #### HELL
 

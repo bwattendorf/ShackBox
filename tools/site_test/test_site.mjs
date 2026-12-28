@@ -366,6 +366,21 @@ ok(sha(releaseFiles['FPGA/VA3BPF.BIN']) === C.VA3BPF_SHA256, "site/card's FPGA/V
 ok(C.FPGATEST_SHA256 === '32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a'
   && C.VA3BPF_SHA256 === '64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65' && C.VA3BPF_SPARE === 'FPGA/VA3BPF.BIN',
   "the pins: FPGATEST.BIN is ShackBox's fixed2, FPGA/VA3BPF.BIN is VA3BPF's v0.3.0 original");
+// the BBS's adventures: by their pins, none in an older release, another file refused
+{
+  const games = Object.fromEntries(Object.keys(C.GAMES).map((n) =>
+    [n, new Uint8Array(fs.readFileSync(path.resolve(HERE, '..', '..', 'firmware', 'card', n)))]));
+  const load = (extra) => {
+    const all = { ...Object.fromEntries(Object.entries({ ...releaseFiles, ...extra }).map(([n, d]) => ['IC-705/' + n, d])), [C.HOOK_FILE]: hook };
+    const text = Object.entries(all).map(([n, d]) => `${sha(d)}  ${n}\n`).join('');
+    return C.loadRelease(async (n) => all[n] || null, async (n) => (n === 'SHA256SUMS.txt' ? text : n === 'VERSION.txt' ? '1' : null));
+  };
+  const withGames = await load(games);
+  ok(Object.keys(games).length === 4 && Object.entries(games).every(([n, d]) => same(withGames.files[n], d)), 'Zork in the release: among the files');
+  ok(!Object.keys((await load({})).files).some((n) => n.startsWith('BBS/')), 'a release without them: none, no error');
+  await refuses(() => load({ ...games, 'BBS/ZORK1.Z3': enc('other') }), 'not the file ShackBox ships', 'another ZORK1.Z3');
+  ok(!C.isPrivate('IC-705/BBS/ZORK1.Z3') && C.isPrivate('IC-705/BBS/MSG00001.TXT') && C.isPrivate('IC-705/BBS/MINE.Z3'), 'only the pinned games are ours in BBS');
+}
 const release = { files: releaseFiles, splash: null, hook, version: '0.0.0-test' };
 
 {

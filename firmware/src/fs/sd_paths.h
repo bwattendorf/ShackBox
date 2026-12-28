@@ -153,6 +153,7 @@
 #define SKIMCALL_FILE   "SKIMCALL.TXT"  /* CWSKIM.BIN (apps/cwskim): the calls the CW skimmer alerts on, read only */
 #define SELCAL_FILE     "SELCAL.TXT"    /* SELCAL.BIN (apps/selcal): tones=16|32 and target=ABCD, read only */
 #define COUNTIES_FILE   "COUNTIES.TXT"  /* NWRSAME.BIN (apps/nwrsame): the operator's SAME county codes (PSSCCC), read only */
+#define BBS_INFO_FILE   "INFO.TXT"      /* bbs_cmd.c: what the BBS's I says, the operator's own words, in the BBS folder */
 #define BBS_CFG_FILE    "BBS.CFG"       /* bbs_card.c (pkt_cfg.h): the packet BBS's AUTO limits, in the BBS folder */
 #define WINLINK_FILE    "WINLINK.TXT"   /* wl_cfg.c: Winlink settings and the operator's own API key, private, never logged */
 #define WLGW_FILE       "WLGW.BIN"      /* wlgw_run.c: the Winlink gateway list (SBXWLGW1, the library's), rewritten */

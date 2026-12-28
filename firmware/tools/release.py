@@ -91,7 +91,18 @@ VA3BPF_SHA256 = "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f6
 JS8_DICT = "JS8JSC.BIN"
 JS8_DICT_SIZE = 3748919
 JS8_DICT_SHA256 = "174fe64bbdbcad5303ff48b644c06b9e9c1ff42acbbf1d09a1cb2d485535a667"
-CARD_ALLOWED = set(CARD_DEFAULT) | {"SPLASH.BMP", FPGATEST, VA3BPF_SPARE, JS8_DICT}
+# The packet BBS's adventures (src/app/bbs_game.h): Zork I, II and III as released by
+# Microsoft under the MIT licence on 2025-11-20 (github.com/historicalsource/zork1,
+# zork2, zork3: COMPILED/), and that licence. In the user's own BBS folder: only these
+# files, by their SHA-256.
+GAMES = {
+    "BBS/ZORK.LIC": "98a96c38494df4963951e32b81ec4effebe4c8a812ab8d9e7d185d59e86fe2fc",
+    "BBS/ZORK1.Z3": "37084966477dff679282de42974b2077156b1bd68fad92a65d4ea94d8eb64d79",
+    "BBS/ZORK2.Z3": "3ae7d5558943e9721f3e4b273c8a7faec1a03a604e1ae4ee1cde472c21cb24ac",
+    "BBS/ZORK3.Z3": "b637a242865d059890184164ce8dec28554cc80901dcbf26c740b2d1ed0d4eb8",
+}
+GAMES_FROM = REPO / "card"
+CARD_ALLOWED = set(CARD_DEFAULT) | set(GAMES) | {"SPLASH.BMP", FPGATEST, VA3BPF_SPARE, JS8_DICT}
 APPS_DIR = "APPS"                       # IC-705/APPS/NAME.BIN: the apps (src/lib/app_image.h, docs/APPS.md)
 APP_NAME = re.compile(r"[A-Z0-9_-]{1,8}\.BIN")
 APP_MIN, APP_MAX = 0x20010200, 0x20700000   # src/board/ic705/board.h: where an app may load
@@ -174,6 +185,8 @@ def icom_reasons(name, data):
 
 def private_reasons(name):
     """Why @name is one of the user's private files from a card: [] if it is not."""
+    if name in GAMES:                       # the one kind of ours in the BBS folder
+        return []
     parts = Path(name).as_posix().upper().split("/")
     if any(re.fullmatch(p, parts[-1]) for p in PRIVATE_NAMES) or PRIVATE_DIRS & set(parts[:-1]):
         return ["the user's private file (EEPROM backup, settings, Wi-Fi, logs or recordings): never packed"]
@@ -238,6 +251,8 @@ def card_reasons(name, path, data):
     if name == VA3BPF_SPARE and digest != VA3BPF_SHA256:
         return ["not VA3BPF's original Open705 FPGA (the v0.3.0 FPGATEST.BIN, SHA-256 %s): the only file "
                 "a release carries as %s" % (VA3BPF_SHA256, VA3BPF_SPARE)]
+    if name in GAMES and digest != GAMES[name]:
+        return ["not the file a release carries as %s (SHA-256 %s)" % (name, GAMES[name])]
     if name == JS8_DICT and (len(data) != JS8_DICT_SIZE or digest != JS8_DICT_SHA256):
         return ["not the JS8 dictionary the app takes (%d bytes, SHA-256 %s; tools/js8jsc makes it)"
                 % (JS8_DICT_SIZE, JS8_DICT_SHA256)]
@@ -275,6 +290,8 @@ def collect(args):
         items.append((VA3BPF_SPARE, Path(args.va3bpf), True))
     if getattr(args, "js8_dict", None):
         items.append((JS8_DICT, Path(args.js8_dict), True))
+    here = {n for n, _, _ in items}
+    items += [(n, GAMES_FROM / n, True) for n in GAMES if n not in here]
     items += [(n, p, False) for n, p in TOOLS.items()]
     items += [(n, p, False) for n, p in DOCS.items()]
     return items

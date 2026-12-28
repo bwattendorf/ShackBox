@@ -1684,6 +1684,7 @@ enum str_id {
     STR_BBS_VIEW,
     STR_BBS_DEL,
     STR_BBS_SSID,
+    STR_BBS_LOCAL,
     STR_BBS_NOTHING_HEARD_YET,
     STR_BBS_THE_MONITOR_IS_OFF,
     STR_BBS_NO_CONNECT_REQUESTS_TO,
@@ -4085,7 +4086,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2785
+#define STR_N_BASE 2786
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5746,7 +5747,7 @@ enum str_id {
 #define STR_BBS_LINE_NOT_SENT_EN "BBS: a line is still waiting"
 #define STR_BBS_LINK_IN_USE_EN "BBS: the link is in use (AUTO)"
 #define STR_BBS_NOT_CONNECTED_EN "BBS: not connected (CONN first)"
-#define STR_BBS_TERM_EMPTY_EN "CONN: connect to a station yourself (attended)"
+#define STR_BBS_TERM_EMPTY_EN "LOCAL: mail and games here, not sent. CONN: a station"
 #define STR_BBS_LINK_DOWN_EN "down"
 #define STR_BBS_LINK_CONNECTING_EN "connecting"
 #define STR_BBS_LINK_UP_EN "connected"
@@ -5767,6 +5768,7 @@ enum str_id {
 #define STR_BBS_VIEW_EN "VIEW"
 #define STR_BBS_DEL_EN "DEL"
 #define STR_BBS_SSID_EN "SSID"
+#define STR_BBS_LOCAL_EN "LOCAL"
 #define STR_BBS_NOTHING_HEARD_YET_EN "Nothing heard yet"
 #define STR_BBS_THE_MONITOR_IS_OFF_EN "The monitor is off: MON"
 #define STR_BBS_NO_CONNECT_REQUESTS_TO_EN "No connect requests to %s yet"
@@ -9844,6 +9846,7 @@ static const char *const lang_key_names[STR_N] = {
     "BBS_VIEW",
     "BBS_DEL",
     "BBS_SSID",
+    "BBS_LOCAL",
     "BBS_NOTHING_HEARD_YET",
     "BBS_THE_MONITOR_IS_OFF",
     "BBS_NO_CONNECT_REQUESTS_TO",

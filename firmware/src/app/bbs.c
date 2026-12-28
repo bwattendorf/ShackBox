@@ -7,6 +7,7 @@
 #include "aprs_rx.h"
 #include "bbs.h"
 #include "bbs_card.h"
+#include "bbs_game.h"
 #include "errors.h"
 #include "gps.h"
 #include "heap_room.h"
@@ -124,6 +125,94 @@ static const sbx_bbs_store_ops store = { 0, st_count, st_load, st_add, st_remove
 const sbx_bbs_store_ops *bbs_store(void)
 {
     return L ? &store : 0;
+}
+
+/* ------------------------------------------------------------ the callers' card jobs */
+
+/* one at a time: the aprs task fills it and sets st 1; the card's owner
+ * does it and sets st 2; the aprs task takes the answer: 0 again */
+static struct {
+    volatile uint8_t st;
+    uint8_t op;
+    char name[13];
+    void *buf;
+    uint32_t n;
+    int r;
+} job;
+
+int bbs_job_ask(int op, const char *name, void *buf, uint32_t n)
+{
+    if (!L || job.st)
+        return -1;
+    job.op = (uint8_t)op;
+    format(job.name, sizeof job.name, "%s", name);
+    job.buf = buf;
+    job.n = n;
+    __asm__ volatile("" ::: "memory");
+    job.st = 1;
+    return 0;
+}
+
+int bbs_job_done(void)
+{
+    if (job.st != 2)
+        return BBS_IO_BUSY;
+    __asm__ volatile("" ::: "memory");
+    job.st = 0;
+    return job.r;
+}
+
+static void job_do(void)
+{
+    switch (job.op) {
+    case BBS_IO_LIST: job.r = bbs_card_files(ic705_dir, job.name, job.buf, (int)job.n); break;
+    case BBS_IO_READ: job.r = bbs_card_get(ic705_dir, job.name, job.buf, job.n); break;
+    case BBS_IO_WRITE: job.r = bbs_card_put(ic705_dir, job.name, job.buf, job.n); break;
+    default: job.r = bbs_card_drop(ic705_dir, job.name); break;
+    }
+    __asm__ volatile("" ::: "memory");
+    job.st = 2;
+}
+
+void *bbs_mem(uint32_t n)
+{
+    return heap_room(n) ? pvPortMalloc(n) : 0;
+}
+
+void bbs_mem_free(void *p)
+{
+    vPortFree(p);
+}
+
+int bbs_heard_line(int i, char *out, int size)
+{
+    int r = -1;
+
+    take();
+    for (int k = 0; k < L->mon.n_heard && k < BBS_HEARD; k++) {
+        struct bbs_tnc2 a, b;
+        int again = 0;
+
+        if (bbs_tnc2_split(L->mon.heard[k].line, (int)strlen(L->mon.heard[k].line), &a))
+            continue;
+        for (int j = 0; j < k && !again; j++)
+            again = !bbs_tnc2_split(L->mon.heard[j].line, (int)strlen(L->mon.heard[j].line), &b) &&
+                    !strcmp(a.src, b.src);
+        if (again || i--)
+            continue;
+        if (L->mon.heard[k].utc_min >= 0) {
+            char t[8];
+
+            bbs_utc_text(t, L->mon.heard[k].utc_min);
+            format(out, size, "%s %s UTC", a.src, t);
+        } else {
+            format(out, size, "%s %lu min ago", a.src, (unsigned long)((now_s() - L->mon.heard[k].at_s) / 60));
+        }
+        r = 0;
+        break;
+    }
+    give(0);
+    return r;
 }
 
 /* ------------------------------------------------------------ the aprs task's */
@@ -379,6 +468,10 @@ void bbs_card_poll(void)
         return;                         /* the page never opened: the card is not touched */
     if (L->card == BBS_CARD_WAIT) {
         card_load();
+        return;
+    }
+    if (job.st == 1) {                  /* a caller's: a game, a file (no card: said so) */
+        job_do();
         return;
     }
     if (L->card != BBS_CARD_OK || !ic705_dir || (L->retry_at && (int32_t)(xTaskGetTickCount() - L->retry_at) < 0))

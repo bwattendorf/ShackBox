@@ -92,6 +92,14 @@ static int st_set_read(void *ctx, int i) { return bbs_box_set_read(&box, i); }
 static const sbx_bbs_store_ops store = { 0, st_count, st_load, st_add, st_remove, st_set_read };
 const sbx_bbs_store_ops *bbs_store(void) { return &store; }
 int bbs_listening(void) { return listening; }
+int gps_utc_minutes(void) { return -1; }
+/* the card's jobs: no files; the memory */
+static int job, mem_out;
+int bbs_job_ask(int op, const char *name, void *buf, uint32_t n) { (void)op, (void)name, (void)buf, (void)n; job = 1; return 0; }
+int bbs_job_done(void) { int j = job; job = 0; return j ? 0 : -10000; }
+void *bbs_mem(uint32_t n) { mem_out++; return malloc(n); }
+void bbs_mem_free(void *p) { mem_out -= p != 0; free(p); }
+int bbs_heard_line(int i, char *out, int size) { (void)i, (void)out, (void)size; return -1; }
 void bbs_listen(int on) { listening = on; }
 int bbs_ssid(const struct settings *s) { return BBS_SSID_DEFAULT; }
 
@@ -121,6 +129,8 @@ int sbx_ax25_has_tx(void) { return 0; }
 #include "../app/pkt_csma.c"
 #include "../app/pkt_cfg.c"
 #include "../app/pkt_auto.c"
+#include "../app/zmach.c"
+#include "../app/bbs_game.c"
 #include "../app/bbs_cmd.c"
 #include "../app/pkt_link.c"
 
@@ -759,6 +769,74 @@ static void by_hand(void)
 }
 #endif
 
+/* the BBS on the TERM view, Transmit OFF: its mail and a game, and not a
+ * frame; AUTO's link deaf meanwhile */
+static int term_has(const char *s)
+{
+    static struct pkt_snap t;
+
+    pkt_link_snap(&t);
+    for (int i = 0; i < t.n_term; i++)
+        if (has(t.term[i], s))
+            return 1;
+    return 0;
+}
+
+static void typed(const char *s)
+{
+    CHECK_EQ(pkt_link_send(s), 0);
+    for (int k = 0; k < 6; k++)
+        pkt_link_poll();
+}
+
+static void local(void)
+{
+    static struct pkt_snap s;
+    int asked;
+
+    reset_world();
+    tx_guard_set_enabled(0);
+    pkt_link_poll();
+    asked = asks;
+    CHECK_EQ(pkt_link_send("L"), -1);                   /* nobody there */
+    CHECK_EQ(pkt_link_local(), 0);
+    pkt_link_poll();
+    pkt_link_snap(&s);
+    CHECK_EQ(s.kind, PKT_LOCAL);
+    CHECK_EQ(s.state, 2);
+    CHECK_STR(s.call, PKT_DEAF_CALL);
+    CHECK_EQ(pkt_link_local(), -1);
+    CHECK(pkt_link_connect("W1AW") != TXG_OK);
+    CHECK(term_has("ShackBox BBS"));
+    typed("G");
+    CHECK(term_has("LANDER"));
+    typed("G LANDER");
+    CHECK(term_has("Height 100"));
+    typed("/Q");
+    for (int k = 0; k < s.n_term; k++)
+        CHECK(strlen(s.term[k]) <= PKT_TERM_W);
+    typed("B");
+    pkt_link_snap(&s);
+    CHECK_EQ(s.kind, PKT_NONE);
+    CHECK_EQ(pkt_link_local(), 0);
+    pkt_link_poll();
+    pkt_link_bye();
+    pkt_link_poll();
+    pkt_link_snap(&s);
+    CHECK_EQ(s.kind, PKT_NONE);
+    CHECK_EQ(pkt_link_local(), 0);
+    pkt_link_poll();
+    typed("G GUESS");
+    run(599000);
+    pkt_link_snap(&s);
+    CHECK_EQ(s.kind, PKT_LOCAL);
+    run(3000);                                          /* forgotten: callers are heard again */
+    pkt_link_snap(&s);
+    CHECK_EQ(s.kind, PKT_NONE);
+    CHECK_EQ(asks, asked);                              /* never keyed */
+    CHECK_EQ(mem_out, 0);
+}
+
 /* the limits set by the gui or the console: refused out of range; in
  * force at the next poll (shown); kept for the card (dirty once); the
  * card's file taken at start unless a change waits */
@@ -881,5 +959,6 @@ int main(void)
     by_hand();
 #endif
     settings();
+    local();
     return check_done("test_pkt_link");
 }

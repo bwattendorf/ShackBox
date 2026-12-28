@@ -53,5 +53,13 @@ void bbs_card_poll(void);               /* the remote task, its turn with the ca
 /* the mailbox as a store (sbx_bbs_store_ops): the BBS's commands
  * (bbs_cmd.h, pkt_link.c) use it; 0 before the start */
 const sbx_bbs_store_ops *bbs_store(void);
+/* the aprs task's (pkt_link.c), for struct bbs_io (bbs_game.h): a card job
+ * asked, done by bbs_card_poll; its answer. Station @i heard, newest
+ * first ("W1AW 12:34"): 0, or -1 no more */
+int bbs_job_ask(int op, const char *name, void *buf, uint32_t n);
+int bbs_job_done(void);
+void *bbs_mem(uint32_t n);              /* from the heap, while it keeps its reserve; 0 */
+void bbs_mem_free(void *p);
+int bbs_heard_line(int i, char *out, int size);
 
 #endif

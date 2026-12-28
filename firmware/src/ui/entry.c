@@ -23,7 +23,9 @@
 #define TITLE_X 12                      /* popup.c's title, its left edge in the card */
 _Static_assert(LEFT + 9 * GX + KW <= W - 10, "the keys inside the card");
 
-static char text[UI_ENTRY_MAX + 1];
+#define LINE_SEEN 27                    /* a line's characters in sight: the last ones */
+
+static char text[UI_ENTRY_LINE_MAX + 1];
 static int len, max_len;
 static void (*done_cb)(const char *);
 static void (*watch_cb)(const char *, char *, int, uint32_t *);
@@ -49,11 +51,11 @@ static void wipe_text(void)
 
 static void show(void)
 {
-    char b[UI_ENTRY_MAX + 2];
-    int i;
+    char b[UI_ENTRY_LINE_MAX + 2];
+    int i, from = kind_now == UI_ENTRY_LINE && len > LINE_SEEN - 1 ? len - (LINE_SEEN - 1) : 0;
 
-    for (i = 0; i < len; i++)
-        b[i] = secret ? '*' : text[i];  /* a passphrase is shown masked */
+    for (i = 0; i < len - from && i < UI_ENTRY_LINE_MAX; i++)
+        b[i] = secret ? '*' : text[from + i];   /* a passphrase is shown masked */
     if (len < max_len)
         b[i++] = '_';
     b[i] = 0;
@@ -198,7 +200,7 @@ int ui_entry_web_key(int k)
         return 0;                       /* this popup's ENT is the operator's own */
     if (k >= 'a' && k <= 'z' && kind_now == UI_ENTRY_CALL)
         k -= 32;                        /* the keys show capitals */
-    if (k != '\b' && k != '\n' &&
+    if (k != '\b' && k != '\n' && !(kind_now == UI_ENTRY_LINE && k >= ' ' && k <= '~') &&
         !((k >= '0' && k <= '9') ||
           (kind_now == UI_ENTRY_CALL && ((k >= 'A' && k <= 'Z') || k == '/' || k == '-' || k == ' '))))
         return 0;                       /* not one of its keys */
@@ -225,7 +227,9 @@ static void open_core(const char *title, enum ui_entry_kind kind, const char *in
     lv_obj_t *card, *box;
     char b[2] = { 0, 0 };
 
-    max_len = max > UI_ENTRY_MAX ? UI_ENTRY_MAX : max;
+    max_len = kind == UI_ENTRY_LINE ? UI_ENTRY_LINE_MAX : UI_ENTRY_MAX;
+    if (max < max_len)
+        max_len = max;
     secret = 0;                         /* an entry shut by this push must not wipe @initial */
     card = ui_popup_push(X, Y, W, H, title, closed);
     popup = ui_popup_id();
@@ -286,7 +290,17 @@ static void open_core(const char *title, enum ui_entry_kind kind, const char *in
                 key(card, LEFT + c * GX, TOP + r * GY, KW, KH, b, rows[r][c], false);
             }
         key(card, LEFT + 8 * GX, TOP + 3 * GY, GX + KW, KH, tr(STR_ENTRY_DEL), '\b', false);
-        key(card, LEFT, TOP + 4 * GY, 5 * GX + KW, KH, tr(STR_ENTRY_SPACE), ' ', false);
+        if (kind == UI_ENTRY_LINE) {
+            static const char marks[] = ".,?";
+
+            for (int c = 0; marks[c]; c++) {
+                b[0] = marks[c];
+                key(card, LEFT + c * GX, TOP + 4 * GY, KW, KH, b, marks[c], false);
+            }
+            key(card, LEFT + 3 * GX, TOP + 4 * GY, 2 * GX + KW, KH, tr(STR_ENTRY_SPACE), ' ', false);
+        } else {
+            key(card, LEFT, TOP + 4 * GY, 5 * GX + KW, KH, tr(STR_ENTRY_SPACE), ' ', false);
+        }
         key(card, LEFT + 6 * GX, TOP + 4 * GY, GX + KW, KH, tr(STR_ENTRY_ENT), '\n', true);
         ui_popup_place_return(LEFT + 8 * GX, TOP + 4 * GY, GX + KW, KH);   /* the last two */
     }

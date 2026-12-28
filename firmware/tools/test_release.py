@@ -106,6 +106,12 @@ def main():
 
         # our own files pass, and make an archive with them and nothing else
         ok(release.check(good) == [], "a clean build: no problems, got %s" % release.check(good))
+        # the BBS's adventures: the pinned files and no other in the user's BBS folder
+        zork = [(n, release.GAMES_FROM / n, True) for n in release.GAMES]
+        ok(release.check(good + zork) == [], "Zork I, II, III and their licence: taken")
+        fake = write(root / "z/ZORK1.Z3", b"\x03" + bytes(900))
+        refused(good + [("BBS/ZORK1.Z3", fake, True)], "another ZORK1.Z3", "not the file a release carries")
+        refused(good + [("BBS/ZORK9.Z3", fake, True)], "a file of the user's BBS folder", "private")
         out = root / "dist"
         with using(card, tools, docs, readme):
             status, err = run(["--version", "0.4.0", "--out", str(out)])
@@ -115,6 +121,7 @@ def main():
             names = zipfile.ZipFile(z).namelist()
             want = {"ShackBox-0.4.0/IC-705/" + n for n in card} | {"ShackBox-0.4.0/" + n for n in tools}
             want |= {"ShackBox-0.4.0/" + n for n in docs}
+            want |= {"ShackBox-0.4.0/IC-705/" + n for n in release.GAMES}
             want |= {"ShackBox-0.4.0/README-INSTALL.txt", "ShackBox-0.4.0/SHA256SUMS.txt"}
             ok(set(names) == want, "archive's files: %s" % sorted(set(names) ^ want))
             ok(not any("FPGA" in n.upper() or n.upper().endswith(".DAT") for n in names),

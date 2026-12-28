@@ -675,6 +675,26 @@ def main():
                     "\n".join(ui.lines)
             except S.SetupError as e:
                 return 2, str(e)
+        # the BBS's adventures: on the card in the user's own BBS folder, by their pins
+        def games_release(name, games):
+            t = apps_release(name, {})
+            for n, d in games.items():
+                write(t["card"] / n, d)
+            with open(t["sums"], "a") as f:
+                f.write("".join("%s  IC-705/%s\n" % (hashlib.sha256(d).hexdigest(), n) for n, d in games.items()))
+            return t
+        games = {n: (REPO / "card" / n).read_bytes() for n in S.GAMES}
+        card5 = root / "card5"
+        mail = write(card5 / "IC-705/BBS/MSG00001.TXT", b"From: N0CALL\r\n")
+        status, out = go_with(games_release("rel-games", games), args(package=str(pkg), card=str(card5)))
+        ok(status == 0 and all((card5 / "IC-705" / n).read_bytes() == d for n, d in games.items())
+           and (card5 / "IC-705/BBS/MSG00001.TXT").read_bytes() == b"From: N0CALL\r\n",
+           "Zork on the card, the mail there untouched (%s %s)" % (status, out[-300:]))
+        status, out = go_with(games_release("rel-games2", dict(games, **{"BBS/ZORK2.Z3": b"\x03other"})),
+                              args(package=str(pkg), card=str(card5)))
+        ok(status == 2 and "not the file ShackBox ships" in out, "another ZORK2.Z3: refused (%s %s)" % (status, out[-200:]))
+        ok(not S.is_private("IC-705/BBS/ZORK1.Z3") and S.is_private("IC-705/BBS/MSG00001.TXT")
+           and S.is_private("IC-705/BBS/MYGAME.Z3"), "the pinned games are ours, the rest of BBS the user's")
         good_apps = {"XARA.BIN": TR.app_bytes(20000), "HAMCLOCK.BIN": TR.app_bytes(9000)}
         card4 = root / "card4"
         card4.mkdir()

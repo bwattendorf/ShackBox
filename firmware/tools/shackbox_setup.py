@@ -111,6 +111,16 @@ HOOK_AT, HOOK_END = 0x5000, 0xFF00       # hook/make_dat.py
 HOOK_PATCHES = ((0x0088, 4), (0x4944, 4), (0x49BC, 8))
 FLASH_IMAGE = 2 * 1024 * 1024            # the DSP/FPGA flash image (tools/dsp_split.py)
 FPGA_PART = ("FPGA.BIN", 0x180000, 0x200000)  # tools/dsp_split.py PARTS
+# The packet BBS's adventures (firmware/src/app/bbs_game.h): Zork I, II and III as released by
+# Microsoft under the MIT licence on 2025-11-20 (github.com/historicalsource/zork1,
+# zork2, zork3: COMPILED/), and that licence. In the user's own BBS folder: only these
+# files, by their SHA-256.
+GAMES = {
+    "BBS/ZORK.LIC": "98a96c38494df4963951e32b81ec4effebe4c8a812ab8d9e7d185d59e86fe2fc",
+    "BBS/ZORK1.Z3": "37084966477dff679282de42974b2077156b1bd68fad92a65d4ea94d8eb64d79",
+    "BBS/ZORK2.Z3": "3ae7d5558943e9721f3e4b273c8a7faec1a03a604e1ae4ee1cde472c21cb24ac",
+    "BBS/ZORK3.Z3": "b637a242865d059890184164ce8dec28554cc80901dcbf26c740b2d1ed0d4eb8",
+}
 CARD_FILES = ("BOOT.BIN", "APP.BIN", "DSPPROG.BIN", "WORLD.MAP", "FPGATEST.BIN")
 # The FPGA the radio loads, its default: ShackBox's "fixed2" build of VA3BPF's Open705 FPGA
 # design (MIT; branch fpga-fixed2). The only bitstream setup puts on a card as FPGATEST.BIN;
@@ -187,6 +197,8 @@ def make_folders(root, log):
 
 def is_private(rel):
     """True if @rel (a path on the card) is one of the user's private files."""
+    if rel.replace("\\", "/").upper().removeprefix("IC-705/") in GAMES:    # ours, in the BBS folder
+        return False
     parts = rel.replace("\\", "/").upper().split("/")
     return any(re.fullmatch(p, parts[-1]) for p in PRIVATE_NAMES) or bool(PRIVATE_DIRS & set(parts[:-1]))
 
@@ -609,6 +621,17 @@ def release_files(tools, splash=None):
             raise SetupError("%s in this release is not the JS8 dictionary the app takes (SHA-256 %s): refused. "
                              "Download the release again" % (JS8_DICT, JS8_DICT_SHA256))
         files[JS8_DICT] = data
+    for n, pin in GAMES.items():            # a release before rc.3 has none
+        p = card / n
+        if not p.is_file() and (sums is None or "IC-705/" + n not in sums):
+            continue
+        if not p.is_file():
+            raise SetupError("%s is missing from this release (%s)" % (n, p))
+        data = p.read_bytes()
+        if hashlib.sha256(data).hexdigest() != pin or (sums is not None and sums.get("IC-705/" + n) != pin):
+            raise SetupError("%s in this release is not the file ShackBox ships (SHA-256 %s): the download or "
+                             "unzip is damaged. Download the release again" % (n, pin))
+        files[n] = data
     apps = card / APPS_DIR
     names = set(p.name for p in apps.iterdir() if p.is_file()) if apps.is_dir() else set()
     if sums is not None:

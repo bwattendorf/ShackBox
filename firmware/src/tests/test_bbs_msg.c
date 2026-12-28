@@ -12,6 +12,7 @@
 #include "fat_fail.h"
 #include "../fs/sd_paths.c"
 #include "../app/bbs_msg.c"
+#include "../app/bbs_game.h"
 #include "../app/bbs_card.c"
 #include "../app/pkt_cfg.c"
 
@@ -501,6 +502,51 @@ static void test_cfg_file(void)
     }
 }
 
+/* the callers' files (bbs_card_files, get, put, drop): in the new folder
+ * and the old; a kept game written over, cut short, deleted */
+static void test_callers_files(void)
+{
+    static uint8_t a[1536] __attribute__((aligned(4))), b[1536] __attribute__((aligned(4)));
+    struct bbs_file f[4];
+    uint32_t bbs, shack, sbbs;
+
+    make_card();
+    CHECK_EQ(bbs_card_files(ic705_dir, "Z3", f, 4), 0);         /* no folder */
+    CHECK(bbs_card_get(ic705_dir, "ZORK1.Z3", b, sizeof b) < 0);
+    CHECK_EQ(bbs_card_drop(ic705_dir, "K1ABC.A00"), 0);
+    CHECK_EQ(bbs_card_files(0, "Z3", f, 4), E_NOCARD);
+    CHECK_EQ(fat_mkdir(ic705_dir, BBS_DIR, 0x5B87, 0, &bbs), 0);
+    for (int i = 0; i < (int)sizeof a; i++)
+        a[i] = (uint8_t)(i * 7);
+    CHECK_EQ(fat_write(bbs, "ZORK2.Z3", a, 700, 0x5B87, 0), 0);
+    CHECK_EQ(fat_write(bbs, "ZORK1.Z3", a, 600, 0x5B87, 0), 0);
+    CHECK_EQ(fat_write(bbs, "NET.TXT", a, 10, 0x5B87, 0), 0);
+    CHECK_EQ(bbs_card_files(ic705_dir, "Z3", f, 4), 2);         /* by name */
+    CHECK_STR(f[0].name, "ZORK1.Z3");
+    CHECK_EQ(f[0].size, 600);
+    CHECK_STR(f[1].name, "ZORK2.Z3");
+    CHECK_EQ(bbs_card_files(ic705_dir, "Z3", f, 1), 1);         /* room for one: the first */
+    CHECK_STR(f[0].name, "ZORK1.Z3");
+    CHECK_EQ(bbs_card_get(ic705_dir, "ZORK2.Z3", b, 1024), 700);
+    CHECK(!memcmp(a, b, 700));
+    CHECK_EQ(bbs_card_get(ic705_dir, "ZORK2.Z3", b, 512), E_TOOBIG);
+    CHECK_EQ(bbs_card_put(ic705_dir, "K1ABC.A3F", a, 1500), 0);
+    CHECK_EQ(bbs_card_get(ic705_dir, "K1ABC.A3F", b, sizeof b), 1500);
+    CHECK_EQ(bbs_card_put(ic705_dir, "K1ABC.A3F", a + 4, 900), 0);      /* over the older */
+    CHECK_EQ(bbs_card_get(ic705_dir, "K1ABC.A3F", b, sizeof b), 900);
+    CHECK(!memcmp(a + 4, b, 900));
+    CHECK_EQ(bbs_card_drop(ic705_dir, "K1ABC.A3F"), 0);
+    CHECK_EQ(bbs_card_get(ic705_dir, "K1ABC.A3F", b, sizeof b), E_NOFILE);
+    CHECK_EQ(bbs_card_drop(ic705_dir, "K1ABC.A3F"), 0);
+    /* the games copied to \IC-705\BBS by setup are found beside \SHACKBOX\BBS */
+    CHECK_EQ(fat_mkdir(0, "SHACKBOX", 0x5B87, 0, &shack), 0);
+    CHECK_EQ(fat_mkdir(shack, BBS_DIR, 0x5B87, 0, &sbbs), 0);
+    CHECK_EQ(fat_write(sbbs, "AMFV.Z3", a, 512, 0x5B87, 0), 0);
+    CHECK_EQ(bbs_card_files(ic705_dir, "Z3", f, 4), 3);
+    CHECK_STR(f[0].name, "AMFV.Z3");
+    CHECK_EQ(bbs_card_get(ic705_dir, "ZORK1.Z3", b, 1024), 600);
+}
+
 int main(void)
 {
     test_names();
@@ -511,5 +557,6 @@ int main(void)
     test_card();
     test_folders();
     test_cfg_file();
+    test_callers_files();
     return check_done("test_bbs_msg");
 }

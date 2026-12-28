@@ -30,6 +30,15 @@ int bbs_card_delete(uint32_t ic705, uint16_t number);
  * read into @buf (@room, 4-byte aligned, at least 512): its size, or an
  * E_ code (E_NOFILE: none); written from @data (@n bytes, through @buf,
  * BBS_FILE_MAX): 0 or an E_ code */
+/* the callers' files in the BBS folder (bbs_game.h's struct bbs_io): those
+ * ending in .@ext, by name, into @f (@max): how many; file @name into @buf
+ * (@room bytes): its size; written; deleted (0 also if there was none).
+ * Or an E_ code */
+struct bbs_file;
+int bbs_card_files(uint32_t ic705, const char *ext, struct bbs_file *f, int max);
+int bbs_card_get(uint32_t ic705, const char *name, uint8_t *buf, uint32_t room);
+int bbs_card_put(uint32_t ic705, const char *name, const uint8_t *buf, uint32_t n);
+int bbs_card_drop(uint32_t ic705, const char *name);
 int bbs_card_cfg_read(uint32_t ic705, uint8_t *buf, uint32_t room);
 int bbs_card_cfg_write(uint32_t ic705, const uint8_t *data, int n, uint8_t *buf);
 

@@ -108,8 +108,19 @@ aprs_rx.c:frame_in: %hook
 ~sbx_aprs_rx_samples: aprs_rx.c:frame_in
 ~4aprs4ax25: ~SliceWriter
 bbs_cmd_begin: %store
-bbs_cmd_input: %store
+bbs_cmd_input: %store %bbsio
+bbs_cmd_poll: %bbsio
 bbs_cmd.c:find: %store
+bbs_cmd.c:list: %store
+bbs_cmd.c:read_msg: %store
+bbs_cmd.c:lines: %bbsio
+bbs_cmd.c:cmd_ready: %bbsio
+bbs_cmd.c:load_file: %bbsio
+bbs_cmd.c:ask_card: %bbsio
+bbs_game.c:over: %bbsio
+bbs_game.c:ask: %bbsio
+bbs_game_start: %bbsio
+bbs_game_poll: %bbsio
 ~2cw7decoder: ~5cw_if
 ~2cw7matched: ~5cw_if
 ~5cw_if: cw_text

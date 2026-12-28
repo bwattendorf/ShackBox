@@ -3,6 +3,9 @@
  *
  *   UI_ENTRY_CALL    a call sign: 1..0, Q..P, A..L and /, Z..M and -,
  *                    DEL, SPACE, ENT (SET > My Station, the mock-up F)
+ *   UI_ENTRY_LINE    a line of text: the same keys, and . , ? beside SPACE;
+ *                    up to UI_ENTRY_LINE_MAX; its end in sight. The web
+ *                    keyboard types any character, small letters kept
  *   UI_ENTRY_DIGITS  a number: 1..9, 0, DEL, ENT
  *
  *   MY CALL SIGN                          [      VA3BPF_ ]
@@ -19,9 +22,10 @@
 
 #include "lvgl.h"
 
-enum ui_entry_kind { UI_ENTRY_CALL, UI_ENTRY_DIGITS };
+enum ui_entry_kind { UI_ENTRY_CALL, UI_ENTRY_DIGITS, UI_ENTRY_LINE };
 
 #define UI_ENTRY_MAX 24                 /* the most characters there can be */
+#define UI_ENTRY_LINE_MAX 72            /* ... in a UI_ENTRY_LINE */
 
 /* @title over it, @initial in the field, at most @max characters */
 void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initial, int max,
