@@ -1,13 +1,11 @@
-/* Street map behind the APRS radar (app/aprs_map.c, the pure render; and
- * app/aprs_map_card.c, the remote-task card glue). RC1 job 11.
+/* The street map under the full-screen APRS map (app/aprs_map.c, the pure
+ * render; and app/aprs_map_card.c, the remote-task card glue).
  *
- * It reuses the MAP app's reader (include/shackbox_mapfile.h), the APRS map
- * geometry (include/shackbox_map.h) and the MAP app's line rasteriser
- * (apps/map/map_draw.h), and draws the offline street map from the card
- * into an RGB565 buffer the APRS page lends, behind the radar's dots, in
- * the SAME window the radar uses: our own place at the centre, north up,
- * the same metres a pixel (aprs_rx.h's view). So a road and a station dot
- * fall on the same ground.
+ * It uses the MAP app's reader (include/shackbox_mapfile.h) and the map
+ * geometry (include/shackbox_map.h), and draws the offline street map from
+ * the card into a buffer of a byte a pixel (an index into aprs_map_pal) that
+ * the page's own copy is made from when it is whole. The same projection as
+ * the stations' (aprs_scr.h), so a station lies on its road.
  *
  * Receive only: nothing here keys the radio or touches transmit. The map
  * data is (c) OpenStreetMap contributors (ODbL): the credit the file
@@ -20,37 +18,48 @@
 
 #include <stdint.h>
 #include "shackbox_mapfile.h"            /* struct sbx_mapsrc, sbx_mapinfo2 */
-#include "../apps/map/map_draw.h"        /* struct map_fb, MAP_C_* colours */
+
+/* A buffer of palette numbers, @w by @h, row after row. */
+struct aprs_map_fb {
+    uint8_t *ix;
+    int16_t w, h;
+};
+#define APRS_MAP_BG     0                /* the background's number; a line's is its kind + 1 */
+#define APRS_MAP_COLOURS 6
+extern const uint16_t aprs_map_pal[APRS_MAP_COLOURS];   /* RGB565 */
+
+#define APRS_MAP_TOWNS 14                /* the place names kept from one drawing */
+struct aprs_map_town {
+    int16_t x, y;                        /* in the buffer */
+    uint8_t kind;                        /* SBX_MAP_LABEL_*: a city's is the least but 0's */
+    char name[24];
+};
 
 /* What a draw did, for the status line and the credit. */
 struct aprs_map_result {
-    int has_map;                         /* a file covers our place and was drawn */
+    int has_map;                         /* a file covers the place and was drawn */
     int damaged;                         /* a tile was damaged (-5): shown, redrawn */
     int which;                           /* the file index drawn, or -1 */
     int credit_len;                      /* bytes of credit (0 if none) */
     uint8_t credit[64];                  /* the drawn file's ODbL credit, NUL-ended */
+    int n_towns;
+    struct aprs_map_town town[APRS_MAP_TOWNS];  /* the biggest first */
 };
 
 /* Of @n opened files (version 0 entries skipped), the smallest that covers
  * the position, or -1. @infos must be contiguous (sbx_mapfile_pick2). */
 int aprs_map_pick(const struct sbx_mapinfo2 *infos, int n, int32_t lat_e6, int32_t lon_e6);
 
-/* Draw the street map for the radar's view into @fb (RGB565, fb->w x fb->h
- * pixels). @work is lent read-ahead for the reader, at least
- * sbx_mapfile_work_min() bytes. @srcs[i] reads file i, @infos[i] is its
- * opened header; they run in step (same i). The buffer is cleared to the
- * map background (MAP_C_BG) first, always. Without a GPS fix (@fix 0), or
- * with no file over the position, the buffer is left cleared and
- * out->has_map is 0. Sets the window with sbx_map_set_view, so after this
- * call sbx_map_to_screen places a station in the same window.
- *
- * Returns 0, or the reader's negative code (also reflected in *out):
- * -5 a damaged tile (out->damaged, pieces of earlier tiles may be drawn),
- * -9 work too small. out may not be NULL. */
+/* Draw the street map around a place (@have 0: none) into @fb. @work is
+ * lent read-ahead for the reader, at least sbx_mapfile_work_min() bytes.
+ * @srcs[i] reads file i, @infos[i] is its opened info. With no place, or no
+ * file covering it, @fb is left the background. Returns the reader's
+ * result (0, or negative: -5 a damaged tile, -8 no window, -9 work too
+ * small), or 0 when there was nothing to draw. */
 int aprs_map_draw(void *work, uint32_t work_len,
                   const struct sbx_mapsrc *srcs, const struct sbx_mapinfo2 *infos, int n,
-                  int fix, int32_t lat_e6, int32_t lon_e6, uint32_t m_per_px,
-                  const struct map_fb *fb, struct aprs_map_result *out);
+                  int have, int32_t lat_e6, int32_t lon_e6, uint32_t m_per_px,
+                  const struct aprs_map_fb *fb, struct aprs_map_result *out);
 
 /* 1: the view is not the one last drawn to a pixel. A GPS standing still
  * wanders by less, and each drawing reads the card. Any task. */

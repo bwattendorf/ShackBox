@@ -174,6 +174,9 @@ wait 300
 wait 1000
 ui touch 208 123
 wait 1500
+shot station_aprs_card.png
+ui touch 275 246
+wait 1500
 {STATE}ui key EXIT
 wait 300
 {STATE}{PAGE}heard
@@ -197,7 +200,7 @@ wait 500
     back(got, 4, "WSPR", "WSPR")
     opened(got, 6, "an APRS row held", "K1ABC", name="Example Operator|QRZ", heard="APRS", where="3 km  323")
     back(got, 7, "APRS", "APRS")
-    opened(got, 9, "a dot on the APRS radar", "K1XYZ", heard="APRS", where="13 km")
+    opened(got, 9, "a dot on the APRS radar, its card, STATION", "K1XYZ", heard="APRS", where="13 km")
     back(got, 10, "APRS radar", "APRS")
     opened(got, 12, "a marker on the CLOCK map", "G4XYZ", where="IO91")
     back(got, 13, "CLOCK", "CLOCK")

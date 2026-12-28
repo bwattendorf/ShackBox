@@ -61,9 +61,12 @@ and the radio. The order is a proposal; Bruce decides.
    OFF by default, with TRACK. Before it is called supported: transmit bench
    with Bruce (both ways, low power, 50 dB attenuator, frequency, power,
    spurs, and the receiver back after each key-up)
-5c. Ideas from BI1BIF's screens (no open licence: looks only, 2026-12-28): the
-   APRS map over the whole screen, dragged by a finger, station labels and
-   symbols, a station card with a small map; FT8 list with country and flag
+5c. Ideas from BI1BIF's screens (no open licence: looks only, 2026-12-28).
+   BUILT 2026-12-28, our own code and drawings: the APRS map over the whole
+   screen, dragged by a finger, symbols and labels that do not cover one
+   another, a station card with a small map, the list's order. To check on a
+   radio: how smooth the drag is, how long a real map takes to draw.
+   Next: the FT8 list with country and flag
 6. Duplex offset for hotspots (discussion 129): in the menu since rc.2,
    answer to be sent
 

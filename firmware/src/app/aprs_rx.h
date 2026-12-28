@@ -21,7 +21,7 @@
 #include <stdint.h>
 #include "aprs_view.h"
 
-#define APRS_ROWS  32                   /* the list: the stations heard last */
+#define APRS_ROWS  48                   /* the list: the stations heard last */
 #define APRS_DOTS  48                   /* the radar's stations */
 #define APRS_RINGS 6
 
@@ -31,6 +31,11 @@ struct aprs_row {
     char dist[12];                      /* "2.5 km"; "" without a GPS fix */
     int16_t brg;                        /* degrees true; -1 without a fix */
     uint32_t age_s;
+    int32_t dist_m;                     /* metres; -1 without a fix or a place */
+    int has_pos;                        /* it sent its place: */
+    int32_t lat_e6, lon_e6;             /* degrees x 10^6, north and east positive */
+    int16_t course, kmh;                /* degrees, km/h; -1 not sent */
+    int32_t alt_m;                      /* INT32_MIN not sent */
     char comment[41];
     char path[APRS_PATH];               /* the digipeaters of its last frame; "" direct */
 };

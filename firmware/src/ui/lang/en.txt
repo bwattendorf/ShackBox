@@ -1697,7 +1697,6 @@ PSK_NO_PSK_HEARD_HERE=No PSK heard here: touch the signal on the waterfall, or M
 PSK_RECEIVING_TEXT_GARBLED_TRY=Receiving. Text garbled? Try %s
 
 # src/app/aprs_ui.c
-APRS_IN_OUT_THE_RADAR=IN / OUT: the RADAR's range
 APRS_APRS_144_390_MHZ=APRS: 144.390 MHz FM is not available
 APRS_APRS_144_390_MHZ_2=APRS: 144.390 MHz FM
 APRS_LIST=LIST
@@ -1732,6 +1731,11 @@ APRS_OFF=Off
 APRS_ON=On
 APRS_FILLIN=Fill-in
 APRS_WIDE=Wide
+APRS_SORT_NEW=NEW
+APRS_SORT_CALL=A-Z
+APRS_SORT_NEAR=NEAR
+APRS_NO_PLACE=It has not sent its place
+APRS_MAP_EMPTY=No GPS position, and no station heard yet that sent its place
 APRS_SMART_HELP=Beacons more often moving, less when parked, and on a turn
 APRS_DIGI_HELP=Repeats heard frames (6 m up, FM); off until the bench check
 

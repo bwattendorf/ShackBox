@@ -30,7 +30,7 @@ struct mapf {
 };
 
 /* the lent block: everything but the pointers and the index below, so the
- * overlay holds no RAM when it is off. The pixels follow the struct. */
+ * map holds no RAM when it is closed. The pixels follow the struct. */
 struct mstate {
     struct mapf meta[APRS_MAP_FILES];
     struct sbx_mapinfo2 info[APRS_MAP_FILES];
@@ -38,31 +38,33 @@ struct mstate {
     int n_files;
     int scanned;
     uint16_t w, h;
-    uint16_t *px;                       /* points just past this struct */
+    uint16_t *px;                       /* the page's picture, just past this struct */
+    uint8_t *ix;                        /* the drawing, after it */
+    struct aprs_map_pic pic;            /* what the drawing is of */
     uint8_t work[APRS_MAP_WORK] __attribute__((aligned(4)));
 };
 
 /* GUI <-> remote, under a critical section */
-static volatile int want;               /* the GUI wants the overlay */
+static volatile int want;               /* the GUI wants the street map */
 static volatile uint16_t want_w, want_h;
-static volatile int v_fix;
+static volatile int v_have;
 static volatile int32_t v_lat, v_lon;
 static volatile uint32_t v_mpp;
 static volatile uint32_t view_seq;      /* bumps when the GUI moves the view */
 
 static struct mstate *st;               /* the lent block, 0 when off */
-static uint32_t gen;                    /* bumps on each redraw */
 static uint32_t drawn_seq;              /* the view_seq last drawn */
-static struct aprs_map_result pub;      /* the last draw's result */
+static volatile int whole;              /* a drawing waits for the GUI task to take it: not drawn into meanwhile */
+static volatile int no_room;
 
 /* ------------------------------------------------------------ the setting */
 
-int aprs_map_overlay_on(void)
+int aprs_map_first(void)
 {
     uint8_t v = 0;
 
     SETTINGS_FIELD(aprs_map, &v);
-    return v == 1;                      /* only 1 is ON; 0, any other, a damaged file: OFF */
+    return v == 1;                      /* only 1 is the map; 0, any other, a damaged file: the list */
 }
 
 static int set_fn(struct settings *s, void *arg)
@@ -75,7 +77,7 @@ static int set_fn(struct settings *s, void *arg)
     return 1;
 }
 
-void aprs_map_overlay_set(int on)
+void aprs_map_first_set(int on)
 {
     settings_update(set_fn, &on);
 }
@@ -85,7 +87,10 @@ void aprs_map_overlay_set(int on)
 void aprs_map_card_open(uint16_t w, uint16_t h)
 {
     taskENTER_CRITICAL();
+    if (!want)                          /* opened again: drawn again, the last picture is not the page's */
+        view_seq++;
     want = 1;
+    no_room = 0;
     want_w = w;
     want_h = h;
     taskEXIT_CRITICAL();
@@ -98,11 +103,11 @@ void aprs_map_card_close(void)
     taskEXIT_CRITICAL();
 }
 
-void aprs_map_card_view(int fix, int32_t lat_e6, int32_t lon_e6, uint32_t m_per_px)
+void aprs_map_card_view(int32_t lat_e6, int32_t lon_e6, uint32_t m_per_px)
 {
     taskENTER_CRITICAL();
-    if (aprs_map_moved(v_fix, v_lat, v_lon, v_mpp, fix, lat_e6, lon_e6, m_per_px)) {
-        v_fix = fix;
+    if (aprs_map_moved(v_have, v_lat, v_lon, v_mpp, 1, lat_e6, lon_e6, m_per_px)) {
+        v_have = 1;
         v_lat = lat_e6;
         v_lon = lon_e6;
         v_mpp = m_per_px;
@@ -125,16 +130,24 @@ uint16_t *aprs_map_card_buffer(uint16_t *w, uint16_t *h)
     return p;
 }
 
-uint32_t aprs_map_card_gen(void)
+int aprs_map_card_take(struct aprs_map_pic *out)
 {
-    return gen;
+    struct mstate *m = st;              /* freed only once this task has closed it */
+
+    if (!want || !m || !whole)
+        return 0;
+    __asm__ volatile("" ::: "memory");  /* the drawing after its flag */
+    for (int i = 0, n = m->w * m->h; i < n; i++)
+        m->px[i] = aprs_map_pal[m->ix[i] < APRS_MAP_COLOURS ? m->ix[i] : 0];
+    *out = m->pic;
+    __asm__ volatile("" ::: "memory");  /* all of it read before the next may be drawn */
+    whole = 0;
+    return 1;
 }
 
-void aprs_map_card_status(struct aprs_map_result *out)
+int aprs_map_card_no_room(void)
 {
-    taskENTER_CRITICAL();
-    *out = pub;
-    taskEXIT_CRITICAL();
+    return no_room;
 }
 
 /* -------------------------------------------------------- the card source */
@@ -224,17 +237,15 @@ static void scan_files(void)
 
 static void render(void)
 {
-    struct map_fb fb;
-    struct aprs_map_result r;
-    int fix;
-    int32_t lat, lon;
-    uint32_t mpp, seq;
+    struct aprs_map_fb fb = { st->ix, (int16_t)st->w, (int16_t)st->h };
+    int have;
+    uint32_t seq;
 
     taskENTER_CRITICAL();
-    fix = v_fix;
-    lat = v_lat;
-    lon = v_lon;
-    mpp = v_mpp;
+    have = v_have;
+    st->pic.lat = v_lat;
+    st->pic.lon = v_lon;
+    st->pic.mpp = v_mpp;
     seq = view_seq;
     taskEXIT_CRITICAL();
 
@@ -242,18 +253,11 @@ static void render(void)
      * reads from byte 0 of the picked file) */
     for (int i = 0; i < st->n_files; i++)
         fat_reader_open(&st->meta[i].reader, st->meta[i].cluster, st->meta[i].size);
-
-    fb.px = st->px;
-    fb.w = (int16_t)st->w;
-    fb.h = (int16_t)st->h;
     aprs_map_draw(st->work, sizeof st->work, st->src, st->info, st->n_files,
-                  fix, lat, lon, mpp, &fb, &r);
-
+                  have, st->pic.lat, st->pic.lon, st->pic.mpp, &fb, &st->pic.r);
     drawn_seq = seq;
-    taskENTER_CRITICAL();
-    pub = r;
-    gen++;
-    taskEXIT_CRITICAL();
+    __asm__ volatile("" ::: "memory");  /* the drawing before its flag */
+    whole = 1;
 }
 
 /* ------------------------------------------------------- the remote task */
@@ -270,11 +274,12 @@ void aprs_map_card_poll(void)
             if (!want) {                /* not opened again meanwhile: the GUI may hold it then */
                 p = st;
                 st = 0;
+                whole = 0;
             }
             taskEXIT_CRITICAL();
             if (p) {
                 vPortFree(p);
-                LOGI("the overlay buffer given back");
+                LOGI("the street map's buffers given back");
             }
         }
         return;
@@ -289,21 +294,23 @@ void aprs_map_card_poll(void)
         taskEXIT_CRITICAL();
         if (w <= 0 || h <= 0)
             return;
-        bytes = sizeof(struct mstate) + (size_t)w * (size_t)h * 2u;
+        bytes = sizeof(struct mstate) + (size_t)w * (size_t)h * 3u;
         s = page_mem_take(bytes, "APRS street map");
-        if (!s) {                       /* no room: the overlay stays off, the radar is unchanged */
-            taskENTER_CRITICAL();
-            memset(&pub, 0, sizeof pub);
-            taskEXIT_CRITICAL();
-            want = 0;                    /* do not ask again until re-opened */
-            LOGW("no room for the overlay (%u bytes free)", (unsigned)xPortGetFreeHeapSize());
+        if (!s) {                       /* no room: the stations without streets */
+            no_room = 1;
+            want = 0;                   /* do not ask again until re-opened */
+            LOGW("no room for the street map (%u bytes free)", (unsigned)xPortGetFreeHeapSize());
             return;
         }
         memset(s, 0, sizeof *s);
         s->w = (uint16_t)w;
         s->h = (uint16_t)h;
         s->px = (uint16_t *)((uint8_t *)s + sizeof *s);
+        s->ix = (uint8_t *)(s->px + (size_t)w * (size_t)h);
+        for (int i = 0; i < w * h; i++)
+            s->px[i] = aprs_map_pal[APRS_MAP_BG];
         taskENTER_CRITICAL();
+        whole = 0;
         st = s;
         drawn_seq = view_seq - 1;        /* force the first draw */
         taskEXIT_CRITICAL();
@@ -311,6 +318,6 @@ void aprs_map_card_poll(void)
     }
     if (!st->scanned)
         scan_files();                    /* once per opening */
-    if (view_seq != drawn_seq)
+    if (!whole && v_have && view_seq != drawn_seq)
         render();
 }

@@ -419,14 +419,13 @@ static int cmd_aprs(int argc, char **argv)
         if (argc < 2 || (!same_text(argv[1], "on") && !same_text(argv[1], "off")))
             return CMD_USAGE;
         on = same_text(argv[1], "on");
-        aprs_map_overlay_set(on);       /* saved; receive only, nothing keys */
-        say("APRS radar map overlay: %s (the street map behind the radar)\n",
-            on ? "ON" : "OFF");
+        aprs_map_first_set(on);         /* saved; receive only, nothing keys */
+        say("The APRS page opens on: %s\n", on ? "the map" : "the list");
         return CMD_OK;
     } else if (argc) {
         return CMD_USAGE;
     }
-    say("APRS radar map overlay: %s (aprs map on|off)\n", aprs_map_overlay_on() ? "ON" : "OFF");
+    say("The APRS page opens on: %s (aprs map on|off)\n", aprs_map_first() ? "the map" : "the list");
     say("APRS beacon: SSID %d (when the call has none; 0 none), path %s, symbol %s (%s), comment \"%s\"\n",
         c.aprs.ssid, dig_cfg2_aprs_path(c.aprs.path_i), dig_cfg2_aprs_symbol(c.aprs.sym_i),
         dig_cfg2_aprs_symbol_name(c.aprs.sym_i), c.aprs.comment);
@@ -1088,7 +1087,7 @@ const struct remote_command ui_commands[] = {
     { "ft8", "[call CALL|grid GRID|unlock|lock|offset HZ]", 0,
       "FT8 transmit: our call and grid, the TX offset; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },
     { "aprs", "[set ssid N|path N|symbol N|comment TEXT | map on|off]", 0,
-      "the APRS beacon's SSID, path, symbol and comment (USB only, saved), and the radar's street-map overlay on/off (saved); sends nothing", cmd_aprs },
+      "the APRS beacon's SSID, path, symbol and comment (USB only, saved), and whether its page opens on the map (saved); sends nothing", cmd_aprs },
     { "bbs", "[set conns|conn|idle|keyed|rest|frame|window VALUE]", 0,
       "the packet BBS's AUTO limits, each with its range; set one (USB only; kept on the card, BBS\\BBS.CFG) (pkt_link.c, pkt_cfg.h)", pkt_link_cmd },
     { "gen_tx", "[unlock|lock ft8|wspr|psk|freedv|...]", 0,

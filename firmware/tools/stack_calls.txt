@@ -29,13 +29,15 @@ __udivmodsi4: -
 
 # ------------------------------------------------------- the remote task
 remote_task: =remote_task_extend:3 =remote_task_poll:1
-# the street map behind the APRS radar (aprs_map_card.c, aprs_map.c): the
-# file's reader, and the lines drawn (no label callback given)
+# the street map under the APRS map (aprs_map_card.c, aprs_map.c): the
+# file's reader, the lines drawn and the place names kept
 ~7mapfile10fetch_into: aprs_map_card.c:src_read aprs_map_card.c:src_size
 ~7mapfile4open: aprs_map_card.c:src_read aprs_map_card.c:src_size
 ~10TileReader6crc_of: aprs_map_card.c:src_read aprs_map_card.c:src_size
 ~5tiles8open_map: aprs_map_card.c:src_read aprs_map_card.c:src_size
-~16sbx_mapfile_draw: aprs_map.c:seg_cb
+~16sbx_mapfile_draw: aprs_map.c:seg_cb aprs_map.c:town_cb
+aprs_full_back: full_left
+aprs_full.c:on_station: to_station
 # the commands (remote.h struct remote_command) and the links
 remote_poll: %commands %common %ui_commands %usb_link %netcon_link %web_links %config
 remote_open: %usb_link %netcon_link %web_links
@@ -225,7 +227,7 @@ scan_start: memory_get radio_mode_ok
 scanner_list_from_mem: memory_get
 voice_set_next_filter: -
 stn_sending: stn_own_sending
-stn_pick_open: =stn_touch:3 text_pick call_alert_ui.c:pick
+stn_pick_open: =stn_touch:3 text_pick call_alert_ui.c:pick pick_card
 stn_ui_open: stn_heard_fill
 ui_layout_update: radio_ui.c:get
 layout.c:on_tap: radio_ui.c:act

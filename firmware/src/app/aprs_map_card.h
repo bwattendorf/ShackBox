@@ -1,16 +1,17 @@
-/* Street map behind the APRS radar: the card and buffer glue (RC1 job 11).
+/* The street map under the full-screen APRS map: the card and buffer glue.
  *
  * The remote task (the card's owner, main.c card_poll) scans
- * \SHACKBOX\MAPS\*.O7M, lends an RGB565 buffer from the heap while the
- * overlay is wanted, and draws the street map into it with aprs_map.c for
- * the radar's view. The APRS page (GUI task) asks it to show or stop, hands
- * it the radar's current view, and points an lv_canvas at the buffer.
+ * \SHACKBOX\MAPS\*.O7M and draws the street map for the view asked into a
+ * buffer of its own (a byte a pixel, aprs_map.c). When a drawing is whole
+ * the page (GUI task) takes it into the RGB565 picture its lv_canvas shows,
+ * so a map being read from the card is never seen half drawn, and the one
+ * before stays under the finger meanwhile.
  *
- * Only the pointers and the small file index live in .bss; the buffer, the
- * reader's read-ahead and the per-file sectors are all in the lent block,
- * so nothing is held when the overlay is off ("within the RAM that is
- * free"). If the heap cannot spare the block the overlay simply does not
- * show and the radar is unchanged. Receive only: nothing keys or touches
+ * Only the pointers live in .bss; both buffers, the reader's read-ahead,
+ * the drawing's result and the per-file sectors are one block from the
+ * heap (about 400 kB for the whole screen), given back when the map
+ * closes. If the heap cannot spare it there are no streets, and the
+ * stations are shown all the same. Receive only: nothing keys or touches
  * transmit. Not host-tested (card + RTOS); aprs_map.c, which it calls, is.
  */
 #ifndef APRS_MAP_CARD_H
@@ -19,36 +20,40 @@
 #include <stdint.h>
 #include "aprs_map.h"                   /* struct aprs_map_result */
 
-/* GUI task: want the overlay at @w x @h (the radar window). Idempotent. The
- * remote task takes the buffer on its next pass; aprs_map_card_buffer()
- * answers once it is ready. */
+/* GUI task: want the street map, @w x @h. Idempotent. The remote task
+ * takes the block on its next pass; aprs_map_card_buffer() answers then. */
 void aprs_map_card_open(uint16_t w, uint16_t h);
 
-/* GUI task: stop the overlay. Delete the lv_canvas that points at the
- * buffer BEFORE calling this; the remote task then frees the block. */
+/* GUI task: no more. Take the lv_canvas off the buffer BEFORE calling
+ * this; the remote task then frees the block. */
 void aprs_map_card_close(void);
 
-/* GUI task: the radar's view this frame (aprs_snap: fix, our place, the
- * scale). A changed view marks a redraw for the next remote pass. */
-void aprs_map_card_view(int fix, int32_t lat_e6, int32_t lon_e6, uint32_t m_per_px);
+/* GUI task: the view wanted, its centre and scale. One a pixel or more
+ * from the last is drawn on the remote task's next pass. */
+void aprs_map_card_view(int32_t lat_e6, int32_t lon_e6, uint32_t m_per_px);
 
-/* GUI task: the RGB565 buffer to point the canvas at and its size, or 0
+/* GUI task: the RGB565 picture to point the canvas at and its size, or 0
  * until the remote task has taken it. Valid until aprs_map_card_close(). */
 uint16_t *aprs_map_card_buffer(uint16_t *w, uint16_t *h);
 
-/* GUI task: bumps on each redraw (invalidate the canvas when it changes). */
-uint32_t aprs_map_card_gen(void);
-
-/* GUI task: the last draw's result (has_map, damaged, credit) for the note.
- * out may not be NULL. */
-void aprs_map_card_status(struct aprs_map_result *out);
+/* a drawing: the view it is of, and what became of it */
+struct aprs_map_pic {
+    int32_t lat, lon;
+    uint32_t mpp;
+    struct aprs_map_result r;
+};
+/* GUI task: 1 a new drawing is whole; it is now in the picture, and @out
+ * says of what. 0 none since */
+int aprs_map_card_take(struct aprs_map_pic *out);
+/* the last open found no room in the heap */
+int aprs_map_card_no_room(void);
 
 /* remote task only (main.c card_poll): take/free the block, scan, render. */
 void aprs_map_card_poll(void);
 
-/* The overlay's saved on/off (settings byte 1012, pad_j11[0]: 1 ON, every
- * other value OFF — the safe default). Any task. */
-int aprs_map_overlay_on(void);
-void aprs_map_overlay_set(int on);      /* saved; the console toggle */
+/* The APRS page opens on the map, where it was left (settings byte 1012,
+ * pad_j11[0]: 1 the map, every other value the list). Any task. */
+int aprs_map_first(void);
+void aprs_map_first_set(int on);        /* saved */
 
 #endif

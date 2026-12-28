@@ -1,11 +1,10 @@
-/* aprs_map.c: the street map behind the APRS radar, drawn into an RGB565
- * buffer in the SAME window the radar uses. Run over the tiled fixture map
+/* aprs_map.c: the street map under the APRS map, drawn into a buffer of
+ * palette numbers. Run over the tiled fixture map
  * (tools/mapbake/tests/ocean-tiles.o7m: open water with a coast and the
  * city "Port Nowhere" at 30 N 40 W) through the real reader and geometry
  * in the host library (sbx_mapfile_*, sbx_map_*). No RTOS, LVGL or card. */
 #include "host.h"
 #include "../app/aprs_map.c"
-#include "../apps/map/map_draw.c"
 #include "shackbox_map.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,8 +35,8 @@ static uint32_t read_cb(void *ctx, uint32_t off, uint8_t *buf, uint32_t n)
     return n;
 }
 
-static uint16_t fb_px[W * H];
-static struct map_fb fb = { fb_px, W, H };
+static uint8_t fb_px[W * H];
+static struct aprs_map_fb fb = { fb_px, W, H };
 static uint8_t work[8192] __attribute__((aligned(4)));
 
 static int painted(void)
@@ -45,7 +44,7 @@ static int painted(void)
     int n = 0;
 
     for (int i = 0; i < W * H; i++)
-        if (fb_px[i] != MAP_C_BG)
+        if (fb_px[i] != APRS_MAP_BG)
             n++;
     return n;
 }
@@ -53,8 +52,8 @@ static int painted(void)
 static void all_background(void)
 {
     for (int i = 0; i < W * H; i++)
-        if (fb_px[i] != MAP_C_BG) {
-            CHECK(fb_px[i] == MAP_C_BG);
+        if (fb_px[i] != APRS_MAP_BG) {
+            CHECK(fb_px[i] == APRS_MAP_BG);
             return;
         }
     CHECK(1);
@@ -96,6 +95,20 @@ int main(void)
     CHECK(painted() > 50);
     CHECK_EQ(out.credit_len, 30);
     CHECK(memcmp(out.credit, "(c) OpenStreetMap contributors", 30) == 0);
+    {   /* its town's name, on the buffer, and every pixel one of the palette */
+        int bad = 0, port = 0;
+
+        CHECK(out.n_towns >= 1 && out.n_towns <= APRS_MAP_TOWNS);
+        for (int i = 0; i < out.n_towns; i++) {
+            port += !strcmp(out.town[i].name, "Port Nowhere");
+            bad += out.town[i].x < 0 || out.town[i].x >= W || out.town[i].y < 0 || out.town[i].y >= H;
+            bad += i && rank(out.town[i].kind) < rank(out.town[i - 1].kind);
+        }
+        CHECK_EQ(port, 1);
+        for (int i = 0; i < W * H; i++)
+            bad += fb_px[i] >= APRS_MAP_COLOURS;
+        CHECK_EQ(bad, 0);
+    }
     {   /* the radar's own place is the window centre, as the dots' window */
         int16_t x = -1, y = -1;
 
@@ -150,5 +163,21 @@ int main(void)
     CHECK_EQ(aprs_map_moved(0, 1, 1, 20, 0, 5000, 5000, 20), 0);
     CHECK_EQ(aprs_map_moved(1, -90000000, -180000000, 1, 1, 90000000, 180000000, 1), 1);
 
+    {   /* more names than are kept: the biggest, the biggest first; a long one cut between letters */
+        struct draw d = { &fb, &out };
+
+        memset(&out, 0, sizeof out);
+        for (int i = 0; i < 40; i++)
+            town_cb(&d, (uint8_t)(i % 3 == 0 ? SBX_MAP_LABEL_HAMLET : i % 3 == 1 ? SBX_MAP_LABEL_TOWN : 0), (int16_t)i, 5,
+                    (const uint8_t *)"T", 1);
+        town_cb(&d, SBX_MAP_LABEL_CITY, 7, 8, (const uint8_t *)"abcdefghijklmnopqrstuv\xC3\xA9xyz", 27);
+        CHECK_EQ(out.n_towns, APRS_MAP_TOWNS);
+        CHECK_EQ(out.town[0].kind, SBX_MAP_LABEL_CITY);
+        CHECK(!strcmp(out.town[0].name, "abcdefghijklmnopqrstuv"));
+        CHECK_EQ(out.town[1].kind, SBX_MAP_LABEL_TOWN);
+        CHECK_EQ(out.town[1].x, 1);                         /* the first come of its size */
+        for (int i = 1; i < APRS_MAP_TOWNS; i++)
+            CHECK_EQ(out.town[i].kind, SBX_MAP_LABEL_TOWN);
+    }
     return check_done("aprs_map");
 }

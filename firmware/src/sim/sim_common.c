@@ -328,7 +328,7 @@ int sim_common(int argc, char **argv)
         return 0;
     }
     if (same_text(argv[0], "ui") && argc == 5 && same_text(argv[1], "touch") &&
-        (same_text(argv[2], "down") || same_text(argv[2], "up"))) {     /* a finger that stays: a picture meanwhile */
+        (same_text(argv[2], "down") || same_text(argv[2], "move") || same_text(argv[2], "up"))) {   /* a finger that stays: a picture meanwhile */
         char b[40];
 
         snprintf(b, sizeof b, "touch %s %s %s", argv[2], argv[3], argv[4]);

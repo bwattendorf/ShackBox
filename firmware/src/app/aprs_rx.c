@@ -258,6 +258,14 @@ static void snapshot(void)
         w->sym[1] = s.symbol_code >= ' ' && s.symbol_code < 0x7F ? s.symbol_code : ' ';
         w->age_s = age[i];
         w->brg = brg[i];
+        w->dist_m = dist_m[i];
+        w->has_pos = s.lat >= -90.0 && s.lat <= 90.0 && s.lon >= -180.0 && s.lon <= 180.0 &&
+                     !(s.lat == 0.0 && s.lon == 0.0);
+        w->lat_e6 = w->has_pos ? (int32_t)(s.lat * 1e6) : 0;
+        w->lon_e6 = w->has_pos ? (int32_t)(s.lon * 1e6) : 0;
+        w->course = s.course >= 0 && s.course <= 360 ? s.course : -1;
+        w->kmh = s.speed_knots >= 0.0f && s.speed_knots < 2000.0f ? (int16_t)(s.speed_knots * 1.852f + 0.5f) : -1;
+        w->alt_m = s.altitude_ft > -2000.0f && s.altitude_ft < 200000.0f ? (int32_t)(s.altitude_ft * 0.3048f) : INT32_MIN;
         if (dist_m[i] >= 0)
             text_end(w->dist, sbx_radar_format_distance((uint32_t)dist_m[i], w->dist, sizeof w->dist - 1),
                      sizeof w->dist);

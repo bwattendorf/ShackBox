@@ -1708,7 +1708,6 @@ PSK_NO_PSK_HEARD_HERE=PSKの受信なし: ウォーターフォールの信号�
 PSK_RECEIVING_TEXT_GARBLED_TRY=受信中。文字化けなら %s を試す
 
 # src/app/aprs_ui.c
-APRS_IN_OUT_THE_RADAR=IN / OUT: レーダーの範囲
 APRS_APRS_144_390_MHZ=APRS: 144.390 MHz FM は使えません
 APRS_APRS_144_390_MHZ_2=APRS: 144.390 MHz FM
 APRS_LIST=リスト
@@ -1743,6 +1742,11 @@ APRS_OFF=オフ
 APRS_ON=オン
 APRS_FILLIN=フィルイン
 APRS_WIDE=ワイド
+APRS_SORT_NEW=新着
+APRS_SORT_CALL=A-Z
+APRS_SORT_NEAR=近い順
+APRS_NO_PLACE=位置を送信していません
+APRS_MAP_EMPTY=GPS位置がなく、位置を送信した局もまだありません
 APRS_SMART_HELP=移動中は頻繁に、停止中は少なく、曲がると送信
 APRS_DIGI_HELP=受信した信号を中継 (6m 以上、FM)。ベンチ確認までオフ
 

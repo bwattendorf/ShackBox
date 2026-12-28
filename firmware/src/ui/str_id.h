@@ -1559,7 +1559,6 @@ enum str_id {
     STR_CW_STARTING_THE_DECODER,
     STR_CW_AUTO_THE_PITCH_FOLLOWS,
     STR_CW_PITCH_LOCKED_TOUCH_A,
-    STR_APRS_IN_OUT_THE_RADAR,
     STR_APRS_APRS_144_390_MHZ,
     STR_APRS_APRS_144_390_MHZ_2,
     STR_APRS_LIST,
@@ -1594,6 +1593,11 @@ enum str_id {
     STR_APRS_ON,
     STR_APRS_FILLIN,
     STR_APRS_WIDE,
+    STR_APRS_SORT_NEW,
+    STR_APRS_SORT_CALL,
+    STR_APRS_SORT_NEAR,
+    STR_APRS_NO_PLACE,
+    STR_APRS_MAP_EMPTY,
     STR_APRS_SMART_HELP,
     STR_APRS_DIGI_HELP,
     STR_WSPR_WSPR_CAN_T_TUNE,
@@ -4070,7 +4074,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2770
+#define STR_N_BASE 2774
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5627,7 +5631,6 @@ enum str_id {
 #define STR_CW_STARTING_THE_DECODER_EN "Starting the decoder"
 #define STR_CW_AUTO_THE_PITCH_FOLLOWS_EN "AUTO: the pitch follows the strongest tone, 200-1400 Hz"
 #define STR_CW_PITCH_LOCKED_TOUCH_A_EN "Pitch locked: touch a signal on the waterfall, or MULTI"
-#define STR_APRS_IN_OUT_THE_RADAR_EN "IN / OUT: the RADAR's range"
 #define STR_APRS_APRS_144_390_MHZ_EN "APRS: 144.390 MHz FM is not available"
 #define STR_APRS_APRS_144_390_MHZ_2_EN "APRS: 144.390 MHz FM"
 #define STR_APRS_LIST_EN "LIST"
@@ -5662,6 +5665,11 @@ enum str_id {
 #define STR_APRS_ON_EN "On"
 #define STR_APRS_FILLIN_EN "Fill-in"
 #define STR_APRS_WIDE_EN "Wide"
+#define STR_APRS_SORT_NEW_EN "NEW"
+#define STR_APRS_SORT_CALL_EN "A-Z"
+#define STR_APRS_SORT_NEAR_EN "NEAR"
+#define STR_APRS_NO_PLACE_EN "It has not sent its place"
+#define STR_APRS_MAP_EMPTY_EN "No GPS position, and no station heard yet that sent its place"
 #define STR_APRS_SMART_HELP_EN "Beacons more often moving, less when parked, and on a turn"
 #define STR_APRS_DIGI_HELP_EN "Repeats heard frames (6 m up, FM); off until the bench check"
 #define STR_WSPR_WSPR_CAN_T_TUNE_EN "WSPR: can't tune there"
@@ -9689,7 +9697,6 @@ static const char *const lang_key_names[STR_N] = {
     "CW_STARTING_THE_DECODER",
     "CW_AUTO_THE_PITCH_FOLLOWS",
     "CW_PITCH_LOCKED_TOUCH_A",
-    "APRS_IN_OUT_THE_RADAR",
     "APRS_APRS_144_390_MHZ",
     "APRS_APRS_144_390_MHZ_2",
     "APRS_LIST",
@@ -9724,6 +9731,11 @@ static const char *const lang_key_names[STR_N] = {
     "APRS_ON",
     "APRS_FILLIN",
     "APRS_WIDE",
+    "APRS_SORT_NEW",
+    "APRS_SORT_CALL",
+    "APRS_SORT_NEAR",
+    "APRS_NO_PLACE",
+    "APRS_MAP_EMPTY",
     "APRS_SMART_HELP",
     "APRS_DIGI_HELP",
     "WSPR_WSPR_CAN_T_TUNE",

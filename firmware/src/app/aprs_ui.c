@@ -10,8 +10,9 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "aprs_ui.h"
+#include "aprs_full.h"
 #include "aprs_map_card.h"
-#include "gps.h"
+#include "aprs_scr.h"
 #include "entry.h"
 #include "lib.h"
 #include "heap_room.h"
@@ -39,19 +40,17 @@
 static struct aprs_snap snap;           /* the receiver's copy, drawn */
 static uint32_t scale = SCALE0;         /* kept from one opening to the next */
 static int radar_on;                    /* the view: kept too */
+static int sort_how;                    /* the list's order, ASV_*: kept too */
+static uint8_t ord[APRS_ROWS];          /* the list's rows, by their number in the copy */
 
 static struct {
-    lv_obj_t *root, *freq, *mode, *status, *view_key, *tune_key, *timer_key, *timer_l;
+    lv_obj_t *root, *freq, *mode, *status, *view_key, *in_key, *out_key, *tune_key, *timer_key, *timer_l;
     int timer_shown;                    /* TIMER's look as drawn: running or not */
     char bcn_shown[64];                 /* the beacon's line as last drawn */
     lv_obj_t *list, *row[ROWS], *call[ROWS], *sym[ROWS], *dist[ROWS], *brg[ROWS], *age[ROWS];
     lv_obj_t *cmt[ROWS], *path[ROWS];
     lv_obj_t *radar, *none, *north, *ring[APRS_RINGS], *ring_l[APRS_RINGS];
     lv_obj_t *dot[APRS_DOTS], *dot_l[APRS_DOTS];
-    lv_obj_t *map_canvas, *credit;      /* job 11: the street map behind the radar, and its ODbL credit */
-    uint16_t *map_buf;                  /* the heap buffer the canvas shows (0 none) */
-    int map_opened;                     /* the overlay was asked of the remote task */
-    uint32_t map_gen_shown;             /* the last redraw drawn */
     void (*exit)(void);
     uint32_t seq_shown, hz_shown;
     int mode_shown, dirty;
@@ -73,13 +72,22 @@ static int same(const char *x, const char *y)
     return !strcmp(x, y);
 }
 
-/* the picked station's row in the copy, -1 none */
+static void sort_list(void)
+{
+    struct asv_key k[APRS_ROWS];
+
+    for (int i = 0; i < snap.n_rows; i++)
+        k[i] = (struct asv_key){ snap.row[i].call, snap.row[i].dist_m };
+    asv_order(k, snap.n_rows, sort_how, ord);
+}
+
+/* the picked station's place in the list, -1 none */
 static int sel_row(void)
 {
     if (!a.sel[0])
         return -1;
     for (int i = 0; i < snap.n_rows; i++)
-        if (same(snap.row[i].call, a.sel))
+        if (same(snap.row[ord[i]].call, a.sel))
             return i;
     return -1;
 }
@@ -88,7 +96,7 @@ static void pick(int i)
 {
     if (i < 0 || i >= snap.n_rows)
         return;
-    memcpy(a.sel, snap.row[i].call, APRS_CALL);
+    memcpy(a.sel, snap.row[ord[i]].call, APRS_CALL);
     if (i < a.first)
         a.first = i;
     if (i >= a.first + ROWS)
@@ -98,10 +106,6 @@ static void pick(int i)
 
 static void zoom(int steps)
 {
-    if (!radar_on) {                    /* the list has no scale: say so */
-        menu_ui_note(tr(STR_APRS_IN_OUT_THE_RADAR));
-        return;
-    }
     scale = aprs_scale_step(scale, steps);
     aprs_rx_view(RADAR_W, RADAR_H, scale);
 }
@@ -163,37 +167,44 @@ static void show_view(void)
         lv_obj_add_flag(a.radar, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(a.list, LV_OBJ_FLAG_HIDDEN);
     }
-    lv_label_set_text(lv_obj_get_child(a.view_key, 0), !radar_on ? tr(STR_APRS_RADAR) :
-                      aprs_map_overlay_on() ? tr(STR_APRS_LIST) : tr(STR_APRS_MAP));
+    lv_label_set_text(lv_obj_get_child(a.view_key, 0), radar_on ? tr(STR_APRS_LIST) : tr(STR_APRS_RADAR));
+    /* the list's order and the map; the radar's range */
+    lv_label_set_text(lv_obj_get_child(a.in_key, 0), radar_on ? tr(STR_APRS_IN) :
+                      sort_how == ASV_CALL ? tr(STR_APRS_SORT_CALL) :
+                      sort_how == ASV_NEAREST ? tr(STR_APRS_SORT_NEAR) : tr(STR_APRS_SORT_NEW));
+    lv_label_set_text(lv_obj_get_child(a.out_key, 0), radar_on ? tr(STR_APRS_OUT) : tr(STR_APRS_MAP));
     a.dirty = 1;
 }
 
 static void on_view(lv_event_t *e)
 {
-    /* the key names the next view: the list, the radar, the radar with the
-     * street map behind it */
     (void)e;
-    if (!radar_on) {
-        aprs_map_overlay_set(0);
-        radar_on = 1;
-    } else if (!aprs_map_overlay_on()) {
-        aprs_map_overlay_set(1);
-    } else {
-        radar_on = 0;
-    }
+    radar_on = !radar_on;               /* the key names the other view */
     show_view();
 }
 
 static void on_in(lv_event_t *e)
 {
     (void)e;
-    zoom(-1);
+    if (radar_on) {
+        zoom(-1);
+        return;
+    }
+    sort_how = (sort_how + 1) % ASV_ORDERS;
+    sort_list();
+    a.first = 0;
+    show_view();
 }
 
 static void on_out(lv_event_t *e)
 {
     (void)e;
-    zoom(1);
+    if (radar_on) {
+        zoom(1);
+        return;
+    }
+    aprs_map_first_set(1);              /* left by the page's end: the page opens on it next time */
+    aprs_full_map();
 }
 
 /* BEACON: one position beacon now (aprs_tx.h: locked until its bench
@@ -347,8 +358,8 @@ static void on_return(lv_event_t *e)
         a.exit();
 }
 
-/* a row held (a touch picks it), or a dot of the radar touched: its station;
- * the place it sent is the world map's (stn_heard.c) */
+/* a row held (a touch opens its card), or a card's STATION key: its station
+ * page; the place it sent is the world map's (stn_heard.c) */
 static int pick_call(const char *call, struct stn_open *o)
 {
     lv_snprintf(o->q.call, sizeof o->q.call, "%s", call);
@@ -366,25 +377,52 @@ static int pick_row(intptr_t r, struct stn_open *o)
 {
     int i = a.first + (int)r;
 
-    return i >= 0 && i < snap.n_rows ? pick_call(snap.row[i].call, o) : 0;
+    return i >= 0 && i < snap.n_rows ? pick_call(snap.row[ord[i]].call, o) : 0;
 }
 
-static int pick_dot(intptr_t user, struct stn_open *o)
+/* a dot of the radar touched: its card */
+static void on_radar(lv_event_t *e)
 {
     struct stn_near n;
     int at = -1;
 
-    (void)user;
+    (void)e;
     stn_near_begin(&n, a.radar);
     for (int i = 0; i < snap.n_dots; i++)
         if (stn_near(&n, snap.dot[i].x, snap.dot[i].y))
             at = i;
-    return at >= 0 ? pick_call(snap.dot[at].call, o) : 0;
+    if (at >= 0)
+        aprs_full_card(snap.dot[at].call);
 }
 
+/* a row touched: picked, and its card */
 static void on_row(lv_event_t *e)
 {
-    pick(a.first + (int)(intptr_t)lv_event_get_user_data(e));
+    int i = a.first + (int)(intptr_t)lv_event_get_user_data(e);
+
+    if (i < 0 || i >= snap.n_rows)
+        return;
+    pick(i);
+    aprs_full_card(a.sel);
+}
+
+/* the card's STATION key: the station page (stn_ui.h) */
+static int pick_card(intptr_t call, struct stn_open *o)
+{
+    return pick_call((const char *)call, o);
+}
+
+static void to_station(const char *call)
+{
+    stn_pick_open(pick_card, (intptr_t)call);
+}
+
+/* back from the map or a card */
+static void full_left(int map)
+{
+    if (map)
+        aprs_map_first_set(0);
+    a.dirty = 1;
 }
 
 static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name)
@@ -448,19 +486,12 @@ static void build_radar(int top)
     lv_obj_t *c;
 
     a.radar = ui_box(a.root, 0, top + 2, RADAR_W, RADAR_H);
-    stn_touch(a.radar, STN_TAP, pick_dot, 0);
+    lv_obj_add_flag(a.radar, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(a.radar, on_radar, LV_EVENT_CLICKED, 0);
     lv_obj_set_style_bg_opa(a.radar, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(a.radar, ui_c(0x05080C), 0);
     lv_obj_set_style_border_width(a.radar, 1, 0);
     lv_obj_set_style_border_color(a.radar, ui_c(UI_EDGE_DIM), 0);
-    /* job 11: the street-map canvas FIRST, so the rings and dots sit over
-     * it. Its buffer comes from the remote task (aprs_map_card); hidden and
-     * empty until then, and whenever the overlay is off or there is no map. */
-    a.map_canvas = lv_canvas_create(a.radar);
-    lv_obj_remove_style_all(a.map_canvas);
-    lv_obj_set_pos(a.map_canvas, 0, 0);
-    lv_obj_add_flag(a.map_canvas, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(a.map_canvas, LV_OBJ_FLAG_SCROLLABLE);
     for (int i = 0; i < APRS_RINGS; i++) {
         a.ring[i] = c = ui_box(a.radar, 0, 0, 2, 2);
         lv_obj_set_style_radius(c, LV_RADIUS_CIRCLE, 0);
@@ -484,10 +515,6 @@ static void build_radar(int top)
     }
     a.none = ui_text(a.radar, &ui_font_semi_14, UI_DIM, tr(STR_APRS_NO_GPS_POSITION_NO));
     lv_obj_center(a.none);
-    /* job 11: the OpenStreetMap credit (ODbL), shown only with the overlay */
-    a.credit = ui_text(a.radar, &ui_font_semi_12, UI_DIM, "");
-    lv_obj_align(a.credit, LV_ALIGN_BOTTOM_LEFT, 3, -2);
-    lv_obj_add_flag(a.credit, LV_OBJ_FLAG_HIDDEN);
 }
 
 void aprs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
@@ -510,8 +537,8 @@ void aprs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
      * screen (2026-12-19: it was 8 pixels off the bottom, at top + 200,
      * and a touch where the other pages have it hit TIMER) */
     a.view_key = key(top + 2, KEY_H, on_view, tr(STR_APRS_RADAR));
-    key(top + 2 + KEY_STEP, KEY_H, on_in, tr(STR_APRS_IN));
-    key(top + 2 + 2 * KEY_STEP, KEY_H, on_out, tr(STR_APRS_OUT));
+    a.in_key = key(top + 2 + KEY_STEP, KEY_H, on_in, tr(STR_APRS_IN));
+    a.out_key = key(top + 2 + 2 * KEY_STEP, KEY_H, on_out, tr(STR_APRS_OUT));
     a.tune_key = key(top + 2 + 3 * KEY_STEP, KEY_H, on_tune, tr(STR_APRS_TUNE));
     key(top + 2 + 4 * KEY_STEP, KEY_H, on_beacon, tr(STR_APRS_BEACON));
     a.timer_key = key(top + 2 + 5 * KEY_STEP, KEY_H, on_timer, 0);
@@ -528,6 +555,9 @@ void aprs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     show_view();
     aprs_rx_view(RADAR_W, RADAR_H, scale);
     aprs_rx_on(1);
+    aprs_full_init(&(struct aprs_full_page){ root, &snap, to_station, full_left });
+    if (aprs_map_first())
+        aprs_full_map();
 }
 
 static void draw_list(void)
@@ -541,7 +571,7 @@ static void draw_list(void)
         a.first = 0;
     for (int r = 0; r < ROWS; r++) {
         int i = a.first + r;
-        const struct aprs_row *w = &snap.row[i];
+        const struct aprs_row *w = &snap.row[i < snap.n_rows ? ord[i] : 0];
 
         lv_obj_set_style_bg_opa(a.row[r], i == sel ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         if (i >= snap.n_rows) {
@@ -572,7 +602,7 @@ static void draw_list(void)
 static void draw_radar(void)
 {
     int cx = RADAR_W / 2, cy = RADAR_H / 2, sel = sel_row();
-    const char *sel_call = sel >= 0 ? snap.row[sel].call : "";
+    const char *sel_call = sel >= 0 ? snap.row[ord[sel]].call : "";
 
     if (snap.fix)
         lv_obj_add_flag(a.none, LV_OBJ_FLAG_HIDDEN);
@@ -677,80 +707,6 @@ static void notices(void)
     menu_ui_note(t);
 }
 
-/* job 11: a 1x1 dummy so the canvas never points at the heap buffer after
- * the remote task has (or is about to have) freed it */
-static uint16_t map_dummy[1];
-
-static void map_detach(void)
-{
-    if (a.map_canvas) {
-        lv_canvas_set_buffer(a.map_canvas, map_dummy, 1, 1, LV_COLOR_FORMAT_RGB565);
-        lv_obj_add_flag(a.map_canvas, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (a.credit)
-        lv_obj_add_flag(a.credit, LV_OBJ_FLAG_HIDDEN);
-    a.map_buf = 0;
-    if (a.map_opened) {                 /* the remote task frees the block on its next pass */
-        aprs_map_card_close();
-        a.map_opened = 0;
-    }
-}
-
-/* job 11: the street map behind the radar. Feeds the remote task the
- * radar's own view (our place, the scale), points the canvas at the buffer
- * it lends, and redraws when the map changes. Receive only. */
-static void map_tick(void)
-{
-    uint16_t bw = 0, bh = 0, *buf;
-    uint32_t g;
-
-    if (!radar_on || !aprs_map_overlay_on()) {   /* off, or the list view: nothing, give it back */
-        if (a.map_opened || a.map_buf)
-            map_detach();
-        return;
-    }
-    if (!a.map_opened) {
-        aprs_map_card_open(RADAR_W, RADAR_H);
-        a.map_opened = 1;
-    }
-    aprs_map_card_view(gps.on && gps.fix, gps.lat_e6, gps.lon_e6, scale);
-    buf = aprs_map_card_buffer(&bw, &bh);
-    if (!a.map_canvas)
-        return;
-    if (!buf) {                         /* the remote task has not taken the buffer yet */
-        if (a.map_buf) {                /* or gave the last one back: not that one any more */
-            lv_canvas_set_buffer(a.map_canvas, map_dummy, 1, 1, LV_COLOR_FORMAT_RGB565);
-            lv_obj_add_flag(a.map_canvas, LV_OBJ_FLAG_HIDDEN);
-            a.map_buf = 0;
-        }
-        return;
-    }
-    if (a.map_buf != buf) {
-        lv_canvas_set_buffer(a.map_canvas, (void *)buf, bw, bh, LV_COLOR_FORMAT_RGB565);
-        lv_obj_set_size(a.map_canvas, bw, bh);
-        a.map_buf = buf;
-        a.map_gen_shown = aprs_map_card_gen() - 1;    /* show the first draw */
-    }
-    lv_obj_clear_flag(a.map_canvas, LV_OBJ_FLAG_HIDDEN);
-    g = aprs_map_card_gen();
-    if (g != a.map_gen_shown) {
-        struct aprs_map_result r;
-
-        a.map_gen_shown = g;
-        lv_obj_invalidate(a.map_canvas);
-        aprs_map_card_status(&r);
-        if (r.has_map && r.credit_len) {
-            lv_label_set_text(a.credit, (const char *)r.credit);
-            lv_obj_clear_flag(a.credit, LV_OBJ_FLAG_HIDDEN);
-        } else if (gps.on && gps.fix) {
-            lv_label_set_text(a.credit, tr(STR_APRS_NO_MAP_HERE));
-            lv_obj_clear_flag(a.credit, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_obj_add_flag(a.credit, LV_OBJ_FLAG_HIDDEN);
-        }
-    }
-}
-
 void aprs_ui_update(void)
 {
     char t[24];
@@ -759,7 +715,6 @@ void aprs_ui_update(void)
     aprs_tx_poll();                     /* what became of a beacon; the timer */
     if (!a.root)
         return;
-    map_tick();                         /* job 11: the street map behind the radar */
     if (aprs_tx_timer_on() != a.timer_shown) {  /* TIMER: STOP (amber) while it runs */
         a.timer_shown = aprs_tx_timer_on();
         lv_label_set_text(a.timer_l, a.timer_shown ? tr(STR_APRS_TIMER_STOP) : tr(STR_APRS_TIMER));
@@ -793,10 +748,16 @@ void aprs_ui_update(void)
         a.dirty = 1;
     }
     seq = aprs_rx_seq();
-    if (seq == a.seq_shown && !a.dirty)
-        return;
-    if (seq != a.seq_shown)
+    if (seq != a.seq_shown) {
         aprs_rx_snap(&snap);
+        sort_list();
+        a.dirty = 1;
+    }
+    aprs_full_update(seq != a.seq_shown);
+    if (!a.dirty || aprs_full_on()) {   /* covered: drawn when it shows again */
+        a.seq_shown = seq;
+        return;
+    }
     a.seq_shown = seq;
     a.dirty = 0;
     draw_status();
@@ -812,6 +773,10 @@ void aprs_ui_dial(int steps)
 
     if (!a.root || !steps)
         return;
+    if (aprs_full_on()) {
+        aprs_full_dial(steps);
+        return;
+    }
     if (radar_on) {
         zoom(-steps);                   /* clockwise: in */
         return;
@@ -825,9 +790,14 @@ void aprs_ui_dial(int steps)
     pick(r);
 }
 
+int aprs_ui_back(void)
+{
+    return a.root && aprs_full_back();
+}
+
 void aprs_ui_closed(void)
 {
-    map_detach();                       /* job 11: drop the canvas's buffer, the remote task frees it */
+    aprs_full_close();
     aprs_tx_stop();                     /* nobody left to see it: the beacon stopped */
     aprs_digi_off();                    /* the digipeater too */
     a.root = 0;

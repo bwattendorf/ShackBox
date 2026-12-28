@@ -136,7 +136,7 @@ turn it on once; then the radio remembers it.
 | Microphone equalizer | PC-tested | SET > Voice Modes > Mic EQ: Flat, Presence, Warm. Digital voice only; it only cuts, never boosts |
 | Memory channels | PC-tested | Shift, tone and width in each channel; CHIRP import and export |
 | Presets | PC-tested | Make, change and delete presets on the radio, and add the nearest repeaters ([PRESETS](#presets)) |
-| Maps and weather | PC-tested | An offline street map, also behind the APRS radar; the forecast outside the US too ([WEATHER](#weather)) |
+| Maps and weather | PC-tested | An offline street map, also under the full-screen APRS map; the forecast outside the US too ([WEATHER](#weather)) |
 | JS8 inbox and relay | PC-tested | Messages kept for others; from the USB console only in this release |
 | Emergency page | PC-tested | Forms, precedence and a position page; its keys send nothing in this release ([EMERGENCY](#emergency)) |
 | Transmit protections | PC-tested | 5 W at most on the battery, less when hot, none when too hot or on a bad supply, and a time-out timer ([What else protects the transmitter](#what-else-protects-the-transmitter)) |
@@ -989,6 +989,10 @@ A **card app** that fills the screen (such as NAVTEX, WEATHER or any app
 started from APPS) draws the same bar, so the battery and the Wi-Fi sign
 are there too while the app runs. The Wi-Fi sign shows only in an app that
 uses Wi-Fi (for example WEATHER); an app that has no network draws none.
+An app is a program of its own, so the radio's web page and network console
+are away while one runs; back in ShackBox the Wi-Fi joins again by itself in
+some 5 to 10 seconds. If its module does not start then, it is tried again
+after 30 seconds, and on, without a touch.
 
 When the scanner runs with its page closed, a chip at the top says SCANNER
 (or the channel's name on a signal); touch it, or press any key, to stop
@@ -2191,17 +2195,32 @@ a band recording.
 #### APRS
 
 DIGITAL > APRS: APRS receive on 144.390 MHz FM (**TUNE** goes there).
-**LIST** and **RADAR** (the stations around your GPS position; **IN** and
-**OUT** set its range). On the radar you can show an offline street map
-behind the dots, so you see where stations are on the roads around you: put
-an OpenStreetMap map for your area in `\SHACKBOX\MAPS` (make it on the
-website's map maker, the same files the MAP app uses) and touch the view key
-again: it goes from **LIST** to **RADAR** to **MAP** and back, and the choice
-is saved (USB console: `aprs map on|off`). It draws in the same window as the radar — your place at
-the centre, the same range — and shows "(c) OpenStreetMap contributors" as
-the map's licence asks. Receive only: the map never keys the radio. With no
-GPS fix, no map for where you are, or the overlay off, the radar looks as
-before. **BEACON** (one position beacon) and **TIMER**
+**LIST** is the stations heard, and the key under **RADAR** sets its order:
+**NEW** (heard last first), **A-Z** (by call) or **NEAR** (nearest first).
+**RADAR** puts them around your GPS position; **IN** and **OUT** set its range.
+
+**MAP** (from the list) is the whole screen: every station heard in the last two
+hours that sent its place, by its symbol (car, house, weather, digipeater ...),
+with its call where there is room, and you as a white dot in a ring.
+
+- Drag the map with a finger to look elsewhere. **+** and **-**, or the MULTI
+  dial, zoom. The locate key goes back to your own place and stays on it (it is
+  blue while it does); dragging lets go.
+- Touch a station (on the map, the radar or in the list) for its **card**: a
+  small map around it, distance and bearing, its position and locator, height,
+  speed and course if it sent them, its comment and its path. **STATION** opens
+  the station page; a touch on the small map opens the big one there. The
+  return key or EXIT goes back one step.
+- Streets and towns come from an OpenStreetMap map for your area in
+  `\SHACKBOX\MAPS` (make it on the website's map maker, the same files the MAP
+  app uses). Without one the stations are shown on a plain background. The map
+  shows "(c) OpenStreetMap contributors", as its licence asks.
+- With no GPS fix the map uses your grid from SET > My Station, else the
+  station heard last.
+- Leave the APRS page while the map is up and it opens on the map next time
+  (USB console: `aprs map on|off`). The map only shows: it never keys the radio.
+
+**BEACON** (one position beacon) and **TIMER**
 (a beacon every 5 to 60 minutes) send your position on the air once Transmit is ON.
 **TX+** opens a small transmit panel with two more:
 

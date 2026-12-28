@@ -811,8 +811,8 @@ struct settings {
     uint8_t pad_j08[4];                   /* 1000..1003: job 08 */
     uint8_t pad_j09[4];                   /* 1004..1007: job 09 */
     uint8_t pad_j10[4];                   /* 1008..1011: job 10 */
-    /* 1012..1015: job 11 (the street map behind the APRS radar, app/aprs_map_card.c) */
-    uint8_t aprs_map;                     /* 1012: 1 is ON, anything else OFF */
+    /* 1012..1015: job 11 (the APRS map, app/aprs_map_card.c) */
+    uint8_t aprs_map;                     /* 1012: the APRS page opens on: 1 its map, anything else the list */
     uint8_t pad_j11r[3];                  /* 1013..1015: job 11 reserved (0) */
     uint8_t pad_j12[4];                   /* 1016..1019: job 12 (themes and packs, card_packs.c):
                                              [0] icon pack choice (0 built-in; the renderer's step),
