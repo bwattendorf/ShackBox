@@ -4681,7 +4681,8 @@ The release notes have the full list.
   this manual is done.
 - **Web PTT:** leave it OFF.
 - **S-meter in FM on 2 m and 70 cm** can read S9 or more on an empty
-  channel. Use it to compare, not as a signal level.
+  channel. The calculation is corrected; until it is checked on a radio, use
+  it to compare, not as a signal level.
 - **MULTI menu:** MONITOR sets the transmit monitor level (heard only
   while transmitting); RTTY's TPF is the twin-peak filter. Both are live.
 - **Start screen:** the main screen can show briefly before and after the

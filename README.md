@@ -759,7 +759,6 @@ LRPT.
 - **S-meter in FM on 2 m and 70 cm** read S9 or more on an empty
   channel. The calculation is corrected; until it is checked on a radio, use
   it to compare, not as a true signal level.
-- **MULTI menu:** RTTY TPF shows "not yet" (no audio path for it yet).
 - **Start screen:** the main screen can show briefly before and after the
   start picture.
 - **Two call fields:** SET > My Station's call (FT8, APRS, KEYER and
