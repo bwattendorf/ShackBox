@@ -14,7 +14,7 @@ button:hover{background:#1d3c42}button[aria-pressed=true]{background:var(--ink);
 h2{font-size:14px;margin:0;font-weight:650}
 #app{display:grid;height:100%;min-height:740px;gap:8px;padding:8px;grid-template:auto minmax(0,1.7fr) minmax(0,1fr) auto/minmax(225px,18fr) minmax(0,60fr) minmax(270px,23fr);grid-template-areas:"top top top" "prop scope spots" "prop scope log" "low low low"}
 header{grid-area:top;display:flex;flex-wrap:wrap;align-items:center;gap:6px 26px;padding:2px 8px 4px}
-#freq{font-size:clamp(44px,6.4vw,96px);line-height:1;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+#freq{font-size:clamp(44px,5.5vw,88px);line-height:1;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
 #freq button{padding:0;min-height:0;font:inherit;letter-spacing:inherit;border-radius:3px}
 #freq button.z{color:#4d6d70}#freq small{font-size:.3em;color:var(--dim);letter-spacing:0;margin-left:.4em}
 .row{display:flex;flex-wrap:wrap;gap:2px;align-items:center}
@@ -156,7 +156,7 @@ function globe(t){fit(gc);fit(ov);const W=ov.width,H=ov.height,r=W/(ov.clientWid
  m.globalAlpha=1;const h=pr(HV);if(h.on){m.fillStyle='#f2c14e';m.beginPath();m.arc(h.x,h.y,5.5*r,0,7);m.fill();m.strokeStyle='#0c1d20';m.lineWidth=2*r;m.stroke()}}
 /* the words */
 let shown=0,roll=0;
-function tune(hz,mode){shown=s.hz;s.hz=Math.max(3e4,Math.min(47e7,Math.round(hz)));if(mode)s.mode=mode;save();show();const a=shown,b=s.hz,t1=performance.now();cancelAnimationFrame(roll);if(!calm&&Math.abs(b-a)>5000){const f=t=>{const k=Math.min(1,(t-t1)/650),e=1-(1-k)**3;digits(k<1?a+(b-a)*e:b);if(k<1)roll=requestAnimationFrame(f)};roll=requestAnimationFrame(f)}}
+function tune(hz,mode){shown=s.hz;s.hz=Math.max(3e4,Math.min(47e7,Math.round(hz)));if(mode)s.mode=mode;save();show();const a=shown,b=s.hz,t1=performance.now();cancelAnimationFrame(roll);if(!calm&&Math.abs(b-a)>5000){const f=t=>{const k=Math.max(0,Math.min(1,(t-t1)/650)),e=1-(1-k)**3;digits(k<1?a+(b-a)*e:b);if(k<1)roll=requestAnimationFrame(f)};roll=requestAnimationFrame(f)}}
 const goTo=p=>tune(p[1]*1e6,/CW/.test(p[2])||s.tab==='me'?'CW':/FT8/.test(p[2])?'DATA':p[1]<10?'LSB':'USB');
 const press=(el,i,on,txt,fn)=>{const b=document.createElement('button');b.textContent=txt;b.setAttribute('aria-pressed',on);b.onclick=fn;el.append(b);return b};
 function digits(hz){const t=String(Math.round(hz)).padStart(9,'0'),f=$('freq');f.textContent='';let lead=true;[...t].forEach((c,i)=>{if(c!=='0'||i===2)lead=false;if(i===3||i===6)f.append('.');if(lead&&i<2)return;const b=document.createElement('button'),st=10**(8-i);b.textContent=c;if(i>5)b.className='z';b.setAttribute('aria-label','Step '+st+' Hz');b.onclick=e=>tune(s.hz+(e.offsetY<b.clientHeight/2?st:-st));b.onwheel=e=>{e.preventDefault();tune(s.hz+(e.deltaY<0?st:-st))};f.append(b)});const u=document.createElement('small');u.textContent='MHz';f.append(u)}
