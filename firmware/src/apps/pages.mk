@@ -85,7 +85,7 @@ PACKET_DISC := pkt_rx_start,pkt_rx_samples
 # Wi-Fi in an app (apps/kit/kit_wifi.h): the module's driver and task, and
 # TI's host driver; an app adds the connections it makes
 # (wifi_roots.c: the root certificates a checked link names, SET > WLAN Set)
-KIT_WIFI_SRC := apps/kit/kit_wifi.c wifi/nwp.c wifi/nwp_pass.c wifi/wifi.c wifi/wifi_roots.c $(SL_FILES)
+KIT_WIFI_SRC := apps/kit/kit_wifi.c wifi/nwp.c wifi/nwp_pass.c wifi/wifi.c wifi/wifi_nets.c wifi/wifi_roots.c $(SL_FILES)
 WEATHER_PAGE := apps/weather/weather_app.c apps/weather/wx.c apps/weather/wx_fetch.c apps/weather/wx_ui.c app/cfg_file.c \
                 app/track_log.c app/dig_ui.c wifi/tcp_stream.c $(KIT_WIFI_SRC)
 WEATHER_CALLS := wx_ui_build,wx_ui_update,wx_ui_closed
