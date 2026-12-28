@@ -106,9 +106,9 @@ this version as an online update ([Updating](#updating)).
 | Opening an app | Tested on the radio | If the Wi-Fi module was slow to stop, the radio could restart itself. Fixed |
 | MULTI knob | PC-tested | One click is one step. In rc.1 a click of RF POWER moved several % ([Keys and knobs](#keys-and-knobs)) |
 | Make your own app | Tested on the radio | The ShackBox SDK: a receive-only app from your PC to the APPS page ([Make your own app](#make-your-own-app)) |
-| Duplex Offset keypad | PC-tested | The band's repeater offset, typed on the radio ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) |
-| Setup wizard | PC-tested | Pages for the digital voice IDs and the accounts ([Setup Wizard](#set--setup-wizard)) |
-| Wi-Fi password | PC-tested | Typed as stars, with SHOW and HIDE ([WLAN Set](#set--wlan-set)) |
+| Duplex Offset keypad | Tested on the radio | The band's repeater offset, typed on the radio ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) |
+| Setup wizard | Page checked on the radio | Pages for the digital voice IDs and the accounts ([Setup Wizard](#set--setup-wizard)) |
+| Wi-Fi password | Tested on the radio | Typed as stars, with SHOW and HIDE ([WLAN Set](#set--wlan-set)) |
 | Call lookup | PC-tested | QRZ and HamQTH, with your own login, OFF at first ([Who is this station?](#who-is-this-station)) |
 | Log uploads | PC-tested | LOG SEND also to QRZ, eQSL and HamQTH, each OFF at first. Wavelog and Club Log have a page but cannot be reached yet ([Sending your log](#sending-to-qrz-eqsl-hamqth-and-wavelog)) |
 | Heard Map | PC-tested | The stations that heard you, on the CLOCK map. OFF at first ([SET > Function](#set--function)) |
@@ -1285,7 +1285,7 @@ The rows, top to bottom:
 | **GPS Log Interval** | Auto (the default), 1, 5, 10, 30, 60 s | PC-tested, radio check pending |
 | **GPS Log Format** | GPX (the default) or CSV | PC-tested, radio check pending |
 | **Auto Repeater** | FM on 2 m and 70 cm: DUP- or DUP+ set by itself from the US band plan, ON by default ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) | Works (bench) |
-| **Duplex Offset** | The tuned band's repeater offset: a touch opens a keypad in kHz (1 kHz up to 10 MHz on 70 cm; DEFAULT puts the band's own back). The USB console's `dup offset` does the same | Offset works (bench); keypad PC-tested, radio check pending |
+| **Duplex Offset** | The tuned band's repeater offset: a touch opens a keypad in kHz (1 kHz up to 10 MHz on 70 cm; DEFAULT puts the band's own back). The USB console's `dup offset` does the same | Offset works (bench); keypad **Tested on the radio** (December 2026) |
 | **Sleep** | OFF (the default), 1, 2, 5, 10, 30 min: the backlight off after that long with no input ([Power save](#power-save-sleep-dim-modules-off)) | PC-tested, radio check pending |
 | **Backlight Dim** | OFF (the default), 15, 30, 60 s: the backlight at its darkest after that long | PC-tested, radio check pending |
 | **Wi-Fi / BT / GPS Off Asleep (Batt)** | Each OFF (the default) or ON: that module off while the radio sleeps on its battery and nothing uses it | PC-tested, radio check pending |
@@ -1442,7 +1442,7 @@ MAC Address and the Console's port. A change is written back to
 
 **The Wi-Fi password** (EDIT) is typed as stars; the SHOW key
 beside it shows it until HIDE, and it starts with stars each time. Status:
-**PC-tested, radio check pending**.
+**Tested on the radio** (December 2026).
 
 **Root certificates** (OFF as delivered, and after a settings reset): touch
 **CHANGE** to read what it does and to switch it. ON writes six public root
@@ -1567,7 +1567,7 @@ only what is missing gets a screen:
 The wizard never turns Transmit on, never changes Max TX Power or RF
 POWER, and never widens the band plan: it leaves Transmit as it is
 (OFF until you turn it on in SET > Function > Transmit). FINISH, SKIP or EXIT mark it seen (byte
-939 of the settings). Status: **PC-tested, radio check pending**.
+939 of the settings). Status: **Page checked on the radio** (December 2026).
 
 
 
