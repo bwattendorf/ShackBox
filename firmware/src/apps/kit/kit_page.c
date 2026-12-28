@@ -18,6 +18,7 @@
 #include "kit_status.h"
 #include "lang.h"
 #include "lang_card.h"
+#include "popup.h"
 #include "level_box.h"
 #include "radio.h"
 #include "remote.h"
@@ -108,6 +109,146 @@ static void status(void)
     ui_status_bar_set(u.status, &s);
 }
 
+/* ------------------------------------------- MAIN and the usual frequencies */
+
+#define TUNE_W  112                     /* a frequency's key in the list */
+#define TUNE_H  42
+
+static struct {
+    lv_obj_t *list;                     /* while open; the page's root holds it */
+    struct kit_spin spin;
+    uint32_t was_hz, went_hz;           /* where the page found the radio, and took it; 0 not moved */
+    int was_mode, went_mode;
+    int mine;                           /* the operator has tuned, or sent: the radio stays there */
+} tn;
+
+/* 1 if it went; never while transmitting */
+static int tune_to(uint32_t hz, int mode)
+{
+    if (radio_tx.on) {
+        kit_note(tr(STR_KTUNE_NOT_IN_TX));
+        return 0;
+    }
+    return !kit_rx_tune(KIT_RX_MAIN, hz, mode);
+}
+
+static void tune_close(void)
+{
+    if (tn.list)
+        lv_obj_delete_async(tn.list);
+    tn.list = 0;
+}
+
+static void on_tune_close(lv_event_t *e)
+{
+    (void)e;
+    tune_close();
+}
+
+static void on_tune_spot(lv_event_t *e)
+{
+    const struct kit_spot *s = lv_event_get_user_data(e);
+
+    if (tune_to(s->hz, s->mode))
+        tn.mine = 1;
+    tune_close();
+}
+
+static void on_tune_list(lv_event_t *e)
+{
+    const struct kit_tune *t = app_def.page->tune;
+    struct kit_rx r;
+    lv_obj_t *k;
+
+    (void)e;
+    if (tn.list) {
+        tune_close();
+        return;
+    }
+    kit_rx_get(KIT_RX_MAIN, &r);
+    tn.list = ui_box(u.root, 2, KIT_PAGE_BAR + 2, LV_HOR_RES - 4, LV_VER_RES - KIT_PAGE_TOP - KIT_PAGE_BAR - 4);
+    ui_panel_style(tn.list, 6, UI_PANEL, UI_PANEL_HI, UI_EDGE);
+    lv_obj_add_flag(tn.list, LV_OBJ_FLAG_CLICKABLE);    /* touches stop here */
+    lv_obj_set_pos(ui_text(tn.list, &ui_font_semi_14, UI_DIM, tr(STR_KTUNE_USUAL)), 10, 6);
+    for (int i = 0; i < t->n; i++) {
+        const struct kit_spot *s = &t->spots[i];
+        lv_obj_t *l;
+
+        k = ui_box(tn.list, 8 + i % 4 * (TUNE_W + 4), 30 + i / 4 * (TUNE_H + 5), TUNE_W, TUNE_H);
+        ui_tile_style(k, r.hz == s->hz ? UI_TILE_CYAN : UI_TILE_NORMAL);
+        lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+        lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(k, on_tune_spot, LV_EVENT_CLICKED, (void *)s);
+        l = ui_text(k, &ui_font_semi_12, UI_DIM, "");
+        lv_label_set_text_fmt(l, "%d m  %s", kit_tune_band(s->hz), kit_mode_name(s->mode));
+        lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 2);
+        l = ui_text(k, &ui_font_bold_16, UI_FG, "");
+        lv_label_set_text_fmt(l, "%d.%03d.%02d", (int)(s->hz / 1000000), (int)(s->hz / 1000 % 1000), (int)(s->hz % 1000 / 10));
+        lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -1);
+    }
+    lv_obj_set_pos(ui_text(tn.list, &ui_font_semi_12, UI_DIM, tr(STR_KTUNE_CUSTOM)), 10, 30 + 3 * (TUNE_H + 5) + 8);
+    k = ui_box(tn.list, LV_HOR_RES - 4 - 84, 30 + 3 * (TUNE_H + 5) + 2, 76, 34);
+    ui_tile_style(k, UI_TILE_NORMAL);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, on_tune_close, LV_EVENT_CLICKED, 0);
+    ui_return_icon(k);
+}
+
+/* the page built: to the mode's usual frequency on this band */
+static void tune_open(void)
+{
+    const struct kit_tune *t = app_def.page->tune;
+    struct kit_rx r;
+    uint32_t hz;
+    int mode;
+
+    memset(&tn, 0, sizeof tn);
+    if (!t || !t->n)
+        return;
+    {                                   /* the frequency, drawn there by the page, looks and is a key */
+        lv_obj_t *k = ui_box(u.root, 3, 1, 132, KIT_PAGE_BAR - 2);
+
+        lv_obj_set_style_border_width(k, 1, 0);
+        lv_obj_set_style_border_color(k, ui_c(UI_EDGE), 0);
+        lv_obj_set_style_radius(k, 4, 0);
+        lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_ext_click_area(k, 3);
+        lv_obj_add_event_cb(k, on_tune_list, LV_EVENT_CLICKED, 0);
+    }
+    if (kit_rx_get(KIT_RX_MAIN, &r) || !r.up || radio_tx.on || !kit_tune_open(t, r.hz, r.mode, &hz, &mode) ||
+        !tune_to(hz, mode))
+        return;
+    tn.was_hz = r.hz;
+    tn.was_mode = r.mode;
+    tn.went_hz = hz;
+    tn.went_mode = mode;
+    if (hz != r.hz)
+        kit_note(tr(STR_KTUNE_WENT));
+}
+
+/* the page closed: the radio back where it was, unless the operator has
+ * tuned or sent from here */
+static void tune_closed(void)
+{
+    struct kit_rx r;
+
+    tn.list = 0;                        /* gone with the root */
+    if (tn.was_hz && !tn.mine && !radio_tx.on && !kit_rx_get(KIT_RX_MAIN, &r) && r.hz == tn.went_hz && r.mode == tn.went_mode)
+        kit_rx_tune(KIT_RX_MAIN, tn.was_hz, tn.was_mode);
+    tn.was_hz = 0;
+}
+
+static void tune_turn(int steps)
+{
+    struct kit_rx r;
+    int32_t by = kit_tune_turn(&tn.spin, steps, (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS), app_def.page->tune->step);
+
+    if (kit_rx_get(KIT_RX_MAIN, &r) || !r.up || (by < 0 && r.hz < (uint32_t)-by))
+        return;
+    if (tune_to(r.hz + (uint32_t)by, KIT_MODE_KEEP))    /* refused off the bands: stays */
+        tn.mine = 1;
+}
+
 /* ------------------------------------------------------------- the page */
 
 static void on_exit(void)
@@ -138,6 +279,7 @@ static void build(void)
     lv_obj_align(ui_text(bar, &ui_font_bold_16, UI_FG, p->title ? lang_str(p->title) : app_def.name), LV_ALIGN_CENTER, 0, 0);
     u.open = u.ever = 1;
     p->build(u.root, KIT_PAGE_BAR, on_exit);
+    tune_open();
 }
 
 void kit_page_close(void)
@@ -149,6 +291,7 @@ void kit_page_close(void)
     u.root = 0;
     if (app_def.page->closed)
         app_def.page->closed();
+    tune_closed();
 }
 
 void kit_page_wlan_set(void)
@@ -282,6 +425,8 @@ static void pass(void)
         u.status_at = now;
         status();
     }
+    if (radio_tx.on)
+        tn.mine = 1;
     if (app_def.page->update)
         app_def.page->update();
 }
@@ -369,12 +514,16 @@ static void input(const struct input_event *e)
         u.counts += e->value;           /* a step a detent (4 counts), as menu_ui.c */
         if (u.counts / 4 && p->main_dial)
             p->main_dial(u.counts / 4);
+        else if (u.counts / 4 && p->tune)
+            tune_turn(u.counts / 4);
         u.counts %= 4;
     } else if (e->type == INPUT_DIAL && e->id == DIAL_MULTI) {
         if (p->multi)
             p->multi(e->value);
     } else if (e->type == INPUT_KEY && e->value) {      /* acts on the key going down */
-        if (e->id == KEY_EXIT && !(p->back && p->back()))
+        if (e->id == KEY_EXIT && tn.list)
+            tune_close();
+        else if (e->id == KEY_EXIT && !(p->back && p->back()))
             on_exit();
         else if (e->id == KEY_MENU)
             on_exit();                  /* ShackBox's MENU is ShackBox's */

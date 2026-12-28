@@ -56,6 +56,7 @@ static const struct kit_page page = {
     .update = psk_ui_update,
     .closed = psk_ui_closed,          /* a line on the air ended too */
     .multi = psk_ui_dial,             /* the carrier, 2 Hz a step */
+    .tune = &kit_tune_psk,
 };
 
 const struct app_def app_def = {

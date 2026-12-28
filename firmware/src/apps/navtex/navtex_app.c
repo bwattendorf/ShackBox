@@ -53,6 +53,7 @@ static const struct kit_page page = {
     .update = navtex_ui_update,
     .closed = navtex_ui_closed,
     .multi = navtex_ui_dial,            /* the list in MSGS, else the centre */
+    .tune = &kit_tune_knob,
     .back = navtex_ui_back,             /* the messages or the filter first */
 };
 

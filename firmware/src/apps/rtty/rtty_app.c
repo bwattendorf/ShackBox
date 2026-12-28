@@ -63,6 +63,7 @@ static const struct kit_page page = {
     .update = rtty_ui_update,
     .closed = rtty_ui_closed,          /* a line on the air ended too */
     .multi = rtty_ui_dial,             /* the mark, 10 Hz a step */
+    .tune = &kit_tune_rtty,
 };
 
 const struct app_def app_def = {

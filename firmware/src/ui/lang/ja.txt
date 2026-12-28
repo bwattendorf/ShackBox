@@ -1960,6 +1960,10 @@ SSTV_PICTURE_DONE_LISTENING_FOR=画像完了: 次のVISを待ち受け中
 SSTV_LISTENING_FOR_A_VIS=VIS待ち受け中: Martin、Scottie、Robot 36/72、PD
 
 # src/apps/navtex/navtex_ui.c
+KTUNE_NOT_IN_TX=送信中は変更できません
+KTUNE_USUAL=このモードでよく使う周波数
+KTUNE_CUSTOM=慣例です。バンドプランを確認し、\nまず受信してください
+KTUNE_WENT=よく使う周波数に合わせました。\nMAINで同調、タッチで一覧
 NAVTEX_KINDS=種別
 NAVTEX_STATIONS=局
 NAVTEX_ALL=全て

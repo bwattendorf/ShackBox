@@ -65,6 +65,7 @@ static const struct kit_page page = {
     .update = olivia_ui_update,
     .closed = olivia_ui_closed,          /* a line on the air ended too */
     .multi = olivia_ui_dial,             /* the centre, 10 Hz a step */
+    .tune = &kit_tune_olivia,
 };
 
 const struct app_def app_def = {

@@ -174,6 +174,12 @@ void olivia_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     o.p.root = root;
     o.p.exit = exit;
     o.p.top = top;
+    /* the frequency on the title's line, as dig_ui.c's pages */
+    o.p.freq = ui_text(root, &ui_font_bold_16, UI_FG, "");
+    lv_obj_set_pos(o.p.freq, 8, 2);
+    o.p.mode = ui_text(root, &ui_font_bold_16, UI_GREEN, "");
+    lv_obj_set_pos(o.p.mode, 92, 2);
+    o.p.mode_shown = -1;
     o.p.info = ui_text(root, &ui_font_semi_14, UI_FG, "");
     lv_obj_set_pos(o.p.info, 8, top + INFO_Y);
     box = ui_box(root, TEXT_X, top + TEXT_Y, TEXT_W, TEXT_H);   /* clips the oldest off its top */
@@ -202,6 +208,7 @@ void olivia_ui_update(void)
 {
     struct olivia_rx_status s;
     const struct olivia_mode *m = &olivia_modes[mode_i];
+    struct kit_rx rx;
     uint32_t seq;
     char t[96];
     int keys = mode_i * 4096 + centre;
@@ -209,6 +216,15 @@ void olivia_ui_update(void)
     olivia_tx_poll();                   /* the line's transmission ended when it is out */
     if (!o.p.root)
         return;
+    rx = rx_now();
+    if (rx.hz != o.p.hz_shown) {
+        o.p.hz_shown = rx.hz;
+        lv_label_set_text_fmt(o.p.freq, "%d.%03d.%02d", (int)(rx.hz / 1000000), (int)(rx.hz / 1000 % 1000), (int)(rx.hz % 1000 / 10));
+    }
+    if (rx.mode != o.p.mode_shown) {
+        o.p.mode_shown = rx.mode;
+        lv_label_set_text(o.p.mode, rx.mode <= KIT_WFM ? kit_mode_name(rx.mode) : "");
+    }
     olivia_rx_status(&s);
     if (keys != o.keys_shown) {
         o.keys_shown = keys;

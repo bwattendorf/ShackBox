@@ -68,6 +68,7 @@ static const struct kit_page page = {
     .update = sstv_ui_update,
     .closed = sstv_ui_closed,
     .multi = sstv_ui_dial,              /* the saved pictures, or SEND's mode */
+    .tune = &kit_tune_sstv,
     .back = sstv_ui_back,               /* the saved pictures first */
 };
 

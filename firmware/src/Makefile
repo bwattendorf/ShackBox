@@ -352,7 +352,7 @@ NWRSAME_SRC := apps/nwrsame/nwrsame_app.c apps/nwrsame/same_run.c $(RXKIT_SRC) $
 # ALE (apps/ale/ale_run.h): 2G ALE receive, the heard-stations list
 ALE_SRC := apps/ale/ale_app.c apps/ale/ale_run.c $(RXKIT_SRC) $(KIT_SRC)
 # The apps that are ShackBox's own pages: the kit's page and what they share
-PAGE_KIT := apps/kit/app_kit_big.c apps/kit/kit_page.c apps/kit/kit_guard.c apps/kit/kit_scope.c apps/kit/kit_qso.c apps/rxkit/rx_clock.c \
+PAGE_KIT := apps/kit/app_kit_big.c apps/kit/kit_page.c apps/kit/kit_tune.c apps/kit/kit_guard.c apps/kit/kit_scope.c apps/kit/kit_qso.c apps/rxkit/rx_clock.c \
             app/theme_card.c app/lang_card.c app/tz_clock.c app/tz.c app/tz_tab.c app/timeset.c app/page_mem.c \
             $(wildcard ui/*.c ui/fonts/*.c) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 $(OUT)/obj/apps/%.o: CFLAGS += $(PAGE_INC)
@@ -1236,6 +1236,9 @@ export TEST_SRC_kit_disc := drivers/tx_guard.c -Iapps/kit -Imodes
 # test_kit_voice: AMBE+2 frames to the speaker in a card app, as ShackBox's vocoder task plays them (apps/kit/kit_voice.c, #included)
 TESTS += kit_voice
 export TEST_SRC_kit_voice := -ffp-contract=off -Iapps/kit -Imodes -Ivocoder vocoder/ambe_enc.c $(KIT_VOICE_SRC)
+# test_kit_tune: the digital modes' usual frequencies and MAIN on their pages (apps/kit/kit_tune.c)
+TESTS += kit_tune
+export TEST_SRC_kit_tune := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit apps/kit/kit_tune.c
 # test_kit_radio: the radio kit (apps/kit/kit_radio.c, #included)
 TESTS += kit_radio
 export TEST_SRC_kit_radio := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit

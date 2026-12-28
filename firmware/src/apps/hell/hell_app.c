@@ -68,6 +68,7 @@ static const struct kit_page page = {
     .update = hell_ui_update,
     .closed = hell_ui_closed,           /* a line on the air ended too */
     .multi = hell_ui_dial,              /* the tone, 10 Hz a step */
+    .tune = &kit_tune_hell,
 };
 
 const struct app_def app_def = {

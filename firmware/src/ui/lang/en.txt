@@ -1949,6 +1949,10 @@ SSTV_PICTURE_DONE_LISTENING_FOR=Picture done: listening for the next VIS
 SSTV_LISTENING_FOR_A_VIS=Listening for a VIS: Martin, Scottie, Robot 36/72, PD
 
 # src/apps/navtex/navtex_ui.c
+KTUNE_NOT_IN_TX=Not while transmitting
+KTUNE_USUAL=Usual frequencies for this mode
+KTUNE_CUSTOM=Custom, not rules: check your own\nband plan, and listen first
+KTUNE_WENT=Tuned to the usual frequency.\nMAIN tunes; touch it for the list
 NAVTEX_KINDS=KINDS
 NAVTEX_STATIONS=STATIONS
 NAVTEX_ALL=ALL

@@ -1,0 +1,15 @@
+# the digital modes' pages (apps/kit/kit_tune.h): opened off the usual
+# frequency, taken there; MAIN; the list; a band without one.
+#   src/build/sim/PSK-sim -o OUT sim/scripts/mode_tune.txt
+wait 1500
+shot tune_1_open.png
+wait 2500
+ui dial MAIN 40
+wait 400
+shot tune_2_dial.png
+ui touch 60 33
+wait 400
+shot tune_3_list.png
+ui touch 180 100
+wait 500
+shot tune_4_spot.png

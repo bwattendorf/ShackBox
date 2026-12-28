@@ -20,6 +20,7 @@
 
 #include <stdint.h>
 #include "input.h"
+#include "kit_tune.h"
 #include "lvgl.h"
 
 #define KIT_PAGE_TOP 23                 /* the frame, under the status bar (menu_ui.c TOP) */
@@ -35,6 +36,10 @@ struct kit_page {
     void (*multi)(int steps);           /* MULTI */
     void (*push)(void);                 /* MULTI pushed */
     int (*back)(void);                  /* EXIT: 1 if a view of its own closed first */
+    /* MAIN tunes the radio (main_dial 0), the page opens on its mode's
+     * usual frequency, and a touch on the frequency (the title bar's left,
+     * where the page writes it) lists them (kit_tune.h); 0 none of it */
+    const struct kit_tune *tune;
 };
 
 /* the kit's part of it, for app_def.shell (app_kit.h) */

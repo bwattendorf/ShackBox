@@ -1725,6 +1725,10 @@ enum str_id {
     STR_DIG_RTTY_THE_RADIO_IN,
     STR_DIG_CW_THE_RADIO_IN,
     STR_DIG_THE_SQUELCH_IS_CLOSED,
+    STR_KTUNE_NOT_IN_TX,
+    STR_KTUNE_USUAL,
+    STR_KTUNE_CUSTOM,
+    STR_KTUNE_WENT,
     STR_POTA_NO_SPOT_FILE,
     STR_POTA_SPOT_GONE,
     STR_POTA_NO_UTC_NOT_LOGGED,
@@ -3950,7 +3954,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2650
+#define STR_N_BASE 2654
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5673,6 +5677,10 @@ enum str_id {
 #define STR_DIG_RTTY_THE_RADIO_IN_EN "RTTY: the radio in RTTY, USB or LSB"
 #define STR_DIG_CW_THE_RADIO_IN_EN "CW: the radio in CW or SSB"
 #define STR_DIG_THE_SQUELCH_IS_CLOSED_EN "The squelch is closed: no audio to decode (SQL to 0)"
+#define STR_KTUNE_NOT_IN_TX_EN "Not while transmitting"
+#define STR_KTUNE_USUAL_EN "Usual frequencies for this mode"
+#define STR_KTUNE_CUSTOM_EN "Custom, not rules: check your own\nband plan, and listen first"
+#define STR_KTUNE_WENT_EN "Tuned to the usual frequency.\nMAIN tunes; touch it for the list"
 #define STR_POTA_NO_SPOT_FILE_EN "No %s\\%s on the card"
 #define STR_POTA_SPOT_GONE_EN "The spot is gone from the list: touch it again"
 #define STR_POTA_NO_UTC_NOT_LOGGED_EN "No UTC time from the GPS yet: not logged"
@@ -9615,6 +9623,10 @@ static const char *const lang_key_names[STR_N] = {
     "DIG_RTTY_THE_RADIO_IN",
     "DIG_CW_THE_RADIO_IN",
     "DIG_THE_SQUELCH_IS_CLOSED",
+    "KTUNE_NOT_IN_TX",
+    "KTUNE_USUAL",
+    "KTUNE_CUSTOM",
+    "KTUNE_WENT",
     "POTA_NO_SPOT_FILE",
     "POTA_SPOT_GONE",
     "POTA_NO_UTC_NOT_LOGGED",
