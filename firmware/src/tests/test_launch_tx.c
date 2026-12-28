@@ -59,6 +59,7 @@ const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit) { ret
 #undef put32
 #undef get32
 #undef text_in
+int upd_working(void) { return 0; }       /* no online update downloading */
 #include "../app/apps.c"
 #include "../app/civil.c"
 #include "../app/timeset.c"
