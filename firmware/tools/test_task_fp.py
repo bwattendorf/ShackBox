@@ -111,11 +111,12 @@ def functions(s):
 
 
 def sources():
-    for d, _, fs in os.walk(SRC):
+    for d, ds, fs in os.walk(SRC):
+        ds.sort()                       # the same order on every computer (#156)
         rel_d = os.path.relpath(d, SRC)
         if rel_d.split(os.sep)[0] in ("tests", "sim", "third_party"):
             continue
-        for f in fs:
+        for f in sorted(fs):
             if f.endswith(".c"):
                 yield os.path.join(d, f)
 
