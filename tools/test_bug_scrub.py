@@ -27,6 +27,8 @@ def check(cond, msg):
 # The FAKE private data. If any of these strings survives a scrub, the tool
 # failed. (All invented; the IPs are RFC1918/private, the call sign is public.)
 FAKE_WIFI_PW = "hunter2secretpw"
+FAKE_SAVED_PW = "cabin-madeup-pw"
+FAKE_SAVED_SSID = "MadeUpCabinNet"
 FAKE_CONSOLE_PW = "letmein12345"
 FAKE_DMR_PW = "dmrpass98765"
 FAKE_API_KEY = "ABCDEF0123456789apikey"
@@ -42,7 +44,7 @@ FAKE_GRID6 = "FN41bp"
 CALLSIGN = "W1BAW"
 GRID4 = "FN41"
 
-SECRETS = [FAKE_WIFI_PW, FAKE_CONSOLE_PW, FAKE_DMR_PW, FAKE_API_KEY, FAKE_SSID,
+SECRETS = [FAKE_SAVED_PW, FAKE_SAVED_SSID, FAKE_WIFI_PW, FAKE_CONSOLE_PW, FAKE_DMR_PW, FAKE_API_KEY, FAKE_SSID,
            FAKE_IP1, FAKE_IP2, FAKE_MAC, FAKE_USB, FAKE_SERIAL,
            FAKE_LAT, FAKE_LON, FAKE_GRID6]
 
@@ -83,6 +85,7 @@ def build_fixture(root, include_forbidden=True):
 
     w("LOG.TXT",
       "I 00012 start\r\n"
+      "I 00033 a saved one, " + FAKE_SAVED_SSID + " with " + FAKE_SAVED_PW + "\r\n"
       "I 00034 wifi join %s\r\n"
       "W 00099 heard %s on 40 m\r\n"   # a callsign in the log: must survive
       "I 00120 my grid %s\r\n"
@@ -109,7 +112,8 @@ def build_fixture(root, include_forbidden=True):
         w("WIFI.TXT",
           "WLAN=ON\r\nSSID=%s\r\nPASSWORD=%s\r\n"
           "NAME=IC705\r\nCONSOLE_PASSWORD=%s\r\n"
-          % (FAKE_SSID, FAKE_WIFI_PW, FAKE_CONSOLE_PW))
+          "SAVED_SSID=%s\r\nSAVED_PASSWORD=%s\r\n"
+          % (FAKE_SSID, FAKE_WIFI_PW, FAKE_CONSOLE_PW, FAKE_SAVED_SSID, FAKE_SAVED_PW))
         w("HOTSPOT.TXT", "DMR_PASSWORD=%s\r\n" % FAKE_DMR_PW)
         w("LOOKUP.TXT", "QRZ_USER=%s\r\nQRZ_PASSWORD=%s\r\nHAMQTH_PASSWORD=%s\r\n"
           % (CALLSIGN, FAKE_API_KEY, FAKE_DMR_PW))

@@ -88,7 +88,7 @@ REDACTED = "[redacted]"
 # Lines of the shape  KEY = VALUE  or  KEY: VALUE  whose key looks secret.
 _SECRET_KEY = re.compile(
     r"(?i)(pass(?:word|wd)?|pwd|secret|api[_-]?key|apikey|token|auth)")
-_SSID_KEY = re.compile(r"(?i)\bssid\b")
+_SSID_KEY = re.compile(r"(?i)(?:\b|_)ssid\b")     # SSID, WIFI.TXT's SAVED_SSID
 _SERIAL_KEY = re.compile(r"(?i)serial(?:\s*(?:no|number|#))?")
 _GPS_KEY = re.compile(r"(?i)\b(?:lat|long?|latitude|longitude|position)\b")
 _KV = re.compile(r"^(\s*[^=:]+?\s*[=:]\s*)(\S.*?)(\s*)$")
