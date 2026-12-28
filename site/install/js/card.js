@@ -317,3 +317,85 @@ export async function writeCard(root, steps, log = () => {}) {
       'The card may be failing or was removed. Format it, or try another card');
   }
 }
+
+// ------------------------------------------------------------------ a copy of the card first
+
+const SKIP_DIRS = new Set(['SYSTEM VOLUME INFORMATION', '$RECYCLE.BIN', '.TRASHES', '.SPOTLIGHT-V100', '.FSEVENTSD']);
+const PIECE = 4 << 20;                  // compared 4 MB at a time: a long recording does not fit in memory
+
+async function* walk(dir, at) {
+  for await (const h of dir.values()) {
+    const name = h.name;
+    if (h.kind === 'directory') {
+      if (SKIP_DIRS.has(name.toUpperCase())) continue;     // the computer's own, not the radio's
+      yield { path: [...at, name], dir: true };
+      yield* walk(h, [...at, name]);
+    } else {
+      yield { path: [...at, name], file: h };
+    }
+  }
+}
+
+async function sameBytes(a, b) {
+  if (a.size !== b.size) return false;
+  for (let i = 0; i < a.size; i += PIECE) {
+    const [x, y] = await Promise.all([a, b].map(async (f) => new Uint8Array(await f.slice(i, i + PIECE).arrayBuffer())));
+    if (!equal(x, y)) return false;
+  }
+  return true;
+}
+
+/**
+ * Everything in @card (the folder the user picked) copied into a new folder
+ * @name in @dest, or @name-2 .. -99 where that is taken: nothing there is
+ * ever replaced, and @card is only read. Each copy is read back and compared.
+ * Refused when @dest is on the card itself. Returns { folder, files, bytes }.
+ */
+export async function backupCard(card, dest, name, log = () => {}) {
+  if ((await card.isSameEntry(dest)) || (await card.resolve(dest)) !== null) {
+    throw new SetupError('that folder is on the card itself: pick one on your computer. Nothing copied');
+  }
+  let folder = null, out = null;
+  for (let n = 1; n < 100 && !out; n++) {
+    folder = n === 1 ? name : `${name}-${n}`;
+    try {
+      await dest.getDirectoryHandle(folder);
+    } catch (e) {
+      if (e && e.name === 'TypeMismatchError') continue;
+      if (!notFound(e)) throw e;
+      out = await dest.getDirectoryHandle(folder, { create: true });
+    }
+  }
+  if (!out) throw new SetupError(`${name} is there 99 times already: pick another folder. Nothing copied`);
+  let files = 0, bytes = 0;
+  for await (const it of walk(card, [])) {
+    const rel = it.path.join('/');
+    let dir = out;
+    for (const d of it.path.slice(0, it.dir ? undefined : -1)) dir = await dir.getDirectoryHandle(d, { create: true });
+    if (it.dir) continue;
+    let ok = false, why = 'the copy differs';
+    try {
+      const from = await it.file.getFile();
+      const h = await dir.getFileHandle(it.path[it.path.length - 1], { create: true });
+      const w = await h.createWritable();
+      try {
+        await w.write(from);
+        await w.close();
+      } catch (e) {
+        if (w.abort) await w.abort().catch(() => {});
+        throw e;
+      }
+      ok = await sameBytes(from, await h.getFile());
+      bytes += from.size;
+    } catch (e) {
+      why = e.message;
+    }
+    if (!ok) {
+      throw new SetupError(`the copy stopped at ${rel} (${why}): it is NOT complete. Is the computer's disk full, ` +
+        'or the card failing or removed? Nothing on the card was changed');
+    }
+    if (++files % 50 === 0) log(`${files} files copied...`);
+  }
+  if (!files) throw new SetupError('no files there: nothing to copy. Did you pick the card?');
+  return { folder, files, bytes };
+}

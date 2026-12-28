@@ -1295,6 +1295,7 @@ The rows, top to bottom:
 | MAIN Dial Auto TS | The dial's speed-up | Tested on the radio (earlier build) |
 | Auto Power OFF | Switches off after a time with no use | Tested on the radio (earlier build) |
 | Beep Level | A short beep at each key and touch: OFF (the default), 20, 40, 60, 80, 100 %, at the AF volume. Outside the digital voice modes it takes the place of the received sound for that moment. Never transmitted | Tested on a computer only |
+| Screen Capture | A touch saves the screen as `\SHACKBOX\PICTURE\SCRNnnnn.BMP` | Tested on a computer only |
 | **Transmit** | The master transmit switch, OFF until you turn it on, then kept as you left it ([Safety first](#2-safety-first)) | Transmit: bench only |
 | **Max TX Power (DC)** | The power ceiling: 100 % on a new install (a saved value is kept); steps 1, 2, 5, 10, 25, 50, 100 % | Transmit: bench only |
 | **Max TX Power (Batt)** | The ceiling without external DC: 50 % (5 W) at most and by default; steps 1, 2, 5, 10, 25, 50 % | Tested on a computer only |

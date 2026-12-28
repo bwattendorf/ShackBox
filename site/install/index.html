@@ -132,6 +132,19 @@
   <strong>in the radio first</strong>, as Icom says to: MENU &gt; SET &gt; SD Card &gt; Format (this
   erases the card; it makes the <code>IC-705</code> folder the radio uses). You also need a card
   reader. This page cannot check the card's format or size for you.</p>
+  <h3>Used this card before? Save a copy first</h3>
+  <div id="backup-fsa">
+    <p>This copies everything on the card (your settings, memories, logs and recordings) into a new
+    folder on your computer and checks every file. Do it <strong>before you format the card</strong> or
+    write to it. The card is only read, and nothing leaves your computer.</p>
+    <p><button type="button" id="backup">Pick the card to copy...</button>
+    <button type="button" id="backup-to" hidden>Now pick where to keep the copy...</button></p>
+    <p>Keep the copy private: it can hold your Wi-Fi password and your radio's own EEPROM backup.</p>
+    <ol id="backup-log" class="log" aria-live="polite"></ol>
+    <div id="backup-error" class="error" role="alert" hidden></div>
+  </div>
+  <p id="backup-no-fsa" hidden>Copy the whole card to a folder on your computer with your file manager
+  before you format it. (The button for this needs Chrome or Edge on a computer.)</p>
   <div id="results" hidden>
     <table id="files">
       <caption>The files for the card</caption>

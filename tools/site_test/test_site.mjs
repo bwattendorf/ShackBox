@@ -700,5 +700,53 @@ print("spare pins", S.VA3BPF_SHA256, release.VA3BPF_SHA256, sc.VA3BPF_SHA256, S.
   console.log('(python3 or firmware/ not here: the cross-check with shackbox_setup.py skipped)');
 }
 
+// the copy of the card before anything is written (backupCard)
+{
+  const put = async (root, rel, data) => {
+    const p = rel.split('/');
+    let d = root;
+    for (const x of p.slice(0, -1)) d = await d.getDirectoryHandle(x, { create: true });
+    const w = await (await d.getFileHandle(p[p.length - 1], { create: true })).createWritable();
+    await w.write(data); await w.close();
+  };
+  const card = new MemoryDir('E'), pc = new MemoryDir('Documents');
+  const big = new Uint8Array((4 << 20) + 5).fill(7);
+  await put(card, 'IC-705/WIFI.TXT', enc('private'));
+  await put(card, 'IC-705/SETTINGS.BIN', enc('settings'));
+  await put(card, 'SHACKBOX/RECORD/LONG.WAV', big);
+  await put(card, 'SHACKBOX/EMPTY.TXT', enc(''));
+  await put(card, 'System Volume Information/IndexerVolumeGuid', enc('pc'));
+  await (await card.getDirectoryHandle('SHACKBOX')).getDirectoryHandle('MAPS', { create: true });
+  const before = card.list().join();
+  const one = await C.backupCard(card, pc, 'copy');
+  ok(one.folder === 'copy' && one.files === 4 && one.bytes === big.length + 15, 'every file copied, the computer\'s own folder left out');
+  ok(pc.list().join() === ['copy/IC-705/SETTINGS.BIN', 'copy/IC-705/WIFI.TXT', 'copy/SHACKBOX/EMPTY.TXT',
+    'copy/SHACKBOX/RECORD/LONG.WAV'].join(), 'in their folders');
+  ok(pc.node('copy/SHACKBOX/MAPS').kind === 'directory', 'an empty folder too');
+  ok(pc.read('copy/SHACKBOX/RECORD/LONG.WAV').length === big.length, 'a long file whole');
+  ok(card.list().join() === before && [...(await card.getDirectoryHandle('IC-705')).entries.values()].every((f) => f.writes === 1),
+    'the card only read');
+  await put(card, 'IC-705/SETTINGS.BIN', enc('newer'));
+  ok((await C.backupCard(card, pc, 'copy')).folder === 'copy-2', 'a second copy in a folder of its own');
+  ok(new TextDecoder().decode(pc.read('copy/IC-705/SETTINGS.BIN')) === 'settings', 'the first copy not touched');
+  await refuses(() => C.backupCard(card, card, 'x'), 'on the card itself', 'a copy onto the card');
+  await refuses(async () => C.backupCard(card, await card.getDirectoryHandle('SHACKBOX'), 'x'), 'on the card itself', 'a copy into the card\'s own folder');
+  ok(card.list().join() === before, 'nothing written there');
+  await refuses(() => C.backupCard(new MemoryDir('F'), pc, 'none'), 'nothing to copy', 'an empty drive');
+  // a computer's disk that loses the end of a file: said, never called complete
+  const bad = new MemoryDir('Bad');
+  const mk = bad.getDirectoryHandle.bind(bad);
+  bad.getDirectoryHandle = async (n, o) => {
+    const d = await mk(n, o), sub = d.getDirectoryHandle.bind(d);
+    d.getDirectoryHandle = async (m, q) => {
+      const e = await sub(m, q), gf = e.getFileHandle.bind(e);
+      e.getFileHandle = async (l, w) => { const f = await gf(l, w), g = f.getFile.bind(f); f.getFile = async () => (await g()).slice(0, 3); return f; };
+      return e;
+    };
+    return d;
+  };
+  await refuses(() => C.backupCard(card, bad, 'copy'), 'NOT complete', 'a copy that differs');
+}
+
 console.log(`test_site: ${checks} checks, ${failed} failed`);
 process.exit(failed ? 1 : 0);

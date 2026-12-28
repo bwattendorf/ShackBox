@@ -3,7 +3,7 @@
 // this site's own card/ files, made when the page loads.
 import { build } from './pipeline.js';
 import { checkPackage, SetupError } from './ic705.js';
-import { loadRelease, zipParts, planCard, writeCard } from './card.js';
+import { loadRelease, zipParts, planCard, writeCard, backupCard } from './card.js';
 
 const $ = (id) => document.getElementById(id);
 const state = { release: null, name: null, data: null, result: null };
@@ -172,6 +172,35 @@ function download() {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+/** The whole card copied to a folder on this computer, before anything is written. */
+async function backup() {
+  const log = logTo($('backup-log'));
+  $('backup-log').textContent = '';
+  showError($('backup-error'), null);
+  $('backup').disabled = true;
+  try {
+    log('First window: pick the SD card (its top folder).');
+    const card = await window.showDirectoryPicker({ id: 'shackbox-card', mode: 'read' });
+    $('backup-to').hidden = false;      // a second click: a browser opens one window a click
+    const dest = await new Promise((done, stop) => {
+      $('backup-to').onclick = () => window.showDirectoryPicker({ id: 'shackbox-backup', mode: 'readwrite' }).then(done, stop);
+    });
+    $('backup-to').hidden = true;
+    const day = new Date();
+    const two = (n) => String(n).padStart(2, '0');
+    const name = `ShackBox-card-backup-${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
+    log(`Copying ${card.name || 'the card'}...`);
+    const r = await backupCard(card, dest, name, log);
+    log(`Done: ${r.files} files, ${size(r.bytes)}, in the folder ${r.folder}. Every file was read back and matches.`);
+  } catch (e) {
+    if (e.name === 'AbortError') log('Stopped: no folder picked. Nothing was copied.');
+    else showError($('backup-error'), e);
+  } finally {
+    $('backup-to').hidden = true;
+    $('backup').disabled = false;
+  }
+}
+
 async function writeToCard() {
   const log = logTo($('write-log'));
   $('write-log').textContent = '';
@@ -213,6 +242,7 @@ $('untested-ok').addEventListener('change', updateMake);
 $('make').addEventListener('click', make);
 $('download').addEventListener('click', download);
 $('write').addEventListener('click', writeToCard);
+$('backup').addEventListener('click', backup);
 $('splash-file').addEventListener('change', () => { $('splash-own').checked = true; });
-if (!('showDirectoryPicker' in window)) { $('fsa').hidden = true; $('no-fsa').hidden = false; }
+if (!('showDirectoryPicker' in window)) { $('fsa').hidden = true; $('backup-fsa').hidden = true; $('backup-no-fsa').hidden = false; $('no-fsa').hidden = false; }
 initRelease();
