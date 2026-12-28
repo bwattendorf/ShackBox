@@ -130,6 +130,19 @@ int ft8_lines_get(const struct ft8_lines *l, uint32_t i, struct ft8_line *out)
     return 0;
 }
 
+#define PACE_LATE_MS 200                /* less than this: on time */
+int ft8_decode_paced(int slot_ms, int behind_ms, int *until)
+{
+    int lo = slot_ms / 3, hi = slot_ms * 2 / 3;
+
+    if (*until <= 0)
+        *until = slot_ms / 2;
+    else
+        *until += behind_ms > PACE_LATE_MS ? -behind_ms : slot_ms / 60;
+    *until = *until < lo ? lo : *until > hi ? hi : *until;
+    return ft8_decode_ms(*until * 3 / 2, behind_ms);
+}
+
 int ft8_decode_ms(int slot_ms, int behind_ms)
 {
     int left = slot_ms * 2 / 3 - (behind_ms > 0 ? behind_ms : 0);

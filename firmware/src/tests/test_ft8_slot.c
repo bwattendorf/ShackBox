@@ -2,11 +2,14 @@
 #include "host.h"
 #include "../app/ft8_slot.c"
 
+static int pacing, late_worst, decoded, decodes;     /* worst_behind's, for paced() */
+
 /* An hour of slots, a decode's first round @first ms and all of them @all,
  * the decoder looking at the clock every @look ms, a second of audio taken
  * in @feed ms: the most audio waiting at any time, ms. */
 static int worst_behind(int slot_ms, int first, int all, int look, int feed)
 {
+    int until = 0;
     int64_t t = 0;
     int worst = 0;
 
@@ -17,11 +20,17 @@ static int worst_behind(int slot_ms, int first, int all, int look, int feed)
         while (t < end) {                       /* what waits is taken in, up to the slot's end */
             int64_t have = end - slot_ms;
 
-            t = t > have ? t + (t - have) * feed / 1000 : t;
-            t = end > t ? end : t;
+            /* what came in meanwhile, and what comes in while that is worked
+               through: caught up before the slot's end, or all of it done late */
+            t = t > have && (t - have) * feed > (end - t) * (1000 - feed) ? t + (int64_t)slot_ms * feed / 1000 : end;
         }
         behind = (int)(t - end);
-        ms = ft8_decode_ms(slot_ms, behind);
+        ms = pacing ? ft8_decode_paced(slot_ms, behind, &until) : ft8_decode_ms(slot_ms, behind);
+        if (i >= 10) {                  /* settled: how late it begins, how long it decodes */
+            late_worst = behind > late_worst ? behind : late_worst;
+            decoded += ms < all ? ms : all;
+            decodes++;
+        }
         took = first;
         while (took < all && took < ms)
             took += look;
@@ -32,8 +41,43 @@ static int worst_behind(int slot_ms, int first, int all, int look, int feed)
     return worst;
 }
 
+/* #106: a band so busy that every decode runs to its limit, the audio that
+ * came in meanwhile worked through at @feed / 1000 of its own length */
+static void paced(int slot_ms, int feed)
+{
+    int late, share;
+
+    pacing = 0;
+    late_worst = decoded = decodes = 0;
+    worst_behind(slot_ms, slot_ms / 10, 3 * slot_ms, 50, feed);
+    late = late_worst;
+    share = decoded / decodes;
+    pacing = 1;
+    late_worst = decoded = decodes = 0;
+    CHECK(worst_behind(slot_ms, slot_ms / 10, 3 * slot_ms, 50, feed) < slot_ms * 4 / 5);
+    if (feed >= 500)
+        CHECK(late > slot_ms / 7);                  /* as it was: always late */
+    CHECK(late_worst <= slot_ms / 20 || late_worst < late / 2);     /* now on time */
+    CHECK(decoded / decodes >= share * 9 / 10);     /* and no less decoded */
+    pacing = 0;
+}
+
 static void pace(void)
 {
+    int until = 0;
+
+    CHECK_EQ(ft8_decode_paced(FT8_SLOT_MS, 0, &until), 7500);
+    CHECK_EQ(ft8_decode_paced(FT8_SLOT_MS, 100, &until), 7650);     /* 7750, less the 100 */
+    CHECK_EQ(ft8_decode_paced(FT8_SLOT_MS, 3000, &until), 2000);    /* 5000 at the least */
+    for (int i = 0; i < 40; i++)
+        ft8_decode_paced(FT8_SLOT_MS, 0, &until);
+    CHECK_EQ(until, 10000);                         /* and 10000 at the most */
+    CHECK_EQ(ft8_decode_paced(FT8_SLOT_MS, 60000, &until), 0);
+    for (int feed = 0; feed <= 600; feed += 50) {
+        paced(FT8_SLOT_MS, feed);
+        paced(FT4_SLOT_MS, feed);
+    }
+
     CHECK_EQ(ft8_decode_ms(FT8_SLOT_MS, 0), 10000);
     CHECK_EQ(ft8_decode_ms(FT4_SLOT_MS, 0), 5000);
     CHECK_EQ(ft8_decode_ms(FT8_SLOT_MS, -20), 10000);

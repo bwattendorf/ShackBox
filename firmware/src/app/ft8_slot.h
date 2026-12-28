@@ -46,6 +46,15 @@ uint32_t ft8_slot_first(uint32_t w, int late_ms, uint32_t rate);
  * rounds it has time for. */
 int ft8_decode_ms(int slot_ms, int behind_ms);
 
+/* The same, keeping the next decodes on time. The audio that came in during
+ * a decode takes time to work through, so with every decode run to its limit
+ * each one began about 3 s late, slot after slot (#106, 34 slots of a busy
+ * 40 m [radio, 2026-12-28]). *@until, ms after the slot's end, is where the
+ * limit is now (0: not yet set); a decode begun late brings it down by as
+ * much, one begun on time lets it up again a little: between a third and two
+ * thirds of a slot. */
+int ft8_decode_paced(int slot_ms, int behind_ms, int *until);
+
 /* the FT8 page's modes (its key under RETURN) */
 enum ft8_mode { FT8_M_FT8, FT8_M_FT4, FT8_M_JT65, FT8_MODES };
 

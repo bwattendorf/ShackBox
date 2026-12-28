@@ -22,7 +22,7 @@
 
 #define RATE       16000                /* the feed (radio_want_audio: 48 kHz / 3) */
 #define RING_N     FT8_RX_RING_N        /* 16 s of it: a slot's decode must take less */
-/* one round (finish_fast), or as many as there is time for: ft8_decode_ms (ft8_slot.h) */
+/* one round (finish_fast), or as many as there is time for: ft8_decode_paced (ft8_slot.h) */
 #define HURRY_N    (RATE * 13200 / 1000)  /* a contact on: the slot decoded this far in */
 #define HURRY4_N   (RATE * 5800 / 1000)   /* FT4: 0.5 s + 105 x 48 ms = 5.54 s, the last tone's end */
 /* JT65: decoded 52 s into the minute, contact or not (shackbox_jt65.h:
@@ -253,6 +253,7 @@ static void slot_begin(uint32_t first, uint32_t slot_t, int *ours, uint32_t *end
 static struct {
     uint32_t t0, slot_s;
     int ms, shown;
+    int until;                          /* ft8_decode_paced's */
 } dec;
 
 /* new messages to the list and the page as they are found */
@@ -332,6 +333,7 @@ static void ft8_task(void *arg)
             first = r = ft8_slot_first(ring_w, late, RATE);
             slot_t = (uint32_t)(utc - late);
             listening = 1;
+            dec.until = 0;
             slot_begin(first, slot_t, &ours, &end);
         }
         {
@@ -383,7 +385,7 @@ static void ft8_task(void *arg)
              * 0.4-0.5 of FT8's on a PC (shackbox-modes); not measured here. */
             dec.t0 = t0;
             dec.slot_s = slot_s;
-            dec.ms = ft8_decode_ms(slot_ms(), behind);
+            dec.ms = ft8_decode_paced(slot_ms(), behind, &dec.until);
             dec.shown = 0;
             if (mode == FT8_M_FT4)
                 n = fast ? sbx_ft4_finish_fast() : sbx_ft4_finish_while(dec_go_on);
