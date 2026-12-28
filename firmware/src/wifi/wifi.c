@@ -204,9 +204,24 @@ void wifi_sock_event(SlSockEvent_t *e)
     (void)e;
 }
 
+static void sync_log(const struct nwp_sync *s)
+{
+    char t[2 * sizeof s->head + 1] = "", e[2 * sizeof s->seen + 1];
+
+    for (unsigned i = 0; i < sizeof s->head && i < s->bytes; i++)
+        format(t + 2 * i, 3, "%02x", s->head[i]);
+    for (unsigned i = 0; i < sizeof s->seen; i++)
+        format(e + 2 * i, 3, "%02x", s->seen[i]);
+    LOGI("sync: at %lu ms %s .. %s, %lu reads %lu ms, pause %lu ms", (unsigned long)s->start, t, e,
+         (unsigned long)s->reads, (unsigned long)(s->last - s->start), (unsigned long)s->gap);
+}
+
 void wifi_fatal_event(SlDeviceFatal_t *e)
 {
     say_msg("module error %lu: restarting it", e ? (unsigned long)e->Id : 0ul);
+    if (e && e->Id == SL_DEVICE_EVENT_FATAL_SYNC_LOSS)
+        for (int older = 1; older >= 0; older--)
+            sync_log(nwp_sync(older));
     restart_needed = 1;
 }
 
