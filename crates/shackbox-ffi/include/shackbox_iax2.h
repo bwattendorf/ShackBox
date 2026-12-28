@@ -52,6 +52,7 @@ extern "C" {
 #define SBX_IAX2_REG_CHALLENGED     15
 #define SBX_IAX2_REG_AUTHENTICATING 16
 #define SBX_IAX2_REG_REGISTERED     17 /* *out_refresh holds the interval */
+#define SBX_IAX2_TEXT               18 /* a text frame: as VOICE, its bytes in media_out */
 
 /* State codes from the *_state calls (-1 means "not created"). */
 #define SBX_IAX2_STATE_IDLE           0
@@ -81,6 +82,17 @@ void sbx_iax2_call_set_password(const uint8_t *pw, uint32_t len);
 int sbx_iax2_new_call(uint32_t now_ms, const uint8_t *user, uint32_t user_len,
                       const uint8_t *called, uint32_t called_len);
 
+/* The same with the calling number (this node's own). Call tokens are
+ * answered inside. 0 or -1. */
+int sbx_iax2_new_call_from(uint32_t now_ms, const uint8_t *user, uint32_t user_len,
+                           const uint8_t *called, uint32_t called_len,
+                           const uint8_t *calling, uint32_t calling_len);
+/* A text frame (app_rpt's node messages), once the call is up. 0 or -1. */
+int sbx_iax2_send_text(uint32_t now_ms, const uint8_t *text, uint32_t len);
+/* Is the datagram a NEW? 1 with its called (0) or calling (1) number or
+ * login (2) in out, NUL-ended; else 0. Touches no call. */
+int sbx_iax2_new_info(const uint8_t *dg, uint32_t dg_len, int which, uint8_t *out, uint32_t out_len);
+
 int sbx_iax2_accept(uint32_t now_ms);                 /* answerer */
 int sbx_iax2_auth_request(uint32_t now_ms, const uint8_t *challenge,
                           uint32_t len);               /* answerer */
@@ -90,7 +102,8 @@ int sbx_iax2_hangup(uint32_t now_ms, const uint8_t *cause, uint32_t len);
 int sbx_iax2_ping(uint32_t now_ms);
 int sbx_iax2_lagrq(uint32_t now_ms);
 
-/* Build a voice mini frame into out[0..). Returns its length or -1. */
+/* Build a voice frame into out[0..): the first, and one each 65.5 s, a
+ * full frame (172 bytes for 20 ms), else a mini frame. Its length or -1. */
 int sbx_iax2_send_voice(uint32_t now_ms, const uint8_t *audio,
                         uint32_t audio_len, uint8_t *out, uint32_t out_len);
 

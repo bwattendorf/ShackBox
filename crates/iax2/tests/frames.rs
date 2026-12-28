@@ -78,11 +78,10 @@ fn classify_tells_the_kinds_apart() {
         frames::classify(&[0x00, 0x00, 0, 0]).unwrap(),
         Kind::MetaTrunk
     );
-    // Meta video: F set, source call zero.
-    assert_eq!(
-        frames::classify(&[0x80, 0x00, 0, 0]).unwrap(),
-        Kind::MetaVideo
-    );
+    // Meta video: the first 16 bits zero, then the V bit (RFC 5456 8.1.3).
+    assert_eq!(frames::classify(&[0, 0, 0x80, 0]).unwrap(), Kind::MetaVideo);
+    // Full, from call 0: how a CALLTOKEN comes.
+    assert_eq!(frames::classify(&[0x80, 0x00, 0, 0]).unwrap(), Kind::Full);
     // Full: F set, nonzero call.
     assert_eq!(frames::classify(&[0x80, 0x01, 0, 0]).unwrap(), Kind::Full);
     // Mini: F clear, nonzero call.

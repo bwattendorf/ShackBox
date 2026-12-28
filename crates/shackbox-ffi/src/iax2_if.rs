@@ -34,6 +34,7 @@ pub const SBX_IAX2_ACKED: c_int = 14;
 pub const SBX_IAX2_REG_CHALLENGED: c_int = 15;
 pub const SBX_IAX2_REG_AUTHENTICATING: c_int = 16;
 pub const SBX_IAX2_REG_REGISTERED: c_int = 17;
+pub const SBX_IAX2_TEXT: c_int = 18;
 
 // --- State codes ---
 pub const SBX_IAX2_STATE_IDLE: c_int = 0;
@@ -221,6 +222,91 @@ pub unsafe extern "C" fn sbx_iax2_new_call(
     }
 }
 
+/// [`sbx_iax2_new_call`] with the calling number (this node's own). 0 or -1.
+///
+/// # Safety
+/// `user`, `called` and `calling` point to their byte counts.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_iax2_new_call_from(
+    now_ms: u32,
+    user: *const u8,
+    user_len: u32,
+    called: *const u8,
+    called_len: u32,
+    calling: *const u8,
+    calling_len: u32,
+) -> c_int {
+    let (u, d, g) = unsafe {
+        (
+            slice(user, user_len),
+            slice(called, called_len),
+            slice(calling, calling_len),
+        )
+    };
+    match call_mut() {
+        Some(c) => c.new_call_from(now_ms, u, d, g).map(|_| 0).unwrap_or(-1),
+        None => -1,
+    }
+}
+
+/// Send a text frame once the call is up. 0 or -1.
+///
+/// # Safety
+/// `text` points to `len` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_iax2_send_text(now_ms: u32, text: *const u8, len: u32) -> c_int {
+    match call_mut() {
+        Some(c) => c
+            .send_text(now_ms, unsafe { slice(text, len) })
+            .map(|_| 0)
+            .unwrap_or(-1),
+        None => -1,
+    }
+}
+
+/// Is the datagram a `NEW`? 1, with its called (`which` 0) or calling
+/// (`which` 1) number, or login (`which` 2), NUL-ended in `out` ("" when it
+/// has none or it does not fit); else 0. Touches no call.
+///
+/// # Safety
+/// `dg` points to `dg_len` bytes; `out` to `out_len` writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_iax2_new_info(
+    dg: *const u8,
+    dg_len: u32,
+    which: c_int,
+    out: *mut u8,
+    out_len: u32,
+) -> c_int {
+    let d = unsafe { slice(dg, dg_len) };
+    if out.is_null() || out_len == 0 {
+        return 0;
+    }
+    let o = unsafe { core::slice::from_raw_parts_mut(out, out_len as usize) };
+    o[0] = 0;
+    if !matches!(iax2::frames::classify(d), Ok(iax2::frames::Kind::Full)) {
+        return 0;
+    }
+    let Ok((h, payload)) = iax2::frames::parse_full(d) else {
+        return 0;
+    };
+    if h.frametype != iax2::frames::frametype::IAX || h.subclass != iax2::frames::iax::NEW {
+        return 0;
+    }
+    let id = match which {
+        0 => iax2::ie::id::CALLED_NUMBER,
+        1 => iax2::ie::id::CALLING_NUMBER,
+        _ => iax2::ie::id::USERNAME,
+    };
+    if let Ok(Some(e)) = iax2::ie::Elements::find(payload, id) {
+        if e.data.len() < o.len() && !e.data.contains(&0) {
+            o[..e.data.len()].copy_from_slice(e.data);
+            o[e.data.len()] = 0;
+        }
+    }
+    1
+}
+
 /// Accept an incoming call (answerer). 0 or -1.
 #[no_mangle]
 pub extern "C" fn sbx_iax2_accept(now_ms: u32) -> c_int {
@@ -371,7 +457,7 @@ pub unsafe extern "C" fn sbx_iax2_recv(
     let mut media_buf = [0u8; iax2::call::MAX_VOICE];
     let r = c.recv(d, now_ms, &mut media_buf);
     match r {
-        CallRecv::Voice(n) => {
+        CallRecv::Voice(n) | CallRecv::Text(n) => {
             let n = n.min(iax2::call::MAX_VOICE);
             if !media_out.is_null() && media_len > 0 {
                 let m = n.min(media_len as usize);
@@ -383,7 +469,11 @@ pub unsafe extern "C" fn sbx_iax2_recv(
             } else if !out_media_len.is_null() {
                 unsafe { *out_media_len = 0 };
             }
-            SBX_IAX2_VOICE
+            if matches!(r, CallRecv::Text(_)) {
+                SBX_IAX2_TEXT
+            } else {
+                SBX_IAX2_VOICE
+            }
         }
         CallRecv::Lag(rtt) => {
             if !out_rtt.is_null() {

@@ -80,6 +80,8 @@ pub mod iax {
     pub const POKE: u8 = 0x1E;
     /// This command is not supported here.
     pub const UNSUPPORT: u8 = 0x21;
+    /// The far end asks for the first request again, with this token.
+    pub const CALLTOKEN: u8 = 0x28;
 }
 
 /// Mid-call control subclasses (frame type [`frametype::CONTROL`], RFC 5456
@@ -174,18 +176,16 @@ pub fn classify(buf: &[u8]) -> Result<Kind> {
         return Err(Error::TooShort);
     }
     let first16 = u16::from_be_bytes([buf[0], buf[1]]);
-    let full = first16 & 0x8000 != 0;
-    let call = first16 & 0x7FFF;
-    Ok(if full {
-        if call == 0 {
-            Kind::MetaVideo
-        } else {
-            Kind::Full
-        }
-    } else if first16 == 0 {
-        Kind::MetaTrunk
-    } else {
+    // The meta indicator is the whole first 16 bits zero, the 'V' bit after
+    // it: 0x8000 is a full frame from call 0 (a CALLTOKEN).
+    Ok(if first16 & 0x8000 != 0 {
+        Kind::Full
+    } else if first16 != 0 {
         Kind::Mini
+    } else if buf.get(2).is_some_and(|b| b & 0x80 != 0) {
+        Kind::MetaVideo
+    } else {
+        Kind::MetaTrunk
     })
 }
 

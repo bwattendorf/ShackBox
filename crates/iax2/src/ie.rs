@@ -42,6 +42,8 @@ pub mod id {
     pub const IAX_UNKNOWN: u8 = 0x17;
     /// A numeric cause code.
     pub const CAUSECODE: u8 = 0x2E;
+    /// Call token (IANA iax-parameters; Asterisk "IAX2 Security").
+    pub const CALLTOKEN: u8 = 0x36;
 }
 
 /// A borrowed information element: its type and its data bytes.
