@@ -471,7 +471,33 @@ static void t_host_map(void)
     CHECK_STR(wifi_roots_ca_for_host("a.example"), "root_a.der");
     CHECK_STR(wifi_roots_ca_for_host("both.example"), "root_a.der");
     CHECK_STR(wifi_roots_ca_for_host("c.example"), "root_c.der");
-    CHECK(wifi_roots_ca_for_host("unknown.example") == 0);
+    CHECK(wifi_roots_ca_for_host("unknown.example") == 0);     /* Let's Encrypt's root is not in this catalog */
+    CHECK(wifi_roots_ca_for_host(0) == 0);
+}
+
+/* a host of the owner's own (Wavelog): Let's Encrypt's root, only when ON
+ * and confirmed on the module; a known host keeps its own */
+static void t_own_server(void)
+{
+    static const uint8_t der[] = { 0x30, 0x82, 1, 2, 3 }, other[] = { 0x30, 0x82, 4, 5 };
+    static const struct wifi_root two[] = {
+        { WIFI_ROOTS_ANY_HOST, der, sizeof der }, { "root_z.der", other, sizeof other },
+    };
+    static const struct wifi_root_host map[] = { { "z.example", "root_z.der" } };
+    int w = 0;
+
+    module_reset();
+    wifi_roots_use(two, 2, map, 1);
+    wifi_roots_set_enabled(1);
+    CHECK(wifi_roots_ca_for_host("log.home.example") == 0);    /* not on the module yet */
+    CHECK_EQ(wifi_roots_provision(&w), WIFI_ROOTS_OK);
+    CHECK_STR(wifi_roots_ca_for_host("log.home.example"), WIFI_ROOTS_ANY_HOST);
+    CHECK_STR(wifi_roots_ca_for_host("z.example"), "root_z.der");
+    wifi_roots_lost();
+    CHECK(wifi_roots_ca_for_host("log.home.example") == 0);
+    wifi_roots_provision(&w);
+    wifi_roots_set_enabled(0);
+    CHECK(wifi_roots_ca_for_host("log.home.example") == 0);
 }
 
 static void t_lost_forgets(void)
@@ -545,6 +571,7 @@ int main(void)
     t_power_loss_then_finish();
     t_eof_returns_error();
     t_host_map();
+    t_own_server();
     t_lost_forgets();
     t_no_roots();
     return check_done("test_wifi_roots");

@@ -248,10 +248,14 @@ static void on_names_the_root(void)
     CHECK_EQ(link_to(LOTW, TCP_STREAM_TLS, &err), TCPS_OPEN);
     CHECK_STR(calls, BEFORE(LOTW, "13") CA AFTER "close 5;");
     CHECK_STR(tcp_stream_ca(), G2);
-    /* a host we have no root for: as before */
+    /* a host not in our list (the owner's Wavelog): Let's Encrypt's root, the
+     * name checked as ever; signed by anybody else, it is refused */
     CHECK_EQ(link_to("nowhere.example", TCP_STREAM_TLS, &err), TCPS_OPEN);
-    CHECK_STR(calls, BEFORE("nowhere.example", "15") AFTER "close 5;");
-    CHECK(!tcp_stream_ca());
+    CHECK_STR(calls, BEFORE("nowhere.example", "15") "opt 5 1 32 len 25 " WIFI_ROOTS_ANY_HOST ";" AFTER "close 5;");
+    CHECK_STR(tcp_stream_ca(), WIFI_ROOTS_ANY_HOST);
+    connect_says = SL_ERROR_BSD_ESECSNOVERIFY;
+    CHECK(link_to("nowhere.example", TCP_STREAM_TLS, &err) != TCPS_OPEN);
+    CHECK_EQ(err, SL_ERROR_BSD_ESECSNOVERIFY);
     /* WEATHER and the online update, ON too: as before, kept unchecked as they are */
     connect_says = SL_ERROR_BSD_ESECSNOVERIFY;
     CHECK_EQ(link_to("api.weather.gov", TCP_STREAM_TLS_UNCHECKED, &err), TCPS_OPEN);

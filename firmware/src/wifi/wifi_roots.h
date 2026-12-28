@@ -42,6 +42,8 @@ struct wifi_root {
     uint16_t der_len;
 };
 
+#define WIFI_ROOTS_ANY_HOST "shackbox_isrg_root_x1.der"   /* Let's Encrypt's */
+
 /* Most roots this build can hold (the shipped set is six; issue #108). */
 #define WIFI_ROOTS_MAX 16
 
@@ -57,8 +59,10 @@ void wifi_roots_set_enabled(int on);
 const struct wifi_root *wifi_roots_all(int *count);
 
 /* The module DER file name a host needs (its primary root), for
- * SL_SO_SECURE_FILES_CA_FILE_NAME. Returns 0 when disabled, the host is not
- * known, or that root is not confirmed present on the module this session, so
+ * SL_SO_SECURE_FILES_CA_FILE_NAME. A host that is not known (the owner's own
+ * Wavelog server): WIFI_ROOTS_ANY_HOST; the module checks the certificate and
+ * the name as for any other, so one signed by anybody else is refused.
+ * Returns 0 when disabled, or that root is not confirmed present on the module this session, so
  * a caller never attaches a file the module does not hold. */
 const char *wifi_roots_ca_for_host(const char *host);
 
