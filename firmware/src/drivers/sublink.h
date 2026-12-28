@@ -36,6 +36,7 @@ struct sublink_stats {
     unsigned blocks;                    /* whole blocks from it (0x00.., its version
                                            included): it does so after a start-up */
     unsigned resets;                    /* SCRES pulses (sublink_start) */
+    volatile unsigned starts;           /* sublink_start()s done, every frame of them sent */
     unsigned radio_inits;               /* radio inits asked again (sublink_radio_init) */
 };
 const struct sublink_stats *sublink_stats(void);

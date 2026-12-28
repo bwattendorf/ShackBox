@@ -619,6 +619,23 @@ static void power_off(void)
     forget_links();
 }
 
+/* The sub-CPU holds BTHOP, and lcd_on() resets it (sublink_start), in the
+ * gui task once the start screen is read: after an online update 2.5 s after
+ * our start, with the module up and its first connect under way, which
+ * switched it off [radio, 2026-12-28]. So not before that reset is over;
+ * after SUB_START_MS all the same (a sub-CPU never started). */
+#define SUB_START_MS 8000
+
+static void wait_sub_start(void)
+{
+    uint32_t t0 = ticks();
+
+    while (!quit && !sublink_stats()->starts && ticks() - t0 < SUB_START_MS * TICKS_PER_MS)
+        wait_ms(10);
+    if (!quit && !sublink_stats()->starts)
+        LOGW("BT: the sub-CPU's start not seen in %u ms; on all the same", SUB_START_MS);
+}
+
 /* Power it and start it (stock steps 0..4, 0x20010b10 on): 1 when it sent
  * its start message ("15") */
 static int power_on(void)
@@ -1145,6 +1162,7 @@ static void bt_task(void *arg)
          * silent, and again, 3 times. */
         int tries;
 
+        wait_sub_start();
         for (tries = 0; tries < 3 && !quit; tries++) {
             wait_ms(tries ? 10000 : was_on ? 1000 : 0);
             if (quit)

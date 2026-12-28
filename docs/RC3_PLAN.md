@@ -28,7 +28,9 @@ and the radio. The order is a proposal; Bruce decides.
    known issues
 5. FM S-meter high on an empty 2 m / 70 cm channel: the calculation was fixed
    on 2026-12-22 (about 15 dB); whether the rest is gone: bench, FM against CW
-6. POWER after USB was plugged into a switched-off radio can start stock
+6. DONE 2026-12-23: POWER after USB was plugged into a switched-off radio
+   (new hook, tried on the radio). An older hook keeps the fault until
+   Firmware Update is run once
 7. Start-up front end made surer (deaf receiver): bench
 8. Digital voice microphone 12 dB too hot (Open705 #80): bench
 9. Bluetooth after an online update, GitHub CI (stn_card heap alignment and

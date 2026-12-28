@@ -258,6 +258,7 @@ void sublink_start(void)
     sublink_command(0xA1);
     sublink_write(2, &temp_pws, 1);
     sublink_write(0, block, sizeof block);
+    stats.starts++;                         /* the Bluetooth task waits for it (bt.c) */
 }
 
 /* The sub-CPU's radio init again: register 13 bit 0 (docs/ic705/SUBCPU.md
