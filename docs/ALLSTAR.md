@@ -44,6 +44,32 @@ and the microphone/speaker path (steps 2, 4, 5, 6, 8 below) are the merge's
 remaining firmware work, built on the laptop and the radio; none of it
 connects until AllStarLink answers.
 
+## Registration, look-up and link messages (`app/as_link.c`)
+
+Text and bytes only, no socket; `tests/test_as_link.c` (329 checks, with the
+address and undefined-behaviour checkers). Nothing calls it yet, and
+`AS_TERMS_OK` is still 0.
+
+- **Registration** (`as_reg_build`, `as_reg_read`): AllStarLink's published
+  service, `POST https://register.allstarlink.org/v1/register` with JSON
+  (`port`, `data.nodes.N` with `node`, `passwd`, `remote`). The answer is
+  always HTTP 200: its `data` line for our node says "successfully
+  registered", "failed authentication" or "not allowed"; `refresh` (179 s)
+  is when to send the next. An unclear answer is tried again after 30 s,
+  doubling to 10 minutes; a refused password is not sent again until the
+  operator changes something. This replaces IAX2's own registration
+  (`crates/iax2/src/reg.rs`), which AllStarLink is retiring.
+- **Another node's address** (`as_srv_query`, `as_srv_read`): the DNS SRV
+  record `_iax._udp.N.nodes.allstarlink.org`, its port and name, and the
+  name's address when it comes along.
+- **The call**: login name `radio`, called number the other node, calling
+  number our own.
+- **Link messages** (`as_text_in`): the greeting answered (`!NEWKEY!`,
+  `!NEWKEY1!`, `!IAXKEY!`), `!!DISCONNECT!!`, and L (linked nodes), K
+  (keyed), T (telemetry), M (message) told apart. The greeting and the
+  disconnect were seen from outside against an unchanged Asterisk; the
+  answer to K? is not built.
+
 ## Tested on the PC
 
 All in memory, between two of our own endpoints (`cargo test -p iax2`):
