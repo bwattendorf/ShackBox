@@ -343,3 +343,90 @@ fn the_quick_look_finds_what_a_clean_slot_holds_and_the_full_decode_finds_more()
         assert!(full.iter().any(|f| f.text == q.text));
     }
 }
+
+/// A busy slot: strong signals, each with a weak one 25 Hz above it that
+/// only a later round finds.
+fn busy() -> Vec<f32> {
+    let mut a = vec![0.0f32; 15 * 12_000];
+    for (i, c) in ["K1ABC", "W9XYZ", "N1CAL", "K2DEF", "W3GHI", "N4JKL"]
+        .iter()
+        .enumerate()
+    {
+        let f = 500.0 + 300.0 * i as f32;
+        let db = |d: f32| 3000.0 * libm::powf(10.0, d / 20.0);
+        add(&mut a, &format!("CQ {c} FN42"), f, 0.5, db(0.0));
+        add(&mut a, &format!("K8AAA {c} -11"), f + 25.0, 0.7, db(-15.0));
+    }
+    let mut r = Rng(77);
+    for x in a.iter_mut() {
+        *x += 20.0 * r.gauss();
+    }
+    a
+}
+
+/// `finish_while` stopping at call number `stop`: the spots, and the rounds
+/// done at each call.
+fn receive_while(a: Vec<f32>, stop: usize) -> (Vec<String>, Vec<usize>, Vec<String>) {
+    std::thread::Builder::new()
+        .stack_size(16 << 20)
+        .spawn(move || {
+            let mut rx = Box::new(Receiver::new());
+            rx.start();
+            let x: Vec<i16> = a
+                .iter()
+                .map(|v| v.clamp(-32768.0, 32767.0) as i16)
+                .collect();
+            rx.push(&x);
+            let mut out = [None; MAX_SPOTS];
+            let (mut rounds, mut shown) = (vec![], vec![]);
+            let n = rx.finish_while(&mut out, 3, &mut |s, pass| {
+                assert!(s.iter().all(|x| x.is_some()) && s.len() >= shown.len());
+                for x in &s[shown.len()..] {
+                    shown.push(x.as_ref().unwrap().text.as_str().to_string());
+                }
+                rounds.push(pass);
+                rounds.len() < stop
+            });
+            let t = out[..n]
+                .iter()
+                .flatten()
+                .map(|s| s.text.as_str().to_string())
+                .collect();
+            (t, rounds, shown)
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+#[test]
+fn a_decode_stopped_keeps_what_it_found_and_always_ends_its_first_round() {
+    let t =
+        |v: Vec<Spot>| -> Vec<String> { v.iter().map(|s| s.text.as_str().to_string()).collect() };
+    let one = t(receive_passes(busy(), Some(1)));
+    let all = t(receive(busy()));
+    assert!(one.len() >= 6 && all.len() > one.len(), "{one:?} {all:?}");
+    // Never stopped: the full decode, each spot shown once and in order.
+    let (got, rounds, shown) = receive_while(busy(), usize::MAX);
+    assert_eq!(got, all);
+    assert_eq!(shown, all);
+    assert!(rounds.windows(2).all(|w| w[0] <= w[1]));
+    // Stopped from the first call: the first round, whole.
+    let (got, _, shown) = receive_while(busy(), 1);
+    assert_eq!(got, one);
+    assert_eq!(shown, one);
+    // Stopped anywhere: what it had, and no more than one call later.
+    for stop in [
+        one.len() + 1,
+        rounds.len() / 4,
+        rounds.len() / 2,
+        rounds.len() - 1,
+    ] {
+        let (got, r, _) = receive_while(busy(), stop);
+        assert!(
+            got.len() >= one.len() && all.starts_with(&got),
+            "{stop}: {got:?}"
+        );
+        assert_eq!(r.len(), stop.max(one.len() + 1));
+    }
+}

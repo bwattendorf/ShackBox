@@ -133,6 +133,41 @@ pub(crate) fn finish_into<const A: usize, const B: usize, const C: usize, const 
     n as c_int
 }
 
+/// Called as `sbx_ft8_finish_while` works, with the count so far: 1 to go
+/// on, 0 to stop. Spots below the count are ready to read.
+pub type GoOn = Option<extern "C" fn(n: c_int) -> c_int>;
+
+/// All rounds for as long as `go_on` says, into the spots `s` gives.
+pub(crate) fn while_into<const A: usize, const B: usize, const C: usize, const D: usize>(
+    s: fn() -> &'static mut Rx,
+    rx: Option<&mut ft8::rx::Rx<A, B, C, D>>,
+    go_on: GoOn,
+) -> c_int {
+    let mut out = [None; MAX_SPOTS];
+    // Nothing of `s` is held over the callback: it reads the spots itself.
+    s().n = 0;
+    s().spots = out;
+    let Some(rx) = rx else {
+        return -1;
+    };
+    rx.finish_while(&mut out, 3, &mut |spots, _| {
+        let r = s();
+        if spots.len() > r.n {
+            r.spots[r.n..spots.len()].copy_from_slice(&spots[r.n..]);
+            r.n = spots.len();
+        }
+        go_on.is_none_or(|f| f(spots.len() as c_int) != 0)
+    }) as c_int
+}
+
+/// All rounds, but no longer than `go_on` allows: it is called after each
+/// new message and often in between, and may read the messages so far with
+/// `sbx_ft8_spot`. The first round always ends. Count, or -1 as `finish`.
+#[no_mangle]
+pub extern "C" fn sbx_ft8_finish_while(go_on: GoOn) -> c_int {
+    while_into(st, rxmode_if::ft8(), go_on)
+}
+
 /// Decode what has been heard. Call a moment after the slot ends, from a
 /// low-priority task. Returns the number of messages, or -1 if FT8 does not
 /// hold the work area.
@@ -347,6 +382,7 @@ mod tests {
                 assert_eq!(sbx_ft8_ms(), 0);
                 assert_eq!(sbx_ft8_finish(), -1);
                 assert_eq!(sbx_ft8_finish_fast(), -1);
+                assert_eq!(sbx_ft8_finish_while(None), -1);
 
                 assert_eq!(rxmode_if::sbx_rxmode_claim(rxmode_if::SBX_RXMODE_FT8), 0);
                 assert_eq!(sbx_ft8_start(), 0);
@@ -354,6 +390,18 @@ mod tests {
                     unsafe { sbx_ft8_push(c.as_ptr(), c.len() as u32) };
                 }
                 assert!(sbx_ft8_ms() >= 14_000);
+                // The message can be read in the call that tells of it.
+                static SEEN: core::sync::atomic::AtomicI32 = core::sync::atomic::AtomicI32::new(0);
+                extern "C" fn stop(n: c_int) -> c_int {
+                    let mut sp = core::mem::MaybeUninit::<Ft8Spot>::uninit();
+                    assert_eq!(unsafe { sbx_ft8_spot(n, sp.as_mut_ptr()) }, -1);
+                    assert_eq!(unsafe { sbx_ft8_spot(n - 1, sp.as_mut_ptr()) }, 0);
+                    assert_eq!(&unsafe { sp.assume_init() }.text[..14], b"CQ W1BAW FN42\0");
+                    SEEN.store(n, core::sync::atomic::Ordering::Relaxed);
+                    0
+                }
+                assert_eq!(sbx_ft8_finish_while(Some(stop)), 1);
+                assert_eq!(SEEN.load(core::sync::atomic::Ordering::Relaxed), 1);
                 assert_eq!(sbx_ft8_finish(), 1);
                 let mut sp = core::mem::MaybeUninit::<Ft8Spot>::uninit();
                 assert_eq!(unsafe { sbx_ft8_spot(0, sp.as_mut_ptr()) }, 0);

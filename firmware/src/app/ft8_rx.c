@@ -22,7 +22,7 @@
 
 #define RATE       16000                /* the feed (radio_want_audio: 48 kHz / 3) */
 #define RING_N     FT8_RX_RING_N        /* 16 s of it: a slot's decode must take less */
-/* one round (finish_fast) or all: ft8_pace (ft8_slot.h) */
+/* one round (finish_fast), or as many as there is time for: ft8_decode_ms (ft8_slot.h) */
 #define HURRY_N    (RATE * 13200 / 1000)  /* a contact on: the slot decoded this far in */
 #define HURRY4_N   (RATE * 5800 / 1000)   /* FT4: 0.5 s + 105 x 48 ms = 5.54 s, the last tone's end */
 /* JT65: decoded 52 s into the minute, contact or not (shackbox_jt65.h:
@@ -172,12 +172,12 @@ static void set_state(enum ft8_rx_state s)
     taskEXIT_CRITICAL();
 }
 
-/* the slot's decodes to the list */
-static void publish(int n, uint32_t slot_s)
+/* the slot's decodes @from.. @n - 1 to the list */
+static void publish(int from, int n, uint32_t slot_s)
 {
     uint32_t dial = usb_dial() == slot_dial ? slot_dial : 0;    /* moved during the slot: not known */
 
-    for (int i = 0; i < n; i++) {
+    for (int i = from; i < n; i++) {
         struct sbx_ft8_spot sp;
         struct ft8_line l;
 
@@ -248,7 +248,29 @@ static void slot_begin(uint32_t first, uint32_t slot_t, int *ours, uint32_t *end
     taskEXIT_CRITICAL();
 }
 
-static struct ft8_pace pace;            /* one round or all (ft8_slot.h) */
+/* the decode running: when it began, how long it may take, its slot, and
+ * how many of its messages are in the list already */
+static struct {
+    uint32_t t0, slot_s;
+    int ms, shown;
+} dec;
+
+/* new messages to the list and the page as they are found */
+static void dec_show(int n)
+{
+    if (n <= dec.shown)
+        return;
+    publish(dec.shown, n, dec.slot_s);
+    dec.shown = n;
+    st.last_n = n;
+}
+
+/* the decoder's, as it works: 1 go on, 0 time is up */
+static int dec_go_on(int n)
+{
+    dec_show(n);
+    return now_ms() - dec.t0 < (uint32_t)dec.ms;
+}
 
 static void ft8_task(void *arg)
 {
@@ -288,8 +310,7 @@ static void ft8_task(void *arg)
                 continue;
             }
             held = 1;
-            if (m != mode) {            /* the other mode's timings do not count */
-                ft8_pace_reset(&pace);
+            if (m != mode) {            /* the other mode's count is not this one's */
                 taskENTER_CRITICAL();
                 st.last_n = -1;
                 st.last_ms = 0;
@@ -351,23 +372,27 @@ static void ft8_task(void *arg)
          * its first sample (the audio meanwhile kept in the ring) */
         {
             uint32_t t0 = now_ms(), took, slot_s = slot_t / 1000u;
-            int n, fast = ft8_pace_fast(&pace, slot_ms()) || (contact() && ft8_tx_hurry());
+            int n, fast = contact() && ft8_tx_hurry();
+            int32_t behind = (int32_t)(ring_w - end) / (RATE / 1000);
 
             set_state(FT8_RX_DECODING);
             /* All rounds took 14 s a slot on the radio at the idle task's
-             * priority, 7.3 s one level up [HW, 2026-12-15]: one round when
-             * the last was slow, or a contact waits. FT4's round cost
+             * priority, 7.3 s one level up [HW, 2026-12-15], 20 s on a busy
+             * band: one round when a contact waits, else the rounds there is
+             * time for, the messages shown as they come. FT4's round cost
              * 0.4-0.5 of FT8's on a PC (shackbox-modes); not measured here. */
+            dec.t0 = t0;
+            dec.slot_s = slot_s;
+            dec.ms = ft8_decode_ms(slot_ms(), behind);
+            dec.shown = 0;
             if (mode == FT8_M_FT4)
-                n = fast ? sbx_ft4_finish_fast() : sbx_ft4_finish();
+                n = fast ? sbx_ft4_finish_fast() : sbx_ft4_finish_while(dec_go_on);
             else if (mode == FT8_M_JT65)
                 n = sbx_jt65_finish();     /* one way only; NOT timed on the ARM yet */
             else
-                n = fast ? sbx_ft8_finish_fast() : sbx_ft8_finish();
+                n = fast ? sbx_ft8_finish_fast() : sbx_ft8_finish_while(dec_go_on);
             took = now_ms() - t0;
-            if (mode != FT8_M_JT65)     /* JT65 has one way only */
-                ft8_pace_took(&pace, fast, took);
-            publish(n, slot_s);
+            dec_show(n);                /* what the decoder did not tell of by itself */
             taskENTER_CRITICAL();
             st.last_n = n;
             st.last_ms = took;
@@ -376,7 +401,7 @@ static void ft8_task(void *arg)
             taskEXIT_CRITICAL();
             LOGI("%s%s %02lu:%02lu:%02lu %d decoded in %lu ms (%s), %lu bytes of stack never used",
                  mode == FT8_M_FT4 ? "FT4" : mode == FT8_M_JT65 ? "JT65" : "FT8", for_page ? "" : for_scout ? " (scout)" : " (background)", (unsigned long)(slot_s / 3600),
-                 (unsigned long)(slot_s / 60 % 60), (unsigned long)(slot_s % 60), n, (unsigned long)took, fast ? "one round" : "all rounds",
+                 (unsigned long)(slot_s / 60 % 60), (unsigned long)(slot_s % 60), n, (unsigned long)took, fast ? "one round" : mode != FT8_M_JT65 && took >= (uint32_t)dec.ms ? "to the time limit" : "all rounds",
                  (unsigned long)st.stack_free);
             ft8_tx_work();
             if (contact())

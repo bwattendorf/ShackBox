@@ -2,58 +2,51 @@
 #include "host.h"
 #include "../app/ft8_slot.c"
 
-/* Fix 2026-12-23: on a busy band the one-round / all-rounds choice must
- * settle, not flip every slot. Costs as measured on the radio (20 m):
- * all rounds 21.5 s, one round 2.0 s. @full and @fast give the cost; the
- * number of all-rounds decodes in @slots slots is returned. */
-static int full_decodes(uint32_t full, uint32_t fast, int slots)
+/* An hour of slots, a decode's first round @first ms and all of them @all,
+ * the decoder looking at the clock every @look ms, a second of audio taken
+ * in @feed ms: the most audio waiting at any time, ms. */
+static int worst_behind(int slot_ms, int first, int all, int look, int feed)
 {
-    struct ft8_pace p;
-    int n = 0;
+    int64_t t = 0;
+    int worst = 0;
 
-    ft8_pace_reset(&p);
-    for (int i = 0; i < slots; i++) {
-        int f = ft8_pace_fast(&p, FT8_SLOT_MS);
+    for (int i = 1; i <= 3600000 / slot_ms; i++) {
+        int64_t end = (int64_t)i * slot_ms;
+        int behind, ms, took;
 
-        n += !f;
-        ft8_pace_took(&p, f, f ? fast : full);
+        while (t < end) {                       /* what waits is taken in, up to the slot's end */
+            int64_t have = end - slot_ms;
+
+            t = t > have ? t + (t - have) * feed / 1000 : t;
+            t = end > t ? end : t;
+        }
+        behind = (int)(t - end);
+        ms = ft8_decode_ms(slot_ms, behind);
+        took = first;
+        while (took < all && took < ms)
+            took += look;
+        t += took;
+        if (t - end > worst)
+            worst = (int)(t - end);
     }
-    return n;
+    return worst;
 }
 
 static void pace(void)
 {
-    struct ft8_pace p;
-
-    CHECK_EQ(full_decodes(21500, 2000, 16), 1);     /* busy: one try, then one round */
-    CHECK_EQ(full_decodes(12200, 1300, 16), 1);     /* over two thirds: the same */
-    CHECK_EQ(full_decodes(7000, 900, 16), 16);      /* a quiet band: all rounds always */
-    CHECK_EQ(full_decodes(4000, 500, 8), 8);
-    /* FT4's 7.5 s cycle: two thirds is 5 s */
-    ft8_pace_reset(&p);
-    ft8_pace_took(&p, 0, 5200);
-    CHECK_EQ(ft8_pace_fast(&p, FT4_SLOT_MS), 1);
-    ft8_pace_took(&p, 0, 4900);
-    CHECK_EQ(ft8_pace_fast(&p, FT4_SLOT_MS), 0);
-    /* the band quietens: one round 2.0 s, then 0.9 s, so all rounds are
-     * expected at 21.5 x 0.9 / 2.0 = 9.7 s: tried again */
-    ft8_pace_reset(&p);
-    CHECK_EQ(ft8_pace_fast(&p, FT8_SLOT_MS), 0);
-    ft8_pace_took(&p, 0, 21500);
-    CHECK_EQ(ft8_pace_fast(&p, FT8_SLOT_MS), 1);
-    ft8_pace_took(&p, 1, 2000);
-    CHECK_EQ(ft8_pace_fast(&p, FT8_SLOT_MS), 1);
-    ft8_pace_took(&p, 1, 1500);
-    CHECK_EQ(ft8_pace_fast(&p, FT8_SLOT_MS), 1);     /* 16.1 s expected */
-    ft8_pace_took(&p, 1, 900);
-    CHECK_EQ(ft8_pace_fast(&p, FT8_SLOT_MS), 0);
-    /* and busier again: a slow all-rounds decode goes back to one round */
-    ft8_pace_took(&p, 0, 18000);
-    CHECK_EQ(ft8_pace_fast(&p, FT8_SLOT_MS), 1);
-    /* a contact's forced one-round decodes before any all-rounds one */
-    ft8_pace_reset(&p);
-    ft8_pace_took(&p, 1, 2000);
-    CHECK_EQ(ft8_pace_fast(&p, FT8_SLOT_MS), 0);
+    CHECK_EQ(ft8_decode_ms(FT8_SLOT_MS, 0), 10000);
+    CHECK_EQ(ft8_decode_ms(FT4_SLOT_MS, 0), 5000);
+    CHECK_EQ(ft8_decode_ms(FT8_SLOT_MS, -20), 10000);
+    CHECK_EQ(ft8_decode_ms(FT8_SLOT_MS, 4000), 6000);
+    CHECK_EQ(ft8_decode_ms(FT8_SLOT_MS, 10000), 0);
+    CHECK_EQ(ft8_decode_ms(FT8_SLOT_MS, 60000), 0);
+    /* the busy bands measured (#100, #106): never near the 15 s of audio kept */
+    for (int feed = 0; feed <= 200; feed += 50) {
+        CHECK(worst_behind(FT8_SLOT_MS, 2000, 21500, 500, feed) < 12000);
+        CHECK(worst_behind(FT8_SLOT_MS, 1900, 20800, 1000, feed) < 12000);
+        CHECK(worst_behind(FT8_SLOT_MS, 900, 7000, 200, feed) < 8000);
+        CHECK(worst_behind(FT4_SLOT_MS, 1000, 9000, 300, feed) < 6500);
+    }
 }
 
 /* An hour of CQ, every other slot ours, @lost_ms of receive audio gone in

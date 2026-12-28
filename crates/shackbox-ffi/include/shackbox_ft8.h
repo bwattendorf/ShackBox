@@ -34,6 +34,11 @@ int      sbx_ft8_start(void);                           /* at the start of a 15 
 void     sbx_ft8_push(const int16_t *samples, uint32_t n);
 uint32_t sbx_ft8_ms(void);                              /* audio taken so far, rounded down to 40 ms */
 int      sbx_ft8_finish(void);                          /* number of messages, all rounds; -1 area not held */
+/* all rounds, but no longer than go_on allows: called after each new message
+ * and often in between with the count so far (those may be read with
+ * sbx_ft8_spot), 1 to go on, 0 to stop with what there is. The first round
+ * always ends. -1 as finish */
+int      sbx_ft8_finish_while(int (*go_on)(int n));
 int      sbx_ft8_finish_fast(void);                     /* one round: a third of the work, about 70% of the decodes.
                                                             Call this or finish, once per slot, not both */
 int      sbx_ft8_finish_early(void);                    /* an early look part way through the slot (feed ~11.8 s first):

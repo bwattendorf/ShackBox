@@ -78,6 +78,13 @@ pub extern "C" fn sbx_ft4_finish() -> c_int {
     finish_into(st(), rxmode_if::ft4(), 3)
 }
 
+/// All rounds, but no longer than `go_on` allows: see
+/// `sbx_ft8_finish_while`.
+#[no_mangle]
+pub extern "C" fn sbx_ft4_finish_while(go_on: crate::ft8_if::GoOn) -> c_int {
+    crate::ft8_if::while_into(st, rxmode_if::ft4(), go_on)
+}
+
 /// One round only. Call this or `sbx_ft4_finish`, once per cycle.
 #[no_mangle]
 pub extern "C" fn sbx_ft4_finish_fast() -> c_int {

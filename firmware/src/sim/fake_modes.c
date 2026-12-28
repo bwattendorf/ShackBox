@@ -220,6 +220,15 @@ int sbx_ft8_finish(void)
     return rxmode == SBX_RXMODE_FT8 ? ft8_cut : -1;
 }
 
+int sbx_ft8_finish_while(int (*go_on)(int n))
+{
+    int n = sbx_ft8_finish();
+
+    for (int i = 1; i <= n; i++)
+        go_on(i);
+    return n;
+}
+
 int sbx_ft8_finish_fast(void)
 {
     return rxmode == SBX_RXMODE_FT8 ? ft8_cut * 2 / 3 : -1;
@@ -246,6 +255,15 @@ void sbx_ft4_push(const int16_t *samples, uint32_t n)
 int sbx_ft4_finish(void)
 {
     return rxmode == SBX_RXMODE_FT4 ? FT8_N / 2 : -1;
+}
+
+int sbx_ft4_finish_while(int (*go_on)(int n))
+{
+    int n = sbx_ft4_finish();
+
+    for (int i = 1; i <= n; i++)
+        go_on(i);
+    return n;
 }
 
 int sbx_ft4_finish_fast(void)

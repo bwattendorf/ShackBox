@@ -28,6 +28,7 @@ int      sbx_ft4_start(void);                           /* at the start of a 7.5
 void     sbx_ft4_push(const int16_t *samples, uint32_t n);
 uint32_t sbx_ft4_ms(void);                              /* audio taken so far, rounded down to 12 ms */
 int      sbx_ft4_finish(void);                          /* number of messages, all rounds; -1 area not held */
+int      sbx_ft4_finish_while(int (*go_on)(int n));        /* all rounds while go_on says: see shackbox_ft8.h */
 int      sbx_ft4_finish_fast(void);                     /* one round. Call this or finish, once per cycle */
 int      sbx_ft4_spot(int i, struct sbx_ft8_spot *out);   /* 0, or -1 */
 

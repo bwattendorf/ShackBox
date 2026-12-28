@@ -422,6 +422,21 @@ impl<const S: usize, const F: usize, const B: usize, const FN: usize> Rx<S, F, B
     /// [`finish_early`](Self::finish_early)) returns before any subtraction,
     /// so it does not mutate the stored audio or spectrogram.
     pub fn finish_passes(&mut self, out: &mut [Option<Spot>; MAX_SPOTS], passes: usize) -> usize {
+        self.finish_while(out, passes, &mut |_, _| true)
+    }
+
+    /// [`finish_passes`](Self::finish_passes) for as long as there is time.
+    /// `go_on` is called with the spots so far and how many rounds are done,
+    /// after each new spot and often in between; once it returns false, a
+    /// round after the first is given up and what was found stands. The
+    /// first round always ends. So it can show each spot as it comes, and
+    /// keep to a time: the work of a round grows with the signals heard.
+    pub fn finish_while(
+        &mut self,
+        out: &mut [Option<Spot>; MAX_SPOTS],
+        passes: usize,
+        go_on: &mut dyn FnMut(&[Option<Spot>], usize) -> bool,
+    ) -> usize {
         *out = [None; MAX_SPOTS];
         let Some(p) = self.proto else {
             return 0;
@@ -454,6 +469,9 @@ impl<const S: usize, const F: usize, const B: usize, const FN: usize> Rx<S, F, B
             ); MAX_SPOTS];
             let mut n_found = 0;
             for c in &top[..n_top] {
+                if pass > 0 && !go_on(&out[..n_out], pass) {
+                    return n_out;
+                }
                 let llr = self.soft_bits(p, c);
                 let Some(bits) = decode(&llr, BP_ITERS) else {
                     continue;
@@ -482,14 +500,23 @@ impl<const S: usize, const F: usize, const B: usize, const FN: usize> Rx<S, F, B
                 found[n_found] = (*c, payload);
                 n_found += 1;
                 n_out += 1;
+                go_on(&out[..n_out], pass);
             }
             if n_out == before || pass + 1 == passes {
                 break; // nothing new, or no pass left to gain from subtracting
             }
             for (c, payload) in &found[..n_found] {
+                if !go_on(&out[..n_out], pass + 1) {
+                    return n_out;
+                }
                 self.subtract(p, c, payload);
             }
-            self.rebuild(p);
+            for f in 0..self.frames {
+                if f % 16 == 0 && !go_on(&out[..n_out], pass + 1) {
+                    return n_out;
+                }
+                self.frame(p, f);
+            }
         }
         n_out
     }
@@ -642,13 +669,6 @@ impl<const S: usize, const F: usize, const B: usize, const FN: usize> Rx<S, F, B
             pr = t;
         }
         (sr, si)
-    }
-
-    /// Recompute the spectrogram from the audio (after subtraction).
-    fn rebuild(&mut self, p: &Proto) {
-        for f in 0..self.frames {
-            self.frame(p, f);
-        }
     }
 
     /// Signal to noise in 2500 Hz: energy at the tones actually sent against
