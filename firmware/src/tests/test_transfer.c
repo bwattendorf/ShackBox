@@ -1126,6 +1126,57 @@ static void test_network_writes(const char *file, const char *mkfs, int kbytes)
 
 /* ------------------------ the Morse trainer's files: SHACKBOX\MORSE\NAME.TXT */
 
+/* ------------- the memory channels: CONFIG\MEMORY.CSV and MEMEXT.CSV (test_memory.c: the files themselves) */
+
+static int mem_waiting, mem_puts, mem_ext, mem_ret;
+static const char *mem_no;
+
+int memory_unsaved(void) { return mem_waiting; }
+const char *memory_file_why(int ext, char *text) { (void)ext; CHECK(strlen(text) < 11352); return mem_no; }
+int memory_file_put(int ext, const uint8_t *text, uint32_t n, uint16_t date, uint16_t time)
+{
+    (void)text; (void)n; (void)date; (void)time;
+    mem_puts++;
+    mem_ext = ext;
+    return mem_ret;
+}
+
+static void test_mem_put(void)
+{
+    static const char *const other[] = { "CONFIG\\WIFI.TXT", "CONFIG\\SETTINGS.BIN", "CONFIG\\MEMORY.CSVX",
+        "CONFIG\\MEMORY.CS", "CONFIG\\..\\MEMORY.CSV", "\\CONFIG\\MEMORY.CSV", "CONFIGMEMORY.CSV" };
+
+    make_text(file_a, 12000, 3);
+    for (unsigned i = 0; i < sizeof other / sizeof other[0]; i++)
+        refused(other[i], file_a, 100, 1);
+    refused("CONFIG\\MEMORY.CSV", file_a, 0, 0);
+    refused("CONFIG\\MEMORY.CSV", file_a, 11352, 0);
+    CHECK_EQ(mem_puts, 0);
+    CHECK_EQ(put("config/memext.csv", file_a, 11351, 0), CMD_OK);
+    CHECK(host_text_has("ok CONFIG\\MEMEXT.CSV 11351 bytes written"));
+    CHECK(mem_puts == 1 && mem_ext == 1);
+    put("CONFIG\\MEMORY.CSV", file_a, 500, 0);
+    CHECK(host_text_has("ok CONFIG\\MEMORY.CSV 500 bytes written"));
+    CHECK(mem_puts == 2 && mem_ext == 0);
+    put("CONFIG\\MEMORY.CSV", file_a, 500, 0x12345678);     /* damaged on the way */
+    CHECK(host_text_has("CRC") && mem_puts == 2);
+    mem_no = "3 lines are not right";
+    not_written("CONFIG\\MEMORY.CSV", file_a, 500, "3 lines are not right");
+    mem_no = 0;
+    mem_waiting = 1;
+    not_written("CONFIG\\MEMORY.CSV", file_a, 500, "just changed on the radio");
+    mem_waiting = 0;
+    CHECK_EQ(mem_puts, 2);
+    mem_ret = E_NOMEM;
+    put("CONFIG\\MEMORY.CSV", file_a, 500, 0);
+    CHECK(host_text_has("ok CONFIG") && host_text_has("next start"));
+    mem_ret = E_TOOBIG;
+    put("CONFIG\\MEMORY.CSV", file_a, 500, 0);
+    CHECK(!host_text_has("ok CONFIG") && host_text_has("writing CONFIG\\MEMORY.CSV"));
+    mem_ret = 0;
+    mem_puts = 0;
+}
+
 /* \SHACKBOX\MORSE\@name on the card, @n bytes, the same as @want */
 static int morse_holds(const char *name, const uint8_t *want, uint32_t n)
 {
@@ -1226,6 +1277,7 @@ static void test_morse(const char *file, const char *mkfs, int kbytes)
     put("SHACKBOX\\MORSE\\CALLS.TXT", file_b, 20000, 0);
     CHECK(host_text_has("ok SHACKBOX\\MORSE\\CALLS.TXT 20000 bytes written"));
     CHECK(morse_holds("CALLS.TXT", file_b, 20000));
+    test_mem_put();
     CHECK(fsck(file));
     restart();
 }

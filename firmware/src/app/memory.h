@@ -106,4 +106,16 @@ void memory_flush(void);                /* a change to the card now (switching o
  * kept on the next write; the card's task only. Nothing is saved. */
 void memory_reload_ext(void);
 
+/* A list from the computer (remote/transfer.c put CONFIG\MEMORY.CSV, @ext:
+ * CONFIG\MEMEXT.CSV): the remote task's, as memory_load. */
+int memory_unsaved(void);               /* 1: a change made on the radio is not on the card yet */
+/* why @text (NUL-ended) is not taken: a line that is wrong, Open705's
+ * columns, no channels; 0 if it is */
+const char *memory_file_why(int ext, char *text);
+/* @text to the card (an Open705 list there kept as MEMORY.705); then, for
+ * MEMORY.CSV, both files read as at start-up, so MEMEXT.CSV is sent first.
+ * 0; a card error, the old file whole; E_NOMEM: written, in use from the
+ * next start. */
+int memory_file_put(int ext, const uint8_t *text, uint32_t n, uint16_t date, uint16_t time);
+
 #endif

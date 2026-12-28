@@ -597,6 +597,65 @@ static void test_card_ext(void)
     CHECK_EQ(out.dup, MEM_DUP_SIMPLEX);
 }
 
+/* a list sent from the computer: checked whole, in use at once */
+static void test_file_put(void)
+{
+    static char text[8192];
+    static const char list[] = "CH,FREQUENCY,MODE,NAME\r\n3,146.940000,FM,Hill\r\n100,7.074000,USB,FT8\r\n";
+    static const char ext[] = "CH,FREQUENCY,DUPLEX,OFFSET,TXSQ,RXSQ,SKIP,NARROW,TX,COMMENT\r\n"
+                              "3,146.940000,-,0.600000,T100.0,,,N,,note\r\n";
+    static const char old[] = "Group,CH,Name,Frequency,Mode\r\n01,01,Old,146.94,FM\r\n";
+    struct mem_ch c;
+    uint32_t dir, cl, size, seq;
+
+    make_card();
+    memory_load();
+    strcpy(text, list);
+    CHECK(!memory_file_why(0, text));
+    CHECK(!strcmp(text, list));             /* only read */
+    strcpy(text, ext);
+    CHECK(!memory_file_why(1, text));
+    strcpy(text, "CH,FREQUENCY,MODE,NAME\r\n3,146.94,FM,Hill\r\n4,abc,FM,x\r\n");
+    CHECK(has(memory_file_why(0, text), "1 lines"));
+    strcpy(text, "CH,FREQUENCY,MODE,NAME\r\n");
+    CHECK(has(memory_file_why(0, text), "no channels"));
+    strcpy(text, "Group,CH,Name,Frequency,Mode\r\n01,01,Hill,146.94,FM\r\n");
+    CHECK(has(memory_file_why(0, text), "Open705"));
+    strcpy(text, "CH,FREQUENCY,DUPLEX\r\n3,146.94,sideways,0,,,,,,\r\n");
+    CHECK(has(memory_file_why(1, text), "line 2"));
+
+    seq = memory_seq();
+    CHECK_EQ(memory_file_put(1, (const uint8_t *)ext, sizeof ext - 1, 0x5B87, 0), 0);
+    CHECK_EQ(memory_seq(), seq);            /* the extras wait for the list */
+    CHECK_EQ(memory_file_put(0, (const uint8_t *)list, sizeof list - 1, 0x5B87, 0), 0);
+    CHECK(memory_seq() != seq);
+    CHECK(memory_get(2, &c) && c.hz == 146940000 && !strcmp(c.name, "Hill"));
+    CHECK(c.dup == MEM_DUP_MINUS && c.offset == 600000 && c.tmode == TONE_TONE && c.narrow);
+    CHECK(memory_get(99, &c) && c.hz == 7074000);
+    CHECK(!memory_get(0, &c));
+    CHECK(!memory_unsaved());
+    /* the next change on the radio keeps what came with it */
+    CHECK(memory_get(99, &c));
+    memory_put(4, &c);
+    CHECK(memory_unsaved());
+    memory_flush();
+    CHECK(!memory_unsaved());
+    CHECK(read_file("MEMEXT.CSV", text, sizeof text) > 0 && has(text, ",note"));
+    CHECK(read_file("MEMORY.CSV", text, sizeof text) > 0 && has(text, "5,7.074000"));
+
+    /* Open705's own list on the card: kept beside ours */
+    CHECK_EQ(sdp_file_dir(SDF_MEMORY, &dir), 0);
+    CHECK_EQ(fat_write(dir, "MEMORY.CSV", (const uint8_t *)old, sizeof old - 1, 0x5B87, 0), 0);
+    memory_load();
+    if (keep_file) {
+        CHECK_EQ(memory_file_put(0, (const uint8_t *)list, sizeof list - 1, 0x5B87, 0), 0);
+        CHECK_EQ(fat_find_in(dir, "MEMORY.705", 0, &cl, &size), 0);
+        CHECK(!keep_file && memory_get(2, &c));
+    } else {
+        CHECK(!"Open705's list known");
+    }
+}
+
 int main(void)
 {
     test_parse();
@@ -608,5 +667,6 @@ int main(void)
     test_open705();
     test_card_config();
     test_card_ext();
+    test_file_put();
     return check_done("test_memory");
 }

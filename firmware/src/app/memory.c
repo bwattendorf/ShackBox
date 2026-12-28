@@ -670,6 +670,87 @@ void memory_reload_ext(void)
     memext_load();                      /* merge the file's extras; nothing saved */
 }
 
+/* Open705's own MEMORY.CSV in @dir, maybe with more channels than fit
+ * here: kept as MEMORY.705, never written over. 0, or a card error. */
+static int keep_705(uint32_t dir)
+{
+    int r;
+
+    if (!keep_file)
+        return 0;
+    r = fat_done(fat_delete(dir, MEM_705_FILE));
+    if (!r || r == E_NOFILE)
+        r = fat_rename(dir, MEM_FILE, MEM_705_FILE);
+    if (!r || r == E_NOFILE)
+        keep_file = r = 0;
+    return r;
+}
+
+/* ------------------------------------------- a list from the computer */
+
+int memory_unsaved(void)
+{
+    return unsaved;
+}
+
+const char *memory_file_why(int ext, char *text)
+{
+    static char why[64];
+    struct mem_rd r = { 0 };
+    struct file_job *j;
+    int line = 0, found;
+
+    if (ext) {
+        for (char *p = text; *p;) {
+            char one[128];
+            int n = 0, ch;
+            struct mem_ch x;
+
+            line++;
+            for (; *p && *p != '\n'; p++)
+                if (*p != '\r' && n < (int)sizeof one - 1)
+                    one[n++] = *p;
+            if (*p)
+                p++;
+            one[n] = 0;
+            if (memory_ext_parse_line(one, &ch, &x) < 0) {
+                format(why, sizeof why, "line %d is not a channel's extras", line);
+                return why;
+            }
+        }
+        return 0;
+    }
+    if (!(j = job_take()))
+        return "no room in the radio's memory to check it: try again";
+    memset(j->ch, 0, sizeof j->ch);
+    r.list = j->ch;
+    rd_text(&r, text, strlen(text));
+    found = rd_end(&r);
+    vPortFree(j);
+    if (r.open705)
+        return "Open705's own list, not CH,FREQUENCY,MODE,NAME";
+    if (r.bad) {
+        format(why, sizeof why, "%d lines are not CH,FREQUENCY,MODE,NAME", r.bad);
+        return why;
+    }
+    return found ? 0 : "no channels in it";
+}
+
+int memory_file_put(int ext, const uint8_t *text, uint32_t n, uint16_t date, uint16_t time)
+{
+    uint32_t dir, seq = chans_seq;
+    int r = sdp_file_dir(ext ? SDF_MEMEXT : SDF_MEMORY, &dir);
+
+    if (!r && !ext)
+        r = keep_705(dir);
+    if (!r)
+        r = fat_done(fat_write(dir, ext ? MEMEXT_FILE : MEM_FILE, text, n, date, time));
+    if (r || ext)
+        return r;
+    memory_load();
+    return seq == chans_seq ? E_NOMEM : 0;  /* written, but not in use: at the next start */
+}
+
 static void save(void)
 {
     struct file_job *j = job_take();
@@ -694,13 +775,8 @@ static void save(void)
         return;
     }
     r = sdp_file_dir(SDF_MEMORY, &dir);
-    if (!r && keep_file) {              /* Open705's own, maybe with more channels: never written over */
-        r = fat_done(fat_delete(dir, MEM_705_FILE));
-        if (!r || r == E_NOFILE)
-            r = fat_rename(dir, MEM_FILE, MEM_705_FILE);
-        if (!r || r == E_NOFILE)
-            keep_file = r = 0;
-    }
+    if (!r)
+        r = keep_705(dir);
     if (!r)
         r = fat_done(fat_write(dir, MEM_FILE, (const uint8_t *)j->text, (uint32_t)n, DATE, 0));
     vPortFree(j);

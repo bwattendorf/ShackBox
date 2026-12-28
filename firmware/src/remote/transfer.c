@@ -4,7 +4,8 @@
  *   put NAME SIZE CRC [DATE TIME]   SIZE bytes after "ready" to \IC-705\NAME
  *                                   (or a file of in_dir[], below: SAT\TLE.TXT;
  *                                   or APPS\NAME.BIN, an app: docs/APPS.md;
- *                                   or SHACKBOX\MORSE\NAME.TXT, docs/MORSE.md)
+ *                                   or SHACKBOX\MORSE\NAME.TXT, docs/MORSE.md;
+ *                                   or CONFIG\MEMORY.CSV, CONFIG\MEMEXT.CSV)
  *   load ADDR SIZE CRC              SIZE bytes after "ready" into RAM at ADDR
  *   shot                            "shot 480 272 RGB565 N", then N bytes
  *   get NAME [OFFSET [LEN]]         "get NAME SIZE OFFSET N", then N bytes of
@@ -52,6 +53,12 @@
  * SCORES.TXT; not empty, at most MORSE_FILE_MAX bytes (what it reads),
  * and only text (printable ASCII, CR, LF), else taken in but not written.
  *
+ * The memory channels, CONFIG\MEMORY.CSV and its extras CONFIG\MEMEXT.CSV
+ * (app/memory.h; web/memories.html sends them), go where the radio keeps
+ * them, only if every line is right, and not while a change made on the
+ * radio waits to be saved. MEMORY.CSV puts both in use at once: send
+ * MEMEXT.CSV first.
+ *
  * Never Icom's files (tools/release.py's rules, docs/LICENSES.md): not by
  * name (FPGA.BIN, made from Icom's package on the user's computer; any
  * *.DAT, an update package), refused before "ready"; not by content, any
@@ -71,6 +78,12 @@
 #include "stage_mem.h"
 #include "../apps/morse/morse_card.h"
 #include "../app/sha256.h"
+#include "../app/memory.h"
+
+/* BOOT.BIN has this console too, but no memory channels: 0 there */
+int memory_unsaved(void) __attribute__((weak));
+const char *memory_file_why(int ext, char *text) __attribute__((weak));
+int memory_file_put(int ext, const uint8_t *text, uint32_t n, uint16_t date, uint16_t time) __attribute__((weak));
 
 #define GIVE_UP  (5 * TICKS_PER_SEC)    /* no data for this long: the host left */
 #define GET_PART 4096u                  /* get: read from the card this much at a time */
@@ -99,7 +112,7 @@ static struct {
     int to_card;                        /* put: to the card; load: RAM only */
     uint8_t *dest;
     char name[32];                      /* "APP.BIN", "SAT\TLE.TXT" (in_dir), "APPS\XARA.BIN", "SHACKBOX\MORSE\CALLS.TXT" */
-    int sub;                            /* put: in_dir[sub]'s file; PUT_HOME, PUT_APPS, PUT_MORSE */
+    int sub;                            /* put: in_dir[sub]'s file; PUT_HOME, PUT_APPS, PUT_MORSE, PUT_MEM(EXT) */
     uint32_t size, crc, got, last;
     uint16_t date, time;
     int big;                            /* bigger than the room in the staging area (STAGE_ROOM) */
@@ -213,7 +226,10 @@ static int in_dir_file(const char *s, char *out)
     return -1;
 }
 
-enum { PUT_HOME = -1, PUT_APPS = -2, PUT_MORSE = -3 };  /* rx.sub: \IC-705 itself; \IC-705\APPS; the trainer's */
+/* rx.sub: \IC-705 itself; \IC-705\APPS; the trainer's; the memory channels and their extras */
+enum { PUT_HOME = -1, PUT_APPS = -2, PUT_MORSE = -3, PUT_MEM = -4, PUT_MEMEXT = -5 };
+#define PUT_IS_MEM (rx.sub == PUT_MEM || rx.sub == PUT_MEMEXT)
+#define MEM_PUT_MAX 11351u              /* what memory.c reads of MEMEXT.CSV; MEMORY.CSV's 100 lines fit */
 #define APPS_AT ((int)sizeof SDP_APPS_DIR)  /* rx.name + this: an app's own name */
 #define MORSE_PUT SDP_NEW_HOME "\\" SDP_D_MORSE   /* "SHACKBOX\MORSE" */
 #define MORSE_AT ((int)sizeof MORSE_PUT)    /* rx.name + this: a training file's own name */
@@ -268,6 +284,25 @@ static int morse_file(const char *s, char *out)
         base[n] = leaf[n];
     base[n] = 0;
     return leaf[n] == '.' && same_text(leaf + n + 1, SDP_MORSE_EXT) && morse_name_ok(base) ? 1 : -1;
+}
+
+/* PUT_MEM or PUT_MEMEXT if @s is that file (\ or /, any case), its name
+ * into @out; else 0 */
+static int mem_file(const char *s, char *out)
+{
+    static const char *const names[] = { "CONFIG\\MEMORY.CSV", "CONFIG\\MEMEXT.CSV" };
+
+    for (int k = 0; k < 2; k++) {
+        int i = 0;
+
+        while (s[i] && (s[i] == '/' ? '\\' : upper(s[i])) == names[k][i])
+            i++;
+        if (!s[i] && !names[k][i]) {
+            format(out, sizeof rx.name, "%s", names[k]);
+            return k ? PUT_MEMEXT : PUT_MEM;
+        }
+    }
+    return 0;
 }
 
 /* why @n bytes of @d are not a training file's text (printable ASCII,
@@ -415,7 +450,7 @@ static int stage_refused(void)
 
 int cmd_put(int argc, char **argv)
 {
-    int ok1, ok2, ok3 = 1, ok4 = 1, i, app, morse;
+    int ok1, ok2, ok3 = 1, ok4 = 1, i, app, morse, mem;
     const char *why;
 
     if (stage_refused() || net_write_refused("put"))
@@ -431,7 +466,8 @@ int cmd_put(int argc, char **argv)
     }
     app = apps_file(argv[0], rx.name);
     morse = app ? 0 : morse_file(argv[0], rx.name);
-    rx.sub = good_name(argv[0]) ? PUT_HOME : app ? PUT_APPS : morse ? PUT_MORSE :
+    mem = app || morse ? 0 : mem_file(argv[0], rx.name);
+    rx.sub = good_name(argv[0]) ? PUT_HOME : app ? PUT_APPS : morse ? PUT_MORSE : mem ? mem :
              in_dir_file(argv[0], rx.name);
     if ((rx.sub == PUT_HOME && !good_name(argv[0])) || !ok1 || !ok2 || !ok3 || !ok4)
         return CMD_USAGE;
@@ -452,6 +488,14 @@ int cmd_put(int argc, char **argv)
     if (rx.sub == PUT_MORSE && rx.size > MORSE_FILE_MAX) {
         say("error: %s: %lu bytes; it takes at most %lu (what the trainer reads)\n",
             rx.name, rx.size, (uint32_t)MORSE_FILE_MAX);
+        return CMD_OK;
+    }
+    if (mem && !memory_file_put) {
+        say("error: %s: only while ShackBox itself runs\n", rx.name);
+        return CMD_OK;
+    }
+    if (mem && (!rx.size || rx.size > MEM_PUT_MAX)) {
+        say("error: %s: %lu bytes; it takes 1 to %lu\n", rx.name, rx.size, (uint32_t)MEM_PUT_MAX);
         return CMD_OK;
     }
     if (rx.sub >= 0 && rx.size > in_dir[rx.sub].max) {
@@ -628,8 +672,25 @@ static void receive_done(void)
         why = check_header(STAGE, rx.size, APP_MAX);    /* and the image's CRC */
     else if (rx.sub == PUT_MORSE)
         why = morse_text_why(STAGE, rx.size);
+    else if (PUT_IS_MEM && !(why = morse_text_why(STAGE, rx.size))) {
+        STAGE[rx.size] = 0;             /* MEM_PUT_MAX is far below STAGE_ROOM */
+        why = memory_unsaved() ? "a memory was just changed on the radio: read them again first" :
+              memory_file_why(rx.sub == PUT_MEMEXT, (char *)STAGE);
+    }
     if (why) {
         fail("%s: %s; not written", rx.name, why);
+        return;
+    }
+    if (PUT_IS_MEM) {
+        r = memory_file_put(rx.sub == PUT_MEMEXT, STAGE, rx.size, rx.date, rx.time);
+        if (r && r != E_NOMEM) {
+            fail("writing %s: %s", rx.name, error_name(r));
+            return;
+        }
+        say("ok %s %lu bytes written\n", rx.name, rx.size);
+        if (r)
+            say("note: in use from the radio's next start\n");
+        remote_event(REMOTE_DONE, "%s updated, %lu bytes", rx.name, rx.size);
         return;
     }
     if (!(leaf = put_target(&dir)))     /* SAT\TLE.TXT, APPS\XARA.BIN: the folder found, or made */

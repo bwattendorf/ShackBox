@@ -1,0 +1,379 @@
+// The memory editor (web/memories.html): the radio's 100 memory channels
+// over its USB cable (Web Serial: Chrome or Edge on a computer), or from
+// the card's files. The text rules are the radio's own (firmware/src/app/
+// memory.c); the transfer is the console's get and put (remote/transfer.c),
+// as firmware/tools/ic705_update.py speaks them. Nothing is sent anywhere
+// but to the radio picked.
+(function (root) {
+  'use strict';
+  var N = 100, NAME = 16, EXT_COLS = 10;
+  var MODES = ['LSB', 'USB', 'CW', 'CW-R', 'RTTY', 'AM', 'FM', 'WFM', 'DV', 'DMR', 'YSF', 'P25', 'M17', 'NXDN-N', 'NXDN',
+    'RTTY-R', 'FreeDV'];
+  // drivers/tone_sql.c tone_ctcss_dhz and tone_dcs_codes (web/test/memories.test.js compares them)
+  var CTCSS = [670, 693, 719, 744, 770, 797, 825, 854, 885, 915, 948, 974, 1000, 1035, 1072, 1109, 1148, 1188, 1230, 1273,
+    1318, 1365, 1413, 1462, 1514, 1567, 1598, 1622, 1655, 1679, 1713, 1738, 1773, 1799, 1835, 1862, 1899, 1928, 1966, 1995,
+    2035, 2065, 2107, 2181, 2257, 2291, 2336, 2418, 2503, 2541];
+  var DCS = '023 025 026 031 032 036 043 047 051 053 054 065 071 072 073 074 114 115 116 122 125 131 132 134 143 145 152 155 156 162 165 172 174 205 212 223 225 226 243 244 245 246 251 252 255 261 263 265 266 271 274 306 311 315 325 331 332 343 346 351 356 364 365 371 411 412 413 423 431 432 445 446 452 454 455 462 464 465 466 503 506 516 523 526 532 546 565 606 612 624 627 631 632 654 662 664 703 712 723 731 732 734 743 754'.split(' ');
+  var MEM = 'CONFIG\\MEMORY.CSV', EXT = 'CONFIG\\MEMEXT.CSV', EXT_MAX = 11351;
+  var MEM_HEAD = '# Open705 memory channels: CH,FREQUENCY (MHz),MODE,NAME\r\n' +
+    '# CH 1..100; MODE as the radio shows it; NAME up to 16 characters,\r\n' +
+    '# no commas. The radio rewrites this file when they are changed on it.\r\nCH,FREQUENCY,MODE,NAME\r\n';
+  var EXT_HEAD = '# ShackBox memory channel extras: a line counts only if CH and FREQUENCY match MEMORY.CSV\r\n' +
+    'CH,FREQUENCY,DUPLEX,OFFSET,TXSQ,RXSQ,SKIP,NARROW,TX,COMMENT\r\n';
+
+  // ---------------------------------------------------------------- the text
+
+  /** "146.52" (MHz) or "146520000" (Hz, as the radio reads it) in Hz; null if it is not one. */
+  function hz(s) {
+    var m;
+    s = String(s).trim();
+    if (/^\d+$/.test(s)) { m = +s; return m > 0 && m <= 1e9 ? m : null; }
+    m = /^(\d*)\.(\d{0,6})$/.exec(s);
+    if (!m || !(m[1] + m[2]) || +m[1] > 1000) return null;
+    return (+m[1] * 1000000 + +(m[2] + '000000').slice(0, 6)) || null;
+  }
+  function mhz(v) { return Math.floor(v / 1e6) + '.' + ('000000' + v % 1e6).slice(-6); }
+  function mode(s) {
+    for (var i = 0; i < MODES.length; i++) if (MODES[i].toUpperCase() === String(s).trim().toUpperCase()) return MODES[i];
+    return null;
+  }
+  /** A tone as typed ("100", "88.5", "T88.5", "D023", "D023R") as the file has it; '' none, null not one. */
+  function tone(s) {
+    var m;
+    s = String(s).trim().toUpperCase();
+    if (!s) return '';
+    if ((m = /^T?(\d{2,3})(?:\.(\d))?$/.exec(s))) return CTCSS.indexOf(m[1] * 10 + +(m[2] || 0)) < 0 ? null : 'T' + +m[1] + '.' + (m[2] || 0);
+    if ((m = /^D([0-7]{3})([NR]?)$/.exec(s))) return DCS.indexOf(m[1]) < 0 ? null : 'D' + m[1] + (m[2] || 'N');
+    return null;
+  }
+  function lines(text) { return text.split('\n').map(function (l) { return l.replace(/\r/g, '').trim(); }); }
+
+  /** The two files as { rows, bad }: rows in channel order, bad the lines left out ("MEMORY.CSV line 7"). */
+  function parse(memText, extText) {
+    var at = {}, bad = [];
+    lines(memText).forEach(function (l, i) {
+      if (!l || l[0] === '#') return;
+      var f = l.split(',').map(function (x) { return x.trim(); });
+      if (f[0].toUpperCase() === 'CH') return;
+      var h = f.length >= 3 && f.length <= 4 ? hz(f[1]) : null, m = h && mode(f[2]);
+      if (!/^\d+$/.test(f[0]) || +f[0] < 1 || +f[0] > N || !h || !m) { bad.push('MEMORY.CSV line ' + (i + 1)); return; }
+      at[+f[0]] = { ch: +f[0], hz: h, mode: m, name: (f[3] || '').replace(/[^ -~]/g, '').slice(0, NAME),
+        dup: '', offset: '', tx: '', rx: '', narrow: false, skip: '', rxonly: '', comment: '' };
+    });
+    lines(extText || '').forEach(function (l, i) {
+      if (!l || l[0] === '#') return;
+      var f = l.split(',').map(function (x) { return x.trim(); });
+      if (f[0].toUpperCase() === 'CH') return;
+      var h = hz(f[1] || ''), t = tone(f[4] || ''), r = tone(f[5] || ''), d = (f[2] || '').toLowerCase();
+      if (f.length !== EXT_COLS || !h || t === null || r === null || ['', '-', '+', 'split', 'off'].indexOf(d) < 0) {
+        bad.push('MEMEXT.CSV line ' + (i + 1));
+        return;
+      }
+      var c = at[+f[0]];
+      if (!c || c.hz !== h) return;             // another frequency: the radio leaves it out too
+      c.dup = d; c.offset = f[3]; c.tx = t; c.rx = r; c.skip = f[6]; c.narrow = f[7] === 'N'; c.rxonly = f[8]; c.comment = f[9];
+    });
+    return { rows: Object.keys(at).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return at[k]; }), bad: bad };
+  }
+
+  /** What is wrong with @rows, a sentence each with its channel; [] if the radio takes them. */
+  function check(rows) {
+    var out = [], seen = {};
+    rows.forEach(function (c) {
+      function no(why) { out.push({ ch: c.ch, why: why }); }
+      if (!(c.ch >= 1 && c.ch <= N) || Math.floor(c.ch) !== c.ch) no('the channel is 1 to ' + N);
+      else if (seen[c.ch]) no('this channel is there twice');
+      seen[c.ch] = 1;
+      if (!c.hz) no('the frequency is not one (146.520)');
+      if (!mode(c.mode)) no('pick a mode');
+      if (c.name.length > NAME || /[^ -~]|,/.test(c.name)) no('the name: up to ' + NAME + ' plain letters, no comma');
+      if (c.tx === null || c.rx === null) no('a tone is not a standard one (100.0 or D023N)');
+      if ((c.dup === '-' || c.dup === '+') && c.offset !== '' && hz(c.offset) === null) no('the shift is not a frequency in MHz (0.600)');
+    });
+    if (!rows.length) out.push({ ch: 0, why: 'there are no channels' });
+    return out;
+  }
+
+  /** The two files' text from @rows (checked first). */
+  function write(rows) {
+    var mem = MEM_HEAD, ext = EXT_HEAD;
+    rows.slice().sort(function (a, b) { return a.ch - b.ch; }).forEach(function (c) {
+      mem += [c.ch, mhz(c.hz), c.mode, c.name].join(',') + '\r\n';
+      if (c.dup || c.tx || c.rx || c.narrow || c.skip || c.rxonly || c.comment) {
+        ext += [c.ch, mhz(c.hz), c.dup, c.dup && c.offset !== '' ? (hz(c.offset) ? mhz(hz(c.offset)) : c.offset) : '',
+          c.tx, c.rx, c.skip, c.narrow ? 'N' : '', c.rxonly, c.comment].join(',') + '\r\n';
+      }
+    });
+    return { mem: mem, ext: ext };
+  }
+
+  // ---------------------------------------------------------------- the radio
+
+  function crc32(b) {
+    var c = 0xFFFFFFFF;
+    for (var i = 0; i < b.length; i++) { c ^= b[i]; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; }
+    return ('00000000' + ((c ^ 0xFFFFFFFF) >>> 0).toString(16)).slice(-8);
+  }
+  function bytes(s) { var b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 0xFF; return b; }
+  function text(b) { var s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return s; }
+
+  /**
+   * The radio's console on @port: { write(bytes), read(ms) } where read gives
+   * the next bytes, or null when none came in time. The answers are kept as
+   * a string of bytes.
+   */
+  function Radio(port) { this.port = port; this.buf = ''; }
+  Radio.PROMPT = 'ic705> ';
+  Radio.prototype.until = async function (ends, ms) {
+    var end = Date.now() + ms;
+    for (;;) {
+      var best = -1;
+      for (var i = 0; i < ends.length; i++) {
+        var p = this.buf.indexOf(ends[i]);
+        if (p >= 0 && (best < 0 || p + ends[i].length < best)) best = p + ends[i].length;
+      }
+      if (best >= 0) { var out = this.buf.slice(0, best); this.buf = this.buf.slice(best); return out; }
+      var left = end - Date.now(), got = left > 0 ? await this.port.read(left) : null;
+      if (!got) throw new Error('no answer from the radio');
+      this.buf += text(got);
+    }
+  };
+  Radio.prototype.send = function (s) { return this.port.write(bytes(s)); };
+  Radio.prototype.mark = async function (ms) {
+    var m = 'SYNC' + ('0000000' + Math.floor(Math.random() * 0x100000000).toString(16).toUpperCase()).slice(-8);
+    await this.send('echo ' + m + '\r');
+    await this.until(['\n' + m + '\r\n'], ms);
+    await this.until([Radio.PROMPT], ms);
+  };
+  /** To an empty prompt, past the log the radio prints as the port opens, and no more log lines. */
+  Radio.prototype.sync = async function () {
+    var end = Date.now() + 30000, got;
+    while (Date.now() < end && (got = await this.port.read(500))) this.buf += text(got);
+    await this.send('\x15');
+    await this.mark(20000);
+    await this.send('log off\r');
+    await this.mark(5000);
+  };
+  function reason(s) {
+    return s.replace(/\r/g, '').split(Radio.PROMPT).join('').split('\n').filter(Boolean).pop() || 'no reason given';
+  }
+  /** The file @name as text; '' if there is none and @orNone. */
+  Radio.prototype.get = async function (name, orNone) {
+    await this.send('get ' + name + '\r');
+    await this.until(['\r\n'], 5000);
+    var line = await this.until(['\r\n', Radio.PROMPT], 10000);
+    var m = /^get (\S+) (\d+) (\d+) (\d+)\r\n$/.exec(line);
+    if (!m) {
+      if (line.slice(-Radio.PROMPT.length) !== Radio.PROMPT) await this.until([Radio.PROMPT], 5000);
+      if (orNone && /no such file|not found|no file/i.test(line)) return '';
+      throw new Error('the radio did not send ' + name + ': ' + reason(line));
+    }
+    var n = +m[4];
+    while (this.buf.length < n) {
+      var got = await this.port.read(10000);
+      if (!got) throw new Error(name + ' stopped part way: try again');
+      this.buf += text(got);
+    }
+    var data = this.buf.slice(0, n);
+    this.buf = this.buf.slice(n);
+    var tail = await this.until([Radio.PROMPT], 10000);
+    if (+m[2] !== n || +m[3] !== 0 || tail.replace(/\r/g, '').indexOf('crc ' + crc32(bytes(data)) + '\n') < 0) {
+      throw new Error(name + ' came damaged: try again (' + reason(tail) + ')');
+    }
+    return data;
+  };
+  /** @s to the radio as @name: the radio's own note ('' none). It checks every line, then writes. */
+  Radio.prototype.put = async function (name, s) {
+    var b = bytes(s), d = new Date();
+    var date = (d.getFullYear() - 1980) << 9 | (d.getMonth() + 1) << 5 | d.getDate();
+    var time = d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1;
+    await this.send('put ' + name + ' ' + b.length + ' ' + crc32(b) + ' ' + date.toString(16) + ' ' + time.toString(16) + '\r');
+    var out = await this.until(['ready\r\n', Radio.PROMPT], 5000);
+    if (!/ready\r\n$/.test(out)) {
+      throw new Error(/usage/i.test(out) ? 'this ShackBox does not take memories over USB yet: update it to v1.0.0-rc.3 or later'
+        : 'the radio said no: ' + reason(out));
+    }
+    await this.port.write(b);
+    out = (await this.until([Radio.PROMPT], 30000)).replace(/\r/g, '');
+    if (out.indexOf('ok ' + name + ' ' + b.length + ' bytes written') < 0) throw new Error('not written: ' + reason(out));
+    var note = /note: (.*)/.exec(out);
+    return note ? note[1] : '';
+  };
+  /** Both files as the radio has them now. */
+  Radio.prototype.read = async function () { return { mem: await this.get(MEM, true), ext: await this.get(EXT, true) }; };
+  /** @files to the radio, only if it still has @was (what the page read); read back after. The note. */
+  Radio.prototype.store = async function (files, was) {
+    if (files.mem.length > EXT_MAX || files.ext.length > EXT_MAX) throw new Error('too much text for the radio: shorten the comments');
+    var now = await this.read();
+    if (now.mem !== was.mem || now.ext !== was.ext) {
+      throw new Error('the memories were changed on the radio since you read them. Nothing sent: save a copy here, then read again');
+    }
+    await this.put(EXT, files.ext);             // first: MEMORY.CSV puts both in use
+    var note = await this.put(MEM, files.mem);
+    if ((await this.get(MEM)) !== files.mem) throw new Error('the radio has something else than what was sent: read again');
+    return note;
+  };
+
+  // ---------------------------------------------------------------- the page
+
+  function page(doc) {
+    var $ = function (id) { return doc.getElementById(id); };
+    var rows = [], was = null, radio = null, serial = null, dirty = false;
+    function say(s, bad) { $('mm-say').textContent = s; $('mm-say').className = bad ? 'bad' : ''; }
+    function el(tag, cls) { var e = doc.createElement(tag); if (cls) e.className = cls; return e; }
+    function show() {
+      var body = $('mm-rows');
+      body.textContent = '';
+      rows.forEach(function (c) {
+        var tr = el('tr');
+        function cell(e, label) { var td = el('td'); e.setAttribute('aria-label', label); td.appendChild(e); tr.appendChild(td); return e; }
+        function box(label, v, size, set) {
+          var i = cell(el('input'), label);
+          i.value = v; i.size = size;
+          i.addEventListener('change', function () { set(i.value.trim(), i); changed(); });
+        }
+        function pick(label, list, v, set) {
+          var s = cell(el('select'), label);
+          list.forEach(function (o) { var x = el('option'); x.value = o[0]; x.textContent = o[1]; s.appendChild(x); });
+          s.value = v;
+          s.addEventListener('change', function () { set(s.value); changed(); });
+        }
+        box('Channel', c.ch, 3, function (v) { c.ch = /^\d+$/.test(v) ? +v : 0; });
+        box('Frequency, MHz', c.hz ? mhz(c.hz) : '', 11, function (v, i) {
+          c.hz = hz(v);
+          if (c.hz) i.value = mhz(c.hz);
+        });
+        pick('Mode', MODES.map(function (m) { return [m, m]; }), c.mode, function (v) { c.mode = v; });
+        box('Name', c.name, 16, function (v) { c.name = v; });
+        var dups = [['', 'none'], ['-', '−'], ['+', '+']];
+        if (c.dup === 'split' || c.dup === 'off') dups.push([c.dup, c.dup]);
+        pick('Repeater shift', dups, c.dup, function (v) { c.dup = v; });
+        box('Shift, MHz', c.offset, 9, function (v) { c.offset = v; });
+        ['tx', 'rx'].forEach(function (k) {
+          box(k === 'tx' ? 'Tone sent' : 'Tone wanted', c[k], 6, function (v, i) {
+            c[k] = tone(v);
+            if (c[k] !== null) i.value = c[k];
+          });
+        });
+        var nar = cell(el('input'), 'Narrow FM');
+        nar.type = 'checkbox'; nar.checked = c.narrow;
+        nar.addEventListener('change', function () { c.narrow = nar.checked; changed(); });
+        var del = cell(el('button', 'ghost small'), 'Remove channel ' + c.ch);
+        del.type = 'button'; del.textContent = 'remove';
+        del.addEventListener('click', function () { rows.splice(rows.indexOf(c), 1); changed(); show(); });
+        body.appendChild(tr);
+      });
+      $('mm-edit').classList.remove('hide');
+      verdict();
+    }
+    function changed() { dirty = true; verdict(); }
+    function verdict() {
+      var bad = check(rows), ul = $('mm-bad');
+      ul.textContent = '';
+      bad.slice(0, 12).forEach(function (b) { var li = el('li'); li.textContent = (b.ch ? 'Channel ' + b.ch + ': ' : '') + b.why; ul.appendChild(li); });
+      $('mm-count').textContent = rows.length + ' of ' + N + ' channels' + (bad.length ? '. Put these right first:' : '');
+      $('mm-send').disabled = !radio || !was || bad.length > 0;
+      $('mm-save').disabled = bad.length > 0;
+      $('mm-add').disabled = rows.length >= N;
+    }
+    function take(files) {
+      var p = parse(files.mem, files.ext);
+      rows = p.rows; dirty = false;
+      show();
+      return p.bad.length ? ' Not understood and left out: ' + p.bad.slice(0, 6).join(', ') + (p.bad.length > 6 ? '...' : '') + '.' : '';
+    }
+    function save(name, s) {
+      var a = el('a'), u = URL.createObjectURL(new Blob([bytes(s)], { type: 'text/csv' }));
+      a.href = u; a.download = name;
+      doc.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+    }
+    async function openPort() {
+      var p = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x1209, usbProductId: 0x0001 }] });
+      await p.open({ baudRate: 115200, bufferSize: 65536 });
+      await p.setSignals({ dataTerminalReady: true });      // our firmware talks once DTR is high
+      var rd = p.readable.getReader(), wr = p.writable.getWriter(), next = null;
+      return {
+        write: function (b) { return wr.write(b); },
+        read: async function (ms) {
+          next = next || rd.read();             // one read at a time; a slow one is kept for the next call
+          var t, late = new Promise(function (done) { t = setTimeout(done, ms, null); });
+          var r = await Promise.race([next, late]);
+          clearTimeout(t);
+          if (!r) return null;
+          next = null;
+          if (r.done) throw new Error('the cable was unplugged');
+          return r.value;
+        },
+        close: async function () {
+          await rd.cancel().catch(function () {});
+          rd.releaseLock(); wr.releaseLock();
+          await p.close().catch(function () {});
+        }
+      };
+    }
+    async function drop() {
+      if (serial) await serial.close().catch(function () {});
+      serial = radio = null;
+    }
+    function working(on) { ['mm-read', 'mm-send', 'mm-open', 'mm-save'].forEach(function (id) { $(id).disabled = on; }); if (!on) verdict(); }
+    async function job(fn) {
+      working(true);
+      try { await fn(); } catch (e) {
+        if (e.name === 'NotFoundError') say('No radio picked.');
+        else { await drop(); say(e.message + '.', true); }
+      } finally { working(false); }
+    }
+    $('mm-read').addEventListener('click', function () {
+      if (dirty && !$('mm-lose').checked) { $('mm-lose-row').classList.remove('hide'); say('You have changes that are not sent. Tick the box to drop them.', true); return; }
+      job(async function () {
+        if (!radio) {
+          serial = await openPort();
+          var r = new Radio(serial);
+          say('Talking to the radio...');
+          await r.sync();
+          radio = r;
+        }
+        was = await radio.read();
+        $('mm-old').classList.remove('hide');
+        $('mm-lose').checked = false; $('mm-lose-row').classList.add('hide');
+        var left = take(was);
+        say('Read ' + rows.length + ' channels from the radio.' + left);
+      });
+    });
+    $('mm-send').addEventListener('click', function () {
+      job(async function () {
+        say('Sending...');
+        var files = write(rows), note = await radio.store(files, was);
+        was = files; dirty = false;
+        say('The radio has the ' + rows.length + ' channels' + (note ? ' (' + note + ').' : ' and uses them now.'));
+      });
+    });
+    $('mm-old').addEventListener('click', function () { save('MEMORY-old.CSV', was.mem); if (was.ext) save('MEMEXT-old.CSV', was.ext); });
+    $('mm-save').addEventListener('click', function () { var f = write(rows); save('MEMORY.CSV', f.mem); save('MEMEXT.CSV', f.ext); });
+    $('mm-open').addEventListener('change', async function (e) {
+      var f = { mem: '', ext: '' }, list = Array.prototype.slice.call(e.target.files);
+      for (var i = 0; i < list.length; i++) {
+        var s = text(new Uint8Array(await list[i].arrayBuffer()));
+        if (/DUPLEX/i.test(s)) f.ext = s; else f.mem = s;
+      }
+      e.target.value = '';
+      var left = take(f);
+      dirty = true;
+      say('Opened ' + rows.length + ' channels from your files.' + left);
+    });
+    $('mm-add').addEventListener('click', function () {
+      var used = rows.map(function (c) { return c.ch; }), ch = 1;
+      while (used.indexOf(ch) >= 0) ch++;
+      rows.push({ ch: ch, hz: null, mode: 'FM', name: '', dup: '', offset: '', tx: '', rx: '', narrow: false, skip: '', rxonly: '', comment: '' });
+      changed(); show();
+    });
+    window.addEventListener('beforeunload', function (e) { if (dirty) e.preventDefault(); });
+    if (!('serial' in navigator)) { $('mm-usb').classList.add('hide'); $('mm-no-usb').classList.remove('hide'); }
+  }
+  if (typeof document !== 'undefined' && document.getElementById && document.getElementById('mm-rows')) page(document);
+
+  var api = { hz: hz, mhz: mhz, mode: mode, tone: tone, parse: parse, check: check, write: write, crc32: crc32, bytes: bytes,
+    text: text, Radio: Radio, MODES: MODES, CTCSS: CTCSS, DCS: DCS };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.memories = api;
+})(typeof self !== 'undefined' ? self : this);
