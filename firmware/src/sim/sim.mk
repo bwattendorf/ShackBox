@@ -154,7 +154,7 @@ $(SIM_OUT)/obj/sim/layout.o: ui/layout/main.jsonc
 # parts, the look and a small made-up receiver, nothing of ShackBox behind
 # them. "sdk-sim" builds the objects and lists them; make_sdk.py joins them
 SDK_SIM := sim/sdk_sim.c sim/sim_rtos.c sim/fit.c sim/png.c tests/host/host.c \
-           $(addprefix apps/kit/,kit_page.c kit_guard.c kit_ui.c kit_radio.c kit_launch.c kit_file.c kit_listen.c) \
+           $(addprefix apps/kit/,kit_page.c kit_tune.c kit_guard.c kit_ui.c kit_radio.c kit_launch.c kit_file.c kit_listen.c) \
            apps/rxkit/rx_clock.c app/timeset.c app/dig_half.c drivers/keys.c drivers/dials.c drivers/radio_band.c \
            lib/lib.c lib/app_image.c lib/handover.c lib/launch.c lib/launch_cp.c lib/ui_inject.c fs/fat.c fs/sd_paths.c \
            gui/lv_port.c gui/tiles.c ui/status_bar.c ui/popup.c ui/theme.c ui/theme_set.c ui/level_box.c ui/lang.c ui/str_en.c \
