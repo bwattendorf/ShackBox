@@ -27,6 +27,20 @@ Bruce's decision, 2026-12-20: open 4 m by country. Branch
   the amateur band" (every other plan). Setting it 1 (after the check, a
   recompile) opens 4 m in the UK plan only.
 
+## The switch (2026-12-28, #138)
+
+Bruce's decision: 4 m for the countries that have it, OFF by default. SET >
+Function > 4 m Transmit is in the UK's and Europe's plans (Europe's as a
+national application: ERC Report 25, 69.9-70.5 MHz), turned on by hand on the
+radio past a warning, and holds for the plan it was turned on in: changing
+the plan from any link never opens 4 m. The US has no 4 m: 47 CFR 97.301(a)
+goes from 50-54 to 144-148 MHz (read 2026-12-28, amended last 2026-01-14).
+While `TX_GUARD_4M_CHECKED` is 0 the row only says that the bench check is
+missing. `tests/test_tx_4m.c` tests it as it will be after the check.
+While locked the compiler leaves `m4_yes` (menu_ui.c) out of the program; at
+1 the build asks for it in `tools/stack_calls.txt`, on `on_ask`'s line, as
+`m630_yes` is.
+
 ## The bench path: `tx bench4m on`
 
 The one way 4 m keys while it is locked, for the dummy-load check. It
@@ -75,7 +89,8 @@ bench yet).
 
 Only after the readings are reviewed (Bruce's decision): set
 `TX_GUARD_4M_CHECKED` 1 in drivers/tx_guard.h. A US radio still never
-transmits on 4 m outside the bench path; only a radio on the UK plan does.
+transmits on 4 m outside the bench path; only a radio on the UK or the
+European plan does, and only with its switch ON.
 Raising the bench path above 1 % is a separate decision (a recompile of
 `TX_GUARD_4M_BENCH_PCT`), since the 1 % point here is the table's MIN.
 

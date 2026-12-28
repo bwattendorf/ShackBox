@@ -2906,14 +2906,19 @@ static void pbt_keep(int mode)
     settings_set(&s);                   /* to the card SETTINGS_SAVE_DELAY_MS after the last click */
 }
 
-/* PBT pushed: the passband back to the centre (radio_pbt), in the modes
- * that have it (radio_pbt_ok) */
+/* PBT pushed: a passband moved with the dial back to the centre
+ * (radio_pbt); with none moved, or in a mode without it (FM, DV), the
+ * needle meter on or off (Bruce, 2026-12-28) */
 static int key_pbt_push(void)
 {
     int mode = radio.mode;
 
-    if (!radio.rx || mode < 0 || mode >= RADIO_MODES || !radio_pbt_ok(mode))
-        return not_yet(KEY_PBT_PUSH);
+    if (!radio.rx || mode < 0 || mode >= RADIO_MODES || !radio_pbt_ok(mode) || !radio_pbt[mode]) {
+        if (!needle_panel)
+            return not_yet(KEY_PBT_PUSH);       /* a card's layout without the needle */
+        needle_toggle();
+        return 1;
+    }
     radio_pbt[mode] = 0;
     radio_want_passband = 1;
     pbt_keep(mode);

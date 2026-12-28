@@ -1018,6 +1018,7 @@ enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_TX_BA
        F_CALL_ALERT,                    /* somebody calls us in a digital voice mode (call_alert_ui.h) */
        F_LOOKUP,                        /* the station page's LOOK UP online (lookup_net.h) */
        F_630M,                          /* 630 m Transmit (tx_guard.h): off, and a warning first */
+       F_4M,                            /* 4 m Transmit (tx_guard.h): off, and a warning first */
        F_LOGINS,                        /* its logins, typed here (lookup_ui.h) */
        F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
@@ -2593,6 +2594,26 @@ static void m630_yes(void)
         menu_ui_note(tr(STR_MENU_M630_BY_HAND));
 }
 
+/* 4 m Transmit, saved: @code what ON is in the plan in force, 0 OFF */
+static void m4_set(int code)
+{
+    struct settings s;
+
+    tx_guard_set_4m(code);
+    settings_get(&s);
+    s.m4_on = (uint8_t)code;
+    settings_set(&s);
+    LOGW("4 m Transmit %s (SET > Function)", code ? "ON: the operator read the warning" : "OFF");
+}
+
+static void m4_yes(void)
+{
+    if (menu_ui_by_hand())              /* this touch too: the radio's own panel */
+        m4_set(tx_guard_4m_code());
+    else
+        menu_ui_note(tr(STR_MENU_M4_BY_HAND));
+}
+
 /* TX on Test FPGA's confirm: allowed until the next start */
 static void fpga_allow(void)
 {
@@ -2678,6 +2699,10 @@ static int func_row(int i, const char **name, char *t, int size)
     case F_630M:                        /* off unless turned on by hand past the warning */
         *name = tr(STR_MENU_M630);
         lv_snprintf(t, size, "%s", tx_guard_630m() ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
+    case F_4M:                          /* off unless turned on by hand past the warning */
+        *name = tr(STR_MENU_M4);
+        lv_snprintf(t, size, "%s", tx_guard_4m() ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
     case F_TX_BATT:                     /* ... and off external DC: 50 % (5 W) at most */
         *name = tr(STR_MENU_MAX_TX_POWER_BATT);
@@ -2963,6 +2988,18 @@ static void func_open(int i)
             ask_tall(tr(STR_MENU_M630_WARN), tr(STR_MENU_M630_YES), m630_yes, 232);
         else
             menu_ui_note(tr(STR_MENU_M630_BY_HAND));
+        break;
+    case F_4M:                          /* the same, where the plan has 4 m, once it is bench-checked */
+        if (tx_guard_4m())
+            m4_set(0);
+        else if (!tx_guard_4m_code())
+            menu_ui_note(tr(STR_MENU_M4_NOT_HERE));
+        else if (!TX_GUARD_4M_CHECKED)
+            menu_ui_note(tx_guard_why_text(TXG_BENCH_4M));
+        else if (menu_ui_by_hand())
+            ask_tall(tr(STR_MENU_M4_WARN), tr(STR_MENU_M4_YES), m4_yes, 232);
+        else
+            menu_ui_note(tr(STR_MENU_M4_BY_HAND));
         break;
     case F_PTT_LOCK:
         tx_guard_set_ptt_lock(!tx_guard_ptt_lock());

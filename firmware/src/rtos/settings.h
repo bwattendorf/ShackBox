@@ -821,7 +821,10 @@ struct settings {
     uint8_t mic_eq;                       /* 1020: SET > Voice Modes' Mic EQ (app/mic_eq.h): 0 Flat, 1 Presence,
                                              2 Warm, 3 Custom (no gains yet: flat); anything else Flat */
     uint8_t pad_j13r[3];                  /* 1021..1023: job 13 reserved (0) */
-    uint8_t pad_j14[4];                   /* 1024..1027: job 14 */
+    /* 1024 SET > Function > 4 m Transmit (tx_guard.h tx_guard_set_4m):
+     * TXG_4M_SAVED_UK or _EU, ON in that plan; anything else OFF */
+    uint8_t m4_on;
+    uint8_t pad_j14r[3];                  /* 1025..1027: reserved (0) */
     uint8_t pad_j15[4];                   /* 1028..1031: job 15 */
     /* 1032..1034 (job 16): SET > Function > TX Delay, one nibble a band
      * group (TXG_DLY_*: HF 0x0F of the first, 50 0xF0, 70, 144, 430):

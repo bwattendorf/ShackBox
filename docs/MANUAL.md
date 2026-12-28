@@ -176,7 +176,7 @@ for real; "coming" meant it was in that release but only tested on a PC.
 | Transmit band plans by country | Coming | US, Japan, UK, EU and a narrowest plan, picked from the radio's own code ([Band and legal notes](#band-and-legal-notes)) |
 | MULTI: MONITOR and TPF | Yes | MONITOR sets the transmit monitor level (heard while transmitting); RTTY's TPF is the twin-peak filter. Both live (`dsp/mon.c`, `dsp/tpf.c`) |
 | Web PTT | Coming | Not yet tried on a radio; leave it OFF ([Web PTT](#web-ptt)) |
-| 4 m (70 MHz) | Coming | UK plan only, locked until bench-checked |
+| 4 m (70 MHz) | Coming | UK and European plans only, OFF by default, locked until bench-checked |
 | Network Terminal mode (DV GW > TERM) | Coming | Talk to a linked D-STAR, DMR, YSF or M17 network on the radio's own microphone; the radio never keys on the air. TERM on, Transmit ON, a 3-minute talk limit ([Network Terminal mode](#network-terminal-mode)) |
 | NET VOICE (MENU > DIGITAL > NET VOICE) | PC-tested | One place to pick a voice network and room, listen, and see who is talking; saved rooms on the card. A front door over DV GW and Network Terminal; no network of its own, no transmit key ([NET VOICE](#net-voice)) |
 | Phone keyboard (`/kbd`) | Coming | Type into the field open on the radio from a phone or computer on the same Wi-Fi. Not yet tried from a phone ([Phone keyboard](#phone-keyboard)) |
@@ -551,8 +551,12 @@ the **Beta bug report** form:
   lines with GitHub's "Region code" issue form. Do not send the "EEPROM
   tag" line or your serial number. Maintainers turn the two lines into a
   table entry with `tools/region_code_line.py`.
-- **4 m (70 MHz).** In the UK plan only, and locked until it has been
-  checked on the bench ("4 m: not bench-checked yet").
+- **4 m (70 MHz).** Not a US amateur band, so never on a radio with the US
+  plan. With the UK or European plan there is **SET > Function > 4 m
+  Transmit**, OFF by default, with a warning first: not every country allows
+  4 m, many only part of it or less power, so keep to your own licence. It is
+  still **locked** for everybody until it has been checked on the bench ("4 m:
+  not bench-checked yet").
 - **Online services send data about you.** PSKReporter spotting sends
   your call and a 4-character grid square to a public website, but only
   if you turn it ON (it starts OFF; see [PSKReporter](#pskreporter)). The
@@ -1045,7 +1049,8 @@ the scanner.
 | SPEECH | Instant replay: press and let go to play the last seconds heard; hold 1 s to save them (see [Instant replay](#instant-replay)) |
 | CALL | "not yet", unless SET > Function > Emergency Key is set (see [EMERGENCY](#emergency)) |
 | MIC V/M | To a memory channel (the one recalled last, else the first stored) and back to the VFO, each with its repeater shift, tone and FM width |
-| TWIN PBT push, MIC 4th key | "not yet" |
+| TWIN PBT push | The needle meter on or off. If you moved the passband with this dial, the first push puts it back to the centre |
+| MIC 4th key | "not yet" |
 | XFC | Held: listen on the transmit frequency; with SPLIT on, turn the dial to move it |
 | VOX | VOX ON / OFF ([VOX](#vox-the-vox-key)) |
 | AUTO TUNE | "not yet" |

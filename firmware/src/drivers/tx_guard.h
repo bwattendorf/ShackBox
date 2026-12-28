@@ -67,6 +67,7 @@ enum tx_guard_why {
     TXG_SUPPLY_HIGH,                    /* ... or too high: TX_GUARD_VDL_HIGH */
     TXG_SUPPLY_WAIT,                    /* ... not read since the start: the sub-CPU has no sample yet */
     TXG_630M,                           /* 630 m: SET > Function > 630 m Transmit is OFF, or not for this source */
+    TXG_4M,                             /* 4 m: SET > Function > 4 m Transmit is OFF for this plan */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -303,15 +304,26 @@ int tx_guard_ceiling_at(uint32_t hz, int mode, int digital);
 
 /* 4 m, 70.000-70.500 MHz (Bruce, 2026-12-20; docs/TX_4M.md). Not a US
  * amateur band (US 54-72 MHz is TV channels 2-4): never in the US or the
- * narrowest plan, nor Europe's common one; only in the UK's. The stock
+ * narrowest plan; in the UK's, and in Europe's as a national application
+ * (69.9-70.5 MHz, not every country, often a part of it). The stock
  * IC-705 never transmits there on a US radio, its 70 MHz power table is
  * stock's default, not adjusted at the factory, and its transmit filters
  * were not shown to be designed for it. So 4 m transmit is LOCKED in every
  * plan, TXG_BENCH_4M ("4 m: not bench-checked yet"), until this is 1 after
- * the bench check into a dummy load. Even then only the UK plan has it. */
+ * the bench check into a dummy load.
+ * Even then it is OFF until the operator turns on SET > Function > 4 m
+ * Transmit by hand, past its warning (Bruce, 2026-12-28; #138), on a radio
+ * whose plan is the UK's or Europe's. The switch holds for the plan it was
+ * turned on in: another plan, chosen from any link, does not open 4 m. The
+ * card apps are never told of it: theirs stays OFF. */
 #ifndef TX_GUARD_4M_CHECKED
 #define TX_GUARD_4M_CHECKED 0
 #endif
+#define TXG_4M_SAVED_UK 0x5A            /* settings.m4_on: ON in the UK plan */
+#define TXG_4M_SAVED_EU 0xA5            /* ... in Europe's; anything else OFF */
+void tx_guard_set_4m(int saved);        /* one of the two, anything else OFF (a transmission there is cut) */
+int tx_guard_4m(void);                  /* 1: ON for the plan in force (it may still be locked: _CHECKED) */
+int tx_guard_4m_code(void);             /* what ON is saved as in the plan in force, 0: 4 m is not in it */
 #define TX_GUARD_4M_LO 70000000u
 #define TX_GUARD_4M_HI 70500000u
 /* The 4 m bench check (docs/TX_4M.md): the ONE way 4 m keys while it is

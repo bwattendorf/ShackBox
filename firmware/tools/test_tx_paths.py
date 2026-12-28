@@ -1563,6 +1563,17 @@ def main():
               if f.name not in ("tx_guard.h", "tx_guard.c"))
        == [("main.c", "tx_guard_set_630m(s.m630_on == TXG_630M_SAVED_ON);"), ("menu_ui.c", "tx_guard_set_630m(on);")],
        "630 m Transmit is set by its row and the settings alone")
+    ok(re.search(r"if \(menu_ui_by_hand\(\)\)\s*m4_set\(tx_guard_4m_code\(\)\);", body(menu, "m4_yes")) is not None
+       and len(re.findall(r"\bm4_set\((?!0\)|int )", menu)) == 1
+       and re.search(r"else if \(!TX_GUARD_4M_CHECKED\)\s*menu_ui_note\([^;]*;\s*else if \(menu_ui_by_hand\(\)\)\s*"
+                     r"ask_tall\(tr\(STR_MENU_M4_WARN\)", menu) is not None,
+       "menu: 4 m Transmit turned on by a hand on the radio, its warning first, never while locked")
+    ok(sorted((f.name, c) for f, t in files.items() for c in re.findall(r"\btx_guard_set_4m\([^;{]*;", t)
+              if f.name not in ("tx_guard.h", "tx_guard.c"))
+       == [("main.c", "tx_guard_set_4m(s.m4_on);"), ("menu_ui.c", "tx_guard_set_4m(code);")],
+       "4 m Transmit is set by its row and the settings alone")
+    ok(re.search(r"#ifndef TX_GUARD_4M_CHECKED\s*#define TX_GUARD_4M_CHECKED 0\s*#endif",
+                 (root / "drivers/tx_guard.h").read_text()) is not None, "4 m is locked until its bench check")
     ok(re.search(r"tx_guard_set_enabled\(0\);\s*\}$", body(te, "tx_enable_load").strip()) is not None,
        "tx_enable_load(): Transmit OFF, last")
     ok(sorted(re.findall(r"tx_guard_set_enabled\([^;]*\);", te)) ==

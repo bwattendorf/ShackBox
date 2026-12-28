@@ -45,6 +45,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_SUPPLY_HIGH] = "supply voltage too high",
     [TXG_SUPPLY_WAIT] = "supply voltage not read yet",
     [TXG_630M] = "630 m transmit is off (SET > Function)",
+    [TXG_4M] = "4 m transmit is off (SET > Function)",
 };
 
 const char *tx_guard_why_text(int why)
@@ -327,10 +328,30 @@ int tx_guard_bench4m_on(void)
     return bench4m;
 }
 
-/* 4 m open without the bench: checked on the bench, and the UK plan */
+static volatile int m4;                 /* SET > Function > 4 m Transmit: the plan it is ON for, TXG_4M_SAVED_* */
+
+void tx_guard_set_4m(int saved)
+{
+    m4 = saved == TXG_4M_SAVED_UK || saved == TXG_4M_SAVED_EU ? saved : 0;
+}
+
+int tx_guard_4m_code(void)
+{
+    return radio_jp ? 0 : region == TXG_REGION_UK ? TXG_4M_SAVED_UK : region == TXG_REGION_EU ? TXG_4M_SAVED_EU : 0;
+}
+
+int tx_guard_4m(void)
+{
+    int code = tx_guard_4m_code();
+
+    return code && m4 == code;
+}
+
+/* 4 m open without the bench: checked on the bench, and turned on for the
+ * plan in force */
 static int four_m_open(void)
 {
-    return TX_GUARD_4M_CHECKED && region == TXG_REGION_UK && !radio_jp;
+    return TX_GUARD_4M_CHECKED && tx_guard_4m();
 }
 
 /* the emission of @mode at @hz wholly inside 4 m */
@@ -676,12 +697,12 @@ int tx_guard_freq(uint32_t hz, int mode, int digital)
      * one ever does. The whole emission, both edges. */
     if (rx800_tx_refused(hz - (uint32_t)-lo, hz + (uint32_t)hi))
         return TXG_OUT_OF_BAND;
-    /* 4 m: the bench path (any plan but a J radio's), or the UK plan once
-       bench-checked; the UK plan while locked says why */
+    /* 4 m: the bench path (any plan but a J radio's), or once bench-checked
+       the operator's setting, in the UK's and Europe's plans; these say why */
     if (tx_guard_in_4m(hz - (uint32_t)-lo, hz + (uint32_t)hi)) {
         if (four_m_open() || (bench4m && !radio_jp))
             return TXG_OK;
-        return region == TXG_REGION_UK && !radio_jp ? TXG_BENCH_4M : TXG_OUT_OF_BAND;
+        return !tx_guard_4m_code() ? TXG_OUT_OF_BAND : TX_GUARD_4M_CHECKED ? TXG_4M : TXG_BENCH_4M;
     }
     /* 630 m: the operator's setting, in the US plan */
     if (emission_in_630m(hz, mode, digital) && region == TXG_REGION_US && !radio_jp)
@@ -2592,6 +2613,7 @@ void tx_guard_init(void)
     auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
     radio_jp = TX_GUARD_RADIO_JP;
     bench4m = 0;                        /* never saved: off at every start */
+    m4 = 0;                             /* until the settings say ON */
     m630 = m630_keyed = 0;              /* until the settings say ON */
     radio_plan = TXG_REGION_US;
     chosen = -1;

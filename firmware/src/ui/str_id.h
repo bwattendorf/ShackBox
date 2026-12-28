@@ -193,6 +193,11 @@ enum str_id {
     STR_MENU_MAX_TX_POWER,
     STR_MENU_MAX_TX_POWER_BATT,
     STR_MENU_PTT_LOCK,
+    STR_MENU_M4,
+    STR_MENU_M4_YES,
+    STR_MENU_M4_BY_HAND,
+    STR_MENU_M4_NOT_HERE,
+    STR_MENU_M4_WARN,
     STR_MENU_M630,
     STR_MENU_M630_YES,
     STR_MENU_M630_BY_HAND,
@@ -4075,7 +4080,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2775
+#define STR_N_BASE 2780
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4266,6 +4271,11 @@ enum str_id {
 #define STR_MENU_MAX_TX_POWER_EN "Max TX Power (DC)"
 #define STR_MENU_MAX_TX_POWER_BATT_EN "Max TX Power (Batt)"
 #define STR_MENU_PTT_LOCK_EN "PTT Lock"
+#define STR_MENU_M4_EN "4 m Transmit"
+#define STR_MENU_M4_YES_EN "MY LICENCE HAS 4 m"
+#define STR_MENU_M4_BY_HAND_EN "4 m Transmit: turn it on by hand,\non the radio"
+#define STR_MENU_M4_NOT_HERE_EN "4 m is not an amateur band\nin this radio's band plan"
+#define STR_MENU_M4_WARN_EN "4 m (70.0 to 70.5 MHz) is not open in every\ncountry, and many allow only part of it or\nless power. This radio does not know which.\nKeep to your own licence.\nUse an antenna made for 4 m."
 #define STR_MENU_M630_EN "630 m Transmit"
 #define STR_MENU_M630_YES_EN "I HAVE A FILTER"
 #define STR_MENU_M630_BY_HAND_EN "630 m Transmit: turn it on by hand,\non the radio"
@@ -8333,6 +8343,11 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_MAX_TX_POWER",
     "MENU_MAX_TX_POWER_BATT",
     "MENU_PTT_LOCK",
+    "MENU_M4",
+    "MENU_M4_YES",
+    "MENU_M4_BY_HAND",
+    "MENU_M4_NOT_HERE",
+    "MENU_M4_WARN",
     "MENU_M630",
     "MENU_M630_YES",
     "MENU_M630_BY_HAND",

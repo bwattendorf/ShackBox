@@ -3327,11 +3327,12 @@ static void four_metres(void)
                 CHECK(b[i].hi < 70000000 || b[i].lo > 70500000);    /* no 4 m elsewhere */
         }
 
-    /* locked: every plan refuses it, the UK's saying why; every mode, every source */
+    /* locked: every plan refuses it, the UK's and Europe's saying why; every mode, every source */
     for (int r = 0; r < TXG_REGION_N; r++) {
-        int want = r == TXG_REGION_UK ? TXG_BENCH_4M : TXG_OUT_OF_BAND;
+        int want = r == TXG_REGION_UK || r == TXG_REGION_EU ? TXG_BENCH_4M : TXG_OUT_OF_BAND;
 
         plan_now(r);
+        tx_guard_set_4m(tx_guard_4m_code());        /* its switch ON opens nothing while locked */
         tx_guard_set_ptt_lock(0);
         CHECK_EQ(tx_guard_freq(MHZ(70.200), RADIO_CW, 0), want);
         CHECK_EQ(tx_guard_freq(MHZ(70.001), RADIO_CW, 0), want);   /* 70.000-70.002 */
