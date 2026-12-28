@@ -342,6 +342,12 @@ int upd_net_manifest(void *ctx, uint8_t *buf, uint32_t room, uint32_t *len)
     return 0;
 }
 
+/* a failure that may pass by itself, before any byte of the file was taken */
+static int passing(int err)
+{
+    return err == UPN_REFUSED || err == UPN_TIMEOUT || err == UPN_LOST || err == UPN_NO_HOST;
+}
+
 int upd_net_open(void *ctx, uint32_t index, const char *card_path, uint32_t size)
 {
     struct upd_net *n = ctx;
@@ -353,8 +359,18 @@ int upd_net_open(void *ctx, uint32_t index, const char *card_path, uint32_t size
         if (!((*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '/' || *p == '.' || *p == '_' ||
               *p == '-'))
             return net_fail(n, UPN_BAD_ANSWER);     /* the planner's 8.3 paths only */
-    folder(n, n->path, sizeof n->path, card_path);
-    return get(n, size, 1);
+    for (int i = 1;; i++) {             /* one of the many connections failing must not end the whole download */
+        uint32_t t0;
+
+        folder(n, n->path, sizeof n->path, card_path);  /* again: a redirect changes it */
+        if (!get(n, size, 1))
+            return 0;
+        if (i >= UPD_NET_TRIES || !passing(n->err))
+            return -1;
+        t0 = n->now_ms();
+        while (n->now_ms() - t0 < UPD_NET_AGAIN_MS)
+            n->nap();
+    }
 }
 
 const char *upd_net_why(const struct upd_net *n)

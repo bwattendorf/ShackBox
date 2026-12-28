@@ -45,6 +45,8 @@
 #define UPD_NET_QUIET_MS  20000         /* no byte that long: a time-out */
 #define UPD_NET_REDIRECTS 3
 #define UPD_NET_REOPEN_MS 3000          /* a refused open (the last link's rings not yet back, another page's link): tried again this long */
+#define UPD_NET_TRIES     3             /* a file whose connection or answer fails: asked for again, this many times in all */
+#define UPD_NET_AGAIN_MS  2000          /* ... after this pause */
 #define UPD_NET_HEAD_MAX  1536          /* the answer's status line and headers */
 #define UPD_NET_PATH_MAX  96
 

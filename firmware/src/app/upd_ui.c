@@ -144,6 +144,8 @@ void upd_ui_update(void)
     lv_label_set_text(p.val[L_STATUS], v->status);
     lv_obj_set_style_text_color(p.val[L_STATUS], ui_c(v->status_bad ? UI_AMBER : UI_FG), 0);
     lv_label_set_text(p.hint, v->hint);
-    for (int k = 0; k < UPV_KEYS; k++)
+    for (int k = 0; k < UPV_KEYS; k++) {
         ui_tile_style(p.key[k], v->key_on[k] ? UI_TILE_NORMAL : UI_TILE_OFF);
+        lv_obj_set_style_text_color(lv_obj_get_child(p.key[k], 0), ui_c(v->key_on[k] ? UI_FG : UI_FAINT), 0);
+    }
 }

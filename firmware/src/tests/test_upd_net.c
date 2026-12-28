@@ -301,6 +301,48 @@ static void test_redirects(void)
     CHECK(closed());
 }
 
+/* one file's connection failing (seen on the radio, 2026-12-27: the 17th
+ * file's TLS handshake timed out, and the whole download ended) */
+static void test_again(void)
+{
+    static uint8_t got[70000];
+    static const struct { int state, err, again; } f[] = {
+        { TCPS_REFUSED, UPN_REFUSED, 1 }, { TCPS_TIMEOUT, UPN_TIMEOUT, 1 }, { TCPS_BROKEN, UPN_LOST, 1 },
+        { TCPS_NO_HOST, UPN_NO_HOST, 1 }, { TCPS_NO_NET, UPN_NO_WIFI, 0 }, { TCPS_NOT_VERIFIED, UPN_TLS, 0 },
+    };
+
+    body_len = 5000;
+    for (unsigned i = 0; i < sizeof f / sizeof f[0]; i++) {
+        uint32_t t0;
+
+        /* it passes: the file whole, after the pauses */
+        fresh(1);
+        fs.open_fails = f[i].state;
+        fs.fail_opens = UPD_NET_TRIES - 1;
+        t0 = fs_ms;
+        CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), f[i].again ? 0 : -1);
+        if (f[i].again) {
+            CHECK(fs_ms - t0 >= (UPD_NET_TRIES - 1) * UPD_NET_AGAIN_MS);
+            CHECK_EQ(read_all(got, sizeof got, 4096), body_len);
+            CHECK(!memcmp(got, body, body_len));
+            CHECK_EQ(net.got_all, body_len);
+        }
+        CHECK(closed());
+        /* it stays: given up, its reason kept */
+        fresh(1);
+        fs.open_fails = f[i].state;
+        CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), -1);
+        CHECK_EQ(net.err, f[i].err);
+        CHECK_EQ(fs.opens, f[i].again ? UPD_NET_TRIES : 1);
+        CHECK(closed());
+    }
+    /* an answer that is no is not asked again */
+    fresh(1);
+    answer.status = 404;
+    CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), -1);
+    CHECK_EQ(fs.opens, 1);
+}
+
 static void test_link(void)
 {
     uint8_t buf[4096];
@@ -362,6 +404,7 @@ int main(void)
     test_manifest();
     test_files();
     test_redirects();
+    test_again();
     test_link();
     fs_reset();
     return check_done("test_upd_net");

@@ -31,6 +31,7 @@ static struct {
     int refuse_open;                    /* tcp_stream_open refuses (another user, no heap) */
     int refuse_state;                   /* ... and the state it leaves (TCPS_IDLE: busy, TCPS_NO_MEM) */
     int open_fails;                     /* after OPENING: this state instead of OPEN (TCPS_NO_NET ...) */
+    int fail_opens;                     /* open_fails for this many opens only; 0: for every one */
     int never_opens;                    /* OPENING for ever */
     int lose_at, lose_state;            /* at this answer byte: the link lost (TCPS_BROKEN, TCPS_NO_NET) */
     int stall_at;                       /* at this answer byte: nothing more, the link left open */
@@ -121,7 +122,8 @@ enum tcp_stream_state tcp_stream_state(int *err)
     if (err)
         *err = 0;
     if (fs.state == TCPS_OPENING && !fs.never_opens && --fs.open_polls <= 0)
-        fs.state = fs.open_fails ? (enum tcp_stream_state)fs.open_fails : TCPS_OPEN;
+        fs.state = fs.open_fails && (!fs.fail_opens || fs.opens <= fs.fail_opens)
+                   ? (enum tcp_stream_state)fs.open_fails : TCPS_OPEN;
     return fs.state;
 }
 
