@@ -1,0 +1,41 @@
+# SCOPE SET (ui/scope_panel.h), from the scope's view chip: the choices of
+# the waterfall and the spectrum, shown at once on the scope under it.
+#
+#   src/build/sim/shackbox-sim sim/scripts/scope_set.txt
+
+radio 14205000 USB
+scope 50 CENTER
+wait 6000
+shot ss01_before.png
+ui touch 66 151
+wait 400
+shot ss02_view.png
+ui touch 415 194
+wait 400
+shot ss03_panel.png
+ui touch 449 44
+wait 100
+ui touch 449 44
+wait 100
+ui touch 449 44
+wait 100
+ui touch 449 71
+wait 100
+ui touch 449 71
+wait 100
+ui touch 215 125
+wait 100
+ui touch 215 125
+wait 100
+ui touch 215 98
+wait 5000
+shot ss04_changed.png
+ui touch 237 18
+wait 6000
+shot ss05_full.png
+ui key EXIT
+wait 1500
+shot ss06_full_alone.png
+radio 14215000 USB
+wait 1500
+shot ss07_tuned.png

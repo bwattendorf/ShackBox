@@ -2,7 +2,7 @@
  * chip in the scope's header, in the popups' style (popup.h):
  *
  *   SCOPE VIEW
- *   [ SP+WF ][ SPEC ][  WF  ][  3D  ]
+ *   [ SP+WF ][ SPEC ][  WF  ][  3D  ][ SET ]
  *                                       [return]
  *
  * at the bottom of the screen, over the scope. A touch on a view picks it
@@ -16,11 +16,11 @@
 #define UI_VIEW_CARD_W 464
 #define UI_VIEW_CARD_H 124
 #define UI_VIEW_CARD_Y (268 - UI_VIEW_CARD_H)
-/* ... and tile i at card x 14 + i * 106, y 30, 100 x 40 */
+/* ... and tile i at card x 14 + i * 88, y 30, 82 x 40 */
 #define UI_VIEW_TILE_X0    14
-#define UI_VIEW_TILE_PITCH 106
+#define UI_VIEW_TILE_PITCH 88
 #define UI_VIEW_TILE_Y     30
-#define UI_VIEW_TILE_W     100
+#define UI_VIEW_TILE_W     82
 #define UI_VIEW_TILE_H     40
 
 /* @n views named @names, @current marked; @chosen gets the one touched */

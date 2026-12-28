@@ -29,6 +29,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "lvgl.h"
+#include "scope_look.h"
 
 #define UI_SCOPE_HEAD_H  14             /* the header strip */
 #define UI_SCOPE_AXIS_H  16             /* the frequency labels */
@@ -98,6 +99,13 @@ void ui_scope_on_auto_tap(lv_obj_t *scope, void (*cb)(void));
  * of the grid text: UI_SCOPE_ADJ_* */
 enum { UI_SCOPE_ADJ_NONE, UI_SCOPE_ADJ_REF, UI_SCOPE_ADJ_ROW };
 void ui_scope_set_adjusting(lv_obj_t *scope, int what);
+/* SCOPE SET's choices (scope_look.h): the waterfall's from the next line on */
+void ui_scope_set_look(lv_obj_t *scope, const struct scope_look *look);
+/* Enlarged, and over the soft keys too, to the screen's foot */
+void ui_scope_set_full(lv_obj_t *scope, bool full);
+/* SPLIT: where the transmitter is, a red line; 0 none. A marker that is off
+ * the window shows as an arrow at that edge ("< RX", "TX >") */
+void ui_scope_set_tx(lv_obj_t *scope, uint32_t hz);
 /* A new line of @n levels across the window (any n; resampled to the width) */
 void ui_scope_push(lv_obj_t *scope, const uint8_t *levels, int n);
 /* Back to "no data": clears both pictures and the peak hold, shows @note

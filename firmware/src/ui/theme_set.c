@@ -191,12 +191,16 @@ static const struct ui_wf_stop wf_grey[] = {
     { 0, 0x080808 }, { 60, 0x242424 }, { 110, 0x4C4C4C }, { 160, 0x909090 }, { 210, 0xD0D0D0 }, { 255, 0xFFFFFF },
 };
 
+static const struct ui_wf_stop wf_rainbow[] = { /* dark blue, blue, green, yellow, red: by hue, not by brightness */
+    { 0, 0x000018 }, { 60, 0x001C80 }, { 110, 0x0078C8 }, { 160, 0x18C060 }, { 210, 0xF4E020 }, { 255, 0xFF2810 },
+};
+
 const struct ui_wf_stop *ui_wf_stops(int wf, int *n)
 {
-    static const struct ui_wf_stop *const all[UI_WF_N] = { wf_blue, wf_amber, wf_green, wf_grey };
+    static const struct ui_wf_stop *const all[UI_WF_RAINBOW + 1] = { wf_blue, wf_amber, wf_green, wf_grey, wf_rainbow };
 
     *n = 6;
-    return all[wf >= 0 && wf < UI_WF_N ? wf : 0];
+    return all[wf >= 0 && wf <= UI_WF_RAINBOW ? wf : 0];
 }
 
 /* ------------------------------------------------------------ contrast */

@@ -38,9 +38,8 @@
 #define COLS 10                         /* grid: 10 columns ... */
 #define ROWS 6                          /* ... and 6 rows of 10 dB */
 
-/* the peak hold: a column's highest level stays HOLD_LINES lines (about
- * 3 s at 10 lines a second), then sinks PEAK_DECAY a line */
-#define HOLD_LINES 30
+/* the peak hold: a column's highest level stays some lines (scope_look_hold:
+ * 30 at first, about 3 s at 10 lines a second), then sinks PEAK_DECAY a line */
 #define PEAK_DECAY 3
 
 #define RGB565(r, g, b) (uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
@@ -54,6 +53,7 @@
 #define C_PEAK   (ui_th[UIR_SCOPE_PEAK])    /* 0xFF7028 the peak hold */
 #define C_MARK   0xFFFFFF               /* the station, CENTER */
 #define C_MARK_F 0x30D050               /* the station, FIX (stock: green, dashed) */
+#define C_MARK_T 0xFF4040               /* the transmitter, SPLIT */
 #define C_HEAD   0x1C1C20               /* the header strip */
 #define C_PEAK3D 0xFFD820               /* the 3D view's peak trace (auto look) */
 
@@ -90,7 +90,15 @@ struct scope {
     uint32_t spot_hz[UI_SCOPE_SPOTS];
     int spot_w[UI_SCOPE_SPOTS], spot_rank[UI_SCOPE_SPOTS], spot_tap[UI_SCOPE_SPOTS];
     int nspots;
-    uint8_t last[W];                    /* the newest line, resampled */
+    struct scope_look look;             /* SCOPE SET's choices */
+    lv_obj_t *marker_tx, *off[2];       /* SPLIT's line in the waterfall; the arrows at the edges */
+    uint32_t tx;                        /* the transmitter's, SPLIT; 0 none */
+    bool full;                          /* over the soft keys */
+    int64_t wf_rest;                    /* the waterfall's part column when tuning (scope3d_shift_cols' way) */
+    uint8_t wf_line[W];                 /* the waterfall's next row: the highest of ... */
+    int wf_lines;                       /* ... this many lines so far */
+    uint16_t avg[W];                    /* the spectrum's average, 8.8 */
+    uint8_t last[W];                    /* the newest line, resampled, averaged */
     uint8_t peak[W], hold[W];           /* the peak hold; lines left before it sinks */
     int have_data;
     uint16_t lut[256];                  /* waterfall: level -> colour */
@@ -124,15 +132,15 @@ static uint16_t to565(uint32_t c)
 static void make_lut(struct scope *s)
 {
     int n;
-    const struct ui_wf_stop *stops = ui_wf_stops(ui_th_wf, &n);
+    const struct ui_wf_stop *stops = ui_wf_stops(scope_look_palette(&s->look) >= 0 ? scope_look_palette(&s->look) : ui_th_wf, &n);
 
     (void)n;                            /* (the last stop is at 255) */
-    for (int i = 0; i < 256; i++) {
-        int k = 0;
+    for (int j = 0; j < 256; j++) {
+        int k = 0, i = scope_look_level(j, (int8_t)s->look.v[SLK_STRENGTH]);
 
         while (stops[k + 1].at < i)
             k++;
-        s->lut[i] = to565(blend(stops[k + 1].c, stops[k].c,
+        s->lut[j] = to565(blend(stops[k + 1].c, stops[k].c,
                                 (i - stops[k].at) * 255 / (stops[k + 1].at - stops[k].at)));
     }
     scope3d_auto_lut(s->lut, s->lut3d);
@@ -178,7 +186,11 @@ static void draw_spectrum(struct scope *s)
 {
     uint16_t bg = to565(C_BG), grid = to565(C_GRID), fill = to565(C_FILL), top = to565(C_TOP);
     uint16_t peak = to565(C_PEAK), mark = to565(s->fixed ? C_MARK_F : C_MARK);
-    int mx = x_of(s, s->tuned), prev = -1;
+    int mx = x_of(s, s->tuned), tx = s->tx ? x_of(s, s->tx) : -1, prev = -1;
+    int line = s->look.v[SLK_TRACE] == SLK_TRACE_LINE;
+
+    if (s->look.v[SLK_TRACE] == SLK_TRACE_FILL)
+        top = fill;
 
     if (s->show == UI_SCOPE_3D) {       /* the 3D view takes the spectrum's place */
         struct scope3d_marks m = { mx >= 0 && mx < W ? mx : -1, mark, 0, 0, 0, to565(C_PEAK3D) };
@@ -200,7 +212,7 @@ static void draw_spectrum(struct scope *s)
         uint16_t *p = &spec_px[x];
 
         for (int y = 0; y < SH; y++, p += W) {
-            if (y > t)
+            if (y > t && !line)
                 *p = fill;
             else if (y == t)
                 *p = top;
@@ -210,13 +222,23 @@ static void draw_spectrum(struct scope *s)
                 *p = bg;
         }
     }
+    if (line && s->have_data)           /* the line alone, joined from column to column */
+        for (int x = 0; x < W; x++) {
+            int y = y_of(s, s->last[x]);
+
+            column(s, x, prev < 0 ? y : prev, y, top);
+            prev = y;
+        }
+    prev = -1;
+    if (tx >= 0 && tx < W)
+        column(s, tx, 0, SH - 1, to565(C_MARK_T));
     /* the station: a line, dashed in FIX */
     if (mx >= 0 && mx < W)
         for (int y = 0; y < SH; y++)
             if (!s->fixed || y % 6 < 4)
                 spec_px[y * W + mx] = mark;
     /* the peak hold over it all, joined from column to column */
-    if (s->have_data)
+    if (s->have_data && scope_look_hold(&s->look))
         for (int x = 0; x < W; x++) {
             int y = y_of(s, s->peak[x]);
 
@@ -229,10 +251,14 @@ static void draw_spectrum(struct scope *s)
 /* the peak hold after a new line */
 static void hold_peaks(struct scope *s)
 {
+    int lines = scope_look_hold(&s->look);
+
     for (int x = 0; x < W; x++) {
         if (s->last[x] >= s->peak[x]) {
             s->peak[x] = s->last[x];
-            s->hold[x] = HOLD_LINES;
+            s->hold[x] = (uint8_t)(lines > 0 ? lines : 0);
+        } else if (lines < 0) {
+            ;                           /* for ever */
         } else if (s->hold[x]) {
             s->hold[x]--;
         } else {
@@ -263,6 +289,32 @@ static void place_flag(struct scope *s)
     lv_obj_remove_flag(s->flag, LV_OBJ_FLAG_HIDDEN);
 }
 
+/* SPLIT's line, and an arrow at the edge a marker is beyond */
+static void place_tx(struct scope *s, int mx)
+{
+    int tx = s->tx ? x_of(s, s->tx) : 0;
+
+    if (s->tx && tx >= 0 && tx < W) {
+        lv_obj_set_x(s->marker_tx, tx);
+        lv_obj_remove_flag(s->marker_tx, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(s->marker_tx, LV_OBJ_FLAG_HIDDEN);
+    }
+    for (int i = 0; i < 2; i++) {
+        int rx_out = s->span && (i ? mx >= W : mx < 0), tx_out = s->span && s->tx && (i ? tx >= W : tx < 0);
+        const char *who = rx_out && tx_out ? "RX TX" : rx_out ? "RX" : "TX";
+
+        if (rx_out || tx_out) {
+            lv_label_set_text_fmt(s->off[i], i ? "%s >" : "< %s", who);
+            lv_obj_set_style_text_color(s->off[i], ui_c(tx_out ? C_MARK_T : C_MARK_F), 0);
+            lv_obj_align(s->off[i], i ? LV_ALIGN_TOP_RIGHT : LV_ALIGN_TOP_LEFT, i ? -3 : 3, SY + 13);
+            lv_obj_remove_flag(s->off[i], LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(s->off[i], LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+}
+
 static void place_marker(struct scope *s)
 {
     int mx = x_of(s, s->tuned);
@@ -275,6 +327,7 @@ static void place_marker(struct scope *s)
     } else {
         lv_obj_add_flag(s->marker_wf, LV_OBJ_FLAG_HIDDEN);
     }
+    place_tx(s, mx);
 }
 
 /* the spots in rows (ui_lanes): along the top of the spectrum, or of
@@ -495,14 +548,14 @@ static lv_obj_t *label(lv_obj_t *parent, uint32_t colour, const char *text)
 static void relayout(lv_obj_t *o, struct scope *s)
 {
     int top = s->expd && s->expd_y ? s->expd_y : s->y;
-    int h = s->y + s->h - top, rows = h - HH - UI_SCOPE_AXIS_H;
+    int h = (s->expd && s->full ? LV_VER_RES - 1 : s->y + s->h) - top, rows = h - HH - UI_SCOPE_AXIS_H;
 
     if (rows > 2 * MAXR)
         rows = 2 * MAXR;
     if (rows < 2)
         rows = 2;
     s->sh = s->show == UI_SCOPE_WATERFALL ? 0
-            : s->show == UI_SCOPE_SPECTRUM || s->show == UI_SCOPE_3D ? rows : rows * 57 / 100;
+            : s->show == UI_SCOPE_SPECTRUM || s->show == UI_SCOPE_3D ? rows : rows * scope_look_share(&s->look) / 100;
     s->wh = rows - s->sh;
     if (s->sh > MAXR)
         s->sh = MAXR;
@@ -527,6 +580,8 @@ static void relayout(lv_obj_t *o, struct scope *s)
         lv_obj_add_flag(s->wf, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_y(s->marker_wf, WY);
     lv_obj_set_height(s->marker_wf, WH ? WH : 1);
+    lv_obj_set_y(s->marker_tx, WY);
+    lv_obj_set_height(s->marker_tx, WH ? WH : 1);
     lv_obj_set_pos(s->frame, 0, 0);     /* round it all: the header, the pictures, the frequencies */
     lv_obj_set_height(s->frame, HH + SH + WH + UI_SCOPE_AXIS_H);
     lv_obj_set_y(s->edge[0], SY);
@@ -629,6 +684,15 @@ lv_obj_t *ui_scope_create(lv_obj_t *parent, int y)
     lv_obj_set_style_bg_opa(s->marker_wf, LV_OPA_COVER, 0);
     lv_obj_add_flag(s->marker_wf, LV_OBJ_FLAG_HIDDEN);
 
+    s->marker_tx = ui_box(o, 0, WY, 1, WH);
+    lv_obj_set_style_bg_opa(s->marker_tx, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(s->marker_tx, ui_c(C_MARK_T), 0);
+    lv_obj_add_flag(s->marker_tx, LV_OBJ_FLAG_HIDDEN);
+    for (int i = 0; i < 2; i++) {
+        s->off[i] = label(o, C_MARK_F, "");
+        lv_obj_add_flag(s->off[i], LV_OBJ_FLAG_HIDDEN);
+    }
+
     /* the axis: a tick and a frequency under each grid line */
     for (int k = 0; k < COLS - 1; k++) {
         lv_obj_t *t = s->tick[k] = ui_box(o, W * (k + 1) / COLS, AY, 1, 3);
@@ -682,6 +746,66 @@ void ui_scope_set_view(lv_obj_t *o, bool expd, enum ui_scope_show show)
     relayout(o, s);
 }
 
+void ui_scope_set_full(lv_obj_t *o, bool full)
+{
+    struct scope *s = lv_obj_get_user_data(o);
+
+    if (full == s->full)
+        return;
+    s->full = full;
+    if (full)
+        lv_obj_move_foreground(o);      /* over the soft keys */
+    relayout(o, s);
+}
+
+void ui_scope_set_look(lv_obj_t *o, const struct scope_look *look)
+{
+    struct scope *s = lv_obj_get_user_data(o);
+    struct scope_look l = *look;
+    int share = scope_look_share(&s->look);
+
+    scope_look_valid(&l);
+    if (!memcmp(&l, &s->look, sizeof l))
+        return;
+    s->look = l;
+    make_lut(s);
+    if (share != scope_look_share(&l))
+        relayout(o, s);
+    else
+        draw_spectrum(s);
+}
+
+void ui_scope_set_tx(lv_obj_t *o, uint32_t hz)
+{
+    struct scope *s = lv_obj_get_user_data(o);
+
+    if (hz == s->tx)
+        return;
+    s->tx = hz;
+    place_marker(s);
+    draw_spectrum(s);
+}
+
+/* the waterfall moved with the window, as stock's: what was at column c is
+ * now at c - @cols; the columns that come in are empty */
+static void shift_waterfall(struct scope *s, int cols)
+{
+    int n = cols < 0 ? -cols : cols, keep = W - n;
+
+    if (!cols)
+        return;
+    for (int y = 0; y < MAXR; y++) {
+        uint16_t *p = &wf_px[y * W];
+
+        if (keep > 0)
+            memmove(cols > 0 ? p : p + n, cols > 0 ? p + n : p, (size_t)keep * sizeof *p);
+        for (int x = 0; x < (keep > 0 ? n : W); x++)
+            p[cols > 0 && keep > 0 ? keep + x : x] = s->lut[0];
+    }
+    s->wf_lines = 0;                    /* a row not finished was of the old window */
+    lv_obj_invalidate(s->wf);
+}
+
 void ui_scope_set_span(lv_obj_t *o, uint32_t centre, uint32_t span, bool fixed)
 {
     struct scope *s = lv_obj_get_user_data(o);
@@ -693,9 +817,17 @@ void ui_scope_set_span(lv_obj_t *o, uint32_t centre, uint32_t span, bool fixed)
          * window, whole columns at a time, so a station stays in its
          * lane rather than smearing across (far: they start again) */
         scope3d_shift(&hist3d, scope3d_shift_cols(&s->shift_rest, (int64_t)centre - s->centre, span));
+        {                               /* the waterfall the same way, in its own columns */
+            int64_t cols;
+
+            s->wf_rest += ((int64_t)centre - s->centre) * W;
+            cols = s->wf_rest / (int64_t)span;
+            s->wf_rest -= cols * (int64_t)span;
+            shift_waterfall(s, (int)(cols > W ? W : cols < -W ? -W : cols));
+        }
     } else {
         scope3d_clear(&hist3d);                 /* the old sweeps were of another window */
-        s->shift_rest = 0;
+        s->shift_rest = s->wf_rest = 0;
     }
     s->centre = centre, s->span = span, s->fixed = fixed;
     memset(s->peak, 0, sizeof s->peak);         /* the old peaks were elsewhere */
@@ -829,13 +961,16 @@ void ui_scope_set_adjusting(lv_obj_t *o, int what)
 void ui_scope_push(lv_obj_t *o, const uint8_t *levels, int n)
 {
     struct scope *s = lv_obj_get_user_data(o);
+    uint8_t raw[W];
 
     if (n <= 0)
         return;
     /* on the scale; the 3D view takes the same line (W at least n: every
      * one of the DSP's bins is in it) */
-    for (int x = 0; x < W; x++)
-        s->last[x] = scope_scale(levels[x * n / W], s->ref, s->db_row);
+    for (int x = 0; x < W; x++) {
+        raw[x] = scope_scale(levels[x * n / W], s->ref, s->db_row);
+        s->last[x] = scope_look_average(&s->look, &s->avg[x], raw[x]);
+    }
     if (s->auto3d) {                    /* the 3D view's auto look: over the line's floor */
         uint8_t rel[W];
         int f = scope3d_auto_floor(&hist3d, levels, n);
@@ -844,7 +979,7 @@ void ui_scope_push(lv_obj_t *o, const uint8_t *levels, int n)
             rel[x] = scope_scale(scope3d_auto_level(levels[x * n / W], f), s->ref, s->db_row);
         scope3d_push(&hist3d, rel, W);
     } else {
-        scope3d_push(&hist3d, s->last, W);
+        scope3d_push(&hist3d, raw, W);
     }
     if (!s->have_data) {
         s->have_data = 1;
@@ -853,10 +988,17 @@ void ui_scope_push(lv_obj_t *o, const uint8_t *levels, int n)
     hold_peaks(s);
     draw_spectrum(s);
     /* the waterfall one line down, the new line on top: every row the
-     * buffer has, so a taller waterfall later shows its history */
+     * buffer has, so a taller waterfall later shows its history. Slower
+     * (SCOPE SET), a row is the highest of its lines: nothing short is lost */
+    for (int x = 0; x < W; x++)
+        if (!s->wf_lines || raw[x] > s->wf_line[x])
+            s->wf_line[x] = raw[x];
+    if (++s->wf_lines < scope_look_every(&s->look))
+        return;
+    s->wf_lines = 0;
     memmove(&wf_px[W], wf_px, sizeof wf_px - W * sizeof wf_px[0]);
     for (int x = 0; x < W; x++)
-        wf_px[x] = s->lut[s->last[x]];
+        wf_px[x] = s->lut[s->wf_line[x]];
     lv_obj_invalidate(s->wf);
 }
 
@@ -865,6 +1007,7 @@ void ui_scope_clear(lv_obj_t *o, const char *note)
     struct scope *s = lv_obj_get_user_data(o);
 
     s->have_data = 0;
+    s->wf_lines = 0;
     memset(s->peak, 0, sizeof s->peak);
     memset(s->hold, 0, sizeof s->hold);
     scope3d_clear(&hist3d);

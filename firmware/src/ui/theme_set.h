@@ -40,6 +40,7 @@ enum ui_role {
 enum { UIT_TOP, UIT_BOTTOM, UIT_LIGHT, UIT_EDGE, UIT_PRESSED };   /* a tile look's five */
 
 enum ui_wf { UI_WF_BLUE, UI_WF_AMBER, UI_WF_GREEN, UI_WF_GREY, UI_WF_N };   /* waterfall palettes */
+#define UI_WF_RAINBOW UI_WF_N           /* ... one more, not a theme's: SCOPE SET's (scope_look.h) */
 
 /* the tiles' shape (docs/THEMES.md "Tile style"): not colours, so not in
  * c[]; each with Classic's value as the default */

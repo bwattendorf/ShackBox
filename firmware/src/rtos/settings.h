@@ -54,7 +54,7 @@ struct settings {
      * Adjust); 0: none saved, the default */
     uint16_t ref_trim;
     /* bytes 126..127 are padding again: a field added later starts at 128 */
-    uint8_t scope_expd;                 /* the scope enlarged (EXPD); 0: normal */
+    uint8_t scope_expd;                 /* the scope enlarged (EXPD); 0: normal, 2: over the soft keys too */
     uint8_t scope_view;                 /* ui_scope_show: 0 both, 1 spectrum, 2 waterfall, 3 3D */
     uint8_t charge_off;                 /* 1: no charging while on (charger.c); 0 as stock's default */
     /* byte 131 was the padding after charge_off: files saved then hold
@@ -805,8 +805,9 @@ struct settings {
     uint8_t dvref_auto;                   /* 988: DVREF_AUTO_ON is ON, anything else OFF */
     uint8_t dvref_lists;                  /* 989: which lists, a bit each; 0 none */
     uint8_t pad_j05r[2];                  /* 990..991: job 05 reserved (0) */
-    uint8_t pad_j06[4];                   /* 992..995: job 06 */
-    uint8_t pad_j07[4];                   /* 996..999: job 07 */
+    /* 992..999 (jobs 06 and 07's lines): SCOPE SET (ui/scope_look.h) */
+    uint8_t scope_look[7];                /* 992..998: SLK_*, a byte each; 0 as it always was */
+    uint8_t pad_j07r;                     /* 999: reserved (0) */
     uint8_t pad_j08[4];                   /* 1000..1003: job 08 */
     uint8_t pad_j09[4];                   /* 1004..1007: job 09 */
     uint8_t pad_j10[4];                   /* 1008..1011: job 10 */

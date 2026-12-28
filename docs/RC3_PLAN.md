@@ -19,8 +19,10 @@ and the radio. The order is a proposal; Bruce decides.
 
 ## A. Bugs and faults still open
 
-1. #135 Wi-Fi "module error 3", 1 of 24 starts, recovers by itself: a longer
-   wait after a command is in (a guess from the log), to be tried on a radio
+1. #135 Wi-Fi "module error 3", 1 of 24 starts, recovers by itself: a
+   longer wait after a command is in; since 2026-12-28 also a line still high
+   after a message no longer counts as another one (the likely cause; found
+   by SQ6EMM's open705 on its radio, written here anew). Many starts on a radio
 2. #8 transmit sideband, #9 MONITOR level, #12 card write errors: fixed in
    the code since beta.1; their issues can be closed
 3. #102 region codes of EU and UK radios (needs owners' codes)
@@ -32,16 +34,25 @@ and the radio. The order is a proposal; Bruce decides.
    (new hook, tried on the radio). An older hook keeps the fault until
    Firmware Update is run once
 7. Start-up front end made surer (deaf receiver): bench
-8. Digital voice microphone 12 dB too hot (Open705 #80): bench
+8. Digital voice microphone 12 dB too hot (Open705 #80): their fix taken
+   2026-12-28 (MIT); bench
 9. Bluetooth after an online update, GitHub CI (stn_card heap alignment and
    ambe_enc padding: fixed 2026-12-28)
+10. CHARGE light (a user, 2026-12-28): dark while the radio is off, though it
+   charges, and then only slowly (64 or 192 mA; stock: up to 960). Wanted:
+   charging while off as stock does, the light on. The battery's temperature
+   must be watched, the time limited; bench with Bruce. To ask the user:
+   radio on or off, USB or DC
+11. Japanese package 705J141.dat: runs on a radio with VA3BPF's hook (his
+   issue #82); our installer knows 705J140.dat only
 
 ## B. Asked for, still to build
 
 1. BUILT 2026-12-28: AllStar, the radio as a node that calls out (no port to
    open; docs/ALLSTAR.md). Not switched on: the first real connection with
    Bruce present, then a radio check
-2. Waterfall closer to Icom's, with the Black Cat style settings (#128)
+2. BUILT 2026-12-28: waterfall closer to Icom's, with the Black Cat style
+   settings (#128): SCOPE SET; a look on the radio
 3. DV dashboard screens
 4. Receive filters: noise reduction, manual notch, CW peak, bass and treble,
    a FILTER page

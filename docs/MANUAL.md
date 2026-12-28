@@ -1065,6 +1065,18 @@ The span key steps the scope's width; its popup (SPAN) sets the WIDTH with
 MULTI, CENTER or FIX, and START, STOP or FULL for a fixed range. REF (the
 reference level) and the grid's dB per division are set with MULTI.
 
+**SCOPE SET** (the **SET** tile of the SCOPE VIEW popup) changes how the
+scope looks while you watch it: **REF**; the waterfall's **COLOR GAIN**
+(signals stand out more or less), **SPEED** (FAST, MID, SLOW) and **COLOR**
+(THEME, BLUE, RAINBOW, AMBER, GREEN, GRAY); **SPECTRUM**, its share of the
+height beside the waterfall; **AVERAGE**, which calms the noise; **TRACE**
+(FILL+LINE, FILL, LINE); and **PEAK HOLD**. **FULL** gives the scope the soft
+keys' rows too, **RESET** puts everything back. The settings are kept.
+
+In CENTER the waterfall moves along as you tune, so a signal stays on its own
+trail. With SPLIT on, a red line marks the transmit frequency, or an arrow at
+the edge when it is outside the window.
+
 ![The MULTI popup over the main screen](../site/manual/img/multi-popup.png)
 
 The FT8 and FT4 decodes are written over their signals on the scope while

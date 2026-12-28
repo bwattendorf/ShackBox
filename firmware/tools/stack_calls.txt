@@ -248,6 +248,10 @@ on_full: %cbs
 on_kp: %cbs
 on_preset: %cbs
 span_popup.c:on_mode: %cbs
+scope_panel.c:show: sset_value sset_full
+scope_panel.c:on_key: sset_step sset_full sset_reset
+ui_scope_panel_open: sset_name
+view_popup.c:on_tile: scope_view_chosen
 meter.c:on_long: needle_toggle
 scope.c:on_mode: scope_mode_tapped
 scope.c:on_auto: scope_auto_tapped

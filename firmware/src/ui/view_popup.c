@@ -5,7 +5,7 @@
 #include "view_popup.h"
 #include "lang.h"
 
-#define MAX 4
+#define MAX 5
 _Static_assert(UI_VIEW_TILE_X0 + (MAX - 1) * UI_VIEW_TILE_PITCH + UI_VIEW_TILE_W <= UI_VIEW_CARD_W - 10,
                "the tiles inside the card");
 _Static_assert(UI_VIEW_TILE_Y + UI_VIEW_TILE_H + 4 <= UI_VIEW_CARD_H - 8 - UI_POPUP_RETURN_H,

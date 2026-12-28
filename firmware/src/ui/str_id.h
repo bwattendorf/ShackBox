@@ -40,6 +40,32 @@ enum str_id {
     STR_SVIEW_SPEC,
     STR_SVIEW_WF,
     STR_SVIEW_3D,
+    STR_SLOOK_SET,
+    STR_SLOOK_TITLE,
+    STR_SLOOK_REF,
+    STR_SLOOK_STRENGTH,
+    STR_SLOOK_SPEED,
+    STR_SLOOK_COLOR,
+    STR_SLOOK_SIZE,
+    STR_SLOOK_AVERAGE,
+    STR_SLOOK_TRACE,
+    STR_SLOOK_PEAK,
+    STR_SLOOK_FAST,
+    STR_SLOOK_MID,
+    STR_SLOOK_SLOW,
+    STR_SLOOK_THEME,
+    STR_SLOOK_BLUE,
+    STR_SLOOK_RAINBOW,
+    STR_SLOOK_AMBER,
+    STR_SLOOK_GREEN,
+    STR_SLOOK_GREY,
+    STR_SLOOK_SMALL,
+    STR_SLOOK_LARGE,
+    STR_SLOOK_FILL_LINE,
+    STR_SLOOK_FILL,
+    STR_SLOOK_LINE,
+    STR_SLOOK_FULL,
+    STR_SLOOK_RESET,
     STR_SPAN_WIDTH_MULTI_FINE,
     STR_SPAN_WIDTH_MULTI_1_2,
     STR_SPAN_SPAN,
@@ -4042,7 +4068,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2742
+#define STR_N_BASE 2768
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4080,6 +4106,32 @@ enum str_id {
 #define STR_SVIEW_SPEC_EN "SPEC"
 #define STR_SVIEW_WF_EN "WF"
 #define STR_SVIEW_3D_EN "3D"
+#define STR_SLOOK_SET_EN "SET"
+#define STR_SLOOK_TITLE_EN "SCOPE SET"
+#define STR_SLOOK_REF_EN "REF"
+#define STR_SLOOK_STRENGTH_EN "COLOR GAIN"
+#define STR_SLOOK_SPEED_EN "SPEED"
+#define STR_SLOOK_COLOR_EN "COLOR"
+#define STR_SLOOK_SIZE_EN "SPECTRUM"
+#define STR_SLOOK_AVERAGE_EN "AVERAGE"
+#define STR_SLOOK_TRACE_EN "TRACE"
+#define STR_SLOOK_PEAK_EN "PEAK HOLD"
+#define STR_SLOOK_FAST_EN "FAST"
+#define STR_SLOOK_MID_EN "MID"
+#define STR_SLOOK_SLOW_EN "SLOW"
+#define STR_SLOOK_THEME_EN "THEME"
+#define STR_SLOOK_BLUE_EN "BLUE"
+#define STR_SLOOK_RAINBOW_EN "RAINBOW"
+#define STR_SLOOK_AMBER_EN "AMBER"
+#define STR_SLOOK_GREEN_EN "GREEN"
+#define STR_SLOOK_GREY_EN "GRAY"
+#define STR_SLOOK_SMALL_EN "SMALL"
+#define STR_SLOOK_LARGE_EN "LARGE"
+#define STR_SLOOK_FILL_LINE_EN "FILL+LINE"
+#define STR_SLOOK_FILL_EN "FILL"
+#define STR_SLOOK_LINE_EN "LINE"
+#define STR_SLOOK_FULL_EN "FULL"
+#define STR_SLOOK_RESET_EN "RESET"
 #define STR_SPAN_WIDTH_MULTI_FINE_EN "WIDTH (MULTI)  FINE"
 #define STR_SPAN_WIDTH_MULTI_1_2_EN "WIDTH (MULTI)  1-2-5"
 #define STR_SPAN_SPAN_EN "SPAN"
@@ -8114,6 +8166,32 @@ static const char *const lang_key_names[STR_N] = {
     "SVIEW_SPEC",
     "SVIEW_WF",
     "SVIEW_3D",
+    "SLOOK_SET",
+    "SLOOK_TITLE",
+    "SLOOK_REF",
+    "SLOOK_STRENGTH",
+    "SLOOK_SPEED",
+    "SLOOK_COLOR",
+    "SLOOK_SIZE",
+    "SLOOK_AVERAGE",
+    "SLOOK_TRACE",
+    "SLOOK_PEAK",
+    "SLOOK_FAST",
+    "SLOOK_MID",
+    "SLOOK_SLOW",
+    "SLOOK_THEME",
+    "SLOOK_BLUE",
+    "SLOOK_RAINBOW",
+    "SLOOK_AMBER",
+    "SLOOK_GREEN",
+    "SLOOK_GREY",
+    "SLOOK_SMALL",
+    "SLOOK_LARGE",
+    "SLOOK_FILL_LINE",
+    "SLOOK_FILL",
+    "SLOOK_LINE",
+    "SLOOK_FULL",
+    "SLOOK_RESET",
     "SPAN_WIDTH_MULTI_FINE",
     "SPAN_WIDTH_MULTI_1_2",
     "SPAN_SPAN",

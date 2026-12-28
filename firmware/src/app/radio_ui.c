@@ -110,6 +110,8 @@
 #include "scope.h"
 #include "scope_scale.h"
 #include "scope_view.h"
+#include "scope_look.h"
+#include "scope_panel.h"
 #include "scan_ui.h"
 #include "scope_rx.h"
 #include "smeter.h"
@@ -1822,6 +1824,9 @@ static void scope_apply(void)
 
         settings_get(&s);
         ui_scope_set_auto(scope, !s.scope3d_plain);
+        _Static_assert(sizeof s.scope_look == SLK_N, "a byte for each choice");
+        ui_scope_set_look(scope, (const struct scope_look *)s.scope_look);
+        ui_scope_set_full(scope, s.scope_expd == 2);
     }
     scope_scale_saved(&ref, &db_row);
     ui_scope_set_scale(scope, ref, db_row);
@@ -1895,15 +1900,94 @@ static void scope_next_view(void)
     scope_set_view(scope_view_next(scope_view()));
 }
 
+/* ------------------------------------------------------------ SCOPE SET */
+
+/* the panel's rows (ui/scope_panel.h): REF, then scope_look.h's */
+static const char *sset_name(int i)
+{
+    return i ? scope_look_name(i - 1) : tr(STR_SLOOK_REF);
+}
+
+static const char *sset_value(int i, char *buf)
+{
+    struct settings s;
+    int ref, db_row;
+
+    settings_get(&s);
+    if (i)
+        return scope_look_text((const struct scope_look *)s.scope_look, i - 1, buf);
+    scope_scale_saved(&ref, &db_row);
+    lv_snprintf(buf, 16, "%s%d dB", ref > 0 ? "+" : "", ref);
+    return buf;
+}
+
+static void sset_step(int i, int d)
+{
+    struct settings s;
+    int ref, db_row;
+
+    settings_get(&s);
+    if (i) {
+        if (!scope_look_step((struct scope_look *)s.scope_look, i - 1, d))
+            return;
+    } else {
+        scope_scale_saved(&ref, &db_row);
+        ref += d;
+        if (ref < -SCOPE_REF_MAX || ref > SCOPE_REF_MAX)
+            return;
+        s.scope_ref = (int8_t)ref;
+    }
+    settings_set(&s);
+    scope_apply();
+}
+
+/* the scope over the soft keys too; again: enlarged, as EXPD */
+static int sset_full(int toggle)
+{
+    struct settings s;
+
+    settings_get(&s);
+    if (toggle) {
+        s.scope_expd = s.scope_expd == 2 ? 1 : 2;
+        settings_set(&s);
+        scope_apply();
+        ui_layout_update();             /* the panels that go with its size */
+    }
+    return s.scope_expd == 2;
+}
+
+static void sset_reset(void)
+{
+    struct settings s;
+
+    settings_get(&s);
+    memset(s.scope_look, 0, sizeof s.scope_look);
+    s.scope_ref = 0;
+    settings_set(&s);
+    scope_apply();
+}
+
+static const struct ui_scope_panel scope_set = { sset_name, sset_value, sset_step, sset_full, sset_reset };
+
+/* the popup's tile: a view, or the one after them, SET */
+static void scope_view_chosen(int i)
+{
+    if (i < SCOPE_VIEWS)
+        scope_set_view(i);
+    else
+        ui_scope_panel_open(&scope_set);
+}
+
 /* the view chip in the scope's header: the four views in a popup, the
- * one touched shown */
+ * one touched shown, and SET */
 static void scope_view_tapped(void)
 {
-    static const char *names[SCOPE_VIEWS];
+    static const char *names[SCOPE_VIEWS + 1];
 
     for (int i = 0; i < SCOPE_VIEWS; i++)
         names[i] = scope_view_name(i);
-    ui_view_popup_open(names, SCOPE_VIEWS, scope_view(), scope_set_view);
+    names[SCOPE_VIEWS] = tr(STR_SLOOK_SET);
+    ui_view_popup_open(names, SCOPE_VIEWS + 1, scope_view(), scope_view_chosen);
 }
 
 /* ------------------------------------------------------------ RDS */
@@ -3442,6 +3526,7 @@ void radio_ui_update(void)
         }
         ui_scope_set_span(scope, centre, (uint32_t)khz * 1000, fix);
         ui_scope_set_tuning(scope, rx);
+        ui_scope_set_tx(scope, txfreq_split() ? txfreq_split_hz() : 0);
         /* the receive passband, for the 3D view's lane and its flag */
         {
             int lo, hi, f = filter_now();
