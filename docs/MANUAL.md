@@ -110,13 +110,13 @@ this version as an online update ([Updating](#updating)).
 | Setup wizard | Page checked on the radio | Pages for the digital voice IDs and the accounts ([Setup Wizard](#set--setup-wizard)) |
 | Wi-Fi password | Tested on the radio | Typed as stars, with SHOW and HIDE ([WLAN Set](#set--wlan-set)) |
 | Call lookup | PC-tested | QRZ and HamQTH, with your own login, OFF at first ([Who is this station?](#who-is-this-station)) |
-| Log uploads | PC-tested | LOG SEND also to QRZ, eQSL and HamQTH, each OFF at first. Wavelog and Club Log have a page but cannot be reached yet ([Sending your log](#sending-to-qrz-eqsl-hamqth-and-wavelog)) |
+| Log uploads | PC-tested | LOG SEND also to QRZ, eQSL, HamQTH and your own Wavelog, each OFF at first. Club Log has a page but cannot be reached yet ([Sending your log](#sending-to-qrz-eqsl-hamqth-and-wavelog)) |
 | Heard Map | PC-tested | The stations that heard you, on the CLOCK map. OFF at first ([SET > Function](#set--function)) |
 | TUNER | PC-tested | A page for the ATU-10 antenna tuner. It does not transmit yet ([TUNER](#tuner)) |
 | Online update | PC-tested | Can take a release of this size, from rc.2 on ([Online update](#online-update)) |
 | Battery and memories | PC-tested | External DC charges with Icom's own limits; the battery percentage stays still while you transmit; memories from Open705 0.8.0 are read |
 
-**Not in this release:** Club Log and Wavelog uploads; AllStar and EchoLink (their tiles
+**Not in this release:** Club Log uploads; AllStar and EchoLink (their tiles
 say so); following DMR and NXDN trunked systems; talking on P25 reflectors.
 
 ### What rc.1 brought
@@ -1450,9 +1450,10 @@ the radio** (heard after a power-on, December 2026).
 - Time Zone, Local Time, Date (UTC), Time (UTC), GPS Time Sync: read only.
   GPS Time Sync says where the time shown comes from: *from the GPS* or *runs
   on, GPS lost 60 s* (up to 12 hours).
-  **After switch-on there is no time until the GPS has it.** ShackBox can also
-  show *from the clock chip* or *clock chip, zone unknown*, but on our radio the
-  clock chip did not answer it, so do not count on it.
+  After switch-on the time comes *from the clock chip* until the GPS has it.
+  The very first time, ShackBox shows *clock chip, zone unknown* and no time:
+  let the GPS get a fix once, and it knows from then on. If you change the
+  clock in the stock firmware, let the GPS get a fix again.
 - NTP Function: "not yet".
 
 Status: Time Set **Tested on the radio** (earlier build); Auto (GPS):
@@ -4661,9 +4662,10 @@ The release notes have the full list.
   have not been proven on our radio. Keep a card reader at hand.
 - **The Wi-Fi module sometimes restarts by itself** and joins again. We are
   looking for the cause.
-- **The time comes from the GPS.** The radio's clock chip did not answer
-  ShackBox on our radio, so the clock and the log have no time until the GPS
-  does. Indoors that can take minutes.
+- **FT8, JS8, satellites and the online update take the time from the GPS
+  only.** Indoors a fix can take minutes. The clock and the log use the
+  radio's clock chip until then; a contact logged on it is marked "check
+  time".
 - **REV:** switch it off before you switch off the radio or open an app.
 - **Transmit protections (heat, battery, supply voltage, time-out)** are
   tested on a computer. Keep key-ups short and do not leave the radio
@@ -4997,9 +4999,10 @@ there. **Sending** on the page before must be ON too.
 **Not yet tried at a real service.** The pages were tried on a computer only.
 The radio sends a login only to a server it could check, so SET > WLAN Set >
 **Root certificates** must be ON, with Wi-Fi joined. This release carries the
-certificates for QRZ, eQSL and HamQTH. A Wavelog server is your own, and the
-radio has no certificate matched to it yet: SEND then says that it could not
-check the server, and nothing is sent.
+certificates for QRZ, eQSL and HamQTH. A Wavelog server is your own: the radio
+can check it if its certificate comes from Let's Encrypt, as most do. With
+another certificate SEND says that it could not check the server, and nothing
+is sent.
 
 1. Touch the service, then **LOGIN**, and type what it asks for:
 
