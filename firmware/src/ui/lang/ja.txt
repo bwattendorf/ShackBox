@@ -3078,6 +3078,18 @@ MORSE_BOOK_AT=%s: 第%d章から
 MORSE_BOOK_END=本の終わり: PLAYで最初から
 MORSE_BOOK_PAUSED=一時停止: PLAYでこの文から続行
 
+# src/app/lookup_ui.c: SET > Function > Lookup Logins
+LOGIN_TITLE=照会ログイン
+LOGIN_QRZ_USER=QRZ ユーザー名
+LOGIN_QRZ_PASS=QRZ パスワード
+LOGIN_HAMQTH_USER=HamQTH ユーザー名
+LOGIN_HAMQTH_PASS=HamQTH パスワード
+LOGIN_SET=保存済み
+LOGIN_NONE=未設定
+LOGIN_SAVED=カードに保存しました
+LOGIN_NOT_SAVED=保存できません。カードを確認してください
+LOGIN_HOW=項目に触れて入力します。カードのLOOKUP.TXTに保存し、確認できた接続で本人のサイトだけに送ります。
+
 # FM/DV repeater duplex: as the stock IC-705 shows them
 RADIO_DUP=DUP
 RADIO_REV=REV

@@ -2768,6 +2768,21 @@ int lookup_net_busy(void)
     return 0;
 }
 
+static int fake_logins;
+int lookup_net_put(int svc, int pass, const char *value)
+{
+    (void)value;
+    fake_logins |= 1 << (2 * svc + pass);
+    return 0;
+}
+void lookup_net_look(void)
+{
+}
+int lookup_net_logins(int *have)
+{
+    *have = fake_logins;
+    return LOOKUP_PUT_OK;
+}
 void lookup_net_report(void)
 {
     say("lookup: not in the simulator\n");

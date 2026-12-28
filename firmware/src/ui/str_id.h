@@ -2310,6 +2310,16 @@ enum str_id {
     STR_STN_CARD_ONLY,
     STR_MENU_MY_CALL_FROM_STATION,
     STR_MENU_MY_CALL_OWN,
+    STR_LOGIN_TITLE,
+    STR_LOGIN_QRZ_USER,
+    STR_LOGIN_QRZ_PASS,
+    STR_LOGIN_HAMQTH_USER,
+    STR_LOGIN_HAMQTH_PASS,
+    STR_LOGIN_SET,
+    STR_LOGIN_NONE,
+    STR_LOGIN_SAVED,
+    STR_LOGIN_NOT_SAVED,
+    STR_LOGIN_HOW,
     STR_RADIO_DUP,
     STR_RADIO_REV,
     STR_RADIO_WX,
@@ -3929,7 +3939,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2629
+#define STR_N_BASE 2639
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -6237,6 +6247,16 @@ enum str_id {
 #define STR_STN_CARD_ONLY_EN "Saved answers from the card, each as its service gave it."
 #define STR_MENU_MY_CALL_FROM_STATION_EN "from My Station"
 #define STR_MENU_MY_CALL_OWN_EN "own"
+#define STR_LOGIN_TITLE_EN "Lookup Logins"
+#define STR_LOGIN_QRZ_USER_EN "QRZ user name"
+#define STR_LOGIN_QRZ_PASS_EN "QRZ password"
+#define STR_LOGIN_HAMQTH_USER_EN "HamQTH user name"
+#define STR_LOGIN_HAMQTH_PASS_EN "HamQTH password"
+#define STR_LOGIN_SET_EN "saved"
+#define STR_LOGIN_NONE_EN "not set"
+#define STR_LOGIN_SAVED_EN "Saved on the card"
+#define STR_LOGIN_NOT_SAVED_EN "Not saved: check the card and try again"
+#define STR_LOGIN_HOW_EN "Touch one to type it. Kept on the card in LOOKUP.TXT and sent only to its own site, over a checked link. Call Lookup must be ON."
 #define STR_RADIO_DUP_EN "DUP"
 #define STR_RADIO_REV_EN "REV"
 #define STR_RADIO_WX_EN "WX"
@@ -10158,6 +10178,16 @@ static const char *const lang_key_names[STR_N] = {
     "STN_CARD_ONLY",
     "MENU_MY_CALL_FROM_STATION",
     "MENU_MY_CALL_OWN",
+    "LOGIN_TITLE",
+    "LOGIN_QRZ_USER",
+    "LOGIN_QRZ_PASS",
+    "LOGIN_HAMQTH_USER",
+    "LOGIN_HAMQTH_PASS",
+    "LOGIN_SET",
+    "LOGIN_NONE",
+    "LOGIN_SAVED",
+    "LOGIN_NOT_SAVED",
+    "LOGIN_HOW",
     "RADIO_DUP",
     "RADIO_REV",
     "RADIO_WX",

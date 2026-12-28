@@ -3071,6 +3071,18 @@ MORSE_BOOK_PAUSED=Paused: PLAY goes on from this sentence
 MENU_MY_CALL_FROM_STATION=from My Station
 MENU_MY_CALL_OWN=own
 
+# src/app/lookup_ui.c: SET > Function > Lookup Logins
+LOGIN_TITLE=Lookup Logins
+LOGIN_QRZ_USER=QRZ user name
+LOGIN_QRZ_PASS=QRZ password
+LOGIN_HAMQTH_USER=HamQTH user name
+LOGIN_HAMQTH_PASS=HamQTH password
+LOGIN_SET=saved
+LOGIN_NONE=not set
+LOGIN_SAVED=Saved on the card
+LOGIN_NOT_SAVED=Not saved: check the card and try again
+LOGIN_HOW=Touch one to type it. Kept on the card in LOOKUP.TXT and sent only to its own site, over a checked link. Call Lookup must be ON.
+
 # FM/DV repeater duplex (drivers/duplex.h): the FUNC popup tiles, SET > Function rows
 RADIO_DUP=DUP
 RADIO_REV=REV

@@ -1155,8 +1155,10 @@ are shown beside it. They are never typed in for you.
 this one call over Wi-Fi, with your own login, and saves the answer on the card.
 It is OFF until you set it up:
 
-1. On a PC, make the file `\SHACKBOX\CONFIG\LOOKUP.TXT` on the card, with the
-   login you have (one service is enough):
+1. SET > Function > **Lookup Logins**: touch a row and type your QRZ or HamQTH
+   user name, then its password (stars, SHOW shows it). One service is enough.
+   PC-tested. Or, on a PC, make the file `\SHACKBOX\CONFIG\LOOKUP.TXT` on the
+   card:
 
    ```
    QRZ_USER=your user name
@@ -1277,6 +1279,7 @@ The rows, top to bottom:
 | **PSKReporter** | Reports the stations your decoders hear to the PSKReporter map over Wi-Fi, OFF by default ([PSKReporter](#pskreporter)) | PC-tested, radio check pending |
 | **Heard Map** | Draws on the CLOCK map the stations that reported your call to wspr.live and PSKReporter in the last 2 hours, OFF by default. Needs Wi-Fi, your call and locator, the time, and SET > WLAN Set > Root certificates ON. Each site is asked every 5 minutes at most, less often after a failure; only your call is sent | PC-tested, radio check pending |
 | **Call Lookup** | LOOK UP on a station's page asks QRZ, then HamQTH, with your own login, OFF by default ([The station page](#who-is-this-station)) | PC-tested, radio check pending |
+| **Lookup Logins** | Your QRZ and HamQTH user names and passwords for Call Lookup, typed on the radio and kept in `LOOKUP.TXT` on the card; the page says only whether each is saved | PC-tested, radio check pending |
 | **FPGA** | Stock or ShackBox ("ShackBox (test)" when the card's `FPGATEST.BIN` is not this release's), used at the next start; it offers a restart. ShackBox's is the default when `FPGATEST.BIN` is on the card (a saved Stock stays Stock). Transmit works on Stock and on this release's ShackBox design. The USB console's `fpga stock` does not switch a running radio: it answers with a pointer to this row and a restart | Tested on the radio (receive, December 2026 builds) |
 | **FPGA Running** | Which FPGA runs now; a touch offers the restart | Tested on the radio (December 2026 builds) |
 | **TX on Test FPGA** | Greyed ("-") on Stock and on this release's ShackBox design, which need no question. On any other `FPGATEST.BIN`: allows transmit until the next start (asks you to confirm), for a dummy-load test only, never on the air | Transmit: bench only |

@@ -17,8 +17,61 @@ static int zero(void)
     return 1;
 }
 
+/* a login typed on the radio into the file */
+static void put(void)
+{
+    char t[LOOKUP_CFG_FILE_MAX + 1] = "# mine\r\nqrz_user = OLD\nNOTE=x\nQRZ_USER=OLD2\nHAMQTH_PASSWORD=h h \nlast";
+    struct lookup_login l;
+    char small[40] = "NOTE=x\n", was[40];
+    int n = (int)strlen(t);
+
+    CHECK_EQ(lookup_cfg_have(t, n), 1 | 8);
+    n = lookup_cfg_put(t, n, LOOKUP_CFG_FILE_MAX, 0, 0, " W1AW ");
+    CHECK(n > 0);
+    t[n] = 0;
+    CHECK_STR(t, "# mine\r\nNOTE=x\nHAMQTH_PASSWORD=h h \nlast\r\nQRZ_USER=W1AW\r\n");
+    CHECK_EQ(lookup_cfg_login(t, n, 0, &l), 0);
+    n = lookup_cfg_put(t, n, LOOKUP_CFG_FILE_MAX, 0, 1, " p=#w ");
+    CHECK(n > 0);
+    CHECK_EQ(lookup_cfg_login(t, n, 0, &l), 1);
+    CHECK_STR(l.user, "W1AW");
+    CHECK_STR(l.pass, " p=#w ");        /* a password's blanks are its own */
+    CHECK_EQ(lookup_cfg_have(t, n), 1 | 2 | 8);
+    n = lookup_cfg_put(t, n, LOOKUP_CFG_FILE_MAX, 1, 0, "w1aw");
+    CHECK_EQ(lookup_cfg_login(t, n, 1, &l), 1);
+    CHECK_STR(l.pass, "h h ");
+    CHECK_EQ(lookup_cfg_have(t, n), 15);
+    /* again and again: it does not grow */
+    for (int i = 0, was_n = 0; i < 20; i++) {
+        n = lookup_cfg_put(t, n, LOOKUP_CFG_FILE_MAX, i & 1, i >> 1 & 1, "same length");
+        if (i >= 4)
+            CHECK_EQ(n, was_n);
+        if (i >= 3)
+            was_n = n;
+    }
+    CHECK_EQ(lookup_cfg_have(t, n), 15);
+    /* a new file, and one with a PC editor's mark */
+    memset(t, 0, sizeof t);
+    n = lookup_cfg_put(t, 0, LOOKUP_CFG_FILE_MAX, 1, 1, "x");
+    t[n] = 0;
+    CHECK_STR(t, "HAMQTH_PASSWORD=x\r\n");
+    memcpy(t, "\xEF\xBB\xBFQRZ_USER=A\n", 14);
+    n = lookup_cfg_put(t, 14, LOOKUP_CFG_FILE_MAX, 0, 0, "B");
+    t[n] = 0;
+    CHECK_STR(t, "\xEF\xBB\xBFQRZ_USER=B\r\n");
+    /* refused: the text as it was */
+    memcpy(was, small, sizeof was);
+    CHECK_EQ(lookup_cfg_put(small, 7, 30, 1, 1, "too long for it"), -1);
+    CHECK_EQ(lookup_cfg_put(small, 7, 40, 0, 0, ""), -1);
+    CHECK_EQ(lookup_cfg_put(small, 7, 40, 0, 0, "  "), -1);
+    CHECK_EQ(lookup_cfg_put(small, 7, 40, 0, 0, "a\nb"), -1);
+    CHECK_EQ(lookup_cfg_put(small, 7, 40, 2, 0, "a"), -1);
+    CHECK(!memcmp(was, small, sizeof was));
+}
+
 int main(void)
 {
+    put();
     static const char both[] = "# mine\r\nQRZ_USER=Q0TEST\r\nQRZ_PASSWORD=a=b c \r\n\r\nhamqth_user =  q1test \nHamQTH_Password=x";
     char t[300];
 

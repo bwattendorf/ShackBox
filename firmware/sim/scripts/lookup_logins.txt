@@ -1,0 +1,43 @@
+# SET > Function > Lookup Logins (app/lookup_ui.h): the page, a user name
+# typed, the password's stars and SHOW, EXIT a step at a time.
+utc 2026-12-27 18:00:00
+radio 14074000 USB
+wait 1000
+ui key MENU
+wait 300
+ui touch 425 180
+wait 300
+ui dial MAIN 4
+wait 300
+ui key MULTI_push
+wait 500
+ui dial MAIN 400
+wait 400
+shot lgn_01_row.png
+ui key MULTI_push
+wait 600
+fit
+shot lgn_02_page.png
+ui touch 200 70
+wait 500
+fit
+shot lgn_03_user.png
+ui key EXIT
+wait 300
+ui touch 200 112
+wait 500
+ui touch 70 140
+wait 200
+ui touch 120 140
+wait 200
+fit
+shot lgn_04_stars.png
+ui touch 430 86
+wait 300
+shot lgn_05_show.png
+ui key EXIT
+wait 400
+shot lgn_06_back.png
+ui key EXIT
+wait 400
+shot lgn_07_function.png

@@ -18,4 +18,14 @@ struct lookup_login {
  * counts. */
 int lookup_cfg_login(const char *text, int n, int service, struct lookup_login *out);
 
+/* which of them @text has: a bit each, the user name of @service at
+ * 2 * service, its password at the next */
+int lookup_cfg_have(const char *text, int n);
+
+/* @text (@n bytes, room for @room) with @service's user name (@pass 0) or
+ * password (1) now @value: every other line stays, its own go. The new
+ * length, or -1: no value that lookup_cfg_login would take, or no room; the
+ * text is then as it was */
+int lookup_cfg_put(char *text, int n, int room, int service, int pass, const char *value);
+
 #endif
