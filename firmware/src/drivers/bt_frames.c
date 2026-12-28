@@ -108,6 +108,16 @@ int bt_cmd_known(uint8_t cmd)
     return cmd < 0x20 && bits[cmd >> 3] >> (cmd & 7) & 1;
 }
 
+int bt_link_headset(const uint8_t *data, int n, const uint8_t *const *other, int nother)
+{
+    if (n < 6)
+        return 1;
+    for (int i = 0; i < nother; i++)
+        if (!memcmp(data, other[i], 6))
+            return 0;
+    return 1;
+}
+
 /* ------------------------------------------------------------ a search */
 
 static void name_copy(char *out, const uint8_t *in, int n)

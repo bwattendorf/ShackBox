@@ -57,6 +57,13 @@ void bt_frame_text(char *out, int size, int in, uint8_t cmd, const uint8_t *data
  * are logged in full whether "bt log" is on or not. */
 int bt_cmd_known(uint8_t cmd);
 
+/* A "16" or "17" (a link made, a link lost), its data @data (the address
+ * first): 1 if it is the headset's, 0 if another paired device's: a phone
+ * or computer that comes or goes says nothing of the headset. @other:
+ * the paired devices that are no headset, @nother addresses. Too short for
+ * an address, or an address not among them: the headset's, as before. */
+int bt_link_headset(const uint8_t *data, int n, const uint8_t *const *other, int nother);
+
 /* ---- a search */
 #define BT_FOUND_MAX 10         /* stock keeps 10 too */
 #define BT_NAME_MAX 16          /* the module sends 16 at most */

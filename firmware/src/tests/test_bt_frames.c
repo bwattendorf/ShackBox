@@ -392,8 +392,25 @@ static void asking(void)
     }
 }
 
+/* a 16 / 17: the headset's, or a paired phone's */
+static void links(void)
+{
+    static const uint8_t phone[6] = { 1, 2, 3, 4, 5, 6 }, pc[6] = { 9, 8, 7, 6, 5, 4 };
+    const uint8_t *const other[] = { phone, pc };
+    const uint8_t from_phone[] = { 1, 2, 3, 4, 5, 6, 2 }, from_pc[] = { 9, 8, 7, 6, 5, 4 };
+    const uint8_t from_headset[] = { 1, 2, 3, 4, 5, 7, 0 };
+
+    CHECK(!bt_link_headset(from_phone, 7, other, 2));
+    CHECK(!bt_link_headset(from_pc, 6, other, 2));
+    CHECK(bt_link_headset(from_headset, 7, other, 2));
+    CHECK(bt_link_headset(from_phone, 7, other, 0));    /* no list yet: as before */
+    CHECK(bt_link_headset(from_phone, 5, other, 2));    /* no whole address */
+    CHECK(bt_link_headset(from_phone, 0, other, 2));
+}
+
 int main(void)
 {
+    links();
     decoding();
     addresses();
     log_text();

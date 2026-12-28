@@ -179,6 +179,18 @@ static void log_frame(int in, uint8_t cmd, const uint8_t *data, int n)
         LOGI("BT > %02x%s", cmd, hex);
 }
 
+/* a 16's or 17's data: the headset's link, not another paired device's */
+static int link_of_headset(const uint8_t *data, int n)
+{
+    const uint8_t *other[BT_DEVS];
+    int k = 0;
+
+    for (int i = 0; i < bt.paired && i < BT_DEVS; i++)
+        if (!BT_IS_HEADSET(&bt.dev[i]))
+            other[k++] = bt.dev[i].addr;
+    return bt_link_headset(data, n, other, k);
+}
+
 /* A frame to the module: FE F1 @cmd @data FD, data escaped */
 void bt_send(uint8_t cmd, const uint8_t *data, int n)
 {
@@ -504,6 +516,12 @@ static void handle(int n)
     case 0x16:                              /* a device connected (16 addr 00) or not */
     case 0x17:                              /* the link lost [inferred] */
         bt.link_events++;
+        if (n - 2 <= (int)sizeof bt.link) {
+            memcpy(bt.link, frame + 2, (unsigned)(n - 2));
+            bt.link_n = n - 2;
+        }
+        if (!link_of_headset(frame + 2, n - 2))
+            break;                          /* a phone's or computer's: the headset stays as it is */
         bt.links++;
         bt.ptt = 0;
         bt.connected = cmd == 0x16 && frame[n - 1] == 0;
@@ -512,10 +530,6 @@ static void handle(int n)
         conn_tries = 0;                     /* lost: connects again, */
         conn_t0 = ticks();                  /* the first LOST_WAIT_MS from now */
         conn_lost = 1;
-        if (n - 2 <= (int)sizeof bt.link) {
-            memcpy(bt.link, frame + 2, (unsigned)(n - 2));
-            bt.link_n = n - 2;
-        }
         break;
     default:
         break;
