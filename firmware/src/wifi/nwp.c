@@ -217,6 +217,7 @@ static int xfer(uint8_t out)
 }
 
 static struct nwp_sync sync, before;     /* the last message's, and the one before it */
+static uint32_t told_at;                /* ticks() at the end of the last command sent */
 
 const struct nwp_sync *nwp_sync(int older)
 {
@@ -273,6 +274,8 @@ int nwp_if_write(Fd_t fd, unsigned char *buf, int len)
             break;
         }
     set_pin(4, SS, 1);
+    if (len > 4)                        /* not the pattern alone that asks for a message */
+        told_at = ticks();
     return i;
 }
 
@@ -304,9 +307,17 @@ int nwp_irq_line(void)
  * message's first words are gone, one word of its header comes for ever, and
  * the driver stops with error 3 [radio, 2026-12-28: 6 starts of 40] */
 #define SETTLE_US 50
+/* Still 1 start of 24 with those 50 us (#135): its log has a command sent to
+ * the module in the very millisecond the message was asked for. So a command
+ * gets longer, from its last byte. A guess from that log: to be seen on a radio. */
+#define SETTLE_TOLD_US 300
 static void settle(void)
 {
-    for (uint32_t t0 = ticks(); ticks() - t0 < TICKS_PER_MS * SETTLE_US / 1000;)
+    uint32_t t0 = ticks();
+
+    while (ticks() - t0 < TICKS_PER_MS * SETTLE_US / 1000)
+        ;
+    while (ticks() - told_at < TICKS_PER_MS * SETTLE_TOLD_US / 1000)
         ;
 }
 
