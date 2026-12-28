@@ -298,12 +298,26 @@ int nwp_irq_line(void)
     return powered && (PPR(2) & IRQ) != 0;
 }
 
+/* The module raises its line a moment before it is ready to send. Answered at
+ * once, as a polled line can be (TI's ports have an interrupt and a task
+ * switch between), it misses the pattern that asks for the message: the
+ * message's first words are gone, one word of its header comes for ever, and
+ * the driver stops with error 3 [radio, 2026-12-28: 6 starts of 40] */
+#define SETTLE_US 50
+static void settle(void)
+{
+    for (uint32_t t0 = ticks(); ticks() - t0 < TICKS_PER_MS * SETTLE_US / 1000;)
+        ;
+}
+
 /* the "interrupt": the driver's handler while the line is high and it
  * takes interrupts (it masks them until it has read the message) */
 static void irq_poll(void)
 {
-    if (irq_handler && !irq_masked && nwp_irq_line())
+    if (irq_handler && !irq_masked && nwp_irq_line()) {
+        settle();
         irq_handler(irq_value);
+    }
 }
 
 void nwp_poll(void)

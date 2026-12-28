@@ -4660,8 +4660,6 @@ The release notes have the full list.
 - **Much of this release was tested on a computer only.** What the card apps
   decode, LOG SEND, call lookup, the hotspot's networks and the online update
   have not been proven on our radio. Keep a card reader at hand.
-- **The Wi-Fi module sometimes restarts by itself** and joins again. We are
-  looking for the cause.
 - **FT8, JS8, satellites and the online update take the time from the GPS
   only.** Indoors a fix can take minutes. The clock and the log use the
   radio's clock chip until then; a contact logged on it is marked "check
