@@ -165,10 +165,71 @@ static void test_cancel(void)
     CHECK_EQ(host_heap_used, used);
 }
 
+/* a big file in parts, from any byte, in any order; its end; changed
+ * between two parts; no such file */
+static void test_parts(void)
+{
+    static uint8_t big_one[300001] __attribute__((aligned(4)));
+    uint32_t at, c, size, seed = 5;
+    size_t used = host_heap_used;
+
+    for (uint32_t i = 0; i < sizeof big_one; i++)
+        big_one[i] = (uint8_t)(i * 7 + (i >> 8) * 31 + (i >> 16));
+    CHECK_EQ(fat_find_in(0, SDP_NEW_HOME, 1, &at, &size), 0);
+    CHECK_EQ(fat_find_in(at, SDP_D_APPDATA, 1, &at, &size), 0);
+    CHECK_EQ(fat_find_in(at, "MY_NOTES", 1, &at, &size), 0);
+    CHECK_EQ(fat_write(at, "BIG.WAD", big_one, sizeof big_one, 0x5B87, 0), 0);
+    for (int i = 0; i < 400; i++) {
+        uint32_t from, n, want;
+
+        seed = seed * 1103515245u + 12345;
+        from = (seed >> 4) % (sizeof big_one + 2000);
+        seed = seed * 1103515245u + 12345;
+        n = i % 5 == 4 ? KIT_FILE_MAX : 1 + (seed >> 8) % 3000;
+        if (i % 7 == 0)
+            from &= ~511u;
+        want = from >= sizeof big_one ? 0 : sizeof big_one - from < n ? (uint32_t)sizeof big_one - from : n;
+        memset(back, 'x', sizeof back);
+        CHECK_EQ(kit_file_read_at("BIG.WAD", from, back, n), 0);
+        CHECK_EQ(turns(), KIT_FILE_DONE);
+        CHECK_EQ(kit_file_len(), want);
+        CHECK_EQ(kit_file_size(), sizeof big_one);
+        CHECK(!memcmp(back, big_one + from, want));
+        CHECK_EQ(back[want], 'x');
+    }
+    CHECK_EQ(got("BIG.WAD", KIT_FILE_MAX), KIT_FILE_TOO_BIG);   /* whole: as before */
+    /* written again between two parts: the new one's bytes */
+    CHECK_EQ(saved("NEW.BIN", 40000), KIT_FILE_DONE);
+    CHECK_EQ(kit_file_read_at("NEW.BIN", 39000, back, 5000), 0);
+    CHECK_EQ(turns(), KIT_FILE_DONE);
+    CHECK_EQ(kit_file_len(), 1000);
+    data[39000] ^= 0xFF;
+    CHECK_EQ(saved("NEW.BIN", 40000), KIT_FILE_DONE);
+    CHECK_EQ(kit_file_size(), 0);               /* a save has none */
+    CHECK_EQ(kit_file_read_at("NEW.BIN", 39000, back, 5000), 0);
+    CHECK_EQ(turns(), KIT_FILE_DONE);
+    CHECK(!memcmp(back, data + 39000, 1000));
+    data[39000] ^= 0xFF;
+    CHECK_EQ(kit_file_read_at("NO.WAD", 0, back, 100), 0);
+    CHECK_EQ(turns(), KIT_FILE_NONE);
+    CHECK_EQ(kit_file_read_at("BIG.WAD", 0, back, KIT_FILE_MAX + 1), -1);
+    CHECK_EQ(kit_file_read_at("BIG.WAD", 0, 0, 10), -1);
+    CHECK_EQ(kit_file_read_at("big.wad", 0, back, 10), -1);
+    /* the page closes first: not touched */
+    back[0] = 'x';
+    CHECK_EQ(kit_file_read_at("BIG.WAD", 100, back, 10), 0);
+    kit_file_cancel();
+    CHECK_EQ(turns(), KIT_FILE_IDLE);
+    CHECK_EQ(back[0], 'x');
+    CHECK_EQ(host_heap_used, used);
+    (void)c;
+}
+
 int main(void)
 {
     test_whole();
     test_refused();
     test_cancel();
+    test_parts();
     return check_done("kit_file");
 }

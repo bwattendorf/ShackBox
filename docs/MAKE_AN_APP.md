@@ -142,6 +142,7 @@ const struct app_def app_def = {
 | Frequency, mode, S-meter | `kit_rx_get`, `kit_rx_tune` | `kit_radio.h` |
 | Sound for a decoder | `kit_listen` | `kit_listen.h` |
 | A file on the card | `kit_file_read`, `kit_file_write` | `kit_file.h` |
+| A part of a big file | `kit_file_read_at`, `kit_file_size` | `kit_file.h` |
 | A decoder that is ready | acars, ale, cw, dsc, hell, navtex, nwrsame, psk, rtty, selcal, sstv, wefax, wwv | `shackbox_NAME.h` |
 
 Each header explains its functions. The screen is 480 x 272 and is drawn with
