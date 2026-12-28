@@ -25,6 +25,8 @@
 
 void call_alert_rx(const struct call *c, uint32_t hz);  /* the call now, or one that ended; often */
 void call_alert_update(uint32_t hz);    /* every turn of the screen, after those */
+struct ca_state;
+void call_alert_list(struct ca_state *out);              /* the GUI task: a copy of the list */
 void call_alert_open(void);             /* CALLS TO YOU, at the next update */
 int call_alert_input(const struct input_event *e);      /* 1 taken: the list is open */
 /* SET > Function's row: its value, and a touch on it */
