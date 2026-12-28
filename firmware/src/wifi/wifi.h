@@ -116,7 +116,8 @@ void wifi_nap(int on);
 int wifi_clients(void);                 /* any task: 1 a network console or TCI client is in */
 
 void wifi_off_wait(uint32_t ms);        /* switching off: the module stopped, as stock */
-void wifi_leave_wait(uint32_t ms);      /* "boot", "restart": stopped, left powered */
+void wifi_leave_wait(uint32_t ms);      /* "boot", "restart": stopped, left powered; to an
+                                         * app and back (remote_to_program): left joined (nwp_note.h) */
 
 /* @n (WIFI_RANDOM_MAX at most) bytes from the module's true random number
  * generator into @out, for a key: asked of the Wi-Fi task and waited for,

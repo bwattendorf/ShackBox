@@ -23,6 +23,7 @@ static void xTaskNotifyGive(TaskHandle_t t) {}
 #include "../wifi/nwp.c"
 
 /* the interrupts nwp.c touches */
+void nwp_note_drop(void) {}
 void irq_attach(unsigned id, void (*fn)(void), unsigned prio, enum irq_trigger trigger) {}
 void irq_detach(unsigned id) {}
 void irq_enable(unsigned id, int on) {}

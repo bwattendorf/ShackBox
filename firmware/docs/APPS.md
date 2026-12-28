@@ -104,6 +104,22 @@ memory is the staging area). `build.py` puts each app it builds in
    frequency and mode go back to the radio, and the page opens again.
    What the app handed back in the launch block is taken with it.
 
+## USB and Wi-Fi on the way
+
+Both go from program to program without a stop. Each has a note in RAM that
+BOOT.BIN leaves alone, good once and with a CRC: USB's at `RAM_USB_NOTE`
+(`drivers/usb.c` `usb_pass_on`), the Wi-Fi module's at `RAM_WIFI_NOTE`
+(`wifi/nwp_note.h`, `wifi/nwp_pass.c`). The program that leaves closes its own
+connections (web page, console, sockets) and the module stays joined, keeping
+the network by itself. The next one with Wi-Fi takes the driver's message
+count from the note and asks the module for its version, 1 second at most;
+no answer, or a wrong count, and the module is reset and joins as after a
+power-on. An app without Wi-Fi touches neither the note nor the module, so
+they pass through it to ShackBox; if the radio is switched off there, the kit
+stops the module first (`nwp_note_drop`). `restart`, `boot` and a fault stop
+the module as ever. Tested on the PC against TI's driver
+(`tests/test_nwp_pass.c`), not yet on a radio.
+
 ## The launch block
 
 4 KB at `RAM_LAUNCH` (0x209E8000), beside the hand-over (`lib/launch.h`

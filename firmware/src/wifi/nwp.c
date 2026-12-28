@@ -34,6 +34,7 @@
 #include "irq.h"
 #include "pins.h"
 #include "nwp.h"
+#include "nwp_note.h"
 #include <ti/drivers/net/wifi/simplelink.h>
 
 #define STBCR10     REG8(0xFCFE043C)
@@ -139,15 +140,38 @@ static void rspi1_off(void)
     (void)STBCR10;
 }
 
+static void irq_on(void)
+{
+    waiter = xTaskGetCurrentTaskHandle();
+    pins_gpio(2, IRQ);
+    pins_input(2, IRQ);
+    irq_attach(TINT29, tint_isr, IRQ_PRIO_DEFAULT, IRQ_EDGE);
+}
+
+/* the module as the program before left it, running (nwp_pass.c): its
+ * supply, NRESET and NHIB are not touched */
+void nwp_power_kept(void)
+{
+    irq_on();
+    rspi1_on();
+    powered = 1;
+    LOGI("module kept from the program before");
+}
+
+/* ... and it was no good: the next nwp_power(1) resets it */
+void nwp_power_lost(void)
+{
+    irq_detach(TINT29);
+    powered = 0;
+}
+
 void nwp_power(int on)
 {
     if (on == powered)
         return;
     if (on) {
-        waiter = xTaskGetCurrentTaskHandle();
-        pins_gpio(2, IRQ);
-        pins_input(2, IRQ);
-        irq_attach(TINT29, tint_isr, IRQ_PRIO_DEFAULT, IRQ_EDGE);
+        nwp_note_drop();                /* one handed on is started afresh: its note is worth nothing now */
+        irq_on();
         out_pin(2, NHIB, 0);
         out_pin(2, NRESET, 0);
         out_pin(2, PWS, 1);
@@ -406,12 +430,21 @@ int nwp_random(uint8_t *out, int n)
     return 0;
 }
 
+static uint32_t limit;                  /* ms a wait takes at most; 0: what it asks */
+
+void nwp_limit(uint32_t ms)
+{
+    limit = ms;
+}
+
 /* the driver waits for @obj (a count) up to @ms: meanwhile the NWP's
  * messages are read and the driver's queued work runs. 0 when it came. */
 int nwp_sync_wait(volatile uint32_t *obj, uint32_t ms)
 {
     uint32_t t0 = nwp_ms();
 
+    if (limit && ms > limit)
+        ms = limit;
     for (;;) {
         if (*obj) {
             (*obj)--;

@@ -990,9 +990,13 @@ started from APPS) draws the same bar, so the battery and the Wi-Fi sign
 are there too while the app runs. The Wi-Fi sign shows only in an app that
 uses Wi-Fi (for example WEATHER); an app that has no network draws none.
 An app is a program of its own, so the radio's web page and network console
-are away while one runs; back in ShackBox the Wi-Fi joins again by itself in
-some 5 to 10 seconds. If its module does not start then, it is tried again
-after 30 seconds, and on, without a touch.
+are away while one runs. The radio itself stays on your Wi-Fi network: the
+connection is handed to the app and back, as the USB connection is, so back
+in ShackBox the page is there again without joining anew. (New in rc.3 and
+**PC-tested**: not yet tried on a radio.) If the network went away in the
+meantime, or the Wi-Fi module does not answer, it is started afresh and joins
+in some 5 to 10 seconds; if it does not start then, it is tried again after
+30 seconds, and on, without a touch.
 
 When the scanner runs with its page closed, a chip at the top says SCANNER
 (or the channel's name on a signal); touch it, or press any key, to stop

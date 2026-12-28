@@ -20,6 +20,7 @@
  *                             for restart.c), then APP.BIN's .stagemem (include/stage_mem.h)
  *   0x209C0000 - 0x209C01FF   BOOT.BIN: the copy loop that starts a new one
  *   0x209C0200 - 0x209C02FF   the hand-over between ShackBox and an app (lib/handover.h)
+ *   0x209C0300 - 0x209C03FF   the Wi-Fi module's note (wifi/nwp_note.h)
  *   0x209C0400 - 0x209C7FFF   APP.BIN's .midbss (rtos/app.ld MID): the web server's
  *                             connections and the online update's state, cleared at start
  *   0x209C8000 - 0x209D003F   the log (lib/log.c), kept from program to program
@@ -37,6 +38,7 @@
 #define RAM_TRAMP   0x209C0000UL
 #define RAM_USB_NOTE 0x209C0180UL       /* drivers/usb.c usb_pass_on: from one program to the next */
 #define RAM_HANDOVER 0x209C0200UL       /* lib/handover.h: kept from program to program */
+#define RAM_WIFI_NOTE 0x209C0300UL      /* wifi/nwp_note.h: from one program to the next */
 #define RAM_LAUNCH  0x209E8000UL        /* lib/launch.h: kept from program to program */
 #define RAM_LAUNCH_SIZE 4096u
 #define RAM_LOG     0x209C8000UL        /* a 64-byte header, then LOG_SIZE bytes */

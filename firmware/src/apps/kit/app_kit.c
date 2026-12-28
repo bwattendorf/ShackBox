@@ -1,6 +1,7 @@
 /* The base of a ShackBox app (app_kit.h, docs/APPS.md): main(), the fixed
  * tasks, the radio started as ShackBox starts it, the way back. */
 #define LOG_TAG "app"
+#include "nwp_note.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"
@@ -223,6 +224,7 @@ void app_switch_off(void)
     tx_leave_for_good();                /* the transmitter off first, and no key-up from here on */
     if (app_def.switching_off)
         app_def.switching_off();
+    nwp_note_drop();                    /* the Wi-Fi module, joined for ShackBox: not this time */
     vTaskSuspendAll();                  /* nobody else draws or touches USB now */
     radio_tx_force_off(0);              /* and nobody watches the transmitter any more: before the card's work */
     watchdog_stop();
@@ -425,6 +427,7 @@ static void card_poll(void)
         exit_asked = 0;
         LOGI("%s over: back to ShackBox", app_def.name);
         tx_leave();                     /* before the seconds this takes; start_boot_home gives it back if it cannot */
+        remote_to_program = 1;
         app_leaving();
         {
             struct kit_rx r;
@@ -435,6 +438,7 @@ static void card_poll(void)
         settings_flush();               /* a choice made just before: not yet on the card */
         start_boot_home();              /* back here only if BOOT.BIN cannot be loaded */
         LOGE("BOOT.BIN could not be loaded: still in %s", app_def.name);
+        remote_to_program = 0;
         exiting = 0;
     }
 }

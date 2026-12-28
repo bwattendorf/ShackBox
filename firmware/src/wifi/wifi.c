@@ -34,6 +34,7 @@
 #include "tci.h"
 #include "tci_server.h"
 #include "nwp.h"
+#include "nwp_note.h"
 #include "heap_room.h"
 #include "wifi.h"
 #include "wifi_nets.h"
@@ -66,7 +67,8 @@ static struct wifi_nets nets;           /* the networks saved, the one chosen am
 static volatile int file_dirty;         /* cfg changed on the radio: to the card */
 static volatile int connect_asked, scan_asked;
 static volatile int off_asked;          /* 1: off for good (switching off); 2: the same,
-                                         * the module left powered (restart) */
+                                         * the module left powered (restart); 3: left
+                                         * running and joined (to an app and back) */
 static volatile int napping;            /* 1: off while the radio sleeps (wifi_nap) */
 
 /* the task's own */
@@ -77,6 +79,7 @@ static uint32_t lost_at;                /* when to join again: 0 not waiting */
 static uint32_t failed_at, fails;       /* the module did not start: when (0: nothing to wait for), how often running */
 static uint32_t rssi_at, check_at;
 static void roam(void);
+static void check_address(void);
 static uint32_t join_at;                /* the last join asked of the module */
 static int join_tries;                  /* ... how many for this network without an address */
 static int rx_stat_on;
@@ -239,12 +242,35 @@ void wifi_fatal_event(SlDeviceFatal_t *e)
 
 /* ------------------------------------------------------------ the task */
 
+/* To an app, or back from one: every connection closed, the module left
+ * joined. 0 if it is not joined, or busy: stopped as ever */
+static int pass_on(void)
+{
+    if (st.state != WIFI_CONNECTED || st.scanning || restart_needed)
+        return 0;
+    netcon_stop();                      /* the client hears the last words */
+    netcon_poll(0);                     /* as if the network were gone: each closes its own */
+    udp_peer_poll(0);
+    udp_bcast_poll(0);
+    udp_psk_poll(0);
+    tcp_client_poll(0);
+    tcp_stream_poll(0);
+    if (rx_stat_on)
+        sl_WlanRxStatStop();
+    if (!nwp_pass_on())
+        return 0;
+    LOGI("still joined, for the next program");
+    return 1;
+}
+
 /* @keep_power: the module stopped but left powered, for a program that
  * starts right after (restart): powered again within a second or two of
  * going off, it failed its calibration [radio, 2026-12-13]; the next
  * program's nwp_power(1) resets it */
 static void stop(int keep_power)
 {
+    if (running && off_asked == 3 && pass_on())
+        running = 0;
     if (running) {
         netcon_stop();                  /* the client hears the last words */
         sl_Stop(200);
@@ -304,6 +330,34 @@ static void join(void)
     }
 }
 
+/* the module came from the program before, joined: is it still, and to the
+ * network asked for? 0 if not (join as ever). What happened to the network
+ * meanwhile comes as events, as at any other time */
+static int still_joined(void)
+{
+    SlWlanConnStatusParam_t c;
+    _u16 len = sizeof c;
+    const SlWlanEventConnect_t *to = &c.ConnectionInfo.StaConnect;
+
+    memset(&c, 0, sizeof c);
+    if (sl_WlanGet(SL_WLAN_CONNECTION_INFO, 0, &len, (_u8 *)&c) < 0 || c.ConnStatus != SL_WLAN_CONNECTED_STA)
+        return 0;
+    if (!cfg.ssid[0] || to->SsidLen != strlen(cfg.ssid) || memcmp(to->SsidName, cfg.ssid, to->SsidLen)) {
+        sl_WlanDisconnect();
+        return 0;
+    }
+    taskENTER_CRITICAL();
+    memcpy(st.ssid, cfg.ssid, sizeof st.ssid);
+    st.have_pass = cfg.pass[0] != 0;
+    taskEXIT_CRITICAL();
+    lost_at = 0;
+    join_at = now_ms();
+    set_state(WIFI_NO_IP);
+    say_net("still joined to ", st.ssid, "");
+    check_address();
+    return 1;
+}
+
 /* 802.11 power save (POWER_SAVE), off unless asked for. Asleep between
  * the AP's beacons, the module misses mDNS queries (NAME.local is not
  * found) and takes what is sent to it two to three times as slowly; awake
@@ -354,10 +408,14 @@ static void start(int quiet)
     SlDeviceVersion_t v;
     _u8 opt8, persistent = 0;
     _u16 opt, len;
-    int role;
+    int role, kept = 0;
 
     set_state(WIFI_STARTING);
     for (int tries = 0;; tries++) {
+        if (!tries && !quiet && (kept = nwp_take_over())) {
+            role = ROLE_STA;            /* no other is handed on */
+            break;
+        }
         nwp_power(1);
         role = nwp_start(NWP_START_MS); /* bounded: a silent module is an error, not a hang */
         if (role >= 0)
@@ -435,6 +493,8 @@ static void start(int quiet)
         return;
     }
     name_on_network();
+    if (kept && still_joined())
+        return;
     if (!cfg.ssid[0] && nets.n)
         roam();                         /* none chosen: the strongest saved one heard */
     else
@@ -457,7 +517,7 @@ static void check_address(void)
     if (sl_NetCfgGet(SL_NETCFG_IPV4_STA_ADDR_MODE, &dhcp, &len, (_u8 *)&a) < 0 || !a.Ip)
         return;
     join_tries = 0;
-    LOGW("an address with no event: %lu.%lu.%lu.%lu", a.Ip >> 24 & 255, a.Ip >> 16 & 255,
+    LOGI("its address, with no event: %lu.%lu.%lu.%lu", a.Ip >> 24 & 255, a.Ip >> 16 & 255,
          a.Ip >> 8 & 255, a.Ip & 255);
     set_state(WIFI_CONNECTED);
     taskENTER_CRITICAL();
@@ -622,7 +682,7 @@ static void random_serve(void)
     if (running)
         r = nwp_random(rnd_buf, n) ? WIFI_RANDOM_NO_ANSWER : WIFI_RANDOM_OK;
     if (mine) {
-        stop(off_asked == 2);
+        stop(off_asked >= 2);
         restart_needed = 0;
     }
     taskENTER_CRITICAL();
@@ -648,13 +708,15 @@ static void wifi_task(void *arg)
     for (uint32_t t0 = now_ms(); !cfg.loaded && now_ms() - t0 < 15000;)
         vTaskDelay(pdMS_TO_TICKS(50));
     cfg.loaded = 1;
+    if (!cfg.on)
+        nwp_note_drop();                /* left joined by the program before, and not wanted */
     for (;;) {
         int want = cfg.on && !off_asked && !napping, busy, tci, tci_pass;
 
         if (want && !running && (st.state != WIFI_FAILED || (failed_at && now_ms() - failed_at > fails * START_AGAIN_MS)))
             start(0);
         if ((!want || restart_needed) && (running || st.state != WIFI_OFF)) {
-            stop(off_asked == 2);
+            stop(off_asked >= 2);
             restart_needed = 0;
         }
         if (rnd_state == RND_ASKED)
@@ -946,7 +1008,7 @@ void wifi_off_wait(uint32_t ms)
 
 void wifi_leave_wait(uint32_t ms)
 {
-    off_wait(2, ms);
+    off_wait(remote_to_program ? 3 : 2, ms);
 }
 
 int wifi_random(uint8_t *out, int n, uint32_t ms)

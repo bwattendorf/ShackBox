@@ -29,6 +29,20 @@ int nwp_start(uint32_t ms);
 #define NWP_START_TIMEOUT (-30000)
 #define NWP_START_MS      10000         /* stock's module starts in about 1 s */
 
+/* From program to program without a stop (nwp_pass.c, nwp_note.h). All
+ * sockets closed first: the next program knows none of them.
+ * nwp_pass_on: 1, the module runs on, its note left, and this program is
+ * done with it; 0, it is not in a state for that: stop it as ever.
+ * nwp_take_over: 1, the program before handed it on and it answers: as
+ * after nwp_start, but still joined; 0, none, or no good: nwp_power(1) and
+ * nwp_start as ever. */
+int nwp_pass_on(void);
+int nwp_take_over(void);
+/* nwp.c for nwp_pass.c */
+void nwp_power_kept(void);
+void nwp_power_lost(void);
+void nwp_limit(uint32_t ms);            /* no wait for the module longer than @ms; 0: as ever */
+
 /* @n random bytes from the NWP's true random number generator (TI's
  * SL_NETUTIL_TRUE_RANDOM), 4 at a time: 0, or -1 (an error or a short
  * answer: @out is then not to be used). The module started; the Wi-Fi task

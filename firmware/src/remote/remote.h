@@ -140,6 +140,9 @@ void start_boot_app(const char *file);
 /* from an app: BOOT.BIN again, which starts APP.BIN at once with no
  * screen of its own; returns only if BOOT.BIN cannot be loaded */
 void start_boot_home(void);
+/* 1 while leaving for one of these two: USB and Wi-Fi are handed on, not
+ * stopped (rtos/remote_task.c) */
+extern int remote_to_program;
 
 /* 1 while a program uses the staging area and the RAM around it as its
  * own (an app, apps/kit/app_kit.h app_kit_spans: lent to the app's heap,

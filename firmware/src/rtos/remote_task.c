@@ -79,6 +79,8 @@ static void info(void)
  * off (left powered, it stays silent when the next program starts it,
  * until it has been off 10 s); then the program's own (the Wi-Fi module:
  * a network client hears all said until then) */
+int remote_to_program;                  /* remote.h */
+
 static void leaving(void)
 {
     int r;
@@ -115,8 +117,10 @@ static int cmd_restart(int argc, char **argv)
 /* START on MENU > DIGITAL > APPS (app/apps.h): as "restart", to an app */
 void remote_task_run_app(const char *file)
 {
+    remote_to_program = 1;
     leaving();
     start_boot_app(file);               /* back here only if it cannot */
+    remote_to_program = 0;
 }
 
 static int cmd_off(int argc, char **argv)
