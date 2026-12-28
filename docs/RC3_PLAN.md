@@ -45,6 +45,15 @@ and the radio. The order is a proposal; Bruce decides.
 6. Duplex offset for hotspots (discussion 129): in the menu since rc.2,
    answer to be sent
 
+7. Field operating (a Facebook request, 2026-12-28): the nearest park or summit
+   from the GPS and a list on the card; more programs (WWFF first); a field
+   screen with big buttons; POTA and SOTA spots marked on the DX CLUSTER page;
+   SPOT ME over the DX cluster, off by default, shown and asked before sending
+8. Winlink: the mail over Wi-Fi tried on a radio (Transmit OFF), after asking
+   the Winlink team
+9. POCSAG: an alert when a page comes for your own address (offered to the
+   helper)
+
 ## C. Small, from the ideas lists, good for rc.3
 
 1. VFO A and B, each with its own mode; A/B and A=B
