@@ -2723,6 +2723,87 @@ static void watchdog_bbs_auto_exception(void)
     tx_guard_init();
 }
 
+/* key-ups of the BBS granted on @hz in @mode until a refusal, each
+ * answered, 3 s apart; *@why the refusal */
+static int bbs_keyups(uint32_t hz, int mode, int *why)
+{
+    int n = 0;
+
+    while (n < 300) {
+        tx_guard_clock(3000);
+        tx_guard_auto_reply(TXG_SRC_BBS);
+        *why = tx_guard_may_key(TXG_SRC_BBS, hz, mode, 1);
+        if (*why != TXG_OK)
+            break;
+        n++;
+    }
+    return n;
+}
+
+/* The BBS's hour (Bruce, 2026-12-28): 120 key-ups under AUTO inside the
+ * 97.221 segments in FM, 30 everywhere else; one count for both; its
+ * tries and gap as before; no other source gains by it. */
+static void bbs_auto_hour(void)
+{
+    const uint32_t bbs_hz = MHZ(145.010);
+    int why;
+
+    CHECK_EQ(TX_GUARD_BBS_AUTO_PER_HOUR, 120);
+    CHECK_EQ(tx_guard_rules[TXG_SRC_BBS].per_hour, 30);
+    /* the operator's own connection (the flag off): 30 */
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    tx_guard_operator();
+    CHECK_EQ(bbs_keyups(bbs_hz, RADIO_FM, &why), 30);
+    CHECK_EQ(why, TXG_BUDGET);
+    tx_guard_bbs_auto(1);                               /* then AUTO: the rest of 120, not 120 more */
+    CHECK_EQ(bbs_keyups(bbs_hz, RADIO_FM, &why), 90);
+    CHECK_EQ(why, TXG_BUDGET);
+    tx_guard_operator();                                /* a touch does not reset it */
+    CHECK_EQ(bbs_keyups(bbs_hz, RADIO_FM, &why), 0);
+    CHECK_EQ(why, TXG_BUDGET);
+    tx_guard_clock(3600000u);                           /* the hour over */
+    CHECK_EQ(bbs_keyups(bbs_hz, RADIO_FM, &why), 120);
+    CHECK_EQ(why, TXG_BUDGET);
+    /* AUTO off after more than 30: the operator's own waits */
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    tx_guard_operator();
+    tx_guard_bbs_auto(1);
+    for (int i = 0; i < 40; i++) {
+        tx_guard_clock(3000);
+        tx_guard_auto_reply(TXG_SRC_BBS);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_OK);
+    }
+    tx_guard_clock(3000);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, MHZ(144.39), RADIO_FM, 1), TXG_BUDGET);  /* outside: 30 */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, MHZ(144.1), RADIO_USB, 1), TXG_BUDGET);  /* not FM: 30 */
+    tx_guard_bbs_auto(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_BUDGET);
+    tx_guard_bbs_auto(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_TOO_SOON);     /* its gap */
+    /* its tries: 5 with no answer, however much of the hour is left */
+    tx_guard_auto_reply(TXG_SRC_BBS);
+    for (int i = 0; i < 5; i++) {
+        tx_guard_clock(3000);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_OK);
+    }
+    tx_guard_clock(3000);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_BBS, bbs_hz, RADIO_FM, 1), TXG_NO_REPLY);
+    /* every source's own number unchanged with the flag on */
+    for (int s = TXG_SRC_AUTO; s < TXG_SRC_N; s++)
+        CHECK_EQ(tx_guard_per_hour(s), tx_guard_rules[s].per_hour);
+    /* and another source of 30 an hour stops at 30 with the flag on */
+    for (int i = 0; i < 31; i++) {
+        tx_guard_clock(3000);
+        tx_guard_auto_reply(TXG_SRC_RTTY);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_RTTY, MHZ(14.085), RADIO_USB, 1), i < 30 ? TXG_OK : TXG_BUDGET);
+    }
+    tx_guard_bbs_auto(0);
+    tx_guard_init();
+}
+
 /* The unattended hotspot (Bruce, 2026-12-18; app/hs_air.h): with its flag
  * on, TXG_SRC_HOTSPOT keys with no touch, and nothing else changes:
  * Transmit OFF, its 10 tries with no RF call heard, 60 an hour, 2 min a
@@ -5094,6 +5175,7 @@ int main(void)
     key_caps();
     auto_limits();
     watchdog_bbs_auto_exception();
+    bbs_auto_hour();
     hotspot_unattended();
     ptt_mark();
     return check_done("test_tx_guard");

@@ -55,7 +55,7 @@ Automatic paths (keyed with no one at the PTT):
 | WSPR transmission | app/wspr_tx.c → gen_tx_start (app/gen_tx.c) → `radio_tx_ask(116, TXG_SRC_WSPR)`; the library transmitter run by the voc task (docs/TX_STATUS.md) | the WSPR page TX key: ONE transmission at the next even minute per press (a touch on the panel arms it) | 5 without an operator touch, 6 an hour, 230 s apart (tx_guard) | 116 s asked (radio.c lets WSPR ask up to its 120 s: tx_guard_ask_max), 120 s (tx_guard) | yes: GEN_TX_BENCH_WSPR 0; `gen_tx unlock wspr` (USB console, not saved) for the bench | yes / yes / yes |
 | APRS beacon, SmartBeaconing | not in the firmware (aprs_rx.c receives only; the library's `sbx_aprs_send_*` is never called) | — | 10 beacons without an operator touch (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
 | APRS digipeater | not in the firmware | — | per-hour budget 30 (rule ready) | 5 s (rule ready) | no code | would go through tx_poll |
-| Packet link and BBS | app/pkt_link.c `pkt_link_poll` (the aprs task) → after the channel access (pkt_csma: never while the squelch is open or a frame was heard in 300 ms) gen_tx_start (FREQ, FM) → `radio_tx_ask(6, TXG_SRC_BBS)`; the library's AFSK modulator run by the voc task, the link's next frame handed over by the aprs task (pkt_link_fast) | AUTO (a touch on the BBS page; OFF at every start, and when Transmit goes OFF or the arming is lost): answers a connect by itself only 6 m and up inside tx_guard's 97.221 segments and pkt_auto's limits (4 connections/h, 60 s rest, 10 min a connection, 2 min idle, 60 s keyed/h); or the operator's CONN (attended) | 5 key-ups with no frame from the far station; NOT the no-touch watchdog while AUTO is ON, inside the 97.221 segments (its one exception, below) (tx_guard_auto_reply on each frame heard from it); the link gives up after 4 retries | 6 s (radio.c), 10 s (tx_guard); at most 4 frames a transmission; 3 s between key-ups, 30 an hour | yes: GEN_TX_BENCH_BBS 0; `gen_tx unlock bbs` (USB console, not saved) for the bench | yes / yes / yes |
+| Packet link and BBS | app/pkt_link.c `pkt_link_poll` (the aprs task) → after the channel access (pkt_csma: never while the squelch is open or a frame was heard in 300 ms) gen_tx_start (FREQ, FM) → `radio_tx_ask(6, TXG_SRC_BBS)`; the library's AFSK modulator run by the voc task, the link's next frame handed over by the aprs task (pkt_link_fast) | AUTO (a touch on the BBS page; OFF at every start, and when Transmit goes OFF or the arming is lost): answers a connect by itself only 6 m and up inside tx_guard's 97.221 segments and pkt_auto's limits (4 connections/h, 60 s rest, 10 min a connection, 2 min idle, 60 s keyed/h); or the operator's CONN (attended) | 5 key-ups with no frame from the far station; NOT the no-touch watchdog while AUTO is ON, inside the 97.221 segments (its one exception, below) (tx_guard_auto_reply on each frame heard from it); the link gives up after 4 retries | 6 s (radio.c), 10 s (tx_guard); at most 4 frames a transmission; 3 s between key-ups, 30 an hour (120 under AUTO) | yes: GEN_TX_BENCH_BBS 0; `gen_tx unlock bbs` (USB console, not saved) for the bench | yes / yes / yes |
 | CW memory / beacon | drivers/cw_key.c `cw_key_send` → `radio_tx_ask(30, TXG_SRC_CW)`; the keyer (sbx_cw_*) run by radio.c `tx_poll` while keyed (docs/HF_TX.md); its only caller the keyer memories' `kmem_send` (MENU > DIGITAL > KEYER, SEND; docs/KEYER.md) | KEYER's SEND (a touch) | 5 sends without an operator touch (tx_guard) | 60 s (tx_guard); a key down over 1.5 s cuts it (cw_key.c, and the SHARC on its own count) | Transmit OFF refuses first; no unlock of its own | yes / yes / yes |
 | Web page PTT | app/web_ptt.c (wifi/web.c /ptt/*; docs/WEB_PTT.md) | the web page, behind SET > Function > Web PTT (OFF by default, and at every start until turned ON on the radio), the console password and the gate's signed login and heartbeat | 10 key-ups without an operator touch, 60 an hour; no touch on the radio for the watchdog's minutes: refused | 31 s (asks 30) | Web PTT OFF: the gate has no key | radio_tx_ask(30, TXG_SRC_WEB) → tx_poll |
 | RTTY TX line | app/rtty_tx.c `rtty_tx_send` → gen_tx_start (app/gen_tx.c) → `radio_tx_ask(30, TXG_SRC_RTTY)`; the transmitter (sbx_rtty_tx_*) run by the voc task on gen_tx's FREQ carrier (docs/HF_TX_RTTY.md) | the operator's OK on the RTTY page's TX line (a touch on the panel arms it), HF, USB or LSB; one line per OK | 5 lines without an operator touch | 30 s (radio.c), 31 s (tx_guard); ends when the text is out | yes: GEN_TX_BENCH_RTTY 0; `gen_tx unlock rtty` (USB console, not saved) for the bench | yes / yes / yes |
@@ -313,7 +313,10 @@ past the no-touch check, and only on a dial inside the 97.221 segments
 on 6 m and up in FM (tx_guard_auto_digital). Nothing else changes:
 Transmit OFF, the region hold, a cut (TXG_NO_OPERATOR until a touch),
 TXG_SRC_BBS's tries, hour and gap, the band plan and the TOT all hold;
-the flag is off at tx_guard_init (every start) and AUTO with it. Every
+the flag is off at tx_guard_init (every start) and AUTO with it. Where the
+exception holds, the hour is 120 key-ups in place of 30 (Bruce, 2026-12-28:
+`TX_GUARD_BBS_AUTO_PER_HOUR`; AUTO's keyed seconds an hour unchanged;
+test_tx_guard's bbs_auto_hour). Every
 other automatic source, the timed APRS beacon included, still stops at
 Auto TX minutes without a touch (test_tx_guard's
 watchdog_bbs_auto_exception checks each).
@@ -328,7 +331,7 @@ watchdog_bbs_auto_exception checks each).
 | APRS beacon | 5 s | none | 30 | 60 s |
 | APRS timed beacon | 5 s | none | 12 | 290 s |
 | APRS digipeater | 5 s | — (budget only) | 30 | 0 |
-| BBS | 10 s | 5 | 30 | 3 s |
+| BBS | 10 s | 5 | 30; 120 under AUTO | 3 s |
 | CW memory / beacon | 60 s | 5 | 12 | 60 s |
 | Web page PTT | 31 s | 10 | 60 | 0 |
 | RTTY TX line | 31 s | 5 | 30 | 3 s |

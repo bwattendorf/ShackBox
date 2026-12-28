@@ -74,7 +74,8 @@ through a connection (a connection is ended when one stops holding):
 3. **tx_guard's** (every keying): Transmit ON, Max TX Power (100 % by
    default), the band plan, the region hold, the SWR trip, the time-out
    timer, TXG_SRC_BBS's rule (10 s key-down, 5 key-ups without a reply,
-   30 key-ups an hour, 3 s apart). **The automatic-transmit watchdog
+   30 key-ups an hour, 120 while AUTO answers (Bruce, 2026-12-28), 3 s
+   apart). **The automatic-transmit watchdog
    (no touch for SET > Function > Auto TX minutes: every automatic
    keying refused) does not hold the BBS while AUTO is ON**: Bruce,
    2026-12-18, its one named exception (`tx_guard_bbs_auto`,
@@ -118,8 +119,8 @@ settings. A change made with `bbs set` before the page was opened is
 written when it is.
 
 They only move AUTO's own limits inside these ranges. Nothing else
-changes: TXG_SRC_BBS's rule (10 s, 5 tries, 30 an hour, 3 s), the 97.221
-segments and keep-outs, Transmit OFF, AUTO OFF at every start, the
+changes: TXG_SRC_BBS's rule (10 s, 5 tries, 120 key-ups an hour under
+AUTO, 3 s), the 97.221 segments and keep-outs, Transmit OFF, AUTO OFF at every start, the
 watchdog (and its one exception for AUTO) and 5 s / 4 frames a
 transmission are as above. With a connection over 10 minutes the call still goes out at
 least every 10 minutes (97.119(a)): it is in every frame the BBS sends,
@@ -173,8 +174,11 @@ card as before.
   next `G`. They are files `CALL.Snn` and `CALL.Ann` in the BBS folder.
 - **GUESS**, **HANGMAN**, **TICTAC**, **LANDER**: short ones, no files.
 - On the air each answer takes at least one transmission, and tx_guard
-  allows the BBS 30 an hour: about 30 moves an hour. AUTO's own limits (10
-  minutes a connection, 2 without a line) hold too; the game waits.
+  allows the BBS 120 an hour under AUTO. AUTO's own limits hold too (10
+  minutes a connection, 2 without a line, 60 seconds keyed an hour); the
+  game waits. A move takes about a second or two of air, so at the default
+  the 60 seconds are used first: for long games raise `keyed` (to 300 at
+  most) on the AUTO LIMITS view.
 
 ### LOCAL: on the radio itself
 
@@ -191,8 +195,8 @@ nodes, and passing mail to other BBSes.
 TERM shows the link's last lines. CONN asks for a call (`W1AW-4`) and
 connects (SABM from the BBS's call); the far station's text shows as it
 comes; SEND types a line (up to 72 characters); BYE ends it.
-Held by tx_guard only (Transmit ON, the band plan, TXG_SRC_BBS's rule,
-the watchdog), anywhere packet is allowed. AUTO's limits do not apply.
+Held by tx_guard only (Transmit ON, the band plan, TXG_SRC_BBS's rule with
+30 key-ups an hour, what AUTO sent in that hour counted too, the watchdog), anywhere packet is allowed. AUTO's limits do not apply.
 
 ## On the web page
 

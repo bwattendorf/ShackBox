@@ -2316,8 +2316,9 @@ what `I` shows.
 Answering calls (**AUTO**) is OFF at every start until you turn it on, needs
 Transmit ON, refuses frequencies outside its band list and sends its station
 ID. It answers by itself: read [Band and legal notes](#band-and-legal-notes)
-first. On the air a caller gets about 30 moves of a game an hour: the BBS may
-key the radio 30 times an hour. Status: the page **Tested on the radio**
+first. While it answers, the BBS may key the radio 120 times an hour, and for 60
+seconds in all: for longer games raise the seconds (`keyed`, up to 300) on the
+page's AUTO LIMITS view. Status: the page **Tested on the radio**
 (earlier build); mail commands, games and LOCAL: **PC-tested, radio check
 pending**; answering: **Transmit: bench only**.
 

@@ -975,7 +975,14 @@ int tx_guard_idle_stop(void);           /* 1: no touch for that long (never whil
  * the region hold, a cut (TXG_NO_OPERATOR until a touch), TXG_SRC_BBS's
  * tries, hour and gap, the band plan, the TOT. No other source, the
  * timed APRS beacon included, and not the operator's own BBS connection
- * (AUTO's flag is off then), is excepted. */
+ * (AUTO's flag is off then), is excepted.
+ * Where the exception holds, and nowhere else, its hour is
+ * TX_GUARD_BBS_AUTO_PER_HOUR key-ups in place of its rule's 30 (Bruce,
+ * 2026-12-28: a game's move or a mail command is a key-up or more). One
+ * count for both: past 30 under AUTO, the operator's own connection waits
+ * for the hour's end. AUTO's keyed seconds an hour (app/pkt_auto.h) hold
+ * the time on the air as before. */
+#define TX_GUARD_BBS_AUTO_PER_HOUR 120
 void tx_guard_bbs_auto(int on);
 int tx_guard_bbs_auto_on(void);
 /* The unattended hotspot (Bruce, 2026-12-18): while on (exactly 1; the

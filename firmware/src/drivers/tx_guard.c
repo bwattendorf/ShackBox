@@ -1192,6 +1192,13 @@ static int bbs_auto_excepted(int src, uint32_t hz, int mode)
     return src == TXG_SRC_BBS && bbs_auto && tx_guard_auto_digital(hz, mode) == TXG_AUTO_OK;
 }
 
+/* the key-ups an hour of rule @k for @src keying on @hz in @mode: the
+ * BBS's under AUTO where its exception holds, else tx_guard_per_hour */
+static int hour_max(int k, int src, uint32_t hz, int mode)
+{
+    return bbs_auto_excepted(src, hz, mode) ? TX_GUARD_BBS_AUTO_PER_HOUR : tx_guard_per_hour(k);
+}
+
 /* TXG_OK, or why the automatic source @src may not key now on @hz in @mode */
 static int auto_check(int src, uint32_t hz, int mode)
 {
@@ -1204,7 +1211,7 @@ static int auto_check(int src, uint32_t hz, int mode)
         return TXG_NO_OPERATOR;
     if (tx_guard_tries(k) && au.tries[k] >= tx_guard_tries(k))
         return TXG_NO_REPLY;
-    if (r->per_hour && au.hour_n[k] >= tx_guard_per_hour(k))
+    if (r->per_hour && au.hour_n[k] >= hour_max(k, src, hz, mode))
         return TXG_BUDGET;
     if (au.since_ms[k] < r->gap_s * 1000u)
         return TXG_TOO_SOON;
