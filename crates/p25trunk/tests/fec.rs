@@ -45,7 +45,9 @@ fn tsbk_clean_and_every_single_dibit_error() {
 #[test]
 fn tsbk_many_errors_never_a_wrong_block() {
     // k random dibit errors: how often the block comes back, and never a
-    // different block with a good CRC
+    // different block with a good CRC. The CRC has 16 bits, so about one
+    // wrong block in 65536 would pass it by chance: the same errors every
+    // run (a BTreeSet: a HashSet's order, and with it the errors, changes)
     let mut rng = Rng(12);
     let mut table = Vec::new();
     for k in 1..=12usize {
@@ -55,7 +57,7 @@ fn tsbk_many_errors_never_a_wrong_block() {
         for _ in 0..trials {
             let b = random_block(&mut rng);
             let mut d = tsbk_dibits(&b);
-            let mut hit = std::collections::HashSet::new();
+            let mut hit = std::collections::BTreeSet::new();
             while hit.len() < k {
                 hit.insert(rng.below(98) as usize);
             }
