@@ -778,6 +778,17 @@ int cp_tune_dup(int argc, char **argv, unsigned now, int *r)
     return n;
 }
 
+int cp_tune_dup_once(uint32_t hz, uint32_t off, unsigned now, int *r)
+{
+    int n;
+
+    taskENTER_CRITICAL();
+    if (!(n = stay_since(now)))
+        *r = duplex_once(hz, off);
+    taskEXIT_CRITICAL();
+    return n;
+}
+
 int cp_tune_dup_rev(int mode, uint32_t to, int dir, unsigned now)
 {
     int n;

@@ -92,6 +92,8 @@ static volatile int dir_set = DUP_SIMPLEX;
 static volatile int auto_set = DUP_AUTO_DEFAULT;
 static volatile uint32_t offset_set[DUP_BANDS];        /* Hz; 0 the band's default */
 
+static volatile uint32_t once_at, once_off;            /* duplex_once: 0 Hz, none */
+
 static void dir_put(int d)
 {
     dir_set = d;
@@ -130,6 +132,20 @@ int duplex_set_offset(int band, uint32_t hz)
     if (!band_ok(band) || (hz && !offset_valid(band, hz)))
         return -1;
     offset_set[band] = hz;
+    if (duplex_band(once_at) == band)
+        once_off = 0;                   /* the newest word counts */
+    return 0;
+}
+
+int duplex_once(uint32_t hz, uint32_t off)
+{
+    int b = duplex_band(hz);
+
+    if (off && (b < 0 || !offset_valid(b, off)))
+        return -1;
+    once_off = 0;                       /* never the new one with the old frequency */
+    once_at = hz;
+    once_off = off;
     return 0;
 }
 
@@ -147,6 +163,8 @@ uint32_t duplex_offset_at(uint32_t hz)
     /* the channel's, unless another direction was set by hand */
     if (dir != DUP_SIMPLEX && (set == DUP_SIMPLEX || set == dir))
         return dir == DUP_MINUS ? c.hz - c.tx_hz : c.tx_hz - c.hz;
+    if (once_off && hz == once_at)
+        return once_off;
     return duplex_offset(duplex_band(hz));
 }
 
@@ -291,7 +309,10 @@ int duplex_reverse(int mode, uint32_t hz, uint32_t *to, int *dir)
 void duplex_set_reverse(int mode, uint32_t to, int dir)
 {
     int own = mode == RADIO_FM && duplex_auto_on() ? duplex_auto_dir(to, tx_guard_region()) : DUP_SIMPLEX;
+    uint32_t off = once_off, at = once_at;
 
+    if (off && to == (dir == DUP_PLUS ? at - off : at + off))
+        once_at = to;                   /* its other side: the way back is the same shift */
     if (dir == own)
         duplex_clear();
     else
@@ -317,6 +338,7 @@ void duplex_load_dir(uint8_t saved)
 
 void duplex_load(const struct settings *s)
 {
+    once_off = 0;
     duplex_load_dir(s->dup_dir);
     duplex_set_auto(s->dup_auto == DUP_AUTO_SAVED_OFF ? DUP_AUTO_OFF :
                     s->dup_auto == DUP_AUTO_SAVED_ON ? DUP_AUTO_ON : DUP_AUTO_DEFAULT);
@@ -340,6 +362,7 @@ void duplex_store(struct settings *s)
 
 void duplex_init(void)
 {
+    once_off = 0;
     dir_set = DUP_SIMPLEX;
     auto_set = DUP_AUTO_DEFAULT;
     for (int b = 0; b < DUP_BANDS; b++)

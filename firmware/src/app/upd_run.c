@@ -123,7 +123,21 @@ static int net_read(void *ctx, uint8_t *buf, uint32_t room)
     return k;
 }
 
+/* an unchanged file's, from the card */
+static void took(void *ctx, uint32_t n)
+{
+    uint32_t done, total;
+
+    (void)ctx;
+    upd_progress(&done, &total);
+    taskENTER_CRITICAL();
+    st.done = done + n;
+    st.total = total;
+    taskEXIT_CRITICAL();
+}
+
 static const struct upd_io net_io = {
+    .copied = took,
     .ctx = &net,
     .fetch_manifest = upd_net_manifest,
     .file_open = upd_net_open,

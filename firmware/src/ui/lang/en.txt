@@ -3080,6 +3080,10 @@ RADIO_OPEN=open
 MENU_AUTO_REPEATER=Auto Repeater
 MENU_DUPLEX_OFFSET=Duplex Offset
 DUP_DEFAULT=DEFAULT
+DUP_CUSTOM=CUSTOM
+DUP_ONCE=ONCE HERE
+DUP_SAVE=SAVE
+DUP_ONCE_SET=%lu kHz on this frequency only, not saved
 DUP_RANGE=A shift of 1 to %lu kHz
 DUP_NO_BAND=Tune to 10 m, 6 m, 2 m or 70 cm first
 

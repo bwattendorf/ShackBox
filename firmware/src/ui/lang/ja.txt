@@ -3086,6 +3086,10 @@ RADIO_OPEN=開く
 MENU_AUTO_REPEATER=オートレピータ
 MENU_DUPLEX_OFFSET=デュプレックスオフセット
 DUP_DEFAULT=標準
+DUP_CUSTOM=手入力
+DUP_ONCE=今回のみ
+DUP_SAVE=保存
+DUP_ONCE_SET=%lu kHz（この周波数のみ、保存しません）
 DUP_RANGE=シフトは1~%lu kHz
 DUP_NO_BAND=先に10 m、6 m、2 m、70 cmに合わせてください
 

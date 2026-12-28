@@ -1476,6 +1476,33 @@ static void test_net(void)
     memcpy(image, base, image_size);
     power_on();
 
+    /* a file the card has already, byte for byte, is not asked for; one of
+     * the same size with one byte other is */
+    for (int bad = 0; bad < 2; bad++) {
+        static uint8_t f[70000];
+
+        memcpy(f, r2.data[1], r2.size[1]);
+        f[r2.size[1] - 1] ^= (uint8_t)bad;
+        CHECK_EQ(put_file(paths[1], f, r2.size[1]), 0);
+        net_serve(&r2);
+        CHECK_EQ(upd_check(0), 0);
+        CHECK_EQ(upd_install(0), 0);
+        CHECK_EQ(which_set(&r1, &r2), 2);
+        CHECK(installed_is(&r2));
+        CHECK(no_leftovers());
+        CHECK(users_intact());
+        CHECK_EQ(fs.requests, 1 + r2.n - !bad);
+        CHECK(fsck());
+        /* and GO BACK gives back what was there before, that file too */
+        CHECK_EQ(upd_rollback(), 0);
+        CHECK_EQ(get_file(paths[1]), (long)r2.size[1]);
+        CHECK(!memcmp(back, f, r2.size[1]));
+        CHECK_EQ(get_file(paths[0]), (long)r1.size[0]);
+        CHECK(fsck());
+        memcpy(image, base, image_size);
+        power_on();
+    }
+
     /* not signed by a trusted key: refused, not one file asked for */
     net_serve(&r2);
     {

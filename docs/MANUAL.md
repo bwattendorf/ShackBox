@@ -106,7 +106,7 @@ this version as an online update ([Updating](#updating)).
 | Opening an app | Tested on the radio | If the Wi-Fi module was slow to stop, the radio could restart itself. Fixed |
 | MULTI knob | PC-tested | One click is one step. In rc.1 a click of RF POWER moved several % ([Keys and knobs](#keys-and-knobs)) |
 | Make your own app | Tested on the radio | The ShackBox SDK: a receive-only app from your PC to the APPS page ([Make your own app](#make-your-own-app)) |
-| Duplex Offset keypad | Tested on the radio | The band's repeater offset, typed on the radio ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) |
+| Duplex Offset presets | PC-tested | The band's repeater offset: usual ones to touch, CUSTOM to type one, saved or for one frequency only ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) |
 | Setup wizard | Page checked on the radio | Pages for the digital voice IDs and the accounts ([Setup Wizard](#set--setup-wizard)) |
 | Wi-Fi password | Tested on the radio | Typed as stars, with SHOW and HIDE ([WLAN Set](#set--wlan-set)) |
 | Call lookup | PC-tested | QRZ and HamQTH, with your own login, OFF at first ([Who is this station?](#who-is-this-station)) |
@@ -1285,7 +1285,7 @@ The rows, top to bottom:
 | **GPS Log Interval** | Auto (the default), 1, 5, 10, 30, 60 s | PC-tested, radio check pending |
 | **GPS Log Format** | GPX (the default) or CSV | PC-tested, radio check pending |
 | **Auto Repeater** | FM on 2 m and 70 cm: DUP- or DUP+ set by itself from the US band plan, ON by default ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) | Works (bench) |
-| **Duplex Offset** | The tuned band's repeater offset: a touch opens a keypad in kHz (1 kHz up to 10 MHz on 70 cm; DEFAULT puts the band's own back). The USB console's `dup offset` does the same | Offset works (bench); keypad **Tested on the radio** (December 2026) |
+| **Duplex Offset** | The tuned band's repeater offset. A touch shows the usual ones (70 cm: 5000, 1600, 7600 and 9400 kHz; the first is the default): touch one and it is saved. **CUSTOM** opens a keypad in kHz (1 kHz up to 10 MHz on 70 cm): **SAVE** keeps it for the band, **ONCE HERE** uses it on this frequency only, until the radio restarts or an app is started. The USB console's `dup offset` saves one too | Offset works (bench); presets, CUSTOM and ONCE HERE PC-tested |
 | **Sleep** | OFF (the default), 1, 2, 5, 10, 30 min: the backlight off after that long with no input ([Power save](#power-save-sleep-dim-modules-off)) | PC-tested, radio check pending |
 | **Backlight Dim** | OFF (the default), 15, 30, 60 s: the backlight at its darkest after that long | PC-tested, radio check pending |
 | **Wi-Fi / BT / GPS Off Asleep (Batt)** | Each OFF (the default) or ON: that module off while the radio sleeps on its battery and nothing uses it | PC-tested, radio check pending |

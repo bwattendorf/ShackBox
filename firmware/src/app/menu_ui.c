@@ -2345,7 +2345,8 @@ static int func_row(int i, const char **name, char *t, int size)
         if (b < 0)
             lv_snprintf(t, size, "-");
         else
-            lv_snprintf(t, size, "%s %lu kHz", duplex_band_name(b), (unsigned long)(duplex_offset(b) / 1000));
+            lv_snprintf(t, size, "%s %lu kHz", duplex_band_name(b),
+                        (unsigned long)(duplex_offset_at(radio_want_hz ? radio_want_hz : radio.hz) / 1000));
         return 0;
     }
     case F_SLEEP:                       /* no input that long: the backlight off (sleep.h) */

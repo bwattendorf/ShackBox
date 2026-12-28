@@ -2317,6 +2317,10 @@ enum str_id {
     STR_MENU_AUTO_REPEATER,
     STR_MENU_DUPLEX_OFFSET,
     STR_DUP_DEFAULT,
+    STR_DUP_CUSTOM,
+    STR_DUP_ONCE,
+    STR_DUP_SAVE,
+    STR_DUP_ONCE_SET,
     STR_DUP_RANGE,
     STR_DUP_NO_BAND,
     STR_UPD_L_RUNNING,
@@ -3925,7 +3929,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2625
+#define STR_N_BASE 2629
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -6240,6 +6244,10 @@ enum str_id {
 #define STR_MENU_AUTO_REPEATER_EN "Auto Repeater"
 #define STR_MENU_DUPLEX_OFFSET_EN "Duplex Offset"
 #define STR_DUP_DEFAULT_EN "DEFAULT"
+#define STR_DUP_CUSTOM_EN "CUSTOM"
+#define STR_DUP_ONCE_EN "ONCE HERE"
+#define STR_DUP_SAVE_EN "SAVE"
+#define STR_DUP_ONCE_SET_EN "%lu kHz on this frequency only, not saved"
 #define STR_DUP_RANGE_EN "A shift of 1 to %lu kHz"
 #define STR_DUP_NO_BAND_EN "Tune to 10 m, 6 m, 2 m or 70 cm first"
 #define STR_UPD_L_RUNNING_EN "Running"
@@ -10157,6 +10165,10 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_AUTO_REPEATER",
     "MENU_DUPLEX_OFFSET",
     "DUP_DEFAULT",
+    "DUP_CUSTOM",
+    "DUP_ONCE",
+    "DUP_SAVE",
+    "DUP_ONCE_SET",
     "DUP_RANGE",
     "DUP_NO_BAND",
     "UPD_L_RUNNING",

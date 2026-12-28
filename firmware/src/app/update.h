@@ -47,6 +47,9 @@ struct upd_io {
     /* > 0 bytes read into @buf, 0 the end, < 0 the connection failed */
     int (*file_read)(void *ctx, uint8_t *buf, uint32_t room);
     void (*file_close)(void *ctx);
+    /* 0, or called as an unchanged file's bytes are taken from the card, not
+     * asked for by file_open: the page's progress */
+    void (*copied)(void *ctx, uint32_t n);
     /* the radio: 0 means battery_ok 1, transmitting 0 */
     int (*battery_ok)(void *ctx);
     int (*transmitting)(void *ctx);
