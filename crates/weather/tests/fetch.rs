@@ -671,3 +671,55 @@ fn a_station_list_chunked_as_the_nws_sends_it_is_read() {
         );
     }
 }
+
+/// The path of the world source is longer than 255 bytes: the request
+/// must carry it whole, not cut to its length modulo 256. The buffers are
+/// the firmware's (wx_fetch.c, wx_fetch.h), the second position the
+/// longest to write.
+#[test]
+fn the_world_request_goes_out_whole() {
+    for (lat_e6, lon_e6) in [(51_520_000, -130_000), (-89_123_456, -179_123_456)] {
+        let pos = weather::store::Pos {
+            lat_e6,
+            lon_e6,
+            src: weather::store::PosSrc::Gps,
+        };
+        let w = weather::store::Weather::new();
+        let mut url = [0u8; 559];
+        let n = weather::request::url_for(Res::World, &w, Some(&pos), &mut url).unwrap();
+        let (_, path) = weather::request::split_url(&url[..n]).unwrap();
+        assert!(path.len() > 255);
+        let mut f = Fetch::new();
+        assert!(f.begin(Res::World, &url[..n]));
+        assert_eq!(f.path(), path);
+        let mut req = [0u8; 640];
+        let rn = f.request(&mut req).unwrap();
+        println!("url {n}, path {}, request {rn}", path.len());
+        let line = req[..rn].split(|&c| c == b'\r').next().unwrap();
+        assert_eq!(line, [b"GET ", path, b" HTTP/1.1"].concat());
+    }
+}
+
+/// Any path up to the cap is kept whole; a longer one is refused.
+#[test]
+fn paths_up_to_the_cap_are_kept_whole() {
+    for len in [
+        1,
+        255,
+        256,
+        257,
+        fetch::PATH_CAP - 1,
+        fetch::PATH_CAP,
+        fetch::PATH_CAP + 1,
+    ] {
+        let mut url = b"https://api.open-meteo.com".to_vec();
+        url.push(b'/');
+        url.resize(url.len() + len - 1, b'a');
+        let mut f = Fetch::new();
+        let ok = f.begin(Res::World, &url);
+        assert_eq!(ok, len <= fetch::PATH_CAP, "length {len}");
+        if ok {
+            assert_eq!(f.path().len(), len);
+        }
+    }
+}

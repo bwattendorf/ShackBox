@@ -80,6 +80,8 @@ static int end(struct wx_fetch *f, void *w, int how)
         f->fetched++;
         f->unsaved = 1;                 /* WEATHER.BIN due (wx_fetch_save_due) */
         f->wait_ms = 0;
+    } else if (f->last_done == SBX_WX_DONE_OUTSIDE) {
+        f->wait_ms = 0;                 /* an answer, not a failure: the world source is next (#148) */
     } else {                            /* failed: the next request waits, longer each time */
         f->wait_ms = !f->wait_ms ? WX_FETCH_RETRY_MS
                    : f->wait_ms >= WX_FETCH_RETRY_MAX_MS / 2 ? WX_FETCH_RETRY_MAX_MS : f->wait_ms * 2;

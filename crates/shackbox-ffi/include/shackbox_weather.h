@@ -201,7 +201,7 @@ int sbx_wx_next_in(void *work, uint32_t now, int page_open, char *url, uint32_t 
 /* The request for the fetch sbx_wx_next_in (or a redirect) started: host
  * (NUL-terminated; TLS to port 443, also the server name) and the request
  * bytes. Returns the request length, or -1 (none in progress, or a buffer
- * too small: 32 and 400 bytes are plenty), or SBX_WX_BAD_WORK. */
+ * too small: 32 and 640 bytes are plenty), or SBX_WX_BAD_WORK. */
 int sbx_wx_request_in(void *work, char *host, uint32_t host_len, uint8_t *req, uint32_t req_len);
 /* Size of the answer buffer for sbx_wx_feed_in/sbx_wx_finish_in (16384). */
 uint32_t sbx_wx_fetch_buf_size(void);
