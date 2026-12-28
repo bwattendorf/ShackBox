@@ -41,6 +41,8 @@
 #include <ti/drivers/net/wifi/simplelink.h>
 
 #define RETRY_MS        10000           /* joining again after a loss or a failure */
+#define START_AGAIN_MS  30000           /* a module that did not start, off this long, is started again; */
+#define START_AGAIN_MAX 5               /* ... each time as long again, to 5 times (150 s) */
 #define RSSI_MS         2000
 #define JOIN_MS         20000           /* joining this long with no word: not there (another saved one is looked for) */
 #define JOIN_TRIES      2               /* heard, and not let in this often: another saved one */
@@ -72,6 +74,7 @@ static int running;                     /* sl_Start done */
 static int ps_set = -1;                 /* the power policy the module has; -1 TI's own */
 static int restart_needed;              /* a fatal event: stop and start again */
 static uint32_t lost_at;                /* when to join again: 0 not waiting */
+static uint32_t failed_at, fails;       /* the module did not start: when (0: nothing to wait for), how often running */
 static uint32_t rssi_at, check_at;
 static void roam(void);
 static uint32_t join_at;                /* the last join asked of the module */
@@ -258,6 +261,7 @@ static void stop(int keep_power)
         nwp_power(0);
     rx_stat_on = 0;
     lost_at = 0;
+    failed_at = fails = 0;
     set_state(WIFI_OFF);
 }
 
@@ -360,13 +364,21 @@ static void start(int quiet)
             break;
         sl_Stop(0);                     /* the driver's state too: else "already started" */
         nwp_power(0);
-        if (tries == 2 || (quiet && off_asked)) {
+        if (tries == 2 || off_asked) {
             set_state(WIFI_FAILED);
+            if (off_asked && !quiet)    /* a program starts or the radio goes off: the next one starts it */
+                return;
+            /* not for good: opening and leaving apps restarts the module
+             * each time, and one that failed then is well after a rest */
+            if (!quiet) {
+                failed_at = now_ms() | 1;
+                fails += fails < START_AGAIN_MAX;
+            }
             if (role == NWP_START_TIMEOUT)
-                say_msg("the module does not answer: Wi-Fi off (wifi on: try again)");
+                say_msg("the module does not answer: tried again in a while");
             else
-                say_msg("the module did not start (%d)", role);
-            LOGE("Wi-Fi: the module did not start (%d); off", role);
+                say_msg("the module did not start (%d): tried again in a while", role);
+            LOGE("Wi-Fi: the module did not start (%d); again in %u s", role, (unsigned)(fails * START_AGAIN_MS / 1000));
             return;
         }
         /* off too short a time before (see stop): off a while, again. A
@@ -374,10 +386,16 @@ static void start(int quiet)
          * (-4110 seen after quick restarts of APP.BIN): three tries, off
          * 3 s then 6 s */
         LOGW("the module did not start (%d): off %d s, then again", role, 3 * (tries + 1));
-        vTaskDelay(pdMS_TO_TICKS(3000 * (tries + 1)));
+        for (int k = 0; k < 60 * (tries + 1) && !off_asked; k++)
+            vTaskDelay(pdMS_TO_TICKS(50));
+        if (off_asked) {                /* not started again only to be stopped */
+            set_state(WIFI_FAILED);
+            return;
+        }
     }
     running = 1;
     restart_needed = 0;
+    failed_at = fails = 0;
     /* first of all: nothing from here on into the module's flash */
     if (sl_DeviceSet(SL_DEVICE_GENERAL, SL_DEVICE_GENERAL_PERSISTENT, 1, &persistent) < 0)
         LOGW("could not make the settings non-persistent");
@@ -633,7 +651,7 @@ static void wifi_task(void *arg)
     for (;;) {
         int want = cfg.on && !off_asked && !napping, busy, tci, tci_pass;
 
-        if (want && !running && st.state != WIFI_FAILED)
+        if (want && !running && (st.state != WIFI_FAILED || (failed_at && now_ms() - failed_at > fails * START_AGAIN_MS)))
             start(0);
         if ((!want || restart_needed) && (running || st.state != WIFI_OFF)) {
             stop(off_asked == 2);
@@ -1132,7 +1150,7 @@ static const char *const state_names[] = {
     "joining the network; not connected yet",
     "joined, waiting for an address from DHCP; not connected yet",
     "connected",
-    "the module failed; not connected (wifi on: try again)",
+    "the module failed; not connected; tried again in a while (wifi on: now)",
 };
 
 static void say_ip(const char *before, uint32_t ip, const char *after)

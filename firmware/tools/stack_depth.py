@@ -275,6 +275,7 @@ def addresses(lines, elf):
     for n in heads.values():
         count[n] = count.get(n, 0) + 1
     key = {a: (n if count[n] == 1 else "%s@%x" % (n, a)) for a, n in heads.items()}
+    key.pop(0x20202020, None)           # four spaces of a text, not the function that came to lie there (2026-12-28)
     taken = {}
     cur, low = None, {}
     for line in lines:

@@ -91,6 +91,10 @@ ok(refused(CODE, "loop_a", "recursion"), "recursion: no bound")
 ok(refused(CODE, "vla", "run time"), "a frame sized at run time: no bound")
 
 worst = 184 + 7564 + 10024 + 16 + 24
+for at, want in ((0x20202020, set()), (0x20202030, {"f"})):     # an address that is four spaces is text
+    code = ["%08x <g>:" % 0x20100000, "20100000:\tmovw\tr0, #%d\t; 0x%x" % (at & 0xFFFF, at & 0xFFFF),
+            "20100004:\tmovt\tr0, #%d\t; 0x%x" % (at >> 16, at >> 16), "%08x <f>:" % at]
+    ok(set(S.addresses(code, None)[0]) == want, "a function at 0x%08x: held %s" % (at, sorted(S.addresses(code, None)[0])))
 bad, text = S.check(CODE, "task", 12288, 1024, via=["cb"])
 ok(bad == 1 and "at most %d bytes of 12288" % worst in text, "over 12 KB: refused (%s)" % text)
 bad, text = S.check(CODE, "task", worst + 1024, 1024, via=["cb"])
