@@ -1808,6 +1808,8 @@ $(OUT)/obj/wifi/web_page.o $(OUT)/obj/wifi/bbs_page.o $(OUT)/obj/wifi/hamclock_p
 # test_tx_bands: the transmit band tables from the board (board/ic705/
 # board_tx_bands_us.h and _jp.h) equal the ones tx_guard.c held before they moved, entry
 # by entry; and with 70 cm from 420 MHz (docs/PORTING.md)
+# test_tx_630: 630 m transmit, off unless the setting is on (drivers/tx_guard.c, #included)
+TESTS += tx_630
 TESTS += tx_bands tx_bands_420
 export TEST_SRC_tx_bands := drivers/tx_guard.c
 export TEST_SRC_tx_bands_420 := -DTX_GUARD_70CM_FROM_420=1 drivers/tx_guard.c

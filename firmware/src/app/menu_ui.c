@@ -1014,6 +1014,7 @@ enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_TX_BA
        F_SLEEP, F_DIM, F_NAP_WIFI, F_NAP_BT, F_NAP_GPS,
        F_CALL_ALERT,                    /* somebody calls us in a digital voice mode (call_alert_ui.h) */
        F_LOOKUP,                        /* the station page's LOOK UP online (lookup_net.h) */
+       F_630M,                          /* 630 m Transmit (tx_guard.h): off, and a warning first */
        F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const uint16_t func_not_yet[] = {
@@ -1286,7 +1287,7 @@ static void on_ask(lv_event_t *e)
         yes();
 }
 
-static void ask(const char *text, const char *yes, void (*on_yes)(void))
+static void ask_tall(const char *text, const char *yes, void (*on_yes)(void), int h)
 {
     lv_obj_t *box, *l, *k;
 
@@ -1295,24 +1296,29 @@ static void ask(const char *text, const char *yes, void (*on_yes)(void))
     lv_obj_add_flag(ask_box, LV_OBJ_FLAG_CLICKABLE);    /* touches stop here */
     lv_obj_set_style_bg_opa(ask_box, LV_OPA_60, 0);
     lv_obj_set_style_bg_color(ask_box, ui_c(0x000000), 0);
-    box = ui_box(ask_box, 0, 0, 360, 156);
+    box = ui_box(ask_box, 0, 0, h > 156 ? 440 : 360, h);
     ui_panel_style(box, 8, UI_PANEL, UI_PANEL_HI, UI_AMBER);
     lv_obj_align(box, LV_ALIGN_CENTER, 0, 0);
     l = ui_text(box, &ui_font_bold_16, UI_FG, text);
-    lv_obj_set_width(l, 340);
+    lv_obj_set_width(l, h > 156 ? 420 : 340);
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 10);
     if (yes) {
-        k = key(box, 24, 108, 148, 38, on_ask, (void *)1);
+        k = key(box, h > 156 ? 64 : 24, h - 48, 148, 38, on_ask, (void *)1);
         lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, yes));
-        k = key(box, 188, 108, 148, 38, on_ask, 0);
+        k = key(box, h > 156 ? 228 : 188, h - 48, 148, 38, on_ask, 0);
         lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_MENU_CANCEL)));
     } else {
-        k = key(box, 106, 108, 148, 38, on_ask, 0);
+        k = key(box, h > 156 ? 146 : 106, h - 48, 148, 38, on_ask, 0);
         lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_MENU_OK)));
     }
     ask_yes = on_yes;
+}
+
+static void ask(const char *text, const char *yes, void (*on_yes)(void))
+{
+    ask_tall(text, yes, on_yes, 156);
 }
 
 static void build_gps(void)
@@ -2551,6 +2557,26 @@ static void fpga_look_poll(void)
         fpga_say(fpga_look.item);
 }
 
+/* 630 m Transmit, saved */
+static void m630_set(int on)
+{
+    struct settings s;
+
+    tx_guard_set_630m(on);
+    settings_get(&s);
+    s.m630_on = on ? TXG_630M_SAVED_ON : 0;
+    settings_set(&s);
+    LOGW("630 m Transmit %s (SET > Function)", on ? "ON: the operator read the warning, an external filter" : "OFF");
+}
+
+static void m630_yes(void)
+{
+    if (menu_ui_by_hand())              /* this touch too: the radio's own panel */
+        m630_set(1);
+    else
+        menu_ui_note(tr(STR_MENU_M630_BY_HAND));
+}
+
 /* TX on Test FPGA's confirm: allowed until the next start */
 static void fpga_allow(void)
 {
@@ -2632,6 +2658,10 @@ static int func_row(int i, const char **name, char *t, int size)
     case F_TX_MAX:                      /* the power ceiling, percent (tx_enable.h) */
         *name = tr(STR_MENU_MAX_TX_POWER);
         tx_enable_max_text(t, size);
+        return 0;
+    case F_630M:                        /* off unless turned on by hand past the warning */
+        *name = tr(STR_MENU_M630);
+        lv_snprintf(t, size, "%s", tx_guard_630m() ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
     case F_TX_BATT:                     /* ... and off external DC: 50 % (5 W) at most */
         *name = tr(STR_MENU_MAX_TX_POWER_BATT);
@@ -2892,6 +2922,14 @@ static void func_open(int i)
         settings_set(&s);
         LOGW("Max TX Power on the battery %d%%, %d%% in force (SET > Function)", tx_guard_max_power_batt(),
              tx_guard_ceiling());
+        break;
+    case F_630M:                        /* OFF at once; ON only by a hand on the radio, the warning read */
+        if (tx_guard_630m())
+            m630_set(0);
+        else if (menu_ui_by_hand())
+            ask_tall(tr(STR_MENU_M630_WARN), tr(STR_MENU_M630_YES), m630_yes, 232);
+        else
+            menu_ui_note(tr(STR_MENU_M630_BY_HAND));
         break;
     case F_PTT_LOCK:
         tx_guard_set_ptt_lock(!tx_guard_ptt_lock());

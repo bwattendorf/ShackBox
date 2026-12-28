@@ -167,6 +167,10 @@ enum str_id {
     STR_MENU_MAX_TX_POWER,
     STR_MENU_MAX_TX_POWER_BATT,
     STR_MENU_PTT_LOCK,
+    STR_MENU_M630,
+    STR_MENU_M630_YES,
+    STR_MENU_M630_BY_HAND,
+    STR_MENU_M630_WARN,
     STR_MENU_BUSY_LOCKOUT,
     STR_MENU_TIME_OUT_TIMER,
     STR_MENU_TX_DELAY,
@@ -3954,7 +3958,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2654
+#define STR_N_BASE 2658
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4119,6 +4123,10 @@ enum str_id {
 #define STR_MENU_MAX_TX_POWER_EN "Max TX Power (DC)"
 #define STR_MENU_MAX_TX_POWER_BATT_EN "Max TX Power (Batt)"
 #define STR_MENU_PTT_LOCK_EN "PTT Lock"
+#define STR_MENU_M630_EN "630 m Transmit"
+#define STR_MENU_M630_YES_EN "I HAVE A FILTER"
+#define STR_MENU_M630_BY_HAND_EN "630 m Transmit: turn it on by hand,\non the radio"
+#define STR_MENU_M630_WARN_EN "630 m NEEDS YOUR OWN LOW-PASS FILTER.\nWithout it this radio also sends a strong\nsignal on 950 kHz, the AM broadcast band,\nand breaks FCC rules.\nPower there is held to 1 %.\nUS: notify UTC and wait 30 days first.\nFixed station only."
 #define STR_MENU_BUSY_LOCKOUT_EN "Busy Lockout"
 #define STR_MENU_TIME_OUT_TIMER_EN "Time-Out Timer"
 #define STR_MENU_TX_DELAY_EN "TX Delay %s"
@@ -8065,6 +8073,10 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_MAX_TX_POWER",
     "MENU_MAX_TX_POWER_BATT",
     "MENU_PTT_LOCK",
+    "MENU_M630",
+    "MENU_M630_YES",
+    "MENU_M630_BY_HAND",
+    "MENU_M630_WARN",
     "MENU_BUSY_LOCKOUT",
     "MENU_TIME_OUT_TIMER",
     "MENU_TX_DELAY",

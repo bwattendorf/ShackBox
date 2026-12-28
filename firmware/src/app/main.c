@@ -867,6 +867,7 @@ static void card_ready(void)
     txfreq_load(&s);                    /* dTX and SPLIT, OFF unless saved (txfreq.h) */
     cp_tune_load(&s, apps_back_moved());        /* the code plug channel the radio was on: nothing keys until it is
                                            picked again, or known gone (cp_tune.h) */
+    tx_guard_set_630m(s.m630_on == TXG_630M_SAVED_ON);      /* SET > Function > 630 m Transmit, OFF unless saved */
     tx_guard_set_bcl(tx_guard_bcl_of(s.bcl_on));    /* SET > Function > Busy Lockout, OFF unless saved */
 #ifdef SBX_RX800
     rx800_load(s.rx800_on);             /* SET > Function > 800 MHz RX: OFF unless saved (rx800.h) */

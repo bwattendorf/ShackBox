@@ -181,7 +181,7 @@ int wspr_tx_request(void)
         note(why == TXG_LOCKED ? "locked (bench check first)" : tx_guard_why_text(why));
         return why;
     }
-    w.dbm = wspr_tx_dbm_of(tx_guard_ceiling());
+    w.dbm = wspr_tx_dbm_of(tx_guard_ceiling_at(radio.hz, radio.mode, 1));
     w.bad = 0;
     w.waiting = 1;
     w.note[0] = 0;

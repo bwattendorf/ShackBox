@@ -479,8 +479,9 @@ def main():
     ok("tx_guard_ceiling_now()" in target and "tx_guard_ceiling()" in body(guard, "tx_guard_power"),
        "tx_guard: the drive held at tx_guard_ceiling_now(), RF POWER at tx_guard_ceiling()")
     ok(re.search(r"int m = tx_guard_ceiling\(\), h = tx_guard_hotspot_power_of\(hotspot_pct\);\s*"
+                 r"if \(m630_keyed && m > TX_GUARD_630M_PCT\)\s*m = TX_GUARD_630M_PCT;\s*(?:/\*.*?\*/)?\s*"
                  r"return tx_guard_keyed_src\(\) == TXG_SRC_HOTSPOT && m > h \? h : m;", now) is not None,
-       "tx_guard_ceiling_now() is tx_guard_ceiling(), lower only, for the hotspot")
+       "tx_guard_ceiling_now() is tx_guard_ceiling(), lower only, for the hotspot and 630 m")
     ok(re.search(r"tx_guard_keyed\(1\);[^;]*LOGI\(\"TX on: [^;]*tx_drive_of\(", tx_poll) is not None,
        "tx_poll(): the drive logged is the one of who keyed")
     ok(re.search(r"if \(!transmitting \|\| keyup != tx_guard_keyups\(\) \|\|[^{]*\{\s*keyup = tx_guard_keyups\(\);",
@@ -1549,10 +1550,19 @@ def main():
                  body(te, "tx_enable_toggle")) is not None and te.count("TXG_SAVED_ON") == 1,
        "tx_enable_toggle(): saves TXG_SAVED_ON only for a hand on the radio, else 0")
     ok(re.findall(r"\bweb_ptt_start\([^;]*;", files.get(root / "app/menu_ui.c", "")) ==
-       ["web_ptt_start(s.web_ptt == WEB_PTT_ON && hand_now());"]
+       ["web_ptt_start(s.web_ptt == WEB_PTT_ON && menu_ui_by_hand());"]
        and re.search(r"^\{\s*return tx_guard_touched_within\(TX_ENABLE_HAND_MS\);\s*\}$",
-                     body(files.get(root / "app/menu_ui.c", ""), "hand_now").strip()) is not None,
+                     body(files.get(root / "app/menu_ui.c", ""), "menu_ui_by_hand").strip()) is not None,
        "menu: Web PTT turned on for this start by a hand on the radio only")
+    menu = files.get(root / "app/menu_ui.c", "")
+    ok(re.search(r"if \(menu_ui_by_hand\(\)\)\s*m630_set\(1\);", body(menu, "m630_yes")) is not None
+       and len(re.findall(r"\bm630_set\(1\)", menu)) == 1
+       and re.search(r"else if \(menu_ui_by_hand\(\)\)\s*ask_tall\(tr\(STR_MENU_M630_WARN\)", menu) is not None,
+       "menu: 630 m Transmit turned on by a hand on the radio, its warning first")
+    ok(sorted((f.name, c) for f, t in files.items() for c in re.findall(r"\btx_guard_set_630m\([^;{]*;", t)
+              if f.name not in ("tx_guard.h", "tx_guard.c"))
+       == [("main.c", "tx_guard_set_630m(s.m630_on == TXG_630M_SAVED_ON);"), ("menu_ui.c", "tx_guard_set_630m(on);")],
+       "630 m Transmit is set by its row and the settings alone")
     ok(re.search(r"tx_guard_set_enabled\(0\);\s*\}$", body(te, "tx_enable_load").strip()) is not None,
        "tx_enable_load(): Transmit OFF, last")
     ok(sorted(re.findall(r"tx_guard_set_enabled\([^;]*\);", te)) ==

@@ -767,7 +767,10 @@ struct settings {
      * is refused while the squelch is open or a call is received;
      * anything else OFF. Only ever refuses */
     uint8_t bcl_on;
-    uint8_t pad949[3];                  /* 949..951: padding, saved as 0 */
+    /* 949 SET > Function > 630 m Transmit (tx_guard.h tx_guard_set_630m):
+     * exactly TXG_630M_SAVED_ON (0x5A) ON, anything else OFF */
+    uint8_t m630_on;
+    uint8_t pad950[2];                  /* 950..951: padding, saved as 0 */
     /* 952..971 SET > DV My Station > TX Message: D-STAR's 20-character
      * slow-data text message (modes/dstar.c), printable ASCII, space or
      * NUL padded, not NUL-ended when all 20 are used; all 0 (every

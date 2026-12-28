@@ -66,6 +66,7 @@ enum tx_guard_why {
     TXG_SUPPLY,                         /* the supply's voltage under the radio's lowest threshold */
     TXG_SUPPLY_HIGH,                    /* ... or too high: TX_GUARD_VDL_HIGH */
     TXG_SUPPLY_WAIT,                    /* ... not read since the start: the sub-CPU has no sample yet */
+    TXG_630M,                           /* 630 m: SET > Function > 630 m Transmit is OFF, or not for this source */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -280,6 +281,26 @@ int tx_guard_leaving(void);
 #ifndef TX_GUARD_HF_SIDEBAND_CHECKED
 #define TX_GUARD_HF_SIDEBAND_CHECKED 0
 #endif
+/* 630 m, 472.000-479.000 kHz (Bruce, 2026-12-28; docs/TX_630M.md): SET >
+ * Function > 630 m Transmit, OFF unless the operator turned it on by hand
+ * past its warning. The radio's filter there is the 160 m one: measured at
+ * 0.3 W, the 2nd harmonic is only 10 dB down and the 3rd and 4th 34 to 37,
+ * where 47 CFR 97.307(d) asks 43. So: an EXTERNAL 630 m low-pass filter,
+ * always. While it is ON:
+ *   - the US plan only, not a J radio; the emission wholly inside;
+ *   - the operator's own keying, or WSPR (a press each); no other source;
+ *   - TX_GUARD_630M_PCT at most there, the only power measured;
+ *   - every other rule as on the other bands (Transmit ON, the latches...).
+ * The card apps are never told of it: theirs stays OFF. */
+#define TX_GUARD_630M_LO 472000u
+#define TX_GUARD_630M_HI 479000u
+#define TX_GUARD_630M_PCT 1
+#define TXG_630M_SAVED_ON 0x5A          /* settings.m630_on; anything else OFF */
+void tx_guard_set_630m(int on);         /* 1 ON, anything else OFF (a transmission there is cut) */
+int tx_guard_630m(void);
+/* tx_guard_ceiling() for a transmission of @mode at @hz: 630 m's own cap too */
+int tx_guard_ceiling_at(uint32_t hz, int mode, int digital);
+
 /* 4 m, 70.000-70.500 MHz (Bruce, 2026-12-20; docs/TX_4M.md). Not a US
  * amateur band (US 54-72 MHz is TV channels 2-4): never in the US or the
  * narrowest plan, nor Europe's common one; only in the UK's. The stock

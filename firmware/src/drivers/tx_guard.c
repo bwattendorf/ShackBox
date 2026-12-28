@@ -44,6 +44,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_SUPPLY] = "supply voltage too low",
     [TXG_SUPPLY_HIGH] = "supply voltage too high",
     [TXG_SUPPLY_WAIT] = "supply voltage not read yet",
+    [TXG_630M] = "630 m transmit is off (SET > Function)",
 };
 
 const char *tx_guard_why_text(int why)
@@ -344,6 +345,47 @@ static int emission_in_4m(uint32_t hz, int mode, int digital)
     return tx_guard_in_4m(hz - (uint32_t)-lo, hz + (uint32_t)hi);
 }
 
+/* ---------------------------------------------------- 630 m (tx_guard.h) */
+
+#define M630_WSPR_W 1700
+static volatile int m630;               /* SET > Function > 630 m Transmit */
+static volatile int m630_keyed;         /* the last key-up granted is there: its power cap */
+
+void tx_guard_set_630m(int on)
+{
+    m630 = on == 1;
+}
+
+int tx_guard_630m(void)
+{
+    return m630;
+}
+
+/* the emission of @mode at @hz: 1 wholly inside 630 m. Digital there is
+ * WSPR's alone (key_why): four tones 1400 to 1600 Hz from the dial
+ * (wspr_tx.h WSPR_TX_HZ_DEF), counted on both sides of it as HF's SSB is
+ * (TX_GUARD_HF_SIDEBAND_CHECKED), so its usual dial, 474.2 kHz, is inside */
+static int emission_in_630m(uint32_t hz, int mode, int digital)
+{
+    int32_t lo, hi;
+
+    if (digital && (mode == RADIO_USB || mode == RADIO_LSB)) {
+        lo = -M630_WSPR_W;
+        hi = M630_WSPR_W;
+    } else if (tx_guard_emission(mode, digital, hz, &lo, &hi)) {
+        return 0;
+    }
+    return hz >= (uint32_t)-lo && hz <= TX_GUARD_630M_HI &&
+           hz - (uint32_t)-lo >= TX_GUARD_630M_LO && hz + (uint32_t)hi <= TX_GUARD_630M_HI;
+}
+
+int tx_guard_ceiling_at(uint32_t hz, int mode, int digital)
+{
+    int m = tx_guard_ceiling();
+
+    return emission_in_630m(hz, mode, digital) && m > TX_GUARD_630M_PCT ? TX_GUARD_630M_PCT : m;
+}
+
 int tx_guard_enabled(void)
 {
     return tx_enabled;
@@ -522,6 +564,8 @@ int tx_guard_ceiling_now(void)
 {
     int m = tx_guard_ceiling(), h = tx_guard_hotspot_power_of(hotspot_pct);
 
+    if (m630_keyed && m > TX_GUARD_630M_PCT)
+        m = TX_GUARD_630M_PCT;          /* on 630 m: the only power measured there */
     return tx_guard_keyed_src() == TXG_SRC_HOTSPOT && m > h ? h : m;
 }
 
@@ -639,6 +683,9 @@ int tx_guard_freq(uint32_t hz, int mode, int digital)
             return TXG_OK;
         return region == TXG_REGION_UK && !radio_jp ? TXG_BENCH_4M : TXG_OUT_OF_BAND;
     }
+    /* 630 m: the operator's setting, in the US plan */
+    if (emission_in_630m(hz, mode, digital) && region == TXG_REGION_US && !radio_jp)
+        return m630 ? TXG_OK : TXG_630M;
     if (tx_guard_band_of(hz - (uint32_t)-lo, hz + (uint32_t)hi) < 0)
         return TXG_OUT_OF_BAND;
     return TXG_OK;
@@ -1746,6 +1793,8 @@ static int key_why(int src, uint32_t hz, int mode, int digital, uint32_t id, int
         why = tx_guard_freq(hz, mode, digital);
     if (why == TXG_OK && TXG_SRC_AUTOMATIC(src) && !four_m_open() && emission_in_4m(hz, mode, digital))
         why = TXG_BENCH_4M;             /* the bench path: the operator's own keying only */
+    if (why == TXG_OK && src != TXG_SRC_WSPR && (digital || TXG_SRC_AUTOMATIC(src)) && emission_in_630m(hz, mode, digital))
+        why = TXG_630M;                 /* the operator's own keying, and WSPR's press */
     if (why == TXG_OK && bcl_on && bcl_busy && (mode == RADIO_FM || RADIO_MODE_DV(mode)))
         why = TXG_BUSY;                 /* Busy Lockout: last, so only a yes becomes a no */
     if (why == TXG_OK)
@@ -1779,6 +1828,8 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
         }
     } else {
         au.granted = src;               /* the next key-up's */
+        if (!st.keyed)
+            m630_keyed = emission_in_630m(hz, mode, digital);
         if (src == TXG_SRC_SWEEP_ID)
             sw.id_done = 1;             /* once a sweep */
         else if (TXG_SRC_AUTOMATIC(src) && !sweep_src(src))
@@ -2541,6 +2592,7 @@ void tx_guard_init(void)
     auto_min = TX_GUARD_AUTO_MIN_DEFAULT;
     radio_jp = TX_GUARD_RADIO_JP;
     bench4m = 0;                        /* never saved: off at every start */
+    m630 = m630_keyed = 0;              /* until the settings say ON */
     radio_plan = TXG_REGION_US;
     chosen = -1;
     region_update();

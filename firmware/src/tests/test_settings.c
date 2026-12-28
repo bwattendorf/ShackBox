@@ -3094,7 +3094,7 @@ static void test_xitbcl_bytes(void)
     CHECK_EQ(cp_words(&s), 0);
     CHECK_EQ(s.vox_gain | s.vox_anti | s.vox_delay | s.pad899, 0);     /* VOX's bytes untouched */
     CHECK_EQ(s.tone_mode | s.tone_ctcss | s.tone_dcs | s.tone_dcs_inv, 0);     /* the tone bytes untouched */
-    CHECK_EQ(s.pad942[0] | s.pad942[1] | s.pad949[0] | s.pad949[1] | s.pad949[2], 0);
+    CHECK_EQ(s.pad942[0] | s.pad942[1] | s.m630_on | s.pad950[0] | s.pad950[1], 0);
     CHECK_EQ(s.heard | s.rx800_on, 0);
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
