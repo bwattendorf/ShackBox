@@ -1546,6 +1546,7 @@ enum str_id {
     STR_FT8V_ONLY_THESE,
     STR_FT8V_FILTERS,
     STR_FT8V_ON,
+    STR_FT8V_FLAGS,
     STR_FT8V_PAUSED,
     STR_FT8V_COUNT,
     STR_FT8V_HINT,
@@ -4074,7 +4075,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2774
+#define STR_N_BASE 2775
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5618,6 +5619,7 @@ enum str_id {
 #define STR_FT8V_ONLY_THESE_EN "ONLY THESE"
 #define STR_FT8V_FILTERS_EN "FILTERS"
 #define STR_FT8V_ON_EN "ON"
+#define STR_FT8V_FLAGS_EN "FLAGS"
 #define STR_FT8V_PAUSED_EN "PAUSED"
 #define STR_FT8V_COUNT_EN "%d of %d shown"
 #define STR_FT8V_HINT_EN "Stations calling you are always shown. Sorted, each station is listed once, if heard in the last 3 minutes. MULTI scrolls the list."
@@ -9684,6 +9686,7 @@ static const char *const lang_key_names[STR_N] = {
     "FT8V_ONLY_THESE",
     "FT8V_FILTERS",
     "FT8V_ON",
+    "FT8V_FLAGS",
     "FT8V_PAUSED",
     "FT8V_COUNT",
     "FT8V_HINT",

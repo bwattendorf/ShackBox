@@ -13,7 +13,8 @@ enum ft8_where { FT8_ANYWHERE, FT8_OTHER_DXCC, FT8_OTHER_CONT, FT8_WHERES };
 #define FT8_SNR_STEPS 6                 /* ft8_list_snr's choices, 0 any */
 #define FT8_KM_STEPS  6                 /* ft8_list_km's, 0 any */
 
-struct ft8_opt { int sort, who, where, snr, km, worked, needed; };      /* worked 1: hidden; needed 1: those only */
+struct ft8_opt { int sort, who, where, snr, km, worked, needed, plain; };
+                                        /* worked 1: hidden; needed 1: those only; plain 1: no flag and country */
 
 /* two saved bytes and back: 0, 0 (every file before them) the newest
  * first, all of them; a value out of range is its default */

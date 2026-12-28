@@ -50,6 +50,11 @@ int ft8_kind(const char *text, const char *mycall);
  * W1AW R FN31") into @grid (5 bytes): 0, or -1 none (a report, RR73, 73) */
 int ft8_msg_grid(const char *text, char *grid);
 
+/* @text without @call, its sender's (shown beside it), and with @grid 0
+ * without the locator it ends with, into @out: whole words, as many as fit
+ * in @size */
+void ft8_rest(const char *text, const char *call, int grid, char *out, int size);
+
 /* ---- the waterfall: 0 to FT8_WF_HZ across @width pixels */
 #define FT8_WF_HZ  3000
 #define FT8_SIG_HZ 50                   /* a signal's width: 8 tones 6.25 Hz apart */

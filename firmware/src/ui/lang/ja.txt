@@ -1654,6 +1654,7 @@ FT8V_NEEDED=必要な局
 FT8V_ONLY_THESE=のみ
 FT8V_FILTERS=フィルター
 FT8V_ON=ON
+FT8V_FLAGS=国旗
 FT8V_PAUSED=一時停止
 FT8V_COUNT=%d / %d 表示
 FT8V_HINT=自局を呼ぶ局は常に表示します。並べ替え時は3分以内に受信した局を1行ずつ表示します。MULTIで移動します。

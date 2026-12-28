@@ -1643,6 +1643,7 @@ FT8V_NEEDED=NEEDED
 FT8V_ONLY_THESE=ONLY THESE
 FT8V_FILTERS=FILTERS
 FT8V_ON=ON
+FT8V_FLAGS=FLAGS
 FT8V_PAUSED=PAUSED
 FT8V_COUNT=%d of %d shown
 FT8V_HINT=Stations calling you are always shown. Sorted, each station is listed once, if heard in the last 3 minutes. MULTI scrolls the list.

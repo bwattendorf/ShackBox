@@ -115,6 +115,33 @@ int ft8_msg_grid(const char *text, char *grid)
     return 0;
 }
 
+void ft8_rest(const char *text, const char *call, int grid, char *out, int size)
+{
+    char w[16], g[5];
+    int n, skip = -1, at = 0, end;
+
+    for (n = 0; ft8_word(text, n, w, sizeof w); n++)
+        if (call[0] && same(w, call))
+            skip = n;                   /* who it is to comes first */
+    end = !grid && !ft8_msg_grid(text, g) ? n - 1 : n;
+    out[0] = 0;
+    for (int i = 0; i < end && ft8_word(text, i, w, sizeof w); i++) {
+        int len = 0;
+
+        if (i == skip)
+            continue;
+        while (w[len])
+            len++;
+        if (at + !!at + len >= size)
+            return;
+        if (at)
+            out[at++] = ' ';
+        for (int k = 0; k < len; k++)
+            out[at++] = w[k];
+        out[at] = 0;
+    }
+}
+
 int ft8_hz_x(int hz, int width)
 {
     int x = hz * width / FT8_WF_HZ;

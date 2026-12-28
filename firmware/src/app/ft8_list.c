@@ -21,13 +21,14 @@ void ft8_opt_read(const uint8_t b[2], struct ft8_opt *o)
     o->snr = in(v >> 7 & 7, FT8_SNR_STEPS);
     o->km = in(v >> 10 & 7, FT8_KM_STEPS);
     o->where = in(v >> 13 & 3, FT8_WHERES);
+    o->plain = v >> 15 & 1;
 }
 
 void ft8_opt_write(const struct ft8_opt *o, uint8_t b[2])
 {
     unsigned v = (unsigned)(in(o->sort, FT8_SORTS) | in(o->who, FT8_WHOS) << 3 | !!o->worked << 5 | !!o->needed << 6 |
                             in(o->snr, FT8_SNR_STEPS) << 7 | in(o->km, FT8_KM_STEPS) << 10 |
-                            in(o->where, FT8_WHERES) << 13);
+                            in(o->where, FT8_WHERES) << 13 | (unsigned)!!o->plain << 15);
 
     b[0] = (uint8_t)v;
     b[1] = (uint8_t)(v >> 8);

@@ -66,7 +66,7 @@ and the radio. The order is a proposal; Bruce decides.
    screen, dragged by a finger, symbols and labels that do not cover one
    another, a station card with a small map, the list's order. To check on a
    radio: how smooth the drag is, how long a real map takes to draw.
-   Next: the FT8 list with country and flag
+   BUILT too: the FT8 list with country and flag (VIEW > FLAGS turns it off)
 6. Duplex offset for hotspots (discussion 129): in the menu since rc.2,
    answer to be sent
 

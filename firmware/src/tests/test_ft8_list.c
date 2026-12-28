@@ -51,10 +51,13 @@ static void saved(void)
         if (!ok || memcmp(&o, &p, sizeof o))
             CHECK_EQ((int)v, -1);
     }
-    memset(&o, 0xFF, sizeof o);                 /* -1s: the defaults, the two switches on */
+    memset(&o, 0xFF, sizeof o);                 /* -1s: the defaults, the three switches on */
     ft8_opt_write(&o, c);
     CHECK_EQ(c[0], 0x60);
-    CHECK_EQ(c[1], 0);
+    CHECK_EQ(c[1], 0x80);
+    memset(&o, 0, sizeof o);
+    o.plain = 1;
+    CHECK_EQ(ft8_opt_filters(&o), 0);           /* it hides no station */
     memset(&o, 0, sizeof o);
     o.sort = FT8_BY_CALL;
     CHECK_EQ(ft8_opt_filters(&o), 0);           /* an order hides nothing */

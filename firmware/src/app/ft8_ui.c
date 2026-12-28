@@ -11,6 +11,7 @@
 #include "ft8_view.h"
 #include "ft8_list.h"
 #include "dxcc.h"
+#include "flags.h"
 #include "prefix.h"
 #include "gps.h"
 #include "maiden.h"
@@ -32,7 +33,7 @@
 #include "theme.h"
 #include "lang.h"
 
-#define OPTS    8                       /* VIEW's choices */
+#define OPTS    8                       /* VIEW's choices, and the FLAGS key under them */
 #define LIST_OLD 180                    /* s: sorted, a station not heard for longer is left out */
 #define SCROLL_MS 20000                 /* scrolled down and MULTI let be this long: back to the top */
 #define ROWS    8                       /* the most rows: the waterfall hidden */
@@ -52,7 +53,13 @@
 #define SEL_BG  UI_SELECT                /* the row picked, as MEMORY's */
 #define ME_BG   0x8C2226                /* a row with our call in it: red */
 #define CQ_BG   0x1B4A2B                /* a CQ: green */
-#define KM_W    50                      /* the km, right of the message */
+#define KM_W    55                      /* the km, right of the message */
+/* with VIEW's FLAGS: the flag and the call after it, then the country */
+#define CALL_X  78
+#define FLAG_X  77
+#define CALL_FX (FLAG_X + FLAG_W + 5)
+#define GAP     6
+#define LAND_FG 0xB4C2D2                /* read on the green and the red rows too */
 /* over the waterfall: the RX and TX brackets, the last slot's calls */
 #define EDGE    2                       /* a bracket's sides, outside the signal's 50 Hz */
 #define LABELS  16                      /* calls drawn, at most */
@@ -79,7 +86,7 @@ static uint16_t palette[256];
 static int wf_hidden;                 /* a tap on the waterfall hides it, more rows; kept */
 
 static struct {
-    lv_obj_t *root, *row[ROWS], *time[ROWS], *snr[ROWS], *call[ROWS], *msg[ROWS], *km[ROWS];
+    lv_obj_t *root, *row[ROWS], *time[ROWS], *snr[ROWS], *call[ROWS], *msg[ROWS], *km[ROWS], *flag[ROWS], *land[ROWS];
     lv_obj_t *status, *tx_status, *freq, *mode, *wf, *mark, *scale[4], *bar, *scale_tap, *mode_key;
     lv_obj_t *over, *rx, *lab[LABELS];  /* over the waterfall: the brackets, the calls */
     lv_obj_t *sb_par, *sb_par_t, *sb_track, *sb_fill, *sb_info, *sb_sync;   /* the slot bar */
@@ -99,13 +106,17 @@ static struct {
     int problem_shown, par_shown, fill_shown, colour_shown;
     int held;                           /* a row held (its station): its release is no touch */
     uint32_t down;                      /* the decode on the row the finger went down on */
-    lv_obj_t *view_t, *panel, *opt[OPTS], *count;       /* VIEW, its page and the choices on it */
+    lv_obj_t *view_t, *panel, *opt[OPTS + 1], *count;       /* VIEW, its page and the choices on it */
     char sel_call[FT8_CALL_MAX + 1], view_shown[16];
     int first, first_shown;             /* the list's line on the top row */
     TickType_t dial_at, list_at;
     uint32_t list_seq, list_gen, list_sum;
     int list_dirty, list_wait;          /* build it again: a choice made; answers still to come */
 } f;
+
+/* the rows' flags, as they are drawn */
+static uint16_t flag_px[ROWS][FLAG_W * FLAG_H];
+static lv_image_dsc_t flag_img[ROWS];
 
 /* the decodes as VIEW lists them (ft8_list.h), the top row's first; how many,
  * and of how many; and what is known of each decode kept, by its number */
@@ -646,6 +657,7 @@ static int next_opt(struct settings *s, void *arg)
     case 2: o.where = (o.where + 1) % FT8_WHERES; break;
     case 3: o.worked = !o.worked; break;
     case 4: o.snr = (o.snr + 1) % FT8_SNR_STEPS; break;
+    case OPTS: o.plain = !o.plain; break;
     case 5: o.km = (o.km + 1) % FT8_KM_STEPS; break;
     case 6: o.needed = !o.needed; break;
     }
@@ -679,6 +691,7 @@ static void panel_show(void)
     lv_label_set_text(f.opt[6], tr_id(o.needed ? STR_FT8V_ONLY_THESE : STR_FT8V_ALL));
     lv_label_set_text(f.opt[7], tr_id(paused ? STR_FT8V_PAUSED : STR_FT8V_ON));
     lv_obj_set_style_text_color(f.opt[7], ui_c(paused ? UI_AMBER : UI_FG), 0);
+    lv_obj_set_style_text_color(f.opt[OPTS], ui_c(o.plain ? UI_DIM : UI_CYAN), 0);
     lv_snprintf(t, sizeof t, tr(STR_FT8V_COUNT), list_n, list_of);
     if (strcmp(lv_label_get_text(f.count), t))
         lv_label_set_text(f.count, t);
@@ -727,6 +740,16 @@ static void on_view(lv_event_t *e)
         f.opt[i] = ui_text(k, &ui_font_semi_14, UI_FG, "");
         lv_obj_set_style_text_align(f.opt[i], LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_align(f.opt[i], LV_ALIGN_CENTER, 0, 9);
+    }
+    {                                   /* FLAGS: the flag and country, on or off; at the count's right */
+        lv_obj_t *k = ui_box(f.panel, 6 + 3 * (w + 6), 6 + 2 * (h + 6), w, 26);
+
+        ui_tile_style(k, UI_TILE_NORMAL);
+        lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+        lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(k, on_opt, LV_EVENT_CLICKED, (void *)(intptr_t)OPTS);
+        f.opt[OPTS] = ui_text(k, &ui_font_semi_14, UI_FG, tr(STR_FT8V_FLAGS));
+        lv_obj_center(f.opt[OPTS]);
     }
     f.count = ui_text(f.panel, &ui_font_bold_16, UI_CYAN, "");
     lv_obj_set_pos(f.count, 8, 6 + 2 * (h + 6) + 4);
@@ -980,7 +1003,18 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         f.snr[r] = ui_text(b, &ui_font_semi_12, UI_DIM, "");
         lv_obj_align(f.snr[r], LV_ALIGN_RIGHT_MID, -(w - 70), 0);
         f.call[r] = ui_text(b, &ui_font_bold_16, UI_CYAN, "");    /* who sent it, left */
-        lv_obj_align(f.call[r], LV_ALIGN_LEFT_MID, 78, 0);
+        lv_obj_align(f.call[r], LV_ALIGN_LEFT_MID, CALL_X, 0);
+        flag_img[r] = (lv_image_dsc_t) {
+            .header = { .magic = LV_IMAGE_HEADER_MAGIC, .cf = LV_COLOR_FORMAT_RGB565, .w = FLAG_W, .h = FLAG_H,
+                        .stride = FLAG_W * 2 },
+            .data_size = sizeof flag_px[r], .data = (const uint8_t *)flag_px[r],
+        };
+        f.flag[r] = lv_image_create(b);
+        lv_image_set_src(f.flag[r], &flag_img[r]);
+        lv_obj_align(f.flag[r], LV_ALIGN_LEFT_MID, FLAG_X, 0);
+        lv_obj_add_flag(f.flag[r], LV_OBJ_FLAG_HIDDEN);
+        f.land[r] = ui_text(b, &ui_font_semi_12, LAND_FG, "");     /* its country, after the call */
+        lv_label_set_long_mode(f.land[r], LV_LABEL_LONG_DOT);
         f.msg[r] = ui_text(b, &ui_font_semi_14, UI_FG, "");       /* the message, right */
         lv_obj_align(f.msg[r], LV_ALIGN_RIGHT_MID, -6, 0);
         f.km[r] = ui_text(b, &ui_font_semi_12, UI_DIM, "");       /* how far, at its end */
@@ -1156,6 +1190,47 @@ static void needed_alert(int kind)
     morse_play_greet(kind == NEEDED_SOUND_NEW ? "A" : "E", &t);    /* di-dah a new one, a dit new on the band or mode */
 }
 
+/* row @r's flag and country, and its message as they leave room: from
+ * @call (NULL: neither, @text as it came; NULL too, no message), its
+ * locator @grid (or NULL); @far: the km say where, so the locator may go */
+static void show_place(int r, const char *call, const char *grid, const char *text, int far)
+{
+    struct call_place at;
+    char t[40];
+    int x, room, need, end = lv_obj_get_width(f.row[r]) - 6 - (far ? KM_W : 0);
+
+    if (!call || !call_place(call, grid, &at)) {
+        lv_obj_add_flag(f.flag[r], LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text(f.land[r], "");
+        lv_obj_set_x(f.call[r], CALL_X);
+        if (text)
+            lv_label_set_text(f.msg[r], text);
+        return;
+    }
+    flag_draw(at.flag, flag_px[r]);
+    lv_obj_clear_flag(f.flag[r], LV_OBJ_FLAG_HIDDEN);
+    lv_obj_invalidate(f.flag[r]);
+    lv_obj_set_x(f.call[r], CALL_FX);
+    x = lv_label_get_text(f.call[r]) ? CALL_FX + lv_text_get_width(lv_label_get_text(f.call[r]),
+                                                                  strlen(lv_label_get_text(f.call[r])),
+                                                                  &ui_font_bold_16, 0) + GAP : CALL_FX;
+    lv_snprintf(t, sizeof t, at.sure ? "%s" : "%s?", at.name);
+    need = lv_text_get_width(t, strlen(t), &ui_font_semi_12, 0) + 2;
+    lv_label_set_text(f.land[r], t);
+    ft8_rest(text, call, 1, t, sizeof t);
+    room = end - x - GAP - lv_text_get_width(t, strlen(t), &ui_font_semi_14, 0);
+    if (room < need && far) {
+        ft8_rest(text, call, 0, t, sizeof t);
+        room = end - x - GAP - lv_text_get_width(t, strlen(t), &ui_font_semi_14, 0);
+    }
+    lv_label_set_text(f.msg[r], t);
+    if (room < 24)
+        lv_label_set_text(f.land[r], "");       /* the flag alone */
+    else
+        lv_obj_set_size(f.land[r], room < need ? room : need, 15);
+    lv_obj_align(f.land[r], LV_ALIGN_LEFT_MID, x, 1);
+}
+
 void ft8_ui_update(void)
 {
     char t[64], me[FT8_CALL_MAX + 1], grid[8];
@@ -1239,6 +1314,7 @@ void ft8_ui_update(void)
             /* why there is nothing */
             lv_label_set_text(f.msg[r], !r && list_of ? tr(STR_FT8V_ALL_HIDDEN) : "");
             lv_label_set_text(f.km[r], "");
+            show_place(r, NULL, NULL, NULL, 0);
             prev_slot = 0xFFFFFFFFu;
             continue;
         }
@@ -1278,7 +1354,6 @@ void ft8_ui_update(void)
         lv_obj_set_style_text_color(f.call[r], ui_c(have_call && worked_before(call) ? UI_DIM
                                                     : kind == FT8_ME ? UI_FG
                                                     : kind == FT8_CQ ? UI_GREEN : UI_CYAN), 0);
-        lv_label_set_text(f.msg[r], l.text);
         if (grid[0] && !ft8_msg_grid(l.text, g))
             km = maiden_km(grid, g);
         if (km >= 0)
@@ -1289,6 +1364,7 @@ void ft8_ui_update(void)
             t[0] = 0;
         lv_label_set_text(f.km[r], t);
         lv_obj_align(f.msg[r], LV_ALIGN_RIGHT_MID, km >= 0 ? -6 - KM_W : -6, 0);
+        show_place(r, have_call && !opt.plain ? call : NULL, ft8_msg_grid(l.text, g) ? NULL : g, l.text, km >= 0);
     }
     /* the alert: every new one in the list, on a row or not (a slot's
      * decodes come together: the best one sounds); never one hidden */

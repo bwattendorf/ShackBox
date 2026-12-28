@@ -2162,6 +2162,15 @@ turns cyan with a count while something is hidden, and a station calling you
 is always shown. **MULTI** scrolls the list. The first messages of a slot
 show as soon as they are found. (PC-tested, radio check pending.)
 
+Each row shows who sent the message, with the **flag and country** of the
+call. The message after it leaves that call out: "K1ABC -09" is a report to
+K1ABC, "CQ" a call to all. The locator goes too where the row is short and
+the distance is shown. The country comes from the call's prefix, so it is
+where the call is from, not always where the station is; a "?" marks one the
+prefix does not settle (a KH6 call may live on the mainland). **FLAGS** on the
+VIEW page turns both off, and the messages show whole again. (New in rc.3,
+PC-tested, radio check pending.)
+
 #### CW
 
 DIGITAL > CW: a CW decoder with a waterfall (the radio in CW or SSB).
