@@ -1517,9 +1517,9 @@ static void test_net(void)
         net_serve(&r2);
         CHECK_EQ(upd_check(0), 0);
         if (c == 0)
-            fs.close_at = 20000;
+            fs.close_at = 4000;     /* at every try */
         else {
-            fs.lose_at = 20000;
+            fs.lose_at = 4000;
             fs.lose_state = TCPS_NO_NET;
         }
         free0 = free_now();

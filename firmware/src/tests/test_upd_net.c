@@ -200,7 +200,7 @@ static void test_files(void)
 
         for (int i = 0; i < 2; i++) {
             fresh(1);
-            fs.lose_at = 30000;
+            fs.lose_at = 10000;     /* at every try */
             fs.lose_state = lost[i];
             CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), 0);
             CHECK_EQ(read_all(got, sizeof got, 4096), -1);
@@ -219,7 +219,7 @@ static void test_files(void)
 
         CHECK_EQ(read_all(got, sizeof got, 4096), -1);
         CHECK_EQ(net.err, UPN_TIMEOUT);
-        CHECK(fs_ms - t0 >= UPD_NET_QUIET_MS && fs_ms - t0 < UPD_NET_QUIET_MS + 1000);
+        CHECK(fs_ms - t0 >= UPD_NET_TRIES * UPD_NET_QUIET_MS && fs_ms - t0 < UPD_NET_TRIES * (UPD_NET_QUIET_MS + UPD_NET_AGAIN_MS) + 1000);
     }
     CHECK(closed());
 
@@ -336,6 +336,40 @@ static void test_again(void)
         CHECK_EQ(fs.opens, f[i].again ? UPD_NET_TRIES : 1);
         CHECK(closed());
     }
+    /* cut mid-file (the radio's second download: file 25 of 45): the rest
+     * is asked for, and every byte is there once */
+    body_len = 50000;
+    for (int how = 0; how < 3; how++) {
+        fresh(1);
+        *(how == 0 ? &fs.close_at : how == 1 ? &fs.lose_at : &fs.stall_at) = 20000;
+        fs.lose_state = TCPS_BROKEN;
+        CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), 0);
+        CHECK_EQ(read_all(got, sizeof got, 1500), (long)body_len);
+        CHECK(!memcmp(got, body, body_len));
+        CHECK_EQ(net.got_all, body_len);
+        CHECK_EQ(fs.opens, 3);
+        CHECK_EQ(fs.ranges, 2);
+        CHECK_STR(fs.path, "/update/beta/IC-705/APP.BIN");
+        CHECK(closed());
+        /* a server that starts again from byte 0 is not taken */
+        fresh(1);
+        *(how == 0 ? &fs.close_at : how == 1 ? &fs.lose_at : &fs.stall_at) = 20000;
+        fs.lose_state = TCPS_BROKEN;
+        fs.no_range = 1;
+        CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), 0);
+        CHECK_EQ(read_all(got, sizeof got, 1500), -1);
+        CHECK_EQ(net.err, UPN_BAD_ANSWER);
+        CHECK(closed());
+    }
+    /* the last bytes and the close between a read and the look at the state:
+     * no cut at all, nothing asked again */
+    fresh(1);
+    fs.late = 1;
+    CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), 0);
+    CHECK_EQ(read_all(got, sizeof got, 1500), (long)body_len);
+    CHECK(!memcmp(got, body, body_len));
+    CHECK_EQ(fs.late, 3);
+    CHECK_EQ(fs.opens, 1);
     /* an answer that is no is not asked again */
     fresh(1);
     answer.status = 404;

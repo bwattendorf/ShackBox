@@ -35,12 +35,14 @@ static struct {
     int never_opens;                    /* OPENING for ever */
     int lose_at, lose_state;            /* at this answer byte: the link lost (TCPS_BROKEN, TCPS_NO_NET) */
     int stall_at;                       /* at this answer byte: nothing more, the link left open */
+    int late;                           /* the last bytes and the close come between a read and the state (seen on the radio) */
+    int no_range;                       /* the server ignores Range: 200 and the whole file */
     int close_at;                       /* at this answer byte: the server closes */
     int checked;                        /* the module checked the server (never, until #108) */
     int held;                           /* opens refused (idle) after a close: the rings not back yet */
     int hold_after_close;               /* ... how many after each close */
     /* what happened */
-    int opens, closes, secure, requests;
+    int opens, closes, secure, requests, ranges;
     uint16_t port;
     char host[64];
     char req[1024];
@@ -121,6 +123,8 @@ enum tcp_stream_state tcp_stream_state(int *err)
 {
     if (err)
         *err = 0;
+    if (fs.late == 2 && fs.state == TCPS_OPEN)
+        fs.state = TCPS_CLOSED, fs.late = 3;    /* the bytes are there, the link is over */
     if (fs.state == TCPS_OPENING && !fs.never_opens && --fs.open_polls <= 0)
         fs.state = fs.open_fails && (!fs.fail_opens || fs.opens <= fs.fail_opens)
                    ? (enum tcp_stream_state)fs.open_fails : TCPS_OPEN;
@@ -145,7 +149,16 @@ static void fs_answer_now(void)
     fs.requests++;
     if (fs_route)
         fs_route(fs.path, &a);
-    hn = snprintf(head, sizeof head, "HTTP/1.1 %d X\r\nServer: fake\r\n", a.status);
+    if ((p = fs_strstr(fs.req, "\r\nRange: bytes=")) && a.status == 200 && !fs.no_range) {
+        uint32_t from = (uint32_t)strtoul(p + 15, 0, 10);
+
+        hn = snprintf(head, sizeof head, "HTTP/1.1 206 X\r\ncontent-range: bytes %u-%u/%u\r\n", (unsigned)from,
+                      (unsigned)a.len - 1, (unsigned)a.len);
+        a.body += from;
+        a.len -= from;
+        fs.ranges++;
+    } else
+        hn = snprintf(head, sizeof head, "HTTP/1.1 %d X\r\nServer: fake\r\n", a.status);
     if (a.location)
         hn += snprintf(head + hn, sizeof head - hn, "Location: %s\r\n", a.location);
     if (!a.no_length)
@@ -198,6 +211,10 @@ int tcp_stream_read(uint8_t *out, int cap)
         return 0;
     }
     n = fs.ans_n - fs.ans_at;
+    if (fs.late == 1 && fs.ans_at && n <= (uint32_t)fs.piece) {
+        fs.late = 2;                    /* nothing yet */
+        return 0;
+    }
     if (n > (uint32_t)fs.piece)
         n = (uint32_t)fs.piece;
     if (n > (uint32_t)cap)

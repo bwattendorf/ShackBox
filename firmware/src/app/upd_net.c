@@ -153,6 +153,7 @@ static int send_all(struct upd_net *n, const char *req, int len)
 static int read_head(struct upd_net *n)
 {
     uint32_t t0 = n->now_ms();
+    int closed = 0;
 
     n->head_n = 0;
     for (;;) {
@@ -170,6 +171,10 @@ static int read_head(struct upd_net *n)
             continue;
         }
         s = tcp_stream_state(0);
+        if (s == TCPS_CLOSED && !closed) {      /* its last bytes may have come since the read: once more */
+            closed = 1;
+            continue;
+        }
         if (s == TCPS_CLOSED)           /* closed before the headers ended */
             return net_fail(n, n->head_n ? UPN_BAD_ANSWER : UPN_LOST);
         if (s != TCPS_OPEN)
@@ -185,7 +190,7 @@ static int read_head(struct upd_net *n)
 static int get(struct upd_net *n, uint32_t max, int exact)
 {
     for (int hops = 0;; hops++) {
-        char req[UPD_NET_PATH_MAX + 160], val[UPD_NET_PATH_MAX + 32];
+        char req[UPD_NET_PATH_MAX + 200], val[UPD_NET_PATH_MAX + 32], range[40];
         int len, off, st;
         int32_t cl;
 
@@ -210,9 +215,12 @@ static int get(struct upd_net *n, uint32_t max, int exact)
         if (wait_open(n))
             return -1;
         n->unchecked = !tcp_stream_checked();
+        range[0] = 0;
+        if (n->from)
+            format(range, sizeof range, "Range: bytes=%u-\r\n", (unsigned)n->from);
         len = format(req, sizeof req,
                      "GET %s HTTP/1.0\r\nHost: " UPD_NET_HOST "\r\nUser-Agent: ShackBox\r\n"
-                     "Accept-Encoding: identity\r\nConnection: close\r\n\r\n", n->path);
+                     "Accept-Encoding: identity\r\n%sConnection: close\r\n\r\n", n->path, range);
         if (len <= 0 || len >= (int)sizeof req - 1)
             return net_fail(n, UPN_BAD_ANSWER);
         if (send_all(n, req, len) || (off = read_head(n)) < 0)
@@ -225,7 +233,13 @@ static int get(struct upd_net *n, uint32_t max, int exact)
                 return net_fail(n, UPN_REDIRECT);
             continue;
         }
-        if (st != 200)
+        if (st == 206 && n->from) {     /* the rest: from our byte, of a file of our size, or not taken */
+            format(range, sizeof range, "bytes %u-%u/%u", (unsigned)n->from, (unsigned)n->size - 1, (unsigned)n->size);
+            if (!header((const char *)n->head, off, "Content-Range", val, sizeof val) || strcmp(val, range))
+                return net_fail(n, UPN_BAD_ANSWER);
+        } else if (st == 200 && n->from) {
+            return net_fail(n, UPN_BAD_ANSWER);     /* from the start again: not what the planner needs next */
+        } else if (st != 200)
             return net_fail(n, st < 0 ? UPN_BAD_ANSWER : UPN_HTTP);
         if (header((const char *)n->head, off, "Transfer-Encoding", val, sizeof val))
             return net_fail(n, UPN_BAD_ANSWER);     /* chunked to an HTTP/1.0 request: not ours */
@@ -236,15 +250,14 @@ static int get(struct upd_net *n, uint32_t max, int exact)
             return net_fail(n, UPN_SIZE);
         n->left = cl;
         n->carry_at = off;
-        n->got = 0;
+        n->got = n->from;
         n->err = UPN_OK;
         return 0;
     }
 }
 
-int upd_net_read(void *ctx, uint8_t *buf, uint32_t room)
+static int read_some(struct upd_net *n, uint8_t *buf, uint32_t room)
 {
-    struct upd_net *n = ctx;
     uint32_t t0;
 
     if (!n->open)
@@ -278,6 +291,12 @@ int upd_net_read(void *ctx, uint8_t *buf, uint32_t room)
             goto took;
         }
         s = tcp_stream_state(0);
+        /* the Wi-Fi task may have put the last bytes there and ended the
+           link between the read and the state: what came is taken first */
+        if (s != TCPS_OPEN && (k = tcp_stream_read(buf, (int)(room > 0x7fffffffu ? 0x7fffffff : room))) > 0) {
+            room = (uint32_t)k;
+            goto took;
+        }
         if (s == TCPS_CLOSED) {         /* the server closed and all it sent is read */
             if (n->left > 0)
                 return net_fail(n, UPN_SHORT);
@@ -297,6 +316,40 @@ took:
     n->got += room;
     n->got_all += room;
     return (int)room;
+}
+
+/* a failure that may pass by itself */
+static int passing(int err)
+{
+    return err == UPN_REFUSED || err == UPN_TIMEOUT || err == UPN_LOST || err == UPN_NO_HOST || err == UPN_SHORT;
+}
+
+/* ask for the open file, or what is still to come of it after a cut, until
+ * an answer or UPD_NET_TRIES: 0, or -1 with the last reason */
+static int ask(struct upd_net *n)
+{
+    for (;;) {
+        n->from = n->got;
+        n->tries++;
+        if (!get(n, n->size - n->from, 1))
+            return 0;
+        if (n->tries >= UPD_NET_TRIES || !passing(n->err))
+            return -1;
+        for (uint32_t t0 = n->now_ms(); n->now_ms() - t0 < UPD_NET_AGAIN_MS;)
+            n->nap();
+    }
+}
+
+int upd_net_read(void *ctx, uint8_t *buf, uint32_t room)
+{
+    struct upd_net *n = ctx;
+
+    for (;;) {
+        int k = read_some(n, buf, room);
+
+        if (k >= 0 || !n->size || n->got >= n->size || n->tries >= UPD_NET_TRIES || !passing(n->err) || ask(n))
+            return k;
+    }
 }
 
 void upd_net_close(void *ctx)
@@ -320,6 +373,7 @@ int upd_net_manifest(void *ctx, uint8_t *buf, uint32_t room, uint32_t *len)
 
     *len = 0;
     folder(n, n->path, sizeof n->path, UPD_NET_MANIFEST);
+    n->size = n->from = 0;
     if (get(n, room, 0))
         return -1;
     for (;;) {
@@ -342,12 +396,6 @@ int upd_net_manifest(void *ctx, uint8_t *buf, uint32_t room, uint32_t *len)
     return 0;
 }
 
-/* a failure that may pass by itself, before any byte of the file was taken */
-static int passing(int err)
-{
-    return err == UPN_REFUSED || err == UPN_TIMEOUT || err == UPN_LOST || err == UPN_NO_HOST;
-}
-
 int upd_net_open(void *ctx, uint32_t index, const char *card_path, uint32_t size)
 {
     struct upd_net *n = ctx;
@@ -359,18 +407,11 @@ int upd_net_open(void *ctx, uint32_t index, const char *card_path, uint32_t size
         if (!((*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '/' || *p == '.' || *p == '_' ||
               *p == '-'))
             return net_fail(n, UPN_BAD_ANSWER);     /* the planner's 8.3 paths only */
-    for (int i = 1;; i++) {             /* one of the many connections failing must not end the whole download */
-        uint32_t t0;
-
-        folder(n, n->path, sizeof n->path, card_path);  /* again: a redirect changes it */
-        if (!get(n, size, 1))
-            return 0;
-        if (i >= UPD_NET_TRIES || !passing(n->err))
-            return -1;
-        t0 = n->now_ms();
-        while (n->now_ms() - t0 < UPD_NET_AGAIN_MS)
-            n->nap();
-    }
+    folder(n, n->path, sizeof n->path, card_path);
+    n->size = size;                     /* one connection of many failing must not end the whole download */
+    n->got = 0;
+    n->tries = 0;
+    return ask(n);
 }
 
 const char *upd_net_why(const struct upd_net *n)
