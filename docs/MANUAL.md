@@ -998,6 +998,11 @@ the scanner.
 
 - **Touch the MHz digits** of the frequency: the **BAND** popup (the band
   keys, in the stock order).
+- **630 m (472 to 479 kHz) is receive only.** It has no key of its own: in
+  the BAND popup touch F-INP and enter `0.475` MHz. The band then reads
+  630M, and DIGITAL > WSPR > **TUNE** goes to 0.4742 MHz. ShackBox never
+  transmits there: the radio's filters pass the harmonics. Checked on a
+  radio: it tunes; how well it hears with an antenna is not yet checked.
 - **Touch the kHz digits:** the tuning step (TS) on or off. **Hold them:**
   the TS popup, to pick the step.
 - **Touch the mode:** the **MODE** popup (with SHAPE, SOFT or SHARP, for
@@ -2120,7 +2125,8 @@ A card app (`PSK.BIN`), from `\IC-705\APPS`. Status: **PC-tested, radio check pe
 #### WSPR
 
 DIGITAL > WSPR: WSPR receive in 2-minute slots. **TUNE** goes to the band's
-WSPR frequency in USB; decodes show the call, grid, power, SNR and drift.
+WSPR frequency in USB (0.4742 MHz when you are on 630 m); decodes show the
+call, grid, power, SNR and drift.
 **MARS** shows MarsChat text carried in WSPR frames. FT8 and WSPR share the
 receiver's memory: close one to use the other. Status: **Tested on the
 radio** (the page; earlier build); the decoder read real stations from

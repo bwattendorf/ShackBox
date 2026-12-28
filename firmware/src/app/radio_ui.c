@@ -192,6 +192,11 @@ int radio_ui_band_key(uint32_t hz)
     return KEY_GENE;
 }
 
+const char *radio_ui_band_label(uint32_t hz)
+{
+    return hz >= RADIO_UI_630M_LO && hz <= RADIO_UI_630M_HI ? "630M" : keys[radio_ui_band_key(hz)].name;
+}
+
 /* the stock firmware's mode for a frequency the user did not choose one
  * for: WFM in the FM broadcast band, AM in the air band, FM on V/UHF, else
  * LSB below 10 MHz and USB above */
@@ -880,7 +885,7 @@ static const char *where_text(void)
     static char where[32];
     uint32_t hz = tuned();
 
-    format(where, sizeof where, "%s  %lu.%03lu.%03lu", keys[radio_ui_band_key(hz)].name,
+    format(where, sizeof where, "%s  %lu.%03lu.%03lu", radio_ui_band_label(hz),
            (unsigned long)(hz / 1000000), (unsigned long)(hz / 1000 % 1000),
            (unsigned long)(hz % 1000));
     return where;
@@ -2131,7 +2136,7 @@ static void get(int bind, struct ui_value *v)
             v->text = tr(STR_RADIO_VFO_A);
         }
         break;
-    case B_BAND:     v->text = keys[radio_ui_band_key(tuned())].name; break;
+    case B_BAND:     v->text = radio_ui_band_label(tuned()); break;
     case B_RDS_PS: case B_RDS_RT:       /* WFM's RDS (modes/rds.c), unless SET > Function says OFF */
         v->text = rds_text(bind == B_RDS_PS, text, sizeof text);
         break;
@@ -2192,7 +2197,7 @@ static void get(int bind, struct ui_value *v)
                      break;
     case B_FREQ:     v->num = tuned(), v->num2 = step_of(tuned_mode()); break;
     case B_BAND_MODE:
-        lv_snprintf(text, sizeof text, "%s \xC2\xB7 %s", keys[radio_ui_band_key(tuned())].name,
+        lv_snprintf(text, sizeof text, "%s \xC2\xB7 %s", radio_ui_band_label(tuned()),
                     mode_label(tuned_mode()));
         v->text = text;
         break;

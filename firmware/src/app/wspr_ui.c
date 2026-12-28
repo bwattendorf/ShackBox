@@ -46,7 +46,7 @@ static uint16_t palette[256];
 
 /* the WSPR dial frequencies, USB, one a band (the band keys' ranges pick) */
 static const uint32_t wspr_hz[] = {
-    1836600, 3568600, 5287200, 7038600, 10138700, 14095600, 18104600, 21094600,
+    474200, 1836600, 3568600, 5287200, 7038600, 10138700, 14095600, 18104600, 21094600,
     24924600, 28124600, 50293000, 144489000,
 };
 
@@ -91,7 +91,9 @@ static void on_tune(lv_event_t *e)
     char t[40];
 
     (void)e;
-    if (radio_ui_band_edges(tuned_hz(), &lo, &hi))
+    if (tuned_hz() >= RADIO_UI_630M_LO && tuned_hz() <= RADIO_UI_630M_HI)
+        hz = wspr_hz[0];                /* no band key: not in radio_ui_band_edges */
+    else if (radio_ui_band_edges(tuned_hz(), &lo, &hi))
         for (unsigned i = 0; i < sizeof wspr_hz / sizeof wspr_hz[0]; i++)
             if (wspr_hz[i] >= lo && wspr_hz[i] <= hi)
                 hz = wspr_hz[i];
