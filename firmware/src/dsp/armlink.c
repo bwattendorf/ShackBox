@@ -271,13 +271,21 @@ void link_tx_start(void)
 
 static void play(int w);
 
+/* The microphone's level to the vocoders: 12 dB under FM's. FM takes the
+   same audio through its pre-emphasis and clips it at full deviation; the
+   vocoders pass their input's level on as it is, so at FM's level DMR,
+   NXDN, YSF and P25 were much too loud, their peaks cut. So one MIC GAIN
+   suits all modes. From VA3BPF's Open705 1e673bdd (MIT), measured there on
+   the radio: speech at about -26 dBFS rms, its peaks -3 dBFS. */
+#define DV_MIC 0.25f
+
 float link_tx(float mic)
 {
   float v;
 
   rates();
   play(link_play_word);
-  if (dec_put(&d_mic, mic * 32768.0f, &v))
+  if (dec_put(&d_mic, mic * (DV_MIC * 32768.0f), &v))
     link_out = sample_word(LINK_TAG_MIC, v);
   return y_tx * (LINK_DEV_FULL / 32768.0f);
 }
