@@ -260,6 +260,22 @@ enum str_id {
     STR_MENU_SSB_RX_NOT_KEYED,
     STR_MENU_SSB_RX_ONLY_SSB,
     STR_MENU_SSB_RX_RX_ONLY,
+    STR_MENU_ED_KEY,
+    STR_MENU_ED_PLACE,
+    STR_MENU_ED_RENAME,
+    STR_MENU_ED_REMOVE,
+    STR_MENU_ED_RESET,
+    STR_MENU_ED_DONE,
+    STR_MENU_ED_HOW,
+    STR_MENU_ED_PICK,
+    STR_MENU_ED_SET,
+    STR_MENU_ED_FULL,
+    STR_MENU_ED_RESET_ASK,
+    STR_MENU_ED_SAVED,
+    STR_MENU_ED_NOT_SAVED,
+    STR_MENU_ED_NAME,
+    STR_MENU_ED_ADD,
+    STR_MENU_ED_NO_ROOM,
     STR_MENU_TILE_SCOPE,
     STR_MENU_TILE_AUDIO,
     STR_MENU_TILE_VOICE,
@@ -3925,7 +3941,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2625
+#define STR_N_BASE 2641
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4183,6 +4199,22 @@ enum str_id {
 #define STR_MENU_SSB_RX_NOT_KEYED_EN "Not while transmitting"
 #define STR_MENU_SSB_RX_ONLY_SSB_EN "DSB/ISB: in LSB or USB only"
 #define STR_MENU_SSB_RX_RX_ONLY_EN "Receive only:\ntransmit is refused"
+#define STR_MENU_ED_KEY_EN "EDIT"
+#define STR_MENU_ED_PLACE_EN "Now touch its new place"
+#define STR_MENU_ED_RENAME_EN "RENAME"
+#define STR_MENU_ED_REMOVE_EN "REMOVE"
+#define STR_MENU_ED_RESET_EN "RESET"
+#define STR_MENU_ED_DONE_EN "DONE"
+#define STR_MENU_ED_HOW_EN "Touch an icon to move it"
+#define STR_MENU_ED_PICK_EN "Touch an icon first"
+#define STR_MENU_ED_SET_EN "SET has to stay on MENU 1, 2 or 3"
+#define STR_MENU_ED_FULL_EN "Too many new names: 48 at most"
+#define STR_MENU_ED_RESET_ASK_EN "Put every icon and name back as it came?"
+#define STR_MENU_ED_SAVED_EN "Menu saved"
+#define STR_MENU_ED_NOT_SAVED_EN "Not saved: check the SD card.\nThis menu lasts until power off"
+#define STR_MENU_ED_NAME_EN "New name, 10 letters at most (empty: its own name)"
+#define STR_MENU_ED_ADD_EN "Put here: touch one"
+#define STR_MENU_ED_NO_ROOM_EN "Not enough memory to edit now"
 #define STR_MENU_TILE_SCOPE_EN "SCOPE"
 #define STR_MENU_TILE_AUDIO_EN "AUDIO"
 #define STR_MENU_TILE_VOICE_EN "VOICE"
@@ -8100,6 +8132,22 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_SSB_RX_NOT_KEYED",
     "MENU_SSB_RX_ONLY_SSB",
     "MENU_SSB_RX_RX_ONLY",
+    "MENU_ED_KEY",
+    "MENU_ED_PLACE",
+    "MENU_ED_RENAME",
+    "MENU_ED_REMOVE",
+    "MENU_ED_RESET",
+    "MENU_ED_DONE",
+    "MENU_ED_HOW",
+    "MENU_ED_PICK",
+    "MENU_ED_SET",
+    "MENU_ED_FULL",
+    "MENU_ED_RESET_ASK",
+    "MENU_ED_SAVED",
+    "MENU_ED_NOT_SAVED",
+    "MENU_ED_NAME",
+    "MENU_ED_ADD",
+    "MENU_ED_NO_ROOM",
     "MENU_TILE_SCOPE",
     "MENU_TILE_AUDIO",
     "MENU_TILE_VOICE",

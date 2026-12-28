@@ -80,9 +80,11 @@ static const struct {
     [SDF_ALLSTAR] = { ALLSTAR_FILE,  SDP_CONFIG, 0 },
     [SDF_JS8INBOX] = { JS8_INBOX_FILE, SDP_CONFIG, 0 },
     [SDF_LOOKUP_TXT] = { LOOKUP_TXT_FILE, SDP_CONFIG, 0 },
+    [SDF_MENU]    = { MENU_FILE,     SDP_CONFIG, 0 },
 };
 
 static uint32_t ready;                  /* bit k: kind k's new folder, after sdp_start */
+_Static_assert(SDF_FILES <= 32, "file_new has a bit a file");
 static volatile uint32_t file_new;      /* bit f: file f last found in its new folder */
 
 static int bad_kind(int k)

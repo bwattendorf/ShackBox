@@ -149,6 +149,7 @@
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 #include "sd_paths.h"
 #include "theme_card.h"
+#include "menu_card.h"
 #include "morse_play.h"
 #include "startup_cw.h"
 #include "setup_ui.h"
@@ -903,6 +904,7 @@ static void card_ready(void)
         card_packs_start(&s, fonts_dir, icons_dir);
         ui_cmd_started(rebuild);        /* then LAYOUT.JSN; the screen built again if either changed it */
     }
+    menu_card_start();                  /* MENU.TXT, the operator's own MENU (menu_card.h) */
     call_log_load();
     wifi_file_load();
     memory_load();
@@ -929,6 +931,7 @@ static void card_poll(void)
     memory_poll();
     chirp_file_poll();                  /* MENU > MEMORY: CHIRP.CSV IMPORT and EXPORT, when asked */
     theme_card_poll();                  /* SET > Display > Theme: the card's themes, when asked */
+    menu_card_poll();                   /* MENU's EDIT: the menu written, when asked */
     scanner_file_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* SCAN > SCANNER: its list and log (nothing until opened) */
     mpad_poll();
     rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */

@@ -6,6 +6,10 @@
  * look (theme.h). The tiles' pictures are ours: a few lines each. */
 #include "FreeRTOS.h"
 #include "stn_guard.h"
+#include "heap_room.h"
+#include "menu_card.h"
+#include "menu_lay.h"
+#include "web_kbd_lv.h"
 #include "task.h"
 #include "apo.h"
 #include "capture.h"
@@ -955,12 +959,31 @@ static const struct tile_def menu_tiles[MENU_PAGES][10] = {
 /* in CW, in VOICE's place (stock's: CW has no voice memories, KEYER there) */
 static const struct tile_def keyer_tile = { STR_MENU_TILE_KEYER, I_KEYER, A_KEYSET, 0 };
 
-/* MENU page @m's (0 1 2) tile @i */
-static const struct tile_def *tile_at(int m, int i)
+_Static_assert(MENU_PAGES == ML_MENU_PAGES, "menu_lay.h's MENU pages are these");
+
+/* the operator's own menu (menu_lay.h, a heap block), 0: the built-in one.
+ * A slot is menu_lay.h's: MENU's pages, then DIGITAL's */
+static struct menu_lay *lay;
+
+static int slot_item(int slot)
 {
-    if (!m && i == 2 && (radio.mode == RADIO_CW || radio.mode == RADIO_CWR))
-        return &keyer_tile;
-    return &menu_tiles[m < 0 ? 0 : m >= MENU_PAGES ? MENU_PAGES - 1 : m][i];
+    return lay && slot >= 0 && slot < ML_SLOTS ? lay->at[slot] : ml_default_at(slot);
+}
+
+/* MENU's own tile for @item, 0 if it has none (menu_lay.c's table is
+ * menu_tiles', place by place: tools/test_menu_tiles.py) */
+static const struct tile_def *menu_def(int item)
+{
+    for (int s = 0; s < MENU_PAGES * MENU_TILES; s++)
+        if (item != ML_NONE && ml_default_at(s) == item)
+            return &menu_tiles[s / MENU_TILES][s % MENU_TILES];
+    return 0;
+}
+
+/* VOICE on a MENU page is KEYER SET in CW */
+static int is_keyer(int item, int on_menu)
+{
+    return on_menu && item == P_VMEM && (radio.mode == RADIO_CW || radio.mode == RADIO_CWR);
 }
 
 /* MENU's pages, P_MENU1 .. P_MENU3: their number 0 .. 2, -1 not one */
@@ -1040,7 +1063,9 @@ static struct {
     enum page via_from;                 /* ... that tile's MENU page (MENU 3's modes, MENU 1's VOICE) */
     enum page wiz_to;                   /* the page the setup wizard handed over to (its way back: the wizard) */
     int wiz_back;                       /* the wizard opened again from that page: on the screen it left */
-} pg;
+    int ed;                             /* MENU's and DIGITAL's pages: being edited (EDIT) */
+    int pick;                           /* ... the slot touched, waiting for its place; -1 none */
+} pg = { .pick = -1 };
 
 static lv_obj_t *note;
 static TickType_t note_at, note_for;
@@ -1125,12 +1150,32 @@ static void act(const struct tile_def *d, const char *name)
     }
 }
 
+/* a tile touched: what @item opens, from a MENU page (@on_menu) or DIGITAL */
+static void open_item(int item, int on_menu)
+{
+    const struct tile_def *d = is_keyer(item, on_menu) ? &keyer_tile : menu_def(item);
+    enum page from = pg.at;
+
+    if (item == ML_NONE)
+        return;
+    if (d && (on_menu || menu_nav_digi_page((enum page)item) < 0)) {
+        act(d, tr_id(d->name));
+    } else {
+        if (IS_LIST(item))              /* a SET page as a tile: a list on its first row */
+            pg.sel = pg.top = 0;
+        want((enum page)item);
+    }
+    if (lay && pg.want != P_NONE) {     /* moved: the way back is the page it was opened from */
+        pg.via = pg.want;
+        pg.via_from = from;
+    }
+}
+
 static void on_tile(lv_event_t *e)
 {
-    int i = (int)(intptr_t)lv_event_get_user_data(e);
-    const struct tile_def *d = tile_at(menu_no(pg.at), i);
+    int item = slot_item(menu_no(pg.at) * MENU_TILES + (int)(intptr_t)lv_event_get_user_data(e));
 
-    act(d, tr_id(d->name));
+    open_item(item, 1);
 }
 
 static void on_page_no(lv_event_t *e)
@@ -1150,6 +1195,7 @@ static void on_page_no(lv_event_t *e)
 static void go_back(void)
 {
     enum page to = menu_nav_back_via(pg.at, pg.at == pg.via ? pg.via_from : P_NONE);
+    int moved = lay && pg.at != P_NONE && pg.at == pg.via && to != P_NONE;
     int row = pg.at == P_DVMODE ? pg.dv_mode : pg.at == P_DPMR && to == P_DVM ? DVMODE_N : menu_nav_back_row(pg.at);
 
 
@@ -1159,12 +1205,17 @@ static void go_back(void)
         want(P_SETUP);
         return;
     }
+    if (moved) {                        /* from a tile of the operator's own menu: back to its page */
+        want(pg.via_from);
+        pg.via = P_NONE;
+        return;
+    }
     pg.via = P_NONE;
     if (to == P_NONE) {
         close_all();
         return;
     }
-    if (to == P_DIGI && menu_nav_digi_page(pg.at) >= 0)
+    if (to == P_DIGI && !lay && menu_nav_digi_page(pg.at) >= 0)
         pg.digi = menu_nav_digi_page(pg.at);    /* back on the mode's own tile page */
     if (row >= 0) {
         pg.sel = row;
@@ -1699,11 +1750,27 @@ static lv_obj_t *page_tile(int i, const char *name, enum icon icon, int off, lv_
     lv_obj_add_event_cb(t, on_icon_draw, LV_EVENT_DRAW_MAIN_END, (void *)(intptr_t)icon);
     l = ui_text(t, lv_strlen(name) > 7 ? &ui_font_semi_14 : &ui_font_bold_16, off ? UI_FAINT : UI_FG,
                 name);                  /* "DV A-RPLY" fits */
+    lv_obj_update_layout(l);
+    if (lv_obj_get_width(l) > 86) {     /* a SET page's title: as much as fits */
+        lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+        lv_obj_set_size(l, 84, 18);
+        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    }
     lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, off == TILE_NO_FILE ? -18 : -6);
     if (off == TILE_NO_FILE)
         lv_obj_align(ui_text(t, &ui_font_semi_14, UI_AMBER, tr(STR_APPS_NOT_INSTALLED_TILE)),
                      LV_ALIGN_BOTTOM_MID, 0, -2);
     return t;
+}
+
+static const char *item_name(int item, int on_menu);     /* below, with DIGITAL's */
+static enum icon item_icon(int item, int on_menu);
+static void build_edit(int page);
+static void on_edit(lv_event_t *e);
+
+static int item_missing(int item)
+{
+    return item < P_N && not_installed((enum page)item);
 }
 
 /* the page numbers under the tiles, @n of them, @at the one shown, a touch
@@ -1736,17 +1803,31 @@ static void page_dots(int n, int at)
                        UI_POPUP_RETURN_H, on_return, 0));
 }
 
+/* EDIT, in the title bar's left */
+static void edit_key(void)
+{
+    lv_obj_t *k = key(pg.root, 2, 1, 64, BAR_H - 2, on_edit, 0);
+
+    lv_obj_set_ext_click_area(k, 5);
+    lv_obj_center(ui_text(k, &ui_font_semi_14, UI_FG, tr(STR_MENU_ED_KEY)));
+}
+
 static void build_menu(int m)
 {
+    if (pg.ed) {
+        build_edit(m);
+        return;
+    }
     pg.root = frame(0, tr(STR_MENU_MENU));
-    for (int i = 0; i < 10; i++) {
-        const struct tile_def *d = tile_at(m, i);
+    for (int i = 0; i < MENU_TILES; i++) {
+        int item = slot_item(m * MENU_TILES + i);
 
-        page_tile(i, tr_id(d->name), d->icon, d->act == A_NONE ? TILE_OFF
-                  : d->act == A_OPEN && not_installed((enum page)d->page) ? TILE_NO_FILE : TILE_ON, on_tile);
+        if (item != ML_NONE)
+            page_tile(i, item_name(item, 1), item_icon(item, 1), item_missing(item) ? TILE_NO_FILE : TILE_ON, on_tile);
     }
     look_for_apps();
     page_dots(MENU_PAGES, m);
+    edit_key();
 }
 
 /* ---- MENU > DIGITAL: its modes as tiles, a page a group (menu_nav.c) */
@@ -1857,27 +1938,55 @@ static const char *digi_tile_name(int r)
            : p == P_KEYER ? tr(STR_NAV_DIGI_TILE_KEYER) : tr_id(menu_digi_modes[r].name);
 }
 
-/* the DIGITAL row of tile @i on the page shown, -1 an empty place */
-static int digi_tile_row(int i)
+static int digi_row(int item)
 {
-    enum page p = (enum page)menu_digi_tiles[pg.digi][i];
-
-    for (int r = 0; r < MENU_DIGI_N && p != P_NONE; r++)
-        if (menu_digi_modes[r].page == p)
+    for (int r = 0; r < MENU_DIGI_N && item != ML_NONE; r++)
+        if ((int)menu_digi_modes[r].page == item)
             return r;
     return -1;
 }
 
+/* the name on @item's tile on a MENU page (@on_menu) or DIGITAL: the one
+ * given (EDIT, RENAME), else the page's own, MENU's and DIGITAL's differing
+ * for some; a SET page's: its title */
+static const char *item_name(int item, int on_menu)
+{
+    const struct tile_def *d = menu_def(item);
+    const char *own = lay ? ml_name(lay, item) : 0;
+    int r = digi_row(item);
+
+    if (is_keyer(item, on_menu))
+        return tr_id(keyer_tile.name);
+    if (own)
+        return own;
+    if (d && (on_menu || r < 0))
+        return tr_id(d->name);
+    return r >= 0 ? digi_tile_name(r) : menu_nav_name((enum page)item);
+}
+
+static enum icon item_icon(int item, int on_menu)
+{
+    const struct tile_def *d = is_keyer(item, on_menu) ? &keyer_tile : menu_def(item);
+    int r = digi_row(item);
+
+    return d && (on_menu || r < 0) ? d->icon : r >= 0 ? digi_icon((enum page)item) : I_SET;
+}
+
+/* the DIGITAL row of tile @i on the page shown, -1 an empty place */
+static int digi_tile_row(int i)
+{
+    return digi_row(slot_item((MENU_PAGES + pg.digi) * MENU_TILES + i));
+}
+
 static void on_digi_tile(lv_event_t *e)
 {
-    int r = digi_tile_row((int)(intptr_t)lv_event_get_user_data(e));
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
 
     if (pg.held) {                      /* held for its status: let go, not opened */
         pg.held = 0;
         return;
     }
-    if (r >= 0)
-        want(menu_digi_modes[r].page);
+    open_item(slot_item((MENU_PAGES + pg.digi) * MENU_TILES + i), 0);
 }
 
 /* a tile held: what it is (the list's second column), over the page */
@@ -1912,22 +2021,378 @@ static void build_digi(void)
     if (pg.digi < 0 || pg.digi >= MENU_DIGI_PAGES)
         pg.digi = 0;
     pg.held = 0;
+    if (pg.ed) {
+        build_edit(MENU_PAGES + pg.digi);
+        return;
+    }
     pg.root = frame(0, tr(STR_MENU_DIGITAL));
     lv_snprintf(t, sizeof t, "%s  %d/%d", tr_id(menu_digi_groups[pg.digi]), pg.digi + 1, MENU_DIGI_PAGES);
     lv_label_set_text(pg.page_no, t);
     for (int i = 0; i < MENU_TILES; i++) {
-        int r = digi_tile_row(i);
+        int item = slot_item((MENU_PAGES + pg.digi) * MENU_TILES + i);
         lv_obj_t *k;
 
-        if (r < 0)
+        if (item == ML_NONE)
             continue;                   /* the page's empty places: no tile */
-        k = page_tile(i, digi_tile_name(r), digi_icon(menu_digi_modes[r].page),
-                      not_installed(menu_digi_modes[r].page) ? TILE_NO_FILE : TILE_ON, on_digi_tile);
+        k = page_tile(i, item_name(item, 0), item_icon(item, 0), item_missing(item) ? TILE_NO_FILE : TILE_ON,
+                      on_digi_tile);
         lv_obj_add_event_cb(k, on_digi_press, LV_EVENT_PRESSED, 0);
         lv_obj_add_event_cb(k, on_digi_hold, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i);
     }
     page_dots(MENU_DIGI_PAGES, pg.digi);
     look_for_apps();
+    edit_key();
+}
+
+/* ---- EDIT: MENU's and DIGITAL's icons moved, renamed, taken off, put on
+ * (menu_lay.h). The ten pages as one row, MENU 1 to DIGITAL 7: an icon
+ * touched is picked, the next place touched changes places with it, on any
+ * page. Written to the card when the edit ends (menu_card.h). */
+
+static int lay_changed;                 /* since EDIT: to be saved */
+static int lay_save;                    /* the save waits for the card's last one */
+static lv_obj_t *ed_over;               /* the keyboard, or the list of what can go here */
+static lv_obj_t *ed_ta;                 /* ... the keyboard's text */
+static int add_page;                    /* ... the list's page */
+
+static int ed_page(void)
+{
+    return menu_no(pg.at) >= 0 ? menu_no(pg.at) : MENU_PAGES + pg.digi;
+}
+
+static void ed_go(int p)
+{
+    p = p < 0 ? ML_PAGES - 1 : p >= ML_PAGES ? 0 : p;
+    if (p >= MENU_PAGES)
+        pg.digi = p - MENU_PAGES;
+    want(p < MENU_PAGES ? menu_page(p) : P_DIGI);
+}
+
+static void ed_again(void)
+{
+    ed_go(ed_page());
+}
+
+static void on_edit(lv_event_t *e)
+{
+    (void)e;
+    if (!lay) {
+        if (!heap_room(sizeof *lay) || !(lay = pvPortMalloc(sizeof *lay))) {
+            lay = 0;
+            menu_ui_note(tr(STR_MENU_ED_NO_ROOM));
+            return;
+        }
+        ml_default(lay);
+    }
+    pg.ed = 1;
+    pg.pick = -1;
+    ed_again();
+}
+
+/* DONE, EXIT, or another page opened */
+static void ed_end(void)
+{
+    pg.ed = 0;
+    pg.pick = -1;
+    if (lay_changed)
+        lay_save = 1;
+    lay_changed = 0;
+    if (lay && ml_is_default(lay)) {
+        vPortFree(lay);
+        lay = 0;
+    }
+}
+
+static void ed_over_close(void)
+{
+    if (ed_over)
+        lv_obj_delete_async(ed_over);   /* from its own key's event too */
+    ed_over = ed_ta = 0;
+}
+
+/* what a change came to: shown, or why not */
+static void ed_did(int r)
+{
+    if (r) {
+        menu_ui_note(r == ML_E_SET ? tr(STR_MENU_ED_SET) : r == ML_E_FULL ? tr(STR_MENU_ED_FULL)
+                     : tr(STR_MENU_ED_NAME));
+        return;
+    }
+    lay_changed = 1;
+    pg.pick = -1;
+    ed_again();
+}
+
+static lv_obj_t *ed_key(lv_obj_t *o, int x, int w, const char *t, lv_event_cb_t cb, int arg)
+{
+    lv_obj_t *k = key(o, x, 210, w, 34, cb, (void *)(intptr_t)arg);
+
+    lv_obj_center(ui_text(k, lv_strlen(t) > 7 ? &ui_font_semi_14 : &ui_font_bold_16, UI_FG, t));
+    return k;
+}
+
+/* over the page, from the title bar down; touches stop here */
+static lv_obj_t *ed_panel(const char *title)
+{
+    ed_over_close();
+    ed_over = ui_box(pg.root, 0, BAR_H, LV_HOR_RES, LV_VER_RES - TOP - BAR_H);
+    ui_panel_style(ed_over, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
+    lv_obj_add_flag(ed_over, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_pos(ui_text(ed_over, &ui_font_semi_14, UI_DIM, title), 10, 4);
+    return ed_over;
+}
+
+/* ---- an empty place touched: everything that can go there, those on no
+ * page first */
+#define ADD_COLS 4
+#define ADD_N    16                     /* a page of the list */
+
+static void open_add(void);
+
+static void on_add(lv_event_t *e)
+{
+    int r = ml_put(lay, pg.pick, (int)(intptr_t)lv_event_get_user_data(e));
+
+    ed_over_close();
+    ed_did(r);
+}
+
+static void on_add_page(lv_event_t *e)
+{
+    int by = (int)(intptr_t)lv_event_get_user_data(e);
+
+    if (by) {
+        add_page += by;
+        open_add();
+        return;
+    }
+    ed_over_close();
+    pg.pick = -1;
+}
+
+static void open_add(void)
+{
+    uint8_t list[ML_ITEMS_MAX];
+    int n = ml_list(lay, list), pages = (n + ADD_N - 1) / ADD_N;
+    lv_obj_t *o = ed_panel(tr(STR_MENU_ED_ADD));
+    char t[12];
+
+    add_page = add_page < 0 ? pages - 1 : add_page >= pages ? 0 : add_page;
+    for (int i = 0; i < ADD_N && add_page * ADD_N + i < n; i++) {
+        int item = list[add_page * ADD_N + i];
+        lv_obj_t *k = key(o, 6 + i % ADD_COLS * 118, 24 + i / ADD_COLS * 40, 114, 36, on_add,
+                          (void *)(intptr_t)item), *l;
+
+        l = ui_text(k, &ui_font_semi_14, ml_placed(lay, item) ? UI_DIM : UI_FG, item_name(item, 0));
+        lv_obj_set_width(l, 108);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+        lv_obj_set_height(l, 18);
+        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_center(l);
+    }
+    lv_snprintf(t, sizeof t, "%d/%d", add_page + 1, pages);
+    lv_obj_align(ui_text(o, &ui_font_semi_14, UI_FG, t), LV_ALIGN_TOP_RIGHT, -10, 4);
+    lv_obj_set_y(ed_key(o, 6, 60, "<", on_add_page, -1), 188);
+    lv_obj_set_y(ed_key(o, 72, 60, ">", on_add_page, 1), 188);
+    lv_obj_set_y(ed_key(o, 360, 114, tr(STR_MENU_CANCEL), on_add_page, 0), 188);
+}
+
+/* ---- RENAME's keyboard; a PC's keys on the web page type small letters too */
+static const char *const ed_map[] = {
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", LV_SYMBOL_BACKSPACE, "\n",
+    "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "/", "\n",
+    "A", "S", "D", "F", "G", "H", "J", "K", "L", "-", "\n",
+    "Z", "X", "C", "V", "B", "N", "M", "+", ".", "\n",
+    LV_SYMBOL_CLOSE, LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_OK, "",
+};
+
+static const lv_buttonmatrix_ctrl_t ed_ctrl[] = {
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, LV_BUTTONMATRIX_CTRL_CHECKED | 6,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4,
+    LV_KEYBOARD_CTRL_BUTTON_FLAGS | 3, LV_BUTTONMATRIX_CTRL_CHECKED | 2, 4,
+    LV_BUTTONMATRIX_CTRL_CHECKED | 2, LV_KEYBOARD_CTRL_BUTTON_FLAGS | 3,
+};
+
+static void on_ed_kbd(lv_event_t *e)
+{
+    int r;
+
+    if (!ed_ta || pg.pick < 0)
+        return;
+    if (lv_event_get_code(e) == LV_EVENT_CANCEL) {
+        ed_over_close();
+        return;
+    }
+    r = ml_rename(lay, slot_item(pg.pick), lv_textarea_get_text(ed_ta));
+    if (!r)
+        ed_over_close();
+    ed_did(r);
+}
+
+static void on_ed_rename(lv_event_t *e)
+{
+    const char *was;
+    lv_obj_t *o, *kb;
+    int ascii = 1;
+
+    (void)e;
+    if (pg.pick < 0) {
+        menu_ui_note(tr(STR_MENU_ED_PICK));
+        return;
+    }
+    was = item_name(slot_item(pg.pick), pg.pick < MENU_PAGES * MENU_TILES);
+    for (const char *c = was; *c; c++)
+        ascii &= *c >= 0x20 && *c <= 0x7E;
+    o = ed_panel(tr(STR_MENU_ED_NAME));
+    ed_ta = lv_textarea_create(o);
+    lv_textarea_set_one_line(ed_ta, true);
+    lv_textarea_set_max_length(ed_ta, ML_NAME_MAX);
+    lv_textarea_set_text(ed_ta, ascii ? was : "");
+    lv_obj_set_style_text_font(ed_ta, &ui_font_bold_16, 0);
+    lv_obj_set_size(ed_ta, LV_HOR_RES - 20, 36);
+    lv_obj_set_pos(ed_ta, 10, 24);
+    kb = lv_keyboard_create(o);
+    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_1, ed_map, ed_ctrl);
+    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_1);
+    lv_obj_set_size(kb, LV_HOR_RES, LV_VER_RES - TOP - BAR_H - 66);
+    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_keyboard_set_textarea(kb, ed_ta);
+    web_kbd_enter_ok(kb);               /* its OK sends nothing (web_kbd_lv.h) */
+    lv_obj_add_event_cb(kb, on_ed_kbd, LV_EVENT_READY, 0);
+    lv_obj_add_event_cb(kb, on_ed_kbd, LV_EVENT_CANCEL, 0);
+}
+
+/* ---- the page being edited */
+static void on_ed_tile(lv_event_t *e)
+{
+    int slot = ed_page() * MENU_TILES + (int)(intptr_t)lv_event_get_user_data(e);
+
+    if (pg.pick == slot) {
+        pg.pick = -1;                   /* touched again: let go */
+        ed_again();
+    } else if (pg.pick >= 0) {
+        ed_did(ml_swap(lay, pg.pick, slot));
+    } else {
+        pg.pick = slot;
+        if (slot_item(slot) == ML_NONE) {
+            add_page = 0;
+            open_add();
+        } else {
+            ed_again();
+        }
+    }
+}
+
+static void on_ed_remove(lv_event_t *e)
+{
+    (void)e;
+    if (pg.pick < 0)
+        menu_ui_note(tr(STR_MENU_ED_PICK));
+    else
+        ed_did(ml_put(lay, pg.pick, ML_NONE));
+}
+
+static void ed_reset(void)
+{
+    if (!pg.ed || !lay)
+        return;
+    ml_default(lay);
+    ed_did(0);
+}
+
+static void on_ed_reset(lv_event_t *e)
+{
+    (void)e;
+    ask(tr(STR_MENU_ED_RESET_ASK), tr(STR_MENU_ED_RESET), ed_reset);
+}
+
+static void on_ed_step(lv_event_t *e)
+{
+    ed_go(ed_page() + (int)(intptr_t)lv_event_get_user_data(e));
+}
+
+static void ed_done(void)
+{
+    int p = ed_page();
+
+    ed_end();
+    ed_go(p);
+}
+
+static void on_ed_done(lv_event_t *e)
+{
+    (void)e;
+    ed_done();
+}
+
+static void build_edit(int page)
+{
+    char t[24];
+
+    pg.root = frame(0, pg.pick >= 0 ? tr(STR_MENU_ED_PLACE) : tr(STR_MENU_ED_HOW));
+    lv_snprintf(t, sizeof t, "%s %d", page < MENU_PAGES ? tr(STR_MENU_MENU) : tr(STR_MENU_DIGITAL),
+                page < MENU_PAGES ? page + 1 : page - MENU_PAGES + 1);
+    lv_label_set_text(pg.page_no, t);
+    for (int i = 0; i < MENU_TILES; i++) {
+        int slot = page * MENU_TILES + i, item = slot_item(slot);
+        lv_obj_t *k;
+
+        if (item == ML_NONE) {
+            k = key(pg.root, 6 + (i % 5) * 94, BAR_H + 6 + (i / 5) * 88, 88, 82, on_ed_tile, (void *)(intptr_t)i);
+            ui_tile_style(k, UI_TILE_OFF);
+            lv_obj_center(ui_text(k, &ui_font_bold_18, UI_DIM, "+"));
+        } else {
+            k = page_tile(i, item_name(item, page < MENU_PAGES), item_icon(item, page < MENU_PAGES), TILE_ON,
+                          on_ed_tile);
+        }
+        if (slot == pg.pick)
+            ui_tile_style(k, UI_TILE_AMBER);
+    }
+    ed_key(pg.root, 4, 42, "<", on_ed_step, -1);
+    ed_key(pg.root, 50, 42, ">", on_ed_step, 1);
+    ed_key(pg.root, 98, 94, tr(STR_MENU_ED_RENAME), on_ed_rename, 0);
+    ed_key(pg.root, 196, 94, tr(STR_MENU_ED_REMOVE), on_ed_remove, 0);
+    ed_key(pg.root, 294, 84, tr(STR_MENU_ED_RESET), on_ed_reset, 0);
+    ed_key(pg.root, 382, 94, tr(STR_MENU_ED_DONE), on_ed_done, 0);
+}
+
+/* EXIT while editing: what is open first, then the icon picked, then done */
+static void ed_back(void)
+{
+    if (ed_over) {
+        if (!ed_ta)
+            pg.pick = -1;               /* (the list was for an empty place) */
+        ed_over_close();
+    } else if (pg.pick >= 0) {
+        pg.pick = -1;
+        ed_again();
+    } else {
+        ed_done();
+    }
+}
+
+/* often: the menu read at start taken, an edit's menu to the card */
+static void lay_poll(void)
+{
+    struct menu_lay *l = menu_card_take();
+    int r;
+
+    if (l && lay)
+        vPortFree(l);                   /* edited already: that one stays */
+    else if (l) {
+        lay = l;
+        if (pg.want == P_NONE && !pg.close && (menu_no(pg.at) >= 0 || pg.at == P_DIGI))
+            want(pg.at);
+    }
+    if (lay_save && (r = menu_card_save(lay))) {
+        lay_save = 0;
+        if (r < 0)
+            menu_ui_note(tr(STR_MENU_ED_NOT_SAVED));
+    }
+    if ((r = menu_card_said()))
+        menu_ui_note(r > 0 ? tr(STR_MENU_ED_SAVED) : tr(STR_MENU_ED_NOT_SAVED));
 }
 
 /* the MAIN dial on DIGITAL: @steps tile pages on, or back */
@@ -3251,7 +3716,14 @@ int menu_ui_input(const struct input_event *e)
 
         counts += e->value;
         if (counts / 4) {
-            if (menu_no(pg.at) >= 0)        /* a page a detent, the first and last staying */
+            if (pg.ed && ed_over) {
+                if (!ed_ta) {
+                    add_page += counts / 4 > 0 ? 1 : -1;
+                    open_add();
+                }
+            } else if (pg.ed)
+                ed_go(ed_page() + (counts / 4 > 0 ? 1 : -1));
+            else if (menu_no(pg.at) >= 0)   /* a page a detent, the first and last staying */
                 want(menu_page(menu_no(pg.at) + counts / 4 < 0 ? 0 : menu_no(pg.at) + counts / 4));
             else if (pg.at == P_DIGI)
                 digi_turn(counts / 4);  /* a tile page a detent, as MENU's */
@@ -3353,6 +3825,8 @@ int menu_ui_input(const struct input_event *e)
     case KEY_EXIT:
         if (IS_EDIT(pg.at) && pg.edit)
             pg.edit = 0;
+        else if (pg.ed)
+            ed_back();                  /* MENU's EDIT: a step back, then done */
         else if (pg.at == P_FUNC && dup_ui_back())
             ;                           /* the repeater shift's keypad first */
         else if (pg.at == P_DISP && display_ui_back())
@@ -3484,10 +3958,14 @@ void menu_ui_update(int dv)
         note = 0;
     }
     fpga_look_poll();                   /* SET > Function > FPGA's answer, once looked */
-    if ((pg.at == P_DIGI || menu_no(pg.at) >= 0) && tiles_seq != apps_there_seq() && !pg.held && pg.want == P_NONE &&
+    if ((pg.at == P_DIGI || menu_no(pg.at) >= 0) && tiles_seq != apps_there_seq() && !pg.held && !pg.ed && pg.want == P_NONE &&
         !pg.close)
         want(pg.at);                    /* a card app's file come or gone: its tile says so */
+    lay_poll();
     if (pg.close || pg.want != P_NONE) {
+        if (pg.ed && (pg.close || (menu_no(pg.want) < 0 && pg.want != P_DIGI)))
+            ed_end();                   /* another page, or the radio: the edit ends, saved */
+        ed_over = ed_ta = 0;            /* (they go with the page) */
         ask_close();                    /* a question over the page goes with it */
         if (pg.root)
             lv_obj_delete(pg.root);

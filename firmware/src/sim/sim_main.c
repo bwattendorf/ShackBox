@@ -111,6 +111,7 @@
 #include "../modes/dstar.h"
 #include "sd_paths.h"
 #include "theme_card.h"
+#include "menu_card.h"
 #include "apps.h"
 #include "handover.h"
 #include "launch.h"
@@ -166,6 +167,7 @@ static void card_ready(void)
         int rebuild = lang_card_load_if(lang_card_chosen(s.lang_card));    /* as main.c */
 
         rebuild |= theme_card_start(&s);    /* SET > Display > Theme, as main.c */
+        menu_card_start();              /* MENU.TXT, as main.c */
         ui_cmd_started(rebuild);
     }
     call_log_load();
@@ -205,6 +207,7 @@ static void card_poll(void)
     memory_poll();
     chirp_file_poll();
     theme_card_poll();
+    menu_card_poll();
     scanner_file_poll(sim_ms);
     mpad_poll();
     rpt_file_poll();

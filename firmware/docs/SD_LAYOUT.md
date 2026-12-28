@@ -37,6 +37,8 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
                             last CHIRP import)
                             MEMORY.705 (Open705's own MEMORY.CSV, as it came)
                             KEYER.TXT (the CW keyer's memories, new here);
+                            MENU.TXT (your own MENU, written by its EDIT key; MENU.TMP while
+                            it is written: docs/MENU_EDIT.md), new here;
                             SKIMCALL.TXT (CWSKIM.BIN's watch list: the calls the CW
                             skimmer alerts on, one or more a line, # comments; new here,
                             written by you; \IC-705 is also looked in);

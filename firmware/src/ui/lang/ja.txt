@@ -292,6 +292,24 @@ MENU_SSB_RX_NOT_KEYED=送信中は変更できません
 MENU_SSB_RX_ONLY_SSB=DSB/ISB: LSB・USBのみ
 MENU_SSB_RX_RX_ONLY=受信専用:\n送信はできません
 
+# src/app/menu_ui.c: MENU's own editor (EDIT)
+MENU_ED_KEY=編集
+MENU_ED_PLACE=移動先をタッチ
+MENU_ED_RENAME=名前変更
+MENU_ED_REMOVE=外す
+MENU_ED_RESET=初期化
+MENU_ED_DONE=完了
+MENU_ED_HOW=移動するアイコンをタッチ
+MENU_ED_PICK=先にアイコンをタッチ
+MENU_ED_SET=設定はMENU 1〜3に必要です
+MENU_ED_FULL=変更した名前は48個までです
+MENU_ED_RESET_ASK=すべてのアイコンと名前を初期状態に戻しますか?
+MENU_ED_SAVED=メニューを保存しました
+MENU_ED_NOT_SAVED=保存できません: SDカードを確認\n電源を切るまで有効です
+MENU_ED_NAME=新しい名前 10文字まで (空欄: 元の名前)
+MENU_ED_ADD=ここに置くものをタッチ
+MENU_ED_NO_ROOM=メモリー不足で編集できません
+
 # src/app/menu_ui.c: the MENU tiles
 MENU_TILE_SCOPE=スコープ
 MENU_TILE_AUDIO=オーディオ

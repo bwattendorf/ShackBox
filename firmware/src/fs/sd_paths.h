@@ -147,6 +147,8 @@
 #define DMM_FILE        "DMM.TXT"       /* dmm.c: HOST= and PORT=, read only */
 #define CALL_LOG_FILE   "CALLLOG.BIN"   /* call_log.c: the RX HISTORY */
 #define LAYOUT_FILE     "LAYOUT.JSN"    /* ui_cmd.c: the main screen's layout, read only */
+#define MENU_FILE       "MENU.TXT"      /* menu_card.c: your own MENU, made by its EDIT key (docs/MENU_EDIT.md) */
+#define MENU_TMP        "MENU.TMP"      /* ... one being saved, renamed MENU.TXT once written */
 #define KEYER_FILE      "KEYER.TXT"     /* kmem_file.c: the CW keyer's memories */
 #define SKIMCALL_FILE   "SKIMCALL.TXT"  /* CWSKIM.BIN (apps/cwskim): the calls the CW skimmer alerts on, read only */
 #define SELCAL_FILE     "SELCAL.TXT"    /* SELCAL.BIN (apps/selcal): tones=16|32 and target=ABCD, read only */
@@ -374,7 +376,8 @@ enum sdp_file {
     SDF_ALLSTAR,                        /* ALLSTAR.TXT, CONFIG, new (the AllStar node's config) */
     SDF_JS8INBOX,                       /* JS8INBOX.BIN, CONFIG, new (JS8.BIN's notes kept for others) */
     SDF_LOOKUP_TXT,                     /* LOOKUP.TXT, CONFIG, new (the call look-up's logins) */
-    SDF_FILES
+    SDF_MENU,                           /* MENU.TXT, CONFIG, new (your own MENU: menu_card.c) */
+    SDF_FILES                           /* 32 at most: sd_paths.c file_new's bits */
 };
 
 enum { SDP_AT_NEW, SDP_AT_OLD, SDP_AT_WRITE };

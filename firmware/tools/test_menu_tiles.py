@@ -138,6 +138,19 @@ def check_voice(src):
     check(not dim, "no MENU tile left dimmed with nothing behind it: %s" % ", ".join(dim))
 
 
+def check_own_menu(src):
+    """menu_lay.c's table of MENU's pages is menu_tiles', place by place"""
+    tiles, _ = menu_tiles(nocomment(read(src, "app/menu_ui.c")))
+    special = {"A_SCOPE": "ML_SCOPE", "A_HISTORY": "ML_CD"}
+    want = [page if act == "A_OPEN" else special.get(act) or ACT_PAGE.get(act, act) for _, _, act, page in tiles]
+    got = re.findall(r"\b(?:P|ML)_\w+", block_of(nocomment(read(src, "app/menu_lay.c")),
+                                               "menu_items[ML_MENU_PAGES][MENU_TILES] = {", "};")
+                     .split("= {", 1)[-1])
+    check(len(got) == 30, "30 places read from menu_lay.c (%d)" % len(got))
+    for i, (w, g) in enumerate(zip(want, got)):
+        check(w == g, "MENU %d's place %d: menu_ui.c opens %s, menu_lay.c says %s" % (i // 10 + 1, i % 10 + 1, w, g))
+
+
 def english(src):
     """en.txt's KEY=text, keyed by STR_KEY"""
     out = {}
@@ -259,6 +272,7 @@ def main():
     src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(here), "src")
     check_heard(src)
     check_voice(src)
+    check_own_menu(src)
     check_names(src)
     check_icons(src)
     check_apps(src)
