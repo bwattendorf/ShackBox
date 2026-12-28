@@ -418,7 +418,7 @@ static uint8_t wfm_tune_dac(uint32_t khz)
  * - 0x3FE0C, CAL_RXGAIN: per group three bytes. The first two are the
  *   receiver's gain as stock gives it to its DSP in the 27 word (bits
  *   15..8): the first without a preamp (OFF or ATT), the second with one
- *   (P.AMP1 or P.AMP2; on V/UHF always). The third is not known. Blank
+ *   (P.AMP1 or P.AMP2; V/UHF's one preamp). The third is not known. Blank
  *   EEPROM: 4a 37 20, 38 31 26, 72 37 2d, 68 41 2d, the 27 words stock
  *   sends there (DSP.md "Preamp"); the user's radio: 48 31 20, 3a 32 26,
  *   7f 32 2d, 89 48 2d, and stock sent 27004800 on 14.1 MHz with no
@@ -458,7 +458,7 @@ static uint8_t rx_gain(int band, int pre)
 {
     int g = band_group(band);
 
-    return cal_gain[g][g >= 2 || pre <= RADIO_PAMP2];
+    return cal_gain[g][pre <= RADIO_PAMP2];
 }
 
 /* 103.68 log10(@num / @den), rounded: what a gain of @num instead of
@@ -1696,7 +1696,7 @@ int radio_smeter_scaled(int m)
     int i, s;
 
     if (band >= 0)
-        m += cal_shift[g][g >= 2 || pre <= RADIO_PAMP2];
+        m += cal_shift[g][pre <= RADIO_PAMP2];
     i = m < x[1] ? 0 : 1;
     s = y[i] + (m - x[i]) * (y[i + 1] - y[i]) / (x[i + 1] - x[i]);
     return s > 17293 ? 17293 : s;

@@ -1756,6 +1756,7 @@ test:
 	rt test_hotspot_open python3 ../tools/test_hotspot_open.py; \
 	rt test_txcap python3 ../tools/test_txcap.py; \
 	rt test_lo_settled python3 ../tools/test_lo_settled.py; \
+	rt test_smeter_gain python3 ../tools/test_smeter_gain.py; \
 	rt test_tone_wiring python3 ../tools/test_tone_wiring.py; \
 	rt "test_web_ptt_login" node ../tools/test_web_ptt_login.js; \
 	rt test_cert_page node ../tools/test_cert_page.js; \
