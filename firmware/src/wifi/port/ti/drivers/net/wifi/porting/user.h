@@ -17,6 +17,13 @@
 #include <stdint.h>
 #include <string.h>
 
+/* How long the driver looks for the start of the module's message. TI's is
+ * 50 ms of clock time, and its first loop gives no second look: the screen's
+ * work after a touch held this task up for 53 and 68 ms, and a module in good
+ * health was given up, error 3 (#135, datosg's log [radio, 2026-12-28]). A
+ * module that is really gone costs half a second before the restart. */
+#define SYNC_PATTERN_TIMEOUT_IN_MSEC 500
+
 /* the host tests (test_nwp): TI's 32-bit types 32 bits there too, as uint32_t */
 #ifndef __arm__
 #undef _u32
