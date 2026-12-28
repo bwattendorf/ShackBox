@@ -2654,6 +2654,11 @@ enum str_id {
     STR_TUNER_WORKING,
     STR_TUNER_LETTING_GO,
     STR_TUNER_AGAIN,
+    STR_TUNER_TYPE_OTHER,
+    STR_TUNER_TYPE_HAND,
+    STR_TUNER_READY_T1,
+    STR_TUNER_READY_HAND,
+    STR_TUNER_TURN,
     STR_TUNER_BEFORE,
     STR_TUNER_AFTER,
     STR_TUNER_POWER,
@@ -3958,7 +3963,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2658
+#define STR_N_BASE 2663
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -6572,7 +6577,7 @@ enum str_id {
 #define STR_QSO_NOTLOGGED_EN "Not logged"
 #define STR_QSO_BUSY_EN "Stop sending first"
 #define STR_NAV_DIGI_TUNER_EN "TUNER"
-#define STR_NAV_DIGI_TUNER_WHAT_EN "antenna tuner (ATU-10); TX locked"
+#define STR_NAV_DIGI_TUNER_WHAT_EN "antenna tuners; TX locked"
 #define STR_MENU_TUNER_EN "ANTENNA TUNER"
 #define STR_TUNER_IDLE_EN "Ready"
 #define STR_TUNER_ASKED_EN "Starting"
@@ -6610,6 +6615,11 @@ enum str_id {
 #define STR_TUNER_WORKING_EN "The tuner is working. Any key or touch stops."
 #define STR_TUNER_LETTING_GO_EN "The SWR stands still: the carrier ends."
 #define STR_TUNER_AGAIN_EN "The tuner may be left on a poor setting: tune again."
+#define STR_TUNER_TYPE_OTHER_EN "OTHER"
+#define STR_TUNER_TYPE_HAND_EN "BY HAND"
+#define STR_TUNER_READY_T1_EN "Hold TUNE on the T1 until its green light flashes, then press TUNE here within 3 seconds."
+#define STR_TUNER_READY_HAND_EN "Press TUNE, then turn the tuner's knobs for the lowest SWR."
+#define STR_TUNER_TURN_EN "Turn the tuner's knobs for the lowest SWR. Any key or touch stops."
 #define STR_TUNER_BEFORE_EN "SWR BEFORE"
 #define STR_TUNER_AFTER_EN "SWR AFTER"
 #define STR_TUNER_POWER_EN "POWER"
@@ -10560,6 +10570,11 @@ static const char *const lang_key_names[STR_N] = {
     "TUNER_WORKING",
     "TUNER_LETTING_GO",
     "TUNER_AGAIN",
+    "TUNER_TYPE_OTHER",
+    "TUNER_TYPE_HAND",
+    "TUNER_READY_T1",
+    "TUNER_READY_HAND",
+    "TUNER_TURN",
     "TUNER_BEFORE",
     "TUNER_AFTER",
     "TUNER_POWER",

@@ -129,5 +129,28 @@ wait 100
 echo page tuner_nocarrier
 fit text
 shot tuner_nocarrier.png
+# the other tuners, by the TUNER key (docs/TUNERS.md)
+tuner idle
+wait 100
+ui touch 426 108
+wait 200
+echo page tuner_t1
+fit text
+shot tuner_t1.png
+ui touch 426 108
+wait 200
+echo page tuner_ldg
+fit text
+shot tuner_ldg.png
+ui touch 426 108
+wait 200
+echo page tuner_other
+fit text
+shot tuner_other.png
+ui touch 426 108
+wait 200
+echo page tuner_hand
+fit text
+shot tuner_hand.png
 ui key EXIT
 wait 300

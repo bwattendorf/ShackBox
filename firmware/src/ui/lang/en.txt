@@ -4114,7 +4114,7 @@ LOGSEND_WHY_NO_FIX=The GPS has no position yet.
 
 # src/app/tuner_ui.c: MENU > DIGITAL > TUNER
 NAV_DIGI_TUNER=TUNER
-NAV_DIGI_TUNER_WHAT=antenna tuner (ATU-10); TX locked
+NAV_DIGI_TUNER_WHAT=antenna tuners; TX locked
 MENU_TUNER=ANTENNA TUNER
 TUNER_IDLE=Ready
 TUNER_ASKED=Starting
@@ -4152,6 +4152,11 @@ TUNER_WAITING=Waiting for the tuner: hold its button if it does not start. Any k
 TUNER_WORKING=The tuner is working. Any key or touch stops.
 TUNER_LETTING_GO=The SWR stands still: the carrier ends.
 TUNER_AGAIN=The tuner may be left on a poor setting: tune again.
+TUNER_TYPE_OTHER=OTHER
+TUNER_TYPE_HAND=BY HAND
+TUNER_READY_T1=Hold TUNE on the T1 until its green light flashes, then press TUNE here within 3 seconds.
+TUNER_READY_HAND=Press TUNE, then turn the tuner's knobs for the lowest SWR.
+TUNER_TURN=Turn the tuner's knobs for the lowest SWR. Any key or touch stops.
 TUNER_BEFORE=SWR BEFORE
 TUNER_AFTER=SWR AFTER
 TUNER_POWER=POWER

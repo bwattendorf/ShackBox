@@ -36,6 +36,8 @@ int tuner_left_s(const struct tuner *t)
 
 int tuner_half_done(const struct tuner *t)
 {
+    if (t->type == TUNER_BY_HAND)
+        return 0;                       /* its knobs stay where they were left */
     if (t->state == TUNER_STOPPED || t->state == TUNER_NO_POWER)
         return t->on_ms > 0;
     return (t->state == TUNER_CUT && t->why == TUNER_W_PROTECT) || (t->state == TUNER_TIMEOUT && t->why == TUNER_W_LONG);
@@ -43,7 +45,7 @@ int tuner_half_done(const struct tuner *t)
 
 int tuner_ask(struct tuner *t, const struct tuner_ask *a)
 {
-    int why = a->type != TUNER_ATU10 ? TUNER_W_OFF
+    int why = a->type <= TUNER_OFF || a->type >= TUNER_TYPES ? TUNER_W_OFF
               : !a->open ? TUNER_W_LOCKED
               : !a->tx_on ? TUNER_W_TX_OFF
               : !a->hand ? TUNER_W_HAND
@@ -59,6 +61,7 @@ int tuner_ask(struct tuner *t, const struct tuner_ask *a)
         return 0;
     }
     t->state = TUNER_ASKED;
+    t->type = a->type;
     t->hz = a->hz;
     t->mode = a->mode;
     t->touches = a->touches;
@@ -106,6 +109,14 @@ static void reading(struct tuner *t, int swr, int dt)
         t->moved = 1;
 }
 
+/* the SWR says that the tuner is done */
+static int settled(const struct tuner *t)
+{
+    if (t->type == TUNER_BY_HAND)       /* a hand rests on the way: only a good one ends it */
+        return t->before && t->swr <= TUNER_HAND_GOOD && t->still_ms >= TUNER_HAND_STILL_MS;
+    return t->before && t->still_ms >= TUNER_STILL_MS && (t->moved || t->before <= GOOD);
+}
+
 static void carrier(struct tuner *t, const struct tuner_in *in)
 {
     t->on_ms += in->dt_ms;
@@ -126,11 +137,11 @@ static void carrier(struct tuner *t, const struct tuner_in *in)
         end(t, TUNER_NO_POWER, TUNER_W_LOW);
     else if (t->dark_ms >= TUNER_LOW_MS)
         end(t, TUNER_NO_POWER, TUNER_W_NO_READING);
-    else if (t->before && t->still_ms >= TUNER_STILL_MS && (t->moved || t->before <= GOOD)) {
+    else if (settled(t)) {
         t->after = t->swr;
         t->wait_ms = 0;
         end(t, TUNER_SETTLED, t->after > POOR ? TUNER_W_POOR : t->moved ? TUNER_W_TUNED : TUNER_W_GOOD);
-    } else if (!t->moved && t->on_ms >= TUNER_START_MS)
+    } else if (t->type != TUNER_BY_HAND && !t->moved && t->on_ms >= TUNER_START_MS)
         end(t, TUNER_TIMEOUT, TUNER_W_NO_START);
 }
 
@@ -179,12 +190,18 @@ int tuner_pct(int w, int rf_pct, int ceiling_pct)
 
 int tuner_type_of(int saved)
 {
-    return saved == TUNER_SAVED_ATU10 ? TUNER_ATU10 : TUNER_OFF;
+    return saved >= TUNER_SAVED_ATU10 && saved < TUNER_SAVED_ATU10 + TUNER_TYPES - 1 ? saved - TUNER_SAVED_ATU10 + 1
+                                                                                    : TUNER_OFF;
 }
 
 int tuner_type_saved(int type)
 {
-    return type == TUNER_ATU10 ? TUNER_SAVED_ATU10 : 0;
+    return type > TUNER_OFF && type < TUNER_TYPES ? TUNER_SAVED_ATU10 + type - 1 : 0;
+}
+
+const char *tuner_name(int type)
+{
+    return type == TUNER_ATU10 ? "ATU-10" : type == TUNER_T1 ? "T1" : type == TUNER_LDG ? "Z-100+" : 0;
 }
 
 int tuner_watts_of(int saved)

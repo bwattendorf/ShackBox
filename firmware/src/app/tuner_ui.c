@@ -79,6 +79,14 @@ static int next_watts(struct settings *s, void *arg)
     return 1;
 }
 
+static const char *type_text(int type)
+{
+    const char *n = tuner_name(type);
+
+    return n ? n : tr_id(type == TUNER_OTHER ? STR_TUNER_TYPE_OTHER
+                         : type == TUNER_BY_HAND ? STR_TUNER_TYPE_HAND : STR_TUNER_TYPE_OFF);
+}
+
 static void set(lv_obj_t *l, const char *text)
 {
     if (strcmp(lv_label_get_text(l), text))
@@ -108,6 +116,10 @@ static void show(void)
     lv_obj_set_style_text_color(d.state, ui_c(state_colour()), 0);
     if (tu.state == TUNER_IDLE && type == TUNER_OFF)
         format(t, sizeof t, "%s", tr(STR_TUNER_W_OFF));
+    else if (tu.state == TUNER_IDLE && (type == TUNER_T1 || type == TUNER_BY_HAND))
+        format(t, sizeof t, "%s", tr_id(type == TUNER_T1 ? STR_TUNER_READY_T1 : STR_TUNER_READY_HAND));
+    else if (tuner_want(&tu) && tu.type == TUNER_BY_HAND)
+        format(t, sizeof t, "%s", tr(STR_TUNER_TURN));
     else if (tuner_running(&tu))
         format(t, sizeof t, "%s", tr_id(tu.state == TUNER_SETTLED ? STR_TUNER_LETTING_GO
                                         : tu.moved ? STR_TUNER_WORKING : STR_TUNER_WAITING));
@@ -124,8 +136,9 @@ static void show(void)
     format(v, sizeof v, tuner_want(&tu) ? "%d s" : "--", left);
     set(d.val[3], v);
     set(d.tune_l, tr_id(tuner_running(&tu) ? STR_TUNER_STOP : STR_TUNER_TUNE));
-    format(t, sizeof t, "%s\n%s", tr(STR_TUNER_TYPE), type == TUNER_ATU10 ? "ATU-10" : tr(STR_TUNER_TYPE_OFF));
+    format(t, sizeof t, "%s\n%s", tr(STR_TUNER_TYPE), type_text(type));
     set(d.type_l, t);
+    set(d.hint, type == TUNER_BY_HAND || type == TUNER_T1 ? "" : tr(STR_TUNER_HINT));       /* not how these start */
     format(t, sizeof t, "%s\n%d W", tr(STR_TUNER_POWER), saved_watts());
     set(d.pow_l, t);
 }

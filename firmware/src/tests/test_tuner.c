@@ -249,7 +249,7 @@ static void stops(void)
 static void settings_bytes(void)
 {
     for (int b = 0; b < 256; b++) {
-        CHECK_EQ(tuner_type_of(b), b == TUNER_SAVED_ATU10 ? TUNER_ATU10 : TUNER_OFF);
+        CHECK_EQ(tuner_type_of(b), b >= 0xC5 && b <= 0xC9 ? b - 0xC5 + TUNER_ATU10 : TUNER_OFF);
         CHECK_EQ(tuner_watts_of(b), b >= 0xE1 && b <= 0xE3 ? b - 0xE0 : 2);
     }
     for (int k = 0; k < TUNER_TYPES; k++)
@@ -306,8 +306,63 @@ static void random_runs(void)
     }
 }
 
+/* the other tuners (docs/TUNERS.md): on the air with one */
+static void start(int type)
+{
+    ready();
+    ask.type = type;
+    CHECK_EQ(tuner_ask(&t, &ask), 1);
+    in.on = 1;
+    run(DT, 45);
+    CHECK_EQ(t.state, TUNER_CARRIER);
+}
+
+static void types(void)
+{
+    for (int k = 0; k < 256; k++)
+        CHECK_EQ(tuner_type_saved(tuner_type_of(k)), k >= 0xC5 && k <= 0xC9 ? k : 0);
+    CHECK_EQ(tuner_type_saved(TUNER_TYPES), 0);
+    CHECK_EQ(tuner_type_saved(-1), 0);
+    for (int type = -1; type <= TUNER_TYPES; type++) {
+        int real = type > TUNER_OFF && type < TUNER_TYPES;
+
+        ready();
+        ask.type = type;
+        ask.open = TUNER_BENCH_OPEN;
+        CHECK_EQ(tuner_ask(&t, &ask), 0);       /* every one is locked */
+        CHECK_EQ(t.why, real ? TUNER_W_LOCKED : TUNER_W_OFF);
+        if (!real || type == TUNER_BY_HAND)
+            continue;
+        start(type);
+        run(600, 45);
+        run(200, 80);
+        run(TUNER_STILL_MS + 200, 13);
+        CHECK_EQ(t.state, TUNER_SETTLED);
+        CHECK_EQ(t.why, TUNER_W_TUNED);
+    }
+    /* by hand: resting on a poor SWR ends nothing, a good one does, the limit holds */
+    start(TUNER_BY_HAND);
+    run(TUNER_START_MS + 1000, 45);
+    CHECK_EQ(t.state, TUNER_CARRIER);
+    run(TUNER_HAND_STILL_MS - 200, TUNER_HAND_GOOD);
+    CHECK_EQ(t.state, TUNER_CARRIER);
+    run(400, TUNER_HAND_GOOD);
+    CHECK_EQ(t.state, TUNER_SETTLED);
+    start(TUNER_BY_HAND);
+    run(TUNER_MAX_MS + 100, 30);
+    CHECK_EQ(tuner_half_done(&t), 0);
+    ends(TUNER_TIMEOUT, TUNER_W_LONG);
+    start(TUNER_BY_HAND);
+    run(1000, 30);
+    in.touches++;
+    run(DT, 30);
+    CHECK_EQ(tuner_half_done(&t), 0);
+    ends(TUNER_STOPPED, TUNER_W_TOUCH);
+}
+
 int main(void)
 {
+    types();
     refusals();
     results();
     no_power();

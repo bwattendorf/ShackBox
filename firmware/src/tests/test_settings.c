@@ -2127,7 +2127,7 @@ static void test_tuner_bytes(void)
         restart();
         settings_load();
         settings_get(&s);
-        CHECK_EQ(tuner_type_of(s.tuner_type), b == 0xC5 ? TUNER_ATU10 : TUNER_OFF);
+        CHECK_EQ(tuner_type_of(s.tuner_type), b >= 0xC5 && b <= 0xC9 ? b - 0xC5 + TUNER_ATU10 : TUNER_OFF);
         CHECK_EQ(tuner_watts_of(s.tuner_power), b >= 0xE1 && b <= 0xE3 ? b - 0xE0 : 2);
         tx_enable_load(&s);
         CHECK_EQ(tx_guard_enabled(), 0);

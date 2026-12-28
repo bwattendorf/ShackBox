@@ -1,5 +1,5 @@
-/* An antenna tuner that tunes on a steady carrier, the ATU-10 (docs/
- * TUNER_ATU10.md): the tune's sequence, and the two settings.
+/* An antenna tuner that tunes on a steady carrier (the ATU-10, docs/
+ * TUNER_ATU10.md; others, docs/TUNERS.md): the tune's sequence, and the two settings.
  *
  * A pure state machine: no radio call, no clock, no task. The page
  * (tuner_ui.c) gives it what the radio reads and shows what it says.
@@ -36,7 +36,17 @@
 #define TUNER_MAX_HZ      54000000u     /* taken as an HF and 6 m tuner */
 #define TUNER_HAND_MS     1000          /* the operator's press at most this old */
 
-enum tuner_type { TUNER_OFF, TUNER_ATU10, TUNER_TYPES };
+/* the saved byte counts on from TUNER_SAVED_ATU10: new ones at the end */
+enum tuner_type {
+    TUNER_OFF, TUNER_ATU10,
+    TUNER_T1,                           /* Elecraft T1: its TUNE held first, then a carrier within 3 s */
+    TUNER_LDG,                          /* LDG Z-100Plus */
+    TUNER_OTHER,                        /* any other that starts by its button or by itself */
+    TUNER_BY_HAND,                      /* knobs: the operator turns them while the carrier is on */
+    TUNER_TYPES
+};
+#define TUNER_HAND_STILL_MS 3000        /* BY_HAND: this long still, at TUNER_HAND_GOOD or under: done */
+#define TUNER_HAND_GOOD     15          /* SWR 1.5 */
 
 enum tuner_state {
     TUNER_IDLE, TUNER_ASKED, TUNER_CARRIER, TUNER_SETTLED, TUNER_DONE,
@@ -108,6 +118,7 @@ struct tuner_in {
 
 struct tuner {
     int state, why;                     /* enum tuner_state, tuner_why */
+    int type;                           /* enum tuner_type, as asked */
     int before, after;                  /* SWR x 10, 0 not measured */
     int mw;                             /* the last forward power, -1 */
     int swr;                            /* the last SWR x 10, 0 none */
@@ -139,8 +150,11 @@ int tuner_half_done(const struct tuner *t);
  * RF POWER and the ceiling in force; nothing raises it */
 int tuner_pct(int w, int rf_pct, int ceiling_pct);
 
+/* the name on the screen; 0: TUNER_OFF, TUNER_OTHER and TUNER_BY_HAND are words of ui/lang */
+const char *tuner_name(int type);
+
 /* SETTINGS.BIN bytes 930 and 931 (docs/SETTINGS_MAP.md) */
-#define TUNER_SAVED_ATU10 0xC5          /* the type; anything else OFF */
+#define TUNER_SAVED_ATU10 0xC5          /* the type, and the next ones 0xC6..0xC9; anything else OFF */
 #define TUNER_SAVED_1W    0xE1          /* the power: 0xE1..0xE3 1..3 W; anything else TUNER_W_DEFAULT */
 #define TUNER_W_MAX       3
 #define TUNER_W_DEFAULT   2
