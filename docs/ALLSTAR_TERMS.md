@@ -67,12 +67,28 @@ Pages read (2026-12-24):
   is written only from RFC 5456, ITU-T G.711 and AllStarLink's public
   documentation.
 
+## AllStarLink's answer (2026-12-27)
+
+Bruce reported on 2026-12-27 that AllStarLink answered his question: ShackBox
+is allowed **as long as it follows
+<https://allstarlink.org/terms/#intellectual-property>**. This is Bruce's
+report of the answer; its own words are not copied here.
+
+The terms (effective 2026-12-13, read 2026-12-27), in short:
+
+- "AllStarLink", "AllStar", "Allstar" and the logo are trademarks. The names
+  may be used to refer to the network accurately, never so that it suggests
+  endorsement or affiliation. ShackBox does not use the logo.
+- Section 2 names systems that let third-party applications reach the network
+  among the services; section 4: respect every node owner's access
+  restrictions, through third-party applications too, and never bypass them.
+
+The page and the manual carry: "AllStarLink and AllStar are trademarks of
+AllStarLink, Inc. ShackBox is not affiliated with or endorsed by it."
+
 ## What must still happen before ShackBox connects (Bruce decides)
 
-1. Read AllStarLink's current terms / acceptable-use text in full (the
-   pages above did not carry one; look for a terms link on the Portal and
-   in the account sign-up flow) and confirm third-party node software that
-   registers with their servers is allowed.
+1. DONE 2026-12-27: the terms read and AllStarLink's answer received (above).
 2. Use only the operator's **own** node number and Portal password, entered
    on the radio, masked, never logged.
 3. Keep to the standard IAX2 behaviour (UDP 4569, the registration refresh
