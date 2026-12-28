@@ -1,0 +1,41 @@
+# The needle meter (SET > Display > NEEDLE, or a finger held on the meter):
+# on by the hold, with the scope enlarged, off and on again on the page.
+#
+#   src/build/sim/shackbox-sim sim/scripts/needle.txt
+
+utc 2026-12-28 14:47:00
+radio 14205000 USB
+scope 50 CENTER
+wait 1500
+ui touch 150 125 1200
+wait 700
+shot nd01_needle.png
+sending on
+wait 500
+shot nd08_needle_tx.png
+sending off
+wait 500
+ui touch 80 100
+wait 400
+shot nd02_needle_swr.png
+radio 438500000 FM
+wait 900
+shot nd03_needle_uhf.png
+ui touch 430 255
+wait 700
+shot nd04_enlarged.png
+ui touch 430 255
+wait 500
+ui open Display
+wait 800
+shot nd05_display_on.png
+ui touch 440 64
+wait 500
+shot nd06_display_off.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 600
+shot nd07_bar.png

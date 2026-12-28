@@ -124,6 +124,7 @@ void ui_freq_set_step(lv_obj_t *o, uint32_t s) { (void)o, (void)s; }
 lv_obj_t *ui_meter_create(lv_obj_t *p, int x, int y) { (void)p, (void)x, (void)y; return cell(0); }
 void ui_meter_set(lv_obj_t *o, const struct ui_meter *m) { (void)o, (void)m; }
 void ui_meter_set_compact(lv_obj_t *o) { (void)o; }
+void ui_meter_set_needle(lv_obj_t *o) { (void)o; }
 void ui_panel_style(lv_obj_t *o, int r, uint32_t f, uint32_t t, uint32_t e) { (void)o, (void)r, (void)f, (void)t, (void)e; }
 lv_obj_t *ui_scope_create(lv_obj_t *p, int y) { (void)p, (void)y; return cell(0); }
 void ui_scope_set_geometry(lv_obj_t *o, int y, int h, int e) { (void)o, (void)y, (void)h, (void)e; }

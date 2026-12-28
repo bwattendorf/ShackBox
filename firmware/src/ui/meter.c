@@ -8,6 +8,7 @@
  * the scale's colour, red from the scale's red mark on. The bar is a comb:
  * SEG_W wide segments SEG_P apart, the unlit ones dark. */
 #include "meter.h"
+#include "needle.h"
 #include "theme.h"
 
 #define W      UI_METER_WIDTH
@@ -28,14 +29,9 @@
 #define SEG_P  3
 #define DARK   UI_METER_DARK            /* a bar's unlit part */
 
-struct mark {
-    const char *text;                   /* "": a tick only */
-    int pos;                            /* 0..1000 */
-};
-
 struct scale {
     const char *tag;
-    struct mark marks[8];
+    struct ui_needle_mark marks[8];
     int n;
     uint8_t colour;                     /* the lit segments' role (theme_set.h) */
     int red;                            /* lit past this: red (1001: never) */
@@ -69,6 +65,8 @@ static int last_lower = UI_METER_PO;    /* the scale shown, kept across rebuilds
 
 struct meter {
     bool compact;                       /* the enlarged scope's: S over the bar only */
+    bool needle;                        /* the needle meter (needle.h) */
+    char text[12];                      /* ... its reading in figures */
     int lower;                          /* the lower scale's quantity */
     bool tx;
     int up, low;                        /* the bars, 0..1000, -1 dark */
@@ -76,6 +74,7 @@ struct meter {
 };
 
 bool ui_meter_hold = true;
+void (*ui_meter_on_hold)(void);
 
 int ui_peak_feed(struct ui_peak *p, int pos, uint32_t now)
 {
@@ -255,6 +254,15 @@ static void draw(lv_event_t *e)
     y = a.y1;
     m->lower = last_lower;              /* as the other meter's touch left it */
     low = &lower[m->lower];
+    if (m->needle) {
+        char tag[8];
+        struct ui_needle n = { s_scale.marks, low->marks, s_scale.n, low->n, s_scale.red, low->red,
+                               m->tx ? m->low : m->up, m->peak.pos, m->tx, tag, m->text };
+
+        lv_snprintf(tag, sizeof tag, "S/%s", low->tag);
+        ui_needle_draw(layer, &a, &n);
+        return;
+    }
     if (m->compact) {
         /* as stock's: "S/SWR" (the lower scale's tag) before a bar
          * between two rules, the S scale over it, the lower one's while
@@ -299,6 +307,60 @@ static void on_click(lv_event_t *e)
     lv_obj_invalidate(o);
 }
 
+/* a finger held on the meter: the program's (bar or needle) */
+static void on_long(lv_event_t *e)
+{
+    (void)e;
+    if (ui_meter_on_hold)
+        ui_meter_on_hold();
+}
+
+/* the reading in figures on the needle meter's foot: the signal, or the
+ * lower scale's quantity while transmitting */
+static void reading(char *t, int size, const struct ui_meter *v, int lower)
+{
+    int n = v->tx ? -1 : v->s_db;
+
+    lv_snprintf(t, size, "--");
+    if (!v->tx) {
+        if (n == UI_METER_S_NONE)
+            return;
+        if (n > 0)
+            lv_snprintf(t, size, "S9+%d", (n + 5) / 10 * 10);
+        else
+            lv_snprintf(t, size, "S%d", n <= -48 ? 1 : 9 + (n - 3) / 6);
+        return;
+    }
+    switch (lower) {
+    case UI_METER_PO:
+        if (v->po_mw >= 0)
+            lv_snprintf(t, size, "%d.%d W", (v->po_mw + 50) / 1000, (v->po_mw + 50) / 100 % 10);
+        break;
+    case UI_METER_SWR:
+        if (v->swr_x10 >= 999)
+            lv_snprintf(t, size, ">9.9");
+        else if (v->swr_x10 >= 0)
+            lv_snprintf(t, size, "%d.%d", v->swr_x10 / 10, v->swr_x10 % 10);
+        break;
+    case UI_METER_ALC:
+        if (v->alc >= 0)
+            lv_snprintf(t, size, "%d%%", v->alc);
+        break;
+    case UI_METER_COMP:
+        if (v->comp_db >= 0)
+            lv_snprintf(t, size, "%d dB", v->comp_db);
+        break;
+    case UI_METER_VD:
+        if (v->vd_mv >= 0)
+            lv_snprintf(t, size, "%d.%d V", (v->vd_mv + 50) / 1000, (v->vd_mv + 50) / 100 % 10);
+        break;
+    case UI_METER_ID:
+        if (v->id_ma >= 0)
+            lv_snprintf(t, size, "%d.%d A", (v->id_ma + 50) / 1000, (v->id_ma + 50) / 100 % 10);
+        break;
+    }
+}
+
 static void on_delete(lv_event_t *e)
 {
     lv_free(lv_event_get_user_data(e));
@@ -315,7 +377,8 @@ lv_obj_t *ui_meter_create(lv_obj_t *parent, int x, int y)
     lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(o, 4);
     lv_obj_add_event_cb(o, draw, LV_EVENT_DRAW_MAIN, 0);
-    lv_obj_add_event_cb(o, on_click, LV_EVENT_CLICKED, 0);
+    lv_obj_add_event_cb(o, on_click, LV_EVENT_SHORT_CLICKED, 0);
+    lv_obj_add_event_cb(o, on_long, LV_EVENT_LONG_PRESSED, 0);
     lv_obj_add_event_cb(o, on_delete, LV_EVENT_DELETE, m);
     return o;
 }
@@ -324,6 +387,7 @@ void ui_meter_set(lv_obj_t *o, const struct ui_meter *v)
 {
     struct meter *m = lv_obj_get_user_data(o);
     int up, low, moved;
+    char text[sizeof m->text];
 
     if (m->lower != last_lower || v->tx != m->tx)
         m->peak.pos = -1;               /* another quantity's */
@@ -332,6 +396,13 @@ void ui_meter_set(lv_obj_t *o, const struct ui_meter *v)
     low = lower_pos(m->lower, v);
 
     moved = ui_peak_feed(&m->peak, v->tx ? low : up, lv_tick_get());
+    if (m->needle) {
+        reading(text, sizeof text, v, m->lower);
+        if (lv_strcmp(text, m->text)) {
+            lv_strlcpy(m->text, text, sizeof m->text);
+            moved = 1;
+        }
+    }
     if (up == m->up && low == m->low && v->tx == m->tx && !moved)
         return;
     m->up = up, m->low = low, m->tx = v->tx;
@@ -349,5 +420,14 @@ void ui_meter_set_compact(lv_obj_t *o)
 
     m->compact = true;
     lv_obj_set_height(o, RULE_LOW + 1);
+    lv_obj_invalidate(o);
+}
+
+void ui_meter_set_needle(lv_obj_t *o)
+{
+    struct meter *m = lv_obj_get_user_data(o);
+
+    m->needle = true;
+    lv_obj_set_height(o, UI_NEEDLE_HEIGHT);
     lv_obj_invalidate(o);
 }

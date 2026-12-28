@@ -1763,6 +1763,30 @@ static int scope_expd(void)
     return s.scope_expd != 0;
 }
 
+/* the needle meter (SET > Display > NEEDLE, or a finger held on the meter):
+ * it takes the bar's and the large digits' place, the frequency goes on
+ * one line. A card's own layout without it keeps its bar */
+static lv_obj_t *needle_panel;
+
+static int needle_on(void)
+{
+    struct settings s;
+
+    settings_get(&s);
+    return needle_panel && s.needle_meter == 1;
+}
+
+static void needle_toggle(void)
+{
+    struct settings s;
+
+    if (!needle_panel)
+        return;
+    settings_get(&s);
+    s.needle_meter = s.needle_meter != 1;
+    settings_set(&s);
+}
+
 static enum ui_scope_show scope_view(void)
 {
     struct settings s;
@@ -1935,14 +1959,14 @@ enum { B_STATUS, B_SMETER, B_FREQ, B_BAND_MODE, B_FILTER, B_OTHER_VFO, B_OTHER, 
        B_METER, B_TX_ROW, B_M_PO, B_M_SWR, B_M_ID, B_M_VD, B_M_ALC,
        B_VFO, B_TAG_PAMP, B_TAG_NB, B_TAG_NR, B_TAG_ATT, B_TAG_AGC, B_TAG_SPLIT,
        B_FREQ_TEXT, B_S_TEXT, B_SCOPE_NORMAL, B_SCOPE_EXPD, B_KEY_SCOPE_VIEW, B_BAND, B_MODE_NAME,
-       B_RDS_PS, B_RDS_RT, B_TAG_TONE, B_COUNT };
+       B_RDS_PS, B_RDS_RT, B_TAG_TONE, B_NEEDLE, B_METER_LINE, B_METER_SIDE, B_COUNT };
 static const char *const binds[B_COUNT] = {
     "status", "smeter", "freq", "band_mode", "filter", "other_vfo", "other", "step", "rit",
     "key_mode", "key_filter", "key_agc", "key_nbnr", "key_span", "key_vfo", "key_scope",
     "meter", "tx_row", "m_po", "m_swr", "m_id", "m_vd", "m_alc",
     "vfo", "tag_pamp", "tag_nb", "tag_nr", "tag_att", "tag_agc", "tag_split",
     "freq_text", "s_text", "scope_normal", "scope_expd", "key_scope_view", "band", "mode_name",
-    "rds_ps", "rds_rt", "tag_tone",
+    "rds_ps", "rds_rt", "tag_tone", "needle", "meter_line", "meter_side",
 };
 
 /* what "tap" (and a soft key's "hold") may name */
@@ -2285,8 +2309,11 @@ static void get(int bind, struct ui_value *v)
             lv_snprintf(text, sizeof text, "S%d", db <= -48 ? 1 : 9 + (db - 3) / 6), v->text = text;
         break;
     }
-    case B_SCOPE_NORMAL: v->enabled = !(scope_on && scope_expd()); break;
-    case B_SCOPE_EXPD:   v->enabled = scope_on && scope_expd(); break;
+    case B_SCOPE_NORMAL: v->enabled = !(scope_on && scope_expd()) && !needle_on(); break;
+    case B_SCOPE_EXPD:   v->enabled = (scope_on && scope_expd()) || needle_on(); break;
+    case B_NEEDLE:       v->enabled = needle_on() && !(scope_on && scope_expd()); break;
+    case B_METER_LINE:   v->enabled = scope_on && scope_expd(); break;
+    case B_METER_SIDE:   v->enabled = !(scope_on && scope_expd()); break;
     case B_KEY_SCOPE_VIEW: {
         v->text = scope_view_name(scope_view());
         v->active = scope_on && scope_expd();
@@ -2495,6 +2522,8 @@ static void setup_scope(void)
         lv_obj_add_event_cb(f, on_freq_line, LV_EVENT_SHORT_CLICKED, 0);
         lv_obj_add_event_cb(f, on_freq_line, LV_EVENT_LONG_PRESSED, 0);
     }
+    needle_panel = ui_layout_find("needle");
+    ui_meter_on_hold = needle_toggle;
     if (!(scope = ui_layout_find("scope")))
         return;
     ui_scope_on_mode_tap(scope, scope_mode_tapped);

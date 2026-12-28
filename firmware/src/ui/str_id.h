@@ -622,6 +622,7 @@ enum str_id {
     STR_DISP_30MIN,
     STR_DISP_60MIN,
     STR_DISP_METER_PEAK_HOLD,
+    STR_DISP_NEEDLE,
     STR_DISP_BACKLIGHT_AT_100,
     STR_DISP_BACKLIGHT_AT_0,
     STR_DISP_LCD_BACKLIGHT,
@@ -4008,7 +4009,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2708
+#define STR_N_BASE 2709
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4628,6 +4629,7 @@ enum str_id {
 #define STR_DISP_30MIN_EN "30min"
 #define STR_DISP_60MIN_EN "60min"
 #define STR_DISP_METER_PEAK_HOLD_EN "Meter Peak Hold"
+#define STR_DISP_NEEDLE_EN "NEEDLE"
 #define STR_DISP_BACKLIGHT_AT_100_EN "Backlight: at 100%"
 #define STR_DISP_BACKLIGHT_AT_0_EN "Backlight: at 0%"
 #define STR_DISP_LCD_BACKLIGHT_EN "LCD Backlight"
@@ -8628,6 +8630,7 @@ static const char *const lang_key_names[STR_N] = {
     "DISP_30MIN",
     "DISP_60MIN",
     "DISP_METER_PEAK_HOLD",
+    "DISP_NEEDLE",
     "DISP_BACKLIGHT_AT_100",
     "DISP_BACKLIGHT_AT_0",
     "DISP_LCD_BACKLIGHT",

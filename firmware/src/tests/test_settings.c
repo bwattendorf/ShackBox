@@ -3917,7 +3917,7 @@ static void test_job_block(void)
     CHECK_EQ((int)offsetof(struct settings, meter_hold_off), AT);
     CHECK_EQ((int)offsetof(struct settings, beep_level), AT + 1);
     CHECK_EQ((int)offsetof(struct settings, standby_beep), AT + 2);
-    CHECK_EQ((int)offsetof(struct settings, pad_j01r), AT + 3);
+    CHECK_EQ((int)offsetof(struct settings, needle_meter), AT + 3);
     CHECK_EQ((int)offsetof(struct settings, vfo_b_hz), AT + 4);         /* jobs 02 and 03's lines: VFO B */
     CHECK_EQ((int)offsetof(struct settings, vfo_b_mode), AT + 8);
     CHECK_EQ((int)offsetof(struct settings, vfo_sel), AT + 9);

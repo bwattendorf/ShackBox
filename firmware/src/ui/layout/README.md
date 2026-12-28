@@ -53,7 +53,7 @@ A widget is an object with a `"type"`. Widgets inside a `panel` go in its
 | `chip` | `w`, `h`, `text`, `font`, `look`, `radius`, `bind`, `tap`, `id` | a small rounded tag; hidden while its bound text is empty |
 | `freq` | `bind` | the large frequency readout with the step bar |
 | `smeter` | `bind` | the S-meter arc, 124 × 74 |
-| `meter` | `bind`, `w`, `compact` | the stock-style bar meter, 160 (or `w`) × 40: one bar, the S scale over it, under it a scale a touch moves on (Po, SWR, ALC, COMP, VD, ID); the bar reads S while receiving, the lower scale while transmitting. `compact: 1`: 22 high, as stock's enlarged-scope meter: "S/SWR" (S and the lower scale's tag) before the bar, the S scale over it (the lower scale's while transmitting) |
+| `meter` | `bind`, `w`, `compact`, `needle` | the stock-style bar meter, 160 (or `w`) × 40: one bar, the S scale over it, under it a scale a touch moves on (Po, SWR, ALC, COMP, VD, ID); the bar reads S while receiving, the lower scale while transmitting. `compact: 1`: 22 high, as stock's enlarged-scope meter: "S/SWR" (S and the lower scale's tag) before the bar, the S scale over it (the lower scale's while transmitting). `needle: 1`: the needle meter, 88 high, 150 wide: S over an arc, the lower scale inside it. A finger held on any meter calls SET > Display > NEEDLE |
 | `status_bar` | `bind` | the top line, 480 × 22: supply, GPS / Wi-Fi / Bluetooth / USB / SD icons, clock |
 | `scope` | `id`, `y`, `h`, `expd_y` | spectrum and waterfall, 480 × `h` (117 if not given) from `y`; enlarged (EXPD) from `expd_y` to the same bottom. One at most |
 | `softkeys` | `y`, `slots`, `values`, `keys`: up to 8 of `{ "name", "text", "bind", "tap", "hold" }` | the row of keys at the bottom; `hold`: what holding the key does; `slots`: each key as wide as one of that many across, the keys at the right (default: the keys fill the row); `values`: 0, the names alone (default: the bound value under the name) |
@@ -81,6 +81,7 @@ Colours: `"#RRGGBB"`, a name from `"colors"`, or one of the theme's:
 | `band`, `mode_name` | label | the band key's name; the mode |
 | `freq_text`, `s_text` | label | the frequency on one line, "438.500.00"; the signal, "S9+20" |
 | `scope_normal`, `scope_expd` | panel | on while the scope is at its normal size (or hidden), or enlarged |
+| `needle`, `meter_line`, `meter_side` | panel | on with the needle meter (scope not enlarged); while the scope is enlarged; while it is not. The needle's panel needs the id `needle`: without one the setting does nothing |
 | `key_scope_view` | softkeys | the scope's pictures: "SP+WF", "SPEC", "WF", "3D"; on (cyan) while enlarged |
 | `smeter` | smeter | the signal level |
 | `meter` | meter | the signal, and while transmitting the meter readings |

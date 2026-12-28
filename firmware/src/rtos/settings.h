@@ -791,7 +791,7 @@ struct settings {
     uint8_t meter_hold_off;               /* 972: SET > Display > Meter Peak Hold: 1 is OFF, anything else ON */
     uint8_t beep_level;                   /* 973: SET > Function > Beep Level: 1..5 is 20..100 %, anything else OFF */
     uint8_t standby_beep;                 /* 974: SET > DV Set > Standby Beep: 1 is ON, anything else OFF */
-    uint8_t pad_j01r;                     /* 975: reserved (0) */
+    uint8_t needle_meter;                 /* 975: SET > Display > NEEDLE: 1 the needle meter, anything else the bar */
     /* 976..981: the VFO the radio is not on (rc.3, app/vfo_ab.h; jobs 02
      * and 03 used none) */
     uint32_t vfo_b_hz;                    /* 976: its frequency; 0 never set */

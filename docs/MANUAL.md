@@ -1447,7 +1447,10 @@ USB Audio lines: PC-tested, radio check pending.
 LCD Backlight (a level, or AUTO from the light sensor), Screen Saver (OFF,
 15, 30, 60 min), **Start screen** (shows `SPLASH.BMP` for 2 s
 at start; OFF leaves it out), **Meter Peak Hold** (ON by default: the
-highest reading of the last second stays marked on the meter), **Theme** with EDIT (see
+highest reading of the last second stays marked on the meter), **NEEDLE** (OFF by default: a needle meter at the
+left of the main screen, S over the arc and Po, SWR or another scale inside it,
+with the frequency in smaller digits beside it; a finger held on the meter
+switches it too, and a touch picks the inside scale), **Theme** with EDIT (see
 [Themes](#themes)), **Start-up Morse**, and **Language** (English, or the
 card's `LANG.TXT`: see [Japanese language pack](#japanese-language-pack)).
 Status: **Tested on the radio** (earlier build); themes and Language:

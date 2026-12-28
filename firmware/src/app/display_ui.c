@@ -35,14 +35,14 @@ enum { K_AUTO, K_DOWN, K_UP };
 
 static struct {
     lv_obj_t *root;
-    lv_obj_t *k_auto, *k_saver[4], *k_splash[2], *k_hold[2], *value, *now, *theme;
+    lv_obj_t *k_auto, *k_saver[4], *k_splash[2], *k_hold[2], *k_needle, *value, *now, *theme;
     lv_obj_t *k_scw[2], *scw_text;      /* Start-up Morse: ON, OFF, its text (a key: EDIT) */
     lv_obj_t *k_lang[2];                /* Language: English, the card's (lang_card.h) */
     lv_obj_t *kbd_panel, *kbd_ta;       /* its keyboard, while open */
     int top;
     char scw_shown[STARTUP_CW_PLAY_MAX + 1];
     void (*exit)(void);
-    int light_shown, saver_shown, splash_shown, hold_shown, scw_on_shown, lang_shown;
+    int light_shown, saver_shown, splash_shown, hold_shown, needle_shown, scw_on_shown, lang_shown;
     unsigned pwm_shown, sensor_shown;
 } d;
 
@@ -147,6 +147,18 @@ static void on_hold(lv_event_t *e)
     s.meter_hold_off = (uint8_t)(intptr_t)lv_event_get_user_data(e);
     settings_set(&s);
     ui_meter_hold = s.meter_hold_off != 1;
+}
+
+/* NEEDLE: the needle meter on the main screen, or the bar (radio_ui.c
+ * needle_on; a finger held on the meter does the same) */
+static void on_needle(lv_event_t *e)
+{
+    struct settings s;
+
+    (void)e;
+    settings_get(&s);
+    s.needle_meter = s.needle_meter != 1;
+    settings_set(&s);
 }
 
 /* the start screen (app/splash.h): ON 0, OFF 1, kept in the settings
@@ -658,7 +670,7 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
     d.root = root;
     d.exit = exit;
-    d.light_shown = d.saver_shown = d.splash_shown = d.scw_on_shown = d.hold_shown = -2;
+    d.light_shown = d.saver_shown = d.splash_shown = d.scw_on_shown = d.hold_shown = d.needle_shown = -2;
     d.scw_shown[0] = 0;
     d.top = top;
     d.kbd_panel = d.kbd_ta = 0;
@@ -679,6 +691,7 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     d.value = ui_text(box, &ui_font_bold_16, UI_FG, "");
     lv_obj_center(d.value);
     key(VAL_X + 206, y, 48, KEY_H, on_light, K_UP, "+");
+    d.k_needle = key(LV_HOR_RES - 72, y, 64, KEY_H, on_needle, 0, tr(STR_DISP_NEEDLE));
     y += ROW_H;
 
     label(y, tr(STR_DISP_SCREEN_SAVER), UI_DIM);
@@ -787,6 +800,10 @@ void display_ui_update(void)
             d.hold_shown = s.meter_hold_off == 1;
             pick_style(d.k_hold[0], !d.hold_shown);
             pick_style(d.k_hold[1], d.hold_shown);
+        }
+        if ((s.needle_meter == 1) != d.needle_shown) {
+            d.needle_shown = s.needle_meter == 1;
+            pick_style(d.k_needle, d.needle_shown);
         }
         if (lang_card_chosen(s.lang_card) != d.lang_shown) {
             d.lang_shown = lang_card_chosen(s.lang_card);

@@ -58,5 +58,11 @@ enum ui_meter_lower ui_meter_lower(lv_obj_t *meter);
  * lower scale's while transmitting; a touch moves the lower scale on, as
  * on the large meter. 22 rows high */
 void ui_meter_set_compact(lv_obj_t *meter);
+/* the needle meter (needle.h): the S scale over an arc, the lower scale
+ * inside it, and the reading in figures; its needle reads as the bar
+ * does, a touch moves the lower scale on */
+void ui_meter_set_needle(lv_obj_t *meter);
+/* called when a finger is held on any of the meters; 0 none */
+extern void (*ui_meter_on_hold)(void);
 
 #endif

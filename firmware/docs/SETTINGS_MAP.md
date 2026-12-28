@@ -69,7 +69,7 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 972..972 | SET > Display > Meter Peak Hold (`meter_hold_off`): 1 OFF, anything else ON | rc.3 (2026-12-28) | 0 (`test_settings` `test_job_block`) |
 | 973..973 | SET > Function > Beep Level (`beep_level`, app/beep.h): 1..5 is 20..100 %, anything else OFF | rc.3 (2026-12-28) | 0 (`test_settings` `test_job_block`) |
 | 974..974 | SET > DV Set > Standby Beep (`standby_beep`, app/beep.h): 1 ON, anything else OFF | rc.3 (2026-12-28) | 0 (`test_settings` `test_job_block`) |
-| 975..975 | reserved (`pad_j01r`), 0 | rc.3 (2026-12-28) | 0 (`test_settings` `test_job_block`) |
+| 975..975 | SET > Display > NEEDLE (`needle_meter`): 1 the needle meter on the main screen, anything else the bar | rc.3 (2026-12-28) | 0 (`test_settings` `test_job_block`) |
 | 976..979 | the VFO the radio is not on, its frequency in Hz (`vfo_b_hz`, app/vfo_ab.h): 0 never set; one the radio cannot tune reads as that | rc.3 (2026-12-28) | 0 (`test_settings` `test_job_block`) |
 | 980..980 | its mode + 1 (`vfo_b_mode`); 0 none | rc.3 (2026-12-28) | 0 (`test_settings` `test_job_block`) |
 | 981..981 | `vfo_sel`: 1 the radio is on VFO B, anything else A | rc.3 (2026-12-28) | 0 (`test_settings` `test_job_block`) |

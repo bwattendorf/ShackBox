@@ -402,6 +402,8 @@ static void build(lv_obj_t *parent, const struct json *n)
             lv_obj_set_width(o, json_int(json_get(n, "w"), UI_METER_WIDTH));
         if (json_int(json_get(n, "compact"), 0))
             ui_meter_set_compact(o);
+        else if (json_int(json_get(n, "needle"), 0))
+            ui_meter_set_needle(o);
         bind(o, K_METER, n, 0, 0);
     } else if (same(type, "freq")) {
         o = ui_freq_create(parent, 0, 0);

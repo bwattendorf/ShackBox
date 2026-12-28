@@ -238,6 +238,7 @@ on_full: %cbs
 on_kp: %cbs
 on_preset: %cbs
 span_popup.c:on_mode: %cbs
+meter.c:on_long: needle_toggle
 scope.c:on_mode: scope_mode_tapped
 scope.c:on_auto: scope_auto_tapped
 scope.c:on_grid: scope_grid_tapped

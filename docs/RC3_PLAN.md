@@ -68,8 +68,11 @@ and the radio. The order is a proposal; Bruce decides.
 
 8. BUILT 2026-12-28 (Bruce's idea): the radio's web page rebuilt as a full
    remote: spectrum, meter, every key, knob, mode and page
+9. BUILT 2026-12-28 (Bruce's idea): a needle S / power meter on the main
+   screen, on or off (SET > Display > NEEDLE, or a finger held on the meter)
 
-To try on the radio: the new web page (each control, two browsers, a phone);
+To try on the radio: the needle meter, receiving and transmitting;
+the new web page (each control, two browsers, a phone);
 the memory editor over USB (read, change, send); P.AMP off on NOAA and on 70 cm (the S-meter falls and
 comes back, the same after a transmission); the key beep in USB and in DMR;
 the standby beep after a DMR over; Bluetooth after an online update.

@@ -2,6 +2,7 @@
  * their marks, the first left out under a three-letter tag), built with
  * AddressSanitizer: LVGL's drawing calls are stand-ins here that record
  * the texts. A one-letter tag ("S") must not be read past its end. */
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 #include "host.h"
@@ -79,7 +80,29 @@ void lv_obj_set_user_data(lv_obj_t *o, void *u) { (void)o, (void)u; }
 void lv_obj_invalidate(const lv_obj_t *o) { (void)o; }
 void lv_obj_set_ext_click_area(lv_obj_t *o, int32_t s) { (void)o, (void)s; }
 void lv_obj_set_height(lv_obj_t *o, int32_t h) { (void)o, (void)h; }
-int lv_snprintf(char *b, size_t n, const char *f, ...) { (void)b, (void)n, (void)f; return 0; }
+int lv_snprintf(char *b, size_t n, const char *f, ...)
+{
+    va_list v;
+    int r;
+
+    va_start(v, f);
+    r = vsnprintf(b, n, f, v);
+    va_end(v);
+    return r;
+}
+int lv_strcmp(const char *a, const char *b) { return strcmp(a, b); }
+size_t lv_strlcpy(char *d, const char *s, size_t n) { return (size_t)snprintf(d, n, "%s", s); }
+uint32_t lv_tick_get(void) { return 0; }
+void ui_needle_draw(lv_layer_t *l, const lv_area_t *a, const struct ui_needle *n) { (void)l, (void)a, (void)n; }
+
+/* the needle meter's figures */
+static const char *reads(struct ui_meter m, int k)
+{
+    static char t[12];
+
+    reading(t, sizeof t, &m, k);
+    return t;
+}
 lv_obj_t *ui_box(lv_obj_t *p, int x, int y, int w, int h) { (void)p, (void)x, (void)y, (void)w, (void)h; return 0; }
 
 /* @s's figures drawn with or without its tag: the texts, in order */
@@ -127,6 +150,26 @@ int main(void)
     for (int k = 0; k < UI_METER_LOWER_COUNT; k++) {
         draw_scale(&lower[k], true);
         CHECK(n_drawn >= 2);
+    }
+    {
+        struct ui_meter rx = { false, UI_METER_S_NONE, -1, -1, -1, -1, -1, -1, -1 };
+        struct ui_meter tx = { true, UI_METER_S_NONE, -1, -1, -1, -1, -1, -1, -1 };
+
+        CHECK_STR(reads(rx, UI_METER_PO), "--");
+        rx.s_db = -60; CHECK_STR(reads(rx, UI_METER_PO), "S1");
+        rx.s_db = -12; CHECK_STR(reads(rx, UI_METER_SWR), "S7");
+        rx.s_db = 0;   CHECK_STR(reads(rx, UI_METER_PO), "S9");
+        rx.s_db = 60;  CHECK_STR(reads(rx, UI_METER_PO), "S9+60");
+        for (int k = 0; k < UI_METER_LOWER_COUNT; k++)
+            CHECK_STR(reads(tx, k), "--");              /* nothing known: nothing made up */
+        tx.po_mw = 9960; tx.swr_x10 = 13; tx.alc = 100; tx.comp_db = 12; tx.vd_mv = 13800; tx.id_ma = 1960;
+        CHECK_STR(reads(tx, UI_METER_PO), "10.0 W");
+        CHECK_STR(reads(tx, UI_METER_SWR), "1.3");
+        CHECK_STR(reads(tx, UI_METER_ALC), "100%");
+        CHECK_STR(reads(tx, UI_METER_COMP), "12 dB");
+        CHECK_STR(reads(tx, UI_METER_VD), "13.8 V");
+        CHECK_STR(reads(tx, UI_METER_ID), "2.0 A");
+        tx.swr_x10 = 999; CHECK_STR(reads(tx, UI_METER_SWR), ">9.9");
     }
     return check_done("test_meter_draw");
 }
