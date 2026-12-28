@@ -180,7 +180,7 @@ touch calibration. Nothing of ours writes the EEPROM.
 | Device | Bus | What the firmware needs | Model |
 |---|---|---|---|
 | Battery charger, BQ2571x class | RIIC1 0x6B | 16-bit registers; writes ChargeOption0 at power on | register file |
-| RTC, RX-8803 | RIIC1 0x32, interrupt IRQ0 | polled in the standby loops | IRQ0 once per second; the running clock stays 0:00 |
+| RTC, RX-8803 or RX8130CE | RIIC1 0x32, interrupt IRQ0 | polled in the standby loops | IRQ0 once per second; the running clock stays 0:00 |
 | Wi-Fi, TI SimpleLink NWP | RSPI1, P2_0/P2_1/P2_4 power pins, P2_5 interrupt | init-complete, device version, `sl_Stop` stop-complete | answers the control traffic; no networking. `RZA1H_IC705_WLAN=off` |
 | GNSS, Sony CXD56xx style | SCIF2 | `@CMD args` answered by `[CMD] Done` | every command acknowledged after 10 ms; no NMEA. `RZA1H_IC705_GPS=off` |
 | Main DSP (SHARC) | RSPI3 | version handshake at boot | version answered. `RZA1H_IC705_DSP_READY=off` |
@@ -192,7 +192,10 @@ touch calibration. Nothing of ours writes the EEPROM.
 
 ### The clock chip
 
-The RX-8803 keeps a date and time on the back-up battery. ShackBox reads it
+The clock chip keeps a date and time on the back-up battery. The one radio
+read so far (2026-12-28) has an **RX8130CE**, not the RX-8803: the same bus
+address, but its registers are 0x10 to 0x1F, and it refuses 0x00 to 0x0F.
+That radio's chip kept UTC, 0 s from the GPS. ShackBox knows both and reads it
 (`src/drivers/rtc_rx8803.c`, `src/app/utc_clock.c`) and does not write it.
 Which zone stock keeps in it, UTC or the operator's local time, is [OPEN]:
 

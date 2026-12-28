@@ -15,18 +15,28 @@
 
 struct i2c_bus i2c_riic1;
 static uint8_t script[8][RTC_REGS], wrote[16];
-static int n_script, reads, silent, writes, wrote_n;
+static int n_script, reads, silent, writes, wrote_n, refusals;
+static int first;                       /* the chip's first register: 0 RX-8803, 0x10 RX8130CE, -1 refuses both */
 
 int i2c_read(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw, uint8_t *buf, int n)
 {
     CHECK(bus == &i2c_riic1);
     CHECK_EQ(dev, 0x32);
     CHECK_EQ(nw, 1);
-    CHECK_EQ(wr[0], 0);
     CHECK_EQ(n, RTC_REGS);
-    reads++;
-    if (silent)
+    bus->refused = I2C_OK;
+    if (silent) {
+        reads++;
+        bus->refused = I2C_NO_ADDRESS;
         return -1;
+    }
+    if (wr[0] != first) {               /* the other chip's register */
+        CHECK(wr[0] == 0 || wr[0] == 0x10);
+        refusals++;
+        bus->refused = I2C_NO_REGISTER;
+        return -1;
+    }
+    reads++;
     memcpy(buf, script[reads <= n_script ? reads - 1 : n_script - 1], (size_t)n);
     return 0;
 }
@@ -51,7 +61,7 @@ static enum rtc_state with(int i, int v)
 
     memcpy(r, good, sizeof r);
     r[i] = (uint8_t)v;
-    st = rtc_decode(r, &t);
+    st = rtc_decode(RTC_RX8803, r, &t);
     if (st != RTC_OK)
         CHECK(!t.year && !t.month && !t.day);   /* nothing half read is given */
     return st;
@@ -64,7 +74,7 @@ static enum rtc_state date(int y, int m, int d)     /* BCD */
 
     memcpy(r, good, sizeof r);
     r[6] = (uint8_t)y, r[5] = (uint8_t)m, r[4] = (uint8_t)d;
-    return rtc_decode(r, &t);
+    return rtc_decode(RTC_RX8803, r, &t);
 }
 
 static void test_decode(void)
@@ -73,7 +83,7 @@ static void test_decode(void)
     uint8_t all[RTC_REGS];
     int ok = 0;
 
-    CHECK_EQ(rtc_decode(good, &t), RTC_OK);
+    CHECK_EQ(rtc_decode(RTC_RX8803, good, &t), RTC_OK);
     CHECK_EQ(t.year, 2026);
     CHECK_EQ(t.month, 12);
     CHECK_EQ(t.day, 25);
@@ -120,9 +130,9 @@ static void test_decode(void)
 
     /* a bus stuck high or low */
     memset(all, 0xFF, sizeof all);
-    CHECK(rtc_decode(all, &t) != RTC_OK);
+    CHECK(rtc_decode(RTC_RX8803, all, &t) != RTC_OK);
     memset(all, 0, sizeof all);
-    CHECK_EQ(rtc_decode(all, &t), RTC_BAD);
+    CHECK_EQ(rtc_decode(RTC_RX8803, all, &t), RTC_BAD);
     for (int s = RTC_OK; s <= RTC_BAD; s++)
         CHECK(rtc_state_text((enum rtc_state)s)[0] != '?');
 }
@@ -138,7 +148,7 @@ static void test_round(void)
         for (t.month = 1; t.month <= 12; t.month++)
             for (t.day = 1; t.day <= mdays[t.month - 1] + (t.month == 2 && t.year % 4 == 0); t.day++) {
                 t.hh = days % 24, t.mm = days % 60, t.ss = days % 59;
-                if (rtc_encode(&t, r) || rtc_decode(r, &u) != RTC_OK || u.year != t.year || u.month != t.month ||
+                if (rtc_encode(&t, r) || rtc_decode(RTC_RX8803, r, &u) != RTC_OK || u.year != t.year || u.month != t.month ||
                     u.day != t.day || u.hh != t.hh || u.mm != t.mm || u.ss != t.ss || u.wday != wday) {
                     CHECK(!"a day did not come back");
                     return;
@@ -221,8 +231,59 @@ static void test_set(void)
     CHECK_EQ(writes, 1);
 }
 
+/* the RX8130CE: as read from the radio on 2026-12-28, 04:34:29 UTC, and its
+ * flags */
+static void test_rx8130(void)
+{
+    static const uint8_t real[RTC_REGS] = { 0x29, 0x34, 0x04, 0x02, 0x28, 0x12, 0x26, 0x00,
+                                            0x09, 0x30, 0x48, 0x01, 0xD0, 0x3C, 0x00, 0x10 };
+    uint8_t r[RTC_REGS];
+    struct rtc_time t;
+
+    CHECK_EQ(rtc_decode(RTC_RX8130, real, &t), RTC_OK);
+    CHECK(t.year == 2026 && t.month == 12 && t.day == 28 && t.hh == 4 && t.mm == 34 && t.ss == 29 && t.wday == 1);
+    for (int i = 7; i < RTC_REGS; i++)  /* every bit after the time: only VLF, TEST and STOP matter */
+        for (int b = 0; b < 8; b++) {
+            memcpy(r, real, sizeof r);
+            r[i] ^= (uint8_t)(1 << b);
+            CHECK_EQ(rtc_decode(RTC_RX8130, r, &t), i == 13 && b == 1 ? RTC_LOST :
+                     i == 14 && b >= 6 ? RTC_STOPPED : RTC_OK);
+        }
+    /* found by the refusal, once; asked straight after that */
+    for (int i = 0; i < 8; i++)
+        memcpy(script[i], real, sizeof real);
+    first = 0x10;
+    refusals = writes = 0;
+    CHECK_EQ(read_with(1, &t), RTC_OK);
+    CHECK_EQ(rtc_chip(), RTC_RX8130);
+    CHECK_EQ(refusals, 1);
+    CHECK_EQ(t.day, 28);
+    CHECK_EQ(read_with(1, &t), RTC_OK);
+    CHECK_EQ(refusals, 1);
+    CHECK_EQ(rtc_set(&t), -1);          /* never written */
+    CHECK_EQ(writes, 0);
+    /* no answer at all: still the RX8130 the next time */
+    silent = 1;
+    CHECK_EQ(read_with(1, &t), RTC_NO_ANSWER);
+    CHECK_EQ(reads, 1);
+    silent = 0;
+    CHECK_EQ(rtc_chip(), RTC_RX8130);
+    /* one that refuses both: two asks, no more */
+    first = -1;
+    refusals = 0;
+    CHECK_EQ(read_with(1, &t), RTC_NO_ANSWER);
+    CHECK_EQ(refusals, 2);
+    /* and back to the other */
+    first = 0;
+    memcpy(script[0], good, sizeof good);
+    CHECK_EQ(read_with(1, &t), RTC_OK);
+    CHECK_EQ(rtc_chip(), RTC_RX8803);
+}
+
 int main(void)
 {
+    test_rx8130();
+
     test_decode();
     test_round();
     test_read();

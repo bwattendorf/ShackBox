@@ -1,4 +1,5 @@
-/* The battery-backed clock chip, Epson RX-8803 (rtc_rx8803.c): on the
+/* The battery-backed clock chip, Epson RX-8803 or RX8130CE (rtc_rx8803.c;
+ * the radio this was tried on has the RX8130CE): on the
  * RIIC1 pins (i2c.h) with the battery charger, 7-bit address 0x32. It
  * keeps a date and time through power-off. WHICH zone it keeps is not
  * known here: stock firmware sets it, and the operator can set stock's
@@ -11,13 +12,21 @@
  *   0E flags: bit 1 VLF, data lost (the supply was too low: every register
  *      undefined); bit 0 VDET, the temperature compensation had stopped.
  *      Both stay 1 until written 0
- *   0F control: bit 0 RESET, the clock stopped */
+ *   0F control: bit 0 RESET, the clock stopped
+ * The RX8130CE (ETM50E-10) answers at the same address, but has no 00..0F
+ * and refuses them. 10..16 the same time as 00..06 above; 1D flags: bit 1
+ * VLF, bit 0 VBFF the back-up battery full; 1E control: bit 7 TEST, bit 6
+ * STOP. */
 #ifndef RTC_RX8803_H
 #define RTC_RX8803_H
 
 #include <stdint.h>
 
 #define RTC_REGS 16
+
+enum rtc_chip { RTC_RX8803, RTC_RX8130 };
+/* the one there is, as the last read found it (the RX-8803 before any) */
+enum rtc_chip rtc_chip(void);
 
 enum rtc_state {
     RTC_OK,
@@ -35,8 +44,8 @@ struct rtc_time {
     int wday;                           /* 0 Sunday .. 6, as the chip has it */
 };
 
-/* registers 00..0F into @t: RTC_OK, or why not (@t then all 0) */
-enum rtc_state rtc_decode(const uint8_t r[RTC_REGS], struct rtc_time *t);
+/* @c's registers, 16 from its first (00 or 10), into @t: RTC_OK, or why not (@t then all 0) */
+enum rtc_state rtc_decode(enum rtc_chip c, const uint8_t r[RTC_REGS], struct rtc_time *t);
 /* @t into registers 00..06 (the weekday made from the date); 0, or -1 for
  * one that is not a date and time */
 int rtc_encode(const struct rtc_time *t, uint8_t r[7]);
@@ -48,7 +57,8 @@ int rtc_encode(const struct rtc_time *t, uint8_t r[7]);
 enum rtc_state rtc_read(uint8_t r[RTC_REGS], struct rtc_time *t);
 
 /* The clock set to @t: only a chip that runs well (RTC_OK now) and only
- * its time (00..06): no flag, alarm or control bit is touched. 0, or -1.
+ * its time (00..06): no flag, alarm or control bit is touched. 0, or -1:
+ * always for an RX8130CE, whose clock is set another way.
  * Called only with UTC_CLOCK_SET_CHIP (app/utc_clock.h), OFF. The gui
  * task's only. */
 int rtc_set(const struct rtc_time *t);

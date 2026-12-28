@@ -390,7 +390,7 @@ void utc_clock_poll(void)
         taskEXIT_CRITICAL();
         read_wanted = 0;
         if (st != (enum rtc_state)was)
-            LOGI("clock chip: %s", rtc_state_text(st));
+            LOGI("clock chip %s: %s", rtc_chip() == RTC_RX8130 ? "RX8130" : "RX-8803", rtc_state_text(st));
         if (st == RTC_NO_ANSWER)
             bus_scan();
         if (changed && (!save || rule.off - old >= UTC_KEEP_S || old - rule.off >= UTC_KEEP_S))
@@ -430,10 +430,13 @@ void gps_cmd_clock(void)
     t = chip;
     memcpy(b, regs, sizeof b);
     taskEXIT_CRITICAL();
-    say("clock chip: %s; registers", rtc_state_text(r.st));
+    say("clock chip %s: %s; registers", rtc_chip() == RTC_RX8130 ? "RX8130" : "RX-8803", rtc_state_text(r.st));
     for (int i = 0; i < RTC_REGS; i++)
         say(" %02x", b[i]);
-    say("; VLF %d, VDET %d\n", b[14] >> 1 & 1, b[14] & 1);
+    if (rtc_chip() == RTC_RX8130)
+        say("; VLF %d\n", b[13] >> 1 & 1);
+    else
+        say("; VLF %d, VDET %d\n", b[14] >> 1 & 1, b[14] & 1);
     if (r.st == RTC_OK)
         say("  it says %04d-%02d-%02d %02d:%02d:%02d, weekday %d, read %u s ago\n", t.year, t.month, t.day,
             t.hh, t.mm, t.ss, t.wday, (unsigned)((now_ms() - r.raw_ms) / 1000));
