@@ -756,8 +756,9 @@ LRPT.
   until you allow it, at every start.
 - **Web PTT:** it has not been checked on a radio. Leave it OFF unless you are
   testing into a dummy load.
-- **S-meter in FM on 2 m and 70 cm** can read S9 or more on an empty
-  channel. Use it to compare, not as a true signal level.
+- **S-meter in FM on 2 m and 70 cm** read S9 or more on an empty
+  channel. The calculation is corrected; until it is checked on a radio, use
+  it to compare, not as a true signal level.
 - **MULTI menu:** RTTY TPF shows "not yet" (no audio path for it yet).
 - **Start screen:** the main screen can show briefly before and after the
   start picture.
