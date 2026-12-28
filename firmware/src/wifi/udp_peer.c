@@ -39,7 +39,7 @@ struct upeer {
 
 static struct upeer first = { .sd = -1, .applied = 0xFFFFFFFFu, .backoff = RETRY_MS };
 static struct upeer *volatile peers[UDP_PEERS] = { &first };     /* the others: the heap, never freed */
-static uint8_t in_buf[UDP_PEER_MAX_IN];
+static uint8_t in_buf[UDP_PEER_BIG_IN + 1];     /* 1 more: a longer one shows */
 
 static uint32_t now_ms(void)
 {
@@ -233,7 +233,7 @@ static int open_socket(struct upeer *u, uint16_t port)
     return 0;
 }
 
-static int poll_one(struct upeer *u, int have_ip)
+static int poll_one(struct upeer *u, int max_in, int have_ip)
 {
     char host[HOST_MAX];
     uint32_t gen, ip, from, end;
@@ -321,7 +321,7 @@ static int poll_one(struct upeer *u, int have_ip)
         SlSockAddrIn_t from;
         SlSocklen_t len = sizeof from;
 
-        r = sl_RecvFrom(u->sd, in_buf, sizeof in_buf, 0, (SlSockAddr_t *)&from, &len);
+        r = sl_RecvFrom(u->sd, in_buf, (_i16)max_in, 0, (SlSockAddr_t *)&from, &len);
         if (r == SL_ERROR_BSD_EAGAIN)
             break;
         if (r < 0) {
@@ -331,7 +331,7 @@ static int poll_one(struct upeer *u, int have_ip)
         }
         moved = 1;
         if (len < (SlSocklen_t)sizeof from || from.sin_addr.s_addr != sl_Htonl(u->dest_ip) ||
-            from.sin_port != sl_Htons(port) || r >= (int)sizeof in_buf) {
+            from.sin_port != sl_Htons(port) || r >= max_in) {
             u->info.dropped++;          /* someone else's, or too long */
             continue;
         }
@@ -348,7 +348,7 @@ int udp_peer_poll(int have_ip)
 
     for (int k = 0; k < UDP_PEERS; k++)
         if (peers[k])
-            moved |= poll_one(peers[k], have_ip);
+            moved |= poll_one(peers[k], k == 3 ? UDP_PEER_BIG_IN + 1 : UDP_PEER_MAX_IN, have_ip);
     return moved;
 }
 

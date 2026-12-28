@@ -67,14 +67,30 @@ impl<T> Slot<T> {
     }
 }
 
-static CALL: Slot<Call> = Slot::new();
+static CALL: Slot<Call> = Slot {
+    inner: UnsafeCell::new(MaybeUninit::new(Call::new(
+        Role::Caller,
+        0,
+        0,
+        CallConfig {
+            capability: 0,
+            format: 0,
+            retransmit_ms: 0,
+            max_retries: 0,
+        },
+    ))),
+    set: UnsafeCell::new(false),
+};
 static REGISTRANT: Slot<Registrant> = Slot::new();
 static REGISTRAR: Slot<Registrar> = Slot::new();
 
-fn call_put(v: Call) {
-    // SAFETY: single task, no re-entry.
+/// The call made anew where it is: never on the caller's stack.
+fn call_restart(role: Role, local_call: u16, now_ms: u32, cfg: CallConfig) {
+    // SAFETY: single task, no re-entry; CALL is initialised from the start.
     unsafe {
-        (*CALL.inner.get()).write(v);
+        (*CALL.inner.get())
+            .assume_init_mut()
+            .restart(role, local_call, now_ms, cfg);
         *CALL.set.get() = true;
     }
 }
@@ -184,7 +200,7 @@ pub extern "C" fn sbx_iax2_call_new(
         retransmit_ms,
         max_retries: max_retries.min(255) as u8,
     };
-    call_put(Call::new(role, local_call, now_ms, cfg));
+    call_restart(role, local_call, now_ms, cfg);
 }
 
 /// Set the MD5 password this end uses to answer or verify a challenge.

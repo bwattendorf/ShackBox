@@ -30,7 +30,7 @@ static void test_build(void)
     char want[AS_REG_OUT];
     int n = as_reg_build(&c, o, sizeof o);
 
-    format(want, sizeof want, "POST /v1/register HTTP/1.1\r\nHost: register.allstarlink.org\r\nUser-Agent: ShackBox\r\n"
+    format(want, sizeof want, "POST /v1/register HTTP/1.0\r\nHost: register.allstarlink.org\r\nUser-Agent: ShackBox\r\n"
            "Content-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", (int)strlen(body), body);
     CHECK_EQ(n, (int)strlen(want));
     CHECK_STR(o, want);

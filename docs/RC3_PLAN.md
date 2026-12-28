@@ -38,7 +38,9 @@ and the radio. The order is a proposal; Bruce decides.
 
 ## B. Asked for, still to build
 
-1. AllStar, the radio as the node
+1. BUILT 2026-12-28: AllStar, the radio as a node that calls out (no port to
+   open; docs/ALLSTAR.md). Not switched on: the first real connection with
+   Bruce present, then a radio check
 2. Waterfall closer to Icom's, with the Black Cat style settings (#128)
 3. DV dashboard screens
 4. Receive filters: noise reduction, manual notch, CW peak, bass and treble,

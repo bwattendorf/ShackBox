@@ -3853,26 +3853,25 @@ its own and has no transmit key.
   it (Wi-Fi, your callsign, or a DMR ID); one that is not built yet is
   dimmed, and a touch on it says so. **NXDN shows who is talking but has
   no sound yet** ("IDs only"): the voice inside its network packets has no
-  published description. AllStar and EchoLink are not in the firmware as
-  pages yet.
+  published description. EchoLink is not in the firmware as a page yet.
   **EchoLink (not built in yet):** the library is there. When it is finished,
   the radio's own microphone and speaker talk to one EchoLink station or room
   over Wi-Fi (no RF, no cross-mode), OFF until you turn it on and enter your
   own validated EchoLink call sign and password in
   `\SHACKBOX\CONFIG\ECHOLINK.TXT`.
-  **AllStar Link (over Wi-Fi, not built in yet).** ShackBox carries the wire
-  side of an AllStar node (crates/iax2, written from RFC 5456 and G.711) and,
-  on this card, the config file and the safety gate for it. When it is
-  finished it will be a "network node": the radio's own microphone and
-  speaker talk to an AllStar node or hub over Wi-Fi, and **nothing is keyed on
-  the air** (like Network Terminal). Its settings live in
-  `\SHACKBOX\CONFIG\ALLSTAR.TXT` (`ON=`, `NODE=` your own node number,
-  `SERVER=` the registration server, `PORT=` usually 4569, `PASSWORD=` your
-  own portal password; the password is private and never written to a log or
-  a bug report). It starts **OFF**, and in this release it **will not connect
-  at all**: the page is not built yet. Only your own node number and password
-  will ever be used. AllStarLink and AllStar are trademarks of AllStarLink,
-  Inc. ShackBox is not affiliated with or endorsed by AllStarLink.
+  **AllStar (over Wi-Fi).** The AllStar tile opens its own page: the radio is
+  an AllStar node that calls another node or a hub, with its own microphone
+  and speaker. **Nothing goes on the air**, and **no port has to be opened on
+  your router**, because the radio calls out. In SETUP enter your node number
+  and its password (from allstarlink.org; the password is typed on the radio,
+  shown as stars and never logged) and touch ON: it is OFF as delivered. Then
+  CALL A NODE, or touch one you called before. **From the call until you touch
+  END the PTT talks to AllStar and not to the transmitter**, also after you
+  leave the page; Transmit must be ON to talk. The settings are in
+  `\SHACKBOX\CONFIG\ALLSTAR.TXT`; a line `FAV=2000 My hub` there gives a node
+  a name. **This version does not connect to AllStarLink yet:** it says so
+  when you call. AllStarLink and AllStar are trademarks of AllStarLink, Inc.
+  ShackBox is not affiliated with or endorsed by it.
 - **Your saved rooms** (FAVORITES) are kept in
   `\SHACKBOX\CONFIG\NETVOICE.TXT`, one line per room:
   `NET;LABEL;HOST;ROOM`. HOST is the server, with `:port` only when it

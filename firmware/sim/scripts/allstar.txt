@@ -1,0 +1,73 @@
+# AllStar's view of NET VOICE (app/as_ui.c), sim/fake_allstar.c behind it:
+# SETUP with a node number and a password typed on the radio, a call, END.
+#
+#   src/build/sim/shackbox-sim sim/scripts/allstar.txt
+
+radio 14205000 USB
+wait 500
+ui open NET VOICE
+wait 600
+shot as01_net_voice.png
+ui touch 300 132
+wait 500
+shot as02_view.png
+ui touch 390 179
+wait 400
+shot as03_setup.png
+ui touch 270 68
+wait 400
+shot as04_node.png
+ui touch 74 84
+wait 150
+ui touch 224 180
+wait 150
+ui touch 224 180
+wait 150
+ui touch 224 180
+wait 150
+ui touch 318 130
+wait 150
+wait 300
+ui touch 270 102
+wait 400
+shot as05_password.png
+ui touch 39 177
+wait 150
+ui touch 158 212
+wait 150
+ui touch 119 212
+wait 150
+ui touch 39 107
+wait 150
+ui touch 331 247
+wait 150
+wait 300
+ui touch 205 136
+wait 400
+shot as06_setup_on.png
+ui key EXIT
+wait 300
+ui touch 390 121
+wait 400
+ui touch 143 84
+wait 150
+ui touch 143 228
+wait 150
+ui touch 143 228
+wait 150
+ui touch 143 228
+wait 150
+ui touch 318 130
+wait 150
+wait 300
+shot as07_calling.png
+wait 1500
+shot as08_linked.png
+wait 1800
+shot as09_heard.png
+ui touch 390 150
+wait 400
+shot as10_ended.png
+ui key EXIT
+wait 400
+shot as11_net_voice.png

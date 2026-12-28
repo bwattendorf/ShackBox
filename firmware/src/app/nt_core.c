@@ -10,6 +10,7 @@ const char *nt_why_text(int why)
         "not linked", "no My Call (SET > My Station)", "no DMR ID (SET > My Station)",
         "no talk group (DV GW SETUP TG)", "no published network format", "time-out (3 min)",
         "no microphone audio from the DSP", "no memory for Terminal", "the radio is transmitting",
+        "AllStar has the PTT: END it first",
     };
 
     return why >= 0 && why < NTW_N ? t[why] : "?";

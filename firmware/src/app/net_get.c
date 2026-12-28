@@ -54,6 +54,21 @@ int net_get_start(struct net_get *g, const char *host, const char *path, const c
     return g->r = NG_BUSY;
 }
 
+int net_get_send(struct net_get *g, const char *host, uint8_t *buf, int cap, int n, uint32_t utc, uint32_t ms)
+{
+    memset(g, 0, sizeof *g);
+    g->r = NG_BAD_ASK;
+    if (!buf || cap < NET_GET_BUF_MIN || n <= 0 || n > cap)
+        return g->r;
+    g->host = host;
+    g->buf = buf;
+    g->cap = cap;
+    g->utc = utc;
+    g->t0 = g->quiet = ms;
+    g->n = n;
+    return g->r = NG_BUSY;
+}
+
 /* why the link did not come, or went; @sent: a byte of the request did */
 static int why(int s, int sent)
 {

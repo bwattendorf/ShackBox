@@ -14,21 +14,18 @@
  * here ever asks tx_guard. The RF link node and cross-mode are designs only
  * (docs/ALLSTAR.md step 7).
  *
- * OFF by default, and refusing to connect at all in this build: ShackBox has
- * not had AllStarLink's written answer about third-party node software
- * (docs/ALLSTAR_TERMS.md), so as_may_connect() is always 0 until the build
- * flag AS_TERMS_OK is turned on. Settings live in a card file, not in the
+ * OFF by default, and refusing to connect at all until the build flag
+ * AS_TERMS_OK is turned on (below). Settings live in a card file, not in the
  * four job bytes. */
 #ifndef ALLSTAR_H
 #define ALLSTAR_H
 
 #include <stdint.h>
 
-/* AllStarLink's written answer about a third-party node registering with
- * their servers is NOT in yet (docs/ALLSTAR_TERMS.md "What must still
- * happen"). While this is 0 the node never connects, whatever the card file
- * says. Only a human turns it to 1, in the same change that records the
- * answer in docs/SERVICES.md. */
+/* AllStarLink allowed it (2026-12-27, docs/ALLSTAR_TERMS.md); what is left is
+ * the first link to their real servers, with Bruce present. While this is 0
+ * the node never connects, whatever the card file says. Only on Bruce's word
+ * is it turned to 1, in the change that records it in docs/SERVICES.md. */
 #ifndef AS_TERMS_OK
 #define AS_TERMS_OK 0
 #endif
@@ -41,13 +38,19 @@
 #define AS_PW        40         /* the node password (set in the AllStarLink portal) */
 #define AS_PORT_DEF  4569       /* IAX2's standard UDP port (RFC 5456) */
 #define AS_NODE_MAX  9999999u   /* node numbers run well under this */
+#define AS_FAVS      6          /* FAV= lines: the nodes the operator calls */
+#define AS_FAV_NAME  24
+
+struct as_fav { uint32_t node; char name[AS_FAV_NAME]; };
 
 struct as_cfg {
     uint8_t  on;                /* ON=1: the operator turned it on */
     uint32_t node;              /* the operator's own node number; 0 = unset */
-    char     host[AS_HOST];     /* registration server host; "" = unset */
+    char     host[AS_HOST];     /* registration server host; "" = AllStarLink's (as_link.h) */
     uint16_t port;              /* UDP port, AS_PORT_DEF unless set */
     char     pw[AS_PW];         /* node password; "" = unset */
+    struct as_fav fav[AS_FAVS]; /* "FAV=2000 a name" */
+    int      n_fav;
     int      bad;               /* lines skipped as malformed, counted not lost */
 };
 
@@ -70,10 +73,9 @@ enum as_block {
     AS_READY = 0,       /* would register and connect (only when AS_TERMS_OK) */
     AS_OFF,             /* the operator has not turned it on (ON=0) */
     AS_NO_NODE,         /* no node number */
-    AS_NO_SERVER,       /* no registration server host */
     AS_NO_PASSWORD,     /* no node password */
     AS_NO_WIFI,         /* Wi-Fi off or not joined */
-    AS_TERMS            /* AllStarLink's terms are not settled: never connects */
+    AS_TERMS            /* this build does not connect yet (AS_TERMS_OK) */
 };
 
 /* the live facts the gate needs from the radio */
@@ -86,6 +88,9 @@ const char *as_block_text(enum as_block b);     /* a plain-words line (English) 
 /* 1 only when the node would actually connect: everything set AND
  * AS_TERMS_OK. Always 0 in this build. */
 int as_may_connect(const struct as_cfg *c, const struct as_live *in);
+/* node @node into the favorites, first (its old line goes; the last falls
+ * off a full list); @name "" keeps the name it had */
+void as_fav_add(struct as_cfg *c, uint32_t node, const char *name);
 
 /* ---- the node's state, mapped from the wire side's two state machines so
  * the page has one word to show. The two inputs are the registrant and call

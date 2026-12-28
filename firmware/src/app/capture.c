@@ -58,6 +58,8 @@ static void each(const char *name, uint32_t size, int is_dir, void *ctx)
         *max = no;
 }
 
+int ui_private(void);                   /* ui/secret_kbd.c, else transfer.c's: 0 */
+
 static int save(void)
 {
     struct fat_stream stream = { 0, 0, 0 };
@@ -68,6 +70,8 @@ static int save(void)
     char name[CAP_NAME_LEN + 1];
     int r;
 
+    if (ui_private())                   /* a password's keys are open */
+        return E_BUSY;
     if (!heap_room(BUFSZ) || !(buf = pvPortMalloc(BUFSZ)))
         return E_NOMEM;
     if ((r = sdp_write_dir(SDP_PICTURE, 0, 0, &dir))) {

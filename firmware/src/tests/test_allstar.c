@@ -106,7 +106,7 @@ static void test_parse_overlong(void)
 static void test_write_roundtrip(void)
 {
     struct as_cfg a, b;
-    char buf[256];
+    char buf[600];
     int n;
 
     as_cfg_default(&a);
@@ -128,6 +128,35 @@ static void test_write_roundtrip(void)
     CHECK_STR(b.pw, "node-pw-123");
 }
 
+static void test_favs(void)
+{
+    static const char t[] = "FAV=2000 A hub\nFAV= 63999\nFAV=x\nFAV=0 none\n";
+    struct as_cfg a, b;
+    char buf[600];
+    int n;
+
+    CHECK_EQ(as_cfg_parse(&a, t, sizeof t - 1), 2);
+    CHECK_EQ(a.n_fav, 2);
+    CHECK_EQ(a.fav[0].node, 2000);
+    CHECK_STR(a.fav[0].name, "A hub");
+    CHECK_EQ(a.fav[1].node, 63999);
+    CHECK_STR(a.fav[1].name, "");
+    as_fav_add(&a, 63999, 0);           /* called again: first, once */
+    CHECK_EQ(a.n_fav, 2);
+    CHECK_EQ(a.fav[0].node, 63999);
+    CHECK_STR(a.fav[1].name, "A hub");
+    for (uint32_t i = 1; i <= 7; i++)
+        as_fav_add(&a, 5000 + i, "n");
+    CHECK_EQ(a.n_fav, AS_FAVS);
+    CHECK_EQ(a.fav[0].node, 5007);
+    CHECK_EQ(a.fav[5].node, 5002);
+    n = as_cfg_write(&a, buf, sizeof buf, 0);
+    CHECK(n > 0);
+    CHECK_EQ(as_cfg_parse(&b, buf, n), 0);
+    CHECK_EQ(b.n_fav, AS_FAVS);
+    CHECK_EQ(memcmp(a.fav, b.fav, sizeof a.fav), 0);
+}
+
 static int has_substr(const char *hay, const char *needle)
 {
     int nl = (int)strlen(needle);
@@ -144,7 +173,7 @@ static int has_substr(const char *hay, const char *needle)
 static void test_write_masked(void)
 {
     struct as_cfg a;
-    char buf[256];
+    char buf[600];
 
     as_cfg_default(&a);
     strcpy(a.pw, "secret");
@@ -183,8 +212,6 @@ static void test_gate(void)
     c.on = 1;
     CHECK_EQ(as_gate(&c, &up), AS_NO_NODE);
     c.node = 63001;
-    CHECK_EQ(as_gate(&c, &up), AS_NO_SERVER);
-    strcpy(c.host, "reg.test");
     CHECK_EQ(as_gate(&c, &up), AS_NO_PASSWORD);
     strcpy(c.pw, "pw");
     CHECK_EQ(as_gate(&c, &down), AS_NO_WIFI);
@@ -265,6 +292,7 @@ static void test_frame(void)
 
 int main(void)
 {
+    test_favs();
     test_default();
     test_parse_good();
     test_parse_trims_and_case();

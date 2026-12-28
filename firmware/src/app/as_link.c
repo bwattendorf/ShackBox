@@ -56,7 +56,7 @@ int as_reg_build(const struct as_cfg *c, char *out, int size)
                    (unsigned)c->port, (unsigned)c->node, (unsigned)c->node, pw);
         if (b > 0 && b < (int)sizeof body)
             n = format(out, size,
-                       "POST /v1/register HTTP/1.1\r\n"
+                       "POST /v1/register HTTP/1.0\r\n"
                        "Host: %s\r\n"
                        "User-Agent: ShackBox\r\n"
                        "Content-Type: application/json\r\n"

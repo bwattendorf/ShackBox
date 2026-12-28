@@ -65,6 +65,9 @@ struct net_get {
  * NG_NOT_CHECKED). @ms the task's clock. NG_BUSY, or NG_BAD_ASK. */
 int net_get_start(struct net_get *g, const char *host, const char *path, const char *user_agent, uint8_t *buf,
                   int cap, uint32_t utc, uint32_t ms);
+/* the same for a request already whole in @buf (@n bytes, HTTP/1.0: AllStar's
+ * registration, a POST) */
+int net_get_send(struct net_get *g, const char *host, uint8_t *buf, int cap, int n, uint32_t utc, uint32_t ms);
 /* moved on: NG_BUSY, or how it ended (the link closed then) */
 int net_get_step(struct net_get *g, uint32_t ms);
 /* the body of an NG_OK or NG_CUT answer, in the lent buffer */

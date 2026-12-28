@@ -86,7 +86,7 @@ upd_net.c:read_raw: ms_now nap
 inflate.c:take: next_in                        # a packed file's bytes (upd_net.c)
 
 # ------------------------------------------------------- the radio (dsp)
-radio_poll: menu_ui_tx_missing cp_tune_sends cp_tune_sends_cc dvf_dmr_codes left nt_poll ptt_edge
+radio_poll: menu_ui_tx_missing cp_tune_sends cp_tune_sends_cc dvf_dmr_codes left nt_poll as_radio_poll ptt_edge as_ptt_edge
 radio_tx_possible: menu_ui_tx_missing
 cp_id_now: cp_tune_sends
 radio.c:cp_poll: left cp_tune_sends_cc dvf_dmr_codes
@@ -140,7 +140,16 @@ xc_give_back: vPortFree
 nt_tx.c:out: count_send                         # nt.c gives it, and nt_send to it
 nt_tx.c:p25_packet: sbx_p25_build count_send    # hs_net_init sets nt_tx_p25_build
 count_send: nt_send
-udp_peer_poll: rx_in rx_in1 rx_in2
+udp_peer_poll: rx_in rx_in1 rx_in2 as_datagram
+
+# ------------------------------------------------------------ AllStar (as_run.c)
+as_node_rx: %as_io
+as_node_tick: %as_io
+as_node_voice: %as_io
+as_node.c:drain: %as_io
+as_node.c:lookup: %as_io
+as_node.c:shut: %as_io
+as_radio_poll: nt_poll
 
 # ------------------------------------------------------------ the voc task
 link_run: %dv_m17 %dv_dmr %dv_p25 %dv_ysf %dv_nxdn48 %dv_nxdn96 %dv_dstar %dv_gen voc_ticks xc_tick
@@ -230,6 +239,7 @@ wspr_ui_dial: row_mc row_seq
 ui_popup_close: =ui_popup_push:6 =ui_popup_open:6 closed
 entry.c:show: =ui_entry_watch:1
 entry.c:press: =ui_entry_open:5
+secret_kbd.c:press: =ui_secret_kbd_open:4
 ui_multi_popup_turn: multi_adjust
 ui_span_popup_turn: %cbs
 on_band: %cbs

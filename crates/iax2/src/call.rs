@@ -204,7 +204,7 @@ impl Call {
     /// A new call. `local_call` is this end's call number (1..=32767);
     /// `now_ms` sets the timestamp base. An answerer starts [`State::Idle`]
     /// until a `NEW` arrives.
-    pub fn new(role: Role, local_call: u16, now_ms: u32, cfg: Config) -> Call {
+    pub const fn new(role: Role, local_call: u16, now_ms: u32, cfg: Config) -> Call {
         Call {
             role,
             state: State::Idle,
@@ -225,6 +225,32 @@ impl Call {
             tokens: 0,
             voice_hi: None,
         }
+    }
+
+    /// The same as [`Call::new`], in place: a call is about 13 KB, more than
+    /// a radio task's stack has for one on its way.
+    pub fn restart(&mut self, role: Role, local_call: u16, now_ms: u32, cfg: Config) {
+        self.role = role;
+        self.state = State::Idle;
+        self.cfg = cfg;
+        self.local_call = local_call & 0x7FFF;
+        self.remote_call = 0;
+        self.start_ms = now_ms;
+        self.oseqno = 0;
+        self.iseqno = 0;
+        for p in self.pending.iter_mut() {
+            p.active = false;
+        }
+        for q in self.sendq.iter_mut() {
+            q.active = false;
+        }
+        self.challenge.fill(0);
+        self.challenge_len = 0;
+        self.password.fill(0);
+        self.password_len = 0;
+        self.name_len = [0; 3];
+        self.tokens = 0;
+        self.voice_hi = None;
     }
 
     /// Set the MD5 password this end uses to answer an authentication

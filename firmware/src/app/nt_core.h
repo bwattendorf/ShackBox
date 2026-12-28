@@ -41,6 +41,7 @@ enum nt_why {
     NTW_NO_MIC,         /* no microphone audio from the DSP */
     NTW_NO_ROOM,        /* no heap for its buffers */
     NTW_RF_BUSY,        /* the radio is transmitting on the air (another source keyed it) */
+    NTW_PTT_TAKEN,      /* AllStar has the PTT (as_run.h) */
     NTW_N
 };
 const char *nt_why_text(int why);

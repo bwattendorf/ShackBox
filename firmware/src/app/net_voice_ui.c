@@ -2,6 +2,7 @@
  * app/hotspot.c and app/nt.c; it adds no network, opens no socket, and has
  * no transmit key. */
 #include "net_voice_ui.h"
+#include "as_ui.h"
 
 #include "cfg_file.h"
 #include "hotspot.h"
@@ -113,6 +114,11 @@ static void on_net(lv_event_t *e)
     struct hs_status hs;
     char t[80];
 
+    if (net == NV_ALLSTAR) {            /* its own view: its own server, login and audio */
+        cfg_file_cancel();
+        as_ui_open(p.root, p.top);
+        return;
+    }
     inputs(&in, &s, &hs);
     switch (nv_ready_of(0, &in, net)) {
     case NV_NOT_BUILT:
@@ -347,7 +353,19 @@ void net_voice_ui_update(void)
     struct nt_status nt;
     char t[96];
     int i;
+    static int over;
 
+    if (as_ui_is_open() || as_ui_saving()) {
+        over = 1;
+        as_ui_update();
+        return;
+    }
+    if (over) {                         /* back from AllStar's view: our file, if it was not read yet */
+        over = 0;
+        p.shown = REDRAW;
+        if (!p.loaded)
+            cfg_file_read(SDF_NETVOICE, p.buf, sizeof p.buf);
+    }
     load_poll();
     inputs(&in, &s, &hs);
     nt_status(&nt);
@@ -360,9 +378,9 @@ void net_voice_ui_update(void)
      * only when the name and it fit the tile; a dimmed tile shows the rest
      * (and a tap on it says why in plain words). */
     for (i = 0; i < NV_N; i++) {
-        enum nv_ready r = nv_ready_of(0, &in, i);
+        enum nv_ready r = i == NV_ALLSTAR ? NV_READY : nv_ready_of(0, &in, i);
         const char *name = nv_net_name(i);
-        const char *mark = r == NV_READY && !nv_net_has_sound(i) ? tr(STR_NETVOICE_T_IDS) : ready_short(r);
+        const char *mark = r == NV_READY && i != NV_ALLSTAR && !nv_net_has_sound(i) ? tr(STR_NETVOICE_T_IDS) : ready_short(r);
 
         if (mark[0] && (int)strlen(name) + 2 + (int)strlen(mark) <= NET_FIT)
             lv_snprintf(t, sizeof t, "%s  %s", name, mark);
@@ -437,10 +455,12 @@ void net_voice_ui_update(void)
 
 void net_voice_ui_closed(void)
 {
-    cfg_file_cancel();                  /* the card buffer no longer lent */
+    as_ui_closed();
+    if (!as_ui_saving())
+        cfg_file_cancel();              /* the card buffer no longer lent */
 }
 
 int net_voice_ui_back(void)
 {
-    return 0;                           /* no views of its own */
+    return as_ui_back();                /* AllStar's view over it */
 }

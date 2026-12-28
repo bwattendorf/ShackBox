@@ -3,10 +3,9 @@
 alone, and so are the PIN's (ui/entry.c's secret ones). While they are open the console gives no picture of the screen
 (ui_private(), remote/transfer.c), but ShackBox's web page has its own ways
 to it: the screen's mirror (wifi/web.c) and the browser's keyboard, which
-types into an lv_keyboard (app/web_kbd_lv.c). So only a card app may open
-them, and one that links neither. The day web.c is to be in such an app, or
-ShackBox itself asks for a password this way, web.c must ask ui_private()
-first; this test then changes with it.
+types into an lv_keyboard (app/web_kbd_lv.c). So web.c and
+the screen capture ask ui_private() first since AllStar's page (app/as_ui.c)
+opens them in ShackBox itself; a card app that opens them links neither.
 
     python3 tools/test_secret_kbd.py
 
@@ -62,7 +61,10 @@ def main():
     v.update(dict(re.findall(r"^(KIT_WIFI_SRC|PAGE_KIT|KIT_SRC)\s*:?=\s*(.*)$",
                              (SRC / "Makefile").read_text().replace("\\\n", " "), re.M)))
     pages = {n[:-5]: files(v, t) for n, t in v.items() if n.endswith("_PAGE")}
+    own = "app/as_ui.c"                 # ShackBox's own: AllStar's node password
     for u in users:
+        if u == own:
+            continue
         check(u.startswith("apps/"), f"{u} opens the password's keys: ShackBox's web page would show them")
         by = [n for n, f in pages.items() if u in f]
         check(by, f"{u}: in no page app's list")
@@ -70,6 +72,21 @@ def main():
             check("ui/secret_kbd.c" in pages[n], f"{n} asks for a secret without ui/secret_kbd.c: its ui_private() is always 0")
             for w in WEB:
                 check(w not in pages[n], f"{n} links {w} and opens the password's keys")
+    # ShackBox itself opens them (AllStar): its web page and its captures ask first
+    web = code(SRC / "wifi" / "web.c")
+    for f in ("changed_tiles", "fill_screen"):
+        body = re.search(r"static \w+ " + f + r"\(struct conn \*c\)\s*\{(.*?)\n\}", web, re.S)
+        check(body and re.search(r"if \(ui_private\(\)\)", body[1]), f"web.c's {f}() sends the screen without asking ui_private()")
+        check(body and body[1].index("ui_private()") < re.search(r"tiles_take\(|encode_tile\(", body[1]).start(),
+              f"web.c's {f}() asks ui_private() too late")
+    check(len(re.findall(r"\(const (?:void|uint8_t) \*\)\(?FB", web)) == 2, "web.c reads the frame buffer in a new place: does it ask?")
+    check(re.search(r"static int save\(void\)\s*\{.{0,400}?if \(ui_private\(\)\)", code(SRC / "app" / "capture.c"), re.S),
+          "capture.c saves a picture without asking ui_private()")
+    ui = code(SRC / own)
+    check("ui/secret_kbd.c" in (SRC / "Makefile").read_text() or "wildcard ui/*.c" in (SRC / "Makefile").read_text(),
+          "ShackBox links no ui/secret_kbd.c")
+    check(not re.search(r"\b(LOG[IWE]|say|log_write)\s*\(", ui), "as_ui.c logs")
+    check(not re.search(r"lv_\w*set_text\w*\([^;]*cfg\.pw(?!\[0\] \?)", ui), "as_ui.c shows the password")
     # what makes them private, and what asks
     kbd = code(SRC / "ui" / "secret_kbd.c")
     check(not re.search(r"lv_(keyboard|textarea)_", kbd), "secret_kbd.c has an lv_keyboard: the web's finds it")

@@ -2632,6 +2632,39 @@ enum str_id {
     STR_NETVOICE_PICK_NET,
     STR_NETVOICE_PICK_ROOM,
     STR_NETVOICE_NO_ROOMS,
+    STR_ALLSTAR_CALL,
+    STR_ALLSTAR_END,
+    STR_ALLSTAR_SETUP,
+    STR_ALLSTAR_WHICH,
+    STR_ALLSTAR_MY_NODE,
+    STR_ALLSTAR_PASS,
+    STR_ALLSTAR_SHOW,
+    STR_ALLSTAR_NOT_SET,
+    STR_ALLSTAR_HELP,
+    STR_ALLSTAR_LINKED,
+    STR_ALLSTAR_REGISTERING,
+    STR_ALLSTAR_CALLING,
+    STR_ALLSTAR_PICK,
+    STR_ALLSTAR_PTT,
+    STR_ALLSTAR_HEARD,
+    STR_ALLSTAR_TX_OFF,
+    STR_ALLSTAR_IS_OFF,
+    STR_ALLSTAR_NEED_NODE,
+    STR_ALLSTAR_NEED_PASS,
+    STR_ALLSTAR_NOT_YET,
+    STR_ALLSTAR_TERM_ON,
+    STR_ALLSTAR_BAD_NODE,
+    STR_ALLSTAR_NO_MEM,
+    STR_ALLSTAR_NOT_SAVED,
+    STR_ALLSTAR_E_ENDED,
+    STR_ALLSTAR_E_NET,
+    STR_ALLSTAR_E_LOGIN,
+    STR_ALLSTAR_E_REG,
+    STR_ALLSTAR_E_NONODE,
+    STR_ALLSTAR_E_NOANSWER,
+    STR_ALLSTAR_E_REFUSED,
+    STR_ALLSTAR_E_THEM,
+    STR_ALLSTAR_E_LOST,
     STR_QSO_TITLE,
     STR_QSO_CALL,
     STR_QSO_SAVE,
@@ -4009,7 +4042,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2709
+#define STR_N_BASE 2742
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -6639,6 +6672,39 @@ enum str_id {
 #define STR_NETVOICE_PICK_NET_EN "Pick a network above, then a room."
 #define STR_NETVOICE_PICK_ROOM_EN "Touch a room to listen. Save the one you link to."
 #define STR_NETVOICE_NO_ROOMS_EN "No saved rooms yet. Link in DV GW, then Save room, or pick a network in DV GW SETUP."
+#define STR_ALLSTAR_CALL_EN "CALL A NODE"
+#define STR_ALLSTAR_END_EN "END"
+#define STR_ALLSTAR_SETUP_EN "SETUP"
+#define STR_ALLSTAR_WHICH_EN "WHICH NODE"
+#define STR_ALLSTAR_MY_NODE_EN "My node number"
+#define STR_ALLSTAR_PASS_EN "Node password"
+#define STR_ALLSTAR_SHOW_EN "SHOW"
+#define STR_ALLSTAR_NOT_SET_EN "not set"
+#define STR_ALLSTAR_HELP_EN "Get a node number at allstarlink.org. No port has to be opened on your router: this radio calls out. Nothing goes on the air."
+#define STR_ALLSTAR_LINKED_EN "Linked to"
+#define STR_ALLSTAR_REGISTERING_EN "Registering your node..."
+#define STR_ALLSTAR_CALLING_EN "Calling"
+#define STR_ALLSTAR_PICK_EN "Touch a node, or CALL A NODE."
+#define STR_ALLSTAR_PTT_EN "PTT talks to AllStar, never on the air. END gives it back."
+#define STR_ALLSTAR_HEARD_EN "Someone is talking"
+#define STR_ALLSTAR_TX_OFF_EN "To talk, turn Transmit ON in SET > Function"
+#define STR_ALLSTAR_IS_OFF_EN "AllStar is OFF: turn it on in SETUP"
+#define STR_ALLSTAR_NEED_NODE_EN "Set your node number in SETUP"
+#define STR_ALLSTAR_NEED_PASS_EN "Set your node password in SETUP"
+#define STR_ALLSTAR_NOT_YET_EN "This build does not connect to AllStarLink yet"
+#define STR_ALLSTAR_TERM_ON_EN "Turn TERM off in DV GW first"
+#define STR_ALLSTAR_BAD_NODE_EN "Not a node to call"
+#define STR_ALLSTAR_NO_MEM_EN "No memory for AllStar now"
+#define STR_ALLSTAR_NOT_SAVED_EN "Not saved: check the card"
+#define STR_ALLSTAR_E_ENDED_EN "Not linked"
+#define STR_ALLSTAR_E_NET_EN "No network"
+#define STR_ALLSTAR_E_LOGIN_EN "Node number or password refused"
+#define STR_ALLSTAR_E_REG_EN "The registration server did not answer"
+#define STR_ALLSTAR_E_NONODE_EN "That node is not on line"
+#define STR_ALLSTAR_E_NOANSWER_EN "No answer"
+#define STR_ALLSTAR_E_REFUSED_EN "The other node refused the call"
+#define STR_ALLSTAR_E_THEM_EN "The other node ended the link"
+#define STR_ALLSTAR_E_LOST_EN "The link was lost"
 #define STR_QSO_TITLE_EN "Log contact"
 #define STR_QSO_CALL_EN "CALL"
 #define STR_QSO_SAVE_EN "SAVE"
@@ -10640,6 +10706,39 @@ static const char *const lang_key_names[STR_N] = {
     "NETVOICE_PICK_NET",
     "NETVOICE_PICK_ROOM",
     "NETVOICE_NO_ROOMS",
+    "ALLSTAR_CALL",
+    "ALLSTAR_END",
+    "ALLSTAR_SETUP",
+    "ALLSTAR_WHICH",
+    "ALLSTAR_MY_NODE",
+    "ALLSTAR_PASS",
+    "ALLSTAR_SHOW",
+    "ALLSTAR_NOT_SET",
+    "ALLSTAR_HELP",
+    "ALLSTAR_LINKED",
+    "ALLSTAR_REGISTERING",
+    "ALLSTAR_CALLING",
+    "ALLSTAR_PICK",
+    "ALLSTAR_PTT",
+    "ALLSTAR_HEARD",
+    "ALLSTAR_TX_OFF",
+    "ALLSTAR_IS_OFF",
+    "ALLSTAR_NEED_NODE",
+    "ALLSTAR_NEED_PASS",
+    "ALLSTAR_NOT_YET",
+    "ALLSTAR_TERM_ON",
+    "ALLSTAR_BAD_NODE",
+    "ALLSTAR_NO_MEM",
+    "ALLSTAR_NOT_SAVED",
+    "ALLSTAR_E_ENDED",
+    "ALLSTAR_E_NET",
+    "ALLSTAR_E_LOGIN",
+    "ALLSTAR_E_REG",
+    "ALLSTAR_E_NONODE",
+    "ALLSTAR_E_NOANSWER",
+    "ALLSTAR_E_REFUSED",
+    "ALLSTAR_E_THEM",
+    "ALLSTAR_E_LOST",
     "QSO_TITLE",
     "QSO_CALL",
     "QSO_SAVE",

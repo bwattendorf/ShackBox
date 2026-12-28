@@ -9,7 +9,7 @@ void as_cfg_default(struct as_cfg *c)
         return;
     memset(c, 0, sizeof *c);
     c->port = AS_PORT_DEF;
-    /* on = 0, node = 0, host = "", pw = "": nothing connects (as_gate). */
+    /* on = 0, node = 0, pw = "": nothing connects (as_gate). */
 }
 
 /* copy @s[0..n) into @d (@size with the NUL), trimmed of surrounding spaces
@@ -120,6 +120,21 @@ static int parse_line(struct as_cfg *c, const char *p, const char *end)
     if (key_is(key, keyn, "PASSWORD"))
         return field(c->pw, sizeof c->pw, val, valn) ? 1 : -1;
 
+    if (key_is(key, keyn, "FAV")) {
+        int k;
+
+        while (valn > 0 && (*val == ' ' || *val == '\t'))
+            val++, valn--;
+        for (k = 0; k < valn && val[k] >= '0' && val[k] <= '9'; k++)
+            ;
+        if (c->n_fav >= AS_FAVS || !num(val, k, AS_NODE_MAX, &v) || !v)
+            return -1;
+        c->fav[c->n_fav].node = v;
+        field(c->fav[c->n_fav].name, AS_FAV_NAME, val + k, valn - k);
+        c->n_fav++;
+        return 1;
+    }
+
     return -1;                  /* an unknown key: counted, harmless */
 }
 
@@ -166,9 +181,9 @@ int as_cfg_write(const struct as_cfg *c, char *out, int size, int mask_pw)
         pw[i] = 0;
     }
     n = format(out, size,
-               "# ShackBox AllStar node. Off until you turn it on (ON=1) and\n"
-               "# AllStarLink's terms are settled. Your own node number and\n"
-               "# portal password only; the password is never logged.\n"
+               "# ShackBox AllStar node. Off until you turn it on (ON=1). Your own\n"
+               "# node number and its password only; the password is never logged.\n"
+               "# SERVER empty: AllStarLink's. FAV=2000 a name: a node to call.\n"
                "ON=%d\n"
                "NODE=%u\n"
                "SERVER=%s\n"
@@ -179,6 +194,13 @@ int as_cfg_write(const struct as_cfg *c, char *out, int size, int mask_pw)
     /* format() returns what it would have written; -1 if it did not fit */
     if (n < 0 || n >= size)
         return -1;
+    for (i = 0; i < c->n_fav; i++) {
+        int k = format(out + n, size - n, "FAV=%u %s\n", (unsigned)c->fav[i].node, c->fav[i].name);
+
+        if (k < 0 || k >= size - n)
+            return -1;
+        n += k;
+    }
     return n;
 }
 
@@ -190,14 +212,10 @@ enum as_block as_gate(const struct as_cfg *c, const struct as_live *in)
         return AS_OFF;
     if (c->node == 0)
         return AS_NO_NODE;
-    if (c->host[0] == 0)
-        return AS_NO_SERVER;
     if (c->pw[0] == 0)
         return AS_NO_PASSWORD;
     if (!in || !in->wifi_joined)
         return AS_NO_WIFI;
-    /* everything the operator can set is set: the only thing left is
-     * AllStarLink's answer, which this build does not have */
     return AS_TERMS_OK ? AS_READY : AS_TERMS;
 }
 
@@ -205,12 +223,11 @@ const char *as_block_text(enum as_block b)
 {
     switch (b) {
     case AS_READY:       return "ready";
-    case AS_OFF:         return "off: turn it on in ALLSTAR.TXT";
+    case AS_OFF:         return "off";
     case AS_NO_NODE:     return "needs your node number";
-    case AS_NO_SERVER:   return "needs the registration server";
     case AS_NO_PASSWORD: return "needs your node password";
     case AS_NO_WIFI:     return "needs Wi-Fi";
-    case AS_TERMS:       return "not available: AllStarLink's terms are not settled";
+    case AS_TERMS:       return "this build does not connect to AllStarLink yet";
     }
     return "?";
 }
@@ -262,4 +279,26 @@ const char *as_node_text(enum as_node_state s)
     case AS_NS_FAILED:      return "failed";
     }
     return "?";
+}
+
+void as_fav_add(struct as_cfg *c, uint32_t node, const char *name)
+{
+    struct as_fav f = { node, "" };
+    int i;
+
+    if (!node)
+        return;
+    for (i = 0; i < c->n_fav && c->fav[i].node != node; i++)
+        ;
+    if (i < c->n_fav)
+        f = c->fav[i];
+    else if (c->n_fav < AS_FAVS)
+        c->n_fav++;
+    else
+        i = AS_FAVS - 1;
+    for (; i > 0; i--)
+        c->fav[i] = c->fav[i - 1];
+    if (name && name[0])
+        field(f.name, AS_FAV_NAME, name, (int)strlen(name));
+    c->fav[0] = f;
 }

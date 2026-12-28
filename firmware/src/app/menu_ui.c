@@ -3916,6 +3916,8 @@ int menu_ui_input(const struct input_event *e)
             ;                           /* the list or the keyboard first */
         else if (pg.at == P_EMG && emg_ui_back())
             ;                           /* the confirm screen: CANCEL */
+        else if (pg.at == P_NETVOICE && net_voice_ui_back())
+            ;
         else if (pg.at == P_HOTSPOT && hotspot_ui_back())
             ;                           /* the keyboard first */
         else if (pg.at == P_PIC && pic_ui_back())

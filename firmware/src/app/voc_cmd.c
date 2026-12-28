@@ -98,6 +98,7 @@
 #include "tx_guard.h"
 #include "gen_tx.h"
 #include "nt.h"
+#include "as_run.h"
 #include "dv_feed.h"
 #include "dv_call.h"
 #include "hs_xcode.h"
@@ -649,6 +650,8 @@ static void job_done(const struct job *j)
         vPortFree(j->res);
 }
 
+static void pcm_in(const int16_t *s, int n);
+
 static void voc_task(void *arg)
 {
     struct job j;
@@ -663,6 +666,12 @@ static void voc_task(void *arg)
         if (!transmitting && !radio_tx.on && radio_want_tx <= 0)
             mic_eq_poll();              /* a new curve is made while receiving (mic_eq.h) */
         tone_run();
+        {
+            static int16_t heard[AS_FRAME_SAMPLES];
+
+            while (!transmitting && as_voc_pull(heard, play_ahead_ms()))
+                pcm_in(heard, AS_FRAME_SAMPLES);
+        }
         if (voc_tick_hook)
             voc_tick_hook();            /* the hotspot's transcoders (hs_xcode.h) */
         if (!got)
@@ -699,10 +708,9 @@ static void voc_task(void *arg)
     }
 }
 
-#ifdef SBX_FREEDV
-/* speech a mode decoded itself (modes.h dv_pcm, FreeDV): 8 kHz, at most
- * 256 samples, to the DSP as the vocoders'. Only with FreeDV here: dv_pcm
- * is fdv.c's, not linked without FREEDV=1 */
+/* speech that comes as samples (AllStar's, as_run.h; a mode's that decodes
+ * it itself, modes.h dv_pcm, FreeDV): 8 kHz, at most 256 samples, to the DSP
+ * as the vocoders' */
 static void pcm_in(const int16_t *s, int n)
 {
     static int16_t pcm[256], s48[256 * UP6];
@@ -715,7 +723,6 @@ static void pcm_in(const int16_t *s, int n)
     voc_up6(&up, pcm, n, s48);
     play_audio_put(s48, n * UP6);
 }
-#endif
 
 /* a mode's voice frame (modes.h dv_voice): this task's, decoded at once */
 static void voice_in(int codec, const uint8_t *b, int n)

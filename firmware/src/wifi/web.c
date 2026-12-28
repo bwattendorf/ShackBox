@@ -514,6 +514,13 @@ static void reply_gz_page(struct conn *c, const char *page, long len)
     reply_gz(c, "text/html; charset=utf-8", page, len);
 }
 
+/* ui/secret_kbd.c's; none in a program without it (tools/test_secret_kbd.py) */
+int ui_private(void);
+__attribute__((weak)) int ui_private(void)
+{
+    return 0;
+}
+
 /* Of the tiles drawn since the last look, those that look different from
  * what this browser was sent: LVGL draws again more than changed (areas
  * next to each other are joined). Returns how many are left in c->tiles. */
@@ -522,6 +529,8 @@ static int changed_tiles(struct conn *c)
     struct browser *w = &browsers[c->browser];
     int n = 0;
 
+    if (ui_private())                   /* a password's keys: nothing of the screen until they are gone */
+        return 0;
     if (!tiles_take(c->browser, c->tiles))
         return 0;
     for (int t = 0; t < TILES; t++) {
@@ -614,6 +623,12 @@ static void fill_screen(struct conn *c)
 
             if (t < 0)
                 return;
+            if (ui_private()) {         /* opened since: the rest later, the whole screen again */
+                memset(c->tiles, 0, sizeof c->tiles);
+                memset(browsers[c->browser].known, 0, sizeof browsers[c->browser].known);
+                tiles_all(c->browser);
+                return;
+            }
             c->tiles[t / 32] &= ~(1u << (t % 32));
             c->coded_len = encode_tile(t, c->coded);
             c->coded_off = 0;
