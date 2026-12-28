@@ -6,6 +6,7 @@
  * 0..1000 along the arc: S1..S9 take 0..550, S9..+20 550..750, +20..+40
  * 750..900, +40..+60 900..1000. */
 #include "smeter.h"
+#include "meter.h"
 #include "theme.h"
 
 #define PX 62
@@ -20,6 +21,7 @@ struct meter {
     lv_obj_t *readout;
     int db;
     int pos;                            /* 0..1000, -1 none */
+    struct ui_peak peak;                /* the highest lately (ui_meter_hold) */
 };
 
 static int position(int db)
@@ -115,6 +117,15 @@ static void draw(lv_event_t *e)
         lv_draw_label(layer, &label, &box);
     }
 
+    if (m->peak.pos > m->pos && m->peak.pos > 0) {  /* the peak held: a mark across the arc */
+        lv_point_t p1 = at(&a, m->peak.pos, R - 4), p2 = at(&a, m->peak.pos, R + 4);
+
+        line.p1.x = p1.x, line.p1.y = p1.y, line.p2.x = p2.x, line.p2.y = p2.y;
+        line.color = ui_c(UI_FG);
+        line.width = 2;
+        lv_draw_line(layer, &line);
+    }
+
     /* the needle: a wide faint line under a thin bright one */
     if (m->pos >= 0) {
         lv_point_t base = at(&a, m->pos, 6), tip = at(&a, m->pos, R + 2);
@@ -155,7 +166,7 @@ lv_obj_t *ui_smeter_create(lv_obj_t *parent, int x, int y)
     struct meter *m = lv_malloc_zeroed(sizeof *m);
 
     m->db = UI_SMETER_NONE + 1;         /* differs from anything: the first set draws */
-    m->pos = -1;
+    m->pos = m->peak.pos = -1;
     lv_obj_set_user_data(o, m);
     lv_obj_add_event_cb(o, draw, LV_EVENT_DRAW_MAIN, 0);
     lv_obj_add_event_cb(o, on_delete, LV_EVENT_DELETE, m);
@@ -172,6 +183,8 @@ void ui_smeter_set(lv_obj_t *o, int db)
     struct meter *m = lv_obj_get_user_data(o);
     int pos = position(db);
 
+    if (ui_peak_feed(&m->peak, pos, lv_tick_get()))
+        lv_obj_invalidate(o);
     if (db == m->db)
         return;
     m->db = db;

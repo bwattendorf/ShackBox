@@ -19,6 +19,7 @@
 #include "needed_card.h"
 #include "call_alert.h"
 #include "call_alert_ui.h"
+#include "beep.h"
 #include "call_ui.h"
 #include "dials.h"
 #include "gps.h"
@@ -1019,8 +1020,7 @@ enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_TX_BA
        F_LOGINS,                        /* its logins, typed here (lookup_ui.h) */
        F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
-static const uint16_t func_not_yet[] = {
-    [F_BEEP] = STR_MENU_BEEP_LEVEL,            /* no beep sound is made */
+static const uint16_t func_not_yet[F_N] = {
 #if !PSKREP_BUILD
     [F_PSKREP] = STR_MENU_PSKREPORTER,         /* not linked until there is RAM for it (pskrep.h) */
 #endif
@@ -2690,6 +2690,13 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_BUSY_LOCKOUT);
         lv_snprintf(t, size, "%s", tx_guard_bcl() ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
+    case F_BEEP:                        /* a key or a touch heard (beep.h) */
+        *name = tr(STR_MENU_BEEP_LEVEL);
+        if (beep_level_ok(s.beep_level))
+            lv_snprintf(t, size, "%d%%", 100 / BEEP_LEVELS * beep_level_ok(s.beep_level));
+        else
+            lv_snprintf(t, size, "%s", tr(STR_DISP_OFF));
+        return 0;
     case F_TOT:                         /* the time-out timer, minutes (tx_guard.h) */
         *name = tr(STR_MENU_TIME_OUT_TIMER);
         lv_snprintf(t, size, "%d min", tx_guard_tot_min());
@@ -2888,7 +2895,7 @@ static int func_row(int i, const char **name, char *t, int size)
         return 0;
     }
     default:
-        *name = i < F_N ? tr_id(func_not_yet[i]) : "";
+        *name = i >= 0 && i < F_N ? tr_id(func_not_yet[i]) : "";
         lv_snprintf(t, size, tr(STR_MENU_NOT_YET_2));
         return 1;
     }
@@ -3144,6 +3151,10 @@ static void func_open(int i)
         settings_set(&s);
         LOGI("Needed sound %s (SET > Function)", s.needed_sound == NEEDED_SAVED_ON ? "ON" : "OFF");
         break;
+    case F_BEEP:                        /* the value only: beep.c reads it at each key */
+        s.beep_level = (uint8_t)beep_level_next(s.beep_level);
+        settings_set(&s);
+        break;
     case F_CALL_ALERT:                  /* the value only: call_alert_ui.c reads it at each call */
         s.call_alert = ca_set_next(s.call_alert);
         settings_set(&s);
@@ -3224,7 +3235,7 @@ static void func_open(int i)
         break;
     }
     default:
-        if (i < F_N) {
+        if (i >= 0 && i < F_N) {
             char t[40];
 
             lv_snprintf(t, sizeof t, tr(STR_MENU_NOT_YET), tr_id(func_not_yet[i]));

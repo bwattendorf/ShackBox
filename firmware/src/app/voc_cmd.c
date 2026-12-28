@@ -298,12 +298,18 @@ static int listen_run(void)
 #define TONE_AHEAD_MS 30
 #define TONE_N        80                /* 10 ms */
 static volatile int tone_ask;
-static struct alert_tone tone = { ALERT_TONE_N, 0 };
+static struct alert_tone tone = { .at = ALERT_TONE_N };
+static volatile int beep_ask;           /* voc_beep: kind << 4 | level, 0 none */
 static uint32_t voice_last;             /* ticks at the last voice frame played */
 
 void voc_alert_beep(void)
 {
     tone_ask = 1;
+}
+
+void voc_beep(int kind, int level)
+{
+    beep_ask = kind << 4 | (level & 0xF);
 }
 
 /* this task, every turn: asked for, it starts; with no voice to go over, it
@@ -314,13 +320,20 @@ static void tone_run(void)
     static int16_t pcm[TONE_N], s48[TONE_N * UP6];
 
     if (transmitting || radio_tx.on || radio_want_tx > 0 || !RADIO_MODE_DV(radio.mode) || !play) {
-        tone_ask = 0;
+        tone_ask = beep_ask = 0;
         tone.at = ALERT_TONE_N;
         return;
     }
     if (tone_ask) {
         tone_ask = 0;
+        beep_ask = 0;                   /* the call's goes first */
         alert_tone_start(&tone);
+    } else if (beep_ask) {
+        int b = beep_ask;
+
+        beep_ask = 0;
+        if (!alert_tone_on(&tone))
+            alert_tone_start_kind(&tone, b >> 4, b & 0xF);
     }
     if (!alert_tone_on(&tone) || ticks() - voice_last < TONE_ALONE_MS * TICKS_PER_MS)
         return;

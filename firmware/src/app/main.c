@@ -16,6 +16,8 @@
  * its screen (src/rtos/watchdog.c). */
 #define LOG_TAG "app"
 #include "dv_send.h"
+#include "beep.h"
+#include "meter.h"
 #include "dv_send_ui.h"
 #include "FreeRTOS.h"
 #include "task.h"
@@ -234,6 +236,7 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
         startup_cw_input(&e);           /* the start-up greeting: not, or no more (startup_cw.h) */
         if (display_ui_input(&e))       /* it only woke the screen saver */
             continue;
+        beep_input(&e);                 /* SET > Function > Beep Level (beep.h) */
         radio_ui_input(&e);
         switch (e.type) {
         case INPUT_KEY:
@@ -866,6 +869,7 @@ static void card_ready(void)
                                            Power: 100 % unless saved; Auto TX minutes: 10 unless saved */
     duplex_load(&s);                    /* FM/DV duplex: DUP-/DUP+, Auto Repeater, the offsets (duplex.h);
                                            after the region (Auto's default is the US band plan's) */
+    radio_ui_vfo_load(&s);              /* the other VFO (vfo_ab.h) */
     txfreq_load(&s);                    /* dTX and SPLIT, OFF unless saved (txfreq.h) */
     cp_tune_load(&s, apps_back_moved());        /* the code plug channel the radio was on: nothing keys until it is
                                            picked again, or known gone (cp_tune.h) */
@@ -895,6 +899,7 @@ static void card_ready(void)
         if (tx_guard_enabled())
             LOGW("Transmit ON, as the operator left it (SET > Function)");
     }
+    ui_meter_hold = s.meter_hold_off != 1;      /* SET > Display > Meter Peak Hold (meter.h) */
     sdp_move();                         /* \IC-705's MEMORY.CSV and the like, once, into \SHACKBOX\CONFIG */
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
     {

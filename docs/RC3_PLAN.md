@@ -58,13 +58,17 @@ and the radio. The order is a proposal; Bruce decides.
 
 ## C. Small, from the ideas lists, good for rc.3
 
-1. VFO A and B, each with its own mode; A/B and A=B
-2. P.AMP on or off on VHF and UHF
+1. BUILT 2026-12-28: VFO A and B, A/B and A=B (FUNCTION)
+2. BUILT 2026-12-28: P.AMP on or off on VHF and UHF
 3. Band scope direction on Icom's FPGA: one look at a strong station
-4. Card folders made at every start
+4. DONE already: card folders made at every start
 5. Web installer offers a backup of the old card first
 6. Memories and code plug over USB in the browser
-7. "Not yet" rows: meter peak hold, standby beep, beep level
+7. BUILT 2026-12-28: meter peak hold, standby beep, beep level
+
+To try on the radio: P.AMP off on NOAA and on 70 cm (the S-meter falls and
+comes back, the same after a transmission); the key beep in USB and in DMR;
+the standby beep after a DMR over; Bluetooth after an online update.
 
 ## D. Bigger, proposed for rc.4 or later
 

@@ -72,7 +72,23 @@ struct meter {
     int lower;                          /* the lower scale's quantity */
     bool tx;
     int up, low;                        /* the bars, 0..1000, -1 dark */
+    struct ui_peak peak;                /* the bar's in use (ui_meter_hold) */
 };
+
+bool ui_meter_hold = true;
+
+int ui_peak_feed(struct ui_peak *p, int pos, uint32_t now)
+{
+    int was = p->pos;
+
+    if (!ui_meter_hold)
+        p->pos = -1;
+    else if (pos >= p->pos || now - p->at >= UI_METER_HOLD_MS) {
+        p->pos = pos;
+        p->at = now;
+    }
+    return p->pos != was;
+}
 
 static int clamp(int p)
 {
@@ -205,18 +221,19 @@ static void rule(lv_layer_t *layer, const lv_area_t *a, int y, bool mono, const 
 }
 
 /* the bar at row @y: a comb of segments, lit to @pos in @s's colour (red
- * past its red mark), the rest dark */
-static void bar(lv_layer_t *layer, const lv_area_t *a, int y, const struct scale *s, int pos)
+ * past its red mark), the rest dark; the segment at @peak lit too (-1 none) */
+static void bar(lv_layer_t *layer, const lv_area_t *a, int y, const struct scale *s, int pos, int peak)
 {
     lv_draw_rect_dsc_t r;
     lv_area_t box;
     int x0 = bar_x(a, 0), x1 = bar_x(a, 1000);
     int lit = pos >= 0 ? bar_x(a, pos) : x0 - 1;
     int red_x = s->red <= 1000 ? bar_x(a, s->red) : x1 + 1;
+    int px = peak > pos && peak > 0 ? bar_x(a, peak) : x0 - 1;     /* its segment: x <= px < x + SEG_P */
 
     lv_draw_rect_dsc_init(&r);
     for (int x = x0; x + SEG_W - 1 <= x1; x += SEG_P) {
-        r.bg_color = ui_c(x > lit ? DARK : x >= red_x ? UI_RED : ui_th[s->colour]);
+        r.bg_color = ui_c(x > lit && (px < x || px >= x + SEG_P) ? DARK : x >= red_x ? UI_RED : ui_th[s->colour]);
         box = (lv_area_t){ x, y, x + SEG_W - 1, y + BAR_H - 1 };
         lv_draw_rect(layer, &r, &box);
     }
@@ -256,7 +273,7 @@ static void draw(lv_event_t *e)
         bx0 = BX0_C;
         figures(layer, &a, y + FIG_UP, s, false);
         rule(layer, &a, y + RULE_UP, false, s);
-        bar(layer, &a, y + BAR_Y, s, m->tx ? m->low : m->up);
+        bar(layer, &a, y + BAR_Y, s, m->tx ? m->low : m->up, m->peak.pos);
         rule(layer, &a, y + RULE_LOW, true, s);
         bx0 = BX0;
         return;
@@ -264,9 +281,9 @@ static void draw(lv_event_t *e)
     figures(layer, &a, y + FIG_UP, &s_scale, true);
     rule(layer, &a, y + RULE_UP, false, &s_scale);
     if (m->tx)
-        bar(layer, &a, y + BAR_Y, low, m->low);
+        bar(layer, &a, y + BAR_Y, low, m->low, m->peak.pos);
     else
-        bar(layer, &a, y + BAR_Y, &s_scale, m->up);
+        bar(layer, &a, y + BAR_Y, &s_scale, m->up, m->peak.pos);
     rule(layer, &a, y + RULE_LOW, true, low);
     figures(layer, &a, y + FIG_LOW, low, true);
 }
@@ -278,7 +295,7 @@ static void on_click(lv_event_t *e)
     struct meter *m = lv_obj_get_user_data(o);
 
     m->lower = last_lower = (m->lower + 1) % UI_METER_LOWER_COUNT;
-    m->low = -1;
+    m->low = m->peak.pos = -1;
     lv_obj_invalidate(o);
 }
 
@@ -293,7 +310,7 @@ lv_obj_t *ui_meter_create(lv_obj_t *parent, int x, int y)
     struct meter *m = lv_malloc_zeroed(sizeof *m);
 
     m->lower = last_lower;
-    m->up = m->low = -1;
+    m->up = m->low = m->peak.pos = -1;
     lv_obj_set_user_data(o, m);
     lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(o, 4);
@@ -306,13 +323,16 @@ lv_obj_t *ui_meter_create(lv_obj_t *parent, int x, int y)
 void ui_meter_set(lv_obj_t *o, const struct ui_meter *v)
 {
     struct meter *m = lv_obj_get_user_data(o);
-    int up, low;
+    int up, low, moved;
 
+    if (m->lower != last_lower || v->tx != m->tx)
+        m->peak.pos = -1;               /* another quantity's */
     m->lower = last_lower;              /* as the other meter's touch left it */
     up = v->tx ? lower_pos(UI_METER_PO, v) : s_pos(v->s_db);
     low = lower_pos(m->lower, v);
 
-    if (up == m->up && low == m->low && v->tx == m->tx)
+    moved = ui_peak_feed(&m->peak, v->tx ? low : up, lv_tick_get());
+    if (up == m->up && low == m->low && v->tx == m->tx && !moved)
         return;
     m->up = up, m->low = low, m->tx = v->tx;
     lv_obj_invalidate(o);

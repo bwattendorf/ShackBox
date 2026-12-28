@@ -5,11 +5,26 @@
 #define SOUND 640
 #define RISE 40                         /* 5 ms at either end: no click */
 #define GAP  320                        /* between the two pairs */
+#define KEY_N  280                      /* the key's: 35 ms of 1500 Hz */
+#define OVER_N 960                      /* the over's: 120 ms of 1000 Hz */
 
 void alert_tone_start(struct alert_tone *t)
 {
+    alert_tone_start_kind(t, ALERT_TONE_CALL, 5);
+}
+
+void alert_tone_start_kind(struct alert_tone *t, int kind, int level)
+{
     t->at = 0;
     t->phase = 0;
+    t->kind = kind;
+    t->peak = ALERT_TONE_PEAK * (level < 1 ? 1 : level > 5 ? 5 : level) / 5;
+}
+
+/* one note of @n samples: sample @i's envelope */
+static int one(int i, int n)
+{
+    return i < RISE ? i : n - i < RISE ? n - i : RISE;
 }
 
 int alert_tone_on(const struct alert_tone *t)
@@ -38,7 +53,20 @@ void alert_tone_add(struct alert_tone *t, int16_t *pcm, int n)
 {
     for (int i = 0; i < n && alert_tone_on(t); i++, t->at++) {
         uint32_t step = 0;
-        int e = envelope(t->at, &step), x, v;
+        int x, v, e;
+
+        if (t->kind == ALERT_TONE_CALL) {
+            e = envelope(t->at, &step);
+        } else {
+            int len = t->kind == ALERT_TONE_KEY ? KEY_N : OVER_N;
+
+            if (t->at >= len) {         /* the short ones: over here */
+                t->at = ALERT_TONE_N;
+                return;
+            }
+            step = t->kind == ALERT_TONE_KEY ? 0x30000000u : 0x20000000u;
+            e = one(t->at, len);
+        }
 
         if (!e) {
             t->phase = 0;
@@ -47,7 +75,7 @@ void alert_tone_add(struct alert_tone *t, int16_t *pcm, int n)
         t->phase += step;
         x = (int32_t)t->phase >> 16;                    /* -32768 .. 32767: a turn */
         x = (x * (32768 - (x < 0 ? -x : x))) >> 13;     /* a sine by a parabola, +-32768 */
-        v = pcm[i] + (int)((int64_t)x * e * ALERT_TONE_PEAK / (32768 * RISE));
+        v = pcm[i] + (int)((int64_t)x * e * t->peak / (32768 * RISE));
         pcm[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
     }
 }

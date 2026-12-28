@@ -19,7 +19,7 @@ int radio_mode_ok(int mode, uint32_t hz)
     return mode >= 0 && mode < RADIO_FDV && radio_can_tune(hz) && (mode != RADIO_WFM || hz >= 76000000);
 }
 int radio_smeter_db(int m) { return m - 256; }
-int radio_func_ok(int func, int mode) { return func == RADIO_FUNC_PREAMP && att_ok; }
+int radio_func_ok(int func, int mode) { return func == RADIO_FUNC_ATT && att_ok; }
 void radio_request(uint32_t hz, int mode)
 {
     radio_want_hz = hz;

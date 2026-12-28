@@ -38,7 +38,7 @@ int kit_rx_get(int rx, struct kit_rx *out)
     out->volume = radio_want_volume >= 0 ? radio_want_volume : radio.volume;
     out->rf_gain = radio_want_rf_gain >= 0 ? radio_want_rf_gain : radio.rf_gain;
     out->sql = radio.sql;
-    out->att = !radio_func_ok(RADIO_FUNC_PREAMP, radio.mode) ? -1 : radio.preamp == RADIO_ATT;
+    out->att = !radio_func_ok(RADIO_FUNC_ATT, radio.mode) ? -1 : radio.preamp == RADIO_ATT;
     return 0;
 }
 
@@ -87,7 +87,7 @@ int kit_rx_rf_gain(int rx, int gain)
 
 int kit_rx_att(int rx, int on)
 {
-    if (!there(rx) || !radio_func_ok(RADIO_FUNC_PREAMP, radio.mode))
+    if (!there(rx) || !radio_func_ok(RADIO_FUNC_ATT, radio.mode))
         return -1;
     radio_want_preamp = on ? RADIO_ATT : RADIO_PAMP_OFF;
     return 0;

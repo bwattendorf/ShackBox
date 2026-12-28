@@ -18,6 +18,7 @@
 #include "theme_card.h"
 #include "ui_cmd.h"
 #include "startup_cw.h"
+#include "meter.h"
 #include "web_kbd_lv.h"
 #include "lang_card.h"
 
@@ -29,20 +30,19 @@
 
 static const int savers[4] = { 0, 15, 30, 60 };
 static const uint16_t saver_names[4] = { STR_DISP_OFF, STR_DISP_15MIN, STR_DISP_30MIN, STR_DISP_60MIN };
-static const uint16_t not_yet[] = { STR_DISP_METER_PEAK_HOLD, STR_DISP_OPENING_MSG };
 
 enum { K_AUTO, K_DOWN, K_UP };
 
 static struct {
     lv_obj_t *root;
-    lv_obj_t *k_auto, *k_saver[4], *k_splash[2], *value, *now, *theme;
+    lv_obj_t *k_auto, *k_saver[4], *k_splash[2], *k_hold[2], *value, *now, *theme;
     lv_obj_t *k_scw[2], *scw_text;      /* Start-up Morse: ON, OFF, its text (a key: EDIT) */
     lv_obj_t *k_lang[2];                /* Language: English, the card's (lang_card.h) */
     lv_obj_t *kbd_panel, *kbd_ta;       /* its keyboard, while open */
     int top;
     char scw_shown[STARTUP_CW_PLAY_MAX + 1];
     void (*exit)(void);
-    int light_shown, saver_shown, splash_shown, scw_on_shown, lang_shown;
+    int light_shown, saver_shown, splash_shown, hold_shown, scw_on_shown, lang_shown;
     unsigned pwm_shown, sensor_shown;
 } d;
 
@@ -136,6 +136,17 @@ static void on_light(lv_event_t *e)
         display_backlight = pct < 0 ? 0 : pct > 100 ? 100 : pct;
     }
     save();
+}
+
+/* Meter Peak Hold: ON 0 (the default), OFF 1; main.c gives it to the meters */
+static void on_hold(lv_event_t *e)
+{
+    struct settings s;
+
+    settings_get(&s);
+    s.meter_hold_off = (uint8_t)(intptr_t)lv_event_get_user_data(e);
+    settings_set(&s);
+    ui_meter_hold = s.meter_hold_off != 1;
 }
 
 /* the start screen (app/splash.h): ON 0, OFF 1, kept in the settings
@@ -647,7 +658,7 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
     d.root = root;
     d.exit = exit;
-    d.light_shown = d.saver_shown = d.splash_shown = d.scw_on_shown = -2;
+    d.light_shown = d.saver_shown = d.splash_shown = d.scw_on_shown = d.hold_shown = -2;
     d.scw_shown[0] = 0;
     d.top = top;
     d.kbd_panel = d.kbd_ta = 0;
@@ -676,8 +687,11 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     y += ROW_H;
 
     label(y, tr(STR_DISP_START_SCREEN), UI_DIM);   /* SPLASH.BMP at start-up */
-    d.k_splash[0] = key(VAL_X, y, 74, KEY_H, on_splash, 0, tr(STR_DISP_ON));
-    d.k_splash[1] = key(VAL_X + 80, y, 74, KEY_H, on_splash, 1, tr(STR_DISP_OFF));
+    d.k_splash[0] = key(VAL_X, y, 48, KEY_H, on_splash, 0, tr(STR_DISP_ON));
+    d.k_splash[1] = key(VAL_X + 52, y, 48, KEY_H, on_splash, 1, tr(STR_DISP_OFF));
+    lv_obj_set_pos(ui_text(root, &ui_font_semi_14, UI_DIM, tr(STR_DISP_METER_PEAK_HOLD)), VAL_X + 108, y + 6);
+    d.k_hold[0] = key(LV_HOR_RES - 104, y, 46, KEY_H, on_hold, 0, tr(STR_DISP_ON));
+    d.k_hold[1] = key(LV_HOR_RES - 54, y, 46, KEY_H, on_hold, 1, tr(STR_DISP_OFF));
     y += ROW_H;
 
     label(y, tr(STR_DISP_STARTUP_CW), UI_DIM);     /* the Morse greeting, Dec 24 to Jan 1 (startup_cw.h) */
@@ -710,13 +724,6 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     d.lang_shown = -2;
     y += ROW_H;
 
-    {                                   /* stock's rows with nothing behind yet: one line, for Language's room */
-        char t[96];
-
-        lv_snprintf(t, sizeof t, "%s, %s: %s", tr_id(not_yet[0]), tr_id(not_yet[1]), tr(STR_DISP_NOT_YET));
-        label(y, t, UI_FAINT);
-        y += 22;
-    }
     d.now = ui_text(root, &ui_font_semi_12, UI_DIM, "");
     lv_obj_set_pos(d.now, LBL_X, y + 6);
 
@@ -775,6 +782,11 @@ void display_ui_update(void)
             d.splash_shown = !!s.splash_off;
             pick_style(d.k_splash[0], !s.splash_off);
             pick_style(d.k_splash[1], s.splash_off);
+        }
+        if ((s.meter_hold_off == 1) != d.hold_shown) {
+            d.hold_shown = s.meter_hold_off == 1;
+            pick_style(d.k_hold[0], !d.hold_shown);
+            pick_style(d.k_hold[1], d.hold_shown);
         }
         if (lang_card_chosen(s.lang_card) != d.lang_shown) {
             d.lang_shown = lang_card_chosen(s.lang_card);

@@ -388,3 +388,4 @@ unreached: stop_usb
 unreached: lv_arc.c:* lv_calendar.c:* lv_calendar_header_arrow.c:* lv_calendar_header_dropdown.c:* lv_chart.c:*
     lv_checkbox.c:* lv_led.c:* lv_line.c:* lv_menu.c:* lv_roller.c:* lv_scale.c:* lv_slider.c:* lv_spinbox.c:*
     lv_spinner.c:* lv_switch.c:* lv_table.c:* lv_tabview.c:* lv_tileview.c:* lv_win.c:*
+vfo_ab_load: vfo_can                    # the saved VFO B looked at (app/radio_ui.c)

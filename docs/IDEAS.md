@@ -562,7 +562,7 @@ Status: In progress.
 
 ### VFO A and B
 
-Status: Planned. Found 2026-12-27 in Open705 (its #76); the comparison and the exact
+Status: Built 2026-12-28 for rc.3 (app/vfo_ab.h), radio check pending. Found 2026-12-27 in Open705 (its #76); the comparison and the exact
 steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md).
 
 ShackBox keeps a second frequency for SPLIT only. Wanted: VFO B with its
@@ -571,7 +571,7 @@ is, its limits checked on the transmit frequency.
 
 ### P.AMP on or off on VHF and UHF
 
-Status: Planned. Found 2026-12-27 in F4JGF's fork of Open705 (`fabb0fd`); the comparison and the exact
+Status: Built 2026-12-28 for rc.3 (drivers/radio.c vuhf_f24), radio check pending. Found 2026-12-27 in F4JGF's fork of Open705 (`fabb0fd`); the comparison and the exact
 steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md).
 
 Above HF our preamplifier is always on. F4JGF names the bits (byte 0 of
@@ -1988,7 +1988,7 @@ Status: In progress.
 
 ### Card folders made at every start
 
-Status: Planned.
+Status: Done (fs/sd_paths.c sdp_start, since beta.2).
 
 - Idea (Bruce, 2026-12-19): at every start, make every folder ShackBox
   uses on the card if it is missing (\IC-705\APPS, \IC-705\SAT,

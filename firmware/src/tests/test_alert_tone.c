@@ -42,5 +42,26 @@ int main(void)
     alert_tone_add(&t, y, ALERT_TONE_N);
     for (int i = 0; i < ALERT_TONE_N; i++)
         CHECK(i & 1 ? y[i] > 0 : y[i] < 0);
+    /* the short ones: over in time, at their level, soft at both ends */
+    for (int kind = ALERT_TONE_KEY; kind <= ALERT_TONE_OVER; kind++)
+        for (int level = 1; level <= 5; level++) {
+            int n = kind == ALERT_TONE_KEY ? 280 : 960, top = ALERT_TONE_PEAK * level / 5;
+
+            for (int i = 0; i < ALERT_TONE_N; i++)
+                y[i] = 0;
+            alert_tone_start_kind(&t, kind, level);
+            for (int i = 0; i < ALERT_TONE_N; i += 80)
+                alert_tone_add(&t, y + i, 80);
+            CHECK(!alert_tone_on(&t));
+            peak = 0;
+            for (int i = 0; i < ALERT_TONE_N; i++) {
+                int v = y[i] < 0 ? -y[i] : y[i];
+
+                peak = v > peak ? v : peak;
+                CHECK(i < n || !v);
+            }
+            CHECK(peak <= top && peak > top * 8 / 10);
+            CHECK(y[1] < top / 4 && y[n - 1] < top / 4);
+        }
     return check_done("test_alert_tone");
 }

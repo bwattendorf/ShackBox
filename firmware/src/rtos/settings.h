@@ -787,9 +787,17 @@ struct settings {
      * own line, together 4 bytes, and no other. 0 (every file before it, a
      * reset) must be the default, and any value harmless. The file ends
      * after the last line in use (settings.c file_size) */
-    uint8_t pad_j01[4];                   /* 972..975: job 01 */
-    uint8_t pad_j02[4];                   /* 976..979: job 02 */
-    uint8_t pad_j03[4];                   /* 980..983: job 03 */
+    /* 972..975: the beeps and the meters' peak (rc.3; job 01 used none) */
+    uint8_t meter_hold_off;               /* 972: SET > Display > Meter Peak Hold: 1 is OFF, anything else ON */
+    uint8_t beep_level;                   /* 973: SET > Function > Beep Level: 1..5 is 20..100 %, anything else OFF */
+    uint8_t standby_beep;                 /* 974: SET > DV Set > Standby Beep: 1 is ON, anything else OFF */
+    uint8_t pad_j01r;                     /* 975: reserved (0) */
+    /* 976..981: the VFO the radio is not on (rc.3, app/vfo_ab.h; jobs 02
+     * and 03 used none) */
+    uint32_t vfo_b_hz;                    /* 976: its frequency; 0 never set */
+    uint8_t vfo_b_mode;                   /* 980: its mode + 1; 0 none */
+    uint8_t vfo_sel;                      /* 981: 1: the radio is on VFO B, anything else A */
+    uint8_t pad_j03r[2];                  /* 982..983: reserved (0) */
     /* 984..987: job 04 (the station page's LOOK UP online, app/lookup_net.h) */
     uint8_t lookup_on;                    /* 984: LOOKUP_SAVED_ON is ON, anything else OFF */
     uint8_t pad_j04r[3];                  /* 985..987: job 04 reserved (0) */

@@ -466,7 +466,7 @@ enum str_id {
     STR_RADIO_FULL,
     STR_RADIO_NB,
     STR_RADIO_NR,
-    STR_RADIO_VFO_A,
+    STR_RADIO_VFO_COPY,
     STR_RADIO_VM_VFO,
     STR_RADIO_VM_MEM,
     STR_RADIO_VM_NONE,
@@ -622,7 +622,6 @@ enum str_id {
     STR_DISP_30MIN,
     STR_DISP_60MIN,
     STR_DISP_METER_PEAK_HOLD,
-    STR_DISP_OPENING_MSG,
     STR_DISP_BACKLIGHT_AT_100,
     STR_DISP_BACKLIGHT_AT_0,
     STR_DISP_LCD_BACKLIGHT,
@@ -630,7 +629,6 @@ enum str_id {
     STR_DISP_SCREEN_SAVER,
     STR_DISP_START_SCREEN,
     STR_DISP_ON,
-    STR_DISP_NOT_YET,
     STR_DISP_NOW_PWM_LIGHT_SENSOR,
     STR_DISP_THEME,
     STR_DISP_EDIT,
@@ -1194,7 +1192,6 @@ enum str_id {
     STR_CS_MY_STATION_S,
     STR_CS_NOT_SET,
     STR_DVSET_STANDBY_BEEP,
-    STR_DVSET_NOT_YET_NO_BEEP,
     STR_DVSET_RX_CS_SPEED,
     STR_DVSET_NOT_YET_NO_RX,
     STR_DVSET_DV_AUTO_DETECT,
@@ -4011,7 +4008,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2711
+#define STR_N_BASE 2708
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4475,7 +4472,7 @@ enum str_id {
 #define STR_RADIO_FULL_EN "FULL"
 #define STR_RADIO_NB_EN "NB"
 #define STR_RADIO_NR_EN "NR"
-#define STR_RADIO_VFO_A_EN "VFO A"
+#define STR_RADIO_VFO_COPY_EN "copy"
 #define STR_RADIO_VM_VFO_EN "VFO"
 #define STR_RADIO_VM_MEM_EN "Memory %d"
 #define STR_RADIO_VM_NONE_EN "No memory channels to recall"
@@ -4631,7 +4628,6 @@ enum str_id {
 #define STR_DISP_30MIN_EN "30min"
 #define STR_DISP_60MIN_EN "60min"
 #define STR_DISP_METER_PEAK_HOLD_EN "Meter Peak Hold"
-#define STR_DISP_OPENING_MSG_EN "Opening Msg."
 #define STR_DISP_BACKLIGHT_AT_100_EN "Backlight: at 100%"
 #define STR_DISP_BACKLIGHT_AT_0_EN "Backlight: at 0%"
 #define STR_DISP_LCD_BACKLIGHT_EN "LCD Backlight"
@@ -4639,7 +4635,6 @@ enum str_id {
 #define STR_DISP_SCREEN_SAVER_EN "Screen Saver"
 #define STR_DISP_START_SCREEN_EN "Start screen"
 #define STR_DISP_ON_EN "ON"
-#define STR_DISP_NOT_YET_EN "not yet"
 #define STR_DISP_NOW_PWM_LIGHT_SENSOR_EN "Now: %d%% (PWM %u), light sensor %u"
 #define STR_DISP_THEME_EN "Theme"
 #define STR_DISP_EDIT_EN "EDIT"
@@ -5203,7 +5198,6 @@ enum str_id {
 #define STR_CS_MY_STATION_S_EN "My Station's"
 #define STR_CS_NOT_SET_EN "not set"
 #define STR_DVSET_STANDBY_BEEP_EN "Standby Beep"
-#define STR_DVSET_NOT_YET_NO_BEEP_EN "not yet (no beep sound is made)"
 #define STR_DVSET_RX_CS_SPEED_EN "RX>CS Speed"
 #define STR_DVSET_NOT_YET_NO_RX_EN "not yet (no RX>CS list here)"
 #define STR_DVSET_DV_AUTO_DETECT_EN "DV Auto Detect"
@@ -8478,7 +8472,7 @@ static const char *const lang_key_names[STR_N] = {
     "RADIO_FULL",
     "RADIO_NB",
     "RADIO_NR",
-    "RADIO_VFO_A",
+    "RADIO_VFO_COPY",
     "RADIO_VM_VFO",
     "RADIO_VM_MEM",
     "RADIO_VM_NONE",
@@ -8634,7 +8628,6 @@ static const char *const lang_key_names[STR_N] = {
     "DISP_30MIN",
     "DISP_60MIN",
     "DISP_METER_PEAK_HOLD",
-    "DISP_OPENING_MSG",
     "DISP_BACKLIGHT_AT_100",
     "DISP_BACKLIGHT_AT_0",
     "DISP_LCD_BACKLIGHT",
@@ -8642,7 +8635,6 @@ static const char *const lang_key_names[STR_N] = {
     "DISP_SCREEN_SAVER",
     "DISP_START_SCREEN",
     "DISP_ON",
-    "DISP_NOT_YET",
     "DISP_NOW_PWM_LIGHT_SENSOR",
     "DISP_THEME",
     "DISP_EDIT",
@@ -9206,7 +9198,6 @@ static const char *const lang_key_names[STR_N] = {
     "CS_MY_STATION_S",
     "CS_NOT_SET",
     "DVSET_STANDBY_BEEP",
-    "DVSET_NOT_YET_NO_BEEP",
     "DVSET_RX_CS_SPEED",
     "DVSET_NOT_YET_NO_RX",
     "DVSET_DV_AUTO_DETECT",

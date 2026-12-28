@@ -26,6 +26,9 @@ extern void (*volatile voc_tick_hook)(void);
  * mode: over the voice while one plays, else alone. Never while the radio
  * sends (dropped, not put off). Any task. */
 void voc_alert_beep(void);
+/* one of beep.h's (ALERT_TONE_KEY, _OVER) at @level 1..5; left out while
+ * another beep is on */
+void voc_beep(int kind, int level);
 
 /* 1 while this task runs a console bench ("voc bench", "voc xbench"): it
  * feeds no transmitter then, so the hotspot asks for none (hotspot.c

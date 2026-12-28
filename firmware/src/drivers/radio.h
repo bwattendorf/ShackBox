@@ -39,7 +39,7 @@ enum { RADIO_PAMP1, RADIO_PAMP2, RADIO_PAMP_OFF, RADIO_ATT, RADIO_PREAMPS };
 enum { RADIO_AGC_FAST, RADIO_AGC_MID, RADIO_AGC_SLOW };
 /* for radio_func_ok() */
 enum { RADIO_FUNC_PREAMP, RADIO_FUNC_NB, RADIO_FUNC_NR, RADIO_FUNC_NOTCH, RADIO_FUNC_AGC,
-       RADIO_FUNC_FILTER };
+       RADIO_FUNC_FILTER, RADIO_FUNC_ATT };    /* PREAMP: V/UHF too, there P.AMP1 (on) or OFF; ATT and P.AMP2: HF's */
 
 struct radio_state {
     volatile uint32_t hz;               /* tuned frequency as shown, 0 before the first radio_set() */
@@ -112,7 +112,7 @@ void radio_filter(int f);               /* 0 the widest .. count-1, kept per mod
 int radio_filter_count(int mode);       /* the filters @mode has, widest first */
 int radio_filter_ok(int mode, int f);   /* @f can be chosen (the wide SSB ones: our DSP) */
 void radio_agc(int a);                  /* RADIO_AGC_FAST .. SLOW, kept per mode */
-void radio_preamp(int p);               /* RADIO_PAMP1 .. RADIO_ATT, kept per band (HF) */
+void radio_preamp(int p);               /* RADIO_PAMP1 .. RADIO_ATT, kept per band; V/UHF: P.AMP1 (on) or OFF */
 void radio_funcs(int nb, int nr, int notch);    /* 0 off, 1 on, -1 as it is */
 int radio_mode_filter(int mode);       /* the filter @mode is on, or will be (-1 none) */
 /* @mode's filter (-1: as it is) and AGC (-1: as it is) kept for the next

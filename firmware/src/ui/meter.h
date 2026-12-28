@@ -37,6 +37,17 @@ struct ui_meter {
     int id_ma;                          /* the drain current, mA */
 };
 
+/* SET > Display > Meter Peak Hold: the highest reading of the last
+ * UI_METER_HOLD_MS stays marked, on this meter and the analog one (smeter.h) */
+#define UI_METER_HOLD_MS 1000
+extern bool ui_meter_hold;              /* true at the start; set from the settings */
+struct ui_peak {
+    int pos;                            /* 0..1000, -1 none */
+    uint32_t at;                        /* lv_tick_get() when it was reached */
+};
+/* the reading @pos now (-1 none): 1 if the peak to draw changed */
+int ui_peak_feed(struct ui_peak *p, int pos, uint32_t now);
+
 lv_obj_t *ui_meter_create(lv_obj_t *parent, int x, int y);
 /* Show @m; redraws only when a bar or the scales change */
 void ui_meter_set(lv_obj_t *meter, const struct ui_meter *m);

@@ -43,6 +43,7 @@ void radio_ui_filter_text(char *out, int size);
 struct settings;
 /* what the radio is on, into @s: as the station to start on, and as the
  * band key's place to go back to. Any task. */
+void radio_ui_vfo_load(const struct settings *s);      /* VFO B as saved (vfo_ab.h), once at the start */
 void radio_ui_remember(struct settings *s);
 /* the CW keyer's settings (radio_key, drivers/radio.h) into the saved
  * settings, all of them (keyer_saved) */

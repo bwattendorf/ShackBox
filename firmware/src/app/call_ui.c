@@ -22,6 +22,7 @@
 #include "nt.h"
 #include "call_rx.h"
 #include "call_ui.h"
+#include "beep.h"
 #include "dials.h"
 #include "ids.h"
 #include "cp_call.h"
@@ -1084,6 +1085,8 @@ void call_ui_update(uint32_t hz, int dv, int sig_db)
         if (!ended.have_ids && !ended.text[CALL_T_SRC][0])
             continue;                   /* nothing decoded of it: nothing to keep */
         call_alert_rx(&ended, hz);      /* one that was over before the screen's turn */
+        if (!ended.net && !hotspot_takes_rf())
+            beep_over();                /* SET > DV Set > Standby Beep (beep.h) */
         call_log_make(&ended, hz, ended.start_ms == peak_of ? peak : -128, &e);
         call_path_keep(&e, shift_on(&e), ended.net || nt_is_on() || hotspot_takes_rf());
         call_log_add(&e);

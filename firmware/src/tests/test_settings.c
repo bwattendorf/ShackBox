@@ -3913,9 +3913,15 @@ static void test_job_block(void)
     CHECK_EQ((int)offsetof(struct settings, pad_j##n), AT + 4 * (1##n - 101)); \
     CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j##n, 4)
     /* a job puts its own fields' checks in place of its line */
-    AT_JOB(01);
-    AT_JOB(02);
-    AT_JOB(03);
+    /* job 01's line: the meters' peak and the beeps (app/beep.h) */
+    CHECK_EQ((int)offsetof(struct settings, meter_hold_off), AT);
+    CHECK_EQ((int)offsetof(struct settings, beep_level), AT + 1);
+    CHECK_EQ((int)offsetof(struct settings, standby_beep), AT + 2);
+    CHECK_EQ((int)offsetof(struct settings, pad_j01r), AT + 3);
+    CHECK_EQ((int)offsetof(struct settings, vfo_b_hz), AT + 4);         /* jobs 02 and 03's lines: VFO B */
+    CHECK_EQ((int)offsetof(struct settings, vfo_b_mode), AT + 8);
+    CHECK_EQ((int)offsetof(struct settings, vfo_sel), AT + 9);
+    CHECK_EQ((int)offsetof(struct settings, pad_j03r), AT + 10);
     /* job 04 (app/lookup_net.h) took its line: LOOK UP online */
     CHECK_EQ((int)offsetof(struct settings, lookup_on), AT + 12);
     CHECK_EQ((int)offsetof(struct settings, pad_j04r), AT + 13);

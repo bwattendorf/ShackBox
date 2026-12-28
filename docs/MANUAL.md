@@ -1294,7 +1294,7 @@ The rows, top to bottom:
 | REF Adjust | Opens REF ADJUST: trims the radio's frequency reference against the strongest station (START, STOP, SAVE) | Tested on the radio (earlier build) |
 | MAIN Dial Auto TS | The dial's speed-up | Tested on the radio (earlier build) |
 | Auto Power OFF | Switches off after a time with no use | Tested on the radio (earlier build) |
-| Beep Level, Screen Capture | Greyed: "not yet" | - |
+| Beep Level | A short beep at each key and touch: OFF (the default), 20, 40, 60, 80, 100 %, at the AF volume. Outside the digital voice modes it takes the place of the received sound for that moment. Never transmitted | Tested on a computer only |
 | **Transmit** | The master transmit switch, OFF until you turn it on, then kept as you left it ([Safety first](#2-safety-first)) | Transmit: bench only |
 | **Max TX Power (DC)** | The power ceiling: 100 % on a new install (a saved value is kept); steps 1, 2, 5, 10, 25, 50, 100 % | Transmit: bench only |
 | **Max TX Power (Batt)** | The ceiling without external DC: 50 % (5 W) at most and by default; steps 1, 2, 5, 10, 25, 50 % | Tested on a computer only |
@@ -1401,7 +1401,8 @@ needs ("No DMR ID: SET > DV My Station"). From Open705.
 
 #### SET > DV Set and SET > DV Repeater Monitor Set
 
-DV Set: Digital SQL (OFF, CSQL, CODE), the RX History choice and what was
+DV Set: **Standby Beep** (OFF by default: one short beep when the other
+station's over has ended, tested on a computer only), Digital SQL (OFF, CSQL, CODE), the RX History choice and what was
 last received; several stock rows say "not yet". Sending needs SET > Function > Transmit ON. DV Repeater Monitor Set listens on
 a repeater's input (Input shift, LISTEN INPUT, BACK TO OUTPUT). Status:
 **PC-tested, radio check pending**.
@@ -1424,8 +1425,9 @@ USB Audio lines: PC-tested, radio check pending.
 #### SET > Display
 
 LCD Backlight (a level, or AUTO from the light sensor), Screen Saver (OFF,
-15, 30, 60 min), Opening Msg., **Start screen** (shows `SPLASH.BMP` for 2 s
-at start; OFF leaves it out), Meter Peak Hold, **Theme** with EDIT (see
+15, 30, 60 min), **Start screen** (shows `SPLASH.BMP` for 2 s
+at start; OFF leaves it out), **Meter Peak Hold** (ON by default: the
+highest reading of the last second stays marked on the meter), **Theme** with EDIT (see
 [Themes](#themes)), **Start-up Morse**, and **Language** (English, or the
 card's `LANG.TXT`: see [Japanese language pack](#japanese-language-pack)).
 Status: **Tested on the radio** (earlier build); themes and Language:
@@ -4006,6 +4008,25 @@ stock IC-705's.
 - Status: built and host-tested; the 100 Hz tone was seen on the bench
   2026-12-24. Decoding by another radio, DCS, the burst and tone scan are
   still to be checked on the bench.
+
+**VFO A and VFO B**
+
+- The radio is on one VFO; the other keeps its own frequency and mode, also
+  over a power-off. The top right of the main screen says which one is on
+  and, under the tuning step, where the other one is.
+- **FUNCTION > A/B** changes over. **FUNCTION > A=B** copies the one in use
+  into the other.
+- With SPLIT on, A/B exchanges the receive and the transmit frequency.
+- From a memory channel, A/B first goes back to the VFO. It does nothing
+  while transmitting.
+- Status: tested on a computer only.
+
+**Preamplifier on VHF and UHF**
+
+- **FUNCTION > P.AMP** turns the preamplifier on (the default) or off on
+  VHF and UHF, for receive only, until the radio is switched off. On HF it
+  steps through P.AMP1, P.AMP2, OFF and ATT as before.
+- Status: tested on a computer only.
 
 **dTX (XIT) and SPLIT**
 

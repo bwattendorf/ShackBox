@@ -148,13 +148,13 @@ int radio_mode_ok(int mode, uint32_t hz)
     return mode >= 0 && mode < RADIO_MODES && mode != RADIO_CWR && radio_can_tune(hz);
 }
 
-static uint8_t mode_filter[RADIO_MODES], mode_agc[RADIO_MODES], hf_pre[HF_TOP_BAND + 1];
+static uint8_t mode_filter[RADIO_MODES], mode_agc[RADIO_MODES], hf_pre[HF_TOP_BAND + 1], vuhf_off[2];
 
 /* P.AMP per band, as radio.c: OFF below 11 MHz, P.AMP1 above */
 static int preamp_of(int band)
 {
     if (band < 0 || band > HF_TOP_BAND)
-        return RADIO_PAMP1;
+        return band > HF_TOP_BAND && vuhf_off[band == 28] ? RADIO_PAMP_OFF : RADIO_PAMP1;
     if (!hf_pre[band])
         return band >= 9 ? RADIO_PAMP1 : RADIO_PAMP_OFF;
     return hf_pre[band] - 1;
@@ -227,6 +227,8 @@ static int agc_of(int mode)
 int radio_func_ok(int func, int mode)
 {
     if (func == RADIO_FUNC_PREAMP)
+        return radio.band >= 0;
+    if (func == RADIO_FUNC_ATT)
         return radio.band >= 0 && radio.band <= HF_TOP_BAND;
     if (RADIO_MODE_DV(mode))
         return 0;
@@ -346,7 +348,13 @@ void radio_preamp(int p)
 {
     if (!radio.rx || p < 0 || p >= RADIO_PREAMPS || !radio_func_ok(RADIO_FUNC_PREAMP, radio.mode))
         return;
-    hf_pre[radio.band] = (uint8_t)(p + 1);
+    if (radio.band > HF_TOP_BAND) {
+        if (p != RADIO_PAMP1 && p != RADIO_PAMP_OFF)
+            return;
+        vuhf_off[radio.band == 28] = p == RADIO_PAMP_OFF;
+    } else {
+        hf_pre[radio.band] = (uint8_t)(p + 1);
+    }
     radio.preamp = p;
 }
 
@@ -659,7 +667,7 @@ static int fox_db(uint32_t hz)
     de = (gps.lon_e6 / 1e6 - fox.lon) * 111195.0 * cos(fox.lat * M_PI / 180);
     d = sqrt(dn * dn + de * de);
     db = 40 - 20 * log10((d < 10 ? 10 : d) / 10) + (noise(7) - 3);
-    if (radio.preamp == RADIO_ATT && radio_func_ok(RADIO_FUNC_PREAMP, radio.mode))
+    if (radio.preamp == RADIO_ATT && radio_func_ok(RADIO_FUNC_ATT, radio.mode))
         db -= 20;
     db -= 20 * log10(255.0 / (radio.rf_gain > 0 ? radio.rf_gain : 1));
     return db < -54 ? -54 : db > 60 ? 60 : (int)db;

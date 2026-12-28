@@ -99,6 +99,7 @@
 #include "mem_extra.h"
 #include "memory.h"
 #include "vm_core.h"
+#include "vfo_ab.h"
 #include "duplex.h"
 #include "ssb_rx.h"
 #include "remote.h"
@@ -1089,10 +1090,84 @@ static void open_filter_popup(void)
  * DUP and REV after those (drivers/duplex.h): DUP steps SIMPLEX -> DUP- ->
  * DUP+ (saved), REV listens on the input. In FM TONE in COMP's place
  * (drivers/tone_sql.h): OFF -> TONE -> TSQL -> DTCS (saved) */
-enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_COMP, F_CALL, F_HISTORY, F_BKIN, F_SPLIT, F_DUP, F_REV, F_TONE, F_LOG, F_WX, F_COUNT };
+enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_COMP, F_CALL, F_HISTORY, F_BKIN, F_SPLIT, F_DUP, F_REV, F_TONE, F_LOG, F_WX, F_AB, F_AEQB, F_COUNT };
 static const uint16_t preamp_names[RADIO_PREAMPS] = { STR_RADIO_P_AMP1, STR_RADIO_P_AMP2, STR_RADIO_OFF, STR_RADIO_ATT };
 static int func_state[F_COUNT];         /* what the popup shows */
 static int func_tiles[UI_FUNC_MAX], func_n;     /* the popup's tiles: F_* */
+
+/* ---- VFO A and B (vfo_ab.h) */
+static struct vfo_ab vfos;
+static int key_mic_vm(void);
+static int on_memory(void);
+
+static int vfo_can(uint32_t hz, int mode)
+{
+    return radio_can_tune(hz) && mode < RADIO_MODES && radio_mode_ok(mode, hz);
+}
+
+void radio_ui_vfo_load(const struct settings *s)
+{
+    vfo_ab_load(&vfos, s->vfo_b_hz, s->vfo_b_mode, s->vfo_sel, vfo_can);
+}
+
+static int vfo_put(struct settings *s, void *arg)
+{
+    (void)arg;
+    s->vfo_b_hz = vfos.hz;
+    s->vfo_b_mode = (uint8_t)(vfos.hz ? vfos.mode + 1 : 0);
+    s->vfo_sel = (uint8_t)vfos.on_b;
+    return 1;
+}
+
+/* the frequency A/B would go to: SPLIT's transmit one, else the other VFO's */
+static uint32_t vfo_other_hz(void)
+{
+    return txfreq_split() && txfreq_split_hz() ? txfreq_split_hz() : vfos.hz;
+}
+
+/* A/B, or A=B with @copy. Not while the radio sends or a code plug's
+ * channel has it; from a memory channel A/B only goes back to the VFO */
+static void vfo_key(int copy)
+{
+    uint32_t hz = tuned();
+    int mode = tuned_mode();
+    char t[24];
+
+    if (!radio.rx || !hz)
+        return;
+    if (radio_tx.on) {
+        menu_ui_note(tr(STR_CP_TRANSMITTING));
+        return;
+    }
+    if (not_now(cp_tune_stay()))
+        return;
+    if (on_memory()) {
+        key_mic_vm();
+        return;
+    }
+    if (copy) {
+        vfo_ab_copy(&vfos, hz, mode);
+        settings_update(vfo_put, 0);
+        menu_ui_note("A=B");
+        return;
+    }
+    if (txfreq_split() && txfreq_split_hz()) {          /* receive and transmit exchanged */
+        uint32_t to = txfreq_split_hz();
+
+        if (!vfo_can(to, mode) || txfreq_set_split_hz(hz))
+            return;
+        txfreq_keep();
+        vfos.on_b = !vfos.on_b;
+        mode = -1;
+        hz = to;
+    } else {
+        vfo_ab_swap(&vfos, &hz, &mode);
+    }
+    settings_update(vfo_put, 0);
+    radio_request(hz, mode);
+    lv_snprintf(t, sizeof t, "VFO %s", vfos.on_b ? "B" : "A");
+    menu_ui_note(t);
+}
 
 static void func_item(int i, struct ui_func_item *it)
 {
@@ -1171,9 +1246,23 @@ static void func_item(int i, struct ui_func_item *it)
         it->on = false;
         return;
     }
+    if (i == F_AB || i == F_AEQB) {     /* the two VFOs (vfo_ab.h); keys nothing */
+        static char other[16];
+        uint32_t hz = vfo_other_hz();
+
+        it->name = i == F_AB ? "A/B" : "A=B";
+        it->enabled = radio.rx;
+        if (i == F_AB && hz)
+            lv_snprintf(other, sizeof other, "%s %lu.%03lu", vfos.on_b ? "A" : "B", (unsigned long)(hz / 1000000),
+                        (unsigned long)(hz % 1000000 / 1000));
+        it->value = i == F_AEQB ? tr(STR_RADIO_VFO_COPY) : hz ? other : vfos.on_b ? "A" : "B";
+        it->on = false;
+        return;
+    }
     it->enabled = radio.rx && radio_func_ok(func[i], radio.mode);
     if (i == F_PREAMP) {
-        it->value = tr_id(preamp_names[v]);
+        it->value = radio_func_ok(RADIO_FUNC_ATT, radio.mode) ? tr_id(preamp_names[v])
+                  : v == RADIO_PAMP_OFF ? tr(STR_RADIO_OFF) : tr(STR_RADIO_ON);         /* V/UHF: one preamp */
         it->on = v != RADIO_PAMP_OFF;
     } else {
         it->value = v ? (i == F_NOTCH ? tr(STR_RADIO_AUTO) : tr(STR_RADIO_ON)) : tr(STR_RADIO_OFF);
@@ -1187,6 +1276,11 @@ static void func_tapped(int tile)
     struct ui_func_item it;
     int i = func_tiles[tile];
 
+    if (i == F_AB || i == F_AEQB) {
+        ui_popup_close();
+        vfo_key(i == F_AEQB);
+        return;
+    }
     if (i == F_HISTORY) {
         call_ui_history_open();         /* closes the popup */
         return;
@@ -1230,7 +1324,10 @@ static void func_tapped(int tile)
         func_state[i] = (func_state[i] + 1) % CALL_SHOW_N;
         call_ui_set_show(func_state[i]);
     } else if (i == F_PREAMP) {
-        func_state[i] = (func_state[i] + 1) % RADIO_PREAMPS;
+        if (radio_func_ok(RADIO_FUNC_ATT, radio.mode))
+            func_state[i] = (func_state[i] + 1) % RADIO_PREAMPS;
+        else                            /* V/UHF: on or off */
+            func_state[i] = func_state[i] == RADIO_PAMP_OFF ? RADIO_PAMP1 : RADIO_PAMP_OFF;
         radio_want_preamp = func_state[i];
     } else if (i == F_TONE) {           /* OFF -> TONE -> TSQL -> DTCS -> OFF */
         struct tone_cfg c = radio_tone;
@@ -1303,6 +1400,8 @@ static void open_func_popup(void)
         func_tiles[func_n++] = F_DUP;
         func_tiles[func_n++] = F_REV;
     }
+    func_tiles[func_n++] = F_AB;
+    func_tiles[func_n++] = F_AEQB;
     func_tiles[func_n++] = F_LOG;       /* last, so the other tiles keep their places */
     func_tiles[func_n++] = F_WX;        /* the WEATHER page shortcut */
     for (int t = 0; t < func_n; t++)
@@ -2095,10 +2194,10 @@ static void get(int bind, struct ui_value *v)
     /* the functions' tags, as stock: each its text while on, else nothing */
     case B_TAG_PAMP: case B_TAG_NB: case B_TAG_NR: case B_TAG_ATT: case B_TAG_AGC: case B_TAG_SPLIT: {
         static const uint16_t agc_tags[3] = { STR_RADIO_AGC_F, STR_RADIO_AGC_M, STR_RADIO_AGC_S };
-        int hf = radio.rx && radio_func_ok(RADIO_FUNC_PREAMP, radio.mode);
+        int hf = radio.rx && radio_func_ok(RADIO_FUNC_ATT, radio.mode);
 
         switch (bind) {
-        case B_TAG_PAMP: v->text = !hf || radio.preamp > RADIO_PAMP2 ? ""
+        case B_TAG_PAMP: v->text = !radio.rx || radio.preamp > RADIO_PAMP2 ? "" : !hf ? tr(STR_RADIO_P_AMP)
                                    : radio.preamp == RADIO_PAMP2 ? tr(STR_RADIO_P_AMP2) : tr(STR_RADIO_P_AMP1); break;
         case B_TAG_NB:   v->text = radio.nb && radio_func_ok(RADIO_FUNC_NB, radio.mode) ? tr(STR_RADIO_NB) : ""; break;
         case B_TAG_NR:   v->text = radio.nr && radio_func_ok(RADIO_FUNC_NR, radio.mode) ? tr(STR_RADIO_NR) : ""; break;
@@ -2133,7 +2232,7 @@ static void get(int bind, struct ui_value *v)
             lv_snprintf(text, sizeof text, tr(STR_CP_ON), cp_tune_channel()->ch);
             v->text = text;
         } else {
-            v->text = tr(STR_RADIO_VFO_A);
+            v->text = vfos.on_b ? "VFO B" : "VFO A";
         }
         break;
     case B_BAND:     v->text = radio_ui_band_label(tuned()); break;
@@ -2276,7 +2375,14 @@ static void get(int bind, struct ui_value *v)
         break;
     }
     case B_KEY_SPAN: v->text = span_khz() ? span_text(span_khz()) : "-", v->enabled = radio.rx; break;
-    case B_KEY_VFO:  v->text = "A", v->enabled = false; break;
+    case B_OTHER_VFO:                   /* "B 146.520": the one the radio is not on */
+        text[0] = 0;
+        if (vfos.hz && !cp_tune_channel())
+            lv_snprintf(text, sizeof text, "%s %lu.%03lu", vfos.on_b ? "A" : "B", (unsigned long)(vfos.hz / 1000000),
+                        (unsigned long)(vfos.hz % 1000000 / 1000));
+        v->text = text;
+        break;
+    case B_KEY_VFO:  v->text = vfos.on_b ? "B" : "A", v->enabled = radio.rx; break;
     case B_RIT:                         /* "RIT +0.02", "dTX +0.02", both "R+dTX", kHz, as stock; empty when off */
         if (offset_on()) {
             int r = rit_now(), a = r < 0 ? -r : r;
@@ -2753,6 +2859,11 @@ static int key_mic_dn(void)
  * particular channel. */
 static struct vm vm_state = { 0, -1, 0, 0 };
 static struct mem_extra_vfo vm_vfo;
+
+static int on_memory(void)
+{
+    return vm_state.on_mem;
+}
 
 static int key_mic_vm(void)
 {

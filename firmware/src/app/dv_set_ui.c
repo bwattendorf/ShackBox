@@ -18,7 +18,6 @@
 
 /* stock's items with nothing behind them yet, and why */
 static const uint16_t not_yet[][2] = {
-    { STR_DVSET_STANDBY_BEEP, STR_DVSET_NOT_YET_NO_BEEP },
     { STR_DVSET_RX_CS_SPEED, STR_DVSET_NOT_YET_NO_RX },
     { STR_DVSET_DV_AUTO_DETECT, STR_DVSET_NOT_YET_FM_IS },
     { STR_DVSET_DV_FAST_DATA, STR_DVSET_NOT_YET_VOICE_FRAMES },
@@ -26,9 +25,9 @@ static const uint16_t not_yet[][2] = {
 
 static struct {
     lv_obj_t *root;
-    lv_obj_t *k_sql[3], *k_hist[2], *my, *seen;
+    lv_obj_t *k_sql[3], *k_hist[2], *k_beep[2], *my, *seen;
     void (*exit)(void);
-    int sql_shown, hist_shown, my_sql_shown;
+    int sql_shown, hist_shown, beep_shown, my_sql_shown;
     char my_shown[16];
     uint32_t seen_sum;                  /* what the "Received" line was drawn from */
 } d;
@@ -86,6 +85,15 @@ static void on_hist(lv_event_t *e)
     settings_set(&s);
 }
 
+static void on_beep(lv_event_t *e)
+{
+    struct settings s;
+
+    settings_get(&s);
+    s.standby_beep = (uint8_t)(intptr_t)lv_event_get_user_data(e);      /* beep.h beep_over */
+    settings_set(&s);
+}
+
 static lv_obj_t *key(int x, int y, lv_event_cb_t cb, intptr_t id, const char *name)
 {
     lv_obj_t *k = ui_box(d.root, x, y, KEY_W, KEY_H);
@@ -114,7 +122,7 @@ void dv_set_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
     d.root = root;
     d.exit = exit;
-    d.sql_shown = d.hist_shown = -1;
+    d.sql_shown = d.hist_shown = d.beep_shown = -1;
     d.my_sql_shown = -1;                /* the MY line drawn the first time */
     d.seen_sum = ~0u;
 
@@ -137,15 +145,20 @@ void dv_set_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     d.k_hist[0] = key(VAL_X, y, on_hist, 0, tr(STR_DVSET_ALL));
     d.k_hist[1] = key(VAL_X + 76, y, on_hist, 1, tr(STR_DVSET_LATEST));
     label(VAL_X + 152, y + 6, &ui_font_semi_12, UI_DIM, tr(STR_DVSET_ONE_LINE_A_CALLER));
-    y += 32;
+    y += 29;
+
+    label(LBL_X, y + 5, &ui_font_semi_14, UI_DIM, tr(STR_DVSET_STANDBY_BEEP));     /* the other's over has ended */
+    d.k_beep[0] = key(VAL_X, y, on_beep, 0, tr(STR_DVSET_OFF));
+    d.k_beep[1] = key(VAL_X + 76, y, on_beep, 1, tr(STR_DISP_ON));
+    y += 30;
 
     label(LBL_X, y, &ui_font_semi_14, UI_DIM, tr(STR_DVSET_RECEIVED));
     d.seen = label(VAL_X, y + 1, &ui_font_semi_12, UI_FG, "");
     y += 22;
 
-    for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += 18) {
-        label(LBL_X, y, &ui_font_semi_14, UI_FAINT, tr_id(not_yet[i][0]));
-        label(VAL_X, y + 1, &ui_font_semi_12, UI_FAINT, tr_id(not_yet[i][1]));
+    for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += 15) {
+        label(LBL_X, y, &ui_font_semi_12, UI_FAINT, tr_id(not_yet[i][0]));
+        label(VAL_X, y, &ui_font_semi_12, UI_FAINT, tr_id(not_yet[i][1]));
     }
     y += 4;
     label(LBL_X, y, &ui_font_semi_12, UI_FAINT, tr(STR_DVSET_BK_EMR_DV_DATA));
@@ -192,6 +205,11 @@ void dv_set_ui_update(void)
         d.hist_shown = s.dv_rx_latest;
         pick_style(d.k_hist[0], !s.dv_rx_latest);
         pick_style(d.k_hist[1], s.dv_rx_latest != 0);
+    }
+    if ((s.standby_beep == 1) != d.beep_shown) {
+        d.beep_shown = s.standby_beep == 1;
+        pick_style(d.k_beep[0], !d.beep_shown);
+        pick_style(d.k_beep[1], d.beep_shown);
     }
     dv_set_ui_my(&s, my, sizeof my);
     if (!same(my, d.my_shown) || s.dv_dsql != d.my_sql_shown) {

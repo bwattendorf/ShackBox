@@ -67,6 +67,8 @@
         { "type": "label", "font": "bold_16", "color": "fg", "align": "top_right",
           "x": -6, "y": 54, "bind": "vfo" },
         { "type": "label", "style": "side", "align": "top_right", "x": -6, "y": 70, "bind": "step" },
+        { "type": "label", "font": "semi_12", "color": "dim", "align": "top_right",
+          "x": -6, "y": 88, "bind": "other_vfo" },
 
         // the scope at its normal size: the frequency and the meter
         { "type": "panel", "x": 0, "y": 41, "w": 480, "h": 103, "bg": "none", "bind": "scope_normal",

@@ -578,10 +578,23 @@ static void vuhf_tune_dacs(uint32_t khz, uint8_t *ch2, uint8_t *ch3)
  * hf_pre[] means "not chosen yet": the default. */
 static uint8_t hf_pre[HF_TOP_BAND + 1];
 
+/* V/UHF's preamplifier, on or off (on the default): byte 0 of the 24-bit
+ * frame, bit 4 on VHF (records 25..27), bit 3 on UHF (28), as F4JGF read
+ * stock 1.40 (their fork of Open705, fabb0fd, MIT). Receive only: transmit
+ * sends a 24-bit frame of its own (tx_on). [not yet tried on a radio] */
+static uint8_t vuhf_off[2];             /* [UHF] */
+
+static uint8_t vuhf_f24(int band)
+{
+    uint8_t b = band == 25 ? 0x90 : band == 28 ? 0x28 : 0x50;
+
+    return vuhf_off[band == 28] ? (uint8_t)(b & ~(band == 28 ? 0x08 : 0x10)) : b;
+}
+
 static int preamp_of(int band)
 {
     if (band < 0 || band > HF_TOP_BAND)
-        return RADIO_PAMP1;             /* V/UHF: fixed, see front_end() */
+        return band > HF_TOP_BAND && vuhf_off[band == 28] ? RADIO_PAMP_OFF : RADIO_PAMP1;
     if (!hf_pre[band])
         return band >= 9 ? RADIO_PAMP1 : RADIO_PAMP_OFF;
     return hf_pre[band] - 1;
@@ -712,7 +725,7 @@ static void front_end(int band, uint32_t hz)
         f40[2] = 0x21;
         f40[3] = band == 28 ? 0x12 : 0x14;
         f40[4] = band == 28 ? 0x7A : 0x4A;
-        f24[0] = band == 25 ? 0x90 : band == 28 ? 0x28 : 0x50;
+        f24[0] = vuhf_f24(band);
         if (band == 25)
             ch2 = wfm_tune_dac(hz / 1000);
         else
@@ -938,7 +951,9 @@ static int agc_of(int mode)
 int radio_func_ok(int func, int mode)
 {
     if (func == RADIO_FUNC_PREAMP)
-        return radio.band >= 0 && radio.band <= HF_TOP_BAND;   /* V/UHF: not known yet */
+        return radio.band >= 0;
+    if (func == RADIO_FUNC_ATT)
+        return radio.band >= 0 && radio.band <= HF_TOP_BAND;
     if (RADIO_MODE_DV(mode))
         return 0;                       /* none of the rest: the DSP's receiver does it all */
     switch (func) {
@@ -1426,7 +1441,7 @@ void radio_agc(int a)
 
 /* P.AMP1, P.AMP2, OFF or ATT on the HF band record the radio is on: the
  * 40-bit frame, 27, the mute pulse, as the stock P.AMP key (DSP.md
- * "Preamp") [VM] */
+ * "Preamp") [VM]. On V/UHF P.AMP1 (on) or OFF: the 24-bit frame alone */
 void radio_preamp(int p)
 {
     int band = radio.band;
@@ -1434,9 +1449,20 @@ void radio_preamp(int p)
 
     if (!radio.rx || p < 0 || p >= RADIO_PREAMPS || !radio_func_ok(RADIO_FUNC_PREAMP, radio.mode))
         return;
+    if (band > HF_TOP_BAND) {
+        if (p != RADIO_PAMP1 && p != RADIO_PAMP_OFF)
+            return;
+        vuhf_off[band == 28] = p == RADIO_PAMP_OFF;
+        rx_f24[0] = vuhf_f24(band);     /* and after a transmission (tx_off) */
+        rf_frame(RF_FRAME24, rx_f24);
+        mute_pulse();
+        radio.preamp = p;
+        return;
+    }
     hf_pre[band] = (uint8_t)(p + 1);
     hf_frame(band, p, f40);
     rf_frame(RF_FRAME40, f40);
+    memcpy(rx_f40, f40, sizeof rx_f40); /* the same after a transmission (tx_off) */
     if (preamp_word(band, p) != preamp_word(band, radio.preamp))
         cmd(preamp_word(band, p));
     mute_pulse();
