@@ -20,6 +20,7 @@ static struct {
     uint16_t port;
     char host[64];
     enum tcp_stream_state state;
+    int late;                           /* bytes of the answer that come between a read and the state */
     int checked;
     uint8_t sent[1024];
     int sent_n, write_room;
@@ -79,12 +80,19 @@ int tcp_stream_read(uint8_t *out, int cap)
         n = net.piece;
     if (n > cap)
         n = cap;
-    if (n <= 0)
+    if (n <= 0) {
+        if (net.late) {                 /* right after this empty read: the last bytes, and the close */
+            net.answer_n += net.late;
+            net.late = 0;
+            net.state = TCPS_CLOSED;
+        }
         return 0;
+    }
     memcpy(out, net.answer + net.answer_at, (size_t)n);
     net.answer_at += n;
     return n;
 }
+
 
 void tcp_stream_close(void)
 {
@@ -285,6 +293,17 @@ static void test_whole_answer(void)
     CHECK_EQ(run(400, 1), 1);
     CHECK_EQ(net.sent_n, (int)sizeof REQ - 1);
     CHECK(!memcmp(net.sent, REQ, sizeof REQ - 1));
+    /* the last bytes and the close come between a step's last read and its
+     * look at the state (the Wi-Fi task runs in between): not lost */
+    for (int late = 1; late < (int)sizeof answer; late += 7) {
+        fresh();
+        net.late = late;
+        net.answer_n -= late;
+        CHECK_EQ(run(200, 1), 1);
+        CHECK_EQ(lib.fed, sizeof answer);
+        CHECK_EQ(lib.last_how, SBX_WX_END_CLOSED);
+        CHECK_EQ(net.late, 0);
+    }
     /* the library has all before the server closes: closed by us */
     fresh();
     lib.feed_done_at = 1000;

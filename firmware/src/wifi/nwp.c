@@ -216,6 +216,30 @@ static int xfer(uint8_t out)
     return SPDR8;
 }
 
+static struct nwp_sync sync, before;     /* the last message's, and the one before it */
+
+const struct nwp_sync *nwp_sync(int older)
+{
+    return older ? &before : &sync;
+}
+
+static void sync_read(const uint8_t *b, int n)
+{
+    uint32_t now = nwp_ms();
+
+    if (now - sync.last > sync.gap)
+        sync.gap = now - sync.last;
+    sync.last = now;
+    sync.reads++;
+    for (int i = 0; i < n && sync.bytes < sizeof sync.head; i++)
+        sync.head[sync.bytes++] = b[i];
+    for (int i = n > 8 ? n - 8 : 0; i < n; i++) {
+        for (int k = 0; k < 7; k++)
+            sync.seen[k] = sync.seen[k + 1];
+        sync.seen[7] = b[i];
+    }
+}
+
 int nwp_if_read(Fd_t fd, unsigned char *buf, int len)
 {
     int i;
@@ -231,6 +255,7 @@ int nwp_if_read(Fd_t fd, unsigned char *buf, int len)
         buf[i] = (unsigned char)b;
     }
     set_pin(4, SS, 1);
+    sync_read(buf, i);
     return i;
 }
 
@@ -238,6 +263,9 @@ int nwp_if_write(Fd_t fd, unsigned char *buf, int len)
 {
     int i;
 
+    before = sync;
+    sync.start = sync.last = nwp_ms();
+    sync.reads = sync.gap = sync.bytes = 0;
     set_pin(4, SS, 0);
     for (i = 0; i < len; i++)
         if (xfer(buf[i]) < 0) {
@@ -270,12 +298,26 @@ int nwp_irq_line(void)
     return powered && (PPR(2) & IRQ) != 0;
 }
 
+/* The module raises its line a moment before it is ready to send. Answered at
+ * once, as a polled line can be (TI's ports have an interrupt and a task
+ * switch between), it misses the pattern that asks for the message: the
+ * message's first words are gone, one word of its header comes for ever, and
+ * the driver stops with error 3 [radio, 2026-12-28: 6 starts of 40] */
+#define SETTLE_US 50
+static void settle(void)
+{
+    for (uint32_t t0 = ticks(); ticks() - t0 < TICKS_PER_MS * SETTLE_US / 1000;)
+        ;
+}
+
 /* the "interrupt": the driver's handler while the line is high and it
  * takes interrupts (it masks them until it has read the message) */
 static void irq_poll(void)
 {
-    if (irq_handler && !irq_masked && nwp_irq_line())
+    if (irq_handler && !irq_masked && nwp_irq_line()) {
+        settle();
         irq_handler(irq_value);
+    }
 }
 
 void nwp_poll(void)

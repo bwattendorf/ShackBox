@@ -257,6 +257,11 @@ def base(f):
 MOVE = re.compile(r"^\s*[0-9a-f]+:\s+(movw|movt|mov)\w*\s+(\w+), #(\d+)")
 
 
+def is_text(word):
+    """a word whose four bytes are all of a text (its end's 0 too)"""
+    return all(32 <= b < 127 or b in (0, 9, 10, 13) for b in struct.pack("<I", word))
+
+
 def addresses(lines, elf):
     """{function: {holder}}: each function whose address the program holds
     as a value, with who holds it: "%" and a table's name, or a function's;
@@ -311,11 +316,14 @@ def addresses(lines, elf):
     for s in secs:
         if s[1] != 1 or not s[2] & 2:               # in the program, with contents
             continue
-        for i, w in enumerate(struct.unpack_from("<%dI" % (s[5] // 4), elf, s[4])):
+        words = struct.unpack_from("<%dI" % (s[5] // 4), elf, s[4])
+        for i, w in enumerate(words):
             if w in key:
                 a = s[3] + 4 * i
                 k = bisect.bisect_right(at, a) - 1
                 inside = k >= 0 and a < objs[k][0] + objs[k][1]
+                if not inside and all(is_text(x) for x in words[max(0, i - 2):i + 3]):
+                    continue                        # 'lu" ' in a format string is 0x2022756c
                 taken.setdefault(key[w], set()).add(objs[k][2] if inside else "?")
     return {f: hs for f, hs in taken.items() if f in files}, files
 

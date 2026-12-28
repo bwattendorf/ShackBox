@@ -17,7 +17,7 @@ $S keygen --out "$T/keys/o.secret" --pub "$T/keys/o.pub" >/dev/null
 { echo 'static const unsigned char k[1][32] = {{'; sed -n 2p "$T/keys/t.pub" | sed 's/../0x&, /g'; echo '}};'; } \
     > "$T/repo/firmware/src/app/update_keys.h"
 D=$T/repo/site/update/beta; mkdir -p "$D/IC-705"; head -c 1000 /dev/urandom > "$D/IC-705/APP.BIN"
-$S manifest --dir "$D" --seq 3 --version 0.6.0-beta.3 --channel beta --min-seq 1 --notes t --out "$D/MANIFEST.TXT" >/dev/null
+$S manifest --dir "$D" --seq 3 --version 0.6.0-beta.3 --channel beta --model IC-705 --min-seq 1 --notes t --out "$D/MANIFEST.TXT" >/dev/null
 cp "$D/MANIFEST.TXT" "$T/unsigned"
 export SBX_KEY=$T/keys/t.secret SBX_PUB=$T/keys/t.pub
 pass=0 fail=0

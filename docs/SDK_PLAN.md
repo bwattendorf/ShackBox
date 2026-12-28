@@ -1,7 +1,7 @@
 # The ShackBox SDK: the plan
 
-For v1.0.0-rc.2. **PC-tested, radio check pending**: nothing here has run on
-a radio.
+For v1.0.0-rc.2. One example app, built on Windows 11, ran on a radio on
+2026-12-27; the rest is **PC-tested, radio check pending**.
 
 The SDK is one zip, `ShackBox-SDK-VERSION.zip`. With it, Python and one free
 compiler, anyone can write a ShackBox card app without our source tree. It is

@@ -101,6 +101,8 @@ int cp_tune_stay(void);
 struct tone_cfg;
 unsigned cp_tune_now(void);
 int cp_tune_tone(const struct tone_cfg *c, unsigned now);       /* FM's tone (tone_sql.h) */
+/* one frequency's own offset, not saved (duplex_once): 0, or -1, -2 as cp_tune_dup; *@r 0 taken, -1 refused */
+int cp_tune_dup_once(uint32_t hz, uint32_t off, unsigned now, int *r);
 int cp_tune_dup(int argc, char **argv, unsigned now, int *r);   /* "dup"'s words: *@r duplex_cmd's answer */
 int cp_tune_dup_rev(int mode, uint32_t to, int dir, unsigned now);      /* duplex_reverse's @to and @dir, tuned */
 

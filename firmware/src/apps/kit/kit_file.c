@@ -20,8 +20,8 @@ static struct {
     char name[13];
     uint8_t *buf;                       /* a read's, the page's own; 0 cancelled */
     uint8_t *mine;                      /* a write's copy, off the heap; the remote task gives it back */
-    uint32_t cap, n;
-    int write;
+    uint32_t cap, n, at, size;          /* at, size: a part's place, the whole file's length */
+    int write, piece;                   /* piece: kit_file_read_at */
     volatile int state, busy;           /* busy: the remote task has something to do yet */
 } f;
 
@@ -43,7 +43,9 @@ static int name_ok(const char *s)
     return n && part(s + n + 1, 3, 0);
 }
 
-static int ask(const char *name, uint8_t *buf, uint8_t *mine, uint32_t n, int write)
+static struct fat_reader big;            /* the last file read in parts, where it was: the remote task's */
+
+static int ask(const char *name, uint8_t *buf, uint8_t *mine, uint32_t n, int write, int piece, uint32_t at)
 {
     int r = -1;
 
@@ -54,6 +56,9 @@ static int ask(const char *name, uint8_t *buf, uint8_t *mine, uint32_t n, int wr
         f.mine = mine;
         f.cap = f.n = n;
         f.write = write;
+        f.piece = piece;
+        f.at = at;
+        f.size = 0;
         f.state = KIT_FILE_BUSY;
         f.busy = 1;
         r = 0;
@@ -66,7 +71,14 @@ int kit_file_read(const char *name, void *buf, uint32_t cap)
 {
     if (!name || !name_ok(name) || !buf || !cap || cap > KIT_FILE_MAX)
         return -1;
-    return ask(name, buf, 0, cap, 0);
+    return ask(name, buf, 0, cap, 0, 0, 0);
+}
+
+int kit_file_read_at(const char *name, uint32_t at, void *buf, uint32_t cap)
+{
+    if (!name || !name_ok(name) || !buf || !cap || cap > KIT_FILE_MAX)
+        return -1;
+    return ask(name, buf, 0, cap, 0, 1, at);
 }
 
 int kit_file_write(const char *name, const void *data, uint32_t len)
@@ -79,7 +91,7 @@ int kit_file_write(const char *name, const void *data, uint32_t len)
         return -1;
     if (len)
         memcpy(t, data, len);
-    if (ask(name, 0, t, len, 1)) {
+    if (ask(name, 0, t, len, 1, 0, 0)) {
         vPortFree(t);
         return -1;
     }
@@ -94,6 +106,11 @@ int kit_file_state(void)
 uint32_t kit_file_len(void)
 {
     return f.state == KIT_FILE_DONE && !f.write ? f.n : 0;
+}
+
+uint32_t kit_file_size(void)
+{
+    return f.state == KIT_FILE_DONE && !f.write ? f.size : 0;
 }
 
 void kit_file_cancel(void)
@@ -142,7 +159,7 @@ static int folder(int make, uint32_t *dir)
 
 static int read_it(uint32_t *n)
 {
-    uint32_t dir, cluster, size, room;
+    uint32_t dir, cluster, size, room, whole, from = 0, skip = 0;
     uint8_t *t;
     int r = folder(0, &dir), s = KIT_FILE_DONE;
 
@@ -152,23 +169,36 @@ static int read_it(uint32_t *n)
         LOGW("%s: not read: %s", f.name, error_name(r));
         return KIT_FILE_FAILED;
     }
-    if (size > f.cap)
+    whole = size;
+    if (f.piece) {
+        if (f.at >= size) {
+            f.size = whole;
+            return KIT_FILE_DONE;       /* past its end: nothing */
+        }
+        skip = f.at % 512;
+        from = f.at - skip;
+        size = size - f.at < f.cap ? size - f.at : f.cap;
+    } else if (size > f.cap)
         return KIT_FILE_TOO_BIG;
-    room = (size + 511) / 512 * 512;    /* whole sectors, into a block of our own: the page may close meanwhile */
+    room = (skip + size + 511) / 512 * 512;    /* whole sectors, into a block of our own: the page may close meanwhile */
     if (!heap_room(room + 4) || !(t = pvPortMalloc(room + 4))) {
         LOGW("%s: no memory", f.name);
         return KIT_FILE_FAILED;
     }
-    if (size && (r = fat_load(cluster, size, t, room))) {
+    if (f.piece && (big.first != cluster || big.size != whole))
+        fat_reader_open(&big, cluster, whole);
+    if (size && (r = f.piece ? fat_read_at(&big, from, t, skip + size) : fat_load(cluster, size, t, room))) {
+        big.first = 0;
         LOGW("%s: not read: %s", f.name, error_name(r));
         s = KIT_FILE_FAILED;
     }
     taskENTER_CRITICAL();
     if (s == KIT_FILE_DONE && f.buf && size)
-        memcpy(f.buf, t, size);
+        memcpy(f.buf, t + skip, size);
     taskEXIT_CRITICAL();
     vPortFree(t);
     *n = size;
+    f.size = whole;
     return s;
 }
 
@@ -176,6 +206,8 @@ static int write_it(void)
 {
     uint32_t dir;
     int r = folder(1, &dir);
+
+    big.first = 0;                      /* its clusters may be others now */
 
     if (!r)
         r = fat_done(fat_write(dir, f.name, f.mine, f.n, DATE, 0));

@@ -30,6 +30,9 @@ static const unsigned char pin_a[3] = { 0, 8, 10 };     /* the B line is the nex
 static volatile int counts[DIAL_COUNT];
 static int taken[DIAL_COUNT];
 static unsigned char state[DIAL_COUNT];
+static unsigned char jumped[DIAL_COUNT];    /* two steps at once, which way not known yet */
+static signed char way[DIAL_COUNT];         /* the last step's, while it is fresh */
+static unsigned char still[DIAL_COUNT];     /* samples since the last step */
 
 void dials_start(void)
 {
@@ -53,7 +56,10 @@ void dials_start(void)
 void dials_sample(void)
 {
     /* the step from the last state (2 bits, A low) to this one, Gray code;
-     * + is clockwise, as found on the radio */
+     * + is clockwise, as found on the radio. A knob snapping into its click
+     * can pass two steps in one sample: they go the way of the step just
+     * before (FRESH ms), else of the step that follows as soon. */
+    enum { FRESH = 20 };
     static const signed char step[16] = {
         0, 1, -1, 0,  -1, 0, 0, 1,  1, 0, 0, -1,  0, -1, 1, 0,
     };
@@ -61,8 +67,23 @@ void dials_sample(void)
 
     for (int i = 0; i < 3; i++) {
         unsigned d = DIAL_PBT + i, now = levels >> pin_a[i] & 3;
+        int by = step[state[d] << 2 | now];
 
-        counts[d] += step[state[d] << 2 | now];
+        if (still[d] < FRESH)
+            still[d]++;
+        else
+            way[d] = 0, jumped[d] = 0;
+        if (by) {
+            counts[d] += jumped[d] ? 3 * by : by;
+            way[d] = way[d] == -by ? 0 : by;    /* a bounce back: not sure */
+            jumped[d] = 0, still[d] = 0;
+        } else if ((state[d] ^ now) == 3) {
+            if (way[d])
+                counts[d] += 2 * way[d];
+            else
+                jumped[d] = !jumped[d];     /* there and back: nothing */
+            still[d] = 0;
+        }
         state[d] = now;
     }
 }

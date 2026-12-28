@@ -125,6 +125,7 @@
 #include "bbs.h"
 #include "dmm.h"
 #include "home.h"
+#include "station_feed.h"
 #include "world_feed.h"
 #include "world_file.h"
 #include "aprs_map_card.h"
@@ -425,6 +426,7 @@ static void gui_task(void *arg)
                     }
                 }
                 dv_set_ui_apply(&set);  /* SET > DV Set's squelch and our call, to the D-STAR receiver */
+                station_feed_poll();    /* the station page's lists, while one asks */
                 world_feed_poll();      /* the stations heard, for the world map (world_feed.h) */
 
                 lv_label_set_text_fmt(uptime, "Uptime:  %02u:%02u:%02u",

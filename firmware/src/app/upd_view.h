@@ -41,6 +41,7 @@ struct upd_view {
     char hint[UPV_LINE];
     int status_bad;                     /* the status is a refusal or a failure (drawn in the warning colour) */
     int key_on[UPV_KEYS];               /* may be touched */
+    int hint_bad;                       /* the hint says why keys are off (amber) */
     int consent;                        /* DOWNLOAD's consent (UPR_OLDER, UPR_CHANNEL) for the offer shown */
 };
 

@@ -390,6 +390,68 @@ static void reverse(void)
 /* the settings bytes: an older file (all 0) is SIMPLEX with the defaults;
  * only the exact values set DUP-/DUP+ and the Auto Repeater; an offset
  * outside its band's range reads as the default; saved and read back */
+/* one frequency's own offset (SET > Function > Duplex Offset, ONCE HERE) */
+static void once(void)
+{
+    struct duplex_tx t;
+    struct settings s;
+    uint32_t to, out = MHZ(146.94);
+    int dir;
+
+    fresh();
+    duplex_set(DUP_MINUS);
+    CHECK_EQ(duplex_once(out, KHZ(1000)), 0);
+    duplex_plan(TXG_SRC_MIC, RADIO_FM, out, out, &t);
+    CHECK_EQ(t.tx_hz, MHZ(145.94));
+    CHECK_EQ(t.rx_hz, out);
+    /* every other frequency has the band's */
+    duplex_plan(TXG_SRC_MIC, RADIO_FM, out + 10, out + 10, &t);
+    CHECK_EQ(t.tx_hz, out + 10 - KHZ(600));
+    duplex_plan(TXG_SRC_MIC, RADIO_FM, out - 10, out - 10, &t);
+    CHECK_EQ(t.tx_hz, out - 10 - KHZ(600));
+    CHECK_EQ(duplex_offset(DUP_BAND_2M), KHZ(600));
+    /* REV to the input: a key-up there is on the output, exactly; and back */
+    CHECK_EQ(duplex_reverse(RADIO_FM, out, &to, &dir), 0);
+    CHECK_EQ(to, MHZ(145.94));
+    CHECK_EQ(dir, DUP_PLUS);
+    duplex_set_reverse(RADIO_FM, to, dir);
+    duplex_plan(TXG_SRC_MIC, RADIO_FM, to, to, &t);
+    CHECK_EQ(t.tx_hz, out);
+    CHECK_EQ(duplex_reverse(RADIO_FM, to, &to, &dir), 0);
+    CHECK_EQ(to, out);
+    duplex_set_reverse(RADIO_FM, to, dir);
+    duplex_plan(TXG_SRC_MIC, RADIO_FM, out, out, &t);
+    CHECK_EQ(t.tx_hz, MHZ(145.94));
+    /* REV of another repeater leaves it where it is */
+    duplex_set_reverse(RADIO_FM, MHZ(146.16), DUP_PLUS);
+    CHECK_EQ(duplex_offset_at(out), KHZ(1000));
+    CHECK_EQ(duplex_offset_at(MHZ(146.16)), KHZ(600));
+    /* never saved */
+    memset(&s, 0, sizeof s);
+    duplex_store(&s);
+    for (int b = 0; b < DUP_BANDS; b++)
+        CHECK_EQ(s.dup_offset_khz[b], 0);
+    duplex_load(&s);
+    CHECK_EQ(duplex_offset_at(out), KHZ(600));
+    /* refused as a saved one is, and nothing changes */
+    CHECK_EQ(duplex_once(out, KHZ(1000)), 0);
+    CHECK_EQ(duplex_once(out, 500), -1);
+    CHECK_EQ(duplex_once(out, KHZ(4001)), -1);
+    CHECK_EQ(duplex_once(MHZ(14.074), KHZ(100)), -1);
+    CHECK_EQ(duplex_offset_at(out), KHZ(1000));
+    /* another band's word leaves it; this band's, or 0, ends it */
+    CHECK_EQ(duplex_set_offset(DUP_BAND_70CM, KHZ(7600)), 0);
+    CHECK_EQ(duplex_offset_at(out), KHZ(1000));
+    CHECK_EQ(duplex_set_offset(DUP_BAND_2M, KHZ(600)), 0);
+    CHECK_EQ(duplex_offset_at(out), KHZ(600));
+    CHECK_EQ(duplex_once(out, KHZ(1000)), 0);
+    CHECK_EQ(duplex_once(out, 0), 0);
+    CHECK_EQ(duplex_offset_at(out), KHZ(600));
+    CHECK_EQ(duplex_once(out, KHZ(1000)), 0);
+    duplex_init();
+    CHECK_EQ(duplex_offset_at(out), KHZ(600));
+}
+
 static void saved(void)
 {
     struct settings s;
@@ -659,6 +721,7 @@ int main(void)
     guard_on_tx();
     no_wrap();
     reverse();
+    once();
     saved();
     power_on();
     channel_own();

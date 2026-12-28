@@ -16,6 +16,7 @@
 #define QUEUE 32
 #define LIFTED 5                        /* rounds in a row not pressed: up */
 
+static int multi_part;                  /* MULTI's counts short of a click */
 static struct input_event queue[QUEUE];
 static int head, count;
 
@@ -83,6 +84,11 @@ static void read_all(void)
     for (int d = 0; d < DIAL_COUNT; d++) {
         int n = dials_take(d);
 
+        if (d == DIAL_MULTI) {          /* clicks: one click, one step of what it sets */
+            multi_part += n;
+            n = multi_part / DIAL_MULTI_CLICK;
+            multi_part %= DIAL_MULTI_CLICK;
+        }
         if (n)
             put(INPUT_DIAL, d, n, 0, 0, 0);
     }
@@ -91,6 +97,7 @@ static void read_all(void)
 
 void input_dials_drop(void)
 {
+    multi_part = 0;
     for (int d = 0; d < DIAL_COUNT; d++) {
         int n = dials_take(d);
 

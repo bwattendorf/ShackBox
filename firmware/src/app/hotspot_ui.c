@@ -166,6 +166,21 @@ static void on_kbd(lv_event_t *e)
     p.shown = 0;
 }
 
+/* SHOW / HIDE beside the password, as WLAN SET's: what is typed, never the
+ * saved one, which is not put in the box */
+#define SHOW_W 84
+
+static void on_show(lv_event_t *e)
+{
+    bool hide;
+
+    if (!p.kbd_ta || p.kbd_for != KBD_FIELD || p.field != HSF_PASS)
+        return;
+    hide = !lv_textarea_get_password_mode(p.kbd_ta);
+    lv_textarea_set_password_mode(p.kbd_ta, hide);
+    lv_label_set_text(lv_event_get_user_data(e), hide ? tr(STR_WLAN_SHOW) : tr(STR_WLAN_HIDE));
+}
+
 static void open_keyboard(enum kbd_for what)
 {
     lv_obj_t *t, *kb;
@@ -175,6 +190,7 @@ static void open_keyboard(enum kbd_for what)
 
     int free_text = what == KBD_SEARCH ||
                     (what == KBD_FIELD && (p.field == HSF_PASS || p.field == HSF_OPTS || p.field == HSF_SERVER));
+    int pass = what == KBD_FIELD && p.field == HSF_PASS;
     char prompt[64];
 
     close_keyboard();
@@ -213,12 +229,25 @@ static void open_keyboard(enum kbd_for what)
                                        "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-");
     lv_textarea_set_max_length(p.kbd_ta, what == KBD_REF ? 6 : what == KBD_SEARCH ? (int)sizeof p.l_q - 1 : what == KBD_FIELD && p.field == HSF_PASS ? 23 :
                                          what == KBD_FIELD && p.field == HSF_OPTS ? 63 : 39);
-    if (what == KBD_FIELD && p.field == HSF_PASS)
+    if (pass) {
+        lv_textarea_set_password_bullet(p.kbd_ta, "*");
+        lv_textarea_set_password_show_time(p.kbd_ta, 0);        /* never the last key, only SHOW */
         lv_textarea_set_password_mode(p.kbd_ta, true);          /* stars as it is typed */
+    }
     lv_textarea_set_text(p.kbd_ta, v);
     lv_obj_set_style_text_font(p.kbd_ta, &ui_font_bold_16, 0);
-    lv_obj_set_size(p.kbd_ta, LV_HOR_RES - 20, 36);
+    lv_obj_set_size(p.kbd_ta, LV_HOR_RES - 20 - (pass ? SHOW_W + 6 : 0), 36);
     lv_obj_set_pos(p.kbd_ta, 10, 24);
+    if (pass) {
+        lv_obj_t *k = ui_box(p.kbd_panel, LV_HOR_RES - 10 - SHOW_W, 24, SHOW_W, 36), *l;
+
+        ui_tile_style(k, UI_TILE_NORMAL);
+        lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+        lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+        l = ui_text(k, &ui_font_semi_14, UI_FG, tr(STR_WLAN_SHOW));
+        lv_obj_center(l);
+        lv_obj_add_event_cb(k, on_show, LV_EVENT_CLICKED, l);
+    }
     kb = lv_keyboard_create(p.kbd_panel);
     ui_keyboard_look(kb);
     if (free_text) {

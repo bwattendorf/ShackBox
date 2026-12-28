@@ -118,6 +118,7 @@
 #include "lang.h"
 #include "duplex.h"
 #include "dup_ui.h"
+#include "lookup_ui.h"
 
 #define TOP      23                     /* under the status bar */
 #define BAR_H    22                     /* the title bar */
@@ -1015,6 +1016,7 @@ enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_TX_BA
        F_CALL_ALERT,                    /* somebody calls us in a digital voice mode (call_alert_ui.h) */
        F_LOOKUP,                        /* the station page's LOOK UP online (lookup_net.h) */
        F_630M,                          /* 630 m Transmit (tx_guard.h): off, and a warning first */
+       F_LOGINS,                        /* its logins, typed here (lookup_ui.h) */
        F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const uint16_t func_not_yet[] = {
@@ -1319,6 +1321,19 @@ static void ask_tall(const char *text, const char *yes, void (*on_yes)(void), in
 static void ask(const char *text, const char *yes, void (*on_yes)(void))
 {
     ask_tall(text, yes, on_yes, 156);
+}
+
+static void open_update(void)
+{
+    menu_ui_ask(P_UPDATE, 0);
+}
+
+int menu_ui_update_said(const char *text, const char *open)
+{
+    if (ask_box)
+        return -1;
+    ask(text, open, open_update);
+    return 0;
 }
 
 static void build_gps(void)
@@ -2777,6 +2792,10 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_CALL_LOOKUP);
         lv_snprintf(t, size, "%s", lookup_on_of(s.lookup_on) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
+    case F_LOGINS:                      /* a touch: lookup_ui.h */
+        *name = tr(STR_LOGIN_TITLE);
+        lv_snprintf(t, size, "QRZ, HamQTH");
+        return 0;
     case F_NEEDED:                      /* "is this station needed?" marks on every list (needed.h) */
         *name = tr(STR_MENU_NEEDED_MARKS);
         lv_snprintf(t, size, "%s", s.needed_marks == NEEDED_SAVED_ON ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
@@ -2841,7 +2860,8 @@ static int func_row(int i, const char **name, char *t, int size)
         if (b < 0)
             lv_snprintf(t, size, "-");
         else
-            lv_snprintf(t, size, "%s %lu kHz", duplex_band_name(b), (unsigned long)(duplex_offset(b) / 1000));
+            lv_snprintf(t, size, "%s %lu kHz", duplex_band_name(b),
+                        (unsigned long)(duplex_offset_at(radio_want_hz ? radio_want_hz : radio.hz) / 1000));
         return 0;
     }
     case F_SLEEP:                       /* no input that long: the backlight off (sleep.h) */
@@ -3109,6 +3129,9 @@ static void func_open(int i)
         LOGI("Call Lookup %s (SET > Function)", lookup_on_of(s.lookup_on) ? "ON" : "OFF");
         if (lookup_on_of(s.lookup_on))
             menu_ui_note(tr(STR_MENU_CALL_LOOKUP_NOTE));
+        break;
+    case F_LOGINS:
+        lookup_ui_open(pg.root, BAR_H);
         break;
     case F_NEEDED:                      /* the card owner (needed_card.c) turns the engine on/off */
         s.needed_marks = s.needed_marks == NEEDED_SAVED_ON ? 0 : NEEDED_SAVED_ON;
@@ -3866,8 +3889,8 @@ int menu_ui_input(const struct input_event *e)
             pg.edit = 0;
         else if (pg.ed)
             ed_back();                  /* MENU's EDIT: a step back, then done */
-        else if (pg.at == P_FUNC && dup_ui_back())
-            ;                           /* the repeater shift's keypad first */
+        else if (pg.at == P_FUNC && (dup_ui_back() || lookup_ui_back()))
+            ;                           /* the repeater shift's keypad, the logins first */
         else if (pg.at == P_DISP && display_ui_back())
             ;                           /* Start-up Morse's keyboard closed first */
         else if (pg.at == P_STATION && station_ui_back())
@@ -3982,6 +4005,7 @@ void menu_ui_update(int dv)
     int a = asked;
     const char *n = note_asked;
 
+    upd_ui_watch();
     pg.dv = dv;
     if (a) {
         asked = 0;
@@ -4020,8 +4044,10 @@ void menu_ui_update(int dv)
             bt_ui_closed();
         if (pg.at == P_OTHERS)
             others_ui_closed();
-        if (pg.at == P_FUNC)
+        if (pg.at == P_FUNC) {
             dup_ui_closed();
+            lookup_ui_closed();
+        }
         if (pg.at == P_DISP)
             display_ui_closed();
         if (pg.at == P_SD)

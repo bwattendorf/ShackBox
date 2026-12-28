@@ -2,6 +2,7 @@
 #define LOG_TAG "lookup"
 #include "FreeRTOS.h"
 #include "task.h"
+#include "errors.h"
 #include "fat.h"
 #include "gps.h"
 #include "heap_room.h"
@@ -55,6 +56,13 @@ static struct {
     uint32_t refused;                   /* a login the service refused, as a CRC: not sent again; 0 none */
     uint8_t part;                       /* QRZ said: part of the record only, without a subscription */
 } ses[LOOKUP_LOGINS];
+/* a login typed on the radio, on its way to the card: written by the GUI task
+ * while @state is not BUSY, by the remote task while it is */
+static struct {
+    volatile int state;                 /* LOOKUP_PUT_* */
+    int svc, pass, write, have;
+    char value[LOOKUP_PASS_MAX + 1];
+} put = { .state = LOOKUP_PUT_OK };
 static uint32_t looked_ms;              /* the row looked at, while nothing is asked */
 static uint32_t asked_n, sent_n, saved_n;
 
@@ -512,8 +520,81 @@ static void job_start(void)
     asked_n++;
 }
 
+/* ------------------------------------------------- a login typed here */
+
+int lookup_net_put(int svc, int pass, const char *value)
+{
+    if (put.state == LOOKUP_PUT_BUSY || strlen(value) > LOOKUP_PASS_MAX)
+        return -1;
+    put.svc = svc;
+    put.pass = pass;
+    put.write = 1;
+    format(put.value, sizeof put.value, "%s", value);
+    __asm__ volatile("" ::: "memory");  /* the state last: it hands the rest over */
+    put.state = LOOKUP_PUT_BUSY;
+    return 0;
+}
+
+void lookup_net_look(void)
+{
+    if (put.state == LOOKUP_PUT_BUSY)
+        return;
+    put.write = 0;
+    __asm__ volatile("" ::: "memory");
+    put.state = LOOKUP_PUT_BUSY;
+}
+
+int lookup_net_logins(int *have)
+{
+    int s = put.state;
+
+    *have = put.have;
+    return s;
+}
+
+static void put_step(void)
+{
+    uint32_t dir, c, size = 0;
+    int r = LOOKUP_PUT_FAILED, n = -1, at = E_NOCARD;
+    char *t = 0;
+
+    if ((ic705_dir || !card_open()) && ic705_dir && !(at = sdp_file_dir(SDF_LOOKUP_TXT, &dir)))
+        at = fat_find_in(dir, sdp_file_name(SDF_LOOKUP_TXT), 0, &c, &size);
+    /* a file that is there but cannot be read, or is too long to be ours, is
+       never written over */
+    if ((!at || at == E_NOFILE) && size <= LOOKUP_CFG_FILE_MAX && heap_room(LOOKUP_CFG_FILE_MAX) &&
+        (t = pvPortMalloc(LOOKUP_CFG_FILE_MAX))) {
+        memset(t, 0, LOOKUP_CFG_FILE_MAX);
+        if (at == E_NOFILE)
+            size = 0;
+        if (!size || !fat_load(c, size, (uint8_t *)t, LOOKUP_CFG_FILE_MAX))
+            n = (int)size;
+        if (n >= 0 && put.write) {
+            n = lookup_cfg_put(t, n, LOOKUP_CFG_FILE_MAX, put.svc, put.pass, put.value);
+            if (n > 0 && fat_done(fat_write(dir, sdp_file_name(SDF_LOOKUP_TXT), (const uint8_t *)t, (uint32_t)n, DATE, 0)))
+                n = -1;
+        }
+        if (n >= 0) {
+            put.have = lookup_cfg_have(t, n);
+            r = LOOKUP_PUT_OK;
+        }
+        net_get_wipe(t, LOOKUP_CFG_FILE_MAX);
+        vPortFree(t);
+    }
+    net_get_wipe(put.value, sizeof put.value);
+    if (put.write) {
+        LOGI("%s: a login typed on the radio %s", LOOKUP_TXT_FILE, r == LOOKUP_PUT_OK ? "saved" : "NOT saved");
+        if (!j)
+            forget_sessions();          /* the next look-up logs in with it */
+    }
+    __asm__ volatile("" ::: "memory");
+    put.state = r;
+}
+
 void lookup_net_poll(void)
 {
+    if (put.state == LOOKUP_PUT_BUSY)
+        put_step();
     if (j) {
         if (row_on()) {
             job_step();

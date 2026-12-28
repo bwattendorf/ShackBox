@@ -26,6 +26,12 @@
  * a failed read (the planner: "cut", every temporary file deleted; a
  * power cut is mended at the next start, upd_recover).
  *
+ * A file is asked for packed first, its name and UPD_NET_PACKED (zlib's
+ * format, tools/site_update.py puts it beside the file): about half the
+ * bytes. It is unpacked as it comes (inflate.h); what comes out is what the
+ * planner checks against the signed manifest, as ever. A server without it
+ * (404), or no memory: the plain file, and the rest of the session's too.
+ *
  * Blocking calls, for the update's own task (update.h: the task that owns
  * the card while it runs); @nap lets the Wi-Fi task, which alone talks to
  * the module, run in between. Nothing at interrupt time, nothing logged of
@@ -36,6 +42,7 @@
 #define UPD_NET_H
 
 #include <stdint.h>
+#include "inflate.h"
 #include "sd_paths.h"
 
 #define UPD_NET_HOST      "shackbox.app"
@@ -44,7 +51,11 @@
 #define UPD_NET_OPEN_MS   35000         /* the name, the connection and TLS, at most */
 #define UPD_NET_QUIET_MS  20000         /* no byte that long: a time-out */
 #define UPD_NET_REDIRECTS 3
+#define UPD_NET_PACKED    ".DFZ"      /* after a file's name: packed */
 #define UPD_NET_REOPEN_MS 3000          /* a refused open (the last link's rings not yet back, another page's link): tried again this long */
+#define UPD_NET_TRIES     4             /* a file whose connection or answer fails or is cut: asked for again from
+                                           the byte it got to, this many times in all */
+#define UPD_NET_AGAIN_MS  2000          /* ... after this pause */
 #define UPD_NET_HEAD_MAX  1536          /* the answer's status line and headers */
 #define UPD_NET_PATH_MAX  96
 
@@ -68,6 +79,13 @@ enum upd_net_err {
     UPN_N
 };
 
+/* a packed file being read, on the heap while it is open */
+struct upd_net_pack {
+    struct inflate f;
+    uint8_t in[512];                    /* its bytes as they came */
+    int in_n, in_at;
+};
+
 struct upd_net {
     int channel;                        /* 0 release, 1 beta */
     uint32_t utc;                       /* Unix seconds for the module's clock, 0 unknown */
@@ -77,8 +95,16 @@ struct upd_net {
     int err;                            /* enum upd_net_err of the last failure */
     int http;                           /* its HTTP status, if any */
     int unchecked;                      /* the last link's server not checked (#108) */
+    uint32_t size;                      /* the open file's, 0 the manifest (never asked for again) */
+    uint32_t from;                      /* the byte the answer starts at: not 0 after a cut */
+    int tries;                          /* times this file was asked for */
     uint32_t got;                       /* bytes of the open file so far */
     uint32_t got_all;                   /* bytes of every file this session (progress) */
+    /* packed files */
+    int sized;                          /* size is what the answer must be; 0: at most that (the first of a packed file) */
+    int packed_seen;                    /* the server gave one this session */
+    int no_packed;                      /* the server has none: not asked for again */
+    struct upd_net_pack *z;             /* the open one's, 0 a plain file (upd_net_close gives it back) */
     /* the open answer */
     int open;
     int32_t left;                       /* body bytes still to come; -1 to the close */

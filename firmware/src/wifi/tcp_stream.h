@@ -14,7 +14,7 @@
  * Secure (TLS 1.2, done by the Wi-Fi module itself): the server's
  * certificate is checked by the module against its own store of root
  * certificates and its name against @host. With SET > WLAN Set > Root
- * certificates ON (wifi_roots.h; OFF by default) a TCP_STREAM_TLS link also
+ * certificates ON (wifi_roots.h; ON unless turned OFF) a TCP_STREAM_TLS link also
  * names the root certificate of ours for its host, which adds one to trust
  * and takes no check away. A connection the module made WITHOUT that check (no
  * known root, a date error: the module's clock is set from @utc first,

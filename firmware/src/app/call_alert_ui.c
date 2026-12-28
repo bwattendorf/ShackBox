@@ -588,3 +588,8 @@ void call_alert_say(void)
             e->flags & CALL_CRYPT ? ", encrypted" : "");
     }
 }
+
+void call_alert_list(struct ca_state *out)
+{
+    *out = st;
+}

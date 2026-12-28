@@ -15,13 +15,11 @@
  * table (wifi_roots_der.h) is generated from them by
  * `tools/build_ca_bundle.py --c-header`.
  *
- * OFF BY DEFAULT. Writing to the module's storage changes a device the owner
- * paid for, and whether a user CA file alone verifies on this module (or its
- * TI-signed list of known roots refuses it) is unconfirmed until it runs on a
- * radio. So nothing here writes to the module or attaches a CA file unless
- * the owner opts in: SET > WLAN Set > Root certificates (settings.h
- * wifi_roots), which the Wi-Fi task follows with wifi_roots_poll(). While
- * OFF the live TLS path in tcp_stream.c is byte-for-byte unchanged
+ * ON UNLESS TURNED OFF (Bruce, 2026-12-27, once a radio's module had taken
+ * all six; OFF as delivered before that). SET > WLAN Set > Root certificates
+ * (settings.h wifi_roots) turns it OFF, and the Wi-Fi task follows with
+ * wifi_roots_poll(). While OFF nothing is written to the module, no CA file
+ * is named and the live TLS path in tcp_stream.c is byte-for-byte unchanged
  * (tests/test_tls_roots.c). Turned OFF again, the files stay on the module
  * and nothing names them.
  *
@@ -44,6 +42,8 @@ struct wifi_root {
     uint16_t der_len;
 };
 
+#define WIFI_ROOTS_ANY_HOST "shackbox_isrg_root_x1.der"   /* Let's Encrypt's */
+
 /* Most roots this build can hold (the shipped set is six; issue #108). */
 #define WIFI_ROOTS_MAX 16
 
@@ -59,8 +59,10 @@ void wifi_roots_set_enabled(int on);
 const struct wifi_root *wifi_roots_all(int *count);
 
 /* The module DER file name a host needs (its primary root), for
- * SL_SO_SECURE_FILES_CA_FILE_NAME. Returns 0 when disabled, the host is not
- * known, or that root is not confirmed present on the module this session, so
+ * SL_SO_SECURE_FILES_CA_FILE_NAME. A host that is not known (the owner's own
+ * Wavelog server): WIFI_ROOTS_ANY_HOST; the module checks the certificate and
+ * the name as for any other, so one signed by anybody else is refused.
+ * Returns 0 when disabled, or that root is not confirmed present on the module this session, so
  * a caller never attaches a file the module does not hold. */
 const char *wifi_roots_ca_for_host(const char *host);
 

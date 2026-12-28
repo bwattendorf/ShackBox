@@ -10,6 +10,7 @@
 #include "lib.h"
 #include "log.h"
 #include "sd_paths.h"
+#include "sha256.h"
 #include "stage_mem.h"
 #include "shackbox_update.h"
 
@@ -541,8 +542,80 @@ int upd_mixed(void)
     return there(p) == 1;
 }
 
+/* the SHA-256 the signed manifest gives @path, from the text the planner
+ * took: 0, or -1 */
+static int listed_sha(const char *path, uint8_t out[32])
+{
+    uint32_t k = (uint32_t)strlen(path), i = 0;
+
+    while (i < u.mf_len) {
+        const uint8_t *l = u.mf + i;
+        uint32_t left = u.mf_len - i, j = 5 + k + 1;
+
+        if (left > j && !memcmp(l, "file ", 5) && !memcmp(l + 5, path, k) && l[5 + k] == ' ') {
+            while (j < left && l[j] >= '0' && l[j] <= '9')
+                j++;
+            if (left - j < 65 || l[j] != ' ')
+                return -1;
+            for (int b = 0; b < 64; b++) {
+                int c = l[j + 1 + b], v = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+
+                if (v < 0)
+                    return -1;
+                out[b / 2] = (uint8_t)(b & 1 ? out[b / 2] | v : v << 4);
+            }
+            return 0;
+        }
+        while (i < u.mf_len && u.mf[i] != '\n')
+            i++;
+        i++;
+    }
+    return -1;
+}
+
+/* 1: the card's own @path is the new release's, byte for byte (its size and
+ * SHA-256 are the signed manifest's): open in @rd, and no need to ask the
+ * network for it. Anything else, a card error too: 0, it is downloaded */
+static int have_it(const char *path, uint32_t size, uint32_t chunk, struct fat_reader *rd)
+{
+    struct sha256 h;
+    uint8_t want[32], is[32];
+    uint32_t c, has;
+
+    if (!upd_path_allowed(path) || listed_sha(path, want) || find(path, &c, &has) || has != size || !size)
+        return 0;
+    fat_reader_open(rd, c, size);
+    sha256_init(&h);
+    for (uint32_t off = 0; off < size; off += chunk) {
+        uint32_t n = size - off < chunk ? size - off : chunk;
+
+        if (read_at(rd, off, u.buf, n))
+            return 0;
+        sha256_add(&h, u.buf, n);
+        if (transmitting() || !battery_ok())
+            return 0;                   /* the download stops for it at its first byte */
+    }
+    sha256_end(&h, is);
+    if (memcmp(is, want, sizeof is))
+        return 0;
+    fat_reader_open(rd, c, size);
+    return 1;
+}
+
+/* The file into its temporary place, from the network, or from the card when
+ * it has the same one already: the planner checks either alike. */
+static volatile int gone;               /* upd_card_gone: this download's card may not be the one in the slot */
+
+void upd_card_gone(void)
+{
+    gone = 1;
+}
+
 static int download(const struct sbx_upd_action *a)
 {
+    struct fat_reader own;
+    uint32_t taken = 0;
+    int mine;
     struct fat_stream s = { 0, 0, 0 };
     uint32_t chunk = chunk_size(), fill = 0, dir, size;
     char name[13], mpath[SBX_UPD_PATH];
@@ -554,15 +627,30 @@ static int download(const struct sbx_upd_action *a)
         return sbx_upd_download_failed_in(u.plan);
     }
     if (!upd_path_allowed(a->path) || sbx_upd_file_info_in(u.plan, a->index, mpath, &size) ||
-        (r = note(resolve(a->path, 1, &dir, name))) ||
-        u.io->file_open(u.io->ctx, a->index, mpath, a->size))
+        (r = note(resolve(a->path, 1, &dir, name))))
+        return sbx_upd_download_failed_in(u.plan);
+    mine = have_it(mpath, a->size, chunk, &own);
+    if (!mine && u.io->file_open(u.io->ctx, a->index, mpath, a->size))
         return sbx_upd_download_failed_in(u.plan);
     for (;;) {
-        int n = u.io->file_read(u.io->ctx, u.buf + fill, chunk - fill);
+        int n;
 
+        if (mine) {                     /* whole chunks: @fill is 0 */
+            n = (int)(a->size - taken < chunk ? a->size - taken : chunk);
+            if (n && note(read_at(&own, taken, u.buf, (uint32_t)n)))
+                n = -1;
+            else if (n && u.io->copied)
+                u.io->copied(u.io->ctx, (uint32_t)n);
+            taken += n > 0 ? (uint32_t)n : 0;
+            if (gone)
+                n = -1;
+        } else {
+            n = u.io->file_read(u.io->ctx, u.buf + fill, chunk - fill);
+        }
         if (n < 0) {                    /* the connection failed */
-            fat_stream_cancel(&s);
-            if (u.io->file_close)
+            if (!gone)
+                fat_stream_cancel(&s);
+            if (!mine && u.io->file_close)
                 u.io->file_close(u.io->ctx);
             return sbx_upd_download_failed_in(u.plan);
         }
@@ -572,22 +660,23 @@ static int download(const struct sbx_upd_action *a)
             n = (int)(chunk - fill);
         sbx_upd_data_in(u.plan, u.buf + fill, (uint32_t)n, battery_ok(), transmitting());
         if (!sbx_upd_is_downloading_in(u.plan)) {    /* too long, low battery, transmitting */
-            fat_stream_cancel(&s);
-            if (u.io->file_close)
+            if (!gone)
+                fat_stream_cancel(&s);
+            if (!mine && u.io->file_close)
                 u.io->file_close(u.io->ctx);
             return 0;
         }
         fill += (uint32_t)n;
         if (fill == chunk) {
             if (note(fat_stream_add(&s, u.buf, chunk))) {
-                if (u.io->file_close)
+                if (!mine && u.io->file_close)
                     u.io->file_close(u.io->ctx);
                 return sbx_upd_download_failed_in(u.plan);
             }
             fill = 0;
         }
     }
-    if (u.io->file_close)
+    if (!mine && u.io->file_close)
         u.io->file_close(u.io->ctx);
     if (fill && note(fat_stream_add(&s, u.buf, fill)))
         return sbx_upd_download_failed_in(u.plan);
@@ -703,6 +792,8 @@ static int act(const struct sbx_upd_action *a)
         u.restart_asked = 1;
         return 1;
     }
+    if (gone)                           /* the marker stays on its card, whose next start clears up */
+        return a->kind == SBX_UPD_DELETE;
     if (!upd_path_allowed(a->path) || ((a->kind == SBX_UPD_RENAME || a->kind == SBX_UPD_MOVE_IF ||
                                         a->kind == SBX_UPD_COPY) && !upd_path_allowed(a->path2))) {
         log_write(LOG_ERROR, TAG, "refused a card action outside the update's files: %s", a->path);
@@ -1061,7 +1152,13 @@ int upd_get(int consent)
         unmark_busy();
         return r;
     }
+    gone = 0;
     run(1);
+    if (gone) {
+        log_write(LOG_WARN, TAG, "the card was opened again under the download: stopped");
+        gone = 0;
+        return UPD_E_NOTREADY;
+    }
     if (sbx_upd_state_in(u.plan) == 2) {         /* every file in, the swap next */
         u.got = 1;
         return 0;

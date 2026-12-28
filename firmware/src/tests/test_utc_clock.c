@@ -403,7 +403,7 @@ static void test_console(void)
     second();
     host_text_clear();
     gps_cmd_clock();
-    CHECK(host_text_has("clock chip: ok; registers"));
+    CHECK(host_text_has("clock chip RX-8803: ok; registers"));
     CHECK(host_text_has("VLF 0, VDET 0"));
     CHECK(host_text_has("it says 2026-12-25 13:00:01, weekday 5"));
     CHECK(host_text_has("chip - UTC: -18000 s, kept since 2026-12-25"));

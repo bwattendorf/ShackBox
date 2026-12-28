@@ -192,6 +192,11 @@ int radio_ui_band_key(uint32_t hz)
     return KEY_GENE;
 }
 
+const char *radio_ui_band_label(uint32_t hz)
+{
+    return hz >= RADIO_UI_630M_LO && hz <= RADIO_UI_630M_HI ? "630M" : keys[radio_ui_band_key(hz)].name;
+}
+
 /* the stock firmware's mode for a frequency the user did not choose one
  * for: WFM in the FM broadcast band, AM in the air band, FM on V/UHF, else
  * LSB below 10 MHz and USB above */
@@ -482,14 +487,20 @@ static int rf_gain(void)
     return radio_want_rf_gain >= 0 ? radio_want_rf_gain : radio.rf_gain;
 }
 
-static int clamp255(int v)
+static int percent(int v);
+
+/* @v (0..255) moved by @by percent as the box shows it */
+static int level_by(int v, int by)
 {
-    return v < 0 ? 0 : v > 255 ? 255 : v;
+    int p = percent(v) + by;
+
+    p = p < 0 ? 0 : p > 100 ? 100 : p;
+    return (p * 255 + 99) / 100;        /* percent() of it is @p */
 }
 
-static void volume_by(int steps)
+static void volume_by(int by)
 {
-    int v = clamp255(volume() + steps * 4);
+    int v = level_by(volume(), by);
 
     if (radio_af_is_bt())
         radio_want_bt_volume = v;
@@ -542,8 +553,26 @@ static void knob_af_show(void)
     ui_level_box_show(&item, 1, 0, KNOB_AF_MS, 0);
 }
 
-static void knob_turn(int steps)
+/* 1 % a click, KNOB_FAST_BY a click when the clicks come fast: the whole
+ * way is then two short twists and one click is still the smallest step */
+#define KNOB_FAST_MS 35
+#define KNOB_FAST_BY 4
+
+static void knob_turn(int counted)
 {
+    static int part;
+    static uint32_t last;
+    uint32_t now = xTaskGetTickCount();
+    int steps;
+
+    part += counted;
+    steps = part / DIAL_AF_CLICK;
+    part %= DIAL_AF_CLICK;
+    if (!steps)
+        return;
+    if (steps > 1 || steps < -1 || now - last < pdMS_TO_TICKS(KNOB_FAST_MS))
+        steps *= KNOB_FAST_BY;
+    last = now;
     if (knob_rf_sql && !ui_level_box_is_open())
         knob_rf_sql = 0;                /* the box timed out: AF again */
     if (!knob_rf_sql) {
@@ -551,9 +580,9 @@ static void knob_turn(int steps)
         knob_af_show();
     } else {
         if (knob_item == KNOB_RF)
-            radio_want_rf_gain = clamp255(rf_gain() + steps * 4);
+            radio_want_rf_gain = level_by(rf_gain(), steps);
         else
-            radio_sql(radio.sql + steps * 4);
+            radio_sql(level_by(radio.sql, steps));
         knob_rf_sql_show();
     }
 }
@@ -856,7 +885,7 @@ static const char *where_text(void)
     static char where[32];
     uint32_t hz = tuned();
 
-    format(where, sizeof where, "%s  %lu.%03lu.%03lu", keys[radio_ui_band_key(hz)].name,
+    format(where, sizeof where, "%s  %lu.%03lu.%03lu", radio_ui_band_label(hz),
            (unsigned long)(hz / 1000000), (unsigned long)(hz / 1000 % 1000),
            (unsigned long)(hz % 1000));
     return where;
@@ -2107,7 +2136,7 @@ static void get(int bind, struct ui_value *v)
             v->text = tr(STR_RADIO_VFO_A);
         }
         break;
-    case B_BAND:     v->text = keys[radio_ui_band_key(tuned())].name; break;
+    case B_BAND:     v->text = radio_ui_band_label(tuned()); break;
     case B_RDS_PS: case B_RDS_RT:       /* WFM's RDS (modes/rds.c), unless SET > Function says OFF */
         v->text = rds_text(bind == B_RDS_PS, text, sizeof text);
         break;
@@ -2168,7 +2197,7 @@ static void get(int bind, struct ui_value *v)
                      break;
     case B_FREQ:     v->num = tuned(), v->num2 = step_of(tuned_mode()); break;
     case B_BAND_MODE:
-        lv_snprintf(text, sizeof text, "%s \xC2\xB7 %s", keys[radio_ui_band_key(tuned())].name,
+        lv_snprintf(text, sizeof text, "%s \xC2\xB7 %s", radio_ui_band_label(tuned()),
                     mode_label(tuned_mode()));
         v->text = text;
         break;
@@ -2671,7 +2700,7 @@ static int key_pbt_push(void)
 }
 
 /* the PBT dial: the passband moved PASSBAND_SHIFT_STEP a click (two counts,
- * as the AF knob's [inferred]), shown by the scope's passband lane */
+ * as the AF knob's: 10 clicks gave 31 % [HW, 2026-12-27]), shown by the scope's passband lane */
 static void pbt_turn(int value)
 {
     static int counts;

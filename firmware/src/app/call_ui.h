@@ -47,6 +47,17 @@ const char *call_ui_show_name(int show);        /* "OFF", "LINE", "CARD" */
 void call_ui_fdv(int on);
 
 void call_ui_history_open(void);
+/* the station page (station_feed.c), the GUI task: the call now (@i -1) or
+ * the RX HISTORY's @i (0 the newest) as the pages show it: 1, 0 none */
+struct call_web {
+    char from[32], name[48], to[32], place[112], extra[32], need[8];
+    const char *mode;
+    uint32_t hz;
+    int age_s;                          /* -1: of an earlier start */
+    int len_s, on, net;
+};
+int call_ui_web(int i, struct call_web *o);
+const char *call_ui_mode_name(int mode);        /* CALL_*: "DMR" */
 /* the keys and dials while a history page is open: 1 if taken */
 int call_ui_input(const struct input_event *e);
 

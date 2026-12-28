@@ -1121,3 +1121,55 @@ void call_ui_update(uint32_t hz, int dv, int sig_db)
             list_update();
     }
 }
+
+/* ------------------------------------------------------------ the station page */
+
+const char *call_ui_mode_name(int mode)
+{
+    return mode_name(mode);
+}
+
+int call_ui_web(int i, struct call_web *o)
+{
+    struct needed_extra nx;
+    struct call_entry e;
+    struct settings s;
+    struct call c;
+    struct desc d;
+    char us[3];
+    int n;
+
+    lv_memzero(o, sizeof *o);
+    if (i < 0) {
+        if (!live_on || !call_rx_get(&c) || !c.active)
+            return 0;
+        e = live;
+        o->on = 1;
+        o->net = c.net;
+        o->len_s = (int)((now_ms() - c.start_ms) / 1000);
+    } else {
+        if (!call_log_get(i, &e))
+            return 0;
+        o->len_s = e.len_s;
+        settings_get(&s);
+        o->age_s = e.start == s.starts ? (int)(now_ms() / 1000 - e.at_s) : -1;
+    }
+    describe(&e, &d);
+    lv_snprintf(o->from, sizeof o->from, "%s", d.caller);
+    lv_snprintf(o->name, sizeof o->name, "%s", d.name);
+    lv_snprintf(o->to, sizeof o->to, "%s", d.dst);
+    lv_snprintf(o->place, sizeof o->place, "%s", d.place);
+    lv_snprintf(o->extra, sizeof o->extra, "%s", d.extra);
+    o->mode = mode_name(e.mode);
+    o->hz = e.hz;
+    if (d.caller[0]) {
+        lv_memzero(&nx, sizeof nx);
+        needed_who(&nx, d.caller, us);
+        needed_mark(d.caller, qso_needed_band(e.hz), needed_dv_mode(e.mode), NULL,
+                    qso_needed_path(qso_path_prop(call_path_of(&e, shift_on(&e)))), &nx, o->need, sizeof o->need);
+        n = (int)lv_strlen(o->need);
+        if (n && o->need[n - 1] == ' ')
+            o->need[n - 1] = 0;
+    }
+    return 1;
+}

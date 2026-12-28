@@ -5,6 +5,7 @@
 #include "task.h"
 #include "lang.h"
 #include "lib.h"
+#include "menu_ui.h"
 #include "others_ui.h"
 #include "popup.h"
 #include "radio.h"
@@ -144,6 +145,31 @@ void upd_ui_update(void)
     lv_label_set_text(p.val[L_STATUS], v->status);
     lv_obj_set_style_text_color(p.val[L_STATUS], ui_c(v->status_bad ? UI_AMBER : UI_FG), 0);
     lv_label_set_text(p.hint, v->hint);
-    for (int k = 0; k < UPV_KEYS; k++)
+    lv_obj_set_style_text_color(p.hint, ui_c(v->hint_bad ? UI_AMBER : UI_FAINT), 0);
+    for (int k = 0; k < UPV_KEYS; k++) {
         ui_tile_style(p.key[k], v->key_on[k] ? UI_TILE_NORMAL : UI_TILE_OFF);
+        lv_obj_set_style_text_color(lv_obj_get_child(p.key[k], 0), ui_c(v->key_on[k] ? UI_FG : UI_FAINT), 0);
+    }
+}
+
+/* a DOWNLOAD that ended with another page open: said in a popup */
+void upd_ui_watch(void)
+{
+    static uint32_t seen;
+    struct upd_run_status s;
+    struct upd_view v;
+    char text[200];
+    int ready;
+
+    upd_run_status(&s);
+    if (s.ended == seen || radio_tx.on)
+        return;
+    if (s.op == UPR_GET && !p.root) {
+        ready = s.result == 0 && s.downloaded;
+        view_now(&v);
+        lv_snprintf(text, sizeof text, ready ? tr(STR_UPD_POP_READY) : tr(STR_UPD_POP_STOPPED), v.status);
+        if (menu_ui_update_said(text, tr(STR_UPD_POP_OPEN)))
+            return;                     /* another question is on the screen: after it */
+    }
+    seen = s.ended;
 }

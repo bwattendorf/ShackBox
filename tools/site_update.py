@@ -43,6 +43,7 @@ import argparse
 import shutil
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -125,6 +126,9 @@ def main(argv=None):
         p = out / n
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(d)
+        z = zlib.compress(d, 9)         # beside it, packed (app/upd_net.h UPD_NET_PACKED); what it unpacks to
+        if len(z) < len(d):             # is checked against the signed manifest, so it is not listed there
+            (out / (n + ".DFZ")).write_bytes(z)
     cmd = [str(sign), "manifest", "--dir", str(out), "--seq", str(a.seq), "--version", version,
            "--channel", a.channel, "--model", a.model, "--min-seq", str(a.min_seq),
            "--out", str(out / "MANIFEST.TXT")]

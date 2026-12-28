@@ -120,7 +120,8 @@ it, so the online path leaves it alone.
 Refused everywhere, even where a pattern would match: any `.DAT` (Icom's
 packages), and the names `SETTINGS`, `SETBAK`, `WIFI`, `EEPROM`,
 `EECHECK`, `EEPR705`, `EEPR706`, `IDS`, `LOG`, `LOG1`..`LOG3`, `HOTSPOT`,
-`WINLINK`. Settings, EEPROM backups, WIFI.TXT, logs, recordings, mail and
+`WINLINK`; but not in `IC-705/APPS`, where a `.BIN` is an app (`LOG.BIN` and
+`WINLINK.BIN` are ours). Settings, EEPROM backups, WIFI.TXT, logs, recordings, mail and
 the user's own files are outside the table anyway. The radio's flash and
 EEPROM are never written.
 

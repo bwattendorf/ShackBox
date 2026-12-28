@@ -143,7 +143,10 @@
 #include "../app/bbs_json.h"
 #include "../app/web_ptt.h"
 #include "../app/web_mic.h"
+#include "../app/station_feed.h"
+#include "../app/station_live.h"
 #include "../app/web_kbd.h"
+#include "scope_rx.h"
 #include "../app/hc_card.h"
 #include "../app/hc_feed.h"
 #include "../app/stn_card.h"
@@ -188,6 +191,7 @@ extern const char bbs_page[], bbs_page_end[];
 extern const char kbd_page[], kbd_page_end[];
 _Static_assert(WEB_KBD_JSON_MAX <= REQ_MAX && WEB_KBD_PUT_MAX <= REQ_MAX,
                "the web keyboard's keys and answer fit a request's buffer");
+extern const char station_page[], station_page_end[];
 extern const char hamclock_page[], hamclock_page_end[], hamclock_js[], hamclock_js_end[];
 
 enum conn_state {
@@ -198,9 +202,11 @@ enum conn_state {
     C_PARKED,                           /* a screen request: waiting for a change */
     C_AUDIO,                            /* the receive audio: open while the browser is */
     C_UPLOAD,                           /* a solar file coming (POST /hamclock/solar) */
+    C_LIVE,                             /* the station page's live line: open while the page is */
 };
 
 enum body { B_NONE, B_PAGE, B_SCREEN, B_EVENTS, B_AUDIO, B_BBS,
+            B_LIVE,                     /* station_live.h's frames */
             B_HC,                       /* from hc_buf (the feed's JSON) */
             B_MAP,                      /* WORLD.MAP, held (hc_map_want) */
             B_MAPWAIT };                /* parked: WORLD.MAP being read */
@@ -695,6 +701,27 @@ static void fill_audio(struct conn *c)
     c->out_len = 4 * n;
 }
 
+#define LIVE_MS   100                   /* a frame at most this often */
+#define LIVE_IDLE 500                   /* no new sweep: the frequency and the meter all the same */
+#define LIVE_MAX  2                     /* pages at once */
+_Static_assert(STATION_BINS == SCOPE_BINS && STATION_FRAME <= OUT_MAX, "a sweep a frame, a frame a segment");
+
+/* B_LIVE: a frame, when there is something to say. c->audio_at: the sweeps
+ * at the last one */
+static void fill_live(struct conn *c)
+{
+    uint32_t t = now_ms() - c->at, sweeps = scope_sweeps;
+    struct station_now n;
+
+    if (t < LIVE_MS || (sweeps == c->audio_at && t < LIVE_IDLE))
+        return;
+    station_now(&n, sweeps);
+    station_frame(&n, scope_line(), c->out);
+    c->out_len = STATION_FRAME;
+    c->audio_at = sweeps;
+    c->at = now_ms();
+}
+
 /* the next of the answer into out; 0 if there is no more (for now) */
 static int refill(struct conn *c)
 {
@@ -720,6 +747,9 @@ static int refill(struct conn *c)
         break;
     case B_AUDIO:
         fill_audio(c);
+        break;
+    case B_LIVE:
+        fill_live(c);
         break;
     default:
         break;
@@ -1329,6 +1359,7 @@ static int a_page(const char *path)
 {
     static const char *const pages[] = {
         "/", "/index.html", "/kbd", "/hotspot", "/bbs", "/hamclock", "/hamclock.html", "/hamclock.js",
+        "/station",
     };
 
     for (unsigned i = 0; i < sizeof pages / sizeof pages[0]; i++)
@@ -1348,6 +1379,79 @@ static int guarded(struct conn *c, const char *host, const char *origin, const c
         return 0;
     }
     return 1;
+}
+
+/* the station page's (docs/STATION_PAGE.md), the password given. Receiving
+ * only: it tunes, and nothing it can ask keys the radio */
+static void serve_station(struct conn *c, const char *path, const char *q, int post)
+{
+    char v[12];
+    int ok = 1, live = 0, mode = -1, khz = 0;
+    uint32_t hz = 0;
+
+    c->browser = -1;                    /* no browser's: browser_take leaves it */
+    if (!post && !strcmp(path, "/station/live")) {
+        for (int i = 0; i < CONNS; i++)
+            live += conns[i].st == C_LIVE;
+        if (live >= LIVE_MAX) {
+            reply_short(c, "503 Service Unavailable");
+            return;
+        }
+        reply_start(c, "200 OK", "application/octet-stream", -1);
+        c->st = C_LIVE;
+        c->body = B_LIVE;
+        c->at = now_ms();
+        c->audio_at = scope_sweeps;
+        return;
+    }
+    if (!post && !strcmp(path, "/station/feed.json")) {
+        int n = -1;
+
+        if (hc_take(c, STATION_JSON_MAX) && (n = station_feed_get(hc_buf, STATION_JSON_MAX)) <= 0)
+            hc_give_back();
+        if (n <= 0) {
+            reply_short(c, "503 Service Unavailable");  /* not made yet: the page asks again */
+            return;
+        }
+        reply_start(c, "200 OK", "application/json", n);
+        c->body = B_HC;
+        c->src = (const uint8_t *)hc_buf;
+        c->src_left = (uint32_t)n;
+        return;
+    }
+    if (!post || strcmp(path, "/station/tune")) {
+        reply_short(c, "404 Not Found");
+        return;
+    }
+    if (param(q, "hz", v, sizeof v)) {
+        hz = parse_number(v, 10, &ok);
+        ok = ok && radio_can_tune(hz);
+    }
+    if (ok && param(q, "m", v, sizeof v))
+        ok = (mode = station_mode(v)) >= 0;
+    if (ok && param(q, "khz", v, sizeof v)) {
+        khz = (int)parse_number(v, 10, &ok);
+        ok = ok && station_span_ok(khz) && khz <= radio_scope_max_khz();
+    }
+    if (!ok || (!hz && mode < 0 && !khz)) {
+        reply_short(c, "400 Bad Request");
+        return;
+    }
+    if ((hz || mode >= 0) && station_on_air()) {
+        reply_short(c, "409 Conflict");
+        return;
+    }
+    if (hz && mode >= 0)
+        ok = radio_mode_ok(mode, hz);   /* both or neither */
+    if (ok && hz && mode >= 0)
+        radio_request(hz, mode);
+    else if (ok && hz)
+        ok = radio_request_hz(hz);
+    else if (ok && mode >= 0)
+        ok = radio_request_mode(mode, -1);
+    if (ok && khz)
+        radio_want_scope_khz = khz;
+    reply_short(c, ok ? "204 No Content" : "400 Bad Request");
 }
 
 static void serve(struct conn *c, char *body, int body_len)
@@ -1377,6 +1481,10 @@ static void serve(struct conn *c, char *body, int body_len)
         reply_gz_page(c, web_page, web_page_end - web_page);
         return;
     }
+    if (!strcmp(path, "/station")) {
+        reply_gz_page(c, station_page, station_page_end - station_page);
+        return;
+    }
     if (!strcmp(path, "/kbd")) {
         reply_gz_page(c, kbd_page, kbd_page_end - kbd_page);
         return;
@@ -1398,6 +1506,10 @@ static void serve(struct conn *c, char *body, int body_len)
         return;
     if (!authorised(q, cookie)) {
         reply_short(c, "403 Forbidden");
+        return;
+    }
+    if (!strncmp(path, "/station/", 9)) {
+        serve_station(c, path, q, post);
         return;
     }
     if (post && !strncmp(path, "/ptt/", 5)) {
@@ -1668,7 +1780,7 @@ int web_send(void)
                 continue;
         }
         listeners += c->st == C_AUDIO;
-        if (c->st != C_REPLY && c->st != C_STREAM && c->st != C_AUDIO)
+        if (c->st != C_REPLY && c->st != C_STREAM && c->st != C_AUDIO && c->st != C_LIVE)
             continue;
         for (int k = 0; ; k++) {
             int r;
@@ -1713,7 +1825,7 @@ void web_fds(SlFdSet_t *rd, int *nfds)
         struct conn *c = &conns[i];
 
         if (c->st == C_REQUEST || c->st == C_STREAM || c->st == C_PARKED || c->st == C_AUDIO ||
-            c->st == C_UPLOAD) {
+            c->st == C_UPLOAD || c->st == C_LIVE) {
             SL_SOCKET_FD_SET(c->sd, rd);
             if (c->sd + 1 > *nfds)
                 *nfds = c->sd + 1;

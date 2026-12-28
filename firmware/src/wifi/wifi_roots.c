@@ -146,7 +146,9 @@ const char *wifi_roots_ca_for_host(const char *host)
             return wifi_roots_present(name) ? name : 0;
         }
     }
-    return 0;
+    /* a server of the owner's own (Wavelog): its certificate is checked
+     * against Let's Encrypt's root, or, being another's, it is refused */
+    return wifi_roots_present(WIFI_ROOTS_ANY_HOST) ? WIFI_ROOTS_ANY_HOST : 0;
 }
 
 void wifi_roots_lost(void)
@@ -298,7 +300,7 @@ int wifi_roots_wanted(void)
     uint8_t b;
 
     SETTINGS_FIELD(wifi_roots, &b);
-    return b == WIFI_ROOTS_ON;
+    return b != WIFI_ROOTS_OFF;         /* ON with Wi-Fi unless turned OFF (Bruce, 2026-12-27: 6 of 6 taken by the chip) */
 }
 
 void wifi_roots_poll(int want)

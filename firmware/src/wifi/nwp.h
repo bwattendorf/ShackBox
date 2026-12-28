@@ -9,7 +9,16 @@ void nwp_power(int on);                 /* the module's supply and reset, as sto
 void nwp_poll(void);                    /* while idle: the NWP's messages, the driver's work */
 int nwp_irq_line(void);                 /* the IRQ line now (for the console) */
 void nwp_wait(uint32_t ms);             /* the Wi-Fi task: asleep until the NWP or nwp_wake */
-void nwp_wake(void);                    /* any task: the Wi-Fi task has work */
+void nwp_wake(void);
+/* What came after the driver last wrote (its pattern before each message it
+ * reads): for the log when it says the sync is lost (error 3) */
+struct nwp_sync {
+    uint32_t start, last, gap;          /* ms: the pattern sent, the last read, the longest time between two */
+    uint32_t reads, bytes;              /* bytes: those in head */
+    uint8_t head[24];                   /* the first bytes read */
+    uint8_t seen[8];                    /* the last bytes read, the newest last */
+};
+const struct nwp_sync *nwp_sync(int older);     /* @older: the one before the last */                    /* any task: the Wi-Fi task has work */
 
 /* sl_Start, but not waiting forever: the driver started without blocking
  * (an init callback), then its init-complete waited for @ms at most. The

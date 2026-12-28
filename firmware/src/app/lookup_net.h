@@ -43,6 +43,17 @@ void lookup_net_words(char *out, int size);
 /* 1 while the link is wanted: the Heard Map's fetch waits (heard_run.c) */
 int lookup_net_busy(void);
 
+/* The GUI task, for SET > Function > Lookup Logins (lookup_ui.c). A user
+ * name (@pass 0) or password (1) of service @svc (0 QRZ, 1 HamQTH) into
+ * LOOKUP.TXT, its other lines kept: 0 taken (the remote task writes it at its
+ * next turn and wipes this copy), -1 the last one is not written yet, or too
+ * long. */
+int lookup_net_put(int svc, int pass, const char *value);
+void lookup_net_look(void);             /* only see which there are */
+enum { LOOKUP_PUT_BUSY, LOOKUP_PUT_OK, LOOKUP_PUT_FAILED };
+/* how the last of these ended; *@have then: a bit each (lookup_cfg_have) */
+int lookup_net_logins(int *have);
+
 /* the remote task, every turn */
 void lookup_net_poll(void);
 /* the console's "lookup": ON or OFF, which logins there are, the last end.

@@ -16,6 +16,12 @@ uint32_t radio_ui_start_hz(void);
 int radio_ui_start_mode(void);          /* ... and its mode (RADIO_*) */
 /* the band key (ui/band_popup.h) whose range @hz is in; GENE outside them */
 int radio_ui_band_key(uint32_t hz);
+/* the band's name: the key's, or "630M": received like any frequency (the
+ * GENE key's), no key of its own on the stock grid, and never transmitted
+ * on (tx_guard.c: in no plan) */
+#define RADIO_UI_630M_LO 472000u
+#define RADIO_UI_630M_HI 479000u
+const char *radio_ui_band_label(uint32_t hz);
 /* the band key called @name on the band/mode chip ("20M", "70CM", "GENE";
  * any case): its index, -1 none (any task; app/band_cmd.h) */
 int radio_ui_band_named(const char *name);

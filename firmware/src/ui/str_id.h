@@ -2373,6 +2373,16 @@ enum str_id {
     STR_STN_CARD_ONLY,
     STR_MENU_MY_CALL_FROM_STATION,
     STR_MENU_MY_CALL_OWN,
+    STR_LOGIN_TITLE,
+    STR_LOGIN_QRZ_USER,
+    STR_LOGIN_QRZ_PASS,
+    STR_LOGIN_HAMQTH_USER,
+    STR_LOGIN_HAMQTH_PASS,
+    STR_LOGIN_SET,
+    STR_LOGIN_NONE,
+    STR_LOGIN_SAVED,
+    STR_LOGIN_NOT_SAVED,
+    STR_LOGIN_HOW,
     STR_RADIO_DUP,
     STR_RADIO_REV,
     STR_RADIO_WX,
@@ -2380,6 +2390,10 @@ enum str_id {
     STR_MENU_AUTO_REPEATER,
     STR_MENU_DUPLEX_OFFSET,
     STR_DUP_DEFAULT,
+    STR_DUP_CUSTOM,
+    STR_DUP_ONCE,
+    STR_DUP_SAVE,
+    STR_DUP_ONCE_SET,
     STR_DUP_RANGE,
     STR_DUP_NO_BAND,
     STR_UPD_L_RUNNING,
@@ -2436,6 +2450,10 @@ enum str_id {
     STR_UPD_R_CARD,
     STR_UPD_R_ABORTED,
     STR_UPD_H_TX,
+    STR_UPD_H_BACKGROUND,
+    STR_UPD_POP_READY,
+    STR_UPD_POP_STOPPED,
+    STR_UPD_POP_OPEN,
     STR_UPD_H_WIFI,
     STR_UPD_H_BATTERY,
     STR_UPD_H_MENDED,
@@ -3993,7 +4011,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2693
+#define STR_N_BASE 2711
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -6364,6 +6382,16 @@ enum str_id {
 #define STR_STN_CARD_ONLY_EN "Saved answers from the card, each as its service gave it."
 #define STR_MENU_MY_CALL_FROM_STATION_EN "from My Station"
 #define STR_MENU_MY_CALL_OWN_EN "own"
+#define STR_LOGIN_TITLE_EN "Lookup Logins"
+#define STR_LOGIN_QRZ_USER_EN "QRZ user name"
+#define STR_LOGIN_QRZ_PASS_EN "QRZ password"
+#define STR_LOGIN_HAMQTH_USER_EN "HamQTH user name"
+#define STR_LOGIN_HAMQTH_PASS_EN "HamQTH password"
+#define STR_LOGIN_SET_EN "saved"
+#define STR_LOGIN_NONE_EN "not set"
+#define STR_LOGIN_SAVED_EN "Saved on the card"
+#define STR_LOGIN_NOT_SAVED_EN "Not saved: check the card and try again"
+#define STR_LOGIN_HOW_EN "Touch one to type it. Kept on the card in LOOKUP.TXT and sent only to its own site, over a checked link. Call Lookup must be ON."
 #define STR_RADIO_DUP_EN "DUP"
 #define STR_RADIO_REV_EN "REV"
 #define STR_RADIO_WX_EN "WX"
@@ -6371,6 +6399,10 @@ enum str_id {
 #define STR_MENU_AUTO_REPEATER_EN "Auto Repeater"
 #define STR_MENU_DUPLEX_OFFSET_EN "Duplex Offset"
 #define STR_DUP_DEFAULT_EN "DEFAULT"
+#define STR_DUP_CUSTOM_EN "CUSTOM"
+#define STR_DUP_ONCE_EN "ONCE HERE"
+#define STR_DUP_SAVE_EN "SAVE"
+#define STR_DUP_ONCE_SET_EN "%lu kHz on this frequency only, not saved"
 #define STR_DUP_RANGE_EN "A shift of 1 to %lu kHz"
 #define STR_DUP_NO_BAND_EN "Tune to 10 m, 6 m, 2 m or 70 cm first"
 #define STR_UPD_L_RUNNING_EN "Running"
@@ -6427,6 +6459,10 @@ enum str_id {
 #define STR_UPD_R_CARD_EN "Stopped: card error %d; the old version is kept"
 #define STR_UPD_R_ABORTED_EN "Stopped; the old version is kept"
 #define STR_UPD_H_TX_EN "Transmit is ON: turn it OFF (SET > Function > Transmit) to update"
+#define STR_UPD_H_BACKGROUND_EN "You may leave this page: a message tells when it is done. No TX until then"
+#define STR_UPD_POP_READY_EN "Update ready: downloaded and checked.\nOPEN its page to install it."
+#define STR_UPD_POP_STOPPED_EN "The update is not downloaded.\n%s"
+#define STR_UPD_POP_OPEN_EN "OPEN"
 #define STR_UPD_H_WIFI_EN "Wi-Fi is not joined: SET > WLAN Set"
 #define STR_UPD_H_BATTERY_EN "Battery low: charge it or connect power to update"
 #define STR_UPD_H_MENDED_EN "This start mended a cut update: the old version runs"
@@ -10349,6 +10385,16 @@ static const char *const lang_key_names[STR_N] = {
     "STN_CARD_ONLY",
     "MENU_MY_CALL_FROM_STATION",
     "MENU_MY_CALL_OWN",
+    "LOGIN_TITLE",
+    "LOGIN_QRZ_USER",
+    "LOGIN_QRZ_PASS",
+    "LOGIN_HAMQTH_USER",
+    "LOGIN_HAMQTH_PASS",
+    "LOGIN_SET",
+    "LOGIN_NONE",
+    "LOGIN_SAVED",
+    "LOGIN_NOT_SAVED",
+    "LOGIN_HOW",
     "RADIO_DUP",
     "RADIO_REV",
     "RADIO_WX",
@@ -10356,6 +10402,10 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_AUTO_REPEATER",
     "MENU_DUPLEX_OFFSET",
     "DUP_DEFAULT",
+    "DUP_CUSTOM",
+    "DUP_ONCE",
+    "DUP_SAVE",
+    "DUP_ONCE_SET",
     "DUP_RANGE",
     "DUP_NO_BAND",
     "UPD_L_RUNNING",
@@ -10412,6 +10462,10 @@ static const char *const lang_key_names[STR_N] = {
     "UPD_R_CARD",
     "UPD_R_ABORTED",
     "UPD_H_TX",
+    "UPD_H_BACKGROUND",
+    "UPD_POP_READY",
+    "UPD_POP_STOPPED",
+    "UPD_POP_OPEN",
     "UPD_H_WIFI",
     "UPD_H_BATTERY",
     "UPD_H_MENDED",

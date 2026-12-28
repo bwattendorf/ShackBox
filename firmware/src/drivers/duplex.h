@@ -69,6 +69,12 @@ int duplex_get(void);                   /* the DUP setting (not the Auto Repeate
  * not whole kHz, over duplex_offset_max), nothing changed. 0 Hz: back to
  * the default. */
 int duplex_set_offset(int band, uint32_t hz);
+/* One frequency's own offset, never saved: @off (as duplex_set_offset's) on
+ * the frequency @hz shown and no other, over the band's there, until another
+ * one, an offset set for that band, a restart or an app (each starts the
+ * radio's program again). REV takes it along to the input and back. 0 Hz:
+ * none. 0 done, -1 refused, nothing changed. */
+int duplex_once(uint32_t hz, uint32_t off);
 uint32_t duplex_offset(int band);       /* the band's, its default unless set; 0 no such band */
 /* Auto Repeater: DUP_AUTO_DEFAULT (ON on the US plan, OFF on every
  * other), DUP_AUTO_OFF or DUP_AUTO_ON */

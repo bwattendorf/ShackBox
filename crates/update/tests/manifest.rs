@@ -486,3 +486,25 @@ fn an_optional_notes_line_after_min_seq_is_signed_text() {
         Err(MfError::Format(_))
     ));
 }
+
+/// ShackBox's own LOG and WINLINK apps update like the others; files of
+/// those names anywhere else, and Icom's packages in APPS, do not.
+#[test]
+fn our_apps_named_like_user_files() {
+    for p in ["IC-705/APPS/LOG.BIN", "IC-705/APPS/WINLINK.BIN"] {
+        assert!(allowed(p.as_bytes()), "{p}");
+    }
+    for p in [
+        "IC-705/LOG.BIN",
+        "IC-705/LOG.TXT",
+        "IC-705/APPS/LOG.TXT",
+        "IC-705/APPS/WIFI.TXT",
+        "IC-705/APPS/705E140.DAT",
+        "IC-705/APPS/X/LOG.BIN",
+        "SHACKBOX/LANG/LOG.TXT",
+        "SHACKBOX/CONFIG/WINLINK.TXT",
+        "SHACKBOX/MAPS/LOG.MAP",
+    ] {
+        assert!(!allowed(p.as_bytes()), "{p}");
+    }
+}

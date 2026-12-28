@@ -1369,8 +1369,23 @@ static void test_get(void)
  * has nothing to mend. The notes line shown; a cut download seen at
  * start (upd_recovery_needed). */
 #include "upd_fake_net.h"
+#define HEAP_ROOM_H                     /* heap_room() is further down */
+static int heap_room(size_t n);
+static int heap_blocks;
+static void *pvPortMalloc(size_t n)
+{
+    heap_blocks++;
+    return malloc(n);
+}
+#define vPortFree net_free              /* its own count, not the console's below */
+static void net_free(void *p)
+{
+    heap_blocks--;
+    free(p);
+}
 #include "../app/https_get.c"
 #include "../app/upd_net.c"
+#undef vPortFree
 
 static struct upd_net net;
 static struct rel *net_rel;
@@ -1378,6 +1393,35 @@ static uint8_t net_mf[UPD_MANIFEST_MAX];
 static uint32_t net_mf_len;
 static int net_bad_file = -1;           /* this file served with one byte flipped */
 static uint8_t net_bad[64 * 1024];
+
+static int net_packed, net_packs;       /* the server has every file packed too; served */
+
+/* file @i of the release packed by Python's zlib (one byte flipped before
+ * for net_bad_file: it unpacks well, to the wrong bytes) */
+static const uint8_t *net_pack_of(int i, uint32_t *len)
+{
+    static uint8_t z[128 * 1024];
+    uint8_t *d = net_rel->data[i];
+    FILE *fp = fopen("np.d", "wb");
+    int ok;
+
+    CHECK(fp != 0);
+    if (i == net_bad_file)
+        d[net_rel->size[i] / 2] ^= 0x10;
+    fwrite(d, 1, net_rel->size[i], fp);
+    if (i == net_bad_file)
+        d[net_rel->size[i] / 2] ^= 0x10;
+    fclose(fp);
+    ok = system("python3 -c \"import zlib;open('np.z','wb').write(zlib.compress(open('np.d','rb').read(),9))\"");
+    CHECK_EQ(ok, 0);
+    fp = fopen("np.z", "rb");
+    CHECK(fp != 0);
+    *len = (uint32_t)fread(z, 1, sizeof z, fp);
+    fclose(fp);
+    remove("np.d");
+    remove("np.z");
+    return z;
+}
 
 static void net_route(const char *path, struct fs_answer *a)
 {
@@ -1394,6 +1438,13 @@ static void net_route(const char *path, struct fs_answer *a)
         a->len = net_mf_len;
         return;
     }
+    for (int i = 0; i < net_rel->n && net_packed; i++)
+        if (!strncmp(path, paths[i], strlen(paths[i])) && !strcmp(path + strlen(paths[i]), UPD_NET_PACKED)) {
+            a->status = 200;
+            a->body = net_pack_of(i, &a->len);
+            net_packs++;
+            return;
+        }
     for (int i = 0; i < net_rel->n; i++)
         if (!strcmp(path, paths[i])) {
             a->status = 200;
@@ -1476,6 +1527,64 @@ static void test_net(void)
     memcpy(image, base, image_size);
     power_on();
 
+    /* the same from a server with every file packed: only those asked for */
+    net_packed = 1;
+    net_packs = 0;
+    net_serve(&r2);
+    CHECK_EQ(upd_check(0), 0);
+    CHECK_EQ(upd_install(0), 0);
+    CHECK_EQ(which_set(&r1, &r2), 2);
+    CHECK(installed_is(&r2));
+    CHECK(previous_is(&r1));
+    CHECK(no_leftovers());
+    CHECK(users_intact());
+    CHECK(net_closed());
+    CHECK_EQ(net_packs, r2.n);
+    CHECK_EQ(fs.requests, 1 + r2.n);
+    CHECK_EQ(heap_blocks, 0);
+    CHECK(fsck());
+    memcpy(image, base, image_size);
+    power_on();
+    /* one that unpacks to other bytes than the signed manifest's: refused */
+    net_serve(&r2);
+    net_bad_file = 1;
+    free0 = free_now();
+    CHECK_EQ(upd_check(0), 0);
+    CHECK_EQ(upd_install(0), UPD_E_FAILED);
+    CHECK_EQ(upd_reason(), 1);
+    CHECK_EQ(heap_blocks, 0);
+    net_unchanged("a bad packed file", free0);
+    net_packed = 0;
+    memcpy(image, base, image_size);
+    power_on();
+
+    /* a file the card has already, byte for byte, is not asked for; one of
+     * the same size with one byte other is */
+    for (int bad = 0; bad < 2; bad++) {
+        static uint8_t f[70000];
+
+        memcpy(f, r2.data[1], r2.size[1]);
+        f[r2.size[1] - 1] ^= (uint8_t)bad;
+        CHECK_EQ(put_file(paths[1], f, r2.size[1]), 0);
+        net_serve(&r2);
+        CHECK_EQ(upd_check(0), 0);
+        CHECK_EQ(upd_install(0), 0);
+        CHECK_EQ(which_set(&r1, &r2), 2);
+        CHECK(installed_is(&r2));
+        CHECK(no_leftovers());
+        CHECK(users_intact());
+        CHECK_EQ(fs.requests, 1 + r2.n - !bad);
+        CHECK(fsck());
+        /* and GO BACK gives back what was there before, that file too */
+        CHECK_EQ(upd_rollback(), 0);
+        CHECK_EQ(get_file(paths[1]), (long)r2.size[1]);
+        CHECK(!memcmp(back, f, r2.size[1]));
+        CHECK_EQ(get_file(paths[0]), (long)r1.size[0]);
+        CHECK(fsck());
+        memcpy(image, base, image_size);
+        power_on();
+    }
+
     /* not signed by a trusted key: refused, not one file asked for */
     net_serve(&r2);
     {
@@ -1517,9 +1626,9 @@ static void test_net(void)
         net_serve(&r2);
         CHECK_EQ(upd_check(0), 0);
         if (c == 0)
-            fs.close_at = 20000;
+            fs.close_at = 4000;     /* at every try */
         else {
-            fs.lose_at = 20000;
+            fs.lose_at = 4000;
             fs.lose_state = TCPS_NO_NET;
         }
         free0 = free_now();
@@ -1596,7 +1705,6 @@ int same_text(const char *a, const char *b)
 /* FreeRTOS for the console's task: run at once, here */
 typedef void *TaskHandle_t;
 typedef uint32_t StackType_t;
-#define HEAP_ROOM_H
 #define HEAP_TASK(words) ((size_t)(words) * 4 + 512)
 #define tskIDLE_PRIORITY 0
 #define pdPASS 1
@@ -1620,6 +1728,7 @@ void vTaskDelay(uint32_t ticks)
 {
     CHECK(!sched_held);                 /* FreeRTOS's assert: the crash screen, not off */
     paused++;
+    host_rtos_ticks += ticks;           /* a wait takes its time: upd_net.c's pause ends */
 }
 static int fed;                         /* the watchdog fed while the console waits */
 #define WATCHDOG_H

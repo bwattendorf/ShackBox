@@ -15,7 +15,7 @@
 
 #include <stdint.h>
 
-#define KIT_FILE_MAX (64 * 1024)        /* the longest file, bytes */
+#define KIT_FILE_MAX (64 * 1024)        /* the longest file, or part of one (kit_file_read_at), bytes */
 
 enum {
     KIT_FILE_IDLE,                      /* nothing asked yet, or cancelled */
@@ -38,6 +38,13 @@ enum {
  * asked for before is not done yet. */
 int kit_file_read(const char *name, void *buf, uint32_t cap);
 int kit_file_write(const char *name, const void *data, uint32_t len);
+
+/* A part of a file, which may be of any size (put on the card with a card
+ * reader): from its byte @at, at most @cap bytes (KIT_FILE_MAX at most) into
+ * @buf, as kit_file_read. kit_file_len() then says how many came: fewer than
+ * @cap at the file's end, 0 past it. kit_file_size(): the whole file's. */
+int kit_file_read_at(const char *name, uint32_t at, void *buf, uint32_t cap);
+uint32_t kit_file_size(void);
 
 int kit_file_state(void);               /* KIT_FILE_* of the last one asked for */
 uint32_t kit_file_len(void);            /* the bytes of a file just read */

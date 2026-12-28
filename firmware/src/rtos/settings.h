@@ -12,7 +12,8 @@
 #define FPGA_CHOICE_DEFAULT 1
 
 /* A new field goes at the end, with its default in settings.c */
-#define WIFI_ROOTS_ON 0x5a              /* wifi_roots */
+#define WIFI_ROOTS_ON 0x5a              /* wifi_roots: the owner said ON */
+#define WIFI_ROOTS_OFF 0xa5             /* ... or OFF; anything else: not asked, ON */
 struct settings {
     uint32_t starts;                    /* times the program started with the card */
     /* the lvgl program's receiver, as it was left */
@@ -701,8 +702,9 @@ struct settings {
     uint8_t tx_max_batt_pct;
     /* 923: SET > WLAN Set > Root certificates: WIFI_ROOTS_ON: public root
      * certificates written to the Wi-Fi module's storage and used for the
-     * links that must be checked (wifi/wifi_roots.h). Anything else OFF (the
-     * default, a reset, every older file): nothing written, none named */
+     * links that must be checked (wifi/wifi_roots.h). WIFI_ROOTS_OFF:
+     * nothing written, none named. Anything else (the default, a reset,
+     * every older file) as ON */
     uint8_t wifi_roots;
     /* 924..929 the code plug channel the radio is on (app/cp_tune.h): a
      * CRC-32 of it 924, its number 928 (0, every file before it and a

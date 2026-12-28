@@ -503,16 +503,14 @@ void display_ui_dial(int steps)
         change(ed->ch, steps * 4);
 }
 
-int display_ui_multi(int counts)
+int display_ui_multi(int clicks)
 {
     if (!ed)
         return 0;
     if (ed->saving)
         return 1;
-    ed->multi += counts;
-    if (ed->multi / 4) {
-        ed->role = ((ed->role + ed->multi / 4) % UI_ROLES + UI_ROLES) % UI_ROLES;
-        ed->multi %= 4;
+    if (clicks) {
+        ed->role = ((ed->role + clicks) % UI_ROLES + UI_ROLES) % UI_ROLES;
         rebuild();
     }
     return 1;

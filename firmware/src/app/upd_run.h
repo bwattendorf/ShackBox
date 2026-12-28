@@ -12,8 +12,11 @@
  *    GO BACK (upd_run_ask, the gui task); the remote task, which owns the
  *    card, runs it at its next turn (upd_run_poll) in a task of its own
  *    (STACK: the signature check needs ~18 KB) and waits for it, feeding
- *    the watchdog, so the card has one user at a time. Manual only: there
- *    is no background check (Bruce, 2026-12-24).
+ *    the watchdog, so the card has one user at a time. DOWNLOAD goes on in
+ *    the background (Bruce, 2026-12-27): its task lends the card back while
+ *    it waits for the network, any page may be open meanwhile, and a popup
+ *    says when it is done (upd_ui_watch). Asked for by hand only: there is
+ *    no background check (Bruce, 2026-12-24).
  *  - Never while transmitting, nor while SET > Function > Transmit is ON
  *    (the radio's "transmitting" for the planner: refused at the touch, a
  *    download stopped if it comes ON; and while a job changes the card
@@ -37,8 +40,8 @@
  *    normally: it is never confirmed, and never put back by itself either;
  *  - a crash after it was confirmed.
  *
- * NOT YET TRIED ON A RADIO: the module's TLS to shackbox.app, a whole
- * download and swap over Wi-Fi, a power cut during one. */
+ * Tried on a radio (2026-12-27): the module's TLS to shackbox.app, whole
+ * downloads, INSTALL, the trial, GO BACK. Not yet: a power cut during one. */
 #ifndef UPD_RUN_H
 #define UPD_RUN_H
 
@@ -76,6 +79,7 @@ struct upd_run_status {
     int start_err;                      /* < 0: this start's recovery failed (left for the next) */
     int unread;                         /* ... no: the card could not be read, so it is not known if there is one */
     int mixed;                          /* a cut update was undone, but a file of the new version may be left */
+    uint32_t ended;                     /* jobs ended since the start: a new number, a new result */
     int trial_err;                      /* < 0: the new version kept failing, and the old one could not be put back */
 };
 

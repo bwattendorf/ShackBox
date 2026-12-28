@@ -31,15 +31,21 @@ static struct {
     int refuse_open;                    /* tcp_stream_open refuses (another user, no heap) */
     int refuse_state;                   /* ... and the state it leaves (TCPS_IDLE: busy, TCPS_NO_MEM) */
     int open_fails;                     /* after OPENING: this state instead of OPEN (TCPS_NO_NET ...) */
+    int fail_opens;                     /* open_fails for this many opens only; 0: for every one */
     int never_opens;                    /* OPENING for ever */
     int lose_at, lose_state;            /* at this answer byte: the link lost (TCPS_BROKEN, TCPS_NO_NET) */
     int stall_at;                       /* at this answer byte: nothing more, the link left open */
+    int late;                           /* the last bytes and the close come between a read and the state (seen on the radio) */
+    int no_range;                       /* the server ignores Range: 200 and the whole file */
+    int wrong_range;                    /* 206 with as many bytes, but 1: from 16 bytes before the one asked;
+                                           2: of a file of another size */
     int close_at;                       /* at this answer byte: the server closes */
     int checked;                        /* the module checked the server (never, until #108) */
     int held;                           /* opens refused (idle) after a close: the rings not back yet */
     int hold_after_close;               /* ... how many after each close */
     /* what happened */
-    int opens, closes, secure, requests;
+    int opens, closes, secure, requests, ranges;
+    int no_pack;                        /* packed files asked for and not there */
     uint16_t port;
     char host[64];
     char req[1024];
@@ -120,8 +126,11 @@ enum tcp_stream_state tcp_stream_state(int *err)
 {
     if (err)
         *err = 0;
+    if (fs.late == 2 && fs.state == TCPS_OPEN)
+        fs.state = TCPS_CLOSED, fs.late = 3;    /* the bytes are there, the link is over */
     if (fs.state == TCPS_OPENING && !fs.never_opens && --fs.open_polls <= 0)
-        fs.state = fs.open_fails ? (enum tcp_stream_state)fs.open_fails : TCPS_OPEN;
+        fs.state = fs.open_fails && (!fs.fail_opens || fs.opens <= fs.fail_opens)
+                   ? (enum tcp_stream_state)fs.open_fails : TCPS_OPEN;
     return fs.state;
 }
 
@@ -138,12 +147,27 @@ static void fs_answer_now(void)
         memcpy(fs.path, p + 4, (size_t)(e - p - 4));
         fs.path[e - p - 4] = 0;
     }
-    if (fs.requests < 16)
-        snprintf(fs.paths[fs.requests], sizeof fs.paths[0], "%s", fs.path);
-    fs.requests++;
     if (fs_route)
         fs_route(fs.path, &a);
-    hn = snprintf(head, sizeof head, "HTTP/1.1 %d X\r\nServer: fake\r\n", a.status);
+    if (a.status == 404 && strlen(fs.path) > 4 && !strcmp(fs.path + strlen(fs.path) - 4, ".DFZ")) {
+        fs.no_pack++;                   /* a server without packed files: the plain one is asked for next */
+    } else {
+        if (fs.requests < 16)
+            snprintf(fs.paths[fs.requests], sizeof fs.paths[0], "%s", fs.path);
+        fs.requests++;
+    }
+    if ((p = fs_strstr(fs.req, "\r\nRange: bytes=")) && a.status == 200 && !fs.no_range) {
+        uint32_t from = (uint32_t)strtoul(p + 15, 0, 10);
+
+        uint32_t back = fs.wrong_range == 1 ? 16 : 0;
+
+        hn = snprintf(head, sizeof head, "HTTP/1.1 206 X\r\ncontent-range: bytes %u-%u/%u\r\n", (unsigned)(from - back),
+                      (unsigned)(a.len - 1 - back), (unsigned)a.len + (fs.wrong_range == 2));
+        a.body += from - back;
+        a.len -= from;
+        fs.ranges++;
+    } else
+        hn = snprintf(head, sizeof head, "HTTP/1.1 %d X\r\nServer: fake\r\n", a.status);
     if (a.location)
         hn += snprintf(head + hn, sizeof head - hn, "Location: %s\r\n", a.location);
     if (!a.no_length)
@@ -196,6 +220,10 @@ int tcp_stream_read(uint8_t *out, int cap)
         return 0;
     }
     n = fs.ans_n - fs.ans_at;
+    if (fs.late == 1 && fs.ans_at && n <= (uint32_t)fs.piece) {
+        fs.late = 2;                    /* nothing yet */
+        return 0;
+    }
     if (n > (uint32_t)fs.piece)
         n = (uint32_t)fs.piece;
     if (n > (uint32_t)cap)

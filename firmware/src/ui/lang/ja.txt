@@ -3143,6 +3143,18 @@ MORSE_BOOK_AT=%s: 第%d章から
 MORSE_BOOK_END=本の終わり: PLAYで最初から
 MORSE_BOOK_PAUSED=一時停止: PLAYでこの文から続行
 
+# src/app/lookup_ui.c: SET > Function > Lookup Logins
+LOGIN_TITLE=照会ログイン
+LOGIN_QRZ_USER=QRZ ユーザー名
+LOGIN_QRZ_PASS=QRZ パスワード
+LOGIN_HAMQTH_USER=HamQTH ユーザー名
+LOGIN_HAMQTH_PASS=HamQTH パスワード
+LOGIN_SET=保存済み
+LOGIN_NONE=未設定
+LOGIN_SAVED=カードに保存しました
+LOGIN_NOT_SAVED=保存できません。カードを確認してください
+LOGIN_HOW=項目に触れて入力します。カードのLOOKUP.TXTに保存し、確認できた接続で本人のサイトだけに送ります。
+
 # FM/DV repeater duplex: as the stock IC-705 shows them
 RADIO_DUP=DUP
 RADIO_REV=REV
@@ -3151,6 +3163,10 @@ RADIO_OPEN=開く
 MENU_AUTO_REPEATER=オートレピータ
 MENU_DUPLEX_OFFSET=デュプレックスオフセット
 DUP_DEFAULT=標準
+DUP_CUSTOM=手入力
+DUP_ONCE=今回のみ
+DUP_SAVE=保存
+DUP_ONCE_SET=%lu kHz（この周波数のみ、保存しません）
 DUP_RANGE=シフトは1~%lu kHz
 DUP_NO_BAND=先に10 m、6 m、2 m、70 cmに合わせてください
 
@@ -3209,6 +3225,10 @@ UPD_R_TX=停止: 送信がONになりました。旧版のまま
 UPD_R_CARD=停止: カードエラー %d。旧版のまま
 UPD_R_ABORTED=停止。旧版のまま
 UPD_H_TX=送信ON: 更新には送信をOFFに (設定 > 機能 > 送信)
+UPD_H_BACKGROUND=この画面を離れてもOK: 完了時に通知。それまで送信不可
+UPD_POP_READY=更新の準備完了: 取得と確認済み。\n開いて導入してください。
+UPD_POP_STOPPED=更新は取得できませんでした。\n%s
+UPD_POP_OPEN=開く
 UPD_H_WIFI=Wi-Fi 未接続: 設定 > WLAN設定
 UPD_H_BATTERY=電池残量低下: 更新には充電か外部電源を
 UPD_H_MENDED=今回の起動で中断した更新を修復: 旧版で動作中

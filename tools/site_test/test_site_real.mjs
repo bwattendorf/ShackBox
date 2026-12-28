@@ -111,6 +111,9 @@ try {
   put(path.join(base, 'tools', 'hook', 'make_dat.py'), fs.readFileSync(path.join(FW, 'hook', 'make_dat.py')));
   put(path.join(base, 'tools', 'hook', 'hook.bin'), release.hook);
   for (const [n, d] of Object.entries(release.files)) put(path.join(base, 'IC-705', n), d);
+  // JS8's word list: in the zip only, not on the site (site/install/index.html says so)
+  const js8 = rel['IC-705/JS8JSC.BIN'];
+  if (js8) put(path.join(base, 'IC-705', 'JS8JSC.BIN'), js8);
   put(path.join(base, 'SHA256SUMS.txt'), rel['SHA256SUMS.txt']);
 
   for (const pkg of packages) {
@@ -171,6 +174,16 @@ sys.stdout.buffer.write(S.make_fpga(data, info, t)[0])`, base, pkg], { maxBuffer
     console.log(`${r.datName}: sha256 ${crypto.createHash('sha256').update(r.dat).digest('hex')}, ` +
       `md5 ${crypto.createHash('md5').update(r.dat).digest('hex')}`);
 
+    if (js8) {
+      const p = path.join(card, 'IC-705', 'JS8JSC.BIN');
+      ok(fs.existsSync(p) && Buffer.compare(fs.readFileSync(p), Buffer.from(js8)) === 0, 'JS8JSC.BIN on shackbox-setup\'s card: the zip\'s');
+      // the one difference between the two cards: the file and its line in the sums
+      fs.rmSync(p, { force: true });
+      const sums = path.join(card, 'IC-705', 'SHA256SUMS.txt'), all = fs.readFileSync(sums, 'utf8').split('\n');
+      const rest = all.filter((l) => !l.endsWith('JS8JSC.BIN'));
+      ok(all.length - rest.length === 1, 'SHA256SUMS.txt: one line for it');
+      fs.writeFileSync(sums, rest.join('\n'));
+    }
     const pyFiles = walk(card).filter((f) => f.startsWith('IC-705/'));
     const jsFiles = r.files.map(([f]) => f).sort();
     ok(JSON.stringify(pyFiles) === JSON.stringify(jsFiles), `same files: ${jsFiles.join(', ')}`);

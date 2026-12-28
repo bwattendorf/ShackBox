@@ -12,6 +12,7 @@
  *    after: Wi-Fi not joined, the link busy, DNS, refused, TLS, no answer
  *    (opening, sending, quiet), Wi-Fi lost mid-file, cut short, 404,
  *    another host, too long, chunked, headers too long, a bad card path. */
+#include "rtos.h"
 #include "host.h"
 #include "upd_fake_net.h"
 #include "../app/https_get.c"
@@ -21,6 +22,8 @@ static uint8_t body[70000];
 static uint32_t body_len = 5000;
 static struct fs_answer answer;         /* what fs_route gives every path but the redirects' */
 static const char *redirect_from, *redirect_loc;
+static const uint8_t *pack;             /* the server has the file packed */
+static uint32_t pack_len;
 
 static void route(const char *path, struct fs_answer *a)
 {
@@ -31,6 +34,12 @@ static void route(const char *path, struct fs_answer *a)
         return;
     }
     *a = answer;
+    if (strlen(path) > 4 && !strcmp(path + strlen(path) - 4, ".DFZ")) {
+        a->status = pack ? 200 : 404;
+        a->body = pack;
+        a->len = pack ? pack_len : 0;
+        a->length_delta = a->no_length = a->chunked = a->long_headers = 0;
+    }
 }
 
 static struct upd_net net;
@@ -44,6 +53,7 @@ static void fresh(int channel)
     answer.body = body;
     answer.len = body_len;
     redirect_from = redirect_loc = 0;
+    pack = 0;
     upd_net_init(&net, channel, 1797600000u, fs_now, fs_nap);
 }
 
@@ -167,7 +177,8 @@ static void test_files(void)
     CHECK_EQ(net.got_all, 2 * body_len);
     upd_net_close(&net);
     CHECK(closed());
-    CHECK_EQ(fs.opens, 2);
+    CHECK_EQ(fs.opens - fs.no_pack, 2);
+    CHECK_EQ(fs.no_pack, 1);            /* a packed one asked for once, not there */
 
     /* no Content-Length: to the close, never past the manifest's size */
     fresh(1);
@@ -200,7 +211,7 @@ static void test_files(void)
 
         for (int i = 0; i < 2; i++) {
             fresh(1);
-            fs.lose_at = 30000;
+            fs.lose_at = 10000;     /* at every try */
             fs.lose_state = lost[i];
             CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), 0);
             CHECK_EQ(read_all(got, sizeof got, 4096), -1);
@@ -219,7 +230,7 @@ static void test_files(void)
 
         CHECK_EQ(read_all(got, sizeof got, 4096), -1);
         CHECK_EQ(net.err, UPN_TIMEOUT);
-        CHECK(fs_ms - t0 >= UPD_NET_QUIET_MS && fs_ms - t0 < UPD_NET_QUIET_MS + 1000);
+        CHECK(fs_ms - t0 >= UPD_NET_TRIES * UPD_NET_QUIET_MS && fs_ms - t0 < UPD_NET_TRIES * (UPD_NET_QUIET_MS + UPD_NET_AGAIN_MS) + 1000);
     }
     CHECK(closed());
 
@@ -301,6 +312,93 @@ static void test_redirects(void)
     CHECK(closed());
 }
 
+/* one file's connection failing (seen on the radio, 2026-12-27: the 17th
+ * file's TLS handshake timed out, and the whole download ended) */
+static void test_again(void)
+{
+    static uint8_t got[70000];
+    static const struct { int state, err, again; } f[] = {
+        { TCPS_REFUSED, UPN_REFUSED, 1 }, { TCPS_TIMEOUT, UPN_TIMEOUT, 1 }, { TCPS_BROKEN, UPN_LOST, 1 },
+        { TCPS_NO_HOST, UPN_NO_HOST, 1 }, { TCPS_NO_NET, UPN_NO_WIFI, 0 }, { TCPS_NOT_VERIFIED, UPN_TLS, 0 },
+    };
+
+    body_len = 5000;
+    for (unsigned i = 0; i < sizeof f / sizeof f[0]; i++) {
+        uint32_t t0;
+
+        /* it passes: the file whole, after the pauses */
+        fresh(1);
+        fs.open_fails = f[i].state;
+        fs.fail_opens = UPD_NET_TRIES - 1;
+        t0 = fs_ms;
+        CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), f[i].again ? 0 : -1);
+        if (f[i].again) {
+            CHECK(fs_ms - t0 >= (UPD_NET_TRIES - 1) * UPD_NET_AGAIN_MS);
+            CHECK_EQ(read_all(got, sizeof got, 4096), body_len);
+            CHECK(!memcmp(got, body, body_len));
+            CHECK_EQ(net.got_all, body_len);
+        }
+        CHECK(closed());
+        /* it stays: given up, its reason kept */
+        fresh(1);
+        fs.open_fails = f[i].state;
+        CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), -1);
+        CHECK_EQ(net.err, f[i].err);
+        CHECK_EQ(fs.opens, f[i].again ? UPD_NET_TRIES : 1);
+        CHECK(closed());
+    }
+    /* cut mid-file (the radio's second download: file 25 of 45): the rest
+     * is asked for, and every byte is there once */
+    body_len = 50000;
+    for (int how = 0; how < 3; how++) {
+        fresh(1);
+        *(how == 0 ? &fs.close_at : how == 1 ? &fs.lose_at : &fs.stall_at) = 20000;
+        fs.lose_state = TCPS_BROKEN;
+        CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), 0);
+        CHECK_EQ(read_all(got, sizeof got, 1500), (long)body_len);
+        CHECK(!memcmp(got, body, body_len));
+        CHECK_EQ(net.got_all, body_len);
+        CHECK_EQ(fs.opens - fs.no_pack, 3);
+        CHECK_EQ(fs.ranges, 2);
+        CHECK_STR(fs.path, "/update/beta/IC-705/APP.BIN");
+        CHECK(closed());
+        /* a server that starts again from byte 0 is not taken */
+        fresh(1);
+        *(how == 0 ? &fs.close_at : how == 1 ? &fs.lose_at : &fs.stall_at) = 20000;
+        fs.lose_state = TCPS_BROKEN;
+        fs.no_range = 1;
+        CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), 0);
+        CHECK_EQ(read_all(got, sizeof got, 1500), -1);
+        CHECK_EQ(net.err, UPN_BAD_ANSWER);
+        CHECK(closed());
+        /* nor another part of the file, or a part of another file, even of the right length */
+        for (int w = 1; w <= 2; w++) {
+            fresh(1);
+            *(how == 0 ? &fs.close_at : how == 1 ? &fs.lose_at : &fs.stall_at) = 20000;
+            fs.lose_state = TCPS_BROKEN;
+            fs.wrong_range = w;
+            CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), 0);
+            CHECK_EQ(read_all(got, sizeof got, 1500), -1);
+            CHECK_EQ(net.err, UPN_BAD_ANSWER);
+            CHECK(closed());
+        }
+    }
+    /* the last bytes and the close between a read and the look at the state:
+     * no cut at all, nothing asked again */
+    fresh(1);
+    fs.late = 1;
+    CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), 0);
+    CHECK_EQ(read_all(got, sizeof got, 1500), (long)body_len);
+    CHECK(!memcmp(got, body, body_len));
+    CHECK_EQ(fs.late, 3);
+    CHECK_EQ(fs.opens - fs.no_pack, 1);
+    /* an answer that is no is not asked again */
+    fresh(1);
+    answer.status = 404;
+    CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), -1);
+    CHECK_EQ(fs.opens - fs.no_pack, 1);
+}
+
 static void test_link(void)
 {
     uint8_t buf[4096];
@@ -357,12 +455,113 @@ static void test_link(void)
     }
 }
 
+/* the file packed on the server: half the bytes over the link, the same out;
+ * cut, gone, damaged or no memory */
+static void test_packed(void)
+{
+    static uint8_t z[90000], out[70010];
+    size_t heap0;
+    FILE *fp;
+
+    for (uint32_t i = 0; i < 60000; i++)
+        body[i] = (uint8_t)(i % 97 * (i / 1000));
+    if (!(fp = fopen("pk.d", "wb")))
+        return;
+    fwrite(body, 1, 60000, fp);
+    fclose(fp);
+    CHECK_EQ(system("python3 -c \"import zlib;open('pk.z','wb').write(zlib.compress(open('pk.d','rb').read(),9))\""), 0);
+    fp = fopen("pk.z", "rb");
+    CHECK(fp != 0);
+    pack_len = (uint32_t)fread(z, 1, sizeof z, fp);
+    fclose(fp);
+    CHECK(pack_len > 700 && pack_len < 30000);
+    body_len = 60000;
+    heap0 = host_heap_used;
+
+    fresh(1);
+    pack = z;
+    CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", 60000), 0);
+    CHECK(!strcmp(fs.path, "/update/beta/IC-705/APP.BIN.DFZ"));
+    CHECK_EQ(read_all(out, sizeof out, 1000), 60000);
+    CHECK(!memcmp(out, body, 60000));
+    CHECK_EQ(fs.requests, 1);
+    upd_net_close(&net);
+    CHECK(closed());
+    CHECK_EQ(host_heap_used, heap0);
+    /* cut at many places: the rest of the packed bytes, the same out */
+    for (int at = 200; at < (int)pack_len; at += 311) {
+        fresh(1);
+        pack = z;
+        CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", 60000), 0);
+        fs.close_at = at;
+        for (uint32_t have = 0;;) {
+            int k = upd_net_read(&net, out + have, 777);
+
+            if (fs.requests > 1)
+                fs.close_at = -1;
+            CHECK(k >= 0);
+            if (k <= 0) {
+                CHECK_EQ(have, 60000);
+                break;
+            }
+            have += (uint32_t)k;
+        }
+        CHECK(!memcmp(out, body, 60000));
+        upd_net_close(&net);
+        CHECK(closed());
+        CHECK_EQ(host_heap_used, heap0);
+    }
+    /* none there: the plain file, and no more packed ones asked for */
+    fresh(1);
+    CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", 60000), 0);
+    CHECK_EQ(read_all(out, sizeof out, 1000), 60000);
+    CHECK(!memcmp(out, body, 60000));
+    upd_net_close(&net);
+    CHECK_EQ(upd_net_open(&net, 1, "IC-705/DSPPROG.BIN", 60000), 0);
+    CHECK_EQ(fs.no_pack, 1);
+    CHECK_EQ(fs.requests, 2);
+    upd_net_close(&net);
+    CHECK(closed());
+    CHECK_EQ(host_heap_used, heap0);
+    /* larger than the file it is of: not taken, the plain one */
+    fresh(1);
+    pack = z;
+    body_len = 500;
+    answer.len = 500;
+    CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", 500), 0);
+    CHECK_EQ(read_all(out, sizeof out, 1000), 500);
+    upd_net_close(&net);
+    CHECK_EQ(host_heap_used, heap0);
+    body_len = 60000;
+    /* damaged: a clean failure, or bytes the planner's SHA-256 refuses */
+    for (uint32_t at = 0; at < pack_len; at += 97) {
+        long r;
+
+        z[at] ^= 0x41;
+        fresh(1);
+        pack = z;
+        if (!upd_net_open(&net, 0, "IC-705/APP.BIN", 60000)) {
+            r = read_all(out, sizeof out, 1000);
+            CHECK(r < 0 || r != 60000 || memcmp(out, body, 60000) || at >= pack_len - 4);
+        }
+        upd_net_close(&net);
+        CHECK(closed());
+        CHECK_EQ(host_heap_used, heap0);
+        z[at] ^= 0x41;
+    }
+    body_len = 5000;
+    remove("pk.d");
+    remove("pk.z");
+}
+
 int main(void)
 {
     test_manifest();
     test_files();
     test_redirects();
+    test_again();
     test_link();
     fs_reset();
+    test_packed();
     return check_done("test_upd_net");
 }

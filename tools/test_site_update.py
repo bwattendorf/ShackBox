@@ -9,9 +9,11 @@ nothing written; bad notes are refused by shackbox-sign.
 """
 import contextlib
 import io
+import re
 import subprocess
 import sys
 import tempfile
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -52,8 +54,13 @@ def main():
         ok(status == 0, "laid out: %s" % err.strip())
         got = sorted(str(p.relative_to(ch)) for p in ch.rglob("*") if p.is_file())
         # BOOT.BIN is never updated online (H1): it is not copied or listed.
-        ok(got == ["IC-705/APP.BIN", "IC-705/DSPPROG.BIN", "IC-705/WORLD.MAP", "MANIFEST.TXT"],
-           "only ShackBox's online-updatable program files and the manifest: %s" % got)
+        plain = [n for n in got if not n.endswith(".DFZ")]
+        ok(plain == ["IC-705/APP.BIN", "IC-705/DSPPROG.BIN", "IC-705/WORLD.MAP", "MANIFEST.TXT"],
+           "only ShackBox's online-updatable program files and the manifest: %s" % plain)
+        packed = [n for n in got if n.endswith(".DFZ")]
+        ok(packed and all(zlib.decompress((ch / n).read_bytes()) == (ch / n[:-4]).read_bytes() for n in packed),
+           "each packed file unpacks to the file beside it: %s" % packed)
+        ok(".DFZ" not in (ch / "MANIFEST.TXT").read_text(), "packed files are not in the manifest")
         mf = (ch / "MANIFEST.TXT").read_text() if (ch / "MANIFEST.TXT").exists() else ""
         ok(mf.startswith("SBXUPD 1\nseq 7\nversion 9.9.9\nchannel beta\nmodel IC-705\nmin-seq 1\nnotes Fixes: FM squelch.\n"),
            "the manifest's head: %r" % mf[:120])
@@ -62,6 +69,19 @@ def main():
             ok(n in mf, "%s listed" % n)
         ok("IC-705/BOOT.BIN" not in mf, "BOOT.BIN not listed (card only)")
         ok("FPGATEST" not in mf and "hook" not in mf and ".bat" not in mf, "no FPGA, hook or Windows tool listed")
+        # every app the firmware builds may be in an update (LOG.BIN and
+        # WINLINK.BIN were refused as a user's files, 2026-12-27)
+        mk = (site_update.TOP / "firmware/build.py").read_text()
+        apps = re.findall(r'"([A-Z0-9]+\.BIN)"', re.search(r"(?ms)^APPS = \((.*?)^\)", mk).group(1))
+        ok(len(apps) >= 42, "build.py's apps found: %d" % len(apps))
+        every = d / "every"
+        for n in ["APP.BIN"] + ["APPS/" + a for a in apps]:
+            (every / "IC-705" / n).parent.mkdir(parents=True, exist_ok=True)
+            (every / "IC-705" / n).write_bytes(b"x")
+        r = subprocess.run([str(SIGN), "manifest", "--dir", str(every), "--seq", "1", "--version", "1", "--channel",
+                            "beta", "--model", "IC-705", "--min-seq", "0", "--out", str(d / "every.txt")],
+                           capture_output=True, text=True)
+        ok(r.returncode == 0, "every app may be in an update: %s" % r.stderr.strip())
         # signed with a throwaway key, then the firmware's own check
         sec, pub = d / "throwaway.key", d / "throwaway.pub"
         r = subprocess.run([str(SIGN), "keygen", "--out", str(sec), "--pub", str(pub)], capture_output=True)

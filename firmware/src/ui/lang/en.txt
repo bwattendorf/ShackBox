@@ -3136,6 +3136,18 @@ MORSE_BOOK_PAUSED=Paused: PLAY goes on from this sentence
 MENU_MY_CALL_FROM_STATION=from My Station
 MENU_MY_CALL_OWN=own
 
+# src/app/lookup_ui.c: SET > Function > Lookup Logins
+LOGIN_TITLE=Lookup Logins
+LOGIN_QRZ_USER=QRZ user name
+LOGIN_QRZ_PASS=QRZ password
+LOGIN_HAMQTH_USER=HamQTH user name
+LOGIN_HAMQTH_PASS=HamQTH password
+LOGIN_SET=saved
+LOGIN_NONE=not set
+LOGIN_SAVED=Saved on the card
+LOGIN_NOT_SAVED=Not saved: check the card and try again
+LOGIN_HOW=Touch one to type it. Kept on the card in LOOKUP.TXT and sent only to its own site, over a checked link. Call Lookup must be ON.
+
 # FM/DV repeater duplex (drivers/duplex.h): the FUNC popup tiles, SET > Function rows
 RADIO_DUP=DUP
 RADIO_REV=REV
@@ -3145,6 +3157,10 @@ RADIO_OPEN=open
 MENU_AUTO_REPEATER=Auto Repeater
 MENU_DUPLEX_OFFSET=Duplex Offset
 DUP_DEFAULT=DEFAULT
+DUP_CUSTOM=CUSTOM
+DUP_ONCE=ONCE HERE
+DUP_SAVE=SAVE
+DUP_ONCE_SET=%lu kHz on this frequency only, not saved
 DUP_RANGE=A shift of 1 to %lu kHz
 DUP_NO_BAND=Tune to 10 m, 6 m, 2 m or 70 cm first
 
@@ -3203,6 +3219,10 @@ UPD_R_TX=Stopped: Transmit came ON; old version kept
 UPD_R_CARD=Stopped: card error %d; the old version is kept
 UPD_R_ABORTED=Stopped; the old version is kept
 UPD_H_TX=Transmit is ON: turn it OFF (SET > Function > Transmit) to update
+UPD_H_BACKGROUND=You may leave this page: a message tells when it is done. No TX until then
+UPD_POP_READY=Update ready: downloaded and checked.\nOPEN its page to install it.
+UPD_POP_STOPPED=The update is not downloaded.\n%s
+UPD_POP_OPEN=OPEN
 UPD_H_WIFI=Wi-Fi is not joined: SET > WLAN Set
 UPD_H_BATTERY=Battery low: charge it or connect power to update
 UPD_H_MENDED=This start mended a cut update: the old version runs
