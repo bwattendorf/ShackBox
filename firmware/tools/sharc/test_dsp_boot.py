@@ -9,8 +9,9 @@ of the program's variables frames, twi_err and af_word.
 
 - the boot ROM: the first 384 words to NW 0x92000, run from 0x8C004 (and
   RTI at 0x8C030, the SPI interrupt's vector, which ends the ROM's load);
-- the SPI's receive DMA (IISPI 0x1080, CSPI 0x1082, SPIDMAC 0x1084): a
-  CSPI write takes that many words of the stream at once;
+- the rest of the stream on SPIB, word by word as the kernel reads it
+  (src/dsp/kernel.s: SPISTATB's RXS, RXSPIB), sent only while P7_6 (FLAG2)
+  is high, as the ARM does (drivers/dsp.c); every word must be taken;
 - FLAGS: P7_7 (FLAG1) must go low, then high; P7_6 (FLAG2) must end low;
 - the ARM's command words on SPIB: an AF gain word 50 80 80 80 sent once
   it runs; the speaker (SPORT2B) must then be the USB audio (SPORT1A)
@@ -27,6 +28,7 @@ of the program's variables frames, twi_err and af_word.
   the tone's peak at screen bin (200 + 500) / 1000 * 475.
 """
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -85,6 +87,7 @@ class Sharc(S.Sharc):
             self.R[k] = v
 
 FRAMES = 3072                                   # audio frames to run
+NO_SOUND = 12000000     # steps by which the program plays, or never will
 DC, TONE, PILOT, GAIN = -0.08, 0.3, 0.05, 0.5   # the test signal; wfm.c's gain
 
 
@@ -112,6 +115,35 @@ SPAN_WORDS = (0x3093E804, 0x31012401, 0x30A3E800)  # 1000 kHz, tag 0xA (stock)
 # (0x00 at the start, for the most gain); 0x40 also puts the 30 dB pad in
 RF_WORDS = (0x2300C003, 0x23004003)
 RF_BYTES = [0x00, 0x1E, 0x20]
+# the other devices on the same port, written once at the start, before the
+# attenuator (rf.c devices_start: FLAG8's, the receive ADC, the transmit DAC)
+DEV_BYTES = list(bytes.fromhex(
+    '03040000 03180000 03080000'
+    '000800 000901 000B00 000D00 001000 001481 001500 001600 001700 002A01 010101 00FF01'
+    '0001 0200 000F'))
+
+
+def codec_table():
+    """(address, register, value) of every codec write board.c's table
+    makes on a radio with the two 0x18 codecs, in order"""
+    src = open(os.path.join(HERE, '..', '..', 'src', 'dsp', 'board.c')).read()
+    src = re.sub(r'/\*.*?\*/', '', src, flags=re.S)
+    out, kind = [], None
+    for name, v in re.findall(r'(T_IF|T_CODEC),\s*(\w+)', src):
+        if name == 'T_IF':
+            kind = v
+        elif kind in ('IF_USB_18', 'IF_SPK_18'):
+            out.append((0x18, int(v, 16) >> 8, int(v, 16) & 0xFF))
+    return out
+
+
+def start_offset(err):
+    """@err (the end of a channel less its model) without the DC blocker's
+    own decay, c 0.999^n: what is left of the instant the program began to
+    listen, which the model does not know. (c, the rest)"""
+    d = 0.999 ** np.arange(len(err))
+    c = float(np.dot(err, d) / np.dot(d, d))
+    return c, err - c * d
 
 
 def source(x, ch, k, peek=False):
@@ -260,6 +292,40 @@ class SpiDma:
                 sim.p_set(2 * (dst + k * step) + 1, w >> 16)
 
 
+class SpibBoot(S.SpibLink):
+    """SPIB while the boot kernel has it: the ARM sends the stream's words
+    after the ROM's 384, each once FLAG2 is high; RXS falls after a word is
+    read and rises with the next. Then the ARM's command link, as before."""
+    RXS = 0x20
+
+    def __init__(self, words):
+        super().__init__()
+        self.words, self.pos = words, 384
+        self.read = False                       # just read: RXS seen low once
+        self.early = 0                          # words read with none there
+
+    def there(self, sim):
+        return self.pos < len(self.words) and sim.sreg['FLAGS'] & 0x10
+
+    def rd(self, sim, a):
+        if self.pos >= len(self.words) and not self.read:
+            return super().rd(sim, a)
+        if a == 0x2802:
+            if self.read:
+                self.read = False
+                return 0
+            return self.RXS if self.there(sim) else 0
+        if a == 0x2804:
+            if not self.there(sim):
+                self.early += 1
+                return 0
+            w = self.words[self.pos]
+            self.pos += 1
+            self.read = True
+            return w
+        return super().rd(sim, a)
+
+
 def main():
     syms = {f[2]: int(f[0], 16) for f in (l.split() for l in open(sys.argv[2]))
             if len(f) == 3 and f[1] == 's'}
@@ -276,7 +342,7 @@ def main():
     twi = S.Twi()
     sim.iop[0x4400] = twi
     sim.iop[0x1C32] = S.Dpi()
-    spib = S.SpibLink()
+    spib = SpibBoot(words)
     sim.iop[0x2800] = spib
     af = 0x80                                   # the AF gain word's value
     af_sent = None
@@ -285,11 +351,21 @@ def main():
     sim.tickers.append(dma)
 
     flags = []
-    for _ in range(40000000):            # the C build sets up more slowly
+    steps = 0
+
+    def step():
+        nonlocal steps
+        steps += 1
         sim.step()
         f = sim.sreg['FLAGS']
         if not flags or flags[-1][1] != f:
             flags.append((sim.cycles, f))
+
+    while steps < 40000000:              # the C build sets up more slowly
+        step()
+        if steps == NO_SOUND and not got.get((2, 'B')):
+            print(f'no sound after {steps} steps: stopped')
+            break
         # running (512 words out on SPORT2B): send the AF word, a byte
         # every 60 steps, and note how many SPORT2B words had gone out
         if af_sent is None and len(got.get((2, 'B'), [])) >= 512:
@@ -297,10 +373,11 @@ def main():
                 for k in (24, 16, 8, 0):
                     spib.xfer(sim, w >> k & 0xFF)
                     for _ in range(60):
-                        sim.step()
+                        step()
                 for _ in range(1500):   # the ARM's gap between words
-                    sim.step()
+                    step()
             af_sent = len(got.get((2, 'B'), []))
+            print(f'the words sent by step {steps}')
         if len(got.get((1, 'A'), [])) >= 2 * FRAMES:
             break
 
@@ -311,7 +388,8 @@ def main():
         print(('ok   ' if cond else 'FAIL ') + what)
         ok &= bool(cond)
 
-    print('stream words read:', spi.pos, 'of', len(words))
+    check(spib.pos == len(words) and spib.early == 0,
+          f'stream words read: {spib.pos} of {len(words)}')
     # the boot ROM idles until the SPI interrupt, whose vector is in the
     # kernel it has just loaded: it must be RTI
     check(sim.rd48(0x8C030) == 0x0B3E00000000, 'RTI at the SPI vector, 0x8C030')
@@ -321,15 +399,26 @@ def main():
           'P7_7 (FLAG1) low, then high')
     check(flags[-1][1] >> 4 & 3 == 2, 'P7_6 (FLAG2) an output, low')
     check(flags[-1][1] >> 26 & 1 == 1, 'FLAG13 high (the speaker amplifier)')
-    regs = [twi.log[i + 1][2] for i in range(len(twi.log) - 2)
-            if twi.log[i][1] == 'S']
-    print('codec writes:', len(twi.log), 'log entries;', ' '.join(f'{r:02x}' for r in regs))
-    # 15 to the USB codec, 21 to the speaker codec and 5 for its speaker
-    # outputs
-    check(len(regs) == 41, f'codec register writes: {len(regs)} of 41')
+    # each write: the codec's address, then the bytes; one byte alone is the
+    # probe's (board.c codec_probe: which kind answers)
+    msgs = []
+    for e in twi.log:
+        if e[1] == 'S':
+            msgs.append([e[0]])
+        elif e[1] == 'w' and msgs:
+            msgs[-1].append(e[2])
+    regs = [tuple(m) for m in msgs if len(m) == 3]
+    want = codec_table()
+    bad = next((i for i, (x, y) in enumerate(zip(regs, want)) if x != y), min(len(regs), len(want)))
+    check(len(want) > 40 and regs == want,
+          f'codec registers: {len(regs)} writes, as the {len(want)} of board.c'
+          + ('' if regs == want else f'; the first other one is number {bad}'))
     check(sim.rd(twi_err_at) == 0, 'no codec time-outs (twi_err)')
     print('audio frames done:', sim.rd(frames_at))
-    check(spi.tx == RF_BYTES, 'RF gain: attenuator bytes ' + ' '.join(f'{b:02x}' for b in spi.tx))
+    n = len(DEV_BYTES)
+    check(spi.tx[:n] == DEV_BYTES, f'the ADC, the DAC and FLAG8\'s device set up: {n} bytes')
+    check(spi.tx[n:] == RF_BYTES,
+          'RF gain: attenuator bytes ' + ' '.join(f'{b:02x}' for b in spi.tx[n:]))
     le = sum(1 for (_, a), (_, b) in zip(flags, flags[1:]) if not a >> 18 & 1 and b >> 18 & 1)
     check(le == len(RF_BYTES), f'RF gain: {le} latch pulses on FLAG9')
     check(flags[-1][1] >> 20 & 1 == 1 and flags[-1][1] >> 10 & 1 == 0,
@@ -342,20 +431,30 @@ def main():
         check(len(out) >= 2 * FRAMES, f'SPORT{x}{ch}: {len(out)} words to the codec')
         left = np.array([S.s32(w) for w in out[0::2]], float) / 2 ** 31
         right = np.array([S.s32(w) for w in out[1::2]], float) / 2 ** 31
-        check(np.array_equal(left, right), f'SPORT{x}{ch}: left = right (mono)')
+        # SPORT1A: the headset's at the AF gain, then the PC's at a fixed
+        # level (main.c buf_o); SPORT2B: the speaker's, the same twice
+        if x == 2:
+            check(np.array_equal(left, right), 'SPORT2B: left = right (mono)')
         # the same filters in Python, on the same input; the output runs
         # a fixed number of frames behind (the half buffer, the start)
-        model = expected(len(left) + 700) * g
-        ml = model_lag(left, model)
-        if ml is None:
-            check(False, f'SPORT{x}{ch}: too few samples to compare ({len(left)})')
+        model = expected(len(left) + 700)
+        for side, chan, k in (('left', left, 4 * (af / 255) ** 2), ('right', right, g)):
+            ml = model_lag(chan, model * k)
+            if ml is None:
+                check(False, f'SPORT{x}{ch} {side}: too few samples to compare ({len(chan)})')
+                continue
+            _, lag = ml
+            end = len(chan) - lag
+            c, rest = start_offset(chan[-1024:] - model[end - 1024:end] * k)
+            err = np.max(abs(rest))
+            check(err < 1e-5 and abs(c) < 1e-3,
+                  f'SPORT{x}{ch} {side}: = the Python model {lag} frames later (largest '
+                  f'difference {err:.1e}, the start\'s offset {c:.1e})')
+        check(af_sent is not None and af_sent < len(out) - 2 * 1536,
+              f'SPORT{x}{ch}: the AF word came {af_sent} words in, before the part checked')
+        left = right                                    # x = 1: the PC's
+        if len(left) < 1536:
             continue
-        err, lag = ml
-        if g != 1.0:
-            check(af_sent is not None and af_sent < len(out) - 2 * 1536,
-                  f'SPORT{x}{ch}: the AF word came {af_sent} words in, before the part checked')
-        check(err < 1e-5, f'SPORT{x}{ch}: = the Python model {lag} frames later '
-                          f'(largest difference {err:.1e})')
         y = left[-1536:]                                # 1 kHz on a bin
         spec = np.abs(np.fft.rfft(y * np.hanning(1536))) / (1536 / 4)
         f = np.fft.rfftfreq(1536, 1 / 48000)
@@ -398,7 +497,8 @@ def main():
         check(abs(top - want) <= 2 and bins[top] - np.median(bins) > 100,
               f'scope: the tone at bin {top} (want {want:.0f}), {bins[top]} over a median '
               f'of {np.median(bins):.0f}')
-    check((2, 'A') not in got, 'SPORT2A (transmit IF) silent')
+    out = got.get((2, 'A'), [])
+    check(set(out) <= {0}, f'SPORT2A (transmit IF) silent: {len(out)} words, all 0')
     sys.exit(0 if ok else 1)
 
 
