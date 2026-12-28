@@ -282,6 +282,7 @@ static void voice_start(dstar_rx *r, int voice_n)
     r->voice_n = (uint8_t)voice_n;
     r->misses = 0;
     r->msg_have = 0;
+    r->msg[0] = 0;       // [ShackBox] the same message in the next transmission is new again
     r->resend_n = 0;
     if (voice_n != 0) {
         r->header_ok = false; // late: the last transmission's header is not this one's

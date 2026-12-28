@@ -63,14 +63,11 @@ static void save(const char *m, int n)
     memcpy(saved.dstar_tx_msg, m, (unsigned)n);
 }
 
-/* dv_dstar transmits and receives itself; the message heard, spaces at the end dropped */
-static const char *run(void)
+/* dv_dstar transmits: its samples to air[], as the receiver takes them; how many */
+static int send(void)
 {
     int n = 0, i;
 
-    heard[0] = 0;
-    heard_n = 0;
-    dv_dstar.rx_start();
     dv_dstar.tx_start();
     for (i = 0; i < MIC_N + TAIL_N; i++) {
         if (i == MIC_N)
@@ -80,14 +77,32 @@ static const char *run(void)
         n += LINK_TX_PER;
     }
     CHECK(i < MIC_N + TAIL_N);
-    dv_dstar.rx_start();
     for (i = 0; i < n; i++)
         air[i] = (int16_t)((float)air[i] * (LINK_DEV_FULL / 32767.0f * LINK_DISC_PER_HZ));
-    for (i = 0; i < n; i += 256)
+    return n;
+}
+
+/* the receiver hears air[]'s @n samples; the message heard, spaces at the end dropped */
+static const char *hear(int n)
+{
+    heard[0] = 0;
+    heard_n = 0;
+    for (int i = 0; i < n; i += 256)
         dv_dstar.rx_samples(&air[i], n - i < 256 ? n - i : 256);
     for (n = (int)strlen(heard); n > 0 && heard[n - 1] == ' '; n--)
         heard[n - 1] = 0;
     return heard;
+}
+
+/* dv_dstar transmits and receives itself, the receiver just started */
+static const char *run(void)
+{
+    int n;
+
+    dv_dstar.rx_start();
+    n = send();
+    dv_dstar.rx_start();
+    return hear(n);
 }
 
 static void cleaning(void)
@@ -139,6 +154,29 @@ static void on_air(void)
     CHECK_STR(run(), "SECOND");
 }
 
+/* the receiver left running: a station sends the same message in every
+ * transmission, and each is a call of its own with the message; one
+ * without a message shows none, not the last one's */
+static void again(void)
+{
+    int n;
+
+    save("SAME EVERY TIME", 15);
+    n = send();
+    dv_dstar.rx_start();
+    for (int k = 0; k < 3; k++) {
+        CHECK_STR(hear(n), "SAME EVERY TIME");
+        CHECK_EQ(heard_n, 1);           /* once a call, however often it is sent in it */
+    }
+    save("", 0);
+    n = send();
+    hear(n);
+    CHECK_EQ(heard_n, 0);
+    save("SAME EVERY TIME", 15);
+    n = send();
+    CHECK_STR(hear(n), "SAME EVERY TIME");
+}
+
 static int silence(int codec, uint8_t *f)
 {
     (void)codec;
@@ -162,6 +200,7 @@ int main(void)
 {
     cleaning();
     on_air();
+    again();
     hotspot();
     return check_done("test_dstar_msg");
 }
