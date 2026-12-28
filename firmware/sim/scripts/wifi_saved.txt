@@ -1,0 +1,78 @@
+# SET > WLAN SET's saved networks (app/wifi_ui.c, wifi/wifi_nets.h): the
+# list, a password looked at and kept, emptied and kept, one forgotten, a
+# known one joined from the scan with nothing typed. Made-up networks.
+#   src/build/sim/shackbox-sim -o OUT sim/scripts/wifi_saved.txt
+wait 1200
+ui open WLAN_SET
+wait 400
+ui touch 242 57
+wait 300
+# SAVED, and SHACK joined from it
+ui touch 426 82
+wait 400
+shot wifi_1_saved.png
+ui touch 100 100
+wait 400
+shot wifi_2_joined.png
+# EDIT: the password is there, as stars; OK changes nothing
+ui touch 426 128
+wait 400
+shot wifi_3_edit.png
+# the capitals, then emptied and OK: kept
+ui touch 26 169
+wait 300
+shot wifi_3b_capitals.png
+ui touch 26 169
+wait 300
+ui touch 447 131
+wait 120
+ui touch 447 131
+wait 120
+ui touch 447 131
+wait 120
+ui touch 447 131
+wait 120
+ui touch 447 131
+wait 120
+ui touch 447 131
+wait 120
+ui touch 447 131
+wait 120
+ui touch 447 131
+wait 120
+ui touch 447 131
+wait 120
+ui touch 447 131
+wait 120
+ui touch 447 131
+wait 120
+ui touch 447 131
+wait 120
+ui touch 447 131
+wait 120
+ui touch 447 131
+wait 120
+wait 300
+shot wifi_4_emptied.png
+ui touch 442 245
+wait 300
+shot wifi_5_kept.png
+wait 4000
+# FORGET guest: once asks, twice does it
+ui touch 426 82
+wait 300
+ui touch 420 138
+wait 300
+shot wifi_6_sure.png
+ui touch 420 138
+wait 300
+shot wifi_7_forgotten.png
+ui key EXIT
+wait 300
+# SCAN: SHACK is known, joined at once
+ui touch 426 105
+wait 600
+shot wifi_8_scan.png
+ui touch 100 100
+wait 400
+shot wifi_9_known.png

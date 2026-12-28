@@ -34,12 +34,16 @@
 #include "tci.h"
 #include "tci_server.h"
 #include "nwp.h"
+#include "heap_room.h"
 #include "wifi.h"
+#include "wifi_nets.h"
 #include "settings.h"
 #include <ti/drivers/net/wifi/simplelink.h>
 
 #define RETRY_MS        10000           /* joining again after a loss or a failure */
 #define RSSI_MS         2000
+#define JOIN_MS         20000           /* joining this long with no word: not there (another saved one is looked for) */
+#define JOIN_TRIES      2               /* heard, and not let in this often: another saved one */
 #define FILE_DATE       0x5B87          /* as SETTINGS.BIN's: no clock for files yet */
 
 static struct wifi_status st = { .scan_n = -1 };
@@ -56,6 +60,7 @@ static struct {
     int power_save;
     int tci;                            /* TCI=ON; it opens only with a console password (web-audit M2) */
 } cfg = { .console = 1, .name = WIFI_NAME };
+static struct wifi_nets nets;           /* the networks saved, the one chosen among them */
 static volatile int file_dirty;         /* cfg changed on the radio: to the card */
 static volatile int connect_asked, scan_asked;
 static volatile int off_asked;          /* 1: off for good (switching off); 2: the same,
@@ -68,6 +73,9 @@ static int ps_set = -1;                 /* the power policy the module has; -1 T
 static int restart_needed;              /* a fatal event: stop and start again */
 static uint32_t lost_at;                /* when to join again: 0 not waiting */
 static uint32_t rssi_at, check_at;
+static void roam(void);
+static uint32_t join_at;                /* the last join asked of the module */
+static int join_tries;                  /* ... how many for this network without an address */
 static int rx_stat_on;
 /* wifi_random()'s: asked by another task, answered by this one */
 enum { RND_IDLE, RND_ASKED, RND_AT_WORK, RND_DONE, RND_GIVEN_UP };
@@ -171,6 +179,7 @@ void wifi_netapp_event(SlNetAppEvent_t *e)
         return;
     switch (e->Id) {
     case SL_NETAPP_EVENT_IPV4_ACQUIRED:
+        join_tries = 0;
         set_state(WIFI_CONNECTED);
         taskENTER_CRITICAL();
         st.ip = e->Data.IpAcquiredV4.Ip;
@@ -261,6 +270,8 @@ static void join(void)
     sp.Type = pass[0] ? SL_WLAN_SEC_TYPE_WPA_WPA2 : SL_WLAN_SEC_TYPE_OPEN;
     sp.Key = (_i8 *)pass;
     sp.KeyLen = (_u8)strlen(pass);
+    join_at = now_ms();
+    join_tries++;
     set_state(WIFI_CONNECTING);
     r = sl_WlanConnect((const _i8 *)ssid, (_i16)strlen(ssid), 0, pass[0] ? &sp : 0, 0);
     if (r < 0) {
@@ -391,7 +402,10 @@ static void start(int quiet)
         return;
     }
     name_on_network();
-    join();
+    if (!cfg.ssid[0] && nets.n)
+        roam();                         /* none chosen: the strongest saved one heard */
+    else
+        join();
 }
 
 /* joining, and no word for a while: does the NWP have an address all the
@@ -409,6 +423,7 @@ static void check_address(void)
     memset(&a, 0, sizeof a);
     if (sl_NetCfgGet(SL_NETCFG_IPV4_STA_ADDR_MODE, &dhcp, &len, (_u8 *)&a) < 0 || !a.Ip)
         return;
+    join_tries = 0;
     LOGW("an address with no event: %lu.%lu.%lu.%lu", a.Ip >> 24 & 255, a.Ip >> 16 & 255,
          a.Ip >> 8 & 255, a.Ip & 255);
     set_state(WIFI_CONNECTED);
@@ -508,6 +523,51 @@ static void scan(void)
         LOGI("scan: %d networks", st.scan_n);
 }
 
+/* the network chosen, @ssid with @pass (the caller holds the lock) */
+static void choose(const char *ssid, const char *pass)
+{
+    format(cfg.ssid, sizeof cfg.ssid, "%s", ssid);
+    format(cfg.pass, sizeof cfg.pass, "%s", pass);
+    log_secret(0, cfg.pass);            /* never into the log (log.h) */
+    log_secret(LOG_SECRET_SSID, cfg.ssid);
+    join_tries = 0;
+    file_dirty = 1;
+}
+
+/* the network chosen is lost, or does not answer: with others saved, a
+ * scan, and the strongest of them heard is chosen, unless the one chosen
+ * is heard too and has not refused JOIN_TRIES times; then the join */
+static void roam(void)
+{
+    char ssid[WIFI_SSID_MAX + 1];
+    int others, heard = 0, i;
+
+    taskENTER_CRITICAL();
+    memcpy(ssid, cfg.ssid, sizeof ssid);
+    others = nets.n > (wnets_find(&nets, ssid) >= 0);
+    taskEXIT_CRITICAL();
+    lost_at = 0;
+    if (others) {
+        if (st.state == WIFI_CONNECTING)
+            sl_WlanDisconnect();        /* the module stops looking for it, and scans */
+        scan();
+        taskENTER_CRITICAL();
+        for (i = 0; i < st.scan_n; i++)
+            heard |= ssid[0] && !strcmp(st.scan[i].ssid, ssid);
+        i = heard && join_tries < JOIN_TRIES ? -1 : wnets_pick(&nets, st.scan, st.scan_n, ssid);
+        if (connect_asked)              /* the operator chose one meanwhile: that one */
+            i = -1;
+        if (i >= 0)
+            choose(nets.net[i].ssid, nets.net[i].pass);
+        taskEXIT_CRITICAL();
+        if (i >= 0)
+            say_net(heard ? "not let in by " : "not heard: ", ssid, "; another saved network");
+    }
+    join();
+    if (others && !cfg.ssid[0])
+        lost_at = now_ms();             /* none chosen and none heard: looked for again */
+}
+
 /* wifi_random()'s bytes. The module as it runs; else started for them and
  * off again, without a network (Wi-Fi OFF stays OFF: WIFI.TXT and cfg.on
  * are as they were) */
@@ -584,7 +644,9 @@ static void wifi_task(void *arg)
             scan();
         }
         if (lost_at && now_ms() - lost_at > RETRY_MS)
-            join();
+            roam();
+        else if (nets.n > 1 && st.state == WIFI_CONNECTING && now_ms() - join_at > JOIN_MS)
+            roam();                     /* no word at all from the module: not there */
         if ((st.state == WIFI_CONNECTED || st.state == WIFI_NO_IP) &&
             now_ms() - rssi_at > RSSI_MS) {
             rssi_at = now_ms();
@@ -680,15 +742,98 @@ void wifi_set_on(int on)
     taskEXIT_CRITICAL();
 }
 
-void wifi_set_network(const char *ssid, const char *pass)
+int wifi_set_network(const char *ssid, const char *pass)
 {
+    int r;
+
     taskENTER_CRITICAL();
-    format(cfg.ssid, sizeof cfg.ssid, "%s", ssid ? ssid : "");
-    format(cfg.pass, sizeof cfg.pass, "%s", pass ? pass : "");
-    log_secret(0, cfg.pass);            /* never into the log (log.h) */
-    log_secret(LOG_SECRET_SSID, cfg.ssid);
-    file_dirty = 1;
-    connect_asked = 1;
+    r = wnets_put(&nets, ssid, pass ? pass : "");
+    if (r >= 0) {
+        choose(ssid, pass ? pass : "");
+        connect_asked = 1;
+        changed();
+    }
+    taskEXIT_CRITICAL();
+    return r < 0 ? -1 : 0;
+}
+
+int wifi_saved(int i, char *ssid, int *have_pass)
+{
+    int there;
+
+    taskENTER_CRITICAL();
+    there = i >= 0 && i < nets.n;
+    if (there) {
+        memcpy(ssid, nets.net[i].ssid, sizeof nets.net[i].ssid);
+        *have_pass = nets.net[i].pass[0] != 0;
+    }
+    taskEXIT_CRITICAL();
+    return there;
+}
+
+int wifi_saved_pass(const char *ssid, char *pass)
+{
+    int i;
+
+    taskENTER_CRITICAL();
+    i = wnets_find(&nets, ssid);
+    if (i >= 0)
+        memcpy(pass, nets.net[i].pass, sizeof nets.net[i].pass);
+    taskEXIT_CRITICAL();
+    return i >= 0;
+}
+
+int wifi_save(const char *ssid, const char *pass)
+{
+    int r, mine;
+
+    taskENTER_CRITICAL();
+    mine = !strcmp(ssid, cfg.ssid);
+    taskEXIT_CRITICAL();
+    if (mine)
+        return wifi_set_network(ssid, pass);
+    taskENTER_CRITICAL();
+    r = wnets_put(&nets, ssid, pass);
+    if (r >= 0) {
+        file_dirty = 1;
+        changed();
+    }
+    taskEXIT_CRITICAL();
+    return r < 0 ? -1 : 0;
+}
+
+int wifi_join_saved(const char *ssid)
+{
+    int i;
+
+    taskENTER_CRITICAL();
+    i = wnets_find(&nets, ssid);
+    if (i >= 0) {
+        choose(nets.net[i].ssid, nets.net[i].pass);
+        connect_asked = 1;
+        changed();
+    }
+    taskEXIT_CRITICAL();
+    return i >= 0;
+}
+
+/* the one chosen forgotten: left, and none chosen (the operator picks the
+ * next; a switch off and on finds a saved one) */
+void wifi_forget(const char *ssid)
+{
+    char name[WIFI_SSID_MAX + 1];
+
+    format(name, sizeof name, "%s", ssid);      /* (@ssid may be the list's or cfg's own) */
+    taskENTER_CRITICAL();
+    if (wnets_forget(&nets, name))
+        file_dirty = 1;
+    if (!strcmp(cfg.ssid, name)) {
+        memset(cfg.ssid, 0, sizeof cfg.ssid);
+        memset(cfg.pass, 0, sizeof cfg.pass);
+        log_secret(0, 0);
+        file_dirty = 1;
+        connect_asked = 1;
+    }
     changed();
     taskEXIT_CRITICAL();
 }
@@ -806,9 +951,22 @@ int wifi_random(uint8_t *out, int n, uint32_t ms)
 
 /* ------------------------------------------------------------ WIFI.TXT */
 
-/* WIFI.TXT read and written: the file with every value at its longest
- * (SSID 32, the passwords 63, NAME 32, TCI) is about 740 bytes (issue #35) */
-static uint8_t text[1024] __attribute__((aligned(4)));
+/* WIFI.TXT read and written, in a heap block wiped after: the file with
+ * every value at its longest (SSID 32, the passwords 63, NAME 32, TCI) is
+ * about 740 bytes (issue #35), and the saved networks */
+#define TEXT_MAX ((1024 + WNETS_TEXT_MAX + 511) / 512 * 512)
+
+static uint8_t *text_room(void)
+{
+    return heap_room(TEXT_MAX) ? pvPortMalloc(TEXT_MAX) : 0;
+}
+
+static void text_done(uint8_t *text)
+{
+    if (text)
+        memset(text, 0, TEXT_MAX);
+    vPortFree(text);
+}
 
 /* @line's value after "KEY=", or 0 */
 static const char *value_of(const char *line, const char *key)
@@ -839,9 +997,12 @@ void wifi_file_load(void)
     char ssid[WIFI_SSID_MAX + 1] = "", pass[WIFI_PASS_MAX + 1] = "";
     char cpass[WIFI_PASS_MAX + 1] = "", name[WIFI_NAME_MAX + 1] = WIFI_NAME;
     int power_save = 0, tci = 0;
+    uint8_t *text = text_room();
+    static struct wifi_nets got;        /* (big for the remote task's stack) */
 
-    if (ic705_dir && !fat_find_in(ic705_dir, WIFI_FILE, 0, &cluster, &size) &&
-        size < sizeof text && !fat_load(cluster, size, text, sizeof text)) {
+    memset(&got, 0, sizeof got);
+    if (text && ic705_dir && !fat_find_in(ic705_dir, WIFI_FILE, 0, &cluster, &size) &&
+        size < TEXT_MAX && !fat_load(cluster, size, text, TEXT_MAX)) {
         char *p = (char *)text;
 
         text[size] = 0;
@@ -857,7 +1018,9 @@ void wifi_file_load(void)
             if (end > line && end[-1] == '\r')
                 end--;
             *end = 0;
-            if ((v = value_of(line, "WLAN")))
+            if (wnets_line(&got, line))
+                ;                       /* another network the radio knows */
+            else if ((v = value_of(line, "WLAN")))
                 on = !strcmp(v, "ON");
             else if ((v = value_of(line, "SSID")))
                 format(ssid, sizeof ssid, "%s", v);
@@ -882,7 +1045,12 @@ void wifi_file_load(void)
     } else {
         LOGI("no %s: Wi-Fi off", WIFI_FILE);
     }
+    text_done(text);
+    if (wnets_put(&got, ssid, pass) < 0 && ssid[0])
+        LOGW("%s: more networks than %d: the one chosen is joined, not saved with them", WIFI_FILE, WIFI_NETS_MAX);
     taskENTER_CRITICAL();
+    nets = got;
+    memset(&got, 0, sizeof got);
     cfg.on = on;
     memcpy(cfg.ssid, ssid, sizeof ssid);
     memcpy(cfg.pass, pass, sizeof pass);
@@ -903,13 +1071,14 @@ void wifi_file_load(void)
 
 void wifi_file_poll(void)
 {
-    int n, r;
+    uint8_t *text;
+    int n, r, more = 0;
 
-    if (!file_dirty || !ic705_dir)
-        return;
+    if (!file_dirty || !ic705_dir || !(text = text_room()))
+        return;                         /* (no room now: the next turn) */
     taskENTER_CRITICAL();
     file_dirty = 0;
-    n = format((char *)text, sizeof text,
+    n = format((char *)text, TEXT_MAX,
                "# Open705 Wi-Fi. WLAN ON or OFF; PASSWORD empty for an open network.\r\n"
                "# CONSOLE ON or OFF: the command line on TCP port %d;\r\n"
                "# CONSOLE_PASSWORD empty: none asked for.\r\n"
@@ -917,19 +1086,25 @@ void wifi_file_poll(void)
                "# POWER_SAVE ON: less current, but slower and NAME.local not found.\r\n"
                "# TCI ON: receive-only TCI on TCP port %d; it opens only with a\r\n"
                "#   CONSOLE_PASSWORD set (the TCI protocol carries no login).\r\n"
+               "# SAVED_SSID and the SAVED_PASSWORD after it: the other networks it knows.\r\n"
                "# The radio rewrites this file when they are changed on it.\r\n"
                "WLAN=%s\r\nSSID=%s\r\nPASSWORD=%s\r\nCONSOLE=%s\r\nCONSOLE_PASSWORD=%s\r\n"
                "NAME=%s\r\nPOWER_SAVE=%s\r\nTCI=%s\r\n",
                NETCON_PORT, TCI_PORT, cfg.on ? "ON" : "OFF", cfg.ssid, cfg.pass,
                cfg.console ? "ON" : "OFF", cfg.console_pass, cfg.name,
                cfg.power_save ? "ON" : "OFF", cfg.tci ? "ON" : "OFF");
+    if (n < TEXT_MAX)
+        more = wnets_write(&nets, cfg.ssid, (char *)text + n, TEXT_MAX - n);
     taskEXIT_CRITICAL();
-    if (n >= (int)sizeof text) {        /* format() says how long it would be: never past the buffer */
+    if (n >= TEXT_MAX || more < 0) {    /* format() says how long it would be: never past the buffer */
         LOGW("%s not saved: too long", WIFI_FILE);
+        text_done(text);
         return;
     }
+    n += more;
     if ((r = fat_done(fat_write(ic705_dir, WIFI_FILE, text, n, FILE_DATE, 0))))
         LOGW("%s not saved: %s", WIFI_FILE, error_name(r));
+    text_done(text);
 }
 
 /* ------------------------------------------------------------ console */

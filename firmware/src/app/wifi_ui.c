@@ -23,7 +23,8 @@
 #define SIDE_X  (LV_HOR_RES - 10 - KEY_W)       /* SCAN, EDIT */
 #define NET_H   34                              /* a row of the scan list */
 
-enum { K_OFF, K_ON, K_SCAN, K_EDIT, K_SSID, K_RETURN, K_RESCAN, K_LIST_CLOSE, K_ROOTS, K_ROOTS_OFF, K_ROOTS_ON, K_ROOTS_CLOSE };
+enum { K_OFF, K_ON, K_SCAN, K_EDIT, K_SSID, K_RETURN, K_RESCAN, K_LIST_CLOSE, K_ROOTS, K_ROOTS_OFF, K_ROOTS_ON, K_ROOTS_CLOSE,
+       K_SAVED, K_SAVED_CLOSE, K_ADD };
 enum kbd_for { KBD_NONE, KBD_SSID, KBD_PASS };
 #define SHOW_W 84                       /* the password's SHOW key */
 
@@ -32,6 +33,11 @@ static struct {
     int top, h;
     lv_obj_t *k_off, *k_on, *status, *ssid, *pass, *ip, *mac, *con, *msg, *k_scan, *k_edit;
     lv_obj_t *list, *list_rows, *list_note;     /* the scan list, while open */
+    lv_obj_t *saved, *saved_rows;               /* the networks saved, while open */
+    int saved_again;                            /* ... to be drawn again */
+    int forget;                                 /* ... the one whose FORGET was touched once; -1 none */
+    int add;                                    /* the keyboard is for SAVED's list, not to join now */
+    int secure;                                 /* the network picked asks for a password (the scan's word) */
     lv_obj_t *roots;                            /* Root certificates' value on the page */
     lv_obj_t *r_panel, *r_off, *r_on, *r_state, *r_again; /* what it does and its switch, while open */
     char roots_shown[64];
@@ -47,6 +53,11 @@ static void open_list(void);
 static void close_list(void);
 static void open_keyboard(enum kbd_for what, const char *title);
 static void close_keyboard(void);
+static void on_saved(lv_event_t *e);
+static void on_saved_edit(lv_event_t *e);
+static void on_saved_forget(lv_event_t *e);
+static void open_saved(void);
+static void close_saved(void);
 static void open_roots(void);
 static void close_roots(void);
 static void roots_update(void);
@@ -111,6 +122,21 @@ static void roots_set(int on)
 
 /* ------------------------------------------------------------ keys */
 
+/* @ssid's password on the keyboard: the one saved is in the field, as
+ * stars, so a look at it, or an OK, changes nothing */
+static void edit_pass(const char *ssid)
+{
+    char t[64], pass[WIFI_PASS_MAX + 1];
+
+    format(w.want_ssid, sizeof w.want_ssid, "%s", ssid);
+    w.secure = 0;
+    format(t, sizeof t, tr(STR_WLAN_PASSWORD_FOR), w.want_ssid);
+    open_keyboard(KBD_PASS, t);
+    if (wifi_saved_pass(w.want_ssid, pass) && w.kbd_ta)
+        lv_textarea_set_text(w.kbd_ta, pass);
+    memset(pass, 0, sizeof pass);
+}
+
 static void on_key(lv_event_t *e)
 {
     struct wifi_status s;
@@ -140,10 +166,22 @@ static void on_key(lv_event_t *e)
             menu_ui_note(tr(STR_WLAN_CHOOSE_A_NETWORK_FIRST));
             break;
         }
-        format(w.want_ssid, sizeof w.want_ssid, "%s", s.ssid);
-        open_keyboard(KBD_PASS, tr(STR_WLAN_PASSWORD_EMPTY_AN_OPEN));
+        w.add = 0;
+        edit_pass(s.ssid);
+        break;
+    case K_SAVED:
+        open_saved();
+        break;
+    case K_SAVED_CLOSE:
+        close_saved();
+        break;
+    case K_ADD:
+        w.add = 1;
+        w.secure = 0;
+        open_keyboard(KBD_SSID, tr(STR_WLAN_NETWORK_NAME_SSID));
         break;
     case K_SSID:
+        w.add = w.secure = 0;
         open_keyboard(KBD_SSID, tr(STR_WLAN_NETWORK_NAME_SSID));
         break;
     case K_LIST_CLOSE:
@@ -238,6 +276,27 @@ static void close_roots(void)
 
 /* ------------------------------------------------------------ the scan list */
 
+/* w.want_ssid with @pass: joined, or only saved (SAVED's ADD); 0 done */
+static int set_network(const char *pass)
+{
+    if (w.add ? wifi_save(w.want_ssid, pass) : wifi_set_network(w.want_ssid, pass)) {
+        menu_ui_note(tr(STR_WLAN_SAVED_FULL));
+        return -1;
+    }
+    return 0;
+}
+
+/* @ssid is saved, with a password if @secure, without if not */
+static int saved_as(const char *ssid, int secure)
+{
+    char name[WIFI_SSID_MAX + 1];
+
+    for (int i = 0, pass; wifi_saved(i, name, &pass); i++)
+        if (!strcmp(name, ssid))
+            return !pass == !secure;
+    return 0;
+}
+
 static void on_net(lv_event_t *e)
 {
     struct wifi_status s;
@@ -248,13 +307,17 @@ static void on_net(lv_event_t *e)
         return;
     format(w.want_ssid, sizeof w.want_ssid, "%s", s.scan[i].ssid);
     close_list();
+    w.add = 0;
+    w.secure = s.scan[i].secure;
+    if (saved_as(w.want_ssid, s.scan[i].secure) && wifi_join_saved(w.want_ssid))
+        return;                         /* known: joined with the password it has (wrong now: EDIT) */
     if (s.scan[i].secure) {
         char t[64];
 
         format(t, sizeof t, tr(STR_WLAN_PASSWORD_FOR), w.want_ssid);
         open_keyboard(KBD_PASS, t);
     } else {
-        wifi_set_network(w.want_ssid, "");
+        set_network("");
     }
 }
 
@@ -312,7 +375,124 @@ static void close_list(void)
     w.list = w.list_rows = w.list_note = 0;
 }
 
+/* ------------------------------------------------------------ the networks saved */
+
+#define SAVED_KEY_W 84
+
+static void fill_saved(void)
+{
+    struct wifi_status st;
+    char name[WIFI_SSID_MAX + 1];
+    int wide = lv_obj_get_width(w.saved_rows) - 8, i = 0;
+
+    wifi_status(&st);
+    lv_obj_clean(w.saved_rows);
+    for (int pass; wifi_saved(i, name, &pass); i++) {
+        int y = i * (NET_H + 4), now = !strcmp(name, st.ssid), sure = w.forget == i;
+        lv_obj_t *r = ui_box(w.saved_rows, 0, y, wide - 2 * (SAVED_KEY_W + 4), NET_H), *l;
+
+        ui_tile_style(r, now ? UI_TILE_CYAN : UI_TILE_NORMAL);
+        lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(r, on_saved, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        l = ui_text(r, &ui_font_bold_16, UI_FG, name);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+        lv_obj_set_size(l, wide - 2 * (SAVED_KEY_W + 4) - 16, 20);
+        lv_obj_align(l, LV_ALIGN_LEFT_MID, 10, 0);
+        r = ui_box(w.saved_rows, wide - 2 * SAVED_KEY_W - 4, y, SAVED_KEY_W, NET_H);
+        ui_tile_style(r, UI_TILE_NORMAL);
+        lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(r, on_saved_edit, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        lv_obj_center(ui_text(r, &ui_font_semi_14, UI_FG, tr(STR_WLAN_EDIT)));
+        r = ui_box(w.saved_rows, wide - SAVED_KEY_W, y, SAVED_KEY_W, NET_H);
+        ui_tile_style(r, sure ? UI_TILE_AMBER : UI_TILE_NORMAL);
+        lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(r, on_saved_forget, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        lv_obj_center(ui_text(r, &ui_font_semi_14, UI_FG, sure ? tr(STR_WLAN_SURE) : tr(STR_WLAN_FORGET)));
+    }
+    if (!i)
+        lv_obj_set_pos(ui_text(w.saved_rows, &ui_font_semi_14, UI_DIM, tr(STR_WLAN_NONE_SAVED)), 4, 8);
+}
+
+/* a name touched: joined */
+static void on_saved(lv_event_t *e)
+{
+    struct wifi_status st;
+    char name[WIFI_SSID_MAX + 1];
+    int pass;
+
+    if (!wifi_saved((int)(intptr_t)lv_event_get_user_data(e), name, &pass))
+        return;
+    wifi_status(&st);
+    if (!st.on)
+        menu_ui_note(tr(STR_WLAN_TURN_WLAN_ON_FIRST));
+    wifi_join_saved(name);
+    close_saved();
+}
+
+static void on_saved_edit(lv_event_t *e)
+{
+    char name[WIFI_SSID_MAX + 1];
+    int pass;
+
+    if (!wifi_saved((int)(intptr_t)lv_event_get_user_data(e), name, &pass))
+        return;
+    w.add = 1;                          /* changed where it is; joined only if it is the one chosen */
+    edit_pass(name);
+}
+
+/* FORGET: a first touch asks, a second one does it */
+static void on_saved_forget(lv_event_t *e)
+{
+    char name[WIFI_SSID_MAX + 1];
+    int i = (int)(intptr_t)lv_event_get_user_data(e), pass;
+
+    if (w.forget == i && wifi_saved(i, name, &pass)) {
+        wifi_forget(name);
+        w.forget = -1;
+    } else {
+        w.forget = i;
+    }
+    w.saved_again = 1;                  /* (not from its own key's event) */
+}
+
+static void open_saved(void)
+{
+    int ph = w.h - w.top - 8;
+
+    if (w.saved)
+        return;
+    w.forget = -1;
+    w.saved = ui_box(w.root, 6, w.top + 4, LV_HOR_RES - 12, ph);
+    ui_panel_style(w.saved, 6, UI_PANEL, UI_PANEL_HI, UI_EDGE);
+    lv_obj_add_flag(w.saved, LV_OBJ_FLAG_CLICKABLE);    /* touches stop here */
+    lv_obj_set_pos(ui_text(w.saved, &ui_font_bold_16, UI_FG, tr(STR_WLAN_SAVED_TITLE)), 10, 6);
+    w.saved_rows = ui_box(w.saved, 8, 32, LV_HOR_RES - 12 - 16, ph - 32 - KEY_H - 16);
+    lv_obj_add_flag(w.saved_rows, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(w.saved_rows, LV_DIR_VER);
+    lv_obj_update_layout(w.saved_rows);
+    key(w.saved, 8, ph - KEY_H - 8, KEY_W, KEY_H, K_ADD, tr(STR_WLAN_ADD));
+    ui_return_icon(key(w.saved, LV_HOR_RES - 12 - KEY_W - 8, ph - KEY_H - 8, KEY_W, KEY_H, K_SAVED_CLOSE, ""));
+    fill_saved();
+}
+
+static void close_saved(void)
+{
+    if (w.saved)
+        lv_obj_delete_async(w.saved);
+    w.saved = w.saved_rows = 0;
+}
+
 /* ------------------------------------------------------------ the keyboard */
+
+/* @text is w.want_ssid's password already */
+static int is_saved_pass(const char *text)
+{
+    char was[WIFI_PASS_MAX + 1];
+    int same = wifi_saved_pass(w.want_ssid, was) && !strcmp(was, text);
+
+    memset(was, 0, sizeof was);
+    return same;
+}
 
 static void on_kbd(lv_event_t *e)
 {
@@ -335,16 +515,38 @@ static void on_kbd(lv_event_t *e)
         }
         format(w.want_ssid, sizeof w.want_ssid, "%s", text);
         close_keyboard();
+        if (saved_as(w.want_ssid, 1)) { /* known: its password is there, as stars */
+            edit_pass(w.want_ssid);
+            return;
+        }
         format(t, sizeof t, tr(STR_WLAN_PASSWORD_FOR_EMPTY_OPEN), w.want_ssid);
         open_keyboard(KBD_PASS, t);
         return;
+    }
+    if (!*text) {                       /* emptied: never the way to lose a password */
+        char was[WIFI_PASS_MAX + 1];
+        int had = wifi_saved_pass(w.want_ssid, was) && was[0];
+
+        memset(was, 0, sizeof was);
+        if (had || w.secure) {
+            menu_ui_note(had ? tr(STR_WLAN_PASSWORD_KEPT) : tr(STR_WLAN_A_WPA_PASSWORD_HAS));
+            if (had)
+                close_keyboard();
+            return;
+        }
     }
     if (lv_strlen(text) && (lv_strlen(text) < 8 || lv_strlen(text) > WIFI_PASS_MAX)) {
         menu_ui_note(tr(STR_WLAN_A_WPA_PASSWORD_HAS));
         return;
     }
-    wifi_set_network(w.want_ssid, text);
+    if (is_saved_pass(text) && w.add) {
+        close_keyboard();               /* looked at, not changed */
+        return;
+    }
+    if (set_network(text))
+        return;
     close_keyboard();
+    w.saved_again = 1;
 }
 
 /* SHOW / HIDE beside the password: stars, or what was typed. Each time the
@@ -356,6 +558,10 @@ static void on_show(lv_event_t *e)
     if (!w.kbd_ta || w.kbd_for != KBD_PASS)
         return;
     hide = !lv_textarea_get_password_mode(w.kbd_ta);
+    if (!hide && !menu_ui_by_hand()) {  /* a saved password: never shown to the console or the web page */
+        menu_ui_note(tr(STR_WLAN_SHOW_BY_HAND));
+        return;
+    }
     lv_textarea_set_password_mode(w.kbd_ta, hide);
     lv_label_set_text(lv_event_get_user_data(e), hide ? tr(STR_WLAN_SHOW) : tr(STR_WLAN_HIDE));
 }
@@ -391,6 +597,7 @@ static void open_keyboard(enum kbd_for what, const char *title)
         lv_obj_add_event_cb(k, on_show, LV_EVENT_CLICKED, l);
     }
     kb = lv_keyboard_create(w.kbd_panel);
+    ui_keyboard_look(kb);
     lv_obj_set_size(kb, LV_HOR_RES, ph - 66);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_keyboard_set_textarea(kb, w.kbd_ta);
@@ -418,7 +625,8 @@ void wifi_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     w.root = root;
     w.top = top;
     w.exit = exit;
-    w.list = w.kbd_panel = w.r_panel = 0;
+    w.list = w.kbd_panel = w.r_panel = w.saved = w.saved_rows = 0;
+    w.saved_again = 0;
     w.roots_shown[0] = 0;
     w.kbd_for = KBD_NONE;
     ky = w.h - KEY_H - 4;
@@ -436,6 +644,7 @@ void wifi_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     w.ip = row(4, tr(STR_WLAN_IP_ADDRESS));
     w.mac = row(5, tr(STR_WLAN_MAC_ADDRESS));
     w.con = row(6, tr(STR_WLAN_CONSOLE));
+    key(root, SIDE_X, row_y(1) - 1, KEY_W, 21, K_SAVED, tr(STR_WLAN_SAVED));
     w.k_scan = key(root, SIDE_X, row_y(2) - 1, KEY_W, 21, K_SCAN, tr(STR_WLAN_SCAN));
     w.k_edit = key(root, SIDE_X, row_y(3) - 1, KEY_W, 21, K_EDIT, tr(STR_WLAN_EDIT));
     w.roots = row(7, tr(STR_WLAN_ROOTS));
@@ -457,7 +666,7 @@ int wifi_ui_typing_secret(void)
 
 void wifi_ui_closed(void)
 {
-    w.root = w.list = w.kbd_panel = w.r_panel = 0;
+    w.root = w.list = w.kbd_panel = w.r_panel = w.saved = w.saved_rows = 0;
 }
 
 int wifi_ui_back(void)
@@ -468,6 +677,10 @@ int wifi_ui_back(void)
     }
     if (w.list) {
         close_list();
+        return 1;
+    }
+    if (w.saved) {
+        close_saved();
         return 1;
     }
     if (w.r_panel) {
@@ -492,6 +705,9 @@ void wifi_ui_update(void)
     if (!w.root)
         return;
     roots_update();
+    if (w.saved_again && w.saved)
+        fill_saved();
+    w.saved_again = 0;
     wifi_status(&s);
     if (s.changes == w.changes)
         return;

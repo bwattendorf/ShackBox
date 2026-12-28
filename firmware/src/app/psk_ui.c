@@ -168,6 +168,7 @@ static void on_tx(lv_event_t *e)
     lv_obj_set_size(r.kbd_ta, LV_HOR_RES - 20, 36);
     lv_obj_set_pos(r.kbd_ta, 10, 24);
     kb = lv_keyboard_create(r.kbd_panel);
+    ui_keyboard_look(kb);
     macro_ui_row(r.kbd_panel, 10, 64, LV_HOR_RES - 20, 24, SBX_MACRO_PSK, r.kbd_ta);  /* into the line: ENTER sends */
     lv_obj_set_size(kb, LV_HOR_RES, ph - 92);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);

@@ -139,6 +139,7 @@ static void on_tx(lv_event_t *e)
     lv_obj_set_size(o.kbd_ta, LV_HOR_RES - 20, 36);
     lv_obj_set_pos(o.kbd_ta, 10, 24);
     kb = lv_keyboard_create(o.kbd_panel);
+    ui_keyboard_look(kb);
     lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_UPPER);
     lv_obj_set_size(kb, LV_HOR_RES, ph - 66);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);

@@ -220,6 +220,7 @@ static void open_keyboard(enum kbd_for what)
     lv_obj_set_size(p.kbd_ta, LV_HOR_RES - 20, 36);
     lv_obj_set_pos(p.kbd_ta, 10, 24);
     kb = lv_keyboard_create(p.kbd_panel);
+    ui_keyboard_look(kb);
     if (free_text) {
         lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_LOWER);   /* LVGL's: letters both cases, signs */
     } else {

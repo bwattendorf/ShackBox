@@ -78,4 +78,8 @@ enum ui_tile_look {
  * (the look's _top), no light line; the edge and pressed colour as raised */
 void ui_tile_style(lv_obj_t *o, enum ui_tile_look look);
 
+/* an lv_keyboard's letters, bold and larger than LVGL's own: a capital is
+ * plainly one (W and w, O and o) */
+void ui_keyboard_look(lv_obj_t *kb);
+
 #endif

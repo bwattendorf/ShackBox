@@ -30,6 +30,7 @@
 #include "watchdog.h"
 #include "web.h"
 #include "wifi.h"
+#include "wifi_nets.h"
 
 int sim_verbose;
 
@@ -656,10 +657,57 @@ void wifi_set_on(int on)
     wifi.changes++;
 }
 
-void wifi_set_network(const char *ssid, const char *pass)
+static struct wifi_nets wnets = { 2, { { "SHACK", "made-up-pass" }, { "guest", "" } } };
+
+int wifi_set_network(const char *ssid, const char *pass)
 {
+    if (wnets_put(&wnets, ssid, pass) < 0)
+        return -1;
     format(wifi.ssid, sizeof wifi.ssid, "%s", ssid);
     wifi.have_pass = pass && *pass;
+    wifi.changes++;
+    return 0;
+}
+
+int wifi_saved(int i, char *ssid, int *have_pass)
+{
+    if (i < 0 || i >= wnets.n)
+        return 0;
+    lib_strcpy(ssid, wnets.net[i].ssid);
+    *have_pass = wnets.net[i].pass[0] != 0;
+    return 1;
+}
+
+int wifi_saved_pass(const char *ssid, char *pass)
+{
+    int i = wnets_find(&wnets, ssid);
+
+    if (i >= 0)
+        lib_strcpy(pass, wnets.net[i].pass);
+    return i >= 0;
+}
+
+int wifi_save(const char *ssid, const char *pass)
+{
+    wifi.changes++;
+    return wnets_put(&wnets, ssid, pass) < 0 ? -1 : 0;
+}
+
+int wifi_join_saved(const char *ssid)
+{
+    int i = wnets_find(&wnets, ssid);
+
+    return i >= 0 && !wifi_set_network(wnets.net[i].ssid, wnets.net[i].pass);
+}
+
+void wifi_forget(const char *ssid)
+{
+    char name[WIFI_SSID_MAX + 1];
+
+    format(name, sizeof name, "%s", ssid);
+    wnets_forget(&wnets, name);
+    if (!__builtin_strcmp(wifi.ssid, name))
+        wifi.ssid[0] = wifi.have_pass = 0;
     wifi.changes++;
 }
 

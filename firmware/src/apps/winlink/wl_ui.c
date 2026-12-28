@@ -198,6 +198,7 @@ static void open_kbd(int field, const char *title, const char *text, int max, in
     lv_obj_set_size(u.kbd_ta, LV_HOR_RES - 20, th);
     lv_obj_set_pos(u.kbd_ta, 10, 24);
     kb = lv_keyboard_create(u.kbd_panel);
+    ui_keyboard_look(kb);
     lv_keyboard_set_mode(kb, field == F_GW ? LV_KEYBOARD_MODE_TEXT_UPPER : LV_KEYBOARD_MODE_TEXT_LOWER);
     lv_obj_set_size(kb, LV_HOR_RES, ph - th - 30);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);

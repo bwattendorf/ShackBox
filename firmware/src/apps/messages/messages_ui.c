@@ -421,6 +421,7 @@ static void open_kbd(uint8_t field, const char *title, int multi, int max)
     if (form_get(u.kind, field, cur, sizeof cur) > 0)
         lv_textarea_set_text(u.kbd_ta, cur);
     kb = lv_keyboard_create(u.kbd_panel);
+    ui_keyboard_look(kb);
     lv_obj_set_size(kb, LV_HOR_RES, ph - (multi ? 86 : 64));
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_keyboard_set_textarea(kb, u.kbd_ta);

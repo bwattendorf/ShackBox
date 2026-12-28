@@ -2254,6 +2254,7 @@ static void on_ed_rename(lv_event_t *e)
     lv_obj_set_size(ed_ta, LV_HOR_RES - 20, 36);
     lv_obj_set_pos(ed_ta, 10, 24);
     kb = lv_keyboard_create(o);
+    ui_keyboard_look(kb);
     lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_1, ed_map, ed_ctrl);
     lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_1);
     lv_obj_set_size(kb, LV_HOR_RES, LV_VER_RES - TOP - BAR_H - 66);
@@ -2482,7 +2483,7 @@ static void quick_ssb_open(int i)
 }
 
 /* a hand on the radio chose this row, not the console's "ui touch" */
-static int hand_now(void)
+int menu_ui_by_hand(void)
 {
     return tx_guard_touched_within(TX_ENABLE_HAND_MS);
 }
@@ -3031,7 +3032,7 @@ static void func_open(int i)
         s.web_ptt = web_ptt_on(s.web_ptt) ? 0 : WEB_PTT_ON;
         settings_set(&s);
         /* for this start: by a hand on the radio, here only (not "ui touch") */
-        web_ptt_start(s.web_ptt == WEB_PTT_ON && hand_now());
+        web_ptt_start(s.web_ptt == WEB_PTT_ON && menu_ui_by_hand());
         LOGW("Web PTT %s (SET > Function)", s.web_ptt == WEB_PTT_ON ? "ON" : "OFF");
         if (s.web_ptt == WEB_PTT_ON)
             menu_ui_note(tr(STR_MENU_WEB_PTT_NOTE));

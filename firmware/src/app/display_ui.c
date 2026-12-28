@@ -248,6 +248,7 @@ static void on_scw_edit(lv_event_t *e)
     lv_obj_set_size(d.kbd_ta, LV_HOR_RES - 20, 36);
     lv_obj_set_pos(d.kbd_ta, 10, 22);
     kb = lv_keyboard_create(d.kbd_panel);
+    ui_keyboard_look(kb);
     lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_1, scw_map, scw_ctrl);
     lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_1);
     lv_obj_set_size(kb, LV_HOR_RES, ph - 62);

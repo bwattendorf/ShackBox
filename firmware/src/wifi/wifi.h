@@ -11,7 +11,11 @@
  *     CONSOLE_PASSWORD=
  *     NAME=IC705
  *     POWER_SAVE=OFF
+ *     SAVED_SSID=Cabin
+ *     SAVED_PASSWORD=another
  *
+ * SAVED_SSID and the SAVED_PASSWORD after it: a pair for each other network
+ * the radio knows.
  * WLAN is ON or OFF, PASSWORD empty for an open network. CONSOLE (ON if
  * the line is missing) serves the command line on the network, asking
  * for CONSOLE_PASSWORD first unless it is empty. NAME (IC705 if missing)
@@ -32,6 +36,7 @@
 #define WIFI_NAME_MAX   32
 #define WIFI_NAME       "IC705"         /* NAME's default */
 #define WIFI_SCAN_MAX   20
+#define WIFI_NETS_MAX   8               /* networks saved (wifi_nets.h) */
 
 enum wifi_state {
     WIFI_OFF,           /* switched off */
@@ -82,7 +87,16 @@ uint32_t wifi_address(int *on);         /* any task: ours (host order) while con
 
 /* any task: asks; the Wi-Fi task does it, and the card gets the change */
 void wifi_set_on(int on);
-void wifi_set_network(const char *ssid, const char *pass);     /* and joins it */
+/* saved and joined. -1, nothing changed: WIFI_NETS_MAX others are saved
+ * already, or a character WIFI.TXT can not carry */
+int wifi_set_network(const char *ssid, const char *pass);
+/* the networks saved. When the one chosen is not there, or lets the radio
+ * in no more, the strongest saved one heard is joined (wifi.c roam) */
+int wifi_saved(int i, char *ssid, int *have_pass);      /* the @i-th's name (WIFI_SSID_MAX + 1); 0 past the last */
+int wifi_saved_pass(const char *ssid, char *pass);      /* its password (WIFI_PASS_MAX + 1), for its own edit field only; 0 not saved */
+int wifi_save(const char *ssid, const char *pass);      /* saved or changed, not joined unless it is the one chosen; -1 as above */
+int wifi_join_saved(const char *ssid);                  /* 0 not saved */
+void wifi_forget(const char *ssid);
 void wifi_scan(void);
 int wifi_scanning(void);                /* a scan asked for or under way */
 int wifi_scan_possible(void);           /* the module running or starting */

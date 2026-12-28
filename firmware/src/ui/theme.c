@@ -83,3 +83,12 @@ void ui_tile_style(lv_obj_t *o, enum ui_tile_look look)
         lv_obj_add_event_cb(o, draw_tile_light, LV_EVENT_DRAW_MAIN_END,
                             (void *)(uintptr_t)c[UIT_LIGHT]);
 }
+
+void ui_keyboard_look(lv_obj_t *kb)
+{
+    static lv_font_t font;              /* the bold one, LVGL's under it for the arrows and signs */
+
+    font = ui_font_bold_18;
+    font.fallback = &lv_font_montserrat_14;
+    lv_obj_set_style_text_font(kb, &font, LV_PART_ITEMS);
+}

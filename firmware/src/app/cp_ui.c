@@ -207,6 +207,7 @@ static void on_call(lv_event_t *e)
     lv_obj_set_size(u.kbd_ta, LV_HOR_RES - 20, 36);
     lv_obj_set_pos(u.kbd_ta, 10, 24);
     kb = lv_keyboard_create(u.kbd_panel);
+    ui_keyboard_look(kb);
     lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_1, kb_map, kb_ctrl);
     lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_1);
     lv_obj_set_size(kb, LV_HOR_RES, ph - 66);

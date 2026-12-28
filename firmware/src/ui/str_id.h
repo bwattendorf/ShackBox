@@ -847,6 +847,15 @@ enum str_id {
     STR_WLAN_PASSWORD_FOR,
     STR_WLAN_SHOW,
     STR_WLAN_HIDE,
+    STR_WLAN_SAVED,
+    STR_WLAN_SAVED_TITLE,
+    STR_WLAN_FORGET,
+    STR_WLAN_SURE,
+    STR_WLAN_ADD,
+    STR_WLAN_NONE_SAVED,
+    STR_WLAN_SAVED_FULL,
+    STR_WLAN_PASSWORD_KEPT,
+    STR_WLAN_SHOW_BY_HAND,
     STR_WLAN_SCANNING,
     STR_WLAN_NO_NETWORK_HEARD,
     STR_WLAN_WPA,
@@ -3941,7 +3950,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2641
+#define STR_N_BASE 2650
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4786,6 +4795,15 @@ enum str_id {
 #define STR_WLAN_PASSWORD_FOR_EN "Password for %s"
 #define STR_WLAN_SHOW_EN "SHOW"
 #define STR_WLAN_HIDE_EN "HIDE"
+#define STR_WLAN_SAVED_EN "SAVED"
+#define STR_WLAN_SAVED_TITLE_EN "Saved networks: touch one to join"
+#define STR_WLAN_FORGET_EN "FORGET"
+#define STR_WLAN_SURE_EN "SURE?"
+#define STR_WLAN_ADD_EN "ADD"
+#define STR_WLAN_NONE_SAVED_EN "None yet: SCAN, or ADD"
+#define STR_WLAN_SAVED_FULL_EN "Not saved. 8 networks at most: FORGET one in SAVED"
+#define STR_WLAN_PASSWORD_KEPT_EN "Password kept as it was.\nTo remove it: SAVED, then FORGET"
+#define STR_WLAN_SHOW_BY_HAND_EN "SHOW works by hand on the radio only"
 #define STR_WLAN_SCANNING_EN "Scanning..."
 #define STR_WLAN_NO_NETWORK_HEARD_EN "No network heard"
 #define STR_WLAN_WPA_EN "WPA"
@@ -8719,6 +8737,15 @@ static const char *const lang_key_names[STR_N] = {
     "WLAN_PASSWORD_FOR",
     "WLAN_SHOW",
     "WLAN_HIDE",
+    "WLAN_SAVED",
+    "WLAN_SAVED_TITLE",
+    "WLAN_FORGET",
+    "WLAN_SURE",
+    "WLAN_ADD",
+    "WLAN_NONE_SAVED",
+    "WLAN_SAVED_FULL",
+    "WLAN_PASSWORD_KEPT",
+    "WLAN_SHOW_BY_HAND",
     "WLAN_SCANNING",
     "WLAN_NO_NETWORK_HEARD",
     "WLAN_WPA",

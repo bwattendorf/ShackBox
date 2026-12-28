@@ -127,6 +127,12 @@ static lv_obj_t *key(lv_obj_t *o, const char *t)
     return 0;
 }
 
+/* (theme.c's: a look, nothing the fit measures) */
+void ui_keyboard_look(lv_obj_t *kb)
+{
+    (void)kb;
+}
+
 int main(void)
 {
     /* what js8_dict_text says (ui/lang/en.txt), LOADING at its longest */

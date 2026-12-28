@@ -1030,8 +1030,12 @@ static int cmd_wifi(int argc, char **argv)
         wifi_set_on(0);
     else if (argc == 1 && same_text(argv[0], "scan"))
         scan_wait();
-    else if ((argc == 2 || argc == 3) && same_text(argv[0], "join"))
-        wifi_set_network(argv[1], argc == 3 ? argv[2] : "");
+    else if (argc == 2 && same_text(argv[0], "join") && wifi_join_saved(argv[1]))
+        ;                               /* a saved one: its password as it is */
+    else if ((argc == 2 || argc == 3) && same_text(argv[0], "join")) {
+        if (wifi_set_network(argv[1], argc == 3 ? argv[2] : ""))
+            fail("not saved: %d networks at most, no control characters", WIFI_NETS_MAX);
+    }
     else if (argc == 2 && same_text(argv[0], "console") &&
              (same_text(argv[1], "on") || same_text(argv[1], "off")))
         wifi_set_console(same_text(argv[1], "on"), 0);

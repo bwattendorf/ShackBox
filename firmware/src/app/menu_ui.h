@@ -60,4 +60,8 @@ void menu_ui_note_in(const char *text, uint32_t colour);
  * (hs_air.h hs_air_own_header: the hotspot) */
 const char *menu_ui_tx_missing(int mode, int src);
 
+/* 1: what is being handled came from a hand on the radio, not from the
+ * console or the web page */
+int menu_ui_by_hand(void);
+
 #endif

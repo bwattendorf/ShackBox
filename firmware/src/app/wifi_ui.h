@@ -3,7 +3,7 @@
  *
  *                           WLAN SET
  *   WLAN          [ OFF | ON ]
- *   Status        Connected  -52 dBm
+ *   Status        Connected  -52 dBm           [ SAVED ]
  *   SSID          MyHome                       [ SCAN ]
  *   Password      ********                     [ EDIT ]
  *   IP Address    192.168.1.57 (DHCP)
@@ -15,7 +15,11 @@
  * OFF / ON is the switch, kept in WIFI.TXT. SCAN lists the networks
  * heard, strongest first, a lock on those with a password: one touched
  * asks for its password on the keyboard (none for an open one) and is
- * joined. EDIT asks for the password again; a touch on the SSID types a
+ * joined; one saved already is joined without asking. EDIT shows the
+ * password saved, as stars (SHOW, by hand on the radio, spells it); an OK
+ * with nothing in the field keeps the one saved. SAVED lists the networks
+ * the radio knows (wifi.h): a name touched is joined, EDIT its password,
+ * FORGET (twice) takes it off, ADD types one. A touch on the SSID types a
  * network's name (a hidden one). The bottom line is the last thing that
  * happened. Root certificates (wifi_roots.h; settings.h wifi_roots, OFF by
  * default): CHANGE opens what it does, with its OFF / ON. EXIT closes the list or the keyboard first. */
