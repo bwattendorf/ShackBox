@@ -43,9 +43,12 @@ static int sent_n, send_limit = 1 << 30, send_error;
 static uint8_t to_recv[8192];
 static int recv_n, recv_at, recv_closed, recv_error;
 
+static int looked;
+
 _i16 sl_NetAppDnsGetHostByName(_i8 *name, const _u16 len, _u32 *ip, const _u8 family)
 {
     (void)name, (void)len, (void)family;
+    looked++;
     if (!dns_ok)
         return -1;
     *ip = 0x0A000001;
@@ -388,10 +391,27 @@ static void failures(size_t used0)
     reset();
     dns_ok = 0;
     CHECK_EQ(tcp_stream_open("nowhere.example", 8772, 0, 0), 0);
+    looked = 0;
     polls(1);
+    CHECK_EQ(tcp_stream_state(0), TCPS_OPENING);        /* not yet given up */
+    polls(50);
+    CHECK_EQ(looked, 1);
+    polls(170);
+    CHECK_EQ(looked, 3);                                /* a second apart */
     CHECK_EQ(tcp_stream_state(0), TCPS_NO_HOST);
     CHECK_EQ(sockets, 0);
     tcp_stream_close();
+
+    reset();                                            /* the second lookup gives it */
+    dns_ok = 0;
+    CHECK_EQ(tcp_stream_open("cms.example.org", 8772, 0, 0), 0);
+    polls(1);
+    dns_ok = 1;
+    polls(110);
+    CHECK_EQ(sockets, 1);
+    CHECK_EQ(tcp_stream_state(0), TCPS_OPEN);
+    tcp_stream_close();
+    polls(1);
 
     reset();
     connect_script[0] = SL_ERROR_BSD_ECONNREFUSED;

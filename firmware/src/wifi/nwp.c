@@ -20,10 +20,11 @@
  * 10 ms].
  *
  * The IRQ line is an interrupt, TINT29 [service manual p85: WI_IRQ, ball
- * E22, P2_5; the stock firmware's pin interrupt], level, high while the
- * NWP has a message. Its handler masks it and wakes the Wi-Fi task, which
- * hands the message to the driver (irq_poll) and unmasks it again once
- * read; so a task waiting for the NWP (nwp_sync_wait, nwp_wait) sleeps
+ * E22, P2_5; the stock firmware's pin interrupt], high while the NWP has
+ * a message. Its rise is what counts, as TI's host driver has it: a line
+ * still high after a message was read is that message's, not another
+ * (message_waits). Its handler counts the rise and wakes the Wi-Fi task,
+ * which hands the message to the driver (irq_poll); so a task waiting for the NWP (nwp_sync_wait, nwp_wait) sleeps
  * until it answers, neither polling nor waiting out a whole tick. */
 #define LOG_TAG "nwp"
 #include "FreeRTOS.h"
@@ -73,24 +74,20 @@ static volatile int irq_masked = 1;
 static int powered;
 static TaskHandle_t waiter;             /* the Wi-Fi task: the interrupt wakes it */
 
-/* the line high: masked until the task has read the message, the task
- * woken */
+static volatile uint32_t rises;         /* the line's, counted by the interrupt */
+static uint32_t rises_taken;            /* ... those the driver was told of */
+static int low_seen = 1;                /* the line seen low since the last message */
+static uint32_t read_at;                /* ticks() at the end of the last read */
+
+/* the line gone high: the task woken */
 static void tint_isr(void)
 {
     BaseType_t woken = pdFALSE;
 
-    irq_enable(TINT29, 0);
+    rises++;
     if (waiter)
         vTaskNotifyGiveFromISR(waiter, &woken);
     portYIELD_FROM_ISR(woken);
-}
-
-/* the interrupt again, once the driver has taken what the line said (a
- * line still high: at once again) */
-static void rearm(void)
-{
-    if (powered)
-        irq_enable(TINT29, 1);
 }
 
 static void out_pin(int port, uint16_t bit, int level)
@@ -150,7 +147,7 @@ void nwp_power(int on)
         waiter = xTaskGetCurrentTaskHandle();
         pins_gpio(2, IRQ);
         pins_input(2, IRQ);
-        irq_attach(TINT29, tint_isr, IRQ_PRIO_DEFAULT, IRQ_LEVEL);
+        irq_attach(TINT29, tint_isr, IRQ_PRIO_DEFAULT, IRQ_EDGE);
         out_pin(2, NHIB, 0);
         out_pin(2, NRESET, 0);
         out_pin(2, PWS, 1);
@@ -256,6 +253,7 @@ int nwp_if_read(Fd_t fd, unsigned char *buf, int len)
         buf[i] = (unsigned char)b;
     }
     set_pin(4, SS, 1);
+    read_at = ticks();
     sync_read(buf, i);
     return i;
 }
@@ -321,11 +319,31 @@ static void settle(void)
         ;
 }
 
-/* the "interrupt": the driver's handler while the line is high and it
+/* The line high is a new message only if it rose for it: it stays high a
+ * moment after a message was read, and asking the module for another then,
+ * when it has none, gives the last word again for ever and ends in error 3
+ * (#135: 4 reads, the last word of the message before; another project saw
+ * the same on its radio, 2026-12-25). A rise the interrupt did not count
+ * still shows: the line seen low in between, or high this long after. */
+#define STALE_MS 10
+static int message_waits(void)
+{
+    if (!nwp_irq_line()) {
+        low_seen = 1;
+        rises_taken = rises;            /* what rose is read */
+        return 0;
+    }
+    return low_seen || rises != rises_taken || ticks() - read_at >= STALE_MS * TICKS_PER_MS;
+}
+
+/* the "interrupt": the driver's handler when a message waits and it
  * takes interrupts (it masks them until it has read the message) */
 static void irq_poll(void)
 {
-    if (irq_handler && !irq_masked && nwp_irq_line()) {
+    if (irq_handler && !irq_masked && message_waits()) {
+        low_seen = 0;
+        rises_taken = rises;
+        read_at = ticks();
         settle();
         irq_handler(irq_value);
     }
@@ -335,12 +353,10 @@ void nwp_poll(void)
 {
     irq_poll();
     _SlNonOsHandleSpawnTask();
-    rearm();
 }
 
 void nwp_wait(uint32_t ms)
 {
-    rearm();
     ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(ms));
 }
 
@@ -411,7 +427,6 @@ int nwp_sync_wait(volatile uint32_t *obj, uint32_t ms)
             return -1;
         /* until the interrupt says the NWP has answered; a tick at most,
          * should it be missed */
-        rearm();
         ulTaskNotifyTake(pdTRUE, 1);
     }
 }

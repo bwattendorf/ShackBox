@@ -36,6 +36,7 @@ static volatile int last_err;
 /* the Wi-Fi task's own */
 static int phase = P_IDLE, sd = -1;
 static uint32_t applied, t0, dest;
+static int looks;                      /* times the name was looked up in vain */
 static char host[TCP_STREAM_HOST_MAX + 1];
 static uint16_t port;
 static int secure;
@@ -269,6 +270,11 @@ static int opt(const char *what, int name, const void *v, size_t n)
     return 0;
 }
 
+/* A lookup that failed is done again, twice, a second apart: the module's DNS
+ * client fails now and then, just after another lookup above all */
+#define LOOKS 3
+#define LOOK_AGAIN_MS 1000
+
 /* the address and the socket */
 static void begin(int have_ip)
 {
@@ -282,6 +288,11 @@ static void begin(int have_ip)
     }
     r = sl_NetAppDnsGetHostByName((_i8 *)host, (_u16)strlen(host), &found, SL_AF_INET);
     if (r < 0 || !found) {
+        if (++looks < LOOKS) {
+            LOGW("%s: no address (%d), again", host, r);
+            t0 = now_ms();
+            return;                     /* P_START stays */
+        }
         end(TCPS_NO_HOST, r);
         return;
     }
@@ -377,6 +388,7 @@ int tcp_stream_poll(int have_ip)
             secure = req.secure;
             utc = req.utc;
             phase = P_START;
+            looks = 0;
         }
     }
     g = rings;
@@ -387,7 +399,9 @@ int tcp_stream_poll(int have_ip)
     if (!using)
         return old >= 0;
 
-    if (phase == P_START) {
+    if (phase == P_START && looks && have_ip && now_ms() - t0 < LOOK_AGAIN_MS) {
+        ;                               /* the next lookup waits */
+    } else if (phase == P_START) {
         t0 = now_ms();
         begin(have_ip);
         moved = 1;

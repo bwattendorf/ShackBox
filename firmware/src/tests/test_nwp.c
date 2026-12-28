@@ -114,8 +114,67 @@ static void random_bytes(void)
     CHECK_EQ(nwp_random(b, 8), -1);
 }
 
+/* the line: a rise is a message, a line still high after one is not */
+static int told;
+static void heard(void *v) { (void)v; told++; }
+
+static void line(int high)
+{
+    if (high)
+        PPR(2) |= IRQ;
+    else
+        PPR(2) &= (uint16_t)~IRQ;
+}
+
+static void irq_line(void)
+{
+    powered = 1;
+    nwp_irq_register(heard, 0);
+    nwp_irq_unmask();
+    line(0);
+    irq_poll();
+    CHECK_EQ(told, 0);
+    line(1);
+    tint_isr();                                 /* the first message */
+    irq_poll();
+    CHECK_EQ(told, 1);
+    read_at = ticks();                          /* read; the line lags: #135 */
+    for (int i = 0; i < 5; i++)
+        irq_poll();
+    CHECK_EQ(told, 1);
+    tint_isr();                                 /* down and up between two looks: the next one */
+    irq_poll();
+    CHECK_EQ(told, 2);
+    line(0);
+    irq_poll();
+    line(1);                                    /* a rise the interrupt missed */
+    irq_poll();
+    CHECK_EQ(told, 3);
+    irq_poll();
+    CHECK_EQ(told, 3);
+    read_at = ticks() - (STALE_MS + 1) * TICKS_PER_MS;  /* high for long: something is there after all */
+    irq_poll();
+    CHECK_EQ(told, 4);
+    nwp_irq_mask();                             /* the driver reading: nothing */
+    tint_isr();
+    irq_poll();
+    CHECK_EQ(told, 4);
+    nwp_irq_unmask();
+    irq_poll();
+    CHECK_EQ(told, 5);
+    line(0);
+    irq_poll();
+    tint_isr();                                 /* counted, but low again: nothing to read */
+    irq_poll();
+    CHECK_EQ(told, 5);
+    nwp_irq_mask();
+    irq_handler = 0;
+    powered = 0;
+}
+
 int main(void)
 {
+    irq_line();
     /* answers at once and late (but in time): the role */
     answer_ms = 0;
     rtos_ms = 0;
