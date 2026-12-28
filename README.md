@@ -758,11 +758,7 @@ LRPT.
   testing into a dummy load.
 - **S-meter in FM on 2 m and 70 cm** can read S9 or more on an empty
   channel. Use it to compare, not as a true signal level.
-- **MULTI menu:** MONITOR level and RTTY TPF show "not yet" (no audio
-  path for them yet).
-- **USB console:** `log all` can go unanswered after the radio has run a
-  while. (`fpga stock` from the console is refused; use the SET menu's
-  FPGA row and restart.)
+- **MULTI menu:** RTTY TPF shows "not yet" (no audio path for it yet).
 - **Start screen:** the main screen can show briefly before and after the
   start picture.
 - **Two call fields:** SET > My Station's call (FT8, APRS, KEYER and

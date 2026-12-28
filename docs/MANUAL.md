@@ -4684,8 +4684,6 @@ The release notes have the full list.
   channel. Use it to compare, not as a signal level.
 - **MULTI menu:** MONITOR sets the transmit monitor level (heard only
   while transmitting); RTTY's TPF is the twin-peak filter. Both are live.
-- **USB console:** `log all` can go unanswered after the radio has run a
-  while. `fpga stock` is refused: use SET > Function > FPGA and restart.
 - **Start screen:** the main screen can show briefly before and after the
   start picture.
 - **Two call fields:** SET > My Station's call (FT8, APRS, KEYER,
