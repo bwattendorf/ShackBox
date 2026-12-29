@@ -460,7 +460,7 @@ struct settings {
     uint8_t pocsag_save;                /* 674 .. SAVE, tri-state */
     uint8_t pad675;                     /* 675: padding, saved as 0 */
     uint32_t pocsag_ric;                /* 676 .. the RIC filter, 1..POCSAG_RIC_MAX; 0 every page */
-    uint8_t pota_prog;                  /* 680 POTA: 2 SOTA; anything else POTA */
+    uint8_t pota_prog;                  /* 680 POTA: 2 SOTA, 3 WWFF; anything else POTA */
     uint8_t pota_side;                  /* 681 .. 2 the hunter's side; anything else the activator's */
     char pota_park[17];                 /* 682 .. our park, POTA_REF_MAX + 1, NUL-ended; "" none */
     char pota_summit[17];               /* 699 .. our summit, the same */
@@ -815,7 +815,7 @@ struct settings {
     uint8_t rxf_flags;                    /* 1005: RXF_F_* */
     uint8_t rxf_tone;                     /* 1006: bass + 6 in the high nibble, treble + 6 in the low; else 0 */
     uint8_t pad_j09r;                     /* 1007: reserved (0) */
-    uint8_t pad_j10[4];                   /* 1008..1011: job 10 */
+    uint8_t wwff_ref[4];                  /* 1008..1011: our WWFF reference (pota.h pota_wwff_pack); 0 none */
     /* 1012..1015: job 11 (the APRS map, app/aprs_map_card.c) */
     uint8_t aprs_map;                     /* 1012: the APRS page opens on: 1 its map, anything else the list */
     uint8_t pad_j11r[3];                  /* 1013..1015: job 11 reserved (0) */

@@ -192,6 +192,8 @@
 #define POTA_DIR        "POTA"          /* pota_card.c: POTA/SOTA's logs, A/H<yymmdd>.ADI (pota.h), private */
 #define POTA_QUEUE_FILE "SPOTQ.TXT"     /* pota_card.c: the self-spot queue */
 #define POTA_PARKS_FILE "PARKS.CSV"     /* pota_card.c: your park list (names), read only */
+#define SDP_SUMMITS     "SUMMITS.CSV"   /* pota_card.c: your summit list, for NEAREST (park_near.h), read only */
+#define SDP_WWFFLIST    "WWFF.CSV"      /* pota_card.c: your WWFF list, the same */
 #define SDP_POTASPOT    "POTASPOT.JSN"  /* pota_card.c: the spot lists, read only */
 #define SDP_SOTASPOT    "SOTASPOT.JSN"
 #define SDP_HC_KP       "KP.JSN"        /* hc_card.c, read only (SDP_CONFIG): SWPC noaa-planetary-k-index.json */

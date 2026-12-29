@@ -122,10 +122,12 @@ void dig_cfg_read(const struct settings *s, struct dig_cfg *c)
     c->pocsag.save = tri_get(s->pocsag_save, -1);
     c->pocsag.ric = s->pocsag_ric <= POCSAG_RIC_MAX ? s->pocsag_ric : 0;
 
-    c->pota.prog = s->pota_prog == 2 ? POTA_PROG_SOTA : POTA_PROG_POTA;
+    c->pota.prog = s->pota_prog == 2 ? POTA_PROG_SOTA : s->pota_prog == 3 ? POTA_PROG_WWFF : POTA_PROG_POTA;
     c->pota.hunter = s->pota_side == 2;
     ref_get(s->pota_park, POTA_PROG_POTA, c->pota.ref[0]);
     ref_get(s->pota_summit, POTA_PROG_SOTA, c->pota.ref[1]);
+    memset(c->pota.ref[2], 0, sizeof c->pota.ref[2]);
+    pota_wwff_unpack(s->wwff_ref, c->pota.ref[2]);
 
     c->rptdir.range_i = idx_get(s->rptdir_range, DIG_CFG_RPT_RANGES, DIG_CFG_RPT_RANGE);
     c->rptdir.band_i = idx_get(s->rptdir_band, DIG_CFG_RPT_BANDS, 0);
@@ -175,10 +177,11 @@ void dig_cfg_write(struct settings *s, const struct dig_cfg *c)
     s->pad675 = 0;
     s->pocsag_ric = c->pocsag.ric <= POCSAG_RIC_MAX ? c->pocsag.ric : 0;
 
-    s->pota_prog = c->pota.prog == POTA_PROG_SOTA ? 2 : 1;
+    s->pota_prog = c->pota.prog == POTA_PROG_SOTA ? 2 : c->pota.prog == POTA_PROG_WWFF ? 3 : 1;
     s->pota_side = c->pota.hunter ? 2 : 1;
     ref_put(s->pota_park, c->pota.ref[0], POTA_PROG_POTA);
     ref_put(s->pota_summit, c->pota.ref[1], POTA_PROG_SOTA);
+    pota_wwff_pack(c->pota.ref[2], s->wwff_ref);
     memset(s->pad716, 0, sizeof s->pad716);
 
     s->rptdir_range = idx_put(c->rptdir.range_i, DIG_CFG_RPT_RANGES);

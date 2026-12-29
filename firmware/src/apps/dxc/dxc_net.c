@@ -1,5 +1,5 @@
-/* The DX CLUSTER app's connection: see dxc_net.h. Receive only; the only
- * byte ever written to the socket is the login line (the operator's call).
+/* The DX CLUSTER app's connection: see dxc_net.h. Written to the
+ * socket: the login line, and SPOT ME's confirmed line; nothing else.
  * Every cluster byte is data, fed to the library's parser and nowhere
  * else. */
 #include "dxc_cfg.h"
@@ -129,7 +129,24 @@ static void send_login(void)
     int n = format((char *)line, sizeof line, "%s\r\n", d.call);
 
     if (n > 0 && n < (int)sizeof line)
-        tcp_stream_write(line, n);      /* the call only: told to the operator, nothing else is ever sent */
+        tcp_stream_write(line, n);      /* the call only: told to the operator */
+}
+
+int dxc_net_send_line(const char *line)
+{
+    uint8_t b[96];
+    int n = 0;
+
+    if (d.state != DXC_UP || !line || !line[0])
+        return -1;
+    for (; line[n]; n++) {
+        if (n >= (int)sizeof b - 2 || line[n] < 0x20 || line[n] > 0x7E)
+            return -1;                  /* one line, plain text */
+        b[n] = (uint8_t)line[n];
+    }
+    b[n++] = '\r';
+    b[n++] = '\n';
+    return tcp_stream_write(b, n) == n ? 0 : -1;
 }
 
 /* copy @in[0..@n) to @out, dropping telnet IAC negotiation; returns the

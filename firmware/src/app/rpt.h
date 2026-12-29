@@ -84,6 +84,9 @@ int rpt_parse_deg(const char *s, int len, int limit, int32_t *e6);
  * table), so for the NEAR order */
 uint32_t rpt_km(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2);
 
+/* the distance in metres (good to a percent or so within 1000 km), and
+ * into *@point (may be 0) the way there: 0 N, 1 NE .. 7 NW */
+uint32_t rpt_metres(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2, int *point);
 /* @n entries of @list in order of distance from (@lat, @lon) into @order
  * (indexes into @list): those with a position nearest first, then those
  * without in the file's order. @km (n entries) gets each one's distance,

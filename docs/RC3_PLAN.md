@@ -73,7 +73,7 @@ and the radio. The order is a proposal; Bruce decides.
 6. Duplex offset for hotspots (discussion 129): in the menu since rc.2,
    answer to be sent
 
-7. Field operating (a Facebook request, 2026-12-28): the nearest park or summit
+7. BUILT 2026-12-28 (#147), radio check pending. Field operating (a Facebook request, 2026-12-28): the nearest park or summit
    from the GPS and a list on the card; more programs (WWFF first); a field
    screen with big buttons; POTA and SOTA spots marked on the DX CLUSTER page;
    SPOT ME over the DX cluster, off by default, shown and asked before sending

@@ -1811,6 +1811,14 @@ enum str_id {
     STR_KTUNE_USUAL,
     STR_KTUNE_CUSTOM,
     STR_KTUNE_WENT,
+    STR_POTA_NEAREST,
+    STR_POTA_BIG,
+    STR_POTA_NEAR_PICK,
+    STR_POTA_NEAR_NO_GPS,
+    STR_POTA_NEAR_READING,
+    STR_POTA_NEAR_BAD,
+    STR_POTA_NOT_A_WWFF_REF,
+    STR_POTA_COUNT_WWFF_MORE,
     STR_POTA_NO_SPOT_FILE,
     STR_POTA_SPOT_GONE,
     STR_POTA_NO_UTC_NOT_LOGGED,
@@ -3476,6 +3484,17 @@ enum str_id {
     STR_DXC_BAD_HOST,
     STR_DXC_SERVER_SAVED,
     STR_DXC_TUNED,
+    STR_DXC_ME,
+    STR_DXC_ME_ON,
+    STR_DXC_ME_OFF,
+    STR_DXC_ME_ASK,
+    STR_DXC_ME_SEND,
+    STR_DXC_ME_CANCEL,
+    STR_DXC_ME_SENT,
+    STR_DXC_ME_NOT_SENT,
+    STR_DXC_ME_WAIT,
+    STR_DXC_ME_CANNOT,
+    STR_DXC_ME_FIRST,
     STR_DXC_CANNOT_TUNE,
     STR_CUBESAT_SATS,
     STR_CUBESAT_TUNE,
@@ -4092,7 +4111,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2792
+#define STR_N_BASE 2800
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5901,6 +5920,14 @@ enum str_id {
 #define STR_KTUNE_USUAL_EN "Usual frequencies for this mode"
 #define STR_KTUNE_CUSTOM_EN "Custom, not rules: check your own\nband plan, and listen first"
 #define STR_KTUNE_WENT_EN "Tuned to the usual frequency.\nMAIN tunes; touch it for the list"
+#define STR_POTA_NEAREST_EN "NEAREST"
+#define STR_POTA_BIG_EN "BIG"
+#define STR_POTA_NEAR_PICK_EN "Nearest first: touch yours"
+#define STR_POTA_NEAR_NO_GPS_EN "No GPS position yet"
+#define STR_POTA_NEAR_READING_EN "Reading %s: %d%%"
+#define STR_POTA_NEAR_BAD_EN "No places with reference, latitude and longitude in %s"
+#define STR_POTA_NOT_A_WWFF_REF_EN "Not a WWFF reference: like KFF-1234"
+#define STR_POTA_COUNT_WWFF_MORE_EN "contacts today (UTC) that count:\n%d more; days add up"
 #define STR_POTA_NO_SPOT_FILE_EN "No %s\\%s on the card"
 #define STR_POTA_SPOT_GONE_EN "The spot is gone from the list: touch it again"
 #define STR_POTA_NO_UTC_NOT_LOGGED_EN "No UTC time from the GPS yet: not logged"
@@ -5920,7 +5947,7 @@ enum str_id {
 #define STR_POTA_TYPE_REF_FIRST_EN "Type your reference first"
 #define STR_POTA_NO_UTC_NOT_QUEUED_EN "No UTC time from the GPS yet: not queued"
 #define STR_POTA_NOT_QUEUED_EN "Not queued (no mode, or the queue is full)"
-#define STR_POTA_QUEUED_WIFI_NOT_BUILT_EN "Queued; sending spots over Wi-Fi is not built yet"
+#define STR_POTA_QUEUED_WIFI_NOT_BUILT_EN "Kept in the queue. To send it now: DX CLUSTER, SPOT ME"
 #define STR_POTA_MY_SUMMIT_EN "MY SUMMIT"
 #define STR_POTA_MY_PARK_EN "MY PARK"
 #define STR_POTA_RECEIVER_TUNED_TO_EN "Receiver tuned to %s (receive only)"
@@ -7566,6 +7593,17 @@ enum str_id {
 #define STR_DXC_BAD_HOST_EN "That does not look like a host name"
 #define STR_DXC_SERVER_SAVED_EN "Server saved"
 #define STR_DXC_TUNED_EN "Tuned %s %u.%03u %s"
+#define STR_DXC_ME_EN "SPOT ME"
+#define STR_DXC_ME_ON_EN "SPOT ON"
+#define STR_DXC_ME_OFF_EN "SPOT OFF"
+#define STR_DXC_ME_ASK_EN "This line goes to the cluster, and from there to everyone who uses it, under your call:"
+#define STR_DXC_ME_SEND_EN "SEND"
+#define STR_DXC_ME_CANCEL_EN "CANCEL"
+#define STR_DXC_ME_SENT_EN "Sent. Some clusters refuse self-spots."
+#define STR_DXC_ME_NOT_SENT_EN "Not sent: the link would not take it"
+#define STR_DXC_ME_WAIT_EN "Just spotted: wait 2 minutes"
+#define STR_DXC_ME_CANNOT_EN "Only on a ham band, in CW, SSB, AM or FM"
+#define STR_DXC_ME_FIRST_EN "First: your call, and your park on the POTA page"
 #define STR_DXC_CANNOT_TUNE_EN "Cannot tune there"
 #define STR_CUBESAT_SATS_EN "SATS"
 #define STR_CUBESAT_TUNE_EN "TUNE"
@@ -9985,6 +10023,14 @@ static const char *const lang_key_names[STR_N] = {
     "KTUNE_USUAL",
     "KTUNE_CUSTOM",
     "KTUNE_WENT",
+    "POTA_NEAREST",
+    "POTA_BIG",
+    "POTA_NEAR_PICK",
+    "POTA_NEAR_NO_GPS",
+    "POTA_NEAR_READING",
+    "POTA_NEAR_BAD",
+    "POTA_NOT_A_WWFF_REF",
+    "POTA_COUNT_WWFF_MORE",
     "POTA_NO_SPOT_FILE",
     "POTA_SPOT_GONE",
     "POTA_NO_UTC_NOT_LOGGED",
@@ -11650,6 +11696,17 @@ static const char *const lang_key_names[STR_N] = {
     "DXC_BAD_HOST",
     "DXC_SERVER_SAVED",
     "DXC_TUNED",
+    "DXC_ME",
+    "DXC_ME_ON",
+    "DXC_ME_OFF",
+    "DXC_ME_ASK",
+    "DXC_ME_SEND",
+    "DXC_ME_CANCEL",
+    "DXC_ME_SENT",
+    "DXC_ME_NOT_SENT",
+    "DXC_ME_WAIT",
+    "DXC_ME_CANNOT",
+    "DXC_ME_FIRST",
     "DXC_CANNOT_TUNE",
     "CUBESAT_SATS",
     "CUBESAT_TUNE",

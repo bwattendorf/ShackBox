@@ -266,6 +266,28 @@ uint32_t rpt_km(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2)
     return (uint32_t)((d * 111195u + 500000000u) / 1000000000u);      /* 111.195 km a degree */
 }
 
+uint32_t rpt_metres(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2, int *point)
+{
+    int64_t dy = (int64_t)lat2 - lat1, dx = (int64_t)lon2 - lon1, ax, ay;
+
+    if (dx > 180000000)
+        dx -= 360000000;
+    if (dx < -180000000)
+        dx += 360000000;
+    dx = dx * (int64_t)cos_e4((int32_t)(((int64_t)lat1 + lat2) / 2)) / 10000;
+    ax = dx < 0 ? -dx : dx;
+    ay = dy < 0 ? -dy : dy;
+    if (point) {                        /* 0 N, 1 NE .. 7 NW: 0.4142 is tan(22.5 degrees) */
+        if (ax * 10000 <= ay * 4142)
+            *point = dy < 0 ? 4 : 0;
+        else if (ay * 10000 <= ax * 4142)
+            *point = dx < 0 ? 6 : 2;
+        else
+            *point = dy >= 0 ? (dx >= 0 ? 1 : 7) : (dx >= 0 ? 3 : 5);
+    }
+    return (uint32_t)(isqrt((uint64_t)(dx * dx) + (uint64_t)(dy * dy)) * 111195u / 1000000u);
+}
+
 void rpt_near(const struct rpt *list, int n, int32_t lat, int32_t lon, uint8_t *order, uint32_t *km)
 {
     uint32_t *d = km;

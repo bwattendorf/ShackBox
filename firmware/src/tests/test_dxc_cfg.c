@@ -15,6 +15,7 @@ static void test_defaults(void)
     CHECK_EQ(c.mode_i, 0);
     CHECK_EQ(c.cont_i, 0);
     CHECK_EQ(c.need, 0);
+    CHECK_EQ(c.spotme, 0);              /* SPOT ME: only when turned on */
     /* an empty or absent file leaves the defaults and reports "no host" */
     CHECK_EQ(dxc_cfg_parse("", 0, &c), 0);
     CHECK_STR(c.host, "");

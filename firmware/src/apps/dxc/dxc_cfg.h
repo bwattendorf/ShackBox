@@ -23,6 +23,7 @@ struct dxc_cfg {
     int mode_i;                         /* the MODE filter's index (0 = all) */
     int cont_i;                         /* the CONTINENT filter's index (0 = all) */
     int need;                           /* 1: show only the spots you still need */
+    int spotme;                         /* 1: SPOT ME allowed (dxc_act.h); 0 unless the operator turns it on */
 };
 
 /* the defaults (HOST empty, PORT 7300, every filter off) */

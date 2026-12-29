@@ -2461,17 +2461,34 @@ TRACK during a pass not yet checked).
 
 #### POTA
 
-DIGITAL > POTA: Parks on the Air and Summits on the Air, both sides of the
-contact, receive and logging only.
+DIGITAL > POTA: Parks on the Air, Summits on the Air and World Wide Flora &
+Fauna (WWFF), receive and logging only.
 
-- **POTA / SOTA** picks the program; **ACTIVATE / HUNTER** picks your side.
+- **POTA / SOTA / WWFF** picks the program; **ACTIVATE / HUNTER** picks your
+  side. WWFF has the activator's side only: its spots are marked on the
+  [DX CLUSTER](#dx-cluster) page.
 - **Activator:** touch MY PARK (or MY SUMMIT) and type your reference (POTA
   like `US-1234`, SOTA like `W1/AM-001`; only the form is checked). **LOG**
   asks for their call and logs the contact with the radio's frequency and
   mode and the GPS's UTC time (no GPS time: not logged, the page says so).
   The count shows today's (UTC) contacts out of **10** (POTA) or **4**
   (SOTA); a dupe is logged but does not count. Your own call is refused.
-  **SPOT** writes a self-spot line to a queue file: nothing sends it yet.
+  **SPOT** writes a self-spot line to a queue file, which nothing sends. To
+  send a spot now, use **SPOT ME** on the DX CLUSTER page.
+- **WWFF:** references are like `KFF-1234` or `ONFF-0010`, one at a time. The
+  count is out of **44**; WWFF lets contacts from several days add up, and
+  the page counts today's only. Logs carry `MY_WWFF_REF`.
+- **NEAREST:** the eight nearest places to the GPS's position, with distance
+  and direction; touch yours to make it your reference. It reads your own
+  list from `\SHACKBOX\LOGS\POTA\`: `PARKS.CSV` (POTA), `SUMMITS.CSV` (SOTA)
+  or `WWFF.CSV`. None ships with ShackBox. The list needs a heading line that
+  names the columns, in any order: `reference` (or `ref`, `SummitCode`),
+  `latitude`, `longitude`, and if there `name` and `active` or `status`
+  (closed places are left out). The distance is to the one point in the list,
+  not to the park's edge: check that you are inside.
+- **BIG:** a field view with the reference, the count, the frequency, the
+  time and the battery time left in large letters, and six large keys. The
+  arrow goes back.
 - **Two-fer** (POTA): type two parks in MY PARK joined by `/`
   (`US-1234/US-1235`; the keyboard has no comma; 16 characters at most).
   Each contact counts for both parks and goes in both parks' files. The big
@@ -2494,9 +2511,9 @@ contact, receive and logging only.
   day's first park, B the second ...), `H<yymmdd>.ADI` for the day's
   hunted contacts. Each contact is written as it is logged.
 
-No network code yet: spots over Wi-Fi and sending self-spots are a later
-phase (POTA's permission first; nothing connects to SOTA until the SOTA
-team approves). Status: **Tested on the radio** (the page opens with
+This page has no network code: spots over Wi-Fi are a later phase (POTA's
+permission first; nothing connects to SOTA until the SOTA team approves).
+WWFF, NEAREST and BIG: **PC-tested, radio check pending**. Status: **Tested on the radio** (the page opens with
 sensible data, earlier build). The two-fer, P2P and park names: **Page
 checked on the radio** (2026-12-22: a two-fer taken, the park names line
 shown, P2P set and cleared). LOG: **Tested on the radio**
@@ -3088,17 +3105,29 @@ Open-Meteo answer and the FUNCTION tile have not run on a radio).
 
 DIGITAL > DX CLUSTER: DX spots from a telnet cluster over Wi-Fi, the
 newest first, with the band, mode and continent of each and the solar
-indices (SFI, A, K). A card app (`DXC.BIN`), from `\IC-705\APPS`. **Receive
-only**: a spot is information, not a contact; a touch on a row TUNEs the
-receiver to it (and ShackBox comes back there), and nothing here ever keys
-the radio or posts a spot.
+indices (SFI, A, K). A card app (`DXC.BIN`), from `\IC-705\APPS`. A spot is
+information, not a contact; a touch on a row TUNEs the receiver to it (and
+ShackBox comes back there), and nothing here ever keys the radio.
 
 It starts **off**: nothing connects until you set a server. Press **SETUP**,
 then **SERVER**, and type a DX cluster's host (or `host:port`; the usual
 telnet port, 7300, is assumed). ShackBox tells you plainly that **your call
-sign (SET > My Station) is sent as the login** — that is the only thing ever
-written to the server. Press **DONE**, then **CONNECT**. Wi-Fi must be set
+sign (SET > My Station) is sent as the login**. Nothing else is written to
+the server unless you use SPOT ME. Press **DONE**, then **CONNECT**. Wi-Fi must be set
 up in ShackBox and joined.
+
+**Parks and summits:** a spot whose comment holds a POTA, SOTA or WWFF
+reference is shown in light blue with the program and the reference. **MODE**
+has a **PARK** step that shows only those.
+
+**SPOT ME** sends one spot of yourself to the cluster. It is **OFF by
+default**: turn it on in SETUP (**SPOT OFF / SPOT ON**). When connected, touch
+**SPOT ME**: the page shows the exact line, for example
+`DX 14062.0 N0CALL CW POTA US-1234`, and sends it only when you touch
+**SEND**. It uses the radio's frequency and mode, your call, and your
+reference on the POTA page (a two-fer: the first park). It goes to everybody
+who uses the cluster network. One spot in 2 minutes at most; some clusters
+refuse a spot of your own call.
 
 The list filters by **BAND**, **MODE** and **CONTINENT** (each key cycles).
 With a worked list loaded, spots you still need are shown in green with a
@@ -3616,9 +3645,9 @@ installed", never a dead key.
   a real satellite.*
 - **DX CLUSTER** (branch `cloud/b4-dxc`). DX spots from a telnet cluster
   over Wi-Fi. **Off by default**: nothing connects until you type a server,
-  and your call sign (from SET > My Station) is the **only** thing ever sent
-  — it is the login. A spot row **tunes** the receiver. **Receive only;
-  nothing keys.** *PC-tested only; not on a radio.*
+  and your call sign (from SET > My Station) is sent as the login. SPOT ME
+  (rc.3, OFF by default) can send one line after you confirm it. A spot row
+  **tunes** the receiver. **Nothing keys.** *PC-tested only; not on a radio.*
 - **P25 TRUNK** (branch `cloud/b4-p25trunk`). Follows a **P25 Phase 1**
   trunked system from your own `TRUNK.CSV`: it parks on the control channel
   and tunes to the voice channel for the talk groups you chose. **Encrypted
@@ -4350,6 +4379,7 @@ says otherwise.
 | `\SHACKBOX\CONFIG\PRESETS.TXT` | PRESETS | one preset a line; the format is in the ShackBox repository's `docs/PRESETS.md` |
 | `\SHACKBOX\CONFIG\AWARDS.TXT` | which awards to track | see [AWARDS.TXT](#awardstxt) |
 | `\SHACKBOX\LOGS\POTA\PARKS.CSV` | POTA's park names | `reference,name,location,grid,latitude,longitude`, sorted by reference |
+| `\SHACKBOX\LOGS\POTA\SUMMITS.CSV`, `WWFF.CSV` | NEAREST on the POTA page (as `PARKS.CSV`, which then needs its heading line) | a heading line naming the columns: `reference`, `name`, `latitude`, `longitude`, any order |
 | `\SHACKBOX\MORSE\NAME.TXT` | MORSE's FILE and BOOK | plain text; a training file one item a line, at most 32 KB and 1024 lines |
 | `\SHACKBOX\CONFIG\LAYOUT.JSN` | the main screen's layout, in place of the built-in one | for developers (`src/ui/layout/README.md`) |
 | `\SHACKBOX\THEMES\NAME.THM` | a colour theme | see [Themes on the card](#themes-on-the-card) |

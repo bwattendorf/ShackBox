@@ -2,10 +2,10 @@
  * (apps/kit/kit_page.h, docs/APP_PLATFORM.md): DX spots from a telnet
  * cluster over the kit's Wi-Fi (kit_wifi.h), parsed by the DX cluster
  * library (shackbox_dxc.h). OFF by default: nothing connects until the
- * operator types a server and presses CONNECT. Receive only: the only
- * byte ever sent is the login line (the operator's own call), which the
- * page says plainly; there is no command, no spot post, nothing on the
- * air, and tests/test_dxc.c checks the transmit gate is never asked. */
+ * operator types a server and presses CONNECT. What is sent: the login line
+ * (the operator's own call), which the page says plainly, and SPOT ME's one
+ * line (dxc_act.h), OFF by default, shown and confirmed each time. Nothing
+ * goes on the air. */
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"
@@ -62,7 +62,7 @@ static int cmd_dxc(int argc, char **argv)
     if (argc)
         return CMD_USAGE;
     dxc_net_status(&s);
-    say("DXC: state %d, %d spot(s) (%d shown), %u KB; nothing is sent but the login\n",
+    say("DXC: state %d, %d spot(s) (%d shown), %u KB\n",
         s.state, s.spots, s.shown, (unsigned)(s.rx_bytes / 1024u));
     if (s.solar_valid)
         say("  solar: SFI %d A %d K %d\n", (int)s.solar.sfi, (int)s.solar.a, (int)s.solar.k);

@@ -14,6 +14,8 @@ static inline long xTaskResumeAll(void) { return 0; }
 #include "../app/pota_spot.c"
 #include "../app/civil.c"
 #include "../fs/sd_paths.c"
+#include "../app/rpt.c"
+#include "../app/park_near.c"
 #include "../app/pota_card.c"
 #include "../app/page_mem.c"
 
@@ -533,6 +535,50 @@ static void park_names_from_file(void)
     CHECK_EQ(host_heap_used, base);
 }
 
+/* NEAREST: read from the card a part at a time, the answers and why not;
+ * the page closed or asked again meanwhile leaves nothing behind */
+static void nearest(void)
+{
+    static const char list[] = "reference,name,latitude,longitude\nXX-0002,Two,43.0,-71.0\nXX-0001,One,42.0,-71.0\n";
+    struct park_near_row r;
+    size_t base = host_heap_used;
+    int n, pct;
+
+    CHECK_EQ(pota_card_near(&n, &pct), POTA_NEAR_NONE);
+    pota_card_near_ask(POTA_PROG_POTA, 42000000, -71000000);    /* the page closed: nothing */
+    pota_card_poll();
+    CHECK_EQ(host_heap_used, base);
+    CHECK_EQ(pota_card_open(), 0);
+    pota_card_near_ask(POTA_PROG_WWFF, 42000000, -71000000);
+    CHECK_EQ(pota_card_near(&n, &pct), POTA_NEAR_LOOKING);
+    pota_card_poll();
+    CHECK_EQ(pota_card_near(&n, &pct), POTA_NEAR_NOFILE);
+    put_file("PARKS.CSV", list);
+    pota_card_near_ask(POTA_PROG_POTA, 42000000, -71000000);
+    pota_card_poll();
+    pota_card_poll();
+    CHECK_EQ(pota_card_near(&n, &pct), POTA_NEAR_OK);
+    CHECK_EQ(n, 2);
+    CHECK_EQ(pota_card_near_row(0, &r), 1);
+    CHECK_STR(r.ref, "XX-0001");
+    CHECK_EQ((int)r.m, 0);
+    CHECK_EQ(pota_card_near_row(2, &r), 0);
+    put_file("PARKS.CSV", "no heading here\n");
+    pota_card_near_ask(POTA_PROG_POTA, 42000000, -71000000);
+    pota_card_poll();
+    pota_card_near_ask(POTA_PROG_POTA, 42000000, -71000000);    /* again before it was done */
+    pota_card_poll();
+    pota_card_poll();
+    CHECK_EQ(pota_card_near(&n, &pct), POTA_NEAR_BAD);
+    CHECK_EQ(n, 0);
+    pota_card_near_ask(POTA_PROG_POTA, 42000000, -71000000);
+    pota_card_poll();
+    pota_card_close();                  /* closed in the middle: given back */
+    pota_card_poll();
+    pota_card_poll();
+    CHECK_EQ(host_heap_used, base);
+}
+
 int main(void)
 {
     open_close();
@@ -544,5 +590,6 @@ int main(void)
     twofer_and_p2p();
     park_names_from_file();
     CHECK_EQ(host_heap_used, 0);
+    nearest();
     return check_done("test_pota_card");
 }

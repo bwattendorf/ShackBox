@@ -2,6 +2,7 @@
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
+#include "battery_est.h"
 #include "dig_cfg.h"
 #include "dig_ui.h"
 #include "entry.h"
@@ -17,6 +18,7 @@
 #include "pota_spot.h"
 #include "pota_ui.h"
 #include "qso_log.h"
+#include "rptdir.h"
 #include "qso_needed.h"
 #include "qso_time.h"
 #include "radio.h"
@@ -35,19 +37,31 @@
 #define KEY_STEP 36
 
 enum { K_PROG, K_SIDE, K_LOG, K_SPOT, K_MORE, K_N };
+/* the field view's big keys, two rows of three */
+enum { B_LOG, B_P2P, B_SPOT, B_NEAR, B_HUNT, B_BACK, B_N };
 
 /* kept while the page is closed, and in the settings file (app/dig_cfg.h,
  * bytes 680..715): read again when the page opens, so a restart keeps the
  * program, the side and our park and summit */
 static struct {
-    int prog;                           /* POTA_PROG_POTA, _SOTA */
+    int prog;                           /* POTA_PROG_POTA, _SOTA, _WWFF */
     int hunter;                         /* 0 the activator's side */
-    char ref[2][POTA_REF_MAX + 1];      /* our reference, POTA's and SOTA's */
-} st = { POTA_PROG_POTA, 0, { "", "" } };
+    char ref[3][POTA_REF_MAX + 1];      /* our reference, POTA's, SOTA's and WWFF's */
+    int big;                            /* the field view: big keys (kept until restart) */
+} st = { POTA_PROG_POTA, 0, { "", "", "" }, 0 };
 
 static struct {
     lv_obj_t *root, *key[K_N], *key_lbl[K_N], *side_lbl, *ref_lbl, *ref_box, *ref_text, *clock, *count, *count_what,
-             *recent[RECENT], *park, *head, *row[ROWS], *cell[ROWS][5], *note;
+             *recent[RECENT], *park, *head, *head_l[5], *row[ROWS], *cell[ROWS][5], *note, *near_box, *big_box;
+    struct {                            /* the field view (st.big) */
+        lv_obj_t *root, *ref, *count, *where, *clock, *freq, *batt, *note, *key[B_N], *key_l[B_N];
+    } b;
+    int near_big;                       /* they were asked for from the field view: back to it */
+    int near;                           /* the nearest places are on the list */
+    int near_state, near_n, near_pct;
+    uint32_t big_hz;                    /* as the field view shows them */
+    int big_mode;
+    char near_name[PARK_NEAR_NAME + 1]; /* the place picked from the list, "" typed */
     void (*exit)(void);
     struct pota_qso recent_q[RECENT];   /* the contacts in recent[], call "" none */
     int built, first, sel;              /* sel: the picked spot (its index in spots), -1 none */
@@ -87,7 +101,7 @@ static void st_save(void)
 
 static int prog_i(void)
 {
-    return st.prog == POTA_PROG_SOTA;
+    return st.prog == POTA_PROG_SOTA ? 1 : st.prog == POTA_PROG_WWFF ? 2 : 0;
 }
 
 /* the UTC now, through the logbook's one time rule (qso_time.c): date
@@ -115,8 +129,10 @@ static int64_t unix_now(void)
 static void say(const char *t)
 {
     lv_snprintf(u.note_text, sizeof u.note_text, "%s", t);
-    if (u.built)
+    if (u.built) {
         lv_label_set_text(u.note, u.note_text);
+        lv_label_set_text(u.b.note, u.note_text);
+    }
 }
 
 /* the radio's mode as a log's mode name, "" for one not logged here */
@@ -214,8 +230,8 @@ static void log_done(const char *text)
     } else {
         q.my_prog = (uint8_t)st.prog;
         lv_snprintf(q.my_ref, sizeof q.my_ref, "%s", st.ref[prog_i()]);
-        if (st.prog == POTA_PROG_POTA && u.their[0]) {     /* park to park */
-            q.their_prog = POTA_PROG_POTA;
+        if (st.prog != POTA_PROG_SOTA && u.their[0]) {     /* park to park */
+            q.their_prog = (uint8_t)st.prog;
             memcpy(q.their_ref, u.their, sizeof q.their_ref);
         }
     }
@@ -239,12 +255,16 @@ static void log_done(const char *text)
         if (q.my_ref[0]) {
             if (q.my_prog == POTA_PROG_SOTA)
                 e.my_sota = q.my_ref;
+            else if (q.my_prog == POTA_PROG_WWFF)
+                e.my_wwff = q.my_ref;
             else
                 e.my_park = q.my_ref;
         }
         if (q.their_ref[0]) {
             if (q.their_prog == POTA_PROG_SOTA)
                 e.their_sota = q.their_ref;
+            else if (q.their_prog == POTA_PROG_WWFF)
+                e.their_wwff = q.their_ref;
             else
                 e.their_park = q.their_ref;
         }
@@ -299,6 +319,7 @@ static void ref_done(const char *text)
 
     if (!text)
         return;
+    u.near_name[0] = 0;
     if (!text[0]) {
         st.ref[prog_i()][0] = 0;
         say(tr(STR_POTA_REFERENCE_CLEARED));
@@ -308,7 +329,8 @@ static void ref_done(const char *text)
     } else if (st.prog == POTA_PROG_POTA && strchr(text, '/')) {
         say(tr(STR_POTA_TWO_PARKS_AT_MOST));
     } else {
-        say(st.prog == POTA_PROG_SOTA ? tr(STR_POTA_NOT_A_SUMMIT_REF) : tr(STR_POTA_NOT_A_PARK_REF));
+        say(st.prog == POTA_PROG_SOTA ? tr(STR_POTA_NOT_A_SUMMIT_REF) :
+            st.prog == POTA_PROG_WWFF ? tr(STR_POTA_NOT_A_WWFF_REF) : tr(STR_POTA_NOT_A_PARK_REF));
     }
     st_save();
     if (st.prog == POTA_PROG_POTA)
@@ -326,12 +348,13 @@ static void their_done(const char *text)
     if (!text[0]) {
         u.their[0] = 0;
         say(tr(STR_POTA_P2P_CLEARED));
-    } else if (refs_valid(POTA_PROG_POTA, text, t)) {
+    } else if (refs_valid(st.prog, text, t)) {
         memcpy(u.their, t, sizeof t);
         lv_snprintf(d, sizeof d, tr(STR_POTA_P2P_NEXT), u.their);
         say(d);
     } else {
-        say(strchr(text, '/') ? tr(STR_POTA_TWO_PARKS_AT_MOST) : tr(STR_POTA_NOT_A_PARK_REF));
+        say(st.prog == POTA_PROG_WWFF ? tr(STR_POTA_NOT_A_WWFF_REF) :
+            strchr(text, '/') ? tr(STR_POTA_TWO_PARKS_AT_MOST) : tr(STR_POTA_NOT_A_PARK_REF));
     }
     u.seq_shown = 0;
 }
@@ -364,17 +387,113 @@ static void on_spot(void)
 
 static void show_side(void);
 
+/* the nearest places asked for, from the GPS's position */
+static void ask_near(void)
+{
+    if (!gps.fix) {
+        say(tr(STR_POTA_NEAR_NO_GPS));
+        return;
+    }
+    u.near_big = st.big;                /* the list is on the normal view; a pick goes back */
+    st.big = 0;
+    u.near = 1;
+    u.first = 0;
+    pota_card_near_ask(st.prog, gps.lat_e6, gps.lon_e6);
+    u.near_state = POTA_NEAR_LOOKING;
+    say("");
+}
+
+static void their_open(void)
+{
+    ui_entry_open(tr(STR_POTA_THEIR_PARK), UI_ENTRY_CALL, u.their, POTA_REF_MAX, their_done);
+    ui_entry_web_enter_ok();
+}
+
+static void on_near(lv_event_t *e)
+{
+    (void)e;
+    if (u.no_room) {
+        say(HEAP_NO_ROOM);
+        return;
+    }
+    if (u.near)                         /* touched again: the list closed */
+        u.near = 0, st.big = u.near_big, say("");
+    else
+        ask_near();
+    show_side();
+    u.seq_shown = 0;
+}
+
+static void on_big(lv_event_t *e)
+{
+    (void)e;
+    st.big = 1;
+    u.near = 0;
+    show_side();
+    u.seq_shown = 0;
+}
+
+/* the field view's keys: the normal view's own, bigger */
+static void on_big_key(lv_event_t *e)
+{
+    int k = (int)(intptr_t)lv_event_get_user_data(e);
+
+    if (u.no_room && k != B_BACK) {
+        say(HEAP_NO_ROOM);
+        return;
+    }
+    switch (k) {
+    case B_LOG:
+        on_log();
+        return;
+    case B_P2P:
+        if (st.prog != POTA_PROG_SOTA)
+            their_open();
+        return;
+    case B_SPOT:
+        on_spot();
+        return;
+    case B_NEAR:
+        ask_near();
+        break;
+    case B_HUNT:                        /* the spots, on the normal view */
+        if (st.prog == POTA_PROG_WWFF)
+            return;
+        st.big = 0;
+        st.hunter = 1;
+        u.sel = -1;
+        u.first = 0;
+        pota_card_spots_ask(st.prog);
+        u.spots_state = POTA_SPOTS_READING;
+        say("");
+        st_save();
+        break;
+    default:
+        st.big = 0;
+        break;
+    }
+    show_side();
+    u.seq_shown = 0;
+}
+
 static void on_key(lv_event_t *e)
 {
     int k = (int)(intptr_t)lv_event_get_user_data(e);
 
+    if (u.near && (k == K_PROG || k == K_SIDE))
+        u.near = 0;                     /* another list: this one is over */
     if (u.no_room) {
         say(HEAP_NO_ROOM);
         return;
     }
     switch (k) {
     case K_PROG:
-        st.prog = st.prog == POTA_PROG_POTA ? POTA_PROG_SOTA : POTA_PROG_POTA;
+        st.prog = st.prog == POTA_PROG_POTA ? POTA_PROG_SOTA : st.prog == POTA_PROG_SOTA ? POTA_PROG_WWFF
+                                                                                       : POTA_PROG_POTA;
+        if (st.prog == POTA_PROG_WWFF)
+            st.hunter = 0;              /* it has no spot list here: DX CLUSTER marks its spots */
+        u.their[0] = 0;
+        u.near_name[0] = 0;
         u.sel = -1;
         u.first = 0;
         if (st.prog == POTA_PROG_POTA)
@@ -410,8 +529,7 @@ static void on_key(lv_event_t *e)
         break;
     case K_MORE:
         if (!st.hunter) {               /* the activator's P2P */
-            ui_entry_open(tr(STR_POTA_THEIR_PARK), UI_ENTRY_CALL, u.their, POTA_REF_MAX, their_done);
-            ui_entry_web_enter_ok();
+            their_open();
             return;
         }
         u.first = u.first + ROWS < u.spots_n ? u.first + ROWS : 0;
@@ -438,6 +556,24 @@ static void on_row(lv_event_t *e)
     int i = u.first + (int)(intptr_t)lv_event_get_user_data(e);
     char t[64];
 
+    if (u.near) {                       /* a place: our reference now */
+        struct park_near_row p;
+
+        if (!pota_card_near_row(i, &p))
+            return;
+        memcpy(st.ref[prog_i()], p.ref, sizeof p.ref);
+        memcpy(u.near_name, p.name, sizeof p.name);
+        u.near = 0;
+        st.hunter = 0;
+        st_save();
+        if (st.prog == POTA_PROG_POTA)
+            pota_card_park_ask(st.ref[0]);
+        st.big = u.near_big;
+        say("");
+        show_side();
+        u.seq_shown = 0;
+        return;
+    }
     if (!pota_card_spot(i, &u.sel_spot))
         return;
     u.sel = i;
@@ -455,7 +591,7 @@ static int pick_spot(intptr_t r, struct stn_open *o)
 {
     struct pota_spot s;
 
-    if (!pota_card_spot(u.first + (int)r, &s))
+    if (u.near || !pota_card_spot(u.first + (int)r, &s))
         return 0;
     lv_snprintf(o->q.call, sizeof o->q.call, "%s", s.call);
     return 1;
@@ -505,31 +641,93 @@ static void hide(lv_obj_t *o, int hidden)
 }
 
 static const int col_x[5] = { 4, 98, 186, 280, 330 }, col_w[5] = { 92, 86, 92, 48, 50 };
+static const int near_x[5] = { 4, 98, 98, 284, 346 }, near_w[5] = { 92, 180, 1, 60, 34 };
 static const uint16_t col_head[5] = { STR_POTA_CALL, STR_POTA_REF, STR_POTA_MHZ, STR_POTA_MODE, STR_POTA_AGE };
 
 static void show_side(void)
 {
-    int h = st.hunter;
+    int h = st.hunter, list = h || u.near, big = st.big && !h && !u.near;
 
-    lv_label_set_text(u.key_lbl[K_PROG], st.prog == POTA_PROG_SOTA ? tr(STR_POTA_SOTA) : tr(STR_POTA_POTA));
+    lv_label_set_text(u.key_lbl[K_PROG], st.prog == POTA_PROG_SOTA ? tr(STR_POTA_SOTA) :
+                                         st.prog == POTA_PROG_WWFF ? "WWFF" : tr(STR_POTA_POTA));
     lv_label_set_text(u.key_lbl[K_SIDE], h ? tr(STR_POTA_HUNTER) : tr(STR_POTA_ACTIVATE));
     lv_label_set_text(u.key_lbl[K_SPOT], h ? tr(STR_POTA_READ) : tr(STR_POTA_SPOT));
     lv_label_set_text(u.key_lbl[K_MORE], h ? tr(STR_POTA_MORE) : tr(STR_POTA_P2P));
-    hide(u.key[K_MORE], !h && st.prog != POTA_PROG_POTA);
-    lv_label_set_text(u.side_lbl, h ? (st.prog == POTA_PROG_SOTA ? tr(STR_POTA_HUNTER_SOTA_SPOTS)
+    hide(u.key[K_SIDE], st.prog == POTA_PROG_WWFF);
+    hide(u.key[K_MORE], u.near || (!h && st.prog == POTA_PROG_SOTA));
+    lv_label_set_text(u.side_lbl, u.near ? tr(STR_POTA_NEAR_PICK) :
+                                  h ? (st.prog == POTA_PROG_SOTA ? tr(STR_POTA_HUNTER_SOTA_SPOTS)
                                                                  : tr(STR_POTA_HUNTER_POTA_SPOTS))
                                     : tr(STR_POTA_ACTIVATOR));
-    hide(u.ref_lbl, h);
-    hide(u.ref_box, h);
-    hide(u.count, h);
-    hide(u.count_what, h);
+    hide(u.ref_lbl, list);
+    hide(u.ref_box, list);
+    hide(u.count, list);
+    hide(u.count_what, list);
+    hide(u.near_box, list);
+    hide(u.big_box, list);
     for (int i = 0; i < RECENT; i++)
-        hide(u.recent[i], h);
-    hide(u.park, h || st.prog != POTA_PROG_POTA);
-    hide(u.head, !h);
+        hide(u.recent[i], list);
+    hide(u.park, list);
+    hide(u.head, !list);
     for (int i = 0; i < ROWS; i++)
-        hide(u.row[i], !h);
+        hide(u.row[i], !list);
+    for (int c = 0; c < 5; c++) {       /* the spots' columns, or the places' */
+        const int *x = u.near ? near_x : col_x, *w = u.near ? near_w : col_w;
+
+        lv_label_set_text(u.head_l[c], !u.near || !c ? tr_id(col_head[u.near ? 1 : c]) : "");
+        for (int i = 0; i < ROWS; i++) {
+            lv_obj_set_x(u.cell[i][c], x[c]);
+            lv_obj_set_width(u.cell[i][c], w[c]);
+        }
+    }
     lv_label_set_text(u.ref_lbl, st.prog == POTA_PROG_SOTA ? tr(STR_POTA_MY_SUMMIT) : tr(STR_POTA_MY_PARK));
+    hide(u.b.root, !big);
+    u.big_hz = 0;                       /* drawn afresh */
+}
+
+static lv_obj_t *big_text(int x, int y, int w, const lv_font_t *f, uint32_t colour, int right)
+{
+    lv_obj_t *l = text(u.b.root, x, y, w, f, colour);
+
+    if (right)
+        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_RIGHT, 0);
+    return l;
+}
+
+/* the field view, over the whole page: what matters, and keys for a
+ * gloved finger */
+static void build_big(int top)
+{
+    static const uint16_t names[B_N] = { STR_POTA_LOG, STR_POTA_P2P, STR_POTA_SPOT, STR_POTA_NEAREST,
+                                         STR_POTA_HUNTER, STR_NONE };
+    int w = LV_HOR_RES, h = LV_VER_RES - 23 - top, kh = 56, y0 = h - 2 * (kh + 5);
+
+    u.b.root = ui_box(u.root, 0, top, w, h);
+    lv_obj_set_style_bg_color(u.b.root, ui_c(UI_BG0), 0);
+    lv_obj_set_style_bg_opa(u.b.root, LV_OPA_COVER, 0);
+    lv_obj_add_flag(u.b.root, LV_OBJ_FLAG_CLICKABLE);   /* nothing under it is touched */
+    u.b.ref = big_text(8, 2, 300, &ui_font_bold_28, UI_FG, 0);
+    u.b.count = big_text(w - 158, 2, 150, &ui_font_bold_28, UI_AMBER, 1);
+    u.b.where = big_text(8, 36, 330, &ui_font_semi_14, UI_DIM, 0);
+    u.b.clock = big_text(w - 138, 36, 130, &ui_font_semi_14, UI_DIM, 1);
+    u.b.freq = big_text(8, 54, 330, &ui_font_bold_28, UI_CYAN, 0);
+    u.b.batt = big_text(w - 138, 64, 130, &ui_font_semi_14, UI_DIM, 1);
+    u.b.note = big_text(8, y0 - 17, w - 16, &ui_font_semi_12, UI_AMBER, 0);
+    for (int k = 0; k < B_N; k++) {
+        lv_obj_t *b = ui_box(u.b.root, 5 + k % 3 * 158, y0 + k / 3 * (kh + 5), 153, kh);
+
+        ui_tile_style(b, UI_TILE_NORMAL);
+        lv_obj_set_style_bg_color(b, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+        lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(b, on_big_key, LV_EVENT_CLICKED, (void *)(intptr_t)k);
+        u.b.key[k] = b;
+        if (k == B_BACK) {
+            ui_return_icon(b);
+        } else {
+            u.b.key_l[k] = ui_text(b, &ui_font_bold_18, UI_FG, tr_id(names[k]));
+            lv_obj_center(u.b.key_l[k]);
+        }
+    }
 }
 
 void pota_ui_build(lv_obj_t *root, int top, void (*exit)(void))
@@ -562,8 +760,12 @@ void pota_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     u.ref_text = ui_text(u.ref_box, &ui_font_bold_18, UI_FG, "");
     lv_obj_align(u.ref_text, LV_ALIGN_LEFT_MID, 8, 0);
     y += 40;
-    u.count = text(root, 6, y, 130, &ui_font_bold_28, UI_AMBER);
-    u.count_what = text(root, 140, y, LEFT_W - 140, &ui_font_semi_12, UI_FG);
+    u.near_box = box(282, y - 40, LEFT_W - 282, 32, on_near, 0);
+    lv_obj_center(ui_text(u.near_box, &ui_font_semi_14, UI_FG, tr(STR_POTA_NEAREST)));
+    u.big_box = box(LEFT_W - 72, y, 72, 32, on_big, 0);
+    lv_obj_center(ui_text(u.big_box, &ui_font_semi_14, UI_FG, tr(STR_POTA_BIG)));
+    u.count = text(root, 6, y, 120, &ui_font_bold_28, UI_AMBER);
+    u.count_what = text(root, 126, y, LEFT_W - 72 - 126 - 4, &ui_font_semi_12, UI_FG);
     lv_label_set_long_mode(u.count_what, LV_LABEL_LONG_WRAP);
     y += 40;
     for (int i = 0; i < RECENT; i++) {
@@ -575,7 +777,7 @@ void pota_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     y = top + 22;
     u.head = ui_box(root, 4, y, LEFT_W - 4, 14);
     for (int c = 0; c < 5; c++)
-        lv_label_set_text(text(u.head, col_x[c], 0, col_w[c], &ui_font_semi_12, UI_DIM), tr_id(col_head[c]));
+        u.head_l[c] = text(u.head, col_x[c], 0, col_w[c], &ui_font_semi_12, UI_DIM);
     y += 16;
     for (int i = 0; i < ROWS; i++) {
         u.row[i] = box(4, y + i * (ROW_H + 2), LEFT_W - 4, ROW_H, on_row, (void *)(intptr_t)i);
@@ -585,6 +787,7 @@ void pota_ui_build(lv_obj_t *root, int top, void (*exit)(void))
             u.cell[i][c] = text(u.row[i], col_x[c], 1, col_w[c], &ui_font_semi_12, UI_FG);
     }
     u.note = text(root, 6, LV_VER_RES - 46, DIG_UI_KEYS_X - 12, &ui_font_semi_12, UI_AMBER);
+    build_big(top);
     u.built = 1;
     if (pota_card_open()) {             /* no room: a note, the keys do nothing */
         u.no_room = 1;
@@ -647,11 +850,22 @@ static void draw_parks(const char (*parks)[POTA_REF_MAX + 1], int n_parks, const
     lv_label_set_text(u.park, t);
 }
 
+/* WWFF's and SOTA's line there: the name of the place picked, P2P's */
+static void draw_place(void)
+{
+    char t[96];
+
+    lv_snprintf(t, sizeof t, u.their[0] ? tr(STR_POTA_PARK_LINE_P2P) : "%s", u.their);
+    if (!u.their[0])
+        lv_snprintf(t, sizeof t, "%s", u.near_name);
+    lv_label_set_text(u.park, t);
+}
+
 static void draw_activator(uint32_t date)
 {
     char t[80], parks[POTA_CARD_PARKS][POTA_REF_MAX + 1], last_call[POTA_CALL_MAX + 1] = "";
     const char *ref = st.ref[prog_i()], *first = ref;
-    int need = st.prog == POTA_PROG_SOTA ? SOTA_NEED : POTA_NEED, n = 0, shown = 0, n_parks = 1;
+    int need = st.prog == POTA_PROG_SOTA ? SOTA_NEED : st.prog == POTA_PROG_WWFF ? WWFF_NEED : POTA_NEED, n = 0, shown = 0, n_parks = 1;
     int counts[POTA_CARD_PARKS] = { 0 };
     uint32_t last_time = 0;
 
@@ -671,6 +885,8 @@ static void draw_activator(uint32_t date)
     } else if (ref[0] && date) {
         n = pota_card_count(st.prog, ref, date);
     }
+    if (st.prog != POTA_PROG_POTA)
+        draw_place();
     lv_snprintf(t, sizeof t, "%d / %d", n, need);
     lv_label_set_text(u.count, t);
     lv_obj_set_style_text_color(u.count, ui_c(n >= need ? UI_GREEN : UI_AMBER), 0);
@@ -682,6 +898,8 @@ static void draw_activator(uint32_t date)
     else if (n >= need)
         lv_snprintf(t, sizeof t, "%s", st.prog == POTA_PROG_SOTA ? tr(STR_POTA_COUNT_SUMMIT_DONE)
                                                        : tr(STR_POTA_COUNT_PARK_DONE));
+    else if (st.prog == POTA_PROG_WWFF)
+        lv_snprintf(t, sizeof t, tr(STR_POTA_COUNT_WWFF_MORE), need - n);
     else
         lv_snprintf(t, sizeof t, st.prog == POTA_PROG_SOTA ? tr(STR_POTA_COUNT_SUMMIT_MORE)
                                                  : tr(STR_POTA_COUNT_PARK_MORE), need - n);
@@ -706,6 +924,77 @@ static void draw_activator(uint32_t date)
         u.recent_q[shown].call[0] = 0;
         lv_label_set_text(u.recent[shown++], "");
     }
+}
+
+/* the field view: the reference, the count, the frequency, the clock and
+ * the time left on the battery */
+static void draw_big(void)
+{
+    const char *ref = st.ref[prog_i()], *m = mode_name(radio.mode);
+    struct battery_est e;
+    char t[64];
+
+    u.big_hz = radio.hz;
+    u.big_mode = radio.mode;
+    lv_label_set_text(u.b.ref, ref[0] ? ref : tr_id(st.prog == POTA_PROG_SOTA ? STR_POTA_TYPE_SUMMIT_TO_START
+                                                                          : STR_POTA_TYPE_PARK_TO_START));
+    lv_obj_set_style_text_font(u.b.ref, ref[0] ? &ui_font_bold_28 : &ui_font_bold_18, 0);
+    lv_label_set_text(u.b.count, lv_label_get_text(u.count));
+    lv_obj_set_style_text_color(u.b.count, lv_obj_get_style_text_color(u.count, 0), 0);
+    lv_label_set_text(u.b.where, lv_label_get_text(u.park));
+    lv_label_set_text(u.b.clock, lv_label_get_text(u.clock) + (strlen(lv_label_get_text(u.clock)) == 20 ? 11 : 0));
+    lv_snprintf(t, sizeof t, "%u.%03u.%02u  %s", (unsigned)(radio.hz / 1000000), (unsigned)(radio.hz / 1000 % 1000),
+                (unsigned)(radio.hz / 10 % 100), m);
+    lv_label_set_text(u.b.freq, t);
+    battery_est_read(&e, (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS);
+    t[0] = 0;
+    if (e.kind == BATTERY_EST_MINUTES && e.minutes >= 60)
+        lv_snprintf(t, sizeof t, tr(STR_BATT_LEFT_HM), e.minutes / 60, e.minutes % 60);
+    else if (e.kind == BATTERY_EST_MINUTES)
+        lv_snprintf(t, sizeof t, tr(STR_BATT_LEFT_M), e.minutes);
+    lv_label_set_text(u.b.batt, t);
+    lv_label_set_text(u.b.note, u.note_text);
+    lv_obj_set_style_text_color(u.b.key_l[B_P2P], ui_c(st.prog == POTA_PROG_SOTA ? UI_FAINT : UI_FG), 0);
+    lv_obj_set_style_text_color(u.b.key_l[B_HUNT], ui_c(st.prog == POTA_PROG_WWFF ? UI_FAINT : UI_FG), 0);
+}
+
+/* the nearest places on the list's rows, or how far the reading is */
+static void draw_near(void)
+{
+    static const char *const points[8] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+    const char *file = pota_card_near_file(st.prog);
+    char t[96], path[32];
+
+    for (int r = 0; r < ROWS; r++) {
+        struct park_near_row p;
+
+        if (!pota_card_near_row(r, &p)) {
+            hide(u.row[r], 1);
+            continue;
+        }
+        hide(u.row[r], 0);
+        ui_tile_style(u.row[r], UI_TILE_NORMAL);
+        lv_obj_set_style_radius(u.row[r], 3, 0);
+        lv_label_set_text(u.cell[r][0], p.ref);
+        lv_label_set_text(u.cell[r][1], p.name);
+        lv_label_set_text(u.cell[r][2], "");
+        rptdir_dist_text(t, sizeof t, p.m);
+        lv_label_set_text(u.cell[r][3], t);
+        lv_label_set_text(u.cell[r][4], points[p.point & 7]);
+    }
+    t[0] = 0;
+    sdp_path(SDP_POTA, SDP_AT_WRITE, path, sizeof path);
+    if (u.near_state == POTA_NEAR_LOOKING)
+        lv_snprintf(t, sizeof t, tr(STR_POTA_NEAR_READING), file, u.near_pct);
+    else if (u.near_state == POTA_NEAR_NOFILE)
+        lv_snprintf(t, sizeof t, tr(STR_POTA_NO_SPOT_FILE), path, file);
+    else if (u.near_state == POTA_NEAR_NOCARD)
+        lv_snprintf(t, sizeof t, "%s", tr(STR_POTA_NO_SD_CARD));
+    else if (u.near_state == POTA_NEAR_NOMEM)
+        lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
+    else if (u.near_state == POTA_NEAR_BAD || !u.near_n)
+        lv_snprintf(t, sizeof t, tr(STR_POTA_NEAR_BAD), file);
+    say(t);
 }
 
 static void draw_hunter(int64_t now)
@@ -786,8 +1075,11 @@ void pota_ui_update(void)
         u.date_loaded = date;
         pota_card_load(date);
     }
-    if (seq == u.seq_shown && second == u.second_shown)
+    if (seq == u.seq_shown && second == u.second_shown &&
+        (!st.big || st.hunter || u.near || (radio.hz == u.big_hz && radio.mode == u.big_mode)))
         return;
+    if (u.near)
+        u.near_state = pota_card_near(&u.near_n, &u.near_pct);
     if (seq != u.seq_shown) {
         int was = u.spots_state;
 
@@ -825,8 +1117,13 @@ void pota_ui_update(void)
     else
         lv_snprintf(t, sizeof t, "%s", tr(STR_POTA_NO_UTC_GPS));
     lv_label_set_text(u.clock, t);
-    if (st.hunter)
+    if (u.near) {
+        draw_near();
+    } else if (st.hunter) {
         draw_hunter(unix_now());
-    else
+    } else {
         draw_activator(date);
+        if (st.big)
+            draw_big();
+    }
 }

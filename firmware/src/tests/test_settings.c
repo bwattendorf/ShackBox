@@ -3941,7 +3941,8 @@ static void test_job_block(void)
     CHECK_EQ((int)offsetof(struct settings, rxf_flags), AT + 33);
     CHECK_EQ((int)offsetof(struct settings, rxf_tone), AT + 34);
     CHECK_EQ((int)offsetof(struct settings, pad_j09r), AT + 35);
-    AT_JOB(10);
+    /* job 10's line: our WWFF reference (app/dig_cfg.c) */
+    CHECK_EQ((int)offsetof(struct settings, wwff_ref), AT + 36);
     /* job 11 (app/aprs_map_card.c) took its line: the map behind the radar */
     CHECK_EQ((int)offsetof(struct settings, aprs_map), AT + 40);
     CHECK_EQ((int)offsetof(struct settings, pad_j11r), AT + 41);

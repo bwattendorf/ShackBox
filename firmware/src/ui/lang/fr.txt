@@ -1426,7 +1426,6 @@ POTA_NOT_A_PARK_REF=Pas une référence de parc : comme US-1234 ou K-1234
 POTA_TYPE_REF_FIRST=Saisissez d'abord votre référence
 POTA_NO_UTC_NOT_QUEUED=Pas encore d'heure UTC du GPS : non mis en file
 POTA_NOT_QUEUED=Non mis en file (pas de mode, ou la file est pleine)
-POTA_QUEUED_WIFI_NOT_BUILT=Mis en file ; l'envoi de spots par Wi-Fi n'est pas encore construit
 POTA_MY_SUMMIT=MON SOMMET
 POTA_MY_PARK=MON PARC
 POTA_RECEIVER_TUNED_TO=Récepteur accordé sur %s (réception seule)

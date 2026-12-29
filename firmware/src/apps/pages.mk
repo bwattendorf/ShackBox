@@ -94,10 +94,10 @@ WEATHER_CALLS := wx_ui_build,wx_ui_update,wx_ui_closed
 # Receive and display only: no decoder task, no transmit, no Wi-Fi; the gui
 # task (prop_ui_*) is the default page_calls, checked for stack like the rest.
 PROP_PAGE := apps/prop/prop_app.c apps/prop/prop_ui.c
-# DX CLUSTER: DX spots from a telnet cluster over Wi-Fi, receive only
+# DX CLUSTER: DX spots from a telnet cluster over Wi-Fi, nothing on the air
 # (apps/dxc, crates/dxcluster). The library parses; this app owns the one
-# TCP stream (wifi/tcp_stream.c) and sends only the login line.
-DXC_PAGE := apps/dxc/dxc_app.c apps/dxc/dxc_ui.c apps/dxc/dxc_net.c apps/dxc/dxc_cfg.c \
+# TCP stream (wifi/tcp_stream.c); it sends the login, and SPOT ME when asked.
+DXC_PAGE := apps/dxc/dxc_app.c apps/dxc/dxc_ui.c apps/dxc/dxc_net.c apps/dxc/dxc_cfg.c apps/dxc/dxc_act.c app/pota.c \
             app/cfg_file.c wifi/tcp_stream.c $(KIT_WIFI_SRC)
 
 # Winlink's files (WINLINK.BIN's and WLGW.BIN's): the mail on the card, a

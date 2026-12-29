@@ -27,12 +27,15 @@ struct pota_mem {
     int lib_ok;                         /* the library's work made (sbx_pota_work_init) */
     int park_state, park_err, park_n;   /* the park names asked (POTA_PARK_*) */
     struct pota_park_name park[POTA_CARD_PARKS];
+    int near_state, near_n, near_pct;   /* POTA_NEAR_* */
+    struct park_near_row near[PARK_NEAR_N];
     uint8_t lib[] __attribute__((aligned(8)));  /* the library's work: sbx_pota_work_size() */
 };
 static struct pota_mem *mem;
 static char station[POTA_CALL_MAX + 1];  /* pota_card_station's */
 static char park_want[POTA_REF_MAX + 1];  /* the park names to look up, "" none */
 static int park_asked;
+static struct { int asked, prog; int32_t lat, lon; } near_want;
 
 /* under the critical section, the page open or not */
 static struct {
@@ -110,6 +113,7 @@ void pota_card_close(void)
     want_date = 0;                      /* nothing to read into now */
     want_spots = 0;
     park_asked = 0;
+    near_want.asked = 0;
     changed();
     taskEXIT_CRITICAL();
     if (m && m->lib_ok)                 /* used by this task only (count, dupe) */
@@ -314,7 +318,7 @@ int pota_card_dupe(int prog, const struct pota_qso *q)
 {
     int d = 0;
 
-    if (prog == POTA_PROG_POTA && same_station(q->call, station))
+    if (prog != POTA_PROG_SOTA && same_station(q->call, station))
         return mem ? POTA_CARD_SELF : 0;   /* POTA: a station cannot work itself */
     vTaskSuspendAll();
     if (mem && prog == POTA_PROG_POTA && mem->lib_ok) {
@@ -359,6 +363,50 @@ int pota_card_park(int i, struct pota_park_name *out, int *err)
         memset(out, 0, sizeof *out);
     taskEXIT_CRITICAL();
     return st;
+}
+
+const char *pota_card_near_file(int prog)
+{
+    return prog == POTA_PROG_SOTA ? SDP_SUMMITS : prog == POTA_PROG_WWFF ? SDP_WWFFLIST : POTA_PARKS_FILE;
+}
+
+void pota_card_near_ask(int prog, int32_t lat_e6, int32_t lon_e6)
+{
+    taskENTER_CRITICAL();
+    if (mem) {
+        near_want.asked = 1;
+        near_want.prog = prog;
+        near_want.lat = lat_e6;
+        near_want.lon = lon_e6;
+        mem->near_state = POTA_NEAR_LOOKING;
+        mem->near_n = mem->near_pct = 0;
+        changed();
+    }
+    taskEXIT_CRITICAL();
+}
+
+int pota_card_near(int *n, int *percent)
+{
+    int st;
+
+    taskENTER_CRITICAL();
+    st = mem ? mem->near_state : POTA_NEAR_NONE;
+    *n = mem ? mem->near_n : 0;
+    *percent = mem ? mem->near_pct : 0;
+    taskEXIT_CRITICAL();
+    return st;
+}
+
+int pota_card_near_row(int i, struct park_near_row *out)
+{
+    int ok;
+
+    taskENTER_CRITICAL();
+    ok = mem && i >= 0 && i < mem->near_n;
+    if (ok)
+        *out = mem->near[i];
+    taskEXIT_CRITICAL();
+    return ok;
 }
 
 int pota_card_recent(int i, struct pota_qso *q)
@@ -646,7 +694,7 @@ static int flush_queue(void)
             if ((r = fat_append(in, POTA_QUEUE_FILE, (const uint8_t *)line, n, fat_date(s.date),
                                 fat_time(s.time))))
                 return r;
-            note("Self-spot queued in %s; Wi-Fi sending not built%s", POTA_QUEUE_FILE, "");
+            note("Self-spot kept in %s. To send one now: DX CLUSTER%s", POTA_QUEUE_FILE, "");
         }
         taskENTER_CRITICAL();
         qpend_n--;
@@ -791,6 +839,90 @@ static void park_names(const char *list)
     taskEXIT_CRITICAL();
 }
 
+/* the nearest places: the list read NEAR_PART at a time, for NEAR_MS a turn */
+#define NEAR_PART 8192
+#define NEAR_MS   25
+static struct near_job {
+    uint8_t buf[NEAR_PART];             /* first: 8-byte aligned, for the card */
+    struct fat_reader r;
+    uint32_t at;
+    struct park_near p;
+} *near_job;
+
+static void near_done(int st)
+{
+    taskENTER_CRITICAL();
+    if (mem && !near_want.asked) {
+        mem->near_state = st;
+        if (near_job && st == POTA_NEAR_OK) {
+            memcpy(mem->near, near_job->p.best, sizeof mem->near);
+            mem->near_n = near_job->p.n;
+        }
+    }
+    changed();
+    taskEXIT_CRITICAL();
+    vPortFree(near_job);
+    near_job = 0;
+}
+
+static void near_begin(int prog, int32_t lat, int32_t lon)
+{
+    uint32_t in, cluster, size;
+
+    vPortFree(near_job);                /* the one before, not finished */
+    near_job = 0;
+    if (open_dir(0, 0)) {
+        near_done(ic705_dir ? POTA_NEAR_NOFILE : POTA_NEAR_NOCARD);
+    } else if (sdp_find(SDP_POTA, pota_card_near_file(prog), &in, &cluster, &size)) {
+        near_done(POTA_NEAR_NOFILE);
+    } else if (!heap_room(sizeof *near_job) || !(near_job = pvPortMalloc(sizeof *near_job))) {
+        near_done(POTA_NEAR_NOMEM);
+    } else {
+        fat_reader_open(&near_job->r, cluster, size);
+        near_job->at = 0;
+        park_near_start(&near_job->p, prog, lat, lon);
+    }
+}
+
+static void near_step(void)
+{
+    TickType_t t0 = xTaskGetTickCount();
+    struct near_job *j = near_job;
+    int pct;
+
+    if (!pota_card_is_open()) {         /* the page closed: no answer wanted */
+        vPortFree(near_job);
+        near_job = 0;
+        return;
+    }
+    do {
+        uint32_t n = j->r.size - j->at;
+
+        if (n > NEAR_PART)
+            n = NEAR_PART;
+        if (n && fat_read_at(&j->r, j->at, j->buf, n)) {
+            LOGW("%s: not read at %lu", pota_card_near_file(j->p.prog), (unsigned long)j->at);
+            near_done(POTA_NEAR_BAD);
+            return;
+        }
+        park_near_feed(&j->p, (const char *)j->buf, (int)n);
+        j->at += n;
+        if (j->at >= j->r.size) {
+            park_near_end(&j->p);
+            LOGI("%s: %lu places looked at", pota_card_near_file(j->p.prog), (unsigned long)j->p.rows);
+            near_done(j->p.heading ? POTA_NEAR_OK : POTA_NEAR_BAD);
+            return;
+        }
+    } while (xTaskGetTickCount() - t0 < pdMS_TO_TICKS(NEAR_MS));
+    pct = (int)((uint64_t)j->at * 100 / j->r.size);
+    taskENTER_CRITICAL();
+    if (mem && mem->near_pct != pct) {
+        mem->near_pct = pct;
+        changed();
+    }
+    taskEXIT_CRITICAL();
+}
+
 static void read_spots(int prog)
 {
     struct pota_spots *got = 0;
@@ -829,7 +961,11 @@ void pota_card_poll(void)
     uint32_t date;
     int prog, park;
     char parks[POTA_REF_MAX + 1];
+    int near_asked, near_prog;
+    int32_t lat, lon;
 
+    if (near_job)
+        near_step();
     if (failed && xTaskGetTickCount() - failed_at < RETRY)
         return;
     failed = 0;
@@ -845,6 +981,11 @@ void pota_card_poll(void)
     park = park_asked;
     park_asked = 0;
     memcpy(parks, park_want, sizeof parks);
+    near_asked = near_want.asked;
+    near_want.asked = 0;
+    near_prog = near_want.prog;
+    lat = near_want.lat;
+    lon = near_want.lon;
     taskEXIT_CRITICAL();
     if (date)
         load(date);
@@ -852,4 +993,6 @@ void pota_card_poll(void)
         read_spots(prog);
     if (park)
         park_names(parks);
+    if (near_asked)
+        near_begin(near_prog, lat, lon);
 }

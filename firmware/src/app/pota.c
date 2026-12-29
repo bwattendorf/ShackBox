@@ -41,6 +41,22 @@ static int digit_run(const char *s, int *i, int lo, int hi)
     return k >= lo && k <= hi;
 }
 
+/* WWFF's: a prefix of 1..3, a letter in it, then FF, a dash, 4 digits */
+static int wwff_form(const char *t)
+{
+    int i = 0, n = (int)strlen(t), letter = 0;
+
+    if (n < 8 || n > 10 || t[n - 5] != '-' || t[n - 6] != 'F' || t[n - 7] != 'F')
+        return 0;
+    for (; i < n - 7; i++) {
+        if (!is_alnum(t[i]))
+            return 0;
+        letter |= !is_digit(t[i]);
+    }
+    i = n - 4;
+    return letter && digit_run(t, &i, 4, 4) && i == n;
+}
+
 int pota_ref_valid(int prog, const char *in, char *out)
 {
     char t[POTA_REF_MAX + 1];
@@ -62,7 +78,9 @@ int pota_ref_valid(int prog, const char *in, char *out)
         return 0;
     t[n] = 0;
     if (prog == POTA_PROG_POTA) {
-        ok = alnum_run(t, &i, 1, 4) && t[i++] == '-' && digit_run(t, &i, 4, 5) && i == n;
+        ok = alnum_run(t, &i, 1, 4) && t[i++] == '-' && digit_run(t, &i, 4, 5) && i == n && !wwff_form(t);
+    } else if (prog == POTA_PROG_WWFF) {
+        ok = wwff_form(t);
     } else if (prog == POTA_PROG_SOTA) {
         ok = alnum_run(t, &i, 1, 4) && t[i++] == '/' && alnum_run(t, &i, 2, 2) && t[i++] == '-' &&
              digit_run(t, &i, 3, 3) && i == n;
@@ -82,7 +100,58 @@ int pota_ref_prog(const char *ref)
         return POTA_PROG_POTA;
     if (pota_ref_valid(POTA_PROG_SOTA, ref, t))
         return POTA_PROG_SOTA;
+    if (pota_ref_valid(POTA_PROG_WWFF, ref, t))
+        return POTA_PROG_WWFF;
     return POTA_PROG_NONE;
+}
+
+const char *pota_prog_name(int prog)
+{
+    static const char *const names[POTA_PROGS] = { "", "POTA", "SOTA", "WWFF" };
+
+    return prog > 0 && prog < POTA_PROGS ? names[prog] : "";
+}
+
+/* the prefix's letters and digits in base 37 (0 none), then the number:
+ * (37^3 - 1) * 10000 + 9999 is under 2^32 */
+int pota_wwff_pack(const char *ref, uint8_t b[4])
+{
+    char t[POTA_REF_MAX + 1];
+    uint32_t v = 0;
+    int n, i;
+
+    memset(b, 0, 4);
+    if (!pota_ref_valid(POTA_PROG_WWFF, ref, t))
+        return 0;
+    n = (int)strlen(t);
+    for (i = 0; i < n - 7; i++)
+        v = v * 37 + (uint32_t)(is_digit(t[i]) ? t[i] - '0' + 1 : t[i] - 'A' + 11);
+    for (i = n - 4; i < n; i++)
+        v = v * 10 + (uint32_t)(t[i] - '0');
+    for (i = 0; i < 4; i++)
+        b[i] = (uint8_t)(v >> 8 * i);
+    return 1;
+}
+
+int pota_wwff_unpack(const uint8_t b[4], char *out)
+{
+    uint32_t v = b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
+    char t[POTA_REF_MAX + 1], p[4];
+    uint32_t k = v / 10000;
+    int n = 0;
+
+    out[0] = 0;
+    for (; k && n < 3; k /= 37) {
+        if (!(k % 37))
+            return 0;
+        p[n++] = (char)(k % 37 <= 10 ? '0' + k % 37 - 1 : 'A' + k % 37 - 11);
+    }
+    if (!n || k)
+        return 0;
+    for (int i = 0; i < n; i++)
+        t[i] = p[n - 1 - i];
+    format(t + n, (int)sizeof t - n, "FF-%04u", (unsigned)(v % 10000));
+    return pota_ref_valid(POTA_PROG_WWFF, t, out);
 }
 
 /* The ADIF band table's edges for the bands the logbook crate knows
@@ -272,6 +341,10 @@ int pota_adif_record(char *out, int size, const struct pota_qso *q, const char *
         field(&o, "MY_POTA_REF", q->my_ref);
     } else if (q->my_prog == POTA_PROG_SOTA && q->my_ref[0]) {
         field(&o, "MY_SOTA_REF", q->my_ref);
+    } else if (q->my_prog == POTA_PROG_WWFF && q->my_ref[0]) {
+        field(&o, "MY_SIG", "WWFF");
+        field(&o, "MY_SIG_INFO", q->my_ref);
+        field(&o, "MY_WWFF_REF", q->my_ref);
     }
     if (q->their_prog == POTA_PROG_POTA && q->their_ref[0]) {
         field(&o, "SIG", "POTA");
@@ -279,6 +352,10 @@ int pota_adif_record(char *out, int size, const struct pota_qso *q, const char *
         field(&o, "POTA_REF", q->their_ref);
     } else if (q->their_prog == POTA_PROG_SOTA && q->their_ref[0]) {
         field(&o, "SOTA_REF", q->their_ref);
+    } else if (q->their_prog == POTA_PROG_WWFF && q->their_ref[0]) {
+        field(&o, "SIG", "WWFF");
+        field(&o, "SIG_INFO", q->their_ref);
+        field(&o, "WWFF_REF", q->their_ref);
     }
     put(&o, "<EOR>\n", 6);
     return o.full ? -1 : o.len;
@@ -358,9 +435,11 @@ static const struct text_field {
     { "MY_SIG_INFO", AT(my_ref), POTA_REF_MAX + 1, AT(my_prog), POTA_PROG_POTA, 0 },
     { "MY_POTA_REF", AT(my_ref), POTA_REF_MAX + 1, AT(my_prog), POTA_PROG_POTA, 0 },
     { "MY_SOTA_REF", AT(my_ref), POTA_REF_MAX + 1, AT(my_prog), POTA_PROG_SOTA, 0 },
+    { "MY_WWFF_REF", AT(my_ref), POTA_REF_MAX + 1, AT(my_prog), POTA_PROG_WWFF, 0 },
     { "SIG_INFO", AT(their_ref), POTA_REF_MAX + 1, AT(their_prog), POTA_PROG_POTA, 0 },
     { "POTA_REF", AT(their_ref), POTA_REF_MAX + 1, AT(their_prog), POTA_PROG_POTA, 0 },
     { "SOTA_REF", AT(their_ref), POTA_REF_MAX + 1, AT(their_prog), POTA_PROG_SOTA, 0 },
+    { "WWFF_REF", AT(their_ref), POTA_REF_MAX + 1, AT(their_prog), POTA_PROG_WWFF, 0 },
 };
 #undef AT
 
@@ -391,6 +470,11 @@ int pota_adif_next(const char *s, int n, int *at, struct pota_qso *q)
             } else if (name_is(s + name, name_n, "EOR") && any) {
                 if (sub[0])
                     memcpy(q->mode, sub, sizeof sub);
+                /* SIG_INFO alone (another program's file): the form says whose */
+                if (q->my_prog == POTA_PROG_POTA && pota_ref_prog(q->my_ref) == POTA_PROG_WWFF)
+                    q->my_prog = POTA_PROG_WWFF;
+                if (q->their_prog == POTA_PROG_POTA && pota_ref_prog(q->their_ref) == POTA_PROG_WWFF)
+                    q->their_prog = POTA_PROG_WWFF;
                 *at = i;
                 return 1;
             }
@@ -445,11 +529,6 @@ int pota_file_name(char *out, int size, uint32_t date, int k)
     return 0;
 }
 
-static const char *prog_name(int prog)
-{
-    return prog == POTA_PROG_POTA ? "POTA" : prog == POTA_PROG_SOTA ? "SOTA" : "";
-}
-
 int pota_queue_line(char *out, int size, const struct pota_selfspot *s)
 {
     char ref[POTA_REF_MAX + 1], c[sizeof s->comment];
@@ -461,7 +540,7 @@ int pota_queue_line(char *out, int size, const struct pota_selfspot *s)
         if (!is_alnum(up((unsigned char)s->mode[n])))
             return -1;
     copy_up(c, sizeof c, s->comment, (int)strlen(s->comment));
-    n = format(out, size, "%s %s %u.%u %s %08u %06u %s\n", prog_name(s->prog), ref,
+    n = format(out, size, "%s %s %u.%u %s %08u %06u %s\n", pota_prog_name(s->prog), ref,
                (unsigned)(s->hz / 1000), (unsigned)(s->hz % 1000 / 100), s->mode,
                (unsigned)s->date, (unsigned)s->time, c);
     return n > 0 && n < size ? n : -1;
@@ -489,6 +568,8 @@ int pota_queue_parse(const char *line, int n, struct pota_selfspot *s)
         s->prog = POTA_PROG_POTA;
     else if (k == 4 && name_is(line + w, 4, "SOTA"))
         s->prog = POTA_PROG_SOTA;
+    else if (k == 4 && name_is(line + w, 4, "WWFF"))
+        s->prog = POTA_PROG_WWFF;
     else
         return -1;
     if (!(k = word(line, n, &i, &w)) || k > POTA_REF_MAX)

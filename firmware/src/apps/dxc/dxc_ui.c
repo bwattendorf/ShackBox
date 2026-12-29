@@ -1,10 +1,12 @@
 /* MENU > DIGITAL > DX CLUSTER: see dxc_ui.h. Receive only: a row TUNEs
- * the receiver (kit_rx_tune); the only byte sent anywhere is the login
- * line (dxc_net.c), which this page tells the operator about. */
+ * the receiver (kit_rx_tune); sent: the login line (dxc_net.c), which
+ * this page tells the operator about, and SPOT ME's line, when the operator
+ * turned it on in SETUP, touched it, read the line and touched SEND. */
 #include "FreeRTOS.h"
 #include "task.h"
 #include "cfg_file.h"
 #include "dig_ui.h"
+#include "dxc_act.h"
 #include "dxc_cfg.h"
 #include "dxc_net.h"
 #include "dxc_ui.h"
@@ -41,7 +43,7 @@ static const struct { const char *name; int mode; } modes[] = {
     { 0, -1 },
     { "CW", SBX_DXC_MODE_CW }, { "PH", SBX_DXC_MODE_PHONE }, { "FT8", SBX_DXC_MODE_FT8 },
     { "FT4", SBX_DXC_MODE_FT4 }, { "RTTY", SBX_DXC_MODE_RTTY }, { "PSK", SBX_DXC_MODE_PSK },
-    { "DIGI", SBX_DXC_MODE_DIGI },
+    { "DIGI", SBX_DXC_MODE_DIGI }, { "PARK", -1 },      /* POTA, SOTA and WWFF only, any mode */
 };
 /* the continent filter: name, and the SBX_DXC_CONT_* bit (0 = all) */
 static const struct { const char *name; int cont; } conts[] = {
@@ -52,10 +54,11 @@ static const struct { const char *name; int cont; } conts[] = {
 };
 #define NBANDS ((int)(sizeof bands / sizeof bands[0]))
 #define NMODES ((int)(sizeof modes / sizeof modes[0]))
+#define M_PARK (NMODES - 1)
 #define NCONTS ((int)(sizeof conts / sizeof conts[0]))
 
 static struct {
-    lv_obj_t *root, *line[2], *list, *key_l[KEYS], *kbd_panel, *kbd_ta;
+    lv_obj_t *root, *line[2], *list, *key_l[KEYS], *kbd_panel, *kbd_ta, *me_key, *ask;
     void (*exit)(void);
     int top, built, view, dirty, loading, loaded, rows;
     uint32_t last_prune;
@@ -65,7 +68,9 @@ static struct {
     struct dxc_status shown;
     struct sbx_dxc_spot r[64];
     char call[CALL_MAX];
+    char me_line[DXC_LINE_MAX];         /* the line the question shows, and SEND sends */
 } u;
+static uint32_t me_ms;                  /* our last spot, 0 none: kept while the page is closed */
 
 static uint32_t now_ms(void)
 {
@@ -87,7 +92,7 @@ static void apply_filter(void)
 
     if (u.cfg.band_i > 0 && u.cfg.band_i < NBANDS && bands[u.cfg.band_i].idx >= 0)
         bm = sbx_dxc_band_bit((uint8_t)bands[u.cfg.band_i].idx);
-    if (u.cfg.mode_i > 0 && u.cfg.mode_i < NMODES)
+    if (u.cfg.mode_i > 0 && u.cfg.mode_i < NMODES && modes[u.cfg.mode_i].mode >= 0)
         mm = 1u << modes[u.cfg.mode_i].mode;
     if (u.cfg.cont_i > 0 && u.cfg.cont_i < NCONTS)
         cm = 1u << conts[u.cfg.cont_i].cont;
@@ -215,6 +220,100 @@ static void on_row(lv_event_t *e)
     kit_note(t);
 }
 
+/* ------------------------------------------------------------ SPOT ME */
+
+static void ask_close(void)
+{
+    if (u.ask)
+        lv_obj_delete_async(u.ask);
+    u.ask = 0;
+}
+
+static void on_ask(lv_event_t *e)
+{
+    int send = (int)(intptr_t)lv_event_get_user_data(e);
+
+    if (!u.ask)
+        return;
+    if (send) {
+        if (dxc_net_send_line(u.me_line)) {
+            kit_note(tr(STR_DXC_ME_NOT_SENT));
+        } else {
+            me_ms = now_ms() | 1;
+            kit_note(tr(STR_DXC_ME_SENT));
+        }
+    }
+    ask_close();
+}
+
+static const char *log_mode(int kit)
+{
+    switch (kit) {
+    case KIT_LSB: case KIT_USB: return "SSB";
+    case KIT_CW: case KIT_CWR:  return "CW";
+    case KIT_AM:                return "AM";
+    case KIT_FM:                return "FM";
+    default:                    return "";
+    }
+}
+
+static void ask_key(int x, int w, int send, const char *name)
+{
+    lv_obj_t *k = ui_box(u.ask, x, 88, w, 44);
+
+    ui_tile_style(k, send ? UI_TILE_AMBER : UI_TILE_NORMAL);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, on_ask, LV_EVENT_CLICKED, (void *)(intptr_t)send);
+    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, name));
+}
+
+/* the line built from the radio and the POTA page's settings, and asked */
+static void on_me(lv_event_t *e)
+{
+    struct settings s;
+    struct kit_rx r;
+    char ref[POTA_REF_MAX + 1] = "";
+    lv_obj_t *l;
+    int prog;
+
+    (void)e;
+    if (u.ask || !u.cfg.spotme || u.shown.state != DXC_UP)
+        return;
+    if (me_ms && now_ms() - me_ms < DXC_SPOT_GAP_S * 1000u) {
+        kit_note(tr(STR_DXC_ME_WAIT));
+        return;
+    }
+    settings_get(&s);
+    prog = s.pota_prog == 2 ? POTA_PROG_SOTA : s.pota_prog == 3 ? POTA_PROG_WWFF : POTA_PROG_POTA;
+    if (prog == POTA_PROG_WWFF) {
+        pota_wwff_unpack(s.wwff_ref, ref);
+    } else {
+        const char *from = prog == POTA_PROG_SOTA ? s.pota_summit : s.pota_park;
+
+        for (int i = 0; i < POTA_REF_MAX && from[i] && from[i] != ','; i++)     /* a two-fer: its first */
+            ref[i] = from[i], ref[i + 1] = 0;
+    }
+    if (!u.call[0] || !ref[0]) {
+        kit_note(tr(STR_DXC_ME_FIRST));
+        return;
+    }
+    if (kit_rx_get(KIT_RX_MAIN, &r) ||
+        dxc_act_line(u.me_line, sizeof u.me_line, r.hz, u.call, log_mode(r.mode), prog, ref) < 0) {
+        kit_note(tr(STR_DXC_ME_CANNOT));
+        return;
+    }
+    u.ask = ui_box(u.root, 30, u.top + 30, LV_HOR_RES - 60, 142);
+    ui_panel_style(u.ask, 6, UI_PANEL, UI_PANEL_HI, UI_AMBER);
+    lv_obj_add_flag(u.ask, LV_OBJ_FLAG_CLICKABLE);
+    l = ui_text(u.ask, &ui_font_semi_14, UI_FG, tr(STR_DXC_ME_ASK));
+    lv_obj_set_width(l, LV_HOR_RES - 80);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(l, 10, 8);
+    lv_obj_set_pos(ui_text(u.ask, &ui_font_bold_16, UI_CYAN, u.me_line), 10, 58);
+    ask_key(10, 190, 1, tr(STR_DXC_ME_SEND));
+    ask_key(210, 200, 0, tr(STR_DXC_ME_CANCEL));
+}
+
 /* ------------------------------------------------------------ keys */
 
 static void on_key(lv_event_t *e)
@@ -270,6 +369,12 @@ static void on_key(lv_event_t *e)
             dxc_net_disconnect();
             save_cfg();
             break;
+        case 3:                         /* SPOT ME allowed or not */
+            if (!u.loaded)
+                break;
+            u.cfg.spotme = !u.cfg.spotme;
+            save_cfg();
+            break;
         case 4:
             u.view = V_LIST;
             break;
@@ -280,6 +385,10 @@ static void on_key(lv_event_t *e)
 
 int dxc_ui_back(void)
 {
+    if (u.ask) {                        /* the question: not sent */
+        ask_close();
+        return 1;
+    }
     if (u.kbd_panel) {
         close_kbd();
         u.dirty = 1;
@@ -339,6 +448,12 @@ void dxc_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_set_width(u.line[i], DIG_UI_KEYS_X - 12);
         lv_label_set_long_mode(u.line[i], LV_LABEL_LONG_CLIP);
     }
+    u.me_key = ui_box(root, DIG_UI_KEYS_X - 88, top + 4, 80, 36);
+    ui_tile_style(u.me_key, UI_TILE_AMBER);
+    lv_obj_add_flag(u.me_key, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(u.me_key, on_me, LV_EVENT_CLICKED, 0);
+    lv_obj_center(ui_text(u.me_key, &ui_font_bold_16, UI_FG, tr(STR_DXC_ME)));
+    lv_obj_add_flag(u.me_key, LV_OBJ_FLAG_HIDDEN);
     u.list = ui_box(root, 2, top + LIST_Y, DIG_UI_KEYS_X - 8, LV_VER_RES - top - LIST_Y - 4);
     lv_obj_add_flag(u.list, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(u.list, LV_DIR_VER);
@@ -376,6 +491,8 @@ static void rows_draw(void)
     for (int i = 0; i < 64 && !dxc_net_get(i, &u.r[n]); i++) {
         const struct sbx_dxc_spot *sp = &u.r[n];
         lv_obj_t *row, *l;
+        char ref[POTA_REF_MAX + 1];
+        int prog = dxc_act_find((const char *)sp->comment, ref);
         /* a "needed" mark means something only once a worked list is loaded
          * (else every resolved spot would look needed) */
         int need = u.shown.worked_loaded &&
@@ -385,6 +502,8 @@ static void rows_draw(void)
 
         if (need_only && !need)
             continue;
+        if (u.cfg.mode_i == M_PARK && !prog)
+            continue;
         if (sp->last > 0 && now_s >= (uint32_t)sp->last)
             age = (now_s - (uint32_t)sp->last) / 60u;        /* minutes */
         row = ui_box(u.list, 0, n * ROW_H, DIG_UI_KEYS_X - 14, ROW_H);
@@ -392,10 +511,15 @@ static void rows_draw(void)
         lv_obj_set_style_bg_color(row, ui_c(0x34445C), LV_STATE_PRESSED);
         lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_STATE_PRESSED);
         lv_obj_add_event_cb(row, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)n);
-        lv_snprintf(t, sizeof t, "%s%-9s %5u.%01u %-9s %-4s %-2s %2um", need ? "*" : " ",
-                    sp->dx, (unsigned)(sp->freq_hz / 1000), (unsigned)(sp->freq_hz % 1000 / 100),
-                    sp->comment, mode_name(sp->mode), sp->continent, (unsigned)age);
-        l = ui_text(row, &ui_font_semi_14, need ? UI_GREEN : UI_FG, t);
+        if (prog)                       /* a park or a summit: which, in place of the comment */
+            lv_snprintf(t, sizeof t, "%s%-9s %5u.%01u %s %s  %-4s %2um", need ? "*" : " ", sp->dx,
+                        (unsigned)(sp->freq_hz / 1000), (unsigned)(sp->freq_hz % 1000 / 100), pota_prog_name(prog),
+                        ref, mode_name(sp->mode), (unsigned)age);
+        else
+            lv_snprintf(t, sizeof t, "%s%-9s %5u.%01u %-9s %-4s %-2s %2um", need ? "*" : " ",
+                        sp->dx, (unsigned)(sp->freq_hz / 1000), (unsigned)(sp->freq_hz % 1000 / 100),
+                        sp->comment, mode_name(sp->mode), sp->continent, (unsigned)age);
+        l = ui_text(row, &ui_font_semi_14, need ? UI_GREEN : prog ? UI_CYAN : UI_FG, t);
         lv_obj_set_width(l, DIG_UI_KEYS_X - 18);
         lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP);
         lv_obj_set_pos(l, 2, 1);
@@ -471,6 +595,17 @@ static void lines_draw(void)
 
 static void keys_draw(void)
 {
+    int me = u.view == V_LIST && u.cfg.spotme && u.shown.state == DXC_UP;
+
+    if (me)
+        lv_obj_clear_flag(u.me_key, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_add_flag(u.me_key, LV_OBJ_FLAG_HIDDEN);
+    if (!me && u.ask)                   /* the link went: nothing to send it to */
+        ask_close();
+    for (int i = 0; i < 2; i++)
+        lv_obj_set_width(u.line[i], DIG_UI_KEYS_X - 12 - (me ? 88 : 0));
+    lv_obj_set_style_text_font(u.key_l[3], &ui_font_semi_14, 0);
     if (u.view == V_LIST) {
         lv_label_set_text(u.key_l[0], u.cfg.band_i > 0 ? bands[u.cfg.band_i].name : tr(STR_DXC_BAND));
         lv_label_set_text(u.key_l[1], u.cfg.mode_i > 0 ? modes[u.cfg.mode_i].name : tr(STR_DXC_MODE));
@@ -484,7 +619,8 @@ static void keys_draw(void)
     lv_obj_set_style_text_font(u.key_l[1], &ui_font_semi_12, 0);
     lv_label_set_text(u.key_l[1], u.cfg.need ? tr(STR_DXC_NEED_ON) : tr(STR_DXC_NEED_OFF));
     lv_label_set_text(u.key_l[2], tr(STR_DXC_FORGET));
-    lv_label_set_text(u.key_l[3], "");
+    lv_obj_set_style_text_font(u.key_l[3], &ui_font_semi_12, 0);
+    lv_label_set_text(u.key_l[3], u.cfg.spotme ? tr(STR_DXC_ME_ON) : tr(STR_DXC_ME_OFF));
     lv_label_set_text(u.key_l[4], tr(STR_DXC_DONE));
 }
 

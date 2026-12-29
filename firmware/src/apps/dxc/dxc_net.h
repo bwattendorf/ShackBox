@@ -3,9 +3,10 @@
  * one long TCP stream from wifi/tcp_stream.h), the operator's call sent
  * once as the login, and the bytes read fed to the DX cluster library
  * (shackbox_dxc.h, sbx_dxc_*), which keeps the recent spots and the solar
- * indices. Receive only: the ONLY thing ever written to the socket is the
- * login line (the call, which the page tells the operator is sent); there
- * is no command, no spot post, nothing on the air.
+ * indices. Two things are ever written to the socket: the login line (the
+ * call, which the page tells the operator is sent), and SPOT ME's one line
+ * (dxc_act.h), OFF by default, shown and confirmed each time. Nothing on
+ * the air.
  *
  * Every cluster byte is data, never a command here: it only goes to the
  * library's parser, which ignores anything it does not understand and
@@ -58,6 +59,10 @@ int dxc_net_has_login(void);
 /* begin connecting (needs a server, a login and Wi-Fi joined); close it */
 void dxc_net_connect(void);
 void dxc_net_disconnect(void);
+/* one line of the operator's own to the cluster (SPOT ME, dxc_act_line's;
+ * only after SEND was touched): 0, or -1 not connected, a character that
+ * is not plain text in it, or the socket would not take it */
+int dxc_net_send_line(const char *line);
 
 /* the state machine: @ms the task's milliseconds (a monotonic clock: the
  * store's dedup and age-out count in it), @joined Wi-Fi has an address.

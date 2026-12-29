@@ -1426,7 +1426,6 @@ POTA_NOT_A_PARK_REF=Keine Parkreferenz: wie US-1234 oder K-1234
 POTA_TYPE_REF_FIRST=Zuerst Ihre Referenz eingeben
 POTA_NO_UTC_NOT_QUEUED=Noch keine UTC-Zeit vom GPS: nicht eingereiht
 POTA_NOT_QUEUED=Nicht eingereiht (kein Mode, oder die Warteschlange ist voll)
-POTA_QUEUED_WIFI_NOT_BUILT=Eingereiht; das Senden von Spots über Wi-Fi ist noch nicht gebaut
 POTA_MY_SUMMIT=MEIN GIPFEL
 POTA_MY_PARK=MEIN PARK
 POTA_RECEIVER_TUNED_TO=Empfänger auf %s abgestimmt (nur Empfang)

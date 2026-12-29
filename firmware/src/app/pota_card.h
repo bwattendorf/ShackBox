@@ -35,6 +35,7 @@
 #define POTA_CARD_H
 
 #include <stdint.h>
+#include "park_near.h"
 #include "pota.h"
 #include "pota_spot.h"
 
@@ -83,6 +84,16 @@ struct pota_park_name {
 };
 void pota_card_park_ask(const char *list);
 int pota_card_park(int i, struct pota_park_name *out, int *err);
+/* The places of program @prog nearest to @lat, @lon (degrees x 10^6), from
+ * your own list in the POTA folder: PARKS.CSV, SUMMITS.CSV or WWFF.CSV
+ * (park_near.h). Read a part at a time, so the card stays usable; a second
+ * ask starts afresh, the page closing ends it. */
+enum { POTA_NEAR_NONE, POTA_NEAR_LOOKING, POTA_NEAR_OK, POTA_NEAR_NOCARD, POTA_NEAR_NOFILE, POTA_NEAR_NOMEM,
+       POTA_NEAR_BAD };                 /* BAD: no heading line, or the card failed */
+const char *pota_card_near_file(int prog);
+void pota_card_near_ask(int prog, int32_t lat_e6, int32_t lon_e6);
+int pota_card_near(int *n, int *percent);       /* POTA_NEAR_*, how many, how far through */
+int pota_card_near_row(int i, struct park_near_row *out);       /* 1, or 0 none */
 /* contact @i, 0 the newest, into *@q: 1, or 0 none */
 int pota_card_recent(int i, struct pota_qso *q);
 /* a self-spot added to the queue file (POTA_QUEUE_FILE): 0, -1 full or bad */

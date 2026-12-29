@@ -53,21 +53,21 @@ static void check_in_range(const struct dig_cfg *c)
     CHECK(c->pocsag.baud_i >= 0 && c->pocsag.baud_i < POCSAG_BAUDS);
     CHECK(c->pocsag.save >= -1 && c->pocsag.save <= 1);
     CHECK(c->pocsag.ric <= POCSAG_RIC_MAX);
-    CHECK(c->pota.prog == POTA_PROG_POTA || c->pota.prog == POTA_PROG_SOTA);
+    CHECK(c->pota.prog >= POTA_PROG_POTA && c->pota.prog <= POTA_PROG_WWFF);
     CHECK(c->pota.hunter == 0 || c->pota.hunter == 1);
     CHECK(c->rptdir.range_i >= 0 && c->rptdir.range_i < DIG_CFG_RPT_RANGES);
     CHECK(c->rptdir.band_i >= 0 && c->rptdir.band_i < DIG_CFG_RPT_BANDS);
     CHECK(c->rptdir.ahead == 0 || c->rptdir.ahead == 1);
     CHECK(c->scout.slots >= 0 && c->scout.slots <= DIG_CFG_SCOUT_SLOTS);
     CHECK(c->kmem.cut >= 0 && c->kmem.cut < DIG_CFG_KMEM_CUTS);
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 3; i++) {
         char t[POTA_REF_MAX + 1];
         int n = 0;
 
         while (n < POTA_REF_MAX + 1 && c->pota.ref[i][n])
             n++;
         CHECK(n <= POTA_REF_MAX);       /* NUL-ended */
-        CHECK(!c->pota.ref[i][0] || pota_ref_valid(i ? POTA_PROG_SOTA : POTA_PROG_POTA, c->pota.ref[i], t));
+        CHECK(!c->pota.ref[i][0] || pota_ref_valid(POTA_PROG_POTA + i, c->pota.ref[i], t));
     }
 }
 
@@ -273,6 +273,20 @@ static void test_pota(void)
     CHECK_EQ(c.pota.hunter, 1);
     CHECK_STR(c.pota.ref[0], "K-0001");
     CHECK_STR(c.pota.ref[1], "W1/AA-001");
+    CHECK_STR(c.pota.ref[2], "");
+    c.pota.prog = POTA_PROG_WWFF;       /* 3, and the reference in its 4 bytes */
+    strcpy(c.pota.ref[2], "KFF-0001");
+    dig_cfg_write(&s, &c);
+    CHECK_EQ(s.pota_prog, 3);
+    CHECK_STR(s.pota_park, "K-0001");
+    memset(&c, 0x55, sizeof c);
+    dig_cfg_read(&s, &c);
+    CHECK_EQ(c.pota.prog, POTA_PROG_WWFF);
+    CHECK_STR(c.pota.ref[2], "KFF-0001");
+    c.pota.prog = POTA_PROG_SOTA;
+    c.pota.ref[2][0] = 0;
+    dig_cfg_write(&s, &c);
+    CHECK_EQ((int)(s.wwff_ref[0] | s.wwff_ref[1] | s.wwff_ref[2] | s.wwff_ref[3]), 0);
 
     /* each in the other's place: not of that form, none */
     strcpy(s.pota_park, "W1/AA-001");

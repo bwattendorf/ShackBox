@@ -9,7 +9,7 @@ void dxc_cfg_default(struct dxc_cfg *c)
         return;
     c->host[0] = 0;
     c->port = DXC_PORT_DEF;
-    c->band_i = c->mode_i = c->cont_i = c->need = 0;
+    c->band_i = c->mode_i = c->cont_i = c->need = c->spotme = 0;
 }
 
 static int digit(char ch)
@@ -153,6 +153,8 @@ int dxc_cfg_parse(const char *text, int len, struct dxc_cfg *c)
             c->cont_i = int_of(vs, vn, 0, 63);
         } else if (is_key(line, n, "NEED", &vs, &vn)) {
             c->need = int_of(vs, vn, 0, 1) ? 1 : 0;
+        } else if (is_key(line, n, "SPOTME", &vs, &vn)) {
+            c->spotme = vn >= 1 && vs[0] == '1' && (vn == 1 || !digit(vs[1]));
         }
     }
     return have_host;
@@ -165,9 +167,9 @@ int dxc_cfg_format(const struct dxc_cfg *c, char *out, int cap)
     if (!c || !out || cap <= 0)
         return 0;
     n = format(out, cap,
-               "# ShackBox DX cluster (receive only; your call is sent as the login)\n"
-               "HOST=%s\nPORT=%d\nBAND=%d\nMODE=%d\nCONT=%d\nNEED=%d\n",
-               c->host, c->port, c->band_i, c->mode_i, c->cont_i, c->need);
+               "# ShackBox DX cluster (your call is sent as the login)\n"
+               "HOST=%s\nPORT=%d\nBAND=%d\nMODE=%d\nCONT=%d\nNEED=%d\nSPOTME=%d\n",
+               c->host, c->port, c->band_i, c->mode_i, c->cont_i, c->need, c->spotme);
     if (n < 0 || n >= cap)
         return 0;
     return n;

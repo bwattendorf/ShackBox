@@ -42,8 +42,8 @@ struct dig_cfg {
     struct { int chan_b, save; } ais;                        /* 1: channel B */
     struct { int baud_i, save; uint32_t ric; } pocsag;       /* pocsag_bauds[]; RIC 0 every page */
     struct {
-        int prog, hunter;               /* POTA_PROG_POTA or _SOTA; 1 the hunter's side */
-        char ref[2][POTA_REF_MAX + 1];  /* our park [0] and summit [1]: valid, or "" */
+        int prog, hunter;               /* POTA_PROG_POTA, _SOTA or _WWFF; 1 the hunter's side */
+        char ref[3][POTA_REF_MAX + 1];  /* our park [0], summit [1] and WWFF area [2]: valid, or "" */
     } pota;
     struct { int range_i, band_i, ahead; } rptdir;           /* RPTDIR_RANGES, the bands */
     struct { int slots; unsigned off; } scout;               /* slots 0: as scout_init; off: bands not ticked (16 bits) */

@@ -19,6 +19,9 @@
  *         instead, so it counts SSB and FM on one band once: stricter
  *         than POTA. That crate has no SOTA reference either, so this is
  *         C here until the library grows both.
+ *   WWFF: once per (call, band, mode, UTC day, reference), 44 for a
+ *         reference, which may add up over many days (WWFF Global Rules
+ *         5.10, 4.6 and 4.7); one reference at a time (3.5).
  *   SOTA: a station counts once per (call, UTC day, summit), whatever the
  *         band or mode; 4 make an activation's points.
  * Time is whole numbers: date YYYYMMDD, time HHMMSS, frequency in Hz. */
@@ -28,10 +31,11 @@
 #include <stdint.h>
 #include "sd_paths.h"                   /* POTA_DIR, POTA_QUEUE_FILE */
 
-enum { POTA_PROG_NONE, POTA_PROG_POTA, POTA_PROG_SOTA };
+enum { POTA_PROG_NONE, POTA_PROG_POTA, POTA_PROG_SOTA, POTA_PROG_WWFF, POTA_PROGS };
 
 #define POTA_NEED        10             /* contacts for a valid POTA activation */
 #define SOTA_NEED        4              /* contacts for a SOTA activation's points */
+#define WWFF_NEED        44             /* contacts for a WWFF reference (they add up over days) */
 #define POTA_REF_MAX     16             /* a reference's characters at most, its 0 not counted */
 #define POTA_CALL_MAX    13
 #define POTA_MODE_MAX    7
@@ -44,10 +48,18 @@ enum { POTA_PROG_NONE, POTA_PROG_POTA, POTA_PROG_SOTA };
  *         dash, 4 or 5 digits ("US-1234", "K-1234", "VE-0001", "US-10012")
  *   SOTA  ASSOC/RR-NNN: 1..4 letters and digits (a letter among them), a
  *         slash, 2 letters or digits (a letter among them), a dash, 3
- *         digits ("W1/AM-001", "VK3/VC-012", "G/LD-001") */
+ *         digits ("W1/AM-001", "VK3/VC-012", "G/LD-001")
+ *   WWFF  PREFIXFF-NNNN: 1..3 letters and digits (a letter among them),
+ *         FF, a dash, 4 digits ("KFF-1234", "ONFF-0010"); POTA's form
+ *         refuses these */
 int pota_ref_valid(int prog, const char *in, char *out);
 /* the program @ref's form belongs to, POTA_PROG_NONE: neither */
 int pota_ref_prog(const char *ref);
+const char *pota_prog_name(int prog);   /* "POTA", "SOTA", "WWFF"; "" else */
+/* a WWFF reference in 4 bytes (the settings') and back: 1, or 0 not one
+ * (@b all 0, @out "") */
+int pota_wwff_pack(const char *ref, uint8_t b[4]);
+int pota_wwff_unpack(const uint8_t b[4], char *out);
 
 /* "14062.5" in kHz (@mul 1000) or "14.0625" MHz (@mul 1000000), spaces
  * around allowed, as Hz; 0 if not a frequency or past 32 bits */
