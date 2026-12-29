@@ -574,6 +574,7 @@ enum str_id {
     STR_BATT_USB_V,
     STR_BATT_MA_IN_SET,
     STR_BATT_MA_OUT,
+    STR_BATT_MA_UNDER,
     STR_BATT_KIND_NOTHING,
     STR_BATT_KIND_PC,
     STR_BATT_KIND_PC_CHARGING,
@@ -3416,6 +3417,8 @@ enum str_id {
     STR_WX_PLACE,
     STR_WX_PLACE_AGE,
     STR_WX_NO_PLACE,
+    STR_WX_HERE,
+    STR_WX_HERE_AGE,
     STR_WX_FROM_GRID,
     STR_WX_READING,
     STR_WX_NO_FILE,
@@ -4160,7 +4163,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2849
+#define STR_N_BASE 2850
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4732,6 +4735,7 @@ enum str_id {
 #define STR_BATT_USB_V_EN "USB  %d.%d V"
 #define STR_BATT_MA_IN_SET_EN "%d mA in  (set %d mA)"
 #define STR_BATT_MA_OUT_EN "%d mA out"
+#define STR_BATT_MA_UNDER_EN "under 64 mA"
 #define STR_BATT_KIND_NOTHING_EN "nothing"
 #define STR_BATT_KIND_PC_EN "PC port"
 #define STR_BATT_KIND_PC_CHARGING_EN "PC port, charging"
@@ -7574,6 +7578,8 @@ enum str_id {
 #define STR_WX_PLACE_EN "%s, %s"
 #define STR_WX_PLACE_AGE_EN "%s, %s  (%s old)"
 #define STR_WX_NO_PLACE_EN "No forecast on the card"
+#define STR_WX_HERE_EN "Your position"
+#define STR_WX_HERE_AGE_EN "Your position  (%s old)"
 #define STR_WX_FROM_GRID_EN "  (grid square)"
 #define STR_WX_READING_EN "Reading %s ..."
 #define STR_WX_NO_FILE_EN "No %s. %s"
@@ -8884,6 +8890,7 @@ static const char *const lang_key_names[STR_N] = {
     "BATT_USB_V",
     "BATT_MA_IN_SET",
     "BATT_MA_OUT",
+    "BATT_MA_UNDER",
     "BATT_KIND_NOTHING",
     "BATT_KIND_PC",
     "BATT_KIND_PC_CHARGING",
@@ -11726,6 +11733,8 @@ static const char *const lang_key_names[STR_N] = {
     "WX_PLACE",
     "WX_PLACE_AGE",
     "WX_NO_PLACE",
+    "WX_HERE",
+    "WX_HERE_AGE",
     "WX_FROM_GRID",
     "WX_READING",
     "WX_NO_FILE",

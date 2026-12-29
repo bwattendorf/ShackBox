@@ -270,6 +270,8 @@ static void draw(uint32_t now)
     wx_age_text(st.age, age, sizeof age);
     if (st.city[0])
         lv_snprintf(t, sizeof t, st.age >= 0 ? tr(STR_WX_PLACE_AGE) : tr(STR_WX_PLACE), st.city, st.state, age);
+    else if (st.source == 1)            /* the world source names no town */
+        lv_snprintf(t, sizeof t, st.age >= 0 ? tr(STR_WX_HERE_AGE) : tr(STR_WX_HERE), age);
     else
         lv_snprintf(t, sizeof t, "%s", tr(STR_WX_NO_PLACE));
     if (st.pos_src == 2)

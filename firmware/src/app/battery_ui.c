@@ -349,6 +349,8 @@ void battery_ui_update(void)
         format(t, sizeof t, tr(STR_BATT_MA_IN_SET), c->ichg_ma, c->charge_ma);
     else if (c->idchg_ma)
         format(t, sizeof t, tr(STR_BATT_MA_OUT), c->idchg_ma);
+    else if (c->source && c->enabled && c->status & (CHARGER_FAST | CHARGER_PRE))
+        format(t, sizeof t, "%s", tr(STR_BATT_MA_UNDER));       /* its ADC counts in 64 mA: nearly full */
     else
         format(t, sizeof t, "0 mA");
     lv_label_set_text(b.current, t);

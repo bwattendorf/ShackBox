@@ -21,6 +21,11 @@ B6 and B7 below are updated to the RC values). The rest of (A) and the
 other (B) rows are unchanged from the scan; the on-air bench checks in
 `firmware/docs/TX_STATUS.md` and `src/dsp/TX_AUDIO.md` are still to be done.
 
+**Update 2026-12-29:** A4 to A9 are fixed as well, each with a test that
+failed first (A4 3a122a88 and d7c73981, A5 f824bbc9, A6 7ed1a8f1, A7
+3125573c, A8 e77c404f, A9 5453b976). Section (A) below is kept as the scan
+found it; nothing in it is open any more.
+
 ## In short
 
 - **The shared gate is sound.** In APP.BIN, with Transmit ON and the
