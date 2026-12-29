@@ -261,6 +261,7 @@ enum str_id {
     STR_MENU_NEEDED_MARKS,
     STR_MENU_NEEDED_SOUND,
     STR_MENU_CALL_ALERT,
+    STR_MENU_PICTURE_ALERT,
     STR_MENU_NEEDED_AWARDS,
     STR_MENU_NEEDED_AWARDS_ROW,
     STR_MENU_SOFT,
@@ -1233,6 +1234,7 @@ enum str_id {
     STR_PIC_HIGH,
     STR_PIC_RECEIVING,
     STR_PIC_NO_MEMORY_TO_SHOW,
+    STR_PIC_MARK,
     STR_DVMEM_RPT_SEE_CARD_MD,
     STR_DVMEM_CAN_T_TUNE,
     STR_DVMEM_R1_DV,
@@ -4302,7 +4304,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2980
+#define STR_N_BASE 2982
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4561,6 +4563,7 @@ enum str_id {
 #define STR_MENU_NEEDED_MARKS_EN "Needed Marks"
 #define STR_MENU_NEEDED_SOUND_EN "Needed Sound"
 #define STR_MENU_CALL_ALERT_EN "Call Alert"
+#define STR_MENU_PICTURE_ALERT_EN "Picture Alert"
 #define STR_MENU_NEEDED_AWARDS_EN "Awards I Flag"
 #define STR_MENU_NEEDED_AWARDS_ROW_EN "Awards to Flag"
 #define STR_MENU_SOFT_EN "SOFT"
@@ -5533,6 +5536,7 @@ enum str_id {
 #define STR_PIC_HIGH_EN "High"
 #define STR_PIC_RECEIVING_EN "Receiving"
 #define STR_PIC_NO_MEMORY_TO_SHOW_EN "Not enough memory to show pictures: they are kept all the same"
+#define STR_PIC_MARK_EN "PIC"
 #define STR_DVMEM_RPT_SEE_CARD_MD_EN "%s: see docs/card.md for its lines"
 #define STR_DVMEM_CAN_T_TUNE_EN "%s: can't tune"
 #define STR_DVMEM_R1_DV_EN "R1 %s  %s DV"
@@ -8855,6 +8859,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_NEEDED_MARKS",
     "MENU_NEEDED_SOUND",
     "MENU_CALL_ALERT",
+    "MENU_PICTURE_ALERT",
     "MENU_NEEDED_AWARDS",
     "MENU_NEEDED_AWARDS_ROW",
     "MENU_SOFT",
@@ -9827,6 +9832,7 @@ static const char *const lang_key_names[STR_N] = {
     "PIC_HIGH",
     "PIC_RECEIVING",
     "PIC_NO_MEMORY_TO_SHOW",
+    "PIC_MARK",
     "DVMEM_RPT_SEE_CARD_MD",
     "DVMEM_CAN_T_TUNE",
     "DVMEM_R1_DV",

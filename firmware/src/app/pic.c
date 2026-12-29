@@ -68,6 +68,9 @@ static uint16_t *pixels;                /* the page's buffer, from the heap; the
 _Static_assert(PIC_LIVE_W * PIC_LIVE_H <= PIC_W * PIC_H, "the live picture fits in the buffer");
 _Static_assert(PIC_THUMB_N * PIC_THUMB_W * PIC_THUMB_H <= PIC_W * PIC_H, "the small ones fit in the buffer");
 
+static uint16_t small[PIC_SMALL_W * PIC_SMALL_H];
+static unsigned small_seq, live_id;
+
 /* the remote task's own */
 static uint8_t rec[PIC_REC_MAX];
 static struct pic_data data;
@@ -203,6 +206,11 @@ const uint16_t *pic_pixels(void)
     return pixels;
 }
 
+const uint16_t *pic_small(void)
+{
+    return small;
+}
+
 const uint16_t *pic_thumb_pixels(int i)
 {
     return pixels && i >= 0 && i < PIC_THUMB_N ? pixels + i * PIC_THUMB_W * PIC_THUMB_H : 0;
@@ -257,6 +265,8 @@ static void publish(void)
     taskENTER_CRITICAL();
     st.live = live.about;
     st.live_on = live.on;
+    st.live_id = live_id;
+    st.small_seq = small_seq;
     st.live_w = live.w;
     st.live_h = live.h;
     st.live_quality = live.quality;
@@ -510,32 +520,37 @@ static void fill_with(uint16_t c, int n)
         pixels[i] = c;
 }
 
-/* tile @i of @p into the live picture: 160 x 120 twice as big, 320 x 240
- * as it is, 640 x 480 each four pixels' mean; not here: @none, a colour,
- * or -1 left as it is */
+/* tile @i of @p, its pixels @rgb (0: not here, all of it @none), into @to,
+ * @w pixels wide and @h high: bigger, as it is, or each pixel the mean of
+ * its own */
+static void put_tile(uint16_t *to, int w, int h, const struct dvp_pic *p, int i, const uint8_t *rgb, uint16_t none)
+{
+    int side = 16 * w / p->w, x0 = i % p->cols * side, y0 = i / p->cols * side, n = side < 16 ? 16 / side : 1;
+
+    for (int y = 0; y < side && y0 + y < h; y++)
+        for (int x = 0; x < side; x++) {
+            int c[3] = { n * n / 2, n * n / 2, n * n / 2 };
+
+            for (int k = 0; rgb && k < n * n; k++)
+                for (int j = 0; j < 3; j++)
+                    c[j] += rgb[((y * 16 / side + k / n) * 16 + x * 16 / side + k % n) * 3 + j];
+            to[(y0 + y) * w + x0 + x] = rgb ? pic_565((uint8_t)(c[0] / (n * n)), (uint8_t)(c[1] / (n * n)),
+                                                      (uint8_t)(c[2] / (n * n))) : none;
+        }
+}
+
+/* tile @i of @p into the small picture, and the live one if it is shown;
+ * not here: @none, a colour, or -1 left as it is */
 static void live_tile(const struct dvp_pic *p, int i, int none)
 {
     static uint8_t rgb[16 * 16 * 3];
-    int side = 16 * PIC_LIVE_W / p->w, x0 = i % p->cols * side, y0 = i / p->cols * side, here = dvp_pixels(p, i, rgb);
+    const uint8_t *px = dvp_pixels(p, i, rgb) ? rgb : 0;
 
-    if (!here && none < 0)
+    if (!px && none < 0)
         return;
-    for (int y = 0; y < side && y0 + y < PIC_LIVE_H; y++)
-        for (int x = 0; x < side; x++) {
-            uint16_t c = (uint16_t)none;
-
-            if (here && side >= 16) {
-                const uint8_t *s = rgb + (y * 16 / side * 16 + x * 16 / side) * 3;
-
-                c = pic_565(s[0], s[1], s[2]);
-            } else if (here) {
-                const uint8_t *s = rgb + (y * 32 + x * 2) * 3, *u = s + 48;
-
-                c = pic_565((uint8_t)((s[0] + s[3] + u[0] + u[3] + 2) / 4), (uint8_t)((s[1] + s[4] + u[1] + u[4] + 2) / 4),
-                            (uint8_t)((s[2] + s[5] + u[2] + u[5] + 2) / 4));
-            }
-            pixels[(y0 + y) * PIC_LIVE_W + x0 + x] = c;
-        }
+    put_tile(small, PIC_SMALL_W, PIC_SMALL_H, p, i, px, (uint16_t)none);
+    if (pixels && st.mode == PIC_LIVE)
+        put_tile(pixels, PIC_LIVE_W, PIC_LIVE_H, p, i, px, (uint16_t)none);
 }
 
 /* ---- an Icom picture in the call's data (dvpic.h) */
@@ -569,11 +584,12 @@ static void live_all(int none)
 {
     const struct dvp_pic *k = before();
 
-    if (!pixels || st.mode != PIC_LIVE || !pict)
+    if (!pict)
         return;
     for (int i = 0; i < pict->cols * pict->rows; i++)
         live_tile(k && !pict->at[i] ? k : pict, i, none);
     watchdog_feed();
+    small_seq++;
     drawn();
 }
 
@@ -612,6 +628,7 @@ static int pict_open(const struct dvp_tile *t)
             live.name[0] = 0;
             live.about.when[0] = 0;
             live.on = 1;
+            live_id++;
             live_facts();
             live_all(NO_TILE);
             return 1;
@@ -721,10 +738,9 @@ static void pict_data(const uint8_t *p, int n)
             live.x = t.x;
             live.y = t.y;
             live_facts();
-            if (pixels && st.mode == PIC_LIVE) {
-                live_tile(pict, t.y * pict->cols + t.x, -1);
-                drawn();
-            }
+            live_tile(pict, t.y * pict->cols + t.x, -1);
+            small_seq++;
+            drawn();
         }
     }
 }

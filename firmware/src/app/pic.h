@@ -46,6 +46,8 @@ enum { PIC_V_NONE, PIC_V_BUSY, PIC_V_IMAGE, PIC_V_TEXT, PIC_V_FAILED };
 #define PIC_H      224
 #define PIC_LIVE_W 320                  /* the live picture: 160 x 120 twice as big, 640 x 480 half */
 #define PIC_LIVE_H 240
+#define PIC_SMALL_W 80                  /* the one of the main screen (pic_alert_ui.h) */
+#define PIC_SMALL_H 60
 #define PIC_THUMB_N 6                   /* the history's */
 #define PIC_THUMB_W 120
 #define PIC_THUMB_H 90
@@ -94,6 +96,8 @@ struct pic_status {
     int live_w, live_h, live_quality;
     int live_x, live_y;                 /* the tile last heard */
     char live_name[13];                 /* its file, once kept */
+    unsigned live_id;                   /* moves on with each one begun, also the rest of one */
+    unsigned small_seq;                 /* moves on when pic_small() is drawn in */
     /* PIC_VIEW */
     unsigned view_seq;                  /* moves on with each one done */
     int view;                           /* PIC_V_* */
@@ -122,6 +126,8 @@ int pic_list(int i, struct pic_file *out);      /* the @i-th: 0, or -1 */
 /* the buffer, or 0; valid until PIC_CLOSE is asked. PIC_VIEW: rows of
  * PIC_W, the picture amid them; PIC_LIVE: rows of PIC_LIVE_W */
 const uint16_t *pic_pixels(void);
+/* the picture coming in, or the last one, PIC_SMALL_W x PIC_SMALL_H: always there */
+const uint16_t *pic_small(void);
 const uint16_t *pic_thumb_pixels(int i);        /* PIC_THUMBS: rows of PIC_THUMB_W */
 const char *pic_view_text(void);        /* PIC_V_TEXT, PIC_V_FAILED */
 void pic_poll(void);                    /* the remote task */

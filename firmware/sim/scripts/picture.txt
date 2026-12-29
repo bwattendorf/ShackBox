@@ -31,3 +31,30 @@ shot pic07_moved.png
 ui touch 440 45
 wait 800
 shot pic08_back.png
+
+# the main screen: another one comes in (Picture Alert)
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+wait 9000
+dvraw src/tests/data/dvpic/id52_25.dvraw 0 50
+wait 200
+shot pic09_alert.png
+ui open SET
+wait 600
+shot pic10_mark.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+dvraw src/tests/data/dvpic/id52_25.dvraw 50 100
+wait 500
+shot pic11_alert_whole.png
+wait 9000
+shot pic12_mark_stays.png
+ui touch 327 11
+wait 900
+shot pic13_opened.png

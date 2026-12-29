@@ -82,7 +82,9 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 990..991 | job 05 (`pad_j05r`): reserved, 0 | rc1-05-pskrep-lists (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 | 992..998 | SCOPE SET (`scope_look`, `ui/scope_look.h` `SLK_*`), a byte each: color gain (-4..8), waterfall speed, palette, spectrum height, average, trace, peak hold; 0 as it always was, a value out of range the default | rc.3 (2026-12-28) | 0 (`test_settings` `test_job_block`) |
 | 999..999 | cross-band split (`split_xband`, `drivers/txfreq.h`): `5A` ON, `5B` TRACK, anything else OFF | rc.3 |
-| 1000..1003 | kept for job 08 of docs/cloud/RC1_JOBS.md (`pad_j08`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 1000..1000 | the battery pack (`batt_pack`, app/battery_est.h): 0 BP-272, 1 BP-307 | rc.3 | 0 (`test_settings` `test_job_block`) |
+| 1001..1001 | SET > Function > Picture Alert (`pic_alert`, app/pic_alert_ui.h; read as 932, `ca_set_of`): exactly `CA_SAVED_OFF` 0xA0 OFF, exactly `CA_SAVED_QUIET` 0xA1 shown without the beep, anything else ON. The screen and the speaker only, never transmits | rc.3 | 0: ON (`test_settings` `test_pic_alert_byte`) |
+| 1002..1003 | free (`pad_j08`): saved as 0 | b4-stockrest (2026-12-26) | 0 |
 | 1004..1007 | `pad_j09` (job 09, Presets): not used. Presets, including their mode settings, live in `\SHACKBOX\CONFIG\PRESETS.TXT` on the card, not in the settings; this stays 0 | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 | 1008..1011 | kept for job 10 of docs/cloud/RC1_JOBS.md (`pad_j10`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 | 1012..1012 | `aprs_map`: the APRS page opens on its map, 1, else on the list (`aprs_map_card.c`, console `aprs map on\|off`); until rc.3 the street map behind the radar, 1 ON | cloud/rc1-11-street-map (2026-12-26) | 0 (`test_settings` `test_job_block`) |

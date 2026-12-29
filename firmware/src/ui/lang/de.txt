@@ -884,6 +884,7 @@ PIC_STANDARD=Standard
 PIC_HIGH=Hoch
 PIC_RECEIVING=Empfang
 PIC_NO_MEMORY_TO_SHOW=Zu wenig Speicher zum Anzeigen: Bilder werden trotzdem bewahrt
+PIC_MARK=PIC
 
 # src/app/dvmem_ui.c
 DVMEM_RPT_SEE_CARD_MD=%s: siehe docs/card.md für die Zeilen
@@ -2286,6 +2287,7 @@ RADIO_DUP=DUP
 RADIO_REV=REV
 MENU_AUTO_REPEATER=Auto-Relais
 MENU_DUPLEX_OFFSET=Duplex-Ablage
+MENU_PICTURE_ALERT=Bild-Hinweis
 
 # src/app/upd_view.c, upd_ui.c: SET > Online Update (upd_view.h)
 UPD_L_RUNNING=Läuft

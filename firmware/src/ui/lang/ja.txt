@@ -292,6 +292,7 @@ MENU_CALL_LOOKUP_NOTE=コール検索 ON: 局情報の「検索」で、その1�
 MENU_NEEDED_MARKS=必要局マーク
 MENU_NEEDED_SOUND=必要局アラート
 MENU_CALL_ALERT=コールアラート
+MENU_PICTURE_ALERT=画像通知
 MENU_NEEDED_AWARDS=対象アワード
 MENU_NEEDED_AWARDS_ROW=アワード選択
 MENU_SOFT=ソフト
@@ -1322,6 +1323,7 @@ PIC_STANDARD=標準
 PIC_HIGH=高
 PIC_RECEIVING=受信中
 PIC_NO_MEMORY_TO_SHOW=メモリ不足で表示できません: 画像は保存されます
+PIC_MARK=PIC
 DVMEM_RPT_SEE_CARD_MD=%s: 行の書き方は docs/card.md
 
 # src/app/dvmem_ui.c

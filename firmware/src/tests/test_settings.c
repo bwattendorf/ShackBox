@@ -2151,6 +2151,35 @@ static void test_tuner_bytes(void)
     CHECK_EQ(s.tuner_power, 0);
 }
 
+/* SET > Function's Picture Alert (byte 1001, app/pic_alert_ui.h): ON in
+ * every older file; each value kept, the battery pack beside it untouched */
+static void test_pic_alert_byte(void)
+{
+    static const uint8_t saved[] = { CA_SAVED_OFF, CA_SAVED_QUIET, 0, 0xFF };
+    static const int read_as[] = { CA_SET_OFF, CA_SET_QUIET, CA_SET_ON, CA_SET_ON };
+    struct settings s;
+
+    CHECK_EQ((int)offsetof(struct settings, pic_alert), 1001);
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.pic_alert, 0);
+    for (unsigned i = 0; i < sizeof saved; i++) {
+        s.pic_alert = saved[i];
+        s.batt_pack = 1;
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.pic_alert, saved[i]);
+        CHECK_EQ(ca_set_of(s.pic_alert), read_as[i]);
+        CHECK_EQ(s.batt_pack, 1);
+        CHECK(s.tx_enable != 0xA7);
+    }
+}
+
 static void test_call_alert_byte(void)
 {
     static const int sizes[] = { 0, 344, 728, 860, 930, 932, 933, 972 };
@@ -4590,6 +4619,7 @@ int main(void)
     make_card();
     test_needed_bytes();
     test_call_alert_byte();
+    test_pic_alert_byte();
     make_card();
     test_tuner_bytes();
     make_card();

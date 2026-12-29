@@ -695,6 +695,11 @@ int pic_ui_back(void)
     return 1;
 }
 
+int pic_ui_shown(void)
+{
+    return p.root != 0;
+}
+
 void pic_ui_closed(void)
 {
     lv_image_cache_drop(&p.live_dsc);

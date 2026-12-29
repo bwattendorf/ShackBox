@@ -284,6 +284,7 @@ MENU_CALL_LOOKUP_NOTE=Call Lookup ON: LOOK UP on a station's page asks QRZ, then
 MENU_NEEDED_MARKS=Needed Marks
 MENU_NEEDED_SOUND=Needed Sound
 MENU_CALL_ALERT=Call Alert
+MENU_PICTURE_ALERT=Picture Alert
 MENU_NEEDED_AWARDS=Awards I Flag
 MENU_NEEDED_AWARDS_ROW=Awards to Flag
 MENU_SOFT=SOFT
@@ -1312,6 +1313,7 @@ PIC_STANDARD=Standard
 PIC_HIGH=High
 PIC_RECEIVING=Receiving
 PIC_NO_MEMORY_TO_SHOW=Not enough memory to show pictures: they are kept all the same
+PIC_MARK=PIC
 
 # src/app/dvmem_ui.c
 DVMEM_RPT_SEE_CARD_MD=%s: see docs/card.md for its lines
