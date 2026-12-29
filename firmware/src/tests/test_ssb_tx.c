@@ -19,6 +19,7 @@
 #include "../dsp/txsrc.c"
 #include "../dsp/cwkey.c"
 #include "../dsp/fmath.c"
+#include "../dsp/txeq.c"
 #include "../dsp/tx.c"
 
 /* tx.c's ALC peak now (the 6F word's), where a local "peak" hides it */
@@ -731,6 +732,142 @@ static void alc(void)
     tx_peak(0x6F000000);
 }
 
+/* ---------------------------------------------------------- wide SSB, the equaliser (#165) */
+
+/* a microphone tone at @f (1/40 of full scale after MIC_GAIN), dB of its |z| */
+static double mic_db(int mode, double f)
+{
+    tx_test(0x7E000000);
+    tx_run(mode, 0.025 / MIC_GAIN, f, 0.0, 0.0, 9600);
+    return db(amp(mode == RX_LSB ? -f : f));
+}
+
+static void wide(int byte, double hi)
+{
+    double ref, f, w = 0.0, opp, worst = -200.0, at = 0.0, inner = -200.0;
+    int lsb;
+
+    tx_tbw(0x22000000 | byte);
+    for (lsb = 0; lsb < 2; lsb++) {
+        int mode = lsb ? RX_LSB : RX_USB;
+
+        ref = tone_at(mode, 1500.0, 0);
+        for (f = 100.0; f <= hi + 1.0; f += 100.0) {
+            double a = db(tone_at(mode, f, &opp) / ref), o = db(opp / ref);
+
+            w = fmax(w, fabs(a));
+            if (o > worst) {
+                worst = o;
+                at = f;
+            }
+            if (f >= 400.0)
+                inner = fmax(inner, o);
+        }
+        CHECK(db(tone_at(mode, hi + 500.0, 0) / ref) < -60.0);
+        CHECK(db(tone_at(mode, hi + 1000.0, 0) / ref) < -75.0);
+    }
+    printf("wide TBW %02X 100..%.0f Hz: flat to %.2f dB; opposite sideband worst %.1f dBc at %.0f Hz, %.1f from 400 Hz up; %.1f dB at %.0f Hz\n",
+           byte, hi, w, worst, at, inner, db(tone_at(RX_USB, hi + 300.0, 0) / ref), hi + 300.0);
+    CHECK(w < 1.2);
+    CHECK(worst < -30.0);
+    CHECK(inner < -60.0);
+    /* DSB, the ARM's sound and a forced modulator: WIDE's 2900 Hz, no wider */
+    ref = tone_at(RX_DSB, 1500.0, 0);
+    CHECK(fabs(db(tone_at(RX_DSB, 2800.0, 0) / ref)) < 1.0);
+    CHECK(db(tone_at(RX_DSB, 3500.0, 0) / ref) < -60.0);
+    tx_source(4);
+    ref = tone_at(RX_USB, 1500.0, 0);
+    CHECK(db(tone_at(RX_USB, 3500.0, 0) / ref) < -60.0);
+    tx_source(0);
+    tx_force(0x74000000 | RX_LSB);      /* (USB's code is 0: not a force) */
+    ref = tone_at(RX_LSB, 1500.0, 0);
+    CHECK(db(tone_at(RX_LSB, 3500.0, 0) / ref) < -60.0);
+    tx_force(0x74000000);
+}
+
+static double eq_want(int band, double dB, double f)
+{
+    double A = pow(10.0, dB / 40.0), w0 = 2 * M_PI * txeq_hz[band] / 48000, al = sin(w0) / 2.8, w = 2 * M_PI * f / 48000;
+    double b0 = 1 + al * A, b1 = -2 * cos(w0), b2 = 1 - al * A, a0 = 1 + al / A, a2 = 1 - al / A;
+    double nr = b0 + b1 * cos(w) + b2 * cos(2 * w), ni = b1 * sin(w) + b2 * sin(2 * w);
+    double dr = a0 + b1 * cos(w) + a2 * cos(2 * w), di = b1 * sin(w) + a2 * sin(2 * w);
+
+    return 10 * log10((nr * nr + ni * ni) / (dr * dr + di * di));
+}
+
+static void equaliser(void)
+{
+    static const double fs[] = { 160, 300, 500, 800, 1200, 1800, 2600, 3600, 4700 };
+    double flat[9], worst = 0.0, peak;
+    int k, b, g;
+
+    tx_tbw(0x22000021);
+    for (k = 0; k < 9; k++)
+        flat[k] = mic_db(RX_USB, fs[k]);
+    /* gains set but not on: nothing changes, no section runs */
+    for (b = 0; b < TXEQ_BANDS; b++)
+        txeq_word(0x5E010000 | b << 8 | 24);
+    CHECK_EQ(run_n, 0);
+    CHECK(fabs(mic_db(RX_USB, 800.0) - flat[3]) < 1e-4);   /* (the high-pass's old state) */
+    /* refused: a band or a gain out of range, another op */
+    txeq_word(0x5E010A18);
+    txeq_word(0x5E010000 | 3 << 8 | 25);
+    txeq_word(0x5E010000 | 3 << 8 | (-25 & 0xFF));
+    txeq_word(0x5E020300);
+    CHECK_EQ(want_g[3], 24);
+    /* every band alone, at -12, +6 and +12 dB, against the exact curve */
+    txeq_word(0x5E000001);
+    for (b = 0; b < TXEQ_BANDS; b++)
+        for (g = -24; g <= 24; g += g < 0 ? 36 : 12) {
+            for (k = 0; k < TXEQ_BANDS; k++)
+                txeq_word(0x5E010000 | k << 8 | (k == b ? g & 0xFF : 0));
+            for (k = 0; k < 9; k++)
+                worst = fmax(worst, fabs(mic_db(RX_USB, fs[k]) - flat[k] - eq_want(b, 0.5 * g, fs[k])));
+        }
+    printf("equaliser: every band at -12, +6, +12 dB: within %.3f dB of the exact curve\n", worst);
+    CHECK(worst < 0.05);
+    /* the ARM's sound never through it */
+    tx_source(4);
+    txeq_word(0x5E010000 | 4 << 8 | 24);
+    peak = tx_run(RX_USB, 0.1, 1200.0, 0.0, 0.0, 9600);
+    CHECK(fabs(db(amp(1200.0) / (0.1 * PEAK))) < 0.6);
+    tx_source(0);
+    /* everything at +12 dB, the microphone far over full scale: never over
+     * the ceiling, nothing outside the passband that the limiter alone does not make */
+    for (b = 0; b < TXEQ_BANDS; b++)
+        txeq_word(0x5E010000 | b << 8 | 24);
+    peak = tx_run(RX_USB, 4.0 / MIC_GAIN, 700.0, 4.0 / MIC_GAIN, 1900.0, 9600);
+    CHECK(peak <= PEAK * (1.0 + 1e-6));
+    {
+        double ref = fmax(amp(700.0), amp(1900.0)), out = 0.0, f;
+
+        for (f = 6000.0; f < 20000.0; f += 50.0)
+            out = fmax(out, amp(f));
+        for (f = 1500.0; f < 20000.0; f += 50.0)
+            out = fmax(out, amp(-f));
+        printf("equaliser: all +12 dB, two tones 12 dB over: peak / ceiling %.6f, outside the passband %.1f dBc\n",
+               peak / PEAK, db(out / ref));
+        CHECK(db(out / ref) < -55.0);
+    }
+    /* taken at a transmission's start only */
+    tx_off();
+    {
+        float i, q;
+        int n = run_n;
+
+        tx_frame(1, RX_USB, 0.0f, &i, &q);
+        txeq_word(0x5E000000);
+        tx_frame(1, RX_USB, 0.0f, &i, &q);
+        CHECK_EQ(run_n, n);
+        tx_off();
+        tx_frame(1, RX_USB, 0.0f, &i, &q);
+        CHECK_EQ(run_n, 0);
+    }
+    for (b = 0; b < TXEQ_BANDS; b++)
+        txeq_word(0x5E010000 | b << 8);
+    tx_tbw(0x22000019);
+}
+
 int main(void)
 {
     window_make();
@@ -739,6 +876,10 @@ int main(void)
     two_tone(700.0, 1900.0, -100.0, -100.0);
     two_tone(1000.0, 1300.0, -45.0, -55.0);
     tbw();
+    wide(0x20, 4000.0);
+    wide(0x21, 5000.0);
+    tx_tbw(0x22000019);
+    equaliser();
     source_fades();
     source_tx();
     alc();

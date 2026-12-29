@@ -29,6 +29,7 @@
 #include "../dsp/txsrc.c"
 #include "../dsp/cwkey.c"
 #include "../dsp/fmath.c"
+#include "../dsp/txeq.c"
 #include "../dsp/tx.c"
 #include "../dsp/tonesq.h"
 

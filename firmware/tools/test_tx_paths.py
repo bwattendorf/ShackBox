@@ -3385,8 +3385,9 @@ def main():
     i_comp, i_lim = ssb.find("compress("), ssb.find("lim_run(")
     ok(0 <= i_comp < ssb.find("lp_run(") and i_comp < i_lim,
        "dsp/tx.c SSB: COMP before the TBW's filter and the limiter")
-    ok(re.search(r"if\s*\(comp_on && from_mic\)\s*a\s*=\s*compress\(a\)", ssb) is not None,
-       "dsp/tx.c SSB: COMP on the microphone's audio only")
+    ok(re.search(r"else if\s*\(from_mic\)\s*\{\s*a\s*=\s*txeq_run\(a\);[^\n]*\s*if\s*\(comp_on\)\s*a\s*=\s*compress\(a\);[^}]*\}", ssb)
+       is not None and ssb.count("compress(") == 1 and dsp_tx.count("txeq_run(") == 1,
+       "dsp/tx.c SSB: the equaliser (#165), then COMP, on the microphone's audio only")
     ok(re.search(r"2\.0f \* peak \*", ssb) is not None, "dsp/tx.c SSB: scaled to the ALC's peak")
     am = re.search(r"case RX_AM:(.*?)break;", dsp_tx, re.S)
     am = am.group(1) if am else ""

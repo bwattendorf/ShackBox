@@ -626,24 +626,28 @@ int tx_guard_held(void)
 #define HF_TOP  30000000u
 
 static volatile uint8_t dsb;            /* DSB chosen: tx_guard_set_dsb, below */
+static volatile int ssb_wide;           /* wide SSB's high edge, Hz; 0 not wide: tx_guard_set_ssb_wide, below */
 
 int tx_guard_emission(int mode, int digital, uint32_t hz, int32_t *lo, int32_t *hi)
 {
     int both = !TX_GUARD_HF_SIDEBAND_CHECKED && hz < HF_TOP;
+    int w = SSB_W, wide = ssb_wide;
 
     if (digital && !RADIO_MODE_DV(mode) && mode != RADIO_WFM && mode != RADIO_FM)
         mode = mode == RADIO_LSB ? RADIO_LSB : RADIO_USB;
     if (dsb && (mode == RADIO_LSB || mode == RADIO_USB))
         both = 1;                       /* DSB: both sidebands, every band */
+    if (wide && !digital && !dsb && (mode == RADIO_LSB || mode == RADIO_USB))
+        w = wide + 500;                 /* the microphone only (dsp/tx.c) */
     switch (mode) {
     case RADIO_FDV:
     case RADIO_USB:
-        *lo = both ? -SSB_W : 0;
-        *hi = SSB_W;
+        *lo = both ? -w : 0;
+        *hi = w;
         return 0;
     case RADIO_LSB:
-        *lo = -SSB_W;
-        *hi = both ? SSB_W : 0;
+        *lo = -w;
+        *hi = both ? w : 0;
         return 0;
     case RADIO_CW:
     case RADIO_CWR:
@@ -1372,6 +1376,21 @@ int tx_guard_rx_only_mode(int mode)
 void tx_guard_set_dsb(int on)
 {
     dsb = on != 0;
+}
+
+/* wide SSB (tx_guard.h). The value is above tx_guard_emission */
+void tx_guard_set_ssb_wide(int hz)
+{
+    if (hz != 4000 && hz != 5000)
+        hz = 0;
+    if (hz < ssb_wide && st.keyed)
+        return;                         /* the SHARC keeps its width to the end */
+    ssb_wide = hz;
+}
+
+int tx_guard_ssb_wide(void)
+{
+    return ssb_wide;
 }
 
 int tx_guard_dsb(void)
@@ -2640,6 +2659,7 @@ void tx_guard_init(void)
     release_fpga = 0;
     rx_only = 0;
     dsb = 0;
+    ssb_wide = 0;
     rx_page = 0;
     memset((void *)&cp, 0, sizeof cp);
     fdv_open = GEN_TX_BENCH_FDV;

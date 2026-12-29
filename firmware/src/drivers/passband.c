@@ -115,11 +115,16 @@ void passband_rf(int lo, int hi, int lower, int bfo, int *rf_lo, int *rf_hi)
     }
 }
 
+int passband_tbw_wide_hz(int tbw)
+{
+    return tbw == PASSBAND_TBW_4K ? 4000 : tbw == PASSBAND_TBW_5K ? 5000 : 0;
+}
+
 uint32_t passband_tbw_word(uint32_t w, int tbw)
 {
-    static const uint8_t byte[3] = { 0x13, 0x19, 0x1C };
+    static const uint8_t byte[5] = { 0x13, 0x19, 0x1C, 0x20, 0x21 };
 
-    if (tbw < PASSBAND_TBW_WIDE || tbw > PASSBAND_TBW_NAR)
+    if (tbw < PASSBAND_TBW_WIDE || tbw > PASSBAND_TBW_5K)
         tbw = PASSBAND_TBW_MID;
     return (w & 0xFFFFFF00u) | byte[tbw];
 }
@@ -129,6 +134,11 @@ void passband_tbw_edges(uint32_t w, int *lo, int *hi)
     static const int lo_hz[4] = { 100, 200, 300, 500 }, hi_hz[4] = { 2500, 2700, 2800, 2900 };
     int b = (int)(w & 0xFF);
 
+    if (b == 0x20 || b == 0x21) {
+        *lo = 100;
+        *hi = b == 0x20 ? 4000 : 5000;
+        return;
+    }
     if ((b & 0xF0) != 0x10)
         b = 0x19;                       /* MID, as tx.c */
     *lo = lo_hz[(b >> 2) & 3];

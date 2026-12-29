@@ -732,6 +732,14 @@ void tx_guard_set_rx_only(int on);
 int tx_guard_rx_only(void);
 int tx_guard_rx_only_mode(int mode);
 void tx_guard_set_dsb(int on);
+/* Wide SSB (#165): the microphone's SSB up to @hz (4000 or 5000; 0, or
+ * anything else, not wide). Its emission is then counted 500 Hz past
+ * that (dsp/tx.c is 60 dB down there, tests/test_ssb_tx.c), so the
+ * whole of it stays in the band. DSB, FreeDV and the data modes are
+ * never sent wide and count as before. radio.c's filter_words only.
+ * While a transmission is on it may only grow. 0 at power-on. */
+void tx_guard_set_ssb_wide(int hz);
+int tx_guard_ssb_wide(void);
 int tx_guard_dsb(void);
 int tx_guard_dsb_mode(int mode);
 

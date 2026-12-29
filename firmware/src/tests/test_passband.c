@@ -191,6 +191,20 @@ static void tbw(void)
     passband_tbw_edges(0x2200001Cu, &lo, &hi);
     CHECK_EQ(lo, 500);
     CHECK_EQ(hi, 2500);
+    /* wide SSB (#165) */
+    CHECK_EQ(passband_tbw_word(0x22010113u, PASSBAND_TBW_4K), 0x22010120u);
+    CHECK_EQ(passband_tbw_word(0x22010113u, PASSBAND_TBW_5K), 0x22010121u);
+    CHECK_EQ(passband_tbw_word(0x22010113u, PASSBAND_TBW_5K + 1), 0x22010119u);
+    for (int t = -1; t < 7; t++)
+        CHECK_EQ(passband_tbw_wide_hz(t), t == PASSBAND_TBW_4K ? 4000 : t == PASSBAND_TBW_5K ? 5000 : 0);
+    passband_tbw_edges(0x22000020u, &lo, &hi);
+    CHECK_EQ(lo, 100);
+    CHECK_EQ(hi, 4000);
+    passband_tbw_edges(0x22000021u, &lo, &hi);
+    CHECK_EQ(lo, 100);
+    CHECK_EQ(hi, 5000);
+    passband_tbw_edges(0x22000022u, &lo, &hi);  /* no such one: MID */
+    CHECK_EQ(hi, 2700);
     passband_tbw_edges(0x22000000u, &lo, &hi);  /* no bit 4: MID */
     CHECK_EQ(lo, 300);
     CHECK_EQ(hi, 2700);
