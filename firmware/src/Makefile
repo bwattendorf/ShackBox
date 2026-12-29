@@ -1081,6 +1081,9 @@ export TEST_SRC_scanner_auto := $(TEST_SRC_dv_area) app/scanner_found.c
 export TEST_SRC_dv_tx_air := $(TEST_SRC_dv_area)
 TESTS += dv_feed_air
 export TEST_SRC_dv_feed_air := $(TEST_SRC_dv_area)
+# test_dmr_rpt: a DMR repeater woken up, its slot clock, when we may send (not called by the radio yet)
+TESTS += dmr_rpt
+export TEST_SRC_dmr_rpt := modes/dmr_rpt.c modes/dmr_l2.c modes/crc.c
 # test_dmr_priv: an encrypted DMR call in the radio's receiver (modes/dmr.c,
 # #included): no frame of it to the vocoder or the hotspot, whatever is lost
 TESTS += dmr_priv
