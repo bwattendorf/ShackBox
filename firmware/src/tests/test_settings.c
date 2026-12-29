@@ -3954,8 +3954,9 @@ static void test_job_block(void)
     CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j13r, 3);
     /* job 14's line: 4 m Transmit (drivers/tx_guard.h tx_guard_set_4m) */
     CHECK_EQ((int)offsetof(struct settings, m4_on), AT + 52);
-    CHECK_EQ((int)offsetof(struct settings, pad_j14r), AT + 53);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j14r, 3);
+    CHECK_EQ((int)offsetof(struct settings, upd_beta), AT + 53);
+    CHECK_EQ((int)offsetof(struct settings, pad_j14r), AT + 54);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j14r, 2);
     AT_JOB(15);
     CHECK_EQ((int)offsetof(struct settings, tx_delay), AT + 4 * 15);    /* job 16: TX Delay */
     CHECK_EQ((int)sizeof ((struct settings *)0)->tx_delay, 3);

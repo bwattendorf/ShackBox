@@ -79,6 +79,19 @@ void watchdog_feed(void);
 volatile uint32_t card_opens;
 #include "../../app/upd_run.c"
 
+/* SET > Online Update's BETA BUILDS, and the folder CHECK and DOWNLOAD read */
+uint8_t unit_beta;
+void settings_read(size_t off, void *dst, size_t n)
+{
+    *(uint8_t *)dst = off == offsetof(struct settings, upd_beta) && n == 1 ? unit_beta : 0xEE;
+}
+
+int unit_folder(void);
+int unit_folder(void)
+{
+    return net.channel;
+}
+
 struct gps_state gps;
 int unit_tx_on, unit_restarts;
 int unit_card_work, unit_worked, unit_keyed;      /* tx_guard_card_work: now; times said */

@@ -61,7 +61,8 @@ def main(argv=None):
     ap.add_argument("zip", help="a release zip from firmware/tools/make_release.py")
     ap.add_argument("--seq", type=int, required=True, help="this release's number (each one higher)")
     ap.add_argument("--min-seq", type=int, required=True, help="the oldest release that may update to it")
-    ap.add_argument("--channel", choices=("release", "beta"), required=True)
+    ap.add_argument("--channel", choices=("release", "beta", "test"), required=True,
+                    help="the folder; test: the beta builds, for radios with BETA BUILDS ON")
     ap.add_argument("--model", default="IC-705",
                     help="the radio model this release is for (M1; default IC-705)")
     ap.add_argument("--notes", help="one line the radio's page shows (1-64 ASCII characters)")
@@ -80,7 +81,10 @@ def main(argv=None):
     # channel folder's own manifest (an in-place replace) and, for the
     # normal move-aside flow, a --prev manifest.
     out = Path(a.out) / a.channel
-    for label, where in (("the one in %s" % out, out / "MANIFEST.TXT"), ("--prev", Path(a.prev) if a.prev else None)):
+    # The numbers are one line over every folder: a beta build must be newer
+    # than the release it is tried after, and the next release than the beta.
+    said = [("the one in %s" % (Path(a.out) / c), Path(a.out) / c / "MANIFEST.TXT") for c in ("release", "beta", "test")]
+    for label, where in said + [("--prev", Path(a.prev) if a.prev else None)]:
         if where is None:
             continue
         if where.is_dir():
@@ -98,7 +102,8 @@ def main(argv=None):
                 except ValueError:
                     prev_seq = None
                 break
-        if prev_seq is not None and a.seq <= prev_seq:
+        same_ok = a.channel == "test" and str(out) not in label and label != "--prev"    # the release itself
+        if prev_seq is not None and (a.seq < prev_seq or (a.seq == prev_seq and not same_ok)):
             print("site_update: refused, nothing written: --seq %d is not higher than %s (seq %d); "
                   "each release's number must go up" % (a.seq, label, prev_seq), file=sys.stderr)
             return 2
@@ -130,7 +135,7 @@ def main(argv=None):
         if len(z) < len(d):             # is checked against the signed manifest, so it is not listed there
             (out / (n + ".DFZ")).write_bytes(z)
     cmd = [str(sign), "manifest", "--dir", str(out), "--seq", str(a.seq), "--version", version,
-           "--channel", a.channel, "--model", a.model, "--min-seq", str(a.min_seq),
+           "--channel", "beta" if a.channel == "test" else a.channel, "--model", a.model, "--min-seq", str(a.min_seq),
            "--out", str(out / "MANIFEST.TXT")]
     if a.notes:
         cmd += ["--notes", a.notes]

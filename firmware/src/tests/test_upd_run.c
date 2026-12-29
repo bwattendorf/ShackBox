@@ -24,6 +24,8 @@ int test_update_main(int argc, char **argv);
 
 extern uint8_t *unit_keys;
 extern uint32_t unit_seq;
+extern uint8_t unit_beta;
+int unit_folder(void);
 extern int unit_tx_on, unit_restarts, unit_heap_short, unit_card_work, unit_worked, unit_keyed;
 void unit_power_off(void);
 int unit_holds_work(void);
@@ -586,6 +588,36 @@ static void test_confirm(void)
         up(5, 1, 1);                    /* it comes to life */
         CHECK_EQ(on_card(SDP_UPD_TRIAL), 0);
     }
+}
+
+/* BETA BUILDS: OFF as delivered, the running release's folder is read; ON,
+ * the beta builds'; a damaged byte is OFF; and an offer held keeps its own
+ * folder until the next CHECK */
+static void r1_card(int record, int seq);
+static void test_beta_folder(void)
+{
+    static const uint8_t bytes[] = { 0, 1, 2, 0xFF };
+
+    r1_card(1, 0);
+    net_serve(&r2);
+    upd_end();
+    unit_seq = 1;
+    radio_vd_mv = 7400;
+    for (unsigned i = 0; i < sizeof bytes; i++) {
+        unit_beta = bytes[i];
+        CHECK_EQ(upd_run_beta(), i == 1);
+        CHECK_EQ(upd_run_ask(UPR_CHECK, 0), 0);
+        unit_run_all(0);
+        CHECK_EQ(unit_folder(), i == 1 ? 2 : 1);
+    }
+    unit_beta = 1;                      /* switched, but not checked */
+    CHECK_EQ(upd_run_ask(UPR_GET, 0), 0);
+    unit_run_all(0);
+    CHECK_EQ(unit_folder(), 1);
+    CHECK_EQ(upd_run_result(), 0);
+    unit_beta = 0;
+    power_on();
+    no_faults();
 }
 
 /* a new version installed while the one before is still watched, and the
@@ -1609,6 +1641,7 @@ int main(void)
     PART(test_count_left());
     PART(test_confirm());
     PART(test_two_trials());
+    PART(test_beta_folder());
     PART(test_lost_writes(0, 0));
     PART(test_lost_writes(0, 1));
     PART(test_lost_writes(1, 0));

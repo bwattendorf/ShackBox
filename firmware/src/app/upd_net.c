@@ -398,7 +398,7 @@ void upd_net_close(void *ctx)
 
 static void folder(const struct upd_net *n, char *out, int room, const char *file)
 {
-    format(out, room, UPD_NET_DIR "%s/%s", n->channel ? "beta" : "release", file);
+    format(out, room, UPD_NET_DIR "%s/%s", n->channel == UPD_NET_TEST ? "test" : n->channel ? "beta" : "release", file);
 }
 
 int upd_net_manifest(void *ctx, uint8_t *buf, uint32_t room, uint32_t *len)

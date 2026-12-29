@@ -43,5 +43,9 @@ out=$(sh "$T/repo/tools/sign_update.sh" 0.6.0-beta.3 2>&1); check $? "good: $out
 $S verify --pub "$T/keys/t.pub" --dir "$D" "$D/MANIFEST.TXT" >/dev/null; check $? "good: verifies"
 printf '%s' "$out" | grep -q "$(sed -n 2p "$T/keys/t.secret" 2>/dev/null | cut -c1-16)X" ; [ $? -ne 0 ]; check $? "good: secret not printed"
 out=$(sh "$T/repo/tools/sign_update.sh" 0.6.0-beta.3 2>&1); [ $? -ne 0 ] && printf '%s' "$out" | grep -q "already signed"; check $? "signs only once"
+# the beta builds' folder: the manifest's word is beta
+mkdir -p "$T/repo/site/update/test"; cp -r "$D/IC-705" "$T/repo/site/update/test/"; cp "$T/unsigned" "$T/repo/site/update/test/MANIFEST.TXT"
+out=$(sh "$T/repo/tools/sign_update.sh" 0.6.0-beta.3 test 2>&1); check $? "test folder: $out"
+$S verify --pub "$T/keys/t.pub" --dir "$T/repo/site/update/test" "$T/repo/site/update/test/MANIFEST.TXT" >/dev/null; check $? "test folder: verifies"
 echo "test_sign_update: $pass passed, $fail failed"
 [ $fail = 0 ]

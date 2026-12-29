@@ -13,6 +13,7 @@
  * stand-in whose signature has drifted from shackbox_update.h, and a new
  * sbx_upd_* the firmware starts to call shows up as a link error here
  * (add its stand-in) rather than silently. */
+#include "settings.h"
 #include <string.h>
 #include "shackbox_update.h"
 
@@ -298,4 +299,13 @@ int upd_run_channel(void)
 int upd_run_keys(void)
 {
     return 1;
+}
+
+/* BETA BUILDS: the setting, as app/upd_run.c reads it */
+int upd_run_beta(void)
+{
+    uint8_t on = 0;
+
+    SETTINGS_FIELD(upd_beta, &on);
+    return on == 1;
 }

@@ -36,10 +36,11 @@ export PATH="$HOME/.cargo/bin:$PATH"
 
 die() { echo "sign_update: $*" >&2; exit 1; }
 
-[ $# -ge 1 ] || die "usage: sh tools/sign_update.sh VERSION [beta|release]"
+[ $# -ge 1 ] || die "usage: sh tools/sign_update.sh VERSION [beta|release|test]"
 want_version=$1
 channel=${2:-beta}
-case $channel in beta|release) ;; *) die "channel must be beta or release" ;; esac
+word=$channel                           # the manifest's own word; the beta builds (test) are of channel beta
+case $channel in beta|release) ;; test) word=beta ;; *) die "channel must be beta, release or test" ;; esac
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 dir="$repo/site/update/$channel"
@@ -71,7 +72,7 @@ grep -q '^sig ' "$man" && die "the manifest is already signed"
 got_version=$(sed -n 's/^version //p' "$man")
 got_channel=$(sed -n 's/^channel //p' "$man")
 [ "$got_version" = "$want_version" ] || die "the manifest is for version '$got_version', not '$want_version'"
-[ "$got_channel" = "$channel" ] || die "the manifest is for channel '$got_channel', not '$channel'"
+[ "$got_channel" = "$word" ] || die "the manifest is for channel '$got_channel', not '$word'"
 
 echo "About to sign site/update/$channel/MANIFEST.TXT:"
 grep -E '^(seq|version|channel|min-seq|notes) ' "$man" | sed 's/^/  /'

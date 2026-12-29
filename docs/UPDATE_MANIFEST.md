@@ -16,6 +16,9 @@ Only when the operator touches CHECK (no background check):
 
     https://shackbox.app/update/<channel>/MANIFEST.TXT     channel: release or beta
     https://shackbox.app/update/<channel>/<card path>      e.g. .../beta/IC-705/APP.BIN
+    https://shackbox.app/update/test/...                   the beta builds, read only while
+                                                           SET > Online Update > BETA BUILDS is ON;
+                                                           their manifest says "channel beta"
 
 HTTP/1.0 GET to shackbox.app port 443, `User-Agent: ShackBox`, nothing
 else about the radio or its owner. Redirects are followed only to

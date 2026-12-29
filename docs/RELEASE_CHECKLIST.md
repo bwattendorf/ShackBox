@@ -159,6 +159,12 @@ never in the repository, the site, a cloud machine or a chat.
    person signs each release.
 4. (Done by step 3.) By hand, the same check:
    `shackbox-sign verify --pub <the public key file> --dir site/update/beta site/update/beta/MANIFEST.TXT`.
+   **Beta builds** (BETA BUILDS ON, folder `site/update/test/`): the same
+   steps with `--channel test` and `sh tools/sign_update.sh X.Y.Z test`.
+   Only after the full test run, never with transmit code that has not had
+   its review and bench check, and signed by Bruce like a release. Numbers
+   are one line over all folders. **Lay every release into `test/` too**
+   (same number), or radios with BETA BUILDS ON stay on the older beta.
 5. Commit `site/update/beta/` and merge so the site deploys; then on a
    radio on Wi-Fi: SET > Online Update > CHECK shows the new version and
    its notes.

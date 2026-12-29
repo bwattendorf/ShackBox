@@ -116,6 +116,10 @@ void upd_run_leaving(void);
  * update_keys.h's, set by the release build (Makefile UPD_SEQ, UPD_CHANNEL) */
 uint32_t upd_run_seq(void);
 int upd_run_channel(void);
+/* BETA BUILDS (settings upd_beta, OFF as delivered): CHECK reads the beta
+ * builds' folder. They are signed with the same key and checked, installed
+ * and taken back as any release. */
+int upd_run_beta(void);
 /* the release keys built in (update_keys.h): 0 means nothing is accepted */
 int upd_run_keys(void);
 

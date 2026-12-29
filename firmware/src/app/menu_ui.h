@@ -47,6 +47,9 @@ void menu_ui_note(const char *text);
 /* a download that ended (upd_ui.c): @text, a key @open to its page, and CANCEL;
  * -1 another question is on the screen */
 int menu_ui_update_said(const char *text, const char *open);
+/* @text with a key @yes, which calls @on_yes, and CANCEL; -1 another
+ * question is on the screen */
+int menu_ui_yes(const char *text, const char *yes, void (*on_yes)(void));
 /* the same from any other task: @t (a text that stays) shown by the gui
  * task's next update */
 void menu_ui_note_ask(const char *t);

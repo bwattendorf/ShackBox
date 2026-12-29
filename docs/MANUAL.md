@@ -875,6 +875,17 @@ when you touch it:
 
 **Keep a card reader at hand**, in case a card fails during an update.
 
+**BETA BUILDS** (OFF as delivered) is for people who like to test. Turned
+ON, after a message you agree to, CHECK offers our beta builds: test
+versions made between releases, more often and less tested, so something may
+not work. They are signed, checked, installed and taken back like any
+release, and nothing installs until you touch INSTALL. To leave, turn it
+OFF. Then use GO BACK for the version you had before, or wait for the next
+release, which is newer than any beta build before it. DOWNLOAD also takes
+the last release over a newer beta build, if you ask for it. Please report
+what you find, with the "Running" line. Status: **PC-tested, radio check
+pending**.
+
 **The first minute.** A new version is on trial until it has run for about
 a minute with the screen and the radio working. You need do nothing.
 Switching off with POWER, restarting or opening an app is fine, but not

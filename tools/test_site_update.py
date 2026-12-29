@@ -103,12 +103,12 @@ def main():
            "a channel folder in use: refused: %s" % err.strip())
         # a bad zip: refused, nothing written
         bad = tsc.make_zip(d / "b.zip", files, sums_of=dict(files, **{"IC-705/APP.BIN": b"other"}))
-        status, err = run(bad, "--out", out, "--seq", 7, "--min-seq", 1, "--channel", "release")
+        status, err = run(bad, "--out", out, "--seq", 8, "--min-seq", 1, "--channel", "release")
         ok(status == 2 and not (out / "release").exists(), "a file not matching SHA256SUMS: refused: %s" % err.strip())
         # bad notes: shackbox-sign refuses, the folder taken away again
-        status, err = run(z, "--out", out, "--seq", 7, "--min-seq", 1, "--channel", "release", "--notes", "two  spaces")
+        status, err = run(z, "--out", out, "--seq", 8, "--min-seq", 1, "--channel", "release", "--notes", "two  spaces")
         ok(status == 2 and not (out / "release").exists(), "bad notes: refused, nothing left: %s" % err.strip())
-        status, err = run(z, "--out", out, "--seq", 7, "--min-seq", 9, "--channel", "release")
+        status, err = run(z, "--out", out, "--seq", 8, "--min-seq", 9, "--channel", "release")
         ok(status == 1, "--min-seq above --seq: refused")
         # L1: the release number must go up over the published one.
         out2 = d / "update2"
@@ -126,6 +126,17 @@ def main():
         ok(status == 2 and "not higher" in err, "L1 same seq vs --prev refused")
         status, err = run(z, "--out", out2, "--seq", 6, "--min-seq", 1, "--channel", "beta", "--prev", oldp)
         ok(status == 0, "L1 higher seq vs --prev accepted: %s" % err.strip())
+        # the beta builds' folder: a release may be laid there too, an older one not;
+        # the next release must be newer than the beta build
+        status, err = run(z, "--out", out2, "--seq", 5, "--min-seq", 1, "--channel", "test")
+        ok(status == 2 and "not higher" in err and not (out2 / "test").exists(), "beta build older than the release: refused")
+        status, err = run(z, "--out", out2, "--seq", 6, "--min-seq", 1, "--channel", "test")
+        ok(status == 0 and "\nchannel beta\n" in (out2 / "test/MANIFEST.TXT").read_text(), "the release in test/ too: %s" % err.strip())
+        (out2 / "test").rename(out2 / "test.old")
+        status, err = run(z, "--out", out2, "--seq", 7, "--min-seq", 1, "--channel", "test")
+        ok(status == 0, "a beta build: %s" % err.strip())
+        status, err = run(z, "--out", out2, "--seq", 7, "--min-seq", 1, "--channel", "release")
+        ok(status == 2 and "not higher" in err, "a release with a beta build's number: refused")
     print("test_site_update: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 

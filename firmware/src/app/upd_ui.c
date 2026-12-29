@@ -6,9 +6,9 @@
 #include "lang.h"
 #include "lib.h"
 #include "menu_ui.h"
-#include "others_ui.h"
 #include "popup.h"
 #include "radio.h"
+#include "settings.h"
 #include "batt_low.h"
 #include "theme.h"
 #include "tx_guard.h"
@@ -29,6 +29,7 @@ static struct {
     lv_obj_t *root;
     lv_obj_t *val[L_N], *hint;
     lv_obj_t *key[UPV_KEYS];
+    lv_obj_t *beta;
     struct upd_view v;
     void (*exit)(void);
     uint32_t shown;                     /* the tick last drawn */
@@ -42,9 +43,8 @@ static void view_now(struct upd_view *v)
 
     upd_run_status(&s);
     wifi_status(&w);
-    in.app = app_name;
     in.seq = upd_run_seq();
-    in.channel = upd_run_channel();
+    in.beta = upd_run_beta();
     in.keys = upd_run_keys();
     in.keyed = radio_tx.on;
     in.tx_on = tx_guard_enabled();
@@ -66,6 +66,44 @@ static void on_key(lv_event_t *e)
     p.shown = 0;
 }
 
+/* BETA BUILDS: ON only after its message is agreed to, OFF at once. The
+ * offer shown was the other folder's: CHECK asks again */
+static int put_beta(struct settings *s, void *arg)
+{
+    s->upd_beta = *(const uint8_t *)arg;
+    return 1;
+}
+
+static void set_beta(uint8_t on)
+{
+    settings_update(put_beta, &on);
+    upd_run_ask(UPR_CHECK, 0);
+    p.shown = 0;
+}
+
+static void beta_yes(void)
+{
+    struct upd_view v;
+
+    view_now(&v);                       /* a job may have begun behind the question */
+    if (v.beta_on)
+        set_beta(1);
+}
+
+static void on_beta(lv_event_t *e)
+{
+    struct upd_view v;
+
+    (void)e;
+    view_now(&v);
+    if (!v.beta_on)
+        return;
+    if (upd_run_beta())
+        set_beta(0);
+    else
+        menu_ui_yes(tr(STR_UPD_BETA_ASK), tr(STR_UPD_BETA_YES), beta_yes);
+}
+
 static void on_return(lv_event_t *e)
 {
     (void)e;
@@ -73,9 +111,9 @@ static void on_return(lv_event_t *e)
         p.exit();
 }
 
-static lv_obj_t *key(int x, int y, int w, const char *name, lv_event_cb_t cb, int user)
+static lv_obj_t *key_h(int x, int y, int w, int h, const char *name, lv_event_cb_t cb, int user)
 {
-    lv_obj_t *k = ui_box(p.root, x, y, w, KEY_H);
+    lv_obj_t *k = ui_box(p.root, x, y, w, h);
 
     ui_tile_style(k, UI_TILE_NORMAL);
     lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
@@ -88,6 +126,11 @@ static lv_obj_t *key(int x, int y, int w, const char *name, lv_event_cb_t cb, in
         lv_obj_center(l);
     }
     return k;
+}
+
+static lv_obj_t *key(int x, int y, int w, const char *name, lv_event_cb_t cb, int user)
+{
+    return key_h(x, y, w, KEY_H, name, cb, user);
 }
 
 void upd_ui_build(lv_obj_t *root, int top, void (*exit)(void))
@@ -121,6 +164,7 @@ void upd_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     for (int k = 0; k < UPV_KEYS; k++)
         p.key[k] = key(10 + k * (KEY_W + 6), ky, KEY_W, tr_id(keys[k]), on_key, k);
     ui_return_icon(key(LV_HOR_RES - 10 - UI_POPUP_RETURN_W, ky, UI_POPUP_RETURN_W, "", on_return, -1));
+    p.beta = key_h(10, ky - 52, 180, 26, " ", on_beta, 0);
     p.shown = 0;
     upd_ui_update();
 }
@@ -146,6 +190,14 @@ void upd_ui_update(void)
     lv_obj_set_style_text_color(p.val[L_STATUS], ui_c(v->status_bad ? UI_AMBER : UI_FG), 0);
     lv_label_set_text(p.hint, v->hint);
     lv_obj_set_style_text_color(p.hint, ui_c(v->hint_bad ? UI_AMBER : UI_FAINT), 0);
+    {
+        lv_obj_t *l = lv_obj_get_child(p.beta, 0);
+        int on = upd_run_beta();
+
+        lv_label_set_text(l, on ? tr(STR_UPD_BETA_ON) : tr(STR_UPD_BETA_OFF));
+        ui_tile_style(p.beta, !v->beta_on ? UI_TILE_OFF : on ? UI_TILE_AMBER : UI_TILE_NORMAL);
+        lv_obj_set_style_text_color(l, ui_c(v->beta_on ? UI_FG : UI_FAINT), 0);
+    }
     for (int k = 0; k < UPV_KEYS; k++) {
         ui_tile_style(p.key[k], v->key_on[k] ? UI_TILE_NORMAL : UI_TILE_OFF);
         lv_obj_set_style_text_color(lv_obj_get_child(p.key[k], 0), ui_c(v->key_on[k] ? UI_FG : UI_FAINT), 0);

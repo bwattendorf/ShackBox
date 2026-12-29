@@ -117,18 +117,15 @@ void upd_view_make(const struct upd_run_status *s, const struct upd_view_in *in,
 {
     static const uint16_t verdicts[5] = { STR_UPD_V_NEWER, STR_UPD_V_SAME, STR_UPD_V_OLDER, STR_UPD_V_CHANNEL,
                                           STR_UPD_V_TOO_OLD };
-    int blocked = in->keyed || in->tx_on || !in->battery_ok, n;
-    char app[UPV_LINE];
+    int blocked = in->keyed || in->tx_on || !in->battery_ok;
+    char no[40];
 
     memset(v, 0, sizeof *v);
-    for (n = 0; in->app && in->app[n] && n < (int)sizeof app - 1; n++) {
-        if (in->app[n] == ' ' && in->app[n + 1] == '(')    /* the name and version, not what it is built of */
-            break;
-        app[n] = in->app[n];
-    }
-    app[n] = 0;
-    format(v->running, UPV_LINE, tr(STR_UPD_RUNNING), n ? app : "ShackBox", (unsigned)in->seq,
-           in->channel ? tr(STR_UPD_CH_BETA) : tr(STR_UPD_CH_RELEASE));
+    if (in->seq)
+        format(no, sizeof no, tr(STR_OTHERS_UPDATE_NO), (unsigned long)in->seq);
+    else
+        format(no, sizeof no, "%s", tr(STR_OTHERS_TEST_BUILD));
+    format(v->running, UPV_LINE, "ShackBox (%s)", no);
     if (s->offered) {
         int vd = s->info.verdict >= 0 && s->info.verdict <= 4 ? s->info.verdict : 4;
         char label[sizeof s->info.label + 1];
@@ -154,6 +151,8 @@ void upd_view_make(const struct upd_run_status *s, const struct upd_view_in *in,
             format(v->status, UPV_LINE, "%s", tr(STR_UPD_GOING_BACK));
         else
             format(v->status, UPV_LINE, "%s", tr(STR_UPD_CHECKING));
+    } else if (in->beta && s->op == UPR_CHECK && s->result < 0 && s->net_err == UPN_HTTP && s->http == 404) {
+        format(v->status, UPV_LINE, "%s", tr(STR_UPD_NO_BETA));
     } else if (s->op != UPR_NONE && s->result < 0) {
         result_line(s, v);
     } else if (s->downloaded) {
@@ -203,6 +202,7 @@ void upd_view_make(const struct upd_run_status *s, const struct upd_view_in *in,
      * that writes the card while keyed, Transmit ON or the battery low */
     if (s->busy || !in->keys)
         return;
+    v->beta_on = !s->downloaded;        /* not between a download and its INSTALL */
     v->key_on[UPV_CHECK] = !s->downloaded && in->wifi_joined;
     v->key_on[UPV_GET] = !blocked && in->wifi_joined && s->offered && !s->downloaded && s->info.verdict != 4;
     v->key_on[UPV_INSTALL] = !blocked && s->downloaded;

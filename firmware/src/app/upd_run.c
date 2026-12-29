@@ -11,6 +11,7 @@
 #include "radio.h"
 #include "remote.h"
 #include "remote_task.h"
+#include "settings.h"
 #include "timeset.h"
 #include "track_log.h"
 #include "tx_guard.h"
@@ -43,6 +44,19 @@ uint32_t upd_run_seq(void)
 int upd_run_channel(void)
 {
     return UPD_CHANNEL;
+}
+
+int upd_run_beta(void)
+{
+    uint8_t on = 0;
+
+    SETTINGS_FIELD(upd_beta, &on);
+    return on == 1;
+}
+
+static int folder_now(void)
+{
+    return upd_run_beta() ? UPD_NET_TEST : UPD_CHANNEL;
 }
 
 int upd_run_keys(void)
@@ -227,7 +241,7 @@ static int open_work(void)
     n = ((n + 3) & ~3u) + upd_plan_size();
     if (!(work = page_mem_take(n, "update")))
         return UPD_E_NOMEM;
-    upd_net_init(&net, UPD_CHANNEL, utc_now(), ms_now, nap);
+    upd_net_init(&net, folder_now(), utc_now(), ms_now, nap);
     if ((r = upd_init(&net_io, upd_keys, UPD_NKEYS, UPD_INSTALLED_SEQ, UPD_CHANNEL, UPD_MODEL, work, n))) {
         upd_end();
         vPortFree(work);
@@ -256,6 +270,7 @@ static void net_task(void *arg)
     net.utc = utc_now();
     switch (job.op) {
     case UPR_CHECK:
+        net.channel = folder_now();     /* an offer held keeps the folder it came from */
         job.result = upd_check(net.utc);
         break;
     case UPR_GET:

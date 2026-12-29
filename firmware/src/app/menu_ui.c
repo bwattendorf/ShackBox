@@ -1341,6 +1341,14 @@ int menu_ui_update_said(const char *text, const char *open)
     return 0;
 }
 
+int menu_ui_yes(const char *text, const char *yes, void (*on_yes)(void))
+{
+    if (ask_box)
+        return -1;
+    ask(text, yes, on_yes);
+    return 0;
+}
+
 static void build_gps(void)
 {
     pg.root = frame(0, tr(STR_MENU_GPS));

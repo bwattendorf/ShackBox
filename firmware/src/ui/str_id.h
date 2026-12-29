@@ -2482,9 +2482,6 @@ enum str_id {
     STR_UPD_K_DOWNLOAD,
     STR_UPD_K_INSTALL,
     STR_UPD_K_BACK,
-    STR_UPD_RUNNING,
-    STR_UPD_CH_RELEASE,
-    STR_UPD_CH_BETA,
     STR_UPD_NOT_CHECKED,
     STR_UPD_CHECKING,
     STR_UPD_OFFER,
@@ -2495,6 +2492,11 @@ enum str_id {
     STR_UPD_V_TOO_OLD,
     STR_UPD_NO_NOTES,
     STR_UPD_IDLE,
+    STR_UPD_BETA_OFF,
+    STR_UPD_BETA_ON,
+    STR_UPD_BETA_YES,
+    STR_UPD_BETA_ASK,
+    STR_UPD_NO_BETA,
     STR_UPD_DOWNLOADING,
     STR_UPD_DOWNLOADED,
     STR_UPD_INSTALLING,
@@ -4163,7 +4165,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2850
+#define STR_N_BASE 2852
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -6643,9 +6645,6 @@ enum str_id {
 #define STR_UPD_K_DOWNLOAD_EN "DOWNLOAD"
 #define STR_UPD_K_INSTALL_EN "INSTALL"
 #define STR_UPD_K_BACK_EN "GO BACK"
-#define STR_UPD_RUNNING_EN "%s (release %u, %s)"
-#define STR_UPD_CH_RELEASE_EN "release"
-#define STR_UPD_CH_BETA_EN "beta"
 #define STR_UPD_NOT_CHECKED_EN "Not checked: touch CHECK (over Wi-Fi, shackbox.app)"
 #define STR_UPD_CHECKING_EN "Checking shackbox.app ..."
 #define STR_UPD_OFFER_EN "%s (release %u, %u files, %u KB): %s"
@@ -6656,6 +6655,11 @@ enum str_id {
 #define STR_UPD_V_TOO_OLD_EN "cannot update this one"
 #define STR_UPD_NO_NOTES_EN "(no notes)"
 #define STR_UPD_IDLE_EN "Nothing under way"
+#define STR_UPD_BETA_OFF_EN "BETA BUILDS: OFF"
+#define STR_UPD_BETA_ON_EN "BETA BUILDS: ON"
+#define STR_UPD_BETA_YES_EN "TURN ON"
+#define STR_UPD_BETA_ASK_EN "Beta builds are test versions.\nSome things may not work.\nKeep a card reader at hand.\nNothing changes until INSTALL."
+#define STR_UPD_NO_BETA_EN "No beta build is offered now"
 #define STR_UPD_DOWNLOADING_EN "Downloading: %u of %u KB"
 #define STR_UPD_DOWNLOADED_EN "Downloaded and checked: touch INSTALL (the radio restarts)"
 #define STR_UPD_INSTALLING_EN "Installing: do not switch off"
@@ -10798,9 +10802,6 @@ static const char *const lang_key_names[STR_N] = {
     "UPD_K_DOWNLOAD",
     "UPD_K_INSTALL",
     "UPD_K_BACK",
-    "UPD_RUNNING",
-    "UPD_CH_RELEASE",
-    "UPD_CH_BETA",
     "UPD_NOT_CHECKED",
     "UPD_CHECKING",
     "UPD_OFFER",
@@ -10811,6 +10812,11 @@ static const char *const lang_key_names[STR_N] = {
     "UPD_V_TOO_OLD",
     "UPD_NO_NOTES",
     "UPD_IDLE",
+    "UPD_BETA_OFF",
+    "UPD_BETA_ON",
+    "UPD_BETA_YES",
+    "UPD_BETA_ASK",
+    "UPD_NO_BETA",
     "UPD_DOWNLOADING",
     "UPD_DOWNLOADED",
     "UPD_INSTALLING",

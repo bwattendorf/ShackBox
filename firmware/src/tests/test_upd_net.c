@@ -108,6 +108,10 @@ static void test_manifest(void)
     fresh(0);
     CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), 0);
     CHECK_STR(fs.path, "/update/release/MANIFEST.TXT");
+    /* the beta builds', only when asked for */
+    fresh(UPD_NET_TEST);
+    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), 0);
+    CHECK_STR(fs.path, "/update/test/MANIFEST.TXT");
 
     /* no Content-Length: to the close */
     fresh(1);

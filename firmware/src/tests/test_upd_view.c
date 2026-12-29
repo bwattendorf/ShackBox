@@ -32,9 +32,7 @@ static void base(void)
 {
     memset(&s, 0, sizeof s);
     memset(&in, 0, sizeof in);
-    in.app = "ShackBox 0.6.0";
     in.seq = 5;
-    in.channel = 1;
     in.keys = 1;
     in.battery_ok = 1;
     in.wifi_joined = 1;
@@ -56,13 +54,41 @@ static void test_lines(void)
 {
     base();
     upd_view_make(&s, &in, &v);
-    CHECK_STR(v.running, "ShackBox 0.6.0 (release 5, beta)");
+    CHECK_STR(v.running, "ShackBox (update 5)");
     CHECK(has(v.offered, "Not checked"));
     CHECK_STR(v.status, "Nothing under way");
     CHECK(v.key_on[UPV_CHECK] && !v.key_on[UPV_GET] && !v.key_on[UPV_INSTALL] && v.key_on[UPV_BACK]);
-    in.channel = 0;
+    in.seq = 0;
     upd_view_make(&s, &in, &v);
-    CHECK(has(v.running, "release)"));
+    CHECK_STR(v.running, "ShackBox (test build)");
+
+    /* BETA BUILDS: switched while nothing runs and nothing waits for INSTALL */
+    base();
+    upd_view_make(&s, &in, &v);
+    CHECK(v.beta_on);
+    s.downloaded = 1;
+    upd_view_make(&s, &in, &v);
+    CHECK(!v.beta_on);
+    base();
+    s.busy = 1;
+    s.op = UPR_GET;
+    upd_view_make(&s, &in, &v);
+    CHECK(!v.beta_on);
+    /* no beta build up there: said so, only with it ON */
+    base();
+    s.op = UPR_CHECK;
+    s.result = -8;
+    s.net_err = UPN_HTTP;
+    s.http = 404;
+    upd_view_make(&s, &in, &v);
+    CHECK(!has(v.status, "No beta build"));
+    in.beta = 1;
+    upd_view_make(&s, &in, &v);
+    CHECK_STR(v.status, "No beta build is offered now");
+    CHECK(!v.status_bad);
+    s.http = 500;
+    upd_view_make(&s, &in, &v);
+    CHECK(!has(v.status, "No beta build"));
 
     base();
     offer(0);

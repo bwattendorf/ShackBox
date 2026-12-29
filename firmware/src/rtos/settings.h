@@ -830,7 +830,8 @@ struct settings {
     /* 1024 SET > Function > 4 m Transmit (tx_guard.h tx_guard_set_4m):
      * TXG_4M_SAVED_UK or _EU, ON in that plan; anything else OFF */
     uint8_t m4_on;
-    uint8_t pad_j14r[3];                  /* 1025..1027: reserved (0) */
+    uint8_t upd_beta;                     /* 1025 SET > Online Update's BETA BUILDS: 1 ON, anything else OFF */
+    uint8_t pad_j14r[2];                  /* 1026..1027: reserved (0) */
     uint8_t pad_j15[4];                   /* 1028..1031: job 15 */
     /* 1032..1034 (job 16): SET > Function > TX Delay, one nibble a band
      * group (TXG_DLY_*: HF 0x0F of the first, 50 0xF0, 70, 144, 430):

@@ -3,7 +3,7 @@
  * conditions. Pure C on the screen's words (lang.h): host-tested
  * (tests/test_upd_view.c); upd_ui.c only draws it.
  *
- *   Running    ShackBox 0.6.0 (release 0, beta)
+ *   Running    ShackBox (update 4)
  *   Offered    0.6.1 (release 7, 3 files, 2410 KB): newer
  *   Notes      Fixes: FM squelch. 70 cm still in testing.
  *   Status     Downloading: 1200 of 2410 KB
@@ -20,9 +20,8 @@
 
 /* the radio as the page sees it */
 struct upd_view_in {
-    const char *app;                    /* the running program's name and version */
-    uint32_t seq;                       /* this build's release number and channel */
-    int channel;
+    uint32_t seq;                       /* this build's release number, 0 a test build */
+    int beta;                           /* BETA BUILDS is ON */
     int keys;                           /* release keys built in */
     int keyed;                          /* transmitting now */
     int tx_on;                          /* SET > Function > Transmit ON */
@@ -41,6 +40,7 @@ struct upd_view {
     char hint[UPV_LINE];
     int status_bad;                     /* the status is a refusal or a failure (drawn in the warning colour) */
     int key_on[UPV_KEYS];               /* may be touched */
+    int beta_on;                        /* BETA BUILDS may be switched */
     int hint_bad;                       /* the hint says why keys are off (amber) */
     int consent;                        /* DOWNLOAD's consent (UPR_OLDER, UPR_CHANNEL) for the offer shown */
 };

@@ -5,7 +5,10 @@
  *   https://shackbox.app/update/<channel>/MANIFEST.TXT
  *   https://shackbox.app/update/<channel>/<card path>   (IC-705/APP.BIN ...)
  *
- * <channel> is "release" or "beta", the running build's (update_keys.h).
+ * <channel> is "release" or "beta", the running build's (update_keys.h), or
+ * "test" while SET > Online Update's BETA BUILDS is ON. Every radio reads
+ * its own channel's folder for the ordinary releases (all up to rc.3 are on
+ * "beta"), so the beta builds have a folder no radio looks in unasked.
  *
  * TLS without the server checked, for now (TCP_STREAM_TLS_UNCHECKED, as
  * the WEATHER page, Bruce 2026-12-23; the root certificates on the module
@@ -46,6 +49,7 @@
 #include "sd_paths.h"
 
 #define UPD_NET_HOST      "shackbox.app"
+#define UPD_NET_TEST 2                  /* the folder "test" */
 #define UPD_NET_DIR       "/update/"    /* then the channel's folder */
 #define UPD_NET_MANIFEST  SDP_UPD_IN_MF /* the server folder's manifest: the same name as a card release folder's */
 #define UPD_NET_OPEN_MS   35000         /* the name, the connection and TLS, at most */
@@ -87,7 +91,7 @@ struct upd_net_pack {
 };
 
 struct upd_net {
-    int channel;                        /* 0 release, 1 beta */
+    int channel;                        /* the folder: 0 release, 1 beta, UPD_NET_TEST */
     uint32_t utc;                       /* Unix seconds for the module's clock, 0 unknown */
     uint32_t (*now_ms)(void);           /* a millisecond clock */
     void (*nap)(void);                  /* a short wait: the Wi-Fi task runs */
@@ -113,7 +117,7 @@ struct upd_net {
     int head_n, carry_at;               /* the body's first bytes, after the headers */
 };
 
-/* @channel 0 release, 1 beta; @now_ms and @nap as above */
+/* @channel 0 release, 1 beta, UPD_NET_TEST the beta builds; @now_ms and @nap as above */
 void upd_net_init(struct upd_net *n, int channel, uint32_t utc, uint32_t (*now_ms)(void), void (*nap)(void));
 
 /* struct upd_io's, with @ctx a struct upd_net */
