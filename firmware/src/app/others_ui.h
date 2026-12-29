@@ -2,7 +2,7 @@
  * the running program, and its other items, not here yet.
  *
  *                            OTHERS
- *   Open705       IC-705 LVGL 0.2 (FreeRTOS V11.1.0, LVGL 9.2.2)
+ *   ShackBox      update 4 (the release's number; "test build" without one)
  *   Radio FW      not read yet
  *   DSP           30601120 / 30601120, from the flash
  *   FPGA          30601120

@@ -964,7 +964,7 @@ DVM_GROUP_SAVED_ANY=Liste de groupe RX : %s, utilisée une fois un talk group d�
 DVM_GROUP_REFUSED=Liste de groupe RX : non acceptée (%s) : jusqu'à 3 TGs, 1..16777215
 
 # src/app/dtmf_ui.c
-DTMF_NO_DECODER_KEPT_IN=Pas de décodeur DTMF en réception. Conservé dans %s
+DTMF_NO_DECODER_KEPT_IN=Pas de décodeur DTMF. Dans %s
 DTMF_CLEAR=EFFACER
 DTMF_CANCEL=ANNULER
 DTMF_SEND_TX_LOCKED=ENVOI : TX verrouillé
@@ -1721,7 +1721,7 @@ RPTDIR_FROM_GPS=Au plus près de la position GPS
 RPTDIR_FROM_GRID=Au plus près du locator %s (pas de fix GPS)
 RPTDIR_NO_POSITION=Pas de position : pas de fix GPS ni de locator dans SET > Ma station
 RPTDIR_READING=Lecture %s
-RPTDIR_NO_FILE=Pas de %s : placez-y votre propre liste (docs/RPTDIR.md)
+RPTDIR_NO_FILE=Pas de %s : mettez-y votre liste
 RPTDIR_EMPTY=%s est vide
 RPTDIR_TOO_BIG=%s est trop gros à lire
 RPTDIR_NO_CARD=Pas de carte
@@ -1744,7 +1744,7 @@ VMEM_SEND_LOCKED=ENVOI est verrouillé : l'audio d'émission issu du son propre 
 VMEM_RECORDING=Enregistrement %d : %s (%d s au plus)
 VMEM_PLAYING=Lecture %d : %s sur %s
 VMEM_CARD_BUSY=La carte...
-VMEM_IDLE=Choisissez une mémoire : REC enregistre ce que vous entendez, MIC votre micro
+VMEM_IDLE=Choisir : REC la radio, MIC votre voix
 VMEM_SENDING=Envoi %d : %s sur %s
 VMEM_SEND_BENCH=ENVOI : verrouillé (d'abord test au banc)
 VMEM_SEND_BUSY=ENVOI : pas maintenant (autre chose est à l'antenne, ou la mémoire de la page est absente)

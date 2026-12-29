@@ -118,7 +118,7 @@ typed on a keypad; the mode, filter, page, shift, tone and path are
 stepped. **SAVE** commits the preset through the library's own rules
 (`sbx_preset_set_in`: a bad name, frequency, filter, duplicate name or
 setting is refused, never corrected) and writes the whole file back;
-**DELETE** drops the picked preset; **ADD RPT** adds the nearest
+**DELETE** drops the picked preset; **+ RPT** adds the nearest
 repeaters. Each of these writes `\SHACKBOX\CONFIG\PRESETS.TXT` whole,
 header line first (`preset_file_text`, from `sbx_preset_header` and
 `sbx_preset_write_in`). The editor only shapes a preset: it never tunes,

@@ -1574,10 +1574,14 @@ radio** (earlier build).
 
 #### SET > Others
 
-The version lines: the build, the radio's firmware, region, DSP, FPGA, GPS,
-SD card, uptime and free memory. **Quote these in a bug report.** Touch
-Cal., Clone and Reset say "not yet". Status: **Tested on the radio**
-(earlier build).
+The version lines: ShackBox's update number (or "test build"), the radio's
+firmware, region, DSP, FPGA, GPS, SD card, uptime and free memory. **Quote
+these in a bug report.** **Clone** copies this radio's settings to the card,
+to load on another radio with SET > SD Card > Load copy. **Reset** puts every
+setting back to its default after a second touch; Transmit stays OFF, and
+memories and logs are kept. Touch Cal. says "not yet". Status: the lines
+**tested on the radio** (earlier build); Clone and Reset **PC-tested, radio
+check pending**.
 
 #### SET > Battery
 
@@ -3102,12 +3106,12 @@ highlights) without tuning it, then:
   and said) and writes the whole file; **CANCEL** or the return key goes
   back to the list without saving.
 - **DELETE** drops the picked preset and writes the file.
-- **ADD RPT** adds the nearest repeaters as presets, named like
+- **+ RPT** adds the nearest repeaters as presets, named like
   `N0CALL 146.940` with the output, shift and tone, from your last search
   on the **RPT DIR** page (open it first so it has a search to use).
 
 Status: **simulator-tested, radio check pending** (the list, the editor,
-SAVE, DELETE and ADD RPT run in the screen simulator; not yet on a radio).
+SAVE, DELETE and + RPT run in the screen simulator; not yet on a radio).
 
 #### NETS
 

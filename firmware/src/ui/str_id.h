@@ -705,8 +705,8 @@ enum str_id {
     STR_OTHERS_MEMORY,
     STR_OTHERS_NOT_READ_YET,
     STR_OTHERS_TOUCH_CAL_NOT_YET,
-    STR_OTHERS_CLONE_NOT_YET,
-    STR_OTHERS_RESET_NOT_YET,
+    STR_OTHERS_UPDATE_NO,
+    STR_OTHERS_TEST_BUILD,
     STR_OTHERS_CLONE,
     STR_OTHERS_RESET,
     STR_OTHERS_CLONE_DONE,
@@ -4852,7 +4852,7 @@ enum str_id {
 #define STR_THEME_DIM_SAMPLE_EN "Label"
 #define STR_THEME_EDITING_EN "Editing: %s"
 #define STR_THEME_DIAL_HELP_EN "MAIN: value, MULTI: role"
-#define STR_OTHERS_OPEN705_EN "Open705"
+#define STR_OTHERS_OPEN705_EN "ShackBox"
 #define STR_OTHERS_RADIO_FW_EN "Radio FW"
 #define STR_OTHERS_REGION_EN "Region"
 #define STR_OTHERS_DSP_EN "DSP"
@@ -4863,8 +4863,8 @@ enum str_id {
 #define STR_OTHERS_MEMORY_EN "Memory"
 #define STR_OTHERS_NOT_READ_YET_EN "not read yet"
 #define STR_OTHERS_TOUCH_CAL_NOT_YET_EN "Touch Cal.\nnot yet"
-#define STR_OTHERS_CLONE_NOT_YET_EN "Clone\nnot yet"
-#define STR_OTHERS_RESET_NOT_YET_EN "Reset\nnot yet"
+#define STR_OTHERS_UPDATE_NO_EN "update %lu"
+#define STR_OTHERS_TEST_BUILD_EN "test build"
 #define STR_OTHERS_CLONE_EN "Clone"
 #define STR_OTHERS_RESET_EN "Reset"
 #define STR_OTHERS_CLONE_DONE_EN "Settings copied to the card. Load it on another radio with SET > SD Card > Load copy."
@@ -5513,7 +5513,7 @@ enum str_id {
 #define STR_DVM_GROUP_SAVED_EN "RX group list: %s, heard with the talk group"
 #define STR_DVM_GROUP_SAVED_ANY_EN "RX group list: %s, used once a talk group is set"
 #define STR_DVM_GROUP_REFUSED_EN "RX group list: not taken (%s): up to 3 TGs, 1..16777215"
-#define STR_DTMF_NO_DECODER_KEPT_IN_EN "No DTMF decoder for receive. Kept in %s"
+#define STR_DTMF_NO_DECODER_KEPT_IN_EN "No DTMF decoder. Kept in %s"
 #define STR_DTMF_DEL_EN "DEL"
 #define STR_DTMF_CLEAR_EN "CLEAR"
 #define STR_DTMF_OK_EN "OK"
@@ -5896,7 +5896,7 @@ enum str_id {
 #define STR_BBS_SURE_EN "SURE?"
 #define STR_BBS_SKIPPED_NOT_KEPT_EN "%s: %u skipped, %u not kept"
 #define STR_HOME_READING_FILE_EN "Reading %s ..."
-#define STR_HOME_NO_FILE_EN "No %s on the card (docs/HOME_AUTOMATION.md)"
+#define STR_HOME_NO_FILE_EN "No %s (see the manual)"
 #define STR_HOME_TEST_NO_CODE_PICKED_EN "TEST: no code picked"
 #define STR_HOME_TEST_STILL_SENDING_EN "TEST: still sending"
 #define STR_HOME_DTMF_GOES_OUT_IN_EN "DTMF goes out in the clear: anyone listening can copy and replay it.\nNot for locks, garage doors, alarms or anything that must be safe."
@@ -6245,7 +6245,7 @@ enum str_id {
 #define STR_RPTDIR_FROM_GRID_EN "Nearest to grid %s (no GPS fix)"
 #define STR_RPTDIR_NO_POSITION_EN "No position: no GPS fix and no grid in SET > My Station"
 #define STR_RPTDIR_READING_EN "Reading %s"
-#define STR_RPTDIR_NO_FILE_EN "No %s: put your own list there (docs/RPTDIR.md)"
+#define STR_RPTDIR_NO_FILE_EN "No %s: put your own list there"
 #define STR_RPTDIR_EMPTY_EN "%s is empty"
 #define STR_RPTDIR_TOO_BIG_EN "%s is too big to read"
 #define STR_RPTDIR_NO_CARD_EN "No card"
@@ -6269,7 +6269,7 @@ enum str_id {
 #define STR_VMEM_RECORDING_EN "Recording %d: %s (%d s at most)"
 #define STR_VMEM_PLAYING_EN "Playing %d: %s of %s"
 #define STR_VMEM_CARD_BUSY_EN "The card..."
-#define STR_VMEM_IDLE_EN "Pick a memory: REC records what you hear, MIC your microphone"
+#define STR_VMEM_IDLE_EN "Pick a memory: REC records the radio, MIC you"
 #define STR_VMEM_SENDING_EN "Sending %d: %s of %s"
 #define STR_VMEM_SEND_BENCH_EN "SEND: locked (bench check first)"
 #define STR_VMEM_SEND_BUSY_EN "SEND: not now (something else is on the air, or the page's memory is not there)"
@@ -6460,7 +6460,7 @@ enum str_id {
 #define STR_PRESET_PICK_FIRST_EN "Pick a preset first"
 #define STR_PRESET_READING_EN "Reading %s ..."
 #define STR_PRESET_FROM_FILE_EN "%d presets from %s"
-#define STR_PRESET_DEFAULTS_EN "No %s: the %d shipped presets"
+#define STR_PRESET_DEFAULTS_EN "No %s: %d built in"
 #define STR_PRESET_TOO_BIG_EN "%s over %d KB: the shipped presets"
 #define STR_PRESET_NO_CARD_EN "No card: the %d shipped presets"
 #define STR_PRESET_REFUSED_EN "Line %d refused: %s"
@@ -6494,7 +6494,7 @@ enum str_id {
 #define STR_PRESET_EDIT_KEY_EN "EDIT"
 #define STR_PRESET_DEL_KEY_EN "DELETE"
 #define STR_PRESET_SAVE_KEY_EN "SAVE"
-#define STR_PRESET_NEAR_KEY_EN "ADD RPT"
+#define STR_PRESET_NEAR_KEY_EN "+ RPT"
 #define STR_PRESET_CANCEL_KEY_EN "CANCEL"
 #define STR_PRESET_EDIT_TITLE_EN "Edit preset"
 #define STR_PRESET_NEW_TITLE_EN "New preset"
@@ -9015,8 +9015,8 @@ static const char *const lang_key_names[STR_N] = {
     "OTHERS_MEMORY",
     "OTHERS_NOT_READ_YET",
     "OTHERS_TOUCH_CAL_NOT_YET",
-    "OTHERS_CLONE_NOT_YET",
-    "OTHERS_RESET_NOT_YET",
+    "OTHERS_UPDATE_NO",
+    "OTHERS_TEST_BUILD",
     "OTHERS_CLONE",
     "OTHERS_RESET",
     "OTHERS_CLONE_DONE",

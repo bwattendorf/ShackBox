@@ -15,6 +15,7 @@
 #include "remote.h"
 #include "settings.h"
 #include "theme.h"
+#include "upd_run.h"
 #include "lang.h"
 
 #define RESET_CONFIRM_MS 5000           /* the second Reset touch must come within this */
@@ -83,7 +84,7 @@ static lv_obj_t *key(int x, int y, int w, const char *name, lv_event_cb_t cb)
         lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
     }
     if (*name) {
-        lv_obj_t *l = ui_text(k, &ui_font_semi_12, UI_FAINT, name);
+        lv_obj_t *l = ui_text(k, &ui_font_semi_12, cb ? UI_FG : UI_FAINT, name);
 
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_center(l);
@@ -97,6 +98,7 @@ void others_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         STR_OTHERS_OPEN705, STR_OTHERS_RADIO_FW, STR_OTHERS_REGION, STR_OTHERS_DSP, STR_OTHERS_FPGA, STR_OTHERS_GPS, STR_OTHERS_SD_CARD, STR_OTHERS_UPTIME, STR_OTHERS_MEMORY,
     };
     int h, ky;
+    char t[48];
 
     lv_obj_update_layout(root);
     h = lv_obj_get_height(root);
@@ -112,8 +114,12 @@ void others_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         o.val[i] = ui_text(root, &ui_font_semi_14, UI_FG, "");
         lv_obj_set_pos(o.val[i], VAL_X, y + 2);
     }
-    lv_label_set_text(o.val[R_APP], app_name);
-    /* Open705 runs from the card; which stock firmware is in the radio's
+    if (upd_run_seq())                  /* a release's number (SET > Online Update) */
+        lv_snprintf(t, sizeof t, tr(STR_OTHERS_UPDATE_NO), (unsigned long)upd_run_seq());
+    else
+        lv_snprintf(t, sizeof t, "%s", tr(STR_OTHERS_TEST_BUILD));
+    lv_label_set_text(o.val[R_APP], t);
+    /* ShackBox runs from the card; which stock firmware is in the radio's
      * flash under it is not read yet */
     lv_label_set_text(o.val[R_RADIO], tr(STR_OTHERS_NOT_READ_YET));
     lv_obj_set_style_text_color(o.val[R_RADIO], ui_c(UI_FAINT), 0);

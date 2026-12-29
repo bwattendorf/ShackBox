@@ -745,7 +745,7 @@ THEME_EDITING=編集中: %s
 THEME_DIAL_HELP=MAIN: 値、MULTI: 項目
 
 # src/app/others_ui.c
-OTHERS_OPEN705=Open705
+OTHERS_OPEN705=ShackBox
 OTHERS_RADIO_FW=無線機FW
 OTHERS_REGION=仕向地
 OTHERS_DSP=DSP
@@ -756,8 +756,8 @@ OTHERS_UPTIME=稼働時間
 OTHERS_MEMORY=メモリー
 OTHERS_NOT_READ_YET=未読込
 OTHERS_TOUCH_CAL_NOT_YET=タッチ補正\n未対応
-OTHERS_CLONE_NOT_YET=クローン\n未対応
-OTHERS_RESET_NOT_YET=リセット\n未対応
+OTHERS_UPDATE_NO=アップデート %lu
+OTHERS_TEST_BUILD=テスト版
 OTHERS_CLONE=クローン
 OTHERS_RESET=リセット
 OTHERS_CLONE_DONE=設定をカードにコピーしました。別の無線機で SET > SD Card > Load copy で読み込めます。
@@ -1456,7 +1456,7 @@ DVM_GROUP_ENTRY=DMR 受信グループ (TG 3つまで, SPACE区切り)
 DVM_GROUP_SAVED=受信グループ: %s (トークグループと一緒に受信)
 DVM_GROUP_SAVED_ANY=受信グループ: %s (トークグループ設定時に使用)
 DVM_GROUP_REFUSED=受信グループ: 受け付けません (%s): TG 3つまで, 1..16777215
-DTMF_NO_DECODER_KEPT_IN=受信用DTMFデコーダなし。%s に保存
+DTMF_NO_DECODER_KEPT_IN=DTMFデコーダなし。%s に保存
 
 # src/app/dtmf_ui.c
 DTMF_DEL=削除
@@ -1893,7 +1893,7 @@ BBS_MY_CALL_IS_NOT=自局コールがAX.25形式でない (英数字1-6文字)
 BBS_SURE=本当に?
 BBS_SKIPPED_NOT_KEPT=%s: スキップ %u、未保存 %u
 HOME_READING_FILE=%s を読み込み中 ...
-HOME_NO_FILE=カードに %s がありません (docs/HOME_AUTOMATION.md)
+HOME_NO_FILE=%s がありません (説明書参照)
 
 # src/app/home_ui.c
 HOME_TEST_NO_CODE_PICKED=テスト: コード未選択
@@ -2578,7 +2578,7 @@ RPTDIR_FROM_GPS=GPSの位置から近い順
 RPTDIR_FROM_GRID=グリッド %s から近い順 (GPS未測位)
 RPTDIR_NO_POSITION=位置なし: GPS未測位、SET > My Station にグリッドなし
 RPTDIR_READING=%s を読込中
-RPTDIR_NO_FILE=%s がありません: 自分のリストを置いてください (docs/RPTDIR.md)
+RPTDIR_NO_FILE=%s がありません: リストを置いてください
 RPTDIR_EMPTY=%s は空です
 RPTDIR_TOO_BIG=%s は大きすぎて読めません
 RPTDIR_NO_CARD=カードなし

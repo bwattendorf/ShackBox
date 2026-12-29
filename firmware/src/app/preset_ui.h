@@ -12,7 +12,7 @@
  * frequency, mode, filter, the page it opens, and the mode settings a
  * preset carries: FT8 offset, keyer WPM and pitch, APRS path, repeater
  * shift, CTCSS tone, DCS), SAVE commits it through the library's own
- * rules, DELETE drops the picked one, and ADD RPT adds the nearest
+ * rules, DELETE drops the picked one, and + RPT adds the nearest
  * repeaters from the last RPT DIR search; each writes the whole file back
  * to the card (cfg_file_write). The editor only shapes a preset; it never
  * tunes, keys, or touches Transmit, the power cap, the PTT or RF POWER.
@@ -27,7 +27,7 @@
 #include "lvgl.h"
 
 #define PRESET_FILE_MAX (8 * 1024)      /* PRESETS.TXT read/written at most, with its NUL */
-#define PRESET_NEAR_MAX 8               /* ADD RPT adds at most this many */
+#define PRESET_NEAR_MAX 8               /* + RPT adds at most this many */
 
 void preset_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void preset_ui_update(void);            /* often, while the page is open */
