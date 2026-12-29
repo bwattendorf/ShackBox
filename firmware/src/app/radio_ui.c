@@ -1171,6 +1171,12 @@ static void vfo_key(int copy)
     menu_ui_note(t);
 }
 
+/* an FM voice transmission is on: TONE's key sends the 1750 Hz tone */
+static int burst_now(void)
+{
+    return radio_tx.on && radio.mode == RADIO_FM && !radio_tx_digital && dsp_from_sd;
+}
+
 static void func_item(int i, struct ui_func_item *it)
 {
     static const uint16_t names[F_COUNT] = { STR_RADIO_P_AMP, STR_RADIO_NB, STR_RADIO_NR, STR_RADIO_NOTCH, STR_RADIO_COMP,
@@ -1198,6 +1204,13 @@ static void func_item(int i, struct ui_func_item *it)
             format(comp, sizeof comp, "%s %d", tr(STR_RADIO_ON), s.comp);
         it->value = v ? comp : tr(STR_RADIO_OFF);
         it->on = v;
+        return;
+    }
+    if (i == F_TONE && burst_now()) {   /* sending: the 1750 Hz tone some repeaters open on */
+        it->name = "1750 Hz";
+        it->enabled = true;
+        it->value = radio_tone_burst > 0 ? tr(STR_RADIO_ON) : tr(STR_RADIO_BURST_SEND);
+        it->on = radio_tone_burst > 0;
         return;
     }
     if (i == F_TONE) {                  /* FM, our DSP's tone squelch (tone_sql.h): OFF TONE TSQL DTCS */
@@ -1279,6 +1292,32 @@ static void func_item(int i, struct ui_func_item *it)
     }
 }
 
+#define BURST_MS 1000                   /* the 1750 Hz tone, a touch */
+
+/* the TONE tile again, if the popup shows it */
+static void func_tone_show(void)
+{
+    struct ui_func_item it;
+
+    for (int t = 0; t < func_n; t++)
+        if (func_tiles[t] == F_TONE) {
+            func_item(F_TONE, &it);
+            ui_func_popup_set(t, &it);  /* nothing when the popup is closed */
+        }
+}
+
+/* the gui tick: TONE's tile is 1750 Hz's while an FM transmission is on */
+static void func_tone_poll(void)
+{
+    static int shown;
+    int now = burst_now() ? 1 + (radio_tone_burst > 0) : 0;
+
+    if (now != shown) {
+        shown = now;
+        func_tone_show();
+    }
+}
+
 /* a touch steps the function on; the radio task carries it out */
 static void func_tapped(int tile)
 {
@@ -1345,6 +1384,12 @@ static void func_tapped(int tile)
     } else if (i == F_TONE) {           /* OFF -> TONE -> TSQL -> DTCS -> OFF */
         struct tone_cfg c = radio_tone;
 
+        if (radio_tx.on) {              /* never another tone in mid-transmission */
+            if (burst_now())
+                radio_tone_burst = BURST_MS;    /* on the one going; it keys nothing, and ends by itself */
+            func_tone_show();
+            return;
+        }
         c.mode = (c.mode + 1) % TONE_MODES;
         if (not_now(cp_tune_tone(&c, cp_tune_now())))
             return;
@@ -3425,6 +3470,7 @@ void radio_ui_update(void)
             rds_clear();
         }
     }
+    func_tone_poll();
     /* the scope's size as the settings say, like the panels round it
      * (B_SCOPE_NORMAL / B_SCOPE_EXPD): set once at start-up only, it kept
      * the normal size when the settings came in after it, and the

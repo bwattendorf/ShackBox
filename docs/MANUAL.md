@@ -137,7 +137,7 @@ turn it on once; then the radio remembers it.
 | Memory channels | PC-tested | Shift, tone and width in each channel; CHIRP import and export |
 | Presets | PC-tested | Make, change and delete presets on the radio, and add the nearest repeaters ([PRESETS](#presets)) |
 | Maps and weather | PC-tested | An offline street map, also under the full-screen APRS map; the forecast outside the US too ([WEATHER](#weather)) |
-| JS8 inbox and relay | PC-tested | Messages kept for others; from the USB console only in this release |
+| JS8 inbox and relay | PC-tested | Messages kept for others; from the USB console only in that release (rc.3 has an INBOX page) |
 | Emergency page | PC-tested | Forms, precedence and a position page; its keys send nothing in this release ([EMERGENCY](#emergency)) |
 | Transmit protections | PC-tested | 5 W at most on the battery, less when hot, none when too hot or on a bad supply, and a time-out timer ([What else protects the transmitter](#what-else-protects-the-transmitter)) |
 | Online update | PC-tested | Signed updates over Wi-Fi with a way back ([Online update](#online-update)) |
@@ -3264,10 +3264,16 @@ notes you hold for it are offered, ready for you to send. Relaying (a
 turn it on, and off again at every start**; even on, it never keys on its
 own — it queues the text for you to send. Nothing here transmits by
 itself: a delivery or a relay goes out only when you send it, through the
-usual transmit path (Transmit ON). Over the USB console the `inbox`
-command lists the notes, `inbox relay on` / `inbox relay off` turns
-relaying on and off, and `inbox clear` empties the box. (The on-screen
-inbox view and a SEND key come with the radio testing.)
+usual transmit path (Transmit ON).
+
+**INBOX** at the top of the JS8 page shows the notes, the newest first, and
+above them the text a station has just asked for. UP, DOWN or a touch picks
+one. **SEND** puts it in the TX line, where your own OK sends it; once all of
+it has gone out it is marked "(sent)". A line holds 40 letters: a longer note
+is cut there, says so, and is not marked. **DELETE** asks "SURE?" first.
+**RELAY** turns relaying on or off. The page does not open while a message is
+being sent, so STOP is always in reach. (USB console: `inbox`, `inbox relay
+on|off`, `inbox clear`.)
 
 Heartbeats, CQs, directed commands, compound calls and plain text are
 read. JSC-compressed text needs JS8's dictionary, the file
@@ -4277,6 +4283,16 @@ stock IC-705's.
 - In FM, **MULTI > TONE** sets the CTCSS frequency (88.5 Hz by default);
   in DTCS the same row steps the DCS codes, N (normal) then R (reversed).
 - The tag on the screen shows the tone in use (for example "T 100.0").
+- **Which tone does this repeater use?** Listen to it in FM, then **MENU >
+  SCAN > TONE SCAN**. When its CTCSS tone is found the key shows it, for
+  example "100.0 Hz: touch to use it"; that touch saves it as your tone, and
+  FUNCTION > TONE turns it on. It works only if the repeater sends its tone
+  out as well (some do not), it does not find DCS codes, and it never
+  transmits.
+- **1750 Hz**, the tone that opens some European repeaters: hold the PTT in
+  FM, press FUNCTION, and touch **1750 Hz** (it stands where TONE is while you
+  transmit). It sends the tone for one second on the transmission already
+  going; it never starts one.
 - The USB console has the same: `tone off|tone|tsql|dtcs`,
   `tone ctcss 100.0`, `tone dcs 023 [inv]`, `tone burst [ms]` (the 1750 Hz
   burst some European repeaters need) and `tone scan` (finds the tone of a

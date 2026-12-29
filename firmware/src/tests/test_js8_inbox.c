@@ -96,6 +96,82 @@ static void a_query_queues_the_stations_deliveries(void)
     CHECK(js8_inbox_dirty());
 }
 
+/* a note removed while another's delivery waits: the one sent is marked,
+ * not the one now under its old number */
+static void sent_after_a_removal_marks_the_right_note(void)
+{
+    struct sbx_js8_note n;
+
+    CHECK_EQ(js8_inbox_init(), 0);
+    js8_inbox_feed("Q2BBB", "Q1AAA: Q2BBB MSG TO: Q5EEE FIRST", 1);
+    js8_inbox_feed("Q2BBB", "Q1AAA: Q2BBB MSG TO: Q3CCC SECOND", 2);
+    js8_inbox_feed("Q2BBB", "Q1AAA: Q2BBB MSG TO: Q6FFF THIRD", 3);
+    js8_inbox_feed("Q2BBB", "Q3CCC: Q2BBB QUERY MSGS?", 4);
+    CHECK_EQ(js8_inbox_pending_count(), 1);
+    js8_inbox_remove(0);
+    js8_inbox_pending_done();
+    CHECK_EQ(js8_inbox_note(0, &n), 0);
+    CHECK_STR(n.body, "SECOND");
+    CHECK_EQ(n.flags & 1, 1);
+    CHECK_EQ(js8_inbox_note(1, &n), 0);
+    CHECK_STR(n.body, "THIRD");
+    CHECK_EQ(n.flags & 1, 0);
+}
+
+static void the_pages_view(void)
+{
+    static struct js8_box b;
+    uint32_t s;
+
+    CHECK_EQ(js8_inbox_init(), 0);
+    js8_box_serve();
+    CHECK_EQ(js8_box_get(&b), 0);
+    CHECK_EQ(b.n, 0);
+    js8_inbox_feed("Q2BBB", "Q1AAA: Q2BBB MSG TO: Q3CCC ONE", 1);
+    js8_inbox_feed("Q2BBB", "Q1AAA: Q2BBB MSG TO: Q4DDD TWO", 2);
+    js8_inbox_feed("Q2BBB", "Q3CCC: Q2BBB QUERY MSGS?", 3);
+    s = js8_box_seq();
+    js8_box_serve();
+    CHECK(js8_box_seq() != s);
+    s = js8_box_seq();
+    CHECK_EQ(s & 1, 0);
+    js8_box_serve();
+    CHECK_EQ(js8_box_seq(), s);         /* nothing new: not written */
+    CHECK_EQ(js8_box_get(&b), 0);
+    CHECK_EQ(b.n, 2);
+    CHECK_EQ(b.waiting, 1);
+    CHECK_STR(b.front, "Q3CCC MSG ONE");
+    CHECK_STR(b.note[0].text, "Q4DDD MSG TWO");         /* the newest first */
+    CHECK_STR(b.note[0].from, "Q1AAA");
+
+    CHECK_EQ(js8_box_ask(JS8_BOX_SENT, b.front), 0);
+    CHECK_EQ(js8_box_ask(JS8_BOX_RELAY, 0), -1);        /* one at a time */
+    js8_box_serve();
+    CHECK_EQ(js8_box_get(&b), 0);
+    CHECK_EQ(b.waiting, 0);
+    CHECK_EQ(b.note[1].sent, 1);
+    CHECK_EQ(b.note[0].sent, 0);
+
+    CHECK_EQ(js8_box_ask(JS8_BOX_SENT, "Q4DDD MSG TWO"), 0);    /* picked in the list */
+    js8_box_serve();
+    CHECK_EQ(js8_box_ask(JS8_BOX_RELAY, 0), 0);
+    js8_box_serve();
+    CHECK_EQ(js8_box_ask(JS8_BOX_DELETE, "Q3CCC MSG ONE"), 0);
+    js8_box_serve();
+    CHECK_EQ(js8_box_get(&b), 0);
+    CHECK_EQ(b.relay, 1);
+    CHECK_EQ(b.n, 1);
+    CHECK_STR(b.note[0].text, "Q4DDD MSG TWO");
+    CHECK_EQ(b.note[0].sent, 1);
+
+    js8_inbox_feed("Q2BBB", "Q4DDD: Q2BBB QUERY MSGS?", 5);
+    CHECK_EQ(js8_box_ask(JS8_BOX_DROP, "Q4DDD MSG TWO"), 0);
+    js8_box_serve();
+    CHECK_EQ(js8_box_get(&b), 0);
+    CHECK_EQ(b.waiting, 0);
+    CHECK_EQ(b.n, 1);                   /* off the queue, still kept */
+}
+
 int main(void)
 {
     stores_a_note_for_a_third_station();
@@ -103,5 +179,7 @@ int main(void)
     card_buffer_round_trip();
     relay_is_off_by_default();
     a_query_queues_the_stations_deliveries();
+    sent_after_a_removal_marks_the_right_note();
+    the_pages_view();
     return check_done("test_js8_inbox");
 }

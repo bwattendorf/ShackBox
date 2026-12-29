@@ -2,6 +2,7 @@
 #include <string.h>
 #include "gen_tx.h"
 #include "js8_dict.h"
+#include "js8_inbox.h"
 #include "js8_rx.h"
 #include "js8_tx.h"
 #include "js8_ui.h"
@@ -34,10 +35,27 @@ static struct {
     void (*exit)(void);
     uint32_t seq;
     int stopped;
+    int from_box;                       /* TX's line holds a note */
+    char from_box_text[JS8_BOX_TEXT];
     char info_shown[96], status_shown[96], note_text[96];
 } o;
 
 static char list[JS8_LINES * LINE_N];
+
+/* INBOX (js8_inbox.h): the notes kept, and SEND for one. It lies over the
+ * page, STOP too, so it opens only while nothing is being sent; SEND puts
+ * the text in TX's line, whose OK sends as any other message. */
+#define BOX_ROWS 4
+#define BOX_ROW_H 42
+enum { B_UP, B_DOWN, B_SEND, B_DELETE, B_RELAY, B_BACK };
+static const char *const box_text[K_N] = { "UP", "DOWN", "SEND", "DELETE", "RELAY", "BACK" };
+static struct js8_box box;
+static struct {
+    lv_obj_t *panel, *head, *row[BOX_ROWS], *row_l[BOX_ROWS], *foot, *del_l;
+    uint32_t seq;
+    int top, pick, sure;                /* DELETE touched once */
+} b;
+static char box_sending[JS8_BOX_TEXT];  /* the note on its way: SENT once it is over */
 
 static lv_obj_t *text(lv_obj_t *p, const lv_font_t *f, uint32_t colour, int x, int y)
 {
@@ -92,11 +110,17 @@ static void on_line(lv_event_t *e)
         }
         o.stopped = 0;
         note("");
+        /* a note goes as sent only if all of it was: edited or cut, it stays */
+        if (o.from_box && !strcmp(lv_textarea_get_text(o.kbd_ta), o.from_box_text))
+            strcpy(box_sending, o.from_box_text);
+        else
+            box_sending[0] = 0;
     }
     close_line();
 }
 
-static void open_line(void)
+/* TX's line; @start already in it (an INBOX note), or 0 */
+static void open_line(const char *start)
 {
     lv_obj_t *kb, *l;
 
@@ -107,10 +131,16 @@ static void open_line(void)
     lv_obj_set_style_pad_all(o.kbd_panel, 0, 0);
     lv_obj_set_style_bg_color(o.kbd_panel, lv_color_hex(0x10141C), 0);
     l = text(o.kbd_panel, &lv_font_montserrat_14, 0x8890A0, 10, 4);
-    lv_label_set_text(l, "JS8 TX: the message to send (OK sends, 40 at most)");
+    o.from_box = start != 0;
+    lv_snprintf(o.from_box_text, sizeof o.from_box_text, "%s", start ? start : "");
+    lv_label_set_text(l, start && strlen(start) > JS8_TX_TEXT - 1
+                             ? "JS8 TX: too long, cut to 40 letters: shorten it (OK sends)"
+                             : "JS8 TX: the message to send (OK sends, 40 at most)");
     o.kbd_ta = lv_textarea_create(o.kbd_panel);
     lv_textarea_set_one_line(o.kbd_ta, true);
     lv_textarea_set_max_length(o.kbd_ta, JS8_TX_TEXT - 1);
+    if (start)
+        lv_textarea_set_text(o.kbd_ta, start);          /* cut to the line's length */
     lv_obj_set_size(o.kbd_ta, W - 20, 36);
     lv_obj_set_pos(o.kbd_ta, 10, 24);
     kb = lv_keyboard_create(o.kbd_panel);
@@ -121,6 +151,177 @@ static void open_line(void)
     lv_keyboard_set_textarea(kb, o.kbd_ta);
     lv_obj_add_event_cb(kb, on_line, LV_EVENT_READY, 0);
     lv_obj_add_event_cb(kb, on_line, LV_EVENT_CANCEL, 0);
+}
+
+/* ---- INBOX */
+static int box_items(void)              /* the text asked for, then the notes */
+{
+    return (box.front[0] != 0) + box.n;
+}
+
+/* the item's text to send; *@from who left it, "" for the text asked for */
+static const char *box_item(int i, const char **from, int *sent)
+{
+    if (box.front[0] && i-- == 0) {
+        *from = "", *sent = 0;
+        return box.front;
+    }
+    *from = box.note[i].from, *sent = box.note[i].sent;
+    return box.note[i].text;
+}
+
+static void box_draw(void)
+{
+    char t[JS8_BOX_TEXT + 64];
+    const char *from;
+    int n = box_items(), sent;
+
+    if (b.pick >= n)
+        b.pick = n ? n - 1 : 0;
+    if (b.top > b.pick)
+        b.top = b.pick;
+    if (b.top < b.pick - (BOX_ROWS - 1))
+        b.top = b.pick - (BOX_ROWS - 1);
+    lv_snprintf(t, sizeof t, "INBOX: %d note%s, %d asked for    RELAY %s", box.n, box.n == 1 ? "" : "s", box.waiting,
+                box.relay ? "ON" : "OFF");
+    lv_label_set_text(b.head, t);
+    for (int r = 0; r < BOX_ROWS; r++) {
+        int i = b.top + r;
+
+        if (i >= n) {
+            lv_obj_add_flag(b.row[r], LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        lv_obj_remove_flag(b.row[r], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_style_bg_color(b.row[r], lv_color_hex(i == b.pick ? 0x205080 : 0x182030), 0);
+        {
+            const char *x = box_item(i, &from, &sent);
+
+            if (from[0])
+                lv_snprintf(t, sizeof t, "From %s%s\nfor %s", from, sent ? " (sent)" : "", x);
+            else
+                lv_snprintf(t, sizeof t, "Asked for: send it now\n%s", x);
+        }
+        lv_label_set_text(b.row_l[r], t);
+    }
+    lv_label_set_text(b.del_l, b.sure ? "SURE?" : box_text[B_DELETE]);
+    lv_label_set_text(b.foot, n ? "SEND puts the note in the TX line; nothing goes out until you press OK"
+                                : "No notes. Stations leave one with: YOURCALL MSG TO:CALL text");
+}
+
+static void box_close(void)
+{
+    if (b.panel)
+        lv_obj_delete_async(b.panel);
+    b.panel = 0;
+}
+
+static void box_key(lv_event_t *e)
+{
+    int k = (int)(intptr_t)lv_event_get_user_data(e), n = box_items(), sent, sure = 0;
+    const char *from = "", *t = n ? box_item(b.pick, &from, &sent) : 0;
+
+    switch (k) {
+    case B_UP:
+        b.pick -= b.pick > 0;
+        break;
+    case B_DOWN:
+        b.pick += b.pick < n - 1;
+        break;
+    case B_SEND:
+        if (t) {
+            box_close();
+            open_line(t);
+            return;
+        }
+        break;
+    case B_DELETE:                      /* touched twice */
+        if (t && !b.sure)
+            sure = 1;
+        else if (t)
+            js8_box_ask(from[0] ? JS8_BOX_DELETE : JS8_BOX_DROP, t);
+        break;
+    case B_RELAY:
+        js8_box_ask(JS8_BOX_RELAY, 0);
+        break;
+    default:
+        box_close();
+        return;
+    }
+    b.sure = sure;
+    box_draw();
+}
+
+static void box_row(lv_event_t *e)
+{
+    b.pick = b.top + (int)(intptr_t)lv_event_get_user_data(e);
+    b.sure = 0;
+    box_draw();
+}
+
+static void on_inbox(lv_event_t *e)
+{
+    (void)e;
+    if (b.panel || js8_tx_busy())
+        return;                         /* never over STOP */
+    memset(&b, 0, sizeof b);
+    b.seq = 1;                          /* odd: read at the next update */
+    b.panel = lv_obj_create(o.root);
+    lv_obj_set_size(b.panel, W, H);
+    lv_obj_set_pos(b.panel, 0, 0);
+    lv_obj_set_style_pad_all(b.panel, 0, 0);
+    lv_obj_set_style_border_width(b.panel, 0, 0);
+    lv_obj_set_style_radius(b.panel, 0, 0);
+    lv_obj_set_style_bg_color(b.panel, lv_color_hex(0x10141C), 0);
+    lv_obj_remove_flag(b.panel, LV_OBJ_FLAG_SCROLLABLE);
+    b.head = text(b.panel, &lv_font_montserrat_14, 0xE8ECF4, 10, 8);
+    for (int r = 0; r < BOX_ROWS; r++) {
+        lv_obj_t *w = b.row[r] = lv_obj_create(b.panel);
+
+        lv_obj_set_size(w, W - 12, BOX_ROW_H);
+        lv_obj_set_pos(w, 6, 30 + r * (BOX_ROW_H + 2));
+        lv_obj_set_style_pad_all(w, 3, 0);
+        lv_obj_set_style_border_width(w, 0, 0);
+        lv_obj_remove_flag(w, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_flag(w, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(w, box_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
+        b.row_l[r] = text(w, &lv_font_montserrat_14, 0xE8ECF4, 4, 0);
+        lv_obj_set_width(b.row_l[r], W - 32);
+        lv_obj_set_height(b.row_l[r], BOX_ROW_H - 6);
+        lv_label_set_long_mode(b.row_l[r], LV_LABEL_LONG_CLIP);
+    }
+    b.foot = text(b.panel, &ui_font_semi_14, 0x8890A0, 10, 30 + BOX_ROWS * (BOX_ROW_H + 2) + 1);
+    for (int k = 0; k < K_N; k++) {
+        lv_obj_t *w = lv_button_create(b.panel), *l;
+
+        lv_obj_set_size(w, KEY_W, KEY_H - 4);
+        lv_obj_set_pos(w, KEY_GAP + k * (KEY_W + KEY_GAP), H - KEY_H);
+        l = lv_label_create(w);
+        lv_label_set_text(l, box_text[k]);
+        lv_obj_center(l);
+        lv_obj_add_event_cb(w, box_key, LV_EVENT_CLICKED, (void *)(intptr_t)k);
+        if (k == B_DELETE)
+            b.del_l = l;
+    }
+    box_draw();
+}
+
+/* the gui tick: a note sent to its end is said so; the view if it changed */
+static void box_update(void)
+{
+    if (box_sending[0] && !js8_tx_busy()) {
+        if (o.stopped || js8_tx_refused() || js8_tx_last_why() != TXG_OK || js8_box_ask(JS8_BOX_SENT, box_sending) == 0)
+            box_sending[0] = 0;
+    }
+    if (b.panel && b.seq != js8_box_seq()) {
+        uint32_t s = js8_box_seq();
+
+        if (js8_box_get(&box) == 0) {
+            b.seq = s;
+            b.sure = 0;
+            box_draw();
+        }
+    }
 }
 
 static void on_key(lv_event_t *e)
@@ -142,7 +343,7 @@ static void on_key(lv_event_t *e)
         js8_rx_clear();
         break;
     case K_TX:
-        open_line();
+        open_line(0);
         break;
     case K_STOP:
         if (js8_tx_busy()) {
@@ -176,12 +377,14 @@ void js8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_t *box, *title, *log, *log_l;
 
     memset(&o, 0, sizeof o);
+    memset(&b, 0, sizeof b);
+    box_sending[0] = 0;
     o.root = root;
     o.exit = exit;
     title = text(root, &lv_font_montserrat_20, 0xE8ECF4, 10, top + 6);
     lv_label_set_text(title, "JS8");
     o.info = text(root, &lv_font_montserrat_14, 0xE8ECF4, 70, top + 10);
-    lv_obj_set_width(o.info, W - 70 - 60);   /* stops before the LOG key on the right */
+    lv_obj_set_width(o.info, W - 70 - 130);  /* stops before the INBOX and LOG keys on the right */
     lv_label_set_long_mode(o.info, LV_LABEL_LONG_DOT);
     /* LOG on the top row's right, clear of the TX and STOP keys on the bottom */
     log = lv_button_create(root);
@@ -191,6 +394,13 @@ void js8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_label_set_text(log_l, "LOG");
     lv_obj_center(log_l);
     lv_obj_add_event_cb(log, on_log, LV_EVENT_CLICKED, 0);
+    log = lv_button_create(root);
+    lv_obj_set_size(log, 64, 28);
+    lv_obj_set_pos(log, W - 126, top + 4);
+    log_l = lv_label_create(log);
+    lv_label_set_text(log_l, "INBOX");
+    lv_obj_center(log_l);
+    lv_obj_add_event_cb(log, on_inbox, LV_EVENT_CLICKED, 0);
     kit_qso_set_busy(js8_tx_busy);      /* never over STOP while a message waits or is sent */
     box = lv_obj_create(root);
     lv_obj_set_size(box, W - 12, LIST_H);
@@ -258,6 +468,7 @@ void js8_ui_update(void)
     js8_tx_poll();                      /* the next frame at its slot; over after the last */
     if (!o.root)
         return;
+    box_update();
     js8_rx_status(&s);
     js8_dict_text(dict, sizeof dict);
     seq = js8_rx_seq();
@@ -265,8 +476,7 @@ void js8_ui_update(void)
         o.seq = seq;
         draw_list();
     }
-    lv_snprintf(t, sizeof t, "%s  %d s  %d..%d Hz  %d pass  TX %d Hz", m->name, (int)m->slot_s, s.lo_hz,
-                s.hi_hz, s.keep ? 3 : 1, offset);
+    lv_snprintf(t, sizeof t, "%s  %d s  %d..%d Hz  TX %d Hz", m->name, (int)m->slot_s, s.lo_hz, s.hi_hz, offset);
     set(o.info, o.info_shown, t);
     if (js8_tx_busy() && js8_tx_frames())
         lv_snprintf(t, sizeof t, "Sending frame %d of %d (STOP ends it)", js8_tx_frame() + 1, js8_tx_frames());
@@ -302,6 +512,8 @@ void js8_ui_closed(void)
 {
     js8_tx_stop();                      /* nobody left to end it: now */
     o.kbd_panel = o.kbd_ta = 0;
+    b.panel = 0;
+    box_sending[0] = 0;
     o.root = 0;
     js8_rx_on(0, sub_i);
 }

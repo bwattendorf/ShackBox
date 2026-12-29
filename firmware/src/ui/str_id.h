@@ -2857,6 +2857,14 @@ enum str_id {
     STR_TUNER_TYPE,
     STR_TUNER_TYPE_OFF,
     STR_TUNER_HINT,
+    STR_SCAN_TONE_WHAT,
+    STR_SCAN_TONE_LISTEN,
+    STR_SCAN_TONE_USE,
+    STR_SCAN_TONE_SET,
+    STR_SCAN_TONE_FM,
+    STR_SCAN_TONE_DTCS,
+    STR_SCAN_TONE_DSP,
+    STR_RADIO_BURST_SEND,
     STR_RTTY_SHIFT,
     STR_RTTY_BAUD,
     STR_RTTY_REV,
@@ -4165,7 +4173,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2852
+#define STR_N_BASE 2860
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -7020,6 +7028,14 @@ enum str_id {
 #define STR_TUNER_TYPE_EN "TUNER"
 #define STR_TUNER_TYPE_OFF_EN "OFF"
 #define STR_TUNER_HINT_EN "No control cable. The tuner starts by itself when the SWR is bad and has changed, or by its button."
+#define STR_SCAN_TONE_WHAT_EN "finds a repeater's CTCSS tone"
+#define STR_SCAN_TONE_LISTEN_EN "listening; touch to stop"
+#define STR_SCAN_TONE_USE_EN "%d.%d Hz: touch to use it"
+#define STR_SCAN_TONE_SET_EN "CTCSS %d.%d Hz set. FUNCTION > TONE turns it on"
+#define STR_SCAN_TONE_FM_EN "FM only"
+#define STR_SCAN_TONE_DTCS_EN "not while TONE is on DTCS"
+#define STR_SCAN_TONE_DSP_EN "needs ShackBox's DSP program"
+#define STR_RADIO_BURST_SEND_EN "SEND"
 #define STR_RTTY_SHIFT_EN "SHIFT"
 #define STR_RTTY_BAUD_EN "BAUD"
 #define STR_RTTY_REV_EN "REV"
@@ -11177,6 +11193,14 @@ static const char *const lang_key_names[STR_N] = {
     "TUNER_TYPE",
     "TUNER_TYPE_OFF",
     "TUNER_HINT",
+    "SCAN_TONE_WHAT",
+    "SCAN_TONE_LISTEN",
+    "SCAN_TONE_USE",
+    "SCAN_TONE_SET",
+    "SCAN_TONE_FM",
+    "SCAN_TONE_DTCS",
+    "SCAN_TONE_DSP",
+    "RADIO_BURST_SEND",
     "RTTY_SHIFT",
     "RTTY_BAUD",
     "RTTY_REV",

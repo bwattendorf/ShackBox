@@ -12,6 +12,7 @@
 #include <string.h>
 #include "gen_tx.h"
 #include "js8_dict.h"
+#include "js8_inbox.h"
 #include "js8_rx.h"
 #include "js8_tx.h"
 #include "js8_ui.h"
@@ -58,6 +59,15 @@ int js8_tx_frame(void) { return 8; }
 int js8_tx_frames(void) { return 9; }
 int js8_tx_refused(void) { return 0; }
 int js8_tx_locked(void) { return 1; }
+int js8_tx_last_why(void) { return TXG_OK; }
+static struct js8_box box;
+static uint32_t box_at = 2;
+static int asked_what;
+static char asked_text[JS8_BOX_TEXT];
+int js8_box_ask(int what, const char *t)
+{ asked_what = what; snprintf(asked_text, sizeof asked_text, "%s", t ? t : ""); return 0; }
+uint32_t js8_box_seq(void) { return box_at; }
+int js8_box_get(struct js8_box *o) { *o = box; return 0; }
 const char *gen_tx_why_text(int why) { (void)why; return "?"; }
 void js8_dict_text(char *out, int size) { snprintf(out, (size_t)size, "%s", dict_says); }
 void stn_touch_text(lv_obj_t *l) { (void)l; }
@@ -133,6 +143,72 @@ void ui_keyboard_look(lv_obj_t *kb)
     (void)kb;
 }
 
+static void click(lv_obj_t *o)
+{
+    if (o)
+        lv_obj_send_event(o, LV_EVENT_CLICKED, 0);
+    else
+        printf("wrong: a key is missing\n"), wrong++;
+}
+
+static void must(int ok, const char *what)
+{
+    if (!ok)
+        printf("wrong: %s\n", what), wrong++;
+}
+
+/* INBOX: empty, full, SEND into TX's line, DELETE only when touched twice */
+static void inbox(lv_obj_t *scr)
+{
+    lv_obj_t *p;
+    uint32_t kids = lv_obj_get_child_count(scr);
+
+    sending = 1;
+    click(key(scr, "INBOX"));
+    must(lv_obj_get_child_count(scr) == kids, "INBOX opens over STOP while a message is sent");
+    sending = 0;
+    click(key(scr, "INBOX"));
+    p = lv_obj_get_child(scr, -1);      /* over the whole page: what lies under it is not looked at */
+    for (uint32_t i = 0; i < kids; i++)
+        lv_obj_add_flag(lv_obj_get_child(scr, (int32_t)i), LV_OBJ_FLAG_HIDDEN);
+    look("INBOX, no notes");
+    box = (struct js8_box){ .n = JS8_BOX_N, .relay = 1, .waiting = 8 };
+    strcpy(box.front, "Q3CCC MSG WELCOME BACK");
+    for (int i = 0; i < JS8_BOX_N; i++) {
+        strcpy(box.note[i].from, "WW8WWW/MMMMMMMMM");
+        snprintf(box.note[i].text, sizeof box.note[i].text, "Q%dCCC MSG MEET ON THE REPEATER AT NOON", i);
+        box.note[i].sent = i & 1;
+    }
+    box_at += 2;
+    look("INBOX, full");
+    click(key(p, "DOWN"));
+    asked_what = 0;
+    click(key(p, "DELETE"));
+    must(!asked_what, "DELETE at the first touch");
+    look("INBOX, DELETE touched once");
+    click(key(p, "SURE?"));
+    must(asked_what == JS8_BOX_DELETE && !strcmp(asked_text, box.note[0].text), "DELETE: not the note picked");
+    for (uint32_t i = 0; i < kids; i++)
+        lv_obj_remove_flag(lv_obj_get_child(scr, (int32_t)i), LV_OBJ_FLAG_HIDDEN);
+    click(key(p, "UP"));
+    click(key(p, "DELETE"));
+    click(key(p, "SURE?"));
+    must(asked_what == JS8_BOX_DROP && !strcmp(asked_text, box.front), "DELETE: not the text asked for");
+    click(key(p, "RELAY"));
+    must(asked_what == JS8_BOX_RELAY, "RELAY");
+    asked_what = 0;
+    click(key(p, "SEND"));
+    lv_timer_handler();
+    must(!asked_what && !sending, "SEND did more than open the line");
+    p = lv_obj_get_child(scr, -1);
+    must(lv_obj_check_type(lv_obj_get_child(p, 1), &lv_textarea_class) &&
+         !strcmp(lv_textarea_get_text(lv_obj_get_child(p, 1)), box.front), "SEND: the note is not in TX's line");
+    lv_obj_send_event(lv_obj_get_child(p, 2), LV_EVENT_CANCEL, 0);
+    js8_ui_update();
+    must(!asked_what, "CANCEL: the note told as sent");
+    lv_timer_handler();
+}
+
 int main(void)
 {
     /* what js8_dict_text says (ui/lang/en.txt), LOADING at its longest */
@@ -197,6 +273,7 @@ int main(void)
             wrong++;
         }
     }
+    inbox(scr);
     printf("js8: %d screens, %d wrong\n", screens, wrong);
     return 0;
 }

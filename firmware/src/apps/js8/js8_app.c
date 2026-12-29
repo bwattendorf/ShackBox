@@ -225,6 +225,7 @@ static void card_poll(void)
 {
     js8_dict_poll(js8_tx_near());
     inbox_card();                       /* the inbox file and the feed, one task */
+    js8_box_serve();                    /* the page's INBOX: what it asked, what it shows */
 }
 
 static void on_exit(void)

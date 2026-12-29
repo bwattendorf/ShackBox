@@ -65,4 +65,28 @@ uint32_t js8_inbox_save_len(void);
 int js8_inbox_dirty(void);              /* the store changed since the last save */
 void js8_inbox_saved(void);             /* the app wrote the file: clear dirty */
 
+/* The page's view (js8_ui.c's INBOX). The inbox stays its one task's: that
+ * task calls js8_box_serve often, which does what the page asked and
+ * writes the view when it changed; the gui task only copies it and asks.
+ * A note is named by the text that delivers it, never by its number, which
+ * moves when another is removed. Nothing here keys: SENT is said after the
+ * operator's own OK sent the text (js8_tx.h) and it was over. */
+#define JS8_BOX_N    32                 /* the library's most */
+#define JS8_BOX_TEXT 128                /* "<to> MSG <body>" */
+struct js8_box_note {
+    char from[SBX_JS8_INBOX_CALL];      /* who left it */
+    char text[JS8_BOX_TEXT];            /* what delivers it */
+    uint8_t sent;
+};
+struct js8_box {
+    int n, relay, waiting;              /* notes; relaying on; texts asked for */
+    char front[JS8_BOX_TEXT];           /* the first of those, "" none */
+    struct js8_box_note note[JS8_BOX_N];        /* the newest first */
+};
+enum { JS8_BOX_RELAY = 1, JS8_BOX_SENT, JS8_BOX_DELETE, JS8_BOX_DROP };
+void js8_box_serve(void);
+int js8_box_ask(int what, const char *text);    /* 0; -1 the last one not done yet */
+uint32_t js8_box_seq(void);             /* changes with the view */
+int js8_box_get(struct js8_box *out);   /* 0; -1 it was changing: ask again */
+
 #endif

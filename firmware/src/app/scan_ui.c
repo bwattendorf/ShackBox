@@ -10,6 +10,10 @@
 #include "scan_ui.h"
 #include "scanner_ui.h"
 #include "settings.h"
+#include "cp_tune.h"
+#include "lib.h"
+#include "tone_sql.h"
+#include "dsp.h"
 #include "theme.h"
 #include "lang.h"
 
@@ -18,11 +22,12 @@ static lv_obj_t *chip, *chip_text;      /* in the status bar while it runs */
 static int chip_held = -1;              /* what the chip says now; -1 nothing yet */
 
 static struct {
-    lv_obj_t *root, *prog_text, *mem_text, *resume_text;
+    lv_obj_t *root, *prog_text, *mem_text, *tone_text, *resume_text;
     void (*exit)(void), (*done)(void);
     uint32_t mem_seq;
     int hold_shown;
     int top;
+    int tone;                           /* TONE SCAN: this page started it */
     int scanner;                        /* the page shows SCANNER (scanner_ui.c) */
 } p;
 
@@ -184,6 +189,59 @@ static void on_mem(lv_event_t *e)
     start(SCAN_MEM);
 }
 
+/* TONE SCAN (tone_sql.h): which CTCSS tone the station heard sends. A
+ * touch starts it, a touch ends it, or takes the tone once one is found.
+ * Receive only. It ends with the page: nothing else would show it. */
+static int tone_can(void)               /* 0, or why not */
+{
+    return !dsp_from_sd ? STR_SCAN_TONE_DSP : tuned_mode() != RADIO_FM ? STR_SCAN_TONE_FM
+         : !tone_scan_ok(&radio_tone) ? STR_SCAN_TONE_DTCS : 0;
+}
+
+static int tone_found(void)             /* 0.1 Hz, 0 none */
+{
+    int f = radio_tone_found;
+
+    return radio_tone_scan && f >= 0 && f < TONE_CTCSS_N ? tone_ctcss_dhz[f] : 0;
+}
+
+static void tone_stop(void)
+{
+    if (p.tone)
+        radio_tone_scan = 0;
+    p.tone = 0;
+}
+
+static void on_tone(lv_event_t *e)
+{
+    unsigned now = cp_tune_now();       /* before the tone is read (cp_tune.h) */
+    struct tone_cfg c = radio_tone;
+    int f = radio_tone_found, dhz = tone_found(), r;
+    char t[64];
+
+    (void)e;
+    if (!radio_tone_scan) {
+        if (tone_can())
+            return;                     /* its line says why */
+        radio_tone_found = -1;
+        radio_tone_scan = 1;
+        p.tone = 1;
+        return;
+    }
+    p.tone = 1;                         /* the console's too: this page has it now */
+    if (dhz) {
+        c.ctcss = f;
+        r = cp_tune_tone(&c, now);
+        if (r) {                        /* not taken: the scan and its tone stay */
+            menu_ui_note(r == -2 ? tr(STR_CP_TRANSMITTING) : tr(STR_CP_PICK_BUSY));
+            return;
+        }
+        lv_snprintf(t, sizeof t, tr(STR_SCAN_TONE_SET), dhz / 10, dhz % 10);
+        menu_ui_note(t);
+    }
+    tone_stop();
+}
+
 static void on_resume(lv_event_t *e)
 {
     struct settings s;
@@ -202,6 +260,7 @@ static void show_scanner(void *arg)
         return;
     scan_stop(&scan);                   /* one scan at a time */
     chip_show(0);
+    tone_stop();
     lv_obj_clean(p.root);
     p.scanner = 1;
     scanner_ui_build(p.root, p.top, p.exit);
@@ -231,14 +290,19 @@ static lv_obj_t *key(lv_obj_t *parent, int x, int y, int w, int h, lv_event_cb_t
     return k;
 }
 
+#define HALF_W ((LV_HOR_RES - 16 - 6) / 2)     /* two in a row */
+
 /* a wide key: its name on the left, @*text (its detail) under it */
-static lv_obj_t *scan_key(int y, const char *name, lv_event_cb_t cb, lv_obj_t **text)
+static lv_obj_t *scan_key(int x, int y, int w, const char *name, lv_event_cb_t cb, lv_obj_t **text)
 {
-    lv_obj_t *k = key(p.root, 8, y, LV_HOR_RES - 16, 58, cb), *l;
+    lv_obj_t *k = key(p.root, x, y, w, 58, cb), *l;
 
     l = ui_text(k, &ui_font_bold_18, UI_FG, name);
     lv_obj_align(l, LV_ALIGN_TOP_LEFT, 12, 6);
     *text = ui_text(k, &ui_font_semi_14, UI_CYAN, "");
+    lv_obj_set_width(*text, w - 20);
+    lv_obj_set_height(*text, lv_font_get_line_height(&ui_font_semi_14));
+    lv_label_set_long_mode(*text, LV_LABEL_LONG_DOT);
     lv_obj_align(*text, LV_ALIGN_BOTTOM_LEFT, 12, -6);
     return k;
 }
@@ -254,13 +318,15 @@ void scan_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*done)(voi
     p.hold_shown = -1;
     p.top = top;
     p.scanner = 0;
+    p.tone = 0;
     if (scanner_ui_running()) {          /* it runs: its page */
         p.scanner = 1;
         scanner_ui_build(root, top, exit);
         return;
     }
-    scan_key(top + 8, "PROGRAM SCAN", on_prog, &p.prog_text);
-    scan_key(top + 72, "MEMORY SCAN", on_mem, &p.mem_text);
+    scan_key(8, top + 8, LV_HOR_RES - 16, "PROGRAM SCAN", on_prog, &p.prog_text);
+    scan_key(8, top + 72, HALF_W, "MEMORY SCAN", on_mem, &p.mem_text);
+    scan_key(LV_HOR_RES - 8 - HALF_W, top + 72, HALF_W, "TONE SCAN", on_tone, &p.tone_text);
     l = ui_text(root, &ui_font_bold_16, UI_FG, tr(STR_SCAN_RESUME));
     lv_obj_align(l, LV_ALIGN_TOP_LEFT, 16, top + 146);
     k = key(root, 100, top + 138, 70, 34, on_resume);
@@ -311,6 +377,20 @@ void scan_ui_update(void)
                     n == 1 ? "" : "s");
         lv_label_set_text(p.mem_text, t);
     }
+    {
+        int dhz = tone_found(), why = tone_can();
+
+        if (radio_tone_scan && why)
+            radio_tone_scan = 0;        /* tuned off FM */
+        if (why)
+            lv_snprintf(t, sizeof t, "%s", tr_id((uint16_t)why));
+        else if (dhz)
+            lv_snprintf(t, sizeof t, tr(STR_SCAN_TONE_USE), dhz / 10, dhz % 10);
+        else
+            lv_snprintf(t, sizeof t, "%s", radio_tone_scan ? tr(STR_SCAN_TONE_LISTEN) : tr(STR_SCAN_TONE_WHAT));
+        if (strcmp(lv_label_get_text(p.tone_text), t))
+            lv_label_set_text(p.tone_text, t);
+    }
     h = hold();
     if (h != p.hold_shown) {
         p.hold_shown = h;
@@ -320,6 +400,7 @@ void scan_ui_update(void)
 
 void scan_ui_closed(void)
 {
+    tone_stop();
     if (p.scanner)
         scanner_ui_closed();
     p.scanner = 0;
