@@ -1019,8 +1019,13 @@ Donations do not unlock features or priority support.
 - **Maps** baked from OpenStreetMap data are ODbL and must be shown with
   "(c) OpenStreetMap contributors". No OpenStreetMap data is in this
   repository.
-- **Helpers:** [datosg](https://github.com/datosg) tests on a radio, reports and
-  fixes.
+- **Contributors:**
+  - [datosg](https://github.com/datosg) tests on a radio, reports and fixes;
+    D-STAR picture receiving and the weather fix outside the US are theirs.
+  - [N6MUD](https://github.com/n6mud) (Craig) shares a 10-band transmit
+    equalizer under MIT
+    ([705-ESSB-DSP](https://github.com/n6mud/705-ESSB-DSP)), planned for after
+    rc.3; none of its code is in ShackBox yet.
 - **No GPL code** is used or copied: the modes are written from published
   specifications, not from Dire Wolf, fldigi, WSJT-X, JS8Call, slowrx or other
   GPL programs. **No Icom code** is included.
