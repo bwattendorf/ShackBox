@@ -1624,7 +1624,7 @@ export TEST_SRC_tone_dsp := dsp/keyer.c dsp/tonesq.c dsp/nfm.c dsp/agc.c
 # test_memory and test_mpad include memory.c, whose MEMEXT.CSV extras use
 # the CTCSS/DCS tables in drivers/tone_sql.c
 export TEST_SRC_memory := drivers/tone_sql.c app/dv_cs.c
-export TEST_SRC_mpad := drivers/tone_sql.c
+export TEST_SRC_mpad := drivers/tone_sql.c app/dv_cs.c
 # test_tone: the ARM's side (drivers/tone_sql.c), its tables against the SHARC's
 TESTS += tone
 export TEST_SRC_tone := dsp/tonesq.c dsp/filt.c
