@@ -16,6 +16,10 @@ and the radio. The order is a proposal; Bruce decides.
 - #133 scope 8 kHz off, #134 EEPROM.TXT, #136 pager address in the log,
   #137 AIS and VOICE MEM layouts
 - AllStar: the connection library
+- WEATHER outside the US (#148): the request was cut short, so no forecast
+  came; fixed by datosg (#160) and seen working on datosg's radio
+- #161: the firmware did not build on some computers (the stack check took two
+  function addresses for text); fixed 2026-12-29, to be confirmed by datosg
 
 ## A. Bugs and faults still open
 
@@ -64,6 +68,10 @@ and the radio. The order is a proposal; Bruce decides.
    OFF by default, with TRACK. Before it is called supported: transmit bench
    with Bruce (both ways, low power, 50 dB attenuator, frequency, power,
    spurs, and the receiver back after each key-up)
+   Transverters (#158): Jose EA5SW said yes on 2026-12-29 to our use of the
+   QO-100 app's code, asked for under the MIT licence with credit. The app
+   keeps to 10489.500-10490.000 MHz down and 2400.000-2400.500 MHz up; TRACK
+   is wanted for DXpedition split too
 5c. Ideas from BI1BIF's screens (no open licence: looks only, 2026-12-28).
    BUILT 2026-12-28, our own code and drawings: the APRS map over the whole
    screen, dragged by a finger, symbols and labels that do not cover one
