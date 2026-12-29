@@ -119,13 +119,45 @@ FUN = {"compare": 0x20223568, "free": 0x20223234}
 fun = [line for f, a in FUN.items() for line in ("%08x <%s>:" % (a, f), "%08x:\tbx\tlr" % a, "")]
 TEXT = struct.unpack("<4I", b"is a long format")
 for what, words, want in (
-        ("LVGL's {compare, 0, free}, texts around it", TEXT + (FUN["compare"], 0, FUN["free"]) + TEXT, {"compare", "free"}),
-        ("two side by side", TEXT + (FUN["compare"], FUN["free"]) + TEXT, {"compare", "free"}),
+        ("LVGL's {compare, 0, free}, texts around it", TEXT + (0, FUN["compare"], 0, FUN["free"]) + TEXT, {"compare", "free"}),
+        ("two side by side", TEXT + (0, FUN["compare"], FUN["free"]) + TEXT, {"compare", "free"}),
         ("a table's one, no text next to it", (0x20300001, FUN["compare"], 0x80), {"compare"}),
         ("the same letters in a text", TEXT + (FUN["compare"],) + TEXT, set()),
         ("two texts' letters, far apart", TEXT + (FUN["compare"],) + TEXT + (FUN["free"],) + TEXT, set())):
     held = set(S.addresses(fun, elf_of(FUN, words))[0])
     ok(held == want, "%s: held %s" % (what, sorted(held)))
+
+
+def elf_with(at, data, funcs):
+    """an ELF file of one section of constants, @data at @at in no object,
+    and the functions' symbols"""
+    names, syms = b"\0", struct.pack("<IIIBBH", 0, 0, 0, 0, 0, 0)
+    for name, a in funcs:
+        syms += struct.pack("<IIIBBH", len(names), a, 4, 0x12, 0, 1)
+        names += name.encode() + b"\0"
+    out, secs = b"\0" * 52, [(0,) * 10]
+    for kind, flags, addr, link, body in ((1, 2, at, 0, data), (2, 0, 0, 3, syms), (3, 0, 0, 0, names)):
+        secs.append((0, kind, flags, addr, len(out), len(body), link, 0, 4, 0))
+        out += body + b"\0" * (-len(body) % 4)
+    head = bytearray(out)
+    struct.pack_into("<I", head, 32, len(out))
+    struct.pack_into("<HH", head, 46, 40, len(secs))
+    return bytes(head) + b"".join(struct.pack("<10I", *s) for s in secs)
+
+
+# a function's address among constants of no name, all its bytes letters:
+# a pointer (LVGL's image caches, as rc3 had them on 2026-12-29) or a text
+LETTERS = [("cmp", 0x20223234), ("free", 0x20223220), ("cmp2", 0x20223568), ("lu", 0x2022756C)]
+code = [x for n, a in LETTERS for x in ("%08x <%s>:" % (a, n), "%x:\tbx\tlr" % a)]
+for what, data, want in (
+        ("beside a text", b"IMAGE_HEADER\0\0\0\0" + struct.pack("<III", 0x20223234, 0, 0x20223220) +
+         b"IMAGE\0\0\0" + struct.pack("<II", 0x20223568, 0) + b"NEXT\0\0\0\0", {"cmp", "free", "cmp2"}),
+        ("in a row", b"IMAGE\0\0\0" + struct.pack("<III", 0x20223234, 0x20223220, 0x20223568) +
+         b"NEXT\0\0\0\0", {"cmp", "free", "cmp2"}),
+        ("a format's letters", b'{"bytes": %lu" of %lu"}\0', set()),
+        ("a format's, the word before a function's too", b'one %lu" 42" 2 3 4 5\0\0\0\0', set())):
+    got = set(S.addresses(code, elf_with(0x203BD340, data, LETTERS))[0])
+    ok(got == want, "%s: %s" % (what, sorted(got)))
 
 bad, text = S.check(CODE, "task", 12288, 1024, via=["cb"])
 ok(bad == 1 and "at most %d bytes of 12288" % worst in text, "over 12 KB: refused (%s)" % text)
