@@ -12,6 +12,7 @@ Prints "test_stack_depth.py: N checks, M failed" as the C tests do.
 """
 import os
 import re
+import struct
 import sys
 import tempfile
 from pathlib import Path
@@ -95,6 +96,38 @@ for at, want in ((0x20202020, set()), (0x20202030, {"f"})):     # an address tha
     code = ["%08x <g>:" % 0x20100000, "20100000:\tmovw\tr0, #%d\t; 0x%x" % (at & 0xFFFF, at & 0xFFFF),
             "20100004:\tmovt\tr0, #%d\t; 0x%x" % (at >> 16, at >> 16), "%08x <f>:" % at]
     ok(set(S.addresses(code, None)[0]) == want, "a function at 0x%08x: held %s" % (at, sorted(S.addresses(code, None)[0])))
+
+
+def elf_with(at, data, funcs):
+    """an ELF file of one section of constants, @data at @at in no object,
+    and the functions' symbols"""
+    names, syms = b"\0", struct.pack("<IIIBBH", 0, 0, 0, 0, 0, 0)
+    for name, a in funcs:
+        syms += struct.pack("<IIIBBH", len(names), a, 4, 0x12, 0, 1)
+        names += name.encode() + b"\0"
+    out, secs = b"\0" * 52, [(0,) * 10]
+    for kind, flags, addr, link, body in ((1, 2, at, 0, data), (2, 0, 0, 3, syms), (3, 0, 0, 0, names)):
+        secs.append((0, kind, flags, addr, len(out), len(body), link, 0, 4, 0))
+        out += body + b"\0" * (-len(body) % 4)
+    head = bytearray(out)
+    struct.pack_into("<I", head, 32, len(out))
+    struct.pack_into("<HH", head, 46, 40, len(secs))
+    return bytes(head) + b"".join(struct.pack("<10I", *s) for s in secs)
+
+
+# a function's address among constants of no name, all its bytes letters:
+# a pointer (LVGL's image caches, as rc3 had them on 2026-12-29) or a text
+LETTERS = [("cmp", 0x20223234), ("free", 0x20223220), ("cmp2", 0x20223568), ("lu", 0x2022756C)]
+code = [x for n, a in LETTERS for x in ("%08x <%s>:" % (a, n), "%x:\tbx\tlr" % a)]
+for what, data, want in (
+        ("beside a text", b"IMAGE_HEADER\0\0\0\0" + struct.pack("<III", 0x20223234, 0, 0x20223220) +
+         b"IMAGE\0\0\0" + struct.pack("<II", 0x20223568, 0) + b"NEXT\0\0\0\0", {"cmp", "free", "cmp2"}),
+        ("in a row", b"IMAGE\0\0\0" + struct.pack("<III", 0x20223234, 0x20223220, 0x20223568) +
+         b"NEXT\0\0\0\0", {"cmp", "free", "cmp2"}),
+        ("a format's letters", b'{"bytes": %lu" of %lu"}\0', set()),
+        ("a format's, the word before a function's too", b'one %lu" 42" 2 3 4 5\0\0\0\0', set())):
+    got = set(S.addresses(code, elf_with(0x203BD340, data, LETTERS))[0])
+    ok(got == want, "%s: %s" % (what, sorted(got)))
 bad, text = S.check(CODE, "task", 12288, 1024, via=["cb"])
 ok(bad == 1 and "at most %d bytes of 12288" % worst in text, "over 12 KB: refused (%s)" % text)
 bad, text = S.check(CODE, "task", worst + 1024, 1024, via=["cb"])

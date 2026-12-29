@@ -270,6 +270,19 @@ def all_text(words, at, start, size):
     return j - i >= 64 and sum(map(is_text, words[max(0, i):j])) * 10 >= (j - i) * 9
 
 
+def runs_on(words, i, key):
+    """a text begun before word @i goes on into it: the word before it (the
+    first before it that is no function's address, a table has them in a
+    row) does not end in a 0. A pointer whose bytes all happen to be
+    letters stands after a 0: LVGL's {compare, 0, free} beside its text
+    "IMAGE_HEADER" is 42"  0  2"  (2026-12-29). A text that begins right
+    at @i counts as a pointer: one too many is checked, not missed"""
+    i -= 1
+    while i >= 0 and words[i] in key:
+        i -= 1
+    return i >= 0 and words[i] >> 24 != 0
+
+
 def addresses(lines, elf):
     """{function: {holder}}: each function whose address the program holds
     as a value, with who holds it: "%" and a table's name, or a function's;
@@ -332,7 +345,7 @@ def addresses(lines, elf):
                 k = bisect.bisect_right(at, a) - 1
                 inside = k >= 0 and a < objs[k][0] + objs[k][1]
                 if all(is_text(x) for x in words[max(0, i - 2):i + 3]) and (
-                        not inside or all_text(words, s[3], *objs[k][:2])):
+                        all_text(words, s[3], *objs[k][:2]) if inside else runs_on(words, i, key)):
                     continue                        # 'lu" ' in a format is 0x2022756c, 'Hz  ' in lang_en_pool 0x20207a48
                 taken.setdefault(key[w], set()).add(objs[k][2] if inside else "?")
     return {f: hs for f, hs in taken.items() if f in files}, files
