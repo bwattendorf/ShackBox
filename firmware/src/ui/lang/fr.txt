@@ -885,6 +885,11 @@ PIC_HIGH=Haute
 PIC_RECEIVING=Réception
 PIC_NO_MEMORY_TO_SHOW=Mémoire insuffisante pour afficher : les images sont gardées
 PIC_MARK=PIC
+PIC_DELETE=EFFACER
+PIC_DELETE_FROM_CARD=Effacer de la carte ?
+PIC_ALL_RAW_FILES=TOUS LES RAW
+PIC_CANCEL=ANNULER
+PIC_DELETED=Effacé
 
 # src/app/dvmem_ui.c
 DVMEM_RPT_SEE_CARD_MD=%s : voir docs/card.md pour ses lignes

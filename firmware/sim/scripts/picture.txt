@@ -58,3 +58,19 @@ shot pic12_mark_stays.png
 ui touch 327 11
 wait 900
 shot pic13_opened.png
+
+# DELETE: asked first, then gone; every RAW file
+ui touch 440 45
+wait 700
+ui touch 440 206
+wait 300
+shot pic14_delete.png
+ui touch 240 109
+wait 1500
+shot pic15_deleted.png
+wait 1500
+ui touch 440 206
+wait 300
+ui touch 240 159
+wait 3500
+shot pic16_no_raw.png

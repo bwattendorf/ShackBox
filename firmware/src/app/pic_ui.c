@@ -12,7 +12,7 @@
 
 #define KEYS_X   (LV_HOR_RES - 70)
 #define TOP      3                      /* no title bar: the picture needs its room */
-#define KEY_H    40
+#define KEY_H    36
 #define KEY_Y(n) (TOP + (KEY_H + 4) * (n))
 #define INFO_X   (3 + PIC_LIVE_W + 5)   /* the live picture's facts, up to the keys */
 #define INFO_W   (KEYS_X - INFO_X - 3)
@@ -43,6 +43,10 @@ static struct {
     lv_obj_t *frame, *image, *shown, *line, *zoom_text, *nav, *nav_part;
     lv_image_dsc_t view_dsc;
     int zoom, cx, cy, dx, dy;           /* asked for; dragged by, so far */
+    /* DELETE */
+    lv_obj_t *sure;                     /* the question, over the page; 0 none */
+    char del_name[13];
+    unsigned deleted;
 } p;
 
 static void set_text(lv_obj_t *o, const char *t)
@@ -226,6 +230,80 @@ static void on_card(lv_event_t *e)
         open_viewer();                  /* a second touch */
     else
         pick(i);
+}
+
+/* ------------------------------------------------------------ DELETE */
+
+static void sure_close(void)
+{
+    if (p.sure)
+        lv_obj_delete_async(p.sure);    /* its own key's handler may be running */
+    p.sure = 0;
+}
+
+static void on_sure(lv_event_t *e)      /* 0 the one, 1 every RAW file, 2 nothing */
+{
+    int what = (int)(intptr_t)lv_event_get_user_data(e);
+
+    if (!p.sure)
+        return;
+    if (what == 0)
+        pic_delete(p.del_name);
+    else if (what == 1)
+        pic_delete_raw();
+    sure_close();
+}
+
+static void on_delete(lv_event_t *e)
+{
+    static const uint16_t names[3] = { 0, STR_PIC_ALL_RAW_FILES, STR_PIC_CANCEL };
+    struct pic_file f;
+    lv_obj_t *b;
+
+    (void)e;
+    if (p.sure)
+        return;
+    if (pic_list(p.sel, &f)) {
+        menu_ui_note(tr(STR_PIC_NOTHING_RECEIVED_YET));
+        return;
+    }
+    memcpy(p.del_name, f.name, sizeof p.del_name);
+    p.sure = ui_box(p.root, 0, 0, LV_HOR_RES, LV_VER_RES - UI_PAGE_TOP);        /* over all keys */
+    lv_obj_set_style_bg_opa(p.sure, LV_OPA_70, 0);
+    lv_obj_set_style_bg_color(p.sure, ui_c(0x000000), 0);
+    lv_obj_add_flag(p.sure, LV_OBJ_FLAG_CLICKABLE);
+    b = ui_box(p.sure, (LV_HOR_RES - 280) / 2, 24, 280, 194);
+    ui_panel_style(b, 6, UI_PANEL, UI_PANEL_HI, UI_AMBER);
+    lv_obj_align(ui_text(b, &ui_font_bold_16, UI_FG, tr(STR_PIC_DELETE_FROM_CARD)), LV_ALIGN_TOP_MID, 0, 10);
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *k = ui_box(b, 14, 40 + 50 * i, 252, 42);
+
+        ui_tile_style(k, UI_TILE_NORMAL);
+        lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+        lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(k, on_sure, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        lv_obj_center(ui_text(k, &ui_font_bold_16, i < 2 ? UI_AMBER : UI_FG, i ? tr_id(names[i]) : p.del_name));
+    }
+}
+
+/* a deletion has ended: said, and the viewer on the file now there */
+static void deleted(void)
+{
+    struct pic_file f;
+
+    p.deleted = p.s.deleted;
+    menu_ui_note(p.s.error ? p.s.note : tr(STR_PIC_DELETED));
+    if (p.view != VIEWER)
+        return;
+    for (int i = 0; !pic_list(i, &f); i++)
+        if (!strcmp(f.name, p.s.view_name))
+            return;                     /* not the one shown */
+    if (!p.s.n) {
+        go(HISTORY);
+        return;
+    }
+    centre_view();
+    ask();
 }
 
 /* fitted, 1x, 2x, 4x; 1x left out for a picture that fits as it is */
@@ -415,6 +493,7 @@ static void build_history(void)
     word(key(HISTORY, 0, on_live), tr(STR_PIC_LIVE));
     word(key(HISTORY, 1, on_view), tr(STR_PIC_VIEW));
     arrows(HISTORY);
+    word(key(HISTORY, 4, on_delete), tr(STR_PIC_DELETE));
     return_key(HISTORY);
 }
 
@@ -445,6 +524,7 @@ static void build_viewer(void)
     word(key(VIEWER, 0, on_close), tr(STR_PIC_CLOSE));
     p.zoom_text = named(key(VIEWER, 1, on_zoom), tr(STR_PIC_ZOOM));
     arrows(VIEWER);
+    word(key(VIEWER, 4, on_delete), tr(STR_PIC_DELETE));
     return_key(VIEWER);
 }
 
@@ -461,6 +541,7 @@ void pic_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     build_history();
     build_viewer();
     pic_status(&p.s);
+    p.deleted = p.s.deleted;
     go(LIVE);
 }
 
@@ -665,6 +746,8 @@ void pic_ui_update(void)
         if (p.view == HISTORY)
             ask();
     }
+    if (p.s.deleted != p.deleted)
+        deleted();
     if (p.view == LIVE)
         update_live();
     else if (p.view == HISTORY)
@@ -675,6 +758,8 @@ void pic_ui_update(void)
 
 void pic_ui_dial(int steps)
 {
+    if (p.sure)
+        return;
     if (p.view == VIEWER)
         step_view(steps);
     else if (p.view == HISTORY)
@@ -689,6 +774,10 @@ void pic_ui_push(void)
 
 int pic_ui_back(void)
 {
+    if (p.sure) {
+        sure_close();
+        return 1;
+    }
     if (p.view == LIVE)
         return 0;
     go(p.view == VIEWER && p.from != VIEWER ? p.from : LIVE);
@@ -707,5 +796,5 @@ void pic_ui_closed(void)
     for (int i = 0; i < PIC_THUMB_N; i++)
         lv_image_cache_drop(&p.thumb_dsc[i]);
     pic_ask(PIC_CLOSE, 0);              /* the root and all in it already deleted */
-    p.root = 0;
+    p.root = p.sure = 0;
 }

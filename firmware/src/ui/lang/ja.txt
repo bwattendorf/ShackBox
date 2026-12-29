@@ -1324,6 +1324,11 @@ PIC_HIGH=高
 PIC_RECEIVING=受信中
 PIC_NO_MEMORY_TO_SHOW=メモリ不足で表示できません: 画像は保存されます
 PIC_MARK=PIC
+PIC_DELETE=削除
+PIC_DELETE_FROM_CARD=カードから削除しますか?
+PIC_ALL_RAW_FILES=RAWファイルをすべて
+PIC_CANCEL=キャンセル
+PIC_DELETED=削除しました
 DVMEM_RPT_SEE_CARD_MD=%s: 行の書き方は docs/card.md
 
 # src/app/dvmem_ui.c

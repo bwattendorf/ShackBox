@@ -75,6 +75,7 @@ struct pic_thumb {
 
 struct pic_status {
     unsigned list_seq;                  /* moves on when the list changes */
+    unsigned deleted;                   /* moves on when a deletion has ended */
     int open;                           /* \IC-705 open (card_open) */
     int looked;                         /* the folder read */
     int capture;                        /* PIC_CAP_* */
@@ -120,6 +121,11 @@ void pic_ask(int job, const char *name);
  * the picture's point @cx, @cy in the middle, as far as its edges allow */
 void pic_ask_view(const char *name, int zoom, int cx, int cy);
 void pic_ask_thumbs(int top);           /* PIC_THUMBS, the list's files from @top on */
+/* off the card, from any task: @name (a RAW file with its sidecar), or
+ * every RAW file. One being received stays. st.deleted moves on at the end,
+ * st.error and st.note say what came of it */
+void pic_delete(const char *name);
+void pic_delete_raw(void);
 int pic_thumb(int i, struct pic_thumb *out);    /* the @i-th: 0, or -1 */
 void pic_status(struct pic_status *out);        /* any task */
 int pic_list(int i, struct pic_file *out);      /* the @i-th: 0, or -1 */

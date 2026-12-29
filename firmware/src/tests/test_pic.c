@@ -1161,6 +1161,69 @@ static void test_folders(void)
     CHECK(fsck());
 }
 
+/* DELETE: one picture, a RAW file with its sidecar, then every RAW file,
+ * a few a turn; the rest of a picture deleted is a new one */
+static void test_delete(void)
+{
+    struct pic_status s, was;
+    struct pic_file f;
+    uint32_t size;
+    int raws, jpgs = 0, left = 0;
+
+    for (int i = 0; i < 5; i++) {       /* five more, each a RAW file */
+        strm_n = 0;
+        parts("08", 80);
+        picture_call(FAST);
+        dstar_tap('E', 0, 0);
+        pic_poll();
+    }
+    pic_ask(PIC_LOOK, 0);
+    pic_poll();
+    pic_status(&was);
+    for (int i = 0; !pic_list(i, &f); i++)
+        jpgs += f.jpg;
+    raws = was.n - jpgs;
+    CHECK(raws > 4 && jpgs > 1);        /* more than a turn's */
+    pic_delete("DVP00001.JPG");
+    pic_ask_thumbs(0);                  /* asked for meanwhile: both are done */
+    pic_poll();
+    pic_status(&s);
+    CHECK(load("DVP00001.JPG", &size) != 0);
+    CHECK(s.deleted == was.deleted + 1 && !s.error && s.n == was.n - 1 && s.mode == PIC_THUMBS);
+    pic_delete("DVP00001.JPG");
+    pic_poll();
+    pic_status(&s);
+    CHECK_EQ(s.error, E_NOFILE);
+    CHECK_EQ(load("RAW00001.TXT", &size), 0);
+    pic_delete("RAW00001.BIN");
+    pic_poll();
+    CHECK(load("RAW00001.BIN", &size) != 0 && load("RAW00001.TXT", &size) != 0);
+    /* cut in two, the first half deleted in between */
+    parts_call("20", 0, 40);
+    pic_status(&s);
+    memcpy(f.name, s.live_name, sizeof f.name);
+    CHECK_EQ(load(f.name, &size), 0);
+    pic_delete(f.name);
+    pic_poll();
+    CHECK(load(f.name, &size) != 0);
+    parts_call("20", 40, 80);
+    pic_status(&s);
+    CHECK(s.live.got == 40 && !load(s.live_name, &size));
+    pic_delete_raw();
+    for (int i = 0; i < 40; i++)
+        pic_poll();
+    pic_status(&s);
+    CHECK(!s.error);
+    for (int i = 0; !pic_list(i, &f); i++) {
+        CHECK(f.jpg);
+        left++;
+    }
+    CHECK_EQ(left, jpgs);               /* one gone, one come */
+    pic_ask(PIC_CLOSE, 0);
+    pic_poll();
+    CHECK(fsck());
+}
+
 int main(void)
 {
     test_capture();
@@ -1169,6 +1232,7 @@ int main(void)
     test_picture_again();
     test_live();
     test_thumbs();
+    test_delete();
     test_not_freed();
     test_folders();
     return check_done("test_pic");

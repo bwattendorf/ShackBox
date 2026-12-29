@@ -61,6 +61,8 @@ static volatile int capture_mode = PIC_CAP_FAST;
 static struct pic_status st;
 static int asked;
 static char asked_name[13];
+static char asked_del[13];              /* pic_delete()'s; "" none */
+static int asked_del_raw;
 static int asked_zoom, asked_x, asked_y, asked_top;
 static struct pic_thumb thumbs[PIC_THUMB_N];
 static uint16_t *pixels;                /* the page's buffer, from the heap; the remote task's */
@@ -169,6 +171,18 @@ void pic_ask_view(const char *name, int zoom, int cx, int cy)
 void pic_ask_thumbs(int top)
 {
     ask(PIC_THUMBS, 0, 0, 0, 0, top);
+}
+
+void pic_delete(const char *name)
+{
+    taskENTER_CRITICAL();
+    format(asked_del, sizeof asked_del, "%s", name);
+    taskEXIT_CRITICAL();
+}
+
+void pic_delete_raw(void)
+{
+    asked_del_raw = 1;
 }
 
 int pic_thumb(int i, struct pic_thumb *out)
@@ -1256,6 +1270,88 @@ static void next_thumb(void)
 
 /* ---- the turn */
 
+/* @name off the card, a RAW file's sidecar with it: 0, or the error */
+static int delete_one(const char *name)
+{
+    uint32_t dir, cluster, size;
+    char t[13];
+    int r, no = pic_raw_number(name);
+
+    if (st.capturing && !strcmp(name, st.name))
+        return E_BUSY;
+    if (sdp_find(SDP_PICTURE, name, &dir, &cluster, &size))
+        return E_NOFILE;
+    if ((r = fat_done(fat_delete(dir, name))))
+        return r;
+    if (kept && !strcmp(name, kept_name))
+        kept_drop();                    /* its rest, if it comes, is a new picture */
+    if (!strcmp(name, live.name))
+        live.name[0] = 0;
+    if (no > 0) {
+        pic_side_name(t, no);
+        if (!fat_find_in(dir, t, 0, &cluster, &size))
+            r = fat_done(fat_delete(dir, t));
+    }
+    return r;
+}
+
+#define DEL_TURN 4                      /* files a turn: the calls go on meanwhile */
+
+struct raws {
+    char name[DEL_TURN][13];
+    int n;
+};
+
+static void each_raw(const char *name, uint32_t size, int is_dir, void *ctx)
+{
+    struct raws *x = ctx;
+
+    (void)size;
+    if (is_dir || x->n == DEL_TURN || pic_raw_number(name) <= 0 || (st.capturing && !strcmp(name, st.name)))
+        return;
+    format(x->name[x->n++], sizeof x->name[0], "%s", name);
+}
+
+static void delete_some(void)
+{
+    static struct raws x;
+    static int all, count;
+    char name[13];
+    int r = 0;
+
+    taskENTER_CRITICAL();
+    memcpy(name, asked_del, sizeof name);
+    asked_del[0] = 0;
+    all |= asked_del_raw;
+    asked_del_raw = 0;
+    taskEXIT_CRITICAL();
+    if (!name[0] && !all)
+        return;
+    if (!ic705_dir) {
+        r = E_NOCARD;
+    } else if (name[0]) {
+        r = delete_one(name);
+        count++;
+    } else {
+        x.n = 0;
+        sdp_each(SDP_PICTURE, each_raw, &x);
+        for (int i = 0; i < x.n && !r; i++, count++)
+            r = delete_one(x.name[i]);
+        watchdog_feed();
+        if (x.n && !r)
+            return;                     /* the next ones at the next turn */
+    }
+    if (r)
+        note(r, "Not deleted: %s", error_name(r));
+    else
+        note(0, "Deleted: %d", count);
+    all = count = 0;
+    look();
+    taskENTER_CRITICAL();
+    st.deleted++;
+    taskEXIT_CRITICAL();
+}
+
 void pic_poll(void)
 {
     int job, zoom, x, y, top;
@@ -1289,6 +1385,7 @@ void pic_poll(void)
     if (kept && (!ic705_dir || capture_mode == PIC_CAP_OFF || (!in_call && now_ms() - kept_at >= PICT_KEEP)))
         kept_drop();
     drain(TURN);
+    delete_some();
     switch (job) {
     case PIC_LOOK:
         look();

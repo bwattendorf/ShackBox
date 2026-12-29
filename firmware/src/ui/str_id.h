@@ -1235,6 +1235,11 @@ enum str_id {
     STR_PIC_RECEIVING,
     STR_PIC_NO_MEMORY_TO_SHOW,
     STR_PIC_MARK,
+    STR_PIC_DELETE,
+    STR_PIC_DELETE_FROM_CARD,
+    STR_PIC_ALL_RAW_FILES,
+    STR_PIC_CANCEL,
+    STR_PIC_DELETED,
     STR_DVMEM_RPT_SEE_CARD_MD,
     STR_DVMEM_CAN_T_TUNE,
     STR_DVMEM_R1_DV,
@@ -4304,7 +4309,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2982
+#define STR_N_BASE 2987
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5537,6 +5542,11 @@ enum str_id {
 #define STR_PIC_RECEIVING_EN "Receiving"
 #define STR_PIC_NO_MEMORY_TO_SHOW_EN "Not enough memory to show pictures: they are kept all the same"
 #define STR_PIC_MARK_EN "PIC"
+#define STR_PIC_DELETE_EN "DELETE"
+#define STR_PIC_DELETE_FROM_CARD_EN "Delete from the card?"
+#define STR_PIC_ALL_RAW_FILES_EN "ALL RAW FILES"
+#define STR_PIC_CANCEL_EN "CANCEL"
+#define STR_PIC_DELETED_EN "Deleted"
 #define STR_DVMEM_RPT_SEE_CARD_MD_EN "%s: see docs/card.md for its lines"
 #define STR_DVMEM_CAN_T_TUNE_EN "%s: can't tune"
 #define STR_DVMEM_R1_DV_EN "R1 %s  %s DV"
@@ -9833,6 +9843,11 @@ static const char *const lang_key_names[STR_N] = {
     "PIC_RECEIVING",
     "PIC_NO_MEMORY_TO_SHOW",
     "PIC_MARK",
+    "PIC_DELETE",
+    "PIC_DELETE_FROM_CARD",
+    "PIC_ALL_RAW_FILES",
+    "PIC_CANCEL",
+    "PIC_DELETED",
     "DVMEM_RPT_SEE_CARD_MD",
     "DVMEM_CAN_T_TUNE",
     "DVMEM_R1_DV",

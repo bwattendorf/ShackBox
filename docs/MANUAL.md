@@ -2297,6 +2297,9 @@ from the whole picture (FIT) to 1x, 2x and 4x; a zoomed picture is moved with a
 finger, and the small frame in the corner shows which part is seen. ▲ and ▼
 go to the next file, CLOSE goes back.
 
+DELETE (HISTORY and VIEW) asks first: the file picked (a raw one with its
+text), or every raw file at once. What is deleted is gone from the card.
+
 **A picture coming in while another page is open** (Picture Alert): on the
 main screen it is drawn small at the right, with its sender and how much is
 here; a touch opens PICTURE, x closes it, and it goes 8 seconds after the end.

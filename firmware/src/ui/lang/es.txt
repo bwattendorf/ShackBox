@@ -885,6 +885,11 @@ PIC_HIGH=Alta
 PIC_RECEIVING=Recibiendo
 PIC_NO_MEMORY_TO_SHOW=Falta memoria para mostrar imágenes: se guardan igualmente
 PIC_MARK=PIC
+PIC_DELETE=BORRAR
+PIC_DELETE_FROM_CARD=¿Borrar de la tarjeta?
+PIC_ALL_RAW_FILES=TODOS LOS RAW
+PIC_CANCEL=CANCELAR
+PIC_DELETED=Borrado
 
 # src/app/dvmem_ui.c
 DVMEM_RPT_SEE_CARD_MD=%s: vea docs/card.md para sus líneas
