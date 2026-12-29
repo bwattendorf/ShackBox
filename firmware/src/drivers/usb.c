@@ -303,18 +303,27 @@ static void dcp_done(void)
 
 /* the next packet of a control read, as the stock firmware does it: the
  * DCP's buffer empty (BEMP), the flag cleared, the DCP selected again. FRDY
- * alone, without selecting again, does not come back on the radio. */
+ * alone, without selecting again, does not come back on the radio.
+ *
+ * Never on BEMP alone: a BEMP that came late, after FRDY had already let the
+ * packet before go in, would let the next one be written over it. Only
+ * answers of three packets and more could meet it: the configuration with
+ * the CI-V port (141 bytes) or USB audio (174), not the console's (75).
+ * FRDY without BEMP counts after 2 ms, as before. */
 static int dcp_next(int timeout_ms)
 {
     uint32_t t = ticks();
+    int empty = 0;
 
     for (;;) {
         if (BEMPSTS & 1) {
             BEMPSTS = (uint16_t)~1u;
-            return fifo_select(0, 1);
+            empty = 1;
         }
-        if (!fifo_select(0, 1) && (CFIFOCTR & FRDY))
+        if (!fifo_select(0, 1) && (CFIFOCTR & FRDY) && (empty || ms_since(t) >= 2)) {
+            BEMPSTS = (uint16_t)~1u;
             return 0;
+        }
         if (ms_since(t) >= (uint32_t)timeout_ms) {
             stats.timeouts++;
             return -1;

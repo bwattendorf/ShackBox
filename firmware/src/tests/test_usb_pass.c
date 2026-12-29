@@ -8,7 +8,38 @@
 
 static _Alignas(8) unsigned char note_mem[128];
 #define USB_NOTE ((struct usb_note *)note_mem)
+/* the control pipe's buffer: free (FRDY) after so many looks at the clock */
+static int looks_left = -1;
+static uint32_t model_ticks(void)
+{
+    if (looks_left > 0 && !--looks_left)
+        REG16(0xE8010000u + 0x22) |= 1u << 13;
+    return ticks();
+}
+#define ticks model_ticks
 #include "../drivers/usb.c"
+#undef ticks
+
+/* the next packet of a long answer waits for a free buffer, whatever an
+ * "empty" flag left from the packet before says */
+static void dcp_packets(void)
+{
+    CFIFOCTR = 0;
+    BEMPSTS = 1;                        /* stale: the buffer is still full */
+    looks_left = 40;
+    CHECK_EQ(dcp_next(50), 0);
+    CHECK(CFIFOCTR & FRDY);             /* not before it was free */
+    CHECK_EQ(BEMPSTS & 1, 0);           /* nothing stale for the next one */
+
+    BEMPSTS = 0;                        /* the flag never comes: FRDY does */
+    CHECK_EQ(dcp_next(50), 0);
+    CHECK_EQ(BEMPSTS & 1, 0);
+
+    CFIFOCTR = 0;                       /* the PC stopped asking */
+    looks_left = -1;
+    BEMPSTS = 1;
+    CHECK_EQ(dcp_next(50), -1);
+}
 
 /* a program just started: its variables as the linker leaves them, the
  * hardware and the RAM note as they are */
@@ -64,6 +95,7 @@ static void check_afresh(void)
 
 int main(void)
 {
+    dcp_packets();
     /* ShackBox to an app: BOOT.BIN between them, the PC sees nothing */
     connected(0, 0);
     con.tx_busy = 1;                    /* a packet the PC has not taken */
