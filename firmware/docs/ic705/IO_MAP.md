@@ -146,8 +146,9 @@ the register list at `0x202da0b8`):
 
 Open705 does the same while on (`src/drivers/charger.c`, once a second):
 the input limit and 64/192 mA for the kind, inhibit off; the CHARGE LED
-while ChargerStatus says pre-charge or fast charge. Switched off, the
-charger is left as it is (the small current, until the chip finds the
+while ChargerStatus says pre-charge or fast charge. Switched off with a
+source in, the CPU stays awake for this alone (`src/drivers/charge_off.c`);
+in deep standby the charger is left as it is (the small current, until the chip finds the
 battery full). With a weak USB source the input sinks to VINDPM (3.7 V)
 and the radio itself takes what comes: nothing is left for the battery
 while on.

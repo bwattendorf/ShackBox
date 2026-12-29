@@ -38,7 +38,8 @@ and the radio. The order is a proposal; Bruce decides.
    2026-12-28 (MIT); bench
 9. Bluetooth after an online update, GitHub CI (stn_card heap alignment and
    ambe_enc padding: fixed 2026-12-28)
-10. CHARGE light (a user, 2026-12-28): dark while the radio is off, though it
+10. BUILT 2026-12-28 for a cable in at the switch-off (the light, not the faster
+   charge); first test with Bruce present. CHARGE light (a user, 2026-12-28): dark while the radio is off, though it
    charges, and then only slowly (64 or 192 mA; stock: up to 960). Wanted:
    charging while off as stock does, the light on. The battery's temperature
    must be watched, the time limited; bench with Bruce. To ask the user:

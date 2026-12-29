@@ -97,7 +97,7 @@ void power_led(int on)
     PM10 &= ~PWRDS;                     /* output */
 }
 
-void power_off(void)
+void power_dark(void)
 {
     radio_tx_force_off(0);              /* never switch off transmitting */
     power_led(0);
@@ -106,11 +106,18 @@ void power_off(void)
     lcd_off();
     P11 &= ~SDPWS;
     P7 &= ~PWRS;
+}
+
+void power_standby(int on_release)
+{
     L2_POWER_CTRL = 1;                  /* L2 cache controller: standby mode */
     (void)L2_POWER_CTRL;
     DSCTR = 0;                          /* wake up through the normal boot */
     DSSSR = DSFR_PWRK;                  /* POWER may wake us, nothing else */
-    DSESR &= ~DSFR_PWRK;                /* on the press (falling edge) */
+    if (on_release)
+        DSESR |= DSFR_PWRK;             /* as the key held now is let go (rising edge) */
+    else
+        DSESR &= ~DSFR_PWRK;            /* on the press (falling edge) */
     (void)DSFR;
     DSFR = 0;                           /* flags clear: read, then write 0 */
     wdt_stop();                         /* no reset out of the standby */
@@ -120,4 +127,10 @@ void power_off(void)
     __asm__ volatile("cpsid if");
     for (;;)
         __asm__ volatile("dsb\n\twfi");
+}
+
+void power_off(void)
+{
+    power_dark();
+    power_standby(0);
 }

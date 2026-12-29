@@ -34,5 +34,11 @@ int power_rails_were_off(void);
  * wakes it again, through the hook. Anything else (USB) the caller stops
  * first. */
 void __attribute__((noreturn)) power_off(void);
+/* The two halves of it, for charging while off (charge_off.h): everything
+ * dark but the CPU; then the CPU's deep standby, POWER alone waking it:
+ * on the press, or with @on_release when a key held now is let go (the
+ * chip then starts as after any press, by the hook) */
+void power_dark(void);
+void __attribute__((noreturn)) power_standby(int on_release);
 
 #endif

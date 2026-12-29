@@ -79,7 +79,7 @@ boot hook to the radio. After that:
 | At power-on | What starts |
 |---|---|
 | A short press of POWER, with a ShackBox card in the slot | ShackBox |
-| POWER held down for about half a second (0.5 s) at switch-on | Icom's stock firmware |
+| POWER held down for about half a second (0.5 s) at switch-on | Icom's stock firmware (if USB or DC was in when you switched off: take the cable out first, wait 5 seconds) |
 | No card, or a card without ShackBox | Icom's stock firmware |
 
 ShackBox keeps its own settings on the card. It never writes the radio's
@@ -1577,6 +1577,15 @@ Cal., Clone and Reset say "not yet". Status: **Tested on the radio**
 What the charger reports: its state, the battery, charge and discharge
 current, the source and its kind (USB port, 1 A, 1.5 A or 2 A charger, 2.8 A
 source), and charging while the radio is on.
+
+**Charging with the radio off.** Switched off with USB or DC in, the radio
+stays dark but keeps charging, and the CHARGE light is on until the battery is
+full. Take the cable out and it switches off fully after about 3 seconds. A tap
+of POWER starts ShackBox as always, when you let the key go. To start Icom's
+firmware by holding POWER, take the cable out first and wait 5 seconds. A cable
+put in after you switched off charges too, but the light stays dark. It charges
+more slowly than Icom's firmware does while off. Status: **PC-tested only, radio
+check pending**.
 
 **Time left (issue #86).** While the radio runs on its battery, the **Power
 Source** row shows about how much run time is left on the pack, after the

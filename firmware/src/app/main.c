@@ -24,6 +24,7 @@
 #include "board.h"
 #include "heap.h"
 #include "battery_est.h"
+#include "charge_off.h"
 #include "charger.h"
 #include "dials.h"
 #include "dsp.h"
@@ -596,7 +597,7 @@ void app_switch_off(void)
     upd_run_off_wait(15000);            /* an online update's card write: its file whole (upd_run.h) */
     vTaskSuspendAll();                  /* nobody else draws or touches USB now */
     radio_tx_force_off(0);              /* and nobody watches the transmitter any more: before the card's work */
-    charger_switch_off();               /* the CHARGE LED off; the charger goes on as set */
+    charger_switch_off();               /* the CHARGE LED off; charge_off_run lights it again if it charges */
     watchdog_stop();                    /* the remote task stops too; POWER may stay held */
     if (!remote_busy() && !upd_working()) {     /* not with the card mid-write */
         settings_save();
@@ -614,7 +615,7 @@ void app_switch_off(void)
     for (int i = 0; i < LCD_W * LCD_H; i++)
         FB[i] = 0;
     usb_stop();
-    power_off();
+    charge_off_run();                   /* off; with USB or DC in, the battery and its LED looked after */
 }
 
 /* "boot", "restart" (remote task): the Wi-Fi module stopped, left

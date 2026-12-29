@@ -1658,8 +1658,17 @@ def main():
         off = body(src_of[rel], "app_switch_off")
         ok(re.match(r"\{?\s*tx_leave_for_good\(\);", off) is not None
            and re.search(r"vTaskSuspendAll\(\);\s*radio_tx_force_off\(0\);", off) is not None
-           and in_order(off, "vTaskSuspendAll();", "radio_tx_force_off(0);", "watchdog_stop();", "log_card_save_all(", "power_off();"),
+           and in_order(off, "vTaskSuspendAll();", "radio_tx_force_off(0);", "watchdog_stop();", "log_card_save_all(", "charge_off_run();"),
            "%s app_switch_off(): the transmitter off first, and again once nothing watches it, before the card" % rel)
+    # charging while off (#143): the CPU stays awake, the radio does not
+    co, pw = strip_comments((root / "drivers/charge_off.c").read_text()), strip_comments((root / "drivers/power.c").read_text())
+    ok(in_order(body(co, "charge_off_run"), "power_off();", "power_dark();", "pins_irq_off();", "dma_stop_all();", "while (")
+       and re.search(r"\b(radio|tx_guard|gen_tx|sublink|dsp|power_rails)_\w*\(", co) is None,
+       "charge_off.c: the radio dark and interrupts off before its loop, and nothing of the radio in it")
+    ok(re.match(r"\{?\s*radio_tx_force_off\(0\);", body(pw, "power_dark")) is not None
+       and "P7 &= ~PWRS;" in body(pw, "power_dark")
+       and in_order(body(pw, "power_off"), "power_dark();", "power_standby(0);"),
+       "power.c power_dark(): the transmitter off first, then the rails; power_off() goes by it")
     rt, kp = src_of["rtos/remote_task.c"], body(src_of["apps/kit/app_kit.c"], "card_poll")
     ok(in_order(body(rt, "leaving"), "tx_leave();", "settings_save();", "gps_off_wait(", "app_leaving();")
        and in_order(kp, "tx_leave();", "app_leaving();", "start_boot_home();"),

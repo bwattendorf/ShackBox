@@ -9,6 +9,7 @@
 #include "cp_kit.h"
 #include "board.h"
 #include "boot_gap.h"
+#include "charge_off.h"
 #include "charger.h"
 #include "dials.h"
 #include "dsp.h"
@@ -235,7 +236,7 @@ void app_switch_off(void)
     for (int i = 0; i < LCD_W * LCD_H; i++)
         FB[i] = 0;
     usb_stop();
-    power_off();
+    charge_off_run();                   /* as app/main.c: off, or charging on USB or DC */
 }
 
 /* the knobs as the app leaves them, to the settings ShackBox starts from:

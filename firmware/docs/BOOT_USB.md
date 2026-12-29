@@ -143,6 +143,14 @@ installs with SET > SD Card > Firmware Update, as in install.md, section 5.
   boot that would set it up does not run until POWER is pressed. For a
   fast charge, start the stock firmware (hold POWER) and switch it off
   with the cable in, as with stock.
+  **Since 2026-12-28 (#143, `src/drivers/charge_off.h`; not yet tried on a
+  radio):** switched off with USB or DC in, ShackBox keeps the CPU awake with
+  everything else off, looks at the charger once a second and keeps the
+  CHARGE LED right, at the same small currents. A press of POWER puts the
+  chip into deep standby with the key's release (a rising edge, DSESR) as the
+  wake, so the hook sees an ordinary short press. So with the cable in a held
+  POWER starts ShackBox too: for the stock firmware take the cable out first.
+  A cable put in after the switch-off still wakes nothing.
 - **DC supply.** The DC jack feeds the charger, not P3_9, so the hook
   cannot see it. If plugging DC into a switched-off radio does the same as
   USB, it is not fixed by this; the "sleep on every non-POWER start"
