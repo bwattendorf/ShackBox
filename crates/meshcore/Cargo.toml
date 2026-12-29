@@ -1,0 +1,9 @@
+[package]
+name = "meshcore"
+description = "no_std client for a MeshCore companion board over TCP: frames, messages, channels and nearby nodes. The board does all LoRa radio work; no network code here and nothing keys the radio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
