@@ -120,6 +120,42 @@ const M = 'CONFIG\\MEMORY.CSV', X = 'CONFIG\\MEMEXT.CSV';
     await assert.rejects(r.store(w, was), /changed on the radio/);
     assert.strictEqual(f.puts.length, 2);
   });
+  await t("Icom's memory file", () => {
+    const head = 'Group No,Group Name,CH No,Name,SEL,Frequency,Dup,Offset,TS,Mode,DATA,Filter,SKIP,TONE,Repeater Tone,' +
+      'TSQL Frequency,DTCS Code,DTCS Polarity,DV SQL,DV CSQL Code,Your Call Sign,RPT1 Call Sign,RPT2 Call Sign,Split';
+    const file = [head,
+      '0,Home,0,"Hill, top",OFF,146.940000,DUP-,0.600000,5kHz,FM,OFF,1,OFF,TONE,100.0Hz,88.5Hz,023,BOTH N,OFF,0,,,,OFF',
+      '0,Home,1,Seventy,OFF,442.100000,DUP+,5.000000,5kHz,FM-N,OFF,1,SKIP,TSQL,88.5Hz,131.8Hz,023,BOTH N,OFF,0,,,,OFF',
+      '0,Home,2,Codes,OFF,145.500000,OFF,0.000000,5kHz,FM,OFF,1,PSKIP,DTCS,88.5Hz,88.5Hz,023,TN-RR,OFF,0,,,,OFF',
+      '1,DV,0,Star,OFF,145.670000,DUP-,0.600000,5kHz,DV,OFF,1,OFF,OFF,88.5Hz,88.5Hz,023,BOTH N,OFF,0,CQCQCQ,W1AAA  B,W1AAA  G,OFF',
+      '1,DV,1,Pair,OFF,14.074000,OFF,0.000000,1kHz,USB,ON,1,OFF,OFF,88.5Hz,88.5Hz,023,BOTH N,OFF,0,,,,ON',
+      '1,DV,2,Broken,OFF,146.000000,OFF,0.000000,5kHz,FM,OFF,1,OFF,TONE,99.9Hz,88.5Hz,023,BOTH N,OFF,0,,,,OFF', ''].join('\r\n');
+    assert.ok(mm.isIcom(file) && !mm.isIcom(MEM) && !mm.isIcom(EXT));
+    const p = mm.icom(file), r = p.rows;
+    assert.deepStrictEqual(r.map((c) => [c.ch, mm.mhz(c.hz), c.mode, c.name, c.dup, c.offset, c.tx, c.rx, c.narrow, c.skip]), [
+      [1, '146.940000', 'FM', 'Hill  top', '-', '0.600000', 'T100.0', '', false, ''],
+      [2, '442.100000', 'FM', 'Seventy', '+', '5.000000', 'T131.8', 'T131.8', true, 'S'],
+      [3, '145.500000', 'FM', 'Codes', '', '', 'D023N', 'D023R', false, 'P'],
+      [4, '145.670000', 'DV', 'Star', '-', '0.600000', '', '', false, ''],
+      [5, '14.074000', 'USB', 'Pair', '', '', '', '', false, '']]);
+    assert.deepStrictEqual(p.bad, ['line 7']);
+    assert.strictEqual(p.notes.length, 3);      // split, D-STAR calls, data mode: said, not hidden
+    assert.deepStrictEqual(mm.check(r), []);
+    const w = mm.write(r), back = mm.parse(w.mem, w.ext);       // and the radio's own rules take it
+    assert.deepStrictEqual(back.bad, []);
+    assert.deepStrictEqual(back.rows, r);
+    const many = [head].concat(Array(103).fill('0,,0,x,OFF,146.520000,OFF,0,5kHz,FM,OFF,1,OFF,OFF')).join('\n');
+    assert.strictEqual(mm.icom(many).rows.length, 100);
+    assert.match(mm.icom(many).notes[0], /^3 channels more/);
+    const own = fs.readFileSync(path.join(ROOT, 'crates/codeplug/tests/data/icommem/MEM.csv'), 'latin1');
+    const eu = mm.icom(own);                    // semicolons, 146,520000
+    assert.ok(mm.isIcom(own));
+    assert.deepStrictEqual(eu.rows.slice(0, 3).map((c) => [mm.mhz(c.hz), c.name, c.dup, c.offset, c.tx, c.rx]), [
+      ['146.520000', 'Simplex', '', '', '', ''], ['145.330000', 'Rpt Tone', '-', '0.600000', 'T100.0', ''],
+      ['147.000000', 'Rpt TSQL', '+', '0.600000', 'T123.0', 'T123.0']]);
+    assert.deepStrictEqual(mm.check(eu.rows), []);
+    console.log('   our sample file:', eu.rows.length, 'channels; left out:', eu.bad.join(', ') || 'none', '|', eu.notes.join(' | '));
+  });
   await t('nothing is called sent that was not', async () => {
     const go = async (o) => {
       const f = fake({ [M]: MEM, [X]: EXT }, o), r = new mm.Radio(f);

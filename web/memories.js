@@ -76,6 +76,84 @@
     return { rows: Object.keys(at).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return at[k]; }), bad: bad };
   }
 
+  /** One line of a CSV file, quotes and doubled quotes read; @sep a comma, or a semicolon as Icom writes it in Europe. */
+  function cells(l, sep) {
+    var out = [], s = '', q = false;
+    for (var i = 0; i < l.length; i++) {
+      if (q) { if (l[i] !== '"') s += l[i]; else if (l[i + 1] === '"') { s += '"'; i++; } else q = false; }
+      else if (l[i] === '"') q = true;
+      else if (l[i] === sep) { out.push(s.trim()); s = ''; }
+      else s += l[i];
+    }
+    return out.concat(s.trim());
+  }
+  var ICOM = { FREQUENCY: 'hz', MODE: 'mode', NAME: 'name', DUP: 'dup', DUPLEX: 'dup', OFFSET: 'offset', TONE: 'tone', 'REPEATER TONE': 'rt',
+    'TSQL FREQUENCY': 'ts', 'DTCS CODE': 'code', 'DTCS POLARITY': 'pol', SPLIT: 'split', SKIP: 'skip', DATA: 'data',
+    'YOUR CALL SIGN': 'ur', 'RPT1 CALL SIGN': 'r1', 'RPT2 CALL SIGN': 'r2' };
+  /** Is this an Icom memory channel file (the IC-705's own SD card export, or its programming software's)? */
+  function icomSep(l) { return l.split(';').length > l.split(',').length ? ';' : ','; }
+  function isIcom(s) {
+    var l = (lines(s)[0] || '').replace(/^\u00EF\u00BB\u00BF/, '');
+    var h = cells(l, icomSep(l)).map(function (x) { return x.toUpperCase(); });
+    return h.indexOf('FREQUENCY') >= 0 && h.indexOf('REPEATER TONE') >= 0 && h.indexOf('CH') < 0;
+  }
+  /**
+   * An Icom memory file as { rows, bad, notes }: channels numbered from 1 in the file's order, at most 100; bad the
+   * lines left out; notes what the radio's 100 memories can not hold, a sentence each.
+   */
+  function icom(s, first) {
+    var ls = lines(s), at = {}, rows = [], bad = [], ch = first || 1, full = 0, split = 0, calls = 0, data = 0;
+    var sep = icomSep(ls[0]);
+    cells(ls[0].replace(/^\u00EF\u00BB\u00BF/, ''), sep).forEach(function (x, i) {
+      var k = ICOM[x.toUpperCase()];
+      if (k && at[k] === undefined) at[k] = i;
+    });
+    ls.slice(1).forEach(function (l, i) {
+      if (!l) return;
+      var f = cells(l, sep), g = function (k) {
+        var v = at[k] === undefined ? '' : f[at[k]] || '';
+        return /^(hz|offset|rt|ts)$/.test(k) ? v.replace(',', '.') : v;        // 146,520000
+      };
+      if (!g('hz')) return;                     // an empty channel of the file
+      var no = function () { bad.push('line ' + (i + 2)); };
+      var m = g('mode').toUpperCase(), narrow = m === 'FM-N' || m === 'FMN', h = hz(g('hz')), md = mode(narrow ? 'FM' : m);
+      if (!h || !md) { no(); return; }
+      if (ch > N) { full++; return; }
+      var c = { ch: ch, hz: h, mode: md, name: g('name').replace(/[^ -~]|,/g, ' ').trim().slice(0, NAME),
+        dup: '', offset: '', tx: '', rx: '', narrow: narrow, skip: '', rxonly: '', comment: '' };
+      var d = g('dup').toUpperCase().replace('DUP', '');
+      if (g('split').toUpperCase() === 'ON') split++;
+      else if (d === '-' || d === '+') {
+        c.dup = d;
+        c.offset = hz(g('offset')) ? mhz(hz(g('offset'))) : '';
+        if (!c.offset) { no(); return; }        // never a shift that is only guessed
+      }
+      if (md === 'FM') {
+        var t = g('tone').toUpperCase(), num = function (k) { return g(k).toUpperCase().replace(/HZ$/, '').trim(); };
+        if (t === 'TONE') c.tx = tone(num('rt'));
+        else if (t === 'TSQL') c.tx = c.rx = tone(num('ts'));
+        else if (t === 'DTCS') {
+          var p = g('pol').toUpperCase(), code = 'D' + ('00' + g('code')).slice(-3), both = p === 'BOTH R';
+          c.tx = tone(code + (both || /^TR/.test(p) ? 'R' : 'N'));
+          c.rx = tone(code + (both || /RR$/.test(p) ? 'R' : 'N'));
+        }
+        if (c.tx === null || c.rx === null) { no(); return; }
+      }
+      if (/^(SKIP|PSKIP|S|P)$/i.test(g('skip'))) c.skip = /^P/i.test(g('skip')) ? 'P' : 'S';
+      if (/^(ON|1)$/i.test(g('data'))) data++;
+      if (md === 'DV' && (g('ur') || g('r1') || g('r2'))) calls++;
+      rows.push(c);
+      ch++;
+    });
+    var many = function (n) { return n + (n === 1 ? ' channel' : ' channels'); };
+    var notes = [];
+    if (full) notes.push(many(full) + ' more than the 100 memories hold were left out');
+    if (split) notes.push(many(split) + ' with split came in without it: only the receive frequency');
+    if (calls) notes.push(many(calls) + ' with D-STAR calls came in without them: use the Code plug builder for those');
+    if (data) notes.push(many(data) + ' in data mode came in as plain ' + 'voice mode');
+    return { rows: rows, bad: bad, notes: notes };
+  }
+
   /** What is wrong with @rows, a sentence each with its channel; [] if the radio takes them. */
   function check(rows) {
     var out = [], seen = {};
@@ -277,10 +355,10 @@
       $('mm-add').disabled = rows.length >= N;
     }
     function take(files) {
-      var p = parse(files.mem, files.ext);
+      var p = files.icom ? icom(files.icom) : parse(files.mem, files.ext);
       rows = p.rows; dirty = false;
       show();
-      return p.bad.length ? ' Not understood and left out: ' + p.bad.slice(0, 6).join(', ') + (p.bad.length > 6 ? '...' : '') + '.' : '';
+      return (p.notes || []).map(function (n) { return ' ' + n + '.'; }).join('') + (p.bad.length ? ' Not understood and left out: ' + p.bad.slice(0, 6).join(', ') + (p.bad.length > 6 ? '...' : '') + '.' : '');
     }
     function save(name, s) {
       var a = el('a'), u = URL.createObjectURL(new Blob([bytes(s)], { type: 'text/csv' }));
@@ -364,7 +442,7 @@
       var f = { mem: '', ext: '' }, list = Array.prototype.slice.call(e.target.files);
       for (var i = 0; i < list.length; i++) {
         var s = text(new Uint8Array(await list[i].arrayBuffer()));
-        if (/DUPLEX/i.test(s)) f.ext = s; else f.mem = s;
+        if (isIcom(s)) f.icom = s; else if (/DUPLEX/i.test(s)) f.ext = s; else f.mem = s;
       }
       e.target.value = '';
       var left = take(f);
@@ -382,7 +460,7 @@
   }
   if (typeof document !== 'undefined' && document.getElementById && document.getElementById('mm-rows')) page(document);
 
-  var api = { hz: hz, mhz: mhz, mode: mode, tone: tone, parse: parse, check: check, write: write, crc32: crc32, bytes: bytes,
+  var api = { hz: hz, mhz: mhz, mode: mode, tone: tone, parse: parse, isIcom: isIcom, icom: icom, check: check, write: write, crc32: crc32, bytes: bytes,
     text: text, Radio: Radio, MODES: MODES, CTCSS: CTCSS, DCS: DCS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.memories = api;
 })(typeof self !== 'undefined' ? self : this);
