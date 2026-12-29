@@ -2582,14 +2582,35 @@ def main():
     voc = strip_comments((root / "app/voc_cmd.c").read_text())
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
+        if rel == "sim/sdk_sim.c":      # the SDK's simulator, a PC: its own stand-in, once, and no call
+            ok(len(re.findall(r"\btx_guard_set_rx_page\(", s)) == 1 and "void tx_guard_set_rx_page(int on) {" in s,
+               "sdk_sim.c: more than the stand-in of tx_guard_set_rx_page()")
+        elif rel not in ("app/voc_cmd.c", "drivers/tx_guard.c", "apps/kit/kit_disc.c", "apps/kit/kit_listen.c"):
+            ok(not re.search(r"\btx_guard_set_rx_page\(", s), "%s sets the receive-only page refusal (voc_cmd.c, kit_disc.c, "
+               "kit_listen.c only)" % rel)
         if rel not in ("app/voc_cmd.c", "drivers/tx_guard.c", "apps/kit/kit_disc.c"):
-            ok(not re.search(r"\btx_guard_set_rx_page\(", s), "%s sets the receive-only page refusal (voc_cmd.c, kit_disc.c only)" % rel)
             ok(not re.search(r"\brx_page\s*=", s), "%s writes rx_page" % rel)
     ll = body(voc, "voc_link_listen")
     i_on, i_set, i_off = ll.find("tx_guard_set_rx_page(1)"), ll.find("listen_want = l"), ll.find("tx_guard_set_rx_page(0)")
     ok(0 <= i_on < i_set < i_off, "voc_link_listen(): refused first, then the listener; let go, then allowed")
     ok(len(re.findall(r"\btx_guard_set_rx_page\(", voc)) == 2, "voc_cmd.c: tx_guard_set_rx_page() only in voc_link_listen()")
     ok(len(re.findall(r"\blisten_want\s*=(?!=)", voc)) == 1, "voc_cmd.c: the listener set only in voc_link_listen()")
+    # apps/kit/kit_listen.c (rate KIT_LISTEN_DISC): the discriminator to an SDK app, held to the same
+    kl = files.get(root / "apps/kit/kit_listen.c", "")
+    ld = body(kl, "disc")
+    i_on, i_set = ld.find("tx_guard_set_rx_page(1)"), ld.find("scope_rx_sample = disc_sample")
+    i_clr, i_off = ld.find("scope_rx_sample = 0"), ld.find("tx_guard_set_rx_page(0)")
+    ok(0 <= i_on < i_set < i_clr < i_off, "kit_listen.c disc(): refused first, then the samples; let go, then allowed")
+    ok(re.search(r"else if\s*\(scope_rx_sample == disc_sample\)\s*\{", ld) is not None,
+       "kit_listen.c disc(): lets go of a refusal that is not its own")
+    ok(len(re.findall(r"\btx_guard_set_rx_page\(", kl)) == 2 and len(re.findall(r"\bscope_rx_sample\s*=[^=]", kl)) == 2,
+       "kit_listen.c: the refusal and the discriminator's hook set only in disc()")
+    ok(re.search(r"if\s*\(tag == SCOPE_TAG_RX\)\s*sample\(s\);", body(kl, "disc_sample")) is not None,
+       "kit_listen.c: more than the discriminator taken")
+    ok(re.search(r"\bdisc\(l->rate == KIT_LISTEN_DISC\);", body(kl, "kit_listen")) is not None
+       and body(kl, "kit_listen_stop").count("disc(0);") == 1, "kit_listen.c: the refusal does not follow the listener")
+    ok(not re.search(r"\bradio_tx_|\bradio_want_tx\b|\bgen_tx|\bkit_tx|\btx_guard_(?!set_rx_page)", kl),
+       "kit_listen.c: something that sends")
     # apps/kit/kit_disc.c: the same call in a card app, held to the same, and
     # with nothing of a transmitter's in it but the refusal
     kd = files.get(root / "apps/kit/kit_disc.c", "")
