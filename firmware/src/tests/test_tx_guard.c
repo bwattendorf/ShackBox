@@ -5104,6 +5104,35 @@ static void tot_real_overs(void)
     tx_guard_init();
 }
 
+/* DMR away from the frequency shown is a repeater's input: refused, every
+ * source, both ways; simplex, dTX and the other modes are as they were */
+static void dmr_repeater(void)
+{
+    const uint32_t at = MHZ(442.5);
+    static const int64_t off[] = { 5000000, -5000000, 100000, -100000, 10000, -10000 };
+
+    init_transmit_on();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_set_dial(at);
+    CHECK_EQ(tx_guard_ptt_why(at, RADIO_DMR, 0, 0), TXG_OK);
+    CHECK_EQ(tx_guard_ptt_why(at + 9990, RADIO_DMR, 0, 0), TXG_OK);     /* dTX's most */
+    CHECK_EQ(tx_guard_ptt_why(at - 9990, RADIO_DMR, 0, 0), TXG_OK);
+    for (unsigned i = 0; i < sizeof off / sizeof off[0]; i++) {
+        uint32_t tx = (uint32_t)(at + off[i]);
+
+        CHECK_EQ(tx_guard_ptt_why(tx, RADIO_DMR, 0, 0), TXG_DMR_RPT);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, tx, RADIO_DMR, 0), TXG_DMR_RPT);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, tx, RADIO_DMR, 0), TXG_DMR_RPT);
+        for (int src = 0; src < TXG_SRC_N; src++)
+            CHECK(tx_guard_may_key(src, tx, RADIO_DMR, 0) != TXG_OK);
+        CHECK_EQ(tx_guard_ptt_why(tx, RADIO_FM, 0, 0), TXG_OK);
+        CHECK_EQ(tx_guard_ptt_why(tx, RADIO_DV, 0, 0), TXG_OK);
+        CHECK_EQ(tx_guard_ptt_why(tx, RADIO_YSF, 0, 0), TXG_OK);
+    }
+    CHECK(tx_guard_ptt_why(MHZ(470.0), RADIO_DMR, 0, 0) == TXG_OUT_OF_BAND);
+    tx_guard_set_dial(0);
+}
+
 int main(void)
 {
     temp_threes();
@@ -5178,5 +5207,6 @@ int main(void)
     bbs_auto_hour();
     hotspot_unattended();
     ptt_mark();
+    dmr_repeater();
     return check_done("test_tx_guard");
 }

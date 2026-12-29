@@ -1336,7 +1336,14 @@ enum str_id {
     STR_DVM_HEARD,
     STR_DVM_HEARD_2,
     STR_DVM_HEARD_3,
-    STR_DVM_SYNCS_BURSTS_LOST_BAD,
+    STR_DVM_RPT_ON_AIR,
+    STR_DVM_RPT_OTHER_CC,
+    STR_DVM_RPT_WEAK,
+    STR_DVM_RPT_DIRECT,
+    STR_DVM_RPT_NONE,
+    STR_DVM_RPT_UNKNOWN,
+    STR_DVM_RPT_FREE,
+    STR_DVM_RPT_USED,
     STR_DVM_SYNCS_FICH_BAD_OF,
     STR_DVM_SYNCS_UNITS_LDUS_LC,
     STR_DVM_FRAMES_LICH_BAD_SACCH,
@@ -4152,7 +4159,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2841
+#define STR_N_BASE 2848
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5486,7 +5493,14 @@ enum str_id {
 #define STR_DVM_HEARD_EN "Heard: %s%s"
 #define STR_DVM_HEARD_2_EN "Heard: %s, %s > %s"
 #define STR_DVM_HEARD_3_EN "Heard: %s"
-#define STR_DVM_SYNCS_BURSTS_LOST_BAD_EN "%lu syncs, %lu bursts, %lu lost, %lu bad EMB, MSE %d"
+#define STR_DVM_RPT_ON_AIR_EN "Repeater on the air: CC %d, slot 1 %s, slot 2 %s"
+#define STR_DVM_RPT_OTHER_CC_EN "Repeater on the air with CC %d; yours is CC %d"
+#define STR_DVM_RPT_WEAK_EN "Repeater heard, too weak to read"
+#define STR_DVM_RPT_DIRECT_EN "Radio to radio call heard, no repeater"
+#define STR_DVM_RPT_NONE_EN "No repeater heard now (a quiet one may be asleep)"
+#define STR_DVM_RPT_UNKNOWN_EN "?"
+#define STR_DVM_RPT_FREE_EN "free"
+#define STR_DVM_RPT_USED_EN "in use"
 #define STR_DVM_SYNCS_FICH_BAD_OF_EN "%lu syncs, FICH %lu bad of %lu, voice %lu bad of %lu"
 #define STR_DVM_SYNCS_UNITS_LDUS_LC_EN "%lu syncs, %lu units, %lu LDUs, %lu LC bad, %lu lost"
 #define STR_DVM_FRAMES_LICH_BAD_SACCH_EN "%lu frames, %lu LICH bad, %lu SACCH, %lu FACCH1, %lu lost"
@@ -9630,7 +9644,14 @@ static const char *const lang_key_names[STR_N] = {
     "DVM_HEARD",
     "DVM_HEARD_2",
     "DVM_HEARD_3",
-    "DVM_SYNCS_BURSTS_LOST_BAD",
+    "DVM_RPT_ON_AIR",
+    "DVM_RPT_OTHER_CC",
+    "DVM_RPT_WEAK",
+    "DVM_RPT_DIRECT",
+    "DVM_RPT_NONE",
+    "DVM_RPT_UNKNOWN",
+    "DVM_RPT_FREE",
+    "DVM_RPT_USED",
     "DVM_SYNCS_FICH_BAD_OF",
     "DVM_SYNCS_UNITS_LDUS_LC",
     "DVM_FRAMES_LICH_BAD_SACCH",

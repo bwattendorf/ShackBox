@@ -54,7 +54,7 @@ static const struct {
     const char *not_yet;                /* what the receiver does not do yet */
 } modes[DVMODE_N] = {
     [DVMODE_DMR] = { "DMR", 3, { DVF_F_DMR_CC, DVF_F_DMR_TS, DVF_F_DMR_TG },
-                     "TG 91, CC 1 (fixed), DMR ID", "Private call filter, data, SMS: not yet" },
+                     "TG 91, CC 1 (fixed), DMR ID", "" },
     [DVMODE_YSF] = { "YSF (C4FM)", 1, { DVF_F_YSF_DGID },
                      "to ALL (fixed), call sign", "VW (full rate) voice: not played yet; DN played" },
     [DVMODE_P25] = { "P25", 1, { DVF_F_P25_NAC },
@@ -80,7 +80,13 @@ static struct {
      * (count, and whether the talk group is set: idle with ANY) */
     lv_obj_t *grp, *grp_val;
     int grp_shown;
+    /* DMR's repeater line: the counts last seen and when they last moved */
+    lv_obj_t *rpt;
+    uint32_t rpt_n, direct_n;
+    TickType_t rpt_at, direct_at;
+    int rpt_heard, direct_heard;
 } d;
+#define RPT_HOLD_MS 3000                /* heard this long after its last sync */
 
 static const uint16_t tx_name[DVTX_F_N] = {
     [DVTX_F_DMR_TG] = STR_DVTX_F_TG, [DVTX_F_DMR_CONTACT] = STR_DVTX_F_CONTACT, [DVTX_F_DMR_CC] = STR_DVTX_F_CC,
@@ -399,6 +405,10 @@ void dvmode_ui_build(lv_obj_t *root, int top, int mode, void (*exit)(void))
     l = line(y, UI_FAINT);
     lv_obj_set_width(l, LV_HOR_RES - 2 * LBL_X);
     lv_label_set_text(l, modes[d.mode].not_yet);
+    d.rpt = d.mode == DVMODE_DMR ? l : 0;       /* DMR: its repeater line in that place */
+    d.rpt_n = dmr_stats.rpt_bursts;
+    d.direct_n = dmr_stats.direct_bursts;
+    d.rpt_heard = d.direct_heard = 0;
     y += LINE_H + 4;
     d.now = line(y, UI_FG);
     d.heard = line(y + LINE_H + 2, UI_CYAN);
@@ -483,6 +493,46 @@ static void show_tx(void)
     lv_obj_set_style_text_color(d.tx_line, ui_c(dv_tx_locked(tx_mode()) ? UI_FAINT : UI_AMBER), 0);
 }
 
+/* DMR: is a repeater on the air here, and as this radio is set? From what
+ * is received alone: nothing is sent to ask */
+static void show_repeater(void)
+{
+    static const uint16_t use[] = { STR_DVM_RPT_UNKNOWN, STR_DVM_RPT_FREE, STR_DVM_RPT_USED };
+    TickType_t t0 = xTaskGetTickCount();
+    struct settings s;
+    struct dv_tx_cfg c;
+    char t[112];
+
+    if (dmr_stats.rpt_bursts != d.rpt_n) {
+        d.rpt_n = dmr_stats.rpt_bursts;
+        d.rpt_at = t0;
+        d.rpt_heard = 1;
+    } else if (t0 - d.rpt_at >= pdMS_TO_TICKS(RPT_HOLD_MS)) {
+        d.rpt_heard = 0;
+    }
+    if (dmr_stats.direct_bursts != d.direct_n) {
+        d.direct_n = dmr_stats.direct_bursts;
+        d.direct_at = t0;
+        d.direct_heard = 1;
+    } else if (t0 - d.direct_at >= pdMS_TO_TICKS(RPT_HOLD_MS)) {
+        d.direct_heard = 0;
+    }
+    settings_get(&s);
+    dv_tx_effective(DVTX_DMR, &s, &c);
+    if (d.rpt_heard && dmr_stats.rpt_cc1 && dmr_stats.rpt_cc1 != c.dmr_cc + 1)
+        format(t, sizeof t, tr(STR_DVM_RPT_OTHER_CC), dmr_stats.rpt_cc1 - 1, c.dmr_cc);
+    else if (d.rpt_heard && dmr_stats.rpt_cc1)
+        format(t, sizeof t, tr(STR_DVM_RPT_ON_AIR), dmr_stats.rpt_cc1 - 1,
+               tr_id(use[dmr_stats.rpt_use[0] % 3]), tr_id(use[dmr_stats.rpt_use[1] % 3]));
+    else if (d.rpt_heard)
+        format(t, sizeof t, "%s", tr(STR_DVM_RPT_WEAK));
+    else if (d.direct_heard)
+        format(t, sizeof t, "%s", tr(STR_DVM_RPT_DIRECT));
+    else
+        format(t, sizeof t, "%s", tr(STR_DVM_RPT_NONE));
+    lv_label_set_text(d.rpt, t);
+}
+
 static void show_info(void)
 {
     const struct dv_heard *h = &dv_heard[d.mode];
@@ -531,10 +581,9 @@ static void show_info(void)
     lv_label_set_text(d.heard, t);
 
     switch (d.mode) {
-    case DVMODE_DMR:
-        format(t, sizeof t, tr(STR_DVM_SYNCS_BURSTS_LOST_BAD),
-               (unsigned long)dmr_stats.syncs, (unsigned long)dmr_stats.bursts,
-               (unsigned long)dmr_stats.lost, (unsigned long)dmr_stats.bad_emb, (int)dmr_stats.last_mse);
+    case DVMODE_DMR:                    /* the counts: the console's "link"; the line would be cut off here */
+        show_repeater();
+        t[0] = 0;
         break;
     case DVMODE_YSF:
         format(t, sizeof t, tr(STR_DVM_SYNCS_FICH_BAD_OF),

@@ -46,6 +46,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_SUPPLY_WAIT] = "supply voltage not read yet",
     [TXG_630M] = "630 m transmit is off (SET > Function)",
     [TXG_4M] = "4 m transmit is off (SET > Function)",
+    [TXG_DMR_RPT] = "DMR: not through a repeater yet",
 };
 
 const char *tx_guard_why_text(int why)
@@ -1823,6 +1824,9 @@ static int key_why(int src, uint32_t hz, int mode, int digital, uint32_t id, int
         why = TXG_BENCH_4M;             /* the bench path: the operator's own keying only */
     if (why == TXG_OK && src != TXG_SRC_WSPR && (digital || TXG_SRC_AUTOMATIC(src)) && emission_in_630m(hz, mode, digital))
         why = TXG_630M;                 /* the operator's own keying, and WSPR's press */
+    if (why == TXG_OK && mode == RADIO_DMR && cp.dial
+        && (hz > cp.dial ? hz - cp.dial : cp.dial - hz) >= TX_GUARD_DMR_SHIFT)
+        why = TXG_DMR_RPT;              /* a repeater's input: the other slot's call would be covered */
     if (why == TXG_OK && bcl_on && bcl_busy && (mode == RADIO_FM || RADIO_MODE_DV(mode)))
         why = TXG_BUSY;                 /* Busy Lockout: last, so only a yes becomes a no */
     if (why == TXG_OK)

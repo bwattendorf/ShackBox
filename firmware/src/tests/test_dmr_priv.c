@@ -1194,6 +1194,78 @@ static void t_like(void)
     }
 }
 
+/* a repeater on the air: its colour code and each timeslot's use, for the
+ * DMR page (dmr.h). Heard whatever the receive filters are; a radio's own
+ * syncs are none */
+static uint32_t cach_of(int slot2)
+{
+    uint8_t at, tc, lcss;
+
+    for (uint32_t c = 0; c < 1u << 24; c++)
+        if (dmr_tact(c, &at, &tc, &lcss) && tc == slot2)
+            return c;
+    CHECK(0);
+    return 0;
+}
+
+static void rpt_air(const uint8_t *b, int sync, uint32_t cach)
+{
+    dmr_burst_t x;
+
+    memset(&x, 0, sizeof x);
+    memcpy(x.bits, b, sizeof x.bits);
+    x.sync = sync;
+    x.cach = cach;
+    on_burst(0, &x);
+}
+
+static void t_repeater(void)
+{
+    static const uint8_t none[12], quiet[3][9];
+    const uint32_t cach[2] = { cach_of(0), cach_of(1) };
+    struct talk a = clear_;
+    uint8_t idle[DMR_BURST_BYTES], head[DMR_BURST_BYTES], v[DMR_BURST_BYTES], csbk[DMR_BURST_BYTES], lc9[9], full[12];
+    const struct dv_filter was = dv_filter;
+
+    fresh();
+    memset(&dmr_stats, 0, sizeof dmr_stats);
+    lc_of(&a, lc9);
+    dmr_full_lc_make(lc9, DMR_MASK_VOICE_LC_HEADER, full);
+    dmr_burst_data(idle, none, 7, DMR_DT_IDLE, DMR_SYNC_BS_DATA);
+    dmr_burst_data(csbk, none, 7, DMR_DT_CSBK, DMR_SYNC_BS_DATA);
+    dmr_burst_data(head, full, 7, DMR_DT_VOICE_LC_HEADER, DMR_SYNC_BS_DATA);
+    dmr_burst_voice_sync(v, quiet, DMR_SYNC_BS_VOICE);
+    CHECK_EQ(dmr_stats.rpt_cc1, 0);
+    dv_filter.dmr_cc = 1;                       /* not its colour code, one slot only: heard all the same */
+    dv_filter.dmr_ts = 1;
+    rpt_air(idle, DMR_SYNC_BS_DATA, cach[0]);
+    CHECK_EQ(dmr_stats.rpt_bursts, 1);
+    CHECK_EQ(dmr_stats.rpt_cc1, 8);
+    CHECK_EQ(dmr_stats.rpt_use[0], DMR_RPT_FREE);
+    CHECK_EQ(dmr_stats.rpt_use[1], DMR_RPT_UNKNOWN);
+    rpt_air(head, DMR_SYNC_BS_DATA, cach[1]);
+    CHECK_EQ(dmr_stats.rpt_use[0], DMR_RPT_FREE);
+    CHECK_EQ(dmr_stats.rpt_use[1], DMR_RPT_USED);
+    rpt_air(v, DMR_SYNC_BS_VOICE, cach[0]);
+    CHECK_EQ(dmr_stats.rpt_use[0], DMR_RPT_USED);
+    rpt_air(csbk, DMR_SYNC_BS_DATA, cach[1]);   /* a control block: no call begun, none ended */
+    CHECK_EQ(dmr_stats.rpt_use[1], DMR_RPT_USED);
+    dmr_full_lc_make(lc9, DMR_MASK_TERMINATOR_LC, full);
+    dmr_burst_data(head, full, 7, DMR_DT_TERMINATOR_LC, DMR_SYNC_BS_DATA);
+    rpt_air(head, DMR_SYNC_BS_DATA, cach[0]);
+    CHECK_EQ(dmr_stats.rpt_use[0], DMR_RPT_FREE);
+    CHECK_EQ(dmr_stats.direct_bursts, 0);
+    CHECK_EQ(dmr_stats.rpt_bursts, 5);
+    /* radios: direct mode's syncs and a mobile's */
+    rpt_air(idle, DMR_SYNC_MS_DATA, 0);
+    rpt_air(v, DMR_SYNC_TS2_VOICE, 0);
+    rpt_air(v, DMR_SYNC_NONE, 0);
+    CHECK_EQ(dmr_stats.direct_bursts, 2);
+    CHECK_EQ(dmr_stats.rpt_bursts, 5);
+    dv_filter = was;
+    fresh();
+}
+
 /* what the call alert is told of beside the call shown: dv_call_paged() */
 static int paged(uint32_t *src, uint32_t *dst, int *fl)
 {
@@ -1313,6 +1385,7 @@ int main(void)
     t_data();
     t_air();
     t_noise();
+    t_repeater();
     t_page();
     return check_done("test_dmr_priv");
 }

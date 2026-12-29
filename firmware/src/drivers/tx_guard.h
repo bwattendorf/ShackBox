@@ -68,10 +68,20 @@ enum tx_guard_why {
     TXG_SUPPLY_WAIT,                    /* ... not read since the start: the sub-CPU has no sample yet */
     TXG_630M,                           /* 630 m: SET > Function > 630 m Transmit is OFF, or not for this source */
     TXG_4M,                             /* 4 m: SET > Function > 4 m Transmit is OFF for this plan */
+    TXG_DMR_RPT,                        /* DMR away from the frequency shown (a repeater's input): TX_GUARD_DMR_SHIFT */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
 const char *tx_guard_why_text(int why);
+
+/* DMR through a repeater is refused, TXG_DMR_RPT, whoever keys: our DMR
+ * keeps the carrier on through the other timeslot (modes/dmr.c), which
+ * between two radios harms nobody, and on a repeater's input would cover
+ * the other slot's call. A key-up in DMR this far or farther from the
+ * frequency shown (DUP-, DUP+, a code plug channel's shift, SPLIT) is taken
+ * as one; dTX stays under it. Until DMR sends in its own slot alone. An
+ * input tuned by hand, simplex, cannot be told. */
+#define TX_GUARD_DMR_SHIFT 10000u
 
 /* -- the band plan */
 struct tx_guard_band {

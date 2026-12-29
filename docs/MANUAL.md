@@ -1649,6 +1649,13 @@ with ANY (or BOTH, ALL), - and +, and **USE HEARD** (take the value from the
 last call heard). The transmit settings are below; a PTT sends them once Transmit is ON ("open, not bench-checked"). The last row opens [dPMR](#set--dv-modes--dpmr). Status: **PC-tested,
 radio check pending**.
 
+The DMR page also says whether a **repeater** is on the air where you listen:
+its colour code, whether that is the one you have set, and whether slot 1 and
+slot 2 are free or in use. This is from listening only. It does not say that
+the repeater hears you, and a repeater nobody is using is often silent
+("asleep") until a radio wakes it. The DMR page has no private call filter,
+data or SMS yet. **PC-tested, radio check pending**.
+
 #### FILTERS
 
 **FUNCTION > FILTERS** (in FM: **SET > Tone Control/TBW > FILTERS**) puts
@@ -3864,6 +3871,13 @@ from `\IC-705\IDS.BIN`, the DMR ID database, if you put one on the card)
 and keep the RX HISTORY. Their receive settings are at SET > DV Modes, your
 IDs at SET > DV My Station. Open705 reports their low-power transmit
 working into a dummy load; on ShackBox builds it has not been re-tested.
+**DMR works radio to radio only, not through a repeater yet.** ShackBox keeps
+its carrier on through both time slots, which on a repeater would cover the
+other slot's call. So with DUP- or DUP+, SPLIT to another frequency, or a
+repeater channel, a DMR key-up is refused: "DMR: not through a repeater yet".
+v1.0.0-rc.2 and older do **not** refuse it: please do not use them to transmit
+DMR on a repeater. Do not tune to a repeater's input by hand and transmit DMR
+there either: the radio cannot tell that it is one.
 Status: receive: from Open705, **PC-tested, radio check pending**
 on ShackBox; transmit: **Transmit: bench only**.
 

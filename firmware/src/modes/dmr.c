@@ -415,6 +415,31 @@ static void voice(int ts, const uint8_t *b)
     held_out(HOLD_STEP);
 }
 
+/* a repeater on the air, its colour code and what each timeslot is used
+ * for (dmr.h), before any filter: every burst with a sync */
+static void repeater(const dmr_burst_t *b, int ts)
+{
+    uint8_t cc, dt;
+
+    if (b->sync == DMR_SYNC_NONE)
+        return;
+    if (!DMR_SYNC_IS_BS(b->sync)) {
+        dmr_stats.direct_bursts++;
+        return;
+    }
+    if (DMR_SYNC_IS_VOICE(b->sync)) {
+        dmr_stats.rpt_use[ts] = DMR_RPT_USED;
+    } else {
+        if (!dmr_slot_type(b->bits, &cc, &dt))
+            return;                     /* too weak to say */
+        dmr_stats.rpt_cc1 = (uint8_t)(cc + 1);
+        /* a control block is the repeater's own talk, or a radio's: no call */
+        if (dt != DMR_DT_CSBK)
+            dmr_stats.rpt_use[ts] = dt == DMR_DT_IDLE || dt == DMR_DT_TERMINATOR_LC ? DMR_RPT_FREE : DMR_RPT_USED;
+    }
+    dmr_stats.rpt_bursts++;
+}
+
 static void on_burst(void *ctx, const dmr_burst_t *b)
 {
     uint32_t n = burst_n++;
@@ -438,6 +463,7 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
     ts = (int)((n + (uint32_t)phase) & 1);
     s = &slots[ts];
     ts_ok = dvf_dmr_ts_ok(&dv_filter, ts);
+    repeater(b, ts);
 
     if (DMR_SYNC_IS_DATA(b->sync)) {
         uint8_t cc, dt, lc[12];
