@@ -54,6 +54,7 @@ boot_again: -                                   # start.S's copy: never back
 usb_poll: usb_audio.c:pull
 civ.c:reply: to_pc
 card_check_run: read_sector
+bug_report_build: next_line
 band_cmd: radio_ui_band_named radio_can_tune
 app_cmd_parse: radio_mode_ok radio_can_tune no_key
 bbs_card_load: put_loaded

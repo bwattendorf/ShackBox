@@ -92,7 +92,10 @@ int radio_tx_possible(void)             /* the simulator never transmits: the TX
 }
 const char *(*radio_tx_check)(int mode, int src);
 int dsp_from_sd = 1;                    /* our DSP program from the card: the digital voice modes */
-struct dsp_status dsp_status;
+struct dsp_status dsp_status = {
+    .state = { DSP_GOOD, DSP_GOOD, DSP_GOOD, DSP_GOOD },
+    .line = { "Flash  simulator", "FPGA   simulator", "SHARC  simulator", "Tags   simulator" },
+};
 
 /* Network Terminal (app/nt.c) hands the PTT and the radio task's poll to
  * itself through these (radio.h); the simulator's radio has no PTT task,
@@ -1091,4 +1094,14 @@ void radio_replay_audio(int on)
 uint32_t dsp_word(uint32_t w)
 {
     return 0;
+}
+
+/* SET > System Check (app/sys_check_ui.c): a healthy radio's numbers */
+struct scope_stats scope_stats;
+
+int radio_codec_answer(uint32_t *w)
+{
+    scope_stats.words++;                /* data arriving, as seen by the page */
+    *w = 0x04;                          /* probed, nothing wrong (dsp/codec_pick.h CS_PROBED) */
+    return 1;
 }

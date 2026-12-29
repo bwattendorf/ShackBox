@@ -7,6 +7,7 @@
 #define CARD_BOOT_H
 
 void card_boot_check(void);             /* the remote task */
+extern volatile int card_boot_bad;      /* 1: a fake or unreadable card, kept (SET > System Check) */
 extern const char *volatile card_boot_note;     /* the gui task shows it, then sets it 0 */
 
 #endif

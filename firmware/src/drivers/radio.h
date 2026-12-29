@@ -388,6 +388,9 @@ extern volatile int radio_status_on;
 #define RADIO_WORDS 8
 extern uint32_t radio_words[RADIO_WORDS];
 extern unsigned radio_words_n;
+/* the audio chips as our SHARC program found them (codec_info.h): 1 and its
+ * answer in *@w, 0 it gave none, -1 not asked (not our program) */
+int radio_codec_answer(uint32_t *w);
 /* how the status link went, for the console */
 struct radio_link_stats {
     unsigned polls;                     /* 80000000 sent */

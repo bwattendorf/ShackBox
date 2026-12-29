@@ -36,7 +36,7 @@
  * 113 KB, the last 31 lines refused). It is a cap, not a size: ShackBox keeps
  * its own words only, a card app has the whole file in its 1 MB heap. */
 #define LANG_ARENA     (144 * 1024)
-#define LANG_BASE_TABLE_MAX (11 * 1024) /* ShackBox's own table at the most (lang.c) */
+#define LANG_BASE_TABLE_MAX (12 * 1024) /* ShackBox's own table at the most (lang.c) */
 /* the memory a translation with @text bytes of text takes: its table (an
  * offset a string) and its text; taken from the heap only when there is
  * one (app/lang_card.c), none at all with no file. The table has a slot a

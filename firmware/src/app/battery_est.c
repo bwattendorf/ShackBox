@@ -8,12 +8,23 @@
 #include "shackbox_battery.h"  /* the estimator: sbx_batt_* (crates/battery) */
 
 static struct sbx_battery est;
+static int pack_now;                    /* BATTERY_PACK_* */
+
+void battery_est_pack(int pack)
+{
+    pack = pack == BATTERY_PACK_BP307 ? BATTERY_PACK_BP307 : BATTERY_PACK_BP272;
+    if (pack == pack_now)
+        return;
+    pack_now = pack;
+    sbx_batt_init(&est, pack == BATTERY_PACK_BP307 ? BATTERY_BP307_MAH : SBX_BATT_BP272_MAH, SBX_BATT_CUTOFF_MV);
+}
 
 void battery_est_init(void)
 {
+    pack_now = BATTERY_PACK_BP272;
     /* The BP-272 at its published minimum capacity: the conservative figure
      * for "time left", so the number never promises more than the pack has.
-     * A BP-307 (the larger pack) would last longer than shown. */
+     * A BP-307 (the larger pack) lasts longer: battery_est_pack. */
     sbx_batt_init(&est, SBX_BATT_BP272_MAH, SBX_BATT_CUTOFF_MV);
 }
 
@@ -70,4 +81,11 @@ void battery_est_read(struct battery_est *out, uint32_t now_ms)
         out->kind = BATTERY_EST_NONE;
         break;
     }
+}
+
+int battery_est_r_mohm(void)
+{
+    int r = sbx_batt_r_mohm(&est);
+
+    return r > 0 && r != 150 ? r : -1;  /* 150: crates/battery's R_DEFAULT_MOHM, nothing learned */
 }

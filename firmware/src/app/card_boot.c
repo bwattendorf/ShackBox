@@ -10,6 +10,7 @@
 #include "card_boot.h"
 
 const char *volatile card_boot_note;
+volatile int card_boot_bad;
 static char note[200];
 
 static int read_sector(uint32_t lba, void *buf, void *ctx)
@@ -39,12 +40,14 @@ void card_boot_check(void)
              "overwrites the start. Copy your files off and use another card.",
              (unsigned)card_check_mb(r.end), (unsigned)card_check_mb(r.wrap));
         format(note, sizeof note, tr(STR_CARD_FAKE), (unsigned)card_check_mb(r.end), (unsigned)card_check_mb(r.wrap));
+        card_boot_bad = 1;
         card_boot_note = note;
         break;
     case CC_UNREADABLE:
         LOGW("card check: sector %u (%u MB in) does not read, inside the %u MB it says: a fake or failing card?",
              (unsigned)r.wrap, (unsigned)card_check_mb(r.wrap), (unsigned)card_check_mb(r.end));
         format(note, sizeof note, tr(STR_CARD_UNREADABLE), (unsigned)card_check_mb(r.wrap));
+        card_boot_bad = 1;
         card_boot_note = note;
         break;
     default:

@@ -119,9 +119,14 @@ static void back_on_its_row(void)
     /* SET > Setup Wizard, after Voice Modes (setup_ui.h) */
     CHECK_EQ(menu_nav_set_page(SET_SETUP), P_SETUP);
     CHECK_EQ(SET_VOICE, SET_SETUP - 1);
-    /* SET > Online Update, the last group, after the wizard (upd_ui.h) */
+    /* SET > Online Update, after the wizard (upd_ui.h) */
     CHECK_EQ(menu_nav_set_page(SET_UPDATE), P_UPDATE);
-    CHECK_EQ(SET_UPDATE, MENU_SET_N - 1);
+    CHECK_EQ(SET_UPDATE, MENU_SET_N - 2);
+    /* SET > System Check, the last (sys_check_ui.h) */
+    CHECK_EQ(menu_nav_set_page(SET_SYSCHK), P_SYSCHK);
+    CHECK_EQ(SET_SYSCHK, MENU_SET_N - 1);
+    CHECK_EQ(menu_nav_back(P_SYSCHK), P_SET);
+    CHECK_EQ(menu_nav_back_row(P_SYSCHK), SET_SYSCHK);
     CHECK_EQ(SET_SETUP, SET_UPDATE - 1);
     CHECK_EQ(menu_nav_back(P_UPDATE), P_SET);
     CHECK_EQ(menu_nav_back_row(P_UPDATE), SET_UPDATE);

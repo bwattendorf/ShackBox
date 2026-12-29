@@ -808,7 +808,8 @@ struct settings {
     /* 992..999 (jobs 06 and 07's lines): SCOPE SET (ui/scope_look.h), cross-band split */
     uint8_t scope_look[7];                /* 992..998: SLK_*, a byte each; 0 as it always was */
     uint8_t split_xband;                  /* 999: cross-band split (txfreq.h): 0x5A ON, 0x5B TRACK, else OFF */
-    uint8_t pad_j08[4];                   /* 1000..1003: job 08 */
+    uint8_t batt_pack;                    /* 1000: the battery pack, for the time left: 0 BP-272, 1 BP-307 (battery_est.h) */
+    uint8_t pad_j08[3];                   /* 1001..1003: free */
     /* 1004..1007: the FILTER page's listening filters (app/rx_filter.h);
      * all 0, as every file before it: OFF, 1000 Hz, MID, flat */
     uint8_t rxf_notch;                    /* 1004: the manual notch's pitch / 20 Hz, 5..175; else 1000 Hz */

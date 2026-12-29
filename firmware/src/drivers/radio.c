@@ -169,6 +169,15 @@ static int mic_sent = -1;               /* the MIC GAIN the 58 word last had (mi
  * 0x0001xxxx) comes in place of the S-meter; DB0001F1 then gives the
  * S-meter back at once, not after the debug answers' 6 s. The flash's
  * stock program does not know these words: not asked. */
+static volatile uint32_t codec_word;    /* the DB000025 answer */
+static volatile int codec_answer = -1;  /* 1 got, 0 none came, -1 not asked */
+
+int radio_codec_answer(uint32_t *w)
+{
+    *w = codec_word;
+    return codec_answer;
+}
+
 static void codec_report(void)
 {
     char line[120];
@@ -189,6 +198,8 @@ static void codec_report(void)
             delay_ms(3);
     }
     cmd(0xDB0001F1u);
+    codec_word = w;
+    codec_answer = found;
     if (!found) {
         LOGW("codec: no answer to DB000025 (codec kinds unknown)");
         return;

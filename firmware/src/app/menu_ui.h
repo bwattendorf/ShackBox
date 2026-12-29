@@ -37,6 +37,7 @@ void menu_ui_emergency(void);
 /* the page open, as its title says ("SET", "CLOCK"), "none" (menu_nav.h):
  * the console's "ui page" */
 const char *menu_ui_page(void);
+const char *menu_ui_page_before(void);  /* the last page besides SET, SD CARD and SYSTEM CHECK; "" none */
 /* the keys and dials while a page is open: 1 if taken */
 int menu_ui_input(const struct input_event *e);
 /* often (radio_ui_update); @dv: the radio in a digital voice mode */

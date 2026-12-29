@@ -47,9 +47,29 @@ int log_read_line(uint32_t *from, char *out, int max)
     return (int)strlen(out);
 }
 
-const char *menu_ui_page(void)
+const char *menu_ui_page_before(void)
 {
     return "DIGITAL > NAVTEX";
+}
+
+/* System Check's lines, the radio, the charger, the last screen capture */
+struct radio_state radio;
+struct radio_tx_state radio_tx;
+int charger_power(void) { return CHARGER_ON_USB; }
+
+int capture_state(int *result, char *name, int namesz)
+{
+    (void)result;
+    format(name, namesz, "SCRN0007.BMP");
+    return CAP_DONE;
+}
+
+void sys_check_now(struct sys_check_row row[SC_N])
+{
+    for (int i = 0; i < SC_N; i++) {
+        row[i].state = i == SC_RX ? SC_BAD : SC_GOOD;
+        format(row[i].text, SC_TEXT, "line %d", i);
+    }
 }
 
 void settings_get(struct settings *s)
@@ -208,7 +228,11 @@ static void card(void)
     CHECK(n1 > 0);
     CHECK(has(got, "opened NAVTEX") != 0);
     CHECK(has(got, "page: DIGITAL > NAVTEX") != 0);
-    CHECK(has(got, "card: SDHC, FAT16") != 0);
+    CHECK(has(got, "SD card: line 0") != 0);
+    CHECK(has(got, "receiver: BAD: line 5") != 0);
+    CHECK(has(got, "satellites: line 7") != 0);
+    CHECK(has(got, "power: USB") != 0);
+    CHECK(has(got, "last screen capture: SCRN0007.BMP") != 0);
     CHECK(!has(got, "MadeUpPass9"));
     CHECK(!has(got, "MadeUpNet"));
     CHECK(!has(got, "192.0.2"));

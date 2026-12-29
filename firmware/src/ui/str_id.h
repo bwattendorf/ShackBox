@@ -173,6 +173,7 @@ enum str_id {
     STR_MENU_VOICE_MODES,
     STR_MENU_SETUP_WIZARD,
     STR_MENU_ONLINE_UPDATE,
+    STR_MENU_SYSTEM_CHECK,
     STR_MENU_MENU,
     STR_MENU_RX_HISTORY,
     STR_MENU_CALL_DISPLAY,
@@ -366,6 +367,7 @@ enum str_id {
     STR_NAV_SET_VOICE_MODES,
     STR_NAV_SET_SETUP_WIZARD,
     STR_NAV_SET_ONLINE_UPDATE,
+    STR_NAV_SET_SYSTEM_CHECK,
     STR_NAV_DIGI_FT8,
     STR_NAV_DIGI_FT8_RECEIVE_SEND_LOCKED,
     STR_NAV_DIGI_CW,
@@ -721,6 +723,17 @@ enum str_id {
     STR_SD_LOAD_COPY,
     STR_SD_SPEED_TEST,
     STR_SD_SURE_LOAD,
+    STR_SYS_CARD,
+    STR_SYS_FLASH,
+    STR_SYS_FPGA,
+    STR_SYS_DSP,
+    STR_SYS_CODEC,
+    STR_SYS_RX,
+    STR_SYS_BATTERY,
+    STR_SYS_GPS,
+    STR_SYS_ALL_WELL,
+    STR_SYS_PROBLEMS,
+    STR_SYS_START_NOTE,
     STR_SD_CARD,
     STR_SD_VOLUME,
     STR_SD_FREE,
@@ -4111,7 +4124,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2800
+#define STR_N_BASE 2813
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4282,6 +4295,7 @@ enum str_id {
 #define STR_MENU_VOICE_MODES_EN "VOICE MODES"
 #define STR_MENU_SETUP_WIZARD_EN "SETUP WIZARD"
 #define STR_MENU_ONLINE_UPDATE_EN "ONLINE UPDATE"
+#define STR_MENU_SYSTEM_CHECK_EN "SYSTEM CHECK"
 #define STR_MENU_MENU_EN "MENU"
 #define STR_MENU_RX_HISTORY_EN "RX History"
 #define STR_MENU_CALL_DISPLAY_EN "Call Display"
@@ -4475,6 +4489,7 @@ enum str_id {
 #define STR_NAV_SET_VOICE_MODES_EN "Voice Modes"
 #define STR_NAV_SET_SETUP_WIZARD_EN "Setup Wizard"
 #define STR_NAV_SET_ONLINE_UPDATE_EN "Online Update"
+#define STR_NAV_SET_SYSTEM_CHECK_EN "System Check"
 #define STR_NAV_DIGI_FT8_EN "FT8"
 #define STR_NAV_DIGI_FT8_RECEIVE_SEND_LOCKED_EN "receive and send"
 #define STR_NAV_DIGI_CW_EN "CW"
@@ -4830,6 +4845,17 @@ enum str_id {
 #define STR_SD_LOAD_COPY_EN "Load copy"
 #define STR_SD_SPEED_TEST_EN "Speed test"
 #define STR_SD_SURE_LOAD_EN "Sure? Load"
+#define STR_SYS_CARD_EN "SD card"
+#define STR_SYS_FLASH_EN "Memory chip"
+#define STR_SYS_FPGA_EN "FPGA"
+#define STR_SYS_DSP_EN "DSP"
+#define STR_SYS_CODEC_EN "Audio chips"
+#define STR_SYS_RX_EN "Receiver"
+#define STR_SYS_BATTERY_EN "Battery"
+#define STR_SYS_GPS_EN "GPS"
+#define STR_SYS_ALL_WELL_EN "No problem found"
+#define STR_SYS_PROBLEMS_EN "%d with a problem"
+#define STR_SYS_START_NOTE_EN "Problem at the start: %s: %s\nSee SET > System Check"
 #define STR_SD_CARD_EN "Card"
 #define STR_SD_VOLUME_EN "Volume"
 #define STR_SD_FREE_EN "Free"
@@ -8385,6 +8411,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_VOICE_MODES",
     "MENU_SETUP_WIZARD",
     "MENU_ONLINE_UPDATE",
+    "MENU_SYSTEM_CHECK",
     "MENU_MENU",
     "MENU_RX_HISTORY",
     "MENU_CALL_DISPLAY",
@@ -8578,6 +8605,7 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_SET_VOICE_MODES",
     "NAV_SET_SETUP_WIZARD",
     "NAV_SET_ONLINE_UPDATE",
+    "NAV_SET_SYSTEM_CHECK",
     "NAV_DIGI_FT8",
     "NAV_DIGI_FT8_RECEIVE_SEND_LOCKED",
     "NAV_DIGI_CW",
@@ -8933,6 +8961,17 @@ static const char *const lang_key_names[STR_N] = {
     "SD_LOAD_COPY",
     "SD_SPEED_TEST",
     "SD_SURE_LOAD",
+    "SYS_CARD",
+    "SYS_FLASH",
+    "SYS_FPGA",
+    "SYS_DSP",
+    "SYS_CODEC",
+    "SYS_RX",
+    "SYS_BATTERY",
+    "SYS_GPS",
+    "SYS_ALL_WELL",
+    "SYS_PROBLEMS",
+    "SYS_START_NOTE",
     "SD_CARD",
     "SD_VOLUME",
     "SD_FREE",

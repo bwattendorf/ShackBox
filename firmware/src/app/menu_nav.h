@@ -25,6 +25,7 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_WEATHER,                  /* MENU > DIGITAL > WEATHER: the cached forecast and space weather (no fetching) */
             P_PRESETS,                  /* MENU > DIGITAL > PRESETS: one-tap presets (tune and open a page; never transmit) */
             P_SETUP,                    /* SET > Setup Wizard: the first-run setup wizard (setup_ui.h; never transmits) */
+            P_SYSCHK,                   /* SET > System Check: the radio's parts, a line each (sys_check_ui.h) */
             P_UPDATE,                   /* SET > Online Update: check, download, install, go back (upd_ui.h; never transmits) */
             P_JS8,                      /* MENU > DIGITAL > JS8: JS8 receive; its send TX-locked (js8_ui.h) */
             /* card apps from the start (app_tiles.h), each a tile of DIGITAL's */
@@ -56,7 +57,7 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c) */
 extern const uint16_t menu_set_groups[];     /* string ids: tr_id() (lang.h) */
-#define MENU_SET_N 19
+#define MENU_SET_N 20
 #define SET_TONE 0                      /* "Tone Control/TBW": its page (P_TONE, tone_ui.c) */
 #define SET_FUNC 1                      /* "Function": its list (P_FUNC) */
 #define SET_STATION 2                   /* "My Station": its page (P_STATION, station_ui.c) */
@@ -76,6 +77,7 @@ extern const uint16_t menu_set_groups[];     /* string ids: tr_id() (lang.h) */
 #define SET_VOICE 16                    /* "Voice Modes": its page (P_VOICE, voice_ui.c) */
 #define SET_SETUP 17                    /* "Setup Wizard": its page (P_SETUP, setup_ui.c) */
 #define SET_UPDATE 18                   /* "Online Update": its page (P_UPDATE, upd_ui.c) */
+#define SET_SYSCHK 19                   /* "System Check": its page (P_SYSCHK, sys_check_ui.c) */
 
 /* MENU > DIGITAL: the digital modes, each its page (P_NONE: not here yet) */
 struct menu_digi {

@@ -22,7 +22,7 @@
 #include <stdint.h>
 
 #define BUG_SECRETS 4
-#define BUG_SETTINGS 6
+#define BUG_SETTINGS 16
 #define BUG_LINE_MAX 448                /* a log line at most (log.h LOG_LINE_MAX) */
 
 struct bug_report_in {

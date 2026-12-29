@@ -39,6 +39,7 @@
 #include "others_ui.h"
 #include "display_ui.h"
 #include "sdcard_ui.h"
+#include "sys_check_ui.h"
 #include "memory_ui.h"
 #include "mpad_ui.h"
 #include "pic_ui.h"
@@ -1054,6 +1055,7 @@ enum { Q_DASH, Q_HISTORY, Q_CALL, Q_TO_YOU, Q_N };
 
 static struct {
     enum page at, want;                 /* the page open; the one asked for (P_NONE + close) */
+    enum page before;                   /* the last page for a bug report (menu_ui_page_before) */
     int close;                          /* asked to close */
     lv_obj_t *root, *page_no;
     int sel, top;                       /* a list's choice and first row shown */
@@ -1677,6 +1679,18 @@ static void build_update(void)
 {
     pg.root = frame(0, tr(STR_MENU_ONLINE_UPDATE));
     upd_ui_build(pg.root, BAR_H, go_back);            /* its return: back to SET */
+}
+
+/* a page a bug report can be about: not the menus, nor the pages it is asked from */
+static int page_of_its_own(enum page p)
+{
+    return p != P_NONE && p != P_SET && p != P_SD && p != P_SYSCHK && p != P_MENU1 && p != P_MENU2 && p != P_MENU3;
+}
+
+static void build_syschk(void)
+{
+    pg.root = frame(0, tr(STR_MENU_SYSTEM_CHECK));
+    sys_check_ui_build(pg.root, BAR_H, go_back);      /* its return: back to SET */
 }
 
 static void build_setup(void)
@@ -3828,6 +3842,11 @@ const char *menu_ui_page(void)
     return menu_nav_name(pg.at);
 }
 
+const char *menu_ui_page_before(void)
+{
+    return pg.before == P_NONE ? "" : menu_nav_name(pg.before);
+}
+
 int menu_ui_input(const struct input_event *e)
 {
     if (stn_ui_input(e))                /* the station page, over any page and the main screen */
@@ -4126,6 +4145,8 @@ void menu_ui_update(int dv)
             display_ui_closed();
         if (pg.at == P_SD)
             sdcard_ui_closed();
+        if (pg.at == P_SYSCHK)
+            sys_check_ui_closed();
         if (pg.at == P_CONN)
             conn_ui_closed();
         if (pg.at == P_TONE)
@@ -4229,6 +4250,8 @@ void menu_ui_update(int dv)
             if (ui_popup_is_open())
                 ui_popup_close();
             pg.at = pg.want;
+            if (page_of_its_own(pg.at))
+                pg.before = pg.at;      /* what a bug report is about (menu_ui_page_before) */
             if (pg.at != pg.via)
                 pg.via = P_NONE;        /* MENU 3's way back for its own page only */
             if (pg.at != pg.wiz_to)
@@ -4253,6 +4276,8 @@ void menu_ui_update(int dv)
                 build_disp();
             else if (pg.at == P_SD)
                 build_sd();
+            else if (pg.at == P_SYSCHK)
+                build_syschk();
             else if (pg.at == P_CONN)
                 build_conn();
             else if (pg.at == P_TONE)
@@ -4379,6 +4404,8 @@ void menu_ui_update(int dv)
         display_ui_update();
     if (pg.at == P_SD)
         sdcard_ui_update();
+    if (pg.at == P_SYSCHK)
+        sys_check_ui_update();
     if (pg.at == P_CONN)
         conn_ui_update();
     if (pg.at == P_TONE)

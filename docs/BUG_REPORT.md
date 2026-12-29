@@ -1,10 +1,11 @@
 # The one-file bug report
 
-Status: **the builder library and the PC renderer are built and PC-tested**
-(`crates/bugreport`, `crates/shackbox-ffi/src/bugreport_if.rs`,
-`tools/bugreport_render.py`); the on-radio "send a bug report" action is
-**not wired into the firmware yet** (that is for the laptop, see
-`docs/cloud/bug-report.md`).
+Status: **PC-tested, radio check pending**. On the radio since rc.3 (#84):
+**Bug report** on SET > System Check and on SET > SD Card
+(`app/bug_report.c`, `app/bug_card.c`). It writes the version, the last page
+that was open, System Check's lines, the frequency and mode, the power source,
+how long the radio has run, the name of the last screen capture, and the last
+8 KB of the log.
 
 This is the single-file form of the one-click bug report. Where the folder
 bundle (`docs/BUG_BUNDLE.md`) is gathered raw and cleaned on a PC afterwards

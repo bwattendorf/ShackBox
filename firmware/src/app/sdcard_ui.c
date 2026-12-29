@@ -21,8 +21,8 @@
 #define SIZE_W  90
 #define FILE_H  14
 #define KEY_H   34
-/* SET > SD Card > Bug report (bug_card.h): its key only in a BUGRPT=1 build
- * (src/Makefile: the default build has not the RAM for it yet) */
+/* SET > SD Card > Bug report (bug_card.h): its key not in a BUGRPT=0 build
+ * (src/Makefile) */
 #ifdef SBX_BUGRPT
 #define BUG_KEY 1
 #else

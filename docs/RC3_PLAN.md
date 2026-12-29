@@ -77,6 +77,8 @@ and the radio. The order is a proposal; Bruce decides.
    from the GPS and a list on the card; more programs (WWFF first); a field
    screen with big buttons; POTA and SOTA spots marked on the DX CLUSTER page;
    SPOT ME over the DX cluster, off by default, shown and asked before sending
+   Also BUILT 2026-12-28, radio checks pending: one-touch bug report (#84), the
+   battery's pack and condition (#86), System Check (#87)
 8. Winlink: the mail over Wi-Fi tried on a radio (Transmit OFF), after asking
    the Winlink team
 9. POCSAG: an alert when a page comes for your own address (offered to the

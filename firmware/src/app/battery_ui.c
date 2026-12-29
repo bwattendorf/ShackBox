@@ -38,7 +38,8 @@ static struct {
     lv_obj_t *display;                  /* Battery Display: a choice, Percent or Bars */
     lv_obj_t *power, *state, *batt, *current, *src, *kind;
     unsigned polls;                     /* charger.polls, as shown */
-    int on_shown, bars_shown;
+    lv_obj_t *pack;                     /* beside it: which pack, BP-272 or BP-307 */
+    int on_shown, bars_shown, pack_shown;
     void (*exit)(void);
 } b;
 
@@ -143,15 +144,26 @@ static void on_display(lv_event_t *e)
     set_bars(lv_dropdown_get_selected(lv_event_get_target(e)) == 1);
 }
 
-/* Battery Display: a drop-down (a choice of styles, not on or off), in
+/* the pack fitted: the radio cannot tell, the time left needs it */
+static void on_pack(lv_event_t *e)
+{
+    struct settings s;
+
+    settings_get(&s);
+    s.batt_pack = lv_dropdown_get_selected(lv_event_get_target(e)) == 1;
+    settings_set(&s);
+    b.polls--;
+}
+
+/* Battery Display and the pack: a drop-down (a choice of styles, not on or off), in
  * the theme's colours */
-static lv_obj_t *display_make(int i)
+static lv_obj_t *drop_make(int i, int x, const char *choices, lv_event_cb_t cb)
 {
     lv_obj_t *d = lv_dropdown_create(b.root), *list;
 
-    lv_dropdown_set_options(d, tr(STR_BATT_PERCENT_BARS));   /* "Percent\nBars": copied */
+    lv_dropdown_set_options(d, choices);             /* "Percent\nBars": copied */
     lv_dropdown_set_symbol(d, "\xE2\x96\xBC");      /* our fonts have no LVGL symbols */
-    lv_obj_set_pos(d, VAL_X, b.top + 4 + i * ROW_H);
+    lv_obj_set_pos(d, x, b.top + 4 + i * ROW_H);
     lv_obj_set_size(d, 130, 26);
     lv_obj_set_style_pad_ver(d, 2, 0);
     lv_obj_set_style_pad_hor(d, 8, 0);
@@ -162,7 +174,7 @@ static lv_obj_t *display_make(int i)
     lv_obj_set_style_text_color(d, ui_c(UI_FG), 0);
     lv_obj_set_style_text_font(d, &ui_font_bold_16, 0);
     lv_obj_set_ext_click_area(d, 6);
-    lv_obj_add_event_cb(d, on_display, LV_EVENT_VALUE_CHANGED, 0);
+    lv_obj_add_event_cb(d, cb, LV_EVENT_VALUE_CHANGED, 0);
     list = lv_dropdown_get_list(d);
     lv_obj_set_style_bg_color(list, ui_c(UI_PANEL_HI), 0);
     lv_obj_set_style_border_color(list, ui_c(UI_CYAN), 0);
@@ -224,7 +236,8 @@ void battery_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     row(0, tr(STR_BATT_CHARGING_POWER_ON));
     switch_make(&b.charge, 0, K_CHARGE, tr(STR_BATT_OFF), tr(STR_BATT_ON));
     row(1, tr(STR_BATT_DISPLAY));
-    b.display = display_make(1);
+    b.display = drop_make(1, VAL_X, tr(STR_BATT_PERCENT_BARS), on_display);
+    b.pack = drop_make(1, VAL_X + 140, "BP-272\nBP-307", on_pack);
     b.power = row(2, tr(STR_BATT_POWER_SOURCE));
     b.batt = row(3, tr(STR_BATT_BATTERY));
     b.state = row(4, tr(STR_BATT_STATE));
@@ -233,7 +246,7 @@ void battery_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     b.kind = row(7, tr(STR_BATT_USB_PORT_ROW));
     ui_return_icon(key(root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, ky, UI_POPUP_RETURN_W, KEY_H,
                        K_RETURN, ""));
-    b.on_shown = b.bars_shown = -1;
+    b.on_shown = b.bars_shown = b.pack_shown = -1;
     b.polls = charger.polls - 1;        /* the first update draws all */
     battery_ui_update();
 }
@@ -272,6 +285,10 @@ void battery_ui_update(void)
     if (s.batt_bars != b.bars_shown) {
         b.bars_shown = s.batt_bars;
         lv_dropdown_set_selected(b.display, s.batt_bars ? 1 : 0);
+    }
+    if (s.batt_pack != b.pack_shown) {
+        b.pack_shown = s.batt_pack;
+        lv_dropdown_set_selected(b.pack, s.batt_pack == 1 ? 1 : 0);
     }
 
     /* DC or USB from the input's voltage (charger.h CHARGER_DC_MV); on the
@@ -317,6 +334,11 @@ void battery_ui_update(void)
         format(t, sizeof t, "%d %%   %s", pct, v);
     else
         format(t, sizeof t, "%s", v);
+    if (c->ok && !charger_no_battery() && battery_est_r_mohm() > 0) {       /* measured while transmitting */
+        int n = (int)strlen(t);
+
+        format(t + n, (int)sizeof t - n, "   ~%d mOhm", battery_est_r_mohm());
+    }
     lv_label_set_text(b.batt, t);
     lv_obj_set_style_text_color(b.batt, ui_c(pct < 0 ? UI_FG : pct <= 5 ? UI_RED : pct <= 15 ? UI_AMBER
                                                                      : UI_GREEN), 0);

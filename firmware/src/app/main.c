@@ -82,6 +82,7 @@
 #include "dtmf.h"
 #include "sdcard.h"
 #include "card_boot.h"
+#include "sys_check.h"
 #include "bug_card.h"
 #include "splash.h"
 #include "start_why.h"
@@ -405,6 +406,7 @@ static void gui_task(void *arg)
                 utc_clock_poll();       /* the clock chip, on the same bus (utc_clock.h) */
                 /* the pack time-left estimate (battery_est.h, #86): the
                  * charger's ADC and the transmit flag, once a second */
+                battery_est_pack(set.batt_pack);        /* BP-272, or BP-307 as SET > Battery says */
                 battery_est_feed(now_ms(), charger.ok, charger_power(), charger_no_battery(),
                                  charger.vbat_mv, charger.vbus_mv, charger.idchg_ma, charger.iin_ma,
                                  radio_tx.on);
@@ -483,6 +485,12 @@ static void gui_task(void *arg)
             if (card_boot_note && radio_ui_shown()) {   /* a fake or failing SD card, once (card_boot.h) */
                 radio_ui_toast(card_boot_note);
                 card_boot_note = 0;
+            }
+            if (radio_ui_shown()) {     /* a part of the radio that failed at the start, once (sys_check.h) */
+                const char *sc = sys_check_start_note(now_ms());
+
+                if (sc)
+                    radio_ui_toast(sc);
             }
             if (fpga_start_note && radio_ui_shown()) {  /* the FPGA's start, once (fpga_choice.h) */
                 radio_ui_toast(fpga_start_note);
@@ -953,9 +961,7 @@ static void card_poll(void)
     kmem_file_poll();                   /* MENU > DIGITAL > KEYER: KEYER.TXT, when asked */
     cfg_file_poll();                    /* a page's \SHACKBOX\CONFIG file (PRESETS.TXT ...), when asked */
     capture_poll();                     /* SET > Function > Screen Capture: the screen to the card, when asked (capture.h) */
-#ifdef SBX_BUGRPT
-    bug_card_poll();                    /* SET > SD Card > Bug report, when asked (bug_card.h; BUGRPT=1 builds) */
-#endif
+    bug_card_poll();                    /* the bug report, when asked (bug_card.h) */
     dsp_files_poll();                   /* SET > Function > FPGA: FPGATEST.BIN looked for again, when asked */
     dtmf_poll();
     sdcard_poll();                      /* SET > SD Card's jobs */

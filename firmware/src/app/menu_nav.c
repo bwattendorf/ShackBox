@@ -17,6 +17,7 @@ const uint16_t menu_set_groups[MENU_SET_N] = {
     STR_NAV_SET_VOICE_MODES,                      /* not stock's: SSB / AM / FM's AGC, filters, NB/NR kept (P_VOICE) */
     STR_NAV_SET_SETUP_WIZARD,                     /* not stock's: the first-run setup wizard again (P_SETUP) */
     STR_NAV_SET_ONLINE_UPDATE,                    /* not stock's: ShackBox's update over Wi-Fi (P_UPDATE) */
+    STR_NAV_SET_SYSTEM_CHECK,                     /* not stock's: the radio's parts, a line each (P_SYSCHK) */
 };
 
 const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
@@ -126,7 +127,7 @@ static const enum page set_opens[MENU_SET_N] = {
     [SET_DVRPT] = P_DVRPT, [SET_LOG] = P_LOG, [SET_CONN] = P_CONN, [SET_DISP] = P_DISP,
     [SET_TIME] = P_TIME, [SET_BT] = P_BT, [SET_WLAN] = P_WLAN, [SET_SD] = P_SD, [SET_OTHERS] = P_OTHERS,
     [SET_BATT] = P_BATT, [SET_DVM] = P_DVM, [SET_MYST] = P_MYST, [SET_VOICE] = P_VOICE,
-    [SET_SETUP] = P_SETUP, [SET_UPDATE] = P_UPDATE,
+    [SET_SETUP] = P_SETUP, [SET_UPDATE] = P_UPDATE, [SET_SYSCHK] = P_SYSCHK,
 };
 
 enum page menu_nav_set_page(int group)
@@ -257,7 +258,7 @@ const char *menu_nav_name(enum page p)
         [P_PRESETS] = "PRESETS",
         [P_WEATHER] = "WEATHER",
         [P_SETUP] = "SETUP WIZARD",
-        [P_UPDATE] = "ONLINE UPDATE",
+        [P_UPDATE] = "ONLINE UPDATE", [P_SYSCHK] = "SYSTEM CHECK",
         [P_JS8] = "JS8",
         [P_CODEPLUG] = "CODE PLUG",
         [P_CWSKIM] = "CW SKIM", [P_WEFAX] = "WEFAX", [P_JT9] = "JT9", [P_XARA] = "XARA",

@@ -126,8 +126,53 @@ static void reset_clears(void)
     CHECK(r.kind != BATTERY_EST_MINUTES);
 }
 
+/* the bigger pack: the same readings, longer by the packs' capacities; the
+ * choice again changes nothing, another starts afresh; an unknown one is
+ * the smaller */
+static void bigger_pack(void)
+{
+    struct battery_est a, b;
+    uint32_t t;
+
+    battery_est_init();
+    t = pack(1000, 90, 7600, 512, 0);
+    battery_est_read(&a, t);
+    battery_est_pack(BATTERY_PACK_BP272);
+    battery_est_read(&b, t);
+    CHECK_EQ(b.minutes, a.minutes);
+    battery_est_pack(BATTERY_PACK_BP307);
+    battery_est_read(&b, t);
+    CHECK(b.kind != BATTERY_EST_MINUTES);
+    t = pack(t, 90, 7600, 512, 0);
+    battery_est_read(&b, t);
+    CHECK_EQ(b.kind, BATTERY_EST_MINUTES);
+    CHECK(b.minutes * 1880 > a.minutes * 3050 * 9 / 10 && b.minutes * 1880 < a.minutes * 3050 * 11 / 10);
+    battery_est_pack(77);
+    t = pack(t, 90, 7600, 512, 0);
+    battery_est_read(&b, t);
+    CHECK_EQ(b.minutes, a.minutes);
+}
+
+/* the pack's resistance: not known until the voltage was seen to fall under
+ * a transmitter's load, then about what it was made to be */
+static void resistance(void)
+{
+    uint32_t t;
+
+    battery_est_init();
+    t = pack(1000, 60, 7800, 400, 0);
+    CHECK_EQ(battery_est_r_mohm(), -1);
+    for (int i = 0; i < 6; i++) {
+        t = pack(t, 20, 7800 - 1600 * 250 / 1000, 2000, 1);     /* 1.6 A more, 250 mOhm */
+        t = pack(t, 20, 7800, 400, 0);
+    }
+    CHECK(battery_est_r_mohm() > 180 && battery_est_r_mohm() < 320);
+}
+
 int main(void)
 {
+    bigger_pack();
+    resistance();
     sparse_then_number();
     external_then_pack();
     nothing_fed();

@@ -1597,10 +1597,42 @@ because it is approximate; a trailing "?" means the reading is a rough one
 waits until it has enough steady readings before it shows any figure
 ("measuring..." until then), and it shows no figure at all while charging or
 on external power (DC jack or USB), where there is no pack run time to give.
-The pack is taken to be the BP-272 (the smaller battery), so a BP-307 lasts
-longer than the figure says. Nothing here keys the radio. Status of the
+The radio cannot tell which battery is fitted: choose **BP-272** or **BP-307**
+beside Battery Display (BP-272 to start with). The BP-307's 3050 mAh is from
+dealers' data. Nothing here keys the radio. Status of the
 time-left line: **PC-tested only, radio check pending** (the rest of the
 page: tested on the radio, an earlier build).
+
+**The battery's condition.** After some transmitting on the battery, the
+**Battery** row also shows its inner resistance, for example `~180 mOhm`,
+worked out from how far the voltage falls under load. A worn battery has more
+than a new one. ShackBox gives no limit for good or bad: compare it with your
+own earlier readings. **PC-tested only, radio check pending**.
+
+#### SET > System Check
+
+A line for each part of the radio, with a coloured mark: green, it answers;
+amber, look at it, but it may be normal (no card, no battery, no satellites
+indoors); red, it did not answer or gave a wrong answer; grey, not known yet.
+
+| Line | What it says |
+|---|---|
+| SD card | the card's kind, or that the start-up check found it fake or failing |
+| Memory chip, FPGA, DSP | how each started, and from the card or the radio's own memory |
+| Audio chips | whether the two audio chips answered |
+| Receiver | whether data is arriving from it |
+| Battery | charge, voltage, and inner resistance once measured |
+| GPS | whether it answers and has a position |
+
+If a part is red 20 seconds after the start, the main screen says so once. The
+page only looks: it sends and changes nothing.
+
+**Bug report** writes `\SHACKBOX\BUGS\BUGRPT.TXT`: the version, the last page
+you had open, these lines, the frequency and mode, and the end of the log.
+Passwords, addresses, serial numbers and your grid are left out, but read it
+before you post it: call signs may be in it. For a picture of the screen, use
+SET > Function > Screen Capture first; the report names the last one. The same
+key is on SET > SD Card. Status: **PC-tested only, radio check pending**.
 
 #### SET > DV Modes
 
@@ -3667,8 +3699,8 @@ Three more new items are not card apps but belong with this work:
 - **Battery time left** (branch `cloud/b4-battery`). On **SET > Battery**,
   about how long the pack will last ("~2 h 10 m"), worked out from the
   charger chip's voltage and current; shown only while on the battery, and
-  nothing is shown on USB or DC. It assumes the smaller BP-272 pack, so a
-  BP-307 lasts longer than shown. **Measure and display only; nothing
+  nothing is shown on USB or DC. Choose BP-272 or BP-307 on the page.
+  **Measure and display only; nothing
   transmits.** *PC-tested only; not on a radio.*
 - **Setup wizard, extended** (branch `cloud/b4-wizard`). The first-run
   wizard (SET > Setup Wizard) now also covers **language**, the **clock**
@@ -4967,6 +4999,8 @@ restore:
 Use the **Beta bug report** form:
 <https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml>.
 Say which version, what you were doing and what you saw, and add the photo.
+The easiest file to attach is the one **SET > System Check > Bug report**
+writes (`\SHACKBOX\BUGS\BUGRPT.TXT`).
 **Read the log before you attach it, and remove anything private:** the
 log can hold your Wi-Fi network name and IP addresses, and may hold call
 signs, grid squares or places you would rather not publish. Remove serial

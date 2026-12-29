@@ -11,6 +11,10 @@
 #include "remote.h"
 #include "sd_paths.h"
 #include "settings.h"
+#include "capture.h"
+#include "charger.h"
+#include "radio.h"
+#include "sys_check.h"
 #include "bug_report.h"
 #include "bug_card.h"
 
@@ -19,9 +23,13 @@
 #endif
 
 static volatile int asked, state = BUG_IDLE, last;
+static struct sys_check_row check[SC_N];        /* System Check's lines as it was asked */
 
 void bug_card_ask(void)
 {
+    if (state == BUG_BUSY)
+        return;                         /* the last is still being written from check[] */
+    sys_check_now(check);
     taskENTER_CRITICAL();
     asked = 1;
     state = BUG_BUSY;
@@ -55,6 +63,10 @@ static int next_line(void *ctx, char *out, int max)
 
 static int save(void)
 {
+    static const char *const part[SC_N] = { "SD card", "memory chip", "FPGA", "DSP", "audio chips", "receiver",
+                                            "battery", "satellites" };
+    static char rows[SC_N][SC_TEXT + 8];        /* the remote task's alone */
+    char tuned[48], up[24], shot[CAP_NAME_LEN + 1];
     struct settings s;
     struct bug_report_in in;
     struct tail t;
@@ -70,10 +82,24 @@ static int save(void)
     grid[sizeof s.ft8_grid] = 0;
     memset(&in, 0, sizeof in);
     in.version = BUG_VERSION;
-    in.page = menu_ui_page();
-    in.set_key[0] = "card";
-    in.set_val[0] = card_info;
-    in.n_set = 1;
+    in.page = menu_ui_page_before();    /* not SET's, where it is asked */
+    for (int i = 0; i < SC_N; i++) {    /* with what is wrong marked */
+        format(rows[i], sizeof rows[i], "%s%s", check[i].state == SC_BAD ? "BAD: " : check[i].state == SC_NOTE ?
+               "NOTE: " : "", check[i].text);
+        in.set_key[in.n_set] = part[i];
+        in.set_val[in.n_set++] = rows[i];
+    }
+    format(tuned, sizeof tuned, "%u Hz, mode %d%s", (unsigned)radio.hz, radio.mode, radio_tx.on ? ", transmitting" : "");
+    in.set_key[in.n_set] = "tuned";
+    in.set_val[in.n_set++] = tuned;
+    format(up, sizeof up, "%u min", (unsigned)((uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS / 60000));
+    in.set_key[in.n_set] = "running for";
+    in.set_val[in.n_set++] = up;
+    in.set_key[in.n_set] = "power";
+    in.set_val[in.n_set++] = charger_power() == CHARGER_ON_DC ? "DC" : charger_power() == CHARGER_ON_USB ? "USB" : "battery";
+    capture_state(0, shot, sizeof shot);
+    in.set_key[in.n_set] = "last screen capture";
+    in.set_val[in.n_set++] = shot[0] ? shot : "none since the start";
     in.secret[0] = grid;                /* our grid, even 4 characters of it, never in the report */
     in.n_secret = 1;
     t.first = head - oldest > BUG_LOG_BYTES;

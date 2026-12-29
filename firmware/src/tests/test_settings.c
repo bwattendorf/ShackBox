@@ -3935,7 +3935,7 @@ static void test_job_block(void)
     CHECK_EQ((int)offsetof(struct settings, scope_look), AT + 20);
     CHECK_EQ((int)sizeof ((struct settings *)0)->scope_look, 7);
     CHECK_EQ((int)offsetof(struct settings, split_xband), AT + 27);
-    AT_JOB(08);
+    CHECK_EQ((int)offsetof(struct settings, batt_pack), AT + 28);
     /* job 09's line: the FILTERS page's (app/rx_filter.h) */
     CHECK_EQ((int)offsetof(struct settings, rxf_notch), AT + 32);
     CHECK_EQ((int)offsetof(struct settings, rxf_flags), AT + 33);

@@ -6,9 +6,8 @@
  * discharge current the chip measures, with the transmit flag. From that it
  * says, when the data is good enough, about how many minutes are left on the
  * BP-272 pack. It is receive/measure only: nothing here keys the radio, and
- * it holds no setting (the pack is always taken to be the BP-272, the
- * conservative capacity, so the number never promises more than the pack
- * has). On external power (the DC jack or USB) there is no pack runtime, so
+ * the pack is taken to be the BP-272, the smaller, unless the operator
+ * says BP-307 on SET > Battery. On external power (the DC jack or USB) there is no pack runtime, so
  * no number is shown. See docs/cloud/b4-battery.md.
  *
  * The estimator REFUSES to guess while the data is thin, the voltage swings
@@ -39,6 +38,12 @@ struct battery_est {
 /* Set the estimator up for a BP-272 pack. Call once at start. */
 void battery_est_init(void);
 
+/* The pack fitted, as the operator says on SET > Battery (settings.batt_pack):
+ * the radio cannot tell. Another than before: the estimate starts afresh. */
+enum { BATTERY_PACK_BP272, BATTERY_PACK_BP307 };
+#define BATTERY_BP307_MAH 3050          /* its minimum, from dealers' data: Icom's own sheet not seen */
+void battery_est_pack(int pack);
+
 /* Drop the smoothed history, keep the setup (as if the pack were swapped). */
 void battery_est_reset(void);
 
@@ -64,5 +69,9 @@ void battery_est_feed(uint32_t t_ms, int ok, int power, int no_battery,
 /* The verdict to show at @now_ms (rate-limited inside, so the figure moves
  * gently). @out is always filled. */
 void battery_est_read(struct battery_est *out, uint32_t now_ms);
+
+/* The pack's own resistance as measured from what the voltage falls by when
+ * transmitting, mOhm; -1 not measured yet. An estimate. */
+int battery_est_r_mohm(void);
 
 #endif
