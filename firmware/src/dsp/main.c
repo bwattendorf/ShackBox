@@ -77,6 +77,7 @@
 #include "mon.h"
 #include "sqramp.h"
 #include "tonesq.h"
+#include "txeq.h"
 #include "voxlvl.h"
 
 /* Read by tools/sharc/test_dsp_boot.py through the build's symbol dump:
@@ -456,6 +457,8 @@ static void command(int w)
     cwkey_word(w);              /* ShackBox: the keyer memories' runs, into keyer.c (cwkey.h; was 71) */
   else if (top == 0x5D)
     rxopt_word(w);              /* ShackBox: the receive options (rxopt.h) */
+  else if (top == 0x5E)
+    txeq_word(w);               /* ShackBox: the voice transmitter's equaliser (txeq.h) */
   else if (top == 0x5C)
     tsq_word(w);                /* ShackBox: FM's CTCSS / DCS / 1750 Hz burst (tonesq.h) */
   else if (top == 0x24)

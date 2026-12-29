@@ -285,6 +285,63 @@ static void dsb_edges(void)
     CHECK(!tx_guard_dsb());
 }
 
+/* wide SSB (#165): the microphone's SSB counted 500 Hz past its high
+ * edge; the data modes, FreeDV and DSB as ever; never narrower while keyed */
+static void wide_edges(void)
+{
+    int32_t lo, hi;
+
+    tx_guard_init();
+    tx_guard_operator();                /* (a hand) */
+    ssb_rx_init();
+    tx_guard_set_enabled(1);
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_ssb_wide(), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(147.9965), RADIO_USB, 0), TXG_OK);
+    for (int w = 4000; w <= 5000; w += 1000) {
+        int e = w + 500;
+
+        tx_guard_set_ssb_wide(w);
+        CHECK_EQ(tx_guard_ssb_wide(), w);
+        CHECK_EQ(tx_guard_emission(RADIO_USB, 0, MHZ(144.2), &lo, &hi), 0);
+        CHECK_EQ(lo, 0);
+        CHECK_EQ(hi, e);
+        CHECK_EQ(tx_guard_emission(RADIO_LSB, 0, MHZ(144.2), &lo, &hi), 0);
+        CHECK_EQ(lo, -e);
+        CHECK_EQ(hi, 0);
+        CHECK_EQ(tx_guard_emission(RADIO_LSB, 0, MHZ(7.2), &lo, &hi), 0);
+        CHECK_EQ(lo, -e);
+        CHECK_EQ(hi, e);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 148000000u - (uint32_t)e, RADIO_USB, 0), TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 148000001u - (uint32_t)e, RADIO_USB, 0), TXG_OUT_OF_BAND);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 14350001u - (uint32_t)e, RADIO_USB, 0), TXG_OUT_OF_BAND);
+        /* a data mode and FreeDV: 3 kHz as before */
+        CHECK_EQ(tx_guard_emission(RADIO_USB, 1, MHZ(144.2), &lo, &hi), 0);
+        CHECK_EQ(hi, 3000);
+        CHECK_EQ(tx_guard_emission(RADIO_FDV, 0, MHZ(144.2), &lo, &hi), 0);
+        CHECK_EQ(hi, 3000);
+        /* DSB: never sent wide */
+        CHECK_EQ(ssb_rx_set(SSBRX_DSB, -1, 1), 0);
+        CHECK_EQ(tx_guard_emission(RADIO_USB, 0, MHZ(144.2), &lo, &hi), 0);
+        CHECK_EQ(lo, -3000);
+        CHECK_EQ(hi, 3000);
+        CHECK_EQ(ssb_rx_set(SSBRX_SSB, -1, 1), 0);
+    }
+    /* keyed: may grow, not shrink */
+    tx_guard_set_ssb_wide(4000);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(144.2), RADIO_USB, 0), TXG_OK);
+    tx_guard_keyed(1);
+    tx_guard_set_ssb_wide(5000);
+    CHECK_EQ(tx_guard_ssb_wide(), 5000);
+    tx_guard_set_ssb_wide(0);
+    CHECK_EQ(tx_guard_ssb_wide(), 5000);
+    tx_guard_keyed(0);
+    tx_guard_set_ssb_wide(4500);        /* no such width: not wide */
+    CHECK_EQ(tx_guard_ssb_wide(), 0);
+    CHECK_EQ(tx_guard_emission(RADIO_USB, 0, MHZ(144.2), &lo, &hi), 0);
+    CHECK_EQ(hi, 3000);
+}
+
 /* the QUICK MENU's touches: SSB RX steps SSB, DSB, ISB; ISB Listen
  * steps Both, USB, LSB; not without our program (SSB RX), not while keyed */
 static void touches(void)
@@ -338,5 +395,6 @@ int main(void)
     passbands();
     refusal();
     dsb_edges();
+    wide_edges();
     return check_done("test_ssb_rx");
 }

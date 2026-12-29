@@ -23,6 +23,7 @@
 #include "../dsp/txsrc.c"
 #include "../dsp/cwkey.c"
 #include "../dsp/fmath.c"
+#include "../dsp/txeq.c"
 #include "../dsp/tx.c"
 #include "../dsp/keyer.h"                /* upstream's keyer, its own unit (Makefile) */
 /* the first sample a key may go down after the transmit bit (keyer.c settle) */

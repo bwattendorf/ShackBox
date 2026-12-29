@@ -1077,7 +1077,15 @@ static void filter_words(int mode, int f)
 
     if (mode == RADIO_LSB || mode == RADIO_USB) {
         w = passband_word(w, radio_ssb_hpf, radio_ssb_lpf);
-        code = passband_tbw_word(code, radio_ssb_tbw);
+        int tbw = radio_ssb_tbw;
+
+        if (!dsp_from_sd && passband_tbw_wide_hz(tbw))
+            tbw = PASSBAND_TBW_WIDE;    /* stock's program does not know them */
+        /* a wide one: the guard counts the wider signal before the SHARC
+           hears of it. Narrower again only while nothing transmits: the
+           SHARC keeps a transmission's width to its end (tx.c) */
+        tx_guard_set_ssb_wide(passband_tbw_wide_hz(tbw));
+        code = passband_tbw_word(code, tbw);
     }
     if (radio_pbt_ok(mode))
         w = passband_shift_word(w, radio_pbt[mode]);

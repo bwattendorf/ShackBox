@@ -80,6 +80,14 @@ uint32_t passband_shape_word(int shape);    /* not SOFT: SHARP's */
 #define PASSBAND_TBW_WIDE 0
 #define PASSBAND_TBW_MID  1             /* the default: what Open705's SSB always sent */
 #define PASSBAND_TBW_NAR  2
+/* Wide SSB (#165), bytes 20 and 21: 100..4000 and 100..5000 Hz, the
+ * microphone in USB and LSB only (dsp/tx.c). Never a default: chosen by
+ * the operator. The transmit guard must count the wider signal first
+ * (tx_guard_set_ssb_wide; radio.c filter_words does both). */
+#define PASSBAND_TBW_4K   3
+#define PASSBAND_TBW_5K   4
+/* @tbw's high edge when it is a wide one, 4000 or 5000; else 0 */
+int passband_tbw_wide_hz(int tbw);
 /* the 22 word @w with @tbw's byte; @tbw not valid: MID */
 uint32_t passband_tbw_word(uint32_t w, int tbw);
 /* the edges, Hz, a 22 word's TBW byte gives (as tx.c reads it) */

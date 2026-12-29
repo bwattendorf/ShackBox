@@ -20,6 +20,7 @@
 #include "../dsp/txlim.c"
 #include "../dsp/txsrc.c"
 #include "../dsp/cwkey.c"
+#include "../dsp/txeq.c"
 #include "../dsp/tx.c"
 
 void link_tx_start(void) {}

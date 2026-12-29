@@ -98,6 +98,7 @@
 #include "cwkey.h"
 #include "keyer.h"
 #include "tonesq.h"
+#include "txeq.h"
 
 #define PI 3.14159265f
 #define FM_LEVEL 0.25f
@@ -144,6 +145,8 @@ static float env;
 
 static struct lp lp_a;          /* the audio's low-pass (FM, AM) */
 static struct lp lp_i, lp_q;    /* SSB's */
+static struct lp lp_i2, lp_q2;  /* and a second time for the wide TBWs (tx_tbw) */
+static int essb;                /* this transmission is a wide one */
 static struct nco down, up;     /* SSB's shifts */
 /* FM's high-pass and pre-emphasis (ShackBox, #117), two sections run by
    lp_run() (b0 b1 b2 a1 a2, a0 = 1), from the analog filters by the
@@ -278,15 +281,24 @@ void tx_tone(int w)
    2 lo from the passband's edge at baseband, so the lowest audio of a
    wide TBW is poorly kept off the other sideband: WIDE's 100 Hz -35 dBc,
    200 Hz -50 dBc (MID's 300 Hz -94 dBc); from lo + 250 Hz up all three
-   are about -80 dBc. */
+   are about -80 dBc.
+   ShackBox (#165), wide SSB: 20 100..4000 Hz, 21 100..5000 Hz, for USB
+   and LSB with the microphone only. DSB (twice as wide on the air) and
+   the ARM's sound (the data modes) get WIDE's 100..2900 Hz instead. The
+   passband's filter is run twice there: the image is as near the edge
+   as WIDE's but the filter wider, so once would leave more of it. */
 static const float tbw_lo[4] = { 100.0f, 200.0f, 300.0f, 500.0f };
 static const float tbw_hi[4] = { 2500.0f, 2700.0f, 2800.0f, 2900.0f };
 static float ssb_lo = 300.0f, ssb_hi = 2700.0f;
+static float ssb_wide;          /* the wide TBW's high edge, Hz; 0 not a wide one */
 
 void tx_tbw(int w)
 {
   int b = w & 0xFF;
 
+  ssb_wide = b == 0x20 ? 4000.0f : b == 0x21 ? 5000.0f : 0.0f;
+  if (ssb_wide != 0.0f)
+    b = 0x13;                   /* WIDE, where the wide one is not allowed */
   if ((b & 0xF0) != 0x10)
     b = 0x19;                   /* MID */
   ssb_lo = tbw_lo[(b >> 2) & 3];
@@ -296,12 +308,21 @@ void tx_tbw(int w)
 /* The set-up for @mode, at the start of a transmission */
 static void tx_reset(int mode)
 {
-  float fa = 0.5f * (ssb_lo + ssb_hi);  /* SSB: the passband's centre */
+  float hi = ssb_hi, fa;
 
+  essb = ssb_wide != 0.0f && !data_src && !force && (mode == RX_USB || mode == RX_LSB);
+  if (essb)
+    hi = ssb_wide;
+  fa = 0.5f * (ssb_lo + hi);    /* SSB: the passband's centre */
   mode_now = mode;
   lp_design(&lp_a, 3000.0f);
-  lp_design(&lp_i, 0.5f * (ssb_hi - ssb_lo));
+  lp_design(&lp_i, 0.5f * (hi - ssb_lo));
   lp_copy(&lp_q, &lp_i);
+  if (essb) {
+    lp_copy(&lp_i2, &lp_i);
+    lp_copy(&lp_q2, &lp_i);
+  }
+  txeq_start();
   nco_set(&down, -fa);
   nco_set(&up, fa);
   lim_reset();
@@ -425,12 +446,19 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
   case RX_DSB:
     if (fdv)
       a = link_tx_audio(a);     /* the mic to the ARM, its modem back (no COMP) */
-    else if (comp_on && from_mic)
-      a = compress(a);          /* COMP: speech only, before the TBW's filter */
+    else if (from_mic) {
+      a = txeq_run(a);          /* the equaliser: speech only (txeq.h) */
+      if (comp_on)
+        a = compress(a);        /* COMP: speech only, before the TBW's filter */
+    }
     nco_step(&down);
     nco_step(&up);
     zi = lp_run(&lp_i, a * down.c); /* the audio shifted down by fa */
     zq = lp_run(&lp_q, a * down.s);
+    if (essb) {
+      zi = lp_run(&lp_i2, zi);
+      zq = lp_run(&lp_q2, zq);
+    }
     p = zi * up.c - zq * up.s;  /* then up by fa: USB */
     zq = 2.0f * peak * (zi * up.s + zq * up.c);
     zi = 2.0f * peak * p;
