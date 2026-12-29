@@ -1026,6 +1026,10 @@ Donations do not unlock features or priority support.
     equalizer under MIT
     ([705-ESSB-DSP](https://github.com/n6mud/705-ESSB-DSP)), planned for after
     rc.3; none of its code is in ShackBox yet.
+  - Scott Price VE3SCP reported the band scope drawing signals too low, and
+    tests rc.2 and the satellite page on the radio.
+  - G7MEI (Peter) reported the weather page failing in the UK and the dark
+    charging light.
 - **No GPL code** is used or copied: the modes are written from published
   specifications, not from Dire Wolf, fldigi, WSJT-X, JS8Call, slowrx or other
   GPL programs. **No Icom code** is included.
