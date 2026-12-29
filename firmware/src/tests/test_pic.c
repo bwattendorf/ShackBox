@@ -1224,6 +1224,47 @@ static void test_delete(void)
     CHECK(fsck());
 }
 
+/* the folder as it is when the page opens, nothing received since the
+ * start; the same with a card put in while it is open */
+static void test_open(void)
+{
+    struct pic_status s;
+    struct pic_file f;
+    uint32_t dir, size, was_dir = ic705_dir;
+    int was;
+
+    pic_ask(PIC_CLOSE, 0);
+    pic_poll();
+    pic_status(&s);
+    was = s.n;
+    CHECK_EQ(fat_find_in(ic705_dir, "PICTURE", 1, &dir, &size), 0);
+    CHECK_EQ(fat_write(dir, "OPENED.JPG", file, 100, DATE, 0), 0);
+    pic_ask(PIC_LIVE, 0);
+    pic_poll();
+    pic_status(&s);
+    CHECK_EQ(s.n, was + 1);
+    for (int i = 0; !pic_list(i, &f) && strcmp(f.name, "OPENED.JPG"); i++)
+        ;
+    CHECK_STR(f.name, "OPENED.JPG");
+    was = (int)s.list_seq;
+    pic_ask_thumbs(0);
+    pic_poll();
+    pic_poll();
+    pic_status(&s);
+    CHECK_EQ((int)s.list_seq, was);     /* once an opening */
+    ic705_dir = 0;                      /* the card out, and in */
+    pic_poll();
+    CHECK_EQ(fat_delete(dir, "OPENED.JPG"), 0);
+    ic705_dir = was_dir;
+    pic_poll();
+    pic_status(&s);
+    for (int i = 0; !pic_list(i, &f); i++)
+        CHECK(strcmp(f.name, "OPENED.JPG"));
+    CHECK((int)s.list_seq != was);
+    pic_ask(PIC_CLOSE, 0);
+    pic_poll();
+}
+
 int main(void)
 {
     test_capture();
@@ -1233,6 +1274,7 @@ int main(void)
     test_live();
     test_thumbs();
     test_delete();
+    test_open();
     test_not_freed();
     test_folders();
     return check_done("test_pic");

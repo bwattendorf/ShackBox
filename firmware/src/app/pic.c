@@ -1354,6 +1354,7 @@ static void delete_some(void)
 
 void pic_poll(void)
 {
+    static int page, listed;            /* the page is open; the folder read since */
     int job, zoom, x, y, top;
     char name[13];
 
@@ -1386,6 +1387,18 @@ void pic_poll(void)
         kept_drop();
     drain(TURN);
     delete_some();
+    if (job == PIC_CLOSE)
+        page = 0;
+    else if (job != PIC_NONE && job != PIC_LOOK && !page) {
+        page = 1;
+        listed = 0;
+    }
+    if (!ic705_dir)
+        listed = 0;
+    else if (page && !listed) {         /* the page opened, or the card back: the folder as it is now */
+        look();
+        listed = 1;
+    }
     switch (job) {
     case PIC_LOOK:
         look();
