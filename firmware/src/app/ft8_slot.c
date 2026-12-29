@@ -55,6 +55,23 @@ uint32_t ft8_slot_first(uint32_t w, int late_ms, uint32_t rate)
     return w - (uint32_t)late_ms * (rate / 1000u);
 }
 
+uint32_t ft8_slot_steer(uint32_t counted, uint32_t by_clock, uint32_t rate, int *held)
+{
+    int per_ms = (int)(rate / 1000u);
+    int d = (int32_t)(counted - by_clock) / per_ms, was = *held;
+
+    *held = 0;
+    if ((d < FT8_DRIFT_MS && d > -FT8_DRIFT_MS) || d > FT8_DRIFT_MAX_MS || d < -FT8_DRIFT_MAX_MS)
+        return counted;
+    if (was == 0 || (was > 0) != (d > 0)) {
+        *held = d;
+        return counted;
+    }
+    if (d > 0 ? was < d : was > d)
+        d = was;
+    return counted - (uint32_t)(d * per_ms);
+}
+
 int ft8_word(const char *t, int n, char *w, int size)
 {
     int len = 0;

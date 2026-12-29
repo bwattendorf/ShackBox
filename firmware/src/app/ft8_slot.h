@@ -37,6 +37,19 @@ int32_t ft8_slot_over(int32_t utc_ms, uint32_t start_ms, int slot_ms);
  * into the slot */
 uint32_t ft8_slot_first(uint32_t w, int late_ms, uint32_t rate);
 
+/* A slot's first sample counted from the slot before (@counted), put right
+ * by the clock's (@by_clock, ft8_slot_first's). A little receive audio can
+ * go missing, about 20 ms a slot, and counted in samples alone each slot
+ * began that much later than the one before, 1 s after ten minutes [radio
+ * logs, 2026-12-18 and 2026-12-28, #106]. Moved only when two slots
+ * running are FT8_DRIFT_MS or more off the same way, by the smaller of the
+ * two: the clock's own unsteadiness is left alone. More than
+ * FT8_DRIFT_MAX_MS is a clock that was set, not audio lost: left alone too.
+ * *@held is the last slot's, ms: 0 at the start. */
+#define FT8_DRIFT_MS 100
+#define FT8_DRIFT_MAX_MS 3000
+uint32_t ft8_slot_steer(uint32_t counted, uint32_t by_clock, uint32_t rate, int *held);
+
 /* How long a slot's decode may take, ms, begun @behind_ms after the slot's
  * end: all to two thirds of a slot (10 s, FT4 5 s) after that end, 0 the
  * first round only (which always ends). What a round takes grows with the

@@ -254,7 +254,23 @@ static struct {
     uint32_t t0, slot_s;
     int ms, shown;
     int until;                          /* ft8_decode_paced's */
+    int drift;                          /* ft8_slot_steer's */
 } dec;
+
+/* The slot after the one from @slot_t: its first sample, counted, put right
+ * by the clock (ft8_slot_steer), if the ring still has it all. */
+static uint32_t next_first(uint32_t counted, uint32_t slot_t)
+{
+    uint32_t w = ring_w, first;
+    int32_t over = ft8_slot_over(ft8_rx_utc_ms(), slot_t, slot_ms());
+
+    if (over < 0 || over >= slot_ms()) {    /* no clock, or too long ago to say */
+        dec.drift = 0;
+        return counted;
+    }
+    first = ft8_slot_steer(counted, ft8_slot_first(w, over, RATE), RATE, &dec.drift);
+    return (int32_t)(w - first) >= 0 && w - first < RING_N - RATE ? first : counted;
+}
 
 /* new messages to the list and the page as they are found */
 static void dec_show(int n)
@@ -334,6 +350,7 @@ static void ft8_task(void *arg)
             slot_t = (uint32_t)(utc - late);
             listening = 1;
             dec.until = 0;
+            dec.drift = 0;
             slot_begin(first, slot_t, &ours, &end);
         }
         {
@@ -376,6 +393,7 @@ static void ft8_task(void *arg)
             uint32_t t0 = now_ms(), took, slot_s = slot_t / 1000u;
             int n, fast = contact() && ft8_tx_hurry();
             int32_t behind = (int32_t)(ring_w - end) / (RATE / 1000);
+            int32_t late = ft8_slot_over(ft8_rx_utc_ms(), slot_t, slot_ms());      /* by the clock; -1 early */
 
             set_state(FT8_RX_DECODING);
             /* All rounds took 14 s a slot on the radio at the idle task's
@@ -401,14 +419,14 @@ static void ft8_task(void *arg)
             st.slots++;
             st.stack_free = (uint32_t)uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t);
             taskEXIT_CRITICAL();
-            LOGI("%s%s %02lu:%02lu:%02lu %d decoded in %lu ms (%s), %lu bytes of stack never used",
+            LOGI("%s%s %02lu:%02lu:%02lu %d decoded in %lu ms (%s), begun %d ms late, %d of audio waiting, %lu bytes of stack never used",
                  mode == FT8_M_FT4 ? "FT4" : mode == FT8_M_JT65 ? "JT65" : "FT8", for_page ? "" : for_scout ? " (scout)" : " (background)", (unsigned long)(slot_s / 3600),
                  (unsigned long)(slot_s / 60 % 60), (unsigned long)(slot_s % 60), n, (unsigned long)took, fast ? "one round" : mode != FT8_M_JT65 && took >= (uint32_t)dec.ms ? "to the time limit" : "all rounds",
-                 (unsigned long)st.stack_free);
+                 (int)(late > 0 ? late : 0), (int)behind, (unsigned long)st.stack_free);
             ft8_tx_work();
             if (contact())
                 ft8_tx_heard_done(slot_s);
-            first = r = first + slot_n();
+            first = r = next_first(first + slot_n(), slot_t);
             slot_t = ft8_slot_next(slot_t, slot_ms());
             if (!want_now(&run_mode) || run_mode != mode)
                 continue;               /* the round's start lets it go */

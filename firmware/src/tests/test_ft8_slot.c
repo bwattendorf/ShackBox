@@ -1,4 +1,5 @@
 /* ft8_slot.c: UTC from the GPS, joining a slot, the decodes kept */
+#include <stdlib.h>
 #include "host.h"
 #include "../app/ft8_slot.c"
 
@@ -93,6 +94,51 @@ static void pace(void)
     }
 }
 
+/* An hour of listening, @lost_ms of audio gone in each slot, the clock read
+ * up to @jit ms late: how far off the slots are, at worst (#106) */
+static int drift_worst(int lost_ms, int jit, int steer)
+{
+    uint32_t w = 0xffff0000u, first = w, gone = 0;      /* over the count's end too */
+    int held = 0, worst = 0;
+
+    for (int i = 0; i < 240; i++) {
+        uint32_t clock, truth;
+
+        gone += (uint32_t)lost_ms * 16u;
+        truth = w + (uint32_t)(i + 1) * 15000u * 16u - gone;     /* where the next slot really begins */
+        clock = truth - (uint32_t)((i * 7919) % (jit + 1)) * 16u;
+        first += 15000u * 16u;
+        if (steer)
+            first = ft8_slot_steer(first, clock, 16000, &held);
+        if (abs((int)(first - truth) / 16) > worst)
+            worst = abs((int)(first - truth) / 16);
+    }
+    return worst;
+}
+
+static void drift(void)
+{
+    int held = 0;
+
+    CHECK_EQ(ft8_slot_steer(100000, 100000 - 99 * 16, 16000, &held), 100000);     /* on time */
+    CHECK_EQ(held, 0);
+    CHECK_EQ(ft8_slot_steer(100000, 100000 - 300 * 16, 16000, &held), 100000);    /* once: not yet */
+    CHECK_EQ(ft8_slot_steer(100000, 100000 - 200 * 16, 16000, &held), 100000 - 200 * 16);     /* twice: the smaller */
+    CHECK_EQ(held, 0);
+    ft8_slot_steer(100000, 100000 - 300 * 16, 16000, &held);
+    CHECK_EQ(ft8_slot_steer(100000, 100000 + 300 * 16, 16000, &held), 100000);    /* the other way: not yet */
+    CHECK_EQ(ft8_slot_steer(100000, 100000 + 500 * 16, 16000, &held), 100000 + 300 * 16);
+    ft8_slot_steer(100000, 100000 - 300 * 16, 16000, &held);
+    CHECK_EQ(ft8_slot_steer(100000, 100000 - 3001 * 16, 16000, &held), 100000);   /* the clock was set */
+    CHECK_EQ(held, 0);
+    CHECK(drift_worst(24, 0, 0) > 5000);        /* as it was */
+    CHECK(drift_worst(24, 0, 1) < 200);
+    CHECK(drift_worst(24, 60, 1) < 250);
+    CHECK(drift_worst(60, 0, 1) < 300);
+    CHECK_EQ(drift_worst(0, 0, 1), 0);
+    CHECK_EQ(drift_worst(0, 99, 1), 0);         /* an unsteady clock moves nothing */
+}
+
 /* An hour of CQ, every other slot ours, @lost_ms of receive audio gone in
  * each transmission: how late into our slot the decode of the one before is
  * ready, at worst (ft8_rx.c's loop: 13.2 s heard, 1.9 s decoding, a look
@@ -155,6 +201,7 @@ static void our_slots(void)
 int main(void)
 {
     pace();
+    drift();
     our_slots();
     struct ft8_lines l = { 0 };
     struct ft8_line x = { .text = "CQ NF3R FN20", .snr_db = -7, .hz = 541 }, y;
