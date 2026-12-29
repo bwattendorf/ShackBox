@@ -25,12 +25,11 @@
 /* the modes: the numbers of the hand-over and the settings file (radio.h
  * RADIO_*; kit_radio.c checks they are the same) */
 enum { KIT_LSB, KIT_USB, KIT_CW, KIT_CWR, KIT_RTTY, KIT_AM, KIT_FM, KIT_WFM };
-/* SDK: private */
-/* the receive paths that give the discriminator (kit_disc.c), 12.5 and
- * 6.25 kHz wide: modes to tune to while a listener is set */
+/* the receive paths that give the raw FM discriminator, 12.5 and 6.25 kHz
+ * wide: modes to tune to while a listener asks for it (kit_listen.h
+ * KIT_LISTEN_DISC). The loudspeaker is silent in them */
 #define KIT_DISC_12K5 9
 #define KIT_DISC_6K25 13
-/* SDK: public */
 #define KIT_MODE_KEEP (-1)              /* kit_rx_tune: the mode it is in */
 
 #define KIT_S_NONE (-1000)              /* no S-meter reading yet (ui/smeter.h UI_SMETER_NONE) */

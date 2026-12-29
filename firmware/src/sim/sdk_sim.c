@@ -10,7 +10,7 @@
  * is a FAT image read at the start and written back at the end if the app
  * wrote on it (sdk.py makes it). Its script (docs/MAKE_AN_APP.md):
  *
- *   wait MS | shot FILE.png | fit | audio FILE | echo WORDS
+ *   wait MS | shot FILE.png | fit | audio FILE | disc FILE | echo WORDS
  *   ui touch X Y MS | ui key NAME | ui dial NAME STEPS | card out|in
  *   and the app's own console commands
  *
@@ -47,6 +47,7 @@
 #include "radio.h"
 #include "remote.h"
 #include "sd.h"
+#include "scope_rx.h"
 #include "sd_paths.h"
 #include "settings.h"
 #include "sim.h"
@@ -127,7 +128,8 @@ void radio_request(uint32_t hz, int mode)
 
 int radio_mode_ok(int mode, uint32_t hz)
 {
-    return mode >= 0 && mode <= RADIO_WFM && mode != RADIO_CWR && radio_can_tune(hz);
+    return ((mode >= 0 && mode <= RADIO_WFM && mode != RADIO_CWR) || mode == KIT_DISC_12K5 || mode == KIT_DISC_6K25) &&
+           radio_can_tune(hz);
 }
 
 int radio_func_ok(int func, int mode)
@@ -276,17 +278,22 @@ static int card_write(const char *file)
 uint16_t *sim_fb;
 char sim_out[512] = ".";
 static FILE *audio_file;                /* 16-bit little-endian mono, 16 kHz */
+static FILE *disc_file;                 /* the same, 24 kHz: the FM discriminator */
 
-static int16_t next_sample(void)
+void (*scope_rx_sample)(int tag, int16_t s);
+static int keying_refused;
+void tx_guard_set_rx_page(int on) { keying_refused = on; }
+
+static int16_t next_sample(FILE **f, const char *name)
 {
     uint8_t b[2];
 
-    if (audio_file) {
-        if (fread(b, 1, 2, audio_file) == 2)
+    if (*f) {
+        if (fread(b, 1, 2, *f) == 2)
             return (int16_t)(b[0] | b[1] << 8);
-        fclose(audio_file);
-        audio_file = 0;
-        printf("audio ended\n");
+        fclose(*f);
+        *f = 0;
+        printf("%s ended\n", name);
     }
     return (int16_t)((int)(random16() % 400) - 200);    /* an empty band's hiss */
 }
@@ -339,12 +346,15 @@ void sim_step(void)
     }
     if (audio_on)                       /* 16 kHz: 80 samples in 5 ms */
         for (int i = 0; i < 80; i++) {
-            int16_t s = next_sample();
+            int16_t s = next_sample(&audio_file, "audio");
 
             kit_rx_sample(KIT_RX_MAIN, s);
             if (app_def.audio_sample)
                 app_def.audio_sample(s);
         }
+    if (scope_rx_sample && keying_refused && (radio.mode == KIT_DISC_12K5 || radio.mode == KIT_DISC_6K25))
+        for (int i = 0; i < 120; i++)   /* 24 kHz: 120 samples in 5 ms */
+            scope_rx_sample(SCOPE_TAG_RX, next_sample(&disc_file, "disc"));
     sim_tasks_run();
     sim_ms += 5;
 }
@@ -422,11 +432,13 @@ int sim_command(char *line)
             printf("%s%c", argv[i], i + 1 < argc ? ' ' : '\n');
         return 0;
     }
-    if (same_text(argv[0], "audio") && argc == 2) {
-        if (audio_file)
-            fclose(audio_file);
-        if (!(audio_file = fopen(argv[1], "rb"))) {
-            fprintf(stderr, "sim: audio: %s: %s\n", argv[1], strerror(errno));
+    if ((same_text(argv[0], "audio") || same_text(argv[0], "disc")) && argc == 2) {
+        FILE **f = same_text(argv[0], "disc") ? &disc_file : &audio_file;
+
+        if (*f)
+            fclose(*f);
+        if (!(*f = fopen(argv[1], "rb"))) {
+            fprintf(stderr, "sim: %s: %s: %s\n", argv[0], argv[1], strerror(errno));
             return -1;
         }
         return 0;

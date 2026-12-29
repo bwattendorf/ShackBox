@@ -731,7 +731,8 @@ int tx_guard_dsb_mode(int mode);
  * and every automatic source), after Transmit OFF, the region hold, the
  * test FPGA and DSB/ISB. The radio task cuts a transmission once it is
  * set (radio.c tx_poll).
- *   tx_guard_set_rx_page  app/voc_cmd.c voc_link_listen only: 1 before a
+ *   tx_guard_set_rx_page  app/voc_cmd.c voc_link_listen (in a card app
+ *                         apps/kit/kit_disc.c, kit_listen.c) only: 1 before a
  *                         page's discriminator listener is set, 0 after
  *                         it is let go (the page: before it tunes the
  *                         radio, after it has put it back). 0 at

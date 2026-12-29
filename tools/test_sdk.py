@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The ShackBox SDK, as somebody else gets it: make_sdk.py makes the zip,
 it is unpacked in an empty folder outside this repository, and the template
-and the three examples are built and run there with nothing but the zip, the
+and the four examples are built and run there with nothing but the zip, the
 ARM compiler and gcc.
 
 Also: the same zip twice, byte for byte; nothing of Icom's, no keys, no
@@ -92,7 +92,9 @@ def test_contents(files):
     for n in ("app_kit_exit", "kit_page_shell", "kit_rx_tune", "kit_listen", "kit_file_write", "say", "format", "ui_text",
               "lv_label_set_text", "sbx_rtty_rx_init", "ui_font_bold_18"):
         ok(n in names, "symbols.txt offers %s" % n)
-    for n in ("gen_tx_ask", "radio_want_tx", "tx_guard_check", "fat_write", "xTaskCreate", "sbx_rtty_tx_init", "cw_key_send",
+    ok("KIT_LISTEN_DISC" in files["include/kit_listen.h"].decode() and "KIT_DISC_12K5" in files["include/kit_radio.h"].decode(),
+       "the headers offer the raw FM discriminator")
+    for n in ("gen_tx_ask", "radio_want_tx", "tx_guard_check", "tx_guard_set_rx_page", "scope_rx_sample", "fat_write", "xTaskCreate", "sbx_rtty_tx_init", "cw_key_send",
               "settings_get", "log_write"):
         ok(n not in names, "symbols.txt offers %s, which is private" % n)
     kit = files["lib/arm/libkit.a"]
@@ -165,7 +167,7 @@ def test_notes_again(sdk):
 def test_guide(sdk):
     """the guide's pictures are what the examples draw now, and its "whole app" is one"""
     for made, shown in (("template", "start"), ("examples/counter", "counter"), ("examples/rtty_rx", "rtty"),
-                        ("examples/notes", "notes")):
+                        ("examples/notes", "notes"), ("examples/fmdata", "fmdata")):
         png = sdk.at / made / "build/test" / (shown + ".png")
         ok(png.is_file() and png.read_bytes() == (ROOT / "docs/images/sdk" / (shown + ".png")).read_bytes(),
            "docs/images/sdk/%s.png is not what the example draws now" % shown)
@@ -322,6 +324,7 @@ def main():
                             ["COUNTER: 3\n", "COUNTER: 2\n", "COUNTER: 42\n", "COUNTER: 0\n"], ["counter.png"]),
                 pool.submit(example, sdk, "examples/rtty_rx", "RTTYRX", ex, ["RYRYRY CQ CQ DE W1BAW W1BAW K"], ["rtty.png"]),
                 pool.submit(example, sdk, "examples/notes", "NOTES", ex, ["NOTES: 0", "NOTES: 1\n14074.000 USB"], ["notes.png"]),
+                pool.submit(example, sdk, "examples/fmdata", "FMDATA", ex, [" 0 lost, centre 500, swing 12000"], ["fmdata.png"]),
                 pool.submit(example, sdk, "template", "TEMPLATE", "YOUR NAME", ["TEMPLATE: audio"], ["start.png", "tuned.png"]),
                 pool.submit(test_new, sdk), pool.submit(test_refusals, sdk), pool.submit(test_copy, sdk),
             ]

@@ -12,7 +12,23 @@
  * touched between kit_lock() and kit_unlock(), for a few lines only:
  * nothing else runs meanwhile, so no drawing, no decoder and no waiting
  * there. The library's receivers (shackbox_*.h) are called from the
- * listening task alone. Receive only. */
+ * listening task alone. Receive only.
+ *
+ * A decoder of an FM data signal (a pager, AIS, a telemetry burst) needs the
+ * raw FM discriminator: no de-emphasis, no squelch, no audio filter. It asks
+ * for the rate KIT_LISTEN_DISC, and tunes to one of the two receive paths
+ * that give it:
+ *
+ *     static const struct kit_listener rx = { KIT_LISTEN_DISC, start, push, turn };
+ *
+ *     build():   kit_rx_get(KIT_RX_MAIN, &was);     where the radio was
+ *                kit_listen(&rx);
+ *                kit_rx_tune(KIT_RX_MAIN, hz, KIT_DISC_12K5);     or _6K25
+ *     closed():  kit_rx_tune(KIT_RX_MAIN, was.hz, was.mode);
+ *                kit_listen_stop();
+ *
+ * In any other mode no samples come. While such a listener is set the radio
+ * refuses every keying, whoever asks. */
 #ifndef KIT_LISTEN_H
 #define KIT_LISTEN_H
 
@@ -20,8 +36,10 @@
 
 #define KIT_LISTEN_MAX 256              /* the most samples of one push() */
 
+#define KIT_LISTEN_DISC 24000           /* a rate: the raw FM discriminator, 24000 samples a second */
+
 struct kit_listener {
-    int rate;                           /* 8000, 12000 or 16000 samples a second */
+    int rate;                           /* 8000, 12000 or 16000 samples a second, or KIT_LISTEN_DISC */
     int (*start)(void);                 /* the decoder made ready; 0, or it is given up. May be 0 */
     void (*push)(const int16_t *x, int n);  /* the audio, 16 bits, as it comes */
     void (*turn)(void);                 /* about 25 times a second, after the pushes: what

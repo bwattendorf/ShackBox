@@ -356,12 +356,12 @@ def check_bin(path):
 
 # ---------------------------------------------------------- on this PC
 
-def audio_file(path, out):
-    """@path (a WAV file) as the simulator takes it"""
+def audio_file(path, out, rate):
+    """@path (a WAV file, @rate samples a second) as the simulator takes it"""
     try:
         with wave.open(str(path), "rb") as w:
-            if (w.getframerate(), w.getnchannels(), w.getsampwidth()) != (16000, 1, 2):
-                raise Stop("%s: the sound must be 16000 samples a second, mono, 16 bits" % path)
+            if (w.getframerate(), w.getnchannels(), w.getsampwidth()) != (rate, 1, 2):
+                raise Stop("%s: the sound must be %d samples a second, mono, 16 bits" % (path, rate))
             out.write_bytes(w.readframes(w.getnframes()))
     except (wave.Error, EOFError) as e:
         raise Stop("%s: not a WAV file: %s" % (path, e))
@@ -371,11 +371,12 @@ def script_for(folder, script, out):
     """@script with its WAV files made ready, as the simulator reads it"""
     lines = []
     for line in script.read_text(encoding="utf-8").splitlines():
-        m = re.match(r"\s*audio\s+(\S+\.wav)\s*(#.*)?$", line, re.I)
+        m = re.match(r"\s*(audio|disc)\s+(\S+\.wav)\s*(#.*)?$", line, re.I)
         if m:
-            raw = out / (Path(m.group(1)).stem + ".raw")
-            audio_file(folder / m.group(1), raw)
-            line = "audio " + raw.name
+            word = m.group(1).lower()         # disc: the raw FM discriminator
+            raw = out / (Path(m.group(2)).stem + ".raw")
+            audio_file(folder / m.group(2), raw, 24000 if word == "disc" else 16000)
+            line = word + " " + raw.name
         lines.append(line)
     (out / "script.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 

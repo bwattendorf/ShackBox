@@ -58,7 +58,7 @@ Three kinds. The first two are in the zip's `include/`. The third is not.
 | `app_kit.h` | `struct app_def` (the fields marked public), `app_kit_exit`, `app_kit_exiting`, `app_kit_radio_up` |
 | `kit_page.h` | `struct kit_page`, `kit_page_shell`, `kit_note`, `kit_note_in` |
 | `kit_radio.h` | `kit_rx_count`, `_get`, `_can`, `_tune`, `_volume`, `_rf_gain`, `_sql`, `_att`, `_audio`, `kit_mode_name`, the modes |
-| `kit_listen.h` (new) | a decoder on a task of the kit's, fed with audio at 8, 12 or 16 kHz; `kit_lock`, `kit_unlock` |
+| `kit_listen.h` (new) | a decoder on a task of the kit's, fed with audio at 8, 12 or 16 kHz, or (rc.3) the raw FM discriminator at 24 kHz, every keying refused meanwhile; `kit_lock`, `kit_unlock` |
 | `kit_file.h` (new) | the app's own files in its own folder on the card |
 | `theme.h`, `popup.h` | `ui_box`, `ui_text`, `ui_tile_style`, `ui_panel_style`, `ui_c`, `ui_return_icon`, the colours and fonts |
 | `remote.h` | `struct remote_command`, `say`, `same_text`, `parse_number` |
@@ -242,7 +242,8 @@ The library is not whole: only the functions the headers offer, and what they
 need, are in it. The simulator is compiled, not source: its source is in the
 repository (`firmware/src/sim/sdk_sim.c`).
 
-Receivers left out: pocsag, ais and aprs (they need the FM discriminator), olivia
+Receivers left out: pocsag, ais and aprs (written for ShackBox's own page kit; the
+FM discriminator they need is in since rc.3), olivia
 and detect (they need memory the kit does not hand out yet), and the digital
 voice ones.
 

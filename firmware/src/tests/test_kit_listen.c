@@ -6,6 +6,14 @@
 #include "../app/dig_half.c"
 #include "../apps/kit/kit_listen.c"
 
+void (*scope_rx_sample)(int tag, int16_t s);
+static int refused, hook_first;                 /* every keying refused; the hook set before that: wrong */
+void tx_guard_set_rx_page(int on)
+{
+    hook_first += scope_rx_sample && (!on || !refused);
+    refused = on;
+}
+
 static int up = 1;
 int app_kit_radio_up(void) { return up; }
 
@@ -128,6 +136,41 @@ int main(void)
     CHECK_EQ(pushed, 12000);
     CHECK_EQ(conv_in, 16000);
     CHECK_EQ(conv_out, 12000);
+
+    /* the raw discriminator: every keying refused before the first sample
+     * and until after the last; all of it, the transmit audio not */
+    static const struct kit_listener at24 = { KIT_LISTEN_DISC, start, push, turn };
+    static void (*disc_take)(int, int16_t);
+
+    fresh();
+    CHECK_EQ(refused, 0);
+    CHECK_EQ(kit_listen(&at24), 0);
+    CHECK(take == 0 && scope_rx_sample && refused == 1 && !hook_first);
+    disc_take = scope_rx_sample;
+    host_tasks_run(1);
+    CHECK_EQ(kit_listen_state(), KIT_LISTEN_ON);
+    for (int i = 0; i < 24000; i++) {
+        scope_rx_sample(SCOPE_TAG_RX, next++);
+        if (i % 3 == 0)
+            scope_rx_sample(SCOPE_TAG_MIC, 999);
+        if (i % 960 == 959)
+            host_tasks_run(1);
+    }
+    CHECK_EQ(pushed, 24000);
+    CHECK_EQ(broken, 0);
+    CHECK_EQ(kit_listen_lost(), 0);
+    CHECK_EQ(kit_listen(&at24), 0);             /* asked again: still refused, still fed */
+    CHECK(scope_rx_sample == disc_take && refused == 1);
+    CHECK_EQ(kit_listen(&at16), 0);             /* the receive audio again: keying as before */
+    CHECK(take && !scope_rx_sample && !refused);
+    CHECK_EQ(kit_listen(&at24), 0);
+    kit_listen_stop();
+    CHECK(!take && !scope_rx_sample && !refused && !hook_first);
+    refused = 1;                                /* somebody else's: not let go by a listener of audio */
+    CHECK_EQ(kit_listen(&at16), 0);
+    kit_listen_stop();
+    CHECK_EQ(refused, 1);
+    refused = 0;
 
     /* start() refuses: failed, no pushes; the radio that did not start: the same */
     start_r = -1;

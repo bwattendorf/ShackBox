@@ -6,9 +6,11 @@
 #include "heap_room.h"
 #include "kit_listen.h"
 #include "kit_radio.h"
+#include "scope_rx.h"
 #include "shackbox_audio.h"
+#include "tx_guard.h"
 
-#define RING    (KIT_RX_RATE * 2)       /* 2 s: what a slow decoder may fall behind */
+#define RING    (KIT_RX_RATE * 2)       /* 2 s (the discriminator 1.3 s): what a slow decoder may fall behind */
 #define TURN_MS 40
 #define STACK   8192                    /* words, 32 KB: the library's decoders build their state on it */
 
@@ -34,6 +36,26 @@ static void sample(int16_t s)           /* the radio task */
     ring[ring_w % RING] = s;
     __asm__ volatile("" ::: "memory");  /* the sample in place before the count */
     ring_w++;
+}
+
+/* scope_rx.c's hook (the radio task too): the discriminator, not the transmit audio */
+static void disc_sample(int tag, int16_t s)
+{
+    if (tag == SCOPE_TAG_RX)
+        sample(s);
+}
+
+/* the discriminator asked for or not (the gui task): every keying refused
+ * first, then the samples; let go the other way round, as kit_disc.c */
+static void disc(int on)
+{
+    if (on) {
+        tx_guard_set_rx_page(1);
+        scope_rx_sample = disc_sample;
+    } else if (scope_rx_sample == disc_sample) {
+        scope_rx_sample = 0;
+        tx_guard_set_rx_page(0);
+    }
 }
 
 static void one(int16_t s)
@@ -77,7 +99,7 @@ static void drain(uint32_t *r)
         s = ring[*r % RING];
         if (now->rate == 12000)
             sbx_audio_feed(s);
-        else if (now->rate == KIT_RX_RATE || dig_half_put(&half, s, &s))
+        else if (now->rate != KIT_RX_RATE / 2 || dig_half_put(&half, s, &s))
             one(s);
     }
     if (blk_n)
@@ -131,7 +153,8 @@ static void listen_task(void *arg)
 
 int kit_listen(const struct kit_listener *l)
 {
-    if (!l || !l->push || (l->rate != 8000 && l->rate != 12000 && l->rate != KIT_RX_RATE))
+    if (!l || !l->push || (l->rate != 8000 && l->rate != 12000 && l->rate != KIT_RX_RATE &&
+                          l->rate != KIT_LISTEN_DISC))
         return -1;
     if (!k.task && (!heap_room(STACK * 4 + 1024) ||
                     xTaskCreate(listen_task, "listen", STACK, 0, tskIDLE_PRIORITY + 1, &k.task) != pdPASS)) {
@@ -144,11 +167,13 @@ int kit_listen(const struct kit_listener *l)
     k.lost = 0;
     k.state = KIT_LISTEN_WAIT;
     taskEXIT_CRITICAL();
-    return kit_rx_audio(KIT_RX_MAIN, sample);
+    disc(l->rate == KIT_LISTEN_DISC);
+    return kit_rx_audio(KIT_RX_MAIN, l->rate == KIT_LISTEN_DISC ? 0 : sample);
 }
 
 void kit_listen_stop(void)
 {
+    disc(0);
     kit_rx_audio(KIT_RX_MAIN, 0);
     taskENTER_CRITICAL();
     k.l = 0;

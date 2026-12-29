@@ -82,8 +82,9 @@ and the radio. The order is a proposal; Bruce decides.
 7b. BUILT 2026-12-28 (#89, from rc.4's list): EchoLink, the operator's own
    microphone and speaker, never linked to another network. The first
    connection is Bruce's, on the radio, with their own account
-7c. The card app kit for outside builders (SDK): the raw FM discriminator
-   (`kit_disc`), as our own POCSAG and AIS apps have it
+7c. BUILT 2026-12-28: the card app kit for outside builders (SDK) gives the raw
+   FM discriminator too (`kit_listen` with `KIT_LISTEN_DISC`), with an example,
+   FMDATA; a look on the radio
 8. Winlink: the mail over Wi-Fi tried on a radio (Transmit OFF), after asking
    the Winlink team
 9. POCSAG: an alert when a page comes for your own address (offered to the

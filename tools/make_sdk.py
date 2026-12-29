@@ -47,7 +47,7 @@ KIT = ["app_kit.c", "app_kit_sdk.c", "kit_file.c", "kit_guard.c", "kit_launch.c"
        "kit_radio.c", "kit_status.c", "kit_ui.c"]
 DOCS = ["MAKE_AN_APP.md", "SDK_PLAN.md"]
 PICTURES = ROOT / "docs" / "images" / "sdk"
-EXAMPLES = ["counter", "rtty_rx", "notes"]
+EXAMPLES = ["counter", "rtty_rx", "notes", "fmdata"]
 
 PRIVATE, PUBLIC = "SDK: private", "SDK: public"
 DATE = (2026, 1, 1, 0, 0, 0)
@@ -265,6 +265,7 @@ def package(pkg, arm, arm_rust, pc_rust, work):
             if f.is_file():
                 pkg.copy(f, "examples/%s/%s" % (e, f.name))
     run([sys.executable, pkg.at / "examples/rtty_rx/make_wav.py", pkg.at / "examples/rtty_rx/cq.wav"])
+    run([sys.executable, pkg.at / "examples/fmdata/make_wav.py", pkg.at / "examples/fmdata/data.wav"])
     for k in KIT:
         pkg.copy(SRC / "apps" / "kit" / k, "kit/" + k)
     pkg.put("kit/README.txt", "The kit's own source, to read. It is built already: lib/arm/libkit.a. It uses parts of\n"

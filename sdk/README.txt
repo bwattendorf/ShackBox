@@ -18,7 +18,7 @@ but that is not a lock. Only run apps from people you trust.
 
     docs/       the guide, and the plan (what is stable, what may change)
     examples/   counter (touch keys and dials), rtty_rx (a receiver),
-                notes (a file on the card)
+                notes (a file on the card), fmdata (the raw FM signal)
     template/   what "new" starts from
     include/    what your app may use
     lib/        the kit and the receivers, built

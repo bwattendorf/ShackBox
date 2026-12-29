@@ -96,7 +96,7 @@ If it still does not, delete the file from `\IC-705\APPS` on the card.
 ## 6. Change it
 
 Open `MYAPP/template_app.c` in any text editor. Change a text, then build and
-test again. Three examples show the rest. Copy one to start from it:
+test again. Four examples show the rest. Copy one to start from it:
 
 ```
 python3 sdk.py new MYRX --maker "W1BAW" --like rtty_rx
@@ -107,6 +107,7 @@ python3 sdk.py new MYRX --maker "W1BAW" --like rtty_rx
 | `counter` | touch keys, the MAIN and MULTI dials | ![The counter example](images/sdk/counter.png) |
 | `rtty_rx` | a receiver: the audio goes to a decoder, its text to the screen | ![The RTTY example with a made-up call](images/sdk/rtty.png) |
 | `notes` | save a file on the card and read it back | ![The notes example](images/sdk/notes.png) |
+| `fmdata` | the raw FM signal, for a decoder of FM data | ![The FMDATA example with made-up data](images/sdk/fmdata.png) |
 
 ## How an app works
 
@@ -140,7 +141,8 @@ const struct app_def app_def = {
 | The dials | `main_dial()`, `multi()`, `push()` | `kit_page.h` |
 | A box, a text, a key | `ui_box`, `ui_text`, `ui_tile_style` | `theme.h` |
 | Frequency, mode, S-meter | `kit_rx_get`, `kit_rx_tune` | `kit_radio.h` |
-| Sound for a decoder | `kit_listen` | `kit_listen.h` |
+| Sound for a decoder (8, 12 or 16 kHz) | `kit_listen` | `kit_listen.h` |
+| The raw FM signal, for FM data (24 kHz) | `kit_listen` with `KIT_LISTEN_DISC` | `kit_listen.h` |
 | A file on the card | `kit_file_read`, `kit_file_write` | `kit_file.h` |
 | A part of a big file | `kit_file_read_at`, `kit_file_size` | `kit_file.h` |
 | A decoder that is ready | acars, ale, cw, dsc, hell, navtex, nwrsame, psk, rtty, selcal, sstv, wefax, wwv | `shackbox_NAME.h` |
@@ -173,6 +175,7 @@ One step a line in `test.txt`; `#` starts a comment.
 | `ui dial MAIN 40` | turns a dial (4 counts are one step) |
 | `ui key EXIT` | presses a key |
 | `audio cq.wav` | plays a sound to the app (16,000 samples a second, mono, 16 bits) |
+| `disc data.wav` | the raw FM signal for an app that asks for it (24,000 samples a second, mono, 16 bits) |
 | `card out`, `card in` | takes the SD card out, puts it in |
 | any other word | your app's own word for the USB console |
 

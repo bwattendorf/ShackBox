@@ -1,0 +1,8 @@
+wait 500
+disc data.wav           # made-up data at 1200 baud (make_wav.py): the raw FM signal the app sees
+wait 1500
+fmdata                  # what it measured
+fit
+shot fmdata.png
+ui key EXIT
+wait 100
