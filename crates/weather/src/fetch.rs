@@ -263,7 +263,7 @@ pub struct Fetch {
     res: Option<Res>,
     host: Host,
     path: [u8; PATH_CAP],
-    path_len: u8,
+    path_len: u16,
     redirects: u8,
     seen: [u32; MAX_REDIRECTS as usize + 1],
     resp: Response,
@@ -340,8 +340,11 @@ impl Fetch {
         let Some(d) = self.path.get_mut(..path.len()) else {
             return false;
         };
+        let Ok(n) = u16::try_from(path.len()) else {
+            return false;
+        };
         d.copy_from_slice(path);
-        self.path_len = path.len() as u8;
+        self.path_len = n;
         true
     }
 
@@ -386,7 +389,7 @@ impl Fetch {
     }
 
     /// The request bytes into `out`; its length, or `None` (no request,
-    /// or `out` too small: 400 bytes is plenty).
+    /// or `out` too small: 640 bytes is plenty).
     pub fn request(&self, out: &mut [u8]) -> Option<usize> {
         let r = self.res()?;
         request::build_request(self.host, self.path(), request::accept(r), out)

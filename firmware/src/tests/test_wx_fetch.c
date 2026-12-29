@@ -313,6 +313,27 @@ static void test_whole_answer(void)
     CHECK(net.closes >= 1);
 }
 
+/* outside the US the first answer is a 404 ("no forecast here"): not a
+ * failure, so the world source is asked at the planner's own pace, not
+ * after the wait that follows a failed request (#148) */
+static void test_outside_no_wait(void)
+{
+    uint32_t t0;
+
+    fresh();
+    lib.finish_result = SBX_WX_DONE_OUTSIDE;
+    CHECK_EQ(run(200, 1), 1);
+    CHECK_EQ(f.last_done, SBX_WX_DONE_OUTSIDE);
+    CHECK_EQ(f.fetched, 0);
+    CHECK(!wx_fetch_save_due(&f, ms));  /* no forecast came: nothing to save */
+    lib.next_res = SBX_WX_RES_WORLD;
+    lib.finish_result = SBX_WX_DONE_OK;
+    for (t0 = ms; net.opens < 2 && ms - t0 < WX_FETCH_RETRY_MS; ms += 50)
+        wx_fetch_step(&f, &W, 1766500000u, ms, 1);
+    CHECK_EQ(net.opens, 2);
+    CHECK(ms - t0 <= 2 * WX_FETCH_ASK_MS);
+}
+
 /* Bruce 2026-12-23 (issue #108): until the root certificates are on the
  * Wi-Fi module, the weather asks for TLS that may stay unchecked, and
  * the fetch remembers whether the server was checked */
@@ -541,6 +562,7 @@ int main(void)
     test_log_why();
     test_not_allowed();
     test_whole_answer();
+    test_outside_no_wait();
     test_not_verified();
     test_unchecked_kept();
     test_redirects();
