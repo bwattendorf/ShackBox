@@ -288,6 +288,13 @@
       doc.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
     }
+    /** What the radio had, as last read or sent, to this computer's downloads, named by date and time. */
+    function keepOld() {
+      var d = new Date(), two = function (n) { return ('0' + n).slice(-2); };
+      var at = d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate()) + '-' + two(d.getHours()) + two(d.getMinutes()) + two(d.getSeconds());
+      save('MEMORY-old-' + at + '.CSV', was.mem);
+      if (was.ext) save('MEMEXT-old-' + at + '.CSV', was.ext);
+    }
     async function openPort() {
       var p = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x1209, usbProductId: 0x0001 }] });
       await p.open({ baudRate: 115200, bufferSize: 65536 });
@@ -343,13 +350,15 @@
     });
     $('mm-send').addEventListener('click', function () {
       job(async function () {
+        keepOld();                      // always, before anything is written
         say('Sending...');
         var files = write(rows), note = await radio.store(files, was);
         was = files; dirty = false;
-        say('The radio has the ' + rows.length + ' channels' + (note ? ' (' + note + ').' : ' and uses them now.'));
+        say('The radio has the ' + rows.length + ' channels' + (note ? ' (' + note + ').' : ' and uses them now.') +
+          ' Its old list went to your downloads first.');
       });
     });
-    $('mm-old').addEventListener('click', function () { save('MEMORY-old.CSV', was.mem); if (was.ext) save('MEMEXT-old.CSV', was.ext); });
+    $('mm-old').addEventListener('click', keepOld);
     $('mm-save').addEventListener('click', function () { var f = write(rows); save('MEMORY.CSV', f.mem); save('MEMEXT.CSV', f.ext); });
     $('mm-open').addEventListener('change', async function (e) {
       var f = { mem: '', ext: '' }, list = Array.prototype.slice.call(e.target.files);

@@ -77,7 +77,9 @@ Pick the version before making anything: the release's tag is
 3. `python3 tools/make_release.py --version X.Y.Z` with **`--app FILE` for
    every `src/build/apps/*.BIN`** (without them the zip has no apps, and
    nothing refuses it: count them) and `--js8-dict`, `--fpgatest`,
-   `--va3bpf` (`site/card/IC-705` has both FPGAs) writes
+   `--va3bpf` (`site/card/IC-705` has both FPGAs), and **`--splash
+   ../site/card/extras/SPLASH.BMP`** (the start picture: rc.2's zip had none,
+   issue #110) writes
    `dist/ShackBox-X.Y.Z.zip`: the card files, `IC-705/FPGATEST.BIN`
    (ShackBox's fixed2 FPGA, from `card/`, or `--fpgatest FILE`; refused
    unless it has the pinned SHA-256 `32ef3025...a13a`, `release.FPGATEST_SHA256`,
