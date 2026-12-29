@@ -77,6 +77,17 @@ JRESULT jd_prepare(JDEC *jd, size_t (*in)(JDEC *, uint8_t *, size_t), void *pool
         return JDR_INP;
     if (h[0] == 'P')
         return JDR_FMT3;                /* "progressive" */
+    if (h[0] == 0xFF && h[1] == 0xD8) { /* a picture received: read to its end */
+        uint8_t last[2] = { 0, 0 };
+
+        while ((n = in(jd, buf, sizeof buf)) > 0) {
+            last[0] = n > 1 ? buf[n - 2] : last[1];
+            last[1] = buf[n - 1];
+        }
+        jd->width = 160;
+        jd->height = 120;
+        return last[0] == 0xFF && last[1] == 0xD9 ? JDR_OK : JDR_INP;
+    }
     if (h[0] != 'F' || h[1] != 'J')
         return JDR_FMT1;
     jd->width = (uint16_t)(h[2] | h[3] << 8);
@@ -90,17 +101,6 @@ JRESULT jd_prepare(JDEC *jd, size_t (*in)(JDEC *, uint8_t *, size_t), void *pool
                 return JDR_INP;
     }
     return o > 2000 ? JDR_OK : JDR_INP;
-}
-
-/* the last source pixel drawn to @d of @o (of @w): the blocks go left to
- * right, top to bottom, so the furthest one */
-static int last_src(int d, int o, int w)
-{
-    int x = w - 1;
-
-    while (x > 0 && x * o / w != d)
-        x--;
-    return x;
 }
 
 static int red(int x, int w) { return x * 255 / (w - 1); }
@@ -128,6 +128,15 @@ JRESULT jd_decomp(JDEC *jd, int (*out)(JDEC *, void *, JRECT *), uint8_t scale)
                 return JDR_INTR;
         }
     return JDR_OK;
+}
+
+/* @px, a pixel of a @w x @h stand-in's picture made @ow x @oh, is about
+ * what lies there: the red across, the green down, the blue the same */
+static int near(uint16_t px, int x, int y, int ow, int oh)
+{
+    int r = (px >> 11) * 255 / 31, g = (px >> 5 & 63) * 255 / 63, b = (px & 31) * 255 / 31;
+
+    return abs(r - (2 * x + 1) * 255 / (2 * ow)) < 9 && abs(g - (2 * y + 1) * 255 / (2 * oh)) < 7 && abs(b - 0x80) < 9;
 }
 
 /* ------------------------------------------------------------ frames (as test_picfile.c) */
@@ -503,6 +512,42 @@ static void test_capture(void)
     CHECK(fsck());
 }
 
+/* CAT.JPG, 640 x 480, bigger than fitted: the part around the point
+ * asked for, kept inside the picture */
+static void test_zoom(void)
+{
+    static const struct {
+        int zoom, cx, cy, left, top;    /* of the picture made zoom times as big */
+    } at[] = {
+        { 1, 320, 240, 120, 128 }, { 1, 0, 0, 0, 0 }, { 1, 640, 480, 240, 256 }, { 1, -500, 9999, 0, 256 },
+        { 2, 320, 240, 440, 368 }, { 2, 101, 60, 2, 8 }, { 4, 600, 470, 2160, 1696 }, { 4, 303, 111, 1012, 332 },
+    };
+    struct pic_status s;
+    const uint16_t *px;
+
+    for (unsigned k = 0; k < sizeof at / sizeof at[0]; k++) {
+        int z = at[k].zoom, bad = 0;
+
+        pic_ask_view("CAT.JPG", z, at[k].cx, at[k].cy);
+        pic_poll();
+        pic_status(&s);
+        CHECK_EQ(s.view, PIC_V_IMAGE);
+        CHECK(s.view_zoom == z && s.view_w == PIC_W && s.view_h == PIC_H);
+        CHECK_EQ(s.view_x, at[k].left / z);
+        CHECK_EQ(s.view_y, at[k].top / z);
+        CHECK(s.view_sw == PIC_W / z && s.view_sh == PIC_H / z);
+        px = pic_pixels();
+        for (int y = 0; y < PIC_H; y++)
+            for (int x = 0; x < PIC_W; x++)
+                bad += !near(px[y * PIC_W + x], at[k].left + x, at[k].top + y, 640 * z, 480 * z);
+        CHECK_EQ(bad, 0);
+    }
+    pic_ask_view("CAT.JPG", 3, 0, 0);   /* no such zoom: fitted */
+    pic_poll();
+    pic_status(&s);
+    CHECK(s.view_zoom == 0 && s.view_w == 298);
+}
+
 static void test_view(void)
 {
     struct pic_status s;
@@ -537,31 +582,53 @@ static void test_view(void)
     pic_status(&s);
     CHECK_EQ(s.view, PIC_V_IMAGE);
     CHECK(s.view_w == 298 && s.view_h == 224 && s.pic_w == 640 && s.pic_h == 480);
-    px = pic_view_pixels();
+    CHECK(s.mode == PIC_VIEW && s.view_zoom == 0 && !s.no_buffer);
+    CHECK(s.view_x == 0 && s.view_y == 0 && s.view_sw == 640 && s.view_sh == 480);
+    CHECK_EQ(s.view_about.all, 0);      /* not ours: nothing said of it */
+    px = pic_pixels();
     CHECK(px != 0);
-    if (px) {
-        static const int at[][2] = { { 0, 0 }, { 297, 223 }, { 149, 112 }, { 13, 200 } };
+    if (px) {                           /* amid the buffer, black beside it */
+        int bad = 0;
 
-        for (int i = 0; i < 4; i++) {
-            int x = last_src(at[i][0], 298, 640), y = last_src(at[i][1], 224, 480);
-
-            CHECK_EQ(px[at[i][1] * 298 + at[i][0]], pic_565((uint8_t)red(x, 640), (uint8_t)green(y, 480), 0x80));
-        }
+        for (int y = 0; y < 224; y++)
+            for (int x = 0; x < 298; x++)
+                bad += !near(px[y * PIC_W + 51 + x], x, y, 298, 224);
+        CHECK_EQ(bad, 0);
+        CHECK(px[50] == 0 && px[51 + 298] == 0 && px[223 * PIC_W + 50] == 0);
     }
-    CHECK_EQ(heap_used, 2);             /* pic_init's, the pixels */
-    pic_ask(PIC_VIEW, "PROG.JPG");
+    CHECK_EQ(heap_used, 2);             /* pic_init's, the buffer */
+    test_zoom();
+    pic_ask(PIC_VIEW, "PROG.JPG");      /* one that fails: the buffer stays the page's */
     pic_poll();
     pic_status(&s);
     CHECK_EQ(s.view, PIC_V_FAILED);
     CHECK(has(pic_view_text(), "not a baseline JPEG"));
-    CHECK(!pic_view_pixels());
-    CHECK_EQ(heap_used, 1);
+    CHECK(pic_pixels() == px);
+    CHECK_EQ(heap_used, 2);
     pic_ask(PIC_VIEW, "CAT.JPG");
     pic_poll();
-    pic_ask(PIC_UNVIEW, 0);
+    pic_ask(PIC_CLOSE, 0);
     pic_poll();
     pic_status(&s);
     CHECK_EQ(s.view, PIC_V_NONE);
+    CHECK_EQ(s.mode, PIC_NONE);
+    CHECK(!pic_pixels());
+    CHECK_EQ(heap_used, 1);
+    /* no memory for the buffer: said so */
+    heap_free = 100 * 1024;
+    pic_ask(PIC_VIEW, "CAT.JPG");
+    pic_poll();
+    pic_status(&s);
+    CHECK_EQ(s.view, PIC_V_FAILED);
+    CHECK(s.no_buffer && has(pic_view_text(), "no memory"));
+    pic_ask(PIC_LIVE, 0);
+    pic_poll();
+    pic_ask_thumbs(0);
+    pic_poll();
+    pic_status(&s);
+    CHECK(s.no_buffer && s.mode == PIC_NONE);
+    heap_free = 512 * 1024;
+    CHECK_EQ(heap_full, 0);
     CHECK_EQ(heap_used, 1);
     /* cut short, missing, not ours */
     CHECK_EQ(fat_write(dir, "SHORT.JPG", file, 1500, DATE, 0), 0);
@@ -578,6 +645,8 @@ static void test_view(void)
     pic_poll();
     pic_status(&s);
     CHECK_EQ(s.view, PIC_V_FAILED);
+    pic_ask(PIC_CLOSE, 0);
+    pic_poll();
     CHECK_EQ(heap_used, 1);
     /* listed after the RAW files */
     pic_ask(PIC_LOOK, 0);
@@ -874,6 +943,183 @@ static void test_picture_again(void)
     CHECK(fsck());
 }
 
+/* the live picture's middle of tile @i of 160 x 120 */
+static uint16_t live_px(int i)
+{
+    return pic_pixels()[(i / 10 * 32 + 8) * PIC_LIVE_W + i % 10 * 32 + 16];
+}
+
+/* the page open while a picture comes in, is cut, comes again */
+static void test_live(void)
+{
+    struct pic_status s;
+    int used, n;
+
+    make_card();
+    pic_ask(PIC_LOOK, 0);
+    pic_poll();
+    used = heap_used;
+    gps.time_ok = 1, gps.year = 2026, gps.month = 12, gps.day = 29, gps.hh = 14, gps.mm = 1, gps.ss = 59;
+
+    pic_ask(PIC_LIVE, 0);               /* nothing yet, in this folder */
+    pic_poll();
+    pic_status(&s);
+    CHECK_EQ(s.mode, PIC_LIVE);
+    CHECK_EQ(s.live.all, 0);
+    CHECK_EQ(heap_used, used + 1);
+    for (int i = n = 0; i < PIC_LIVE_W * PIC_LIVE_H; i++)
+        n += pic_pixels()[i] != NO_TILE;
+    CHECK_EQ(n, 0);
+
+    strm_n = 0;                         /* the first half, and no more yet */
+    parts("06", 40);
+    picture_call(SIMPLE);
+    pic_status(&s);
+    CHECK(s.live_on && s.live.got == 40 && s.live.all == 80);
+    CHECK_STR(s.live.my, "N0CALL");
+    CHECK(s.live_w == 160 && s.live_h == 120 && s.live_quality == 50);
+    CHECK(s.live_x == 9 && s.live_y == 3);
+    CHECK_STR(s.live_name, "");
+    CHECK_EQ(live_px(39), GREY);        /* a grey tile, heard */
+    CHECK_EQ(live_px(40), NO_TILE);
+
+    /* another page, then back: as far as it is */
+    pic_ask_thumbs(0);
+    pic_poll();
+    pic_ask(PIC_LIVE, 0);
+    pic_poll();
+    CHECK_EQ(live_px(0), GREY);
+    CHECK_EQ(live_px(40), NO_TILE);
+
+    dstar_tap('E', 0, 0);               /* cut there: the rest grey, as in the file */
+    pic_poll();
+    pic_status(&s);
+    CHECK(!s.live_on && s.live.got == 40);
+    CHECK_STR(s.live_name, "DVP00001.JPG");
+    CHECK_STR(s.live.when, "2026-12-29 14:01 UTC");
+    CHECK_EQ(live_px(79), GREY);
+
+    /* the rest in another call: what was here before shown and counted */
+    strm_n = 0;
+    for (int i = 50; i < 60; i++)
+        part("N0CALL", "06", i % 10, i / 10);
+    picture_call(SIMPLE);
+    pic_status(&s);
+    CHECK(s.live_on && s.live.got == 50 && s.parts == 10);
+    CHECK_EQ(live_px(0), GREY);
+    CHECK_EQ(live_px(45), NO_TILE);
+    CHECK_EQ(live_px(55), GREY);
+    dstar_tap('E', 0, 0);
+    pic_poll();
+    pic_status(&s);
+    CHECK_EQ(s.live.got, 50);
+    CHECK_STR(s.live_name, "DVP00001.JPG");
+
+    /* the page closed while the next one comes: opened after it, the file */
+    pic_ask(PIC_CLOSE, 0);
+    pic_poll();
+    parts_call("07", 0, 80);
+    pic_ask(PIC_LIVE, 0);
+    pic_poll();
+    pic_status(&s);
+    CHECK(!s.live_on && s.live.got == 80);
+    CHECK_STR(s.live_name, "DVP00002.JPG");
+    n = 0;
+    for (int y = 0; y < PIC_LIVE_H; y++)
+        for (int x = 0; x < PIC_LIVE_W; x++)
+            n += !near(pic_pixels()[y * PIC_LIVE_W + x], x / 2, y / 2, 160, 120);
+    CHECK_EQ(n, 0);
+    pic_ask(PIC_CLOSE, 0);
+    pic_poll();
+
+    /* its file gone: nothing to show */
+    {
+        uint32_t dir, size;
+
+        CHECK_EQ(fat_find_in(ic705_dir, "PICTURE", 1, &dir, &size), 0);
+        CHECK_EQ(fat_delete(dir, "DVP00002.JPG"), 0);
+    }
+    pic_ask(PIC_LIVE, 0);
+    pic_poll();
+    pic_status(&s);
+    CHECK_EQ(s.live.all, 0);
+    pic_ask(PIC_CLOSE, 0);
+    pic_poll();
+    parts_call("06", 0, 80);            /* and nothing waiting any more */
+    CHECK_EQ(heap_used, used);
+    CHECK(fsck());
+}
+
+/* the history: a file a turn, with what its comment says */
+static void test_thumbs(void)
+{
+    struct pic_thumb h;
+    struct pic_status s;
+    uint32_t dir, size;
+    int used = heap_used, n, bad;
+
+    /* DVP00001 and 2 are there; two more, a RAW file, a JPEG of another's */
+    parts_call("08", 0, 25);
+    gps.time_ok = 0;
+    strm_n = 0;
+    parts("09", 80);
+    picture_call(FAST);
+    dstar_tap('E', 0, 0);
+    pic_poll();
+    CHECK_EQ(fat_find_in(ic705_dir, "PICTURE", 1, &dir, &size), 0);
+    for (int i = 0; i < 20000; i++)
+        file[i] = (uint8_t)(i * 7);
+    file[0] = 'F', file[1] = 'J', file[2] = 640 & 0xFF, file[3] = 640 >> 8, file[4] = 480 & 0xFF, file[5] = 480 >> 8;
+    CHECK_EQ(fat_write(dir, "CAT.JPG", file, 20000, DATE, 0), 0);
+    file[0] = 'P';
+    CHECK_EQ(fat_write(dir, "PROG.JPG", file, 20000, DATE, 0), 0);
+    pic_ask(PIC_LOOK, 0);
+    pic_poll();
+    pic_ask_thumbs(0);
+    pic_poll();
+    CHECK(!pic_thumb(0, &h) && !h.done);
+    CHECK_STR(h.name, "DVP00004.JPG");
+    for (n = 0; n < 6; n++)
+        pic_poll();
+    CHECK(!pic_thumb(0, &h) && h.done && h.w == 120 && h.h == 90);
+    CHECK_STR(h.about.my, "N0CALL");
+    CHECK_STR(h.about.when, "");
+    CHECK(h.about.got == 80 && h.about.all == 80);
+    CHECK(!pic_thumb(1, &h) && h.about.got == 25);
+    CHECK_STR(h.about.when, "2026-12-29 14:01 UTC");
+    CHECK(!pic_thumb(4, &h) && h.done && !h.w);        /* the RAW file */
+    CHECK_STR(h.name, "RAW00001.BIN");
+    CHECK(!pic_thumb(5, &h) && h.w == 120 && !h.about.all);
+    CHECK_STR(h.name, "CAT.JPG");
+    bad = 0;
+    for (int y = 0; y < 90; y++)
+        for (int x = 0; x < 120; x++)
+            bad += !near(pic_thumb_pixels(5)[y * PIC_THUMB_W + x], x, y, 120, 90);
+    CHECK_EQ(bad, 0);
+    /* the same again: nothing read anew; further down: the last ones only */
+    pic_ask_thumbs(0);
+    pic_poll();
+    CHECK(!pic_thumb(0, &h) && h.done);
+    pic_ask_thumbs(3);
+    for (n = 0; n < 7; n++)
+        pic_poll();
+    CHECK(!pic_thumb(2, &h) && h.w == 120);
+    CHECK_STR(h.name, "CAT.JPG");
+    CHECK(!pic_thumb(3, &h) && h.done && !h.w);        /* not one it can read */
+    CHECK_STR(h.name, "PROG.JPG");
+    CHECK(pic_thumb(4, &h));
+    CHECK(pic_thumb(-1, &h) && pic_thumb(PIC_THUMB_N, &h));
+    pic_status(&s);
+    CHECK_EQ(s.mode, PIC_THUMBS);
+    /* a picture coming in meanwhile is kept as ever */
+    parts_call("10", 0, 80);
+    CHECK_EQ(load("DVP00005.JPG", &size), 0);
+    pic_ask(PIC_CLOSE, 0);
+    pic_poll();
+    CHECK_EQ(heap_used, used);
+    CHECK(fsck());
+}
+
 static void test_folders(void)
 {
     struct pic_status s;
@@ -910,7 +1156,7 @@ static void test_folders(void)
     pic_status(&s);
     CHECK_EQ(s.view, PIC_V_TEXT);
     CHECK(has(pic_view_text(), "From: OLD1 /705"));
-    pic_ask(PIC_UNVIEW, 0);
+    pic_ask(PIC_CLOSE, 0);
     pic_poll();
     CHECK(fsck());
 }
@@ -921,6 +1167,8 @@ int main(void)
     test_view();
     test_picture();
     test_picture_again();
+    test_live();
+    test_thumbs();
     test_not_freed();
     test_folders();
     return check_done("test_pic");

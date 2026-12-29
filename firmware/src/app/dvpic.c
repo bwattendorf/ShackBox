@@ -97,38 +97,54 @@ static int symbol(struct bits *b, const uint8_t *t)
     return -1;
 }
 
-static int skip(struct bits *b, int n)
+/* the @n bits after a code: the value they stand for (T.81 F.2.2.1), or
+ * NO_BITS at the end */
+#define NO_BITS 0x7FFFFFFF
+static int value(struct bits *b, int n)
 {
-    while (n-- > 0)
-        if (bit(b) < 0)
-            return -1;
-    return 0;
+    int v = 0;
+
+    for (int i = 0; i < n; i++) {
+        int x = bit(b);
+
+        if (x < 0)
+            return NO_BITS;
+        v = v << 1 | x;
+    }
+    return n && v < 1 << (n - 1) ? v - (1 << n) + 1 : v;
 }
 
-/* 1 if @p is one whole MCU and nothing else: the packet's sum of 8 bits
- * lets a damaged one in 256 through, and one bad code would end the
- * picture there in the viewer */
-static int mcu_ok(const uint8_t *p, int n)
+/* @p's six blocks into @coef (0: only looked at), in the file's order,
+ * not yet scaled: 1 if it is one whole MCU and nothing else. The packet's
+ * sum of 8 bits lets a damaged one in 256 through, and one bad code would
+ * end the picture there in the viewer */
+static int mcu(const uint8_t *p, int n, int16_t (*coef)[64])
 {
     struct bits b = { p, n, 0 };
 
     for (int i = 0; i < n; i++)
         if (p[i] == 0xFF && (i + 1 >= n || p[++i]))
             return 0;                   /* a marker inside */
+    if (coef)
+        memset(coef, 0, 6 * sizeof coef[0]);
     for (int k = 0; k < 6; k++) {
         const uint8_t *dc = k < 4 ? dc_y : dc_c, *ac = k < 4 ? ac_y : ac_c;
-        int s = symbol(&b, dc);
+        int s = symbol(&b, dc), v;
 
-        if (s < 0 || skip(&b, s))
+        if (s < 0 || (v = value(&b, s)) == NO_BITS)
             return 0;
+        if (coef)
+            coef[k][0] = (int16_t)(v + (k > 0 && k < 4 ? coef[k - 1][0] : 0));     /* from the one before */
         for (int i = 1; i < 64; i++) {
             if ((s = symbol(&b, ac)) < 0)
                 return 0;
             if (!s)
                 break;
             i += s >> 4;
-            if (i > 63 || skip(&b, s & 15))
+            if (i > 63 || (v = value(&b, s & 15)) == NO_BITS)
                 return 0;
+            if (coef)
+                coef[k][i] = (int16_t)v;
         }
     }
     while (b.at & 7)                    /* filled up with ones */
@@ -216,7 +232,7 @@ static int packet(struct dvp_rx *r, struct dvp_tile *t)
     t->len = o - 4;
     if (dvp_format(t->format, &w, &h, &q) || t->x >= w / 16 || t->y >= (h + 15) / 16)
         return 0;
-    return mcu_ok(t->data, t->len);
+    return mcu(t->data, t->len, 0);
 }
 
 int dvp_rx_byte(struct dvp_rx *r, uint8_t c, struct dvp_tile *t)
@@ -318,6 +334,184 @@ int dvp_merge(struct dvp_pic *p, const struct dvp_pic *from)
     return n;
 }
 
+/* ------------------------------------------------------------ the pixels */
+
+/* the next place in zigzag order */
+static void zigzag(int *x, int *y)
+{
+    if ((*x + *y) & 1) {                /* down to the left */
+        if (*y == 7)
+            ++*x;
+        else if (*x)
+            --*x, ++*y;
+        else
+            ++*y;
+    } else {                            /* up to the right */
+        if (*x == 7)
+            ++*y;
+        else if (*y)
+            ++*x, --*y;
+        else
+            ++*x;
+    }
+}
+
+/* @q's value at @x, @y for @quality (the usual scaling) */
+static int quant(const uint8_t *q, int x, int y, int quality)
+{
+    int scale = quality < 50 ? 5000 / quality : 200 - 2 * quality, v = (q[8 * y + x] * scale + 50) / 100;
+
+    return v < 1 ? 1 : v > 255 ? 255 : v;
+}
+
+static int clip(int v, int most)
+{
+    return v < -most ? -most : v > most ? most : v;
+}
+
+/* cos((2x + 1) u pi / 16) / 2, over sqrt 2 more for u = 0, times 8192 */
+static int basis(int x, int u)
+{
+    static const int16_t c[9] = { 4096, 4017, 3784, 3406, 2896, 2276, 1567, 799, 0 };
+    int a = (2 * x + 1) * u & 31;
+
+    if (!u)
+        return 2896;
+    if (a > 16)
+        a = 32 - a;
+    return a > 8 ? -c[16 - a] : c[a];
+}
+
+/* a block's coefficients (the file's order) to samples around 0, by T.81
+ * A.3.3 in two passes; the limits only matter for values no picture has */
+static void idct(const int16_t *coef, const uint8_t *q, int quality, int16_t out[64])
+{
+    int f[64], x = 0, y = 0;
+    int16_t w[8][8];
+
+    for (int i = 0; i < 64; i++, zigzag(&x, &y))
+        f[8 * y + x] = clip(coef[i] * quant(q, x, y, quality), 16384);
+    for (int i = 0; i < 64; i++)
+        w[i >> 3][i & 7] = (int16_t)basis(i >> 3, i & 7);
+    for (int r = 0; r < 8; r++) {       /* the rows, 8 times too big */
+        int g[8];
+
+        for (int i = 0; i < 8; i++) {
+            int s = 0;
+
+            for (int u = 0; u < 8; u++)
+                s += w[i][u] * f[8 * r + u];
+            g[i] = clip((s + 512) >> 10, 60000);
+        }
+        memcpy(f + 8 * r, g, sizeof g);
+    }
+    for (int c = 0; c < 8; c++)
+        for (int i = 0; i < 8; i++) {
+            int s = 32768;
+
+            for (int u = 0; u < 8; u++)
+                s += w[i][u] * f[8 * u + c];
+            out[8 * i + c] = (int16_t)clip(s >> 16, 255);
+        }
+}
+
+static uint8_t byte(int v)
+{
+    return (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v);
+}
+
+int dvp_pixels(const struct dvp_pic *p, int i, uint8_t rgb[16 * 16 * 3])
+{
+    static int16_t coef[6][64], s[6][64];       /* one task's: the card's */
+
+    if (i < 0 || i >= p->cols * p->rows || !p->at[i] || !mcu(p->store + (p->at[i] >> 12), (int)(p->at[i] & 0xFFF), coef))
+        return 0;
+    for (int k = 0; k < 6; k++)
+        idct(coef[k], k < 4 ? q_y : q_c, p->quality, s[k]);
+    for (int y = 0; y < 16; y++)
+        for (int x = 0; x < 16; x++, rgb += 3) {
+            int l = s[(y >> 3) * 2 + (x >> 3)][8 * (y & 7) + (x & 7)] + 128, at = 8 * (y >> 1) + (x >> 1);
+            int cb = s[4][at], cr = s[5][at];
+
+            rgb[0] = byte(l + ((359 * cr + 128) >> 8));         /* JFIF: 1.402, 0.344, 0.714, 1.772 */
+            rgb[1] = byte(l - ((88 * cb + 183 * cr + 128) >> 8));
+            rgb[2] = byte(l + ((454 * cb + 128) >> 8));
+        }
+    return 1;
+}
+
+/* ------------------------------------------------------------ the comment */
+
+static const char said_from[] = "D-STAR picture from ";
+
+void dvp_note(struct dvp_pic *p, const char *when)
+{
+    format(p->note, sizeof p->note, "%s%s to %s, %d of %d parts%s%s", said_from, p->my, p->to, p->got,
+           p->cols * p->rows, when[0] ? ", " : "", when);
+}
+
+/* the text from @s up to @end into @out (@size): what follows @end, or 0 */
+static const char *upto(const char *s, const char *end, char *out, int size)
+{
+    int n = 0, e = (int)strlen(end);
+
+    while (s[n] && memcmp(s + n, end, (unsigned)e))     /* @s ends in zeros enough */
+        n++;
+    if (!s[n] || n >= size)
+        return 0;
+    memcpy(out, s, (unsigned)n);
+    out[n] = 0;
+    return s + n + e;
+}
+
+static const char *number(const char *s, int *n)
+{
+    int k = 0;
+
+    for (*n = 0; *s >= '0' && *s <= '9' && k < 5; s++, k++)
+        *n = *n * 10 + *s - '0';
+    return k ? s : 0;
+}
+
+int dvp_read_note(const uint8_t *f, int n, struct dvp_said *s)
+{
+    char t[DVP_NOTE + 16];
+    const char *p = t;
+    int at = 2, len;
+
+    memset(s, 0, sizeof *s);
+    if (n < 4 || f[0] != 0xFF || f[1] != 0xD8)
+        return 0;
+    for (int i = 0; i < 2; i++) {       /* the first segment, or after it */
+        if (at + 4 > n || f[at] != 0xFF)
+            return 0;
+        len = f[at + 2] << 8 | f[at + 3];
+        if (f[at + 1] == 0xFE)
+            break;
+        at += 2 + len;
+    }
+    if (at + 4 > n || f[at] != 0xFF || f[at + 1] != 0xFE)
+        return 0;
+    len = (f[at + 2] << 8 | f[at + 3]) - 2;
+    if (len < (int)sizeof said_from || len >= DVP_NOTE || at + 4 + len > n)
+        return 0;
+    memset(t, 0, sizeof t);
+    memcpy(t, f + at + 4, (unsigned)len);
+    for (int i = 0; i < len; i++)
+        if (t[i] < 0x20 || t[i] > 0x7E)
+            return 0;
+    if (memcmp(p, said_from, sizeof said_from - 1) ||
+        !(p = upto(p + sizeof said_from - 1, " to ", s->my, sizeof s->my)) ||
+        !(p = upto(p, ", ", s->to, sizeof s->to)) || !(p = number(p, &s->got)) || memcmp(p, " of ", 4) ||
+        !(p = number(p + 4, &s->all)) || memcmp(p, " parts", 6) || s->got > s->all || !s->all) {
+        memset(s, 0, sizeof *s);
+        return 0;
+    }
+    if (p[6] == ',' && p[7] == ' ')
+        format(s->when, sizeof s->when, "%s", p + 8);
+    return 1;
+}
+
 /* ------------------------------------------------------------ the JPEG */
 
 static uint8_t *segment(uint8_t *o, int marker, int len)
@@ -335,33 +529,15 @@ static uint8_t *copy(uint8_t *o, const void *p, int n)
     return o + n;
 }
 
-/* a quantisation table for @quality (the usual scaling), in zigzag order */
+/* a quantisation table for @quality, in zigzag order */
 static uint8_t *dqt(uint8_t *o, int id, const uint8_t *q, int quality)
 {
-    int scale = quality < 50 ? 5000 / quality : 200 - 2 * quality, x = 0, y = 0;
+    int x = 0, y = 0;
 
     o = segment(o, 0xDB, 65);
     *o++ = (uint8_t)id;
-    for (int i = 0; i < 64; i++) {
-        int v = (q[8 * y + x] * scale + 50) / 100;
-
-        *o++ = (uint8_t)(v < 1 ? 1 : v > 255 ? 255 : v);
-        if ((x + y) & 1) {              /* down to the left */
-            if (y == 7)
-                x++;
-            else if (x)
-                x--, y++;
-            else
-                y++;
-        } else {                        /* up to the right */
-            if (x == 7)
-                y++;
-            else if (y)
-                x++, y--;
-            else
-                x++;
-        }
-    }
+    for (int i = 0; i < 64; i++, zigzag(&x, &y))
+        *o++ = (uint8_t)quant(q, x, y, quality);
     return o;
 }
 
@@ -382,6 +558,11 @@ void dvp_file(struct dvp_pic *p)
     *o++ = 0xFF;
     *o++ = 0xD8;
     o = copy(segment(o, 0xE0, sizeof jfif), jfif, sizeof jfif);
+    if (p->note[0]) {
+        int n = (int)strlen(p->note);
+
+        o = copy(segment(o, 0xFE, n), p->note, n);
+    }
     o = dqt(o, 0, q_y, p->quality);
     o = dqt(o, 1, q_c, p->quality);
     o = segment(o, 0xC0, 6 + (int)sizeof comps);

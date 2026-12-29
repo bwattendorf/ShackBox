@@ -2279,14 +2279,25 @@ few seconds, let go, and wait.
 
 #### PICTURE
 
-MENU > PICTURE: D-STAR pictures received (VIEW; the viewer's CLOSE), kept in
-`\SHACKBOX\PICTURE\`. A picture sent by an Icom radio, with voice or with
-TX ALL, is kept as `DVPnnnnn.JPG` when the call ends; the parts not heard are
-grey. Heard again within 5 minutes, the rest of it or the whole picture sent
+MENU > PICTURE: D-STAR pictures received, kept in `\SHACKBOX\PICTURE\`. A
+picture sent by an Icom radio, with voice or with TX ALL, is drawn part by
+part as it comes in, with who sent it to whom, its size, its quality and how
+much of it is here; it is kept as `DVPnnnnn.JPG` when the call ends, the parts
+not heard grey. Heard again within 5 minutes, the rest of it or the whole picture sent
 once more, the same file is completed. CAPTURE says which calls are also kept
 raw, for tests: FAST those with fast data (TX ALL), ANY those with slow data
 too; OFF keeps nothing, the pictures neither. Sending pictures is not built
-("not yet"). Status: **Tested on the radio**.
+("not yet").
+
+HISTORY shows the pictures kept, six at a time, the newest first, each with
+its sender, the time and how much of it was heard (▲, ▼ or the dial pick
+one; a touch on the one picked, or VIEW, opens it). In the viewer ZOOM goes
+from the whole picture (FIT) to 1x, 2x and 4x; a zoomed picture is moved with a
+finger, and the small frame in the corner shows which part is seen. ▲ and ▼
+go to the next file, CLOSE goes back.
+
+Status: receiving and keeping **Tested on the radio**; the live picture,
+HISTORY and ZOOM: PC-tested, radio check pending.
 
 #### GPS
 

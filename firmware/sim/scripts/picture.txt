@@ -1,0 +1,33 @@
+# MENU > PICTURE: an ID-52's picture coming in, the history, the viewer
+# with its zoom (from firmware/).
+#
+#   src/build/sim/shackbox-sim sim/scripts/picture.txt
+
+radio 145375000 DV
+wait 500
+ui open PICTURE
+wait 600
+shot pic01_listening.png
+dvraw src/tests/data/dvpic/id52_25.dvraw 0 50
+wait 200
+shot pic02_live.png
+dvraw src/tests/data/dvpic/id52_25.dvraw 50 100
+wait 500
+shot pic03_whole.png
+ui touch 440 45
+wait 1500
+shot pic04_history.png
+ui touch 440 90
+wait 1000
+shot pic05_view.png
+ui touch 440 90
+wait 800
+ui touch 440 90
+wait 800
+shot pic06_zoom.png
+drag 300 180 120 100
+wait 800
+shot pic07_moved.png
+ui touch 440 45
+wait 800
+shot pic08_back.png

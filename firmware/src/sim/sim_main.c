@@ -24,6 +24,8 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#include "picfile.h"
+#include "dstar.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "board.h"
@@ -545,6 +547,36 @@ int sim_command(char *line)
         return 0;
     if (same_text(argv[0], "fit") && argc == 2 && same_text(argv[1], "dots")) {
         sim_fit_dots();
+        return 0;
+    }
+    if (same_text(argv[0], "drag") && argc == 5) {    /* drag 200 120 80 60: a finger from here to there, in half a second */
+        int x = atoi(argv[1]), y = atoi(argv[2]), dx = atoi(argv[3]) - x, dy = atoi(argv[4]) - y;
+
+        ui_inject_put(INPUT_TOUCH, TOUCH_DOWN, 0, x, y);
+        for (int i = 1; i <= 10; i++) {
+            sim_run(50);
+            ui_inject_put(INPUT_TOUCH, TOUCH_MOVE, 0, x + dx * i / 10, y + dy * i / 10);
+        }
+        sim_run(50);
+        ui_inject_put(INPUT_TOUCH, TOUCH_UP, 0, x + dx, y + dy);
+        return 0;
+    }
+    if (same_text(argv[0], "dvraw") && argc == 4) {   /* dvraw FILE 0 40: a call PICTURE kept heard again, from % to % of it */
+        static uint8_t raw[1 << 20];
+        FILE *f = fopen(argv[1], "rb");
+        long len = f ? (long)fread(raw, 1, sizeof raw, f) : 0, from = atol(argv[2]), to = atol(argv[3]);
+
+        if (f)
+            fclose(f);
+        if (len < PIC_MAGIC_LEN || memcmp(raw, PIC_RAW_MAGIC, PIC_MAGIC_LEN)) {
+            fprintf(stderr, "sim: dvraw: not a RAW file: %s\n", argv[1]);
+            return -1;
+        }
+        for (long o = PIC_MAGIC_LEN; o + 2 <= len && o + 2 + raw[o + 1] <= len; o += 2 + raw[o + 1])
+            if (o * 100 >= from * len && o * 100 < to * len && dstar_tap && raw[o] != PIC_R_LOST) {
+                dstar_tap(raw[o], raw + o + 2, raw[o + 1]);
+                sim_run(20);
+            }
         return 0;
     }
     if (same_text(argv[0], "cptexts") && argc <= 2) {

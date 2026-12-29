@@ -859,22 +859,31 @@ REC_16_KHZ_MONO_WAV=16-kHz-Mono-WAV in %s. Wiedergabe: noch nicht
 # src/app/pic_ui.c
 PIC_ANY=ALLE
 PIC_PICTURE_NOTHING_TO_VIEW=BILD: nichts anzuzeigen
-PIC_X=%s %d x %d
-PIC_ICOM_S_PICTURE_FORMAT=Bilder werden als JPEG bewahrt, die Daten roh dazu
 PIC_VIEW=ANS.
 PIC_CAPTURE=ERFASSEN
-PIC_TX_LOCKED=TX gesperrt
+PIC_TX_LOCKED=noch nicht
 PIC_NOTHING_RECEIVED_YET=Noch nichts empfangen
-PIC_KEEPING=behalte
 PIC_RAW=roh
 PIC_NO_CARD_NOTHING_CAN=KEINE KARTE: nichts kann behalten werden
 PIC_CAPTURE_OFF=Erfassen aus
 PIC_RX_DATA_KEPT=RX %s: %s Daten, behalten
 PIC_RX_DATA=RX %s: %s Daten
-PIC_RX_PICTURE=RX %s: Bild, %d von %d Teilen
 PIC_LISTENING_FOR_D_STAR=Höre auf D-STAR-Daten
-PIC_CLOSE=SCHLIESSEN
+PIC_CLOSE=ZURÜCK
 PIC_CALLS_WITH_DATA_GO=Rufe mit Daten gehen nach %s (D-STAR-Modus)
+PIC_LIVE=LIVE
+PIC_HISTORY=VERLAUF
+PIC_ZOOM=ZOOM
+PIC_FIT=GANZ
+PIC_FROM=Von
+PIC_TO=An
+PIC_SIZE=Größe
+PIC_QUALITY=Qualität
+PIC_LOW=Niedrig
+PIC_STANDARD=Standard
+PIC_HIGH=Hoch
+PIC_RECEIVING=Empfang
+PIC_NO_MEMORY_TO_SHOW=Zu wenig Speicher zum Anzeigen: Bilder werden trotzdem bewahrt
 
 # src/app/dvmem_ui.c
 DVMEM_RPT_SEE_CARD_MD=%s: siehe docs/card.md für die Zeilen
