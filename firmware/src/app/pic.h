@@ -14,6 +14,13 @@
  * never touches the card. The ring, the frames kept and the list are
  * from the heap too, once (pic_init): the program image has no room.
  *
+ * An Icom picture in that data (dvpic.h), with voice or in fast data, is
+ * put together as its parts come and kept at the call's end as
+ * DVPnnnnn.JPG, whatever CAPTURE is but OFF; parts not heard are grey.
+ * One with parts missing stays in the heap a while (PICT_KEEP): the same
+ * picture in a later call, the rest of one cut in two or one sent again,
+ * fills them in, in the same file.
+ *
  * The viewer (PIC_VIEW, in the remote task too): a RAW file's sidecar
  * as text, or a baseline JPEG decoded by TJpgDec (LVGL's copy, MIT
  * compatible) straight to the size shown, never the whole picture in RAM:
@@ -28,7 +35,7 @@ enum { PIC_NONE, PIC_LOOK, PIC_VIEW, PIC_UNVIEW };
 enum { PIC_CAP_OFF, PIC_CAP_FAST, PIC_CAP_ANY };        /* what makes a call kept */
 enum { PIC_V_NONE, PIC_V_BUSY, PIC_V_IMAGE, PIC_V_TEXT, PIC_V_FAILED };
 
-#define PIC_LIST   24                   /* listed: the newest RAW files, then the JPEGs */
+#define PIC_LIST   24                   /* listed: the pictures received and the RAW files, newest first, then other JPEGs */
 #define PIC_VIEW_W 400                  /* the viewer's box */
 #define PIC_VIEW_H 224
 #define PIC_TEXT   1024                 /* a sidecar shown, at most */
@@ -49,6 +56,7 @@ struct pic_status {
     char from[16];                      /* "N0CALL /705", "" not heard */
     char name[13];                      /* being kept, or the last kept */
     uint32_t frames, fast_bytes, simple_bytes, bad_blocks, lost, file_bytes;
+    int parts, parts_all;               /* of the picture coming in; parts_all 0: none */
     int error;                          /* the last job's E_ code, 0 none */
     char note[64];                      /* what the last job came to */
     int n;                              /* files listed */

@@ -338,7 +338,7 @@ static void test_side(void)
     CHECK(has(t, "From: N0CALL /705?\r\nTo: CQCQCQ\r\n"));
     CHECK(has(t, "Time: 2026-12-15 12:34:56 UTC\r\n"));
     CHECK(has(t, "Fast data: 10 blocks, 208 bytes\r\n"));
-    CHECK(has(t, "not decoded"));
+    CHECK(has(t, "DVPnnnnn.JPG"));
     memset(&s, 0, sizeof s);
     n = pic_side_text(t, sizeof t, &s);
     CHECK(has(t, "From: unknown"));

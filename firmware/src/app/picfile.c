@@ -42,6 +42,16 @@ void pic_side_name(char *out, int n)
     format(out, 13, "RAW%05d.TXT", clamp_no(n));
 }
 
+int pic_dvp_number(const char *name)
+{
+    return number_of(name, "DVP", ".JPG");
+}
+
+void pic_dvp_name(char *out, int n)
+{
+    format(out, 13, "DVP%05d.JPG", clamp_no(n));
+}
+
 int pic_is_jpg(const char *name)
 {
     int n = (int)strlen(name);
@@ -252,9 +262,9 @@ int pic_side_text(char *out, int size, const struct pic_side *s)
     ADD("Fast data: %lu blocks, %lu bytes\r\n", (unsigned long)s->fast_blocks, (unsigned long)s->fast_bytes);
     ADD("Simple data: %lu bytes\r\n", (unsigned long)s->simple_bytes);
     ADD("Bad blocks: %lu\r\nRecords lost: %lu\r\n", (unsigned long)s->bad_blocks, (unsigned long)s->lost);
-    ADD("The picture inside is not decoded: Icom's picture format is not\r\n"
-        "publicly documented. This is the call as received, for analysis;\r\n"
-        "its record format: src/app/picfile.h in Open705.\r\n");
+    ADD("The call as received, for analysis; its record format:\r\n"
+        "src/app/picfile.h in ShackBox. A picture in it, sent by an Icom\r\n"
+        "radio, is kept beside it as DVPnnnnn.JPG.\r\n");
 #undef ADD
     if (n >= size)
         n = size - 1;

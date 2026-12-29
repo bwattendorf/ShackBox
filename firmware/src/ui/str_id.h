@@ -1195,6 +1195,7 @@ enum str_id {
     STR_PIC_CAPTURE_OFF,
     STR_PIC_RX_DATA_KEPT,
     STR_PIC_RX_DATA,
+    STR_PIC_RX_PICTURE,
     STR_PIC_LISTENING_FOR_D_STAR,
     STR_PIC_CLOSE,
     STR_PIC_CALLS_WITH_DATA_GO,
@@ -4159,7 +4160,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2848
+#define STR_N_BASE 2849
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5340,7 +5341,7 @@ enum str_id {
 #define STR_PIC_ANY_EN "ANY"
 #define STR_PIC_PICTURE_NOTHING_TO_VIEW_EN "PICTURE: nothing to view"
 #define STR_PIC_X_EN "%s %d x %d"
-#define STR_PIC_ICOM_S_PICTURE_FORMAT_EN "Icom's picture format is not documented: data kept raw"
+#define STR_PIC_ICOM_S_PICTURE_FORMAT_EN "Pictures are kept as JPEG, the data raw beside them"
 #define STR_PIC_VIEW_EN "VIEW"
 #define STR_PIC_CAPTURE_EN "CAPTURE"
 #define STR_PIC_TX_LOCKED_EN "not yet"
@@ -5352,6 +5353,7 @@ enum str_id {
 #define STR_PIC_CAPTURE_OFF_EN "Capture off"
 #define STR_PIC_RX_DATA_KEPT_EN "RX %s: %s data, kept"
 #define STR_PIC_RX_DATA_EN "RX %s: %s data"
+#define STR_PIC_RX_PICTURE_EN "RX %s: picture, %d of %d parts"
 #define STR_PIC_LISTENING_FOR_D_STAR_EN "Listening for D-STAR data"
 #define STR_PIC_CLOSE_EN "CLOSE"
 #define STR_PIC_CALLS_WITH_DATA_GO_EN "Calls with data go to %s (D-STAR mode)"
@@ -9503,6 +9505,7 @@ static const char *const lang_key_names[STR_N] = {
     "PIC_CAPTURE_OFF",
     "PIC_RX_DATA_KEPT",
     "PIC_RX_DATA",
+    "PIC_RX_PICTURE",
     "PIC_LISTENING_FOR_D_STAR",
     "PIC_CLOSE",
     "PIC_CALLS_WITH_DATA_GO",

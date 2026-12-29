@@ -266,6 +266,8 @@ void pic_ui_update(void)
         lv_snprintf(t, sizeof t, tr(STR_PIC_NO_CARD_NOTHING_CAN));
     else if (p.s.capture == PIC_CAP_OFF)
         lv_snprintf(t, sizeof t, tr(STR_PIC_CAPTURE_OFF));
+    else if (p.s.in_call && p.s.parts_all)
+        lv_snprintf(t, sizeof t, tr(STR_PIC_RX_PICTURE), p.s.from[0] ? p.s.from : "?", p.s.parts, p.s.parts_all);
     else if (p.s.in_call && p.s.capturing)
         lv_snprintf(t, sizeof t, tr(STR_PIC_RX_DATA_KEPT), p.s.from[0] ? p.s.from : "?", u);
     else if (p.s.in_call)
