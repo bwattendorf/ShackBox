@@ -6,6 +6,7 @@ volatile uint32_t rx_dsp_nb;
 volatile uint32_t rx_dsp_nr;
 volatile uint32_t rx_dsp_tpf;
 volatile uint32_t rx_dsp_mon;
+volatile uint32_t rx_dsp_notch, rx_dsp_peak, rx_dsp_tone;
 
 uint32_t rx_dsp_deemph_word(int us50)
 {
@@ -44,6 +45,23 @@ uint32_t rx_dsp_mon_word(int on, int level_pct)
     return RX_DSP_WORD << 24 | RX_DSP_MON << 16 | (on ? 0x8000u : 0u) | clip(level_pct, 0, 100);
 }
 
+uint32_t rx_dsp_notch_word(int on, int hz, int width)
+{
+    return RX_DSP_WORD << 24 | RX_DSP_NOTCH << 16 | (on ? 0x8000u : 0u) |
+           (width >= 0 && width <= 2 ? (uint32_t)width : 1u) << 12 | clip(hz, 100, 3500);
+}
+
+uint32_t rx_dsp_peak_word(int on, int width)
+{
+    return RX_DSP_WORD << 24 | RX_DSP_PEAK << 16 | (on ? 0x8000u : 0u) |
+           (width >= 0 && width <= 2 ? (uint32_t)width : 1u) << 12;
+}
+
+uint32_t rx_dsp_tone_word(int bass, int treble)
+{
+    return RX_DSP_WORD << 24 | RX_DSP_TONE << 16 | (clip(bass, -5, 5) & 0xFFu) << 8 | (clip(treble, -5, 5) & 0xFFu);
+}
+
 int rx_dsp_words(const struct rx_dsp *want, struct rx_dsp *sent, int resend, uint32_t *out)
 {
     int n = 0;
@@ -67,6 +85,18 @@ int rx_dsp_words(const struct rx_dsp *want, struct rx_dsp *sent, int resend, uin
     if (want->mon && (resend || want->mon != sent->mon)) {
         out[n++] = want->mon;
         sent->mon = want->mon;
+    }
+    if (want->notch && (resend || want->notch != sent->notch)) {
+        out[n++] = want->notch;
+        sent->notch = want->notch;
+    }
+    if (want->peak && (resend || want->peak != sent->peak)) {
+        out[n++] = want->peak;
+        sent->peak = want->peak;
+    }
+    if (want->tone && (resend || want->tone != sent->tone)) {
+        out[n++] = want->tone;
+        sent->tone = want->tone;
     }
     return n;
 }

@@ -9,6 +9,8 @@
                    shift, Hz (tpf.h)
      5D 03 vv vv   the transmit monitor, to the headphones: bit 15 on,
                    bits 7..0 the level, 0..100 % (mon.h)
+     5D 04 / 05 / 06 vv vv   the manual notch, the CW peak, bass and
+                   treble, for listening (rxf.h)
 
    An option not known here is left alone. Receive only: nothing here
    reaches the transmitter (tx.c) or the words that key the radio. */
@@ -20,6 +22,9 @@
 #define RXOPT_DEEMPH 0x01       /* kk: WFM's de-emphasis */
 #define RXOPT_TPF    0x02       /* kk: RTTY's twin peak filter (tpf.h) */
 #define RXOPT_MON    0x03       /* kk: the transmit monitor (mon.h) */
+#define RXOPT_NOTCH  0x04       /* kk: the manual notch (rxf.h) */
+#define RXOPT_PEAK   0x05       /* kk: the CW peak (rxf.h) */
+#define RXOPT_TONE   0x06       /* kk: bass and treble (rxf.h) */
 
 void rxopt_word(int w);
 

@@ -75,7 +75,8 @@ static void every_page_opens(void)
                                        P_METER, P_SWR, P_MPAD, P_AUDIO, P_REC, P_CS, P_DVMEM, P_REPLY,
                                        P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE,
                                        P_AWARDSEL,      /* opened from SET > Function's Awards to Flag row */
-                                       P_KEYSET };      /* MENU 1's VOICE tile in CW (upstream's KEYER) */
+                                       P_KEYSET,
+                                       P_FILTERS };     /* FUNCTION > FILTERS; MENU 1's VOICE tile in CW (upstream's KEYER) */
 
     for (int p = P_NONE + 1; p < P_N; p++) {
         int found = 0;
@@ -385,7 +386,7 @@ static void open_by_name(void)
 {
     static const enum page touchable[] = { P_MENU1, P_MENU2, P_MENU3, P_SET, P_QUICK, P_DIGI, P_GPS, P_MEM,
                                            P_SCAN, P_METER, P_SWR, P_MPAD, P_AUDIO, P_REC, P_CS, P_DVMEM,
-                                           P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE, P_AWARDSEL, P_KEYSET };
+                                           P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE, P_AWARDSEL, P_KEYSET, P_FILTERS };
     char low[48];
     int digi, n = 0;
 

@@ -4,6 +4,7 @@
 #include "rx.h"
 #include "rxopt.h"
 #include "mon.h"
+#include "rxf.h"
 #include "tpf.h"
 
 void rxopt_word(int w)
@@ -16,4 +17,10 @@ void rxopt_word(int w)
     tpf_word(v);
   else if (kk == RXOPT_MON)
     mon_word(v);
+  else if (kk == RXOPT_NOTCH)
+    rxf_notch_word(v);
+  else if (kk == RXOPT_PEAK)
+    rxf_peak_word(v);
+  else if (kk == RXOPT_TONE)
+    rxf_tone_word(v);
 }

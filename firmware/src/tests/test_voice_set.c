@@ -921,7 +921,7 @@ static void test_tpf(void)
  * never touches Transmit, the power or PTT */
 static void test_monitor(void)
 {
-    struct rx_dsp want = { -1, 0, 0, 0, 0 }, sent = { -1, 0, 0, 0, 0 };
+    struct rx_dsp want = { .deemph50 = -1 }, sent = { .deemph50 = -1 };
     uint32_t w[RX_DSP_MAX_WORDS];
     struct settings s;
     int m;
@@ -973,6 +973,15 @@ static void test_monitor(void)
     want.nb = 0x24077F80u;
     want.nr = 0x46000004u;
     want.tpf = 0x5D0200AAu;
+    want.notch = rx_dsp_notch_word(1, 1000, 2);
+    want.peak = rx_dsp_peak_word(1, 0);
+    want.tone = rx_dsp_tone_word(-3, 5);
+    CHECK_EQ(want.notch, 0x5D04A3E8u);
+    CHECK_EQ(want.peak, 0x5D058000u);
+    CHECK_EQ(want.tone, 0x5D06FD05u);
+    CHECK_EQ(rx_dsp_notch_word(0, 99, 7), 0x5D041064u);         /* held; a width not known is MID */
+    CHECK_EQ(rx_dsp_notch_word(1, 9000, 0), 0x5D048DACu);
+    CHECK_EQ(rx_dsp_tone_word(-9, 9), 0x5D06FB05u);
     CHECK_EQ(rx_dsp_words(&want, &sent, 1, w), RX_DSP_MAX_WORDS);
     for (int i = 0; i < RX_DSP_MAX_WORDS; i++)     /* only the receive options' words */
         CHECK(w[i] >> 24 == RX_DSP_WORD || w[i] >> 24 == RX_DSP_NB_WORD || w[i] >> 24 == RX_DSP_NR_WORD);

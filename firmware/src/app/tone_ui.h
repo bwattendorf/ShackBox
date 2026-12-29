@@ -3,8 +3,8 @@
  *                        TONE CONTROL/TBW
  *   SSB RX HPF        [ - ]   300 Hz  [ + ]
  *   SSB RX LPF        [ - ]  2400 Hz  [ + ]
+ *   RX Bass/Treble    [ FILTERS ]   (filter_ui.h)
  *   Passband now      USB: 300 .. 2400 Hz
- *   RX Bass/Treble    not yet: no EQ in the audio path
  *   AM/FM HPF/LPF     not yet: SSB only
  *   TX Bass/Treble    not yet: TX not bench-checked
  *   TX Bandwidth      in SET > Voice Modes

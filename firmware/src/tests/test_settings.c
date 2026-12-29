@@ -3936,7 +3936,11 @@ static void test_job_block(void)
     CHECK_EQ((int)sizeof ((struct settings *)0)->scope_look, 7);
     CHECK_EQ((int)offsetof(struct settings, split_xband), AT + 27);
     AT_JOB(08);
-    AT_JOB(09);
+    /* job 09's line: the FILTERS page's (app/rx_filter.h) */
+    CHECK_EQ((int)offsetof(struct settings, rxf_notch), AT + 32);
+    CHECK_EQ((int)offsetof(struct settings, rxf_flags), AT + 33);
+    CHECK_EQ((int)offsetof(struct settings, rxf_tone), AT + 34);
+    CHECK_EQ((int)offsetof(struct settings, pad_j09r), AT + 35);
     AT_JOB(10);
     /* job 11 (app/aprs_map_card.c) took its line: the map behind the radar */
     CHECK_EQ((int)offsetof(struct settings, aprs_map), AT + 40);

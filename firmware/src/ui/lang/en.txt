@@ -862,9 +862,17 @@ SETUP_CARD_TEXT_OK=ShackBox reads and writes this card: settings, logs, maps and
 SETUP_CARD_TEXT_NONE=No SD card. ShackBox keeps its settings, logs and apps on the card. Put one in and restart.
 SETUP_CARD_TEXT_BAD=The card is in but settings could not be saved. Try another card: a fake or failing card loses logs.
 
+# src/app/filter_ui.c
+FILTER_TITLE=FILTERS
+FILTER_AUTO_NOTCH=AUTO NOTCH
+FILTER_CW_PEAK=CW PEAK
+FILTER_BASS=BASS
+FILTER_TREBLE=TREBLE
+FILTER_FLAT=FLAT
+FILTER_NOT_HERE=Not in this mode
+
 # src/app/tone_ui.c
 TONE_RX_BASS_TREBLE=RX Bass/Treble
-TONE_NOT_YET_NO_EQ=not yet: no EQ in the audio path
 TONE_AM_FM_HPF_LPF=AM/FM HPF/LPF
 TONE_NOT_YET_SSB_ONLY=not yet: SSB only
 TONE_TX_BASS_TREBLE=TX Bass/Treble

@@ -56,8 +56,9 @@ and the radio. The order is a proposal; Bruce decides.
    settings (#128): SCOPE SET; a look on the radio
 3. BUILT 2026-12-28: DV DASHBOARD (#144), who is talking in large letters and
    the last four heard; a look on the radio with real calls
-4. Receive filters: noise reduction, manual notch, CW peak, bass and treble,
-   a FILTER page
+4. BUILT 2026-12-28: receive filters (#145): stronger noise reduction, manual
+   notch, CW peak, bass and treble, the FILTERS page, and NOTCH AUTO, which did
+   nothing before (#159); to be listened to on a radio, `dsp load` looked at
 5. Transmit audio page: bass and treble, bandwidth: bench
 5b. BUILT 2026-12-28 (discussion 139, EA5SW): cross-band split 2 m / 70 cm,
    OFF by default, with TRACK. Before it is called supported: transmit bench

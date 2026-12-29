@@ -282,6 +282,7 @@ const char *menu_nav_name(enum page p)
         [P_NETVOICE] = "NET VOICE",
         [P_TUNER] = "TUNER",
         [P_AWARDSEL] = "AWARDS FLAG",
+        [P_FILTERS] = "FILTERS",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

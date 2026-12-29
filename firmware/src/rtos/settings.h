@@ -809,7 +809,12 @@ struct settings {
     uint8_t scope_look[7];                /* 992..998: SLK_*, a byte each; 0 as it always was */
     uint8_t split_xband;                  /* 999: cross-band split (txfreq.h): 0x5A ON, 0x5B TRACK, else OFF */
     uint8_t pad_j08[4];                   /* 1000..1003: job 08 */
-    uint8_t pad_j09[4];                   /* 1004..1007: job 09 */
+    /* 1004..1007: the FILTER page's listening filters (app/rx_filter.h);
+     * all 0, as every file before it: OFF, 1000 Hz, MID, flat */
+    uint8_t rxf_notch;                    /* 1004: the manual notch's pitch / 20 Hz, 5..175; else 1000 Hz */
+    uint8_t rxf_flags;                    /* 1005: RXF_F_* */
+    uint8_t rxf_tone;                     /* 1006: bass + 6 in the high nibble, treble + 6 in the low; else 0 */
+    uint8_t pad_j09r;                     /* 1007: reserved (0) */
     uint8_t pad_j10[4];                   /* 1008..1011: job 10 */
     /* 1012..1015: job 11 (the APRS map, app/aprs_map_card.c) */
     uint8_t aprs_map;                     /* 1012: the APRS page opens on: 1 its map, anything else the list */

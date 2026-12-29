@@ -2,15 +2,17 @@
  * runs it, on made-up 48 kHz audio as a receive machine's AGC leaves it.
  *
  * Checked:
- *   - a tone in noise (700 Hz, noise low-passed to 3 kHz, 0 dB SNR in
- *     that band): the SNR (the tone's power against the rest, after 1 s
- *     to adapt) rises with the level: more than 2 dB at stock's default 4,
- *     more than 6 dB at 15, never down, and level 15 better than level 4;
+ *   - noise alone (low-passed to 3 kHz), after 1 s: turned down 8 dB or more
+ *     at stock's default level 4, 16 dB or more at 15;
+ *   - Morse (700 Hz keyed at 20 words a minute) in that noise, 10 dB: at
+ *     least 1 dB cleaner at 4 (its edges softened by the 21 ms window
+ *     counted against it), the tone within 1.5 dB;
  *   - a speech-like sound (a voiced sound: 20 harmonics of a gliding
  *     110..150 Hz pitch, formant-shaped, syllables 4 a second), no noise:
- *     not destroyed: at level 4 the output follows the input (correlation
- *     above 0.95 at the best lag) within 1.5 dB of its power, at level 15
- *     correlation above 0.8, within 4 dB;
+ *     correlation with the input above 0.95 at the best lag at levels 4 and
+ *     15, within 1.5 dB of its power; in noise at 5 dB, never pausing,
+ *     2 dB cleaner at both;
+ *   - silence, then a loud start: finite, and none louder than it came;
  *   - the words: 46 00 00 LL sets the level (above 15: 15), the 00 word's
  *     bit 13 turns it on and off, and on again starts afresh.
  * The figures are printed. */
@@ -22,7 +24,7 @@
 #include "../dsp/nr.c"
 
 #define RATE  48000.0
-#define LEN   (3 * 48000)
+#define LEN   (4 * 48000)
 #define FROM  48000                     /* measured after 1 s */
 
 static float in[LEN], out[LEN];
@@ -49,58 +51,22 @@ static void run(int level)
         out[n] = nr_frame(in[n]);
 }
 
-/* the tone's power and the rest's in @x after FROM (the tone fitted) */
-static double snr(const float *x, double hz)
+static double power(const float *x)
 {
-    double ci = 0.0, cq = 0.0, t, r = 0.0;
+    double p = 0.0;
 
-    for (int n = FROM; n < LEN; n++) {
-        double w = 2.0 * M_PI * hz * n / RATE;
-
-        ci += x[n] * cos(w);
-        cq += x[n] * sin(w);
-    }
-    ci *= 2.0 / (LEN - FROM);
-    cq *= 2.0 / (LEN - FROM);
-    for (int n = FROM; n < LEN; n++) {
-        double w = 2.0 * M_PI * hz * n / RATE, e = x[n] - ci * cos(w) - cq * sin(w);
-
-        r += e * e;
-    }
-    t = 0.5 * (ci * ci + cq * cq);
-    return db(t / (r / (LEN - FROM)));
+    for (int n = FROM; n < LEN; n++)
+        p += (double)x[n] * x[n];
+    return p / (LEN - FROM);
 }
 
-static void test_tone_in_noise(void)
-{
-    struct lp band;
-    double s_in, s0, s4, s15;
-
-    srand(705);
-    lp_design(&band, 3000.0f);
-    for (int n = 0; n < LEN; n++)
-        in[n] = 0.1f * (float)sin(2.0 * M_PI * 700.0 * n / RATE) + lp_run(&band, (float)(0.1 * 0.7071 * gauss() * 2.83));
-    s_in = snr(in, 700.0);
-    run(0);
-    s0 = snr(out, 700.0);
-    run(4);
-    s4 = snr(out, 700.0);
-    run(15);
-    s15 = snr(out, 700.0);
-    printf("tone in noise: SNR in %.1f dB; out level 0 %.1f, level 4 %.1f, level 15 %.1f dB\n", s_in, s0, s4, s15);
-    CHECK(s0 >= s_in - 0.3);
-    CHECK(s4 - s_in > 2.0);
-    CHECK(s15 - s_in > 6.0);
-    CHECK(s15 > s4);
-}
-
-/* the best normalised correlation of out with in over lags 0..400, and
+/* the best normalised correlation of out with in over lags 0..1800, and
  * the power ratio, dB */
 static void follow(double *corr, double *pdb)
 {
     double best = -1.0, pi = 0.0, po = 0.0;
 
-    for (int lag = 0; lag <= 400; lag++) {
+    for (int lag = 0; lag <= 1800; lag += 2) {
         double xy = 0.0, xx = 0.0, yy = 0.0;
 
         for (int n = FROM; n < LEN; n++) {
@@ -117,6 +83,60 @@ static void follow(double *corr, double *pdb)
     }
     *corr = best;
     *pdb = db(po / pi);
+}
+
+/* the output's part that follows the clean sound against the rest, dB */
+static double cleaner(double corr)
+{
+    return db(corr * corr / (1.0 - corr * corr));
+}
+
+static void noise(float g)
+{
+    struct lp band;
+
+    lp_design(&band, 3000.0f);
+    for (int n = 0; n < LEN; n++)
+        in[n] = lp_run(&band, g * (float)gauss());
+}
+
+static void test_noise_alone(void)
+{
+    double p, p4, p15;
+
+    srand(705);
+    noise(0.2f);
+    p = power(in);
+    run(4);
+    p4 = db(power(out) / p);
+    run(15);
+    p15 = db(power(out) / p);
+    printf("noise alone: level 4 %+.1f dB, level 15 %+.1f dB\n", p4, p15);
+    CHECK(p4 < -8.0);
+    CHECK(p15 < -16.0);
+}
+
+static void test_morse(void)
+{
+    double c, p, pc = 0.0, g;
+    int unit = 48000 * 60 / 1000;       /* 20 words a minute */
+
+    for (int n = 0; n < LEN; n++) {     /* di dah, di dah */
+        int u = n / unit % 8;
+
+        clean[n] = u == 0 || (u >= 2 && u <= 4) ? 0.1 * sin(2.0 * M_PI * 700.0 * n / RATE) : 0.0;
+        if (n >= FROM)
+            pc += clean[n] * clean[n] / (LEN - FROM);
+    }
+    noise(1.0f);
+    g = sqrt(pc / power(in) / 10.0);
+    for (int n = 0; n < LEN; n++)
+        in[n] = (float)(clean[n] + g * in[n]);
+    run(4);
+    follow(&c, &p);
+    printf("Morse at 10 dB: level 4 %.1f dB, power %+.2f dB\n", cleaner(c), p);
+    CHECK(cleaner(c) > 11.0);
+    CHECK(fabs(p) < 1.5);
 }
 
 static void test_speech_like(void)
@@ -146,20 +166,51 @@ static void test_speech_like(void)
     printf("speech-like: level 4 correlation %.3f, power %+.2f dB; level 15 %.3f, %+.2f dB\n", c4, p4, c15, p15);
     CHECK(c4 > 0.95);
     CHECK(fabs(p4) < 1.5);
-    CHECK(c15 > 0.8);
-    CHECK(fabs(p15) < 4.0);
+    CHECK(c15 > 0.95);
+    CHECK(fabs(p15) < 1.5);
+    noise(1.0f);
+    p4 = 0.0;
+    for (int n = FROM; n < LEN; n++)
+        p4 += clean[n] * clean[n] / (LEN - FROM);
+    p4 = sqrt(p4 / power(in) / 3.162);
+    for (int n = 0; n < LEN; n++)
+        in[n] = (float)(clean[n] + p4 * in[n]);
+    run(4);
+    follow(&c4, &p4);
+    run(15);
+    follow(&c15, &p15);
+    printf("speech-like at 5 dB: level 4 %.1f dB, level 15 %.1f dB\n", cleaner(c4), cleaner(c15));
+    CHECK(cleaner(c4) > 7.0);
+    CHECK(cleaner(c15) > 7.0);
+}
+
+static void test_start(void)
+{
+    float most = 0.0f;
+    int bad = 0;
+
+    for (int n = 0; n < LEN; n++)
+        in[n] = n < LEN / 2 ? 0.0f : 0.9f * (float)sin(2.0 * M_PI * 1000.0 * n / RATE);
+    run(15);
+    for (int n = 0; n < LEN; n++) {
+        bad += !isfinite(out[n]);
+        most = fabsf(out[n]) > most ? fabsf(out[n]) : most;
+    }
+    printf("silence, then 0.9: at most %.2f\n", most);
+    CHECK_EQ(bad, 0);
+    CHECK(most < 1.1f && most > 0.5f);
 }
 
 static void test_words(void)
 {
     nr_word(0x46000004);
-    CHECK(fabsf(gmix - 5.0f / 16.0f) < 1e-6f);
+    CHECK(fabsf(floor_g - 0.316228f) < 1e-5f);
     nr_word(0x4600000F);
-    CHECK(fabsf(gmix - 1.0f) < 1e-6f);
+    CHECK(fabsf(floor_g - 0.047315f) < 1e-5f);
     nr_word(0x46000020);                /* above 15: 15 */
-    CHECK(fabsf(gmix - 1.0f) < 1e-6f);
+    CHECK(fabsf(floor_g - 0.047315f) < 1e-5f);
     nr_word(0x46000000);
-    CHECK(fabsf(gmix - 1.0f / 16.0f) < 1e-6f);
+    CHECK(fabsf(floor_g - 0.630957f) < 1e-5f);
     nr_on = 0;
     nr_funcs(0x00404106);               /* NB only */
     CHECK_EQ(nr_on, 0);
@@ -167,16 +218,18 @@ static void test_words(void)
     CHECK_EQ(nr_on, 1);
     nr_funcs(0x00C00106);               /* transmitting */
     CHECK_EQ(nr_on, 0);
-    /* on again: the predictor starts from nothing */
-    w[3] = 1.0f;
+    /* on again: from nothing */
+    sig[3] = 1.0f;
     nr_funcs(0x00402106);
-    CHECK(w[3] == 0.0f);
+    CHECK(sig[3] == 0.0f);
 }
 
 int main(void)
 {
-    test_tone_in_noise();
+    test_noise_alone();
+    test_morse();
     test_speech_like();
+    test_start();
     test_words();
     return check_done("test_nr");
 }

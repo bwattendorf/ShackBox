@@ -23,6 +23,7 @@
 #include "../dsp/filt.c"
 #include "../dsp/tpf.c"
 #include "../dsp/mon.c"
+#include "../dsp/rxf.c"
 #include "../dsp/rxopt.c"
 
 #define LEN   (2 * 48000)

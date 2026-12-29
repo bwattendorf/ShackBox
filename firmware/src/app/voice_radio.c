@@ -5,6 +5,7 @@
 #include "radio.h"
 #include "radio_region.h"
 #include "rx_dsp.h"
+#include "rx_filter.h"
 #include "settings.h"
 #include "tx_guard.h"
 #include "voice_radio.h"
@@ -40,6 +41,7 @@ static void rx_dsp_options(const struct settings *s)
     rx_dsp_tpf = rx_dsp_tpf_word(s->multi_saved && s->tpf == 1, dig_cfg_rtty_shift_hz(s));
     /* the transmit monitor: SET > Voice Modes' MON, MULTI > MONITOR's level */
     rx_dsp_mon = rx_dsp_mon_word(voice_set_monitor(s), voice_set_monitor_level(s));
+    rx_filter_want(s);                          /* the FILTERS page's notch, CW peak, bass and treble */
 }
 
 void voice_radio_keep(const struct settings *s)

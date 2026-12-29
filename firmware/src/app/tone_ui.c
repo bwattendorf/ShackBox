@@ -18,7 +18,6 @@
 
 /* stock's other items, and why they are not here */
 static const uint16_t not_yet[][2] = {
-    { STR_TONE_RX_BASS_TREBLE, STR_TONE_NOT_YET_NO_EQ },
     { STR_TONE_AM_FM_HPF_LPF, STR_TONE_NOT_YET_SSB_ONLY },
     { STR_TONE_TX_BASS_TREBLE, STR_TONE_NOT_YET_TX_NOT },
     { STR_TONE_TX_BANDWIDTH, STR_TONE_TBW_WHERE },  /* SSB TBW: SET > Voice Modes (voice_ui.c) */
@@ -62,6 +61,12 @@ static void on_step(lv_event_t *e)
     s.ssb_hpf = (uint8_t)(hpf / PASSBAND_STEP);
     s.ssb_lpf = (uint8_t)(lpf / PASSBAND_STEP);
     settings_set(&s);
+}
+
+static void on_filters(lv_event_t *e)
+{
+    (void)e;
+    menu_ui_show(P_FILTERS);
 }
 
 static lv_obj_t *key(int x, int y, int w, int h, lv_event_cb_t cb, intptr_t id, const char *name)
@@ -108,6 +113,9 @@ void tone_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     t.hpf = stepper(y, tr(STR_TONE_SSB_RX_HPF), K_HPF_DOWN, K_HPF_UP);
     y += ROW_H;
     t.lpf = stepper(y, tr(STR_TONE_SSB_RX_LPF), K_LPF_DOWN, K_LPF_UP);
+    y += ROW_H;
+    label(y, tr(STR_TONE_RX_BASS_TREBLE), UI_DIM);
+    key(VAL_X, y, 194, KEY_H, on_filters, 0, tr(STR_FILTER_TITLE));
     y += ROW_H;
     label(y, tr(STR_TONE_PASSBAND_NOW), UI_DIM);
     t.now = ui_text(root, &ui_font_semi_14, UI_FG, "");

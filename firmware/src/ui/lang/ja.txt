@@ -872,9 +872,17 @@ SETUP_CARD_TEXT_OK=ShackBoxはこのカードを読み書きします: 設定、
 SETUP_CARD_TEXT_NONE=SDカードがありません。設定・ログ・アプリはカードに保存します。入れて再起動してください。
 SETUP_CARD_TEXT_BAD=カードはありますが設定を保存できませんでした。別のカードをお試しください: 偽物や不良カードはログを失います。
 
+# src/app/filter_ui.c
+FILTER_TITLE=フィルター
+FILTER_AUTO_NOTCH=オートノッチ
+FILTER_CW_PEAK=CWピーク
+FILTER_BASS=低音
+FILTER_TREBLE=高音
+FILTER_FLAT=フラット
+FILTER_NOT_HERE=このモードでは使えません
+
 # src/app/tone_ui.c
 TONE_RX_BASS_TREBLE=受信 低音/高音
-TONE_NOT_YET_NO_EQ=未対応: 音声経路にEQなし
 TONE_AM_FM_HPF_LPF=AM/FM HPF/LPF
 TONE_NOT_YET_SSB_ONLY=未対応: SSBのみ
 TONE_TX_BASS_TREBLE=送信 低音/高音

@@ -814,8 +814,14 @@ enum str_id {
     STR_SETUP_CARD_TEXT_OK,
     STR_SETUP_CARD_TEXT_NONE,
     STR_SETUP_CARD_TEXT_BAD,
+    STR_FILTER_TITLE,
+    STR_FILTER_AUTO_NOTCH,
+    STR_FILTER_CW_PEAK,
+    STR_FILTER_BASS,
+    STR_FILTER_TREBLE,
+    STR_FILTER_FLAT,
+    STR_FILTER_NOT_HERE,
     STR_TONE_RX_BASS_TREBLE,
-    STR_TONE_NOT_YET_NO_EQ,
     STR_TONE_AM_FM_HPF_LPF,
     STR_TONE_NOT_YET_SSB_ONLY,
     STR_TONE_TX_BASS_TREBLE,
@@ -4086,7 +4092,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2786
+#define STR_N_BASE 2792
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4898,8 +4904,14 @@ enum str_id {
 #define STR_SETUP_CARD_TEXT_OK_EN "ShackBox reads and writes this card: settings, logs, maps and apps live here."
 #define STR_SETUP_CARD_TEXT_NONE_EN "No SD card. ShackBox keeps its settings, logs and apps on the card. Put one in and restart."
 #define STR_SETUP_CARD_TEXT_BAD_EN "The card is in but settings could not be saved. Try another card: a fake or failing card loses logs."
+#define STR_FILTER_TITLE_EN "FILTERS"
+#define STR_FILTER_AUTO_NOTCH_EN "AUTO NOTCH"
+#define STR_FILTER_CW_PEAK_EN "CW PEAK"
+#define STR_FILTER_BASS_EN "BASS"
+#define STR_FILTER_TREBLE_EN "TREBLE"
+#define STR_FILTER_FLAT_EN "FLAT"
+#define STR_FILTER_NOT_HERE_EN "Not in this mode"
 #define STR_TONE_RX_BASS_TREBLE_EN "RX Bass/Treble"
-#define STR_TONE_NOT_YET_NO_EQ_EN "not yet: no EQ in the audio path"
 #define STR_TONE_AM_FM_HPF_LPF_EN "AM/FM HPF/LPF"
 #define STR_TONE_NOT_YET_SSB_ONLY_EN "not yet: SSB only"
 #define STR_TONE_TX_BASS_TREBLE_EN "TX Bass/Treble"
@@ -8976,8 +8988,14 @@ static const char *const lang_key_names[STR_N] = {
     "SETUP_CARD_TEXT_OK",
     "SETUP_CARD_TEXT_NONE",
     "SETUP_CARD_TEXT_BAD",
+    "FILTER_TITLE",
+    "FILTER_AUTO_NOTCH",
+    "FILTER_CW_PEAK",
+    "FILTER_BASS",
+    "FILTER_TREBLE",
+    "FILTER_FLAT",
+    "FILTER_NOT_HERE",
     "TONE_RX_BASS_TREBLE",
-    "TONE_NOT_YET_NO_EQ",
     "TONE_AM_FM_HPF_LPF",
     "TONE_NOT_YET_SSB_ONLY",
     "TONE_TX_BASS_TREBLE",

@@ -538,7 +538,6 @@ SETUP_DONE_TEXT=Senden ist AUS, bis Sie es einschalten (SET > Funktion > Senden)
 
 # src/app/tone_ui.c
 TONE_RX_BASS_TREBLE=RX Bass/Höhen
-TONE_NOT_YET_NO_EQ=noch nicht: kein EQ im Audiopfad
 TONE_NOT_YET_SSB_ONLY=noch nicht: nur SSB
 TONE_TX_BASS_TREBLE=TX Bass/Höhen
 TONE_NOT_YET_TX_NOT=noch nicht: TX nicht am Prüfstand geprüft

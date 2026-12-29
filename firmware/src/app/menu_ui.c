@@ -52,6 +52,7 @@
 #include "upd_ui.h"
 #include "conn_ui.h"
 #include "tone_ui.h"
+#include "filter_ui.h"
 #include "voice_ui.h"
 #include "audio_ui.h"
 #include "rec_ui.h"
@@ -1689,6 +1690,12 @@ static void build_tone(void)
 {
     pg.root = frame(0, tr(STR_MENU_TONE_CONTROL_TBW));
     tone_ui_build(pg.root, BAR_H, go_back);           /* its return: back to SET */
+}
+
+static void build_filters(void)
+{
+    pg.root = frame(0, tr(STR_FILTER_TITLE));
+    filter_ui_build(pg.root, BAR_H, go_back);         /* its return: to the radio */
 }
 
 static void build_voice(void)
@@ -4123,6 +4130,8 @@ void menu_ui_update(int dv)
             conn_ui_closed();
         if (pg.at == P_TONE)
             tone_ui_closed();
+        if (pg.at == P_FILTERS)
+            filter_ui_closed();
         if (pg.at == P_VOICE)
             voice_ui_closed();
         if (pg.at == P_MEM)
@@ -4248,6 +4257,8 @@ void menu_ui_update(int dv)
                 build_conn();
             else if (pg.at == P_TONE)
                 build_tone();
+            else if (pg.at == P_FILTERS)
+                build_filters();
             else if (pg.at == P_VOICE)
                 build_voice();
             else if (pg.at == P_MEM)
@@ -4372,6 +4383,8 @@ void menu_ui_update(int dv)
         conn_ui_update();
     if (pg.at == P_TONE)
         tone_ui_update();
+    if (pg.at == P_FILTERS)
+        filter_ui_update();
     if (pg.at == P_VOICE)
         voice_ui_update();
     if (pg.at == P_MEM)

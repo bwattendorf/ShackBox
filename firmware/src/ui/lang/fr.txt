@@ -538,7 +538,6 @@ SETUP_DONE_TEXT=L'émission est sur OFF jusqu'à ce que vous l'activiez (SET > F
 
 # src/app/tone_ui.c
 TONE_RX_BASS_TREBLE=RX Graves/Aigus
-TONE_NOT_YET_NO_EQ=pas encore : pas d'EQ dans le chemin audio
 TONE_NOT_YET_SSB_ONLY=pas encore : SSB seulement
 TONE_TX_BASS_TREBLE=TX Graves/Aigus
 TONE_NOT_YET_TX_NOT=pas encore : TX non vérifié au banc

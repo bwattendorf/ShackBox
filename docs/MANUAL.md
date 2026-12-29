@@ -1610,6 +1610,27 @@ with ANY (or BOTH, ALL), - and +, and **USE HEARD** (take the value from the
 last call heard). The transmit settings are below; a PTT sends them once Transmit is ON ("open, not bench-checked"). The last row opens [dPMR](#set--dv-modes--dpmr). Status: **PC-tested,
 radio check pending**.
 
+#### FILTERS
+
+**FUNCTION > FILTERS** (in FM: **SET > Tone Control/TBW > FILTERS**) puts
+everything that shapes the sound you hear on one page:
+
+- **NR**: noise reduction, ON or OFF, and its level, 0 to 15. Higher takes away
+  more noise. Turn it OFF for FT8 and other data modes.
+- **AUTO NOTCH**: finds a steady whistle and takes it out. SSB, AM and FM.
+- **NOTCH**: takes out one pitch that you set with **-** and **+** (hold to keep
+  going), 100 to 3500 Hz, wide, middle or narrow. SSB, CW and AM.
+- **CW PEAK**: lets the pitch you listen to through and turns the rest down,
+  320, 160 or 80 Hz wide. It follows CW PITCH. CW only.
+- **BASS** and **TREBLE**: -5 to +5, in every mode. **FLAT** sets both to 0.
+
+A row that does not work in the mode you are in is dim, and what you set there
+is kept. The notches, CW PEAK, BASS and TREBLE change only the speaker, the
+headphones and the Bluetooth headset: FT8 and the other decoders, the web page
+and USB audio keep the plain sound. These need this release's own
+`DSPPROG.BIN` on the card. Nothing here transmits. Status: **PC-tested only,
+radio check pending**.
+
 #### SET > Voice Modes
 
 ShackBox's own group: the AGC and the filter kept for each of LSB, USB, AM

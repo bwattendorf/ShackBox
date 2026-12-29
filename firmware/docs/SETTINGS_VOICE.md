@@ -42,7 +42,7 @@ ran on a radio.
 | NR on/off | SSB, AM, FM | FUNCTION | OFF | `vs_funcs` bit | voice_radio.c | - |
 | NR level | as NR | SET > Voice Modes, the NB row's NR LVL | 4 (46000004) | `vs_nr_level` (868) | voice_radio -> rx_dsp (stock's 46 word), dsp/nr.c | built on sharc-rx (docs/SHARC_RX.md); radio check pending |
 | Auto notch | SSB, AM | FUNCTION | OFF | `vs_funcs` bit | voice_radio.c | - |
-| Manual notch (position, width) | SSB, AM | none | - | no | - | not in our DSP: **laptop** |
+| Manual notch (position, width) | SSB, CW, AM | FUNCTION > FILTERS | OFF, 1000 Hz, MID | `rxf_notch`, `rxf_flags` | voice_radio.c | radio check pending |
 | NB/NR/notch at start | all | SET > Voice Modes | AS LEFT | `vs_funcs_start` (631) | voice_set.c | - |
 | WFM stereo / mono | WFM | SET > Voice Modes (new) | stereo (on the phones) | `vs_wfm_mono` (760) | voice_radio.c -> radio_wfm_mono (66 word bit 1); before: nothing set it | **BUILT here** |
 | WFM RDS line | WFM | SET > Function | ON | `rds_off` (306) | yes | - |
@@ -57,7 +57,8 @@ ran on a radio.
 | CTCSS / DCS tone (encode) | FM (TX) | FUNCTION > TONE (TONE / TSQL / DTCS), MULTI's TONE (the tone or code) | OFF, 88.5 Hz, 023 N | `tone_mode` 952, `tone_ctcss` 953, `tone_dcs` 954, `tone_dcs_inv` 956 | main.c -> radio_tone -> radio.c tone_send (5C word) -> dsp/tonesq.c, added after tx.c's speech low-pass | **BUILT** (branch ctcss, docs/TONE_SQUELCH.md); host-tested, bench check pending; never on data sounds |
 | Tone squelch (TSQL / DCS decode) | FM | the same (TSQL, DTCS) | OFF | the same bytes | dsp/tonesq.c on nfm.c's discriminator -> the S-meter word's bits 14..0 -> radio.c squelch() (tone_sql.c's gate: 150 ms to open, 200 ms to shut) | **BUILT** (branch ctcss); host-tested, check with another radio pending |
 | Repeater offset / duplex (DUP-/+) | FM | none (D-STAR has DV Repeater Monitor; memories/CHIRP drop offsets) | - | no | - | changes the transmit frequency: tx_guard band check; laptop, bench |
-| RX EQ (bass / treble) | SSB, AM, FM | Tone Control says "no EQ in the audio path" | - | no | - | needs a DSP EQ; cloud/presets builds the biquads (library) |
+| RX EQ (bass / treble) | all | FUNCTION > FILTERS | 0, 0 | `rxf_tone` | voice_radio.c | radio check pending |
+| CW peak filter | CW | FUNCTION > FILTERS | OFF, 160 Hz | `rxf_flags` | voice_radio.c | radio check pending |
 | TX EQ (incl. K9EID / Ragchew presets) | SSB, AM, FM (TX) | Tone Control says "not yet" | - | no | - | cloud/presets (library); firmware hook on the laptop, bench |
 
 ## Digital voice

@@ -16,6 +16,7 @@
 #include "../dsp/filt.c"
 #include "../dsp/mon.c"
 #include "../dsp/tpf.c"
+#include "../dsp/rxf.c"
 #include "../dsp/rxopt.c"
 
 static int deemph_seen = -1;

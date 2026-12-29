@@ -40,6 +40,8 @@
        rds.c    WFM's RDS subcarrier to baseband for the ARM (src/modes/rds.c)
        replay.c instant replay: the ARM's sound in place of the receive
                 audio (the 69 word)
+       rxf.c    the FILTER page's notch, CW peak, bass and treble (rxf.h)
+       anf.c    the auto notch (anf.h)
        rxopt.c  ShackBox's receive options, the 5D word (rxopt.h)
        nb.c     ShackBox's noise blanker, on the IQ (nb.h)
        nr.c     ShackBox's noise reduction, on the audio (nr.h)
@@ -67,6 +69,8 @@
 #include "replay.h"
 #include "cwkey.h"
 #include "rxopt.h"
+#include "rxf.h"
+#include "anf.h"
 #include "nb.h"
 #include "nr.h"
 #include "tpf.h"
@@ -369,8 +373,9 @@ static int probe_word(void)
 /* One command word from the ARM: its polls and version requests
    (status.c), the AF gain, the receiver's set-up and RF gain, the
    squelch, the scope's span, and our debugging words (7x, 6E); the NB's
-   24 word and the 00 word's NB bit (nb.h), NR's 46 word and NR bit (nr.h).
-   The others (notch, ... in docs/ic705/DSP.md) are not used yet. */
+   24 word and the 00 word's NB bit (nb.h), NR's 46 word and NR bit (nr.h),
+   the auto notch's bit (anf.h).
+   The others (docs/ic705/DSP.md) are not used. */
 static void command(int w)
 {
   int top = (w >> 24) & 0xFF;
@@ -462,6 +467,7 @@ static void command(int w)
     rf_txrx(w);
     nb_funcs(w);                /* bit 14: NB on (nb.h); read only */
     nr_funcs(w);                /* bit 13: NR on (nr.h); read only */
+    anf_funcs(w);               /* bit 12: the auto notch (anf.h); read only */
   }
   else
     receiver_word(w);
@@ -712,6 +718,23 @@ int main(void)
     v = a;
     if ((setup.mode == RX_FM || setup.mode == RX_FMN) && !side_test)
       l = r = v = nfm_voice(a);
+    /* the auto notch and the FILTER page's filters (ShackBox, anf.h,
+       rxf.h) on what is heard alone, v, l and r: the PC's slot and the
+       ARM's feed keep a. Never while transmitting. In WFM l and r are
+       stereo's; elsewhere both are v */
+    if (!transmitting && !loopback && !side_test) {
+      if (anf_on && setup.mode != RX_WFM && !RX_LINK(setup.mode))
+        l = r = v = anf_frame(v);
+      if (rxf_busy(setup.mode)) {
+        v = rxf_frame(v, 2, setup.mode, setup.bfo);
+        if (setup.mode == RX_WFM) {
+          l = rxf_frame(l, 0, setup.mode, setup.bfo);
+          r = rxf_frame(r, 1, setup.mode, setup.bfo);
+        } else {
+          l = r = v;
+        }
+      }
+    }
 
     /* the USB codec: both slots the same, mono (its right one is the
        PC's, its left the headset's; neither can be stereo, board.c) */

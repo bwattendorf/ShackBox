@@ -1092,7 +1092,7 @@ static void open_filter_popup(void)
  * DUP and REV after those (drivers/duplex.h): DUP steps SIMPLEX -> DUP- ->
  * DUP+ (saved), REV listens on the input. In FM TONE in COMP's place
  * (drivers/tone_sql.h): OFF -> TONE -> TSQL -> DTCS (saved) */
-enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_COMP, F_CALL, F_HISTORY, F_BKIN, F_SPLIT, F_DUP, F_REV, F_TONE, F_LOG, F_WX, F_AB, F_AEQB, F_COUNT };
+enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_COMP, F_CALL, F_HISTORY, F_BKIN, F_SPLIT, F_DUP, F_REV, F_TONE, F_LOG, F_WX, F_AB, F_AEQB, F_FILTERS, F_COUNT };
 static const uint16_t preamp_names[RADIO_PREAMPS] = { STR_RADIO_P_AMP1, STR_RADIO_P_AMP2, STR_RADIO_OFF, STR_RADIO_ATT };
 static int func_state[F_COUNT];         /* what the popup shows */
 static int func_tiles[UI_FUNC_MAX], func_n;     /* the popup's tiles: F_* */
@@ -1248,6 +1248,13 @@ static void func_item(int i, struct ui_func_item *it)
         it->on = false;
         return;
     }
+    if (i == F_FILTERS) {               /* opens the FILTERS page; keys nothing */
+        it->name = tr(STR_FILTER_TITLE);
+        it->enabled = true;
+        it->value = tr(STR_RADIO_OPEN);
+        it->on = false;
+        return;
+    }
     if (i == F_AB || i == F_AEQB) {     /* the two VFOs (vfo_ab.h); keys nothing */
         static char other[16];
         uint32_t hz = vfo_other_hz();
@@ -1289,6 +1296,10 @@ static void func_tapped(int tile)
     }
     if (i == F_LOG) {                   /* the entry card, filled from the radio; keys nothing */
         qso_offer_from_radio();
+        return;
+    }
+    if (i == F_FILTERS) {               /* the FILTERS page (closes the popup) */
+        menu_ui_show(P_FILTERS);
         return;
     }
     if (i == F_WX) {                    /* the WEATHER page (closes the popup) */
@@ -1408,6 +1419,8 @@ static void open_func_popup(void)
     func_tiles[func_n++] = F_AEQB;
     func_tiles[func_n++] = F_LOG;       /* last, so the other tiles keep their places */
     func_tiles[func_n++] = F_WX;        /* the WEATHER page shortcut */
+    if (func_n < UI_FUNC_MAX)           /* FM's popup is full: SET > Tone Control/TBW has the key too */
+        func_tiles[func_n++] = F_FILTERS;
     for (int t = 0; t < func_n; t++)
         func_item(func_tiles[t], &items[t]);
     ui_func_popup_open(items, func_n, where_text(), func_tapped);

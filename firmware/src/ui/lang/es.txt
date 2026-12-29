@@ -538,7 +538,6 @@ SETUP_DONE_TEXT=La transmisión está en OFF hasta que la active (SET > Función
 
 # src/app/tone_ui.c
 TONE_RX_BASS_TREBLE=RX Graves/Agudos
-TONE_NOT_YET_NO_EQ=aún no: sin EQ en la ruta de audio
 TONE_NOT_YET_SSB_ONLY=aún no: solo SSB
 TONE_TX_BASS_TREBLE=TX Graves/Agudos
 TONE_NOT_YET_TX_NOT=aún no: TX sin comprobar en banco
