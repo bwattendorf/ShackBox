@@ -119,11 +119,15 @@ the memory editor over USB (read, change, send); P.AMP off on NOAA and on 70 cm 
 comes back, the same after a transmission); the key beep in USB and in DMR;
 the standby beep after a DMR over; Bluetooth after an online update.
 
+D-PRS, APRS for D-STAR (Bruce 2026-12-29, #170): received positions already
+reach CLOCK and HAMCLOCK; to build: the APRS list and map (receive only), then
+sending our own, OFF by default, dummy load first.
+
 ## D. Bigger, proposed for rc.4 or later
 
 DMR through a repeater; satellite transmit (#27); VDL2; MeshCore; MSK144;
 HamClock web page (#25); where your signal went (#24); POTA/SOTA spots (waits
-for their yes); WIRES-X (#92); ISB transmit; FST4 app (GPL-3 from
+for their yes); ISB transmit; FST4 app (GPL-3 from
 WSJT-X: a card app of its own in the normal card download, its source in its
 own public repository, named in the open source statement; Bruce 2026-12-28); Japanese firmware 1.41; analog bridge; RS-BA1; Doom.
 
