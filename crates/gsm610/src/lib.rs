@@ -226,7 +226,7 @@ impl Default for Encoder {
 
 impl Encoder {
     /// A fresh encoder with all state zeroed (the GSM reset state).
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Encoder {
             z1: 0,
             l_z2: 0,
@@ -658,7 +658,7 @@ impl Default for Decoder {
 
 impl Decoder {
     /// A fresh decoder with all state zeroed (the GSM reset state).
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Decoder {
             lar_pp_prev: [0; 8],
             drp: [0; 120],

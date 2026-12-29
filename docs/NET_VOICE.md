@@ -25,7 +25,8 @@ people like about a one-screen chooser.
 
 Eight tiles (`enum nv_net`): D-STAR (DExtra), DMR, YSF, M17 — carried by the
 hotspot today — then P25, NXDN, AllStar and EchoLink. Each tile's readiness
-(`nv_ready_of`) is one of: ready; needs Wi-Fi; needs your callsign; needs
+(`nv_ready_of`; AllStar and EchoLink have a page, a login and an engine of
+their own, `app/as_ui.c` and `app/el_ui.c`, and share nothing with the rest) is one of: ready; needs Wi-Fi; needs your callsign; needs
 your DMR ID (DMR only); or not built yet. A ready tile is bright; one that
 needs something shows the short reason; a not-built tile is dimmed and a
 touch says "not built yet".

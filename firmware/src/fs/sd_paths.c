@@ -78,14 +78,14 @@ static const struct {
     [SDF_NETS]    = { NETS_FILE,     SDP_CONFIG, 0 },
     [SDF_NETVOICE] = { NETVOICE_FILE, SDP_CONFIG, 0 },
     [SDF_ALLSTAR] = { ALLSTAR_FILE,  SDP_CONFIG, 0 },
+    [SDF_ECHOLINK] = { ECHOLINK_FILE, SDP_CONFIG, 0 },
     [SDF_JS8INBOX] = { JS8_INBOX_FILE, SDP_CONFIG, 0 },
     [SDF_LOOKUP_TXT] = { LOOKUP_TXT_FILE, SDP_CONFIG, 0 },
     [SDF_MENU]    = { MENU_FILE,     SDP_CONFIG, 0 },
 };
 
 static uint32_t ready;                  /* bit k: kind k's new folder, after sdp_start */
-_Static_assert(SDF_FILES <= 32, "file_new has a bit a file");
-static volatile uint32_t file_new;      /* bit f: file f last found in its new folder */
+static volatile uint8_t file_new[SDF_FILES];   /* 1: file f last found in its new folder */
 
 static int bad_kind(int k)
 {
@@ -339,12 +339,10 @@ int sdp_file_kind(int f)
     return bad_file(f) ? -1 : file_tab[f].kind;
 }
 
-/* (only the remote task writes file_new, a word: the others only read it) */
+/* (only the remote task writes file_new, a byte a file: the others only read it) */
 static void found_at(int f, int is_new)
 {
-    uint32_t bit = 1u << f;
-
-    file_new = is_new ? file_new | bit : file_new & ~bit;
+    file_new[f] = is_new != 0;
 }
 
 int sdp_file_dir(int f, uint32_t *dir)
@@ -381,7 +379,7 @@ int sdp_file_path(int f, char *out, int size)
 {
     if (bad_file(f))
         return format(out, size, "?");
-    if (file_new >> f & 1)
+    if (file_new[f])
         return format(out, size, "%s\\%s\\%s", SDP_NEW_PATH, kinds[file_tab[f].kind].name, file_tab[f].name);
     return format(out, size, "%s\\%s", SDP_OLD_PATH, file_tab[f].name);
 }

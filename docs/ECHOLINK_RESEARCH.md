@@ -1,6 +1,8 @@
 # EchoLink on ShackBox: research (2026-12-24)
 
-Status: **research only, no code.** Written by a cloud session on branch
+Status: **built for rc.3 (2026-12-28), way 1 only** (issue #89): see "What was
+built, and where the byte layouts come from" next. The rest of this page is
+the research of 2026-12-24 as it was written then, by a cloud session on branch
 `cloud/echolink-research` for Bruce's EchoLink question (CLAUDE.md Ideas
 list, 2026-12-23): talk on EchoLink from the radio over Wi-Fi, the same two
 ways as AllStar (radio mic/speaker first, a handheld link node later,
@@ -16,6 +18,48 @@ third-party projects (prose only, no code), and the ETSI GSM Full Rate
 standard reference. Every line below is marked **[F]** (fact, with its
 source) or **[E]** (estimate or judgement, with the reasoning). Not legal
 advice; the owner decides anything with a licence or terms question.
+
+## What was built, and where the byte layouts come from (2026-12-28)
+
+**What it is.** MENU > DIGITAL > NET VOICE > EchoLink: the operator's own
+microphone and loudspeaker talk to one EchoLink station or conference over
+Wi-Fi. Nothing goes on the air, and nothing of it reaches another voice
+network, or comes from one: Access Policy item 4 forbids that, and Bruce
+decided on 2026-12-28 that ShackBox will not do it. The firmware holds to it
+in one place, `firmware/src/app/net_audio.c`: the PTT, the microphone and the
+loudspeaker are lent to one network at a time, sound of any other is dropped,
+and EchoLink does not start while the hotspot, Network Terminal or AllStar is
+linked, nor the hotspot while EchoLink is (`tests/test_net_audio.c`,
+`tests/test_el_run.c`, `tests/test_hs_e2e.c`).
+
+**Where the facts come from.** The layout of the directory's sign-in and list,
+and of the packets on UDP 5198 and 5199, is not published by EchoLink. We took
+it from the source of **`northidaholabs/qsolink`** (Apache-2.0, Copyright 2026
+Jim Coleman / North Idaho Labs, LLC, https://github.com/northidaholabs/qsolink),
+read on 2026-12-28: `linux/echolink-core/src/packets.rs`, `directory.rs`,
+`node.rs`, its README and its PROVENANCE.md.
+
+**What that means, plainly.** qsolink's PROVENANCE.md says that its authors
+learned those facts by reading SvxLink's `echolib`, which is GPL, and that they
+took facts only (byte values, field order, fixed texts, timings) and none of its
+code. So the facts reached us at second hand from a GPL program's source. We
+opened no GPL source ourselves, took facts only in our turn, and wrote our own
+code and our own tests; no line of qsolink's is in ShackBox. qsolink's notes
+also say it was tried on the live network on 2026-12-07 (sign-in, list, and the
+echo test both ways), which is why we trust the layouts.
+
+**Not proven yet.** All our tests run on a PC against a directory and a station
+that we made up from the same facts. Nothing of ours has been connected to
+EchoLink. The first contact is Bruce's, with their own account, on the radio.
+
+**Left out:** calls that come in, the EchoLink proxy and relay, the Speex codec
+that some stations use (the page says so), and any link to the air.
+
+**Good to know.** EchoLink's directory takes the password as plain text, as
+every EchoLink program sends it. If the contact opens but no voice comes, the
+router has to pass UDP 5198 and 5199 to the radio. The directory is told a
+version number that it knows ("3.38", or "3.40" in a contact); it is a number of
+the protocol, and does not say that this is EchoLink's own program.
 
 ## The short answer
 
@@ -320,6 +364,6 @@ subject to Bruce's decisions. Specifically:**
 | libgsm / "toast" documentation (reference impl, NOT copied) | https://www.cs.cmu.edu/Groups/AI/areas/speech/systems/gsm/0.html | GSM-FR parameters (8 kHz, 260 bits/33 bytes/20 ms); noted as a separate-copyright impl to avoid |
 
 ---
-*Research only. No code was written, nothing was connected to the EchoLink
+*As it stood on 2026-12-24: research only. No code was written, nothing was connected to the EchoLink
 network, and no GPL source was read. The owner decides the terms questions
 in section "Clear recommendation" before any implementation.*

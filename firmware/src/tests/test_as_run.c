@@ -12,7 +12,12 @@
  *    link and its password is wiped after. */
 #include "rtos.h"
 #include "lib.h"
+#include "../app/net_audio.c"
+#define now_ms as_now_ms
+#define lost as_lost
 #include "../app/as_run.c"
+#undef now_ms
+#undef lost
 
 struct gps_state gps;
 struct radio_tx_state radio_tx;
@@ -121,7 +126,7 @@ static void run(int t)
 static void mic(int samples, int16_t v)
 {
     for (int i = 0; i < samples; i++)
-        as_mic_sample(v);
+        na_mic_sample(v);
 }
 
 int main(void)
@@ -149,6 +154,9 @@ int main(void)
     nt_on = 1;
     CHECK_EQ(as_run_connect(2000), AS_RUN_TERMINAL);
     nt_on = 0;
+    CHECK(na_take(NA_ECHOLINK, 0));                     /* EchoLink is on: never both */
+    CHECK_EQ(as_run_connect(2000), AS_RUN_OTHER);
+    na_give(NA_ECHOLINK);
     CHECK(!radio_net_ptt && !as_run_on() && !u.opens && !host_tasks_made);
 
     /* CONNECT: the PTT is ours at once, before the link is up */
@@ -202,29 +210,29 @@ int main(void)
             ramp[i] = (int16_t)(f * AS_FRAME_SAMPLES + i);
         R->n.io.play(0, ramp, AS_FRAME_SAMPLES);
     }
-    CHECK_EQ(as_voc_pull(pcm, 0), 0);
+    CHECK_EQ(na_voc_pull(pcm, 0), 0);
     for (int i = 0; i < AS_FRAME_SAMPLES; i++)
         ramp[i] = (int16_t)(4 * AS_FRAME_SAMPLES + i);
     R->n.io.play(0, ramp, AS_FRAME_SAMPLES);
     for (int f = 0; f < 5; f++) {
         if (f)
-            CHECK_EQ(as_voc_pull(pcm, 100), 0);         /* the speaker's ring is full enough */
-        CHECK_EQ(as_voc_pull(pcm, 0), 1);
+            CHECK_EQ(na_voc_pull(pcm, 100), 0);         /* the speaker's ring is full enough */
+        CHECK_EQ(na_voc_pull(pcm, 0), 1);
         CHECK_EQ(pcm[0], f * AS_FRAME_SAMPLES);
         CHECK_EQ(pcm[AS_FRAME_SAMPLES - 1], f * AS_FRAME_SAMPLES + AS_FRAME_SAMPLES - 1);
     }
-    CHECK_EQ(as_voc_pull(pcm, 0), 0);
+    CHECK_EQ(na_voc_pull(pcm, 0), 0);
     R->n.io.play(0, ramp, AS_FRAME_SAMPLES);           /* a last one alone: played after a while */
-    CHECK_EQ(as_voc_pull(pcm, 0), 0);
+    CHECK_EQ(na_voc_pull(pcm, 0), 0);
     ms += 300;
-    CHECK_EQ(as_voc_pull(pcm, 0), 1);
+    CHECK_EQ(na_voc_pull(pcm, 0), 1);
     for (int f = 0; f < 100; f++)                       /* nobody pulls: bounded, counted */
         R->n.io.play(0, ramp, AS_FRAME_SAMPLES);
-    CHECK(R->pcm_wr - R->pcm_rd <= PCM_N && lost > 0);
+    CHECK(A->pcm_wr - A->pcm_rd <= PCM_N && lost > 0);
     radio_tx.on = 1;                                    /* the radio transmits: dropped */
-    CHECK_EQ(as_voc_pull(pcm, 0), 0);
+    CHECK_EQ(na_voc_pull(pcm, 0), 0);
     radio_tx.on = 0;
-    CHECK_EQ(R->pcm_wr - R->pcm_rd, 0);
+    CHECK_EQ(A->pcm_wr - A->pcm_rd, 0);
 
     /* datagrams: a hub's long list whole; the ring wraps */
     for (int i = 0; i < 40; i++) {

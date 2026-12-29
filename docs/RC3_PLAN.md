@@ -79,6 +79,11 @@ and the radio. The order is a proposal; Bruce decides.
    SPOT ME over the DX cluster, off by default, shown and asked before sending
    Also BUILT 2026-12-28, radio checks pending: one-touch bug report (#84), the
    battery's pack and condition (#86), System Check (#87)
+7b. BUILT 2026-12-28 (#89, from rc.4's list): EchoLink, the operator's own
+   microphone and speaker, never linked to another network. The first
+   connection is Bruce's, on the radio, with their own account
+7c. The card app kit for outside builders (SDK): the raw FM discriminator
+   (`kit_disc`), as our own POCSAG and AIS apps have it
 8. Winlink: the mail over Wi-Fi tried on a radio (Transmit OFF), after asking
    the Winlink team
 9. POCSAG: an alert when a page comes for your own address (offered to the
@@ -109,7 +114,7 @@ the standby beep after a DMR over; Bluetooth after an online update.
 
 DMR through a repeater; satellite transmit (#27); VDL2; MeshCore; MSK144;
 HamClock web page (#25); where your signal went (#24); POTA/SOTA spots (waits
-for their yes); EchoLink (#89); WIRES-X (#92); ISB transmit; FST4 app (own
+for their yes); WIRES-X (#92); ISB transmit; FST4 app (own
 repository); Japanese firmware 1.41; analog bridge; RS-BA1; Doom.
 
 ## E. Bench list for Bruce

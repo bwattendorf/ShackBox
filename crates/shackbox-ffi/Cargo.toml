@@ -107,6 +107,7 @@ p25p2 = { path = "../p25p2" }
 libm = "0.2"
 heardmap = { path = "../heardmap" }
 iax2 = { path = "../iax2" }
+echolink = { path = "../echolink" }
 cardcheck = { path = "../cardcheck" }
 wwv = { path = "../wwv" }
 ale = { path = "../ale" }

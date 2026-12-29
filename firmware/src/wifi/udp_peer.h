@@ -25,7 +25,7 @@
 
 #define UDP_PEER_MAX_OUT 304            /* bytes: the longest datagram sent (DMR Homebrew RPTC, 302) */
 #define UDP_PEER_MAX_IN  200            /* bytes: longer ones are dropped (a YSFD may be 200) */
-#define UDP_PEER_BIG_IN  1472           /* ... peer 3's: a hub's list of its nodes is one long IAX2 text */
+#define UDP_PEER_BIG_IN  1472           /* ... from peer 3 on: a hub's list of its nodes is one long IAX2 text */
 
 enum udp_peer_state {
     UDPP_CLOSED,        /* not asked for */
@@ -44,7 +44,7 @@ void udp_peer_open(const char *host, uint32_t ip, uint16_t port, uint16_t local_
 void udp_peer_close(void);
 /* the same for peer @k, 0..UDP_PEERS - 1 (0: the ones above and below).
  * udp_peer_open_n: 1, or 0 no memory for it (nothing asked) */
-#define UDP_PEERS 4                     /* 3: AllStar's (as_run.c) */
+#define UDP_PEERS 6                     /* 3: AllStar's (as_run.c); 4 and 5: EchoLink's (el_run.c) */
 int udp_peer_open_n(int k, const char *host, uint32_t ip, uint16_t port, uint16_t local_port, udp_peer_rx_fn rx);
 void udp_peer_close_n(int k);
 int udp_peer_send_n(int k, const void *p, int n);

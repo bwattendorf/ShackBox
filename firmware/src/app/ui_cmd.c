@@ -52,6 +52,7 @@
 #include "hotspot.h"
 #include "nt.h"
 #include "as_run.h"
+#include "el_run.h"
 #include "radio.h"
 #include "cw_key.h"
 #include "radio_region.h"
@@ -1103,6 +1104,8 @@ const struct remote_command ui_commands[] = {
     { "hotspot", "[unlock|lock|p25send on|off]", 0, "the hotspot (MENU > DV GW): the link, the calls, RF -> net and net -> RF, its stack and the heap; unlock|lock its RF TX bench lock; p25send on|off a handheld's P25 calls to a P25 reflector, not proven (both USB console, never saved) (hotspot.c)", cmd_hotspot },
     { "allstar", "[connect NODE|end]", 0,
       "AllStar (MENU > DIGITAL > NET VOICE): link this node to another over Wi-Fi, the PTT talks to it, never on the air; its state (as_run.c)", cmd_allstar },
+    { "echolink", "[find TEXT|connect CALL|end]", 0,
+      "EchoLink (MENU > DIGITAL > NET VOICE): find or call a station over Wi-Fi, the PTT talks to it, never on the air; its state (el_run.c)", cmd_echolink },
     { "netterm", "[on|off|unlock|lock]", 0,
       "Network Terminal (MENU > DV GW > TERM): the mic to the network over Wi-Fi, never on the air; unlock its TX (USB only, not saved, NOT tried on a radio) (nt.c)", cmd_netterm },
 #ifdef SBX_UPDATE                       /* make UPDATE=1 (src/Makefile) */

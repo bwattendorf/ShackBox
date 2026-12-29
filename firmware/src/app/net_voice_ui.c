@@ -3,6 +3,7 @@
  * no transmit key. */
 #include "net_voice_ui.h"
 #include "as_ui.h"
+#include "el_ui.h"
 
 #include "cfg_file.h"
 #include "hotspot.h"
@@ -117,6 +118,11 @@ static void on_net(lv_event_t *e)
     if (net == NV_ALLSTAR) {            /* its own view: its own server, login and audio */
         cfg_file_cancel();
         as_ui_open(p.root, p.top);
+        return;
+    }
+    if (net == NV_ECHOLINK) {
+        cfg_file_cancel();
+        el_ui_open(p.root, p.top);
         return;
     }
     inputs(&in, &s, &hs);
@@ -303,6 +309,12 @@ void net_voice_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
 /* ---- update ---- */
 
+/* its own server, login and audio, in a view of its own that says what it needs */
+static int own_view(int net)
+{
+    return net == NV_ALLSTAR || net == NV_ECHOLINK;
+}
+
 /* the network SETUP has (0 in the settings: D-STAR) */
 static const char *net_now(const struct settings *s)
 {
@@ -360,7 +372,12 @@ void net_voice_ui_update(void)
         as_ui_update();
         return;
     }
-    if (over) {                         /* back from AllStar's view: our file, if it was not read yet */
+    if (el_ui_is_open() || el_ui_saving()) {
+        over = 1;
+        el_ui_update();
+        return;
+    }
+    if (over) {                         /* back from AllStar's or EchoLink's view: our file, if it was not read yet */
         over = 0;
         p.shown = REDRAW;
         if (!p.loaded)
@@ -378,9 +395,9 @@ void net_voice_ui_update(void)
      * only when the name and it fit the tile; a dimmed tile shows the rest
      * (and a tap on it says why in plain words). */
     for (i = 0; i < NV_N; i++) {
-        enum nv_ready r = i == NV_ALLSTAR ? NV_READY : nv_ready_of(0, &in, i);
+        enum nv_ready r = own_view(i) ? NV_READY : nv_ready_of(0, &in, i);
         const char *name = nv_net_name(i);
-        const char *mark = r == NV_READY && i != NV_ALLSTAR && !nv_net_has_sound(i) ? tr(STR_NETVOICE_T_IDS) : ready_short(r);
+        const char *mark = r == NV_READY && !own_view(i) && !nv_net_has_sound(i) ? tr(STR_NETVOICE_T_IDS) : ready_short(r);
 
         if (mark[0] && (int)strlen(name) + 2 + (int)strlen(mark) <= NET_FIT)
             lv_snprintf(t, sizeof t, "%s  %s", name, mark);
@@ -456,11 +473,12 @@ void net_voice_ui_update(void)
 void net_voice_ui_closed(void)
 {
     as_ui_closed();
-    if (!as_ui_saving())
+    el_ui_closed();
+    if (!as_ui_saving() && !el_ui_saving())
         cfg_file_cancel();              /* the card buffer no longer lent */
 }
 
 int net_voice_ui_back(void)
 {
-    return as_ui_back();                /* AllStar's view over it */
+    return as_ui_back() || el_ui_back();        /* AllStar's or EchoLink's view over it */
 }

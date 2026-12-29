@@ -112,7 +112,8 @@ static void make_card(int fat32)
     warn_lines = 0;
     last_warn[0] = 0;
     ready = 0;                          /* a new start: sdp_start not run yet */
-    file_new = 0;
+    for (int f = 0; f < SDF_FILES; f++)
+        file_new[f] = 0;
 }
 
 /* the image back to its file, then fsck.fat on it: 1 if clean */
@@ -410,7 +411,8 @@ static void restart(void)
     hint = 2;                           /* fat.c's free-cluster search starts over, as at a power-on */
     CHECK_EQ(fat_mount(), 0);
     ready = 0;
-    file_new = 0;
+    for (int f = 0; f < SDF_FILES; f++)
+        file_new[f] = 0;
     warn_lines = 0;
     last_warn[0] = 0;
 }

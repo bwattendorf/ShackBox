@@ -48,6 +48,4 @@ void as_run_status(struct as_status *s)
     }
 }
 
-void as_mic_sample(int16_t s) { (void)s; }
-int as_voc_pull(int16_t *pcm, int ahead) { (void)pcm, (void)ahead; return 0; }
 int cmd_allstar(int argc, char **argv) { (void)argc, (void)argv; return 0; }

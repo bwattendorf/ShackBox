@@ -1,5 +1,9 @@
 # RC1 job 22 — EchoLink client (`crates/echolink`)
 
+> **Replaced on 2026-12-28.** The modules described here (rtp, rtcp, audio,
+> jitter, session, config) were guesses from public prose and are gone. What is
+> built now, and where its facts come from: `docs/ECHOLINK_RESEARCH.md`.
+
 Branch `cloud/rc1-22-echolink` from `cloud/b4-rc-next`. Cloud session, PC
 tests only; no radio, no firmware build, nothing connected to any network.
 Research base: `docs/ECHOLINK_RESEARCH.md` (Bruce's go is job 22 itself).

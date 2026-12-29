@@ -64,7 +64,7 @@ static void test_ready(void)
     struct nv_caps caps = { .built = NV_BUILT_HOTSPOT };
     struct nv_inputs in;
 
-    /* AllStar/EchoLink: not built; P25/NXDN link like the others */
+    /* AllStar/EchoLink: nothing of the hotspot's, a view of their own; P25/NXDN link like the others */
     CHECK_EQ(nv_ready_of(&caps, 0, NV_P25), NV_NEED_WIFI);
     CHECK_EQ(nv_ready_of(&caps, 0, NV_NXDN), NV_NEED_WIFI);
     CHECK_EQ(nv_ready_of(&caps, 0, NV_ALLSTAR), NV_NOT_BUILT);

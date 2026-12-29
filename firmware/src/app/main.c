@@ -124,7 +124,7 @@
 #include "web_kbd_lv.h"
 #include "hotspot.h"
 #include "nt.h"
-#include "as_run.h"
+#include "net_audio.h"
 #include "netcon.h"
 #include "web.h"
 #include "bbs.h"
@@ -537,7 +537,7 @@ static void audio_mono(int16_t s)
 static void probe_sample(int16_t s)
 {
     nt_mic_sample(s);                   /* MENU > DV GW > TERM, talking (nt.h) */
-    as_mic_sample(s);                   /* AllStar, talking (as_run.h) */
+    na_mic_sample(s);                   /* AllStar or EchoLink, talking (net_audio.h) */
     vmem_mic_sample(s);
     usb_tx_probe_sample(s);
 }

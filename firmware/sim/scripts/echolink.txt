@@ -1,0 +1,83 @@
+# EchoLink's view of NET VOICE (app/el_ui.c), sim/fake_echolink.c behind it:
+# refused while it is OFF, SETUP with a password typed on the radio, a
+# search, a contact, END.
+#
+#   src/build/sim/shackbox-sim sim/scripts/echolink.txt
+
+radio 14205000 USB
+wait 500
+ui open NET VOICE
+wait 600
+shot el01_net_voice.png
+ui touch 410 132
+wait 500
+shot el02_view.png
+ui touch 150 122
+wait 300
+shot el03_off.png
+wait 3000
+ui touch 390 209
+wait 400
+shot el04_setup.png
+ui touch 270 153
+wait 400
+shot el05_password.png
+ui touch 74 84
+wait 150
+ui touch 224 130
+wait 150
+ui touch 318 130
+wait 300
+ui touch 345 249
+wait 400
+ui touch 218 178
+wait 400
+shot el06_on.png
+ui touch 270 63
+wait 400
+shot el07_call.png
+ui touch 39 121
+wait 150
+ui touch 444 81
+wait 150
+ui touch 39 161
+wait 150
+ui touch 219 201
+wait 150
+ui touch 129 201
+wait 150
+ui touch 331 241
+wait 400
+shot el08_set.png
+ui touch 425 248
+wait 400
+ui touch 390 120
+wait 400
+ui touch 129 161
+wait 150
+ui touch 129 121
+wait 150
+ui touch 309 201
+wait 150
+ui touch 399 121
+wait 150
+ui touch 331 241
+wait 400
+shot el09_looking.png
+wait 1300
+shot el10_found.png
+ui touch 390 149
+wait 300
+shot el11_more.png
+ui touch 390 149
+wait 300
+ui touch 150 150
+wait 400
+shot el12_calling.png
+wait 1500
+shot el13_contact.png
+wait 2000
+shot el14_hearing.png
+ui touch 390 178
+wait 500
+shot el15_end.png

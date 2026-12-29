@@ -36,6 +36,7 @@
 #include "queue.h"
 #include "lib.h"
 #include "log.h"
+#include "net_audio.h"
 #include "remote.h"
 #include "settings.h"
 #include "call_rx.h"
@@ -1544,6 +1545,10 @@ void hotspot_link(int on)
         return;
     if (on && scout_run_running()) {   /* one receiver: Scout has it (scout_run.h) */
         LOGW("LINK refused: Scout is running");
+        return;
+    }
+    if (on && na_owner() == NA_ECHOLINK) {      /* never two voice networks at once (its access policy) */
+        LOGW("LINK refused: EchoLink is connected");
         return;
     }
     link_on = !!on;

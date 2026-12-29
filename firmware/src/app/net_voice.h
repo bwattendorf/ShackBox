@@ -16,9 +16,9 @@
 /* The voice networks the NET VOICE page lists. The first four are carried
  * by the hotspot/Network Terminal engine today (nv_net_hs); P25 and NXDN
  * have a tile and wait for the network side (cloud/b4-net-nxdn-p25), so the
- * build says which are ready (struct nv_caps); AllStar and EchoLink are
- * tiles only until their terms are settled (docs/ALLSTAR_TERMS.md,
- * docs/ECHOLINK_RESEARCH.md). */
+ * build says which are ready (struct nv_caps); AllStar and EchoLink have
+ * a view, a login and an engine of their own (as_ui.h, el_ui.h), and nothing
+ * of the hotspot's. */
 enum nv_net {
     NV_DSTAR,           /* D-STAR, DExtra reflector (hotspot HSN_DEXTRA) */
     NV_DMR,             /* DMR, Homebrew (HSN_DMR); needs a DMR ID */
@@ -26,8 +26,8 @@ enum nv_net {
     NV_M17,             /* M17 reflector (HSN_M17) */
     NV_P25,             /* P25 reflector (HSN_P25) */
     NV_NXDN,            /* NXDN reflector (HSN_NXDN): who is talking, no sound */
-    NV_ALLSTAR,         /* AllStar Link (not built: terms open) */
-    NV_ECHOLINK,        /* EchoLink (not built: research first) */
+    NV_ALLSTAR,         /* AllStar Link: as_run.h */
+    NV_ECHOLINK,        /* EchoLink: el_run.h, never joined to another network */
     NV_N
 };
 #define NV_BIT(n) (1u << (unsigned)(n))

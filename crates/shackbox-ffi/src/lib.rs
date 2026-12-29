@@ -42,6 +42,7 @@ pub mod eq_if;
 pub mod heard_if;
 pub mod hsnet_if;
 pub mod iax2_if;
+pub mod echolink_if;
 pub mod logsync_if;
 pub mod morse_if;
 pub mod mqtt_if;
@@ -723,6 +724,7 @@ mod abi_guard {
             include_str!("heard_if.rs"),
             include_str!("msk144_if.rs"),
             include_str!("iax2_if.rs"),
+            include_str!("echolink_if.rs"),
             include_str!("cardcheck_if.rs"),
             include_str!("codeplug_if.rs"),
             include_str!("wwv_if.rs"),
@@ -839,6 +841,7 @@ mod abi_guard {
             include_str!("../include/shackbox_heard.h"),
             include_str!("../include/shackbox_msk144.h"),
             include_str!("../include/shackbox_iax2.h"),
+            include_str!("../include/shackbox_echolink.h"),
             include_str!("../include/shackbox_cardcheck.h"),
             include_str!("../include/shackbox_announce.h"),
         ];

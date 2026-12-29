@@ -98,7 +98,7 @@
 #include "tx_guard.h"
 #include "gen_tx.h"
 #include "nt.h"
-#include "as_run.h"
+#include "net_audio.h"
 #include "dv_feed.h"
 #include "dv_call.h"
 #include "hs_xcode.h"
@@ -667,10 +667,10 @@ static void voc_task(void *arg)
             mic_eq_poll();              /* a new curve is made while receiving (mic_eq.h) */
         tone_run();
         {
-            static int16_t heard[AS_FRAME_SAMPLES];
+            static int16_t heard[NA_FRAME];
 
-            while (!transmitting && as_voc_pull(heard, play_ahead_ms()))
-                pcm_in(heard, AS_FRAME_SAMPLES);
+            while (!transmitting && na_voc_pull(heard, play_ahead_ms()))
+                pcm_in(heard, NA_FRAME);
         }
         if (voc_tick_hook)
             voc_tick_hook();            /* the hotspot's transcoders (hs_xcode.h) */
@@ -708,7 +708,7 @@ static void voc_task(void *arg)
     }
 }
 
-/* speech that comes as samples (AllStar's, as_run.h; a mode's that decodes
+/* speech that comes as samples (AllStar's and EchoLink's, net_audio.h; a mode's that decodes
  * it itself, modes.h dv_pcm, FreeDV): 8 kHz, at most 256 samples, to the DSP
  * as the vocoders' */
 static void pcm_in(const int16_t *s, int n)

@@ -177,6 +177,7 @@
 #define NETVOICE_FILE   "NETVOICE.TXT"  /* net_voice_ui.c (cfg_file.c): NET VOICE's saved rooms (FAVORITES), yours */
 #define CODEPLUG_FILE   "CODEPLUG.BIN"  /* cp_card.c: the code plug (docs/CODEPLUG.md), the builder's card file, read only; \SHACKBOX\CONFIG only */
 #define ALLSTAR_FILE    "ALLSTAR.TXT"   /* allstar.c: the AllStar node's config (ON, NODE, SERVER, PORT, PASSWORD), the operator's own; the node password is private, never logged */
+#define ECHOLINK_FILE   "ECHOLINK.TXT"  /* echolink.c: EchoLink's config (ON, CALL, NAME, PLACE, SERVER, PORT, PASSWORD, FAV), the operator's own; the password is never logged */
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
  * the logs' folders (DMM, POTA, FOX, TRACK) are in \SHACKBOX\LOGS */
@@ -377,10 +378,11 @@ enum sdp_file {
     SDF_NETS,                           /* NETS.CSV, CONFIG, new (the NETS app's net list) */
     SDF_NETVOICE,                       /* NETVOICE.TXT, CONFIG, new (NET VOICE's saved rooms) */
     SDF_ALLSTAR,                        /* ALLSTAR.TXT, CONFIG, new (the AllStar node's config) */
+    SDF_ECHOLINK,                       /* ECHOLINK.TXT, CONFIG, new (EchoLink's config) */
     SDF_JS8INBOX,                       /* JS8INBOX.BIN, CONFIG, new (JS8.BIN's notes kept for others) */
     SDF_LOOKUP_TXT,                     /* LOOKUP.TXT, CONFIG, new (the call look-up's logins) */
     SDF_MENU,                           /* MENU.TXT, CONFIG, new (your own MENU: menu_card.c) */
-    SDF_FILES                           /* 32 at most: sd_paths.c file_new's bits */
+    SDF_FILES
 };
 
 enum { SDP_AT_NEW, SDP_AT_OLD, SDP_AT_WRITE };

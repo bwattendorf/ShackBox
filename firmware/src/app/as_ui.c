@@ -99,6 +99,7 @@ static void connect_to(uint32_t node)
         return;
     }
     menu_ui_note(tr_id(r == AS_RUN_TERMINAL ? STR_ALLSTAR_TERM_ON : r == AS_RUN_NODE ? STR_ALLSTAR_BAD_NODE :
+                       r == AS_RUN_OTHER ? STR_ECHOLINK_OTHER :
                        STR_ALLSTAR_NO_MEM));
 }
 

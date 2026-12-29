@@ -1,6 +1,6 @@
 [package]
 name = "echolink"
-description = "no_std EchoLink client building blocks for ShackBox: RTP (RFC 3550/3551, GSM payload type 3) and RTCP packet coding, GSM 06.10 audio packetisation, a jitter buffer, the directory-login fields (TCP 5200), the card config file and the half-duplex session state machine. No sockets or network code; nothing connects. Microphone and speaker only, no cross-mode. OFF by default."
+description = "no_std EchoLink client for ShackBox: the directory (TCP 5200: signing in, the station list), the control and sound datagrams (UDP 5199, 5198; GSM 06.10) and one half-duplex contact. No sockets here. Microphone and speaker only, never joined to another voice network. OFF by default."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

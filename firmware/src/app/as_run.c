@@ -8,9 +8,9 @@
 #include "heap_room.h"
 #include "lib.h"
 #include "log.h"
+#include "net_audio.h"
 #include "net_get.h"
 #include "nt.h"
-#include "nt_mic.h"
 #include "radio.h"
 #include "remote.h"
 #include "timeset.h"
@@ -21,23 +21,13 @@
 #define STACK   2560                    /* words */
 #define PEER    3                       /* udp_peer.h's: AllStar's own */
 #define RX_N    4096                    /* datagrams waiting, bytes with their lengths */
-#define MIC_N   2048                    /* 8 kHz: 256 ms */
-#define PCM_N   4096                    /* 8 kHz heard: 512 ms */
-#define PCM_GO  800                     /* 100 ms gathered before it plays: the network's jitter */
-#define PCM_OLD_MS 200                  /* less than that and no more coming: played as it is */
-#define AHEAD_MS 60                     /* the speaker's ring filled this far */
+#define GATHER  800                     /* 100 ms gathered before it plays: the network's jitter */
 #define BUF     2048                    /* the registration's request, then its answer */
 
 struct run {
     struct as_node n;                   /* the task's */
-    struct nt_dec dec;                  /* the radio task's */
     uint8_t rx[RX_N];                   /* Wi-Fi task -> the task: 2 bytes of length, the bytes */
     volatile uint32_t rx_wr, rx_rd;
-    int16_t mic[MIC_N];                 /* radio task -> the task */
-    volatile uint32_t mic_wr, mic_rd;
-    int16_t pcm[PCM_N];                 /* the task -> voc task */
-    volatile uint32_t pcm_wr, pcm_rd;
-    volatile uint32_t pcm_ms;           /* when the last came */
     struct net_get g;
     uint8_t buf[BUF];
 };
@@ -50,86 +40,11 @@ static uint8_t have_cfg;
 static volatile uint32_t cfg_gen, want_node, want_gen;
 static volatile uint8_t session;        /* connected, not ENDed: the PTT is ours */
 static struct as_status shown;
-/* the PTT: the radio task says pressed; the task says a talk is on */
-static volatile uint8_t ptt, talk;
 static volatile uint32_t lost;
 
 static uint32_t now_ms(void)
 {
     return (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
-}
-
-/* ------------------------------------------------------------ the radio task */
-
-static void as_ptt_edge(int edge)
-{
-    ptt = edge == 1;
-    if (!edge)
-        talk = 0;                       /* let go: nothing more is taken, at once */
-}
-
-static void (*volatile poll_before)(void);
-
-static void as_radio_poll(void)
-{
-    static uint8_t probe;
-
-    if (poll_before)
-        poll_before();                  /* Network Terminal's: a talk of its own to end */
-    if (talk == probe)
-        return;
-    probe = talk;
-    if (probe && R)
-        nt_dec_init(&R->dec);
-    radio_src_stream(probe);            /* the microphone at 48 kHz; nothing keyed */
-}
-
-void as_mic_sample(int16_t s)
-{
-    struct run *r = R;
-    int16_t o;
-
-    if (!talk || !r || !nt_dec_put(&r->dec, s, &o))
-        return;
-    if (r->mic_wr - r->mic_rd >= MIC_N) {
-        lost++;
-        return;
-    }
-    r->mic[r->mic_wr % MIC_N] = o;
-    __asm__ volatile("" ::: "memory");  /* the sample before the index */
-    r->mic_wr++;
-}
-
-/* ------------------------------------------------------------ the voc task */
-
-int as_voc_pull(int16_t *out, int ahead_ms)
-{
-    static uint8_t going;
-    struct run *r = R;
-    uint32_t n;
-
-    if (!r)
-        return 0;
-    n = r->pcm_wr - r->pcm_rd;
-    if (radio_tx.on || talk) {          /* half duplex; and nothing over a transmission */
-        r->pcm_rd = r->pcm_wr;
-        going = 0;
-        return 0;
-    }
-    if (n < AS_FRAME_SAMPLES) {
-        going = 0;
-        return 0;
-    }
-    if (!going && n < PCM_GO && now_ms() - r->pcm_ms < PCM_OLD_MS)
-        return 0;
-    if (going && ahead_ms >= AHEAD_MS)
-        return 0;
-    going = 1;
-    for (int i = 0; i < AS_FRAME_SAMPLES; i++)
-        out[i] = r->pcm[(r->pcm_rd + (uint32_t)i) % PCM_N];
-    __asm__ volatile("" ::: "memory");
-    r->pcm_rd += AS_FRAME_SAMPLES;
-    return 1;
 }
 
 /* ------------------------------------------------------------ the Wi-Fi task */
@@ -214,18 +129,8 @@ static int io_reg(void *a)
 
 static void io_play(void *a, const int16_t *p, int n)
 {
-    struct run *r = R;
-
     (void)a;
-    r->pcm_ms = now_ms();
-    if (r->pcm_wr - r->pcm_rd > PCM_N - (uint32_t)n) {
-        lost++;
-        return;
-    }
-    for (int i = 0; i < n; i++)
-        r->pcm[(r->pcm_wr + (uint32_t)i) % PCM_N] = p[i];
-    __asm__ volatile("" ::: "memory");
-    r->pcm_wr += (uint32_t)n;
+    na_play(NA_ALLSTAR, p, n);
 }
 
 /* the registration under way: its answer read */
@@ -269,7 +174,7 @@ static void publish(struct run *r, uint8_t block)
     s.talk_s = r->n.talking ? (now - r->n.talk_t0) / 1000 : 0;
     s.rx_frames = r->n.rx_frames;
     s.tx_frames = r->n.tx_frames;
-    s.lost = lost;
+    s.lost = lost + na_lost();
     memcpy(s.message, r->n.message, sizeof s.message);
     taskENTER_CRITICAL();
     shown = s;
@@ -290,7 +195,12 @@ static void as_task(void *arg)
     for (;;) {
         struct as_live live = { wifi_address(0) != 0 };
         int tx_on = tx_guard_enabled() == TXG_ENABLE_ON;
+        int mine = na_owner() == NA_ALLSTAR;    /* not EchoLink's, in between */
 
+        if (!mine && was) {
+            was = 0;                    /* ENDed with the PTT down */
+            as_node_ptt(&r->n, 0, tx_on, 0, now_ms());
+        }
         vTaskDelay(pdMS_TO_TICKS(10));
         if (cg != cfg_gen) {
             taskENTER_CRITICAL();
@@ -325,23 +235,18 @@ static void as_task(void *arg)
             reg_step(r);
         as_node_tick(&r->n, &live, now_ms());
         /* the talk: the PTT's edge, its limits, the voice */
-        if (ptt != was) {
-            was = ptt;
-            r->mic_rd = r->mic_wr;
-            talk = (uint8_t)as_node_ptt(&r->n, was, tx_on, radio_tx.on != 0, now_ms());
-            if (was && !talk)
+        if (mine && na_ptt() != was) {
+            was = !was;
+            na_mic_flush();
+            na_talk(as_node_ptt(&r->n, was, tx_on, radio_tx.on != 0, now_ms()));
+            if (was && !r->n.talking)
                 LOGW("PTT: %s", as_talk_text(r->n.talk_why));
         }
         as_node_talk_tick(&r->n, tx_on, radio_tx.on != 0, now_ms());
-        if (!r->n.talking || !ptt)
-            talk = 0;
-        while (r->mic_wr - r->mic_rd >= AS_FRAME_SAMPLES) {
-            for (int i = 0; i < AS_FRAME_SAMPLES; i++)
-                pcm[i] = r->mic[(r->mic_rd + (uint32_t)i) % MIC_N];
-            __asm__ volatile("" ::: "memory");
-            r->mic_rd += AS_FRAME_SAMPLES;
+        if (mine && !r->n.talking)
+            na_talk(0);
+        while (mine && na_mic(pcm))
             as_node_voice(&r->n, pcm, now_ms());
-        }
         if (phase != r->n.phase) {
             phase = r->n.phase;
             LOGI("node %lu: %s%s%s", (unsigned long)r->n.to, as_phase_text(phase), r->n.end ? ": " : "",
@@ -406,14 +311,11 @@ int as_run_connect(uint32_t node)
         return AS_RUN_GATE;
     if (nt_is_on())
         return AS_RUN_TERMINAL;
-    if (start())
+    if (na_other_has(NA_ALLSTAR))
+        return AS_RUN_OTHER;
+    if (start() || !na_take(NA_ALLSTAR, GATHER))        /* the PTT is AllStar's: never a key-up */
         return AS_RUN_ROOM;
     session = 1;
-    if (radio_net_poll != as_radio_poll) {
-        poll_before = radio_net_poll;
-        radio_net_poll = as_radio_poll;
-    }
-    radio_net_ptt = as_ptt_edge;        /* the PTT is AllStar's: never a key-up */
     taskENTER_CRITICAL();
     want_node = node;
     want_gen++;
@@ -426,8 +328,7 @@ void as_run_end(void)
 {
     if (!session)
         return;
-    ptt = talk = 0;                     /* the radio task's poll takes the probe off */
-    radio_net_ptt = 0;                  /* the PTT back to the transmitter */
+    na_give(NA_ALLSTAR);                /* the PTT back to the transmitter */
     session = 0;
     taskENTER_CRITICAL();
     want_node = 0;
@@ -454,7 +355,7 @@ void as_run_status(struct as_status *s)
 int cmd_allstar(int argc, char **argv)
 {
     static const char *const no[] = { "", "", "Network Terminal has the PTT: turn it off first", "no memory",
-                                      "not a node to call" };
+                                      "not a node to call", "EchoLink has the PTT: END it first" };
     struct as_status s;
     int ok = 1, r;
 

@@ -348,7 +348,7 @@ int udp_peer_poll(int have_ip)
 
     for (int k = 0; k < UDP_PEERS; k++)
         if (peers[k])
-            moved |= poll_one(peers[k], k == 3 ? UDP_PEER_BIG_IN + 1 : UDP_PEER_MAX_IN, have_ip);
+            moved |= poll_one(peers[k], k >= 3 ? UDP_PEER_BIG_IN + 1 : UDP_PEER_MAX_IN, have_ip);
     return moved;
 }
 

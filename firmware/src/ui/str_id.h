@@ -2736,6 +2736,34 @@ enum str_id {
     STR_ALLSTAR_E_REFUSED,
     STR_ALLSTAR_E_THEM,
     STR_ALLSTAR_E_LOST,
+    STR_ECHOLINK_FIND,
+    STR_ECHOLINK_MORE,
+    STR_ECHOLINK_WHO,
+    STR_ECHOLINK_CALL,
+    STR_ECHOLINK_NAME,
+    STR_ECHOLINK_PLACE,
+    STR_ECHOLINK_PASS,
+    STR_ECHOLINK_HELP,
+    STR_ECHOLINK_SIGNING,
+    STR_ECHOLINK_READING,
+    STR_ECHOLINK_CONTACT,
+    STR_ECHOLINK_FOUND,
+    STR_ECHOLINK_BUSY,
+    STR_ECHOLINK_PICK,
+    STR_ECHOLINK_PTT,
+    STR_ECHOLINK_CODEC,
+    STR_ECHOLINK_IS_OFF,
+    STR_ECHOLINK_NEED_CALL,
+    STR_ECHOLINK_LINK_CALL,
+    STR_ECHOLINK_NEED_PASS,
+    STR_ECHOLINK_OTHER,
+    STR_ECHOLINK_BAD_CALL,
+    STR_ECHOLINK_E_DIR,
+    STR_ECHOLINK_E_LOGIN,
+    STR_ECHOLINK_E_PASS,
+    STR_ECHOLINK_E_NONE,
+    STR_ECHOLINK_E_REFUSED,
+    STR_ECHOLINK_E_THEM,
     STR_QSO_TITLE,
     STR_QSO_CALL,
     STR_QSO_SAVE,
@@ -4124,7 +4152,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2813
+#define STR_N_BASE 2841
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -6858,6 +6886,34 @@ enum str_id {
 #define STR_ALLSTAR_E_REFUSED_EN "The other node refused the call"
 #define STR_ALLSTAR_E_THEM_EN "The other node ended the link"
 #define STR_ALLSTAR_E_LOST_EN "The link was lost"
+#define STR_ECHOLINK_FIND_EN "FIND"
+#define STR_ECHOLINK_MORE_EN "MORE"
+#define STR_ECHOLINK_WHO_EN "CALL SIGN, PLACE OR NODE"
+#define STR_ECHOLINK_CALL_EN "My call sign"
+#define STR_ECHOLINK_NAME_EN "My name"
+#define STR_ECHOLINK_PLACE_EN "My place"
+#define STR_ECHOLINK_PASS_EN "EchoLink password"
+#define STR_ECHOLINK_HELP_EN "Your own call sign, validated at echolink.org. EchoLink sends the password as plain text: use it nowhere else. No voice heard? Forward UDP 5198 and 5199 to the radio on your router. Nothing goes on the air."
+#define STR_ECHOLINK_SIGNING_EN "Signing in..."
+#define STR_ECHOLINK_READING_EN "Reading the list of stations..."
+#define STR_ECHOLINK_CONTACT_EN "In contact:"
+#define STR_ECHOLINK_FOUND_EN "%u found for %s"
+#define STR_ECHOLINK_BUSY_EN "(in contact)"
+#define STR_ECHOLINK_PICK_EN "Touch a station, or FIND one."
+#define STR_ECHOLINK_PTT_EN "PTT talks to EchoLink, never on the air. END gives it back."
+#define STR_ECHOLINK_CODEC_EN "Its sound is in a codec ShackBox does not have"
+#define STR_ECHOLINK_IS_OFF_EN "EchoLink is OFF: turn it on in SETUP"
+#define STR_ECHOLINK_NEED_CALL_EN "Set your call sign in SETUP"
+#define STR_ECHOLINK_LINK_CALL_EN "Your own call sign, without -L or -R"
+#define STR_ECHOLINK_NEED_PASS_EN "Set your EchoLink password in SETUP"
+#define STR_ECHOLINK_OTHER_EN "End the other voice network first"
+#define STR_ECHOLINK_BAD_CALL_EN "Not a call sign to use here"
+#define STR_ECHOLINK_E_DIR_EN "No EchoLink server answered"
+#define STR_ECHOLINK_E_LOGIN_EN "Call sign not taken: is it validated?"
+#define STR_ECHOLINK_E_PASS_EN "Wrong password: set it in SETUP"
+#define STR_ECHOLINK_E_NONE_EN "That station is not on line"
+#define STR_ECHOLINK_E_REFUSED_EN "The station refused the call"
+#define STR_ECHOLINK_E_THEM_EN "The station ended the contact"
 #define STR_QSO_TITLE_EN "Log contact"
 #define STR_QSO_CALL_EN "CALL"
 #define STR_QSO_SAVE_EN "SAVE"
@@ -10974,6 +11030,34 @@ static const char *const lang_key_names[STR_N] = {
     "ALLSTAR_E_REFUSED",
     "ALLSTAR_E_THEM",
     "ALLSTAR_E_LOST",
+    "ECHOLINK_FIND",
+    "ECHOLINK_MORE",
+    "ECHOLINK_WHO",
+    "ECHOLINK_CALL",
+    "ECHOLINK_NAME",
+    "ECHOLINK_PLACE",
+    "ECHOLINK_PASS",
+    "ECHOLINK_HELP",
+    "ECHOLINK_SIGNING",
+    "ECHOLINK_READING",
+    "ECHOLINK_CONTACT",
+    "ECHOLINK_FOUND",
+    "ECHOLINK_BUSY",
+    "ECHOLINK_PICK",
+    "ECHOLINK_PTT",
+    "ECHOLINK_CODEC",
+    "ECHOLINK_IS_OFF",
+    "ECHOLINK_NEED_CALL",
+    "ECHOLINK_LINK_CALL",
+    "ECHOLINK_NEED_PASS",
+    "ECHOLINK_OTHER",
+    "ECHOLINK_BAD_CALL",
+    "ECHOLINK_E_DIR",
+    "ECHOLINK_E_LOGIN",
+    "ECHOLINK_E_PASS",
+    "ECHOLINK_E_NONE",
+    "ECHOLINK_E_REFUSED",
+    "ECHOLINK_E_THEM",
     "QSO_TITLE",
     "QSO_CALL",
     "QSO_SAVE",

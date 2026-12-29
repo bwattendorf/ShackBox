@@ -859,6 +859,7 @@ dependencies = [
  "dstar-dr",
  "dvdir",
  "dxcluster",
+ "echolink",
  "emergency",
  "eq",
  "fdnet",

@@ -257,7 +257,7 @@ void nt_net_run(nt_send_fn send, void *arg)
 
 void nt_set_on(int on)
 {
-    if (on && !core.on && radio_net_ptt) {     /* AllStar has the PTT (as_run.h) */
+    if (on && !core.on && radio_net_ptt) {     /* AllStar or EchoLink has the PTT (net_audio.h) */
         core.why = NTW_PTT_TAKEN;
         LOGW("%s", nt_why_text(NTW_PTT_TAKEN));
         return;

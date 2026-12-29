@@ -116,8 +116,8 @@ this version as an online update ([Updating](#updating)).
 | Online update | PC-tested | Can take a release of this size, from rc.2 on ([Online update](#online-update)) |
 | Battery and memories | PC-tested | External DC charges with Icom's own limits; the battery percentage stays still while you transmit; memories from Open705 0.8.0 are read |
 
-**Not in this release:** Club Log uploads; AllStar and EchoLink (their tiles
-say so); following DMR and NXDN trunked systems; talking on P25 reflectors.
+**Not in this release:** Club Log uploads; AllStar (its page
+says so); following DMR and NXDN trunked systems; talking on P25 reflectors.
 
 ### What rc.1 brought
 
@@ -4035,12 +4035,34 @@ its own and has no transmit key.
   it (Wi-Fi, your callsign, or a DMR ID); one that is not built yet is
   dimmed, and a touch on it says so. **NXDN shows who is talking but has
   no sound yet** ("IDs only"): the voice inside its network packets has no
-  published description. EchoLink is not in the firmware as a page yet.
-  **EchoLink (not built in yet):** the library is there. When it is finished,
-  the radio's own microphone and speaker talk to one EchoLink station or room
-  over Wi-Fi (no RF, no cross-mode), OFF until you turn it on and enter your
-  own validated EchoLink call sign and password in
-  `\SHACKBOX\CONFIG\ECHOLINK.TXT`.
+  published description.
+  **EchoLink (over Wi-Fi).** The EchoLink tile opens its own page: the radio's
+  microphone and speaker talk to one EchoLink station or conference.
+  **Nothing goes on the air**, and EchoLink is never linked to another voice
+  network: its rules forbid that, so the radio refuses to start it while
+  DV GW, Network Terminal or AllStar is linked, and the other way round.
+  - **You need** a call sign that is validated at echolink.org, and its
+    password. In SETUP enter your call sign (or leave it: My Station's is
+    used), name, place and password, and touch ON: it is OFF as delivered.
+    The password is typed on the radio, shown as stars and never logged.
+    EchoLink itself sends it as plain text, so use it nowhere else.
+  - **FIND** looks for a call sign, a place or a node number in EchoLink's
+    list; MORE shows the next ones. Touch a station to call it. Start with
+    `*ECHOTEST*`: it plays your own voice back.
+  - **From the touch until END the PTT talks to EchoLink and not to the
+    transmitter**, also after you leave the page or the contact is lost.
+    Transmit must be ON to talk. Only one side talks at a time.
+  - **In contact but no voice?** On your router, pass UDP ports 5198 and 5199
+    to the radio. Use EchoLink in one place at a time: another program signed
+    in with your call sign gets in the way.
+  - **Not in it:** calls that come in, the EchoLink proxy, and stations that
+    use the Speex codec (the page says so).
+  - The settings are in `\SHACKBOX\CONFIG\ECHOLINK.TXT`.
+
+  EchoLink is a trademark of Synergenics, LLC. ShackBox is not affiliated with
+  or endorsed by it. Status: **PC-tested, radio check pending** (never
+  connected to EchoLink yet).
+
   **AllStar (over Wi-Fi).** The AllStar tile opens its own page: the radio is
   an AllStar node that calls another node or a hub, with its own microphone
   and speaker. **Nothing goes on the air**, and **no port has to be opened on

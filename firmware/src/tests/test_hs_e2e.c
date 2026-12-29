@@ -148,6 +148,8 @@ int nt_talking(void) { return 0; }
 void nt_publish(const struct nt_ctx *x, const struct nt_tx_ctx *t) { (void)x; (void)t; }
 void nt_net_run(nt_send_fn send, void *arg) { (void)send; (void)arg; }
 int scout_run_running(void) { return 0; }
+static enum na_owner voice_owner;
+enum na_owner na_owner(void) { return voice_owner; }
 void (*volatile voc_tick_hook)(void);
 volatile int voc_bench_on;
 const struct dv_feed *volatile dv_feed_hotspot;
@@ -634,6 +636,10 @@ static void one_fixed(void)
 
     setup(HSN_DMR);
     asked = R.asked;
+    voice_owner = NA_ECHOLINK;          /* EchoLink is connected: never two voice networks at once */
+    hotspot_link(1);
+    CHECK_EQ(link_on, 0);
+    voice_owner = NA_ALLSTAR;
     hotspot_link(1);
     CHECK(wait_linked(1, 4000));
     CHECK_EQ(several, 0);

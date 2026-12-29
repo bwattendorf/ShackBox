@@ -1033,27 +1033,18 @@ network's rules on bridges are checked and Bruce decides.
 
 ### EchoLink
 
-Status: In progress — library built (`crates/echolink`), never connects,
-OFF by default (2026-12-26, job 22; research `docs/ECHOLINK_RESEARCH.md`).
+Status: Built for rc.3 (2026-12-28, issue #89), PC-tested, OFF by default;
+the first contact is Bruce's, on the radio.
 
-EchoLink from the radio over Wi-Fi: the operator's microphone and speaker
-talk to one EchoLink station or conference (the Network-Terminal way), using
-the operator's own validated callsign and account password (masked, never
-logged). Built from open standards (RFC 3550 RTP, RFC 3551 GSM payload
-type 3, RFC 3550 RTCP) and the public ETSI GSM 06.10 codec (`crates/gsm610`)
-only; no GPL source was read. The crate has the RTP/RTCP packet coding, the
-GSM audio packetisation, a jitter buffer, the directory-login fields, the
-card config file and the half-duplex session state machine. **No cross-mode
-and no bridge to any other network** (access policy item 4). The directory
-*wire framing* is not published outside GPL code and is left out, to be
-captured from the operator's own use; see `docs/cloud/rc1-22-echolink.md`.
-Firmware wiring (sockets, the SET/menu page, mic/speaker) and the first live
-connection are the laptop's/radio's step, not the cloud's.
+NET VOICE > EchoLink: the operator's microphone and speaker talk to one
+EchoLink station or conference over Wi-Fi, with their own validated call sign
+and password (masked, never logged). Nothing goes on the air. **No cross-mode
+and no bridge to any other network** (access policy item 4; Bruce, 2026-12-28:
+"do not link it like they say not to"), so the cross-mode idea of 2026-12-23
+is dropped for EchoLink. How it was built and where the byte layouts come
+from: `docs/ECHOLINK_RESEARCH.md`.
 
-Cross-mode (Bruce, 2026-12-23): as for AllStar, plus EchoLink's GSM 06.10
-audio codec written from the ETSI specification; DV to EchoLink passes
-through two lossy codecs, so it sounds rougher. Only if the research says
-EchoLink allows it.
+Not built: calls that come in, the proxy, stations that use the Speex codec.
 
 ### Region codes of EU and UK radios
 

@@ -48,6 +48,8 @@ SIM_NOT += app/needed.c
 SIM_NOT += app/lookup_net.c
 # AllStar's link: the protocol library and Wi-Fi are not here; sim/fake_allstar.c stands in
 SIM_NOT += app/as_node.c app/as_run.c
+# EchoLink the same: sim/fake_echolink.c
+SIM_NOT += app/el_node.c app/el_run.c app/net_audio.c
 SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(wildcard ui/*.c ui/fonts/*.c) apps/map/map_draw.c gui/lv_port.c gui/tiles.c \
            lib/lib.c lib/json.c lib/app_image.c lib/handover.c lib/launch.c lib/launch_cp.c lib/ui_inject.c fs/fat.c fs/fat_wipe.c fs/sd_paths.c fs/pack.c fs/pack_card.c tests/host/host.c tests/host/psk_gen.c \
