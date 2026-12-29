@@ -785,14 +785,95 @@ static void wide(int byte, double hi)
     tx_force(0x74000000);
 }
 
-static double eq_want(int band, double dB, double f)
+static double peak_want(double hz, double q, double dB, double f)
 {
-    double A = pow(10.0, dB / 40.0), w0 = 2 * M_PI * txeq_hz[band] / 48000, al = sin(w0) / 2.8, w = 2 * M_PI * f / 48000;
+    double A = pow(10.0, dB / 40.0), w0 = 2 * M_PI * hz / 48000, al = sin(w0) / (2 * q), w = 2 * M_PI * f / 48000;
     double b0 = 1 + al * A, b1 = -2 * cos(w0), b2 = 1 - al * A, a0 = 1 + al / A, a2 = 1 - al / A;
     double nr = b0 + b1 * cos(w) + b2 * cos(2 * w), ni = b1 * sin(w) + b2 * sin(2 * w);
     double dr = a0 + b1 * cos(w) + a2 * cos(2 * w), di = b1 * sin(w) + a2 * sin(2 * w);
 
     return 10 * log10((nr * nr + ni * ni) / (dr * dr + di * di));
+}
+
+static double eq_want(int band, double dB, double f)
+{
+    return peak_want(txeq_hz[band], 1.4, dB, f);
+}
+
+/* the equaliser alone: its gain at @f, dB, by a correlation over @n samples
+ * once settled (the lowest, narrowest band rings for about a second) */
+static double eq_alone(double f)
+{
+    double c = 0.0, s = 0.0;
+    int n = 48000, k;
+
+    txeq_start();
+    for (k = 0; k < 3 * n; k++) {
+        double p = 2 * M_PI * f * k / 48000, y = txeq_run((float)(0.1 * sin(p)));
+
+        if (k >= 2 * n)
+            c += y * cos(p), s += y * sin(p);
+    }
+    return 10 * log10((c * c + s * s) * 4.0 / ((double)n * n) / 0.01);
+}
+
+/* Craig N6MUD's ten-band profile (705-ESSB-DSP, docs/default-eq.md, MIT) and
+ * the ranges' corners, against the exact curve in double precision */
+static void eq_profile(void)
+{
+    static const struct { int hz, g, q; } p[TXEQ_BANDS] = {     /* half dB, twentieths */
+        { 46, 0, 76 }, { 50, 8, 120 }, { 105, 3, 120 }, { 160, -26, 40 }, { 320, -6, 40 },
+        { 520, -4, 40 }, { 1600, 12, 20 }, { 3200, 8, 40 }, { 4500, 10, 40 }, { 6000, 10, 20 },
+    };
+    static const int fs[] = { 40, 46, 50, 54, 80, 105, 160, 200, 320, 520, 900, 1600, 2400, 3200, 4500, 5000, 6000 };
+    static const int edge[][3] = { { 40, 36, 200 }, { 40, -36, 200 }, { 40, 36, 1 }, { 6000, 36, 200 }, { 6000, -36, 1 } };
+    double worst = 0.0, corner = 0.0;
+
+    for (int b = 0; b < TXEQ_BANDS; b++) {
+        txeq_word(0x5E200000 | b << 16 | p[b].hz);
+        txeq_word(0x5E300000 | b << 16 | p[b].q);
+        txeq_word(0x5E010000 | b << 8 | (p[b].g & 0xFF));
+    }
+    /* refused: out of range, no such band */
+    txeq_word(0x5E200000 | 39);
+    txeq_word(0x5E200000 | 6001);
+    txeq_word(0x5E2A0000 | 100);
+    txeq_word(0x5E300000);
+    txeq_word(0x5E300000 | 201);
+    txeq_word(0x5E3F0000 | 20);
+    txeq_word(0x5E400000 | 100);
+    CHECK_EQ(want_hz[0], 46);
+    CHECK_EQ(want_q[0], 76);
+    txeq_word(0x5E000001);
+    for (unsigned k = 0; k < sizeof fs / sizeof fs[0]; k++) {
+        double want = 0.0;
+
+        for (int b = 0; b < TXEQ_BANDS; b++)
+            want += peak_want(p[b].hz, p[b].q / 20.0, p[b].g / 2.0, fs[k]);
+        worst = fmax(worst, fabs(eq_alone(fs[k]) - want));
+    }
+    CHECK_EQ(run_n, 9);                 /* the 46 Hz band is at 0 dB: not run */
+    for (int b = 0; b < TXEQ_BANDS; b++)
+        txeq_word(0x5E010000 | b << 8);
+    for (unsigned e = 0; e < sizeof edge / sizeof edge[0]; e++) {
+        txeq_word(0x5E200000 | edge[e][0]);
+        txeq_word(0x5E300000 | edge[e][2]);
+        txeq_word(0x5E010000 | (edge[e][1] & 0xFF));
+        for (int k = 0; k < 3; k++) {
+            double f = edge[e][0] * (k == 0 ? 1.0 : k == 1 ? 1.05 : 0.9);
+
+            corner = fmax(corner, fabs(eq_alone(f) - peak_want(edge[e][0], edge[e][2] / 20.0, edge[e][1] / 2.0, f)));
+        }
+    }
+    printf("equaliser: N6MUD's profile within %.3f dB of the exact curve, the ranges' corners within %.3f dB\n", worst, corner);
+    CHECK(worst < 0.1);
+    CHECK(corner < 0.3);
+    txeq_word(0x5E000000);
+    for (int b = 0; b < TXEQ_BANDS; b++) {
+        txeq_word(0x5E200000 | b << 16 | txeq_hz[b]);
+        txeq_word(0x5E300000 | b << 16 | TXEQ_Q_DEF);
+        txeq_word(0x5E010000 | b << 8);
+    }
 }
 
 static void equaliser(void)
@@ -811,8 +892,8 @@ static void equaliser(void)
     CHECK(fabs(mic_db(RX_USB, 800.0) - flat[3]) < 1e-4);   /* (the high-pass's old state) */
     /* refused: a band or a gain out of range, another op */
     txeq_word(0x5E010A18);
-    txeq_word(0x5E010000 | 3 << 8 | 25);
-    txeq_word(0x5E010000 | 3 << 8 | (-25 & 0xFF));
+    txeq_word(0x5E010000 | 3 << 8 | 37);
+    txeq_word(0x5E010000 | 3 << 8 | (-37 & 0xFF));
     txeq_word(0x5E020300);
     CHECK_EQ(want_g[3], 24);
     /* every band alone, at -12, +6 and +12 dB, against the exact curve */
@@ -880,6 +961,7 @@ int main(void)
     wide(0x21, 5000.0);
     tx_tbw(0x22000019);
     equaliser();
+    eq_profile();
     source_fades();
     source_tx();
     alc();
