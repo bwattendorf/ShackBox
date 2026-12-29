@@ -24,16 +24,15 @@
  * frame, is our reading of 7.4's figure and is to be checked against a
  * real transfer.
  *
- * What is NOT known: how Icom's Picture function puts a JPEG into that
- * data (a header, the file's name and size, the parts' numbers, a check)
- * is not in JARL's standard nor, as far as we found, described anywhere
- * public. So nothing here takes a picture apart: the receiver keeps the
- * call as it came (a RAW file below), and counts the transport's bytes.
+ * How Icom's Picture function puts a picture into that data is not in
+ * JARL's standard; it was worked out from recordings, dvpic.h has it.
+ * The call is kept as it came too (a RAW file below).
  *
  * Files, all in \IC-705\PICTURE:
  *   RAWnnnnn.BIN  a call with data, frame by frame as received (below);
  *                 nnnnn 00001..99999, the next after the highest there
  *   RAWnnnnn.TXT  its sidecar: the callsigns, the time, the counts
+ *   DVPnnnnn.JPG  a picture received (dvpic.c), numbered like the RAW files
  *   *.JPG         pictures (copied there; listed, and shown if baseline)
  *
  * RAWnnnnn.BIN: PIC_RAW_MAGIC (16 bytes), then records, each a type byte,
@@ -72,6 +71,9 @@ int pic_raw_number(const char *name);
 /* "RAWnnnnn.BIN" / "RAWnnnnn.TXT" for @n into @out (13 bytes) */
 void pic_raw_name(char *out, int n);
 void pic_side_name(char *out, int n);
+/* the same for a picture received, "DVPnnnnn.JPG" */
+int pic_dvp_number(const char *name);
+void pic_dvp_name(char *out, int n);
 /* 1 if @name (8.3) ends in ".JPG" (any case) */
 int pic_is_jpg(const char *name);
 

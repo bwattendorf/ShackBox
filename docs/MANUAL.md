@@ -2177,8 +2177,14 @@ few seconds, let go, and wait.
 
 #### PICTURE
 
-MENU > PICTURE: D-STAR pictures received (CAPTURE: OFF, FAST, ANY; VIEW; the
-viewer's CLOSE), kept in `\SHACKBOX\PICTURE\`. Sending pictures is not built ("not yet"). Status: **PC-tested, radio check pending**.
+MENU > PICTURE: D-STAR pictures received (VIEW; the viewer's CLOSE), kept in
+`\SHACKBOX\PICTURE\`. A picture sent by an Icom radio, with voice or with
+TX ALL, is kept as `DVPnnnnn.JPG` when the call ends; the parts not heard are
+grey. Heard again within 5 minutes, the rest of it or the whole picture sent
+once more, the same file is completed. CAPTURE says which calls are also kept
+raw, for tests: FAST those with fast data (TX ALL), ANY those with slow data
+too; OFF keeps nothing, the pictures neither. Sending pictures is not built
+("not yet"). Status: **Tested on the radio**.
 
 #### GPS
 

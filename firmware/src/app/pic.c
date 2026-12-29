@@ -9,6 +9,7 @@
 #include "lib.h"
 #include "log.h"
 #include "pic.h"
+#include "dvpic.h"
 #include "recfile.h"
 #include "remote.h"
 #include "sd.h"
@@ -29,6 +30,8 @@
 #define JPG_SIDE   2048                 /* ... and its sides */
 #define POOL       4096                 /* TJpgDec's work area (LVGL's size) */
 #define LBA_N      512                  /* clusters of a JPEG mapped */
+#define PICT_KEEP  300000u              /* ms an incomplete picture waits for its missing parts */
+#define PICT_ROOM  (256u * 1024)        /* ... if the heap has this much left for the pages */
 
 #if PIC_REC_MAX < FRAME_REC
 #error "a frame's record is the longest"
@@ -46,6 +49,7 @@ static struct bufs {
     struct pic_file list[PIC_LIST];             /* shared */
     struct names x;                             /* the remote task's */
     char text[PIC_TEXT + 4] __attribute__((aligned(4)));    /* shared */
+    struct dvp_rx rx;                           /* the remote task's */
 } *b;
 static struct pic_ring ring = { 0, RING_N, 0, 0, 0 };
 static volatile int capture_mode = PIC_CAP_FAST;
@@ -68,7 +72,12 @@ static uint8_t *block;                  /* from the heap while capturing */
 static uint32_t fill, total;
 static struct fat_stream stream;
 static uint32_t pic_dir;
-static int max_no;
+static int max_no, max_dvp;
+static struct dvp_pic *pict;            /* the picture coming in, its parts after it; from the heap */
+static struct dvp_pic *kept;            /* the last one saved with parts missing, as pict; from the heap */
+static char kept_name[13];              /* its file */
+static uint32_t kept_at;                /* when, ms */
+static int pict_refused;                /* said once a call */
 static uint32_t lost_seen;
 static volatile int in_card;
 
@@ -203,6 +212,8 @@ static void publish(void)
     st.bad_blocks = data.bad_blocks;
     st.lost = side.lost;
     st.file_bytes = total;
+    st.parts = pict ? pict->got : 0;
+    st.parts_all = pict ? pict->cols * pict->rows : 0;
     if (side.my[0])
         format(st.from, sizeof st.from, "%s%s%s", side.my, side.sfx[0] ? " /" : "", side.sfx);
     else
@@ -214,10 +225,13 @@ static void publish(void)
 
 static int key_of(const struct pic_file *f)
 {
-    return f->jpg ? 0 : pic_raw_number(f->name);
+    int no = pic_dvp_number(f->name);
+
+    return no > 0 ? PIC_MAX_NO + no : f->jpg ? 0 : pic_raw_number(f->name);
 }
 
-/* the RAW files, newest first, then the JPEGs as the folder has them */
+/* the pictures received, then the RAW files, both newest first, then the
+ * other JPEGs as the folder has them */
 static void each(const char *name, uint32_t size, int is_dir, void *ctx)
 {
     struct names *x = ctx;
@@ -228,6 +242,8 @@ static void each(const char *name, uint32_t size, int is_dir, void *ctx)
         return;
     if (no > max_no)
         max_no = no;
+    if (pic_dvp_number(name) > max_dvp)
+        max_dvp = pic_dvp_number(name);
     f.jpg = pic_is_jpg(name);
     if (no < 0 && !f.jpg)
         return;
@@ -248,7 +264,7 @@ static void look(void)
     struct names *x = &b->x;
 
     x->n = 0;
-    max_no = 0;
+    max_no = max_dvp = 0;
     sdp_each(SDP_PICTURE, each, x);     /* \SHACKBOX\PICTURE, \IC-705\PICTURE: none yet is made at the first capture */
     taskENTER_CRITICAL();
     memcpy(b->list, x->f, sizeof b->list);
@@ -398,8 +414,143 @@ static void start_capture(void)
     look();
 }
 
+/* ---- an Icom picture in the call's data (dvpic.h) */
+
+static void pict_drop(void)
+{
+    if (pict)
+        vPortFree(pict);
+    pict = 0;
+}
+
+static void kept_drop(void)
+{
+    if (kept)
+        vPortFree(kept);
+    kept = 0;
+}
+
+static uint32_t now_ms(void)
+{
+    return (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+}
+
+/* room for @t's picture: an eighth of its pixels in bytes is well over
+ * what the recorded ones took; with less memory a half or a quarter of it */
+static int pict_open(const struct dvp_tile *t)
+{
+    int w, h, q;
+    uint32_t n;
+
+    if (pict_refused || dvp_format(t->format, &w, &h, &q))
+        return 0;
+    n = (uint32_t)(w * h) / 8 * (uint32_t)(q / 25 + 1);
+    for (int i = 0; i < 3; i++, n /= 2) {
+        if (heap_room(sizeof *pict + n) && (pict = pvPortMalloc(sizeof *pict + n))) {
+            dvp_begin(pict, t, (uint8_t *)(pict + 1), n);
+            return 1;
+        }
+    }
+    if (kept) {                         /* the new one before the old one's rest */
+        kept_drop();
+        return pict_open(t);
+    }
+    pict_refused = 1;
+    note(E_BUSY, "A picture heard, not kept: no memory for it");
+    return 0;
+}
+
+/* the picture into the folder as it is, its lost parts grey; into the
+ * last one's file if it is the same and has more of it now */
+static void pict_save(void)
+{
+    struct fat_stream s = { 0 };
+    uint16_t date, time;
+    uint32_t dir, left, part;
+    uint8_t *buf;
+    char name[13];
+    int r = 0, same;
+
+    if (!pict)
+        return;
+    if (!ic705_dir) {
+        note(E_NOCARD, "A picture heard, not kept: no card");
+        pict_drop();
+        return;
+    }
+    stamp(&date, &time, 0, 0);
+    if ((r = sdp_write_dir(SDP_PICTURE, date, time, &dir))) {
+        note(r, "The picture is not kept: no folder");
+        pict_drop();
+        return;
+    }
+    look();                             /* the highest number, as it is now */
+    same = kept && dvp_merge(pict, kept) >= 0 && pict->got >= kept->got;
+    kept_drop();
+    if (!same && max_dvp >= PIC_MAX_NO) {
+        note(E_DIRFULL, "The picture is not kept: no names left (DVP99999)");
+        pict_drop();
+        return;
+    }
+    dvp_file(pict);
+    left = dvp_size(pict);
+    part = left < BLOCK ? left : BLOCK;
+    if (!heap_room(part) || !(buf = pvPortMalloc(part))) {
+        note(E_BUSY, "The picture is not kept: no memory");
+        pict_drop();
+        return;
+    }
+    while (left && !r) {                /* whole blocks but the last */
+        uint32_t n = left < part ? left : part;
+
+        dvp_read(pict, buf, (int)n);
+        r = fat_stream_add(&s, buf, n);
+        left -= n;
+    }
+    vPortFree(buf);
+    if (same)
+        memcpy(name, kept_name, sizeof name);
+    else
+        pic_dvp_name(name, max_dvp + 1);
+    if (!r)
+        r = fat_done(fat_stream_end(&s, dir, name, date, time));
+    if (r) {
+        fat_stream_cancel(&s);
+        note(r, r == E_FULL ? "The card is full: the picture is not kept" : "The picture is not written");
+    } else {
+        note(0, "%s: %d x %d, %d of %d parts", name, pict->w, pict->h, pict->got, pict->cols * pict->rows);
+        if (pict->got < pict->cols * pict->rows && xPortGetFreeHeapSize() >= PICT_ROOM) {
+            kept = pict;
+            pict = 0;
+            memcpy(kept_name, name, sizeof name);
+            kept_at = now_ms();
+        }
+    }
+    pict_drop();
+    look();
+}
+
+/* the call's data bytes, in order */
+static void pict_data(const uint8_t *p, int n)
+{
+    struct dvp_tile t;
+
+    if (capture_mode == PIC_CAP_OFF)
+        return;
+    while (n-- > 0) {
+        if (!dvp_rx_byte(&b->rx, *p++, &t))
+            continue;
+        if (pict && !dvp_same(pict, &t))
+            pict_save();                /* another picture begun */
+        if (pict || pict_open(&t))
+            dvp_put(pict, &t);
+    }
+}
+
 static void call_start(const uint8_t *r, int len)
 {
+    dvp_rx_reset(&b->rx);
+    pict_refused = 0;
     in_call = 1;
     tried = 0;
     pic_data_reset(&data);
@@ -436,6 +587,7 @@ static void take(const uint8_t *r, int len)
     switch (r[0]) {
     case DSTAR_TAP_BEGIN:
         finish("a new call");
+        pict_save();
         call_start(r, len);
         break;
     case DSTAR_TAP_HEADER:
@@ -453,6 +605,8 @@ static void take(const uint8_t *r, int len)
             pre_n++;
         }
         k = pic_data_frame(&data, r[2], r + 3);
+        if (k == PIC_D_FAST || k == PIC_D_SIMPLE)
+            pict_data(data.out, data.out_n);
         if (!st.capturing && !tried && (k == PIC_D_FAST || (k == PIC_D_SIMPLE && capture_mode == PIC_CAP_ANY)))
             start_capture();
         else if (st.capturing && total >= MAX_FILE)
@@ -461,6 +615,7 @@ static void take(const uint8_t *r, int len)
     case DSTAR_TAP_END:
         if (st.capturing && !append(r, (uint32_t)len))
             finish(0);
+        pict_save();
         in_call = 0;
         break;
     default:
@@ -526,7 +681,7 @@ static size_t jpg_in(JDEC *d, uint8_t *buf, size_t n)
     return done;
 }
 
-/* a decoded block (RGB888) into the pixels shown, every source pixel to
+/* a decoded block (LVGL's copy gives blue, green, red) into the pixels shown, every source pixel to
  * its nearest */
 static int jpg_out(JDEC *d, void *bitmap, JRECT *rect)
 {
@@ -542,7 +697,7 @@ static int jpg_out(JDEC *d, void *bitmap, JRECT *rect)
             int dx = x * jo.ow / jo.w;
 
             if (dx < jo.ow && dy < jo.oh)
-                pixels[dy * jo.ow + dx] = pic_565(px[0], px[1], px[2]);
+                pixels[dy * jo.ow + dx] = pic_565(px[2], px[1], px[0]);
         }
     }
     return 1;
@@ -710,9 +865,12 @@ void pic_poll(void)
     }
     if (capture_mode == PIC_CAP_OFF && in_call) {
         finish("capture switched off");
+        pict_drop();
         in_call = 0;
         pic_ring_skip(&ring);
     }
+    if (kept && (!ic705_dir || capture_mode == PIC_CAP_OFF || (!in_call && now_ms() - kept_at >= PICT_KEEP)))
+        kept_drop();
     drain(TURN);
     switch (job) {
     case PIC_LOOK:
@@ -735,8 +893,9 @@ void pic_poll(void)
 
 void pic_flush(void)
 {
-    if (!b || !st.capturing || in_card)
+    if (!b || (!st.capturing && !pict) || in_card)
         return;
     drain(RING_N);
     finish("switched off");
+    pict_save();
 }

@@ -1,0 +1,413 @@
+/* dvpic.c: Icom's D-STAR pictures out of a call's data. Packets made up
+ * here (their tiles coded by this test's own bit writer), then a real
+ * transmission of an ID-52 recorded by PICTURE, with no call sign in it
+ * (tests/data/dvpic). The files made are read back by the viewer's own
+ * decoder, LVGL's TJpgDec, and the colours looked at. */
+#include <stdio.h>
+#include <stdlib.h>
+#include "host.h"
+#include "../third_party/lvgl/src/libs/tjpgd/tjpgd.h"
+#include "../app/picfile.h"
+#include "../app/dvpic.h"
+
+static struct dvp_rx rx;
+static struct dvp_pic pic;
+static uint8_t store[256 * 1024], file[300 * 1024], px[480][640][3];
+
+/* ------------------------------------------------------------ reading the file back */
+
+static uint32_t file_n, file_at;
+
+static size_t in(JDEC *d, uint8_t *buf, size_t n)
+{
+    (void)d;
+    if (n > file_n - file_at)
+        n = file_n - file_at;
+    if (buf)
+        memcpy(buf, file + file_at, n);
+    file_at += (uint32_t)n;
+    return n;
+}
+
+static int out(JDEC *d, void *bitmap, JRECT *r)
+{
+    const uint8_t *p = bitmap;
+
+    (void)d;
+    for (int y = r->top; y <= r->bottom; y++)
+        for (int x = r->left; x <= r->right; x++, p += 3)
+            memcpy(px[y][x], p, 3);
+    return 1;
+}
+
+/* the picture's file made in parts of @step bytes and decoded: 1 */
+static int decode(int step, int w, int h)
+{
+    static uint8_t pool[4096];
+    static JDEC jd;
+    int n;
+
+    dvp_file(&pic);
+    file_n = file_at = 0;
+    while ((n = dvp_read(&pic, file + file_n, step)) > 0)
+        file_n += (uint32_t)n;
+    CHECK_EQ(file_n, dvp_size(&pic));
+    memset(px, 0, sizeof px);
+    if (jd_prepare(&jd, in, pool, sizeof pool, 0) != JDR_OK || jd.width != w || jd.height != h)
+        return 0;
+    return jd_decomp(&jd, out, 0) == JDR_OK;
+}
+
+/* the pixel is about this colour */
+static int is(int x, int y, int r, int g, int b)
+{
+    const uint8_t *p = px[y][x];        /* blue first */
+
+    return abs(p[2] - r) < 24 && abs(p[1] - g) < 24 && abs(p[0] - b) < 24;
+}
+
+/* ------------------------------------------------------------ packets made here */
+
+static uint8_t mcu[64];
+static int mcu_bits;
+
+static void put(int v, int n)
+{
+    while (n-- > 0) {
+        if (v >> n & 1)
+            mcu[mcu_bits / 8] |= (uint8_t)(0x80 >> mcu_bits % 8);
+        mcu_bits++;
+    }
+}
+
+/* a block: DC @dc of up to 6 bits, then nothing */
+static void flat(int dc, int chroma)
+{
+    static const int code_y[7][2] = { { 0, 2 }, { 2, 3 }, { 3, 3 }, { 4, 3 }, { 5, 3 }, { 6, 3 }, { 14, 4 } };
+    static const int code_c[7][2] = { { 0, 2 }, { 1, 2 }, { 2, 2 }, { 6, 3 }, { 14, 4 }, { 30, 5 }, { 62, 6 } };
+    const int (*code)[2] = chroma ? code_c : code_y;
+    int s = 0;
+
+    while (abs(dc) >> s)
+        s++;
+    put(code[s][0], code[s][1]);
+    put(dc < 0 ? dc + (1 << s) - 1 : dc, s);
+    put(chroma ? 0 : 10, chroma ? 2 : 4);       /* the end of the block */
+}
+
+/* a tile of one colour (the DC levels): its bytes, stuffed, into @o */
+static int tile(uint8_t *o, int y, int cb, int cr)
+{
+    int n = 0;
+
+    memset(mcu, 0, sizeof mcu);
+    mcu_bits = 0;
+    flat(y, 0);
+    flat(0, 0);
+    flat(0, 0);
+    flat(0, 0);
+    flat(cb, 1);
+    flat(cr, 1);
+    while (mcu_bits % 8)
+        put(1, 1);
+    for (int i = 0; i < mcu_bits / 8; i++) {
+        o[n++] = mcu[i];
+        if (mcu[i] == 0xFF)
+            o[n++] = 0;
+    }
+    return n;
+}
+
+static uint8_t pk[400];
+static int pk_n;
+
+/* a packet around @n bytes of @data */
+static void packet(const char *names, const char *nn, int format, int x, int y, const uint8_t *data, int n)
+{
+    static const uint8_t esc[] = { 0x00, 0x0D, 0x11, 0x13, 0x1A, 0x24, 0x2C, 0xE7, 0xEF, 0xFD, 0xFE, 0xFF };
+    uint8_t bin[100], sum = 0;
+    char h[64];
+
+    snprintf(h, sizeof h, "%s,%s", names, nn);
+    for (int i = 0; h[i]; i++)
+        sum = (uint8_t)(sum + h[i]);
+    pk_n = sprintf((char *)pk, "$$Pic,%s%02X", h, sum);
+    bin[0] = (uint8_t)format;
+    bin[1] = (uint8_t)x;
+    bin[2] = (uint8_t)y;
+    memcpy(bin + 3, data, (unsigned)n);
+    n += 3;
+    sum = 0;
+    for (int i = 0; i < n; i++)
+        sum = (uint8_t)(sum + bin[i]);
+    bin[n++] = sum;
+    for (int i = 0; i < n; i++) {
+        int e = 0;
+
+        for (unsigned k = 0; k < sizeof esc; k++)
+            e |= bin[i] == esc[k];
+        if (e)
+            pk[pk_n++] = 0xEF;
+        pk[pk_n++] = e ? bin[i] ^ 0x80 : bin[i];
+    }
+    pk[pk_n++] = 13;
+}
+
+static struct dvp_tile t;
+
+static int send(const uint8_t *p, int n)
+{
+    int good = 0;
+
+    for (int i = 0; i < n; i++)
+        good += dvp_rx_byte(&rx, p[i], &t);
+    return good;
+}
+
+/* ------------------------------------------------------------ the tests */
+
+static void test_packet(void)
+{
+    uint8_t d[64], bad[400];
+    int n = tile(d, 20, -10, 30), k = 0;
+
+    dvp_rx_reset(&rx);
+    packet("N0CALL,CQCQCQ", "0A", 0x09, 19, 14, d, n);
+    CHECK_EQ(send(pk, pk_n), 1);
+    CHECK_STR(t.my, "N0CALL");
+    CHECK_STR(t.to, "CQCQCQ");
+    CHECK_STR(t.nn, "0A");
+    CHECK_EQ(t.format, 0x09);
+    CHECK_EQ(t.x, 19);
+    CHECK_EQ(t.y, 14);
+    CHECK_EQ(t.len, n);
+    CHECK(!memcmp(t.data, d, (unsigned)n));
+    /* no names; other data and half a packet before it */
+    CHECK_EQ(send((const uint8_t *)"$$CRC1234,N0CALL>API705:hello\r$$Pic,N0", 39), 0);
+    packet(",", "00", 0x01, 0, 0, d, n);
+    CHECK(!memcmp(pk, "$$Pic,,,00B8", 12));
+    CHECK_EQ(send(pk, pk_n), 1);
+    CHECK_STR(t.my, "");
+    CHECK_STR(t.to, "");
+    CHECK_EQ(rx.good, 2);
+
+    /* any one byte changed: not taken */
+    for (int i = 0; i < pk_n; i++) {
+        memcpy(bad, pk, (unsigned)pk_n);
+        bad[i] ^= 0x01;
+        dvp_rx_reset(&rx);
+        k += send(bad, pk_n);
+    }
+    CHECK_EQ(k, 0);
+    /* a byte lost */
+    for (int i = 0; i < pk_n - 1; i++) {
+        dvp_rx_reset(&rx);
+        k += send(pk, i) + send(pk + i + 1, pk_n - i - 1);
+    }
+    CHECK_EQ(k, 0);
+
+    /* the sums right, but no such size, quality or place */
+    packet(",", "00", 0x03, 0, 0, d, n);
+    CHECK_EQ(send(pk, pk_n), 0);
+    packet(",", "00", 0x19, 0, 0, d, n);
+    CHECK_EQ(send(pk, pk_n), 0);
+    packet(",", "00", 0x04, 0, 0, d, n);
+    CHECK_EQ(send(pk, pk_n), 0);
+    packet(",", "00", 0x01, 10, 0, d, n);
+    CHECK_EQ(send(pk, pk_n), 0);
+    packet(",", "00", 0x01, 0, 8, d, n);
+    CHECK_EQ(send(pk, pk_n), 0);
+    packet("TOOLONG99,", "00", 0x01, 0, 0, d, n);
+    CHECK_EQ(send(pk, pk_n), 0);
+    /* ... or not a whole tile, or more than one */
+    packet(",", "00", 0x01, 0, 0, d, n - 1);
+    CHECK_EQ(send(pk, pk_n), 0);
+    packet(",", "00", 0x01, 0, 0, d, 0);
+    CHECK_EQ(send(pk, pk_n), 0);
+    d[n] = 0x55;
+    packet(",", "00", 0x01, 0, 0, d, n + 1);
+    CHECK_EQ(send(pk, pk_n), 0);
+    packet(",", "00", 0x01, 0, 0, (const uint8_t *)"\xFF\xD9\x28\xA2\x8A\x0F", 6);
+    CHECK_EQ(send(pk, pk_n), 0);
+
+    /* noise: nothing taken, nothing broken */
+    srand(1);
+    for (int i = 0; i < 300000; i++) {
+        uint8_t c = (uint8_t)(rand() >> 7);
+
+        if (!(i % 97))
+            send((const uint8_t *)"$$Pic,,,00B8", 12);
+        k += dvp_rx_byte(&rx, c, &t);
+    }
+    CHECK_EQ(k, 0);
+}
+
+static void test_picture(void)
+{
+    uint8_t d[64];
+    int n;
+
+    dvp_rx_reset(&rx);
+    /* DC levels at 50 %: Y steps of 16 / 8, colour 17 / 8 */
+    n = tile(d, -26, -20, 60);          /* red */
+    packet("N0CALL,", "01", 0x01, 0, 0, d, n);
+    CHECK_EQ(send(pk, pk_n), 1);
+    dvp_begin(&pic, &t, store, sizeof store);
+    CHECK_EQ(pic.w, 160);
+    CHECK_EQ(pic.h, 120);
+    CHECK_EQ(pic.cols * pic.rows, 80);
+    CHECK_EQ(dvp_put(&pic, &t), 1);
+    CHECK_EQ(dvp_put(&pic, &t), 0);     /* heard twice */
+    n = tile(d, -50, 60, -10);          /* blue */
+    packet("N0CALL,", "01", 0x01, 9, 7, d, n);
+    CHECK_EQ(send(pk, pk_n), 1);
+    CHECK(dvp_same(&pic, &t));
+    CHECK_EQ(dvp_put(&pic, &t), 1);
+    CHECK_EQ(pic.got, 2);
+    CHECK(decode(7, 160, 120));
+    CHECK(is(8, 8, 254, 0, 1));
+    CHECK(is(152, 116, 0, 0, 254));
+    CHECK(is(80, 60, 128, 128, 128));   /* not heard */
+    CHECK(is(16, 8, 128, 128, 128));
+    CHECK(is(143, 116, 128, 128, 128));
+
+    /* others: the next number, another sender, another format */
+    packet("N0CALL,", "02", 0x01, 0, 0, d, n);
+    CHECK_EQ(send(pk, pk_n), 1);
+    CHECK(!dvp_same(&pic, &t));
+    packet("K1ABC,", "01", 0x01, 0, 0, d, n);
+    CHECK_EQ(send(pk, pk_n), 1);
+    CHECK(!dvp_same(&pic, &t));
+    packet("N0CALL,", "01", 0x02, 0, 0, d, n);
+    CHECK_EQ(send(pk, pk_n), 1);
+    CHECK(!dvp_same(&pic, &t));
+
+    /* the biggest, its last tile only; no room for a second */
+    packet(",", "00", 0x12, 39, 29, d, n);
+    CHECK_EQ(send(pk, pk_n), 1);
+    dvp_begin(&pic, &t, store, (uint32_t)n);
+    CHECK_EQ(dvp_put(&pic, &t), 1);
+    CHECK(decode(65536, 640, 480));
+    CHECK(is(639, 479, 62, 63, 197));    /* at 75 % the steps are half as big */
+    CHECK(is(623, 479, 128, 128, 128));
+    packet(",", "00", 0x12, 0, 0, d, n);
+    CHECK_EQ(send(pk, pk_n), 1);
+    CHECK_EQ(dvp_put(&pic, &t), -1);
+    CHECK_EQ(pic.no_room, 1);
+    CHECK_EQ(pic.got, 1);
+}
+
+/* a 160 x 120 picture @p in @room with the tiles @a to @z, their level @y */
+static void some(struct dvp_pic *p, uint8_t *room, uint32_t size, const char *nn, int a, int z, int y)
+{
+    uint8_t d[64];
+    int n = tile(d, y, 0, 0);
+
+    p->w = 0;
+    for (int i = a; i < z; i++) {
+        packet("N0CALL,", nn, 0x01, i % 10, i / 10, d, n);
+        CHECK_EQ(send(pk, pk_n), 1);
+        if (!p->w)
+            dvp_begin(p, &t, room, size);
+        dvp_put(p, &t);
+    }
+}
+
+static void test_merge(void)
+{
+    static struct dvp_pic old;
+    static uint8_t room[4096];
+
+    dvp_rx_reset(&rx);
+    some(&old, room, sizeof room, "06", 0, 46, 30);
+    some(&pic, store, sizeof store, "06", 54, 80, -30);
+    CHECK_EQ(dvp_merge(&pic, &old), 46);
+    CHECK_EQ(pic.got, 72);
+    CHECK(decode(999, 160, 120));
+    CHECK(is(8, 8, 188, 188, 188));     /* 128 + 30 * 16 / 8 */
+    CHECK(is(152, 116, 68, 68, 68));
+    CHECK(is(100, 72, 128, 128, 128));  /* 46: in neither */
+    CHECK_EQ(dvp_merge(&pic, &old), 0); /* nothing new */
+
+    /* the same number, other tiles: another picture, left as it was */
+    some(&pic, store, sizeof store, "06", 40, 80, -30);
+    CHECK_EQ(dvp_merge(&pic, &old), -1);
+    CHECK_EQ(pic.got, 40);
+    /* one damaged tile that got through does not make it another */
+    some(&pic, store, sizeof store, "06", 0, 20, 30);
+    pic.store[pic.at[3] >> 12] ^= 1;
+    CHECK_EQ(dvp_merge(&pic, &old), 26);
+    some(&pic, store, sizeof store, "07", 50, 80, 30);
+    CHECK_EQ(dvp_merge(&pic, &old), -1);
+    /* no room for all of them */
+    some(&pic, store, 10 * (old.at[0] & 0xFFF), "06", 50, 55, 30);
+    CHECK_EQ(dvp_merge(&pic, &old), 5);
+    CHECK_EQ(pic.got, 10);
+}
+
+/* a call kept by PICTURE: its picture's tiles */
+static int recorded(const char *name)
+{
+    static uint8_t raw[128 * 1024];
+    struct pic_data pd;
+    char path[80];
+    FILE *fp;
+    long n, o = PIC_MAGIC_LEN;
+
+    snprintf(path, sizeof path, "../../tests/data/dvpic/%s", name);
+    fp = fopen(path, "rb");
+    CHECK(fp != 0);
+    if (!fp)
+        return 0;
+    n = (long)fread(raw, 1, sizeof raw, fp);
+    fclose(fp);
+    pic_data_reset(&pd);
+    dvp_rx_reset(&rx);
+    memset(&pic, 0, sizeof pic);
+    for (; o + 2 <= n; o += 2 + raw[o + 1]) {
+        int k = raw[o] == 'F' ? pic_data_frame(&pd, raw[o + 2], raw + o + 3) : PIC_D_NONE;
+
+        for (int i = 0; (k == PIC_D_FAST || k == PIC_D_SIMPLE) && i < pd.out_n; i++)
+            if (dvp_rx_byte(&rx, pd.out[i], &t)) {
+                if (!pic.w)
+                    dvp_begin(&pic, &t, store, sizeof store);
+                CHECK(dvp_same(&pic, &t));
+                dvp_put(&pic, &t);
+            }
+    }
+    return pic.got;
+}
+
+static void test_recorded(void)
+{
+    /* an ID-52's TX ALL, 160 x 120 at 25 %: the colour bars */
+    CHECK_EQ(recorded("id52_25.dvraw"), 80);
+    CHECK_EQ(pic.quality, 25);
+    CHECK_STR(pic.my, "");
+    CHECK(decode(512, 160, 120));
+    CHECK(is(30, 25, 255, 255, 0));
+    CHECK(is(50, 25, 0, 255, 255));
+    CHECK(is(70, 25, 0, 255, 0));
+    CHECK(is(90, 25, 255, 0, 255));
+    CHECK(is(110, 25, 255, 0, 0));
+    CHECK(is(130, 25, 0, 0, 255));
+    CHECK(is(150, 25, 0, 0, 0));
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 3) {                    /* test_dvpic RAWnnnnn.BIN OUT.JPG: by hand, from build/test */
+        int got = recorded(argv[1]);
+        FILE *fp = fopen(argv[2], "wb");
+
+        printf("%d of %d, %d %%, decoded %d\n", got, pic.cols * pic.rows, pic.quality, decode(65536, pic.w, pic.h));
+        fwrite(file, 1, file_n, fp);
+        fclose(fp);
+        return 0;
+    }
+    test_packet();
+    test_picture();
+    test_merge();
+    test_recorded();
+    return check_done("test_dvpic");
+}

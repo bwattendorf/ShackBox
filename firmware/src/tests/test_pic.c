@@ -14,6 +14,7 @@
 typedef uint32_t StackType_t;
 #define uxTaskGetStackHighWaterMark(t) 100u
 static int heap_used, heap_fail, heap_full;
+static size_t heap_free = 512 * 1024;
 static void *pvPortMalloc(size_t n)
 {
     if (heap_fail) {
@@ -34,7 +35,7 @@ typedef struct {
 } HeapStats_t;
 static size_t xPortGetFreeHeapSize(void)
 {
-    return heap_fail ? 0 : 512 * 1024;
+    return heap_fail ? 0 : heap_free;
 }
 static void vPortGetHeapStats(HeapStats_t *s)
 {
@@ -47,6 +48,7 @@ void watchdog_feed(void) {}
 #include "fat_fail.h"
 #include "../app/recfile.c"
 #include "../app/picfile.c"
+#include "../app/dvpic.c"
 #include "../app/pic.c"
 
 struct gps_state gps;
@@ -118,9 +120,9 @@ JRESULT jd_decomp(JDEC *jd, int (*out)(JDEC *, void *, JRECT *), uint8_t scale)
 
             for (int yy = r.top; yy <= r.bottom; yy++)
                 for (int xx = r.left; xx <= r.right; xx++) {
-                    *p++ = (uint8_t)red(xx, jd->width);
+                    *p++ = 0x80;        /* blue first, as LVGL's copy */
                     *p++ = (uint8_t)green(yy, jd->height);
-                    *p++ = 0x80;
+                    *p++ = (uint8_t)red(xx, jd->width);
                 }
             if (!out(jd, mcu, &r))
                 return JDR_INTR;
@@ -631,6 +633,247 @@ static void test_not_freed(void)
     host_card_fail_after(0, 0);
 }
 
+/* ------------------------------------------------------------ a picture */
+
+static uint8_t strm[16384];
+static int strm_n;
+
+/* a 160 x 120 picture's grey part @x, @y of the call @my's picture @nn */
+static void part(const char *my, const char *nn, int x, int y)
+{
+    static const uint8_t mcu[4] = { 0x28, 0xA2, 0x8A, 0x00 };
+    uint8_t bin[8] = { 0x01, (uint8_t)x, (uint8_t)y, 0x28, 0xA2, 0x8A, 0x00, 0 }, sum = 0;
+    char h[40];
+
+    memcpy(bin + 3, mcu, 4);
+    snprintf(h, sizeof h, "%s,,%s", my, nn);
+    for (int i = 0; h[i]; i++)
+        sum = (uint8_t)(sum + h[i]);
+    strm_n += sprintf((char *)strm + strm_n, "$$Pic,%s%02X", h, sum);
+    for (int i = 0; i < 7; i++)
+        bin[7] = (uint8_t)(bin[7] + bin[i]);
+    for (int i = 0; i < 8; i++) {
+        if (bin[i] < 0x20 || bin[i] == 0x24 || bin[i] == 0x2C || bin[i] >= 0xE0) {
+            strm[strm_n++] = 0xEF;
+            strm[strm_n++] = bin[i] ^ 0x80;
+        } else {
+            strm[strm_n++] = bin[i];
+        }
+    }
+    strm[strm_n++] = 13;
+}
+
+/* strm as fast or simple data, a call's superframes */
+static void tap_strm(int kind)
+{
+    static const uint8_t none[6] = { 0x66, 0x66, 0x66, 0x66, 0x66, 0x66 };
+    uint8_t f[13], blk[6];
+    int o = 0;
+
+    while (o < strm_n) {
+        memset(frames, 0, sizeof frames);
+        for (int k = 1; k <= 10; k++) {
+            int max = kind == SIMPLE ? 5 : k == 1 ? 28 : 20, n = strm_n - o < max ? strm_n - o : max;
+
+            if (!n) {
+                put_slow(k, none);
+            } else if (kind == SIMPLE) {
+                memset(blk, 0x66, sizeof blk);
+                blk[0] = (uint8_t)(0x30 | n);
+                memcpy(blk + 1, strm + o, (unsigned)n);
+                put_slow(k, blk);
+            } else {
+                put_fast(k, strm + o, n);
+            }
+            o += n;
+        }
+        for (int i = 0; i < 21; i++) {
+            f[0] = (uint8_t)i;
+            memcpy(f + 1, frames[i], 12);
+            dstar_tap('F', f, sizeof f);
+            pic_poll();
+        }
+    }
+}
+
+static void parts(const char *nn, int n)
+{
+    for (int i = 0; i < n; i++)
+        part("N0CALL", nn, i % 10, i / 10);
+}
+
+static void picture_call(int kind)
+{
+    dstar_tap('B', 0, 0);
+    tap_header("N0CALL");
+    tap_strm(kind);
+}
+
+static void test_picture(void)
+{
+    struct pic_status s;
+    struct pic_file f;
+    uint32_t size, dir;
+    int used;
+
+    make_card();
+    pic_set_capture(PIC_CAP_FAST);
+    used = heap_used;
+
+    /* sent with voice: the JPEG kept, the raw data not (CAPTURE FAST) */
+    strm_n = 0;
+    parts("01", 80);
+    picture_call(SIMPLE);
+    pic_status(&s);
+    CHECK_EQ(s.parts, 80);
+    CHECK_EQ(s.parts_all, 80);
+    dstar_tap('E', 0, 0);
+    pic_poll();
+    pic_status(&s);
+    CHECK_EQ(s.parts_all, 0);
+    CHECK_STR(s.note, "DVP00001.JPG: 160 x 120, 80 of 80 parts");
+    CHECK_EQ(load("DVP00001.JPG", &size), 0);
+    CHECK(size > 700 && file[0] == 0xFF && file[1] == 0xD8 && file[size - 2] == 0xFF && file[size - 1] == 0xD9);
+    CHECK_EQ(load("RAW00001.BIN", &size), -1);
+    CHECK_EQ(heap_used, used);
+
+    /* fast data: both; two pictures in a call, the second cut short */
+    strm_n = 0;
+    parts("02", 80);
+    parts("03", 33);
+    picture_call(FAST);
+    dstar_tap('E', 0, 0);
+    pic_poll();
+    pic_status(&s);
+    CHECK_STR(s.note, "DVP00003.JPG: 160 x 120, 33 of 80 parts");
+    CHECK_EQ(load("DVP00002.JPG", &size), 0);
+    CHECK_EQ(load("RAW00001.BIN", &size), 0);
+    CHECK_EQ(s.n, 4);                   /* the pictures first, newest first */
+    CHECK(!pic_list(0, &f) && f.jpg);
+    CHECK_STR(f.name, "DVP00003.JPG");
+    CHECK(!pic_list(3, &f));
+    CHECK_STR(f.name, "RAW00001.BIN");
+
+    /* the call's end not heard: kept when the next one begins */
+    strm_n = 0;
+    parts("04", 10);
+    picture_call(SIMPLE);
+    dstar_tap('B', 0, 0);
+    pic_poll();
+    CHECK_EQ(load("DVP00004.JPG", &size), 0);
+    strm_n = 0;
+    parts("05", 10);
+    /* switched off while one comes in */
+    picture_call(SIMPLE);
+    pic_flush();
+    CHECK_EQ(load("DVP00005.JPG", &size), 0);
+    dstar_tap('E', 0, 0);
+    pic_poll();
+
+    /* CAPTURE OFF: nothing, also in the middle */
+    picture_call(SIMPLE);
+    pic_set_capture(PIC_CAP_OFF);
+    pic_poll();
+    CHECK_EQ(heap_used, used);
+    picture_call(SIMPLE);
+    dstar_tap('E', 0, 0);
+    pic_poll();
+    pic_set_capture(PIC_CAP_FAST);
+    CHECK_EQ(load("DVP00006.JPG", &size), -1);
+
+    /* no memory, and no card: said so, nothing asked of the heap in vain */
+    heap_fail = 1;
+    picture_call(SIMPLE);
+    dstar_tap('E', 0, 0);
+    pic_poll();
+    heap_fail = 0;
+    pic_status(&s);
+    CHECK(has(s.note, "no memory"));
+    CHECK_EQ(heap_full, 0);
+    dir = ic705_dir;
+    ic705_dir = 0;
+    picture_call(SIMPLE);
+    dstar_tap('E', 0, 0);
+    pic_poll();
+    pic_status(&s);
+    CHECK(has(s.note, "no card"));
+    ic705_dir = dir;
+    CHECK_EQ(heap_used, used);
+    CHECK(fsck());
+}
+
+/* a call of the picture @nn's parts @a to @z */
+static void parts_call(const char *nn, int a, int z)
+{
+    strm_n = 0;
+    for (int i = a; i < z; i++)
+        part("N0CALL", nn, i % 10, i / 10);
+    picture_call(SIMPLE);
+    dstar_tap('E', 0, 0);
+    pic_poll();
+}
+
+static void test_picture_again(void)
+{
+    struct pic_status s;
+    uint32_t size, dir;
+    int used;
+
+    make_card();
+    pic_poll();
+    used = heap_used;
+
+    /* a transmission cut in two, then sent again: one file */
+    parts_call("06", 0, 46);
+    pic_status(&s);
+    CHECK_STR(s.note, "DVP00001.JPG: 160 x 120, 46 of 80 parts");
+    CHECK_EQ(heap_used, used + 1);      /* waiting for the rest */
+    host_rtos_ticks += PICT_KEEP - 1;
+    pic_poll();
+    parts_call("06", 54, 80);
+    pic_status(&s);
+    CHECK_STR(s.note, "DVP00001.JPG: 160 x 120, 72 of 80 parts");
+    parts_call("06", 0, 80);
+    pic_status(&s);
+    CHECK_STR(s.note, "DVP00001.JPG: 160 x 120, 80 of 80 parts");
+    CHECK_EQ(s.n, 1);
+    CHECK_EQ(heap_used, used);          /* whole: not kept any longer */
+
+    /* another number: another file; too late: another file */
+    parts_call("07", 0, 40);
+    parts_call("08", 40, 80);
+    pic_status(&s);
+    CHECK_STR(s.note, "DVP00003.JPG: 160 x 120, 40 of 80 parts");
+    host_rtos_ticks += PICT_KEEP;
+    pic_poll();
+    CHECK_EQ(heap_used, used);
+    parts_call("08", 0, 40);
+    pic_status(&s);
+    CHECK_STR(s.note, "DVP00004.JPG: 160 x 120, 40 of 80 parts");
+
+    /* the card out, or CAPTURE OFF: forgotten */
+    dir = ic705_dir;
+    ic705_dir = 0;
+    pic_poll();
+    ic705_dir = dir;
+    CHECK_EQ(heap_used, used);
+    parts_call("08", 40, 80);
+    pic_status(&s);
+    CHECK_STR(s.note, "DVP00005.JPG: 160 x 120, 40 of 80 parts");
+    pic_set_capture(PIC_CAP_OFF);
+    pic_poll();
+    pic_set_capture(PIC_CAP_FAST);
+    CHECK_EQ(heap_used, used);
+
+    /* the heap low: saved, not kept waiting */
+    heap_free = PICT_ROOM - 1;
+    parts_call("09", 0, 40);
+    heap_free = 512 * 1024;
+    CHECK_EQ(load("DVP00006.JPG", &size), 0);
+    CHECK_EQ(heap_used, used);
+    CHECK(fsck());
+}
+
 static void test_folders(void)
 {
     struct pic_status s;
@@ -676,6 +919,8 @@ int main(void)
 {
     test_capture();
     test_view();
+    test_picture();
+    test_picture_again();
     test_not_freed();
     test_folders();
     return check_done("test_pic");
