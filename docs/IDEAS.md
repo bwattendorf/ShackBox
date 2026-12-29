@@ -760,6 +760,9 @@ PC- and host-tested (cargo 19, C interface 40, app glue 41 checks, 0
 failed); the on-screen view and the radio test are the merge step. See
 docs/cloud/rc1-17-js8-inbox.md and docs/JS8.md.
 
+(What was built uses JS8Core, which is MIT, so JS8.BIN is MIT and lives here:
+docs/PROVENANCE.md. The plan of 2026-12-24 below was not needed.)
+
 Research 2026-12-24: no clean published description covers JS8's
 LDPC(174,87) matrix, its message packing or its text tables (varicode and
 the JSC dictionary): they are only in JS8Call's GPL-3.0 source (the IETF
@@ -2860,6 +2863,10 @@ their dates and commits as recorded.
 
 - Asked for by Bruce: Doom as a card app, started from MENU > DIGITAL > APPS.
   Receive only, like every SDK app.
+- (2026-12-28, Bruce for FST4: a GPL program may come in the normal card
+  download as a card app of its own, named in the open source statement, with
+  the licence text and its full source in its own public repository. Doom and
+  MSK144 would go the same way; Bruce is asked for each.)
 - Doom's source is GPL-2 and ShackBox is MIT, so it is a project and a
   download of its own, built with the ShackBox SDK. No Doom code comes into this
   repository or its release zip.
