@@ -1,0 +1,56 @@
+# The MULTI knob on the pages: turned it moves the choice, pressed it opens
+# it, held 1 s it goes back. Run: src/build/sim/shackbox-sim -o shots sim/scripts/multi_knob.txt
+radio 145375000 DV
+wait 500
+ui key MULTI_push 1200
+wait 500
+ui page
+shot multi01_menu.png
+ui dial MULTI 5
+wait 300
+shot multi02_sixth.png
+ui dial MULTI 5
+wait 500
+ui page
+shot multi03_menu2.png
+ui dial MULTI 5
+wait 300
+ui key MULTI_push
+wait 800
+ui page
+ui key MULTI_push 1200
+wait 500
+ui page
+shot multi08_menu2_marked.png
+ui dial MULTI 3
+wait 300
+ui key MULTI_push
+wait 500
+ui page
+ui dial MULTI 12
+wait 500
+shot multi09_digital.png
+ui key MULTI_push 1200
+wait 500
+ui page
+ui open SET
+wait 500
+ui dial MULTI 5
+wait 300
+shot multi10_set.png
+ui key MULTI_push
+wait 500
+ui page
+ui key MULTI_push 1200
+wait 500
+ui page
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui page
+ui key MULTI_push
+wait 500
+shot multi11_main_popup.png
+ui key MULTI_push
+wait 300

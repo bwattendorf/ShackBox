@@ -291,6 +291,7 @@ softkeys.c:on_click: =ui_softkeys_create:3 =ui_softkeys_create_right:4
 softkeys.c:on_long: =ui_softkeys_hold:3
 on_ask: =ask:3 fpga_restart m630_yes
 # a page's way out, to the page before it
+menu_nav_tile_step: slot_there                  # menu_ui.c tiles_turn
 on_return: menu_ui.c:close_all menu_ui.c:go_back wiz_open log_view scout_map
 on_key: menu_ui.c:close_all menu_ui.c:go_back
 log_ui.c:on_view: log_view

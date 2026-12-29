@@ -336,6 +336,12 @@ int sim_common(int argc, char **argv)
     }
     if (same_text(argv[0], "ui") && argc == 5 && same_text(argv[1], "touch"))
         return touch_held(argv + 1) ? (fprintf(stderr, "sim: ui touch X Y MS: X, Y on the screen\n"), -1) : 0;
+    if (same_text(argv[0], "ui") && argc == 4 && same_text(argv[1], "key")) {      /* held for MS of the radio's time */
+        if (!ui_inject_key(argv[2], 1))
+            return -1;
+        sim_run((uint32_t)atoi(argv[3]));
+        return ui_inject_key(argv[2], 0) ? 0 : -1;
+    }
     /* an SD card fault (tools/test_sim_card_faults.py) and the soak tests'
      * pull-and-reinsert (tools/soak_apps.py): one handler for both. The card
      * image in RAM is kept across "out", so the same files come back on

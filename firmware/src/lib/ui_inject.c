@@ -50,6 +50,16 @@ int ui_inject_same_name(const char *typed, const char *name)
     return !*typed && !*name;
 }
 
+int ui_inject_key(const char *name, int down)
+{
+    for (int k = KEY_NONE + 1; k < KEY_COUNT; k++)
+        if (ui_inject_same_name(name, key_name(k))) {
+            ui_inject_put(INPUT_KEY, k, down, 0, 0);
+            return 1;
+        }
+    return 0;
+}
+
 int ui_inject_cmd(int argc, char **argv)
 {
     int ok1, ok2;
@@ -68,14 +78,16 @@ int ui_inject_cmd(int argc, char **argv)
         ui_inject_put(INPUT_TOUCH, TOUCH_UP, 0, x, y);
         return 1;
     }
-    if (same_text(argv[0], "key") && argc == 2) {
-        for (int k = KEY_NONE + 1; k < KEY_COUNT; k++)
-            if (ui_inject_same_name(argv[1], key_name(k))) {
-                ui_inject_put(INPUT_KEY, k, 1, 0, 0);
-                ui_inject_put(INPUT_KEY, k, 0, 0, 0);
-                return 1;
-            }
-        return 0;
+    if (same_text(argv[0], "key") && (argc == 2 || argc == 3)) {
+        uint32_t ms = argc == 3 ? parse_number(argv[2], 10, &ok1) : 0;
+
+        if (argc == 3 && (!ok1 || ms > 5000))
+            return 0;
+        if (!ui_inject_key(argv[1], 1))
+            return 0;
+        if (ms)
+            vTaskDelay(pdMS_TO_TICKS(ms));
+        return ui_inject_key(argv[1], 0);
     }
     if (same_text(argv[0], "dial") && argc == 3) {
         int n = (int)parse_number(argv[2][0] == '-' ? argv[2] + 1 : argv[2], 10, &ok1);
@@ -119,6 +131,6 @@ int ui_remote_input(char *line)
             }
         return 0;
     }
-    return argc && (same_text(argv[0], "key") || same_text(argv[0], "dial")) &&
+    return argc && ((same_text(argv[0], "key") && argc == 2) || same_text(argv[0], "dial")) &&
            ui_inject_cmd(argc, argv);
 }

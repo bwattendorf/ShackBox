@@ -118,6 +118,16 @@ int main(void)
         CHECK_EQ(host_rtos_ticks - t0, 300);            /* held: the task waited that long between */
         CHECK_EQ(pending(), 2);
     }
+    {
+        TickType_t t0 = host_rtos_ticks;
+
+        CHECK(words("key MULTI_push 1200"));            /* a key held; not from the web page */
+        CHECK_EQ(host_rtos_ticks - t0, 1200);
+        CHECK_EQ(pending(), 2);
+        CHECK(!words("key MULTI_push 5001"));
+        CHECK(!words("key MULTI_push x"));
+        CHECK(!web("key MULTI_push 1200"));
+    }
     /* off the screen, too long a hold, not numbers, wrong counts: nothing */
     CHECK(!words("touch 480 10"));
     CHECK(!words("touch 10 272"));

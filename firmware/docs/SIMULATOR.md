@@ -216,7 +216,7 @@ pictures every time.
 
 | line | |
 |---|---|
-| `ui key NAME` | a key pressed and let go: `MENU`, `FUNCTION`, `M.SCOPE`, `QUICK`, `EXIT`, `AUTO_TUNE`, `XFC`, `SPEECH`, `VOX`, `CALL`, `RIT/dTX`, `MPAD`, `SCAN`, `TWIN_PBT_push`, `MULTI_push`, `AF/RF-SQL_push`, `MIC_UP`, `MIC_DN`, `MIC_V/M`, `MIC_4th_level` (`_` for a space, case ignored) |
+| `ui key NAME [MS]` | a key pressed and let go, held MS ms of the radio's time: `MENU`, `FUNCTION`, `M.SCOPE`, `QUICK`, `EXIT`, `AUTO_TUNE`, `XFC`, `SPEECH`, `VOX`, `CALL`, `RIT/dTX`, `MPAD`, `SCAN`, `TWIN_PBT_push`, `MULTI_push`, `AF/RF-SQL_push`, `MIC_UP`, `MIC_DN`, `MIC_V/M`, `MIC_4th_level` (`_` for a space, case ignored) |
 | `ui touch X Y [MS]` | a touch at X, Y (0..479, 0..271); held MS ms of the radio's time |
 | `ui dial NAME N` | `MAIN`, `PBT`, `AF` or `MULTI` turned N counts (minus: anticlockwise); a detent is 4 counts, a list moves a row a detent |
 | `ui open NAME` | the page called NAME opened, as its tile's touch would (`ui open KEYER`, `ui open DIGITAL 3`, `ui open RPT_DIR`; docs/MENUS.md); the scripts open DIGITAL's pages this way, so a page moved to another tile leaves them as they are |

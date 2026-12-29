@@ -550,8 +550,38 @@ static void af_knob_is_the_radios(void)
     CHECK(!menu_nav_radios(INPUT_TOUCH, KEY_AF_PUSH));
 }
 
+/* MULTI over the tiles: a tile a click, the empty places passed over,
+ * the first and the last staying */
+static int some_there(int slot)
+{
+    return slot != 12 && slot != 13 && slot != 19;
+}
+
+static int none_there(int slot)
+{
+    (void)slot;
+    return 0;
+}
+
+static void multi_on_the_tiles(void)
+{
+    CHECK_EQ(menu_nav_tile_step(9, 1, 0, 20, some_there), 10);     /* on to the next page */
+    CHECK_EQ(menu_nav_tile_step(10, -1, 0, 20, some_there), 9);
+    CHECK_EQ(menu_nav_tile_step(11, 1, 0, 20, some_there), 14);
+    CHECK_EQ(menu_nav_tile_step(14, -1, 0, 20, some_there), 11);
+    CHECK_EQ(menu_nav_tile_step(10, 3, 0, 20, some_there), 15);
+    CHECK_EQ(menu_nav_tile_step(18, 1, 0, 20, some_there), 18);    /* 19 is empty: the last is 18 */
+    CHECK_EQ(menu_nav_tile_step(3, 400, 0, 20, some_there), 18);
+    CHECK_EQ(menu_nav_tile_step(3, -400, 0, 20, some_there), 0);
+    CHECK_EQ(menu_nav_tile_step(10, -1, 10, 10, some_there), 10);  /* never out of its own slots */
+    CHECK_EQ(menu_nav_tile_step(9, 1, 10, 10, some_there), 10);    /* before the first: the first */
+    CHECK_EQ(menu_nav_tile_step(5, 0, 0, 20, some_there), 5);
+    CHECK_EQ(menu_nav_tile_step(-1, 1, 0, 20, none_there), -1);
+}
+
 int main(void)
 {
+    multi_on_the_tiles();
     reaches_the_radio();
     back_to_where_it_came_from();
     every_page_opens();

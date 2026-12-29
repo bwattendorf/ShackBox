@@ -130,6 +130,10 @@ const char *menu_nav_name(enum page p);
  * bar over the page) or pushed (AF <-> RF GAIN / SQL), as on the main
  * screen. No page uses that knob itself. */
 int menu_nav_radios(int type, int id);
+/* MULTI turned on the tiles: the slot @by tiles after @slot (before: @by
+ * below 0) of the @n slots from @first, empty places (@there gives 0)
+ * passed over, the last and the first one with a tile staying */
+int menu_nav_tile_step(int slot, int by, int first, int n, int (*there)(int slot));
 
 /* SET > Function > TX Band Plan, the transmit band plan (drivers/
  * tx_guard.h TXG_REGION_*), decided here with no LVGL so the host test can

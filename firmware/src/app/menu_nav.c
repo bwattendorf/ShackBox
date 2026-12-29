@@ -357,3 +357,19 @@ int menu_nav_radios(int type, int id)
 {
     return (type == INPUT_DIAL && id == DIAL_AF) || (type == INPUT_KEY && id == KEY_AF_PUSH);
 }
+
+int menu_nav_tile_step(int slot, int by, int first, int n, int (*there)(int slot))
+{
+    int way = by < 0 ? -1 : 1;
+
+    for (; by; by -= way) {
+        int to = slot + way;
+
+        while (to >= first && to < first + n && !there(to))
+            to += way;
+        if (to < first || to >= first + n)
+            break;
+        slot = to;
+    }
+    return slot;
+}

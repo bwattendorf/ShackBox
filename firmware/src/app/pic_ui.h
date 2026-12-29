@@ -27,7 +27,8 @@
 void pic_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void pic_ui_update(void);               /* often, while the page is open */
 void pic_ui_closed(void);               /* the page's @root deleted */
-void pic_ui_dial(int steps);            /* the MAIN dial: the file picked */
+void pic_ui_dial(int steps);            /* the MAIN dial, MULTI: the file picked */
+void pic_ui_push(void);                 /* MULTI pressed: the file picked shown */
 int pic_ui_back(void);                  /* EXIT: 1 if it closed the viewer */
 
 #endif

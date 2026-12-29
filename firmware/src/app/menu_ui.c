@@ -1089,7 +1089,17 @@ static struct {
     int wiz_back;                       /* the wizard opened again from that page: on the screen it left */
     int ed;                             /* MENU's and DIGITAL's pages: being edited (EDIT) */
     int pick;                           /* ... the slot touched, waiting for its place; -1 none */
-} pg = { .pick = -1 };
+    int tile[2];                        /* MULTI's tile, a slot: MENU's, DIGITAL's; -1 none */
+    lv_obj_t *tile_obj[MENU_TILES];     /* the page's tiles, 0 an empty place */
+} pg = { .pick = -1, .tile = { -1, -1 } };
+
+/* MULTI pressed over a page: let go within 1 s it opens the choice, held
+ * it is EXIT */
+static struct {
+    int on;
+    enum page at;                       /* the page it went down on */
+    TickType_t down;
+} multi;
 
 static lv_obj_t *note;
 static TickType_t note_at, note_for;
@@ -1148,7 +1158,7 @@ static void act(const struct tile_def *d, const char *name)
     case A_MEMORY: want(P_MEM); break;
     case A_SCAN: want(P_SCAN); break;
     case A_FT8: want(P_FT8); break;
-    case A_DIGI: pg.digi = 0; want(P_DIGI); break;
+    case A_DIGI: pg.digi = 0; pg.tile[1] = -1; want(P_DIGI); break;
     case A_METER: want(P_METER); break;
     case A_SWR: want(P_SWR); break;
     case A_MPAD: want(P_MPAD); break;
@@ -1199,6 +1209,7 @@ static void on_tile(lv_event_t *e)
 {
     int item = slot_item(menu_no(pg.at) * MENU_TILES + (int)(intptr_t)lv_event_get_user_data(e));
 
+    pg.tile[0] = -1;                    /* a finger: MULTI's mark goes */
     open_item(item, 1);
 }
 
@@ -1892,8 +1903,81 @@ static void edit_key(void)
     lv_obj_center(ui_text(k, &ui_font_semi_14, UI_FG, tr(STR_MENU_ED_KEY)));
 }
 
+static int slot_there(int slot)
+{
+    return slot_item(slot) != ML_NONE;
+}
+
+/* the first slot of the tile page shown, or asked for; -1 not a tile page */
+static int tile_page(void)
+{
+    enum page p = pg.want != P_NONE ? pg.want : pg.at;
+
+    if (pg.ed)
+        return -1;
+    return menu_no(p) >= 0 ? menu_no(p) * MENU_TILES : p == P_DIGI ? (MENU_PAGES + pg.digi) * MENU_TILES : -1;
+}
+
+/* MULTI's tile on the page, a slot; -1 none (it was left on another page) */
+static int tile_picked(void)
+{
+    int page = tile_page(), slot = page < 0 ? -1 : pg.tile[page >= MENU_PAGES * MENU_TILES];
+
+    return slot >= page && slot < page + MENU_TILES && slot >= 0 && slot_there(slot) ? slot : -1;
+}
+
+/* the tiles of the page shown: MULTI's in the current choice's look */
+static void tiles_show(void)
+{
+    int slot = tile_picked();
+
+    for (int i = 0; i < MENU_TILES; i++)
+        if (pg.tile_obj[i])
+            ui_tile_style(pg.tile_obj[i], slot >= 0 && slot % MENU_TILES == i ? UI_TILE_CYAN
+                                          : lv_obj_has_flag(pg.tile_obj[i], LV_OBJ_FLAG_USER_1) ? UI_TILE_OFF : UI_TILE_NORMAL);
+}
+
+/* MULTI turned: the tile @by further, on the next page after the last */
+static void tiles_turn(int by)
+{
+    int page = tile_page(), digi = page >= MENU_PAGES * MENU_TILES, slot = tile_picked();
+
+    if (page < 0)
+        return;
+    if (slot < 0) {                     /* the first turn marks the page's first tile */
+        slot = page - 1;
+        by = by > 0 ? by : 1;
+    }
+    slot = menu_nav_tile_step(slot, by, digi ? MENU_PAGES * MENU_TILES : 0,
+                              (digi ? MENU_DIGI_PAGES : MENU_PAGES) * MENU_TILES, slot_there);
+    pg.tile[digi] = slot;
+    if (slot >= page && slot < page + MENU_TILES) {
+        if (pg.want == P_NONE)
+            tiles_show();
+    } else if (digi && slot >= MENU_PAGES * MENU_TILES) {
+        pg.digi = slot / MENU_TILES - MENU_PAGES;
+        want(P_DIGI);
+    } else if (!digi && slot >= 0) {
+        want(menu_page(slot / MENU_TILES));
+    }
+}
+
+/* MULTI pressed: the tile opens, as a touch on it */
+static void tiles_push(void)
+{
+    int slot = tile_picked();
+
+    if (pg.want != P_NONE)              /* its page is not drawn yet */
+        return;
+    if (slot < 0)
+        tiles_turn(1);
+    else
+        open_item(slot_item(slot), menu_no(pg.at) >= 0);
+}
+
 static void build_menu(int m)
 {
+    memset(pg.tile_obj, 0, sizeof pg.tile_obj);
     if (pg.ed) {
         build_edit(m);
         return;
@@ -1903,8 +1987,10 @@ static void build_menu(int m)
         int item = slot_item(m * MENU_TILES + i);
 
         if (item != ML_NONE)
-            page_tile(i, item_name(item, 1), item_icon(item, 1), item_missing(item) ? TILE_NO_FILE : TILE_ON, on_tile);
+            pg.tile_obj[i] = page_tile(i, item_name(item, 1), item_icon(item, 1),
+                                       item_missing(item) ? TILE_NO_FILE : TILE_ON, on_tile);
     }
+    tiles_show();
     look_for_apps();
     page_dots(MENU_PAGES, m);
     edit_key();
@@ -2067,6 +2153,7 @@ static void on_digi_tile(lv_event_t *e)
         pg.held = 0;
         return;
     }
+    pg.tile[1] = -1;                    /* a finger: MULTI's mark goes */
     open_item(slot_item((MENU_PAGES + pg.digi) * MENU_TILES + i), 0);
 }
 
@@ -2101,6 +2188,7 @@ static void build_digi(void)
 
     if (pg.digi < 0 || pg.digi >= MENU_DIGI_PAGES)
         pg.digi = 0;
+    memset(pg.tile_obj, 0, sizeof pg.tile_obj);
     pg.held = 0;
     if (pg.ed) {
         build_edit(MENU_PAGES + pg.digi);
@@ -2117,9 +2205,11 @@ static void build_digi(void)
             continue;                   /* the page's empty places: no tile */
         k = page_tile(i, item_name(item, 0), item_icon(item, 0), item_missing(item) ? TILE_NO_FILE : TILE_ON,
                       on_digi_tile);
+        pg.tile_obj[i] = k;
         lv_obj_add_event_cb(k, on_digi_press, LV_EVENT_PRESSED, 0);
         lv_obj_add_event_cb(k, on_digi_hold, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i);
     }
+    tiles_show();
     page_dots(MENU_DIGI_PAGES, pg.digi);
     look_for_apps();
     edit_key();
@@ -3861,7 +3951,14 @@ static void list_update(void)
 void menu_ui_open(void)
 {
     /* the MENU key: open, or the next page (after the last: the first) */
+    pg.tile[0] = -1;
     want(menu_no(pg.at) >= 0 ? menu_page((menu_no(pg.at) + 1) % MENU_PAGES) : P_MENU1);
+}
+
+void menu_ui_open_multi(void)
+{
+    menu_ui_open();
+    tiles_turn(1);
 }
 
 void menu_ui_quick(void)
@@ -3895,6 +3992,86 @@ const char *menu_ui_page_before(void)
     return pg.before == P_NONE ? "" : menu_nav_name(pg.before);
 }
 
+/* the page's list, choice or value moved by @steps: the MAIN dial's
+ * detents, and MULTI's clicks on a page without a use of its own for it */
+static void dial_steps(int steps)
+{
+    if (pg.ed && ed_over) {
+        if (!ed_ta) {
+            add_page += steps > 0 ? 1 : -1;
+            open_add();
+        }
+    } else if (pg.ed)
+        ed_go(ed_page() + (steps > 0 ? 1 : -1));
+    else if (menu_no(pg.at) >= 0)   /* a page a detent, the first and last staying */
+        want(menu_page(menu_no(pg.at) + steps < 0 ? 0 : menu_no(pg.at) + steps));
+    else if (pg.at == P_DIGI)
+        digi_turn(steps);  /* a tile page a detent, as MENU's */
+    else if (pg.at == P_TIME && pg.edit)
+        offset_move(steps);
+    else if (pg.at == P_KEYSET && pg.edit)
+        key_move(pg.sel, steps);
+    else if (pg.at == P_REF)
+        refcal_ui_dial(steps);
+    else if (pg.at == P_MEM)
+        memory_ui_dial(steps);
+    else if (pg.at == P_DVMEM)
+        dvmem_ui_dial(steps);
+    else if (pg.at == P_REC)
+        rec_ui_dial(steps);
+    else if (pg.at == P_DVMODE)
+        dvmode_ui_dial(steps);
+    else if (pg.at == P_PIC)
+        pic_ui_dial(steps);
+    else if (pg.at == P_BT)
+        bt_ui_dial(steps);         /* the paired list, past three */
+    else if (pg.at == P_DMM)
+        dmm_ui_dial(steps);        /* the alarm limit picked */
+    else if (pg.at == P_DISP)
+        display_ui_dial(steps);    /* the theme editor: a colour */
+    else if (pg.at == P_HOTSPOT)
+        hotspot_ui_dial(steps);    /* SETUP's LIST: the entry picked */
+    else if (IS_LIST(pg.at))
+        list_move(steps);
+}
+
+/* MULTI pressed and let go: the choice opens, as a second touch. It never
+ * says yes to a question over a page */
+static void multi_push(void)
+{
+    if (ask_box || pg.ed)
+        return;
+    if (tile_page() >= 0)
+        tiles_push();
+    else if (IS_LIST(pg.at) && pg.sel < pg.n)
+        list_open(pg.sel);
+    else if (pg.at == P_MEM)
+        memory_ui_push();
+    else if (pg.at == P_DVMEM)
+        dvmem_ui_push();                /* USE */
+    else if (pg.at == P_BBS)
+        bbs_ui_push();                  /* the message picked opened */
+    else if (pg.at == P_EMG)
+        emg_ui_push();                  /* the net picked tuned */
+    else if (pg.at == P_PIC)
+        pic_ui_push();                  /* the file picked shown */
+}
+
+/* MULTI held 1 s over a page: EXIT, the page left or what is over it closed */
+static void multi_poll(void)
+{
+    static const struct input_event back = { .type = INPUT_KEY, .id = KEY_EXIT, .value = 1 };
+
+    if (!multi.on)
+        return;
+    if (pg.at != multi.at) {            /* the page went meanwhile */
+        multi.on = 0;
+    } else if (xTaskGetTickCount() - multi.down >= pdMS_TO_TICKS(1000)) {
+        multi.on = 0;
+        menu_ui_input(&back);
+    }
+}
+
 int menu_ui_input(const struct input_event *e)
 {
     if (stn_ui_input(e))                /* the station page, over any page and the main screen */
@@ -3915,43 +4092,7 @@ int menu_ui_input(const struct input_event *e)
 
         counts += e->value;
         if (counts / 4) {
-            if (pg.ed && ed_over) {
-                if (!ed_ta) {
-                    add_page += counts / 4 > 0 ? 1 : -1;
-                    open_add();
-                }
-            } else if (pg.ed)
-                ed_go(ed_page() + (counts / 4 > 0 ? 1 : -1));
-            else if (menu_no(pg.at) >= 0)   /* a page a detent, the first and last staying */
-                want(menu_page(menu_no(pg.at) + counts / 4 < 0 ? 0 : menu_no(pg.at) + counts / 4));
-            else if (pg.at == P_DIGI)
-                digi_turn(counts / 4);  /* a tile page a detent, as MENU's */
-            else if (pg.at == P_TIME && pg.edit)
-                offset_move(counts / 4);
-            else if (pg.at == P_KEYSET && pg.edit)
-                key_move(pg.sel, counts / 4);
-            else if (pg.at == P_REF)
-                refcal_ui_dial(counts / 4);
-            else if (pg.at == P_MEM)
-                memory_ui_dial(counts / 4);
-            else if (pg.at == P_DVMEM)
-                dvmem_ui_dial(counts / 4);
-            else if (pg.at == P_REC)
-                rec_ui_dial(counts / 4);
-            else if (pg.at == P_DVMODE)
-                dvmode_ui_dial(counts / 4);
-            else if (pg.at == P_PIC)
-                pic_ui_dial(counts / 4);
-            else if (pg.at == P_BT)
-                bt_ui_dial(counts / 4);         /* the paired list, past three */
-            else if (pg.at == P_DMM)
-                dmm_ui_dial(counts / 4);        /* the alarm limit picked */
-            else if (pg.at == P_DISP)
-                display_ui_dial(counts / 4);    /* the theme editor: a colour */
-            else if (pg.at == P_HOTSPOT)
-                hotspot_ui_dial(counts / 4);    /* SETUP's LIST: the entry picked */
-            else if (IS_LIST(pg.at))
-                list_move(counts / 4);
+            dial_steps(counts / 4);
         }
         counts %= 4;
         return 1;
@@ -4018,10 +4159,29 @@ int menu_ui_input(const struct input_event *e)
         emg_ui_dial(e->value);          /* MULTI: the net picked */
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && !ask_box && !pg.ed) {
+        if (tile_page() >= 0)
+            tiles_turn(e->value);       /* MENU, DIGITAL: a tile a click */
+        else if (pg.at != P_REF)        /* the reference: MAIN alone moves it */
+            dial_steps(e->value);       /* no use of its own: as MAIN, a step a click */
+        return 1;
+    }
     if (e->type == INPUT_DIAL)
-        return 1;                       /* PBT, MULTI elsewhere: nothing under a page */
+        return 1;                       /* PBT: nothing under a page */
     if (e->type != INPUT_KEY)
         return 0;
+    if (e->id == KEY_MULTI_PUSH && pg.at != P_FT8 && !ui_multi_popup_is_open()) {    /* let go: opens; held 1 s: back (multi_poll) */
+        if (e->value) {
+            multi.on = 1;
+            multi.at = pg.at;
+            multi.down = xTaskGetTickCount();
+        } else if (multi.on) {
+            multi.on = 0;
+            if (pg.at == multi.at)
+                multi_push();
+        }
+        return 1;
+    }
     if (!e->value)
         return 1;                       /* acts on the key going down */
     switch (e->id) {
@@ -4066,21 +4226,11 @@ int menu_ui_input(const struct input_event *e)
     case KEY_QUICK:
         menu_ui_quick();
         return 1;
-    case KEY_MULTI_PUSH:                /* MULTI pushed: the choice opens, as a second touch */
+    case KEY_MULTI_PUSH:                /* on FT8 alone, as it goes down */
         if (ui_multi_popup_is_open())
-            ui_multi_popup_push();      /* closed */
-        else if (IS_LIST(pg.at) && pg.sel < pg.n)
-            list_open(pg.sel);
-        else if (pg.at == P_MEM)
-            memory_ui_push();
-        else if (pg.at == P_DVMEM)
-            dvmem_ui_push();            /* USE */
-        else if (pg.at == P_FT8)
+            ui_multi_popup_push();      /* its PWR popup: closed */
+        else
             ft8_ui_push();              /* answer the decode picked */
-        else if (pg.at == P_BBS)
-            bbs_ui_push();              /* the message picked opened */
-        else if (pg.at == P_EMG)
-            emg_ui_push();              /* the net picked tuned */
         return 1;
     default:
         return 0;                       /* the others go on to the main screen */
@@ -4154,6 +4304,7 @@ void menu_ui_update(int dv)
 
     upd_ui_watch();
     pg.dv = dv;
+    multi_poll();
     if (a) {
         asked = 0;
         open_asked((enum page)((a - 1) & 0xFF), (a - 1) >> 8);
