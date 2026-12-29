@@ -801,9 +801,30 @@ uint32_t sbx_aprs_frames_ok(void)
     return aprs_frames;
 }
 
+/* the D-STAR callers put beside them (aprs_rx_dstar) */
+static struct { char name[10]; int32_t lat, lon; char table, code; uint32_t when; } aprs_put[8];
+static int aprs_put_n;
+
+int sbx_aprs_station_place(const char *name, int32_t lat_udeg, int32_t lon_udeg, char table, char code, uint32_t age_s)
+{
+    int i = 0;
+
+    while (i < aprs_put_n && lib_strcmp(aprs_put[i].name, name))
+        i++;
+    if (i == (int)(sizeof aprs_put / sizeof aprs_put[0]))
+        return -1;
+    if (i == aprs_put_n)
+        aprs_put_n++;
+    format(aprs_put[i].name, sizeof aprs_put[i].name, "%s", name);
+    aprs_put[i].lat = lat_udeg, aprs_put[i].lon = lon_udeg;
+    aprs_put[i].table = table, aprs_put[i].code = code;
+    aprs_put[i].when = sim_ms / 1000 > age_s ? sim_ms / 1000 - age_s : 0;
+    return 0;
+}
+
 int sbx_aprs_station_count(void)
 {
-    return aprs_n;
+    return aprs_n + aprs_put_n;
 }
 
 #define M_PER_DEG 111320.0
@@ -812,9 +833,18 @@ int sbx_aprs_station_get(int i, sbx_aprs_station *out)
 {
     double lat = gps.lat_e6 / 1e6;
 
-    if (i < 0 || i >= aprs_n)
+    if (i < 0 || i >= aprs_n + aprs_put_n)
         return -1;
     *out = (sbx_aprs_station){ 0 };
+    if (i >= aprs_n) {
+        i -= aprs_n;
+        format(out->name, sizeof out->name, "%s", aprs_put[i].name);
+        out->lat = aprs_put[i].lat / 1e6, out->lon = aprs_put[i].lon / 1e6;
+        out->symbol_table = aprs_put[i].table, out->symbol_code = aprs_put[i].code;
+        out->course = -1, out->speed_knots = -1, out->altitude_ft = NAN;
+        out->heard = aprs_put[i].when, out->packets = 1;
+        return 0;
+    }
     format(out->name, sizeof out->name, "%s", aprs_heard[i].name);
     out->lat = lat + aprs_heard[i].north_m / M_PER_DEG;
     out->lon = gps.lon_e6 / 1e6 + aprs_heard[i].east_m / (M_PER_DEG * cos(lat * M_PI / 180));
@@ -853,7 +883,7 @@ int sbx_radar_items(uint32_t now, uint16_t min_dist, struct sbx_radar_item *out,
 {
     uint32_t k = 0;
 
-    for (int i = 0; i < aprs_n && k < cap && radar.set; i++) {
+    for (int i = 0; i < sbx_aprs_station_count() && k < cap && radar.set; i++) {
         sbx_aprs_station s;
         double north, east, d;
         uint32_t age;

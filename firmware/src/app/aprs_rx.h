@@ -96,6 +96,14 @@ void aprs_rx_view(uint16_t w, uint16_t h, uint32_t m_per_px);
 uint32_t aprs_rx_seq(void);             /* the copy's number: a new one to draw */
 void aprs_rx_snap(struct aprs_snap *out);
 
+/* A D-STAR caller's own position (D-PRS or GPS data, modes/dprs.h), from
+ * world_feed.c, which watches them all the time: the last APRS_DSTAR_N
+ * callers are kept, and put with the APRS stations while the APRS page is
+ * open, their path "D-STAR". Receive only. */
+#define APRS_DSTAR_N 16
+struct dprs_pos;
+void aprs_rx_dstar(const struct dprs_pos *p);
+
 /* The positions heard, for the world map (world_feed.c): each station
  * (not object) the library's table shows heard since the last frame,
  * with its position, a ring of APRS_POS_N read like ft8_rx_line's while

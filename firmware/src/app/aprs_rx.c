@@ -5,6 +5,7 @@
 #include "semphr.h"
 #include "aprs_note.h"
 #include "aprs_rx.h"
+#include "../modes/dprs.h"
 #include "aprs_digi.h"
 #include "aprs_tx.h"
 #include "gps.h"
@@ -144,6 +145,75 @@ int aprs_rx_pos(uint32_t i, struct aprs_pos *out)
     return r;
 }
 
+static uint32_t now_s(void)
+{
+    return (uint32_t)(xTaskGetTickCount() / configTICK_RATE_HZ);
+}
+
+/* the D-STAR callers' positions (aprs_rx_dstar), the newest of each */
+static struct {
+    struct dprs_pos p;
+    uint32_t at;                        /* now_s() */
+    uint8_t fresh;                      /* not with the APRS stations yet */
+} dstar[APRS_DSTAR_N];
+#define VIA_DSTAR "D-STAR"
+
+void aprs_rx_dstar(const struct dprs_pos *p)
+{
+    int at = 0;
+
+    if (!p->call[0])
+        return;
+    for (int i = 0; i < APRS_DSTAR_N; i++) {
+        if (!strcmp(dstar[i].p.call, p->call)) {
+            at = i;
+            break;
+        }
+        if (!dstar[i].p.call[0] ? dstar[at].p.call[0] : dstar[at].p.call[0] && dstar[i].at < dstar[at].at)
+            at = i;                     /* a free one, else the oldest */
+    }
+    taskENTER_CRITICAL();
+    dstar[at].p = *p;
+    dstar[at].at = now_s();
+    dstar[at].fresh = 1;
+    taskEXIT_CRITICAL();
+}
+
+/* the new ones to the library's table (the task's); 1: some went */
+static int dstar_in(void)
+{
+    int some = 0;
+
+    for (int i = 0; i < APRS_DSTAR_N; i++) {
+        struct dprs_pos p;
+        const struct aprs_heard *h;
+        uint32_t at;
+        char call[APRS_CALL];
+        int k;
+
+        if (!dstar[i].fresh)
+            continue;
+        taskENTER_CRITICAL();
+        p = dstar[i].p;
+        at = dstar[i].at;
+        dstar[i].fresh = 0;
+        taskEXIT_CRITICAL();
+        for (k = 0; k < APRS_CALL - 1 && p.call[k]; k++)
+            call[k] = p.call[k];
+        call[k] = 0;
+        h = aprs_paths_get(&paths, call);
+        if (h && h->at > at)
+            continue;                   /* heard on APRS since */
+        /* no symbol with GPS data: the plain "X" */
+        if (!sbx_aprs_station_place(call, p.lat_e6, p.lon_e6, p.sym[0] ? p.sym[0] : '/', p.sym[1] ? p.sym[1] : '.',
+                                    now_s() - at)) {
+            aprs_paths_put(&paths, call, VIA_DSTAR, at);
+            some = 1;
+        }
+    }
+    return some;
+}
+
 /* the stations heard from @since (sbx_aprs_seconds) on, with a position,
  * into the ring (the task's: it calls the library) */
 static void positions(uint32_t since)
@@ -153,10 +223,15 @@ static void positions(uint32_t since)
     for (int i = 0; i < n && i < LIST_MAX; i++) {
         sbx_aprs_station s;
         struct aprs_pos p;
+        const struct aprs_heard *h;
         int k;
 
         if (sbx_aprs_station_get(i, &s) || s.is_object || s.heard < since)
             continue;
+        s.name[sizeof s.name - 1] = 0;
+        h = aprs_paths_get(&paths, s.name);
+        if (h && !strcmp(h->path, VIA_DSTAR))
+            continue;                   /* the map has it from D-STAR already */
         if (!(s.lat >= -90.0 && s.lat <= 90.0 && s.lon >= -180.0 && s.lon <= 180.0) ||
             (s.lat == 0.0 && s.lon == 0.0))
             continue;                   /* none, or not a place */
@@ -170,11 +245,6 @@ static void positions(uint32_t since)
         pos_seq++;
         taskEXIT_CRITICAL();
     }
-}
-
-static uint32_t now_s(void)
-{
-    return (uint32_t)(xTaskGetTickCount() / configTICK_RATE_HZ);
 }
 
 /* each good frame (the library's, from sbx_aprs_rx_samples): its path */
@@ -395,6 +465,8 @@ static void aprs_task(void *arg)
         aprs_note_poll(now_s());        /* the frame copied, the positions: notices */
         if (!(users & APRS_RX_PAGE))
             continue;                   /* the BBS alone: no copy for the page */
+        if (dstar_in())
+            snap_at = 0;                /* a D-STAR caller: a copy at once */
         if (!snap_at || sbx_aprs_frames_ok() != frames || view_seq != seen_view ||
             xTaskGetTickCount() - snap_at >= pdMS_TO_TICKS(SNAP_MS)) {
             frames = sbx_aprs_frames_ok();

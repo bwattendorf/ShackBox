@@ -189,6 +189,7 @@ static void dprs_poll(uint32_t now)
         if (!dstar_pos_get(dprs_seen, &p)) {
             (void)wst_put(&list, p.call, p.lat_e6, p.lon_e6, WST_DV, 0, CALL_DSTAR, now);
             hc_feed_spot(p.call, SBX_HC_DV, SBX_HC_AT_POS, 0, p.lat_e6, p.lon_e6, "D-STAR", 0, SBX_HC_NO_SNR);
+            aprs_rx_dstar(&p);          /* and on the APRS page */
         }
     }
 }

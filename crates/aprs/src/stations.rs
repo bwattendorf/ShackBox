@@ -104,6 +104,26 @@ impl Table {
         self.update_with_comment(name, pos, now, is_object, b"");
     }
 
+    /// A position the station gave another way than by an APRS packet (D-STAR's
+    /// D-PRS). A station already here keeps its comment, course and speed go;
+    /// one heard later than `heard` stays as it is. True if it was taken.
+    pub fn place(&mut self, name: &[u8], pos: Position, heard: u32) -> bool {
+        let name = &name[..name.len().min(9)];
+        if name.is_empty() {
+            return false;
+        }
+        let old = self.iter().find(|s| s.name() == name && !s.is_object);
+        if matches!(old, Some(s) if s.heard > heard) {
+            return false;
+        }
+        let kept = old.map(|s| (s.comment, s.comment_len as usize));
+        match kept {
+            Some((c, n)) => self.update_with_comment(name, pos, heard, false, &c[..n]),
+            None => self.update(name, pos, heard, false),
+        }
+        true
+    }
+
     /// Like `update`, with the packet's comment (kept as printable ASCII, up
     /// to `COMMENT_MAX` bytes).
     pub fn update_with_comment(
@@ -180,4 +200,36 @@ pub fn distance_bearing(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> (f64, f64
     let x = libm::cos(p1) * libm::sin(p2) - libm::sin(p1) * libm::cos(p2) * libm::cos(dl);
     let b = (libm::atan2(y, x).to_degrees() + 360.0) % 360.0;
     (d, b)
+}
+
+#[cfg(test)]
+mod place_tests {
+    use super::*;
+
+    fn at(lat: f64) -> Position {
+        Position {
+            lat,
+            lon: -71.0,
+            symbol_table: b'/',
+            symbol_code: b'>',
+            course: None,
+            speed_knots: None,
+            altitude_ft: None,
+        }
+    }
+
+    #[test]
+    fn placed_beside_aprs() {
+        let mut t = Table::new();
+        t.update_with_comment(b"Q1ABC-7", at(42.0), 100, false, b"hello");
+        assert!(!t.place(b"Q1ABC-7", at(43.0), 99)); // older news
+        assert_eq!(t.nth(0).unwrap().pos.lat, 42.0);
+        assert!(t.place(b"Q1ABC-7", at(43.0), 120)); // the same station, once
+        assert_eq!(t.len(), 1);
+        assert_eq!(t.nth(0).unwrap().pos.lat, 43.0);
+        assert_eq!(t.nth(0).unwrap().comment(), b"hello");
+        assert!(t.place(b"Q2XYZ", at(44.0), 5));
+        assert!(!t.place(b"", at(44.0), 5));
+        assert_eq!(t.len(), 2);
+    }
 }

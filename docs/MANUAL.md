@@ -1840,7 +1840,11 @@ picker and leave as downloads; nothing is uploaded and nothing is fetched.
   **Send to the radio**: the radio checks every line, keeps its old list if
   one is wrong, and uses the new list at once. If a memory was changed on
   the radio meanwhile, nothing is sent. Any browser can edit the card's
-  `MEMORY.CSV` and `MEMEXT.CSV` instead.
+  `MEMORY.CSV` and `MEMEXT.CSV` instead. It also opens an Icom memory file
+  (saved by the IC-705's own firmware to the card's `Csv` folder, or by
+  Icom's programming software): its channels become 1 to 100 in the file's
+  order, with shift, tone, narrow FM and skip. What the memories can not hold
+  (split, D-STAR calls, channels past 100) is left out, and the page says so.
 - **Code plug builder.** One code plug for every mode (FM, D-STAR, DMR,
   YSF, P25, NXDN, M17). Drop in your AnyTone, OpenGD77, Icom or CHIRP
   exports and it merges them into the card files. It also exports back to
@@ -2334,6 +2338,11 @@ with its call where there is room, and you as a white dot in a ring.
 - Drag the map with a finger to look elsewhere. **+** and **-**, or the MULTI
   dial, zoom. The locate key goes back to your own place and stays on it (it is
   blue while it does); dragging lets go.
+- **D-STAR callers** that send their position (D-PRS or GPS data) are there
+  too, with "D-STAR" as their path: the last 16 heard, also from before the
+  page was opened. A station heard on both shows once, by its newest report.
+  Receive only: sending your position with a D-STAR call is not built yet.
+  (New in rc.3: PC-tested, radio check pending.)
 - Touch a station (on the map, the radar or in the list) for its **card**: a
   small map around it, distance and bearing, its position and locator, height,
   speed and course if it sent them, its comment and its path. **STATION** opens

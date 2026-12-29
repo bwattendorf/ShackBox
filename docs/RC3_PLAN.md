@@ -120,8 +120,8 @@ comes back, the same after a transmission); the key beep in USB and in DMR;
 the standby beep after a DMR over; Bluetooth after an online update.
 
 D-PRS, APRS for D-STAR (Bruce 2026-12-29, #170): received positions already
-reach CLOCK and HAMCLOCK; to build: the APRS list and map (receive only), then
-sending our own, OFF by default, dummy load first.
+reach CLOCK, HAMCLOCK and, since today, the APRS list, radar and map (radio
+check pending); to build: sending our own, OFF by default, dummy load first.
 
 ## D. Bigger, proposed for rc.4 or later
 

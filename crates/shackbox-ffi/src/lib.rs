@@ -586,6 +586,43 @@ pub unsafe extern "C" fn sbx_aprs_station_comment(i: c_int, out: *mut c_char, ca
     n as c_int
 }
 
+/// Put a station into the table by a position it gave outside APRS (D-STAR's
+/// D-PRS): degrees x 10^6, the APRS symbol's table and code, heard `age_s`
+/// seconds ago. 0; -1 if the place is not one, or newer news is there.
+///
+/// # Safety
+/// `name` points to a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_aprs_station_place(
+    name: *const c_char,
+    lat_udeg: i32,
+    lon_udeg: i32,
+    table: c_char,
+    code: c_char,
+    age_s: u32,
+) -> c_int {
+    if name.is_null() || lat_udeg.abs() > 90_000_000 || lon_udeg.abs() > 180_000_000 {
+        return -1;
+    }
+    let name = unsafe { core::ffi::CStr::from_ptr(name) }.to_bytes();
+    let a = &mut st().aprs;
+    let heard = a.seconds().saturating_sub(age_s);
+    let pos = aprs::parse::Position {
+        lat: lat_udeg as f64 / 1e6,
+        lon: lon_udeg as f64 / 1e6,
+        symbol_table: table as u8,
+        symbol_code: code as u8,
+        course: None,
+        speed_knots: None,
+        altitude_ft: None,
+    };
+    if a.stations.place(name, pos, heard) {
+        0
+    } else {
+        -1
+    }
+}
+
 /// Forget every station.
 #[no_mangle]
 pub extern "C" fn sbx_aprs_stations_clear() {

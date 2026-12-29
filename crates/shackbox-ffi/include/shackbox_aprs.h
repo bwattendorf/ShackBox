@@ -68,6 +68,10 @@ int      sbx_aprs_station_get(int i, sbx_aprs_station *out);  /* 0 or -1 */
 /* The comment of the i-th station (printable ASCII, up to 40 bytes, not NUL-terminated),
  * cut to cap. Returns the length, or -1 for a bad index. */
 int sbx_aprs_station_comment(int i, char *out, uint32_t cap);
+/* A station by a position it gave outside APRS (D-STAR's D-PRS): degrees x
+ * 10^6, the symbol's table and code, heard @age_s seconds ago. 0; -1 not a
+ * place, or newer news is there. */
+int sbx_aprs_station_place(const char *name, int32_t lat_udeg, int32_t lon_udeg, char table, char code, uint32_t age_s);
 void     sbx_aprs_stations_clear(void);
 uint32_t sbx_aprs_seconds(void);
 uint32_t sbx_aprs_frames_ok(void);
