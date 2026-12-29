@@ -1710,8 +1710,8 @@ Status: In progress.
   Firefox and Safari, and measure time and memory (a whole state is only
   estimated at 250-500 MB; the page refuses over 20 million road nodes);
   (3) move the page into site/ (e.g. site/maps/) and link it from the home
-  page; (4) ic705_update.py: accept SHACKBOX/MAPS/NAME.O7M (the page shows
-  that command marked "not yet"); (5) the radio's map screen: LVGL
+  page; (4) ic705_update.py: accept SHACKBOX/MAPS/NAME.O7M (built
+  2026-12-29 for rc.3, radio and tool; the BBS's stories too); (5) the radio's map screen: LVGL
   drawing of crates/mapfile behind the APRS radar, pan by touch, zoom by
   MAIN dial, recentre, the credit in a corner, files from \SHACKBOX\MAPS,
   heap only while APRS is open (the big part; nothing built); (6) Bruce

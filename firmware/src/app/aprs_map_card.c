@@ -233,6 +233,16 @@ static void scan_files(void)
     st->scanned = 1;
 }
 
+void aprs_map_card_rescan(void)
+{
+    if (!st)
+        return;                         /* read as it opens */
+    st->scanned = 0;
+    taskENTER_CRITICAL();
+    view_seq++;
+    taskEXIT_CRITICAL();
+}
+
 /* ----------------------------------------------------------------- render */
 
 static void render(void)

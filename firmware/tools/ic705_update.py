@@ -60,7 +60,8 @@ APP.BIN, DSPPROG.BIN, WORLD.MAP, SPLASH.BMP, FPGATEST.BIN, LANG.TXT,
 LANG.FNT, IDS.BIN, JS8JSC.BIN), APPS/*.BIN and SAT/TLE.TXT, SAT/SATS.TXT, and the
 Morse trainer's training files beside IC-705 (SHACKBOX/MORSE/NAME.TXT:
 text only, at most 32768 bytes; never its own TRAINER.SET, PROGRESS.BIN,
-SCORES.TXT, nor the rest of SHACKBOX, your files), all checked
+SCORES.TXT), the street maps there (SHACKBOX/MAPS/NAME.O7M) and the BBS's
+stories (BBS/NAME.Z3, NAME.LIC); never the rest of SHACKBOX, your files; all checked
 first (the radio's "info" asked), then sent with the programs last
 (BOOT.BIN the very last), then checked again on the radio (each put's
 "ok NAME SIZE", the sizes in "ls"). Not sent, and said: FPGA.BIN, the
@@ -117,6 +118,12 @@ APP_BLOCK_AT, APP_MAGIC, APP_F_KNOWN = 64, b"SBXAPP1\0", 1
 MORSE_PUT = "put: SHACKBOX\\MORSE\\NAME.TXT"
 MORSE_DIR = "SHACKBOX\\MORSE\\"
 MORSE_FILE_MAX = 32768
+# Street maps and the BBS's stories (src/remote/transfer.c MAPS_PUT, BBS_PUT):
+# \\SHACKBOX\\MAPS\\NAME.O7M, \\SHACKBOX\\BBS\\NAME.Z3 and its licence NAME.LIC;
+# only to a radio whose "info" has MAPS_PUT
+MAPS_PUT = "put: SHACKBOX\\MAPS\\NAME.O7M"
+MAPS_DIR, MAP_MAX = "SHACKBOX\\MAPS\\", 512 << 20
+BBS_DIR, STORY_MAX = "SHACKBOX\\BBS\\", 128 * 1024
 MORSE_OWN = {"TRAINER.SET", "PROGRESS.BIN", "SCORES.TXT", "MORSE.TMP"}
 # what ShackBox reads of these (src/fs/sd_paths.h SDP_FPGA_MAX, SDP_DSPPROG_MAX),
 # FPGATEST.BIN being VA3BPF's FPGA design: not ours to read, its size only
@@ -277,8 +284,12 @@ class Radio:
         if not out.endswith("ready\r\n"):
             sys.exit("%s: %s" % (name, out.split("\n", 1)[-1].strip()))
         start = time.time()
+        said = 0
         for i in range(0, len(data), 4096):
             self.s.write(data[i:i + 4096])
+            if len(data) > 8 << 20 and i * 10 // len(data) > said:     # a street map: minutes
+                said = i * 10 // len(data)
+                print("%s: %d %%" % (name, said * 10), flush=True)
         self.s.flush()
         # USB takes a MB in a few seconds; Wi-Fi may take longer
         out = self.until(PROMPT, timeout=30 + len(data) / 20000).decode(errors="replace")
@@ -378,12 +389,40 @@ def icom_reasons(name, data):
     return why
 
 
-def check_files(files, streams, sat=False, apps=False, morse=False):
+def map_why(data):
+    """Why @data is not a street map (transfer.c map_why, docs/MAP_FORMAT.md); None if it is."""
+    if len(data) < 40 or data[:4] != b"O7MP":
+        return "not a street map (docs/MAP_FORMAT.md)"
+    if data[4] == 1:
+        return (None if struct.unpack_from("<I", data, 32)[0] == len(data) - 40
+                else "the map's length is not what its header says")
+    if data[4] != 2:
+        return "a map for a newer ShackBox"
+    if len(data) <= 136 or zlib.crc32(data[:132]) != struct.unpack_from("<I", data, 132)[0]:
+        return "the map's header is damaged"
+    return None if struct.unpack_from("<I", data, 28)[0] < len(data) - 136 else "the map is cut short"
+
+
+def story_why(name, data):
+    """Why @data is not @name, a story file or its licence (transfer.c
+    story_why, LIC_PUT_MAX); None if it is."""
+    if name.endswith(".LIC"):
+        return ("%d bytes; it takes 1 to %d" % (len(data), MORSE_FILE_MAX)
+                if not 0 < len(data) <= MORSE_FILE_MAX else morse_text_why(data))
+    if len(data) > STORY_MAX:
+        return "%d bytes; the BBS plays at most %d" % (len(data), STORY_MAX)
+    if len(data) < 64 or data[0] != 3:
+        return "not a version 3 story file"
+    return "the story file is cut short" if 2 * (data[26] << 8 | data[27]) > len(data) else None
+
+
+def check_files(files, streams, sat=False, apps=False, morse=False, maps=False):
     """What would make the radio refuse any of @files ((path, NAME) pairs),
     before one is sent; @streams: its put takes a BOOT.BIN or APP.BIN
     bigger than the staging area; @sat: it takes SAT\\TLE.TXT and
     SAT\\SATS.TXT; @apps: it takes APPS\\NAME.BIN; @morse: it takes
-    SHACKBOX\\MORSE\\NAME.TXT. A list of problems, empty if none."""
+    SHACKBOX\\MORSE\\NAME.TXT; @maps: it takes SHACKBOX\\MAPS\\NAME.O7M and
+    SHACKBOX\\BBS\\NAME.Z3. A list of problems, empty if none."""
     problems = []
     for path, name in files:
         try:
@@ -409,6 +448,23 @@ def check_files(files, streams, sat=False, apps=False, morse=False):
                 problems.append("%s: this radio's put writes no Morse training files (its BOOT.BIN "
                                 "or APP.BIN is older): send the new BOOT.BIN and APP.BIN first "
                                 "(--restart), or copy it to \\SHACKBOX\\MORSE with a card reader" % name)
+        elif name.startswith((MAPS_DIR, BBS_DIR)):
+            leaf = name.rsplit("\\", 1)[-1]
+            is_map = name.startswith(MAPS_DIR)
+            if (name.count("\\") != 2 or not good_name(leaf)
+                    or not leaf.endswith(".O7M" if is_map else (".Z3", ".LIC"))):
+                why = "its name is not %s, NAME 1 to 8 of A-Z 0-9 _ -" % (
+                    "SHACKBOX\\MAPS\\NAME.O7M" if is_map else "SHACKBOX\\BBS\\NAME.Z3 (or NAME.LIC)")
+            elif is_map and len(data) > MAP_MAX:
+                why = "%d bytes; it takes at most %d" % (len(data), MAP_MAX)
+            else:
+                why = map_why(data) if is_map else story_why(leaf, data)
+            if why:
+                problems.append("%s (%s): %s" % (name, path, why))
+            elif not maps:
+                problems.append("%s: this radio's put writes no maps or stories (its BOOT.BIN or "
+                                "APP.BIN is older): send the new BOOT.BIN and APP.BIN first "
+                                "(--restart), or copy it there with a card reader" % name)
         elif name.startswith("APPS\\") and app_name_ok(name[5:]):
             why = check_app(data)
             if why:
@@ -437,7 +493,8 @@ def check_files(files, streams, sat=False, apps=False, morse=False):
                                 "\\IC-705\\SAT with a card reader" % name)
         elif not good_name(name):
             problems.append("%s: not an 8.3 name of letters, digits, _ and - (nor %s, nor "
-                            "APPS\\NAME.BIN, nor SHACKBOX\\MORSE\\NAME.TXT)"
+                            "APPS\\NAME.BIN, nor SHACKBOX\\MORSE\\NAME.TXT, nor "
+                            "SHACKBOX\\MAPS\\NAME.O7M, nor SHACKBOX\\BBS\\NAME.Z3)"
                             % (name, " or ".join(sorted(SAT_FILES))))
         elif name in PROGRAMS:
             why = check_program(data, PROGRAMS[name])
@@ -503,6 +560,15 @@ def morse_files(top, found, skipped, problems):
                                 "a Morse training file)" % rel)
 
 
+def map_files(top, found):
+    """--card: the street maps in the card's top @top (SHACKBOX/MAPS/*.O7M) into @found."""
+    home = sub_folder(top, "SHACKBOX")
+    mdir = home and sub_folder(home, "MAPS")
+    for n in sorted(os.listdir(mdir)) if mdir else []:
+        if n.upper().endswith(".O7M") and os.path.isfile(os.path.join(mdir, n)):
+            found.append((-1, os.path.join(mdir, n), MAPS_DIR + n.upper()))
+
+
 def card_files(folder):
     """The files of card folder @folder (its IC-705, or the card's top with
     IC-705 in it) for --card: ([(path, NAME)] in the order they go,
@@ -530,6 +596,8 @@ def card_files(folder):
                 found.append((CARD_TOP.index("FPGATEST.BIN") - 0.5, path, "APPS\\" + parts[1]))
             elif card_name(up) in SAT_FILES:
                 found.append((-1, path, card_name(up)))
+            elif len(parts) == 2 and parts[0] == "BBS" and parts[1].endswith((".Z3", ".LIC")):
+                found.append((-1, path, BBS_DIR + parts[1]))    # a release's stories
             elif why:
                 skipped.append((rel, why))
             else:
@@ -537,6 +605,7 @@ def card_files(folder):
                                 % (rel, ", ".join(CARD_TOP), ", ".join(sorted(SAT_FILES))))
     if card_top:
         morse_files(card_top, found, skipped, problems)
+        map_files(card_top, found)
     found.sort(key=lambda f: f[0])
     return [(p, n) for _, p, n in found], skipped, problems
 
@@ -546,13 +615,18 @@ def put_card(r, folder):
     if the radio would refuse any), sent programs last, then checked on
     the radio: each put's "ok NAME SIZE", and the sizes "ls" lists."""
     files, skipped, problems = card_files(folder)
+    info = r.command("info")
+    if MAPS_PUT not in info:            # an older radio: its programs are still updated
+        old = [f for f in files if f[1].startswith((MAPS_DIR, BBS_DIR))]
+        files = [f for f in files if f not in old]
+        skipped += [(name.replace("\\", "/"), "this radio's put takes it only after this update: "
+                     "run this again once the new version runs") for _, name in old]
     for rel, why in skipped:
         print("not sent: %s: %s" % (rel, why))
     if not files and not problems:
         problems.append("%s: no ShackBox files in it" % folder)
-    info = r.command("info")
     problems += check_files(files, STREAMS in info, SAT_PUT in info, APPS_PUT in info,
-                            MORSE_PUT in info)
+                            MORSE_PUT in info, MAPS_PUT in info)
     if problems:
         for p in problems:
             print(p, file=sys.stderr)
@@ -798,7 +872,7 @@ def put_all(r, specs):
         return
     info = r.command("info")
     problems = check_files(files, STREAMS in info, SAT_PUT in info, APPS_PUT in info,
-                            MORSE_PUT in info)
+                            MORSE_PUT in info, MAPS_PUT in info)
     if problems:
         for p in problems:
             print(p, file=sys.stderr)

@@ -1282,6 +1282,151 @@ static void test_morse(const char *file, const char *mkfs, int kbytes)
     restart();
 }
 
+/* ------------ street maps and the BBS's stories: SHACKBOX\MAPS, SHACKBOX\BBS */
+
+static int rescans;
+
+void aprs_map_card_rescan(void) { rescans++; }
+
+static void put_le32(uint8_t *d, uint32_t v)
+{
+    for (int i = 0; i < 4; i++)
+        d[i] = (uint8_t)(v >> 8 * i);
+}
+
+/* a version 2 map's header over @n bytes of noise: what put looks at */
+static void make_map(uint8_t *f, uint32_t n, unsigned seed)
+{
+    for (uint32_t i = 0; i < n; i++)
+        f[i] = (uint8_t)(i * 29 + seed + (i >> 8));
+    memset(f, 0, 136);
+    memcpy(f, "O7MP", 4);
+    f[4] = 2;
+    put_le32(f + 28, n - 136 - 16);     /* the data; 16 bytes of index */
+    put_le32(f + 132, crc32(f, 132));
+}
+
+static int kind_holds(int k, const char *name, const uint8_t *want, uint32_t n)
+{
+    uint32_t dir, cluster, size;
+
+    return !sdp_find(k, name, &dir, &cluster, &size) && size == n &&
+           !fat_load(cluster, size, back, sizeof back) && !memcmp(back, want, n);
+}
+
+static void test_maps(const char *file, const char *mkfs, int kbytes)
+{
+    static const char *const names[] = {
+        "SHACKBOX\\MAPS\\WORLD.MAP", "SHACKBOX\\MAPS\\A.O7M.BIN", "SHACKBOX\\MAPS\\TOOLONGNM.O7M",
+        "SHACKBOX\\MAPS\\.O7M", "SHACKBOX\\MAPS\\", "SHACKBOX\\MAPS\\..\\A.O7M", "SHACKBOX/MAPS/X/A.O7M",
+        "SHACKBOX\\MAPS\\A B.O7M", "SHACKBOX\\MAPS\\AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.O7M",
+        "SHACKBOX\\BBS\\MSG00001.TXT", "SHACKBOX\\BBS\\PKT.CFG", "SHACKBOX\\BBS\\ZORK1.SAV",
+        "SHACKBOX\\BBS\\..\\A.Z3", "SHACKBOX\\BBS\\Z3",
+    };
+    static const char *const usage[] = {
+        "SHACKBOX\\A.O7M", "MAPS\\A.O7M", "SHACKBOX\\MAPSX\\A.O7M", "IC-705\\BBS\\A.Z3", "BBS\\A.Z3",
+        "\\\\SHACKBOX\\MAPS\\A.O7M", "SHACKBOX\\LOGS\\A.O7M",
+    };
+    const uint32_t big = BIG - 3u;      /* more than the room: streamed */
+    uint32_t d, old, free0;
+
+    restart();
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &d), 0);
+    CHECK_EQ(card_open(), 0);
+    CHECK_EQ(sdp_start(), 0);
+    CHECK(big > STAGE_ROOM);
+    rescans = 0;
+    make_map(file_a, big, 1);
+    make_map(file_b, big, 2);
+    for (unsigned i = 0; i < sizeof names / sizeof names[0]; i++) {
+        refused(names[i], file_a, 20000, 0);
+        CHECK(host_text_has("NAME 1 to 8 of A-Z"));
+    }
+    for (unsigned i = 0; i < sizeof usage / sizeof usage[0]; i++)
+        refused(usage[i], file_a, 20000, 1);
+    refused("SHACKBOX\\MAPS\\A.O7M", file_a, 0, 0);
+
+    /* a big one, streamed; replaced; a damaged one leaves it */
+    CHECK_EQ(put("shackbox/maps/sne.o7m", file_a, big, 0), CMD_OK);
+    CHECK(host_text_has("ok SHACKBOX\\MAPS\\SNE.O7M"));
+    CHECK(kind_holds(SDP_MAPS, "SNE.O7M", file_a, big));
+    CHECK_EQ(rescans, 1);
+    put("SHACKBOX\\MAPS\\SNE.O7M", file_b, big, 0);
+    CHECK(kind_holds(SDP_MAPS, "SNE.O7M", file_b, big));
+    CHECK_EQ(rescans, 2);
+    free0 = free_now();
+    put("SHACKBOX\\MAPS\\SNE.O7M", file_a, big, 0x12345678);
+    CHECK(host_text_has("CRC") && !host_text_has("ok "));
+    CHECK_EQ(free_now(), free0);
+    memcpy(bad, file_a, big);
+    bad[20] ^= 1;
+    not_written("SHACKBOX\\MAPS\\SNE.O7M", bad, big, "header is damaged");
+    not_written("SHACKBOX\\MAPS\\SNE.O7M", bad, 5000, "header is damaged");
+    not_written("SHACKBOX\\MAPS\\SNE.O7M", file_a, big - 100, "cut short");
+    not_written("SHACKBOX\\MAPS\\SNE.O7M", file_a, 60, "header is damaged");
+    memcpy(bad, "D\0wU", 4);
+    not_written("SHACKBOX\\MAPS\\SNE.O7M", bad, big, "Icom update package");
+    memcpy(bad, "PK\3\4", 4);
+    not_written("SHACKBOX\\MAPS\\NEW.O7M", bad, big, "not a street map");
+    memcpy(bad, "O7MP\3", 5);
+    not_written("SHACKBOX\\MAPS\\NEW.O7M", bad, 5000, "newer ShackBox");
+    CHECK(kind_holds(SDP_MAPS, "SNE.O7M", file_b, big));
+
+    /* a small version 1 map */
+    make_map(bad, 5000, 3);
+    bad[4] = 1;
+    not_written("SHACKBOX\\MAPS\\V1.O7M", bad, 5000, "length");
+    put_le32(bad + 32, 5000 - 40);
+    put("SHACKBOX\\MAPS\\V1.O7M", bad, 5000, 0);
+    CHECK(kind_holds(SDP_MAPS, "V1.O7M", bad, 5000));
+    CHECK_EQ(rescans, 3);
+
+    /* the card fails part way: all of it still taken in (none of it left
+     * for the command line), nothing written, the old map there */
+    writes = 0;
+    fail_one = 3;
+    free0 = free_now();
+    not_written("SHACKBOX\\MAPS\\SNE.O7M", file_a, big, "writing: ");
+    CHECK(writes > 3);
+    fail_one = -1;
+    CHECK_EQ(free_now(), free0);
+    CHECK(kind_holds(SDP_MAPS, "SNE.O7M", file_b, big));
+    CHECK_EQ(rescans, 3);
+
+    /* a story: new ones in \SHACKBOX\BBS, one setup put in \IC-705\BBS there */
+    for (uint32_t i = 0; i < 90000; i++)
+        bad[i] = (uint8_t)(i * 7);
+    bad[0] = 3;
+    bad[26] = 90000 / 2 >> 8;
+    bad[27] = (uint8_t)(90000 / 2);
+    CHECK_EQ(fat_mkdir(ic705_dir, "BBS", 0x5B87, 0, &old), 0);
+    CHECK_EQ(fat_write(old, "ZORK2.Z3", file_a, 1000, 0x5B87, 0), 0);
+    put("SHACKBOX\\BBS\\ZORK1.Z3", bad, 90000, 0);
+    CHECK(host_text_has("ok SHACKBOX\\BBS\\ZORK1.Z3 90000"));
+    CHECK(kind_holds(SDP_BBS, "ZORK1.Z3", bad, 90000));
+    CHECK(!sdp_new_dir(SDP_BBS, &d) && !fat_find_in(d, "ZORK1.Z3", 0, &old, &free0));
+    put("SHACKBOX\\BBS\\ZORK2.Z3", bad, 90000, 0);
+    CHECK(kind_holds(SDP_BBS, "ZORK2.Z3", bad, 90000));
+    CHECK(fat_find_in(d, "ZORK2.Z3", 0, &old, &free0) == E_NOFILE);
+    not_written("SHACKBOX\\BBS\\ZORK1.Z3", bad, 80000, "cut short");
+    refused("SHACKBOX\\BBS\\ZORK1.Z3", bad, ZM_SIZE_MAX + 1, 0);
+    bad[0] = 5;
+    not_written("SHACKBOX\\BBS\\ZORK1.Z3", bad, 90000, "not a version 3 story");
+    make_text(bad, 1000, 4);
+    put("SHACKBOX\\BBS\\ZORK.LIC", bad, 1000, 0);
+    CHECK(kind_holds(SDP_BBS, "ZORK.LIC", bad, 1000));
+    bad[9] = 1;
+    not_written("SHACKBOX\\BBS\\ZORK.LIC", bad, 1000, "not text");
+    CHECK_EQ(rescans, 3);
+    CHECK(fsck(file));
+    restart();
+}
+
 /* ------------------------------------------- get: files off the card */
 
 #define LOGN 300000u                    /* LOG.TXT here: more than a part, not a whole number of them */
@@ -1833,6 +1978,8 @@ int main(void)
     test_refusals("xicom32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_morse("xmorse16.img", "mkfs.vfat -C -F 16", 32768);
     test_morse("xmorse32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_maps("xmaps16.img", "mkfs.vfat -C -F 16", 32768);
+    test_maps("xmaps32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_network_writes("xnet16.img", "mkfs.vfat -C -F 16", 32768);
     return check_done("test_transfer");
 }

@@ -831,6 +831,13 @@ Copy the card's `\IC-705` and `\SHACKBOX` folders to your computer first.
   before 2026-12-17 takes at most 1.5 MB of either, so the first update to
   a bigger build goes by card reader. Updating over USB is **Tested on the
   radio**.
+
+  Street maps and the BBS's games go the same way, card in the radio (from
+  rc.3 on; a big state's map takes some minutes):
+
+  ```
+  python3 tools/ic705_update.py RI.O7M=SHACKBOX/MAPS/RI.O7M ZORK1.Z3=SHACKBOX/BBS/ZORK1.Z3
+  ```
 - **Over Wi-Fi:** `python3 tools/ic705_update.py --host ic705.local
   IC-705/BOOT.BIN IC-705/APP.BIN IC-705/DSPPROG.BIN --restart` (add
   `--password` followed by your `CONSOLE_PASSWORD`).
@@ -2429,7 +2436,8 @@ the radio). A card app (`MAP.BIN`). It is on the Planning and awards page (7).
 - The map is a baked street map in `\SHACKBOX\MAPS\*.O7M`, made on a PC
   from OpenStreetMap data with `tools/mapbake` (roads in three widths,
   water and coastline). The app opens every map file on the card and draws
-  the one that covers the centre. The **(c) OpenStreetMap contributors**
+  the one that covers the centre. Put a map on the card with a card reader,
+  or over the USB cable ([Updating](#updating)). The **(c) OpenStreetMap contributors**
   credit (ODbL) is always on the map.
 - Your own place is a white cross, from the GPS fix, or from the SET > My
   Station grid's middle when there is no fix.

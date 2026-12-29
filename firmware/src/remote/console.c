@@ -297,6 +297,8 @@ static int cmd_info(int argc, char **argv)
         " to their folder\n");          /* for ic705_update.py too */
     say("put: " SDP_APPS_DIR "\\NAME.BIN, an app, checked before it is named\n");  /* ic705_update.py --card */
     say("put: " SDP_NEW_HOME "\\" SDP_D_MORSE "\\NAME.TXT, a Morse training file, text only\n");  /* ... too */
+    say("put: " SDP_NEW_HOME "\\" SDP_D_MAPS "\\NAME.O7M, a street map; " SDP_NEW_HOME "\\" SDP_D_BBS
+        "\\NAME.Z3, NAME.LIC, a story for the BBS\n");    /* ... too */
     say("get: a file in parts, its CRC-32 at the end\n");   /* for ic705_update.py --get */
     if (cfg && cfg->info)
         cfg->info();

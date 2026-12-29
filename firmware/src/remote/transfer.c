@@ -5,6 +5,7 @@
  *                                   (or a file of in_dir[], below: SAT\TLE.TXT;
  *                                   or APPS\NAME.BIN, an app: docs/APPS.md;
  *                                   or SHACKBOX\MORSE\NAME.TXT, docs/MORSE.md;
+ *                                   or SHACKBOX\MAPS\NAME.O7M, SHACKBOX\BBS\NAME.Z3;
  *                                   or CONFIG\MEMORY.CSV, CONFIG\MEMEXT.CSV)
  *   load ADDR SIZE CRC              SIZE bytes after "ready" into RAM at ADDR
  *   shot                            "shot 480 272 RGB565 N", then N bytes
@@ -53,6 +54,14 @@
  * SCORES.TXT; not empty, at most MORSE_FILE_MAX bytes (what it reads),
  * and only text (printable ASCII, CR, LF), else taken in but not written.
  *
+ * A street map, SHACKBOX\MAPS\NAME.O7M (docs/MAP_FORMAT.md; spelled as a
+ * training file's name is), at most MAP_PUT_MAX: tens of MB, streamed; its
+ * header checked in the first piece (map_why), so a file that is no map is
+ * never written. The APRS page's map looks at the folder again after it.
+ * A story file for the BBS, SHACKBOX\BBS\NAME.Z3 (version 3, what
+ * app/bbs_game.c plays), and its licence, NAME.LIC (text): nothing else
+ * there, so never a message, a caller's file or the BBS's settings.
+ *
  * The memory channels, CONFIG\MEMORY.CSV and its extras CONFIG\MEMEXT.CSV
  * (app/memory.h; web/memories.html sends them), go where the radio keeps
  * them, only if every line is right, and not while a change made on the
@@ -79,11 +88,14 @@
 #include "../apps/morse/morse_card.h"
 #include "../app/sha256.h"
 #include "../app/memory.h"
+#include "../app/zmach.h"
 
 /* BOOT.BIN has this console too, but no memory channels: 0 there */
 int memory_unsaved(void) __attribute__((weak));
 const char *memory_file_why(int ext, char *text) __attribute__((weak));
 int memory_file_put(int ext, const uint8_t *text, uint32_t n, uint16_t date, uint16_t time) __attribute__((weak));
+/* nor the APRS page's street map (app/aprs_map_card.h) */
+void aprs_map_card_rescan(void) __attribute__((weak));
 
 #define GIVE_UP  (5 * TICKS_PER_SEC)    /* no data for this long: the host left */
 #define GET_PART 4096u                  /* get: read from the card this much at a time */
@@ -112,14 +124,14 @@ static struct {
     int to_card;                        /* put: to the card; load: RAM only */
     uint8_t *dest;
     char name[32];                      /* "APP.BIN", "SAT\TLE.TXT" (in_dir), "APPS\XARA.BIN", "SHACKBOX\MORSE\CALLS.TXT" */
-    int sub;                            /* put: in_dir[sub]'s file; PUT_HOME, PUT_APPS, PUT_MORSE, PUT_MEM(EXT) */
+    int sub;                            /* put: in_dir[sub]'s file; PUT_HOME, PUT_APPS, PUT_MORSE, PUT_MEM(EXT), PUT_MAPS, PUT_BBS */
     uint32_t size, crc, got, last;
     uint16_t date, time;
     int big;                            /* bigger than the room in the staging area (STAGE_ROOM) */
     uint32_t fill, run;                 /* big: in STAGE now; the CRC so far */
     uint32_t limit;                     /* big BOOT.BIN, APP.BIN, app: where it must end; else 0 */
     uint32_t image;                     /* big, limit: the image's CRC so far */
-    const char *why;                    /* big, limit: what is wrong with its header */
+    const char *why;                    /* big: why it is not written (its header, the card) */
     struct header head;                 /* big, limit: its header */
     struct fat_stream stream;           /* big: on the card so far */
 } rx;
@@ -227,16 +239,92 @@ static int in_dir_file(const char *s, char *out)
 }
 
 /* rx.sub: \IC-705 itself; \IC-705\APPS; the trainer's; the memory channels and their extras */
-enum { PUT_HOME = -1, PUT_APPS = -2, PUT_MORSE = -3, PUT_MEM = -4, PUT_MEMEXT = -5 };
+enum { PUT_HOME = -1, PUT_APPS = -2, PUT_MORSE = -3, PUT_MEM = -4, PUT_MEMEXT = -5,
+       PUT_MAPS = -6, PUT_BBS = -7 };
 #define PUT_IS_MEM (rx.sub == PUT_MEM || rx.sub == PUT_MEMEXT)
 #define MEM_PUT_MAX 11351u              /* what memory.c reads of MEMEXT.CSV; MEMORY.CSV's 100 lines fit */
 #define APPS_AT ((int)sizeof SDP_APPS_DIR)  /* rx.name + this: an app's own name */
 #define MORSE_PUT SDP_NEW_HOME "\\" SDP_D_MORSE   /* "SHACKBOX\MORSE" */
 #define MORSE_AT ((int)sizeof MORSE_PUT)    /* rx.name + this: a training file's own name */
 
+#define MAPS_PUT SDP_NEW_HOME "\\" SDP_D_MAPS     /* "SHACKBOX\MAPS" */
+#define MAPS_AT ((int)sizeof MAPS_PUT)
+#define MAP_PUT_MAX (512u << 20)            /* a big US state is about 50 MB */
+#define MAP_HEAD 136u                       /* a version 2 header (docs/MAP_FORMAT.md) */
+#define BBS_PUT SDP_NEW_HOME "\\" SDP_D_BBS       /* "SHACKBOX\BBS" */
+#define BBS_AT ((int)sizeof BBS_PUT)
+#define LIC_PUT_MAX 32768u                  /* a story's licence */
+
 static char upper(char c)
 {
     return c >= 'a' && c <= 'z' ? c - 32 : c;
+}
+
+/* 1 if upper-case @name ends in upper-case @ext (".P12") */
+static int name_ends(const char *name, const char *ext)
+{
+    int n = 0, e = 0;
+
+    while (name[n])
+        n++;
+    while (ext[e])
+        e++;
+    return n > e && same_text(name + n - e, ext);
+}
+
+/* @s in @folder (MAPS_PUT, BBS_PUT; \ or /, any case, one leading or not):
+ * "FOLDER\NAME" in upper case into @out (rx.name's size, a longer one cut),
+ * and 1 if NAME is an 8.3 name ending in @ext or @ext2, -1 if not; 0 if @s
+ * is not in @folder. No second folder, no "..": not 8.3 names. */
+static int folder_file(const char *s, const char *folder, const char *ext, const char *ext2, char *out)
+{
+    const char *leaf;
+    int i;
+
+    if (*s == '\\' || *s == '/')
+        s++;
+    for (i = 0; folder[i]; i++)
+        if ((s[i] == '/' ? '\\' : upper(s[i])) != folder[i])
+            return 0;
+    if (s[i] != '\\' && s[i] != '/')
+        return 0;
+    leaf = out + i + 1;
+    for (i = 0; s[i] && i < (int)sizeof rx.name - 1; i++)
+        out[i] = s[i] == '/' ? '\\' : upper(s[i]);
+    out[i] = 0;
+    return !s[i] && good_name(leaf) && (name_ends(leaf, ext) || name_ends(leaf, ext2)) ? 1 : -1;
+}
+
+static uint32_t le32_at(const uint8_t *d)
+{
+    return d[0] | d[1] << 8 | d[2] << 16 | (uint32_t)d[3] << 24;
+}
+
+/* why @d, the first bytes of a @size-byte file (all of it, or at least
+ * MAP_HEAD), is not a street map (docs/MAP_FORMAT.md, versions 1 and 2;
+ * the reader, crates/mapfile, checks the rest as it opens it): 0 if it is */
+static const char *map_why(const uint8_t *d, uint32_t size)
+{
+    if (size < 40 || memcmp(d, "O7MP", 4))
+        return "not a street map (docs/MAP_FORMAT.md)";
+    if (d[4] == 1)
+        return le32_at(d + 32) == size - 40 ? 0 : "the map's length is not what its header says";
+    if (d[4] != 2)
+        return "a map for a newer ShackBox";
+    if (size <= MAP_HEAD || crc32(d, 132) != le32_at(d + 132))
+        return "the map's header is damaged";
+    return le32_at(d + 28) < size - MAP_HEAD ? 0 : "the map is cut short";
+}
+
+/* why @n bytes of @d are not a story file bbs_game.c would open: 0 if they are */
+static const char *story_why(const uint8_t *d, uint32_t n)
+{
+    uint32_t len;
+
+    if (n < 64 || d[0] != 3)
+        return "not a version 3 story file";
+    len = 2u * (d[26] << 8 | d[27]);    /* 0 in some old ones: not said */
+    return len > n ? "the story file is cut short" : 0;
 }
 
 /* @s in folder APPS (APPS\NAME or APPS/NAME, any case): "APPS\NAME" in
@@ -450,7 +538,7 @@ static int stage_refused(void)
 
 int cmd_put(int argc, char **argv)
 {
-    int ok1, ok2, ok3 = 1, ok4 = 1, i, app, morse, mem;
+    int ok1, ok2, ok3 = 1, ok4 = 1, i, app, morse, mem, maps, bbs;
     const char *why;
 
     if (stage_refused() || net_write_refused("put"))
@@ -467,8 +555,10 @@ int cmd_put(int argc, char **argv)
     app = apps_file(argv[0], rx.name);
     morse = app ? 0 : morse_file(argv[0], rx.name);
     mem = app || morse ? 0 : mem_file(argv[0], rx.name);
+    maps = app || morse || mem ? 0 : folder_file(argv[0], MAPS_PUT, ".O7M", ".O7M", rx.name);
+    bbs = app || morse || mem || maps ? 0 : folder_file(argv[0], BBS_PUT, ".Z3", ".LIC", rx.name);
     rx.sub = good_name(argv[0]) ? PUT_HOME : app ? PUT_APPS : morse ? PUT_MORSE : mem ? mem :
-             in_dir_file(argv[0], rx.name);
+             maps ? PUT_MAPS : bbs ? PUT_BBS : in_dir_file(argv[0], rx.name);
     if ((rx.sub == PUT_HOME && !good_name(argv[0])) || !ok1 || !ok2 || !ok3 || !ok4)
         return CMD_USAGE;
     if (app < 0) {
@@ -489,6 +579,20 @@ int cmd_put(int argc, char **argv)
         say("error: %s: %lu bytes; it takes at most %lu (what the trainer reads)\n",
             rx.name, rx.size, (uint32_t)MORSE_FILE_MAX);
         return CMD_OK;
+    }
+    if (maps < 0 || bbs < 0) {
+        say("error: %s: not %s, NAME 1 to 8 of A-Z 0-9 _ -\n", rx.name,
+            maps ? "a street map's name (" MAPS_PUT "\\NAME.O7M)"
+                 : "a story file's name (" BBS_PUT "\\NAME.Z3, or its licence NAME.LIC)");
+        return CMD_OK;
+    }
+    if (maps || bbs) {
+        uint32_t max = maps ? MAP_PUT_MAX : name_ends(rx.name, ".Z3") ? ZM_SIZE_MAX : LIC_PUT_MAX;
+
+        if (!rx.size || rx.size > max) {
+            say("error: %s: %lu bytes; it takes 1 to %lu\n", rx.name, rx.size, max);
+            return CMD_OK;
+        }
     }
     if (mem && !memory_file_put) {
         say("error: %s: only while ShackBox itself runs\n", rx.name);
@@ -606,6 +710,20 @@ static const char *put_target(uint32_t *dir)
     int r;
 
     *dir = ic705_dir;
+    if (rx.sub == PUT_MAPS || rx.sub == PUT_BBS) {
+        const char *leaf = rx.name + (rx.sub == PUT_MAPS ? MAPS_AT : BBS_AT);
+        int k = rx.sub == PUT_MAPS ? SDP_MAPS : SDP_BBS;
+        uint32_t c, n;
+
+        /* where it is already (a card made by setup has its stories in
+           \IC-705\BBS), else where new ones go */
+        if ((r = sdp_find(k, leaf, dir, &c, &n)) && (r = sdp_write_dir(k, rx.date, rx.time, dir))) {
+            fail("the folder: %s; %s not written", r == E_UNUSABLE ? "a file has that name" : error_name(r),
+                 rx.name);
+            return 0;
+        }
+        return leaf;
+    }
     if (rx.sub == PUT_MORSE) {
         if ((r = sdp_write_dir(SDP_MORSE, rx.date, rx.time, dir))) {
             fail("the Morse trainer's folder: %s; %s not written",
@@ -622,6 +740,14 @@ static const char *put_target(uint32_t *dir)
         return 0;
     }
     return rx.sub >= 0 ? in_dir[rx.sub].name : rx.name + APPS_AT;
+}
+
+/* a new street map is on the card: the APRS page's list of them, with where
+ * the old file's clusters were, is out of date */
+static void map_there(void)
+{
+    if (rx.sub == PUT_MAPS && aprs_map_card_rescan)
+        aprs_map_card_rescan();
 }
 
 /* all of it has arrived */
@@ -647,6 +773,7 @@ static void receive_done(void)
                    r != E_NOTFREED) {
             fail("writing %s: %s", rx.name, error_name(r));
         } else {
+            map_there();
             say("ok %s %lu bytes written\n", rx.name, rx.size);
             if (r)
                 not_freed(rx.name);
@@ -672,6 +799,10 @@ static void receive_done(void)
         why = check_header(STAGE, rx.size, APP_MAX);    /* and the image's CRC */
     else if (rx.sub == PUT_MORSE)
         why = morse_text_why(STAGE, rx.size);
+    else if (rx.sub == PUT_MAPS)
+        why = map_why(STAGE, rx.size);
+    else if (rx.sub == PUT_BBS)
+        why = name_ends(rx.name, ".Z3") ? story_why(STAGE, rx.size) : morse_text_why(STAGE, rx.size);
     else if (PUT_IS_MEM && !(why = morse_text_why(STAGE, rx.size))) {
         STAGE[rx.size] = 0;             /* MEM_PUT_MAX is far below STAGE_ROOM */
         why = memory_unsaved() ? "a memory was just changed on the radio: read them again first" :
@@ -702,6 +833,7 @@ static void receive_done(void)
         fail("writing %s: %s", rx.name, error_name(r));
         return;
     }
+    map_there();
     say("ok %s %lu bytes written\n", rx.name, rx.size);
     if (r)
         not_freed(rx.name);
@@ -719,8 +851,9 @@ static void receive_done(void)
 }
 
 /* big: STAGE full, or the end: to the card */
-static int piece_out(void)
+static void piece_out(void)
 {
+    static char card_why[64];
     const uint8_t *image = STAGE;
     uint32_t n = rx.fill;
     int r;
@@ -728,6 +861,8 @@ static int piece_out(void)
     rx.run = crc32_more(rx.run, STAGE, rx.fill);
     if (rx.got == rx.fill && rx.fill >= 4 && !memcmp(STAGE, ICOM_PACKAGE, 4))
         rx.why = "it starts as an Icom update package does";    /* nothing of it written */
+    if (rx.sub == PUT_MAPS && rx.got == rx.fill && !rx.why)
+        rx.why = map_why(STAGE, rx.size);
     if (rx.limit) {
         if (rx.got == rx.fill) {        /* the first piece (piece()): the header */
             const char *why = rx.sub == PUT_APPS ? app_why(STAGE, rx.size) :
@@ -742,13 +877,14 @@ static int piece_out(void)
         rx.image = crc32_more(rx.image, image, n);
     }
     if (!rx.why && (r = fat_stream_add(&rx.stream, STAGE, rx.fill))) {
-        rx.active = 0;
-        fail("writing %s: %s", rx.name, error_name(r));
-        return r;
+        /* a full card, or a failing one: the rest is taken in, not left for
+           the command line (a map's bytes are no commands), not written
+           (the failed add gave its clusters back) */
+        format(card_why, sizeof card_why, "writing: %s", error_name(r));
+        rx.why = card_why;
     }
     rx.fill = 0;
     rx.last = ticks();                  /* writing is not the host's silence */
-    return 0;
 }
 
 static void receive(void)
@@ -763,10 +899,8 @@ static void receive(void)
         rx.got += k;
         rx.fill += k;
         rx.last = ticks();
-        if (rx.big && (rx.fill == piece() || rx.got >= rx.size) && piece_out()) {
-            say(PROMPT);
-            return;
-        }
+        if (rx.big && (rx.fill == piece() || rx.got >= rx.size))
+            piece_out();
     } else if (ticks() - rx.last > GIVE_UP || !remote_open()) {
         rx.active = 0;
         if (rx.big)
@@ -847,18 +981,6 @@ static int get_name(const char *s, int *kind, char *name, char *shown)
     else
         format(shown, 24, "%s\\%s", folder, name);
     return 1;
-}
-
-/* 1 if upper-case @name ends in upper-case @ext (".P12") */
-static int name_ends(const char *name, const char *ext)
-{
-    int n = 0, e = 0;
-
-    while (name[n])
-        n++;
-    while (ext[e])
-        e++;
-    return n >= e && same_text(name + n - e, ext);
 }
 
 /* why file @name (upper case) of folder @kind may not be sent on this

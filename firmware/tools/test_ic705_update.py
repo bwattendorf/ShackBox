@@ -70,7 +70,8 @@ class FakeConsole:
     a new radio (its put takes a big BOOT.BIN or APP.BIN); else an older
     one, which refuses them as beta.2's did."""
 
-    def __init__(self, streams, sat=False, apps=False, morse=False):
+    def __init__(self, streams, sat=False, apps=False, morse=False, maps=False):
+        self.maps = maps                # its put takes maps and stories
         self.streams = streams
         self.sat = sat                  # its put takes SAT\TLE.TXT and SAT\SATS.TXT
         self.apps = apps                # ... and APPS\NAME.BIN
@@ -129,6 +130,8 @@ class FakeConsole:
                 text += b"put: APPS\\NAME.BIN, an app, checked before it is named\r\n"
             if self.morse:
                 text += b"put: SHACKBOX\\MORSE\\NAME.TXT, a Morse training file, text only\r\n"
+            if self.maps:
+                text += b"put: SHACKBOX\\MAPS\\NAME.O7M, a street map; SHACKBOX\\BBS\\NAME.Z3, NAME.LIC, a story\r\n"
             return text
         if words == ["ls"]:
             return b"".join(b"  %12s  %d\r\n" % (n.encode(), len(d) - (n == self.ls_short))
@@ -142,6 +145,8 @@ class FakeConsole:
                     return b"error: %s: not a Morse training file's name\r\n" % name.encode()
                 if not 0 < size <= 32768:
                     return b"error: %s: %d bytes; it takes at most 32768\r\n" % (name.encode(), size)
+            elif self.maps and name.startswith(("SHACKBOX\\MAPS\\", "SHACKBOX\\BBS\\")):
+                pass                    # checked as it comes
             elif "\\" in name or "/" in name:     # transfer.c: only these, each to its limit
                 limits = {"SAT\\TLE.TXT": 49152, "SAT\\SATS.TXT": 8192} if self.sat else {}
                 if name not in limits:
@@ -196,9 +201,9 @@ class FakeConsole:
         pass
 
 
-def radio(streams, sat=False, apps=False, morse=False):
+def radio(streams, sat=False, apps=False, morse=False, maps=False):
     r = U.Radio.__new__(U.Radio)
-    r.s = FakeConsole(streams, sat, apps, morse)
+    r.s = FakeConsole(streams, sat, apps, morse, maps)
     r.buf = b""
     return r
 
@@ -214,11 +219,11 @@ def program(path, size, load=0x20100000, damage=None):
 
 
 def send(streams, specs, sat=False, get=(), out=None, setup=None, apps=False, card=None, order=None,
-         morse=False):
+         morse=False, maps=False):
     """The tool run with @specs (and --get each of @get, --out @out) on a
     fake radio, as from the command line; @setup(console) first: (what it
     wrote, the exit or None, what it printed)"""
-    r = radio(streams, sat, apps, morse)
+    r = radio(streams, sat, apps, morse, maps)
     if order is not None:
         r.s.order = order               # the caller's list, filled as it goes
     if setup:
@@ -449,6 +454,52 @@ def morse_cards(d):
        "training file names (morse_card.h morse_name_ok, .TXT)")
 
 
+def map_cards(d):
+    """--card and FILE=NAME with street maps (\\SHACKBOX\\MAPS\\NAME.O7M) and the
+    BBS's stories: sent only if whole; an older radio still gets its programs."""
+    top = Path(d) / "mapcard"
+    m, b = top / "SHACKBOX" / "MAPS", top / "IC-705" / "BBS"
+    m.mkdir(parents=True)
+    b.mkdir(parents=True)
+    world = b"SBWMAP1\n" + bytes(500)
+    (top / "IC-705" / "WORLD.MAP").write_bytes(world)
+    head = b"O7MP\2" + bytes(23) + struct.pack("<I", 800) + bytes(100)
+    good = head + struct.pack("<I", zlib.crc32(head)) + bytes(16) + bytes(800)
+    v1 = b"O7MP\1" + bytes(27) + struct.pack("<I", 10) + bytes(14)
+    story = bytes([3]) + bytes(25) + struct.pack(">H", 500) + bytes(972)
+    (m / "sne.o7m").write_bytes(good)
+    (m / "V1.O7M").write_bytes(v1)
+    (m / "notes.txt").write_bytes(b"mine")
+    (b / "ZORK1.Z3").write_bytes(story)
+    (b / "ZORK.LIC").write_bytes(b"MIT\n")
+    (b / "MSG00001.TXT").write_bytes(b"mail")
+    full = {"WORLD.MAP": world, "SHACKBOX\\MAPS\\SNE.O7M": good, "SHACKBOX\\MAPS\\V1.O7M": v1,
+            "SHACKBOX\\BBS\\ZORK1.Z3": story, "SHACKBOX\\BBS\\ZORK.LIC": b"MIT\n"}
+    card, stop, out = send(True, [], maps=True, card=str(top))
+    ok(stop is None and card == full, "--card with maps and stories: %s (%r %r)" % (sorted(card), stop, out[-300:]))
+    ok("not sent: BBS/MSG00001.TXT" in out, "--card: a BBS message is yours (%r)" % out[-300:])
+    card, stop, out = send(True, [], card=str(top))
+    ok(stop is None and card == {"WORLD.MAP": world} and "not sent: SHACKBOX/MAPS/SNE.O7M" in out
+       and "not sent: SHACKBOX/BBS/ZORK1.Z3" in out, "--card, an older radio: the rest sent (%r)" % out[-400:])
+    spec = str(m / "sne.o7m") + "=SHACKBOX/MAPS/MAP1.O7M"      # as web/mapmake.html says it
+    card, stop, out = send(True, [spec], maps=True)
+    ok(stop is None and card == {"SHACKBOX\\MAPS\\MAP1.O7M": good}, "the map page's command (%r)" % out[-300:])
+    card, stop, out = send(True, [spec])
+    ok(card == {} and "writes no maps" in out, "a map to an older radio (%r)" % out[-300:])
+    bad = Path(d) / "bad.bin"
+    for data, name, why in ((b"PK\3\4" + good[4:], "MAPS/A.O7M", "not a street map"),
+                            (good[:8] + b"\1" + good[9:], "MAPS/A.O7M", "header is damaged"),
+                            (good[:-20], "MAPS/A.O7M", "cut short"), (v1 + b"x", "MAPS/A.O7M", "length"),
+                            (b"O7MP\3" + good[5:], "MAPS/A.O7M", "newer"), (b"", "MAPS/A.O7M", "not a street map"),
+                            (good, "MAPS/TOOLONGNAME.O7M", "its name"), (good, "MAPS/A.MAP", "its name"),
+                            (good, "MAPS/X/A.O7M", "its name"), (story, "BBS/MSG00001.TXT", "its name"),
+                            (b"\5" + story[1:], "BBS/A.Z3", "version 3"), (story[:900], "BBS/A.Z3", "cut short"),
+                            (story + bytes(131072), "BBS/A.Z3", "at most"), (b"\1", "BBS/A.LIC", "not text")):
+        bad.write_bytes(data)
+        card, stop, out = send(True, ["%s=SHACKBOX/%s" % (bad, name)], maps=True)
+        ok(card == {} and stop is not None and why in out, "%s refused: %s (%r)" % (name, why, out[-300:]))
+
+
 def port(device, vid=0x1209, pid=0x0001, location=None, interface=None, description="n/a"):
     """a pyserial ListPortInfo as the tool reads it"""
     return types.SimpleNamespace(device=device, vid=vid, pid=pid, location=location,
@@ -589,6 +640,7 @@ def main():
         cards(d)
     with tempfile.TemporaryDirectory() as d:
         morse_cards(d)
+        map_cards(d)
     with tempfile.TemporaryDirectory() as d:
         dsp = os.path.join(d, "DSPPROG.BIN")
         Path(dsp).write_bytes(bytes(53700))

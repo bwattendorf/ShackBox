@@ -56,4 +56,8 @@ void aprs_map_card_poll(void);
 int aprs_map_first(void);
 void aprs_map_first_set(int on);        /* saved */
 
+/* the remote task: a map was written on the card (remote/transfer.c): the
+ * folder looked at again and the picture drawn again, if the map is open */
+void aprs_map_card_rescan(void);
+
 #endif
