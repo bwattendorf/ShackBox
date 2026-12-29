@@ -30,3 +30,5 @@
 07530    145.950       USB   AO-7
 # AO-73: 145.950-145.970; its transponder's schedule: see AMSAT's status page
 39444    145.960       USB   AO-73
+# JO-97: 145.855-145.875 inverting (SatNOGS DB, read 2026-12-29)
+43803    145.865       USB   JO-97

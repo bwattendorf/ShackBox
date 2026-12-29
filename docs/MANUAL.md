@@ -2506,8 +2506,8 @@ DIGITAL > SAT: satellite passes, receive only. A card app (`SAT.BIN`).
   (from 10 minutes before AOS). Turn the main dial to fine-tune; the offset
   is kept. Picking another satellite or leaving the page turns TRACK off.
 
-It needs `\IC-705\SAT\TLE.TXT` (element sets such as CelesTrak's amateur
-group, refreshed weekly) and, optionally, `SATS.TXT` (which satellites, and
+It needs `\IC-705\SAT\TLE.TXT` (element sets from AMSAT or CelesTrak,
+refreshed weekly) and, optionally, `SATS.TXT` (which satellites, and
 their downlinks); see [The SAT files](#the-sat-files). It uses the GPS's
 time and position (or SET > My Station's grid); the position is never
 logged. There is no uplink and no transmit. Status: **Tested on the radio**
@@ -4632,7 +4632,9 @@ Up to 256 KB.
 #### The SAT files
 
 - `\IC-705\SAT\TLE.TXT`: element sets (three lines a satellite), up to
-  48 KB, for example CelesTrak's amateur group. Refresh it weekly.
+  48 KB. Refresh it weekly. AMSAT's daily file is the easy one: open
+  `https://www.amsat.org/tle/dailytle.txt` in a browser and save it as
+  `TLE.TXT`. CelesTrak's amateur group works too.
 - `\IC-705\SAT\SATS.TXT` (optional): which satellites, in order, and their
   downlinks: `NORAD  MHz  MODE  [name]` a line, MODE FM, USB, LSB, CW or AM.
 

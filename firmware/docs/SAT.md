@@ -46,7 +46,11 @@ you fill it by card reader or with `ic705_update.py`, below):
 
 ### The weekly refresh, without a card reader
 
-Download CelesTrak's Amateur Radio group as TLE text:
+Download AMSAT's daily file (95 satellites, 14 kB on 2026-12-29):
+
+    https://www.amsat.org/tle/dailytle.txt
+
+or CelesTrak's Amateur Radio group as TLE text:
 
     https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&FORMAT=tle
 
