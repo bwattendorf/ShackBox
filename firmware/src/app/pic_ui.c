@@ -88,6 +88,16 @@ static void set_image(lv_obj_t *o, lv_image_dsc_t *d, const uint16_t *px, int w,
 
 /* the buffer is about to hold something else: nothing drawn from it until
  * it does (update) */
+/* a file's name without ".JPG": how long */
+static int stem(const char *name)
+{
+    int n = 0;
+
+    while (name[n] && name[n] != '.')
+        n++;
+    return n;
+}
+
 static void hide_pixels(void)
 {
     show(p.live, 0);
@@ -667,7 +677,7 @@ static void update_history(void)
             set_text(p.got[i], t);
             lv_obj_set_style_text_color(p.got[i], ui_c(h.about.got == h.about.all ? UI_GREEN : UI_AMBER), 0);
         } else {                        /* its name, as wide as it is */
-            lv_snprintf(t, sizeof t, "%.8s", f.name);
+            lv_snprintf(t, sizeof t, "%.*s", stem(f.name), f.name);
             set_text(p.who[i], t);
             set_text(p.when[i], "");
             set_text(p.got[i], "");
