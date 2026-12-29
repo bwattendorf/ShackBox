@@ -331,9 +331,11 @@ def addresses(lines, elf):
                 a = s[3] + 4 * i
                 k = bisect.bisect_right(at, a) - 1
                 inside = k >= 0 and a < objs[k][0] + objs[k][1]
-                if all(is_text(x) for x in words[max(0, i - 2):i + 3]) and (
+                near = words[max(0, i - 2):i] + words[i + 1:i + 3]
+                if is_text(w) and all(map(is_text, near)) and not any(x in key for x in near) and (
                         not inside or all_text(words, s[3], *objs[k][:2])):
                     continue                        # 'lu" ' in a format is 0x2022756c, 'Hz  ' in lang_en_pool 0x20207a48
+                # (two functions that close together are a table: LVGL's {compare, 0, free} at 0x20223568, #161)
                 taken.setdefault(key[w], set()).add(objs[k][2] if inside else "?")
     return {f: hs for f, hs in taken.items() if f in files}, files
 

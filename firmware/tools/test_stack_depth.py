@@ -12,6 +12,7 @@ Prints "test_stack_depth.py: N checks, M failed" as the C tests do.
 """
 import os
 import re
+import struct
 import sys
 import tempfile
 from pathlib import Path
@@ -95,6 +96,37 @@ for at, want in ((0x20202020, set()), (0x20202030, {"f"})):     # an address tha
     code = ["%08x <g>:" % 0x20100000, "20100000:\tmovw\tr0, #%d\t; 0x%x" % (at & 0xFFFF, at & 0xFFFF),
             "20100004:\tmovt\tr0, #%d\t; 0x%x" % (at >> 16, at >> 16), "%08x <f>:" % at]
     ok(set(S.addresses(code, None)[0]) == want, "a function at 0x%08x: held %s" % (at, sorted(S.addresses(code, None)[0])))
+def elf_of(funcs, words, at=0x20300000):
+    """a small ELF: @words in one section at @at (in no object), and @funcs
+    {name: address} as its symbols"""
+    names, syms = b"\0", bytes(16)
+    for name, a in funcs.items():
+        syms += struct.pack("<IIIBBH", len(names), a, 8, 0x12, 0, 1)
+        names += name.encode() + b"\0"
+    body = [struct.pack("<%dI" % len(words), *words), syms, names]
+    off, heads = 52, [struct.pack("<10I", *[0] * 10)]
+    for typ, flags, addr, link, data in ((1, 2, at, 0, body[0]), (2, 0, 0, 3, body[1]), (3, 0, 0, 0, body[2])):
+        heads.append(struct.pack("<10I", 0, typ, flags, addr, off, len(data), link, 0, 4, 0))
+        off += len(data)
+    head = bytearray(52)
+    struct.pack_into("<I", head, 32, off)
+    struct.pack_into("<HH", head, 46, 40, 4)
+    return bytes(head) + b"".join(body) + b"".join(heads)
+
+
+# a function's address whose four bytes are all of a text (#161)
+FUN = {"compare": 0x20223568, "free": 0x20223234}
+fun = [line for f, a in FUN.items() for line in ("%08x <%s>:" % (a, f), "%08x:\tbx\tlr" % a, "")]
+TEXT = struct.unpack("<4I", b"is a long format")
+for what, words, want in (
+        ("LVGL's {compare, 0, free}, texts around it", TEXT + (FUN["compare"], 0, FUN["free"]) + TEXT, {"compare", "free"}),
+        ("two side by side", TEXT + (FUN["compare"], FUN["free"]) + TEXT, {"compare", "free"}),
+        ("a table's one, no text next to it", (0x20300001, FUN["compare"], 0x80), {"compare"}),
+        ("the same letters in a text", TEXT + (FUN["compare"],) + TEXT, set()),
+        ("two texts' letters, far apart", TEXT + (FUN["compare"],) + TEXT + (FUN["free"],) + TEXT, set())):
+    held = set(S.addresses(fun, elf_of(FUN, words))[0])
+    ok(held == want, "%s: held %s" % (what, sorted(held)))
+
 bad, text = S.check(CODE, "task", 12288, 1024, via=["cb"])
 ok(bad == 1 and "at most %d bytes of 12288" % worst in text, "over 12 KB: refused (%s)" % text)
 bad, text = S.check(CODE, "task", worst + 1024, 1024, via=["cb"])
