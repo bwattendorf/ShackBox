@@ -1,5 +1,7 @@
 /* CHIRP's generic CSV: see chirp_csv.h and docs/CHIRP.md */
 #include "chirp_csv.h"
+#include "dv_cs.h"
+#include "tone_sql.h"
 #include "lib.h"
 #include "radio.h"
 #include "lang.h"
@@ -403,14 +405,18 @@ int chirp_format_header(char *out, int size)
 }
 
 /* Every column written, in CHIRP's order. The ones a channel does not
- * have get values CHIRP documents and that mean nothing here with Tone
- * and Duplex blank: Offset 0, the tones 88.5 Hz, DTCS 023 NN, CrossMode
- * Tone->Tone, TStep 5.00 kHz; Skip, Power, Comment and the D-STAR
- * columns empty. */
+ * have get values CHIRP documents and that mean nothing with Tone and
+ * Duplex blank: Offset 0, the tones 88.5 Hz, DTCS 023 NN, CrossMode
+ * Tone->Tone, TStep 5.00 kHz; Skip, Power and Comment empty. Split: Offset
+ * is the transmit frequency, as CHIRP has it. */
 int chirp_format_row(char *out, int size, int ch, const struct mem_ch *c)
 {
     char name[2 * MEM_NAME + 3];
     int n = 0, quote = 0, len = (int)strlen(c->name);
+    static const char *const dups[] = { "", "-", "+", "split" };
+    char ur[9] = "", r1[9] = "", r2[9] = "";
+    uint32_t off = c->dup ? c->offset : 0;
+    int t = 885, dcs = 023;
 
     for (int i = 0; i < len && i < MEM_NAME; i++)
         if (c->name[i] == '"' || c->name[i] == ',' || ((i == 0 || i == len - 1) && c->name[i] == ' '))
@@ -425,8 +431,21 @@ int chirp_format_row(char *out, int size, int ch, const struct mem_ch *c)
     if (quote)
         name[n++] = '"';
     name[n] = 0;
-    n = format(out, size, "%d,%s,%lu.%06lu,,0.000000,,88.5,88.5,023,NN,023,Tone->Tone,%s,5.00,,,,,,,\r\n",
+    if (c->mode == RADIO_DV) {
+        dv_cs_trim(c->ur, 8, ur);
+        dv_cs_trim(c->r1, 8, r1);
+        dv_cs_trim(c->r2, 8, r2);
+    }
+    if (c->ctcss < TONE_CTCSS_N && (c->tmode == TONE_TONE || c->tmode == TONE_TSQL))
+        t = tone_ctcss_dhz[c->ctcss];
+    if (c->tmode == TONE_DTCS)
+        dcs = c->dcs;
+    n = format(out, size, "%d,%s,%lu.%06lu,%s,%lu.%06lu,%s,%d.%d,%d.%d,%d%d%d,%s,%d%d%d,Tone->Tone,%s,5.00,,,,%s,%s,%s,\r\n",
                ch + 1, name, (unsigned long)(c->hz / 1000000u), (unsigned long)(c->hz % 1000000u),
-               chirp_mode_name(c->mode));
+               dups[c->dup <= MEM_DUP_SPLIT ? c->dup : 0], (unsigned long)(off / 1000000u), (unsigned long)(off % 1000000u),
+               c->tmode == TONE_TONE ? "Tone" : c->tmode == TONE_TSQL ? "TSQL" : c->tmode == TONE_DTCS ? "DTCS" : "",
+               t / 10, t % 10, t / 10, t % 10, dcs >> 6 & 7, dcs >> 3 & 7, dcs & 7, c->tmode == TONE_DTCS && c->dcs_inv ? "RR" : "NN",
+               dcs >> 6 & 7, dcs >> 3 & 7, dcs & 7,
+               c->mode == RADIO_FM && c->narrow ? "NFM" : chirp_mode_name(c->mode), ur, r1, r2);
     return n < size ? n : -1;
 }

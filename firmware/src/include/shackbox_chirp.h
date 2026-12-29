@@ -29,10 +29,10 @@
 #include <stdint.h>
 
 #define SBX_CHIRP_MEM_LINE_MAX 48       /* a MEMORY.CSV line, CRLF included */
-#define SBX_CHIRP_EXT_LINE_MAX 112      /* a MEMEXT.CSV line, CRLF included */
+#define SBX_CHIRP_EXT_LINE_MAX 140      /* a MEMEXT.CSV line, CRLF included */
 #define SBX_CHIRP_MEM_TEXT_MAX 4903     /* a whole MEMORY.CSV of 100 channels */
-#define SBX_CHIRP_EXT_TEXT_MAX 11352    /* a whole MEMEXT.CSV of 100 channels */
-#define SBX_CHIRP_CHAN_SIZE 84          /* sizeof(sbx_chirp_chan) */
+#define SBX_CHIRP_EXT_TEXT_MAX 14152    /* a whole MEMEXT.CSV of 100 channels */
+#define SBX_CHIRP_CHAN_SIZE 108         /* sizeof(sbx_chirp_chan) */
 #define SBX_CHIRP_REPORT_SIZE 8         /* sizeof(sbx_chirp_report) */
 
 /* results */
@@ -96,7 +96,7 @@
 /* sbx_chirp_chan.drops (bits): asked for, not kept */
 #define SBX_CHIRP_DROP_NAME 1           /* name cut or characters changed */
 #define SBX_CHIRP_DROP_COMMENT 2
-#define SBX_CHIRP_DROP_DSTAR 4          /* URCALL/RPT1CALL/RPT2CALL/DVCODE */
+#define SBX_CHIRP_DROP_DSTAR 4          /* a D-STAR route not kept, or a DVCODE */
 #define SBX_CHIRP_DROP_POWER 8          /* a Power value: never imported */
 
 #define SBX_CHIRP_REGION_US 0
@@ -125,6 +125,7 @@ typedef struct {
     uint8_t drops;                      /* SBX_CHIRP_DROP_* */
     char name[17];                      /* NUL-terminated, no commas */
     char comment[33];
+    char route[3][9];                   /* DV: UR, RPT1, RPT2, 8 characters; "" not set */
 } sbx_chirp_chan;
 
 typedef struct {

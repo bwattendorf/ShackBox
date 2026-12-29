@@ -85,7 +85,9 @@ refused), Mode (FM, NFM as FM + narrow, AM, USB, LSB, CW, RTTY, WFM, DV, DN
 as YSF, the radio's own names; else refused), Duplex and Offset, Tone /
 rToneFreq / cToneFreq / DtcsCode / DtcsPolarity / RxDtcsCode / CrossMode,
 Skip, Name (16 printable characters), Comment (32) are kept; Power is never
-imported; D-STAR calls are not kept (said); TStep is ignored. (The
+imported; URCALL, RPT1CALL and RPT2CALL are kept on a DV channel, as three
+more columns of its `MEMEXT.CSV` line (UR,RPT1,RPT2), if `dv_cs.c`'s rules
+take them, else said; TStep is ignored. (The
 firmware's own reader in `chirp_csv.c` and its tests stay, for reference;
 the firmware's IMPORT no longer calls it, so the link leaves it out.)
 
@@ -94,12 +96,9 @@ the firmware's IMPORT no longer calls it, so the link leaves it out.)
 - The stock IC-705's own memory CSV (what CS-705 and the stock radio's SD
   card import/export write): its columns are not published; they will be
   taken from a file exported on the bench radio, never guessed.
-- Split duplex and the receive-only mark on recall (the shift, tone and
-  FM-N are used; split/off channels are kept but add no shift), refusing
-  PTT on a receive-only channel with its reason (tx_guard refuses
-  out-of-band anyway); EXPORT writing the extras back to CHIRP's own
-  columns (`CHIRP.CSV` still gets blank Duplex/Tone; the extras are in
-  `MEMEXT.CSV`).
+- The receive-only mark on recall, refusing PTT on a receive-only channel
+  with its reason (tx_guard refuses out-of-band anyway). EXPORT leaves the
+  Skip, Comment and receive-only mark blank; they stay in `MEMEXT.CSV`.
 - The scanner's channel lists, and a live CI-V port for CHIRP, RT Systems
   and the like (CLAUDE.md, "Programming software").
 - A file exported by a real CHIRP (fixtures are hand-written).

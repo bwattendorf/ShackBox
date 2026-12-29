@@ -1,6 +1,12 @@
 /* A memory channel's extras to and from the radio. See mem_extra.h. */
 #include "radio.h"
 #include "duplex.h"
+#include "dr.h"
+#include "dv_cs.h"
+#include <string.h>
+#include "settings.h"
+#include "tx_guard.h"
+#include "txfreq.h"
 #include "mem_extra.h"
 
 /* the shift goes to FM and the digital voice modes (duplex.h), the tone and
@@ -8,12 +14,52 @@
 #define mode_fm(m) ((m) == RADIO_FM)
 #define mode_shift(m) (mode_fm(m) || RADIO_MODE_DV(m))
 
+/* SPLIT and D-STAR's route in the settings, at once */
+struct put {
+    const struct mem_ch *c;             /* its route; 0 @v's */
+    const struct mem_extra_vfo *v;
+};
+
+static void put_cs(char to[8], const char *v)
+{
+    for (int i = 0, end = 0; i < 8; i++) {
+        end |= !v[i];
+        to[i] = end ? 0 : v[i];
+    }
+}
+
+static int put_set(struct settings *s, void *arg)
+{
+    const struct put *p = arg;
+
+    txfreq_store(s);
+    if (p->v) {
+        memcpy(s->dv_ur, p->v->ur, 8);
+        memcpy(s->dv_r1, p->v->r1, 8);
+        memcpy(s->dv_r2, p->v->r2, 8);
+    } else if (p->c->mode == RADIO_DV && p->c->ur[0]) {
+        put_cs(s->dv_ur, p->c->ur);
+        put_cs(s->dv_r1, p->c->r1);
+        put_cs(s->dv_r2, p->c->r2);
+    }
+    return 1;
+}
+
 int mem_extra_apply(const struct mem_ch *c)
 {
-    int r = 0, band = duplex_band(c->hz);
+    struct put p = { .c = c };
+    int r = 0, band = duplex_band(c->hz), split = c->dup == MEM_DUP_SPLIT;
 
+    /* SPLIT is the channel's, on or off: never the last one's frequency */
+    txfreq_set_split(0);
+    if (split) {
+        if (txfreq_set_split_hz(c->offset))
+            r = -1;
+        else
+            txfreq_set_split(1);
+    }
     if (mode_shift(c->mode)) {
-        if (c->dup == MEM_DUP_SIMPLEX) {
+        if (c->dup == MEM_DUP_SIMPLEX || split) {
             duplex_clear();             /* a pick, not "simplex by hand": Auto Repeater goes on */
         } else if (band < 0 || duplex_set_offset(band, c->offset)) {    /* 0: the band's default */
             duplex_clear();             /* never with the last channel's offset */
@@ -34,6 +80,15 @@ int mem_extra_apply(const struct mem_ch *c)
         if (radio_filter_count(RADIO_FM) >= 2)
             radio_want_filter = c->narrow ? 1 : 0;
     }
+    settings_update(put_set, &p);
+    if (c->mode == RADIO_DV && c->ur[0] && c->r1[0]) {
+        /* chosen, as the DR page chooses it, with where it listens: a
+         * repeater with its input elsewhere is refused at a key-up (dr.h) */
+        int dir = duplex_dir_at(c->mode, c->hz, 0);
+        int32_t by = (int32_t)duplex_offset_at(c->hz);
+
+        dr_access_set(c->r1, c->hz, split ? (int32_t)(c->offset - c->hz) : dir == DUP_MINUS ? -by : dir == DUP_PLUS ? by : 0);
+    }
     return r;
 }
 
@@ -49,10 +104,40 @@ void mem_extra_capture(struct mem_ch *c)
     c->dcs_inv = (uint8_t)(fm ? radio_tone.dcs_inv : 0);
     c->narrow = fm && radio_filter_count(RADIO_FM) >= 2 && radio.filter >= 1;
     c->ext_keep = 0;                    /* re-stored: a fresh MEMEXT line */
+    if (txfreq_split() && txfreq_split_hz() &&      /* SPLIT, where it would transmit from here */
+        (tx_guard_band_of(txfreq_split_hz(), txfreq_split_hz()) == tx_guard_band_of(c->hz, c->hz) ||
+         txfreq_cross(c->hz, txfreq_split_hz()))) {
+        c->dup = MEM_DUP_SPLIT;
+        c->offset = txfreq_split_hz();
+    }
+    memset(c->ur, 0, sizeof c->ur);
+    memset(c->r1, 0, sizeof c->r1);
+    memset(c->r2, 0, sizeof c->r2);
+    if (c->mode == RADIO_DV) {          /* MENU > CS's route */
+        struct settings s;
+
+        settings_get(&s);
+        dv_cs_field(s.dv_ur, 8, c->ur);
+        dv_cs_field(s.dv_r1, 8, c->r1);
+        dv_cs_field(s.dv_r2, 8, c->r2);
+        if (!c->ur[0])
+            dv_cs_take(DV_CS_UR, "CQCQCQ", c->ur);
+        if (dv_cs_pair(c->r1, c->r2))
+            c->r2[0] = 0;               /* as the header leaves it out (dv_cs_header) */
+    }
 }
 
 void mem_extra_vfo_save(struct mem_extra_vfo *v, const struct mem_ch *c)
 {
+    struct settings s;
+
+    settings_get(&s);
+    memcpy(v->ur, s.dv_ur, 8);
+    memcpy(v->r1, s.dv_r1, 8);
+    memcpy(v->r2, s.dv_r2, 8);
+    dr_access_get(&v->access);
+    v->split = txfreq_split();
+    v->split_hz = txfreq_split_hz();
     v->dir = duplex_get();
     v->by_hand = duplex_by_hand();
     v->band = mode_shift(c->mode) ? duplex_band(c->hz) : -1;
@@ -63,6 +148,14 @@ void mem_extra_vfo_save(struct mem_extra_vfo *v, const struct mem_ch *c)
 
 void mem_extra_vfo_back(const struct mem_extra_vfo *v)
 {
+    struct put p = { .v = v };
+
+    txfreq_set_split(0);
+    if (v->split_hz)
+        txfreq_set_split_hz(v->split_hz);
+    txfreq_set_split(v->split && v->split_hz);
+    settings_update(put_set, &p);
+    dr_access_put(&v->access);
     if (v->band >= 0)
         duplex_set_offset(v->band, v->offset);
     if (v->dir != DUP_SIMPLEX || v->by_hand)

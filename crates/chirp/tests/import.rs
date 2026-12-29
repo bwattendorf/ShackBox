@@ -165,7 +165,8 @@ fn every_row_of_the_full_fixture() {
     for (ch, m) in modes {
         assert_eq!(chan(&r, ch).mode, m, "channel {ch}");
     }
-    assert_eq!(chan(&r, 18).drops & DROP_DSTAR, DROP_DSTAR);
+    assert_eq!(chan(&r, 18).drops & DROP_DSTAR, 0, "kept");
+    assert_ne!(chan(&r, 18).route[0], chirp::dstar::NO_CALL);
     assert_eq!(chan(&r, 17).drops & DROP_DSTAR, 0);
 
     // receive-only, each with its reason
@@ -943,4 +944,46 @@ fn sort_small_orders_any_input() {
         sort_small(&mut v, |&x| x);
         assert_eq!(v, w);
     }
+}
+
+#[test]
+fn dstar_routes() {
+    let take = |a: &str, b: &str, c: &str| {
+        chirp::dstar::route([a.as_bytes(), b.as_bytes(), c.as_bytes()])
+            .map(|r| r.map(|v| String::from_utf8(v.to_vec()).unwrap()))
+    };
+    let none = "\0".repeat(8);
+    assert_eq!(
+        take("cqcqcq", "W1AW C", "W1AW   G").unwrap(),
+        ["CQCQCQ  ", "W1AW   C", "W1AW   G"]
+    );
+    assert_eq!(take("u", "", "DIRECT").unwrap(), ["       U", &none, &none]);
+    assert_eq!(take("", "Q1ABCDEB", "").unwrap()[1], "Q1ABCDEB");
+    for (a, b, c) in [
+        ("X", "", ""),
+        ("CQ#", "", ""),
+        ("123456789", "", ""),
+        ("", "W1AW", ""),
+        ("", "W1AW G", ""),
+        ("", "ABCD B", ""),
+        ("", "W1AW B", "W1AW B"),
+        ("", "", "W1AW G"),
+        ("", "W1AW B", "K1AW G"),
+    ] {
+        assert_eq!(take(a, b, c), None, "{a} {b} {c}");
+    }
+    // a line out and back
+    let mut c = Channel {
+        ch: 3,
+        rx_hz: 145_670_000,
+        tx_hz: 145_670_000,
+        ..Channel::EMPTY
+    };
+    c.route = chirp::dstar::route([b"", b"W1AW C", b"W1AW G"]).unwrap();
+    assert!(c.has_extras());
+    let mut line = [0u8; EXT_LINE_MAX];
+    let n = write_ext_line(&c, &mut line).unwrap();
+    assert!(line[..n].ends_with(b",CQCQCQ,W1AW   C,W1AW   G\r\n"));
+    assert_eq!(parse_ext_line(&line[..n - 2]), Ok(Some(c)));
+    assert!(parse_ext_line(b"3,145.670000,,,,,,,,,,,W1AW G").is_err());
 }

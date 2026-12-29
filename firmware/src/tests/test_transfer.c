@@ -1132,7 +1132,7 @@ static int mem_waiting, mem_puts, mem_ext, mem_ret;
 static const char *mem_no;
 
 int memory_unsaved(void) { return mem_waiting; }
-const char *memory_file_why(int ext, char *text) { (void)ext; CHECK(strlen(text) < 11352); return mem_no; }
+const char *memory_file_why(int ext, char *text) { (void)ext; CHECK(strlen(text) < 14152); return mem_no; }
 int memory_file_put(int ext, const uint8_t *text, uint32_t n, uint16_t date, uint16_t time)
 {
     (void)text; (void)n; (void)date; (void)time;
@@ -1150,10 +1150,10 @@ static void test_mem_put(void)
     for (unsigned i = 0; i < sizeof other / sizeof other[0]; i++)
         refused(other[i], file_a, 100, 1);
     refused("CONFIG\\MEMORY.CSV", file_a, 0, 0);
-    refused("CONFIG\\MEMORY.CSV", file_a, 11352, 0);
+    refused("CONFIG\\MEMORY.CSV", file_a, 14152, 0);
     CHECK_EQ(mem_puts, 0);
-    CHECK_EQ(put("config/memext.csv", file_a, 11351, 0), CMD_OK);
-    CHECK(host_text_has("ok CONFIG\\MEMEXT.CSV 11351 bytes written"));
+    CHECK_EQ(put("config/memext.csv", file_a, 14151, 0), CMD_OK);
+    CHECK(host_text_has("ok CONFIG\\MEMEXT.CSV 14151 bytes written"));
     CHECK(mem_puts == 1 && mem_ext == 1);
     put("CONFIG\\MEMORY.CSV", file_a, 500, 0);
     CHECK(host_text_has("ok CONFIG\\MEMORY.CSV 500 bytes written"));

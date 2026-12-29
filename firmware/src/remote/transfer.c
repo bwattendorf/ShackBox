@@ -242,7 +242,7 @@ static int in_dir_file(const char *s, char *out)
 enum { PUT_HOME = -1, PUT_APPS = -2, PUT_MORSE = -3, PUT_MEM = -4, PUT_MEMEXT = -5,
        PUT_MAPS = -6, PUT_BBS = -7 };
 #define PUT_IS_MEM (rx.sub == PUT_MEM || rx.sub == PUT_MEMEXT)
-#define MEM_PUT_MAX 11351u              /* what memory.c reads of MEMEXT.CSV; MEMORY.CSV's 100 lines fit */
+#define MEM_PUT_MAX 14151u              /* what memory.c reads of MEMEXT.CSV; MEMORY.CSV's 100 lines fit */
 #define APPS_AT ((int)sizeof SDP_APPS_DIR)  /* rx.name + this: an app's own name */
 #define MORSE_PUT SDP_NEW_HOME "\\" SDP_D_MORSE   /* "SHACKBOX\MORSE" */
 #define MORSE_AT ((int)sizeof MORSE_PUT)    /* rx.name + this: a training file's own name */

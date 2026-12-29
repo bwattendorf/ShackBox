@@ -42,7 +42,8 @@
 
 /* the repeater shift's direction, the same numbers as duplex.h's
  * DUP_SIMPLEX/DUP_MINUS/DUP_PLUS (MEMEXT.CSV writes "", "-", "+") */
-enum { MEM_DUP_SIMPLEX, MEM_DUP_MINUS, MEM_DUP_PLUS };
+enum { MEM_DUP_SIMPLEX, MEM_DUP_MINUS, MEM_DUP_PLUS,
+       MEM_DUP_SPLIT };                 /* "split": SPLIT on (txfreq.h), OFFSET its TX frequency */
 
 struct mem_ch {
     uint32_t hz;                        /* 0: the channel is empty */
@@ -58,7 +59,9 @@ struct mem_ch {
     uint8_t narrow;                     /* 1: FM-N */
     uint8_t ext_keep;                   /* 1: a MEMEXT.CSV line was loaded for it,
                                            kept as it was until the channel is re-stored */
-    uint32_t offset;                    /* the shift, Hz; 0 the band's default */
+    uint32_t offset;                    /* the shift, Hz; 0 the band's default. Split: the TX frequency */
+    /* DV: the call's route as dv_cs_take gives it (dv_cs.h); ur "" none kept */
+    char ur[9], r1[9], r2[9];
 };
 
 /* channel @ch (0..MEM_N-1) into @out: 1 if it holds one, 0 if empty */
@@ -87,14 +90,17 @@ int memory_format(char *out, int size, const struct mem_ch *list);
  * channel's extras (its CH 1..MEM_N in *@ch, the shift/tone/narrow in
  * *@out, ext_keep set), 0 a comment/header/blank line, -1 a bad line.
  * Only DUPLEX (simplex/-/+), OFFSET, TXSQ/RXSQ and NARROW are read here;
- * a "split" or "off" duplex, or anything this radio does not model, still
- * parses (ext_keep set so the line is kept) but adds no shift. */
+ * an "off" duplex, a "split" without its frequency, or anything this radio
+ * does not model, still parses (ext_keep set so the line is kept) but adds
+ * no shift. Three more columns may follow, UR,RPT1,RPT2: a DV channel's
+ * D-STAR route. */
 int memory_ext_parse_line(char *line, int *ch, struct mem_ch *out);
 /* a channel's extras (@ch 1..MEM_N) as one MEMEXT.CSV line (CRLF): its
  * length, or -1 if it did not fit. SKIP, the receive-only mark and
  * COMMENT are left empty (this radio does not set them). */
 int memory_ext_format_line(char *out, int size, int ch, const struct mem_ch *c);
-/* 1: @c holds an extra worth a MEMEXT.CSV line (a shift, a tone or FM-N) */
+/* 1: @c holds an extra worth a MEMEXT.CSV line (a shift, split, a tone,
+ * FM-N or a D-STAR route) */
 int memory_ext_any(const struct mem_ch *c);
 
 /* the remote task */

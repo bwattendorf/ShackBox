@@ -4,6 +4,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "chirp_file.h"
+#include "duplex.h"
 #include "errors.h"
 #include "fat.h"
 #include "heap_room.h"
@@ -200,7 +201,7 @@ void chirp_file_stage(struct chirp_import *imp, const sbx_chirp_report *rep, con
 int chirp_file_has_extras(const sbx_chirp_chan *c)
 {
     return c->duplex != SBX_CHIRP_DUPLEX_SIMPLEX || c->tx_sq || c->rx_sq || c->skip || c->narrow ||
-           c->rx_only || c->comment[0];
+           c->rx_only || c->comment[0] || c->route[0][0];
 }
 
 /* ------------------------------------------------------------ the remote task */
@@ -464,6 +465,8 @@ static int export(int replace)
 
         if (!memory_get(ch, &c))
             continue;
+        if ((c.dup == MEM_DUP_MINUS || c.dup == MEM_DUP_PLUS) && !c.offset)
+            c.offset = duplex_offset_default(duplex_band(c.hz));        /* what a recall would use (mem_extra.c) */
         k = chirp_format_row(text + n, (int)room - n, ch, &c);
         n = k < 0 ? -1 : n + k;
         exported += k >= 0;

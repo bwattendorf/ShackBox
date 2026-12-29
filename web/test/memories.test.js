@@ -88,6 +88,24 @@ const M = 'CONFIG\\MEMORY.CSV', X = 'CONFIG\\MEMEXT.CSV';
     assert.deepStrictEqual(mm.parse(w.mem, w.ext).rows, p.rows);
     assert.deepStrictEqual(mm.parse('x,1.0,FM,\n101,1.0,FM,\n5,1.0,XX,\n6,1.0,FM,a,b\n', '5,1.0,?,,,,,,,\n').bad.length, 5);
   });
+  await t('split and the D-STAR route', () => {
+    const m = 'CH,FREQUENCY,MODE,NAME\r\n1,14.195000,USB,DX\r\n2,145.670000,DV,Hill\r\n3,145.600000,DV,\r\n';
+    const x = '1,14.195000,split,14.205000,,,,,,\r\n2,145.670000,-,0.600000,,,,,,,CQCQCQ,Q1ABC  B,Q1ABC  G\r\n3,145.600000,,,,,,,,,U,,\r\n';
+    const p = mm.parse(m, x), w = mm.write(p.rows);
+    assert.deepStrictEqual(p.bad, []);
+    assert.ok(w.ext.endsWith(x), w.ext);        // the radio's own way to write them (test_memory.c)
+    assert.deepStrictEqual(mm.check(p.rows), []);
+    const why = (i, o) => mm.check([Object.assign({}, p.rows[i], o)]).length;
+    for (const o of [{ offset: '' }, { offset: 'abc' }]) assert.strictEqual(why(0, o), 1);
+    for (const o of [{ ur: null }, { r1: null }, { r1: '' }, { r2: 'Q2XYZ  G' }]) assert.strictEqual(why(1, o), 1);
+    assert.strictEqual(mm.write([Object.assign({}, p.rows[1], { mode: 'FM' })]).ext.split('\r\n')[2].split(',').length, 10);
+    assert.strictEqual(mm.parse(m, x.replace('Q1ABC  G', 'Q2XYZ  G')).bad.length, 1);
+    for (const [k, s, v] of [['ur', 'cqcqcq', 'CQCQCQ'], ['ur', 'u', 'U'], ['ur', '       E', '       E'], ['ur', 'x', null], ['ur', 'A#', null],
+      ['r1', 'w1aw c', 'W1AW   C'], ['r1', 'Q1ABCDEB', 'Q1ABCDEB'], ['r1', 'DIRECT', ''], ['r1', 'W1AW', null], ['r1', 'W1AW G', null],
+      ['r1', 'ABCD B', null], ['r2', 'W1AW G', 'W1AW   G'], ['r2', 'W1AW B', null], ['r2', '123456789', null]]) {
+      assert.strictEqual(mm.call(k, s), v, k + ' ' + s);
+    }
+  });
   await t('what the radio would refuse is said first', () => {
     const ok = mm.parse(MEM, EXT).rows;
     assert.deepStrictEqual(mm.check(ok), []);
@@ -122,13 +140,14 @@ const M = 'CONFIG\\MEMORY.CSV', X = 'CONFIG\\MEMEXT.CSV';
   });
   await t("Icom's memory file", () => {
     const head = 'Group No,Group Name,CH No,Name,SEL,Frequency,Dup,Offset,TS,Mode,DATA,Filter,SKIP,TONE,Repeater Tone,' +
-      'TSQL Frequency,DTCS Code,DTCS Polarity,DV SQL,DV CSQL Code,Your Call Sign,RPT1 Call Sign,RPT2 Call Sign,Split';
+      'TSQL Frequency,DTCS Code,DTCS Polarity,DV SQL,DV CSQL Code,Your Call Sign,RPT1 Call Sign,RPT2 Call Sign,Split,Frequency(2)';
     const file = [head,
       '0,Home,0,"Hill, top",OFF,146.940000,DUP-,0.600000,5kHz,FM,OFF,1,OFF,TONE,100.0Hz,88.5Hz,023,BOTH N,OFF,0,,,,OFF',
       '0,Home,1,Seventy,OFF,442.100000,DUP+,5.000000,5kHz,FM-N,OFF,1,SKIP,TSQL,88.5Hz,131.8Hz,023,BOTH N,OFF,0,,,,OFF',
       '0,Home,2,Codes,OFF,145.500000,OFF,0.000000,5kHz,FM,OFF,1,PSKIP,DTCS,88.5Hz,88.5Hz,023,TN-RR,OFF,0,,,,OFF',
       '1,DV,0,Star,OFF,145.670000,DUP-,0.600000,5kHz,DV,OFF,1,OFF,OFF,88.5Hz,88.5Hz,023,BOTH N,OFF,0,CQCQCQ,W1AAA  B,W1AAA  G,OFF',
-      '1,DV,1,Pair,OFF,14.074000,OFF,0.000000,1kHz,USB,ON,1,OFF,OFF,88.5Hz,88.5Hz,023,BOTH N,OFF,0,,,,ON',
+      '1,DV,1,Pair,OFF,14.074000,OFF,0.000000,1kHz,USB,ON,1,OFF,OFF,88.5Hz,88.5Hz,023,BOTH N,OFF,0,,,,ON,14.090000',
+      '1,DV,3,No TX,OFF,14.074000,OFF,0.000000,1kHz,USB,OFF,1,OFF,OFF,88.5Hz,88.5Hz,023,BOTH N,OFF,0,,,,ON,',
       '1,DV,2,Broken,OFF,146.000000,OFF,0.000000,5kHz,FM,OFF,1,OFF,TONE,99.9Hz,88.5Hz,023,BOTH N,OFF,0,,,,OFF', ''].join('\r\n');
     assert.ok(mm.isIcom(file) && !mm.isIcom(MEM) && !mm.isIcom(EXT));
     const p = mm.icom(file), r = p.rows;
@@ -137,9 +156,10 @@ const M = 'CONFIG\\MEMORY.CSV', X = 'CONFIG\\MEMEXT.CSV';
       [2, '442.100000', 'FM', 'Seventy', '+', '5.000000', 'T131.8', 'T131.8', true, 'S'],
       [3, '145.500000', 'FM', 'Codes', '', '', 'D023N', 'D023R', false, 'P'],
       [4, '145.670000', 'DV', 'Star', '-', '0.600000', '', '', false, ''],
-      [5, '14.074000', 'USB', 'Pair', '', '', '', '', false, '']]);
-    assert.deepStrictEqual(p.bad, ['line 7']);
-    assert.strictEqual(p.notes.length, 3);      // split, D-STAR calls, data mode: said, not hidden
+      [5, '14.074000', 'USB', 'Pair', 'split', '14.090000', '', '', false, '']]);
+    assert.deepStrictEqual([r[3].ur, r[3].r1, r[3].r2], ['CQCQCQ', 'W1AAA  B', 'W1AAA  G']);
+    assert.deepStrictEqual(p.bad, ['line 7', 'line 8']);     // split with nowhere to transmit; no such tone
+    assert.strictEqual(p.notes.length, 1);      // data mode: said, not hidden
     assert.deepStrictEqual(mm.check(r), []);
     const w = mm.write(r), back = mm.parse(w.mem, w.ext);       // and the radio's own rules take it
     assert.deepStrictEqual(back.bad, []);

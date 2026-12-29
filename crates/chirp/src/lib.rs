@@ -29,6 +29,7 @@
 #![no_std]
 
 pub mod bands;
+pub mod dstar;
 
 use bands::Bands;
 
@@ -46,7 +47,7 @@ pub const MAX_COLS: usize = 48;
 /// The longest MEMORY.CSV line written (CRLF included).
 pub const MEM_LINE_MAX: usize = 48;
 /// The longest MEMEXT.CSV line written (CRLF included).
-pub const EXT_LINE_MAX: usize = 112;
+pub const EXT_LINE_MAX: usize = 140;
 
 /// MEMORY.CSV's header lines, as written.
 pub const MEM_HEADER: &str =
@@ -364,8 +365,8 @@ pub enum Outcome {
 /// What a row asked for that was dropped or cut (bits).
 pub const DROP_NAME: u8 = 1 << 0;
 pub const DROP_COMMENT: u8 = 1 << 1;
-/// URCALL, RPT1CALL, RPT2CALL or a DVCODE not 0: a memory channel has no
-/// place for D-STAR routing.
+/// A D-STAR route (URCALL, RPT1CALL, RPT2CALL) the radio would not take or
+/// on a channel not in DV, or a DVCODE not 0: not kept.
 pub const DROP_DSTAR: u8 = 1 << 2;
 /// A Power value: never imported (nothing in an import touches power).
 pub const DROP_POWER: u8 = 1 << 3;
@@ -395,6 +396,9 @@ pub struct Channel {
     pub name_len: u8,
     pub comment: [u8; COMMENT_LEN],
     pub comment_len: u8,
+    /// UR, RPT1 and RPT2 of a DV channel ([`dstar::take`]), each `NO_CALL`
+    /// when not set; UR `NO_CALL` is no route kept at all.
+    pub route: [dstar::Call; 3],
 }
 
 impl Channel {
@@ -415,6 +419,7 @@ impl Channel {
         name_len: 0,
         comment: [0; COMMENT_LEN],
         comment_len: 0,
+        route: [dstar::NO_CALL; 3],
     };
 
     pub fn name(&self) -> &[u8] {
@@ -435,6 +440,7 @@ impl Channel {
             || self.narrow
             || self.rx_only != Why::None
             || self.comment_len != 0
+            || self.route[0] != dstar::NO_CALL
     }
 }
 
@@ -1222,12 +1228,15 @@ impl Reader {
             c.drops |= DROP_COMMENT;
         }
         let dv = self.ve(Col::DvCode);
-        if !self.ve(Col::UrCall).is_empty()
-            || !self.ve(Col::Rpt1).is_empty()
-            || !self.ve(Col::Rpt2).is_empty()
-            || !(dv.is_empty() || dv.iter().all(|&c| c == b'0'))
-        {
+        if !dv.iter().all(|&c| c == b'0') {
             c.drops |= DROP_DSTAR;
+        }
+        let calls = [self.ve(Col::UrCall), self.ve(Col::Rpt1), self.ve(Col::Rpt2)];
+        if calls.iter().any(|v| !v.is_empty()) {
+            match dstar::route(calls).filter(|_| mode == Mode::Dv) {
+                Some(r) => c.route = r,
+                None => c.drops |= DROP_DSTAR,
+            }
         }
         if !self.ve(Col::Power).is_empty() {
             c.drops |= DROP_POWER;
@@ -1365,6 +1374,12 @@ pub fn write_ext_line(c: &Channel, out: &mut [u8]) -> Option<usize> {
     o.put(c.rx_only.ext_text().as_bytes());
     o.put(b",");
     o.put(c.comment());
+    if c.route[0] != dstar::NO_CALL {
+        for v in &c.route {
+            o.put(b",");
+            o.put(dstar::text(v));
+        }
+    }
     o.put(b"\r\n");
     o.done()
 }
@@ -1405,13 +1420,13 @@ pub fn parse_ext_line(line: &[u8]) -> Result<Option<Channel>, BadExtLine> {
     if line.is_empty() || line.first() == Some(&b'#') {
         return Ok(None);
     }
-    let mut f: [&[u8]; 10] = [&[]; 10];
+    let mut f: [&[u8]; 13] = [&[]; 13];
     let mut k = 0usize;
     for part in line.split(|&c| c == b',') {
         *f.get_mut(k).ok_or(BadExtLine)? = trim(part);
         k += 1;
     }
-    if k != 10 {
+    if k != 10 && k != 13 {
         return Err(BadExtLine);
     }
     if f[0].eq_ignore_ascii_case(b"CH") {
@@ -1477,6 +1492,10 @@ pub fn parse_ext_line(line: &[u8]) -> Result<Option<Channel>, BadExtLine> {
     };
     let (n, _) = clean(f[9], false, &mut c.comment);
     c.comment_len = n;
+    let calls = [f[10], f[11], f[12]];
+    if calls.iter().any(|v| !v.is_empty()) {
+        c.route = dstar::route(calls).ok_or(BadExtLine)?;
+    }
     Ok(Some(c))
 }
 

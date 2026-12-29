@@ -67,6 +67,8 @@ pub struct SbxChirpChan {
     /// NUL-terminated.
     pub name: [u8; NAME_LEN + 1],
     pub comment: [u8; COMMENT_LEN + 1],
+    /// UR, RPT1, RPT2 of a DV channel, 8 characters and a NUL; "" not set.
+    pub route: [[u8; 9]; 3],
 }
 
 /// C: `sbx_chirp_report`.
@@ -182,6 +184,7 @@ impl From<&Channel> for SbxChirpChan {
             drops: c.drops,
             name: text(c.name()),
             comment: text(c.comment()),
+            route: c.route.map(|v| text(&v)),
         }
     }
 }
@@ -219,6 +222,15 @@ fn chan_in(s: &SbxChirpChan) -> Option<Channel> {
         } else {
             b' '
         };
+    }
+    for (d, v) in c.route.iter_mut().zip(&s.route) {
+        for (d, &b) in d.iter_mut().zip(cstr_bytes(v)) {
+            *d = if b == b',' || !(b' '..=b'~').contains(&b) {
+                b' '
+            } else {
+                b
+            };
+        }
     }
     for (d, b) in c.comment.iter_mut().zip(comment) {
         *d = if (b' '..=b'~').contains(b) && *b != b',' {

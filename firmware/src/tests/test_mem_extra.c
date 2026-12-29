@@ -9,6 +9,10 @@
 #include "duplex.h"
 #include "../app/mem_extra.c"
 
+static struct settings set;
+void settings_get(struct settings *s) { *s = set; }
+void settings_update(int (*fn)(struct settings *s, void *arg), void *arg) { fn(&set, arg); }
+
 struct radio_state radio;
 struct tone_cfg radio_tone;
 volatile int radio_want_filter = -1;
@@ -22,6 +26,9 @@ static void fresh(void)
     memset(&s, 0, sizeof s);
     duplex_load(&s);
     duplex_set_auto(DUP_AUTO_OFF);
+    memset(&set, 0, sizeof set);
+    txfreq_init();
+    dr_access_clear();
     radio_tone = (struct tone_cfg){ TONE_OFF, 8, 023, 0 };
     radio_want_filter = -1;
     radio.filter = 0;
@@ -197,8 +204,116 @@ static void test_vm(void)
     CHECK_EQ(duplex_by_hand(), 1);
 }
 
+/* where a key-up would go, SPLIT and the shift together, as radio.c asks */
+static uint32_t key_up(int mode, uint32_t hz, int *why)
+{
+    struct duplex_tx t;
+    uint32_t tx;
+
+    duplex_plan(TXG_SRC_MIC, mode, hz, hz, &t);
+    *why = txfreq_plan(TXG_SRC_MIC, mode, hz, t.tx_hz, 0, &tx);
+    return tx;
+}
+
+static void test_split(void)
+{
+    struct mem_ch c = ch(14195000, RADIO_USB, MEM_DUP_SPLIT, 14205000), p = ch(14250000, RADIO_USB, 0, 0), back;
+    struct mem_extra_vfo v;
+    int why;
+
+    fresh();
+    CHECK_EQ(mem_extra_apply(&c), 0);
+    CHECK_EQ(txfreq_split(), 1);
+    CHECK_EQ(key_up(RADIO_USB, c.hz, &why), 14205000u);
+    CHECK_EQ(why, TXF_OK);
+    CHECK_EQ(set.split_on, TXF_SAVED_ON);       /* kept over a restart */
+    back = p;
+    back.hz = c.hz;
+    mem_extra_capture(&back);                   /* stored as it is used */
+    CHECK_EQ(back.dup, MEM_DUP_SPLIT);
+    CHECK_EQ(back.offset, 14205000u);
+
+    /* the next channel has none: SPLIT off, never the last one's place */
+    CHECK_EQ(mem_extra_apply(&p), 0);
+    CHECK_EQ(txfreq_split(), 0);
+    CHECK_EQ(key_up(RADIO_USB, p.hz, &why), 14250000u);
+    CHECK(set.split_on != TXF_SAVED_ON);
+
+    /* a transmit frequency in another band: set, and a key-up refused */
+    c = ch(145960000, RADIO_FM, MEM_DUP_SPLIT, 435250000);
+    CHECK_EQ(mem_extra_apply(&c), 0);
+    key_up(RADIO_FM, c.hz, &why);
+    CHECK_EQ(why, TXF_SPLIT_BAND);
+    back = c;
+    mem_extra_capture(&back);                   /* not one it could use: not stored */
+    CHECK_EQ(back.dup, MEM_DUP_SIMPLEX);
+    /* one the radio does not have: SPLIT off, and said */
+    c.offset = 900000000;
+    CHECK_EQ(mem_extra_apply(&c), -1);
+    CHECK_EQ(txfreq_split(), 0);
+
+    /* V/M: the operator's own SPLIT put away and brought back */
+    fresh();
+    txfreq_set_split_hz(7150000);
+    txfreq_set_split(1);
+    radio.hz = 7100000;
+    radio.mode = RADIO_LSB;
+    c = ch(146940000, RADIO_FM, MEM_DUP_MINUS, 600000);
+    mem_extra_vfo_save(&v, &c);
+    CHECK_EQ(mem_extra_apply(&c), 0);
+    CHECK_EQ(key_up(RADIO_FM, c.hz, &why), 146340000u);
+    mem_extra_vfo_back(&v);
+    CHECK_EQ(txfreq_split(), 1);
+    CHECK_EQ(key_up(RADIO_LSB, 7100000, &why), 7150000u);
+}
+
+static void test_dstar(void)
+{
+    struct mem_ch c = ch(145670000, RADIO_DV, MEM_DUP_MINUS, 600000), s = ch(145600000, RADIO_DV, 0, 0), back;
+    struct mem_extra_vfo v;
+
+    fresh();
+    memcpy(set.dv_ur, "Q9OWN   ", 8);
+    radio.hz = 146520000;
+    radio.mode = RADIO_FM;
+    CHECK(!dv_cs_take(DV_CS_UR, "CQCQCQ", c.ur) && !dv_cs_take(DV_CS_R1, "Q1ABC B", c.r1) &&
+          !dv_cs_take(DV_CS_R2, "Q1ABC G", c.r2));
+    mem_extra_vfo_save(&v, &c);
+    CHECK_EQ(mem_extra_apply(&c), 0);
+    CHECK(!memcmp(set.dv_ur, "CQCQCQ  ", 8) && !memcmp(set.dv_r1, "Q1ABC  B", 8) && !memcmp(set.dv_r2, "Q1ABC  G", 8));
+    /* the repeater listens elsewhere: refused until that is proven (dr.h) */
+    CHECK_EQ(dr_tx_block("Q1ABC  B", c.hz), DR_TX_DUPLEX);
+    back = c;
+    memset(back.ur, 'x', sizeof back.ur);
+    mem_extra_capture(&back);
+    CHECK(!strcmp(back.ur, c.ur) && !strcmp(back.r1, c.r1) && !strcmp(back.r2, c.r2));
+    mem_extra_vfo_back(&v);
+    CHECK(!memcmp(set.dv_ur, "Q9OWN   ", 8) && !set.dv_r1[0] && !set.dv_r2[0]);
+    CHECK_EQ(dr_tx_block("Q1ABC  B", c.hz), DR_TX_NOT_CHOSEN);
+
+    c.dup = MEM_DUP_SPLIT;                      /* the same by SPLIT */
+    c.offset = 145070000;
+    CHECK_EQ(mem_extra_apply(&c), 0);
+    CHECK_EQ(dr_tx_block("Q1ABC  B", c.hz), DR_TX_DUPLEX);
+    c.dup = MEM_DUP_SIMPLEX;                    /* a simplex hotspot */
+    CHECK_EQ(mem_extra_apply(&c), 0);
+    CHECK_EQ(dr_tx_block("Q1ABC  B", c.hz), DR_TX_OK);
+
+    /* a DV memory from before, with no route: the operator's is left alone,
+     * and the last repeater is not called from there */
+    CHECK_EQ(mem_extra_apply(&s), 0);
+    CHECK(!memcmp(set.dv_r1, "Q1ABC  B", 8));
+    CHECK_EQ(dr_tx_block("Q1ABC  B", s.hz), DR_TX_OFF_FREQ);
+    /* one kept as simplex clears it */
+    dv_cs_take(DV_CS_UR, "CQCQCQ", s.ur);
+    CHECK_EQ(mem_extra_apply(&s), 0);
+    CHECK(!set.dv_r1[0] && !set.dv_r2[0]);
+}
+
 int main(void)
 {
+    test_split();
+    test_dstar();
     test_apply();
     test_plain();
     test_capture();

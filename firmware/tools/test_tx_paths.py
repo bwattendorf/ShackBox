@@ -2657,8 +2657,27 @@ def main():
         ok(hit is None, "%s names a transmit entry point (%s)" % (name, hit.group(0) if hit else ""))
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
-        if rel not in ("app/dr.c", "app/dr_ui.c", "app/cp_tune.c"):
-            ok(not re.search(r"\bdr_access_(set|put)\(", s), "%s sets the DR repeater (the DR page, a code plug pick)" % rel)
+        if rel not in ("app/dr.c", "app/dr_ui.c", "app/cp_tune.c", "app/mem_extra.c"):
+            ok(not re.search(r"\bdr_access_(set|put)\(", s),
+               "%s sets the DR repeater (the DR page, a code plug pick, a memory)" % rel)
+    # a memory: its own repeater with where that listens (its shift, or its
+    # split frequency), so one with an offset stays refused (DR_TX_DUPLEX);
+    # V/M puts back the one chosen before. SPLIT off first, on only with the
+    # memory's own frequency taken. No keying of its own.
+    mx = strip_comments((root / "app/mem_extra.c").read_text(encoding="utf-8"))
+    ok(re.findall(r"\bdr_access_(?:set|put)\([^;]*;", mx)
+       == ["dr_access_set(c->r1, c->hz, split ? (int32_t)(c->offset - c->hz) : dir == DUP_MINUS ? -by : "
+           "dir == DUP_PLUS ? by : 0);", "dr_access_put(&v->access);"],
+       "mem_extra.c: a memory's repeater with its own offset, and the VFO's back")
+    ap = body(mx, "mem_extra_apply")
+    ok(re.search(r"txfreq_set_split\(0\);\s*if \(split\) \{\s*if \(txfreq_set_split_hz\(c->offset\)\)\s*r = -1;\s*else\s*"
+                 r"txfreq_set_split\(1\);", ap) is not None and ap.count("txfreq_set_split(") == 2,
+       "mem_extra.c: SPLIT is the memory's, off when it has none or it is refused")
+    ok(re.search(entry, mx) is None, "mem_extra.c names no transmit entry point")
+    for rel, fn in (("app/memory_ui.c", "tune_to"), ("app/radio_ui.c", "key_mic_vm")):
+        b = body(strip_comments((root / rel).read_text(encoding="utf-8")), fn)
+        i_tx, i_l, i_r, i_x = (b.find(w) for w in ("if (radio_tx.on", "cp_tune_leave(", "radio_request(", "mem_extra_apply("))
+        ok(0 <= i_tx < i_l < i_r < i_x, "%s %s(): no memory taken while sending, off a code plug channel first" % (rel, fn))
     # a code plug pick: the channel's own repeater with its own offset, so
     # one with an offset stays refused (DR_TX_DUPLEX), and back after a failure
     ok(sorted(re.findall(r"\bdr_access_(?:set|put)\([^;]*;", cpt))

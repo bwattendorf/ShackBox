@@ -205,7 +205,8 @@ static void test_full(void)
     CHECK_EQ(imp->ch[4].rx_only, SBX_CHIRP_WHY_DUPLEX_OFF);
     CHECK_EQ(imp->ch[0].rx_only, 0);
     CHECK_EQ(imp->drops[3], 2);                 /* Power on 1 and 2: never imported */
-    CHECK_EQ(imp->drops[2], 1);                 /* D-STAR calls: 11 */
+    CHECK_EQ(imp->drops[2], 0);                 /* D-STAR calls: 11's kept */
+    CHECK_STR(imp->ch[10].route[0], "CQCQCQ  ");
     CHECK_EQ(imp->ch[1].duplex, SBX_CHIRP_DUPLEX_MINUS);
     CHECK_EQ(imp->ch[1].offset_hz, 600000);
     CHECK_EQ(imp->ch[1].tx_sq, SBX_CHIRP_SQ_TONE);

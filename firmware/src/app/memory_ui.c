@@ -3,6 +3,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "chirp_file.h"
+#include "cp_tune.h"
 #include "mem_extra.h"
 #include "memory.h"
 #include "memory_ui.h"
@@ -55,6 +56,10 @@ static void flags_text(const struct mem_ch *c, char *out, int size)
         n += lv_snprintf(out + n, size - n, "-");
     else if (c->dup == MEM_DUP_PLUS)
         n += lv_snprintf(out + n, size - n, "+");
+    else if (c->dup == MEM_DUP_SPLIT)
+        n += lv_snprintf(out + n, size - n, "SPL");
+    if (c->mode == RADIO_DV && c->r1[0])
+        n += lv_snprintf(out + n, size - n, "%sRPT", n ? " " : "");
     if (c->tmode == TONE_TONE)
         n += lv_snprintf(out + n, size - n, "%sT", n ? " " : "");
     else if (c->tmode == TONE_TSQL)
@@ -94,8 +99,18 @@ static void tune_to(int ch)
         menu_ui_note(t);
         return;
     }
+    if (radio_tx.on) {                  /* its split or shift is not for a transmission under way */
+        menu_ui_note(tr(STR_CP_TRANSMITTING));
+        return;
+    }
+    if (cp_tune_leave(c.hz, c.mode)) {  /* off a code plug channel first: the memory's settings win */
+        lv_snprintf(t, sizeof t, tr(STR_MEM_MEMORY_CAN_T_TUNE), ch + 1);
+        menu_ui_note(t);
+        return;
+    }
     radio_request(c.hz, c.mode);
-    if (mem_extra_apply(&c))            /* its shift, tone and width */
+    radio_cp_hand = 1;                  /* on a code plug channel's own frequency: its own until the next pick */
+    if (mem_extra_apply(&c))            /* its shift or split, tone, width and D-STAR route */
         menu_ui_note(tr(STR_MEM_SHIFT_NOT_SET));
     if (m.done)
         m.done();

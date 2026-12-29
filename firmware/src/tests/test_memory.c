@@ -464,10 +464,12 @@ static void test_ext(void)
     CHECK_EQ(c.dcs, 023);
     CHECK_EQ(c.dcs_inv, 1);
 
-    /* "split" and "off" keep the line but add no shift here */
+    /* "split": OFFSET is where it transmits, as written, never a shift;
+     * "off" keeps the line but adds no shift here */
     strcpy(line, "3,146.520000,split,0.600000,,,,,,");
     CHECK_EQ(memory_ext_parse_line(line, &ch, &c), 1);
-    CHECK_EQ(c.dup, MEM_DUP_SIMPLEX);
+    CHECK_EQ(c.dup, MEM_DUP_SPLIT);
+    CHECK_EQ(c.offset, 600000);
     CHECK_EQ(c.ext_keep, 1);
     strcpy(line, "4,146.520000,off,,,,,,RXONLY:off,");
     CHECK_EQ(memory_ext_parse_line(line, &ch, &c), 1);
@@ -511,6 +513,46 @@ static void test_ext(void)
         CHECK_EQ(back.tmode, c.tmode);
         CHECK_EQ(back.ctcss, c.ctcss);
         CHECK_EQ(back.narrow, 0);
+    }
+}
+
+/* split, and D-STAR's route in three more columns */
+static void test_ext_more(void)
+{
+    static const char *const bad[] = {
+        "3,145.670000,-,0.600000,,,,,,,CQCQCQ,Q1ABC B,Q2XYZ G",     /* another's gateway */
+        "3,145.670000,-,0.600000,,,,,,,CQCQCQ,,Q1ABC G", "3,145.670000,-,0.600000,,,,,,,CQ#,,",
+        "3,145.670000,,,,,,,,,CQCQCQ,", "3,145.670000,split,abc,,,,,,", "3,145.670000,,,,,,,,,A,B,C,D",
+    };
+    char line[192];
+    struct mem_ch c, back;
+    int ch;
+
+    strcpy(line, "2,14.195000,split,14.205000,,,,,,");
+    CHECK_EQ(memory_ext_parse_line(line, &ch, &c), 1);
+    CHECK_EQ(c.dup, MEM_DUP_SPLIT);
+    CHECK_EQ(c.offset, 14205000);
+    CHECK(memory_ext_any(&c));
+    CHECK(memory_ext_format_line(line, sizeof line, 2, &c) > 0);
+    CHECK(!strcmp(line, "2,14.195000,split,14.205000,,,,,,\r\n"));
+    strcpy(line, "2,14.195000,split,,,,,,,");   /* no frequency: as before, nothing */
+    CHECK_EQ(memory_ext_parse_line(line, &ch, &c), 1);
+    CHECK_EQ(c.dup, MEM_DUP_SIMPLEX);
+
+    strcpy(line, "3,145.670000,-,0.600000,,,,,,Hill,cqcqcq,Q1ABC B,Q1ABC  G");
+    CHECK_EQ(memory_ext_parse_line(line, &ch, &c), 1);
+    CHECK(!strcmp(c.ur, "CQCQCQ  ") && !strcmp(c.r1, "Q1ABC  B") && !strcmp(c.r2, "Q1ABC  G"));
+    strcpy(line, "3,145.670000,,,,,,,,,U,,");   /* a command */
+    CHECK_EQ(memory_ext_parse_line(line, &ch, &c), 1);
+    CHECK(!strcmp(c.ur, "       U") && !c.r1[0]);
+    CHECK(memory_ext_format_line(line, sizeof line, 3, &c) > 0);
+    CHECK(!strcmp(line, "3,145.670000,,,,,,,,,U,,\r\n"));
+    line[strlen(line) - 2] = 0;                 /* the readers take the line end off */
+    CHECK_EQ(memory_ext_parse_line(line, &ch, &back), 1);
+    CHECK(!strcmp(back.ur, c.ur));
+    for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        strcpy(line, bad[i]);
+        CHECK_EQ(memory_ext_parse_line(line, &ch, &c), -1);
     }
 }
 
@@ -663,6 +705,7 @@ int main(void)
     test_fields();
     test_round_trip();
     test_ext();
+    test_ext_more();
     test_card();
     test_open705();
     test_card_config();

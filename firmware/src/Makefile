@@ -798,7 +798,7 @@ TESTS += vfo_ab
 # radio, for the MEMORY page and the V/M key (app/mem_extra.c, #included),
 # with the real duplex.c
 TESTS += mem_extra
-export TEST_SRC_mem_extra := drivers/duplex.c drivers/tx_guard.c
+export TEST_SRC_mem_extra := drivers/duplex.c drivers/tx_guard.c drivers/txfreq.c app/dv_cs.c app/dr.c
 # test_qso_resolve: winning-non-deleted resolution of the one logbook
 # (app/qso_resolve.c), used by AWARDS and the station page when they read
 # BOOK\LOG.ADI. The test includes the module directly; no extra sources.
@@ -1496,7 +1496,7 @@ TESTS += dstar_msg
 export TEST_SRC_dstar_msg := $(TEST_SRC_dv_area)
 export TEST_SRC_scout := app/world_map.c app/sun.c $(LANG_SRC)
 export TEST_SRC_replay := $(LANG_SRC)
-export TEST_SRC_chirp_csv := $(LANG_SRC) drivers/tone_sql.c
+export TEST_SRC_chirp_csv := $(LANG_SRC) drivers/tone_sql.c app/dv_cs.c
 # test_pota_card: POTA's count and dupe check through shackbox-modes'
 # activator, its PC build when there (with sbx_pota_park_find), else
 # sim/fake_pota.c
@@ -1505,7 +1505,7 @@ export TEST_SRC_pota_card := app/dv_cs.c $(if $(POTA_HOST_LIB),$(POTA_HOST_LIB) 
 # test_chirp_file: CHIRP.CSV imported through shackbox-modes' reader, its PC
 # build when there (with sbx_chirp_feed_in), else sim/fake_chirp.c
 CHIRP_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_chirp_feed_in' && echo $(SBX_MODES_HOST_LIB)))
-export TEST_SRC_chirp_file := $(LANG_SRC) drivers/tone_sql.c $(if $(CHIRP_HOST_LIB),$(CHIRP_HOST_LIB) -lpthread -ldl,sim/fake_chirp.c -DCHIRP_FAKE_LIB)
+export TEST_SRC_chirp_file := $(LANG_SRC) drivers/tone_sql.c app/dv_cs.c drivers/duplex.c drivers/tx_guard.c $(if $(CHIRP_HOST_LIB),$(CHIRP_HOST_LIB) -lpthread -ldl,sim/fake_chirp.c -DCHIRP_FAKE_LIB)
 # test_acars_rx: the decoder's path through shackbox-modes' own ACARS
 # decoder, built for this PC (cargo build --release -p shackbox-ffi), next
 # to the ARM library by default; without it that part of the test says so
@@ -1623,7 +1623,7 @@ TESTS += tone_dsp
 export TEST_SRC_tone_dsp := dsp/keyer.c dsp/tonesq.c dsp/nfm.c dsp/agc.c
 # test_memory and test_mpad include memory.c, whose MEMEXT.CSV extras use
 # the CTCSS/DCS tables in drivers/tone_sql.c
-export TEST_SRC_memory := drivers/tone_sql.c
+export TEST_SRC_memory := drivers/tone_sql.c app/dv_cs.c
 export TEST_SRC_mpad := drivers/tone_sql.c
 # test_tone: the ARM's side (drivers/tone_sql.c), its tables against the SHARC's
 TESTS += tone

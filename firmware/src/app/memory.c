@@ -8,6 +8,7 @@
 #include "lib.h"
 #include "log.h"
 #include "memory.h"
+#include "dv_cs.h"
 #include "radio.h"
 #include "remote.h"
 #include "sd_paths.h"
@@ -44,7 +45,8 @@ static struct file_job *job_take(void)
  * a channel's old line found by @off (its start in @old + 1, 0 none) and
  * @len. A line is at most 112 bytes (CHIRP's longest), so 100 of them and
  * the header fit EXT_MAX. */
-#define EXT_MAX 11352                      /* SBX_CHIRP_EXT_TEXT_MAX */
+#define EXT_MAX 14152                      /* SBX_CHIRP_EXT_TEXT_MAX */
+#define EXT_LINE 192
 struct ext_job {
     char old[EXT_MAX + 1] __attribute__((aligned(4)));
     char out[EXT_MAX] __attribute__((aligned(4)));
@@ -381,7 +383,8 @@ int memory_format(char *out, int size, const struct mem_ch *in)
  * or DCS tone and FM-N width. Its columns, as the CHIRP import writes them
  * (crates/chirp, docs/CHIRP.md), are
  *   CH,FREQUENCY,DUPLEX,OFFSET,TXSQ,RXSQ,SKIP,NARROW,TX,COMMENT
- * with DUPLEX "", "-", "+", "split" or "off"; OFFSET in MHz for "-"/"+";
+ * with DUPLEX "", "-", "+", "split" or "off"; OFFSET in MHz for "-"/"+",
+ * for "split" the transmit frequency itself;
  * TXSQ/RXSQ "" or "T<Hz>" (a CTCSS tone, "T88.5") or "D<nnn><N|R>" (a DCS
  * code, "D023N"); NARROW "N". The reader here keeps the shift/tone/width;
  * SKIP, TX (the receive-only mark) and COMMENT are the CHIRP import's and
@@ -433,7 +436,7 @@ static int ext_sq(const char *s, int *v, int *inv)
 
 int memory_ext_parse_line(char *line, int *ch, struct mem_ch *out)
 {
-    char *f[10];
+    char *f[13];
     int k = 0;
     uint32_t n, hz;
     int tk, rk, tv = 0, rv = 0, tinv = 0, rinv = 0, td, rd;
@@ -445,7 +448,7 @@ int memory_ext_parse_line(char *line, int *ch, struct mem_ch *out)
     for (char *p = line; *p; p++)
         if (*p == ',') {
             *p = 0;
-            if (k == 10)
+            if (k == 13)
                 return -1;              /* too many fields */
             f[k++] = p + 1;
         }
@@ -453,7 +456,7 @@ int memory_ext_parse_line(char *line, int *ch, struct mem_ch *out)
         f[i] = trim(f[i]);
     if (same_name(f[0], "CH"))
         return 0;                       /* the header line */
-    if (k != 10 || !number(f[0], MEM_N, &n) || n < 1 || !frequency(f[1], &hz))
+    if ((k != 10 && k != 13) || !number(f[0], MEM_N, &n) || n < 1 || !frequency(f[1], &hz))
         return -1;
     memset(out, 0, sizeof *out);
     out->hz = hz;
@@ -464,12 +467,17 @@ int memory_ext_parse_line(char *line, int *ch, struct mem_ch *out)
         out->dup = MEM_DUP_MINUS;
     else if (!strcmp(f[2], "+"))
         out->dup = MEM_DUP_PLUS;
+    else if (same_name(f[2], "split") && *f[3])
+        out->dup = MEM_DUP_SPLIT;
     else if (same_name(f[2], "split") || same_name(f[2], "off"))
-        out->dup = MEM_DUP_SIMPLEX;     /* this radio has no split/off shift: kept verbatim, no shift */
+        out->dup = MEM_DUP_SIMPLEX;     /* nothing to set: kept verbatim, no shift */
     else
         return -1;
-    if ((out->dup == MEM_DUP_MINUS || out->dup == MEM_DUP_PLUS) && *f[3] &&
-        !frequency(f[3], &out->offset))
+    if (out->dup != MEM_DUP_SIMPLEX && *f[3] && !frequency(f[3], &out->offset))
+        return -1;
+    if (k == 13 && (*f[10] || *f[11] || *f[12]) &&          /* D-STAR's route, whole or not at all */
+        (dv_cs_take(DV_CS_UR, *f[10] ? f[10] : "CQCQCQ", out->ur) || dv_cs_take(DV_CS_R1, f[11], out->r1) ||
+         dv_cs_take(DV_CS_R2, f[12], out->r2) || dv_cs_pair(out->r1, out->r2)))
         return -1;
     /* TXSQ and RXSQ: our one combined tone mode (tone_sql.h) */
     td = f[4][0] == 'D';
@@ -505,7 +513,7 @@ int memory_ext_parse_line(char *line, int *ch, struct mem_ch *out)
 
 int memory_ext_any(const struct mem_ch *c)
 {
-    return c->dup != MEM_DUP_SIMPLEX || c->tmode != TONE_OFF || c->narrow;
+    return c->dup != MEM_DUP_SIMPLEX || c->tmode != TONE_OFF || c->narrow || c->ur[0];
 }
 
 /* a TXSQ/RXSQ column for @c into @out (@size): its length. @tx: the send
@@ -532,12 +540,13 @@ static int ext_sq_fmt(char *out, int size, const struct mem_ch *c, int tx)
 
 int memory_ext_format_line(char *out, int size, int ch, const struct mem_ch *c)
 {
-    const char *dup = c->dup == MEM_DUP_MINUS ? "-" : c->dup == MEM_DUP_PLUS ? "+" : "";
+    const char *dup = c->dup == MEM_DUP_MINUS ? "-" : c->dup == MEM_DUP_PLUS ? "+" :
+                      c->dup == MEM_DUP_SPLIT ? "split" : "";
     int n;
 
     n = format(out, size, "%d,%lu.%06lu,%s,", ch,
                (unsigned long)(c->hz / 1000000u), (unsigned long)(c->hz % 1000000u), dup);
-    if (c->dup == MEM_DUP_MINUS || c->dup == MEM_DUP_PLUS)
+    if (c->dup != MEM_DUP_SIMPLEX)
         n += format(out + n, size > n ? size - n : 0, "%lu.%06lu",
                     (unsigned long)(c->offset / 1000000u), (unsigned long)(c->offset % 1000000u));
     n += format(out + n, size > n ? size - n : 0, ",");
@@ -545,7 +554,16 @@ int memory_ext_format_line(char *out, int size, int ch, const struct mem_ch *c)
     n += format(out + n, size > n ? size - n : 0, ",");
     n += ext_sq_fmt(out + n, size > n ? size - n : 0, c, 0);
     /* SKIP, NARROW, TX (receive-only), COMMENT */
-    n += format(out + n, size > n ? size - n : 0, ",,%s,,\r\n", c->narrow ? "N" : "");
+    n += format(out + n, size > n ? size - n : 0, ",,%s,,", c->narrow ? "N" : "");
+    if (c->ur[0]) {                     /* UR,RPT1,RPT2: read back by dv_cs_take, a command as its letter */
+        char u[9], r1[9], r2[9];
+
+        dv_cs_trim(c->ur, 8, u);
+        dv_cs_trim(c->r1, 8, r1);
+        dv_cs_trim(c->r2, 8, r2);
+        n += format(out + n, size > n ? size - n : 0, ",%s,%s,%s", trim(u), r1, r2);
+    }
+    n += format(out + n, size > n ? size - n : 0, "\r\n");
     return n < size ? n : -1;
 }
 
@@ -620,7 +638,7 @@ static void memext_load(void)
     }
     buf[size] = 0;
     for (line = buf; *line; line = nl) {
-        char one[128];
+        char one[EXT_LINE];
         int n = 0;
 
         nl = line;
@@ -648,6 +666,9 @@ static void memext_load(void)
             chans[ch - 1].dcs = x.dcs;
             chans[ch - 1].dcs_inv = x.dcs_inv;
             chans[ch - 1].narrow = x.narrow;
+            memcpy(chans[ch - 1].ur, x.ur, sizeof x.ur);
+            memcpy(chans[ch - 1].r1, x.r1, sizeof x.r1);
+            memcpy(chans[ch - 1].r2, x.r2, sizeof x.r2);
             chans[ch - 1].ext_keep = 1;
             kept++;
         }
@@ -702,7 +723,7 @@ const char *memory_file_why(int ext, char *text)
 
     if (ext) {
         for (char *p = text; *p;) {
-            char one[128];
+            char one[EXT_LINE];
             int n = 0, ch;
             struct mem_ch x;
 
@@ -824,7 +845,7 @@ static int memext_save(void)
 
         e->old[size] = 0;
         for (line = e->old; *line; line = nl) {
-            char one[128];
+            char one[EXT_LINE];
             int m = 0;
             uint32_t len;
 

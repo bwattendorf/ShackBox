@@ -3049,6 +3049,7 @@ static int key_mic_vm(void)
     struct vm_act a;
     char t[40];
     int ch, ok = 0, r;
+    const struct vm was = vm_state;
 
     if (!vm_state.on_mem) {             /* going to a memory: choose one */
         ch = vm_state.ch;
@@ -3067,9 +3068,16 @@ static int key_mic_vm(void)
         menu_ui_note(tr(STR_RADIO_VM_NONE));
         return 1;
     }
+    if (radio_tx.on || not_now(cp_tune_leave(a.hz, a.mode))) {  /* never while sending; off a code plug channel first */
+        if (radio_tx.on)
+            menu_ui_note(tr(STR_CP_TRANSMITTING));
+        vm_state = was;
+        return 1;
+    }
     if (r == VM_TO_MEM)
         mem_extra_vfo_save(&vm_vfo, &c);
     radio_request(a.hz, a.mode);
+    radio_cp_hand = 1;
     if (r == VM_TO_MEM) {
         lv_snprintf(t, sizeof t, tr(STR_RADIO_VM_MEM), a.ch + 1);
         menu_ui_note(mem_extra_apply(&c) ? tr(STR_MEM_SHIFT_NOT_SET) : t);

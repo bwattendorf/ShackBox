@@ -1767,7 +1767,20 @@ its FM-N width on FM and the digital voice modes; **CLEAR** empties a
 channel (SURE? to confirm). Tuning to a channel sets all of these on the
 radio, the way you would by hand -- it never keys up by itself (the
 transmit check still decides when PTT is pressed). The list shows a short
-tag for each channel's shift and tone (`-`, `+`, `T`, `TSQL`, `DCS`, `N`).
+tag for each channel's shift and tone (`-`, `+`, `T`, `TSQL`, `DCS`, `N`),
+`SPL` for split and `RPT` for a D-STAR repeater.
+
+**Split and D-STAR in a memory.** WRITE with SPLIT on keeps the transmit
+frequency with the channel, if the radio could use it from there. Tuning to
+the channel turns SPLIT on with that frequency; a channel without split turns
+SPLIT off, so an old transmit frequency is never left behind. WRITE in DV
+keeps MENU > CS's UR, R1 and R2; tuning to the channel sets them again. A DV
+memory made before this has none and leaves yours alone. V/M back to the VFO
+brings back your own SPLIT and call signs. The transmit checks are the same
+as when you set these by hand: a D-STAR repeater with an offset is still
+refused at PTT, and split to another band needs SET > Function > Cross-band
+Split. PC-tested, radio check pending.
+
 The frequency, mode and name are kept in `\SHACKBOX\CONFIG\MEMORY.CSV`;
 the shift, tone and width beside them in `\SHACKBOX\CONFIG\MEMEXT.CSV`,
 the same file the CHIRP import writes. Status: **Not yet tested on the
@@ -1793,14 +1806,15 @@ start; the old copy is kept as `CHIRP.OLD`.)
   line and the reason (`line 15: mode`), the channels marked
   **receive-only** (Duplex off, or the receive or transmit frequency outside
   the amateur bands of the plan in force), and what was not kept (Power is
-  never imported; D-STAR calls are not kept).
+  never imported; a D-STAR route is kept on a DV channel if the radio
+  would take it, else said).
 - **IMPORT again** writes them. First it copies `MEMORY.CSV` to
   `MEMORY.OLD` and `MEMEXT.CSV` to `MEMEXT.OLD`. If a copy cannot be made,
   nothing is changed and the panel says so. Then the channels go in. Only
   the channels the file names are written; the others stay.
 - **CANCEL** changes nothing.
-- **EXPORT** writes every channel to `CHIRP.CSV` (REPLACE or CANCEL if the
-  file is there).
+- **EXPORT** writes every channel to `CHIRP.CSV` with its shift or split,
+  tone, narrow FM and D-STAR calls (REPLACE or CANCEL if the file is there).
 - **BACK** (or EXIT) closes the panel.
 
 What the file had is kept beside the channel in
@@ -1843,8 +1857,9 @@ picker and leave as downloads; nothing is uploaded and nothing is fetched.
   `MEMORY.CSV` and `MEMEXT.CSV` instead. It also opens an Icom memory file
   (saved by the IC-705's own firmware to the card's `Csv` folder, or by
   Icom's programming software): its channels become 1 to 100 in the file's
-  order, with shift, tone, narrow FM and skip. What the memories can not hold
-  (split, D-STAR calls, channels past 100) is left out, and the page says so.
+  order, with shift, split, tone, narrow FM, skip and a D-STAR channel's
+  UR, RPT1 and RPT2. Channels past 100 are left out, and data mode comes in
+  as voice; the page says so.
 - **Code plug builder.** One code plug for every mode (FM, D-STAR, DMR,
   YSF, P25, NXDN, M17). Drop in your AnyTone, OpenGD77, Icom or CHIRP
   exports and it merges them into the card files. It also exports back to
@@ -4651,7 +4666,7 @@ Location must be the first column (the channel, 1 to 100); the others are
 found by name, in any order, and unknown columns are ignored. ShackBox
 keeps the frequency, mode and name in `MEMORY.CSV`, and duplex, offset,
 tones, DCS, skip and the comment in `MEMEXT.CSV` (not used on the air
-yet). Power is never imported; D-STAR calls are not kept; IMPORT says so.
+yet). Power is never imported; IMPORT says so. D-STAR calls are kept.
 Up to 256 KB.
 
 #### KEYER.TXT

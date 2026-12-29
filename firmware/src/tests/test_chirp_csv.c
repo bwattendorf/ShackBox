@@ -485,6 +485,26 @@ static void test_round_trip(void)
     }
     CHECK(n_rows > 80);
     CHECK_EQ(chirp_format_row(text, 20, 0, &in[0]), -1);
+
+    /* what else a memory holds, in CHIRP's own columns */
+    {
+        struct mem_ch c = { .hz = 146940000, .mode = RADIO_FM, .name = "Hill", .dup = MEM_DUP_MINUS, .offset = 600000,
+                            .tmode = TONE_TSQL, .ctcss = 12, .narrow = 1 };
+
+        CHECK(chirp_format_row(text, sizeof text, 0, &c) > 0);
+        CHECK_STR(text, "1,Hill,146.940000,-,0.600000,TSQL,100.0,100.0,023,NN,023,Tone->Tone,NFM,5.00,,,,,,,\r\n");
+        c = (struct mem_ch){ .hz = 14195000, .mode = RADIO_USB, .dup = MEM_DUP_SPLIT, .offset = 14205000 };
+        CHECK(chirp_format_row(text, sizeof text, 1, &c) > 0);
+        CHECK_STR(text, "2,,14.195000,split,14.205000,,88.5,88.5,023,NN,023,Tone->Tone,USB,5.00,,,,,,,\r\n");
+        c = (struct mem_ch){ .hz = 199999999, .mode = RADIO_DV, .dup = MEM_DUP_SPLIT, .offset = 199999998,
+                             .tmode = TONE_DTCS, .dcs = 0754, .dcs_inv = 1,
+                             .ur = "Q1ABCDEF", .r1 = "Q1ABCDEB", .r2 = "Q1ABCDEG" };
+        strcpy(c.name, "\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"");      /* the longest row there is */
+        CHECK(chirp_format_row(text, sizeof text, 99, &c) < CHIRP_ROW_MAX);
+        CHECK_STR(text + 4 + 34, ",199.999999,split,199.999998,DTCS,88.5,88.5,754,RR,754,Tone->Tone,DV,5.00,,,,"
+                                 "Q1ABCDEF,Q1ABCDEB,Q1ABCDEG,\r\n");
+        CHECK_EQ(columns(text), 21);
+    }
 }
 
 /* ------------------------------------------------------------ fuzzing */

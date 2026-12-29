@@ -6,7 +6,7 @@
 // but to the radio picked.
 (function (root) {
   'use strict';
-  var N = 100, NAME = 16, EXT_COLS = 10;
+  var N = 100, NAME = 16, EXT_COLS = 10, DV_COLS = 13;
   var MODES = ['LSB', 'USB', 'CW', 'CW-R', 'RTTY', 'AM', 'FM', 'WFM', 'DV', 'DMR', 'YSF', 'P25', 'M17', 'NXDN-N', 'NXDN',
     'RTTY-R', 'FreeDV'];
   // drivers/tone_sql.c tone_ctcss_dhz and tone_dcs_codes (web/test/memories.test.js compares them)
@@ -14,7 +14,7 @@
     1318, 1365, 1413, 1462, 1514, 1567, 1598, 1622, 1655, 1679, 1713, 1738, 1773, 1799, 1835, 1862, 1899, 1928, 1966, 1995,
     2035, 2065, 2107, 2181, 2257, 2291, 2336, 2418, 2503, 2541];
   var DCS = '023 025 026 031 032 036 043 047 051 053 054 065 071 072 073 074 114 115 116 122 125 131 132 134 143 145 152 155 156 162 165 172 174 205 212 223 225 226 243 244 245 246 251 252 255 261 263 265 266 271 274 306 311 315 325 331 332 343 346 351 356 364 365 371 411 412 413 423 431 432 445 446 452 454 455 462 464 465 466 503 506 516 523 526 532 546 565 606 612 624 627 631 632 654 662 664 703 712 723 731 732 734 743 754'.split(' ');
-  var MEM = 'CONFIG\\MEMORY.CSV', EXT = 'CONFIG\\MEMEXT.CSV', EXT_MAX = 11351;
+  var MEM = 'CONFIG\\MEMORY.CSV', EXT = 'CONFIG\\MEMEXT.CSV', EXT_MAX = 14151;
   var MEM_HEAD = '# Open705 memory channels: CH,FREQUENCY (MHz),MODE,NAME\r\n' +
     '# CH 1..100; MODE as the radio shows it; NAME up to 16 characters,\r\n' +
     '# no commas. The radio rewrites this file when they are changed on it.\r\nCH,FREQUENCY,MODE,NAME\r\n';
@@ -46,6 +46,34 @@
     if ((m = /^D([0-7]{3})([NR]?)$/.exec(s))) return DCS.indexOf(m[1]) < 0 ? null : 'D' + m[1] + (m[2] || 'N');
     return null;
   }
+  /**
+   * A D-STAR field ('ur', 'r1' or 'r2') as typed, as the file has it (the radio's own rules, firmware/src/app/dv_cs.c):
+   * '' not set, null not one.
+   */
+  function call(k, s) {
+    var m;
+    s = String(s).toUpperCase().replace(/ +$/, '');
+    if (s.length > 8 || /[^A-Z0-9 \/]/.test(s)) return null;
+    if (k === 'ur') return s.trim().length !== 1 || s.length === 8 ? s : /^[EIU]$/.test(s.trim()) ? s.trim() : null;
+    if (!s.trim() || s.trim() === 'DIRECT') return '';
+    if (s.length < 8) {
+      m = /^([^ ]*) ([^ ])$/.exec(s);
+      if (!m) return null;
+      s = (m[1] + '       ').slice(0, 7) + m[2];
+    }
+    m = /^([A-Z0-9]{3,7}) *([A-Z])$/.exec(s);
+    if (!m || !/[A-Z]/.test(s.slice(0, 7)) || !/[0-9]/.test(s.slice(0, 7))) return null;
+    return (s[7] === 'G') === (k === 'r2') ? s : null;
+  }
+  /** What is wrong with a channel's D-STAR route, or ''. */
+  function route(c) {
+    if (c.ur === null) return 'UR is not one (CQCQCQ, a call sign, or U, E or I)';
+    if (c.r1 === null) return 'RPT1 is a repeater and its module (W1AW B)';
+    if (c.r2 === null) return 'RPT2 is that repeater with G (W1AW G)';
+    if (c.r2 && !c.r1) return 'RPT2 needs RPT1';
+    if (c.r2 && c.r2.slice(0, 7) !== c.r1.slice(0, 7)) return "RPT2 is another station's than RPT1";
+    return '';
+  }
   function lines(text) { return text.split('\n').map(function (l) { return l.replace(/\r/g, '').trim(); }); }
 
   /** The two files as { rows, bad }: rows in channel order, bad the lines left out ("MEMORY.CSV line 7"). */
@@ -58,20 +86,23 @@
       var h = f.length >= 3 && f.length <= 4 ? hz(f[1]) : null, m = h && mode(f[2]);
       if (!/^\d+$/.test(f[0]) || +f[0] < 1 || +f[0] > N || !h || !m) { bad.push('MEMORY.CSV line ' + (i + 1)); return; }
       at[+f[0]] = { ch: +f[0], hz: h, mode: m, name: (f[3] || '').replace(/[^ -~]/g, '').slice(0, NAME),
-        dup: '', offset: '', tx: '', rx: '', narrow: false, skip: '', rxonly: '', comment: '' };
+        dup: '', offset: '', tx: '', rx: '', narrow: false, skip: '', rxonly: '', comment: '', ur: '', r1: '', r2: '' };
     });
     lines(extText || '').forEach(function (l, i) {
       if (!l || l[0] === '#') return;
       var f = l.split(',').map(function (x) { return x.trim(); });
       if (f[0].toUpperCase() === 'CH') return;
       var h = hz(f[1] || ''), t = tone(f[4] || ''), r = tone(f[5] || ''), d = (f[2] || '').toLowerCase();
-      if (f.length !== EXT_COLS || !h || t === null || r === null || ['', '-', '+', 'split', 'off'].indexOf(d) < 0) {
+      var dv = { ur: call('ur', f[10] || ''), r1: call('r1', f[11] || ''), r2: call('r2', f[12] || '') };
+      if ((f.length !== EXT_COLS && f.length !== DV_COLS) || !h || t === null || r === null || route(dv) ||
+          ['', '-', '+', 'split', 'off'].indexOf(d) < 0) {
         bad.push('MEMEXT.CSV line ' + (i + 1));
         return;
       }
       var c = at[+f[0]];
       if (!c || c.hz !== h) return;             // another frequency: the radio leaves it out too
       c.dup = d; c.offset = f[3]; c.tx = t; c.rx = r; c.skip = f[6]; c.narrow = f[7] === 'N'; c.rxonly = f[8]; c.comment = f[9];
+      c.ur = dv.ur; c.r1 = dv.r1; c.r2 = dv.r2;
     });
     return { rows: Object.keys(at).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return at[k]; }), bad: bad };
   }
@@ -88,7 +119,7 @@
     return out.concat(s.trim());
   }
   var ICOM = { FREQUENCY: 'hz', MODE: 'mode', NAME: 'name', DUP: 'dup', DUPLEX: 'dup', OFFSET: 'offset', TONE: 'tone', 'REPEATER TONE': 'rt',
-    'TSQL FREQUENCY': 'ts', 'DTCS CODE': 'code', 'DTCS POLARITY': 'pol', SPLIT: 'split', SKIP: 'skip', DATA: 'data',
+    'TSQL FREQUENCY': 'ts', 'DTCS CODE': 'code', 'DTCS POLARITY': 'pol', SPLIT: 'split', 'FREQUENCY(2)': 'hz2', SKIP: 'skip', DATA: 'data',
     'YOUR CALL SIGN': 'ur', 'RPT1 CALL SIGN': 'r1', 'RPT2 CALL SIGN': 'r2' };
   /** Is this an Icom memory channel file (the IC-705's own SD card export, or its programming software's)? */
   function icomSep(l) { return l.split(';').length > l.split(',').length ? ';' : ','; }
@@ -102,7 +133,7 @@
    * lines left out; notes what the radio's 100 memories can not hold, a sentence each.
    */
   function icom(s, first) {
-    var ls = lines(s), at = {}, rows = [], bad = [], ch = first || 1, full = 0, split = 0, calls = 0, data = 0;
+    var ls = lines(s), at = {}, rows = [], bad = [], ch = first || 1, full = 0, data = 0;
     var sep = icomSep(ls[0]);
     cells(ls[0].replace(/^\u00EF\u00BB\u00BF/, ''), sep).forEach(function (x, i) {
       var k = ICOM[x.toUpperCase()];
@@ -112,7 +143,7 @@
       if (!l) return;
       var f = cells(l, sep), g = function (k) {
         var v = at[k] === undefined ? '' : f[at[k]] || '';
-        return /^(hz|offset|rt|ts)$/.test(k) ? v.replace(',', '.') : v;        // 146,520000
+        return /^(hz|hz2|offset|rt|ts)$/.test(k) ? v.replace(',', '.') : v;        // 146,520000
       };
       if (!g('hz')) return;                     // an empty channel of the file
       var no = function () { bad.push('line ' + (i + 2)); };
@@ -120,10 +151,13 @@
       if (!h || !md) { no(); return; }
       if (ch > N) { full++; return; }
       var c = { ch: ch, hz: h, mode: md, name: g('name').replace(/[^ -~]|,/g, ' ').trim().slice(0, NAME),
-        dup: '', offset: '', tx: '', rx: '', narrow: narrow, skip: '', rxonly: '', comment: '' };
+        dup: '', offset: '', tx: '', rx: '', narrow: narrow, skip: '', rxonly: '', comment: '', ur: '', r1: '', r2: '' };
       var d = g('dup').toUpperCase().replace('DUP', '');
-      if (g('split').toUpperCase() === 'ON') split++;
-      else if (d === '-' || d === '+') {
+      if (g('split').toUpperCase() === 'ON') {
+        c.dup = 'split';
+        c.offset = hz(g('hz2')) ? mhz(hz(g('hz2'))) : '';
+        if (!c.offset) { no(); return; }        // never where to transmit by a guess
+      } else if (d === '-' || d === '+') {
         c.dup = d;
         c.offset = hz(g('offset')) ? mhz(hz(g('offset'))) : '';
         if (!c.offset) { no(); return; }        // never a shift that is only guessed
@@ -141,15 +175,16 @@
       }
       if (/^(SKIP|PSKIP|S|P)$/i.test(g('skip'))) c.skip = /^P/i.test(g('skip')) ? 'P' : 'S';
       if (/^(ON|1)$/i.test(g('data'))) data++;
-      if (md === 'DV' && (g('ur') || g('r1') || g('r2'))) calls++;
+      if (md === 'DV') {
+        ['ur', 'r1', 'r2'].forEach(function (k) { c[k] = call(k, g(k)); });
+        if (route(c)) { no(); return; }
+      }
       rows.push(c);
       ch++;
     });
     var many = function (n) { return n + (n === 1 ? ' channel' : ' channels'); };
     var notes = [];
     if (full) notes.push(many(full) + ' more than the 100 memories hold were left out');
-    if (split) notes.push(many(split) + ' with split came in without it: only the receive frequency');
-    if (calls) notes.push(many(calls) + ' with D-STAR calls came in without them: use the Code plug builder for those');
     if (data) notes.push(many(data) + ' in data mode came in as plain ' + 'voice mode');
     return { rows: rows, bad: bad, notes: notes };
   }
@@ -167,6 +202,8 @@
       if (c.name.length > NAME || /[^ -~]|,/.test(c.name)) no('the name: up to ' + NAME + ' plain letters, no comma');
       if (c.tx === null || c.rx === null) no('a tone is not a standard one (100.0 or D023N)');
       if ((c.dup === '-' || c.dup === '+') && c.offset !== '' && hz(c.offset) === null) no('the shift is not a frequency in MHz (0.600)');
+      if (c.dup === 'split' && !hz(c.offset)) no('split needs the frequency to transmit on, in MHz');
+      if (c.mode === 'DV' && route(c)) no(route(c));
     });
     if (!rows.length) out.push({ ch: 0, why: 'there are no channels' });
     return out;
@@ -177,9 +214,10 @@
     var mem = MEM_HEAD, ext = EXT_HEAD;
     rows.slice().sort(function (a, b) { return a.ch - b.ch; }).forEach(function (c) {
       mem += [c.ch, mhz(c.hz), c.mode, c.name].join(',') + '\r\n';
-      if (c.dup || c.tx || c.rx || c.narrow || c.skip || c.rxonly || c.comment) {
+      var dv = c.mode === 'DV' && (c.ur || c.r1);
+      if (c.dup || c.tx || c.rx || c.narrow || c.skip || c.rxonly || c.comment || dv) {
         ext += [c.ch, mhz(c.hz), c.dup, c.dup && c.offset !== '' ? (hz(c.offset) ? mhz(hz(c.offset)) : c.offset) : '',
-          c.tx, c.rx, c.skip, c.narrow ? 'N' : '', c.rxonly, c.comment].join(',') + '\r\n';
+          c.tx, c.rx, c.skip, c.narrow ? 'N' : '', c.rxonly, c.comment].concat(dv ? [c.ur || 'CQCQCQ', c.r1, c.r2] : []).join(',') + '\r\n';
       }
     });
     return { mem: mem, ext: ext };
@@ -309,6 +347,7 @@
           var i = cell(el('input'), label);
           i.value = v; i.size = size;
           i.addEventListener('change', function () { set(i.value.trim(), i); changed(); });
+          return i;
         }
         function pick(label, list, v, set) {
           var s = cell(el('select'), label);
@@ -321,12 +360,12 @@
           c.hz = hz(v);
           if (c.hz) i.value = mhz(c.hz);
         });
-        pick('Mode', MODES.map(function (m) { return [m, m]; }), c.mode, function (v) { c.mode = v; });
+        pick('Mode', MODES.map(function (m) { return [m, m]; }), c.mode, function (v) { c.mode = v; show(); });
         box('Name', c.name, 16, function (v) { c.name = v; });
-        var dups = [['', 'none'], ['-', '−'], ['+', '+']];
-        if (c.dup === 'split' || c.dup === 'off') dups.push([c.dup, c.dup]);
+        var dups = [['', 'none'], ['-', '−'], ['+', '+'], ['split', 'split']];
+        if (c.dup === 'off') dups.push(['off', 'off']);
         pick('Repeater shift', dups, c.dup, function (v) { c.dup = v; });
-        box('Shift, MHz', c.offset, 9, function (v) { c.offset = v; });
+        box('Shift, or with split the transmit frequency, MHz', c.offset, 9, function (v) { c.offset = v; });
         ['tx', 'rx'].forEach(function (k) {
           box(k === 'tx' ? 'Tone sent' : 'Tone wanted', c[k], 6, function (v, i) {
             c[k] = tone(v);
@@ -336,6 +375,12 @@
         var nar = cell(el('input'), 'Narrow FM');
         nar.type = 'checkbox'; nar.checked = c.narrow;
         nar.addEventListener('change', function () { c.narrow = nar.checked; changed(); });
+        [['ur', 'D-STAR UR'], ['r1', 'D-STAR RPT1'], ['r2', 'D-STAR RPT2']].forEach(function (k) {
+          box(k[1], c[k[0]] || '', 8, function (v, i) {
+            c[k[0]] = call(k[0], v);
+            if (c[k[0]] !== null) i.value = c[k[0]];
+          }).disabled = c.mode !== 'DV';
+        });
         var del = cell(el('button', 'ghost small'), 'Remove channel ' + c.ch);
         del.type = 'button'; del.textContent = 'remove';
         del.addEventListener('click', function () { rows.splice(rows.indexOf(c), 1); changed(); show(); });
@@ -452,7 +497,7 @@
     $('mm-add').addEventListener('click', function () {
       var used = rows.map(function (c) { return c.ch; }), ch = 1;
       while (used.indexOf(ch) >= 0) ch++;
-      rows.push({ ch: ch, hz: null, mode: 'FM', name: '', dup: '', offset: '', tx: '', rx: '', narrow: false, skip: '', rxonly: '', comment: '' });
+      rows.push({ ch: ch, hz: null, mode: 'FM', name: '', dup: '', offset: '', tx: '', rx: '', narrow: false, skip: '', rxonly: '', comment: '', ur: '', r1: '', r2: '' });
       changed(); show();
     });
     window.addEventListener('beforeunload', function (e) { if (dirty) e.preventDefault(); });
@@ -460,7 +505,7 @@
   }
   if (typeof document !== 'undefined' && document.getElementById && document.getElementById('mm-rows')) page(document);
 
-  var api = { hz: hz, mhz: mhz, mode: mode, tone: tone, parse: parse, isIcom: isIcom, icom: icom, check: check, write: write, crc32: crc32, bytes: bytes,
+  var api = { hz: hz, mhz: mhz, mode: mode, tone: tone, call: call, parse: parse, isIcom: isIcom, icom: icom, check: check, write: write, crc32: crc32, bytes: bytes,
     text: text, Radio: Radio, MODES: MODES, CTCSS: CTCSS, DCS: DCS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.memories = api;
 })(typeof self !== 'undefined' ? self : this);

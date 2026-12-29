@@ -330,8 +330,13 @@ static int row(struct work *w, sbx_chirp_report *rep, sbx_chirp_chan *c)
     for (i = 0; v[i] && i < 32; i++)
         c->comment[i] = v[i] >= 0x20 && v[i] < 0x7F && v[i] != ',' ? v[i] : ' ';
     value(w, C_URCALL, v, sizeof v);
-    if (v[0])
+    if (v[0] && c->mode == RADIO_DV) {          /* (the library checks it, and takes RPT1 and RPT2 too) */
+        memset(c->route[0], ' ', 8);
+        for (i = 0; v[i] && i < 8; i++)
+            c->route[0][i] = v[i];
+    } else if (v[0]) {
         c->drops |= SBX_CHIRP_DROP_DSTAR;
+    }
     value(w, C_POWER, v, sizeof v);
     if (v[0])
         c->drops |= SBX_CHIRP_DROP_POWER;
@@ -476,6 +481,10 @@ int sbx_chirp_ext_line(const sbx_chirp_chan *c, char *out, uint32_t size)
     n = put(out, size, n, c->rx_only <= 4 ? rxo[c->rx_only] : "");
     n = put(out, size, n, ",");
     n = put(out, size, n, c->comment);
+    for (int i = 0; i < 3 && c->route[0][0]; i++) {
+        n = put(out, size, n, ",");
+        n = put(out, size, n, c->route[i]);
+    }
     n = put(out, size, n, "\r\n");
     if (n < 0)
         return -1;
