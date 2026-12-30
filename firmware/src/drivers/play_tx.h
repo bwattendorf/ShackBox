@@ -24,8 +24,8 @@ int play_lag(void);                     /* the round trip, words; -1 none */
 void play_audio_start(void);
 int play_audio_put(const int16_t *s, int n);
 /* A transmitter's frequency (src/dsp/armlink.h) at 48000 / step: each
- * sample in a word tagged 2, then step - 1 frames of zeros; as
- * play_audio_put() otherwise (after play_audio_start()) */
+ * sample in a word tagged 2, then step - 1 frames of zeros, about 60 ms
+ * after now (play_lead.h); as play_audio_put() otherwise (after play_audio_start()) */
 int play_tx_put(const int16_t *s, int n, int step);
 /* the same, each sample with its carrier on (@on not 0) or off: the DSP
  * obeys it only when told to (src/dsp/tx.h, 74 00 02 00) */

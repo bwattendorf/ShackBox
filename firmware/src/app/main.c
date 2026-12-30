@@ -3,7 +3,7 @@
  * backlight from the light sensor, POWER held for 1 s switches off,
  * remote access over USB while it runs ("ui main|debug" switches screens).
  *
- *   gui     (priority 2)  every LVGL call, the LCD and the backlight
+ *   gui     (priority 2, 1 while transmitting)  every LVGL call, the LCD and the backlight
  *   power   (priority 3)  the POWER key, switching off; the small encoders
  *   remote  (priority 1)  USB, the command line, the SD card, the watchdog
  *                         (src/rtos/remote_task.c)
@@ -652,6 +652,23 @@ void app_leaving(void)
     log_card_save_all(2000);            /* the log's last lines (log_card.h) */
 }
 
+/* While it transmits, the gui task shares the time with the tasks that make
+ * what goes out (dsp, voc) and watch over it (radio_poll), instead of
+ * holding them up: a page drawn for 0.1 s and more cut a hole into a DV
+ * transmission. From the power task, above it: also in the middle of a page. */
+static TaskHandle_t gui_handle;
+
+static void gui_share(void)
+{
+    static int shared;
+    int want = radio_tx.on;             /* once keyed: tx_on waits for this task to tell the sub-CPU */
+
+    if (want != shared && gui_handle) {
+        shared = want;
+        vTaskPrioritySet(gui_handle, want ? 1 : 2);
+    }
+}
+
 static void power_task(void *arg)
 {
     TickType_t held = 0;
@@ -662,6 +679,7 @@ static void power_task(void *arg)
     while (power_key())                 /* still held from the press that woke us */
         vTaskDelay(pdMS_TO_TICKS(20));
     for (;;) {
+        gui_share();
         vTaskDelay(1);                  /* 1 ms: the encoders' every step */
         dials_sample();
         if (!power_key())
@@ -1027,7 +1045,7 @@ int main(void)
     radio_region_begin();               /* first: no keying until the region is known (radio_region.h) */
     input_start();                      /* before the tasks: it reads the EEPROM */
     eebackup_hold = 1;                  /* no EEPROM backup until the radio has started */
-    xTaskCreate(gui_task, "gui", 8192, 0, 2, 0);
+    xTaskCreate(gui_task, "gui", 8192, 0, 2, &gui_handle);
     xTaskCreate(power_task, "power", 1280, 0, 3, 0);    /* 2008 bytes deep of 5120: switching off saves (tools/stack_depth.py) */
     xTaskCreate(dsp_task, "dsp", 2048, 0, 1, 0);       /* 5284 bytes deep at a D-STAR key-up (tools/stack_depth.py, Makefile DSP_VIA) */
     pic_init();                         /* D-STAR calls with data kept (pic.c), before the radio runs */

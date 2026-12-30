@@ -31,6 +31,7 @@
 #define configTIMER_TASK_STACK_DEPTH            512
 
 #define INCLUDE_vTaskDelay                      1
+#define INCLUDE_vTaskPrioritySet                1       /* the gui task while transmitting (main.c) */
 #define INCLUDE_vTaskDelete                     1       /* a receive task ends when its page closes */
 #define INCLUDE_vTaskDelayUntil                 1
 #define INCLUDE_xTaskGetTickCount               1

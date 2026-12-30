@@ -3049,6 +3049,9 @@ static void tx_off(void)
     cmd(audio_word(0));
 }
 
+#define TX_DEAD_FORL 8                  /* 1 % into 50 ohms reads 25 and more on 2 m */
+static int tx_dead_told;                /* this transmission's power looked at */
+
 /* the meters while transmitting: the last and the highest */
 static void tx_meters(void)
 {
@@ -3789,6 +3792,7 @@ static int tx_poll(void)
             radio_tx.band = radio.band;     /* for its meters afterwards (the SWR page) */
             radio_tx.ms_on = 0;         /* tx_protect: a new one */
             radio_tx.on = 1;
+            tx_dead_told = 0;
             radio_tx.t0 = now;
             radio_tx.until = now + (uint32_t)want * 1000u * TICKS_PER_MS;
         } else if (want == 0 && radio_tx.on) {
@@ -3883,6 +3887,15 @@ static int tx_poll(void)
         }
     }
     tx_meters();
+    /* DV is a steady carrier: none a second in is a fault seen once on the
+       radio (bias up, nothing sent, the next one fine); what is known of it */
+    if (RADIO_MODE_DV(radio.mode) && !tx_dead_told && now - radio_tx.t0 > 1000 * TICKS_PER_MS) {
+        tx_dead_told = 1;
+        if (radio_tx.max[0] < TX_DEAD_FORL)
+            LOGW("TX: no power out: FORL max %d, IDL %d, drive %02x, sub-CPU told %d, LO %lu Hz UNLK %d, FPGA word off due %d",
+                 radio_tx.max[0], radio_tx.now[2], radio_tx.drive, sub_tx_sent, (unsigned long)sub_sent,
+                 radio_pll_unlk(), fpga_link_off_due());
+    }
     {   /* SWR from this pass's FORL and REFL: fold back, or off (tx_guard.h) */
         int f = radio_tx.now[0], r = radio_tx.now[1], g = radio_tx_gamma(radio.band, f, r);
 

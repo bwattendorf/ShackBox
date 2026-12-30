@@ -75,6 +75,7 @@
 #include "queue.h"
 #include "board.h"
 #include "lib.h"
+#include "log.h"
 #include "remote.h"
 #include "watchdog.h"
 #include "call_rx.h"
@@ -198,6 +199,7 @@ static int transmitting;
 static int tx_stopping;                 /* tx_stop() called */
 static int tx_sent;                     /* the mode has sent all: 1 in this batch, 2 the hold let go at tx_off_at */
 static uint32_t tx_off_at;
+static uint32_t tx_resets, tx_restarts; /* play_stats' at the start; the holes told at the end */
 
 /* a receive sample's place in the ring and its time (scope_clock) */
 static struct { volatile uint32_t t, at; } rx_mark;
@@ -429,6 +431,10 @@ static void link_run(void)
         int per = m->tx_per ? m->tx_per : LINK_TX_PER;  /* FreeDV: 1 */
         int step = m->tx_step ? m->tx_step : LINK_STEP;
 
+        if (transmitting && keyup == tx_guard_keyups() && ticks() - mic_last > TX_GAP_MS * TICKS_PER_MS)
+            LOGW("DV TX: held up for %lu ms, begun again", (unsigned long)((ticks() - mic_last) / TICKS_PER_MS));
+        if (!transmitting)
+            tx_resets = play_stats.resets, tx_restarts = play_stats.restarts;
         /* another key-up is another transmission, however soon: a PTT right
            after the hotspot's call never sends what is left of it */
         if (!transmitting || keyup != tx_guard_keyups() || ticks() - mic_last > TX_GAP_MS * TICKS_PER_MS) {
@@ -489,6 +495,9 @@ static void link_run(void)
     } else if (transmitting && (ticks() - mic_last > TX_GAP_MS * TICKS_PER_MS ||
                                 (dmr_rptx_active() && !radio_tx.on && !radio_tx_hold))) {    /* the repeater's answer is awaited */
         transmitting = 0;
+        if (play_stats.resets != tx_resets || play_stats.restarts != tx_restarts)
+            LOGW("DV TX: %lu holes, %lu restarts (the samples came too late)",
+                 (unsigned long)(play_stats.resets - tx_resets), (unsigned long)(play_stats.restarts - tx_restarts));
         radio_tx_hold = 0;
         dv_feed = 0;
         m->rx_start();                  /* receiving again */
