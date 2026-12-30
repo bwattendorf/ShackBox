@@ -1447,6 +1447,8 @@ export TEST_SRC_hc_stations := app/maiden.c app/world_st.c app/world_map.c app/s
 # too long, a read error, no card
 TESTS += world_card
 export TEST_SRC_world_card := app/world_card.c app/world_map.c app/sun.c app/maiden.c
+# test_play_lead: a transmission's samples made while a page is drawn (drivers/play_lead.h)
+TESTS += play_lead
 # test_call_log: the RX HISTORY's file on a card image
 TESTS += call_log
 export TEST_SRC_call_log := fs/fat.c fs/sd_paths.c

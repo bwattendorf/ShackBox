@@ -31,6 +31,7 @@
 #include "lib.h"
 #include "pins.h"
 #include "regs.h"
+#include "play_lead.h"
 #include "play_tx.h"
 #include "play_ahead.h"
 #include "scope_rx.h"
@@ -81,14 +82,10 @@
 static uint32_t ring[RING] __attribute__((aligned(32)));
 
 /* the sound's place in the ring: the writer this far ahead of the DMA
- * (20 ms: the frames' jitter and the decoder's time), at least MIN (5 ms)
- * and at most MAX (100 ms: a DMR burst brings 60 ms at once); else it
- * starts again AHEAD in front. It was 40 ms ahead, and the DSP passed a
+ * (play_lead.h). Sound was 40 ms ahead once, and the DSP passed a
  * frame on only when its own playback reached it: the delay was longer
  * than OpenDMR's [the user]. */
-#define AHEAD       1920
-#define AHEAD_MIN   480
-#define AHEAD_MAX   9600
+#define AHEAD       PLAY_LEAD_SOUND
 
 struct play_stats play_stats;
 static int audio;                       /* the ring holds sound */
@@ -156,17 +153,19 @@ static int put(const int16_t *s, const uint8_t *on, int n, int step, uint32_t ta
 {
     static uint32_t last;
     int d = dma_index();
-    uint32_t ahead, w0, now = ticks();
+    uint32_t ahead, lead, w0, now = ticks();
+    int how;
 
     if (!audio || d < 0)
         return 0;
     ahead = (wr - (uint32_t)d) & (RING - 1);
-    if (now - last > NEW_OVER_MS * TICKS_PER_MS) {
-        wr = ((uint32_t)d + AHEAD) & (RING - 1) & ~1u;
-        play_stats.overs++;
-    } else if (ahead < AHEAD_MIN || ahead > AHEAD_MAX) {
-        wr = ((uint32_t)d + AHEAD) & (RING - 1) & ~1u;
-        play_stats.resets++;
+    how = play_lead(ahead, now - last > NEW_OVER_MS * TICKS_PER_MS, tag == 2, &lead);
+    if (how != PLAY_ON) {
+        wr = ((uint32_t)d + lead) & (RING - 1) & ~1u;
+        if (how == PLAY_OVER)
+            play_stats.overs++;
+        else
+            play_stats.resets++;
     }
     w0 = wr;
     for (int i = 0; i < n; i++) {
