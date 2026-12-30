@@ -973,7 +973,7 @@ VOICE_EQ_FLAT=フラット
 VOICE_EQ_PRESENCE=プレゼンス
 VOICE_EQ_WARM=ウォーム
 VOICE_EQ_CUSTOM=カスタム
-VOICE_NOT_YET_TX=未対応: 送信は未検証
+VOICE_NOT_YET_TX=FUNCTION と SET > Function で設定
 VOICE_DV=デジタル音声
 VOICE_DV_WHERE=SET > DV Modes、DV Set で設定
 TONE_OFF=OFF
@@ -1878,7 +1878,7 @@ APRS_SORT_NEAR=近い順
 APRS_NO_PLACE=位置を送信していません
 APRS_MAP_EMPTY=GPS位置がなく、位置を送信した局もまだありません
 APRS_SMART_HELP=移動中は頻繁に、停止中は少なく、曲がると送信
-APRS_DIGI_HELP=受信した信号を中継 (6m 以上、FM)。ベンチ確認までオフ
+APRS_DIGI_HELP=受信した信号を中継 (6m 以上、FM)。未測定
 
 # src/app/wspr_ui.c
 WSPR_WSPR_CAN_T_TUNE=WSPR: そこには同調できません

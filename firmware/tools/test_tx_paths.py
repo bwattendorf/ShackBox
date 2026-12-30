@@ -3611,6 +3611,10 @@ def main():
     ok(len([1 for m in said.values() if m]) >= 5 and not any(
         re.search(r"lock|bench|gesperrt|bloque|verrouill|ロック", m.group(1), flags=re.I) for m in said.values() if m),
        "ui/lang: CESSB's note says locked, and TX_CESSB_BENCHED is 1")
+    en = (root / "ui/lang/en.txt").read_text()
+    for key in ("VOICE_NOT_YET_TX", "APRS_DIGI_HELP"):      # shown always, their transmit open
+        m = re.search(r"^%s=(.*)$" % key, en, flags=re.M)
+        ok(m is not None and not re.search(r"lock|bench|not yet:", m.group(1)), "ui/lang/en.txt: %s says locked" % key)
     apk = strip_comments((root / "drivers/alc_peak.c").read_text())
     ok(re.search(r"return alc_level\(band, tx_guard_power\(pct\)\);", body(apk, "alc_peak")) is not None,
        "drivers/alc_peak.c alc_peak(): RF POWER through tx_guard_power (Max TX Power) first")

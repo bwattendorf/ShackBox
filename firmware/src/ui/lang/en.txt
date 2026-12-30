@@ -958,7 +958,7 @@ VOICE_NO_FILTER=no other filter to choose in this mode
 VOICE_MON_OFF=MON OFF
 VOICE_MON_ON=MON ON
 VOICE_TONES=Tones, offset, VOX
-VOICE_NOT_YET_TX=not yet: TX not bench-checked
+VOICE_NOT_YET_TX=in FUNCTION, and SET > Function
 VOICE_DV=Digital voice
 VOICE_MIC_EQ=Mic EQ
 VOICE_EQ_FLAT=Flat
@@ -1867,7 +1867,7 @@ APRS_SORT_NEAR=NEAR
 APRS_NO_PLACE=It has not sent its place
 APRS_MAP_EMPTY=No GPS position, and no station heard yet that sent its place
 APRS_SMART_HELP=Beacons more often moving, less when parked, and on a turn
-APRS_DIGI_HELP=Repeats heard frames (6 m up, FM); off until the bench check
+APRS_DIGI_HELP=Repeats heard frames (6 m up, FM); not measured yet
 
 # src/app/wspr_ui.c
 WSPR_WSPR_CAN_T_TUNE=WSPR: can't tune there
