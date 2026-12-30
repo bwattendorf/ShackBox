@@ -1,6 +1,9 @@
 """cocotb test of rtl/sport_in.sv: frames sent bit by bit as
 rtl/sport_out.sv sends them (and as the SHARC's SPORT2A does), count from
-0 to 255 at MCLK; each frame's two words come back whole."""
+0 to 255 at MCLK; each frame's two words come back whole. A frame is
+sport_out.sv's: its words change where count is 127, so slot 0 goes out
+while FRM is low (count 128 .. 255) and its slot 1 after that, while FRM
+is high (count 0 .. 127 of the next turn)."""
 import random
 
 import cocotb
@@ -19,14 +22,14 @@ async def frames_come_back(dut):
     sd = 0
     for n in range(256 * (len(frames) + 1) + 8):
         count = n % 256
-        f = n // 256
+        f = (n - 128) // 256            # the frame on the line: frame 0 from count 128
         await FallingEdge(dut.clk)
         dut.count.value = count
         dut.sd.value = sd
         await RisingEdge(dut.clk)
         # as sport_out.sv: at count[1:0] = 11 the line takes the next bit
         if count & 3 == 3:
-            s0, s1 = frames[f] if f < len(frames) else (0, 0)
+            s0, s1 = frames[f] if 0 <= f < len(frames) else (0, 0)
             bit = 31 - ((count >> 2) & 31)
             sd = (s0 if count & 128 else s1) >> bit & 1
         await ReadOnly()
