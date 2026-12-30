@@ -65,10 +65,12 @@ static inline int hs_xc_bytes(int codec)
            codec == HSC_PCM ? 2 * HS_XC_N : 0;
 }
 
-/* a pair this transcoder does: two known codecs, not the same; sound only in */
+/* a pair this transcoder does: two known codecs, not the same; sound in
+ * (hs_fm.h) or out (hs_fm_out.h, 320 bytes: never the tap's, whose network
+ * is never sound) */
 static inline int hs_xc_pair_ok(int from, int to)
 {
-    return hs_xc_bytes(from) && hs_xc_bytes(to) && from != to && to != HSC_PCM;
+    return hs_xc_bytes(from) && hs_xc_bytes(to) && from != to;
 }
 
 /* the state's parts, each 8-aligned */
@@ -80,7 +82,7 @@ static inline size_t hs_xc_dec_size(int codec)
 }
 static inline size_t hs_xc_enc_size(int codec)
 {
-    return codec == HSC_IMBE ? HS_XC_AL(sizeof(imbe_encoder)) :
+    return codec == HSC_PCM ? 0 : codec == HSC_IMBE ? HS_XC_AL(sizeof(imbe_encoder)) :
            codec == HSC_C2 ? HS_XC_AL(sizeof(struct c2enc)) : HS_XC_AL(sizeof(ambe_encoder));
 }
 

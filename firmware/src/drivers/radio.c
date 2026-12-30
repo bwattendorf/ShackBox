@@ -289,6 +289,13 @@ int radio_tx_audio_source(int src)
 #endif
 }
 
+/* the hotspot's FM OUT (app/hs_fm_out.h): plain FM, let through by its lock,
+ * and the sound the ARM's: the microphone can never go out on it */
+static int hotspot_fm_ok(void)
+{
+    return radio.mode == RADIO_FM && tx_guard_hotspot_fm() && tx_audio_src == RADIO_TX_AUDIO_ARM;
+}
+
 int radio_tx_audio_feed(const int16_t *s, int n)
 {
 #if TX_AUDIO_ARM_ENABLED
@@ -3704,8 +3711,8 @@ static int tx_poll(void)
                    radio.mode != RADIO_CW && radio.mode != RADIO_CWR) {
             why = TXG_NO_MODE;          /* the antenna sweep's steps: a steady carrier, CW or CW-R only */
         } else if (want > 0 && !radio_tx.on && asked_src == TXG_SRC_HOTSPOT && !by_ptt && !by_key &&
-                   !RADIO_MODE_DV(radio.mode)) {
-            why = TXG_NO_MODE;          /* the hotspot: its network's frames in a DV mode only, never the mic (app/hs_air.h) */
+                   !RADIO_MODE_DV(radio.mode) && !hotspot_fm_ok()) {
+            why = TXG_NO_MODE;          /* the hotspot: its network's frames in a DV mode, or decoded in FM; never the mic (app/hs_air.h) */
             LOGW("TX refused: the hotspot outside a DV mode");
         } else if (want > 0 && !radio_tx.on && radio.rx) {
             cp_sends_now(by_key ? TXG_SRC_KEY : by_vox ? TXG_SRC_VOX : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC);
@@ -3779,6 +3786,8 @@ static int tx_poll(void)
             tot_frac = 0;
             if (cw_want)
                 cmd(CW_KEY_GATE_ON);    /* the SHARC's CW keyed by our words, before the transmit bit */
+            if (tx_guard_keyed_src() == TXG_SRC_HOTSPOT)
+                bt_audio_words();       /* FM OUT: the source's word before the carrier, not a poll later */
             radio_tx.hz = tx_hz;            /* where it transmits: tx_on's last check, and the band plan held to it below */
             tx_on();
             if (cw_want) {              /* the keyer from now (tx_on took its time) */
@@ -3834,6 +3843,10 @@ static int tx_poll(void)
         radio_tx.until = now + 1000u * TICKS_PER_MS;
     if (!tx_guard_enabled() && !tx_cut) {  /* SET > Function > Transmit turned OFF meanwhile */
         LOGW("TX cut: %s", tx_guard_why_text(TXG_TX_OFF));
+        tx_cut = 1;
+    }
+    if (tx_guard_keyed_src() == TXG_SRC_HOTSPOT && !RADIO_MODE_DV(radio.mode) && !hotspot_fm_ok() && !tx_cut) {
+        LOGW("TX cut: the hotspot's FM without its own sound");
         tx_cut = 1;
     }
     if (tx_guard_leaving() && !tx_cut) {   /* the program ends (tx_leave.h): it waits for this */

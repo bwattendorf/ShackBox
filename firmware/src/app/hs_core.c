@@ -172,16 +172,16 @@ struct hs_route hs_route_net(const struct hs_cfg *c)
         return route(HSR_NONE, HSW_OFF, 0);
     if (from < 0)
         return route(HSR_NONE, c->net == HSN_P25 || c->net == HSN_NXDN ? HSW_NOT_PROVEN : HSW_NO_NET, 0);
-    if (hs_codec_of(to) == HSC_NONE || to == HSM_FM)    /* never sent in FM */
+    if (hs_codec_of(to) == HSC_NONE || (to == HSM_FM && c->rf_auto))    /* FM (hs_fm_out.h): RF MODE FIXED only */
         return route(HSR_NONE, HSW_BAD_MODE, 0);
     if (c->rf_tx != 1)
         return route(HSR_NONE, HSW_RF_TX_OFF, to);
     if (!(c->rf_modes & HSM_BIT(to)))
         return route(HSR_NONE, HSW_MODE_OFF, to);
-    how = how_between(from, to);
+    how = to == HSM_FM ? HSR_TRANSCODE : how_between(from, to);
     if (how == HSR_TRANSCODE && c->xcode != 1)
         return route(HSR_NONE, HSW_CODEC, to);
-    if (c->tx_unlocked != 1)            /* last: everything else said first */
+    if (c->tx_unlocked != 1 || (to == HSM_FM && c->fm_unlocked != 1))   /* last: everything else said first */
         return route(HSR_NONE, HSW_TX_LOCKED, to);
     return route(how, HSW_OK, to);
 }

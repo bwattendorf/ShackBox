@@ -79,6 +79,8 @@ enum hs_air_why {
     HSA_XC_MEM,         /* transcoding: no room for the transcoder */
     HSA_XC_SLOW,        /* transcoding: too slow (hs_xcode.h's guard) */
     HSA_NO_ID,          /* no call or ID of ours for the mode (sub: the mode) */
+    HSA_DUPLEX,         /* FM OUT: a shift or a split is on (simplex only) */
+    HSA_VOIP,           /* FM OUT: AllStarLink or EchoLink is on, never joined to another network */
     HSA_WHY_N
 };
 const char *hs_air_why_text(int why);
@@ -103,6 +105,8 @@ struct hs_air_radio {
     int rf_busy;                        /* an RF call being received */
     int nt_talking;
     int other_tx;                       /* a transmission not ours on or asked for */
+    int duplex;                         /* it would send elsewhere than it receives (FM OUT) */
+    int voip;                           /* AllStarLink or EchoLink is on (FM OUT) */
 };
 
 /* the network's call */
@@ -147,6 +151,7 @@ struct hs_air {
     uint8_t xc_on;                      /* 1: transcoded (net_codec -> codec) */
     volatile uint8_t xc_why;            /* the voc task: HSA_XC_* the transcoder stopped on; 0 running */
     volatile uint8_t xc_done;           /* the voc task: the flush at the end is out */
+    volatile uint8_t fm_done;           /* the voc task: FM OUT's voice and call sign are out (hs_fm_out.h) */
     hs_air_xc_fn xc;                    /* the task's hook (kept by hs_air_init); 0 none */
     /* the task's (kept by hs_air_init), called in hs_air_begin before the
        ask: the memory for a transcoder @from -> @to (HSC_*), 0 no room
@@ -195,7 +200,7 @@ int hs_air_busy(const struct hs_air *a);
  * radio_tx_check) is not asked of it; every other check holds (#109 A6) */
 int hs_air_own_header(int src);
 /* the voc task, through the feed: the next frame of @codec into @f
- * (HS_AIR_FRAME bytes), 1; 0 none */
+ * (HS_AIR_FRAME bytes; HSC_PCM, FM OUT's, 320: hs_fm_out.c), 1; 0 none */
 int hs_air_take(struct hs_air *a, int codec, uint8_t *f);
 
 /* the bench lock: hotspot_tx.h hotspot_tx_unlocked(), hotspot_tx_unlock() */

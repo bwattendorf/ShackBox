@@ -26,6 +26,26 @@ int hotspot_tx_unlock(int on, int allowed)
     return 0;
 }
 
+/* FM OUT's (hs_fm_out.h), on top of the one above: "hotspot fmlock|fmunlock" */
+static volatile int fm_unlocked = HS_FM_OUT_BENCHED;
+
+int hotspot_fm_unlocked(void)
+{
+    return fm_unlocked == 1;
+}
+
+int hotspot_fm_unlock(int on, int allowed)
+{
+    if (!on) {
+        fm_unlocked = 0;
+        return 0;
+    }
+    if (allowed != 1)
+        return -1;
+    fm_unlocked = 1;
+    return 0;
+}
+
 const char *hs_air_why_text(int why)
 {
     static const char *const t[HSA_WHY_N] = {
@@ -46,6 +66,8 @@ const char *hs_air_why_text(int why)
         [HSA_XC_MEM] = "no memory to transcode",
         [HSA_XC_SLOW] = "transcoding too slow",
         [HSA_NO_ID] = "no call or ID (SET > DV My Station)",
+        [HSA_DUPLEX] = "a shift or split is on: simplex only",
+        [HSA_VOIP] = "AllStarLink or EchoLink is on",
     };
 
     return why >= 0 && why < HSA_WHY_N ? t[why] : "?";
@@ -62,6 +84,8 @@ const char *hs_air_said(const struct hs_air *a, const char *guard)
         [HSM_M17] = "no MY CALL (SET > DV My Station)",
     };
 
+    if (a->why == HSA_NO_ID && a->sub == HSM_FM)
+        return "no MY CALL (SET > My Station)";
     if (a->why == HSA_NO_ID && a->sub < HSM_N)
         return id[a->sub];
     if (a->why == HSA_REFUSED && a->sub)
@@ -179,6 +203,10 @@ int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
         return refuse(a, HSA_OFF_FREQ);
     if (rd->mode != r.to_mode)
         return refuse(a, HSA_RADIO_MODE);
+    if (r.to_mode == HSM_FM && rd->duplex)
+        return refuse(a, HSA_DUPLEX);
+    if (r.to_mode == HSM_FM && rd->voip)
+        return refuse(a, HSA_VOIP);
     if (rd->rf_busy)
         return refuse(a, HSA_RF_BUSY);
     if (rd->nt_talking)
@@ -226,6 +254,7 @@ int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
     a->xc_on = r.how == HSR_TRANSCODE;
     a->xc_why = 0;
     a->xc_done = 0;
+    a->fm_done = 0;
     if (a->xc_on)
         a->xcoded++;
     a->mode = r.to_mode;
@@ -348,14 +377,24 @@ int hs_air_take(struct hs_air *a, int codec, uint8_t *f)
 void hs_air_poll(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air_radio *rd, const struct hs_air_me *me,
                  struct hs_floor *fl, const struct hs_air_ops *ops, uint32_t now)
 {
-    int mine = ops->keyed_src() == TXG_SRC_HOTSPOT;
+    int mine = ops->keyed_src() == TXG_SRC_HOTSPOT, is_fm = a->mode == HSM_FM;
+    int lost = now - a->frame_ms >= HS_FLOOR_LOST_MS;
     int stop = !ops->tx_enabled() || cfg->tx_unlocked != 1 || cfg->rf_tx != 1 || !cfg->on ||
-               rd->mode != a->mode || rd->hz != me->rx_hz || now - a->frame_ms >= HS_FLOOR_LOST_MS ||
+               rd->mode != a->mode || rd->hz != me->rx_hz || (lost && !is_fm) ||
+               (is_fm && (cfg->fm_unlocked != 1 || rd->voip)) ||
                a->cut ||                        /* its voice is not to be sent (hs_air_cut) */
                (a->xc_on && cfg->xcode != 1);   /* XCODE turned off during a transcoded call */
 
     xc_give_back(a);                    /* a call over (an earlier poll): its transcoder's memory back */
 
+    /* FM OUT: the call sign goes out after the last frame, so the frames
+       stopping are the call's end, not the transmission's (its own time asked
+       for ends it in any case); the channel is ours until then */
+    if (is_fm && a->state != HSA_IDLE) {
+        if (lost)
+            a->net_ended = 1;
+        hs_floor_frame(fl, HS_SIDE_NET, now);
+    }
     if (a->state == HSA_ASKED) {
         if (mine) {
             a->state = HSA_ON;          /* keyed now: on below */
@@ -381,7 +420,7 @@ void hs_air_poll(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
             let_go(ops, rd);
             a->state = HSA_ENDING;
             a->why = a->xc_why;
-        } else if (a->net_ended && a->rd == a->wr && (!a->xc_on || a->xc_done)) {
+        } else if (is_fm ? a->fm_done : a->net_ended && a->rd == a->wr && (!a->xc_on || a->xc_done)) {
             let_go(ops, rd);
             a->state = HSA_ENDING;
             a->why = HSA_SENT;

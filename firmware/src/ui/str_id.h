@@ -1707,6 +1707,10 @@ enum str_id {
     STR_WSPR_THE_SQUELCH_IS_CLOSED,
     STR_WSPR_NO_UTC_TIME_THE,
     STR_WSPR_NEXT_SLOT_IN_S,
+    STR_WSPR_HOP,
+    STR_WSPR_HOP_FIRST,
+    STR_WSPR_HOP_NEXT,
+    STR_WSPR_HOP_TUNED_AWAY,
     STR_WSPR_DECODING,
     STR_WSPR_OF_120_S,
     STR_WSPR_MISSED,
@@ -4294,7 +4298,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2972
+#define STR_N_BASE 2976
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5999,6 +6003,10 @@ enum str_id {
 #define STR_WSPR_THE_SQUELCH_IS_CLOSED_EN "The squelch is closed: SQL to 0"
 #define STR_WSPR_NO_UTC_TIME_THE_EN "No UTC time: the GPS on"
 #define STR_WSPR_NEXT_SLOT_IN_S_EN "Next slot in %d s%s"
+#define STR_WSPR_HOP_EN "HOP"
+#define STR_WSPR_HOP_FIRST_EN "Hopping: %s first, in %d s"
+#define STR_WSPR_HOP_NEXT_EN "%s, next %s in %d s%s"
+#define STR_WSPR_HOP_TUNED_AWAY_EN "Hopping stopped: the radio was tuned"
 #define STR_WSPR_DECODING_EN "Decoding %02lu:%02lu%s"
 #define STR_WSPR_OF_120_S_EN "%02lu:%02lu: %lu of 120 s%s"
 #define STR_WSPR_MISSED_EN ", %lu missed"
@@ -10285,6 +10293,10 @@ static const char *const lang_key_names[STR_N] = {
     "WSPR_THE_SQUELCH_IS_CLOSED",
     "WSPR_NO_UTC_TIME_THE",
     "WSPR_NEXT_SLOT_IN_S",
+    "WSPR_HOP",
+    "WSPR_HOP_FIRST",
+    "WSPR_HOP_NEXT",
+    "WSPR_HOP_TUNED_AWAY",
     "WSPR_DECODING",
     "WSPR_OF_120_S",
     "WSPR_MISSED",

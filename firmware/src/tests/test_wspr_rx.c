@@ -41,9 +41,14 @@ void settings_get(struct settings *s)
     memset(s, 0, sizeof *s);
 }
 
+static int32_t utc_now = -1;
+static uint32_t ring_w;
+static int decodes;                     /* slots given to the decoder to finish */
+static uint32_t spot_n;
+
 int32_t ft8_rx_utc_ms(void)
 {
-    return -1;                          /* no time: the task waits */
+    return utc_now;                     /* -1 no time: the task waits */
 }
 
 /* the feed: FT8's ring (ft8_rx.h), nothing in it */
@@ -51,7 +56,7 @@ static int16_t feed[FT8_RX_RING_N];
 
 uint32_t ft8_rx_ring_w(void)
 {
-    return 0;
+    return ring_w;
 }
 
 const int16_t *ft8_rx_ring(void)
@@ -75,12 +80,18 @@ void sbx_wsprrx_push(const int16_t *samples, uint32_t n)
 
 int sbx_wsprrx_finish(void)
 {
-    return 0;
+    decodes++;
+    return (int)spot_n;
 }
 
 int sbx_wsprrx_spot(int i, struct sbx_wsprrx_spot *out)
 {
-    return -1;
+    if (i < 0 || i >= (int)spot_n)
+        return -1;
+    memset(out, 0, sizeof *out);
+    strcpy(out->call, "K1ABC");
+    strcpy(out->grid, "FN42");
+    return 0;
 }
 
 /* MarsChat: the decoder's frames of the last slot, and what was done with
@@ -323,6 +334,64 @@ static void test_marschat_latin(void)
     CHECK_EQ(host_tasks_run(2), 0);
 }
 
+/* the radio's clock and its feed on to @ms into a slot, a second at a time */
+static void slot_to(int from_s, int to_s)
+{
+    for (int s = from_s; s <= to_s; s++) {
+        utc_now = s * 1000;
+        ring_w = (uint32_t)s * RATE;
+        host_tasks_run(2);
+    }
+}
+
+/* A spot is put down to the dial its slot began on. So a slot under which
+ * the radio was tuned to another band is given up, not decoded: its spots
+ * would be on the wrong band (the list, the map, PSKReporter). Tuned
+ * after the signals ended (HOP), it counts, on the band it was heard on;
+ * a small step of the dial is no other band. */
+static void test_tuned_under_slot(void)
+{
+    struct wspr_spot x;
+    uint32_t seq;
+
+    spot_n = 1;
+    radio_want_hz = 14095600;
+    ring_w = 0;
+    utc_now = 0;
+    wspr_rx_on(1);
+    decodes = 0;
+    slot_to(0, 50);
+    CHECK_EQ(st.state, WSPR_RX_LISTENING);
+    radio_want_hz = 7038600;                    /* another band, half way */
+    seq = wspr_rx_seq();
+    slot_to(51, 119);
+    CHECK_EQ(st.state, WSPR_RX_WAITING);
+    CHECK_EQ(st.moved, 1);
+    CHECK_EQ(decodes, 0);
+    CHECK_EQ(wspr_rx_seq(), seq);
+    slot_to(120, 160);                          /* the next slot: whole on 40 m */
+    radio_want_hz += 20;                        /* a nudge of the dial */
+    slot_to(161, 235);
+    CHECK_EQ(st.state, WSPR_RX_LISTENING);
+    radio_want_hz = 10138700;                   /* HOP, after the signals */
+    slot_to(236, 241);
+    CHECK_EQ(decodes, 1);
+    CHECK_EQ(wspr_rx_seq(), seq + 1);
+    CHECK_EQ(wspr_rx_spot(seq, &x), 0);
+    CHECK_EQ(x.dial_hz, 7038600);
+    CHECK_EQ(st.moved, 1);
+    slot_to(242, 362);                          /* and the one after on 30 m */
+    CHECK_EQ(decodes, 2);
+    CHECK_EQ(wspr_rx_spot(seq + 1, &x), 0);
+    CHECK_EQ(x.dial_hz, 10138700);
+    wspr_rx_on(0);
+    host_tasks_run(3);
+    spot_n = 0;
+    utc_now = -1;
+    ring_w = 0;
+    radio_want_hz = 0;
+}
+
 int main(void)
 {
     test_marschat_frames();
@@ -333,5 +402,6 @@ int main(void)
     test_quick();
     test_heap_room();
     test_no_room();
+    test_tuned_under_slot();
     return check_done("wspr_rx");
 }

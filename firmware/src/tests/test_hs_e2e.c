@@ -151,6 +151,22 @@ int scout_run_running(void) { return 0; }
 static int voip_on;
 int as_run_on(void) { return voip_on; }
 int el_run_on(void) { return 0; }
+/* FM OUT: the transmitter's sound line, played at 48 kHz on the test's clock */
+static struct { int src, sw, fed, loud; uint32_t t0; } FO = { -1, 0, 0, 0, 0 };
+static uint32_t now;
+int gen_tx_state(void) { return 0; }
+int radio_tx_audio_source(int s) { FO.src = s; FO.fed = 0; FO.t0 = now; return 0; }
+void tx_guard_set_hotspot_fm(int on) { FO.sw = on == 1; }
+int play_ahead_ms(void) { int a = FO.fed / 48 - (int)(now - FO.t0); if (a < 0) { FO.t0 = now; FO.fed = 0; a = 0; } return a; }
+int radio_tx_audio_feed(const int16_t *s, int n)
+{
+    CHECK_EQ(FO.src, 4);
+    CHECK(radio_tx.on && R.src == TXG_SRC_HOTSPOT);
+    for (int i = 0; i < n; i++)
+        FO.loud += s[i] > 3000;
+    FO.fed += n;
+    return n;
+}
 static int audio_fed;
 void radio_audio_use(int who, int on) { audio_fed = on ? audio_fed | who : audio_fed & ~who; }
 struct tone_cfg radio_tone;
@@ -2150,6 +2166,83 @@ static void fm_step(int ms, int open)
     }
 }
 
+/* FM OUT: a DMR network's call decoded and sent in plain FM; its own lock,
+ * the sound line ours for the call only, the call sign at the end */
+static void fm_out(void)
+{
+    int k0;
+
+    setup(HSN_DMR);
+    S.hsx_rf_modes = HSM_BIT(HSM_FM);
+    S.hsx_rf_tx = 1;
+    S.hsx_tx_mode = HSM_FM;
+    S.hsx_xcode = HSX_XCODE_ON;
+    S.hsx_rx_hz = HOME_HZ;
+    R.tx_on = 1;
+    hotspot_tx_unlock(1, 1);
+    hotspot_link(1);
+    CHECK(wait_linked(1, 5000));
+    run(1500);
+    CHECK_EQ(radio.mode, RADIO_FM);
+    k0 = R.keyups;
+    CHECK(net_call(0, HSN_DMR, 1500, 0x7F01));      /* FM OUT's lock shut */
+    run(1800);
+    CHECK_EQ(R.keyups, k0);
+    CHECK_EQ(FO.src, -1);
+    quiet();
+    CHECK_EQ(hotspot_fm_unlock(1, 1), 0);
+    run(200);                                       /* (the settings are looked at ten times a second) */
+    voip_on = 1;                                    /* AllStarLink on: never joined */
+    CHECK(net_call(0, HSN_DMR, 1500, 0x7F02));
+    run(1800);
+    CHECK_EQ(R.keyups, k0);
+    CHECK_EQ(lent->air.why, HSA_VOIP);
+    voip_on = 0;
+    quiet();
+    shift = 600000;                                 /* a repeater shift: refused */
+    CHECK(net_call(0, HSN_DMR, 1500, 0x7F03));
+    run(1800);
+    CHECK_EQ(R.keyups, k0);
+    CHECK_EQ(lent->air.why, HSA_DUPLEX);
+    shift = 0;
+    quiet();
+    CHECK(net_call(0, HSN_DMR, 2000, 0x7F04));
+    run(1500);
+    CHECK_EQ(R.keyups, k0 + 1);
+    CHECK(radio_tx.on);
+    CHECK_EQ(FO.src, 4);
+    CHECK_EQ(FO.sw, 1);
+    run(1500);
+    CHECK(radio_tx.on);                             /* the voice is over, the call sign still going */
+    run(8000);
+    CHECK(!radio_tx.on);
+    CHECK_EQ(lent->air.why, HSA_SENT);
+    CHECK_EQ(lent->fmo.ids, 1);
+    CHECK(lent->fmo.frames > 60);
+    CHECK(FO.loud > 10000);
+    CHECK_EQ(FO.src, -1);                           /* the microphone's again */
+    CHECK_EQ(FO.sw, 0);
+    CHECK_EQ(radio.mode, RADIO_FM);
+    quiet();
+    CHECK(net_call(0, HSN_DMR, 4000, 0x7F05));      /* the lock shut on the air: off at once */
+    run(1500);
+    CHECK_EQ(R.keyups, k0 + 2);
+    CHECK(radio_tx.on);
+    hotspot_fm_unlock(0, 0);
+    run(400);
+    CHECK(!radio_tx.on);
+    CHECK_EQ(FO.src, -1);
+    run(4000);
+    CHECK_EQ(R.keyups, k0 + 2);
+    quiet();
+    hotspot_link(0);
+    run(600);
+    R.tx_on = 0;
+    hotspot_tx_unlock(0, 1);
+    R.keyups = 0;
+    printf("network > FM: %lu frames of voice, the call sign after\n", (unsigned long)lent->fmo.frames);
+}
+
 static void fm_in(void)
 {
     static const char *const what[] = { "off FREQ", "no tone squelch", "a shift", "AllStar on", "DMR", "FM IN off", "RF MODE AUTO", "no FREQ" };
@@ -2240,6 +2333,7 @@ static void fm_in(void)
 
 static const struct { const char *name; void (*run)(void); } parts[] = {
     { "fm", fm_in },
+    { "fm_out", fm_out },
 #define PART(f) { #f, f }
     PART(one_fixed),
     PART(auto_finds),

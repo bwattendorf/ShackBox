@@ -918,6 +918,12 @@ void tx_guard_set_air(int carrier, int cc);
  *   tx_guard_fdv_locked    it is locked
  * Any task (a byte). */
 void tx_guard_set_fdv_open(int on);
+/* The hotspot's FM OUT (app/hs_fm_out.h): its transmission in plain FM is let
+ * through, and stays on, only while this is on; radio.c also wants the sound
+ * line to be the ARM's. Set by app/hotspot.c alone, for one call at a time,
+ * and only with FM OUT's bench lock open; 0 at the start */
+void tx_guard_set_hotspot_fm(int on);
+int tx_guard_hotspot_fm(void);
 int tx_guard_fdv_locked(void);
 
 /* The transmit owner's heartbeat. The radio task beats at every poll

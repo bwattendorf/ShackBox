@@ -2914,7 +2914,7 @@ def main():
                                 "a->xc_on && cfg->xcode != 1")),
        "hs_air_poll(): lets go at Transmit OFF, the lock, RF TX off, off, moved, lost")
     core = strip_comments((root / "app/hs_core.c").read_text())
-    rn = body(core, "hs_route_net")
+    rn = rn_core = body(core, "hs_route_net")
     ok("tx_unlocked != 1" in rn and "HSW_TX_LOCKED" in rn, "hs_route_net(): refused unless the lock is open (exactly 1)")
     ok(re.search(r"#define\s+GEN_TX_BENCH_HOTSPOT\s+1\b", (root / "app/hotspot_tx.h").read_text()) is not None,
        "hotspot_tx.h: the switch at 1 (Bruce, 2026-12-25)")
@@ -3012,9 +3012,41 @@ def main():
     ok(re.search(r"hs_unattended\s*=\s*0;", body(guard, "tx_guard_init")) is not None,
        "tx_guard_init(): the hotspot's unattended keying off at every start")
     ok("src == TXG_SRC_HOTSPOT" in body(guard, "tx_guard_ask_max"), "tx_guard_ask_max(): the hotspot's 2 min")
-    ok(re.search(r"asked_src == TXG_SRC_HOTSPOT[^;]*!RADIO_MODE_DV\(radio\.mode\)\)\s*\{\s*why = TXG_NO_MODE;", tx_poll)
+    ok(re.search(r"asked_src == TXG_SRC_HOTSPOT[^;]*!RADIO_MODE_DV\(radio\.mode\) && !hotspot_fm_ok\(\)\)\s*\{\s*why = TXG_NO_MODE;", tx_poll)
        is not None and 0 <= tx_poll.find("asked_src == TXG_SRC_HOTSPOT") < tx_poll.find("why = tx_guard_may_key(by_key", tx_poll.find("asked_src == TXG_SRC_HOTSPOT")),
-       "tx_poll(): the hotspot refused outside a DV mode, before tx_guard_may_key")
+       "tx_poll(): the hotspot refused outside a DV mode (but FM OUT's), before tx_guard_may_key")
+    # -- FM OUT (app/hs_fm_out.h): the one way past that line. Plain FM, the
+    # switch hotspot.c sets for one call with FM OUT's own lock open, and
+    # the sound line the ARM's: never the microphone, at the key-up or later
+    ok(re.fullmatch(r"\{\s*return radio\.mode == RADIO_FM && tx_guard_hotspot_fm\(\) && tx_audio_src == RADIO_TX_AUDIO_ARM;\s*\}",
+                    body(radio, "hotspot_fm_ok")) is not None, "hotspot_fm_ok(): FM, its switch, the ARM's sound; all three")
+    ok(re.search(r"if \(tx_guard_keyed_src\(\) == TXG_SRC_HOTSPOT && !RADIO_MODE_DV\(radio\.mode\) && !hotspot_fm_ok\(\) && !tx_cut\) \{"
+                 r"[^}]*tx_cut = 1;", tx_poll) is not None, "tx_poll(): the hotspot's FM cut when any of them ends")
+    ok(re.search(r"if \(tx_guard_keyed_src\(\) == TXG_SRC_HOTSPOT\)\s*bt_audio_words\(\);\s*radio_tx\.hz = tx_hz;\s*tx_on\(\);", tx_poll) is not None,
+       "tx_poll(): the sound source's word sent before the carrier")
+    ok("hotspot_fm = on == 1;" in body(guard, "tx_guard_set_hotspot_fm") and
+       "return hotspot_fm == 1;" in body(guard, "tx_guard_hotspot_fm") and
+       re.search(r"hotspot_fm = 0;", body(guard, "tx_guard_init")) is not None, "tx_guard.c: FM OUT's switch, exactly 1, 0 at the start")
+    ok(re.findall(r"tx_guard_set_hotspot_fm\(([^;]*)\);", hsc) == ["0", "cfg.fm_unlocked == 1"], "hotspot.c: the switch on only with the lock open")
+    for q, s2 in files.items():
+        r2 = q.relative_to(root).as_posix()
+        if "tests" not in q.parts and "sim" not in q.parts:
+            ok("tx_guard_set_hotspot_fm" not in s2 or r2 in ("app/hotspot.c", "drivers/tx_guard.c", "drivers/tx_guard.h"),
+               "%s sets FM OUT's switch" % r2)
+            ok(not re.search(r"\bhotspot_fm_unlock\(", s2) or r2 in ("app/hotspot.c", "app/hotspot_tx.h", "app/hs_air.c"),
+               "%s opens FM OUT's lock" % r2)
+    ok(re.search(r"if \(allowed != 1\)\s*return -1;", body(air, "hotspot_fm_unlock")) is not None and
+       re.search(r"static volatile int fm_unlocked = HS_FM_OUT_BENCHED\s*;", air) is not None and
+       "return fm_unlocked == 1;" in body(air, "hotspot_fm_unlocked"), "hotspot_fm_unlock(): the build's lock, or opened when allowed")
+    ok(re.findall(r"hotspot_fm_unlock\(([^;]*?)\)\) \{", hsc) == ['on, on && tx_guard_console_ok("unlock", remote_local())'],
+       "hotspot.c: FM OUT's lock opened by the USB console alone")
+    ok("to == HSM_FM && c->fm_unlocked != 1" in rn_core, "hs_route_net(): FM only with its own lock open too")
+    i_dup, i_voip, i_ask = (beg.find(w) for w in ("r.to_mode == HSM_FM && rd->duplex", "r.to_mode == HSM_FM && rd->voip", "ops->ask(s,"))
+    ok(0 <= i_dup < i_voip < i_ask, "hs_air_begin(): FM OUT simplex only, never with AllStarLink or EchoLink on")
+    ok("cfg->fm_unlocked != 1 || rd->voip" in pollb, "hs_air_poll(): FM OUT ends when its lock shuts or they come on")
+    ok("as_run_on() || el_run_on()" in body(hsc, "radio_now"), "hotspot.c radio_now(): both of them looked at")
+    fmo = strip_comments((root / "app/hs_fm_out.c").read_text())
+    ok(not re.search(r"\b(radio_\w+|tx_guard_\w+|tx_on|play_\w+|ops)\b", fmo), "hs_fm_out.c: sound only, no way to the transmitter")
     feeds = re.findall(r"\bdv_feed\s*=\s*([^;=][^;]*);", voc)
     ok(sorted(set(feeds)) == ["0", "tx_guard_keyed_src() == TXG_SRC_HOTSPOT ? dv_feed_hotspot : 0"],
        "voc_cmd.c: the feed only while TXG_SRC_HOTSPOT keyed, else none (got %s)" % feeds)

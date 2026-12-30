@@ -4,7 +4,11 @@
 #include "task.h"
 #include "heap_room.h"
 #include "audio_spec.h"
+#include "cp_tune.h"
 #include "ft8_rx.h"
+#include "hotspot.h"
+#include "scout_run.h"
+#include "settings.h"
 #include "lanes.h"
 #include "menu_ui.h"
 #include "page_mem.h"
@@ -13,6 +17,7 @@
 #include "stn_touch.h"
 #include "radio_ui.h"
 #include "theme.h"
+#include "wspr_hop.h"
 #include "wspr_rx.h"
 #include "wspr_tx.h"
 #include "wspr_ui.h"
@@ -44,11 +49,13 @@
 static uint16_t *wf_px;
 static uint16_t palette[256];
 
-/* the WSPR dial frequencies, USB, one a band (the band keys' ranges pick) */
-static const uint32_t wspr_hz[] = {
-    474200, 1836600, 3568600, 5287200, 7038600, 10138700, 14095600, 18104600, 21094600,
-    24924600, 28124600, 50293000, 144489000,
-};
+/* HOP (wspr_hop.h): kept over the page's closing, stopped by it */
+static struct wspr_hop hop;
+static struct cp_tune_way hop_from;     /* where the radio was before the first hop */
+static uint32_t hop_seen;               /* the spots given to it */
+static TickType_t hop_note_at;          /* stopped by tuning away: said for a while; 0 not */
+#define HOP_NOTE_S 10
+#define HOP_COLS   5
 
 static struct {
     lv_obj_t *root, *row[ROWS], *time[ROWS], *snr[ROWS], *hz[ROWS], *call[ROWS], *grid[ROWS], *dbm[ROWS],
@@ -64,6 +71,9 @@ static struct {
     uint32_t seq_shown;
     uint32_t sel;                       /* the spot picked (its number + 1); 0: none */
     int sel_shown;
+    lv_obj_t *hop_key, *panel, *band[WSPR_HOP_BANDS], *tick[WSPR_HOP_BANDS], *count[WSPR_HOP_BANDS], *start,
+        *start_lbl;
+    int hop_shown;                      /* on + 2 * band + 1, as drawn; -99 draw */
     uint32_t hz_shown;
     int mode_shown;
     TickType_t wf_at;
@@ -92,11 +102,11 @@ static void on_tune(lv_event_t *e)
 
     (void)e;
     if (tuned_hz() >= RADIO_UI_630M_LO && tuned_hz() <= RADIO_UI_630M_HI)
-        hz = wspr_hz[0];                /* no band key: not in radio_ui_band_edges */
+        hz = wspr_hop_hz(0);            /* no band key: not in radio_ui_band_edges */
     else if (radio_ui_band_edges(tuned_hz(), &lo, &hi))
-        for (unsigned i = 0; i < sizeof wspr_hz / sizeof wspr_hz[0]; i++)
-            if (wspr_hz[i] >= lo && wspr_hz[i] <= hi)
-                hz = wspr_hz[i];
+        for (int i = 0; i < WSPR_HOP_BANDS; i++)
+            if (wspr_hop_hz(i) >= lo && wspr_hop_hz(i) <= hi)
+                hz = wspr_hop_hz(i);
     if (!radio_can_tune(hz) || !radio_mode_ok(RADIO_USB, hz)) {
         menu_ui_note(tr(STR_WSPR_WSPR_CAN_T_TUNE));
         return;
@@ -168,9 +178,169 @@ static void on_tx(lv_event_t *e)
     wspr_tx_request();
 }
 
+/* ---- HOP: the bands in turn (wspr_hop.h) */
+
+static uint32_t now_ms(void)
+{
+    return (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+}
+
+/* off; the radio back where it was, unless somebody @tuned_away */
+static void hop_off(int tuned_away)
+{
+    uint32_t hz;
+    int mode;
+
+    if (wspr_hop_stop(&hop, tuned_away, &hz, &mode) && !cp_tune_home(&hop_from, hz, mode))
+        radio_request(hz, mode);
+    f.hop_shown = -99;
+    f.seq_shown = wspr_rx_seq() + 1;    /* the rows' Hz column again */
+}
+
+static void on_hop_start(lv_event_t *e)
+{
+    struct hs_status hs;
+
+    (void)e;
+    if (hop.on) {
+        hop_off(0);
+        return;
+    }
+    hotspot_status(&hs);
+    if (hs.link_on) {
+        menu_ui_note(scout_run_refusal(SCOUT_E_HOTSPOT));
+        return;
+    }
+    wspr_hop_start(&hop);
+    hop_seen = wspr_rx_seq();
+    hop_note_at = 0;
+    f.hop_shown = -99;
+    f.seq_shown = hop_seen + 1;
+}
+
+static void on_hop_band(lv_event_t *e)
+{
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    struct settings s;
+
+    if (!(hop.ticked >> i & 1) && !radio_can_tune(wspr_hop_hz(i))) {
+        menu_ui_note(tr(STR_WSPR_WSPR_CAN_T_TUNE));
+        return;
+    }
+    if (wspr_hop_tick(&hop, i)) {
+        menu_ui_note(tr(STR_SCOUT_ONE_BAND_AT_LEAST));
+        return;
+    }
+    settings_get(&s);
+    s.wspr_hop = wspr_hop_to_saved(hop.ticked);
+    settings_set(&s);
+    f.hop_shown = -99;
+}
+
+static void panel_show(int on)
+{
+    if (on)
+        lv_obj_clear_flag(f.panel, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_add_flag(f.panel, LV_OBJ_FLAG_HIDDEN);
+    f.hop_shown = -99;
+}
+
+static void on_hop(lv_event_t *e)
+{
+    (void)e;
+    panel_show(lv_obj_has_flag(f.panel, LV_OBJ_FLAG_HIDDEN));
+}
+
+/* the band changed between two slots, the spots counted; often */
+static void hop_poll(void)
+{
+    uint32_t seq = wspr_rx_seq(), hz;
+    int shown;
+
+    if (hop.on) {
+        if (seq - hop_seen > WSPR_SPOTS)
+            hop_seen = seq - WSPR_SPOTS;
+        for (; hop_seen != seq; hop_seen++) {
+            struct wspr_spot x;
+
+            if (!wspr_rx_spot(hop_seen, &x))
+                wspr_hop_heard(&hop, &x);
+            f.hop_shown = -99;
+        }
+        if (wspr_hop_moved(&hop, tuned_hz(), radio.mode == RADIO_USB, now_ms())) {
+            hop_off(1);
+            hop_note_at = xTaskGetTickCount() | 1;
+        } else {
+            if (!hop.want_hz)
+                cp_tune_from(&hop_from);
+            if (wspr_hop_poll(&hop, ft8_rx_utc_ms(), now_ms(), radio_tx.on || radio_tx_away || wspr_tx_busy(), hop_from.hz,
+                              hop_from.mode, &hz))
+                radio_request(hz, RADIO_USB);
+        }
+    }
+    shown = hop.on + 2 * (hop.band + 1);
+    if (shown == f.hop_shown)
+        return;
+    f.hop_shown = shown;
+    ui_tile_style(f.hop_key, hop.on ? UI_TILE_CYAN : UI_TILE_NORMAL);
+    if (lv_obj_has_flag(f.panel, LV_OBJ_FLAG_HIDDEN))
+        return;
+    for (int i = 0; i < WSPR_HOP_BANDS; i++) {
+        char t[32] = "";
+
+        ui_tile_style(f.band[i], hop.on && hop.band == i ? UI_TILE_CYAN : UI_TILE_NORMAL);
+        lv_obj_set_style_bg_opa(f.tick[i], hop.ticked >> i & 1 ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        if (hop.b[i].spots && hop.b[i].far_km)
+            lv_snprintf(t, sizeof t, "%u  %ld km", (unsigned)hop.b[i].spots, (long)hop.b[i].far_km);
+        else if (hop.b[i].spots)
+            lv_snprintf(t, sizeof t, "%u", (unsigned)hop.b[i].spots);
+        lv_label_set_text(f.count[i], t);
+    }
+    ui_tile_style(f.start, hop.on ? UI_TILE_CYAN : UI_TILE_NORMAL);
+    lv_label_set_text(f.start_lbl, hop.on ? tr(STR_SCOUT_STOP) : tr(STR_SCOUT_START));
+    lv_obj_center(f.start_lbl);
+}
+
+static lv_obj_t *panel_key(int i, int w, lv_event_cb_t cb)
+{
+    lv_obj_t *k = ui_box(f.panel, 2 + i % HOP_COLS * 80, 2 + i / HOP_COLS * 51, w, 49);
+
+    ui_tile_style(k, UI_TILE_NORMAL);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+    return k;
+}
+
+/* HOP's panel, over the list: a key a band (its tick, name, and what was
+ * heard on it: spots, the farthest), and START */
+static void panel_build(int y, int w)
+{
+    f.panel = ui_box(f.root, 0, y, w, ROWS * ROW_H);
+    lv_obj_set_style_bg_opa(f.panel, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(f.panel, lv_color_black(), 0);
+    lv_obj_add_flag(f.panel, LV_OBJ_FLAG_CLICKABLE);    /* the rows under it not touched */
+    for (int i = 0; i < WSPR_HOP_BANDS; i++) {
+        f.band[i] = panel_key(i, 78, on_hop_band);
+        lv_obj_align(ui_text(f.band[i], &ui_font_bold_16, UI_FG, wspr_hop_name(i)), LV_ALIGN_TOP_LEFT, 6, 4);
+        f.tick[i] = ui_box(f.band[i], 60, 8, 11, 11);
+        lv_obj_set_style_radius(f.tick[i], 2, 0);
+        lv_obj_set_style_border_width(f.tick[i], 2, 0);
+        lv_obj_set_style_border_color(f.tick[i], ui_c(UI_GREEN), 0);
+        lv_obj_set_style_bg_color(f.tick[i], ui_c(UI_GREEN), 0);
+        f.count[i] = ui_text(f.band[i], &ui_font_semi_12, UI_DIM, "");
+        lv_obj_align(f.count[i], LV_ALIGN_BOTTOM_LEFT, 6, -4);
+    }
+    f.start = panel_key(WSPR_HOP_BANDS, 158, on_hop_start);
+    f.start_lbl = ui_text(f.start, &ui_font_bold_16, UI_FG, tr(STR_SCOUT_START));
+    lv_obj_center(f.start_lbl);
+    panel_show(0);
+}
+
 static void on_view(lv_event_t *e)
 {
     (void)e;
+    panel_show(0);
     f.chat = !f.chat;
     f.sel = 0;
     f.mc_sel = 0;
@@ -249,6 +419,8 @@ static void labels(uint32_t picked)
         if (wspr_rx_spot(i - 1, &x[n]) || (slot != 0xFFFFFFFFu && x[n].slot_s != slot))
             break;
         slot = x[n].slot_s;
+        if (x[n].dial_hz != tuned_hz())
+            continue;                   /* another band's: not over this one's waterfall */
         num[n] = i;
         have_picked |= i == picked;
         n++;
@@ -312,6 +484,13 @@ void wspr_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     f.sel_shown = -1;
     f.chat_shown = -1;
     f.lab_slot = 0xFFFFFFFFu;
+    if (!hop.on) {
+        struct settings s;
+
+        settings_get(&s);
+        hop.ticked = wspr_hop_from_saved(s.wspr_hop);
+        hop.band = -1;
+    }
     if (!palette[255])
         make_palette();
     if (!wf_px)
@@ -379,6 +558,8 @@ void wspr_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     f.view_key = ui_text(key(top + 44, 36, on_view, 0, 0), &ui_font_bold_16, UI_VIOLET, tr(STR_WSPR_MARS));
     lv_obj_center(f.view_key);
     key(top + 86, 36, on_tx, tr(STR_WSPR_TX), UI_RED);
+    f.hop_key = key(top + 128, 36, on_hop, tr(STR_WSPR_HOP), UI_FG);
+    panel_build(top + strip, w);
     ui_return_icon(key(top + 172, UI_POPUP_RETURN_H, on_return, 0, 0));
     wspr_rx_on(1);
 }
@@ -388,9 +569,16 @@ static void status_text(char *t, int size)
     struct wspr_rx_status s;
     char last[40] = "";
     unsigned long hh, mm;
+    int nb, secs = 0;
 
     if (wspr_tx_status(t, size))
         return;                         /* transmitting, waiting to, or what became of it */
+    if (hop_note_at && xTaskGetTickCount() - hop_note_at < pdMS_TO_TICKS(HOP_NOTE_S * 1000)) {
+        lv_snprintf(t, size, "%s", tr(STR_WSPR_HOP_TUNED_AWAY));
+        return;
+    }
+    hop_note_at = 0;
+    nb = wspr_hop_next(&hop, ft8_rx_utc_ms(), &secs);
     wspr_rx_status(&s);
     hh = (unsigned long)(s.slot_s / 3600), mm = (unsigned long)(s.slot_s / 60 % 60);
     if (s.last_n >= 0 && s.last_mc > 0)
@@ -411,6 +599,10 @@ static void status_text(char *t, int size)
         lv_snprintf(t, size, "%s", HEAP_NO_ROOM);
     else if (s.state == WSPR_RX_NO_TIME)
         lv_snprintf(t, size, tr(STR_WSPR_NO_UTC_TIME_THE));
+    else if (nb >= 0 && s.state != WSPR_RX_DECODING && hop.band < 0)
+        lv_snprintf(t, size, tr(STR_WSPR_HOP_FIRST), wspr_hop_name(nb), secs);
+    else if (nb >= 0 && nb != hop.band && s.state != WSPR_RX_DECODING)
+        lv_snprintf(t, size, tr(STR_WSPR_HOP_NEXT), wspr_hop_name(hop.band), wspr_hop_name(nb), secs, last);
     else if (s.state == WSPR_RX_WAITING)
         lv_snprintf(t, size, tr(STR_WSPR_NEXT_SLOT_IN_S), s.wait_s, last);
     else if (s.state == WSPR_RX_DECODING)
@@ -556,6 +748,7 @@ void wspr_ui_update(void)
         f.wf_at = xTaskGetTickCount();
         waterfall_row();
     }
+    hop_poll();
     labels_age();
     if (f.chat) {
         chat_update();
@@ -606,7 +799,10 @@ void wspr_ui_update(void)
         lv_label_set_text(f.time[r], t);
         lv_snprintf(t, sizeof t, "%+d dB", x.snr_db);
         lv_label_set_text(f.snr[r], t);
-        lv_snprintf(t, sizeof t, "%d", wspr_spot_hz(&x));      /* the centre */
+        if (hop.on)                     /* its band; touched, its frequency */
+            lv_snprintf(t, sizeof t, "%s", wspr_hop_name(wspr_hop_band_of(x.dial_hz)));
+        else
+            lv_snprintf(t, sizeof t, "%d", wspr_spot_hz(&x));  /* the centre */
         lv_label_set_text(f.hz[r], t);
         lv_label_set_text(f.call[r], x.call);
         lv_obj_set_style_text_color(f.call[r], ui_c(x.heard > 1 ? UI_CYAN : UI_DIM), 0);
@@ -642,6 +838,7 @@ void wspr_ui_dial(int steps)
 
 void wspr_ui_closed(void)
 {
+    hop_off(0);
     f.root = 0;
     wspr_tx_cancel();                   /* nobody left to see it: stopped */
     wspr_rx_on(0);

@@ -21,6 +21,8 @@ const char *hs_xc_err_text(int e)
 
 static void enc_init(int codec, void *e)
 {
+    if (codec == HSC_PCM)
+        return;                         /* sound as it is */
     if (codec == HSC_C2)
         c2enc_init(e);
     else if (codec == HSC_IMBE)
@@ -34,6 +36,10 @@ static void enc_init(int codec, void *e)
 /* 160 samples in; a frame's length out, or 0 (the look-ahead) */
 static int enc_run(int codec, void *e, const int16_t pcm[HS_XC_N], uint8_t *out)
 {
+    if (codec == HSC_PCM) {
+        memcpy(out, pcm, HS_XC_N * sizeof *pcm);
+        return (int)(HS_XC_N * sizeof *pcm);
+    }
     if (codec == HSC_C2) {
         float x[C2ENC_N];
 
@@ -52,7 +58,7 @@ static int enc_run(int codec, void *e, const int16_t pcm[HS_XC_N], uint8_t *out)
 
 static int enc_delay(int codec)
 {
-    return codec == HSC_C2 ? 0 : codec == HSC_IMBE ? IMBE_ENC_DELAY : AMBE_ENC_DELAY;
+    return codec == HSC_C2 || codec == HSC_PCM ? 0 : codec == HSC_IMBE ? IMBE_ENC_DELAY : AMBE_ENC_DELAY;
 }
 
 static void dec_init(int codec, void *d)

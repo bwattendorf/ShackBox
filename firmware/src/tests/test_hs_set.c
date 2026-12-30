@@ -422,6 +422,12 @@ int main(void)
         hs_set_next(&z, HSF_TXMODE);
         CHECK_EQ(z.hsx_tx_mode, HSM_P25);
         CHECK_EQ(hs_set_tx_mode(&z), HSM_P25);
+        hs_set_next(&z, HSF_TXMODE);        /* FM OUT, decoded to sound: with XCODE too */
+        CHECK_EQ(z.hsx_tx_mode, HSM_FM);
+        CHECK_EQ(hs_set_tx_mode(&z), HSM_FM);
+        z.hsx_xcode = 0;
+        CHECK_EQ(hs_set_tx_mode(&z), HSM_DMR);
+        z.hsx_xcode = HSX_XCODE_ON;
         hs_set_next(&z, HSF_TXMODE);
         CHECK_EQ(z.hsx_tx_mode, HSM_DMR);
         z.hsx_tx_mode = HSM_P25;

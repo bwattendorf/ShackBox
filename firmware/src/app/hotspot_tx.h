@@ -30,6 +30,17 @@
 #endif
 #define HS_TX_LOCKED (GEN_TX_BENCH_HOTSPOT != 1)
 
+/* FM OUT (hs_fm_out.h: TX MODE FM, the network's voice in plain FM): its own
+ * lock on top of the one above. 0 LOCKED until its bench check (docs/HOTSPOT.md
+ * "FM": dummy load or attenuator, 1 %, a receiver hearing the voice and the
+ * call sign, and the tinySA's look at the carrier); then the USB console's
+ * "hotspot fmunlock" opens it (never saved), "hotspot fmlock" shuts it. */
+#ifndef HS_FM_OUT_BENCHED
+#define HS_FM_OUT_BENCHED 0
+#endif
+int hotspot_fm_unlocked(void);
+int hotspot_fm_unlock(int on, int allowed);     /* as hotspot_tx_unlock */
+
 /* The bench lock (app/hs_air.c): GEN_TX_BENCH_HOTSPOT, or the USB
  * console's "hotspot unlock" (never saved: shut at every start) */
 int hotspot_tx_unlocked(void);

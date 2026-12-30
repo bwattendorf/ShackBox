@@ -1774,6 +1774,18 @@ static int cp_rule(int mode)
 /* FreeDV open: its switch at power-on and tx_guard_init (gen_tx.h), then the console's gen_tx_unlock */
 static volatile uint8_t fdv_open = GEN_TX_BENCH_FDV;
 
+static volatile uint8_t hotspot_fm;
+
+void tx_guard_set_hotspot_fm(int on)
+{
+    hotspot_fm = on == 1;
+}
+
+int tx_guard_hotspot_fm(void)
+{
+    return hotspot_fm == 1;
+}
+
 void tx_guard_set_fdv_open(int on)
 {
     fdv_open = on != 0;
@@ -2746,6 +2758,7 @@ void tx_guard_init(void)
     rx_page = 0;
     memset((void *)&cp, 0, sizeof cp);
     fdv_open = GEN_TX_BENCH_FDV;
+    hotspot_fm = 0;
     note.seq = note.shown = 0;
     note.text[0] = 0;
     memset((void *)&refused, 0, sizeof refused);

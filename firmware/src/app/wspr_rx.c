@@ -23,6 +23,8 @@
 #define SLOT_N     ((uint32_t)RATE * (WSPR_SLOT_MS / 1000))
 #define STACK      (10 * 1024)          /* words: 40 kB; the decode's largest frame is 16 kB */
 #define POLL_MS    50
+#define SIGNALS_N  ((uint32_t)RATE * 114)  /* a slot's signals are off the air by here */
+#define MOVED_HZ   200                  /* the dial this far off is another place, not a nudge */
 #define CHUNK      64                   /* 12 kHz samples to the receiver at a time */
 
 static volatile int want;
@@ -189,6 +191,12 @@ static int leave(void)
     return bye;
 }
 
+/* the radio's dial (on its way there or there) */
+static uint32_t dial_now(void)
+{
+    return radio_want_hz ? radio_want_hz : radio.hz;
+}
+
 static void wspr_task(void *arg)
 {
     static struct wspr_rs rs;
@@ -247,7 +255,7 @@ static void wspr_task(void *arg)
             first = r = ft8_rx_ring_w() - (uint32_t)late * (RATE / 1000u);
             end = first + SLOT_N;
             slot_s = (uint32_t)(utc - late) / 1000u;
-            dial = radio_want_hz ? radio_want_hz : radio.hz;
+            dial = dial_now();
             wspr_rs_reset(&rs);
             nout = 0;
             sbx_wsprrx_start();
@@ -259,7 +267,14 @@ static void wspr_task(void *arg)
             taskEXIT_CRITICAL();
         }
         {
-            uint32_t w = ft8_rx_ring_w(), to;
+            uint32_t w = ft8_rx_ring_w(), to, d = dial_now();
+
+            if (w - first < SIGNALS_N && (d > dial ? d - dial : dial - d) > MOVED_HZ) {
+                listening = 0;          /* tuned away under the slot: its spots would be on the wrong band */
+                st.moved++;
+                set_state(WSPR_RX_WAITING);
+                continue;
+            }
 
             if (w - r > RING_N - RATE) {     /* the audio overran: this slot is gone */
                 listening = 0;

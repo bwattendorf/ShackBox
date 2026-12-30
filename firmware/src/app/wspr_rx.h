@@ -45,6 +45,7 @@ struct wspr_rx_status {
     int last_mc;                        /* MarsChat frames in it; -1 none yet */
     uint32_t last_ms;                   /* how long the last slot took to decode */
     uint32_t slots, lost;               /* slots decoded; slots missed (the audio overran, a slow decode) */
+    uint32_t moved;                     /* slots given up: the radio tuned elsewhere under them */
     uint32_t stack_free;                /* the task's stack never used, bytes */
 };
 

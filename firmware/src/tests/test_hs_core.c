@@ -52,7 +52,12 @@ static void codecs(void)
             CHECK_EQ(hs_route_rf(&f, HSM_DMR, 1).why, HSW_MODE_OFF);
             CHECK_EQ(hs_route_net(&f).why, HSW_MODE_OFF);
             f.rf_tx_mode = HSM_FM;
+            CHECK_EQ(hs_route_net(&f).why, HSW_TX_LOCKED);  /* FM OUT: its own lock (test_hs_fm_out.c) */
+            f.fm_unlocked = 1;
+            CHECK_EQ(hs_route_net(&f).why, HSW_OK);
+            f.rf_auto = 1;
             CHECK_EQ(hs_route_net(&f).why, HSW_BAD_MODE);
+            f.rf_auto = f.fm_unlocked = 0;
             f.xcode = 0;
             CHECK_EQ(hs_route_rf(&f, HSM_FM, 1).why, HSW_CODEC);
             f.xcode = 1;

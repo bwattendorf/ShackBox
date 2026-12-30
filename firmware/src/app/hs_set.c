@@ -160,6 +160,8 @@ int hs_set_tx_mode(const struct settings *s)
 {
     if (s->hsx_tx_mode == HSM_P25)      /* no P25 network: only transcoded */
         return settings_hsx_xcode_on(s) ? HSM_P25 : HSM_DMR;
+    if (s->hsx_tx_mode == HSM_FM)       /* FM OUT: decoded to sound, so XCODE as well */
+        return settings_hsx_xcode_on(s) ? HSM_FM : HSM_DMR;
     return s->hsx_tx_mode < HSM_N ? s->hsx_tx_mode : HSM_DMR;
 }
 
@@ -242,14 +244,15 @@ void hs_set_next(struct settings *s, int f)
     case HSF_RFTX:
         s->hsx_rf_tx = s->hsx_rf_tx == 1 ? 0 : 1;
         return;
-    case HSF_TXMODE: {  /* DMR, YSF, NXDN, M17, D-STAR, (P25 with XCODE on,) DMR */
+    case HSF_TXMODE: {  /* DMR, YSF, NXDN, M17, D-STAR, (P25 and FM with XCODE on,) DMR */
         static const uint8_t next[HSM_N] = {
             [HSM_DSTAR] = HSM_DMR, [HSM_DMR] = HSM_YSF, [HSM_YSF] = HSM_NXDN,
             [HSM_P25] = HSM_DMR, [HSM_NXDN] = HSM_M17, [HSM_M17] = HSM_DSTAR,
         };
         int m = hs_set_tx_mode(s);
 
-        s->hsx_tx_mode = m == HSM_DSTAR && settings_hsx_xcode_on(s) ? HSM_P25 : next[m];
+        s->hsx_tx_mode = m == HSM_FM ? HSM_DMR : m == HSM_P25 ? HSM_FM :
+                         m == HSM_DSTAR && settings_hsx_xcode_on(s) ? HSM_P25 : next[m];
         return;
     }
     case HSF_XCODE:

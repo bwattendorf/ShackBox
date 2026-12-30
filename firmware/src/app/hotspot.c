@@ -72,6 +72,9 @@
 #include "dv_feed.h"
 #include "hs_xcode.h"
 #include "hs_fm.h"
+#include "hs_fm_out.h"
+#include "gen_tx.h"
+#include "play_tx.h"
 #include "duplex.h"
 #include "txfreq.h"
 #include "as_run.h"
@@ -157,6 +160,7 @@ struct hs_lent {
        lent from the heap for a transcoded call's time */
     struct hs_xtap xtap;                /* RF -> network */
     struct hs_xair air_xl;              /* network -> RF (its memory: air.xc_mem) */
+    struct hs_fmo fmo;                  /* FM OUT: the voc task's */
     struct hs_run k[HS_LINK_N];
     /* several networks (hs_multi.h) */
     struct hs_links ls;
@@ -302,6 +306,23 @@ static void xc_tick(void)
         hs_fm_run(fm, fm_why == HFM_OK && !radio_tx.on && radio_want_tx <= 0, radio.squelch_open, now_ms(), fm_put, 0);
     if (lent)
         hs_xtap_tick(&lent->xtap, &xc_env, now_ms());
+    if (lent && lent->air.mode == HSM_FM && lent->air.state == HSA_ON)
+        hs_fmo_run(&lent->fmo, &lent->air, air_me.call, air_me.tot_s < HS_AIR_ASK_MAX_S ? air_me.tot_s : HS_AIR_ASK_MAX_S,
+                   now_ms(), play_ahead_ms, radio_tx_audio_feed);
+}
+
+/* FM OUT: the transmitter's sound line is the ARM's while a call of ours is
+ * asked for or on the air in FM, and only then (the hotspot task) */
+static volatile uint8_t fm_line;
+
+static void fm_line_back(void)
+{
+    if (!fm_line || lent->air.state != HSA_IDLE || (radio_tx.on && tx_guard_keyed_src() == TXG_SRC_HOTSPOT))
+        return;
+    tx_guard_set_hotspot_fm(0);
+    fm_line = 0;
+    if (gen_tx_state() == GEN_TX_IDLE)      /* a mode's own: it sets it and gives it back itself */
+        radio_tx_audio_source(RADIO_TX_AUDIO_AUTO);
 }
 
 /* the voc task, through modes/dv_feed.h: the network's next frame */
@@ -312,6 +333,12 @@ static int feed_take(int codec, uint8_t *f)
 
 static int ask(int seconds, int src, uint32_t hz, int mode)
 {
+    if (seconds > 0 && mode == RADIO_FM) {      /* FM OUT: our sound, never the microphone (radio.c holds it to that) */
+        if (gen_tx_state() != GEN_TX_IDLE || radio_tx_audio_source(RADIO_TX_AUDIO_ARM))
+            return 0;
+        fm_line = 1;
+        tx_guard_set_hotspot_fm(cfg.fm_unlocked == 1);
+    }
     return radio_tx_ask_at(seconds, src, hz, mode);     /* hs_air.c asks only with TXG_SRC_HOTSPOT */
 }
 
@@ -324,9 +351,14 @@ static const struct hs_air_ops air_ops = { ask, tx_guard_keyed_src, tx_guard_ena
 
 static void radio_now(struct hs_air_radio *r)
 {
+    struct duplex_tx d;
+    uint32_t tx_hz = 0;
+
     r->radio_mode = radio.mode;
-    r->mode = hs_tune_hsm(r->radio_mode);
+    r->mode = r->radio_mode == RADIO_FM ? HSM_FM : hs_tune_hsm(r->radio_mode);
     r->hz = radio.hz;
+    r->duplex = radio_tx_freq(TXG_SRC_HOTSPOT, &tx_hz, &d) != TXF_OK || tx_hz != r->hz;
+    r->voip = as_run_on() || el_run_on();
     r->rf_busy = dv_call_active() || (lent && lent->relay.state != HSRL_IDLE);  /* M17 has its own */
     r->nt_talking = nt_talking();
     r->other_tx = (radio_tx.on && tx_guard_keyed_src() != TXG_SRC_HOTSPOT) || radio_want_tx > 0 ||
@@ -707,6 +739,7 @@ static void rf_side(uint32_t now)
     air_wait(now);
     radio_now(&r);
     hs_air_poll(&lent->air, &cfg, &r, &air_me, &fl, &air_ops, now);
+    fm_line_back();
     /* unattended keying (tx_guard.h): only with the lock open and RF TX on */
     tx_guard_hotspot_unattended(cfg.on == 1 && cfg.rf_tx == 1 && cfg.tx_unlocked == 1);
 }
@@ -1202,13 +1235,14 @@ static void configure(uint32_t now)
         call[0] = call8[0] = 0;
     /* the RF side's settings (hs_set.h: the SETUP page's RF bytes) */
     hs_set_cfg(&s, link_on, hotspot_tx_unlocked(), &cfg);
+    cfg.fm_unlocked = hotspot_fm_unlocked();
     if (cfg.rf_auto)                    /* the handheld is called in the mode it was heard in */
         cfg.rf_tx_mode = (uint8_t)hs_tune_tx_mode(&lent->tune, cfg.rf_tx_mode);
     format(air_me.call, sizeof air_me.call, "%s", call);
     air_me.cc = s.hsx_cc >= 1 && s.hsx_cc <= 15 ? s.hsx_cc : 1;
     air_me.rx_hz = s.hsx_rx_hz;
     air_me.tot_s = hs_set_tot_s(&s);
-    air_me.lacks = hs_air_lacks(s.my_call, s.dmr_id, s.nxdn_id, s.p25_id);
+    air_me.lacks = (uint8_t)(hs_air_lacks(s.my_call, s.dmr_id, s.nxdn_id, s.p25_id) | (call[0] ? 0 : HSM_BIT(HSM_FM)));
     fl.hang_ms = lent->mf.hang_ms = hs_set_hang_ms(&s);
     /* the networks (hs_nets.h): one, unless SETUP's NETWORKS says more */
     count = hs_nets_count(&s);
@@ -1483,6 +1517,7 @@ static void pass(uint32_t wait_ms)
 
             radio_now(&r);
             hs_air_poll(&lent->air, &cfg, &r, &air_me, &fl, &air_ops, now);
+            fm_line_back();
         }
         fm_look(0);
         tune_tick(now, 0);              /* the operator's frequency and mode back, once nothing keys */
@@ -1581,6 +1616,7 @@ void hotspot_open(void)
         lent->air.xc_take = xc_take;
         lent->air.xc_give = vPortFree;
         hs_air_init(&lent->air);
+        hs_fmo_init(&lent->fmo);
         hs_xtap_init(&lent->xtap);
         hs_xair_init(&lent->air_xl);
         hs_mfloor_init(&lent->mf, 3000);
@@ -1787,6 +1823,18 @@ int cmd_hotspot(int argc, char **argv)
         say("hotspot RF TX %s\n", hotspot_tx_unlocked() ? "UNLOCKED (until restart)" : "locked");
         return CMD_OK;
     }
+    if (argc >= 1 && (same_text(argv[0], "fmunlock") || same_text(argv[0], "fmlock"))) {
+        int on = same_text(argv[0], "fmunlock");
+
+        if (hotspot_fm_unlock(on, on && tx_guard_console_ok("unlock", remote_local()))) {
+            say("hotspot FM OUT: unlock refused (the USB console only)\n");
+            return CMD_OK;
+        }
+        if (on)
+            LOGW("hotspot FM OUT unlocked from the console (NOT bench-checked)");
+        say("hotspot FM OUT %s\n", hotspot_fm_unlocked() ? "UNLOCKED (until restart)" : "locked");
+        return CMD_OK;
+    }
     if (argc >= 1 && same_text(argv[0], "p25send")) {
         /* a handheld's call to a P25 reflector: not shown to be right on a
            real one yet (hs_core.h hs_net_voice), so only for a bench test,
@@ -1852,6 +1900,10 @@ int cmd_hotspot(int argc, char **argv)
             a->state == HSA_IDLE ? "idle" : a->state == HSA_ASKED ? "asked" : a->state == HSA_ON ? "ON THE AIR" : "ending",
             (unsigned long)a->calls, (unsigned long)a->keyed, (unsigned long)a->refused, (unsigned long)a->frames,
             (unsigned long)a->underruns, hs_air_said(a, tx_guard_why_text(a->sub)));
+        say("FM OUT: %s; calls %lu, frames %lu, gaps %lu, call signs %lu, cut short %lu\n",
+            hotspot_fm_unlocked() ? "unlocked" : "locked", (unsigned long)lent->fmo.calls,
+            (unsigned long)lent->fmo.frames, (unsigned long)lent->fmo.gaps, (unsigned long)lent->fmo.ids,
+            (unsigned long)lent->fmo.cut_long);
         say("XCODE %s: RF -> net %lu calls (%lu refused, %lu too slow), net -> RF %lu calls (%lu refused, "
             "%lu too slow); lent now %lu bytes\n", cfg.xcode == 1 ? "on" : "off",
             (unsigned long)lent->xtap.slot.calls, (unsigned long)lent->xtap.slot.refused,
