@@ -306,6 +306,10 @@ Two small parts made for the SDK, and good for any app:
 - `kit_listen`: the receive audio at 8, 12 or 16 kHz to the app's decoder,
   in a task of its own with 32 KB of stack.
 
+- `kit_task` (`kit_task.h`): one task of the app's own, 8 to 64 KB of stack. An
+  SDK app keeps its code in `own/`; `kit_task_sleep()` ends the task when less
+  than 4 KB of its stack was never used, before anything is written over.
+
 `apps/kit/app_kit_sdk.c` is the kit of the SDK's apps: `app_kit_big.c`
 with `APP_KIT_RX_ONLY`, which does not take ShackBox's Transmit switch
 over. Transmit is OFF for as long as such an app runs.

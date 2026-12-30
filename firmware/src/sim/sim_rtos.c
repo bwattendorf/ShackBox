@@ -78,6 +78,7 @@ struct sim_handle {
     ucontext_t ctx;
     TaskFunction_t fn;
     void *arg, *stack, *host_stack;
+    uint32_t words;
     const char *name;
     uint32_t wake;                      /* sim_ms it may run again */
     uint32_t notify;
@@ -132,13 +133,14 @@ BaseType_t xTaskCreate(TaskFunction_t fn, const char *name, uint32_t words, void
         vPortFree(stack);
         return -1;
     }
-    *t = (struct sim_handle){ .kind = H_TASK, .fn = fn, .arg = arg, .stack = stack, .name = name,
+    *t = (struct sim_handle){ .kind = H_TASK, .fn = fn, .arg = arg, .stack = stack, .words = words, .name = name,
                               .wake = sim_ms };
     if (!(t->host_stack = malloc(HOST_STACK))) {
         vPortFree(stack);
         vPortFree(t);
         return -1;
     }
+    memset(t->host_stack, 0xA5, HOST_STACK);
     /* the slot taken before getcontext, which returns twice: nothing
      * local is used after it (-Wclobbered with SAN=1); the task runs
      * only from sim_tasks_run, so the order is the same to it */
@@ -252,7 +254,18 @@ UBaseType_t uxTaskGetNumberOfTasks(void)
 
 UBaseType_t uxTaskGetStackHighWaterMark(TaskHandle_t t)
 {
-    (void)t;
+    /* the task running asks for its own: what the PC's stack never had
+     * written, had it been as small as the radio's (the PC takes more) */
+    if (!t && cur) {
+        const uint64_t *p = cur->host_stack, bytes = cur->words * (uint64_t)sizeof(StackType_t);
+        uint32_t n = 0;
+
+        if (bytes < HOST_STACK)
+            p += (HOST_STACK - bytes) / sizeof *p;
+        while (n < bytes / sizeof *p && p[n] == 0xA5A5A5A5A5A5A5A5u)
+            n++;
+        return n * 2;
+    }
     return 100;
 }
 

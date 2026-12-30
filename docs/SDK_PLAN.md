@@ -61,6 +61,7 @@ Three kinds. The first two are in the zip's `include/`. The third is not.
 | `kit_clock.h` (new, rc.3) | UTC in milliseconds and where it came from (ShackBox, GPS), from any task |
 | `kit_listen.h` (new) | a decoder on a task of the kit's, fed with audio at 8, 12 or 16 kHz, or (rc.3) the raw FM discriminator at 24 kHz, every keying refused meanwhile; `kit_lock`, `kit_unlock` |
 | `kit_file.h` (new) | the app's own files in its own folder on the card |
+| `kit_task.h` (new, rc.3) | one task of the app's own, its code in the app's folder `own/`, its stack watched as it runs |
 | `theme.h`, `popup.h` | `ui_box`, `ui_text`, `ui_tile_style`, `ui_panel_style`, `ui_c`, `ui_return_icon`, the colours and fonts |
 | `remote.h` | `struct remote_command`, `say`, `same_text`, `parse_number` |
 | `lib.h` | the memory and text functions |
@@ -112,7 +113,6 @@ With the SDK, 1 to 7 are answered. What is still missing:
 - transmit (below)
 - Wi-Fi, GPS position, the operator's call and locator, the logbook, the
   on-screen keyboard: each needs a small, safe kit call first
-- more than one task of the app's own
 - the page on macOS, and on Windows without WSL (the simulator needs Linux)
 - a picture of the app's own on the APPS page
 - text in more than one language

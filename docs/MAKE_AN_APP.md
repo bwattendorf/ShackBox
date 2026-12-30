@@ -146,6 +146,7 @@ const struct app_def app_def = {
 | The time (UTC, for a mode in time slots) | `kit_clock` | `kit_clock.h` |
 | A file on the card | `kit_file_read`, `kit_file_write` | `kit_file.h` |
 | A part of a big file | `kit_file_read_at`, `kit_file_size` | `kit_file.h` |
+| Work that never ends, or calls itself | `kit_task`, code in `own/` | `kit_task.h` |
 | A decoder that is ready | acars, ale, cw, dsc, hell, navtex, nwrsame, psk, rtty, selcal, sstv, wefax, wwv | `shackbox_NAME.h` |
 
 Each header explains its functions. The screen is 480 x 272 and is drawn with
@@ -160,6 +161,10 @@ Each header explains its functions. The screen is 480 x 272 and is drawn with
   console.
 - The decoder's `push()` and `turn()` run beside the page. They must not touch
   the screen. Use `kit_lock()` and `kit_unlock()` around what both sides use.
+- Work that runs in a loop of its own, or a function that calls itself, goes
+  in a folder `own/` in your app's. It gets a task and a stack of its own
+  (`kit_task.h`), and `sdk.py` checks that the page and `own/` do not call each
+  other: they share variables, between `kit_lock()` and `kit_unlock()`.
 - Give your page an EXIT key as the examples do. The radio's EXIT key works too.
 - A file on the card can be missing, empty or damaged. Say so on the page.
 

@@ -539,7 +539,7 @@ $(foreach a,$(PAGE_APPS) $(TX_PAGE_APPS) $(TEMPLATE_APPS),$(eval $(call page_app
 # The SDK (tools/make_sdk.py, docs/SDK_PLAN.md): its kit's objects, a page
 # app's but receive only (app_kit_sdk.c), and the parts only the SDK has;
 # "sdk-kit" builds and lists them, "sdk-flags" the compiler's flags
-SDK_KIT := apps/kit/app_kit_sdk.c apps/kit/kit_file.c apps/kit/kit_listen.c app/dig_half.c \
+SDK_KIT := apps/kit/app_kit_sdk.c apps/kit/kit_file.c apps/kit/kit_listen.c apps/kit/kit_task.c app/dig_half.c \
            $(filter-out apps/kit/app_kit_big.c,$(PAGE_KIT))
 sdk-kit: $(sort $(call objs,$(SDK_KIT)))
 	@echo SDK_KIT $^
@@ -1298,9 +1298,10 @@ export TEST_SRC_kit_tune := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVG
 TESTS += kit_radio
 export TEST_SRC_kit_radio := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit
 # the SDK's own parts of the kit (docs/SDK_PLAN.md): an app's files, a receiver's task
-TESTS += kit_file kit_listen
+TESTS += kit_file kit_listen kit_task
 export TEST_SRC_kit_file := $(TEST_SRC_kit_radio)
 export TEST_SRC_kit_listen := $(TEST_SRC_kit_radio)
+export TEST_SRC_kit_task := $(TEST_SRC_kit_radio)
 # test_kit_status: a card app's status bar battery and Wi-Fi (apps/kit/kit_status.c, #included)
 TESTS += kit_status
 export TEST_SRC_kit_status := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit -Iui

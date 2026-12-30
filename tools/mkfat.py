@@ -230,7 +230,7 @@ class Fat:
             # "." and ".." in the new directory
             dot = self.cluster_lba(new) * self.bps
             self._write_entry(dot, ".", 0x10, new, 0)
-            parent = 0 if (kind == "root16" or fc == self.root_cluster) else fc
+            parent = 0 if (kind == "root16" or (self.fat32 and fc == self.root_cluster)) else fc
             self._write_entry(dot + 32, "..", 0x10, parent, 0)
             slot = self._find_free_slot(kind, fc)
             self._write_entry(slot, p, 0x10, new, 0)

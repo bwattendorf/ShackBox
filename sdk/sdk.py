@@ -63,6 +63,11 @@ INSTEAD = {
     "atoi": "parse_number() in remote.h", "strtol": "parse_number() in remote.h",
     "main": "app_def in app_kit.h",
 }
+# own/, code of the app's on a task of its own (kit_task.h): what of the SDK it may call besides lib.h's and the maths
+OWN_MAIN = "own_main"
+OWN_MAY = re.compile(r"kit_(task_\w+|ms|lock|unlock|clock|file_\w+)$")
+OWN_FRAME = 2048                # bytes of stack one function of it may take: half of what kit_task.h keeps free
+OWN_FLAGS = ["-Wframe-larger-than=%d" % OWN_FRAME, "-Werror=frame-larger-than=%d" % OWN_FRAME, "-Werror=vla", "-Werror=alloca"]
 TRANSMIT = re.compile(r"_tx(_|$)|^tx_|^gen_tx|^radio_want_tx|_ptt|^cw_key|^sbx_cw_(send|tick)")
 
 
@@ -232,6 +237,33 @@ def sources(folder):
     return found
 
 
+def own_sources(folder):
+    return sorted((folder / "own").glob("*.c"))
+
+
+def check_own(nm, page, own):
+    """the page's code and own/'s keep off each other: two tasks, two stacks"""
+    if not own:
+        return
+    (page_has, page_wants), (own_has, own_wants) = symbols(nm, page), symbols(nm, own)
+    code = "TtW"
+    lib = set(re.findall(r"\b(\w+)\(", (HERE / "include" / "lib.h").read_text(encoding="utf-8"))) | set(settings()["maths"])
+    offered = set((HERE / "lib" / "arm" / "symbols.txt").read_text(encoding="utf-8").split())
+    bad = []
+    if own_has.get(OWN_MAIN) not in ("T", "W"):
+        bad.append("own/ has no void %s(void): where its task starts (kit_task.h)" % OWN_MAIN)
+    for n in sorted(page_wants):
+        if n != OWN_MAIN and own_has.get(n, " ") in code:
+            bad.append("%s is own/'s: the page may not call it, only its variables are shared (kit_task.h)" % n)
+    for n in sorted(own_wants):
+        if page_has.get(n, " ") in code:
+            bad.append("%s is the page's: own/ may not call it (kit_task.h)" % n)
+        elif n in offered and n not in lib and not OWN_MAY.match(n):
+            bad.append("%s: only the page may call it, not own/ (kit_task.h)" % n)
+    if bad:
+        raise Stop("not built:\n  " + "\n  ".join(bad))
+
+
 def compile_all(gcc, flags, files, out):
     out.mkdir(parents=True, exist_ok=True)
     objects = []
@@ -315,7 +347,10 @@ def cmd_build(a):
     final = out / (app["name"] + ".BIN")
     if final.exists():
         final.unlink()                  # never an old one after a build that failed
-    objects = compile_all(tool("gcc"), flags, sources(folder), out / "arm")
+    page = compile_all(tool("gcc"), flags, sources(folder), out / "arm")
+    own = compile_all(tool("gcc"), flags + OWN_FLAGS, own_sources(folder), out / "arm" / "own")
+    objects = page + own
+    check_own(tool("nm"), page, own)
     has, wants = symbols(tool("nm"), objects)
     check_calls(has, wants)
     elf = out / "arm" / (app["name"] + ".elf")
@@ -324,7 +359,7 @@ def cmd_build(a):
     run([tool("gcc"), *flags, "-T", lib / "app.ld", *objects, "-Wl,--whole-archive", lib / "libkit.a",
          "-Wl,--no-whole-archive", lib / "libshackbox_modes.a", "-Wl,--no-warn-mismatch", libm,
          "-Wl,--gc-sections", "-lgcc", "-Wl,-Map=%s" % elf.with_suffix(".map"), "-o", elf])
-    check_stacks(tool, elf, elf.with_suffix(".map"), objects)
+    check_stacks(tool, elf, elf.with_suffix(".map"), page)
     raw = elf.with_suffix(".raw")
     run([tool("objcopy"), "-O", "binary", elf, raw])
     run([sys.executable, HERE / "tools" / "mkboot.py", raw, final, "--load", hex(LOAD), "--app", app["name"],
@@ -403,7 +438,8 @@ def cmd_test(a):
         run(mkfat + ["mkdir", card, "IC-705"])
     flags = settings()["pc_cflags"] + ["-include", pc / "sim_pre.h", "-I", HERE / "include",
                                        "-I", HERE / "include" / "lvgl"]
-    objects = compile_all("gcc", flags, sources(folder), out / "obj")
+    objects = compile_all("gcc", flags, sources(folder), out / "obj") + \
+        compile_all("gcc", flags, own_sources(folder), out / "obj" / "own")
     program = out / app["name"]
     run(["gcc", *objects, pc / "sim.o", pc / "libshackbox_modes.a", "-lm", "-Wl,--gc-sections", "-o", program])
     script_for(folder, script, out)

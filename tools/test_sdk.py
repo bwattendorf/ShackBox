@@ -281,6 +281,87 @@ void use_it(void)
     ok(subprocess.run(tool + ["--app-tx"], capture_output=True).returncode != 0, "the SDK's mkboot.py sets the transmit mark")
 
 
+OWN_C = """#include "kit_task.h"
+#include "kit_listen.h"
+#include "lib.h"
+#include "own.h"
+
+int own_turns, own_sum;
+
+int down(int n)
+{
+    char pad[200];
+
+    memset(pad, n, sizeof pad);
+    return n ? down(n - 1) + pad[n %% 200] - n + 1 : 0;
+}
+
+void own_main(void)
+{
+    for (;;) {
+        int s = down(own_deep);
+
+        kit_lock();
+        own_sum = s;
+        own_turns++;
+        kit_unlock();
+        kit_task_sleep(10);
+%s    }
+}
+"""
+
+
+def own_app(sdk, name, page="", more=""):
+    """an app whose own/ calls itself, which the page may not"""
+    at = changed(sdk, name, """
+int own_deep = 20;
+void use_it(void)
+{
+    static int once, n;
+
+    if (!once) {
+        once = 1;
+        say("OWN %d\\n", kit_task(own_main, 32));
+    } else if (own_turns > 5 && !n++) {
+        say("OWN sum %d, state %d, spare %d\\n", own_sum, kit_task_state(), kit_task_spare() > 8192);
+        own_deep = 130;                 /* more than there is */
+    } else if (kit_task_state() == KIT_TASK_NO_STACK && n < 1000000) {
+        n = 1000000;
+        say("OWN stopped\\n");
+    }
+PAGE}
+""".replace("PAGE", page))
+    (at / "own").mkdir()
+    (at / "own/own.h").write_text("extern int own_turns, own_sum, own_deep;\nvoid own_main(void);\nint down(int n);\n")
+    (at / "own/own.c").write_text(OWN_C % more)
+    c = at / "template_app.c"
+    c.write_text(c.read_text().replace('#include "theme.h"\n', '#include "theme.h"\n#include "remote.h"\n#include "kit_task.h"\n'
+                                       '#include "own/own.h"\nvoid use_it(void);\n')
+                 .replace("static void update(void)\n{\n", "static void update(void)\n{\n    use_it();\n"))
+    return at
+
+
+def test_own(sdk):
+    """code on a task of its own (own/): runs, is stopped before its stack is full, and keeps off the page"""
+    at = own_app(sdk, "OWN")
+    for how in ("build", "test"):
+        code, text = sdk(how, at)
+        ok(code == 0 and "warning" not in text, "an app with own/: %s:\n%s" % (how, text[-1200:]))
+    for s in ("OWN 0", "OWN sum 20, state 1, spare 1", "OWN stopped"):
+        ok(s in text, "own/ on the PC does not say %r:\n%s" % (s, text[-800:]))
+    sdk.refused("the page calling own/", "down is own/'s", "build", own_app(sdk, "OWN2", page="    down(2);\n"))
+    sdk.refused("own/ with a big array", "stopped", "build",
+                own_app(sdk, "OWN3", more="        { volatile char big[3000]; big[own_deep] = 1; }\n"))
+    sdk.refused("own/ calling the page", "use_it is the page's", "build",
+                own_app(sdk, "OWN4", more="        { void use_it(void); use_it(); }\n"))
+    sdk.refused("own/ drawing", "only the page may call it", "build",
+                own_app(sdk, "OWN5", more="        { void lv_label_set_text(void *, const char *); lv_label_set_text(0, 0); }\n"))
+    none = own_app(sdk, "OWN6")
+    f = none / "own/own.c"
+    f.write_text(f.read_text().replace("void own_main(void)", "void other_main(void);\nvoid other_main(void)"))
+    sdk.refused("own/ without own_main", "own/ has no void own_main", "build", none)
+
+
 def test_copy(sdk):
     card = sdk.at / "card"
     app = changed(sdk, "COPY")
@@ -347,7 +428,7 @@ def main():
                 pool.submit(example, sdk, "examples/notes", "NOTES", ex, ["NOTES: 0", "NOTES: 1\n14074.000 USB"], ["notes.png"]),
                 pool.submit(example, sdk, "examples/fmdata", "FMDATA", ex, [" 0 lost, centre 500, swing 12000"], ["fmdata.png"]),
                 pool.submit(example, sdk, "template", "TEMPLATE", "YOUR NAME", ["TEMPLATE: audio"], ["start.png", "tuned.png"]),
-                pool.submit(test_new, sdk), pool.submit(test_refusals, sdk), pool.submit(test_copy, sdk),
+                pool.submit(test_new, sdk), pool.submit(test_refusals, sdk), pool.submit(test_copy, sdk), pool.submit(test_own, sdk),
             ]
             for j in jobs:
                 j.result()

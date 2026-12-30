@@ -38,12 +38,12 @@ SRC = FW / "src"
 VERSION = "1.0.0-rc.2"
 
 HEADERS = ["apps/kit/app_kit.h", "apps/kit/kit_page.h", "apps/kit/kit_tune.h", "apps/kit/kit_radio.h", "apps/kit/kit_listen.h",
-           "apps/kit/kit_file.h", "apps/kit/kit_clock.h", "apps/kit/kit_launch.h", "ui/theme.h", "ui/theme_set.h", "ui/popup.h",
+           "apps/kit/kit_file.h", "apps/kit/kit_task.h", "apps/kit/kit_clock.h", "apps/kit/kit_launch.h", "ui/theme.h", "ui/theme_set.h", "ui/popup.h",
            "remote/remote.h", "lib/lib.h", "drivers/input.h", "drivers/keys.h", "drivers/dials.h"]
 # the receivers fed with the radio's audio, that need nothing else of ours
 RECEIVERS = ["acars", "ale", "cw", "dsc", "hell", "navtex", "nwrsame", "psk", "rtty", "selcal", "sstv", "wefax", "wwv"]
 # the kit's own source, to read (it is built already: lib/arm/libkit.a)
-KIT = ["app_kit.c", "app_kit_sdk.c", "kit_file.c", "kit_guard.c", "kit_launch.c", "kit_listen.c", "kit_page.c", "kit_tune.c",
+KIT = ["app_kit.c", "app_kit_sdk.c", "kit_file.c", "kit_guard.c", "kit_launch.c", "kit_listen.c", "kit_page.c", "kit_task.c", "kit_tune.c",
        "kit_radio.c", "kit_status.c", "kit_ui.c"]
 DOCS = ["MAKE_AN_APP.md", "SDK_PLAN.md"]
 PICTURES = ROOT / "docs" / "images" / "sdk"
@@ -246,6 +246,7 @@ def package(pkg, arm, arm_rust, pc_rust, work):
 
     pkg.put("sdk.json", json.dumps({
         "package": VERSION, "sdk": sdk_version(), "arm_cflags": flags,
+        "maths": libm,
         "libm_flags": ["-mcpu=cortex-a9", "-marm", "-mfloat-abi=softfp", "-mfpu=neon"],
         "pc_cflags": ["-O1", "-g", "-Wall", "-Wextra", "-Wno-unused-parameter", "-Wno-format", "-fno-builtin",
                       "-Werror=implicit-function-declaration",
