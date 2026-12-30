@@ -16,6 +16,7 @@ app loader.
 | BEACONS | The NCDXF/IARU beacon on each band now; FOLLOW tunes up the bands with one station | CW |
 | ALE RX | 2G ALE: the stations heard, logged to the card | USB, 9 channels |
 | CW SKIMMER | Many CW signals at once, the call signs listed and logged | CW or USB |
+| JT65 RX | Decodes JT65A after each minute, and logs it to the card | USB, 9 band channels |
 
 - [PLAN.md](PLAN.md): what the radio gives an app, what fits, what comes later.
 - [LAPTOP.md](LAPTOP.md): how to build it with your own firmware file, try it
@@ -51,6 +52,9 @@ tests (made-up sound for ALE and the skimmer, so no real signal yet). In the
 emulator the list showed all six on two pages, and each opened and left;
 their buttons and help pages were looked at, and BEACONS' FOLLOW retuned.
 Not measured: the skimmer's load on the radio's processor.
+JT65 RX was added after them: host tests with made-up sound, and in the
+emulator it opened, tuned and left, also in turn with JT9. How long this
+radio takes to decode a minute is not known; its sound buffer is 2.7 s.
 
 ## Sizes
 
@@ -64,6 +68,7 @@ Measured with JJ1BBY's tool (SDK 0.2.3) and Arm gcc 13.2.1.
 | BEACONS | 10,500 | 6 % | 9,000 | 1 % | 976 | 8,192 |
 | ALE | 18,000 | 12 % | 35,300 | 3 % | 4,912 | 16,384 |
 | SKIMMER | 30,500 | 20 % | 130,700 | 13 % | 3,032 | 32,768 |
+| JT65 | 32,300 | 21 % | 973,000 | 93 % | 5,360 | 32,768 |
 
 The stack figures are worked out from our own code by the build script. What
 the radio's functions add is not known; the build keeps 4,096 bytes for them.
@@ -89,7 +94,7 @@ changes the mode; each page says which one to set.
 | Folder | What |
 |---|---|
 | `kit/` | The shared part: the SDK's functions as safe Rust, sound, screen, card, an app's life; and the made-up radio for tests |
-| `apps/` | The six apps, each with its tests |
+| `apps/` | The seven apps, each with its tests |
 | `modules/` | Each app's `module.toml` for the build tool |
 | `tools/build.py` | Rust to a folder that the build tool takes, with our own checks |
 

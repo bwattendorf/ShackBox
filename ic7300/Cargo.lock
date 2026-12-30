@@ -26,6 +26,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-jt65"
+version = "0.1.0"
+dependencies = [
+ "jt65",
+ "kit",
+]
+
+[[package]]
 name = "app-jt9"
 version = "0.1.0"
 dependencies = [

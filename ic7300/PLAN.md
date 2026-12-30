@@ -73,10 +73,14 @@ code, HELL 20,504 and JT9 31,056 ([README.md](README.md) has the rest).
 
 ## What LINCE already does well
 
-LINCE-7300 (EA2OY, GPL-3.0) has 18 apps, among them FT8, JS8, SSTV, WSPR,
-RTTY, PSK and Olivia. Its author reports versions 0.4 and 0.6 working on a
-real IC-7300. We do not repeat those. We start with what it does not have:
-WWV time, a Hell picture and JT9.
+LINCE-7300 (EA2OY, GPL-3.0) has about 30 apps in version 0.8 (2026-12-30), by
+its README: FT8, JS8, SSTV, WSPR with the NCDXF beacons, RTTY, PSK, Olivia,
+CW with several stations at once, Feld Hell, NAVTEX, DSC, SELCAL, weather fax,
+a time check against WWV and CHU, a logbook and more. Its author reports 0.8
+running on a real IC-7300, not yet each app by itself.
+
+So WWV, HELL, BEACONS and CW SKIMMER here are no longer things it lacks. Its
+README lists no JT9, JT65 or ALE.
 
 LINCE is GPL and ShackBox is MIT: we learn facts from it and copy nothing.
 
@@ -90,7 +94,7 @@ What should work, and is not tried: build LINCE from its source and our apps
 in the same folder on one computer, so one key signs all of them, with
 LINCE's changed loader. Two limits then:
 
-- The loader lists 20 apps at most. LINCE's 18 and our 3 make 21.
+- The loader lists 20 apps at most. LINCE's and ours together are more.
 - LINCE's larger loader leaves less room for every app.
 
 Such a build is for the owner's own radio. Giving it to others brings in the
