@@ -3629,8 +3629,24 @@ volume knob: **the squelch must be open**. Status of all three:
   the start and the GPS's once it has it (shown at the top). The minute
   you start in is not decoded; the next whole one is. Decodes are listed
   newest first (UTC, dB, DT, Hz, message). **CLEAR** clears the list.
-  MSK144 and FST4W are not offered: ShackBox's own versions of them
-  cannot decode real signals yet. Console: `weak`.
+  FST4 and MSK144 are apps of their own (below). Console: `weak`.
+
+#### FST4 and MSK144 (card apps under the GPL, receive only)
+
+Two programs of their own, made from WSJT-X and licensed under the GPL-3, not
+parts of ShackBox: `GPL-APPS.txt` in the download says where their source is.
+Status: **PC-tested**, on WSJT-X's sample recordings of real stations too;
+**radio check pending**. Both need USB and the GPS's time.
+
+- **FST4**: FST4-60 in one-minute slots, for weak signals on the low bands.
+  A station is listed after its whole minute. FST4W and the other lengths are
+  not read. Console: `fst4`.
+- **MSK144**: meteor scatter. Keys for 50.260 and 144.150 MHz (North America),
+  50.280 and 144.360 MHz (Europe). Pings are a tenth of a second long and
+  minutes apart: leave it listening. `x` is how often a message came in one
+  train of pings. The short messages in `<...>` are not read. Console: `msk`.
+- In both, MAIN tunes, MULTI goes back through the last 50 messages and
+  **CLEAR** empties the list.
 
 #### CUBESAT (card app, receive only)
 
@@ -3732,7 +3748,9 @@ otherwise. **Every transmit feature is open once Transmit is ON, and has not bee
 | POCSAG | POCSAG pager messages | **Receive only** |
 | CWSKIM | CW skimmer: signals in the passband, calls heard | **Receive only** |
 | WEFAX | HF weather-fax charts | **Receive only** |
-| JT9 | JT9 weak-signal receive (MSK144/FST4W not offered) | **Receive only** |
+| JT9 | JT9 weak-signal receive | **Receive only** |
+| FST4 | FST4-60 weak-signal receive (GPL) | **Receive only** |
+| MSK144 | MSK144 meteor-scatter receive (GPL) | **Receive only** |
 | PSK | PSK31 / PSK63 receive | **Receive only** |
 | DPMR | dPMR calls heard | **Receive only** |
 | SAT | satellite passes: list, sky plot, Doppler-tuned downlink | **Receive only** in this release |

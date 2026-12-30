@@ -143,6 +143,26 @@ def main():
             ok(zf.read("ShackBox-0.4.1/IC-705/APPS/XARA.BIN") == xara.read_bytes(), "--app: IC-705/APPS/XARA.BIN")
             ok("%s  IC-705/APPS/XARA.BIN\n" % hashlib.sha256(xara.read_bytes()).hexdigest()
                in zf.read("ShackBox-0.4.1/SHA256SUMS.txt").decode(), "--app: its SHA256SUMS.txt line")
+        # a GPL app brings its licence and where its source is, and does not go out without them
+        for leaf in ("FST4.BIN", "MSK144.BIN"):
+            app = write(root / "gpl" / leaf, app_bytes(20000))
+            with using(card, tools, docs, readme):
+                status, err = run(["--version", "0.4.3", "--out", str(out), "--app", str(app)])
+            z = out / "ShackBox-0.4.3-sdcard.zip"
+            ok(status == 0 and z.is_file(), "%s: archive written (%s %s)" % (leaf, status, err))
+            if z.is_file():
+                zf = zipfile.ZipFile(z)
+                ok(release.GPL_APPS["APPS/" + leaf].encode() in zf.read("ShackBox-0.4.3/GPL-APPS.txt"), leaf + ": its source")
+                ok(b"END OF TERMS AND CONDITIONS" in zf.read("ShackBox-0.4.3/COPYING-GPL-3.txt"), leaf + ": the whole GPL")
+                z.unlink()
+            item = ("APPS/" + leaf, app, True)
+            refused(good + [item], leaf + " without its licence", "under the GPL")
+            bare = write(root / "gpl/GPL-APPS.txt", b"nothing about it\n")
+            refused(good + [item, ("GPL-APPS.txt", bare, False), ("COPYING-GPL-3.txt", release.GPL_DOCS["COPYING-GPL-3.txt"], False)],
+                    leaf + " without its source", "does not say where its source is")
+        with using(card, tools, docs, readme):
+            run(["--version", "0.4.4", "--out", str(out)])
+        ok(not any("GPL" in n for n in zipfile.ZipFile(out / "ShackBox-0.4.4-sdcard.zip").namelist()), "no GPL app: no GPL texts")
         # a card folder with APPS/ (build.py's build/card/IC-705, its DSPPROG.BIN a copy of the
         # build's, no dsp.dump beside it): every file, the app in APPS/
         cf = root / "cardfolder/IC-705"

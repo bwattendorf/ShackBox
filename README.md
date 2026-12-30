@@ -705,7 +705,10 @@ operator against effort; MIT-compatible specifications only):
    the library only.
 7. Olivia: **IN PROGRESS**, in the library only.
 8. WEFAX (HF radiofax): **IN PROGRESS**, in the library only.
-9. JT65 and JT9: **IN PROGRESS**, in the library only. MSK144: **PLANNED**.
+9. JT65 and JT9: **IN PROGRESS**, in the library only. MSK144 and FST4-60
+   receive: apps of their own under the GPL,
+   [ShackBox-MSK144](https://github.com/bwattendorf/ShackBox-MSK144) and
+   [ShackBox-FST4](https://github.com/bwattendorf/ShackBox-FST4).
 10. A 9600 baud path (then AIS and 9600 satellite telemetry), which needs
     DSP-side work first: **PLANNED**.
 

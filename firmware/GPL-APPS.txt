@@ -1,0 +1,20 @@
+GPL apps in this download
+=========================
+
+Two of the apps in IC-705/APPS are programs of their own, not parts of
+ShackBox, under a licence of their own: the GNU General Public License,
+version 3 (the whole text: COPYING-GPL-3.txt). Everybody may use, copy,
+change and pass them on under that licence, and gets their full source here:
+
+  FST4.BIN     FST4-60 receiver
+               https://github.com/bwattendorf/ShackBox-FST4
+  MSK144.BIN   MSK144 (meteor scatter) receiver
+               https://github.com/bwattendorf/ShackBox-MSK144
+
+Both are made from WSJT-X by Joe Taylor K1JT, Steve Franke K9AN, Bill
+Somerville G4WJS and the WSJT Development Group (https://wsjt.sourceforge.io/),
+who do not endorse them. They come WITHOUT ANY WARRANTY. Both only receive.
+
+They share this download with ShackBox and nothing else: ShackBox itself runs
+without them, and its own licences (LICENSE.txt, THIRD_PARTY_NOTICES.txt) do
+not change. Delete the two files from the card if you do not want them.

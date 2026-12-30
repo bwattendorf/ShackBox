@@ -2909,6 +2909,8 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
   - (3) transmit only after the bench check: FM uplinks with split, tone and
     Doppler, then linear transponders, all behind the transmit switch, power
     cap and watchdog.
+- In progress: [CESSB (controlled-envelope SSB)](docs/IDEAS.md#cessb-controlled-envelope-ssb)
+  - Locked until its bench check.
 - In progress: [Awards and log sync](docs/IDEAS.md#awards-and-log-sync)
   - Each service's terms checked before any automated access; publish only
     what the operator chose.

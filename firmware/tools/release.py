@@ -23,6 +23,7 @@ outputs and puts in the archive only what ShackBox may pass on
     tools/dsp_split.py, tools/decoder/                 to make FPGA.BIN from your own package
     tools/hook/make_dat.py, tools/hook/hook.bin        to make 705SDB40.dat from your own package
     README-INSTALL.txt, THIRD_PARTY_NOTICES.txt, LICENSE.txt, SHA256SUMS.txt
+    GPL-APPS.txt, COPYING-GPL-3.txt                    only with a GPL app (GPL_APPS): its source and licence
 
 It refuses, and writes no archive, if any input is Icom's or made from
 Icom's firmware: FPGA.BIN, an update package (.dat, or anything with the
@@ -122,6 +123,16 @@ DOCS = {
     "LICENSE.txt": REPO / "LICENSE",
 }
 README = REPO / "docs" / "README-INSTALL.txt"
+# Card apps under the GPL, programs of their own from their own public repositories (Bruce, 2026-12-28
+# and 12-30): with one of them in the archive go the licence's text and where the source is
+GPL_APPS = {
+    "APPS/FST4.BIN": "https://github.com/bwattendorf/ShackBox-FST4",
+    "APPS/MSK144.BIN": "https://github.com/bwattendorf/ShackBox-MSK144",
+}
+GPL_DOCS = {
+    "GPL-APPS.txt": REPO / "GPL-APPS.txt",
+    "COPYING-GPL-3.txt": REPO / "COPYING-GPL-3.txt",
+}
 
 HOOK_MAX = 0xFF00 - 0x5000              # hook/make_dat.py: HOOK_AT..HOOK_END
 
@@ -294,6 +305,8 @@ def collect(args):
     items += [(n, GAMES_FROM / n, True) for n in GAMES if n not in here]
     items += [(n, p, False) for n, p in TOOLS.items()]
     items += [(n, p, False) for n, p in DOCS.items()]
+    if here & set(GPL_APPS):
+        items += [(n, p, False) for n, p in GPL_DOCS.items()]
     return items
 
 
@@ -317,6 +330,15 @@ def check(items):
                 problems.append("%s (%s): %s" % (name, path, why))
         elif name == "tools/hook/hook.bin" and len(data) > HOOK_MAX:
             problems.append("%s: %d bytes, more than the hook's room (%d)" % (name, len(data), HOOK_MAX))
+    gpl = [n for n, _, is_card in items if is_card and n in GPL_APPS]
+    texts = {n: p for n, p, is_card in items if not is_card and n in GPL_DOCS and p.is_file()}
+    if gpl and len(texts) < len(GPL_DOCS):
+        problems.append("%s: under the GPL, and its licence or source notice is not in the archive (%s)"
+                        % (", ".join(gpl), ", ".join(sorted(GPL_DOCS))))
+    elif gpl:
+        notice = texts["GPL-APPS.txt"].read_text(encoding="utf-8")
+        problems += ["%s: GPL-APPS.txt does not say where its source is (%s)" % (n, GPL_APPS[n])
+                     for n in gpl if GPL_APPS[n] not in notice or n.split("/")[1] not in notice]
     if not any(is_card and n == "APP.BIN" for n, _, is_card in items):
         problems.append("APP.BIN: not among the card files")
     return problems
