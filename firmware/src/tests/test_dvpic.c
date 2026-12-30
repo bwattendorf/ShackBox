@@ -66,6 +66,29 @@ static int is(int x, int y, int r, int g, int b)
     return abs(p[2] - r) < 24 && abs(p[1] - g) < 24 && abs(p[0] - b) < 24;
 }
 
+/* the tiles' own pixels against the picture just decoded: the largest
+ * difference of a colour, over all the tiles here */
+static int against(void)
+{
+    uint8_t rgb[16 * 16 * 3];
+    int most = 0;
+
+    for (int i = 0; i < pic.cols * pic.rows; i++) {
+        if (!dvp_pixels(&pic, i, rgb)) {
+            CHECK(!pic.at[i]);
+            continue;
+        }
+        for (int y = 0; y < 16 && i / pic.cols * 16 + y < pic.h; y++)
+            for (int x = 0; x < 16; x++)
+                for (int c = 0; c < 3; c++) {
+                    int d = abs(rgb[(16 * y + x) * 3 + c] - px[i / pic.cols * 16 + y][i % pic.cols * 16 + x][2 - c]);
+
+                    most = d > most ? d : most;
+                }
+    }
+    return most;
+}
+
 /* ------------------------------------------------------------ packets made here */
 
 static uint8_t mcu[64];
@@ -270,6 +293,7 @@ static void test_picture(void)
     CHECK(is(80, 60, 128, 128, 128));   /* not heard */
     CHECK(is(16, 8, 128, 128, 128));
     CHECK(is(143, 116, 128, 128, 128));
+    CHECK(against() <= 3);
 
     /* others: the next number, another sender, another format */
     packet("N0CALL,", "02", 0x01, 0, 0, d, n);
@@ -392,6 +416,82 @@ static void test_recorded(void)
     CHECK(is(110, 25, 255, 0, 0));
     CHECK(is(130, 25, 0, 0, 255));
     CHECK(is(150, 25, 0, 0, 0));
+    CHECK(against() <= 6);
+}
+
+/* any bytes as a tile: refused, or 256 pixels, and nothing else touched */
+static void test_pixels_fuzz(void)
+{
+    uint8_t rgb[16 * 16 * 3 + 1];
+    unsigned seed = 1;
+    int shown = 0;
+
+    CHECK_EQ(recorded("id52_25.dvraw"), 80);
+    rgb[sizeof rgb - 1] = 0x5A;
+    for (int k = 0; k < 20000; k++) {
+        int i = k % 80, at;
+
+        seed = seed * 1103515245 + 12345;
+        at = (int)(pic.at[i] >> 12) + (int)(seed >> 16) % (int)(pic.at[i] & 0xFFF);
+        pic.store[at] ^= (uint8_t)(1 << (seed >> 8 & 7));
+        shown += dvp_pixels(&pic, i, rgb);
+    }
+    CHECK_EQ(rgb[sizeof rgb - 1], 0x5A);
+    CHECK(shown > 0 && shown < 20000);
+    CHECK(!dvp_pixels(&pic, -1, rgb));
+    CHECK(!dvp_pixels(&pic, 80, rgb));
+}
+
+/* what the file says of itself, written and read back */
+static void test_note(void)
+{
+    static const char *bad[] = {
+        "D-STAR picture from ", "D-STAR picture from N0CALL", "D-STAR picture from N0CALL to CQCQCQ",
+        "D-STAR picture from N0CALL to CQCQCQ, 9 of 8 parts", "D-STAR picture from N0CALL to CQCQCQ, 0 of 0 parts",
+        "D-STAR picture from TOOLONGCALL to CQCQCQ, 1 of 8 parts", "Made with something else entirely, 1 of 2",
+        "D-STAR picture from N0CALL to CQCQCQ, x of 8 parts",
+    };
+    struct dvp_said s;
+    uint8_t d[64], h[256];
+
+    dvp_rx_reset(&rx);
+    packet("N0CALL A,CQCQCQ", "01", 0x09, 3, 2, d, tile(d, 0, 0, 0));
+    CHECK_EQ(send(pk, pk_n), 1);
+    dvp_begin(&pic, &t, store, sizeof store);
+    dvp_put(&pic, &t);
+    dvp_note(&pic, "2026-12-29 14:01 UTC");
+    CHECK_STR(pic.note, "D-STAR picture from N0CALL A to CQCQCQ, 1 of 300 parts, 2026-12-29 14:01 UTC");
+    CHECK(decode(100, 320, 240));       /* the decoder passes it by */
+    CHECK(dvp_read_note(file, 512, &s));
+    CHECK_STR(s.my, "N0CALL A");
+    CHECK_STR(s.to, "CQCQCQ");
+    CHECK_STR(s.when, "2026-12-29 14:01 UTC");
+    CHECK_EQ(s.got, 1);
+    CHECK_EQ(s.all, 300);
+    for (int n = 0; n < 22 + (int)strlen(pic.note); n++)
+        CHECK(!dvp_read_note(file, n, &s));     /* cut short: not read past */
+    dvp_note(&pic, "");                 /* no time; no names at all */
+    CHECK(decode(100, 320, 240));
+    CHECK(dvp_read_note(file, 512, &s));
+    CHECK_STR(s.when, "");
+    pic.my[0] = pic.to[0] = 0;
+    dvp_note(&pic, "");
+    CHECK(decode(100, 320, 240));
+    CHECK(dvp_read_note(file, 512, &s));
+    CHECK_STR(s.my, "");
+    CHECK_STR(s.to, "");
+    CHECK_EQ(s.all, 300);
+    pic.note[0] = 0;                    /* none: as the files of before */
+    CHECK(decode(100, 320, 240));
+    CHECK(!dvp_read_note(file, 512, &s));
+    for (unsigned k = 0; k < sizeof bad / sizeof bad[0]; k++) {
+        int n = (int)strlen(bad[k]);
+
+        h[0] = 0xFF, h[1] = 0xD8, h[2] = 0xFF, h[3] = 0xFE, h[4] = 0, h[5] = (uint8_t)(n + 2);
+        memcpy(h + 6, bad[k], (unsigned)n);
+        CHECK(!dvp_read_note(h, 6 + n, &s));
+        CHECK_EQ(s.all, 0);
+    }
 }
 
 int main(int argc, char **argv)
@@ -400,7 +500,8 @@ int main(int argc, char **argv)
         int got = recorded(argv[1]);
         FILE *fp = fopen(argv[2], "wb");
 
-        printf("%d of %d, %d %%, decoded %d\n", got, pic.cols * pic.rows, pic.quality, decode(65536, pic.w, pic.h));
+        printf("%d of %d, %d %%, decoded %d", got, pic.cols * pic.rows, pic.quality, decode(65536, pic.w, pic.h));
+        printf(", the tiles' own pixels within %d\n", against());
         fwrite(file, 1, file_n, fp);
         fclose(fp);
         return 0;
@@ -409,5 +510,7 @@ int main(int argc, char **argv)
     test_picture();
     test_merge();
     test_recorded();
+    test_pixels_fuzz();
+    test_note();
     return check_done("test_dvpic");
 }

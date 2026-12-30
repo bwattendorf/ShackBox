@@ -1416,6 +1416,7 @@ The rows, top to bottom:
 | **Backlight Dim** | OFF (the default), 15, 30, 60 s: the backlight at its darkest after that long | PC-tested, radio check pending |
 | **Wi-Fi / BT / GPS Off Asleep (Batt)** | Each OFF (the default) or ON: that module off while the radio sleeps on its battery and nothing uses it | PC-tested, radio check pending |
 | **Call Alert** | A digital voice call addressed to your own call sign or ID: ON (note, beep, list), NO BEEP or OFF. ON by default ([Calls to you](#calls-to-you-call-alert)). It never transmits | PC-tested, radio check pending |
+| **Picture Alert** | A D-STAR picture coming in: ON (small on the main screen, PIC on the status bar, a beep), NO BEEP or OFF. ON by default ([PICTURE](#picture)). It never transmits | PC-tested, radio check pending |
 
 All of these are saved in `SETTINGS.BIN` except PTT Lock and VOX (OFF at every
 start), Web PTT's ON (OFF at every start until you turn it on again) and TX
@@ -2284,14 +2285,36 @@ few seconds, let go, and wait.
 
 #### PICTURE
 
-MENU > PICTURE: D-STAR pictures received (VIEW; the viewer's CLOSE), kept in
-`\SHACKBOX\PICTURE\`. A picture sent by an Icom radio, with voice or with
-TX ALL, is kept as `DVPnnnnn.JPG` when the call ends; the parts not heard are
-grey. Heard again within 5 minutes, the rest of it or the whole picture sent
+MENU > PICTURE: D-STAR pictures received, kept in `\SHACKBOX\PICTURE\`. A
+picture sent by an Icom radio, with voice or with TX ALL, is drawn part by
+part as it comes in, with who sent it to whom, its size, its quality and how
+much of it is here; it is kept as `DVPnnnnn.JPG` when the call ends, the parts
+not heard grey. Heard again within 5 minutes, the rest of it or the whole picture sent
 once more, the same file is completed. CAPTURE says which calls are also kept
 raw, for tests: FAST those with fast data (TX ALL), ANY those with slow data
 too; OFF keeps nothing, the pictures neither. Sending pictures is not built
-("not yet"). Status: **Tested on the radio**.
+("not yet").
+
+HISTORY shows the pictures kept, six at a time, the newest first, each with
+its sender, the time and how much of it was heard (▲, ▼ or the dial pick
+one; a touch on the one picked, or VIEW, opens it). In the viewer ZOOM goes
+from the whole picture (FIT) to 1x, 2x and 4x; a zoomed picture is moved with a
+finger, and the small frame in the corner shows which part is seen. ▲ and ▼
+go to the next file, CLOSE goes back.
+
+DELETE (HISTORY and VIEW) asks first: the file picked (a raw one with its
+text), or every raw file at once. What is deleted is gone from the card.
+
+**A picture coming in while another page is open** (Picture Alert): on the
+main screen it is drawn small at the right, with its sender and how much is
+here; a touch opens PICTURE, x closes it, and it goes 8 seconds after the end.
+**PIC** stays on the status bar, on every page, until you open PICTURE (a
+touch on it does). One short note says that a picture begins, two rising ones
+that it is whole, a low one that parts are missing. SET > Function > Picture
+Alert: ON (by default), NO BEEP or OFF. With CAPTURE OFF there is no alert.
+
+Status: receiving and keeping **Tested on the radio**; the live
+picture, HISTORY and ZOOM too. Picture Alert: PC-tested, radio check pending.
 
 #### GPS
 

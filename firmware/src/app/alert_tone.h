@@ -10,7 +10,9 @@
 #define ALERT_TONE_PEAK 5000            /* beside a voice's peaks of some 10000 */
 #define ALERT_TONE_N    3520            /* its samples: 440 ms */
 
-enum { ALERT_TONE_CALL, ALERT_TONE_KEY, ALERT_TONE_OVER };      /* two notes twice; a tick; one note */
+/* two notes twice; a tick; one note; a picture (pic_alert_ui.h) begun: one
+ * high note, whole: two rising ones, with parts missing: a low one */
+enum { ALERT_TONE_CALL, ALERT_TONE_KEY, ALERT_TONE_OVER, ALERT_TONE_PIC, ALERT_TONE_WHOLE, ALERT_TONE_PARTS };
 
 struct alert_tone {
     int at;                             /* the next sample, 0 .. ALERT_TONE_N; that: over */

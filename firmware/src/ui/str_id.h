@@ -262,6 +262,7 @@ enum str_id {
     STR_MENU_NEEDED_MARKS,
     STR_MENU_NEEDED_SOUND,
     STR_MENU_CALL_ALERT,
+    STR_MENU_PICTURE_ALERT,
     STR_MENU_NEEDED_AWARDS,
     STR_MENU_NEEDED_AWARDS_ROW,
     STR_MENU_SOFT,
@@ -1209,23 +1210,37 @@ enum str_id {
     STR_PIC_FAST,
     STR_PIC_ANY,
     STR_PIC_PICTURE_NOTHING_TO_VIEW,
-    STR_PIC_X,
-    STR_PIC_ICOM_S_PICTURE_FORMAT,
     STR_PIC_VIEW,
     STR_PIC_CAPTURE,
     STR_PIC_TX_LOCKED,
     STR_PIC_NOTHING_RECEIVED_YET,
-    STR_PIC_JPEG,
-    STR_PIC_KEEPING,
     STR_PIC_RAW,
     STR_PIC_NO_CARD_NOTHING_CAN,
     STR_PIC_CAPTURE_OFF,
     STR_PIC_RX_DATA_KEPT,
     STR_PIC_RX_DATA,
-    STR_PIC_RX_PICTURE,
     STR_PIC_LISTENING_FOR_D_STAR,
     STR_PIC_CLOSE,
     STR_PIC_CALLS_WITH_DATA_GO,
+    STR_PIC_LIVE,
+    STR_PIC_HISTORY,
+    STR_PIC_ZOOM,
+    STR_PIC_FIT,
+    STR_PIC_FROM,
+    STR_PIC_TO,
+    STR_PIC_SIZE,
+    STR_PIC_QUALITY,
+    STR_PIC_LOW,
+    STR_PIC_STANDARD,
+    STR_PIC_HIGH,
+    STR_PIC_RECEIVING,
+    STR_PIC_NO_MEMORY_TO_SHOW,
+    STR_PIC_MARK,
+    STR_PIC_DELETE,
+    STR_PIC_DELETE_FROM_CARD,
+    STR_PIC_ALL_RAW_FILES,
+    STR_PIC_CANCEL,
+    STR_PIC_DELETED,
     STR_DVMEM_RPT_SEE_CARD_MD,
     STR_DVMEM_CAN_T_TUNE,
     STR_DVMEM_R1_DV,
@@ -4299,7 +4314,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2977
+#define STR_N_BASE 2992
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4559,6 +4574,7 @@ enum str_id {
 #define STR_MENU_NEEDED_MARKS_EN "Needed Marks"
 #define STR_MENU_NEEDED_SOUND_EN "Needed Sound"
 #define STR_MENU_CALL_ALERT_EN "Call Alert"
+#define STR_MENU_PICTURE_ALERT_EN "Picture Alert"
 #define STR_MENU_NEEDED_AWARDS_EN "Awards I Flag"
 #define STR_MENU_NEEDED_AWARDS_ROW_EN "Awards to Flag"
 #define STR_MENU_SOFT_EN "SOFT"
@@ -5506,23 +5522,37 @@ enum str_id {
 #define STR_PIC_FAST_EN "FAST"
 #define STR_PIC_ANY_EN "ANY"
 #define STR_PIC_PICTURE_NOTHING_TO_VIEW_EN "PICTURE: nothing to view"
-#define STR_PIC_X_EN "%s %d x %d"
-#define STR_PIC_ICOM_S_PICTURE_FORMAT_EN "Pictures are kept as JPEG, the data raw beside them"
 #define STR_PIC_VIEW_EN "VIEW"
 #define STR_PIC_CAPTURE_EN "CAPTURE"
 #define STR_PIC_TX_LOCKED_EN "not yet"
 #define STR_PIC_NOTHING_RECEIVED_YET_EN "Nothing received yet"
-#define STR_PIC_JPEG_EN "JPEG"
-#define STR_PIC_KEEPING_EN "keeping"
 #define STR_PIC_RAW_EN "raw"
 #define STR_PIC_NO_CARD_NOTHING_CAN_EN "NO CARD: nothing can be kept"
 #define STR_PIC_CAPTURE_OFF_EN "Capture off"
 #define STR_PIC_RX_DATA_KEPT_EN "RX %s: %s data, kept"
 #define STR_PIC_RX_DATA_EN "RX %s: %s data"
-#define STR_PIC_RX_PICTURE_EN "RX %s: picture, %d of %d parts"
 #define STR_PIC_LISTENING_FOR_D_STAR_EN "Listening for D-STAR data"
 #define STR_PIC_CLOSE_EN "CLOSE"
 #define STR_PIC_CALLS_WITH_DATA_GO_EN "Calls with data go to %s (D-STAR mode)"
+#define STR_PIC_LIVE_EN "LIVE"
+#define STR_PIC_HISTORY_EN "HISTORY"
+#define STR_PIC_ZOOM_EN "ZOOM"
+#define STR_PIC_FIT_EN "FIT"
+#define STR_PIC_FROM_EN "From"
+#define STR_PIC_TO_EN "To"
+#define STR_PIC_SIZE_EN "Size"
+#define STR_PIC_QUALITY_EN "Quality"
+#define STR_PIC_LOW_EN "Low"
+#define STR_PIC_STANDARD_EN "Standard"
+#define STR_PIC_HIGH_EN "High"
+#define STR_PIC_RECEIVING_EN "Receiving"
+#define STR_PIC_NO_MEMORY_TO_SHOW_EN "Not enough memory to show pictures: they are kept all the same"
+#define STR_PIC_MARK_EN "PIC"
+#define STR_PIC_DELETE_EN "DELETE"
+#define STR_PIC_DELETE_FROM_CARD_EN "Delete from the card?"
+#define STR_PIC_ALL_RAW_FILES_EN "ALL RAW FILES"
+#define STR_PIC_CANCEL_EN "CANCEL"
+#define STR_PIC_DELETED_EN "Deleted"
 #define STR_DVMEM_RPT_SEE_CARD_MD_EN "%s: see docs/card.md for its lines"
 #define STR_DVMEM_CAN_T_TUNE_EN "%s: can't tune"
 #define STR_DVMEM_R1_DV_EN "R1 %s  %s DV"
@@ -8850,6 +8880,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_NEEDED_MARKS",
     "MENU_NEEDED_SOUND",
     "MENU_CALL_ALERT",
+    "MENU_PICTURE_ALERT",
     "MENU_NEEDED_AWARDS",
     "MENU_NEEDED_AWARDS_ROW",
     "MENU_SOFT",
@@ -9797,23 +9828,37 @@ static const char *const lang_key_names[STR_N] = {
     "PIC_FAST",
     "PIC_ANY",
     "PIC_PICTURE_NOTHING_TO_VIEW",
-    "PIC_X",
-    "PIC_ICOM_S_PICTURE_FORMAT",
     "PIC_VIEW",
     "PIC_CAPTURE",
     "PIC_TX_LOCKED",
     "PIC_NOTHING_RECEIVED_YET",
-    "PIC_JPEG",
-    "PIC_KEEPING",
     "PIC_RAW",
     "PIC_NO_CARD_NOTHING_CAN",
     "PIC_CAPTURE_OFF",
     "PIC_RX_DATA_KEPT",
     "PIC_RX_DATA",
-    "PIC_RX_PICTURE",
     "PIC_LISTENING_FOR_D_STAR",
     "PIC_CLOSE",
     "PIC_CALLS_WITH_DATA_GO",
+    "PIC_LIVE",
+    "PIC_HISTORY",
+    "PIC_ZOOM",
+    "PIC_FIT",
+    "PIC_FROM",
+    "PIC_TO",
+    "PIC_SIZE",
+    "PIC_QUALITY",
+    "PIC_LOW",
+    "PIC_STANDARD",
+    "PIC_HIGH",
+    "PIC_RECEIVING",
+    "PIC_NO_MEMORY_TO_SHOW",
+    "PIC_MARK",
+    "PIC_DELETE",
+    "PIC_DELETE_FROM_CARD",
+    "PIC_ALL_RAW_FILES",
+    "PIC_CANCEL",
+    "PIC_DELETED",
     "DVMEM_RPT_SEE_CARD_MD",
     "DVMEM_CAN_T_TUNE",
     "DVMEM_R1_DV",

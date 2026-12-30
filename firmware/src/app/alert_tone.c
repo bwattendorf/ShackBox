@@ -8,6 +8,18 @@
 #define KEY_N  280                      /* the key's: 35 ms of 1500 Hz */
 #define OVER_N 960                      /* the over's: 120 ms of 1000 Hz */
 
+/* the short ones: samples, the phase's step a sample (0: envelope's) */
+static const struct {
+    int n;
+    uint32_t step;
+} shorts[] = {
+    [ALERT_TONE_KEY] = { KEY_N, 0x30000000u },
+    [ALERT_TONE_OVER] = { OVER_N, 0x20000000u },
+    [ALERT_TONE_PIC] = { SOUND, 0x2A000000u },          /* 80 ms of 1313 Hz */
+    [ALERT_TONE_WHOLE] = { 2 * NOTE, 0 },               /* the call's first two notes */
+    [ALERT_TONE_PARTS] = { 1440, 0x12000000u },         /* 180 ms of 563 Hz */
+};
+
 void alert_tone_start(struct alert_tone *t)
 {
     alert_tone_start_kind(t, ALERT_TONE_CALL, 5);
@@ -58,14 +70,14 @@ void alert_tone_add(struct alert_tone *t, int16_t *pcm, int n)
         if (t->kind == ALERT_TONE_CALL) {
             e = envelope(t->at, &step);
         } else {
-            int len = t->kind == ALERT_TONE_KEY ? KEY_N : OVER_N;
+            int len = shorts[t->kind].n;
 
             if (t->at >= len) {         /* the short ones: over here */
                 t->at = ALERT_TONE_N;
                 return;
             }
-            step = t->kind == ALERT_TONE_KEY ? 0x30000000u : 0x20000000u;
-            e = one(t->at, len);
+            step = shorts[t->kind].step;
+            e = step ? one(t->at, len) : envelope(t->at, &step);
         }
 
         if (!e) {

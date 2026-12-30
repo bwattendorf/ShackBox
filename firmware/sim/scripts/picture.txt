@@ -1,0 +1,76 @@
+# MENU > PICTURE: an ID-52's picture coming in, the history, the viewer
+# with its zoom (from firmware/).
+#
+#   src/build/sim/shackbox-sim sim/scripts/picture.txt
+
+radio 145375000 DV
+wait 500
+ui open PICTURE
+wait 600
+shot pic01_listening.png
+dvraw src/tests/data/dvpic/id52_25.dvraw 0 50
+wait 200
+shot pic02_live.png
+dvraw src/tests/data/dvpic/id52_25.dvraw 50 100
+wait 500
+shot pic03_whole.png
+ui touch 440 45
+wait 1500
+shot pic04_history.png
+ui touch 440 90
+wait 1000
+shot pic05_view.png
+ui touch 440 90
+wait 800
+ui touch 440 90
+wait 800
+shot pic06_zoom.png
+drag 300 180 120 100
+wait 800
+shot pic07_moved.png
+ui touch 440 45
+wait 800
+shot pic08_back.png
+
+# the main screen: another one comes in (Picture Alert)
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+wait 9000
+dvraw src/tests/data/dvpic/id52_25.dvraw 0 50
+wait 200
+shot pic09_alert.png
+ui open SET
+wait 600
+shot pic10_mark.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+dvraw src/tests/data/dvpic/id52_25.dvraw 50 100
+wait 500
+shot pic11_alert_whole.png
+wait 9000
+shot pic12_mark_stays.png
+ui touch 327 11
+wait 900
+shot pic13_opened.png
+
+# DELETE: asked first, then gone; every RAW file
+ui touch 440 45
+wait 700
+ui touch 440 206
+wait 300
+shot pic14_delete.png
+ui touch 240 109
+wait 1500
+shot pic15_deleted.png
+wait 1500
+ui touch 440 206
+wait 300
+ui touch 240 159
+wait 3500
+shot pic16_no_raw.png
