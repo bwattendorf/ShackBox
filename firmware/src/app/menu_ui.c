@@ -177,6 +177,7 @@ enum icon {
     I_LOG,                              /* LOG: a bound ledger, ruled entry rows, a tick column (the one logbook) */
     I_LOGSEND,                          /* LOG SEND: a certificate page with a wax seal and its ribbon */
     I_TUNER,                            /* TUNER: an aerial over a coil and a variable capacitor (SWR has the dip) */
+    I_MESH,                             /* MESHCORE: five nodes and the ways between them */
 };
 
 static lv_layer_t *ilayer;
@@ -658,6 +659,16 @@ static void draw_digi_icon(enum icon ic)
         ln(20, 15, 34, 25, 2);
         rect(33, 24, 5, 5, 1, 1);
         break;
+    case I_MESH: {                      /* a mesh: five nodes, each reached by more than one way */
+        static const int8_t at[5][2] = { { 5, 7 }, { 20, 3 }, { 35, 8 }, { 12, 24 }, { 29, 25 } };
+        static const int8_t way[7][2] = { { 0, 1 }, { 1, 2 }, { 0, 3 }, { 1, 3 }, { 1, 4 }, { 2, 4 }, { 3, 4 } };
+
+        for (int i = 0; i < 7; i++)
+            ln(at[way[i][0]][0], at[way[i][0]][1], at[way[i][1]][0], at[way[i][1]][1], 1);
+        for (int i = 0; i < 5; i++)
+            rect(at[i][0] - 3, at[i][1] - 3, 7, 7, 3, 1);
+        break;
+    }
     case I_CUBESAT:                     /* a small satellite with telemetry coming down */
         rect(13, 6, 12, 12, 1, 1);      /* the cube */
         ln(19, 6, 19, 1, 2);            /* the whip antenna */
@@ -1920,6 +1931,7 @@ static enum icon digi_icon(enum page p)
     case P_MAP: return I_MAP;
     case P_PROP: return I_PROP;
     case P_DXC: return I_DXC;
+    case P_MESH: return I_MESH;
     case P_CUBESAT: return I_CUBESAT;
     case P_PACKET: return I_PACKET;
     case P_MESSAGES: return I_MESSAGES;

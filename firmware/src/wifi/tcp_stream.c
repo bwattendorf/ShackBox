@@ -49,6 +49,26 @@ static uint32_t now_ms(void)
     return xTaskGetTickCount() * portTICK_PERIOD_MS;
 }
 
+/* @h, four numbers 0..255 with dots between and nothing more, into @ip (the
+ * module's order: the first number highest): 1; else 0 */
+static int numeric(const char *h, _u32 *ip)
+{
+    _u32 a = 0;
+
+    for (int part = 0; part < 4; part++) {
+        unsigned v = 0, n = 0;
+
+        for (; *h >= '0' && *h <= '9' && n < 3; h++, n++)
+            v = v * 10 + (unsigned)(*h - '0');
+        if (!n || v > 255 || *h != (part < 3 ? '.' : 0))
+            return 0;
+        h++;
+        a = a << 8 | v;
+    }
+    *ip = a;
+    return a != 0;
+}
+
 /* a host name into a TCP_STREAM_HOST_MAX + 1 buffer (checked before) */
 static void copy_host(char *to, const char *from)
 {
@@ -286,7 +306,8 @@ static void begin(int have_ip)
         end(TCPS_NO_NET, 0);
         return;
     }
-    r = sl_NetAppDnsGetHostByName((_i8 *)host, (_u16)strlen(host), &found, SL_AF_INET);
+    /* "192.168.1.50" is an address already: no DNS server is asked for it */
+    r = numeric(host, &found) ? 0 : sl_NetAppDnsGetHostByName((_i8 *)host, (_u16)strlen(host), &found, SL_AF_INET);
     if (r < 0 || !found) {
         if (++looks < LOOKS) {
             LOGW("%s: no address (%d), again", host, r);

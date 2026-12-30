@@ -2614,6 +2614,60 @@ enum str_id {
     STR_NAV_DIGI_ROUTE_WHAT,
     STR_NAV_DIGI_DXC,
     STR_NAV_DIGI_DXC_WHAT,
+    STR_NAV_DIGI_MESH,
+    STR_NAV_DIGI_MESH_WHAT,
+    STR_MESH_CHANNEL_N,
+    STR_MESH_CHANNEL,
+    STR_MESH_NODE,
+    STR_MESH_PERSON,
+    STR_MESH_REPEATER,
+    STR_MESH_ROOM,
+    STR_MESH_SENSOR,
+    STR_MESH_ADDRESS_SAVED,
+    STR_MESH_BAD_ADDRESS,
+    STR_MESH_NO_TIME,
+    STR_MESH_TOO_LONG,
+    STR_MESH_ONE_AT_A_TIME,
+    STR_MESH_NOT_SENT,
+    STR_MESH_KBD_TEXT,
+    STR_MESH_KBD_ADDRESS,
+    STR_MESH_NO_ADDRESS,
+    STR_MESH_NO_WIFI,
+    STR_MESH_CONNECT_FIRST,
+    STR_MESH_NOT_A_PERSON,
+    STR_MESH_NO_MESSAGES,
+    STR_MESH_WHAT,
+    STR_MESH_SETUP_NOTE,
+    STR_MESH_BOARD_AT,
+    STR_MESH_CONNECTING,
+    STR_MESH_CLOSED,
+    STR_MESH_ERR,
+    STR_MESH_NO_ANSWER,
+    STR_MESH_NOT_IT,
+    STR_MESH_NO_WORK,
+    STR_MESH_READY,
+    STR_MESH_TO_NONE,
+    STR_MESH_TO_LINE,
+    STR_MESH_S_QUEUED,
+    STR_MESH_S_SENT,
+    STR_MESH_S_CONFIRMED,
+    STR_MESH_S_REFUSED,
+    STR_MESH_S_UNSURE,
+    STR_MESH_NOT_KEPT,
+    STR_MESH_K_ADDRESS,
+    STR_MESH_K_AUTO_ON,
+    STR_MESH_K_AUTO_OFF,
+    STR_MESH_K_CLEAR,
+    STR_MESH_K_FORGET,
+    STR_MESH_K_DONE,
+    STR_MESH_K_MSGS,
+    STR_MESH_K_TO,
+    STR_MESH_K_WRITE,
+    STR_MESH_K_ONE,
+    STR_MESH_K_ALL,
+    STR_MESH_K_STOP,
+    STR_MESH_K_CONNECT,
+    STR_MESH_K_SETUP,
     STR_NAV_DIGI_CUBESAT,
     STR_NAV_DIGI_CUBESAT_WHAT,
     STR_NAV_DIGI_P25TRUNK,
@@ -4202,7 +4256,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2889
+#define STR_N_BASE 2943
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -6814,6 +6868,60 @@ enum str_id {
 #define STR_NAV_DIGI_ROUTE_WHAT_EN "repeaters along your route (card app)"
 #define STR_NAV_DIGI_DXC_EN "DX CLUSTER"
 #define STR_NAV_DIGI_DXC_WHAT_EN "DX spots over Wi-Fi (card app); receive only"
+#define STR_NAV_DIGI_MESH_EN "MESHCORE"
+#define STR_NAV_DIGI_MESH_WHAT_EN "MeshCore through your own LoRa board, over Wi-Fi"
+#define STR_MESH_CHANNEL_N_EN "channel %d"
+#define STR_MESH_CHANNEL_EN "channel"
+#define STR_MESH_NODE_EN "node"
+#define STR_MESH_PERSON_EN "person"
+#define STR_MESH_REPEATER_EN "repeater"
+#define STR_MESH_ROOM_EN "room"
+#define STR_MESH_SENSOR_EN "sensor"
+#define STR_MESH_ADDRESS_SAVED_EN "Address saved"
+#define STR_MESH_BAD_ADDRESS_EN "Not an address: 192.168.1.50 or 192.168.1.50:5000"
+#define STR_MESH_NO_TIME_EN "Not sent: the time is not known yet (GPS)"
+#define STR_MESH_TOO_LONG_EN "Too long: 133 characters at most"
+#define STR_MESH_ONE_AT_A_TIME_EN "The last one is still on its way: wait a moment"
+#define STR_MESH_NOT_SENT_EN "Not sent: the board or that name is not there"
+#define STR_MESH_KBD_TEXT_EN "To %s"
+#define STR_MESH_KBD_ADDRESS_EN "Your LoRa board's address on your network, and its port"
+#define STR_MESH_NO_ADDRESS_EN "No board set: SETUP, ADDRESS"
+#define STR_MESH_NO_WIFI_EN "Wi-Fi is not connected: SET > WLAN Set"
+#define STR_MESH_CONNECT_FIRST_EN "Press CONNECT first: names come from your board"
+#define STR_MESH_NOT_A_PERSON_EN "A repeater or a sensor takes no messages"
+#define STR_MESH_NO_MESSAGES_EN "No messages yet. CONNECT, then TO picks a channel or a person and WRITE sends."
+#define STR_MESH_WHAT_EN "MeshCore messages through a LoRa board of your own on your Wi-Fi, with MeshCore's companion Wi-Fi firmware on it. The board does the radio work; this radio sends nothing on the air."
+#define STR_MESH_SETUP_NOTE_EN "The link has no password: use it on your own network only. The board serves one program: connecting here disconnects a phone app on Wi-Fi. A message read here leaves the board; the last 50 are kept on the card."
+#define STR_MESH_BOARD_AT_EN "Board: %s, port %d"
+#define STR_MESH_CONNECTING_EN "Connecting to %s ..."
+#define STR_MESH_CLOSED_EN "The board closed the link: another program took it?"
+#define STR_MESH_ERR_EN "No connection: %s"
+#define STR_MESH_NO_ANSWER_EN "Connected, but no answer: is it MeshCore's Wi-Fi companion?"
+#define STR_MESH_NOT_IT_EN "What answers there is not a MeshCore board"
+#define STR_MESH_NO_WORK_EN "No memory for MeshCore"
+#define STR_MESH_READY_EN "Ready: press CONNECT"
+#define STR_MESH_TO_NONE_EN "TO picks a channel or a person"
+#define STR_MESH_TO_LINE_EN "To %s"
+#define STR_MESH_S_QUEUED_EN "sending ..."
+#define STR_MESH_S_SENT_EN "sent"
+#define STR_MESH_S_CONFIRMED_EN "received there"
+#define STR_MESH_S_REFUSED_EN "  refused by the board (%d)"
+#define STR_MESH_S_UNSURE_EN "link broke: sent or not is not known"
+#define STR_MESH_NOT_KEPT_EN "MESHMSG.TXT: messages are not being kept on the card"
+#define STR_MESH_K_ADDRESS_EN "ADDRESS"
+#define STR_MESH_K_AUTO_ON_EN "AUTO ON"
+#define STR_MESH_K_AUTO_OFF_EN "AUTO OFF"
+#define STR_MESH_K_CLEAR_EN "CLEAR"
+#define STR_MESH_K_FORGET_EN "FORGET"
+#define STR_MESH_K_DONE_EN "DONE"
+#define STR_MESH_K_MSGS_EN "MSGS"
+#define STR_MESH_K_TO_EN "TO"
+#define STR_MESH_K_WRITE_EN "WRITE"
+#define STR_MESH_K_ONE_EN "THIS"
+#define STR_MESH_K_ALL_EN "ALL"
+#define STR_MESH_K_STOP_EN "STOP"
+#define STR_MESH_K_CONNECT_EN "CONNECT"
+#define STR_MESH_K_SETUP_EN "SETUP"
 #define STR_NAV_DIGI_CUBESAT_EN "CUBESAT"
 #define STR_NAV_DIGI_CUBESAT_WHAT_EN "1200 bps satellite telemetry (card app)"
 #define STR_NAV_DIGI_P25TRUNK_EN "P25 TRUNK"
@@ -11008,6 +11116,60 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_ROUTE_WHAT",
     "NAV_DIGI_DXC",
     "NAV_DIGI_DXC_WHAT",
+    "NAV_DIGI_MESH",
+    "NAV_DIGI_MESH_WHAT",
+    "MESH_CHANNEL_N",
+    "MESH_CHANNEL",
+    "MESH_NODE",
+    "MESH_PERSON",
+    "MESH_REPEATER",
+    "MESH_ROOM",
+    "MESH_SENSOR",
+    "MESH_ADDRESS_SAVED",
+    "MESH_BAD_ADDRESS",
+    "MESH_NO_TIME",
+    "MESH_TOO_LONG",
+    "MESH_ONE_AT_A_TIME",
+    "MESH_NOT_SENT",
+    "MESH_KBD_TEXT",
+    "MESH_KBD_ADDRESS",
+    "MESH_NO_ADDRESS",
+    "MESH_NO_WIFI",
+    "MESH_CONNECT_FIRST",
+    "MESH_NOT_A_PERSON",
+    "MESH_NO_MESSAGES",
+    "MESH_WHAT",
+    "MESH_SETUP_NOTE",
+    "MESH_BOARD_AT",
+    "MESH_CONNECTING",
+    "MESH_CLOSED",
+    "MESH_ERR",
+    "MESH_NO_ANSWER",
+    "MESH_NOT_IT",
+    "MESH_NO_WORK",
+    "MESH_READY",
+    "MESH_TO_NONE",
+    "MESH_TO_LINE",
+    "MESH_S_QUEUED",
+    "MESH_S_SENT",
+    "MESH_S_CONFIRMED",
+    "MESH_S_REFUSED",
+    "MESH_S_UNSURE",
+    "MESH_NOT_KEPT",
+    "MESH_K_ADDRESS",
+    "MESH_K_AUTO_ON",
+    "MESH_K_AUTO_OFF",
+    "MESH_K_CLEAR",
+    "MESH_K_FORGET",
+    "MESH_K_DONE",
+    "MESH_K_MSGS",
+    "MESH_K_TO",
+    "MESH_K_WRITE",
+    "MESH_K_ONE",
+    "MESH_K_ALL",
+    "MESH_K_STOP",
+    "MESH_K_CONNECT",
+    "MESH_K_SETUP",
     "NAV_DIGI_CUBESAT",
     "NAV_DIGI_CUBESAT_WHAT",
     "NAV_DIGI_P25TRUNK",

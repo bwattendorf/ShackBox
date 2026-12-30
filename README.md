@@ -316,7 +316,8 @@ Beta.3 shipped seven (JS8, JT9, CW SKIM, WEFAX, XARA, HAMCLOCK, FREEDV);
 v1.0.0-rc.1 adds the rest: RTTY, PSK, Olivia, Hell, SSTV,
 NAVTEX, ACARS, SAT, FOX, AIS, POCSAG, dPMR, MORSE, WEATHER, ARDOP, WINLINK,
 WL GW, DSC, SELCAL, NWR SAME, ALE, CUBESAT, PACKET, WWV, P25 TRUNK, MAP,
-ROUTE, PROP, DX CLUSTER, AWARDS, MESSAGES, NETS and BEACONS. The tile
+ROUTE, PROP, DX CLUSTER, AWARDS, MESSAGES, NETS and BEACONS; v1.0.0-rc.3 adds
+MESHCORE. The tile
 starts the app, and EXIT comes back to the tiles; ShackBox itself, with
 FT8, WSPR, the hotspot and Wi-Fi's pages, does not run meanwhile. "ON
 RADIO" below was seen with the page inside ShackBox: **as a v1.0.0-rc.1 card app,

@@ -472,8 +472,23 @@ static void failures(size_t used0)
     CHECK_EQ(host_heap_used, used0);
 }
 
+/* an address in numbers needs no DNS server; anything else is a name */
+static void test_numeric(void)
+{
+    static const char *const names[] = { "1.2.3", "1.2.3.4.5", "1.2.3.256", "1.2.3.4x", "1..3.4", "1.2.3.", ".1.2.3",
+                                         "1.2.3.0004", "0.0.0.0", "a.b.c.d", "1.2.3.4:80", "" };
+    _u32 ip = 0;
+
+    CHECK(numeric("192.168.1.50", &ip) && ip == 0xC0A80132);
+    CHECK(numeric("255.255.255.255", &ip) && ip == 0xFFFFFFFF);
+    CHECK(numeric("10.0.0.1", &ip) && ip == 0x0A000001);
+    for (unsigned i = 0; i < sizeof names / sizeof names[0]; i++)
+        CHECK(!numeric(names[i], &ip));
+}
+
 int main(void)
 {
+    test_numeric();
     size_t used0 = host_heap_used;
 
     host_text_clear();

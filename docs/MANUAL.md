@@ -2286,7 +2286,7 @@ for the next):
 | 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA, WSPR, HELL, SSTV, NAVTEX, ACARS |
 | 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP, WINLINK, WL GW, PC TX, XARA, HOME |
 | 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX, HAMCLOCK, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
-| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS, WWV, CODE PLUG, TUNER |
+| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS, WWV, CODE PLUG, TUNER, MESHCORE |
 | 5 More decoders | JS8, JT9, CW SKIM, WEFAX, CUBESAT, PACKET, DSC, SELCAL, NWR SAME, ALE |
 | 6 Digital voice | FREEDV, dPMR, DR, RPT DIR, P25 TRUNK |
 | 7 Planning and awards | MAP, ROUTE, PROP, DX CLUSTER, AWARDS, MESSAGES, NETS, BEACONS |
@@ -3259,6 +3259,26 @@ telnet link and Wi-Fi have not run on a radio). The worked list for the
 needed marks is set by hand for now (the console, or a future link to the
 QSO log).
 
+#### MESHCORE
+
+DIGITAL > MESHCORE (page 4, Tools): messages on a MeshCore mesh, through **a
+LoRa board of your own** (a Heltec V3, say) on your Wi-Fi network. The board
+does all the radio work in its own band; the IC-705 never sends LoRa. A card
+app (`MESHCORE.BIN`).
+
+It starts **off**: press **SETUP**, then **ADDRESS**, and type the board's
+address on your network. Then **CONNECT**. **TO** picks a channel or a person,
+**WRITE** sends one message, and a touch on a message answers it. A message is
+sent once, when you send it, and never repeated by itself.
+
+- The link has no password: use it on your own network only.
+- The board serves one program at a time. Connecting here disconnects a phone
+  app on Wi-Fi, and a message read here leaves the board.
+- The last 50 messages are kept on the card.
+
+Status: **PC-tested, radio check pending**; no real board has been tried.
+More: [MESHCORE.md](MESHCORE.md).
+
 #### OLIVIA
 
 DIGITAL > OLIVIA: an Olivia receiver. Put the radio in USB; the decoded
@@ -3948,9 +3968,10 @@ from `\IC-705\IDS.BIN`, the DMR ID database, if you put one on the card)
 and keep the RX HISTORY. Their receive settings are at SET > DV Modes, your
 IDs at SET > DV My Station. Open705 reports their low-power transmit
 working into a dummy load; on ShackBox builds it has not been re-tested.
-**DMR works radio to radio only, not through a repeater yet.** ShackBox keeps
-its carrier on through both time slots, which on a repeater would cover the
-other slot's call. So with DUP- or DUP+, SPLIT to another frequency, or a
+**DMR works radio to radio only, not through a repeater yet.** On a repeater a
+radio must send in its own time slot alone, or it covers the other slot's call.
+That is built and computer-tested, but locked until it is measured on the
+bench. So with DUP- or DUP+, SPLIT to another frequency, or a
 repeater channel, a DMR key-up is refused: "DMR: not through a repeater yet".
 v1.0.0-rc.2 and older do **not** refuse it: please do not use them to transmit
 DMR on a repeater. Do not tune to a repeater's input by hand and transmit DMR

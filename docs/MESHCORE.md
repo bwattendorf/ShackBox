@@ -1,7 +1,8 @@
 # MeshCore through a board of your own
 
-Status: **the protocol library is built and PC-tested** (`crates/meshcore`)
-against a made-up board. No screen, no Wi-Fi connection and no real board yet.
+Status: **PC-tested, radio check pending.** The library (`crates/meshcore`), the
+link and the page (`MESHCORE.BIN`, `firmware/src/apps/meshcore`) are tested
+against a made-up board. No real board has been tried yet.
 
 A LoRa board (a Heltec V3, say) runs MeshCore's own companion firmware with
 Wi-Fi. The IC-705 connects to it over TCP on the same network and shows
@@ -29,11 +30,19 @@ nothing of F4JGF's `meshcore.c` was opened.
 - A text goes out only when the operator sends it. If the link breaks before
   the board answers, the radio says so and never sends it again by itself.
 
+## Use
+
+1. Put MeshCore's companion firmware with Wi-Fi on the board, and set the board
+   up with your network, as MeshCore describes.
+2. DIGITAL > MESHCORE > **SETUP** > **ADDRESS**: the board's address on your
+   network, and its port if it is not 5000.
+3. **CONNECT**. **AUTO** connects by itself when the page opens (OFF by default).
+4. **TO** picks a channel or a person, **WRITE** sends. A touch on a message
+   answers it. A repeater or a sensor takes no messages.
+
+The last 50 messages are kept in `\SHACKBOX\CONFIG\MESHMSG.TXT`; **CLEAR**
+removes them. The settings are in `MESH.TXT`; **FORGET** removes the address.
+
 ## Still to do
 
-1. A socket that stays open (`wifi/tcp_client.c` does one short exchange only),
-   for the card app; the C interface.
-2. The card app: channels, messages, nodes, SETUP (address, port, ON/OFF; OFF
-   by default). The port is chosen in the board's build: the user enters it.
-3. A row in `docs/SERVICES.md`.
-4. A real board.
+- A real board, on a radio.

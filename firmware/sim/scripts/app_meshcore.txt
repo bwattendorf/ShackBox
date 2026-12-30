@@ -1,0 +1,33 @@
+# MESHCORE.BIN (docs/MESHCORE.md): its page with the simulator's made-up
+# board (src/sim/fake_mesh.c). Nothing connects; every name is made up.
+#   src/build/sim/MESHCORE-sim -o OUT sim/scripts/app_meshcore.txt
+wait 1500
+shot mesh_1_messages.png
+# a message touched: its answer goes there
+ui touch 150 100
+wait 400
+shot mesh_2_reply.png
+# TO: the channels and the nodes
+ui touch 440 65
+wait 400
+shot mesh_3_to.png
+# a repeater takes no messages
+ui touch 120 185
+wait 400
+shot mesh_4_not_a_person.png
+# back, then SETUP
+ui touch 440 65
+wait 300
+ui touch 440 209
+wait 400
+shot mesh_5_setup.png
+# ADDRESS: the keyboard
+ui touch 440 65
+wait 500
+shot mesh_6_address.png
+ui key EXIT
+wait 300
+mesh
+wait 300
+ui key EXIT
+wait 800

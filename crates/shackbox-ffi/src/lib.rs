@@ -105,6 +105,7 @@ pub mod macro_if;
 pub mod map_if;
 pub mod mapfile_if;
 pub mod marschat_if;
+pub mod mesh_if;
 pub mod navtex_if;
 pub mod net_if;
 pub mod nwrsame_if;

@@ -888,6 +888,7 @@ dependencies = [
  "macros",
  "mapfile",
  "marschat",
+ "meshcore",
  "morse_trainer",
  "mqtt",
  "msk144",

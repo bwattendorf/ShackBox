@@ -46,6 +46,7 @@
 #define SDP_APP_OLIVIA  "OLIVIA.BIN"    /* Olivia */
 #define SDP_APP_WEATHER "WEATHER.BIN"   /* weather over Wi-Fi */
 #define SDP_APP_DXC     "DXC.BIN"       /* DX cluster spots over Wi-Fi (receive only) */
+#define SDP_APP_MESH    "MESHCORE.BIN"  /* APPS\MESHCORE.BIN: a MeshCore mesh through your own LoRa board (apps/meshcore) */
 #define SDP_APP_ARDOP   "ARDOP.BIN"     /* ARDOP */
 #define SDP_APP_WINLINK "WINLINK.BIN"   /* Winlink mail */
 #define SDP_APP_WLGW    "WLGW.BIN"      /* the Winlink gateway list */
@@ -171,6 +172,8 @@
 #define REFL_FILE       "REFLECT.CSV"   /* hs_card.c (app/refl_list.h): the hotspot's reflector host list, yours, read only */
 #define DVDIR_FILE      "DVDIR.BIN"     /* dvdir_card.c: DV GW SETUP's LIST, the network directory (docs/DVDIR_FORMAT.md, tools/dvdir_fetch.py), read only */
 #define DXC_FILE        "DXC.TXT"       /* dxc_ui.c (cfg_file.c): DX CLUSTER's server and filters, yours */
+#define MESH_FILE       "MESH.TXT"      /* mesh_ui.c (cfg_file.c): MESHCORE's board: its address */
+#define MESHMSG_FILE    "MESHMSG.TXT"   /* mesh_ui.c (cfg_file.c): MESHCORE's last messages */
 #define CUBESAT_CFG     "CUBESAT.TXT"   /* cubesat_rx.c: CUBESAT's settings, in CONFIG */
 #define CUBESAT_LOG     "CUBESAT.TXT"   /* cubesat_rx.c: the frames heard, in LOGS, private; CUBESAT.OLD the older part */
 #define CUBESAT_LOG_OLD "CUBESAT.OLD"
@@ -384,6 +387,8 @@ enum sdp_file {
     SDF_LOOKUP_TXT,                     /* LOOKUP.TXT, CONFIG, new (the call look-up's logins) */
     SDF_MENU,                           /* MENU.TXT, CONFIG, new (your own MENU: menu_card.c) */
     SDF_TRANSVERT,                      /* XVERT.CSV, CONFIG, new (your transverters: xvert_ui.c) */
+    SDF_MESH,                           /* MESH.TXT, CONFIG, new (MESHCORE's board) */
+    SDF_MESHMSG,                        /* MESHMSG.TXT, CONFIG, new (MESHCORE's last messages) */
     SDF_FILES
 };
 

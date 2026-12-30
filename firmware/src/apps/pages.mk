@@ -11,7 +11,7 @@
 # the AMBE+2 decoder (apps/kit/kit_voice.c)
 KIT_VOICE_SRC := vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder/ambe_parms.c vocoder/ambe_tables.c \
                  vocoder/ambe_dstar_tables.c vocoder/vmath.c vocoder/voc_up6.c
-PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW PROP ROUTE DXC CUBESAT P25TRUNK PACKET AWARDS LOG MESSAGES NETS WWV BEACONS SELCAL DSC LOGSEND
+PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW PROP ROUTE DXC MESHCORE CUBESAT P25TRUNK PACKET AWARDS LOG MESSAGES NETS WWV BEACONS SELCAL DSC LOGSEND
 
 # MESSAGES.BIN (apps/messages): the ARRL radiogram and ICS-213 forms, built
 # and read with the library (shackbox_traffic.h); it writes forms to the
@@ -99,6 +99,11 @@ PROP_PAGE := apps/prop/prop_app.c apps/prop/prop_ui.c
 # TCP stream (wifi/tcp_stream.c); it sends the login, and SPOT ME when asked.
 DXC_PAGE := apps/dxc/dxc_app.c apps/dxc/dxc_ui.c apps/dxc/dxc_net.c apps/dxc/dxc_cfg.c apps/dxc/dxc_act.c app/pota.c \
             app/cfg_file.c wifi/tcp_stream.c $(KIT_WIFI_SRC)
+# MESHCORE: a MeshCore mesh through the operator's own LoRa board on their
+# network (apps/meshcore, crates/meshcore, docs/MESHCORE.md); nothing on the air
+# from this radio. dxc_cfg.c: a host name's check.
+MESHCORE_PAGE := apps/meshcore/mesh_app.c apps/meshcore/mesh_ui.c apps/meshcore/mesh_net.c apps/meshcore/mesh_card.c apps/dxc/dxc_cfg.c \
+                 app/maiden.c app/cfg_file.c wifi/tcp_stream.c $(KIT_WIFI_SRC)
 
 # Winlink's files (WINLINK.BIN's and WLGW.BIN's): the mail on the card, a
 # session, the gateway list
@@ -224,4 +229,4 @@ MESSAGES_CALLS := msg_ui_build,msg_ui_update,msg_ui_closed
 
 # where the moved pages' headers are, for them, dig_cfg.c (the settings all
 # of them share), the tests and the simulator
-PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/prop -Iwifi -Iapps/route -Iapps/dxc -Iapps/cubesat -Iapps/p25trunk -Iapps/packet -Iapps/awards -Iapps/log -Iapps/nets -Iapps/wwv -Iapps/selcal -Iapps/dsc -Iapps/logsend
+PAGE_INC := -Iapps/kit -Iapps/meshcore -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/prop -Iwifi -Iapps/route -Iapps/dxc -Iapps/cubesat -Iapps/p25trunk -Iapps/packet -Iapps/awards -Iapps/log -Iapps/nets -Iapps/wwv -Iapps/selcal -Iapps/dsc -Iapps/logsend

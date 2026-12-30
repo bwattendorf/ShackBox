@@ -76,6 +76,8 @@ static const struct {
     [SDF_ROUTE_GPX] = { ROUTE_FILE,  SDP_CONFIG, 1 },
     [SDF_ROUTE_WPT] = { ROUTEW_FILE, SDP_CONFIG, 1 },
     [SDF_DXC]     = { DXC_FILE,      SDP_CONFIG, 0 },
+    [SDF_MESH]    = { MESH_FILE,     SDP_CONFIG, 0 },
+    [SDF_MESHMSG] = { MESHMSG_FILE,  SDP_CONFIG, 0 },
     [SDF_NETS]    = { NETS_FILE,     SDP_CONFIG, 0 },
     [SDF_NETVOICE] = { NETVOICE_FILE, SDP_CONFIG, 0 },
     [SDF_ALLSTAR] = { ALLSTAR_FILE,  SDP_CONFIG, 0 },

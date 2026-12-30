@@ -189,6 +189,17 @@ impl Client {
         &self.messages[..self.n_messages]
     }
 
+    /// A message kept from an earlier run, the oldest first.
+    pub fn restore(&mut self, m: Message) {
+        self.add(m);
+    }
+
+    /// The messages forgotten.
+    pub fn clear(&mut self) {
+        self.n_messages = 0;
+        self.changes += 1;
+    }
+
     pub fn node(&self, key: &Key) -> Option<&Node> {
         self.nodes().iter().find(|n| n.key == *key)
     }

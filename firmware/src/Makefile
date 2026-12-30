@@ -1298,6 +1298,11 @@ export TEST_SRC_kit_status := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(L
 # test_app_cmd: the console's "app" (app/app_cmd.c), its words to a launch block
 TESTS += app_cmd
 export TEST_SRC_app_cmd := app/band_cmd.c lib/launch.c lib/launch_cp.c lib/app_image.c
+# test_mesh: MESHCORE.BIN's files and link (apps/meshcore) with the library's PC
+# build and a made-up board
+TESTS += mesh
+MESH_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_mesh_work_init' && echo $(SBX_MODES_HOST_LIB)))
+export TEST_SRC_mesh := $(if $(MESH_HOST_LIB),-Iapps/meshcore -Iapps/dxc -Iwifi $(MESH_HOST_LIB) -lpthread -ldl,-DMESH_NO_LIB)
 # test_dxc_cfg: the DX CLUSTER app's DXC.TXT settings (apps/dxc/dxc_cfg.c,
 # #included): parsing, the host guard and the writer
 TESTS += dxc_cfg

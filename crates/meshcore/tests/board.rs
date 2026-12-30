@@ -305,3 +305,24 @@ fn wrong_port_and_rubbish() {
     }
     assert_eq!(c.link, Link::Ready);
 }
+
+#[test]
+fn kept_messages() {
+    let (mut c, _, _) = ready();
+    let first = meshcore::Message {
+        mine: false,
+        with: Target::Channel(1),
+        snr4: Some(-9),
+        time: 7,
+        text: meshcore::Text::from_wire(b"old one"),
+    };
+    c.restore(first);
+    assert_eq!(c.messages(), [first]);
+    c.clear();
+    assert!(c.messages().is_empty());
+    for i in 0..MESSAGES as u32 + 5 {
+        c.restore(meshcore::Message { time: i, ..first });
+    }
+    assert_eq!(c.messages().len(), MESSAGES);
+    assert_eq!(c.messages()[0].time, 5);
+}
