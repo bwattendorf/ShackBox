@@ -1031,7 +1031,7 @@ Donations do not unlock features or priority support.
     [Codeplugger](https://github.com/jimdawdy-hub/codeplugger) under the MIT
     licence: the Baofeng DM-32UV's file format and the layouts of repeater
     directories, for the code plug builder (rc.3).
-  - [N6MUD](https://github.com/n6mud) (Craig) shares a 10-band transmit
+  - N6MUD (Craig) shares a 10-band transmit
     equalizer under MIT
     ([705-ESSB-DSP](https://github.com/n6mud/705-ESSB-DSP)), the source of
     the N6MUD profile on the TX EQ page (rc.3, OFF until you turn it on).
@@ -1039,6 +1039,8 @@ Donations do not unlock features or priority support.
     tests rc.2 and the satellite page on the radio.
   - G7MEI (Peter) reported the weather page failing in the UK and the dark
     charging light.
+  - EA5SW (Jose) gave the transverter list's idea and its file format, from
+    their QO-100 app (rc.3).
 - **No GPL code** is used or copied: the modes are written from published
   specifications, not from Dire Wolf, fldigi, WSJT-X, JS8Call, slowrx or other
   GPL programs. **No Icom code** is included.

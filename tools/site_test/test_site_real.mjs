@@ -82,6 +82,10 @@ for (const n of ['BOOT.BIN', 'APP.BIN', 'DSPPROG.BIN', 'WORLD.MAP', 'FPGATEST.BI
 // the release's apps, sorted, after the card files (card.js loadRelease, shackbox_setup.release_files)
 const apps = Object.keys(rel).filter((n) => n.startsWith('IC-705/APPS/') && !n.endsWith('/')).sort();
 for (const n of apps) release.files[n.slice('IC-705/'.length)] = new Uint8Array(rel[n]);
+// the packet BBS's adventures and their licence (card.js GAMES), since rc.3
+for (const n of Object.keys(rel).filter((k) => k.startsWith('IC-705/BBS/') && !k.endsWith('/')).sort()) {
+  release.files[n.slice('IC-705/'.length)] = new Uint8Array(rel[n]);
+}
 console.log(`apps in the release: ${apps.length ? apps.join(', ') : 'none'}`);
 
 let checks = 0, failed = 0;
