@@ -3656,6 +3656,24 @@ Status: **PC-tested**, on WSJT-X's sample recordings of real stations too;
 - In both, MAIN tunes, MULTI goes back through the last 50 messages and
   **CLEAR** empties the list.
 
+#### DOOM (card app under the GPL, a game)
+
+The 1993 game, a program of its own like the two above and under the GPL-2.
+It never keys the radio, has no sound, and stops the radio's receive page
+while it runs. Status: **PC-tested**; **radio check pending**.
+
+It needs the game's data, a WAD file, which is not in the download. Put it on
+the card in `\SHACKBOX\APPDATA\DOOM\` as `DOOM.WAD`, `DOOM2.WAD` or `DOOM1.WAD`
+(your own copy or the shareware), or the free
+[Freedoom](https://freedoom.github.io) renamed to `FREEDM1.WAD` or
+`FREEDM2.WAD`. It takes some seconds to load.
+
+- MAIN turns, MULTI changes the weapon, its push opens doors.
+- **RUN** walks on until you touch it again. **BACK**, **< STEP**, **STEP >**,
+  **FIRE**, **OPEN** and **WEAPON** do what they say.
+- **MENU**: new game, save, load, quit. A saved game is named by its map.
+- Console: `doom`.
+
 #### CUBESAT (card app, receive only)
 
 A card app, started from DIGITAL > APPS (or its tile in DIGITAL's
@@ -3760,6 +3778,7 @@ otherwise. **Every transmit feature is open once Transmit is ON, and has not bee
 | FST4 | FST4-60 weak-signal receive (GPL) | **Receive only** |
 | MSK144 | MSK144 meteor-scatter receive (GPL) | **Receive only** |
 | PSK | PSK31 / PSK63 receive | **Receive only** |
+| DOOM | the game (GPL); needs your own WAD file | Never keys the radio |
 | DPMR | dPMR calls heard | **Receive only** |
 | SAT | satellite passes: list, sky plot, Doppler-tuned downlink | **Receive only** in this release |
 | FOX | fox hunting, the hound's side (signal-strength trail) | **Receive only** |

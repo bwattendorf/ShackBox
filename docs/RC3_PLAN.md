@@ -129,7 +129,7 @@ DMR through a repeater; satellite transmit (#27); VDL2; MeshCore; MSK144;
 HamClock web page (#25); where your signal went (#24); POTA/SOTA spots (waits
 for their yes); ISB transmit; FST4 app (GPL-3 from
 WSJT-X: a card app of its own in the normal card download, its source in its
-own public repository, named in the open source statement; Bruce 2026-12-28); Japanese firmware 1.41; analog bridge; RS-BA1; Doom.
+own public repository, named in the open source statement; Bruce 2026-12-28); Japanese firmware 1.41; analog bridge; RS-BA1. (Doom: built 2026-12-30, its own GPL app.)
 
 ## E. Bench list for Bruce
 

@@ -144,7 +144,7 @@ def main():
             ok("%s  IC-705/APPS/XARA.BIN\n" % hashlib.sha256(xara.read_bytes()).hexdigest()
                in zf.read("ShackBox-0.4.1/SHA256SUMS.txt").decode(), "--app: its SHA256SUMS.txt line")
         # a GPL app brings its licence and where its source is, and does not go out without them
-        for leaf in ("FST4.BIN", "MSK144.BIN"):
+        for leaf in ("DOOM.BIN", "FST4.BIN", "MSK144.BIN"):
             app = write(root / "gpl" / leaf, app_bytes(20000))
             with using(card, tools, docs, readme):
                 status, err = run(["--version", "0.4.3", "--out", str(out), "--app", str(app)])
@@ -153,12 +153,14 @@ def main():
             if z.is_file():
                 zf = zipfile.ZipFile(z)
                 ok(release.GPL_APPS["APPS/" + leaf].encode() in zf.read("ShackBox-0.4.3/GPL-APPS.txt"), leaf + ": its source")
-                ok(b"END OF TERMS AND CONDITIONS" in zf.read("ShackBox-0.4.3/COPYING-GPL-3.txt"), leaf + ": the whole GPL")
+                for v in "23":
+                    ok(b"END OF TERMS AND CONDITIONS" in zf.read("ShackBox-0.4.3/COPYING-GPL-%s.txt" % v), leaf + ": the whole GPL " + v)
                 z.unlink()
             item = ("APPS/" + leaf, app, True)
             refused(good + [item], leaf + " without its licence", "under the GPL")
             bare = write(root / "gpl/GPL-APPS.txt", b"nothing about it\n")
-            refused(good + [item, ("GPL-APPS.txt", bare, False), ("COPYING-GPL-3.txt", release.GPL_DOCS["COPYING-GPL-3.txt"], False)],
+            refused(good + [item, ("GPL-APPS.txt", bare, False)]
+                    + [(n, p, False) for n, p in release.GPL_DOCS.items() if n != "GPL-APPS.txt"],
                     leaf + " without its source", "does not say where its source is")
         with using(card, tools, docs, readme):
             run(["--version", "0.4.4", "--out", str(out)])

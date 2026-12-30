@@ -23,7 +23,7 @@ outputs and puts in the archive only what ShackBox may pass on
     tools/dsp_split.py, tools/decoder/                 to make FPGA.BIN from your own package
     tools/hook/make_dat.py, tools/hook/hook.bin        to make 705SDB40.dat from your own package
     README-INSTALL.txt, THIRD_PARTY_NOTICES.txt, LICENSE.txt, SHA256SUMS.txt
-    GPL-APPS.txt, COPYING-GPL-3.txt                    only with a GPL app (GPL_APPS): its source and licence
+    GPL-APPS.txt, COPYING-GPL-2.txt, COPYING-GPL-3.txt only with a GPL app (GPL_APPS): its source and licence
 
 It refuses, and writes no archive, if any input is Icom's or made from
 Icom's firmware: FPGA.BIN, an update package (.dat, or anything with the
@@ -126,11 +126,13 @@ README = REPO / "docs" / "README-INSTALL.txt"
 # Card apps under the GPL, programs of their own from their own public repositories (Bruce, 2026-12-28
 # and 12-30): with one of them in the archive go the licence's text and where the source is
 GPL_APPS = {
+    "APPS/DOOM.BIN": "https://github.com/bwattendorf/ShackBox-DOOM",
     "APPS/FST4.BIN": "https://github.com/bwattendorf/ShackBox-FST4",
     "APPS/MSK144.BIN": "https://github.com/bwattendorf/ShackBox-MSK144",
 }
 GPL_DOCS = {
     "GPL-APPS.txt": REPO / "GPL-APPS.txt",
+    "COPYING-GPL-2.txt": REPO / "COPYING-GPL-2.txt",
     "COPYING-GPL-3.txt": REPO / "COPYING-GPL-3.txt",
 }
 

@@ -1,20 +1,28 @@
 GPL apps in this download
 =========================
 
-Two of the apps in IC-705/APPS are programs of their own, not parts of
-ShackBox, under a licence of their own: the GNU General Public License,
-version 3 (the whole text: COPYING-GPL-3.txt). Everybody may use, copy,
-change and pass them on under that licence, and gets their full source here:
+Three of the apps in IC-705/APPS are programs of their own, not parts of
+ShackBox, under a licence of their own: the GNU General Public License.
+Everybody may use, copy, change and pass them on under that licence, and gets
+their full source here:
 
-  FST4.BIN     FST4-60 receiver
+  FST4.BIN     FST4-60 receiver, GPL version 3 (COPYING-GPL-3.txt)
                https://github.com/bwattendorf/ShackBox-FST4
-  MSK144.BIN   MSK144 (meteor scatter) receiver
+  MSK144.BIN   MSK144 (meteor scatter) receiver, GPL version 3
                https://github.com/bwattendorf/ShackBox-MSK144
+  DOOM.BIN     the game Doom, GPL version 2 (COPYING-GPL-2.txt)
+               https://github.com/bwattendorf/ShackBox-DOOM
 
-Both are made from WSJT-X by Joe Taylor K1JT, Steve Franke K9AN, Bill
-Somerville G4WJS and the WSJT Development Group (https://wsjt.sourceforge.io/),
-who do not endorse them. They come WITHOUT ANY WARRANTY. Both only receive.
+FST4 and MSK144 are made from WSJT-X by Joe Taylor K1JT, Steve Franke K9AN,
+Bill Somerville G4WJS and the WSJT Development Group
+(https://wsjt.sourceforge.io/). Both only receive.
+
+DOOM is made from doomgeneric by ozkl and Chocolate Doom by Simon Howard and
+others, Copyright (C) 1993-1996 id Software, Inc. and 2005-2014 Simon Howard.
+The game's data (a WAD file) is not in this download: use your own.
+
+None of them endorses these apps. They come WITHOUT ANY WARRANTY.
 
 They share this download with ShackBox and nothing else: ShackBox itself runs
 without them, and its own licences (LICENSE.txt, THIRD_PARTY_NOTICES.txt) do
-not change. Delete the two files from the card if you do not want them.
+not change. Delete the three files from the card if you do not want them.

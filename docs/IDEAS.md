@@ -2900,6 +2900,12 @@ their dates and commits as recorded.
     and `sdk.py build` refuses that, rightly, for the page's task;
   - sound out, for later.
 
+- **Built 2026-12-30** as DOOM.BIN, from its own public repository
+  ([ShackBox-DOOM](https://github.com/bwattendorf/ShackBox-DOOM), GPL-2), in the
+  card download with the licence and the source's address (Bruce's yes,
+  2026-12-30). PC-tested with Freedoom phase 1: new game, walking, save, load,
+  quit. No sound. On a radio still to see: its speed and how long a WAD loads.
+
 ### Repeater offset presets (Bruce, 2026-12-27, agreed for rc.3)
 
 - SET > Function > Duplex Offset opens with the band's usual offsets as keys
