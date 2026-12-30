@@ -2763,11 +2763,12 @@ def main():
     ok(start != "" and re.search(entry, start) is None,
        "dstar_tx_start() asks for no transmission (the PTT keyed already)")
     # Transverters (#158): tx_guard holds or limits, for every source and
-    # power; the page and its engine ask for no transmission; ships locked
+    # power; the page and its engine ask for no transmission; ships open
+    # since its bench (2026-12-30: both ways, the limits, the power cap)
     xvs = "".join(strip_comments((root / n).read_text(encoding="utf-8")) for n in ("app/xvert.c", "app/xvert_run.c", "app/xvert_ui.c"))
     ok(re.search(entry, xvs) is None and "gen_tx" not in xvs, "the transverter's files ask for no transmission")
-    ok(re.search(r"#define XVERT_TX_BENCHED 0\b", (root / "app/xvert_run.h").read_text(encoding="utf-8")) is not None,
-       "transmitting through a transverter ships locked")
+    ok(re.search(r"#define XVERT_TX_BENCHED 1\b", (root / "app/xvert_run.h").read_text(encoding="utf-8")) is not None,
+       "transmitting through a transverter: open since its bench")
     xr = strip_comments((root / "app/xvert_run.c").read_text(encoding="utf-8"))
     ap = body(xr, "apply")
     ok(0 <= ap.find("tx_guard_xvert(TXG_XV_HOLD") < ap.find("txfreq_set_split_hz(") < ap.find("if (now.max_pct && !xvert_run_tx_locked())")
@@ -3027,6 +3028,7 @@ def main():
     ok("hotspot_fm = on == 1;" in body(guard, "tx_guard_set_hotspot_fm") and
        "return hotspot_fm == 1;" in body(guard, "tx_guard_hotspot_fm") and
        re.search(r"hotspot_fm = 0;", body(guard, "tx_guard_init")) is not None, "tx_guard.c: FM OUT's switch, exactly 1, 0 at the start")
+    ok(re.search(r"#define HS_FM_OUT_BENCHED 1\b", (root / "app/hotspot_tx.h").read_text()) is not None, "hotspot_tx.h: FM OUT open since its bench")
     ok(re.findall(r"tx_guard_set_hotspot_fm\(([^;]*)\);", hsc) == ["0", "cfg.fm_unlocked == 1"], "hotspot.c: the switch on only with the lock open")
     for q, s2 in files.items():
         r2 = q.relative_to(root).as_posix()
@@ -3578,18 +3580,18 @@ def main():
                  r"if\s*\(radio\.mode == RADIO_LSB \|\| radio\.mode == RADIO_USB\)\s*eq_words\(\);\s*\}", ton) is not None
        and len(re.findall(r"\beq_words\(", radio)) == 2,
        "radio.c tx_on(): the 6F, 6A and (SSB) 5E words to our SHARC program only, at key-up")
-    # TX EQ (#165) is not measured yet: the DSP hears OFF, and the 4 and
-    # 5 kHz TX bandwidths are not offered
+    # TX EQ (#165), CESSB and the 4 and 5 kHz TX bandwidths: open since
+    # their bench (2026-12-30), each still behind its one line
     eq = (root / "drivers/tx_eq.h").read_text()
-    ok("#define TX_EQ_BENCHED 0" in eq and "TX_EQ_BENCHED" not in (root / "Makefile").read_text(),
-       "drivers/tx_eq.h: TX EQ waits for the dummy load")
+    ok("#define TX_EQ_BENCHED 1" in eq and "TX_EQ_BENCHED" not in (root / "Makefile").read_text(),
+       "drivers/tx_eq.h: TX EQ open since its bench")
     ok(re.search(r"if\s*\(!TX_EQ_BENCHED \|\| !e->on\)\s*return 1;", strip_comments((root / "drivers/tx_eq.c").read_text()))
-       is not None, "drivers/tx_eq.c tx_eq_words(): OFF until then")
-    ok("#define TX_CESSB_BENCHED 0" in eq and "return TX_CESSB_BENCHED && on ? 0x200 : 0;" in (root / "drivers/tx_eq.c").read_text(),
-       "drivers/tx_eq.h: CESSB waits for the dummy load")
+       is not None, "drivers/tx_eq.c tx_eq_words(): OFF with the line at 0")
+    ok("#define TX_CESSB_BENCHED 1" in eq and "return TX_CESSB_BENCHED && on ? 0x200 : 0;" in (root / "drivers/tx_eq.c").read_text(),
+       "drivers/tx_eq.h: CESSB open since its bench")
     ok((root / "drivers/radio.c").read_text().count("tx_cessb_bit(tx_cessb_on)") == 1, "radio.c: CESSB's bit through its lock only")
     ok("(TX_EQ_BENCHED ? PASSBAND_TBW_5K : PASSBAND_TBW_NAR)" in (root / "app/voice_set.c").read_text(),
-       "app/voice_set.c: no 4 or 5 kHz TX bandwidth until then")
+       "app/voice_set.c: the 4 and 5 kHz TX bandwidths with TX EQ alone")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel != "drivers/radio.c" and "sim" not in p.parts:

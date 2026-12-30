@@ -1399,7 +1399,7 @@ The rows, top to bottom:
 | **USB Audio** | The receive audio to the PC, OFF by default ([USB audio](#usb-audio)) | PC-tested, radio check pending |
 | **Web PTT** | A PTT key on the web page, OFF by default and at every start; leave it OFF ([Web PTT](#web-ptt)) | Transmit: bench only |
 | **PSKReporter** | Reports the stations your decoders hear to the PSKReporter map over Wi-Fi, OFF by default ([PSKReporter](#pskreporter)) | PC-tested, radio check pending |
-| **Transverter** | Picks a transverter from your list on the card (`\SHACKBOX\CONFIG\XVERT.CSV`, at most 8). The radio tunes to its receive frequency, and the line above the large digits shows the frequency on the air. **Receive only:** with a transverter on, the radio does not transmit; that is locked until its bench check. OFF puts Split and DUP back: **disconnect the transverter first**, for the radio has its full power again. The file's format: [TRANSVERTERS.md](../firmware/docs/TRANSVERTERS.md). The idea is Jose EA5SW's | PC-tested, radio check pending |
+| **Transverter** | Picks a transverter from your list on the card (`\SHACKBOX\CONFIG\XVERT.CSV`, at most 8). The radio tunes to its receive frequency, and the line above the large digits shows the frequency on the air. Transmitting stays inside the file's limits and its power cap; a restart holds it until you touch ACCEPT again. OFF puts Split and DUP back: **disconnect the transverter first**, for the radio has its full power again. The file's format: [TRANSVERTERS.md](../firmware/docs/TRANSVERTERS.md). The idea is Jose EA5SW's | PC-tested, radio check pending |
 | **Heard Map** | Draws on the CLOCK map the stations that reported your call to wspr.live and PSKReporter in the last 2 hours, OFF by default. Needs Wi-Fi, your call and locator, the time, and SET > WLAN Set > Root certificates ON. Each site is asked every 5 minutes at most, less often after a failure; only your call is sent. **HEARD** on the CLOCK page lists them: call, grid, band, signal, distance and how long ago; touch one for its page. The lines are also on [HamClock in your browser](#hamclock-in-your-browser), and HAMCLOCK draws the last ones kept on the card | PC-tested, radio check pending |
 | **Call Lookup** | LOOK UP on a station's page asks QRZ, then HamQTH, with your own login, OFF by default ([The station page](#who-is-this-station)) | PC-tested, radio check pending |
 | **Lookup Logins** | Your QRZ and HamQTH user names and passwords for Call Lookup, typed on the radio and kept in `LOOKUP.TXT` on the card; the page says only whether each is saved | PC-tested, radio check pending |
@@ -2204,9 +2204,13 @@ duplex: one call at a time.
     TSQL or DTCS, and the same tone in the handheld; turn RELAY and XCODE
     ON. The page says what is still missing. A talk is 3 minutes at most.
     You are responsible for what goes to the network under your call, so use
-    a tone and a frequency nobody else uses. This only receives: you hear
-    the network on the radio's speaker, not yet on the handheld. OFF by
+    a tone and a frequency nobody else uses. OFF by
     default. **PC-tested, radio check pending.**
+  - To hear the network **on the FM handheld**: SETUP's TX MODE **FM** (it is
+    offered while XCODE is ON) and RF TX ON. **This transmits.** The radio sends
+    your call sign in Morse after the first call, then every five minutes or so. Simplex
+    only, RF MODE FIXED, and never with AllStarLink or EchoLink on.
+    **Bench checked (2026-12-30)**; not yet heard on a handheld.
 - **TERM** (Network Terminal) talks to the linked network on the radio's
   own microphone, never on the air.
 

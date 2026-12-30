@@ -1,5 +1,5 @@
 /* TX EQ's settings, profiles and words (drivers/tx_eq.c), built as after the
- * bench (TX_EQ_BENCHED 1) and as it ships before it (0). */
+ * bench (TX_EQ_BENCHED 1, as it ships since 2026-12-30). */
 #include <stdio.h>
 #include <string.h>
 #include "host.h"
@@ -11,8 +11,8 @@
 int main(void)
 {
     /* CESSB: a lock of its own, not the equaliser's */
-    CHECK_EQ(TX_CESSB_BENCHED, 0);
-    CHECK_EQ(tx_cessb_bit(1), 0);
+    CHECK_EQ(TX_CESSB_BENCHED, 1);              /* open since its bench, 2026-12-30 */
+    CHECK_EQ(tx_cessb_bit(1), 0x200);
     CHECK_EQ(tx_cessb_bit(0), 0);
 
     struct settings s;

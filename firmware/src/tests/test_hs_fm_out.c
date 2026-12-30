@@ -1,5 +1,5 @@
 /* hs_fm_out.c and FM OUT's way through hs_core.c and hs_air.c: locked unless
- * BOTH bench locks are open, refused in AUTO, with a shift, with AllStarLink
+ * BOTH locks are open, refused in AUTO, with a shift, with AllStarLink
  * or EchoLink on, or with no call sign; the sound: silence first, the voice
  * at an even level, never over the roof, no gap left unfilled; the call sign
  * in Morse at the end, once in five minutes, and before the time asked for
@@ -88,8 +88,9 @@ static void test_locks(void)
 {
     struct hs_cfg c = cfg();
 
-    CHECK_EQ(HS_FM_OUT_BENCHED, 0);
+    CHECK_EQ(HS_FM_OUT_BENCHED, 1);             /* open since its bench, 2026-12-30 */
     CHECK_EQ(hotspot_fm_unlocked(), HS_FM_OUT_BENCHED);
+    CHECK_EQ(hotspot_fm_unlock(0, 0), 0);
     CHECK_EQ(hotspot_fm_unlock(1, 0), -1);
     CHECK_EQ(hotspot_fm_unlock(1, 2), -1);
     CHECK_EQ(hotspot_fm_unlocked(), 0);

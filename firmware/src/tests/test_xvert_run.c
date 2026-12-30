@@ -71,7 +71,8 @@ int main(void)
     char t[40];
 
     CHECK_EQ(xvert_parse(csv, sizeof csv - 1, l, &bad, &why), 4);
-    CHECK_EQ(XVERT_TX_BENCHED, 0);              /* as it ships */
+    CHECK_EQ(XVERT_TX_BENCHED, 0);              /* built locked (Makefile), so both ways are seen; it ships open since
+                                                   its bench, 2026-12-30 (tools/test_tx_paths.py) */
 
     ready();
     CHECK_EQ(tx_guard_freq(144200000, RADIO_USB, 0), TXG_OK);

@@ -592,15 +592,17 @@ static void test_wfm_tbw(void)
         s.vs_wfm_mono = (uint8_t)v;
         s.vs_ssb_tbw = (uint8_t)v;
         CHECK_EQ(voice_set_wfm_mono(&s), v == VOICE_WFM_MONO);
-        CHECK_EQ(voice_set_tbw(&s), v >= 1 && v <= 3 ? v - 1 : PASSBAND_TBW_MID);
+        CHECK_EQ(voice_set_tbw(&s), v >= 1 && v <= 5 ? v - 1 : PASSBAND_TBW_MID);
     }
     CHECK_EQ(voice_set_next_tbw(PASSBAND_TBW_WIDE), PASSBAND_TBW_MID);
     CHECK_EQ(voice_set_next_tbw(PASSBAND_TBW_MID), PASSBAND_TBW_NAR);
-    CHECK_EQ(voice_set_next_tbw(PASSBAND_TBW_NAR), PASSBAND_TBW_WIDE);
+    CHECK_EQ(voice_set_next_tbw(PASSBAND_TBW_NAR), PASSBAND_TBW_4K);    /* offered since TX EQ's bench */
+    CHECK_EQ(voice_set_next_tbw(PASSBAND_TBW_4K), PASSBAND_TBW_5K);
+    CHECK_EQ(voice_set_next_tbw(PASSBAND_TBW_5K), PASSBAND_TBW_WIDE);
     CHECK_EQ(voice_set_next_tbw(7), PASSBAND_TBW_NAR);
     /* a request out of range changes nothing */
     memset(&s, 0, sizeof s);
-    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_TBW, 0, PASSBAND_TBW_NAR + 1), &m), 0);
+    CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_TBW, 0, PASSBAND_TBW_5K + 1), &m), 0);
     CHECK_EQ(s.vs_ssb_tbw, 0);
     CHECK_EQ(voice_set_take(&s, VOICE_REQ(VOICE_REQ_WFM_MONO, 0, 5), &m), 1);
     CHECK_EQ(s.vs_wfm_mono, 0);         /* anything but MONO: stereo */

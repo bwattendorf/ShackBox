@@ -6,7 +6,7 @@
  * It shapes the audio only: the TX bandwidth's filter, the ALC's limiter and
  * tx_guard come after it and are unchanged. Nothing here keys.
  *
- * TX_EQ_BENCHED 0: not yet measured into a dummy load, so tx_eq_words gives
+ * TX_EQ_BENCHED 1 since its bench (2026-12-30). At 0 tx_eq_words gives
  * the OFF word whatever the page says, and the 4 and 5 kHz TX bandwidths are
  * not offered (app/voice_set.c). */
 #ifndef TX_EQ_H
@@ -14,14 +14,14 @@
 #include <stdint.h>
 
 #ifndef TX_EQ_BENCHED
-#define TX_EQ_BENCHED 0
+#define TX_EQ_BENCHED 1
 #endif
 
 /* Controlled-envelope SSB (dsp/cessb.h): more average power at the same peak.
- * TX_CESSB_BENCHED 0: not yet measured into a dummy load: its bit is never
+ * TX_CESSB_BENCHED 1 since its bench (2026-12-30). At 0 its bit is never
  * sent, whatever the page says. */
 #ifndef TX_CESSB_BENCHED
-#define TX_CESSB_BENCHED 0
+#define TX_CESSB_BENCHED 1
 #endif
 extern volatile int tx_cessb_on;        /* the page's; settings.h tx_cessb 1 */
 int tx_cessb_bit(int on);               /* the 6A word's bit 9, or 0 */

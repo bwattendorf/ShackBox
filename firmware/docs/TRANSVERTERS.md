@@ -1,7 +1,7 @@
 # Transverters (#158)
 
-Status: **receive is built and PC-tested, transmitting is locked.** Not yet
-tried on a radio.
+Status: **built, PC-tested, and checked on the bench without a transverter**
+(2026-12-30). Not yet tried with a real transverter.
 
 The idea, the file format and the two QO-100 examples are Jose EA5SW's, from
 the QO-100 app sent to us, used under the MIT licence with thanks. The code is
@@ -39,9 +39,8 @@ QO-100-2R-70T,A,B,144500000,10345000000,0,432500000,430000000,440000000,19680000
 
 ## Transmit
 
-Locked: `XVERT_TX_BENCHED` 0 (src/app/xvert_run.h). With a transverter on,
-nothing keys, whoever asks. `xvert unlock` on the USB console opens it for the
-bench, not saved. Then `tx_guard`, at every key-up and while on the air:
+Open since its bench: `XVERT_TX_BENCHED` 1 (src/app/xvert_run.h). `tx_guard`,
+at every key-up and while on the air:
 
 - lets out only an emission wholly inside `tx_if_min_hz`..`tx_if_max_hz`, so
   the receive frequency, another band, or a dial that leaves the limits is
@@ -53,12 +52,17 @@ After a restart, or in a card app, with one on: nothing transmits until the
 page has it again (ACCEPT) or it is turned OFF. The radio cannot tell whether
 the transverter is still connected.
 
-Still to do, before the lock comes off:
+The bench (2026-12-30, 1 %, 50 dB attenuator, tinySA, the two QO-100 lines below):
 
-1. An effort-high review of the transmit side.
-2. Cross-band Split on the bench, dummy load, 1 %, both ways: the frequency and
-   which filter path is used.
-3. Limits, power cap, OFF and the hold after a restart, seen at the attenuator.
+- 432.500 in, 144.500 out: the carrier on 144.500, nothing on 432.500, harmonics
+  68 dB down or better, SWR 1.0; back in receive on 432.500.
+- 144.500 in, 432.000 out: the carrier on 432.000 at the level of a plain
+  70 cm key-up. (The line's `if_tx_hz` says 432.500; with `link_rx_tx` the
+  `duplex_hz` decides, and that is 432.000.)
+- The dial moved so that the transmit frequency leaves the limits: refused.
+- Max TX Power at 50 %: the ceiling 10 % with the transverter on, 50 % after OFF.
+- Open: the hold after a restart seen at the attenuator (PC-tested), and a
+  real transverter.
 
 ## Before transmitting into a transverter
 

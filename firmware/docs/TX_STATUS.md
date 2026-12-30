@@ -469,10 +469,8 @@ part is locked by a one-line switch at 0 until its check below passes.
 | `DV_SEND_BENCH_MEM` | src/app/dv_send.h | `dvtx unlock mem` | TXG_SRC_DVMEM: 22 s, 20 an hour, 5 s apart |
 | `DMR_RPT_TX_BENCHED` | src/modes/dmr_rptx.h | `dmrrpt unlock` | the PTT's (MIC, BT): DMR on a repeater channel, our time slot alone (DMR_REPEATER.md) |
 | `DPRS_TX_BENCHED` | src/app/dprs_tx.h | `dprs unlock` | none of its own: our position in the slow data of an over |
-| `TX_CESSB_BENCHED` | src/drivers/tx_eq.h | none | none of its own: SSB's envelope in the DSP (TX_AUDIO.md, "CESSB") |
 | `ISB_TX_BENCHED` | src/drivers/ssb_rx.h | `isb unlock` | none of its own: the voice sources in LSB and USB with ISB chosen (DSB_ISB.md) |
 | `KIT_UPLINK_BENCHED` | src/apps/kit/kit_uplink.h | `uplink unlock` (in SAT, 1 %) | none of its own: the PTT's, to a satellite's uplink (SAT_UPLINK.md) |
-| `XVERT_TX_BENCHED` | src/app/xvert_run.h | `xvert unlock` | every source while a transverter is on (TRANSVERTERS.md) |
 
 `dvtx` on the console lists each lock and, for each mode, what a PTT
 sends now. `dvtx lock X` locks again from anywhere.

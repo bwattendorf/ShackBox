@@ -6,10 +6,9 @@
  * power first (tx_guard_xvert). Off: SPLIT, Cross-band Split and DUP as
  * they were.
  *
- * TRANSMIT IS LOCKED: XVERT_TX_BENCHED is 0 until the check in
- * docs/TRANSVERTERS.md, and with a transverter on nothing keys, whoever
- * asks. "xvert unlock" on the USB console opens it for that check (not
- * saved). A restart, or a card app, with one on: receive as usual, and no
+ * XVERT_TX_BENCHED is 1 since the check of 2026-12-30
+ * (docs/TRANSVERTERS.md). At 0, with a transverter on nothing keys, whoever
+ * asks, until "xvert unlock" on the USB console (not saved). A restart, or a card app, with one on: receive as usual, and no
  * transmission until the page has it again or turns it OFF; the radio
  * cannot tell whether it is still connected.
  *
@@ -19,7 +18,7 @@
 #include "xvert.h"
 
 #ifndef XVERT_TX_BENCHED
-#define XVERT_TX_BENCHED 0
+#define XVERT_TX_BENCHED 1
 #endif
 
 enum { XVR_OFF, XVR_WAS_ON, XVR_ON };

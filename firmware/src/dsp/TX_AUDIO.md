@@ -184,7 +184,7 @@ then 6 m, 2 m and 70 cm:
 Then, and only with the maintainer's agreement on the word numbers and the
 ceiling, set `TX_AUDIO_ARM_ENABLED` to 1 and give a UI the API.
 
-## CESSB (`cessb.c`), locked
+## CESSB (`cessb.c`)
 
 Controlled-envelope SSB after David L. Hershberger W9GR's published method
 (QEX, November/December 2014 and January/February 2016), our own code. It
@@ -197,11 +197,19 @@ On the PC with a made-up voice (tests/test_cessb.c), at the same peak: 1.1 dB
 more average power with COMP off, 1.6 dB with COMP 5; 3.1-6 kHz from the
 carrier below -110 dB of the signal; the other sideband below -100 dB.
 
-Bench checks before `TX_CESSB_BENCHED` becomes 1, into a dummy load:
+**Bench, 2026-12-30** (14.200 MHz USB, 1 %, 50 dB attenuator, tinySA at 200 Hz):
+as first written it took 107 to 112 % of a frame's time, samples were lost and
+a plain tone had products 20 dB down. Its low-pass now reads a straight run,
+and the wide bandwidths' second filter is left out with it. Then: 92 % at most
+(microphone, TX EQ, COMP 5, with the 3 and the 5 kHz bandwidth); two tones give the
+same peak as without it, nothing outside -0.3 to 3.3 kHz above -68 dBm (-68
+without) at -35 dBm a tone; the 5 kHz bandwidth passes 4.5 kHz and holds 6.5 kHz 35 dB
+or more under it. `TX_CESSB_BENCHED` is 1. Points 3 and 4 below, by ear, are open.
+
+The checks:
 
 1. The DSP's load while it sends (`frame_max`, `load_max`): under 5120
-   cycles a frame with TX EQ, COMP and a wide TX bandwidth all on. **Not
-   known yet: the PC does not count the SHARC's cycles.**
+   cycles a frame with TX EQ, COMP and a wide TX bandwidth all on. 92 % measured.
 2. Two tones (7E 02) with CESSB off and on: the peak power the same, the
    intermodulation outside the TX bandwidth no higher.
 3. The microphone: the average power up by about what the PC says, the peak

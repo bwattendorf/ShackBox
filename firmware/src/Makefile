@@ -1092,7 +1092,7 @@ TESTS += xvert
 export TEST_SRC_xvert := app/xvert.c
 # test_xvert_run: the one in use, with the real tx_guard, SPLIT and duplex
 TESTS += xvert_run
-export TEST_SRC_xvert_run := app/xvert.c app/xvert_run.c app/tx_enable.c drivers/tx_guard.c drivers/txfreq.c drivers/duplex.c
+export TEST_SRC_xvert_run := app/xvert.c app/xvert_run.c app/tx_enable.c drivers/tx_guard.c drivers/txfreq.c drivers/duplex.c -DXVERT_TX_BENCHED=0
 # test_kit_uplink: a satellite's uplink in a card app, with the real tx_guard, SPLIT and tones
 TESTS += kit_uplink
 export TEST_SRC_kit_uplink := drivers/tx_guard.c drivers/txfreq.c drivers/tone_sql.c

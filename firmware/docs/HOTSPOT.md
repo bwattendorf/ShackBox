@@ -271,8 +271,7 @@ the feed, and the bench check of RF transmit (still locked).
 
 SETUP > LINKS > **FM IN**, OFF by default. An "analog bridge", its receive
 half: a plain FM handheld's voice goes to the linked network as a digital
-call. Nothing here transmits, and nothing from the network comes back to the
-handheld on FM.
+call. Nothing here transmits; the way back is FM OUT, below.
 
 It is one more RF source for the relay, after the digital modes: `HSM_FM`
 (numbered past `HSM_N`, so nothing that goes through the digital modes meets
@@ -307,6 +306,35 @@ to DMR, YSF, M17 and D-STAR, read back from the packets and compared),
 `test_hs_e2e`'s part `fm` (the whole hotspot task against the lab server; each
 condition taken away in the middle of a talk). Radio check pending: the
 encoder's time on the radio, the level, a handheld's tone.
+
+## FM OUT (the network to a plain FM handheld, `app/hs_fm_out.c`)
+
+TX MODE **FM** (SETUP; offered with XCODE ON): a network call's voice goes out
+in plain FM. The analog bridge's other half.
+
+- It goes through `hs_air.c` as any network call: RF TX ON, Transmit ON, SETUP's
+  FREQ, half duplex, the floor, 2 minutes a call and 60 an hour, TX POWER.
+  RF MODE FIXED, the radio in FM. On top: **simplex only** (a shift or split
+  is refused), and **never with AllStarLink or EchoLink on**.
+- **Never the microphone.** `radio.c` lets the hotspot key in FM only while the
+  transmitter's sound line is the program's, and cuts it if that ends.
+- 200 ms of silence first (a tone squelch opens), then the decoded voice: brought
+  to an even level (up by 12 dB at most), low-passed at 3.65 kHz, to 48 kHz. The DSP
+  adds the pre-emphasis, the deviation's limit and the radio's CTCSS or DCS.
+- **Our call sign in Morse** (SET > My Station) after the first call, then with
+  the first one that ends five minutes or more after the last. A talker who goes on is cut 12 s
+  before the time is up, so that the call sign still fits. No call sign set: refused.
+- Its own lock (`HS_FM_OUT_BENCHED`, 1 since the bench), `hotspot fmlock` on the
+  console shuts it until the restart.
+
+Bench, 2026-12-30 (446.000 MHz, 1 %, 50 dB attenuator, tinySA; a lab server on a
+PC sending a made-up voice): locked, refused; then 402 of 402 frames sent, none
+late, the call sign after them, 6 to 11 kHz wide 20 dB down, the carrier off by itself;
+eleven short calls in a row, all but the first (with the call sign) 1.9 s. Two faults were found there and
+fixed: the sound line not running yet just after the key-up, and #194. Not yet
+heard on a handheld.
+
+Tests: `test_hs_fm_out`, `test_hs_e2e`'s part `fm_out`, `test_play_ahead`.
 
 ## Encrypted DMR calls
 
