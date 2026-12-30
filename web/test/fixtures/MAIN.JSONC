@@ -67,6 +67,8 @@
         { "type": "label", "font": "bold_16", "color": "fg", "align": "top_right",
           "x": -6, "y": 54, "bind": "vfo" },
         { "type": "label", "style": "side", "align": "top_right", "x": -6, "y": 70, "bind": "step" },
+        { "type": "label", "font": "semi_12", "color": "dim", "align": "top_right",
+          "x": -6, "y": 88, "bind": "other_vfo" },
 
         // the scope at its normal size: the frequency and the meter
         { "type": "panel", "x": 0, "y": 41, "w": 480, "h": 103, "bg": "none", "bind": "scope_normal",
@@ -80,15 +82,19 @@
             // the meter's scale from the frequency's left end to between its 10 and
             // 1 kHz digits (its tag before it)
             { "type": "meter", "x": 38, "y": 67, "w": 249, "bind": "meter" },
+          ] },
 
+        // beside the meter, bar or needle, while the scope is not enlarged
+        { "type": "panel", "x": 296, "y": 105, "w": 184, "h": 40, "bg": "none", "bind": "meter_side",
+          "children": [
             // while transmitting: the meters in figures, beside the meter;
             // the figures right-aligned in two columns (their units in line,
             // "100%" inside the screen), in the meter's size
             // (each column as wide as its widest: "Po" 6 px "0.20 W", "ALC" 6 px "100%")
             // while receiving, the same place and more (from the meter's
             // end): who is calling, in a digital voice mode (call_ui.c)
-            { "type": "panel", "id": "call_side", "x": 296, "y": 64, "w": 178, "h": 40, "bg": "none" },
-            { "type": "panel", "id": "tx_row", "x": 342, "y": 66, "w": 132, "h": 37, "bg": "none", "bind": "tx_row",
+            { "type": "panel", "id": "call_side", "x": 0, "y": 0, "w": 178, "h": 40, "bg": "none" },
+            { "type": "panel", "id": "tx_row", "x": 46, "y": 2, "w": 132, "h": 37, "bg": "none", "bind": "tx_row",
               "children": [
                 { "type": "label", "style": "mkey",  "x": 0,   "y": 1,  "text": "Po" },
                 { "type": "label", "style": "mvalue", "align": "top_right", "x": -74, "y": 0,  "bind": "m_po" },
@@ -101,12 +107,23 @@
               ] },
           ] },
 
+        // the needle meter (SET > Display > NEEDLE; a finger held on the
+        // meter): in the large digits' and the bar's place, the frequency
+        // on the one line below
+        { "type": "panel", "id": "needle", "x": 0, "y": 53, "w": 200, "h": 90, "bg": "none", "bind": "needle",
+          "children": [
+            { "type": "meter", "x": 3, "y": 1, "w": 150, "needle": 1, "bind": "meter" },
+            { "type": "label", "style": "side", "x": 160, "y": 52, "bind": "band" },
+          ] },
+
         // the scope enlarged: the signal and the frequency on one line
+        // (the frequency with the needle meter too)
         { "type": "panel", "x": 0, "y": 52, "w": 480, "h": 34, "bg": "none", "bind": "scope_expd",
           "children": [
             // the small meter, as stock's: "S/SWR" before a bar, S over it
             // (the lower scale while transmitting; a touch switches it)
-            { "type": "meter", "x": 4, "y": 11, "w": 144, "compact": 1, "bind": "meter" },
+            { "type": "panel", "x": 0, "y": 0, "w": 150, "h": 34, "bg": "none", "bind": "meter_line",
+              "children": [ { "type": "meter", "x": 4, "y": 11, "w": 144, "compact": 1, "bind": "meter" } ] },
             // its right end where the large digits' is
             { "type": "label", "id": "freq_line", "font": "freq_36", "color": "fg", "align": "top_right",
               "x": -100, "y": 8, "bind": "freq_text" },

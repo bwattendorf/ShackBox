@@ -416,13 +416,15 @@
         case 'label': {
           const font = L.str(prop(root2, n, 'font'), 'semi_14');
           const col = resolveColour(root2, t, prop(root2, n, 'color'), t.c[R.text]);
-          text(ctx, w.text || '', b.x, b.y, font, col, 'left', L.get(n, 'w') ? b.w : 0);
+          // its width is an estimate: against the right edge, drawn from there
+          if (!L.get(n, 'w') && /right/.test(L.str(L.get(n, 'align'), ''))) text(ctx, w.text || '', b.x + b.w, b.y, font, col, 'right', 0);
+          else text(ctx, w.text || '', b.x, b.y, font, col, 'left', L.get(n, 'w') ? b.w : 0);
           break;
         }
         case 'chip': if (w.text) drawChip(ctx, root2, t, w); break;
         case 'freq': drawFreq(ctx, t, b); break;
         case 'smeter': drawSmeter(ctx, t, b); break;
-        case 'meter': drawMeter(ctx, t, b, !!L.int(L.get(n, 'compact'), 0), pv.tx); break;
+        case 'meter': if (L.int(L.get(n, 'needle'), 0)) drawSmeter(ctx, t, b); else drawMeter(ctx, t, b, !!L.int(L.get(n, 'compact'), 0), pv.tx); break;
         case 'status_bar':
           text(ctx, '13.8V', b.x + 4, b.y + 3, 'semi_14', t.c[R.text]);
           icons(ctx, st.icons || 'line', b.x + 150, b.y + 3, t.c[R.text_dim]);
@@ -479,7 +481,7 @@
   const S = {
     theme: Th.classic(), themeName: 'USER', themeTitle: '',
     layoutText: DEFAULT_LAYOUT, res: null, layoutName: 'built-in',
-    preview: { tx: false, expd: false, outlines: false },
+    preview: { tx: false, expd: false, needle: false, outlines: false },
     selected: -1, zoom: 2, icons: 'line',
     undo: [], redo: [],
     pack: { name: 'My theme', version: '1.0', author: 'N0CALL', licence: 'CC-BY-4.0', theme: true, layout: true },
@@ -641,7 +643,7 @@
     panel: ['x', 'y', 'w', 'h', 'align', 'bg', 'bg_top', 'border', 'radius', 'bind', 'tap'],
     label: ['x', 'y', 'w', 'align', 'text', 'font', 'color', 'bind', 'tap'],
     chip: ['x', 'y', 'w', 'h', 'align', 'text', 'font', 'look', 'radius', 'bind', 'tap'],
-    freq: ['x', 'y', 'align'], smeter: ['x', 'y', 'align'], meter: ['x', 'y', 'w', 'align', 'compact'],
+    freq: ['x', 'y', 'align'], smeter: ['x', 'y', 'align'], meter: ['x', 'y', 'w', 'align', 'compact', 'needle'],
     status_bar: ['x', 'y'], scope: ['y', 'h', 'expd_y'], softkeys: ['y', 'slots'],
   };
   const COLOUR_NAMES = Object.keys(L.THEME_COLOURS);
@@ -937,7 +939,7 @@
       document.querySelectorAll('section.tab').forEach((s) => { s.hidden = s.id !== b.dataset.tab; });
     }));
     // preview state
-    for (const k of ['tx', 'expd', 'outlines']) {
+    for (const k of ['tx', 'expd', 'needle', 'outlines']) {
       $('pv_' + k).addEventListener('change', () => { S.preview[k] = $('pv_' + k).checked; relayout(S.layoutText); refreshLayout(); });
     }
     $('zoom').addEventListener('change', () => { S.zoom = parseInt($('zoom').value, 10); draw(); });

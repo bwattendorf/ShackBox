@@ -38,6 +38,12 @@ if (process.argv.includes('--write-default')) {
 function pageFiles() {
   eq(E.DEFAULT_LAYOUT, lf(fs.readFileSync(FW_MAIN, 'utf8')),
      'web/theme-editor-default.js is the firmware main.jsonc (node web/test/theme-editor.test.js --write-default)');
+  // what "bind" and "tap" may name: the radio's own lists (a name missing here: the page refuses the radio's screen)
+  const ui = fs.readFileSync(path.join(ROOT, 'firmware', 'src', 'app', 'radio_ui.c'), 'utf8');
+  const names = (re) => [...re.exec(ui)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort();
+  eq([...L.BINDS].sort(), names(/binds\[B_COUNT\] = \{([^}]*)\}/), 'web/layout.js BINDS is radio_ui.c\'s');
+  eq([...L.ACTIONS].sort(), names(/actions\[A_COUNT\] = \{([^}]*)\}/), 'web/layout.js ACTIONS is radio_ui.c\'s');
+  for (const b of L.BINDS) ok(Object.prototype.hasOwnProperty.call(L.SAMPLE, b), `a made-up value for ${b}`);
   eq(E.DEFAULT_LAYOUT, fs.readFileSync(path.join(__dirname, 'fixtures', 'MAIN.JSONC'), 'utf8'), 'the test fixture too');
   const html = fs.readFileSync(path.join(ROOT, 'web', 'theme-editor.html'), 'utf8');
   const js = fs.readFileSync(path.join(ROOT, 'web', 'theme-editor.js'), 'utf8');

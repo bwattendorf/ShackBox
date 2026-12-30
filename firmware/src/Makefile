@@ -1849,12 +1849,18 @@ test:
 	rt test_app_exit python3 ../tools/test_app_exit.py; \
 	rt test_format_subset python3 ../tools/test_format_subset.py; \
 	rt "lang gen" python3 ../tools/lang.py gen --check; \
+	for f in $(WEB_TESTS); do rt "$$f" node $$f; done; \
 	fi; \
 	} | awk '{ print } / checks, / { n += $$(NF-3); m += $$(NF-1) } \
 	    END { printf "all: %d checks, %d failed\n", n, m; exit m != 0 }'
 
 clean:
 	rm -rf $(OUT)
+
+# the browser pages' and the site's tests, by node; not here: mapmake (it
+# builds mapbake with cargo) and test_site_real (it needs a release zip)
+WEB_TESTS := $(filter-out %/mapmake.test.js %/test_site_real.mjs,\
+    $(sort $(wildcard ../../web/test/*.test.js ../../tools/site_test/test_*.mjs)))
 
 # the screen simulator on the PC (docs/SIMULATOR.md): $(OUT)/sim/shackbox-sim
 sim:

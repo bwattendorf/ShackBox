@@ -30,7 +30,12 @@ per job, so repeat runs skip most of the compile.
 ### The C host test job
 
 `make test` (in `firmware/src`) builds each `tests/test_*.c` with the host
-`gcc` and runs it, then runs the Python test scripts in `firmware/tools`.
+`gcc` and runs it, then runs the Python test scripts in `firmware/tools`,
+the browser pages' tests (`web/test/*.test.js`) and the site's
+(`tools/site_test/`), with `node`. Not among them: `mapmake.test.js` (it
+builds `mapbake` with cargo), `test_site_real.mjs` (it needs a release zip)
+and the `web/test/*browser*.js` ones (they need Playwright): run those by
+hand before a release.
 Three things it needs on the runner, which the job sets up:
 
 - **Pillow** (`python3-pil`): the font and picture scripts.
