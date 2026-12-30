@@ -1158,7 +1158,7 @@ export TEST_SRC_hs_air := app/hs_refl.c vocoder/imbe_frame.c
 # calls through the tap, the relay and the network -> RF path
 TESTS += hs_fm
 export TEST_SRC_hs_fm := app/hs_fm.c
-TESTS += hs_fm_out
+TESTS += hs_fm_out play_ahead
 export TEST_SRC_hs_fm_out := app/hs_refl.c vocoder/imbe_frame.c -lm
 TESTS += hs_xcode
 export TEST_SRC_hs_xcode := -ffp-contract=off -DHS_XC_BENCH=1 $(wildcard vocoder/ambe_*.c) vocoder/vmath.c vocoder/c2dec.c \

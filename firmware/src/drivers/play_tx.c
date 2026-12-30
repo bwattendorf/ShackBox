@@ -32,6 +32,7 @@
 #include "pins.h"
 #include "regs.h"
 #include "play_tx.h"
+#include "play_ahead.h"
 #include "scope_rx.h"
 
 /* SSIF0 */
@@ -92,6 +93,7 @@ static uint32_t ring[RING] __attribute__((aligned(32)));
 struct play_stats play_stats;
 static int audio;                       /* the ring holds sound */
 static uint32_t wr;                     /* the next word the writer fills */
+static volatile uint32_t end_at;        /* when the last sample put goes out (play_ahead.h) */
 static uint32_t zeroed;                 /* play_poll() has zeroed up to here */
 
 /* ring words [i, i + n) written back to memory, where the DMA reads them
@@ -137,6 +139,7 @@ void play_audio_start(void)
     audio = 1;
     start();
     wr = AHEAD;
+    end_at = ticks();
     zeroed = 0;
 }
 
@@ -178,6 +181,7 @@ static int put(const int16_t *s, const uint8_t *on, int n, int step, uint32_t ta
         }
     }
     clean(w0, 2 * (uint32_t)(n * step));
+    end_at = play_end_at(now, (wr - (uint32_t)d) & (RING - 1), TICKS_PER_MS);
     last = now;
     play_stats.samples += (uint32_t)n;
     return n;
@@ -207,11 +211,9 @@ uint32_t play_ahead_words(void)
 
 int play_ahead_ms(void)
 {
-    int d = dma_index();
-
-    if (!audio || d < 0)
+    if (!audio || dma_index() < 0)
         return 0;
-    return (int)(((wr - (uint32_t)d) & (RING - 1)) / 96);     /* 96 words a ms: 48 kHz, two slots */
+    return play_left_ms(ticks(), end_at, TICKS_PER_MS);     /* by the clock: the ring goes round */
 }
 
 /* SSIF0 and its DMA from the ring's start */
@@ -257,6 +259,7 @@ void play_poll(void)
 {
     if (!play_stats.on)
         return;
+    end_at = play_end_keep(ticks(), end_at, TICKS_PER_MS);
     if (!(CHSTAT & CHSTAT_EN)) {        /* too late: both halves sent */
         play_stats.restarts++;
         if (audio) {
