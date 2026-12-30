@@ -263,6 +263,7 @@ static void inputs(void)
         if (e.type == INPUT_TOUCH)
             lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
     }
+    sim_dvpic_poll();
     web_kbd_lv_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* as the gui task's loop */
 }
 

@@ -1031,6 +1031,7 @@ int main(void)
     xTaskCreate(power_task, "power", 1280, 0, 3, 0);    /* 2008 bytes deep of 5120: switching off saves (tools/stack_depth.py) */
     xTaskCreate(dsp_task, "dsp", 2048, 0, 1, 0);       /* 5284 bytes deep at a D-STAR key-up (tools/stack_depth.py, Makefile DSP_VIA) */
     pic_init();                         /* D-STAR calls with data kept (pic.c), before the radio runs */
+    dv_send_init();                     /* its bench switches, before the voc task and the pages (dv_send.h) */
     voc_start();                        /* the vocoders' task (voc_cmd.c) */
     refcal_init();                      /* the reference's calibration (refcal.c) */
     ft8_rx_init();                      /* FT8 receive, idle until its page asks (ft8_rx.c) */

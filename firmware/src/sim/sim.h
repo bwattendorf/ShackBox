@@ -11,6 +11,10 @@ void sim_tasks_run(void);               /* each task whose time has come, to its
 /* the fake radio (fake_radio.c) */
 void sim_radio_start(void);             /* the dsp task's start: where the radio was left */
 void sim_radio_poll(void);              /* every 10 ms, as the dsp task's loop */
+void sim_dvpic(int on);                 /* PICTURE's SEND goes to sim/fake_pic_send.c, not to app/dv_send.c */
+void sim_dvpic_talk(int on);            /* the PTT held meanwhile */
+void sim_dvpic_poll(void);
+void sim_swrtrip(void);                 /* the SWR trip's box, tx_guard itself not told */
 int sim_audio_on(void);                 /* some page wants the receive audio */
 /* what the made-up mode detector answers each six seconds it runs
  * (fake_modes.c): SBX_DET_* (-1 none), the signal's Hz, RTTY's shift */

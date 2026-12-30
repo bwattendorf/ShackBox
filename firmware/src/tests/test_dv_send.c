@@ -18,8 +18,10 @@
 #include "tx_guard.h"
 #include "call_log.h"
 #include "settings.h"
+#include "picfile.h"
 
 struct radio_state radio;
+volatile uint32_t radio_want_hz;
 struct radio_tx_state radio_tx;
 volatile int radio_want_tx = -1, radio_tx_hold, radio_tx_end, radio_tx_digital;
 static int local = 1;
@@ -85,6 +87,7 @@ int call_rx_active(void) { return active; }
 #define HZ_2M 145500000u
 
 static uint32_t now;
+static int held, cuts;                  /* the PTT, during a picture; tx_guard cut one */
 
 /* @ms of time: the radio task's clock (tx_guard) and the gui poll every 100 ms */
 static void run(uint32_t ms)
@@ -92,6 +95,11 @@ static void run(uint32_t ms)
     for (uint32_t t = 0; t < ms; t += 100) {
         now += 100;
         tx_guard_clock(100);
+        if (radio_tx.on) {
+            tx_guard_talk(held);
+            if (tx_guard_elapse(100) == TXG_TIME_OUT)
+                cuts++;
+        }
         dv_send_poll(now);
     }
 }
@@ -448,6 +456,264 @@ static void test_mem(void)
     CHECK_EQ(dv_send_busy(), -1);
 }
 
+/* a picture's data sent whole and no more, never the microphone */
+static void test_picture(void)
+{
+    static uint8_t data[60000];
+    static const uint8_t quiet[9] = { 0 };
+    static struct pic_data pd;
+    uint8_t f[12];
+    uint32_t n = 0, most = 0;
+    int all, ok = 1, frames = 0;
+
+    for (unsigned i = 0; i < sizeof data; i++)
+        data[i] = (uint8_t)(i * 7 + i / 251);
+    fresh();
+    radio.hz = 145500000u;
+    touch();
+    CHECK_EQ(dv_send_pic_start(data, 1000), TXG_TX_OFF);
+    tx_guard_set_enabled(1);
+    CHECK_EQ(dv_send_locked(DVS_PIC), 1);               /* its bench check to come */
+    CHECK_EQ(dv_send_pic_start(data, 1000), TXG_LOCKED);
+    CHECK_EQ(dv_send_unlock(DVS_PIC, 1, 0), -1);
+    CHECK_EQ(dv_send_unlock(DVS_PIC, 1, 1), 0);
+    CHECK_EQ(dv_send_locked(DVS_MEM), 1);
+    radio.mode = RADIO_FM;
+    CHECK_EQ(dv_send_pic_start(data, 1000), TXG_LOCKED);
+    radio.mode = RADIO_DV;
+    run(DV_SEND_PRESS_MS + 200);
+    CHECK_EQ(dv_send_pic_start(data, 1000), TXG_NO_OPERATOR);
+    touch();
+    while (dv_send_pic_s(most + 1) <= DV_SEND_PIC_MAX_S)
+        most++;
+    CHECK(most > 40000 && most < sizeof data);
+    CHECK_EQ(dv_send_pic_start(data, most + 1), TXG_NO_MODE);
+    CHECK_EQ(dv_send_pic_start(data, 0), TXG_NO_MODE);
+    CHECK_EQ(dv_send_pic_start(0, 10), TXG_NO_MODE);
+    ptt(1);
+    CHECK_EQ(dv_send_pic_start(data, 1000), TXG_LOCKED);
+    CHECK_EQ(dv_send_frame(quiet, f), 0);               /* a PTT's: voice */
+    ptt(0);
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(dv_send_pic_start(data, most), TXG_OK);
+    CHECK_EQ(asked_src, TXG_SRC_DVPIC);
+    CHECK(asked_s <= tx_guard_rules[TXG_SRC_DVPIC].key_s);
+    CHECK_EQ(dv_send_pic_start(data, 10), TXG_LOCKED);  /* one at a time */
+    run(100);
+    CHECK_EQ(dv_send_busy(), DVS_PIC);
+    CHECK_EQ(dv_send_mic(12345), 0);
+    CHECK_EQ(dv_send_frame(quiet, 0), 1);               /* asked only: nothing taken */
+    CHECK_EQ(dv_send_pic_at(&all), 0);
+    CHECK_EQ(all, 0);
+    pic_data_reset(&pd);
+    while (radio_tx.on && frames < 10000) {
+        CHECK_EQ(dv_send_frame(quiet, f), 1);
+        if (pic_data_frame(&pd, frames % 21, f) == PIC_D_FAST)
+            for (int i = 0; i < pd.out_n; i++, n++)
+                ok &= n < most && pd.out[i] == data[n];
+        if (!(++frames % 5))
+            run(100);
+    }
+    CHECK_EQ(ok, 1);
+    CHECK_EQ(n, most);
+    CHECK_EQ(dv_send_pic_at(&all), most);
+    CHECK_EQ(all, 1);
+    CHECK_EQ(asked_s, 0);
+    CHECK(frames < DV_SEND_PIC_MAX_S * 50 + 10);
+    CHECK_EQ(dv_send_frame(quiet, f), 0);
+    CHECK_EQ(dv_send_mic(12345), 12345);
+    run(100);
+    CHECK_EQ(dv_send_busy(), -1);
+    /* the next one at once, by another touch */
+    touch();
+    CHECK_EQ(dv_send_pic_start(data, 1000), TXG_OK);
+    CHECK_EQ(last_why, TXG_OK);
+    CHECK_EQ(radio_tx.on, 1);
+    dv_send_stop();
+    run(1200);
+    CHECK_EQ(radio_tx.on, 0);
+    CHECK_EQ(dv_send_busy(), -1);
+    /* STOP, Transmit OFF, the lock and another mode end it */
+    for (int k = 0; k < 4; k++) {
+        run(tx_guard_rules[TXG_SRC_DVPIC].gap_s * 1000 + 1000);
+        touch();
+        CHECK_EQ(dv_send_pic_start(data, 1000), TXG_OK);
+        CHECK_EQ(radio_tx.on, 1);
+        run(100);
+        if (k == 0)
+            dv_send_stop();
+        else if (k == 1)
+            tx_guard_set_enabled(0);
+        else if (k == 2)
+            dv_send_unlock(DVS_PIC, 0, 0);
+        else
+            radio.mode = RADIO_FM;
+        run(200);
+        CHECK_EQ(radio_tx.on, 0);
+        CHECK_EQ(dv_send_busy(), -1);
+        dv_send_pic_at(&all);
+        CHECK_EQ(all, 0);
+        tx_guard_set_enabled(1);
+        dv_send_unlock(DVS_PIC, 1, 1);
+        radio.mode = RADIO_DV;
+    }
+}
+
+/* @s seconds of it: the frames 50 a second, the polls; the data into @got,
+ * its frames with voice counted, each of them the encoder's */
+static uint8_t got[60000];
+static uint32_t got_n;
+static int voiced, wrong, frame_n;
+
+static void air(int s, int ptt_held)
+{
+    static struct pic_data pd;
+    static const uint8_t quiet[9] = { 1 };
+
+    held = ptt_held;
+    tx_guard_ptt(held);
+    tx_guard_talk(held);
+    for (int i = 0; i < s * 10 && radio_tx.on; i++) {
+        for (int k = 0; k < 5; k++) {
+            uint8_t f[12], v[9];
+            int r;
+
+            for (int j = 0; j < 12; j++)
+                f[j] = (uint8_t)(j < 9 ? 0xA0 + frame_n + j : 0xEE);
+            lib_memcpy(v, f, 9);
+            if (!frame_n)
+                pic_data_reset(&pd);
+            CHECK_EQ(dv_send_frame(quiet, f), 1);
+            if (!lib_memcmp(f, v, 9))
+                voiced++;
+            r = pic_data_frame(&pd, frame_n++ % 21, f);
+            for (int j = 0; (r == PIC_D_FAST || r == PIC_D_SIMPLE) && j < pd.out_n; j++)
+                got[got_n++] = pd.out[j];
+            wrong += dv_send_mic(777) != (held ? 777 : 0);
+        }
+        run(100);
+    }
+}
+
+static void talk_begin(const uint8_t *p, uint32_t n)
+{
+    fresh();
+    tx_guard_set_enabled(1);
+    tx_guard_ptt(0);
+    dv_send_unlock(DVS_PIC, 1, 1);
+    touch();
+    got_n = 0;
+    voiced = wrong = frame_n = cuts = held = 0;
+    CHECK_EQ(dv_send_pic_start(p, n), TXG_OK);
+    CHECK_EQ(radio_tx.on, 1);
+}
+
+/* the PTT held while a picture goes out: the microphone with it, the
+ * picture whole all the same */
+static void test_picture_talk(void)
+{
+    static uint8_t data[50000];
+    uint32_t most = 0, a;
+    int all, left, v;
+
+    for (unsigned i = 0; i < sizeof data; i++)
+        data[i] = (uint8_t)(i * 7 + i / 251);
+    while (dv_send_pic_s(most + 1) <= DV_SEND_PIC_MAX_S)
+        most++;
+    /* a few seconds of voice, the rest fast again */
+    talk_begin(data, 6000);
+    CHECK_EQ(dv_send_talking(&left), 0);
+    CHECK_EQ(left, 118);
+    air(3, 0);
+    CHECK_EQ(voiced, 0);
+    a = got_n;
+    air(5, 1);
+    CHECK_EQ(dv_send_talking(&left), 1);
+    CHECK(left >= 169 && left <= 170);
+    CHECK(voiced > 240);
+    CHECK(got_n - a > 400 && got_n - a < 700);          /* 5 bytes a block, not 20 */
+    v = voiced;
+    air(60, 0);
+    CHECK(voiced - v < 10);
+    CHECK_EQ(radio_tx.on, 0);
+    CHECK_EQ(wrong, 0);
+    CHECK_EQ(got_n, 6000);
+    CHECK_EQ(lib_memcmp(got, data, 6000), 0);
+    dv_send_pic_at(&all);
+    CHECK_EQ(all, 1);
+    /* over while he talks: on until he lets go, then at once */
+    talk_begin(data, 200);
+    air(20, 1);
+    CHECK_EQ(radio_tx.on, 1);
+    CHECK_EQ(got_n, 200);
+    dv_send_pic_at(&all);
+    CHECK_EQ(all, 1);
+    CHECK_EQ(dv_send_busy(), DVS_PIC);
+    air(1, 0);
+    CHECK_EQ(radio_tx.on, 0);
+    /* held and never let go: three minutes, before tx_guard's own cut */
+    talk_begin(data, most);
+    a = now;
+    air(400, 1);
+    CHECK_EQ(radio_tx.on, 0);
+    CHECK(now - a > 175000 && now - a <= 180000);
+    CHECK_EQ(cuts, 0);
+    CHECK(got_n < most);
+    CHECK_EQ(lib_memcmp(got, data, got_n), 0);
+    /* let go after the two minutes: over at once, no cut */
+    talk_begin(data, most);
+    air(140, 1);
+    CHECK_EQ(radio_tx.on, 1);
+    air(3, 0);
+    CHECK_EQ(radio_tx.on, 0);
+    CHECK_EQ(cuts, 0);
+    /* let go before: over at the two minutes, no cut */
+    talk_begin(data, most);
+    a = now;
+    air(40, 1);
+    air(200, 0);
+    CHECK_EQ(radio_tx.on, 0);
+    CHECK(now - a > 115000 && now - a <= 120000);
+    CHECK_EQ(cuts, 0);
+    /* STOP and the dial, with the PTT held too */
+    talk_begin(data, most);
+    air(2, 1);
+    dv_send_stop();
+    air(1, 1);
+    CHECK_EQ(radio_tx.on, 0);
+    talk_begin(data, most);
+    air(2, 1);
+    radio_want_hz = radio.hz + 12500;
+    air(1, 1);
+    CHECK_EQ(radio_tx.on, 0);
+    radio_want_hz = 0;
+    held = 0;
+    tx_guard_ptt(0);
+    run(1200);
+}
+
+/* a picture goes on with its page closed: tuned away, it ends at once */
+static void test_picture_tuned(void)
+{
+    static uint8_t data[2000];
+
+    fresh();
+    tx_guard_set_enabled(1);
+    dv_send_unlock(DVS_PIC, 1, 1);
+    touch();
+    CHECK_EQ(dv_send_pic_start(data, sizeof data), TXG_OK);
+    run(1000);
+    CHECK_EQ(radio_tx.on, 1);
+    radio_want_hz = radio.hz;           /* the same place named: not another */
+    run(500);
+    CHECK_EQ(radio_tx.on, 1);
+    radio_want_hz = radio.hz + 12500;   /* the dial: radio.c moves only once it is over */
+    run(200);
+    CHECK_EQ(radio_tx.on, 0);
+    CHECK_EQ(dv_send_busy(), -1);
+    radio_want_hz = 0;
+}
+
 static void test_names(void)
 {
     CHECK_EQ(dv_send_kind_of("reply"), DVS_REPLY);
@@ -469,5 +735,8 @@ int main(void)
     test_ptt_untouched();
     test_mem();
     test_names();
+    test_picture();
+    test_picture_tuned();
+    test_picture_talk();
     return check_done("test_dv_send");
 }

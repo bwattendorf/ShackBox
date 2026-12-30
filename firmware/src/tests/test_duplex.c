@@ -196,7 +196,7 @@ static void dir_at(void)
 static void sources(void)
 {
     static const int yes[] = { TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_VOX, TXG_SRC_ASKED, TXG_SRC_WEB, TXG_SRC_DTMF,
-                               TXG_SRC_VMEM, TXG_SRC_DVMEM, TXG_SRC_DVREPLY };
+                               TXG_SRC_VMEM, TXG_SRC_DVMEM, TXG_SRC_DVREPLY, TXG_SRC_DVPIC };
 
     for (int s = -2; s <= TXG_SRC_N; s++) {
         int want = 0;

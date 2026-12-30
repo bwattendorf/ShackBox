@@ -3502,6 +3502,7 @@ static int tx_poll(void)
     uint8_t protect_drive;
     static int by_ptt, by_key;          /* by_key: BK-IN, the paddle (upstream's) */
     static int by_vox;                  /* VOX (#118, drivers/vox.h): the mic's level */
+    static int tx_talk;                 /* the PTT pressed while a picture goes out */
     static int vox_lvl_sent;            /* the SHARC's levels asked for (VOX_LVL_ON_WORD) */
     uint32_t step_ms = 0;               /* since the last poll */
     uint32_t thml, vdl;                 /* the sub-CPU's: the PA's temperature, its supply */
@@ -3586,6 +3587,23 @@ static int tx_poll(void)
         ptt_src = -1;
         LOGI("PTT released");
     }
+    /* pressed while a D-STAR picture goes out: voice with it until let go
+       (app/dv_send.h). It keys nothing: the picture's transmission is the
+       one on, under its own source, and ends with it */
+    if (ptt == 1 && radio_tx.on && tx_guard_keyed_src() == TXG_SRC_DVPIC) {
+        tx_guard_talk(1);
+        tx_talk = tx_guard_talking();   /* not under PTT Lock */
+        if (tx_talk) {
+            ptt_src = (PPR(5) & P5_MICPTT) ? 0 : 2;     /* whose PTT: whose audio */
+            bt_audio_words();
+        }
+        LOGI("PTT pressed: %s", tx_talk ? "voice with the picture" : "PTT Lock is on, the picture alone");
+    } else if (tx_talk && (!ptt_down || !radio_tx.on)) {
+        tx_talk = 0;
+        ptt_src = -1;
+        LOGI("PTT released: the picture alone");
+    }
+    tx_guard_talk(tx_talk);
 
     /* CW's request comes with its text (cw_key_send): taken with it,
        keyed or refused, so a refused one never goes out later. Every
@@ -3823,6 +3841,8 @@ static int tx_poll(void)
     {   /* the time-out timer: ms since the last poll (ticks() wraps in 12 min) */
         uint32_t d = now - tot_at + tot_frac;
 
+        if (tx_guard_talking())         /* the picture waits, more or less: the seconds asked for it too */
+            radio_tx.until += now - tot_at;
         tot_at = now;
         tot_frac = d % TICKS_PER_MS;
         if (tx_guard_elapse(d / TICKS_PER_MS) == TXG_TIME_OUT && !tx_cut) {

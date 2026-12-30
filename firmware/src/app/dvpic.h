@@ -92,6 +92,14 @@ int dvp_merge(struct dvp_pic *p, const struct dvp_pic *from);
  * not here. What the viewer makes of the file, but for the rounding */
 int dvp_pixels(const struct dvp_pic *p, int i, uint8_t rgb[16 * 16 * 3]);
 
+/* -- sending */
+/* 16 x 16 pixels, red, green, blue, as a tile's MCU for @quality into
+ * @out: its length, or 0 when @max is not enough */
+int dvp_encode(const uint8_t rgb[16 * 16 * 3], int quality, uint8_t *out, int max);
+/* @t's packet into @out, as an ID-52 makes it, byte for byte (the test
+ * compares them): its length, or 0 when @max is not enough */
+int dvp_packet(const struct dvp_tile *t, uint8_t *out, int max);
+
 /* What a JPEG of ours says of itself, in a comment (COM) right after its
  * first segment: "D-STAR picture from N0CALL to CQCQCQ, 76 of 80 parts,
  * 2026-12-29 14:01 UTC", the time left out if it is not known */

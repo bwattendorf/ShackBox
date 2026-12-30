@@ -1,4 +1,4 @@
-/* D-STAR's DV memory send and automatic reply: see dv_send.h */
+/* D-STAR's DV memory and picture sends, and its automatic reply: see dv_send.h */
 #define LOG_TAG "dvsend"
 #include <stdint.h>
 #include "dv_send.h"
@@ -7,6 +7,7 @@
 #include "dv_set.h"
 #include "lib.h"
 #include "log.h"
+#include "picfile.h"
 #include "radio.h"
 #include "remote.h"
 #include "settings.h"
@@ -16,21 +17,23 @@ enum { S_IDLE, S_ASKED, S_ON, S_ENDING };
 
 #define REFUSED_MS 1000                 /* asked, not keyed by then: refused */
 
-static const char *const kind_names[DVS_KINDS] = { "mem", "reply" };
-static const uint8_t bench[DVS_KINDS] = { DV_SEND_BENCH_MEM, DV_SEND_BENCH_REPLY };
-static const uint8_t srcs[DVS_KINDS] = { TXG_SRC_DVMEM, TXG_SRC_DVREPLY };
+static const char *const kind_names[DVS_KINDS] = { "mem", "reply", "pic" };
+static const uint8_t bench[DVS_KINDS] = { DV_SEND_BENCH_MEM, DV_SEND_BENCH_REPLY, DV_SEND_BENCH_PIC };
+static const uint8_t srcs[DVS_KINDS] = { TXG_SRC_DVMEM, TXG_SRC_DVREPLY, TXG_SRC_DVPIC };
 
 static struct {
     volatile uint8_t unlocked[DVS_KINDS];
     /* the send: the gui task's, but stop (any task) */
     int state;                          /* S_* */
-    uint32_t asked_ms;
+    uint32_t asked_ms, hz;              /* asked: when, and where the radio was */
     volatile int stop;                  /* dv_send_stop: any task */
     char ur[9];                         /* a reply's: the caller */
     /* the memory: the player puts, the voc task takes */
     int16_t ring[DV_SEND_RING];
     volatile uint32_t wr, rd;           /* samples put, taken, ever */
     uint32_t total;                     /* the memory's samples */
+    struct pic_tx pic;                  /* the picture: the voc task's once keyed */
+    volatile int tail;                  /* voice frames to come after the PTT: the voc task's */
     /* the reply */
     volatile int armed, off_why;
     uint32_t seq_seen;
@@ -118,12 +121,19 @@ static int may(int kind, int need_touch)
     return TXG_OK;
 }
 
+/* where the dial is: radio.hz itself waits for the end of a transmission */
+static uint32_t dial_hz(void)
+{
+    return radio_want_hz ? radio_want_hz : radio.hz;
+}
+
 /* @kind asked for @seconds, as its tx_guard source; radio.c decides */
 static void ask(int kind, int seconds)
 {
     ds.stop = 0;
     ds.state = S_ASKED;
     ds.asked_ms = ds.now_ms;
+    ds.hz = dial_hz();
     send_kind = kind;                     /* before the ask: the voc task's choice */
     radio_tx_ask(seconds, srcs[kind]);
 }
@@ -219,6 +229,44 @@ int dv_send_mem_put(const int16_t *pcm, int n)
     return k;
 }
 
+int dv_send_pic_s(uint32_t n)
+{
+    return (int)((pic_tx_frames(n) + 49) / 50) + 1;     /* 50 frames a second, the header and the end */
+}
+
+int dv_send_pic_start(const uint8_t *p, uint32_t n)
+{
+    int why = may(DVS_PIC, 1);
+
+    if (why != TXG_OK)
+        return why;
+    if (!p || !n || dv_send_pic_s(n) > DV_SEND_PIC_MAX_S)
+        return TXG_NO_MODE;
+    if (busy())
+        return TXG_LOCKED;
+    pic_tx_begin(&ds.pic, p, n);
+    ds.tail = 0;
+    ask(DVS_PIC, dv_send_pic_s(n) + 2);
+    LOGI("picture: %lu bytes, %d s asked", (unsigned long)n, dv_send_pic_s(n) + 2);
+    return TXG_OK;
+}
+
+uint32_t dv_send_pic_at(int *all)
+{
+    if (all)
+        *all = ds.pic.done;
+    return ds.pic.at;
+}
+
+int dv_send_talking(int *left_s)
+{
+    uint32_t left = tx_guard_left_ms();
+
+    if (left_s)
+        *left_s = left > DV_SEND_PIC_END_MS ? (int)((left - DV_SEND_PIC_END_MS) / 1000) : 0;
+    return send_kind == DVS_PIC && tx_guard_talking();
+}
+
 void dv_send_stop(void)
 {
     ds.stop = 1;
@@ -236,6 +284,19 @@ static void end(const char *how)
     send_kind = -1;
     ds.state = S_IDLE;
     ds.stop = 0;
+}
+
+/* the picture under way is to end: all of it out and nobody talking, the
+ * dial turned, or its time nearly up */
+static int pic_ends(void)
+{
+    if (dial_hz() != ds.hz)
+        return 1;
+    if (tx_guard_left_ms() <= DV_SEND_PIC_END_MS) {
+        LOGW("DV pic: the time is up%s", tx_guard_talking() ? " (the PTT held)" : "");
+        return 1;
+    }
+    return ds.pic.done && !tx_guard_talking() && !ds.tail;
 }
 
 /* the send under way: keyed, refused, ended */
@@ -259,11 +320,12 @@ static void send_poll(void)
     }
     if (ds.state == S_ON || ds.state == S_ENDING) {
         if (!mine) {
-            end("sent");
+            end(send_kind == DVS_PIC && !ds.pic.done ? "stopped" : "sent");
             return;
         }
         if (ds.state == S_ON && (ds.stop || !tx_guard_enabled() || radio.mode != RADIO_DV ||
-                                 (send_kind == DVS_MEM && ds.rd >= ds.total))) {
+                                 (send_kind == DVS_MEM && ds.rd >= ds.total) ||
+                                 (send_kind == DVS_PIC && pic_ends()))) {
             radio_tx_ask(0, src);       /* let go: radio.c ends it, the voc task its terminator */
             ds.state = S_ENDING;
         }
@@ -347,15 +409,38 @@ int16_t dv_send_mic(int16_t mic)
     int src = tx_guard_keyed_src();
     int16_t x = 0;
 
-    if (src != TXG_SRC_DVMEM && src != TXG_SRC_DVREPLY)
+    if (src != TXG_SRC_DVMEM && src != TXG_SRC_DVREPLY && src != TXG_SRC_DVPIC)
         return mic;                     /* a PTT's, or anything not ours: the microphone */
-    /* ours: never the microphone, whatever the state */
+    /* ours: never the microphone, whatever the state, but with a picture
+       while the operator holds the PTT */
+    if (src == TXG_SRC_DVPIC)
+        return send_kind == DVS_PIC && tx_guard_talking() ? mic : 0;
     if (src == TXG_SRC_DVMEM && send_kind == DVS_MEM && ds.rd != ds.wr) {
         x = ds.ring[ds.rd & (DV_SEND_RING - 1)];
         __asm__ volatile("" ::: "memory");
         ds.rd++;
     }
     return x;
+}
+
+int dv_send_frame(const uint8_t silence[9], uint8_t *f)
+{
+    if (tx_guard_keyed_src() != TXG_SRC_DVPIC || send_kind != DVS_PIC)
+        return 0;
+    if (f) {
+        uint8_t slow[3] = { f[9], f[10], f[11] };
+
+        if (tx_guard_talking())
+            ds.tail = DV_SEND_TAIL;
+        else if (ds.tail)
+            ds.tail--;
+        ds.pic.talk = ds.tail > 0;
+        pic_tx_frame(&ds.pic, ds.pic.talk ? f : silence, f);
+        if (ds.pic.over)                /* only voice now: our header again beside it, as every call has it */
+            for (int i = 0; i < 3; i++)
+                f[9 + i] = slow[i];
+    }
+    return 1;
 }
 
 int dv_send_ur(char ur[9])

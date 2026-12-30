@@ -28,7 +28,7 @@ shot pic06_zoom.png
 drag 300 180 120 100
 wait 800
 shot pic07_moved.png
-ui touch 440 45
+ui touch 440 246
 wait 800
 shot pic08_back.png
 

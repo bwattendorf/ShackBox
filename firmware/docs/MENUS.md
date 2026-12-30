@@ -228,7 +228,7 @@ tests/test_autoid.c.
 | CALLS TO YOU | the status bar's CALL (while a call to us is not seen); QUICK in the digital voice modes; the note's touch when the caller is not known | bottom right; EXIT | what was open | closes when sending begins; refused while sending or armed (note) |
 | DV AUTO REPLY | MENU 2 > DV A-RPLY | bottom right | MENU 2 | TX-locked text |
 | HOTSPOT | MENU 2 > DV GW | right | MENU 2; keyboard first | TX-locked text; LINK refused while SCOUT runs (note); TERM: Network Terminal, the radio's microphone to the linked network over Wi-Fi, never on the air, locked until `netterm unlock` on the USB console (docs/NET_TERMINAL.md) |
-| PICTURE | MENU 2 > PICTURE | right column | MENU 2; viewer first | "TX locked" tile |
+| PICTURE | MENU 2 > PICTURE | right column | MENU 2; viewer or SEND first | SEND (the picture made ready, then a touch on the page's own SEND): bench-locked (note); STOP ends it; with the page left it goes on, a strip with STOP on every page |
 | GPS | MENU 2 > GPS | bottom left | MENU 2 | |
 | DTMF | MENU 2 > DTMF | bottom right | MENU 2; keypad first | SEND TX-locked (note). The return key stays visible with the keypad open and leaves without keeping the edit |
 

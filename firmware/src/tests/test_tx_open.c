@@ -21,6 +21,7 @@ int main(void)
     CHECK_EQ(gen_tx_locked(GEN_TX_KINDS), 1);
     CHECK_EQ(DV_TX_BENCH_DMR & DV_TX_BENCH_YSF & DV_TX_BENCH_P25 & DV_TX_BENCH_NXDN & DV_TX_BENCH_M17, 1);
     CHECK_EQ(DV_SEND_BENCH_MEM & DV_SEND_BENCH_REPLY, 1);
+    CHECK_EQ(DV_SEND_BENCH_PIC, 0);     /* since the release candidate: not on the air yet */
     CHECK_EQ(HS_TX_LOCKED, 0);
     CHECK_EQ(NT_TALK_OPEN, 1);
     CHECK_EQ(TX_AUDIO_ARM_ENABLED, 1);

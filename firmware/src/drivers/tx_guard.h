@@ -470,6 +470,7 @@ enum tx_guard_src {
     TXG_SRC_XARA,                       /* XARA's ARQ frames (XARA.BIN, apps/xara/xara_tx.c, on gen_tx) */
     TXG_SRC_HOTSPOT,                    /* the hotspot: a network call relayed on the air (HS_TX_LOCKED, app/hotspot_tx.h) */
     TXG_SRC_JS8,                        /* JS8, a frame a slot of the operator's message (app/js8_tx.c, on gen_tx) */
+    TXG_SRC_DVPIC,                      /* a D-STAR picture sent by the operator's key (app/dv_send.c), one a press */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */
@@ -953,6 +954,21 @@ int tx_guard_tot_of(int saved);
 /* The radio task, every poll while keyed: @ms since the last call. TXG_OK,
  * or TXG_TIME_OUT once the time is up (and from then on while keyed). */
 int tx_guard_elapse(uint32_t ms);
+/* Voice with a picture (TXG_SRC_DVPIC, app/dv_send.h): the PTT pressed
+ * while one goes out (radio.c, each poll: @on). Taken only while such a
+ * one is keyed and the PTT is held, not since the start and not under PTT
+ * Lock. A person holds it then, as for any voice: while it is held the
+ * picture's own key_s does not end it, but TX_GUARD_PIC_TALK_S from the
+ * key-up does (the TOT too, whichever is sooner); let go after key_s, it
+ * has TX_GUARD_PIC_TAIL_MS to end. No other source's limits change; the
+ * time counts as the PTT's own too. */
+#define TX_GUARD_PIC_TALK_S  180
+#define TX_GUARD_PIC_TAIL_MS 2500
+void tx_guard_talk(int on);
+int tx_guard_talking(void);             /* any task */
+/* any task: ms the transmission under way may still last, as things are;
+ * 0 none is, or its time is up */
+uint32_t tx_guard_left_ms(void);
 
 #define TX_GUARD_WATCH_TICKS 3          /* off 0.3 .. 0.4 s after the last beat */
 void tx_guard_beat(void);

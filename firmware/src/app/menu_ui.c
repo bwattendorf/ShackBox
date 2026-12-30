@@ -1110,8 +1110,19 @@ void menu_ui_note(const char *t)
     menu_ui_note_in(t, UI_CYAN);
 }
 
+static char note_last[96];
+static unsigned note_seq;
+
+const char *menu_ui_note_last(unsigned *seq)
+{
+    *seq = note_seq;
+    return note_last;
+}
+
 void menu_ui_note_in(const char *t, uint32_t colour)
 {
+    lv_snprintf(note_last, sizeof note_last, "%s", t);
+    note_seq++;
     if (note)
         lv_obj_delete(note);
     note = ui_box(lv_layer_top(), 0, 0, NOTE_W, 44);
