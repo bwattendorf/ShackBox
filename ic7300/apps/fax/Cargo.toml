@@ -1,0 +1,11 @@
+[package]
+name = "app-fax"
+description = "IC-7300 app: weather fax receive, a minute at a time. Receive only."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+kit = { path = "../../kit" }
+wefax = { path = "../../../crates/wefax" }

@@ -22,6 +22,8 @@ app loader.
 | SELCAL | The code a ground station rings an aircraft with | USB, 7 air route frequencies |
 | RTTY RX | 45.45 baud, 170 Hz shift | LSB, 8 bands |
 | PSK RX | PSK31 and PSK63 | USB, 9 bands |
+| WSPR RX | Who is heard on WSPR, every two minutes | USB, 9 bands |
+| WEFAX RX | Weather charts, drawn as they come, saved as BMP | USB, 12 station frequencies |
 
 - [PLAN.md](PLAN.md): what the radio gives an app, what fits, what comes later.
 - [LAPTOP.md](LAPTOP.md): how to build it with your own firmware file, try it
@@ -63,6 +65,8 @@ radio takes to decode a minute is not known; its sound buffer is 2.7 s.
 NAVTEX, DSC, SELCAL, RTTY and PSK came next: each decodes made-up signals in
 its host tests, and in the emulator opened, showed its help, changed band and
 left. None has decoded anything on a radio.
+WSPR and WEFAX came last, checked the same two ways. In the emulator no sound
+comes, so the chart drawing has only run on the host, not on a radio's screen.
 
 ## Sizes
 
@@ -82,6 +86,8 @@ Measured with JJ1BBY's tool (SDK 0.2.3) and Arm gcc 13.2.1.
 | SELCAL | 15,000 | 10 % | 34,000 | 3 % | 3,168 | 32,768 |
 | RTTY | 18,300 | 12 % | 34,000 | 3 % | 2,392 | 32,768 |
 | PSK | 21,600 | 14 % | 38,000 | 4 % | 14,064 | 32,768 |
+| WSPR | 28,600 | 18 % | 979,000 | 94 % | 26,352 | 32,768 |
+| WEFAX | 31,000 | 20 % | 383,000 | 37 % | 3,680 | 32,768 |
 
 The stack figures are worked out from our own code by the build script. What
 the radio's functions add is not known; the build keeps 4,096 bytes for them.
@@ -107,7 +113,7 @@ changes the mode; each page says which one to set.
 | Folder | What |
 |---|---|
 | `kit/` | The shared part: the SDK's functions as safe Rust, sound, screen, card, an app's life; and the made-up radio for tests |
-| `apps/` | The twelve apps, each with its tests |
+| `apps/` | The fourteen apps, each with its tests |
 | `modules/` | Each app's `module.toml` for the build tool |
 | `tools/build.py` | Rust to a folder that the build tool takes, with our own checks |
 

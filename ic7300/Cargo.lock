@@ -26,6 +26,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-fax"
+version = "0.1.0"
+dependencies = [
+ "kit",
+ "wefax",
+]
+
+[[package]]
 name = "app-hell"
 version = "0.1.0"
 dependencies = [
@@ -212,6 +220,13 @@ version = "0.1.0"
 dependencies = [
  "awards",
  "cw",
+ "libm",
+]
+
+[[package]]
+name = "wefax"
+version = "0.1.0"
+dependencies = [
  "libm",
 ]
 

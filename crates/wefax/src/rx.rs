@@ -167,11 +167,31 @@ impl Default for Decoder {
 
 impl Decoder {
     pub fn new() -> Self {
-        let mut fir = [0.0f32; NT];
+        let mut d = core::mem::MaybeUninit::<Self>::uninit();
+        // SAFETY: init_at writes the whole of it.
+        unsafe {
+            Self::init_at(d.as_mut_ptr());
+            d.assume_init()
+        }
+    }
+
+    /// Make a decoder where it is to stay. It is about 60 kB: a caller with
+    /// a small stack uses this, not [`new`](Self::new), which may hold a
+    /// copy on the way.
+    ///
+    /// # Safety
+    /// `p` points to room for a `Decoder`, aligned, that nothing else uses.
+    pub unsafe fn init_at(p: *mut Self) {
+        use core::ptr::addr_of_mut;
+        // Zeros are right for every number and array not set below.
+        core::ptr::write_bytes(p, 0, 1);
+        addr_of_mut!((*p).st).write(St::Idle);
+        addr_of_mut!((*p).fit).write(None);
+        let d = &mut *p;
         let fc = FIR_CUT_HZ / FS as f32;
         let mid = (NT / 2) as f32;
         let mut sum = 0.0;
-        for (i, h) in fir.iter_mut().enumerate() {
+        for (i, h) in d.fir.iter_mut().enumerate() {
             let x = i as f32 - mid;
             let sinc = if x == 0.0 {
                 2.0 * fc
@@ -182,83 +202,27 @@ impl Decoder {
             *h = sinc * win;
             sum += *h;
         }
-        for h in fir.iter_mut() {
+        for h in d.fir.iter_mut() {
             *h /= sum;
         }
         // 1900 Hz at 12 kHz is 19 turns in 120 samples.
-        let mut mix = [(0.0f32, 0.0f32); 120];
-        for (i, m) in mix.iter_mut().enumerate() {
+        for (i, m) in d.mix.iter_mut().enumerate() {
             let a = core::f64::consts::TAU * 19.0 * i as f64 / 120.0;
             *m = (libm::cos(a) as f32, -libm::sin(a) as f32);
         }
-        let mut g_coeff = [0.0f32; 3];
-        for (c, f) in g_coeff.iter_mut().zip(TONES) {
+        for (c, f) in d.g_coeff.iter_mut().zip(TONES) {
             *c = 2.0 * libm::cosf(core::f32::consts::TAU * f / FS as f32);
         }
-        Decoder {
-            lpm: 120,
-            width_cfg: 0,
-            clock_ppm: 0,
-            auto_slant: true,
-            shift: SHIFT_HZ,
-            fir,
-            hre: [0.0; NT],
-            him: [0.0; NT],
-            hpos: 0,
-            mix,
-            mix_i: 0,
-            prev: (0.0, 0.0),
-            n: 0,
-            ring: [CENTRE_HZ as i16; RING],
-            b_n: 0,
-            b_start: 0,
-            b_s: 0.0,
-            b_s2: 0.0,
-            b_ref: CENTRE_HZ,
-            g: [(0.0, 0.0); 3],
-            g_coeff,
-            e_s: 0.0,
-            e_s2: 0.0,
-            st: St::Idle,
-            run: [0; 2],
-            run_sum: [0.0; 2],
-            ioc: 0,
-            tone_i: 0,
-            centre: CENTRE_HZ,
-            c_sum: 0.0,
-            c_cnt: 0,
-            tone_blocks: 0,
-            absent: 0,
-            absent_first: 0,
-            stop: 0,
-            stop_first: 0,
-            l0: 6000.0,
-            w: 300,
-            boxsum: 0,
-            k: 0,
-            exp: 0.0,
-            win_start: 0,
-            win_end: 0,
-            best: -1,
-            best_n: 0,
-            pts: [(0, 0.0); MAX_PTS],
-            npts: 0,
-            fit: None,
-            rest_sum: 0,
-            rest_n: 0,
-            width: MAX_WIDTH,
-            k0: 0,
-            y: 0,
-            line_start: 0.0,
-            line_next: 0.0,
-            sums: [0.0; MAX_WIDTH],
-            cnt: [0; MAX_WIDTH],
-            pend: [[0; MAX_WIDTH]; PEND],
-            pend_end: [0.0; PEND],
-            pend_y: [0; PEND],
-            pend_head: 0,
-            pend_len: 0,
-        }
+        d.ring.fill(CENTRE_HZ as i16);
+        d.lpm = 120;
+        d.auto_slant = true;
+        d.shift = SHIFT_HZ;
+        d.b_ref = CENTRE_HZ;
+        d.centre = CENTRE_HZ;
+        d.l0 = 6000.0;
+        d.w = 300;
+        d.best = -1;
+        d.width = MAX_WIDTH;
     }
 
     /// Lines a minute of the charts to receive (60..=240; 120 at start).
