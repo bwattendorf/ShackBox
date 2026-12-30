@@ -14,6 +14,12 @@ static const struct tx_eq_band n6mud[TX_EQ_BANDS] = {
 
 volatile uint32_t tx_eq_word[TX_EQ_WORDS] = { 0x5E000000 };
 volatile int tx_eq_n = 1;
+volatile int tx_cessb_on;
+
+int tx_cessb_bit(int on)
+{
+    return TX_CESSB_BENCHED && on ? 0x200 : 0;
+}
 
 void tx_eq_profile(struct tx_eq *e, const struct settings *s, int prof)
 {

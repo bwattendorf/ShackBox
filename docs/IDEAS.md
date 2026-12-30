@@ -1448,6 +1448,14 @@ Status: In progress.
   transponders (inverting too), computer-tested, locked until its bench
   check (firmware/docs/SAT_UPLINK.md).
 
+### CESSB (controlled-envelope SSB)
+
+Status: In progress.
+
+- More average power from speech at the same peak. Built 2026-12-30: a key on
+  the TX EQ page, computer-tested (1.1 to 1.6 dB with a made-up voice),
+  locked until its bench check (firmware/src/dsp/TX_AUDIO.md).
+
 ### Awards and log sync
 
 Status: In progress. LOG SEND's direct uploads to QRZ, eQSL, Club Log, HamQTH

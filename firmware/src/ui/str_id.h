@@ -861,6 +861,7 @@ enum str_id {
     STR_TXEQ_USER,
     STR_TXEQ_SSB_MIC,
     STR_TXEQ_NOT_YET,
+    STR_TXEQ_CESSB_NOTE,
     STR_TXEQ_LIMIT,
     STR_TXEQ_USER_FIRST,
     STR_TONE_TX_BANDWIDTH,
@@ -4265,7 +4266,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2943
+#define STR_N_BASE 2944
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5123,7 +5124,8 @@ enum str_id {
 #define STR_TXEQ_TITLE_EN "TX EQ"
 #define STR_TXEQ_USER_EN "USER"
 #define STR_TXEQ_SSB_MIC_EN "SSB, microphone"
-#define STR_TXEQ_NOT_YET_EN "set up only: no TX yet"
+#define STR_TXEQ_NOT_YET_EN "no TX yet: locked"
+#define STR_TXEQ_CESSB_NOTE_EN "CESSB: more average power in SSB. Locked until bench-checked"
 #define STR_TXEQ_LIMIT_EN "TX EQ: at its limit"
 #define STR_TXEQ_USER_FIRST_EN "USER has its own bands: choose USER"
 #define STR_TONE_TX_BANDWIDTH_EN "TX Bandwidth"
@@ -9381,6 +9383,7 @@ static const char *const lang_key_names[STR_N] = {
     "TXEQ_USER",
     "TXEQ_SSB_MIC",
     "TXEQ_NOT_YET",
+    "TXEQ_CESSB_NOTE",
     "TXEQ_LIMIT",
     "TXEQ_USER_FIRST",
     "TONE_TX_BANDWIDTH",

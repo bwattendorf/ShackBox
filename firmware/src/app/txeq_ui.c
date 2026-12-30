@@ -16,10 +16,10 @@
 #define KEY_H  28
 #define STEP_W 122
 
-enum { K_ON, K_USER, K_N6MUD, K_FLAT, K_BAND = 10, K_STEP = 20 };       /* K_STEP + 2 * field + (1 up) */
+enum { K_ON, K_USER, K_N6MUD, K_FLAT, K_CESSB, K_BAND = 10, K_STEP = 20 };       /* K_STEP + 2 * field + (1 up) */
 
 static struct {
-    lv_obj_t *root, *on, *on_txt, *user, *n6mud, *note;
+    lv_obj_t *root, *on, *on_txt, *user, *n6mud, *cessb, *note;
     lv_obj_t *col[TX_EQ_BANDS], *bar[TX_EQ_BANDS], *hz[TX_EQ_BANDS], *val[3];
     void (*exit)(void);
     int sel, mid;
@@ -45,6 +45,14 @@ static void on_key(lv_event_t *ev)
         return;
     }
     settings_get(&s);
+    if (k == K_CESSB) {                 /* not the equaliser's: by itself, whatever ON says */
+        s.tx_cessb = s.tx_cessb != 1;
+        settings_set(&s);
+        tx_cessb_on = s.tx_cessb;
+        menu_ui_note(tr(STR_TXEQ_CESSB_NOTE));
+        txeq_ui_update();
+        return;
+    }
     tx_eq_get(&s, &e);
     if (k == K_ON)
         e.on = !e.on;
@@ -95,12 +103,13 @@ void txeq_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     t.root = root;
     t.exit = exit;
     t.sel = sel;                        /* the band stays chosen */
-    t.on = key(10, y, 64, KEY_H, K_ON, "", &t.on_txt);
-    t.user = key(82, y, 72, KEY_H, K_USER, tr(STR_TXEQ_USER), 0);
-    t.n6mud = key(158, y, 72, KEY_H, K_N6MUD, "N6MUD", 0);
-    key(234, y, 72, KEY_H, K_FLAT, tr(STR_FILTER_FLAT), 0);
+    t.on = key(10, y, 52, KEY_H, K_ON, "", &t.on_txt);
+    t.user = key(66, y, 64, KEY_H, K_USER, tr(STR_TXEQ_USER), 0);
+    t.n6mud = key(134, y, 64, KEY_H, K_N6MUD, "N6MUD", 0);
+    key(202, y, 60, KEY_H, K_FLAT, tr(STR_FILTER_FLAT), 0);
+    t.cessb = key(266, y, 66, KEY_H, K_CESSB, "CESSB", 0);
     t.note = ui_text(root, &ui_font_semi_14, UI_DIM, "");
-    lv_obj_set_pos(t.note, 314, y + 6);
+    lv_obj_set_pos(t.note, 340, y + 6);
     y += KEY_H + 4;
     t.mid = HALF + 1;
     for (int i = 0; i < TX_EQ_BANDS; i++) {
@@ -150,7 +159,7 @@ void txeq_ui_update(void)
         return;
     settings_get(&s);
     tx_eq_get(&s, &e);
-    now = 1u + (uint32_t)t.sel * 4 + e.on * 2u + e.prof;
+    now = 1u + (uint32_t)t.sel * 8 + (s.tx_cessb == 1) * 4u + e.on * 2u + e.prof;
     for (int i = 0; i < TX_EQ_BANDS; i++)
         now = ((now * 31 + e.b[i].hz) * 31 + (uint8_t)e.b[i].gain) * 31 + e.b[i].q;
     if (now == t.shown)
@@ -159,6 +168,7 @@ void txeq_ui_update(void)
     lv_label_set_text(t.on_txt, e.on ? tr(STR_RADIO_ON) : tr(STR_RADIO_OFF));
     ui_tile_style(t.on, e.on ? UI_TILE_CYAN : UI_TILE_NORMAL);
     ui_tile_style(t.user, e.prof == TX_EQ_USER ? UI_TILE_CYAN : UI_TILE_NORMAL);
+    ui_tile_style(t.cessb, s.tx_cessb == 1 ? UI_TILE_CYAN : UI_TILE_NORMAL);
     ui_tile_style(t.n6mud, e.prof == TX_EQ_N6MUD ? UI_TILE_CYAN : UI_TILE_NORMAL);
     lv_label_set_text(t.note, TX_EQ_BENCHED ? tr(STR_TXEQ_SSB_MIC) : tr(STR_TXEQ_NOT_YET));
     for (int i = 0; i < TX_EQ_BANDS; i++) {

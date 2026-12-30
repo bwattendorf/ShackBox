@@ -1478,6 +1478,10 @@ decides what goes out: below 100 Hz nothing does. **It can be set up now, but
 does not act on what you transmit yet: it waits for its check into a dummy
 load.** Status: tested on a computer only.
 
+**CESSB** (on the TX EQ page): controlled-envelope SSB, about 1 to 1.5 dB more
+average power from speech at the same peak power. **Locked until its bench
+check:** the key is saved, and changes nothing on the air yet.
+
 #### SET > My Station
 
 Your call sign (My Call: 3 to 11 of A-Z, 0-9 and /) and your grid locator

@@ -99,6 +99,7 @@
 #include "keyer.h"
 #include "tonesq.h"
 #include "txeq.h"
+#include "cessb.h"
 
 #define PI 3.14159265f
 #define FM_LEVEL 0.25f
@@ -112,6 +113,7 @@ static float peak = PEAK;       /* the 6F word: the IF's peak (the ALC) */
 #define K_COMP_DOWN 0.000139f   /* 1 - e^(-1 / (48 kHz x 150 ms)) */
 #define K_METER 0.00139f        /* the meter's fall: 15 ms */
 static int comp_on;
+static int cessb_want, cessb;   /* CESSB (cessb.h): the 6A word's bit 9; this transmission */
 static float comp_max = 1.0f;   /* the most gain: 10^(level x 2 / 20) */
 static float comp_max_db;
 static float comp_peak;         /* the audio's peak, followed */
@@ -210,6 +212,7 @@ void tx_comp(int w)
   if (level > 10)
     level = 10;
   comp_on = (w >> 8) & 1;
+  cessb_want = (w >> 9) & 1;
   comp_max_db = 2.0f * (float)level;
   comp_max = comp_gain[level];
 }
@@ -330,6 +333,9 @@ static void tx_reset(int mode)
     lp_copy(&lp_i2, &lp_i);
     lp_copy(&lp_q2, &lp_i);
   }
+  cessb = cessb_want && !data_src && !force && (mode == RX_USB || mode == RX_LSB);
+  if (cessb)
+    cessb_start(0.5f * (hi - ssb_lo));
   txeq_start();
   nco_set(&down, -fa);
   nco_set(&up, fa);
@@ -468,6 +474,8 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
       zi = lp_run(&lp_i2, zi);
       zq = lp_run(&lp_q2, zq);
     }
+    if (cessb)
+      cessb_run(&zi, &zq);      /* the envelope's peaks out, still centred on 0 */
     p = zi * up.c - zq * up.s;  /* then up by fa: USB */
     zq = 2.0f * peak * (zi * up.s + zq * up.c);
     zi = 2.0f * peak * p;

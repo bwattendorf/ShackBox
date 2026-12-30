@@ -873,6 +873,7 @@ static void card_ready(void)
 
         tx_eq_get(&s, &eq);
         tx_eq_use(&eq);
+        tx_cessb_on = s.tx_cessb == 1;
     }
     radio_rx_soft = s.rx_soft & (PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW);    /* SET > Function */
     for (int m = 0; m < FILP_MODES; m++)        /* the FILTER popup's presets: not valid, stock */

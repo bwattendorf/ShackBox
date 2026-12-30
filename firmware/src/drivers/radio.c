@@ -2303,12 +2303,18 @@ volatile int radio_mic_gain = 50;
 volatile int radio_comp_on, radio_comp_level = 5;
 static int comp_sent = -1;              /* the 6A word last sent (comp_word); -1 none */
 
-/* Our DSP's 6A word: COMP on (bit 8) and its level (dsp/tx.c) */
-static void comp_word(void)
+/* Our DSP's 6A word: COMP on (bit 8) and its level, CESSB (bit 9, once
+ * benched: tx_eq.h) (dsp/tx.c) */
+static int comp_now(void)
 {
     int level = radio_comp_level < 0 ? 0 : radio_comp_level > 10 ? 10 : radio_comp_level;
 
-    comp_sent = (radio_comp_on ? 0x100 : 0) | level;
+    return tx_cessb_bit(tx_cessb_on) | (radio_comp_on ? 0x100 : 0) | level;
+}
+
+static void comp_word(void)
+{
+    comp_sent = comp_now();
     cmd(0x6A000000 | (uint32_t)comp_sent);
 }
 
@@ -2322,12 +2328,6 @@ static void eq_words(void)
         cmd(tx_eq_word[i]);
 }
 
-static int comp_now(void)
-{
-    int level = radio_comp_level < 0 ? 0 : radio_comp_level > 10 ? 10 : radio_comp_level;
-
-    return (radio_comp_on ? 0x100 : 0) | level;
-}
 
 /* ---------------------------------------------------------- CW keying */
 

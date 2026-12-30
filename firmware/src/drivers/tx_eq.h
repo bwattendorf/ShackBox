@@ -17,6 +17,15 @@
 #define TX_EQ_BENCHED 0
 #endif
 
+/* Controlled-envelope SSB (dsp/cessb.h): more average power at the same peak.
+ * TX_CESSB_BENCHED 0: not yet measured into a dummy load: its bit is never
+ * sent, whatever the page says. */
+#ifndef TX_CESSB_BENCHED
+#define TX_CESSB_BENCHED 0
+#endif
+extern volatile int tx_cessb_on;        /* the page's; settings.h tx_cessb 1 */
+int tx_cessb_bit(int on);               /* the 6A word's bit 9, or 0 */
+
 struct settings;
 
 #define TX_EQ_BANDS 10

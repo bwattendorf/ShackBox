@@ -841,7 +841,7 @@ struct settings {
      * tx_eq_q the band's default */
     uint8_t tx_eq_on, tx_eq_prof;
     uint8_t xvert_on;                     /* 1038: TXG_XV_SAVED_ON a transverter is on (app/xvert_run.c), anything else none */
-    uint8_t pad_eq;                       /* 1039: reserved (0) */
+    uint8_t tx_cessb;                     /* 1039: TX EQ's CESSB: 1 ON, anything else OFF (drivers/tx_eq.h) */
     uint16_t tx_eq_hz[10];                /* 1040 */
     int8_t tx_eq_gain[10];                /* 1060: half dB */
     uint8_t tx_eq_q[10];                  /* 1070: twentieths */

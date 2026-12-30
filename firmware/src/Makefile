@@ -1101,7 +1101,7 @@ TESTS += dmr_rptx
 export TEST_SRC_dmr_rptx = $(TEST_SRC_dmr_priv)
 # test_dv_gate: the DSP's carrier off between the bursts (dsp/tx.c, armlink.c)
 TESTS += dv_gate
-export TEST_SRC_dv_gate := dsp/keyer.c dsp/tonesq.c
+export TEST_SRC_dv_gate := dsp/keyer.c dsp/tonesq.c dsp/cessb.c
 # test_dmr_priv: an encrypted DMR call in the radio's receiver (modes/dmr.c,
 # #included): no frame of it to the vocoder or the hotspot, whatever is lost
 TESTS += dmr_priv
@@ -1565,7 +1565,7 @@ export TEST_SRC_contest := app/contest.c app/contest_lib.c app/pota.c $(LANG_SRC
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_contest.c -DCONTEST_FAKE_LIB)
 # test_cw_key: the keyer's timing through shackbox-modes' host build when
 # it is there (as test_acars_rx), else the test's stand-in, and says so
-export TEST_SRC_cw_key := drivers/tx_guard.c dsp/keyer.c dsp/tonesq.c \
+export TEST_SRC_cw_key := drivers/tx_guard.c dsp/keyer.c dsp/tonesq.c dsp/cessb.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DCW_FAKE_LIB)
 export TEST_SRC_contest_card := app/contest.c app/pota.c $(LANG_SRC)
 # the one whole-radio logbook and its time rule (docs/cloud/b4-log-store.md)
@@ -1626,14 +1626,17 @@ export TEST_SRC_route_sim := sim/fake_route.c
 export TEST_SRC_rptdir_lib := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_rptdir.c -DRPTDIR_NO_LIB)
 # test_ssb_tx, test_ssb_comp: the SHARC's transmitter (dsp/tx.c) takes
 # CW's envelope from upstream's keyer (dsp/keyer.c), its own unit here
-export TEST_SRC_ssb_tx := dsp/keyer.c dsp/tonesq.c
-export TEST_SRC_ssb_comp := dsp/keyer.c dsp/tonesq.c
+export TEST_SRC_ssb_tx := dsp/keyer.c dsp/tonesq.c dsp/cessb.c
+export TEST_SRC_ssb_comp := dsp/keyer.c dsp/tonesq.c dsp/cessb.c
 # test_fm_tx: FM's peak deviation, the same tx.c (dsp/tx.c's second clamp)
 TESTS += fm_tx
-export TEST_SRC_fm_tx := dsp/keyer.c dsp/tonesq.c
+export TEST_SRC_fm_tx := dsp/keyer.c dsp/tonesq.c dsp/cessb.c
+# test_cessb: controlled-envelope SSB (dsp/cessb.c), the same tx.c
+TESTS += cessb
+export TEST_SRC_cessb := dsp/keyer.c dsp/tonesq.c
 # test_dsb_tx: DSB-SC transmit (#115), the same tx.c in the DSB code (RX_DSB)
 TESTS += dsb_tx
-export TEST_SRC_dsb_tx := dsp/keyer.c dsp/tonesq.c
+export TEST_SRC_dsb_tx := dsp/keyer.c dsp/tonesq.c dsp/cessb.c
 # test_fm_sql: FM's noise squelch (#116), nfm.c's reading and drivers/fm_sql.c
 TESTS += fm_sql
 export TEST_SRC_fm_sql := dsp/tonesq.c
@@ -1643,13 +1646,13 @@ TESTS += vox
 TESTS += vox_lvl
 # test_fm_pre: FM's transmit audio, the 750 us pre-emphasis and high-pass (#117)
 TESTS += fm_pre
-export TEST_SRC_fm_pre := dsp/keyer.c dsp/tonesq.c
+export TEST_SRC_fm_pre := dsp/keyer.c dsp/tonesq.c dsp/cessb.c
 # FM's tone squelch on the SHARC (dsp/tonesq.c, the 5C word): test_nfm_meter
 # runs FM's receiver, which feeds it; test_tone_dsp its CTCSS / DCS / burst
 # through tx.c's FM (#included) and nfm.c's receiver (its own unit, with agc.c)
 export TEST_SRC_nfm_meter := dsp/tonesq.c
 TESTS += tone_dsp
-export TEST_SRC_tone_dsp := dsp/keyer.c dsp/tonesq.c dsp/nfm.c dsp/agc.c
+export TEST_SRC_tone_dsp := dsp/keyer.c dsp/tonesq.c dsp/nfm.c dsp/agc.c dsp/cessb.c
 # test_memory and test_mpad include memory.c, whose MEMEXT.CSV extras use
 # the CTCSS/DCS tables in drivers/tone_sql.c
 export TEST_SRC_memory := drivers/tone_sql.c app/dv_cs.c

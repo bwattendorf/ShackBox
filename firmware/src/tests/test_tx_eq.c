@@ -10,6 +10,11 @@
 
 int main(void)
 {
+    /* CESSB: a lock of its own, not the equaliser's */
+    CHECK_EQ(TX_CESSB_BENCHED, 0);
+    CHECK_EQ(tx_cessb_bit(1), 0);
+    CHECK_EQ(tx_cessb_bit(0), 0);
+
     struct settings s;
     struct tx_eq e, u;
     uint32_t w[TX_EQ_WORDS];

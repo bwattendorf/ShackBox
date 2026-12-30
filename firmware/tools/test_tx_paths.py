@@ -3508,6 +3508,9 @@ def main():
        "drivers/tx_eq.h: TX EQ waits for the dummy load")
     ok(re.search(r"if\s*\(!TX_EQ_BENCHED \|\| !e->on\)\s*return 1;", strip_comments((root / "drivers/tx_eq.c").read_text()))
        is not None, "drivers/tx_eq.c tx_eq_words(): OFF until then")
+    ok("#define TX_CESSB_BENCHED 0" in eq and "return TX_CESSB_BENCHED && on ? 0x200 : 0;" in (root / "drivers/tx_eq.c").read_text(),
+       "drivers/tx_eq.h: CESSB waits for the dummy load")
+    ok((root / "drivers/radio.c").read_text().count("tx_cessb_bit(tx_cessb_on)") == 1, "radio.c: CESSB's bit through its lock only")
     ok("(TX_EQ_BENCHED ? PASSBAND_TBW_5K : PASSBAND_TBW_NAR)" in (root / "app/voice_set.c").read_text(),
        "app/voice_set.c: no 4 or 5 kHz TX bandwidth until then")
     for p, s in files.items():

@@ -183,3 +183,28 @@ then 6 m, 2 m and 70 cm:
 
 Then, and only with the maintainer's agreement on the word numbers and the
 ceiling, set `TX_AUDIO_ARM_ENABLED` to 1 and give a UI the API.
+
+## CESSB (`cessb.c`), locked
+
+Controlled-envelope SSB after David L. Hershberger W9GR's published method
+(QEX, November/December 2014 and January/February 2016), our own code. It
+clips the envelope, filters, takes out the overshoot and filters again, in
+the Weaver stage's baseband at 12 kHz. The peak limiter after it still sets
+the peak. The 6A word's bit 9, the microphone in USB and LSB only; 16.8 ms
+of delay.
+
+On the PC with a made-up voice (tests/test_cessb.c), at the same peak: 1.1 dB
+more average power with COMP off, 1.6 dB with COMP 5; 3.1-6 kHz from the
+carrier below -110 dB of the signal; the other sideband below -100 dB.
+
+Bench checks before `TX_CESSB_BENCHED` becomes 1, into a dummy load:
+
+1. The DSP's load while it sends (`frame_max`, `load_max`): under 5120
+   cycles a frame with TX EQ, COMP and a wide TX bandwidth all on. **Not
+   known yet: the PC does not count the SHARC's cycles.**
+2. Two tones (7E 02) with CESSB off and on: the peak power the same, the
+   intermodulation outside the TX bandwidth no higher.
+3. The microphone: the average power up by about what the PC says, the peak
+   and the supply current no higher than a carrier's.
+4. The end of an over: the last 17 ms of speech are cut at the key's
+   release; listen that no word sounds clipped.
