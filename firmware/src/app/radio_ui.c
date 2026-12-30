@@ -412,7 +412,7 @@ static void txfreq_keep(void)
 /* RIT/dTX pressed: let go within 1 s, RIT on/off; held 1 s, dTX (stock's) */
 static TickType_t rit_down;
 static int rit_held;
-/* MULTI pressed with RIT or dTX on: when, and whether it is still to act on */
+/* MULTI pressed on the main screen: when, and whether it is still to act on */
 static TickType_t multi_down;
 static int multi_held;
 /* SPEECH: instant replay (replay.h). Let go: play, or stop; held 1 s: save */
@@ -3221,16 +3221,16 @@ int radio_ui_input(const struct input_event *e)
                 ui_span_popup_push();   /* the width: 1-2-5 or fine */
             return 1;
         }
-        /* MULTI with RIT or dTX on: held 1 s clears their offset (stock's
-         * CLR, done in radio_ui_update while it is held); shorter, on
-         * release, as below */
-        if (e->id == KEY_MULTI_PUSH && offset_on() && !ui_multi_popup_is_open()) {
+        /* MULTI held 1 s (radio_ui_update, while it is held): with RIT or
+         * dTX on it clears their offset (stock's CLR), else it opens MENU;
+         * shorter, on release, as below */
+        if (e->id == KEY_MULTI_PUSH && !ui_multi_popup_is_open()) {
             if (e->value) {
                 multi_down = xTaskGetTickCount();
                 multi_held = 1;
                 return 1;
             }
-            if (!multi_held)            /* the hold cleared RIT: nothing more */
+            if (!multi_held)            /* the hold did its part, or the push closed the popup */
                 return 1;
             multi_held = 0;
         } else if (!e->value) {         /* act on the key going down */
@@ -3571,9 +3571,14 @@ void radio_ui_update(void)
 
         ui_span_popup_refresh(&v);
     }
+    if (menu_ui_is_open())
+        multi_held = 0;                 /* a page came over it: the knob is the page's */
     if (multi_held && xTaskGetTickCount() - multi_down >= pdMS_TO_TICKS(1000)) {
-        multi_held = 0;                 /* CLR: the RIT/dTX offset to 0 */
-        radio_want_rit = 0;
+        multi_held = 0;
+        if (offset_on())
+            radio_want_rit = 0;         /* CLR: the RIT/dTX offset to 0 */
+        else
+            menu_ui_open_multi();
     }
     if (rit_held && xTaskGetTickCount() - rit_down >= pdMS_TO_TICKS(1000)) {
         rit_held = 0;                   /* held: dTX on / off, saved */

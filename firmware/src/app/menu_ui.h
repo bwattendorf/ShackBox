@@ -20,6 +20,7 @@
 #include "menu_nav.h"
 
 void menu_ui_open(void);                /* the MENU key */
+void menu_ui_open_multi(void);          /* MULTI held on the main screen: MENU, its first tile picked */
 void menu_ui_quick(void);               /* the QUICK key */
 /* page @p open, from a key (SCAN, MPAD); EXIT goes back as from MENU */
 void menu_ui_show(enum page p);

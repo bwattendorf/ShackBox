@@ -43,6 +43,21 @@ it:**
 Keys marked "not yet" or "locked" give a short note when touched. As of
 2026-12-16, no key or row on these pages does nothing silently.
 
+## The MULTI knob on the pages
+
+Turned, MULTI moves what the MAIN dial moves on that page, a step a click: a
+list's row, a file in PICTURE, a value being changed. On the tile
+pages (MENU, DIGITAL) it moves a blue mark from tile to tile and on to the
+next page. Pages with a use of their own for it (FT8's decodes, CW's pitch,
+APRS' list) keep it; on REF ADJUST only MAIN moves the value.
+
+Pressed and let go within 1 s it opens the choice, as a second touch: the
+tile, the row, the memory, the picture. Held
+1 s it is EXIT. On the main screen, held 1 s, it opens MENU with the first tile
+marked (with RIT or dTX on it clears their offset instead). On FT8 it answers
+the decode picked as it goes down, and holding it does nothing more. It never
+answers a question over a page (a restart): a touch does.
+
 ## MENU, lists and popups
 
 | Page | How it opens | Return key | EXIT | Rows/keys not there yet |
@@ -353,7 +368,7 @@ page, except CLOCK (the radio's screen).
 | MENU / QUICK / FUNCTION / M.SCOPE / EXIT | MENU, QUICK MENU, the FUNCTION popup, the scope on or off; EXIT closes a popup, otherwise hides the scope. While an instant replay plays, EXIT stops it first, on any page, and does nothing else |
 | SCAN, MPAD | open the SCAN and MPAD pages |
 | RIT/dTX | let go within 1 s: RIT on/off; held 1 s: dTX (XIT) on/off, saved. While either is on, MULTI moves their shared offset (+-9.99 kHz) and MULTI held 1 s clears it; the label says RIT, dTX or R+dTX |
-| MULTI push, AF push, MIC UP/DN | the MULTI popup, RF/SQL, a tuning step |
+| MULTI push, AF push, MIC UP/DN | the MULTI popup (held 1 s: MENU), RF/SQL, a tuning step |
 | XFC | held: the receiver on the transmit frequency (dTX, SPLIT), back when let go; with SPLIT on the MAIN dial moves SPLIT's TX frequency meanwhile. Receive only |
 | SPEECH | instant replay (docs/REPLAY.md): let go within 1 s, plays the last seconds heard, or stops them; held 1 s, saves them to the card as a RECORD recording. A note says what came of it (OFF, nothing heard, transmitting, a digital voice mode) |
 | CALL | "not yet" note; with SET > Function > Emergency Key set, its quick presses open EMERGENCY's confirm screen (docs/EMERGENCY_MODE.md) |

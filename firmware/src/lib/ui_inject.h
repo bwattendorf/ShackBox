@@ -31,4 +31,7 @@ int ui_inject_cmd(int argc, char **argv);
  * STEPS"; 1 put, 0 not one. @line is cut into words in place. */
 int ui_remote_input(char *line);
 
+/* the key @name goes down (@down 1) or up (0): 0 no such key */
+int ui_inject_key(const char *name, int down);
+
 #endif

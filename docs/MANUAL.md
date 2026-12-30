@@ -1052,7 +1052,7 @@ the scanner.
 | Control | What it does |
 |---|---|
 | MAIN dial | Tunes; on a list page, moves the selection or a value |
-| MULTI dial | Push: the MULTI popup (RF POWER, MIC GAIN, COMP, KEY SPEED, CW PITCH, BK-IN delay and the like, by mode); turn: the value picked, one step a click. **MONITOR** is the transmit monitor, heard while transmitting: touch it to turn it ON (its place says ON or OFF), touch it again to turn it OFF, and turn MULTI for its level. RTTY's **TPF** (the twin-peak filter) turns on and off the same way. With the scope's REF or grid picked, it sets them |
+| MULTI dial | On the menu pages: turn to move from tile to tile or along a list; push to open; hold 1 s to go back. On the main screen hold 1 s for MENU (with RIT or dTX on: their offset to 0). Push: the MULTI popup (RF POWER, MIC GAIN, COMP, KEY SPEED, CW PITCH, BK-IN delay and the like, by mode); turn: the value picked, one step a click. **MONITOR** is the transmit monitor, heard while transmitting: touch it to turn it ON (its place says ON or OFF), touch it again to turn it OFF, and turn MULTI for its level. RTTY's **TPF** (the twin-peak filter) turns on and off the same way. With the scope's REF or grid picked, it sets them |
 | AF knob | Volume, 1 % a click (4 % when spun fast). Push: RF GAIN / SQL (see [The squelch](#the-squelch)). It works on the menu pages too |
 | MENU | The MENU pages (three pages of tiles) |
 | FUNCTION | The FUNCTION popup (or closes a popup) |

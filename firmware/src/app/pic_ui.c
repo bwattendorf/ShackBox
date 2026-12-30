@@ -300,6 +300,12 @@ void pic_ui_dial(int steps)
         pick(p.sel + steps);
 }
 
+void pic_ui_push(void)
+{
+    if (!p.viewer)
+        open_viewer();
+}
+
 int pic_ui_back(void)
 {
     if (!p.viewer)
