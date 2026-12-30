@@ -18,6 +18,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-cw"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "kit",
+]
+
+[[package]]
 name = "app-dsc"
 version = "0.1.0"
 dependencies = [
@@ -71,6 +79,14 @@ version = "0.1.0"
 dependencies = [
  "kit",
  "ncdxf",
+]
+
+[[package]]
+name = "app-olivia"
+version = "0.1.0"
+dependencies = [
+ "kit",
+ "olivia",
 ]
 
 [[package]]
@@ -188,6 +204,13 @@ dependencies = [
 
 [[package]]
 name = "ncdxf"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "olivia"
 version = "0.1.0"
 dependencies = [
  "libm",

@@ -294,7 +294,15 @@ impl Decoder {
         let n = self.n_gaps.min(self.gaps.len());
         let mut v = [0.0f32; 8];
         v[..n].copy_from_slice(&self.gaps[..n]);
-        v[..n].sort_unstable_by(|a, b| a.partial_cmp(b).unwrap_or(core::cmp::Ordering::Equal));
+        // By insertion: core's sort calls itself, and an app's stack
+        // is counted from its code.
+        for i in 1..n {
+            let mut j = i;
+            while j > 0 && v[j] < v[j - 1] {
+                v.swap(j, j - 1);
+                j -= 1;
+            }
+        }
         v[(n - 1) / 2] * self.dit
     }
 
