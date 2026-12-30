@@ -73,7 +73,7 @@ through a connection (a connection is ended when one stops holding):
    transmission (fixed).
 3. **tx_guard's** (every keying): Transmit ON, Max TX Power (100 % by
    default), the band plan, the region hold, the SWR trip, the time-out
-   timer, TXG_SRC_BBS's rule (10 s key-down, 
+   timer, TXG_SRC_BBS's rule (10 s key-down,
    30 key-ups an hour, 120 while AUTO answers (Bruce, 2026-12-28), 3 s
    apart). No touch on the radio is asked for (2026-12-29). AUTO is OFF at
    every start and goes OFF with Transmit OFF.
