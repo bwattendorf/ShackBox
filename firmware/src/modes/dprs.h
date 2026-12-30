@@ -1,4 +1,4 @@
-/* D-STAR position reports in the slow data (dprs.c), receive only.
+/* D-STAR position reports in the slow data (dprs.c): read, and our own line made (dprs_make).
  *
  * The slow data's "simple data" blocks (mini header 0x31..0x35: 1..5
  * characters, JARL D-STAR standard STD 7.0, 6.1.3 and 6.2) carry a
@@ -18,8 +18,8 @@
  *
  * Nothing on the air checks these lines but their own CRC or checksum, so
  * a line is used only when that matches, and a line that frames were lost
- * from (dprs_gap) is dropped whole. Positions only: nothing is sent, and
- * nothing here keeps or writes what it heard. Pure: no RTOS, no OS. */
+ * from (dprs_gap) is dropped whole. Positions only: nothing here sends,
+ * keeps or writes what it heard (sending: app/dprs_tx.h). Pure: no RTOS, no OS. */
 #ifndef DPRS_H
 #define DPRS_H
 
@@ -69,5 +69,15 @@ int dprs_gpsa(const char *line, int n, char call[DPRS_CALL], int32_t *lat_e6, in
 int dprs_aprs_pos(const char *info, int n, int32_t *lat_e6, int32_t *lon_e6, char sym[2]);
 /* an NMEA sentence ($ to the checksum): GGA, RMC or GLL with a fix */
 int dprs_nmea(const char *s, int n, int32_t *lat_e6, int32_t *lon_e6);
+
+/* Our own GPS-A line, as dprs_gpsa() reads it: "$$CRCxxxx,CALL>APZ705,
+ * DSTAR*:!DDMM.mmN/DDDMM.mmW[comment" and the carriage return. @call: the
+ * D-STAR MY call; spaces inside it become one '-' (AE5PL's way). @sym: the
+ * symbol's table and code. @comment: "" none; what is not printable, a
+ * space. The length (no NUL counted), or 0: a call D-PRS has no way to
+ * write, a place off the globe, or longer than DPRS_TX_MAX. */
+#define DPRS_TX_MAX 100                 /* two superframes of the slow data */
+int dprs_make(char out[DPRS_TX_MAX + 1], const char *call, int32_t lat_e6, int32_t lon_e6, const char sym[2],
+              const char *comment);
 
 #endif

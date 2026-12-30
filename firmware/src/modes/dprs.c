@@ -457,3 +457,78 @@ int dprs_block(dprs_rx *d, const uint8_t blk[6], const char *my_call, struct dpr
         r |= dprs_char(d, blk[1 + i], my_call, out);
     return r;
 }
+
+/* @v's last @n decimal digits at @p */
+static char *digits(char *p, uint32_t v, int n)
+{
+    for (int i = n - 1; i >= 0; i--, v /= 10)
+        p[i] = (char)('0' + v % 10);
+    return p + n;
+}
+
+/* "DDMM.mmN": @deg degree digits, @e6 rounded to 0.01 minute */
+static char *place(char *p, int32_t e6, int deg, char pos, char neg)
+{
+    uint32_t a = e6 < 0 ? 0u - (uint32_t)e6 : (uint32_t)e6;
+    uint32_t m = (a * 3u + 250u) / 500u;        /* hundredths of a minute: 180e6 x 3 fits */
+
+    p = digits(p, m / 6000, deg);
+    p = digits(p, m % 6000 / 100, 2);
+    *p++ = '.';
+    p = digits(p, m % 100, 2);
+    *p++ = e6 < 0 ? neg : pos;
+    return p;
+}
+
+int dprs_make(char out[DPRS_TX_MAX + 1], const char *call, int32_t lat_e6, int32_t lon_e6, const char sym[2],
+              const char *comment)
+{
+    static const char hexd[] = "0123456789ABCDEF", dest[] = ">APZ705,DSTAR*:!";
+    char *p = &out[10], *end = &out[DPRS_TX_MAX - 1];   /* room for the carriage return */
+    int n = 0, gap = 0;
+    uint16_t crc;
+
+    out[0] = 0;
+    if (lat_e6 < -90000000 || lat_e6 > 90000000 || lon_e6 < -180000000 || lon_e6 > 180000000)
+        return 0;
+    for (; *call; call++) {
+        char c = *call;
+
+        if (c == ' ') {
+            gap = n > 0;
+            continue;
+        }
+        if (!is_upper(c) && !is_digit(c))
+            return 0;
+        if (gap)
+            *p++ = '-';
+        n += 1 + gap;
+        gap = 0;
+        *p++ = c;
+        if (n > 9)
+            return 0;
+    }
+    if (n < 3)
+        return 0;
+    memcpy(p, dest, sizeof dest - 1);
+    p += sizeof dest - 1;
+    p = place(p, lat_e6, 2, 'N', 'S');
+    *p++ = sym[0];
+    p = place(p, lon_e6, 3, 'E', 'W');
+    *p++ = sym[1];
+    for (; *comment; comment++) {
+        if (p == end) {
+            out[0] = 0;
+            return 0;
+        }
+        *p++ = *comment >= 0x20 && *comment < 0x7F ? *comment : ' ';
+    }
+    *p++ = '\r';
+    *p = 0;
+    crc = dprs_crc(&out[10], (int)(p - &out[10]));
+    memcpy(out, "$$CRC", 5);
+    for (int i = 0; i < 4; i++)
+        out[5 + i] = hexd[(crc >> (12 - 4 * i)) & 15];
+    out[9] = ',';
+    return (int)(p - out);
+}

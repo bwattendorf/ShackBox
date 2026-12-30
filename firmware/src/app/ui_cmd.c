@@ -38,6 +38,7 @@
 #include "duplex.h"
 #include "cp_tune.h"
 #include "tx_guard.h"
+#include "dprs_tx.h"
 #include "settings.h"
 #include "board.h"
 #include "adc.h"
@@ -1064,6 +1065,25 @@ static int cmd_wifi(int argc, char **argv)
 #define VOC_FDV_USAGE ""
 #define VOC_FDV_HELP ""
 #endif
+static int cmd_dprs(int argc, char **argv)
+{
+    struct settings s;
+
+    if (argc == 1 && (same_text(argv[0], "unlock") || same_text(argv[0], "lock"))) {
+        if (!remote_local()) {
+            say("dprs: the USB console only (not Wi-Fi or Bluetooth)\n");
+            return 0;
+        }
+        dprs_tx_unlock(same_text(argv[0], "unlock"));
+    } else if (argc) {
+        return CMD_USAGE;
+    }
+    settings_get(&s);
+    say("dprs: Send Position %s, %s\n", s.dprs_tx == DPRS_SAVED_ON ? "ON" : "OFF",
+        dprs_tx_locked() ? "locked (not bench-checked)" : "unlocked");
+    return 0;
+}
+
 const struct remote_command ui_commands[] = {
     { "ui", "main|debug|demo|nodemo|history|dvdash|reload [NAME]|default|warn|page|open [NAME]|touch X Y [MS]|key NAME|dial NAME N", 1,
       "the screen; made-up scope data; the layout file; the MENU page open; a page opened by its name (no NAME: the names); inputs as if from the panel", cmd_ui },
@@ -1106,6 +1126,8 @@ const struct remote_command ui_commands[] = {
       "AllStar (MENU > DIGITAL > NET VOICE): link this node to another over Wi-Fi, the PTT talks to it, never on the air; its state (as_run.c)", cmd_allstar },
     { "echolink", "[find TEXT|connect CALL|end]", 0,
       "EchoLink (MENU > DIGITAL > NET VOICE): find or call a station over Wi-Fi, the PTT talks to it, never on the air; its state (el_run.c)", cmd_echolink },
+    { "dprs", "[unlock|lock]", 0,
+      "D-PRS, our position in D-STAR's slow data (SET > DV My Station > Send Position): its state; unlock it for the bench check (USB only, not saved)", cmd_dprs },
     { "netterm", "[on|off|unlock|lock]", 0,
       "Network Terminal (MENU > DV GW > TERM): the mic to the network over Wi-Fi, never on the air; unlock its TX (USB only, not saved, NOT tried on a radio) (nt.c)", cmd_netterm },
 #ifdef SBX_UPDATE                       /* make UPDATE=1 (src/Makefile) */

@@ -2690,6 +2690,16 @@ def main():
        "dstar_tx_start(): the header's route from the saved fields (dr_fields)")
     ok(start != "" and re.search(entry, start) is None,
        "dstar_tx_start() asks for no transmission (the PTT keyed already)")
+    # D-PRS (app/dprs_tx.c, #170): words in the slow data of the operator's
+    # own transmission; it asks for none, ships locked, never the hotspot's
+    dpt = strip_comments((root / "app/dprs_tx.c").read_text(encoding="utf-8"))
+    ok(re.search(entry, dpt) is None and "radio" not in dpt and "gen_tx" not in dpt, "dprs_tx.c asks for no transmission")
+    ok(re.search(r"#define DPRS_TX_BENCHED 0\b", (root / "app/dprs_tx.h").read_text(encoding="utf-8")) is not None,
+       "D-PRS sending ships locked")
+    ok(re.search(r"if \(!dprs_tx_on\(s\) \|\| gps_place\(&lat, &lon\)\)\s*return 0;", body(dpt, "dprs_tx_line")) is not None
+       and "!dprs_tx_locked()" in body(dpt, "dprs_tx_on"), "dprs_tx_line(): chosen, unlocked and a GPS fix, else nothing")
+    ok("tx_pos_n = dstar_tx_pos && !dv_feed ? dstar_tx_pos(&s, tx_pos) : 0;" in start,
+       "dstar_tx_start(): no position of ours in a hotspot key-up")
     menu = strip_comments((root / "app/menu_ui.c").read_text())
     miss = body(menu, "menu_ui_tx_missing")
     case = re.search(r"case RADIO_DV:\s*(?:/\*.*?\*/\s*)?return([^;]*);", miss, flags=re.S)

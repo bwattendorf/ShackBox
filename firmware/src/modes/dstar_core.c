@@ -166,6 +166,30 @@ void dstar_tx_slow_data(const uint8_t h[DSTAR_HEADER_BYTES], const char *msg, ui
     }
 }
 
+bool dstar_tx_slow_text(const char *text, int len, uint32_t n, uint8_t out[3])
+{
+    uint32_t k = n % 21, sf = (n / 21) % 24;
+    if ((k == 0) || (sf < 2) || (sf > 3)) {
+        return false;
+    }
+    int at = 5 * (int)(10 * (sf - 2) + (k - 1) / 2); // 10 blocks of 5 in a superframe
+    if (at >= len) {
+        return false; // the line is over: the header or the message again
+    }
+    int m = (len - at < 5) ? (len - at) : 5;
+    uint8_t blk[6];
+    memset(blk, 0x66, sizeof(blk));
+    blk[0] = (uint8_t)(0x30 | m);
+    for (int i = 0; i < m; i++) {
+        blk[1 + i] = (uint8_t)text[at + i];
+    }
+    const uint8_t *half = (k & 1) ? blk : &blk[3];
+    for (int i = 0; i < 3; i++) {
+        out[i] = half[i] ^ SLOW_PN[i];
+    }
+    return true;
+}
+
 void dstar_bits_of(const uint8_t *bytes, int n_bytes, uint8_t *bits)
 {
     for (int i = 0; i < 8 * n_bytes; i++) {

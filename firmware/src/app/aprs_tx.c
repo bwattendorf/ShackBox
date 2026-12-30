@@ -216,27 +216,6 @@ static uint32_t now_s(void)
     return (uint32_t)(xTaskGetTickCount() / pdMS_TO_TICKS(1000));
 }
 
-/* the GPS's position, both words from one fix: 0, or -1 none */
-static int where(int32_t *lat, int32_t *lon)
-{
-    const volatile struct gps_state *p = &gps;     /* the GPS task writes it */
-
-    for (int k = 0; k < 3; k++) {
-        int32_t la = p->lat_e6, lo = p->lon_e6;
-
-        if (!p->on || !p->fix)
-            return -1;
-        if (la == p->lat_e6 && lo == p->lon_e6) {
-            if ((la == 0 && lo == 0) || la < -90000000 || la > 90000000 || lo < -180000000 || lo > 180000000)
-                return -1;
-            *lat = la;
-            *lon = lo;
-            return 0;
-        }
-    }
-    return -1;                          /* moving under us: the next press */
-}
-
 int aprs_tx_beacon(void)
 {
     struct settings s;
@@ -262,7 +241,7 @@ int aprs_tx_beacon(void)
         note(STR_APRS_TX_NO_CALL, 0);
         return TXG_LOCKED;
     }
-    if (where(&b.lat_e6, &b.lon_e6)) {
+    if (gps_place(&b.lat_e6, &b.lon_e6)) {
         gen_tx_disarm(GEN_TX_APRS);
         note(STR_APRS_TX_NO_GPS, 0);
         return TXG_LOCKED;
@@ -310,7 +289,7 @@ static int timer_send(void)
     if (b.sending || gen_tx_now() || radio_tx.on || radio.squelch_open)
         return 0;
     settings_get(&s);
-    if (station_from(&s) || where(&b.lat_e6, &b.lon_e6))
+    if (station_from(&s) || gps_place(&b.lat_e6, &b.lon_e6))
         return 0;                       /* no call or no fix just now: late, then stopped */
     why = gen_tx_start(m, radio.hz, radio.mode);
     if (why == TXG_LOCKED || why == GEN_TX_NOT_READY || why == GEN_TX_BUSY)

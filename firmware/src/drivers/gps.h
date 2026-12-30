@@ -47,6 +47,28 @@ struct gps_state {
 
 extern struct gps_state gps;
 
+/* its position for something that is sent, both words from one fix: 0, or
+ * -1 (off, no fix, off the globe, 0/0, or moving under us: ask again) */
+static inline int gps_place(int32_t *lat, int32_t *lon)
+{
+    const volatile struct gps_state *p = &gps;     /* the GPS task writes it */
+
+    for (int k = 0; k < 3; k++) {
+        int32_t la = p->lat_e6, lo = p->lon_e6;
+
+        if (!p->on || !p->fix)
+            return -1;
+        if (la == p->lat_e6 && lo == p->lon_e6) {
+            if ((la == 0 && lo == 0) || la < -90000000 || la > 90000000 || lo < -180000000 || lo > 180000000)
+                return -1;
+            *lat = la;
+            *lon = lo;
+            return 0;
+        }
+    }
+    return -1;
+}
+
 void gps_init(void);            /* the GPS task (once, from APP.BIN); it waits for gps_set_on() */
 void gps_set_on(int on);        /* switch the receiver on (started) or off (stopped, saved, unpowered) */
 int gps_wanted(void);           /* what gps_set_on() last asked */

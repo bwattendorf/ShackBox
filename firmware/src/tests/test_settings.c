@@ -3921,7 +3921,8 @@ static void test_job_block(void)
     CHECK_EQ((int)offsetof(struct settings, vfo_b_hz), AT + 4);         /* jobs 02 and 03's lines: VFO B */
     CHECK_EQ((int)offsetof(struct settings, vfo_b_mode), AT + 8);
     CHECK_EQ((int)offsetof(struct settings, vfo_sel), AT + 9);
-    CHECK_EQ((int)offsetof(struct settings, pad_j03r), AT + 10);
+    CHECK_EQ((int)offsetof(struct settings, dprs_tx), AT + 10);         /* app/dprs_tx.h */
+    CHECK_EQ((int)offsetof(struct settings, pad_j03r), AT + 11);
     /* job 04 (app/lookup_net.h) took its line: LOOK UP online */
     CHECK_EQ((int)offsetof(struct settings, lookup_on), AT + 12);
     CHECK_EQ((int)offsetof(struct settings, pad_j04r), AT + 13);

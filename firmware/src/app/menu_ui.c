@@ -94,6 +94,7 @@
 #include "popup.h"
 #include "settings.h"
 #include "dstar.h"
+#include "dprs_tx.h"
 #include "theme.h"
 #include "timeset.h"
 #include "tz_clock.h"
@@ -3320,12 +3321,12 @@ static void func_open(int i)
  * in the settings. The call sign (and D-STAR's note to it) goes out in
  * D-STAR, M17 and YSF; the IDs in DMR, NXDN and P25. Not set (empty, 0): those modes do not transmit
  * (menu_ui_tx_missing). */
-enum { MY_CALL, MY_NOTE, MY_MSG, MY_DMR, MY_NXDN, MY_P25, MY_N };
+enum { MY_CALL, MY_NOTE, MY_MSG, MY_POS, MY_DMR, MY_NXDN, MY_P25, MY_N };
 static const uint16_t my_names[MY_N] = {
-    STR_MENU_MY_CALL_SIGN, STR_MENU_MY_CALL_NOTE_D, STR_MENU_DV_TX_MESSAGE, STR_MENU_DMR_ID, STR_MENU_NXDN_ID,
+    STR_MENU_MY_CALL_SIGN, STR_MENU_MY_CALL_NOTE_D, STR_MENU_DV_TX_MESSAGE, STR_MENU_DV_TX_POSITION, STR_MENU_DMR_ID, STR_MENU_NXDN_ID,
     STR_MENU_P25_UNIT_ID,
 };
-static const uint32_t my_max[MY_N] = { 0, 0, 0, 16776415, 65519, 16777215 };
+static const uint32_t my_max[MY_N] = { 0, 0, 0, 0, 16776415, 65519, 16777215 };
 static int my_editing;                  /* the row whose entry is open */
 
 static uint32_t my_id(const struct settings *s, int i)
@@ -3356,7 +3357,9 @@ static void my_value(char *t, int size, int i)
 
         dstar_tx_msg_of(s.dstar_tx_msg, m);
         lv_snprintf(t, size, "%s", m[0] ? m : "-");
-    } else if (my_id(&s, i))
+    } else if (i == MY_POS)
+        lv_snprintf(t, size, "%s", dprs_tx_on(&s) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+    else if (my_id(&s, i))
         lv_snprintf(t, size, "%lu", (unsigned long)my_id(&s, i));
     else
         lv_snprintf(t, size, "-");
@@ -3433,6 +3436,12 @@ static void my_open(int i)
     char t[12];
 
     settings_get(&s);
+    if (i == MY_POS) {                  /* our position in D-STAR's slow data (dprs_tx.h) */
+        if (dprs_tx_toggle(&s))
+            menu_ui_note(tr(STR_MENU_DV_TX_POSITION_LOCKED));
+        settings_set(&s);
+        return;
+    }
     my_editing = i;
     if (i == MY_CALL || i == MY_NOTE) {
         /* while the DV call follows My Station (!dv_call_own), the editor

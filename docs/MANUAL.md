@@ -4374,6 +4374,21 @@ stock IC-705's.
   slow data with each transmission, as a stock radio shows them.
 - Status: built and host-tested; bench check on a D-STAR receiver to do.
 
+**D-STAR position (D-PRS)**
+
+- **SET > DV My Station > Send Position (D-PRS)** (OFF by default): when ON,
+  each D-STAR transmission carries your GPS position in its slow data, first
+  after about one second, then every ten. Gateways that pass D-PRS on put
+  you on the public APRS map, so anyone can see where you are.
+- It needs a GPS fix: without one nothing is added. The symbol and comment
+  are those of the APRS beacon. The radio never transmits by itself for this,
+  and never adds your position to a hotspot caller's transmission.
+- Hold the PTT for about two seconds or more: a shorter over ends before
+  the position is complete.
+- Status: **locked, it stays OFF** until it has been checked into a dummy
+  load with a second D-STAR receiver. Receiving other stations' positions
+  works without it (the APRS page).
+
 ### DSB and ISB receive
 
 Two more kinds of suppressed-carrier AM, chosen inside SSB on the **QUICK

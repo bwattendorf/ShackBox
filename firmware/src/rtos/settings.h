@@ -793,7 +793,8 @@ struct settings {
     uint32_t vfo_b_hz;                    /* 976: its frequency; 0 never set */
     uint8_t vfo_b_mode;                   /* 980: its mode + 1; 0 none */
     uint8_t vfo_sel;                      /* 981: 1: the radio is on VFO B, anything else A */
-    uint8_t pad_j03r[2];                  /* 982..983: reserved (0) */
+    uint8_t dprs_tx;                      /* 982: SET > DV My Station > Send Position (app/dprs_tx.h): DPRS_SAVED_ON is ON, anything else OFF */
+    uint8_t pad_j03r;                     /* 983: reserved (0) */
     /* 984..987: job 04 (the station page's LOOK UP online, app/lookup_net.h) */
     uint8_t lookup_on;                    /* 984: LOOKUP_SAVED_ON is ON, anything else OFF */
     uint8_t pad_j04r[3];                  /* 985..987: job 04 reserved (0) */
