@@ -5,8 +5,8 @@ source; **nothing here has been on the air**. Every transmission, whatever
 carries it, goes through the same stack (docs/TX_WATCHDOG.md):
 SET > Function > Transmit (OFF by default), Max TX Power (100 % by
 default), tx_guard's band plan and region hold, the SWR trip (task and
-interrupt), the time-out timer, each source's key-down, try and hourly
-limits, the operator-idle stop, and the heartbeat.
+interrupt), the time-out timer, each source's key-down and hourly
+limits, and the heartbeat.
 
 ## The band plans (2026-12-20, branch `tx-region-plans`)
 
@@ -438,10 +438,8 @@ one-press beacon's check:
 
 - [ ] Still locked: TIMER, minutes, ENT: "APRS TX: timer locked (bench
       check first)"; nothing keys. `gen_tx unlock tbeacon`.
-- [ ] SET > Function > Auto TX minutes OFF (the default since 2026-12-27):
-      with no touch a 5-minute timer goes on at 12 an hour until STOP or
-      Transmit OFF (test_aprs_tx timed_guard); with 10 it stops after
-      about 10 minutes without a touch.
+- [ ] With no touch a 5-minute timer goes on at 12 an hour until STOP or
+      Transmit OFF (test_aprs_tx timed_guard).
 - [ ] TIMER, 5, ENT: a beacon at once; the key shows STOP (amber); the
       status line "APRS timer: every 5 min, next 4:5x, 1 sent". The next
       beacons 5 minutes apart (watch 3), each decoded, deviation 2.5-3.5
@@ -449,9 +447,7 @@ one-press beacon's check:
 - [ ] TIMER, 2, ENT: held to 5 minutes. TIMER, 99: 60.
 - [ ] Each stops it for good (TIMER shows TIMER again, nothing keys for
       the next 10 minutes): STOP; closing the page; Transmit OFF; one
-      step of the dial; the mode to USB; BEACON pressed (another arming);
-      no touch for Auto TX minutes (the log says "no operator", the
-      status line "stopped: a transmit limit").
+      step of the dial; the mode to USB; BEACON pressed (another arming).
 - [ ] Transmit OFF during a beacon: off at once, the timer stopped.
 - [ ] Restart: the timer is not running (it is never saved).
 
@@ -468,8 +464,8 @@ part is locked by a one-line switch at 0 until its check below passes.
 | Lock (one line, 0) | File | Console unlock (USB only, not saved) | tx_guard source |
 |---|---|---|---|
 | `DV_TX_BENCH_DMR`, `_YSF`, `_P25`, `_NXDN`, `_M17` | src/modes/dv_tx.h | `dvtx unlock dmr` (ysf, p25, nxdn, m17) | the PTT's (MIC) |
-| `DV_SEND_BENCH_REPLY` | src/app/dv_send.h | `dvtx unlock reply` | TXG_SRC_DVREPLY: 4 s, 3 tries without a touch, 10 an hour, 30 s apart |
-| `DV_SEND_BENCH_MEM` | src/app/dv_send.h | `dvtx unlock mem` | TXG_SRC_DVMEM: 22 s, 3, 20 an hour, 5 s apart |
+| `DV_SEND_BENCH_REPLY` | src/app/dv_send.h | `dvtx unlock reply` | TXG_SRC_DVREPLY: 4 s, 10 an hour, 30 s apart |
+| `DV_SEND_BENCH_MEM` | src/app/dv_send.h | `dvtx unlock mem` | TXG_SRC_DVMEM: 22 s, 20 an hour, 5 s apart |
 
 `dvtx` on the console lists each lock and, for each mode, what a PTT
 sends now. `dvtx lock X` locks again from anywhere.
@@ -504,13 +500,12 @@ of those, so the reply may only be made while the operator is at the
 radio and responsible for it (97.103, 97.105). So: (1) it is armed by a
 touch on the panel (REPLY TX), never by the console, Wi-Fi or a saved
 setting; (2) it is OFF at every start (not saved); (3) it turns OFF by
-itself after 3 minutes without a touch (`DV_REPLY_IDLE_MS`), and when
+itself when
 Transmit goes OFF, the radio leaves DV, or the lock is set; (4) "AUTO
 REPLY ON" shows at the top of every screen while it is ON; (5) it is an
-automatic tx_guard source, so the watchdog's operator clock (TX_WATCHDOG.md)
-holds it too, and its own limits (3 replies without a touch, 10 an hour,
-30 s apart, 4 s each) bound it if the operator walks away inside the 3
-minutes; (6) it answers only a call addressed to our call heard direct
+automatic tx_guard source, held to 10 an hour, 30 s apart, 4 s each (since
+2026-12-29 no touch is asked for while it is ON: the operator turns it OFF
+when leaving the radio); (6) it answers only a call addressed to our call heard direct
 (not through a repeater), not ourselves, not one older than 5 s, not the
 same caller twice in 5 minutes, and waits until the frequency is quiet
 (`call_rx_active`). The reply identifies: our call is MY in its header
@@ -575,11 +570,7 @@ the page:
 - [ ] Called again by the same call within 5 min: no reply. A call to
       CQCQCQ, one through a repeater (RPT1 a repeater), a call heard
       while OFF: no reply.
-- [ ] Three replies without touching the panel (three different test
-      calls, more than 30 s apart): the fourth refused (the log "no
-      reply ... touch the panel"); a touch: the next one answered.
-- [ ] No touch for 3 minutes: the badge goes, the line says "OFF by
-      itself: no operator"; Transmit OFF while ON: OFF at once; switching
+- [ ] Transmit OFF while ON: OFF at once; switching
       to FM: OFF.
 - [ ] While the operator holds the PTT and a call to us ends: no reply
       on top of it; the PTT's transmission is the microphone's, its UR
@@ -862,8 +853,7 @@ output the radio's USB codec (USB AUDIO CODEC) at a moderate level:
       the PTT left on: off within about 0.6 s ("the PC stopped").
 - [ ] A VARA session on CAT PTT, CAT ON: frames keep keying with no
       touch a frame (the log: a "PC sound: asked" line a frame, well past
-      5 and on past 60, none refused); a touch within every 10 minutes keeps it
-      going, none for 10 minutes stops it (the operator-idle stop).
+      5 and on past 60, none refused).
 - [ ] The session ends: CAT OFF, STOP, closing the page, Transmit OFF and
       the USB cable out each end it (the PC's next PTT answered NG,
       nothing keys); CAT ON again with a touch starts a new one.

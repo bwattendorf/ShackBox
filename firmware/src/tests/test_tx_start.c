@@ -61,8 +61,9 @@ static void at_power_on(void)
     CHECK_EQ(tx_guard_touched_within(0xFFFFFFFFu), 0);
     CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_STOCK);
     tx_guard_set_enabled(1);
-    CHECK_EQ(asks(TXG_SRC_AUTO), TXG_NO_OPERATOR);
-    CHECK_EQ(tx_guard_raw_ok(1), 0);
+    tx_guard_clock(60000);                      /* its gap, counted from power-on */
+    CHECK_EQ(asks(TXG_SRC_AUTO), TXG_OK);       /* no touch asked for (Bruce, 2026-12-29) */
+    CHECK_EQ(tx_guard_raw_ok(1), 1);
 }
 
 /* what the builds before this one take as ON (their tx_guard_enabled_of,
@@ -140,44 +141,44 @@ static void every_source(void)
 {
     printf("  power-on, Transmit left ON, no hand on the radio yet:\n");
     for (int src = -1; src <= TXG_SRC_N; src++) {
-        int own = src == TXG_SRC_MIC || src == TXG_SRC_BT || src == TXG_SRC_KEY, first, held, later;
+        int own = src == TXG_SRC_MIC || src == TXG_SRC_BT || src == TXG_SRC_KEY, sweep = src == TXG_SRC_SWEEP || src == TXG_SRC_SWEEP_ID, first, held, later;
 
         start(TXG_SAVED_ON);
         CHECK_EQ(tx_guard_enabled(), 1);
         all_left_on();
         tx_guard_clock(10);
         first = asks(src);
-        CHECK_EQ(first, own ? TXG_OK : TXG_NO_OPERATOR);
+        CHECK_EQ(first, sweep ? TXG_LOCKED : TXG_OK);
         /* an hour later the same: it does not come with time */
         for (int m = 0; m < 60; m++)
             tx_guard_clock(60000);
-        CHECK_EQ(asks(src), own ? TXG_OK : TXG_NO_OPERATOR);
-        /* the line held since the start: none keys */
+        CHECK_EQ(asks(src), sweep ? TXG_LOCKED : TXG_OK);
+        /* the line held since the start: it does not key */
         start(TXG_SAVED_ON);
         all_left_on();
         tx_guard_ptt(1);
         tx_guard_key(1);
         CHECK_EQ(tx_guard_hand(), 0);
         held = asks(src);
-        CHECK_EQ(held, own ? TXG_HELD_START : TXG_NO_OPERATOR);
+        CHECK_EQ(held, own ? TXG_HELD_START : sweep ? TXG_LOCKED : TXG_OK);
         /* a hand on the radio: as ever */
         start(TXG_SAVED_ON);
         all_left_on();
         tx_guard_operator();
         later = asks(src);
-        CHECK_EQ(later, src == TXG_SRC_SWEEP || src == TXG_SRC_SWEEP_ID ? TXG_LOCKED : TXG_OK);
+        CHECK_EQ(later, first);
         if (src >= 0 && src < TXG_SRC_N)
-            printf("    %-18s %-26s held: %-26s touched: %s\n", names[src], first ? tx_guard_why_text(first) : "a fresh press keys",
+            printf("    %-18s %-26s held: %-26s touched: %s\n", names[src], first ? tx_guard_why_text(first) : "keys",
                    tx_guard_why_text(held), later ? tx_guard_why_text(later) : "as before");
     }
     /* an armed mode needs a press just now: none at a start (gen_tx_arm,
-       dv_send), nor a session, nor the raw writes */
+       dv_send), nor a session; the raw writes ask for none */
     start(TXG_SAVED_ON);
     CHECK_EQ(tx_guard_touched_within(3000), 0);
     CHECK_EQ(tx_guard_ardop_session(1), TXG_NO_OPERATOR);
     CHECK_EQ(tx_guard_pctx_session(1), TXG_NO_OPERATOR);
     CHECK_EQ(tx_guard_xara_session(1), TXG_NO_OPERATOR);
-    CHECK_EQ(tx_guard_raw_ok(1), 0);
+    CHECK_EQ(tx_guard_raw_ok(1), 1);
     tx_guard_operator();
     CHECK_EQ(tx_guard_touched_within(3000), 1);
     CHECK_EQ(tx_guard_raw_ok(1), 1);
@@ -226,10 +227,9 @@ static void lines(void)
     CHECK_EQ(ptt_keys_at(1, &touched), 8);
     CHECK_EQ(ptt_keys_at(0, &touched), 7);
     CHECK_EQ(touched, 0);
-    /* stuck PTT and an automatic source: still no operator */
+    /* a stuck PTT is no press, and keys nothing itself */
     start(TXG_SAVED_ON);
     tx_guard_ptt(1);
-    CHECK_EQ(asks(TXG_SRC_CW), TXG_NO_OPERATOR);
     CHECK_EQ(asks(TXG_SRC_BT), TXG_HELD_START);
     tx_guard_ptt(0);
     CHECK_EQ(tx_guard_hand(), 0);       /* letting go is no press */
@@ -276,7 +276,7 @@ static void lines(void)
     CHECK_EQ(asks(TXG_SRC_MIC), TXG_OK);
     /* the console's raw words say why not */
     start(TXG_SAVED_ON);
-    CHECK_STR(tx_guard_raw_why(1), "nobody touched the radio since it started: touch a key, the screen or a dial");
+    CHECK(tx_guard_raw_why(1) == 0);            /* no touch asked for */
     CHECK_STR(tx_guard_raw_why(0), "the USB console only");
     start(0);
     CHECK_STR(tx_guard_raw_why(1), "transmit is off (SET > Function > Transmit)");
@@ -348,14 +348,12 @@ static void restarts(void)
     tx_guard_init();                    /* the app */
     tx_enable_load_carried(&s, carry);
     CHECK_EQ(tx_guard_enabled(), 1);
-    CHECK_EQ(asks(TXG_SRC_XARA), TXG_NO_OPERATOR);
     CHECK_EQ(asks(TXG_SRC_MIC), TXG_OK);
-    tx_guard_operator();
     CHECK_EQ(asks(TXG_SRC_XARA), TXG_OK);
     start(s.tx_enable);                 /* and back */
     CHECK_EQ(tx_guard_enabled(), 1);
     for (int src = TXG_SRC_AUTO; src < TXG_SRC_N; src++)
-        CHECK_EQ(asks(src), TXG_NO_OPERATOR);
+        CHECK_EQ(asks(src), src == TXG_SRC_SWEEP || src == TXG_SRC_SWEEP_ID ? TXG_LOCKED : TXG_OK);
 }
 
 /* the release's design */
@@ -395,7 +393,7 @@ static void release_design(void)
     CHECK_EQ(tx_guard_release_fpga(TXG_RELEASE_FPGA_SIZE, pin), 1);
     CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_RELEASE);
     CHECK_EQ(asks(TXG_SRC_MIC), TXG_OK);
-    CHECK_EQ(asks(TXG_SRC_FT8), TXG_NO_OPERATOR);
+    CHECK_EQ(asks(TXG_SRC_FT8), TXG_OK);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(100), RADIO_FM, 0), TXG_OUT_OF_BAND);
     CHECK_EQ(tx_guard_test_fpga_allow(1), -1);          /* nothing to allow */
     CHECK_EQ(tx_enable_carry(), TX_CARRY_ON);           /* an app looks at its own image */

@@ -5,7 +5,7 @@
  * a frame the session has lib_ready asked for (ARDOP_TX_ASK_S, TXG_SRC_ARDOP,
  * the radio's frequency and mode), all its samples sent, then
  * sbx_ardop_tx_done; the next frame keyed without a touch (ARQ answers by
- * itself), as an automatic source: its tries run out with no frame heard
+ * itself), as an automatic source: STOP ends the session
  * back and start again when one is; refused at the start (CW, out of band,
  * the ARM's sound compiled off), cut by radio.c, and stopped: each ends
  * the session (sbx_ardop_abort) and the arming, nothing retried; the
@@ -299,17 +299,19 @@ static void session(void)
     }
     CHECK_EQ(aborts, 0);
     CHECK_EQ(asks, 21);
-    /* the far station silent: its tries run out, the session over */
-    for (int k = 0; k < 15 && !aborts; k++) {
+    /* the far station silent: it goes on with no touch (the ARQ's own
+     * 120 s time-out, crates/ardop, ends it), past the old limit of 10;
+     * STOP on the radio ends it at once */
+    for (int k = 0; k < 15; k++) {
         host_rtos_ticks += 2000;
         tx_guard_clock(2000);
-        lib_ready = 1;
-        for (int i = 0; i < 1500 && (lib_ready || ardop_tx_on_air()) && !aborts; i++)
-            tick();
+        one_frame();
     }
-    printf("ARDOP: %d frames asked, the last %d with nothing heard back\n", asks,
-           asks - 21);
-    CHECK(asks - 21 <= tx_guard_rules[TXG_SRC_ARDOP].tries + 1);
+    CHECK_EQ(asks, 36);
+    CHECK_EQ(aborts, 0);
+    ardop_tx_stop();
+    for (int i = 0; i < 1500 && !aborts; i++)
+        tick();
     CHECK_EQ(aborts, 1);
     CHECK(!gen_tx_armed(GEN_TX_ARDOP));
     CHECK(!radio_tx.on);
@@ -510,27 +512,6 @@ static void ids(void)
         tick();
     CHECK_EQ(ardop_tx_id_state(), ARDOP_ID_NOT_SENT);
     CHECK(!radio_tx.on);
-
-    /* the last frame tx_guard will allow (its tries, nothing heard back)
-       carries the ID */
-    reset();
-    armed_ok();
-    one_frame_id(1);
-    for (int k = 1; k < tx_guard_rules[TXG_SRC_ARDOP].tries - 1; k++) {
-        wait_ms(2000);
-        one_frame();
-    }
-    wait_ms(2000);
-    one_frame_id(1);                    /* the tenth with nothing heard: the ID */
-    wait_ms(2000);
-    lib_ready = 1;
-    asks0 = asks;
-    for (int i = 0; i < 100 && !aborts; i++) {
-        tick();
-        CHECK(!radio_tx.on);
-    }
-    CHECK_EQ(asks, asks0 + 1);          /* the eleventh refused by tx_guard's tries, never keyed */
-    CHECK_EQ(aborts, 1);
 
     /* frames too long for the ID beside them: late at 9.5 minutes */
     reset();

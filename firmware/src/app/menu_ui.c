@@ -1006,7 +1006,7 @@ static enum page menu_page(int m)
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_TX_BATT, F_PTT_LOCK, F_BCL, F_XSPLIT, F_TOT,
        F_TX_DELAY, F_TX_DELAY_LAST = F_TX_DELAY + TXG_DLY_N - 1,    /* a row a band group (tx_guard.h) */
        F_VOX_GAIN, F_VOX_ANTI, F_VOX_DELAY,     /* VOX's (vox.h, #118); VOX itself: the VOX key */
-       F_TX_AUTO, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_FT8_LOGASK, F_SCOPE_ID,
+       F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_FT8_LOGASK, F_SCOPE_ID,
        F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_PSKREP, F_HEARD,
        F_NEEDED, F_NEEDED_SND, F_NEEDED_AWARDS,   /* "is this station needed?" flags, alert, which awards (needed.h) */
 #ifdef SBX_RX800
@@ -2773,10 +2773,6 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_VOX_DELAY);
         lv_snprintf(t, size, "%d.%d s", vox_delay() / 10, vox_delay() % 10);
         return 0;
-    case F_TX_AUTO:                     /* the automatic-transmit watchdog's minutes with no touch (tx_enable.h) */
-        *name = tr(STR_MENU_AUTO_TX_MINUTES);
-        tx_enable_auto_text(t, size);
-        return 0;
     case F_TXPROT:                      /* a safeguard's latch (tx_guard.h): a touch clears it */
         *name = tr(STR_MENU_TX_PROTECTION);
         lv_snprintf(t, size, "%s", tx_guard_latched() == TXG_OK ? tr(STR_MENU_OK) : tx_guard_why_text(tx_guard_latched()));
@@ -3074,11 +3070,6 @@ static void func_open(int i)
         s.vox_delay = (uint8_t)vox_saved(vox_delay());
         settings_set(&s);
         LOGI("VOX Delay %d.%d s (SET > Function)", vox_delay() / 10, vox_delay() % 10);
-        break;
-    case F_TX_AUTO:                     /* the next of 1 2 3 5 10 15 20 30 45 60 min, round (tx_enable.h) */
-        tx_enable_next_auto(&s);
-        settings_set(&s);
-        LOGW("Auto TX minutes %d (SET > Function)", tx_guard_auto_min());
         break;
     case F_TXPROT: {
         int was = tx_guard_latched();

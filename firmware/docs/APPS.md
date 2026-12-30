@@ -148,7 +148,7 @@ The app's side is `apps/kit/kit_launch.h`. From the USB console:
 apps.
 
 Settings are ShackBox's: an app reads them (`settings_get`: our call,
-Max TX Power, the time-out timer, the Auto TX minutes, the region) and
+Max TX Power, the time-out timer, the region) and
 does not change them. Transmit and TX on Test FPGA are never read from the
 file by an app (OFF and refused there): they come with the
 hand-over, as the operator left them in ShackBox (byte `tx`,

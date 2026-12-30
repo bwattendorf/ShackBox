@@ -139,10 +139,6 @@ static void allowed_when_on(void)
     CHECK_EQ(tx_guard_elapse((uint32_t)tx_guard_tot_min() * 60000u), TXG_TIME_OUT);
     tx_guard_keyed(0);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_TIME_OUT);
-    fresh(1);                                   /* the automatic watchdog */
-    tx_guard_set_auto_min(10);           /* the operator chose a limit: OFF by default */
-    tx_guard_clock(10 * 60000u);
-    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, MHZ(14.074), RADIO_USB, 1), TXG_NO_OPERATOR);
     /* the latches' clear does not turn Transmit on, nor off */
     fresh(0);
     CHECK_EQ(tx_guard_clear(), 0);
@@ -203,10 +199,10 @@ static void switch_values(void)
     fresh(1);
     CHECK_EQ(tx_guard_raw_ok(1), 1);
     CHECK_EQ(tx_guard_raw_ok(0), 0);
-    /* ... and a hand on the radio since the start */
+    /* ... and no touch asked for since the start */
     tx_guard_init();
     tx_guard_set_enabled(1);
-    CHECK_EQ(tx_guard_raw_ok(1), 0);
+    CHECK_EQ(tx_guard_raw_ok(1), 1);
     fresh(1);
     /* never while keyed: "dsp dac 1 0 FF" would hold the drive over the
        Max TX Power cap for the whole transmission (review 2026-12-19) */
@@ -700,61 +696,20 @@ static void vox_guarded(void)
     CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(146.52), RADIO_FM, 0), TXG_TX_OFF);
 }
 
-/* SET > Function > Auto TX minutes (#109 A2, Bruce 2026-12-23): a touch
- * steps 1 2 3 5 10 15 20 30 45 60, round; the value is tx_guard's at once
- * and the byte saved; at the next start the byte is put back; files
- * without it (0) and bytes out of range start at the default, OFF */
-static void auto_tx_minutes(void)
+/* byte 346, Auto TX minutes until 2026-12-29: whatever an older card holds
+ * there, no touch is asked for */
+static void auto_minutes_ignored(void)
 {
-    static const int steps[] = { 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 0, 1 };
-    struct settings s, saved;
-    char t[32];
+    struct settings s;
 
-    memset(&s, 0, sizeof s);                    /* a new card / an older file: the byte reads 0 */
-    fresh(1);
-    tx_guard_set_auto_min(33);                  /* whatever was set before the start */
-    tx_enable_load(&s);
-    CHECK_EQ(tx_guard_auto_min(), TX_GUARD_AUTO_MIN_DEFAULT);
-    CHECK_EQ(TX_GUARD_AUTO_MIN_DEFAULT, 0);
-    tx_enable_auto_text(t, sizeof t);
-    CHECK_STR(t, "OFF");
-    tx_guard_set_enabled(1);
-    for (int i = 0; i < (int)(sizeof steps / sizeof steps[0]); i++) {
-        tx_enable_next_auto(&s);
-        CHECK_EQ(tx_guard_auto_min(), steps[i]);
-        CHECK_EQ(s.tx_auto_min, steps[i]);
-    }
-    CHECK_EQ(tx_guard_keyed_now(), 0);          /* a value only: nothing keyed */
-    CHECK_EQ(tx_guard_enabled(), 1);            /* nor Transmit changed */
-    /* stepped to 60, saved; the next start reads 60 back (and Transmit OFF) */
-    for (int i = 0; i < 20 && tx_guard_auto_min() != 60; i++)
-        tx_enable_next_auto(&s);
-    CHECK_EQ(s.tx_auto_min, 60);
-    saved = s;
-    fresh(1);
-    CHECK_EQ(tx_guard_auto_min(), TX_GUARD_AUTO_MIN_DEFAULT);
-    tx_enable_load(&saved);
-    CHECK_EQ(tx_guard_auto_min(), 60);
-    CHECK_EQ(tx_guard_enabled(), 0);
-    tx_enable_auto_text(t, sizeof t);
-    CHECK_STR(t, "60 min");
-    /* the watchdog itself follows it: 59 min with no touch still keys an
-       automatic source, 60 does not */
-    fresh(1);
-    tx_enable_load(&saved);
-    tx_guard_set_enabled(1);
-    tx_guard_operator();
-    tx_guard_clock(0);
-    tx_guard_clock(59 * 60000u);
-    CHECK_EQ(tx_guard_may_key(TXG_SRC_BEACON, MHZ(144.39), RADIO_FM, 0), TXG_OK);
-    tx_guard_clock(60 * 60000u);
-    CHECK_EQ(tx_guard_may_key(TXG_SRC_BEACON, MHZ(144.39), RADIO_FM, 0), TXG_NO_OPERATOR);
-    /* damaged or out-of-range bytes: the default, never more than 60 */
+    memset(&s, 0, sizeof s);
     for (int b = 0; b < 256; b++) {
+        fresh(1);
         s.tx_auto_min = (uint8_t)b;
         tx_enable_load(&s);
-        CHECK_EQ(tx_guard_auto_min(), b >= 1 && b <= 60 ? b : 0);
-        CHECK_EQ(tx_enable_auto_of(b), b >= 1 && b <= 60 ? b : 0);
+        tx_guard_set_enabled(1);
+        tx_guard_clock(24 * 3600000u);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_BEACON, MHZ(144.39), RADIO_FM, 0), TXG_OK);
     }
     CHECK_EQ((int)offsetof(struct settings, tx_auto_min), 346);
 }
@@ -803,9 +758,7 @@ static void handover_carry(void)
     app_fpga(carried);
     CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_ALLOWED);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0), TXG_OK);
-    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_NO_OPERATOR);    /* no hand in the app yet */
-    tx_guard_operator();
-    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);     /* no touch asked for in the app */
     /* taken once: the same block at a second start of the app: OFF, refused */
     CHECK_EQ(handover_peek(&h, &got), 1);       /* the rest kept for ShackBox's way back */
     CHECK_EQ(got.tx, 0);
@@ -926,6 +879,6 @@ int main(void)
     bkin_key_guarded();
     vox_guarded();
     handover_carry();
-    auto_tx_minutes();
+    auto_minutes_ignored();
     return check_done("test_tx_enable");
 }

@@ -178,7 +178,6 @@ static void locked_and_rules(void)
     CHECK(JS8_TX_ASK_S <= tx_guard_ask_max(TXG_SRC_JS8));
     /* Slow's frame (79 symbols of 3840 samples at 12 kHz) and its start inside the ask */
     CHECK(79L * 3840 * 1000 / 12000 + 500 < JS8_TX_ASK_S * 1000L);
-    CHECK(r->tries >= JS8_TX_FRAMES);   /* a whole message on one touch */
     CHECK(r->per_hour > 0 && r->gap_s >= 3);
     CHECK(r->gap_s < 6);                /* Turbo's frames come 6 s apart */
 }

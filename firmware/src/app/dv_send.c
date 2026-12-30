@@ -147,8 +147,7 @@ int dv_reply_arm(int on)
     ds.pending = 0;
     ds.off_why = TXG_OK;
     ds.armed = 1;
-    LOGW("auto reply ON (the operator's key; OFF after %lu s without a touch)",
-         (unsigned long)(DV_REPLY_IDLE_MS / 1000));
+    LOGW("auto reply ON (the operator's key)");
     return TXG_OK;
 }
 
@@ -292,10 +291,6 @@ static void reply_poll(void)
     }
     if (radio.mode != RADIO_DV) {
         reply_off(TXG_NO_MODE);
-        return;
-    }
-    if (!tx_guard_touched_within(DV_REPLY_IDLE_MS)) {
-        reply_off(TXG_NO_OPERATOR);
         return;
     }
     settings_get(&s);

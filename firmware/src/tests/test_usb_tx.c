@@ -602,19 +602,11 @@ static void cat_vara_limits(void)
     printf("CAT PTT, a VARA-paced session: %d frames keyed (%d min), the next refused (%s)\n", n, n * 45 / 600,
            why == TXG_BUDGET ? "TXG_BUDGET, 240 an hour in the session" : "?");
 
-    /* no touch at all: the budget only, no limit set (OFF by default) */
+    /* no touch at all: the budget only */
     cat_on_ok();
     n = vara_frames(300, 0, &why);
     CHECK_EQ(n, TX_GUARD_PCTX_SESSION_PER_HOUR);
     CHECK_EQ(why, TXG_BUDGET);
-
-    /* a limit chosen: the operator-idle stop after 10 minutes */
-    cat_on_ok();
-    tx_guard_set_auto_min(10);
-    n = vara_frames(300, 0, &why);
-    CHECK_EQ(why, TXG_NO_OPERATOR);
-    CHECK(n * 4500 >= tx_guard_auto_min() * 60000 - 4500 && n * 4500 <= tx_guard_auto_min() * 60000 + 4500);
-    printf("CAT PTT, no touch at all: %d frames, then the operator-idle stop (%d min)\n", n, tx_guard_auto_min());
 
     /* CAT OFF: the PC's PTT keys nothing, from the first frame */
     cat_on_ok();

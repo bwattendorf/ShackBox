@@ -12,16 +12,16 @@
  * ARQ answers by itself: once the operator's CONNECT has armed it
  * (ardop_tx_arm, a touch) every frame the session has ready is keyed
  * without a touch, each one an automatic key-up under TXG_SRC_ARDOP's
- * limits (tx_guard.c: 9 s a frame, 10 frames with no frame heard back,
- * 60 an hour, or 240 in the operator's ARQ session, 1 s apart) and the
- * operator-idle watchdog. A frame refused, cut or stopped ends the
+ * limits (tx_guard.c: 9 s a frame,
+ * 60 an hour, or 240 in the operator's ARQ session, 1 s apart).
+ * A frame refused, cut or stopped ends the
  * session (sbx_ardop_abort) and the arming: nothing retries by itself.
  *
  * The ID (97.119: at the end of each communication and every 10 minutes
  * during it, CW at 20 wpm): the call in Morse put in front of a frame, in
  * the same key-down, when (a) it is the session's first frame, (b) the
  * last ID was ARDOP_ID_EVERY_MS ago, or (c) tx_guard will allow no frame
- * after this one (its tries or its hour) - and when the frame and the ID
+ * after this one (its hour) - and when the frame and the ID
  * fit ARDOP_TX_FIT_MS; else the next frame that fits carries it. None by
  * ARDOP_ID_LATE_MS: ardop_tx_id_late() says so and the session is ended
  * (ardop.c), which sends the closing ID. At the session's orderly end

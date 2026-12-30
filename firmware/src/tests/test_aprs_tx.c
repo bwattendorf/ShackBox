@@ -279,7 +279,7 @@ static void rules(void)
     CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_BEACON));
     CHECK(APRS_TX_ASK_S < r->key_s);
     CHECK(APRS_TX_ASK_S <= tx_guard_ask_max(TXG_SRC_BEACON));
-    CHECK(r->tries == 0 && r->per_hour > 0 && r->gap_s >= 60);
+    CHECK(r->per_hour > 0 && r->gap_s >= 60);
 }
 
 /* L2 (duty bound while the digipeater gap is 0): the APRS digipeater keeps
@@ -617,14 +617,12 @@ static int wait_guard_s(int s)
     return asks - before;
 }
 
-static void timed_watchdog(int auto_min, int touch_at_s, int want_beacons, int want_why)
+static void timed_watchdog(int touch_at_s, int want_beacons, int want_why)
 {
     char t[96];
 
     reset();
-    set.tx_auto_min = (uint8_t)auto_min;        /* SET > Function > Auto TX minutes, saved */
-    tx_enable_load(&set);                       /* the start: OFF, the minutes put back */
-    CHECK_EQ(tx_guard_auto_min(), auto_min ? auto_min : TX_GUARD_AUTO_MIN_DEFAULT);
+    tx_enable_load(&set);                       /* the start: OFF */
     tx_guard_set_enabled(1);                    /* the operator turns Transmit ON */
     CHECK_EQ(gen_tx_unlock(GEN_TX_TBEACON, 1, 1), 0);
     tx_guard_operator();
@@ -647,14 +645,9 @@ static void timed_watchdog(int auto_min, int touch_at_s, int want_beacons, int w
 
 static void timed_guard(void)
 {
-    /* Auto TX 60: all twelve of the hour with no touch */
-    timed_watchdog(60, 0, 12, TXG_OK);
-    /* Auto TX OFF (the default; an older file's 0): the same, no watchdog */
-    timed_watchdog(0, 0, 12, TXG_OK);
-    /* Auto TX 10: the watchdog at 10 min */
-    timed_watchdog(10, 0, 2, TXG_NO_OPERATOR);
-    /* Auto TX 60 and a touch at 32 min: twelve in the hour, its own limit */
-    timed_watchdog(60, 32 * 60, 12, TXG_OK);
+    /* all twelve of the hour with no touch, and with one at 32 min */
+    timed_watchdog(0, 12, TXG_OK);
+    timed_watchdog(32 * 60, 12, TXG_OK);
 }
 
 /* With the Japanese translation (src/ui/lang/ja.txt, as LANG.TXT on the
@@ -1102,14 +1095,10 @@ static void smart_busy(void)
     radio_want_tx = -1;
 }
 
-/* L4: once the automatic-transmit watchdog has suspended keying (no operator
- * touch for Auto TX minutes), the status line says "waiting for operator"
- * instead of looking as if it were still repeating. A touch (the watchdog's
- * next poll takes it) brings it back to the running line. */
+/* the status line a day after the last touch: running, never waiting for one */
 static void digi_watchdog_status(void)
 {
     char t[96];
-    uint32_t limit_ms;
 
     reset();
     sel = APRS_DIGI_OFF;
@@ -1121,26 +1110,9 @@ static void digi_watchdog_status(void)
     gen_tx_unlock(GEN_TX_DIGI, 1, 1);
     tx_guard_operator();
     CHECK_EQ(aprs_digi_set(APRS_DIGI_FILLIN), TXG_OK);
-    /* no limit, as at first: never waiting */
     tx_guard_clock(24 * 3600000u);
     CHECK(aprs_digi_status(t, sizeof t) && !has(t, "waiting"));
-    tx_guard_set_auto_min(10);
-    tx_guard_operator();
-    tx_guard_clock(1);
-    limit_ms = (uint32_t)tx_guard_auto_min() * 60000u;
-
-    /* just turned on: running, not waiting */
-    CHECK(aprs_digi_status(t, sizeof t) && has(t, "fill-in") && !has(t, "waiting"));
-
-    /* Auto TX minutes with no touch: the watchdog has suspended keying */
-    tx_guard_clock(limit_ms + 1);
-    CHECK(aprs_digi_status(t, sizeof t) && has(t, "waiting for operator"));
-
-    /* a touch (and the next watchdog poll takes it): running again */
-    tx_guard_operator();
-    tx_guard_clock(1);
-    CHECK(aprs_digi_status(t, sizeof t) && has(t, "fill-in") && !has(t, "waiting"));
-
+    CHECK(has(t, "fill-in"));
     aprs_digi_off();
     radio_want_tx = -1;
 }

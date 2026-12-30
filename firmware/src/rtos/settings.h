@@ -207,12 +207,8 @@ struct settings {
     /* SET > Function > Max TX Power, percent 1..100; 0 (files before it,
      * a reset) or out of range: TX_GUARD_MAX_POWER_DEFAULT (100 %) */
     uint8_t tx_max_pct;
-    /* SET > Function > Auto TX minutes (app/tx_enable.h; Bruce,
-     * 2026-12-23, #109): the automatic-transmit watchdog's minutes with no
-     * touch on the panel, 1..60 (tx_guard_set_auto_min); 0 or anything
-     * else OFF, the default (TX_GUARD_AUTO_MIN_DEFAULT; 10 until 2026-12-27). Byte 346 was named
-     * padding, saved as 0; files before it (346 bytes or shorter) do not
-     * have it: OFF */
+    /* byte 346: Auto TX minutes until 2026-12-29 (taken out: no touch is asked
+     * for to keep transmitting). Kept as it is saved, not used */
     uint8_t tx_auto_min;
     /* byte 347: padding, named so files saved from now hold 0 there */
     uint8_t pad347;

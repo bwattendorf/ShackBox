@@ -10,10 +10,8 @@
  *   - the dial is inside tx_guard's 97.221 segments (tx_guard_auto_digital:
  *     6 m and up, FM, the band plans' keep-outs out);
  *   - its own limits, below; and the transmitter's: tx_guard's TXG_SRC_BBS
- *     rule (a key-down of PKT ask seconds, tries without a reply, key-ups an
- *     hour, the gap) and the automatic-transmit watchdog (no touch on the
- *     panel for SET > Function > Auto TX minutes, 1..60, 10 by default,
- *     saved: refused until one).
+ *     rule (a key-down of PKT ask seconds, key-ups an
+ *     hour, the gap). No touch on the panel is asked for.
  * Its own limits: PKT_AUTO_PER_HOUR connections answered in an hour (from
  * the first), PKT_AUTO_REST_S between the end of one and the next,
  * PKT_AUTO_CONN_S for one connection, PKT_AUTO_IDLE_S without a frame

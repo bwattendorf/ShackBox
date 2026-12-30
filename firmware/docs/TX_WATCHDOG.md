@@ -32,7 +32,7 @@ Operator paths (someone at the radio):
 | Mic PTT | radio.c `ptt_poll`/`tx_poll` | PTT held | TOT (3 min default, 1-30) | yes | yes | yes |
 | BT headset PTT | radio.c `ptt_poll` (`bt_ptt`) | headset PTT held | TOT | yes | yes | yes |
 | DV terminator tail | app/voc_cmd.c `radio_tx_hold` | after PTT let go | +800 ms (`TX_TAIL_MAX_MS`) inside the TOT | yes | yes | yes |
-| Console `tx on [S]` | remote/dsp_cmd.c `cmd_tx` → `radio_tx_ask(S, TXG_SRC_ASKED)` | typed command (USB, or the network console); refused until a touch on the radio since the start | 30 s (radio.c), 31 s (tx_guard) | yes | yes | yes |
+| Console `tx on [S]` | remote/dsp_cmd.c `cmd_tx` → `radio_tx_ask(S, TXG_SRC_ASKED)` | typed command (USB, or the network console); works from the start | 30 s (radio.c), 31 s (tx_guard) | yes | yes | yes |
 | VOX (#118) | drivers/vox.c → radio.c `tx_poll` (`TXG_SRC_VOX`) | speech into the microphone over VOX GAIN, VOX ON (OFF at every start, never saved) | TOT; VOX OFF after any cut or refusal | yes | yes | yes |
 
 VOX is the operator's own (a person talking), so the automatic watchdog
@@ -107,9 +107,7 @@ Bruce, 2026-12-16: ShackBox ships with transmit OFF. Bruce, 2026-12-26
 - **Not covered:** the file does not say which radio wrote it (the firmware
   reads no serial number, on purpose). A card moved from another radio, or
   its SETTINGS.BIN and SETTINGS.BAK both copied with a card reader, bring
-  their ON with them. The
-  touch rule below still holds then: only the PTT and the key work before
-  a hand touches this radio.
+  their ON with them.
 - A change of it is written at the remote task's next turn, not 5 s later
   like the other settings; a write the card refuses is tried 5 times.
 - The console's `dsp fpga` and `dsp up` load stock's FPGA under the radio:
@@ -135,7 +133,7 @@ It is checked in the transmit code, not the menu:
   `tx_on()` does not bias the PA if it went OFF meanwhile;
 - the console's raw writes that could key round all of this (`mw`, `dsp
   w`, `dsp dac`, `dsp f40`/`f24`, `tx sub`, `tx subcmd`) need the USB
-  console, Transmit ON, a touch since the start and no transmission on
+  console, Transmit ON and no transmission on
   (`tx_guard_raw_ok`; the refusal says which, `tx_guard_raw_why`); `go` needs the USB console.
   BOOT.BIN has no menu, so they are refused there.
 
@@ -251,17 +249,17 @@ If BOOT.BIN cannot be read, `tx_leave_over()` gives transmit back; a PTT
 held all along keys only once let go and pressed again
 (`tests/test_leave.c`; the wiring: `tools/test_tx_paths.py`).
 
-## 2b. At a start: a hand first (Bruce, 2026-12-26)
+## 2b. At a start (Bruce, 2026-12-29)
 
-Transmit can now be ON at power-on, so nothing may rest on it being OFF.
-One rule in `tx_guard.c`: until a hand has touched the radio since this
-start (`tx_guard_operator()`), only the microphone's PTT, the Bluetooth PTT
-and the key may key. Every other source, unknown numbers included, gets
-TXG_NO_OPERATOR ("no operator: touch a key"): all the automatic ones, the
-hotspot and the BBS under AUTO too, the sweep, VOX, the console's `tx on`
-and the raw register writes (`tx_guard_raw_ok`). The power-on press is not
-such a touch: a restart, an update, a crash and a DC supply coming back
-start the radio with no hand near it.
+**No touch is asked for after a start.** From 2026-12-26 to 2026-12-29 only
+the PTTs and the key could key until a hand had touched the radio. Bruce took
+that out ("nobody need to touch the screen to keep the radio transmitting"):
+no other radio does it. Gone with it: Auto TX minutes, the tries with no
+reply, the stop after an automatic transmission ran to its limit, and the
+touch before the console's raw register writes. With Transmit
+remembered ON, the console's `tx on` therefore works right after a start, from
+the network too with CONSOLE_PASSWORD: turn Transmit OFF when leaving the radio
+if that is not wanted. What a start still does:
 
 - **Held at the start**: a PTT, a Bluetooth PTT or a key line (`BK-IN`)
   that is down when it is first read is refused (TXG_HELD_START, "held
@@ -280,13 +278,12 @@ start the radio with no hand near it.
 - **The key line** has no debounce (it would delay the keying): held since
   the start, it must read open `TXG_KEY_OPEN_POLLS` (5) times in a row, 10
   ms, before it counts as let go.
-- **The touch opens the gate, it starts nothing.** Each automatic source
+- **A start starts nothing.** Each automatic source
   is OFF after every start, whatever was saved, and is turned on in RAM
   only: `gen_tx_arm`, AUTO, VOX, Web PTT's ON, the CAT and ARQ sessions,
   the hotspot's LINK. Not each of these asks for a hand itself: the
   hotspot's LINK (its pages' key, `hotspot_link`) can also be touched from
-  away with the console's `ui touch`. It then links and listens; its transmissions
-  are refused by tx_guard (TXG_NO_OPERATOR) until the radio is touched.
+  away with the console's `ui touch`, and it can then transmit.
 - **An online update** at work on the card (a download, INSTALL, GO BACK, a
   start's own mending or rollback): every key-up is refused
   (TXG_CARD_WORK, "an online update is at work"), and none of these begins
@@ -304,76 +301,63 @@ All in `tx_guard.c`; `tx_guard_may_key()` applies it to every automatic
 source (`TXG_SRC_AUTOMATIC`: everything but the mic PTT, the BT PTT and the
 console's `tx on`, unknown numbers included).
 
-### The watchdog's one exception: the packet BBS under AUTO
+### The packet BBS under AUTO
 
-Bruce, 2026-12-18: while the BBS page's AUTO is ON, the BBS may answer
-without a panel touch. `tx_guard_bbs_auto(1)` (app/pkt_link.c, each
-poll: AUTO ON and not the operator's own connection) lets TXG_SRC_BBS
-past the no-touch check, and only on a dial inside the 97.221 segments
-on 6 m and up in FM (tx_guard_auto_digital). Nothing else changes:
-Transmit OFF, the region hold, a cut (TXG_NO_OPERATOR until a touch),
-TXG_SRC_BBS's tries, hour and gap, the band plan and the TOT all hold;
-the flag is off at tx_guard_init (every start) and AUTO with it. Where the
-exception holds, the hour is 120 key-ups in place of 30 (Bruce, 2026-12-28:
-`TX_GUARD_BBS_AUTO_PER_HOUR`; AUTO's keyed seconds an hour unchanged;
-test_tx_guard's bbs_auto_hour). Every
-other automatic source, the timed APRS beacon included, still stops at
-Auto TX minutes without a touch (test_tx_guard's
-watchdog_bbs_auto_exception checks each).
+While the BBS page's AUTO is ON, on a dial inside the 97.221 segments on
+6 m and up in FM (tx_guard_auto_digital), the BBS's hour is 120 key-ups in
+place of 30 (Bruce, 2026-12-28: `TX_GUARD_BBS_AUTO_PER_HOUR`; AUTO's keyed
+seconds an hour unchanged; test_tx_guard's bbs_auto_hour). The flag
+(`tx_guard_bbs_auto`) is off at every start and AUTO with it.
 
-### (a) Tries, budgets, gaps (per source)
+### (a) Budgets, gaps (per source)
 
-| Source | Key-down max | Tries without a reply | Per hour | Key-up to key-up at least |
-|---|---|---|---|---|
-| TXG_SRC_AUTO (not said) | 16 s | 3 | 12 | 60 s |
-| FT8 | 16 s | none | 130 (every other slot is 120) | 14 s |
-| WSPR | 120 s | none | 6 | 230 s |
-| APRS beacon | 5 s | none | 30 | 60 s |
-| APRS timed beacon | 5 s | none | 12 | 290 s |
-| APRS digipeater | 5 s | — (budget only) | 30 | 0 |
-| BBS | 10 s | 5 | 30; 120 under AUTO | 3 s |
-| CW memory / beacon | 60 s | 5 | 12 | 60 s |
-| Web page PTT | 31 s | 10 | 60 | 0 |
-| RTTY TX line | 31 s | 5 | 30 | 3 s |
-| PSK TX line | 31 s | 5 | 30 | 3 s |
-| FSK Hell TX line | 31 s | 5 | 30 | 3 s |
-| FT4 | 8 s | none | 250 (every other cycle is 240) | 7 s |
-| SSTV send (branch tx3b) | 120 s | 5 | 8 | 240 s |
-| JT65 (branch tx3c) | 51 s | 5 | 30 | 115 s |
-| Olivia TX line (branch tx3c-olivia) | 41 s | 5 | 30 | 3 s |
-| Antenna sweep (a step) | 1 s | 5 sweeps (one sweep counts one) | 6 sweeps | 60 s from a sweep's end |
-| Antenna sweep (CW ID) | 20 s | once a sweep | (the sweep's) | 0 |
-| D-STAR DV memory send | 22 s | 3 | 20 | 5 s |
-| D-STAR automatic reply | 4 s | 3 | 10 | 30 s |
-| Feld Hell TX line | 31 s | 5 | 30 | 3 s |
-| DTMF send | 27 s | 5 | 30 | 3 s |
-| Voice memory SEND | 23 s | 5 | 60 | 3 s |
-| ARDOP frames | 9 s | 10 | 60; **240 in the operator's ARQ session** (below) | 1 s |
-| PC sound (USB) | 31 s | 5; **none in the operator's CAT session** | 60; **240 in the operator's CAT session** (below) | 1 s |
-| Hotspot, a network call to RF (it can key in this firmware: its lock is open at power-on, the owner's decision of 2026-12-25; `hotspot lock` shuts it until the next start) | 120 s | 10 | 60 | 0 s |
+| Source | Key-down max | Per hour | Key-up to key-up at least |
+|---|---|---|---|
+| TXG_SRC_AUTO (not said) | 16 s | 12 | 60 s |
+| FT8 | 16 s | 130 (every other slot is 120) | 14 s |
+| WSPR | 120 s | 6 | 230 s |
+| APRS beacon | 5 s | 30 | 60 s |
+| APRS timed beacon | 5 s | 12 | 290 s |
+| APRS digipeater | 5 s | 30 | 0 |
+| BBS | 10 s | 30; 120 under AUTO | 3 s |
+| CW memory / beacon | 60 s | 12 | 60 s |
+| Web page PTT | 31 s | 60 | 0 |
+| RTTY TX line | 31 s | 30 | 3 s |
+| PSK TX line | 31 s | 30 | 3 s |
+| FSK Hell TX line | 31 s | 30 | 3 s |
+| FT4 | 8 s | 250 (every other cycle is 240) | 7 s |
+| SSTV send (branch tx3b) | 120 s | 8 | 240 s |
+| JT65 (branch tx3c) | 51 s | 30 | 115 s |
+| Olivia TX line (branch tx3c-olivia) | 41 s | 30 | 3 s |
+| Antenna sweep (a step) | 1 s | 6 sweeps | 60 s from a sweep's end |
+| Antenna sweep (CW ID) | 20 s | (the sweep's) | 0 |
+| D-STAR DV memory send | 22 s | 20 | 5 s |
+| D-STAR automatic reply | 4 s | 10 | 30 s |
+| Feld Hell TX line | 31 s | 30 | 3 s |
+| DTMF send | 27 s | 30 | 3 s |
+| Voice memory SEND | 23 s | 60 | 3 s |
+| ARDOP frames | 9 s | 60; **240 in the operator's ARQ session** (below) | 1 s |
+| PC sound (USB) | 31 s | 60; **240 in the operator's CAT session** (below) | 1 s |
+| Hotspot, a network call to RF (it can key in this firmware: its lock is open at power-on, the owner's decision of 2026-12-25; `hotspot lock` shuts it until the next start) | 120 s | 60 | 0 s |
 
 The sweep's steps are not counted one by one: `tx_guard_sweep_begin`
 counts the sweep once against its rule, and the steps (each its own
 key-up) are refused unless a sweep is open and while its 20 s on the air
 are left. docs/ANTENNA_SWEEP.md has the rest.
 
-- **FT8, FT4, WSPR and the APRS beacons have no try limit** (Bruce,
-  2026-12-27; 5, 5, 5 and 10 until then), and FT8 and FT4 no hourly
-  limit below their own pace (60 until then): they go on until the
-  operator stops them. FT8's sequencer (crates/ft8 qso.rs) calls until
-  answered; a caller gone silent after our CQ is given 5 reports, then CQ
-  goes on; RR73 is sent 5 times at most. Everything else holds them: the
-  key-down, the gap, the TOT, the band plan, the SWR trip, heat, supply,
-  Transmit OFF and the "ran to its limit" stop. JT65 keeps its 5.
-- **Tries**: every key-up granted counts one. `tx_guard_auto_reply(src)`
-  (the far station answered: FT8's sequencer moved on, a BBS ack) or any
-  operator touch sets it back to 0. At the limit: TXG_NO_REPLY.
+- **No try limit** (Bruce, 2026-12-29; FT8, FT4, WSPR and the APRS beacons
+  had none since 2026-12-27): nothing stops for want of a reply here. What
+  ends a call nobody answers is each protocol's own: FT8's sequencer
+  (crates/ft8 qso.rs) gives a caller gone silent 5 reports, then CQ goes on;
+  ARDOP ends after 120 s with nothing heard; XARA and AX.25 after their
+  own retries. CQ goes on until the operator stops it. FT8 and FT4 have no
+  hourly limit below their own pace.
 - **Per hour**: a fixed window opened by the first key-up; TXG_BUDGET
   when full, until the hour is over. Touches do not reset it. (A fixed
   window: up to twice the figure can fall in some 60 minutes straddling
   two windows.)
 - **Gap**: TXG_TOO_SOON if the last key-up of the same source was nearer.
-- Refusals are not latched and do not count as tries.
+- Refusals are not latched and do not count.
 - **The first exception to 60 an hour** (Bruce, 2026-12-18): ARDOP frames
   may key up to 240 an hour (`TX_GUARD_ARDOP_SESSION_PER_HOUR`), each
   still 9 s at most, **only while an ARQ session the operator started by
@@ -381,73 +365,45 @@ are left. docs/ANTENNA_SWEEP.md has the rest.
   Transmit ON and the panel touched in the last 3 s (the CONNECT key);
   the session's end, Transmit OFF, or 10 minutes with no ARDOP key-up end
   it, and then the 60 holds again (the frames already sent in the hour
-  counted). The tries, the gap, the key-down, the operator-idle stop and
+  counted). The gap, the key-down and
   the band plan are unchanged. `test_tx_guard` (auto_limits,
   ardop_session) checks that this is one of only two per-hour limits
   above 60 and that no other source moves while a session runs.
 - **The second, and last, exception** (Bruce, 2026-12-18): PC TX
   (TXG_SRC_USBAUDIO) keyed by the PC's CAT PTT (VARA keys a frame at a
   time) may key up to 240 an hour (`TX_GUARD_PCTX_SESSION_PER_HOUR`), each
-  still 31 s at most, **with no touch a frame** (its 5 tries do not
-  count), **only while a CAT session the operator started by a touch is
+  still 31 s at most, **only while a CAT session the operator started by a touch is
   running**: CAT ON on the PC TX page calls `tx_guard_pctx_session(1)`,
   accepted only with Transmit ON and the panel touched in the last 3 s.
   CAT OFF, STOP, closing the page, the USB link going (app/usb_tx.c),
-  Transmit OFF, or 10 minutes with no PC TX key-up end it; then its 5
-  tries and 60 an hour hold again (the key-ups already sent in the hour
-  counted). The gap, the key-down, the operator-idle stop (10 minutes
-  with no touch: a VARA session needs a touch on the radio within every
-  10 minutes, or SET's longer limit), the band plan, the power cap and
-  the SWR trip are unchanged. `tx_guard_tries()` gives the tries in
-  force. `test_tx_guard` (auto_limits, pctx_session) checks that these
-  two are the only exceptions, that each moves only its own source, and
-  it fails on eleven broken versions of the rule (the exception outside a
-  session, for every source, tries lifted outside a session or kept in
-  one or lifted for all, a session with no touch or with Transmit OFF,
-  Transmit OFF or its end not ending it, no idle end, 241 an hour).
+  Transmit OFF, or 10 minutes with no PC TX key-up end it; then the
+  60 an hour holds again (the key-ups already sent in the hour
+  counted). The gap, the key-down, the band plan, the power cap and
+  the SWR trip are unchanged. `test_tx_guard`
+  (auto_limits, pctx_session) checks that each exception moves only its own
+  source.
 
 ### (b) Key-down per transmission, central
 
 `tx_guard_elapse()` (radio task, every poll while keyed) cuts each
 transmission at the lower of the time-out timer and its source's key-down
-max, whoever keyed. An automatic transmission that runs to its limit is a
-fault: automatic transmit then stops (TXG_NO_OPERATOR) until an operator
-touch. A TOT under a source's limit wins (WSPR needs a TOT of 2 min or
+max, whoever keyed. It may key again after
+the pause, within its hour and its gap. A TOT under a source's limit wins (WSPR needs a TOT of 2 min or
 more).
 
 ### (c) The operator
 
-**OFF by default since 2026-12-27** (Bruce: Icom's radio asks for no touch
-every so often; a setting for who wants it). What holds with it OFF: the
-first touch since the start (2b), each source's key-down, tries, hour and
-gap, the "ran to its limit" stop, the time-out timer, the band plan, the
-SWR trip, heat and supply. The timed beacon and the digipeater then go on
-until they, or Transmit, are turned OFF. (`tests/test_tx_guard.c`,
-no_idle_limit; what follows is with minutes set.)
-
-Every automatic keying is refused (TXG_NO_OPERATOR) once nobody has
-touched the radio for **Auto TX minutes** (SET > Function > Auto TX
-minutes: OFF 1 2 3 5 10 15 20 30 45 60, a touch steps it; saved in the
-settings, byte 346; OFF by default, `TX_GUARD_AUTO_MIN_DEFAULT`, and for
-every file saved before the row; put into `tx_guard_set_auto_min` at
-start and on every change, app/tx_enable.c), until somebody does. A touch: a key,
-the screen, a dial (main.c `show_input`, the panel's own input only, not
-input injected from the console), or a press of the PTT (holding it down
-is not a new touch). Power-on does not count as one (it did until
-2026-12-26, when Transmit was still OFF at every power-on). A touch also sets every
-source's tries back to 0 and ends the "ran to its limit" stop. A
-transmission already under way is not cut by it; its key-down max ends it.
-The PTTs are never held by it, and the console's `tx on` only until the
-first touch since the start. `tx guard` on the
-console shows the time since the last touch.
+No touch is asked for, neither to start keying after a power-on nor to go
+on (section 2b). A mode is still begun by the operator's press on the radio
+(gen_tx_arm and the sessions: a touch in the last 3 s), and what was begun
+goes on until its STOP, Transmit OFF, or a limit here. Settings byte 346
+(Auto TX minutes until 2026-12-29) is kept and not used.
 
 Why these numbers: conservative first values, to be raised only after
 bench and on-air experience. (FT8 and FT4: their own pace, Bruce 2026-12-27.)
 WSPR's 230 s gap and 6 an hour keep it at or under the usual 20 % duty;
 APRS's 60 s floor is the fastest SmartBeaconing rate in common use, 5 s
-key-down is a long frame at 1200 bd with its TXDELAY. The 10 minutes are
-long enough (the default until 2026-12-27) for a whole FT8 contact and short enough that a radio left
-alone stops itself soon. Icom's own behaviour was looked at only for the
+key-down is a long frame at 1200 bd with its TXDELAY. Icom's own behaviour was looked at only for the
 order of magnitude of such limits (its TOT is 3 min by default); no Icom
 code or data is used.
 
@@ -461,8 +417,7 @@ the key-down max is 5 s, so the digipeater can key at most 30 × 5 s =
 holds only one frame at a time (it drops a new one while one is pending),
 listens before it transmits (it does not key over a busy channel —
 `radio.squelch_open`, the app's own check ahead of `tx_guard`, review
-finding M1), and the operator watchdog stops it after Auto TX minutes with
-no touch. If bench or on-air experience shows a gap is wanted, the clean
+finding M1). If bench or on-air experience shows a gap is wanted, the clean
 way to add one is the `gap_s` field of the `TXG_SRC_DIGI` row in
 `src/drivers/tx_guard.c tx_guard_rules[]` (0 → the seconds wanted); that
 is a `tx_guard` limit and is the operator's/owner's call, not changed by
@@ -500,7 +455,7 @@ unlock`, which is undone at its end.
    Power to 10 % for the steps below. Turn Transmit OFF during a `tx on
    10`: "TX cut: transmit is off" at once.
 1. After start: `tx guard` shows `latched no`, `PTT lock on`, `TOT 3 min`,
-   `automatic TX: armed; last touch N s ago`. Touch a key: N goes to 0.
+   `automatic TX: no touch needed`.
 2. `tx on 2` into the load: "TX on", "TX off after ~2000 ms", no "TX cut".
 3. Console cap: `tx on 60`: off after about 30 s (radio.c's own cap); the
    guard's 31 s does not fire ("TX off after ~30000 ms", no time-out note).
@@ -527,13 +482,8 @@ unlock`, which is undone at its end.
    grid ...`; CQ on the FT8 page. Each transmission "TX off after ~13000
    ms"; nobody answers, and CQ goes on every other slot until STOP: let
    it send 8, watching the temperature, then STOP: no more key-ups.
-8. The operator limit (SET > Function > Auto TX minutes 10 for this test,
-   then OFF again): leave every key, the screen and the dials alone
-   for 10 minutes (`tx guard` shows the time), then press CQ by the
-   console (`ui touch X Y` on the CQ key: injected input is not a touch).
-   The first slot is refused "no operator: touch a key" and the page says
-   "transmit refused: contact stopped". Touch the screen: CQ works again.
-   Then `ft8 lock`.
+8. No touch: with FT8 calling CQ, leave every key, the screen and the dials
+   alone for 15 minutes: it goes on. STOP ends it. Then `ft8 lock`.
 9. Not checkable on the bench without a debug build: an automatic
    overrun of its key-down limit (FT8 is let go at 14 s by itself) and a
    hung screen task; both are host-tested (test_tx_guard key_caps,

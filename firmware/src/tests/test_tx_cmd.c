@@ -80,7 +80,6 @@ const uint8_t *sublink_regs(void) { return regs; }
 /* ------------------------------------------------------ the transmit guard */
 
 int tx_guard_ask_s(int src, int sec) { return sec; }
-int tx_guard_auto_min(void) { return 0; }
 int tx_guard_bench4m(int on, int local) { return 0; }
 int tx_guard_bench4m_on(void) { return 0; }
 int tx_guard_ceiling(void) { return 100; }

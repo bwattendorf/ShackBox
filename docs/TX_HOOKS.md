@@ -61,9 +61,7 @@ Before keying, `tx_poll()` checks four things, in this order [read]:
    - the time-out timer;
    - each automatic source's limits in `tx_guard_rules[]`: longest
      key-down, tries without a reply, key-ups an hour and the gap between
-     them;
-   - the automatic-transmit watchdog (`TXG_NO_OPERATOR`: no operator touch
-     for 10 min by default).
+     them.
 
 While keyed, the following hold:
 

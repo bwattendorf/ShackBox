@@ -448,7 +448,7 @@ def main():
        "tx_guard_may_key(): key_why's answer, and an automatic source's own refusal; nothing turns a no into a yes")
     ok(not re.search(r"note_set|refused|take_touch|auto_|sweep_|\b(?:au|st|sw|cp)\.\w+(?:\[\w+\])?\s*(?:=(?!=)|\+\+|--|[-+|&]=)", may_key)
        and re.findall(r"\*state = [^;]*;", may_key) == ["*state = why == TXG_OK;"]
-       and 0 <= may_key.find("!au.hand)") < may_key.find("*state =") < may_key.find("tx_guard_freq("),
+       and 0 <= may_key.find("held_since_start(") < may_key.find("*state =") < may_key.find("tx_guard_freq("),
        "key_why(): looks, changes nothing; the state first, then the place")
     ok(re.fullmatch(r"\{?\s*int state;\s*return key_why\(TXG_SRC_MIC, hz, mode, digital, id, &state\);\s*\}?", body(guard, "tx_guard_ptt_why").strip())
        is not None and len(re.findall(r"\bkey_why\(", guard)) == 3, "tx_guard_ptt_why(): the hand mic's key_why, nothing else")
@@ -1611,7 +1611,7 @@ def main():
        re.search(r"if \(job\.busy\)\s*return;\s*in_back = 0;\s*r = end_job\(\);", body(ur, "upd_run_poll")) is not None,
        "app/upd_run.c: no RF until the download's task is done")
     ok(re.search(r": card_work \|\| leaving \|\| switching_off \? TXG_CARD_WORK", may_key) is not None
-       and may_key.find("card_work || leaving || switching_off ?") < may_key.find("own_hand("), "tx_guard_may_key(): an update at work refuses every source")
+       and may_key.find("card_work || leaving || switching_off ?") < may_key.find("held_since_start("), "tx_guard_may_key(): an update at work refuses every source")
     tpb = body(strip_comments((root / "drivers/radio.c").read_text()), "tx_poll")
     ok(re.search(r"why == TXG_OK && tx_guard_card_working\(\)\) \{[^}]*why = TXG_CARD_WORK;", tpb) is not None
        and tpb.find("!tx_retune(tx_hz)") < tpb.find("tx_guard_card_working()") < tpb.find("tx_guard_keyed(1)"),
@@ -1728,20 +1728,19 @@ def main():
     ok(re.search(r"return s->tx_enable == TXG_SAVED_ON;", body(sett, "left_on")) is not None
        and sett.count("TXG_SAVED_ON") == 1 and "s.tx_enable = 0;" in body(sett, "settings_copy_load"),
        "settings.c: a damaged settings file, or a copy loaded, never leaves Transmit ON")
-    # ... and nothing keys by itself then: until a touch since the start only
-    # the operator's own PTT and key (tx_guard.h "POWER-ON IS NOT A TOUCH")
-    ok(re.search(r"if \(why == TXG_OK && !own_hand\(src\) && !au\.hand\)\s*why = TXG_NO_OPERATOR;", may_key) is not None
-       and "auto_check(" not in may_key and "auto_check(" in mky,
-       "tx_guard_may_key(): no touch since the start: refused, before the exceptions")
-    ok(re.search(r"^\{\s*return src == TXG_SRC_MIC \|\| src == TXG_SRC_BT \|\| src == TXG_SRC_KEY;\s*\}$",
-                 body(guard, "own_hand").strip()) is not None, "tx_guard.c own_hand(): the two PTTs and the key only")
+    # no touch is asked for to key, nor to go on (Bruce, 2026-12-29): the
+    # checks before a key-up never look at the operator's touches
+    ok("auto_check(" not in may_key and "auto_check(" in mky, "tx_guard_may_key(): the automatic sources' own checks apart")
+    for fn in ("key_why", "tx_guard_may_key", "auto_check", "sweep_check", "tx_guard_raw_ok", "tx_guard_raw_why"):
+        ok(not re.search(r"\bau\.hand\b|tx_guard_hand\(|TXG_NO_OPERATOR|touched_within|idle_ms|idle_stop|\bau\.tries\b", body(guard, fn)),
+           "%s(): asks for a touch" % fn)
     ok(re.findall(r"\bau\.hand\s*=(?!=)[^;]*;", guard) == ["au.hand = 1;", "au.hand = 0;"]
        and "au.hand = 1;" in body(guard, "tx_guard_operator") and "au.hand = 0;" in body(guard, "tx_guard_init")
        and re.search(r"static volatile struct \{[^}]*\bint hand;", guard) is not None,
        "tx_guard.c: a hand on the radio only by tx_guard_operator(), none at power-on (.bss) nor tx_guard_init")
     ok("au.hand &&" in body(guard, "tx_guard_touched_within") and "au.hand ?" in body(guard, "tx_guard_idle_ms")
-       and "tx_guard_hand()" in body(guard, "tx_guard_raw_ok"),
-       "tx_guard.c: nothing armed, no idle time and no raw write before the first touch")
+       and "tx_enabled" in body(guard, "tx_guard_raw_ok"),
+       "tx_guard.c: nothing armed and no idle time before the first touch; no raw write with Transmit OFF")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/main.c", "apps/kit/app_kit.c", "drivers/tx_guard.c", "drivers/tx_guard.h"):
@@ -2764,9 +2763,8 @@ def main():
     ok(re.search(r"may\(DVS_MEM,\s*1\)", body(dvs, "dv_send_mem_start")) is not None,
        "dv_send_mem_start(): only with a touch (may(DVS_MEM, 1))")
     rp = body(dvs, "reply_poll")
-    ok(all(w in rp for w in ("tx_guard_enabled()", "dv_send_locked(DVS_REPLY)", "radio.mode != RADIO_DV",
-                             "tx_guard_touched_within(DV_REPLY_IDLE_MS)")),
-       "reply_poll(): OFF with Transmit OFF, the lock, out of DV, and the idle time")
+    ok(all(w in rp for w in ("tx_guard_enabled()", "dv_send_locked(DVS_REPLY)", "radio.mode != RADIO_DV")),
+       "reply_poll(): OFF with Transmit OFF, the lock and out of DV")
     ok(re.search(r"#define\s+DV_SEND_BENCH_REPLY\s+1\b", (root / "app/dv_send.h").read_text()) is not None
        and re.search(r"#define\s+DV_SEND_BENCH_MEM\s+1\b", (root / "app/dv_send.h").read_text()) is not None,
        "dv_send.h: both switches at 1 (Bruce, 2026-12-25)")
@@ -2911,9 +2909,6 @@ def main():
     un = re.findall(r"\btx_guard_hotspot_unattended\(([^;]*)\)\s*;", hsc)
     ok(len(un) == 1 and "cfg.tx_unlocked == 1" in un[0] and "cfg.rf_tx == 1" in un[0],
        "hotspot.c: unattended keying only with the lock open and RF TX on (got %s)" % un)
-    ac = body(guard, "auto_check")
-    ok("!(k == TXG_SRC_HOTSPOT && hs_unattended)" in ac and ac.find("au.stopped") < ac.find("hs_unattended"),
-       "auto_check(): the hotspot's exception its source's only; a cut (au.stopped) still holds it")
     ok(re.search(r"hs_unattended\s*=\s*0;", body(guard, "tx_guard_init")) is not None,
        "tx_guard_init(): the hotspot's unattended keying off at every start")
     ok("src == TXG_SRC_HOTSPOT" in body(guard, "tx_guard_ask_max"), "tx_guard_ask_max(): the hotspot's 2 min")

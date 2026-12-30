@@ -8,8 +8,8 @@
  * tx_poll asks tx_guard_may_key like every other source: refused while
  * SET > Function > Transmit is OFF (the default), held to the power
  * ceiling, the band plan, the SWR trip, the time-out timer, its own
- * key-down limit (tx_guard_rules[TXG_SRC_WEB]) and, being remote, the
- * automatic-transmit watchdog (no touch on the radio for a while: refused).
+ * key-down limit (tx_guard_rules[TXG_SRC_WEB]) and its
+ * 60 key-ups an hour.
  * On top of those, here:
  *   - the bench lock (gen_tx.h GEN_TX_BENCH_WEBPTT, 0 until Bruce's bench
  *     check; the USB console's "gen_tx unlock webptt" for the bench):

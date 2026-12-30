@@ -1000,7 +1000,6 @@ time.
 | Time-Out Timer | 1, 2, 3, 5, 10, 15, 20, 30 min; 3 by default. Cuts any transmission (the PTTs included) at that time; keying refused (TXG_TIME_OUT) until the PTT is let go | SET > Function > Time-Out Timer (saved); console `tx tot MIN` (until the next start) |
 | Console `tx on S` | 30 s at most (radio.c), 31 s in tx_guard | remote/dsp_cmd.c, tx_guard_rules |
 | Each source's key-down cap | e.g. FT8 16 s, CW 60 s; **120 s** for WSPR, SSTV and the hotspot (the "2 minutes"): the source asks for less (WSPR 116 s, SSTV 118 s, hotspot 115 s or the TOT) and lets go itself; tx_guard's cap is the backstop | tx_guard_rules[], tx_guard_elapse, tx_guard_ask_max |
-| The operator watchdog | every automatic keying refused ("no operator: touch a key") once nobody has touched the panel for 10 min (`TX_GUARD_AUTO_MIN_DEFAULT`; no console or menu setting); a touch resets it. The PTTs and `tx on` are never held by it | tx_guard_may_key |
 | Unattended hotspot | not held by the 10-min rule only while its bench lock is open and RF TX is on; still 120 s a call, 10 calls with no RF call heard, 60 an hour | tx_guard_hotspot_unattended, TXG_SRC_HOTSPOT rule |
 | Radio-task heartbeat | keyed and no beat from the radio task for 3 ticks of 0.1 s: forced off 0.3-0.4 s after the last beat, TXG_FAULT latched ("transmit fault (latched)"; clear as the SWR latch) | tx_guard_watch, rtos/watchdog.c |
 | Remote task | no remote task for 5 s: forced off, then back to BOOT.BIN | rtos/watchdog.c |
@@ -1111,19 +1110,10 @@ The spectrum on the tinySA: about 6 Hz wide (four tones 1.46 Hz apart),
 centred where the page says. A hotspot network call longer than 2 minutes
 (step 6a, TOT 3 min) shows the same for the hotspot, if one comes.
 
-### 5f. The 10-minute operator watchdog (optional, takes 10 min)
+### 5f. The 10-minute operator watchdog
 
-With SET > Function > Auto TX minutes at 10 (OFF by default since
-2026-12-27) every automatic keying is refused after 10 min without a touch on the
-panel; a touch makes it work again. The PTTs and `tx on` are never held
-by it, so it needs an automatic source. TX_WATCHDOG.md bench item 8 does
-it with FT8 (`ft8 unlock`, CQ by injected `ui touch` after 10 untouched
-minutes; injected input is not a touch). **[NOT CONFIRMED]** that this
-sequence separates the 10-min rule from gen_tx's own "touched just now"
-arming check; read TX_WATCHDOG.md item 8 and app/gen_tx.c on the day, or
-skip 5f. `tx guard` shows "automatic TX: armed; last touch N s ago" or
-"stopped, touch a key" either way: record that line after 10 min
-untouched. End with `ft8 lock`, Transmit OFF.
+Taken out on 2026-12-29: no touch is asked for to keep transmitting. Nothing
+to check here.
 
 ### 5g. What the release build cannot show on the bench
 

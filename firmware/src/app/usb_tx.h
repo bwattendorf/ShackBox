@@ -28,9 +28,9 @@
  * armed since, something else on the air) and while the bench lock or the
  * transmit source is compiled off (both today). CAT ON also starts
  * tx_guard's PC TX session (tx_guard_pctx_session: Bruce's exception, up
- * to 240 key-ups an hour with no touch a frame); CAT OFF, STOP, the page
+ * to 240 key-ups an hour); CAT OFF, STOP, the page
  * closing, Transmit OFF and the USB link going end it, and outside it
- * TXG_SRC_USBAUDIO's own 5 tries and 60 an hour hold. PTT off ends it at once
+ * TXG_SRC_USBAUDIO's own 60 an hour holds. PTT off ends it at once
  * (gen_tx_stop); so does the USB link going (the CI-V port no longer set
  * up: USB_TX_END_LINK), and the PC going quiet, as for TX. DTR and RTS
  * still key nothing, VOX is still refused (tx_guard). Every other CI-V

@@ -94,11 +94,11 @@ static uint32_t rnd(void)
 }
 
 struct state {
-    int on, max, min, fpga, region, bcl, tot;
+    int on, max, fpga, region, bcl, tot;
 };
 static struct state now(void)
 {
-    return (struct state){ tx_guard_enabled(), tx_guard_max_power(), tx_guard_auto_min(), tx_guard_test_fpga_state(),
+    return (struct state){ tx_guard_enabled(), tx_guard_max_power(), tx_guard_test_fpga_state(),
                            tx_guard_region(), tx_guard_bcl(), tx_enable_carry() };
 }
 

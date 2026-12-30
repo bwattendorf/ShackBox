@@ -232,7 +232,7 @@ static void rules(void)
     CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_HELL));
     CHECK(r->key_s > HELL_TX_ASK_S && r->key_s <= HELL_TX_ASK_S + 1);
     CHECK(HELL_TX_ASK_S <= tx_guard_ask_max(TXG_SRC_HELL));
-    CHECK(r->tries > 0 && r->per_hour > 0);
+    CHECK(r->per_hour > 0);
 }
 
 /* the voc task's part; the frequencies (Hz x 2, for the half Hz) kept */
