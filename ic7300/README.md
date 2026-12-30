@@ -4,7 +4,8 @@ Three receive apps for the **original IC-7300 with firmware 1.43** (not the
 MK2). They run from the SD card on top of Icom's own firmware, with JJ1BBY's
 app loader.
 
-> **Nothing here has run on a real radio, or in the emulator.** Nothing here
+> **Nothing here has run on a real radio.** It has run in the emulator
+> (2026-12-30, below). Nothing here
 > transmits.
 
 | App | What it does | Radio set to |
@@ -23,16 +24,24 @@ app loader.
 
 | Item | Host test | Emulator | Real radio |
 |---|---|---|---|
-| Shared part: opening, leaving, frequency put back, help page, touch, keys | yes, 11 tests | no | no |
+| Shared part: opening, leaving, frequency put back, help page, touch, keys | yes, 11 tests | yes (see note) | no |
 | Shared part: 48 to 12 kHz, sound buffer, text | yes, 7 tests | no | no |
 | Messages for no sound, wrong sample rate, no card, full card | yes | no | no |
 | WWV: right time and clock error; nothing from noise or silence | yes, 6 tests | no | no |
 | HELL: readable letters, clean and in noise; white paper in silence; the BMP | yes, 7 tests | no | no |
 | JT9: right messages, clock correction, nothing from noise or silence, log | yes, 8 tests | no | no |
 | JT9 on a real recording (played on the PC, not through a 7300) | yes: 7 messages, the same 7 our library finds | no | no |
-| Every page drawn at 480 x 272 and looked at | yes | no | no |
-| JJ1BBY's build tool takes the apps and they fit | yes, with the real link step, **without** Icom's firmware | no | no |
-| The finished update file (`mod.dat`) | **no**: needs your firmware file | no | no |
+| Every page drawn at 480 x 272 and looked at | yes | opening and help pages | no |
+| JJ1BBY's build tool takes the apps and they fit | yes, with the real link step, **without** Icom's firmware | yes, with firmware 1.43 | no |
+| The finished update file (`mod.dat`) | no | yes: built and started | no |
+
+Emulator note, 2026-12-30: unpatched Unicorn (its calculations can be wrong),
+no receiver. All three apps listed and opened; HELP opened and closed; the
+WWV and JT9 band buttons tuned and EXIT put the frequency back; dial and touch
+worked after EXIT; MENU, FUNCTION, M.SCOPE and EXIT keys left the app; 20
+opens and closes in turn. Not shown: the message for SAVE with no card (there
+was nothing to save), and any decoding. A small smudge after the frequency was
+in the first pictures of WWV and HELL and not in later ones: cause not known.
 
 ## Sizes
 
