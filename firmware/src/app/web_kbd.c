@@ -116,9 +116,13 @@ static void keep_state(const struct web_kbd_field *f)
     taskEXIT_CRITICAL();
 }
 
+static uint8_t field_open;              /* a text field was open at the last look */
+
 void web_kbd_run(const struct web_kbd_field *f, uint32_t now)
 {
     unsigned out = ring_out, in = ring_in;
+
+    field_open = f != 0;
     int live = f != 0;                  /* keys still go to @f */
 
     __asm__ volatile("" ::: "memory");  /* the count read before the keys */
@@ -199,4 +203,9 @@ int web_kbd_json(char *out, int size, uint32_t now)
         return -1;
     at += format(out + at, size - at, "\",\"note\":%u,\"seq\":%u}", n, seq);
     return at < size - 1 ? at : -1;
+}
+
+int web_kbd_shown(uint32_t now)
+{
+    return field_open && web_kbd_connected(now);
 }

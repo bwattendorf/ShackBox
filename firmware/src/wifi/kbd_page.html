@@ -96,7 +96,7 @@ document.querySelectorAll('button[data-k]').forEach(b=>b.addEventListener('click
   T.focus();
 }));
 async function poll(){
-  if(!busy&&!q.length){
+  if(!busy&&!q.length&&!document.hidden){   // a tab in the background asks nothing
     try{const r=await req('/kbd/state');if(r.ok)show(await r.json());else $('st').textContent='HTTP '+r.status;}
     catch(e){$('st').textContent='the radio does not answer';}
   }

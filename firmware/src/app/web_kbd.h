@@ -91,6 +91,9 @@ void web_kbd_run(const struct web_kbd_field *f, uint32_t now_ms);
 int web_kbd_waiting(void);
 /* a page heard from within WEB_KBD_SEEN_MS */
 int web_kbd_connected(uint32_t now_ms);
+/* "WEB KBD" on the screen: connected, and a text field open for it (a page
+ * left open somewhere is not shown over everything) */
+int web_kbd_shown(uint32_t now_ms);
 /* the latest note and when it came (0: none yet) */
 int web_kbd_note(uint32_t *at_ms);
 

@@ -4435,7 +4435,7 @@ or a Bluetooth keyboard paired to it):
 3. Type. Letters, digits, punctuation, Backspace, Delete, the arrow keys,
    Home, End and Esc work; "A line at a time" sends a whole line on
    Enter, for a slow link. The radio shows **WEB KBD** while a page is
-   connected.
+   connected and a text field is open.
 
 - **Enter** is the field's OK only where OK sends nothing on the air (a
   setting, a call sign, a log entry, a password). Where OK would transmit

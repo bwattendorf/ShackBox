@@ -194,5 +194,5 @@ void web_kbd_lv_poll(uint32_t now)
         looked = now;
         web_kbd_run(focused(&f), now);
     }
-    show(now, on);
+    show(now, web_kbd_shown(now));
 }

@@ -2,7 +2,7 @@
  * the focused text field for web_kbd.h (the entry popup, ui/entry.h, when
  * one is open; else the on-screen keyboard shown, lv_keyboard, and its
  * text area), and shows "WEB KBD" at the top right while a page is
- * connected, with its notes.
+ * connected and a field is open, with its notes.
  *
  * An on-screen keyboard's Enter (its OK: LV_EVENT_READY) is given to it
  * from the web only when the page that made it marked it with

@@ -332,6 +332,25 @@ static void connected(void)
     CHECK_EQ(web_kbd_connected(0x100), 1);
 }
 
+/* "WEB KBD" on the screen: only with a page connected and a field open */
+static void shown(void)
+{
+    char j[512];
+    struct web_kbd_field f = { "CALL", 0, 0, 0, 0 };
+
+    web_kbd_reset();
+    web_kbd_run(&f, 1000);
+    CHECK_EQ(web_kbd_shown(1000), 0);                   /* no page */
+    CHECK(web_kbd_json(j, sizeof j, 1000) > 0);
+    CHECK_EQ(web_kbd_shown(1000), 1);
+    web_kbd_run(0, 1300);                               /* the field closed, the page still there */
+    CHECK_EQ(web_kbd_connected(1300), 1);
+    CHECK_EQ(web_kbd_shown(1300), 0);
+    web_kbd_run(&f, 1600);
+    CHECK_EQ(web_kbd_shown(1600), 1);
+    CHECK_EQ(web_kbd_shown(1000 + WEB_KBD_SEEN_MS), 0); /* the page gone */
+}
+
 int main(void)
 {
     typing();
@@ -344,5 +363,6 @@ int main(void)
     worst();
     full();
     connected();
+    shown();
     return check_done("test_web_kbd");
 }
