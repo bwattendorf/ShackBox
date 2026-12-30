@@ -148,6 +148,7 @@ static int morse(struct hs_fmo *o)
 static void start(struct hs_fmo *o, struct hs_air *a, const char *me, uint32_t now)
 {
     o->call = a->calls;
+    o->held = 0;
     o->at = HFO_LEAD;
     o->left = HS_FMO_LEAD;
     o->begin_ms = now;
@@ -223,10 +224,22 @@ void hs_fmo_run(struct hs_fmo *o, struct hs_air *a, const char *me, int tot_s, u
     if (o->call != a->calls || o->at == HFO_IDLE)
         start(o, a, me, now_ms);
     for (int k = 0; k < 4 && ahead_ms() < HS_FMO_AHEAD; k++) {
-        if (!block(o, a, tot_s, now_ms))
+        int r;
+
+        if (!o->held && !block(o, a, tot_s, now_ms))
             break;
-        if (put(o->out, HS_FMO_N * HS_FMO_UP) <= 0) {
-            o->at = HFO_DONE;           /* the sound line is not ours: let go */
+        r = put(o->out, HS_FMO_N * HS_FMO_UP);
+        if (!r && (!o->held || now_ms - o->held_ms < HS_FMO_HOLD_MS)) {
+            if (!o->held) {
+                o->held = 1;            /* the same again at the next pass */
+                o->held_ms = now_ms;
+                o->holds++;
+            }
+            return;
+        }
+        o->held = 0;
+        if (r <= 0) {
+            o->at = HFO_DONE;           /* the sound line is not ours, or does not run: let go */
             a->fm_done = 1;
             return;
         }

@@ -1900,10 +1900,10 @@ int cmd_hotspot(int argc, char **argv)
             a->state == HSA_IDLE ? "idle" : a->state == HSA_ASKED ? "asked" : a->state == HSA_ON ? "ON THE AIR" : "ending",
             (unsigned long)a->calls, (unsigned long)a->keyed, (unsigned long)a->refused, (unsigned long)a->frames,
             (unsigned long)a->underruns, hs_air_said(a, tx_guard_why_text(a->sub)));
-        say("FM OUT: %s; calls %lu, frames %lu, gaps %lu, call signs %lu, cut short %lu\n",
+        say("FM OUT: %s; calls %lu, frames %lu, gaps %lu, call signs %lu, cut short %lu, line late %lu\n",
             hotspot_fm_unlocked() ? "unlocked" : "locked", (unsigned long)lent->fmo.calls,
             (unsigned long)lent->fmo.frames, (unsigned long)lent->fmo.gaps, (unsigned long)lent->fmo.ids,
-            (unsigned long)lent->fmo.cut_long);
+            (unsigned long)lent->fmo.cut_long, (unsigned long)lent->fmo.holds);
         say("XCODE %s: RF -> net %lu calls (%lu refused, %lu too slow), net -> RF %lu calls (%lu refused, "
             "%lu too slow); lent now %lu bytes\n", cfg.xcode == 1 ? "on" : "off",
             (unsigned long)lent->xtap.slot.calls, (unsigned long)lent->xtap.slot.refused,

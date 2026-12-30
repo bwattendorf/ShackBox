@@ -30,6 +30,7 @@
 #define HS_FMO_LEAD   10                /* frames of silence first: the handheld's tone squelch opens */
 #define HS_FMO_END_S  12                /* the voice stops this long before the time asked is up: room for the ID */
 #define HS_FMO_ID_MS  300000u           /* five minutes: with calls of 2 min at most, always inside ten */
+#define HS_FMO_HOLD_MS 500              /* the sound line not running for so long: let go */
 #define HS_FMO_TAPS   12                /* the interpolator's taps a phase */
 
 enum hs_fmo_at { HFO_IDLE, HFO_LEAD, HFO_VOICE, HFO_GAP, HFO_ID, HFO_TAIL, HFO_DRAIN, HFO_DONE };
@@ -50,6 +51,8 @@ struct hs_fmo {
     uint8_t key;
     int run;                            /* 48 kHz samples left of this mark or space */
     float c, s, env;                    /* the tone, its envelope */
+    uint8_t held;                       /* out[] made, not taken yet: the sound line was not running */
+    uint32_t held_ms, holds;            /* since when; how often */
     int16_t in[HS_FMO_N];
     int16_t out[HS_FMO_N * HS_FMO_UP];
     uint32_t calls, frames, gaps, ids, cut_long;
@@ -57,7 +60,8 @@ struct hs_fmo {
 void hs_fmo_init(struct hs_fmo *o);
 /* the voc task, every pass, while hs_air has an FM call on the air (HSA_ON):
  * @me: our call sign; @tot_s: the time asked for; @ahead_ms: the sound not
- * played yet; @put: 48 kHz samples to the transmitter, <= 0 refused */
+ * played yet; @put: 48 kHz samples to the transmitter; 0 the line is
+ * not running yet (just after it was started: tried again), < 0 it is not ours */
 void hs_fmo_run(struct hs_fmo *o, struct hs_air *a, const char *me, int tot_s, uint32_t now_ms,
                 int (*ahead_ms)(void), int (*put)(const int16_t *s, int n));
 /* a character's Morse, "" none ('A' ".-") */

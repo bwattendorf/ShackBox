@@ -152,12 +152,16 @@ static void test_refused(void)
 
 /* the sound line, played at 48 kHz against the test's clock */
 static int16_t snd[48000 * 125];
-static int sent, played, put_no;
+static int sent, played, put_no, put_wait;
 static int ahead(void) { return (sent - played) / 48; }
 static int put(const int16_t *s, int n)
 {
     if (put_no)
         return -1;
+    if (put_wait > 0) {
+        put_wait--;
+        return 0;
+    }
     memcpy(snd + sent, s, (size_t)n * 2);
     sent += n;
     return n;
@@ -316,6 +320,28 @@ static void test_lost(void)
 }
 
 /* the lock shut, the sound line taken, AllStarLink on in the middle: off */
+static void test_line_late(void)
+{
+    char t[16];
+
+    fresh();
+    hs_fmo_init(&o);
+    put_wait = 6;                       /* the sound line runs only 60 ms on [HW 2026-12-30]: nothing lost */
+    run(1000, 2000, 80, 1, 0);
+    CHECK_EQ(a.why, HSA_SENT);
+    CHECK_EQ(o.holds, 1);
+    CHECK_EQ(o.ids, 1);
+    CHECK(o.frames > 90);
+    read_morse(48000 * 23 / 10, sent, t, sizeof t);
+    CHECK_STR(t, "W1BAW");
+    fresh();
+    hs_fmo_init(&o);
+    put_wait = 100000;                  /* it never runs: let go within a second, no bare carrier */
+    CHECK(run(1000, 5000, 80, 1, 0) < 1000);
+    CHECK_EQ(o.frames, 0);
+    put_wait = 0;
+}
+
 static void test_stops(void)
 {
     for (int k = 0; k < 4; k++) {
@@ -376,6 +402,7 @@ int main(void)
     test_id_times();
     test_long();
     test_lost();
+    test_line_late();
     test_stops();
     test_level();
     return check_done("test_hs_fm_out");
