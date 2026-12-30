@@ -1,12 +1,12 @@
 # ShackBox operator's manual
 
 For owners of the Icom IC-705. This manual covers **ShackBox
-v1.0.0-rc.2, the second release candidate** (December 2026). It describes
+v1.0.0-rc.3, the third release candidate** (December 2026). It describes
 what that release does, in plain words, page by page. Where something is
 not finished, or has only been tried on a computer, it says so. What is new
 in this release is in [New in this release](#new-in-this-release), and what
 does not work yet is in [Known issues](#known-issues). The release notes
-are `docs/release/v1.0.0-rc.2.md` in the ShackBox repository.
+are `docs/release/v1.0.0-rc.3.md` in the ShackBox repository.
 
 Almost every page is a **card app** (a file
 in `\IC-705\APPS`); see [Card apps](#card-apps-overview)
@@ -93,12 +93,38 @@ Japanese radios (`705J140.dat`) can be prepared by the setup tool only as
 
 ### New in this release
 
-v1.0.0-rc.2 is the second release candidate. This is what is new since
+v1.0.0-rc.3 is the third release candidate. This is what is new since
+v1.0.0-rc.2; the release notes have the whole list. "PC-tested" means tested on
+a computer only. Transmit is **OFF** until you turn it on once; then the radio
+remembers it.
+
+**From rc.2** you can update over Wi-Fi ([Online update](#online-update)). **From
+rc.1 or older**, copy the whole card from a computer ([Updating](#updating)).
+
+| What | State | In short |
+|---|---|---|
+| MULTI knob on the menu pages | Tested on the radio | Turn to pick, push to open, hold to go back |
+| Transmit equalizer, wide SSB, CESSB | Tested on the bench | SET > Voice Modes > TX EQ. OFF at first |
+| Transverters | Tested on the bench | From a list on the card; not yet with a real transverter |
+| Hotspot with an FM handheld | FM OUT on the bench, FM IN PC-tested | A plain FM handheld on a digital network, both ways. OFF at first |
+| Wi-Fi | Tested on the radio | Starts without the error of rc.2, and stays joined when an app opens |
+| Data and digital voice while a page is drawn | Tested on the radio | Nothing lost and no holes |
+| CW coach | PC-tested | Help with a CW contact while it happens |
+| D-STAR pictures | PC-tested | Drawn while they come in; sending is locked |
+| D-STAR auto reply and voice memory | PC-tested | They work now; in rc.1 and rc.2 both were locked by mistake |
+| Filters, DV dashboard, needle meter, menu editor | PC-tested, pages seen on the radio | New pages for how the radio sounds and looks |
+| EchoLink, MeshCore, HamClock web page, Heard Map | PC-tested | Over Wi-Fi, each OFF at first |
+| FST4, MSK144, DOOM | PC-tested | Three apps of their own, under the GPL |
+| BETA BUILDS | PC-tested | SET > Online Update: test builds between the releases. OFF at first |
+
+**Not in this release:** AllStar (its page says so); DMR through a repeater; Club
+Log uploads; talking on P25 reflectors.
+
+### What rc.2 brought
+
+v1.0.0-rc.2 was the second release candidate. This is what was new since
 v1.0.0-rc.1. "PC-tested" means tested on a computer only. Transmit is **OFF**
 until you turn it on once; then the radio remembers it.
-
-**Copy the whole card, and install from a computer:** v1.0.0-rc.1 cannot take
-this version as an online update ([Updating](#updating)).
 
 | What | State | In short |
 |---|---|---|
@@ -115,9 +141,6 @@ this version as an online update ([Updating](#updating)).
 | TUNER | PC-tested | A page for the ATU-10 antenna tuner. It does not transmit yet ([TUNER](#tuner)) |
 | Online update | PC-tested | Can take a release of this size, from rc.2 on ([Online update](#online-update)) |
 | Battery and memories | PC-tested | External DC charges with Icom's own limits; the battery percentage stays still while you transmit; memories from Open705 0.8.0 are read |
-
-**Not in this release:** Club Log uploads; AllStar (its page
-says so); following DMR and NXDN trunked systems; talking on P25 reflectors.
 
 ### What rc.1 brought
 
@@ -3701,7 +3724,7 @@ transmit" can key only through the transmit guard, with Transmit ON. XARA's tran
 
 ##### Make your own app
 
-The **ShackBox SDK** (`ShackBox-SDK-1.0.0-rc.2.zip`, with the release) lets you
+The **ShackBox SDK** (`ShackBox-SDK-1.0.0-rc.3.zip`, with the release) lets you
 write a program for the radio on your own computer. You need Python and one
 free compiler. The guide, for beginners, is [MAKE_AN_APP.md](MAKE_AN_APP.md):
 make a new app, try it on the PC, build it, copy its `.BIN` file to
@@ -5372,7 +5395,7 @@ Use the beta bug form on GitHub:
 
 Include:
 
-- The **version** (as v1.0.0-rc.2) and the lines from **SET > Others** (ShackBox
+- The **version** (as v1.0.0-rc.3) and the lines from **SET > Others** (ShackBox
   build, radio firmware, region).
 - Your radio: IC-705 E or J model, and Icom's firmware version.
 - The mode, band and frequency.

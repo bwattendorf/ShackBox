@@ -27,7 +27,7 @@ only. The pictures are from the PC simulator.
 
 You need:
 
-- The ShackBox SDK: `ShackBox-SDK-1.0.0-rc.2.zip`. Unpack it anywhere.
+- The ShackBox SDK: `ShackBox-SDK-1.0.0-rc.3.zip`. Unpack it anywhere.
 - Python 3.8 or later, from [python.org](https://www.python.org/downloads/).
   Linux and macOS often have it already.
 

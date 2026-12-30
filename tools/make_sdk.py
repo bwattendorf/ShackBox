@@ -35,7 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FW = ROOT / "firmware"
 SRC = FW / "src"
-VERSION = "1.0.0-rc.2"
+VERSION = "1.0.0-rc.3"
 
 HEADERS = ["apps/kit/app_kit.h", "apps/kit/kit_page.h", "apps/kit/kit_tune.h", "apps/kit/kit_radio.h", "apps/kit/kit_listen.h",
            "apps/kit/kit_file.h", "apps/kit/kit_task.h", "apps/kit/kit_clock.h", "apps/kit/kit_launch.h", "ui/theme.h", "ui/theme_set.h", "ui/popup.h",
