@@ -292,3 +292,150 @@ int heard_draw_prep(const sbx_heard_spot *s, int n, int have_own, int32_t own_la
     }
     return got;
 }
+
+/* ------------------------------------------------- the reports in words */
+
+const char *heard_band(uint64_t hz)
+{
+    static const struct {
+        uint32_t lo, hi;                /* kHz */
+        const char *name;
+    } b[] = {
+        { 135, 138, "2190m" },     { 472, 479, "630m" },       { 1800, 2000, "160m" },     { 3500, 4000, "80m" },
+        { 5250, 5450, "60m" },     { 7000, 7300, "40m" },      { 10100, 10150, "30m" },    { 14000, 14350, "20m" },
+        { 18068, 18168, "17m" },   { 21000, 21450, "15m" },    { 24890, 24990, "12m" },    { 28000, 29700, "10m" },
+        { 50000, 54000, "6m" },    { 70000, 71000, "4m" },     { 144000, 148000, "2m" },   { 222000, 225000, "1.25m" },
+        { 420000, 450000, "70cm" }, { 902000, 928000, "33cm" }, { 1240000, 1300000, "23cm" },
+    };
+    uint64_t khz = hz / 1000;
+
+    for (unsigned i = 0; i < sizeof b / sizeof b[0]; i++)
+        if (khz >= b[i].lo && khz <= b[i].hi)
+            return b[i].name;
+    return "";
+}
+
+int32_t heard_age(const sbx_heard_spot *s, int64_t now_utc, int64_t as_of_utc)
+{
+    int64_t now = now_utc > 0 ? now_utc : as_of_utc, age;
+
+    if (!s->has_time || now <= 0)
+        return -1;
+    age = now - s->time_utc;
+    return age < 0 ? 0 : age > 0x7FFFFFFF ? 0x7FFFFFFF : (int32_t)age;
+}
+
+/* a name off the net: letters, digits, '/' and '-' only */
+static void plain(char *to, const char *from, int n, int size)
+{
+    int k = 0;
+
+    for (int i = 0; i < n && from[i] && k < size - 1; i++) {
+        char c = from[i];
+
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '/' || c == '-')
+            to[k++] = c;
+    }
+    to[k] = 0;
+}
+
+void heard_cell(const sbx_heard_spot *s, int col, int64_t now_utc, int64_t as_of_utc, char out[HEARD_CELL])
+{
+    int32_t age;
+
+    out[0] = 0;
+    switch (col) {
+    case HEARD_C_CALL:
+        plain(out, s->call, sizeof s->call, HEARD_CELL);
+        break;
+    case HEARD_C_GRID:
+        plain(out, s->grid, sizeof s->grid, HEARD_CELL);
+        break;
+    case HEARD_C_BAND:
+        format(out, HEARD_CELL, "%s", heard_band(s->freq_hz));
+        break;
+    case HEARD_C_SNR:
+        if (s->has_snr)
+            format(out, HEARD_CELL, "%s%d dB", s->snr_db > 0 ? "+" : "", (int)s->snr_db);
+        break;
+    case HEARD_C_FAR:
+        format(out, HEARD_CELL, "%lu km", (unsigned long)((s->dist_m + 500) / 1000));
+        break;
+    case HEARD_C_AGE:
+        if ((age = heard_age(s, now_utc, as_of_utc)) >= 0)
+            format(out, HEARD_CELL, "%ld min", (long)(age / 60));
+        break;
+    }
+}
+
+void heard_line(const sbx_heard_spot *s, int64_t now_utc, int64_t as_of_utc, char *out, int size)
+{
+    static const uint8_t cols[] = { HEARD_C_SNR, HEARD_C_BAND, HEARD_C_FAR, HEARD_C_AGE };
+    char c[HEARD_CELL];
+    int n = 0;
+
+    out[0] = 0;
+    for (unsigned i = 0; i < sizeof cols; i++) {
+        heard_cell(s, cols[i], now_utc, as_of_utc, c);
+        if (c[0] && n < size - 1)
+            n += format(out + n, size - n, "%s%s", n ? "  " : "", c);
+    }
+}
+
+static int deg6(char *out, int size, int32_t e6)
+{
+    uint32_t u = e6 < 0 ? 0u - (uint32_t)e6 : (uint32_t)e6;
+
+    return format(out, size, "%s%lu.%06lu", e6 < 0 ? "-" : "", (unsigned long)(u / 1000000), (unsigned long)(u % 1000000));
+}
+
+int heard_json(char *out, uint32_t cap, const sbx_heard_spot *s, int n, int state, int have_own, int32_t own_lat_e6,
+               int32_t own_lon_e6, int64_t now_utc, int64_t as_of_utc)
+{
+    static const char *const names[] = { "off", "waiting", "on" };
+    char t[256], la[16], lo[16];
+    uint32_t len;
+    int k, first = 1;
+
+    k = format(t, sizeof t, "{\"v\":1,\"state\":\"%s\"", names[state >= 0 && state <= HEARD_S_ON ? state : 0]);
+    if (as_of_utc > 0)
+        k += format(t + k, (int)sizeof t - k, ",\"asof\":%lu", (unsigned long)as_of_utc);
+    if (have_own) {
+        deg6(la, sizeof la, own_lat_e6);
+        deg6(lo, sizeof lo, own_lon_e6);
+        k += format(t + k, (int)sizeof t - k, ",\"own\":{\"lat\":%s,\"lon\":%s}", la, lo);
+    }
+    k += format(t + k, (int)sizeof t - k, ",\"spots\":[");
+    if (!out || (uint32_t)k + 2 > cap)
+        return 0;
+    memcpy(out, t, (unsigned)k);
+    len = (uint32_t)k;
+    for (int i = 0; i < n; i++) {
+        char call[16], grid[12];
+        const char *b = heard_band(s[i].freq_hz);
+
+        plain(call, s[i].call, sizeof s[i].call, sizeof call);
+        plain(grid, s[i].grid, sizeof s[i].grid, sizeof grid);
+        if (!call[0] || !heard_fade(&s[i], now_utc, as_of_utc))
+            continue;
+        deg6(la, sizeof la, s[i].lat_e6);
+        deg6(lo, sizeof lo, s[i].lon_e6);
+        k = format(t, sizeof t, "%s{\"call\":\"%s\",\"grid\":\"%s\",\"lat\":%s,\"lon\":%s,\"src\":\"%s\"", first ? "" : ",",
+                   call, grid, la, lo, s[i].source == SBX_HEARD_SRC_WSPR_LIVE ? "wspr.live" : "PSKReporter");
+        if (b[0])
+            k += format(t + k, (int)sizeof t - k, ",\"band\":\"%s\"", b);
+        if (s[i].has_snr)
+            k += format(t + k, (int)sizeof t - k, ",\"snr\":%d", (int)s[i].snr_db);
+        if (s[i].has_time)
+            k += format(t + k, (int)sizeof t - k, ",\"t\":%lu", (unsigned long)s[i].time_utc);
+        k += format(t + k, (int)sizeof t - k, ",\"km\":%lu,\"deg\":%u}", (unsigned long)((s[i].dist_m + 500) / 1000),
+                    (unsigned)s[i].bearing_deg);
+        if (len + (uint32_t)k + 2 > cap)
+            break;                      /* the newest that fit */
+        memcpy(out + len, t, (unsigned)k);
+        len += (uint32_t)k;
+        first = 0;
+    }
+    memcpy(out + len, "]}", 2);
+    return (int)len + 2;
+}

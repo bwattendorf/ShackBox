@@ -412,8 +412,103 @@ static void test_library_pipeline(void)
 }
 #endif
 
+/* the first @b in @a, 0 none */
+static const char *find(const char *a, const char *b)
+{
+    for (; *a; a++)
+        if (!strncmp(a, b, strlen(b)))
+            return a;
+    return 0;
+}
+
+/* the reports in words and as the web's JSON: whole at every size, the
+ * oldest left out, nothing of a call off the net but its letters */
+static void test_words(void)
+{
+    static char out[HEARD_JSON_MAX + 1];
+    static sbx_heard_spot many[HEARD_MAX];
+    sbx_heard_spot s = spot("G0ABC", "IO91", 51500000, -1000000, 10000, 1, SBX_HEARD_SRC_PSKREPORTER), b;
+    char c[HEARD_CELL], t[48];
+    int n, last = 0;
+
+    CHECK_STR(heard_band(14074000), "20m");
+    CHECK_STR(heard_band(474200), "630m");
+    CHECK_STR(heard_band(432174000), "70cm");
+    CHECK_STR(heard_band(13000000), "");
+    CHECK_STR(heard_band(0), "");
+    s.freq_hz = 14074000;
+    s.has_snr = 1;
+    s.snr_db = -12;
+    s.dist_m = 5236600;
+    s.bearing_deg = 53;
+    CHECK_EQ(heard_age(&s, 10720, 0), 720);
+    CHECK_EQ(heard_age(&s, 0, 10060), 60);
+    CHECK_EQ(heard_age(&s, 0, 0), -1);
+    CHECK_EQ(heard_age(&s, 9000, 0), 0);
+    heard_line(&s, 10720, 0, t, sizeof t);
+    CHECK_STR(t, "-12 dB  20m  5237 km  12 min");
+    b = s;
+    b.snr_db = 3;
+    heard_cell(&b, HEARD_C_SNR, 0, 0, c);
+    CHECK_STR(c, "+3 dB");
+    b.has_snr = 0;
+    b.has_time = 0;
+    b.freq_hz = 0;
+    heard_line(&b, 10720, 0, t, sizeof t);
+    CHECK_STR(t, "5237 km");
+    for (int size = 1; size < 40; size++) {
+        memset(t, 'x', sizeof t);
+        heard_line(&s, 10720, 0, t, size);
+        CHECK((int)strlen(t) < size);
+        CHECK_EQ(t[size], 'x');
+    }
+
+    n = heard_json(out, sizeof out, &s, 1, HEARD_S_ON, 1, 42500000, -500000, 10060, 10000);
+    out[n] = 0;
+    CHECK_STR(out, "{\"v\":1,\"state\":\"on\",\"asof\":10000,\"own\":{\"lat\":42.500000,\"lon\":-0.500000},\"spots\":["
+                   "{\"call\":\"G0ABC\",\"grid\":\"IO91\",\"lat\":51.500000,\"lon\":-1.000000,\"src\":\"PSKReporter\",\"band\":\"20m\","
+                   "\"snr\":-12,\"t\":10000,\"km\":5237,\"deg\":53}]}");
+    n = heard_json(out, sizeof out, &s, 1, HEARD_S_OFF, 0, 0, 0, 10000 + HEARD_AGE_S + 1, 0);
+    out[n] = 0;
+    CHECK_STR(out, "{\"v\":1,\"state\":\"off\",\"spots\":[]}");       /* aged out */
+    memcpy(b.call, "\"}<b>K1\\A", 11);
+    n = heard_json(out, sizeof out, &b, 1, HEARD_S_ON, 0, 0, 0, 10060, 0);
+    out[n] = 0;
+    CHECK(find(out, "\"call\":\"bK1A\"") != 0);
+    for (int i = 0; i < HEARD_MAX; i++) {               /* the longest there can be */
+        many[i] = s;
+        memset(many[i].call, 'W', sizeof many[i].call);
+        memset(many[i].grid, 'R', sizeof many[i].grid);
+        many[i].lat_e6 = -89999999;
+        many[i].lon_e6 = -179999999;
+        many[i].snr_db = -128;
+        many[i].dist_m = 20015000;
+        many[i].bearing_deg = 359;
+        many[i].time_utc = 4102444800;
+    }
+    n = heard_json(out, HEARD_JSON_MAX, many, HEARD_MAX, HEARD_S_WAIT, 1, -89999999, -179999999, 4102444800, 4102444800);
+    out[n] = 0;
+    {
+        int k = 0;
+
+        for (const char *q = out; (q = find(q, "\"call\"")) != 0; q++)
+            k++;
+        CHECK_EQ(k, HEARD_MAX);                         /* all fit HEARD_JSON_MAX */
+    }
+    for (int cap = 0; cap <= n + 2; cap++) {
+        memset(out, 'x', sizeof out);
+        int k = heard_json(out, (uint32_t)cap, many, HEARD_MAX, HEARD_S_WAIT, 1, -89999999, -179999999, 4102444800, 4102444800);
+
+        CHECK(k <= cap && k >= last);
+        CHECK(!k || (out[k - 1] == '}' && out[k - 2] == ']'));
+        CHECK_EQ(out[cap], 'x');
+        last = k;
+    }
+}
+
 int main(void)
 {
+    test_words();
     test_on_of();
     test_active();
     test_merge();

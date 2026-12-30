@@ -63,6 +63,15 @@ void heard_run_snapshot(struct heard_map *out);
 /* the map's seq (to redraw only on a change); any task */
 uint32_t heard_run_seq(void);
 
+/* any task: how it stands, HEARD_S_* */
+int heard_run_state(void);
+/* any task: the newest report of @call's (as it is written there) into
+ * @out and when they were fetched: 1, 0 none */
+int heard_run_find(const char *call, sbx_heard_spot *out, int64_t *as_of_utc);
+/* the Wi-Fi task: the HamClock web page's /hamclock/heard.json (heard_json)
+ * into @out: its length, or <= 0 */
+int heard_run_json(char *out, uint32_t cap);
+
 /* the console's "heard": a line of what it is doing */
 void heard_run_info(void);
 

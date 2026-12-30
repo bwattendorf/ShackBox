@@ -148,8 +148,12 @@ static void row_heard(const struct stn_view *v, struct stn_row *r)
     char *out = r->text;
     int size = sizeof r->text, n = 0;
 
+    if (h && !h->have && h->me[0]) {
+        ADD(tr(STR_STN_HEARD_ME), h->me);
+        return;
+    }
     if (!h || !h->have) {
-        missing(r, h->not_kept ? tr(STR_STN_NOT_KEPT) : tr(STR_STN_NOT_HEARD));
+        missing(r, h && h->not_kept ? tr(STR_STN_NOT_KEPT) : tr(STR_STN_NOT_HEARD));
         return;
     }
     if (h->hz)
@@ -162,6 +166,10 @@ static void row_heard(const struct stn_view *v, struct stn_row *r)
         ADD("%s%s", n ? "  " : "", h->text);
     if (!n)
         ADD("%s", tr(STR_STN_HEARD_HERE));
+    if (h->me[0]) {
+        ADD("; ");
+        ADD(tr(STR_STN_HEARD_ME), h->me);
+    }
     if (h->ago_s != STN_AGO_NONE)
         age_text(h->ago_s, r->from, sizeof r->from);
 }

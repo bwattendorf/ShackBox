@@ -13,6 +13,7 @@
 #ifndef HC_UI_H
 #define HC_UI_H
 
+#include "heard.h"
 #include "lvgl.h"
 
 /* the GUI task: build the screen on @root, @exit called for EXIT/return */
@@ -62,6 +63,10 @@ void hc_ui_set_land(const uint8_t *px, const struct wmap_info *info, const char 
  * \SHACKBOX\CONFIG\LOOKUP.BIN's bytes (sbx_lookup_cache_* slots); NULL/0
  * none. The app hands it the file it read; the simulator a made-up one. */
 void hc_ui_set_lookup(const uint8_t *file, uint32_t len);
+/* who heard our own call, as ShackBox left it on the card (HEARD.BIN,
+ * app/heard.h): a line from us to each, gone two hours after its report.
+ * @s stays the caller's and does not change after. */
+void hc_ui_set_heard(const sbx_heard_spot *s, int n, int have_own, int32_t own_lat_e6, int32_t own_lon_e6, int64_t as_of_utc);
 /* the call the LOOKUP view shows (a station tapped, or a made-up one) */
 void hc_ui_lookup_call(const char *call);
 /* show the MAP (0) or the LOOKUP view (1); for the app's console and the

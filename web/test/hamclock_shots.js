@@ -84,7 +84,8 @@ async function run(name, routes, sizes, check) {
 // and hand NOAA's files over only when told to.
 async function asRadio() {
   const docs = { '/hamclock/feed.json': json('hamclock_feed.json'), '/hamclock/space.json': json('hamclock_space.json'),
-    '/hamclock/hotspot.json': json('hamclock_hotspot.json'), '/hamclock/world.map': base['/hamclock/world.map'] };
+    '/hamclock/hotspot.json': json('hamclock_hotspot.json'),
+    '/hamclock/heard.json': json('hamclock_heard.json'), '/hamclock/world.map': base['/hamclock/world.map'] };
   let at = 0, most = 0, busy = 2, logins = 0;
   const posts = [], calls = [];
   const srv = http.createServer((req, res) => {
@@ -166,6 +167,7 @@ async function asRadio() {
     '/hamclock/feed.json': json('hamclock_feed.json'),
     '/hamclock/space.json': json('hamclock_space.json'),
     '/hamclock/hotspot.json': json('hamclock_hotspot.json'),
+    '/hamclock/heard.json': json('hamclock_heard.json'),
   }, sizes, async (page, w) => {
     const t = (sel) => page.$eval(sel, (e) => e.textContent);
     assert(await page.$eval('#side', (e) => getComputedStyle(e).display === 'block'), 'panels shown at ' + w);

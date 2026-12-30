@@ -67,7 +67,16 @@ static struct {
     uint32_t second;
     int state;
     const char *note_shown;
+    /* who heard our own call: the key beside the return key, the list over the map */
+    lv_obj_t *hm_key, *hm_text, *hm_more, *hm_more_text, *hm_list, *hm_line, *hm_col[HEARD_COLS];
+    int hm_open, hm_page, hm_n;
+    uint32_t hm_seq;
+    uint8_t hm_shown[HEARD_MAX];        /* the ones not aged out, in hm.s */
 } w;
+static struct heard_map hm;             /* 3 KB: not on the stack; the GUI task's */
+
+#define HM_ROWS 7                       /* the list's rows at once */
+#define HM_ROW_H 20
 
 static void on_return(lv_event_t *e)
 {
@@ -262,16 +271,15 @@ static void on_map_draw(lv_event_t *e)
         }
     }
     /* who heard our own call (heard_run.h): a line from us to each
-     * receiving station, then its marker, newest first and aged out. The
-     * fade is measured from when the spots were fetched (as_of_utc). */
+     * receiving station, then its marker, newest first and aged out (from
+     * now, so ones kept on the card do not look new; from when they were
+     * fetched while the time is not known) */
     {
-        static struct heard_map hm;                     /* 3 KB: not on the stack */
         struct heard_mark mk[HEARD_MAX];
         int hn, k;
 
-        heard_run_snapshot(&hm);
-        hn = heard_draw_prep(hm.s, hm.n, hm.have_own, hm.own_lat_e6, hm.own_lon_e6, 0, hm.as_of_utc, WMAP_W, WMAP_H,
-                             mk, HEARD_MAX);
+        hn = heard_draw_prep(hm.s, hm.n, hm.have_own, hm.own_lat_e6, hm.own_lon_e6, utc_clock_unix(), hm.as_of_utc,
+                             WMAP_W, WMAP_H, mk, HEARD_MAX);
         for (k = 0; k < hn; k++) {
             if (mk[k].has_line)
                 seg(layer, a.x1 + mk[k].ox, a.y1 + mk[k].oy, a.x1 + mk[k].mx, a.y1 + mk[k].my, HEARD_LINE_COLOUR,
@@ -295,7 +303,6 @@ static void on_map_draw(lv_event_t *e)
 static int pick_marker(intptr_t user, struct stn_open *o)
 {
     const struct wst_list *list = world_feed_list();
-    static struct heard_map hm;         /* 3 KB: not on the stack */
     struct stn_near n;
     uint32_t now = world_feed_now();
     int x, y, found = 0;
@@ -311,18 +318,146 @@ static int pick_marker(intptr_t user, struct stn_open *o)
             found = 1;
         }
     }
-    heard_run_snapshot(&hm);
     for (int i = 0; i < hm.n; i++) {
         const sbx_heard_spot *s = &hm.s[i];
 
         wmap_xy(s->lat_e6, s->lon_e6, WMAP_W, WMAP_H, &x, &y);
-        if (heard_fade(s, 0, hm.as_of_utc) && stn_near(&n, x, y)) {
+        if (heard_fade(s, utc_clock_unix(), hm.as_of_utc) && stn_near(&n, x, y)) {
             lv_snprintf(o->q.call, sizeof o->q.call, "%.*s", (int)sizeof s->call, s->call);
             lv_snprintf(o->q.grid, sizeof o->q.grid, "%.*s", (int)sizeof s->grid, s->grid);
             found = 1;
         }
     }
     return found;
+}
+
+/* a row of the list touched: that station */
+static int pick_row(intptr_t user, struct stn_open *o)
+{
+    int i = w.hm_page * HM_ROWS + (int)user;
+    const sbx_heard_spot *s;
+
+    if (!w.hm_open || i >= w.hm_n)
+        return 0;
+    s = &hm.s[w.hm_shown[i]];
+    lv_snprintf(o->q.call, sizeof o->q.call, "%.*s", (int)sizeof s->call, s->call);
+    lv_snprintf(o->q.grid, sizeof o->q.grid, "%.*s", (int)sizeof s->grid, s->grid);
+    return 1;
+}
+
+static void show(lv_obj_t *o, int on)
+{
+    if (on)
+        lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+}
+
+/* the key and the list: once a second */
+static void heard_texts(void)
+{
+    static char col[HM_ROWS * (HEARD_CELL + 1)];
+    uint32_t now = utc_clock_unix(), best = 0;
+    int state = heard_run_state(), pages;
+    char t[64];
+
+    heard_run_snapshot(&hm);
+    w.hm_n = 0;
+    for (int i = 0; i < hm.n; i++)
+        if (heard_fade(&hm.s[i], now, hm.as_of_utc)) {
+            w.hm_shown[w.hm_n++] = (uint8_t)i;
+            if (hm.s[i].dist_m > best)
+                best = hm.s[i].dist_m;
+        }
+    show(w.hm_key, state != HEARD_S_OFF || w.hm_n);
+    if (state == HEARD_S_OFF && !w.hm_n)
+        w.hm_open = 0;
+    pages = (w.hm_n + HM_ROWS - 1) / HM_ROWS;
+    if (w.hm_page >= pages)
+        w.hm_page = 0;
+    if (w.hm_open)
+        lv_snprintf(t, sizeof t, "%s", tr(STR_WORLD_HEARD_MAP));
+    else
+        lv_snprintf(t, sizeof t, tr(STR_WORLD_HEARD_KEY), w.hm_n);
+    lv_label_set_text(w.hm_text, t);
+    show(w.hm_list, w.hm_open);
+    show(w.hm_more, w.hm_open && pages > 1);
+    if (!w.hm_open)
+        return;
+    if (w.hm_n)
+        lv_snprintf(t, sizeof t, tr(STR_WORLD_HEARD_BY), w.hm_n, (unsigned long)((best + 500) / 1000));
+    else
+        lv_snprintf(t, sizeof t, "%s", state == HEARD_S_ON ? tr(STR_WORLD_HEARD_NONE) : tr(STR_WORLD_HEARD_WAIT));
+    lv_label_set_text(w.hm_line, t);
+    lv_snprintf(t, sizeof t, "%d/%d", w.hm_page + 1, pages);
+    lv_label_set_text(w.hm_more_text, t);
+    for (int c = 0; c < HEARD_COLS; c++) {
+        char cell[HEARD_CELL];
+        int n = 0;
+
+        col[0] = 0;
+        for (int r = 0; r < HM_ROWS && w.hm_page * HM_ROWS + r < w.hm_n; r++) {
+            heard_cell(&hm.s[w.hm_shown[w.hm_page * HM_ROWS + r]], c, now, hm.as_of_utc, cell);
+            n += lv_snprintf(col + n, sizeof col - (size_t)n, "%s%s", r ? "\n" : "", cell);
+        }
+        lv_label_set_text(w.hm_col[c], col);
+    }
+}
+
+static void on_heard(lv_event_t *e)
+{
+    (void)e;
+    w.hm_open = !w.hm_open;
+    w.hm_page = 0;
+    heard_texts();
+}
+
+static void on_heard_more(lv_event_t *e)
+{
+    (void)e;
+    w.hm_page++;                        /* past the last: the first (heard_texts) */
+    heard_texts();
+}
+
+static lv_obj_t *heard_key(lv_obj_t *on, int x, int y, int wide, int high, lv_obj_t **text, void (*cb)(lv_event_t *))
+{
+    lv_obj_t *k = ui_box(on, x, y, wide, high);
+
+    ui_tile_style(k, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
+    *text = ui_text(k, &ui_font_semi_12, UI_FG, "");
+    lv_obj_set_style_text_align(*text, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_center(*text);
+    return k;
+}
+
+static void heard_build(void)
+{
+    static const int16_t x[HEARD_COLS] = { 6, 94, 152, 198, 254, 316 };
+
+    w.hm_open = w.hm_page = w.hm_n = 0;
+    w.hm_seq = 0xFFFFFFFFu;
+    w.hm_key = heard_key(w.root, PANEL_X - 4, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6, 50, UI_POPUP_RETURN_H, &w.hm_text,
+                         on_heard);
+    w.hm_list = ui_box(w.root, MAP_X, w.top, WMAP_W, WMAP_H);
+    lv_obj_set_style_bg_color(w.hm_list, ui_c(UI_BG0), 0);
+    lv_obj_set_style_bg_opa(w.hm_list, LV_OPA_COVER, 0);
+    lv_obj_add_flag(w.hm_list, LV_OBJ_FLAG_CLICKABLE);     /* the map under it is not touched */
+    for (int c = 0; c < HEARD_COLS; c++) {
+        w.hm_col[c] = ui_text(w.hm_list, &ui_font_semi_12, c == HEARD_C_CALL ? HEARD_LINE_COLOUR : UI_FG, "");
+        lv_obj_set_pos(w.hm_col[c], x[c], 7);
+        lv_obj_set_style_text_line_space(w.hm_col[c], HM_ROW_H - lv_font_get_line_height(&ui_font_semi_12), 0);
+    }
+    for (int r = 0; r < HM_ROWS; r++) {
+        lv_obj_t *b = ui_box(w.hm_list, 0, 4 + r * HM_ROW_H, WMAP_W, HM_ROW_H);
+
+        stn_touch(b, STN_TAP, pick_row, r);
+    }
+    w.hm_line = ui_text(w.hm_list, &ui_font_semi_12, UI_DIM, "");
+    lv_obj_set_pos(w.hm_line, 6, WMAP_H - 22);
+    w.hm_more = heard_key(w.hm_list, WMAP_W - 64, WMAP_H - 28, 60, 26, &w.hm_more_text, on_heard_more);
 }
 
 static lv_obj_t *line(int y, const lv_font_t *font, uint32_t colour)
@@ -391,6 +526,8 @@ void world_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_set_pos(w.sc_band[i], MAP_X + 4, top + WMAP_H + 22);
     }
     w.scout_seq = 0xFFFFFFFFu;
+
+    heard_build();
 
     /* the return key: the radio's screen */
     k = ui_box(root, LV_HOR_RES - 6 - UI_POPUP_RETURN_W + 30, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
@@ -657,10 +794,16 @@ void world_ui_update(void)
             lv_label_set_text(w.note, note);
         }
     }
+    if (heard_run_seq() != w.hm_seq) {
+        w.hm_seq = heard_run_seq();
+        heard_texts();
+        redraw = 1;
+    }
     if (redraw)
         lv_obj_invalidate(w.map);
     if (now_ms / 1000 != w.second) {
         w.second = now_ms / 1000;
         texts(now_ms);
+        heard_texts();
     }
 }

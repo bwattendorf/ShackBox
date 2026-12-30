@@ -63,6 +63,7 @@
       <h2>Sun and geomagnetic</h2><div id="tiles" class="tiles"></div><div id="sline" class="note"></div><div id="sdays"></div>
       <h2>Bands <span id="bnote"></span></h2><div id="bands"></div>
       <div class="note">Estimate from SFI, Kp, A and the NOAA scales: a rough guide, not a forecast. Heard: stations decoded here on those bands in the last 30 min. The outlined column is the time of day at your position.</div>
+      <h2>Who heard me <span id="hmstate"></span></h2><div id="heard"></div>
       <h2>Hotspot <span id="hstate"></span></h2><div id="hot"></div>
       <h2>Stations heard</h2><div id="list"></div>
     </div>
@@ -86,12 +87,13 @@
 // station feed, the space weather panel, the hotspot) and the world map
 // file; everything is drawn here, so the radio's screen stays free. No
 // library, no tracking, no request to anything but the radio unless "NOAA
-// from here" is turned on. ?feed=, ?space=, ?hotspot= and ?map= point
+// from here" is turned on. ?feed=, ?space=, ?hotspot=, ?heard= and ?map= point
 // elsewhere (tests, a PC copy). The radio's src/wifi/hamclock_page.html is
 // this file, byte for byte (web/test/hamclock.test.js).
 var Q = new URLSearchParams(location.search);
 var FEED = Q.get('feed') || '/hamclock/feed.json', MAP = Q.get('map') || '/hamclock/world.map';
-var SPACE = Q.get('space') || '/hamclock/space.json', HOT = Q.get('hotspot') || '/hamclock/hotspot.json';
+var SPACE = Q.get('space') || '/hamclock/space.json', HOT = Q.get('hotspot') || '/hamclock/hotspot.json',
+  HEARD = Q.get('heard') || '/hamclock/heard.json';
 var POLL = Math.max(2, +(Q.get('poll') || 5)) * 1000;
 var H = hamclock, cv = document.getElementById('c'), g = cv.getContext('2d');
 // Browser storage only remembers the "centre on me" choice; it may be
@@ -99,7 +101,7 @@ var H = hamclock, cv = document.getElementById('c'), g = cv.getContext('2d');
 function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function save(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* not kept: fine */ } }
 var st = {
-  feed: null, space: null, hot: null, got: 0, clockOff: null, map: null, mapCanvas: null, shade: null, shadeKey: '',
+  feed: null, space: null, hot: null, heard: null, got: 0, clockOff: null, map: null, mapCanvas: null, shade: null, shadeKey: '',
   centre: load('hc.centre') === '1', noaa: load('hc.noaa') === '1', hide: {}, drawn: [], sel: null, err: {}
 };
 
@@ -334,6 +336,27 @@ function renderHot() {
   el.appendChild(n);
 }
 
+function heardNow() { return H.heardRows(st.heard, st.clockOff != null || !st.heard ? Math.floor(nowMs() / 1000) : 0); }
+function renderHeard() {
+  var h = st.heard, el = $('heard'), rows = heardNow(), why = H.heardLine(h, rows);
+  $('hmstate').textContent = st.err.heard ? '(radio not answering)' : rows.length ? '(' + rows.length + ')' : '';
+  el.textContent = '';
+  if (rows.length) {
+    var t = table(['Call', 'Band', 'SNR', 'km', 'Age'], rows.map(function (r) {
+      return [r.call, r.band || '-', r.snr == null ? '-' : String(r.snr), String(r.km), r.age == null ? '-' : H.fmtAge(r.age)];
+    }), []);
+    Array.prototype.forEach.call(t.table.rows, function (tr, i) {
+      if (!i) return;
+      tr.style.opacity = Math.max(0.5, rows[i - 1].alpha); tr.style.cursor = 'pointer'; tr.cells[0].style.color = H.HEARD_COLOUR;
+      tr.onclick = function () { showStation({ h: rows[i - 1] }); };
+    });
+    el.appendChild(t);
+  }
+  var n = document.createElement('div'); n.className = 'note';
+  n.textContent = why || 'Reports of your own signal from PSKReporter and wspr.live, the last two hours.';
+  el.appendChild(n);
+}
+
 function showList() {
   var el = $('list'), f = st.feed;
   el.textContent = '';
@@ -384,6 +407,26 @@ function draw() {
       st.drawn.push({ s: s, x: q[0], y: q[1] });
     });
   }
+  if (st.heard && !st.hide['HEARD ME']) {
+    var me = st.heard.own || (f && f.own);
+    heardNow().reverse().forEach(function (s) {
+      var q = H.project(s.lat, s.lon, r, c), last = null;
+      g.globalAlpha = s.alpha; g.strokeStyle = g.fillStyle = H.HEARD_COLOUR; g.lineWidth = 1.5;
+      if (me) {
+        g.beginPath();
+        H.pathPoints(me, s, 48).forEach(function (p) {
+          var z = H.project(p.lat, p.lon, r, c);
+          if (last == null || Math.abs(z[0] - last) > r.w / 2) g.moveTo(z[0], z[1]); else g.lineTo(z[0], z[1]);
+          last = z[0];
+        });
+        g.stroke();
+      }
+      g.beginPath(); g.arc(q[0], q[1], size * 0.6, 0, 7); g.fill();
+      if (lab) { g.font = Math.round(size * 1.1) + 'px system-ui'; g.fillText(s.call, q[0] + size, q[1] + size * 1.4); }
+      g.globalAlpha = 1;
+      st.drawn.push({ h: s, x: q[0], y: q[1] });
+    });
+  }
   if (st.hot && !st.hide.HOTSPOT) {
     (st.hot.callers || []).slice().reverse().forEach(function (c) {
       var sty = H.callerStyle(c); if (!sty) return;
@@ -432,8 +475,8 @@ function legend() {
   var counts = {}, f = st.feed;
   ((f && f.stations) || []).forEach(function (s) { if (H.stationStyle(s)) counts[s.src] = (counts[s.src] || 0) + 1; });
   var el = $('legend'); el.textContent = '';
-  counts.HOTSPOT = H.hotspotRows(st.hot).length;
-  var colours = Object.assign({}, H.SRC_COLOUR, { HOTSPOT: H.HOTSPOT_COLOUR });
+  counts.HOTSPOT = H.hotspotRows(st.hot).length; counts['HEARD ME'] = heardNow().length;
+  var colours = Object.assign({}, H.SRC_COLOUR, { HOTSPOT: H.HOTSPOT_COLOUR, 'HEARD ME': H.HEARD_COLOUR });
   Object.keys(colours).forEach(function (src) {
     var b = document.createElement('button'), sw = document.createElement('span');
     sw.className = 'sw'; sw.style.background = colours[src];
@@ -486,6 +529,7 @@ function startPolling() {
   });
   poller('space', SPACE, Math.max(POLL, 60000), function (j) { if (j) st.space = j; renderSpace(); showTop(); });
   poller('hotspot', HOT, POLL, function (j) { if (j) st.hot = j; renderHot(); legend(); draw(); });
+  poller('heard', HEARD, Math.max(POLL, 30000), function (j) { if (j) st.heard = j; renderHeard(); legend(); draw(); });
 }
 
 cv.addEventListener('click', function (e) {
@@ -502,8 +546,12 @@ cv.addEventListener('click', function (e) {
 function showStation(best) {
   var info = $('info');
   if (!best) { st.sel = null; info.style.display = 'none'; return; }
-  var t, s = best.s, c = best.c;
-  if (c) {
+  var t, s = best.s, c = best.c, h = best.h;
+  if (h) {
+    t = h.call + '  heard you' + (h.band ? '  ' + h.band : '') + (h.snr != null ? '  ' + h.snr + ' dB' : '') + '\n' +
+      (h.grid ? h.grid + '  ' : '') + (h.age != null ? H.fmtAge(h.age) + ' ago  ' : '') + '(' + h.src + ')';
+    s = h;
+  } else if (c) {
     t = c.call + '  hotspot ' + (c.mode || '') + (c.dir === 'rf' ? ' from RF' : ' from the network') +
       (c.tg ? '  TG ' + c.tg : c.room ? '  ' + c.room : '') + '\n' + (c.grid ? c.grid + '  ' : '') +
       (c.fix === 'prefix' ? '(place from the call prefix)  ' : c.approx ? '(approximate place)  ' : '') + 'heard ' + H.fmtAge(c.age) + ' ago';

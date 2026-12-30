@@ -275,6 +275,38 @@ static void test_lookup_first(void)
     CHECK_EQ(host_heap_blocks, 0);
 }
 
+/* for the pages: one station's report, the list as JSON */
+static void test_pages(void)
+{
+    static char out[HEARD_JSON_MAX + 1];
+    sbx_heard_spot s, got;
+    int64_t as_of = 0;
+    int n;
+
+    memset(&s, 0, sizeof s);
+    memcpy(s.call, "ABCDEFGHIJKL", sizeof s.call);      /* no NUL: the whole field */
+    s.has_time = 1;
+    s.time_utc = base;
+    heard_run_feed(&s, 1, 0, 0, 0, base);
+    CHECK(heard_run_find("ABCDEFGHIJKL", &got, &as_of) && as_of == base);
+    CHECK(!heard_run_find("ABCDEFGHIJK", &got, &as_of));
+    CHECK(!heard_run_find("ABCDEFGHIJKLM", &got, &as_of));
+    CHECK(!heard_run_find("", &got, &as_of));
+    memset(s.call, 0, sizeof s.call);
+    strcpy(s.call, "K1ABC");
+    heard_run_feed(&s, 1, 0, 0, 0, base);
+    CHECK(heard_run_find("K1ABC", &got, &as_of));
+    CHECK(!heard_run_find("K1AB", &got, &as_of));
+    CHECK(!heard_run_find("K1ABC/P", &got, &as_of));
+    clock_ok = 0;
+    n = heard_run_json(out, HEARD_JSON_MAX);
+    clock_ok = 1;
+    CHECK(n > 0);
+    out[n > 0 ? n : 0] = 0;
+    CHECK(fs_strstr(out, "\"call\":\"K1ABC\"") != 0);
+    CHECK_EQ(heard_run_json(out, 10), 0);
+}
+
 int main(void)
 {
     fs_reset();
@@ -285,6 +317,7 @@ int main(void)
     test_fetch();
     test_start_again();
     test_lookup_first();
+    test_pages();
     return check_done("test_heard_run");
 }
 #endif

@@ -111,7 +111,7 @@ this version as an online update ([Updating](#updating)).
 | Wi-Fi password | Tested on the radio | Typed as stars, with SHOW and HIDE ([WLAN Set](#set--wlan-set)) |
 | Call lookup | PC-tested | QRZ and HamQTH, with your own login, OFF at first ([Who is this station?](#who-is-this-station)) |
 | Log uploads | PC-tested | LOG SEND also to QRZ, eQSL, HamQTH and your own Wavelog, each OFF at first. Club Log has a page but cannot be reached yet ([Sending your log](#sending-to-qrz-eqsl-hamqth-and-wavelog)) |
-| Heard Map | PC-tested | The stations that heard you, on the CLOCK map. OFF at first ([SET > Function](#set--function)) |
+| Heard Map | PC-tested | The stations that heard you, with their reports: on the CLOCK map, in the browser and in HAMCLOCK. OFF at first ([SET > Function](#set--function)) |
 | TUNER | PC-tested | A page for the ATU-10 antenna tuner. It does not transmit yet ([TUNER](#tuner)) |
 | Online update | PC-tested | Can take a release of this size, from rc.2 on ([Online update](#online-update)) |
 | Battery and memories | PC-tested | External DC charges with Icom's own limits; the battery percentage stays still while you transmit; memories from Open705 0.8.0 are read |
@@ -1286,6 +1286,8 @@ only sends the data, so its own screen stays free. Beside the map:
 - **Bands**: good, fair or poor by day and night. This is an estimate from
   those numbers, not a forecast; "Heard" means the radio decoded stations
   there in the last 30 minutes.
+- **Who heard me**: the stations that reported your own signal in the last two
+  hours, with a line to each. Needs [Heard Map](#set--function) ON.
 - **Hotspot**: what it is linked to and who was heard on it.
 - **Stations heard**: tap one, there or on the map, for its page.
 
@@ -1397,7 +1399,7 @@ The rows, top to bottom:
 | **USB Audio** | The receive audio to the PC, OFF by default ([USB audio](#usb-audio)) | PC-tested, radio check pending |
 | **Web PTT** | A PTT key on the web page, OFF by default and at every start; leave it OFF ([Web PTT](#web-ptt)) | Transmit: bench only |
 | **PSKReporter** | Reports the stations your decoders hear to the PSKReporter map over Wi-Fi, OFF by default ([PSKReporter](#pskreporter)) | PC-tested, radio check pending |
-| **Heard Map** | Draws on the CLOCK map the stations that reported your call to wspr.live and PSKReporter in the last 2 hours, OFF by default. Needs Wi-Fi, your call and locator, the time, and SET > WLAN Set > Root certificates ON. Each site is asked every 5 minutes at most, less often after a failure; only your call is sent | PC-tested, radio check pending |
+| **Heard Map** | Draws on the CLOCK map the stations that reported your call to wspr.live and PSKReporter in the last 2 hours, OFF by default. Needs Wi-Fi, your call and locator, the time, and SET > WLAN Set > Root certificates ON. Each site is asked every 5 minutes at most, less often after a failure; only your call is sent. **HEARD** on the CLOCK page lists them: call, grid, band, signal, distance and how long ago; touch one for its page. The lines are also on [HamClock in your browser](#hamclock-in-your-browser), and HAMCLOCK draws the last ones kept on the card | PC-tested, radio check pending |
 | **Call Lookup** | LOOK UP on a station's page asks QRZ, then HamQTH, with your own login, OFF by default ([The station page](#who-is-this-station)) | PC-tested, radio check pending |
 | **Lookup Logins** | Your QRZ and HamQTH user names and passwords for Call Lookup, typed on the radio and kept in `LOOKUP.TXT` on the card; the page says only whether each is saved | PC-tested, radio check pending |
 | **FPGA** | Stock or ShackBox ("ShackBox (test)" when the card's `FPGATEST.BIN` is not this release's), used at the next start; it offers a restart. ShackBox's is the default when `FPGATEST.BIN` is on the card (a saved Stock stays Stock). Transmit works on Stock and on this release's ShackBox design. The USB console's `fpga stock` does not switch a running radio: it answers with a pointer to this row and a restart | Tested on the radio (receive, December 2026 builds) |

@@ -1842,6 +1842,11 @@ enum str_id {
     STR_WORLD_DX_1H_NO_GRID,
     STR_WORLD_DV_2,
     STR_WORLD_DV_NONE_HEARD_HOLLOW,
+    STR_WORLD_HEARD_WAIT,
+    STR_WORLD_HEARD_NONE,
+    STR_WORLD_HEARD_BY,
+    STR_WORLD_HEARD_MAP,
+    STR_WORLD_HEARD_KEY,
     STR_WORLD_NO_UTC_YET_DAY,
     STR_WORLD_SCOUT,
     STR_WORLD_SCOUT_NO_UTC,
@@ -2422,6 +2427,7 @@ enum str_id {
     STR_STN_NO_IDS,
     STR_STN_NOT_HEARD,
     STR_STN_HEARD_HERE,
+    STR_STN_HEARD_ME,
     STR_STN_IN_TEXT,
     STR_STN_NOT_KEPT,
     STR_STN_ONE_CONTACT,
@@ -4196,7 +4202,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2883
+#define STR_N_BASE 2889
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -6036,6 +6042,11 @@ enum str_id {
 #define STR_WORLD_DX_1H_NO_GRID_EN "DX 1h: no grid"
 #define STR_WORLD_DV_2_EN "DV:"
 #define STR_WORLD_DV_NONE_HEARD_HOLLOW_EN "DV: none heard  (hollow dots: placed by prefix)"
+#define STR_WORLD_HEARD_WAIT_EN "Heard by: waiting for Wi-Fi, call or time"
+#define STR_WORLD_HEARD_NONE_EN "Heard by: no reports yet"
+#define STR_WORLD_HEARD_BY_EN "Heard by %d, best %lu km"
+#define STR_WORLD_HEARD_MAP_EN "MAP"
+#define STR_WORLD_HEARD_KEY_EN "HEARD\n%d"
 #define STR_WORLD_NO_UTC_YET_DAY_EN "No UTC yet: day and night need the GPS's time"
 #define STR_WORLD_SCOUT_EN "SCOUT %s"
 #define STR_WORLD_SCOUT_NO_UTC_EN "(no UTC)"
@@ -6616,6 +6627,7 @@ enum str_id {
 #define STR_STN_NO_IDS_EN "none known"
 #define STR_STN_NOT_HEARD_EN "not heard since the radio was switched on"
 #define STR_STN_HEARD_HERE_EN "heard here"
+#define STR_STN_HEARD_ME_EN "heard you: %s"
 #define STR_STN_IN_TEXT_EN "in the text received here"
 #define STR_STN_NOT_KEPT_EN "this app keeps no list of what it heard"
 #define STR_STN_ONE_CONTACT_EN "%d contact"
@@ -10224,6 +10236,11 @@ static const char *const lang_key_names[STR_N] = {
     "WORLD_DX_1H_NO_GRID",
     "WORLD_DV_2",
     "WORLD_DV_NONE_HEARD_HOLLOW",
+    "WORLD_HEARD_WAIT",
+    "WORLD_HEARD_NONE",
+    "WORLD_HEARD_BY",
+    "WORLD_HEARD_MAP",
+    "WORLD_HEARD_KEY",
     "WORLD_NO_UTC_YET_DAY",
     "WORLD_SCOUT",
     "WORLD_SCOUT_NO_UTC",
@@ -10804,6 +10821,7 @@ static const char *const lang_key_names[STR_N] = {
     "STN_NO_IDS",
     "STN_NOT_HEARD",
     "STN_HEARD_HERE",
+    "STN_HEARD_ME",
     "STN_IN_TEXT",
     "STN_NOT_KEPT",
     "STN_ONE_CONTACT",

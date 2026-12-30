@@ -399,6 +399,44 @@ static void sim_hc_exit(void)
 /* made-up stations and a made-up cached lookup record, so the map and the
  * LOOKUP view show something without a card (fictional calls and places,
  * repo convention) */
+/* made-up reports of our own call into @sp (6): how many */
+static int sim_heard_me(sbx_heard_spot *sp, int32_t *own_lat, int32_t *own_lon, int64_t *fetched)
+{
+    /* receiver call, grid, source; all invented (our own call W1BAW
+     * is allowed in the repo, grids are made up) */
+    static const struct { const char *call, *grid; int src; } r[] = {
+        { "K9XYZ", "EM59", SBX_HEARD_SRC_WSPR_LIVE },   { "G0ABC", "IO91", SBX_HEARD_SRC_PSKREPORTER },
+        { "DL1ABC", "JO62", SBX_HEARD_SRC_PSKREPORTER }, { "JA1ABC", "PM95", SBX_HEARD_SRC_WSPR_LIVE },
+        { "VK3ABC", "QF22", SBX_HEARD_SRC_PSKREPORTER }, { "PY2ABC", "GG66", SBX_HEARD_SRC_WSPR_LIVE },
+    };
+    int64_t as_of = utc_clock_unix() ? utc_clock_unix() : 1766412000;    /* just fetched */
+    int i, n = 0;
+
+    for (i = 0; i < (int)(sizeof r / sizeof r[0]); i++) {
+        int32_t lat, lon;
+
+        if (maiden_pos(r[i].grid, &lat, &lon))
+            continue;
+        memset(&sp[n], 0, sizeof sp[n]);
+        sp[n].lat_e6 = lat;
+        sp[n].lon_e6 = lon;
+        sp[n].time_utc = as_of - (int64_t)i * 60;   /* newest first */
+        sp[n].has_time = 1;
+        sp[n].source = (uint8_t)r[i].src;
+        sp[n].freq_hz = i % 2 ? 14074000 : 7038600;
+        sp[n].has_snr = 1;
+        sp[n].snr_db = (int8_t)(3 - 5 * i);
+        sp[n].dist_m = maiden_geo_km(42500000, -71000000, lat, lon) * 1000;
+        snprintf(sp[n].call, sizeof sp[n].call, "%s", r[i].call);
+        snprintf(sp[n].grid, sizeof sp[n].grid, "%s", r[i].grid);
+        n++;
+    }
+    if (maiden_pos("FN42", own_lat, own_lon))
+        *own_lat = 42000000, *own_lon = -71500000;
+    *fetched = as_of;
+    return n;
+}
+
 static const char sim_hc_stations[] =
     "K1ABC,FN42\n"
     "W1AW,FN31pr\n"
@@ -433,6 +471,14 @@ static void sim_hc_open(void)
     /* the card's files: on the radio the remote task's card_ready may hand
        them over before the GUI task builds the screen, so here before */
     hc_ui_set_stations(sim_hc_stations);
+    {
+        static sbx_heard_spot sp[6];
+        int32_t lat, lon;
+        int64_t as_of;
+        int n = sim_heard_me(sp, &lat, &lon, &as_of);
+
+        hc_ui_set_heard(sp, n, 1, lat, lon, as_of);
+    }
     m = wcard_load(sim_hc_map_file, sizeof sim_hc_map_file, sim_hc_map_px, &sim_hc_map_info, &map_size);
     hc_ui_set_land(m == WCARD_OK ? sim_hc_map_px : 0, &sim_hc_map_info, wcard_note(m));
 
@@ -596,36 +642,11 @@ int sim_command(char *line)
         return 0;
     }
     if (same_text(argv[0], "heard") && argc == 1) {   /* made-up "who heard my call" spots on the CLOCK map */
-        /* receiver call, grid, source; all invented (our own call W1BAW
-         * is allowed in the repo, grids are made up) */
-        static const struct { const char *call, *grid; int src; } r[] = {
-            { "K9XYZ", "EM59", SBX_HEARD_SRC_WSPR_LIVE },   { "G0ABC", "IO91", SBX_HEARD_SRC_PSKREPORTER },
-            { "DL1ABC", "JO62", SBX_HEARD_SRC_PSKREPORTER }, { "JA1ABC", "PM95", SBX_HEARD_SRC_WSPR_LIVE },
-            { "VK3ABC", "QF22", SBX_HEARD_SRC_PSKREPORTER }, { "PY2ABC", "GG66", SBX_HEARD_SRC_WSPR_LIVE },
-        };
-        sbx_heard_spot sp[6];
+        static sbx_heard_spot sp[6];
         int32_t own_lat, own_lon;
-        int64_t as_of = 1766412000;     /* a fixed "fetched at" so the spots are fresh */
-        int i, n = 0;
+        int64_t as_of;
+        int n = sim_heard_me(sp, &own_lat, &own_lon, &as_of);
 
-        for (i = 0; i < (int)(sizeof r / sizeof r[0]); i++) {
-            int32_t lat, lon;
-
-            if (maiden_pos(r[i].grid, &lat, &lon))
-                continue;
-            memset(&sp[n], 0, sizeof sp[n]);
-            sp[n].lat_e6 = lat;
-            sp[n].lon_e6 = lon;
-            sp[n].time_utc = as_of - (int64_t)i * 60;   /* newest first */
-            sp[n].has_time = 1;
-            sp[n].source = (uint8_t)r[i].src;
-            sp[n].freq_hz = 14074000;
-            snprintf(sp[n].call, sizeof sp[n].call, "%s", r[i].call);
-            snprintf(sp[n].grid, sizeof sp[n].grid, "%s", r[i].grid);
-            n++;
-        }
-        if (maiden_pos("FN42", &own_lat, &own_lon))
-            own_lat = 42000000, own_lon = -71500000;
         heard_run_feed(sp, n, 1, own_lat, own_lon, as_of);
         sim_step();
         return 0;

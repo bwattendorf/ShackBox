@@ -58,6 +58,7 @@
  *                             station
  *   GET  /hamclock/space.json     its solar and propagation panel
  *   GET  /hamclock/hotspot.json   the hotspot's callers
+ *   GET  /hamclock/heard.json     who heard our own call (heard_run.h)
  *   GET  /hamclock/station.json?c=CALL&g=GRID&p=PW  what the radio's
  *                             station page says of CALL (app/stn_text.h
  *                             stn_json; GRID the place it sent, "" none);
@@ -159,6 +160,7 @@
 #include "scope_rx.h"
 #include "../app/hc_card.h"
 #include "../app/hc_feed.h"
+#include "../app/heard_run.h"
 #include "../app/stn_card.h"
 #include "../app/stn_ui.h"
 #include "../app/timeset.h"
@@ -1092,6 +1094,7 @@ static int serve_hamclock(struct conn *c, const char *path, const char *q, int a
         { "feed.json", hc_feed_json, HC_JSON_MAX },
         { "space.json", hc_feed_space, HC_SPACE_MAX },
         { "hotspot.json", hc_feed_callers, HC_HOT_MAX },
+        { "heard.json", heard_run_json, HEARD_JSON_MAX },
     };
     int n;
 

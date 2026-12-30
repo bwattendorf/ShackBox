@@ -150,4 +150,25 @@ int heard_fade(const sbx_heard_spot *s, int64_t now_utc, int64_t as_of_utc);
 int heard_draw_prep(const sbx_heard_spot *s, int n, int have_own, int32_t own_lat_e6, int32_t own_lon_e6,
                     int64_t now_utc, int64_t as_of_utc, int w, int h, struct heard_mark *out, int cap);
 
+/* ------------------------------------------------- the reports in words */
+/* the band of a spot's frequency, "20m"; "" outside them or not given */
+const char *heard_band(uint64_t hz);
+/* how old the report is at @now_utc (@as_of_utc when that is not known):
+ * seconds, -1 no time */
+int32_t heard_age(const sbx_heard_spot *s, int64_t now_utc, int64_t as_of_utc);
+/* a cell of the CLOCK page's list */
+enum { HEARD_C_CALL, HEARD_C_GRID, HEARD_C_BAND, HEARD_C_SNR, HEARD_C_FAR, HEARD_C_AGE, HEARD_COLS };
+#define HEARD_CELL 16
+void heard_cell(const sbx_heard_spot *s, int col, int64_t now_utc, int64_t as_of_utc, char out[HEARD_CELL]);
+/* the report for the station page: "-12 dB  20m  5600 km  12 min" */
+void heard_line(const sbx_heard_spot *s, int64_t now_utc, int64_t as_of_utc, char *out, int size);
+
+/* GET /hamclock/heard.json (docs/HAMCLOCK_ENDPOINTS.md): the length, 0 if
+ * not even an empty list fits; whole JSON at every size, the oldest left
+ * out. @state HEARD_S_*; the ones past HEARD_AGE_S at @now_utc left out. */
+enum { HEARD_S_OFF, HEARD_S_WAIT, HEARD_S_ON };
+#define HEARD_JSON_MAX 8704             /* HEARD_MAX of the longest */
+int heard_json(char *out, uint32_t cap, const sbx_heard_spot *s, int n, int state, int have_own, int32_t own_lat_e6,
+               int32_t own_lon_e6, int64_t now_utc, int64_t as_of_utc);
+
 #endif

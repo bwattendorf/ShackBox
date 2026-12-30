@@ -263,6 +263,19 @@ static void test_json(void)
         stn_row(&v, STN_R_HEARD, &r);
         CHECK(r.missing && !strcmp(r.text, "this app keeps no list of what it heard"));
     }
+    {                                   /* it reported our own signal */
+        struct stn_heard me = { 0 };
+
+        strcpy(me.me, "-12 dB  20m  5237 km  12 min");
+        v.h = &me;
+        stn_row(&v, STN_R_HEARD, &r);
+        CHECK(!r.missing && !strcmp(r.text, "heard you: -12 dB  20m  5237 km  12 min"));
+        me.have = 1;
+        me.ago_s = 60;
+        strcpy(me.mode, "FT8");
+        stn_row(&v, STN_R_HEARD, &r);
+        CHECK_STR(r.text, "FT8; heard you: -12 dB  20m  5237 km  12 min");
+    }
     v.h = 0;                            /* a web page: it says that itself */
     CHECK(stn_json(&v, t, sizeof t) > 0 && !has(t, "[\"HEARD\","));
     v.h = &h;

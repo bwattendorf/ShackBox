@@ -35,6 +35,14 @@ static lv_image_dsc_t band_dsc;
 static uint16_t pal[4][WMAP_COLOURS], pal_grid[4][WMAP_COLOURS];
 static struct wmap_shade shade;
 static struct wst_list stations;
+static struct {
+    const sbx_heard_spot *s;
+    volatile int n;
+    int have_own;
+    int32_t lat, lon;
+    int64_t as_of;
+} heard;
+#define HEARD_COLOUR 0xFF6FB5           /* the CLOCK page's */
 /* the clock: set by the app's start (hc_ui_set_start_utc), which may come
  * before hc_ui_build, so it is kept out of u (which the build clears) */
 static struct hc_clock clock;
@@ -225,6 +233,29 @@ static void on_map_draw(lv_event_t *e)
             wmap_xy(s->lat_e6, s->lon_e6, WMAP_W, WMAP_H, &x, &y);
             dot(layer, &clip, a.x1 + x, a.y1 + y, s->approx ? 3 : 2, src_colour[s->src], opa, s->approx);
         }
+    /* who heard us, at what the time now makes of them */
+    if (heard.n) {
+        struct heard_mark mk[HEARD_MAX];
+        int n = heard_draw_prep(heard.s, heard.n, heard.have_own, heard.lat, heard.lon, u.utc_s, heard.as_of, WMAP_W,
+                                WMAP_H, mk, HEARD_MAX);
+
+        for (int i = 0; i < n; i++) {
+            if (mk[i].has_line) {
+                lv_draw_line_dsc_t d;
+
+                lv_draw_line_dsc_init(&d);
+                d.color = lv_color_hex(HEARD_COLOUR);
+                d.width = 1;
+                d.opa = mk[i].opa;
+                d.p1.x = a.x1 + mk[i].ox;
+                d.p1.y = a.y1 + mk[i].oy;
+                d.p2.x = a.x1 + mk[i].mx;
+                d.p2.y = a.y1 + mk[i].my;
+                lv_draw_line(layer, &d);
+            }
+            dot(layer, &clip, a.x1 + mk[i].mx, a.y1 + mk[i].my, 3, HEARD_COLOUR, mk[i].opa, 0);
+        }
+    }
     /* the moon (a gray ring), the sun (a filled disc), then us (a cross) */
     if (u.have_sun) {
         wmap_xy(u.moon.lat_e6, u.moon.lon_e6, WMAP_W, WMAP_H, &x, &y);
@@ -614,6 +645,17 @@ void hc_ui_closed(void)
 void hc_ui_set_start_utc(uint32_t utc, uint32_t at_ms)
 {
     hc_clock_start(&clock, utc, at_ms);
+}
+
+void hc_ui_set_heard(const sbx_heard_spot *s, int n, int have_own, int32_t own_lat_e6, int32_t own_lon_e6, int64_t as_of_utc)
+{
+    heard.n = 0;                        /* not drawn while it changes */
+    heard.s = s;
+    heard.have_own = have_own;
+    heard.lat = own_lat_e6;
+    heard.lon = own_lon_e6;
+    heard.as_of = as_of_utc;
+    heard.n = s && n > 0 ? n : 0;       /* last: the screen may draw at once */
 }
 
 void hc_ui_set_stations(const char *csv)

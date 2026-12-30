@@ -153,7 +153,7 @@
   // --- the radio's documents (docs/HAMCLOCK_ENDPOINTS.md) -------------
   // Each must be an object of version 1 with its list; anything else is
   // refused (the page then shows "no data" for that part, never junk).
-  var LISTS = { feed: 'stations', hotspot: 'callers', space: 'bands' };
+  var LISTS = { feed: 'stations', hotspot: 'callers', space: 'bands', heard: 'spots' };
   function checkDoc(j, kind) {
     if (!j || typeof j !== 'object' || Array.isArray(j) || j.v !== 1) throw new Error(kind + ': not a version 1 document');
     var k = LISTS[kind];
@@ -226,6 +226,40 @@
     if (!sp) return { text: 'No space weather from the radio', warn: true };
     if (sp.why_text) return { text: String(sp.why_text) + (sp.ok && sp.age >= 0 ? ' (data ' + fmtAge(sp.age) + ' old)' : ''), warn: true };
     return { text: 'NOAA SWPC' + (sp.age >= 0 ? ', fetched ' + fmtAge(sp.age) + ' ago' : ''), warn: false };
+  }
+
+  // Who heard our own call (heard.json), newest first as sent: the age at
+  // @nowSec, drawn less strongly over two hours, then gone; no age: faint.
+  var HEARD_COLOUR = '#ffe84a', HEARD_EXPIRE = 7200;
+  function heardRows(h, nowSec) {
+    var now = nowSec || (h && h.asof) || 0, out = [];
+    ((h && h.spots) || []).forEach(function (s) {
+      if (!s || typeof s.lat !== 'number' || typeof s.lon !== 'number') return;
+      var age = typeof s.t === 'number' && now ? Math.max(0, now - s.t) : null;
+      if (age != null && age >= HEARD_EXPIRE) return;
+      out.push({ call: String(s.call), grid: String(s.grid || ''), band: String(s.band || ''), src: String(s.src || ''),
+        snr: typeof s.snr === 'number' ? s.snr : null, km: +s.km || 0, deg: +s.deg || 0, lat: s.lat, lon: s.lon,
+        age: age, alpha: age == null ? 0.4 : 1 - 0.7 * age / HEARD_EXPIRE });
+    });
+    return out;
+  }
+  function heardLine(h, rows) {
+    if (!h) return 'No reports from the radio.';
+    if (h.state === 'off') return 'Off: SET > Function > Heard Map on the radio turns it on.';
+    if (rows.length) return '';
+    return h.state === 'waiting' ? 'The radio is waiting for Wi-Fi, your call sign or the time.' : 'Nobody has reported hearing you in the last two hours.';
+  }
+  // Points along the short great circle from a to b, for a line on the map.
+  function pathPoints(a, b, n) {
+    function v(p) { var la = p.lat * D2R, lo = p.lon * D2R; return [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]; }
+    var p = v(a), q = v(b), d = Math.acos(Math.max(-1, Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]))), out = [];
+    if (d < 1e-6 || Math.PI - d < 1e-6) return [{ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }];
+    for (var i = 0; i <= n; i++) {
+      var s = Math.sin(d * (1 - i / n)) / Math.sin(d), t = Math.sin(d * i / n) / Math.sin(d);
+      var x = s * p[0] + t * q[0], y = s * p[1] + t * q[1], z = s * p[2] + t * q[2];
+      out.push({ lat: Math.atan2(z, Math.sqrt(x * x + y * y)) / D2R, lon: Math.atan2(y, x) / D2R });
+    }
+    return out;
   }
 
   // Hotspot list rows, newest first as sent, gone ones left out.
@@ -306,7 +340,7 @@
     inGreyLine: inGreyLine, fitRect: fitRect, project: project, greatCircle: greatCircle,
     stationStyle: stationStyle, fadeAlpha: fadeAlpha, callerStyle: callerStyle, checkDoc: checkDoc, parseDoc: parseDoc,
     nextDelay: nextDelay, isDayAt: isDayAt, bandRows: bandRows, condCell: condCell, solarTiles: solarTiles, spaceLine: spaceLine,
-    hotspotRows: hotspotRows, HOTSPOT_COLOUR: HOTSPOT_COLOUR, fmtAge: fmtAge, tagMs: tagMs, kpLatest: kpLatest, f107Latest: f107Latest,
+    hotspotRows: hotspotRows, heardRows: heardRows, heardLine: heardLine, pathPoints: pathPoints, HEARD_COLOUR: HEARD_COLOUR, HOTSPOT_COLOUR: HOTSPOT_COLOUR, fmtAge: fmtAge, tagMs: tagMs, kpLatest: kpLatest, f107Latest: f107Latest,
     xrayClass: xrayClass, xrayLatest: xrayLatest, SRC_COLOUR: SRC_COLOUR, EXPIRE: EXPIRE, NIGHT: NIGHT
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.hamclock = api;

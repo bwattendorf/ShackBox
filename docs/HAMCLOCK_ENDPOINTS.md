@@ -20,6 +20,7 @@ hotspot's callers have **not run on a radio yet**.
 | `/hamclock/feed.json` | GET | `application/json` | `sbx_hamclock_json_in` | every 5 s |
 | `/hamclock/space.json` | GET | `application/json` | `sbx_hamclock_space_json_in` | every 60 s |
 | `/hamclock/hotspot.json` | GET | `application/json` | `sbx_hamclock_hotspot_json_in` | every 5 s |
+| `/hamclock/heard.json` | GET | `application/json` | the firmware's `heard_json` (app/heard.c) | every 30 s |
 
 All three JSON answers: `Cache-Control: no-store` (they change every
 poll), `Content-Length` set, no cookies, `Connection: close` is fine. The
@@ -249,6 +250,22 @@ Example (`web/test/hamclock_hotspot.json`, made-up stations; two shown):
 Size: head at most 160 bytes, a caller at most 256 (about 180 usual): 4 KB
 holds all 16. Refresh: every 5 s. No data: `"callers":[]` (the page says
 "Nobody on the hotspot in the last hour"); hotspot off: `"on":false`.
+
+## `/hamclock/heard.json`: who heard our own call
+
+Written by the firmware (`heard_run_json`, app/heard_run.c) from the reports
+SET > Function > Heard Map fetched (PSKReporter and wspr.live; OFF by
+default). Asking for it never starts a fetch. Example:
+`web/test/hamclock_heard.json` (made-up stations).
+
+| Field | Meaning |
+|---|---|
+| `state` | `off`, `waiting` (for Wi-Fi, the call sign or the time) or `on` |
+| `asof` | Unix seconds: when the reports were fetched (left out when never) |
+| `own` | our place, the lines' other end (left out when not known) |
+| `spots[]` | newest first, the last two hours: `call`, `grid`, `lat`, `lon`, `src`, `km`, `deg`; `band`, `snr` (dB) and `t` (Unix seconds) when given |
+
+At most 8704 bytes; with less room the oldest are left out, the JSON whole.
 
 ## RAM
 

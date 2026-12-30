@@ -20,6 +20,7 @@ struct stn_heard {
     uint32_t hz;                        /* 0 not known */
     char mode[12];                      /* "FT8", "DMR" */
     char text[40];                      /* what more there is: "TG 91 NET" */
+    char me[48];                        /* its report of our own signal (heard.h heard_line); "" none */
 };
 
 /* what a page asks the station page to show */

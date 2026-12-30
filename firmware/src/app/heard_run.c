@@ -284,6 +284,46 @@ void heard_run_snapshot(struct heard_map *out)
     taskEXIT_CRITICAL();
 }
 
+int heard_run_state(void)
+{
+    return !seen.on ? HEARD_S_OFF : seen.ready ? HEARD_S_ON : HEARD_S_WAIT;
+}
+
+int heard_run_find(const char *call, sbx_heard_spot *out, int64_t *as_of_utc)
+{
+    unsigned len = (unsigned)strlen(call);
+    int found = 0;
+
+    if (!len || len > sizeof map.s[0].call)
+        return 0;
+    taskENTER_CRITICAL();
+    for (int i = 0; i < map.n && !found; i++) {
+        const char *c = map.s[i].call;
+
+        if (memcmp(c, call, len) || (len < sizeof map.s[i].call && c[len]))
+            continue;
+        *out = map.s[i];
+        *as_of_utc = map.as_of_utc;
+        found = 1;
+    }
+    taskEXIT_CRITICAL();
+    return found;
+}
+
+int heard_run_json(char *out, uint32_t cap)
+{
+    struct heard_map *m;
+    int n;
+
+    if (!heap_room(sizeof *m) || !(m = pvPortMalloc(sizeof *m)))
+        return 0;
+    heard_run_snapshot(m);
+    n = heard_json(out, cap, m->s, m->n, heard_run_state(), m->have_own, m->own_lat_e6, m->own_lon_e6,
+                   timeset_unix(&gps, (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS)), m->as_of_utc);
+    vPortFree(m);
+    return n;
+}
+
 uint32_t heard_run_seq(void)
 {
     uint32_t v;
@@ -347,6 +387,24 @@ void heard_run_snapshot(struct heard_map *out)
 uint32_t heard_run_seq(void)
 {
     return 0;
+}
+
+int heard_run_state(void)
+{
+    return HEARD_S_OFF;
+}
+
+int heard_run_find(const char *call, sbx_heard_spot *out, int64_t *as_of_utc)
+{
+    (void)call;
+    (void)out;
+    (void)as_of_utc;
+    return 0;
+}
+
+int heard_run_json(char *out, uint32_t cap)
+{
+    return heard_json(out, cap, 0, 0, HEARD_S_OFF, 0, 0, 0, 0, 0);
 }
 
 void heard_run_info(void)

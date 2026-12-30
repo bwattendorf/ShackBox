@@ -110,6 +110,9 @@ static int on_input(const struct input_event *e)
     return hc_ui_input(e);
 }
 
+static uint8_t heard_file[(HEARD_CACHE_MAX + 511) / 512 * 512] __attribute__((aligned(4)));
+static sbx_heard_spot heard_spots[HEARD_MAX];
+
 /* a \SHACKBOX\CONFIG file (SDF_*) of at most @max bytes into @dest (a
  * buffer of @buf_size bytes, whose whole sectors fat_load may fill: so
  * @max rounded up to a sector must fit in it): 0 and the bytes read
@@ -171,6 +174,14 @@ static void card_ready(void)
         hc_ui_set_lookup(look_buf, len);
     else
         hc_ui_set_lookup(0, 0);
+    if (!read_config(SDF_HEARD, heard_file, HEARD_CACHE_MAX, sizeof heard_file, &len)) {
+        int own = 0, n;
+        int32_t lat = 0, lon = 0;
+        int64_t as_of = 0;
+
+        n = heard_cache_read(heard_file, len, heard_spots, HEARD_MAX, &own, &lat, &lon, &as_of);
+        hc_ui_set_heard(heard_spots, n, own, lat, lon, as_of);
+    }
     read_map();
     read_done = 1;
 }

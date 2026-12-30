@@ -4,6 +4,7 @@
 #include "task.h"
 #include "call_log.h"
 #include "gps.h"
+#include "heard_run.h"
 #include "lvgl.h"
 #include "settings.h"
 #include "stn_heard.h"
@@ -61,6 +62,13 @@ void stn_heard_fill(struct stn_open *o)
             o->q.lon_e6 = w->lon_e6;
         }
         o->q.sent_at = unix_s ? unix_s - (world_feed_now() - w->heard_s) : 0;
+    }
+    {                                   /* and its report of our own signal (SET > Function > Heard Map) */
+        sbx_heard_spot sp;
+        int64_t as_of;
+
+        if (o->q.call[0] && heard_run_find(o->q.call, &sp, &as_of) && heard_fade(&sp, unix_s, as_of))
+            heard_line(&sp, unix_s, as_of, o->h.me, sizeof o->h.me);
     }
     if (o->h.have || from_history(o) || !w)
         return;

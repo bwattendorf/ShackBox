@@ -40,10 +40,18 @@ int same_text(const char *a, const char *b)
 
 /* ---- the card: \SHACKBOX\CONFIG with STATIONS.CSV of @stations_size */
 static uint32_t stations_size = 20;
-const char *sdp_file_name(int f) { return f == SDF_STATIONS ? "STATIONS.CSV" : "LOOKUP.BIN"; }
+#define HEARD_CLUSTER 31                /* HEARD.BIN of @heard_len bytes, 0 none */
+static uint8_t heard_card[8192];
+static uint32_t heard_len;
+const char *sdp_file_name(int f) { return f == SDF_STATIONS ? "STATIONS.CSV" : f == SDF_HEARD ? "HEARD.BIN" : "LOOKUP.BIN"; }
 int sdp_file_dir(int f, uint32_t *dir) { *dir = 5; return 0; }
 int fat_find_in(uint32_t dir, const char *name, int want_dir, uint32_t *cluster, uint32_t *size)
 {
+    if (!strcmp(name, "HEARD.BIN") && heard_len) {
+        *cluster = HEARD_CLUSTER;
+        *size = heard_len;
+        return 0;
+    }
     if (strcmp(name, "STATIONS.CSV"))
         return -1;
     *cluster = 9;
@@ -71,6 +79,10 @@ int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
     /* whole sectors are read, as fat.c's: refused when they do not fit */
     if ((size + 511) / 512 * 512 > room)
         return E_TOOBIG;
+    if (cluster == HEARD_CLUSTER) {
+        memcpy(dest, heard_card, size);
+        return 0;
+    }
     if (cluster == MAP_CLUSTER) {
         map_reads++;
         if (map_fail)
@@ -136,6 +148,17 @@ void hc_ui_set_stations(const char *csv) { csv_set = csv; csv_calls++; }
 static uint32_t too_big_size = 0xFFFFFFFFu, too_big_max;
 void hc_ui_stations_too_big(uint32_t size, uint32_t max) { too_big_size = size; too_big_max = max; }
 void hc_ui_set_lookup(const uint8_t *file, uint32_t len) {}
+static int heard_calls, heard_n, heard_own;
+static int64_t heard_as_of;
+static const sbx_heard_spot *heard_s;
+void hc_ui_set_heard(const sbx_heard_spot *s, int n, int have_own, int32_t own_lat_e6, int32_t own_lon_e6, int64_t as_of_utc)
+{
+    heard_calls++;
+    heard_s = s;
+    heard_n = n;
+    heard_own = have_own;
+    heard_as_of = as_of_utc;
+}
 static const uint8_t *land_px;
 static struct wmap_info land_info;
 static const char *land_note;
@@ -201,6 +224,38 @@ static void test_too_big(void)
     app_def.card_ready();
     CHECK(csv_set != 0);
     CHECK_EQ(too_big_size, 0u);
+}
+
+/* HEARD.BIN, as ShackBox wrote it: its reports to the screen; a damaged
+   one none; one too big not read at all */
+static void test_heard(void)
+{
+    static sbx_heard_spot s[2];
+    int calls = heard_calls;
+
+    app_def.card_ready();
+    CHECK_EQ(heard_calls, calls);       /* no file */
+    strcpy(s[0].call, "G0ABC");
+    strcpy(s[1].call, "K9XYZ");
+    s[0].has_time = s[1].has_time = 1;
+    s[0].time_utc = 1797600000;
+    s[1].time_utc = 1797599000;
+    heard_len = (uint32_t)heard_cache_write(heard_card, sizeof heard_card, s, 2, 1, 42000000, -71000000, 1797600000);
+    CHECK(heard_len > 0);
+    app_def.card_ready();
+    CHECK_EQ(heard_calls, calls + 1);
+    CHECK_EQ(heard_n, 2);
+    CHECK_EQ(heard_own, 1);
+    CHECK(heard_as_of == 1797600000);
+    CHECK(heard_n == 2 && !strcmp(heard_s[1].call, "K9XYZ"));
+    heard_card[heard_len / 2] ^= 1;
+    app_def.card_ready();
+    CHECK(heard_n <= 0);
+    calls = heard_calls;
+    heard_len = HEARD_CACHE_MAX + 1;
+    app_def.card_ready();
+    CHECK_EQ(heard_calls, calls);
+    heard_len = 0;
 }
 
 /* the console's "hc" runs in the remote task: it only asks; the GUI task
@@ -317,6 +372,7 @@ int main(void)
     test_start();
     test_console();
     test_too_big();
+    test_heard();
     test_land();
     return check_done("test_hc_app");
 }
