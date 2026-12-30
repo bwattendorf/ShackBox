@@ -3397,9 +3397,12 @@ static void my_value(char *t, int size, int i)
 
         dstar_tx_msg_of(s.dstar_tx_msg, m);
         lv_snprintf(t, size, "%s", m[0] ? m : "-");
-    } else if (i == MY_POS)
-        lv_snprintf(t, size, "%s", dprs_tx_on(&s) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
-    else if (my_id(&s, i))
+    } else if (i == MY_POS) {
+        int32_t la, lo;
+
+        lv_snprintf(t, size, "%s", !dprs_tx_on(&s) ? tr(STR_MENU_OFF) : gps_place_held(&la, &lo) ?
+                    tr(STR_MENU_DV_TX_POSITION_NO_FIX) : tr(STR_MENU_ON));
+    } else if (my_id(&s, i))
         lv_snprintf(t, size, "%lu", (unsigned long)my_id(&s, i));
     else
         lv_snprintf(t, size, "-");

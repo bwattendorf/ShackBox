@@ -272,6 +272,7 @@ void sim_hw_poll(void)
     gps.quality = 1;
     gps.sats = gps.n_sat = 9;
     gps.fix_type = 3;
+    gps_place_step(&gps, sim_ms);
     gps.hdop_x10 = 9;
     gps.alt_dm = 250;
     gps.hh = (int)(s / 3600), gps.mm = (int)(s / 60 % 60), gps.ss = (int)(s % 60);

@@ -377,6 +377,9 @@ static void handle_line(void)
         rmc(f, n);
     else if (!strcmp(f[0] + 2, "GGA")) {
         publish();
+        taskENTER_CRITICAL();
+        gps_place_step(&gps, now_ms());     /* the second that ended, before this one's GGA */
+        taskEXIT_CRITICAL();
         gga(f, n);
         gps.best_snr = gps.best_snr_now;    /* GGA starts each second's sentences */
         gps.best_snr_now = 0;
@@ -479,7 +482,7 @@ static void stop(void)
     pins_output(11, GPSPWS, 0);
     taskENTER_CRITICAL();
     gps.on = gps.answering = 0;
-    gps.fix = gps.time_ok = gps.quality = gps.sats = gps.n_sat = 0;
+    gps.fix = gps.time_ok = gps.quality = gps.sats = gps.n_sat = gps.place = 0;
     gps.fix_type = 1;
     gps.hdop_x10 = -1;
     gps.best_snr = 0;
@@ -520,6 +523,7 @@ static void gps_task(void *arg)
             stop_asked = 0;
         }
         pump(50);
+        gps_place_age(&gps, now_ms());      /* also when it says nothing more */
     }
 }
 

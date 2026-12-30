@@ -88,6 +88,7 @@ enum str_id {
     STR_MENU_DV_TX_MESSAGE,
     STR_MENU_DV_TX_POSITION,
     STR_MENU_DV_TX_POSITION_LOCKED,
+    STR_MENU_DV_TX_POSITION_NO_FIX,
     STR_XVERT_ROW,
     STR_XVERT_TITLE,
     STR_XVERT_ACCEPT,
@@ -4294,7 +4295,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2972
+#define STR_N_BASE 2973
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4380,6 +4381,7 @@ enum str_id {
 #define STR_MENU_DV_TX_MESSAGE_EN "TX Message (D-STAR)"
 #define STR_MENU_DV_TX_POSITION_EN "Send Position (D-PRS)"
 #define STR_MENU_DV_TX_POSITION_LOCKED_EN "Send Position: locked, bench check first"
+#define STR_MENU_DV_TX_POSITION_NO_FIX_EN "ON: no good GPS fix"
 #define STR_XVERT_ROW_EN "Transverter"
 #define STR_XVERT_TITLE_EN "TRANSVERTER"
 #define STR_XVERT_ACCEPT_EN "ACCEPT"
@@ -8666,6 +8668,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_DV_TX_MESSAGE",
     "MENU_DV_TX_POSITION",
     "MENU_DV_TX_POSITION_LOCKED",
+    "MENU_DV_TX_POSITION_NO_FIX",
     "XVERT_ROW",
     "XVERT_TITLE",
     "XVERT_ACCEPT",

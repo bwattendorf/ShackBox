@@ -59,6 +59,7 @@ MENU_MY_CALL_NOTE_D=Ma note d'indicatif (D-STAR)
 MENU_DV_TX_MESSAGE=Message TX (D-STAR)
 MENU_DV_TX_POSITION=Envoyer position (D-PRS)
 MENU_DV_TX_POSITION_LOCKED=Envoyer position : verrouillé, banc d'abord
+MENU_DV_TX_POSITION_NO_FIX=OUI : pas de GPS fiable
 XVERT_ROW=Transverter
 XVERT_TITLE=TRANSVERTER
 XVERT_ACCEPT=ACCEPTER

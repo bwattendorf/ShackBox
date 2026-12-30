@@ -39,7 +39,7 @@ int dprs_tx_line(const struct settings *s, char *out)
     struct dig_cfg2 c;
     int32_t lat, lon;
 
-    if (!dprs_tx_on(s) || gps_place(&lat, &lon))
+    if (!dprs_tx_on(s) || gps_place_held(&lat, &lon))
         return 0;
     dig_cfg2_read(s, &c);
     return dprs_make(out, s->my_call, lat, lon, dig_cfg2_aprs_symbol(c.aprs.sym_i), c.aprs.comment);

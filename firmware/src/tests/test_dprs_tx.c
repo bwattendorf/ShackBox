@@ -24,6 +24,64 @@
 
 struct dv_rx_seen dv_rx_seen;
 struct gps_state gps;
+
+/* the receiver a minute on, with a good fix or none */
+static void fix(int on)
+{
+    static uint32_t now;
+
+    now += 60000;
+    gps.fix = on;
+    gps.fix_type = on ? 3 : 1;
+    gps.sats = on ? 9 : 0;
+    gps_place_step(&gps, now);
+}
+
+/* only a good fix is sent, the last one for up to 30 s, never a bad one's place */
+static void good_fix(void)
+{
+    struct gps_state g;
+    int32_t la, lo;
+
+    memset(&g, 0, sizeof g);
+    g.on = g.fix = 1;
+    g.fix_type = 2;
+    g.sats = 3;
+    CHECK(!gps_good(&g));                       /* 3 satellites, 2D: 60 km off on the radio */
+    g.sats = 10;
+    CHECK(!gps_good(&g));
+    g.fix_type = 3;
+    g.sats = GPS_GOOD_SATS - 1;
+    CHECK(!gps_good(&g));
+    g.sats = GPS_GOOD_SATS;
+    CHECK(gps_good(&g));
+    g.fix = 0;
+    CHECK(!gps_good(&g));
+
+    fix(0);
+    gps.place_ms = 0;
+    gps.fix = 1, gps.fix_type = 3, gps.sats = 7;
+    gps_place_step(&gps, 1000);
+    CHECK(!gps_place(&la, &lo) && la == gps.lat_e6 && lo == gps.lon_e6);
+    gps.fix_type = 2, gps.sats = 3;             /* the next second: a bad one, elsewhere */
+    gps.lat_e6 += 500000;
+    gps_place_step(&gps, 2000);
+    CHECK(gps_place(&la, &lo));
+    CHECK(!gps_place_held(&la, &lo) && la == gps.lat_e6 - 500000);
+    gps_place_step(&gps, 31000);
+    CHECK(!gps_place_held(&la, &lo));
+    gps_place_step(&gps, 31001);
+    CHECK(gps_place_held(&la, &lo));            /* 30 s: too old */
+    gps.lat_e6 -= 500000;
+    gps.fix_type = 3, gps.sats = 7;
+    gps_place_step(&gps, 40000);
+    gps_place_age(&gps, 42500);                 /* nothing more from it */
+    CHECK(!gps_place(&la, &lo));
+    gps_place_age(&gps, 42501);
+    CHECK(gps_place(&la, &lo) && !gps_place_held(&la, &lo));
+    gps_place_age(&gps, 70001);
+    CHECK(gps_place_held(&la, &lo));
+}
 static struct settings saved;
 static int16_t air[AIR_N], other[AIR_N];
 static char heard[64];
@@ -122,9 +180,9 @@ static void choice(void)
     s.dprs_tx = 0;
     CHECK_EQ(dprs_tx_toggle(&s), 0);
     CHECK_EQ(s.dprs_tx, DPRS_SAVED_ON);
-    gps.fix = 0;
+    fix(0);
     CHECK_EQ(dprs_tx_line(&s, out), 0);
-    gps.fix = 1;
+    fix(1);
     gps.on = 0;
     CHECK_EQ(dprs_tx_line(&s, out), 0);
     gps.on = 1;
@@ -192,9 +250,9 @@ static void on_air(void)
     saved.dprs_tx = DPRS_SAVED_ON;
     CHECK(transmit(air, MIC_MAX) == n && !memcmp(air, other, (unsigned)n * sizeof air[0]));     /* locked */
     dprs_tx_unlock(1);
-    gps.fix = 0;
+    fix(0);
     CHECK(transmit(air, MIC_MAX) == n && !memcmp(air, other, (unsigned)n * sizeof air[0]));     /* no fix */
-    gps.fix = 1;
+    fix(1);
     CHECK(transmit(air, MIC_MAX) == n && memcmp(air, other, (unsigned)n * sizeof air[0]));      /* ON */
 
     CHECK_EQ(run(MIC_MAX, &p), 1);
@@ -230,9 +288,11 @@ static void frames(void)
 
 int main(void)
 {
-    gps.on = gps.fix = 1;
+    gps.on = 1;
     gps.lat_e6 = 48117300;
     gps.lon_e6 = 11516700;
+    good_fix();
+    fix(1);
     line();
     choice();
     frames();
