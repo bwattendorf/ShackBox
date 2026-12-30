@@ -1474,13 +1474,14 @@ Touch a bar, then set its gain (-18 to +18 dB), its frequency (40 Hz to 6 kHz)
 and its Q (how narrow it is). **N6MUD** is the profile of Craig N6MUD, whose
 705-ESSB-DSP project (MIT) this follows, with thanks; changing it makes your
 own copy in **USER**. **FLAT** sets USER's gains to 0. The TX bandwidth still
-decides what goes out: below 100 Hz nothing does. **It can be set up now, but
-does not act on what you transmit yet: it waits for its check into a dummy
-load.** Status: tested on a computer only.
+decides what goes out: below 100 Hz nothing does. With it come the
+4 and 5 kHz TX bandwidths (SET > Voice Modes): use them only where there is
+room. All OFF at first. Status: **bench checked** (2026-12-30: the signal's width
+and the processor's load; the equaliser's curve on a computer).
 
 **CESSB** (on the TX EQ page): controlled-envelope SSB, about 1 to 1.5 dB more
-average power from speech at the same peak power. **Locked until its bench
-check:** the key is saved, and changes nothing on the air yet.
+average power from speech at the same peak power. OFF at first.
+Status: **bench checked** (2026-12-30: same peak, no wider).
 
 #### SET > My Station
 
