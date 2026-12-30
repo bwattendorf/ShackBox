@@ -10,9 +10,12 @@
  *     that the channel alternates between for ever (register sets N0/N1,
  *     REN and RSW) [FW 0x200FEF94]. The DMAC clears REN at each switch,
  *     so it has to be set again before the next half is full, as the
- *     stock handler does [FW 0x20100068]; scope_poll() does it, every
- *     10 ms, and looks at how far the DMA has written. If the DMA stopped
- *     anyway, the stream is started again.
+ *     stock handler does [FW 0x20100068]; scope_arm() does it, from
+ *     scope_poll() every 10 ms and, in APP.BIN, from the power task too: a
+ *     page being drawn holds the radio task up [HW 2026-12-29].
+ *     If the DMA stopped anyway, the stream is started again.
+ *   - APP.BIN lends a bigger ring (scope_ring): with the 85 ms of the one
+ *     here a touch on the screen cut holes into a digital call.
  *
  * The ring is in cached RAM; the lines are invalidated before they are
  * read. The DMA has to stop before another program is loaded over it:
@@ -25,6 +28,9 @@
 #include "scope_rx.h"
 #include "fpga_link.h"
 #include "call_rx.h"
+#include "dma_ring.h"
+#include "log.h"
+#include "radio.h"
 
 /* modules */
 #define STBCR8      REG8(0xFCFE0434)
@@ -78,12 +84,18 @@ static uint8_t dmars = 0xEE;
 #define CHCFG_SSIF  0x61122260u
 
 #define RING_WORDS  8192                /* two halves of 16 KB, about 40 ms each */
-static uint32_t ring[RING_WORDS] __attribute__((aligned(32)));
+#define WORDS_MS    96                  /* 48 kHz, two slots */
+#define SLACK       1024                /* the DMA goes on while the oldest are read */
+#define CHUNK       16384               /* read at a time: 170 ms, half of voc_cmd.c's ring */
+static uint32_t own_ring[RING_WORDS] __attribute__((aligned(32)));
+static uint32_t *ring = own_ring;
+static uint32_t ring_words = RING_WORDS;
 static int slot = -1;                   /* the scope's slot (word index & 1) */
 static int collecting;                  /* in a sweep's data (word() below) */
 
 struct scope_stats scope_stats;
-static uint32_t done;                   /* ring index the reader has reached */
+static uint32_t done;                   /* the words read since the start (dma_ring.h) */
+static volatile uint32_t halves;        /* finished by the DMA, as counted by scope_arm() */
 
 /* invalidate the cache lines over @p..@p+@n words, so that what the DMA
  * wrote is read and not what the cache held */
@@ -105,7 +117,13 @@ static int wait_frm(int level, uint32_t us)
 static void stream_start(void);
 static uint32_t irqs_off(void);
 static void irqs_back(uint32_t cpsr);
-static uint32_t clk_at, clk_epoch;
+static uint32_t clk_at, clk_epoch;      /* clk_at: the DMA's count (dma_ring.h) at the last asking */
+
+void scope_ring(uint32_t *p, uint32_t words)
+{
+    ring = p;
+    ring_words = words;
+}
 
 void scope_start(void)
 {
@@ -141,7 +159,7 @@ static void stream_start(void)
 
     /* no dirty line of the ring may be written back over what the DMA
      * writes: clean and invalidate it once (DCCIMVAC) */
-    for (uintptr_t a = (uintptr_t)ring; a < (uintptr_t)(ring + RING_WORDS); a += 32)
+    for (uintptr_t a = (uintptr_t)ring; a < (uintptr_t)(ring + ring_words); a += 32)
         __asm__ volatile("mcr p15, 0, %0, c7, c14, 1" :: "r"(a));
     __asm__ volatile("dsb" ::: "memory");
 
@@ -149,16 +167,16 @@ static void stream_start(void)
     CHCTRL = CHCTRL_CLREN | CHCTRL_SWRST;
     N0SA = SSIFRDR;
     N0DA = (uint32_t)ring;
-    N0TB = sizeof ring / 2;
+    N0TB = ring_words * 4 / 2;
     N1SA = SSIFRDR;
-    N1DA = (uint32_t)(ring + RING_WORDS / 2);
-    N1TB = sizeof ring / 2;
+    N1DA = (uint32_t)(ring + ring_words / 2);
+    N1TB = ring_words * 4 / 2;
     CHCFG = CHCFG_SSIF;
     CHITVL = 0;
     CHEXT = 0;
     DMARS4 = (DMARS4 & 0xFFFF0000u) | dmars;
-    CHCTRL = CHCTRL_SETEN;
     done = 0;
+    halves = 0;
     {
         uint32_t s = irqs_off();
 
@@ -166,6 +184,7 @@ static void stream_start(void)
         clk_epoch++;
         irqs_back(s);
     }
+    CHCTRL = CHCTRL_SETEN;
 
     /* start on a frame edge, as stock does [FW 0x200FF194] */
     wait_frm(1, 2000);
@@ -174,14 +193,14 @@ static void stream_start(void)
     SSICR = 0x002B0030 | SSICR_REN;
 }
 
-/* where the DMA writes next, as a ring index */
-static uint32_t dma_index(void)
+/* where the DMA writes next, as a ring index; -1 between two halves */
+static int dma_index(void)
 {
     uint32_t a = CRDA;
 
-    if (a < (uint32_t)ring || a >= (uint32_t)(ring + RING_WORDS))
-        return done;
-    return (a - (uint32_t)ring) / 4;
+    if (a < (uint32_t)ring || a >= (uint32_t)(ring + ring_words))
+        return -1;
+    return (int)((a - (uint32_t)ring) / 4);
 }
 
 /* the words counted (scope_rx.h scope_clock) */
@@ -204,10 +223,15 @@ static void irqs_back(uint32_t cpsr)
 
 uint32_t scope_clock(uint32_t *epoch)
 {
-    uint32_t c = irqs_off(), d = dma_index(), t;
+    uint32_t c = irqs_off(), t;
+    int i = dma_index();
 
-    clk_words += (d - clk_at) & (RING_WORDS - 1);
-    clk_at = d;
+    if (i >= 0) {                       /* between two halves: the next asking counts them */
+        uint32_t d = dma_ring_at(halves, (uint32_t)i, ring_words / 2);
+
+        clk_words += d - clk_at;
+        clk_at = d;
+    }
     t = (uint32_t)(clk_words >> 2);
     *epoch = clk_epoch;
     irqs_back(c);
@@ -217,7 +241,7 @@ uint32_t scope_clock(uint32_t *epoch)
 uint32_t scope_word_clock(void)
 {
     uint32_t c = irqs_off();
-    uint32_t t = (uint32_t)((clk_words - ((clk_at - done) & (RING_WORDS - 1))) >> 2);
+    uint32_t t = (uint32_t)((clk_words - (uint64_t)(int64_t)(int32_t)(clk_at - done)) >> 2);
 
     irqs_back(c);
     return t;
@@ -225,13 +249,14 @@ uint32_t scope_word_clock(void)
 
 int scope_newest(uint32_t *out, int n)
 {
-    uint32_t end = dma_index();
+    int at = dma_index();
+    uint32_t end = at < 0 ? done : (uint32_t)at;
 
     if (n > RING_WORDS / 2)
         n = RING_WORDS / 2;
-    invalidate(ring, RING_WORDS);
+    invalidate(ring, (int)ring_words);
     for (int i = 0; i < n; i++)
-        out[i] = ring[(end + RING_WORDS - n + i) % RING_WORDS];
+        out[i] = ring[(end + ring_words - (uint32_t)n + (uint32_t)i) % ring_words];
     return n;
 }
 
@@ -457,36 +482,86 @@ static void word(uint32_t w, int par)
     }
 }
 
+void scope_arm(void)
+{
+    uint32_t c;
+
+    if (!scope_stats.on || (CHCFG & CHCFG_REN))
+        return;
+    c = irqs_off();
+    if (!(CHCFG & CHCFG_REN) && (CHSTAT & CHSTAT_EN)) { /* switched halves: arm the next */
+        CHCTRL = CHCTRL_CLREND | CHCTRL_CLRTC;
+        CHCFG |= CHCFG_REN | CHCFG_DEM;
+        halves++;
+    }
+    irqs_back(c);
+}
+
+/* how long the reader was away, into the log: what the small ring would
+ * have lost, at most a line a second */
+static void pauses(int left_out)
+{
+    static uint32_t last, said, longest, n, lost;
+    static int begun;
+    uint32_t now = ticks(), ms = begun ? (now - last) / TICKS_PER_MS : 0;
+
+    last = now;
+    begun = 1;
+    lost += (uint32_t)left_out;
+    if (ms > RING_WORDS / WORDS_MS) {
+        n++;
+        if (ms > longest)
+            longest = ms;
+        if (ms > scope_stats.pause_ms)
+            scope_stats.pause_ms = ms;
+    }
+    if ((!n && !lost) || now - said < 1000 * TICKS_PER_MS)
+        return;
+    LOGI("the DSP's stream read late: %lu times, %lu ms at most; %lu times left out", (unsigned long)n,
+         (unsigned long)longest, (unsigned long)lost);
+    said = now;
+    longest = n = lost = 0;
+}
+
 void scope_poll(void)
 {
-    uint32_t end;
+    /* sending, nothing older than it ever was: the microphone's samples
+     * must not pile up in front of the transmitter */
+    uint32_t most = radio_tx.on || radio_want_tx > 0 ? RING_WORDS : ring_words - SLACK, at, i;
+    int n;
 
     if (!scope_stats.on)
         return;
     if (!(CHSTAT & CHSTAT_EN)) {        /* too late: both halves full */
         scope_stats.restarts++;
         stream_start();
+        pauses(1);
         return;
     }
-    if (!(CHCFG & CHCFG_REN)) {         /* switched halves: arm the next */
-        CHCTRL = CHCTRL_CLREND | CHCTRL_CLRTC;
-        CHCFG |= CHCFG_REN | CHCFG_DEM;
+    scope_arm();
+    scope_clock(&i);                    /* counted on (i: not used yet) */
+    n = dma_index();
+    if (n < 0)
+        return;
+    at = dma_ring_at(halves, (uint32_t)n, ring_words / 2);
+    n = dma_ring_take(done, at, most > ring_words - SLACK ? ring_words - SLACK : most, CHUNK);
+    pauses(n < 0);
+    if (n < 0) {
+        scope_stats.restarts++;
+        collecting = 0;
+        done = at;
+        return;
     }
-    {
-        uint32_t e;
-
-        scope_clock(&e);                /* counted on, within the ring's 85 ms */
-    }
-    end = dma_index();
-    scope_stats.words += (end + RING_WORDS - done) % RING_WORDS;
-    if (end < done) {                   /* wrapped: the tail, then the head */
-        invalidate(ring + done, RING_WORDS - done);
-        invalidate(ring, end);
+    scope_stats.words += (uint32_t)n;
+    i = done % ring_words;
+    if (i + (uint32_t)n > ring_words) { /* the tail, then the head */
+        invalidate(ring + i, (int)(ring_words - i));
+        invalidate(ring, (int)(i + (uint32_t)n - ring_words));
     } else {
-        invalidate(ring + done, end - done);
+        invalidate(ring + i, n);
     }
-    for (; done != end; done = (done + 1) % RING_WORDS)
-        word(ring[done], (int)(done & 1));
+    for (; n > 0; n--, done++)
+        word(ring[done % ring_words], (int)(done & 1));
     scope_stats.ssisr = SSISR;
     scope_stats.chstat = CHSTAT;
 }

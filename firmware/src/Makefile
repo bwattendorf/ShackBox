@@ -1458,6 +1458,8 @@ export TEST_SRC_call_path := app/call_path.c app/qso_entry_logic.c
 # test_call_alert: is a digital voice call for me, and told of now
 # (app/call_alert.c); test_alert_tone: its beep (app/alert_tone.c)
 TESTS += call_alert alert_tone
+# test_dma_ring: the DSP's stream while a page is drawn (drivers/dma_ring.h)
+TESTS += dma_ring
 
 # test_lang: its fuzzing under the address and undefined-behaviour checks
 export TEST_SRC_lang := -fsanitize=address,undefined -fno-sanitize-recover=all
