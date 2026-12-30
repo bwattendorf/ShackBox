@@ -7,7 +7,8 @@
 struct scope_stats {
     int on;
     uint32_t words;                     /* 32-bit words received */
-    uint32_t restarts;                  /* the DMA had stopped */
+    uint32_t restarts;                  /* words left out: the DMA had stopped, or too many waited */
+    uint32_t pause_ms;                  /* the longest the reader was away, over 85 ms */
     uint32_t marked01, marked10;        /* words with bits 31..30 = 01, 10 */
     uint32_t stale, broken;             /* sweeps dropped: old tag, cut short */
     uint32_t ssisr, chstat;             /* SSIF3 and DMA status, last seen */
@@ -16,7 +17,11 @@ struct scope_stats {
 };
 extern struct scope_stats scope_stats;
 
+/* before scope_start(): @p, @words (a power of two) aligned to 32 bytes,
+ * in place of the ring of 8192 (85 ms) */
+void scope_ring(uint32_t *p, uint32_t words);
 void scope_start(void);                 /* SSIF3 and its DMA, as stock */
+void scope_arm(void);                   /* any task, often: the DMA goes on while scope_poll() is held up */
 void scope_poll(void);                  /* from the radio task, often */
 int scope_newest(uint32_t *out, int n); /* the last @n words received */
 int scope_use_ssif(int n);              /* experiments: SSIF 3 or 5 */
@@ -41,7 +46,8 @@ extern void (*scope_rx_sample)(int tag, int16_t s);
 /* The words' own clock, in samples at 24 kHz (4 words, 2 frames), any task:
  * the DMA's place now. The transmit line (play_tx.c) runs on the same frame
  * clock. *@epoch changes when the stream was started again: times from
- * before mean nothing then. Asked at least every 80 ms (scope_poll does).
+ * before mean nothing then. Right as long as the
+ * DMA goes on (scope_arm); scope_poll asks it too.
  * scope_word_clock: when the word being handed out came (in a hook only). */
 uint32_t scope_clock(uint32_t *epoch);
 uint32_t scope_word_clock(void);

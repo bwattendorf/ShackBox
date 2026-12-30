@@ -664,6 +664,7 @@ static void power_task(void *arg)
     for (;;) {
         vTaskDelay(1);                  /* 1 ms: the encoders' every step */
         dials_sample();
+        scope_arm();                    /* above the gui task: the DSP's stream goes on */
         if (!power_key())
             held = 0;
         else if (!held)
@@ -695,6 +696,10 @@ static int put_dials(struct settings *s, void *arg)
     duplex_store_dir(s);                /* with the frequency: after REV each is wrong without the other */
     return 1;
 }
+
+/* the DSP's words while a page is drawn and the dsp task waits: 340 ms,
+ * over twice the longest wait seen on the radio, 147 ms (scope_rx.h) */
+static uint32_t stream_ring[32768] __attribute__((aligned(32)));
 
 /* After the screen is up: the whole DSP start-up, its steps shown by the
  * gui task; then the receiver, tuned to 102.1 MHz (a station that
@@ -810,6 +815,7 @@ static void dsp_task(void *arg)
                      sublink_stats()->radio_inits);
             }
         }
+        scope_ring(stream_ring, sizeof stream_ring / sizeof stream_ring[0]);
         scope_start();
         /* the span left, else stock's in WFM: +-25 kHz */
         radio_scope_span(s.scope_khz ? s.scope_khz : 50);
