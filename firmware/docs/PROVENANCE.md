@@ -343,6 +343,11 @@ from at run time (SHARP and SOFT shapes).
 - **Reference passes** (`src/tests/data/sat/passes_ref.txt`): computed by
   ShackBox's library (`crates/sat/tests/ref_passes.py`, NumPy, its own
   frame and a one-second scan); not shipped.
+- **Uplinks** (`docs/sat/SATS.TXT`; `tx_guard_sat_segment`): frequencies,
+  tones and "inverting" from AMSAT's "FM Satellites" (updated 2026-12-17)
+  and "Linear Satellites" (updated 2026-10-31) pages, read 2026-12-30. The
+  segments 145.800-146.000 and 435.000-438.000 MHz are the amateur-satellite
+  parts of the 2 m and 70 cm band plans, as in docs/SAT_UPLINK.md.
 - **Example downlinks** (`docs/sat/SATS.TXT`, also the simulator's card):
   facts from AMSAT's FM Satellite Frequency Summary (updated 2026-11-15)
   and Linear Satellite Frequency Summary (updated 2026-10-31), amsat.org,

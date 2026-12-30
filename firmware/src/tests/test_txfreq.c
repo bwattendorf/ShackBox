@@ -355,8 +355,33 @@ static void saved(void)
     CHECK_EQ(tx_guard_enabled(), 0);    /* loading never turns transmit on */
 }
 
+/* an inverting satellite: heard in USB, sent to in LSB, across the bands only */
+static void other_sideband(void)
+{
+    fresh();
+    txfreq_set_xband(TXF_XB_ON);
+    CHECK_EQ(txfreq_tx_mode(RADIO_USB, 435640000, 145965000), RADIO_USB);
+    txfreq_set_split_mode(RADIO_LSB);
+    CHECK_EQ(txfreq_tx_mode(RADIO_USB, 435640000, 145965000), RADIO_USB);       /* SPLIT off */
+    txfreq_set_split(1);
+    CHECK_EQ(txfreq_tx_mode(RADIO_USB, 435640000, 145965000), RADIO_LSB);
+    CHECK_EQ(txfreq_tx_mode(RADIO_USB, 145900000, 145965000), RADIO_USB);       /* one band */
+    CHECK_EQ(txfreq_tx_mode(RADIO_FM, 435640000, 145965000), RADIO_FM);
+    CHECK_EQ(txfreq_tx_mode(RADIO_CW, 435640000, 145965000), RADIO_CW);
+    txfreq_set_xband(TXF_XB_OFF);
+    CHECK_EQ(txfreq_tx_mode(RADIO_USB, 435640000, 145965000), RADIO_USB);
+    txfreq_set_xband(TXF_XB_ON);
+    txfreq_set_split_mode(RADIO_FM);            /* a sideband or nothing */
+    CHECK_EQ(txfreq_tx_mode(RADIO_USB, 435640000, 145965000), RADIO_USB);
+    txfreq_set_split_mode(RADIO_LSB);
+    txfreq_set_split(0);                        /* forgotten with SPLIT */
+    txfreq_set_split(1);
+    CHECK_EQ(txfreq_tx_mode(RADIO_USB, 435640000, 145965000), RADIO_USB);
+}
+
 int main(void)
 {
+    other_sideband();
     cross();
     off_is_simplex();
     dtx_math();

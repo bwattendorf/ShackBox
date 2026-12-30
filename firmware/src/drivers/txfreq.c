@@ -7,6 +7,7 @@
 
 static volatile int dtx_on, split_on, xband;
 static volatile uint32_t split_hz;
+static volatile int split_mode = -1;
 
 void txfreq_set_dtx(int on)
 {
@@ -21,6 +22,8 @@ int txfreq_dtx(void)
 void txfreq_set_split(int on)
 {
     split_on = on != 0;
+    if (!on)
+        split_mode = -1;
 }
 
 int txfreq_split(void)
@@ -76,6 +79,18 @@ int txfreq_cross(uint32_t rx, uint32_t tx)
     a = vu_band(rx);
     b = vu_band(tx);
     return a && b && a != b;
+}
+
+void txfreq_set_split_mode(int mode)
+{
+    split_mode = mode == RADIO_LSB || mode == RADIO_USB ? mode : -1;
+}
+
+int txfreq_tx_mode(int mode, uint32_t rx, uint32_t tx)
+{
+    int m = split_mode;
+
+    return m >= 0 && (mode == RADIO_LSB || mode == RADIO_USB) && split_on && txfreq_cross(rx, tx) ? m : mode;
 }
 
 int txfreq_track(uint32_t from, uint32_t to)
@@ -179,4 +194,5 @@ void txfreq_init(void)
 {
     dtx_on = split_on = xband = 0;
     split_hz = 0;
+    split_mode = -1;
 }

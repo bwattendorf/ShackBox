@@ -7,6 +7,7 @@
 #include "gps.h"
 #include "heap_room.h"
 #include "kit_radio.h"
+#include "kit_uplink.h"
 #include "log.h"
 #include "maiden.h"
 #include "remote.h"
@@ -14,6 +15,7 @@
 #include "sat_look.h"
 #include "sat_trk.h"
 #include "sat_tune.h"
+#include "sat_up.h"
 #include "settings.h"
 #include "timeset.h"
 #include "sd_paths.h"
@@ -34,7 +36,8 @@
 /* the page's requests */
 static struct {
     int open, track, sel;
-} want = { 0, 0, -1 };
+    int up, trim, arm;
+} want = { 0, 0, -1, 0, 0, 0 };
 static struct sat_status st;            /* the results, under the critical section */
 static TaskHandle_t task;
 
@@ -58,6 +61,7 @@ struct ctx {
     struct settings set_copy;
     struct sat_tune tune;
     int tracking, mode_sent, track_for;
+    int up_live;                        /* this turn said where the PTT sends */
     int loaded;
     struct sat_status out;              /* made here, then copied to st */
 };
@@ -274,7 +278,41 @@ static int age_note(int age)
     }
 }
 
-/* the chosen satellite: its look now, its pass's path, TRACK */
+/* UPLINK: where the operator's PTT sends now. Held but for the one case */
+static void uplink(struct ctx *c, const struct sat_entry *e, const struct sat_view *v, const struct kit_rx *rx)
+{
+    static const uint8_t said[] = {
+        [KIT_UP_ON] = SAT_UP_ON, [KIT_UP_LOCKED] = SAT_UP_LOCKED, [KIT_UP_SEGMENT] = SAT_UP_REFUSED,
+        [KIT_UP_PAIR] = SAT_UP_PAIR, [KIT_UP_TONE] = SAT_UP_REFUSED,
+    };
+    struct sat_status *o = &c->out;
+    struct kit_uplink u = { .down_hz = rx->hz };
+    uint32_t at;
+    int step = e->mode == SAT_MODE_FM ? 100 : 10;
+
+    if (!o->up_want)
+        return;
+    o->up_state = SAT_UP_NONE;
+    if (!e->up.hz)
+        return;
+    o->up_state = SAT_UP_OUTSIDE;
+    at = sat_up_at(e, c->tune.offset, want.trim);
+    if (!at)
+        return;
+    u.hz = (uint32_t)((sat_uplink_hz(at, v->rate_km_s) + step / 2) / step * step);
+    u.centre_hz = e->up.hz;
+    u.half_hz = sat_up_room(e);
+    u.mode = kit_mode_of(sat_up_mode(e));
+    u.tone_dhz = o->up_tone;
+    o->up_hz = u.hz;
+    o->up_state = SAT_UP_WAITING;
+    if (v->el_deg < 0.0 || (rx->mode != kit_mode_of(e->mode) && !kit_uplink_sending()))
+        return;                         /* set, or the radio not in its mode (yet) */
+    o->up_state = said[kit_uplink_set(&u)];
+    c->up_live = 1;                     /* set, or held with its reason */
+}
+
+/* the chosen satellite: its look now, its pass's path, TRACK, UPLINK */
 static void chosen(struct ctx *c, int64_t now)
 {
     struct sat_status *o = &c->out;
@@ -331,6 +369,11 @@ static void chosen(struct ctx *c, int64_t now)
         o->path_n = 0;
         c->path_aos = -1;
     }
+    o->up_linear = e->up.half_hz != 0;
+    o->up_arm = e->up.arm != 0;
+    o->up_tone = want.arm && e->up.arm ? e->up.arm : e->up.tone;
+    o->up_mode = (uint8_t)sat_up_mode(e);
+    o->up_trim = (int16_t)want.trim;
     /* TRACK: the receive frequency only */
     o->track = want.track;
     if (!want.track || c->track_for != s) {
@@ -371,6 +414,9 @@ static void chosen(struct ctx *c, int64_t now)
             return;
         }
         o->tuning = 1;
+        uplink(c, e, &v, &rx);
+        if (kit_uplink_sending())       /* the receiver is not listening: after the over */
+            return;
         hz = sat_tune_step(&c->tune, heard, rx.hz, e->mode == SAT_MODE_FM);
         if (hz) {
             kit_rx_tune(KIT_RX_MAIN, hz, c->mode_sent ? KIT_MODE_KEEP : kit_mode_of(e->mode));
@@ -380,7 +426,7 @@ static void chosen(struct ctx *c, int64_t now)
     }
 }
 
-static void step(struct ctx *c)
+static void look(struct ctx *c)
 {
     struct sat_status *o = &c->out;
     int32_t lat, lon, h;
@@ -391,6 +437,9 @@ static void step(struct ctx *c)
     o->have_now = 0;
     o->tuning = 0;
     o->track = want.track;
+    o->up_want = want.up;
+    o->up_state = SAT_UP_OFF;
+    o->up_hz = 0;
     if (!c->loaded) {
         int r = file_res;
         char *t, *s;
@@ -421,7 +470,7 @@ static void step(struct ctx *c)
         o->tle_bad = c->set.tle_bad;
         o->sats_bad = c->set.sats_bad;
         o->missing = c->set.missing;
-        LOGI("%d satellites (%d element sets, %d refused)", c->set.n, c->set.tle_sets, c->set.tle_bad);
+        LOGI("%d satellites (%d element sets, %d refused; %d uplinks not understood)", c->set.n, c->set.tle_sets, c->set.tle_bad, c->set.up_bad);
     }
     if (!c->set.n) {
         o->state = SAT_ST_NOSATS;
@@ -463,6 +512,15 @@ static void step(struct ctx *c)
     }
     make_rows(c, now);
     chosen(c, now);
+}
+
+/* a turn: whatever stopped it short of an uplink, nothing goes out */
+static void step(struct ctx *c)
+{
+    c->up_live = 0;
+    look(c);
+    if (!c->up_live)
+        kit_uplink_hold();
 }
 
 /* closed, and still not wanted: the task ends (its handle let go in the
@@ -519,9 +577,10 @@ void sat_trk_open(void)
 {
     int make;
 
+    kit_uplink_hold();                  /* a downlink on the dial: no key-up without UPLINK */
     taskENTER_CRITICAL();
     want.open = 1;
-    want.track = 0;
+    want.track = want.up = want.trim = want.arm = 0;
     file_res = 0;
     file_want = 1;
     st.state = SAT_ST_READING;
@@ -547,7 +606,7 @@ void sat_trk_close(void)
 {
     taskENTER_CRITICAL();
     want.open = 0;
-    want.track = 0;
+    want.track = want.up = 0;
     taskEXIT_CRITICAL();
 }
 
@@ -555,14 +614,39 @@ void sat_trk_select(int sat)
 {
     taskENTER_CRITICAL();
     if (sat != want.sel)
-        want.track = 0;                 /* a new choice: TRACK asked for again */
+        want.track = want.up = want.trim = want.arm = 0;        /* a new choice: TRACK asked for again */
     want.sel = sat;
     taskEXIT_CRITICAL();
 }
 
 void sat_trk_track(int on)
 {
+    taskENTER_CRITICAL();
     want.track = on;
+    if (!on)
+        want.up = 0;
+    taskEXIT_CRITICAL();
+}
+
+void sat_trk_uplink(int on)
+{
+    taskENTER_CRITICAL();
+    want.up = on;
+    if (on)
+        want.track = 1;
+    taskEXIT_CRITICAL();
+}
+
+void sat_trk_trim(int hz)
+{
+    int t = want.trim + hz;
+
+    want.trim = t > SAT_UP_TRIM_MAX ? SAT_UP_TRIM_MAX : t < -SAT_UP_TRIM_MAX ? -SAT_UP_TRIM_MAX : t;
+}
+
+void sat_trk_arm(int on)
+{
+    want.arm = on;
 }
 
 void sat_trk_get(struct sat_status *out)

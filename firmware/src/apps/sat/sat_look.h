@@ -45,5 +45,7 @@ int sat_next_pass(const struct sat_orbit *s, const struct sat_obs *o, int64_t fr
 /* the frequency heard (Hz, rounded) for @f_hz sent with range rate
  * @rate_km_s: f (1 - v / c); coming closer is heard higher */
 int64_t sat_doppler_hz(int64_t f_hz, double rate_km_s);
+/* where to send for the satellite to hear us on @f_hz */
+int64_t sat_uplink_hz(int64_t f_hz, double rate_km_s);
 
 #endif

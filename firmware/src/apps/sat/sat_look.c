@@ -65,6 +65,11 @@ int64_t sat_doppler_hz(int64_t f_hz, double rate_km_s)
     return (int64_t)sm_round((double)f_hz * (1.0 - rate_km_s / SAT_C_KM_S));
 }
 
+int64_t sat_uplink_hz(int64_t f_hz, double rate_km_s)
+{
+    return (int64_t)sm_round((double)f_hz / (1.0 - rate_km_s / SAT_C_KM_S));
+}
+
 /* ------------------------------------------------------------- passes */
 
 #define MIN_STEP_MS 5000

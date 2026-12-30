@@ -82,10 +82,11 @@ the code that keys asks it, and that nothing else keys:
     is its own groups and lockouts (settings.h scan_*): settings_set()
     once, in scanner_ui.c keep(), on a settings_get() copy changed only
     by scanner.c scanner_saved_store(), which writes scan_* alone;
-  - SAT.BIN (apps/sat, docs/SAT.md) is receive only: its
-    sources name no transmit entry point, no uplink or split, and no
-    setting but settings_get(); TRACK tunes only by kit_rx_tune(), once,
-    in sat_trk.c chosen(), after kit_rx_can();
+  - SAT.BIN (apps/sat, docs/SAT.md) keys nothing: its sources name no
+    transmit entry point, no split and no setting but settings_get();
+    TRACK tunes only by kit_rx_tune(), once, in sat_trk.c chosen(), after
+    kit_rx_can(); its uplink only by apps/kit/kit_uplink.c, which is
+    locked, holds everything while no uplink is on, and keys nothing;
   - CI-V on the USB cable (app/civ*.c, docs/CIV.md) is receive only: its
     sources name no transmit entry point (but civ.c reading radio_tx.on)
     and no setting (writes from the PC never change the transmit switch,
@@ -353,7 +354,7 @@ def main():
     m = re.search(r"if\s*\(\s*tx_moved\s*\)\s*\{[^}]*tx_moved\s*=\s*0\s*;[^}]*rx_retune\(\s*radio_rx_hz\(\s*radio\.hz\s*\)\s*\)", after)
     ok(m is not None, "tx_poll(): after tx_off(), back to the receive frequency (RIT included) when it moved")
     rr0 = body(radio, "rx_retune")
-    ok("radio_set(radio.hz, radio.mode);" in rr0, "rx_retune(): the whole receiver tuned again if its route is gone")
+    ok("radio_set(radio.hz, m);" in rr0 and "m = rx_mode_back >= 0 ? rx_mode_back : radio.mode;" in rr0, "rx_retune(): the whole receiver tuned again if its route is gone")
     ok("radio_rx_hz(shown)" in body(radio, "radio_set"), "radio_set(): the receiver where RIT puts it")
     # -- dTX / SPLIT on the radio's screen (#119): saved dTX and SPLIT read
     # at every start (main.c, the app kit, the simulator), each change on
@@ -1127,12 +1128,12 @@ def main():
     # -- MENU > DIGITAL > SAT (docs/SAT.md) is receive only: no uplink, no
     # split, no PTT. Its sources name no transmit entry point (an
     # identifier with a "tx..." or "ptt" word in it: the sat task's "ctx"
-    # and the files' "TXT" are not), no T/R line or RF DAC, no uplink or
+    # and the files' "TXT" are not), no T/R line or RF DAC, no
     # split, and change no setting (settings_get() alone, for the grid).
     # TRACK's tuning is kit_rx_tune() once, in sat_trk.c chosen(), after
     # kit_rx_can(); nothing else tunes. Its files must be there, so the
     # check cannot pass by their being gone.
-    sat_names = tuple("apps/sat/sat_%s.%s" % (n, e) for n in ("list", "look", "math", "sgp4", "sky", "trk", "tune", "ui")
+    sat_names = tuple("apps/sat/sat_%s.%s" % (n, e) for n in ("list", "look", "math", "sgp4", "sky", "trk", "tune", "ui", "up")
                       for e in ("c", "h"))
 
     for name in sat_names:
@@ -1145,8 +1146,10 @@ def main():
         idents = set(re.findall(r"\b[A-Za-z_]\w*\b", s))
         bad = sorted(n for n in idents if transmit_word(n))
         ok(not bad, "%s (receive only) names transmit: %s" % (name, ", ".join(bad)))
-        up = sorted(n for n in idents if re.search(r"uplink|split|up_hz", n, flags=re.I))
-        ok(not up, "%s (receive only) names an uplink or split: %s" % (name, ", ".join(up)))
+        split = sorted(n for n in idents if re.search(r"split|xband|tx_guard", n, flags=re.I))
+        ok(not split, "%s sets SPLIT or tx_guard behind the kit: %s" % (name, ", ".join(split)))
+        kit = sorted(n for n in idents if n.startswith("kit_uplink"))
+        ok(not kit or name == "apps/sat/sat_trk.c", "%s sets the uplink (only sat_trk.c may): %s" % (name, ", ".join(kit)))
         ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|power_\w+|eeprom\w*|sub_\w+)\s*\(", s),
            "%s keys or drives the transmitter" % name)
         ok(not re.search(r"\bsettings_(?!get\b)\w+\s*\(", s), "%s changes a setting (settings_get() only)" % name)
@@ -1160,6 +1163,36 @@ def main():
     chosen = body(trk, "chosen")
     ok(re.search(r"kit_rx_can\(.*?kit_rx_tune\(KIT_RX_MAIN, hz,", chosen, flags=re.S) is not None,
        "sat_trk.c chosen(): TRACK tunes by kit_rx_tune() only, after kit_rx_can()")
+    # UPLINK (#27, apps/kit/kit_uplink.c, docs/SAT_UPLINK.md): locked as shipped; it keys nothing; every
+    # turn of the task that does not say where the PTT sends holds; held before the tone and the sideband
+    # move; tx_guard says no while held, and by itself when the task stops
+    ok(re.search(r"#define KIT_UPLINK_BENCHED 0\b", (root / "apps/kit/kit_uplink.h").read_text(encoding="utf-8")) is not None,
+       "KIT_UPLINK_BENCHED is 0: the uplink stays locked until its bench check")
+    ku = strip_comments((root / "apps/kit/kit_uplink.c").read_text(encoding="utf-8"))
+    ok(not re.search(r"\b(radio_tx_ask|radio_tx_hold|gen_tx\w*|tx_guard_set_enabled|radio_want\w*|radio_request\w*|settings_\w+)\b", ku),
+       "kit_uplink.c keys nothing, tunes nothing and saves nothing")
+    ks = body(ku, "kit_uplink_set")
+    ok(0 <= ks.rfind("kit_uplink_hold();", 0, ks.find("put(u->mode")) and ks.count("TXG_SAT_ON, lo, hi, pct") == 2
+       and 0 <= ks.find("if (kit_uplink_locked())") < ks.rfind("tx_guard_sat(TXG_SAT_ON"), "kit_uplink_set(): held while it changes, ON last and unlocked only")
+    ok("if (!remote_local())" in body(ku, "kit_uplink_cmd"), "uplink unlock: the USB console only")
+    st = body(trk, "step")
+    ok(0 <= st.find("c->up_live = 0;") < st.find("look(c);") < st.find("if (!c->up_live) kit_uplink_hold();".replace(") k", ")\n        k")),
+       "sat_trk.c step(): held unless this turn said where")
+    ok("kit_uplink_hold();" in body(trk, "sat_trk_open") and ".start = kit_uplink_hold," in (root / "apps/sat/sat_app.c").read_text(encoding="utf-8"),
+       "SAT.BIN: held from its start")
+    sg = strip_comments((root / "drivers/tx_guard.c").read_text(encoding="utf-8"))
+    sf = body(sg, "tx_guard_freq")
+    ok(0 <= sf.find("return TXG_SAT;") < sf.find("return TXG_SAT_OUT;") < sf.find("return TXG_OK;"), "tx_guard_freq(): the uplink before any yes")
+    ok(all("sat_cap(" in body(sg, f) for f in ("tx_guard_ceiling", "tx_guard_sweep_ceiling")), "every power ceiling under the uplink's")
+    ok("sat_clock(ms);" in body(sg, "tx_guard_clock"), "tx_guard_clock(): the uplink ends by itself")
+    # the other sideband for an inverting satellite: asked about as sent, and the receiver's put back
+    rad = strip_comments((root / "drivers/radio.c").read_text(encoding="utf-8"))
+    tm = call_args(body(rad, "tx_poll"), "tx_guard_may_key")
+    ok("int tx_mode = txfreq_tx_mode(radio.mode, radio.hz, tx_hz);" in body(rad, "tx_poll") and tm != [] and all(a[2] == "tx_mode" for a in tm), "radio.c: tx_guard is asked about the mode sent in")
+    rr = body(rad, "rx_retune")
+    ok(rr.count("radio_tx_away = 0;") == 2 and 0 <= body(rad, "tx_retune").find("radio_tx_away = 1;") < body(rad, "tx_retune").find("return"),
+       "radio_tx_away: from tx_retune()'s first line to rx_retune()'s end")
+    ok(0 <= rr.find("rx_mode_back = -1;") < rr.find("radio_set(radio.hz, m);"), "rx_retune(): the receiver's own mode back")
 
     # -- CI-V on the USB cable (app/civ*.c, docs/CIV.md): a PC program may
     # read the radio and tune the receiver, nothing more. Its sources name
@@ -2773,7 +2806,7 @@ def main():
     ok(all(w in pos for w in ("!radio.rx", "radio_net_ptt", "battery_empty()", "radio_tx_freq(TXG_SRC_MIC, &tx_hz, &dtx) != TXF_OK",
                               "!radio_tx_path_at(tx_hz)", "dtx.dir != DUP_SIMPLEX && (!dtx.ok || radio_band_of(tx_hz) != radio.band)",
                               "radio_tx_check(radio.mode, TXG_SRC_MIC)"))
-       and re.search(r"return tx_guard_ptt_why\(tx_hz, radio\.mode, radio_tx_digital, cp_id_now\(TXG_SRC_MIC, radio_tx_digital, 1\)\) == TXG_OK;", pos)
+       and re.search(r"tx_mode = txfreq_tx_mode\(radio\.mode, radio\.hz, tx_hz\);\s*return tx_guard_ptt_why\(tx_hz, tx_mode, radio_tx_digital, cp_id_now\(TXG_SRC_MIC, radio_tx_digital, 1\)\) == TXG_OK;", pos)
        is not None and pos.count("return") == 2 and not re.search(r"radio_tx_refus|\bcmd\(|radio_want|LOG", pos),
        "radio_tx_possible(): the PTT's own way, tx_guard's answer last, on the transmit frequency")
     ok(sorted(p.relative_to(root).as_posix() for p, t in files.items() if "tests" not in p.parts
@@ -4694,8 +4727,8 @@ def duplex_paths(root, files, radio):
        and tr.find("LO_LOCK_MS") < tr.find("radio_pll_unlk()"),
        "tx_retune(): the band record kept, waits for the sub-CPU's frequency, settles, reads UNLK")
     # cross-band split: another band record only for the pair txfreq_cross allows, SPLIT on
-    ok(re.search(r"if \(route\.band != radio\.band\) \{\s*if \(!txfreq_split\(\) \|\| !txfreq_cross\(radio\.hz, hz\) \|\| "
-                 r"set_at\(radio\.hz, hz, radio\.mode\) < 0\)\s*return 0;", tr) is not None
+    ok(re.search(r"if \(route\.band != radio\.band\) \{\s*int was = radio\.mode, m = txfreq_tx_mode\(was, radio\.hz, hz\);\s*if \(!txfreq_split\(\) \|\| !txfreq_cross\(radio\.hz, hz\) \|\| "
+                 r"set_at\(radio\.hz, hz, m\) < 0\)\s*return 0;", tr) is not None
        and tr.count("set_at(") == 1 and tr.find("set_at(") < tr.find("sub_sent != route.sub_hz") < tr.find("radio_pll_unlk()"),
        "tx_retune(): another band only for an allowed cross-band split, before the lock wait")
     rr = body(radio, "rx_retune")

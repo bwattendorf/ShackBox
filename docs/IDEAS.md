@@ -1444,6 +1444,9 @@ Status: In progress.
   Doppler, then linear transponders, all behind the transmit switch, power
   cap and watchdog. The 705 is half duplex: no full-duplex monitoring of
   your own downlink. Add it to shackbox.app once tested on the radio.
+  Built 2026-12-30 (#27): UPLINK on the SAT page, FM with tones and linear
+  transponders (inverting too), computer-tested, locked until its bench
+  check (firmware/docs/SAT_UPLINK.md).
 
 ### Awards and log sync
 

@@ -70,6 +70,8 @@ enum tx_guard_why {
     TXG_DMR_RPT,                        /* DMR away from the frequency shown (a repeater's input): TX_GUARD_DMR_SHIFT */
     TXG_XVERT,                          /* a transverter on, or was on before the start, and not cleared to transmit: tx_guard_xvert */
     TXG_XVERT_OUT,                      /* outside the transverter's transmit limits */
+    TXG_SAT,                            /* the SAT page open, and its uplink not on or not cleared: tx_guard_sat */
+    TXG_SAT_OUT,                        /* ... outside the satellite's uplink */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -1063,6 +1065,20 @@ enum { TXG_XV_NONE, TXG_XV_HOLD, TXG_XV_ON };
 void tx_guard_xvert(int how, uint32_t min, uint32_t max, int pct);
 void tx_guard_load_xvert(int saved);
 int tx_guard_xvert_how(void);
+/* The SAT page's uplink (apps/kit/kit_uplink.c; #27, docs/SAT_UPLINK.md).
+ * HOLD: nothing transmits, whoever keys (the page open: a satellite's
+ * downlink is on the dial). ON: only with the whole emission inside
+ * @min..@max, and no power over @pct. ON lasts TX_GUARD_SAT_MS: the page's
+ * task says it again four times a second, and if it stops, HOLD (a
+ * transmission on is cut). ON that makes no sense is HOLD. NONE: as
+ * without the page. NONE at power-on and tx_guard_init. */
+enum { TXG_SAT_NONE, TXG_SAT_HOLD, TXG_SAT_ON };
+#define TX_GUARD_SAT_MS 2000
+void tx_guard_sat(int how, uint32_t min, uint32_t max, int pct);
+int tx_guard_sat_how(void);
+/* 1: @hz, a satellite's uplink, lies in the amateur-satellite segments the
+ * band plans give on 2 m and 70 cm: 145.800-146.000, 435.000-438.000 MHz */
+int tx_guard_sat_segment(uint32_t hz);
 /* The hotspot's own ceiling, DV GW > SETUP > LINKS > TX POWER (Bruce,
  * 2026-12-26: "the hotspot should be 1% power", "we should be able to
  * adjust the level but start at 1%"): a call relayed for a network

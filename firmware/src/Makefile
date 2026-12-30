@@ -1090,6 +1090,9 @@ export TEST_SRC_xvert := app/xvert.c
 # test_xvert_run: the one in use, with the real tx_guard, SPLIT and duplex
 TESTS += xvert_run
 export TEST_SRC_xvert_run := app/xvert.c app/xvert_run.c app/tx_enable.c drivers/tx_guard.c drivers/txfreq.c drivers/duplex.c
+# test_kit_uplink: a satellite's uplink in a card app, with the real tx_guard, SPLIT and tones
+TESTS += kit_uplink
+export TEST_SRC_kit_uplink := drivers/tx_guard.c drivers/txfreq.c drivers/tone_sql.c
 # test_dmr_rpt: a DMR repeater woken up, its slot clock, when we may send
 TESTS += dmr_rpt
 export TEST_SRC_dmr_rpt := modes/dmr_rpt.c modes/dmr_l2.c modes/crc.c

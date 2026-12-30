@@ -8,6 +8,7 @@
 #include "sat_sky.h"
 #include "sat_trk.h"
 #include "sat_ui.h"
+#include "sat_up.h"
 #include "theme.h"
 #include "sd_paths.h"
 #include "lang.h"
@@ -23,6 +24,7 @@
 static struct {
     lv_obj_t *root, *sky, *head[COLS], *row[SAT_ROWS], *cell[SAT_ROWS][COLS];
     lv_obj_t *n_lbl[4], *sel_name, *sel_pass, *info[4], *note, *track, *track_lbl;
+    lv_obj_t *up, *less, *more, *tone, *tone_lbl, *up_say[2];
     void (*exit)(void);
     int built;
 } u;
@@ -132,6 +134,26 @@ static void on_track(lv_event_t *e)
     sat_trk_track(!s.track);
 }
 
+static void on_up(lv_event_t *e)
+{
+    (void)e;
+    sat_trk_uplink(!s.up_want);
+}
+
+static void on_trim(lv_event_t *e)
+{
+    sat_trk_trim((int)(intptr_t)lv_event_get_user_data(e));
+}
+
+static int armed;                       /* the tone that switches it on chosen */
+
+static void on_tone(lv_event_t *e)
+{
+    (void)e;
+    armed = !armed;
+    sat_trk_arm(armed);
+}
+
 static lv_obj_t *key(int x, int y, int w, int h, lv_event_cb_t cb, void *data)
 {
     lv_obj_t *k = ui_box(u.root, x, y, w, h);
@@ -192,7 +214,7 @@ void sat_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     /* the chosen one now */
     y = top + 16 + SAT_ROWS * (ROW_H + 1) + 2;
     for (int i = 0; i < 4; i++)
-        u.info[i] = text(root, LIST_X + 4, y + i * 14, i == 3 ? LIST_W : LIST_W + 60, i == 2 ? &ui_font_bold_16 : &ui_font_semi_12,
+        u.info[i] = text(root, LIST_X + 4, y + i * 14, i == 3 || i < 2 ? LIST_W : LIST_W + 60, i == 2 ? &ui_font_bold_16 : &ui_font_semi_12,
                          i == 2 ? UI_AMBER : UI_FG);
     lv_obj_set_y(u.info[3], y + 3 * 14 + 5);
     u.note = text(root, LIST_X + 4, y + 4 * 14 + 5, LV_HOR_RES - LIST_X - 10 - UI_POPUP_RETURN_W + 30,
@@ -203,6 +225,18 @@ void sat_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     u.track = key(DIG_UI_KEYS_X, top + 4, DIG_UI_KEY_W, 40, on_track, 0);
     u.track_lbl = ui_text(u.track, &ui_font_bold_16, UI_FG, tr(STR_SAT_TRACK));
     lv_obj_center(u.track_lbl);
+    u.up = key(DIG_UI_KEYS_X, top + 48, DIG_UI_KEY_W, 40, on_up, 0);
+    lv_obj_center(ui_text(u.up, &ui_font_bold_16, UI_FG, tr(STR_SAT_UPLINK)));
+    u.less = key(DIG_UI_KEYS_X, top + 92, DIG_UI_KEY_W / 2 - 2, 32, on_trim, (void *)(intptr_t)-SAT_UP_TRIM_STEP);
+    lv_obj_center(ui_text(u.less, &ui_font_bold_16, UI_FG, "-"));
+    u.more = key(DIG_UI_KEYS_X + DIG_UI_KEY_W / 2 + 2, top + 92, DIG_UI_KEY_W / 2 - 2, 32, on_trim,
+                 (void *)(intptr_t)SAT_UP_TRIM_STEP);
+    lv_obj_center(ui_text(u.more, &ui_font_bold_16, UI_FG, "+"));
+    u.tone = key(DIG_UI_KEYS_X, top + 92, DIG_UI_KEY_W, 32, on_tone, 0);
+    u.tone_lbl = ui_text(u.tone, &ui_font_semi_12, UI_FG, "");
+    for (int i = 0; i < 2; i++)
+        u.up_say[i] = text(root, DIG_UI_KEYS_X, top + 126 + i * 14, DIG_UI_KEY_W + 4, &ui_font_semi_12, i ? UI_DIM : UI_FG);
+    armed = 0;
     ui_return_icon(key(LV_HOR_RES - 6 - UI_POPUP_RETURN_W + 30, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
                        UI_POPUP_RETURN_W - 30, UI_POPUP_RETURN_H, on_return, 0));
     u.built = 1;
@@ -275,6 +309,59 @@ static const char *note_text(int note, char *t, int size)
     case SAT_NOTE_OUT_OF_BAND:  return tr(STR_SAT_TRACK_OUT_OF_BAND);
     default:                    return "";
     }
+}
+
+/* UPLINK's reason, in @t if it needs a file's name; "" none */
+static const char *up_text(int state, char *t, int size)
+{
+    switch (state) {
+    case SAT_UP_ON:      return tr(STR_SAT_UPLINK_ON);
+    case SAT_UP_LOCKED:  return tr(STR_SAT_UPLINK_LOCKED);
+    case SAT_UP_NONE:    lv_snprintf(t, size, tr(STR_SAT_UPLINK_NONE), SDP_SAT_SATS); return t;
+    case SAT_UP_WAITING: return tr(STR_SAT_UPLINK_WAITING);
+    case SAT_UP_OUTSIDE: return tr(STR_SAT_UPLINK_OUTSIDE);
+    case SAT_UP_REFUSED: return tr(STR_SAT_UPLINK_REFUSED);
+    case SAT_UP_PAIR:    return tr(STR_SAT_UPLINK_PAIR);
+    default:             return "";
+    }
+}
+
+static void show(lv_obj_t *o, int on)
+{
+    if (on)
+        lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void uplink_update(void)
+{
+    int on = s.state == SAT_ST_OK && s.up_want;
+    char f[16], t[32];
+
+    if (!s.up_want && !s.track)
+        armed = 0;                      /* another satellite: its own tone */
+    ui_tile_style(u.up, !on ? UI_TILE_NORMAL : s.up_state == SAT_UP_ON ? UI_TILE_AMBER : UI_TILE_CYAN);
+    show(u.less, on && s.up_linear);
+    show(u.more, on && s.up_linear);
+    show(u.tone, on && !s.up_linear && s.up_arm);
+    lv_snprintf(t, sizeof t, tr(STR_SAT_TONE), (unsigned)(s.up_tone / 10), (unsigned)(s.up_tone % 10));
+    lv_label_set_text(u.tone_lbl, t);
+    lv_obj_center(u.tone_lbl);
+    if (!on || !s.up_hz) {
+        lv_label_set_text(u.up_say[0], "");
+        lv_label_set_text(u.up_say[1], "");
+        return;
+    }
+    freq(f, sizeof f, s.up_hz);
+    lv_label_set_text(u.up_say[0], f);
+    if (s.up_linear)
+        lv_snprintf(t, sizeof t, "%s %+d", sat_list_mode_name(s.up_mode), (int)s.up_trim);
+    else if (s.up_tone)
+        lv_snprintf(t, sizeof t, tr(STR_SAT_TONE), (unsigned)(s.up_tone / 10), (unsigned)(s.up_tone % 10));
+    else
+        lv_snprintf(t, sizeof t, "%s", sat_list_mode_name(s.up_mode));
+    lv_label_set_text(u.up_say[1], t);
 }
 
 void sat_ui_update(void)
@@ -364,6 +451,8 @@ void sat_ui_update(void)
     {
         const char *n = s.state == SAT_ST_OK ? note_text(s.note, w, sizeof w) : state_text(s.state, w, sizeof w);
 
+        if (s.state == SAT_ST_OK && s.up_want && s.up_state != SAT_UP_OFF && s.note != SAT_NOTE_OUT_OF_BAND)
+            n = up_text(s.up_state, w, sizeof w);
         if (s.state == SAT_ST_OK && !n[0] && s.track && s.tuning && s.tuned_hz) {
             freq(f, sizeof f, s.tuned_hz);
             lv_snprintf(t, sizeof t, tr(STR_SAT_TRACK_RECEIVER_SET_TO), f);
@@ -378,6 +467,7 @@ void sat_ui_update(void)
         lv_label_set_text(u.note, n);
     }
     ui_tile_style(u.track, s.track ? (s.tuning ? UI_TILE_AMBER : UI_TILE_CYAN) : UI_TILE_NORMAL);
+    uplink_update();
     lv_obj_invalidate(u.sky);
     shown = s;
 }

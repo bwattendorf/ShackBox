@@ -376,6 +376,10 @@ struct radio_tx_state {
     uint8_t sub_rx[24], sub_tx[24];     /* the sub-CPU's readings (its block from 0x20) before, at the end */
 };
 extern struct radio_tx_state radio_tx;
+/* 1: the radio is on its way to another transmit frequency, there, or on its
+ * way back: from before the key-up (radio_tx.on still 0) until the receiver
+ * is itself again. An app that tunes, or looks at the mode, waits. */
+extern volatile int radio_tx_away;
 /* the transmitter off at once, from anywhere (watchdog, abort, restart,
  * power-off); @irq 1 from an interrupt (radio.c) */
 void radio_tx_force_off(int irq);

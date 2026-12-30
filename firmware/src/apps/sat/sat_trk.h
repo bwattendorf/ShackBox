@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > SAT's work (sat_trk.c), receive only: a task of its own
+/* MENU > DIGITAL > SAT's work (sat_trk.c): a task of its own
  * (VFP, the doubles of sat_sgp4.c), made when the page opens and ended
  * when it closes, that
  *  - has the remote task read \IC-705\SAT\TLE.TXT and SATS.TXT
@@ -9,8 +9,11 @@
  *  - with TRACK on, during its pass, sets the receive frequency to its
  *    downlink corrected for Doppler (sat_tune.h): from 10 minutes before
  *    the pass it holds the frequency it will be heard on at AOS. Only the
- *    frequency is set (the mode once, at TRACK); nothing else, and nothing
- *    is sent: there is no transmit here. TRACK goes off with the page.
+ *    frequency is set (the mode once, at TRACK). TRACK goes off with the page;
+ *  - with UPLINK on too, says where the operator's PTT sends (sat_up.h,
+ *    kit_uplink.h): locked until bench-checked, nothing below the horizon,
+ *    and nothing keyed here. Without it every key-up is refused while the
+ *    page is open.
  *
  * Our place is used for the computation only, never logged or kept. The
  * page reads the results (integers) with sat_trk_get. */
@@ -50,6 +53,17 @@ enum {
     SAT_NOTE_OUT_OF_BAND,               /* TRACK: the downlink outside the receiver's bands */
 };
 
+enum {
+    SAT_UP_OFF,
+    SAT_UP_ON,                          /* the PTT sends there */
+    SAT_UP_LOCKED,                      /* not bench-checked: shown, nothing goes out */
+    SAT_UP_NONE,                        /* no uplink for it in SATS.TXT */
+    SAT_UP_WAITING,                     /* it is below the horizon */
+    SAT_UP_OUTSIDE,                     /* the dial is outside its passband */
+    SAT_UP_REFUSED,                     /* not a satellite uplink the radio may use */
+    SAT_UP_PAIR,                        /* two bands the radio cannot split */
+};
+
 struct sat_row {
     char name[16];
     uint8_t sat;                        /* its place in the loaded list */
@@ -84,12 +98,24 @@ struct sat_status {
     uint32_t tuned_hz;                  /* the last frequency asked for */
     int note;                           /* why not, or a warning: SAT_NOTE_* (the page has the words) */
     int tle_bad, sats_bad, missing;     /* from the files */
+    /* UPLINK */
+    int up_want;                        /* asked for */
+    int up_state;                       /* SAT_UP_* */
+    uint32_t up_hz;                     /* where the PTT sends (or would); 0 none */
+    uint16_t up_tone;                   /* CTCSS now, tenths of a hertz; 0 none */
+    uint8_t up_arm;                     /* 1: it has a second tone to switch it on with */
+    uint8_t up_linear;                  /* 1: a transponder: the trim keys */
+    uint8_t up_mode;                    /* SAT_MODE_* sent in */
+    int16_t up_trim;                    /* Hz */
 };
 
 void sat_trk_open(void);                /* the page opened: the files read, the task made */
 void sat_trk_close(void);               /* closed: TRACK off, the task ends, its memory back */
 void sat_trk_select(int sat);           /* the satellite chosen (sat_row.sat) */
-void sat_trk_track(int on);
+void sat_trk_track(int on);             /* off: UPLINK off too */
+void sat_trk_uplink(int on);            /* on: TRACK on too */
+void sat_trk_trim(int hz);              /* added to the uplink, a transponder's */
+void sat_trk_arm(int on);               /* the tone that switches it on, or its own */
 void sat_trk_get(struct sat_status *out);
 void sat_file_poll(void);               /* the remote task's card poll */
 

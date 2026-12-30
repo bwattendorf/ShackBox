@@ -685,8 +685,9 @@ downlink while transmitting):
 2. **PLANNED.** Satellite digital receive: APRS via the ISS and other
    digipeaters, SSTV for ISS events, 1200 BPSK telemetry, and 9600 baud once
    the DSP can give a wide FM discriminator.
-3. **PLANNED.** Transmit, after the bench check: FM uplinks with split, tone
-   and Doppler, linear transponders, APRS via the ISS.
+3. **IN PROGRESS.** Transmit: FM uplinks with split, tone and Doppler, and
+   linear transponders, are built and computer-tested (UPLINK on the SAT
+   page) and locked until the bench check. APRS via the ISS is planned.
 
 **More modes**, in the order the research ranked them (use for a portable
 operator against effort; MIT-compatible specifications only):

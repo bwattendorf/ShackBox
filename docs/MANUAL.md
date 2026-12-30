@@ -2558,7 +2558,7 @@ Status: **PC-tested, radio check pending**.
 
 #### SAT
 
-DIGITAL > SAT: satellite passes, receive only. A card app (`SAT.BIN`).
+DIGITAL > SAT: satellite passes. A card app (`SAT.BIN`).
 
 - **Passes** (right): up to 8, soonest first: UP for a pass on now, then
   AOS (UTC), the highest elevation and the time to AOS. Grey names:
@@ -2570,12 +2570,21 @@ DIGITAL > SAT: satellite passes, receive only. A card app (`SAT.BIN`).
 - **TRACK:** keeps the receiver on the downlink plus Doppler during the pass
   (from 10 minutes before AOS). Turn the main dial to fine-tune; the offset
   is kept. Picking another satellite or leaving the page turns TRACK off.
+- **UPLINK:** your PTT sends on the satellite's uplink, corrected for
+  Doppler, with its tone (FM) or the other sideband (an inverting
+  transponder). The tone key changes to the tone that switches the
+  satellite on (SO-50: about 2 seconds of 74.4 Hz) and back. **-** and **+**
+  move a transponder's uplink 50 Hz. **Locked until its bench check: the
+  page shows the uplink, and nothing is sent.**
+
+While this page is open the PTT is refused unless UPLINK is on, so you
+cannot transmit on a satellite's downlink by mistake.
 
 It needs `\IC-705\SAT\TLE.TXT` (element sets from AMSAT or CelesTrak,
 refreshed weekly) and, optionally, `SATS.TXT` (which satellites, and
 their downlinks); see [The SAT files](#the-sat-files). It uses the GPS's
 time and position (or SET > My Station's grid); the position is never
-logged. There is no uplink and no transmit. Status: **Tested on the radio**
+logged. UPLINK status: **PC-tested, locked**. The rest: **Tested on the radio**
 (the pass list and Doppler from real elements; no real pass heard yet,
 TRACK during a pass not yet checked).
 
@@ -4752,6 +4761,9 @@ Up to 256 KB.
   `TLE.TXT`. CelesTrak's amateur group works too.
 - `\IC-705\SAT\SATS.TXT` (optional): which satellites, in order, and their
   downlinks: `NORAD  MHz  MODE  [name]` a line, MODE FM, USB, LSB, CW or AM.
+  The uplink goes after the name: `up=145.850 tone=67.0 arm=74.4` (FM), or
+  `up=145.965 inv pass=60` (a transponder: the middle of its passband, `inv`
+  if it inverts, its width in kHz).
 
 Both can be sent over USB: `python3 tools/ic705_update.py amateur.txt=SAT/TLE.TXT`.
 

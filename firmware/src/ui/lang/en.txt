@@ -2154,6 +2154,15 @@ SAT_NO_POSITION=This satellite's elements give no position (decayed?)
 SAT_TRACK_NO_DOWNLINK=TRACK: no downlink for it in %s
 SAT_TRACK_WAITING=TRACK: waiting for the pass
 SAT_TRACK_OUT_OF_BAND=TRACK: the downlink is outside the receiver's bands
+SAT_UPLINK=UPLINK
+SAT_UPLINK_ON=UPLINK on: the PTT sends there
+SAT_UPLINK_LOCKED=UPLINK: locked until bench-checked
+SAT_UPLINK_NONE=UPLINK: none for it in %s
+SAT_UPLINK_WAITING=UPLINK: opens when it is above the horizon
+SAT_UPLINK_OUTSIDE=UPLINK: outside its passband, tune back
+SAT_UPLINK_REFUSED=UPLINK: not a satellite uplink the radio may use
+SAT_UPLINK_PAIR=UPLINK: the radio cannot use these two bands together
+SAT_TONE=T %u.%u
 
 # src/app/pota_ui.c
 POTA_NEAREST=NEAREST

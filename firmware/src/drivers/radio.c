@@ -2151,20 +2151,27 @@ void radio_sub_apply(void)
  * in time, unlocked, another band record): nothing is keyed, the caller
  * refuses and tunes back (rx_retune). */
 #define DUP_SEND_MS   200
+volatile int radio_tx_away;
+static int rx_mode_back = -1;           /* the receiver's mode while the other band sends in another (txfreq_tx_mode) */
 
 static int tx_retune(uint32_t hz)
 {
     struct radio_route route;
     uint32_t t0;
 
+    radio_tx_away = 1;                  /* until rx_retune */
     if (radio_band_route(hz, hz, &route) < 0)
         return 0;
     if (route.band != radio.band) {
+        int was = radio.mode, m = txfreq_tx_mode(was, radio.hz, hz);
+
         /* cross-band split, 2 m and 70 cm only, set by the operator: the
            whole radio to the other band, as radio_set tunes it; its audio
            stays shut (tx_on's word). Receive only, as XFC held */
-        if (!txfreq_split() || !txfreq_cross(radio.hz, hz) || set_at(radio.hz, hz, radio.mode) < 0)
+        if (!txfreq_split() || !txfreq_cross(radio.hz, hz) || set_at(radio.hz, hz, m) < 0)
             return 0;
+        if (m != was)
+            rx_mode_back = was;         /* rx_retune puts it back */
         cmd(audio_word(0));
         radio.squelch_open = 0;
     }
@@ -2193,14 +2200,18 @@ static int tx_retune(uint32_t hz)
 static void rx_retune(uint32_t rx_hz)
 {
     struct radio_route route;
+    int m = rx_mode_back >= 0 ? rx_mode_back : radio.mode;
 
-    if (radio_band_route(radio.hz, rx_hz, &route) < 0 || route.band != radio.band) {
-        radio_set(radio.hz, radio.mode);
+    rx_mode_back = -1;
+    if (radio_band_route(radio.hz, rx_hz, &route) < 0 || route.band != radio.band || m != radio.mode) {
+        radio_set(radio.hz, m);
+        radio_tx_away = 0;
         return;
     }
     cmd(0x13000000 | (rx_hz / 100 & 0xFFFFFF));
     sub_hz = route.sub_hz;
     hw_hz = rx_hz;
+    radio_tx_away = 0;
 }
 
 /* Requests from other tasks (console, dials); the task that owns RSPI3
@@ -3206,6 +3217,7 @@ int radio_tx_possible(void)
 {
     struct duplex_tx dtx;
     uint32_t tx_hz;
+    int tx_mode;
 
     /* what tx_poll asks of the operator's PTT, only looked at. The PTT is
        Network Terminal's while that has it: it keys nothing here */
@@ -3213,7 +3225,8 @@ int radio_tx_possible(void)
         !radio_tx_path_at(tx_hz) || (dtx.dir != DUP_SIMPLEX && (!dtx.ok || radio_band_of(tx_hz) != radio.band)) ||
         (radio_tx_check && radio_tx_check(radio.mode, TXG_SRC_MIC)))
         return 0;
-    return tx_guard_ptt_why(tx_hz, radio.mode, radio_tx_digital, cp_id_now(TXG_SRC_MIC, radio_tx_digital, 1)) == TXG_OK;
+    tx_mode = txfreq_tx_mode(radio.mode, radio.hz, tx_hz);
+    return tx_guard_ptt_why(tx_hz, tx_mode, radio_tx_digital, cp_id_now(TXG_SRC_MIC, radio_tx_digital, 1)) == TXG_OK;
 }
 
 /* The PA's protection, ours (stock's ARM does its own; we found no
@@ -3617,6 +3630,7 @@ static int tx_poll(void)
         uint32_t tx_hz;
         int txf = radio_tx_freq(by_key ? TXG_SRC_KEY : by_vox ? TXG_SRC_VOX : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
                                 &tx_hz, &dtx);
+        int tx_mode = txfreq_tx_mode(radio.mode, radio.hz, tx_hz);  /* the receiver's, but over an inverting satellite */
 
         /* every keying path comes here. Both sets of checks hold, each
            can only refuse: the transmit path and SET > DV My Station
@@ -3626,7 +3640,7 @@ static int tx_poll(void)
                every source, whatever else would refuse (its note is the
                screen's "transmit is off") */
             why = tx_guard_may_key(by_key ? TXG_SRC_KEY : by_vox ? TXG_SRC_VOX : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
-                                   tx_hz, radio.mode, radio_tx_digital);
+                                   tx_hz, tx_mode, radio_tx_digital);
             LOGW("TX refused: %s (%s %d)", tx_guard_why_text(why),
                  by_key ? "BK-IN paddle" : by_vox ? "VOX" : !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
         } else if (want > 0 && !radio_tx.on && battery_empty()) {
@@ -3695,7 +3709,7 @@ static int tx_poll(void)
         } else if (want > 0 && !radio_tx.on && radio.rx) {
             cp_sends_now(by_key ? TXG_SRC_KEY : by_vox ? TXG_SRC_VOX : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC);
             why = tx_guard_may_key(by_key ? TXG_SRC_KEY : by_vox ? TXG_SRC_VOX : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
-                                   tx_hz, radio.mode, radio_tx_digital);
+                                   tx_hz, tx_mode, radio_tx_digital);
             if (why != TXG_OK)
                 LOGW("TX refused: %s (%lu.%06lu MHz, mode %d, %s %d)", tx_guard_why_text(why),
                      (unsigned long)(tx_hz / 1000000), (unsigned long)(tx_hz % 1000000), radio.mode,

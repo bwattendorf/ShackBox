@@ -83,6 +83,16 @@ int txfreq_cross(uint32_t rx, uint32_t tx);
 #define TXF_TRACK_MAX 500000
 int txfreq_track(uint32_t from, uint32_t to);
 
+/* The transmitter's mode in a cross-band split: an inverting satellite is
+ * heard in USB and sent to in LSB. RADIO_LSB or RADIO_USB; anything else
+ * (-1): the receiver's mode, as ever. Turning SPLIT off forgets it, and it
+ * is never saved. */
+void txfreq_set_split_mode(int mode);
+/* the mode a key-up sends in, the receiver at @rx in @mode, the transmitter
+ * at @tx: @mode, but for the above (@mode LSB or USB itself, SPLIT on, the
+ * two an allowed cross-band pair) */
+int txfreq_tx_mode(int mode, uint32_t rx, uint32_t tx);
+
 /* the sources that honour dTX and SPLIT (tx_guard.h TXG_SRC_*) */
 int txfreq_src_ok(int src);
 

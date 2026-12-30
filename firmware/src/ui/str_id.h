@@ -3114,6 +3114,15 @@ enum str_id {
     STR_SAT_TRACK_NO_DOWNLINK,
     STR_SAT_TRACK_WAITING,
     STR_SAT_TRACK_OUT_OF_BAND,
+    STR_SAT_UPLINK,
+    STR_SAT_UPLINK_ON,
+    STR_SAT_UPLINK_LOCKED,
+    STR_SAT_UPLINK_NONE,
+    STR_SAT_UPLINK_WAITING,
+    STR_SAT_UPLINK_OUTSIDE,
+    STR_SAT_UPLINK_REFUSED,
+    STR_SAT_UPLINK_PAIR,
+    STR_SAT_TONE,
     STR_FOX_TRACK_LINES,
     STR_FOX_RUN_HINT,
     STR_FOX_STILL_WRITING,
@@ -7368,6 +7377,15 @@ enum str_id {
 #define STR_SAT_TRACK_NO_DOWNLINK_EN "TRACK: no downlink for it in %s"
 #define STR_SAT_TRACK_WAITING_EN "TRACK: waiting for the pass"
 #define STR_SAT_TRACK_OUT_OF_BAND_EN "TRACK: the downlink is outside the receiver's bands"
+#define STR_SAT_UPLINK_EN "UPLINK"
+#define STR_SAT_UPLINK_ON_EN "UPLINK on: the PTT sends there"
+#define STR_SAT_UPLINK_LOCKED_EN "UPLINK: locked until bench-checked"
+#define STR_SAT_UPLINK_NONE_EN "UPLINK: none for it in %s"
+#define STR_SAT_UPLINK_WAITING_EN "UPLINK: opens when it is above the horizon"
+#define STR_SAT_UPLINK_OUTSIDE_EN "UPLINK: outside its passband, tune back"
+#define STR_SAT_UPLINK_REFUSED_EN "UPLINK: not a satellite uplink the radio may use"
+#define STR_SAT_UPLINK_PAIR_EN "UPLINK: the radio cannot use these two bands together"
+#define STR_SAT_TONE_EN "T %u.%u"
 #define STR_FOX_TRACK_LINES_EN "%s\\%s: %u lines%s"
 #define STR_FOX_RUN_HINT_EN "RUN: a reading a second to the map and %s. Receive only."
 #define STR_FOX_STILL_WRITING_EN "FOX: still writing the\nlast track to the card"
@@ -11616,6 +11634,15 @@ static const char *const lang_key_names[STR_N] = {
     "SAT_TRACK_NO_DOWNLINK",
     "SAT_TRACK_WAITING",
     "SAT_TRACK_OUT_OF_BAND",
+    "SAT_UPLINK",
+    "SAT_UPLINK_ON",
+    "SAT_UPLINK_LOCKED",
+    "SAT_UPLINK_NONE",
+    "SAT_UPLINK_WAITING",
+    "SAT_UPLINK_OUTSIDE",
+    "SAT_UPLINK_REFUSED",
+    "SAT_UPLINK_PAIR",
+    "SAT_TONE",
     "FOX_TRACK_LINES",
     "FOX_RUN_HINT",
     "FOX_STILL_WRITING",

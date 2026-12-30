@@ -26,6 +26,7 @@
 
 struct radio_state radio = { .band = -1, .mode = RADIO_WFM, .smeter = -1 };
 struct radio_tx_state radio_tx;
+volatile int radio_tx_away;
 
 volatile uint32_t radio_want_hz;
 volatile int radio_want_mode = -1;

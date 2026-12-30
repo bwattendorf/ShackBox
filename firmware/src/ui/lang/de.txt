@@ -1436,6 +1436,13 @@ SAT_NO_POSITION=Die Elemente dieses Satelliten ergeben keine Position (verglüht
 SAT_TRACK_NO_DOWNLINK=TRACK: kein Downlink dafür in %s
 SAT_TRACK_WAITING=TRACK: warte auf den Überflug
 SAT_TRACK_OUT_OF_BAND=TRACK: der Downlink liegt außerhalb der Empfängerbänder
+SAT_UPLINK_ON=UPLINK an: die PTT sendet dort
+SAT_UPLINK_LOCKED=UPLINK: gesperrt bis zur Prüfung
+SAT_UPLINK_NONE=UPLINK: keiner dafür in %s
+SAT_UPLINK_WAITING=UPLINK: öffnet über dem Horizont
+SAT_UPLINK_OUTSIDE=UPLINK: außerhalb des Bereichs, zurückdrehen
+SAT_UPLINK_REFUSED=UPLINK: hier nicht erlaubt
+SAT_UPLINK_PAIR=UPLINK: diese zwei Bänder gehen nicht zusammen
 
 # src/app/pota_ui.c
 POTA_SPOT_GONE=Der Spot ist aus der Liste verschwunden: erneut antippen

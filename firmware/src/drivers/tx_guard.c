@@ -48,6 +48,8 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_DMR_RPT] = "DMR: not through a repeater yet",
     [TXG_XVERT] = "transverter: not cleared to transmit",
     [TXG_XVERT_OUT] = "outside the transverter's limits",
+    [TXG_SAT] = "SAT: the uplink is not on",
+    [TXG_SAT_OUT] = "SAT: outside the uplink",
 };
 
 const char *tx_guard_why_text(int why)
@@ -591,6 +593,62 @@ static int xvert_cap(int pct)
     return xv.how == TXG_XV_ON && pct > p ? p : pct;
 }
 
+/* the SAT page's uplink: tx_guard.h tx_guard_sat */
+static struct {
+    volatile int how;
+    volatile uint32_t min, max;
+    volatile int pct;
+    volatile uint32_t left_ms;              /* ON until it is 0 (tx_guard_clock) */
+} sat;
+
+void tx_guard_sat(int how, uint32_t min, uint32_t max, int pct)
+{
+    int ok = how == TXG_SAT_ON && pct >= 1 && pct <= 100 && min <= max;
+
+    if (ok && sat.how == TXG_SAT_ON && sat.min == min && sat.max == max && sat.pct == pct) {
+        sat.left_ms = TX_GUARD_SAT_MS;      /* the same again: no moment of HOLD, it may be on the air */
+        return;
+    }
+    sat.how = how == TXG_SAT_NONE ? TXG_SAT_NONE : TXG_SAT_HOLD;    /* nothing while the limits change */
+    __asm__ volatile("" ::: "memory");
+    if (!ok)
+        return;
+    sat.min = min;
+    sat.max = max;
+    sat.pct = pct;
+    sat.left_ms = TX_GUARD_SAT_MS;
+    __asm__ volatile("" ::: "memory");
+    sat.how = TXG_SAT_ON;
+}
+
+int tx_guard_sat_how(void)
+{
+    return sat.how;
+}
+
+int tx_guard_sat_segment(uint32_t hz)
+{
+    return (hz >= 145800000u && hz <= 146000000u) || (hz >= 435000000u && hz <= 438000000u);
+}
+
+static void sat_clock(uint32_t ms)
+{
+    if (sat.how != TXG_SAT_ON)
+        return;
+    if (sat.left_ms > ms)
+        sat.left_ms -= ms;
+    else
+        sat.how = TXG_SAT_HOLD;             /* the page's task stopped saying so */
+}
+
+/* @pct under the uplink's */
+static int sat_cap(int pct)
+{
+    int p = sat.pct;
+
+    return sat.how == TXG_SAT_ON && pct > p ? p : pct;
+}
+
 int tx_guard_ceiling(void)
 {
     int m = max_pct;
@@ -606,7 +664,7 @@ int tx_guard_ceiling(void)
     }
     if (bench4m && m > TX_GUARD_4M_BENCH_PCT)
         m = TX_GUARD_4M_BENCH_PCT;          /* the 4 m bench check: 1 % on every band */
-    m = xvert_cap(m);                       /* a transverter takes no more */
+    m = sat_cap(xvert_cap(m));                       /* a transverter takes no more */
     return m < TX_GUARD_POWER_MAX_PCT ? m : TX_GUARD_POWER_MAX_PCT;
 }
 
@@ -742,6 +800,10 @@ int tx_guard_freq(uint32_t hz, int mode, int digital)
         return TXG_XVERT;
     if (xv.how == TXG_XV_ON && (hz - (uint32_t)-lo < xv.min || hz + (uint32_t)hi > xv.max))
         return TXG_XVERT_OUT;
+    if (sat.how == TXG_SAT_HOLD)
+        return TXG_SAT;
+    if (sat.how == TXG_SAT_ON && (hz - (uint32_t)-lo < sat.min || hz + (uint32_t)hi > sat.max))
+        return TXG_SAT_OUT;
     /* Nothing transmits from 470 MHz up (the 800 MHz receive-only option)
      * or in the US cellular segments, whatever a band plan says
      * (rx800_tx_refused, tested in test_rx800). No plan here reaches above
@@ -1151,6 +1213,7 @@ static void take_touch(void)
 void tx_guard_clock(uint32_t ms)
 {
     take_touch();
+    sat_clock(ms);
     if (!st.keyed) {                    /* the rest between two (TX_GUARD_TOT_REST_MS) */
         st.off_ms = add_sat(st.off_ms, ms);
         if (!st.ptt)
@@ -2495,7 +2558,7 @@ int tx_guard_sweep_ceiling(void)
 {
     int m = TX_GUARD_SWEEP_MAX_PCT < TX_GUARD_POWER_MAX_PCT ? TX_GUARD_SWEEP_MAX_PCT : TX_GUARD_POWER_MAX_PCT;
 
-    m = xvert_cap(m);
+    m = sat_cap(xvert_cap(m));
     return bench4m && m > TX_GUARD_4M_BENCH_PCT ? TX_GUARD_4M_BENCH_PCT : m;
 }
 
@@ -2661,6 +2724,7 @@ void tx_guard_init(void)
     }
     radio_jp = TX_GUARD_RADIO_JP;
     bench4m = 0;                        /* never saved: off at every start */
+    sat.how = TXG_SAT_NONE;
     xv.how = TXG_XV_NONE;               /* until the settings say it was on (tx_guard_load_xvert) */
     m4 = 0;                             /* until the settings say ON */
     m630 = m630_keyed = 0;              /* until the settings say ON */

@@ -3,32 +3,38 @@
 # e.g. CelesTrak's "Amateur Radio" group in its TLE format). Receive only.
 #
 # EXAMPLE FREQUENCIES. Taken from AMSAT's public frequency summaries,
-# read 2026-12-16:
-#   FM:     https://www.amsat.org/fm-satellite-frequency-summary/      (page updated 2026-11-15)
+# read 2026-12-16, the uplinks 2026-12-30:
+#   FM:     https://www.amsat.org/fm-satellite-frequency-summary/      (page updated 2026-12-17)
 #   Linear: https://www.amsat.org/linear-satellite-frequency-summary/  (page updated 2026-10-31)
 # ISS 145.800 FM: the ARISS voice and SSTV downlink, listed on the same FM page.
 # Satellites fail, change modes and are switched off: check AMSAT's status
 # pages before relying on a line here. NORAD numbers as in CelesTrak's
 # amateur element sets of 2026-12-16.
 # A linear transponder's line is the middle of its downlink passband; tune
-# across it (TRACK follows the dial). Nothing here is an uplink: the radio
-# does not transmit from this page.
+# across it (TRACK follows the dial).
 #
-# NORAD  downlink MHz  mode  name (15 characters shown)
-25544    437.800       FM    ISS rptr
+# up= is the uplink (UPLINK on the page; locked until it is bench-checked):
+# MHz, a transponder's the middle of its uplink passband; tone= the CTCSS
+# tone; arm= the tone that first switches it on; inv it inverts; pass= the
+# passband's width, kHz.
+#
+# NORAD  downlink MHz  mode  name (15 characters shown)  uplink
+25544    437.800       FM    ISS rptr   up=145.990 tone=67.0
 25544    145.800       FM    ISS voice
-27607    436.795       FM    SO-50
-# AO-91: AMSAT asks that it not be used in eclipse (its battery)
-43017    145.960       FM    AO-91
+27607    436.795       FM    SO-50      up=145.850 tone=67.0 arm=74.4
+# AO-91: AMSAT asks that it not be used in eclipse (its battery). Its page
+# says no tone; if it does not answer, look for one
+43017    145.960       FM    AO-91      up=435.250
 # PO-101: AMSAT's page says it "seems to be dying"
-43678    145.900       FM    PO-101
+43678    145.900       FM    PO-101     up=437.500 tone=141.3
 # RS-44: 435.610-435.670 inverting, CW beacon 435.605
-44909    435.640       USB   RS-44
+44909    435.640       USB   RS-44      up=145.965 inv pass=60
 # FO-29: 435.800-435.900, beacon 435.795
-24278    435.850       USB   FO-29
-# AO-7 mode B: 145.925-145.975, in sunlight only
+24278    435.850       USB   FO-29      up=145.950 inv pass=100
+# AO-7 mode B: 145.925-145.975, in sunlight only. Its uplink, 432.150, is
+# outside the satellite segment (435-438), so the radio does not offer it
 07530    145.950       USB   AO-7
 # AO-73: 145.950-145.970; its transponder's schedule: see AMSAT's status page
-39444    145.960       USB   AO-73
+39444    145.960       USB   AO-73      up=435.140 inv pass=20
 # JO-97: 145.855-145.875 inverting (SatNOGS DB, read 2026-12-29)
-43803    145.865       USB   JO-97
+43803    145.865       USB   JO-97      up=435.110 inv pass=20

@@ -1,4 +1,4 @@
-# MENU > DIGITAL > SAT: satellite passes (receive only)
+# MENU > DIGITAL > SAT: satellite passes
 
 Since beta.4 the page is a card app, `\IC-705\APPS\SAT.BIN` (`src/apps/sat`,
 docs/APP_PLATFORM.md), started by its tile.
@@ -6,9 +6,10 @@ docs/APP_PLATFORM.md), started by its tile.
 The page lists the next passes of the satellites you follow, draws the
 chosen one's pass on a sky plot, shows where it is now and the frequency its
 downlink is heard on here (Doppler), and with TRACK keeps the receiver on
-that frequency during the pass. Nothing transmits from this page: there is
-no uplink, no split, no PTT. (The IC-705 has one VFO here, so if you key the
-radio yourself it sends on the frequency shown.)
+that frequency during the pass. UPLINK, for a satellite with one in
+SATS.TXT, says where your PTT sends: built, and **locked until its bench
+check** (docs/SAT_UPLINK.md). While the page is open without it, the PTT is
+refused, so that nobody transmits on a downlink by mistake.
 
 ## On the card
 
@@ -31,7 +32,7 @@ you fill it by card reader or with `ic705_update.py`, below):
 ### SATS.TXT line by line
 
     # comment                       (a line starting with #, after any spaces)
-    NORAD  MHz  MODE  [name]
+    NORAD  MHz  MODE  [name]  [up=MHz [tone=Hz] [arm=Hz] [inv] [pass=kHz]]
 
 - the fields are separated by spaces or tabs; CR LF or LF line ends;
 - NORAD: the catalogue number, digits only, up to 6 (an Alpha-5 number
@@ -41,8 +42,20 @@ you fill it by card reader or with `ic705_update.py`, below):
   `436.795`, `145.9505`); 0 or over 4000 MHz is refused;
 - MODE: FM, USB, LSB, CW or AM, in any case; DV, packet modes and the
   like are refused (the page does not decode them);
-- name: the rest of the line, the first 15 characters shown; without
+- name: the rest of the line (up to `up=`), the first 15 characters shown; without
   one, TLE.TXT's name line (else the catalogue number).
+
+The uplink, last on the line, its words in any order:
+
+- `up=`: the uplink, MHz. For a transponder the middle of its passband, as
+  the downlink given must be the middle of its own;
+- FM: `tone=` the CTCSS tone in Hz (`tone=67.0`), `arm=` the tone that
+  switches the satellite on first (`arm=74.4`);
+- USB, LSB, CW: `inv` if the transponder inverts, `pass=` its width in kHz
+  (20 if not said).
+
+An uplink with a word that is not understood is left out whole, never
+guessed at; the satellite is still listed for listening.
 
 ### The weekly refresh, without a card reader
 
@@ -71,7 +84,7 @@ This needs a BOOT.BIN or APP.BIN (whichever is running) whose `info`
 lists `put: SAT\TLE.TXT and SAT\SATS.TXT`; with an older one the tool
 says so and sends nothing.
 
-There is no uplink field: the page never transmits. A line that is not
+A line that is not
 understood is skipped and counted; past 24 entries the rest are left
 out. Neither file can stop the page: any bytes at all within the size
 limits (a binary file, a cut-off copy, one very long line) give at worst

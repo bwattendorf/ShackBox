@@ -9,6 +9,7 @@
 #include "../apps/sat/sat_list.c"
 #include "../apps/sat/sat_look.c"
 #include "../apps/sat/sat_tune.c"
+#include "../apps/sat/sat_up.c"
 
 static const char TLE[] =
     "ISS (ZARYA)\r\n"
@@ -52,6 +53,78 @@ static void lines(void)
     CHECK_EQ(sat_list_line("25544 0 FM", 10, &cat, &hz, &mode, name), -1);
     CHECK_STR(sat_list_mode_name(SAT_MODE_LSB), "LSB");
     CHECK_STR(sat_list_mode_name(99), "");
+}
+
+/* the uplink's words after the name */
+static int up_of(const char *l, int mode, struct sat_up *u)
+{
+    return sat_list_up(l, (int)strlen(l), mode, u);
+}
+
+static void uplinks(void)
+{
+    static const char *const bad[] = {
+        "27607 436.795 FM SO-50 up=", "27607 436.795 FM SO-50 up=145,85", "27607 436.795 FM SO-50 up=145.850 tone=6",
+        "27607 436.795 FM SO-50 up=145.850 tone=300", "27607 436.795 FM SO-50 up=145.850 inv",
+        "27607 436.795 FM SO-50 up=145.850 67.0", "27607 436.795 FM SO-50 up=145.850 up=145.900",
+    };
+    static struct sat_entry e;
+    uint32_t cat, hz;
+    int mode;
+    char name[SAT_NAME];
+    struct sat_up u;
+    const char *l = "27607 436.795 FM SO-50 UP=145.850 tone=67.0 arm=74.4";
+
+    CHECK_EQ(sat_list_line(l, (int)strlen(l), &cat, &hz, &mode, name), 1);
+    CHECK_STR(name, "SO-50");
+    CHECK_EQ(up_of(l, mode, &u), 1);
+    CHECK_EQ(u.hz, 145850000);
+    CHECK_EQ(u.tone, 670);
+    CHECK_EQ(u.arm, 744);
+    CHECK_EQ(u.half_hz, 0);
+    CHECK_EQ(up_of("25544 145.800 FM ISS voice", SAT_MODE_FM, &u), 0);
+    CHECK_EQ(u.hz, 0);
+    CHECK_EQ(up_of("44909 435.640 USB RS-44 up=145.965 inv pass=60 # note", SAT_MODE_USB, &u), -1);   /* no notes at the end */
+    CHECK_EQ(up_of("44909 435.640 USB RS-44 up=145.965 inv pass=60\r", SAT_MODE_USB, &u), 1);
+    CHECK_EQ(u.half_hz, 30000);
+    CHECK_EQ(u.inv, 1);
+    CHECK_EQ(up_of("44909 435.640 USB up=145.965", SAT_MODE_USB, &u), 1);
+    CHECK_EQ(u.half_hz, 10000);
+    CHECK_EQ(up_of("44909 435.640 AM up=145.965", SAT_MODE_AM, &u), -1);
+    CHECK_EQ(up_of("44909 435.640 USB up=145.965 tone=67.0", SAT_MODE_USB, &u), -1);
+    for (int i = 0; i < (int)(sizeof bad / sizeof bad[0]); i++) {
+        CHECK_EQ(up_of(bad[i], SAT_MODE_FM, &u), -1);
+        CHECK_EQ(u.hz, 0);              /* left out whole */
+        CHECK_EQ(sat_list_line(bad[i], (int)strlen(bad[i]), &cat, &hz, &mode, name), 1);       /* and still listened to */
+    }
+    /* where it hears us: up by as much as the dial went down, if it inverts */
+    e.down_hz = 435640000;
+    e.mode = SAT_MODE_USB;
+    CHECK_EQ(sat_up_at(&e, 0, 0), 0);
+    e.up = (struct sat_up){ .hz = 145965000, .half_hz = 30000, .inv = 1 };
+    CHECK_EQ(sat_up_at(&e, 0, 0), 145965000);
+    CHECK_EQ(sat_up_at(&e, 10000, 0), 145955000);
+    CHECK_EQ(sat_up_at(&e, -10000, 150), 145975150);
+    CHECK_EQ(sat_up_at(&e, 30000, 0), 145935000);
+    CHECK_EQ(sat_up_at(&e, 30001, 0), 0);
+    CHECK_EQ(sat_up_mode(&e), SAT_MODE_LSB);
+    e.up.inv = 0;
+    CHECK_EQ(sat_up_at(&e, 10000, 0), 145975000);
+    CHECK_EQ(sat_up_mode(&e), SAT_MODE_USB);
+    e.mode = SAT_MODE_CW;
+    e.up.inv = 1;
+    CHECK_EQ(sat_up_mode(&e), SAT_MODE_CW);
+    e.mode = SAT_MODE_FM;
+    e.up = (struct sat_up){ .hz = 145850000 };
+    CHECK_EQ(sat_up_at(&e, 4000, 500), 145850000);      /* a channel */
+    /* the Doppler: sent there, it arrives where it should, coming and going */
+    for (int r = -7; r <= 7; r++) {
+        int64_t sent = sat_uplink_hz(145850000, r), heard = sat_doppler_hz(sent, r);
+
+        CHECK(heard >= 145850000 - 1 && heard <= 145850000 + 1);
+        CHECK_EQ(r < 0 ? sent < 145850000 : r > 0 ? sent > 145850000 : sent == 145850000, 1);
+        CHECK((sent > 145850000 ? sent - 145850000 : 145850000 - sent) + 8000 <= (int64_t)sat_up_room(&e));
+    }
 }
 
 static struct sat_set set;
@@ -300,6 +373,7 @@ static void odd_elements(void)
 int main(void)
 {
     lines();
+    uplinks();
     build();
     many();
     tune();
