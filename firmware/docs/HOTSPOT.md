@@ -267,6 +267,47 @@ listening to the result, every network's acceptance of a transcoded
 call (BrandMeister's cross-mode source rule above), P25 transmit through
 the feed, and the bench check of RF transmit (still locked).
 
+## FM IN (a plain FM handheld, `app/hs_fm.c`)
+
+SETUP > LINKS > **FM IN**, OFF by default. An "analog bridge", its receive
+half: a plain FM handheld's voice goes to the linked network as a digital
+call. Nothing here transmits, and nothing from the network comes back to the
+handheld on FM.
+
+It is one more RF source for the relay, after the digital modes: `HSM_FM`
+(numbered past `HSM_N`, so nothing that goes through the digital modes meets
+it, and never a mode to send in), its "codec" `HSC_PCM`: 20 ms of 8 kHz
+sound. The tap, the transcoder (its decoder left out), the ring, the floor,
+the router and the network framers are those of any other call, with the
+rules they have.
+
+- **An FM call has no begin, end or name.** The tone squelch makes them: open
+  for 60 ms (after the tone gate's own 150 ms) begins a call, with the 150 ms
+  of sound before it; closed for 300 ms ends it. The network gets **the
+  operator's own** call or DMR ID and SETUP's TG.
+- **Heard only when all of it is so** (`hs_fm_why`, looked at every pass;
+  SETUP > LINKS and the console's `hotspot` say which is missing): FM IN and
+  LINK on, RF MODE FIXED, the radio in FM on SETUP's FREQ, simplex (no DUP,
+  split or dTX), the tone squelch on **TSQL or DTCS**, AllStarLink and
+  EchoLink off (those are never joined to another network), nothing
+  transmitting. The moment one is not, the call ends. So a repeater, a weather
+  station or whoever else opens the squelch does not go to the network; only
+  a station on the hotspot's own frequency that sends its tone does.
+- **RELAY and XCODE** must be ON, as for any converted call.
+- A talk is 3 minutes at most; the next begins only after the squelch closed.
+- The sound: the DSP's 16 kHz receive audio (as the web page hears it), a
+  high-pass at 300 Hz (the CTCSS tone or DCS code goes no further), a low-pass
+  at 3.4 kHz, every second sample. While the squelch is closed it is silence.
+- Memory: 8.6 KB lent the first time it is ready, and the encoder's (as any
+  transcoded call's) for a talk's time.
+
+Tests: `test_hs_fm` (the conditions, begin and end, the filter, too long, no
+sound, the task held up), `test_hs_xcode` (a voice with a 100 Hz tone under it
+to DMR, YSF, M17 and D-STAR, read back from the packets and compared),
+`test_hs_e2e`'s part `fm` (the whole hotspot task against the lab server; each
+condition taken away in the middle of a talk). Radio check pending: the
+encoder's time on the radio, the level, a handheld's tone.
+
 ## Encrypted DMR calls
 
 An encrypted DMR call is never keyed on RF, never sent to a network and never

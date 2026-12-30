@@ -32,6 +32,38 @@ static void codecs(void)
     CHECK_EQ(hs_mode_of_call(CALL_NXDN96), HSM_NXDN);
     CHECK_EQ(hs_mode_of_call(0x7F), -1);
     CHECK_EQ(hs_call_mode(HSM_N), -1);
+    {   /* plain FM (hs_fm.h): a call from RF to every network that takes voice,
+           converted; its own switch; never a mode to send in */
+        static const uint8_t nets[] = { HSN_DMR, HSN_YSF, HSN_M17, HSN_DEXTRA };
+        struct hs_cfg f;
+
+        memset(&f, 0, sizeof f);
+        f.on = f.relay = f.xcode = f.rf_tx = f.tx_unlocked = 1;
+        f.rf_modes = HSM_BIT(HSM_FM);
+        CHECK_EQ(hs_mode_of_call(HS_CALL_FM), HSM_FM);
+        CHECK_EQ(hs_codec_of(HSM_FM), HSC_PCM);
+        CHECK_STR(hs_mode_name(HSM_FM), "FM");
+        CHECK(HSM_FM > HSM_N && HSM_FM < 8);
+        for (unsigned i = 0; i < sizeof nets; i++) {
+            f.net = nets[i];
+            f.rf_tx_mode = HSM_DMR;
+            CHECK_EQ(hs_route_rf(&f, HSM_FM, 1).why, HSW_OK);
+            CHECK_EQ(hs_route_rf(&f, HSM_FM, 1).how, HSR_TRANSCODE);
+            CHECK_EQ(hs_route_rf(&f, HSM_DMR, 1).why, HSW_MODE_OFF);
+            CHECK_EQ(hs_route_net(&f).why, HSW_MODE_OFF);
+            f.rf_tx_mode = HSM_FM;
+            CHECK_EQ(hs_route_net(&f).why, HSW_BAD_MODE);
+            f.xcode = 0;
+            CHECK_EQ(hs_route_rf(&f, HSM_FM, 1).why, HSW_CODEC);
+            f.xcode = 1;
+            f.relay = 0;
+            CHECK_EQ(hs_route_rf(&f, HSM_FM, 1).why, HSW_RELAY_OFF);
+            f.relay = 1;
+            f.rf_modes = HSM_ALL;
+            CHECK_EQ(hs_route_rf(&f, HSM_FM, 1).why, HSW_MODE_OFF);
+            f.rf_modes = HSM_BIT(HSM_FM);
+        }
+    }
     CHECK_STR(hs_mode_name(HSM_M17), "M17");
     CHECK_STR(hs_mode_name(9), "?");
     CHECK_EQ(hs_net_mode(HSN_DMR), HSM_DMR);

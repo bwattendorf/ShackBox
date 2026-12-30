@@ -32,7 +32,8 @@
  *                         our DMR ID and SETUP's TG; to YSF our call; to
  *                         DExtra and M17 the handheld's call when its mode
  *                         sent one (D-STAR MY, YSF and M17 source), else
- *                         ours (a DMR, NXDN or P25 handheld has only an ID)
+ *                         ours (a DMR, NXDN or P25 handheld has only an ID, an
+ *                         FM one, hs_fm.h, nothing: always ours)
  * An encrypted DMR call (the receiver's word, call_rx.h CALL_CRYPT) goes to
  * no network, in no codec; found out during a call, the network's ends there.
  * Sending an RF call to the network is not a transmission on the air:

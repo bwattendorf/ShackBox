@@ -71,6 +71,11 @@
 #include "dv_call.h"
 #include "dv_feed.h"
 #include "hs_xcode.h"
+#include "hs_fm.h"
+#include "duplex.h"
+#include "txfreq.h"
+#include "as_run.h"
+#include "el_run.h"
 #include "voc_cmd.h"
 #include "board.h"
 
@@ -168,6 +173,9 @@ struct hs_lent {
     } wait;
 };
 static struct hs_lent *lent;
+static struct hs_fm *volatile fm;       /* FM IN's: lent the first time it is on, never freed */
+_Static_assert(HS_FM_N == HS_XC_N, "the FM frame is the transcoder's");
+static volatile uint8_t fm_why = HFM_OFF;         /* HFM_*: the hotspot task's look (fm_look) */
 static int several;                     /* more than one link runs: the floor is hs_multi.h's */
 static int rf_link;                     /* the link the handheld's call goes to */
 static struct hs_cfg cfg;               /* the settings as hs_core takes them (configure) */
@@ -179,6 +187,7 @@ static uint32_t air_tick_ms;            /* the network -> RF path's clock, as th
 static volatile uint32_t xtap_want;     /* the hotspot task's word for the tap (hs_xtap_want) */
 
 static uint32_t now_ms(void);
+static int keyed_now(void);
 
 /* the transcoders' memory (the heap, its floor kept: heap_room) and clock */
 static void *xc_alloc(size_t n)
@@ -217,6 +226,68 @@ static void rf_tap(int type, int a, uint32_t src, uint32_t dst, const uint8_t *d
         hs_xtap_event(&lent->xtap, &xc_env, xtap_want, now_ms(), type, a, src, dst, d, n, tap_put, &lent->ring);
 }
 
+/* the voc task: an FM call's events (hs_fm.h), as any RF call's */
+static int fm_put(void *arg, int type, int a, uint32_t src, uint32_t dst, const uint8_t *d, int n)
+{
+    (void)arg;
+    rf_tap(type, a, src, dst, d, n);
+    return 1;
+}
+
+/* the DSP's task: the receive audio, 16 kHz */
+void hotspot_fm_sample(int16_t s)
+{
+    struct hs_fm *h = fm;
+
+    if (h && fm_why == HFM_OK)
+        hs_fm_sample(h, s);
+}
+
+/* the hotspot task, every pass: may an FM handheld be heard for the network?
+ * The receive audio is asked for only then. @on 0: the hotspot goes off */
+static void fm_look(int on)
+{
+    static uint8_t said = HFM_OFF, fed;
+    struct duplex_tx d;
+    struct hs_fm_in in;
+    int why;
+
+    memset(&in, 0, sizeof in);
+    in.on = (cfg.rf_modes & HSM_BIT(HSM_FM)) != 0;
+    in.link = on && cfg.on;
+    if (in.on && in.link) {
+        in.rf_auto = cfg.rf_auto;
+        in.set_hz = air_me.rx_hz;
+        in.fm = radio.mode == RADIO_FM;
+        in.hz = radio.hz;
+        if (radio_tx_freq(TXG_SRC_MIC, &in.tx_hz, &d) != TXF_OK)
+            in.tx_hz = 0;
+        in.tone_sql = radio_tone.mode == TONE_TSQL || radio_tone.mode == TONE_DTCS;
+        in.voip = as_run_on() || el_run_on();
+        in.keyed = keyed_now();
+    }
+    why = hs_fm_why(&in);
+    if (why == HFM_OK && !fm) {
+        struct hs_fm *h = heap_room(sizeof *h + 256) ? pvPortMalloc(sizeof *h) : 0;
+
+        if (!h)
+            return;                     /* tried again: nothing is heard till then */
+        hs_fm_init(h);
+        fm = h;
+    }
+    fm_why = (uint8_t)why;
+    if (fed != (why == HFM_OK || why == HFM_KEYED)) {
+        fed = !fed;
+        radio_audio_use(RADIO_AUDIO_HSFM, fed);
+    }
+    if (said != why && why != HFM_KEYED) {
+        LOGI("FM IN: %s", hs_fm_why_text(why));
+        said = (uint8_t)why;
+    }
+    lent->nets.fm_why = (uint8_t)why;
+    lent->nets.fm_state = fm ? fm->state : HFS_IDLE;
+}
+
 /* the voc task, through hs_air_take: a transcoded network call's frame */
 static int air_xc(struct hs_air *a, const uint8_t *in, int n, uint8_t *out)
 {
@@ -227,6 +298,8 @@ static int air_xc(struct hs_air *a, const uint8_t *in, int n, uint8_t *out)
  * its memory back (the network -> RF one is hs_air's, the hotspot task's) */
 static void xc_tick(void)
 {
+    if (fm)
+        hs_fm_run(fm, fm_why == HFM_OK && !radio_tx.on && radio_want_tx <= 0, radio.squelch_open, now_ms(), fm_put, 0);
     if (lent)
         hs_xtap_tick(&lent->xtap, &xc_env, now_ms());
 }
@@ -477,7 +550,7 @@ static uint32_t tap_want(uint32_t now)
     int i = 0, linked = lent->k[0].link == HS_LINKED;
 
     if (several) {
-        hs_multi_route(&lent->ls, hs_tune_hsm(radio.mode), 0, 1, &m);
+        hs_multi_route(&lent->ls, radio.mode == RADIO_FM ? HSM_FM : hs_tune_hsm(radio.mode), 0, 1, &m);
         linked = m.link >= 0;
         i = linked ? m.link : 0;
         k.net = m.to_net;
@@ -497,7 +570,8 @@ static void rf_event(const struct hs_rf_ev *e, uint32_t now)
 
     if (e->type == HSE_BEGIN) {
         rf_stream = rf_stream * 1103515245u + 12345u + now;
-        hs_tune_heard(&lent->tune, hs_mode_of_call(e->a), now);
+        if (e->a != HS_CALL_FM)
+            hs_tune_heard(&lent->tune, hs_mode_of_call(e->a), now);
     } else if (e->type == HSE_END) {
         hs_tune_over(&lent->tune, now);
     }
@@ -1410,6 +1484,7 @@ static void pass(uint32_t wait_ms)
             radio_now(&r);
             hs_air_poll(&lent->air, &cfg, &r, &air_me, &fl, &air_ops, now);
         }
+        fm_look(0);
         tune_tick(now, 0);              /* the operator's frequency and mode back, once nothing keys */
         off_done = lent->tune.state == HST_OFF;
         return;
@@ -1435,6 +1510,7 @@ static void pass(uint32_t wait_ms)
     nt_x.linked = lent->k[0].link == HS_LINKED;
     nt_publish(&nt_x, &lent->k[0].t);
     nt_net_run(nt_send, 0);
+    fm_look(1);
     rf_side(now);                       /* RF -> network, network -> RF (HOTSPOT_FULL.md) */
     tune_tick(now, cfg.on && cfg.rf_auto && any);
     if (!published_at || now - published_at >= PUBLISH_MS) {
@@ -1509,6 +1585,7 @@ void hotspot_open(void)
         hs_xair_init(&lent->air_xl);
         hs_mfloor_init(&lent->mf, 3000);
         hs_tune_init(&lent->tune);
+        lent->nets.fm_why = fm_why = HFM_OFF;
         lent->nets.heard_mode = lent->nets.to_link = lent->nets.mode = lent->nets.claimed = -1;
         voc_tick_hook = xc_tick;
         dv_feed_hotspot = &lent->air.feed;
@@ -1766,6 +1843,10 @@ int cmd_hotspot(int argc, char **argv)
             cfg.relay == 1 ? "on" : "off", (unsigned long)r->calls, (unsigned long)r->sent,
             (unsigned long)r->refused, r->why ? hs_why_text(r->why) : "-", (unsigned long)r->frames,
             (unsigned long)lent->ring.lost);
+        say("FM IN: %s%s; %lu talks, %lu too long, %lu frames, %lu samples lost\n", hs_fm_why_text(fm_why),
+            !fm ? "" : fm->state == HFS_TALK ? ", TALKING" : fm->state == HFS_LONG ? ", stopped: talked too long" : "",
+            fm ? (unsigned long)fm->calls : 0, fm ? (unsigned long)fm->too_long : 0,
+            fm ? (unsigned long)fm->frames : 0, fm ? (unsigned long)fm->lost : 0);
         say("net -> RF: RF TX %s, %s, %s; calls %lu, keyed %lu, refused %lu, frames %lu, underruns %lu; last: %s\n",
             cfg.rf_tx == 1 ? "on" : "off", hotspot_tx_unlocked() ? "UNLOCKED" : "locked",
             a->state == HSA_IDLE ? "idle" : a->state == HSA_ASKED ? "asked" : a->state == HSA_ON ? "ON THE AIR" : "ending",

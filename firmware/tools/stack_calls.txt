@@ -210,6 +210,8 @@ hs_xslot_stop: %xc_env
 hs_xslot_frame: %xc_env
 hs_xtap_event: tap_put %xc_env
 hs_xcode.c:tap_fail: tap_put
+hs_fm_run: fm_put
+hs_fm.c:over: fm_put
 m17.c:call_begin: rf_tap
 m17.c:call_end: rf_tap
 m17.c:post_text: rf_tap

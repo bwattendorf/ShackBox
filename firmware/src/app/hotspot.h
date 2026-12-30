@@ -102,6 +102,7 @@ struct hotspot_nets {
     int8_t to_link;                     /* the network that took it (or refused it), -1 none */
     uint8_t how, why;                   /* hs_core.h HSR_*, HSW_* */
     int8_t claimed;                     /* HSW_NO_NET: the network whose talk group it was, which is down; -1 */
+    uint8_t fm_why, fm_state;           /* FM IN: hs_fm.h HFM_*, HFS_* */
     uint32_t refused;                   /* calls turned away: another had the channel */
     struct hotspot_net l[3];
 };
@@ -109,6 +110,9 @@ void hotspot_nets_get(struct hotspot_nets *n);  /* any task: a copy */
 /* any task: 1 while RF MODE AUTO has the radio (hs_tune.h hs_tune_owned):
  * its frequency and mode are the hotspot's, not the operator's to save */
 int hotspot_tuned(void);
+
+/* the receive audio, 16 kHz (app/main.c): FM IN (hs_fm.h) */
+void hotspot_fm_sample(int16_t s);
 
 void hotspot_open(void);                /* the page opened: the task, the first time */
 void hotspot_link(int on);              /* LINK */

@@ -7,6 +7,7 @@
 #include "hotspot_ui.h"
 #include "hotspot_tx.h"
 #include "hs_set.h"
+#include "hs_fm.h"
 #include "hs_net.h"
 #include "hs_nets.h"
 #include "hs_pass.h"
@@ -57,7 +58,7 @@ static struct {
     lv_obj_t *rf_tx;                    /* what the hotspot may put on the air now */
     lv_obj_t *set_panel, *set_val[HSF_N];
     int set_page;                       /* SETUP's page: 0 NET (HSF_NET..), 1 RF (HSF_RF_FIRST..), 2 LINKS */
-    lv_obj_t *set_net[3], *set_auto;    /* LINKS: each network, and RF MODE now */
+    lv_obj_t *set_net[3], *set_auto, *set_fm;    /* LINKS: each network, and RF MODE now */
     struct hotspot_nets nets;           /* as last read (not on the GUI's stack) */
     /* SETUP's LIST (dvdir_card.h, dvdir_pick.h): DVDIR.BIN, the heap only while open */
     lv_obj_t *l_panel, *l_title, *l_foot, *l_row[LIST_ROWS], *l_txt[LIST_ROWS], *l_link_t;
@@ -423,6 +424,11 @@ static void setup_nets(void)
         lv_obj_set_style_text_color(p.set_net[i], ui_c(i && i >= p.nets.count ? UI_DIM : l->bad || (l->link == HS_NO_REF && l->why && l->why[0]) ? UI_AMBER :
                                                        l->link == HS_LINKED ? UI_GREEN : UI_FG), 0);
     }
+    lv_snprintf(t, sizeof t, "FM IN: %s", p.nets.fm_state == HFS_TALK ? "a handheld talks" :
+                p.nets.fm_state == HFS_LONG ? "stopped: talked too long" : hs_fm_why_text(p.nets.fm_why));
+    lv_label_set_text(p.set_fm, t);
+    lv_obj_set_style_text_color(p.set_fm, ui_c(p.nets.fm_state == HFS_LONG ? UI_AMBER : p.nets.fm_why == HFM_OFF ? UI_DIM :
+                                               p.nets.fm_why == HFM_OK || p.nets.fm_why == HFM_KEYED ? UI_GREEN : UI_AMBER), 0);
     auto_line(t, sizeof t);
     lv_label_set_text(p.set_auto, t[0] ? t : p.nets.rf_auto ? tr(STR_HOTSPOT_AUTO_HINT) : tr(STR_HOTSPOT_FIXED_HINT));
 }
@@ -452,7 +458,7 @@ static void close_setup(void)
     p.set_panel = 0;
     memset(p.set_val, 0, sizeof p.set_val);
     memset(p.set_net, 0, sizeof p.set_net);
-    p.set_auto = 0;
+    p.set_auto = p.set_fm = 0;
 }
 
 /* a field that cycles, to its next value */
@@ -890,8 +896,8 @@ static void build_setup(void)
     for (int f = first; f < last; f++) {
         int i = f - first, x = 10 + (i / 6) * (col + 10), y = 24 + (i % 6) * (row_h + 4);  /* 6 a column, 12 a page */
 
-        if (links) {                    /* three keys, side by side, and what they do below */
-            col = (LV_HOR_RES - 40) / 3;
+        if (links) {                    /* four keys, side by side, and what they do below */
+            col = (LV_HOR_RES - 50) / 4;
             x = 10 + i * (col + 10);
             y = 24;
             row_h = 30;
@@ -907,13 +913,15 @@ static void build_setup(void)
         lv_obj_align(p.set_val[f], LV_ALIGN_RIGHT_MID, -4, 0);
     }
     if (links) {
-        for (int i = 0; i <= 3; i++) {
+        for (int i = 0; i <= 4; i++) {
             t = ui_text(p.set_panel, &ui_font_semi_12, UI_DIM, "");
             lv_label_set_long_mode(t, LV_LABEL_LONG_CLIP);
             lv_obj_set_width(t, LV_HOR_RES - 20);
-            lv_obj_set_pos(t, 10, i < 3 ? 86 + i * 20 : 62);
+            lv_obj_set_pos(t, 10, i < 3 ? 86 + i * 20 : i == 3 ? 62 : 146);
             if (i < 3)
                 p.set_net[i] = t;
+            else if (i == 4)
+                p.set_fm = t;
             else
                 p.set_auto = t;
         }

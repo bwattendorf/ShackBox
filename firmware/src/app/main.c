@@ -532,6 +532,7 @@ static void audio_mono(int16_t s)
     replay_sample(s);                   /* instant replay's store (SET > Function), while ON */
     usb_audio_sample(s);                /* SET > Function > USB Audio, while ON (usb_audio.h) */
     vmem_sample(s);                     /* MENU > DIGITAL > VOICE MEM, recording */
+    hotspot_fm_sample(s);               /* MENU > DV GW > SETUP > FM IN, while it may (hs_fm.h) */
 }
 
 /* the DSP's probe (radio_src_stream), 48 kHz, the radio task: a voice

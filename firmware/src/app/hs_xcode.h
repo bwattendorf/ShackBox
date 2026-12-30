@@ -58,23 +58,24 @@
 enum hs_xc_err { HSX_OK, HSX_PAIR, HSX_MEM, HSX_SLOW, HSX_ERR_N };
 const char *hs_xc_err_text(int e);
 
-/* a codec's frame, bytes: AMBE+2 and D-STAR 9, IMBE 18, Codec 2 8; 0 none */
+/* a codec's frame, bytes: AMBE+2 and D-STAR 9, IMBE 18, Codec 2 8, sound (hs_fm.h) 320; 0 none */
 static inline int hs_xc_bytes(int codec)
 {
-    return codec == HSC_AMBE2 || codec == HSC_DSTAR ? 9 : codec == HSC_IMBE ? 18 : codec == HSC_C2 ? 8 : 0;
+    return codec == HSC_AMBE2 || codec == HSC_DSTAR ? 9 : codec == HSC_IMBE ? 18 : codec == HSC_C2 ? 8 :
+           codec == HSC_PCM ? 2 * HS_XC_N : 0;
 }
 
-/* a pair this transcoder does: two known codecs, not the same */
+/* a pair this transcoder does: two known codecs, not the same; sound only in */
 static inline int hs_xc_pair_ok(int from, int to)
 {
-    return hs_xc_bytes(from) && hs_xc_bytes(to) && from != to;
+    return hs_xc_bytes(from) && hs_xc_bytes(to) && from != to && to != HSC_PCM;
 }
 
 /* the state's parts, each 8-aligned */
 #define HS_XC_AL(n) (((n) + 7u) & ~(size_t)7u)
 static inline size_t hs_xc_dec_size(int codec)
 {
-    return codec == HSC_IMBE ? HS_XC_AL(sizeof(imbe_decoder)) :
+    return codec == HSC_PCM ? 0 : codec == HSC_IMBE ? HS_XC_AL(sizeof(imbe_decoder)) :
            codec == HSC_C2 ? HS_XC_AL(sizeof(c2dec_t)) : HS_XC_AL(sizeof(ambe_decoder));
 }
 static inline size_t hs_xc_enc_size(int codec)

@@ -22,7 +22,7 @@ const char *hs_set_name(int f)
     static const char *const names[HSF_N] = {
         "NET", "SERVER", "PORT", "PASSWORD", "OPTIONS", "SLOT", "CC", "ESSID", "FREQ", "MODULE", "POSITION", "TG",
         "D-STAR", "DMR", "YSF", "P25", "NXDN", "M17", "RELAY", "RF TX", "TX MODE", "TOT", "HANG", "XCODE",
-        "RF MODE", "NETWORKS", "TX POWER",
+        "RF MODE", "NETWORKS", "TX POWER", "FM IN",
     };
 
     return f >= 0 && f < HSF_N ? names[f] : "";
@@ -216,7 +216,7 @@ void hs_set_cfg(const struct settings *s, int on, int unlocked, struct hs_cfg *c
 {
     memset(c, 0, sizeof *c);
     c->on = on == 1;
-    c->rf_modes = (uint8_t)(s->hsx_rf_modes & HSM_ALL);
+    c->rf_modes = (uint8_t)(s->hsx_rf_modes & HSM_RF_ALL);
     c->net = (uint8_t)hs_set_net(s);
     c->relay = s->hsx_relay == 1;
     c->rf_tx = s->hsx_rf_tx == 1;
@@ -229,10 +229,13 @@ void hs_set_cfg(const struct settings *s, int on, int unlocked, struct hs_cfg *c
 void hs_set_next(struct settings *s, int f)
 {
     if (f >= HSF_RF_DSTAR && f <= HSF_RF_M17) {
-        s->hsx_rf_modes = (uint8_t)((s->hsx_rf_modes & HSM_ALL) ^ HSM_BIT(f - HSF_RF_DSTAR));
+        s->hsx_rf_modes = (uint8_t)((s->hsx_rf_modes & HSM_RF_ALL) ^ HSM_BIT(f - HSF_RF_DSTAR));
         return;
     }
     switch (f) {
+    case HSF_FM:
+        s->hsx_rf_modes = (uint8_t)((s->hsx_rf_modes & HSM_RF_ALL) ^ HSM_BIT(HSM_FM));
+        return;
     case HSF_RELAY:
         s->hsx_relay = s->hsx_relay == 1 ? 0 : 1;
         return;
@@ -396,6 +399,9 @@ void hs_set_text(const struct settings *s, int f, char *out, int size)
         return;
     case HSF_LINKS:
         format(out, size, "%d", s->hsx_links == HSX_LINKS_3 ? 3 : s->hsx_links == HSX_LINKS_2 ? 2 : 1);
+        return;
+    case HSF_FM:
+        format(out, size, "%s", s->hsx_rf_modes & HSM_BIT(HSM_FM) ? "ON" : "OFF");
         return;
     case HSF_POWER:
         format(out, size, "%d%%", tx_guard_hotspot_power_of(s->hsx_tx_pct));

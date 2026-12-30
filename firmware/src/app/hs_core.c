@@ -10,14 +10,14 @@ static const uint8_t codec_of[HSM_N] = {
 
 int hs_codec_of(int mode)
 {
-    return mode >= 0 && mode < HSM_N ? codec_of[mode] : HSC_NONE;
+    return mode == HSM_FM ? HSC_PCM : mode >= 0 && mode < HSM_N ? codec_of[mode] : HSC_NONE;
 }
 
 const char *hs_mode_name(int mode)
 {
     static const char *const n[HSM_N] = { "D-STAR", "DMR", "YSF", "P25", "NXDN", "M17" };
 
-    return mode >= 0 && mode < HSM_N ? n[mode] : "?";
+    return mode == HSM_FM ? "FM" : mode >= 0 && mode < HSM_N ? n[mode] : "?";
 }
 
 int hs_mode_of_call(int call_mode)
@@ -30,6 +30,7 @@ int hs_mode_of_call(int call_mode)
     case CALL_M17: return HSM_M17;
     case CALL_NXDN48:
     case CALL_NXDN96: return HSM_NXDN;
+    case HS_CALL_FM: return HSM_FM;
     }
     return -1;
 }
@@ -171,7 +172,7 @@ struct hs_route hs_route_net(const struct hs_cfg *c)
         return route(HSR_NONE, HSW_OFF, 0);
     if (from < 0)
         return route(HSR_NONE, c->net == HSN_P25 || c->net == HSN_NXDN ? HSW_NOT_PROVEN : HSW_NO_NET, 0);
-    if (hs_codec_of(to) == HSC_NONE)
+    if (hs_codec_of(to) == HSC_NONE || to == HSM_FM)    /* never sent in FM */
         return route(HSR_NONE, HSW_BAD_MODE, 0);
     if (c->rf_tx != 1)
         return route(HSR_NONE, HSW_RF_TX_OFF, to);

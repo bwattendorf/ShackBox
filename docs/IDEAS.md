@@ -1458,6 +1458,17 @@ Status: In progress.
   the TX EQ page, computer-tested (1.1 to 1.6 dB with a made-up voice),
   locked until its bench check (firmware/src/dsp/TX_AUDIO.md).
 
+### Analog bridge (FM handheld to a digital network)
+
+Status: In progress.
+
+- A plain FM handheld talks to the 705, and the 705 passes the voice to a
+  digital network and back (Nick's idea). Handheld to network, receive only,
+  built 2026-12-30: DV GW > SETUP > LINKS > FM IN, needs a tone squelch, under
+  the operator's own call, never to or from AllStarLink or EchoLink; OFF by
+  default, computer-tested, radio check pending (firmware/docs/HOTSPOT.md
+  "FM IN"). Network to handheld transmits FM: locked until its bench check.
+
 ### Awards and log sync
 
 Status: In progress. LOG SEND's direct uploads to QRZ, eQSL, Club Log, HamQTH

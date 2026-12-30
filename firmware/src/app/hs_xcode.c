@@ -57,6 +57,8 @@ static int enc_delay(int codec)
 
 static void dec_init(int codec, void *d)
 {
+    if (codec == HSC_PCM)
+        return;                         /* sound as it is */
     if (codec == HSC_C2)
         c2dec_init(d);
     else if (codec == HSC_IMBE)
@@ -67,7 +69,9 @@ static void dec_init(int codec, void *d)
 
 static void dec_run(int codec, void *d, const uint8_t *in, int16_t pcm[HS_XC_N])
 {
-    if (codec == HSC_C2)
+    if (codec == HSC_PCM)
+        memcpy(pcm, in, HS_XC_N * sizeof *pcm);
+    else if (codec == HSC_C2)
         c2dec_decode(d, in, pcm);
     else if (codec == HSC_IMBE)
         imbe_dec_frame(d, in, pcm);

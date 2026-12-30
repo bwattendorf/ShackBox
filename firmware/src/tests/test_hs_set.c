@@ -314,7 +314,7 @@ int main(void)
         CHECK(!hs_set_cycles(HSF_PASS));
         CHECK(hs_set_cycles(HSF_NET));
         CHECK_EQ(HSF_LINKS_FIRST - HSF_RF_FIRST <= HSF_PAGE_N, 1);
-        CHECK_EQ(HSF_N - HSF_LINKS_FIRST, 3);       /* LINKS: three keys, the lines under them */
+        CHECK_EQ(HSF_N - HSF_LINKS_FIRST, 4);       /* LINKS: three keys, the lines under them */
         CHECK_EQ(HSF_RF_FIRST <= HSF_PAGE_N, 1);
         hs_set_text(&z, HSF_RF_DMR, t, sizeof t);
         CHECK_STR(t, "OFF");
@@ -340,9 +340,18 @@ int main(void)
         CHECK_STR(t, "ON");
         hs_set_next(&z, HSF_RF_DMR);
         CHECK_EQ(z.hsx_rf_modes, HSM_BIT(HSM_DSTAR));
-        z.hsx_rf_modes = 0xFF;          /* bits past M17 never reach the core */
+        z.hsx_rf_modes = 0xFF;          /* bits past M17, but FM IN's, never reach the core */
         hs_set_cfg(&z, 1, 0, &c);
-        CHECK_EQ(c.rf_modes, HSM_ALL);
+        CHECK_EQ(c.rf_modes, HSM_RF_ALL);
+        hs_set_next(&z, HSF_FM);        /* FM IN: its own bit, the others stay, and theirs leave it */
+        CHECK_EQ(z.hsx_rf_modes, HSM_ALL);
+        hs_set_text(&z, HSF_FM, t, sizeof t);
+        CHECK_STR(t, "OFF");
+        hs_set_next(&z, HSF_FM);
+        hs_set_next(&z, HSF_RF_M17);
+        hs_set_text(&z, HSF_FM, t, sizeof t);
+        CHECK_STR(t, "ON");
+        CHECK_EQ(z.hsx_rf_modes, HSM_RF_ALL & ~HSM_BIT(HSM_M17));
         z.hsx_rf_modes = HSM_BIT(HSM_DSTAR);
         /* RELAY, RF TX: on only when exactly 1 */
         hs_set_next(&z, HSF_RELAY);

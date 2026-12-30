@@ -148,6 +148,14 @@ int nt_talking(void) { return 0; }
 void nt_publish(const struct nt_ctx *x, const struct nt_tx_ctx *t) { (void)x; (void)t; }
 void nt_net_run(nt_send_fn send, void *arg) { (void)send; (void)arg; }
 int scout_run_running(void) { return 0; }
+static int voip_on;
+int as_run_on(void) { return voip_on; }
+int el_run_on(void) { return 0; }
+static int audio_fed;
+void radio_audio_use(int who, int on) { audio_fed = on ? audio_fed | who : audio_fed & ~who; }
+struct tone_cfg radio_tone;
+static uint32_t shift;
+int radio_tx_freq(int src, uint32_t *hz, struct duplex_tx *dup) { (void)src; (void)dup; *hz = radio.hz + shift; return 0; }
 static enum na_owner voice_owner;
 enum na_owner na_owner(void) { return voice_owner; }
 void (*volatile voc_tick_hook)(void);
@@ -2127,7 +2135,111 @@ static void console_and_exit(void)
     CHECK_EQ(stat_of(0, "dmr", "clients"), 0);
 }
 
+/* FM IN (hs_fm.h): a plain FM handheld's voice on SETUP's FREQ to the
+ * network, converted, with our own ID; and everything that must keep an open
+ * squelch from going there. Nothing keys, nothing moves the radio */
+static void fm_step(int ms, int open)
+{
+    static long at;
+
+    for (; ms > 0; ms -= 5) {
+        radio.squelch_open = open;
+        for (int i = 0; i < 80 && (audio_fed & RADIO_AUDIO_HSFM); i++, at++)
+            hotspot_fm_sample((int16_t)(open ? ((at / 40 & 1) ? 6000 : -6000) + ((at / 23 & 1) ? 2000 : -2000) : 0));
+        run(5);
+    }
+}
+
+static void fm_in(void)
+{
+    static const char *const what[] = { "off FREQ", "no tone squelch", "a shift", "AllStar on", "DMR", "FM IN off", "RF MODE AUTO", "no FREQ" };
+    long was;
+    int k0 = R.keyups;
+
+    for (int n = 0; n < 2; n++) {
+        const char *net = n ? "ysf" : "dmr";
+
+        setup(n ? HSN_YSF : HSN_DMR);
+        S.hsx_rf_modes = HSM_BIT(HSM_FM);
+        S.hsx_xcode = HSX_XCODE_ON;
+        radio_tone.mode = TONE_TSQL;
+        radio.hz = SPOT_HZ;
+        radio.mode = RADIO_FM;
+        hotspot_link(1);
+        CHECK(wait_linked(1, 6000));
+        fm_step(300, 0);
+        CHECK(audio_fed & RADIO_AUDIO_HSFM);
+        CHECK_EQ(lent->nets.fm_why, HFM_OK);
+        was = stat_of(0, net, "in");
+        fm_step(1500, 1);
+        CHECK_EQ(lent->nets.fm_state, HFS_TALK);
+        CHECK_EQ(lent->relay.state, HSRL_SENDING);
+        fm_step(700, 0);
+        CHECK_EQ(lent->relay.state, HSRL_IDLE);
+        CHECK_EQ(lent->xtap.slot.lent, 0);
+        CHECK_EQ(lent->nets.heard_mode, HSM_FM);
+        CHECK_EQ(lent->nets.how, HSR_TRANSCODE);
+        CHECK_EQ(lent->nets.why, HSW_OK);
+        CHECK(stat_of(0, net, "in") - was >= (n ? 15 : 25));    /* 100 ms, 60 ms a packet */
+        /* the conditions, one at a time; the last talk is cut where it stops being so */
+        for (int w = 0; w < 8 && !n; w++) {
+            fm_step(1200, 0);
+            fm_step(500, 1);
+            CHECK_EQ(lent->relay.state, HSRL_SENDING);
+            if (w == 0) radio.hz = SPOT_HZ + 12500;
+            if (w == 1) radio_tone.mode = TONE_TONE;
+            if (w == 2) shift = 600000;
+            if (w == 3) voip_on = 1;
+            if (w == 4) radio.mode = RADIO_DMR;
+            if (w == 5) S.hsx_rf_modes = HSM_BIT(HSM_DMR);
+            if (w == 6) S.hsx_rf_auto = HSX_RF_AUTO;
+            if (w == 7) S.hsx_rx_hz = 0;
+            fm_step(300, 1);
+            if (lent->relay.state != HSRL_IDLE || (audio_fed & RADIO_AUDIO_HSFM))
+                printf("FM IN, %s: still going\n", what[w]);
+            CHECK_EQ(lent->relay.state, HSRL_IDLE);
+            CHECK_EQ(audio_fed & RADIO_AUDIO_HSFM, 0);
+            was = stat_of(0, net, "in");
+            fm_step(700, 1);
+            CHECK_EQ(stat_of(0, net, "in"), was);
+            CHECK_EQ(lent->nets.fm_state, HFS_IDLE);
+            radio.hz = SPOT_HZ;
+            radio_tone.mode = TONE_DTCS;
+            shift = 0;
+            voip_on = 0;
+            radio.mode = RADIO_FM;
+            S.hsx_rf_modes = HSM_BIT(HSM_FM);
+            S.hsx_rf_auto = 0;
+            S.hsx_rx_hz = SPOT_HZ;
+        }
+    }
+    /* XCODE off, RELAY off: heard, said why, not sent */
+    fm_step(1500, 0);
+    was = stat_of(0, "ysf", "in");
+    S.hsx_xcode = 0;
+    fm_step(800, 1);
+    CHECK_EQ(lent->nets.why, HSW_CODEC);
+    fm_step(700, 0);
+    S.hsx_xcode = HSX_XCODE_ON;
+    S.hsx_relay = 0;
+    fm_step(800, 1);
+    CHECK_EQ(lent->nets.why, HSW_RELAY_OFF);
+    fm_step(700, 0);
+    CHECK_EQ(stat_of(0, "ysf", "in"), was);
+    /* LINK off: the receive audio is asked for no more */
+    hotspot_link(0);
+    fm_step(600, 1);
+    CHECK_EQ(audio_fed, 0);
+    radio_tone.mode = TONE_OFF;
+    radio.squelch_open = 0;
+    CHECK_EQ(R.keyups, k0);
+    CHECK_EQ(radio_tx.on, 0);
+    quiet();
+    operator_at_home();
+}
+
 static const struct { const char *name; void (*run)(void); } parts[] = {
+    { "fm", fm_in },
 #define PART(f) { #f, f }
     PART(one_fixed),
     PART(auto_finds),

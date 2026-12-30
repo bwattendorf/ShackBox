@@ -361,7 +361,7 @@ struct settings {
      * RELAY off, RF transmit off; nothing goes to a network or on the air
      * until the operator sets it. On/off bytes are on only when exactly 1. */
     uint8_t hsx_net;                    /* 464: hs_core.h HSN_*; 0: HSN_DEXTRA */
-    uint8_t hsx_rf_modes;               /* 465: HSM_BIT()s the hotspot answers on RF; 0 none */
+    uint8_t hsx_rf_modes;               /* 465: HSM_BIT()s the hotspot answers on RF; 0 none (bit 7: FM IN) */
     uint8_t hsx_relay;                  /* 466: exactly 1: RF calls to the network */
     uint8_t hsx_rf_tx;                  /* 467: exactly 1: network calls asked on the air (bench lock still holds) */
     uint32_t hsx_rx_hz;                 /* 468: the simplex frequency the handheld uses; 0 not set */

@@ -2911,6 +2911,9 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
     cap and watchdog.
 - In progress: [CESSB (controlled-envelope SSB)](docs/IDEAS.md#cessb-controlled-envelope-ssb)
   - Locked until its bench check.
+- In progress: [Analog bridge (FM handheld to a digital network)](docs/IDEAS.md#analog-bridge-fm-handheld-to-a-digital-network)
+  - Never to or from AllStarLink or EchoLink; network to handheld transmits:
+    locked until its bench check.
 - In progress: [Awards and log sync](docs/IDEAS.md#awards-and-log-sync)
   - Each service's terms checked before any automated access; publish only
     what the operator chose.

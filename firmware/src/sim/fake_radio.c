@@ -444,6 +444,16 @@ int radio_tx_ask_at(int seconds, int src, uint32_t hz, int mode)
     return 1;
 }
 
+/* where a key-up would transmit: no duplex or split of the operator's here */
+struct duplex_tx;
+int radio_tx_freq(int src, uint32_t *hz, struct duplex_tx *dup)
+{
+    (void)src;
+    (void)dup;
+    *hz = radio.hz;
+    return 0;                           /* TXF_OK */
+}
+
 /* The simulator's script console stands in for the USB console: local. */
 int remote_local(void)
 {

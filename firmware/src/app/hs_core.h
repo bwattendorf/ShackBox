@@ -34,13 +34,19 @@
 enum hs_mode { HSM_DSTAR, HSM_DMR, HSM_YSF, HSM_P25, HSM_NXDN, HSM_M17, HSM_N };
 #define HSM_BIT(m) (1u << (m))
 #define HSM_ALL    ((1u << HSM_N) - 1)
+/* plain FM (hs_fm.h): only ever where a call comes from on RF, never a mode
+ * to send in; numbered past HSM_N so that nothing that goes through the
+ * digital modes meets it */
+#define HSM_FM     (HSM_N + 1)
+#define HSM_RF_ALL (HSM_ALL | HSM_BIT(HSM_FM))
+#define HS_CALL_FM 0x6F                 /* an FM call's HSE_BEGIN, where call_rx.h's CALL_* stand */
 
 /* the voice codecs, numbered as call_rx.h's CI_FRAME codecs */
-enum hs_codec { HSC_NONE = 0, HSC_AMBE2 = 1, HSC_DSTAR = 2, HSC_IMBE = 3, HSC_C2 = 4 };
+enum hs_codec { HSC_NONE = 0, HSC_AMBE2 = 1, HSC_DSTAR = 2, HSC_IMBE = 3, HSC_C2 = 4, HSC_PCM = 5 /* none: 20 ms of sound, 8 kHz (HSM_FM) */ };
 
 int hs_codec_of(int mode);              /* HSC_*; HSC_NONE for an unknown mode */
 const char *hs_mode_name(int mode);     /* "D-STAR", "DMR", ...; "?" */
-/* call_rx.h's CALL_DSTAR .. CALL_NXDN96 -> HSM_*, -1 none; and back */
+/* call_rx.h's CALL_DSTAR .. CALL_NXDN96 -> HSM_* (HS_CALL_FM -> HSM_FM), -1 none; and back */
 int hs_mode_of_call(int call_mode);
 int hs_call_mode(int mode);
 

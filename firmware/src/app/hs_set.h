@@ -42,9 +42,10 @@ enum hs_field {
     HSF_RF_AUTO,        /* RF MODE, FIXED/AUTO: AUTO finds the handheld's mode (hsx_rf_auto, hs_tune.h) */
     HSF_LINKS,          /* NETWORKS, 1 to 3 at once (hsx_links, hs_nets.h) */
     HSF_POWER,          /* TX POWER, the hotspot's own ceiling, 1 % first (hsx_tx_pct; the page gives it to tx_guard) */
+    HSF_FM,             /* FM IN, ON/OFF: a plain FM handheld's voice to the network (hs_fm.h; hsx_rf_modes' HSM_FM bit) */
     HSF_N
 };
-#define HSF_PAGE_N   12                 /* fields a SETUP page: NET from HSF_NET, RF from HSF_RF_FIRST; LINKS' three from HSF_LINKS_FIRST */
+#define HSF_PAGE_N   12                 /* fields a SETUP page: NET from HSF_NET, RF from HSF_RF_FIRST; LINKS' four from HSF_LINKS_FIRST */
 #define HSF_RF_FIRST HSF_RF_DSTAR
 #define HSF_LINKS_FIRST HSF_RF_AUTO
 

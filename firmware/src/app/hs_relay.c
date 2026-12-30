@@ -153,7 +153,9 @@ static void decide(struct hs_relay *r, const struct hs_cfg *cfg, int linked, str
     /* the frames must be in the codec the route sends: the mode's own,
        or (transcoded) the network's, as the tap gave them */
     if (why == HSW_OK && codec != hs_codec_of(rt.how == HSR_TRANSCODE ? rt.to_mode : r->c.mode))
-        why = HSW_BAD_MODE;
+        why = rt.how != HSR_TRANSCODE || codec != hs_codec_of(r->c.mode) ? HSW_BAD_MODE
+              : hs_relay_ctx(me, &r->c, &x) != HSW_OK ? HSW_NO_ID
+              : hs_floor_owner(fl, now) == HS_SIDE_NET ? HSW_FLOOR : HSW_BAD_MODE;  /* why hs_relay_xc_want had it left */
     if (r->c.mode == HSM_DMR && r->c.crypt)
         why = HSW_PRIV;
     if (why == HSW_OK && rt.how == HSR_TRANSCODE && r->c.crypt)

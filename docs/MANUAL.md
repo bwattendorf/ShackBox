@@ -2185,7 +2185,7 @@ duplex: one call at a time.
 - **RF TX** puts network calls on the air to the handheld. It is **OFF until you turn it on** in SETUP > RF, and not yet checked on a radio: first a dummy load, 1 % and a second radio decoding. DV GW shows "RF TX ON" while it may send. It
   goes through the transmit check like everything else: Transmit ON, Max TX Power, band plan, 2 minutes a call, 60 an
   hour, and Transmit OFF stops it at once.
-- **SETUP > LINKS** (the third SETUP page), both OFF until you choose them
+- **SETUP > LINKS** (the third SETUP page), all OFF until you choose them
   and tested on the PC only:
   - **RF MODE AUTO**: with LINK ON the radio goes to FREQ and steps through
     the RF page's modes until it hears your handheld, then holds that mode
@@ -2198,6 +2198,15 @@ duplex: one call at a time.
     `NET2=DMR,tgif.example.net,TG=31075,PREFIX=310`. Your talk group, then
     your mode, chooses the network. One call at a time; a call from one
     network never goes to another.
+  - **FM IN**: a **plain FM handheld** can talk to the network. The radio
+    turns its voice into a digital call with **your own call or DMR ID**.
+    Set the radio to FM on SETUP's FREQ, simplex, with the tone squelch on
+    TSQL or DTCS, and the same tone in the handheld; turn RELAY and XCODE
+    ON. The page says what is still missing. A talk is 3 minutes at most.
+    You are responsible for what goes to the network under your call, so use
+    a tone and a frequency nobody else uses. This only receives: you hear
+    the network on the radio's speaker, not yet on the handheld. OFF by
+    default. **PC-tested, radio check pending.**
 - **TERM** (Network Terminal) talks to the linked network on the radio's
   own microphone, never on the air.
 
@@ -2224,6 +2233,7 @@ radio yet. RF transmit: **Transmit: bench only**. Details:
    power a few feet away. Never connect the handheld to the radio with a
    cable.
 6. For a handheld in one mode and a network in another, turn **XCODE** ON.
+7. For a plain FM handheld: SETUP > LINKS > **FM IN** (above).
 
 ##### DMR networks
 

@@ -35,6 +35,7 @@
 #include "hs_relay.h"
 #include "hs_air.h"
 #include "hs_xcode.h"
+#include "hs_fm.h"
 #include "hbp.h"
 #include "ysfnet.h"
 #include "m17net.h"
@@ -1510,9 +1511,116 @@ static void frames_wait(void)
     CHECK_EQ((int)lent_now, 0);
 }
 
+/* ------------------------------------------------------------ plain FM -> network (hs_fm.h) */
+static struct hs_fm fmh;
+static const struct hs_xc_env *fm_env;
+static uint32_t fm_want;
+
+static int fm_put(void *arg, int type, int a, uint32_t src, uint32_t dst, const uint8_t *d, int n)
+{
+    hs_xtap_event(&tap, fm_env, fm_want, t_now, type, a, src, dst, d, n, tap_put, arg);
+    return 1;
+}
+
+/* a talk of the made-up voice with a 100 Hz tone under it (as CTCSS), the
+ * receiver's 16 kHz in blocks as they come, to network @net */
+static void fm_call(struct hs_cfg *c, const struct hs_xc_env *e, int net)
+{
+    long at = 0;
+    int last = 0;
+
+    memset(c, 0, sizeof *c);
+    c->on = 1;
+    c->net = (uint8_t)net;
+    c->rf_modes = (uint8_t)HSM_BIT(HSM_FM);
+    c->relay = 1;
+    c->xcode = 1;
+    fm_env = e;
+    net_kind = net;
+    net_n = net_pk = net_last = 0;
+    net_src[0] = 0;
+    net_sid = net_dst = 0;
+    hs_ysf_rx_reset(hs_ysf_rx_get());
+    hs_floor_init(&fl, 3000);
+    hs_relay_init(&rl);
+    hs_fm_init(&fmh);
+    hs_xtap_init(&tap);
+    t_now += 10000;
+    for (int ms = 0; ms < NS / 8 + 1500; ms += 5) {
+        int open = ms >= 200 && ms < 200 + 200 + NS / 8;
+
+        t_now += 5;
+        for (int i = 0; i < 80; i++, at++) {
+            long k = at / 2 - 8 * 400;          /* the voice from 200 ms after it opened */
+            double x = 0;
+
+            if (k >= 0 && k < NS - 1)
+                x = at & 1 ? (voice[k] + voice[k + 1]) / 2.0 : voice[k];
+            hs_fm_sample(&fmh, open ? (int16_t)lround(x + 1500 * sin(2 * M_PI * 100 * (double)at / 16000)) : 0);
+        }
+        fm_want = hs_xtap_want(c, 1);
+        hs_fm_run(&fmh, 1, open, t_now, fm_put, c);
+        hs_xtap_tick(&tap, e, t_now);
+        last = fmh.state;
+    }
+    CHECK_EQ(last, HFS_IDLE);
+}
+
+static void fm_to_net(void)
+{
+    static const struct { int net, codec; const char *what; } t[] = {
+        { HSN_DMR, HSC_AMBE2, "FM -> DMR net" }, { HSN_YSF, HSC_AMBE2, "FM -> YSF net" },
+        { HSN_M17, HSC_C2, "FM -> M17 net" }, { HSN_DEXTRA, HSC_DSTAR, "FM -> DExtra net" },
+    };
+    static const struct hs_xc_env env = { t_alloc, t_release, 0, 0 };
+    static struct hs_xc_env none;
+    struct hs_cfg c;
+
+    for (unsigned i = 0; i < sizeof t / sizeof *t; i++) {
+        int skip;
+
+        fm_call(&c, &env, t[i].net);
+        CHECK_EQ(rl.why, HSW_OK);
+        CHECK_EQ(rl.sent, 1);
+        CHECK_EQ(rl.c.mode, HSM_FM);
+        CHECK_EQ(fmh.calls, 1);
+        CHECK_EQ(fmh.lost, 0);
+        CHECK_EQ(tap.slot.lent, 0);             /* its memory back */
+        /* the frames before the voice (200 ms after the opening, 60 of them
+           the opening's, and what was kept from before), then the voice's:
+           the best cut within two frames is judged */
+        skip = net_n - NF;
+        printf("%s: %d frames, %d more than the voice\n", t[i].what, net_n, skip);
+        CHECK(skip >= 8 && skip <= 36);
+        if (skip >= 8) {
+            int at = (int)((200 + HS_FM_PRE / 16 - HS_FM_OPEN_MS) / 20);
+
+            memmove(net_f, net_f + at, (size_t)(net_n - at) * sizeof net_f[0]);
+            net_n = NF;
+            heard_ok(t[i].what, t[i].codec, NF);
+        }
+        if (t[i].net == HSN_DMR) {              /* the operator's own ID, SETUP's talk group */
+            CHECK_EQ(net_sid, 3176424);
+            CHECK_EQ(net_dst, 91);
+        }
+        if (t[i].net == HSN_YSF)
+            CHECK(!strncmp(net_src, "W1BAW", 5));
+        if (t[i].net == HSN_M17 || t[i].net == HSN_DEXTRA) {
+            CHECK(!strncmp(net_src, "W1BAW", 5));
+            CHECK_EQ(net_last, 1);              /* ended there */
+        }
+    }
+    /* no memory for the encoder: said, nothing sent */
+    none.alloc = 0;
+    fm_call(&c, &none, HSN_DMR);
+    CHECK_EQ(rl.why, HSW_XC_MEM);
+    CHECK_EQ(net_pk, 0);
+}
+
 int main(void)
 {
     make_voice();
+    fm_to_net();
     pairs();
     lost();
     memory();
