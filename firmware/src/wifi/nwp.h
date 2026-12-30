@@ -27,6 +27,12 @@ const struct nwp_sync *nwp_sync(int older);     /* @older: the one before the la
  * a module stuck from before kept the Wi-Fi task there, silent). */
 int nwp_start(uint32_t ms);
 #define NWP_START_TIMEOUT (-30000)
+/* After its init-complete the module is left alone this long. It is not ready
+ * for a run of commands yet: in 17 of 29 starts one of the first dozen, 5 to
+ * 10 ms after it, was never answered, the module's line high and one stale
+ * word read for the driver's 500 ms, then "module error 3" and a restart
+ * (issue #135). With 300 ms none did [radio, 2026-12-30] */
+#define NWP_SETTLE_MS     300
 #define NWP_START_MS      10000         /* stock's module starts in about 1 s */
 
 /* From program to program without a stop (nwp_pass.c, nwp_note.h). All

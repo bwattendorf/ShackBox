@@ -413,6 +413,8 @@ int nwp_start(uint32_t ms)
         LOGE("no init-complete from the module in %lu ms", (unsigned long)ms);
         return NWP_START_TIMEOUT;
     }
+    if (init_status >= 0)
+        vTaskDelay(pdMS_TO_TICKS(NWP_SETTLE_MS));
     return init_status;
 }
 

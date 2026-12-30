@@ -181,7 +181,8 @@ int main(void)
     rtos_ms = 0;
     CHECK(cb == 0);
     CHECK_EQ(nwp_start(NWP_START_MS), 2);
-    CHECK(rtos_ms < 10);
+    CHECK(rtos_ms >= NWP_SETTLE_MS && rtos_ms < NWP_SETTLE_MS + 10);    /* left alone before the first command (#135) */
+    CHECK(NWP_SETTLE_MS >= 300);
     answer_ms = NWP_START_MS - 100;
     rtos_ms = 0;
     CHECK_EQ(nwp_start(NWP_START_MS), 2);
