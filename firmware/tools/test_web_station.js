@@ -12,7 +12,7 @@ const path = require('path');
 const vm = require('vm');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'wifi', 'hamclock_page.html'), 'utf8');
-const a = html.indexOf('// A station picked on the map or in the list');
+const a = html.indexOf('// A station or hotspot caller picked on the map or in the list');
 const b = html.indexOf('function setBtn(');
 let checks = 0, failed = 0;
 function ok(c, what) { checks++; if (!c) { failed++; console.log('failed: ' + what); } }
@@ -27,7 +27,7 @@ function page(answer) {
     H: { fmtAge: () => '5 min', greatCircle: () => ({ km: 100, deg: 45 }) },
     $: () => info,
     setTimeout(f) { timers.push(f); },
-    radioFetch(u) { urls.push(u); return Promise.resolve(answer(u, urls.length)); },
+    radioText(u) { urls.push(u); return Promise.resolve().then(() => answer(u, urls.length)); },
   };
   vm.createContext(ctx);
   vm.runInContext(code, ctx);
@@ -36,12 +36,12 @@ function page(answer) {
 const settle = () => new Promise((r) => setImmediate(() => setImmediate(r)));
 const K1 = { call: 'K1ABC', src: 'FT8', mode: 'FT8', age: 300, grid: 'FN42', fix: 'grid' };
 const W9 = { call: 'W9XYZ/P', src: 'DV', age: 10, grid: 'EN54', fix: 'prefix' };
-const body = (whole, name, from) => ({ ok: true, json: () => Promise.resolve({ call: 'K1ABC', whole,
-  rows: [['NAME', name, from, 0], ['LOGS', 'no log on the card yet', '', 1]], looked: 'IDS.BIN: not in it' }) });
+const body = (whole, name, from) => (JSON.stringify({ call: 'K1ABC', whole,
+  rows: [['NAME', name, from, 0], ['LOGS', 'no log on the card yet', '', 1]], looked: 'IDS.BIN: not in it' }));
 
 (async () => {
   let p = page((u, n) => (n === 1 ? body(0, 'looking ...', '') : body(1, '<b>Test</b>', 'IDS.BIN 2026-12-01')));
-  p.ctx.showStation(K1);
+  p.ctx.showStation({ s: K1 });
   ok(p.info.textContent.startsWith('K1ABC  FT8') && p.info.style.display === 'block', 'what the page knows, at once');
   await settle();
   ok(p.urls[0] === '/hamclock/station.json?c=K1ABC&g=FN42', 'the call and the place it sent: ' + p.urls[0]);
@@ -53,15 +53,15 @@ const body = (whole, name, from) => ({ ok: true, json: () => Promise.resolve({ c
 
   // another picked while the first is read: the late answer is dropped
   p = page((u) => body(1, u.includes('W9XYZ') ? 'Second' : 'First', ''));
-  p.ctx.showStation(K1); p.ctx.showStation(W9); await settle();
+  p.ctx.showStation({ s: K1 }); p.ctx.showStation({ s: W9 }); await settle();
   ok(p.urls[1] === '/hamclock/station.json?c=W9XYZ%2FP', 'a call with a stroke; a place from the prefix is not sent as its own: ' + p.urls[1]);
   ok(p.info.textContent.includes('Second') && !p.info.textContent.includes('First'), 'the last one picked stays');
 
   // the radio busy, then gone: says so, and stops asking
-  p = page(() => ({ ok: false, status: 503 }));
-  p.ctx.showStation(K1); await settle();
+  p = page(() => { throw new Error('503'); });
+  p.ctx.showStation({ s: K1 }); await settle();
   for (let i = 0; i < 10 && p.timers.length; i++) { p.timers.shift()(); await settle(); }
-  ok(p.urls.length === 5 && p.info.textContent.includes('the radio did not say more'), 'no answer: said, not asked for ever');
+  ok(p.urls.length === 3 && p.info.textContent.includes('the radio did not say more'), 'no answer: said, not asked for ever');
   // the hotspot's page: its heard table, a call in it touched
   const hs = fs.readFileSync(path.join(__dirname, '..', 'src', 'wifi', 'hotspot_page.html'), 'utf8');
   const code2 = hs.slice(hs.indexOf('const $='), hs.indexOf('// The login cookie'));
