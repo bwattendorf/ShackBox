@@ -352,6 +352,7 @@ void voice_ui_update(void)
         if (tbw != v.tbw_shown) {
             v.tbw_shown = tbw;
             lv_label_set_text(v.tbw, tbw == PASSBAND_TBW_WIDE ? tr(STR_VOICE_TBW_WIDE)
+                                     : tbw == PASSBAND_TBW_4K ? "4 kHz" : tbw == PASSBAND_TBW_5K ? "5 kHz"
                                      : tbw == PASSBAND_TBW_NAR ? tr(STR_VOICE_TBW_NAR) : tr(STR_VOICE_TBW_MID));
         }
         if (voice_set_monitor(&s) != v.mon_shown) {

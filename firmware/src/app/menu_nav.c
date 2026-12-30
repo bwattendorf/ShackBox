@@ -171,6 +171,8 @@ enum page menu_nav_back(enum page p)
     case P_REF:
     case P_AWARDSEL:                    /* Awards to Flag: opened from FUNCTION */
         return P_FUNC;
+    case P_TXEQ:
+        return P_TONE;
     case P_DVMODE:
         return P_DVM;
     default:                            /* MENU's two pages, QUICK MENU: closed */
@@ -283,7 +285,7 @@ const char *menu_nav_name(enum page p)
         [P_NETVOICE] = "NET VOICE",
         [P_TUNER] = "TUNER",
         [P_AWARDSEL] = "AWARDS FLAG",
-        [P_FILTERS] = "FILTERS",
+        [P_FILTERS] = "FILTERS", [P_TXEQ] = "TX EQ",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

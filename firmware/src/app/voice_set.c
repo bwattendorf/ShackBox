@@ -2,6 +2,10 @@
 #include "passband.h"
 #include "radio.h"
 #include "voice_set.h"
+#include "../drivers/tx_eq.h"
+
+/* the 4 and 5 kHz ones once measured into a dummy load, with TX EQ */
+#define TBW_TOP (TX_EQ_BENCHED ? PASSBAND_TBW_5K : PASSBAND_TBW_NAR)
 
 volatile int voice_set_req = -1;
 
@@ -81,7 +85,7 @@ int voice_set_take(struct settings *s, int req, int *mode)
         s->vs_wfm_mono = v == VOICE_WFM_MONO ? VOICE_WFM_MONO : 0;
         return 1;
     case VOICE_REQ_TBW:
-        if (v > PASSBAND_TBW_NAR)
+        if (v > TBW_TOP)
             return 0;
         s->vs_ssb_tbw = (uint8_t)(v + 1);
         return 1;
@@ -148,14 +152,14 @@ int voice_set_tbw(const struct settings *s)
 {
     int v = s->vs_ssb_tbw;
 
-    return v >= PASSBAND_TBW_WIDE + 1 && v <= PASSBAND_TBW_NAR + 1 ? v - 1 : PASSBAND_TBW_MID;
+    return v >= PASSBAND_TBW_WIDE + 1 && v <= TBW_TOP + 1 ? v - 1 : PASSBAND_TBW_MID;
 }
 
 int voice_set_next_tbw(int tbw)
 {
-    if (tbw < PASSBAND_TBW_WIDE || tbw > PASSBAND_TBW_NAR)
+    if (tbw < PASSBAND_TBW_WIDE || tbw > TBW_TOP)
         tbw = PASSBAND_TBW_MID;
-    return tbw == PASSBAND_TBW_NAR ? PASSBAND_TBW_WIDE : tbw + 1;
+    return tbw == TBW_TOP ? PASSBAND_TBW_WIDE : tbw + 1;
 }
 
 int voice_set_deemph(const struct settings *s)

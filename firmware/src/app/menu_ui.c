@@ -53,6 +53,7 @@
 #include "upd_ui.h"
 #include "conn_ui.h"
 #include "tone_ui.h"
+#include "txeq_ui.h"
 #include "filter_ui.h"
 #include "voice_ui.h"
 #include "audio_ui.h"
@@ -1712,6 +1713,12 @@ static void build_tone(void)
 {
     pg.root = frame(0, tr(STR_MENU_TONE_CONTROL_TBW));
     tone_ui_build(pg.root, BAR_H, go_back);           /* its return: back to SET */
+}
+
+static void build_txeq(void)
+{
+    pg.root = frame(0, tr(STR_TXEQ_TITLE));
+    txeq_ui_build(pg.root, BAR_H, go_back);           /* its return: back to TONE CONTROL/TBW */
 }
 
 static void build_filters(void)
@@ -4161,6 +4168,8 @@ void menu_ui_update(int dv)
             tone_ui_closed();
         if (pg.at == P_FILTERS)
             filter_ui_closed();
+        if (pg.at == P_TXEQ)
+            txeq_ui_closed();
         if (pg.at == P_VOICE)
             voice_ui_closed();
         if (pg.at == P_MEM)
@@ -4292,6 +4301,8 @@ void menu_ui_update(int dv)
                 build_tone();
             else if (pg.at == P_FILTERS)
                 build_filters();
+            else if (pg.at == P_TXEQ)
+                build_txeq();
             else if (pg.at == P_VOICE)
                 build_voice();
             else if (pg.at == P_MEM)
@@ -4420,6 +4431,8 @@ void menu_ui_update(int dv)
         tone_ui_update();
     if (pg.at == P_FILTERS)
         filter_ui_update();
+    if (pg.at == P_TXEQ)
+        txeq_ui_update();
     if (pg.at == P_VOICE)
         voice_ui_update();
     if (pg.at == P_MEM)

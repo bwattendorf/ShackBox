@@ -39,6 +39,7 @@
 #include "theme.h"
 #include "power.h"
 #include "radio.h"
+#include "tx_eq.h"
 #include "cw_key.h"                     /* cw_key_wpm_start: the keyer's speed at start */
 #include "bt.h"
 #include "dig_rx.h"
@@ -866,6 +867,12 @@ static void card_ready(void)
     display_load(s.lcd_light, s.saver_min);     /* SET > Display (display_ui.c) */
     radio_ssb_hpf = passband_hpf_hz(s.ssb_hpf);     /* SET > Tone Control/TBW (tone_ui.c) */
     radio_ssb_lpf = passband_lpf_hz(s.ssb_lpf);
+    {
+        struct tx_eq eq;                /* SET > Tone Control/TBW > TX EQ */
+
+        tx_eq_get(&s, &eq);
+        tx_eq_use(&eq);
+    }
     radio_rx_soft = s.rx_soft & (PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW);    /* SET > Function */
     for (int m = 0; m < FILP_MODES; m++)        /* the FILTER popup's presets: not valid, stock */
         for (int f = 0; f < 3; f++)

@@ -1446,8 +1446,17 @@ drawn and the time to wake are not measured yet.
 #### SET > Tone Control/TBW
 
 SSB RX HPF and LPF (the receive passband's edges in SSB, with "Passband now"
-shown) and TX Bandwidth. RX Bass/Treble, AM/FM HPF/LPF and TX Bass/Treble
-say "not yet". Status: **Tested on the radio** (earlier build).
+shown) and TX Bandwidth. AM/FM HPF/LPF says "not yet". Status: **Tested on
+the radio** (earlier build).
+
+**TX Bass/Treble > TX EQ**: a ten-band equaliser for the microphone in SSB.
+Touch a bar, then set its gain (-18 to +18 dB), its frequency (40 Hz to 6 kHz)
+and its Q (how narrow it is). **N6MUD** is the profile of Craig N6MUD, whose
+705-ESSB-DSP project (MIT) this follows, with thanks; changing it makes your
+own copy in **USER**. **FLAT** sets USER's gains to 0. The TX bandwidth still
+decides what goes out: below 100 Hz nothing does. **It can be set up now, but
+does not act on what you transmit yet: it waits for its check into a dummy
+load.** Status: tested on a computer only.
 
 #### SET > My Station
 

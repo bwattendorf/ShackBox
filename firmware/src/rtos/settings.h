@@ -839,6 +839,13 @@ struct settings {
      * reset) OFF */
     uint8_t tx_delay[3];
     uint8_t pad_j16;                      /* 1035 */
+    /* 1036..1079 SET > Tone Control/TBW > TX EQ (drivers/tx_eq.h): 1 ON,
+     * anything else OFF; the profile; the user's bands, a 0 in tx_eq_hz and
+     * tx_eq_q the band's default */
+    uint8_t tx_eq_on, tx_eq_prof, pad_eq[2];
+    uint16_t tx_eq_hz[10];                /* 1040 */
+    int8_t tx_eq_gain[10];                /* 1060: half dB */
+    uint8_t tx_eq_q[10];                  /* 1070: twentieths */
 };
 
 

@@ -38,6 +38,7 @@
 #include "codec_info.h"
 #include "tx_ask.h"
 #include "tx_guard.h"
+#include "tx_eq.h"
 #include "chan_busy.h"
 #include "duplex.h"
 #include "alc_peak.h"
@@ -2298,6 +2299,16 @@ static void comp_word(void)
     cmd(0x6A000000 | (uint32_t)comp_sent);
 }
 
+/* TX EQ's 5E words (tx_eq.h), for the transmission about to start: the DSP
+ * takes them there (dsp/txeq.h), so none are sent during one */
+static void eq_words(void)
+{
+    int n = tx_eq_n;
+
+    for (int i = 0; i < n && i < TX_EQ_WORDS; i++)
+        cmd(tx_eq_word[i]);
+}
+
 static int comp_now(void)
 {
     int level = radio_comp_level < 0 ? 0 : radio_comp_level > 10 ? 10 : radio_comp_level;
@@ -2903,6 +2914,8 @@ static void tx_on(void)
     if (dsp_from_sd) {
         alc_word();                     /* SSB's and AM's peak (the ALC) */
         comp_word();                    /* and COMP */
+        if (radio.mode == RADIO_LSB || radio.mode == RADIO_USB)
+            eq_words();                 /* and the equaliser */
     }
     {   /* the drive from the MIN point up, TX_GUARD_SLEW_UP steps a poll (tx_poll) */
         int g = bias_group(band);

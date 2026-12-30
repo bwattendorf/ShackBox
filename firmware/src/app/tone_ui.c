@@ -19,7 +19,6 @@
 /* stock's other items, and why they are not here */
 static const uint16_t not_yet[][2] = {
     { STR_TONE_AM_FM_HPF_LPF, STR_TONE_NOT_YET_SSB_ONLY },
-    { STR_TONE_TX_BASS_TREBLE, STR_TONE_NOT_YET_TX_NOT },
     { STR_TONE_TX_BANDWIDTH, STR_TONE_TBW_WHERE },  /* SSB TBW: SET > Voice Modes (voice_ui.c) */
 };
 
@@ -69,6 +68,12 @@ static void on_filters(lv_event_t *e)
     menu_ui_show(P_FILTERS);
 }
 
+static void on_txeq(lv_event_t *e)
+{
+    (void)e;
+    menu_ui_show(P_TXEQ);
+}
+
 static lv_obj_t *key(int x, int y, int w, int h, lv_event_cb_t cb, intptr_t id, const char *name)
 {
     lv_obj_t *k = ui_box(t.root, x, y, w, h);
@@ -116,6 +121,9 @@ void tone_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     y += ROW_H;
     label(y, tr(STR_TONE_RX_BASS_TREBLE), UI_DIM);
     key(VAL_X, y, 194, KEY_H, on_filters, 0, tr(STR_FILTER_TITLE));
+    y += ROW_H;
+    label(y, tr(STR_TONE_TX_BASS_TREBLE), UI_DIM);
+    key(VAL_X, y, 194, KEY_H, on_txeq, 0, tr(STR_TXEQ_TITLE));
     y += ROW_H;
     label(y, tr(STR_TONE_PASSBAND_NOW), UI_DIM);
     t.now = ui_text(root, &ui_font_semi_14, UI_FG, "");

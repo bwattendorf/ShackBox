@@ -3422,8 +3422,19 @@ def main():
     ok(re.search(r"return alc_level\(band, tx_guard_power\(pct\)\);", body(apk, "alc_peak")) is not None,
        "drivers/alc_peak.c alc_peak(): RF POWER through tx_guard_power (Max TX Power) first")
     ton = body(radio, "tx_on")
-    ok(re.search(r"if\s*\(dsp_from_sd\)\s*\{\s*alc_word\(\);\s*comp_word\(\);\s*\}", ton) is not None,
-       "radio.c tx_on(): the 6F and 6A words to our SHARC program only, at key-up")
+    ok(re.search(r"if\s*\(dsp_from_sd\)\s*\{\s*alc_word\(\);\s*comp_word\(\);\s*"
+                 r"if\s*\(radio\.mode == RADIO_LSB \|\| radio\.mode == RADIO_USB\)\s*eq_words\(\);\s*\}", ton) is not None
+       and len(re.findall(r"\beq_words\(", radio)) == 2,
+       "radio.c tx_on(): the 6F, 6A and (SSB) 5E words to our SHARC program only, at key-up")
+    # TX EQ (#165) is not measured yet: the DSP hears OFF, and the 4 and
+    # 5 kHz TX bandwidths are not offered
+    eq = (root / "drivers/tx_eq.h").read_text()
+    ok("#define TX_EQ_BENCHED 0" in eq and "TX_EQ_BENCHED" not in (root / "Makefile").read_text(),
+       "drivers/tx_eq.h: TX EQ waits for the dummy load")
+    ok(re.search(r"if\s*\(!TX_EQ_BENCHED \|\| !e->on\)\s*return 1;", strip_comments((root / "drivers/tx_eq.c").read_text()))
+       is not None, "drivers/tx_eq.c tx_eq_words(): OFF until then")
+    ok("(TX_EQ_BENCHED ? PASSBAND_TBW_5K : PASSBAND_TBW_NAR)" in (root / "app/voice_set.c").read_text(),
+       "app/voice_set.c: no 4 or 5 kHz TX bandwidth until then")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel != "drivers/radio.c" and "sim" not in p.parts:
