@@ -4063,7 +4063,7 @@ static void multi_push(void)
     else if (pg.at == P_EMG)
         emg_ui_push();                  /* the net picked tuned */
     else if (pg.at == P_PIC)
-        pic_ui_push();                  /* the file picked shown */
+        pic_ui_push();                  /* HISTORY, the picture picked, its zoom */
 }
 
 /* MULTI held 1 s over a page: EXIT, the page left or what is over it closed */

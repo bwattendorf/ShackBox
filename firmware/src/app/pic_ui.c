@@ -778,8 +778,14 @@ void pic_ui_dial(int steps)
 
 void pic_ui_push(void)
 {
-    if (!p.viewer)
+    if (p.sure)                         /* DELETE's question: a touch answers it, never the knob */
+        return;
+    if (p.view == LIVE)
+        go(HISTORY);
+    else if (p.view == HISTORY)
         open_viewer();
+    else
+        on_zoom(0);
 }
 
 int pic_ui_back(void)
