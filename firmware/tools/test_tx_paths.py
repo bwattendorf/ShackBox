@@ -3606,6 +3606,11 @@ def main():
     ok(not re.search(r"\balc_level\(", radio), "radio.c: alc_level() direct, past the power cap (alc_peak only)")
     ok(re.search(r"alc_sent\s*=\s*alc_peak\(radio\.band, radio_tx_power\)", body(radio, "alc_word")) is not None,
        "radio.c alc_word(): the peak from alc_peak (the capped RF POWER)")
+    # CESSB's note is shown whatever its lock: it said "locked" in rc.3 with the lock open (N6MUD)
+    said = {p.name: re.search(r"^TXEQ_CESSB_NOTE=(.*)$", p.read_text(), flags=re.M) for p in (root / "ui/lang").glob("*.txt")}
+    ok(len([1 for m in said.values() if m]) >= 5 and not any(
+        re.search(r"lock|bench|gesperrt|bloque|verrouill|ロック", m.group(1), flags=re.I) for m in said.values() if m),
+       "ui/lang: CESSB's note says locked, and TX_CESSB_BENCHED is 1")
     apk = strip_comments((root / "drivers/alc_peak.c").read_text())
     ok(re.search(r"return alc_level\(band, tx_guard_power\(pct\)\);", body(apk, "alc_peak")) is not None,
        "drivers/alc_peak.c alc_peak(): RF POWER through tx_guard_power (Max TX Power) first")

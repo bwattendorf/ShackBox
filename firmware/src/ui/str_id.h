@@ -5198,7 +5198,7 @@ enum str_id {
 #define STR_TXEQ_USER_EN "USER"
 #define STR_TXEQ_SSB_MIC_EN "SSB, microphone"
 #define STR_TXEQ_NOT_YET_EN "no TX yet: locked"
-#define STR_TXEQ_CESSB_NOTE_EN "CESSB: more average power in SSB. Locked until bench-checked"
+#define STR_TXEQ_CESSB_NOTE_EN "CESSB: more average power in SSB, the same peak"
 #define STR_TXEQ_LIMIT_EN "TX EQ: at its limit"
 #define STR_TXEQ_USER_FIRST_EN "USER has its own bands: choose USER"
 #define STR_TONE_TX_BANDWIDTH_EN "TX Bandwidth"
