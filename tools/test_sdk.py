@@ -248,7 +248,8 @@ void use_it(void)
                  .replace("static void update(void)\n{\n", "static void update(void)\n{\n    use_it();\n"))
     for how in ("build", "test"):
         code, text = sdk(how, maths)
-        ok(code == 0, "an app with sqrtf, log10f, fmod and kit_clock: %s: %s" % (how, text[-400:]))
+        why = "\n".join(sorted({n[-200:] for n in text.splitlines() if "undefined" in n or "multiple" in n})) or text[-400:]
+        ok(code == 0, "an app with sqrtf, log10f, fmod and kit_clock: %s: %s" % (how, why))
     ok("MATHS 1414 3000 6 at 12" in text, "maths and the clock on the PC: %s" % text[-400:])
     big = changed(sdk, "STACK", "\nvoid use_it(void)\n{\n    char big[40000];\n\n    memset(big, 'a', sizeof big - 1);\n"
                                 "    big[sizeof big - 1] = 0;\n    say(\"%s\", big);\n}\n")

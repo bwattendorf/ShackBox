@@ -5,6 +5,27 @@
 #define APP_KIT_RX_ONLY
 #include "app_kit_big.c"
 
+/* xPack's GCC, which the SDK fetches, has unwind tables in its own library
+ * (a 64-bit division) and its maths: without these they bring in the C++
+ * unwinder, which wants abort() (app_kit.c has the first, pr0). Never
+ * called: nothing here throws. */
+void __aeabi_unwind_cpp_pr1(void) __attribute__((weak));
+void __aeabi_unwind_cpp_pr1(void)
+{
+}
+
+void __aeabi_unwind_cpp_pr2(void) __attribute__((weak));
+void __aeabi_unwind_cpp_pr2(void)
+{
+}
+
+void abort(void) __attribute__((weak, noreturn));
+void abort(void)
+{
+    for (;;)
+        ;
+}
+
 /* the C library's maths (sqrtf, log10f, fmod) notes an error here; an app
  * has no C runtime to hold it (modes/fdv_port.c, the same for FREEDV.BIN) */
 int *__errno(void);

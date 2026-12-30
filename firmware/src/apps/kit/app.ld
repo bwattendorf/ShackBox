@@ -65,6 +65,9 @@ SECTIONS {
     __stagemem_end = 0;
     __kept_start = 0;                   /* transfer.c ram_free: load is refused while lent */
     __kept_end = 0;
+    /* asked for by the unwinder, should anything still bring it in (app_kit_sdk.c) */
+    PROVIDE(__exidx_start = 0);
+    PROVIDE(__exidx_end = 0);
     /DISCARD/ : { *(.ARM.exidx*) *(.comment) }
 }
 ASSERT(__kit_free_end > __kit_free_start, "the app does not fit below BOOT.BIN")

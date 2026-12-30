@@ -474,7 +474,7 @@ static void audio_sample(int16_t s)
  * the ARM EABI personality routine all the same; this one, so that
  * libgcc's unwinder (and the C library it wants) is not linked. Never
  * called: if it were, the program has gone wrong. */
-void __aeabi_unwind_cpp_pr0(void);
+void __aeabi_unwind_cpp_pr0(void) __attribute__((weak));
 void __aeabi_unwind_cpp_pr0(void)
 {
     vAssertCalled(__FILE__, __LINE__);
