@@ -2184,6 +2184,9 @@ static void fm_out(void)
     CHECK(wait_linked(1, 5000));
     run(1500);
     CHECK_EQ(radio.mode, RADIO_FM);
+    CHECK_EQ(hotspot_fm_unlocked(), 1);             /* open as it ships, since its bench */
+    hotspot_fm_unlock(0, 0);
+    run(200);
     k0 = R.keyups;
     CHECK(net_call(0, HSN_DMR, 1500, 0x7F01));      /* FM OUT's lock shut */
     run(1800);
