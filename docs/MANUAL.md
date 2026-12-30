@@ -1754,7 +1754,10 @@ radio check pending**.
 
 ShackBox's own group: the AGC and the filter kept for each of LSB, USB, AM
 and FM, WFM stereo or mono, and the SSB transmit bandwidth. MONITOR (the
-transmit monitor level) is live; tones, offset and VOX say "not yet".
+transmit monitor level) is live. The line "Tones, offset, VOX" still says
+"not yet": the line is out of date (issue #202), all three work. The tones and
+the offset are in [FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout),
+VOX is on [the VOX key](#vox-the-vox-key).
 
 **Mic EQ** shapes the transmit microphone with a tone curve: **Flat** (off,
 no change), **Presence** (cuts the lows, lifts the 1.5-3 kHz presence) or
@@ -2403,8 +2406,8 @@ A tile that is a card app says **not installed** when its file is not in
 
 Each page goes back to its DIGITAL tile page, except CLOCK, which goes
 straight back to the main screen. The most used ones are also on MENU 3.
-OLIVIA, JS8, ARDOP, WINLINK, WL GW, PC TX, FIELD DAY and APPS have not run on a
-radio yet: treat them as coming (see their sections below). Anything on
+OLIVIA, JS8, ARDOP, WINLINK, WL GW, PC TX and FIELD DAY open on a radio, but
+have not been used there for real: treat them as coming (see their sections below). Anything on
 them that could transmit goes through the same transmit guard (Transmit OFF until you turn it on, and the Max TX Power ceiling: 100 % on a new install; set it to 1 % for the bench). All are open in this release, and most have never been measured on a radio: dummy load first.
 
 Most digital pages decode the receive audio as the speaker gets it, before
