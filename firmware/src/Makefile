@@ -1941,6 +1941,9 @@ export TEST_SRC_dtmf_tx := drivers/tx_guard.c
 # test_vmem_send: voice memory SEND on the AUDIO carrier, vmem.c stood in for
 TESTS += vmem_send
 export TEST_SRC_vmem_send := drivers/tx_guard.c
+# test_dv_send_open: dv_send.c with its switches as they ship, nothing called first
+TESTS += dv_send_open
+export TEST_SRC_dv_send_open := $(addprefix -U,$(TX_SWITCHES)) app/dv_send.c drivers/tx_guard.c
 # test_ardop_tx: ARDOP's frames on the AUDIO carrier, the library's session
 # stood in for
 TESTS += ardop_tx

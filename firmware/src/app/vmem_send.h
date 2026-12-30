@@ -56,6 +56,9 @@ int vmem_send_key(int slot);
 int vmem_send_poll(void);
 void vmem_send_stop(void);              /* STOP, or the page closed */
 int vmem_send_busy(void);               /* asked or on the air, until gen_tx has let go */
+/* the radio task, after dv_send_poll: in D-STAR the clip goes to the DV
+ * encoder in place of the microphone (dv_send.h, TXG_SRC_DVMEM's limits) */
+void vmem_send_dv_feed(void);
 int vmem_send_locked(void);             /* its bench switch (or the console) still locks it */
 /* the gui task: 1 if slot @slot holds received audio (not the
  * microphone's): SEND refuses it, TXG_LOCKED (47 CFR 97.113) */

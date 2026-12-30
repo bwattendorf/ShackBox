@@ -2863,6 +2863,9 @@ def main():
        "dv_reply_arm(): armed only with a touch (may(DVS_REPLY, 1))")
     ok(re.search(r"may\(DVS_MEM,\s*1\)", body(dvs, "dv_send_mem_start")) is not None,
        "dv_send_mem_start(): only with a touch (may(DVS_MEM, 1))")
+    ok(".unlocked = { DV_SEND_BENCH_MEM, DV_SEND_BENCH_REPLY }" in dvs, "dv_send.c: the switches hold from power-on, with no call")
+    ok(sorted(p.relative_to(root).as_posix() for p, s in files.items() if re.search(r"\bdv_send_mem_start\(", s) and "dv_send" not in p.name)
+       == ["app/vmem_send.c"], "dv_send_mem_start(): from VOICE MEM's SEND only")
     rp = body(dvs, "reply_poll")
     ok(all(w in rp for w in ("tx_guard_enabled()", "dv_send_locked(DVS_REPLY)", "radio.mode != RADIO_DV")),
        "reply_poll(): OFF with Transmit OFF, the lock and out of DV")

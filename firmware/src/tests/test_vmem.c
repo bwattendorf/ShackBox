@@ -755,7 +755,7 @@ static void test_send(void)
     CHECK_EQ(st().state, VM_IDLE);
     CHECK(has(st().note, "transmitting"));
     radio_tx.on = 0;
-    radio.mode = RADIO_DV;
+    radio.mode = RADIO_DMR;
     vmem_ask(VMW_SEND, 6);
     polls(2);
     CHECK(has(st().note, "DV"));

@@ -94,6 +94,7 @@ void vmem_status(struct vmem_status *out)
     memset(out, 0, sizeof *out);
     out->state = vm_state;
     out->slot = vm_slot;
+    out->play_total_ms = 3000;
     if (vm_rx_slot >= 0)
         out->ms[vm_rx_slot] = 3000;     /* mic[] 0: received audio */
     if (vm_mic_slot >= 0) {
@@ -110,6 +111,33 @@ int vmem_send_pcm(int16_t *out, int n)
         return 0;
     for (; k < n && clip_left > 0; k++, clip_left--)
         out[k] = (int16_t)(clip_left & 1 ? 8000 : -8000);
+    return k;
+}
+
+/* ---- dv_send.c stood in for (its own test: test_dv_send.c) */
+#include "../app/dv_send.h"
+static int dv_locked, dv_kind = -1, dv_starts, dv_stops, dv_room, dv_why;
+static uint32_t dv_total;
+static long dv_got;
+int dv_send_locked(int kind) { return kind != DVS_MEM || dv_locked; }
+int dv_send_busy(void) { return dv_kind; }
+void dv_send_stop(void) { dv_stops++; dv_kind = -1; }
+int dv_send_mem_start(uint32_t samples)
+{
+    if (dv_why != TXG_OK)
+        return dv_why;
+    dv_starts++;
+    dv_total = samples;
+    dv_kind = DVS_MEM;
+    return TXG_OK;
+}
+int dv_send_mem_put(const int16_t *pcm, int n)
+{
+    int k = 0;
+
+    for (; k < n && dv_room > 0; k++, dv_room--, dv_got++)
+        if (pcm[k] != ((3000L * 8 - dv_got) & 1 ? 8000 : -8000))        /* in order, none twice */
+            CHECK(0);
     return k;
 }
 
@@ -467,6 +495,77 @@ static void stopped(void)
     CHECK(!vmem_send_busy());
 }
 
+/* in D-STAR: the clip to dv_send.h, whole and in order; gen_tx never */
+static void in_dstar(void)
+{
+    int asked = asks;
+
+    vmem_send_poll();
+    radio_want_tx = -1;
+    radio.mode = RADIO_DV;
+    vm_mic_slot = 2;
+    vm_rx_slot = 4;
+    tx_guard_set_enabled(0);
+    CHECK_EQ(vmem_send_key(2), TXG_TX_OFF);
+    tx_guard_set_enabled(1);
+    tx_guard_operator();
+    CHECK_EQ(vmem_send_key(4), TXG_LOCKED);     /* received audio */
+    dv_locked = 1;
+    CHECK_EQ(vmem_send_key(2), TXG_LOCKED);
+    CHECK_EQ(vmem_send_locked(), 1);
+    dv_locked = 0;
+    CHECK_EQ(vmem_send_locked(), 0);
+    dv_kind = DVS_REPLY;                        /* a reply going out */
+    CHECK_EQ(vmem_send_key(2), TXG_LOCKED);
+    dv_kind = -1;
+    CHECK(!vmem_send_busy());
+
+    CHECK_EQ(vmem_send_key(2), TXG_OK);
+    CHECK_EQ(asked_what, VMW_SEND);
+    CHECK_EQ(vmem_send_poll(), TXG_OK);
+    CHECK_EQ(dv_starts, 0);                     /* not read yet */
+    vm_state = VM_SEND;
+    vm_slot = 2;
+    clip_left = 3000L * 8;
+    CHECK_EQ(vmem_send_poll(), TXG_OK);
+    CHECK_EQ(dv_starts, 1);
+    CHECK_EQ((int)dv_total, 3000 * 8);
+    CHECK(gen_tx_now() == 0 && !gen_tx_armed(GEN_TX_VMEM));
+    for (int i = 0; i < 1000 && dv_got < 3000L * 8; i++) {
+        dv_room += 37;                          /* the encoder takes some */
+        vmem_send_dv_feed();
+        CHECK(vmem_send_busy());
+    }
+    CHECK_EQ((int)dv_got, 3000 * 8);
+    dv_kind = -1;                               /* out */
+    CHECK_EQ(vmem_send_poll(), TXG_OK);
+    CHECK(!vmem_send_busy());
+    CHECK_EQ(asked_what, VMW_STOP);
+
+    CHECK_EQ(vmem_send_key(2), TXG_OK);         /* STOP on the air */
+    vm_state = VM_SEND;
+    vmem_send_poll();
+    vmem_send_stop();
+    CHECK_EQ(dv_stops, 1);
+    vmem_send_poll();
+    CHECK(!vmem_send_busy());
+
+    CHECK_EQ(vmem_send_key(2), TXG_OK);         /* Transmit OFF while it is read */
+    tx_guard_set_enabled(0);
+    vm_state = VM_SEND;
+    vmem_send_poll();
+    CHECK(!vmem_send_busy());
+    tx_guard_set_enabled(1);
+
+    dv_why = TXG_NO_MODE;                       /* refused at the start */
+    CHECK_EQ(vmem_send_key(2), TXG_OK);
+    vm_state = VM_SEND;
+    CHECK_EQ(vmem_send_poll(), TXG_NO_MODE);
+    CHECK(!vmem_send_busy());
+    CHECK_EQ(dv_starts, 2);
+    CHECK_EQ(asks, asked);                      /* nothing asked but through dv_send */
+}
+
 int main(void)
 {
     resampler();
@@ -475,5 +574,6 @@ int main(void)
     one_clip(8000L * VMEM_SECONDS);     /* the longest clip there is */
     at_the_start();
     stopped();
+    in_dstar();
     return check_done("test_vmem_send");
 }

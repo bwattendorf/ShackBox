@@ -32,10 +32,8 @@
  * not built and send nothing.
  *
  * The DV memory: up to DV_SEND_MEM_MAX_S of 8 kHz audio pushed by its
- * player (dv_send_mem_put) as it goes out. NOT WIRED: the voice
- * memories' player (app/vmem.c) is the voice memory send's work on
- * another branch (tx3); until it hands its clip here, nothing calls
- * dv_send_mem_start. */
+ * player (dv_send_mem_put) as it goes out: VOICE MEM's SEND in D-STAR
+ * (vmem_send.c). */
 #ifndef DV_SEND_H
 #define DV_SEND_H
 

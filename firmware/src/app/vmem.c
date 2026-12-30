@@ -338,8 +338,8 @@ static const char *send_refusal(void)
 {
     if (radio_tx.on)
         return "Not while transmitting";
-    if (RADIO_MODE_DV(radio.mode) || RADIO_MODE_FDV(radio.mode))   /* FreeDV shares the play ring (#107) */
-        return "Not in a DV mode";
+    if ((RADIO_MODE_DV(radio.mode) && radio.mode != RADIO_DV) || RADIO_MODE_FDV(radio.mode))
+        return "Not in this DV mode: D-STAR only";      /* (D-STAR: dv_send.h) */
     if (replay_playing())
         return "Not while instant replay plays";
     return 0;

@@ -6475,7 +6475,7 @@ enum str_id {
 #define STR_VMEM_SENDING_EN "Sending %d: %s of %s"
 #define STR_VMEM_SEND_BENCH_EN "SEND: locked (bench check first)"
 #define STR_VMEM_SEND_BUSY_EN "SEND: not now (something else is on the air, or the page's memory is not there)"
-#define STR_VMEM_SEND_MODE_EN "SEND: USB, LSB, AM or FM only"
+#define STR_VMEM_SEND_MODE_EN "SEND: USB, LSB, AM, FM or D-STAR only"
 #define STR_VMEM_MIC_EN "MIC"
 #define STR_VMEM_SRC_MIC_EN "MIC"
 #define STR_VMEM_SRC_RX_EN "RX"

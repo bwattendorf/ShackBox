@@ -40,7 +40,7 @@ static struct {
     uint32_t last_ms;
     int have_last;
     uint32_t now_ms;                    /* the poll's clock, as last given */
-} ds;
+} ds = { .unlocked = { DV_SEND_BENCH_MEM, DV_SEND_BENCH_REPLY } };     /* from power-on: dv_send_init has no caller but the tests */
 /* the send being made, DVS_*, -1 none: the gui task's, read by the voc task */
 static volatile int send_kind = -1;
 

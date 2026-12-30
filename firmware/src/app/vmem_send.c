@@ -1,6 +1,7 @@
 /* Voice memory SEND: see vmem_send.h */
 #include "FreeRTOS.h"
 #include "task.h"
+#include "dv_send.h"
 #include "gen_tx.h"
 #include "lib.h"
 #include "radio.h"
@@ -121,6 +122,7 @@ enum { S_IDLE, S_LOADING, S_ON };
 static struct {
     uint8_t st;
     uint8_t slot;
+    volatile uint8_t dv;                /* in D-STAR: dv_send.h's DV memory, not gen_tx */
     TickType_t at;                      /* asked */
 } s;
 
@@ -146,9 +148,15 @@ int vmem_send_key(int slot)
     vmem_status(&vs);
     if (vs.ms[slot] && !vs.mic[slot])
         return TXG_LOCKED;              /* received audio (97.113): the page says (vmem_send_rx_clip) */
-    why = gen_tx_arm(GEN_TX_VMEM);
-    if (why != TXG_OK)
-        return why;
+    s.dv = radio.mode == RADIO_DV;
+    if (s.dv) {
+        if (dv_send_locked(DVS_MEM) || dv_send_busy() >= 0)
+            return TXG_LOCKED;
+    } else {
+        why = gen_tx_arm(GEN_TX_VMEM);
+        if (why != TXG_OK)
+            return why;
+    }
     s.slot = (uint8_t)slot;
     s.at = xTaskGetTickCount();
     s.st = S_LOADING;
@@ -163,10 +171,11 @@ int vmem_send_poll(void)
 
     if (s.st == S_LOADING) {
         vmem_status(&vs);
-        if (!gen_tx_armed(GEN_TX_VMEM)) {
+        if (s.dv ? !tx_guard_enabled() || dv_send_locked(DVS_MEM) : !gen_tx_armed(GEN_TX_VMEM)) {
             over();                     /* locked or disarmed meanwhile */
         } else if (vs.state == VM_SEND && vs.slot == s.slot) {
-            why = gen_tx_start(&vmem_mode, radio.hz, radio.mode);
+            why = s.dv ? dv_send_mem_start(vs.play_total_ms * (DV_SEND_RATE / 1000))
+                       : gen_tx_start(&vmem_mode, radio.hz, radio.mode);
             if (why != TXG_OK) {
                 over();
                 return why;
@@ -176,7 +185,7 @@ int vmem_send_poll(void)
             over();                     /* not read, damaged or silent: vmem's note says */
             return VMEM_SEND_UNREADABLE;
         }
-    } else if (s.st == S_ON && gen_tx_now() != &vmem_mode) {
+    } else if (s.st == S_ON && (s.dv ? dv_send_busy() != DVS_MEM : gen_tx_now() != &vmem_mode)) {
         over();                         /* one SEND, one clip */
     }
     return TXG_OK;
@@ -186,6 +195,8 @@ void vmem_send_stop(void)
 {
     if (s.st == S_LOADING)
         over();
+    else if (s.st == S_ON && s.dv)
+        dv_send_stop();                 /* the same, by dv_send_poll */
     else if (s.st == S_ON)
         gen_tx_disarm(GEN_TX_VMEM);     /* gen_tx ends it at its next poll; vmem_send_poll the rest */
 }
@@ -207,5 +218,27 @@ int vmem_send_rx_clip(int slot)
 
 int vmem_send_locked(void)
 {
-    return gen_tx_locked(GEN_TX_VMEM);
+    return radio.mode == RADIO_DV ? dv_send_locked(DVS_MEM) : gen_tx_locked(GEN_TX_VMEM);
+}
+
+void vmem_send_dv_feed(void)
+{
+    static int16_t b[VMEM_CHUNK];
+    static int n, at;
+
+    if (!s.dv || dv_send_busy() != DVS_MEM) {
+        n = at = 0;                     /* nothing of this one into the next */
+        return;
+    }
+    for (;;) {
+        if (at >= n) {
+            n = vmem_send_pcm(b, VMEM_CHUNK);
+            at = 0;
+            if (n <= 0)
+                return;
+        }
+        at += dv_send_mem_put(b + at, n - at);
+        if (at < n)                     /* 256 ms ahead: the rest at the next poll */
+            return;
+    }
 }

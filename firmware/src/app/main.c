@@ -863,6 +863,7 @@ static void dsp_task(void *arg)
             gen_tx_poll();              /* the shared transmit path (gen_tx.h): moved on, fed, ended */
             sweep_poll();               /* the antenna sweep (sweep_tx.h): a step on, or its end */
             dv_send_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);    /* D-STAR's memory send, auto reply */
+            vmem_send_dv_feed();        /* the memory sent in D-STAR (vmem_send.h) */
             /* a code plug channel's frequency is not the VFO's (cp_tune.h),
              * nor where the hotspot's RF MODE AUTO has the radio (hs_tune.h) */
             if (radio.hz && ((tx_guard_cp_vfo() && !hotspot_tuned() && (s.hz != radio.hz || s.mode != radio.mode + 1)) || s.af != radio.volume ||
