@@ -467,6 +467,9 @@ part is locked by a one-line switch at 0 until its check below passes.
 | `DV_TX_BENCH_DMR`, `_YSF`, `_P25`, `_NXDN`, `_M17` | src/modes/dv_tx.h | `dvtx unlock dmr` (ysf, p25, nxdn, m17) | the PTT's (MIC) |
 | `DV_SEND_BENCH_REPLY` | src/app/dv_send.h | `dvtx unlock reply` | TXG_SRC_DVREPLY: 4 s, 10 an hour, 30 s apart |
 | `DV_SEND_BENCH_MEM` | src/app/dv_send.h | `dvtx unlock mem` | TXG_SRC_DVMEM: 22 s, 20 an hour, 5 s apart |
+| `DMR_RPT_TX_BENCHED` | src/modes/dmr_rptx.h | `dmrrpt unlock` | the PTT's (MIC, BT): DMR on a repeater channel, our time slot alone (DMR_REPEATER.md) |
+| `DPRS_TX_BENCHED` | src/app/dprs_tx.h | `dprs unlock` | none of its own: our position in the slow data of an over |
+| `XVERT_TX_BENCHED` | src/app/xvert_run.h | `xvert unlock` | every source while a transverter is on (TRANSVERTERS.md) |
 
 `dvtx` on the console lists each lock and, for each mode, what a PTT
 sends now. `dvtx lock X` locks again from anywhere.

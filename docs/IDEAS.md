@@ -2378,7 +2378,7 @@ Status: Planned.
 
 ### MeshCore messages through a Heltec board
 
-Status: Planned. Found 2026-12-27 in F4JGF's fork of Open705; the comparison and the exact
+Status: PC-tested, radio check pending (2026-12-29, the MESHCORE page, [MESHCORE.md](MESHCORE.md)). Found 2026-12-27 in F4JGF's fork of Open705; the comparison and the exact
 steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md), section 5.
 
 A Heltec V3 board runs MeshCore's own companion firmware with Wi-Fi, and
