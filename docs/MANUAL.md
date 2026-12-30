@@ -4551,7 +4551,10 @@ stock IC-705's.
   each D-STAR transmission carries your GPS position in its slow data, first
   after about one second, then every ten. Gateways that pass D-PRS on put
   you on the public APRS map, so anyone can see where you are.
-- It needs a GPS fix: without one nothing is added. The symbol and comment
+- It needs a good GPS fix: 3D, from five satellites or more (with fewer the
+  place can be many kilometres off). The last good one is used for up to 30
+  seconds. Without one nothing is added and the row says "ON: no good GPS
+  fix". The APRS beacon needs a good fix too. The symbol and comment
   are those of the APRS beacon. The radio never transmits by itself for this,
   and never adds your position to a hotspot caller's transmission.
 - Hold the PTT for about two seconds or more: a shorter over ends before

@@ -178,6 +178,9 @@ static void reset(void)
     gps.on = gps.fix = 1;
     gps.lat_e6 = 42350000;              /* 42.35 N, 71.0667 W: Boston, made up */
     gps.lon_e6 = -71066667;
+    gps.fix_type = 3;
+    gps.sats = 9;
+    gps_place_step(&gps, 0);
     tx_guard_init();
     tx_guard_set_enabled(1);
     tx_guard_operator();
@@ -245,14 +248,17 @@ static void refusals(void)
     CHECK_EQ(aprs_tx_beacon(), TXG_LOCKED);     /* no call */
     CHECK(aprs_tx_status(t, sizeof t) && has(t, "no call"));
     memcpy(set.ft8_call, "K1ABC", 6);
-    gps.fix = 0;
+    gps.fix_type = 2;                           /* 2D: it can be far off */
+    gps_place_step(&gps, 1000);
     CHECK_EQ(aprs_tx_beacon(), TXG_LOCKED);     /* no position */
     CHECK(aprs_tx_status(t, sizeof t) && has(t, "no GPS position"));
-    gps.fix = 1;
+    gps.fix_type = 3;
     gps.lat_e6 = gps.lon_e6 = 0;
+    gps_place_step(&gps, 2000);
     CHECK_EQ(aprs_tx_beacon(), TXG_LOCKED);     /* 0, 0: no fix really */
     gps.lat_e6 = 42350000;
     gps.lon_e6 = -71066667;
+    gps_place_step(&gps, 3000);
     radio.mode = RADIO_USB;
     CHECK_EQ(aprs_tx_beacon(), TXG_NO_MODE);
     CHECK(aprs_tx_status(t, sizeof t) && has(t, "FM only"));
