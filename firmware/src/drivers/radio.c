@@ -316,12 +316,13 @@ static void bt_audio_words(void)
 {
     int src = tx_audio_src >= 0 ? tx_audio_src : ptt_src >= 0 ? ptt_src : bt.audio ? 2 : 0;
     int out = radio_audio_out ? radio_audio_out : bt.audio ? 2 : 1;
+    int all = src | ssb_rx_isb_bits(radio.mode, dsp_from_sd);   /* ISB's transmitter, once unlocked (ssb_rx.h) */
 
     if (!bt.audio && out == 2)
         out = 1;                        /* no headset: not silence */
-    if (src != bt_src_sent) {
-        cmd(0x7B000000u | (uint32_t)src);
-        bt_src_sent = src;
+    if (all != bt_src_sent) {
+        cmd(0x7B000000u | (uint32_t)all);
+        bt_src_sent = all;
         LOGI("TX audio from the %s", src == 4 ? "ARM" : src == 3 ? "USB codec (PC)"
              : src ? "Bluetooth headset" : "microphone");
     }
@@ -1095,7 +1096,7 @@ static void filter_words(int mode, int f)
     if (ssb_rx_active(mode, dsp_from_sd)) {
         /* DSB or ISB chosen (QUICK MENU): their passband and our SHARC
            program's mode code for them in place of the sideband's
-           (ssb_rx.h; DSB transmits DSB, ISB is receive only: tx_guard) */
+           (ssb_rx.h; DSB transmits DSB, ISB is locked: tx_guard) */
         w = ssb_rx_passband_word(mode, dsp_from_sd);
         code = ssb_rx_code_word(mode, dsp_from_sd, code);
     }

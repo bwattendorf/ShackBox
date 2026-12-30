@@ -405,7 +405,7 @@ static void command(int w)
     board_codec(w & 0xFFFF);    /* ours, debugging: a codec register */
   else if (top == 0x7B) {       /* ours: the transmit audio's source */
     tx_src = w & 7;
-    tx_source(tx_src);
+    tx_source(w & 0xFF);        /* and ISB's bits (tx.h) */
   } else if (top == 0x74)
     tx_force(w);                /* ours, a test (tx.h) */
   else if (top == 0x75)
@@ -774,9 +774,11 @@ int main(void)
 
       if (loopback && !transmitting)
         xi = xq = 0.0f;           /* made above, for the receiver */
-      else
+      else {
+        tx_other((float)buf_u[mic_at + 1] * (1.0f / 2147483648.0f));    /* ISB's: the PC's sound */
         tx_frame(transmitting, setup.mode,
                  (float)src_word() * (src_gain() / 2147483648.0f), &xi, &xq);
+      }
       buf_x[wr & (NBUF_X - 1)] = to_word(clamp(xi));
       buf_x[(wr + 1) & (NBUF_X - 1)] = to_word(clamp(xq));
     }

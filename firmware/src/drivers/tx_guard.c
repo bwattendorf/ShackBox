@@ -28,7 +28,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_RX_PAGE] = "a receive-only page is open",
     [TXG_BATTERY] = "the battery is empty (no DC)",
     [TXG_BENCH_4M] = "4 m: not bench-checked yet",
-    [TXG_DSB_DATA] = "DSB: voice only (data in SSB)",
+    [TXG_DSB_DATA] = "DSB/ISB: voice only (data in SSB)",
     [TXG_TX_FREQ] = "no usable TX frequency (duplex/dTX/SPLIT)",
     [TXG_BUSY] = "busy channel",
     [TXG_VOX_MODE] = "VOX: voice modes only",
@@ -1904,7 +1904,7 @@ static int key_why(int src, uint32_t hz, int mode, int digital, uint32_t id, int
               : hold != TXG_HOLD_NONE ? TXG_REGION
               : card_work || leaving || switching_off ? TXG_CARD_WORK    /* an online update at work, or the program ending */
               : test_fpga && !test_fpga_ok ? TXG_TEST_FPGA
-              : tx_guard_rx_only_mode(mode) ? TXG_RX_ONLY       /* ISB: receive only */
+              : tx_guard_rx_only_mode(mode) ? TXG_RX_ONLY       /* ISB while locked: receive only */
               : digital && tx_guard_dsb_mode(mode) ? TXG_DSB_DATA   /* DSB: voice only */
               : rx_page ? TXG_RX_PAGE                           /* POCSAG, AIS, dPMR: receive only */
               : chan != TXG_OK ? chan                             /* a code plug channel (tx_guard.h) */

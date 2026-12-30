@@ -312,6 +312,7 @@ enum str_id {
     STR_MENU_SSB_RX,
     STR_MENU_ISB_LISTEN,
     STR_MENU_ISB_BOTH,
+    STR_MENU_ISB_OTHER,
     STR_MENU_SSB_RX_NEEDS_DSP,
     STR_MENU_SSB_RX_NOT_KEYED,
     STR_MENU_SSB_RX_ONLY_SSB,
@@ -4266,7 +4267,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2944
+#define STR_N_BASE 2945
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4576,6 +4577,7 @@ enum str_id {
 #define STR_MENU_SSB_RX_EN "SSB RX"
 #define STR_MENU_ISB_LISTEN_EN "ISB Listen"
 #define STR_MENU_ISB_BOTH_EN "Both"
+#define STR_MENU_ISB_OTHER_EN "ISB Other Side"
 #define STR_MENU_SSB_RX_NEEDS_DSP_EN "DSB/ISB: needs ShackBox's\nDSP program (DSPPROG.BIN)"
 #define STR_MENU_SSB_RX_NOT_KEYED_EN "Not while transmitting"
 #define STR_MENU_SSB_RX_ONLY_SSB_EN "DSB/ISB: in LSB or USB only"
@@ -8834,6 +8836,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_SSB_RX",
     "MENU_ISB_LISTEN",
     "MENU_ISB_BOTH",
+    "MENU_ISB_OTHER",
     "MENU_SSB_RX_NEEDS_DSP",
     "MENU_SSB_RX_NOT_KEYED",
     "MENU_SSB_RX_ONLY_SSB",

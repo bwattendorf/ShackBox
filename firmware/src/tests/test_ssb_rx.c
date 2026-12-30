@@ -200,7 +200,7 @@ static void refusal(void)
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, hz, RADIO_USB, 0), TXG_TX_OFF);
     tx_guard_set_enabled(1);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, hz, RADIO_USB, 1), TXG_DSB_DATA);
-    CHECK_STR(tx_guard_why_text(TXG_DSB_DATA), "DSB: voice only (data in SSB)");
+    CHECK_STR(tx_guard_why_text(TXG_DSB_DATA), "DSB/ISB: voice only (data in SSB)");
     CHECK_EQ(ssb_rx_set(SSBRX_ISB, -1, 1), 0);
     /* the note on the screen says why */
     {
@@ -229,6 +229,51 @@ static void refusal(void)
     tx_guard_operator();                /* (a hand) */
     CHECK(!tx_guard_rx_only());
     CHECK(!tx_guard_dsb());
+}
+
+/* ISB's lock (ISB_TX_BENCHED 0): locked at every start, no word for the
+ * SHARC; unlocked it has DSB's rules (both sides counted, voice only) */
+static void isb_lock(void)
+{
+    int32_t lo, hi;
+
+    CHECK_EQ(fresh_key(SSBRX_ISB, TXG_SRC_MIC, MHZ(14.2), RADIO_USB, 0), TXG_RX_ONLY);
+    CHECK_EQ(ISB_TX_BENCHED, 0);
+    CHECK(ssb_rx_isb_locked());
+    CHECK_EQ(ssb_rx_set_other(1), 0);
+    CHECK_EQ(ssb_rx_isb_bits(RADIO_USB, 1), 0);
+    CHECK_EQ(ssb_rx_isb_unlock(1), 0);
+    CHECK(!tx_guard_rx_only() && tx_guard_dsb());
+    CHECK_EQ(ssb_rx_isb_bits(RADIO_USB, 1), 0x28);
+    CHECK_EQ(ssb_rx_isb_bits(RADIO_LSB, 1), 0x38);
+    CHECK_EQ(ssb_rx_isb_bits(RADIO_LSB, 0), 0);         /* stock's SHARC program */
+    CHECK_EQ(ssb_rx_isb_bits(RADIO_CW, 1), 0);
+    CHECK_EQ(ssb_rx_touch(SSBRX_ROW_OTHER, 1), 0);
+    CHECK_EQ(ssb_rx_isb_bits(RADIO_USB, 1), 0x20);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.2), RADIO_USB, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, MHZ(14.2), RADIO_USB, 1), TXG_DSB_DATA);
+    CHECK_EQ(tx_guard_emission(RADIO_USB, 0, MHZ(144.2), &lo, &hi), 0);
+    CHECK_EQ(lo, -3000);
+    CHECK_EQ(hi, 3000);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(144.0010), RADIO_USB, 0), TXG_OUT_OF_BAND);
+    /* nothing changes while keyed */
+    tx_guard_keyed(1);
+    CHECK_EQ(ssb_rx_isb_unlock(0), -1);
+    CHECK_EQ(ssb_rx_set_other(1), -1);
+    CHECK(!ssb_rx_isb_locked() && !ssb_rx_other());
+    tx_guard_keyed(0);
+    /* SSB and DSB: no ISB word, unlocked or not; locked again: refused at once */
+    CHECK_EQ(ssb_rx_set(SSBRX_DSB, -1, 1), 0);
+    CHECK_EQ(ssb_rx_isb_bits(RADIO_USB, 1), 0);
+    CHECK_EQ(ssb_rx_set(SSBRX_SSB, -1, 1), 0);
+    CHECK_EQ(ssb_rx_isb_bits(RADIO_USB, 1), 0);
+    CHECK_EQ(ssb_rx_set(SSBRX_ISB, -1, 1), 0);
+    CHECK_EQ(ssb_rx_isb_unlock(0), 0);
+    CHECK(tx_guard_rx_only() && !tx_guard_dsb());
+    CHECK_EQ(ssb_rx_isb_bits(RADIO_USB, 1), 0);
+    ssb_rx_isb_unlock(1);
+    ssb_rx_init();
+    CHECK(ssb_rx_isb_locked() && !tx_guard_rx_only() && !tx_guard_dsb());
 }
 
 /* DSB's emission: the TBW's 300..2700 Hz either side of the carrier,
@@ -394,6 +439,7 @@ int main(void)
     words();
     passbands();
     refusal();
+    isb_lock();
     dsb_edges();
     wide_edges();
     return check_done("test_ssb_rx");

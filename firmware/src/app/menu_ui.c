@@ -2536,6 +2536,11 @@ static int quick_ssb_row(int i, const char **name, char *t, int size)
         lv_snprintf(t, size, "%s", how[ssb_rx_how()]);
         return !dsp_from_sd;
     }
+    if (i == SSBRX_ROW_OTHER) {
+        *name = tr(STR_MENU_ISB_OTHER);
+        lv_snprintf(t, size, "%s", ssb_rx_other() ? "PC" : tr(STR_BT_OFF_2));
+        return !dsp_from_sd || ssb_rx_how() != SSBRX_ISB;
+    }
     *name = tr(STR_MENU_ISB_LISTEN);
     lv_snprintf(t, size, "%s", l == SSBRX_UPPER ? "USB" : l == SSBRX_LOWER ? "LSB" : tr(STR_MENU_ISB_BOTH));
     return !dsp_from_sd || ssb_rx_how() != SSBRX_ISB;
@@ -2557,8 +2562,8 @@ static void quick_ssb_open(int i)
         return;
     }
     radio_want_passband = 1;            /* radio_poll(): the filter's words, with DSB's or ISB's */
-    LOGI("SSB RX %d, ISB listen %d (QUICK)", ssb_rx_how(), ssb_rx_listen());
-    if (i == SSBRX_ROW_RX && ssb_rx_how() != SSBRX_SSB)
+    LOGI("SSB RX %d, ISB listen %d, other side %d (QUICK)", ssb_rx_how(), ssb_rx_listen(), ssb_rx_other());
+    if (i != SSBRX_ROW_LISTEN && tx_guard_rx_only())    /* ISB while locked; DSB transmits */
         menu_ui_note(tr(STR_MENU_SSB_RX_RX_ONLY));
 }
 

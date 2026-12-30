@@ -16,10 +16,13 @@
  * the TBW's passband on both sides of a suppressed carrier, at SSB's PEP,
  * COMP and ALC as SSB's): what is heard is what is sent. tx_guard then
  * counts LSB and USB's emission +-3 kHz on every band and refuses the
- * data modes (TXG_DSB_DATA: voice only). ISB is RECEIVE ONLY: while it is
- * chosen tx_guard refuses every keying in LSB and USB (TXG_RX_ONLY),
- * whoever keys; the SHARC's transmitter makes nothing in its codes
- * anyway (src/dsp/tx.c). The choice needs our SHARC program (stock's
+ * data modes (TXG_DSB_DATA: voice only). ISB transmits ISB (#65): the
+ * voice on the mode's own sideband (USB the upper, LSB the lower), the
+ * PC's USB sound on the other when ISB Other Side says so, else silence;
+ * tx_guard's rules are DSB's. It is LOCKED (ISB_TX_BENCHED 0) until its
+ * dummy-load check: then tx_guard refuses every keying in LSB and USB
+ * while it is chosen (TXG_RX_ONLY), whoever keys, and the SHARC's
+ * transmitter makes nothing in its codes (src/dsp/tx.c). The choice needs our SHARC program (stock's
  * has no such receiver), is not saved (SSB at every start), and is not
  * taken while the transmitter is keyed.
  *
@@ -70,10 +73,26 @@ const char *ssb_rx_name(int mode, int ours);
  *   SSBRX_ROW_RX      SSB RX: SSB -> DSB -> ISB -> SSB
  *   SSBRX_ROW_LISTEN  ISB Listen: Both -> USB -> LSB -> Both (kept for
  *                     ISB whatever is chosen)
+ *   SSBRX_ROW_OTHER   ISB Other Side: Off -> PC -> Off
  * 0 done (the caller then has the words sent again), -1 refused as
  * ssb_rx_set refuses */
-enum { SSBRX_ROW_RX, SSBRX_ROW_LISTEN, SSBRX_ROWS };
+enum { SSBRX_ROW_RX, SSBRX_ROW_LISTEN, SSBRX_ROW_OTHER, SSBRX_ROWS };
 int ssb_rx_touch(int row, int ours);
+/* ISB transmit's lock. ISB_TX_BENCHED 0: not yet measured into a dummy
+ * load (docs/DSB_ISB.md): locked at every start; the USB console's "isb
+ * unlock" opens it for the bench, not saved. -1: not while keyed */
+#ifndef ISB_TX_BENCHED
+#define ISB_TX_BENCHED 0
+#endif
+int ssb_rx_isb_locked(void);
+int ssb_rx_isb_unlock(int on);
+/* what ISB's other sideband sends: 0 nothing, 1 the PC's USB sound (0 at
+ * every start). -1: not while keyed */
+int ssb_rx_other(void);
+int ssb_rx_set_other(int pc);
+/* the SHARC's 7B word's bits 3..5 (src/dsp/tx.h) for @mode: 0 unless ISB is
+ * chosen, unlocked and active */
+int ssb_rx_isb_bits(int mode, int ours);
 /* the power-on state: SSB, both; tx_guard's ISB refusal and DSB rules let go */
 void ssb_rx_init(void);
 

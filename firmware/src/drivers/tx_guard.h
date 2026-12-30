@@ -704,8 +704,9 @@ int tx_guard_test_fpga_allow(int yes);
 int tx_guard_test_fpga_state(void);     /* TXG_FPGA_* */
 
 /* The receive-only mode: ISB, chosen inside LSB and USB
- * (drivers/ssb_rx.h, docs/DSB_ISB.md), transmits nothing. While it is
- * chosen every keying in LSB and USB is refused, TXG_RX_ONLY, whoever
+ * (drivers/ssb_rx.h, docs/DSB_ISB.md), transmits nothing while it is
+ * locked (ISB_TX_BENCHED 0); unlocked it has DSB's rules below. While
+ * this is set every keying in LSB and USB is refused, TXG_RX_ONLY, whoever
  * keys (the PTTs, the console, FT8 and every automatic source), after
  * Transmit OFF, the region hold and the test FPGA; the other modes as
  * before. The radio task cuts a transmission in LSB or USB once it is set

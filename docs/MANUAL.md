@@ -370,7 +370,7 @@ These hold for every transmission, whatever page started it:
 - **Receive-only pages.** While pages such as POCSAG, AIS, dPMR or ISB
   receive are open, every keying is refused ("TX refused: a receive-only
   page is open", or "mode is receive only (ISB)"). DSB transmits DSB, voice
-  only ("DSB: voice only (data in SSB)" for the data modes).
+  only ("DSB/ISB: voice only (data in SSB)" for the data modes).
 - **Another FPGA design than this release's.** Stock's FPGA and the
   release's own `FPGATEST.BIN` (known by its SHA-256) transmit. On any
   other `FPGATEST.BIN` the status bar says TEST FPGA and every keying is
@@ -4493,6 +4493,7 @@ MENU** (press QUICK) in LSB or USB:
 |---|---|
 | SSB RX | SSB (as normal), DSB, ISB |
 | ISB Listen | Both, USB, LSB: what ISB plays |
+| ISB Other Side | Off, PC: what ISB sends beside your voice (locked, see below) |
 
 - **DSB:** both sides of a suppressed carrier, demodulated together. Tune
   to the carrier, as for AM.
@@ -4504,8 +4505,11 @@ MENU** (press QUICK) in LSB or USB:
 - **Transmit:** DSB sends DSB (both sides, suppressed carrier, SSB's TX
   bandwidth on each side, SSB's peak power), voice only; refused within
   3 kHz of a band edge. Checked on the bench 2026-12-24: both sidebands
-  equal, carrier 51 dB down, refused near the band edge. ISB is receive only: every
-  keying is refused while it is chosen ("mode is receive only (ISB)").
+  equal, carrier 51 dB down, refused near the band edge.
+- **ISB transmit is built but locked until its check into a dummy load:**
+  every keying is refused while ISB is chosen ("mode is receive only
+  (ISB)"). Once unlocked it puts your voice on the mode's own sideband and
+  the computer's USB sound, or nothing, on the other, at SSB's peak power.
 - It needs ShackBox's `DSPPROG.BIN`; otherwise the rows are greyed.
 
 Status: **PC-tested, radio check pending**.

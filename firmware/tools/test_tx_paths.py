@@ -1945,7 +1945,27 @@ def main():
         if rel not in ("drivers/ssb_rx.c", "app/menu_ui.c") and "sim" not in p.parts:
             ok(not re.search(r"\bssb_rx_set\(", s), "%s chooses DSB/ISB (the QUICK MENU only)" % rel)
     dsp_tx = strip_comments((root / "dsp/tx.c").read_text())
-    ok(not re.search(r"\bRX_ISB\w*", dsp_tx), "dsp/tx.c has a case for ISB (it must make nothing)")
+    # ISB (#65): locked in three places: tx_guard's refusal, no 7B bits, and the SHARC's own
+    ok(re.search(r"case\s+RX_ISB_L\s*:\s*if\s*\(isb\)\s*isb_run\(a,\s*&zi,\s*&zq\)\s*;\s*break\s*;", dsp_tx) is not None
+       and re.search(r"isb\s*=\s*isb_ok\s*&&\s*!force\s*&&\s*mode\s*>=\s*RX_ISB\s*&&\s*mode\s*<=\s*RX_ISB_L\s*;", dsp_tx) is not None
+       and len(re.findall(r"\bisb_ok\s*=", dsp_tx)) == 1 and len(re.findall(r"\bisb_run\(", dsp_tx)) == 2,
+       "dsp/tx.c: ISB makes nothing unless the 7B word's bit 5 let it at the key-up")
+    ok(re.search(r"lim_run\(zi,\s*zq\)\s*;\s*\}", body(dsp_tx, "isb_run")) is not None, "dsp/tx.c: ISB's sum through the limiter, last")
+    ok("#define ISB_TX_BENCHED 0" in (root / "drivers/ssb_rx.h").read_text(), "drivers/ssb_rx.h: ISB transmit waits for the dummy load")
+    ok(re.search(r"isb_open\s*=\s*ISB_TX_BENCHED", body(sr, "ssb_rx_init")) is not None and len(re.findall(r"\bisb_open\s*=", sr)) == 3,
+       "ssb_rx.c: locked at every start; opened by ssb_rx_isb_unlock only")
+    ok(re.search(r"if\s*\(isb_open\)\s*\{\s*tx_guard_set_dsb\(1\)\s*;\s*tx_guard_set_rx_only\(0\)\s*;\s*\}\s*else\s*\{\s*tx_guard_set_dsb\(0\)", isb_b) is not None,
+       "ssb_rx_set(): ISB unlocked: both sides counted, then the refusal let go; locked: refused")
+    ok(re.match(r"\s*\{?\s*if\s*\(!isb_open\s*\|\|\s*how\s*!=\s*SSBRX_ISB\s*\|\|\s*!ssb_rx_active\(mode,\s*ours\)\)\s*return\s+0\s*;", body(sr, "ssb_rx_isb_bits")) is not None,
+       "ssb_rx_isb_bits(): none while locked")
+    for fn in ("ssb_rx_isb_unlock", "ssb_rx_set_other"):
+        ok(re.match(r"\s*\{?\s*if\s*\(tx_guard_keyed_now\(\)\)\s*return\s*-1\s*;", body(sr, fn)) is not None, fn + "(): not while keyed")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("drivers/ssb_rx.c", "app/ui_cmd.c"):
+            ok(not re.search(r"\bssb_rx_isb_unlock\(", s), "%s unlocks ISB transmit (the console only)" % rel)
+    ci = body(strip_comments((root / "app/ui_cmd.c").read_text()), "cmd_isb")
+    ok(0 <= ci.find("remote_local()") < ci.find("ssb_rx_isb_unlock("), "the console's isb unlock: over USB only")
     # DSB (#115): USB's modulator, its real part (Q = 0) before the limiter
     ok(re.search(r"case\s+RX_LSB\s*:\s*case\s+RX_DSB\s*:", dsp_tx) is not None
        and re.search(r"if\s*\(\s*mode_now\s*==\s*RX_DSB\s*\)\s*zq\s*=\s*0\.0f\s*;\s*lim_run\(&zi,\s*&zq\)\s*;",
@@ -3457,11 +3477,13 @@ def main():
     #    SHARC program alone (dsp_from_sd), at key-up and when they change
     ssb = re.search(r"case RX_USB:\s*case RX_LSB:(.*?)break;", dsp_tx, re.S)
     ssb = ssb.group(1) if ssb else ""
-    i_comp, i_lim = ssb.find("compress("), ssb.find("lim_run(")
+    i_comp, i_lim = ssb.find("speech("), ssb.find("lim_run(")
     ok(0 <= i_comp < ssb.find("lp_run(") and i_comp < i_lim,
        "dsp/tx.c SSB: COMP before the TBW's filter and the limiter")
-    ok(re.search(r"else if\s*\(from_mic\)\s*\{\s*a\s*=\s*txeq_run\(a\);[^\n]*\s*if\s*\(comp_on\)\s*a\s*=\s*compress\(a\);[^}]*\}", ssb)
-       is not None and ssb.count("compress(") == 1 and dsp_tx.count("txeq_run(") == 1,
+    ok(re.search(r"else if\s*\(from_mic\)\s*a\s*=\s*speech\(a\);", ssb) is not None
+       and re.search(r"if\s*\(from_mic\)\s*a\s*=\s*speech\(a\);", body(dsp_tx, "isb_run")) is not None
+       and re.search(r"a\s*=\s*txeq_run\(a\);\s*return\s+comp_on\s*\?\s*compress\(a\)\s*:\s*a;", body(dsp_tx, "speech")) is not None
+       and dsp_tx.count("speech(") == 3 and dsp_tx.count("txeq_run(") == 1,
        "dsp/tx.c SSB: the equaliser (#165), then COMP, on the microphone's audio only")
     ok(re.search(r"2\.0f \* peak \*", ssb) is not None, "dsp/tx.c SSB: scaled to the ALC's peak")
     am = re.search(r"case RX_AM:(.*?)break;", dsp_tx, re.S)
@@ -3477,7 +3499,7 @@ def main():
     ok(re.search(r"from_mic\s*=\s*0\s*;", aud) is not None and aud.find("from_mic = 0") < aud.find("test == 1") and
        re.search(r"from_mic\s*=\s*!data_src\s*;", aud) is not None,
        "dsp/tx.c audio(): from_mic only for the microphone (not the test signals, not the ARM's sound)")
-    ok(len(re.findall(r"\bcompress\(", dsp_tx)) == 2, "dsp/tx.c: COMP in SSB alone")
+    ok(len(re.findall(r"\bcompress\(", dsp_tx)) == 2, "dsp/tx.c: COMP in SSB, DSB and ISB alone (speech())")
     ok(re.search(r"if\s*\(g < 1\.0f\)\s*g\s*=\s*1\.0f;", body(dsp_tx, "compress")) is not None,
        "dsp/tx.c compress(): COMP's gain never under 1 (not a gate)")
     dmain = strip_comments((root / "dsp/main.c").read_text())

@@ -200,6 +200,7 @@ MENU_NOTHING_FOR_THIS_MODE=Rien pour ce mode encore
 MENU_SSB_RX=SSB RX
 MENU_ISB_LISTEN=Écoute ISB
 MENU_ISB_BOTH=Les deux
+MENU_ISB_OTHER=ISB autre bande
 MENU_SSB_RX_NEEDS_DSP=DSB/ISB : nécessite le programme\nDSP de ShackBox (DSPPROG.BIN)
 MENU_SSB_RX_NOT_KEYED=Pas pendant l'émission
 MENU_SSB_RX_ONLY_SSB=DSB/ISB : en LSB ou USB seulement

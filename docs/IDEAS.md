@@ -478,6 +478,8 @@ Status: In progress.
   jack, upper in one ear and lower in the other. Software only, but transmit
   takes twice the bandwidth of SSB, so mind busy bands. Only after SSB
   transmit, power control and the SWR cutoff are bench-tested.
+  2026-12-30: ISB transmit built and tested on the PC (voice on one
+  sideband, the computer's sound on the other), locked until the dummy load.
 
 ### Automatic UTC offset
 

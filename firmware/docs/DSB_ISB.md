@@ -1,8 +1,8 @@
-# DSB and ISB receive
+# DSB and ISB
 
 ShackBox receives two more kinds of suppressed-carrier AM besides USB and
 LSB. DSB also transmits (DSB-SC, #115; bench check pending, below); ISB
-is **receive only**: every keying is refused while it is chosen.
+transmit is built but **locked**: every keying is refused while it is chosen.
 
 - **DSB**, double sideband, suppressed carrier: the same audio on both
   sides of a carrier that is not sent. Heard on an SSB receiver it is
@@ -23,6 +23,7 @@ choice inside SSB, on the **QUICK MENU** in LSB or USB (the QUICK key):
 |---|---|
 | SSB RX | SSB (as before), DSB, ISB |
 | ISB Listen | Both, USB, LSB: what ISB plays (see "Stereo") |
+| ISB Other Side | Off, PC: what ISB transmits beside your voice (locked, below) |
 
 The mode chip then shows DSB, ISB (both sides), ISB-U or ISB-L in place
 of USB/LSB. LSB and USB behave the same in DSB and ISB (the sideband no
@@ -71,7 +72,7 @@ tx_guard (`drivers/tx_guard.h`, `tx_guard_set_dsb`):
   3 kHz of a band edge is refused ("outside the amateur band"), on HF as
   for SSB, on 6 m and up where USB alone would go;
 - the data modes are refused in DSB (FT8, WSPR, PSK, the ARM's sound and
-  every other `digital` request: "DSB: voice only (data in SSB)",
+  every other `digital` request: "DSB/ISB: voice only (data in SSB)",
   `TXG_DSB_DATA`): their frequencies assume one sideband, and a mirror
   image 2 x the audio away would land on other stations;
 - everything else as SSB: Transmit, the power ceiling, the SWR trip, the
@@ -79,15 +80,28 @@ tx_guard (`drivers/tx_guard.h`, `tx_guard_set_dsb`):
   any mode (it keeps the whole emission inside the band); DSB is phone,
   to be used where SSB and AM are.
 
-**ISB: not offered.** While ISB is chosen, **every** keying in LSB and
-USB is refused, whoever keys (microphone PTT, Bluetooth PTT, the
-console's `tx on`, FT8 and every automatic source), with the note "mode
-is receive only (ISB)" (tx_guard's `TXG_RX_ONLY`). A transmission under
-way is cut if it is chosen meanwhile (it cannot be: the QUICK rows refuse
-while keyed; the cut is the second line). The other modes transmit as
-before. The SHARC's transmitter makes nothing in the ISB mode codes
-either (`src/dsp/tx.c`, its `default:` case). ISB transmit would need two
-audio sources and its own bench test.
+**ISB: built, LOCKED until its bench check** (#65, `ISB_TX_BENCHED` 0,
+src/drivers/ssb_rx.h). What it sends:
+
+- your voice on the mode's own sideband: the upper in USB, the lower in
+  LSB, with TX EQ and COMP as in SSB;
+- on the other sideband, **ISB Other Side** says: Off, nothing (it is then
+  SSB); PC, what the computer plays into the radio's USB sound card.
+  Anything the PC plays goes out, so turn its notification sounds off;
+- with both, each sideband at half the voltage (6 dB down on SSB's), so the
+  peak power is SSB's. The limiter holds the sum.
+
+The TBW's passband on each side, voice only (`TXG_DSB_DATA`), counted
++-3 kHz at the band edges as DSB. No CESSB, no wide TBW.
+
+While it is locked, **every** keying in LSB and USB with ISB chosen is
+refused, whoever keys, with the note "mode is receive only (ISB)"
+(tx_guard's `TXG_RX_ONLY`), and a transmission under way is cut. The SHARC
+has its own lock: its transmitter makes nothing in the ISB codes unless the
+7B word's bit 5 is set at the key-up, and `ssb_rx_isb_bits()` never sets it
+while locked. The console's `isb unlock` (USB only, not saved) opens it for
+the bench; `isb` says how it stands; `isb pc` and `isb off` set the other
+side.
 
 Tested by `src/tests/test_tx_guard.c` and `src/tests/test_ssb_rx.c`
 (ISB: every source refused, the other modes not; DSB: voice allowed,
@@ -101,6 +115,22 @@ tinySA through the 50 dB attenuator, RBW 200 Hz): USB with DSB chosen,
 within 0.5 dB, the carrier's spot at least 40 dB under them, nothing
 beyond +-3.5 kHz within 40 dB; then speech, the -26 dB width about
 5.4 kHz (MID).
+
+
+Bench check before `ISB_TX_BENCHED` becomes 1 (Bruce there, dummy load, 1 %,
+the tinySA through the 50 dB attenuator, RBW 200 Hz, HF):
+
+1. Locked: PTT with ISB chosen is refused.
+2. `isb unlock`, USB, Other Side Off, `dsp w 7E017FFF`: one line at +1 kHz;
+   -1 kHz and the carrier at least 40 dB under it.
+3. LSB: the same at -1 kHz.
+4. USB, Other Side PC, the PC playing 1.7 kHz: +1 kHz and -1.7 kHz, neither
+   sideband's tone within 40 dB on the other side; nothing beyond +-3.5 kHz
+   within 40 dB; the peak power no more than step 2's.
+5. The DSP's load while it sends (`frame_max`): under 5120 cycles a frame
+   with TX EQ and COMP on. The PC cannot count this.
+6. Speech and music on the two sides, on a second receiver in USB, then
+   LSB: each heard alone.
 
 ## How it works
 

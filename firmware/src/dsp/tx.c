@@ -33,6 +33,15 @@
      carrier (the passband starts at lo). A full-scale tone's |z| is the
      peak, as SSB's, so DSB's PEP is SSB's; COMP and the limiter as SSB's.
      The IF real: the spectrum's inversion does not matter to it.
+   - ISB (ShackBox, #65; the codes RX_ISB, only while the 7B word's bit 5
+     says the ARM may): two sidebands, each with its own sound. The
+     microphone (or the source chosen) with COMP and the equaliser on the
+     one, the upper unless the 7B word's bit 4 says the lower; the PC's
+     sound on the other with bit 3 (tx_other()), else silence. Each is
+     USB's modulator below with its own two low-passes; the lower's is
+     conjugated, and the two are added. With both, each at half: two
+     full-scale tones reach the peak together, so ISB's PEP is SSB's.
+     No CESSB and no wide TBW. Without bit 5 its codes make nothing.
    - USB, LSB: COMP first, when on (below); then the Weaver method, as ssb.c's receiver in reverse: the
      audio shifted down by fa, low-passed to half the passband (I and
      Q), then up by fa: the upper sideband, audio f at +f, lo..hi of the
@@ -128,12 +137,25 @@ static float comp_meter = -1.0f;        /* dB; -1 none (not on, not SSB) */
    limited; multi-tone peaks above it are). */
 #define DATA_GAIN 1.0f
 static int data_src;            /* tx_source(): the ARM's sound */
+/* ISB (top): the 7B word's bits, and as this transmission took them */
+static int isb_ok, isb_low, isb_two;
+static int isb, isb_mic_low, isb_pc;
+static float other, oth1, oth_hp;       /* the other sideband's sample; its high-pass */
 static int from_mic;            /* audio(): this sample the microphone's (COMP's) */
 static float mic1, mic_hp;      /* the high-pass's last input, output */
 
 void tx_source(int src)
 {
-  data_src = src == 4;
+  data_src = (src & 7) == 4;
+  isb_two = (src >> 3) & 1;
+  isb_low = (src >> 4) & 1;
+  isb_ok = (src >> 5) & 1;
+}
+
+int tx_other(float pc)
+{
+  other = pc;
+  return isb && isb_pc;
 }
 
 static int test;                /* 0, 1 tone, 2 two tones, 3 the IF's tone, 4 a tone 8x */
@@ -333,6 +355,15 @@ static void tx_reset(int mode)
     lp_copy(&lp_i2, &lp_i);
     lp_copy(&lp_q2, &lp_i);
   }
+  isb = isb_ok && !force && mode >= RX_ISB && mode <= RX_ISB_L;
+  isb_mic_low = isb_low;
+  isb_pc = isb_two;
+  if (isb) {
+    lp_copy(&lp_i2, &lp_i);
+    lp_copy(&lp_q2, &lp_i);
+    oth1 = other;
+    oth_hp = 0.0f;
+  }
   cessb = cessb_want && !data_src && !force && (mode == RX_USB || mode == RX_LSB);
   if (cessb)
     cessb_start(0.5f * (hi - ssb_lo));
@@ -342,7 +373,7 @@ static void tx_reset(int mode)
   lim_reset();
   ceiling_set();
   comp_peak = 0.0f;
-  comp_meter = comp_on && (mode == RX_USB || mode == RX_LSB || mode == RX_DSB) ? 0.0f : -1.0f;
+  comp_meter = comp_on && (mode == RX_USB || mode == RX_LSB || mode == RX_DSB || isb) ? 0.0f : -1.0f;
   {
     int k, j;
 
@@ -406,6 +437,38 @@ static float audio(float mic)
   return (data_src ? DATA_GAIN : MIC_GAIN) * mic_hp;
 }
 
+/* the microphone's speech alone: the equaliser (txeq.h), then COMP */
+static float speech(float a)
+{
+  a = txeq_run(a);
+  return comp_on ? compress(a) : a;
+}
+
+/* ISB (top): @a on the one sideband, the PC's sound on the other */
+static void isb_run(float a, float *zi, float *zq)
+{
+  float g = isb_pc ? peak : 2.0f * peak, i1, q1, i2 = 0.0f, q2 = 0.0f;
+
+  if (from_mic)
+    a = speech(a);
+  nco_step(&down);
+  nco_step(&up);
+  i1 = lp_run(&lp_i, a * down.c);
+  q1 = lp_run(&lp_q, a * down.s);
+  if (isb_pc) {
+    oth_hp = other - oth1 + 0.995f * oth_hp;    /* its codec's DC out, as audio()'s */
+    oth1 = other;
+    i2 = lp_run(&lp_i2, oth_hp * down.c);
+    q2 = lp_run(&lp_q2, oth_hp * down.s);
+  }
+  /* each up by fa: the upper sideband; the lower its conjugate */
+  *zi = g * ((i1 + i2) * up.c - (q1 + q2) * up.s);
+  *zq = g * ((i1 - i2) * up.s + (q1 - q2) * up.c);
+  if (isb_mic_low)
+    *zq = -*zq;
+  lim_run(zi, zq);              /* |z| at most the peak, both together */
+}
+
 void tx_frame(int on, int mode, float mic, float *si, float *sq)
 {
   float a, zi = 0.0f, zq = 0.0f, p;
@@ -461,11 +524,8 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
   case RX_DSB:
     if (fdv)
       a = link_tx_audio(a);     /* the mic to the ARM, its modem back (no COMP) */
-    else if (from_mic) {
-      a = txeq_run(a);          /* the equaliser: speech only (txeq.h) */
-      if (comp_on)
-        a = compress(a);        /* COMP: speech only, before the TBW's filter */
-    }
+    else if (from_mic)
+      a = speech(a);            /* before the TBW's filter */
     nco_step(&down);
     nco_step(&up);
     zi = lp_run(&lp_i, a * down.c); /* the audio shifted down by fa */
@@ -484,6 +544,12 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
     lim_run(&zi, &zq);          /* |z| at most the peak (txlim.c): the ALC */
     if (mode_now == RX_LSB)
       zq = -zq;                 /* LSB: USB's conjugate */
+    break;
+  case RX_ISB:
+  case RX_ISB_U:
+  case RX_ISB_L:
+    if (isb)
+      isb_run(a, &zi, &zq);     /* else nothing: receive only */
     break;
   case RX_CW:
   case RX_CWR:

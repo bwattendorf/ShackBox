@@ -36,6 +36,7 @@ float link_tx_audio(float mic) { return 0.0f; }
 #define N_DFT 24000                     /* 0.5 s: 2 Hz bins */
 static double zr[N_DFT], zj[N_DFT], win[N_DFT];
 static double win_sum;
+static double other_hz, other_a = 1.0;  /* the PC's sound (tx_other): a tone; 0 none */
 static double q_most;                   /* the largest |Q| sent while keyed */
 
 static void window_make(void)
@@ -101,6 +102,7 @@ static double run(int mode, int test, int hz, double mic_a, double mic_hz)
         float mic = (float)(mic_a * cos(2.0 * M_PI * mic_hz * t / 48000.0));
         double m;
 
+        tx_other(other_hz != 0.0 ? (float)(other_a * cos(2.0 * M_PI * other_hz * t / 48000.0)) : 0.0f);
         tx_frame(1, mode, mic, &i, &q);
         m = sqrt((double)i * i + (double)q * q);
         if (m > top)
@@ -213,7 +215,7 @@ int main(void)
         CHECK(m >= 0);                  /* COMP's meter runs in DSB */
     }
 
-    /* ISB has no transmitter: nothing comes out in its codes */
+    /* ISB locked (the 7B word's bit 5 clear): nothing comes out in its codes */
     {
         static const int isb[] = { RX_ISB, RX_ISB_U, RX_ISB_L };
         unsigned k;
@@ -222,6 +224,64 @@ int main(void)
             top = run(isb[k], 0x7E017FFF, 1000, 0.0, 0.0);
             CHECK(top == 0.0);
         }
+    }
+    /* ISB unlocked (the 7B word's bit 5): the voice on one sideband, the
+     * PC's sound on the other, neither on the wrong one */
+    {
+        static const int code[] = { RX_ISB, RX_ISB_U, RX_ISB_L };
+        double on, off, pc, pc_off;
+
+        for (int k = 0; k < 3; k++) {           /* whichever side is heard */
+            tx_source(0x20);
+            top = run(code[k], 0x7E017FFF, 1000, 0.0, 0.0);
+            on = amp(1000.0), off = amp(-1000.0);
+            CHECK(fabs(db(on / PEAK)) < 0.6);   /* the other side silent: SSB */
+            CHECK(db(off / on) < -70.0);
+            CHECK(top <= PEAK * (1.0 + 1e-5));
+        }
+        other_hz = 1700.0;
+        for (int low = 0; low < 2; low++) {
+            int s = low ? -1 : 1;
+
+            tx_source(0x28 | low << 4);
+            top = run(RX_ISB, 0x7E017FFF, 1000, 0.0, 0.0);
+            on = amp(s * 1000.0), off = amp(-s * 1000.0), pc = amp(-s * 1700.0), pc_off = amp(s * 1700.0);
+            car = amp(0.0), far = beyond(3500.0);
+            printf("ISB, voice %s: %.2f dBFS (other side %.1f dB), PC %.2f dBFS (other side %.1f dB), carrier %.1f dBc, "
+                   "beyond 3.5 kHz %.1f dBc, peak |z| %.4f\n", low ? "lower" : "upper", db(on), db(off / on), db(pc),
+                   db(pc_off / pc), db(car / on), db(far / on), top);
+            CHECK(fabs(db(on / (0.5 * PEAK))) < 0.6);
+            CHECK(fabs(db(pc / (0.5 * PEAK))) < 0.6);
+            CHECK(db(off / on) < -70.0);
+            CHECK(db(pc_off / pc) < -70.0);
+            CHECK(db(car / on) < -60.0);
+            CHECK(db(far / on) < -50.0);
+            CHECK(top <= PEAK * (1.0 + 1e-5));
+            CHECK(top > 0.9 * PEAK);
+        }
+        /* both overdriven: the limiter holds the sum */
+        other_a = 3.0;
+        top = run(RX_ISB, 0x7E047FFF, 1000, 0.0, 0.0);
+        CHECK(top <= PEAK * (1.0 + 1e-5));
+        CHECK(db(beyond(3500.0) / amp(-1000.0)) < -40.0);
+        other_a = 1.0;
+        /* the microphone on the lower with COMP: its meter runs */
+        tx_comp(0x6A000105);
+        run(RX_ISB, 0x7E000000, 0, 0.01, 1000.0);
+        CHECK(amp(-1000.0) > 100.0 * amp(1000.0));
+        tx_comp(0x6A000000);
+        /* SSB with ISB's bits set: none of it, the PC's sound nowhere */
+        run(RX_USB, 0x7E017FFF, 1000, 0.0, 0.0);
+        CHECK(db(amp(1700.0) / amp(1000.0)) < -80.0 && db(amp(-1700.0) / amp(1000.0)) < -80.0);
+        /* a digital mode forced: not ISB */
+        tx_force(RX_DMR);
+        tx_source(0x28);
+        run(RX_ISB, 0x7E000000, 0, 0.0, 0.0);
+        CHECK(isb == 0);
+        tx_force(0);
+        tx_source(0);
+        CHECK(run(RX_ISB, 0x7E017FFF, 1000, 0.0, 0.0) == 0.0);
+        other_hz = 0.0;
     }
     return check_done("test_dsb_tx");
 }

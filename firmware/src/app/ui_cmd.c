@@ -38,6 +38,7 @@
 #include "duplex.h"
 #include "cp_tune.h"
 #include "tx_guard.h"
+#include "ssb_rx.h"
 #include "dprs_tx.h"
 #include "xvert_run.h"
 #include "settings.h"
@@ -1087,6 +1088,28 @@ static int cmd_xvert(int argc, char **argv)
     return 0;
 }
 
+static int cmd_isb(int argc, char **argv)
+{
+    int bad = 0;
+
+    if (argc == 1 && (same_text(argv[0], "unlock") || same_text(argv[0], "lock"))) {
+        if (!remote_local()) {
+            say("isb: the USB console only (not Wi-Fi or Bluetooth)\n");
+            return 0;
+        }
+        bad = ssb_rx_isb_unlock(same_text(argv[0], "unlock"));
+    } else if (argc == 1 && (same_text(argv[0], "pc") || same_text(argv[0], "off"))) {
+        bad = ssb_rx_set_other(same_text(argv[0], "pc"));
+    } else if (argc) {
+        return CMD_USAGE;
+    }
+    if (bad)
+        say("isb: not while transmitting\n");
+    say("isb: %s; transmit %s; the other sideband %s\n", ssb_rx_how() == SSBRX_ISB ? "chosen" : "not chosen (QUICK > SSB RX)",
+        ssb_rx_isb_locked() ? "locked (not bench-checked)" : "unlocked", ssb_rx_other() ? "the PC's sound" : "silent");
+    return 0;
+}
+
 static int cmd_dprs(int argc, char **argv)
 {
     struct settings s;
@@ -1152,6 +1175,8 @@ const struct remote_command ui_commands[] = {
       "EchoLink (MENU > DIGITAL > NET VOICE): find or call a station over Wi-Fi, the PTT talks to it, never on the air; its state (el_run.c)", cmd_echolink },
     { "xvert", "[unlock|lock]", 0,
       "the transverter in use (SET > Function > Transverter); unlock transmitting through one for the bench check (USB only, not saved)", cmd_xvert },
+    { "isb", "[unlock|lock|pc|off]", 0,
+      "ISB transmit: its state; unlock it for the bench (USB only, not saved, NOT bench-tested); the PC's sound on the other sideband, or nothing", cmd_isb },
     { "dprs", "[unlock|lock]", 0,
       "D-PRS, our position in D-STAR's slow data (SET > DV My Station > Send Position): its state; unlock it for the bench check (USB only, not saved)", cmd_dprs },
     { "netterm", "[on|off|unlock|lock]", 0,

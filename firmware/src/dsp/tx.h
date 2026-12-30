@@ -24,6 +24,11 @@ void tx_tbw(int w);
 /* the 7B word's source (main.c): 4, the ARM's sound, at a fixed data
    level instead of the microphone's gain */
 void tx_source(int src);
+/* ISB's other sideband (tx.c, ShackBox): the PC's sound, -1..1, before
+   each tx_frame(). 1 while it goes out. tx_source() takes the 7B word's
+   low byte: bits 2..0 the source, 3 the PC's sound on the other sideband,
+   4 the source on the lower, 5 the ARM lets ISB transmit */
+int tx_other(float pc);
 
 /* One 48 kHz sample of the transmit IF, into *i, *q (slots 0, 1), for
    the receiver's mode code @mode (rx.h), the microphone's sample @mic;
