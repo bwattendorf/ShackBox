@@ -1025,8 +1025,8 @@ Donations do not unlock features or priority support.
     D-STAR picture receiving and the weather fix outside the US are theirs.
   - [N6MUD](https://github.com/n6mud) (Craig) shares a 10-band transmit
     equalizer under MIT
-    ([705-ESSB-DSP](https://github.com/n6mud/705-ESSB-DSP)), planned for after
-    rc.3; none of its code is in ShackBox yet.
+    ([705-ESSB-DSP](https://github.com/n6mud/705-ESSB-DSP)), the source of
+    the N6MUD profile on the TX EQ page (rc.3, locked until its bench check).
   - Scott Price VE3SCP reported the band scope drawing signals too low, and
     tests rc.2 and the satellite page on the radio.
   - G7MEI (Peter) reported the weather page failing in the UK and the dark
