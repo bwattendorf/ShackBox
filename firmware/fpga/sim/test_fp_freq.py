@@ -169,3 +169,40 @@ async def cut_word_is_left_out(dut):
     assert int(dut.inc.value) == was
     await send_hz(dut, 14_104_810)
     assert int(dut.inc.value) == ddc.inc_of(14_104_810)
+
+
+@cocotb.test()
+async def key_up_words_never_move_the_transmitter(dut):
+    """The sub-CPU sends its word again at each key-up and unkey, the same
+    one (docs/ic705/SUBCPU.md 5.2). With spikes on the lines during it, and
+    on all three with no word sent (the transmitter's own noise), the step
+    must not leave the frequency for a single clock."""
+    await idle(dut)
+    cocotb.start_soon(Clock(dut.clk, ACLK_NS, unit="ns").start())
+    await ClockCycles(dut.clk, 10)
+    hz = 25_682_000                             # 146.520 MHz's
+    await send_hz(dut, hz)
+    await ClockCycles(dut.clk, 4)
+    want, moved = ddc.inc_of(hz), []
+    assert int(dut.inc.value) == want
+
+    async def watch():
+        while True:
+            await dut.inc.value_change
+            moved.append(int(dut.inc.value))
+
+    task = cocotb.start_soon(watch())
+    rnd = random.Random(162)
+    for n in range(60):
+        await spiky_hz(dut, hz, 1 + n % 3, 20 + n % 3 * 10, 1000 + n)
+        for _ in range(40):                     # noise alone, FP_STB's with the most effect
+            sig = getattr(dut, rnd.choice(("FP_CLK", "FP_TXD", "FP_STB")))
+            was = int(sig.value)
+            sig.value = 1 - was
+            await Timer(rnd.randrange(10, 60), "ns")
+            sig.value = was
+            await Timer(rnd.randrange(60, 400), "ns")
+        await Timer(300, "ns")
+    task.cancel()
+    assert not moved, "%d changes, first %s" % (len(moved), [round(m * ddc.FS / 2**32) for m in moved[:4]])
+    assert int(dut.inc.value) == want
