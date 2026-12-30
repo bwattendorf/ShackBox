@@ -1,6 +1,6 @@
 # ShackBox apps for the Icom IC-7300
 
-Sixteen receive apps for the **original IC-7300 with firmware 1.43** (not the
+Seventeen receive apps for the **original IC-7300 with firmware 1.43** (not the
 MK2). They run from the SD card on top of Icom's own firmware, with JJ1BBY's
 app loader.
 
@@ -26,6 +26,7 @@ app loader.
 | WEFAX RX | Weather charts, drawn as they come, saved as BMP | USB, 12 station frequencies |
 | OLIVIA RX | Olivia 8/250, 8/500, 16/500 and 32/1000, as text | USB, 7 calling frequencies |
 | CW DECODE | Morse to text, one signal | CW, 9 bands |
+| SSTV RX | Slow-scan TV pictures, drawn as they come, saved as BMP | USB (LSB below 10 MHz), 6 channels |
 
 - [PLAN.md](PLAN.md): what the radio gives an app, what fits, what comes later.
 - [LAPTOP.md](LAPTOP.md): how to build it with your own firmware file, try it
@@ -71,6 +72,8 @@ WSPR and WEFAX came last, checked the same two ways. In the emulator no sound
 comes, so the chart drawing has only run on the host, not on a radio's screen.
 Olivia and the CW decoder followed, checked the same two ways; the list then
 showed all sixteen on four pages.
+SSTV came after: a made-up picture comes through in its host test, and in the
+emulator it opened on a fifth page, changed band and left.
 
 ## Sizes
 
@@ -94,6 +97,7 @@ Measured with JJ1BBY's tool (SDK 0.2.3) and Arm gcc 13.2.1.
 | WEFAX | 31,000 | 20 % | 383,000 | 37 % | 3,680 | 32,768 |
 | OLIVIA | 22,200 | 14 % | 108,000 | 10 % | 2,336 | 32,768 |
 | CW | 20,900 | 13 % | 35,000 | 3 % | 4,400 | 32,768 |
+| SSTV | 21,200 | 14 % | 310,000 | 30 % | 2,104 | 32,768 |
 
 The stack figures are worked out from our own code by the build script. What
 the radio's functions add is not known; the build keeps 4,096 bytes for them.
@@ -119,7 +123,7 @@ changes the mode; each page says which one to set.
 | Folder | What |
 |---|---|
 | `kit/` | The shared part: the SDK's functions as safe Rust, sound, screen, card, an app's life; and the made-up radio for tests |
-| `apps/` | The sixteen apps, each with its tests |
+| `apps/` | The seventeen apps, each with its tests |
 | `modules/` | Each app's `module.toml` for the build tool |
 | `tools/build.py` | Rust to a folder that the build tool takes, with our own checks |
 

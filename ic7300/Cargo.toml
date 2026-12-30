@@ -2,7 +2,7 @@
 # sees them. The mode crates are ShackBox's own, used where they are.
 [workspace]
 resolver = "2"
-members = ["kit", "apps/wwv", "apps/hell", "apps/jt9", "apps/ncdxf", "apps/ale", "apps/skimmer", "apps/jt65", "apps/navtex", "apps/dsc", "apps/selcal", "apps/rtty", "apps/psk", "apps/wspr", "apps/fax", "apps/olivia", "apps/cw"]
+members = ["kit", "apps/wwv", "apps/hell", "apps/jt9", "apps/ncdxf", "apps/ale", "apps/skimmer", "apps/jt65", "apps/navtex", "apps/dsc", "apps/selcal", "apps/rtty", "apps/psk", "apps/wspr", "apps/fax", "apps/olivia", "apps/cw", "apps/sstv"]
 
 [workspace.package]
 version = "0.1.0"
