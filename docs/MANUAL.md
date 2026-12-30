@@ -4509,10 +4509,17 @@ DATA OFF MOD = USB. MIC is the default.
    and the device's volume on the PC. The ALC should only just move on peaks.
 6. Hold the PTT and talk. It sends for as long as you hold it; a pause does not
    end it.
+7. **To key from the PC as well** (the PTT works either way): turn SET >
+   Function > **CI-V USB** ON. In the PC program choose the radio "Icom IC-705",
+   the radio's CI-V COM port, address A4h, and **PTT by CAT** (CI-V). DTR and RTS
+   key nothing.
 
 - Transmit, Max TX Power, the band plan, the SWR trip and the Time-Out Timer
   hold, as with the radio's microphone. MIC GAIN, TX EQ and COMP work on the
   PC's sound too.
+- **While MOD Input is USB, a program on the PC can key the radio** whenever
+  Transmit is ON. If the program closes without letting go, the Time-Out Timer
+  ends it; if the USB cable comes out, it ends at once.
 - A Bluetooth headset's PTT still sends the headset. VOX and the digital voice
   modes still use the radio's microphone.
 - Set it back to MIC when you unplug the PC, or the PTT sends silence.
@@ -5470,7 +5477,9 @@ Yes, in this release, once Transmit is ON. It has not been checked on the air ye
 
 **Can I use WSJT-X or fldigi?**
 For receive: USB Audio sends the receive audio to the PC, and CI-V USB lets
-the program read and set the frequency and mode. Neither can key the radio.
+the program read and set the frequency and mode. To let the program transmit, see
+[PC TX](#pc-tx) for data and [A microphone on the PC](#a-microphone-on-the-pc)
+for voice.
 
 **Can I talk through a microphone on my PC?**
 Yes: SET > Function > MOD Input at USB ([A microphone on the PC](#a-microphone-on-the-pc)).

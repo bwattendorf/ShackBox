@@ -11,6 +11,14 @@
  * the PC's sound too. A Bluetooth headset's PTT sends the headset, VOX and
  * the digital voice modes the microphone, whatever is set.
  *
+ * The PC may key it too (Bruce, 2026-12-30): with USB chosen, the PTT of the
+ * CI-V USB port (1C 00 01 / 00, civ.c) is a second PTT button beside the hand
+ * microphone's (radio.c ptt_poll), in the same four modes, under the same
+ * checks and the same time-out timer. It is let go when the PC says so, when
+ * the USB link goes and when MOD Input is set back to MIC. Refused while
+ * anything else is on the air or the PTT talks to a network. DTR and RTS key
+ * nothing.
+ *
  * MOD_USB_BENCHED 0: LOCKED until its bench check (docs/TX_STATUS.md): the
  * PTT sends the microphone. The USB console's "mod unlock" opens it for the
  * bench, not saved. */
@@ -34,5 +42,10 @@ void mod_in_unlock(int on);             /* the bench */
 /* the 7B word's source for the hand microphone's PTT in @mode: 3 the PC,
  * 0 the microphone (RADIO_TX_AUDIO_USB, _MIC) */
 int mod_in_ptt_src(int mode);
+/* the remote task: the PC's PTT. 0 taken (radio.c may still refuse the
+ * key-up: tx_guard's note), -1 not: MIC, locked, Transmit OFF, the mode,
+ * something else on the air */
+int mod_in_pc_ptt(int on);
+int mod_in_pc_held(void);               /* the radio task: the PC holds it, and its link is there */
 
 #endif

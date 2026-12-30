@@ -101,13 +101,28 @@ int radio_smeter_scaled(int m)
 }
 
 /* PC TX's CAT PTT (usb_tx.c), stood in for: whether CAT is on, the calls */
-static int cat_allowed, cat_calls, cat_last = -1;
+static int cat_allowed, cat_on_page, cat_calls, cat_last = -1;
 
 int usb_tx_cat_ptt(int ptt)
 {
     cat_calls++;
     cat_last = ptt;
     return cat_allowed ? 0 : -1;
+}
+
+int usb_tx_cat_allowed(void)
+{
+    return cat_on_page;
+}
+
+/* MOD Input's PTT (mod_in.c), stood in for */
+static int mod_takes, mod_calls, mod_last = -1;
+
+int mod_in_pc_ptt(int on)
+{
+    mod_calls++;
+    mod_last = on;
+    return mod_takes ? 0 : -1;
 }
 
 /* ------------------------------------------------- the PC on the line */
@@ -979,6 +994,40 @@ static void test_cat_ptt(void)
     CHECK_EQ(cat_last, 0);
     CHECK(tx_same());                   /* civ.c itself: nothing of the transmit state */
     CHECK_EQ(requests, 0);
+
+    /* MOD Input at USB, PC TX's CAT not on: its PTT, on and off */
+    fresh();
+    cat_allowed = cat_on_page = mod_calls = 0;
+    mod_takes = 1;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x1C, 0x00, 0x01, 0xFD);
+    REPLIED(OK_FRAME);
+    CHECK_EQ(mod_calls, 1);
+    CHECK_EQ(mod_last, 1);
+    got_n = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x1C, 0x00, 0x00, 0xFD);
+    REPLIED(OK_FRAME);
+    CHECK_EQ(mod_calls, 2);
+    CHECK_EQ(mod_last, 0);
+    /* CAT on and PC TX refuses (its limits): never past it to MOD Input */
+    fresh();
+    cat_on_page = 1;
+    mod_calls = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x1C, 0x00, 0x01, 0xFD);
+    REPLIED(NG_FRAME);
+    CHECK_EQ(mod_calls, 0);
+    /* CAT on and PC TX takes it: MOD Input gets the let-go only */
+    fresh();
+    cat_allowed = 1;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x1C, 0x00, 0x01, 0xFD);
+    REPLIED(OK_FRAME);
+    CHECK_EQ(mod_calls, 0);
+    got_n = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x1C, 0x00, 0x00, 0xFD);
+    REPLIED(OK_FRAME);
+    CHECK_EQ(mod_calls, 1);
+    CHECK_EQ(mod_last, 0);
+    CHECK(tx_same());
+    cat_on_page = mod_takes = 0;
 
     /* nothing else reaches it, CAT on or not: NG */
     for (unsigned i = 0; i < sizeof never / sizeof never[0]; i++) {

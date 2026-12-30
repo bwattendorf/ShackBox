@@ -17,10 +17,13 @@
  *   04         read the mode and filter    06  set them (01: the same, no reply)
  *   07 [00]    VFO A (the only VFO)        15 01 squelch open   15 02 S-meter
  *   19 00      the transceiver's address   1C 00 transmitting? (read only)
- *   1C 00 01/00  PTT, for PC TX only (Bruce, 2026-12-18): handed to
+ *   1C 00 01/00  PTT, for PC TX (Bruce, 2026-12-18): handed to
  *              usb_tx_cat_ptt (usb_tx.h), which keys only when the
  *              operator turned CAT on on MENU > DIGITAL > PC TX, through
- *              gen_tx and tx_guard; OK when it takes it, else NG
+ *              gen_tx and tx_guard; OK when it takes it, else NG. Or, that CAT not
+ *              on, to mod_in_pc_ptt (mod_in.h, Bruce, 2026-12-30): a PTT button
+ *              beside the hand microphone's while SET > Function > MOD Input
+ *              is USB
  * Every other command that keys or touches transmit (the tuner 1C 01, CW
  * 17, voice 28, VOX 16 46, RF POWER 14 0A, split 0F, settings 1A 05, TX
  * band edges 1E ...) is NG: nothing else here can key the radio, and

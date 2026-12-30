@@ -14,7 +14,9 @@ switch, the power cap or the band limits (or any other setting). The one
 keying command is the PTT, 1C 00 01 / 00, and only for PC TX (Bruce,
 2026-12-18; docs/USB_AUDIO.md "CAT PTT"): it keys only after the
 operator turned CAT on on MENU > DIGITAL > PC TX, through the same
-checks as PC TX's own TX key; otherwise it is answered NG, as every other
+checks as PC TX's own TX key; or (Bruce, 2026-12-30) while SET > Function >
+MOD Input is USB, as a second PTT button beside the hand microphone's, in
+LSB, USB, AM and FM (drivers/mod_in.h). Otherwise it is answered NG, as every other
 command that touches transmit always is.
 `tools/test_tx_paths.py` checks the sources for it, `src/tests/test_civ.c`
 the behaviour.
@@ -141,7 +143,7 @@ ignored. Over USB there is no bus and no echo; the rules are kept anyway.
 | 15 02 | S-meter | 15 02 + 0000 (S0) .. 0120 (S9) .. 0241 (S9+60 dB), BCD |
 | 19 00 | transceiver ID | 19 00 + our address |
 | 1C 00 | transmitting? | 1C 00 00/01 |
-| 1C 00 01, 1C 00 00 | PTT on, off: PC TX only | OK when PC TX's CAT is on (it keys PC TX, or ends it at once); NG otherwise |
+| 1C 00 01, 1C 00 00 | PTT on, off: PC TX, or MOD Input at USB | OK when PC TX's CAT is on (it keys PC TX, or ends it at once), or when MOD Input is USB in LSB, USB, AM or FM; NG otherwise |
 | anything else | | NG |
 
 Mode codes: 00 LSB, 01 USB, 02 AM, 03 CW, 04 RTTY, 05 FM, 06 WFM, 07 CW-R,
@@ -154,7 +156,7 @@ inside the band records the receiver has, the mode kept unless 06 says
 otherwise. 06 then 05 before the radio task's turn: both; the filter goes
 in one step with its mode.
 
-**Refused (NG), always:** PTT (1C 00 xx) unless PC TX's CAT is on, any
+**Refused (NG), always:** PTT (1C 00 xx) unless PC TX's CAT is on or MOD Input is USB, any
 other value of it, the tuner (1C 01),
 CW (17), voice memories (28), VOX (16 46), RF POWER (14 0A), split and
 duplex (0F), settings (1A 05), TX band edges (1E), TX power settings (24),
@@ -179,8 +181,8 @@ console.
   its scope, levels and the other VFO are not here yet.
 - **hamlib** (WSJT-X, fldigi, loggers): rig "Icom IC-705", the CI-V COM
   port, baud 115200 (any works), data/stop bits as offered. **PTT
-  method: CAT** keys only PC TX, and only with CAT ON on its page
-  (docs/USB_AUDIO.md); otherwise CAT PTT is refused and WSJT-X reports an
+  method: CAT** keys PC TX with CAT ON on its page
+  (docs/USB_AUDIO.md), or the PTT with MOD Input at USB; otherwise CAT PTT is refused and WSJT-X reports an
   error when it tries to transmit. VOX keys nothing. Split: none (or "fake
   it" off). `rigctl -m 3085 -r COM6 f` reads the frequency (3085 is
   hamlib's IC-705 number in the 4.x series; `rigctl -l` lists it).

@@ -1218,7 +1218,7 @@ def main():
         s = strip_comments(p.read_text(errors="replace"))
         s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it logs
         idents = set(re.findall(r"\b[A-Za-z_]\w*\b", s))
-        allowed = {"radio_tx", "usb_tx_cat_ptt"} if name == "app/civ.c" else set()
+        allowed = {"radio_tx", "usb_tx_cat_ptt", "usb_tx_cat_allowed", "mod_in_pc_ptt"} if name == "app/civ.c" else set()
         bad = sorted(n for n in idents if transmit_word(n) and n not in allowed)
         ok(not bad, "%s (CI-V: receive only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\b(tx_guard\w*|tx_enable\w*|radio_want_tx|radio_tx_ask|radio_sub_\w+|max_pct|tx_max_pct|"
@@ -1239,9 +1239,12 @@ def main():
             ok(not re.search(r"\bradio_want_|\bradio_cp_hand\b", s), "civ.c: the filter only with its mode, in one step")
             ok(len(re.findall(r"\bradio_tx\b", s)) == 1 and re.search(r"\bradio_tx\.on\s*\?", s) is not None,
                "civ.c: radio_tx read once, its .on, for 1C 00 (transmitting?)")
-            ok(re.findall(r"\busb_tx_\w+", s) == ["usb_tx_cat_ptt"]
-               and re.search(r"n == 2 && d\[0\] == 0x00 && d\[1\] <= 0x01 && usb_tx_cat_ptt\(d\[1\]\) == 0\)", s) is not None,
-               "civ.c: usb_tx_cat_ptt() once, for 1C 00 01/00 only, OK only when PC TX takes it")
+            # or, that CAT not on, MOD Input's (Bruce, 2026-12-30; mod_in.h, test_mod_in)
+            ok(re.findall(r"\b(?:usb_tx|mod_in)_\w+", s) == ["usb_tx_cat_ptt", "usb_tx_cat_allowed", "mod_in_pc_ptt"]
+               and re.search(r"n == 2 && d\[0\] == 0x00 && d\[1\] <= 0x01\) \{\s*int took = usb_tx_cat_ptt\(d\[1\]\) == 0;\s*"
+                             r"if \(!d\[1\] \|\| \(!took && !usb_tx_cat_allowed\(\)\)\)\s*took \|= mod_in_pc_ptt\(d\[1\]\) == 0;\s*"
+                             r"if \(took\) \{\s*ok\(c, from\);", s) is not None,
+               "civ.c: the PTT for 1C 00 01/00 only: PC TX's, else MOD Input's, OK only when one takes it")
         else:
             ok(tunes == 0 and "radio_request_" not in s, "%s tunes (only civ.c may)" % name)
     civ_c = strip_comments((root / "app/civ.c").read_text()) if (root / "app/civ.c").exists() else ""
@@ -3399,9 +3402,13 @@ def main():
     # the sound of the hand microphone's PTT and nothing else: asked in one
     # place, the PTT still judged as TXG_SRC_MIC, VOX the microphone's
     modc = strip_comments((root / "drivers/mod_in.c").read_text())
-    ok(re.search(r"want = 1;\s*by_ptt = 1;\s*ptt_src = \(PPR\(5\) & P5_MICPTT\) \? mod_in_ptt_src\(radio\.mode\) : 2;\s*bt_audio_words\(\);", tx_poll) is not None
-       and len(re.findall(r"\bmod_in_\w+\(", radio)) == 1, "radio.c: MOD Input asked at the PTT's press alone, its word sent before the carrier")
-    ok("ptt_src == 3" not in radio and not re.search(r"\b(?:tx_guard|radio_tx|radio_want|cmd|PPR)\w*\s*\(", modc), "mod_in.c keys and sends nothing")
+    ok(re.search(r"want = 1;\s*by_ptt = 1;\s*ptt_src = \(PPR\(5\) & P5_MICPTT\) \|\| mod_in_pc_held\(\) \? mod_in_ptt_src\(radio\.mode\) : 2;\s*bt_audio_words\(\);", tx_poll) is not None
+       and sorted(re.findall(r"\bmod_in_\w+(?=\()", radio)) == ["mod_in_pc_held", "mod_in_pc_held", "mod_in_ptt_src"]
+       and "|| bt_ptt() || mod_in_pc_held();" in body(radio, "ptt_poll"),
+       "radio.c: MOD Input: the PC's PTT is a button in ptt_poll(), the sound chosen at the press, its word before the carrier")
+    ok(re.search(r"mod_in_ptt_src\(radio\.mode\) != RADIO_TX_AUDIO_USB \|\| !tx_guard_enabled\(\) \|\| radio_net_ptt \|\| !usb_civ_ready\(\)\)\s*return -1;", modc) is not None
+       and len(re.findall(r"\bpc_down = 1\b", modc)) == 1, "mod_in_pc_ptt(): USB chosen and open, the mode, Transmit ON, the link; else not taken")
+    ok("ptt_src == 3" not in radio and not re.search(r"\b(?:tx_guard(?!_enabled)|radio_tx|radio_want|cmd|PPR)\w*\s*\(", modc), "mod_in.c keys and sends nothing")
     ok("#define MOD_USB_BENCHED 0" in (root / "drivers/mod_in.h").read_text() and re.search(r"if \(!usb \|\| !open_\)\s*return RADIO_TX_AUDIO_MIC;", modc) is not None,
        "mod_in: USB locked until its bench check; locked, the microphone")
     for p, s in files.items():

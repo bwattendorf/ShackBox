@@ -3106,7 +3106,7 @@ static struct ptt_line ptt_line = PTT_LINE_INIT;        /* ptt_line.h: held sinc
 
 static int ptt_poll(uint32_t now)
 {
-    int v = (PPR(5) & P5_MICPTT) != 0 || bt_ptt();     /* or a Bluetooth headset's */
+    int v = (PPR(5) & P5_MICPTT) != 0 || bt_ptt() || mod_in_pc_held();  /* or a Bluetooth headset's, or the PC's (mod_in.h) */
     int edge = ptt_line_poll(&ptt_line, v, now, PTT_DEBOUNCE_MS * TICKS_PER_MS);
 
     if (edge >= 0)
@@ -3580,7 +3580,7 @@ static int tx_poll(void)
     if ((ptt == 1 || rpt_key) && want < 0 && !radio_tx.on) {
         want = 1;                       /* kept going while held (tx_open) */
         by_ptt = 1;
-        ptt_src = (PPR(5) & P5_MICPTT) ? mod_in_ptt_src(radio.mode) : 2; /* whose PTT: whose audio (MOD Input: mod_in.h) */
+        ptt_src = (PPR(5) & P5_MICPTT) || mod_in_pc_held() ? mod_in_ptt_src(radio.mode) : 2; /* whose PTT: whose audio (MOD Input: mod_in.h) */
         bt_audio_words();
         LOGI("PTT pressed");
     } else if (key_tx_want && want < 0 && !radio_tx.on && !by_ptt) {

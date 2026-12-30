@@ -2,10 +2,11 @@
  * to follow and tune the receiver. Nothing here changes a setting: the
  * only ways out to the radio are radio_request_hz() and _mode(),
  * as the pages tune it, and the PTT (1C 00 01/00) handed to PC TX
- * (usb_tx_cat_ptt), which keys only when the operator has turned CAT on
+ * (usb_tx_cat_ptt) or MOD Input (mod_in_pc_ptt), which key only when the operator has turned CAT on
  * on the PC TX page, through gen_tx and tx_guard. */
 #include "civ.h"
 #include "radio.h"
+#include "mod_in.h"
 #include "usb_tx.h"
 
 enum { ST_IDLE, ST_PRE, ST_BODY };
@@ -264,7 +265,7 @@ static void command(struct civ *c, uint8_t from, uint8_t cmd, const uint8_t *d, 
             return;
         }
         break;
-    case 0x1C:                          /* transmitting?, and the PTT for PC TX only */
+    case 0x1C:                          /* transmitting?, and the PTT for PC TX or MOD Input */
         if (n == 1 && d[0] == 0x00) {
             b[0] = 0x1C;
             b[1] = 0x00;
@@ -274,9 +275,18 @@ static void command(struct civ *c, uint8_t from, uint8_t cmd, const uint8_t *d, 
         }
         /* 01 on, 00 off: PC TX's own checks (usb_tx.h CAT PTT); NG unless
            the operator turned CAT on on the PC TX page */
-        if (n == 2 && d[0] == 0x00 && d[1] <= 0x01 && usb_tx_cat_ptt(d[1]) == 0) {
-            ok(c, from);
-            return;
+        if (n == 2 && d[0] == 0x00 && d[1] <= 0x01) {
+            int took = usb_tx_cat_ptt(d[1]) == 0;
+
+            /* MOD Input at USB: the PTT with the PC's sound (mod_in.h), but
+               never past PC TX's limits while its CAT is on; the let-go to
+               both */
+            if (!d[1] || (!took && !usb_tx_cat_allowed()))
+                took |= mod_in_pc_ptt(d[1]) == 0;
+            if (took) {
+                ok(c, from);
+                return;
+            }
         }
         break;
     }

@@ -877,6 +877,9 @@ attenuator, 1 %; the PC plays into "USB Audio CODEC":
       no more than the microphone's at the same setting; the same in AM and FM.
 - [ ] The Time-Out Timer at 1 min ends it; the USB cable pulled while keyed:
       silence, still off at the let-go.
+- [ ] The PC's PTT (CI-V 1C 00 01 / 00): on, off; the cable pulled while keyed: off
+      at once; the program closed while keyed: off at the Time-Out Timer; MOD
+      Input MIC, Transmit OFF and D-STAR: answered NG, nothing keyed.
 - [ ] MIC again, VOX and D-STAR: the radio's microphone.
 - [ ] Then `MOD_USB_BENCHED 1`, test_mod_in, test_tx_paths, MANUAL.
 
