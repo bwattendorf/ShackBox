@@ -28,6 +28,7 @@
 #include "shackbox_ft8q.h"
 #include "radio.h"
 #include "radio_ui.h"
+#include "tx_guard.h"
 #include "settings.h"
 #include "stn_touch.h"
 #include "theme.h"
@@ -99,6 +100,8 @@ static struct {
     int sel_shown, mark_shown;
     uint32_t lab_slot;                  /* the calls' slot (UTC s of the day); 0xFFFFFFFF none */
     uint32_t hz_shown;
+    lv_obj_t *pwr_t;                    /* PWR, the RF POWER in it */
+    int pwr_shown;
     int mode_shown, page_mode_shown;
     TickType_t wf_at;
     int32_t floor10;                    /* the noise's level, tenths of a dB, 0 not yet */
@@ -285,6 +288,13 @@ static void on_stop(lv_event_t *e)
 {
     (void)e;
     ft8_tx_stop();
+}
+
+/* PWR: RF POWER and the transmit monitor, over the page */
+static void on_power(lv_event_t *e)
+{
+    (void)e;
+    radio_ui_power_popup();
 }
 
 static void on_return(lv_event_t *e)
@@ -943,6 +953,14 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_ext_click_area(l, 6);
     f.view_t = ui_text(l, &ui_font_semi_14, UI_FG, "");
     lv_obj_center(f.view_t);
+    l = ui_box(root, KEYS_X, 2, 64, top - 4);                   /* PWR, beside it */
+    ui_tile_style(l, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(l, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_flag(l, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(l, on_power, LV_EVENT_CLICKED, 0);
+    f.pwr_t = ui_text(l, &ui_font_semi_12, UI_AMBER, "");
+    lv_obj_center(f.pwr_t);
+    f.pwr_shown = -1;
     if (wf_px) {
         memset(wf_px, 0, WF_BYTES);
         f.wf = lv_canvas_create(root);
@@ -1242,6 +1260,12 @@ void ft8_ui_update(void)
         return;
     ft8_tx_poll();                      /* keys at our slot's start */
     ft8_log_done_poll();                /* a finished contact to the log or the card */
+    x = tx_guard_power(radio_tx_power); /* as the MULTI popup shows it */
+    if (x != f.pwr_shown) {
+        f.pwr_shown = x;
+        lv_snprintf(t, sizeof t, "PWR %d%%", x);
+        lv_label_set_text(f.pwr_t, t);
+    }
     if (tuned_hz() != f.hz_shown) {
         uint32_t hz = f.hz_shown = tuned_hz();
 

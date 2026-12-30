@@ -174,7 +174,7 @@ for real; "coming" meant it was in that release but only tested on a PC.
 | PSKReporter spotting | Coming | OFF by default. Reports what your decoders hear to the public PSKReporter map, over Wi-Fi ([PSKReporter](#pskreporter)) |
 | Holiday Morse greeting | Coming | On 24 and 25 December (local date), "HAPPY HOLIDAYS DE" and your call in Morse at switch-on, through the speaker only. It never keys the radio |
 | Transmit band plans by country | Coming | US, Japan, UK, EU and a narrowest plan, picked from the radio's own code ([Band and legal notes](#band-and-legal-notes)) |
-| MULTI: MONITOR and TPF | Yes | MONITOR sets the transmit monitor level (heard while transmitting); RTTY's TPF is the twin-peak filter. Both live (`dsp/mon.c`, `dsp/tpf.c`) |
+| MULTI: MONITOR and TPF | Yes | A touch turns MONITOR (the transmit monitor, heard while transmitting) ON or OFF and MULTI sets its level; RTTY's TPF is the twin-peak filter. Both live (`dsp/mon.c`, `dsp/tpf.c`) |
 | Web PTT | Coming | Not yet tried on a radio; leave it OFF ([Web PTT](#web-ptt)) |
 | 4 m (70 MHz) | Coming | UK and European plans only, OFF by default, locked until bench-checked |
 | Network Terminal mode (DV GW > TERM) | Coming | Talk to a linked D-STAR, DMR, YSF or M17 network on the radio's own microphone; the radio never keys on the air. TERM on, Transmit ON, a 3-minute talk limit ([Network Terminal mode](#network-terminal-mode)) |
@@ -1052,7 +1052,7 @@ the scanner.
 | Control | What it does |
 |---|---|
 | MAIN dial | Tunes; on a list page, moves the selection or a value |
-| MULTI dial | Push: the MULTI popup (RF POWER, MIC GAIN, COMP, KEY SPEED, CW PITCH, BK-IN delay and the like, by mode); turn: the value picked, one step a click. **MONITOR** sets the transmit monitor level (heard while transmitting) and RTTY's **TPF** turns the twin-peak filter on or off; both are live. With the scope's REF or grid picked, it sets them |
+| MULTI dial | Push: the MULTI popup (RF POWER, MIC GAIN, COMP, KEY SPEED, CW PITCH, BK-IN delay and the like, by mode); turn: the value picked, one step a click. **MONITOR** is the transmit monitor, heard while transmitting: touch it to turn it ON (its place says ON or OFF), touch it again to turn it OFF, and turn MULTI for its level. RTTY's **TPF** (the twin-peak filter) turns on and off the same way. With the scope's REF or grid picked, it sets them |
 | AF knob | Volume, 1 % a click (4 % when spun fast). Push: RF GAIN / SQL (see [The squelch](#the-squelch)). It works on the menu pages too |
 | MENU | The MENU pages (three pages of tiles) |
 | FUNCTION | The FUNCTION popup (or closes a popup) |
@@ -2339,6 +2339,12 @@ goes to the band's FT8 (or FT4) dial frequency in USB. Decodes are listed,
 with a waterfall; the GPS's time sets the slots ("No UTC time: the GPS on"
 otherwise). **CQ**, **REPLY** and **STOP** are the transmit keys: they send once Transmit is ON. CQ, or your call to a station, goes on every other slot until it is answered or you touch **STOP**: the radio does not stop it for you, so stay with it. A finished contact ends by itself. SET > Function > FT8 in Background keeps decoding with the page closed.
 Status: receive **Tested on the radio** (earlier build); transmit: **Transmit: bench only**.
+
+**PWR**, at the top right, shows RF POWER as it is now. Touch it and RF
+POWER and MONITOR open over the page: turn MULTI for the power, touch
+MONITOR to hear your own signal while it goes out. The return key, or a push
+of MULTI, closes it and MULTI picks decodes again. The power never goes over
+Max TX Power (SET > Function) or 5 W on the battery.
 
 **VIEW**, on the title's line, chooses what the list shows. *Sort by* newest,
 strongest, farthest, tone or call; *messages* all, CQs, or CQs and 73s;
@@ -5122,7 +5128,7 @@ Status: **tested on a PC and in the simulator, not yet on a radio.**
 | A tap of POWER starts stock, though the card is in | The USB cable was plugged in while the radio was off, or stock ran last with USB or DC in. Switch off, unplug USB and DC, tap POWER. Plug USB in after ShackBox is running ([Known issues](#known-issues)) |
 | Transmit refused with TEST FPGA in the status bar | The card's `FPGATEST.BIN` is not this release's. Put the release's file back, or set SET > Function > FPGA to Stock, and restart |
 | The USB console's `fpga stock` says "no \"fpga try\" trial to end" | On purpose: switching a running radio's FPGA froze the receiver. Use SET > Function > FPGA, then restart |
-| MONITOR heard only while transmitting | On purpose: it is the transmit monitor, so there is nothing to hear on receive |
+| MONITOR not heard | Its place in the MULTI popup must say ON (touch it). It is heard only while transmitting, and with the microphone only in headphones: from the speaker it would howl. FT8 and the other sounds the radio makes itself play in the speaker too. CW has its side tone instead |
 | An SWR trip that will not clear | Fix the antenna, let go of PTT, then SET > Function > TX Protection |
 | A page's file is not read | 8.3 name, right folder (`\SHACKBOX\CONFIG` for most), plain text. The log (`LOG.TXT`) says which line was skipped and why |
 | Settings lost | They are written at switch-off: switch off with POWER, do not pull the battery. SET > SD Card > Save copy keeps a spare |
@@ -5169,8 +5175,8 @@ The release notes have the full list.
 - **S-meter in FM on 2 m and 70 cm** can read S9 or more on an empty
   channel. The calculation is corrected; until it is checked on a radio, use
   it to compare, not as a signal level.
-- **MULTI menu:** MONITOR sets the transmit monitor level (heard only
-  while transmitting); RTTY's TPF is the twin-peak filter. Both are live.
+- **MULTI menu:** a touch turns MONITOR (the transmit monitor, heard only
+  while transmitting) and RTTY's TPF (the twin-peak filter) ON or OFF.
 - **Start screen:** the main screen can show briefly before and after the
   start picture.
 - **Two call fields:** SET > My Station's call (FT8, APRS, KEYER,

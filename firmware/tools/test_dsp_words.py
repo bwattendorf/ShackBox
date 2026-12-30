@@ -177,7 +177,7 @@ def main():
     stmts = [re.sub(r"\s+", " ", s).strip() for s in re.findall(r"[^;{}]*\bmon\b[^;{}]*;", code)]
     allowed = [r"float a, side, d, l, r, mon;",
                r"mon = mon_frame\(\(float\)src_word\(\) \* \(src_gain\(\) / 2147483648\.0f\), "
-               r"transmitting, phones, setup\.mode, loopback\);",
+               r"transmitting, phones \|\| tx_src == TXSRC_ARM, setup\.mode, loopback\);",
                r"l \+= mon;", r"r \+= mon;"]
     ok(len(stmts) == 4 and all(any(re.fullmatch(a, s) for a in allowed) for s in stmts),
        "dsp/main.c: the monitor's sample only made and added to l and r (%s)" % stmts)

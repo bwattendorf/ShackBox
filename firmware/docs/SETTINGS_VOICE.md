@@ -181,7 +181,7 @@ no task stack use beyond a 96-byte line buffer in the gui task).
 3. **Bench (Bruce, dummy load, 1 %, SDR)**: TBW's effect on the SSB
    transmit passband (WIDE 100..2900, MID 300..2700, NAR 500..2500 are the
    SHARC's inferred edges): check no splatter at WIDE.
-4. **`monitor`** (MULTI > MONITOR): built on branch sharc-rx, the
+4. **`monitor`** (MULTI > MONITOR, a touch ON/OFF, #179): built on branch sharc-rx, the
    SHARC's transmit monitor to the headphones, receive side only
    (docs/SHARC_RX.md); radio check pending.
 5. **`tpf`** (MULTI > TPF): built on branch sharc-rx, the SHARC's twin

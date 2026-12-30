@@ -119,6 +119,7 @@
 #include "status_bar.h"
 #include "theme.h"
 #include "tx_guard.h"
+#include "voice_set.h"
 #include "vox.h"
 #include "web_ptt.h"
 #include "bt.h"
@@ -642,6 +643,9 @@ static int not_now(int r)
 }
 
 static int multi_mode;                  /* the mode the open popup's places are for */
+/* the FT8 page's: what matters there (radio_ui_power_popup) */
+static const uint8_t multi_ft8[UI_MULTI_PLACES] = { M_RF_POWER, M_MONITOR, M_NONE, M_NONE };
+static const uint8_t *multi_row = multi_ft8;    /* the open popup's places */
 
 /* the settings, with stock's defaults when none are saved */
 static void multi_settings(struct settings *s)
@@ -670,7 +674,7 @@ static void multi_values(void)
         it->left[0] = it->value[0] = 0;
         it->level = -1;
         it->amber = false;
-        switch (multi_places[multi_mode][k]) {
+        switch (multi_row[k]) {
         case M_NONE:
             it->name = 0;
             break;
@@ -699,8 +703,9 @@ static void multi_values(void)
             format(it->value, sizeof it->value, "%d", s.comp);
             it->level = s.comp * 10;
             break;
-        case M_MONITOR:                 /* the transmit monitor's level (dsp/mon.c); on: SET > Voice Modes */
+        case M_MONITOR:                 /* the transmit monitor (dsp/mon.c): a touch ON/OFF (as SET > Voice Modes), MULTI its level */
             it->name = tr(STR_RADIO_MONITOR);
+            format(it->left, sizeof it->left, "%s", voice_set_monitor(&s) ? tr(STR_RADIO_ON) : tr(STR_RADIO_OFF));
             format(it->value, sizeof it->value, "%d%%", s.monitor);
             it->level = s.monitor;
             break;
@@ -746,16 +751,46 @@ static int clamp(int v, int lo, int hi)
     return v < lo ? lo : v > hi ? hi : v;
 }
 
+/* a touch on a place: MONITOR's ON/OFF and TPF's. OFF: any touch turns it
+ * ON; ON: the touch that picks it leaves it (MULTI then turns the level),
+ * another turns it OFF. The others: only picked */
+static void multi_touched(int place, int again)
+{
+    struct settings s;
+    int on;
+
+    multi_settings(&s);
+    if (place == M_MONITOR)
+        on = voice_set_monitor(&s);
+    else if (place == M_TPF)
+        on = s.tpf == 1;
+    else
+        return;
+    if (on && !again)
+        return;
+    if (place == M_MONITOR)
+        s.vs_monitor = !on;
+    else
+        s.tpf = !on;
+    s.multi_saved = 1;
+    settings_set(&s);
+    multi_values();
+}
+
 /* MULTI turned with place @k selected: stock's steps, 1 % (COMP 1, KEY
  * SPEED 1 WPM, CW PITCH 5 Hz), saved */
 static void multi_adjust(int k, int steps)
 {
     struct settings s;
 
-    if (!multi_place_live(multi_places[multi_mode][k]))
+    if (!multi_place_live(multi_row[k]))
         return;                         /* nothing reads it yet: it stays as it is */
+    if (steps == UI_MULTI_PICKED || steps == UI_MULTI_AGAIN) {
+        multi_touched(multi_row[k], steps == UI_MULTI_AGAIN);
+        return;
+    }
     multi_settings(&s);
-    switch (multi_places[multi_mode][k]) {
+    switch (multi_row[k]) {
     case M_RF_POWER:  s.rf_power = clamp(s.rf_power + steps, 0, tx_guard_max_power()); break;    /* as set: what holds it now (the battery) is not saved */
     case M_MIC_GAIN:  s.mic_gain = clamp(s.mic_gain + steps, 0, 100); break;
     case M_COMP:      s.comp = clamp(s.comp + steps, 0, 10); break;
@@ -815,6 +850,15 @@ void radio_ui_keyer_save(void)
 static void open_multi_popup(void)
 {
     multi_mode = tuned_mode();
+    multi_row = multi_places[multi_mode];
+    multi_values();
+    ui_multi_popup_open(multi, multi_adjust);
+}
+
+void radio_ui_power_popup(void)
+{
+    multi_mode = RADIO_USB;
+    multi_row = multi_ft8;
     multi_values();
     ui_multi_popup_open(multi, multi_adjust);
 }

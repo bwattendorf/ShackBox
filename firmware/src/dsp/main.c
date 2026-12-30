@@ -750,10 +750,12 @@ int main(void)
     buf_o[wr + 1] = to_word(a);
     /* the transmit monitor (ShackBox, mon.h): the transmit source as
        tx_frame() below reads it (src_word() only reads), into the
-       headphones' two slots alone, while transmitting */
+       headphones' two slots alone, while transmitting; the ARM's own
+       sound (FT8 and the like) into the speaker too: the microphone is
+       not on the air then, so none of it comes back */
     if (mon_on) {
       mon = mon_frame((float)src_word() * (src_gain() / 2147483648.0f),
-                      transmitting, phones, setup.mode, loopback);
+                      transmitting, phones || tx_src == TXSRC_ARM, setup.mode, loopback);
       l += mon;
       r += mon;
     }

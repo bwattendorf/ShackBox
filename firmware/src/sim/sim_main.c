@@ -613,6 +613,14 @@ int sim_command(char *line)
         sim_step();
         return 0;
     }
+    if (same_text(argv[0], "multi") && argc == 1) {    /* what the MULTI popup set, for test_sim_monitor.py */
+        struct settings st;
+
+        settings_get(&st);
+        fprintf(stderr, "sim: multi rf %d monitor %d level %d transmit %d\n", st.rf_power, st.vs_monitor, st.monitor,
+                tx_guard_enabled());
+        return 0;
+    }
     if (same_text(argv[0], "needsound")) {              /* needsound: SET's Needed Sound ON; needsound ?: what it played */
         struct settings st;
 

@@ -48,6 +48,9 @@ void radio_ui_remember(struct settings *s);
 /* the CW keyer's settings (radio_key, drivers/radio.h) into the saved
  * settings, all of them (keyer_saved) */
 void radio_ui_keyer_save(void);
+/* RF POWER and MONITOR as MULTI's popup, over the FT8 page (its PWR key):
+ * MULTI and a touch set them, as on the main screen */
+void radio_ui_power_popup(void);
 
 void radio_ui_create(void);             /* the main screen, built-in layout, not shown */
 /* "ui warn" (ui_cmd.c): the PA protection's bubble for five seconds with

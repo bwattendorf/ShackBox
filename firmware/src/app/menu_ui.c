@@ -90,6 +90,7 @@
 #include "fd_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
+#include "multi_popup.h"
 #include "radio_ui.h"
 #include "menu_ui.h"
 #include "entry.h"
@@ -3957,6 +3958,10 @@ int menu_ui_input(const struct input_event *e)
     }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_DISP && display_ui_multi(e->value))
         return 1;                       /* the theme editor: the role */
+    if (e->id == DIAL_MULTI && e->type == INPUT_DIAL && ui_multi_popup_is_open()) {
+        ui_multi_popup_turn(e->value);  /* the FT8 page's PWR: over the page */
+        return 1;
+    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_FT8) {
         ft8_ui_dial(e->value);          /* MULTI: picks a decode */
         return 1;
@@ -4062,7 +4067,9 @@ int menu_ui_input(const struct input_event *e)
         menu_ui_quick();
         return 1;
     case KEY_MULTI_PUSH:                /* MULTI pushed: the choice opens, as a second touch */
-        if (IS_LIST(pg.at) && pg.sel < pg.n)
+        if (ui_multi_popup_is_open())
+            ui_multi_popup_push();      /* closed */
+        else if (IS_LIST(pg.at) && pg.sel < pg.n)
             list_open(pg.sel);
         else if (pg.at == P_MEM)
             memory_ui_push();

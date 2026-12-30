@@ -38,6 +38,11 @@ struct ui_multi_item {
     bool amber;                         /* the bar amber (RF POWER), else cyan */
 };
 
+/* @steps: MULTI's clicks; or a touch on the place: UI_MULTI_PICKED if the
+ * touch picked it, UI_MULTI_AGAIN if it was the picked one already (what a
+ * touch switches, MONITOR's and TPF's ON/OFF) */
+#define UI_MULTI_PICKED 0x4000
+#define UI_MULTI_AGAIN  0x4001
 typedef void (*ui_multi_adjust_cb)(int item, int steps);
 
 /* @items: UI_MULTI_PLACES of them, top to bottom */

@@ -574,7 +574,7 @@ struct settings {
     /* 868: the noise reduction's level (stock's 46 word): 0 the default 4,
      * else the level + 1 (0..15); anything out of range reads 4 */
     uint8_t vs_nr_level;
-    /* 869: MULTI > MONITOR on (the transmit monitor, to the headphones):
+    /* 869: MULTI > MONITOR on (the transmit monitor, dsp/mon.h):
      * exactly 1 ON; 0 and anything else OFF. Its level is MULTI's monitor */
     uint8_t vs_monitor;
     /* 870 MENU > DV GW > SETUP RF: XCODE (app/hs_xcode.h): exactly

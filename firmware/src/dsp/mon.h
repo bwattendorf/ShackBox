@@ -9,7 +9,9 @@
    two slots alone. Nothing goes to the transmitter, the USB codec (the
    PC, the Bluetooth headset) or the web page's audio. Only with
    headphones in (the 66 word): from the speaker the microphone would hear
-   it, and that would reach the transmitter. Not in CW (its side tone is
+   it, and that would reach the transmitter; but the ARM's own sound (FT8,
+   the data modes; main.c) into the speaker too, the microphone being off
+   the air then. Not in CW (its side tone is
    the monitor) nor in loopback.
 
    The ARM's word (rxopt.h, ShackBox's receive options):

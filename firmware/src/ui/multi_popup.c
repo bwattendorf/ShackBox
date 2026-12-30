@@ -72,7 +72,12 @@ static void select_place(int k)
 
 static void on_place(lv_event_t *e)
 {
-    select_place((int)(intptr_t)lv_event_get_user_data(e));
+    int k = (int)(intptr_t)lv_event_get_user_data(e), again = k == mp.sel;
+
+    select_place(k);
+    if (mp.adjust)
+        mp.adjust(k, again ? UI_MULTI_AGAIN : UI_MULTI_PICKED);
+    show(k);
 }
 
 void ui_multi_popup_open(struct ui_multi_item *items, ui_multi_adjust_cb adjust)
