@@ -93,8 +93,10 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 1024..1027 | 1024 SET > Function > 4 m Transmit (`m4_on`, drivers/tx_guard.h: 0x5A ON in the UK plan, 0xA5 ON in Europe's, anything else OFF); 1025 SET > Online Update > BETA BUILDS (`upd_beta`: 1 ON, anything else OFF); 1026..1027 reserved | rc.3 | 0: OFF |
 | 1028..1031 | kept for job 15 of docs/cloud/RC1_JOBS.md (`pad_j15`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 | 1032..1035 | SET > Function > TX Delay (`tx_delay`, 1032..1034; job 16 of docs/cloud/RC1_JOBS.md): one nibble a band group, HF the low one of 1032, 50 its high one, 70 and 144 in 1033, 430 the low one of 1034; 1..5 are 10, 15, 20, 25, 30 ms, anything else OFF; the high nibble of 1034 and 1035 (`pad_j16`) saved as 0. With one on, beta.0 to beta.4 refuse the file ("Going back") | b4-stockrest (2026-12-26) | 0: OFF |
-| 1036..1079 | SET > Tone Control/TBW > TX EQ (`tx_eq_on` 1036: 1 ON; `tx_eq_prof` 1037: 0 the user's, 1 N6MUD; 1038 is `xvert_on`, its own row; `pad_eq` 1039; `tx_eq_hz` 1040, `tx_eq_gain` 1060 in half dB, `tx_eq_q` 1070 in twentieths, ten each; drivers/tx_eq.h) | rc.4 (2026-12-29) | 0: OFF, flat (`test_tx_eq`) |
+| 1036..1037 | SET > Tone Control/TBW > TX EQ (`tx_eq_on` 1036: 1 ON; `tx_eq_prof` 1037: 0 the user's, 1 N6MUD; drivers/tx_eq.h) | rc.4 (2026-12-29) | 0: OFF (`test_tx_eq`) |
 | 1038..1038 | SET > Function > Transverter (`xvert_on`, app/xvert_run.h): `TXG_XV_SAVED_ON` (0x5A) one was on, so nothing transmits after a start until ACCEPT or OFF; anything else none | rc.4 (2026-12-29) | 0: none (`test_xvert_run`) |
+| 1039..1039 | reserved (`pad_eq`), 0 | rc.4 (2026-12-29) | 0 |
+| 1040..1079 | TX EQ's own bands (`tx_eq_hz` 1040, `tx_eq_gain` 1060 in half dB, `tx_eq_q` 1070 in twentieths, ten each; drivers/tx_eq.h) | rc.4 (2026-12-29) | 0: flat (`test_tx_eq`) |
 
 Jobs 17 to 22 of docs/cloud/RC1_JOBS.md keep their state in a card file,
 not in these bytes: **job 17 (JS8 inbox and relay)** keeps its notes in
