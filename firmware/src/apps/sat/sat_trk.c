@@ -344,8 +344,8 @@ static void chosen(struct ctx *c, int64_t now)
         return;
     }
     o->have_now = 1;
-    o->az_cdeg = (int16_t)(v.az_deg * 100.0);
-    o->el_cdeg = (int16_t)(v.el_deg * 100.0);
+    o->az_cdeg = (int32_t)(v.az_deg * 100.0);
+    o->el_cdeg = (int32_t)(v.el_deg * 100.0);
     o->range_km = (int32_t)v.range_km;
     o->rate_m_s = (int32_t)(v.rate_km_s * 1000.0);
     o->heard_hz = e->down_hz ? (uint32_t)sat_doppler_hz(e->down_hz, v.rate_km_s) : 0;

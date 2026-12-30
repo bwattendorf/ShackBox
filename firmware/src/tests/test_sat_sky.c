@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include "host.h"
 #include "../apps/sat/sat_sky.c"
+#include "../apps/sat/sat_trk.h"
 
 #define CX 90
 #define CY 100
@@ -111,10 +112,27 @@ static void everywhere(void)
     }
 }
 
+/* where the satellite is, handed to the plot in hundredths of a degree: every
+ * azimuth comes back as itself (VE3SCP: the north-west was drawn at 32 to 65) */
+static void now_field(void)
+{
+    struct sat_status st;
+
+    for (int az = 0; az < 360; az++) {
+        st.az_cdeg = (int32_t)((az + 0.5) * 100.0);
+        CHECK_EQ(st.az_cdeg / 100, az);
+    }
+    for (int el = -90; el <= 90; el++) {
+        st.el_cdeg = (int32_t)(el * 100.0);
+        CHECK_EQ(st.el_cdeg / 100, el);
+    }
+}
+
 int main(void)
 {
     sines();
     compass();
     everywhere();
+    now_field();
     return check_done("test_sat_sky");
 }

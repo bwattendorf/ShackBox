@@ -86,7 +86,7 @@ struct sat_status {
     int sel_row;                        /* its row, -1 not listed */
     /* the chosen satellite now */
     int have_now;
-    int16_t az_cdeg, el_cdeg;           /* hundredths of a degree */
+    int32_t az_cdeg, el_cdeg;           /* hundredths of a degree */
     int32_t range_km, rate_m_s;         /* range rate positive going away */
     uint32_t heard_hz;                  /* its downlink heard here (Doppler), 0 none */
     /* its pass, for the sky plot (degrees) */
