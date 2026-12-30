@@ -27,7 +27,8 @@
 #define FULL 0.5f
 #define TAPS 191                        /* at 12 kHz: 345 Hz from pass to stop, 74 dB */
 #define MID (TAPS / 2)
-#define RING 256
+#define RING 192                        /* over TAPS; each sample kept twice, RING apart, so a
+                                           low-pass reads a straight run: no index wraps */
 #define HOLD 2                          /* the overshoot's peak, this many samples each way */
 #define UP_N 40                         /* back to 48 kHz: ten taps a sample */
 #define UP_K (UP_N / 4)
@@ -35,7 +36,7 @@
 static float h[MID + 1];                /* half the low-pass, h[0] its middle */
 static float h_half = -1.0f;            /* what it was made for */
 static float up_h[UP_N];
-static float ri[2][RING], rq[2][RING];  /* what each low-pass takes */
+static float ri[2][2 * RING], rq[2][2 * RING];  /* what each low-pass takes */
 static int at;                          /* the newest in all of them */
 static float ei[2 * HOLD + 1], eq[2 * HOLD + 1], em[2 * HOLD + 1];      /* the overshoot's window, the newest last */
 static float ui[UP_K], uq[UP_K];
@@ -92,7 +93,7 @@ void cessb_start(float half)
     }
     h_half = half;
   }
-  for (k = 0; k < RING; k++)
+  for (k = 0; k < 2 * RING; k++)
     ri[0][k] = rq[0][k] = ri[1][k] = rq[1][k] = 0.0f;
   for (k = 0; k < 2 * HOLD + 1; k++) {
     ei[k] = eq[k] = 0.0f;
@@ -106,15 +107,27 @@ void cessb_start(float half)
 
 static float low_pass(const float *r)
 {
-  float y = h[0] * r[(at - MID) & (RING - 1)];
-  int k, a = at - MID, b = at - MID;
+  const float *a = r + at + RING - MID, *b = a, *c = h;
+  float y = c[0] * a[0];
+  int k;
 
-  for (k = 1; k <= MID; k++) {
-    a = (a + 1) & (RING - 1);
-    b = (b - 1) & (RING - 1);
-    y += h[k] * (r[a] + r[b]);
+  /* five taps a turn: the loop's own cost is a third of the SHARC's time */
+  for (k = 0; k < MID / 5; k++) {
+    y += c[1] * (a[1] + b[-1]);
+    y += c[2] * (a[2] + b[-2]);
+    y += c[3] * (a[3] + b[-3]);
+    y += c[4] * (a[4] + b[-4]);
+    y += c[5] * (a[5] + b[-5]);
+    c += 5, a += 5, b -= 5;
   }
   return y;
+}
+
+typedef char mid_is_fives[MID % 5 == 0 ? 1 : -1];
+
+static void keep(float *r, float x)
+{
+  r[at] = r[at + RING] = x;
 }
 
 static float size(float i, float q)
@@ -131,13 +144,13 @@ void cessb_run(float *zi, float *zq)
 
   switch (ph) {
   case 0:                       /* clipped, and the first low-pass */
-    at = (at + 1) & (RING - 1);
+    at = at + 1 < RING ? at + 1 : 0;
     i = *zi, q = *zq;
     if (!(i * i + q * q <= 1e30f))
       i = q = 0.0f;             /* not a number: nothing, as the limiter */
     m = FULL / size(i, q);
-    ri[0][at] = i * m;
-    rq[0][at] = q * m;
+    keep(ri[0], i * m);
+    keep(rq[0], q * m);
     fi = low_pass(ri[0]);
     break;
   case 1:
@@ -152,8 +165,8 @@ void cessb_run(float *zi, float *zq)
       if (em[k] > m)
         m = em[k];
     m = FULL / (FULL + 2.0f * (m - FULL));
-    ri[1][at] = ei[HOLD] * m;
-    rq[1][at] = eq[HOLD] * m;
+    keep(ri[1], ei[HOLD] * m);
+    keep(rq[1], eq[HOLD] * m);
     fi = low_pass(ri[1]);
     break;
   default:

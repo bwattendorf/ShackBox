@@ -530,7 +530,7 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
     nco_step(&up);
     zi = lp_run(&lp_i, a * down.c); /* the audio shifted down by fa */
     zq = lp_run(&lp_q, a * down.s);
-    if (essb) {
+    if (essb && !cessb) {       /* with CESSB its own two low-passes do it, and there is no time for both */
       zi = lp_run(&lp_i2, zi);
       zq = lp_run(&lp_q2, zq);
     }

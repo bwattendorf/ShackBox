@@ -2423,6 +2423,17 @@ receiver's memory: close one to use the other. Status: **Tested on the
 radio** (the page; earlier build); the decoder read real stations from
 a band recording.
 
+**HOP** listens on several bands in turn, two minutes each. Touch the bands
+to tick them (the ten HF bands at first; your choice is kept), then
+**START**. The band changes only after a slot's signals have ended. With the
+ten HF bands, 160 m is always minutes 00, 20 and 40, 80 m two minutes later,
+and so on. Each band's key shows how many spots it gave and the farthest;
+touch **HOP** again for the list, where the third column is then the band.
+**STOP**, or leaving the page, puts the radio back where it was. Turning the
+dial stops hopping and leaves the radio where you put it. Receive only: it
+waits while you transmit. Your antenna should suit the bands you tick.
+Status: **PC-tested, radio check pending**.
+
 #### APRS
 
 DIGITAL > APRS: APRS receive on 144.390 MHz FM (**TUNE** goes there).
