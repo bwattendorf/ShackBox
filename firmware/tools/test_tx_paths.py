@@ -2690,6 +2690,24 @@ def main():
        "dstar_tx_start(): the header's route from the saved fields (dr_fields)")
     ok(start != "" and re.search(entry, start) is None,
        "dstar_tx_start() asks for no transmission (the PTT keyed already)")
+    # Transverters (#158): tx_guard holds or limits, for every source and
+    # power; the page and its engine ask for no transmission; ships locked
+    xvs = "".join(strip_comments((root / n).read_text(encoding="utf-8")) for n in ("app/xvert.c", "app/xvert_run.c", "app/xvert_ui.c"))
+    ok(re.search(entry, xvs) is None and "gen_tx" not in xvs, "the transverter's files ask for no transmission")
+    ok(re.search(r"#define XVERT_TX_BENCHED 0\b", (root / "app/xvert_run.h").read_text(encoding="utf-8")) is not None,
+       "transmitting through a transverter ships locked")
+    xr = strip_comments((root / "app/xvert_run.c").read_text(encoding="utf-8"))
+    ap = body(xr, "apply")
+    ok(0 <= ap.find("tx_guard_xvert(TXG_XV_HOLD") < ap.find("txfreq_set_split_hz(") < ap.find("if (now.max_pct && !xvert_run_tx_locked())")
+       < ap.find("tx_guard_xvert(TXG_XV_ON") and xr.count("TXG_XV_ON,") == 1, "xvert_run.c apply(): held, SPLIT set, then the limits, unlocked only")
+    ac = body(xr, "xvert_run_accept")
+    ok(0 <= ac.find("if (radio_tx.on)") < ac.find("tx_guard_xvert(TXG_XV_HOLD") < ac.find("radio_request("), "ACCEPT: not while sending; held before anything moves")
+    ok("tx_guard_load_xvert(s->xvert_on);" in strip_comments((root / "app/tx_enable.c").read_text(encoding="utf-8")),
+       "a transverter left on holds transmit at every start, card apps too")
+    xg = strip_comments((root / "drivers/tx_guard.c").read_text(encoding="utf-8"))
+    ok(all("xvert_cap(m)" in body(xg, f) for f in ("tx_guard_ceiling", "tx_guard_sweep_ceiling")), "every power ceiling under the transverter's")
+    xf = body(xg, "tx_guard_freq")
+    ok(0 <= xf.find("return TXG_XVERT;") < xf.find("return TXG_XVERT_OUT;") < xf.find("return TXG_OK;"), "tx_guard_freq(): the transverter before any yes")
     # D-PRS (app/dprs_tx.c, #170): words in the slow data of the operator's
     # own transmission; it asks for none, ships locked, never the hotspot's
     dpt = strip_comments((root / "app/dprs_tx.c").read_text(encoding="utf-8"))

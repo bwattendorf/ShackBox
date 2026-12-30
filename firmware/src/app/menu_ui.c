@@ -54,6 +54,7 @@
 #include "conn_ui.h"
 #include "tone_ui.h"
 #include "txeq_ui.h"
+#include "xvert_ui.h"
 #include "filter_ui.h"
 #include "voice_ui.h"
 #include "audio_ui.h"
@@ -1023,6 +1024,7 @@ enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_TX_BA
        F_LOOKUP,                        /* the station page's LOOK UP online (lookup_net.h) */
        F_630M,                          /* 630 m Transmit (tx_guard.h): off, and a warning first */
        F_4M,                            /* 4 m Transmit (tx_guard.h): off, and a warning first */
+       F_XVERT,                         /* the transverter in use: opens its page (xvert_ui.h) */
        F_LOGINS,                        /* its logins, typed here (lookup_ui.h) */
        F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
@@ -1720,6 +1722,12 @@ static void build_txeq(void)
 {
     pg.root = frame(0, tr(STR_TXEQ_TITLE));
     txeq_ui_build(pg.root, BAR_H, go_back);           /* its return: back to TONE CONTROL/TBW */
+}
+
+static void build_xvert(void)
+{
+    pg.root = frame(0, tr(STR_XVERT_TITLE));
+    xvert_ui_build(pg.root, BAR_H, go_back);          /* its return: back to FUNCTION */
 }
 
 static void build_filters(void)
@@ -2867,6 +2875,10 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_LOGIN_TITLE);
         lv_snprintf(t, size, "QRZ, HamQTH");
         return 0;
+    case F_XVERT:
+        *name = tr(STR_XVERT_ROW);
+        xvert_ui_value(t, size);
+        return 0;
     case F_NEEDED:                      /* "is this station needed?" marks on every list (needed.h) */
         *name = tr(STR_MENU_NEEDED_MARKS);
         lv_snprintf(t, size, "%s", s.needed_marks == NEEDED_SAVED_ON ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
@@ -3235,6 +3247,9 @@ static void func_open(int i)
     case F_CALL_ALERT:                  /* the value only: call_alert_ui.c reads it at each call */
         s.call_alert = ca_set_next(s.call_alert);
         settings_set(&s);
+        break;
+    case F_XVERT:
+        want(P_XVERT);
         break;
     case F_NEEDED_AWARDS:               /* open the "Awards I flag" checklist */
         pg.sel = pg.top = 0;
@@ -4170,6 +4185,8 @@ void menu_ui_update(int dv)
             filter_ui_closed();
         if (pg.at == P_TXEQ)
             txeq_ui_closed();
+        if (pg.at == P_XVERT)
+            xvert_ui_closed();
         if (pg.at == P_VOICE)
             voice_ui_closed();
         if (pg.at == P_MEM)
@@ -4303,6 +4320,8 @@ void menu_ui_update(int dv)
                 build_filters();
             else if (pg.at == P_TXEQ)
                 build_txeq();
+            else if (pg.at == P_XVERT)
+                build_xvert();
             else if (pg.at == P_VOICE)
                 build_voice();
             else if (pg.at == P_MEM)
@@ -4433,6 +4452,8 @@ void menu_ui_update(int dv)
         filter_ui_update();
     if (pg.at == P_TXEQ)
         txeq_ui_update();
+    if (pg.at == P_XVERT)
+        xvert_ui_update();
     if (pg.at == P_VOICE)
         voice_ui_update();
     if (pg.at == P_MEM)

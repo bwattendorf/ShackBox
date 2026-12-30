@@ -14,6 +14,7 @@ void tx_enable_load(const struct settings *s)
     tx_guard_set_hotspot_power(tx_guard_hotspot_power_of(s->hsx_tx_pct));
     for (int g = 0; g < TXG_DLY_N; g++)
         tx_guard_set_delay(g, tx_enable_delay_of(s, g));
+    tx_guard_load_xvert(s->xvert_on);   /* a transverter left on: nothing keys, in a card app too (tx_guard.h) */
     tx_guard_set_enabled(0);
 }
 

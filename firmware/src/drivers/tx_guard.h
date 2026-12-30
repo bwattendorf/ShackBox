@@ -68,6 +68,8 @@ enum tx_guard_why {
     TXG_630M,                           /* 630 m: SET > Function > 630 m Transmit is OFF, or not for this source */
     TXG_4M,                             /* 4 m: SET > Function > 4 m Transmit is OFF for this plan */
     TXG_DMR_RPT,                        /* DMR away from the frequency shown (a repeater's input): TX_GUARD_DMR_SHIFT */
+    TXG_XVERT,                          /* a transverter on, or was on before the start, and not cleared to transmit: tx_guard_xvert */
+    TXG_XVERT_OUT,                      /* outside the transverter's transmit limits */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -1041,6 +1043,19 @@ int tx_guard_max_power_of(int saved);
 /* the ceiling in force, percent: the lower of the two above; and, unless
  * the radio is on external DC, the battery's (tx_guard_supply_feed below) */
 int tx_guard_ceiling(void);
+/* A transverter in the antenna line (app/xvert_run.c; #158). HOLD: nothing
+ * transmits, whoever keys. ON: only with the whole emission inside
+ * @min..@max (the radio's own frequency), and no power over @pct, in every
+ * ceiling (an antenna sweep's too). ON with limits or a power that make no
+ * sense is HOLD. tx_guard_freq says it, so the key-up, a page's start and
+ * the check while on the air all have it. @saved (settings.xvert_on): it
+ * was on when the program ended (a restart, a card app): HOLD, since the
+ * transverter is still connected, until the page has it again or OFF. */
+enum { TXG_XV_NONE, TXG_XV_HOLD, TXG_XV_ON };
+#define TXG_XV_SAVED_ON 0x5A
+void tx_guard_xvert(int how, uint32_t min, uint32_t max, int pct);
+void tx_guard_load_xvert(int saved);
+int tx_guard_xvert_how(void);
 /* The hotspot's own ceiling, DV GW > SETUP > LINKS > TX POWER (Bruce,
  * 2026-12-26: "the hotspot should be 1% power", "we should be able to
  * adjust the level but start at 1%"): a call relayed for a network

@@ -100,6 +100,7 @@
 #include "memory.h"
 #include "vm_core.h"
 #include "vfo_ab.h"
+#include "xvert_run.h"
 #include "duplex.h"
 #include "ssb_rx.h"
 #include "remote.h"
@@ -2389,8 +2390,10 @@ static void get(int bind, struct ui_value *v)
         }
         v->text = text;
         break;
-    case B_VFO:                         /* SPLIT: where it transmits (the other VFO), else VFO A */
-        if (txfreq_split() && txfreq_split_hz()) {
+    case B_VFO:                         /* a transverter: the frequency on the air; SPLIT: where it transmits (the other VFO), else VFO A */
+        if (xvert_run_text(text, sizeof text, radio_tx.on ? radio_tx.hz : tuned(), radio_tx.on)) {
+            v->text = text;
+        } else if (txfreq_split() && txfreq_split_hz()) {
             uint32_t t = txfreq_split_hz();
 
             lv_snprintf(text, sizeof text, tr(STR_RADIO_SPLIT_TX), (unsigned long)(t / 1000000),
@@ -3588,6 +3591,7 @@ void radio_ui_update(void)
             moved_at = lv_tick_get();
         }
         was = hz;
+        xvert_run_dial(hz);             /* a transverter on: its transmit frequency and limits along */
         if (moved && lv_tick_elaps(moved_at) > 2000) {
             moved = 0;
             txfreq_keep();

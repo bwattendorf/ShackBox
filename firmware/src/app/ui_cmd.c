@@ -39,6 +39,7 @@
 #include "cp_tune.h"
 #include "tx_guard.h"
 #include "dprs_tx.h"
+#include "xvert_run.h"
 #include "settings.h"
 #include "board.h"
 #include "adc.h"
@@ -1065,6 +1066,27 @@ static int cmd_wifi(int argc, char **argv)
 #define VOC_FDV_USAGE ""
 #define VOC_FDV_HELP ""
 #endif
+static int cmd_xvert(int argc, char **argv)
+{
+    static const char *const st[] = { "none", "one was on before the start", "on" };
+    const struct xvert *x;
+
+    if (argc == 1 && (same_text(argv[0], "unlock") || same_text(argv[0], "lock"))) {
+        if (!remote_local()) {
+            say("xvert: the USB console only (not Wi-Fi or Bluetooth)\n");
+            return 0;
+        }
+        xvert_run_unlock(same_text(argv[0], "unlock"));
+    } else if (argc) {
+        return CMD_USAGE;
+    }
+    x = xvert_run_now();
+    say("xvert: %s%s%s; transmit through one %s; tx_guard %s\n", st[xvert_run_state()], x ? ": " : "", x ? x->name : "",
+        xvert_run_tx_locked() ? "locked (not bench-checked)" : "unlocked",
+        tx_guard_xvert_how() == TXG_XV_NONE ? "as without" : tx_guard_xvert_how() == TXG_XV_ON ? "limits" : "holds");
+    return 0;
+}
+
 static int cmd_dprs(int argc, char **argv)
 {
     struct settings s;
@@ -1126,6 +1148,8 @@ const struct remote_command ui_commands[] = {
       "AllStar (MENU > DIGITAL > NET VOICE): link this node to another over Wi-Fi, the PTT talks to it, never on the air; its state (as_run.c)", cmd_allstar },
     { "echolink", "[find TEXT|connect CALL|end]", 0,
       "EchoLink (MENU > DIGITAL > NET VOICE): find or call a station over Wi-Fi, the PTT talks to it, never on the air; its state (el_run.c)", cmd_echolink },
+    { "xvert", "[unlock|lock]", 0,
+      "the transverter in use (SET > Function > Transverter); unlock transmitting through one for the bench check (USB only, not saved)", cmd_xvert },
     { "dprs", "[unlock|lock]", 0,
       "D-PRS, our position in D-STAR's slow data (SET > DV My Station > Send Position): its state; unlock it for the bench check (USB only, not saved)", cmd_dprs },
     { "netterm", "[on|off|unlock|lock]", 0,

@@ -1,8 +1,8 @@
 /* Transverters (#158, xvert.c): the list on the card, the frequencies on the
  * air, and what a transmission through one may be. Decides only: nothing
- * here tunes or keys, and nothing calls it yet (firmware/docs/TRANSVERTERS.md).
+ * here tunes or keys (xvert_run.c, xvert_ui.c; firmware/docs/TRANSVERTERS.md).
  *
- * \SHACKBOX\CONFIG\TRANSVERT.CSV, one line each, the columns of Jose EA5SW's
+ * \SHACKBOX\CONFIG\XVERT.CSV, one line each, the columns of Jose EA5SW's
  * QO-100 app (its idea, its file format and its examples; MIT, with thanks):
  *   name,rx_vfo,tx_vfo,if_rx_hz,lo_rx_hz,rx_high_side,if_tx_hz,
  *   tx_if_min_hz,tx_if_max_hz,lo_tx_hz,tx_high_side,link_rx_tx,duplex_hz,
@@ -57,6 +57,8 @@ int64_t xvert_tx_air(const struct xvert *x, uint32_t hz);
 /* the radio's transmit frequency while it receives on @rx: *@tx, 1; 0: none
  * (outside the limits: shown so, never clamped). Not linked: if_tx */
 int xvert_tx_for(const struct xvert *x, uint32_t rx, uint32_t *tx);
+/* is the radio's @hz in the band it receives through it? */
+int xvert_in_band(const struct xvert *x, uint32_t hz);
 /* does it need SPLIT (the radio receives and transmits on two frequencies)? */
 int xvert_split(const struct xvert *x);
 /* may this go out through it: the radio's @hz at @pct RF POWER. XVERT_OK, or why not */

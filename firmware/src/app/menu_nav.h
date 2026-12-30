@@ -54,6 +54,7 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_AWARDSEL,                 /* SET > Function > Awards to Flag: which awards the needed marks count (needed.h; receive only) */
             P_FILTERS,                  /* FUNCTION > FILTERS: NR, notches, CW peak, bass and treble (filter_ui.h; receive only) */
             P_TXEQ,                     /* SET > Tone Control/TBW > TX EQ: the microphone's ten bands in SSB (txeq_ui.h; keys nothing) */
+            P_XVERT,                    /* SET > Function > Transverter: the card's transverters, ACCEPT, OFF (xvert_ui.h; keys nothing) */
             P_N };
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c) */

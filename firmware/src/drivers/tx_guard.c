@@ -46,6 +46,8 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_630M] = "630 m transmit is off (SET > Function)",
     [TXG_4M] = "4 m transmit is off (SET > Function)",
     [TXG_DMR_RPT] = "DMR: not through a repeater yet",
+    [TXG_XVERT] = "transverter: not cleared to transmit",
+    [TXG_XVERT_OUT] = "outside the transverter's limits",
 };
 
 const char *tx_guard_why_text(int why)
@@ -547,6 +549,48 @@ int tx_guard_max_power_batt_of(int saved)
     return saved >= 1 && saved <= TX_GUARD_BATT_MAX_PCT ? saved : TX_GUARD_BATT_MAX_PCT;
 }
 
+/* the transverter's: tx_guard.h tx_guard_xvert */
+static struct {
+    volatile int how;
+    volatile uint32_t min, max;
+    volatile int pct;
+} xv;
+
+void tx_guard_xvert(int how, uint32_t min, uint32_t max, int pct)
+{
+    if (how == TXG_XV_NONE) {
+        xv.how = TXG_XV_NONE;
+        return;
+    }
+    xv.how = TXG_XV_HOLD;                   /* nothing while the limits change */
+    __asm__ volatile("" ::: "memory");
+    if (how != TXG_XV_ON || pct < 1 || pct > 100 || min > max)
+        return;
+    xv.min = min;
+    xv.max = max;
+    xv.pct = pct;
+    __asm__ volatile("" ::: "memory");
+    xv.how = TXG_XV_ON;
+}
+
+void tx_guard_load_xvert(int saved)
+{
+    tx_guard_xvert(saved == TXG_XV_SAVED_ON ? TXG_XV_HOLD : TXG_XV_NONE, 0, 0, 0);
+}
+
+int tx_guard_xvert_how(void)
+{
+    return xv.how;
+}
+
+/* @pct under the transverter's */
+static int xvert_cap(int pct)
+{
+    int p = xv.pct;
+
+    return xv.how == TXG_XV_ON && pct > p ? p : pct;
+}
+
 int tx_guard_ceiling(void)
 {
     int m = max_pct;
@@ -562,6 +606,7 @@ int tx_guard_ceiling(void)
     }
     if (bench4m && m > TX_GUARD_4M_BENCH_PCT)
         m = TX_GUARD_4M_BENCH_PCT;          /* the 4 m bench check: 1 % on every band */
+    m = xvert_cap(m);                       /* a transverter takes no more */
     return m < TX_GUARD_POWER_MAX_PCT ? m : TX_GUARD_POWER_MAX_PCT;
 }
 
@@ -693,6 +738,10 @@ int tx_guard_freq(uint32_t hz, int mode, int digital)
     /* the edges as unsigned Hz, without wrapping */
     if (hz < (uint32_t)-lo || hz > 0xFFFFFFFFu - (uint32_t)hi)
         return TXG_OUT_OF_BAND;
+    if (xv.how == TXG_XV_HOLD)
+        return TXG_XVERT;
+    if (xv.how == TXG_XV_ON && (hz - (uint32_t)-lo < xv.min || hz + (uint32_t)hi > xv.max))
+        return TXG_XVERT_OUT;
     /* Nothing transmits from 470 MHz up (the 800 MHz receive-only option)
      * or in the US cellular segments, whatever a band plan says
      * (rx800_tx_refused, tested in test_rx800). No plan here reaches above
@@ -2430,6 +2479,7 @@ int tx_guard_sweep_ceiling(void)
 {
     int m = TX_GUARD_SWEEP_MAX_PCT < TX_GUARD_POWER_MAX_PCT ? TX_GUARD_SWEEP_MAX_PCT : TX_GUARD_POWER_MAX_PCT;
 
+    m = xvert_cap(m);
     return bench4m && m > TX_GUARD_4M_BENCH_PCT ? TX_GUARD_4M_BENCH_PCT : m;
 }
 
@@ -2595,6 +2645,7 @@ void tx_guard_init(void)
     }
     radio_jp = TX_GUARD_RADIO_JP;
     bench4m = 0;                        /* never saved: off at every start */
+    xv.how = TXG_XV_NONE;               /* until the settings say it was on (tx_guard_load_xvert) */
     m4 = 0;                             /* until the settings say ON */
     m630 = m630_keyed = 0;              /* until the settings say ON */
     radio_plan = TXG_REGION_US;

@@ -165,6 +165,7 @@
 #define LOOKUP_TXT_FILE "LOOKUP.TXT"    /* lookup_net.c: the operator's own QRZ and HamQTH logins, private, never logged, never sent by "get" */
 #define WEATHER_FILE    "WEATHER.BIN"   /* wx_ui.c (cfg_file.c): MENU > DIGITAL > WEATHER's cached forecast, the library's record */
 #define HEARD_FILE      "HEARD.BIN"     /* SET > Function > Heard Map's cached spots (SBHEARD1, app/heard.h heard_cache_*); heard_run.c writes it after an answer and reads it at its start */
+#define TRANSVERT_FILE  "XVERT.CSV"     /* xvert_ui.c (cfg_file.c): SET > Function > Transverter's list, yours, read only */
 #define PRESETS_FILE    "PRESETS.TXT"   /* preset_ui.c (cfg_file.c): MENU > DIGITAL > PRESETS' one-tap presets, yours, read only */
 #define HOTSPOT_FILE    "HOTSPOT.TXT"   /* hs_card.c: DMR_PASSWORD=, the DMR network's password, private, never logged */
 #define REFL_FILE       "REFLECT.CSV"   /* hs_card.c (app/refl_list.h): the hotspot's reflector host list, yours, read only */
@@ -382,6 +383,7 @@ enum sdp_file {
     SDF_JS8INBOX,                       /* JS8INBOX.BIN, CONFIG, new (JS8.BIN's notes kept for others) */
     SDF_LOOKUP_TXT,                     /* LOOKUP.TXT, CONFIG, new (the call look-up's logins) */
     SDF_MENU,                           /* MENU.TXT, CONFIG, new (your own MENU: menu_card.c) */
+    SDF_TRANSVERT,                      /* XVERT.CSV, CONFIG, new (your transverters: xvert_ui.c) */
     SDF_FILES
 };
 

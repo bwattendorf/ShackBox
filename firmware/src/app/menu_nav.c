@@ -169,6 +169,7 @@ enum page menu_nav_back(enum page p)
     case P_GPS: case P_CS: case P_DVMEM: case P_REPLY: case P_DTMF: case P_PIC: case P_HOTSPOT:
         return P_MENU2;
     case P_REF:
+    case P_XVERT:
     case P_AWARDSEL:                    /* Awards to Flag: opened from FUNCTION */
         return P_FUNC;
     case P_TXEQ:
@@ -285,7 +286,7 @@ const char *menu_nav_name(enum page p)
         [P_NETVOICE] = "NET VOICE",
         [P_TUNER] = "TUNER",
         [P_AWARDSEL] = "AWARDS FLAG",
-        [P_FILTERS] = "FILTERS", [P_TXEQ] = "TX EQ",
+        [P_FILTERS] = "FILTERS", [P_TXEQ] = "TX EQ", [P_XVERT] = "TRANSVERTER",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

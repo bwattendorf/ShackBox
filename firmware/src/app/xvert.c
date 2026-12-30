@@ -76,6 +76,11 @@ int xvert_tx_for(const struct xvert *x, uint32_t rx, uint32_t *tx)
     return 1;
 }
 
+int xvert_in_band(const struct xvert *x, uint32_t hz)
+{
+    return if_band(hz) == if_band(x->if_rx);
+}
+
 int xvert_split(const struct xvert *x)
 {
     uint32_t tx;

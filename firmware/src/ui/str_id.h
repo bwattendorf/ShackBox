@@ -88,6 +88,23 @@ enum str_id {
     STR_MENU_DV_TX_MESSAGE,
     STR_MENU_DV_TX_POSITION,
     STR_MENU_DV_TX_POSITION_LOCKED,
+    STR_XVERT_ROW,
+    STR_XVERT_TITLE,
+    STR_XVERT_ACCEPT,
+    STR_XVERT_PAIR,
+    STR_XVERT_RX_ONLY,
+    STR_XVERT_LOCKED,
+    STR_XVERT_ON_NOTE,
+    STR_XVERT_OFF_NOTE,
+    STR_XVERT_NO_RX,
+    STR_XVERT_WAS_ON,
+    STR_XVERT_NO_FILE,
+    STR_XVERT_BIG,
+    STR_XVERT_NO_CARD,
+    STR_XVERT_EMPTY,
+    STR_XVERT_BAD,
+    STR_XVERT_TURNED,
+    STR_XVERT_CONNECT,
     STR_MENU_DMR_ID,
     STR_MENU_NXDN_ID,
     STR_MENU_P25_UNIT_ID,
@@ -4179,7 +4196,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2866
+#define STR_N_BASE 2883
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4265,6 +4282,23 @@ enum str_id {
 #define STR_MENU_DV_TX_MESSAGE_EN "TX Message (D-STAR)"
 #define STR_MENU_DV_TX_POSITION_EN "Send Position (D-PRS)"
 #define STR_MENU_DV_TX_POSITION_LOCKED_EN "Send Position: locked, bench check first"
+#define STR_XVERT_ROW_EN "Transverter"
+#define STR_XVERT_TITLE_EN "TRANSVERTER"
+#define STR_XVERT_ACCEPT_EN "ACCEPT"
+#define STR_XVERT_PAIR_EN "%s %s  (radio %s)"
+#define STR_XVERT_RX_ONLY_EN "Receive only"
+#define STR_XVERT_LOCKED_EN "TX locked: bench check first"
+#define STR_XVERT_ON_NOTE_EN "On. Check the antenna socket."
+#define STR_XVERT_OFF_NOTE_EN "Off. Disconnect it before you transmit."
+#define STR_XVERT_NO_RX_EN "The radio cannot receive there"
+#define STR_XVERT_WAS_ON_EN "It was on: ACCEPT it, or OFF. No TX till then"
+#define STR_XVERT_NO_FILE_EN "No XVERT.CSV in SHACKBOX\\CONFIG"
+#define STR_XVERT_BIG_EN "XVERT.CSV is too large"
+#define STR_XVERT_NO_CARD_EN "No card"
+#define STR_XVERT_EMPTY_EN "XVERT.CSV is empty"
+#define STR_XVERT_BAD_EN "Line %d left out: %s"
+#define STR_XVERT_TURNED_EN "Sideband turned over: LSB is USB"
+#define STR_XVERT_CONNECT_EN "Connect the transverter, then ACCEPT"
 #define STR_MENU_DMR_ID_EN "DMR ID"
 #define STR_MENU_NXDN_ID_EN "NXDN ID"
 #define STR_MENU_P25_UNIT_ID_EN "P25 Unit ID"
@@ -8436,6 +8470,23 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_DV_TX_MESSAGE",
     "MENU_DV_TX_POSITION",
     "MENU_DV_TX_POSITION_LOCKED",
+    "XVERT_ROW",
+    "XVERT_TITLE",
+    "XVERT_ACCEPT",
+    "XVERT_PAIR",
+    "XVERT_RX_ONLY",
+    "XVERT_LOCKED",
+    "XVERT_ON_NOTE",
+    "XVERT_OFF_NOTE",
+    "XVERT_NO_RX",
+    "XVERT_WAS_ON",
+    "XVERT_NO_FILE",
+    "XVERT_BIG",
+    "XVERT_NO_CARD",
+    "XVERT_EMPTY",
+    "XVERT_BAD",
+    "XVERT_TURNED",
+    "XVERT_CONNECT",
     "MENU_DMR_ID",
     "MENU_NXDN_ID",
     "MENU_P25_UNIT_ID",
