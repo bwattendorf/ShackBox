@@ -1,0 +1,57 @@
+[module]
+models = ["ic7300"]
+id = "org.shackbox.ft8"
+name = "SHACKBOX FT8"
+short = "SBXFT8"
+version = "0.1.0"
+authors = ["ShackBox"]
+license = "MIT"
+description = "FT8 receive, decoded in each 15 seconds of the radio clock. Receive only."
+sdk = ">=0.2.2, <0.3"
+
+[firmware]
+supports = ["7300-1.43"]
+
+[hooks]
+"audio.rx" = "on_audio"
+"ui.tick" = "on_tick"
+"touch.event" = "on_touch"
+"key.filter" = "on_key"
+
+[launcher]
+name = "FT8 RX"
+entry = "on_launch"
+stop = "on_stop"
+order = 59
+modes = ["any"]
+
+[resources]
+code_bytes = 65536
+ram_bytes = 1000000
+variables = "heap"
+
+# receive only: no "tx"
+[permissions]
+list = ["audio.read", "thread", "heap", "fpu", "libc", "log", "ui.draw", "ui.input", "time.read", "radio.read", "radio.tune", "settings", "sd"]
+
+[[settings]]
+key = "band"
+type = "int"
+label = "The band chosen last (0 = 160 m to 9 = 6 m)"
+default = 4
+min = 0
+max = 9
+
+[[settings]]
+key = "fast"
+type = "int"
+label = "The radio's clock is fast by, tenths of a second"
+default = 0
+min = -50
+max = 50
+
+[[settings]]
+key = "log"
+type = "bool"
+label = "Add every message to SBXFT8.TXT"
+default = true

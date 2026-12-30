@@ -1,6 +1,6 @@
 # ShackBox apps for the Icom IC-7300
 
-Seventeen receive apps for the **original IC-7300 with firmware 1.43** (not the
+Eighteen receive apps for the **original IC-7300 with firmware 1.43** (not the
 MK2). They run from the SD card on top of Icom's own firmware, with JJ1BBY's
 app loader.
 
@@ -10,6 +10,7 @@ app loader.
 
 | App | What it does | Radio set to |
 |---|---|---|
+| FT8 RX | Decodes FT8 every 15 seconds, and logs it to the card | USB, 10 band channels |
 | WWV TIME | Reads the time code of WWV and WWVH, and says how far the radio's clock is off | AM, 2.5, 5, 10 or 15 MHz |
 | HELL RX | Feld Hell as a picture; SAVE puts it on the card as a BMP | USB |
 | JT9 RX | Decodes JT9 after each minute, and logs it to the card | USB, 9 band channels |
@@ -74,6 +75,9 @@ Olivia and the CW decoder followed, checked the same two ways; the list then
 showed all sixteen on four pages.
 SSTV came after: a made-up picture comes through in its host test, and in the
 emulator it opened on a fifth page, changed band and left.
+FT8 came last: it decodes made-up slots in its host test, and in the emulator
+opened, changed band, sat through a slot and left. **How long this radio takes
+to decode a full band is not known.** Its sound buffer is 5.5 s.
 
 ## Sizes
 
@@ -98,6 +102,7 @@ Measured with JJ1BBY's tool (SDK 0.2.3) and Arm gcc 13.2.1.
 | OLIVIA | 22,200 | 14 % | 108,000 | 10 % | 2,336 | 32,768 |
 | CW | 20,900 | 13 % | 35,000 | 3 % | 4,400 | 32,768 |
 | SSTV | 21,200 | 14 % | 310,000 | 30 % | 2,104 | 32,768 |
+| FT8 | 37,300 | 24 % | 914,000 | 88 % | 44,632 | 57,344 |
 
 The stack figures are worked out from our own code by the build script. What
 the radio's functions add is not known; the build keeps 4,096 bytes for them.
@@ -123,7 +128,7 @@ changes the mode; each page says which one to set.
 | Folder | What |
 |---|---|
 | `kit/` | The shared part: the SDK's functions as safe Rust, sound, screen, card, an app's life; and the made-up radio for tests |
-| `apps/` | The seventeen apps, each with its tests |
+| `apps/` | The eighteen apps, each with its tests |
 | `modules/` | Each app's `module.toml` for the build tool |
 | `tools/build.py` | Rust to a folder that the build tool takes, with our own checks |
 

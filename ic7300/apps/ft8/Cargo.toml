@@ -1,0 +1,11 @@
+[package]
+name = "app-ft8"
+description = "IC-7300 app: FT8 receive, fifteen seconds at a time. Receive only."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+kit = { path = "../../kit" }
+ft8 = { path = "../../../crates/ft8", features = ["lean-stack"] }

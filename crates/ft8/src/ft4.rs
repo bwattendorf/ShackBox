@@ -87,7 +87,7 @@ pub fn symbols(payload: &[u8; 10]) -> [u8; SYMBOLS] {
     s
 }
 
-fn tones(p: &[u8; 10]) -> [u8; MAX_SYMBOLS] {
+pub(crate) fn tones(p: &[u8; 10]) -> [u8; MAX_SYMBOLS] {
     let mut t = [0u8; MAX_SYMBOLS];
     t[..SYMBOLS].copy_from_slice(&symbols(p));
     t
@@ -106,8 +106,7 @@ pub static FT4: Proto = Proto {
         (SYNC_AT[3], &COSTAS[3]),
     ],
     gray: &GRAY,
-    data_sym: data_symbol,
-    tones_of: tones,
+    ft4: true,
     scramble: Some(SCRAMBLE),
     fft_n1: 128,
     fft_n2: 9,

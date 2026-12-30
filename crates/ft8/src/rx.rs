@@ -63,10 +63,10 @@ pub struct Proto {
     pub sync: &'static [(usize, &'static [u8])],
     /// Code bits (as a number) to tone.
     pub gray: &'static [u8],
-    /// The channel symbol that carries data symbol `k` (0..174 / bits).
-    pub data_sym: fn(usize) -> usize,
-    /// The channel symbols of a payload (the first `symbols` used).
-    pub tones_of: fn(&[u8; 10]) -> [u8; MAX_SYMBOLS],
+    /// FT4 (else FT8): which layout the two functions below follow. A flag
+    /// and not two function pointers, so that a build which counts its
+    /// stack from the code can follow every call.
+    pub ft4: bool,
     /// XORed into the 77 payload bits before the CRC (FT4), or none.
     pub scramble: Option<[u8; 10]>,
     /// The transform: `2 * sym` points as `n1` (a power of two up to 256)
@@ -84,6 +84,22 @@ pub struct Proto {
 }
 
 impl Proto {
+    /// The channel symbol that carries data symbol `k` (0..174 / bits).
+    fn data_sym(&self, k: usize) -> usize {
+        if self.ft4 {
+            crate::ft4::data_symbol(k)
+        } else {
+            ft8_data_sym(k)
+        }
+    }
+    /// The channel symbols of a payload (the first `symbols` used).
+    fn tones_of(&self, p: &[u8; 10]) -> [u8; MAX_SYMBOLS] {
+        if self.ft4 {
+            crate::ft4::tones(p)
+        } else {
+            ft8_tones(p)
+        }
+    }
     fn hop(&self) -> usize {
         self.sym / 4
     }
@@ -142,8 +158,7 @@ pub static FT8: Proto = Proto {
         (SYNC_AT[2], &COSTAS),
     ],
     gray: &GRAY,
-    data_sym: ft8_data_sym,
-    tones_of: ft8_tones,
+    ft4: false,
     scramble: None,
     fft_n1: 256,
     fft_n2: 15,
@@ -197,6 +212,10 @@ pub struct Rx<const S: usize, const F: usize, const B: usize, const FN: usize> {
     frames: usize,
     wf: [[u8; B]; F],
     tw: [(f32, f32); FN],
+    /// Where a frame is transformed, for a task whose stack can not hold it
+    /// (feature `lean-stack`).
+    #[cfg(feature = "lean-stack")]
+    work: ([f32; FN], [f32; FN]),
     ready: bool,
     /// None only in zeroed memory, before the first `start`.
     proto: Option<&'static Proto>,
@@ -212,6 +231,8 @@ impl<const S: usize, const F: usize, const B: usize, const FN: usize> Rx<S, F, B
             frames: 0,
             wf: [[0; B]; F],
             tw: [(0.0, 0.0); FN],
+            #[cfg(feature = "lean-stack")]
+            work: ([0.0; FN], [0.0; FN]),
             ready: false,
             proto: Some(proto),
         }
@@ -271,8 +292,15 @@ impl<const S: usize, const F: usize, const B: usize, const FN: usize> Rx<S, F, B
     }
 
     fn frame(&mut self, p: &Proto, f: usize) {
-        let mut re = [0.0f32; MAX_FFT];
-        let mut im = [0.0f32; MAX_FFT];
+        #[cfg(not(feature = "lean-stack"))]
+        let (mut re, mut im) = ([0.0f32; MAX_FFT], [0.0f32; MAX_FFT]);
+        #[cfg(feature = "lean-stack")]
+        let (re, im) = {
+            let (re, im) = &mut self.work;
+            re.fill(0.0);
+            im.fill(0.0);
+            (re, im)
+        };
         let (sym, hop) = (p.sym, p.hop());
         for (k, x) in re.iter_mut().enumerate().take(sym) {
             *x = self.audio[f * hop + k] as f32;
@@ -336,7 +364,7 @@ impl<const S: usize, const F: usize, const B: usize, const FN: usize> Rx<S, F, B
     fn soft_bits(&self, p: &Proto, c: &Candidate) -> [f32; N] {
         let mut llr = [0.0f32; N];
         for k in 0..N / p.bits {
-            let f = c.start + 4 * (p.data_sym)(k) as i32;
+            let f = c.start + 4 * p.data_sym(k) as i32;
             if f < 0 || f as usize >= self.frames {
                 continue; // no data heard: no opinion
             }
@@ -376,16 +404,25 @@ impl<const S: usize, const F: usize, const B: usize, const FN: usize> Rx<S, F, B
     /// linear value): the median of a sample of the spectrogram over the
     /// mean-to-median ratio of exponentially distributed noise.
     fn noise_db(&self) -> f32 {
-        let mut v = [0u8; 2048];
+        // Counted by value, not sorted: core's sort calls itself, and an
+        // app's stack is counted from its code.
+        const SAMPLED: usize = 2048;
         let total = self.frames * B;
-        let n = v.len();
-        for (k, o) in v.iter_mut().enumerate() {
-            let i = k * total / n;
-            *o = self.wf[i / B][i % B];
+        let mut seen = [0u16; 256];
+        for k in 0..SAMPLED {
+            let i = k * total / SAMPLED;
+            seen[self.wf[i / B][i % B] as usize] += 1;
         }
-        v.sort_unstable();
+        let (mut median, mut under) = (0usize, 0usize);
+        for (v, &n) in seen.iter().enumerate() {
+            under += n as usize;
+            if under > SAMPLED / 2 {
+                median = v;
+                break;
+            }
+        }
         // Median in dB, then the mean is 10*log10(1/ln 2) = 1.6 dB above it.
-        v[n / 2] as f32 / 2.0 + 20.0 + 1.6
+        median as f32 / 2.0 + 20.0 + 1.6
     }
 
     /// Search and decode. Spots are written to `out`; the count returned.
@@ -574,7 +611,7 @@ impl<const S: usize, const F: usize, const B: usize, const FN: usize> Rx<S, F, B
     /// within a quarter symbol and half a bin), then every symbol's tone is
     /// fitted with its own amplitude and phase and subtracted.
     fn subtract(&mut self, p: &Proto, c: &Candidate, payload: &[u8; 10]) {
-        let tones = (p.tones_of)(payload);
+        let tones = p.tones_of(payload);
         let hop = p.hop() as i32;
         let mut t0 = c.start * hop;
         let mut f0 = (p.bin0 + c.bin) as f32 * p.bin_hz();
@@ -654,7 +691,7 @@ impl<const S: usize, const F: usize, const B: usize, const FN: usize> Rx<S, F, B
     /// Signal to noise in 2500 Hz: energy at the tones actually sent against
     /// the noise, per tone-wide bin, referred to 2500 Hz.
     fn snr(&self, p: &Proto, c: &Candidate, payload: &[u8; 10], noise_db: f32) -> f32 {
-        let sent = (p.tones_of)(payload);
+        let sent = p.tones_of(payload);
         let (mut sum, mut n) = (0.0f32, 0);
         for (i, &t) in sent.iter().enumerate().take(p.symbols) {
             let f = c.start + 4 * i as i32;

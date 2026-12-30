@@ -42,6 +42,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-ft8"
+version = "0.1.0"
+dependencies = [
+ "ft8",
+ "kit",
+]
+
+[[package]]
 name = "app-hell"
 version = "0.1.0"
 dependencies = [
@@ -162,6 +170,13 @@ dependencies = [
 
 [[package]]
 name = "dsc"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "ft8"
 version = "0.1.0"
 dependencies = [
  "libm",

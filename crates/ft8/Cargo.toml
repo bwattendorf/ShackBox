@@ -8,3 +8,7 @@ authors.workspace = true
 
 [dependencies]
 libm = "0.2"
+
+[features]
+# The frame's transform buffer in the receiver, not on the stack (IC-7300).
+lean-stack = []
