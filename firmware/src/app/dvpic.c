@@ -440,6 +440,183 @@ int dvp_pixels(const struct dvp_pic *p, int i, uint8_t rgb[16 * 16 * 3])
     return 1;
 }
 
+/* ------------------------------------------------------------ sending */
+
+struct put {
+    uint8_t *p;
+    int n, max, bits;                   /* bytes; of the one begun */
+    uint32_t acc;
+};
+
+/* the low @n bits of @v, n <= 16; a 0 stuffed after each 0xFF */
+static void put_bits(struct put *o, uint32_t v, int n)
+{
+    o->acc = o->acc << n | (v & ((1u << n) - 1));
+    for (o->bits += n; o->bits >= 8; o->bits -= 8) {
+        uint8_t c = (uint8_t)(o->acc >> (o->bits - 8));
+
+        if (o->n < o->max)
+            o->p[o->n] = c;
+        o->n++;
+        if (c == 0xFF) {
+            if (o->n < o->max)
+                o->p[o->n] = 0;
+            o->n++;
+        }
+    }
+}
+
+/* @sym's code by @t (counts, then values) */
+static void put_symbol(struct put *o, const uint8_t *t, int sym)
+{
+    int code = 0, k = 16;
+
+    for (int len = 1; len <= 16; len++, code <<= 1)
+        for (int i = 0; i < t[len - 1]; i++, code++, k++)
+            if (t[k] == sym) {
+                put_bits(o, (uint32_t)code, len);
+                return;
+            }
+}
+
+/* @v after @run zeros: its symbol, then its bits (T.81 F.1.2) */
+static void put_value(struct put *o, const uint8_t *t, int run, int v)
+{
+    int a = v < 0 ? -v : v, s = 0;
+
+    while (a >> s)
+        s++;
+    put_symbol(o, t, run << 4 | s);
+    if (s)
+        put_bits(o, (uint32_t)(v < 0 ? v - 1 : v), s);
+}
+
+/* a block's samples (around 0) as quantised coefficients in the file's
+ * order, by T.81 A.3.3 in two passes */
+static void fdct(const int16_t in[64], const uint8_t *q, int quality, int16_t out[64])
+{
+    int f[64], x = 0, y = 0;
+    int16_t w[8][8];
+
+    for (int i = 0; i < 64; i++)
+        w[i >> 3][i & 7] = (int16_t)basis(i >> 3, i & 7);
+    for (int r = 0; r < 8; r++)         /* the rows, 64 times too big */
+        for (int u = 0; u < 8; u++) {
+            int s = 64;
+
+            for (int i = 0; i < 8; i++)
+                s += w[i][u] * in[8 * r + i];
+            f[8 * r + u] = s >> 7;
+        }
+    for (int i = 0; i < 64; i++, zigzag(&x, &y)) {
+        int s = 0, d = quant(q, x, y, quality) << 19;
+
+        for (int r = 0; r < 8; r++)
+            s += w[r][y] * f[8 * r + x];
+        out[i] = (int16_t)(s < 0 ? -((d / 2 - s) / d) : (s + d / 2) / d);
+    }
+}
+
+int dvp_encode(const uint8_t rgb[16 * 16 * 3], int quality, uint8_t *out, int max)
+{
+    static int16_t s[6][64];            /* one task's: the card's */
+    struct put o = { out, 0, max, 0, 0 };
+    int last = 0;
+
+    for (int y = 0; y < 16; y++)
+        for (int x = 0; x < 16; x++) {
+            const uint8_t *p = rgb + 3 * (16 * y + x);
+
+            s[(y >> 3) * 2 + (x >> 3)][8 * (y & 7) + (x & 7)] =
+                (int16_t)(((77 * p[0] + 150 * p[1] + 29 * p[2] + 128) >> 8) - 128);
+        }
+    for (int y = 0; y < 8; y++)         /* JFIF's colours, each the mean of four pixels */
+        for (int x = 0; x < 8; x++) {
+            int c[3] = { 0, 0, 0 };
+
+            for (int k = 0; k < 4; k++)
+                for (int j = 0; j < 3; j++)
+                    c[j] += rgb[3 * (16 * (2 * y + k / 2) + 2 * x + k % 2) + j];
+            s[4][8 * y + x] = (int16_t)clip((-43 * c[0] - 85 * c[1] + 128 * c[2] + 512) >> 10, 127);
+            s[5][8 * y + x] = (int16_t)clip((128 * c[0] - 107 * c[1] - 21 * c[2] + 512) >> 10, 127);
+        }
+    for (int k = 0; k < 6; k++) {
+        const uint8_t *ac = k < 4 ? ac_y : ac_c;
+        int16_t c[64];
+        int run = 0;
+
+        fdct(s[k], k < 4 ? q_y : q_c, quality, c);
+        put_value(&o, k < 4 ? dc_y : dc_c, 0, k < 4 ? c[0] - last : c[0]);
+        last = c[0];
+        for (int i = 1; i < 64; i++) {
+            if (!c[i]) {
+                run++;
+                continue;
+            }
+            for (; run > 15; run -= 16)
+                put_symbol(&o, ac, 0xF0);
+            put_value(&o, ac, run, c[i]);
+            run = 0;
+        }
+        if (run)
+            put_symbol(&o, ac, 0);
+    }
+    if (o.bits)                         /* filled up with ones */
+        put_bits(&o, 0xFF, 8 - o.bits);
+    return o.n <= max ? o.n : 0;
+}
+
+static void put_byte(struct put *o, uint8_t c)
+{
+    if (o->n < o->max)
+        o->p[o->n] = c;
+    o->n++;
+}
+
+/* @c of the binary part; escaped: the bytes the ID-52 escapes, all of
+ * them and no others in every packet recorded */
+static void put_escaped(struct put *o, uint8_t c)
+{
+    static const uint8_t esc[] = { 0x00, 0x0D, 0x11, 0x13, 0x1A, '$', ',', 0xE7, ESC, 0xFD, 0xFE, 0xFF };
+
+    for (unsigned i = 0; i < sizeof esc; i++)
+        if (c == esc[i]) {
+            put_byte(o, ESC);
+            c ^= 0x80;
+            break;
+        }
+    put_byte(o, c);
+}
+
+int dvp_packet(const struct dvp_tile *t, uint8_t *out, int max)
+{
+    static const char hexa[] = "0123456789ABCDEF";
+    struct put o = { out, 0, max, 0, 0 };
+    char names[2 * DVP_CALL + 8];
+    int n = format(names, sizeof names, "%s,%s,%s", t->my, t->to, t->nn);
+    uint8_t sum = 0;
+
+    for (const char *s = "$$Pic,"; *s; s++)
+        put_byte(&o, (uint8_t)*s);
+    for (int i = 0; i < n; i++) {
+        put_byte(&o, (uint8_t)names[i]);
+        sum = (uint8_t)(sum + (uint8_t)names[i]);
+    }
+    put_byte(&o, (uint8_t)hexa[sum >> 4]);
+    put_byte(&o, (uint8_t)hexa[sum & 15]);
+    put_escaped(&o, t->format);
+    put_escaped(&o, t->x);
+    put_escaped(&o, t->y);
+    sum = (uint8_t)(t->format + t->x + t->y);
+    for (int i = 0; i < t->len; i++) {
+        put_escaped(&o, t->data[i]);
+        sum = (uint8_t)(sum + t->data[i]);
+    }
+    put_escaped(&o, sum);
+    put_byte(&o, '\r');
+    return o.n <= max ? o.n : 0;
+}
+
 /* ------------------------------------------------------------ the comment */
 
 static const char said_from[] = "D-STAR picture from ";

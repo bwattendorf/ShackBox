@@ -57,6 +57,8 @@
 #include "call_log.h"
 #include "call_alert_ui.h"
 #include "pic_alert_ui.h"
+#include "pic_ui.h"
+#include "tx_box_ui.h"
 #include "call_ui.h"
 #include "task.h"
 #include "dials.h"
@@ -3719,6 +3721,8 @@ void radio_ui_update(void)
 #endif
     call_alert_update(rx_hz());         /* somebody called us: the note, the beep, the mark */
     pic_alert_update(screen);           /* a D-STAR picture coming in: small, the beep, the mark */
+    pic_ui_strip();                     /* one going out, its page left: how much, STOP */
+    tx_box_update();                    /* the SWR trip: why, RESET */
 }
 
 void radio_ui_demo(int on)

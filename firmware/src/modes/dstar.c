@@ -49,6 +49,7 @@ struct dstar_stats dstar_stats;
 void (*dstar_tap)(int what, const uint8_t *p, int n);
 int (*dstar_tx_ur)(char ur[9]);
 int (*dstar_tx_pos)(const struct settings *s, char *out);
+int (*dstar_tx_data)(const uint8_t silence[9], uint8_t *f);
 
 /* ---- receiving ---- */
 
@@ -378,6 +379,7 @@ static int16_t pcm[AMBE_N];
 static int nin;
 static uint8_t queue[QN][9];
 static int q_rd, q_n;
+static int data_tx;             /* this transmission is data (dstar_tx_data) */
 
 static char tx_msg[DSTAR_TX_MSG_MAX + 1];  /* this transmission's message ("" none: dstar_tx_start) */
 static char tx_pos[DPRS_TX_MAX + 1];       /* and its D-PRS line, @tx_pos_n characters (0 none) */
@@ -402,6 +404,26 @@ static void voice_frame(void)
 {
     uint8_t f[12];
 
+    if (data_tx) {
+        while (q_n > 1) {               /* those of the header's time: late */
+            q_rd = (q_rd + 1) % QN;
+            q_n--;
+        }
+        memcpy(f, q_n ? queue[q_rd] : silence, 9);
+        if (q_n) {
+            q_rd = (q_rd + 1) % QN;
+            q_n--;
+        }
+        dstar_tx_slow_data(header, "", frames, &f[9]);
+        if (!dstar_tx_data(silence, f))
+            memcpy(f, silence, 9);      /* no longer one: never the encoder's */
+        dstar_bits_of(f, 12, bits);
+        bit_n = DSTAR_FRAME_BITS;
+        bit_i = 0;
+        frames++;
+        dstar_stats.tx_frames++;
+        return;
+    }
     if (q_n) {
         memcpy(f, queue[q_rd], 9);
         q_rd = (q_rd + 1) % QN;
@@ -429,7 +451,7 @@ static float next_bit(void)
             done = 1;
             return 0.0f;
         }
-        if (ending && !q_n) {           /* nothing queued: the end */
+        if (ending && (!q_n || data_tx)) {      /* nothing queued: the end */
             memcpy(bits, dstar_end_pattern, DSTAR_END_BITS);
             bit_n = DSTAR_END_BITS;
             bit_i = 0;
@@ -484,6 +506,7 @@ static void dstar_tx_start(void)
     bit_i = 0;
     frames = 0;
     ending = done = end = 0;
+    data_tx = dstar_tx_data && dstar_tx_data(silence, 0);
     dstar_stats.tx_starts++;
 }
 

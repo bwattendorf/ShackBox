@@ -6,6 +6,9 @@
 #include "errors.h"
 #include "fat.h"
 #include "gps.h"
+#include "dv_send.h"
+#include "settings.h"
+#include "tx_guard.h"
 #include "lib.h"
 #include "log.h"
 #include "pic.h"
@@ -33,6 +36,7 @@
 #define ACC_ROWS   18                   /* shown rows a row of 16 pixels can touch, made smaller */
 #define NO_TILE    0x10A4               /* the live picture's ground: not heard yet */
 #define GREY       0x8410               /* not heard, the call over; as the file has it */
+#define SEND_ROOM  96000u               /* a picture to send, at most: two transmissions of DV_SEND_PIC_MAX_S */
 #define PICT_KEEP  300000u              /* ms an incomplete picture waits for its missing parts */
 #define PICT_ROOM  (256u * 1024)        /* ... if the heap has this much left for the pages */
 
@@ -155,6 +159,8 @@ static void ask(int job, const char *name, int zoom, int x, int y, int top)
         st.view = PIC_V_NONE;
         st.view_name[0] = 0;
     }
+    if (job != PIC_LOOK)
+        st.send = job == PIC_SEND ? PIC_S_BUSY : PIC_S_NONE;
     taskEXIT_CRITICAL();
 }
 
@@ -171,6 +177,11 @@ void pic_ask_view(const char *name, int zoom, int cx, int cy)
 void pic_ask_thumbs(int top)
 {
     ask(PIC_THUMBS, 0, 0, 0, 0, top);
+}
+
+void pic_ask_send(const char *name, int format)
+{
+    ask(PIC_SEND, name, format, 0, 0, 0);
 }
 
 void pic_delete(const char *name)
@@ -1206,6 +1217,234 @@ static void show_live(void)
     drawn();
 }
 
+/* ---- a picture made ready to send */
+
+static struct {
+    int on;
+    char name[13];
+    int w, h, quality, row;             /* row: of tiles, the next */
+    struct dvp_tile t;                  /* what all have in common */
+    int made;                           /* out holds all of it */
+    uint8_t *out;                       /* from the heap: the packets, dv_send's too while it sends */
+    uint32_t n;
+} mk;
+
+uint32_t pic_send_rest(uint32_t at)
+{
+    if (st.send != PIC_S_READY || at > mk.n)
+        return 0;
+    while (at && mk.out[at - 1] != '\r')        /* in a packet only at its end */
+        at--;
+    return at;
+}
+
+int pic_send_start(uint32_t from)
+{
+    uint32_t n;
+
+    if (st.send != PIC_S_READY || from >= mk.n)
+        return TXG_NO_MODE;
+    n = mk.n - from;
+    if (dv_send_pic_s(n) > DV_SEND_PIC_MAX_S) {
+        for (n = 0; dv_send_pic_s(n + 1000) <= DV_SEND_PIC_MAX_S; n += 1000)
+            ;
+        n = pic_send_rest(from + n) - from;
+    }
+    return dv_send_pic_start(mk.out + from, n);
+}
+
+/* it came to @state, unless another was asked for meanwhile */
+static void send_is(int state)
+{
+    mk.on = 0;
+    taskENTER_CRITICAL();
+    if (st.send == PIC_S_BUSY && !asked) {
+        st.send = state;
+        st.send_s = dv_send_pic_s(mk.n);
+        st.send_bytes = mk.n;
+        memcpy(st.send_my, mk.t.my, sizeof st.send_my);
+    }
+    st.draw_seq++;
+    taskEXIT_CRITICAL();
+}
+
+static void send_free(void)
+{
+    if (mk.out && dv_send_busy() != DVS_PIC) {
+        vPortFree(mk.out);
+        mk.out = 0;
+        mk.made = 0;
+    }
+}
+
+static void send_begin(const char *name, int form)
+{
+    static char last[13];
+    static int last_form = -1, number;
+    struct settings s;
+    int i = 0;
+
+    mk.on = mk.made = 0;
+    mk.n = 0;
+    memset(&mk.t, 0, sizeof mk.t);
+    if (!buffer() || dvp_format(form, &mk.w, &mk.h, &mk.quality) || !pic_is_jpg(name)) {
+        send_is(PIC_S_FAILED);
+        return;
+    }
+    set_mode(PIC_SEND);
+    fill_with(NO_TILE, PIC_LIVE_W * PIC_LIVE_H);
+    settings_get(&s);
+    for (; i < DVP_CALL && s.my_call[i] > ' ' && s.my_call[i] != ','; i++)
+        mk.t.my[i] = s.my_call[i];
+    if (!i) {
+        send_is(PIC_S_CALL);
+        return;
+    }
+    if (!mk.out && !(heap_room(SEND_ROOM) && (mk.out = pvPortMalloc(SEND_ROOM)))) {
+        note(E_BUSY, "No memory to send a picture");
+        send_is(PIC_S_FAILED);
+        return;
+    }
+    if (last_form < 0)
+        number = (int)now_ms();         /* not where the last start began */
+    if (form != last_form || strcmp(name, last))
+        number++;                       /* the same again: what was lost is filled in there */
+    last_form = form;
+    memcpy(last, name, sizeof last);
+    memcpy(mk.name, name, sizeof mk.name);
+    format(mk.t.nn, sizeof mk.t.nn, "%02X", number & 0xFF);
+    memcpy(mk.t.to, "CQCQCQ", 7);       /* all, as the ID-52 has it */
+    mk.t.format = (uint8_t)form;
+    mk.row = 0;
+    mk.on = 1;
+}
+
+/* the packets read back as the other end does, into the page's buffer: how many */
+static int send_look(void)
+{
+    struct look {
+        struct dvp_rx rx;
+        struct dvp_pic p;
+        uint8_t rgb[16 * 16 * 3], one[DVP_PACKET];
+    } *l;
+    struct dvp_tile t;
+    int n = 0;
+
+    if (!heap_room(sizeof *l) || !(l = pvPortMalloc(sizeof *l)))
+        return 0;
+    dvp_rx_reset(&l->rx);
+    for (uint32_t i = 0; i < mk.n; i++) {
+        int k;
+
+        if (!dvp_rx_byte(&l->rx, mk.out[i], &t))
+            continue;
+        if (!n++)
+            dvp_begin(&l->p, &t, l->one, sizeof l->one);
+        l->p.used = 0;                  /* one tile at a time */
+        k = t.y * l->p.cols + t.x;
+        if (dvp_put(&l->p, &t) > 0 && dvp_pixels(&l->p, k, l->rgb))
+            put_tile(pixels, PIC_LIVE_W, PIC_LIVE_H, &l->p, k, l->rgb, 0);
+    }
+    vPortFree(l);
+    watchdog_feed();
+    return n;
+}
+
+/* as many rows of tiles as the buffer holds: the file decoded into them,
+ * fitted into the picture's sides amid black, and coded */
+static void send_turn(void)
+{
+    static uint8_t mcu[DVP_PACKET];
+    uint32_t dir, cluster, size;
+    uint8_t rgb[16 * 16 * 3], *work = 0;
+    const char *why = "not found";
+    int r = E_NOFILE, y0 = 16 * mk.row, rows = PIC_W * PIC_H / mk.w / 16, end, px, py;
+
+    if (y0 + 16 * rows > mk.h)
+        rows = (mk.h - y0 + 15) / 16;
+    end = y0 + 16 * rows < mk.h ? y0 + 16 * rows : mk.h;
+    if (!ic705_dir || sdp_find(SDP_PICTURE, mk.name, &dir, &cluster, &size) ||
+        (why = jpg_open(cluster, size, &work, 0, &r))) {
+        note(r, "%s: %s", mk.name, why);
+        send_is(PIC_S_FAILED);
+        return;
+    }
+    jo.ow = mk.w;                       /* also made bigger */
+    jo.oh = jo.h * mk.w / jo.w;
+    if (jo.oh > mk.h) {
+        jo.oh = mk.h;
+        jo.ow = jo.w * mk.h / jo.h;
+    }
+    jo.ow += !jo.ow;
+    jo.oh += !jo.oh;
+    px = (mk.w - jo.ow) / 2;
+    py = (mk.h - jo.oh) / 2;
+    jo.left = 0;
+    jo.bw = jo.ow;
+    jo.top = y0 > py ? y0 - py : 0;
+    jo.bh = end - py - jo.top < jo.oh - jo.top ? end - py - jo.top : jo.oh - jo.top;
+    if (jo.bh < 0)
+        jo.bh = 0;
+    jo.stride = mk.w;
+    jo.to = pixels + (py + jo.top - y0) * mk.w + px;
+    fill_with(0, mk.w * (end - y0));
+    if ((why = jpg_draw(work))) {       /* nothing of it in these rows: read all the same */
+        note(E_NOFILE, "%s: %s", mk.name, why);
+        send_is(PIC_S_FAILED);
+        return;
+    }
+    for (int i = 0; i < rows * mk.w / 16; i++) {
+        int n;
+
+        mk.t.x = (uint8_t)(i % (mk.w / 16));
+        mk.t.y = (uint8_t)(mk.row + i / (mk.w / 16));
+        for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 16; x++) {      /* under the last row: that one again */
+                int at = 16 * mk.t.y + y < end ? 16 * mk.t.y + y : end - 1;
+                uint16_t c = pixels[(at - y0) * mk.w + 16 * mk.t.x + x];
+                uint8_t *p = rgb + 3 * (16 * y + x);
+
+                p[0] = (uint8_t)((c >> 8 & 0xF8) | c >> 13);
+                p[1] = (uint8_t)((c >> 3 & 0xFC) | (c >> 9 & 3));
+                p[2] = (uint8_t)((c << 3 & 0xF8) | (c >> 2 & 7));
+            }
+        mk.t.data = mcu;
+        mk.t.len = dvp_encode(rgb, mk.quality, mcu, sizeof mcu);
+        n = mk.t.len ? dvp_packet(&mk.t, mk.out + mk.n, (int)(SEND_ROOM - mk.n)) : 0;
+        mk.n += (uint32_t)n;
+        if (!n) {
+            fill_with(NO_TILE, PIC_LIVE_W * PIC_LIVE_H);
+            send_is(PIC_S_LONG);
+            return;
+        }
+    }
+    watchdog_feed();
+    mk.row += rows;
+    if (end < mk.h)
+        return;                         /* the next rows at the next turn: the calls go on meanwhile */
+    fill_with(NO_TILE, PIC_LIVE_W * PIC_LIVE_H);
+    if (send_look() != mk.w / 16 * mk.row) {
+        note(E_BUSY, "%s: not made ready", mk.name);
+        send_is(PIC_S_FAILED);
+        return;
+    }
+    LOGI("%s: %d x %d at %d %%, %lu bytes, %d s to send", mk.name, mk.w, mk.h, mk.quality, (unsigned long)mk.n,
+         dv_send_pic_s(mk.n));
+    mk.made = 1;
+    send_is(PIC_S_READY);
+}
+
+/* the one going out, on its page again: its packets are only read */
+static void send_again(void)
+{
+    if (buffer()) {
+        set_mode(PIC_SEND);
+        fill_with(NO_TILE, PIC_LIVE_W * PIC_LIVE_H);
+        send_look();
+    }
+    send_is(PIC_S_READY);
+}
+
 /* ---- the small ones */
 
 /* the list's files from @top on, those already drawn at their place left */
@@ -1387,6 +1626,17 @@ void pic_poll(void)
         kept_drop();
     drain(TURN);
     delete_some();
+    if (job == PIC_SEND && dv_send_busy() == DVS_PIC && mk.made && zoom == mk.t.format && !strcmp(name, mk.name)) {
+        page = 1;
+        send_again();
+        job = PIC_NONE;
+    } else if (job == PIC_SEND && dv_send_busy() == DVS_PIC) { /* the last one's packets still going out */
+        taskENTER_CRITICAL();
+        if (!asked)
+            asked = PIC_SEND;
+        taskEXIT_CRITICAL();
+        job = PIC_NONE;
+    }
     if (job == PIC_CLOSE)
         page = 0;
     else if (job != PIC_NONE && job != PIC_LOOK && !page) {
@@ -1399,6 +1649,10 @@ void pic_poll(void)
         look();
         listed = 1;
     }
+    if (job != PIC_NONE && job != PIC_LOOK)
+        mk.on = 0;                      /* the buffer is another's */
+    if (!mk.on && st.send == PIC_S_NONE)
+        send_free();
     switch (job) {
     case PIC_LOOK:
         look();
@@ -1412,12 +1666,17 @@ void pic_poll(void)
     case PIC_VIEW:
         view(name, zoom, x, y);
         break;
+    case PIC_SEND:
+        send_begin(name, zoom);
+        break;
     case PIC_CLOSE:
         free_buffer();
         view_done(PIC_V_NONE);
         break;
     default:
-        if (st.mode == PIC_THUMBS)
+        if (mk.on)
+            send_turn();
+        else if (st.mode == PIC_THUMBS)
             next_thumb();
         break;
     }

@@ -1212,7 +1212,6 @@ enum str_id {
     STR_PIC_PICTURE_NOTHING_TO_VIEW,
     STR_PIC_VIEW,
     STR_PIC_CAPTURE,
-    STR_PIC_TX_LOCKED,
     STR_PIC_NOTHING_RECEIVED_YET,
     STR_PIC_RAW,
     STR_PIC_NO_CARD_NOTHING_CAN,
@@ -1220,7 +1219,6 @@ enum str_id {
     STR_PIC_RX_DATA_KEPT,
     STR_PIC_RX_DATA,
     STR_PIC_LISTENING_FOR_D_STAR,
-    STR_PIC_CLOSE,
     STR_PIC_CALLS_WITH_DATA_GO,
     STR_PIC_LIVE,
     STR_PIC_HISTORY,
@@ -1241,6 +1239,24 @@ enum str_id {
     STR_PIC_ALL_RAW_FILES,
     STR_PIC_CANCEL,
     STR_PIC_DELETED,
+    STR_PIC_SEND,
+    STR_PIC_STOP,
+    STR_PIC_TIME,
+    STR_PIC_DATA,
+    STR_PIC_PREPARING,
+    STR_PIC_TOO_MUCH_DATA,
+    STR_PIC_THE_REST,
+    STR_PIC_SET_MY_STATION_FIRST,
+    STR_PIC_CAN_T_SEND_THIS_FILE,
+    STR_PIC_NO_PICTURE_TO_SEND,
+    STR_PIC_SENT,
+    STR_PIC_STOPPED,
+    STR_PIC_NOT_SENT,
+    STR_PIC_SENDING,
+    STR_PIC_READY,
+    STR_PIC_D_STAR_MODE_FIRST,
+    STR_TXBOX_SWR,
+    STR_TXBOX_RESET,
     STR_DVMEM_RPT_SEE_CARD_MD,
     STR_DVMEM_CAN_T_TUNE,
     STR_DVMEM_R1_DV,
@@ -4314,7 +4330,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2992
+#define STR_N_BASE 3008
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5524,7 +5540,6 @@ enum str_id {
 #define STR_PIC_PICTURE_NOTHING_TO_VIEW_EN "PICTURE: nothing to view"
 #define STR_PIC_VIEW_EN "VIEW"
 #define STR_PIC_CAPTURE_EN "CAPTURE"
-#define STR_PIC_TX_LOCKED_EN "not yet"
 #define STR_PIC_NOTHING_RECEIVED_YET_EN "Nothing received yet"
 #define STR_PIC_RAW_EN "raw"
 #define STR_PIC_NO_CARD_NOTHING_CAN_EN "NO CARD: nothing can be kept"
@@ -5532,7 +5547,6 @@ enum str_id {
 #define STR_PIC_RX_DATA_KEPT_EN "RX %s: %s data, kept"
 #define STR_PIC_RX_DATA_EN "RX %s: %s data"
 #define STR_PIC_LISTENING_FOR_D_STAR_EN "Listening for D-STAR data"
-#define STR_PIC_CLOSE_EN "CLOSE"
 #define STR_PIC_CALLS_WITH_DATA_GO_EN "Calls with data go to %s (D-STAR mode)"
 #define STR_PIC_LIVE_EN "LIVE"
 #define STR_PIC_HISTORY_EN "HISTORY"
@@ -5553,6 +5567,24 @@ enum str_id {
 #define STR_PIC_ALL_RAW_FILES_EN "ALL RAW FILES"
 #define STR_PIC_CANCEL_EN "CANCEL"
 #define STR_PIC_DELETED_EN "Deleted"
+#define STR_PIC_SEND_EN "SEND"
+#define STR_PIC_STOP_EN "STOP"
+#define STR_PIC_TIME_EN "Time"
+#define STR_PIC_DATA_EN "Data"
+#define STR_PIC_PREPARING_EN "Preparing..."
+#define STR_PIC_TOO_MUCH_DATA_EN "Too much data: choose a smaller size or a lower quality"
+#define STR_PIC_THE_REST_EN "REST"
+#define STR_PIC_SET_MY_STATION_FIRST_EN "Enter your callsign first: SET > My Station"
+#define STR_PIC_CAN_T_SEND_THIS_FILE_EN "This file cannot be sent"
+#define STR_PIC_NO_PICTURE_TO_SEND_EN "No picture to send"
+#define STR_PIC_SENT_EN "Sent"
+#define STR_PIC_STOPPED_EN "Stopped"
+#define STR_PIC_NOT_SENT_EN "Not sent"
+#define STR_PIC_SENDING_EN "Sending"
+#define STR_PIC_READY_EN "Ready"
+#define STR_PIC_D_STAR_MODE_FIRST_EN "D-STAR (DV) mode first, and nothing else on the air"
+#define STR_TXBOX_SWR_EN "TX off: SWR above 5:1\nCheck the antenna"
+#define STR_TXBOX_RESET_EN "RESET"
 #define STR_DVMEM_RPT_SEE_CARD_MD_EN "%s: see docs/card.md for its lines"
 #define STR_DVMEM_CAN_T_TUNE_EN "%s: can't tune"
 #define STR_DVMEM_R1_DV_EN "R1 %s  %s DV"
@@ -9830,7 +9862,6 @@ static const char *const lang_key_names[STR_N] = {
     "PIC_PICTURE_NOTHING_TO_VIEW",
     "PIC_VIEW",
     "PIC_CAPTURE",
-    "PIC_TX_LOCKED",
     "PIC_NOTHING_RECEIVED_YET",
     "PIC_RAW",
     "PIC_NO_CARD_NOTHING_CAN",
@@ -9838,7 +9869,6 @@ static const char *const lang_key_names[STR_N] = {
     "PIC_RX_DATA_KEPT",
     "PIC_RX_DATA",
     "PIC_LISTENING_FOR_D_STAR",
-    "PIC_CLOSE",
     "PIC_CALLS_WITH_DATA_GO",
     "PIC_LIVE",
     "PIC_HISTORY",
@@ -9859,6 +9889,24 @@ static const char *const lang_key_names[STR_N] = {
     "PIC_ALL_RAW_FILES",
     "PIC_CANCEL",
     "PIC_DELETED",
+    "PIC_SEND",
+    "PIC_STOP",
+    "PIC_TIME",
+    "PIC_DATA",
+    "PIC_PREPARING",
+    "PIC_TOO_MUCH_DATA",
+    "PIC_THE_REST",
+    "PIC_SET_MY_STATION_FIRST",
+    "PIC_CAN_T_SEND_THIS_FILE",
+    "PIC_NO_PICTURE_TO_SEND",
+    "PIC_SENT",
+    "PIC_STOPPED",
+    "PIC_NOT_SENT",
+    "PIC_SENDING",
+    "PIC_READY",
+    "PIC_D_STAR_MODE_FIRST",
+    "TXBOX_SWR",
+    "TXBOX_RESET",
     "DVMEM_RPT_SEE_CARD_MD",
     "DVMEM_CAN_T_TUNE",
     "DVMEM_R1_DV",

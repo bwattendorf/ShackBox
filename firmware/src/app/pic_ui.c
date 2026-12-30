@@ -1,11 +1,14 @@
 /* The PICTURE page: see pic_ui.h */
 #include <string.h>
+#include "dv_send.h"
+#include "log.h"
 #include "menu_ui.h"
 #include "pic.h"
 #include "pic_ui.h"
 #include "popup.h"
 #include "sd_text.h"
 #include "theme.h"
+#include "tx_guard.h"
 #include "sd_paths.h"
 #include "tz_clock.h"
 #include "lang.h"
@@ -23,17 +26,25 @@
 #define NAV_H    48
 #define DRAG_MIN 6                      /* pixels: less is a touch */
 
-enum { LIVE, HISTORY, VIEWER, VIEWS };
+enum { LIVE, HISTORY, VIEWER, SEND, VIEWS };
+
+static int size = 1, quality;           /* SEND's, as dvpic.h's format: 320 x 240 at 25, some 45 s */
+
+/* what is said beside a picture coming in or going out */
+struct facts {
+    lv_obj_t *box, *v[4], *percent, *parts, *bar, *file;
+};
 
 static struct {
     lv_obj_t *root, *body[VIEWS];
     void (*exit)(void);
-    int view, from;                     /* shown; the viewer was opened from */
+    int view, from, back;               /* shown; the viewer was opened from; SEND from */
     int sel, top;                       /* in the list; the first card's, a multiple of COLS */
     unsigned list_seq, draw_seq;
     struct pic_status s;
     /* LIVE */
-    lv_obj_t *live, *tile, *state, *note, *error, *facts, *fact[4], *percent, *parts, *bar, *file, *cap_text;
+    lv_obj_t *live, *tile, *state, *note, *error, *cap_text;
+    struct facts rx;
     lv_image_dsc_t live_dsc;
     /* HISTORY */
     lv_obj_t *card[PIC_THUMB_N], *thumb[PIC_THUMB_N], *what[PIC_THUMB_N], *who[PIC_THUMB_N], *when[PIC_THUMB_N],
@@ -43,11 +54,29 @@ static struct {
     lv_obj_t *frame, *image, *shown, *line, *zoom_text, *nav, *nav_part;
     lv_image_dsc_t view_dsc;
     int zoom, cx, cy, dx, dy;           /* asked for; dragged by, so far */
+    /* SEND */
+    lv_obj_t *preview, *said, *size_text, *quality_text, *go, *why;
+    lv_image_dsc_t preview_dsc;
+    struct facts tx;
+    char name[13];                      /* the file */
     /* DELETE */
     lv_obj_t *sure;                     /* the question, over the page; 0 none */
     char del_name[13];
     unsigned deleted;
 } p;
+
+/* the picture going out, or the last one: kept with the page closed */
+static struct {
+    char name[13];
+    int size, quality;
+    uint32_t sent, bytes;               /* gone out: whole packets, or all; of so many */
+    int on, over;                       /* being sent; how the last one ended, a string's id, 0 none */
+    unsigned note_seq;                  /* the notes shown before this try */
+    int tried;                          /* a touch on SEND, its reason not known yet */
+    uint32_t over_at;                   /* ms */
+    char why[96];                       /* why it did not go out or was cut, "" none */
+    int away;                           /* its page left meanwhile: the strip */
+} run;
 
 static void set_text(lv_obj_t *o, const char *t)
 {
@@ -86,8 +115,6 @@ static void set_image(lv_obj_t *o, lv_image_dsc_t *d, const uint16_t *px, int w,
 
 /* ------------------------------------------------------------ the views */
 
-/* the buffer is about to hold something else: nothing drawn from it until
- * it does (update) */
 /* a file's name without ".JPG": how long */
 static int stem(const char *name)
 {
@@ -98,11 +125,14 @@ static int stem(const char *name)
     return n;
 }
 
+/* the buffer is about to hold something else: nothing drawn from it until
+ * it does (update) */
 static void hide_pixels(void)
 {
     show(p.live, 0);
     show(p.tile, 0);
     show(p.image, 0);
+    show(p.preview, 0);
     for (int i = 0; i < PIC_THUMB_N; i++)
         show(p.thumb[i], 0);
 }
@@ -115,6 +145,8 @@ static void ask(void)
         pic_ask(PIC_LIVE, 0);
     else if (p.view == HISTORY)
         pic_ask_thumbs(p.top);
+    else if (p.view == SEND)
+        pic_ask_send(p.name, size << 3 | quality);
     else if (!pic_list(p.sel, &f))
         pic_ask_view(f.name, p.zoom, p.cx, p.cy);
 }
@@ -196,16 +228,170 @@ static void on_live(lv_event_t *e)
     go(LIVE);
 }
 
+/* the picture to send: the one picked, or the next one from there on, @by
+ * 1 or -1; the RAW files are none: 1, or 0 there is none */
+static int pick_jpg(int i, int by)
+{
+    struct pic_file f;
+
+    for (; i >= 0 && !pic_list(i, &f); i += by)
+        if (f.jpg) {
+            pick(i);
+            memcpy(p.name, f.name, sizeof p.name);
+            return 1;
+        }
+    return 0;
+}
+
+/* a try begins, or what the last one said no longer matters */
+static void forget_why(int tried)
+{
+    run.tried = tried;
+    menu_ui_note_last(&run.note_seq);
+    run.why[0] = 0;
+}
+
+/* why the last try did not go out or was cut: the note's words, kept on the
+ * page (the note itself is gone in 1.5 s) */
+static void keep_why(void)
+{
+    unsigned seq;
+    const char *t = menu_ui_note_last(&seq);
+
+    if (!run.tried || run.on)
+        return;
+    if (run.over == STR_PIC_SENT || lv_tick_elaps(run.over_at) > 2000) {
+        run.tried = 0;
+    } else if (seq != run.note_seq) {
+        int i;
+
+        run.tried = 0;
+        for (i = 0; t[i] && i < (int)sizeof run.why - 1; i++)
+            run.why[i] = t[i] == '\n' ? ' ' : t[i];
+        run.why[i] = 0;
+        LOGW("SEND: %s", run.why);
+    }
+}
+
+/* every turn, the page open or not: is it over, and why */
+static void send_step(void)
+{
+    int all, at;
+
+    if (run.on && dv_send_busy() != DVS_PIC) {  /* over: all of it, a part, none */
+        run.on = 0;
+        run.over_at = lv_tick_get();
+        at = (int)dv_send_pic_at(&all);
+        run.over = !at ? STR_PIC_NOT_SENT : all ? STR_PIC_SENT : STR_PIC_STOPPED;
+        if (at && !all)
+            at = at > 40 ? at - 40 : 0; /* its last blocks may not have gone out */
+        run.sent += (uint32_t)at;
+    }
+    keep_why();
+}
+
+/* SEND's page on the one going out, or that has just ended */
+static void open_run(int back)
+{
+    memcpy(p.name, run.name, sizeof p.name);
+    size = run.size;
+    quality = run.quality;
+    p.back = back;
+    go(SEND);
+}
+
+/* made anew: another picture, size or quality. Never while it is sent */
+static void remake(void)
+{
+    forget_why(0);
+    run.over = 0;
+    run.sent = 0;
+    hide_pixels();
+    ask();
+}
+
+static void on_send_page(lv_event_t *e)
+{
+    int from = p.view;
+
+    (void)e;
+    if (run.on) {                       /* one at a time: that one */
+        open_run(from);
+        return;
+    }
+    if (!pick_jpg(p.sel, 1) && !pick_jpg(p.sel, -1)) {
+        menu_ui_note(tr(STR_PIC_NO_PICTURE_TO_SEND));
+        return;
+    }
+    p.back = from;
+    forget_why(0);
+    run.over = 0;
+    run.sent = 0;
+    go(SEND);
+}
+
+static void step_send(int by)
+{
+    if (!run.on && by && pick_jpg(p.sel + by, by < 0 ? -1 : 1))
+        remake();
+}
+
+static void on_size(lv_event_t *e)
+{
+    (void)e;
+    if (run.on)
+        return;
+    size = (size + 1) % 3;
+    remake();
+}
+
+static void on_quality(lv_event_t *e)
+{
+    (void)e;
+    if (run.on)
+        return;
+    quality = (quality + 1) % 3;
+    remake();
+}
+
+static void send_stop(void)
+{
+    if (run.on)
+        dv_send_stop();
+}
+
+/* SEND, its rest if a part has gone out, and STOP while it does: only
+ * ever by this key */
+static void on_send(lv_event_t *e)
+{
+    int why;
+
+    (void)e;
+    if (run.on) {
+        send_stop();
+        return;
+    }
+    if (p.s.send != PIC_S_READY)
+        return;
+    if (run.sent >= p.s.send_bytes)
+        run.sent = 0;                     /* the whole again */
+    forget_why(1);
+    run.over_at = lv_tick_get();
+    memcpy(run.name, p.name, sizeof run.name);
+    run.size = size;
+    run.quality = quality;
+    run.bytes = p.s.send_bytes;
+    why = pic_send_start(run.sent);
+    run.over = 0;
+    run.on = why == TXG_OK;
+    if (why != TXG_OK)
+        menu_ui_note(why == TXG_LOCKED && !dv_send_locked(DVS_PIC) ? tr(STR_PIC_D_STAR_MODE_FIRST) : tx_guard_why_text(why));
+}
+
 static void on_view(lv_event_t *e)
 {
     (void)e;
     open_viewer();
-}
-
-static void on_close(lv_event_t *e)
-{
-    (void)e;
-    go(p.from == VIEWER ? HISTORY : p.from);
 }
 
 static void on_capture(lv_event_t *e)
@@ -219,6 +405,8 @@ static void on_up(lv_event_t *e)
     (void)e;
     if (p.view == VIEWER)
         step_view(-1);
+    else if (p.view == SEND)
+        step_send(-1);
     else
         pick(p.sel - COLS);
 }
@@ -228,6 +416,8 @@ static void on_down(lv_event_t *e)
     (void)e;
     if (p.view == VIEWER)
         step_view(1);
+    else if (p.view == SEND)
+        step_send(1);
     else
         pick(p.sel + COLS);
 }
@@ -447,6 +637,32 @@ static void outline(lv_obj_t *o, uint32_t c, int w)
     lv_obj_set_style_border_color(o, ui_c(c), 0);
 }
 
+static void build_facts(lv_obj_t *in, struct facts *f, const uint16_t names[4])
+{
+    f->box = ui_box(in, INFO_X, TOP, INFO_W, PIC_LIVE_H);
+    for (int i = 0; i < 4; i++) {
+        lv_label_set_text(line(f->box, &ui_font_semi_12, UI_DIM, 0, 31 * i, INFO_W), tr_id(names[i]));
+        f->v[i] = line(f->box, &ui_font_semi_14, UI_FG, 0, 31 * i + 13, INFO_W);
+    }
+    f->percent = line(f->box, &ui_font_bold_28, UI_GREEN, 0, 130, INFO_W);
+    f->parts = line(f->box, &ui_font_semi_14, UI_DIM, 0, 164, INFO_W);
+    plain(f->box, 0, 184, INFO_W, 6, UI_EDGE);
+    f->bar = plain(f->box, 0, 184, 1, 6, UI_GREEN);
+    f->file = line(f->box, &ui_font_semi_12, UI_DIM, 0, 198, INFO_W);
+}
+
+/* @done of @all in @c, the words below it left to the caller */
+static void set_done(struct facts *f, int done, int all, uint32_t c)
+{
+    char t[12];
+
+    lv_snprintf(t, sizeof t, "%d%%", (int)((int64_t)done * 100 / all));
+    set_text(f->percent, t);
+    lv_obj_set_width(f->bar, LV_MAX(1, (int)((int64_t)INFO_W * done / all)));
+    lv_obj_set_style_text_color(f->percent, ui_c(c), 0);
+    lv_obj_set_style_bg_color(f->bar, ui_c(c), 0);
+}
+
 static void build_live(void)
 {
     static const uint16_t names[4] = { STR_PIC_FROM, STR_PIC_TO, STR_PIC_SIZE, STR_PIC_QUALITY };
@@ -461,20 +677,11 @@ static void build_live(void)
     lv_obj_set_style_bg_opa(p.error, LV_OPA_80, 0);
     lv_obj_set_style_bg_color(p.error, ui_c(UI_PANEL), 0);
 
-    p.facts = ui_box(in, INFO_X, TOP, INFO_W, PIC_LIVE_H);
-    for (int i = 0; i < 4; i++) {
-        lv_label_set_text(line(p.facts, &ui_font_semi_12, UI_DIM, 0, 31 * i, INFO_W), tr_id(names[i]));
-        p.fact[i] = line(p.facts, &ui_font_semi_14, UI_FG, 0, 31 * i + 13, INFO_W);
-    }
-    p.percent = line(p.facts, &ui_font_bold_28, UI_GREEN, 0, 130, INFO_W);
-    p.parts = line(p.facts, &ui_font_semi_14, UI_DIM, 0, 164, INFO_W);
-    plain(p.facts, 0, 184, INFO_W, 6, UI_EDGE);
-    p.bar = plain(p.facts, 0, 184, 1, 6, UI_GREEN);
-    p.file = line(p.facts, &ui_font_semi_12, UI_DIM, 0, 198, INFO_W);
+    build_facts(in, &p.rx, names);
 
     word(key(LIVE, 0, on_history), tr(STR_PIC_HISTORY));
     p.cap_text = named(key(LIVE, 1, on_capture), tr(STR_PIC_CAPTURE));
-    lv_obj_center(ui_text(key(LIVE, 2, 0), &ui_font_semi_12, UI_FAINT, tr(STR_PIC_TX_LOCKED)));   /* no sending: not a key */
+    word(key(LIVE, 2, on_send_page), tr(STR_PIC_SEND));
     return_key(LIVE);
 }
 
@@ -531,11 +738,34 @@ static void build_viewer(void)
     outline(p.nav_part, UI_CYAN, 1);
     p.line = line(in, &ui_font_semi_12, UI_DIM, 6, TOP + PIC_H + 3, PIC_W);
 
-    word(key(VIEWER, 0, on_close), tr(STR_PIC_CLOSE));
+    word(key(VIEWER, 0, on_send_page), tr(STR_PIC_SEND));
     p.zoom_text = named(key(VIEWER, 1, on_zoom), tr(STR_PIC_ZOOM));
     arrows(VIEWER);
     word(key(VIEWER, 4, on_delete), tr(STR_PIC_DELETE));
     return_key(VIEWER);
+}
+
+static void build_send(void)
+{
+    static const uint16_t names[4] = { STR_PIC_FROM, STR_PIC_TO, STR_PIC_TIME, STR_PIC_DATA };
+    lv_obj_t *in = p.body[SEND], *f = plain(in, 3, TOP, PIC_LIVE_W, PIC_LIVE_H, UI_PANEL), *k;
+
+    p.said = middle(f, &ui_font_bold_16, UI_DIM, 100, PIC_LIVE_W - 16);
+    p.preview = lv_image_create(f);
+    p.why = middle(f, &ui_font_semi_14, UI_AMBER, 0, PIC_LIVE_W);
+    lv_obj_align(p.why, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_style_bg_color(p.why, ui_c(UI_PANEL), 0);
+    lv_obj_set_style_bg_opa(p.why, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_all(p.why, 5, 0);
+    show(p.why, 0);
+    build_facts(in, &p.tx, names);
+    p.size_text = named(key(SEND, 0, on_size), tr(STR_PIC_SIZE));
+    p.quality_text = named(key(SEND, 1, on_quality), tr(STR_PIC_QUALITY));
+    arrows(SEND);
+    k = key(SEND, 4, on_send);
+    p.go = ui_text(k, &ui_font_bold_16, UI_FG, "");
+    lv_obj_center(p.go);
+    return_key(SEND);
 }
 
 void pic_ui_build(lv_obj_t *root, int top, void (*exit)(void))
@@ -550,9 +780,92 @@ void pic_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     build_live();
     build_history();
     build_viewer();
+    build_send();
     pic_status(&p.s);
     p.deleted = p.s.deleted;
-    go(LIVE);
+    if (run.on || run.away)
+        open_run(LIVE);
+    else
+        go(LIVE);
+}
+
+/* ------------------------------------------------------------ the strip */
+
+#define STRIP_W 150
+#define STRIP_H 30
+#define STRIP_MIC 44                    /* wider while talking: the seconds left */
+
+static lv_obj_t *strip, *strip_text, *strip_stop;
+
+static void on_strip(lv_event_t *e)
+{
+    (void)e;
+    if (p.root)
+        open_run(p.view == SEND ? p.back : p.view);
+    else
+        menu_ui_ask(P_PIC, 0);
+}
+
+static void on_strip_stop(lv_event_t *e)
+{
+    (void)e;
+    send_stop();
+}
+
+void pic_ui_strip(void)
+{
+    int seen = p.root && p.view == SEND, left, talk, secs, w, at;
+    char t[24];
+
+    send_step();
+    if (seen)
+        run.away = 0;
+    else if (run.on)
+        run.away = 1;
+    left = run.sent && run.sent < run.bytes;    /* time to touch it for the REST */
+    if (run.away && !run.on && lv_tick_elaps(run.over_at) > (left ? 60000 : 8000)) {
+        run.away = 0;
+        run.sent = 0;
+    }
+    if (!run.away) {
+        if (strip)
+            lv_obj_delete(strip);
+        strip = 0;
+        return;
+    }
+    if (!strip) {
+        strip = ui_box(lv_layer_top(), 0, 0, STRIP_W, STRIP_H);
+        ui_panel_style(strip, 6, UI_PANEL, UI_PANEL_HI, UI_RED);
+        lv_obj_add_flag(strip, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(strip, on_strip, LV_EVENT_CLICKED, 0);
+        strip_text = ui_text(strip, &ui_font_bold_16, UI_FG, "");
+        lv_obj_align(strip_text, LV_ALIGN_LEFT_MID, 8, 0);
+        strip_stop = ui_box(strip, STRIP_W - 58, 2, 56, STRIP_H - 4);
+        ui_tile_style(strip_stop, UI_TILE_NORMAL);
+        lv_obj_add_flag(strip_stop, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_ext_click_area(strip_stop, 6);
+        lv_obj_add_event_cb(strip_stop, on_strip_stop, LV_EVENT_CLICKED, 0);
+        lv_obj_center(ui_text(strip_stop, &ui_font_bold_16, UI_RED, tr(STR_PIC_STOP)));
+    }
+    talk = run.on && dv_send_talking(&secs);
+    w = STRIP_W + (talk ? STRIP_MIC : 0);
+    if (lv_obj_get_width(strip) != w) {
+        lv_obj_set_width(strip, w);
+        lv_obj_set_x(strip_stop, w - 58);
+    }
+    /* the main screen: right of the frequency; a page: over its title, at the left */
+    lv_obj_set_pos(strip, menu_ui_is_open() ? 2 : LV_HOR_RES - w - 2, 25);
+    if (lv_obj_get_index(strip) != (int32_t)lv_obj_get_child_count(lv_layer_top()) - 1)
+        lv_obj_move_foreground(strip);  /* a page opened since lies on this layer too */
+    show(strip_stop, run.on);
+    at = run.on && run.bytes ? (int)((int64_t)(run.sent + dv_send_pic_at(0)) * 100 / run.bytes) : 0;
+    if (talk)                           /* the PTT held: voice with it, for so long yet */
+        lv_snprintf(t, sizeof t, "MIC %d%% %ds", at, secs);
+    else if (run.on)
+        lv_snprintf(t, sizeof t, "PIC %d%%", at);
+    else
+        lv_snprintf(t, sizeof t, "%s", tr_id(left ? STR_PIC_STOPPED : run.over ? run.over : STR_PIC_NOT_SENT));
+    set_text(strip_text, t);
 }
 
 /* ------------------------------------------------------------ what they show */
@@ -569,7 +882,7 @@ static void update_live(void)
     lv_obj_set_style_text_color(p.cap_text, ui_c(s->capture == PIC_CAP_OFF ? UI_FAINT : UI_CYAN), 0);
     set_text(p.error, s->error ? s->note : "");
     show(p.error, s->error != 0);
-    show(p.facts, a->all != 0);
+    show(p.rx.box, a->all != 0);
     show(p.state, !here);
     show(p.note, !here);
     if (!here) {
@@ -589,29 +902,18 @@ static void update_live(void)
         set_text(p.note, s->no_buffer ? tr(STR_PIC_NO_MEMORY_TO_SHOW) : t);
     }
     if (a->all) {
-        int c = a->got * 100 / a->all;
-
-        set_text(p.fact[0], a->my[0] ? a->my : "-");
-        set_text(p.fact[1], a->to[0] ? a->to : "-");
+        /* over, with parts missing: amber */
+        set_done(&p.rx, a->got, a->all, s->live_on || a->got == a->all ? UI_GREEN : UI_AMBER);
+        set_text(p.rx.v[0], a->my[0] ? a->my : "-");
+        set_text(p.rx.v[1], a->to[0] ? a->to : "-");
         lv_snprintf(t, sizeof t, "%d x %d", s->live_w, s->live_h);
-        set_text(p.fact[2], t);
-        set_text(p.fact[3], s->live_quality < 50 ? tr(STR_PIC_LOW) : s->live_quality == 50 ? tr(STR_PIC_STANDARD) : tr(STR_PIC_HIGH));
-        lv_snprintf(t, sizeof t, "%d%%", c);
-        set_text(p.percent, t);
+        set_text(p.rx.v[2], t);
+        set_text(p.rx.v[3], s->live_quality < 50 ? tr(STR_PIC_LOW) : s->live_quality == 50 ? tr(STR_PIC_STANDARD) : tr(STR_PIC_HIGH));
         lv_snprintf(t, sizeof t, "%d / %d", a->got, a->all);
-        set_text(p.parts, t);
-        lv_obj_set_width(p.bar, LV_MAX(1, INFO_W * a->got / a->all));
-        for (int i = 0; i < 2; i++) {   /* over, with parts missing */
-            uint32_t k = s->live_on || a->got == a->all ? UI_GREEN : UI_AMBER;
-
-            if (i)
-                lv_obj_set_style_bg_color(p.bar, ui_c(k), 0);
-            else
-                lv_obj_set_style_text_color(p.percent, ui_c(k), 0);
-        }
+        set_text(p.rx.parts, t);
         lv_snprintf(t, sizeof t, "%.8s", s->live_name);
-        set_text(p.file, s->live_on ? tr(STR_PIC_RECEIVING) : t);
-        lv_obj_set_style_text_color(p.file, ui_c(s->live_on ? UI_GREEN : UI_DIM), 0);
+        set_text(p.rx.file, s->live_on ? tr(STR_PIC_RECEIVING) : t);
+        lv_obj_set_style_text_color(p.rx.file, ui_c(s->live_on ? UI_GREEN : UI_DIM), 0);
     }
     if (!here) {
         show(p.live, 0);
@@ -739,6 +1041,64 @@ static void update_viewer(void)
     set_text(p.line, t);
 }
 
+static void update_send(void)
+{
+    static const uint16_t why[] = {
+        [PIC_S_BUSY] = STR_PIC_PREPARING, [PIC_S_LONG] = STR_PIC_TOO_MUCH_DATA, [PIC_S_CALL] = STR_PIC_SET_MY_STATION_FIRST,
+        [PIC_S_FAILED] = STR_PIC_CAN_T_SEND_THIS_FILE,
+    };
+    const struct pic_status *s = &p.s;
+    int ready = s->send == PIC_S_READY && s->mode == PIC_SEND && pic_pixels(), at, secs;
+    char t[24];
+
+    if (ready && !run.on)
+        run.sent = pic_send_rest(run.sent);     /* from a packet's start */
+    set_text(p.why, run.why);
+    show(p.why, run.why[0] && !run.on);
+    lv_snprintf(t, sizeof t, "%d", 160 << size);
+    set_text(p.size_text, t);
+    lv_snprintf(t, sizeof t, "%d%%", 25 * (quality + 1));
+    set_text(p.quality_text, t);
+    lv_obj_set_style_text_color(p.size_text, ui_c(run.on ? UI_FAINT : UI_CYAN), 0);
+    lv_obj_set_style_text_color(p.quality_text, ui_c(run.on ? UI_FAINT : UI_CYAN), 0);
+    set_text(p.go, run.on ? tr(STR_PIC_STOP) : ready && run.sent && run.sent < s->send_bytes ? tr(STR_PIC_THE_REST) : tr(STR_PIC_SEND));
+    lv_obj_set_style_text_color(p.go, ui_c(run.on ? UI_RED : ready ? UI_GREEN : UI_FAINT), 0);
+    show(p.said, !ready);
+    show(p.tx.box, ready);
+    if (!ready) {
+        show(p.preview, 0);
+        if (s->no_buffer)
+            set_text(p.said, tr(STR_PIC_NO_MEMORY_TO_SHOW));
+        else if (s->send > PIC_S_NONE && s->send < (int)(sizeof why / sizeof why[0]) && why[s->send])
+            set_text(p.said, tr_id(why[s->send]));
+        lv_obj_set_style_text_color(p.said, ui_c(s->send == PIC_S_BUSY ? UI_DIM : UI_AMBER), 0);
+        return;
+    }
+    if (p.draw_seq != s->draw_seq) {
+        p.draw_seq = s->draw_seq;
+        set_image(p.preview, &p.preview_dsc, pic_pixels(), PIC_LIVE_W, PIC_LIVE_H, PIC_LIVE_W);
+    }
+    set_text(p.tx.v[0], s->send_my);
+    set_text(p.tx.v[1], "CQCQCQ");
+    if (s->send_s > DV_SEND_PIC_MAX_S)  /* in so many transmissions */
+        lv_snprintf(t, sizeof t, "%d s, %dx", s->send_s, (s->send_s + DV_SEND_PIC_MAX_S - 1) / DV_SEND_PIC_MAX_S);
+    else
+        lv_snprintf(t, sizeof t, "%d s", s->send_s);
+    set_text(p.tx.v[2], t);
+    sd_text_bytes(t, sizeof t, s->send_bytes);
+    set_text(p.tx.v[3], t);
+    at = (int)(run.sent + (run.on ? dv_send_pic_at(0) : 0));
+    set_done(&p.tx, at, (int)s->send_bytes, !run.on && run.sent && run.sent < s->send_bytes ? UI_AMBER : UI_GREEN);
+    if (run.on && dv_send_talking(&secs))
+        lv_snprintf(t, sizeof t, "MIC %d s", secs);
+    else
+        lv_snprintf(t, sizeof t, "%s", tr(STR_PIC_SENDING));
+    set_text(p.tx.parts, run.on ? t : run.over ? tr_id(run.over) : tr(STR_PIC_READY));
+    lv_obj_set_style_text_color(p.tx.parts, ui_c(run.on ? UI_RED : UI_DIM), 0);
+    lv_snprintf(t, sizeof t, "%.*s", stem(p.name), p.name);
+    set_text(p.tx.file, t);
+}
+
 void pic_ui_update(void)
 {
     if (!p.root)
@@ -748,6 +1108,10 @@ void pic_ui_update(void)
         struct pic_file f;
 
         p.list_seq = p.s.list_seq;
+        if (p.view == SEND)
+            for (int i = 0; !pic_list(i, &f); i++)
+                if (!strcmp(f.name, p.name))
+                    p.sel = i;
         if (p.view == VIEWER)
             for (int i = 0; !pic_list(i, &f); i++)
                 if (!strcmp(f.name, p.s.view_name))
@@ -762,6 +1126,8 @@ void pic_ui_update(void)
         update_live();
     else if (p.view == HISTORY)
         update_history();
+    else if (p.view == SEND)
+        update_send();
     else
         update_viewer();
 }
@@ -772,6 +1138,8 @@ void pic_ui_dial(int steps)
         return;
     if (p.view == VIEWER)
         step_view(steps);
+    else if (p.view == SEND)
+        step_send(steps);
     else if (p.view == HISTORY)
         pick(p.sel + steps);
 }
@@ -784,7 +1152,7 @@ void pic_ui_push(void)
         go(HISTORY);
     else if (p.view == HISTORY)
         open_viewer();
-    else
+    else if (p.view == VIEWER)          /* never SEND: that is a touch's */
         on_zoom(0);
 }
 
@@ -796,6 +1164,10 @@ int pic_ui_back(void)
     }
     if (p.view == LIVE)
         return 0;
+    if (p.view == SEND) {               /* one going out goes on: the strip shows it */
+        go(p.back);
+        return 1;
+    }
     go(p.view == VIEWER && p.from != VIEWER ? p.from : LIVE);
     return 1;
 }
@@ -809,6 +1181,7 @@ void pic_ui_closed(void)
 {
     lv_image_cache_drop(&p.live_dsc);
     lv_image_cache_drop(&p.view_dsc);
+    lv_image_cache_drop(&p.preview_dsc);
     for (int i = 0; i < PIC_THUMB_N; i++)
         lv_image_cache_drop(&p.thumb_dsc[i]);
     pic_ask(PIC_CLOSE, 0);              /* the root and all in it already deleted */

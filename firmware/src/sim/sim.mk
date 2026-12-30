@@ -94,6 +94,12 @@ SIM_SRC += wifi/wifi_nets.c
 sim_objs = $(patsubst %,$(SIM_OUT)/obj/%.o,$(basename $(1)))
 SIM_OBJ  := $(sort $(call sim_objs,$(SIM_SRC)))
 LVGL_OBJ := $(call sim_objs,$(LVGL_SRC))
+# PICTURE's SEND: to sim/fake_pic_send.c, which hands on to app/dv_send.c unless a script says "dvpic on"
+$(call sim_objs,app/pic.c app/pic_ui.c): SIM_CFLAGS += -Ddv_send_pic_start=sim_pic_start \
+    -Ddv_send_busy=sim_pic_busy -Ddv_send_pic_at=sim_pic_at -Ddv_send_stop=sim_pic_stop \
+    -Ddv_send_talking=sim_pic_talking
+# the SWR trip's box: "swrtrip" in a script
+$(call sim_objs,app/tx_box_ui.c): SIM_CFLAGS += -Dtx_guard_latched=sim_guard_latched -Dtx_guard_clear=sim_guard_clear
 
 # The label-fit host test's render harness (tools/test_label_fit.py,
 # sim/label_fit.c) for the receive-only card apps whose decoder is the Rust

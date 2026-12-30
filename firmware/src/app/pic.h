@@ -1,6 +1,6 @@
-/* PICTURE (pic.c): D-STAR calls with data kept on the card, and the
- * pictures in \IC-705\PICTURE listed and shown. Receive only: nothing
- * here transmits. The files and what is known of the data: picfile.h.
+/* PICTURE (pic.c): D-STAR calls with data kept on the card, the pictures
+ * in \IC-705\PICTURE listed and shown, and one of them made ready to be
+ * sent. The files and what is known of the data: picfile.h.
  *
  * The D-STAR receiver (modes/dstar.c, dstar_tap) hands each call's
  * header and frames to pic_tap() in the vocoders' task; they wait in a
@@ -29,6 +29,11 @@
  *   PIC_VIEW    a file: a RAW one's sidecar as text, or a baseline JPEG
  *               decoded by TJpgDec (LVGL's copy, MIT compatible) straight
  *               to what is shown of it, never the whole picture in RAM
+ *   PIC_SEND    a JPEG made into a picture to send, of the size and the
+ *               quality asked for: all its packets in memory, then what
+ *               the other end will see of it, read back from them, in the
+ *               first LIVE_W x LIVE_H. pic_send_start(), on the operator's
+ *               touch, has app/dv_send.c send it, which does the asking
  *   PIC_CLOSE   the buffer given back
  * All in the remote task; pic_status().mode says what the buffer holds. */
 #ifndef PIC_PAGE_H
@@ -37,9 +42,12 @@
 #include <stdint.h>
 #include "picfile.h"
 
-enum { PIC_NONE, PIC_LOOK, PIC_LIVE, PIC_THUMBS, PIC_VIEW, PIC_CLOSE };
+enum { PIC_NONE, PIC_LOOK, PIC_LIVE, PIC_THUMBS, PIC_VIEW, PIC_CLOSE, PIC_SEND };
 enum { PIC_CAP_OFF, PIC_CAP_FAST, PIC_CAP_ANY };        /* what makes a call kept */
 enum { PIC_V_NONE, PIC_V_BUSY, PIC_V_IMAGE, PIC_V_TEXT, PIC_V_FAILED };
+/* the picture to send: being made, ready, or why not: more data than
+ * there is room for, no callsign of our own (SET > My Station), the rest */
+enum { PIC_S_NONE, PIC_S_BUSY, PIC_S_READY, PIC_S_LONG, PIC_S_CALL, PIC_S_FAILED };
 
 #define PIC_LIST   24                   /* listed: the pictures received and the RAW files, newest first, then other JPEGs */
 #define PIC_W      400                  /* the buffer, and the viewer's box */
@@ -108,6 +116,11 @@ struct pic_status {
     int view_x, view_y, view_sw, view_sh;       /* the part of the picture shown */
     struct pic_about view_about;
     char view_name[13];
+    /* PIC_SEND */
+    int send;                           /* PIC_S_* */
+    int send_s;                         /* PIC_S_READY: the seconds it takes, all of it */
+    uint32_t send_bytes;
+    char send_my[9];
 };
 
 void pic_init(void);                    /* before the radio runs: the tap set */
@@ -121,6 +134,16 @@ void pic_ask(int job, const char *name);
  * the picture's point @cx, @cy in the middle, as far as its edges allow */
 void pic_ask_view(const char *name, int zoom, int cx, int cy);
 void pic_ask_thumbs(int top);           /* PIC_THUMBS, the list's files from @top on */
+/* PIC_SEND of the JPEG @name in @format (dvpic.h: its size and quality) */
+void pic_ask_send(const char *name, int format);
+/* the gui task, in the operator's touch: the one ready sent from its byte
+ * @from on (0, or pic_send_rest()'s), as many whole packets as one
+ * transmission takes. TXG_* as dv_send_pic_start (dv_send.h);
+ * TXG_NO_MODE: none ready, or nothing left */
+int pic_send_start(uint32_t from);
+/* what is left once @at bytes of it have gone out: from the packet cut
+ * there on; at its end (send_bytes) nothing is */
+uint32_t pic_send_rest(uint32_t at);
 /* off the card, from any task: @name (a RAW file with its sidecar), or
  * every RAW file. One being received stays. st.deleted moves on at the end,
  * st.error and st.note say what came of it */

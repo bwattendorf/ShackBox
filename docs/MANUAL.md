@@ -481,8 +481,8 @@ radio, it is OFF again at the next start.)
 > D-STAR auto reply, hotspot RF TX) stay off until you turn them on.
 
 Still refused, always: outside the band plan, on 4 m (70 MHz), after an
-SWR trip, and on another FPGA design than the release's unless you allow it. Sending PICTUREs is
-not built.
+SWR trip, and on another FPGA design than the release's unless you allow it. Sending a D-STAR
+PICTURE is still shut (see PICTURE): it has not been checked on the bench.
 
 To shut one again until the next start, use the USB console, for example
 `gen_tx lock ft8`, `hotspot lock` or `netterm lock`.
@@ -1386,7 +1386,7 @@ The rows, top to bottom:
 | Time-Out Timer | 3 minutes by default, 1 to 30 | Tested on the radio (earlier build) |
 | TX Delay HF, 50, 70, 144, 430 | A wait of 10 to 30 ms before the RF, for an external amplifier; OFF by default ([TX Delay](#tx-delay-for-an-external-amplifier-set--function--tx-delay)). No amplifier before the scope check | Tested on a computer only |
 | VOX Gain, Anti VOX, VOX Delay | VOX's settings ([VOX](#vox-the-vox-key)); VOX itself is the VOX key | Transmit: bench only |
-| TX Protection | Shows a latched SWR trip or fault, and clears it (let go of the PTT first) | Transmit: bench only |
+| TX Protection | Shows a latched SWR trip or fault, and clears it (let go of the PTT first). After an SWR trip a box says so on every page, with RESET | Transmit: bench only |
 | TX Band Plan | The transmit band plan in force: US, Japan, UK, EU (CEPT) or Narrowest, from the radio's own code at start ([Band and legal notes](#band-and-legal-notes)). A touch moves to a narrower plan; a wider one only from the USB console with Transmit OFF (`tx region us`, `uk`, `eu`, `jp`). On a Japanese radio: "Japan (locked)" | Transmit: bench only |
 | RDS | WFM broadcast station names (needs Open705's FPGA) | Tested on the radio (earlier build) |
 | FT8 in Background | Keeps the FT8 receiver running with its page closed | PC-tested, radio check pending |
@@ -2292,18 +2292,47 @@ much of it is here; it is kept as `DVPnnnnn.JPG` when the call ends, the parts
 not heard grey. Heard again within 5 minutes, the rest of it or the whole picture sent
 once more, the same file is completed. CAPTURE says which calls are also kept
 raw, for tests: FAST those with fast data (TX ALL), ANY those with slow data
-too; OFF keeps nothing, the pictures neither. Sending pictures is not built
-("not yet").
+too; OFF keeps nothing, the pictures neither.
 
 HISTORY shows the pictures kept, six at a time, the newest first, each with
 its sender, the time and how much of it was heard (▲, ▼ or the dial pick
 one; a touch on the one picked, or VIEW, opens it). In the viewer ZOOM goes
 from the whole picture (FIT) to 1x, 2x and 4x; a zoomed picture is moved with a
 finger, and the small frame in the corner shows which part is seen. ▲ and ▼
-go to the next file, CLOSE goes back.
+go to the next file, the return key goes back. There MULTI turned goes to the next file,
+pushed it zooms, held 1 s it goes back.
 
 DELETE (HISTORY and VIEW) asks first: the file picked (a raw one with its
 text), or every raw file at once. What is deleted is gone from the card.
+
+**Sending one**: SEND (beside the picture coming in, or in the viewer) makes
+the picture ready to go out and shows it as it will be received, with the time
+it takes. Size (160, 320 or 640 wide) and Quality (25, 50 or 75 %) make it
+quicker or finer: 320 at 25 % takes about 40 seconds. ▲, ▼, the dial or MULTI
+pick another picture; any baseline JPEG in `\SHACKBOX\PICTURE\` will do. The
+SEND key there puts it on the air at once, to CQCQCQ with your DV callsign,
+with fast data and no voice (as TX ALL does); it is STOP while it goes out.
+It goes on when you leave the page (METER, the main screen): a strip on every
+page says how much has gone, with its own STOP; a touch on it comes back here.
+Tuning, another mode and Transmit OFF end it.
+
+**Talking with it**: hold the PTT while the picture goes out and your voice goes
+with it, as on Icom's radios; the picture goes on beside it, about four times
+slower, and is fast again when you let go. If it is over first, the
+transmission goes on until you let go. The page and the strip then say **MIC**
+and the seconds left. PTT Lock keeps the microphone out.
+
+- The radio must be in DV, with SET > Function > Transmit ON. Nothing but a
+  touch on SEND sends: MULTI's push does not.
+- One transmission is 2 minutes at most, 3 while you hold the PTT (or the
+  Time-Out Timer, if that is shorter); it ends by itself just before. A longer picture ("126 s, 2x") goes in
+  two: when the first ends, REST sends what is left. After STOP, REST does too.
+- One after the other, a touch each; 60 an hour at most. If one does not go
+  out, or is cut, the reason stays on the page until the next try.
+- Try it first at the lowest power into a dummy load, with a second radio
+  receiving.
+- **Shut in this version**, until it has been checked on the bench: SEND says so. For a test,
+  `dvtx unlock pic` on the USB console opens it until the next start.
 
 **A picture coming in while another page is open** (Picture Alert): on the
 main screen it is drawn small at the right, with its sender and how much is
@@ -2315,6 +2344,7 @@ Alert: ON (by default), NO BEEP or OFF. With CAPTURE OFF there is no alert.
 
 Status: receiving and keeping **Tested on the radio**; the live
 picture, HISTORY and ZOOM too. Picture Alert: PC-tested, radio check pending.
+Sending: **Tested on the radio** (an ID-52 received them); talking with it: PC-tested only.
 
 #### GPS
 

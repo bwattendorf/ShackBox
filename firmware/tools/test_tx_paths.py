@@ -2854,8 +2854,11 @@ def main():
     asks = re.findall(r"\bradio_tx_ask\(([^;]*)\)\s*;", dvs)
     ok(sorted(set(asks)) == ["0, src", "seconds, srcs[kind]"],
        "dv_send.c: radio_tx_ask(seconds, srcs[kind]) in ask(), else only stops (got %s)" % asks)
-    ok(re.search(r"srcs\[DVS_KINDS\]\s*=\s*\{\s*TXG_SRC_DVMEM,\s*TXG_SRC_DVREPLY\s*\}", dvs) is not None,
-       "dv_send.c: its sources are TXG_SRC_DVMEM and TXG_SRC_DVREPLY")
+    ok(re.search(r"srcs\[DVS_KINDS\]\s*=\s*\{\s*TXG_SRC_DVMEM,\s*TXG_SRC_DVREPLY,\s*TXG_SRC_DVPIC\s*\}", dvs) is not None,
+       "dv_send.c: its sources are TXG_SRC_DVMEM, TXG_SRC_DVREPLY and TXG_SRC_DVPIC")
+    ok(re.search(r"\bdv_send_init\(\);.*\bvoc_start\(\);.*\bvTaskStartScheduler\(\);",
+                 strip_comments((root / "app/main.c").read_text(errors="replace")), re.S) is not None,
+       "main.c: dv_send_init() before the tasks, or the bench switches are never read")
     mayb = body(dvs, "may")
     ok(0 <= mayb.find("tx_guard_enabled()") < mayb.find("dv_send_locked(kind)") < mayb.find("tx_guard_touched_within("),
        "dv_send.c may(): Transmit OFF first, then the bench lock, then the touch")
@@ -2863,18 +2866,31 @@ def main():
        "dv_reply_arm(): armed only with a touch (may(DVS_REPLY, 1))")
     ok(re.search(r"may\(DVS_MEM,\s*1\)", body(dvs, "dv_send_mem_start")) is not None,
        "dv_send_mem_start(): only with a touch (may(DVS_MEM, 1))")
-    ok(".unlocked = { DV_SEND_BENCH_MEM, DV_SEND_BENCH_REPLY }" in dvs, "dv_send.c: the switches hold from power-on, with no call")
+    ok(".unlocked = { DV_SEND_BENCH_MEM, DV_SEND_BENCH_REPLY, DV_SEND_BENCH_PIC }" in dvs, "dv_send.c: the switches hold from power-on, with no call")
     ok(sorted(p.relative_to(root).as_posix() for p, s in files.items() if re.search(r"\bdv_send_mem_start\(", s) and "dv_send" not in p.name)
        == ["app/vmem_send.c"], "dv_send_mem_start(): from VOICE MEM's SEND only")
+    ps = body(dvs, "dv_send_pic_start")
+    ok(0 <= ps.find("may(DVS_PIC, 1)") < ps.find("ask(DVS_PIC,"),
+       "dv_send_pic_start(): only with a touch (may(DVS_PIC, 1)), before the ask")
     rp = body(dvs, "reply_poll")
     ok(all(w in rp for w in ("tx_guard_enabled()", "dv_send_locked(DVS_REPLY)", "radio.mode != RADIO_DV")),
        "reply_poll(): OFF with Transmit OFF, the lock and out of DV")
     ok(re.search(r"#define\s+DV_SEND_BENCH_REPLY\s+1\b", (root / "app/dv_send.h").read_text()) is not None
        and re.search(r"#define\s+DV_SEND_BENCH_MEM\s+1\b", (root / "app/dv_send.h").read_text()) is not None,
        "dv_send.h: both switches at 1 (Bruce, 2026-12-25)")
+    ok(re.search(r"#define\s+DV_SEND_BENCH_PIC\s+0\b", (root / "app/dv_send.h").read_text()) is not None,
+       "dv_send.h: a picture's switch at 0 until its bench check")
     mic = body(dvs, "dv_send_mic")
-    ok(re.search(r"if\s*\(src != TXG_SRC_DVMEM && src != TXG_SRC_DVREPLY\)\s*return mic;", mic) is not None,
+    ok(re.search(r"if\s*\(src != TXG_SRC_DVMEM && src != TXG_SRC_DVREPLY && src != TXG_SRC_DVPIC\)\s*return mic;", mic) is not None,
        "dv_send_mic(): the microphone unless our own source is keyed")
+    ok(re.search(r"if\s*\(src == TXG_SRC_DVPIC\)\s*return send_kind == DVS_PIC && tx_guard_talking\(\) \? mic : 0;", mic) is not None
+       and mic.count("mic") == 2, "dv_send_mic(): with a picture the microphone only while the PTT is held")
+    talks = sorted(str(p.relative_to(root)) for p in root.rglob("*.c")
+                   if p.parts[-2] not in ("tests",) and re.search(r"\btx_guard_talk\s*\(", strip_comments(p.read_text(errors="replace"))))
+    ok(talks == ["drivers/radio.c", "drivers/tx_guard.c"], "tx_guard_talk: radio.c's PTT alone (got %s)" % talks)
+    ok(re.search(r"st\.talk = on && st\.keyed && au\.keyed_src == TXG_SRC_DVPIC && st\.ptt && !st\.ptt_stuck && !ptt_lock;",
+                 strip_comments((root / "drivers/tx_guard.c").read_text())) is not None,
+       "tx_guard_talk(): a picture keyed, the PTT held, not stuck, no PTT Lock")
     for name in ("app/dv_send_ui.c", "app/dv_reply_ui.c"):
         q = root / name
         t = strip_comments(q.read_text(errors="replace")) if q.exists() else ""
