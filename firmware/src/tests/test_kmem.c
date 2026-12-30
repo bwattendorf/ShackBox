@@ -364,13 +364,11 @@ static void test_tx_line(void)
     /* sent, waiting for the radio task: "sending", not refused */
     CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 20, RADIO_CW, out, sizeof out), TXG_OK);
     CHECK_EQ(kmem_tx_why(), TXG_OK);
-    /* refused there for want of an operator's touch: that reason */
+    /* refused there, off the band: that reason */
     CHECK_EQ(cw_key_take(TXG_SRC_CW), 1);
-    for (int i = 0; i < 3000; i++)      /* long past the last touch */
-        tx_guard_clock(0x7FFFFFFFu);
-    CHECK_EQ(tx_guard_may_key(TXG_SRC_CW, hz, RADIO_CW, 0), TXG_NO_OPERATOR);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_CW, 6900000, RADIO_CW, 0), TXG_OUT_OF_BAND);
     cw_key_stop();
-    CHECK_EQ(kmem_tx_why(), TXG_NO_OPERATOR);
+    CHECK_EQ(kmem_tx_why(), TXG_OUT_OF_BAND);
     CHECK(kmem_tx_why() != TXG_LOCKED);
 
     /* a touch, a SEND again: keyed this time, "sending" while it goes

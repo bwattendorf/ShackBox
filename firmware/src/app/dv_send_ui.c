@@ -82,7 +82,7 @@ void dv_send_ui_update(void)
     u.shown_locked = locked;
     lv_obj_set_style_bg_color(u.key, ui_c(armed ? UI_RED : UI_UNSEL), 0);
     if (armed)
-        format(t, sizeof t, tr(STR_DVS_REPLY_ARMED), (unsigned long)(DV_REPLY_IDLE_MS / 60000));
+        format(t, sizeof t, "%s", tr(STR_DVS_REPLY_ARMED));
     else if (u.refused != TXG_OK)
         format(t, sizeof t, tr(STR_DVS_REPLY_REFUSED), tx_guard_why_text(u.refused));
     else if (locked)

@@ -627,18 +627,15 @@ static void guard_holds_it(void)
         CHECK_EQ(cut, tx_guard_rules[TXG_SRC_WEB].key_s * 1000u);
     }
     tx_guard_keyed(0);
-    /* nobody at the radio for the watchdog's time: refused */
+    /* a day with no touch at the radio: granted still */
     fresh(1);
-    tx_guard_set_auto_min(10);           /* the operator chose a limit: OFF by default */
-    tx_guard_clock(10 * 60000u);
-    CHECK_EQ(tx_guard_may_key(TXG_SRC_WEB, MHZ(146.52), RADIO_FM, 0), TXG_NO_OPERATOR);
-    tx_guard_operator();
+    tx_guard_clock(24 * 3600000u);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_WEB, MHZ(146.52), RADIO_FM, 0), TXG_OK);
 }
 
 /* the setting left ON is not enough at a start (Bruce, 2026-12-26): OFF
- * until it is turned ON on the radio, each time; and tx_guard refuses the
- * page until a hand touched the radio since the start */
+ * until it is turned ON on the radio, each time; tx_guard then asks for
+ * no touch (2026-12-29) */
 static void by_hand(void)
 {
     CHECK_EQ(web_ptt_on(WEB_PTT_ON), 0);        /* power-on (.bss) */
@@ -659,7 +656,7 @@ static void by_hand(void)
     press(1000);
     web_ptt_poll(1000);
     CHECK_EQ(asks, 1);
-    CHECK_EQ(last_why, TXG_NO_OPERATOR);
+    CHECK_EQ(last_why, TXG_OK);
 }
 
 int main(void)

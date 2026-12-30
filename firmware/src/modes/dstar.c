@@ -48,6 +48,7 @@
 struct dstar_stats dstar_stats;
 void (*dstar_tap)(int what, const uint8_t *p, int n);
 int (*dstar_tx_ur)(char ur[9]);
+int (*dstar_tx_pos)(const struct settings *s, char *out);
 
 /* ---- receiving ---- */
 
@@ -379,6 +380,8 @@ static uint8_t queue[QN][9];
 static int q_rd, q_n;
 
 static char tx_msg[DSTAR_TX_MSG_MAX + 1];  /* this transmission's message ("" none: dstar_tx_start) */
+static char tx_pos[DPRS_TX_MAX + 1];       /* and its D-PRS line, @tx_pos_n characters (0 none) */
+static int tx_pos_n;
 
 void dstar_tx_msg_of(const char saved[DSTAR_TX_MSG_MAX], char out[DSTAR_TX_MSG_MAX + 1])
 {
@@ -407,7 +410,8 @@ static void voice_frame(void)
         memcpy(f, silence, 9);
         dstar_stats.underruns++;
     }
-    dstar_tx_slow_data(header, tx_msg, frames, &f[9]);     /* SET > DV My Station > TX Message */
+    if (!tx_pos_n || !dstar_tx_slow_text(tx_pos, tx_pos_n, frames, &f[9]))
+        dstar_tx_slow_data(header, tx_msg, frames, &f[9]); /* SET > DV My Station > TX Message */
     dstar_bits_of(f, 12, bits);
     bit_n = DSTAR_FRAME_BITS;
     bit_i = 0;
@@ -464,6 +468,7 @@ static void dstar_tx_start(void)
         if (!sbx_dstar_header(s.my_call, s.my_note, ur, rpt1, rpt2, header))
             dstar_header_make(header, s.my_call, s.my_note, "CQCQCQ", "DIRECT", "DIRECT");
         dstar_tx_msg_of(s.dstar_tx_msg, tx_msg);   /* the TX message, as saved now */
+        tx_pos_n = dstar_tx_pos && !dv_feed ? dstar_tx_pos(&s, tx_pos) : 0;     /* our position, if chosen */
         if (dv_feed) {                  /* the hotspot (dv_feed.h): the network's caller, through us */
             dstar_header_make(header, dv_feed->my[0] ? dv_feed->my : s.my_call, dv_feed->my2, "CQCQCQ",
                               dv_feed->rpt1[0] ? dv_feed->rpt1 : "DIRECT", dv_feed->rpt2[0] ? dv_feed->rpt2 : "DIRECT");

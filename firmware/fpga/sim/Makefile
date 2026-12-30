@@ -10,7 +10,8 @@ export COCOTB_HDL_TIMEUNIT COCOTB_HDL_TIMEPRECISION
 
 TESTS = audio_clocks listen clocks sharc_boot boot patterns adc_snap \
     fp_freq ddc_mix cic fir hf_rx fm_disc wfm_rx \
-    rspi_word cic_var scope_burst tb_rx_scope sport_in tx spi_probe adc_spi
+    rspi_word cic_var scope_burst tb_rx_scope sport_in tb_sport_loop tx tb_tx_path tb_tx_link \
+    spi_probe adc_spi
 # lint: the design's top modules (not the testbenches' tb_*)
 LINT = $(filter-out tb_%,$(TESTS)) rx_scope trx
 
@@ -44,6 +45,14 @@ SRC_rx_scope = $(SRC_wfm_rx:$(RTL)/wfm_rx.sv=$(RTL)/rx_scope.sv) $(RTL)/rspi_wor
 SRC_tb_rx_scope = $(SRC_rx_scope) $(abspath tb_adc.sv) $(abspath tb_rx_scope.sv)
 SRC_sport_in = $(RTL)/sport_in.sv
 SRC_tx = $(RTL)/tx.sv $(RTL)/cic_interp.sv $(RTL)/tx_mix.sv
+# sport_out.sv into sport_in.sv; and on into tx.sv, as trx.sv wires them
+SRC_tb_sport_loop = $(RTL)/audio_clocks.sv $(RTL)/sport_out.sv $(RTL)/sport_in.sv \
+    $(abspath tb_sport_loop.sv)
+SRC_tb_tx_path = $(RTL)/audio_clocks.sv $(RTL)/sport_out.sv $(RTL)/sport_in.sv $(SRC_tx) \
+    $(abspath tb_tx_path.sv)
+# the same at the pins: X_T9 and MCLK (a locking PLL, then 21:4), the
+# SHARC's SPORT2A line, keyed as on the radio
+SRC_tb_tx_link = $(RTL)/audio_clocks.sv $(RTL)/sport_in.sv $(SRC_tx) $(abspath tb_tx_link.sv)
 SRC_spi_probe = $(RTL)/spi_probe.sv
 SRC_adc_spi = $(RTL)/adc_spi.sv
 SRC_trx = $(SRC_rx_scope:$(RTL)/rx_scope.sv=$(RTL)/trx.sv) $(RTL)/sport_in.sv $(SRC_tx) \

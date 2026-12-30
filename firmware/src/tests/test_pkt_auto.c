@@ -140,7 +140,7 @@ static void limits(void)
     CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_BBS));
     CHECK(PKT_AUTO_PER_HOUR <= 6 && PKT_AUTO_CONN_S <= 900 && PKT_AUTO_AIR_S <= 120);
     CHECK(PKT_AUTO_REST_S >= 30 && PKT_AUTO_IDLE_S <= 300);
-    CHECK(r->key_s > 0 && r->per_hour > 0 && r->tries > 0);
+    CHECK(r->key_s > 0 && r->per_hour > 0);
     CHECK(PKT_ID_S <= 600);                         /* 97.119(a): every 10 minutes */
 }
 

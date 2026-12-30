@@ -66,6 +66,7 @@
  * and TX_DRAIN_MS more (the SHARC's own ring, txmod's filter), then the
  * hold is let go and radio.c switches the transmitter off.
  * "voc link [clear]": the samples, the mode's counters and its times. */
+#include "dprs_tx.h"
 #include "dv_send.h"
 #include "mic_eq.h"
 #include "FreeRTOS.h"
@@ -761,6 +762,7 @@ void voc_start(void)
     dv_pcm = pcm_in;
     radio_fdv_here = 1;                 /* FreeDV's modem here (mode_of): RADIO_FDV may be chosen */
 #endif
+    dstar_tx_pos = dprs_tx_line;        /* our position, SET > DV My Station (dprs_tx.c) */
     dstar_tx_ur = dv_send_ur;           /* a D-STAR auto reply's header (dv_send.c) */
 }
 

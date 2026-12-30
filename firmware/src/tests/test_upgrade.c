@@ -165,7 +165,6 @@ static void test_common_fields_in_place(void)
      * A beta.0 file holds 0 there, which is the safe default (10 min), not
      * a surprising value */
     CHECK_EQ(s.tx_auto_min, 0);
-    CHECK_EQ(tx_enable_auto_of(s.tx_auto_min), TX_GUARD_AUTO_MIN_DEFAULT);
     /* byte 862 was padding in beta.0; beta.4 reads it as dv_call_own. 0
      * means the DV call follows My Station: the default, not a surprise */
     CHECK_EQ(s.dv_call_own, 0);

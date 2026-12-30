@@ -528,15 +528,7 @@ static void guard_state(void)
         : tx_guard_test_fpga_state() == TXG_FPGA_RELEASE ? "no (Open705's, the release's design)"
         : tx_guard_test_fpga_state() == TXG_FPGA_ALLOWED ? "running, transmit allowed on the screen"
         : "running, transmit refused (SET > Function > TX on Test FPGA)");
-    if (!tx_guard_hand())
-        say("automatic TX: stopped, touch a key: no touch since the start (docs/TX_WATCHDOG.md)\n");
-    else if (!tx_guard_auto_min())
-        say("automatic TX: armed; last touch %lu s ago, no limit (docs/TX_WATCHDOG.md)\n",
-            (unsigned long)(tx_guard_idle_ms() / 1000));
-    else
-        say("automatic TX: %s; last touch %lu s ago, stops at %d min (docs/TX_WATCHDOG.md)\n",
-            tx_guard_idle_stop() ? "stopped, touch a key" : "armed",
-            (unsigned long)(tx_guard_idle_ms() / 1000), tx_guard_auto_min());
+    say("automatic TX: no touch needed (docs/TX_WATCHDOG.md)\n");
     say("4 m bench check: %s (docs/TX_4M.md)\n", tx_guard_bench4m_on() ? "ON, at most 1 %, the operator's own keying" : "off");
     readings_state();
 }

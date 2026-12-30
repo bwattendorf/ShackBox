@@ -203,14 +203,13 @@ for real; "coming" meant it was in that release but only tested on a PC.
   Transmit, touch the row so it reads ON. From then on the radio remembers
   it, ON or OFF, over a power-off and a restart. Max TX Power is kept too.
   The setting is on the SD card: move the card to another IC-705 with
-  ShackBox and it is ON there too. That radio still waits for a touch, or
-  its own PTT or key. Turn Transmit OFF before you lend or swap a card.
+  ShackBox and it is ON there too. Turn Transmit OFF before you lend or swap a card.
 - **Nothing starts to transmit by itself after a power-on**, whatever you
-  left ON. Until you have touched a key, the screen or a dial, only the
-  microphone's PTT, a Bluetooth PTT and the key work. Everything automatic
-  or remote (FT8 and the other digital modes, beacons, the digipeater, the
-  BBS, the hotspot, Web PTT, PC TX, VOX, the USB console) is refused
-  ("no operator: touch a key"), and each must be started again by hand.
+  left ON. Everything automatic or remote (FT8 and the other digital modes,
+  beacons, the digipeater, the BBS, the hotspot, Web PTT, PC TX, VOX) is off
+  and must be started again. **The exception is the console's `tx on`**: with
+  Transmit left ON it works right after a start. Turn Transmit OFF when you
+  leave the radio if you do not want that.
 - **A PTT, a microphone key or a Morse key held while the radio starts**
   keys nothing: let go and press again.
 - While it is OFF, nothing keys the radio: not the microphone's PTT, not a
@@ -511,9 +510,8 @@ the signal itself on a tinySA (see
 - **Heartbeat:** if the radio's task stops while keyed, the transmitter
   is off within about 0.4 s.
 - **Automatic sources** (FT8, the CW keyer, RTTY, the web page's PTT)
-  have their own limits on key-down time, tries and key-ups an hour. A
-  time limit with no touch on the radio is OFF unless you set one (SET >
-  Function > Auto TX minutes)
+  have their own limits on key-down time and key-ups an hour. No touch on
+  the radio is needed to keep transmitting
   (`firmware/docs/TX_WATCHDOG.md`).
 - When a keying is refused, the screen says why: for example "transmit is
   off (SET > Function)", "PTT Lock is on", "high SWR (latched)", "outside
@@ -1366,7 +1364,6 @@ The rows, top to bottom:
 | Time-Out Timer | 3 minutes by default, 1 to 30 | Tested on the radio (earlier build) |
 | TX Delay HF, 50, 70, 144, 430 | A wait of 10 to 30 ms before the RF, for an external amplifier; OFF by default ([TX Delay](#tx-delay-for-an-external-amplifier-set--function--tx-delay)). No amplifier before the scope check | Tested on a computer only |
 | VOX Gain, Anti VOX, VOX Delay | VOX's settings ([VOX](#vox-the-vox-key)); VOX itself is the VOX key | Transmit: bench only |
-| **Auto TX minutes** | A time limit for what the radio sends by itself (FT8, the CW keyer, RTTY, Web PTT): with no touch on the radio for this long it stops. **OFF by default**; a touch steps OFF, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60 | Transmit: bench only |
 | TX Protection | Shows a latched SWR trip or fault, and clears it (let go of the PTT first) | Transmit: bench only |
 | TX Band Plan | The transmit band plan in force: US, Japan, UK, EU (CEPT) or Narrowest, from the radio's own code at start ([Band and legal notes](#band-and-legal-notes)). A touch moves to a narrower plan; a wider one only from the USB console with Transmit OFF (`tx region us`, `uk`, `eu`, `jp`). On a Japanese radio: "Japan (locked)" | Transmit: bench only |
 | RDS | WFM broadcast station names (needs Open705's FPGA) | Tested on the radio (earlier build) |
@@ -2279,8 +2276,7 @@ Each page goes back to its DIGITAL tile page, except CLOCK, which goes
 straight back to the main screen. The most used ones are also on MENU 3.
 OLIVIA, JS8, ARDOP, WINLINK, WL GW, PC TX, FIELD DAY and APPS have not run on a
 radio yet: treat them as coming (see their sections below). Anything on
-them that could transmit goes through the same transmit guard (Transmit OFF until you turn it on, a touch on the radio after every
-power-on, and the Max TX Power ceiling: 100 % on a new install; set it to 1 % for the bench). All are open in this release, and most have never been measured on a radio: dummy load first.
+them that could transmit goes through the same transmit guard (Transmit OFF until you turn it on, and the Max TX Power ceiling: 100 % on a new install; set it to 1 % for the bench). All are open in this release, and most have never been measured on a radio: dummy load first.
 
 Most digital pages decode the receive audio as the speaker gets it, before
 the volume knob: **the squelch must be open** (SQL to 0 for SSB work). Many
@@ -2293,7 +2289,7 @@ says so.
 DIGITAL > FT8. Receives FT8, or FT4 (7.5 s cycles, receive only). **TUNE**
 goes to the band's FT8 (or FT4) dial frequency in USB. Decodes are listed,
 with a waterfall; the GPS's time sets the slots ("No UTC time: the GPS on"
-otherwise). **CQ**, **REPLY** and **STOP** are the transmit keys: they send once Transmit is ON. CQ, or your call to a station, goes on every other slot until it is answered or you touch **STOP**: the radio does not stop it for you, so stay with it. A finished contact ends by itself. A time limit with no touch on the radio is OFF unless you set one (SET > Function > Auto TX minutes). SET > Function > FT8 in Background keeps decoding with the page closed.
+otherwise). **CQ**, **REPLY** and **STOP** are the transmit keys: they send once Transmit is ON. CQ, or your call to a station, goes on every other slot until it is answered or you touch **STOP**: the radio does not stop it for you, so stay with it. A finished contact ends by itself. SET > Function > FT8 in Background keeps decoding with the page closed.
 Status: receive **Tested on the radio** (earlier build); transmit: **Transmit: bench only**.
 
 **VIEW**, on the title's line, chooses what the list shows. *Sort by* newest,
@@ -2396,8 +2392,7 @@ with its call where there is room, and you as a white dot in a ring.
   and the frame is new, and it answers to your call (SET > My Station). It
   is a station under automatic control: it goes on, at most 30 frames an
   hour, until you turn it or Transmit OFF, so follow your country's rules
-  for a station left alone. SET > Function > Auto TX minutes (OFF by
-  default) makes it stop after that long with no touch.
+  for a station left alone.
 
 One automatic transmit runs at a time: starting a beacon stops the
 digipeater, and the other way round. Both are **OFF at every power-on**; you turn them on, with Transmit ON. The page closing stops them. The page
@@ -3985,8 +3980,7 @@ Your track says where you have been: keep it private. Status: **PC-tested, radio
 
 A PTT key on the radio's web page. It keys only when **all** of these are
 true: SET > Function > **Transmit** is ON, SET > Function > **Web PTT** has been
-turned ON on the radio since it started (it is OFF at every start), the radio
-has been touched since it started, `CONSOLE_PASSWORD` is set in `WIFI.TXT`, and the page
+turned ON on the radio since it started (it is OFF at every start), `CONSOLE_PASSWORD` is set in `WIFI.TXT`, and the page
 has logged in (every command is signed, so it cannot be replayed).
 
 - Held down, it asks to transmit; let go, it stops. It also stops when the
@@ -3995,9 +3989,8 @@ has logged in (every command is signed, so it cannot be replayed).
 - **The audio is the radio's own microphone.** Nothing is sent from the
   browser.
 - The page is plain HTTP: anyone on your Wi-Fi who sees the password can
-  log in. Web PTT is treated as an automatic source: with nobody touching
-  the radio for the time set in SET > Function > Auto TX minutes (OFF by
-  default), it is refused.
+  log in. Web PTT is treated as an automatic source: 60 key-ups
+  an hour at most.
 - **Open in this release, not checked on a radio.** It works once Web PTT and Transmit are both ON and a console password is set. `gen_tx lock webptt` on the USB console shuts it until the next start.
 
 Status: **Transmit: bench only** (not yet tried on a radio). **Leave Web
@@ -4389,6 +4382,21 @@ stock IC-705's.
 - **DV My Station > TX Message (D-STAR)**: up to 20 characters sent in D-STAR's
   slow data with each transmission, as a stock radio shows them.
 - Status: built and host-tested; bench check on a D-STAR receiver to do.
+
+**D-STAR position (D-PRS)**
+
+- **SET > DV My Station > Send Position (D-PRS)** (OFF by default): when ON,
+  each D-STAR transmission carries your GPS position in its slow data, first
+  after about one second, then every ten. Gateways that pass D-PRS on put
+  you on the public APRS map, so anyone can see where you are.
+- It needs a GPS fix: without one nothing is added. The symbol and comment
+  are those of the APRS beacon. The radio never transmits by itself for this,
+  and never adds your position to a hotspot caller's transmission.
+- Hold the PTT for about two seconds or more: a shorter over ends before
+  the position is complete.
+- Status: **locked, it stays OFF** until it has been checked into a dummy
+  load with a second D-STAR receiver. Receiving other stations' positions
+  works without it (the APRS page).
 
 ### DSB and ISB receive
 
@@ -4991,7 +4999,6 @@ Status: **tested on a PC and in the simulator, not yet on a radio.**
 | Pressing PTT does nothing | Transmit is OFF until you turn it on at SET > Function > Transmit; check also that PTT Lock is OFF and that the status bar does not say TEST FPGA. Held while the radio started, the PTT needs a fresh press. See [Safety first](#2-safety-first) |
 | A tap of POWER starts stock, though the card is in | The USB cable was plugged in while the radio was off, or stock ran last with USB or DC in. Switch off, unplug USB and DC, tap POWER. Plug USB in after ShackBox is running ([Known issues](#known-issues)) |
 | Transmit refused with TEST FPGA in the status bar | The card's `FPGATEST.BIN` is not this release's. Put the release's file back, or set SET > Function > FPGA to Stock, and restart |
-| "no operator: touch a key" after a power-on | On purpose: whatever keys by itself or from away waits for a touch on the radio after every start |
 | The USB console's `fpga stock` says "no \"fpga try\" trial to end" | On purpose: switching a running radio's FPGA froze the receiver. Use SET > Function > FPGA, then restart |
 | MONITOR heard only while transmitting | On purpose: it is the transmit monitor, so there is nothing to hear on receive |
 | An SWR trip that will not clear | Fix the antenna, let go of PTT, then SET > Function > TX Protection |

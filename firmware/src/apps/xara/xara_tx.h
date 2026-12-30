@@ -11,9 +11,9 @@
  * ARQ answers by itself: once the operator's CONNECT has armed it (a
  * touch: xara_tx_arm, then tx_guard_xara_session) every frame the session
  * has ready is keyed without a touch, each one an automatic key-up under
- * TXG_SRC_XARA's limits (tx_guard.c: 9 s a frame, 10 frames with no frame
- * heard back, 60 an hour, or 240 in the operator's session, 1 s apart),
- * the operator-idle stop, the band plan, the SWR trip and the time-out
+ * TXG_SRC_XARA's limits (tx_guard.c: 9 s a frame,
+ * 60 an hour, or 240 in the operator's session, 1 s apart),
+ * the band plan, the SWR trip and the time-out
  * timer, as every other source. A frame refused, cut or stopped ends the
  * session (xara_tx_failed: xara.c aborts it): nothing retries by itself.
  *

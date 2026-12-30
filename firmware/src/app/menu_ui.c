@@ -95,6 +95,7 @@
 #include "popup.h"
 #include "settings.h"
 #include "dstar.h"
+#include "dprs_tx.h"
 #include "theme.h"
 #include "timeset.h"
 #include "tz_clock.h"
@@ -1007,7 +1008,7 @@ static enum page menu_page(int m)
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_TX_BATT, F_PTT_LOCK, F_BCL, F_XSPLIT, F_TOT,
        F_TX_DELAY, F_TX_DELAY_LAST = F_TX_DELAY + TXG_DLY_N - 1,    /* a row a band group (tx_guard.h) */
        F_VOX_GAIN, F_VOX_ANTI, F_VOX_DELAY,     /* VOX's (vox.h, #118); VOX itself: the VOX key */
-       F_TX_AUTO, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_FT8_LOGASK, F_SCOPE_ID,
+       F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_FT8_LOGASK, F_SCOPE_ID,
        F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_PSKREP, F_HEARD,
        F_NEEDED, F_NEEDED_SND, F_NEEDED_AWARDS,   /* "is this station needed?" flags, alert, which awards (needed.h) */
 #ifdef SBX_RX800
@@ -2780,10 +2781,6 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_VOX_DELAY);
         lv_snprintf(t, size, "%d.%d s", vox_delay() / 10, vox_delay() % 10);
         return 0;
-    case F_TX_AUTO:                     /* the automatic-transmit watchdog's minutes with no touch (tx_enable.h) */
-        *name = tr(STR_MENU_AUTO_TX_MINUTES);
-        tx_enable_auto_text(t, size);
-        return 0;
     case F_TXPROT:                      /* a safeguard's latch (tx_guard.h): a touch clears it */
         *name = tr(STR_MENU_TX_PROTECTION);
         lv_snprintf(t, size, "%s", tx_guard_latched() == TXG_OK ? tr(STR_MENU_OK) : tx_guard_why_text(tx_guard_latched()));
@@ -3082,11 +3079,6 @@ static void func_open(int i)
         settings_set(&s);
         LOGI("VOX Delay %d.%d s (SET > Function)", vox_delay() / 10, vox_delay() % 10);
         break;
-    case F_TX_AUTO:                     /* the next of 1 2 3 5 10 15 20 30 45 60 min, round (tx_enable.h) */
-        tx_enable_next_auto(&s);
-        settings_set(&s);
-        LOGW("Auto TX minutes %d (SET > Function)", tx_guard_auto_min());
-        break;
     case F_TXPROT: {
         int was = tx_guard_latched();
 
@@ -3336,12 +3328,12 @@ static void func_open(int i)
  * in the settings. The call sign (and D-STAR's note to it) goes out in
  * D-STAR, M17 and YSF; the IDs in DMR, NXDN and P25. Not set (empty, 0): those modes do not transmit
  * (menu_ui_tx_missing). */
-enum { MY_CALL, MY_NOTE, MY_MSG, MY_DMR, MY_NXDN, MY_P25, MY_N };
+enum { MY_CALL, MY_NOTE, MY_MSG, MY_POS, MY_DMR, MY_NXDN, MY_P25, MY_N };
 static const uint16_t my_names[MY_N] = {
-    STR_MENU_MY_CALL_SIGN, STR_MENU_MY_CALL_NOTE_D, STR_MENU_DV_TX_MESSAGE, STR_MENU_DMR_ID, STR_MENU_NXDN_ID,
+    STR_MENU_MY_CALL_SIGN, STR_MENU_MY_CALL_NOTE_D, STR_MENU_DV_TX_MESSAGE, STR_MENU_DV_TX_POSITION, STR_MENU_DMR_ID, STR_MENU_NXDN_ID,
     STR_MENU_P25_UNIT_ID,
 };
-static const uint32_t my_max[MY_N] = { 0, 0, 0, 16776415, 65519, 16777215 };
+static const uint32_t my_max[MY_N] = { 0, 0, 0, 0, 16776415, 65519, 16777215 };
 static int my_editing;                  /* the row whose entry is open */
 
 static uint32_t my_id(const struct settings *s, int i)
@@ -3372,7 +3364,9 @@ static void my_value(char *t, int size, int i)
 
         dstar_tx_msg_of(s.dstar_tx_msg, m);
         lv_snprintf(t, size, "%s", m[0] ? m : "-");
-    } else if (my_id(&s, i))
+    } else if (i == MY_POS)
+        lv_snprintf(t, size, "%s", dprs_tx_on(&s) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+    else if (my_id(&s, i))
         lv_snprintf(t, size, "%lu", (unsigned long)my_id(&s, i));
     else
         lv_snprintf(t, size, "-");
@@ -3449,6 +3443,12 @@ static void my_open(int i)
     char t[12];
 
     settings_get(&s);
+    if (i == MY_POS) {                  /* our position in D-STAR's slow data (dprs_tx.h) */
+        if (dprs_tx_toggle(&s))
+            menu_ui_note(tr(STR_MENU_DV_TX_POSITION_LOCKED));
+        settings_set(&s);
+        return;
+    }
     my_editing = i;
     if (i == MY_CALL || i == MY_NOTE) {
         /* while the DV call follows My Station (!dv_call_own), the editor

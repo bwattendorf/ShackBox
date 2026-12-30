@@ -86,6 +86,8 @@ enum str_id {
     STR_MENU_MY_CALL_SIGN,
     STR_MENU_MY_CALL_NOTE_D,
     STR_MENU_DV_TX_MESSAGE,
+    STR_MENU_DV_TX_POSITION,
+    STR_MENU_DV_TX_POSITION_LOCKED,
     STR_MENU_DMR_ID,
     STR_MENU_NXDN_ID,
     STR_MENU_P25_UNIT_ID,
@@ -212,7 +214,6 @@ enum str_id {
     STR_MENU_VOX_GAIN,
     STR_MENU_ANTI_VOX,
     STR_MENU_VOX_DELAY,
-    STR_MENU_AUTO_TX_MINUTES,
     STR_MENU_TX_PROTECTION,
     STR_MENU_TX_BAND_PLAN,
     STR_MENU_RDS,
@@ -4178,7 +4179,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2865
+#define STR_N_BASE 2866
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4262,6 +4263,8 @@ enum str_id {
 #define STR_MENU_MY_CALL_SIGN_EN "My Call Sign"
 #define STR_MENU_MY_CALL_NOTE_D_EN "My Call Note (D-STAR)"
 #define STR_MENU_DV_TX_MESSAGE_EN "TX Message (D-STAR)"
+#define STR_MENU_DV_TX_POSITION_EN "Send Position (D-PRS)"
+#define STR_MENU_DV_TX_POSITION_LOCKED_EN "Send Position: locked, bench check first"
 #define STR_MENU_DMR_ID_EN "DMR ID"
 #define STR_MENU_NXDN_ID_EN "NXDN ID"
 #define STR_MENU_P25_UNIT_ID_EN "P25 Unit ID"
@@ -4388,7 +4391,6 @@ enum str_id {
 #define STR_MENU_VOX_GAIN_EN "VOX Gain"
 #define STR_MENU_ANTI_VOX_EN "Anti VOX"
 #define STR_MENU_VOX_DELAY_EN "VOX Delay"
-#define STR_MENU_AUTO_TX_MINUTES_EN "Auto TX minutes"
 #define STR_MENU_TX_PROTECTION_EN "TX Protection"
 #define STR_MENU_TX_BAND_PLAN_EN "TX Band Plan"
 #define STR_MENU_RDS_EN "RDS"
@@ -6443,7 +6445,7 @@ enum str_id {
 #define STR_DVTX_RANGE_ALL_EN "ALL or a call sign"
 #define STR_DVS_BADGE_EN "AUTO REPLY ON"
 #define STR_DVS_REPLY_KEY_EN "REPLY TX"
-#define STR_DVS_REPLY_ARMED_EN "ON: answers calls to us heard direct; OFF after %lu min without a touch"
+#define STR_DVS_REPLY_ARMED_EN "ON: answers calls to us heard direct"
 #define STR_DVS_REPLY_REFUSED_EN "Not ON: %s"
 #define STR_DVS_REPLY_WENT_OFF_EN "OFF by itself: %s"
 #define STR_DVS_REPLY_OFF_EN "OFF. ON for this session only (Transmit ON, Auto Reply ON, a touch)"
@@ -8432,6 +8434,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_MY_CALL_SIGN",
     "MENU_MY_CALL_NOTE_D",
     "MENU_DV_TX_MESSAGE",
+    "MENU_DV_TX_POSITION",
+    "MENU_DV_TX_POSITION_LOCKED",
     "MENU_DMR_ID",
     "MENU_NXDN_ID",
     "MENU_P25_UNIT_ID",
@@ -8558,7 +8562,6 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_VOX_GAIN",
     "MENU_ANTI_VOX",
     "MENU_VOX_DELAY",
-    "MENU_AUTO_TX_MINUTES",
     "MENU_TX_PROTECTION",
     "MENU_TX_BAND_PLAN",
     "MENU_RDS",

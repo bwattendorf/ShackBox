@@ -263,7 +263,7 @@ static void rules(void)
     CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_RTTY));
     CHECK(r->key_s > RTTY_TX_ASK_S && r->key_s <= RTTY_TX_ASK_S + 1);
     CHECK(RTTY_TX_ASK_S <= tx_guard_ask_max(TXG_SRC_RTTY));
-    CHECK(r->tries > 0 && r->per_hour > 0);
+    CHECK(r->per_hour > 0);
     tx_guard_init();
     CHECK_EQ(tx_guard_ceiling(), 100);  /* the default, 100 % (Bruce, 2026-12-24) */
     CHECK(tx_guard_drive_target(table, 300, -1) <= tx_guard_drive_of(table, 100));

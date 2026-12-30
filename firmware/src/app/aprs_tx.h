@@ -19,7 +19,7 @@
  * panel just now), takes our call (the FT8 settings' call, APRS_TX_SSID
  * added unless it has one) and the GPS's position (a fix needed: no
  * position, no beacon), and starts at once: gen_tx_start in FM, the band
- * plan, TXG_SRC_BEACON's limits (5 s key-down, 10 without a touch, 30 an
+ * plan, TXG_SRC_BEACON's limits (5 s key-down, 30 an
  * hour, 60 s apart) and APRS_TX_ASK_S. The voc task loads the frame once
  * keyed (it has the VFP; the gui task has not): APRS_TX_DELAY_FLAGS of
  * flags, the UI frame to APRS_TX_DEST via APRS_TX_PATH with "=" position,
@@ -32,7 +32,7 @@
  * TXG_SRC_TBEACON). The same beacon at once, then every N minutes, until
  * TIMER again, the page closed, Transmit OFF, the dial or the mode moved,
  * another mode armed, a beacon refused or cut by tx_guard (its limits,
- * the automatic-transmit watchdog: no touch for Auto TX minutes), or the
+ * its hour), or the
  * radio busy too long. Never again by itself after it stops. There is no
  * smart beaconing, no message and no digipeating here. */
 #ifndef APRS_TX_H

@@ -171,12 +171,12 @@ int ardop_tx_audio(int16_t *out, int n)
 /* this key-up must carry the ID (ardop_tx.h (a)-(c)) */
 static int id_wanted(uint32_t now_ms)
 {
-    int tries, hour;
+    int hour;
 
     if (!a.id_ever || now_ms - a.id_ms >= ARDOP_ID_EVERY_MS)
         return 1;
-    tx_guard_auto_used(TXG_SRC_ARDOP, &tries, &hour);
-    return tries + 1 >= tx_guard_rules[TXG_SRC_ARDOP].tries || hour + 1 >= tx_guard_per_hour(TXG_SRC_ARDOP);
+    tx_guard_auto_used(TXG_SRC_ARDOP, 0, &hour);
+    return hour + 1 >= tx_guard_per_hour(TXG_SRC_ARDOP);
 }
 
 /* the session over for transmit: no more frames, the limit back to 60 */

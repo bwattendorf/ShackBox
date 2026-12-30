@@ -25,6 +25,11 @@ extern void (*dstar_tap)(int what, const uint8_t *p, int n);
 /* app/dv_send.c (voc_start sets it): at a transmission's start, 1 and
  * its UR (8 + NUL) in place of the route's when it is an automatic reply */
 extern int (*dstar_tx_ur)(char ur[9]);
+/* app/dprs_tx.c (voc_start sets it): at a transmission's start, our own
+ * D-PRS line (dprs.h dprs_make) for its slow data; its length, 0 none.
+ * Never asked in a hotspot key-up. NULL: none. */
+struct settings;
+extern int (*dstar_tx_pos)(const struct settings *s, char *out);
 
 /* [ShackBox] SET > DV My Station > TX Message (settings bytes 952..971,
  * issue #123) as the slow data sends it: up to 20 characters, ended by a

@@ -10,12 +10,20 @@
 // multiples of 48 kHz, where the CIC's nulls are; within +-3 kHz of them
 // it takes off over 120 dB (sinc^5), and the passband droops 0.3 dB at
 // 3 kHz.
+//
+// The ticks must be exactly R clocks apart: one gap of R - 1 or R + 1
+// while x changes leaves the integrators an error that grows as t^3 and
+// never goes (the combs and the integrators no longer agree), so the
+// output becomes noise for good. tx.sv makes its ticks from its own
+// counter; clr sets everything to 0 (and so the output, from the next
+// clock), as at power-up.
 `default_nettype none
 
 module cic_interp #(
     parameter int SHIFT = 42            // the bits dropped at the output
 ) (
     input  logic               clk,
+    input  logic               clr,     // everything to 0 (tick ignored)
     input  logic               tick,    // a new input sample: x is taken
     input  logic signed [17:0] x,
     output logic signed [17:0] y
@@ -28,17 +36,25 @@ module cic_interp #(
     /* verilator lint_on UNUSEDSIGNAL */
 
     always_ff @(posedge clk) begin
-        if (tick) begin
-            z[0] <= 60'(x);
-            c[0] <= 60'(x) - z[0];
-            for (int k = 1; k < 5; k++) begin
-                z[k] <= c[k - 1];
-                c[k] <= c[k - 1] - z[k];
+        if (clr) begin
+            for (int k = 0; k < 5; k++) begin
+                z[k] <= '0;
+                c[k] <= '0;
+                a[k] <= '0;
             end
+        end else begin
+            if (tick) begin
+                z[0] <= 60'(x);
+                c[0] <= 60'(x) - z[0];
+                for (int k = 1; k < 5; k++) begin
+                    z[k] <= c[k - 1];
+                    c[k] <= c[k - 1] - z[k];
+                end
+            end
+            a[0] <= a[0] + (tick ? c[4] : 60'd0);
+            for (int k = 1; k < 5; k++)
+                a[k] <= a[k] + a[k - 1];
         end
-        a[0] <= a[0] + (tick ? c[4] : 60'd0);
-        for (int k = 1; k < 5; k++)
-            a[k] <= a[k] + a[k - 1];
     end
 
     assign out = a[4];

@@ -27,7 +27,7 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 
 | Bytes | What | Where it came from | Older file / reset reads |
 |---|---|---|---|
-| 0..399 | the common layout (radio, screen, the transmit band plan 313 (below), Transmit 344 (0xA7 = left ON since 2026-12-26; anything else, older builds' 1 too, OFF), Max TX Power 345, Auto TX minutes 346 (0: OFF), FPGA 348 (default Open705's, 1; a file's own byte kept), watchdog 349, Web PTT 399 ...) | master | as before |
+| 0..399 | the common layout (radio, screen, the transmit band plan 313 (below), Transmit 344 (0xA7 = left ON since 2026-12-26; anything else, older builds' 1 too, OFF), Max TX Power 345, 346 not used (Auto TX minutes until 2026-12-29), FPGA 348 (default Open705's, 1; a file's own byte kept), watchdog 349, Web PTT 399 ...) | master | as before |
 | 400..411 | FIELD DAY node and last entry (400..407), FUNCTION > COMP (408), padding | master | 0: none, COMP OFF |
 | 412..423 | upstream's CW keyer and battery bars (va3bpf 9bd89ef), padding 422..423 | upstream-1218, renumbered past ours | 0: the keyer's defaults, battery as % |
 | 424..463 | SET > DV Modes' transmit settings (DMR TG/contact/CC, YSF DG-ID/destination, P25 NAC/TG, NXDN RAN/group, M17 CAN/destination) | tx-dv (412..451 there) | 0: the values upstream always sent |
@@ -73,7 +73,8 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 976..979 | the VFO the radio is not on, its frequency in Hz (`vfo_b_hz`, app/vfo_ab.h): 0 never set; one the radio cannot tune reads as that | rc.3 (2026-12-28) | 0 (`test_settings` `test_job_block`) |
 | 980..980 | its mode + 1 (`vfo_b_mode`); 0 none | rc.3 (2026-12-28) | 0 (`test_settings` `test_job_block`) |
 | 981..981 | `vfo_sel`: 1 the radio is on VFO B, anything else A | rc.3 (2026-12-28) | 0 (`test_settings` `test_job_block`) |
-| 982..983 | reserved (`pad_j03r`), 0 | rc.3 (2026-12-28) | 0 (`test_settings` `test_job_block`) |
+| 982..982 | SET > DV My Station > Send Position (`dprs_tx`, app/dprs_tx.h): ON only for `DPRS_SAVED_ON` (0x5A); 0 (the default, every older file, a reset) and any other value OFF. No position is in the settings | rc.3 (2026-12-29) | 0 (`test_settings` `test_job_block`, `test_dprs_tx`) |
+| 983..983 | reserved (`pad_j03r`), 0 | rc.3 (2026-12-28) | 0 (`test_settings` `test_job_block`) |
 | 984..984 | job 04 (`lookup_on`): SET > Function > Call Lookup, the station page's LOOK UP online (app/lookup_net.h). ON only for `LOOKUP_SAVED_ON` (0x5A); 0 (the default, every older file, a reset) and any other value OFF. No login is in the settings: LOOKUP.TXT on the card | rc1-04-call-lookup (2026-12-26) | 0 (`test_settings` `test_job_block`, `test_lookup_net`) |
 | 985..987 | job 04 reserved (`pad_j04r`): saved as 0, a damaged value harmless | rc1-04-call-lookup (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 | 988..988 | job 05 (`dvref_auto`): the on-radio DVRef refresh master switch. ON only for `DVREF_AUTO_ON` (0xB4, app/dvref_cfg.h); 0 (the default, every older file, a reset) and any other value OFF. A new outbound service, OFF by default (docs/SERVICES.md). | rc1-05-pskrep-lists (2026-12-26) | 0 (`test_settings` `test_job_block`, `test_dvref_cfg`) |

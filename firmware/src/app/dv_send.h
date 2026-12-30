@@ -22,8 +22,9 @@
  * caller and about a second of silence, as stock's "ON" does. Only while
  * the control operator is at the radio (47 CFR 97.109(b), 97.7): the page's
  * REPLY TX key arms it by a touch on the panel, it is OFF at every start
- * (never saved), it turns OFF by itself after DV_REPLY_IDLE_MS without a
- * touch, when Transmit goes OFF, or when the radio leaves DV, and a badge
+ * (never saved), it stays ON until the key is pressed again (no touch is
+ * asked for since 2026-12-29), and it turns OFF by itself when Transmit
+ * goes OFF or when the radio leaves DV, and a badge
  * on every screen says it is ON. A call heard through a repeater (RPT1 not
  * empty or DIRECT) is not answered, nor the same caller twice in
  * DV_REPLY_SAME_MS. The saved Auto Reply choice (settings.dv_reply) only
@@ -61,7 +62,6 @@ enum { DVS_MEM, DVS_REPLY, DVS_KINDS };
 #define DV_SEND_MEM_MAX_S  20           /* the longest memory sent */
 #define DV_SEND_RATE       8000         /* the encoder's audio */
 #define DV_SEND_RING       2048         /* samples ahead of the encoder, a power of two */
-#define DV_REPLY_IDLE_MS   (3u * 60u * 1000u)   /* armed: OFF after this without a touch */
 #define DV_REPLY_DELAY_MS  1500         /* the call's end to the reply's key-up */
 #define DV_REPLY_HEARD_MS  5000         /* a call older than this when seen: not answered */
 #define DV_REPLY_SAME_MS   (5u * 60u * 1000u)   /* the same caller answered once in this */

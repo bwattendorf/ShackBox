@@ -1119,7 +1119,7 @@ static int rf_why_line(char *t, int size, const struct hs_status *s)
         case TXG_SUPPLY_HIGH:   w = tr(STR_HOTSPOT_RFW_SUPPLY_HIGH); break;
         case TXG_SUPPLY_WAIT:   w = tr(STR_HOTSPOT_RFW_SUPPLY_WAIT); break;
         case TXG_BATTERY:       w = tr(STR_HOTSPOT_RFW_BATT); break;
-        case TXG_BUDGET: case TXG_TOO_SOON: case TXG_NO_REPLY:
+        case TXG_BUDGET: case TXG_TOO_SOON:
             w = tr(STR_HOTSPOT_RFW_LIMIT); break;
         case TXG_PTT_LOCK:      w = tr(STR_HOTSPOT_RFW_PTT_LOCK); break;
         case TXG_BUSY:          w = tr(STR_HOTSPOT_RFW_BUSY); break;

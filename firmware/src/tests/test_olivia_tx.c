@@ -241,7 +241,7 @@ static void rules(void)
     CHECK(r->key_s > OLIVIA_TX_ASK_S && r->key_s <= OLIVIA_TX_ASK_S + 1);
     CHECK(OLIVIA_TX_ASK_S <= tx_guard_ask_max(TXG_SRC_OLIVIA));
     CHECK(OLIVIA_TX_ASK_S > TX_GUARD_ASK_MAX_S);
-    CHECK(r->tries > 0 && r->per_hour > 0);
+    CHECK(r->per_hour > 0);
 }
 
 /* the voc task's part: the samples, kept (Q15 of 4000 Hz), their count */

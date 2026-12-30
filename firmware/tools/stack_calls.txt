@@ -200,6 +200,7 @@ dstar.c:call_begin: pic_tap
 dstar.c:call_end: pic_tap
 dstar.c:take_header: pic_tap
 dstar_tx_start: dv_send_ur
+dstar_tx_start: dprs_tx_line
 txmod_sample: next_symbol dstar.c:next_bit
 dv_feed_step: feed_take
 hs_air_take: air_xc

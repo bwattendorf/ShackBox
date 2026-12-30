@@ -47,7 +47,7 @@ option 2).
    20 ms have passed, the band plan once more, then
    `radio_tx_ask(1, TXG_SRC_SWEEP)`. radio.c refuses a sweep step outside
    CW (TXG_NO_MODE), and tx_guard_may_key refuses it outside an open
-   sweep, outside the plan, with no operator, or once the sweep has had
+   sweep, outside the plan, or once the sweep has had
    20 s on the air. Keyed: the drive climbs from MIN to the sweep's 5 %
    point up to 5 DAC steps per 10 ms (tx_guard_slew), CW's steady carrier.
    From 40 ms on, each 10 ms reading (FORL, REFL through the band's SWR

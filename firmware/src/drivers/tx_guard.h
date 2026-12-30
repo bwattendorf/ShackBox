@@ -39,8 +39,7 @@ enum tx_guard_why {
     TXG_FAULT,                          /* forced off (the radio task stopped beating): latched */
     TXG_TIME_OUT,                       /* the time-out timer stopped it: until the PTT is let go */
     TXG_HOT,                            /* the PA's temperature: until it cools */
-    TXG_NO_OPERATOR,                    /* automatic: no operator touch for a while; until one */
-    TXG_NO_REPLY,                       /* automatic: its tries used with no reply; until one, or a touch */
+    TXG_NO_OPERATOR,                    /* a mode or a session is begun by a press just now, and there was none */
     TXG_BUDGET,                         /* automatic: its key-ups for this hour used */
     TXG_TOO_SOON,                       /* automatic: nearer its last key-up than its gap */
     TXG_REGION,                         /* the radio's region (E or J) not known: tx_guard_hold */
@@ -479,22 +478,16 @@ int tx_guard_vox_mode(int mode, int digital);
  * key_s, the longest key-down of one transmission, seconds; 0: the
  * time-out timer alone. A transmission is cut at the lower of this and
  * the TOT (tx_guard_elapse), whoever keyed it; an automatic one cut so
- * has gone wrong, and automatic transmit stops (TXG_NO_OPERATOR) until
- * an operator touch. An unknown source has TXG_SRC_AUTO's (and counts
+ * may key again after the rest (TX_GUARD_TOT_REST_MS), within its hour and
+ * its gap. An unknown source has TXG_SRC_AUTO's (and counts
  * with it).
  * The automatic sources also have, each counted on its own:
- *   tries: key-ups in a row with no reply (tx_guard_auto_reply) and no
- *     operator touch; then TXG_NO_REPLY. 0: no limit (the digipeater,
- *     which waits for no reply; FT8, FT4, WSPR and the APRS beacons, Bruce
- *     2026-12-27: they go on until the operator stops them). The hourly
- *     budget, the gap and every protection hold them.
  *   per_hour: key-ups in an hour, the hour from the first; then
  *     TXG_BUDGET until it is over. A touch does not reset it.
  *   gap_s: key-up to key-up at least; nearer, TXG_TOO_SOON.
  * Every key-up granted counts; a refusal does not. */
 struct tx_guard_rule {
     uint16_t key_s;
-    uint8_t tries;
     uint8_t per_hour;
     uint16_t gap_s;
 };
@@ -512,10 +505,11 @@ int tx_guard_ask_max(int src);
  * to tx_guard_ask_max (as radio.c cuts it); what to tell the asker */
 int tx_guard_ask_s(int src, int sec);
 /* the far station answered automatic source @src (FT8's sequencer moved
- * on, a BBS's acknowledgement): its tries start again. Any task. */
+ * on, a BBS's acknowledgement): its count of key-ups with no reply starts
+ * again (tx_guard_auto_used; no limit since 2026-12-29). Any task. */
 void tx_guard_auto_reply(int src);
 /* What @src's limits have used (read only, for a mode that wants to know
- * which key-up will be its last, as ARDOP's station ID): its tries and
+ * which key-up will be its last, as ARDOP's station ID): its key-ups with no reply and
  * its key-ups this hour. An unknown or the operator's own source: 0. */
 void tx_guard_auto_used(int src, int *tries, int *hour_n);
 
@@ -524,14 +518,14 @@ void tx_guard_auto_used(int src, int *tries, int *hour_n);
  * 240 an hour and only inside a session the operator started by a touch;
  * tx_guard_exceptions below, and test_tx_guard auto_limits and
  * named_exceptions check there are exactly these three). Outside its
- * session each source has its rule's 60 an hour and its tries, as every
+ * session each source has its rule's 60 an hour, as every
  * automatic source.
  *
  * THE FIRST, ARDOP: ARDOP frames (TXG_SRC_ARDOP) may key up to
  * TX_GUARD_ARDOP_SESSION_PER_HOUR an hour, each still at most its rule's
  * key_s (9 s), ONLY while an ARQ session the operator started by a touch
  * is running. Every other limit (the switch,
- * tries, gap, key-down, the operator-idle stop, the band plan) holds as
+ * gap, key-down, the band plan) holds as
  * before.
  * tx_guard_ardop_session(1): the gui task, at the operator's CONNECT:
  * TXG_OK and the session's limit on, only with Transmit ON and the panel
@@ -549,10 +543,10 @@ int tx_guard_ardop_in_session(void);
 /* THE SECOND, PC TX VIA CAT: PC TX (TXG_SRC_USBAUDIO, app/usb_tx.c) keyed
  * a frame at a time by the PC's CAT PTT (VARA) may key up to
  * TX_GUARD_PCTX_SESSION_PER_HOUR an hour, each still at most its rule's
- * key_s (31 s), with no touch a frame (its tries do not count), ONLY while
+ * key_s (31 s), ONLY while
  * a CAT session the operator started by a touch (CAT ON on the PC TX page)
- * is running; otherwise its rule's 5 tries and 60 an hour. Every other
- * limit (the switch, the gap, key-down, the operator-idle stop, the band
+ * is running; otherwise its rule's 60 an hour. Every other
+ * limit (the switch, the gap, key-down, the band
  * plan, the power cap, the SWR trip) holds as before.
  * tx_guard_pctx_session(1): the gui task, at CAT ON: TXG_OK and the
  * session on, only with Transmit ON and the panel touched in the last
@@ -566,7 +560,7 @@ int tx_guard_ardop_in_session(void);
 int tx_guard_pctx_session(int on);
 int tx_guard_pctx_in_session(void);
 /* THE THIRD, AND LAST, XARA (XARA.BIN, apps/xara/xara.c): as ARDOP's, its
- * own session (ARDOP's is not XARA's), the same numbers; its tries hold */
+ * own session (ARDOP's is not XARA's), the same numbers */
 #define TX_GUARD_XARA_SESSION_PER_HOUR TX_GUARD_ARDOP_SESSION_PER_HOUR
 #define TX_GUARD_XARA_TOUCH_MS         TX_GUARD_ARDOP_TOUCH_MS
 #define TX_GUARD_XARA_SESSION_IDLE_MS  TX_GUARD_ARDOP_SESSION_IDLE_MS
@@ -578,7 +572,6 @@ struct tx_guard_exception {
     const char *name;                   /* "ARDOP", "PC TX via CAT", "XARA" */
     int src;                            /* TXG_SRC_ARDOP, _USBAUDIO, _XARA */
     uint16_t per_hour;                  /* in its session: 240 */
-    uint8_t no_tries;                   /* 1: no touch a frame in its session (PC TX's) */
     uint32_t touch_ms;                  /* its session begun only with a touch this recent */
     uint32_t idle_ms;                   /* its session over with no key-up this long */
 };
@@ -587,9 +580,6 @@ extern const struct tx_guard_exception tx_guard_exceptions[TXG_EXC_N];
 int tx_guard_exception_of(int src);
 /* the key-ups an hour @src may have now: its rule's, or an exception's */
 int tx_guard_per_hour(int src);
-/* the key-ups with no reply and no touch @src may have now: its rule's, or
- * 0 (no limit) for PC TX in its CAT session */
-int tx_guard_tries(int src);
 /* The radio task, before it keys: TXG_OK, or why not (also made the
  * screen's note). TXG_OK also makes @src the next key-up's
  * (tx_guard_keyed), for its key-down limit. */
@@ -961,44 +951,25 @@ int tx_guard_watch(void);
 int tx_guard_feature(const char *what);
 
 /* -- the automatic-transmit watchdog (docs/TX_WATCHDOG.md): the operator
- * stays the control operator. Every automatic keying (TXG_SRC_AUTOMATIC)
- * is refused, TXG_NO_OPERATOR, until somebody has touched the radio since
- * its start; and, only if the operator sets minutes in SET > Function > Auto
- * TX minutes (OFF by default, Bruce 2026-12-27: Icom's radio asks for no
- * touch every so often), once nobody has for that long, until somebody does. A touch: a key, the
- * screen, a dial (main.c, the panel's own input only, not the console's
- * injected input) or a press of the PTT (tx_guard_ptt; a PTT held down
- * is not a new touch).
- * POWER-ON IS NOT A TOUCH (Bruce, 2026-12-26; it was one until then).
- * Transmit may be ON by itself now, and a start is not always a hand: a
- * restart asked by the console, an update or an app's end, a crash, DC put
- * back. So until the first touch since the start, only the operator's own
- * PTT (TXG_SRC_MIC, _BT) and key (_KEY) may key; every other source is
- * refused, TXG_NO_OPERATOR: all the automatic ones, the two exceptions
- * below and the sweep included, and the console's "tx on" and VOX too.
- * Nothing is armed by a start (tx_guard_touched_within 0, tx_guard_idle_ms
- * the most there is), and the console's raw writes wait for it as well
- * (tx_guard_raw_ok). A transmission under way
- * is not cut by it (its own key-down limit ends it); the next is
- * refused. The PTTs and the console's "tx on" are not held by it. */
-#define TX_GUARD_AUTO_MIN_DEFAULT 0      /* OFF: no such limit */
-#define TX_GUARD_AUTO_MIN_MAX     60
-int tx_guard_auto_min(void);
-void tx_guard_set_auto_min(int min);    /* 1..60; 0 or less: OFF */
-int tx_guard_idle_stop(void);           /* 1: no touch for that long (never while OFF) */
-/* Its ONE exception (Bruce, 2026-12-18): while the packet BBS's AUTO is ON
- * (pkt_link.c says so each poll; off at tx_guard_init, so at every start),
- * TXG_SRC_BBS answering under AUTO is not refused for want of a touch,
- * and only on a dial inside the 97.221 segments on 6 m and up in FM
- * (tx_guard_auto_digital). Everything else still holds it: Transmit OFF,
- * the region hold, a cut (TXG_NO_OPERATOR until a touch), TXG_SRC_BBS's
- * tries, hour and gap, the band plan, the TOT. No other source, the
- * timed APRS beacon included, and not the operator's own BBS connection
- * (AUTO's flag is off then), is excepted.
- * Where the exception holds, and nowhere else, its hour is
- * TX_GUARD_BBS_AUTO_PER_HOUR key-ups in place of its rule's 30 (Bruce,
- * 2026-12-28: a game's move or a mail command is a key-up or more). One
- * count for both: past 30 under AUTO, the operator's own connection waits
+ * stays the control operator by Transmit, STOP and the limits below.
+ * NO TOUCH IS EVER ASKED FOR TO KEEP TRANSMITTING, nor after a start (Bruce,
+ * 2026-12-29: no other radio does). Taken out then: the first touch since
+ * the start, Auto TX minutes, the tries with no reply and the stop after an
+ * automatic one ran past its limit. What holds an
+ * automatic source: its key-down limit, its key-ups an hour, its gap,
+ * Transmit, the band plan, the
+ * SWR trip, heat, supply and the TOT. What a start does: every automatic
+ * source is off and must be started again, and a PTT or key held since the
+ * start keys nothing (TXG_HELD_START). A mode is still armed by the press
+ * that starts it (tx_guard_touched_within). A touch: a key, the screen, a
+ * dial (main.c, the panel's own input, not the console's) or a press of the
+ * PTT (tx_guard_ptt). */
+/* While the packet BBS's AUTO is ON (pkt_link.c says so each poll; off at
+ * tx_guard_init, so at every start), TXG_SRC_BBS answering inside the 97.221
+ * segments on 6 m and up in FM (tx_guard_auto_digital) has
+ * TX_GUARD_BBS_AUTO_PER_HOUR key-ups an hour in place of its rule's 30
+ * (Bruce, 2026-12-28: a game's move or a mail command is a key-up or more).
+ * One count for both: past 30 under AUTO, the operator's own connection waits
  * for the hour's end. AUTO's keyed seconds an hour (app/pkt_auto.h) hold
  * the time on the air as before. */
 #define TX_GUARD_BBS_AUTO_PER_HOUR 120
@@ -1007,10 +978,9 @@ int tx_guard_bbs_auto_on(void);
 /* The unattended hotspot (Bruce, 2026-12-18): while on (exactly 1; the
  * hotspot task says so each tick, only with its bench lock open and RF TX
  * on: app/hs_air.h; off at tx_guard_init, so at every start),
- * TXG_SRC_HOTSPOT is not refused for want of a touch. Everything else
- * holds it: Transmit OFF, the region hold, a cut (TXG_NO_OPERATOR until a
- * touch), its tries (10 calls with no RF call heard), 60 an hour, 2 min a
- * call, the band plan, the TOT. No other source is excepted. */
+ * it is said on its page. It changes no check: Transmit OFF, the region hold,
+ * 60 an hour, 2 min a call, the band plan and the TOT
+ * hold the hotspot either way. */
 void tx_guard_hotspot_unattended(int on);
 int tx_guard_hotspot_unattended_on(void);
 /* a touch, from any task: a hand on the radio since the start. Never for
@@ -1240,10 +1210,10 @@ int tx_guard_keyed_now(void);
  *                         (gap_s from the last one's END, TXG_TOO_SOON)
  *   tx_guard_sweep_end    closes it (the rest starts now)
  * Inside it, each step is a key-up of TXG_SRC_SWEEP: still refused with
- * no operator (the watchdog), and once the sweep has been on the air
+ * and once the sweep has been on the air
  * TX_GUARD_SWEEP_AIR_MS (TXG_BUDGET); each held to the rule's key_s (1 s)
  * by tx_guard_elapse. The steps are not counted one by one against the
- * tries, the hour or the gap: the sweep is. The ID (TXG_SRC_SWEEP_ID)
+ * hour or the gap: the sweep is. The ID (TXG_SRC_SWEEP_ID)
  * once a sweep, after the air time too (the ID must go out), its key_s
  * long enough for a callsign at 20 WPM.
  *

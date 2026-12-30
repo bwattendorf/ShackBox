@@ -12,7 +12,6 @@ void tx_enable_load(const struct settings *s)
     tx_guard_set_max_power(tx_guard_max_power_of(s->tx_max_pct));
     tx_guard_set_max_power_batt(tx_guard_max_power_batt_of(s->tx_max_batt_pct));
     tx_guard_set_hotspot_power(tx_guard_hotspot_power_of(s->hsx_tx_pct));
-    tx_guard_set_auto_min(tx_enable_auto_of(s->tx_auto_min));
     for (int g = 0; g < TXG_DLY_N; g++)
         tx_guard_set_delay(g, tx_enable_delay_of(s, g));
     tx_guard_set_enabled(0);
@@ -48,30 +47,6 @@ void tx_enable_delay_text(int group, char *t, int size)
 void tx_enable_remember(const struct settings *s)
 {
     tx_guard_set_enabled(tx_guard_enabled_of(s->tx_enable));
-}
-
-int tx_enable_auto_of(int saved)
-{
-    return saved >= 1 && saved <= TX_GUARD_AUTO_MIN_MAX ? saved : TX_GUARD_AUTO_MIN_DEFAULT;
-}
-
-void tx_enable_next_auto(struct settings *s)
-{
-    static const uint8_t steps[] = { 0, 1, 2, 3, 5, 10, 15, 20, 30, 45, TX_GUARD_AUTO_MIN_MAX };
-    int k = 0;
-
-    while (k < (int)sizeof steps && steps[k] <= tx_guard_auto_min())
-        k++;
-    tx_guard_set_auto_min(k < (int)sizeof steps ? steps[k] : steps[0]);
-    s->tx_auto_min = (uint8_t)tx_guard_auto_min();
-}
-
-void tx_enable_auto_text(char *t, int size)
-{
-    if (tx_guard_auto_min())
-        format(t, size, "%d min", tx_guard_auto_min());
-    else
-        format(t, size, "OFF");
 }
 
 void tx_enable_toggle(struct settings *s)

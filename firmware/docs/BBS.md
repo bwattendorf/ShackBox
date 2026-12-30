@@ -73,19 +73,10 @@ through a connection (a connection is ended when one stops holding):
    transmission (fixed).
 3. **tx_guard's** (every keying): Transmit ON, Max TX Power (100 % by
    default), the band plan, the region hold, the SWR trip, the time-out
-   timer, TXG_SRC_BBS's rule (10 s key-down, 5 key-ups without a reply,
+   timer, TXG_SRC_BBS's rule (10 s key-down,
    30 key-ups an hour, 120 while AUTO answers (Bruce, 2026-12-28), 3 s
-   apart). **The automatic-transmit watchdog
-   (no touch for SET > Function > Auto TX minutes: every automatic
-   keying refused) does not hold the BBS while AUTO is ON**: Bruce,
-   2026-12-18, its one named exception (`tx_guard_bbs_auto`,
-   `src/drivers/tx_guard.h`). It covers only TXG_SRC_BBS answering under
-   AUTO, and only on a dial inside the 97.221 segments on 6 m and up in
-   FM; outside them the watchdog holds the BBS as before. Every other
-   automatic source, the timed APRS beacon included, and the operator's
-   own connection (TERM) still stop after Auto TX minutes without a
-   touch, if a time is set (OFF by default since 2026-12-27). A cut (SWR, TOT, key-down) still stops the BBS until a touch,
-   and AUTO is still OFF at every start and goes OFF with Transmit OFF.
+   apart). No touch on the radio is asked for (2026-12-29). AUTO is OFF at
+   every start and goes OFF with Transmit OFF.
 4. **The channel is clear** (`src/app/pkt_csma.h`): never keyed while
    the squelch is open or a frame was heard in the last 300 ms; then
    p-persistence (64/256 a slot) on 100 ms slots, as a KISS TNC's PERSIST
@@ -252,12 +243,8 @@ On the bench, never on an antenna:
 10. The log (`log get`, tag `pkt`) shows AUTO ON/OFF, each connection
     and its end, and any transmission tx_guard refused ("not sent: ...").
 
-11. **No touch needed under AUTO**: SET > Function > Auto TX minutes 1; AUTO ON
-    at 145.010; leave the panel alone 2 minutes; a connect from the
-    second TNC is answered. The same at 144.390 (outside the segments):
-    nothing. The timed APRS beacon (if unlocked) still stops after the
-    minute. Auto TX minutes back to OFF (it is saved: it stays at 1 over
-    a restart otherwise).
+11. **No touch needed**: AUTO ON at 145.010; leave the panel alone 15
+    minutes; a connect from the second TNC is answered.
 12. **The limits**: `bbs set conns 1` on the USB console; the second
     connect within the hour gets nothing; the page's AUTO LIMITS shows 1
     (amber). `bbs set conns 11`: refused, still 1. Power off and on: still

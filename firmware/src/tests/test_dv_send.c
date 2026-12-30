@@ -205,14 +205,8 @@ static void test_arm(void)
 static void test_off_by_itself(void)
 {
     armed();
-    run(DV_REPLY_IDLE_MS - 1000);
+    run(20 * 60000);                                    /* no touch asked for */
     CHECK_EQ(dv_reply_armed(), 1);
-    touch();                                            /* a touch keeps it */
-    run(DV_REPLY_IDLE_MS - 1000);
-    CHECK_EQ(dv_reply_armed(), 1);
-    run(2000);
-    CHECK_EQ(dv_reply_armed(), 0);                      /* the idle time without a touch */
-    CHECK_EQ(dv_reply_off_why(), TXG_NO_OPERATOR);
 
     armed();
     tx_guard_set_enabled(0);
@@ -320,11 +314,10 @@ static void test_reply(void)
 
 static void test_reply_limits(void)
 {
-    int keyed = 0, tries = tx_guard_rules[TXG_SRC_DVREPLY].tries;
+    int keyed = 0, hour = tx_guard_rules[TXG_SRC_DVREPLY].per_hour;
     char call[8] = "K1AA0";
 
-    /* tx_guard's limits: 30 s apart, then its tries without a touch (the
-       arming's idle time is longer than all of this) */
+    /* tx_guard's limits: 30 s apart, then its hour (10), no touch */
     armed();
     for (int i = 0; i < 6; i++) {               /* six callers 3 s apart */
         call[4] = (char)('0' + i);
@@ -337,7 +330,7 @@ static void test_reply_limits(void)
         run(100);
     }
     CHECK_EQ(keyed, 1);                         /* the others inside the 30 s: refused */
-    for (int i = 0; i < tries; i++) {           /* then one each 31 s, no touch */
+    for (int i = 0; i < hour; i++) {            /* then one each 31 s, no touch */
         call[3] = 'B';
         call[4] = (char)('0' + i);
         run(31000);
@@ -349,11 +342,10 @@ static void test_reply_limits(void)
         }
         run(100);
     }
-    CHECK_EQ(keyed, tries);                     /* the last refused: its tries used */
-    CHECK_EQ(last_why, TXG_NO_REPLY);
+    CHECK_EQ(keyed, hour);                      /* the last refused: its hour used */
+    CHECK_EQ(last_why, TXG_BUDGET);
     CHECK_EQ(dv_reply_armed(), 1);
-    touch();                                    /* a touch: again */
-    run(31000);
+    run(3600000);                               /* the next hour: again, by itself */
     heard("K1ACC", "N0CALL", "");
     run(3000);
     CHECK_EQ(radio_tx.on, 1);

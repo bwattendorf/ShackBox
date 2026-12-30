@@ -207,12 +207,8 @@ struct settings {
     /* SET > Function > Max TX Power, percent 1..100; 0 (files before it,
      * a reset) or out of range: TX_GUARD_MAX_POWER_DEFAULT (100 %) */
     uint8_t tx_max_pct;
-    /* SET > Function > Auto TX minutes (app/tx_enable.h; Bruce,
-     * 2026-12-23, #109): the automatic-transmit watchdog's minutes with no
-     * touch on the panel, 1..60 (tx_guard_set_auto_min); 0 or anything
-     * else OFF, the default (TX_GUARD_AUTO_MIN_DEFAULT; 10 until 2026-12-27). Byte 346 was named
-     * padding, saved as 0; files before it (346 bytes or shorter) do not
-     * have it: OFF */
+    /* byte 346: Auto TX minutes until 2026-12-29 (taken out: no touch is asked
+     * for to keep transmitting). Kept as it is saved, not used */
     uint8_t tx_auto_min;
     /* byte 347: padding, named so files saved from now hold 0 there */
     uint8_t pad347;
@@ -797,7 +793,8 @@ struct settings {
     uint32_t vfo_b_hz;                    /* 976: its frequency; 0 never set */
     uint8_t vfo_b_mode;                   /* 980: its mode + 1; 0 none */
     uint8_t vfo_sel;                      /* 981: 1: the radio is on VFO B, anything else A */
-    uint8_t pad_j03r[2];                  /* 982..983: reserved (0) */
+    uint8_t dprs_tx;                      /* 982: SET > DV My Station > Send Position (app/dprs_tx.h): DPRS_SAVED_ON is ON, anything else OFF */
+    uint8_t pad_j03r;                     /* 983: reserved (0) */
     /* 984..987: job 04 (the station page's LOOK UP online, app/lookup_net.h) */
     uint8_t lookup_on;                    /* 984: LOOKUP_SAVED_ON is ON, anything else OFF */
     uint8_t pad_j04r[3];                  /* 985..987: job 04 reserved (0) */

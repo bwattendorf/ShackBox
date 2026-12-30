@@ -62,11 +62,9 @@ radio serves is linked there and named in a document.
 ## Held as automatic
 
 `TXG_SRC_WEB` is a source of its own after the operator's own (mic, Bluetooth,
-console), so tx_guard treats it as automatic (docs/TX_WATCHDOG.md): nobody
-touching the radio itself for the watchdog's minutes (10 by default) refuses
-it, and so do 10 key-ups in a row without a touch on the radio, or 60 in an
-hour. That is on purpose for now: the operator is expected to be near the
-radio. Changing it is Bruce's call after bench tests.
+console), so tx_guard treats it as automatic (docs/TX_WATCHDOG.md): 31 s a
+key-down and 60 key-ups an hour. No touch on the radio is asked for since
+2026-12-29.
 
 ## Limits, said plainly
 

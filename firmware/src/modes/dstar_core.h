@@ -111,6 +111,10 @@ void dstar_header_make(uint8_t h[DSTAR_HEADER_BYTES], const char *my1, const cha
 // sync; else the message (msg, up to 20 characters; NULL or "": none) in even superframes (frames 1 - 8), the header
 // resent (no FEC, mini headers 0x55 .. 0x51) in odd ones (frames 1 - 18), or every one without a message; 0x66 filler
 void dstar_tx_slow_data(const uint8_t h[DSTAR_HEADER_BYTES], const char *msg, uint32_t n, uint8_t out[3]);
+// [ShackBox] The same frame when it carries a line of text (D-PRS, dprs.h) in "simple data" blocks (mini header 0x31 ..
+// 0x35): superframes 2 and 3 of every 24 (about 0.8 s into the transmission, then every 10 s), len up to 100. True and
+// out; false: not one of its frames (dstar_tx_slow_data has it: the data sync, the message, the header)
+bool dstar_tx_slow_text(const char *text, int len, uint32_t n, uint8_t out[3]);
 // bytes -> bits, each byte LSB first (as sent)
 void dstar_bits_of(const uint8_t *bytes, int n_bytes, uint8_t *bits);
 

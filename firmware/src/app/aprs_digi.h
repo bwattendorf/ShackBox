@@ -19,10 +19,8 @@
  *   - it repeats only when the channel is free and the frame is not a
  *     duplicate (the library), each key-up through tx_guard (Transmit ON,
  *     Max TX Power, the SWR trip, the time-out timer, TXG_SRC_DIGI's limits:
- *     5 s keyed, 30 an hour, and the automatic-transmit watchdog);
- *   - the automatic-transmit watchdog holds it like every automatic source:
- *     it stops keying after Auto TX minutes without an operator touch.
- *     There is no 97.221 unattended exception here (that is Bruce's
+ *     5 s keyed, 30 an hour);
+ *   - there is no 97.221 unattended exception here (that is Bruce's
  *     decision, as for the BBS's AUTO);
  *   - it stops when the operator turns it off, the page closes, Transmit
  *     is switched off, or another automatic transmit is armed (one gen_tx
