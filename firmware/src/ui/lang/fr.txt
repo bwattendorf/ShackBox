@@ -1124,6 +1124,35 @@ CW_STARTING_THE_DECODER=Démarrage du décodeur
 CW_AUTO_THE_PITCH_FOLLOWS=AUTO : la hauteur suit la tonalité la plus forte, 200-1400 Hz
 CW_PITCH_LOCKED_TOUCH_A=Hauteur verrouillée : touchez un signal sur la cascade, ou MULTI
 
+# src/app/cw_coach_ui.c
+CCH_COACH=COACH
+CCH_CALL=INDIC.
+CCH_ANSWER=RÉP.
+CCH_BACK=RETOUR
+CCH_NEXT=SUITE
+CCH_SPEED=%d WPM, vous %d
+CCH_MY_SPEED=vous %d WPM
+CCH_TX_OFF=L'émission est sur OFF. Manipulez à la main, ou activez-la : SET > Function
+CCH_TAKE_FIRST=Touchez INDIC. d'abord : avec qui ?
+CCH_NO_CALL_OF_MINE=D'abord votre indicatif : SET > My Station
+CCH_LISTEN=En attente d'un CQ. Réglez le ton le plus fort.
+CCH_TAKE=Indicatif entendu : touchez INDIC.
+CCH_HOLD=Elle émet encore : attendez K, BK ou KN
+CCH_SEND_CALL=Elle écoute : ENVOYEZ votre indicatif
+CCH_BUSY=Elle contacte une autre station. Attendez 73.
+CCH_SEND_REPORT=Elle vous répond : ENVOYEZ son report
+CCH_SEND_73=Tout copié ? ENVOYEZ merci et 73
+CCH_BYE=Elle dit au revoir : ENVOYEZ votre 73
+CCH_WAIT=Envoyé : écoutez la réponse
+CCH_NO_ANSWER=Rien pour vous encore. RETOUR le renvoie.
+CCH_RUN_CQ=Est-ce libre ici ? ENVOYEZ votre CQ
+CCH_AGAIN=À répéter : RETOUR, puis ENVOYER
+CCH_SLOWER=Plus lentement : baissez KEY SPEED
+CCH_DONE=Bon contact ! LOG le garde et recommence.
+CCH_WORDS_1=K=à vous|KN=seule la station appelée|BK=je vous repasse|SK=fin du contact|CL=je ferme|DE=ici|CQ=appel général|QRZ?=qui m'appelle ?|QRZ=qui m'appelle ?|AGN=encore|AGN?=encore, svp|PSE=s'il vous plaît|R=reçu|TU=merci|TNX=merci|FB=très bien
+CCH_WORDS_2=UR=votre, vous êtes|RST=report|5NN=599, report parfait|ES=et|HR=ici|HW=comment copiez-vous ?|HW?=comment copiez-vous ?|CPY=copie|OM=ami|YL=opératrice|GM=bonjour|GA=bon après-midi|GE=bonsoir|GL=bonne chance|WX=météo|ANT=antenne|PWR=puissance|73=amitiés
+CCH_WORDS_3=QTH=mon lieu est|QRL?=la fréquence est-elle occupée ?|QRL=la fréquence est occupée|QRM=brouillage|QRN=parasites|QRP=faible puissance|QRS=plus lentement|QRQ=plus vite|QRT=je ferme|QRX=attendez|QSB=fading|QSL=je confirme|QSO=contact|QSY=changer de fréquence|CUL=à plus tard
+
 # src/app/rtty_ui.c
 RTTY_SHIFT=SHIFT
 RTTY_BAUD=BAUD

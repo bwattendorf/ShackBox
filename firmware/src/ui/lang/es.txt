@@ -1124,6 +1124,35 @@ CW_STARTING_THE_DECODER=Iniciando el decodificador
 CW_AUTO_THE_PITCH_FOLLOWS=AUTO: el tono sigue al tono más fuerte, 200-1400 Hz
 CW_PITCH_LOCKED_TOUCH_A=Tono bloqueado: toque una señal en la cascada, o MULTI
 
+# src/app/cw_coach_ui.c
+CCH_COACH=COACH
+CCH_CALL=INDIC.
+CCH_ANSWER=RESP.
+CCH_BACK=ATRÁS
+CCH_NEXT=SIGUE
+CCH_SPEED=%d WPM, usted %d
+CCH_MY_SPEED=usted %d WPM
+CCH_TX_OFF=La transmisión está en OFF. Envíe a mano, o actívela: SET > Function
+CCH_TAKE_FIRST=Toque INDIC. primero: ¿con quién?
+CCH_NO_CALL_OF_MINE=Primero su indicativo: SET > My Station
+CCH_LISTEN=Esperando un CQ. Sintonice el tono más fuerte.
+CCH_TAKE=Indicativo oído: toque INDIC.
+CCH_HOLD=Aún transmite: espere K, BK o KN
+CCH_SEND_CALL=Ahora escucha: ENVÍE su indicativo
+CCH_BUSY=Trabaja a otra estación. Espere 73.
+CCH_SEND_REPORT=Le responde: ENVÍE su reporte
+CCH_SEND_73=¿Lo copió todo? ENVÍE gracias y 73
+CCH_BYE=Se despide: ENVÍE su 73
+CCH_WAIT=Enviado: escuche la respuesta
+CCH_NO_ANSWER=Nada para usted aún. ATRÁS lo repite.
+CCH_RUN_CQ=¿Está libre? Entonces ENVÍE su CQ
+CCH_AGAIN=Pide repetir: ATRÁS, luego ENVIAR
+CCH_SLOWER=Pide más lento: baje KEY SPEED
+CCH_DONE=¡Buen contacto! LOG lo guarda y empieza otro.
+CCH_WORDS_1=K=adelante|KN=solo la estación llamada|BK=le devuelvo|SK=fin del contacto|CL=cierro|DE=aquí|CQ=llamada general|QRZ?=¿quién me llama?|QRZ=¿quién me llama?|AGN=otra vez|AGN?=otra vez, por favor|PSE=por favor|R=recibido|TU=gracias|TNX=gracias|FB=muy bien
+CCH_WORDS_2=UR=su, usted es|RST=reporte de señal|5NN=599, reporte perfecto|ES=y|HR=aquí|HW=¿cómo me copia?|HW?=¿cómo me copia?|CPY=copia|OM=amigo|YL=operadora|GM=buenos días|GA=buenas tardes|GE=buenas noches|GL=buena suerte|WX=tiempo|ANT=antena|PWR=potencia|73=saludos
+CCH_WORDS_3=QTH=mi lugar es|QRL?=¿está ocupada la frecuencia?|QRL=la frecuencia está ocupada|QRM=interferencia|QRN=estática|QRP=baja potencia|QRS=más lento|QRQ=más rápido|QRT=cierro|QRX=espere|QSB=desvanecimiento|QSL=confirmo|QSO=contacto|QSY=cambiar de frecuencia|CUL=hasta luego
+
 # src/app/rtty_ui.c
 RTTY_SHIFT=SHIFT
 RTTY_BAUD=BAUD

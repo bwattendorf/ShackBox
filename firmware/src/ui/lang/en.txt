@@ -1725,6 +1725,35 @@ CW_STARTING_THE_DECODER=Starting the decoder
 CW_AUTO_THE_PITCH_FOLLOWS=AUTO: the pitch follows the strongest tone, 200-1400 Hz
 CW_PITCH_LOCKED_TOUCH_A=Pitch locked: touch a signal on the waterfall, or MULTI
 
+# src/app/cw_coach_ui.c
+CCH_COACH=COACH
+CCH_CALL=CALL
+CCH_ANSWER=ANSWER
+CCH_BACK=BACK
+CCH_NEXT=NEXT
+CCH_SPEED=%d WPM, you %d
+CCH_MY_SPEED=you %d WPM
+CCH_TX_OFF=Transmit is OFF. Send it by hand, or turn it on: SET > Function
+CCH_TAKE_FIRST=Touch CALL first: whom do you work?
+CCH_NO_CALL_OF_MINE=Put your call in first: SET > My Station
+CCH_LISTEN=Listening for a CQ. Tune in the strongest tone.
+CCH_TAKE=Heard a call: touch CALL to take it
+CCH_HOLD=They are still sending: wait for K, BK or KN
+CCH_SEND_CALL=They listen now: SEND your call
+CCH_BUSY=They work somebody else. Wait for 73 or QRZ?
+CCH_SEND_REPORT=They came back to you: SEND their report
+CCH_SEND_73=Got it all? SEND thanks and 73
+CCH_BYE=They say goodbye: SEND your 73
+CCH_WAIT=Your turn is over: listen for the answer
+CCH_NO_ANSWER=Nothing for you yet. BACK sends it again.
+CCH_RUN_CQ=Is it quiet here? Then SEND your CQ
+CCH_AGAIN=They want it again: BACK, then SEND
+CCH_SLOWER=They want it slower: turn KEY SPEED down
+CCH_DONE=Good contact! LOG keeps it and starts anew.
+CCH_WORDS_1=K=go ahead|KN=only the station called may answer|BK=back to you|SK=the contact is over|CL=closing down|DE=this is|CQ=calling anybody|QRZ?=who is calling me?|QRZ=who is calling me?|AGN=again|AGN?=again, please|PSE=please|R=received|TU=thank you|TNX=thanks|FB=very good
+CCH_WORDS_2=UR=your, you are|RST=signal report|5NN=599, a perfect report|ES=and|HR=here|HW=how do you copy?|HW?=how do you copy?|CPY=copy|OM=friend|YL=lady operator|GM=good morning|GA=good afternoon|GE=good evening|GL=good luck|WX=weather|ANT=antenna|PWR=power|73=best wishes
+CCH_WORDS_3=QTH=my place is|QRL?=is this frequency in use?|QRL=this frequency is in use|QRM=interference|QRN=static|QRP=low power|QRS=send slower|QRQ=send faster|QRT=I am closing|QRX=wait|QSB=fading|QSL=I confirm|QSO=contact|QSY=change frequency|CUL=see you later
+
 # src/app/rtty_ui.c
 RTTY_SHIFT=SHIFT
 RTTY_BAUD=BAUD

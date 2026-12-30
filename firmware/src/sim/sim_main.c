@@ -613,6 +613,15 @@ int sim_command(char *line)
         sim_step();
         return 0;
     }
+    if (same_text(argv[0], "cwtext") && argc >= 2) {   /* cwtext CQ DE K1ABC K: the CW decoder hears it */
+        void fake_cw_text(const char *text);
+        char line[160] = "";
+
+        for (int i = 1; i < argc; i++)
+            snprintf(line + strlen(line), sizeof line - strlen(line), "%s%s", i > 1 ? " " : "", argv[i]);
+        fake_cw_text(line);
+        return 0;
+    }
     if (same_text(argv[0], "multi") && argc == 1) {    /* what the MULTI popup set, for test_sim_monitor.py */
         struct settings st;
 

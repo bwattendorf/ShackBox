@@ -59,6 +59,7 @@
 #include "shackbox_voicemem.h"
 #include "shackbox_dstar.h"
 #include "shackbox_kmem.h"
+#include "shackbox_cwassist.h"
 #include "shackbox_pskreport.h"
 #include "lookup_net.h"
 #include "remote.h"
@@ -948,7 +949,8 @@ int sbx_radar_format_distance(uint32_t metres, char *out, uint32_t cap)
 
 /* ------------------------------------------------------------ CW, RTTY */
 
-static const char cw_text[] = "CQ CQ CQ DE K1ABC K1ABC K1ABC PSE K   ";
+static char cw_text[200] = "CQ CQ CQ DE K1ABC K1ABC K1ABC PSE K   ";
+static int cw_once;                     /* script "cwtext": heard once, at once */
 static const char rtty_text[] = "CQ CQ CQ DE W9XYZ W9XYZ W9XYZ PSE K\r\n";
 
 static sbx_cw_text_cb cw_cb;
@@ -972,9 +974,20 @@ void sbx_cw_rx_samples(const short *x, int n)
 
     if (!cw_cb || (int32_t)(sim_ms - cw_next) < 0)
         return;
-    cw_next = sim_ms + 400;             /* about 18 wpm */
-    t[0] = cw_text[cw_at++ % (sizeof cw_text - 1)];
+    if (cw_once && !cw_text[cw_at])
+        return;
+    cw_next = sim_ms + (cw_once ? 20 : 400);    /* about 18 wpm */
+    t[0] = cw_text[cw_at++ % strlen(cw_text)];
     cw_cb(t);
+}
+
+/* the CW decoder hears @text next (once), the words a space apart */
+void fake_cw_text(const char *text)
+{
+    snprintf(cw_text, sizeof cw_text, "%s ", text);
+    cw_once = 1;
+    cw_at = 0;
+    cw_next = sim_ms;
 }
 
 int sbx_cw_rx_wpm(void)
@@ -2358,6 +2371,87 @@ void sbx_webmic_counters(uint32_t *underruns, uint32_t *refused)
         *underruns = 0;
     if (refused)
         *refused = 0;
+}
+
+/* ---- the CW coach's contact helper (shackbox_cwassist.h, crates/cwassist):
+ * its two scripts, the fields filled in, a ticket a change */
+static struct {
+    char me[16], rst[4], call[12];
+    int kind, step, on;
+    uint32_t ticket;
+} qh;
+
+int sbx_cwa_qso_station(const char *mycall, const char *rst, const char *name, uint32_t serial, int cut)
+{
+    (void)name, (void)serial, (void)cut;
+    qh.ticket++;
+    snprintf(qh.me, sizeof qh.me, "%s", mycall);
+    snprintf(qh.rst, sizeof qh.rst, "%s", rst);
+    return qh.me[0] ? 0 : -6;
+}
+
+int sbx_cwa_qso_start(int kind)
+{
+    qh.kind = kind, qh.step = 0, qh.on = 1, qh.ticket++;
+    return 0;
+}
+
+int sbx_cwa_qso_call(const char *call)
+{
+    qh.ticket++;
+    snprintf(qh.call, sizeof qh.call, "%s", call);
+    return strlen(call) < 3 ? -5 : 0;
+}
+
+void sbx_cwa_qso_again(void)
+{
+    qh.step = 0, qh.call[0] = 0, qh.ticket++;
+}
+
+void sbx_cwa_qso_back(void)
+{
+    qh.step -= qh.step > 0, qh.ticket++;
+}
+
+void sbx_cwa_qso_skip(void)
+{
+    qh.step += qh.step < 3, qh.ticket++;
+}
+
+int sbx_cwa_qso_step(void)
+{
+    return qh.step;
+}
+
+int sbx_cwa_qso_prepare(char *out, int cap, uint32_t *ticket)
+{
+    if (!qh.on)
+        return -1;
+    if (qh.step >= 3)
+        return -2;
+    *ticket = qh.ticket;
+    if (!qh.me[0] || (!qh.call[0] && !(qh.kind == 0 && !qh.step)))
+        return -4;
+    if (qh.step == 1)
+        return snprintf(out, (size_t)cap, "%s DE %s %s UR %s %s BK", qh.call, qh.me, qh.kind ? "R TNX" : "TNX CALL",
+                        qh.rst, qh.rst);
+    if (qh.kind)
+        return snprintf(out, (size_t)cap, qh.step ? "TU 73 %s DE %s <SK>" : "%s DE %s %s K", qh.call, qh.me, qh.me);
+    return qh.step ? snprintf(out, (size_t)cap, "%s DE %s TU 73 <SK>", qh.call, qh.me)
+                   : snprintf(out, (size_t)cap, "CQ CQ DE %s %s K", qh.me, qh.me);
+}
+
+int sbx_cwa_qso_confirm(uint32_t ticket, char *out, int cap)
+{
+    uint32_t t;
+    int n;
+
+    if (ticket != qh.ticket)
+        return -3;
+    n = sbx_cwa_qso_prepare(out, cap, &t);
+    if (n >= 0)
+        qh.step++, qh.ticket++;
+    return n;
 }
 
 /* ---- the CW keyer (shackbox_cw.h): the keyer memories' SEND goes to

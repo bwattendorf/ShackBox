@@ -4,7 +4,9 @@
  * (red). The info line: the sender's speed as judged, the pitch, the
  * tone's S/N with a bar. AUTO follows the strongest tone; a touch on the
  * waterfall (snapped to the signal near it) or MULTI (10 Hz a step) sets
- * the pitch and locks it. CLEAR empties the text. Receive only. */
+ * the pitch and locks it. CLEAR empties the text. COACH opens the contact
+ * coach under it (cw_coach_ui.h); its keys alone can send, by the KEYER's
+ * way out (kmem.h). */
 #ifndef CW_UI_H
 #define CW_UI_H
 

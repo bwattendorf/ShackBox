@@ -267,6 +267,7 @@ entry.c:show: =ui_entry_watch:1
 entry.c:press: =ui_entry_open:5
 secret_kbd.c:press: =ui_secret_kbd_open:4
 ui_multi_popup_turn: multi_adjust
+on_place: multi_adjust
 ui_span_popup_turn: %cbs
 on_band: %cbs
 on_finp: %cbs

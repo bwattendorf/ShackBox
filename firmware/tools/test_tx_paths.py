@@ -3115,8 +3115,31 @@ def main():
        "cw_key_busy() only reads cw_key's state (kmem.c may call it): %r" % busy.strip())
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
-        if rel not in ("app/kmem.c", "app/kmem_ui.c", "app/kmem.h"):
-            ok(not re.search(r"\bkmem_send\(", s), "%s sends a keyer memory (the KEYER page only)" % rel)
+        if rel not in ("app/kmem.c", "app/kmem_ui.c", "app/kmem.h", "app/cw_coach_ui.c"):
+            ok(not re.search(r"\bkmem_send\(", s), "%s sends a keyer memory (the KEYER page and COACH only)" % rel)
+    # -- the CW page's COACH: its three keys alone send, a message a touch, by
+    # kmem_send(); what is decoded, the page's update and the advice never do
+    for name in ("app/cw_coach.c", "app/cw_coach.h", "app/cw_coach_ui.c", "app/cw_coach_ui.h", "app/cw_ui.c"):
+        q = root / name
+        ok(q.exists(), "%s is there" % name)
+        s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', strip_comments(q.read_text(errors="replace"))) if q.exists() else ""
+        hit = re.search(entry, s)
+        ok(hit is None, "%s names a transmit entry point (%s)" % (name, hit.group(0) if hit else ""))
+        ok(name == "app/cw_coach_ui.c" or not re.search(r"\bkmem_send\w*", s), "%s sends" % name)
+    cui = strip_comments((root / "app/cw_coach_ui.c").read_text())
+    ok(len(re.findall(r"\bkmem_send\(", cui)) == 1 and "kmem_send(" in body(cui, "send_text"),
+       "cw_coach_ui.c: kmem_send() once, in send_text()")
+    ok(re.search(r"\bwpm\s*=\s*kmem_wpm\(\)[^}]*\bkmem_send\([^;]*\bwpm\b", body(cui, "send_text")) is not None,
+       "cw_coach_ui.c: SEND at kmem_wpm(), the keyer's speed now")
+    rest = cui
+    for f in ("on_send", "on_agn", "on_qrs"):
+        ok(body(cui, f).count("send_text(") == 1, "cw_coach_ui.c %s(): one message a touch" % f)
+        rest = rest.replace(body(cui, f), "")
+        ok(re.findall(r"[^;{}]*\b%s\b[^;{}]*" % f, rest) != [] and len(re.findall(r"\b%s\b" % f, rest)) == 2 and
+           re.search(r"\bkey\(\d, w, %s," % f, rest) is not None, "cw_coach_ui.c: %s is a key's touch and nothing else" % f)
+    ok(rest.count("send_text(") == 1, "cw_coach_ui.c: send_text() called by the three keys alone")
+    ok(re.search(r"lv_obj_add_event_cb\(o, cb, LV_EVENT_CLICKED, 0\)", body(cui, "key")) is not None and
+       "lv_obj_send_event" not in cui, "cw_coach_ui.c: its keys by a touch")
     kui = strip_comments((root / "app/kmem_ui.c").read_text())
     ok(re.search(r"\bsbx_kmem_expand\(", kui) is None, "kmem_ui.c makes messages through kmem.c only")
     # SEND keys at the keyer's speed now (kmem_wpm(): radio_key.wpm), never

@@ -2373,6 +2373,31 @@ DIGITAL > CW: a CW decoder with a waterfall (the radio in CW or SSB).
 earlier build); the decoder was checked on recordings, not yet on the
 air.
 
+**COACH** opens a helper for a contact under the text. It shows who is
+sending, the report they gave you, their name and town; it says in plain
+words what is going on ("They are still sending: wait for K, BK or KN") and
+it writes the next message for you. The key to touch next is lit. The line at
+the bottom explains the newest abbreviation or Q code (KN, UR, QTH, 73 and
+some 45 more).
+
+| Key | What it does |
+|---|---|
+| **ANSWER** / **CQ** | You answer somebody's CQ, or you call CQ yourself. Starts afresh |
+| **CALL** | Takes the call just heard as the station you work; touch it again to type one. A call heard is never used before you touch it |
+| **599** | The report you give. Chosen from their signal; touch to change it |
+| **AGN?** | Asks them to send it again |
+| **QRS** | Asks them to send slower |
+| **BACK** | The message before, to send it again |
+| **NEXT** | On to the next message without sending: for when you sent it with your own key. After the third it is **LOG**: the log card, filled in |
+| **SEND** | Sends the message shown, once, at KEY SPEED |
+
+Nothing goes out by itself: one touch sends one message. SEND, AGN? and QRS
+need the radio in CW and Transmit ON (SET > Function); with Transmit OFF you
+can still use the coach and send by hand. The speed turns amber when theirs is
+more than 4 WPM away from yours. It reads what the decoder reads, so with a
+weak signal or an uneven fist, trust your ear. Status: **PC-tested, radio
+check pending**; its sending **Transmit: bench only**.
+
 #### RTTY
 
 DIGITAL > RTTY: an RTTY decoder (the radio in RTTY, USB or LSB). **SHIFT**,

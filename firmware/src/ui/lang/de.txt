@@ -1124,6 +1124,35 @@ CW_STARTING_THE_DECODER=Dekoder startet
 CW_AUTO_THE_PITCH_FOLLOWS=AUTO: die Tonhöhe folgt dem stärksten Ton, 200-1400 Hz
 CW_PITCH_LOCKED_TOUCH_A=Tonhöhe gesperrt: ein Signal im Wasserfall antippen, oder MULTI
 
+# src/app/cw_coach_ui.c
+CCH_COACH=COACH
+CCH_CALL=RUFZ.
+CCH_ANSWER=ANTW.
+CCH_BACK=ZURÜCK
+CCH_NEXT=WEITER
+CCH_SPEED=%d WPM, Sie %d
+CCH_MY_SPEED=Sie %d WPM
+CCH_TX_OFF=Senden ist AUS. Von Hand geben, oder einschalten: SET > Function
+CCH_TAKE_FIRST=Zuerst RUFZ. antippen: mit wem?
+CCH_NO_CALL_OF_MINE=Zuerst Ihr Rufzeichen: SET > My Station
+CCH_LISTEN=Warte auf ein CQ. Stärksten Ton einstellen.
+CCH_TAKE=Rufzeichen gehört: RUFZ. antippen
+CCH_HOLD=Die Station sendet noch: auf K, BK, KN warten
+CCH_SEND_CALL=Sie hört jetzt: Ihr Rufzeichen SENDEN
+CCH_BUSY=Sie arbeitet eine andere. Auf 73 warten.
+CCH_SEND_REPORT=Sie antwortet Ihnen: Rapport SENDEN
+CCH_SEND_73=Alles gehört? Dank und 73 SENDEN
+CCH_BYE=Sie verabschiedet sich: Ihr 73 SENDEN
+CCH_WAIT=Gesendet: jetzt auf die Antwort hören
+CCH_NO_ANSWER=Noch nichts für Sie. ZURÜCK wiederholt.
+CCH_RUN_CQ=Ist es hier frei? Dann CQ SENDEN
+CCH_AGAIN=Bitte wiederholen: ZURÜCK, dann SENDEN
+CCH_SLOWER=Bitte langsamer: KEY SPEED verringern
+CCH_DONE=Gutes QSO! LOG speichert und beginnt neu.
+CCH_WORDS_1=K=bitte kommen|KN=nur die gerufene Station|BK=zurück an Sie|SK=das QSO ist zu Ende|CL=ich schalte ab|DE=hier ist|CQ=Ruf an alle|QRZ?=wer ruft mich?|QRZ=wer ruft mich?|AGN=noch einmal|AGN?=bitte noch einmal|PSE=bitte|R=verstanden|TU=danke|TNX=danke|FB=sehr gut
+CCH_WORDS_2=UR=Ihr, Sie sind|RST=Rapport|5NN=599, bester Rapport|ES=und|HR=hier|HW=wie hören Sie mich?|HW?=wie hören Sie mich?|CPY=Empfang|OM=Freund|YL=Funkerin|GM=guten Morgen|GA=guten Tag|GE=guten Abend|GL=viel Glück|WX=Wetter|ANT=Antenne|PWR=Leistung|73=viele Grüße
+CCH_WORDS_3=QTH=mein Ort ist|QRL?=ist die Frequenz belegt?|QRL=die Frequenz ist belegt|QRM=Störung|QRN=Prasseln|QRP=kleine Leistung|QRS=langsamer|QRQ=schneller|QRT=ich höre auf|QRX=warten|QSB=Schwund|QSL=bestätigt|QSO=Funkverbindung|QSY=Frequenz wechseln|CUL=bis später
+
 # src/app/rtty_ui.c
 RTTY_SHIFT=ABLAGE
 RTTY_BAUD=BAUD

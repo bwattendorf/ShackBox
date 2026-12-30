@@ -1623,6 +1623,33 @@ enum str_id {
     STR_CW_STARTING_THE_DECODER,
     STR_CW_AUTO_THE_PITCH_FOLLOWS,
     STR_CW_PITCH_LOCKED_TOUCH_A,
+    STR_CCH_COACH,
+    STR_CCH_CALL,
+    STR_CCH_ANSWER,
+    STR_CCH_BACK,
+    STR_CCH_NEXT,
+    STR_CCH_SPEED,
+    STR_CCH_MY_SPEED,
+    STR_CCH_TX_OFF,
+    STR_CCH_TAKE_FIRST,
+    STR_CCH_NO_CALL_OF_MINE,
+    STR_CCH_LISTEN,
+    STR_CCH_TAKE,
+    STR_CCH_HOLD,
+    STR_CCH_SEND_CALL,
+    STR_CCH_BUSY,
+    STR_CCH_SEND_REPORT,
+    STR_CCH_SEND_73,
+    STR_CCH_BYE,
+    STR_CCH_WAIT,
+    STR_CCH_NO_ANSWER,
+    STR_CCH_RUN_CQ,
+    STR_CCH_AGAIN,
+    STR_CCH_SLOWER,
+    STR_CCH_DONE,
+    STR_CCH_WORDS_1,
+    STR_CCH_WORDS_2,
+    STR_CCH_WORDS_3,
     STR_APRS_APRS_144_390_MHZ,
     STR_APRS_APRS_144_390_MHZ_2,
     STR_APRS_LIST,
@@ -4267,7 +4294,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2945
+#define STR_N_BASE 2972
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5888,6 +5915,33 @@ enum str_id {
 #define STR_CW_STARTING_THE_DECODER_EN "Starting the decoder"
 #define STR_CW_AUTO_THE_PITCH_FOLLOWS_EN "AUTO: the pitch follows the strongest tone, 200-1400 Hz"
 #define STR_CW_PITCH_LOCKED_TOUCH_A_EN "Pitch locked: touch a signal on the waterfall, or MULTI"
+#define STR_CCH_COACH_EN "COACH"
+#define STR_CCH_CALL_EN "CALL"
+#define STR_CCH_ANSWER_EN "ANSWER"
+#define STR_CCH_BACK_EN "BACK"
+#define STR_CCH_NEXT_EN "NEXT"
+#define STR_CCH_SPEED_EN "%d WPM, you %d"
+#define STR_CCH_MY_SPEED_EN "you %d WPM"
+#define STR_CCH_TX_OFF_EN "Transmit is OFF. Send it by hand, or turn it on: SET > Function"
+#define STR_CCH_TAKE_FIRST_EN "Touch CALL first: whom do you work?"
+#define STR_CCH_NO_CALL_OF_MINE_EN "Put your call in first: SET > My Station"
+#define STR_CCH_LISTEN_EN "Listening for a CQ. Tune in the strongest tone."
+#define STR_CCH_TAKE_EN "Heard a call: touch CALL to take it"
+#define STR_CCH_HOLD_EN "They are still sending: wait for K, BK or KN"
+#define STR_CCH_SEND_CALL_EN "They listen now: SEND your call"
+#define STR_CCH_BUSY_EN "They work somebody else. Wait for 73 or QRZ?"
+#define STR_CCH_SEND_REPORT_EN "They came back to you: SEND their report"
+#define STR_CCH_SEND_73_EN "Got it all? SEND thanks and 73"
+#define STR_CCH_BYE_EN "They say goodbye: SEND your 73"
+#define STR_CCH_WAIT_EN "Your turn is over: listen for the answer"
+#define STR_CCH_NO_ANSWER_EN "Nothing for you yet. BACK sends it again."
+#define STR_CCH_RUN_CQ_EN "Is it quiet here? Then SEND your CQ"
+#define STR_CCH_AGAIN_EN "They want it again: BACK, then SEND"
+#define STR_CCH_SLOWER_EN "They want it slower: turn KEY SPEED down"
+#define STR_CCH_DONE_EN "Good contact! LOG keeps it and starts anew."
+#define STR_CCH_WORDS_1_EN "K=go ahead|KN=only the station called may answer|BK=back to you|SK=the contact is over|CL=closing down|DE=this is|CQ=calling anybody|QRZ?=who is calling me?|QRZ=who is calling me?|AGN=again|AGN?=again, please|PSE=please|R=received|TU=thank you|TNX=thanks|FB=very good"
+#define STR_CCH_WORDS_2_EN "UR=your, you are|RST=signal report|5NN=599, a perfect report|ES=and|HR=here|HW=how do you copy?|HW?=how do you copy?|CPY=copy|OM=friend|YL=lady operator|GM=good morning|GA=good afternoon|GE=good evening|GL=good luck|WX=weather|ANT=antenna|PWR=power|73=best wishes"
+#define STR_CCH_WORDS_3_EN "QTH=my place is|QRL?=is this frequency in use?|QRL=this frequency is in use|QRM=interference|QRN=static|QRP=low power|QRS=send slower|QRQ=send faster|QRT=I am closing|QRX=wait|QSB=fading|QSL=I confirm|QSO=contact|QSY=change frequency|CUL=see you later"
 #define STR_APRS_APRS_144_390_MHZ_EN "APRS: 144.390 MHz FM is not available"
 #define STR_APRS_APRS_144_390_MHZ_2_EN "APRS: 144.390 MHz FM"
 #define STR_APRS_LIST_EN "LIST"
@@ -10147,6 +10201,33 @@ static const char *const lang_key_names[STR_N] = {
     "CW_STARTING_THE_DECODER",
     "CW_AUTO_THE_PITCH_FOLLOWS",
     "CW_PITCH_LOCKED_TOUCH_A",
+    "CCH_COACH",
+    "CCH_CALL",
+    "CCH_ANSWER",
+    "CCH_BACK",
+    "CCH_NEXT",
+    "CCH_SPEED",
+    "CCH_MY_SPEED",
+    "CCH_TX_OFF",
+    "CCH_TAKE_FIRST",
+    "CCH_NO_CALL_OF_MINE",
+    "CCH_LISTEN",
+    "CCH_TAKE",
+    "CCH_HOLD",
+    "CCH_SEND_CALL",
+    "CCH_BUSY",
+    "CCH_SEND_REPORT",
+    "CCH_SEND_73",
+    "CCH_BYE",
+    "CCH_WAIT",
+    "CCH_NO_ANSWER",
+    "CCH_RUN_CQ",
+    "CCH_AGAIN",
+    "CCH_SLOWER",
+    "CCH_DONE",
+    "CCH_WORDS_1",
+    "CCH_WORDS_2",
+    "CCH_WORDS_3",
     "APRS_APRS_144_390_MHZ",
     "APRS_APRS_144_390_MHZ_2",
     "APRS_LIST",

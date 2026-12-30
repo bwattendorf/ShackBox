@@ -1,6 +1,7 @@
 /* The CW receive page: see cw_ui.h */
 #include <string.h>
 #include "cw_ui.h"
+#include "cw_coach_ui.h"
 #include "dig_cfg.h"
 #include "dig_rx.h"
 #include "dig_tune.h"
@@ -17,6 +18,7 @@
 #define BAR_X    300                    /* S/N: a bar beside the info line, 30 dB full */
 #define BAR_W    100
 #define BAR_DB10 300
+#define COACH_TEXT_H 38                 /* COACH open: the text above its panel, two lines */
 
 /* as last left, kept in the settings file (app/dig_cfg.h, bytes 646..648):
  * saved on each touch, dial and key, and when the page closes (not at
@@ -50,6 +52,8 @@ static struct {
     lv_obj_t *line, *auto_val, *bar, *bar_fill;
     struct dig_auto au;
     int snr10, line_shown, auto_shown, fill_shown;
+    int text_h;                         /* the text box's own height */
+    lv_obj_t *coach_k;
 } c;
 
 static void set_pitch(int hz)
@@ -70,6 +74,25 @@ static void on_clear(lv_event_t *e)
 {
     (void)e;
     dig_rx_clear();
+    cw_coach_ui_new();
+}
+
+/* COACH: its panel under the text, which gives it the room */
+static void on_coach(lv_event_t *e)
+{
+    lv_obj_t *box = lv_obj_get_parent(c.p.text);
+
+    (void)e;
+    if (cw_coach_ui_is_open()) {
+        cw_coach_ui_close();
+        lv_obj_set_height(box, c.text_h);
+    } else {
+        lv_obj_update_layout(box);
+        c.text_h = lv_obj_get_height(box);
+        lv_obj_set_height(box, COACH_TEXT_H);
+        cw_coach_ui_open(c.p.root, lv_obj_get_x(box), lv_obj_get_y(box) + COACH_TEXT_H + 2, lv_obj_get_width(box));
+    }
+    ui_tile_style(c.coach_k, cw_coach_ui_is_open() ? UI_TILE_CYAN : UI_TILE_NORMAL);
 }
 
 /* a touch on the waterfall: the pitch on the signal there, locked */
@@ -104,6 +127,7 @@ void cw_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_style_radius(c.bar_fill, 2, 0);
     dig_page_key(&c.p, top + 2, 36, on_auto, tr(STR_CW_PITCH), &c.auto_val);
     dig_page_key(&c.p, top + 42, 36, on_clear, tr(STR_CW_CLEAR), 0);
+    c.coach_k = dig_page_key(&c.p, top + 82, 36, on_coach, tr(STR_CCH_COACH), 0);
     dig_page_return(&c.p, top + 172);
     c.line_shown = c.auto_shown = c.fill_shown = -1;
     set_pitch(pitch);
@@ -160,6 +184,7 @@ void cw_ui_update(void)
         lv_snprintf(wpm, sizeof wpm, "--");
     lv_snprintf(t, sizeof t, tr(STR_CW_WPM_PITCH_HZ_S), wpm, pitch, c.snr10 / 10);
     dig_page_set(c.p.info, c.p.info_shown, t);
+    cw_coach_ui_update(lv_label_get_text(c.p.text), c.p.text_seq, s.wpm, c.snr10 / 10);
     problem = dig_page_radio_problem(0);
     if (problem)
         lv_snprintf(t, sizeof t, "%s", problem);
@@ -167,6 +192,8 @@ void cw_ui_update(void)
         lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
     else if (s.mode != DIG_CW)
         lv_snprintf(t, sizeof t, tr(STR_CW_STARTING_THE_DECODER));
+    else if (cw_coach_ui_word()[0])     /* COACH: what the newest word means */
+        lv_snprintf(t, sizeof t, "%s", cw_coach_ui_word());
     else if (autop)
         lv_snprintf(t, sizeof t, tr(STR_CW_AUTO_THE_PITCH_FOLLOWS));
     else
@@ -187,6 +214,7 @@ void cw_ui_closed(void)
 {
     if (c.p.root)
         save();                         /* where AUTO left the pitch */
+    cw_coach_ui_gone();
     dig_page_closed(&c.p);       /* the waterfall's pixels given back */
     dig_rx_off();
 }

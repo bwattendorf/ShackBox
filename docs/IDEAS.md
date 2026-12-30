@@ -1458,6 +1458,19 @@ Status: In progress.
   the TX EQ page, computer-tested (1.1 to 1.6 dB with a made-up voice),
   locked until its bench check (firmware/src/dsp/TX_AUDIO.md).
 
+### CW coach
+
+Status: In progress.
+
+- Help with a CW contact while it happens (Bruce, 2026-12-30). Built the same
+  day: DIGITAL > CW > COACH (app/cw_coach.c the reading and the advice,
+  app/cw_coach_ui.c the panel, crates/cwassist the messages). It shows their
+  call, report, name and town, says what is going on and what comes next,
+  explains abbreviations and Q codes, and has the next message ready: one touch
+  sends one message through the KEYER's way out (kmem_send, tx_guard), or send
+  it by hand and touch NEXT. Computer-tested, radio check pending. A practice
+  contact with a simple bot stays with the Morse trainer.
+
 ### Analog bridge (FM handheld to a digital network)
 
 Status: In progress.

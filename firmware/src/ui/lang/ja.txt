@@ -1736,6 +1736,35 @@ CW_STARTING_THE_DECODER=デコーダー起動中
 CW_AUTO_THE_PITCH_FOLLOWS=AUTO: 最も強い音に追従、200-1400 Hz
 CW_PITCH_LOCKED_TOUCH_A=ピッチ固定: ウォーターフォールの信号をタッチかMULTI
 
+# src/app/cw_coach_ui.c
+CCH_COACH=COACH
+CCH_CALL=相手
+CCH_ANSWER=応答
+CCH_BACK=戻す
+CCH_NEXT=次へ
+CCH_SPEED=%d WPM、自分 %d
+CCH_MY_SPEED=自分 %d WPM
+CCH_TX_OFF=送信はOFFです。手で打つか、SET > Functionでオンに
+CCH_TAKE_FIRST=先に「相手」をタッチしてください
+CCH_NO_CALL_OF_MINE=先に自局コールを: SET > My Station
+CCH_LISTEN=CQを待っています。強い音に合わせてください
+CCH_TAKE=コールが聞こえました:「相手」をタッチ
+CCH_HOLD=まだ送信中です: K、BK、KNを待つ
+CCH_SEND_CALL=相手は受信中: 自分のコールを送信
+CCH_BUSY=他局と交信中です。73かQRZ?を待つ
+CCH_SEND_REPORT=応答がありました: レポートを送信
+CCH_SEND_73=受信できましたか? お礼と73を送信
+CCH_BYE=相手が終了します: 73を送信
+CCH_WAIT=送信しました: 応答を聞いてください
+CCH_NO_ANSWER=まだ応答なし。「戻す」で再送できます
+CCH_RUN_CQ=周波数は空いていますか? CQを送信
+CCH_AGAIN=再送の依頼です:「戻す」のあと送信
+CCH_SLOWER=ゆっくりの依頼です: KEY SPEEDを下げる
+CCH_DONE=交信完了! ログに保存して次へ
+CCH_WORDS_1=K=どうぞ|KN=指定局だけどうぞ|BK=そちらへ|SK=交信終了|CL=閉局|DE=こちらは|CQ=各局|QRZ?=誰が呼びましたか?|QRZ=誰が呼びましたか?|AGN=もう一度|AGN?=もう一度|PSE=お願いします|R=了解|TU=ありがとう|TNX=ありがとう|FB=すばらしい
+CCH_WORDS_2=UR=あなたの|RST=信号レポート|5NN=599、完全|ES=と|HR=こちら|HW=受信できますか?|HW?=受信できますか?|CPY=受信|OM=友人|YL=女性の局|GM=おはよう|GA=こんにちは|GE=こんばんは|GL=幸運を|WX=天気|ANT=アンテナ|PWR=出力|73=さようなら
+CCH_WORDS_3=QTH=場所は|QRL?=この周波数は使用中ですか?|QRL=使用中です|QRM=混信|QRN=空電|QRP=小電力|QRS=ゆっくり|QRQ=速く|QRT=終了します|QRX=待って|QSB=フェージング|QSL=確認|QSO=交信|QSY=周波数変更|CUL=またあとで
+
 # src/app/rtty_ui.c
 RTTY_SHIFT=シフト
 RTTY_BAUD=ボー

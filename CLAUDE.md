@@ -2911,6 +2911,9 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
     cap and watchdog.
 - In progress: [CESSB (controlled-envelope SSB)](docs/IDEAS.md#cessb-controlled-envelope-ssb)
   - Locked until its bench check.
+- In progress: [CW coach](docs/IDEAS.md#cw-coach)
+  - Sends only by the operator's touch, one message a touch, through kmem_send
+    and tx_guard.
 - In progress: [Analog bridge (FM handheld to a digital network)](docs/IDEAS.md#analog-bridge-fm-handheld-to-a-digital-network)
   - Never to or from AllStarLink or EchoLink; network to handheld transmits:
     locked until its bench check.
