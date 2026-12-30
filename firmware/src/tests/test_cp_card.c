@@ -218,6 +218,26 @@ int main(void)
     CHECK_EQ(turns(1), CPC_CHECKING);
     CHECK_EQ(turns(1), CPC_READY);
 
+    /* put just wrote one (remote/transfer.c): the old let go of at once,
+     * the new looked at the next poll, no wait; the same place, length and
+     * time are not taken for the same file */
+    host_rtos_ticks += 1;
+    cp_card_poll();
+    CHECK_EQ(cp_card_state(), CPC_READY);
+    memcpy(bad, golden, golden_n);
+    bad[golden_n - 3] ^= 1;
+    fix_crc(bad, golden_n);
+    when--;
+    put(bad, golden_n);
+    cp_card_rescan();
+    CHECK(!cp_card_reader());
+    CHECK_EQ(cp_card_count(SBX_CP_S_CHANNELS), 0u);
+    cp_card_poll();
+    CHECK_EQ(cp_card_state(), CPC_CHECKING);
+    cp_card_poll();
+    CHECK_EQ(cp_card_state(), CPC_READY);
+    CHECK_EQ(crc, cp_le32(bad + 12));
+
     /* gone: nothing; the reader none */
     CHECK_EQ(fat_delete(config_dir, CODEPLUG_FILE), 0);
     before = sd_reads;

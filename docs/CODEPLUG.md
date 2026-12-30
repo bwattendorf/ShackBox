@@ -691,7 +691,11 @@ it leaves your computer).
    were merged, and which channels are receive-only.
 3. Press **Save card file** for `CODEPLUG.BIN`, and **Save CSV** if you
    want the five spreadsheet files to edit.
-4. Copy `CODEPLUG.BIN` to `\SHACKBOX\CONFIG\` on the SD card (the CSV
+4. In Chrome or Edge, press **Send by USB** with the radio's cable in: the
+   radio's old code plug goes to your downloads, the new one to its card
+   (`put CONFIG\CODEPLUG.BIN` on the console: written beside the old one,
+   which it replaces only when all of it has arrived right). Or copy
+   `CODEPLUG.BIN` to `\SHACKBOX\CONFIG\` on the SD card (the CSV
    files go in `\SHACKBOX\CONFIG\CODEPLUG\` if you keep them there).
 
 **Edit by hand.** The five files open in any spreadsheet. Keep the header

@@ -1314,6 +1314,79 @@ static int kind_holds(int k, const char *name, const uint8_t *want, uint32_t n)
            !fat_load(cluster, size, back, sizeof back) && !memcmp(back, want, n);
 }
 
+static int plug_rescans;
+
+void cp_card_rescan(void) { plug_rescans++; }
+
+/* the code plug: CONFIG\CODEPLUG.BIN, a big one streamed, a small one not */
+static void test_plug(const char *file, const char *mkfs, int kbytes)
+{
+    static const char *const usage[] = { "CONFIG\\CODEPLUG.BI", "CONFIG\\CODEPLUG.BINX", "CONFIG\\X.BIN",
+        "\\CONFIG\\CODEPLUG.BIN", "CONFIG\\..\\CODEPLUG.BIN", "CONFIGCODEPLUG.BIN" };
+    const char *name = "CONFIG\\CODEPLUG.BIN";
+    const uint32_t big = BIG / 512 * 512;
+    uint32_t d, old, free0;
+
+    restart();
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &d), 0);
+    CHECK_EQ(card_open(), 0);
+    CHECK_EQ(sdp_start(), 0);
+    CHECK(big > STAGE_ROOM);
+    plug_rescans = 0;
+    for (uint32_t i = 0; i < big; i++) {
+        file_a[i] = (uint8_t)(i * 31 + (i >> 9));
+        file_b[i] = (uint8_t)(i * 7 + (i >> 9));
+    }
+    memcpy(file_a, "SBCP", 4);
+    memcpy(file_b, "SBCP", 4);
+    put_le32(file_a + 8, big / 512);
+    put_le32(file_b + 8, big / 512);
+    for (unsigned i = 0; i < sizeof usage / sizeof usage[0]; i++)
+        refused(usage[i], file_a, 5120, 1);
+    refused(name, file_a, 0, 0);
+
+    put("config/codeplug.bin", file_a, big, 0);
+    CHECK(host_text_has("ok CONFIG\\CODEPLUG.BIN"));
+    CHECK_EQ(sdp_new_dir(SDP_CONFIG, &d), 0);
+    CHECK_EQ(fat_find_in(d, "CODEPLUG.BIN", 0, &old, &free0), 0);      /* where cp_card.c looks */
+    CHECK(kind_holds(SDP_CONFIG, "CODEPLUG.BIN", file_a, big));
+    CHECK_EQ(plug_rescans, 1);
+    put(name, file_b, big, 0);
+    CHECK(kind_holds(SDP_CONFIG, "CODEPLUG.BIN", file_b, big));
+    CHECK_EQ(plug_rescans, 2);
+
+    /* damaged on the way, not a code plug, cut, a failing card: the old one stays */
+    free0 = free_now();
+    put(name, file_a, big, 0x12345678);
+    CHECK(host_text_has("CRC") && !host_text_has("ok "));
+    not_written(name, file_a, big - 512, "header says");
+    not_written(name, file_a, big - 1, "header says");
+    not_written(name, file_a, 511, "not a code plug");
+    memcpy(bad, file_a, big);
+    bad[0] = 'X';
+    not_written(name, bad, big, "not a code plug");
+    not_written(name, bad, 5120, "not a code plug");
+    writes = 0;
+    fail_one = 3;
+    not_written(name, file_a, big, "writing: ");
+    CHECK(writes > 3);
+    fail_one = -1;
+    CHECK_EQ(free_now(), free0);
+    CHECK(kind_holds(SDP_CONFIG, "CODEPLUG.BIN", file_b, big));
+    CHECK_EQ(plug_rescans, 2);
+
+    memcpy(bad, file_a, 5120);
+    put_le32(bad + 8, 10);
+    put(name, bad, 5120, 0);
+    CHECK(kind_holds(SDP_CONFIG, "CODEPLUG.BIN", bad, 5120));
+    CHECK_EQ(plug_rescans, 3);
+}
+
 static void test_maps(const char *file, const char *mkfs, int kbytes)
 {
     static const char *const names[] = {
@@ -1979,7 +2052,9 @@ int main(void)
     test_morse("xmorse16.img", "mkfs.vfat -C -F 16", 32768);
     test_morse("xmorse32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_maps("xmaps16.img", "mkfs.vfat -C -F 16", 32768);
+    test_plug("xmaps16.img", "mkfs.vfat -C -F 16", 32768);
     test_maps("xmaps32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_plug("xmaps32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_network_writes("xnet16.img", "mkfs.vfat -C -F 16", 32768);
     return check_done("test_transfer");
 }

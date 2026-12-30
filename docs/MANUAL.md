@@ -1891,7 +1891,10 @@ picker and leave as downloads; nothing is uploaded and nothing is fetched.
   as voice; the page says so.
 - **Code plug builder.** One code plug for every mode (FM, D-STAR, DMR,
   YSF, P25, NXDN, M17). Drop in your AnyTone, OpenGD77, Icom or CHIRP
-  exports and it merges them into the card files. It also exports back to
+  exports and it merges them into the card files. In Chrome or Edge,
+  **Send by USB** puts the finished code plug on the radio's card over the
+  cable (v1.0.0-rc.3 or later); the one the radio has goes to your downloads
+  first. It also exports back to
   CHIRP, AnyTone, OpenGD77, an Icom D-STAR repeater list, an **Icom memory
   CSV** (CS-705 / the IC-705's `Csv\MemoryCh`) and a **Yaesu FTM-6000 ADMS
   CSV** (analog FM/AM), plus a plain report of what each radio's file cannot

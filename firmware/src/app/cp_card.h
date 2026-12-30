@@ -57,6 +57,7 @@ uint32_t cp_card_count(int s);
 uint32_t cp_card_gen(void);
 
 /* the remote task */
+void cp_card_rescan(void);              /* a new file was just written: let go of the old, look at the next poll */
 void cp_card_poll(void);                /* look at the file; a part of the check */
 void *cp_card_reader(void);             /* CPC_READY: the open reader for sbx_cp_*(); else 0 */
 void cp_card_report(void);              /* the console's "ids": the file's state */

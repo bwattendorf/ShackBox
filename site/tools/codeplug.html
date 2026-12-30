@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Offline: nothing is fetched, nothing is sent. Files come in through the
-     file picker and leave as downloads. -->
+     file picker and leave as downloads, or by the radio's USB cable. -->
 <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
 <title>Code plug builder</title>
 <style>
@@ -76,6 +76,14 @@
     <div id="cp-report"></div>
     <h3>Save</h3>
     <div id="cp-save"></div>
+    <div id="cp-usb">
+      <h3>Or send it to the radio</h3>
+      <p>Connect the radio's USB cable, ShackBox running with its card in, then:</p>
+      <p><button type="button" id="cp-send">Send by USB</button> <span id="cp-say" role="status" aria-live="polite"></span></p>
+      <p class="mute">The code plug the radio has now goes to your downloads first. Needs ShackBox v1.0.0-rc.3 or later.</p>
+    </div>
+    <p id="cp-no-usb" class="mute hide">Sending by the cable needs Chrome or Edge on a computer. In this browser, copy
+      CODEPLUG.BIN to the card.</p>
     <p class="mute">Nothing in a code plug lets the radio transmit where it may not: its transmit guard checks
       every channel again at key-up.</p>
   </section>
@@ -83,6 +91,7 @@
   <p class="credit">ShackBox code plug format: docs/CODEPLUG.md. Vendor formats are read from their public
     descriptions only. RadioID.net lists may not be redistributed: keep the card file for your own radio.</p>
 </main>
+<script src="memories.js"></script>
 <script src="codeplug.js"></script>
 </body>
 </html>

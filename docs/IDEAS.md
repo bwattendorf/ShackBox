@@ -345,7 +345,7 @@ Status: Planned.
 
 ### Start-up front end made surer
 
-Status: Planned. Found 2026-12-27 in F4JGF's fork of Open705; the comparison and the exact
+Status: In progress (2026-12-29: built on branch startrelay, on trial on the radio; six bands right, the cold starts are left). Found 2026-12-27 in F4JGF's fork of Open705; the comparison and the exact
 steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md), section 1.
 
 All relay coils fire at once as the last step of our start. If the supply
@@ -1178,7 +1178,7 @@ The same LIST now serves every DV network (see DV network directory, #104).
 
 ### DMR through a repeater
 
-Status: Planned. Found 2026-12-27 in F4JGF's fork of Open705; the comparison and the exact
+Status: PC-tested, radio check pending (2026-12-29, [DMR_REPEATER.md](../firmware/docs/DMR_REPEATER.md)); transmit is locked until its bench check. Found 2026-12-27 in F4JGF's fork of Open705; the comparison and the exact
 steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md), section 2.
 
 ShackBox hears both slots of a repeater but transmits direct mode only.
@@ -1189,7 +1189,7 @@ tested on a PC first.
 
 ### Digital voice microphone level
 
-Status: Planned. Found 2026-12-27 in Open705 (its #80); the comparison and the exact
+Status: Built 2026-12-28 for rc.3 (12 dB lower, `firmware/src/dsp/armlink.c`), radio check pending. Found 2026-12-27 in Open705 (its #80); the comparison and the exact
 steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md), section 4.
 
 Open705's users reported DMR, YSF, P25 and NXDN as much too sensitive;
@@ -2083,7 +2083,7 @@ Status: In progress.
 
 ### Online update over Wi-Fi
 
-Status: Planned.
+Status: Done. Released with v1.0.0-rc.1.
 
 - Online update over Wi-Fi (Bruce, 2026-12-19): when the radio is on
   Wi-Fi it checks shackbox.app for a newer release (the site's card/VERSION
@@ -2268,7 +2268,7 @@ Status: In progress.
 
 ### Memory editor over USB in the browser
 
-Status: Planned. Found 2026-12-27 in F4JGF's fork of Open705; the comparison and the exact
+Status: Built for rc.3: the memories (radio check pending) and, 2026-12-30, the code plug (`web/memories.html`, `web/codeplug.html`). Found 2026-12-27 in F4JGF's fork of Open705; the comparison and the exact
 steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md), section 6.
 
 Our page makes files that the user carries to the card. With Chrome's Web
@@ -2277,7 +2277,7 @@ and send them back with `put`, both already on the console.
 
 ### Web installer saves the old card first
 
-Status: Planned. Found 2026-12-27 in F4JGF's fork of Open705; the comparison and the exact
+Status: Built for rc.3 (`backupCard` in `site/install/js/card.js`): the page offers to copy the whole card first, in the browser. Found 2026-12-27 in F4JGF's fork of Open705; the comparison and the exact
 steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md), section 6.
 
 Our guide asks for a backup; the page does not make one. Wanted: offer

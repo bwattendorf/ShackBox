@@ -6,7 +6,8 @@
  *                                   or APPS\NAME.BIN, an app: docs/APPS.md;
  *                                   or SHACKBOX\MORSE\NAME.TXT, docs/MORSE.md;
  *                                   or SHACKBOX\MAPS\NAME.O7M, SHACKBOX\BBS\NAME.Z3;
- *                                   or CONFIG\MEMORY.CSV, CONFIG\MEMEXT.CSV)
+ *                                   or CONFIG\MEMORY.CSV, CONFIG\MEMEXT.CSV,
+ *                                   CONFIG\CODEPLUG.BIN)
  *   load ADDR SIZE CRC              SIZE bytes after "ready" into RAM at ADDR
  *   shot                            "shot 480 272 RGB565 N", then N bytes
  *   get NAME [OFFSET [LEN]]         "get NAME SIZE OFFSET N", then N bytes of
@@ -68,6 +69,12 @@
  * radio waits to be saved. MEMORY.CSV puts both in use at once: send
  * MEMEXT.CSV first.
  *
+ * The code plug, CONFIG\CODEPLUG.BIN (docs/CODEPLUG.md; web/codeplug.html
+ * makes and sends it), at most PLUG_PUT_MAX, streamed as a map is, to
+ * \SHACKBOX\CONFIG, the only place it is read from; its header checked in
+ * the first piece (plug_why). The radio looks at it at once after it
+ * (app/cp_card.c), and checks the rest as it does any new one.
+ *
  * Never Icom's files (tools/release.py's rules, docs/LICENSES.md): not by
  * name (FPGA.BIN, made from Icom's package on the user's computer; any
  * *.DAT, an update package), refused before "ready"; not by content, any
@@ -96,6 +103,8 @@ const char *memory_file_why(int ext, char *text) __attribute__((weak));
 int memory_file_put(int ext, const uint8_t *text, uint32_t n, uint16_t date, uint16_t time) __attribute__((weak));
 /* nor the APRS page's street map (app/aprs_map_card.h) */
 void aprs_map_card_rescan(void) __attribute__((weak));
+/* nor the code plug's reader (app/cp_card.h) */
+void cp_card_rescan(void) __attribute__((weak));
 
 #define GIVE_UP  (5 * TICKS_PER_SEC)    /* no data for this long: the host left */
 #define GET_PART 4096u                  /* get: read from the card this much at a time */
@@ -124,7 +133,7 @@ static struct {
     int to_card;                        /* put: to the card; load: RAM only */
     uint8_t *dest;
     char name[32];                      /* "APP.BIN", "SAT\TLE.TXT" (in_dir), "APPS\XARA.BIN", "SHACKBOX\MORSE\CALLS.TXT" */
-    int sub;                            /* put: in_dir[sub]'s file; PUT_HOME, PUT_APPS, PUT_MORSE, PUT_MEM(EXT), PUT_MAPS, PUT_BBS */
+    int sub;                            /* put: in_dir[sub]'s file; PUT_HOME, PUT_APPS, PUT_MORSE, PUT_MEM(EXT), PUT_MAPS, PUT_BBS, PUT_PLUG */
     uint32_t size, crc, got, last;
     uint16_t date, time;
     int big;                            /* bigger than the room in the staging area (STAGE_ROOM) */
@@ -240,7 +249,7 @@ static int in_dir_file(const char *s, char *out)
 
 /* rx.sub: \IC-705 itself; \IC-705\APPS; the trainer's; the memory channels and their extras */
 enum { PUT_HOME = -1, PUT_APPS = -2, PUT_MORSE = -3, PUT_MEM = -4, PUT_MEMEXT = -5,
-       PUT_MAPS = -6, PUT_BBS = -7 };
+       PUT_MAPS = -6, PUT_BBS = -7, PUT_PLUG = -8 };
 #define PUT_IS_MEM (rx.sub == PUT_MEM || rx.sub == PUT_MEMEXT)
 #define MEM_PUT_MAX 14151u              /* what memory.c reads of MEMEXT.CSV; MEMORY.CSV's 100 lines fit */
 #define APPS_AT ((int)sizeof SDP_APPS_DIR)  /* rx.name + this: an app's own name */
@@ -253,6 +262,9 @@ enum { PUT_HOME = -1, PUT_APPS = -2, PUT_MORSE = -3, PUT_MEM = -4, PUT_MEMEXT = 
 #define MAP_HEAD 136u                       /* a version 2 header (docs/MAP_FORMAT.md) */
 #define BBS_PUT SDP_NEW_HOME "\\" SDP_D_BBS       /* "SHACKBOX\BBS" */
 #define BBS_AT ((int)sizeof BBS_PUT)
+#define PLUG_PUT "CONFIG\\" CODEPLUG_FILE
+#define PLUG_AT ((int)sizeof "CONFIG")      /* rx.name + this: CODEPLUG.BIN */
+#define PLUG_PUT_MAX (128u << 20)           /* every DMR user there is: about 40 MB */
 #define LIC_PUT_MAX 32768u                  /* a story's licence */
 
 static char upper(char c)
@@ -314,6 +326,15 @@ static const char *map_why(const uint8_t *d, uint32_t size)
     if (size <= MAP_HEAD || crc32(d, 132) != le32_at(d + 132))
         return "the map's header is damaged";
     return le32_at(d + 28) < size - MAP_HEAD ? 0 : "the map is cut short";
+}
+
+/* why @d, the first bytes of a @size-byte file, is not a code plug
+ * (docs/CODEPLUG.md: "SBCP", its length in blocks): 0 if it is */
+static const char *plug_why(const uint8_t *d, uint32_t size)
+{
+    if (size < 512 || memcmp(d, "SBCP", 4))
+        return "not a code plug (docs/CODEPLUG.md)";
+    return size % 512 || le32_at(d + 8) != size / 512 ? "the code plug's length is not what its header says" : 0;
 }
 
 /* why @n bytes of @d are not a story file bbs_game.c would open: 0 if they are */
@@ -391,6 +412,19 @@ static int mem_file(const char *s, char *out)
         }
     }
     return 0;
+}
+
+/* 1 if @s is the code plug (\ or /, any case), its name into @out */
+static int plug_file(const char *s, char *out)
+{
+    int i = 0;
+
+    while (s[i] && (s[i] == '/' ? '\\' : upper(s[i])) == PLUG_PUT[i])
+        i++;
+    if (s[i] || PLUG_PUT[i])
+        return 0;
+    format(out, sizeof rx.name, "%s", PLUG_PUT);
+    return 1;
 }
 
 /* why @n bytes of @d are not a training file's text (printable ASCII,
@@ -538,7 +572,7 @@ static int stage_refused(void)
 
 int cmd_put(int argc, char **argv)
 {
-    int ok1, ok2, ok3 = 1, ok4 = 1, i, app, morse, mem, maps, bbs;
+    int ok1, ok2, ok3 = 1, ok4 = 1, i, app, morse, mem, maps, bbs, plug;
     const char *why;
 
     if (stage_refused() || net_write_refused("put"))
@@ -557,8 +591,9 @@ int cmd_put(int argc, char **argv)
     mem = app || morse ? 0 : mem_file(argv[0], rx.name);
     maps = app || morse || mem ? 0 : folder_file(argv[0], MAPS_PUT, ".O7M", ".O7M", rx.name);
     bbs = app || morse || mem || maps ? 0 : folder_file(argv[0], BBS_PUT, ".Z3", ".LIC", rx.name);
+    plug = app || morse || mem || maps || bbs ? 0 : plug_file(argv[0], rx.name);
     rx.sub = good_name(argv[0]) ? PUT_HOME : app ? PUT_APPS : morse ? PUT_MORSE : mem ? mem :
-             maps ? PUT_MAPS : bbs ? PUT_BBS : in_dir_file(argv[0], rx.name);
+             maps ? PUT_MAPS : bbs ? PUT_BBS : plug ? PUT_PLUG : in_dir_file(argv[0], rx.name);
     if ((rx.sub == PUT_HOME && !good_name(argv[0])) || !ok1 || !ok2 || !ok3 || !ok4)
         return CMD_USAGE;
     if (app < 0) {
@@ -593,6 +628,10 @@ int cmd_put(int argc, char **argv)
             say("error: %s: %lu bytes; it takes 1 to %lu\n", rx.name, rx.size, max);
             return CMD_OK;
         }
+    }
+    if (plug && (!rx.size || rx.size > PLUG_PUT_MAX)) {
+        say("error: %s: %lu bytes; it takes 1 to %lu\n", rx.name, rx.size, PLUG_PUT_MAX);
+        return CMD_OK;
     }
     if (mem && !memory_file_put) {
         say("error: %s: only while ShackBox itself runs\n", rx.name);
@@ -724,6 +763,16 @@ static const char *put_target(uint32_t *dir)
         }
         return leaf;
     }
+    if (rx.sub == PUT_PLUG) {           /* cp_card.c reads it from the new layout's folder only */
+        uint32_t at;
+
+        if ((r = sdp_write_dir(SDP_CONFIG, rx.date, rx.time, dir)) || (r = sdp_new_dir(SDP_CONFIG, &at))) {
+            fail("the folder \\" SDP_NEW_HOME "\\CONFIG: %s; %s not written", error_name(r), rx.name);
+            return 0;
+        }
+        *dir = at;
+        return rx.name + PLUG_AT;
+    }
     if (rx.sub == PUT_MORSE) {
         if ((r = sdp_write_dir(SDP_MORSE, rx.date, rx.time, dir))) {
             fail("the Morse trainer's folder: %s; %s not written",
@@ -742,12 +791,14 @@ static const char *put_target(uint32_t *dir)
     return rx.sub >= 0 ? in_dir[rx.sub].name : rx.name + APPS_AT;
 }
 
-/* a new street map is on the card: the APRS page's list of them, with where
- * the old file's clusters were, is out of date */
-static void map_there(void)
+/* a new street map or code plug is on the card: what was kept of where the
+ * old file's clusters were is out of date */
+static void file_there(void)
 {
     if (rx.sub == PUT_MAPS && aprs_map_card_rescan)
         aprs_map_card_rescan();
+    if (rx.sub == PUT_PLUG && cp_card_rescan)
+        cp_card_rescan();
 }
 
 /* all of it has arrived */
@@ -773,7 +824,7 @@ static void receive_done(void)
                    r != E_NOTFREED) {
             fail("writing %s: %s", rx.name, error_name(r));
         } else {
-            map_there();
+            file_there();
             say("ok %s %lu bytes written\n", rx.name, rx.size);
             if (r)
                 not_freed(rx.name);
@@ -801,6 +852,8 @@ static void receive_done(void)
         why = morse_text_why(STAGE, rx.size);
     else if (rx.sub == PUT_MAPS)
         why = map_why(STAGE, rx.size);
+    else if (rx.sub == PUT_PLUG)
+        why = plug_why(STAGE, rx.size);
     else if (rx.sub == PUT_BBS)
         why = name_ends(rx.name, ".Z3") ? story_why(STAGE, rx.size) : morse_text_why(STAGE, rx.size);
     else if (PUT_IS_MEM && !(why = morse_text_why(STAGE, rx.size))) {
@@ -833,7 +886,7 @@ static void receive_done(void)
         fail("writing %s: %s", rx.name, error_name(r));
         return;
     }
-    map_there();
+    file_there();
     say("ok %s %lu bytes written\n", rx.name, rx.size);
     if (r)
         not_freed(rx.name);
@@ -863,6 +916,8 @@ static void piece_out(void)
         rx.why = "it starts as an Icom update package does";    /* nothing of it written */
     if (rx.sub == PUT_MAPS && rx.got == rx.fill && !rx.why)
         rx.why = map_why(STAGE, rx.size);
+    if (rx.sub == PUT_PLUG && rx.got == rx.fill && !rx.why)
+        rx.why = plug_why(STAGE, rx.size);
     if (rx.limit) {
         if (rx.got == rx.fill) {        /* the first piece (piece()): the header */
             const char *why = rx.sub == PUT_APPS ? app_why(STAGE, rx.size) :

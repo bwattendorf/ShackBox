@@ -5,7 +5,7 @@
 // script), the real vendor + ShackBox fixtures are dropped one at a time,
 // the code plug is built, and CODEPLUG.BIN is downloaded from the page.
 // Checks: the page builds with no CSP violation and no page error, the
-// only network requests are the page itself and its one local script
+// only network requests are the page itself and its two local scripts
 // (nothing is fetched at run time), the on-screen counts match the same
 // build run in node (web/codeplug.js), and the downloaded CODEPLUG.BIN is
 // byte-for-byte the bin that node builds from the same files in the same
@@ -21,7 +21,7 @@ const WEB = path.join(ROOT, 'web');
 const DATA = path.join(ROOT, 'crates', 'codeplug', 'tests', 'data');
 // the page's "Export to other radios"
 const EXPORTS = ['chirp.csv', 'Channel.CSV', 'TalkGroups.CSV', 'Zone.CSV', 'GD77_Channels.csv', 'GD77_Contacts.csv',
-  'GD77_TG_Lists.csv', 'GD77_Zones.csv', 'RPT.csv', 'export-report.txt'];
+  'GD77_TG_Lists.csv', 'GD77_Zones.csv', 'RPT.csv', 'MEMORY.csv', 'ADMS.csv', 'export-report.txt'];
 
 // The dropped set: every vendor and ShackBox fixture, plus a junk file that
 // the page must recognise as "not recognised and left out". Fed one file at
@@ -35,8 +35,8 @@ const FIXTURES = [
 // Strict policy the test serves the page under. connect-src 'none' forbids
 // every network fetch (fetch/XHR/WebSocket/EventSource/sendBeacon); the rest
 // forbid plugins, frames, form posts and a rebased document base. script-src
-// and style-src are 'self'/'unsafe-inline' only, so the page's one local
-// script and its inline <style> work while any inline or remote script is
+// and style-src are 'self'/'unsafe-inline' only, so the page's two local
+// scripts and its inline <style> work while any inline or remote script is
 // refused. Nothing here governs blob: download anchors, which must keep
 // working for the "save" step.
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
@@ -90,6 +90,44 @@ function nodeBuild() {
   // Collect CSP violations in the page, and every network request made.
   await pg.addInitScript(() => {
     window.__csp = [];
+    // a radio on the cable: the console's echo, get and put of one file
+    window.__radio = { file: 'SBCP the old one', puts: 0, open: 0, log: 'ShackBox\r\nic705> ' };
+    var R = window.__radio, out, line = '', want = null, got = [];
+    var enc = function (s) { return Uint8Array.from(s, function (c) { return c.charCodeAt(0); }); };
+    var say = function (s) { for (var i = 0; i < s.length; i += 4000) out.enqueue(enc(s.slice(i, i + 4000))); };
+    var run = function (l) {
+      var a = l.replace(/\x15/g, '').split(' ');
+      say(a.join(' ') + '\r\n');
+      if (a[0] === 'echo') say(a[1] + '\r\n');
+      if (a[0] === 'get' && a[1] === 'CONFIG\\CODEPLUG.BIN') {
+        if (!R.file) say('error: ' + a[1] + ': no such file\r\n');
+        else say('get ' + a[1] + ' ' + R.file.length + ' 0 ' + R.file.length + '\r\n' + R.file + 'crc ' + window.memories.crc32(enc(R.file)) + '\r\n');
+      }
+      if (a[0] === 'put') { want = { name: a[1], n: +a[2], crc: a[3] }; got = []; say('ready\r\n'); return; }
+      say('ic705> ');
+    };
+    var take = function (b) {
+      b.forEach(function (c) {
+        if (want) {
+          got.push(c);
+          if (got.length < want.n) return;
+          var g = Uint8Array.from(got), ok = window.memories.crc32(g) === want.crc && !R.refuse;
+          if (ok) { R.file = window.memories.text(g); R.puts++; }
+          say((ok ? 'ok ' + want.name + ' ' + want.n + ' bytes written' : 'error: ' + want.name + ': ' + R.refuse + '; not written') + '\r\nic705> ');
+          want = null;
+        } else if (c === 13) { var l = line; line = ''; run(l); } else line += String.fromCharCode(c);
+      });
+    };
+    Object.defineProperty(navigator, 'serial', { value: { requestPort: async function () {
+      return {
+        open: async function () {
+          R.open++;
+          this.readable = new ReadableStream({ start: function (c) { out = c; say(R.log); } });
+          this.writable = new WritableStream({ write: take });
+        },
+        setSignals: async function () {}, close: async function () { R.open--; }
+      };
+    } } });
     document.addEventListener('securitypolicyviolation', function (e) {
       window.__csp.push(e.effectiveDirective + ' blocked ' + (e.blockedURI || '(inline)'));
     });
@@ -162,7 +200,22 @@ function nodeBuild() {
     assert.fail('downloaded CODEPLUG.BIN differs from node at byte ' + i + ' (' + got.length + ' vs ' + want.bin.length + ' bytes)');
   }
 
+  // Sent by the cable: the radio's old one to the downloads first, then the
+  // new one, byte for byte; refused by the radio: said, and nothing lost.
+  const [old] = await Promise.all([pg.waitForEvent('download', { timeout: 30000 }), pg.click('#cp-send')]);
+  assert.match(old.suggestedFilename(), /^CODEPLUG-old-\d{8}-\d{4}\.BIN$/);
+  await old.saveAs(path.join(out, 'old.bin'));
+  assert.strictEqual(fs.readFileSync(path.join(out, 'old.bin'), 'latin1'), 'SBCP the old one');
+  await pg.waitForFunction(() => /The radio has the code plug/.test(document.getElementById('cp-say').textContent), null, { timeout: 30000 });
+  const radio = await pg.evaluate(() => window.__radio);
+  assert.ok(Buffer.from(radio.file, 'latin1').equals(want.bin), 'the radio has another file than node builds');
+  assert.deepStrictEqual([radio.puts, radio.open], [1, 0]);
   await pg.screenshot({ path: path.join(out, 'codeplug_desktop.png'), fullPage: true });
+  await pg.evaluate(() => { window.__radio.refuse = 'writing: card full'; window.__radio.file = ''; });
+  await pg.click('#cp-send');
+  await pg.waitForSelector('#cp-say.bad', { timeout: 30000 });
+  assert.match(await pg.textContent('#cp-say'), /card full/);
+  await pg.waitForFunction(() => !document.getElementById('cp-send').disabled && window.__radio.open === 0, null, { timeout: 5000 });
   await pg.setViewportSize({ width: 390, height: 844 });
   await pg.screenshot({ path: path.join(out, 'codeplug_phone.png'), fullPage: true });
 
@@ -170,9 +223,9 @@ function nodeBuild() {
   await br.close();
   srv.close();
 
-  // Nothing fetched: the only network requests are the page and its script.
+  // Nothing fetched: the only network requests are the page and its scripts.
   const net = reqs.filter((u) => u.startsWith('http://') || u.startsWith('https://'));
-  const allowed = new Set([url, base + '/codeplug.js']);
+  const allowed = new Set([url, base + '/codeplug.js', base + '/memories.js']);
   const stray = net.filter((u) => !allowed.has(u));
 
   console.log('counts on the page match node:', JSON.stringify(want.counts));

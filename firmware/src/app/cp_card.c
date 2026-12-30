@@ -211,6 +211,16 @@ static void check_some(void)
     cp_ready();
 }
 
+void cp_card_rescan(void)
+{
+    close_reader();                     /* its clusters are free now */
+    w = 0;
+    f_cluster = f_size = f_stamp = 0;
+    state = CPC_NONE;
+    why = 0;
+    looked_once = 0;
+}
+
 void cp_card_poll(void)
 {
     TickType_t now = xTaskGetTickCount();

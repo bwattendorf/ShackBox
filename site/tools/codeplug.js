@@ -1999,7 +1999,7 @@
       var i = e.target.getAttribute && e.target.getAttribute('data-i');
       if (i !== null && i !== undefined) { dropped.splice(+i, 1); listFiles(); }
     });
-    var urls = [];
+    var urls = [], made = null;         // made: the CODEPLUG.BIN last built
     function link(name, bytes, type) {
       var u = URL.createObjectURL(new Blob([bytes], { type: type }));
       urls.push(u);
@@ -2055,14 +2055,59 @@
         ' <span class="mute">Yaesu FTM-6000 ADMS (analog FM/AM)</span></p>' +
         '<p>' + link('export-report.txt', toBytes(exportReport(b)), 'text/plain') +
         ' <span class="mute">what each radio leaves out</span></p>';
+      made = bin;
+      $('cp-say').textContent = ''; $('cp-say').className = '';
       $('cp-out').classList.remove('hide');
     });
+    function say(s, bad) { $('cp-say').textContent = s; $('cp-say').className = bad ? 'bad' : ''; }
+    function keepOld(b) {
+      var d = new Date(), two = function (n) { return ('0' + n).slice(-2); }, a = doc.createElement('a');
+      a.download = 'CODEPLUG-old-' + d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate()) + '-' + two(d.getHours()) + two(d.getMinutes()) + '.BIN';
+      a.href = URL.createObjectURL(new Blob([b], { type: 'application/octet-stream' }));
+      doc.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+    }
+    $('cp-send').addEventListener('click', async function () {
+      var port = null, bin = made;
+      if (!bin) return;
+      $('cp-send').disabled = $('cp-build').disabled = true;
+      try {
+        port = await root.memories.openPort();
+        var r = new root.memories.Radio(port);
+        say('Talking to the radio...');
+        await r.sync();
+        var note = await sendPlug(r, bin, keepOld, say);
+        say('The radio has the code plug' + (note ? ' (' + note + ').' : '. It checks it, then uses it: MENU > DIGITAL > CODE PLUG.'));
+      } catch (e) {
+        if (e.name === 'NotFoundError') say('No radio picked.');
+        else say(e.message + '.', true);
+      } finally {
+        if (port) await port.close().catch(function () {});
+        $('cp-send').disabled = false; $('cp-build').disabled = !dropped.length;
+      }
+    });
+    if (typeof navigator === 'undefined' || !('serial' in navigator)) { $('cp-usb').classList.add('hide'); $('cp-no-usb').classList.remove('hide'); }
     listFiles();
+  }
+  var PLUG = 'CONFIG\\CODEPLUG.BIN';
+  /**
+   * @bin to the radio (memories.js's Radio, synced); what it has now goes to
+   * @keep(bytes) first, always; read back after. The radio's own note.
+   */
+  async function sendPlug(radio, bin, keep, say) {
+    say('Reading the code plug the radio has now...');
+    var old = await radio.get(PLUG, true);
+    if (old) keep(toBytes(old));
+    say('Sending ' + (bin.length / 1e6).toFixed(2) + ' MB. Leave the cable in...');
+    var s = fromBytes(bin), note = await radio.put(PLUG, s);
+    say('Checking...');
+    if ((await radio.get(PLUG)) !== s) throw new Error('the radio has something else than what was sent: send it again');
+    return note;
   }
   if (typeof document !== 'undefined' && document.getElementById && document.getElementById('cp-drop')) page(document);
 
   var api = {
-    Book: Book, Sink: Sink, load: load, options: options, anytone: anytone, gd77: gd77, icom: icom, icomMem: icomMem, chirp: chirp,
+    sendPlug: sendPlug, Book: Book, Sink: Sink, load: load, options: options, anytone: anytone, gd77: gd77, icom: icom, icomMem: icomMem, chirp: chirp,
     importPeople: importPeople, importDests: importDests, dvref: dvref, compile: compile, size: size, sharedIds: sharedIds,
     writeChannels: writeChannels, writeDests: writeDests, writeRxgroups: writeRxgroups, writeZones: writeZones, writeChirp: writeChirp, anytoneChannels: anytoneChannels, anytoneTalkgroups: anytoneTalkgroups, anytoneZones: anytoneZones,
     gd77Channels: gd77Channels, gd77Contacts: gd77Contacts, gd77TgLists: gd77TgLists, gd77Zones: gd77Zones, icomWrite: icomWrite, icomMemWrite: icomMemWrite, admsWrite: admsWrite, exportReport: exportReport,

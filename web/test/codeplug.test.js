@@ -295,4 +295,24 @@ t('page: no inline script, no remote script, nothing fetched', () => {
   assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket|eval\(|new Function/.test(js), 'the builder must not fetch or eval');
 });
 
-console.log(passed + ' passed');
+(async () => {
+  // sent by the cable (memories.js's Radio against the stand-in console)
+  const fake = require('./fake_radio.js'), mm = require('../memories.js');
+  const P = 'CONFIG\\CODEPLUG.BIN', bin = cp.compile(cp.build([{ name: 'CHANNELS.CSV', text: data('own/CHANNELS.CSV') }], 'us', () => {}).book);
+  const go = async (files, o) => {
+    const f = fake(files, Object.assign({ cut: 512 }, o)), r = new mm.Radio(f), kept = [];
+    await r.sync();
+    const note = await cp.sendPlug(r, bin, (b) => kept.push(cp.fromBytes(b)), () => {});
+    return { f, kept, note };
+  };
+  let r = await go({ [P]: 'the old one' });
+  assert.deepStrictEqual([r.kept, r.f.puts, r.note], [['the old one'], [P], '']);
+  assert.strictEqual(r.f.files[P], cp.fromBytes(bin));
+  r = await go({});
+  assert.deepStrictEqual([r.kept, r.f.puts], [[], [P]]);
+  await assert.rejects(go({}, { old: true }), /rc\.3/);
+  await assert.rejects(go({}, { refuse: 'writing: card full' }), /card full/);
+  await assert.rejects(go({ [P]: 'x' }, { bad: true }), /damaged/);        // the old one could not be kept: nothing sent
+  passed++; console.log('ok sent to the radio by the cable');
+  console.log(passed + ' passed');
+})().catch((e) => { console.error(e); process.exit(1); });

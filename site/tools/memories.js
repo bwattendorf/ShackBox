@@ -306,11 +306,11 @@
     await this.send('put ' + name + ' ' + b.length + ' ' + crc32(b) + ' ' + date.toString(16) + ' ' + time.toString(16) + '\r');
     var out = await this.until(['ready\r\n', Radio.PROMPT], 5000);
     if (!/ready\r\n$/.test(out)) {
-      throw new Error(/usage/i.test(out) ? 'this ShackBox does not take memories over USB yet: update it to v1.0.0-rc.3 or later'
+      throw new Error(/usage/i.test(out) ? 'this ShackBox does not take this file over USB yet: update it to v1.0.0-rc.3 or later'
         : 'the radio said no: ' + reason(out));
     }
     await this.port.write(b);
-    out = (await this.until([Radio.PROMPT], 30000)).replace(/\r/g, '');
+    out = (await this.until([Radio.PROMPT], 30000 + b.length / 50)).replace(/\r/g, '');
     if (out.indexOf('ok ' + name + ' ' + b.length + ' bytes written') < 0) throw new Error('not written: ' + reason(out));
     var note = /note: (.*)/.exec(out);
     return note ? note[1] : '';
@@ -329,6 +329,32 @@
     if ((await this.get(MEM)) !== files.mem) throw new Error('the radio has something else than what was sent: read again');
     return note;
   };
+
+  /** The radio the user picks, on its USB cable, for Radio (Chrome and Edge). */
+  async function openPort() {
+    var p = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x1209, usbProductId: 0x0001 }] });
+    await p.open({ baudRate: 115200, bufferSize: 65536 });
+    await p.setSignals({ dataTerminalReady: true });      // our firmware talks once DTR is high
+    var rd = p.readable.getReader(), wr = p.writable.getWriter(), next = null;
+    return {
+      write: function (b) { return wr.write(b); },
+      read: async function (ms) {
+        next = next || rd.read();             // one read at a time; a slow one is kept for the next call
+        var t, late = new Promise(function (done) { t = setTimeout(done, ms, null); });
+        var r = await Promise.race([next, late]);
+        clearTimeout(t);
+        if (!r) return null;
+        next = null;
+        if (r.done) throw new Error('the cable was unplugged');
+        return r.value;
+      },
+      close: async function () {
+        await rd.cancel().catch(function () {});
+        rd.releaseLock(); wr.releaseLock();
+        await p.close().catch(function () {});
+      }
+    };
+  }
 
   // ---------------------------------------------------------------- the page
 
@@ -418,30 +444,6 @@
       save('MEMORY-old-' + at + '.CSV', was.mem);
       if (was.ext) save('MEMEXT-old-' + at + '.CSV', was.ext);
     }
-    async function openPort() {
-      var p = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x1209, usbProductId: 0x0001 }] });
-      await p.open({ baudRate: 115200, bufferSize: 65536 });
-      await p.setSignals({ dataTerminalReady: true });      // our firmware talks once DTR is high
-      var rd = p.readable.getReader(), wr = p.writable.getWriter(), next = null;
-      return {
-        write: function (b) { return wr.write(b); },
-        read: async function (ms) {
-          next = next || rd.read();             // one read at a time; a slow one is kept for the next call
-          var t, late = new Promise(function (done) { t = setTimeout(done, ms, null); });
-          var r = await Promise.race([next, late]);
-          clearTimeout(t);
-          if (!r) return null;
-          next = null;
-          if (r.done) throw new Error('the cable was unplugged');
-          return r.value;
-        },
-        close: async function () {
-          await rd.cancel().catch(function () {});
-          rd.releaseLock(); wr.releaseLock();
-          await p.close().catch(function () {});
-        }
-      };
-    }
     async function drop() {
       if (serial) await serial.close().catch(function () {});
       serial = radio = null;
@@ -506,6 +508,6 @@
   if (typeof document !== 'undefined' && document.getElementById && document.getElementById('mm-rows')) page(document);
 
   var api = { hz: hz, mhz: mhz, mode: mode, tone: tone, call: call, parse: parse, isIcom: isIcom, icom: icom, check: check, write: write, crc32: crc32, bytes: bytes,
-    text: text, Radio: Radio, MODES: MODES, CTCSS: CTCSS, DCS: DCS };
+    text: text, Radio: Radio, openPort: openPort, MODES: MODES, CTCSS: CTCSS, DCS: DCS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.memories = api;
 })(typeof self !== 'undefined' ? self : this);
