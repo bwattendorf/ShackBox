@@ -4,6 +4,7 @@
 #define LOG_TAG "dvtx"
 #include "dv_tx_cmd.h"
 #include "dv_send.h"
+#include "../modes/dmr_rptx.h"
 #include "../modes/dv_tx.h"     /* (no -Imodes here: not the VFP's) */
 #include "lib.h"
 #include "log.h"
@@ -77,5 +78,34 @@ int dv_tx_cmd(int argc, char **argv)
         say("%4s %8s sends %s\n", dv_tx_mode_name(m), dv_tx_locked(m) ? "locked" : "UNLOCKED", t);
     }
     dv_send_say();
+    return CMD_OK;
+}
+
+/* "dmrrpt": DMR through a repeater, its lock and the bench's delay
+ * (modes/dmr_rptx.h, firmware/docs/DMR_REPEATER.md) */
+int dmr_rpt_cmd(int argc, char **argv)
+{
+    uint32_t v;
+    int ok;
+
+    if (argc == 1 && (same_text(argv[0], "unlock") || same_text(argv[0], "lock"))) {
+        int on = same_text(argv[0], "unlock");
+
+        if (dmr_rptx_unlock(on, on && tx_guard_console_ok("unlock", remote_local())))
+            say("dmrrpt unlock: refused; the USB console only (not Wi-Fi or Bluetooth)\n");
+        else if (on)
+            LOGW("DMR through a repeater unlocked from the console (NOT bench-checked)");
+    } else if (argc == 2 && same_text(argv[0], "delay")) {
+        v = parse_number(argv[1], 10, &ok);
+        if (!ok || v > DMR_RPTX_DELAY_MAX || dmr_rptx_set_delay((int)v))
+            return CMD_USAGE;
+    } else if (argc) {
+        return CMD_USAGE;
+    }
+    say("DMR repeater: transmit %s; %s; delay %d samples (24 a ms)%s\n",
+        dmr_rptx_locked() ? "locked (not bench-checked)" : "UNLOCKED", dmr_rptx_state(), dmr_rptx_delay(),
+        DMR_RPT_TX_BENCHED ? "" : ", an estimate");
+    if (dmr_rptx_why())
+        say("the last: %s\n", dmr_rptx_why());
     return CMD_OK;
 }

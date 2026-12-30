@@ -83,6 +83,13 @@ const char *tx_guard_why_text(int why);
  * as one; dTX stays under it. Until DMR sends in its own slot alone. An
  * input tuned by hand, simplex, cannot be told. */
 #define TX_GUARD_DMR_SHIFT 10000u
+/* The radio task alone, for the one key-up it asks next: DMR through a
+ * repeater with the carrier off in the other timeslot, our slot heard free
+ * or the repeater silent (modes/dmr_rptx.h). Only the operator's own PTT
+ * (MIC, BT) gets through with it; 0 straight after. Busy Lockout and a code
+ * plug channel's rule are answered by that slot: the repeater's own signal
+ * and the other slot's call are not "busy". */
+void tx_guard_dmr_slot(int on);
 
 /* -- the band plan */
 struct tx_guard_band {

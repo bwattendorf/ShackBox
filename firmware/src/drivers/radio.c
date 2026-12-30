@@ -24,6 +24,8 @@
 #include "pins.h"
 #include "filpreset.h"
 #include "passband.h"
+#include "../modes/dmr_rptx.h"
+#include "../modes/dv_filter.h"
 #include "play_tx.h"
 #include "radio.h"
 #include "radio_band.h"
@@ -2768,6 +2770,17 @@ static volatile int want_src = TXG_SRC_AUTO;    /* who asked (radio_tx_ask); bar
 volatile int radio_tx_hold, radio_tx_end;       /* radio.h: a digital mode's terminator */
 volatile int radio_tx_digital;          /* radio.h */
 static int tx_forced;                   /* the 74 word sent for this transmission */
+/* DMR through a repeater is the main program's (modes/dmr_rptx.c); a card
+ * app has none of it: then it is not there, and tx_guard refuses the PTT */
+extern __typeof__(dmr_rptx_locked) dmr_rptx_locked __attribute__((weak));
+extern __typeof__(dmr_rptx_press) dmr_rptx_press __attribute__((weak));
+extern __typeof__(dmr_rptx_release) dmr_rptx_release __attribute__((weak));
+extern __typeof__(dmr_rptx_active) dmr_rptx_active __attribute__((weak));
+extern __typeof__(dmr_rptx_poll) dmr_rptx_poll __attribute__((weak));
+extern __typeof__(dmr_rptx_why) dmr_rptx_why __attribute__((weak));
+extern __typeof__(dmr_rptx_kind) dmr_rptx_kind __attribute__((weak));
+extern struct dv_filter dv_filter __attribute__((weak));
+static int tx_gated;                    /* DMR through a repeater: 74 00 02 00 sent (dsp/tx.h) */
 static int tx_digital;                  /* radio_tx_digital as it was at key-up */
 static int tx_cut;                      /* a safeguard (tx_guard.h) ends it now, no tail */
 static volatile int tx_ever;            /* keyed at least once since the start */
@@ -2929,6 +2942,10 @@ static void tx_on(void)
     if (sub_tx_sent != 1)
         LOGW("TX: the sub-CPU was not told");
     tx_guard_beat();                    /* the wait above was the long part */
+    if (dmr_rptx_kind && dmr_rptx_kind() != DMR_RPTX_DIRECT) {   /* DMR through a repeater: no carrier but in our bursts */
+        cmd(0x74000200);
+        tx_gated = 1;
+    }
     if (radio_tx_digital && !RADIO_MODE_DV(radio.mode)) {
         /* the digital modes' modulator in this mode: their rates (LINK_WORD), then
            M17's modulator (dsp/tx.h, 74 00 00 mm), the ARM's frequency on the carrier */
@@ -3013,6 +3030,10 @@ static void tx_off(void)
     rf_dac(RF_DAC1, 1, 0);
     rf_dac(RF_DAC2, 2, rx_dac2[0]);
     rf_dac(RF_DAC2, 3, rx_dac2[1]);
+    if (tx_gated) {                     /* last: until the DSP's transmit bit is off, no carrier */
+        cmd(0x74000000);
+        tx_gated = 0;
+    }
     cmd(audio_word(0));
 }
 
@@ -3137,6 +3158,8 @@ static void cp_poll(void)
     }
 }
 
+static int air_carrier = TXG_AIR_UNKNOWN;       /* air_step()'s last */
+
 /* what the receiver knows of the frequency, for the channel's transmit
  * rule (chan_busy.h) */
 static void air_step(void)
@@ -3158,6 +3181,7 @@ static void air_step(void)
         i.bursts = radio_dmr_cc(&i.cc);
     chan_busy_step(&b, &i, &carrier, &cc);
     tx_guard_set_air(carrier, cc);
+    air_carrier = carrier;
 }
 
 void (*volatile radio_net_ptt)(int edge);
@@ -3341,6 +3365,96 @@ static int take_ask(int *src)
     return want;
 }
 
+/* does the DSP's program know the gated carrier (src/dsp/status.c
+ * DB000078)? One from before it would keep the carrier on through the
+ * other timeslot. Asked at each press, as codec_report() asks */
+static int dsp_can_gate(void)
+{
+    unsigned seen = radio_words_n;
+    int ok = 0;
+
+    if (!dsp_from_sd)
+        return 0;
+    cmd(0xDB000078u);
+    for (int i = 0; i < 20 && !ok; i++) {
+        status_words();
+        while (seen != radio_words_n && !ok)
+            ok = (radio_words[seen++ % RADIO_WORDS] & 0xFFFFFF01u) == 0x40475401u;
+        if (!ok)
+            delay_ms(3);
+    }
+    cmd(0xDB0001F1u);
+    return ok;
+}
+
+static void rpt_refused(const char *why)
+{
+    radio_tx_refused = why;
+    radio_tx_refused_band = 1;
+    radio_tx_refusals++;
+    LOGW("TX: %s", why);
+}
+
+/* The PTT in DMR on a repeater channel (modes/dmr_rptx.h): it does not key
+ * at once. The repeater is listened for, woken, its slots read; then this
+ * answers 1 and tx_poll keys as for a PTT. *@ptt: the edge, -1 once taken.
+ * Locked: nothing here, and tx_guard refuses it (TXG_DMR_RPT) */
+static int rpt_step(int *ptt, int want, uint32_t now)
+{
+    static int mine;                    /* this key-up is ours */
+    uint32_t epoch, t = scope_clock(&epoch);
+    int act, was;
+
+    if (!dmr_rptx_locked)
+        return 0;                       /* a card app */
+    if (*ptt == 1 && want < 0 && !radio_tx.on && radio.rx && radio.mode == RADIO_DMR && !dmr_rptx_locked()) {
+        struct duplex_tx dtx;
+        uint32_t hz;
+        int cc = radio_tx_cc ? radio_tx_cc() : -1;
+
+        if (radio_tx_freq(TXG_SRC_MIC, &hz, &dtx) == TXF_OK &&
+            (hz > radio.hz ? hz - radio.hz : radio.hz - hz) >= TX_GUARD_DMR_SHIFT) {
+            mine = 0;
+            if (!tx_guard_enabled())
+                return 0;               /* Transmit OFF: tx_guard says so, as ever */
+            *ptt = -1;
+            if (dv_filter.dmr_ts != 1 && dv_filter.dmr_ts != 2)
+                rpt_refused("DMR repeater: choose TS 1 or 2 (SET > DV Modes)");
+            else if (cc < 0 || cc > 15)
+                rpt_refused("DMR repeater: no color code");
+            else if (!dsp_can_gate())
+                rpt_refused("DMR repeater: DSPPROG.BIN is older");
+            else
+                dmr_rptx_press((uint8_t)cc, (uint8_t)(dv_filter.dmr_ts - 1), scope_clock(&epoch));
+            return 0;
+        }
+    }
+    if (*ptt == 0)
+        dmr_rptx_release();
+    was = dmr_rptx_active();
+    if (!was) {
+        mine = mine && radio_tx.on;
+        return 0;
+    }
+    if ((radio_tx.on && !mine) || radio.mode != RADIO_DMR || (want > 0 && !mine) || !tx_guard_enabled()) {
+        dmr_rptx_release();             /* another's key-up, or the radio went elsewhere */
+        return 0;
+    }
+    act = dmr_rptx_poll(t, epoch, air_carrier == TXG_AIR_BUSY || (air_carrier == TXG_AIR_UNKNOWN && radio.smeter >= 0
+                                  && radio_smeter_scaled(radio.smeter) > 8191 * 5 / 9), radio_tx.on, radio_tx_hold);
+    if (!dmr_rptx_active() && dmr_rptx_why())
+        rpt_refused(dmr_rptx_why());
+    if (act == DMR_RPTX_UNKEY && radio_tx.on) {
+        radio_tx.until = now;
+        tx_open = 0;
+    }
+    if (act == DMR_RPTX_KEY && !radio_tx.on) {
+        mine = 1;
+        return 1;
+    }
+    return 0;
+}
+
 /* the PA's temperature and the power source in the log, when what they
  * allow changes */
 static void tx_readings_log(void)
@@ -3379,6 +3493,7 @@ static int tx_poll(void)
     uint32_t thml, vdl;                 /* the sub-CPU's: the PA's temperature, its supply */
     int vox_st;
     int cw_want = 0;
+    int rpt_key;                        /* DMR through a repeater: key now */
 
     if (ptt_line_known(&ptt_line))      /* told only once it is known: the first tells tx_guard what is held since the start */
         tx_guard_ptt(ptt_down);
@@ -3433,7 +3548,9 @@ static int tx_poll(void)
             ptt = -1;                   /* taken: nothing below sees it */
         }
     }
-    if (ptt == 1 && want < 0 && !radio_tx.on) {
+    rpt_key = rpt_step(&ptt, want, now);
+    tx_guard_dmr_slot(rpt_key);         /* this poll's key-up alone */
+    if ((ptt == 1 || rpt_key) && want < 0 && !radio_tx.on) {
         want = 1;                       /* kept going while held (tx_open) */
         by_ptt = 1;
         ptt_src = (PPR(5) & P5_MICPTT) ? 0 : 2; /* whose PTT: whose audio */

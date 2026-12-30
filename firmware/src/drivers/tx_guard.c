@@ -1678,6 +1678,20 @@ int tx_guard_cp_why(uint32_t tx_hz, int mode, int digital)
     return cp_why(tx_hz, mode, cp.id);
 }
 
+/* DMR in our own timeslot only, for the key-up about to be asked
+ * (tx_guard.h tx_guard_dmr_slot) */
+static volatile int dmr_slot;
+
+void tx_guard_dmr_slot(int on)
+{
+    dmr_slot = on != 0;
+}
+
+static int own_slot(int src, int mode)
+{
+    return dmr_slot && mode == RADIO_DMR && (src == TXG_SRC_MIC || src == TXG_SRC_BT);
+}
+
 /* the transmit rule of the channel the radio is on: TXG_OK or why not */
 static int cp_rule(int mode)
 {
@@ -1846,9 +1860,11 @@ static int key_why(int src, uint32_t hz, int mode, int digital, uint32_t id, int
         why = TXG_BENCH_4M;             /* the bench path: the operator's own keying only */
     if (why == TXG_OK && src != TXG_SRC_WSPR && (digital || TXG_SRC_AUTOMATIC(src)) && emission_in_630m(hz, mode, digital))
         why = TXG_630M;                 /* the operator's own keying, and WSPR's press */
-    if (why == TXG_OK && mode == RADIO_DMR && cp.dial
+    if (why == TXG_OK && mode == RADIO_DMR && !own_slot(src, mode) && cp.dial
         && (hz > cp.dial ? hz - cp.dial : cp.dial - hz) >= TX_GUARD_DMR_SHIFT)
         why = TXG_DMR_RPT;              /* a repeater's input: the other slot's call would be covered */
+    if (why == TXG_OK && own_slot(src, mode))
+        return why;                     /* its slot is free: modes/dmr_rpt.c read that from the repeater itself */
     if (why == TXG_OK && bcl_on && bcl_busy && (mode == RADIO_FM || RADIO_MODE_DV(mode)))
         why = TXG_BUSY;                 /* Busy Lockout: last, so only a yes becomes a no */
     if (why == TXG_OK)

@@ -83,6 +83,7 @@
 #include "c2dec.h"
 #include "voc_bench.h"
 #include "voc_up6.h"
+#include "../modes/dmr_rptx.h"
 #include "play_tx.h"
 #include "dsp.h"
 #include "voc_cmd.h"
@@ -198,6 +199,9 @@ static int tx_stopping;                 /* tx_stop() called */
 static int tx_sent;                     /* the mode has sent all: 1 in this batch, 2 the hold let go at tx_off_at */
 static uint32_t tx_off_at;
 
+/* a receive sample's place in the ring and its time (scope_clock) */
+static struct { volatile uint32_t t, at; } rx_mark;
+
 /* scope_rx.c's hook (the dsp task) */
 static void link_sample(int tag, int16_t s)
 {
@@ -210,6 +214,11 @@ static void link_sample(int tag, int16_t s)
     r->x[r->wr & (LINK_RING - 1)] = s;
     __asm__ volatile("" ::: "memory");  /* the sample before the index */
     r->wr++;
+    if (tag == SCOPE_TAG_RX && !(link.rx & 63)) {       /* when it came (DMR's slots) */
+        rx_mark.t = scope_word_clock();
+        __asm__ volatile("" ::: "memory");
+        rx_mark.at = r->wr - 1;         /* this task runs above the voc task: never half read */
+    }
     if (tag == SCOPE_TAG_RX)
         link.rx++;
     else
@@ -396,6 +405,15 @@ static void link_run(void)
             x[i] = ring_rx.x[(ring_rx.rd + (uint32_t)i) & (LINK_RING - 1)];
         __asm__ volatile("" ::: "memory");
         ring_rx.rd += (uint32_t)n;
+        if (m == &dv_dmr) {             /* when the last of them came: a mark at most 64 back */
+            uint32_t c0;
+
+            do {
+                c0 = rx_mark.at;
+                t0 = rx_mark.t + (ring_rx.rd - 1 - c0);
+            } while (c0 != rx_mark.at);
+            dmr_rx_clock(t0);
+        }
         t0 = ticks();
         m->rx_samples(x, n);
         t0 = ticks() - t0;
@@ -405,6 +423,8 @@ static void link_run(void)
     }
     if (ring_mic.wr != ring_mic.rd) {
         static int16_t out[256 * LINK_TX_PER];
+        static uint8_t on[256 * LINK_TX_PER];
+        static int slots;               /* DMR through a repeater: our timeslot alone */
         static uint32_t keyup;          /* the key-up the modulator was started for */
         int per = m->tx_per ? m->tx_per : LINK_TX_PER;  /* FreeDV: 1 */
         int step = m->tx_step ? m->tx_step : LINK_STEP;
@@ -419,6 +439,7 @@ static void link_run(void)
             /* the hotspot's frames (dv_feed.h) only when tx_guard says the
                hotspot keyed this one; every other transmission its own */
             dv_feed = tx_guard_keyed_src() == TXG_SRC_HOTSPOT ? dv_feed_hotspot : 0;
+            slots = m == &dv_dmr && !dv_feed && dmr_rptx_kind() != DMR_RPTX_DIRECT;
             m->tx_start();
             mic_eq_reset();             /* a new transmission: no EQ ring-over from the last */
             play_audio_start();
@@ -437,15 +458,25 @@ static void link_run(void)
             /* the transmit microphone EQ (mic_eq.h): shapes the 24 kHz
                microphone block before the vocoder; nothing when Flat/off */
             mic_eq_run(mic, n);
-            for (int i = 0; i < n; i++)
+            for (int i = 0; i < n; i++) {
                 if (!m->tx_sample(mic[i], out + i * per) && !tx_sent)
                     tx_sent = 1;
+                if (slots)
+                    memcpy(on + i * per, dmr_tx_on, (size_t)per);
+            }
             ring_mic.rd += (uint32_t)n;
             t0 = ticks() - t0;
             link.tx_busy += t0;
             if (t0 > link.tx_max)
                 link.tx_max = t0;
-            play_tx_put(out, n * per, step);
+            if (slots) {
+                uint32_t epoch;
+
+                if (play_tx_put_on(out, on, n * per, step))
+                    dmr_tx_clock(scope_clock(&epoch) + play_ahead_words() / 4);
+            } else {
+                play_tx_put(out, n * per, step);
+            }
             link.tx_out += (uint32_t)(n * per);
             if (tx_sent == 1) {         /* the terminator put: on the air once the rings pass it */
                 tx_sent = 2;
@@ -455,7 +486,8 @@ static void link_run(void)
         mic_last = ticks();
         if (tx_sent == 2 && (int32_t)(ticks() - tx_off_at) >= 0)
             radio_tx_hold = 0;
-    } else if (transmitting && ticks() - mic_last > TX_GAP_MS * TICKS_PER_MS) {
+    } else if (transmitting && (ticks() - mic_last > TX_GAP_MS * TICKS_PER_MS ||
+                                (dmr_rptx_active() && !radio_tx.on && !radio_tx_hold))) {    /* the repeater's answer is awaited */
         transmitting = 0;
         radio_tx_hold = 0;
         dv_feed = 0;

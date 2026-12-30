@@ -37,6 +37,8 @@ static float x_tx[I_TAPS];      /* the ARM's last samples, [0] the newest */
 static int ph_tx;               /* 48 kHz frames since x_tx[0] came */
 static float y_tx;              /* this frame's frequency, the sample's units */
 
+int link_tx_on;
+
 static struct lp lp_i, lp_q;    /* the receiver's channel */
 static float pa, pb, pwr;
 
@@ -267,6 +269,7 @@ void link_tx_start(void)
   zero(x_tx, I_TAPS);
   ph_tx = 0;
   y_tx = 0.0f;
+  link_tx_on = 0;
 }
 
 static void play(int w);
@@ -314,6 +317,7 @@ static void play(int w)
   for (j = I_TAPS - 1; j > 0; j--)
     x_tx[j] = x_tx[j - 1];
   x_tx[0] = newest ? (float)(w >> 16) : 0.0f;
+  link_tx_on = newest && (w & 0xFF) == LINK_PLAY_ON;
   ph_tx = 0;
 run:
   if (k_tx == 1) {

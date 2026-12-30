@@ -106,7 +106,7 @@ VOCODER    := vocoder/ambe_enc.c vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder
               vocoder/imbe_tables.c vocoder/c2dec.c vocoder/imbe_enc.c vocoder/imbe_ana.c vocoder/imbe_ana_tables.c
 # the digital modes on the ARM (modes/modes.h): float too
 MODES      := modes/m17.c modes/m17_core.c modes/m17_demod.c modes/fsk4.c modes/crc.c modes/txmod.c \
-              modes/c2enc.c modes/dsp_math.c modes/dv_call.c modes/dv_feed.c modes/dmr.c modes/dmr_demod.c modes/dmr_l2.c \
+              modes/c2enc.c modes/dsp_math.c modes/dv_call.c modes/dv_feed.c modes/dmr.c modes/dmr_rpt.c modes/dmr_rptx.c modes/dmr_demod.c modes/dmr_l2.c \
               modes/p25.c modes/p25_demod.c modes/p25_frame.c modes/p25_fec.c modes/p25_tsbk.c \
               modes/ysf.c modes/ysf_core.c modes/nxdn.c modes/nxdn_core.c \
               modes/dstar.c modes/dstar_core.c modes/dstar_demod.c modes/dv_filter.c modes/rds.c \
@@ -1090,9 +1090,15 @@ export TEST_SRC_xvert := app/xvert.c
 # test_xvert_run: the one in use, with the real tx_guard, SPLIT and duplex
 TESTS += xvert_run
 export TEST_SRC_xvert_run := app/xvert.c app/xvert_run.c app/tx_enable.c drivers/tx_guard.c drivers/txfreq.c drivers/duplex.c
-# test_dmr_rpt: a DMR repeater woken up, its slot clock, when we may send (not called by the radio yet)
+# test_dmr_rpt: a DMR repeater woken up, its slot clock, when we may send
 TESTS += dmr_rpt
 export TEST_SRC_dmr_rpt := modes/dmr_rpt.c modes/dmr_l2.c modes/crc.c
+# test_dmr_rptx: a whole over through a made-up repeater: our timeslot alone
+TESTS += dmr_rptx
+export TEST_SRC_dmr_rptx = $(TEST_SRC_dmr_priv)
+# test_dv_gate: the DSP's carrier off between the bursts (dsp/tx.c, armlink.c)
+TESTS += dv_gate
+export TEST_SRC_dv_gate := dsp/keyer.c dsp/tonesq.c
 # test_dmr_priv: an encrypted DMR call in the radio's receiver (modes/dmr.c,
 # #included): no frame of it to the vocoder or the hotspot, whatever is lost
 TESTS += dmr_priv

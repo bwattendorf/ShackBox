@@ -169,12 +169,16 @@ int status_command(int w)
          DB000075  SPORT4A's DMA index (IISP4A) + 0x40000000
          DB000076  SPORT4B's (IISP4B) + 0x40000000
          DB000077  SPCTL4 (SPORT4's control) + 0x40000000, low 30 bits
+         DB000078  0x40475400 + what this program knows: bit 0 the carrier
+                   gated by the ARM's words (tx.c, 74 00 02 00)
          DB0001F0  (no answer) main.c's maxima cleared (load_max too)
          DB0001F1  (no answer) the debug answers end: the next poll gets
                    the S-meter again (drivers/radio.c, after DB000025) */
     int k = w & 0xFF;
 
-    if (k == 0x72) {
+    if (k == 0x78) {              /* what this program knows: bit 0 the gated carrier (74 00 02 00) */
+      dbg_word = 0x40475401;
+    } else if (k == 0x72) {
       dbg_word = txsrc_state() + 0x10000;
     } else if (k == 0x70) {
       dbg_word = (int)(lim_least() * 32768.0f) + 0x10000;

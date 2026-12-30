@@ -83,6 +83,7 @@
 #define LINK_TAG_AUDIO 0x1A
 #define LINK_TAG_AUDIO_R 0x17
 #define LINK_PLAY_TX 2          /* the DCR_PLAY word's bits 15..8 */
+#define LINK_PLAY_ON 1          /* its bits 7..0: the carrier on (tx.h: only with 74 00 02 00) */
 #define LINK_DEV_FULL 4000.0f   /* Hz at full scale (src/modes/m17.h M17_DEV_FULL) */
 
 extern int link_rate_word;              /* the 73 word (main.c) */
@@ -107,6 +108,7 @@ void link_tx_start(void);
 /* every frame while transmitting: a 48 kHz sample of the transmit audio
    (about -1..1) in, link_play_word taken; the frequency, Hz, out */
 float link_tx(float mic);
+extern int link_tx_on;                  /* the newest word had LINK_PLAY_ON; a word missing: 0 */
 /* as link_tx(), the ARM's sample as audio, about -1..1 (FreeDV) */
 float link_tx_audio(float mic);
 

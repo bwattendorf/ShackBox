@@ -1069,6 +1069,11 @@ int play_audio_put(const int16_t *s, int n)
     return n;
 }
 
+/* DMR through a repeater: no repeater here, no clock */
+uint32_t scope_clock(uint32_t *epoch) { *epoch = 0; return 0; }
+uint32_t scope_word_clock(void) { return 0; }
+uint32_t play_ahead_words(void) { return 0; }
+int play_tx_put_on(const int16_t *s, const uint8_t *on, int n, int step) { return 0; }
 int play_tx_put(const int16_t *s, int n, int step)
 {
     return n;

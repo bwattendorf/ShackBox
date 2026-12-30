@@ -24,6 +24,7 @@
 #include "../dsp/tx.c"
 
 void link_tx_start(void) {}
+int link_tx_on;
 float link_tx(float mic) { return 0.0f; }
 float link_tx_audio(float mic) { return 0.0f; }   /* FreeDV's (armlink.c) */
 

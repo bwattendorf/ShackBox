@@ -688,8 +688,9 @@ def main():
     # Terminal's own files (app/nt*) name no keying entry point (they may
     # read radio_tx.on and turn the DSP's microphone probe on and off)
     i_route = tx_poll.find("ptt_route(")
-    i_key = tx_poll.find("if (ptt == 1 && want < 0")
+    i_key = tx_poll.find("if ((ptt == 1 || rpt_key) && want < 0")
     ok(0 <= i_route < i_key, "tx_poll(): ptt_route() before the PTT's key-up")
+
     ok(re.search(r"==\s*PTTR_NET\)\s*\{[^}]*\bptt\s*=\s*-1\s*;", tx_poll) is not None,
        "tx_poll(): an edge Terminal took is dropped (ptt = -1)")
     nt_files = sorted((root / "app").glob("nt*.[ch]"))
@@ -2095,6 +2096,24 @@ def main():
                      r"\s*chan_busy_step\(&b, &i, &carrier, &cc\);\s*tx_guard_set_air\(carrier, cc\);", st_)
        and len(re.findall(r"\btx_guard_set_air\(", rc)) == 1,
        "radio.c air_step(): what the receiver knows, and only while it receives")
+
+    # -- DMR through a repeater (modes/dmr_rptx.h): locked as built; the PTT's
+    # edge alone starts it, after Terminal had its turn; tx_guard is told of
+    # it for that one poll, from one place; and the DSP's gated carrier is
+    # asked for before the transmit lines of that key-up
+    rptx_h = strip_comments((root / "modes/dmr_rptx.h").read_text(encoding="utf-8"))
+    ok(re.search(r"#define DMR_RPT_TX_BENCHED 0\b", rptx_h) is not None, "dmr_rptx.h: DMR through a repeater locked as built")
+    ok(re.search(r"rpt_key = rpt_step\(&ptt, want, now\);\s*tx_guard_dmr_slot\(rpt_key\);\s*if \(\(ptt == 1 \|\| rpt_key\) && want < 0", tx_poll) is not None
+       and 0 <= tx_poll.find("ptt_route(") < tx_poll.find("rpt_step("), "tx_poll(): the repeater's step between ptt_route() and the key-up, tx_guard told every poll")
+    slot_calls = [p.relative_to(root).as_posix() for p in files for _ in re.findall(r"\btx_guard_dmr_slot\s*\(", strip_comments(p.read_text(encoding="utf-8", errors="replace")))
+                  if not p.relative_to(root).as_posix().startswith("tests/")]
+    ok(sorted(slot_calls) == ["drivers/radio.c", "drivers/tx_guard.c"], "tx_guard_dmr_slot: radio.c's one call (%s)" % slot_calls)
+    rs = body(rc, "rpt_step")
+    ok(rs.count("dmr_rptx_press(") == 1 and re.search(r"if \(\*ptt == 1 && want < 0 && !radio_tx\.on && radio\.rx && radio\.mode == RADIO_DMR && !dmr_rptx_locked\(\)\)", rs) is not None
+       and rs.find("tx_guard_enabled()") < rs.find("dmr_rptx_press(") and rs.find("dsp_can_gate()") < rs.find("dmr_rptx_press("),
+       "rpt_step(): a fresh PTT edge, unlocked, Transmit ON, the DSP's gate known")
+    on_ = body(rc, "tx_on")
+    ok(0 <= on_.find("cmd(0x74000200)") < on_.find("pin_set(4, P4_SCTXS, 1)"), "tx_on(): the gate before the transmit line")
     ok(re.search(r"\bair_open = open;\s*if\s*\(meter_new\)\s*\{\s*meter_new = 0;\s*air_reads\+\+;\s*\}\s*open = open && radio_tone_open;", rc) is not None
        and len(re.findall(r"\bair_open = ", rc)) == 2,
        "radio.c squelch(): a signal without the channel's tone is a signal")

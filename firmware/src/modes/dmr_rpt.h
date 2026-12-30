@@ -7,6 +7,9 @@
 #define DMR_RPT_H
 #include <stdint.h>
 
+/* The wake-up's base station address: the standard names no value and lets
+ * a repeater check it; all ones, "every station". To be tried. */
+#define DMR_RPT_BS_ADDRESS 0xFFFFFFu
 #define DMR_RPT_MS(x)   ((uint32_t)(x) * 24u)
 #define DMR_RPT_SLOT    DMR_RPT_MS(30)          /* a timeslot */
 #define DMR_RPT_WAKES   2                       /* N_Wakeup (F.2: suggested 2) */

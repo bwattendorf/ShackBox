@@ -103,6 +103,9 @@ static int wait_frm(int level, uint32_t us)
 }
 
 static void stream_start(void);
+static uint32_t irqs_off(void);
+static void irqs_back(uint32_t cpsr);
+static uint32_t clk_at, clk_epoch;
 
 void scope_start(void)
 {
@@ -156,6 +159,13 @@ static void stream_start(void)
     DMARS4 = (DMARS4 & 0xFFFF0000u) | dmars;
     CHCTRL = CHCTRL_SETEN;
     done = 0;
+    {
+        uint32_t s = irqs_off();
+
+        clk_at = 0;
+        clk_epoch++;
+        irqs_back(s);
+    }
 
     /* start on a frame edge, as stock does [FW 0x200FF194] */
     wait_frm(1, 2000);
@@ -172,6 +182,45 @@ static uint32_t dma_index(void)
     if (a < (uint32_t)ring || a >= (uint32_t)(ring + RING_WORDS))
         return done;
     return (a - (uint32_t)ring) / 4;
+}
+
+/* the words counted (scope_rx.h scope_clock) */
+static uint64_t clk_words;
+
+static uint32_t irqs_off(void)
+{
+    uint32_t cpsr;
+
+    __asm__ volatile("mrs %0, cpsr" : "=r"(cpsr));
+    __asm__ volatile("cpsid i" ::: "memory");
+    return cpsr;
+}
+
+static void irqs_back(uint32_t cpsr)
+{
+    if (!(cpsr & 0x80))
+        __asm__ volatile("cpsie i" ::: "memory");
+}
+
+uint32_t scope_clock(uint32_t *epoch)
+{
+    uint32_t c = irqs_off(), d = dma_index(), t;
+
+    clk_words += (d - clk_at) & (RING_WORDS - 1);
+    clk_at = d;
+    t = (uint32_t)(clk_words >> 2);
+    *epoch = clk_epoch;
+    irqs_back(c);
+    return t;
+}
+
+uint32_t scope_word_clock(void)
+{
+    uint32_t c = irqs_off();
+    uint32_t t = (uint32_t)((clk_words - ((clk_at - done) & (RING_WORDS - 1))) >> 2);
+
+    irqs_back(c);
+    return t;
 }
 
 int scope_newest(uint32_t *out, int n)
@@ -422,6 +471,11 @@ void scope_poll(void)
     if (!(CHCFG & CHCFG_REN)) {         /* switched halves: arm the next */
         CHCTRL = CHCTRL_CLREND | CHCTRL_CLRTC;
         CHCFG |= CHCFG_REN | CHCFG_DEM;
+    }
+    {
+        uint32_t e;
+
+        scope_clock(&e);                /* counted on, within the ring's 85 ms */
     }
     end = dma_index();
     scope_stats.words += (end + RING_WORDS - done) % RING_WORDS;

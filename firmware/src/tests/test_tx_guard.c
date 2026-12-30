@@ -4824,6 +4824,16 @@ static void dmr_repeater(void)
         CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, tx, RADIO_DMR, 0), TXG_DMR_RPT);
         for (int src = 0; src < TXG_SRC_N; src++)
             CHECK(tx_guard_may_key(src, tx, RADIO_DMR, 0) != TXG_OK);
+        /* in our own timeslot alone (tx_guard_dmr_slot): the operator's PTT, nobody else */
+        tx_guard_dmr_slot(1);
+        for (int src = 0; src < TXG_SRC_N; src++)
+            CHECK((tx_guard_may_key(src, tx, RADIO_DMR, 0) == TXG_OK) == (src == TXG_SRC_MIC || src == TXG_SRC_BT));
+        tx_guard_set_enabled(0);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, tx, RADIO_DMR, 0), TXG_TX_OFF);
+        tx_guard_set_enabled(1);
+        CHECK(tx_guard_may_key(TXG_SRC_MIC, MHZ(470.0), RADIO_DMR, 0) != TXG_OK);
+        tx_guard_dmr_slot(0);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, tx, RADIO_DMR, 0), TXG_DMR_RPT);
         CHECK_EQ(tx_guard_ptt_why(tx, RADIO_FM, 0, 0), TXG_OK);
         CHECK_EQ(tx_guard_ptt_why(tx, RADIO_DV, 0, 0), TXG_OK);
         CHECK_EQ(tx_guard_ptt_why(tx, RADIO_YSF, 0, 0), TXG_OK);

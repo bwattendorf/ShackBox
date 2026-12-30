@@ -38,6 +38,13 @@ extern volatile int scope_dv_n;
 #define SCOPE_TAG_RX  0x1D
 #define SCOPE_TAG_MIC 0x1E
 extern void (*scope_rx_sample)(int tag, int16_t s);
+/* The words' own clock, in samples at 24 kHz (4 words, 2 frames), any task:
+ * the DMA's place now. The transmit line (play_tx.c) runs on the same frame
+ * clock. *@epoch changes when the stream was started again: times from
+ * before mean nothing then. Asked at least every 80 ms (scope_poll does).
+ * scope_word_clock: when the word being handed out came (in a hook only). */
+uint32_t scope_clock(uint32_t *epoch);
+uint32_t scope_word_clock(void);
 /* The same kind of words from src/dsp/fcal.c while the reference
  * calibration runs (radio_want_fcal): the carrier's I, then its Q, 1000
  * pairs a second. Handed to scope_fcal_sample if set. */

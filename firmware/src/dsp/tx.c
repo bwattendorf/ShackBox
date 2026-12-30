@@ -181,6 +181,13 @@ static float dev;               /* FM's deviation, turns a sample at a = 1 */
 static int force;               /* tx_force(): a digital mode's transmitter in any mode */
 static float dv_sign = 1.0f;    /* tx_force() bit 8: the digital modes' frequency inverted */
 static int dv;                  /* a digital voice mode transmits */
+/* tx_force() bit 9, DMR through a repeater: the carrier only while the
+   ARM's words say so (LINK_PLAY_ON), a word missing: off. Its own ramp,
+   1 ms (ETSI TS 102 361-1 figure 10.3 allows 1.5): the other timeslot is
+   another station's. From the key-up on: off until the first burst. */
+#define GATE_N 48
+static int gated;
+static int gate;                /* 0..GATE_N */
 static int fdv;                 /* FreeDV transmits */
 
 /* the limiter's ceiling for the mode transmitting: SSB's |z| at the
@@ -256,6 +263,7 @@ void tx_force(int w)
 {
   force = w & 0xFF;
   dv_sign = (w & 0x100) ? -1.0f : 1.0f;
+  gated = (w >> 9) & 1;
 }
 
 void tx_tone(int w)
@@ -339,6 +347,7 @@ static void tx_reset(int mode)
       fm_pre.s1[k] = fm_pre.s2[k] = 0.0f;
     }
   }
+  gate = 0;
   phase = 0.0f;
   dev = (mode == RX_FMN ? 2500.0f : 5000.0f) / FS;
   if (force)
@@ -479,6 +488,12 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
   default:                      /* the digital modes */
     if (dv)
       fm_phase(dv_sign * link_tx(a) / FS, &zi, &zq);
+    if (dv && gated) {
+      gate += link_tx_on ? gate < GATE_N : -(gate > 0);
+      p = gate == 0 ? 0.0f : gate == GATE_N ? 1.0f : 0.5f - 0.5f * cos_(PI * (float)gate / (float)GATE_N);
+      zi *= p;
+      zq *= p;
+    }
     break;
   }
   if (test == 3) {              /* the IF's test tone, in place of the mode */

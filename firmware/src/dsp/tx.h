@@ -15,6 +15,7 @@ int tx_comp_meter(void);
 /* the 74 word (a test): 74 00 00 mm, the modulator of mode mm (rx.h)
    whatever the mode; 0: the mode's own. Bit 8 (74 00 01 mm): the
    digital modes' frequency inverted. */
+/* bit 9 (74 00 02 00): a digital mode's carrier only while the ARM's words say on */
 void tx_force(int w);
 /* the 22 word: its low byte, SSB's TX bandwidth (TBW), for the next
    transmission: 13 WIDE 100..2900 Hz, 19 MID 300..2700, 1C NAR

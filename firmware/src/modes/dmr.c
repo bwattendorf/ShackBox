@@ -58,6 +58,8 @@
 #include "dv_area.h"
 #include "dv_tx.h"
 #include "dv_feed.h"
+#include "dmr_rpt.h"
+#include "dmr_rptx.h"
 
 #define RATE LINK_RATE
 #define CALL_TIMEOUT (400 * (RATE / 1000))     /* samples */
@@ -440,6 +442,34 @@ static void repeater(const dmr_burst_t *b, int ts)
     dmr_stats.rpt_bursts++;
 }
 
+/* the receive words' clock (dmr.h dmr_rx_clock): when the last sample given came */
+static uint32_t clk_last;
+static int clk_ok, bs_line;
+
+void dmr_rx_clock(uint32_t t_last)
+{
+    clk_last = t_last;
+    clk_ok = 1;
+}
+
+/* a repeater's burst for its slot clock (dmr_rptx.h), whatever the filters
+ * say; one without a sync too, on a repeater's time line. Its first symbol's
+ * centre is at dmd->t in the filtered samples: half a symbol (2.5 samples)
+ * and the filter's delay (20) before that it began to come in */
+static void slot_clock(const dmr_burst_t *b)
+{
+    uint8_t at = 0, tc = 0, lcss, cc = 0, dt;
+    int tact, known;
+
+    if (b->sync != DMR_SYNC_NONE)
+        bs_line = DMR_SYNC_IS_BS(b->sync);
+    if (!bs_line || !clk_ok)
+        return;
+    tact = dmr_tact(b->cach, &at, &tc, &lcss);
+    known = DMR_SYNC_IS_DATA(b->sync) ? dmr_slot_type(b->bits, &cc, &dt) : 0;
+    dmr_rptx_burst(clk_last - (dmd->x.n - 1 - (uint32_t)(dmd->t >> 12)) - (DMR_RRC_TAPS / 2 + 2), tact, at, tc, known ? cc : -1);
+}
+
 static void on_burst(void *ctx, const dmr_burst_t *b)
 {
     uint32_t n = burst_n++;
@@ -463,6 +493,7 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
     ts = (int)((n + (uint32_t)phase) & 1);
     s = &slots[ts];
     ts_ok = dvf_dmr_ts_ok(&dv_filter, ts);
+    slot_clock(b);
     repeater(b, ts);
 
     if (DMR_SYNC_IS_DATA(b->sync)) {
@@ -624,6 +655,7 @@ static void dmr_rx_start(void)
     held_drop();
     phase = 0;
     burst_n = 0;
+    bs_line = 0;
     now = 0;
 }
 
@@ -677,6 +709,50 @@ static int nin;
 static uint8_t queue[QN][9];
 static int q_rd, q_n;
 
+/* -- through a repeater (dmr_rptx.h): one wake-up burst, or our timeslot
+ * alone, the carrier off outside our bursts. The samples run on a clock:
+ * dmr_tx_clock says when the next one goes into the transmit words, and
+ * nothing is sent before that is known, or after it jumped. */
+#define SPS     (RATE / 4800)
+#define TX_LEAD 78              /* the first symbol asked for to the burst's start: 12 of guard, the pulse's
+                                   centre 4 symbols on, less half a symbol: 77.5 samples */
+#define GATE_AT 8               /* the DSP's filter for the frequency lags its gate by this */
+#define GATE_ON  (TX_LEAD - 24 + GATE_AT)       /* its 1 ms ramp before the burst ... */
+#define GATE_OFF (TX_LEAD + 132 * SPS + GATE_AT)        /* ... and after it */
+#define CLK_OFF_MAX 6           /* 0.25 ms: the words were placed anew, or the clock jumped */
+static int rk;                  /* DMR_RPTX_* of this key-up */
+static int synced;
+static uint32_t wait_n;         /* samples to the start */
+static uint32_t run_n;          /* samples since */
+static uint32_t next_t;         /* the next sample's time */
+uint8_t dmr_tx_on[LINK_TX_PER];
+
+void dmr_tx_clock(uint32_t t)
+{
+    int32_t off = (int32_t)(t - next_t);
+
+    if (!rk || done)
+        return;
+    if (synced) {
+        if (off > CLK_OFF_MAX || off < -CLK_OFF_MAX)
+            done = 1;                   /* not one burst more: it could be in the other slot */
+        return;
+    }
+    next_t = t;
+    if (rk == DMR_RPTX_WAKE) {
+        wait_n = 240;                   /* anywhere: nobody else is on the channel */
+    } else {
+        uint32_t at;
+
+        if (ending || !dmr_rptx_slot(t + TX_LEAD + 48, &at)) {
+            done = 1;
+            return;
+        }
+        wait_n = at - TX_LEAD - t;
+    }
+    synced = 1;
+}
+
 static void queue_next(uint8_t *out)
 {
     if (!q_n) {
@@ -702,6 +778,14 @@ static void make_burst(void)
 
         dmr_full_lc_make(lc, DMR_MASK_TERMINATOR_LC, full);
         dmr_burst_data(burst, full, TX_CC, DMR_DT_TERMINATOR_LC, DMR_SYNC_MS_DATA);
+        term = 1;
+        return;
+    }
+    if (rk == DMR_RPTX_WAKE) {          /* the one burst: "repeater, start" */
+        uint8_t csbk[12];
+
+        dmr_rpt_wake_make(csbk, DMR_RPT_BS_ADDRESS, TX_SRC);
+        dmr_burst_data(burst, csbk, TX_CC, DMR_DT_CSBK, DMR_SYNC_MS_DATA);
         term = 1;
         return;
     }
@@ -792,6 +876,9 @@ static void dmr_tx_start(void)
     seq = 0;
     sym_i = 0;
     ending = done = term = 0;
+    rk = dv_feed ? DMR_RPTX_DIRECT : dmr_rptx_kind();
+    synced = 0;
+    wait_n = run_n = 0;
     make_burst();
     dmr_stats.tx_starts++;
 }
@@ -825,12 +912,43 @@ static void encode(int16_t mic)
     }
 }
 
+/* the same through a repeater */
+static int rpt_sample(int16_t mic, int16_t out[LINK_TX_PER])
+{
+    if (!ending && run_n && rk == DMR_RPTX_VOICE)
+        encode(mic);
+    if (ending && !run_n)
+        done = 1;                       /* let go before the first burst */
+    for (int i = 0; i < LINK_TX_PER; i++, next_t++) {
+        uint32_t p;
+        float hz;
+
+        out[i] = 0;
+        dmr_tx_on[i] = 0;
+        if (done || !synced)
+            continue;
+        if (wait_n) {
+            wait_n--;
+            continue;
+        }
+        p = run_n++ % (PERIOD * SPS);
+        hz = txmod_sample(&mod, next_symbol) * (32767.0f / LINK_DEV_FULL);
+        out[i] = (int16_t)(hz > 32767.0f ? 32767 : hz < -32767.0f ? -32767 : (int)hz);
+        dmr_tx_on[i] = p >= GATE_ON && p < GATE_OFF;
+        if (term && p == GATE_OFF + 30)
+            done = 1;                   /* the wake-up or the terminator is out, its ramp too */
+    }
+    return !done;
+}
+
 static int dmr_tx_sample(int16_t mic, int16_t out[LINK_TX_PER])
 {
     int a = mic < 0 ? -mic : mic;
 
     if (a > dmr_stats.tx_peak)
         dmr_stats.tx_peak = a;
+    if (rk)
+        return rpt_sample(mic, out);
     if (!ending)                        /* the audio after the end: not sent */
         encode(mic);
     for (int i = 0; i < LINK_TX_PER; i++) {

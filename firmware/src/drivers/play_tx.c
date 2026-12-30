@@ -149,7 +149,7 @@ void play_audio_start(void)
 /* n samples, each in a word tagged @tag (bits 15..8) followed by step - 1
  * frames of zeros: sound (tag 1, step 1), or a transmitter's frequency at
  * 48000 / step (tag 2, src/dsp/armlink.h) */
-static int put(const int16_t *s, int n, int step, uint32_t tag)
+static int put(const int16_t *s, const uint8_t *on, int n, int step, uint32_t tag)
 {
     static uint32_t last;
     int d = dma_index();
@@ -167,7 +167,7 @@ static int put(const int16_t *s, int n, int step, uint32_t tag)
     }
     w0 = wr;
     for (int i = 0; i < n; i++) {
-        uint32_t w = (uint32_t)(uint16_t)s[i] << 16 | tag << 8;
+        uint32_t w = (uint32_t)(uint16_t)s[i] << 16 | tag << 8 | (on && on[i] ? 1u : 0);
 
         ring[wr] = w;
         ring[wr + 1] = w;
@@ -185,12 +185,24 @@ static int put(const int16_t *s, int n, int step, uint32_t tag)
 
 int play_audio_put(const int16_t *s, int n)
 {
-    return put(s, n, 1, 1);
+    return put(s, 0, n, 1, 1);
 }
 
 int play_tx_put(const int16_t *s, int n, int step)
 {
-    return put(s, n, step, 2);
+    return put(s, 0, n, step, 2);
+}
+
+int play_tx_put_on(const int16_t *s, const uint8_t *on, int n, int step)
+{
+    return put(s, on, n, step, 2);
+}
+
+uint32_t play_ahead_words(void)
+{
+    int d = dma_index();
+
+    return !audio || d < 0 ? 0 : (wr - (uint32_t)d) & (RING - 1);
 }
 
 int play_ahead_ms(void)

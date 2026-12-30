@@ -27,6 +27,11 @@ int play_audio_put(const int16_t *s, int n);
  * sample in a word tagged 2, then step - 1 frames of zeros; as
  * play_audio_put() otherwise (after play_audio_start()) */
 int play_tx_put(const int16_t *s, int n, int step);
+/* the same, each sample with its carrier on (@on not 0) or off: the DSP
+ * obeys it only when told to (src/dsp/tx.h, 74 00 02 00) */
+int play_tx_put_on(const int16_t *s, const uint8_t *on, int n, int step);
+/* the words between the DMA and the next one put; 0 none */
+uint32_t play_ahead_words(void);
 /* how far ahead of the DMA the writer is, ms: the time what was put last
  * takes to reach the SHARC */
 int play_ahead_ms(void);
