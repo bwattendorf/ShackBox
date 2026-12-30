@@ -229,7 +229,7 @@ _SlNetAppHandleAsync_PingResponse: -
 irq_poll: _SlDrvRxIrqHandler
 web_ptt_config: nwp_random
 web_ptt_hello: nwp_random
-web_reads: ui_remote_input web_json
+web_reads: ui_remote_input web_json hc_feed_json hc_feed_space hc_feed_callers
 tci.c:meter: %ops
 tci.c:state: %ops
 tci_input: %ops

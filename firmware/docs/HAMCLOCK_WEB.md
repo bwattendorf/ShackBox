@@ -33,18 +33,33 @@ after 15 minutes and are gone after an hour. Your place is the GPS's fix,
 else the grid set in SET (FT8's grid); UTC is the GPS's time (without it
 the page uses the device's clock).
 
-Solar numbers, three ways:
+Beside the map (under it on a phone): the sun and geomagnetic numbers with
+NOAA's scales and their next days, a table of the bands by day and night
+(an **estimate** by ShackBox's own rule, `docs/HAMCLOCK_ENDPOINTS.md`, with
+what the radio really heard over it), the hotspot's callers, and the
+stations heard. Tap a station or a row for what the radio knows of it.
 
-1. **"NOAA from here"** on the page: the browser fetches SWPC itself (the
-   phone or PC needs internet). Shown on that browser only.
-2. **"Solar files to radio"** on the page: pick SWPC files saved on the
+The page asks one thing at a time, and again when the radio is busy with
+another browser. A wrong password, or Cancel, is asked again only by its
+"Log in" button.
+
+Solar numbers, four ways:
+
+1. **The WEATHER page** on the radio, over Wi-Fi: it saves what it fetched
+   in `\SHACKBOX\CONFIG\WEATHER.BIN`, read at start and when Wi-Fi is
+   switched on. The only one with NOAA's R/S/G scales.
+2. **"NOAA from here"** on the page: the phone or PC (it needs internet)
+   gets the five SWPC files below, every 30 minutes while the page is open,
+   and hands them to the radio. Every browser then sees the values. OFF
+   until pressed; remembered by that browser.
+3. **"Solar files to radio"** on the page: pick SWPC files saved on the
    phone or PC (the names as SWPC gives them:
    `noaa-planetary-k-index.json`, `f107_cm_flux.json`,
    `xrays-6-hour.json`, `daily-solar-indices.txt`,
    `daily-geomagnetic-indices.txt`); the page cuts a long one to its
    newest 16 kB and sends it. Every browser then sees the values. Kept
    until the radio restarts.
-3. **On the card**: copy the files to `\SHACKBOX\CONFIG` (else `\IC-705`)
+4. **On the card**: copy the files to `\SHACKBOX\CONFIG` (else `\IC-705`)
    under 8.3 names (the radio's FAT has no long names):
 
    | SWPC file | Name on the card |
@@ -71,6 +86,8 @@ Values over two days old are marked "old" on the page.
 | `GET /hamclock` (or `/hamclock.html`) | the page (`src/wifi/hamclock_page.html`, in APP.BIN); open to anyone, as the other pages |
 | `GET /hamclock.js` | its script (`src/wifi/hamclock.js`, the library's file as it is) |
 | `GET /hamclock/feed.json?p=PW` | the feed (`app/hc_feed.c`: `sbx_hamclock_json_in` into an 8 kB buffer from the heap, the head and about 55 stations; the newest kept when more do not fit, never half a record); `503` while another connection is being sent one, or when the heap had no room for the stations (the page asks again in 5 s) |
+| `GET /hamclock/space.json` | the solar and propagation panel (`hc_feed_space`), at most 1536 bytes; asked once a minute |
+| `GET /hamclock/hotspot.json` | the hotspot: on, its default network's mode, talk group or room, and at most 16 callers of the last hour (`hc_feed_callers`) |
 | `GET /hamclock/station.json?c=CALL&g=GRID` | the station page's rows for a call (docs/LOOKUPS.md), `g` the grid it sent if any: `whole` 0 while the card is still being read (asked again in 0.5 s); `400` if it is not a callsign; `503` when busy. The hotspot page asks it too |
 | `GET /hamclock/world.map?p=PW` | `WORLD.MAP`'s bytes (`\SHACKBOX\MAPS`, else `\IC-705`; the CLOCK page's map), read by the remote task (the card's owner) when first asked; the request waits for it (at most 20 s); `404` if there is none (the page then draws a plain sea) |
 | `POST /hamclock/solar?k=KIND&p=PW` | an SWPC file (`KIND` `kp`, `f107`, `xray`, `dsolar`, `dgeomag`), at most 16384 bytes, the body taken into the heap as it comes: `204`, `400` if it does not read, `413` if longer, `503` when the heap had no room for the stations |
@@ -107,11 +124,16 @@ curl --data-binary @noaa-planetary-k-index.json "http://<radio>/hamclock/solar?k
 - `app/hc_card.c` (`hc_card.h`): WORLD.MAP for the page (kept in the heap
   while browsers ask, given back 2 minutes after the last), and the SWPC
   files on the card.
-- `src/wifi/hamclock_page.html` is the library's `web/hamclock.html` with
-  two additions: the console password on the radio's own requests, and
-  "Solar files to radio". `src/wifi/hamclock.js` is the library's file
-  unchanged. Keep them in step with the library (the library's page has
-  neither addition yet).
+- The WEATHER page's record is read by the remote task with the solar files
+  (`hc_card.c`), and only its space weather kept, in the library's memory
+  (`sbx_hamclock_space_rec_in`). Reading the whole record took 11 kB of
+  stack on the radio, more than the task has (the build's stack check
+  refused it), so only its last 81 bytes are read (`cache::load_space`).
+- `world_feed.c` hands over the hotspot's line once a second and its callers
+  as it puts them on the CLOCK page's map.
+- `src/wifi/hamclock_page.html` and `src/wifi/hamclock.js` are the library's
+  `web/hamclock.html` and `web/hamclock.js`, byte for byte
+  (`web/test/hamclock.test.js` checks): change those, then copy.
 
 RAM: about 150 bytes of ours; from the heap, while Wi-Fi is on, the
 library's state (96 stations, the solar values and 16 hotspot callers,
@@ -160,6 +182,12 @@ and 3). SWPC data are US Government public domain; the page credits
 - Not host-tested: web.c's new requests (SimpleLink sockets); only built
   for the ARM. Check them on the radio (below).
 
+- `node web/test/hamclock_shots.js` opens the page in a real browser: on
+  the example data, with nothing known, with broken answers, and against a
+  server that behaves as the radio's (closed until the login, one buffer,
+  busy at times): one request at a time, one question for the password,
+  nothing outside the radio unless "NOAA from here" is pressed.
+
 ## Radio checks for Bruce
 
 Receive only; nothing here keys the radio.
@@ -183,9 +211,13 @@ Receive only; nothing here keys the radio.
    above), restart: the Solar line shows Kp, SFI, X-ray. Then on a phone,
    "Solar files to radio" with fresh SWPC files: the values change on a
    second browser too.
-8. Leave the page open 30 minutes on a phone and a PC at once: no `radio
+8. WEATHER opened once on Wi-Fi, then the page: the scales (R, S, G) and
+   their next days show. "NOAA from here" on a phone with internet: "solar
+   files given to the radio", the bands no longer "?". The hotspot linked:
+   its line and its callers, a diamond each on the map.
+9. Leave the page open 30 minutes on a phone and a PC at once: no `radio
    not answering`, the radio's own screen keeps up, and the log (`log`)
    has no `hamclock` W lines and no "no room" lines; opening a heavy page
    (SSTV, WSPR) afterwards still works.
-9. Note anything slow on the radio's own screen while the page is open
+10. Note anything slow on the radio's own screen while the page is open
    (the feed is built once per poll, every 5 s per browser).

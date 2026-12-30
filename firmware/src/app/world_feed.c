@@ -262,6 +262,28 @@ static void ids_poll_list(uint32_t now)
     n_pending = k;
 }
 
+/* the hotspot's line on the HamClock web page: running, its default
+ * network's mode, talk group or room */
+static void hs_to_web(int on)
+{
+    struct hotspot_nets n;
+    char room[HC_ROOM] = "";
+
+    hotspot_nets_get(&n);
+    for (int i = 0; on && i < n.count && i < 3; i++) {
+        const struct hotspot_net *l = &n.l[i];
+        int mode = hs_net_mode(l->net);
+
+        if (!l->is_default || mode < 0)
+            continue;
+        if (mode != HSM_DMR)            /* DMR's is its time slot */
+            lv_snprintf(room, sizeof room, l->mod >= 'A' && l->mod <= 'Z' ? "%s %c" : "%s", l->ref, l->mod);
+        hc_feed_hotspot(1, hs_mode_name(mode), l->tg, room);
+        return;
+    }
+    hc_feed_hotspot(on, 0, 0, 0);
+}
+
 /* the hotspot's stations (hs_net.h, DMR / YSF / M17 networks): each heard
  * one placed best first (its own place, STATIONS.CSV, LOOKUP.CSV, its
  * prefix: hs_pos.h) with its talk group or room and RF or NET, fading by
@@ -273,11 +295,15 @@ static void hs_poll(void)
     static uint32_t seen, at;
     struct hs_status st;
     uint32_t now = world_feed_now();
+    int web;
 
     if (now == at)
         return;
     at = now;
     hotspot_status(&st);
+    web = hc_feed_lent();               /* a browser may be looking */
+    if (web)
+        hs_to_web(st.started && st.link_on);
     if (!st.started)
         return;
     hs_card_request();
@@ -287,6 +313,15 @@ static void hs_poll(void)
     hs_net_heard(&h);
     hs_pos_fill(&h, hs_card_stations(), hs_card_cache());
     hs_pos_to_map(&h, &list);
+    for (int i = web ? h.n - 1 : -1; i >= 0; i--) {     /* oldest first, as the map */
+        const struct hs_heard *e = &h.h[i];
+
+        if (e->call[0] && now - e->last_s < HC_EXPIRE_S)
+            hc_feed_caller(e->call, hs_mode_name(e->mode), e->side == HS_SIDE_NET, e->group ? e->dst : 0, e->room,
+                           e->pos_src == HSP_NONE ? SBX_HC_NO_PLACE :
+                           e->pos_src == HSP_PREFIX ? SBX_HC_AT_PREFIX : SBX_HC_AT_POS, e->lat_e6, e->lon_e6,
+                           e->last_s);
+    }
 }
 
 void world_feed_poll(void)

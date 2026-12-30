@@ -167,4 +167,9 @@ if (process.argv[2]) {
   assert.strictEqual(px(-85.5, 0.5), 2, 'Antarctica is polar land');
   console.log('WORLD.MAP ok:', w.palette.length, 'colours');
 }
+// --- the radio serves these very files ------------------------------------
+for (const [a, b] of [['hamclock.html', 'hamclock_page.html'], ['hamclock.js', 'hamclock.js']]) {
+  const read = (...p) => fs.readFileSync(require('path').join(__dirname, ...p));
+  assert(read('..', a).equals(read('..', '..', 'firmware', 'src', 'wifi', b)), 'web/' + a + ' and firmware/src/wifi/' + b + ' are the same');
+}
 console.log('hamclock ok');

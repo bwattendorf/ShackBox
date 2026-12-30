@@ -13,6 +13,7 @@
 #include "hc_card.h"
 #include "hc_feed.h"
 
+#define KIND_WX     0                   /* not one of SBX_HC_*: the WEATHER page's record */
 #define MAP_RETRY_S 30                  /* a map not had: asked again after this */
 
 /* WORLD.MAP: the remote task makes and frees map[]; the Wi-Fi task holds it */
@@ -31,6 +32,7 @@ static const struct {
     { SDP_HC_XRAY, SBX_HC_XRAY_JSON },
     { SDP_HC_DSOLAR, SBX_HC_DAILY_SOLAR },
     { SDP_HC_DGEOMAG, SBX_HC_DAILY_GEOMAG },
+    { WEATHER_FILE, KIND_WX },
 };
 static struct {
     uint32_t cluster, size;             /* as last read; 0 0 not read */
@@ -216,7 +218,9 @@ static int solar_read(int f, uint32_t cluster, uint32_t size)
         return -1;
     }
     len = hc_solar_trim(files[f].kind, buf, n, off, size, &start);
-    got = len > 0 ? hc_feed_solar(files[f].kind, buf + start, (uint32_t)len) : -1;
+    got = len <= 0 ? -1 :
+          files[f].kind == KIND_WX ? hc_feed_wx(buf + start, (uint32_t)len) :
+          hc_feed_solar(files[f].kind, buf + start, (uint32_t)len);
     if (!got) {
         solar_reads++;
         LOGI("%s: solar values read", files[f].name);

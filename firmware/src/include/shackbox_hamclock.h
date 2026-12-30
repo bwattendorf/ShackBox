@@ -135,11 +135,17 @@ int  sbx_hamclock_hotspot_json_in(void *work, uint32_t now, int on, const char *
  * X-ray, NOAA R/S/G now and the next days, ages, source, a reason when
  * there is no fresh data, and the band-condition ESTIMATE (day/night).
  * Length (whole JSON; SBX_HC_SPACE_MAX is always enough), 0 if it does
- * not fit, -1 for NULL out. Uses about 4 KB of stack. */
+ * not fit, -1 for NULL out. */
 #define SBX_HC_SPACE_MAX 1536
 int  sbx_hamclock_space_json_in(void *work, const uint8_t *rec, uint32_t rec_len,
                                 uint32_t utc, uint32_t now, int wx_why, char *out,
                                 uint32_t cap);
+/* The same in two steps, so the web task need not hold the record: its
+ * space weather kept in work by the task that reads the card (0, or -1 not
+ * sound: what was kept stays), then the document from it, as above. */
+int  sbx_hamclock_space_rec_in(void *work, const uint8_t *rec, uint32_t rec_len);
+int  sbx_hamclock_space_kept_json_in(void *work, uint32_t utc, uint32_t now, int wx_why,
+                                     char *out, uint32_t cap);
 
 #ifdef __cplusplus
 }

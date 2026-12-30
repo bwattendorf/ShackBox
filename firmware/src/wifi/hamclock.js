@@ -124,14 +124,118 @@
   }
 
   var SRC_COLOUR = { FT8: '#4aa3ff', FT4: '#3fd0d0', WSPR: '#e070e0', APRS: '#6fdc6f', DV: '#ffa040' };
+  var HOTSPOT_COLOUR = '#ff6f9f';
   var EXPIRE = 3600, FADE = 900;
+  // How strongly to draw something by its age: the radio's "fade" (percent,
+  // crates/hamclock/src/fade.rs) when it sent one, else the same rule here
+  // (full for 15 minutes, to a quarter at an hour); null once an hour old.
+  function fadeAlpha(s) {
+    if (!s || !(s.age >= 0) || s.age >= EXPIRE) return null;
+    if (typeof s.fade === 'number' && s.fade >= 0 && s.fade <= 100) return s.fade / 100;
+    return s.age <= FADE ? 1 : 1 - 0.75 * (s.age - FADE) / (EXPIRE - FADE);
+  }
   // How to draw a station: colour by source, shape by how its place is
   // known (pos: filled dot, grid: filled square, prefix: hollow ring),
   // fading after 15 minutes to a quarter at an hour, then not drawn.
   function stationStyle(s) {
-    if (!(s.age >= 0) || s.age >= EXPIRE) return null;
-    var a = s.age <= FADE ? 1 : 1 - 0.75 * (s.age - FADE) / (EXPIRE - FADE);
+    var a = fadeAlpha(s);
+    if (a == null) return null;
     return { colour: SRC_COLOUR[s.src] || '#ccc', shape: s.fix === 'pos' ? 'dot' : s.fix === 'prefix' ? 'ring' : 'square', alpha: a };
+  }
+  // A hotspot caller on the map: a diamond (hollow when the place is only
+  // approximate); null when it has no place or is gone.
+  function callerStyle(c) {
+    var a = fadeAlpha(c);
+    if (a == null || typeof c.lat !== 'number' || typeof c.lon !== 'number') return null;
+    return { colour: HOTSPOT_COLOUR, shape: c.approx ? 'diamond-ring' : 'diamond', alpha: a };
+  }
+
+  // --- the radio's documents (docs/HAMCLOCK_ENDPOINTS.md) -------------
+  // Each must be an object of version 1 with its list; anything else is
+  // refused (the page then shows "no data" for that part, never junk).
+  var LISTS = { feed: 'stations', hotspot: 'callers', space: 'bands' };
+  function checkDoc(j, kind) {
+    if (!j || typeof j !== 'object' || Array.isArray(j) || j.v !== 1) throw new Error(kind + ': not a version 1 document');
+    var k = LISTS[kind];
+    if (kind === 'space') {
+      if (!j.bands || !Array.isArray(j.bands.groups)) throw new Error('space: no band groups');
+    } else if (!Array.isArray(j[k])) throw new Error(kind + ': no ' + k);
+    return j;
+  }
+  function parseDoc(text, kind) { return checkDoc(JSON.parse(text), kind); }
+
+  // Polling with back-off: the normal period while the radio answers,
+  // doubling with each failure in a row up to 5 minutes.
+  function nextDelay(base, fails) {
+    return Math.min(300000, base * Math.pow(2, Math.min(Math.max(fails | 0, 0), 8)));
+  }
+
+  // Is it day (the sun above the horizon) at a place at a time; null
+  // without a place.
+  function isDayAt(own, ms) {
+    if (!own || typeof own.lat !== 'number' || typeof own.lon !== 'number') return null;
+    return sinElev(own.lat, own.lon, sunAt(ms)) > 0;
+  }
+
+  // Band conditions: a cell's text and class. The estimate's words, or
+  // "Heard" when a decoder heard stations on those bands lately (shown in
+  // the column for the time of day it is now at the operator's position).
+  var COND = {
+    good: { text: 'Good', cls: 'good' }, fair: { text: 'Fair', cls: 'fair' }, poor: { text: 'Poor', cls: 'poor' },
+    unknown: { text: '?', cls: 'unknown' }
+  };
+  function condCell(v) { return COND[v] || COND.unknown; }
+  function bandRows(space, isDay) {
+    var gs = (space && space.bands && space.bands.groups) || [];
+    return gs.map(function (g) {
+      var row = { band: String(g.band || ''), day: condCell(g.day), night: condCell(g.night), now: isDay === true ? 'day' : isDay === false ? 'night' : null,
+        heard: g.heard > 0 ? g.heard : 0, heardAge: g.heard > 0 && g.heard_age >= 0 ? g.heard_age : null };
+      if (row.heard && row.now) row[row.now] = { text: 'Heard', cls: 'heard' };
+      return row;
+    });
+  }
+
+  // Solar panel tiles: value text and a level in words (and a class for
+  // the colour), marked old when the value is more than a day (flux: three
+  // days) behind the radio's UTC.
+  function level(k, v) {
+    if (k === 'sfi') return v >= 150 ? ['high', 'good'] : v >= 90 ? ['moderate', 'fair'] : ['low', 'poor'];
+    if (k === 'kp') return v >= 5 ? ['storm', 'poor'] : v >= 4 ? ['active', 'fair'] : ['quiet', 'good'];
+    if (k === 'a') return v >= 30 ? ['storm', 'poor'] : v >= 16 ? ['active', 'fair'] : v >= 8 ? ['unsettled', 'fair'] : ['quiet', 'good'];
+    if (k === 'scale') return v >= 3 ? ['strong', 'poor'] : v >= 1 ? ['minor', 'fair'] : ['none', 'good'];
+    return ['', ''];
+  }
+  function solarTiles(sp, nowSec) {
+    var out = [];
+    if (!sp) return out;
+    var old = function (t, max) { return !!(t && nowSec && nowSec - t > max); };
+    if (typeof sp.sfi === 'number') out.push({ k: 'SFI', v: String(Math.round(sp.sfi)), lvl: level('sfi', sp.sfi), old: old(sp.sfi_t, 3 * 86400) });
+    if (typeof sp.kp === 'number') out.push({ k: 'Kp', v: sp.kp.toFixed(1), lvl: level('kp', sp.kp), old: old(sp.kp_t, 86400) });
+    if (typeof sp.a === 'number') out.push({ k: 'A', v: String(sp.a), lvl: level('a', sp.a), old: old(sp.a_t, 86400) });
+    if (typeof sp.ssn === 'number') out.push({ k: 'SSN', v: String(sp.ssn), lvl: ['', ''], old: old(sp.ssn_t, 3 * 86400) });
+    if (typeof sp.xray === 'string' && /^[ABCMX]\d+\.\d$/.test(sp.xray)) out.push({ k: 'X-ray', v: sp.xray, lvl: ['', ''], old: old(sp.xray_t, 86400) });
+    var sc = sp.scales;
+    if (sc) ['r', 's', 'g'].forEach(function (x) {
+      if (typeof sc[x] === 'number') out.push({ k: x.toUpperCase(), v: x.toUpperCase() + sc[x], lvl: level('scale', sc[x]), old: old(sc.t, 86400) });
+    });
+    return out;
+  }
+  // The line under the tiles: why there is no (fresh) data, else where it
+  // came from and how old it is.
+  function spaceLine(sp) {
+    if (!sp) return { text: 'No space weather from the radio', warn: true };
+    if (sp.why_text) return { text: String(sp.why_text) + (sp.ok && sp.age >= 0 ? ' (data ' + fmtAge(sp.age) + ' old)' : ''), warn: true };
+    return { text: 'NOAA SWPC' + (sp.age >= 0 ? ', fetched ' + fmtAge(sp.age) + ' ago' : ''), warn: false };
+  }
+
+  // Hotspot list rows, newest first as sent, gone ones left out.
+  function hotspotRows(h) {
+    return ((h && h.callers) || []).filter(function (c) { return fadeAlpha(c) != null; }).map(function (c) {
+      var where = c.tg ? 'TG ' + c.tg : c.room ? String(c.room) : '';
+      var place = c.grid ? c.grid : c.fix === 'prefix' ? '(prefix)' : typeof c.lat === 'number' ? '' : '-';
+      return { call: String(c.call), mode: String(c.mode || ''), dir: c.dir === 'rf' ? 'RF' : 'Net', where: where, place: place,
+        approx: !!c.approx, age: c.age, alpha: fadeAlpha(c) };
+    });
   }
 
   function fmtAge(s) {
@@ -200,7 +304,9 @@
   var api = {
     parseWorldMap: parseWorldMap, crc32: crc32, sunAt: sunAt, sinElev: sinElev, nightAlpha: nightAlpha,
     inGreyLine: inGreyLine, fitRect: fitRect, project: project, greatCircle: greatCircle,
-    stationStyle: stationStyle, fmtAge: fmtAge, tagMs: tagMs, kpLatest: kpLatest, f107Latest: f107Latest,
+    stationStyle: stationStyle, fadeAlpha: fadeAlpha, callerStyle: callerStyle, checkDoc: checkDoc, parseDoc: parseDoc,
+    nextDelay: nextDelay, isDayAt: isDayAt, bandRows: bandRows, condCell: condCell, solarTiles: solarTiles, spaceLine: spaceLine,
+    hotspotRows: hotspotRows, HOTSPOT_COLOUR: HOTSPOT_COLOUR, fmtAge: fmtAge, tagMs: tagMs, kpLatest: kpLatest, f107Latest: f107Latest,
     xrayClass: xrayClass, xrayLatest: xrayLatest, SRC_COLOUR: SRC_COLOUR, EXPIRE: EXPIRE, NIGHT: NIGHT
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.hamclock = api;

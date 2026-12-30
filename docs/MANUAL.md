@@ -1274,6 +1274,26 @@ data is sent. It refuses requests made by other web sites (a page you
 visit cannot drive the radio) and gives each open page its own random
 token. A PTT key can be added (see [Web PTT](#web-ptt)).
 
+#### HamClock in your browser
+
+**HamClock** in the web page's top bar (`/hamclock`) is a full-screen map on
+your phone, tablet or PC: day and night, the grey line, your place, and the
+stations the radio decodes (FT8, FT4, WSPR, APRS, digital voice). The radio
+only sends the data, so its own screen stays free. Beside the map:
+
+- **Sun and geomagnetic**: SFI, Kp, A, sunspots, X-ray, and NOAA's radio
+  blackout (R), radiation storm (S) and geomagnetic storm (G) scales.
+- **Bands**: good, fair or poor by day and night. This is an estimate from
+  those numbers, not a forecast; "Heard" means the radio decoded stations
+  there in the last 30 minutes.
+- **Hotspot**: what it is linked to and who was heard on it.
+- **Stations heard**: tap one, there or on the map, for its page.
+
+The numbers come from the radio's WEATHER page once it has been opened on
+Wi-Fi. Or press **NOAA from here**: your phone or PC gets NOAA's public files
+itself, every 30 minutes while the page is open, and hands them to the radio.
+It is OFF until you press it.
+
 ### The station page
 
 `http://ic705.local/station`, or **Station** in the web page's top bar, shows

@@ -78,6 +78,88 @@ async function run(name, routes, sizes, check) {
   }
 }
 
+// As the radio's web server is: closed until POST /login (its cookie), one
+// buffer (a second request meanwhile is refused), busy at times (503). The
+// page must log in once, ask one thing at a time, show a station's page,
+// and hand NOAA's files over only when told to.
+async function asRadio() {
+  const docs = { '/hamclock/feed.json': json('hamclock_feed.json'), '/hamclock/space.json': json('hamclock_space.json'),
+    '/hamclock/hotspot.json': json('hamclock_hotspot.json'), '/hamclock/world.map': base['/hamclock/world.map'] };
+  let at = 0, most = 0, busy = 2, logins = 0;
+  const posts = [], calls = [];
+  const srv = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x');
+    const say = (code, type, body, more) => { res.writeHead(code, Object.assign({ 'Content-Type': type || 'text/plain' }, more)); res.end(body); };
+    if (u.pathname === '/hamclock' || u.pathname === '/hamclock.js') return say(200, base[u.pathname][0], base[u.pathname][1]);
+    let body = '';
+    most = Math.max(most, ++at);
+    res.on('finish', () => at--);
+    req.on('data', (d) => { body += d; });
+    req.on('end', () => setTimeout(() => {
+      if (u.pathname === '/login') {
+        logins++;
+        return body === 'made-up' ? say(204, null, undefined, { 'Set-Cookie': 'sbx=1; Path=/' }) : say(403);
+      }
+      if (!/sbx=1/.test(req.headers.cookie || '')) return say(403);
+      if (busy > 0) { busy--; return say(503); }
+      if (u.pathname === '/hamclock/solar') { posts.push([u.searchParams.get('k'), body]); return say(204); }
+      if (u.pathname === '/hamclock/station.json') {
+        calls.push(u.searchParams.get('c'));
+        return say(200, 'application/json', JSON.stringify({ whole: calls.length > 1 ? 1 : 0, rows: [['Name', 'Made Up', 'IDS.BIN']] }));
+      }
+      const d = docs[u.pathname];
+      return d ? say(200, d[0], d[1]) : say(404);
+    }, 20));
+  });
+  await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
+  const origin = 'http://127.0.0.1:' + srv.address().port, browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+    const errors = [], outside = [], answers = ['wrong', 'made-up'];
+    let asked = 0;
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('dialog', (d) => { asked++; d.accept(answers.shift() || ''); });
+    await page.route('https://services.swpc.noaa.gov/**', (r) => {
+      outside.push(r.request().url());
+      const f = r.request().url();
+      const rows = Array.from({ length: 720 }, (_, i) => ({ time_tag: '2026-12-18T00:00:00Z', satellite: 18, flux: 1.5e-7, n: i, energy: i % 2 ? '0.1-0.8nm' : '0.05-0.4nm' }));
+      r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, body: f.endsWith('.json') ? JSON.stringify(rows) : '2026 12 18 142 96\n' });
+    });
+    const t = (sel) => page.$eval(sel, (e) => e.textContent);
+    await page.goto(origin + '/hamclock');
+    await page.waitForTimeout(1500);
+    assert.strictEqual(asked, 1, 'a wrong password: asked once, not at every poll');
+    assert.match(await t('#status'), /password not taken/);
+    await page.click('#login');
+    await page.waitForTimeout(3500);
+    assert.strictEqual(asked, 2);
+    assert.strictEqual(logins, 2);
+    assert.match(await t('#tiles'), /SFI.*142/);
+    assert.match(await t('#hstate'), /on, DMR, TG 3100/);
+    assert.match(await t('#list'), /N0CALL-9/);
+    assert.strictEqual(await page.$eval('#login', (e) => getComputedStyle(e).display), 'none');
+    assert.deepStrictEqual(outside, [], 'nothing outside the radio by itself');
+    // A station from the list: the radio's own page for it, asked until whole.
+    await page.click('#list tr:nth-child(2)');
+    await page.waitForTimeout(1500);
+    assert.match(await t('#info'), /N0CALL-9[^]*Name: Made Up/);
+    assert.deepStrictEqual(calls, ['N0CALL-9', 'N0CALL-9']);
+    // NOAA from here: its five files, each no longer than the radio takes.
+    await page.click('#noaa');
+    await page.waitForTimeout(2500);
+    assert.strictEqual(outside.length, 5);
+    assert.deepStrictEqual(posts.map((p) => p[0]), ['kp', 'f107', 'xray', 'dsolar', 'dgeomag']);
+    posts.forEach((p) => assert(p[1].length > 0 && p[1].length <= 16000, p[0] + ': ' + p[1].length));
+    assert(JSON.parse(posts[2][1]).pop().n === 719, 'the newest X-ray record kept');
+    assert.strictEqual(most, 1, 'one request at a time');
+    assert.deepStrictEqual(errors, []);
+    if (out) await page.screenshot({ path: path.join(out, 'hamclock-radio-1366x768.png') });
+  } finally {
+    await browser.close();
+    srv.close();
+  }
+}
+
 (async () => {
   const sizes = [[380, 800], [1366, 768]];
   await run('hamclock', {
@@ -119,5 +201,6 @@ async function run(name, routes, sizes, check) {
     assert.match(await t('#sline'), /not answering/);
     assert.match(await t('#list'), /No stations/);
   });
+  await asRadio();
   console.log('hamclock screenshots ok' + (out ? ' -> ' + out : ''));
 })().catch((e) => { console.error(e); process.exit(1); });

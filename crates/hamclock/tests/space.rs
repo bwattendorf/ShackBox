@@ -253,6 +253,15 @@ fn no_data_says_why() {
     // Old data: still shown, with "stale" (or the network's reason).
     let (mut sp, _) = sample();
     sp.fetched = Some(UTC - STALE_AFTER - 1);
+    // Not while SWPC files handed over since bring fresh values.
+    sp.solar.kp_x100 = Some(At {
+        v: 200,
+        t: UTC - 3600,
+    });
+    assert_eq!(j(&sp).get("why"), None);
+    let old = UTC - STALE_AFTER - 1;
+    sp.solar.kp_x100 = sp.solar.kp_x100.map(|v| At { t: old, ..v });
+    sp.solar.xray = sp.solar.xray.map(|v| At { t: old, ..v });
     let s = j(&sp);
     assert_eq!((s.get("ok"), s.n("why")), (Some(&J::Bool(true)), "8"));
     assert_eq!(s.n("sfi"), "142.0");

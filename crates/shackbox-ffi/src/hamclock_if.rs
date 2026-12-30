@@ -29,6 +29,8 @@ struct State {
     spots: Spots<MAX_SPOTS>,
     solar: Solar,
     callers: Callers<MAX_CALLERS>,
+    /// The WEATHER record's space weather (`sbx_hamclock_space_rec_in`).
+    wx: Space,
 }
 
 const TAG: u32 = 0x4843_4b31; // "HCK1"
@@ -69,6 +71,7 @@ pub unsafe extern "C" fn sbx_hamclock_work_init(mem: *mut c_void, len: u32) -> c
             core::ptr::addr_of_mut!((*p).spots).write(Spots::new());
             core::ptr::addr_of_mut!((*p).solar).write(Solar::new());
             core::ptr::addr_of_mut!((*p).callers).write(Callers::new());
+            core::ptr::addr_of_mut!((*p).wx).write(Space::default());
         })
     }
 }
@@ -535,38 +538,42 @@ pub unsafe extern "C" fn sbx_hamclock_hotspot_json_in(
     c_int::try_from(hotspot::hotspot_json(&h, &st.callers, dst)).unwrap_or(0)
 }
 
-/// The panel's space weather from a WEATHER cache record (the bytes
-/// `sbx_wx_cache_save` writes, or WEATHER.BIN as read from the card),
-/// merged with any SWPC files given to `sbx_hamclock_solar_file_in` (the
-/// newer value wins). A record that is missing or not sound gives none.
-fn space_from(st: &State, rec: Option<&[u8]>, wx_why: c_int) -> Space {
+/// The space weather of a WEATHER cache record (the bytes
+/// `sbx_wx_cache_save` writes, or WEATHER.BIN as read from the card).
+/// `None`: not sound. Only that part is read, so with little stack.
+#[inline(never)]
+fn record_space(rec: &[u8]) -> Option<Space> {
     let mut sp = Space::default();
-    if let Some(wx) = rec.and_then(weather::cache::load) {
-        let s = wx.space;
-        sp.solar = s.solar;
-        if let Some(sc) = s.scales {
-            let now = sc.now();
-            sp.scales = Some(ScalesNow {
-                t: now.t,
-                r: now.r,
-                s: now.s,
-                g: now.g,
-            });
-            for (d, src) in sp.days.iter_mut().zip(sc.days.iter().skip(1)) {
-                // A day the file did not give is all default: leave it out.
-                if src.t != 0 {
-                    *d = Some(ScaleDay {
-                        t: src.t,
-                        r_minor_pct: src.r_minor_pct,
-                        r_major_pct: src.r_major_pct,
-                        s_pct: src.s_pct,
-                        g: src.g,
-                    });
-                }
+    let (s, at) = weather::cache::load_space(rec)?;
+    sp.solar = s.solar;
+    if let Some(sc) = s.scales {
+        let now = sc.now();
+        sp.scales = Some(ScalesNow {
+            t: now.t,
+            r: now.r,
+            s: now.s,
+            g: now.g,
+        });
+        for (d, src) in sp.days.iter_mut().zip(sc.days.iter().skip(1)) {
+            // A day the file did not give is all default: leave it out.
+            if src.t != 0 {
+                *d = Some(ScaleDay {
+                    t: src.t,
+                    r_minor_pct: src.r_minor_pct,
+                    r_major_pct: src.r_major_pct,
+                    s_pct: src.s_pct,
+                    g: src.g,
+                });
             }
         }
-        sp.fetched = (wx.space_at != 0).then_some(wx.space_at);
     }
+    sp.fetched = (at != 0).then_some(at);
+    Some(sp)
+}
+
+/// `sp` merged with any SWPC files given to `sbx_hamclock_solar_file_in`
+/// (the newer value wins), and why there is none.
+fn with_files(st: &State, mut sp: Space, wx_why: c_int) -> Space {
     sp.solar.merge(&st.solar);
     // The WEATHER page's reason (SBX_WX_WHY_*), where it applies to NOAA:
     // the position and NWS-coverage reasons do not.
@@ -583,6 +590,68 @@ fn space_from(st: &State, rec: Option<&[u8]>, wx_why: c_int) -> Space {
     sp
 }
 
+/// The space weather of a WEATHER cache record kept in the work area, for
+/// `sbx_hamclock_space_kept_json_in`: so the task that has the record
+/// need not be the one that
+/// answers the browser. 0; -1 if the record is not sound (what was kept
+/// stays); `SBX_HC_BAD_WORK`.
+///
+/// # Safety
+/// `work` as for `sbx_hamclock_work_done`; `rec` is NULL or points to
+/// `rec_len` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_hamclock_space_rec_in(
+    work: *mut c_void,
+    rec: *const u8,
+    rec_len: u32,
+) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(st) = (unsafe { g(work) }) else {
+        return SBX_HC_BAD_WORK;
+    };
+    if rec.is_null() || rec_len == 0 {
+        return -1;
+    }
+    // SAFETY: the caller's bytes (see above).
+    match record_space(unsafe { core::slice::from_raw_parts(rec, rec_len as usize) }) {
+        Some(sp) => {
+            st.wx = sp;
+            0
+        }
+        None => -1,
+    }
+}
+
+/// `sbx_hamclock_space_json_in` on the record kept by
+/// `sbx_hamclock_space_rec_in` (none yet: the SWPC files alone), with
+/// little stack.
+///
+/// # Safety
+/// `work` as for `sbx_hamclock_work_done`; `out` is NULL or points to
+/// `cap` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_hamclock_space_kept_json_in(
+    work: *mut c_void,
+    utc: u32,
+    now: u32,
+    wx_why: c_int,
+    out: *mut c_char,
+    cap: u32,
+) -> c_int {
+    // SAFETY: as the caller promises.
+    let Some(st) = (unsafe { g(work) }) else {
+        return SBX_HC_BAD_WORK;
+    };
+    if out.is_null() {
+        return -1;
+    }
+    // SAFETY: the caller's bytes (see above).
+    let dst = unsafe { core::slice::from_raw_parts_mut(out as *mut u8, cap as usize) };
+    let sp = with_files(st, st.wx, wx_why);
+    let heard = bands::heard(&st.spots, now);
+    c_int::try_from(space::space_json(&sp, &heard, utc, dst)).unwrap_or(0)
+}
+
 /// The solar and propagation panel (`/hamclock/space.json`) into `out`:
 /// SFI, Kp, A, sunspot number, X-ray class, NOAA R/S/G now and the next
 /// days, their ages and source, the reason when there is no (fresh) data,
@@ -595,8 +664,6 @@ fn space_from(st: &State, rec: Option<&[u8]>, wx_why: c_int) -> Space {
 /// Returns the length (not NUL-terminated, always whole JSON; 1536 bytes
 /// are always enough), 0 if it does not fit, -1 for a NULL buffer, or
 /// `SBX_HC_BAD_WORK`.
-///
-/// About 4 KB of stack while the record is read.
 ///
 /// # Safety
 /// `work` as for `sbx_hamclock_work_done`; `rec` is NULL or points to
@@ -627,7 +694,7 @@ pub unsafe extern "C" fn sbx_hamclock_space_json_in(
             core::slice::from_raw_parts_mut(out as *mut u8, cap as usize),
         )
     };
-    let sp = space_from(st, rec, wx_why);
+    let sp = with_files(st, rec.and_then(record_space).unwrap_or_default(), wx_why);
     let heard = bands::heard(&st.spots, now);
     c_int::try_from(space::space_json(&sp, &heard, utc, dst)).unwrap_or(0)
 }
@@ -891,6 +958,57 @@ mod tests {
         let n = unsafe { sbx_hamclock_space_json_in(w, p, l, utc, now, why, b.as_mut_ptr(), 1536) };
         assert!(n > 0, "{n}");
         String::from_utf8(b[..n as usize].iter().map(|&c| c as u8).collect()).unwrap()
+    }
+
+    #[test]
+    fn a_kept_record_answers_as_the_record_itself() {
+        let mut wk = Work::new();
+        let w = wk.p();
+        const UTC: u32 = 1_797_600_000;
+        let mut wx = weather::Weather::new();
+        wx.space.solar.sfi_x10 = Some(solar::At {
+            v: 1420,
+            t: UTC - 3600,
+        });
+        wx.space_at = UTC - 300;
+        let mut rec = vec![0u8; weather::cache::SIZE];
+        assert!(weather::cache::save(&wx, &mut rec).is_some());
+        let kept = |w| {
+            let mut b = vec![0 as c_char; 1536];
+            let n =
+                unsafe { sbx_hamclock_space_kept_json_in(w, UTC, 1000, 0, b.as_mut_ptr(), 1536) };
+            assert!(n > 0, "{n}");
+            String::from_utf8(b[..n as usize].iter().map(|&c| c as u8).collect()).unwrap()
+        };
+        assert_eq!(kept(w), space(w, None, UTC, 1000, 0));
+        assert!(kept(w).contains("\"ok\":false"));
+        let keep =
+            |w, r: &[u8]| unsafe { sbx_hamclock_space_rec_in(w, r.as_ptr(), r.len() as u32) };
+        assert_eq!(keep(w, &rec), 0);
+        assert!(kept(w).contains("\"sfi\":142.0"));
+        assert_eq!(kept(w), space(w, Some(&rec), UTC, 1000, 0));
+        // One that is not sound changes nothing.
+        rec[40] ^= 1;
+        assert_eq!(keep(w, &rec), -1);
+        assert_eq!(keep(w, &[]), -1);
+        assert!(kept(w).contains("\"sfi\":142.0"));
+        // An SWPC file is merged in, the newer value winning.
+        let f = br#"[{"time_tag":"2026-12-18T13:00:00","frequency":2800,"flux":99.0}]"#;
+        assert_eq!(
+            unsafe { sbx_hamclock_solar_file_in(w, 2, f.as_ptr(), f.len() as u32) },
+            0
+        );
+        assert!(kept(w).contains("\"sfi\":99.0"), "{}", kept(w));
+        unsafe {
+            assert_eq!(
+                sbx_hamclock_space_kept_json_in(w, 0, 0, 0, core::ptr::null_mut(), 9),
+                -1
+            );
+            assert_eq!(
+                sbx_hamclock_space_rec_in(core::ptr::null_mut(), rec.as_ptr(), 9),
+                SBX_HC_BAD_WORK
+            );
+        }
     }
 
     #[test]

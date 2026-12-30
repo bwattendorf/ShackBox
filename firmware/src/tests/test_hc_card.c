@@ -35,6 +35,18 @@ int hc_feed_solar(int kind, const uint8_t *buf, uint32_t len)
     return refuse_solar ? -1 : 0;
 }
 
+/* hc_feed_wx's: the WEATHER page's record */
+static int wx_calls;
+static uint32_t wx_len;
+
+int hc_feed_wx(const uint8_t *rec, uint32_t len)
+{
+    wx_calls++;
+    wx_len = len;
+    CHECK(rec && rec[0] == 'W');
+    return 0;
+}
+
 int card_open(void)
 {
     return ic705_dir ? 0 : E_NOCARD;
@@ -396,6 +408,32 @@ static void test_solar(void)
     CHECK_EQ(host_heap_blocks, blocks);
 }
 
+/* WEATHER.BIN: whole, to its own call; again only when it changes */
+static void test_wx(void)
+{
+    static char rec[3164] = "W";
+    uint32_t t = 800000;
+    long blocks = host_heap_blocks;
+
+    hc_solar_reload();
+    wx_calls = 0;
+    hc_card_poll(t);
+    CHECK_EQ(wx_calls, 0);
+    put(config_dir, "WEATHER.BIN", rec, sizeof rec);
+    got_calls = 0;
+    hc_card_poll(t + HC_SOLAR_EVERY_S);
+    CHECK_EQ(wx_calls, 1);
+    CHECK_EQ(wx_len, sizeof rec);
+    CHECK_EQ(got_calls, 0);
+    hc_card_poll(t + 2 * HC_SOLAR_EVERY_S);
+    CHECK_EQ(wx_calls, 1);
+    hc_solar_reload();                  /* the feed lent again */
+    hc_card_poll(t + 3 * HC_SOLAR_EVERY_S);
+    CHECK_EQ(wx_calls, 2);
+    CHECK_EQ(fat_delete(config_dir, "WEATHER.BIN"), 0);
+    CHECK_EQ(host_heap_blocks, blocks);
+}
+
 /* the X-ray file's tail: handed over alone */
 static void test_xray_tail(void)
 {
@@ -421,6 +459,7 @@ int main(void)
     make_card();
     test_map();
     test_solar();
+    test_wx();
     test_xray_tail();
     return check_done("test_hc_card");
 }

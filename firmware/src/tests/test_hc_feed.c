@@ -83,6 +83,22 @@ int sbx_hamclock_json_in(void *work, uint32_t now, uint32_t utc, int has_own, in
 {
     return SBX_HC_BAD_WORK;
 }
+void sbx_hamclock_hotspot_expire_in(void *work, uint32_t now, uint32_t max_age) { (void)work; (void)now; (void)max_age; }
+int sbx_hamclock_hotspot_caller_in(void *work, const char *call, const char *mode, int dir, uint32_t tg, const char *room,
+                                   int fix, const char *grid, int32_t lat_e6, int32_t lon_e6, uint32_t now)
+{
+    return SBX_HC_BAD_WORK;
+}
+int sbx_hamclock_hotspot_json_in(void *work, uint32_t now, int on, const char *mode, uint32_t tg, const char *room,
+                                 char *out, uint32_t cap)
+{
+    return SBX_HC_BAD_WORK;
+}
+int sbx_hamclock_space_rec_in(void *work, const uint8_t *rec, uint32_t rec_len) { return SBX_HC_BAD_WORK; }
+int sbx_hamclock_space_kept_json_in(void *work, uint32_t utc, uint32_t now, int wx_why, char *out, uint32_t cap)
+{
+    return SBX_HC_BAD_WORK;
+}
 #endif
 
 static void test_unix(void)
@@ -219,8 +235,13 @@ static void test_lock(void)
     (void)hc_feed_json(out, sizeof out - 1);
     (void)hc_feed_solar(SBX_HC_KP_JSON, (const uint8_t *)"x", 1);
     hc_feed_poll();
-    CHECK_EQ(locks, 4);
-    CHECK_EQ(unlocks, 4);
+    (void)hc_feed_space(out, sizeof out - 1);
+    (void)hc_feed_callers(out, sizeof out - 1);
+    (void)hc_feed_wx((const uint8_t *)"x", 1);
+    hc_feed_hotspot(1, "DMR", 91, 0);
+    hc_feed_caller("K1ABC", "DMR", 1, 91, 0, SBX_HC_NO_PLACE, 0, 0, now_s);
+    CHECK_EQ(locks, 9);
+    CHECK_EQ(unlocks, 9);
     /* not to be had: skipped, nothing given back */
     refuse = 1;
     locks = unlocks = 0;
@@ -228,8 +249,16 @@ static void test_lock(void)
     CHECK_EQ(hc_feed_solar(SBX_HC_KP_JSON, (const uint8_t *)"[]", 2), -1);
     hc_feed_spot("K1ABC", SBX_HC_FT8, SBX_HC_AT_GRID, "FN42", 0, 0, 0, 0, 0);
     hc_feed_poll();
+    CHECK_EQ(hc_feed_space(out, sizeof out - 1), -1);
+    CHECK_EQ(hc_feed_callers(out, sizeof out - 1), -1);
+    CHECK_EQ(hc_feed_wx((const uint8_t *)"x", 1), -1);
+    hc_feed_hotspot(0, 0, 0, 0);
+    hc_feed_caller("K1ABC", "DMR", 1, 91, 0, SBX_HC_NO_PLACE, 0, 0, now_s);
     CHECK_EQ(unlocks, 0);
     refuse = 0;
+    CHECK_EQ(hc_feed_space(0, 100), -1);
+    CHECK_EQ(hc_feed_callers(0, 100), -1);
+    CHECK_EQ(hc_feed_wx(0, 100), -1);
     /* NULLs refused before the lock */
     CHECK_EQ(hc_feed_json(0, 100), -1);
     CHECK_EQ(hc_feed_solar(SBX_HC_KP_JSON, 0, 0), -1);
@@ -325,6 +354,82 @@ static void test_lend(void)
     hc_feed_poll();
     n = hc_feed_json(out, sizeof out - 1);
     CHECK(n > 0 && !has(out, n, "K1ABC") && !has(out, n, "\"kp\""));
+    wifi_on = 0;
+    hc_feed_poll();
+}
+
+/* the solar panel and the hotspot's callers */
+static void test_panels(void)
+{
+    static const char kp[] = "[{\"time_tag\":\"2026-12-17T21:00:00\",\"Kp\":1.67,\"a_running\":6,\"station_count\":8}]";
+    char call[] = "K1AAA";
+    int n, last = 0;
+
+    wifi_on = 0;
+    hc_feed_poll();
+    CHECK_EQ(hc_feed_space(out, sizeof out - 1), HC_FEED_OFF);
+    CHECK_EQ(hc_feed_callers(out, sizeof out - 1), HC_FEED_OFF);
+    CHECK_EQ(hc_feed_wx((const uint8_t *)"x", 1), HC_FEED_OFF);
+    CHECK(HC_SPACE_MAX == SBX_HC_SPACE_MAX);
+
+    wifi_on = 1;
+    now_s = 20000;
+    hc_feed_poll();
+    /* nothing known: said, whole, no band guessed */
+    n = hc_feed_space(out, HC_SPACE_MAX);
+    CHECK(n > 0 && whole(out, n));
+    CHECK(has(out, n, "\"ok\":false") && has(out, n, "\"why\":1") && !has(out, n, "\"good\""));
+    CHECK_EQ(hc_feed_wx((const uint8_t *)"not a record", 12), -1);
+    CHECK_EQ(hc_feed_solar(SBX_HC_KP_JSON, (const uint8_t *)kp, sizeof kp - 1), 0);
+    n = hc_feed_space(out, HC_SPACE_MAX);
+    CHECK(n > 0 && whole(out, n) && has(out, n, "\"ok\":true") && has(out, n, "\"kp\":1.67"));
+
+    /* the hotspot off, on, linked to a talk group, to a room */
+    hc_feed_hotspot(0, 0, 0, 0);
+    n = hc_feed_callers(out, HC_HOT_MAX);
+    CHECK(n > 0 && whole(out, n) && has(out, n, "\"on\":false") && has(out, n, "\"callers\":[]"));
+    hc_feed_hotspot(1, "DMR", 3100, "TS2");
+    n = hc_feed_callers(out, HC_HOT_MAX);
+    CHECK(has(out, n, "\"on\":true") && has(out, n, "\"mode\":\"DMR\"") && has(out, n, "\"tg\":3100") && !has(out, n, "TS2"));
+    hc_feed_hotspot(1, "M17", 0, "M17-ABC A");
+    n = hc_feed_callers(out, HC_HOT_MAX);
+    CHECK(has(out, n, "\"room\":\"M17-ABC A\""));
+    hc_feed_hotspot(1, "YSF", 0, "bad\"room");       /* left out, the rest still sent */
+    n = hc_feed_callers(out, HC_HOT_MAX);
+    CHECK(n > 0 && whole(out, n) && has(out, n, "\"mode\":\"YSF\"") && !has(out, n, "bad"));
+
+    hc_feed_caller("N0CALL", "DMR", 1, 91, "", SBX_HC_AT_PREFIX, 39000000, -98000000, now_s - 30);
+    hc_feed_caller("K1ABC", "M17", 0, 0, "ALL", SBX_HC_NO_PLACE, 0, 0, now_s);
+    hc_feed_caller("K1XYZ", "YSF", 1, 0, "bad\"room", SBX_HC_AT_POS, 42500000, -71000000, now_s);
+    hc_feed_caller("no good!", "DMR", 1, 91, 0, SBX_HC_NO_PLACE, 0, 0, now_s);
+    n = hc_feed_callers(out, HC_HOT_MAX);
+    CHECK(n > 0 && whole(out, n));
+    CHECK(has(out, n, "\"call\":\"N0CALL\"") && has(out, n, "\"tg\":91") && has(out, n, "\"age\":30"));
+    CHECK(has(out, n, "\"dir\":\"rf\"") && has(out, n, "\"room\":\"ALL\"") && has(out, n, "K1XYZ") && !has(out, n, "bad"));
+    CHECK(!has(out, n, "no good"));
+    /* the most there can be fits; at every size whole or nothing */
+    for (int i = 0; i < 16; i++) {
+        call[2] = (char)('A' + i);
+        hc_feed_caller(call, "D-STAR", 1, 0, "ABCDEFGHIJKLMNOP", SBX_HC_AT_POS, -42500000, -171000000, now_s);
+    }
+    n = hc_feed_callers(out, HC_HOT_MAX);
+    CHECK(n > 0 && whole(out, n) && has(out, n, "K1AAA") && has(out, n, "K1PAA"));
+    for (uint32_t cap = 0; cap <= (uint32_t)n; cap++) {
+        int k = hc_feed_callers(out, cap);
+
+        if (k > 0 && (!whole(out, k) || k > (int)cap || k < last)) {
+            CHECK(!"the callers whole at every size");
+            break;
+        }
+        if (k > 0)
+            last = k;
+    }
+    CHECK_EQ(last, n);
+    /* an hour on: gone */
+    now_s += HC_EXPIRE_S + 61;
+    hc_feed_poll();
+    n = hc_feed_callers(out, HC_HOT_MAX);
+    CHECK(n > 0 && has(out, n, "\"callers\":[]"));
     wifi_on = 0;
     hc_feed_poll();
 }
@@ -427,6 +532,7 @@ int main(void)
     printf("test_hc_feed: no PC build of shackbox-modes with sbx_hamclock_*: the feed itself not tested\n");
 #else
     test_lend();
+    test_panels();
     test_feed();
 #endif
     return check_done("test_hc_feed");

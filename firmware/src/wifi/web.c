@@ -56,6 +56,8 @@
  *                             the stations decoded, solar values
  *                             (app/hc_feed.h); whole JSON, never half a
  *                             station
+ *   GET  /hamclock/space.json     its solar and propagation panel
+ *   GET  /hamclock/hotspot.json   the hotspot's callers
  *   GET  /hamclock/station.json?c=CALL&g=GRID&p=PW  what the radio's
  *                             station page says of CALL (app/stn_text.h
  *                             stn_json; GRID the place it sent, "" none);
@@ -1082,6 +1084,15 @@ static void hc_station_reply(struct conn *c, const char *q)
  * password when one is set. */
 static int serve_hamclock(struct conn *c, const char *path, const char *q, int authorised, int post)
 {
+    static const struct {
+        const char *name;
+        int (*get)(char *out, uint32_t cap);
+        uint32_t max;
+    } docs[] = {
+        { "feed.json", hc_feed_json, HC_JSON_MAX },
+        { "space.json", hc_feed_space, HC_SPACE_MAX },
+        { "hotspot.json", hc_feed_callers, HC_HOT_MAX },
+    };
     int n;
 
     if (!strcmp(path, "/hamclock") || !strcmp(path, "/hamclock.html")) {
@@ -1100,12 +1111,14 @@ static int serve_hamclock(struct conn *c, const char *path, const char *q, int a
         return 1;
     }
     path += 10;
-    if (!post && !strcmp(path, "feed.json")) {
-        if (!hc_take(c, HC_JSON_MAX)) {
+    for (unsigned i = 0; !post && i < sizeof docs / sizeof docs[0]; i++) {
+        if (strcmp(path, docs[i].name))
+            continue;
+        if (!hc_take(c, docs[i].max)) {
             reply_short(c, "503 Service Unavailable");      /* the page asks again */
             return 1;
         }
-        n = hc_feed_json(hc_buf, HC_JSON_MAX);
+        n = docs[i].get(hc_buf, docs[i].max);
         if (n <= 0) {
             hc_give_back();
             reply_short(c, n == HC_FEED_OFF ? "503 Service Unavailable" : "500 Internal Server Error");

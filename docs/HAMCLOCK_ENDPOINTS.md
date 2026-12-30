@@ -8,9 +8,9 @@ no request to anything but the radio (no CDN, no outside feed, no
 tracking; the screenshot test checks this).
 
 Status: library, C interface and page built and tested on a PC
-(docs/cloud/hamclock-web.md). **Nothing here is in the firmware yet and
-nothing has run on a radio**; this file is what the firmware (Open705
-`src/wifi/web.c` style) has to add.
+(docs/cloud/hamclock-web.md), and all of it in the firmware since
+2026-12-29 (rc.4; firmware/docs/HAMCLOCK_WEB.md). The panels and the
+hotspot's callers have **not run on a radio yet**.
 
 | Path | Method | Type | Filled by | Page polls |
 |---|---|---|---|---|
@@ -100,14 +100,17 @@ int sbx_hamclock_space_json_in(void *work, const uint8_t *rec, uint32_t rec_len,
   used (flux, sunspot number, A, Kp, X-ray, NOAA scales, the time it was
   fetched). SWPC files handed to `sbx_hamclock_solar_file_in` are merged in
   (the newer value wins), so a companion that fetches them also fills it.
+- In two steps, as the firmware does: `sbx_hamclock_space_rec_in` keeps the
+  record's space weather (the task that reads the card), and
+  `sbx_hamclock_space_kept_json_in` answers from it.
 - `utc`: seconds since 1970, 0 when the radio does not know (then ages are
   not judged and everything known is used).
 - `now`: the clock the stations were added on (for "heard").
 - `wx_why`: the WEATHER page's reason (`sbx_wx_status(...).reason`,
   `SBX_WX_WHY_*`), 0 if none. Position and NWS-coverage reasons (3, 7) do
   not apply to NOAA SWPC and are ignored.
-- Stack: about 4 KB while the record is read (one `Weather` on the stack).
-  The output always fits in 1536 bytes (`SBX_HC_SPACE_MAX`, tested with
+- The record's CRC is checked and only its space weather read, so it takes
+  little stack. The output always fits in 1536 bytes (`SBX_HC_SPACE_MAX`, tested with
   every field at its widest); the usual answer is about 1 KB.
 
 Example (`web/test/hamclock_space.json`, written by
@@ -136,7 +139,7 @@ Example (`web/test/hamclock_space.json`, written by
 | `src` | always `NOAA SWPC` (the page credits it) |
 | `ok` | true when any value is known |
 | `fetched`, `age` | when the space weather was last fetched (UTC) and how long ago, seconds (left out if never / UTC unknown) |
-| `why`, `why_text` | only when nothing is known, or it is more than 12 h old: the reason code and its line (below) |
+| `why`, `why_text` | only when nothing is known, or all of it (the fetch, Kp and the X-ray class) is more than 12 h old: the reason code and its line (below) |
 | `sfi`, `sfi_t` | 10.7 cm solar flux, sfu, one decimal, and its time |
 | `kp`, `kp_t` | planetary K, two decimals |
 | `a`, `a_t` | planetary A (daily) |
@@ -255,4 +258,4 @@ given back after `sbx_hamclock_work_done`), not in a static: the firmware
 takes it from its heap while Wi-Fi is on. 6140 bytes on the PC (x86-64);
 the ARM figure is in docs/cloud/hamclock-web.md. The JSON writers use fixed
 scratch on the stack (at most 512 + 256 bytes) and no heap; the space
-answer reads the cache record into a `Weather` (about 3.6 KB of stack).
+answer reads only the cache record's last 81 bytes.

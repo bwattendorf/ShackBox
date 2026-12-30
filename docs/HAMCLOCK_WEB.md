@@ -13,8 +13,8 @@ table (an estimate) and the hotspot's callers: endpoints and rules in
 docs/HAMCLOCK_ENDPOINTS.md (that file supersedes the endpoint list below).
 
 Status: library, C interface and page built and tested on a PC (see
-docs/cloud/hamclock-web.md). Nothing is in the firmware yet; the web
-server endpoints below are a proposal for the local session.
+docs/cloud/hamclock-web.md), and in the firmware
+(firmware/docs/HAMCLOCK_WEB.md), whose page is this one byte for byte.
 
 The idea follows the public descriptions of WB0OEW's HamClock. Its source
 licence could not be confirmed, so none of its code, artwork or text was
@@ -118,11 +118,10 @@ the station is added), so nothing needs escaping.
   one; none when the map needs all the room.
 - Polls the feed every 5 s (`?poll=` seconds); `?feed=` and `?map=` point
   elsewhere (tests, a copy on a PC).
-- The page talks to the radio only (since 2026-12-20). The earlier
-  "NOAA from here" button (the browser fetching SWPC itself) was removed:
-  the radio now serves space weather from the WEATHER cache record
-  (`/hamclock/space.json`). The JS SWPC readers stay in `hamclock.js` and
-  its tests.
+- The page talks to the radio only, unless "NOAA from here" is pressed:
+  then the browser gets SWPC's five public files every 30 minutes (SWPC
+  allows browser requests: `Access-Control-Allow-Origin: *`, checked
+  2026-12-29) and hands them to the radio (`POST /hamclock/solar`).
 
 ## Solar and propagation data: research (2026-12-18)
 

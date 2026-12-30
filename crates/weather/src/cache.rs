@@ -17,7 +17,7 @@
 use crate::alerts::{Alert, Severity};
 use crate::nws::{Obs, Period, Point};
 use crate::store::{Pos, PosSrc, Weather, AL_N, FC_N};
-use crate::swpc::{At, Day, Scales, Xray};
+use crate::swpc::{At, Day, Scales, SpaceWx, Xray};
 use crate::text::Text;
 
 pub const MAGIC: &[u8; 4] = b"SBWX";
@@ -321,9 +321,8 @@ pub fn save(wx: &Weather, out: &mut [u8]) -> Option<usize> {
     (w.ok && w.i == SIZE).then_some(SIZE)
 }
 
-/// Read a record; `None` unless it is whole, this version and every field
-/// is sound.
-pub fn load(b: &[u8]) -> Option<Weather> {
+/// A whole record of this version: a reader at its first field.
+fn open(b: &[u8]) -> Option<R<'_>> {
     let b = b.get(..SIZE)?;
     let (body, crc) = b.split_at(SIZE - 4);
     if crc32(body).to_le_bytes() != *crc {
@@ -333,6 +332,54 @@ pub fn load(b: &[u8]) -> Option<Weather> {
     if r.take(4)? != MAGIC || r.u8()? != VERSION || r.u8()? != 0 || usize::from(r.u16()?) != SIZE {
         return None;
     }
+    Some(r)
+}
+
+/// The space weather's fields, the record's last before its CRC: their
+/// size, and them with when they were fetched.
+const SPACE_SIZE: usize = 4 * 7 + 8 + 1 + 4 * 10 + 4;
+
+fn get_space(r: &mut R) -> Option<(SpaceWx, u32)> {
+    let mut space = SpaceWx::default();
+    let s = &mut space.solar;
+    s.sfi_x10 = r.at16()?;
+    s.ssn = r.at16()?;
+    s.a = r.at16()?;
+    s.kp_x100 = r.at16()?;
+    let have_x = r.bool()?;
+    let letter = r.u8()?;
+    let tenths = r.u16()?;
+    let t = r.u32()?;
+    if have_x && !matches!(letter, b'A' | b'B' | b'C' | b'M' | b'X') {
+        return None;
+    }
+    s.xray = have_x.then_some(At {
+        v: Xray { letter, tenths },
+        t,
+    });
+    let have_scales = r.bool()?;
+    let mut sc = Scales::default();
+    for d in sc.days.iter_mut() {
+        *d = get_day(r)?;
+    }
+    space.scales = have_scales.then_some(sc);
+    let at = r.u32()?;
+    (r.i == r.b.len()).then_some((space, at))
+}
+
+/// Only a record's space weather and when it was fetched, for a caller
+/// without the stack for a [`Weather`] (about 7 kB of it on the radio).
+/// The record is checked whole by its CRC; the other fields are not read.
+pub fn load_space(b: &[u8]) -> Option<(SpaceWx, u32)> {
+    let mut r = open(b)?;
+    r.i = r.b.len().checked_sub(SPACE_SIZE)?;
+    get_space(&mut r)
+}
+
+/// Read a record; `None` unless it is whole, this version and every field
+/// is sound.
+pub fn load(b: &[u8]) -> Option<Weather> {
+    let mut r = open(b)?;
     let mut wx = Weather::new();
     let src = r.u8()?;
     let (lat, lon) = (r.i32()?, r.i32()?);
@@ -401,28 +448,58 @@ pub fn load(b: &[u8]) -> Option<Weather> {
         *slot = get_alert(&mut r)?;
     }
     wx.alerts_at = r.u32()?;
-    let s = &mut wx.space.solar;
-    s.sfi_x10 = r.at16()?;
-    s.ssn = r.at16()?;
-    s.a = r.at16()?;
-    s.kp_x100 = r.at16()?;
-    let have_x = r.bool()?;
-    let letter = r.u8()?;
-    let tenths = r.u16()?;
-    let t = r.u32()?;
-    if have_x && !matches!(letter, b'A' | b'B' | b'C' | b'M' | b'X') {
-        return None;
+    (wx.space, wx.space_at) = get_space(&mut r)?;
+    Some(wx)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Space weather read alone is what the whole record gives, with every
+    /// field set and with none; a changed byte anywhere gives neither.
+    #[test]
+    fn space_alone_is_the_records_own() {
+        let mut wx = Weather::new();
+        for full in [false, true] {
+            if full {
+                let at = |v| {
+                    Some(At {
+                        v,
+                        t: 1_797_600_000 + u32::from(v),
+                    })
+                };
+                wx.space.solar.sfi_x10 = at(1420);
+                wx.space.solar.ssn = at(96);
+                wx.space.solar.a = at(8);
+                wx.space.solar.kp_x100 = at(233);
+                let v = Xray {
+                    letter: b'C',
+                    tenths: 12,
+                };
+                wx.space.solar.xray = Some(At { v, t: 7 });
+                let mut sc = Scales::default();
+                for (i, d) in sc.days.iter_mut().enumerate() {
+                    d.t = 100 + i as u32;
+                    d.g = Some(i as u8);
+                    d.s_pct = Some(10 * i as u8);
+                }
+                wx.space.scales = Some(sc);
+                wx.space_at = 1_797_600_123;
+            }
+            let mut b = [0u8; SIZE];
+            assert_eq!(save(&wx, &mut b), Some(SIZE));
+            let whole = load(&b).unwrap();
+            let (space, at) = load_space(&b).unwrap();
+            assert_eq!(space, whole.space);
+            assert_eq!(space, wx.space);
+            assert_eq!(at, wx.space_at);
+            for i in 0..SIZE {
+                b[i] ^= 0x20;
+                assert!(load(&b).is_none() && load_space(&b).is_none(), "byte {i}");
+                b[i] ^= 0x20;
+            }
+            assert!(load_space(&b[..SIZE - 1]).is_none());
+        }
     }
-    s.xray = have_x.then_some(At {
-        v: Xray { letter, tenths },
-        t,
-    });
-    let have_scales = r.bool()?;
-    let mut sc = Scales::default();
-    for d in sc.days.iter_mut() {
-        *d = get_day(&mut r)?;
-    }
-    wx.space.scales = have_scales.then_some(sc);
-    wx.space_at = r.u32()?;
-    (r.i == body.len()).then_some(wx)
 }

@@ -1662,7 +1662,8 @@ Status: Planned.
 
 ### HamClock web page
 
-Status: Planned.
+Status: Built (rc.4, 2026-12-29), PC-tested; the solar, band and hotspot
+panels wait for a check on a radio (firmware/docs/HAMCLOCK_WEB.md).
 
 - HamClock web page (Bruce, 2026-12-18): a full-size HamClock page on the
   radio's Wi-Fi web server, drawn in the browser from the radio's live

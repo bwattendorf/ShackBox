@@ -14,6 +14,8 @@
  *     XRAY.JSN     json/goes/primary/xrays-6-hour.json
  *     DSOLAR.TXT   text/daily-solar-indices.txt
  *     DGEOMAG.TXT  text/daily-geomagnetic-indices.txt
+ *     WEATHER.BIN  the WEATHER page's record (\SHACKBOX\CONFIG): its space
+ *                  weather, NOAA's scales too (hc_feed_wx)
  *   each read at the first turn with a card and again when it changes
  *   (looked at every HC_SOLAR_EVERY_S, or at once after hc_solar_reload),
  *   its newest values kept (hc_feed_solar). A file longer than
@@ -28,7 +30,7 @@
 #define HC_MAP_KEEP_S    120
 #define HC_SOLAR_EVERY_S 900
 #define HC_SOLAR_MAX     16384           /* a file read at most: whole sectors */
-#define HC_SOLAR_FILES   5
+#define HC_SOLAR_FILES   6
 
 enum { HC_MAP_NONE, HC_MAP_READING, HC_MAP_OK, HC_MAP_NOFILE, HC_MAP_NOCARD, HC_MAP_NOMEM, HC_MAP_BAD };
 

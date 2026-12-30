@@ -22,6 +22,12 @@
 #endif
 
 static struct hc_head head;             /* under the lock */
+static struct {                         /* the hotspot, under the lock */
+    int on;
+    char mode[HC_MODE];
+    uint32_t tg;
+    char room[HC_ROOM];
+} hot;
 static uint32_t expired_at;             /* the GUI task's */
 /* the library's stations, solar values and hotspot callers: lent from the
  * heap while Wi-Fi is switched on (only a browser on it reads them), 0
@@ -168,6 +174,7 @@ void hc_feed_poll(void)
     if (now - expired_at >= EXPIRE_EVERY_S) {
         expired_at = now;
         sbx_hamclock_expire_in(work, now, HC_EXPIRE_S);  /* nothing with no work */
+        sbx_hamclock_hotspot_expire_in(work, now, HC_EXPIRE_S);
     }
     hc_unlock();
 }
@@ -183,16 +190,88 @@ void hc_feed_spot(const char *call, int src, int fix, const char *grid, int32_t 
     hc_unlock();
 }
 
-int hc_feed_json(char *out, uint32_t cap)
+void hc_feed_hotspot(int on, const char *mode, uint32_t tg, const char *room)
 {
-    uint32_t now = world_feed_now(), utc;
+    if (!hc_lock())
+        return;
+    hot.on = on;
+    format(hot.mode, sizeof hot.mode, "%s", mode ? mode : "");
+    hot.tg = tg;
+    format(hot.room, sizeof hot.room, "%s", room ? room : "");
+    hc_unlock();
+}
+
+void hc_feed_caller(const char *call, const char *mode, int net, uint32_t tg, const char *room, int fix,
+                    int32_t lat_e6, int32_t lon_e6, uint32_t at_s)
+{
+    const char *r = !tg && room && room[0] ? room : 0;
+    int dir = net ? SBX_HC_DIR_NET : SBX_HC_DIR_RF;
+
+    if (!hc_lock())
+        return;
+    /* a room's name the library does not take: the caller without it */
+    if (sbx_hamclock_hotspot_caller_in(work, call, mode, dir, tg, r, fix, 0, lat_e6, lon_e6, at_s) == -1 && r)
+        (void)sbx_hamclock_hotspot_caller_in(work, call, mode, dir, tg, 0, fix, 0, lat_e6, lon_e6, at_s);
+    hc_unlock();
+}
+
+int hc_feed_wx(const uint8_t *rec, uint32_t len)
+{
+    int r;
+
+    if (!rec || !hc_lock())
+        return -1;
+    r = !work ? HC_FEED_OFF : sbx_hamclock_space_rec_in(work, rec, len);
+    hc_unlock();
+    return r;
+}
+
+/* UTC at @now, 0 not known (under the lock) */
+static uint32_t utc_at(uint32_t now)
+{
+    return head.utc ? head.utc + (now - head.at_s) : 0;
+}
+
+int hc_feed_space(char *out, uint32_t cap)
+{
+    uint32_t now = world_feed_now();
     int n;
 
     if (!out || !hc_lock())
         return -1;
-    utc = head.utc ? head.utc + (now - head.at_s) : 0;
+    n = !work ? HC_FEED_OFF : sbx_hamclock_space_kept_json_in(work, utc_at(now), now, 0, out, cap);
+    hc_unlock();
+    return n;
+}
+
+int hc_feed_callers(char *out, uint32_t cap)
+{
+    uint32_t now = world_feed_now();
+    int n;
+
+    if (!out || !hc_lock())
+        return -1;
+    n = !work ? HC_FEED_OFF : -1;
+    if (work) {
+        const char *mode = hot.mode[0] ? hot.mode : 0;
+
+        n = sbx_hamclock_hotspot_json_in(work, now, hot.on, mode, hot.tg, hot.room[0] ? hot.room : 0, out, cap);
+        if (n == -1 && hot.room[0])     /* a name the library does not take: left out */
+            n = sbx_hamclock_hotspot_json_in(work, now, hot.on, mode, hot.tg, 0, out, cap);
+    }
+    hc_unlock();
+    return n;
+}
+
+int hc_feed_json(char *out, uint32_t cap)
+{
+    uint32_t now = world_feed_now();
+    int n;
+
+    if (!out || !hc_lock())
+        return -1;
     n = !work ? HC_FEED_OFF :
-        sbx_hamclock_json_in(work, now, utc, head.has_own, head.lat_e6, head.lon_e6, head.grid[0] ? head.grid : 0,
+        sbx_hamclock_json_in(work, now, utc_at(now), head.has_own, head.lat_e6, head.lon_e6, head.grid[0] ? head.grid : 0,
                              head.hz, head.mode[0] ? head.mode : 0, out, cap);
     hc_unlock();
     return n;

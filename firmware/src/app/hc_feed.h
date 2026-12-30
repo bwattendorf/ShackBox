@@ -6,9 +6,13 @@
  *                    (world_feed.c: hc_feed_spot), and once a second our
  *                    place, UTC, the frequency and the mode (hc_feed_poll),
  *                    the stations past HC_EXPIRE_S taken off
- *   the remote task  SWPC's solar files from the card (hc_card.c)
- *   the Wi-Fi task   the page's JSON (web.c: hc_feed_json) and solar files
- *                    sent from a browser (hc_feed_solar)
+ *                    and the hotspot's callers (world_feed.c hs_poll:
+ *                    hc_feed_hotspot, hc_feed_caller)
+ *   the remote task  SWPC's solar files from the card (hc_card.c), and the
+ *                    WEATHER page's record (hc_feed_wx)
+ *   the Wi-Fi task   the page's JSON (web.c: hc_feed_json, hc_feed_space,
+ *                    hc_feed_callers) and solar files sent from a browser
+ *                    (hc_feed_solar)
  *
  * The library's stations, solar values and hotspot callers live in memory
  * lent from the heap (sbx_hamclock_work_size(), about 6 KB) while Wi-Fi is
@@ -26,6 +30,9 @@
 #include "gps.h"
 
 #define HC_JSON_MAX 8192                /* the feed's answer: the head and about 55 stations */
+#define HC_SPACE_MAX 1536               /* SBX_HC_SPACE_MAX: the solar panel, always enough */
+#define HC_HOT_MAX   4608               /* the hotspot's callers: all 16 */
+#define HC_ROOM      17                 /* a room's name and the 0 */
 #define HC_EXPIRE_S 3600                /* the page stops drawing a station after an hour */
 #define HC_GRID     7                   /* "FN31pr" and the 0 */
 #define HC_MODE     8                   /* "NXDN-N" and the 0 */
@@ -69,6 +76,22 @@ int hc_feed_lent(void);
  * @snr SBX_HC_NO_SNR not known), heard now */
 void hc_feed_spot(const char *call, int src, int fix, const char *grid, int32_t lat_e6, int32_t lon_e6,
                   const char *mode, uint32_t khz, int snr);
+
+/* the hotspot: @on (LINK), its default network's @mode ("DMR"; 0 none) and
+ * where it is linked, @tg else @room (0 or "" none) */
+void hc_feed_hotspot(int on, const char *mode, uint32_t tg, const char *room);
+/* a station it heard: @net 0 from RF, 1 from the network; @fix SBX_HC_AT_POS,
+ * SBX_HC_AT_PREFIX, or SBX_HC_NO_PLACE; last heard at @at_s (world_feed_now()) */
+void hc_feed_caller(const char *call, const char *mode, int net, uint32_t tg, const char *room, int fix,
+                    int32_t lat_e6, int32_t lon_e6, uint32_t at_s);
+
+/* the remote task: the WEATHER page's record (WEATHER.BIN) read, its space
+ * weather kept: as hc_feed_solar */
+int hc_feed_wx(const uint8_t *rec, uint32_t len);
+/* any task: the solar and propagation panel, the hotspot's callers: as
+ * hc_feed_json */
+int hc_feed_space(char *out, uint32_t cap);
+int hc_feed_callers(char *out, uint32_t cap);
 
 /* any task (the Wi-Fi task): the page's JSON into @out (whole JSON, never
  * half a station): its length, HC_FEED_OFF, or <= 0 */

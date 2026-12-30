@@ -110,3 +110,35 @@ int sbx_hamclock_json_in(void *work, uint32_t now, uint32_t utc, int has_own, in
     (void)out, (void)cap;
     return ok(work) ? -1 : SBX_HC_BAD_WORK;
 }
+
+int sbx_hamclock_space_rec_in(void *work, const uint8_t *rec, uint32_t rec_len)
+{
+    (void)rec, (void)rec_len;
+    return ok(work) ? -1 : SBX_HC_BAD_WORK;
+}
+
+int sbx_hamclock_space_kept_json_in(void *work, uint32_t utc, uint32_t now, int wx_why, char *out, uint32_t cap)
+{
+    (void)utc, (void)now, (void)wx_why, (void)out, (void)cap;
+    return ok(work) ? -1 : SBX_HC_BAD_WORK;
+}
+
+void sbx_hamclock_hotspot_expire_in(void *work, uint32_t now, uint32_t max_age)
+{
+    (void)work, (void)now, (void)max_age;
+}
+
+int sbx_hamclock_hotspot_caller_in(void *work, const char *call, const char *mode, int dir, uint32_t tg,
+                                   const char *room, int fix, const char *grid, int32_t lat_e6, int32_t lon_e6,
+                                   uint32_t now)
+{
+    (void)mode, (void)dir, (void)tg, (void)room, (void)fix, (void)grid, (void)lat_e6, (void)lon_e6, (void)now;
+    return !ok(work) ? SBX_HC_BAD_WORK : call && call[0] ? 0 : -1;
+}
+
+int sbx_hamclock_hotspot_json_in(void *work, uint32_t now, int on, const char *mode, uint32_t tg, const char *room,
+                                 char *out, uint32_t cap)
+{
+    (void)now, (void)on, (void)mode, (void)tg, (void)room, (void)out, (void)cap;
+    return ok(work) ? -1 : SBX_HC_BAD_WORK;
+}

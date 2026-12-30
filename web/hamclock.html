@@ -70,6 +70,10 @@
   <div id="bot">
     <span id="legend"></span>
     <button id="centre" title="Put your longitude in the middle">Centre on me</button>
+    <button id="noaa" class="off" title="This phone or PC (it needs internet) gets NOAA's public solar files every 30 minutes and hands them to the radio, for every browser">NOAA from here</button>
+    <button id="solarup" title="Send SWPC files saved on this device to the radio">Solar files to radio</button>
+    <input id="solarfile" type="file" multiple accept=".json,.txt,.jsn" style="display:none">
+    <button id="login" style="display:none">Log in</button>
     <span id="credit"></span>
     <span id="status">no data yet</span>
   </div>
@@ -81,8 +85,10 @@
 // docs/HAMCLOCK_ENDPOINTS.md). The radio sends small JSON documents (the
 // station feed, the space weather panel, the hotspot) and the world map
 // file; everything is drawn here, so the radio's screen stays free. No
-// library, no request to anything but the radio, no tracking. ?feed=,
-// ?space=, ?hotspot= and ?map= point elsewhere (tests, a PC copy).
+// library, no tracking, no request to anything but the radio unless "NOAA
+// from here" is turned on. ?feed=, ?space=, ?hotspot= and ?map= point
+// elsewhere (tests, a PC copy). The radio's src/wifi/hamclock_page.html is
+// this file, byte for byte (web/test/hamclock.test.js).
 var Q = new URLSearchParams(location.search);
 var FEED = Q.get('feed') || '/hamclock/feed.json', MAP = Q.get('map') || '/hamclock/world.map';
 var SPACE = Q.get('space') || '/hamclock/space.json', HOT = Q.get('hotspot') || '/hamclock/hotspot.json';
@@ -94,8 +100,59 @@ function load(k) { try { return localStorage.getItem(k); } catch (e) { return nu
 function save(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* not kept: fine */ } }
 var st = {
   feed: null, space: null, hot: null, got: 0, clockOff: null, map: null, mapCanvas: null, shade: null, shadeKey: '',
-  centre: load('hc.centre') === '1', hide: {}, drawn: [], sel: null, err: {}
+  centre: load('hc.centre') === '1', noaa: load('hc.noaa') === '1', hide: {}, drawn: [], sel: null, err: {}
 };
+
+// --- Asking the radio. One request at a time: it lends one buffer for its
+// answers and says 503 (busy: asked again) while another browser has it.
+// The login cookie (POST /login) authorises the radio's own paths, so the
+// console password never goes in a URL. A 403 logs in: a stored password
+// quietly, else a prompt, once; after that only the "Log in" button asks.
+var SWPC = 'https://services.swpc.noaa.gov/';
+var PW = '', locked = '', line = Promise.resolve(), kicks = {};
+try { PW = sessionStorage.getItem('pw') || ''; } catch (e) { /* asked for instead */ }
+
+function one(u, opt) {
+  var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 25000);
+  return fetch(u, Object.assign({ cache: 'no-store', signal: ctl.signal }, opt)).then(function (r) {
+    return r.arrayBuffer().then(function (b) { return { ok: r.ok, status: r.status, buf: b }; });
+  }).finally(function () { clearTimeout(t); });
+}
+function wait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+function hcLogin(p) {
+  return one('/login', { method: 'POST', body: p }).then(function (r) { return r.ok; }, function () { return false; });
+}
+function lock(why) { locked = why; $('login').style.display = why ? '' : 'none'; if (why) $('status').textContent = why; }
+function login() {
+  return (PW ? hcLogin(PW) : Promise.resolve(false)).then(function (ok) {
+    if (ok) return true;
+    var p = prompt('IC-705 console password:');
+    if (p === null) { lock('not logged in'); return false; }
+    return hcLogin(p).then(function (ok2) {
+      if (ok2) { PW = p; try { sessionStorage.setItem('pw', p); } catch (e) { /* asked again next time */ } }
+      else lock('password not taken (a radio with no CONSOLE_PASSWORD in WIFI.TXT keeps this page closed)');
+      return ok2;
+    });
+  });
+}
+function radioFetch(u, opt) {
+  var busy = 0, asked = false;
+  function go() {
+    if (locked && u.charAt(0) === '/') throw new Error(locked);
+    return one(u, opt).then(function (r) {
+      if (r.status === 503 && ++busy < 5) return wait(1000).then(go);
+      if (r.status !== 403 || asked || u.charAt(0) !== '/') return r;
+      asked = true;
+      return login().then(function (ok) { return ok ? go() : r; });
+    });
+  }
+  var p = line.then(go);
+  line = p.catch(function () { /* the next one still goes */ });
+  return p;
+}
+function radioText(u) {
+  return radioFetch(u).then(function (r) { if (!r.ok) throw new Error(r.status); return new TextDecoder().decode(r.buf); });
+}
 
 function $(id) { return document.getElementById(id); }
 function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -232,8 +289,9 @@ function renderSpace() {
     sm.textContent = t.k + (t.lvl[0] ? ' ' + t.lvl[0] : '') + (t.old ? ' (old)' : '');
     b.textContent = t.v; d.appendChild(sm); d.appendChild(b); el.appendChild(d);
   });
-  var line = st.err.space ? { text: 'Radio not answering for space weather', warn: true } : H.spaceLine(sp);
-  $('sline').textContent = line.text; $('sline').className = 'note' + (line.warn ? ' warn' : '');
+  var said = st.err.space ? { text: 'Radio not answering for space weather', warn: true } : H.spaceLine(sp);
+  $('sline').textContent = said.text + (sp && !sp.ok ? '. Open WEATHER on the radio with Wi-Fi, or turn on "NOAA from here" below.' : '');
+  $('sline').className = 'note' + (said.warn ? ' warn' : '');
   // The next days of NOAA's scales, when sent.
   var days = (sp && sp.scales && sp.scales.days) || [], dd = $('sdays');
   dd.textContent = '';
@@ -288,6 +346,8 @@ function showList() {
     var tr = t.insertRow(), sty = H.stationStyle(s);
     var cells = [s.call, s.mode && s.mode !== s.src ? s.src + ' ' + s.mode : s.src, s.band || '', s.snr != null ? s.snr : '',
       s.grid || (s.fix === 'prefix' ? '(prefix)' : ''), own ? Math.round(H.greatCircle(own, s).km) : '', H.fmtAge(s.age)];
+    tr.style.cursor = 'pointer';
+    tr.onclick = function () { showStation({ s: s }); };
     cells.forEach(function (v, i) { var td = tr.insertCell(); td.textContent = v; if (i === 1) td.style.color = sty.colour; if (i === 3 || i === 5) td.className = 'opt'; });
     tr.style.opacity = sty.alpha;
   });
@@ -405,21 +465,23 @@ function showFeed() {
 // minute), backing off while the radio does not answer or sends something
 // that does not read; the page keeps showing the last good copy.
 function poller(kind, url, base, take) {
-  var fails = 0;
+  var fails = 0, timer = 0;
   function go() {
-    fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (t) {
-      take(H.parseDoc(t, kind)); fails = 0; st.err[kind] = false;
+    clearTimeout(timer);
+    radioText(url).then(function (t) {
+      var j = H.parseDoc(t, kind); fails = 0; st.err[kind] = false; take(j);
     }).catch(function () { fails++; st.err[kind] = true; take(null); }).then(function () {
-      setTimeout(go, H.nextDelay(base, fails));
+      clearTimeout(timer); timer = setTimeout(go, H.nextDelay(base, fails));
     });
   }
+  kicks[kind] = go;
   go();
 }
 
 function startPolling() {
   poller('feed', FEED, POLL, function (j) {
     if (j) { st.feed = j; st.got = Date.now(); showFeed(); }
-    $('status').textContent = st.err.feed ? 'radio not answering' + (st.feed ? ' (showing the last copy)' : '') :
+    $('status').textContent = locked ? locked : st.err.feed ? 'radio not answering' + (st.feed ? ' (showing the last copy)' : '') :
       (st.feed.stations || []).length + ' stations, updated ' + new Date().toLocaleTimeString();
   });
   poller('space', SPACE, Math.max(POLL, 60000), function (j) { if (j) st.space = j; renderSpace(); showTop(); });
@@ -429,8 +491,17 @@ function startPolling() {
 cv.addEventListener('click', function (e) {
   var r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, best = null, bd = 20 * 20;
   st.drawn.forEach(function (d) { var dd = (d.x - x) * (d.x - x) + (d.y - y) * (d.y - y); if (dd < bd) { bd = dd; best = d; } });
+  showStation(best);
+});
+
+// A station or hotspot caller picked on the map or in the list: what this
+// page knows of it, then what the radio's station page says (GET
+// /hamclock/station.json: its code plug, ID list, station list, saved
+// answers and logs), each with its source. The card is read meanwhile:
+// asked again until it is whole.
+function showStation(best) {
   var info = $('info');
-  if (!best) { info.style.display = 'none'; return; }
+  if (!best) { st.sel = null; info.style.display = 'none'; return; }
   var t, s = best.s, c = best.c;
   if (c) {
     t = c.call + '  hotspot ' + (c.mode || '') + (c.dir === 'rf' ? ' from RF' : ' from the network') +
@@ -444,20 +515,104 @@ cv.addEventListener('click', function (e) {
       'heard ' + H.fmtAge(s.age) + ' ago';
   }
   var own = st.feed && st.feed.own;
-  if (own) { var gc = H.greatCircle(own, s); t += '\n' + Math.round(gc.km) + ' km at ' + Math.round(gc.deg) + '\u00b0'; }
+  if (own && s.lat != null) { var gc = H.greatCircle(own, s); t += '\n' + Math.round(gc.km) + ' km at ' + Math.round(gc.deg) + '\u00b0'; }
   info.textContent = t; info.style.display = 'block';
-});
+  var mine = st.sel = {}, tries = 0;
+  (function ask() {
+    radioText('/hamclock/station.json?c=' + encodeURIComponent(s.call) + (s.grid && s.fix !== 'prefix' ? '&g=' + encodeURIComponent(s.grid) : ''))
+      .then(function (x) {
+        var j = JSON.parse(x);
+        if (st.sel !== mine) return;
+        info.textContent = t + '\n' + stationText(j);
+        if (!j.whole && ++tries < 40) setTimeout(ask, 500);
+      }).catch(function () {
+        if (st.sel !== mine) return;
+        if (++tries < 3) setTimeout(ask, 1000);
+        else info.textContent = t + '\nthe radio did not say more: try again';
+      });
+  })();
+}
+function stationText(j) {
+  return j.rows.map(function (r) { return r[0] + ': ' + r[1] + (r[2] ? '  (' + r[2] + ')' : ''); }).join('\n') +
+    (j.looked ? '\n' + j.looked : '');
+}
 function setBtn(id, on) { $(id).className = on ? '' : 'off'; }
-$('centre').onclick = function () { st.centre = !st.centre; save('hc.centre', st.centre ? '1' : '0'); setBtn('centre', st.centre); st.shadeKey = ''; draw(); };
-setBtn('centre', st.centre);
 
-fetch(MAP).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(function (b) {
-  st.map = H.parseWorldMap(b); st.mapCanvas = null; if (st.feed) showFeed(); else draw();
-}).catch(function () { st.map = null; });
-resize(); tick(); showList(); renderSpace(); renderHot(); legend(); startPolling();
+// --- Solar files: NOAA SWPC's public ones, saved on this device or got by
+// it (SWPC lets browsers ask), to the radio (POST /hamclock/solar), which
+// then works out the panel for every browser. One longer than the radio
+// takes is cut to its newest records here.
+var UP_MAX = 16000;
+function solarKind(name) {
+  name = name.toLowerCase();
+  if (name.indexOf('k-index') >= 0 || /^kp\b/.test(name)) return 'kp';
+  if (name.indexOf('f107') >= 0) return 'f107';
+  if (name.indexOf('xray') >= 0) return 'xray';
+  if (name.indexOf('daily-solar') >= 0 || name.indexOf('dsolar') >= 0) return 'dsolar';
+  if (name.indexOf('geomag') >= 0) return 'dgeomag';
+  return null;
+}
+function solarCut(kind, text) {
+  if (text.length <= UP_MAX) return text;
+  if (kind === 'dsolar' || kind === 'dgeomag') { var t = text.slice(-UP_MAX); return t.slice(t.indexOf('\n') + 1); }
+  var a = JSON.parse(text), n = a.length, out;
+  if (!Array.isArray(a)) throw new Error('not a list');
+  if (kind === 'xray') a = a.filter(function (o) { return o && o.energy === '0.1-0.8nm'; });
+  for (n = Math.min(a.length, 400); n > 0; n = Math.floor(n * 0.8)) {
+    out = JSON.stringify(kind === 'f107' ? a.slice(0, n) : a.slice(a.length - n)); // f107: newest first
+    if (out.length <= UP_MAX) return out;
+  }
+  throw new Error('too long');
+}
+function solarSend(name, text) {
+  var kind = solarKind(name);
+  if (!kind) return Promise.reject(new Error('not an SWPC file name'));
+  return radioFetch('/hamclock/solar?k=' + kind, { method: 'POST', body: solarCut(kind, text) })
+    .then(function (r) { if (!r.ok) throw new Error('refused (' + r.status + ')'); });
+}
+// Each of [name, promise of its text] in turn; then the panel asked again.
+function solarAll(files) {
+  var bad = [];
+  return files.reduce(function (p, f) {
+    return p.then(function () { return f[1](); }).then(function (t) { return solarSend(f[0], t); })
+      .catch(function (e) { bad.push(f[0] + ': ' + e.message); });
+  }, Promise.resolve()).then(function () {
+    $('status').textContent = bad.length ? bad.join('; ') : 'solar files given to the radio';
+    if (kicks.space) kicks.space();
+  });
+}
+$('solarup').onclick = function () { $('solarfile').click(); };
+$('solarfile').onchange = function () {
+  var files = Array.prototype.slice.call(this.files);
+  this.value = '';
+  solarAll(files.map(function (f) { return [f.name, function () { return f.text(); }]; }));
+};
+var NOAA_FILES = ['products/noaa-planetary-k-index.json', 'json/f107_cm_flux.json', 'json/goes/primary/xrays-6-hour.json',
+  'text/daily-solar-indices.txt', 'text/daily-geomagnetic-indices.txt'];
+function noaaFetch() {
+  if (!st.noaa || locked) return;
+  solarAll(NOAA_FILES.map(function (p) {
+    return [p.slice(p.lastIndexOf('/') + 1), function () {
+      return one(SWPC + p).then(function (r) { if (!r.ok) throw new Error('NOAA answered ' + r.status); return new TextDecoder().decode(r.buf); });
+    }];
+  }));
+}
+$('noaa').onclick = function () { st.noaa = !st.noaa; save('hc.noaa', st.noaa ? '1' : '0'); setBtn('noaa', st.noaa); noaaFetch(); };
+$('login').onclick = function () { lock(''); Object.keys(kicks).forEach(function (k) { kicks[k](); }); loadMap(); };
+
+$('centre').onclick = function () { st.centre = !st.centre; save('hc.centre', st.centre ? '1' : '0'); setBtn('centre', st.centre); st.shadeKey = ''; draw(); };
+setBtn('centre', st.centre); setBtn('noaa', st.noaa);
+
+function loadMap() {
+  if (st.map) return;
+  radioFetch(MAP).then(function (r) { if (!r.ok) throw new Error(r.status); st.map = H.parseWorldMap(r.buf); showTop(); draw(); })
+    .catch(function () { /* none on the card: a plain sea */ });
+}
+resize(); tick(); showList(); renderSpace(); renderHot(); legend(); startPolling(); loadMap(); noaaFetch();
 setInterval(tick, 1000);
 // The band table's "now" column follows the sun: refresh it each minute.
 setInterval(renderSpace, 60000);
+setInterval(noaaFetch, 30 * 60 * 1000);
 </script>
 </body>
 </html>

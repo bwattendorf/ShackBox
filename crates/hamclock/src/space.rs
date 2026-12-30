@@ -127,7 +127,14 @@ impl Space {
                 NoData::NoRecord
             }));
         }
-        let stale = match (self.fetched, utc) {
+        // SWPC files handed over since (a browser's, the card's) count too:
+        // Kp and the X-ray class are the values with a time of the day.
+        let files = [
+            self.solar.kp_x100.map(|v| v.t),
+            self.solar.xray.map(|v| v.t),
+        ];
+        let last = files.into_iter().flatten().chain(self.fetched).max();
+        let stale = match (self.fetched.and(last), utc) {
             (Some(f), u) if u != 0 => u.saturating_sub(f) > STALE_AFTER,
             _ => false,
         };
