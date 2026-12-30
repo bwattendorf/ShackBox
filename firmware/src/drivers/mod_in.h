@@ -19,16 +19,18 @@
  * anything else is on the air or the PTT talks to a network. DTR and RTS key
  * nothing.
  *
- * MOD_USB_BENCHED 0: LOCKED until its bench check (docs/TX_STATUS.md): the
- * PTT sends the microphone. The USB console's "mod unlock" opens it for the
- * bench, not saved. */
+ * MOD_USB_BENCHED 1: OPEN in the beta build for N6MUD's test and Bruce's own
+ * (2026-12-30), before its bench check (docs/TX_STATUS.md). At 0 the PTT
+ * sends the microphone and the PC's is refused; the USB console's "mod
+ * unlock" opens it for the bench, not saved.
+ */
 #ifndef MOD_IN_H
 #define MOD_IN_H
 
 #include <stdint.h>
 
 #ifndef MOD_USB_BENCHED
-#define MOD_USB_BENCHED 0
+#define MOD_USB_BENCHED 1
 #endif
 
 #define MOD_IN_SAVED_USB 0x5A           /* settings byte 1021: USB; anything else MIC */

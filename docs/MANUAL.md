@@ -1420,7 +1420,7 @@ The rows, top to bottom:
 | **CI-V USB** | A CI-V serial port for PC programs, OFF by default ([CI-V over USB](#ci-v-over-usb)) | PC-tested, radio check pending |
 | **CI-V Address** | A4h (the IC-705's, the default), or 94h, A2h, 98h, 88h, 70h | PC-tested, radio check pending |
 | **USB Audio** | The receive audio to the PC, OFF by default ([USB audio](#usb-audio)) | PC-tested, radio check pending |
-| **MOD Input** | Whose sound the radio's PTT sends in SSB, AM and FM: MIC, or USB, the PC's ([A microphone on the PC](#a-microphone-on-the-pc)) | PC-tested, radio check pending; USB **locked** until its bench check |
+| **MOD Input** | Whose sound the radio's PTT sends in SSB, AM and FM: MIC, or USB, the PC's ([A microphone on the PC](#a-microphone-on-the-pc)) | PC-tested, radio check pending (beta) |
 | **Web PTT** | A PTT key on the web page, OFF by default and at every start; leave it OFF ([Web PTT](#web-ptt)) | Transmit: bench only |
 | **PSKReporter** | Reports the stations your decoders hear to the PSKReporter map over Wi-Fi, OFF by default ([PSKReporter](#pskreporter)) | PC-tested, radio check pending |
 | **Transverter** | Picks a transverter from your list on the card (`\SHACKBOX\CONFIG\XVERT.CSV`, at most 8). The radio tunes to its receive frequency, and the line above the large digits shows the frequency on the air. Transmitting stays inside the file's limits and its power cap; a restart holds it until you touch ACCEPT again. OFF puts Split and DUP back: **disconnect the transverter first**, for the radio has its full power again. The file's format: [TRANSVERTERS.md](../firmware/docs/TRANSVERTERS.md). The idea is Jose EA5SW's | PC-tested, radio check pending |
@@ -4526,8 +4526,8 @@ DATA OFF MOD = USB. MIC is the default.
 - DIGITAL > PC TX is something else: it is for data programs, and ends after a
   short quiet.
 
-Status: **PC-tested, radio check pending. USB is locked until its bench check**:
-until then the PTT sends the radio's microphone, and the page says so.
+Status: **PC-tested, radio check pending**: a beta test. First into a dummy load,
+at low power.
 
 ### USB audio
 

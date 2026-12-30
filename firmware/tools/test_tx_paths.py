@@ -3409,8 +3409,8 @@ def main():
     ok(re.search(r"mod_in_ptt_src\(radio\.mode\) != RADIO_TX_AUDIO_USB \|\| !tx_guard_enabled\(\) \|\| radio_net_ptt \|\| !usb_civ_ready\(\)\)\s*return -1;", modc) is not None
        and len(re.findall(r"\bpc_down = 1\b", modc)) == 1, "mod_in_pc_ptt(): USB chosen and open, the mode, Transmit ON, the link; else not taken")
     ok("ptt_src == 3" not in radio and not re.search(r"\b(?:tx_guard(?!_enabled)|radio_tx|radio_want|cmd|PPR)\w*\s*\(", modc), "mod_in.c keys and sends nothing")
-    ok("#define MOD_USB_BENCHED 0" in (root / "drivers/mod_in.h").read_text() and re.search(r"if \(!usb \|\| !open_\)\s*return RADIO_TX_AUDIO_MIC;", modc) is not None,
-       "mod_in: USB locked until its bench check; locked, the microphone")
+    ok("#define MOD_USB_BENCHED 1" in (root / "drivers/mod_in.h").read_text() and re.search(r"if \(!usb \|\| !open_\)\s*return RADIO_TX_AUDIO_MIC;", modc) is not None,
+       "mod_in: USB open for the beta test; locked, the microphone")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("drivers/mod_in.c", "app/ui_cmd.c") and not rel.startswith("tests/"):
