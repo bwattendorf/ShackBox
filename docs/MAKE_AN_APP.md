@@ -143,6 +143,7 @@ const struct app_def app_def = {
 | Frequency, mode, S-meter | `kit_rx_get`, `kit_rx_tune` | `kit_radio.h` |
 | Sound for a decoder (8, 12 or 16 kHz) | `kit_listen` | `kit_listen.h` |
 | The raw FM signal, for FM data (24 kHz) | `kit_listen` with `KIT_LISTEN_DISC` | `kit_listen.h` |
+| The time (UTC, for a mode in time slots) | `kit_clock` | `kit_clock.h` |
 | A file on the card | `kit_file_read`, `kit_file_write` | `kit_file.h` |
 | A part of a big file | `kit_file_read_at`, `kit_file_size` | `kit_file.h` |
 | A decoder that is ready | acars, ale, cw, dsc, hell, navtex, nwrsame, psk, rtty, selcal, sstv, wefax, wwv | `shackbox_NAME.h` |

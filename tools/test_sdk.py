@@ -230,6 +230,26 @@ def test_refusals(sdk):
     sdk.refused("malloc", "a static array", "build",
                 changed(sdk, "MALLOC", "\nvoid *malloc(unsigned);\nvoid *use_it(void);\nvoid *use_it(void)\n{\n"
                                        "    return malloc(9);\n}\n"))
+    # the C library's maths and the clock: linked, and right on the PC (12:00 UTC at the start, sdk_sim.c)
+    maths = changed(sdk, "MATHS", """
+volatile float two = 2.0f, thousand = 1000.0f;
+void use_it(void)
+{
+    static int once;
+    uint64_t ms;
+
+    if (!once && kit_clock(&ms) == KIT_CLOCK_GPS && (once = 1) != 0)
+        say("MATHS %d %d %d at %d\\n", (int)(sqrtf(two) * 1000), (int)(log10f(thousand) * 1000 + 0.5f),
+            (int)fmod((double)thousand + 0.5, 7.0), (int)(ms / 3600000u % 24));
+}
+""")
+    c = maths / "template_app.c"
+    c.write_text(c.read_text().replace('#include "theme.h"\n', '#include "theme.h"\n#include <math.h>\n#include "remote.h"\n#include "kit_clock.h"\nvoid use_it(void);\n')
+                 .replace("static void update(void)\n{\n", "static void update(void)\n{\n    use_it();\n"))
+    for how in ("build", "test"):
+        code, text = sdk(how, maths)
+        ok(code == 0, "an app with sqrtf, log10f, fmod and kit_clock: %s: %s" % (how, text[-400:]))
+    ok("MATHS 1414 3000 6 at 12" in text, "maths and the clock on the PC: %s" % text[-400:])
     big = changed(sdk, "STACK", "\nvoid use_it(void)\n{\n    char big[40000];\n\n    memset(big, 'a', sizeof big - 1);\n"
                                 "    big[sizeof big - 1] = 0;\n    say(\"%s\", big);\n}\n")
     c = big / "template_app.c"

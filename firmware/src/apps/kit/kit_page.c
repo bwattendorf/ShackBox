@@ -23,6 +23,7 @@
 #include "radio.h"
 #include "remote.h"
 #include "rx_clock.h"
+#include "kit_clock.h"
 #include "settings.h"
 #include "status_bar.h"
 #include "theme.h"
@@ -46,6 +47,7 @@ static volatile int card_done;          /* the settings, the theme and the langu
 static uint32_t start_utc;
 static uint32_t gps_ms;                 /* when utc was last the GPS's ... */
 static int gps_heard;                   /* ... if it ever was */
+static struct { int64_t off; int src; } told;   /* utc for kit_clock(), any task's: in a critical section */
 
 /* ------------------------------------------------------------ the notes */
 
@@ -81,10 +83,29 @@ static int local_minutes(uint32_t now)
         gps_ms = now;
         gps_heard = 1;
     }
+    taskENTER_CRITICAL();
+    told.off = (int64_t)ms - (int64_t)now;
+    told.src = m;
+    taskEXIT_CRITICAL();
     if (m == RX_T_NONE)
         return -1;
     m = (int)(ms / 60000u % 1440u);
     return ((m + tz_clock_offset_q() * 15) % 1440 + 1440) % 1440;
+}
+
+_Static_assert(KIT_CLOCK_SHACKBOX == RX_T_SHACKBOX && KIT_CLOCK_GPS == RX_T_GPS && KIT_CLOCK_HELD == RX_T_HELD, "one list");
+
+int kit_clock(uint64_t *utc_ms)
+{
+    int64_t off;
+    int src;
+
+    taskENTER_CRITICAL();
+    off = told.off;
+    src = told.src;
+    taskEXIT_CRITICAL();
+    *utc_ms = src == RX_T_NONE ? 0 : (uint64_t)(off + (int64_t)((uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS));
+    return src;                         /* RX_T_* and KIT_CLOCK_* are the same four */
 }
 
 /* as radio_ui.c's; the battery from the charger (app_kit polls it once a

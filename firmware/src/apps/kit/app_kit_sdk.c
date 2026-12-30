@@ -4,3 +4,13 @@
  * nothing in it. ShackBox has it again as it was when the app ends. */
 #define APP_KIT_RX_ONLY
 #include "app_kit_big.c"
+
+/* the C library's maths (sqrtf, log10f, fmod) notes an error here; an app
+ * has no C runtime to hold it (modes/fdv_port.c, the same for FREEDV.BIN) */
+int *__errno(void);
+int *__errno(void)
+{
+    static int e;
+
+    return &e;
+}

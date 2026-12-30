@@ -38,7 +38,7 @@ SRC = FW / "src"
 VERSION = "1.0.0-rc.2"
 
 HEADERS = ["apps/kit/app_kit.h", "apps/kit/kit_page.h", "apps/kit/kit_tune.h", "apps/kit/kit_radio.h", "apps/kit/kit_listen.h",
-           "apps/kit/kit_file.h", "apps/kit/kit_launch.h", "ui/theme.h", "ui/theme_set.h", "ui/popup.h",
+           "apps/kit/kit_file.h", "apps/kit/kit_clock.h", "apps/kit/kit_launch.h", "ui/theme.h", "ui/theme_set.h", "ui/popup.h",
            "remote/remote.h", "lib/lib.h", "drivers/input.h", "drivers/keys.h", "drivers/dials.h"]
 # the receivers fed with the radio's audio, that need nothing else of ours
 RECEIVERS = ["acars", "ale", "cw", "dsc", "hell", "navtex", "nwrsame", "psk", "rtty", "selcal", "sstv", "wefax", "wwv"]
