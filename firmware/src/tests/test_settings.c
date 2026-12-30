@@ -3980,8 +3980,9 @@ static void test_job_block(void)
     AT_JOB(12);
     /* job 13 (app/mic_eq.c) took its line: the microphone equalizer */
     CHECK_EQ((int)offsetof(struct settings, mic_eq), AT + 48);
-    CHECK_EQ((int)offsetof(struct settings, pad_j13r), AT + 49);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j13r, 3);
+    CHECK_EQ((int)offsetof(struct settings, mod_in), AT + 49);  /* MOD Input (drivers/mod_in.h) */
+    CHECK_EQ((int)offsetof(struct settings, pad_j13r), AT + 50);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j13r, 2);
     /* job 14's line: 4 m Transmit (drivers/tx_guard.h tx_guard_set_4m) */
     CHECK_EQ((int)offsetof(struct settings, m4_on), AT + 52);
     CHECK_EQ((int)offsetof(struct settings, upd_beta), AT + 53);

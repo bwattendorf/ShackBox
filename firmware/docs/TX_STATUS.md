@@ -863,6 +863,23 @@ output the radio's USB codec (USB AUDIO CODEC) at a moderate level:
 - [ ] STOP half way, and closing the page half way: the transmitter off
       at once.
 
+MOD Input USB (`drivers/mod_in.h`, `MOD_USB_BENCHED`, issue #205), 50 dB
+attenuator, 1 %; the PC plays into "USB Audio CODEC":
+
+- [ ] Receiving, nothing keyed: `dsp w 7B000003` and the source probe show the
+      PC's 1 kHz tone, `7B000000` the microphone.
+- [ ] `mod unlock`, MOD Input USB, USB mode: the PTT sends the PC's tone at the
+      right place, the other sideband and harmonics as the microphone's.
+- [ ] The PC silent: a carrier-free transmission that stays on while the PTT is
+      held, off when let go; no room noise from the radio's microphone, also at
+      the let-go.
+- [ ] Two tones, MIC GAIN 50 % and 100 %, the PC at full scale: width and power
+      no more than the microphone's at the same setting; the same in AM and FM.
+- [ ] The Time-Out Timer at 1 min ends it; the USB cable pulled while keyed:
+      silence, still off at the let-go.
+- [ ] MIC again, VOX and D-STAR: the radio's microphone.
+- [ ] Then `MOD_USB_BENCHED 1`, test_mod_in, test_tx_paths, MANUAL.
+
 ARDOP: no bench check until the session exists (above).
 
 Satellite uplink: docs/SAT_UPLINK.md's checks (built 2026-12-30, locked).

@@ -1420,6 +1420,7 @@ The rows, top to bottom:
 | **CI-V USB** | A CI-V serial port for PC programs, OFF by default ([CI-V over USB](#ci-v-over-usb)) | PC-tested, radio check pending |
 | **CI-V Address** | A4h (the IC-705's, the default), or 94h, A2h, 98h, 88h, 70h | PC-tested, radio check pending |
 | **USB Audio** | The receive audio to the PC, OFF by default ([USB audio](#usb-audio)) | PC-tested, radio check pending |
+| **MOD Input** | Whose sound the radio's PTT sends in SSB, AM and FM: MIC, or USB, the PC's ([A microphone on the PC](#a-microphone-on-the-pc)) | PC-tested, radio check pending; USB **locked** until its bench check |
 | **Web PTT** | A PTT key on the web page, OFF by default and at every start; leave it OFF ([Web PTT](#web-ptt)) | Transmit: bench only |
 | **PSKReporter** | Reports the stations your decoders hear to the PSKReporter map over Wi-Fi, OFF by default ([PSKReporter](#pskreporter)) | PC-tested, radio check pending |
 | **Transverter** | Picks a transverter from your list on the card (`\SHACKBOX\CONFIG\XVERT.CSV`, at most 8). The radio tunes to its receive frequency, and the line above the large digits shows the frequency on the air. Transmitting stays inside the file's limits and its power cap; a restart holds it until you touch ACCEPT again. OFF puts Split and DUP back: **disconnect the transverter first**, for the radio has its full power again. The file's format: [TRANSVERTERS.md](../firmware/docs/TRANSVERTERS.md). The idea is Jose EA5SW's | PC-tested, radio check pending |
@@ -4487,6 +4488,40 @@ network need `CONSOLE_PASSWORD` in `WIFI.TXT`: without it they are
 closed. **Never share `WIFI.TXT`**: it holds your network's password and
 the console password in plain text.
 
+### A microphone on the PC
+
+SET > Function > **MOD Input** at **USB**: the radio's PTT sends what the PC
+plays into the radio, not the radio's own microphone. It is Icom's MOD Input >
+DATA OFF MOD = USB. MIC is the default.
+
+1. Connect the radio to the PC with the USB cable. Windows shows a playback
+   device named "USB Audio CODEC".
+2. Send your microphone to it. With audio software (a mixer, a DAW): choose
+   "USB Audio CODEC" as its output. With Windows alone: Sound settings > More
+   sound settings > Recording > your microphone > Properties > **Listen** >
+   tick **Listen to this device**, and choose "USB Audio CODEC" under
+   "Playback through this device".
+3. Do not make "USB Audio CODEC" the PC's default output: Windows' own sounds
+   would go on the air.
+4. On the radio: SET > Function > **MOD Input** to USB, and choose USB, LSB, AM
+   or FM.
+5. Set the level into a dummy load, at low power: MULTI > MIC GAIN on the radio
+   and the device's volume on the PC. The ALC should only just move on peaks.
+6. Hold the PTT and talk. It sends for as long as you hold it; a pause does not
+   end it.
+
+- Transmit, Max TX Power, the band plan, the SWR trip and the Time-Out Timer
+  hold, as with the radio's microphone. MIC GAIN, TX EQ and COMP work on the
+  PC's sound too.
+- A Bluetooth headset's PTT still sends the headset. VOX and the digital voice
+  modes still use the radio's microphone.
+- Set it back to MIC when you unplug the PC, or the PTT sends silence.
+- DIGITAL > PC TX is something else: it is for data programs, and ends after a
+  short quiet.
+
+Status: **PC-tested, radio check pending. USB is locked until its bench check**:
+until then the PTT sends the radio's microphone, and the page says so.
+
 ### USB audio
 
 SET > Function > **USB Audio** ON makes the radio a USB sound card input on
@@ -5436,6 +5471,9 @@ Yes, in this release, once Transmit is ON. It has not been checked on the air ye
 **Can I use WSJT-X or fldigi?**
 For receive: USB Audio sends the receive audio to the PC, and CI-V USB lets
 the program read and set the frequency and mode. Neither can key the radio.
+
+**Can I talk through a microphone on my PC?**
+Yes: SET > Function > MOD Input at USB ([A microphone on the PC](#a-microphone-on-the-pc)).
 
 **Does it work with CHIRP?**
 CHIRP does not support the IC-705, but MEMORY > CHIRP reads and writes

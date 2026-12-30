@@ -77,7 +77,7 @@ DRIVERS := drivers/sd.c drivers/usb.c drivers/usb_desc.c drivers/lcd.c drivers/p
            drivers/keys.c drivers/dials.c drivers/adc.c drivers/touch.c \
            drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/charge_off.c drivers/rtc_rx8803.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c drivers/radio_band.c drivers/rx800.c drivers/fpga_link.c drivers/tone_sql.c \
            drivers/scope_rx.c drivers/call_rx.c drivers/bt.c drivers/bt_frames.c drivers/gps.c \
-           drivers/play_tx.c drivers/passband.c drivers/filpreset.c drivers/codec_info.c drivers/dsp_load.c drivers/tx_guard.c drivers/ssb_rx.c \
+           drivers/play_tx.c drivers/passband.c drivers/filpreset.c drivers/codec_info.c drivers/dsp_load.c drivers/tx_guard.c drivers/ssb_rx.c drivers/mod_in.c \
            drivers/fpga_test.c drivers/wdt.c drivers/cw_key.c drivers/alc_peak.c drivers/audio_pair.c drivers/flash_wait.c drivers/rx_dsp.c drivers/duplex.c drivers/txfreq.c drivers/tx_eq.c
 DRIVERS += drivers/fm_sql.c       # FM's noise squelch (#116)
 DRIVERS += drivers/chan_busy.c    # is a code plug channel free (its transmit rule)
@@ -1658,6 +1658,8 @@ export TEST_SRC_dsb_tx := dsp/keyer.c dsp/tonesq.c dsp/cessb.c
 TESTS += fm_sql
 export TEST_SRC_fm_sql := dsp/tonesq.c
 # test_vox: VOX (#118), drivers/vox.c with tx_guard.c (#included)
+TESTS += mod_in
+export TEST_SRC_mod_in := drivers/mod_in.c
 TESTS += vox
 # test_vox_lvl: VOX's levels on the SHARC (dsp/voxlvl.c, #included), its 5B word and 2A answer
 TESTS += vox_lvl

@@ -42,6 +42,7 @@
 #include "tx_guard.h"
 #include "tx_eq.h"
 #include "chan_busy.h"
+#include "mod_in.h"
 #include "duplex.h"
 #include "alc_peak.h"
 #include "cw_key.h"
@@ -263,7 +264,8 @@ volatile int radio_audio_out;
 volatile int radio_sub_readings = 1;
 
 /* The source by the PTT that started the transmission (tx_poll()): 0 the
- * microphone's, 2 the headset's; -1 none (by the headset's audio link).
+ * microphone's, 2 the headset's, 3 the microphone's with MOD Input at USB
+ * (mod_in.h: the PC's sound); -1 none (by the headset's audio link).
  * Before, the headset's link alone chose: with a headset connected the
  * microphone was not heard even in FM [HW, the user, 2026-12-12]. */
 static int ptt_src = -1;
@@ -3578,7 +3580,7 @@ static int tx_poll(void)
     if ((ptt == 1 || rpt_key) && want < 0 && !radio_tx.on) {
         want = 1;                       /* kept going while held (tx_open) */
         by_ptt = 1;
-        ptt_src = (PPR(5) & P5_MICPTT) ? 0 : 2; /* whose PTT: whose audio */
+        ptt_src = (PPR(5) & P5_MICPTT) ? mod_in_ptt_src(radio.mode) : 2; /* whose PTT: whose audio (MOD Input: mod_in.h) */
         bt_audio_words();
         LOGI("PTT pressed");
     } else if (key_tx_want && want < 0 && !radio_tx.on && !by_ptt) {

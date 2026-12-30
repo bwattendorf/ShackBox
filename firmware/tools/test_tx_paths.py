@@ -3395,6 +3395,21 @@ def main():
     ok(re.search(r"\} else if \(vox_st == VOX_KEY && want < 0 && !radio_tx\.on && !by_ptt && !by_key\) \{\s*"
                  r"want = 1;\s*by_vox = 1;\s*ptt_src = 0;", tx_poll) is not None,
        "tx_poll(): VOX keys only by want = 1 on tx_poll's path, nothing else holding it, the mic's audio")
+    # -- MOD Input (#205, drivers/mod_in.h; tests/test_mod_in.c): it chooses
+    # the sound of the hand microphone's PTT and nothing else: asked in one
+    # place, the PTT still judged as TXG_SRC_MIC, VOX the microphone's
+    modc = strip_comments((root / "drivers/mod_in.c").read_text())
+    ok(re.search(r"want = 1;\s*by_ptt = 1;\s*ptt_src = \(PPR\(5\) & P5_MICPTT\) \? mod_in_ptt_src\(radio\.mode\) : 2;\s*bt_audio_words\(\);", tx_poll) is not None
+       and len(re.findall(r"\bmod_in_\w+\(", radio)) == 1, "radio.c: MOD Input asked at the PTT's press alone, its word sent before the carrier")
+    ok("ptt_src == 3" not in radio and not re.search(r"\b(?:tx_guard|radio_tx|radio_want|cmd|PPR)\w*\s*\(", modc), "mod_in.c keys and sends nothing")
+    ok("#define MOD_USB_BENCHED 0" in (root / "drivers/mod_in.h").read_text() and re.search(r"if \(!usb \|\| !open_\)\s*return RADIO_TX_AUDIO_MIC;", modc) is not None,
+       "mod_in: USB locked until its bench check; locked, the microphone")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("drivers/mod_in.c", "app/ui_cmd.c") and not rel.startswith("tests/"):
+            ok(not re.search(r"\bmod_in_unlock\(", s), "%s unlocks MOD Input USB (the console only)" % rel)
+    cm = body(strip_comments((root / "app/ui_cmd.c").read_text()), "cmd_mod")
+    ok(0 <= cm.find("remote_local()") < cm.find("mod_in_unlock("), "the console's mod unlock: over USB only")
     ok(len(re.findall(r"\bby_vox\s*=\s*1\b", tx_poll)) == 1 and "by_vox" not in radio.replace(tx_poll, ""),
        "radio.c: by_vox set in one place, and only tx_poll() knows it")
     ok("vox_st = vox_poll(step_ms, by_vox && radio_tx.on);" in tx_poll and
@@ -4255,8 +4270,9 @@ def main():
        and "m->carrier == GEN_TX_PC && radio_tx_audio_source(RADIO_TX_AUDIO_USB)" in body(gt, "gen_tx_start"),
        "gen_tx_start(): the PC's USB sound only for GEN_TX_PC")
     ok(not any(re.search(r"\bRADIO_TX_AUDIO_USB\b", s) for p, s in files.items()
-               if p.relative_to(root).as_posix() not in ("app/gen_tx.c", "drivers/radio.c", "drivers/radio.h") and "sim" not in p.parts),
-       "the PC's USB sound chosen by gen_tx.c only")
+               if p.relative_to(root).as_posix() not in ("app/gen_tx.c", "drivers/radio.c", "drivers/radio.h", "drivers/mod_in.c", "app/ui_cmd.c") and "sim" not in p.parts)
+       and len(re.findall(r"\bRADIO_TX_AUDIO_USB\b", files[root / "app/ui_cmd.c"])) == 1 and "== RADIO_TX_AUDIO_USB ?" in files[root / "app/ui_cmd.c"],
+       "the PC's USB sound chosen by gen_tx.c, and for the PTT by mod_in.c (#205), only (the console names it)")
     ok("m->live()" in body(gt, "gen_tx_poll"), "gen_tx_poll(): the PC carrier ends by its mode's live()")
     # ARDOP in the firmware (app/ardop.h): its session task the only
     # caller of the library and of its transmit; never answering calls;

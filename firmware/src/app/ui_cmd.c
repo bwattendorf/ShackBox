@@ -38,6 +38,7 @@
 #include "duplex.h"
 #include "cp_tune.h"
 #include "tx_guard.h"
+#include "mod_in.h"
 #include "ssb_rx.h"
 #include "dprs_tx.h"
 #include "xvert_run.h"
@@ -1088,6 +1089,23 @@ static int cmd_xvert(int argc, char **argv)
     return 0;
 }
 
+static int cmd_mod(int argc, char **argv)
+{
+    if (argc == 1 && (same_text(argv[0], "unlock") || same_text(argv[0], "lock"))) {
+        if (!remote_local()) {
+            say("mod: the USB console only (not Wi-Fi or Bluetooth)\n");
+            return 0;
+        }
+        mod_in_unlock(same_text(argv[0], "unlock"));
+    } else if (argc) {
+        return CMD_USAGE;
+    }
+    say("mod: MOD Input %s (SET > Function); USB %s; the PTT sends the %s now\n", mod_in_usb() ? "USB" : "MIC",
+        mod_in_locked() ? "locked (not bench-checked)" : "unlocked",
+        mod_in_ptt_src(radio.mode) == RADIO_TX_AUDIO_USB ? "PC's sound" : "microphone");
+    return 0;
+}
+
 static int cmd_isb(int argc, char **argv)
 {
     int bad = 0;
@@ -1175,6 +1193,8 @@ const struct remote_command ui_commands[] = {
       "EchoLink (MENU > DIGITAL > NET VOICE): find or call a station over Wi-Fi, the PTT talks to it, never on the air; its state (el_run.c)", cmd_echolink },
     { "xvert", "[unlock|lock]", 0,
       "the transverter in use (SET > Function > Transverter); unlock transmitting through one for the bench check (USB only, not saved)", cmd_xvert },
+    { "mod", "[unlock|lock]", 0,
+      "MOD Input (SET > Function): whose sound the PTT sends; unlock USB, the PC's, for the bench check (USB only, not saved)", cmd_mod },
     { "isb", "[unlock|lock|pc|off]", 0,
       "ISB transmit: its state; unlock it for the bench (USB only, not saved, NOT bench-tested); the PC's sound on the other sideband, or nothing", cmd_isb },
     { "dprs", "[unlock|lock]", 0,

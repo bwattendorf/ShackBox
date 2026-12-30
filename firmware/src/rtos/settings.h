@@ -824,7 +824,8 @@ struct settings {
                                              [2],[3] free */
     uint8_t mic_eq;                       /* 1020: SET > Voice Modes' Mic EQ (app/mic_eq.h): 0 Flat, 1 Presence,
                                              2 Warm, 3 Custom (no gains yet: flat); anything else Flat */
-    uint8_t pad_j13r[3];                  /* 1021..1023: job 13 reserved (0) */
+    uint8_t mod_in;                       /* 1021: SET > Function > MOD Input (drivers/mod_in.h): 0x5A USB, else MIC */
+    uint8_t pad_j13r[2];                  /* 1022..1023: job 13 reserved (0) */
     /* 1024 SET > Function > 4 m Transmit (tx_guard.h tx_guard_set_4m):
      * TXG_4M_SAVED_UK or _EU, ON in that plan; anything else OFF */
     uint8_t m4_on;

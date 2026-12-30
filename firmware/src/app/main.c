@@ -149,6 +149,7 @@
 #include "rx800.h"
 #include "tx_enable.h"
 #include "duplex.h"
+#include "mod_in.h"
 #include "txfreq.h"
 #include "xvert_run.h"
 #include "voice_radio.h"
@@ -919,6 +920,7 @@ static void card_ready(void)
     radio_ui_vfo_load(&s);              /* the other VFO (vfo_ab.h) */
     xvert_run_load(&s);                 /* a transverter was on: its page says so (xvert_run.h) */
     txfreq_load(&s);                    /* dTX and SPLIT, OFF unless saved (txfreq.h) */
+    mod_in_load(s.mod_in);              /* SET > Function > MOD Input: MIC unless saved (mod_in.h) */
     cp_tune_load(&s, apps_back_moved());        /* the code plug channel the radio was on: nothing keys until it is
                                            picked again, or known gone (cp_tune.h) */
     tx_guard_set_630m(s.m630_on == TXG_630M_SAVED_ON);      /* SET > Function > 630 m Transmit, OFF unless saved */

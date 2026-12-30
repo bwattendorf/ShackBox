@@ -122,6 +122,7 @@
 #define LOG_TAG "menu"
 #include "log.h"
 #include "dsp.h"
+#include "mod_in.h"
 #include "ssb_rx.h"
 #include "lang.h"
 #include "duplex.h"
@@ -1039,6 +1040,7 @@ enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_TX_BA
        F_4M,                            /* 4 m Transmit (tx_guard.h): off, and a warning first */
        F_XVERT,                         /* the transverter in use: opens its page (xvert_ui.h) */
        F_LOGINS,                        /* its logins, typed here (lookup_ui.h) */
+       F_MOD_IN,                        /* whose sound the PTT sends: MIC or USB (drivers/mod_in.h) */
        F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const uint16_t func_not_yet[F_N] = {
@@ -2991,6 +2993,10 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_CALL_LOOKUP);
         lv_snprintf(t, size, "%s", lookup_on_of(s.lookup_on) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
+    case F_MOD_IN:                      /* whose sound the PTT sends (mod_in.h) */
+        *name = tr(STR_MENU_MOD_IN);
+        lv_snprintf(t, size, "%s", mod_in_usb() ? "USB" : "MIC");
+        return 0;
     case F_LOGINS:                      /* a touch: lookup_ui.h */
         *name = tr(STR_LOGIN_TITLE);
         lv_snprintf(t, size, "QRZ, HamQTH");
@@ -3349,6 +3355,14 @@ static void func_open(int i)
         LOGI("Call Lookup %s (SET > Function)", lookup_on_of(s.lookup_on) ? "ON" : "OFF");
         if (lookup_on_of(s.lookup_on))
             menu_ui_note(tr(STR_MENU_CALL_LOOKUP_NOTE));
+        break;
+    case F_MOD_IN:                      /* MIC, USB; it never keys: the next PTT takes it */
+        mod_in_set(!mod_in_usb());
+        s.mod_in = mod_in_saved();
+        settings_set(&s);
+        if (mod_in_usb())
+            menu_ui_note(tr(mod_in_locked() ? STR_MENU_MOD_IN_LOCKED : STR_MENU_MOD_IN_NOTE));
+        LOGI("MOD Input %s (SET > Function)", mod_in_usb() ? "USB" : "MIC");
         break;
     case F_LOGINS:
         lookup_ui_open(pg.root, BAR_H);

@@ -244,6 +244,9 @@ enum str_id {
     STR_MENU_CI_V_USB,
     STR_MENU_CI_V_ADDRESS,
     STR_MENU_USB_AUDIO,
+    STR_MENU_MOD_IN,
+    STR_MENU_MOD_IN_NOTE,
+    STR_MENU_MOD_IN_LOCKED,
     STR_MENU_EMERGENCY_KEY,
     STR_MENU_EMERGENCY_CALL_X,
     STR_MENU_GPS_LOGGER,
@@ -4330,7 +4333,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3008
+#define STR_N_BASE 3011
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4572,6 +4575,9 @@ enum str_id {
 #define STR_MENU_CI_V_USB_EN "CI-V USB"
 #define STR_MENU_CI_V_ADDRESS_EN "CI-V Address"
 #define STR_MENU_USB_AUDIO_EN "USB Audio"
+#define STR_MENU_MOD_IN_EN "MOD Input"
+#define STR_MENU_MOD_IN_NOTE_EN "MOD Input USB: the PTT sends the PC's sound\nin SSB, AM and FM"
+#define STR_MENU_MOD_IN_LOCKED_EN "MOD Input USB is locked (bench check first):\nthe PTT sends the microphone"
 #define STR_MENU_EMERGENCY_KEY_EN "Emergency Key"
 #define STR_MENU_EMERGENCY_CALL_X_EN "CALL x%d"
 #define STR_MENU_GPS_LOGGER_EN "GPS Logger"
@@ -8894,6 +8900,9 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_CI_V_USB",
     "MENU_CI_V_ADDRESS",
     "MENU_USB_AUDIO",
+    "MENU_MOD_IN",
+    "MENU_MOD_IN_NOTE",
+    "MENU_MOD_IN_LOCKED",
     "MENU_EMERGENCY_KEY",
     "MENU_EMERGENCY_CALL_X",
     "MENU_GPS_LOGGER",
