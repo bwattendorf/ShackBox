@@ -107,6 +107,37 @@ pub struct Receiver {
     ready: bool,
 }
 
+/// The value that would be at `k` if `v` were sorted (`v` is reordered).
+/// Without recursion, so that the stack it takes is known.
+fn kth(v: &mut [f32], k: usize) -> f32 {
+    let (mut lo, mut hi) = (0, v.len() - 1);
+    while lo < hi {
+        let pivot = v[lo + (hi - lo) / 2];
+        // Three parts: less, equal (lt..i) and greater.
+        let (mut lt, mut i, mut gt) = (lo, lo, hi + 1);
+        while i < gt {
+            if v[i] < pivot {
+                v.swap(lt, i);
+                lt += 1;
+                i += 1;
+            } else if v[i] > pivot {
+                gt -= 1;
+                v.swap(i, gt);
+            } else {
+                i += 1;
+            }
+        }
+        if k < lt {
+            hi = lt - 1;
+        } else if k >= gt {
+            lo = gt;
+        } else {
+            return pivot;
+        }
+    }
+    v[k]
+}
+
 impl Receiver {
     pub const fn new() -> Self {
         Receiver {
@@ -345,8 +376,7 @@ impl Receiver {
             let i = k * total / n;
             *o = self.spec[i / BINS][i % BINS];
         }
-        v.sort_unstable_by(|a, b| a.partial_cmp(b).unwrap_or(core::cmp::Ordering::Equal));
-        (v[v.len() / 2] / core::f32::consts::LN_2).max(1e-9)
+        (kth(&mut v, n / 2) / core::f32::consts::LN_2).max(1e-9)
     }
 
     /// Bin offset of symbol `i` on a track whose total frequency walk over

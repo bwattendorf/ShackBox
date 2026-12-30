@@ -99,6 +99,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-wspr"
+version = "0.1.0"
+dependencies = [
+ "kit",
+ "wspr",
+]
+
+[[package]]
 name = "app-wwv"
 version = "0.1.0"
 dependencies = [
@@ -204,6 +212,13 @@ version = "0.1.0"
 dependencies = [
  "awards",
  "cw",
+ "libm",
+]
+
+[[package]]
+name = "wspr"
+version = "0.1.0"
+dependencies = [
  "libm",
 ]
 
