@@ -805,6 +805,7 @@ void voc_start(void)
 #endif
     dstar_tx_pos = dprs_tx_line;        /* our position, SET > DV My Station (dprs_tx.c) */
     dstar_tx_ur = dv_send_ur;           /* a D-STAR auto reply's header (dv_send.c) */
+    dstar_tx_data = dv_send_frame;      /* a picture's frames */
 }
 
 /* ticks (6 MHz) to microseconds */

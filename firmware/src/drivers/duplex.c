@@ -233,6 +233,7 @@ int duplex_src_ok(int src)
     case TXG_SRC_DTMF:                  /* DTMF: a repeater's controls */
     case TXG_SRC_DVMEM:                 /* D-STAR, through a repeater */
     case TXG_SRC_DVREPLY:
+    case TXG_SRC_DVPIC:
         return 1;
     default:                            /* data, automatic, CW, the hotspot: simplex */
         return 0;

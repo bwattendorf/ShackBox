@@ -2105,6 +2105,125 @@ static void dv_sources(void)
     CHECK_EQ(tx_guard_ask_max(TXG_SRC_DVREPLY), 30);
 }
 
+/* a D-STAR picture (app/dv_send.c): its own source, two minutes at most; a
+ * touch each (dv_send.c), so one after the other as a stock radio sends them,
+ * but never on and on with nobody there */
+static void picture_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_DVPIC];
+
+    CHECK(TXG_SRC_DVPIC > TXG_SRC_VOX && TXG_SRC_DVPIC < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_DVPIC));
+    CHECK(r->key_s > 115 && r->key_s <= 120);
+    CHECK(r->per_hour > 0 && r->per_hour <= 60);
+    CHECK_EQ(tx_guard_ask_max(TXG_SRC_DVPIC), r->key_s);
+    CHECK_EQ(tx_guard_ask_s(TXG_SRC_DVPIC, 500), r->key_s);
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    tx_guard_operator();
+    for (int i = 0; i < r->per_hour; i++) {     /* no wait between them */
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_DVPIC, 145500000u, RADIO_DV, 0), TXG_OK);
+        tx_guard_keyed(1);
+        tx_guard_keyed(0);
+    }
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_DVPIC, 145500000u, RADIO_DV, 0), TXG_BUDGET);     /* the hour's all used */
+    tx_guard_init();
+}
+
+/* @src keyed, @held the PTT, for @ms in 10 ms polls: how long it lasted */
+static uint32_t lasts(int src, int pressed, int let_go_ms, uint32_t ms)
+{
+    uint32_t t;
+
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    tx_guard_ptt(0);
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_may_key(src, 145500000u, RADIO_DV, 0), TXG_OK);
+    tx_guard_keyed(1);
+    for (t = 0; t < ms; t += 10) {
+        int held = pressed && t < (uint32_t)let_go_ms;
+
+        tx_guard_ptt(held);
+        tx_guard_talk(held);
+        if (tx_guard_elapse(10) != TXG_OK)
+            break;
+    }
+    return t + 10;
+}
+
+/* voice with a picture (tx_guard_talk): the PTT held lets it go past its
+ * own two minutes, to three at most; no other source, no lock, no PTT that
+ * is not held */
+static void picture_talk(void)
+{
+    uint32_t own = tx_guard_rules[TXG_SRC_DVPIC].key_s * 1000u;
+    uint32_t most = TX_GUARD_PIC_TALK_S * 1000u;
+
+    CHECK(TX_GUARD_PIC_TALK_S <= 180);
+    CHECK(TX_GUARD_PIC_TAIL_MS <= 5000);
+    CHECK_EQ(lasts(TXG_SRC_DVPIC, 0, 0, 400000), own);
+    CHECK_EQ(lasts(TXG_SRC_DVPIC, 1, 400000, 400000), most);
+    CHECK_EQ(lasts(TXG_SRC_DVPIC, 1, 30000, 400000), own);     /* let go early: its own again */
+    CHECK_EQ(lasts(TXG_SRC_DVPIC, 1, 150000, 400000), 150000 + TX_GUARD_PIC_TAIL_MS);
+    CHECK_EQ(lasts(TXG_SRC_DVPIC, 1, (int)most - 1000, 400000), most);  /* the tail not past it either */
+    CHECK_EQ(lasts(TXG_SRC_DVREPLY, 1, 400000, 400000), tx_guard_rules[TXG_SRC_DVREPLY].key_s * 1000u);
+    CHECK_EQ(tx_guard_talking(), 0);
+    /* the time-out timer still the lower of the two */
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    tx_guard_ptt(0);
+    tx_guard_operator();
+    tx_guard_set_tot(1);
+    CHECK_EQ(tx_guard_left_ms(), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_DVPIC, 145500000u, RADIO_DV, 0), TXG_OK);
+    tx_guard_keyed(1);
+    tx_guard_talk(1);                           /* the PTT not held */
+    CHECK_EQ(tx_guard_talking(), 0);
+    tx_guard_ptt(1);
+    tx_guard_talk(1);
+    CHECK_EQ(tx_guard_talking(), 1);
+    CHECK_EQ(tx_guard_left_ms(), 60000);
+    CHECK_EQ(tx_guard_elapse(59990), TXG_OK);
+    CHECK_EQ(tx_guard_left_ms(), 10);
+    CHECK_EQ(tx_guard_elapse(10), TXG_TIME_OUT);
+    CHECK_EQ(tx_guard_left_ms(), 0);
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_talking(), 0);
+    /* PTT Lock; held since the start; nothing kept for the next one */
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    tx_guard_ptt(0);
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_DVPIC, 145500000u, RADIO_DV, 0), TXG_OK);
+    tx_guard_keyed(1);
+    tx_guard_ptt(1);
+    tx_guard_set_ptt_lock(1);
+    tx_guard_talk(1);
+    CHECK_EQ(tx_guard_talking(), 0);
+    tx_guard_set_ptt_lock(0);
+    tx_guard_talk(1);
+    CHECK_EQ(tx_guard_talking(), 1);
+    tx_guard_elapse(150000);
+    tx_guard_keyed(0);
+    tx_guard_ptt(0);
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_DVPIC, 145500000u, RADIO_DV, 0), TXG_OK);
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_talking(), 0);
+    CHECK_EQ(tx_guard_left_ms(), own);
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    st.ptt_told = 0;                            /* as at power-on */
+    tx_guard_ptt(1);                            /* held when first told: nobody pressed it */
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_DVPIC, 145500000u, RADIO_DV, 0), TXG_OK);
+    tx_guard_keyed(1);
+    tx_guard_talk(1);
+    CHECK_EQ(tx_guard_talking(), 0);
+    tx_guard_init();
+}
+
 /* whose transmission is keyed: as granted, -1 while not keyed */
 static void keyed_src(void)
 {
@@ -2449,6 +2568,9 @@ static void ask_caps(void)
         } else if (s == TXG_SRC_OLIVIA) {
             CHECK(c * 1000 > 32768 + 2000);
             CHECK(c <= tx_guard_rules[TXG_SRC_OLIVIA].key_s);
+        } else if (s == TXG_SRC_DVPIC) {
+            CHECK_EQ(c, 120);           /* a picture of 115 s at most */
+            CHECK(c <= tx_guard_rules[TXG_SRC_DVPIC].key_s);
         } else if (s == TXG_SRC_HOTSPOT) {
             CHECK_EQ(c, 120);           /* a network call: its 2 min, never past it */
             CHECK(c <= tx_guard_rules[TXG_SRC_HOTSPOT].key_s);
@@ -3468,7 +3590,7 @@ static const int every_source[] = {
     TXG_SRC_BEACON, TXG_SRC_DIGI, TXG_SRC_BBS, TXG_SRC_CW, TXG_SRC_WEB, TXG_SRC_RTTY, TXG_SRC_PSK, TXG_SRC_HELL,
     TXG_SRC_SWEEP, TXG_SRC_SWEEP_ID, TXG_SRC_TBEACON, TXG_SRC_FT4, TXG_SRC_SSTV, TXG_SRC_JT65, TXG_SRC_OLIVIA,
     TXG_SRC_DVMEM, TXG_SRC_DVREPLY, TXG_SRC_FELD, TXG_SRC_DTMF, TXG_SRC_VMEM, TXG_SRC_ARDOP, TXG_SRC_USBAUDIO,
-    TXG_SRC_XARA, TXG_SRC_HOTSPOT, TXG_SRC_JS8,
+    TXG_SRC_XARA, TXG_SRC_HOTSPOT, TXG_SRC_JS8, TXG_SRC_DVPIC,
 };
 #define N_EVERY (int)(sizeof every_source / sizeof every_source[0])
 
@@ -4872,6 +4994,8 @@ int main(void)
     olivia_source();
     js8_source();
     dv_sources();
+    picture_source();
+    picture_talk();
     keyed_src();
     feld_source();
     dtmf_source();

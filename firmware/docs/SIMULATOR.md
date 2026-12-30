@@ -246,6 +246,9 @@ pictures every time.
 | `fit text` | the same, and every text on the screen that its box cuts off (`sim_fit_text`): `fit: cut off ...` |
 | `cptexts [SHOT]` | every message of the CODE PLUG page, at its longest, in the main screen's box and on the page, each checked with `fit text`, and shot (`src/sim/cp_texts.c`, `sim/scripts/cp_channel.txt`, `tools/test_sim_fit.py`) |
 | `cpch N` | a made-up code plug channel picked, as a touch on it in the list (docs/CODEPLUG.md): 1 a repeater, 2 receive only, 3 with a transmit rule; tuning leaves it |
+| `dvraw FILE FROM TO` | a call MENU > PICTURE kept raw (RAWnnnnn.BIN; `src/tests/data/dvpic/id52_25.dvraw`) heard again, from FROM to TO per cent of it (`sim/scripts/picture.txt`) |
+| `dvpic on`, `dvpic off` | MENU > PICTURE's SEND with a made-up callsign and a stand-in for the transmitter that throws its frames away, 50 a second (`src/sim/fake_pic_send.c`: tx_guard is not asked; `off`, the default, is refused as on the radio) (`sim/scripts/picture_send.txt`, `tools/test_sim_picture.py`) |
+| `drag X0 Y0 X1 Y1` | a finger drawn over the screen from one place to the other |
 | `tuner NAME` | MENU > DIGITAL > TUNER in a state, reached by its real sequence on made-up readings: `idle`, `asked`, `waiting`, `working`, `settled`, `done`, `good`, `poor`, `nopower`, `nostart`, `long`, `stopped`, `moved`, `cut`, `stuck`, `txoff`, `band`, `weak`, `nocarrier`; nothing transmits (`sim/scripts/tuner.txt`) |
 | `card gone`, `card back` | the card taken out, and in again (every write fails between) |
 | `nav` | on stderr, from `app/menu_nav.c`: a `nav name NAME\|PAGE\|BACK` line for each name `ui open` takes (the page it opens, where EXIT goes from it), then a `nav page PAGE` line for each page; for `tools/test_sim_all_pages.py` |

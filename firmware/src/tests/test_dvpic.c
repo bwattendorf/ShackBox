@@ -66,6 +66,29 @@ static int is(int x, int y, int r, int g, int b)
     return abs(p[2] - r) < 24 && abs(p[1] - g) < 24 && abs(p[0] - b) < 24;
 }
 
+/* the tiles' own pixels against the picture just decoded: the largest
+ * difference of a colour, over all the tiles here */
+static int against(void)
+{
+    uint8_t rgb[16 * 16 * 3];
+    int most = 0;
+
+    for (int i = 0; i < pic.cols * pic.rows; i++) {
+        if (!dvp_pixels(&pic, i, rgb)) {
+            CHECK(!pic.at[i]);
+            continue;
+        }
+        for (int y = 0; y < 16 && i / pic.cols * 16 + y < pic.h; y++)
+            for (int x = 0; x < 16; x++)
+                for (int c = 0; c < 3; c++) {
+                    int d = abs(rgb[(16 * y + x) * 3 + c] - px[i / pic.cols * 16 + y][i % pic.cols * 16 + x][2 - c]);
+
+                    most = d > most ? d : most;
+                }
+    }
+    return most;
+}
+
 /* ------------------------------------------------------------ packets made here */
 
 static uint8_t mcu[64];
@@ -270,6 +293,7 @@ static void test_picture(void)
     CHECK(is(80, 60, 128, 128, 128));   /* not heard */
     CHECK(is(16, 8, 128, 128, 128));
     CHECK(is(143, 116, 128, 128, 128));
+    CHECK(against() <= 3);
 
     /* others: the next number, another sender, another format */
     packet("N0CALL,", "02", 0x01, 0, 0, d, n);
@@ -392,6 +416,327 @@ static void test_recorded(void)
     CHECK(is(110, 25, 255, 0, 0));
     CHECK(is(130, 25, 0, 0, 255));
     CHECK(is(150, 25, 0, 0, 0));
+    CHECK(against() <= 6);
+}
+
+/* ------------------------------------------------------------ sending */
+
+static uint8_t stream[256 * 1024];
+static uint32_t stream_n;
+
+/* the ID-52's packets made anew from what they carry: the same bytes */
+static void test_same_packets(void)
+{
+    static uint8_t raw[64 * 1024];
+    static struct pic_data pd;
+    FILE *fp = fopen("../../tests/data/dvpic/id52_25.dvraw", "rb");
+    uint8_t p[DVP_PACKET];
+    int n = 0, same = 0, from = 0, c, size = 0;
+
+    CHECK(fp != 0);
+    if (!fp)
+        return;
+    pic_data_reset(&pd);
+    for (int i = 0; i < PIC_MAGIC_LEN; i++)
+        fgetc(fp);
+    while ((c = fgetc(fp)) != EOF) {
+        uint8_t r[256];
+        int len = fgetc(fp);
+
+        if (len == EOF || (int)fread(r, 1, (size_t)len, fp) != len)
+            break;
+        if (c == PIC_R_FRAME && pic_data_frame(&pd, r[0], r + 1) == PIC_D_FAST)
+            for (int i = 0; i < pd.out_n; i++)
+                raw[size++] = pd.out[i];
+    }
+    fclose(fp);
+    dvp_rx_reset(&rx);
+    for (int i = 0; i < size; i++)
+        if (dvp_rx_byte(&rx, raw[i], &t)) {
+            int k = dvp_packet(&t, p, sizeof p);
+
+            while (raw[from] != '$')
+                from++;
+            same += k == i + 1 - from && !memcmp(p, raw + from, (size_t)k);
+            CHECK_EQ(dvp_packet(&t, p, k - 1), 0);
+            from = i + 1;
+            n++;
+        }
+    CHECK_EQ(n, 80);
+    CHECK_EQ(same, 80);
+}
+
+/* a picture's colour at @x, @y */
+static void colour(int kind, int x, int y, uint8_t c[3])
+{
+    static unsigned seed = 7;
+
+    if (kind == 0) {                    /* slopes */
+        c[0] = (uint8_t)(x * 255 / 640);
+        c[1] = (uint8_t)(y * 255 / 480);
+        c[2] = (uint8_t)(255 - x * 255 / 640);
+    } else if (kind == 1) {             /* the darkest and lightest side by side */
+        c[0] = c[1] = c[2] = (x / 4 + y / 4) & 1 ? 255 : 0;
+    } else {                            /* noise: the most bytes */
+        for (int i = 0; i < 3; i++, seed = seed * 1103515245 + 12345)
+            c[i] = seed >> 16 & 1 ? 255 : 0;
+    }
+}
+
+/* a whole picture as its packets into stream[] */
+static void make(int kind, int format)
+{
+    static uint8_t mcu_[DVP_PACKET];
+    uint8_t rgb[16 * 16 * 3];
+    int w, h, q;
+
+    CHECK_EQ(dvp_format(format, &w, &h, &q), 0);
+    stream_n = 0;
+    memcpy(t.my, "N0CALL", 7);
+    memcpy(t.to, "CQCQCQ", 7);
+    memcpy(t.nn, "3F", 3);
+    t.format = (uint8_t)format;
+    t.data = mcu_;
+    for (int i = 0; i < w / 16 * ((h + 15) / 16); i++) {
+        int n;
+
+        t.x = (uint8_t)(i % (w / 16));
+        t.y = (uint8_t)(i / (w / 16));
+        for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 16; x++)
+                colour(kind, t.x * 16 + x, t.y * 16 + y, rgb + 3 * (16 * y + x));
+        t.len = dvp_encode(rgb, q, mcu_, sizeof mcu_);
+        CHECK(t.len > 0);
+        CHECK_EQ(dvp_encode(rgb, q, mcu_, t.len - 1), 0);
+        CHECK_EQ(dvp_encode(rgb, q, mcu_, sizeof mcu_), t.len);
+        n = dvp_packet(&t, stream + stream_n, (int)(sizeof stream - stream_n));
+        CHECK(n > 0);
+        stream_n += (uint32_t)n;
+    }
+}
+
+/* stream[] sent as a call's frames and received: the tiles in pic */
+static int sent(void)
+{
+    static const uint8_t quiet[9] = { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+    static struct pic_data pd;
+    static struct pic_tx tx;
+    uint32_t frames = 0;
+    int data = 0, none = 0, bad = 0;
+
+    pic_data_reset(&pd);
+    pic_tx_begin(&tx, stream, stream_n);
+    dvp_rx_reset(&rx);
+    memset(&pic, 0, sizeof pic);
+    while (!tx.done && frames < 100000) {
+        uint8_t f[12];
+        int k = (int)(frames++ % 21), r;
+
+        pic_tx_frame(&tx, quiet, f);
+        if (!k)
+            CHECK(f[9] == 0x55 && f[10] == 0x2D && f[11] == 0x16);
+        r = pic_data_frame(&pd, k, f);
+        bad += r == PIC_D_BAD || r == PIC_D_SIMPLE;
+        data += r == PIC_D_FAST;
+        none += r == PIC_D_OTHER;
+        for (int i = 0; r == PIC_D_FAST && i < pd.out_n; i++)
+            if (dvp_rx_byte(&rx, pd.out[i], &t)) {
+                if (!pic.w)
+                    dvp_begin(&pic, &t, store, sizeof store);
+                dvp_put(&pic, &t);
+            }
+    }
+    CHECK_EQ(bad, 0);
+    CHECK_EQ(rx.bad, 0);
+    CHECK_EQ(data, (stream_n + 19) / 20);
+    CHECK_EQ(none, (data - 1) / 21 * 3 + 1);
+    CHECK_EQ(tx.at, stream_n);
+    CHECK(frames <= pic_tx_frames(stream_n) && frames + 1 >= pic_tx_frames(stream_n));
+    for (int i = 0; i < 50; i++) {      /* asked on: silence, no data */
+        uint8_t f[12];
+        int k = (int)(frames++ % 21);
+
+        pic_tx_frame(&tx, quiet, f);
+        CHECK(!memcmp(f, quiet, 9));
+        CHECK(pic_data_frame(&pd, k, f) != PIC_D_FAST);
+    }
+    return pic.got;
+}
+
+/* with voice: 5 bytes a block, a packet's last block shorter, the next
+ * packet in a block of its own, as in the ID-52's recordings; the PTT
+ * pressed and let go anywhere, every byte once and in order */
+static void test_with_voice(void)
+{
+    static struct pic_data pd;
+    static struct pic_tx tx;
+    static const uint8_t v[9] = { 9, 8, 7, 6, 5, 4, 3, 2, 1 };
+
+    make(0, 0);
+    for (int every = 0; every < 60; every++) {
+        uint32_t at = 0, frames = 0;
+        int ok = 1, crs = 0;
+
+        pic_data_reset(&pd);
+        pic_tx_begin(&tx, stream, stream_n);
+        while (!tx.done && frames < 20000) {
+            uint8_t f[12];
+            int r;
+
+            tx.talk = !every || frames / (uint32_t)every & 1;
+            pic_tx_frame(&tx, v, f);
+            r = pic_data_frame(&pd, (int)(frames++ % 21), f);
+            ok &= r != PIC_D_BAD;
+            if (r == PIC_D_SIMPLE) {
+                ok &= pd.out_n == 5 || pd.out[pd.out_n - 1] == '\r' || at + (uint32_t)pd.out_n == stream_n;
+                for (int i = 0; i < pd.out_n - 1; i++)
+                    crs += pd.out[i] == '\r';
+            }
+            if (r == PIC_D_SIMPLE || r == PIC_D_FAST) {
+                ok &= at + (uint32_t)pd.out_n <= stream_n && !memcmp(pd.out, stream + at, (size_t)pd.out_n);
+                at += (uint32_t)pd.out_n;
+            }
+            if (!every)
+                ok &= r != PIC_D_FAST && !memcmp(f, v, 9);
+        }
+        CHECK_EQ(ok, 1);
+        CHECK_EQ(crs, 0);
+        CHECK_EQ(at, stream_n);
+    }
+}
+
+static void test_send(void)
+{
+    static const int off[3] = { 14, 11, 8 };     /* a colour's largest error at 25, 50, 75 */
+
+    test_same_packets();
+    test_with_voice();
+    for (int size = 0; size < 3; size++)
+        for (int q = 0; q < 3; q++) {
+            int w = 160 << size, h = 120 << size, most = 0;
+
+            make(0, size << 3 | q);
+            CHECK_EQ(sent(), w / 16 * ((h + 15) / 16));
+            CHECK_STR(pic.my, "N0CALL");
+            CHECK_STR(pic.nn, "3F");
+            CHECK_EQ(pic.quality, 25 * (q + 1));
+            CHECK(decode(65536, w, h));
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) {
+                    uint8_t c[3];
+
+                    colour(0, x, y, c);
+                    for (int i = 0; i < 3; i++)
+                        most = abs(px[y][x][2 - i] - c[i]) > most ? abs(px[y][x][2 - i] - c[i]) : most;
+                }
+            CHECK(most <= off[q]);
+            for (int kind = 1; kind < 3 && size < 2; kind++) {
+                make(kind, size << 3 | q);
+                CHECK_EQ(sent(), w / 16 * ((h + 15) / 16));
+                CHECK(decode(65536, w, h));
+            }
+        }
+    /* one tile's few bytes; nothing at all */
+    make(0, 0);
+    for (uint32_t n = 1, whole = 0; n < 200; n++) {
+        stream_n = n;
+        whole += stream[n - 1] == '\r';
+        CHECK_EQ(sent(), whole);
+    }
+    /* the ID-52's own picture, its pixels coded anew: as good as the same */
+    CHECK_EQ(recorded("id52_25.dvraw"), 80);
+    {
+        int most = 0;
+
+        for (int i = 0; i < 80; i++) {
+            uint8_t a[768], b[768], m[DVP_PACKET];
+            static struct dvp_pic one;
+
+            CHECK(dvp_pixels(&pic, i, a));
+            one = pic;
+            one.store = m;
+            one.at[i] = (uint32_t)dvp_encode(a, 25, m, sizeof m);
+            CHECK(dvp_pixels(&one, i, b));
+            for (int k = 0; k < 768; k++)
+                most = abs(a[k] - b[k]) > most ? abs(a[k] - b[k]) : most;
+        }
+        CHECK(most <= 60);
+    }
+}
+
+/* any bytes as a tile: refused, or 256 pixels, and nothing else touched */
+static void test_pixels_fuzz(void)
+{
+    uint8_t rgb[16 * 16 * 3 + 1];
+    unsigned seed = 1;
+    int shown = 0;
+
+    CHECK_EQ(recorded("id52_25.dvraw"), 80);
+    rgb[sizeof rgb - 1] = 0x5A;
+    for (int k = 0; k < 20000; k++) {
+        int i = k % 80, at;
+
+        seed = seed * 1103515245 + 12345;
+        at = (int)(pic.at[i] >> 12) + (int)(seed >> 16) % (int)(pic.at[i] & 0xFFF);
+        pic.store[at] ^= (uint8_t)(1 << (seed >> 8 & 7));
+        shown += dvp_pixels(&pic, i, rgb);
+    }
+    CHECK_EQ(rgb[sizeof rgb - 1], 0x5A);
+    CHECK(shown > 0 && shown < 20000);
+    CHECK(!dvp_pixels(&pic, -1, rgb));
+    CHECK(!dvp_pixels(&pic, 80, rgb));
+}
+
+/* what the file says of itself, written and read back */
+static void test_note(void)
+{
+    static const char *bad[] = {
+        "D-STAR picture from ", "D-STAR picture from N0CALL", "D-STAR picture from N0CALL to CQCQCQ",
+        "D-STAR picture from N0CALL to CQCQCQ, 9 of 8 parts", "D-STAR picture from N0CALL to CQCQCQ, 0 of 0 parts",
+        "D-STAR picture from TOOLONGCALL to CQCQCQ, 1 of 8 parts", "Made with something else entirely, 1 of 2",
+        "D-STAR picture from N0CALL to CQCQCQ, x of 8 parts",
+    };
+    struct dvp_said s;
+    uint8_t d[64], h[256];
+
+    dvp_rx_reset(&rx);
+    packet("N0CALL A,CQCQCQ", "01", 0x09, 3, 2, d, tile(d, 0, 0, 0));
+    CHECK_EQ(send(pk, pk_n), 1);
+    dvp_begin(&pic, &t, store, sizeof store);
+    dvp_put(&pic, &t);
+    dvp_note(&pic, "2026-12-29 14:01 UTC");
+    CHECK_STR(pic.note, "D-STAR picture from N0CALL A to CQCQCQ, 1 of 300 parts, 2026-12-29 14:01 UTC");
+    CHECK(decode(100, 320, 240));       /* the decoder passes it by */
+    CHECK(dvp_read_note(file, 512, &s));
+    CHECK_STR(s.my, "N0CALL A");
+    CHECK_STR(s.to, "CQCQCQ");
+    CHECK_STR(s.when, "2026-12-29 14:01 UTC");
+    CHECK_EQ(s.got, 1);
+    CHECK_EQ(s.all, 300);
+    for (int n = 0; n < 22 + (int)strlen(pic.note); n++)
+        CHECK(!dvp_read_note(file, n, &s));     /* cut short: not read past */
+    dvp_note(&pic, "");                 /* no time; no names at all */
+    CHECK(decode(100, 320, 240));
+    CHECK(dvp_read_note(file, 512, &s));
+    CHECK_STR(s.when, "");
+    pic.my[0] = pic.to[0] = 0;
+    dvp_note(&pic, "");
+    CHECK(decode(100, 320, 240));
+    CHECK(dvp_read_note(file, 512, &s));
+    CHECK_STR(s.my, "");
+    CHECK_STR(s.to, "");
+    CHECK_EQ(s.all, 300);
+    pic.note[0] = 0;                    /* none: as the files of before */
+    CHECK(decode(100, 320, 240));
+    CHECK(!dvp_read_note(file, 512, &s));
+    for (unsigned k = 0; k < sizeof bad / sizeof bad[0]; k++) {
+        int n = (int)strlen(bad[k]);
+
+        h[0] = 0xFF, h[1] = 0xD8, h[2] = 0xFF, h[3] = 0xFE, h[4] = 0, h[5] = (uint8_t)(n + 2);
+        memcpy(h + 6, bad[k], (unsigned)n);
+        CHECK(!dvp_read_note(h, 6 + n, &s));
+        CHECK_EQ(s.all, 0);
+    }
 }
 
 int main(int argc, char **argv)
@@ -400,7 +745,8 @@ int main(int argc, char **argv)
         int got = recorded(argv[1]);
         FILE *fp = fopen(argv[2], "wb");
 
-        printf("%d of %d, %d %%, decoded %d\n", got, pic.cols * pic.rows, pic.quality, decode(65536, pic.w, pic.h));
+        printf("%d of %d, %d %%, decoded %d", got, pic.cols * pic.rows, pic.quality, decode(65536, pic.w, pic.h));
+        printf(", the tiles' own pixels within %d\n", against());
         fwrite(file, 1, file_n, fp);
         fclose(fp);
         return 0;
@@ -409,5 +755,8 @@ int main(int argc, char **argv)
     test_picture();
     test_merge();
     test_recorded();
+    test_send();
+    test_pixels_fuzz();
+    test_note();
     return check_done("test_dvpic");
 }

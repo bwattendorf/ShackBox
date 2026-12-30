@@ -284,6 +284,17 @@ int sim_common(int argc, char **argv)
         sim_run(20);
         return 0;
     }
+    if (same_text(argv[0], "dvpic") && argc == 2) {       /* dvpic on|off: PICTURE's SEND, its frames thrown away */
+        if (same_text(argv[1], "talk") || same_text(argv[1], "quiet"))  /* the PTT meanwhile */
+            sim_dvpic_talk(same_text(argv[1], "talk"));
+        else
+            sim_dvpic(same_text(argv[1], "on"));
+        return 0;
+    }
+    if (same_text(argv[0], "swrtrip") && argc == 1) {     /* the SWR trip's box (app/tx_box_ui.c); tx_guard itself not told */
+        sim_swrtrip();
+        return 0;
+    }
     if (same_text(argv[0], "sending") && argc == 2) {     /* sending on|off: radio_tx.on, as a sender's; nothing transmits */
         radio_tx.on = same_text(argv[1], "on");
         return 0;

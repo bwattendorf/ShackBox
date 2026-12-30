@@ -43,9 +43,10 @@ int main(void)
     for (int i = 0; i < ALERT_TONE_N; i++)
         CHECK(i & 1 ? y[i] > 0 : y[i] < 0);
     /* the short ones: over in time, at their level, soft at both ends */
-    for (int kind = ALERT_TONE_KEY; kind <= ALERT_TONE_OVER; kind++)
+    for (int kind = ALERT_TONE_KEY; kind <= ALERT_TONE_PARTS; kind++)
         for (int level = 1; level <= 5; level++) {
-            int n = kind == ALERT_TONE_KEY ? 280 : 960, top = ALERT_TONE_PEAK * level / 5;
+            static const int len[] = { 0, 280, 960, 640, 1600, 1440 };
+            int n = len[kind], top = ALERT_TONE_PEAK * level / 5;
 
             for (int i = 0; i < ALERT_TONE_N; i++)
                 y[i] = 0;

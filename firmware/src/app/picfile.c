@@ -175,6 +175,139 @@ int pic_data_frame(struct pic_data *d, int n, const uint8_t raw[12])
     return block_done(d, n / 2, v);
 }
 
+/* ------------------------------------------------------------ sending */
+
+#define TX_BLOCK 20                     /* bytes a block */
+#define TX_RUN   21                     /* blocks of data between two pauses */
+#define TX_PAUSE 3                      /* blocks of a pause */
+#define GUARD    0x83                   /* the ID-52's guard and mitigation bytes */
+#define MITIGATE 0x02
+
+enum { TX_NONE, TX_DATA, TX_VOICE, TX_IDLE, TX_OVER };
+
+void pic_tx_begin(struct pic_tx *t, const uint8_t *p, uint32_t n)
+{
+    memset(t, 0, sizeof *t);
+    t->p = p;
+    t->n = n;
+    pic_pn(pn72, 72);
+}
+
+/* a voice frame of 8 data bytes, @d 0 filler */
+static void tx_voice(uint8_t v[9], const uint8_t *d)
+{
+    memset(v, 0, 9);
+    if (d) {
+        memcpy(v, d, 4);
+        memcpy(v + 5, d + 4, 4);
+    }
+    v[4] = MITIGATE;
+    descramble(v, v, 9);                /* the same both ways */
+}
+
+/* what the block about to begin is */
+static void tx_plan(struct pic_tx *t)
+{
+    if (t->talk && t->at < t->n) {
+        t->kind = TX_VOICE;
+        t->run = t->rest = 0;
+        return;
+    }
+    if (t->kind == TX_IDLE && t->rest) {        /* the pause goes on */
+        t->rest--;
+        return;
+    }
+    if (t->at >= t->n) {
+        t->kind = TX_OVER;
+    } else if (t->run == TX_RUN) {
+        t->kind = TX_IDLE;
+        t->run = t->idle = 0;
+        t->rest = TX_PAUSE - 1;
+    } else {
+        t->kind = TX_DATA;
+        t->run++;
+    }
+}
+
+/* the voice frame of a block without data */
+static void tx_quiet(struct pic_tx *t, const uint8_t silence[9], uint8_t v[9])
+{
+    static const uint8_t idle[9] = { 0xF3, 0xCF, 0x38, 0xE2, 0xC7, 0x3C, 0x11, 0x45, 0x0C };
+    int i = t->idle;
+
+    memcpy(v, t->kind == TX_IDLE && i != 2 && i != 3 ? idle : silence, 9);
+    t->idle++;
+}
+
+/* the block's bytes into its frames */
+static void tx_block(struct pic_tx *t)
+{
+    uint8_t d[TX_BLOCK];
+    uint32_t left = t->n - t->at, n = left < TX_BLOCK ? left : TX_BLOCK;
+
+    memset(t->slow, 0x66, sizeof t->slow);      /* no data */
+    if (t->kind == TX_VOICE) {
+        for (n = 0; n < left && n < PIC_TX_VOICE_BYTES;) {
+            t->slow[1 + n] = t->p[t->at + n];
+            if (t->p[t->at + n++] == '\r')      /* a packet's end: the next one in a block of its own */
+                break;
+        }
+        t->at += n;
+        t->slow[0] = (uint8_t)(0x30 + n);
+        return;
+    }
+    if (t->kind != TX_DATA)
+        return;
+    memset(d, 0, sizeof d);
+    memcpy(d, t->p + t->at, n);
+    t->at += n;
+    t->slow[0] = (uint8_t)(n > 15 ? 0x90 + n - 16 : 0x80 + n);
+    t->slow[1] = d[0];
+    t->slow[2] = d[1];
+    t->slow[3] = GUARD;
+    t->slow[4] = d[2];
+    t->slow[5] = d[3];
+    tx_voice(t->va, d + 4);
+    tx_voice(t->vb, d + 12);
+}
+
+void pic_tx_frame(struct pic_tx *t, const uint8_t voice[9], uint8_t f[12])
+{
+    static const uint8_t sync[3] = { 0x55, 0x2D, 0x16 };
+    uint8_t v[9];
+    int k = t->k;
+
+    memcpy(v, voice, 9);
+    t->k = (k + 1) % 21;
+    if (!k || ((k & 1) && k > 1))       /* block 1's is known a frame before it */
+        tx_plan(t);
+    if (!k) {
+        memcpy(f + 9, sync, 3);
+        t->over = t->kind == TX_OVER;
+        if (t->kind == TX_DATA)
+            tx_voice(f, 0);
+        else
+            tx_quiet(t, v, f);
+        return;
+    }
+    if (k & 1)
+        tx_block(t);
+    if (t->kind == TX_DATA)
+        memcpy(f, k & 1 ? t->va : t->vb, 9);
+    else
+        tx_quiet(t, v, f);
+    descramble(f + 9, t->slow + (k & 1 ? 0 : 3), 3);
+    if (t->kind == TX_OVER && !(k & 1))
+        t->done = 1;
+}
+
+uint32_t pic_tx_frames(uint32_t n)
+{
+    uint32_t b = (n + TX_BLOCK - 1) / TX_BLOCK, all = b + (b ? (b - 1) / TX_RUN * TX_PAUSE : 0) + 1;
+
+    return 2 * all + (all + 9) / 10;
+}
+
 /* ------------------------------------------------------------ the ring */
 
 int pic_ring_put(struct pic_ring *r, int type, const uint8_t *p, int len)

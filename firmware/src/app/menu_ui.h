@@ -45,6 +45,8 @@ int menu_ui_input(const struct input_event *e);
 void menu_ui_update(int dv);
 /* a short note in the middle of the screen, ~1.5 s ("not yet") */
 void menu_ui_note(const char *text);
+/* the last note shown, whoever showed it; *@seq counts them */
+const char *menu_ui_note_last(unsigned *seq);
 /* a download that ended (upd_ui.c): @text, a key @open to its page, and CANCEL;
  * -1 another question is on the screen */
 int menu_ui_update_said(const char *text, const char *open);

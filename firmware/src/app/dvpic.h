@@ -34,7 +34,8 @@
 #define DVP_CALL     8                  /* a callsign's characters, at most */
 #define DVP_PACKET   1200               /* a packet's bytes, at most (the longest recorded: 190) */
 #define DVP_TILES    (40 * 30)          /* 640 x 480 */
-#define DVP_HEAD     640                /* the JPEG's headers, at most */
+#define DVP_NOTE     96                 /* the JPEG's comment, at most, its 0 with it */
+#define DVP_HEAD     (640 + 4 + DVP_NOTE)       /* the JPEG's headers, at most */
 
 /* a packet put together from the call's bytes */
 struct dvp_rx {
@@ -61,6 +62,7 @@ struct dvp_pic {
     uint8_t *store;                     /* the caller's */
     uint32_t size, used;
     uint32_t at[DVP_TILES];             /* each tile's place << 12 | its length; 0: not here */
+    char note[DVP_NOTE];                /* the file's comment (dvp_note); "" none */
     /* the file being given out */
     int piece, head_n;
     uint32_t off;
@@ -86,6 +88,31 @@ int dvp_put(struct dvp_pic *p, const struct dvp_tile *t);
  * picture (its names, number or format, or more than one in four of the
  * tiles both have differ: a sender may begin its numbers again) */
 int dvp_merge(struct dvp_pic *p, const struct dvp_pic *from);
+/* Tile @i (row by row) as 16 x 16 pixels, red, green, blue: 1; 0 if it is
+ * not here. What the viewer makes of the file, but for the rounding */
+int dvp_pixels(const struct dvp_pic *p, int i, uint8_t rgb[16 * 16 * 3]);
+
+/* -- sending */
+/* 16 x 16 pixels, red, green, blue, as a tile's MCU for @quality into
+ * @out: its length, or 0 when @max is not enough */
+int dvp_encode(const uint8_t rgb[16 * 16 * 3], int quality, uint8_t *out, int max);
+/* @t's packet into @out, as an ID-52 makes it, byte for byte (the test
+ * compares them): its length, or 0 when @max is not enough */
+int dvp_packet(const struct dvp_tile *t, uint8_t *out, int max);
+
+/* What a JPEG of ours says of itself, in a comment (COM) right after its
+ * first segment: "D-STAR picture from N0CALL to CQCQCQ, 76 of 80 parts,
+ * 2026-12-29 14:01 UTC", the time left out if it is not known */
+struct dvp_said {
+    char my[DVP_CALL + 1], to[DVP_CALL + 1];
+    int got, all;
+    char when[24];                      /* "2026-12-29 14:01 UTC" or "" */
+};
+/* the comment for @p as it is now; @when "" not known */
+void dvp_note(struct dvp_pic *p, const char *when);
+/* the comment read from a file's first @n bytes: 1, or 0 none of ours */
+int dvp_read_note(const uint8_t *file, int n, struct dvp_said *s);
+
 /* the JPEG file in parts: dvp_file(), then dvp_read() until it gives 0 */
 void dvp_file(struct dvp_pic *p);
 uint32_t dvp_size(const struct dvp_pic *p);     /* the file's bytes, after dvp_file() */

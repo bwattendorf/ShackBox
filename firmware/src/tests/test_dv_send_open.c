@@ -11,6 +11,7 @@
 struct radio_state radio;
 struct radio_tx_state radio_tx;
 volatile int radio_want_tx = -1, radio_tx_hold, radio_tx_end, radio_tx_digital;
+volatile uint32_t radio_want_hz;
 int remote_local(void) { return 1; }
 void settings_get(struct settings *s) { memset(s, 0, sizeof *s); }
 uint32_t call_log_seq(void) { return 0; }
@@ -27,6 +28,7 @@ int main(void)
 {
     CHECK_EQ(dv_send_locked(DVS_MEM), 0);
     CHECK_EQ(dv_send_locked(DVS_REPLY), 0);
+    CHECK_EQ(dv_send_locked(DVS_PIC), !DV_SEND_BENCH_PIC);
     CHECK_EQ(dv_reply_armed(), 0);              /* never ON by itself */
     CHECK_EQ(dv_send_busy(), -1);
     radio.mode = RADIO_DV;

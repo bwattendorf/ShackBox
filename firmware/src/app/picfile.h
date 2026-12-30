@@ -108,6 +108,40 @@ int pic_data_frame(struct pic_data *d, int n, const uint8_t raw[12]);
  * the frames are (bit i: byte i / 8, bit i % 8), into @out */
 void pic_pn(uint8_t *out, int bits);
 
+/* ------------------------------------------------------------ sending */
+
+/* Data as a call's frames, the way an ID-52 sends a picture without voice
+ * (TX ALL; its recordings, tests/data/dvpic): 20 bytes in every block,
+ * block 1's too, whose third voice frame (the one with the sync) goes out
+ * before it and stays filler; after each 21 of them, about once a second,
+ * three blocks without data, their voice frames two of the ID-52's own
+ * (idle in picfile.c), two of silence, the rest the ID-52's again. Past
+ * the end: blocks without data, silence, as long as it is asked.
+ *
+ * With voice (its PTT held meanwhile; its recordings too): @talk set, from
+ * the next block on, wherever in a packet, the voice frames are the
+ * caller's and the data goes as simple data, 5 bytes a block, a block that
+ * ends a packet shorter; @talk cleared, fast data again the same way. */
+#define PIC_TX_VOICE_BYTES 5            /* a block's, with voice */
+struct pic_tx {
+    const uint8_t *p;
+    uint32_t n;                         /* its bytes */
+    volatile uint32_t at;               /* sent so far */
+    volatile int done;                  /* all sent, and a block without data after it */
+    int talk;                           /* the caller's, before each frame: voice with it */
+    int over;                           /* a superframe begun with nothing left to send */
+    int k;                              /* the frame, 0..20 */
+    int kind;                           /* the block being sent */
+    int run, rest, idle;                /* blocks of data since the pause; its blocks to come, voice frames so far */
+    uint8_t slow[6], va[9], vb[9];
+};
+void pic_tx_begin(struct pic_tx *t, const uint8_t *p, uint32_t n);
+/* the next frame's 96 bits as on the air into @f; @voice AMBE's: the next
+ * voice frame with @talk, else silence. May be @f itself */
+void pic_tx_frame(struct pic_tx *t, const uint8_t voice[9], uint8_t f[12]);
+/* how many frames @n bytes take without voice, until done */
+uint32_t pic_tx_frames(uint32_t n);
+
 /* ------------------------------------------------------------ the ring */
 
 /* Whole records from the radio's task (one writer) to the card's (one

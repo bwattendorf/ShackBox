@@ -30,6 +30,14 @@ extern int (*dstar_tx_ur)(char ur[9]);
  * Never asked in a hotspot key-up. NULL: none. */
 struct settings;
 extern int (*dstar_tx_pos)(const struct settings *s, char *out);
+/* ... and a transmission of data, not voice (a picture, app/dv_send.c):
+ * the next frame's 96 bits as on the air (12 bytes: voice, slow data or
+ * the sync) into @f, @silence AMBE's own; 0: not one of these. Asked
+ * at a transmission's start with @f 0, only whether it is one; then for
+ * each frame, @f holding the encoder's next voice frame (of the sample
+ * voc_cmd.c gave it: dv_send_mic) and our header's slow data, for it to
+ * keep (voice with a picture) or to write over */
+extern int (*dstar_tx_data)(const uint8_t silence[9], uint8_t *f);
 
 /* [ShackBox] SET > DV My Station > TX Message (settings bytes 952..971,
  * issue #123) as the slow data sends it: up to 20 characters, ended by a

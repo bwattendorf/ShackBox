@@ -933,6 +933,8 @@ static volatile struct {
     int missed;                         /* watch calls in a row without a beat */
     uint32_t keyed_ms;                  /* this transmission so far (a PTT's: from ptt_ms) */
     uint32_t ptt_ms;                    /* the PTT's own since the last rest of TX_GUARD_TOT_REST_MS */
+    int talk;                           /* voice with a picture: the PTT held (tx_guard_talk) */
+    uint32_t talk_to;                   /* keyed_ms the picture may reach for it; 0 none in this one */
     int tot_latch;                      /* the time-out timer stopped one */
     uint32_t off_ms, rest_ms;           /* since the last one's end; ... with the PTT let go all the while */
     int clocked;                        /* tx_guard_clock has run: these are to be believed */
@@ -1062,6 +1064,7 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
                                                    XARA session (tx_guard_xara_session) */
     [TXG_SRC_JS8]    = {  27, 60,   3 },    /* a frame: Slow's 25.3 s the longest, asks 27; 4 frames a touch at most */
     [TXG_SRC_HOTSPOT] = { 120, 60, 0 },    /* a relayed call, 2 min at most; a reply is a call heard on RF; 60 an hour */
+    [TXG_SRC_DVPIC]  = { 120, 60,   0 },    /* a picture, 115 s at most (dv_send.h); a touch each, so no gap */
 };
 
 /* the antenna sweep: open between tx_guard_sweep_begin and _end */
@@ -1248,7 +1251,7 @@ uint32_t tx_guard_idle_ms(void)
 int tx_guard_ask_max(int src)
 {
     return src == TXG_SRC_WSPR || src == TXG_SRC_SSTV || src == TXG_SRC_JT65 || src == TXG_SRC_OLIVIA ||
-           src == TXG_SRC_HOTSPOT ? tx_guard_rules[src].key_s : TX_GUARD_ASK_MAX_S;
+           src == TXG_SRC_HOTSPOT || src == TXG_SRC_DVPIC ? tx_guard_rules[src].key_s : TX_GUARD_ASK_MAX_S;
 }
 
 int tx_guard_ask_s(int src, int sec)
@@ -1829,15 +1832,46 @@ static int ptt_src(int src)
     return src == TXG_SRC_MIC || src == TXG_SRC_BT;
 }
 
-int tx_guard_elapse(uint32_t ms)
+/* the longest this transmission may be, as things are */
+static uint32_t key_limit(void)
 {
     uint32_t limit = (uint32_t)tot_min * 60000u, own = tx_guard_rules[rule_of(au.keyed_src)].key_s * 1000u;
+    uint32_t to = st.talk ? TX_GUARD_PIC_TALK_S * 1000u : st.talk_to;
+
+    if (au.keyed_src == TXG_SRC_DVPIC && to > own)      /* voice with a picture (tx_guard_talk) */
+        own = to < TX_GUARD_PIC_TALK_S * 1000u ? to : TX_GUARD_PIC_TALK_S * 1000u;
+    return own && own < limit ? own : limit;    /* the source's own key-down limit */
+}
+
+void tx_guard_talk(int on)
+{
+    st.talk = on && st.keyed && au.keyed_src == TXG_SRC_DVPIC && st.ptt && !st.ptt_stuck && !ptt_lock;
+}
+
+int tx_guard_talking(void)
+{
+    return st.keyed && st.talk && st.ptt;
+}
+
+uint32_t tx_guard_left_ms(void)
+{
+    uint32_t limit = key_limit(), at = st.keyed_ms;
+
+    return st.keyed && at < limit ? limit - at : 0;
+}
+
+int tx_guard_elapse(uint32_t ms)
+{
+    uint32_t limit;
 
     if (!st.keyed)
         return TXG_OK;
-    if (own && own < limit)
-        limit = own;                    /* the source's own key-down limit */
     st.keyed_ms = add_sat(st.keyed_ms, ms);
+    if (st.talk) {
+        st.talk_to = add_sat(st.keyed_ms, TX_GUARD_PIC_TAIL_MS);
+        st.ptt_ms = add_sat(st.ptt_ms, ms);
+    }
+    limit = key_limit();
     if (ptt_src(au.keyed_src))
         st.ptt_ms = st.keyed_ms;
     if (sw.open && sweep_src(au.keyed_src))
@@ -2009,6 +2043,8 @@ void tx_guard_keyed(int on)
         if (!st.clocked || st.off_ms >= TX_GUARD_TOT_REST_MS)
             st.ptt_ms = 0;
         st.keyed_ms = ptt_src(au.keyed_src) ? st.ptt_ms : 0;
+        st.talk = 0;
+        st.talk_to = 0;
         ps.kept = ps.low = 0;           /* the source looked at again for each transmission */
         ps.was_dc = ps.dc;
         ps.miss = ps.dc ? 0 : TX_GUARD_DC_MISS;     /* not on DC now: the battery's from the start */
@@ -2704,6 +2740,8 @@ void tx_guard_init(void)
     st.fast_hi = st.fast_full = 0;
     st.fault = st.missed = 0;
     st.keyed_ms = st.ptt_ms = 0;
+    st.talk = 0;
+    st.talk_to = 0;
     st.tot_latch = 0;
     st.ptt_told = st.key_told = st.ptt_stuck = st.key_stuck = st.key_open = 0;
     st.temp_down = st.temp_stop = 0;

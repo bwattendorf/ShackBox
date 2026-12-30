@@ -65,7 +65,7 @@ answers a question over a page (a restart): a touch does.
 | MENU 1 / 2 / 3 | MENU key; MENU: the next page (after 3: 1); the MAIN dial a page a detent; a page number's touch | bottom right | radio | MENU 1's VOICE tile opens VOICE MEM (back: MENU 1); in CW it is KEY SET (KEYER SET) |
 | SET | MENU > SET (either page); MENU key on QUICK | right column, bottom | MENU 1 | none: every group opens something |
 | QUICK MENU | QUICK key (again: closed) | right column | radio | in LSB and USB: SSB RX (SSB, DSB, ISB) and ISB Listen (Both, USB, LSB), a touch steps each, greyed without ShackBox's DSP program, refused while transmitting (docs/DSB_ISB.md); in the other non-DV modes: one row, "not yet in this mode" |
-| FUNCTION | SET > Function | right column | SET (Function row) | Beep Level steps OFF, 20..100 % (app/beep.h); Call Alert steps ON, NO BEEP, OFF (docs/CALL_ALERT.md) |
+| FUNCTION | SET > Function | right column | SET (Function row) | Beep Level steps OFF, 20..100 % (app/beep.h); Call Alert and Picture Alert step ON, NO BEEP, OFF (docs/CALL_ALERT.md, app/pic_alert_ui.h) |
 | TIME SET | SET > Time Set | right column | SET (Time Set row); while editing: stops editing | NTP ("not yet"); UTC Offset Mode switches Manual / Auto (GPS) in place; UTC Offset is set with the MAIN dial in Manual only (a note in Auto); Time Zone and the clock rows are read-only (note) |
 | DV MODES | SET > DV Modes | right column | SET (DV Modes row) | |
 | DV MY STATION | SET > DV My Station | right column | SET (its row); entry open: closes it | |
@@ -228,7 +228,7 @@ tests/test_autoid.c.
 | CALLS TO YOU | the status bar's CALL (while a call to us is not seen); QUICK in the digital voice modes; the note's touch when the caller is not known | bottom right; EXIT | what was open | closes when sending begins; refused while sending or armed (note) |
 | DV AUTO REPLY | MENU 2 > DV A-RPLY | bottom right | MENU 2 | TX-locked text |
 | HOTSPOT | MENU 2 > DV GW | right | MENU 2; keyboard first | TX-locked text; LINK refused while SCOUT runs (note); TERM: Network Terminal, the radio's microphone to the linked network over Wi-Fi, never on the air, locked until `netterm unlock` on the USB console (docs/NET_TERMINAL.md) |
-| PICTURE | MENU 2 > PICTURE | right column | MENU 2; viewer first | "TX locked" tile |
+| PICTURE | MENU 2 > PICTURE | right column | MENU 2; viewer or SEND first | SEND (the picture made ready, then a touch on the page's own SEND): bench-locked (note); STOP ends it; with the page left it goes on, a strip with STOP on every page |
 | GPS | MENU 2 > GPS | bottom left | MENU 2 | |
 | DTMF | MENU 2 > DTMF | bottom right | MENU 2; keypad first | SEND TX-locked (note). The return key stays visible with the keypad open and leaves without keeping the edit |
 

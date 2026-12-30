@@ -1032,6 +1032,7 @@ enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_TX_BA
        F_DUP_AUTO, F_DUP_OFFSET,        /* FM/DV duplex (drivers/duplex.h) */
        /* Power Save (sleep.h, sleep_run.h, #127): last, so the rows above stay put */
        F_SLEEP, F_DIM, F_NAP_WIFI, F_NAP_BT, F_NAP_GPS,
+       F_PIC_ALERT,                     /* a D-STAR picture comes in (pic_alert_ui.h) */
        F_CALL_ALERT,                    /* somebody calls us in a digital voice mode (call_alert_ui.h) */
        F_LOOKUP,                        /* the station page's LOOK UP online (lookup_net.h) */
        F_630M,                          /* 630 m Transmit (tx_guard.h): off, and a warning first */
@@ -1109,8 +1110,19 @@ void menu_ui_note(const char *t)
     menu_ui_note_in(t, UI_CYAN);
 }
 
+static char note_last[96];
+static unsigned note_seq;
+
+const char *menu_ui_note_last(unsigned *seq)
+{
+    *seq = note_seq;
+    return note_last;
+}
+
 void menu_ui_note_in(const char *t, uint32_t colour)
 {
+    lv_snprintf(note_last, sizeof note_last, "%s", t);
+    note_seq++;
     if (note)
         lv_obj_delete(note);
     note = ui_box(lv_layer_top(), 0, 0, NOTE_W, 44);
@@ -2995,6 +3007,10 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_NEEDED_SOUND);
         lv_snprintf(t, size, "%s", s.needed_sound == NEEDED_SAVED_ON ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
+    case F_PIC_ALERT:                   /* a D-STAR picture coming in: shown, heard */
+        *name = tr(STR_MENU_PICTURE_ALERT);
+        lv_snprintf(t, size, "%s", call_alert_set_name(s.pic_alert));
+        return 0;
     case F_CALL_ALERT:                  /* a call to us in a digital voice mode: shown, heard */
         *name = tr(STR_MENU_CALL_ALERT);
         lv_snprintf(t, size, "%s", call_alert_set_name(s.call_alert));
@@ -3350,6 +3366,10 @@ static void func_open(int i)
         break;
     case F_BEEP:                        /* the value only: beep.c reads it at each key */
         s.beep_level = (uint8_t)beep_level_next(s.beep_level);
+        settings_set(&s);
+        break;
+    case F_PIC_ALERT:                   /* the value only: pic_alert_ui.c reads it */
+        s.pic_alert = ca_set_next(s.pic_alert);
         settings_set(&s);
         break;
     case F_CALL_ALERT:                  /* the value only: call_alert_ui.c reads it at each call */
@@ -4057,7 +4077,7 @@ static void multi_push(void)
     else if (pg.at == P_EMG)
         emg_ui_push();                  /* the net picked tuned */
     else if (pg.at == P_PIC)
-        pic_ui_push();                  /* the file picked shown */
+        pic_ui_push();                  /* HISTORY, the picture picked, its zoom */
 }
 
 /* MULTI held 1 s over a page: EXIT, the page left or what is over it closed */

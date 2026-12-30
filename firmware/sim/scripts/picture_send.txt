@@ -1,0 +1,118 @@
+# MENU > PICTURE's SEND: a picture received made ready and sent, stopped,
+# its rest sent; nothing goes out without a touch (from firmware/).
+#
+#   src/build/sim/shackbox-sim sim/scripts/picture_send.txt
+
+radio 145375000 DV
+wait 500
+ui open PICTURE
+wait 600
+dvraw src/tests/data/dvpic/id52_25.dvraw 0 100
+wait 800
+ui touch 440 125
+wait 1500
+shot psend01_no_call.png
+dvpic on
+dvpic off
+ui key EXIT
+wait 600
+ui touch 440 125
+wait 1500
+shot psend01_ready.png
+ui touch 440 206
+wait 600
+shot psend02_transmit_off.png
+wait 5000
+shot psend02_why.png
+dvpic on
+ui touch 440 206
+wait 600
+ui touch 440 45
+wait 600
+ui key MULTI_push
+wait 600
+shot psend03_sending.png
+wait 3000
+ui touch 440 206
+wait 600
+shot psend04_stopped.png
+wait 2000
+ui touch 440 206
+wait 600
+shot psend05_the_rest.png
+wait 60000
+shot psend06_sent.png
+ui touch 440 45
+wait 3000
+shot psend07_640.png
+ui touch 440 85
+wait 3000
+shot psend08_640_50.png
+ui touch 440 85
+wait 3000
+shot psend09_640_75.png
+ui touch 440 45
+wait 1500
+shot psend10_160_75.png
+wait 2000
+ui touch 440 206
+wait 2000
+ui key EXIT
+wait 800
+shot psend11_left.png
+ui open METER
+wait 1500
+shot psend14_meter_a.png
+wait 1000
+shot psend14_meter_b.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 1500
+shot psend15_main.png
+ui touch 360 40
+wait 2500
+shot psend16_back.png
+ui key EXIT
+wait 500
+ui touch 122 40
+wait 800
+shot psend17_strip_stop.png
+wait 9000
+ui touch 440 45
+wait 1500
+ui touch 440 90
+wait 1200
+shot psend12_viewer.png
+ui touch 440 45
+wait 1500
+shot psend13_from_viewer.png
+swrtrip
+wait 600
+shot psend18_swr.png
+ui touch 190 224
+wait 600
+shot psend19_reset.png
+# the PTT held meanwhile: voice with it, the picture slower, the seconds left
+wait 500
+ui touch 440 206
+wait 1500
+dvpic talk
+wait 1500
+shot psend20_voice.png
+ui open METER
+wait 1500
+shot psend21_voice_meter.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 1500
+shot psend22_voice_main.png
+dvpic quiet
+wait 800
+shot psend23_let_go.png
+wait 30000

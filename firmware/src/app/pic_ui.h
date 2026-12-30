@@ -1,24 +1,15 @@
-/* The PICTURE page (pic_ui.c), MENU > PICTURE: D-STAR pictures, receive
- * only (pic.h).
+/* The PICTURE page (pic_ui.c), MENU > PICTURE: D-STAR pictures (pic.h).
  *
- *                            PICTURE
- *   RX N0CALL /705: 1.2 kB data, kept                         [  VIEW  ]
- *   Icom's picture format is not documented: data kept raw    [CAPTURE ]
- *   what came of the last job                                 [  FAST  ]
- *   RAW00003.BIN          raw     2.3 kB                      [   ▲    ]
- *   RAW00002.BIN          raw    68.1 kB                      [   ▼    ]
- *   CAT.JPG               JPEG   41.0 kB                      [TX lock ]
- *                                                             [ return ]
+ *   LIVE      the picture coming in, drawn part by part, and what is said of it
+ *   HISTORY   those kept, six at a time
+ *   VIEWER    one of them, or a RAW file's sidecar; its zoom
+ *   SEND      one made ready to go out, as it will be received; its key sends
+ *             it (app/dv_send.c DVS_PIC, bench-locked), STOP while it does
  *
- * The D-STAR receiver keeps every call that carries fast data (CAPTURE
- * FAST; ANY: slow "simple data" too, D-PRS included; OFF: none) as
- * \IC-705\PICTURE\RAWnnnnn.BIN with a sidecar, the page open or not.
- * The picture inside is not taken apart: Icom's framing is not publicly
- * documented, so the page says so. VIEW (or a second touch on a row)
- * shows a RAW file's sidecar, or a JPEG in the folder fitted to the page
- * (baseline only); VIEW again, EXIT or return closes it. A touch on a
- * row, ▲ ▼ or the MAIN dial picks. Sending is not here: TX is locked
- * until the receive side is checked on the bench. */
+ * Only a touch on SEND's key sends: the dial and MULTI pick, and MULTI's
+ * push does nothing there. Leaving SEND, or the page, does not stop it: a strip
+ * on every other page says how much has gone, with its STOP; tuning, another
+ * mode and Transmit OFF end it (dv_send.c). */
 #ifndef PIC_UI_H
 #define PIC_UI_H
 
@@ -26,9 +17,11 @@
 
 void pic_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void pic_ui_update(void);               /* often, while the page is open */
+void pic_ui_strip(void);                /* every turn, any page: the strip, and the end of one sent */
+int pic_ui_shown(void);                 /* the page is open */
 void pic_ui_closed(void);               /* the page's @root deleted */
 void pic_ui_dial(int steps);            /* the MAIN dial, MULTI: the file picked */
-void pic_ui_push(void);                 /* MULTI pressed: the file picked shown */
-int pic_ui_back(void);                  /* EXIT: 1 if it closed the viewer */
+void pic_ui_push(void);                 /* MULTI pressed: HISTORY, the picture picked, its zoom */
+int pic_ui_back(void);                  /* EXIT: 1 if it closed a view */
 
 #endif
