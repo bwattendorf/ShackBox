@@ -81,6 +81,7 @@ SLOOK_FILL=FILL
 SLOOK_LINE=LINE
 SLOOK_FULL=FULL
 SLOOK_RESET=RESET
+SLOOK_HINT=REF -: darker. PEAK HOLD OFF: no orange line (meters: SET > Display)
 
 # src/ui/span_popup.c
 SPAN_WIDTH_MULTI_FINE=WIDTH (MULTI)  FINE
@@ -2209,7 +2210,8 @@ SAT_AZ_EL=Az %d.%d°  El %s%d.%d°
 SAT_KM_KM_S=%d km   %s%d.%02d km/s
 SAT_RX=RX %s %s
 SAT_DOWN_DOPPLER_HZ=down %s  Doppler %+d Hz
-SAT_TRACK_RECEIVER_SET_TO=TRACK: receiver set to %s
+SAT_TRACK_RECEIVER_SET_TO=TRACK: receiver set to %s. Turn the dial to tune
+SAT_TRACK_DIAL=Dial: %s%d.%02d kHz off the center. Push MULTI: center
 SAT_PLACE_FROM_THE_GRID=Place from the grid (no GPS fix): times approximate
 SAT_SEARCHING_OF=Searching %d of %d
 SAT_READING=Reading %s
@@ -4497,7 +4499,7 @@ TUNER_STOPPED=Stopped
 TUNER_CUT=Cut off
 TUNER_REFUSED=Not sent
 TUNER_W_READY=Switch the tuner on, then press TUNE.
-TUNER_W_OFF=No tuner is chosen: press TUNER.
+TUNER_W_OFF=No tuner is chosen: press TUNER.\nTuners on the [TUNER] jack (AH-705, mAT-705) do not work yet.
 TUNER_W_LOCKED=TX locked: bench check first. Nothing was sent.
 TUNER_W_TX_OFF=Transmit is OFF (SET > Function > Transmit).
 TUNER_W_HAND=Only a press on the radio itself starts it.

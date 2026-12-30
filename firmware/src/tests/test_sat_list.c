@@ -225,6 +225,21 @@ static void tune(void)
     CHECK_EQ(sat_tune_step(&t, 145803370, radio, 0), 0);
     CHECK_EQ(t.offset, 500);
 
+    /* the page's dial (sat_tune_turn): up the passband, followed, and held */
+    sat_tune_start(&t);
+    CHECK_EQ(sat_tune_step(&t, 435645000, 435645000, 0), 435645000);
+    sat_tune_turn(&t, 5000);
+    CHECK_EQ(sat_tune_step(&t, 435644990, 435645000, 0), 435649990);
+    CHECK_EQ(sat_tune_step(&t, 435644980, 435645000, 0), 435649980);  /* the radio still on our last but one */
+    CHECK_EQ(t.offset, 5000);
+    sat_tune_turn(&t, -7000);
+    CHECK_EQ(sat_tune_step(&t, 435644980, 435649980, 0), 435642980);
+    CHECK_EQ(t.offset, -2000);
+    sat_tune_turn(&t, 2000000000);
+    CHECK_EQ(t.offset, SAT_TUNE_MAX);
+    sat_tune_turn(&t, -2000000000);
+    CHECK_EQ(t.offset, -SAT_TUNE_MAX);
+
     /* FM: on the 100 Hz, and 100 Hz steps */
     sat_tune_start(&t);
     CHECK_EQ(sat_tune_step(&t, 436805433, 436795000, 1), 436805400);

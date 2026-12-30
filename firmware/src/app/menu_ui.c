@@ -3361,7 +3361,7 @@ static void func_open(int i)
         s.mod_in = mod_in_saved();
         settings_set(&s);
         if (mod_in_usb())
-            menu_ui_note(tr(mod_in_locked() ? STR_MENU_MOD_IN_LOCKED : STR_MENU_MOD_IN_NOTE));
+            menu_ui_note(tr_id(mod_in_locked() ? STR_MENU_MOD_IN_LOCKED : STR_MENU_MOD_IN_NOTE));
         LOGI("MOD Input %s (SET > Function)", mod_in_usb() ? "USB" : "MIC");
         break;
     case F_LOGINS:

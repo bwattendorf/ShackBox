@@ -205,6 +205,13 @@ int sim_command(char *line)
         if (r == CMD_OK)
             return 0;
     }
+    if (same_text(argv[0], "rx") && argc == 1) {        /* where the receiver is, for the scripts' checks */
+        struct kit_rx rx;
+
+        kit_rx_get(KIT_RX_MAIN, &rx);
+        fprintf(stderr, "rx %lu\n", (unsigned long)rx.hz);
+        return 0;
+    }
     if (same_text(argv[0], "stn") && argc == 2) {       /* "stn page": as ShackBox's (stn_ui_say); "stn CALL": the kit's one call */
         if (same_text(argv[1], "page"))
             stn_ui_say();

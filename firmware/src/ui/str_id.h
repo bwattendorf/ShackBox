@@ -66,6 +66,7 @@ enum str_id {
     STR_SLOOK_LINE,
     STR_SLOOK_FULL,
     STR_SLOOK_RESET,
+    STR_SLOOK_HINT,
     STR_SPAN_WIDTH_MULTI_FINE,
     STR_SPAN_WIDTH_MULTI_1_2,
     STR_SPAN_SPAN,
@@ -3168,6 +3169,7 @@ enum str_id {
     STR_SAT_RX,
     STR_SAT_DOWN_DOPPLER_HZ,
     STR_SAT_TRACK_RECEIVER_SET_TO,
+    STR_SAT_TRACK_DIAL,
     STR_SAT_PLACE_FROM_THE_GRID,
     STR_SAT_SEARCHING_OF,
     STR_SAT_READING,
@@ -4333,7 +4335,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3011
+#define STR_N_BASE 3012
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4397,6 +4399,7 @@ enum str_id {
 #define STR_SLOOK_LINE_EN "LINE"
 #define STR_SLOOK_FULL_EN "FULL"
 #define STR_SLOOK_RESET_EN "RESET"
+#define STR_SLOOK_HINT_EN "REF -: darker. PEAK HOLD OFF: no orange line (meters: SET > Display)"
 #define STR_SPAN_WIDTH_MULTI_FINE_EN "WIDTH (MULTI)  FINE"
 #define STR_SPAN_WIDTH_MULTI_1_2_EN "WIDTH (MULTI)  1-2-5"
 #define STR_SPAN_SPAN_EN "SPAN"
@@ -7300,7 +7303,7 @@ enum str_id {
 #define STR_TUNER_CUT_EN "Cut off"
 #define STR_TUNER_REFUSED_EN "Not sent"
 #define STR_TUNER_W_READY_EN "Switch the tuner on, then press TUNE."
-#define STR_TUNER_W_OFF_EN "No tuner is chosen: press TUNER."
+#define STR_TUNER_W_OFF_EN "No tuner is chosen: press TUNER.\nTuners on the [TUNER] jack (AH-705, mAT-705) do not work yet."
 #define STR_TUNER_W_LOCKED_EN "TX locked: bench check first. Nothing was sent."
 #define STR_TUNER_W_TX_OFF_EN "Transmit is OFF (SET > Function > Transmit)."
 #define STR_TUNER_W_HAND_EN "Only a press on the radio itself starts it."
@@ -7498,7 +7501,8 @@ enum str_id {
 #define STR_SAT_KM_KM_S_EN "%d km   %s%d.%02d km/s"
 #define STR_SAT_RX_EN "RX %s %s"
 #define STR_SAT_DOWN_DOPPLER_HZ_EN "down %s  Doppler %+d Hz"
-#define STR_SAT_TRACK_RECEIVER_SET_TO_EN "TRACK: receiver set to %s"
+#define STR_SAT_TRACK_RECEIVER_SET_TO_EN "TRACK: receiver set to %s. Turn the dial to tune"
+#define STR_SAT_TRACK_DIAL_EN "Dial: %s%d.%02d kHz off the center. Push MULTI: center"
 #define STR_SAT_PLACE_FROM_THE_GRID_EN "Place from the grid (no GPS fix): times approximate"
 #define STR_SAT_SEARCHING_OF_EN "Searching %d of %d"
 #define STR_SAT_READING_EN "Reading %s"
@@ -8722,6 +8726,7 @@ static const char *const lang_key_names[STR_N] = {
     "SLOOK_LINE",
     "SLOOK_FULL",
     "SLOOK_RESET",
+    "SLOOK_HINT",
     "SPAN_WIDTH_MULTI_FINE",
     "SPAN_WIDTH_MULTI_1_2",
     "SPAN_SPAN",
@@ -11824,6 +11829,7 @@ static const char *const lang_key_names[STR_N] = {
     "SAT_RX",
     "SAT_DOWN_DOPPLER_HZ",
     "SAT_TRACK_RECEIVER_SET_TO",
+    "SAT_TRACK_DIAL",
     "SAT_PLACE_FROM_THE_GRID",
     "SAT_SEARCHING_OF",
     "SAT_READING",

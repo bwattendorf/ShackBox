@@ -77,5 +77,6 @@ void ui_scope_panel_open(const struct ui_scope_panel *p)
         lv_obj_set_style_text_align(val[i], LV_TEXT_ALIGN_CENTER, 0);
         key(card, x + 184, y, 34, "+", i * 2 + 1);
     }
+    lv_obj_set_pos(ui_text(card, &ui_font_semi_12, UI_DIM, tr(STR_SLOOK_HINT)), 10, UI_SPANEL_H - 20);
     show();
 }

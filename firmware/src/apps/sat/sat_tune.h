@@ -4,7 +4,9 @@
  * (tests/test_sat_list.c checks it).
  *
  * The operator may turn the dial during a pass (an SSB station a little
- * off the nominal downlink, or a satellite whose frequency drifts): a
+ * off the nominal downlink, or a satellite whose frequency drifts, or one
+ * anywhere in a transponder's passband): the page hands the turn to
+ * sat_tune_turn(), which adds it to their offset; and a
  * frequency the radio reports that was not one of ours is taken as their
  * offset, kept, and the Doppler correction goes on from there. The
  * frequency is asked for again only when it is off by the mode's step:
@@ -16,6 +18,7 @@
 
 #define SAT_TUNE_FM_STEP  100
 #define SAT_TUNE_SSB_STEP 10
+#define SAT_TUNE_MAX  200000            /* Hz: the dial's furthest from the downlink listed */
 #define SAT_TUNE_KEEP     4             /* our last requests, for telling them from the dial */
 #define SAT_TUNE_NEAR     2             /* Hz: the radio's rounding of ours */
 
@@ -26,6 +29,7 @@ struct sat_tune {
 };
 
 void sat_tune_start(struct sat_tune *t);
+void sat_tune_turn(struct sat_tune *t, int32_t hz);     /* the dial turned: added to the offset, at most SAT_TUNE_MAX */
 /* the frequency to ask for now, 0 to leave it: @want_hz the downlink
  * heard here (sat_doppler_hz), @radio_hz where the radio is (0 unknown),
  * @fm for the coarser step */

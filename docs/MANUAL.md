@@ -1031,7 +1031,8 @@ a red cross with no battery) and, after it, the power source (DC or USB).
 A **card app** that fills the screen (such as NAVTEX, WEATHER or any app
 started from APPS) draws the same bar, so the battery and the Wi-Fi sign
 are there too while the app runs. The Wi-Fi sign shows only in an app that
-uses Wi-Fi (for example WEATHER); an app that has no network draws none.
+uses Wi-Fi (for example WEATHER). An app without a network, such as SAT, draws
+none: Wi-Fi is not lost, and the sign is back when you leave the app.
 An app is a program of its own, so the radio's web page and network console
 are away while one runs. The radio itself stays on your Wi-Fi network: the
 connection is handed to the app and back, as the USB connection is, so back
@@ -1122,8 +1123,14 @@ scope looks while you watch it: **REF**; the waterfall's **COLOR GAIN**
 (signals stand out more or less), **SPEED** (FAST, MID, SLOW) and **COLOR**
 (THEME, BLUE, RAINBOW, AMBER, GREEN, GRAY); **SPECTRUM**, its share of the
 height beside the waterfall; **AVERAGE**, which calms the noise; **TRACE**
-(FILL+LINE, FILL, LINE); and **PEAK HOLD**. **FULL** gives the scope the soft
+(FILL+LINE, FILL, LINE); and **PEAK HOLD**, the orange line over the
+spectrum. **FULL** gives the scope the soft
 keys' rows too, **RESET** puts everything back. The settings are kept.
+
+- **A darker screen:** touch **-** beside **REF**. A higher **COLOR GAIN**
+  makes signals stand out more from it.
+- **No orange line:** set **PEAK HOLD** to OFF here. SET > Display > Meter Peak
+  Hold is a different setting: it is for the meters only.
 
 In CENTER the waterfall moves along as you tune, so a signal stays on its own
 trail. With SPLIT on, a red line marks the transmit frequency, or an arrow at
@@ -2717,8 +2724,11 @@ DIGITAL > SAT: satellite passes. A card app (`SAT.BIN`).
 - **Now:** azimuth, elevation, range and range rate; RX (the downlink as
   heard here), the nominal downlink and the Doppler shift.
 - **TRACK:** keeps the receiver on the downlink plus Doppler during the pass
-  (from 10 minutes before AOS). Turn the main dial to fine-tune; the offset
-  is kept. Picking another satellite or leaving the page turns TRACK off.
+  (from 10 minutes before AOS). Turn the main dial to tune, across
+  a linear satellite's passband too; turned faster it goes in longer steps.
+  **MULTI** moves 1 kHz a step, and pushing it goes back to the center. The
+  page shows how far off you are, and Doppler is still corrected. Without
+  TRACK the dial does nothing here. Picking another satellite or leaving the page turns TRACK off.
 - **UPLINK:** your PTT sends on the satellite's uplink, corrected for
   Doppler, with its tone (FM) or the other sideband (an inverting
   transponder). The tone key changes to the tone that switches the
@@ -3229,7 +3239,10 @@ after.
 - A tune lasts 19 seconds at most. Any key, touch or the PTT ends it; the tuner
   may then be left on a poor setting, so tune again.
 
-Leave the radio's [TUNER] jack empty: which cable would fit is not known.
+**Tuners on the [TUNER] jack do not work yet** (Icom's AH-705, mAT-705 and
+others that the radio starts over a cable): ShackBox does not drive that jack.
+Tune such a tuner with its own button, if it has one, or leave it out of the
+line. Leave the jack empty: which cable would fit is not known.
 Details: [TUNER_ATU10.md](TUNER_ATU10.md).
 
 #### MORSE

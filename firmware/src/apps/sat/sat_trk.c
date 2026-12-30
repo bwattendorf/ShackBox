@@ -26,6 +26,7 @@
                                          * probe 72, view 208, sat_orbit_prop 360; log_write
                                          * 632: under 2 kB with the saved VFP context. Each
                                          * stop logs what was never used */
+#define SLICE_MS   50                   /* the dial turned: looked at within this */
 #define TICK_MS    250                  /* the look, and TRACK, four times a second */
 #define BUDGET_MS  60                   /* pass searching at most this long a tick */
 #define DAY_MS     86400000LL
@@ -37,7 +38,10 @@
 static struct {
     int open, track, sel;
     int up, trim, arm;
-} want = { 0, 0, -1, 0, 0, 0 };
+    int32_t turn;                       /* the dial's Hz not yet taken by the task */
+    int picked;                         /* 1: the operator touched a row; else the soonest pass */
+    int centre;                         /* back to the downlink listed first */
+} want = { .sel = -1 };
 static struct sat_status st;            /* the results, under the critical section */
 static TaskHandle_t task;
 
@@ -321,7 +325,7 @@ static void chosen(struct ctx *c, int64_t now)
     const struct sat_entry *e;
     const struct sat_pass *p;
 
-    if ((s < 0 || s >= c->set.n) && o->n_rows)
+    if ((s < 0 || s >= c->set.n || (!want.picked && !want.track)) && o->n_rows)
         s = want.sel = o->rows[0].sat;
     o->sel = s;
     o->sel_row = -1;
@@ -376,6 +380,7 @@ static void chosen(struct ctx *c, int64_t now)
     o->up_trim = (int16_t)want.trim;
     /* TRACK: the receive frequency only */
     o->track = want.track;
+    o->dial_hz = 0;
     if (!want.track || c->track_for != s) {
         c->tracking = 0;
         c->track_for = s;
@@ -390,6 +395,22 @@ static void chosen(struct ctx *c, int64_t now)
         sat_tune_start(&c->tune);
         c->tracking = 1;
         c->mode_sent = 0;
+    }
+    {
+        int32_t turn;
+        int centre;
+
+        taskENTER_CRITICAL();
+        turn = want.turn;
+        centre = want.centre;
+        want.turn = 0;
+        want.centre = 0;
+        taskEXIT_CRITICAL();
+        if (centre)
+            c->tune.offset = 0;
+        if (turn)
+            sat_tune_turn(&c->tune, turn);
+        o->dial_hz = c->tune.offset;
     }
     {
         int64_t heard = -1;
@@ -423,6 +444,7 @@ static void chosen(struct ctx *c, int64_t now)
             c->mode_sent = 1;
         }
         o->tuned_hz = c->tune.asked[0];
+        o->dial_hz = c->tune.offset;
     }
 }
 
@@ -564,7 +586,11 @@ static void sat_task(void *arg)
         else
             st.state = SAT_ST_NOMEM;
         taskEXIT_CRITICAL();
-        vTaskDelay(pdMS_TO_TICKS(TICK_MS));
+        for (int ms = 0; ms < TICK_MS; ms += SLICE_MS) {
+            vTaskDelay(pdMS_TO_TICKS(SLICE_MS));
+            if (want.turn || want.centre || !want.open)
+                break;
+        }
     }
     LOGI("stopped, %lu bytes of stack never used",
          (unsigned long)(uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t)));
@@ -581,6 +607,7 @@ void sat_trk_open(void)
     taskENTER_CRITICAL();
     want.open = 1;
     want.track = want.up = want.trim = want.arm = 0;
+    want.turn = want.centre = 0;
     file_res = 0;
     file_want = 1;
     st.state = SAT_ST_READING;
@@ -614,8 +641,9 @@ void sat_trk_select(int sat)
 {
     taskENTER_CRITICAL();
     if (sat != want.sel)
-        want.track = want.up = want.trim = want.arm = 0;        /* a new choice: TRACK asked for again */
+        want.track = want.up = want.trim = want.arm = want.turn = want.centre = 0;      /* a new choice: TRACK asked for again */
     want.sel = sat;
+    want.picked = 1;
     taskEXIT_CRITICAL();
 }
 
@@ -624,7 +652,25 @@ void sat_trk_track(int on)
     taskENTER_CRITICAL();
     want.track = on;
     if (!on)
-        want.up = 0;
+        want.up = want.turn = want.centre = 0;
+    taskEXIT_CRITICAL();
+}
+
+void sat_trk_dial(int32_t hz)
+{
+    taskENTER_CRITICAL();
+    if (want.track) {                   /* without TRACK the page tunes nothing */
+        hz += want.turn;
+        want.turn = hz > 2 * SAT_TUNE_MAX ? 2 * SAT_TUNE_MAX : hz < -2 * SAT_TUNE_MAX ? -2 * SAT_TUNE_MAX : hz;
+    }
+    taskEXIT_CRITICAL();
+}
+
+void sat_trk_centre(void)
+{
+    taskENTER_CRITICAL();
+    want.turn = 0;
+    want.centre = want.track;
     taskEXIT_CRITICAL();
 }
 

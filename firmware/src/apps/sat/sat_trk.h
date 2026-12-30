@@ -96,6 +96,7 @@ struct sat_status {
     int track;                          /* asked for */
     int tuning;                         /* setting the frequency now */
     uint32_t tuned_hz;                  /* the last frequency asked for */
+    int32_t dial_hz;                    /* the operator's dial: this far off the downlink */
     int note;                           /* why not, or a warning: SAT_NOTE_* (the page has the words) */
     int tle_bad, sats_bad, missing;     /* from the files */
     /* UPLINK */
@@ -113,6 +114,8 @@ void sat_trk_open(void);                /* the page opened: the files read, the 
 void sat_trk_close(void);               /* closed: TRACK off, the task ends, its memory back */
 void sat_trk_select(int sat);           /* the satellite chosen (sat_row.sat) */
 void sat_trk_track(int on);             /* off: UPLINK off too */
+void sat_trk_dial(int32_t hz);          /* the dial turned with TRACK on: kept, on top of Doppler */
+void sat_trk_centre(void);              /* back on the downlink listed */
 void sat_trk_uplink(int on);            /* on: TRACK on too */
 void sat_trk_trim(int hz);              /* added to the uplink, a transponder's */
 void sat_trk_arm(int on);               /* the tone that switches it on, or its own */

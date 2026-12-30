@@ -17,6 +17,9 @@ static const struct kit_page page = {
     .build = sat_ui_build,
     .update = sat_ui_update,
     .closed = sat_ui_closed,
+    .main_dial = sat_ui_dial,           /* TRACK on: tunes, on top of the Doppler correction */
+    .multi = sat_ui_multi,              /* the same, 1 kHz a step */
+    .push = sat_trk_centre,
 };
 
 static const struct remote_command commands[] = {

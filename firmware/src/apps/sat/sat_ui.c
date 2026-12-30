@@ -2,6 +2,7 @@
  * the sky plot's geometry is sat_sky.c's integers. */
 #include <string.h>
 #include "dig_ui.h"
+#include "kit_tune.h"
 #include "popup.h"
 #include "sat_list.h"
 #include "sat_sgp4.h"
@@ -132,6 +133,21 @@ static void on_track(lv_event_t *e)
 {
     (void)e;
     sat_trk_track(!s.track);
+}
+
+#define DIAL_STEP  10                   /* Hz a detent turned slowly, faster longer (kit_tune.c) */
+#define MULTI_STEP 1000
+
+void sat_ui_dial(int steps)
+{
+    static struct kit_spin spin;
+
+    sat_trk_dial(kit_tune_turn(&spin, steps, lv_tick_get(), DIAL_STEP));
+}
+
+void sat_ui_multi(int steps)
+{
+    sat_trk_dial(steps * MULTI_STEP);
 }
 
 static void on_up(lv_event_t *e)
@@ -453,6 +469,12 @@ void sat_ui_update(void)
 
         if (s.state == SAT_ST_OK && s.up_want && s.up_state != SAT_UP_OFF && s.note != SAT_NOTE_OUT_OF_BAND)
             n = up_text(s.up_state, w, sizeof w);
+        if (s.state == SAT_ST_OK && !s.up_want && s.track && s.dial_hz && s.note != SAT_NOTE_OUT_OF_BAND) {
+            int32_t d = s.dial_hz < 0 ? -s.dial_hz : s.dial_hz;
+
+            lv_snprintf(w, sizeof w, tr(STR_SAT_TRACK_DIAL), s.dial_hz < 0 ? "-" : "+", (int)(d / 1000), (int)(d % 1000 / 10));
+            n = w;
+        }
         if (s.state == SAT_ST_OK && !n[0] && s.track && s.tuning && s.tuned_hz) {
             freq(f, sizeof f, s.tuned_hz);
             lv_snprintf(t, sizeof t, tr(STR_SAT_TRACK_RECEIVER_SET_TO), f);

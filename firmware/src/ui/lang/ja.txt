@@ -89,6 +89,7 @@ SLOOK_FILL=塗り
 SLOOK_LINE=線
 SLOOK_FULL=全画面
 SLOOK_RESET=初期値
+SLOOK_HINT=REF -: 暗く。PEAK HOLD OFF: オレンジの線なし (メーター: SET > Display)
 
 # src/ui/span_popup.c
 SPAN_WIDTH_MULTI_FINE=幅 (MULTI)  細かく
@@ -2220,7 +2221,8 @@ SAT_AZ_EL=Az %d.%d°  El %s%d.%d°
 SAT_KM_KM_S=%d km   %s%d.%02d km/s
 SAT_RX=RX %s %s
 SAT_DOWN_DOPPLER_HZ=ダウン %s  ドップラー %+d Hz
-SAT_TRACK_RECEIVER_SET_TO=追尾: 受信を %s に設定
+SAT_TRACK_RECEIVER_SET_TO=追尾: 受信を %s に設定。ダイヤルで同調
+SAT_TRACK_DIAL=ダイヤル: 中心から %s%d.%02d kHz。MULTIを押すと中心
 SAT_PLACE_FROM_THE_GRID=位置はグリッドから (GPS未測位): 時刻は概算
 SAT_SEARCHING_OF=検索中 %d / %d
 SAT_READING=%s を読み込み中
@@ -4496,7 +4498,7 @@ TUNER_STOPPED=停止
 TUNER_CUT=送信遮断
 TUNER_REFUSED=送信せず
 TUNER_W_READY=チューナーの電源を入れ、TUNEを押してください。
-TUNER_W_OFF=チューナー未選択: TUNERを押してください。
+TUNER_W_OFF=チューナー未選択: TUNERを押してください。\n[TUNER]端子のチューナー(AH-705、mAT-705)はまだ使えません。
 TUNER_W_LOCKED=送信ロック中: 先にベンチ確認。何も送信していません。
 TUNER_W_TX_OFF=送信がOFFです (SET > 機能 > 送信)。
 TUNER_W_HAND=無線機本体の操作でのみ開始できます。

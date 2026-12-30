@@ -7,6 +7,16 @@ void sat_tune_start(struct sat_tune *t)
     memset(t, 0, sizeof *t);
 }
 
+static int32_t held(int64_t hz)
+{
+    return (int32_t)(hz > SAT_TUNE_MAX ? SAT_TUNE_MAX : hz < -SAT_TUNE_MAX ? -SAT_TUNE_MAX : hz);
+}
+
+void sat_tune_turn(struct sat_tune *t, int32_t hz)
+{
+    t->offset = held((int64_t)t->offset + hz);
+}
+
 static int ours(const struct sat_tune *t, uint32_t hz)
 {
     for (int i = 0; i < SAT_TUNE_KEEP; i++) {

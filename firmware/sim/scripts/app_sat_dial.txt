@@ -1,0 +1,25 @@
+# SAT's dial (issue #208): SO-50 up, TRACK on, MAIN and MULTI turned, MULTI
+# pushed. Checked by tools/test_sim_sat_dial.py.
+utc 2026-12-16 14:50:00
+pos 51.4779 -0.0015
+wait 6000
+ui dial MAIN 40
+wait 800
+rx
+shot sat_dial_0_off.png
+ui touch 442 70
+wait 2000
+rx
+shot sat_dial_1_track.png
+ui dial MULTI 5
+wait 800
+rx
+shot sat_dial_2_multi.png
+ui dial MAIN -400
+wait 800
+rx
+shot sat_dial_3_main.png
+ui key MULTI_push
+wait 800
+rx
+shot sat_dial_4_centre.png

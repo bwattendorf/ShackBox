@@ -15,5 +15,7 @@
 void sat_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void sat_ui_update(void);               /* often, while the page is open */
 void sat_ui_closed(void);               /* the page's @root deleted: the task ends */
+void sat_ui_dial(int steps);            /* MAIN: the receiver off the downlink, while TRACK is on */
+void sat_ui_multi(int steps);           /* MULTI: the same, 1 kHz a step */
 
 #endif

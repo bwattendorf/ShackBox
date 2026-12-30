@@ -24,7 +24,7 @@ struct ui_scope_panel {
 void ui_scope_panel_open(const struct ui_scope_panel *p);       /* @p static */
 
 /* the geometry, for the tests that touch it: row i at column i % 2, line i / 2 */
-#define UI_SPANEL_H     140
+#define UI_SPANEL_H     158
 #define UI_SPANEL_TOP   30
 #define UI_SPANEL_PITCH 27
 #define UI_SPANEL_COL   234
