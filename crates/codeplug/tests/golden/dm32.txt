@@ -1,0 +1,51 @@
+rxgroups:3: 25 unknown destination
+channels:7: 7 RX frequency
+channels:8: 42 destination dropped
+channels:8: 41 value dropped
+channels:9: 50 RX only: TX off
+channels:10: 50 RX only: TX off
+channels:11: 41 value dropped
+channels:12: 40 text cut
+channels:12: 41 value dropped
+channels:13: 7 RX frequency
+zones:3: 29 unknown channel
+Summary { channels: 10, dests: 5, group_members: 3, zone_members: 6, people: 0, refused: 4, notes: 5, rx_only: 2, merged: 0 }
+==> CHANNELS.CSV
+# ShackBox code plug: channels (docs/CODEPLUG.md)
+CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,COMMENT,TXRULE
+1,Hill FM,,FM,146.940,146.340,,,,,,103.5,,,,,,
+2,Town narrow,,NFM,442.100,447.100,,,,,,D023N,D023N,,,,,FREE
+3,Q1XYZ Local,,DMR,443.975,448.975,3/2,Local 9,Region,,,,,,,,,FREE
+4,Q1XYZ World,,DMR,443.975,448.975,3/1,World 91,,,,,,,,,,FREE
+5,Both kinds,,DMR,439.475,430.475,1/1,Region 310,Region,,,,,,,,,FREE
+7,Hotspot,,DMR,433.450,,1/2,,,,,,,,,,,
+8,Listen only,,FM,162.550,OFF,,,,,,,,,,,,
+9,Tower,,AM,118.300,OFF,,,,,,,,,,,,FREE
+10,Secret,,DMR,441.000,,1/1,Local 9,,,,,,,,,,FREE
+11,A name longer th,,FM,147.000,147.600,,,,,,,,,,,,FREE
+==> DESTINATIONS.CSV
+# ShackBox code plug: destinations (talk groups, reflectors, rooms)
+NAME,MODE,ID,TYPE,NETWORK,MODULE,HOST,PORT
+World 91,DMR,91,GROUP,,,,
+Region 310,DMR,310,GROUP,,,,
+Local 9,DMR,9,GROUP,,,,
+Parrot,DMR,9990,PRIVATE,,,,
+Disconnect,DMR,4000,PRIVATE,,,,
+==> RXGROUPS.CSV
+# ShackBox code plug: RX group lists, one member a line
+GROUP,DEST
+Region,Region 310
+Region,Local 9
+Wide,World 91
+==> ZONES.CSV
+# ShackBox code plug: zones, one channel a line
+ZONE,CH
+Home,3
+Home,4
+Home,1
+Home,7
+Listening,9
+Listening,8
+==> PEOPLE.CSV
+# ShackBox code plug: caller database, one station a line
+CALL,DMR_ID,NXDN_ID,P25_ID,NAME,CITY,STATE,COUNTRY

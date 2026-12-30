@@ -10,9 +10,9 @@
 use codeplug::compile::BLOCK;
 use codeplug::csv::Record;
 use codeplug::{
-    anytone, bands::Bands, bands::Region, chirpcsv, csv, directory, dvref, gd77, icom, icommem,
-    Book, Channel, Dest, Files, Group, Options, Person, Sink, Store, Zone, MAX_CHANNELS, MAX_DESTS,
-    MAX_RXGROUPS, MAX_ZONES,
+    anytone, bands::Bands, bands::Region, chirpcsv, csv, directory, dm32, dvref, gd77, icom,
+    icommem, Book, Channel, Dest, Files, Group, Options, Person, Sink, Store, Zone, MAX_CHANNELS,
+    MAX_DESTS, MAX_RXGROUPS, MAX_ZONES,
 };
 use std::hint::black_box;
 
@@ -322,6 +322,26 @@ fn multi_file_importers_and_load() {
                     channels: b,
                     contacts: b,
                     tg_lists: b,
+                    zones: b,
+                },
+                &mut book,
+                &o,
+                &mut rec,
+                &mut sink,
+            );
+        }
+        {
+            let mut sp = Space::new();
+            let mut book = sp.book();
+            let mut rec = Box::new(Record::new());
+            let mut report = |_p: codeplug::Problem| {};
+            let mut sink = Sink::new(&mut report);
+            dm32::import(
+                &dm32::Files {
+                    channels: b,
+                    talkgroups: b,
+                    contacts: b,
+                    rx_groups: b,
                     zones: b,
                 },
                 &mut book,

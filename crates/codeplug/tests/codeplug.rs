@@ -6,8 +6,8 @@ use codeplug::compile::{self, ID_DMR, ID_NXDN, ID_P25};
 use codeplug::csv::Record;
 use codeplug::reader::{self, Bad, Mem, Reader};
 use codeplug::{
-    anytone, bands::Bands, bands::Region, chirpcsv, gd77, icom, Book, Channel, Dest, File, Files,
-    Group, Options, Person, Problem, Sink, Store, Zone, MAX_CHANNELS, MAX_DESTS, MAX_PEOPLE,
+    anytone, bands::Bands, bands::Region, chirpcsv, dm32, gd77, icom, Book, Channel, Dest, File,
+    Files, Group, Options, Person, Problem, Sink, Store, Zone, MAX_CHANNELS, MAX_DESTS, MAX_PEOPLE,
     MAX_RXGROUPS, MAX_ZONES,
 };
 use std::path::PathBuf;
@@ -321,6 +321,32 @@ fn anytone_import() {
     });
     golden("anytone.txt", &t);
     golden("anytone.bin", &bin);
+}
+
+#[test]
+fn dm32_import() {
+    let ch = data("dm32/Channels.csv");
+    let tg = data("dm32/Talkgroups.csv");
+    let ct = data("dm32/Contacts.csv");
+    let rg = data("dm32/RXGroupLists.csv");
+    let zn = data("dm32/Zones.csv");
+    let (t, bin) = import_text(|b, r, s| {
+        dm32::import(
+            &dm32::Files {
+                channels: &ch,
+                talkgroups: &tg,
+                contacts: &ct,
+                rx_groups: &rg,
+                zones: &zn,
+            },
+            b,
+            &opts(),
+            r,
+            s,
+        )
+    });
+    golden("dm32.txt", &t);
+    golden("dm32.bin", &bin);
 }
 
 #[test]

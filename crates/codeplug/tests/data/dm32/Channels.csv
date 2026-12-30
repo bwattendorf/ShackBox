@@ -1,0 +1,13 @@
+No.,Channel Name,Channel Type,RX Frequency[MHz],TX Frequency[MHz],Power,Band Width,Scan List,TX Admit,Emergency System,Squelch Level,APRS Report Type,Forbid TX,APRS Receive,Forbid Talkaround,Auto Scan,Lone Work,Emergency Indicator,Emergency ACK,Analog APRS PTT Mode,Digital APRS PTT Mode,TX Contact,RX Group List,Color Code,Time Slot,Encryption,Encryption ID,APRS Report Channel,Direct Dual Mode,Private Confirm,Short Data Confirm,DMR ID,CTC/DCS Decode,CTC/DCS Encode,Scramble,RX Squelch Mode,Signaling Type,PTT ID,VOX Function,PTT ID Display
+1,Hill FM,Analog,146.94000,146.34000,High,25KHz,None,Allow TX,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Q1ABC,None,103.5,None,Carrier/CTC,None,OFF,0,0
+2,Town narrow,Analog,442.10000,447.10000,High,12.5KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Q1ABC,D023N,D023N,None,Carrier/CTC,None,OFF,0,0
+3,Q1XYZ Local,Digital,443.97500,448.97500,High,12.5KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,Local 9,Region,3,Slot 2,0,None,1,0,0,0,Q1ABC,None,None,None,Carrier/CTC,None,OFF,0,0
+4,Q1XYZ World,Digital,443.97500,448.97500,High,12.5KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,World 91,None,3,Slot 1,0,None,1,0,0,0,Q1ABC,None,None,None,Carrier/CTC,None,OFF,0,0
+5,Both kinds,Fixed Digital,439.47500,430.47500,High,12.5KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,Region 310,Region,1,Slot 1,0,None,1,0,0,0,Q1ABC,None,None,None,Carrier/CTC,None,OFF,0,0
+6,Both, analog,Fixed Analog,145.66250,145.06250,High,12.5KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,Region 310,None,1,Slot 1,0,None,1,0,0,0,Q1ABC,None,77.0,None,Carrier/CTC,None,OFF,0,0
+7,Hotspot,Digital,433.45000,433.45000,High,12.5KHz,None,Allow TX,None,3,Off,0,0,0,0,0,0,0,0,0,Nobody has it,Not a list,1,Slot 2,0,None,1,0,0,0,Q1ABC,None,None,None,Carrier/CTC,None,OFF,0,0
+8,Listen only,Analog,162.55000,162.55000,High,25KHz,None,Allow TX,None,3,Off,1,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Q1ABC,None,None,None,Carrier/CTC,None,OFF,0,0
+9,Tower,Analog,118.30000,118.30000,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Q1ABC,None,None,None,Carrier/CTC,None,OFF,0,0
+10,Secret,Digital,441.00000,441.00000,High,12.5KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,Local 9,None,1,Slot 1,1,None,1,0,0,0,Q1ABC,None,None,None,Carrier/CTC,None,OFF,0,0
+11,A name longer than sixteen,Analog,147.00000,147.60000,High,25KHz,None,Something new,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Q1ABC,None,None,None,Carrier/CTC,None,OFF,0,0
+12,No frequency,Analog,,,High,25KHz,None,Channel Idle,None,3,Off,0,0,0,0,0,0,0,0,0,None,None,0,Slot 1,0,None,1,0,0,0,Q1ABC,None,None,None,Carrier/CTC,None,OFF,0,0

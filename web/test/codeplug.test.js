@@ -104,6 +104,26 @@ t('AnyTone import as Rust', () => {
   sameBytes('anytone.bin', r.bin, golden('anytone.bin'));
 });
 
+t('DM-32UV import as Rust', () => {
+  const files = {
+    channels: data('dm32/Channels.csv'), talkgroups: data('dm32/Talkgroups.csv'), contacts: data('dm32/Contacts.csv'),
+    rx_groups: data('dm32/RXGroupLists.csv'), zones: data('dm32/Zones.csv')
+  };
+  const r = importText((b, s) => cp.dm32(files, b, opts, s));
+  sameText('dm32.txt', r.text, golden('dm32.txt'));
+  sameBytes('dm32.bin', r.bin, golden('dm32.bin'));
+  // dropped in, under the CPS's names and under Codeplugger's: the same code plug
+  for (const n of [['Channels', 'Talkgroups', 'RXGroupLists', 'Zones', 'DMR-ID', 'Contacts'],
+    ['channels', 'talk_groups', 'rx_group_lists', 'zones', 'dmr_id', 'digital_contacts']]) {
+    const text = [files.channels, files.talkgroups, files.rx_groups, files.zones, data('dm32/DMR-ID.csv'), files.contacts];
+    assert.deepStrictEqual(n.map((x, i) => cp.classify(x + '.csv', text[i])),
+      ['dm_channels', 'contacts', 'dm_rxgroups', 'dm_zones', 'dm_ids', 'contacts']);
+    const built = cp.build(n.map((x, i) => ({ name: x + '.csv', text: text[i] })), 'us', () => {});
+    assert.strictEqual(built.unknown.length, 0);
+    sameBytes('dm32.bin dropped', cp.compile(built.book), golden('dm32.bin'));
+  }
+});
+
 t('OpenGD77 import as Rust', () => {
   const r = importText((b, s) => cp.gd77({
     channels: data('gd77/Channels.csv'), contacts: data('gd77/Contacts.csv'), tg_lists: data('gd77/TG_Lists.csv'),

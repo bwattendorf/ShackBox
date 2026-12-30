@@ -44,6 +44,7 @@ pub mod chirpcsv;
 pub mod compile;
 pub mod csv;
 pub mod directory;
+pub mod dm32;
 pub mod dvref;
 pub mod export;
 pub mod gd77;

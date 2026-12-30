@@ -1403,6 +1403,70 @@
     });
   }
 
+  // ---------------------------------------------------------------- Baofeng DM-32UV
+  // the CPS's CSV files, and those Codeplugger (James Dawdy, KQ9I) makes for it (crates/codeplug/src/dm32.rs)
+  var DM_COLS = [['Channel Name'], ['Channel Type'], ['RX Frequency[MHz]'], ['TX Frequency[MHz]'], ['Band Width'], ['TX Admit'],
+    ['Forbid TX'], ['TX Contact'], ['RX Group List'], ['Color Code'], ['Time Slot'], ['Encryption'], ['CTC/DCS Decode'],
+    ['CTC/DCS Encode']];
+  function dm32(files, book, opts, sink) {
+    importDests(files.talkgroups || '', book, sink);
+    importDests(files.contacts || '', book, sink);
+    rows(files.rx_groups || '', F.RxGroups, [['RX Group Name'], ['Contact Members']], [0, 1], sink, function (line, f) {
+      var g = name16(f[0]);
+      if (g[1]) sink.put(F.RxGroups, line, W.NameCut);
+      f[1].split('|').forEach(function (member) {
+        var m = trim(member);
+        if (m === '') return;
+        var a = attempt(function () { return book.addGroupMember(g[0], name16(m)[0]); });
+        if (a.w) sink.put(F.RxGroups, line, a.w); else sink.sum.group_members++;
+      });
+    });
+    var next = 1;
+    rows(files.channels || '', F.Channels, DM_COLS, [1, 2], sink, function (line, f) {
+      var row = new Row(CHAN_HEADS.length), notes = new Notes(), ch = book.freeCh(next);
+      if (ch === null) { sink.put(F.Channels, line, W.Full); return; }
+      next = ch + 1;
+      row.set(C.CH, chText(ch));
+      if (row.setCut(C.NAME, f[0], NAME_LEN)) notes.add(W.NameCut);
+      var rx = trim(f[2]), hz = parseMhz(rx) || 0;
+      row.set(C.RX, rx);
+      var digital = has(f[1], 'Digital'), am = !digital && hz >= 108000000 && hz < 137000000;
+      if (am || trim(f[6]) === '1') row.set(C.TX, 'OFF'); else row.set(C.TX, trim(f[3]));
+      if (digital) {
+        row.set(C.MODE, 'DMR');
+        var cc = unset(f[9]), slot = unset(f[10]).split(' ').pop();
+        row.set(C.CODE, (cc === '' ? '1' : cc) + '/' + (slot === '' ? '1' : slot));
+        var c = unset(f[7]);
+        if (c !== '') { var cn = name16(c)[0]; if (book.destIndex(cn) !== null) row.set(C.DEST, cn); else notes.add(W.DestDropped); }
+        var g = unset(f[8]);
+        if (g !== '') { var gn = name16(g)[0]; if (book.groupIndex(gn) !== null) row.set(C.RXGROUP, gn); else notes.add(W.Dropped); }
+        if (trim(f[11]) === '1') notes.add(W.Dropped);
+      } else if (am) row.set(C.MODE, 'AM');
+      else {
+        row.set(C.MODE, trim(f[4]).indexOf('12.5') === 0 ? 'NFM' : 'FM');
+        row.set(C.RXTONE, unset(f[12]));
+        row.set(C.TXTONE, unset(f[13]));
+      }
+      // "Channel Idle" or "Allow TX"; a word not known here is taken as Channel Idle
+      var v = unset(f[5]), always = v === '' || ieq(v, 'Allow TX');
+      row.set(C.TXRULE, RULES[always ? 0 : RULE_FREE]);
+      if (!always && !ieq(v, 'Channel Idle')) notes.add(W.Dropped);
+      addImported(book, row, notes, opts, F.Channels, line, sink);
+    });
+    book.sortChannels();
+    rows(files.zones || '', F.Zones, [['Zone Name'], ['Channel Members']], [0, 1], sink, function (line, f) {
+      var z = name16(f[0]);
+      if (z[1]) sink.put(F.Zones, line, W.NameCut);
+      f[1].split('|').forEach(function (member) {
+        var m = trim(member);
+        if (m === '') return;
+        var c = book.channelNamed(name16(m)[0], 0);
+        var a = c ? attempt(function () { return book.addZoneMember(z[0], chText(c.ch)); }) : { w: W.ZoneChannel };
+        if (a.w) sink.put(F.Zones, line, a.w); else sink.sum.zone_members++;
+      });
+    });
+  }
+
   // ---------------------------------------------------------------- Icom repeater list
   var IC_COLS = [['Group No', 'Group Number', 'Group'], ['Group Name'], ['Name'], ['Sub Name'],
     ['Repeater Call Sign', 'Call Sign', 'Callsign', 'Repeater Callsign'], ['Gateway Call Sign', 'GW Call Sign', 'Gateway Callsign'],
@@ -1898,6 +1962,10 @@
     if (hasAll('zonechannelmember')) return 'at_zone';
     if (hasAll('radioid', 'callsign')) return /nxdn/.test(n) ? 'people_nxdn' : 'at_contacts';
     if (hasAll('radioid', 'calltype')) return 'at_talkgroups';
+    if (hasAll('channeltype', 'rxfrequencymhz')) return 'dm_channels';
+    if (hasAll('rxgroupname', 'contactmembers')) return 'dm_rxgroups';
+    if (hasAll('zonename', 'channelmembers')) return 'dm_zones';
+    if (hasAll('radioid', 'radioname')) return 'dm_ids';
     if (hasAll('channeltype', 'rxfrequency')) return 'gd_channels';
     if (hasAll('tglistname') || (/tg_?lists?/.test(n) && hasAll('contact1'))) return 'gd_tglists';
     if (hasAll('zonename') && (hasAll('channel1') || /zones/.test(n))) return 'gd_zones';
@@ -1914,6 +1982,8 @@
     channels: 'ShackBox CHANNELS', dests: 'ShackBox DESTINATIONS', rxgroups: 'ShackBox RXGROUPS', zones: 'ShackBox ZONES',
     people: 'ShackBox PEOPLE', chirp: 'CHIRP CSV', at_channel: 'AnyTone Channel', at_zone: 'AnyTone Zone',
     at_contacts: 'AnyTone DigitalContactList', at_talkgroups: 'AnyTone TalkGroups', gd_channels: 'OpenGD77 Channels',
+    dm_channels: 'DM-32UV Channels', dm_rxgroups: 'DM-32UV RX groups', dm_zones: 'DM-32UV Zones',
+    dm_ids: 'DM-32UV radio IDs: not needed (your DMR ID is set on the radio)',
     gd_tglists: 'OpenGD77 TG_Lists', gd_zones: 'OpenGD77 Zones', contacts: 'DMR contact list', icom: 'Icom repeater list',
     icommem: 'Icom memory channels', dvref_ysf: 'DVRef YSF list', dvref_p25: 'DVRef P25 list', dvref_nxdn: 'DVRef NXDN list',
     people_dmr: 'DMR ID list (RadioID style)', people_nxdn: 'NXDN ID list (RadioID style)'
@@ -1949,6 +2019,14 @@
         zones: one('gd_zones') ? one('gd_zones').text : ''
       }, book, opts, sink);
       if (ct) by.contacts = (by.contacts || []).filter(function (d) { return d !== ct; });
+    }
+    if (one('dm_channels')) {
+      cur = 'DM-32UV export';
+      var dmText = function (k) { return one(k) ? one(k).text : ''; };
+      // Talkgroups.csv and Contacts.csv have the same columns: all of them, before the channels that name them
+      (by.contacts || []).forEach(function (d) { importDests(d.text, book, sink); });
+      by.contacts = [];
+      dm32({ channels: dmText('dm_channels'), rx_groups: dmText('dm_rxgroups'), zones: dmText('dm_zones') }, book, opts, sink);
     }
     (by.contacts || []).forEach(function (d) { cur = d.name; importDests(d.text, book, sink); });
     (by.icom || []).forEach(function (d) { cur = d.name; icom(d.text, book, opts, sink); });
@@ -2107,7 +2185,7 @@
   if (typeof document !== 'undefined' && document.getElementById && document.getElementById('cp-drop')) page(document);
 
   var api = {
-    sendPlug: sendPlug, Book: Book, Sink: Sink, load: load, options: options, anytone: anytone, gd77: gd77, icom: icom, icomMem: icomMem, chirp: chirp,
+    sendPlug: sendPlug, Book: Book, Sink: Sink, load: load, options: options, anytone: anytone, dm32: dm32, gd77: gd77, icom: icom, icomMem: icomMem, chirp: chirp,
     importPeople: importPeople, importDests: importDests, dvref: dvref, compile: compile, size: size, sharedIds: sharedIds,
     writeChannels: writeChannels, writeDests: writeDests, writeRxgroups: writeRxgroups, writeZones: writeZones, writeChirp: writeChirp, anytoneChannels: anytoneChannels, anytoneTalkgroups: anytoneTalkgroups, anytoneZones: anytoneZones,
     gd77Channels: gd77Channels, gd77Contacts: gd77Contacts, gd77TgLists: gd77TgLists, gd77Zones: gd77Zones, icomWrite: icomWrite, icomMemWrite: icomMemWrite, admsWrite: admsWrite, exportReport: exportReport,
