@@ -59,12 +59,24 @@
         groups and contacts if you have them.</li>
       <li><b>Icom</b> D-STAR repeater list CSV (CS-705, CS-9700, RepeaterBook's export).</li>
       <li><b>CHIRP</b>: File &gt; Export, CSV.</li>
+      <li>A <b>repeater directory</b> you have: a club's or council's list in PDF or text, or Google Earth files (KML,
+        KMZ, or a ZIP of them by state). FM repeaters go in, with a zone for each state; digital, closed and off-the-air
+        ones are left out. Where the list gives no input frequency the usual offset is used and the channel says so:
+        check it before you transmit.</li>
       <li>A <b>DMR or NXDN ID list</b> you downloaded yourself (RadioID.net's user CSV; name it with "nxdn" for the
         NXDN list), or a DMR contact list.</li>
       <li>Your <b>ShackBox</b> CHANNELS, DESTINATIONS, RXGROUPS, ZONES and PEOPLE CSV files, to check them.</li>
     </ul>
-    <div id="cp-drop">Drop CSV files here, or click to choose<input id="cp-pick" type="file" accept=".csv,.CSV,.txt" multiple hidden></div>
+    <div id="cp-drop">Drop files here, or click to choose<input id="cp-pick" type="file" accept=".csv,.CSV,.txt,.pdf,.kml,.kmz,.zip" multiple hidden></div>
     <ul id="cp-files"></ul>
+    <div id="cp-dirs" class="hide">
+      <h3>Which repeaters</h3>
+      <p><label>Near (grid square, or latitude, longitude; empty for all)
+        <input id="cp-near" type="text" size="16" placeholder="EN90" autocomplete="off"></label>
+        <label>within <input id="cp-miles" type="number" min="1" max="5000" value="50"> miles</label></p>
+      <p id="cp-areas"></p>
+      <p id="cp-picked" class="mute" role="status" aria-live="polite"></p>
+    </div>
   </section>
 
   <section>
@@ -92,9 +104,10 @@
   </section>
 
   <p class="credit">ShackBox code plug format: docs/CODEPLUG.md. Vendor formats are read from their public
-    descriptions only. RadioID.net lists may not be redistributed: keep the card file for your own radio.</p>
+    descriptions only. Repeater directory layouts: learned from Codeplugger by James Dawdy, KQ9I (MIT). RadioID.net lists may not be redistributed: keep the card file for your own radio.</p>
 </main>
 <script src="memories.js"></script>
+<script src="repdir.js"></script>
 <script src="codeplug.js"></script>
 </body>
 </html>

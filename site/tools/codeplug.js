@@ -1940,6 +1940,39 @@
   }
   function options(region) { return { region: region || 'us', cover: stockCoverage }; }
 
+  // ---------------------------------------------------------------- a repeater directory
+  // Entries read by repdir.js, as FM channels: the town is the name, the call
+  // sign the site, and each area gets a zone (a second one past 250).
+  function repeaters(reps, book, opts, sink) {
+    var next = 1, zones = {}, got = [];
+    for (var i = 0; i < reps.length; i++) {
+      var r = reps[i], row = new Row(CHAN_HEADS.length), notes = new Notes(), ch = book.freeCh(next);
+      if (ch === null) { sink.put(F.Channels, r.line, W.Full); break; }
+      next = ch + 1;
+      row.set(C.CH, chText(ch));
+      if (row.setCut(C.NAME, r.city || r.call, NAME_LEN)) notes.add(W.NameCut);
+      row.set(C.SITE, r.call);
+      row.set(C.MODE, 'FM');
+      row.set(C.RX, mhz(r.rx));
+      row.set(C.TX, r.tx ? mhz(r.tx) : 'OFF');
+      row.set(C.TXTONE, r.tone);
+      if (r.lat !== null) { row.set(C.LAT, r.lat.toFixed(6)); row.set(C.LON, r.lon.toFixed(6)); }
+      row.setCut(C.COMMENT, r.note, COMMENT_LEN);
+      var at = addImported(book, row, notes, opts, F.Channels, r.line, sink);
+      if (at !== null) got.push([at, r]);
+    }
+    book.sortChannels();
+    got.forEach(function (g) {
+      var r = g[1], z = zones[r.area] = zones[r.area] || { n: 1 }, a;
+      for (;;) {
+        a = attempt(function () { return book.addZoneMember(z.n > 1 ? trim(r.area.slice(0, 13)) + ' ' + z.n : name16(r.area)[0], chText(g[0])); });
+        if (a.w !== W.ZoneFull) break;
+        z.n++;
+      }
+      if (a.w) sink.put(F.Zones, r.line, a.w); else sink.sum.zone_members++;
+    });
+  }
+
   // ---------------------------------------------------------------- what a dropped file is
   // The kind of a dropped file, from its header line (and its name when the
   // header could be two things): our five files, AnyTone's four, OpenGD77's
@@ -1995,7 +2028,7 @@
     var opts = options(region), book = new Book(), cur = '';
     var sink = new Sink(function (p) { p.source = cur; report(p); });
     var by = {};
-    dropped.forEach(function (d) { var k = classify(d.name, d.text); (by[k] = by[k] || []).push(d); });
+    dropped.forEach(function (d) { var k = d.reps ? 'repdir' : classify(d.name, d.text); (by[k] = by[k] || []).push(d); });
     function one(k) { return by[k] && by[k][0]; }
     var own = {};
     ['dests', 'rxgroups', 'channels', 'zones', 'people'].forEach(function (k) { if (one(k)) own[k] = one(k).text; });
@@ -2035,6 +2068,7 @@
     (by.dvref_p25 || []).forEach(function (d) { cur = d.name; dvref(d.text, 'p25', book, sink); });
     (by.dvref_nxdn || []).forEach(function (d) { cur = d.name; dvref(d.text, 'nxdn', book, sink); });
     (by.chirp || []).forEach(function (d) { cur = d.name; chirp(d.text, book, opts, sink); });
+    (by.repdir || []).forEach(function (d) { cur = d.name; repeaters(d.reps, book, opts, sink); });
     (by.at_contacts || []).forEach(function (d) { cur = d.name; importPeople(d.text, 'dmr', book, sink); });
     (by.people_dmr || []).forEach(function (d) { cur = d.name; importPeople(d.text, 'dmr', book, sink); });
     (by.people_nxdn || []).forEach(function (d) { cur = d.name; importPeople(d.text, 'nxdn', book, sink); });
@@ -2052,17 +2086,60 @@
     function listFiles() {
       $('cp-files').innerHTML = dropped.map(function (d, i) {
         var k = classify(d.name, d.text);
-        return '<li>' + esc(d.name) + ' <span class="mute">' + (k ? esc(KIND_LABEL[k]) : 'not recognised: left out') +
+        return '<li>' + esc(d.name) + ' <span class="mute">' + (d.dir ? dirText(d.dir) : d.bad ? 'cannot be read: ' + esc(d.bad)
+          : k ? esc(KIND_LABEL[k]) : 'not recognised: left out') +
           '</span> <button class="ghost small" data-i="' + i + '">remove</button></li>';
       }).join('');
       $('cp-build').disabled = dropped.length === 0;
+      areas();
     }
+    // the repeater directories among the files: how many, and which are wanted
+    function dirText(l) {
+      var n = l.left, why = [[n.digital, 'digital'], [n.closed, 'closed'], [n.offair, 'off the air'], [n.simplex, 'simplex'],
+        [n.band, 'on bands the radio does not have'], [n.unread, 'lines not understood']].filter(function (w) { return w[0]; });
+      return 'repeater directory: ' + l.reps.length + ' FM repeaters' +
+        (why.length ? ' (left out: ' + why.map(function (w) { return w[0] + ' ' + w[1]; }).join(', ') + ')' : '') +
+        (l.unread.length ? '<details><summary>Lines not understood</summary>' + l.unread.map(esc).join('<br>') + '</details>' : '');
+    }
+    function areas() {
+      var n = {}, was = {}, dirs = dropped.filter(function (d) { return d.dir; });
+      Array.prototype.forEach.call($('cp-areas').querySelectorAll('input'), function (b) { was[b.value] = b.checked; });
+      dirs.forEach(function (d) { d.dir.reps.forEach(function (r) { n[r.area] = (n[r.area] || 0) + 1; }); });
+      $('cp-dirs').classList.toggle('hide', !dirs.length);
+      $('cp-areas').innerHTML = Object.keys(n).sort().map(function (a) {
+        return '<label><input type="checkbox" value="' + esc(a) + '"' + (was[a] === false ? '' : ' checked') + '> ' + esc(a) + ' (' + n[a] + ')</label>';
+      }).join(' ');
+      picked();
+    }
+    // the dropped files, the directories' repeaters cut to those wanted
+    function picked() {
+      var dir = root.repdir, s = trim($('cp-near').value), at = s === '' ? null : dir.place(s), total = 0, none = 0;
+      var on = Array.prototype.filter.call($('cp-areas').querySelectorAll('input'), function (b) { return b.checked; }).map(function (b) { return b.value; });
+      var pick = { at: at, miles: Math.max(1, +$('cp-miles').value || 50), areas: on };
+      var out = dropped.map(function (d) {
+        if (!d.dir) return d;
+        var reps = dir.choose(d.dir.reps, pick);
+        total += reps.length;
+        if (at) none += reps.filter(function (r) { return r.lat === null; }).length;
+        return { name: d.name, text: '', reps: reps };
+      });
+      $('cp-picked').textContent = s !== '' && !at ? 'That is not a grid square or a latitude and longitude: all are taken.' :
+        total + ' repeaters go in' + (none ? ', ' + none + ' of them from a list without positions, so not checked for distance' : '') + '.' +
+        (total > MAX_CHANNELS ? ' A code plug holds ' + MAX_CHANNELS + ' channels: choose fewer states or a shorter distance.' : '');
+      return out;
+    }
+    $('cp-dirs').addEventListener('input', picked);
     function add(files) {
       var left = files.length;
       Array.prototype.forEach.call(files, function (f) {
         f.arrayBuffer().then(function (ab) {
           dropped = dropped.filter(function (d) { return d.name !== f.name; });
-          dropped.push({ name: f.name, text: fromBytes(new Uint8Array(ab)) });
+          var bytes = new Uint8Array(ab), d = { name: f.name, text: fromBytes(bytes.subarray(0, 32e6)) };
+          dropped.push(d);
+          if (classify(d.name, d.text) || !root.repdir) return null;
+          return root.repdir.read(f.name, bytes).then(function (l) { if (l) { d.dir = l; d.text = ''; } },
+            function (e) { d.bad = e.message || 'a damaged file'; d.text = ''; });
+        }).then(function () {
           if (--left === 0) listFiles();
         });
       });
@@ -2087,7 +2164,7 @@
       urls.forEach(function (u) { URL.revokeObjectURL(u); });
       urls = [];
       var probs = [];
-      var r = build(dropped, $('cp-region').value, function (p) { probs.push(p); });
+      var r = build(picked(), $('cp-region').value, function (p) { probs.push(p); });
       var b = r.book, s = r.sum;
       var bin = compile(b);
       var refused = probs.filter(function (p) { return p.why < 40; });
@@ -2185,7 +2262,7 @@
   if (typeof document !== 'undefined' && document.getElementById && document.getElementById('cp-drop')) page(document);
 
   var api = {
-    sendPlug: sendPlug, Book: Book, Sink: Sink, load: load, options: options, anytone: anytone, dm32: dm32, gd77: gd77, icom: icom, icomMem: icomMem, chirp: chirp,
+    sendPlug: sendPlug, Book: Book, Sink: Sink, load: load, options: options, anytone: anytone, dm32: dm32, repeaters: repeaters, gd77: gd77, icom: icom, icomMem: icomMem, chirp: chirp,
     importPeople: importPeople, importDests: importDests, dvref: dvref, compile: compile, size: size, sharedIds: sharedIds,
     writeChannels: writeChannels, writeDests: writeDests, writeRxgroups: writeRxgroups, writeZones: writeZones, writeChirp: writeChirp, anytoneChannels: anytoneChannels, anytoneTalkgroups: anytoneTalkgroups, anytoneZones: anytoneZones,
     gd77Channels: gd77Channels, gd77Contacts: gd77Contacts, gd77TgLists: gd77TgLists, gd77Zones: gd77Zones, icomWrite: icomWrite, icomMemWrite: icomMemWrite, admsWrite: admsWrite, exportReport: exportReport,

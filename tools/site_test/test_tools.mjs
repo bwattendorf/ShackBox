@@ -17,7 +17,7 @@ const ok = (c, what) => { if (c) pass++; else { fail++; console.log(`FAIL: ${wha
 // The tool pages and every script/style they load, each a copy of web/.
 const PAGES = ['codeplug.html', 'memories.html', 'mapmake.html', 'presets.html', 'theme-editor.html'];
 const COPIED = [
-  'codeplug.html', 'codeplug.js',
+  'codeplug.html', 'codeplug.js', 'repdir.js',
   'memories.html', 'memories.js',
   'mapmake.html', 'osmpbf.js', 'mapmake.js', 'o7map.js',
   'presets.html', 'presets.js',

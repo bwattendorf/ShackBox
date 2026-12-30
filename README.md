@@ -1027,6 +1027,10 @@ Donations do not unlock features or priority support.
 - **Contributors:**
   - [datosg](https://github.com/datosg) tests on a radio, reports and fixes;
     D-STAR picture receiving and the weather fix outside the US are theirs.
+  - [KQ9I](https://github.com/jimdawdy-hub) (James Dawdy) shares
+    [Codeplugger](https://github.com/jimdawdy-hub/codeplugger) under the MIT
+    licence: the Baofeng DM-32UV's file format and the layouts of repeater
+    directories, for the code plug builder (rc.3).
   - [N6MUD](https://github.com/n6mud) (Craig) shares a 10-band transmit
     equalizer under MIT
     ([705-ESSB-DSP](https://github.com/n6mud/705-ESSB-DSP)), the source of

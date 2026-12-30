@@ -5,7 +5,7 @@
 // script), the real vendor + ShackBox fixtures are dropped one at a time,
 // the code plug is built, and CODEPLUG.BIN is downloaded from the page.
 // Checks: the page builds with no CSP violation and no page error, the
-// only network requests are the page itself and its two local scripts
+// only network requests are the page itself and its three local scripts
 // (nothing is fetched at run time), the on-screen counts match the same
 // build run in node (web/codeplug.js), and the downloaded CODEPLUG.BIN is
 // byte-for-byte the bin that node builds from the same files in the same
@@ -225,7 +225,7 @@ function nodeBuild() {
 
   // Nothing fetched: the only network requests are the page and its scripts.
   const net = reqs.filter((u) => u.startsWith('http://') || u.startsWith('https://'));
-  const allowed = new Set([url, base + '/codeplug.js', base + '/memories.js']);
+  const allowed = new Set([url, base + '/codeplug.js', base + '/memories.js', base + '/repdir.js']);
   const stray = net.filter((u) => !allowed.has(u));
 
   console.log('counts on the page match node:', JSON.stringify(want.counts));

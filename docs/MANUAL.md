@@ -1894,8 +1894,16 @@ picker and leave as downloads; nothing is uploaded and nothing is fetched.
   UR, RPT1 and RPT2. Channels past 100 are left out, and data mode comes in
   as voice; the page says so.
 - **Code plug builder.** One code plug for every mode (FM, D-STAR, DMR,
-  YSF, P25, NXDN, M17). Drop in your AnyTone, OpenGD77, Icom or CHIRP
-  exports and it merges them into the card files. In Chrome or Edge,
+  YSF, P25, NXDN, M17). Drop in your AnyTone, OpenGD77, Baofeng
+  DM-32UV, Icom or CHIRP exports, or the files
+  [Codeplugger](https://github.com/jimdawdy-hub/codeplugger) by KQ9I makes,
+  and it merges them into the card files. It also reads a **repeater
+  directory** you have: a club's list in PDF or text, or Google Earth files
+  (KML, KMZ, or a ZIP of them by state). Choose states, or a grid square and
+  a distance. Analog FM repeaters go in, with a zone for each state. Where a
+  list has no input frequency, the band's usual offset is used and the
+  channel's comment says "usual offset assumed": check it before you
+  transmit. A scanned PDF or one with a password cannot be read. In Chrome or Edge,
   **Send by USB** puts the finished code plug on the radio's card over the
   cable (v1.0.0-rc.3 or later); the one the radio has goes to your downloads
   first. It also exports back to
