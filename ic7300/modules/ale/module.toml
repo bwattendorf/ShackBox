@@ -1,0 +1,49 @@
+[module]
+models = ["ic7300"]
+id = "org.shackbox.ale"
+name = "SHACKBOX ALE"
+short = "SBXALE"
+version = "0.1.0"
+authors = ["ShackBox"]
+license = "MIT"
+description = "2G ALE receive: the stations heard, logged to the SD card on request. Receive only."
+sdk = ">=0.2.2, <0.3"
+
+[firmware]
+supports = ["7300-1.43"]
+
+[hooks]
+"audio.rx" = "on_audio"
+"ui.tick" = "on_tick"
+"touch.event" = "on_touch"
+"key.filter" = "on_key"
+
+[launcher]
+name = "ALE RX"
+entry = "on_launch"
+stop = "on_stop"
+order = 64
+modes = ["any"]
+
+[resources]
+code_bytes = 65536
+ram_bytes = 131072
+variables = "heap"
+
+# receive only: no "tx"
+[permissions]
+list = ["audio.read", "thread", "heap", "fpu", "libc", "log", "ui.draw", "ui.input", "time.read", "radio.read", "radio.tune", "settings", "sd"]
+
+[[settings]]
+key = "band"
+type = "int"
+label = "The channel chosen last (0 = 160 m to 8 = 10 m)"
+default = 4
+min = 0
+max = 8
+
+[[settings]]
+key = "log"
+type = "bool"
+label = "Add every station heard to SBXALE.TXT"
+default = true

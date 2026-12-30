@@ -629,10 +629,21 @@ impl Skimmer {
         // percentile is about 0.74 of its mean.
         let n = HI_BIN - LO_BIN;
         self.scratch[..n].copy_from_slice(&self.avg[LO_BIN..HI_BIN]);
-        let (_, m, _) = self.scratch[..n].select_nth_unstable_by(n / 10, |a, b| {
-            a.partial_cmp(b).unwrap_or(core::cmp::Ordering::Equal)
-        });
-        self.floor = *m / FLOOR_Q;
+        // The smallest first, up to the one wanted. Not the library's
+        // select: it calls itself, and an app for another radio must have a
+        // stack that can be counted.
+        let v = &mut self.scratch[..n];
+        let k = n / 10;
+        for i in 0..=k {
+            let mut low = i;
+            for j in i + 1..n {
+                if v[j] < v[low] {
+                    low = j;
+                }
+            }
+            v.swap(i, low);
+        }
+        self.floor = v[k] / FLOOR_Q;
         // Let the average settle before trusting it.
         if self.frames < 6 {
             return;

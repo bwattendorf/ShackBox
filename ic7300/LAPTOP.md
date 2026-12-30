@@ -48,12 +48,12 @@ $env:RUSTUP_TOOLCHAIN = "1.97.0"
 .venv\Scripts\python ..\shackbox\ic7300\tools\build.py --sdk .
 ```
 
-It ends with three lines of sizes, close to those in the README. Then, with
+It ends with six lines of sizes, close to those in the README. Then, with
 your firmware file:
 
 ```powershell
 $m = "..\shackbox\ic7300\out\mods"
-.venv\Scripts\python -m tools.ic705mod build --dat work\firmware\7300_143.dat --mod $m\shackbox_wwv --mod $m\shackbox_hell --mod $m\shackbox_jt9 --split --sd --out work\out\7300
+.venv\Scripts\python -m tools.ic705mod build --dat work\firmware\7300_143.dat --mod $m\shackbox_wwv --mod $m\shackbox_hell --mod $m\shackbox_jt9 --mod $m\shackbox_ncdxf --mod $m\shackbox_ale --mod $m\shackbox_skimmer --split --sd --out work\out\7300
 ```
 
 `work\out\7300\` now holds `mod.dat` (for the radio), `MODS\` (the apps) and
@@ -80,7 +80,8 @@ The last one opens the plain radio. In its Settings, make the SD card image, 1 G
 & $py -m emu_unicorn.gui ..\ic_cfw_apps\work\out\7300\mod.dat --eeprom work\ic7300\eeprom_after_init.bin --sd work\emu_gui7300_sd.img
 ```
 
-A long press of QUICK opens the list of apps. For each of the three, check:
+A long press of QUICK opens the list of apps. For each of the six (two pages of the list),
+check:
 
 1. It opens, and the page looks like the pictures `cargo test` makes in
    `ic7300\out\pages\`.

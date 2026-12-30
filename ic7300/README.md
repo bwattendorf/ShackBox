@@ -13,6 +13,9 @@ app loader.
 | WWV TIME | Reads the time code of WWV and WWVH, and says how far the radio's clock is off | AM, 2.5, 5, 10 or 15 MHz |
 | HELL RX | Feld Hell as a picture; SAVE puts it on the card as a BMP | USB |
 | JT9 RX | Decodes JT9 after each minute, and logs it to the card | USB, 9 band channels |
+| BEACONS | The NCDXF/IARU beacon on each band now; FOLLOW tunes up the bands with one station | CW |
+| ALE RX | 2G ALE: the stations heard, logged to the card | USB, 9 channels |
+| CW SKIMMER | Many CW signals at once, the call signs listed and logged | CW or USB |
 
 - [PLAN.md](PLAN.md): what the radio gives an app, what fits, what comes later.
 - [LAPTOP.md](LAPTOP.md): how to build it with your own firmware file, try it
@@ -43,6 +46,12 @@ opens and closes in turn. Not shown: the message for SAVE with no card (there
 was nothing to save), and any decoding. A small smudge after the frequency was
 in the first pictures of WWV and HELL and not in later ones: cause not known.
 
+Later the same day BEACONS, ALE RX and CW SKIMMER were added. Each has host
+tests (made-up sound for ALE and the skimmer, so no real signal yet). In the
+emulator the list showed all six on two pages, and each opened and left;
+their buttons and help pages were looked at, and BEACONS' FOLLOW retuned.
+Not measured: the skimmer's load on the radio's processor.
+
 ## Sizes
 
 Measured with JJ1BBY's tool (SDK 0.2.3) and Arm gcc 13.2.1.
@@ -51,7 +60,10 @@ Measured with JJ1BBY's tool (SDK 0.2.3) and Arm gcc 13.2.1.
 |---|---|---|---|---|---|---|
 | WWV | 15,988 | 10 % | 33,736 | 3 % | 1,344 | 8,192 |
 | HELL | 20,504 | 13 % | 104,184 | 10 % | 2,080 | 8,192 |
-| JT9 | 31,056 | 20 % | 954,280 | 92 % | 10,328 | 32,768 |
+| JT9 | 31,000 | 20 % | 954,280 | 92 % | 10,328 | 32,768 |
+| BEACONS | 10,500 | 6 % | 9,000 | 1 % | 976 | 8,192 |
+| ALE | 18,000 | 12 % | 35,300 | 3 % | 4,912 | 16,384 |
+| SKIMMER | 30,500 | 20 % | 130,700 | 13 % | 3,032 | 32,768 |
 
 The stack figures are worked out from our own code by the build script. What
 the radio's functions add is not known; the build keeps 4,096 bytes for them.
@@ -77,7 +89,7 @@ changes the mode; each page says which one to set.
 | Folder | What |
 |---|---|
 | `kit/` | The shared part: the SDK's functions as safe Rust, sound, screen, card, an app's life; and the made-up radio for tests |
-| `apps/` | The three apps, each with its tests |
+| `apps/` | The six apps, each with its tests |
 | `modules/` | Each app's `module.toml` for the build tool |
 | `tools/build.py` | Rust to a folder that the build tool takes, with our own checks |
 
