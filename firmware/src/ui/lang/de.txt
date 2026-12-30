@@ -1036,7 +1036,7 @@ DTMF_SEND_TX_LOCKED_BENCH=SENDEN: TX gesperrt (zuerst Prüfstand)
 DTMF_SPEED_MS=TEMPO\n%d ms
 DTMF_TX_EMPTY=DTMF: der Kanal ist leer
 DTMF_TX_FM_ONLY=DTMF: nur FM (das Gerät in FM)
-DTMF_TX_FM_NOTE=SENDEN: nur FM. NICHT am Prüfstand geprüft (über Konsole entsperrt)
+DTMF_TX_FM_NOTE=SENDEN: nur FM. Noch nicht am Prüfstand geprüft
 DTMF_TX_SENDING=SENDEN: sendet (nochmals SENDEN stoppt)
 DTMF_TX_STOP=STOPP
 
@@ -1392,7 +1392,7 @@ DIG_CW_THE_RADIO_IN=CW: das Gerät in CW oder SSB
 DIG_THE_SQUELCH_IS_CLOSED=Die Rauschsperre ist zu: kein Audio zum Dekodieren (SQL auf 0)
 
 # src/app/hell_ui.c
-HELL_READ_A_REAL_FELD=Eine echte Feld-Hell-Aufnahme am PC lesen; noch nicht auf dem Band. TX gesperrt
+HELL_READ_A_REAL_FELD=Eine echte Feld-Hell-Aufnahme am PC lesen; noch nicht auf dem Band
 HELL_SLIP=SLIP
 HELL_CONTRAST=KONTRAST
 HELL_CLEAR=LÖSCHEN
@@ -1427,7 +1427,7 @@ SSTV_SSTV_A_PICTURE_IS=SSTV: ein Bild kommt herein
 SSTV_SSTV_NO_PICTURES_SAVED=SSTV: noch keine Bilder gespeichert
 SSTV_SSTV_READING_THE_CARD=SSTV: lese die Karte
 SSTV_VIEW_THE_SAVED_PICTURES=VIEW: die gespeicherten Bilder
-SSTV_MARTIN_SCOTTIE_ROBOT_36=Martin, Scottie, Robot 36/72, PD; noch nicht an einem echten Signal geprüft. TX gesperrt (zuerst Prüfstand)
+SSTV_MARTIN_SCOTTIE_ROBOT_36=Martin, Scottie, Robot 36/72, PD; noch nicht an einem echten Signal geprüft
 SSTV_SAVE=SPEICH.
 SSTV_AUTO_SAVE=AUTO-SPEICH.
 SSTV_CLEAR=LÖSCHEN

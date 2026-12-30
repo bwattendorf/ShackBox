@@ -1522,7 +1522,7 @@ DTMF_SEND_TX_LOCKED_BENCH=SEND: TX locked (bench check first)
 DTMF_SPEED_MS=SPEED\n%d ms
 DTMF_TX_EMPTY=DTMF: the channel is empty
 DTMF_TX_FM_ONLY=DTMF: FM only (the radio in FM)
-DTMF_TX_FM_NOTE=SEND: FM only. NOT bench-checked (unlocked from the console)
+DTMF_TX_FM_NOTE=SEND: FM only. Not measured on the bench yet
 DTMF_TX_SENDING=SEND: sending (SEND again stops)
 DTMF_TX_STOP=STOP
 
@@ -2078,7 +2078,7 @@ DIG_CW_THE_RADIO_IN=CW: the radio in CW or SSB
 DIG_THE_SQUELCH_IS_CLOSED=The squelch is closed: no audio to decode (SQL to 0)
 
 # src/app/hell_ui.c
-HELL_READ_A_REAL_FELD=Read a real Feld Hell recording on the PC; not yet on the air. TX locked
+HELL_READ_A_REAL_FELD=Read a real Feld Hell recording on the PC; not yet on the air
 HELL_MODE=MODE
 HELL_AUTO=AUTO
 HELL_SLIP=SLIP
@@ -2124,7 +2124,7 @@ SSTV_SSTV_A_PICTURE_IS=SSTV: a picture is coming in
 SSTV_SSTV_NO_PICTURES_SAVED=SSTV: no pictures saved yet
 SSTV_SSTV_READING_THE_CARD=SSTV: reading the card
 SSTV_VIEW_THE_SAVED_PICTURES=VIEW: the saved pictures
-SSTV_MARTIN_SCOTTIE_ROBOT_36=Martin, Scottie, Robot 36/72, PD; not yet checked on a real signal. TX locked (bench check first)
+SSTV_MARTIN_SCOTTIE_ROBOT_36=Martin, Scottie, Robot 36/72, PD; not yet checked on a real signal
 SSTV_SAVE=SAVE
 SSTV_AUTO_SAVE=AUTOSAVE
 SSTV_CLEAR=CLEAR

@@ -1532,7 +1532,7 @@ DTMF_SEND_TX_LOCKED_BENCH=送出: 送信ロック中 (要ベンチ確認)
 DTMF_SPEED_MS=速度\n%d ms
 DTMF_TX_EMPTY=DTMF: チャンネルが空です
 DTMF_TX_FM_ONLY=DTMF: FMのみ (無線機をFMに)
-DTMF_TX_FM_NOTE=送信: FMのみ。ベンチ未確認 (コンソールでロック解除)
+DTMF_TX_FM_NOTE=送信: FMのみ。ベンチ未確認
 DTMF_TX_SENDING=送信: 送信中 (もう一度SENDで停止)
 DTMF_TX_STOP=停止
 
@@ -2089,7 +2089,7 @@ DIG_CW_THE_RADIO_IN=CW: 無線機をCWかSSBに
 DIG_THE_SQUELCH_IS_CLOSED=スケルチ閉: デコードする音声なし (SQLを0に)
 
 # src/app/hell_ui.c
-HELL_READ_A_REAL_FELD=実際のFeld Hell録音をPCで解読済み; 実電波では未確認。送信ロック中
+HELL_READ_A_REAL_FELD=実際のFeld Hell録音をPCで解読済み; 実電波では未確認
 HELL_MODE=モード
 HELL_AUTO=AUTO
 HELL_SLIP=スリップ
@@ -2135,7 +2135,7 @@ SSTV_SSTV_A_PICTURE_IS=SSTV: 画像を受信中
 SSTV_SSTV_NO_PICTURES_SAVED=SSTV: 保存画像なし
 SSTV_SSTV_READING_THE_CARD=SSTV: カード読込中
 SSTV_VIEW_THE_SAVED_PICTURES=表示: 保存した画像
-SSTV_MARTIN_SCOTTIE_ROBOT_36=Martin、Scottie、Robot 36/72、PD; 実信号では未確認。送信ロック中 (要ベンチ確認)
+SSTV_MARTIN_SCOTTIE_ROBOT_36=Martin、Scottie、Robot 36/72、PD; 実信号では未確認
 SSTV_SAVE=保存
 SSTV_AUTO_SAVE=自動保存
 SSTV_CLEAR=消去

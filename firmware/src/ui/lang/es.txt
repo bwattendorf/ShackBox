@@ -1036,7 +1036,7 @@ DTMF_SEND_TX_LOCKED_BENCH=ENVIAR: TX bloqueado (primero prueba de banco)
 DTMF_SPEED_MS=VELOC.\n%d ms
 DTMF_TX_EMPTY=DTMF: el canal está vacío
 DTMF_TX_FM_ONLY=DTMF: solo FM (el equipo en FM)
-DTMF_TX_FM_NOTE=ENVIAR: solo FM. NO comprobado en banco (desbloqueado desde la consola)
+DTMF_TX_FM_NOTE=ENVIAR: solo FM. Aún no comprobado en banco
 DTMF_TX_SENDING=ENVIAR: enviando (ENVIAR de nuevo detiene)
 DTMF_TX_STOP=PARAR
 
@@ -1392,7 +1392,7 @@ DIG_CW_THE_RADIO_IN=CW: el equipo en CW o SSB
 DIG_THE_SQUELCH_IS_CLOSED=El squelch está cerrado: sin audio que decodificar (SQL a 0)
 
 # src/app/hell_ui.c
-HELL_READ_A_REAL_FELD=Lea una grabación real de Feld Hell en el PC; aún no al aire. TX bloqueado
+HELL_READ_A_REAL_FELD=Lea una grabación real de Feld Hell en el PC; aún no al aire
 HELL_SLIP=SLIP
 HELL_CONTRAST=CONTRASTE
 HELL_CLEAR=BORRAR
@@ -1427,7 +1427,7 @@ SSTV_SSTV_A_PICTURE_IS=SSTV: está entrando una imagen
 SSTV_SSTV_NO_PICTURES_SAVED=SSTV: aún sin imágenes guardadas
 SSTV_SSTV_READING_THE_CARD=SSTV: leyendo la tarjeta
 SSTV_VIEW_THE_SAVED_PICTURES=VIEW: las imágenes guardadas
-SSTV_MARTIN_SCOTTIE_ROBOT_36=Martin, Scottie, Robot 36/72, PD; aún no comprobado con señal real. TX bloqueado (primero prueba de banco)
+SSTV_MARTIN_SCOTTIE_ROBOT_36=Martin, Scottie, Robot 36/72, PD; aún no comprobado con señal real
 SSTV_SAVE=GUARDAR
 SSTV_AUTO_SAVE=AUTO GUARDAR
 SSTV_CLEAR=BORRAR
