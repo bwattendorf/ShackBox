@@ -144,7 +144,7 @@ void route_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_set_width(u.line[i], INFO_W);
         lv_label_set_long_mode(u.line[i], LV_LABEL_LONG_CLIP);
     }
-    u.list = ui_box(root, 2, top + LIST_Y, DIG_UI_KEYS_X - 8, LV_VER_RES - top - LIST_Y - 4);
+    u.list = ui_box(root, 2, top + LIST_Y, DIG_UI_KEYS_X - 8, LV_VER_RES - UI_PAGE_TOP - top - LIST_Y - 4);
     lv_obj_add_flag(u.list, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(u.list, LV_DIR_VER);
     for (int i = 0; i < KEYS; i++)

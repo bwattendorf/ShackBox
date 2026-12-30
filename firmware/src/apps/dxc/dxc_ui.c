@@ -454,7 +454,7 @@ void dxc_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_add_event_cb(u.me_key, on_me, LV_EVENT_CLICKED, 0);
     lv_obj_center(ui_text(u.me_key, &ui_font_bold_16, UI_FG, tr(STR_DXC_ME)));
     lv_obj_add_flag(u.me_key, LV_OBJ_FLAG_HIDDEN);
-    u.list = ui_box(root, 2, top + LIST_Y, DIG_UI_KEYS_X - 8, LV_VER_RES - top - LIST_Y - 4);
+    u.list = ui_box(root, 2, top + LIST_Y, DIG_UI_KEYS_X - 8, LV_VER_RES - UI_PAGE_TOP - top - LIST_Y - 4);
     lv_obj_add_flag(u.list, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(u.list, LV_DIR_VER);
     for (int i = 0; i < KEYS; i++)

@@ -2,7 +2,8 @@
  * four layout faults the eye catches on the radio, so a test can catch
  * them on the PC first:
  *
- *   off screen  a key (a clickable object) not wholly on the 480 x 272
+ *   off screen  (but for a list's rows, reached by scrolling it up or down)
+ *               a key (a clickable object) not wholly on the 480 x 272
  *               screen: part of it cut off (RPT DIR's return key, found
  *               2026-12-18);
  *   covered     a text (a label) that a later box of the same parent, one
@@ -165,6 +166,21 @@ static int cut_off(lv_obj_t *l)
 
 static void walk(lv_obj_t *parent);
 
+/* @c is in a list that scrolls up and down (its direction set to that; an
+ * object's own default is every way) and is on the screen itself: a key of
+ * it above or below is reached by scrolling */
+static int in_list(lv_obj_t *c)
+{
+    for (lv_obj_t *p = lv_obj_get_parent(c); p; p = lv_obj_get_parent(p)) {
+        lv_area_t a;
+
+        lv_obj_get_coords(p, &a);
+        if (lv_obj_has_flag(p, LV_OBJ_FLAG_SCROLLABLE) && lv_obj_get_scroll_dir(p) == LV_DIR_VER)
+            return a.x1 >= 0 && a.y1 >= 0 && a.x2 < LV_HOR_RES && a.y2 < LV_VER_RES;
+    }
+    return 0;
+}
+
 /* @parent's child @i, and all under it */
 static void check(lv_obj_t *parent, uint32_t i)
 {
@@ -176,7 +192,13 @@ static void check(lv_obj_t *parent, uint32_t i)
         return;
     lv_obj_get_coords(c, &a);
     if (lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE) &&
-        (a.x1 < 0 || a.y1 < 0 || a.x2 >= LV_HOR_RES || a.y2 >= LV_VER_RES)) {
+        (a.x1 < 0 || a.x2 >= LV_HOR_RES || ((a.y1 < 0 || a.y2 >= LV_VER_RES) && !in_list(c)))) {
+        say_area("off screen", c, &a);
+        faults++;
+    }
+    /* a list whose own end is below the screen: its last rows cannot be scrolled to */
+    if (lv_obj_has_flag(c, LV_OBJ_FLAG_SCROLLABLE) && lv_obj_get_scroll_dir(c) == LV_DIR_VER &&
+        (a.y1 < 0 || a.y2 >= LV_VER_RES)) {
         say_area("off screen", c, &a);
         faults++;
     }
