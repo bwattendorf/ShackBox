@@ -1,0 +1,11 @@
+[package]
+name = "app-dsc"
+description = "IC-7300 app: dsc. Receive only."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+kit = { path = "../../kit" }
+dsc = { path = "../../../crates/dsc" }

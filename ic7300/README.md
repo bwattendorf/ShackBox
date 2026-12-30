@@ -17,6 +17,11 @@ app loader.
 | ALE RX | 2G ALE: the stations heard, logged to the card | USB, 9 channels |
 | CW SKIMMER | Many CW signals at once, the call signs listed and logged | CW or USB |
 | JT65 RX | Decodes JT65A after each minute, and logs it to the card | USB, 9 band channels |
+| NAVTEX RX | Weather and warnings for ships, as text | USB, 518, 490 and 4209.5 kHz |
+| DSC RX | The digital calls of ships and coast stations | USB, 6 HF channels |
+| SELCAL | The code a ground station rings an aircraft with | USB, 7 air route frequencies |
+| RTTY RX | 45.45 baud, 170 Hz shift | LSB, 8 bands |
+| PSK RX | PSK31 and PSK63 | USB, 9 bands |
 
 - [PLAN.md](PLAN.md): what the radio gives an app, what fits, what comes later.
 - [LAPTOP.md](LAPTOP.md): how to build it with your own firmware file, try it
@@ -55,6 +60,9 @@ Not measured: the skimmer's load on the radio's processor.
 JT65 RX was added after them: host tests with made-up sound, and in the
 emulator it opened, tuned and left, also in turn with JT9. How long this
 radio takes to decode a minute is not known; its sound buffer is 2.7 s.
+NAVTEX, DSC, SELCAL, RTTY and PSK came next: each decodes made-up signals in
+its host tests, and in the emulator opened, showed its help, changed band and
+left. None has decoded anything on a radio.
 
 ## Sizes
 
@@ -69,6 +77,11 @@ Measured with JJ1BBY's tool (SDK 0.2.3) and Arm gcc 13.2.1.
 | ALE | 18,000 | 12 % | 35,300 | 3 % | 4,912 | 16,384 |
 | SKIMMER | 30,500 | 20 % | 130,700 | 13 % | 3,032 | 32,768 |
 | JT65 | 32,300 | 21 % | 973,000 | 93 % | 5,360 | 32,768 |
+| NAVTEX | 22,400 | 14 % | 41,000 | 4 % | 29,224 | 49,152 |
+| DSC | 22,600 | 14 % | 37,000 | 4 % | 16,592 | 32,768 |
+| SELCAL | 15,000 | 10 % | 34,000 | 3 % | 3,168 | 32,768 |
+| RTTY | 18,300 | 12 % | 34,000 | 3 % | 2,392 | 32,768 |
+| PSK | 21,600 | 14 % | 38,000 | 4 % | 14,064 | 32,768 |
 
 The stack figures are worked out from our own code by the build script. What
 the radio's functions add is not known; the build keeps 4,096 bytes for them.
@@ -94,7 +107,7 @@ changes the mode; each page says which one to set.
 | Folder | What |
 |---|---|
 | `kit/` | The shared part: the SDK's functions as safe Rust, sound, screen, card, an app's life; and the made-up radio for tests |
-| `apps/` | The seven apps, each with its tests |
+| `apps/` | The twelve apps, each with its tests |
 | `modules/` | Each app's `module.toml` for the build tool |
 | `tools/build.py` | Rust to a folder that the build tool takes, with our own checks |
 

@@ -1,0 +1,11 @@
+[package]
+name = "app-selcal"
+description = "IC-7300 app: selcal. Receive only."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+kit = { path = "../../kit" }
+selcal = { path = "../../../crates/selcal" }

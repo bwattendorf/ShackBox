@@ -1,0 +1,63 @@
+[module]
+models = ["ic7300"]
+id = "org.shackbox.psk"
+name = "SHACKBOX PSK"
+short = "SBXPSK"
+version = "0.1.0"
+authors = ["ShackBox"]
+license = "MIT"
+description = "PSK31 and PSK63 receive. Receive only."
+sdk = ">=0.2.2, <0.3"
+
+[firmware]
+supports = ["7300-1.43"]
+
+[hooks]
+"audio.rx" = "on_audio"
+"ui.tick" = "on_tick"
+"touch.event" = "on_touch"
+"key.filter" = "on_key"
+
+[launcher]
+name = "PSK RX"
+entry = "on_launch"
+stop = "on_stop"
+order = 71
+modes = ["any"]
+
+[resources]
+code_bytes = 65536
+ram_bytes = 131072
+variables = "heap"
+
+# receive only: no "tx"
+[permissions]
+list = ["audio.read", "thread", "heap", "fpu", "libc", "log", "ui.draw", "ui.input", "time.read", "radio.read", "radio.tune", "settings", "sd"]
+
+[[settings]]
+key = "band"
+type = "int"
+label = "The channel chosen last"
+default = 0
+min = 0
+max = 15
+
+[[settings]]
+key = "log"
+type = "bool"
+label = "Add each line to the log on the card"
+default = true
+
+[[settings]]
+key = "tone"
+type = "int"
+label = "The tone listened to, Hz"
+default = 1000
+min = 500
+max = 2500
+
+[[settings]]
+key = "fast"
+type = "bool"
+label = "PSK63 rather than PSK31"
+default = false

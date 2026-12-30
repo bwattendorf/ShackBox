@@ -1,0 +1,11 @@
+[package]
+name = "app-psk"
+description = "IC-7300 app: psk. Receive only."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+kit = { path = "../../kit" }
+psk = { path = "../../../crates/psk" }

@@ -73,3 +73,13 @@ pub fn create(
         Err(CardError::Full)
     }
 }
+
+/// Add a line to a log, with the date, the time and the dial before it.
+pub fn log(name: &str, k: &crate::Clock, hz: u32, line: &str) -> Result<(), CardError> {
+    let mut l = Text::<128>::new();
+    l.zeros(k.year as u32, 4).byte(b'-').two(k.month as u32);
+    l.byte(b'-').two(k.day as u32).byte(b' ');
+    l.two(k.hour as u32).byte(b':').two(k.min as u32).byte(b' ');
+    l.freq(hz).byte(b' ').put(line).put("\r\n");
+    append(name, l.as_bytes())
+}

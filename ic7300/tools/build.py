@@ -105,6 +105,28 @@ def movable(asm: str) -> str:
     return "\n".join(out) + "\n"
 
 
+def adjacent(asm: str) -> str:
+    """Each Thumb movt straight after its movw. The loader's tool pairs a
+    movt with the nearest movw of the same address and register: where the
+    compiler loads one address twice close together, a movt left further
+    from its own movw than from the next one is paired wrongly."""
+    lines = asm.splitlines()
+    for i in range(len(lines)):
+        m = re.match(r"^\tmovw\t(\w+), :lower16:(\S+)$", lines[i])
+        if not m:
+            continue
+        reg, sym = m[1], m[2]
+        for j in range(i + 1, len(lines)):
+            line = lines[j]
+            if line == f"\tmovt\t{reg}, :upper16:{sym}":
+                lines.insert(i + 1, lines.pop(j))
+                break
+            # only past plain instructions that do not name the register
+            if not re.match(r"^\t[a-z]", line) or re.match(r"^\t(b|cb|tb|it|pop|ldm)", line) or re.search(rf"\b{reg}\b", line):
+                break
+    return "\n".join(lines) + "\n"
+
+
 def regs(text: str) -> int:
     """How many registers a push list names: "r4, r5, r6-r8, lr"."""
     n = 0
@@ -185,10 +207,10 @@ def build(app: str, out: Path) -> Path:
     target = HERE / "target"
     subprocess.run(
         ["cargo", "rustc", "-q", "--release", "-p", f"app-{app}", "--target", TARGET,
-         "--target-dir", str(target), "--config", f'target.{TARGET}.rustflags=["-Ctarget-feature={FEATURES}"]',
+         "--target-dir", str(target), "--config", f'target.{TARGET}.rustflags=["-Ctarget-feature={FEATURES}","-Cllvm-args=-enable-tail-merge=false"]',
          "--crate-type", "staticlib", "--", "--emit", "asm"], cwd=HERE, check=True)
     found = sorted((target / TARGET / "release" / "deps").glob(f"app_{app}-*.s"), key=lambda p: p.stat().st_mtime)
-    asm = movable(plain(found[-1].read_text(encoding="utf-8")))
+    asm = adjacent(movable(plain(found[-1].read_text(encoding="utf-8"))))
     check(app, asm, spec)
     check_stack(app, asm)
     d = out / f"shackbox_{app}"

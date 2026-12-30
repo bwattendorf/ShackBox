@@ -1,0 +1,11 @@
+[package]
+name = "app-navtex"
+description = "IC-7300 app: navtex. Receive only."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+kit = { path = "../../kit" }
+navtex = { path = "../../../crates/navtex" }

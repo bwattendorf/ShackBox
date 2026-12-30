@@ -20,6 +20,7 @@ pub mod decim;
 pub mod gfx;
 pub mod ring;
 pub mod shell;
+pub mod term;
 pub mod text;
 
 #[cfg(not(target_os = "none"))]
@@ -35,6 +36,7 @@ pub use sys as fake;
 
 pub use gfx::Gfx;
 pub use shell::{App, Clock, Ctl, Shell};
+pub use term::Term;
 pub use text::Text;
 
 /// Audio the apps get, samples a second.

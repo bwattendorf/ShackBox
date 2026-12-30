@@ -18,6 +18,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-dsc"
+version = "0.1.0"
+dependencies = [
+ "dsc",
+ "kit",
+]
+
+[[package]]
 name = "app-hell"
 version = "0.1.0"
 dependencies = [
@@ -42,11 +50,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-navtex"
+version = "0.1.0"
+dependencies = [
+ "kit",
+ "navtex",
+]
+
+[[package]]
 name = "app-ncdxf"
 version = "0.1.0"
 dependencies = [
  "kit",
  "ncdxf",
+]
+
+[[package]]
+name = "app-psk"
+version = "0.1.0"
+dependencies = [
+ "kit",
+ "psk",
+]
+
+[[package]]
+name = "app-rtty"
+version = "0.1.0"
+dependencies = [
+ "kit",
+ "rtty",
+]
+
+[[package]]
+name = "app-selcal"
+version = "0.1.0"
+dependencies = [
+ "kit",
+ "selcal",
 ]
 
 [[package]]
@@ -75,6 +115,13 @@ dependencies = [
 
 [[package]]
 name = "cw"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "dsc"
 version = "0.1.0"
 dependencies = [
  "libm",
@@ -117,7 +164,35 @@ name = "logbook"
 version = "0.1.0"
 
 [[package]]
+name = "navtex"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "ncdxf"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "psk"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "rtty"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "selcal"
 version = "0.1.0"
 dependencies = [
  "libm",
