@@ -2865,8 +2865,11 @@ static void plan_pick(void)
     static const uint8_t r[] = { TXG_REGION_US, TXG_REGION_CA, TXG_REGION_UK, TXG_REGION_EU };
     lv_obj_t *card = ui_popup_open(70, 60, 340, 184, tr(STR_MENU_PLAN_PICK), 0), *k;
 
-    for (int i = 0; i < (int)sizeof r; i++) {
-        k = key(card, 14 + i % 2 * 160, 40 + i / 2 * 48, 150, 40, on_plan, (void *)(intptr_t)r[i]);
+    for (int i = 0, at = 0; i < (int)sizeof r; i++) {
+        if (tx_guard_region_offer(r[i]))
+            continue;                   /* past what this radio's own code allows */
+        k = key(card, 14 + at % 2 * 160, 40 + at / 2 * 48, 150, 40, on_plan, (void *)(intptr_t)r[i]);
+        at++;
         lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, plan_name(r[i])));
     }
 }
@@ -3332,17 +3335,19 @@ static void func_open(int i)
     }
     case F_REGION: {                    /* as the console's "tx region", from the screen */
         const char *v, *note;
-        int to, first = menu_nav_region_first(tx_guard_radio_plan(), tx_guard_radio_jp(),
-                                              tx_guard_held() != TXG_HOLD_NONE, tx_guard_enabled(), menu_ui_by_hand());
+        int to, first = menu_nav_region_first(tx_guard_radio_jp(), tx_guard_held() != TXG_HOLD_NONE,
+                                              tx_guard_enabled(), menu_ui_by_hand());
 
         if (first == MNR_PICK) {        /* the owner's country, asked once more */
             plan_pick();
             break;
         }
+        if (first == MNR_TX_FIRST) {    /* no step to a narrower plan by a chance touch */
+            menu_ui_note(tr(STR_MENU_PLAN_TX_OFF));
+            break;
+        }
         menu_nav_region(tx_guard_region(), tx_guard_radio_jp(), region_may(), &v, &to, &note);
         if (to < 0) {
-            if (first == MNR_TX_FIRST)
-                note = tr(STR_MENU_PLAN_TX_OFF);
             menu_ui_note(note);
             break;
         }

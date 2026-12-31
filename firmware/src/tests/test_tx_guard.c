@@ -3015,8 +3015,8 @@ static void canada(void)
     tx_guard_init();
 }
 
-/* #225: the owner's own country from the screen, only on a radio whose code
- * is not known, only with Transmit OFF, never on a J radio */
+/* #225: the owner's own country from the screen, only with Transmit OFF,
+ * never on a J radio, never past the plan of a radio whose code is known */
 static void owners_country(void)
 {
     static const int may[] = { TXG_REGION_US, TXG_REGION_CA, TXG_REGION_UK, TXG_REGION_EU };
@@ -3049,8 +3049,23 @@ static void owners_country(void)
     tx_guard_hold(TXG_HOLD_WAIT);                                   /* the code not read yet */
     CHECK_EQ(tx_guard_choose_region(TXG_REGION_US), -1);
     tx_guard_hold(TXG_HOLD_NONE);
-    tx_guard_set_radio_plan(TXG_REGION_US);                         /* the code known: it has its plan */
-    CHECK_EQ(tx_guard_choose_region(TXG_REGION_UK), -1);
+    tx_guard_set_radio_plan(TXG_REGION_US);                         /* the code known (VE3SCP's radio) */
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_NARROW, 0), 0);         /* stepped down by touches ... */
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_CA, 0), -1);
+    CHECK_EQ(tx_guard_choose_region(TXG_REGION_CA), 0);             /* ... and out of it again, by hand */
+    CHECK_EQ(tx_guard_region(), TXG_REGION_CA);
+    CHECK_EQ(tx_guard_choose_region(TXG_REGION_US), 0);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_US);
+    CHECK_EQ(tx_guard_choose_region(TXG_REGION_UK), -1);            /* 4 m: past a US radio's plan */
+    for (int own = 0; own < TXG_REGION_N; own++) {                  /* any known code: never past its own */
+        if (own == TXG_REGION_JP || own == TXG_REGION_NARROW)
+            continue;
+        tx_guard_set_radio_plan(own);
+        for (int r = 0; r < TXG_REGION_N; r++)
+            if (!tx_guard_region_offer(r))
+                CHECK(r == own || tx_guard_plan_within(r, own));
+        CHECK_EQ(tx_guard_region_offer(own), 0);                    /* its own is always there */
+    }
     tx_guard_set_radio_plan(TXG_REGION_NARROW);
     tx_guard_set_radio_jp();                                        /* a J radio: Japan's, whatever is asked */
     CHECK_EQ(tx_guard_region_offer(TXG_REGION_US), -1);

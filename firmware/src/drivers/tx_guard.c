@@ -277,8 +277,10 @@ int tx_guard_set_region(int r, int local)
 
 int tx_guard_region_offer(int r)
 {
-    if (radio_jp || tx_enabled || radio_plan != TXG_REGION_NARROW || tx_guard_held() != TXG_HOLD_NONE)
+    if (radio_jp || tx_enabled || tx_guard_held() != TXG_HOLD_NONE)
         return -1;
+    if (radio_plan != TXG_REGION_NARROW && !tx_guard_plan_within(r, radio_plan))
+        return -1;                      /* a known code: never past the radio's own plan */
     return r == TXG_REGION_US || r == TXG_REGION_CA || r == TXG_REGION_UK || r == TXG_REGION_EU ? 0 : -1;
 }
 

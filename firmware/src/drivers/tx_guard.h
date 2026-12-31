@@ -212,7 +212,9 @@ int tx_guard_region_may(int region, int local);
  * _offer: it would be), -1 refused and nothing changed. Only
  *   - US, Canada, UK or EU;
  *   - on a radio whose destination code is not known (tx_guard_radio_plan
- *     NARROW, the region hold let go): one whose code is known has its plan;
+ *     NARROW): any of them; on one whose code is known: those within the
+ *     radio's own plan, so a touch that made it narrower can be taken back
+ *     (VE3SCP, 2026-12-31); the region hold let go;
  *   - never on a J radio;
  *   - while Transmit is OFF.
  * The caller (app/menu_ui.c, SET > Function > TX Band Plan, and no other)
