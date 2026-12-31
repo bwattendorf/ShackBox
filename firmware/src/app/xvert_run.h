@@ -32,8 +32,9 @@ int xvert_run_off(void);                /* 0, or -1 sending */
 void xvert_run_dial(uint32_t hz);       /* where the radio is now: often */
 int xvert_run_tx_locked(void);
 void xvert_run_unlock(int on);          /* the USB console's */
-/* the main screen's line instead of the VFO's: "XV 10489.750.0", while
- * sending "TX 2400.250.0". 1; 0 none on */
+/* the main screen's line instead of the VFO's: "XV10489.750", while
+ * sending "TX2400.250", cut to what fits beside the big digits. 1; 0 none on */
+#define XVERT_TEXT_MAX 11
 int xvert_run_text(char *t, int size, uint32_t hz, int sending);
 
 #endif

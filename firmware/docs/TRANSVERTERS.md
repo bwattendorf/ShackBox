@@ -16,7 +16,7 @@ ours.
 3. ACCEPT. The radio tunes to the transverter's receive frequency, SPLIT holds
    its transmit one, and with `link_rx_tx` it follows the dial. The large
    digits stay the radio's own; the line above them on the right shows
-   the frequency on the air ("XV 10489.750.0").
+   the frequency on the air ("XV10489.750").
 4. OFF puts SPLIT, Cross-band Split and DUP back. **Disconnect the transverter
    before you transmit again**: the radio has its full power back.
 

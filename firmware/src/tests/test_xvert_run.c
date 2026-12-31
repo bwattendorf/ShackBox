@@ -92,8 +92,8 @@ int main(void)
     none(144500000, TXG_XVERT);
     none(432500000, TXG_XVERT);
     none(14200000, TXG_XVERT);
-    CHECK(xvert_run_text(t, sizeof t, 432510000, 0) && str_is(t, "XV 10489.510.0"));
-    CHECK(xvert_run_text(t, sizeof t, 144510000, 1) && str_is(t, "TX 2400.010.0"));
+    CHECK(xvert_run_text(t, sizeof t, 432510000, 0) && str_is(t, "XV10489.510"));
+    CHECK(xvert_run_text(t, sizeof t, 144510000, 1) && str_is(t, "TX2400.010"));
     CHECK(xvert_run_text(t, sizeof t, 14200000, 0) && str_is(t, "XV ---"));
 
     /* unlocked for the bench: at the next look at the dial */

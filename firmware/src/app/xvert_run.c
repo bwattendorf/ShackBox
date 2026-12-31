@@ -154,6 +154,11 @@ int xvert_run_text(char *t, int size, uint32_t hz, int sending)
     for (n = 0; f[n] && f[n] != ' '; n++)
         ;
     f[air > 0 ? n - 1 : n] = 0;         /* no " MHz", and to 100 Hz: the line is short */
-    format(t, size, sending ? "TX %s" : "XV %s", f);
+    n = format(t, size, sending ? "TX%s%s" : "XV%s%s", air > 0 ? "" : " ", f);
+    if (n > XVERT_TEXT_MAX)             /* "10489.500.0": into the big digits beside it, which show the rest */
+        n = XVERT_TEXT_MAX;
+    if (n > 0 && t[n - 1] == '.')
+        n--;
+    t[n] = 0;
     return 1;
 }
