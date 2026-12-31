@@ -155,6 +155,15 @@ extern const int tx_guard_n_bands_eu;
  * is not recognised (app/radio_region.c). */
 extern const struct tx_guard_band tx_guard_bands_narrow[];
 extern const int tx_guard_n_bands_narrow;
+/* Canada's (TXG_REGION_CA, 2026-12-30, #225): ISED's RBR-4 Issue 3 (July
+ * 2022), Schedule I, as read on ised-isde.canada.ca 2026-12-30 (a
+ * programmer's reading, not legal advice). On every band the IC-705
+ * transmits on its edges are the US plan's own. Left out, as there: 2200 m,
+ * 630 m (this radio's 630 m switch follows the US rule and stays with the
+ * US plan) and 60 m (5351.5-5366.5 kHz and four channels, item 5-9);
+ * 1.25 m, where the radio does not transmit. */
+extern const struct tx_guard_band tx_guard_bands_ca[];
+extern const int tx_guard_n_bands_ca;
 
 /* -- the region: whose plan tx_guard_band_of and tx_guard_freq hold to.
  * TXG_REGION_US and TXG_REGION_JP keep their numbers. */
@@ -164,17 +173,20 @@ enum tx_guard_region {
     TXG_REGION_UK,
     TXG_REGION_EU,
     TXG_REGION_NARROW,
+    TXG_REGION_CA,
     TXG_REGION_N
 };
 int tx_guard_region(void);
-/* "us", "jp", "uk", "eu", "narrow"; "?" for anything else */
+/* "us", "jp", "uk", "eu", "narrow", "ca"; "?" for anything else */
 const char *tx_guard_region_name(int region);
 /* the region of @name (as tx_guard_region_name's, any case), -1 none */
 int tx_guard_region_of_name(const char *name);
 /* @region's table and its length; 0 (and *n 0) for no such region */
 const struct tx_guard_band *tx_guard_plan(int region, int *n);
 /* 1: every allocation of @a's plan lies inside one of @b's (choosing @a
- * from @b only narrows); 0 not, or no such region */
+ * from @b only narrows); 0 not, or no such region. The US plan is inside no
+ * other, though Canada's has the same edges: it also has the 630 m switch
+ * and automatic control (97.221), which no other plan gives */
 int tx_guard_plan_within(int a, int b);
 /* Choose @region's plan. 0 done, -1 refused (nothing changed):
  *   - no such region;
@@ -202,11 +214,12 @@ int tx_guard_radio_plan(void);
  * operator's choice whatever it is wider than (it was made from the USB
  * console, or narrowed to on the screen); a J radio still keeps Japan's.
  * The byte: 0 no choice (the radio's own plan: every file before plans
- * existed, a reset), 1 Japan (as before), 2 US, 3 UK, 4 EU, 5 narrowest;
+ * existed, a reset), 1 Japan (as before), 2 US, 3 UK, 4 EU, 5 narrowest,
+ * 6 Canada (an older build takes 6 as no choice);
  * anything else no choice. NOTE: a byte 0 from before (the US plan then)
  * is now "no choice": an E radio gets its code's plan, so an old file
  * never widens anything. */
-enum { TXG_SAVED_NONE, TXG_SAVED_JP, TXG_SAVED_US, TXG_SAVED_UK, TXG_SAVED_EU, TXG_SAVED_NARROW };
+enum { TXG_SAVED_NONE, TXG_SAVED_JP, TXG_SAVED_US, TXG_SAVED_UK, TXG_SAVED_EU, TXG_SAVED_NARROW, TXG_SAVED_CA };
 void tx_guard_load_region(int saved);
 /* the byte for @region (TXG_SAVED_*; NONE for no such region), and the
  * region of a byte (-1: no choice) */

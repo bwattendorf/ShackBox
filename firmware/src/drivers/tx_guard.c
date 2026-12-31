@@ -136,6 +136,24 @@ const struct tx_guard_band tx_guard_bands_narrow[] = {
 };
 const int tx_guard_n_bands_narrow = (int)(sizeof tx_guard_bands_narrow / sizeof tx_guard_bands_narrow[0]);
 
+/* Canada's: RBR-4 Issue 3, Schedule I, items 3, 4, 10-18 and 22;
+ * tx_guard.h has the reading and what is left out */
+const struct tx_guard_band tx_guard_bands_ca[] = {
+    {   1800000,   2000000, "160 m" },
+    {   3500000,   4000000, "80 m" },
+    {   7000000,   7300000, "40 m" },
+    {  10100000,  10150000, "30 m" },
+    {  14000000,  14350000, "20 m" },
+    {  18068000,  18168000, "17 m" },
+    {  21000000,  21450000, "15 m" },
+    {  24890000,  24990000, "12 m" },
+    {  28000000,  29700000, "10 m" },
+    {  50000000,  54000000, "6 m" },
+    { 144000000, 148000000, "2 m" },
+    { 430000000, 450000000, "70 cm" },
+};
+const int tx_guard_n_bands_ca = (int)(sizeof tx_guard_bands_ca / sizeof tx_guard_bands_ca[0]);
+
 /* The region: the radio task reads, any task writes (one word each).
  * radio_plan: the radio's own destination code's (tx_guard_set_radio_plan;
  * the US plan until it is told, as before plans existed: app/radio_region.c
@@ -150,7 +168,7 @@ static int word_is(const char *a, const char *b);
 
 static const char *const region_names[TXG_REGION_N] = {
     [TXG_REGION_US] = "us", [TXG_REGION_JP] = "jp", [TXG_REGION_UK] = "uk",
-    [TXG_REGION_EU] = "eu", [TXG_REGION_NARROW] = "narrow",
+    [TXG_REGION_EU] = "eu", [TXG_REGION_NARROW] = "narrow", [TXG_REGION_CA] = "ca",
 };
 
 static int region_ok(int r)
@@ -203,6 +221,9 @@ const struct tx_guard_band *tx_guard_plan(int r, int *n)
     case TXG_REGION_NARROW:
         *n = tx_guard_n_bands_narrow;
         return tx_guard_bands_narrow;
+    case TXG_REGION_CA:
+        *n = tx_guard_n_bands_ca;
+        return tx_guard_bands_ca;
     default:
         *n = 0;
         return 0;
@@ -216,6 +237,8 @@ int tx_guard_plan_within(int a, int b)
 
     if (!pa || !pb)
         return 0;
+    if (a == TXG_REGION_US && b != a)
+        return 0;                       /* the same edges as Canada's, and more besides (tx_guard.h) */
     for (int i = 0; i < na; i++) {
         int in = 0;
 
@@ -265,6 +288,7 @@ int tx_guard_radio_plan(void)
 static const uint8_t saved_of[TXG_REGION_N] = {
     [TXG_REGION_US] = TXG_SAVED_US, [TXG_REGION_JP] = TXG_SAVED_JP, [TXG_REGION_UK] = TXG_SAVED_UK,
     [TXG_REGION_EU] = TXG_SAVED_EU, [TXG_REGION_NARROW] = TXG_SAVED_NARROW,
+    [TXG_REGION_CA] = TXG_SAVED_CA,
 };
 
 int tx_guard_region_saved(int r)

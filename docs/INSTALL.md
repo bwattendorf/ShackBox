@@ -609,7 +609,7 @@ feature tables mark them **TX LOCKED**.
   use (SET > Function > TX Band Plan). Japanese radios get Japan's plan.
   **Every other radio starts on the Narrowest plan**, US radios included
   (for example 80 m 3.500-3.540 MHz, 2 m 144-146 MHz). To widen it to
-  your own country's plan, use `tx region us|uk|eu|jp` over the USB
+  your own country's plan, use `tx region us|ca|uk|eu|jp` over the USB
   console with Transmit OFF; it is kept for the next start. Keep to your
   own licence. 4 m (UK plan) stays locked until it is bench-checked.
 - **SWR trip:** over 3:1 the drive folds back to minimum for the rest of

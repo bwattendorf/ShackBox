@@ -205,11 +205,12 @@ int menu_nav_back_row(enum page p)
 int menu_nav_region(int cur, int j_radio, unsigned may, const char **value, int *to, const char **note)
 {
     /* the touch's order, widest first */
-    static const uint8_t order[] = { TXG_REGION_US, TXG_REGION_JP, TXG_REGION_UK, TXG_REGION_EU, TXG_REGION_NARROW };
+    static const uint8_t order[] = { TXG_REGION_US, TXG_REGION_CA, TXG_REGION_JP, TXG_REGION_UK, TXG_REGION_EU,
+                                     TXG_REGION_NARROW };
     static const enum str_id names[TXG_REGION_N] = {
         [TXG_REGION_US] = STR_NAV_REGION_US, [TXG_REGION_JP] = STR_NAV_REGION_JAPAN,
         [TXG_REGION_UK] = STR_NAV_REGION_UK, [TXG_REGION_EU] = STR_NAV_REGION_EU,
-        [TXG_REGION_NARROW] = STR_NAV_REGION_NARROW,
+        [TXG_REGION_NARROW] = STR_NAV_REGION_NARROW, [TXG_REGION_CA] = STR_NAV_REGION_CANADA,
     };
     int n = (int)(sizeof order / sizeof order[0]), at = 0;
 

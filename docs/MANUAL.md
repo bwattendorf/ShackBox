@@ -553,8 +553,8 @@ the **Beta bug report** form:
 
 ### Band and legal notes
 
-- **Transmit band plans by country.** ShackBox has five transmit plans:
-  **US**, **Japan**, **UK**, **EU (CEPT)** and **Narrowest** (only what
+- **Transmit band plans by country.** ShackBox has six transmit plans:
+  **US**, **Canada**, **Japan**, **UK**, **EU (CEPT)** and **Narrowest** (only what
   the US, UK and EU plans all allow). At start it reads the radio's own
   destination code. A Japanese (J) radio gets Japan's plan, locked. An
   export (E) radio whose code is known gets that country's plan; so far
@@ -562,7 +562,9 @@ the **Beta bug report** form:
   plan.** A radio whose region cannot be read at all transmits nothing.
   SET > Function > TX Band Plan shows the plan in force; a touch moves to
   a narrower one. A wider plan can be chosen only from the USB console,
-  with Transmit OFF (`tx region us`, `uk`, `eu` or `jp`). Whatever the
+  with Transmit OFF (`tx region us`, `ca`, `uk`, `eu` or `jp`). Canada's
+  plan has the US plan's band edges (RBR-4, July 2022) without its 630 m
+  switch; 60 m is left out of both. Whatever the
   plan, **keep to your own licence**: the plans do not know your licence
   class. The plan you choose is kept for the next start. Status:
   PC-tested, radio check pending.
@@ -1418,7 +1420,7 @@ The rows, top to bottom:
 | TX Delay HF, 50, 70, 144, 430 | A wait of 10 to 30 ms before the RF, for an external amplifier; OFF by default ([TX Delay](#tx-delay-for-an-external-amplifier-set--function--tx-delay)). No amplifier before the scope check | Tested on a computer only |
 | VOX Gain, Anti VOX, VOX Delay | VOX's settings ([VOX](#vox-the-vox-key)); VOX itself is the VOX key | Transmit: bench only |
 | TX Protection | Shows a latched SWR trip or fault, and clears it (let go of the PTT first). After an SWR trip a box says so on every page, with RESET | Transmit: bench only |
-| TX Band Plan | The transmit band plan in force: US, Japan, UK, EU (CEPT) or Narrowest, from the radio's own code at start ([Band and legal notes](#band-and-legal-notes)). A touch moves to a narrower plan; a wider one only from the USB console with Transmit OFF (`tx region us`, `uk`, `eu`, `jp`). On a Japanese radio: "Japan (locked)" | Transmit: bench only |
+| TX Band Plan | The transmit band plan in force: US, Canada, Japan, UK, EU (CEPT) or Narrowest, from the radio's own code at start ([Band and legal notes](#band-and-legal-notes)). A touch moves to a narrower plan; a wider one only from the USB console with Transmit OFF (`tx region us`, `uk`, `eu`, `jp`). On a Japanese radio: "Japan (locked)" | Transmit: bench only |
 | RDS | WFM broadcast station names (needs Open705's FPGA) | Tested on the radio (earlier build) |
 | FT8 in Background | Keeps the FT8 receiver running with its page closed | PC-tested, radio check pending |
 | Log FT8 without asking | OFF by default: a finished FT8/FT4 contact (73) pops up the log entry card for one touch. ON: it is logged at once with no card | Simulator-tested, radio check pending |
@@ -1730,7 +1732,7 @@ key is on SET > SD Card. Status: **PC-tested only, radio check pending**.
 The digital voice modes' receive settings, a page each: DMR (Colour Code,
 Time Slot, Talk Group), YSF (DG-ID), P25 (NAC), NXDN (RAN), M17 (CAN), each
 with ANY (or BOTH, ALL), - and +, and **USE HEARD** (take the value from the
-last call heard). The transmit settings are below; a PTT sends them once Transmit is ON ("open, not bench-checked"). The last row opens [dPMR](#set--dv-modes--dpmr). Status: **PC-tested,
+last call heard). The transmit settings are below; a PTT sends them once Transmit is ON ("open"). The last row opens [dPMR](#set--dv-modes--dpmr). Status: **PC-tested,
 radio check pending**.
 
 The DMR page also says whether a **repeater** is on the air where you listen:
@@ -1805,7 +1807,7 @@ only what is missing gets a screen:
   transmit keeps to, and why (the radio's destination code, your choice,
   or "code not known yet: the narrowest"). **NARROWER** picks a smaller
   plan, as SET > Function > TX Band Plan does. A wider plan is never offered
-  here: it is set only from the USB console (`tx region us|uk|eu|jp`) with
+  here: it is set only from the USB console (`tx region us|ca|uk|eu|jp`) with
   Transmit OFF.
 - **Wi-Fi** (only if no network is chosen): **WLAN SET** opens SET > WLAN
   Set, where you pick the network and type its password, then comes back
@@ -3402,8 +3404,25 @@ Space weather (NOAA SWPC) is shown everywhere. A card app
 the GPS's time known, it fetches the data; **this sends your position to the
 weather service** (4 decimals) and nothing that names you. It keeps the last
 answer in `\SHACKBOX\CONFIG\WEATHER.BIN` and says why when there is no fresh
-data. Status: **PC-tested, radio check pending** (simulator only so far; the
-Open-Meteo answer and the FUNCTION tile have not run on a radio).
+data. Status: the US forecast, conditions and space weather **checked on a
+radio** (2026-12-30); the Open-Meteo answer (outside the US) and the
+FUNCTION tile not yet.
+
+**RADAR** (a key on the page) shows the National Weather Service's radar
+picture round your position, with the state and country borders: blue and
+green are light, yellow moderate, orange and red heavy. **US only** (the
+mainland, Alaska, Hawaii, Puerto Rico and Guam). The cross is you, and the
+two rings are the distance shown at the bottom apart (miles or km, as DIST
+is set). **NEARER** and **WIDER** change the view and **US** shows the whole
+mainland; a new picture comes every 5 minutes while the view is open. The
+line at the top is the time it was fetched; the radar itself is a few
+minutes older. It needs Wi-Fi joined and the GPS's time. The request names
+the middle of the picture to a tenth of a degree (about 7 miles, 11 km) and
+nothing that names you; your own place is marked on the radio. **Not for
+decisions about your safety:** use the official warnings. The Wi-Fi module
+can not check this server's certificate, so the page says "server not
+verified", as for the forecast. Status:
+**checked on a radio** (2026-12-30: the picture in under 2 seconds).
 
 #### DX CLUSTER
 
@@ -5339,7 +5358,7 @@ The release notes have the full list.
   what the US, UK and EU plans all allow (for example 80 m is 3.500-3.540
   MHz and 2 m is 144-146 MHz). A Japanese radio keeps Japan's plan. A
   wider plan can be chosen only from the USB console, with Transmit OFF
-  (`tx region us`, `uk`, `eu` or `jp`); SET > Function > TX Band Plan
+  (`tx region us`, `ca`, `uk`, `eu` or `jp`); SET > Function > TX Band Plan
   only moves to a narrower one. The choice is kept for the next start.
   Not yet checked on a radio. Whatever the plan, keep to your own licence
   (see [Band and legal notes](#band-and-legal-notes)).

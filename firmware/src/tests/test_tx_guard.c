@@ -143,7 +143,8 @@ static void modes(void)
  * guards against a plan ever reaching up there. */
 static void rx800_tx(void)
 {
-    static const int regions[] = { TXG_REGION_US, TXG_REGION_JP, TXG_REGION_UK, TXG_REGION_EU, TXG_REGION_NARROW };
+    static const int regions[] = { TXG_REGION_US, TXG_REGION_JP, TXG_REGION_UK, TXG_REGION_EU, TXG_REGION_NARROW,
+                                   TXG_REGION_CA };
 
     for (unsigned r = 0; r < sizeof regions / sizeof regions[0]; r++) {
         init_transmit_on();
@@ -2982,6 +2983,38 @@ static void plan_edges(int r, const struct span *law, int n)
     tx_guard_init();
 }
 
+/* Canada's, typed from RBR-4 Issue 3's Schedule I (kHz there below 1.8 MHz,
+ * MHz above) by hand, apart from tx_guard.c's: 60 m and 1.25 m not in it */
+static const struct span law_ca[] = {
+    { 1800000, 2000000 },     { 3500000, 4000000 },     { 7000000, 7300000 },     { 10100000, 10150000 },
+    { 14000000, 14350000 },   { 18068000, 18168000 },   { 21000000, 21450000 },   { 24890000, 24990000 },
+    { 28000000, 29700000 },   { 50000000, 54000000 },   { 144000000, 148000000 }, { 430000000, 450000000 },
+};
+
+/* #225: a Canadian radio on the narrowest plan is refused 146.52; on
+ * Canada's it is not, and it gets nothing that is US law only: no 630 m, no
+ * automatic control, no 60 m, no 1.25 m; to the US plan only as any widening */
+static void canada(void)
+{
+    tx_guard_init();
+    tx_guard_set_enabled(0);
+    tx_guard_set_radio_plan(TXG_REGION_NARROW);
+    CHECK(!ok(146520000, RADIO_FM));
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_CA, 0), -1);        /* wider: not from the screen */
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_CA, 1), 0);
+    CHECK(ok(146520000, RADIO_FM) && ok(445000000, RADIO_FM) && ok(3900000, RADIO_CW) && ok(1805000, RADIO_CW));
+    CHECK(!ok(5358500, RADIO_USB) && !ok(5332000, RADIO_USB) && !ok(223500000, RADIO_FM) && !ok(475000, RADIO_CW));
+    CHECK(!ok(429900000, RADIO_FM) && !ok(148100000, RADIO_FM) && !ok(70200000, RADIO_FM));
+    tx_guard_set_enabled(1);
+    CHECK_EQ(tx_guard_auto_digital(145050000, RADIO_FM), TXG_AUTO_REGION);
+    CHECK(!tx_guard_plan_within(TXG_REGION_US, TXG_REGION_CA));
+    CHECK(tx_guard_plan_within(TXG_REGION_CA, TXG_REGION_US));
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 0), -1);        /* 630 m and 97.221 come with it */
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 1), -1);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_CA);
+    tx_guard_init();
+}
+
 static void regional_plans(void)
 {
     struct span us[N_SPANS(law)], us_uk[64], narrow[64];
@@ -3002,6 +3035,9 @@ static void regional_plans(void)
     plan_edges(TXG_REGION_EU, law_eu, N_SPANS(law_eu));
     plan_edges(TXG_REGION_NARROW, narrow, n_narrow);
     plan_edges(TXG_REGION_US, us, N_SPANS(law));
+    plan_edges(TXG_REGION_CA, law_ca, N_SPANS(law_ca));
+    for (int i = 0; i < tx_guard_n_bands_ca; i++)       /* and inside the stock plan of North America */
+        CHECK(in_stock(1, tx_guard_bands_ca[i].lo, tx_guard_bands_ca[i].hi));
     /* each plan inside its region's stock plans: the radio never transmits
      * where its own stock firmware would not */
     for (int i = 0; i < tx_guard_n_bands; i++)
@@ -3123,7 +3159,7 @@ static void plan_choice(void)
     CHECK_EQ(tx_guard_region_saved(-1), TXG_SAVED_NONE);
     CHECK_EQ(tx_guard_region_saved(TXG_REGION_N), TXG_SAVED_NONE);
     for (int b = 0; b < 256; b++)
-        CHECK_EQ(tx_guard_region_of_saved(b) >= 0, b >= 1 && b <= 5);
+        CHECK_EQ(tx_guard_region_of_saved(b) >= 0, b >= 1 && b <= 6);
 
     /* the radio's code's plan; Japan's is not one (a J radio is told apart) */
     tx_guard_init();
@@ -5130,6 +5166,7 @@ int main(void)
     jp_edges();
     regions();
     regional_plans();
+    canada();
     plan_rules();
     plan_choice();
     four_metres();

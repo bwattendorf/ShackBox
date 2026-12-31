@@ -1,0 +1,14 @@
+# WEATHER > RADAR (apps/weather/wx_radar_ui.c). Without SIM_ANSWER the
+# made-up Wi-Fi is off and the view says so; with SIM_ANSWER=FILE (a saved
+# answer of the radar server, headers and all) the picture is drawn.
+#   src/build/sim/WEATHER-sim -o OUT sim/scripts/app_weather_radar.txt
+wait 2500
+ui touch 445 213
+wait 2500
+shot weather_radar_1.png
+ui touch 445 157
+wait 2500
+shot weather_radar_2_us.png
+ui touch 445 245
+wait 500
+shot weather_radar_3_back.png

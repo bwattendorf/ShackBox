@@ -89,4 +89,26 @@ int wx_fetch_save_due(const struct wx_fetch *f, uint32_t ms);
 /* the record was handed to the card at @ms */
 void wx_fetch_saved(struct wx_fetch *f, uint32_t ms);
 
+/* RADAR's picture (wx_radar_ui.c): one GET over the same kind of link as
+ * the forecast's. app/net_get.h, which takes a checked link only, was
+ * refused by the radio's Wi-Fi module (2026-12-30, -468: the server's root
+ * is not in the module's own list), so this link too may be `unchecked`,
+ * and the page says so: nothing secret goes over it, and what comes is only
+ * a picture. The ends are net_get.h's NG_*. HTTP/1.1; an answer in chunks,
+ * or a redirect, is refused. */
+struct wx_get {
+    int r, at;                          /* NG_*; wx_fetch.c's step */
+    int open, unchecked;
+    const char *host;
+    uint8_t *buf;                       /* the caller's: the request, then the answer */
+    int cap, n, sent, body, len;
+    uint32_t utc, t0, quiet;
+};
+#define WX_GET_ALL_MS 60000             /* the whole of it, at most */
+/* @path from @host, into @buf (@cap bytes, lent until the end): NG_BUSY, or NG_BAD_ASK */
+int wx_get_start(struct wx_get *g, const char *host, const char *path, uint8_t *buf, int cap, uint32_t utc, uint32_t ms);
+int wx_get_step(struct wx_get *g, uint32_t ms);
+const uint8_t *wx_get_body(const struct wx_get *g, uint32_t *len);     /* NG_OK's; else 0 */
+void wx_get_stop(struct wx_get *g);     /* the link let go, if it is ours */
+
 #endif
