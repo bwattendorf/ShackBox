@@ -195,6 +195,10 @@ the USB console open (`log`), SET > Function > Transmit ON, **Max TX Power
 
 General, for the gen_tx path (once, before any mode):
 
+- [ ] WSPR's repeat (#234, `WSPR_TX_EVERY_BENCHED`, locked at 0), a bench
+      build, a dummy load, 1 %, someone at the radio: 10 min for an hour (7
+      starts, each on its minute); TX stops it while waiting and while
+      sending; Transmit OFF, the page closed and the dial each end it
 - [ ] Transmit OFF: `gen_tx unlock wspr` then the WSPR TX key: refused
       "transmit is off"; nothing keys.
 - [ ] Transmit ON, the mode still locked (no `unlock`): the key is

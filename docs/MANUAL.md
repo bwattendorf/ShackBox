@@ -2544,6 +2544,12 @@ receiver's memory: close one to use the other. Status: **Tested on the
 radio** (the page; earlier build); the decoder read real stations from
 a band recording.
 
+**TX** sends one WSPR transmission at the next even minute, then stops; press
+it again for another. Two starts are at least about 4 minutes apart, and
+there are at most 6 an hour. TX while it waits or sends stops it. A repeat
+every 10, 20 or 30 minutes is written and stays locked until it has been
+checked into a dummy load (#234).
+
 **HOP** listens on several bands in turn, two minutes each. Touch the bands
 to tick them (the ten HF bands at first; your choice is kept), then
 **START**. The band changes only after a slot's signals have ended. With the

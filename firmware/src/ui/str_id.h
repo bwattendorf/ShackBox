@@ -1745,6 +1745,8 @@ enum str_id {
     STR_WSPR_NOT_ENOUGH_MEMORY_FOR,
     STR_WSPR_TUNE,
     STR_WSPR_TX,
+    STR_WSPR_TX_HOW,
+    STR_WSPR_TX_ONCE,
     STR_WSPR_LAST_MARSCHAT_IN_S,
     STR_WSPR_LAST_IN_S,
     STR_WSPR_FT8_IN_BACKGROUND_GIVING,
@@ -4357,7 +4359,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3022
+#define STR_N_BASE 3024
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -6100,6 +6102,8 @@ enum str_id {
 #define STR_WSPR_NOT_ENOUGH_MEMORY_FOR_EN "Not enough memory for the waterfall"
 #define STR_WSPR_TUNE_EN "TUNE"
 #define STR_WSPR_TX_EN "TX"
+#define STR_WSPR_TX_HOW_EN "Send WSPR: once, or every ..."
+#define STR_WSPR_TX_ONCE_EN "ONCE"
 #define STR_WSPR_LAST_MARSCHAT_IN_S_EN "; last %d + %d MarsChat in %lu.%lu s"
 #define STR_WSPR_LAST_IN_S_EN "; last %d in %lu.%lu s"
 #define STR_WSPR_FT8_IN_BACKGROUND_GIVING_EN "FT8 in background giving way..."
@@ -10449,6 +10453,8 @@ static const char *const lang_key_names[STR_N] = {
     "WSPR_NOT_ENOUGH_MEMORY_FOR",
     "WSPR_TUNE",
     "WSPR_TX",
+    "WSPR_TX_HOW",
+    "WSPR_TX_ONCE",
     "WSPR_LAST_MARSCHAT_IN_S",
     "WSPR_LAST_IN_S",
     "WSPR_FT8_IN_BACKGROUND_GIVING",

@@ -172,10 +172,36 @@ static void on_row(lv_event_t *e)
 /* TX: one WSPR transmission at the next even minute (wspr_tx.h: locked
  * until its bench check, Transmit OFF and the rest refuse; the status
  * line says why); pressed again, stopped */
+static void on_tx_every(lv_event_t *e)
+{
+    int every = (int)(intptr_t)lv_event_get_user_data(e);
+
+    ui_popup_close();
+    if (f.root)                         /* the page still there */
+        wspr_tx_request(every);
+}
+
+/* once, or every 10, 20 or 30 minutes (#234); with HOP on, once: the
+ * bands change under it */
 static void on_tx(lv_event_t *e)
 {
+    lv_obj_t *card, *k;
+    char t[16];
+
     (void)e;
-    wspr_tx_request();
+    if (!WSPR_TX_EVERY_BENCHED || wspr_tx_busy() || hop.on) {
+        wspr_tx_request(0);
+        return;
+    }
+    card = ui_popup_open(70, 60, 340, 184, tr(STR_WSPR_TX_HOW), 0);
+    for (int i = 0; i < 4; i++) {
+        k = ui_box(card, 14 + i % 2 * 160, 40 + i / 2 * 48, 150, 40);
+        ui_tile_style(k, UI_TILE_NORMAL);
+        lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(k, on_tx_every, LV_EVENT_CLICKED, (void *)(intptr_t)(i * 10));
+        lv_snprintf(t, sizeof t, "%d min", i * 10);
+        lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, i ? t : tr(STR_WSPR_TX_ONCE)));
+    }
 }
 
 /* ---- HOP: the bands in turn (wspr_hop.h) */

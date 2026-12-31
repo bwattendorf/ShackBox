@@ -22,6 +22,10 @@ static struct {
     uint8_t waiting, sending;
     volatile uint8_t bad;               /* the voc task: the transmitter refused the message */
     int dbm;
+    int every;                          /* minutes from a start to the next; 0 once */
+    int32_t due;                        /* the next one's even minute, UTC ms of the day; -1 the next there is */
+    uint32_t hz;                        /* where the press was: tuned away, it ends */
+    int mode;
     char call[12], grid[5];
     char note[56];
     TickType_t note_at;
@@ -119,6 +123,26 @@ int32_t wspr_tx_wait_ms(int32_t utc_ms)
     return (120000 - in + WSPR_TX_KEY_MS) % 120000;
 }
 
+#define DAY_MS 86400000
+
+/* ms to the next start; the repeat's own minute. One missed, or the clock
+ * set meanwhile: the next even minute */
+static int32_t wait_ms(int32_t utc)
+{
+    int32_t d;
+
+    if (w.due < 0 || utc < 0)
+        return wspr_tx_wait_ms(utc);
+    d = (w.due + WSPR_TX_KEY_MS - utc + DAY_MS) % DAY_MS;
+    if (d > DAY_MS - (WSPR_TX_LATE_MS - WSPR_TX_KEY_MS))
+        return 0;                       /* its start, a little late */
+    if (d > w.every * 60000) {
+        w.due = -1;
+        d = wspr_tx_wait_ms(utc);
+    }
+    return d;
+}
+
 static void note(const char *what)
 {
     format(w.note, sizeof w.note, "WSPR TX: %s", what);
@@ -146,10 +170,11 @@ void wspr_tx_cancel(void)
     if (w.waiting || w.sending)
         note("stopped");
     w.waiting = 0;
+    w.every = 0;
     gen_tx_disarm(GEN_TX_WSPR);         /* sending: gen_tx lets go at its next poll */
 }
 
-int wspr_tx_request(void)
+int wspr_tx_request(int every)
 {
     int why;
 
@@ -183,6 +208,10 @@ int wspr_tx_request(void)
     }
     w.dbm = wspr_tx_dbm_of(tx_guard_ceiling_at(radio.hz, radio.mode, 1));
     w.bad = 0;
+    w.every = WSPR_TX_EVERY_BENCHED && every >= WSPR_TX_EVERY_MIN && every <= WSPR_TX_EVERY_MAX && every % 10 == 0 ? every : 0;
+    w.due = -1;
+    w.hz = radio.hz;
+    w.mode = radio.mode;
     w.waiting = 1;
     w.note[0] = 0;
     return TXG_OK;
@@ -198,27 +227,58 @@ void wspr_tx_poll(void)
             return;
         w.sending = 0;
         switch (gen_tx_result()) {
-        case GEN_TX_DONE: note(w.bad ? "not sent: the transmitter refused the message" : "sent"); break;
+        case GEN_TX_DONE: note(w.bad ? "not sent: the transmitter refused the message" : "sent. TX again for another"); break;
         case GEN_TX_REFUSED: note("refused (the log says why)"); break;
         case GEN_TX_CUT: note("cut (SWR, TOT or its time)"); break;
         default: note("stopped"); break;
         }
+        /* the repeat goes on after one sent, or refused with nothing latched */
+        if (w.every && !w.bad && tx_guard_latched() == TXG_OK && gen_tx_armed(GEN_TX_WSPR) &&
+            (gen_tx_result() == GEN_TX_DONE || gen_tx_result() == GEN_TX_REFUSED)) {
+            w.waiting = 1;
+            return;
+        }
+        w.every = 0;
         gen_tx_disarm(GEN_TX_WSPR);     /* one press, one transmission */
         return;
     }
     if (!w.waiting)
         return;
     if (!gen_tx_armed(GEN_TX_WSPR)) {   /* locked or disarmed meanwhile */
-        w.waiting = 0;
+        w.waiting = w.every = 0;
         note("stopped");
         return;
     }
-    utc = ft8_rx_utc_ms();
-    if (utc < 0 || wspr_tx_wait_ms(utc))
+    if (w.every && (radio.hz != w.hz || radio.mode != w.mode)) {
+        w.waiting = w.every = 0;
+        gen_tx_disarm(GEN_TX_WSPR);
+        note("stopped: the radio was tuned");
         return;
-    w.waiting = 0;
+    }
+    utc = ft8_rx_utc_ms();
+    if (utc < 0 || wait_ms(utc))
+        return;
+    if (w.every) {
+        int n;
+
+        /* the seventh is due as the hour ends: its last moments waited out */
+        tx_guard_auto_used(TXG_SRC_WSPR, 0, &n);
+        if (n >= tx_guard_per_hour(TXG_SRC_WSPR))
+            return;
+        if (me(w.call, w.grid) || !wspr_tx_message_ok(w.call, w.grid)) {
+            wspr_tx_cancel();           /* the call or grid changed to one it does not take */
+            return;
+        }
+        w.dbm = wspr_tx_dbm_of(tx_guard_ceiling_at(radio.hz, radio.mode, 1));
+    }
     why = gen_tx_start(&wspr_mode, radio.hz, radio.mode);
+    if (w.every && (why == GEN_TX_BUSY || why == GEN_TX_NOT_READY))
+        return;                         /* again at the next poll, or the slot is missed */
+    w.waiting = 0;
+    if (w.every)
+        w.due = (utc - utc % 120000 + w.every * 60000) % DAY_MS;
     if (why != TXG_OK) {
+        w.every = 0;
         gen_tx_disarm(GEN_TX_WSPR);
         note(why == TXG_NO_MODE ? "USB only" : gen_tx_why_text(why));
         return;
@@ -237,6 +297,12 @@ int wspr_tx_status(char *out, int size)
 
     if (w.sending) {
         format(out, size, "WSPR TX: %s %s %d dBm (TX again: stop)", w.call, w.grid, w.dbm);
+        return 1;
+    }
+    if (w.waiting && w.every) {
+        int s = utc < 0 ? 0 : (int)(wait_ms(utc) / 1000);
+
+        format(out, size, "WSPR TX every %d min: %d dBm, next in %d:%02d (TX: stop)", w.every, w.dbm, s / 60, s % 60);
         return 1;
     }
     if (w.waiting) {

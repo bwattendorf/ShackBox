@@ -85,6 +85,7 @@ int sbx_wspr_tx_sample(int16_t mic, int16_t out[3])
 void sbx_wspr_tx_stop(void) { fk_left = 0; }
 #endif
 
+#define WSPR_TX_EVERY_BENCHED 1         /* the repeat, locked in the build */
 #include "../app/gen_tx.c"
 #include "../app/wspr_tx.c"
 
@@ -162,30 +163,30 @@ static void refusals(void)
 
     reset();
     tx_guard_set_enabled(0);
-    CHECK_EQ(wspr_tx_request(), TXG_TX_OFF);    /* OFF first, though locked */
+    CHECK_EQ(wspr_tx_request(0), TXG_TX_OFF);    /* OFF first, though locked */
     CHECK_EQ(wspr_tx_status(t, sizeof t), 1);
     CHECK(has(t, "off"));
     tx_guard_set_enabled(1);
-    CHECK_EQ(wspr_tx_request(), TXG_LOCKED);    /* GEN_TX_BENCH_WSPR 0 */
+    CHECK_EQ(wspr_tx_request(0), TXG_LOCKED);    /* GEN_TX_BENCH_WSPR 0 */
     CHECK(wspr_tx_status(t, sizeof t) && has(t, "bench"));
     CHECK_EQ(gen_tx_unlock(GEN_TX_WSPR, 1, 1), 0);
     tx_guard_clock(GEN_TX_PRESS_MS + 1);
-    CHECK_EQ(wspr_tx_request(), TXG_NO_OPERATOR);
+    CHECK_EQ(wspr_tx_request(0), TXG_NO_OPERATOR);
     tx_guard_operator();
     set.ft8_call[0] = 0;
-    CHECK_EQ(wspr_tx_request(), TXG_LOCKED);    /* no call */
+    CHECK_EQ(wspr_tx_request(0), TXG_LOCKED);    /* no call */
     CHECK_EQ(gen_tx_armed(GEN_TX_WSPR), 0);
     memcpy(set.ft8_call, "K1ABC", 6);
     utc = -1;
     tx_guard_operator();
-    CHECK_EQ(wspr_tx_request(), TXG_LOCKED);    /* no time */
+    CHECK_EQ(wspr_tx_request(0), TXG_LOCKED);    /* no time */
     CHECK_EQ(gen_tx_armed(GEN_TX_WSPR), 0);
     CHECK_EQ(wspr_tx_busy(), 0);
     CHECK_EQ(asks, 0);
     /* LSB at the minute: not started, disarmed */
     reset();
     CHECK_EQ(gen_tx_unlock(GEN_TX_WSPR, 1, 1), 0);
-    CHECK_EQ(wspr_tx_request(), TXG_OK);
+    CHECK_EQ(wspr_tx_request(0), TXG_OK);
     radio.mode = RADIO_LSB;
     utc = 120000 + WSPR_TX_KEY_MS;
     wspr_tx_poll();
@@ -196,9 +197,9 @@ static void refusals(void)
     /* pressed again while waiting: stopped, nothing asked later */
     reset();
     CHECK_EQ(gen_tx_unlock(GEN_TX_WSPR, 1, 1), 0);
-    CHECK_EQ(wspr_tx_request(), TXG_OK);
+    CHECK_EQ(wspr_tx_request(0), TXG_OK);
     CHECK_EQ(wspr_tx_busy(), 1);
-    CHECK_EQ(wspr_tx_request(), TXG_OK);
+    CHECK_EQ(wspr_tx_request(0), TXG_OK);
     CHECK_EQ(wspr_tx_busy(), 0);
     utc = 120000 + WSPR_TX_KEY_MS;
     wspr_tx_poll();
@@ -219,27 +220,27 @@ static void others_kept(void)
         tx_guard_operator();
         CHECK_EQ(gen_tx_arm(kinds[i]), TXG_OK);
         set.ft8_call[0] = 0;
-        CHECK_EQ(wspr_tx_request(), TXG_LOCKED);            /* no call */
+        CHECK_EQ(wspr_tx_request(0), TXG_LOCKED);            /* no call */
         CHECK_EQ(gen_tx_armed(kinds[i]), 1);
         memcpy(set.ft8_call, "K1ABC/P", 8);
-        CHECK_EQ(wspr_tx_request(), TXG_LOCKED);            /* not a plain call */
+        CHECK_EQ(wspr_tx_request(0), TXG_LOCKED);            /* not a plain call */
         CHECK_EQ(gen_tx_armed(kinds[i]), 1);
         memcpy(set.ft8_call, "K1ABC", 6);
         utc = -1;
-        CHECK_EQ(wspr_tx_request(), TXG_LOCKED);            /* no time */
+        CHECK_EQ(wspr_tx_request(0), TXG_LOCKED);            /* no time */
         CHECK_EQ(gen_tx_armed(kinds[i]), 1);
         utc = 10000;
         radio.mode = RADIO_LSB;
-        CHECK_EQ(wspr_tx_request(), TXG_NO_MODE);
+        CHECK_EQ(wspr_tx_request(0), TXG_NO_MODE);
         CHECK_EQ(gen_tx_armed(kinds[i]), 1);
         radio.mode = RADIO_USB;
         radio_tx.on = 1;
-        CHECK_EQ(wspr_tx_request(), GEN_TX_BUSY);
+        CHECK_EQ(wspr_tx_request(0), GEN_TX_BUSY);
         CHECK_EQ(gen_tx_armed(kinds[i]), 1);
         radio_tx.on = 0;
         CHECK_EQ(gen_tx_armed(GEN_TX_WSPR), 0);
         CHECK_EQ(wspr_tx_busy(), 0);
-        CHECK_EQ(wspr_tx_request(), TXG_OK);                /* one that can: as before */
+        CHECK_EQ(wspr_tx_request(0), TXG_OK);                /* one that can: as before */
         CHECK_EQ(gen_tx_armed(GEN_TX_WSPR), 1);
         CHECK_EQ(gen_tx_armed(kinds[i]), 0);
         wspr_tx_cancel();
@@ -263,7 +264,7 @@ static void one_press(void)
     CHECK_EQ(tx_guard_set_max_power(1), 0);
     CHECK_EQ(gen_tx_unlock(GEN_TX_WSPR, 1, 1), 0);
     memcpy(gps_g, "FN31pr", 7);           /* the GPS's grid wins, 4 characters */
-    CHECK_EQ(wspr_tx_request(), TXG_OK);
+    CHECK_EQ(wspr_tx_request(0), TXG_OK);
     CHECK(host_same(w.grid, "FN31"));
     CHECK_EQ(w.dbm, 20);
     CHECK(wspr_tx_status(t, sizeof t) && has(t, "K1ABC FN31 20 dBm in 110 s"));
@@ -328,13 +329,13 @@ static void one_press(void)
     /* a second press while sending stops it */
     reset();
     CHECK_EQ(gen_tx_unlock(GEN_TX_WSPR, 1, 1), 0);
-    CHECK_EQ(wspr_tx_request(), TXG_OK);
+    CHECK_EQ(wspr_tx_request(0), TXG_OK);
     utc = WSPR_TX_KEY_MS;
     wspr_tx_poll();
     radio_takes(1);
     gen_tx_poll();
     tx_guard_operator();
-    CHECK_EQ(wspr_tx_request(), TXG_OK);
+    CHECK_EQ(wspr_tx_request(0), TXG_OK);
     gen_tx_poll();
     CHECK_EQ(radio_want_tx, 0);
     radio_takes(0);
@@ -343,6 +344,124 @@ static void one_press(void)
     CHECK_EQ(gen_tx_result(), GEN_TX_STOPPED);
     CHECK_EQ(wspr_tx_busy(), 0);
     CHECK_EQ(asks, 1);
+}
+
+/* one transmission from its minute @at (UTC ms) on, ended as @how: 1 sent,
+ * 2 cut; tx_guard's own clock along */
+static uint32_t up_ms;
+static void slot(int32_t at, int how)
+{
+    int n = asks;
+
+    utc = at + WSPR_TX_KEY_MS + 5;
+    wspr_tx_poll();
+    CHECK_EQ(asks, n + 1);
+    if (asks == n)
+        return;
+    CHECK_EQ(asked_src, TXG_SRC_WSPR);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_WSPR, radio.hz, radio.mode, 1), TXG_OK);
+    radio_takes(1);
+    gen_tx_poll();
+    radio_tx_hold = 1;
+    gen_tx_poll();
+    if (how == 1) {
+        radio_tx_hold = 0;
+        gen_tx_poll();
+    }
+    radio_tx.on = 0;                    /* let go, or cut under it */
+    radio_want_tx = -1;
+    radio_tx_hold = 0;
+    gen_tx_poll();
+    CHECK_EQ(gen_tx_result(), how == 1 ? GEN_TX_DONE : GEN_TX_CUT);
+    wspr_tx_poll();
+}
+
+static void every_ten(void)
+{
+    char t[80];
+
+    /* the whole of two hours, over midnight: each 10 minutes, never between */
+    reset();
+    CHECK_EQ(gen_tx_unlock(GEN_TX_WSPR, 1, 1), 0);
+    utc = 85800000 + 5000;              /* 23:50:05 */
+    CHECK_EQ(wspr_tx_request(10), TXG_OK);
+    CHECK(wspr_tx_status(t, sizeof t) && has(t, "every 10 min") && has(t, "next in 1:5"));
+    for (int k = 0; k < 13; k++) {
+        int32_t at = (85920000 + k * 600000) % 86400000;
+
+        slot(at, 1);
+        CHECK_EQ(wspr_tx_busy(), 1);
+        CHECK_EQ(gen_tx_armed(GEN_TX_WSPR), 1);
+        for (int s = 120; s < 600; s++) {
+            int n = asks;
+
+            utc = (at + s * 1000 + 900) % 86400000;
+            wspr_tx_poll();
+            CHECK_EQ(asks, n);
+        }
+        up_ms += 600000;
+        tx_guard_clock(up_ms);
+    }
+    CHECK_EQ(asks, 13);
+    /* TX again stops it for good */
+    tx_guard_operator();
+    CHECK_EQ(wspr_tx_request(10), TXG_OK);
+    CHECK_EQ(wspr_tx_busy(), 0);
+    CHECK_EQ(gen_tx_armed(GEN_TX_WSPR), 0);
+
+    /* a cut (SWR) ends it */
+    reset();
+    CHECK_EQ(gen_tx_unlock(GEN_TX_WSPR, 1, 1), 0);
+    CHECK_EQ(wspr_tx_request(20), TXG_OK);
+    slot(120000, 2);
+    CHECK_EQ(wspr_tx_busy(), 0);
+    CHECK_EQ(gen_tx_armed(GEN_TX_WSPR), 0);
+
+    /* tuned elsewhere, Transmit OFF: it ends, nothing asked */
+    for (int k = 0; k < 3; k++) {
+        reset();
+        CHECK_EQ(gen_tx_unlock(GEN_TX_WSPR, 1, 1), 0);
+        CHECK_EQ(wspr_tx_request(30), TXG_OK);
+        slot(120000, 1);
+        CHECK_EQ(wspr_tx_busy(), 1);
+        if (k == 0)
+            radio.hz = 7038600;
+        else if (k == 1)
+            radio.mode = RADIO_LSB;
+        else
+            tx_guard_set_enabled(0);
+        utc = 120000 + 1800000 + WSPR_TX_KEY_MS + 5;
+        gen_tx_poll();
+        wspr_tx_poll();
+        CHECK_EQ(asks, 1);
+        CHECK_EQ(wspr_tx_busy(), 0);
+        CHECK_EQ(gen_tx_armed(GEN_TX_WSPR), 0);
+    }
+
+    /* its minute missed: the next even one, then on from there */
+    reset();
+    CHECK_EQ(gen_tx_unlock(GEN_TX_WSPR, 1, 1), 0);
+    CHECK_EQ(wspr_tx_request(10), TXG_OK);
+    slot(120000, 1);
+    up_ms += 660000;
+    tx_guard_clock(up_ms);
+    utc = 120000 + 660000;
+    wspr_tx_poll();
+    CHECK_EQ(asks, 1);
+    slot(840000, 1);
+    utc = 840000 + 480000 + 900;
+    wspr_tx_poll();
+    CHECK_EQ(asks, 2);
+
+    /* anything but 10, 20, 30: once */
+    for (int k = -10; k < 70; k++) {
+        reset();
+        CHECK_EQ(gen_tx_unlock(GEN_TX_WSPR, 1, 1), 0);
+        CHECK_EQ(wspr_tx_request(k), TXG_OK);
+        CHECK_EQ(w.every, k == 10 || k == 20 || k == 30 ? k : 0);
+        wspr_tx_cancel();
+        CHECK_EQ(w.every, 0);
+    }
 }
 
 /* the press checks the message itself (the gui task never calls the
@@ -381,7 +500,7 @@ static void message_check(void)
     reset();
     CHECK_EQ(gen_tx_unlock(GEN_TX_WSPR, 1, 1), 0);
     memcpy(set.ft8_call, "K1ABC/P", 8);
-    CHECK_EQ(wspr_tx_request(), TXG_LOCKED);
+    CHECK_EQ(wspr_tx_request(0), TXG_LOCKED);
     CHECK_EQ(gen_tx_armed(GEN_TX_WSPR), 0);
     CHECK_EQ(wspr_tx_busy(), 0);
     CHECK(wspr_tx_status(t, sizeof t) && has(t, "plain call"));
@@ -397,5 +516,6 @@ int main(void)
     refusals();
     others_kept();
     one_press();
+    every_ten();
     return check_done("test_wspr_tx");
 }

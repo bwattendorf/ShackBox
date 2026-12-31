@@ -3902,6 +3902,12 @@ def main():
     ok(re.search(r"\.modes\s*=\s*1u << RADIO_USB,", ws) is not None and re.search(r"\.src\s*=\s*TXG_SRC_WSPR,", ws)
        is not None, "wspr_tx.c: WSPR in USB only, with WSPR's limits")
     ok("gen_tx_disarm(GEN_TX_WSPR)" in body(ws, "wspr_tx_poll"), "wspr_tx_poll(): disarmed after each transmission")
+    # the repeat (#234): behind its bench switch, from the press alone; ended by a cut or a latch
+    ok(re.search(r"w\.every = WSPR_TX_EVERY_BENCHED &&", body(ws, "wspr_tx_request")) is not None
+       and len(re.findall(r"w\.every = (?!0;)", ws)) == 1, "wspr_tx.c repeats only by the press, behind WSPR_TX_EVERY_BENCHED")
+    ok(re.search(r"w\.every && !w\.bad && tx_guard_latched\(\) == TXG_OK && gen_tx_armed\(GEN_TX_WSPR\)",
+                 body(ws, "wspr_tx_poll")) is not None and "GEN_TX_CUT)" not in body(ws, "wspr_tx_poll"),
+       "wspr_tx.c: the repeat ends with a cut or a latched safeguard")
     for p, s2 in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/wspr_tx.c", "app/wspr_ui.c") and "sim" not in p.parts:
