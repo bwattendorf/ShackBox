@@ -5935,7 +5935,7 @@ enum str_id {
 #define STR_FT8_JT65_EN "JT65"
 #define STR_FT8_JT65_60_S_EN "JT65: 60 s periods, decoded 52 s in"
 #define STR_FT8_JT65_CAN_T_TUNE_EN "JT65: can't tune there"
-#define STR_FT8_FT4_7_5_S_EN "FT4: 7.5 s cycles, receive only"
+#define STR_FT8_FT4_7_5_S_EN "FT4: 7.5 s cycles"
 #define STR_FT8_FT8_PICK_A_CALL_EN "FT8: pick a call first (MULTI)"
 #define STR_FT8_FT8_IS_OFF_THE_EN "FT8: %s is off the list"
 #define STR_FT8_FT8_NO_DECODE_THERE_EN "FT8: no decode there"
