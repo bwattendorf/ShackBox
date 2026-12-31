@@ -486,6 +486,13 @@ static void band_plan_row(void)
         CHECK(note != 0 && strstr(note, "USB console") && strstr(note, "tx region us"));
     }
     /* the next allowed one, round from the one now, never itself */
+    /* a touch by hand on a radio whose code is not known: the owner's country */
+    CHECK_EQ(menu_nav_region_first(TXG_REGION_NARROW, 0, 0, 0, 1), MNR_PICK);
+    CHECK_EQ(menu_nav_region_first(TXG_REGION_NARROW, 0, 0, 1, 1), MNR_TX_FIRST);
+    CHECK_EQ(menu_nav_region_first(TXG_REGION_NARROW, 0, 0, 0, 0), MNR_STEP);     /* the console's "ui touch" */
+    CHECK_EQ(menu_nav_region_first(TXG_REGION_NARROW, 1, 0, 0, 1), MNR_STEP);     /* a J radio */
+    CHECK_EQ(menu_nav_region_first(TXG_REGION_NARROW, 0, 1, 0, 1), MNR_STEP);     /* held */
+    CHECK_EQ(menu_nav_region_first(TXG_REGION_US, 0, 0, 0, 1), MNR_STEP);         /* a known code */
     CHECK_EQ(menu_nav_region(TXG_REGION_US, 0, all, &v, &to, &note), 0);
     CHECK_EQ(to, TXG_REGION_CA);
     CHECK_EQ(menu_nav_region(TXG_REGION_CA, 0, all, &v, &to, &note), 0);

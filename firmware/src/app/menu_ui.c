@@ -2781,6 +2781,58 @@ static void m4_yes(void)
         menu_ui_note(tr(STR_MENU_M4_BY_HAND));
 }
 
+/* TX Band Plan on a radio whose own code is not known: the owner picks the
+ * country of the licence, and is asked once more (tx_guard_choose_region
+ * has the rules; both touches a hand's on the radio) */
+static int plan_to;
+
+static const char *plan_name(int r)
+{
+    const char *v, *note;
+    int to;
+
+    menu_nav_region(r, 0, 0, &v, &to, &note);
+    return v;
+}
+
+static void plan_yes(void)
+{
+    struct settings s;
+    char t[64];
+
+    if (!menu_ui_by_hand() || tx_guard_choose_region(plan_to)) {
+        menu_ui_note(tr(STR_MENU_TX_BAND_PLAN_NOT));
+        return;
+    }
+    settings_get(&s);
+    s.tx_region = (uint8_t)tx_guard_region_saved(plan_to);     /* kept for the next start */
+    settings_set(&s);
+    LOGW("TX Band Plan %s: the owner's licence (SET > Function)", tx_guard_region_name(plan_to));
+    lv_snprintf(t, sizeof t, "%s: %s", tr(STR_MENU_TX_BAND_PLAN), plan_name(plan_to));
+    menu_ui_note(t);
+}
+
+static void on_plan(lv_event_t *e)
+{
+    char t[320];
+
+    plan_to = (int)(intptr_t)lv_event_get_user_data(e);
+    ui_popup_close();
+    lv_snprintf(t, sizeof t, tr(STR_MENU_PLAN_ASK), plan_name(plan_to));
+    ask_tall(t, tr(STR_MENU_PLAN_YES), plan_yes, 232);
+}
+
+static void plan_pick(void)
+{
+    static const uint8_t r[] = { TXG_REGION_US, TXG_REGION_CA, TXG_REGION_UK, TXG_REGION_EU };
+    lv_obj_t *card = ui_popup_open(70, 60, 340, 184, tr(STR_MENU_PLAN_PICK), 0), *k;
+
+    for (int i = 0; i < (int)sizeof r; i++) {
+        k = key(card, 14 + i % 2 * 160, 40 + i / 2 * 48, 150, 40, on_plan, (void *)(intptr_t)r[i]);
+        lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, plan_name(r[i])));
+    }
+}
+
 /* TX on Test FPGA's confirm: allowed until the next start */
 static void fpga_allow(void)
 {
@@ -3238,10 +3290,17 @@ static void func_open(int i)
     }
     case F_REGION: {                    /* as the console's "tx region", from the screen */
         const char *v, *note;
-        int to;
+        int to, first = menu_nav_region_first(tx_guard_radio_plan(), tx_guard_radio_jp(),
+                                              tx_guard_held() != TXG_HOLD_NONE, tx_guard_enabled(), menu_ui_by_hand());
 
+        if (first == MNR_PICK) {        /* the owner's country, asked once more */
+            plan_pick();
+            break;
+        }
         menu_nav_region(tx_guard_region(), tx_guard_radio_jp(), region_may(), &v, &to, &note);
         if (to < 0) {
+            if (first == MNR_TX_FIRST)
+                note = tr(STR_MENU_PLAN_TX_OFF);
             menu_ui_note(note);
             break;
         }

@@ -237,6 +237,13 @@ int menu_nav_region(int cur, int j_radio, unsigned may, const char **value, int 
     return 0;
 }
 
+int menu_nav_region_first(int radio_plan, int j_radio, int held, int tx_on, int by_hand)
+{
+    if (j_radio || held || radio_plan != TXG_REGION_NARROW || !by_hand)
+        return MNR_STEP;
+    return tx_on ? MNR_TX_FIRST : MNR_PICK;
+}
+
 const char *menu_nav_name(enum page p)
 {
     static const char *const names[P_N] = {

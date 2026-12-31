@@ -47,7 +47,7 @@ def using(root):
     guide = write(root / "docs/INSTALL.md", GUIDE)
     for img in ("start-screen.png", "time-set.png"):
         write(root / "docs/images" / img, b"\x89PNG fake " + img.encode())
-    # a made-up FPGATEST.BIN, pinned for the test as release.FPGATEST_SHA256 pins fixed4's;
+    # a made-up FPGATEST.BIN, pinned for the test as release.FPGATEST_SHA256 pins fixed5's;
     # a made-up spare, pinned as release.VA3BPF_SHA256 pins VA3BPF's (not at its default place)
     fpga = write(root / "fw/card/FPGATEST.BIN", b"made-up Open705 bitstream " + bytes(300))
     spare = write(root / "orig/VA3BPF.BIN", b"made-up VA3BPF bitstream " + bytes(300))
@@ -200,7 +200,7 @@ def main():
             fp = M.FPGATEST_DEFAULT
             fp.rename(fp.with_name("away.bin"))
             status, err = run(["--version", "0.5.0", "--out", str(root / "dist-nofpga")])
-            ok(status == 2 and "FPGATEST.BIN: missing" in err and "fixed4" in err and "fpga-fixed4" in err
+            ok(status == 2 and "FPGATEST.BIN: missing" in err and "fixed5" in err and "fpga-fixed5" in err
                and not (root / "dist-nofpga").exists(), "no FPGATEST.BIN: refused, says where it comes from")
             fp.with_name("away.bin").rename(fp)
             other = write(root / "other/FPGATEST.BIN", b"another bitstream " + bytes(300))
@@ -240,7 +240,7 @@ def main():
                 zs = zipfile.ZipFile(zsp)
                 ok(zs.read("ShackBox-0.5.0/IC-705/FPGA/VA3BPF.BIN") == orig.read_bytes()
                    and zs.read("ShackBox-0.5.0/IC-705/FPGATEST.BIN") == fp.read_bytes(),
-                   "--va3bpf: the spare as IC-705/FPGA/VA3BPF.BIN, FPGATEST.BIN still fixed4's")
+                   "--va3bpf: the spare as IC-705/FPGA/VA3BPF.BIN, FPGATEST.BIN still fixed5's")
                 ok(sorted(n for n in zs.namelist() if "FPGA" in n.upper())
                    == ["ShackBox-0.5.0/IC-705/FPGA/VA3BPF.BIN", "ShackBox-0.5.0/IC-705/FPGATEST.BIN"],
                    "with the spare: the FPGA files are FPGATEST.BIN and FPGA/VA3BPF.BIN only")
@@ -249,7 +249,7 @@ def main():
                and not (root / "dist-swap").exists(), "VA3BPF's original as FPGATEST.BIN: refused (%s)" % err[:200])
             status, err = run(["--version", "0.5.0", "--va3bpf", str(fp), "--out", str(root / "dist-swap2")])
             ok(status == 2 and "not VA3BPF's original" in err and not (root / "dist-swap2").exists(),
-               "fixed4 as the spare: refused (%s)" % err[:200])
+               "fixed5 as the spare: refused (%s)" % err[:200])
             status, err = run(["--version", "0.5.0", "--va3bpf", str(other), "--out", str(root / "dist-swap3")])
             ok(status == 2 and "not VA3BPF's original" in err and not (root / "dist-swap3").exists(),
                "another bitstream as the spare: refused")

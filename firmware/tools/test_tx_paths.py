@@ -1559,8 +1559,9 @@ def main():
        "tx_guard.c: the release's design only for its own size and hash, only on the test FPGA")
     isrel = body(guard, "tx_guard_is_release_fpga")
     ok(re.search(r"if\s*\(!sha256\)\s*return 0;\s*return \(size == TXG_RELEASE_FPGA_SIZE && fpga_pin\(pin, sha256\)\)\s*\|\|\s*"
+                 r"\(size == TXG_U7_FPGA_SIZE && fpga_pin\(u7, sha256\)\)\s*\|\|\s*"
                  r"\(size == TXG_PREV_FPGA_SIZE && fpga_pin\(prev, sha256\)\);", isrel) is not None
-       and re.search(r"pin\[\] = TXG_RELEASE_FPGA_SHA256, prev\[\] = TXG_PREV_FPGA_SHA256;", isrel) is not None
+       and re.search(r"pin\[\] = TXG_RELEASE_FPGA_SHA256, u7\[\] = TXG_U7_FPGA_SHA256, prev\[\] = TXG_PREV_FPGA_SHA256;", isrel) is not None
        and "for (int i = 0; i < 32; i++)" in body(guard, "fpga_pin"),
        "tx_guard_is_release_fpga(): each design's own size, then all 32 bytes of its own pin")
     ok(re.search(r"release_fpga = 0;\s*test_fpga = running != 0;", body(guard, "tx_guard_test_fpga")) is not None
@@ -1612,6 +1613,21 @@ def main():
               if f.name not in ("tx_guard.h", "tx_guard.c"))
        == [("main.c", "tx_guard_set_630m(s.m630_on == TXG_630M_SAVED_ON);"), ("menu_ui.c", "tx_guard_set_630m(on);")],
        "630 m Transmit is set by its row and the settings alone")
+    # the owner's country (#225): one caller, after the question, both touches
+    # a hand's on the radio; tx_guard has the rest of the rule itself
+    ok(sorted((f.name, len(re.findall(r"\btx_guard_choose_region\b", strip_comments(t)))) for f, t in files.items()
+              if f.name not in ("tx_guard.h", "tx_guard.c") and "tx_guard_choose_region" in strip_comments(t)) == [("menu_ui.c", 1)]
+       and re.search(r"if \(!menu_ui_by_hand\(\) \|\| tx_guard_choose_region\(plan_to\)\) \{\s*menu_ui_note\([^;]*;\s*return;",
+                     body(menu, "plan_yes")) is not None
+       and len(re.findall(r"\bplan_yes\b", menu)) == 2
+       and "ask_tall(t, tr(STR_MENU_PLAN_YES), plan_yes, 232);" in body(menu, "on_plan")
+       and re.search(r"if \(first == MNR_PICK\) \{\s*plan_pick\(\);", menu) is not None,
+       "menu: the owner's country chosen by a hand on the radio, asked first, from that row only")
+    offer = body(guard, "tx_guard_region_offer")
+    ok(re.search(r"if \(radio_jp \|\| tx_enabled \|\| radio_plan != TXG_REGION_NARROW \|\| tx_guard_held\(\) != TXG_HOLD_NONE\)"
+                 r"\s*return -1;", offer) is not None
+       and re.search(r"^\{\s*if \(tx_guard_region_offer\(r\)\)\s*return -1;", body(guard, "tx_guard_choose_region").strip()) is not None,
+       "tx_guard_choose_region(): never a J radio, with Transmit ON, a known code or the region held")
     ok(re.search(r"if \(menu_ui_by_hand\(\)\)\s*m4_set\(tx_guard_4m_code\(\)\);", body(menu, "m4_yes")) is not None
        and len(re.findall(r"\bm4_set\((?!0\)|int )", menu)) == 1
        and re.search(r"else if \(!TX_GUARD_4M_CHECKED\)\s*menu_ui_note\([^;]*;\s*else if \(menu_ui_by_hand\(\)\)\s*"

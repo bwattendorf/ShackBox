@@ -274,6 +274,22 @@ int tx_guard_set_region(int r, int local)
     return 0;
 }
 
+int tx_guard_region_offer(int r)
+{
+    if (radio_jp || tx_enabled || radio_plan != TXG_REGION_NARROW || tx_guard_held() != TXG_HOLD_NONE)
+        return -1;
+    return r == TXG_REGION_US || r == TXG_REGION_CA || r == TXG_REGION_UK || r == TXG_REGION_EU ? 0 : -1;
+}
+
+int tx_guard_choose_region(int r)
+{
+    if (tx_guard_region_offer(r))
+        return -1;
+    chosen = r;
+    region_update();
+    return 0;
+}
+
 void tx_guard_set_radio_plan(int r)
 {
     radio_plan = region_ok(r) && r != TXG_REGION_JP ? r : TXG_REGION_NARROW;
@@ -1449,17 +1465,18 @@ static int fpga_pin(const char pin[65], const uint8_t sha256[32])
 
 int tx_guard_release_fpga_size(uint32_t size)
 {
-    return size == TXG_RELEASE_FPGA_SIZE || size == TXG_PREV_FPGA_SIZE;
+    return size == TXG_RELEASE_FPGA_SIZE || size == TXG_U7_FPGA_SIZE || size == TXG_PREV_FPGA_SIZE;
 }
 
 int tx_guard_is_release_fpga(uint32_t size, const uint8_t sha256[32])
 {
-    static const char pin[] = TXG_RELEASE_FPGA_SHA256, prev[] = TXG_PREV_FPGA_SHA256;
+    static const char pin[] = TXG_RELEASE_FPGA_SHA256, u7[] = TXG_U7_FPGA_SHA256, prev[] = TXG_PREV_FPGA_SHA256;
 
     _Static_assert(sizeof pin == 65 && sizeof prev == 65, "a SHA-256 is 64 hex digits");
     if (!sha256)
         return 0;
     return (size == TXG_RELEASE_FPGA_SIZE && fpga_pin(pin, sha256)) ||
+           (size == TXG_U7_FPGA_SIZE && fpga_pin(u7, sha256)) ||
            (size == TXG_PREV_FPGA_SIZE && fpga_pin(prev, sha256));
 }
 

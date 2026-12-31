@@ -49,10 +49,10 @@ FILES = {
 }
 # (the JS8 dictionary is in the release's zip only: the site's card is in git, docs/JS8.md)
 NOT_COPIED = {"INSTALL.md", "IC-705/JS8JSC.BIN"} | set(site_card.DOWNLOADS)
-# made-up FPGAs, pinned for the tests as site_card.py pins fixed4's (FPGATEST.BIN) and
+# made-up FPGAs, pinned for the tests as site_card.py pins fixed5's (FPGATEST.BIN) and
 # VA3BPF's original (the spare FPGA/VA3BPF.BIN); the real pins are checked in main()
 REAL_PINS = site_card.FPGATEST_SHA256, getattr(site_card, "VA3BPF_SHA256", None)
-FPGATEST = b"made-up fixed4 bitstream " + bytes(300)
+FPGATEST = b"made-up fixed5 bitstream " + bytes(300)
 VA3BPF = b"made-up VA3BPF bitstream " + bytes(300)
 site_card.FPGATEST_SHA256 = hashlib.sha256(FPGATEST).hexdigest()
 site_card.VA3BPF_SHA256 = hashlib.sha256(VA3BPF).hexdigest()
@@ -83,9 +83,9 @@ def main():
     ok(data[:2] == b"BM" and struct.unpack("<i", data[18:22])[0] == 480
        and abs(struct.unpack("<i", data[22:26])[0]) == 272 and struct.unpack("<H", data[28:30])[0] == 16,
        "site/card/extras/SPLASH.BMP: the site's start picture, a 480 x 272 16-bit BMP")
-    ok(REAL_PINS == ("900e892532ba74b9a223672c534ee7c32782f4cba76d257f147eac1f37d26659",
+    ok(REAL_PINS == ("30cca942ffe9130e79aa16b7bde6c0697637442d9c1a2e61fe381c67b72e20ec",
                      "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65"),
-       "the pins: FPGATEST.BIN is ShackBox's fixed4, FPGA/VA3BPF.BIN is VA3BPF's v0.3.0 original: %s" % (REAL_PINS,))
+       "the pins: FPGATEST.BIN is ShackBox's fixed5, FPGA/VA3BPF.BIN is VA3BPF's v0.3.0 original: %s" % (REAL_PINS,))
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         out = d / "card"
@@ -104,13 +104,13 @@ def main():
         ok(status == 2 and "FPGA/VA3BPF.BIN: none" in err and "--va3bpf" in err
            and not (out / "SHA256SUMS.txt").exists(), "no FPGA/VA3BPF.BIN anywhere: refused, nothing written: %s"
            % err.strip())
-        # VA3BPF's original as FPGATEST.BIN, fixed4 as the spare: refused, nothing written
+        # VA3BPF's original as FPGATEST.BIN, fixed5 as the spare: refused, nothing written
         status, err = run(make_zip(d / "a.zip", FILES), "--out", out, "--fpgatest", sp, "--va3bpf", sp)
         ok(status == 2 and "FPGATEST.BIN" in err and "not the pinned" in err and not (out / "SHA256SUMS.txt").exists(),
            "VA3BPF's original as FPGATEST.BIN: refused: %s" % err.strip())
         status, err = run(make_zip(d / "a.zip", FILES), "--out", out, "--fpgatest", fp, "--va3bpf", fp)
         ok(status == 2 and "FPGA/VA3BPF.BIN" in err and "not the pinned" in err
-           and not (out / "SHA256SUMS.txt").exists(), "fixed4 as the spare: refused: %s" % err.strip())
+           and not (out / "SHA256SUMS.txt").exists(), "fixed5 as the spare: refused: %s" % err.strip())
         status, err = run(make_zip(d / "a.zip", FILES), "--out", out, "--fpgatest", fp, "--va3bpf", sp)
         ok(status == 0, "a good release: copied (%s) %s" % (status, err))
         ok((out / "IC-705/FPGATEST.BIN").read_bytes() == FPGATEST, "FPGATEST.BIN copied from --fpgatest")
@@ -196,7 +196,7 @@ def main():
                 ("another FPGATEST.BIN given", (make_zip(d / "b8.zip", FILES), "--fpgatest", d / "other.bin"), "not the pinned"),
                 ("VA3BPF's original as FPGATEST.BIN in the zip",
                  make_zip(d / "b13.zip", dict(FILES, **{"IC-705/FPGATEST.BIN": VA3BPF})), "not the pinned"),
-                ("fixed4 as the spare in the zip",
+                ("fixed5 as the spare in the zip",
                  make_zip(d / "b14.zip", dict(FILES, **{"IC-705/FPGA/VA3BPF.BIN": FPGATEST})), "not the pinned"),
                 ("another spare given", (make_zip(d / "b15.zip", FILES), "--va3bpf", d / "other.bin"), "not the pinned"),
                 ("no Windows launcher", make_zip(d / "b9.zip", {k: v for k, v in FILES.items() if k != "ShackBox-Update.bat"}),

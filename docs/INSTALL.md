@@ -204,7 +204,7 @@ The card then holds:
 \IC-705\APP.BIN                     ShackBox                     (from the release)
 \IC-705\DSPPROG.BIN                 ShackBox's DSP program       (from the release)
 \IC-705\WORLD.MAP                   the world map                (from the release)
-\IC-705\FPGATEST.BIN                the FPGA the radio loads     (from the release; fixed4, MIT)
+\IC-705\FPGATEST.BIN                the FPGA the radio loads     (from the release; fixed5, MIT)
 \IC-705\FPGA\VA3BPF.BIN             VA3BPF's original FPGA       (from the release; a spare for tests)
 \IC-705\JS8JSC.BIN                  the JS8 app's word list      (if the release has it; JS8 works without)
 \IC-705\SHA256SUMS.txt              checksums of the files above
@@ -218,16 +218,17 @@ pass it on, and do not use one someone else made.
 **The FPGA.** No `FPGA.BIN` is made any more: stock's FPGA is in the
 radio's own flash, and the radio loads it from there when it needs it. The
 card gets `\IC-705\FPGATEST.BIN` instead, and ShackBox starts on it by
-default. It is ShackBox's "fixed4" build of VA3BPF's Open705 FPGA design
-(MIT), 334,140 bytes, SHA-256
-`900e892532ba74b9a223672c534ee7c32782f4cba76d257f147eac1f37d26659`, which
+default. It is ShackBox's "fixed5" build of VA3BPF's Open705 FPGA design
+(MIT), 334,962 bytes, SHA-256
+`30cca942ffe9130e79aa16b7bde6c0697637442d9c1a2e61fe381c67b72e20ec`, which
 the setup tool checks. VA3BPF wrote the design. ShackBox changed two files:
 `rtl/sport_in.sv` now pairs each transmit I sample with the same frame's
 Q, and `rtl/tx.sv` re-phases and clears its CIC filters only while
 unkeyed. VA3BPF's original leaves the opposite sideband only 14 to 34 dB
 down on SSB and the data modes. With the fix it is -110.1 dB in
 simulation (-14.0 dB before), and about 53 to 60 dB down
-on the bench (single readings to 39 dB, which we think were the measuring gear). Its source is on branch `fpga-fixed4` of the
+on the bench (single readings to 39 dB, which we think were the measuring gear), all
+measured on earlier builds. Its transmit had not been measured when update 8 came out: its transmit source is fixed4's, but it is a new build, so test into a dummy load first. Its source is on branch `fpga-fixed5` of the
 ShackBox repository.
 
 Stock's FPGA is one touch away at SET > Function > FPGA: Stock, and runs
@@ -252,10 +253,10 @@ loads `\IC-705\FPGATEST.BIN`. To test VA3BPF's, put it in as
 - or with a card reader: copy `\IC-705\FPGA\VA3BPF.BIN` to
   `\IC-705\FPGATEST.BIN` (replace it), then put the card back.
 
-To go back to fixed4, do the same with the release's own
+To go back to fixed5, do the same with the release's own
 `IC-705/FPGATEST.BIN`
 (`python3 tools/ic705_update.py IC-705/FPGATEST.BIN --restart`, or copy it
-back with the card reader). Running the setup tool again also puts fixed4
+back with the card reader). Running the setup tool again also puts fixed5
 back (it asks before it replaces a file).
 
 Optional: `--splash MYPIC.BMP` puts your own 480 x 272 BMP on the card as
@@ -608,9 +609,9 @@ feature tables mark them **TX LOCKED**.
 - **Band plan:** keying is refused outside an amateur band the IC-705 can
   use (SET > Function > TX Band Plan). Japanese radios get Japan's plan.
   **Every other radio starts on the Narrowest plan**, US radios included
-  (for example 80 m 3.500-3.540 MHz, 2 m 144-146 MHz). To widen it to
-  your own country's plan, use `tx region us|ca|uk|eu|jp` over the USB
-  console with Transmit OFF; it is kept for the next start. Keep to your
+  (for example 80 m 3.500-3.540 MHz, 2 m 144-146 MHz). To choose
+  your own country's plan, touch SET > Function > TX Band Plan with Transmit
+  OFF (or `tx region us|ca|uk|eu|jp` over the USB console); it is kept for the next start. Keep to your
   own licence. 4 m (UK plan) stays locked until it is bench-checked.
 - **SWR trip:** over 3:1 the drive folds back to minimum for the rest of
   the transmission; over 5:1 the transmitter is cut and stays off until
@@ -650,7 +651,7 @@ the **Beta bug report** form:
   ([Power down fully](#power-down-fully-then-power-up-into-shackbox)). A
   fix is being worked on.
 - **Band plan:** every radio but a Japanese one starts on the Narrowest
-  plan; widen it with `tx region` over USB (see above). Not yet checked
+  plan until you choose your country (see above). Not yet checked
   on a radio.
 - **Transmit on any other `FPGATEST.BIN`** than this release's is refused
   unless you allow it at every start.

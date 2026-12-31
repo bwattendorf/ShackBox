@@ -373,7 +373,8 @@ static void release_design(void)
     uint8_t pin[32];
 
     hex_in(TXG_RELEASE_FPGA_SHA256, pin);
-    CHECK_EQ(TXG_RELEASE_FPGA_SIZE, 334140);
+    CHECK_EQ(TXG_RELEASE_FPGA_SIZE, 334962);
+    CHECK_EQ(TXG_U7_FPGA_SIZE, 334140);
     CHECK_EQ(TXG_PREV_FPGA_SIZE, 333579);
     start(TXG_SAVED_ON);
     CHECK_EQ(tx_guard_release_fpga(TXG_RELEASE_FPGA_SIZE, pin), 0);     /* not on the test FPGA */
@@ -417,7 +418,14 @@ static void release_design(void)
     /* the release's before it (a card an update did not reach): as well,
      * each with its own size only; one bit off refused */
     {
-        uint8_t prev[32];
+        uint8_t prev[32], u7[32];
+
+        hex_in(TXG_U7_FPGA_SHA256, u7);         /* update 7's: taken with its own size only */
+        CHECK_EQ(tx_guard_release_fpga_size(TXG_U7_FPGA_SIZE), 1);
+        CHECK_EQ(tx_guard_is_release_fpga(TXG_U7_FPGA_SIZE, u7), 1);
+        CHECK_EQ(tx_guard_is_release_fpga(TXG_RELEASE_FPGA_SIZE, u7), 0);
+        CHECK_EQ(tx_guard_is_release_fpga(TXG_U7_FPGA_SIZE, pin), 0);
+        CHECK_EQ(tx_guard_is_release_fpga(TXG_PREV_FPGA_SIZE, u7), 0);
 
         hex_in(TXG_PREV_FPGA_SHA256, prev);
         CHECK_EQ(tx_guard_release_fpga_size(TXG_RELEASE_FPGA_SIZE), 1);

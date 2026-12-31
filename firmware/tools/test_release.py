@@ -335,17 +335,17 @@ def main():
                     "not the Open705 FPGA")
         finally:
             release.FPGATEST_SHA256 = saved_pin
-        ok(release.FPGATEST_SHA256 == "900e892532ba74b9a223672c534ee7c32782f4cba76d257f147eac1f37d26659",
-           "the FPGATEST.BIN pin is ShackBox's fixed4 build of VA3BPF's design (docs/PROVENANCE.md)")
+        ok(release.FPGATEST_SHA256 == "30cca942ffe9130e79aa16b7bde6c0697637442d9c1a2e61fe381c67b72e20ec",
+           "the FPGATEST.BIN pin is ShackBox's fixed5 build of VA3BPF's design (docs/PROVENANCE.md)")
 
         # FPGA/VA3BPF.BIN: VA3BPF's original as a spare, only its own pinned bytes; and it is
-        # refused as FPGATEST.BIN (the radio loads fixed4), the fixed4 file refused as the spare
+        # refused as FPGATEST.BIN (the radio loads fixed5), the fixed5 file refused as the spare
         ok(getattr(release, "VA3BPF_SHA256", None)
            == "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65",
            "the spare's pin is VA3BPF's Open705 v0.3.0 FPGATEST.BIN (docs/PROVENANCE.md)")
         ok(getattr(release, "VA3BPF_SPARE", None) == "FPGA/VA3BPF.BIN", "the spare goes to IC-705/FPGA/VA3BPF.BIN")
         ok(release.VA3BPF_SHA256 != release.FPGATEST_SHA256, "the spare and FPGATEST.BIN: different files")
-        fixed = write(root / "sp/fixed/FPGATEST.BIN", b"made-up fixed4 bitstream " + bytes(300))
+        fixed = write(root / "sp/fixed/FPGATEST.BIN", b"made-up fixed5 bitstream " + bytes(300))
         orig = write(root / "sp/orig/FPGATEST.BIN", b"made-up VA3BPF bitstream " + bytes(300))
         saved_pins = release.FPGATEST_SHA256, release.VA3BPF_SHA256
         release.FPGATEST_SHA256 = hashlib.sha256(fixed.read_bytes()).hexdigest()
@@ -353,12 +353,12 @@ def main():
         try:
             spare = release.VA3BPF_SPARE
             ok(release.check(good + [("FPGATEST.BIN", fixed, True), (spare, orig, True)]) == [],
-               "fixed4 as FPGATEST.BIN and VA3BPF's as the spare: taken")
+               "fixed5 as FPGATEST.BIN and VA3BPF's as the spare: taken")
             refused(good + [("FPGATEST.BIN", orig, True)], "VA3BPF's original as FPGATEST.BIN",
                     "not the Open705 FPGA")
             refused(good + [("FPGATEST.BIN", orig, True)], "VA3BPF's original as FPGATEST.BIN",
                     "spare FPGA/VA3BPF.BIN")
-            refused(good + [(spare, fixed, True)], "fixed4 as the spare", "not VA3BPF's original")
+            refused(good + [(spare, fixed, True)], "fixed5 as the spare", "not VA3BPF's original")
             refused(good + [(spare, ft, True)], "another bitstream as the spare", "not VA3BPF's original")
             refused(good + [("FPGA/OTHER.BIN", orig, True)], "VA3BPF's original under another name",
                     "not a file ShackBox puts on the card")
@@ -372,7 +372,7 @@ def main():
                 z = zipfile.ZipFile(zsp)
                 ok(z.read("ShackBox-0.5.0/IC-705/FPGATEST.BIN") == fixed.read_bytes()
                    and z.read("ShackBox-0.5.0/IC-705/FPGA/VA3BPF.BIN") == orig.read_bytes(),
-                   "the archive: fixed4 as IC-705/FPGATEST.BIN, VA3BPF's as IC-705/FPGA/VA3BPF.BIN")
+                   "the archive: fixed5 as IC-705/FPGATEST.BIN, VA3BPF's as IC-705/FPGA/VA3BPF.BIN")
                 sums = z.read("ShackBox-0.5.0/SHA256SUMS.txt").decode()
                 ok("%s  IC-705/FPGA/VA3BPF.BIN" % release.VA3BPF_SHA256 in sums,
                    "SHA256SUMS.txt lists the spare with its pin")
@@ -395,7 +395,7 @@ def main():
             with using(card, tools, docs, readme):
                 status, err = run(["--version", "0.5.0", "--card", str(cd), "--out", str(root / "dist-spc2")])
             ok(status == 2 and "not VA3BPF's original" in err and not (root / "dist-spc2").exists(),
-               "--card with fixed4 in FPGA/VA3BPF.BIN: refused (%s)" % status)
+               "--card with fixed5 in FPGA/VA3BPF.BIN: refused (%s)" % status)
         finally:
             release.FPGATEST_SHA256, release.VA3BPF_SHA256 = saved_pins
 

@@ -294,7 +294,8 @@ There are three FPGAs today:
 | Stock (Icom's) | `FPGA.BIN` | | (made by shackbox-setup, never shipped) | the card |
 | VA3BPF's original (the release pin) | `FPGATEST.BIN` | 332,684 | `64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65` | `C:\open705\fpga-builds\original\FPGATEST.BIN` (also `C:\open705\fpga-va3bpf-0.5.0\`) |
 | fixed2 (sportpair + txcic + dropout fix) | `FPGATEST.BIN` | 333,579 | `32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a` | `C:\open705\fpga-builds\fixed2\FPGATEST.BIN` |
-| fixed4 (fixed2 + #162 + #218), the release's since update 7 | `FPGATEST.BIN` | 334,140 | `900e892532ba74b9a223672c534ee7c32782f4cba76d257f147eac1f37d26659` | `C:\open705\fpga-builds\fixed4\FPGATEST.BIN` |
+| fixed5 (fixed4 + #229, receive only), the release's since update 8, transmit not measured yet | `FPGATEST.BIN` | 334,962 | `30cca942ffe9130e79aa16b7bde6c0697637442d9c1a2e61fe381c67b72e20ec` | `C:\open705\fpga-builds\fixed5\FPGATEST.BIN` |
+| fixed4 (fixed2 + #162 + #218), update 7's | `FPGATEST.BIN` | 334,140 | `900e892532ba74b9a223672c534ee7c32782f4cba76d257f147eac1f37d26659` | `C:\open705\fpga-builds\fixed4\FPGATEST.BIN` |
 | sportpair only (fallback, for bisecting) | `FPGATEST.BIN` | 325,971 | `0f5750e1cfdc9d1d71f326e0796c9ae5c2a18bb7a22e5f5c842654df451dcedc` | `C:\open705\fpga-builds\sportpair\FPGATEST.BIN` |
 
 Stock vs Open705 (any build):

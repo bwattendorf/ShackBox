@@ -558,10 +558,12 @@ the **Beta bug report** form:
   the US, UK and EU plans all allow). At start it reads the radio's own
   destination code. A Japanese (J) radio gets Japan's plan, locked. An
   export (E) radio whose code is known gets that country's plan; so far
-  only a US radio's code is known. **Any other radio gets the Narrowest
-  plan.** A radio whose region cannot be read at all transmits nothing.
-  SET > Function > TX Band Plan shows the plan in force; a touch moves to
-  a narrower one. A wider plan can be chosen only from the USB console,
+  only a US radio's code is known. **Any other radio starts on the Narrowest
+  plan until you choose your country:** SET > Function > TX Band Plan, with
+  Transmit OFF, by hand on the radio. Pick US, Canada, UK or EU and answer
+  YES to "is this the country of your amateur licence?". A radio whose region cannot be read at all transmits nothing.
+  On a radio whose code is known, a touch there only moves to a narrower
+  plan. Any plan can be chosen from the USB console too,
   with Transmit OFF (`tx region us`, `ca`, `uk`, `eu` or `jp`). Canada's
   plan has the US plan's band edges (RBR-4, July 2022) without its 630 m
   switch; 60 m is left out of both. Whatever the
@@ -569,9 +571,10 @@ the **Beta bug report** form:
   class. The plan you choose is kept for the next start. Status:
   PC-tested, radio check pending.
   **Own a European, UK or other non-US IC-705?** Help it get its own plan:
-  run `python ic705_update.py --cmd region` (firmware/tools) with the
-  radio on USB (it only reads) and send the "sub-CPU" and "EEPROM code"
-  lines with GitHub's "Region code" issue form. Do not send the "EEPROM
+  take a photo of SET > Others (the Region line has the code), or run
+  `python ic705_update.py --cmd region` (firmware/tools) with the
+  radio on USB (it only reads), and send the code
+   with GitHub's "Region code" issue form. Do not send the "EEPROM
   tag" line or your serial number. Maintainers turn the two lines into a
   table entry with `tools/region_code_line.py`.
 - **4 m (70 MHz).** Not a US amateur band, so never on a radio with the US
@@ -696,17 +699,21 @@ it on. A `FPGA.BIN` you made with an older release can stay on the card
 (it is used when you choose Stock); never pass it on either.
 
 **The FPGA in this release.** `\IC-705\FPGATEST.BIN` is ShackBox's
-**"fixed4"** build of VA3BPF's Open705 FPGA design (MIT), 334,140 bytes,
-SHA-256 `900e892532ba74b9a223672c534ee7c32782f4cba76d257f147eac1f37d26659`.
-Online update 7 brings it; before that it was "fixed2" (333,579 bytes,
-SHA-256 `32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a`),
-and the radio still transmits on that one too. VA3BPF wrote the design.
+**"fixed5"** build of VA3BPF's Open705 FPGA design (MIT), 334,962 bytes,
+SHA-256 `30cca942ffe9130e79aa16b7bde6c0697637442d9c1a2e61fe381c67b72e20ec`.
+Online update 8 brings it; update 7 had "fixed4" (334,140 bytes, SHA-256
+`900e892532ba74b9a223672c534ee7c32782f4cba76d257f147eac1f37d26659`), and before that it was
+"fixed2" (333,579 bytes, SHA-256
+`32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a`). The radio
+still transmits on those two too. VA3BPF wrote the design.
 ShackBox's changes: each transmit I sample is paired with the same frame's Q
 (VA3BPF's original puts the opposite sideband only 14 to 34 dB down); since
 fixed4 a disturbed frequency word no longer leaves the receiver deaf (#162),
 and quiet sound on SSB goes out cleanly down to nothing, without a false
-carrier (#218). Measured at 1 % on eight bands and up to 100 % on 20 m and
-2 m, into an attenuator. The source is on branch `fpga-fixed4` of the ShackBox
+carrier (#218). fixed4 was measured at 1 % on eight bands and up to 100 % on
+20 m and 2 m, into an attenuator. fixed5 changes only the receiver: no steady
+tone at the CW pitch any more (#229). Its transmit had not been measured when update 8 came out: its transmit source is fixed4's, but it is a new build, so test into a dummy load first.
+The source is on branch `fpga-fixed5` of the ShackBox
 repository. With that file on the card it is the default, in receive and in
 transmit; SET > Function > FPGA picks Stock or ShackBox for the next start,
 and a saved Stock is kept.
@@ -1420,7 +1427,7 @@ The rows, top to bottom:
 | TX Delay HF, 50, 70, 144, 430 | A wait of 10 to 30 ms before the RF, for an external amplifier; OFF by default ([TX Delay](#tx-delay-for-an-external-amplifier-set--function--tx-delay)). No amplifier before the scope check | Tested on a computer only |
 | VOX Gain, Anti VOX, VOX Delay | VOX's settings ([VOX](#vox-the-vox-key)); VOX itself is the VOX key | Transmit: bench only |
 | TX Protection | Shows a latched SWR trip or fault, and clears it (let go of the PTT first). After an SWR trip a box says so on every page, with RESET | Transmit: bench only |
-| TX Band Plan | The transmit band plan in force: US, Canada, Japan, UK, EU (CEPT) or Narrowest, from the radio's own code at start ([Band and legal notes](#band-and-legal-notes)). A touch moves to a narrower plan; a wider one only from the USB console with Transmit OFF (`tx region us`, `uk`, `eu`, `jp`). On a Japanese radio: "Japan (locked)" | Transmit: bench only |
+| TX Band Plan | The transmit band plan in force: US, Canada, Japan, UK, EU (CEPT) or Narrowest, from the radio's own code at start ([Band and legal notes](#band-and-legal-notes)). If the radio's code is not known: a touch by hand, with Transmit OFF, lets you pick US, Canada, UK or EU, and asks if it is the country of your licence. If it is known: a touch moves to a narrower plan, a wider one only from the USB console with Transmit OFF (`tx region us`, `ca`, `uk`, `eu`, `jp`). On a Japanese radio: "Japan (locked)" | Transmit: bench only |
 | RDS | WFM broadcast station names (needs Open705's FPGA) | Tested on the radio (earlier build) |
 | FT8 in Background | Keeps the FT8 receiver running with its page closed | PC-tested, radio check pending |
 | Log FT8 without asking | OFF by default: a finished FT8/FT4 contact (73) pops up the log entry card for one touch. ON: it is logged at once with no card | Simulator-tested, radio check pending |
@@ -1807,8 +1814,8 @@ only what is missing gets a screen:
   transmit keeps to, and why (the radio's destination code, your choice,
   or "code not known yet: the narrowest"). **NARROWER** picks a smaller
   plan, as SET > Function > TX Band Plan does. A wider plan is never offered
-  here: it is set only from the USB console (`tx region us|ca|uk|eu|jp`) with
-  Transmit OFF.
+  here: choose your country at SET > Function > TX Band Plan, or from the USB
+  console (`tx region us|ca|uk|eu|jp`), with Transmit OFF.
 - **Wi-Fi** (only if no network is chosen): **WLAN SET** opens SET > WLAN
   Set, where you pick the network and type its password, then comes back
   here; or edit `WIFI.TXT` in `\IC-705` on the card from a PC.
@@ -5356,10 +5363,10 @@ The release notes have the full list.
   knows its destination code (so far one US radio's code is known). Every
   other export radio, in the US too, gets the **Narrowest** plan: only
   what the US, UK and EU plans all allow (for example 80 m is 3.500-3.540
-  MHz and 2 m is 144-146 MHz). A Japanese radio keeps Japan's plan. A
-  wider plan can be chosen only from the USB console, with Transmit OFF
-  (`tx region us`, `ca`, `uk`, `eu` or `jp`); SET > Function > TX Band Plan
-  only moves to a narrower one. The choice is kept for the next start.
+  MHz and 2 m is 144-146 MHz). A Japanese radio keeps Japan's plan. Choose
+  your country at SET > Function > TX Band Plan, by hand on the radio, with
+  Transmit OFF: US, Canada, UK or EU. The USB console does it too
+  (`tx region us`, `ca`, `uk`, `eu` or `jp`). The choice is kept for the next start.
   Not yet checked on a radio. Whatever the plan, keep to your own licence
   (see [Band and legal notes](#band-and-legal-notes)).
 - **FPGA:** transmit works on the release's own `FPGATEST.BIN` and on Stock.

@@ -195,7 +195,7 @@ int tx_guard_plan_within(int a, int b);
  *     or sideways as US to UK, whose 4 m the US plan lacks): only from the
  *     USB console (@local 1, as anything that unlocks transmit,
  *     tx_guard_console_ok) and only while Transmit is OFF. Narrowing: from
- *     anywhere, at any time.
+ *     anywhere, at any time. (tx_guard_choose_region is the owner's, below.)
  * Taken, it is the operator's choice from then on (tx_guard_region_saved
  * is what the caller keeps in the settings). Any task (one word). */
 int tx_guard_set_region(int region, int local);
@@ -203,6 +203,19 @@ int tx_guard_set_region(int region, int local);
  * nothing changes. For the screen (SET > Function > TX Band Plan), which
  * offers only what the rules above allow from it (@local 0). */
 int tx_guard_region_may(int region, int local);
+/* The owner's own country, chosen on the radio's screen (Bruce, 2026-12-31,
+ * #225): the one way a plan gets wider without the USB console. 0 done (or
+ * _offer: it would be), -1 refused and nothing changed. Only
+ *   - US, Canada, UK or EU;
+ *   - on a radio whose destination code is not known (tx_guard_radio_plan
+ *     NARROW, the region hold let go): one whose code is known has its plan;
+ *   - never on a J radio;
+ *   - while Transmit is OFF.
+ * The caller (app/menu_ui.c, SET > Function > TX Band Plan, and no other)
+ * asks "the country of your licence?" first and takes only a finger on the
+ * radio itself, for the question and for the answer (menu_ui_by_hand). */
+int tx_guard_region_offer(int region);
+int tx_guard_choose_region(int region);
 /* The plan the radio's own destination code gives (app/radio_region.c, at
  * start, an E radio): TXG_REGION_US for a code recognised as a US radio's,
  * NARROW for one not recognised (anything not a region: NARROW too). The
@@ -709,15 +722,21 @@ int tx_guard_busy(void);
  *                             app/main.c and the app kit, for the image
  *                             they loaded (app/fpga_choice.h).
  *   tx_guard_is_release_fpga  only the comparison, nothing set */
-/* fixed4 (#162, #218) */
-#define TXG_RELEASE_FPGA_SIZE   334140u
-#define TXG_RELEASE_FPGA_SHA256 "900e892532ba74b9a223672c534ee7c32782f4cba76d257f147eac1f37d26659"
-/* the one before it, fixed2 (up to v1.0.0-rc.3.1): measured and shipped
+/* fixed5: fixed4 with the receive mixer rounded (#229), transmit's source
+ * unchanged. Pinned on Bruce's word (2026-12-31) before its transmit was
+ * measured; the testers measure it. */
+#define TXG_RELEASE_FPGA_SIZE   334962u
+#define TXG_RELEASE_FPGA_SHA256 "30cca942ffe9130e79aa16b7bde6c0697637442d9c1a2e61fe381c67b72e20ec"
+/* fixed4 (#162, #218), online update 7's: measured, and still the release's,
+ * as fixed2 below */
+#define TXG_U7_FPGA_SIZE        334140u
+#define TXG_U7_FPGA_SHA256      "900e892532ba74b9a223672c534ee7c32782f4cba76d257f147eac1f37d26659"
+/* the one before that, fixed2 (up to v1.0.0-rc.3.1): measured and shipped
  * too, and still the release's, for a card whose FPGATEST.BIN an update
  * did not replace */
 #define TXG_PREV_FPGA_SIZE      333579u
 #define TXG_PREV_FPGA_SHA256    "32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a"
-int tx_guard_release_fpga_size(uint32_t size);  /* one of the two's size: worth hashing */
+int tx_guard_release_fpga_size(uint32_t size);  /* one of the three's size: worth hashing */
 int tx_guard_is_release_fpga(uint32_t size, const uint8_t sha256[32]);
 int tx_guard_release_fpga(uint32_t size, const uint8_t sha256[32]);
 enum { TXG_FPGA_STOCK, TXG_FPGA_REFUSED, TXG_FPGA_ALLOWED, TXG_FPGA_RELEASE };

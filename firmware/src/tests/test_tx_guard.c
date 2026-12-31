@@ -3015,6 +3015,55 @@ static void canada(void)
     tx_guard_init();
 }
 
+/* #225: the owner's own country from the screen, only on a radio whose code
+ * is not known, only with Transmit OFF, never on a J radio */
+static void owners_country(void)
+{
+    static const int may[] = { TXG_REGION_US, TXG_REGION_CA, TXG_REGION_UK, TXG_REGION_EU };
+
+    tx_guard_init();
+    tx_guard_set_enabled(0);
+    tx_guard_set_radio_plan(TXG_REGION_NARROW);
+    for (unsigned i = 0; i < sizeof may / sizeof may[0]; i++) {     /* from any one to any other */
+        CHECK_EQ(tx_guard_region_offer(may[i]), 0);
+        CHECK_EQ(tx_guard_choose_region(may[i]), 0);
+        CHECK_EQ(tx_guard_region(), may[i]);
+        CHECK_EQ(tx_guard_enabled(), 0);                            /* it turns nothing on */
+    }
+    CHECK_EQ(tx_guard_choose_region(TXG_REGION_CA), 0);
+    CHECK_EQ(tx_guard_choose_region(TXG_REGION_JP), -1);            /* not a choice, nor none at all */
+    CHECK_EQ(tx_guard_choose_region(TXG_REGION_NARROW), -1);
+    CHECK_EQ(tx_guard_choose_region(TXG_REGION_N), -1);
+    CHECK_EQ(tx_guard_choose_region(-1), -1);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_CA);
+    /* the choice at the next start, as any other */
+    CHECK_EQ(tx_guard_region_of_saved(tx_guard_region_saved(TXG_REGION_CA)), TXG_REGION_CA);
+
+    tx_guard_set_enabled(1);                                        /* Transmit ON: nothing */
+    CHECK(ok(146520000, RADIO_FM));
+    CHECK_EQ(tx_guard_region_offer(TXG_REGION_US), -1);
+    CHECK_EQ(tx_guard_choose_region(TXG_REGION_US), -1);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_CA);
+    tx_guard_set_enabled(0);
+
+    tx_guard_hold(TXG_HOLD_WAIT);                                   /* the code not read yet */
+    CHECK_EQ(tx_guard_choose_region(TXG_REGION_US), -1);
+    tx_guard_hold(TXG_HOLD_NONE);
+    tx_guard_set_radio_plan(TXG_REGION_US);                         /* the code known: it has its plan */
+    CHECK_EQ(tx_guard_choose_region(TXG_REGION_UK), -1);
+    tx_guard_set_radio_plan(TXG_REGION_NARROW);
+    tx_guard_set_radio_jp();                                        /* a J radio: Japan's, whatever is asked */
+    CHECK_EQ(tx_guard_region_offer(TXG_REGION_US), -1);
+    CHECK_EQ(tx_guard_choose_region(TXG_REGION_US), -1);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
+    tx_guard_init();
+    tx_guard_hold(TXG_HOLD_STUCK);                                  /* the region not told: nothing either */
+    tx_guard_set_radio_plan(TXG_REGION_NARROW);
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_choose_region(TXG_REGION_US), -1);
+    tx_guard_init();
+}
+
 static void regional_plans(void)
 {
     struct span us[N_SPANS(law)], us_uk[64], narrow[64];
@@ -5167,6 +5216,7 @@ int main(void)
     regions();
     regional_plans();
     canada();
+    owners_country();
     plan_rules();
     plan_choice();
     four_metres();

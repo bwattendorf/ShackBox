@@ -13,7 +13,7 @@ file against the zip's own SHA256SUMS.txt:
                                                        site's start picture), unless --no-splash
     IC-705/APPS/NAME.BIN                               every app in the release (its SHA256SUMS.txt lists it)
     tools/hook/hook.bin                                our boot hook (site/install/js makes 705SDB40.dat with it)
-    IC-705/FPGATEST.BIN                                the FPGA the radio loads: ShackBox's fixed4 build of
+    IC-705/FPGATEST.BIN                                the FPGA the radio loads: ShackBox's fixed5 build of
                                                        VA3BPF's Open705 design (MIT): from --fpgatest FILE,
                                                        else the zip, else the one already in card/; it must
                                                        be the pinned one (FPGATEST_SHA256, as
@@ -86,10 +86,10 @@ DOWNLOADS = ("ShackBox-Setup.bat", "shackbox-setup.py", "ShackBox-Update.bat", "
 RELEASES = "https://github.com/bwattendorf/ShackBox/releases"
 TAG = re.compile(r"v\d+\.\d+\.\d+([-+.][0-9A-Za-z][0-9A-Za-z.-]*)?")
 FPGATEST = "IC-705/FPGATEST.BIN"
-# The FPGA the radio loads: ShackBox's "fixed4" build of VA3BPF's Open705 FPGA design (MIT;
-# branch fpga-fixed4): sport_in.sv pairs each transmit I with its own frame's Q, tx.sv
+# The FPGA the radio loads: ShackBox's "fixed5" build of VA3BPF's Open705 FPGA design (MIT;
+# branch fpga-fixed5): sport_in.sv pairs each transmit I with its own frame's Q, tx.sv
 # re-phases its CIC only while unkeyed. Pinned here and in card.js, release.py, shackbox_setup.py.
-FPGATEST_SHA256 = "900e892532ba74b9a223672c534ee7c32782f4cba76d257f147eac1f37d26659"
+FPGATEST_SHA256 = "30cca942ffe9130e79aa16b7bde6c0697637442d9c1a2e61fe381c67b72e20ec"
 # The one before, fixed2 (up to v1.0.0-rc.3.1): what site/card/ holds until the next full release.
 FPGATEST_PREV = "32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a"
 # The spare, for comparison testing: VA3BPF's original, Open705 v0.3.0's FPGATEST.BIN (commit
@@ -115,8 +115,8 @@ def pinned(name, pin, what, option, zip_files, given, out):
 
 
 def fpgatest(zip_files, given, out):
-    """FPGATEST.BIN's bytes (fixed4's, FPGATEST_SHA256): see pinned()."""
-    return pinned(FPGATEST, FPGATEST_SHA256, "ShackBox's fixed4 build of VA3BPF's Open705 FPGA", "--fpgatest",
+    """FPGATEST.BIN's bytes (fixed5's, FPGATEST_SHA256): see pinned()."""
+    return pinned(FPGATEST, FPGATEST_SHA256, "ShackBox's fixed5 build of VA3BPF's Open705 FPGA", "--fpgatest",
                   zip_files, given, out)
 
 
@@ -216,7 +216,7 @@ def main(argv=None):
     ap.add_argument("zip", help="a release zip from firmware/tools/make_release.py")
     ap.add_argument("--out", default=str(TOP / "site" / "card"), help="the site's card folder (site/card/)")
     ap.add_argument("--firmware", default=str(TOP / "firmware"), help="the firmware tree whose tools/release.py checks")
-    ap.add_argument("--fpgatest", help="FPGATEST.BIN, ShackBox's fixed4 FPGA (the pinned one), over the zip's")
+    ap.add_argument("--fpgatest", help="FPGATEST.BIN, ShackBox's fixed5 FPGA (the pinned one), over the zip's")
     ap.add_argument("--va3bpf", help="VA3BPF's original FPGA (the pinned one), as IC-705/FPGA/VA3BPF.BIN, over the zip's")
     ap.add_argument("--no-splash", action="store_true",
                     help="no IC-705/SPLASH.BMP, not even card/extras/SPLASH.BMP")

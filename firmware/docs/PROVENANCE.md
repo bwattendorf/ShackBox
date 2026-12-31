@@ -1158,7 +1158,21 @@ transmit path through tx_guard are ours.
 
 ## Open705's FPGA bitstreams (`\IC-705\FPGATEST.BIN`, `\IC-705\FPGA\VA3BPF.BIN`)
 
-### `\IC-705\FPGATEST.BIN` since online update 7: ShackBox's "fixed4" build
+### `\IC-705\FPGATEST.BIN` since online update 8: ShackBox's "fixed5" build
+
+fixed4 (below) with one more of ShackBox's own changes, on branch
+`fpga-fixed5`: `rtl/ddc_mix.sv`, the receive mixer rounds its products
+instead of cutting them off, so no steady tone is left at the tuned
+frequency (#229). The transmit files are fixed4's.
+
+- **Built** with Quartus Prime Lite 25.1std.0, the same settings; 334,962
+  bytes, SHA-256
+  `30cca942ffe9130e79aa16b7bde6c0697637442d9c1a2e61fe381c67b72e20ec`.
+- **Checked:** in simulation; receive on the radio (2026-12-31): the tone gone
+  on six bands from 160 to 6 m. Its transmit has not been measured yet.
+- **Licence:** as fixed2's.
+
+### `\IC-705\FPGATEST.BIN` in online update 7: ShackBox's "fixed4" build
 
 fixed2 (below) with two more of ShackBox's own changes, on branch
 `fpga-fixed4`: `rtl/fp_freq.sv`, spikes on the sub-CPU's frequency lines no

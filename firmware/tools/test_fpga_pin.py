@@ -44,6 +44,8 @@ if card.exists():
     ok(py_pin(card) == pin, "../tools/site_card.py's pin is the firmware's")
     prev = re.findall(r'^#define TXG_PREV_FPGA_SHA256\s+"([0-9a-f]{64})"$', h, flags=re.M)
     sc = re.findall(r'^FPGATEST_PREV = "([0-9a-f]{64})"$', card.read_text(encoding="utf-8"), flags=re.M)
+    u7 = re.findall(r'^#define TXG_U7_FPGA_SHA256\s+"([0-9a-f]{64})"$', h, flags=re.M)
+    ok(u7 == ["900e892532ba74b9a223672c534ee7c32782f4cba76d257f147eac1f37d26659"] and u7[0] not in (pin, prev[0]), "update 7's design (fixed4) is still taken")
     ok(len(prev) == 1 and prev == sc and prev[0] != pin, "the design before it: the same in tx_guard.h and site_card.py")
 # in one place in the firmware's sources
 seen = [p.relative_to(SRC).as_posix() for d in ("app", "apps", "boot", "drivers", "lib", "remote", "rtos", "ui", "wifi")

@@ -149,5 +149,14 @@ int menu_nav_tile_step(int slot, int by, int first, int n, int (*there)(int slot
  * is greyed (locked). */
 #define MENU_REGION_MAY(r) (1u << (r))
 int menu_nav_region(int cur, int j_radio, unsigned may, const char **value, int *to, const char **note);
+/* What a touch on that row does first, on a radio whose own code is not
+ * known (@radio_plan the narrowest): the owner picks the country of the
+ * licence (tx_guard_choose_region).
+ *   MNR_STEP      no picker: the step above (a known code, a J radio, or a
+ *                 touch that was not a hand's on the radio, @by_hand 0)
+ *   MNR_TX_FIRST  Transmit is ON: a note, turn it OFF first
+ *   MNR_PICK      the picker */
+enum { MNR_STEP, MNR_TX_FIRST, MNR_PICK };
+int menu_nav_region_first(int radio_plan, int j_radio, int held, int tx_on, int by_hand);
 
 #endif

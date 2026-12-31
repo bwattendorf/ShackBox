@@ -149,6 +149,14 @@ void others_ui_update(void)
     o.shown = secs;
 
     radio_region_line(t, sizeof t);     /* E or J (radio_region.h) */
+    {   /* the destination code, for a photo to send us (#225): "region"'s two lines */
+        const struct radio_region *r = radio_region_get();
+        int n = (int)strlen(t);
+
+        if (r->state && r->sub && r->ee_code_ok)
+            format(t + n, (int)sizeof t - n, "  %02x %02x %02x / %02x %02x %02x %02x", r->sub_code[0], r->sub_code[1],
+                   r->sub_code[2], r->ee_code[0], r->ee_code[1], r->ee_code[2], r->ee_code[3]);
+    }
     lv_label_set_text(o.val[R_REGION], t);
 
     /* the SHARC's replies at its start (dsp.c, as the console's "dsp") */

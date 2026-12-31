@@ -39,7 +39,7 @@ section lists the same items.
       FPGA) pairs each transmit I sample with the previous Q: on SSB and
       data the opposite sideband is only 14-34 dB down. Transmit on
       any `FPGATEST.BIN` but the pinned one stays refused (TX on Test
-      FPGA). Bruce, 2026-12-26: the fixed build (now fixed4, 900e8925...) is pinned in
+      FPGA). Bruce, 2026-12-26: the fixed build (now fixed5, 30cca942...) is pinned in
       its place, in the release tool and in `drivers/tx_guard.h`
       (`firmware/tools/test_fpga_pin.py` holds the two equal), and
       transmits without the question. A new pin needs a new measurement.
@@ -81,8 +81,8 @@ Pick the version before making anything: the release's tag is
    ../site/card/extras/SPLASH.BMP`** (the start picture: rc.2's zip had none,
    issue #110) writes
    `dist/ShackBox-X.Y.Z.zip`: the card files, `IC-705/FPGATEST.BIN`
-   (ShackBox's fixed4 FPGA, from `card/`, or `--fpgatest FILE`; refused
-   unless it has the pinned SHA-256 `900e8925...6659`, `release.FPGATEST_SHA256`,
+   (ShackBox's fixed5 FPGA, from `card/`, or `--fpgatest FILE`; refused
+   unless it has the pinned SHA-256 `30cca942...20ec`, `release.FPGATEST_SHA256`,
    equal to the firmware's `TXG_RELEASE_FPGA_SHA256`; VA3BPF's original
    `64aeef0a...5f65` ships only as the spare `IC-705/FPGA/VA3BPF.BIN`),
    `shackbox-setup.py`, the tools, the
@@ -105,7 +105,7 @@ Pick the version before making anything: the release's tag is
    say: Transmit starts OFF until the operator turns it on once (then
    remembered over a power-off, Bruce 2026-12-26), Max TX Power 100 %
    default (Bruce 2026-12-24; the user may lower it), the bench rule (Bruce
-   at the radio, dummy load or the 50 dB attenuator), the pinned fixed4
+   at the radio, dummy load or the 50 dB attenuator), the pinned fixed5
    `FPGATEST.BIN` transmits without the TEST FPGA question (any other
    FPGATEST.BIN still refuses transmit), the console password for Wi-Fi
    updates, credit to Open705/VA3BPF, and the SHA-256 of the zip.

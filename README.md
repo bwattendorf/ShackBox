@@ -115,8 +115,8 @@ Among what is new:
   pair. On the radio a keyboard was found and paired; a new headset has not
   been tried yet.
 - **ShackBox's own FPGA by default** when `FPGATEST.BIN` is on the card
-  (the "fixed4" build of VA3BPF's design, pinned by SHA-256, with our
-  sideband fix, measured on the bench).
+  (the "fixed5" build of VA3BPF's design, pinned by SHA-256, with our
+  sideband fix, measured on the bench in the build before it).
   VA3BPF's original rides along as `FPGA\VA3BPF.BIN` for comparison
   testing (docs/INSTALL.md says how to switch); a saved Stock choice is
   kept, and Stock loads from the radio's own memory, so `FPGA.BIN` is no

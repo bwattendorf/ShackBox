@@ -79,12 +79,13 @@ matter). If not, download it again.
 ----------------------
 
 BOOT.BIN, APP.BIN, DSPPROG.BIN, WORLD.MAP and the apps are ShackBox's.
-FPGATEST.BIN is ShackBox's "fixed4" build of VA3BPF's Open705 FPGA design
+FPGATEST.BIN is ShackBox's "fixed5" build of VA3BPF's Open705 FPGA design
 (MIT licence); ShackBox starts on it by default. VA3BPF's original, with
 its known transmit fault (on SSB and data the opposite sideband is only
 14 to 34 dB down), is on the card too as FPGA\VA3BPF.BIN, for comparison.
-fixed4 has the fix and was measured on the bench: transmit works on it with
-no question (ShackBox knows the file by its SHA-256). On any other
+fixed5 has the fix. Its transmit code is the one measured on the bench in the
+build before it; fixed5 itself is not measured yet, so use a dummy load for
+your first test. Transmit works on it with no question (ShackBox knows the file by its SHA-256). On any other
 FPGATEST.BIN transmit is refused until you allow it at SET > Function >
 TX on Test FPGA, at every start. To use stock's FPGA, choose SET >
 Function > FPGA: Stock and restart: stock's FPGA is in the radio's own

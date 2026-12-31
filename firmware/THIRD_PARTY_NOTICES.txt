@@ -50,7 +50,7 @@ work unless a section below says otherwise. DSPPROG.BIN's C runtime
 own, "Copyright (c) 2026 ShackBox contributors", under this licence.
 
 FPGATEST.BIN is Open705's FPGA design by VA3BPF, with ShackBox's changes
-("fixed4"; SHA-256 900e892532ba74b9a223672c534ee7c32782f4cba76d257f147eac1f37d26659,
+("fixed5"; SHA-256 30cca942ffe9130e79aa16b7bde6c0697637442d9c1a2e61fe381c67b72e20ec,
 built with Quartus Prime Lite 25.1std.0). ShackBox changed four files:
 rtl/sport_in.sv pairs each transmit I sample with the same frame's Q (the
 opposite sideband was only 14-34 dB down), rtl/tx.sv ticks its CIC
@@ -58,7 +58,7 @@ filters from its own frame counter and re-phases and clears them only
 while unkeyed and adds dither before the DAC's 12 bits, rtl/cic_interp.sv
 gained the clear input for that, and rtl/fp_freq.sv takes a frequency word
 only when its lines are quiet. Its source is on branch
-fpga-fixed4 of the ShackBox repository. It is shipped under the licence
+fpga-fixed5 of the ShackBox repository. It is shipped under the licence
 below ("The Open705 authors", "The ShackBox authors").
 
 FPGA/VA3BPF.BIN, a spare for comparison testing, is VA3BPF's original:

@@ -281,6 +281,10 @@ enum str_id {
     STR_MENU_TX_PROTECTION_CLEARED,
     STR_MENU_TX_PROTECTION_NOTHING_LATC,
     STR_MENU_TX_BAND_PLAN_NOT,
+    STR_MENU_PLAN_PICK,
+    STR_MENU_PLAN_ASK,
+    STR_MENU_PLAN_YES,
+    STR_MENU_PLAN_TX_OFF,
     STR_MENU_RESTART,
     STR_MENU_FPGA_OPEN705_TEST_IS,
     STR_MENU_FPGA_OPEN705_IS,
@@ -4352,7 +4356,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3017
+#define STR_N_BASE 3021
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4631,6 +4635,10 @@ enum str_id {
 #define STR_MENU_TX_PROTECTION_CLEARED_EN "TX Protection:\ncleared"
 #define STR_MENU_TX_PROTECTION_NOTHING_LATC_EN "TX Protection:\nnothing latched"
 #define STR_MENU_TX_BAND_PLAN_NOT_EN "TX Band Plan:\nnot from the screen"
+#define STR_MENU_PLAN_PICK_EN "Country of your licence"
+#define STR_MENU_PLAN_ASK_EN "%s: is this the country\nof your amateur licence?\n\nThe radio then transmits on that country's\nbands. Keep to your own licence."
+#define STR_MENU_PLAN_YES_EN "YES"
+#define STR_MENU_PLAN_TX_OFF_EN "Turn Transmit OFF first,\nthen choose your country"
 #define STR_MENU_RESTART_EN "Restart"
 #define STR_MENU_FPGA_OPEN705_TEST_IS_EN "FPGA: ShackBox (test) is chosen.\nRestart now to run it?"
 #define STR_MENU_FPGA_OPEN705_IS_EN "FPGA: ShackBox is chosen.\nRestart now to run it?"
@@ -5170,7 +5178,7 @@ enum str_id {
 #define STR_SETUP_WHY_CHOSEN_EN "Your choice, kept in the settings"
 #define STR_SETUP_WHY_UNKNOWN_EN "Radio's code not known yet: the narrowest plan"
 #define STR_SETUP_WHY_CODE_EN "From the radio's own destination code"
-#define STR_SETUP_PLAN_TEXT_EN "NARROWER picks a smaller plan (your country's, if it is narrower). Wider only over USB, with Transmit OFF: tx region us|ca|uk|eu|jp."
+#define STR_SETUP_PLAN_TEXT_EN "NARROWER picks a smaller plan. If this is not your country's plan, choose your country at SET > Function > TX Band Plan, with Transmit OFF."
 #define STR_SETUP_NARROWER_EN "NARROWER"
 #define STR_SETUP_NARROWED_EN "Band plan: %s"
 #define STR_SETUP_WIFI_EN "Wi-Fi"
@@ -8975,6 +8983,10 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_TX_PROTECTION_CLEARED",
     "MENU_TX_PROTECTION_NOTHING_LATC",
     "MENU_TX_BAND_PLAN_NOT",
+    "MENU_PLAN_PICK",
+    "MENU_PLAN_ASK",
+    "MENU_PLAN_YES",
+    "MENU_PLAN_TX_OFF",
     "MENU_RESTART",
     "MENU_FPGA_OPEN705_TEST_IS",
     "MENU_FPGA_OPEN705_IS",
