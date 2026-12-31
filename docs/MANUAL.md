@@ -180,7 +180,7 @@ for real; "coming" meant it was in that release but only tested on a PC.
 | dTX (XIT) and SPLIT | Works (bench) | Transmit offset and split, checked on the tinySA; RIT moves only the receiver |
 | DSB transmit | Works (bench) | Both sidebands equal, carrier 51 dB down, refused near a band edge ([DSB and ISB](#dsb-and-isb-receive)) |
 | FM pre-emphasis and mic high-pass | Works (bench) | 750 us pre-emphasis; occupied width 16.5 kHz at full clip |
-| CTCSS / DCS encode, tone squelch, 1750 Hz burst, tone scan | Beta | Built and host-tested; on the bench the 100 Hz tone was seen on the carrier, but a radio decoding it has not been tried yet |
+| CTCSS / DCS encode, tone squelch, 1750 Hz burst, tone scan | Beta | Built and host-tested; on 2026-12-31 a 2 m repeater that needs a CTCSS tone opened to it (update 9). DCS, tone squelch, the burst and tone scan are not checked on the air yet |
 | Busy channel lockout, VOX, D-STAR TX message | Beta | Built and host-tested; bench check with a second radio and a microphone still to do |
 | FPGA choice (SET > Function > FPGA) | Works (receive) | Stock's or ShackBox's own FPGA (shown as Open705) for the next start. Ours, `FPGATEST.BIN`, is built from VA3BPF's Open705 design with our fixes; it is the default when the file is on the card. VA3BPF's original is on the card as a spare, `FPGA\VA3BPF.BIN`, for comparison. The release's own file transmits without a question; any other `FPGATEST.BIN` is refused unless allowed |
 | KEYER | Beta | SEND has keyed CW into a dummy load on the radio. SEND at 6 to 48 WPM and the refusal reason on the page: fixed, radio check pending ([KEYER](#keyer)) |
@@ -422,7 +422,7 @@ noted. "Pass" means it did what this manual says.
 | Duplex out of band, 147.990 DUP+ | Pass: refused ("TX 148.590000 MHz outside the band plan"), no RF |
 | 70 cm duplex, 444.100 | Pass: transmitted on 449.100 (DUP+ 5 MHz) |
 | Synthesizer timing on duplex | Pass: no "LO not on in time" refusal |
-| CTCSS 100.0 Hz encode | Tone present (the carrier spread as expected); the lines are too close for the tinySA to resolve. A radio decoding it: not yet |
+| CTCSS 100.0 Hz encode | Tone present (the carrier spread as expected); the lines are too close for the tinySA to resolve. A repeater decoded our tone on the air on 2026-12-31 |
 | DSB, 14.200, 1 kHz tone | Pass: both sidebands -41.5 dBm (equal), carrier 51.5 dB down; refused at 14.348 (the upper side would pass the band edge) |
 | FM pre-emphasis, 146.520 | Pass: 2600 Hz full-scale clip 16.5 kHz wide at -26 dB (17.5 kHz before) |
 | dTX +1.00 kHz, 14.200 USB | Pass: transmitted on 14.201 |
@@ -4659,7 +4659,7 @@ stock IC-705's.
   gives DUP- 600 kHz, 444.100 gives DUP+ 5 MHz). The tag DUP- or DUP+
   shows on the screen.
 - **While you transmit** the frequency on the main screen is the one you are
-  sending on, **in red**: 146.760 with DUP- shows 146.160. It goes back to
+  sending on, **in red**: 146.940 with DUP- shows 146.340. It goes back to
   the receive frequency, in white, when you let go. The same with SPLIT and
   dTX. (New in update 10; PC-tested, radio check pending.)
 - **SET > Function > Duplex Offset**: the band's offset (10 m 100 kHz, 6 m 1 MHz,
@@ -4694,8 +4694,9 @@ stock IC-705's.
   burst some European repeaters need) and `tone scan` (finds the tone of a
   signal you hear).
 - Status: built and host-tested; the 100 Hz tone was seen on the bench
-  2026-12-24. Decoding by another radio, DCS, the burst and tone scan are
-  still to be checked on the bench.
+  2026-12-24, and a 2 m repeater that needs a tone opened to ours on
+  2026-12-31. DCS, tone squelch, the burst and tone scan are still to be
+  checked.
 
 **VFO A and VFO B**
 

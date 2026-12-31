@@ -1,9 +1,9 @@
 # While transmitting the main screen shows the transmit frequency, in red
 # (issue #262). Checked by tools/test_sim_tx_freq.py.
-radio 146760000 FM
+radio 146940000 FM
 wait 1500
 shot rx.png
-sending 146160000
+sending 146340000
 wait 600
 shot tx.png
 sending off
@@ -13,7 +13,7 @@ shot back.png
 ui touch 432 256
 wait 800
 shot line_rx.png
-sending 146160000
+sending 146340000
 wait 600
 shot line_tx.png
 sending off
