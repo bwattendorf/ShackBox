@@ -168,3 +168,37 @@ async def clean_after_uneven_frames_while_off(dut):
     dut._log.info("keyed after uneven frames while off: codes %d .. %d from mid-scale",
                   x.min(), x.max())
     assert not x.any(), (x.min(), x.max())
+
+
+async def weak(dut, want):
+    """a signal of @want DAC steps: SSB's pauses are under one (its peak is
+    0.03 of full scale, 46 steps). Cut to 12 bits plainly it came out as a
+    square wave of one step, whatever its level: a floor near -35 dB, with
+    products beside it (#218). Dithered it keeps its level, and the rest is
+    noise spread over the whole band"""
+    f = 1.008e6                                 # FS / 64
+    x = await run(dut, lambda k: want / (GAIN * 2048) + 0j, 64 * 512, inc_of(f))
+    a, third = level(x, f), level(x, 3 * f)
+    dut._log.info("%.1f steps in: %.3f out, third harmonic %.3f, mean %.3f", want, a, third, x.mean())
+    assert abs(a - want) < 0.05, (want, a)
+    assert third < 0.05, (want, third)
+    assert abs(x.mean()) < 0.05, (want, x.mean())
+
+
+@cocotb.test()
+async def weak_under_a_step(dut):
+    await weak(dut, 0.3)
+
+
+@cocotb.test()
+async def weak_a_step_and_a_half(dut):
+    await weak(dut, 1.5)
+
+
+@cocotb.test()
+async def full_scale_does_not_wrap(dut):
+    # the dither is added before the cut: at the top it must stop, not wrap
+    x = await run(dut, lambda k: complex(1.0 - 2**-31, 0), 64 * 64, inc_of(1.008e6))
+    t = 2 * np.pi * np.arange(len(x)) / 64
+    a, b = 2 * np.mean(x * np.cos(t)), 2 * np.mean(x * np.sin(t))
+    assert np.abs(x - x.mean() - a * np.cos(t) - b * np.sin(t)).max() < 12, "a jump"
