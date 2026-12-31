@@ -580,14 +580,16 @@ static int write_chain(const uint8_t *data, uint32_t size, uint32_t *first, uint
 }
 
 /* Where @name83 is in directory @dir (0: the root), or the first free
- * slot. Past 4096 sectors, E_CHAIN (as walk). */
+ * slot; *@index -1 if it is not there and no slot is free (dir_grow makes
+ * one). Past 4096 sectors, E_CHAIN (as walk). */
 static int dir_slot(uint32_t dir, const char *n83, uint32_t *lba_out, int *index, int *found)
 {
     uint32_t cluster = dir ? dir : v.root_cluster;
     uint32_t lba = v.root_lba, left = dir ? 0 : v.root_sectors;
-    int have_free = 0, r;
+    int r;
 
     *found = 0;
+    *index = -1;
     for (uint32_t sectors = 0;; sectors++) {
         if (!left) {
             if (cluster < 2)
@@ -606,8 +608,7 @@ static int dir_slot(uint32_t dir, const char *n83, uint32_t *lba_out, int *index
             int k = 0;
 
             if (e[0] == 0 || e[0] == 0xE5) {
-                if (!have_free) {
-                    have_free = 1;
+                if (*index < 0) {
                     *lba_out = lba;
                     *index = i;
                 }
@@ -629,7 +630,56 @@ static int dir_slot(uint32_t dir, const char *n83, uint32_t *lba_out, int *index
         lba++;
         left--;
     }
-    return have_free ? 0 : E_DIRFULL;
+    return 0;
+}
+
+static uint8_t blank[512] __attribute__((aligned(4)));  /* never written to */
+
+/* Directory @dir (0: the root), with no free slot, made a cluster longer:
+ * *@lba_out its first sector, all free slots. E_DIRFULL if it cannot be:
+ * FAT16's root (its size is fixed), or 4096 sectors already, the most a
+ * directory can hold. The new cluster is zeroed, and marked as a chain's
+ * end on the card, before the directory's last one points at it: power
+ * lost before that leaves a lost cluster, after it a longer directory,
+ * never one that shows what the cluster held before. */
+static int dir_grow(uint32_t dir, uint32_t *lba_out)
+{
+    uint32_t last = dir ? dir : v.root_cluster, c, nx, sectors = v.spc;
+    int r;
+
+    if (!last)
+        return E_DIRFULL;
+    for (;; last = nx, sectors += v.spc) {
+        if (sectors > 4096)
+            return E_CHAIN;
+        if ((r = next(last, &nx)))
+            return r;
+        if (!nx)
+            break;
+    }
+    if ((r = fat_get(last, &nx)))
+        return r;
+    if (nx < (v.fat32 ? 0x0FFFFFF8u : 0xFFF8u))
+        return E_CHAIN;                 /* no end mark: a broken chain, left for a disk check */
+    if (sectors + v.spc > 4096)
+        return E_DIRFULL;
+    if ((r = alloc(0, &c)))
+        return r;
+    r = write_back();
+    for (uint32_t i = 0; i < v.spc && !r; i++)
+        r = write_run(cluster_lba(c) + i, 1, blank);
+    if (r || (r = fat_set(last, c))) {
+        if (free_chain(c))              /* (a failed write-back is kept, written later) */
+            log_write(LOG_WARN, "card", "a new cluster not freed; "
+                      "run a disk check (chkdsk /f, fsck.fat -a)");
+        write_back();
+        return r;
+    }
+    if ((r = write_back()))
+        return r;                       /* the link kept, written with the next: a longer directory */
+    free_count_hint();
+    *lba_out = cluster_lba(c);
+    return 0;
 }
 
 /* After the write of directory sector @lba, cached, failed: 1 if the card
@@ -651,9 +701,10 @@ static int entry_written(uint32_t lba)
 
 /* the entry of @name in @dir points at the chain from @first, @size bytes
  * long; the file's old chain, if any, is given back (E_NOTFREED if that
- * fails: the entry is written). The chain is freed if the entry cannot be
- * made. The entry's write failing is the error, the file as it was: the
- * change is dropped, not written later (as fat_delete's), so the sector
+ * fails: the entry is written). A full directory grows (dir_grow). The
+ * chain is freed if the entry cannot be made. The entry's write failing
+ * is the error, the file as it was: the change is dropped, not written
+ * later (as fat_delete's), so the sector
  * is first written of any change still waiting in it. The sector is read
  * back first: if the card has the entry after all, it is written; if it
  * cannot be read, the chain is kept (lost clusters, a W line), never
@@ -669,6 +720,11 @@ static int set_entry(uint32_t dir, const char *name, uint32_t first, uint32_t si
     name83(name, n83);
     if ((r = dir_slot(dir, n83, &lba, &index, &found)))
         goto fail;
+    if (index < 0) {
+        if ((r = dir_grow(dir, &lba)))
+            goto fail;
+        index = 0;
+    }
     /* read the directory sector again, the cached sector (the FAT's, or
      * this one with another call's change) written first */
     if ((r = write_back()) || (r = read_sector(lba)))
@@ -824,8 +880,9 @@ int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, 
         size = le32(e + 28);
         if (!first && size)
             return E_CHAIN;
-    } else if ((r = set_entry(dir, name, 0, 0, date, time))) {
-        return r;                       /* the name, empty, to append to */
+    } else if ((r = set_entry(dir, name, 0, 0, date, time)) ||     /* the name, empty, to append to */
+               (r = dir_slot(dir, n83, &lba, &index, &found))) {    /* in a grown directory, elsewhere */
+        return r;
     }
     if (!n)
         return 0;
@@ -962,7 +1019,6 @@ int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint
 int fat_mkdir_n(uint32_t dir, const char *name, uint32_t entries, uint16_t date, uint16_t time,
                 uint32_t *cluster)
 {
-    static uint8_t blank[512] __attribute__((aligned(4)));
     char n83[11];
     uint32_t c, lba, size, per = v.spc * 16, want, last, cl;
     int index, found, r;
@@ -975,6 +1031,11 @@ int fat_mkdir_n(uint32_t dir, const char *name, uint32_t entries, uint16_t date,
         return r;
     if (found)
         return E_UNUSABLE;              /* a file has the name */
+    if (index < 0) {                    /* @dir is full: a cluster more */
+        if ((r = dir_grow(dir, &lba)))
+            return r;
+        index = 0;
+    }
     want = per ? (entries + per - 1) / per : 1;
     if (want < 1)
         want = 1;

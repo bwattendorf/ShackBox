@@ -883,7 +883,7 @@ static void files_in_the_way(int fat32)
 }
 
 /* each folder made holds SDP_DIR_ENTRIES entries, even where a cluster is
- * 512 bytes (16 entries: fat.c does not grow a folder) */
+ * 512 bytes (16 entries) */
 static void room_in_folders(int fat32)
 {
     char name[13];

@@ -51,6 +51,10 @@ void host_card_all_write_fail(int on);
  * fail). -1, or host_card(): never. host_card_writes(): the writes since
  * the last call of either */
 void host_card_cut_after(long n);
+/* write @n from now (0 the next) fails, that one only, whichever sector it
+ * is; host_card_cut_after(), or host_card(): off. host_card_writes()
+ * counts from here. */
+void host_card_fail_one(long n);
 long host_card_writes(void);
 /* Every read fails (@on 1): a card pulled or gone bad mid-use, as the
  * simulator's "card readfail" asks. host_card(): off. */

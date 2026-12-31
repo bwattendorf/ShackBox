@@ -31,14 +31,15 @@ int fat_delete(uint32_t dir, const char *name);
  * sector written, so a power cut leaves the old name or the new. E_NOFILE
  * if there is no @from, E_UNUSABLE if a file @to is there already. */
 int fat_rename(uint32_t dir, const char *from, const char *to);
-/* Directory @name in @dir: made (one cluster; it holds what fits in it),
- * or found if there is one; its first cluster into *@cluster. E_UNUSABLE
- * if a file has the name. */
+/* Directory @name in @dir: made (one cluster), or found if there is one;
+ * its first cluster into *@cluster. E_UNUSABLE if a file has the name.
+ * A full directory grows by a cluster when a file or a folder is made in
+ * it; E_DIRFULL only for FAT16's root and at 65536 entries. */
 int fat_mkdir(uint32_t dir, const char *name, uint16_t date, uint16_t time, uint32_t *cluster);
 /* The same, but a new directory gets as many clusters (chained, zeroed)
  * as hold @entries entries ("." and ".." counted), FAT_MKDIR_MAX_CLUSTERS
  * at most, one at least: on a card of small clusters (512 bytes, 16
- * entries) a folder of many folders still fits. One found is as it is. */
+ * entries) a folder of many folders is in one piece. One found is as it is. */
 #define FAT_MKDIR_MAX_CLUSTERS 16
 int fat_mkdir_n(uint32_t dir, const char *name, uint32_t entries, uint16_t date, uint16_t time,
                 uint32_t *cluster);

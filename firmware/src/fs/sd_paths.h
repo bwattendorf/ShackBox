@@ -284,9 +284,8 @@
 #define SDP_BUG_FILE    "BUGRPT.TXT"
 #define SDP_HOME_ENTRIES 64             /* \SHACKBOX made to hold at least this many entries (fat_mkdir_n) */
 /* each other folder sdp_start makes: at least this many entries, as many
- * as FAT_MKDIR_MAX_CLUSTERS hold at most (256 where a cluster is 512 bytes;
- * fat.c does not grow a folder, so a folder of one such cluster would take
- * 14 pictures) */
+ * as FAT_MKDIR_MAX_CLUSTERS hold at most (256 where a cluster is 512
+ * bytes); past them fat.c grows the folder, a cluster at a time */
 #define SDP_DIR_ENTRIES 256
 #define SDP_D_MORSE     "MORSE"         /* morse_card.c: the Morse trainer's files (docs/MORSE.md) */
 #define MORSE_DIR       "MORSE"         /* ... its old place, \IC-705\MORSE (made only if the new one cannot be) */

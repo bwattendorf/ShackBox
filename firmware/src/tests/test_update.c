@@ -1245,6 +1245,45 @@ static void test_cuts(int fail_mode)
     free(start);
 }
 
+/* \IC-705\APPS full to its last entry (a folder a PC made is one cluster,
+ * and an update puts its apps beside those there): the update goes in,
+ * the folder's files stay, and a power cut at each write leaves the old
+ * release or the new one, as ever. Before, "card error -13" at every try. */
+static void test_full_folder(void)
+{
+    char p[UPD_PATH];
+    uint32_t d, size, clusters, bytes, c, n = 0;
+    int r = 0;
+
+    power_on();
+    no_faults();
+    fat_size(&clusters, &bytes);
+    CHECK_EQ(put_file("IC-705/APPS/U0.BIN", r1.data[0], 10), 0);
+    CHECK_EQ(look(0, "IC-705", 1, &d, &size), 0);
+    CHECK_EQ(look(d, "APPS", 1, &d, &size), 0);
+    CHECK_EQ(next(d, &c), 0);
+    CHECK_EQ(c, 0);                     /* one cluster */
+    for (n = 1; n < bytes / 32 - 2 && !r; n++) {
+        format(p, sizeof p, "IC-705/APPS/U%u.BIN", (unsigned)n);
+        r = put_file(p, r1.data[0], 10);
+    }
+    CHECK_EQ(r, 0);
+    CHECK_EQ(next(d, &c), 0);
+    CHECK_EQ(c, 0);                     /* still one, and full */
+    test_cuts(0);
+    power_on();
+    restarts = 0;
+    CHECK_EQ(install(&r2, 1, 0), 0);
+    CHECK_EQ(restarts, 1);
+    CHECK_EQ(which_set(&r1, &r2), 2);
+    CHECK(no_leftovers());
+    while (n--) {
+        format(p, sizeof p, "IC-705/APPS/U%u.BIN", (unsigned)n);
+        CHECK(holds(p, r1.data[0], 10));
+    }
+    CHECK(fsck());
+}
+
 /* a power cut at each write of a rollback R2 -> R1 */
 static void test_rollback_cuts(void)
 {
@@ -1925,6 +1964,8 @@ static void run_volume(const char *file, const char *mkfs, int kbytes, int full)
         test_console();
         memcpy(image, clean, image_size);
         test_cuts(0);
+        memcpy(image, clean, image_size);
+        test_full_folder();
         if (full) {
             memcpy(image, clean, image_size);
             test_cuts(1);
