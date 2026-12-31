@@ -166,6 +166,7 @@ struct chan {
     unsigned rx_size, tx_size;
     unsigned rx_head, rx_tail, tx_head, tx_tail;
     int tx_busy;                        /* a packet waits in the IN pipe's buffer */
+    int rx_due;                         /* a packet came (its BRDY is cleared) and is not fetched yet */
     int zlp_due;                        /* the last packet a full one: a zero-length one ends it */
     uint16_t line_state;
     uint8_t line_coding[7];
@@ -215,10 +216,16 @@ static int fifo_select(int n, int write)
     uint32_t t = ticks();
 
     CFIFOSEL = sel;
-    while ((CFIFOSEL & (ISEL | 0xF)) != (sel & (ISEL | 0xF)))
-        if (ms_since(t) > 5)
+    /* the time first, then the register: a task that took the CPU between
+     * the two would otherwise end the wait for something long there */
+    for (;;) {
+        int late = ms_since(t) > 5;
+
+        if ((CFIFOSEL & (ISEL | 0xF)) == (sel & (ISEL | 0xF)))
+            return 0;
+        if (late)
             return -1;
-    return 0;
+    }
 }
 
 static int fifo_ready(int timeout_ms)
@@ -226,9 +233,11 @@ static int fifo_ready(int timeout_ms)
     uint32_t t = ticks();
 
     for (;;) {
+        int late = ms_since(t) >= (uint32_t)timeout_ms;     /* first, as in fifo_select() */
+
         if (CFIFOCTR & FRDY)
             return 0;
-        if (ms_since(t) >= (uint32_t)timeout_ms)
+        if (late)
             return -1;
     }
 }
@@ -419,7 +428,7 @@ struct usb_note {
     uint8_t address, audio_alt;
     uint16_t con_line, civ_line;        /* DTR and RTS */
     uint8_t con_coding[7], civ_coding[7];
-    uint8_t busy;                       /* bit 0, 1: a packet waits in the IN pipe (console, CI-V) */
+    uint8_t busy;                       /* bit 0, 1: a packet waits in the IN pipe (console, CI-V); 2, 3: in the OUT pipe */
     uint8_t zlp;                        /* the same: a zero-length packet is due */
     uint32_t crc;                       /* CRC-32 of everything before it */
 };
@@ -449,6 +458,7 @@ static void chan_empty(struct chan *c)
     c->rx_head = c->rx_tail = c->tx_head = c->tx_tail = 0;
     c->zlp_due = 0;
     c->tx_busy = 0;
+    c->rx_due = 0;
 }
 
 static void pipes_on(void)
@@ -462,7 +472,7 @@ static void pipes_on(void)
     pipe_setup(PIPE_NOTE, TYPE_INT | DIR_IN | (EP_NOTE & 0xF), 0 << 10 | 4, 8, PID_NAK);
     BRDYSTS = (uint16_t)~(1u << con.pipe_out);
     BEMPSTS = (uint16_t)~(1u << PIPE_IN);
-    con.tx_busy = 0;
+    con.tx_busy = con.rx_due = 0;
     if (civ_on) {
         /* the CI-V port the same way: buffers 10 and 11 after the
          * console's; pipe 7's is number 5 (the interrupt pipes 6..9 have
@@ -472,7 +482,7 @@ static void pipes_on(void)
         pipe_setup(PIPE_NOTE2, TYPE_INT | DIR_IN | (USB_EP_NOTE2 & 0xF), 0 << 10 | 5, 8, PID_NAK);
         BRDYSTS = (uint16_t)~(1u << PIPE_OUT2);
         BEMPSTS = (uint16_t)~(1u << PIPE_IN2);
-        civ.tx_busy = 0;
+        civ.tx_busy = civ.rx_due = 0;
     }
     if (audio_on) {
         /* the audio's: isochronous IN, double-buffered 64-byte blocks
@@ -679,14 +689,25 @@ static void move_chan(struct chan *c)
 
     /* host to us: a packet is in when the pipe's BRDY is set (as the stock
      * firmware and Linux's renesas_usbhs wait for it); then FRDY comes a
-     * few microseconds after the pipe is selected */
-    while ((BRDYSTS & out) && c->rx_size - (c->rx_head - c->rx_tail) >= MAXP) {
+     * few microseconds after the pipe is selected. Not there in time: the
+     * packet stays due for the next turn. BRDY does not come again for it,
+     * and until it is fetched the PC can send nothing more. */
+    while ((c->rx_due || (BRDYSTS & out)) && c->rx_size - (c->rx_head - c->rx_tail) >= MAXP) {
         uint8_t p[MAXP];
         int n;
 
-        BRDYSTS = (uint16_t)~out;
-        if (fifo_select(c->pipe_out, 0) || fifo_ready(2))
+        if (!c->rx_due) {
+            BRDYSTS = (uint16_t)~out;
+            c->rx_due = 1;
+        }
+        if (fifo_select(c->pipe_out, 0) || fifo_ready(2)) {
+            if (c->rx_due == 1) {       /* counted once ("info") */
+                c->rx_due = 2;
+                stats.late++;
+            }
             break;
+        }
+        c->rx_due = 0;                  /* before the buffer is emptied: the next packet's BRDY is its own */
         n = fifo_get(p, MAXP);
         for (int i = 0; i < n; i++)
             c->rxq[c->rx_head++ & (c->rx_size - 1)] = p[i];
@@ -797,6 +818,8 @@ static int take_over(int any)
     }
     con.tx_busy = n.busy & 1;
     civ.tx_busy = n.busy >> 1 & 1;
+    con.rx_due = n.busy >> 2 & 1;
+    civ.rx_due = n.busy >> 3 & 1;
     con.zlp_due = n.zlp & 1;
     civ.zlp_due = n.zlp >> 1 & 1;
     audio_alt = n.audio_alt;
@@ -843,7 +866,7 @@ int usb_pass_on(void)
         n.con_coding[i] = con.line_coding[i];
         n.civ_coding[i] = civ.line_coding[i];
     }
-    n.busy = (uint8_t)((con.tx_busy != 0) | (civ.tx_busy != 0) << 1);
+    n.busy = (uint8_t)((con.tx_busy != 0) | (civ.tx_busy != 0) << 1 | (con.rx_due != 0) << 2 | (civ.rx_due != 0) << 3);
     n.zlp = (uint8_t)((con.zlp_due != 0) | (civ.zlp_due != 0) << 1);
     n.crc = NOTE_CRC(&n);
     *USB_NOTE = n;

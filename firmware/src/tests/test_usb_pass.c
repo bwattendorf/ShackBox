@@ -41,6 +41,65 @@ static void dcp_packets(void)
     CHECK_EQ(dcp_next(50), -1);
 }
 
+static void connected(int with_civ, int with_audio);
+static void new_program(int want_civ, int want_audio);
+
+/* A packet from the PC whose buffer was not ready in the time given it (the
+ * screen's task had the CPU just then): it is fetched on a later turn. Its
+ * flag comes once; forgotten with it, the pipe stays full and the PC can
+ * send nothing more until the radio is switched off [radio, 2026-12-30]. */
+static void late_packet(int with_civ)
+{
+    struct chan *c = with_civ ? &civ : &con;
+    uint16_t out;
+    uint8_t b[8];
+
+    connected(with_civ, 0);
+    out = (uint16_t)(1u << c->pipe_out);
+    CFIFOCTR = 0;
+    looks_left = -1;                    /* not ready, however long it waits */
+    BRDYSTS = out;
+    move_chan(c);
+    CHECK_EQ(chan_read(c, b, sizeof b), 0);
+    BRDYSTS = 0;                        /* the hardware says it once */
+    move_chan(c);                       /* still not */
+    CHECK_EQ(chan_read(c, b, sizeof b), 0);
+    CHECK_EQ(stats.late, 1);            /* one packet, however many turns */
+    CFIFOCTR = FRDY | 3;                /* now it is: three bytes */
+    move_chan(c);
+    CHECK_EQ(chan_read(c, b, sizeof b), 3);
+    BRDYSTS = 0;
+    move_chan(c);                       /* and once only */
+    CHECK_EQ(chan_read(c, b, sizeof b), 0);
+
+    /* the program changes with such a packet waiting: the next one gets it */
+    CFIFOCTR = 0;
+    BRDYSTS = out;
+    move_chan(c);
+    BRDYSTS = 0;
+    CHECK_EQ(usb_pass_on(), 1);
+    new_program(0, 0);
+    usb_init_between();                 /* BOOT.BIN */
+    CHECK_EQ(usb_pass_on(), 1);
+    new_program(with_civ, 0);
+    usb_init();
+    CHECK_EQ(stats.kept, 1);
+    CFIFOCTR = FRDY | 2;
+    move_chan(c);
+    CHECK_EQ(chan_read(c, b, sizeof b), 2);
+
+    /* a bus reset: nothing waits any more */
+    CFIFOCTR = 0;
+    BRDYSTS = out;
+    move_chan(c);
+    BRDYSTS = 0;
+    pipes_off();
+    CFIFOCTR = FRDY | 2;
+    move_chan(c);
+    CHECK_EQ(chan_read(c, b, sizeof b), 0);
+    CFIFOCTR = 0;
+}
+
 /* a program just started: its variables as the linker leaves them, the
  * hardware and the RAM note as they are */
 static void new_program(int want_civ, int want_audio)
@@ -96,6 +155,8 @@ static void check_afresh(void)
 int main(void)
 {
     dcp_packets();
+    late_packet(0);
+    late_packet(1);
     /* ShackBox to an app: BOOT.BIN between them, the PC sees nothing */
     connected(0, 0);
     con.tx_busy = 1;                    /* a packet the PC has not taken */

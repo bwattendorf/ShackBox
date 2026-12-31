@@ -291,6 +291,8 @@ static int cmd_info(int argc, char **argv)
     say("%s\n", cfg ? cfg->banner : "IC-705");
     say("USB address %u, %lu requests, %lu bus resets, %lu bytes in, %lu out\n",
         st->address, st->setups, st->resets, st->rx, st->tx);
+    if (st->late)
+        say("USB: %u packets were late and fetched on a later turn\n", (unsigned)st->late);
     say("card: %s\n", card_info);
     say("put: big BOOT.BIN, APP.BIN streamed (checked as they arrive)\n");  /* for ic705_update.py */
     say("put: " SDP_SAT_DIR "\\" SDP_SAT_TLE " and " SDP_SAT_DIR "\\" SDP_SAT_SATS

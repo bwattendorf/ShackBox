@@ -21,6 +21,7 @@ struct usb_stats {
     uint32_t resets, setups;    /* bus resets, control requests */
     uint8_t address;
     uint16_t timeouts;          /* control data stages the host did not finish */
+    uint16_t late;              /* packets from the PC fetched on a later turn: their buffer was not ready in time */
     uint32_t civ_rx, civ_tx;    /* the CI-V port's bytes received, sent */
     uint32_t audio_packets;     /* USB audio: packets with samples given to the PC */
     uint32_t audio_bytes;       /* ... their bytes */
