@@ -1624,10 +1624,11 @@ def main():
        and re.search(r"if \(first == MNR_PICK\) \{\s*plan_pick\(\);", menu) is not None,
        "menu: the owner's country chosen by a hand on the radio, asked first, from that row only")
     offer = body(guard, "tx_guard_region_offer")
-    ok(re.search(r"if \(radio_jp \|\| tx_enabled \|\| radio_plan != TXG_REGION_NARROW \|\| tx_guard_held\(\) != TXG_HOLD_NONE\)"
-                 r"\s*return -1;", offer) is not None
+    ok(re.search(r"^\{\s*if \(radio_jp \|\| tx_enabled \|\| tx_guard_held\(\) != TXG_HOLD_NONE\)\s*return -1;"
+                 r"\s*if \(radio_plan != TXG_REGION_NARROW && !tx_guard_plan_within\(r, radio_plan\)\)\s*return -1;",
+                 strip_comments(offer).strip()) is not None
        and re.search(r"^\{\s*if \(tx_guard_region_offer\(r\)\)\s*return -1;", body(guard, "tx_guard_choose_region").strip()) is not None,
-       "tx_guard_choose_region(): never a J radio, with Transmit ON, a known code or the region held")
+       "tx_guard_choose_region(): never a J radio, with Transmit ON or the region held, nor past a known code's plan")
     ok(re.search(r"if \(menu_ui_by_hand\(\)\)\s*m4_set\(tx_guard_4m_code\(\)\);", body(menu, "m4_yes")) is not None
        and len(re.findall(r"\bm4_set\((?!0\)|int )", menu)) == 1
        and re.search(r"else if \(!TX_GUARD_4M_CHECKED\)\s*menu_ui_note\([^;]*;\s*else if \(menu_ui_by_hand\(\)\)\s*"
