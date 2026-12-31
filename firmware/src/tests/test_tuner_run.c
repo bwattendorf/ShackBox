@@ -23,6 +23,8 @@ void radio_request(uint32_t hz, int mode) { requests++; if (!slow) { radio.hz = 
 int tx_guard_enabled(void) { return enabled; }
 int tx_guard_tune_begin(int p) { begun = p; return refuse ? TXG_LOCKED : TXG_OK; }
 void tx_guard_tune_end(void) { ends++; }
+static int on_src = TXG_SRC_TUNE;       /* whose transmission is on */
+int tx_guard_keyed_src(void) { return radio_tx.on ? on_src : -1; }
 
 /* @ms of the loop, 10 ms a turn; the page speaks if @page */
 static void turn(int ms, int page, int wants)
@@ -120,6 +122,24 @@ int main(void)
         CHECK_EQ(radio.mode, RADIO_USB);
         CHECK_EQ(tuner_run_busy(), 0);
     }
+    /* its carrier ended by itself and the operator's PTT keyed since: not
+     * cut, and the mode put back only once that is over */
+    ready(RADIO_USB);
+    tuner_run_start(20);
+    turn(300, 1, 1);
+    CHECK_EQ(radio_tx.on, 1);
+    on_src = TXG_SRC_MIC;
+    turn(100, 1, 0);
+    CHECK_EQ(radio_tx.on, 1);
+    CHECK_EQ(radio.mode, RADIO_CW);
+    turn(5000, 1, 0);
+    CHECK_EQ(radio_tx.on, 1);
+    CHECK_EQ(radio.mode, RADIO_CW);
+    radio_tx.on = 0;
+    turn(100, 1, 0);
+    CHECK_EQ(radio.mode, RADIO_USB);
+    CHECK_EQ(tuner_run_busy(), 0);
+    on_src = TXG_SRC_TUNE;
     /* let go before it began: nothing touched */
     ready(RADIO_USB);
     tuner_run_start(20);

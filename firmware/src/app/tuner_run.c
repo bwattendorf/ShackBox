@@ -59,9 +59,15 @@ static int since(uint32_t from, uint32_t ms)
     return xTaskGetTickCount() - from > pdMS_TO_TICKS(ms);
 }
 
+/* another's transmission is on: ours is over, and it is not ours to stop */
+static int others(void)
+{
+    return radio_tx.on && tx_guard_keyed_src() != TXG_SRC_TUNE;
+}
+
 static void let_go(void)
 {
-    if (r.keyed)
+    if (r.keyed && !others())
         radio_want_tx = 0;
     r.keyed = 0;
     r.since = xTaskGetTickCount();
@@ -107,8 +113,8 @@ void tuner_run_poll(void)
         }
         break;
     case R_OFF:                         /* off, our stop taken: the mode back */
-        if ((radio_tx.on || radio_want_tx >= 0) && !since(r.since, TUNER_RUN_OFF_MS))
-            break;
+        if (others() || ((radio_tx.on || radio_want_tx >= 0) && !since(r.since, TUNER_RUN_OFF_MS)))
+            break;                      /* nor is the mode changed under another's */
         tx_guard_tune_end();
         if (r.moved && radio.mode == RADIO_CW)
             radio_request(radio.hz, r.was);     /* another mode by now is the operator's: left */
