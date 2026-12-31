@@ -1,0 +1,23 @@
+# the CW page's coach with an uneven fist: a CQ with its gaps wrong, the call
+# taken, NEXT (sent by hand), what comes next, their answer with no K
+callme dstar Q0ABC
+wait 300
+callme off
+radio 14030000 CW
+ui open CW
+wait 500
+ui touch 442 146
+wait 300
+cwtext NNQ C Q TIE K1ABNN K1 ABC K1ABC K
+wait 3000
+shot cw_coach_1.png
+ui touch 88 237
+wait 300
+ui touch 325 237
+wait 300
+shot cw_coach_2.png
+cwtext Q0TTE DEK1ABC R UR 5C 5NN NAME BOB
+wait 2500
+shot cw_coach_3.png
+wait 12000
+shot cw_coach_4.png
