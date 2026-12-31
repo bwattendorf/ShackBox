@@ -21,6 +21,17 @@ int upd_working(void)
     return fake_updating;
 }
 
+static int fake_browsers, fake_clients;
+int web_browsers(void)
+{
+    return fake_browsers;
+}
+
+int wifi_clients(void)
+{
+    return fake_clients;
+}
+
 /* @t has @part in it */
 static int has(const char *t, const char *part)
 {
@@ -603,6 +614,57 @@ static void test_start(void)
     CHECK(apps_note() == apps_not_there);
 }
 
+/* somebody controls the radio over the network: an app is not started before
+ * a second START on it (#226) */
+static void test_remote(void)
+{
+    card_reset();
+    fake_carry = 0;
+    make(0, "XARA.BIN", "XARA", 3000, 0);
+    make(1, "JT9.BIN", "JT9", 3000, 0);
+    n_files = 2;
+    host_rtos_ticks = 500000;
+    for (int by = 0; by < 2; by++) {            /* a browser; a console or TCI client */
+        fake_browsers = !by;
+        fake_clients = by;
+        ran = 0;
+        apps_note();
+        CHECK_EQ(apps_asks("XARA.BIN"), 1);
+        CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
+        apps_card_poll();
+        CHECK_EQ(ran, 0);
+        CHECK(apps_note() == apps_ends_remote);
+        CHECK_EQ(apps_state(), APPS_LISTED);
+        /* another app: asked about too, and XARA's question is gone */
+        CHECK_EQ(apps_start("JT9.BIN", 7074000, 1, 69, 0), 0);
+        apps_card_poll();
+        CHECK_EQ(ran, 0);
+        CHECK(apps_note() == apps_ends_remote);
+        CHECK_EQ(apps_asks("XARA.BIN"), 1);
+        /* too late: asked again; in time: it goes, and the yes is spent */
+        host_rtos_ticks += APPS_SURE_MS;
+        CHECK_EQ(apps_start("JT9.BIN", 7074000, 1, 69, 0), 0);
+        apps_card_poll();
+        CHECK_EQ(ran, 0);
+        host_rtos_ticks += APPS_SURE_MS - 1;
+        CHECK_EQ(apps_asks("JT9.BIN"), 0);
+        CHECK_EQ(apps_start("JT9.BIN", 7074000, 1, 69, 0), 0);
+        apps_card_poll();
+        CHECK_EQ(ran, 1);
+        CHECK_EQ(apps_asks("JT9.BIN"), 1);
+        host_rtos_ticks += APPS_SURE_MS;
+    }
+    /* nobody there: at once */
+    fake_browsers = fake_clients = 0;
+    ran = 0;
+    apps_note();
+    CHECK_EQ(apps_asks("XARA.BIN"), 0);
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
+    apps_card_poll();
+    CHECK_EQ(ran, 1);
+    apps_note();
+}
+
 static void test_back(void)
 {
     struct handover h;
@@ -853,6 +915,7 @@ int main(void)
     test_made_by();
     test_there();
     test_start();
+    test_remote();
     test_back();
     test_launch_in();
     test_launch_out();

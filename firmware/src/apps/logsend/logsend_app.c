@@ -67,6 +67,7 @@ static int cmd_logsend(int argc, char **argv)
 
 static const struct remote_command commands[] = {
     { "logsend", "[link]", 0, "LOG SEND: how many certificates are loaded, and if sending is ON; \"link\" (USB only): is LoTW's server checked? Nothing is sent", cmd_logsend },
+    { "wifi", "", 0, "Wi-Fi's state (set it in ShackBox)", kit_wifi_cmd },
 };
 
 static const struct kit_page page = {

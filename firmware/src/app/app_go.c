@@ -98,6 +98,8 @@ void app_go_update(void)
         u.asked = 0;
         if (n == apps_not_there)
             lv_snprintf(t, sizeof t, tr(STR_APPS_NOT_INSTALLED), u.t->file);
+        else if (n == apps_ends_remote)
+            lv_snprintf(t, sizeof t, "%s", tr(STR_APPS_ENDS_REMOTE));
         else
             lv_snprintf(t, sizeof t, tr(STR_APPS_NOT_STARTED), u.t->file, n);
         lv_label_set_text(u.state, t);

@@ -2161,6 +2161,7 @@ APPS_NONE=Keine Apps auf der Karte. Am PC eine (XARA.BIN) in den APPS-Ordner in 
 APPS_PICK=Eine App antippen, dann START. EXIT in der App kehrt hierher zurück.
 APPS_STARTING=Starte %s...
 APPS_NOT_STARTED=%s nicht gestartet: %s
+APPS_ENDS_REMOTE=Das beendet die Fernsteuerung, bis die App am Gerät verlassen wird.\nNochmal START: öffnen
 APPS_NOT_INSTALLED=%s ist nicht installiert. Aus dem IC-705/APPS-Ordner der Version in denselben Ordner auf der Karte kopieren, dann START.
 APPS_NOT_INSTALLED_TILE=nicht installiert
 APPS_REFUSED=abgelehnt: %s

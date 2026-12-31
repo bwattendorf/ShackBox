@@ -655,6 +655,10 @@ int sim_command(char *line)
         fake_cw_text(line);
         return 0;
     }
+    if (same_text(argv[0], "rx") && argc == 1) {        /* where the receiver is, for the scripts' checks */
+        fprintf(stderr, "rx %lu\n", (unsigned long)radio.hz);
+        return 0;
+    }
     if (same_text(argv[0], "multi") && argc == 1) {    /* what the MULTI popup set, for test_sim_monitor.py */
         struct settings st;
 

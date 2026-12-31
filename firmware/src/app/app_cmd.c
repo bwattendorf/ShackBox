@@ -92,6 +92,9 @@ int cmd_app(int argc, char **argv)
     }
     if (!remote_may_leave("app"))
         return CMD_OK;
+    if (apps_asks(file))
+        say("somebody controls the radio over the network: %s ends that until it is left at the radio. "
+            "The same command again within 30 s starts it\n", file);
     if (apps_start_with(file, radio.hz, radio.mode, menu_nav_find(menu_ui_page(), &digi),
                         utc_clock_unix(), &in))
         fail("busy: an app is starting already");

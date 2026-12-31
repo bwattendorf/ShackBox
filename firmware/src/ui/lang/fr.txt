@@ -2154,6 +2154,7 @@ APPS_NONE=Pas d'apps sur la carte. Avec un PC, copiez-en une (XARA.BIN) dans le 
 APPS_PICK=Touchez une app, puis START. EXIT dans l'app revient ici.
 APPS_STARTING=Démarrage %s...
 APPS_NOT_STARTED=%s non démarrée : %s
+APPS_ENDS_REMOTE=Ceci coupe la commande à distance jusqu'à la sortie de l'app sur la radio.\nDÉBUT encore : ouvrir
 APPS_NOT_INSTALLED=%s n'est pas installé. Copiez-le depuis le dossier IC-705 / APPS de la version vers le même dossier de la carte, puis START.
 APPS_NOT_INSTALLED_TILE=non installé
 APPS_REFUSED=refusé : %s

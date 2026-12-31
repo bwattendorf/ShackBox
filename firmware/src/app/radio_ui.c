@@ -1149,6 +1149,7 @@ static int func_tiles[UI_FUNC_MAX], func_n;     /* the popup's tiles: F_* */
 static struct vfo_ab vfos;
 static int key_mic_vm(void);
 static int on_memory(void);
+static int memory_now(void);
 
 static int vfo_can(uint32_t hz, int mode)
 {
@@ -1609,6 +1610,14 @@ static void on_freq(lv_event_t *e)
             radio_ui_update();
         }
     }
+}
+
+/* "VFO A" touched: to a memory channel and back, as the microphone's V/M */
+static void on_vfo(lv_event_t *e)
+{
+    (void)e;
+    key_mic_vm();
+    radio_ui_update();
 }
 
 /* in "7.074.00", the index of the digit a tuning step of @step Hz moves
@@ -2449,6 +2458,9 @@ static void get(int bind, struct ui_value *v)
         } else if (cp_tune_channel()) {
             lv_snprintf(text, sizeof text, tr(STR_CP_ON), cp_tune_channel()->ch);
             v->text = text;
+        } else if (on_memory()) {
+            lv_snprintf(text, sizeof text, "M-CH %d", memory_now() + 1);
+            v->text = text;
         } else {
             v->text = vfos.on_b ? "VFO B" : "VFO A";
         }
@@ -2715,6 +2727,11 @@ static void setup_scope(void)
         lv_obj_set_ext_click_area(f, 6);
         lv_obj_add_event_cb(f, on_freq_line, LV_EVENT_SHORT_CLICKED, 0);
         lv_obj_add_event_cb(f, on_freq_line, LV_EVENT_LONG_PRESSED, 0);
+    }
+    if ((f = ui_layout_find("vfo"))) {
+        lv_obj_add_flag(f, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_ext_click_area(f, 8);
+        lv_obj_add_event_cb(f, on_vfo, LV_EVENT_SHORT_CLICKED, 0);
     }
     needle_panel = ui_layout_find("needle");
     ui_meter_on_hold = needle_toggle;
@@ -3091,6 +3108,11 @@ static struct mem_extra_vfo vm_vfo;
 static int on_memory(void)
 {
     return vm_state.on_mem;
+}
+
+static int memory_now(void)
+{
+    return vm_state.ch;
 }
 
 static int key_mic_vm(void)

@@ -2398,6 +2398,7 @@ enum str_id {
     STR_APPS_PICK,
     STR_APPS_STARTING,
     STR_APPS_NOT_STARTED,
+    STR_APPS_ENDS_REMOTE,
     STR_APPS_NOT_INSTALLED,
     STR_APPS_NOT_INSTALLED_TILE,
     STR_APPS_REFUSED,
@@ -4359,7 +4360,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3024
+#define STR_N_BASE 3025
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -6755,6 +6756,7 @@ enum str_id {
 #define STR_APPS_PICK_EN "Touch an app, then START. EXIT in the app comes back here."
 #define STR_APPS_STARTING_EN "Starting %s..."
 #define STR_APPS_NOT_STARTED_EN "%s not started: %s"
+#define STR_APPS_ENDS_REMOTE_EN "This ends the remote control until the app is left at the radio.\nSTART again: open it"
 #define STR_APPS_NOT_INSTALLED_EN "%s is not installed. Copy it from the release's IC-705 / APPS folder to the same folder on the card, then START."
 #define STR_APPS_NOT_INSTALLED_TILE_EN "not installed"
 #define STR_APPS_REFUSED_EN "refused: %s"
@@ -11106,6 +11108,7 @@ static const char *const lang_key_names[STR_N] = {
     "APPS_PICK",
     "APPS_STARTING",
     "APPS_NOT_STARTED",
+    "APPS_ENDS_REMOTE",
     "APPS_NOT_INSTALLED",
     "APPS_NOT_INSTALLED_TILE",
     "APPS_REFUSED",

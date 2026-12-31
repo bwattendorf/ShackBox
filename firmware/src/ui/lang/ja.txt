@@ -3063,6 +3063,7 @@ APPS_NONE=カードにアプリがありません。PCで IC-705 フォルダの
 APPS_PICK=アプリにタッチして 開始。アプリの EXIT でここに戻ります。
 APPS_STARTING=%s を開始中...
 APPS_NOT_STARTED=%s を開始できません: %s
+APPS_ENDS_REMOTE=無線機でアプリを終了するまで遠隔操作が切れます。\nもう一度「開始」で開きます
 APPS_NOT_INSTALLED=%s がカードにありません。PCで IC-705 フォルダの APPS にコピーして 開始。
 APPS_NOT_INSTALLED_TILE=カードになし
 APPS_REFUSED=使用不可: %s

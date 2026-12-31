@@ -1,0 +1,14 @@
+# "VFO A" touched (a tester's report): to the first stored memory channel and
+# back. Checked by tools/test_sim_vfo_touch.py.
+radio 14100000 USB
+wait 1500
+rx
+shot vfo_0.png
+ui touch 455 62
+wait 800
+rx
+shot vfo_1_mem.png
+ui touch 455 62
+wait 800
+rx
+shot vfo_2_back.png

@@ -1055,8 +1055,8 @@ none: Wi-Fi is not lost, and the sign is back when you leave the app.
 An app is a program of its own, so the radio's web page and network console
 are away while one runs. The radio itself stays on your Wi-Fi network: the
 connection is handed to the app and back, as the USB connection is, so back
-in ShackBox the page is there again without joining anew. (New in rc.3 and
-**PC-tested**: not yet tried on a radio.) If the network went away in the
+in ShackBox the page is there again without joining anew (checked on a radio
+with SAT and WEATHER, 2026-12-31: joined within 2 seconds). If the network went away in the
 meantime, or the Wi-Fi module does not answer, it is started afresh and joins
 in some 5 to 10 seconds; if it does not start then, it is tried again after
 30 seconds, and on, without a touch.
@@ -1148,6 +1148,8 @@ keys' rows too, **RESET** puts everything back. The settings are kept.
 
 - **A darker screen:** touch **-** beside **REF**. A higher **COLOR GAIN**
   makes signals stand out more from it.
+- **No white area:** set **TRACE** to LINE; the spectrum is then only a line.
+  COLOR changes the waterfall, not the spectrum.
 - **No orange line:** set **PEAK HOLD** to OFF here. SET > Display > Meter Peak
   Hold is a different setting: it is for the meters only.
 
@@ -1859,6 +1861,11 @@ radio, the way you would by hand -- it never keys up by itself (the
 transmit check still decides when PTT is pressed). The list shows a short
 tag for each channel's shift and tone (`-`, `+`, `T`, `TSQL`, `DCS`, `N`),
 `SPL` for split and `RPT` for a D-STAR repeater.
+
+**From the main screen:** touch **VFO A** (or VFO B) to go to a memory channel,
+the one used last or else the first stored; the label then says **M-CH** and its
+number. Touch it again to go back to the VFO. The microphone's V/M key does the
+same. Checked on a radio (2026-12-31).
 
 **Split and D-STAR in a memory.** WRITE with SPLIT on keeps the transmit
 frequency with the channel, if the radio could use it from there. Tuning to
@@ -3960,6 +3967,17 @@ section you opened it from. Nothing is written to the radio's flash. While a
 card app is open, the rest of ShackBox stops (FT8 decoding, the web page,
 the hotspot, APRS beacons), and none of what keys by itself runs when you
 come back: start it again by hand. Transmit is as you left it.
+
+**From a distance:** every card app ends the remote control (the web page, the
+network console, TCI) until it is left **at the radio**, also an app that uses
+Wi-Fi itself. While somebody is connected that way the radio does not open one
+at once: it says so, and **START** again within 30 seconds opens it.
+
+**Wi-Fi:** WEATHER, DX CLUSTER, WINLINK, WL GW, MESHCORE and LOG SEND join your
+network themselves. No other card app uses it: SAT reads its orbit data from
+the card (`\IC-705\SAT\TLE.TXT`; it does not download it), and PROP
+calculates on the radio. POTA, HOTSPOT and Online Update are ShackBox's own
+pages, not card apps.
 
 Each app below has its own section earlier in this chapter, where its
 controls and its receive history are described. The table is only a

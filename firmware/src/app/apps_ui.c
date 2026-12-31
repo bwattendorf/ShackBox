@@ -235,7 +235,9 @@ void apps_ui_update(void)
     if (!u.built)
         return;
     note = apps_note();
-    if (note[0]) {
+    if (note == apps_ends_remote) {     /* a question: the pick stays for START's yes */
+        lv_label_set_text(u.head, tr(STR_APPS_ENDS_REMOTE));
+    } else if (note[0]) {
         char t[96];
 
         lv_snprintf(t, sizeof t, tr(STR_APPS_NOT_STARTED), u.pick >= 0 ? u.list[u.pick].file : "",

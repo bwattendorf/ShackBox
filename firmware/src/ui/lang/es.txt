@@ -2154,6 +2154,7 @@ APPS_NONE=Sin apps en la tarjeta. Con un PC, copie una (XARA.BIN) en la carpeta 
 APPS_PICK=Toque una app, luego START. EXIT en la app vuelve aquí.
 APPS_STARTING=Iniciando %s...
 APPS_NOT_STARTED=%s no iniciada: %s
+APPS_ENDS_REMOTE=Esto corta el control remoto hasta salir de la app en la radio.\nINICIO otra vez: abrirla
 APPS_NOT_INSTALLED=%s no está instalado. Cópielo desde la carpeta IC-705 / APPS de la versión a la misma carpeta de la tarjeta y pulse START.
 APPS_NOT_INSTALLED_TILE=no instalado
 APPS_REFUSED=rechazado: %s

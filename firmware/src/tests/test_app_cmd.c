@@ -13,6 +13,12 @@ int apps_state(void) { return APPS_IDLE; }
 int apps_list(struct apps_entry *out, int max) { return 0; }
 void apps_scan(void) { }
 static int started, may = 1;
+int apps_asks(const char *file)          /* nobody controls it over the network here */
+{
+    (void)file;
+    return 0;
+}
+
 int apps_start_with(const char *file, uint32_t hz, int mode, int page, uint32_t utc, const struct launch_in *in)
 {
     started++;

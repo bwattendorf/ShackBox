@@ -19,6 +19,8 @@
 #include "sd_paths.h"
 #include "tx_enable.h"
 #include "update.h"
+#include "web.h"
+#include "wifi.h"
 
 #undef LOG_TAG
 #define LOG_TAG "apps"
@@ -40,6 +42,8 @@ static struct {
     uint32_t utc, utc_ms;               /* START's time (0 not known), and when it was asked, task ms */
     struct launch_in in;                /* what to tell the app */
     const char *note;                   /* START's refusal, for the gui */
+    char sure[APP_FILE_MAX + 1];        /* apps_ends_remote was said of this file, */
+    uint32_t sure_ms;                   /* then, task ms; "" no */
 } s;
 
 static struct handover back;
@@ -193,6 +197,30 @@ const char *apps_note(void)
 
 const char apps_not_there[] = "not on the card now";
 
+const char apps_ends_remote[] = "it ends the remote control (START again: yes)";
+
+int apps_asks(const char *file)
+{
+    uint32_t now = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+    int told;
+
+    if (!web_browsers() && !wifi_clients())
+        return 0;
+    taskENTER_CRITICAL();
+    told = s.sure[0] && !strcmp(s.sure, file) && now - s.sure_ms < APPS_SURE_MS;
+    taskEXIT_CRITICAL();
+    return !told;
+}
+
+/* the remote task: @file asked about (or, with "", nothing) */
+static void sure_set(const char *file)
+{
+    taskENTER_CRITICAL();
+    memcpy(s.sure, file, strlen(file) + 1);
+    s.sure_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+    taskEXIT_CRITICAL();
+}
+
 const char *apps_check(uint32_t dir, const char *file, uint32_t size, struct apps_entry *e)
 {
     struct app_info info;
@@ -340,6 +368,12 @@ static void go(void)
         why = apps_check(dir, file, size, &e);  /* again: the card may have changed */
     if (!why && fat_find_in(ic705_dir, SDP_BOOT, 0, &cl, &size))
         why = SDP_BOOT " is not on the card";   /* before anything is stopped */
+    if (!why && apps_asks(file)) {
+        sure_set(file);
+        why = apps_ends_remote;
+    } else {
+        sure_set("");                   /* a yes counts once */
+    }
     if (!why && handover_put(HANDOVER, s.hz, s.mode + 1, s.page, file,
                              s.utc ? s.utc + ((uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS) - s.utc_ms) / 1000
                                    : 0))

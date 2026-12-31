@@ -57,6 +57,14 @@ int apps_start_with(const char *file, uint32_t hz, int mode, int page, uint32_t 
 /* gui task: the last START's refusal, once ("" none); apps_not_there: the
  * file is not in the folder */
 extern const char apps_not_there[];
+/* the same, the first time an app is asked for while somebody controls the
+ * radio over the network (the web page, the network console, TCI): no card
+ * app has those, so it would end that until it is left at the radio (#226).
+ * START on the same file again within APPS_SURE_MS is the yes. */
+#define APPS_SURE_MS 30000
+extern const char apps_ends_remote[];
+/* any task: 1 if START on @file now would be answered so */
+int apps_asks(const char *file);
 const char *apps_note(void);
 /* the remote task, every turn */
 void apps_card_poll(void);
