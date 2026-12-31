@@ -19,6 +19,7 @@
 #include "tcp_stream.h"
 #include "wx.h"
 #include "wx_fetch.h"
+#include "wx_radar_ui.h"
 #include "wx_ui.h"
 
 #define LIST_X   2
@@ -38,6 +39,7 @@ static struct {
     uint8_t *buf;                       /* WEATHER.BIN's: the page's memory while it is read; 0 none */
     uint8_t *rec;                       /* the cache record being written to WEATHER.BIN; 0 none */
     void *w;                            /* the library's weather state: lent while the page is open; 0 none */
+    int top;
     int built, src, why_file, dirty, joined;
     struct wx_fetch f;                  /* the fetch over Wi-Fi (wx_fetch.h) */
     char plan_text[200];
@@ -151,6 +153,14 @@ static void on_unit(lv_event_t *e)
     u.dirty = 1;
 }
 
+/* RADAR: the radar view, over the page */
+static void on_radar(lv_event_t *e)
+{
+    (void)e;
+    if (wx_radar_ui_open(u.root, u.top))
+        lv_label_set_text(u.why, HEAP_NO_ROOM);
+}
+
 static lv_obj_t *clipped(lv_obj_t *parent, int x, int y, int w, const lv_font_t *f, uint32_t colour)
 {
     lv_obj_t *l = ui_text(parent, f, colour, "");
@@ -187,6 +197,7 @@ void wx_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     memset(&u, 0, sizeof u);
     u.root = root;
     u.exit = exit;
+    u.top = top;
     settings_get(&s);
     if (!lend_state())                  /* no room: every line empty, the reason said */
         sbx_wx_set_units_in(u.w, wx_units_of(s.wx_units));
@@ -213,6 +224,8 @@ void wx_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_label_set_text(u.credit, tr(STR_WX_CREDIT));
     for (int q = 0; q < WX_QUANTITIES; q++)
         key(top + 4 + q * 38, 36, on_unit, tr_id(names[q]), q);
+    lv_obj_center(ui_text(key(top + 4 + WX_QUANTITIES * 38, 27, on_radar, 0, 0), &ui_font_semi_12, UI_CYAN,
+                          tr(STR_WX_RADAR)));
     ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0));
     wx_fetch_init(&u.f);
     u.built = 1;
@@ -367,12 +380,14 @@ void wx_ui_update(void)
         uint32_t t = utc_now();
         int busy = wx_fetch_busy(&u.f);
 
-        if (wx_fetch_step(&u.f, u.w, t, now_ms(), u.src != SRC_READING && u.joined && t) ||
+        if (wx_fetch_step(&u.f, u.w, t, now_ms(), u.src != SRC_READING && u.joined && t &&
+                          !wx_radar_ui_is_open()) ||
             busy != wx_fetch_busy(&u.f))
             u.dirty = 1;
         if (u.src == SRC_NONE && u.f.fetched)
             u.src = SRC_LIVE;           /* live data: the card's "No WEATHER.BIN" no longer said */
         save();
+        wx_radar_ui_update(!wx_fetch_busy(&u.f), u.joined, t);     /* one connection: the forecast's first */
     }
     if (u.dirty) {
         u.dirty = 0;
@@ -388,6 +403,7 @@ void wx_ui_closed(void)
         return;
     u.built = 0;
     u.root = 0;
+    wx_radar_ui_gone();                 /* its fetch let go, before this page's own */
     give_back();                        /* a read or write under way let go, its buffer back */
     if (u.rec)
         vPortFree(u.rec);
@@ -402,4 +418,5 @@ void wx_ui_say(void)
 
     say("WEATHER: Wi-Fi %s, %lu answers taken; last asked for: %s\n", u.joined ? "joined" : "not joined",
         (unsigned long)f->fetched, f->last_res ? wx_res_name(f->last_res) : "nothing yet");
+    wx_radar_ui_say();
 }

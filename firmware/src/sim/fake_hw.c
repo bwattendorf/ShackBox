@@ -653,7 +653,7 @@ int wifi_clients(void)
 void wifi_set_on(int on)
 {
     wifi.on = !!on;
-    wifi.state = on ? WIFI_NO_SSID : WIFI_OFF;
+    wifi.state = !on ? WIFI_OFF : getenv("SIM_ANSWER") ? WIFI_CONNECTED : WIFI_NO_SSID;
     lib_strcpy(wifi.msg, on ? "simulator: no network" : "");
     wifi.changes++;
 }
@@ -841,12 +841,17 @@ const char *tcp_client_name(enum tcp_client_state s)
 /* drivers/usb.c: no PC on the simulator's USB, so no program has CI-V open (drivers/mod_in.c asks) */
 int usb_civ_dtr(void) { return 0; }
 
-/* tcp_stream (Winlink): never a network in the simulator */
+/* tcp_stream (Winlink): never a network in the simulator. SIM_ANSWER names
+ * a file: every connection opens and answers with its bytes, whatever is
+ * asked (WEATHER's radar picture) */
 static enum tcp_stream_state stream_st;
+static FILE *stream_answer;
 
 int tcp_stream_open(const char *host, uint16_t port, int secure, uint32_t utc)
 {
     stream_st = TCPS_NO_NET;
+    if (getenv("SIM_ANSWER") && (stream_answer = fopen(getenv("SIM_ANSWER"), "rb")))
+        stream_st = TCPS_OPEN;
     return 0;
 }
 
@@ -878,7 +883,7 @@ const char *tcp_stream_cert_say(int err) { return ""; }
 
 int tcp_stream_checked(void)
 {
-    return 0;                           /* the simulator never opens one */
+    return stream_answer != 0;          /* SIM_ANSWER's; no other opens */
 }
 
 enum tcp_stream_state tcp_stream_state(int *err)
@@ -888,10 +893,23 @@ enum tcp_stream_state tcp_stream_state(int *err)
     return stream_st;
 }
 
-int tcp_stream_write(const uint8_t *data, int n) { return 0; }
-int tcp_stream_read(uint8_t *out, int cap) { return 0; }
+int tcp_stream_write(const uint8_t *data, int n) { return stream_answer ? n : 0; }
+int tcp_stream_read(uint8_t *out, int cap)
+{
+    int n = stream_answer ? (int)fread(out, 1, (size_t)(cap < 700 ? cap : 700), stream_answer) : 0;
+
+    if (stream_answer && !n)
+        stream_st = TCPS_CLOSED;        /* all of it sent */
+    return n;
+}
 int tcp_stream_unsent(void) { return 0; }
-void tcp_stream_close(void) { stream_st = TCPS_IDLE; }
+void tcp_stream_close(void)
+{
+    if (stream_answer)
+        fclose(stream_answer);
+    stream_answer = 0;
+    stream_st = TCPS_IDLE;
+}
 
 const char *tcp_stream_name(enum tcp_stream_state s)
 {

@@ -991,6 +991,9 @@ export TEST_SRC_wifi_roots := lib/launch.c lib/launch_cp.c -DWIFI_ROOTS_EMBED -I
 TESTS += tls_roots
 export TEST_SRC_tls_roots := lib/launch.c lib/launch_cp.c -DWIFI_ROOTS_EMBED -Iwifi -Iwifi/port -I$(SIMPLELINK)
 export TEST_SRC_wx_fetch := -Iwifi apps/weather/wx.c
+# test_wx_radar: WEATHER's radar picture, asked for and unpacked (apps/weather/wx_radar.c)
+TESTS += wx_radar
+export TEST_SRC_wx_radar := app/inflate.c app/maiden.c
 # test_upd_net: the online update's Wi-Fi transport (app/upd_net.c and
 # app/https_get.c, included by the test) on a fake module and server
 TESTS += upd_net

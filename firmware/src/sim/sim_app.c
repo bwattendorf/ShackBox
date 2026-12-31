@@ -71,8 +71,13 @@ void gps_init(void) { }                 /* the made-up GPS runs already (sim_com
 void play_poll(void) { }                /* the sound's ring: fake_radio.c's clock */
 void radio_key_poll(void) { }           /* no paddle */
 
-/* apps/kit/kit_wifi.c on the made-up Wi-Fi (fake_hw.c: off) */
-void kit_wifi_start(void) { }
+/* apps/kit/kit_wifi.c on the made-up Wi-Fi (fake_hw.c: off, but with
+ * SIM_ANSWER, a file its connections answer with) */
+void kit_wifi_start(void)
+{
+    if (getenv("SIM_ANSWER"))
+        wifi_set_on(1);
+}
 void kit_wifi_card(void) { }
 void kit_wifi_leave(void) { }
 void kit_wifi_off(void) { }

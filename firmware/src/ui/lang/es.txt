@@ -294,9 +294,10 @@ NAV_DIGI_TILE_VMEM=MEM. VOZ
 NAV_REGION_JAPAN_LOCKED=Japón (bloqueado)
 NAV_REGION_TX_BAND_PLAN_LOCKED=Plan de banda TX: bloqueado\nun equipo J conserva el de Japón
 NAV_REGION_JAPAN=Japón
+NAV_REGION_CANADA=Canadá
 NAV_REGION_EU=UE (CEPT)
 NAV_REGION_NARROW=El más estrecho
-NAV_REGION_US_FROM_THE_USB=Planes más amplios: solo\nconsola USB: tx region us|uk|eu|jp
+NAV_REGION_US_FROM_THE_USB=Planes más amplios: solo\nconsola USB: tx region us|ca|uk|eu|jp
 
 # src/app/radio_ui.c
 RADIO_SWR_3_2_POWER=SWR 3.2: potencia reducida
@@ -547,7 +548,7 @@ SETUP_WHY_JAPAN=Un equipo J: el plan de Japón, bloqueado
 SETUP_WHY_CHOSEN=Su elección, guardada en los ajustes
 SETUP_WHY_UNKNOWN=Código del equipo aún desconocido: el plan más estrecho
 SETUP_WHY_CODE=Desde el propio código de destino del equipo
-SETUP_PLAN_TEXT=MÁS ESTRECHO elige un plan menor (el de su país, si es más estrecho). Más amplio solo por USB, con Transmisión OFF: tx region us|uk|eu|jp.
+SETUP_PLAN_TEXT=MÁS ESTRECHO elige un plan menor (el de su país, si es más estrecho). Más amplio solo por USB, con Transmisión OFF: tx region us|ca|uk|eu|jp.
 SETUP_NARROWER=MÁS ESTRECHO
 SETUP_NARROWED=Plan de banda: %s
 SETUP_WIFI=Wi-Fi
@@ -2276,6 +2277,17 @@ WX_DONE_OUTSIDE=no es un lugar de NWS (solo EE.UU.)
 WX_DONE_NO_ANSWER=sin respuesta
 WX_NEED_WIFI=La obtención espera a la conexión Wi-Fi y la hora GPS
 WX_ALERT_MORE=%s (+%d más): %s
+WX_RADAR=RADAR
+WX_RADAR_NEARER=CERCA
+WX_RADAR_WIDER=LEJOS
+WX_RADAR_CREDIT=Radar: NOAA/NWS
+WX_RADAR_AT=Radar a las %02d:%02d UTC
+WX_RADAR_GETTING=Obteniendo el radar ...
+WX_RADAR_US_ONLY=El radar cubre solo EE. UU.
+WX_RADAR_NO_PLACE=Sin posición: GPS o su locator (My Station)
+WX_RADAR_NO_WIFI=Wi-Fi no conectada
+WX_RADAR_UNCHECKED=No se pudo comprobar el servidor del radar
+WX_RADAR_FAILED=Sin imagen de radar: se reintentará
 
 # the LOOKUP popup (app/lookup_ui.c, docs/LOOKUPS.md): the card's cached lookups only
 LOOKUP_TITLE=BUSCAR %s

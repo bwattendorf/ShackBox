@@ -477,6 +477,7 @@ enum str_id {
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
     STR_NAV_REGION_JAPAN,
+    STR_NAV_REGION_CANADA,
     STR_NAV_REGION_UK,
     STR_NAV_REGION_EU,
     STR_NAV_REGION_NARROW,
@@ -3610,6 +3611,17 @@ enum str_id {
     STR_WX_DONE_NO_ANSWER,
     STR_WX_NEED_WIFI,
     STR_WX_ALERT_MORE,
+    STR_WX_RADAR,
+    STR_WX_RADAR_NEARER,
+    STR_WX_RADAR_WIDER,
+    STR_WX_RADAR_CREDIT,
+    STR_WX_RADAR_AT,
+    STR_WX_RADAR_GETTING,
+    STR_WX_RADAR_US_ONLY,
+    STR_WX_RADAR_NO_PLACE,
+    STR_WX_RADAR_NO_WIFI,
+    STR_WX_RADAR_UNCHECKED,
+    STR_WX_RADAR_FAILED,
     STR_MORSE_TAB_BOOK,
     STR_MORSE_PLAY,
     STR_MORSE_PAUSE,
@@ -4335,7 +4347,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3012
+#define STR_N_BASE 3013
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4810,10 +4822,11 @@ enum str_id {
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
 #define STR_NAV_REGION_JAPAN_EN "Japan"
+#define STR_NAV_REGION_CANADA_EN "Canada"
 #define STR_NAV_REGION_UK_EN "UK"
 #define STR_NAV_REGION_EU_EN "EU (CEPT)"
 #define STR_NAV_REGION_NARROW_EN "Narrowest"
-#define STR_NAV_REGION_US_FROM_THE_USB_EN "Wider plans: USB console\nonly: tx region us|uk|eu|jp"
+#define STR_NAV_REGION_US_FROM_THE_USB_EN "Wider plans: USB console\nonly: tx region us|ca|uk|eu|jp"
 #define STR_RADIO_P_AMP1_EN "P.AMP1"
 #define STR_RADIO_P_AMP2_EN "P.AMP2"
 #define STR_RADIO_OFF_EN "OFF"
@@ -5152,7 +5165,7 @@ enum str_id {
 #define STR_SETUP_WHY_CHOSEN_EN "Your choice, kept in the settings"
 #define STR_SETUP_WHY_UNKNOWN_EN "Radio's code not known yet: the narrowest plan"
 #define STR_SETUP_WHY_CODE_EN "From the radio's own destination code"
-#define STR_SETUP_PLAN_TEXT_EN "NARROWER picks a smaller plan (your country's, if it is narrower). Wider only over USB, with Transmit OFF: tx region us|uk|eu|jp."
+#define STR_SETUP_PLAN_TEXT_EN "NARROWER picks a smaller plan (your country's, if it is narrower). Wider only over USB, with Transmit OFF: tx region us|ca|uk|eu|jp."
 #define STR_SETUP_NARROWER_EN "NARROWER"
 #define STR_SETUP_NARROWED_EN "Band plan: %s"
 #define STR_SETUP_WIFI_EN "Wi-Fi"
@@ -7943,6 +7956,17 @@ enum str_id {
 #define STR_WX_DONE_NO_ANSWER_EN "no answer"
 #define STR_WX_NEED_WIFI_EN "Fetching waits for Wi-Fi joined and the GPS time"
 #define STR_WX_ALERT_MORE_EN "%s (+%d more): %s"
+#define STR_WX_RADAR_EN "RADAR"
+#define STR_WX_RADAR_NEARER_EN "NEARER"
+#define STR_WX_RADAR_WIDER_EN "WIDER"
+#define STR_WX_RADAR_CREDIT_EN "Radar: NOAA/NWS"
+#define STR_WX_RADAR_AT_EN "Radar at %02d:%02d UTC"
+#define STR_WX_RADAR_GETTING_EN "Getting the radar picture ..."
+#define STR_WX_RADAR_US_ONLY_EN "The radar covers the US only"
+#define STR_WX_RADAR_NO_PLACE_EN "No position: GPS or your grid (My Station)"
+#define STR_WX_RADAR_NO_WIFI_EN "Wi-Fi is not joined"
+#define STR_WX_RADAR_UNCHECKED_EN "The radar server could not be checked"
+#define STR_WX_RADAR_FAILED_EN "No radar picture: trying again"
 #define STR_MORSE_TAB_BOOK_EN "BOOK"
 #define STR_MORSE_PLAY_EN "PLAY"
 #define STR_MORSE_PAUSE_EN "PAUSE"
@@ -9137,6 +9161,7 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
     "NAV_REGION_JAPAN",
+    "NAV_REGION_CANADA",
     "NAV_REGION_UK",
     "NAV_REGION_EU",
     "NAV_REGION_NARROW",
@@ -12270,6 +12295,17 @@ static const char *const lang_key_names[STR_N] = {
     "WX_DONE_NO_ANSWER",
     "WX_NEED_WIFI",
     "WX_ALERT_MORE",
+    "WX_RADAR",
+    "WX_RADAR_NEARER",
+    "WX_RADAR_WIDER",
+    "WX_RADAR_CREDIT",
+    "WX_RADAR_AT",
+    "WX_RADAR_GETTING",
+    "WX_RADAR_US_ONLY",
+    "WX_RADAR_NO_PLACE",
+    "WX_RADAR_NO_WIFI",
+    "WX_RADAR_UNCHECKED",
+    "WX_RADAR_FAILED",
     "MORSE_TAB_BOOK",
     "MORSE_PLAY",
     "MORSE_PAUSE",
