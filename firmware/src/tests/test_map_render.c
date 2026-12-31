@@ -7,6 +7,8 @@
  * so the reads feed the watchdog, are few, and the drawing is not repeated
  * every 2 s with nothing changed. The view waits for the first GPS fix. */
 #include "host.h"
+#define APP_KIT_H                       /* its one call here: the rest wants LVGL */
+void app_kit_waiting(void);
 #define LIB_H                           /* lib.h is the radio's C library: the host has its own */
 int format(char *out, int size, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 #include "fat.h"
@@ -103,7 +105,7 @@ uint32_t sbx_map_distance_m(int32_t lat1_e6, int32_t lon1_e6, int32_t lat2_e6, i
 uint16_t sbx_map_bearing_deg(int32_t lat1_e6, int32_t lon1_e6, int32_t lat2_e6, int32_t lon2_e6) { return 0; }
 int wst_fade(const struct wst *s, uint32_t now_s) { return 0; }
 #pragma GCC diagnostic pop
-void watchdog_feed(void) { feeds++; }
+void app_kit_waiting(void) { feeds++; }
 
 int main(void)
 {

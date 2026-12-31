@@ -2,12 +2,12 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include <string.h>
+#include "app_kit.h"
 #include "fat.h"
 #include "map_draw.h"
 #include "map_render.h"
 #include "lib.h"
 #include "sd_paths.h"
-#include "watchdog.h"
 #include "shackbox_map.h"
 #include "shackbox_mapfile.h"
 #include "world_st.h"
@@ -79,7 +79,7 @@ static uint32_t src_read(void *ctx, uint32_t off, uint8_t *buf, uint32_t n)
             have = m->size - sec;
         if (have <= within || fat_read_at(&m->reader, sec, part, have))
             break;
-        watchdog_feed();                /* a wide view reads for seconds; it ends with its tiles */
+        app_kit_waiting();              /* a wide view reads for seconds; it ends with its tiles */
         take = have - within;
         if (take > n)
             take = n;
