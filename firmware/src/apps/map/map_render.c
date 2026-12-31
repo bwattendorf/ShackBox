@@ -7,6 +7,7 @@
 #include "map_render.h"
 #include "lib.h"
 #include "sd_paths.h"
+#include "watchdog.h"
 #include "shackbox_map.h"
 #include "shackbox_mapfile.h"
 #include "world_st.h"
@@ -24,17 +25,15 @@ struct mapf {
     char name[13];
     uint32_t cluster, size;
     struct fat_reader reader;
-    uint8_t sector[512];
 };
 
 static uint16_t fb[MAP_W * MAP_H];
 static uint8_t work[MAP_WORK] __attribute__((aligned(4)));
+static uint8_t part[4096] __attribute__((aligned(32)));     /* what the card gives in one read */
 
 static struct mapf meta[MAP_FILES];
 static struct sbx_mapinfo2 infos[MAP_FILES];
 static int n_files;
-static int verified[MAP_FILES];
-static int verify_next;                 /* the next file to check in the background */
 
 static const struct wst_list *stations;
 static int32_t me_lat, me_lon;
@@ -42,6 +41,7 @@ static int me_have;
 
 /* the window, mirrored here (the Rust library holds the one window) */
 static int have_view;
+static int view_waits;                  /* made with no place known: ours when it comes, unless moved */
 
 /* the GUI's intents, applied by the poll */
 static volatile int in_pan_dx, in_pan_dy, in_zoom, in_recentre, in_focus;
@@ -60,20 +60,30 @@ static uint32_t src_size(void *ctx)
     return ((struct mapf *)ctx)->size;
 }
 
+/* A map is up to tens of megabytes: only the tiles drawn are read (each is
+ * checked as it is), never the whole file in one go: in this task that took
+ * longer than the watchdog waits (rtos/watchdog.c). */
 static uint32_t src_read(void *ctx, uint32_t off, uint8_t *buf, uint32_t n)
 {
     struct mapf *m = ctx;
     uint32_t done = 0;
 
     while (n) {
-        uint32_t sec = off & ~511u, within = off - sec, take;
+        uint32_t sec = off & ~511u, within = off - sec, take, have = sizeof part;
 
-        if (fat_read_at(&m->reader, sec, m->sector, 512))
+        if (sec >= m->size)
             break;
-        take = 512 - within;
+        if (have > within + n)
+            have = within + n;          /* fat_read_at rounds it up to whole sectors */
+        if (have > m->size - sec)
+            have = m->size - sec;
+        if (have <= within || fat_read_at(&m->reader, sec, part, have))
+            break;
+        watchdog_feed();                /* a wide view reads for seconds; it ends with its tiles */
+        take = have - within;
         if (take > n)
             take = n;
-        memcpy(buf + done, m->sector + within, take);
+        memcpy(buf + done, part + within, take);
         done += take;
         off += take;
         n -= take;
@@ -123,8 +133,6 @@ int map_render_scan_files(void)
 
     n_files = 0;
     memset(infos, 0, sizeof infos);
-    memset(verified, 0, sizeof verified);
-    verify_next = 0;
     sdp_each(SDP_MAPS, scan_cb, &s);
     for (int i = 0; i < s.n; i++) {
         uint32_t dir, cluster, size;
@@ -297,7 +305,7 @@ void map_render_init(void)
     struct map_fb f = { fb, MAP_W, MAP_H };
 
     memset(&pub, 0, sizeof pub);
-    n_files = me_have = have_view = 0;
+    n_files = me_have = have_view = view_waits = 0;
     focus_call[0] = 0;
     stations = 0;
     in_pan_dx = in_pan_dy = in_zoom = in_recentre = in_focus = 0;
@@ -348,8 +356,9 @@ void map_render_focus(int delta)
 
 static void ensure_view(void)
 {
-    if (have_view)
+    if (have_view && !(view_waits && me_have))
         return;
+    view_waits = !me_have;
     if (me_have)
         sbx_map_set_view(me_lat, me_lon, DEF_MPP, MAP_W, MAP_H);
     else
@@ -368,7 +377,8 @@ void map_render_poll(uint32_t now_s)
 
     static int32_t last_lat, last_lon;
     static int last_have, rendered;
-    static uint32_t last_seq, last_s;
+    static uint32_t last_seq, last_s, took_s;       /* the last drawing: when it ended, how long */
+    TickType_t t0;
     int changed;
 
     taskENTER_CRITICAL();
@@ -381,10 +391,11 @@ void map_render_poll(uint32_t now_s)
     taskEXIT_CRITICAL();
 
     /* render only when something moved, our place or the stations changed,
-     * or a couple of seconds passed (for the fades): not every poll */
+     * or a couple of seconds passed (for the stations' fades; longer after
+     * a drawing that took long): not every poll */
     changed = pan_dx || pan_dy || zoom || recentre || focus_d || !rendered
               || me_have != last_have || me_lat != last_lat || me_lon != last_lon
-              || (stations && stations->seq != last_seq) || (now_s - last_s) >= 2;
+              || (stations && stations->seq != last_seq) || (stations && stations->n && now_s - last_s >= 2 + 4 * took_s);
     if (!changed)
         return;
     rendered = 1;
@@ -393,6 +404,9 @@ void map_render_poll(uint32_t now_s)
     last_lon = me_lon;
     last_seq = stations ? stations->seq : 0;
     last_s = now_s;
+    t0 = xTaskGetTickCount();
+    if (pan_dx || pan_dy || zoom)
+        view_waits = 0;                 /* the operator looks somewhere */
 
     ensure_view();
     if (recentre && me_have) {
@@ -459,21 +473,8 @@ void map_render_poll(uint32_t now_s)
     set_credit(&r, which);
     fill_focus(&r, focus_index(), c_lat, c_lon);
 
-    /* verify one not-yet-checked file in the background (reads it whole) */
-    if (n_files > 0) {
-        if (verify_next >= n_files)
-            verify_next = 0;
-        if (!verified[verify_next]) {
-            struct sbx_mapsrc src;
-
-            src_of(verify_next, &src);
-            fat_reader_open(&meta[verify_next].reader, meta[verify_next].cluster, meta[verify_next].size);
-            sbx_mapfile_verify_in(work, sizeof work, &src, &infos[verify_next]);
-            verified[verify_next] = 1;  /* checked (good or not: a bad tile shows when drawn) */
-        }
-        verify_next++;
-    }
-
+    took_s = (uint32_t)((xTaskGetTickCount() - t0) * portTICK_PERIOD_MS) / 1000;
+    last_s = now_s + took_s;
     gen++;
     r.gen = gen;
     taskENTER_CRITICAL();

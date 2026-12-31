@@ -1967,6 +1967,8 @@ export TEST_SRC_usb_tx := drivers/tx_guard.c
 export TEST_SRC_usb_pass := drivers/usb_desc.c
 # MAP.BIN's drawing and text (apps/map/map_draw.c), pure: the test includes it
 TESTS += map_draw
+# test_map_render: the MAP app reads of a big street map only what it draws
+TESTS += map_render
 # test_aprs_map: the street map behind the APRS radar (app/aprs_map.c, RC1
 # job 11). Over the tiled fixture map through the real reader and geometry
 # in the host library: the street map drawn into an RGB565 buffer in the
