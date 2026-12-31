@@ -48,4 +48,21 @@ struct batt_low {
 /* one reading, @mv (once a second; -1 none), @transmitting: what to do */
 enum batt_event batt_low_step(struct batt_low *b, int mv, int transmitting);
 
+/* The status bar's notes by the percentage: BATTERY LOW once at 15 % or
+ * under, BATTERY EMPTY once at 5 % or under, again after it was over 20 %.
+ * Never by a transmission's readings (the voltage sags under the PA's load:
+ * a full pack said LOW, a tester's report 2026-12-31), and only after
+ * BATT_NOTE_N readings in a row: the charger's ADC gives a reading one poll
+ * late, so the first after a transmission can still be from it. */
+#define BATT_NOTE_N 3
+
+struct batt_note {
+    int warned;                         /* 15 or 5: the last note's; 0 none */
+    int n;                              /* low readings in a row */
+};
+
+/* one new reading, @percent (-1 none), @fed: charging, or on external DC;
+ * 15 or 5: the note to show now; 0 none */
+int batt_note_step(struct batt_note *b, int percent, int fed, int transmitting);
+
 #endif

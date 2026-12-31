@@ -32,3 +32,26 @@ enum batt_event batt_low_step(struct batt_low *b, int mv, int transmitting)
     }
     return BATT_NONE;
 }
+
+int batt_note_step(struct batt_note *b, int percent, int fed, int transmitting)
+{
+    if (percent > 20)
+        b->warned = 0;
+    if (percent < 0 || percent > 15 || fed) {
+        b->n = 0;
+        return 0;
+    }
+    if (transmitting) {
+        b->n = 0;
+        return 0;
+    }
+    if (b->n < BATT_NOTE_N)
+        b->n++;
+    if (b->n < BATT_NOTE_N)
+        return 0;
+    if (percent <= 5 && b->warned != 5)
+        return b->warned = 5;
+    if (percent > 5 && !b->warned)
+        return b->warned = 15;
+    return 0;
+}

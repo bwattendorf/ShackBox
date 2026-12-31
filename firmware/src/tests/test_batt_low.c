@@ -121,8 +121,49 @@ static void off(void)
     CHECK_EQ(batt_low_step(0, 6000, 0), BATT_NONE);       /* no state: nothing */
 }
 
+/* the status bar's notes (issue: BATTERY LOW while transmitting on a good
+ * battery) */
+static int notes(struct batt_note *b, int percent, int n, int fed, int tx)
+{
+    int said = 0;
+
+    for (int i = 0; i < n; i++) {
+        int s = batt_note_step(b, percent, fed, tx);
+
+        CHECK(!s || !said);             /* once */
+        if (s)
+            said = s;
+    }
+    return said;
+}
+
+static void note(void)
+{
+    struct batt_note b = { 0, 0 };
+
+    CHECK_EQ(notes(&b, 60, 5, 0, 0), 0);
+    CHECK_EQ(notes(&b, 10, 60, 0, 1), 0);       /* the sag of a minute's transmission */
+    CHECK_EQ(notes(&b, 10, BATT_NOTE_N - 1, 0, 0), 0);  /* its last reading comes late */
+    CHECK_EQ(notes(&b, 60, 5, 0, 0), 0);
+    for (int i = 0; i < 20; i++) {              /* FT8, WSPR: over after over */
+        CHECK_EQ(notes(&b, 3, 15, 0, 1), 0);
+        CHECK_EQ(notes(&b, 3, 1, 0, 0), 0);
+        CHECK_EQ(notes(&b, 60, 14, 0, 0), 0);
+    }
+    CHECK_EQ(notes(&b, 15, 60, 0, 0), 15);      /* really low: said, once */
+    CHECK_EQ(notes(&b, 18, 60, 0, 0), 0);
+    CHECK_EQ(notes(&b, 15, 60, 0, 0), 0);       /* not again before it was over 20 % */
+    CHECK_EQ(notes(&b, 5, 60, 0, 0), 5);
+    CHECK_EQ(notes(&b, 12, 60, 0, 0), 0);
+    CHECK_EQ(notes(&b, 21, 1, 1, 0), 0);        /* charged */
+    CHECK_EQ(notes(&b, 15, 60, 1, 0), 0);       /* on DC or charging: nothing */
+    CHECK_EQ(notes(&b, 15, 60, 0, 0), 15);
+    CHECK_EQ(notes(&b, -1, 60, 0, 0), 0);
+}
+
 int main(void)
 {
+    note();
     thresholds();
     full_and_dc();
     warn();

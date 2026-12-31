@@ -51,6 +51,7 @@
  * this file gives it the values it may show, by name ("bind": "freq"),
  * and the things a tap may do ("tap": "mode"). */
 #define LOG_TAG "ui"
+#include "batt_low.h"
 #include "dr_ui.h"
 #include "FreeRTOS.h"
 #include "band_popup.h"
@@ -2330,9 +2331,10 @@ static void battery_state(struct ui_status *st)
  * after it has been charged over 20 %) */
 static void battery_notes(void)
 {
-    static int power = -1, warned;      /* warned: 15 or 5, the last note's */
+    static int power = -1;
+    static struct batt_note note;       /* batt_low.h: not by a transmission's sag */
     static unsigned polls;
-    int p = charger_percent(), pw = charger_power();
+    int p = charger_percent_shown(), pw = charger_power(), say;
     char t[64];                         /* Japanese is longer */
 
     if (charger.polls == polls || charger.polls < 3)
@@ -2342,20 +2344,12 @@ static void battery_notes(void)
         menu_ui_note(pw == CHARGER_ON_DC ? tr(STR_RADIO_DC_POWER) : pw == CHARGER_ON_USB ? tr(STR_RADIO_USB_POWER)
                                           : tr(STR_RADIO_ON_BATTERY));
     power = pw;
-    if (p < 0 || charger.charging || pw == CHARGER_ON_DC) {
-        if (p > 20)
-            warned = 0;
-        return;
-    }
-    if (p <= 5 && warned != 5) {
-        warned = 5;
+    say = batt_note_step(&note, p, charger.charging || pw == CHARGER_ON_DC, radio_tx.on);
+    if (say == 5) {
         menu_ui_note_in(tr(STR_RADIO_BATTERY_EMPTY), UI_RED);
-    } else if (p <= 15 && !warned) {
-        warned = 15;
+    } else if (say) {
         lv_snprintf(t, sizeof t, tr(STR_RADIO_BATTERY_LOW), p);
         menu_ui_note_in(t, UI_AMBER);
-    } else if (p > 20) {
-        warned = 0;
     }
 }
 
