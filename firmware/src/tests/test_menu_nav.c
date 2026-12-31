@@ -472,7 +472,7 @@ static void band_plan_row(void)
 {
     static const char *const names[TXG_REGION_N] = {
         [TXG_REGION_US] = "US", [TXG_REGION_JP] = "Japan", [TXG_REGION_UK] = "UK",
-        [TXG_REGION_EU] = "EU (CEPT)", [TXG_REGION_NARROW] = "Narrowest",
+        [TXG_REGION_EU] = "EU (CEPT)", [TXG_REGION_NARROW] = "Narrowest", [TXG_REGION_CA] = "Canada",
     };
     const unsigned all = (1u << TXG_REGION_N) - 1;
     const char *v, *note;
@@ -487,6 +487,8 @@ static void band_plan_row(void)
     }
     /* the next allowed one, round from the one now, never itself */
     CHECK_EQ(menu_nav_region(TXG_REGION_US, 0, all, &v, &to, &note), 0);
+    CHECK_EQ(to, TXG_REGION_CA);
+    CHECK_EQ(menu_nav_region(TXG_REGION_CA, 0, all, &v, &to, &note), 0);
     CHECK_EQ(to, TXG_REGION_JP);
     CHECK(note == 0);
     CHECK_EQ(menu_nav_region(TXG_REGION_US, 0, MENU_REGION_MAY(TXG_REGION_EU) | MENU_REGION_MAY(TXG_REGION_NARROW),
