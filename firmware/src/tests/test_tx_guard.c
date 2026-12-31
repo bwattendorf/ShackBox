@@ -2870,8 +2870,8 @@ static void named_exceptions(void)
  * Written out from their sources (tx_guard.h), not from the tables under
  * test: the UK's from Ofcom's Full licence, Schedule 1 Table C (OFW611,
  * 2024-02-21) with the stock UK plan 2; Europe's common from ERC Report
- * 25's ECA table with the stock European plans 0, 2 and 4; the narrowest
- * computed below from the US, UK and EU lists here. */
+ * 25's ECA table with the stock European plans 0 and 2 (#225); the narrowest
+ * computed below from the US, UK and EU lists here and the stock plan 4. */
 struct span {
     uint32_t lo, hi;
 };
@@ -2884,7 +2884,7 @@ static const struct span law_uk[] = {
     { 430000000, 431000000 }, { 432000000, 440000000 },       /* not 431-432 (Charing Cross) */
 };
 static const struct span law_eu[] = {
-    { 1810000, 1825000 }, { 3500000, 3540000 }, { 7000000, 7100000 },
+    { 1810000, 1850000 }, { 3500000, 3800000 }, { 7000000, 7200000 },
     { 10100000, 10150000 }, { 14000000, 14350000 }, { 18068000, 18168000 },
     { 21000000, 21450000 }, { 24890000, 24990000 }, { 28000000, 29700000 },
     { 50000000, 52000000 }, { 144000000, 146000000 }, { 430000000, 440000000 },
@@ -3066,14 +3066,22 @@ static void owners_country(void)
 
 static void regional_plans(void)
 {
-    struct span us[N_SPANS(law)], us_uk[64], narrow[64];
-    int n_us_uk, n_narrow;
+    struct span us[N_SPANS(law)], us_uk[64], common[64], p4[14], narrow[64];
+    int n_us_uk, n_common, n_p4 = 0, n_narrow;
 
-    /* the narrowest is US AND UK AND EU, exactly */
+    /* the narrowest is US AND UK AND EU AND the stock plan 4, exactly: a
+     * wider EU plan must not widen a radio nobody knows (#225) */
     for (int i = 0; i < N_SPANS(law); i++)
         us[i] = (struct span){ law[i].lo, law[i].hi };
     n_us_uk = intersect(us, N_SPANS(law), law_uk, N_SPANS(law_uk), us_uk);
-    n_narrow = intersect(us_uk, n_us_uk, law_eu, N_SPANS(law_eu), narrow);
+    n_common = intersect(us_uk, n_us_uk, law_eu, N_SPANS(law_eu), common);
+    for (int i = 0; i < 3; i++)                 /* plan 4: 160, 80, 40 m, HF, then from 6 m up */
+        p4[n_p4++] = stock[4][i];
+    for (int i = 0; i < N_SPANS(stock_hf); i++)
+        p4[n_p4++] = stock_hf[i];
+    for (int i = 3; stock[4][i].hi; i++)
+        p4[n_p4++] = stock[4][i];
+    n_narrow = intersect(common, n_common, p4, n_p4, narrow);
     CHECK_EQ(tx_guard_n_bands_narrow, n_narrow);
     for (int i = 0; i < n_narrow && i < tx_guard_n_bands_narrow; i++) {
         CHECK_EQ(tx_guard_bands_narrow[i].lo, narrow[i].lo);
@@ -3093,7 +3101,7 @@ static void regional_plans(void)
         CHECK(in_stock(1, tx_guard_bands[i].lo, tx_guard_bands[i].hi));
     for (int i = 0; i < tx_guard_n_bands_uk; i++)
         CHECK(in_stock(2, tx_guard_bands_uk[i].lo, tx_guard_bands_uk[i].hi));
-    for (int p = 0; p < 5; p += 2)      /* plans 0, 2, 4 */
+    for (int p = 0; p < 3; p += 2)      /* plans 0 and 2 */
         for (int i = 0; i < tx_guard_n_bands_eu; i++)
             CHECK(in_stock(p, tx_guard_bands_eu[i].lo, tx_guard_bands_eu[i].hi));
     for (int p = 0; p < 5; p++)         /* every one, plan 3 (UK) included */
@@ -3103,8 +3111,8 @@ static void regional_plans(void)
      * edges the cloud's cross-check found (CLAUDE.md's HIGH fix) */
     {
         static const struct { uint32_t hz; int mode; int uk, eu; } where[] = {
-            { 1805000, RADIO_CW, 0, 0 },    { 1830000, RADIO_CW, 1, 0 },    { 1900000, RADIO_CW, 1, 0 },
-            { 3600000, RADIO_CW, 1, 0 },    { 3900000, RADIO_CW, 0, 0 },    { 7150000, RADIO_CW, 1, 0 },
+            { 1805000, RADIO_CW, 0, 0 },    { 1830000, RADIO_CW, 1, 1 },    { 1900000, RADIO_CW, 1, 0 },
+            { 3600000, RADIO_CW, 1, 1 },    { 3900000, RADIO_CW, 0, 0 },    { 7150000, RADIO_CW, 1, 1 },
             { 7250000, RADIO_CW, 0, 0 },    { 52500000, RADIO_CW, 0, 0 },   { 51500000, RADIO_CW, 1, 1 },
             { 146520000, RADIO_FM, 0, 0 },  { 145500000, RADIO_FM, 1, 1 },  { 431500000, RADIO_FM, 0, 1 },
             { 445000000, RADIO_FM, 0, 0 },  { 439000000, RADIO_FM, 1, 1 },  { 5330500, RADIO_USB, 0, 0 },
@@ -3118,7 +3126,8 @@ static void regional_plans(void)
             tx_guard_set_region(TXG_REGION_EU, 1);
             CHECK_EQ(ok(where[i].hz, where[i].mode), where[i].eu);
             tx_guard_set_region(TXG_REGION_NARROW, 1);
-            CHECK_EQ(ok(where[i].hz, where[i].mode), where[i].uk && where[i].eu);
+            CHECK_EQ(ok(where[i].hz, where[i].mode),
+                     where[i].uk && where[i].eu && in_stock(4, where[i].hz, where[i].hz));
         }
         tx_guard_init();
     }
@@ -3146,7 +3155,7 @@ static void plan_rules(void)
     }
     CHECK(tx_guard_plan_within(TXG_REGION_JP, TXG_REGION_US));
     CHECK(tx_guard_plan_within(TXG_REGION_EU, TXG_REGION_US));
-    CHECK(tx_guard_plan_within(TXG_REGION_EU, TXG_REGION_JP));
+    CHECK(!tx_guard_plan_within(TXG_REGION_EU, TXG_REGION_JP));     /* Japan's 80 m is in pieces */
     CHECK(!tx_guard_plan_within(TXG_REGION_EU, TXG_REGION_UK));     /* 431-432 MHz */
     CHECK(!tx_guard_plan_within(TXG_REGION_UK, TXG_REGION_EU));
     CHECK(!tx_guard_plan_within(TXG_REGION_UK, TXG_REGION_JP));

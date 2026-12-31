@@ -434,7 +434,15 @@ static void plans_at_start(void)
     uint8_t s[3], e[4];
 
     /* the table itself: the one entry, its plan, nothing for half a code */
-    CHECK_EQ(radio_region_n_codes, 1);
+    CHECK_EQ(radio_region_n_codes, 2);
+    {                                   /* a radio sold in Spain (#215): Europe's plan, both records or none */
+        static const uint8_t es_sub[3] = { 0xe9, 0x2f, 0x71 }, es_ee[4] = { 0xe9, 0x2f, 0x71, 0x00 };
+
+        CHECK_EQ(radio_region_plan(es_sub, es_ee), TXG_REGION_EU);
+        CHECK_EQ(radio_region_plan(es_sub, us_ee), TXG_REGION_NARROW);
+        CHECK_EQ(radio_region_plan(us_sub, es_ee), TXG_REGION_NARROW);
+        CHECK_EQ(radio_region_plan(es_sub, 0), TXG_REGION_NARROW);
+    }
     CHECK_EQ(radio_region_plan(us_sub, us_ee), TXG_REGION_US);
     CHECK_EQ(radio_region_plan(0, us_ee), TXG_REGION_NARROW);
     CHECK_EQ(radio_region_plan(us_sub, 0), TXG_REGION_NARROW);

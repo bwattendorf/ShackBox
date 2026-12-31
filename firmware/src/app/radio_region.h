@@ -72,12 +72,12 @@ int radio_region_decide(int sub, int tag);
  * 2026-12-20: sub-CPU f1 4f 70, EEPROM f1 4f 70 00, tag "-E00" (its EEPROM
  * backup of 2026-12-16 has the same at 0x3FC81). docs/ic705/SUBCPU.md 7.1
  * gives 71 4d 70 for the matrix: the live read differs in bits 7 and 1,
- * so that note is not the plan code; the live read is used. TODO: one
- * radio is not proof that the matrix tells US from European radios; a
- * European or UK owner's console "region" lines (both codes) would add
- * their entries (TXG_REGION_EU, TXG_REGION_UK) and confirm that a
- * European radio reads differently. Until then those radios get the
- * narrowest plan. */
+ * so that note is not the plan code; the live read is used. The second
+ * entry is a radio sold in Spain, its owner's report in issue #215
+ * (2026-12): sub-CPU e9 2f 71, EEPROM e9 2f 71 00, stock plan "Europe
+ * (CEPT)". So a European radio does read differently. TODO: Canada's and
+ * the UK's, and whether every European radio has Spain's code: any other
+ * code gets the narrowest plan until its owner chooses. */
 struct radio_region_code {
     uint8_t sub[3];                     /* the sub-CPU's 0x00..0x02 */
     uint8_t ee[4];                      /* EEPROM 0x3FC81..0x3FC84 */

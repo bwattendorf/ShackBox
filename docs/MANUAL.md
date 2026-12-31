@@ -555,10 +555,10 @@ the **Beta bug report** form:
 
 - **Transmit band plans by country.** ShackBox has six transmit plans:
   **US**, **Canada**, **Japan**, **UK**, **EU (CEPT)** and **Narrowest** (only what
-  the US, UK and EU plans all allow). At start it reads the radio's own
+  the US, UK and EU plans and Icom's narrowest one all allow). At start it reads the radio's own
   destination code. A Japanese (J) radio gets Japan's plan, locked. An
   export (E) radio whose code is known gets that country's plan; so far
-  only a US radio's code is known. **Any other radio starts on the Narrowest
+  one US code and one from Spain (EU plan) are known. **Any other radio starts on the Narrowest
   plan until you choose your country:** SET > Function > TX Band Plan, with
   Transmit OFF, by hand on the radio. Pick US, Canada, UK or EU and answer
   YES to "is this the country of your amateur licence?". A radio whose region cannot be read at all transmits nothing.
@@ -5360,9 +5360,9 @@ The release notes have the full list.
   stock firmware. If it does: switch off, unplug USB and DC, and tap
   POWER again.
 - **Transmit band plans:** a radio gets the US plan only when ShackBox
-  knows its destination code (so far one US radio's code is known). Every
+  knows its destination code (the EU plan: Spain's code). Every
   other export radio, in the US too, gets the **Narrowest** plan: only
-  what the US, UK and EU plans all allow (for example 80 m is 3.500-3.540
+  what every plan allows (for example 80 m is 3.500-3.540
   MHz and 2 m is 144-146 MHz). A Japanese radio keeps Japan's plan. Choose
   your country at SET > Function > TX Band Plan, by hand on the radio, with
   Transmit OFF: US, Canada, UK or EU. The USB console does it too

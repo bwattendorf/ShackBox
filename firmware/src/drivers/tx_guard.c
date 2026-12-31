@@ -100,11 +100,11 @@ const struct tx_guard_band tx_guard_bands_uk[] = {
 const int tx_guard_n_bands_uk = (int)(sizeof tx_guard_bands_uk / sizeof tx_guard_bands_uk[0]);
 
 /* Europe's common plan: the ECA table (ERC Report 25) AND the European
- * stock plans 0, 2 and 4; tx_guard.h has the reading and its sources */
+ * stock plans 0 and 2; tx_guard.h has the reading and its sources */
 const struct tx_guard_band tx_guard_bands_eu[] = {
-    {   1810000,   1825000, "160 m" },
-    {   3500000,   3540000, "80 m" },
-    {   7000000,   7100000, "40 m" },
+    {   1810000,   1850000, "160 m" },
+    {   3500000,   3800000, "80 m" },
+    {   7000000,   7200000, "40 m" },
     {  10100000,  10150000, "30 m" },
     {  14000000,  14350000, "20 m" },
     {  18068000,  18168000, "17 m" },
@@ -117,8 +117,8 @@ const struct tx_guard_band tx_guard_bands_eu[] = {
 };
 const int tx_guard_n_bands_eu = (int)(sizeof tx_guard_bands_eu / sizeof tx_guard_bands_eu[0]);
 
-/* The narrowest: US AND UK AND EU (tests/test_tx_guard.c computes the
- * intersection from the three tables and checks this is it) */
+/* The narrowest: US AND UK AND EU AND Icom's narrowest stock plan, 4
+ * (tests/test_tx_guard.c computes the intersection and checks this is it) */
 const struct tx_guard_band tx_guard_bands_narrow[] = {
     {   1810000,   1825000, "160 m" },
     {   3500000,   3540000, "80 m" },

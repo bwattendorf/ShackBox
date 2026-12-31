@@ -608,7 +608,8 @@ feature tables mark them **TX LOCKED**.
 
 - **Band plan:** keying is refused outside an amateur band the IC-705 can
   use (SET > Function > TX Band Plan). Japanese radios get Japan's plan.
-  **Every other radio starts on the Narrowest plan**, US radios included
+  A radio whose country code ShackBox knows (one US code, one from Spain)
+  gets that plan. **Every other radio starts on the Narrowest plan**
   (for example 80 m 3.500-3.540 MHz, 2 m 144-146 MHz). To choose
   your own country's plan, touch SET > Function > TX Band Plan with Transmit
   OFF (or `tx region us|ca|uk|eu|jp` over the USB console); it is kept for the next start. Keep to your

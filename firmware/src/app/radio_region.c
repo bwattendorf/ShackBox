@@ -61,6 +61,7 @@ int radio_region_decide(int sub, int tag)
 /* radio_region.h has where each entry comes from */
 const struct radio_region_code radio_region_codes[] = {
     { { 0xf1, 0x4f, 0x70 }, { 0xf1, 0x4f, 0x70, 0x00 }, TXG_REGION_US, "US (the development radio)" },
+    { { 0xe9, 0x2f, 0x71 }, { 0xe9, 0x2f, 0x71, 0x00 }, TXG_REGION_EU, "EU (a radio sold in Spain, #215)" },
 };
 const int radio_region_n_codes = (int)(sizeof radio_region_codes / sizeof radio_region_codes[0]);
 

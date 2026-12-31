@@ -131,7 +131,7 @@ extern const int tx_guard_n_bands_jp;
 extern const struct tx_guard_band tx_guard_bands_uk[];
 extern const int tx_guard_n_bands_uk;
 /* Europe's common plan (TXG_REGION_EU): only what every CEPT country
- * allows AND what every European stock plan allows. The law: the European
+ * allows AND what Icom's stock plans 0 and 2 for Europe allow. The law: the European
  * Common Allocation table, ERC Report 25 (ECC/CEPT, the edition approved
  * November 2020, docdb.cept.org ERCReport025.pdf, read 2026-12-20): the
  * amateur service in 1810-1850 kHz, 3500-3800 kHz, 7000-7200 kHz,
@@ -140,17 +140,20 @@ extern const int tx_guard_n_bands_uk;
  * 144-146 MHz and 430-440 MHz; 1850-2000 kHz only in the countries of RR
  * 5.96, and 4 m (69.9-70.5 MHz) as a national application, neither
  * common. The stock plans (docs/cloud/civ-safety.md, from sq6emm's
- * FREQUENCY_RANGES.md, MIT): plan 0 Europe, plan 2 UK/Europe with 4 m and
- * plan 4 restrictive (Region 1); their intersection with the law is
- * 1.810-1.825, 3.500-3.540, 7.000-7.100 MHz on the low bands (plan 4's
- * edges), 50-52 (plan 2's), 144-146, 430-440 MHz. Per-country European
+ * FREQUENCY_RANGES.md, MIT): plan 0 Europe and plan 2 UK/Europe with 4 m;
+ * their intersection with the law is 1.810-1.850, 3.500-3.800 and
+ * 7.000-7.200 MHz on the low bands, 50-52 (plan 2's), 144-146, 430-440
+ * MHz. Until 2026-12-31 plan 4, "restrictive (Region 1)", was in it too
+ * (1.825, 3.540, 7.100 MHz), which left out most of 80 m and 40 m phone
+ * (#225, datosg; Bruce's yes). A radio sold with plan 4 may have a
+ * narrower national plan: its owner answers for the country. Per-country European
  * plans (wider) are a later idea. CEPT T/R 61-01 / 61-02 concern the
  * licence and HAREC, not the bands: the operator's own country's terms
  * still apply on top. */
 extern const struct tx_guard_band tx_guard_bands_eu[];
 extern const int tx_guard_n_bands_eu;
-/* The narrowest (TXG_REGION_NARROW): where the US, UK and EU plans all
- * allow transmit (no 4 m). It also lies inside Japan's plan and inside
+/* The narrowest (TXG_REGION_NARROW): where the US, UK and EU plans and
+ * Icom's narrowest stock plan (4) all allow transmit (no 4 m). It also lies inside Japan's plan and inside
  * every stock plan (0..4). The plan of an E radio whose destination code
  * is not recognised (app/radio_region.c). */
 extern const struct tx_guard_band tx_guard_bands_narrow[];
