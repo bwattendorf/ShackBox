@@ -155,6 +155,10 @@ static int no_wait;                     /* remote_no_wait */
 void remote_no_wait(void)
 {
     no_wait = 1;
+    /* over the cable alone: the network's links wake the Wi-Fi task, and
+     * from the watchdog's interrupt that failed the kernel's own check:
+     * "port.c line 434" was shown in place of "hung: ..." (#252) */
+    cur = &links[0];
 }
 
 /* printf to the port; "\n" goes out as "\r\n" */

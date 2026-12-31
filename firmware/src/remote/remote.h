@@ -82,7 +82,7 @@ unsigned remote_lines(void);            /* command lines run so far */
 void say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 /* SDK: private */
 int remote_send(const void *p, int n);  /* raw bytes; how many were taken */
-/* From here on say() waits for no network or web client: nothing sends to
+/* From here on say() goes over USB alone, to no network or web client: nothing sends to
  * them any more (recover_main: the tick is stopped, a wait would not end).
  * USB, which say() polls itself, as before. */
 void remote_no_wait(void);

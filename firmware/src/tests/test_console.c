@@ -305,7 +305,10 @@ int main(void)
         remote_no_wait();
         say("APP.BIN stopped: %s\n", "two");
         CHECK_EQ(net_waits, 0);
-        CHECK_EQ(net_room, 0);
+        /* nor written to: a browser's link wakes the Wi-Fi task, a call of
+         * the kernel that the watchdog's interrupt may not make (#252) */
+        CHECK_EQ(net_room, 5);
+        CHECK(cur == usb);
         /* the USB port is polled, not waited for: all of it, as before */
         cur = usb;
         host_reset(100000);
