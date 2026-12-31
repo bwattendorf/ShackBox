@@ -190,8 +190,16 @@ Controlled-envelope SSB after David L. Hershberger W9GR's published method
 (QEX, November/December 2014 and January/February 2016), our own code. It
 clips the envelope, filters, takes out the overshoot and filters again, in
 the Weaver stage's baseband at 12 kHz. The peak limiter after it still sets
-the peak. The 6A word's bit 9, the microphone in USB and LSB only; 16.8 ms
+the peak. The 6A word's bit 9, the microphone in USB and LSB only; 18.8 ms
 of delay.
+
+Sound far over full scale is turned down first, to about 3 dB over, by its
+peak 2 ms early (#217). Without that hold loud speech was clipped flat. On the
+bench (2026-12-30, 14.200 MHz USB, 1 %, speech-like PC sound with a gap in it,
+MIC GAIN 50 %) the gap filled to -9.1 dB of the sound, -26.5 without CESSB. On
+the PC (tests/test_cessb.c), 12 to 30 dB over: -17.9 to -20.8 dB before, below
+-23 now. The hold itself has not run on a radio yet: its load and the gap are
+to be measured.
 
 On the PC with a made-up voice (tests/test_cessb.c), at the same peak: 1.1 dB
 more average power with COMP off, 1.6 dB with COMP 5; 3.1-6 kHz from the
@@ -214,5 +222,5 @@ The checks:
    intermodulation outside the TX bandwidth no higher.
 3. The microphone: the average power up by about what the PC says, the peak
    and the supply current no higher than a carrier's.
-4. The end of an over: the last 17 ms of speech are cut at the key's
+4. The end of an over: the last 19 ms of speech are cut at the key's
    release; listen that no word sounds clipped.

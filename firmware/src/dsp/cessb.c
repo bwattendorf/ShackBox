@@ -5,7 +5,11 @@
    David L. Hershberger W9GR published ("Controlled Envelope Single
    Sideband", QEX, November/December 2014; "External Processing for
    Controlled Envelope Single Sideband", QEX, January/February 2016),
-   written here from its description:
+   written here from its description, with a step of ours before it:
+     0. the level held (ShackBox, #217): sound far over full scale is
+        turned down first, to at most HOLD_AT times it, by the envelope's
+        peak AHEAD samples early. Without it loud speech was clipped flat
+        and distorted within the passband;
      1. the envelope clipped at full scale (the phase kept);
      2. a linear-phase low-pass: the clipping's products outside the
         passband go, and the envelope overshoots again, less;
@@ -30,6 +34,10 @@
 #define RING 192                        /* over TAPS; each sample kept twice, RING apart, so a
                                            low-pass reads a straight run: no index wraps */
 #define HOLD 2                          /* the overshoot's peak, this many samples each way */
+#define HOLD_AT (1.41f * FULL)          /* 3 dB over: what the clipping gets at most, about */
+#define AHEAD 24                        /* the hold sees the envelope this early: 2 ms */
+#define K_UP 0.15f                      /* its peak's rise: 0.5 ms */
+#define K_DOWN (1.0f / 1200.0f)         /* and fall: 0.1 s */
 #define UP_N 40                         /* back to 48 kHz: ten taps a sample */
 #define UP_K (UP_N / 4)
 
@@ -41,6 +49,9 @@ static int at;                          /* the newest in all of them */
 static float ei[2 * HOLD + 1], eq[2 * HOLD + 1], em[2 * HOLD + 1];      /* the overshoot's window, the newest last */
 static float ui[UP_K], uq[UP_K];
 static float fi, fq;
+static float di[AHEAD], dq[AHEAD];      /* the hold's delay */
+static int dat;
+static float top;                       /* the envelope's peak, followed: HOLD_AT at least */
 static int ph;
 
 /* a windowed sinc (Blackman) of @n taps, -6 dB at @f of the rate, its taps
@@ -101,8 +112,11 @@ void cessb_start(float half)
   }
   for (k = 0; k < UP_K; k++)
     ui[k] = uq[k] = 0.0f;
+  for (k = 0; k < AHEAD; k++)
+    di[k] = dq[k] = 0.0f;
+  top = HOLD_AT;
   fi = fq = 0.0f;
-  at = ph = 0;
+  at = ph = dat = 0;
 }
 
 static float low_pass(const float *r)
@@ -143,11 +157,19 @@ void cessb_run(float *zi, float *zq)
   int k;
 
   switch (ph) {
-  case 0:                       /* clipped, and the first low-pass */
+  case 0:                       /* the level held, clipped, and the first low-pass */
     at = at + 1 < RING ? at + 1 : 0;
     i = *zi, q = *zq;
     if (!(i * i + q * q <= 1e30f))
       i = q = 0.0f;             /* not a number: nothing, as the limiter */
+    m = size(i, q);
+    top += (m > top ? K_UP : K_DOWN) * (m - top);
+    if (top < HOLD_AT)
+      top = HOLD_AT;
+    m = HOLD_AT / top;
+    di[dat] = i, dq[dat] = q;
+    dat = dat + 1 < AHEAD ? dat + 1 : 0;
+    i = di[dat] * m, q = dq[dat] * m;
     m = FULL / size(i, q);
     keep(ri[0], i * m);
     keep(rq[0], q * m);
