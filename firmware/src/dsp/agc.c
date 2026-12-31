@@ -19,11 +19,13 @@
 
 #define AGC_REF  0.06f
 #define G_MAX    3162.0f        /* 70 dB */
+#define TX_QUIET 3840           /* frames, 80 ms after a transmission: the switches, then the filters empty */
 #define K_ATTACK 0.0104f        /* 1 - exp(-1 / (2 ms * 48 kHz)) */
 
 static float level;             /* L */
 static float decay;             /* L's factor per sample, falling */
 static int on;
+static int quiet;               /* frames still to go: our own transmitter, not the band */
 
 /* exp(-x) for 0 <= x <= 1: a series to 1e-7 */
 static float expm(float x)
@@ -39,10 +41,22 @@ void agc_reset(float seconds)
   level = AGC_REF / G_MAX;
 }
 
+void agc_tx(int transmitting)
+{
+  /* the level once followed the transmitter's leak up by as much as 55 dB
+     and came back at the decay's pace: seconds of silence (#250) */
+  if (transmitting)
+    quiet = TX_QUIET;
+  else if (quiet > 0)
+    quiet--;
+}
+
 float agc_gain(float v)
 {
   if (!on)
     return 1.0f;
+  if (quiet)
+    return 0.0f;
   if (v > level)
     level += (v - level) * K_ATTACK;
   else

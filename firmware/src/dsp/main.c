@@ -670,6 +670,7 @@ int main(void)
     g = f;
     if (nb_on && !transmitting && !loopback && setup.mode != RX_WFM && !RX_LINK(setup.mode))
       nb_frame(&g);
+    agc_tx(transmitting);
     a = transmitting && RX_LINK(setup.mode) ? 0.0f : clamp(rx->frame(&g));
     /* RTTY's twin peak filter (ShackBox, tpf.h): RTTY and RTTY-R only */
     if (tpf_on && !transmitting && !loopback)

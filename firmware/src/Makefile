@@ -1981,6 +1981,8 @@ TESTS += map_render
 # radar's window, our place at the centre, the ODbL credit carried, a place
 # with no map and a damaged tile handled, work too small reported. Needs
 # the host library (sbx_mapfile_*, sbx_map_*).
+# test_agc_tx: the receive AGC over a transmission (dsp/agc.c, #250)
+TESTS += agc_tx
 TESTS += aprs_map
 # test_aprs_map_card: its card side (app/aprs_map_card.c) on a slow card: the
 # watchdog fed while it reads and draws, no sector read twice in a row

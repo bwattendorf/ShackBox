@@ -130,5 +130,9 @@ void rx_iq(const struct rx_frame *f, float *x, float *y);
    time constant. agc_reset() before a machine starts. */
 void agc_reset(float seconds);
 float agc_gain(float v);
+/* Each frame, before the machine: is the radio transmitting? The machine
+   runs on and hears our own transmitter: the AGC keeps its level from
+   before, and the sound is 0, until the switches back have settled. */
+void agc_tx(int transmitting);
 
 #endif
