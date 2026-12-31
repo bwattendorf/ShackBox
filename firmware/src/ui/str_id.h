@@ -1678,6 +1678,10 @@ enum str_id {
     STR_CCH_SEND_73,
     STR_CCH_BYE,
     STR_CCH_WAIT,
+    STR_CCH_WAIT_REPORT,
+    STR_CCH_WAIT_73,
+    STR_CCH_QUIET,
+    STR_CCH_GO_NEXT,
     STR_CCH_NO_ANSWER,
     STR_CCH_RUN_CQ,
     STR_CCH_AGAIN,
@@ -4335,7 +4339,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3012
+#define STR_N_BASE 3016
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -6010,7 +6014,11 @@ enum str_id {
 #define STR_CCH_SEND_REPORT_EN "They came back to you: SEND their report"
 #define STR_CCH_SEND_73_EN "Got it all? SEND thanks and 73"
 #define STR_CCH_BYE_EN "They say goodbye: SEND your 73"
-#define STR_CCH_WAIT_EN "Your turn is over: listen for the answer"
+#define STR_CCH_WAIT_EN "CQ is out: next comes their call"
+#define STR_CCH_WAIT_REPORT_EN "Next from them: your call and a report"
+#define STR_CCH_WAIT_73_EN "Next from them: thanks and 73"
+#define STR_CCH_QUIET_EN "They stopped without K. Your turn?"
+#define STR_CCH_GO_NEXT_EN "They are ahead of you: touch NEXT"
 #define STR_CCH_NO_ANSWER_EN "Nothing for you yet. BACK sends it again."
 #define STR_CCH_RUN_CQ_EN "Is it quiet here? Then SEND your CQ"
 #define STR_CCH_AGAIN_EN "They want it again: BACK, then SEND"
@@ -10338,6 +10346,10 @@ static const char *const lang_key_names[STR_N] = {
     "CCH_SEND_73",
     "CCH_BYE",
     "CCH_WAIT",
+    "CCH_WAIT_REPORT",
+    "CCH_WAIT_73",
+    "CCH_QUIET",
+    "CCH_GO_NEXT",
     "CCH_NO_ANSWER",
     "CCH_RUN_CQ",
     "CCH_AGAIN",
