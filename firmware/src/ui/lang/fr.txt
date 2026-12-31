@@ -2281,6 +2281,7 @@ WX_RADAR=RADAR
 WX_RADAR_NEARER=PRÈS
 WX_RADAR_WIDER=LOIN
 WX_RADAR_CREDIT=Radar: NOAA/NWS
+WX_RADAR_CREDIT_UNCHECKED=Radar: NOAA/NWS (serveur non vérifié)
 WX_RADAR_AT=Radar à %02d:%02d UTC
 WX_RADAR_GETTING=Récupération du radar ...
 WX_RADAR_US_ONLY=Le radar couvre seulement les USA

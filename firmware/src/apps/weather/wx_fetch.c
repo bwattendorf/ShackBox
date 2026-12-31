@@ -3,7 +3,9 @@
 #include <string.h>
 #include "FreeRTOS.h"
 #include "heap_room.h"
+#include "https_get.h"
 #include "log.h"
+#include "net_get.h"
 #include "shackbox_weather.h"
 #include "tcp_stream.h"
 #include "wx.h"
@@ -233,4 +235,110 @@ void wx_fetch_stop(struct wx_fetch *f, void *w)
     if (f->st == WXF_OPENING || f->st == WXF_SEND || f->st == WXF_RECV)
         tcp_stream_close();
     let_go(f);
+}
+
+/* ------------------------------------------------------- RADAR's picture */
+
+enum { G_ASK, G_OPENING, G_SEND, G_HEAD, G_BODY };
+
+static int got(struct wx_get *g, int r)
+{
+    if (g->open)
+        tcp_stream_close();
+    g->open = 0;
+    return g->r = r;
+}
+
+int wx_get_start(struct wx_get *g, const char *host, const char *path, uint8_t *buf, int cap, uint32_t utc, uint32_t ms)
+{
+    memset(g, 0, sizeof *g);
+    g->host = host;
+    g->buf = buf;
+    g->cap = cap;
+    g->utc = utc;
+    g->t0 = g->quiet = ms;
+    g->n = https_get_build((char *)buf, cap, host, 443, path, "ShackBox", 0);
+    return g->r = g->n > 0 ? NG_BUSY : NG_BAD_ASK;
+}
+
+/* the headers are all in: NG_BUSY, the body next, or why not */
+static int head(struct wx_get *g)
+{
+    const char *h = (const char *)g->buf;
+
+    if (https_get_status(h, g->body) != 200)
+        return https_get_status(h, g->body) < 0 ? NG_BAD_ANSWER : NG_HTTP;
+    g->len = https_get_content_length(h, g->body, 0x7FFFFFFF);
+    return g->len < 0 ? NG_BAD_ANSWER : g->len > g->cap - g->body ? NG_CUT : NG_BUSY;
+}
+
+int wx_get_step(struct wx_get *g, uint32_t ms)
+{
+    int s, k;
+
+    if (g->r != NG_BUSY)
+        return g->r;
+    if (g->at == G_ASK) {
+        if (tcp_stream_open(g->host, 443, TCP_STREAM_TLS_UNCHECKED, g->utc)) {
+            if (tcp_stream_state(0) == TCPS_NO_MEM)
+                return got(g, NG_NO_MEM);       /* else the last link's rings still held: again */
+            return ms - g->t0 > WX_FETCH_REOPEN_MS ? got(g, NG_LINK_BUSY) : NG_BUSY;
+        }
+        g->open = 1;
+        g->at = G_OPENING;
+        return NG_BUSY;
+    }
+    s = tcp_stream_state(0);            /* before the read: what came before the close is still read */
+    if (g->at == G_OPENING) {
+        if (s == TCPS_OPENING)
+            return ms - g->t0 > WX_FETCH_OPEN_MS ? got(g, NG_TIMEOUT) : NG_BUSY;
+        if (s != TCPS_OPEN)
+            return got(g, s == TCPS_NO_NET ? NG_NO_WIFI : s == TCPS_NO_HOST ? NG_NO_HOST
+                          : s == TCPS_NOT_VERIFIED ? NG_NOT_CHECKED : NG_REFUSED);
+        g->unchecked = !tcp_stream_checked();
+        g->at = G_SEND;
+        g->quiet = ms;
+    }
+    if (ms - g->t0 > WX_FETCH_OPEN_MS + WX_GET_ALL_MS || ms - g->quiet > WX_FETCH_QUIET_MS)
+        return got(g, NG_TIMEOUT);
+    if (g->at == G_SEND) {
+        if (s != TCPS_OPEN)
+            return got(g, NG_LOST);
+        if ((k = tcp_stream_write(g->buf + g->sent, g->n - g->sent)) > 0) {
+            g->sent += k;
+            g->quiet = ms;
+        }
+        if (g->sent >= g->n) {
+            g->n = 0;
+            g->at = G_HEAD;
+        }
+        return NG_BUSY;
+    }
+    while (g->n < g->cap && (k = tcp_stream_read(g->buf + g->n, g->cap - g->n)) > 0) {
+        g->n += k;
+        g->quiet = ms;
+    }
+    if (g->at == G_HEAD) {
+        g->body = https_get_body_offset((const char *)g->buf, g->n);
+        if (g->body >= 0) {
+            if ((k = head(g)) != NG_BUSY)
+                return got(g, k);
+            g->at = G_BODY;
+        } else if (g->n >= g->cap)
+            return got(g, NG_BAD_ANSWER);
+    }
+    if (g->at == G_BODY && g->n - g->body >= g->len)
+        return got(g, NG_OK);
+    return s == TCPS_OPEN ? NG_BUSY : got(g, NG_LOST);
+}
+
+const uint8_t *wx_get_body(const struct wx_get *g, uint32_t *len)
+{
+    *len = g->r == NG_OK ? (uint32_t)g->len : 0;
+    return g->r == NG_OK ? g->buf + g->body : 0;
+}
+
+void wx_get_stop(struct wx_get *g)
+{
+    got(g, NG_IDLE);
 }

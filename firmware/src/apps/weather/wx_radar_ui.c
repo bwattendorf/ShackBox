@@ -13,6 +13,7 @@
 #include "settings.h"
 #include "shackbox_weather.h"
 #include "theme.h"
+#include "wx_fetch.h"
 #include "wx_radar.h"
 #include "wx_radar_ui.h"
 
@@ -22,7 +23,7 @@ static struct {
     lv_obj_t *box, *canvas, *line, *credit, *rings;
     uint16_t *fb;
     uint8_t *ans;                       /* the answer's room; 0 closed */
-    struct net_get g;
+    struct wx_get g;
     struct wxr_view v, shown;           /* asked for, and on the screen */
     int zoom, busy, have, wanted, last;
     uint32_t t, wait, utc;              /* the last end and the wait after it; the picture's time */
@@ -153,7 +154,7 @@ static void finished(int e, uint32_t utc)
     r.last = e;
     r.t = now_ms();
     r.wait = WXR_UI_RETRY_MS;
-    if (e == NG_OK && (png = net_get_body(&r.g, &n))) {
+    if (e == NG_OK && (png = wx_get_body(&r.g, &n))) {
         struct wxr_work *w = page_mem_take(sizeof *w, "radar unpacking");
         int step = 0;
 
@@ -171,6 +172,7 @@ static void finished(int e, uint32_t utc)
             r.wait = WXR_UI_AGAIN_MS;
             lv_snprintf(t, sizeof t, tr(STR_WX_RADAR_AT), (int)(utc % 86400 / 3600), (int)(utc % 3600 / 60));
             say_line(t, UI_FG);
+            lv_label_set_text(r.credit, tr_id(r.g.unchecked ? STR_WX_RADAR_CREDIT_UNCHECKED : STR_WX_RADAR_CREDIT));
             if (step)
                 lv_snprintf(t, sizeof t, "(%d %s)", step, miles ? "mi" : "km");
             else
@@ -188,7 +190,7 @@ static void finished(int e, uint32_t utc)
         r.last = e;
         say_line(why(e), UI_AMBER);     /* an older picture stays, with this over it */
     }
-    net_get_stop(&r.g);
+    wx_get_stop(&r.g);
 }
 
 void wx_radar_ui_update(int link, int joined, uint32_t utc)
@@ -199,7 +201,7 @@ void wx_radar_ui_update(int link, int joined, uint32_t utc)
     if (!r.ans)
         return;
     if (r.busy) {
-        if ((e = net_get_step(&r.g, now_ms())) != NG_BUSY)
+        if ((e = wx_get_step(&r.g, now_ms())) != NG_BUSY)
             finished(e, utc);
         return;
     }
@@ -226,7 +228,7 @@ void wx_radar_ui_update(int link, int joined, uint32_t utc)
     r.wanted = 0;
     wxr_view(&r.v, r.zoom, r.lat, r.lon);
     if (wxr_path(&r.v, path, sizeof path) < 0 ||
-        net_get_start(&r.g, WXR_HOST, path, "ShackBox", r.ans, WXR_ANSWER_MAX, utc, now_ms()) != NG_BUSY) {
+        wx_get_start(&r.g, WXR_HOST, path, r.ans, WXR_ANSWER_MAX, utc, now_ms()) != NG_BUSY) {
         finished(NG_BAD_ASK, utc);
         return;
     }
@@ -239,7 +241,7 @@ void wx_radar_ui_gone(void)
     if (!r.ans)
         return;
     if (r.busy)
-        net_get_stop(&r.g);
+        wx_get_stop(&r.g);
     r.busy = 0;
     vPortFree(r.ans);
     r.ans = 0;

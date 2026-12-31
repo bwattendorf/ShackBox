@@ -87,7 +87,7 @@ PACKET_DISC := pkt_rx_start,pkt_rx_samples
 # (wifi_roots.c: the root certificates a checked link names, SET > WLAN Set)
 KIT_WIFI_SRC := apps/kit/kit_wifi.c wifi/nwp.c wifi/nwp_pass.c wifi/wifi.c wifi/wifi_nets.c wifi/wifi_roots.c $(SL_FILES)
 WEATHER_PAGE := apps/weather/weather_app.c apps/weather/wx.c apps/weather/wx_fetch.c apps/weather/wx_ui.c app/cfg_file.c \
-                apps/weather/wx_radar.c apps/weather/wx_radar_ui.c app/net_get.c app/https_get.c app/http_req.c app/inflate.c app/maiden.c \
+                apps/weather/wx_radar.c apps/weather/wx_radar_ui.c app/https_get.c app/http_req.c app/inflate.c app/maiden.c \
                 app/track_log.c app/dig_ui.c wifi/tcp_stream.c $(KIT_WIFI_SRC)
 WEATHER_CALLS := wx_ui_build,wx_ui_update,wx_ui_closed
 

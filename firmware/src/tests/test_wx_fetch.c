@@ -555,8 +555,87 @@ static void test_reopen_after_redirect(void)
     CHECK(f.ans == 0);
 }
 
+/* RADAR's one GET (wx_get_*): the request whole, the body as sent whatever
+ * the pieces, unchecked kept and said, and every other end with the link
+ * let go: another status, chunks, too long, cut, quiet, the link busy */
+static struct wx_get g;
+static uint8_t room[4096];
+
+static int get(const char *head, int body, int closes)
+{
+    static uint8_t all[6000];
+    int n = snprintf((char *)all, sizeof all, "%s", head), e = NG_BUSY;
+
+    for (int i = 0; i < body; i++)
+        all[n + i] = (uint8_t)(i * 7);
+    net.answer = all;
+    net.answer_n = n + body;
+    CHECK_EQ(wx_get_start(&g, "opengeo.ncep.noaa.gov", "/x?y=1", room, sizeof room, 1766500000u, ms), NG_BUSY);
+    for (int i = 0; i < 3000 && e == NG_BUSY; i++, ms += 50) {
+        e = wx_get_step(&g, ms);
+        if (net.state == TCPS_OPENING)
+            net.state = TCPS_OPEN;
+        if (closes && net.sent_n && net.answer_at >= net.answer_n && net.state == TCPS_OPEN)
+            net.state = TCPS_CLOSED;
+    }
+    CHECK_EQ(net.opens, net.closes);    /* never left open */
+    return e;
+}
+
+static void test_get(void)
+{
+    static const int pieces[] = { 1, 7, 512, 3000 };
+    const uint8_t *b;
+    uint32_t len;
+
+    for (unsigned p = 0; p < 4; p++)
+        for (int checked = 0; checked < 2; checked++) {
+            fresh();
+            net.piece = pieces[p];
+            net.write_room = 11;
+            net.checked = checked;
+            CHECK_EQ(get("HTTP/1.1 200 OK\r\nContent-Length: 1500\r\n\r\n", 1500, 0), NG_OK);
+            CHECK(!strncmp((char *)net.sent, "GET /x?y=1 HTTP/1.1\r\nHost: opengeo.ncep.noaa.gov\r\n", 50));
+            CHECK(net.sent_n > 4 && !memcmp(net.sent + net.sent_n - 4, "\r\n\r\n", 4));
+            CHECK_EQ(net.secure, TCP_STREAM_TLS_UNCHECKED);
+            CHECK_EQ(g.unchecked, !checked);
+            b = wx_get_body(&g, &len);
+            CHECK(b && len == 1500);
+            for (int i = 0; b && i < 1500; i++)
+                CHECK_EQ(b[i], (uint8_t)(i * 7));
+        }
+    fresh();
+    CHECK_EQ(get("HTTP/1.1 302 Found\r\nLocation: https://a.b/\r\nContent-Length: 0\r\n\r\n", 0, 0), NG_HTTP);
+    CHECK(!wx_get_body(&g, &len) && !len);
+    fresh();
+    CHECK_EQ(get("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n", 30, 1), NG_BAD_ANSWER);
+    fresh();
+    CHECK_EQ(get("HTTP/1.1 200 OK\r\nContent-Length: 5000\r\n\r\n", 5000, 0), NG_CUT);
+    fresh();
+    CHECK_EQ(get("HTTP/1.1 200 OK\r\nContent-Length: 1500\r\n\r\n", 900, 1), NG_LOST);
+    fresh();
+    CHECK_EQ(get("HTTP/1.1 200 OK\r\nContent-Length: 1500\r\n\r\n", 900, 0), NG_TIMEOUT);
+    fresh();
+    net.refuse_idle = 3;                /* the forecast's rings still held */
+    CHECK_EQ(wx_get_start(&g, "a.b", "/", room, sizeof room, 1, ms), NG_BUSY);
+    for (int i = 0; i < 3; i++)
+        CHECK_EQ(wx_get_step(&g, ms += 50), NG_BUSY);
+    CHECK_EQ(g.open, 0);
+    CHECK_EQ(wx_get_step(&g, ms += 50), NG_BUSY);
+    CHECK_EQ(g.open, 1);
+    wx_get_stop(&g);
+    CHECK_EQ(net.closes, 1);
+    fresh();
+    net.open_ok = 0;
+    CHECK_EQ(wx_get_start(&g, "a.b", "/", room, sizeof room, 1, ms), NG_BUSY);
+    CHECK_EQ(wx_get_step(&g, ms + 100), NG_BUSY);
+    CHECK_EQ(wx_get_step(&g, ms + WX_FETCH_REOPEN_MS + 1), NG_LINK_BUSY);
+    CHECK_EQ(net.closes, 0);            /* another's link: not ours to close */
+}
+
 int main(void)
 {
+    test_get();
     test_save_due();
     test_reopen_after_redirect();
     test_log_why();

@@ -3615,6 +3615,7 @@ enum str_id {
     STR_WX_RADAR_NEARER,
     STR_WX_RADAR_WIDER,
     STR_WX_RADAR_CREDIT,
+    STR_WX_RADAR_CREDIT_UNCHECKED,
     STR_WX_RADAR_AT,
     STR_WX_RADAR_GETTING,
     STR_WX_RADAR_US_ONLY,
@@ -7960,6 +7961,7 @@ enum str_id {
 #define STR_WX_RADAR_NEARER_EN "NEARER"
 #define STR_WX_RADAR_WIDER_EN "WIDER"
 #define STR_WX_RADAR_CREDIT_EN "Radar: NOAA/NWS"
+#define STR_WX_RADAR_CREDIT_UNCHECKED_EN "Radar: NOAA/NWS (server not verified)"
 #define STR_WX_RADAR_AT_EN "Radar at %02d:%02d UTC"
 #define STR_WX_RADAR_GETTING_EN "Getting the radar picture ..."
 #define STR_WX_RADAR_US_ONLY_EN "The radar covers the US only"
@@ -12299,6 +12301,7 @@ static const char *const lang_key_names[STR_N] = {
     "WX_RADAR_NEARER",
     "WX_RADAR_WIDER",
     "WX_RADAR_CREDIT",
+    "WX_RADAR_CREDIT_UNCHECKED",
     "WX_RADAR_AT",
     "WX_RADAR_GETTING",
     "WX_RADAR_US_ONLY",

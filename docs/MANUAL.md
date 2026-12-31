@@ -3396,8 +3396,9 @@ Space weather (NOAA SWPC) is shown everywhere. A card app
 the GPS's time known, it fetches the data; **this sends your position to the
 weather service** (4 decimals) and nothing that names you. It keeps the last
 answer in `\SHACKBOX\CONFIG\WEATHER.BIN` and says why when there is no fresh
-data. Status: **PC-tested, radio check pending** (simulator only so far; the
-Open-Meteo answer and the FUNCTION tile have not run on a radio).
+data. Status: the US forecast, conditions and space weather **checked on a
+radio** (2026-12-30); the Open-Meteo answer (outside the US) and the
+FUNCTION tile not yet.
 
 **RADAR** (a key on the page) shows the National Weather Service's radar
 picture round your position, with the state and country borders: blue and
@@ -3410,8 +3411,10 @@ line at the top is the time it was fetched; the radar itself is a few
 minutes older. It needs Wi-Fi joined and the GPS's time. The request names
 the middle of the picture to a tenth of a degree (about 7 miles, 11 km) and
 nothing that names you; your own place is marked on the radio. **Not for
-decisions about your safety:** use the official warnings. Status:
-**PC-tested, radio check pending**.
+decisions about your safety:** use the official warnings. The Wi-Fi module
+can not check this server's certificate, so the page says "server not
+verified", as for the forecast. Status:
+**checked on a radio** (2026-12-30: the picture in under 2 seconds).
 
 #### DX CLUSTER
 

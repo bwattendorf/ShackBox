@@ -1,6 +1,6 @@
 /* The WEATHER page's radar view (wx_radar_ui.c): the US radar mosaic round
  * the radio, over the page while it is open. The picture comes from the
- * National Weather Service over a checked link (app/net_get.h), only while
+ * National Weather Service (wx_fetch.h's wx_get_*), only while
  * this view is open: at its opening, at a touch of NEARER, WIDER or US, and
  * every WXR_UI_AGAIN_MS. All its memory is taken at the opening and given
  * back at the close. The gui task, all of it. Wi-Fi and the screen only. */
