@@ -152,7 +152,8 @@ the code that keys asks it, and that nothing else keys:
     Transmit OFF first there too, radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW)
     only) and nothing else; only kmem_send() calls cw_key_send(). The
     other keyer files name no transmit entry point.
-  - MENU > DIGITAL > TUNER (app/tuner*.c, docs/TUNER_ATU10.md) keys
+  - MENU > DIGITAL > TUNER (app/tuner*.c, docs/TUNER_ATU10.md): the carrier
+    is tuner_run.c's alone, behind the same lock; the page itself keys
     nothing: TUNER_BENCH_OPEN is 0, a constant of the build that no console
     command and no compiler option opens; its sources name no transmit entry
     point, and nothing outside tuner.c reads tuner_want().
@@ -442,7 +443,8 @@ def main():
     may_key = body(guard, "key_why")
     mky = body(guard, "tx_guard_may_key")
     ok(re.match(r"\{?\s*int state, why = key_why\(src, hz, mode, digital, cp\.id, &state\);\s*"
-                r"if \(state && TXG_SRC_AUTOMATIC\(src\)\) \{\s*int own = sweep_src\(src\) \? sweep_check\(src\) : auto_check\(src, hz, mode\);\s*"
+                r"if \(state && TXG_SRC_AUTOMATIC\(src\)\) \{\s*int own = sweep_src\(src\) \? sweep_check\(src\)\s*"
+                r": src == TXG_SRC_TUNE && !tn\.open \? TXG_LOCKED : auto_check\(src, hz, mode\);\s*"
                 r"if \(own != TXG_OK\)\s*why = own;\s*\}\s*if \(why != TXG_OK\) \{", mky.strip()) is not None
        and re.findall(r"\bwhy = [^;]*;", mky) == ["why = key_why(src, hz, mode, digital, cp.id, &state);", "why = own;"]
        and mky.count("return") == 1 and "return why;" in mky,
@@ -481,8 +483,9 @@ def main():
        "tx_guard: the drive held at tx_guard_ceiling_now(), RF POWER at tx_guard_ceiling()")
     ok(re.search(r"int m = tx_guard_ceiling\(\), h = tx_guard_hotspot_power_of\(hotspot_pct\);\s*"
                  r"if \(m630_keyed && m > TX_GUARD_630M_PCT\)\s*m = TX_GUARD_630M_PCT;\s*(?:/\*.*?\*/)?\s*"
+                 r"if \(tx_guard_tune_keyed\(\) && m > tn\.pct\)\s*m = tn\.pct;\s*(?:/\*.*?\*/)?\s*"
                  r"return tx_guard_keyed_src\(\) == TXG_SRC_HOTSPOT && m > h \? h : m;", now) is not None,
-       "tx_guard_ceiling_now() is tx_guard_ceiling(), lower only, for the hotspot and 630 m")
+       "tx_guard_ceiling_now() is tx_guard_ceiling(), lower only, for the hotspot, 630 m and a tuner's carrier")
     ok(re.search(r"tx_guard_keyed\(1\);[^;]*LOGI\(\"TX on: [^;]*tx_drive_of\(", tx_poll) is not None,
        "tx_poll(): the drive logged is the one of who keyed")
     ok(re.search(r"if \(!transmitting \|\| keyup != tx_guard_keyups\(\) \|\|[^{]*\{\s*keyup = tx_guard_keyups\(\);",
@@ -3132,6 +3135,27 @@ def main():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/tuner.c", "app/tuner.h", "app/tuner_ui.c", "app/tuner_ui.h"):
             ok(re.search(r"\btuner_(want|ask|poll|init|stop)\s*\(", s) is None, "%s runs the tuner's sequence" % rel)
+        if rel not in ("app/tuner_run.c", "app/tuner_run.h", "app/tuner_ui.c") and "sim" not in p.parts:
+            ok(re.search(r"\btuner_run_(start|want)\s*\(", s) is None, "%s starts a tuner's carrier" % rel)
+        if rel not in ("app/tuner_run.c", "drivers/tx_guard.c", "drivers/tx_guard.h") and "sim" not in p.parts:
+            ok(re.search(r"\btx_guard_tune_(begin|end|keyed)\s*\(", s) is None, "%s opens a tune (tuner_run.c alone may)" % rel)
+            ok(rel == "drivers/radio.c" or re.search(r"\bTXG_SRC_TUNE\b", s) is None, "%s names TXG_SRC_TUNE" % rel)
+    # its carrier (app/tuner_run.c): locked with the same constant, one ask,
+    # radio_want_tx only stopped, the radio's mode only by radio_request()
+    tr = strip_comments((root / "app/tuner_run.c").read_text())
+    ok(re.search(r"if \(!TUNER_BENCH_OPEN \|\| state != R_IDLE\)\s*return;", body(tr, "tuner_run_start")) is not None and
+       len(re.findall(r"state = R_BEGIN;", tr)) == 1, "tuner_run_start(): the lock first, and the only way in")
+    ok(re.findall(r"\bradio_tx_ask\(([^;]*)\)\s*;", tr) == ["TUNER_RUN_ASK_S, TXG_SRC_TUNE"], "tuner_run.c asks once, as TXG_SRC_TUNE")
+    ok(0 <= tr.find("tx_guard_tune_begin(pct) != TXG_OK") < tr.find("radio_tx_ask("), "tuner_run.c: the tune opened in tx_guard before it asks")
+    ok(set(re.findall(r"\bradio_want_tx\s*=\s*([^;=]*);", tr)) == {"0"}, "tuner_run.c: radio_want_tx only stopped")
+    ok(len(re.findall(r"\bradio_request\s*\(", tr)) == 2, "tuner_run.c: radio_request() twice (CW, the mode back)")
+    ok(re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|cmd|dsp_word|tx_guard_may_key|tx_guard_keyed|tx_guard_clear|"
+                 r"tx_guard_set_\w+|tx_guard_operator|tx_enable_\w+|radio_set|radio_tx_hold|radio_tx_drive|gen_tx_\w+)\s*\(", tr) is None,
+       "tuner_run.c touches no hardware, no other keying and no power of its own")
+    ok(re.search(r"#define\s+TX_GUARD_TUNE_MAX_PCT\s+30\b", (root / "drivers/tx_guard.h").read_text()) is not None and
+       re.search(r"\[TXG_SRC_TUNE\]\s*=\s*\{\s*20,", guard) is not None, "a tuner's carrier: 3 W and 20 s at most")
+    ok(re.search(r"asked_src == TXG_SRC_TUNE && !by_ptt &&\s*radio\.mode != RADIO_CW && radio\.mode != RADIO_CWR\)\s*\{\s*why = TXG_NO_MODE;", radio) is not None,
+       "tx_poll(): a tuner's carrier in CW or CW-R only")
 
     # -- MENU > DIGITAL > KEYER: one way out, kmem_send(), through tx_guard
     entry = (r"\b(radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|tx_guard_set_\w+|"

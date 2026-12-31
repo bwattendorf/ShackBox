@@ -97,6 +97,7 @@
 #include "usb_tx.h"
 #include "gen_tx.h"
 #include "sweep_tx.h"
+#include "tuner_run.h"
 #include "pic.h"
 #include "emg_card.h"
 #include "web_ptt.h"
@@ -863,6 +864,7 @@ static void dsp_task(void *arg)
             vmem_poll();                /* voice memories: recorded, played (while the page is open) */
             gen_tx_poll();              /* the shared transmit path (gen_tx.h): moved on, fed, ended */
             sweep_poll();               /* the antenna sweep (sweep_tx.h): a step on, or its end */
+            tuner_run_poll();           /* the TUNE key's carrier (tuner_run.h) */
             dv_send_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);    /* D-STAR's memory send, auto reply */
             vmem_send_dv_feed();        /* the memory sent in D-STAR (vmem_send.h) */
             /* a code plug channel's frequency is not the VFO's (cp_tune.h),

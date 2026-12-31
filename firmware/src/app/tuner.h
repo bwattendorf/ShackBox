@@ -15,9 +15,9 @@
  *
  * LOCKED: TUNER_BENCH_OPEN is 0, so tuner_ask() refuses. It is a constant
  * of the build, not one of gen_tx's locks, so no console command opens it.
- * Nothing takes tuner_want() to the transmitter in this build either; that
- * comes with the change to tx_guard in docs/TUNER_ATU10.md section 6, after
- * its safety review (tools/test_tx_paths.py holds both). */
+ * tuner_run.c takes tuner_want() to the transmitter (tx_guard.h,
+ * tx_guard_tune_begin), and does nothing while the lock is 0; it opens after
+ * the safety review and the bench (tools/test_tx_paths.py holds both). */
 #ifndef TUNER_H
 #define TUNER_H
 

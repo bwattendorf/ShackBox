@@ -991,6 +991,8 @@ static void no_touch_needed(void)
         CHECK_EQ(tx_guard_may_key(s, MHZ(145.010), RADIO_FM, 0), TXG_TX_OFF);
         tx_guard_set_ptt_lock(0);
         tx_guard_set_enabled(1);
+        if (s == TXG_SRC_TUNE)                                  /* inside a tune only */
+            CHECK_EQ(tx_guard_tune_begin(20), TXG_OK);
         CHECK_EQ(tx_guard_hand(), 0);
         CHECK_EQ(tx_guard_may_key(s, MHZ(145.010), RADIO_FM, 0), TXG_OK);
         for (int h = 0; h < 48; h++)
@@ -1079,6 +1081,8 @@ static void key_caps(void)
         tx_guard_clock(0);
         if (s == TXG_SRC_SWEEP || s == TXG_SRC_SWEEP_ID)
             CHECK_EQ(tx_guard_sweep_begin(), TXG_OK);   /* the sweep's: inside a sweep only */
+        if (s == TXG_SRC_TUNE)
+            CHECK_EQ(tx_guard_tune_begin(20), TXG_OK);  /* a tuner's: inside a tune only */
         /* VOX keys voice only (TXG_VOX_MODE): the same frequency, as speech */
         CHECK_EQ(tx_guard_may_key(s, MHZ(14.074), RADIO_USB, s != TXG_SRC_VOX), TXG_OK);
         CHECK_EQ(key_for(s, cap + 5000), cap);
@@ -3590,7 +3594,7 @@ static const int every_source[] = {
     TXG_SRC_BEACON, TXG_SRC_DIGI, TXG_SRC_BBS, TXG_SRC_CW, TXG_SRC_WEB, TXG_SRC_RTTY, TXG_SRC_PSK, TXG_SRC_HELL,
     TXG_SRC_SWEEP, TXG_SRC_SWEEP_ID, TXG_SRC_TBEACON, TXG_SRC_FT4, TXG_SRC_SSTV, TXG_SRC_JT65, TXG_SRC_OLIVIA,
     TXG_SRC_DVMEM, TXG_SRC_DVREPLY, TXG_SRC_FELD, TXG_SRC_DTMF, TXG_SRC_VMEM, TXG_SRC_ARDOP, TXG_SRC_USBAUDIO,
-    TXG_SRC_XARA, TXG_SRC_HOTSPOT, TXG_SRC_JS8, TXG_SRC_DVPIC,
+    TXG_SRC_XARA, TXG_SRC_HOTSPOT, TXG_SRC_JS8, TXG_SRC_DVPIC, TXG_SRC_TUNE,
 };
 #define N_EVERY (int)(sizeof every_source / sizeof every_source[0])
 
@@ -4344,6 +4348,8 @@ static void tot_every_source(void)
             tx_guard_set_tot(tot);
             if (src == TXG_SRC_SWEEP || src == TXG_SRC_SWEEP_ID)
                 CHECK_EQ(tx_guard_sweep_begin(), TXG_OK);
+            if (src == TXG_SRC_TUNE)
+                CHECK_EQ(tx_guard_tune_begin(20), TXG_OK);
             CHECK_EQ(tx_guard_may_key(src, MHZ(146.52), RADIO_FM, 0), TXG_OK);
             tx_guard_keyed(1);
             if (own && own * 1000u < want)
@@ -4964,8 +4970,100 @@ static void dmr_repeater(void)
     tx_guard_set_dial(0);
 }
 
+/* an antenna tuner's carrier (tx_guard_tune_begin) */
+static void tune_on(int pct)
+{
+    init_transmit_on();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_set_max_power(100);
+    CHECK_EQ(tx_guard_tune_begin(pct), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_TUNE, MHZ(14.15), RADIO_CW, 0), TXG_OK);
+    CHECK(!tx_guard_tune_keyed());
+    tx_guard_keyed(1);
+    CHECK(tx_guard_tune_keyed());
+}
+
+static void tune_carrier(void)
+{
+    int bad = tx_guard_gamma_of(100), n = 0;
+
+    CHECK_EQ(TX_GUARD_TUNE_MAX_PCT, 30);
+    CHECK_EQ(tx_guard_rules[TXG_SRC_TUNE].key_s, 20);
+    /* refused: Transmit OFF, no tune open, the power, a sweep, keyed, twice */
+    tx_guard_init();
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_tune_begin(20), TXG_TX_OFF);
+    init_transmit_on();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_set_max_power(100);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_TUNE, MHZ(14.15), RADIO_CW, 0), TXG_LOCKED);
+    CHECK_EQ(tx_guard_tune_begin(0), TXG_LOCKED);
+    CHECK_EQ(tx_guard_tune_begin(TX_GUARD_TUNE_MAX_PCT + 1), TXG_LOCKED);
+    CHECK_EQ(tx_guard_sweep_begin(), TXG_OK);
+    CHECK_EQ(tx_guard_tune_begin(20), TXG_LOCKED);
+    tx_guard_sweep_end();
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_tune_begin(20), TXG_LOCKED);
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_tune_begin(20), TXG_OK);
+    CHECK_EQ(tx_guard_tune_begin(20), TXG_LOCKED);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_TUNE, MHZ(13.9), RADIO_CW, 0), TXG_OUT_OF_BAND);
+    tx_guard_tune_end();
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_TUNE, MHZ(14.15), RADIO_CW, 0), TXG_LOCKED);
+
+    /* its power: @pct, or the lower ceiling; everyone else's as ever */
+    tune_on(20);
+    CHECK_EQ(tx_guard_ceiling_now(), tx_guard_ceiling() < 20 ? tx_guard_ceiling() : 20);
+    tx_guard_set_max_power(5);
+    CHECK_EQ(tx_guard_ceiling_now(), 5);
+    tx_guard_set_max_power(100);
+    /* SWR 10:1: neither folds nor trips, by the loop or the interrupt */
+    for (int k = 0; k < 2000; k++) {
+        CHECK_EQ(tx_guard_swr(bad, 200), TXG_SWR_OK);
+        CHECK_EQ(tx_guard_swr_fast_at(bad, 200, 0), 0);
+    }
+    CHECK_EQ(tx_guard_folded(), 0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    /* its end in the middle closes nothing; the key-up's end does */
+    tx_guard_tune_end();
+    CHECK(tx_guard_tune_keyed());
+    tx_guard_keyed(0);
+    CHECK(!tx_guard_tune_keyed());
+    tx_guard_clock(1000000);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_TUNE, MHZ(14.15), RADIO_CW, 0), TXG_LOCKED);
+
+    /* REFL at full scale still trips, and no calibration still holds MIN */
+    tune_on(20);
+    while (!tx_guard_swr_fast_at(1023, 200, 1) && n < 100)
+        n++;
+    CHECK_EQ(n, TX_GUARD_FAST_FULL - 1);
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    tx_guard_keyed(0);
+    tune_on(20);
+    CHECK_EQ(tx_guard_swr(-1, 200), TXG_SWR_FOLD);
+    tx_guard_keyed(0);
+
+    /* any other source trips as before, a tune left open or not */
+    for (int open = 0; open < 2; open++) {
+        init_transmit_on();
+        tx_guard_set_ptt_lock(0);
+        if (open)
+            CHECK_EQ(tx_guard_tune_begin(20), TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(14.15), RADIO_CW, 0), TXG_OK);
+        tx_guard_keyed(1);
+        CHECK(!tx_guard_tune_keyed());
+        for (n = 0; n < 50 && tx_guard_swr(bad, 200) != TXG_SWR_TRIP; n++)
+            ;
+        CHECK_EQ(n, TX_GUARD_TRIP_PASSES - 1);
+        tx_guard_keyed(0);
+    }
+    tx_guard_init();
+    CHECK(!tx_guard_tune_keyed());
+}
+
 int main(void)
 {
+    tune_carrier();
     temp_threes();
     temp_start();
     true_ages();

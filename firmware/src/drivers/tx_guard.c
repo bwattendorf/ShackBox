@@ -683,12 +683,19 @@ int tx_guard_set_hotspot_power(int pct)
     return 0;
 }
 
+/* an antenna tuner's tune (tx_guard_tune_begin): open for one key-up, at @pct at most */
+static volatile struct {
+    int open, pct;
+} tn;
+
 int tx_guard_ceiling_now(void)
 {
     int m = tx_guard_ceiling(), h = tx_guard_hotspot_power_of(hotspot_pct);
 
     if (m630_keyed && m > TX_GUARD_630M_PCT)
         m = TX_GUARD_630M_PCT;          /* on 630 m: the only power measured there */
+    if (tx_guard_tune_keyed() && m > tn.pct)
+        m = tn.pct;                     /* a tuner's carrier: its own, lower */
     return tx_guard_keyed_src() == TXG_SRC_HOTSPOT && m > h ? h : m;
 }
 
@@ -1065,6 +1072,7 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_JS8]    = {  27, 60,   3 },    /* a frame: Slow's 25.3 s the longest, asks 27; 4 frames a touch at most */
     [TXG_SRC_HOTSPOT] = { 120, 60, 0 },    /* a relayed call, 2 min at most; a reply is a call heard on RF; 60 an hour */
     [TXG_SRC_DVPIC]  = { 120, 60,   0 },    /* a picture, 115 s at most (dv_send.h); a touch each, so no gap */
+    [TXG_SRC_TUNE]   = {  20, 20,  10 },    /* a tuner's carrier; the page lets go by 19 s */
 };
 
 /* the antenna sweep: open between tx_guard_sweep_begin and _end */
@@ -1993,7 +2001,8 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
     int state, why = key_why(src, hz, mode, digital, cp.id, &state);
 
     if (state && TXG_SRC_AUTOMATIC(src)) {      /* its own checks: before the place's answer */
-        int own = sweep_src(src) ? sweep_check(src) : auto_check(src, hz, mode);
+        int own = sweep_src(src) ? sweep_check(src)
+                  : src == TXG_SRC_TUNE && !tn.open ? TXG_LOCKED : auto_check(src, hz, mode);
 
         if (own != TXG_OK)
             why = own;
@@ -2051,8 +2060,11 @@ void tx_guard_keyed(int on)
         __asm__ volatile("" ::: "memory");      /* its source before the count */
         keyups_n++;
     }
-    if (!on && st.keyed)
+    if (!on && st.keyed) {
         st.off_ms = st.rest_ms = 0;     /* the rest starts now */
+        if (au.keyed_src == TXG_SRC_TUNE)
+            tn.open = 0;                /* one key-up a tune */
+    }
     st.keyed = on != 0;
     st.beats++;
 }
@@ -2463,6 +2475,10 @@ int tx_guard_swr(int gamma, int forl)
         st.hi_fold = st.hi_trip = 0;
         return TXG_SWR_OK;
     }
+    if (tx_guard_tune_keyed()) {        /* a tune starts on a bad SWR (tx_guard.h) */
+        st.hi_fold = st.hi_trip = 0;
+        return TXG_SWR_OK;
+    }
     st.hi_fold = gamma > tx_guard_gamma_of(TX_GUARD_FOLD_SWR10) ? st.hi_fold + 1 : 0;
     st.hi_trip = gamma > tx_guard_gamma_of(TX_GUARD_TRIP_SWR10) ? st.hi_trip + 1 : 0;
     if (st.hi_trip >= TX_GUARD_TRIP_PASSES && !st.swr_latch) {
@@ -2503,7 +2519,7 @@ int tx_guard_swr_fast_at(int gamma, int forl, int full)
         st.fast_hi = st.fast_full = 0;
         return 0;
     }
-    over = gamma > tx_guard_gamma_of(TX_GUARD_TRIP_SWR10);
+    over = !tx_guard_tune_keyed() && gamma > tx_guard_gamma_of(TX_GUARD_TRIP_SWR10);
     st.fast_hi = over ? st.fast_hi + 1 : 0;
     st.fast_full = over || full ? st.fast_full + 1 : 0;
     if ((st.fast_hi < TX_GUARD_FAST_SAMPLES && st.fast_full < TX_GUARD_FAST_FULL) || st.swr_latch)
@@ -2636,6 +2652,34 @@ int tx_guard_sweep_clear_swr(void)
     return 0;
 }
 
+/* ------------------------------------------------- a tuner's carrier */
+
+int tx_guard_tune_begin(int pct)
+{
+    int why = !tx_enabled ? TXG_TX_OFF
+              : tn.open || sw.open || st.keyed || pct < 1 || pct > TX_GUARD_TUNE_MAX_PCT ? TXG_LOCKED : TXG_OK;
+
+    if (why != TXG_OK) {
+        note_set("Tune refused:", tx_guard_why_text(why));
+        return why;
+    }
+    tn.pct = pct;
+    __asm__ volatile("" ::: "memory");  /* its power before it opens */
+    tn.open = 1;
+    return TXG_OK;
+}
+
+void tx_guard_tune_end(void)
+{
+    if (!tx_guard_tune_keyed())
+        tn.open = 0;                    /* keyed: its key-up's end closes it */
+}
+
+int tx_guard_tune_keyed(void)
+{
+    return st.keyed && tn.open && au.keyed_src == TXG_SRC_TUNE;
+}
+
 int tx_guard_gamma_refl(int gamma, int refl)
 {
     return gamma >= 0 && tx_guard_refl_full(refl) ? 1023 : gamma;
@@ -2752,6 +2796,7 @@ void tx_guard_init(void)
     batt_pct = TX_GUARD_BATT_MAX_PCT;
     st.swr_src = TXG_SRC_MIC;
     sw.open = sw.id_done = 0;
+    tn.open = tn.pct = 0;
     sw.air_ms = 0;
     tot_min = TX_GUARD_TOT_DEFAULT;
     st.seen = st.beats;

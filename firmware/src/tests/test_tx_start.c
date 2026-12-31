@@ -26,6 +26,7 @@ static const char *const names[TXG_SRC_N] = {
     "APRS beacon", "digipeater", "packet, BBS", "CW keyer, beacon", "web PTT", "RTTY", "PSK", "FSK Hell",
     "sweep", "sweep ID", "timed APRS", "FT4", "SSTV", "JT65", "Olivia", "DV memory", "DV reply",
     "Feld Hell", "DTMF", "voice memory", "ARDOP", "PC TX (USB)", "XARA", "hotspot", "JS8", "DV picture",
+    "tuner",
 };
 
 /* the power-on, as app/main.c card_ready: the statics' own values are
@@ -141,7 +142,7 @@ static void every_source(void)
 {
     printf("  power-on, Transmit left ON, no hand on the radio yet:\n");
     for (int src = -1; src <= TXG_SRC_N; src++) {
-        int own = src == TXG_SRC_MIC || src == TXG_SRC_BT || src == TXG_SRC_KEY, sweep = src == TXG_SRC_SWEEP || src == TXG_SRC_SWEEP_ID, first, held, later;
+        int own = src == TXG_SRC_MIC || src == TXG_SRC_BT || src == TXG_SRC_KEY, sweep = src == TXG_SRC_SWEEP || src == TXG_SRC_SWEEP_ID || src == TXG_SRC_TUNE, first, held, later;
 
         start(TXG_SAVED_ON);
         CHECK_EQ(tx_guard_enabled(), 1);
@@ -353,7 +354,7 @@ static void restarts(void)
     start(s.tx_enable);                 /* and back */
     CHECK_EQ(tx_guard_enabled(), 1);
     for (int src = TXG_SRC_AUTO; src < TXG_SRC_N; src++)
-        CHECK_EQ(asks(src), src == TXG_SRC_SWEEP || src == TXG_SRC_SWEEP_ID ? TXG_LOCKED : TXG_OK);
+        CHECK_EQ(asks(src), src == TXG_SRC_SWEEP || src == TXG_SRC_SWEEP_ID || src == TXG_SRC_TUNE ? TXG_LOCKED : TXG_OK);
 }
 
 /* the release's design */

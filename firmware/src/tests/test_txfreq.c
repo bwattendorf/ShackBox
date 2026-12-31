@@ -109,7 +109,7 @@ static void sources(void)
     static const int kept[] = {
         TXG_SRC_AUTO, TXG_SRC_WSPR, TXG_SRC_BEACON, TXG_SRC_DIGI, TXG_SRC_BBS, TXG_SRC_SWEEP,
         TXG_SRC_SWEEP_ID, TXG_SRC_TBEACON, TXG_SRC_DVREPLY, TXG_SRC_ARDOP, TXG_SRC_XARA,
-        TXG_SRC_HOTSPOT, -1, TXG_SRC_N, 1000,
+        TXG_SRC_HOTSPOT, TXG_SRC_TUNE, -1, TXG_SRC_N, 1000,
     };
     int n = 0;
 

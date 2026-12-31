@@ -11,6 +11,7 @@
 #include "settings.h"
 #include "theme.h"
 #include "tuner.h"
+#include "tuner_run.h"
 #include "tuner_ui.h"
 #include "tx_guard.h"
 
@@ -148,8 +149,8 @@ static int sending(void)
     return radio_tx.on || tx_guard_keyed_src() >= 0 || radio_ptt_held();
 }
 
-/* TUNE, or STOP while it runs. In this build tuner_ask() always refuses:
- * TUNER_BENCH_OPEN */
+/* TUNE, or STOP while it runs. While TUNER_BENCH_OPEN is 0 tuner_ask()
+ * always refuses */
 static void on_tune(lv_event_t *e)
 {
     struct tuner_ask a;
@@ -157,6 +158,7 @@ static void on_tune(lv_event_t *e)
     (void)e;
     if (tuner_running(&tu)) {
         tuner_stop(&tu);
+        tuner_run_want(tuner_want(&tu));
         show();
         return;
     }
@@ -169,10 +171,11 @@ static void on_tune(lv_event_t *e)
     a.hz = radio.hz;
     a.mode = radio.mode;
     a.band_ok = tx_guard_freq(a.hz, RADIO_CW, 0) == TXG_OK;
-    a.busy = sending();
+    a.busy = sending() || tuner_run_busy();
     a.pct = tuner_pct(saved_watts(), radio_tx_power, tx_guard_ceiling());
     a.touches = tx_guard_touches();
-    tuner_ask(&tu, &a);
+    if (tuner_ask(&tu, &a))
+        tuner_run_start(a.pct);
     d.last = xTaskGetTickCount();
     show();
 }
@@ -283,9 +286,10 @@ static void poll(int closed)
     in.ptt = radio_ptt_held();
     in.closed = closed;
     in.hz = radio.hz;
-    in.mode = radio.mode;
+    in.mode = tuner_run_mode(radio.mode);
     in.touches = tx_guard_touches();
     tuner_poll(&tu, &in);
+    tuner_run_want(tuner_want(&tu));
 }
 
 void tuner_ui_update(void)

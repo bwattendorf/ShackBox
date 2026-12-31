@@ -3733,6 +3733,9 @@ static int tx_poll(void)
         } else if (want > 0 && !radio_tx.on && asked_src == TXG_SRC_SWEEP && !by_ptt &&
                    radio.mode != RADIO_CW && radio.mode != RADIO_CWR) {
             why = TXG_NO_MODE;          /* the antenna sweep's steps: a steady carrier, CW or CW-R only */
+        } else if (want > 0 && !radio_tx.on && asked_src == TXG_SRC_TUNE && !by_ptt &&
+                   radio.mode != RADIO_CW && radio.mode != RADIO_CWR) {
+            why = TXG_NO_MODE;          /* a tuner's carrier (app/tuner_run.c): the same */
         } else if (want > 0 && !radio_tx.on && asked_src == TXG_SRC_HOTSPOT && !by_ptt && !by_key &&
                    !RADIO_MODE_DV(radio.mode) && !hotspot_fm_ok()) {
             why = TXG_NO_MODE;          /* the hotspot: its network's frames in a DV mode, or decoded in FM; never the mic (app/hs_air.h) */

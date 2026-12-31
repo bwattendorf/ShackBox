@@ -471,6 +471,7 @@ enum tx_guard_src {
     TXG_SRC_HOTSPOT,                    /* the hotspot: a network call relayed on the air (HS_TX_LOCKED, app/hotspot_tx.h) */
     TXG_SRC_JS8,                        /* JS8, a frame a slot of the operator's message (app/js8_tx.c, on gen_tx) */
     TXG_SRC_DVPIC,                      /* a D-STAR picture sent by the operator's key (app/dv_send.c), one a press */
+    TXG_SRC_TUNE,                       /* the antenna tuner's carrier (app/tuner_run.c): inside a tune only */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */
@@ -1307,6 +1308,28 @@ int tx_guard_sweep_ceiling(void);
 int tx_guard_sweep_keyed(void);
 uint8_t tx_guard_sweep_drive(const uint8_t *t);
 int tx_guard_sweep_clear_swr(void);
+
+/* -- an antenna tuner's carrier (app/tuner_run.c, docs/TUNER_ATU10.md
+ * section 6; Bruce, 2026-12-30: "high SWR must not cut the carrier during a
+ * tune", 3 W and 20 s at most). Its source, TXG_SRC_TUNE, is automatic and
+ * refused (TXG_LOCKED) unless a tune is open:
+ *   tx_guard_tune_begin   opens one at @pct, 1..TX_GUARD_TUNE_MAX_PCT:
+ *                         TXG_OK, or why not (nothing opened): Transmit
+ *                         OFF first; TXG_LOCKED one open, a sweep open,
+ *                         keyed, or the power
+ *   tx_guard_tune_end     closes it; keyed, its key-up's end does
+ * One key-up a tune, its rule's key_s at most, @pct at most (lower only:
+ * RF POWER, Max TX Power, the battery's and the supply's limits hold as
+ * ever). During that key-up SWR ALONE neither folds the power back nor
+ * trips: a tuner is started on a bad SWR. Everything else holds: no SWR
+ * calibration keeps MIN, REFL at full scale trips, the reflected power
+ * lowers the drive (tx_guard_protect), the PA's current, the heat, the
+ * supply. No other source's key-up is changed.
+ * The radio task only (as tx_guard_may_key). */
+#define TX_GUARD_TUNE_MAX_PCT 30        /* 3 W */
+int tx_guard_tune_begin(int pct);
+void tx_guard_tune_end(void);
+int tx_guard_tune_keyed(void);
 
 /* -- the PA's temperature: stock's two-step protection (TX_SAFETY.md 1.3),
  * its levels in the thermistor's 10-bit counts (higher is hotter):

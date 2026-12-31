@@ -150,7 +150,17 @@ keep, not one to raise.
 
 ### The change proposed for the safety review
 
-**Not applied.** In a scratch copy it compiled, and a small test there passed
+**Applied 2026-12-30, still LOCKED** (`TUNER_BENCH_OPEN` 0), after Bruce's yes:
+high SWR must not cut the carrier during a tune, 3 W and 20 s at most, the
+reflected power's, the current's and the heat's limits kept. As the diff below
+but without its touch check (the page itself asks for a press on the panel),
+an hour's 20 tunes with 10 s between, and the carrier in
+`app/tuner_run.c`. If the page stops talking the carrier is let go in half a
+second; a PTT press ends a tune and never takes its carrier over. Held by
+test_tx_guard, test_tuner_run and tools/test_tx_paths.py. Left: the careful
+safety review, then the bench (attenuator, then a mismatch, then a tuner).
+
+The proposal as it was: in a scratch copy it compiled, and a small test there passed
 (1,012 checks: refused without an open tune, with Transmit OFF or over 30 %;
 10:1 does not trip during the tune; REFL at full scale still does in 20 ms;
 one key-up a tune; the microphone's trip as before). The existing tests of
@@ -239,12 +249,6 @@ other source nothing changes.
 ```
 
 (`tn` must stand above `tx_guard_ceiling_now`; shortened here.)
-
-Then, outside the safeguards and only after the review: `app/tuner_run.c`
-puts the radio in CW as the sweep does, opens the tune, asks with
-`radio_tx_ask(20, TXG_SRC_TUNE)` while the state machine wants a carrier,
-feeds it FORL and REFL's readings, and puts the mode back. And
-`TUNER_BENCH_OPEN` in `app/tuner.h` becomes 1 for the bench build.
 
 Questions for the review:
 
