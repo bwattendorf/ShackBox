@@ -1038,7 +1038,7 @@ DTMF_SEND_TX_LOCKED_BENCH=ENVOI : TX verrouillé (d'abord test au banc)
 DTMF_SPEED_MS=VITESSE\n%d ms
 DTMF_TX_EMPTY=DTMF : le canal est vide
 DTMF_TX_FM_ONLY=DTMF : FM seulement (l'appareil en FM)
-DTMF_TX_FM_NOTE=ENVOI : FM seulement. Pas encore vérifié au banc
+DTMF_TX_FM_NOTE=ENVOI : FM seulement
 DTMF_TX_SENDING=ENVOI : envoi (ENVOI à nouveau arrête)
 DTMF_TX_STOP=ARRÊT
 
@@ -2004,7 +2004,7 @@ DVTX_F_CONTACT=Contact
 DVTX_F_TO=À
 DVTX_F_GROUP=Groupe
 DVTX_LOCKED=TX : verrou de banc actif ; un PTT envoie le %s fixe
-DVTX_UNLOCKED=TX : DÉVERROUILLÉ (console, non vérifié au banc) ; un PTT envoie %s
+DVTX_UNLOCKED=TX : ouvert ; un PTT envoie %s
 DVTX_SAVED=Enregistré ; un PTT l'envoie désormais
 DVTX_SAVED_LOCKED=Enregistré ; envoyé une fois le verrou de banc de ce mode levé
 DVTX_REFUSED=%s : non accepté (%s)

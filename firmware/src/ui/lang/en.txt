@@ -1527,7 +1527,7 @@ DTMF_SEND_TX_LOCKED_BENCH=SEND: TX locked (bench check first)
 DTMF_SPEED_MS=SPEED\n%d ms
 DTMF_TX_EMPTY=DTMF: the channel is empty
 DTMF_TX_FM_ONLY=DTMF: FM only (the radio in FM)
-DTMF_TX_FM_NOTE=SEND: FM only. Not measured on the bench yet
+DTMF_TX_FM_NOTE=SEND: FM only
 DTMF_TX_SENDING=SEND: sending (SEND again stops)
 DTMF_TX_STOP=STOP
 
@@ -2887,7 +2887,7 @@ DVTX_F_GROUP=Group
 DVTX_F_RAN=RAN
 DVTX_F_CAN=CAN
 DVTX_LOCKED=TX: bench lock on; a PTT sends the fixed %s
-DVTX_UNLOCKED=TX: open, not bench-checked; a PTT sends %s
+DVTX_UNLOCKED=TX: open; a PTT sends %s
 DVTX_SAVED=Saved; a PTT sends it from now
 DVTX_SAVED_LOCKED=Saved; sent once this mode's bench lock is off
 DVTX_REFUSED=%s: not taken (%s)

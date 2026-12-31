@@ -1537,7 +1537,7 @@ DTMF_SEND_TX_LOCKED_BENCH=送出: 送信ロック中 (要ベンチ確認)
 DTMF_SPEED_MS=速度\n%d ms
 DTMF_TX_EMPTY=DTMF: チャンネルが空です
 DTMF_TX_FM_ONLY=DTMF: FMのみ (無線機をFMに)
-DTMF_TX_FM_NOTE=送信: FMのみ。ベンチ未確認
+DTMF_TX_FM_NOTE=送信: FMのみ
 DTMF_TX_SENDING=送信: 送信中 (もう一度SENDで停止)
 DTMF_TX_STOP=停止
 
@@ -2896,7 +2896,7 @@ DVTX_F_GROUP=グループ
 DVTX_F_RAN=RAN
 DVTX_F_CAN=CAN
 DVTX_LOCKED=送信: ベンチロック中; PTTは固定の %s を送信
-DVTX_UNLOCKED=送信: 可能、ベンチ未確認; PTTは %s を送信
+DVTX_UNLOCKED=送信: 可能; PTTは %s を送信
 DVTX_SAVED=保存しました; 次のPTTから送信します
 DVTX_SAVED_LOCKED=保存しました; このモードのベンチロック解除後に送信します
 DVTX_REFUSED=%s: 設定できません (%s)

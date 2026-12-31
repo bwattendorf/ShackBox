@@ -1732,7 +1732,7 @@ key is on SET > SD Card. Status: **PC-tested only, radio check pending**.
 The digital voice modes' receive settings, a page each: DMR (Colour Code,
 Time Slot, Talk Group), YSF (DG-ID), P25 (NAC), NXDN (RAN), M17 (CAN), each
 with ANY (or BOTH, ALL), - and +, and **USE HEARD** (take the value from the
-last call heard). The transmit settings are below; a PTT sends them once Transmit is ON ("open, not bench-checked"). The last row opens [dPMR](#set--dv-modes--dpmr). Status: **PC-tested,
+last call heard). The transmit settings are below; a PTT sends them once Transmit is ON ("open"). The last row opens [dPMR](#set--dv-modes--dpmr). Status: **PC-tested,
 radio check pending**.
 
 The DMR page also says whether a **repeater** is on the air where you listen:

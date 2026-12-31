@@ -1038,7 +1038,7 @@ DTMF_SEND_TX_LOCKED_BENCH=SENDEN: TX gesperrt (zuerst Prüfstand)
 DTMF_SPEED_MS=TEMPO\n%d ms
 DTMF_TX_EMPTY=DTMF: der Kanal ist leer
 DTMF_TX_FM_ONLY=DTMF: nur FM (das Gerät in FM)
-DTMF_TX_FM_NOTE=SENDEN: nur FM. Noch nicht am Prüfstand geprüft
+DTMF_TX_FM_NOTE=SENDEN: nur FM
 DTMF_TX_SENDING=SENDEN: sendet (nochmals SENDEN stoppt)
 DTMF_TX_STOP=STOPP
 
@@ -2011,7 +2011,7 @@ DVTX_F_CONTACT=Kontakt
 DVTX_F_TO=An
 DVTX_F_GROUP=Gruppe
 DVTX_LOCKED=TX: Prüfstandssperre an; ein PTT sendet das feste %s
-DVTX_UNLOCKED=TX: ENTSPERRT (Konsole, nicht am Prüfstand geprüft); ein PTT sendet %s
+DVTX_UNLOCKED=TX: offen; ein PTT sendet %s
 DVTX_SAVED=Gespeichert; ein PTT sendet es ab jetzt
 DVTX_SAVED_LOCKED=Gespeichert; wird gesendet, sobald die Prüfstandssperre dieses Modus aus ist
 DVTX_REFUSED=%s: nicht übernommen (%s)
