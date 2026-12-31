@@ -838,6 +838,9 @@ const char *tcp_client_name(enum tcp_client_state s)
     return s == TCPC_NO_NET ? "no network (simulator)" : "-";
 }
 
+/* drivers/usb.c: no PC on the simulator's USB, so no program has CI-V open (drivers/mod_in.c asks) */
+int usb_civ_dtr(void) { return 0; }
+
 /* tcp_stream (Winlink): never a network in the simulator */
 static enum tcp_stream_state stream_st;
 
