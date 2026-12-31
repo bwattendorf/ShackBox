@@ -1413,17 +1413,30 @@ void tx_guard_test_fpga(int running)
     test_fpga = running != 0;
 }
 
-int tx_guard_is_release_fpga(uint32_t size, const uint8_t sha256[32])
+static int fpga_pin(const char pin[65], const uint8_t sha256[32])
 {
-    static const char pin[] = TXG_RELEASE_FPGA_SHA256, digits[] = "0123456789abcdef";
+    static const char digits[] = "0123456789abcdef";
 
-    _Static_assert(sizeof pin == 65, "a SHA-256 is 64 hex digits");
-    if (!sha256 || size != TXG_RELEASE_FPGA_SIZE)
-        return 0;
     for (int i = 0; i < 32; i++)
         if (pin[2 * i] != digits[sha256[i] >> 4] || pin[2 * i + 1] != digits[sha256[i] & 15])
             return 0;
     return 1;
+}
+
+int tx_guard_release_fpga_size(uint32_t size)
+{
+    return size == TXG_RELEASE_FPGA_SIZE || size == TXG_PREV_FPGA_SIZE;
+}
+
+int tx_guard_is_release_fpga(uint32_t size, const uint8_t sha256[32])
+{
+    static const char pin[] = TXG_RELEASE_FPGA_SHA256, prev[] = TXG_PREV_FPGA_SHA256;
+
+    _Static_assert(sizeof pin == 65 && sizeof prev == 65, "a SHA-256 is 64 hex digits");
+    if (!sha256)
+        return 0;
+    return (size == TXG_RELEASE_FPGA_SIZE && fpga_pin(pin, sha256)) ||
+           (size == TXG_PREV_FPGA_SIZE && fpga_pin(prev, sha256));
 }
 
 int tx_guard_release_fpga(uint32_t size, const uint8_t sha256[32])

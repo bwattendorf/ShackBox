@@ -302,7 +302,8 @@ replaces his 2026-12-22 "Transmit OFF at every power-on"):**
   mic PTT, the BT PTT and the key may key. Power-on is not a touch. A line
   held at the start (PTT, key, mic key) needs a fresh press. A new source
   must keep both: its own start in RAM, and tx_guard.
-- The release's `FPGATEST.BIN` (sha256 32ef3025..., pinned once in
+- The release's `FPGATEST.BIN` (fixed4, sha256 900e8925..., since update 7;
+  the one before it, fixed2, 32ef3025..., stays accepted; both pinned once in
   `drivers/tx_guard.h`, equal to the release tool's by
   `tools/test_fpga_pin.py`) transmits with no question and no TEST FPGA
   tag; any other file keeps both. A new FPGA build is not pinned before it

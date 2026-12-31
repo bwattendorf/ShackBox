@@ -111,7 +111,7 @@ static int card_release(uint32_t cluster, uint32_t size)
     struct sha256 h;
     uint8_t sha[32];
 
-    if (size != TXG_RELEASE_FPGA_SIZE)
+    if (!tx_guard_release_fpga_size(size))
         return 0;
     fat_reader_open(&r, cluster, size);
     sha256_init(&h);

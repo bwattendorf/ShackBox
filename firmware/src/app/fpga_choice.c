@@ -20,7 +20,7 @@ int fpga_choice_is_release(const void *data, uint32_t size)
 {
     uint8_t sha[32];
 
-    if (!data || size != TXG_RELEASE_FPGA_SIZE)
+    if (!data || !tx_guard_release_fpga_size(size))
         return 0;                       /* not hashed: not it */
     sha256(data, size, sha);
     return tx_guard_is_release_fpga(size, sha);
@@ -30,7 +30,7 @@ int fpga_choice_started_release(const void *data, uint32_t size, int before)
 {
     uint8_t sha[32];
 
-    if (!before || !data || size != TXG_RELEASE_FPGA_SIZE)
+    if (!before || !data || !tx_guard_release_fpga_size(size))
         return 0;
     sha256(data, size, sha);
     return tx_guard_release_fpga(size, sha);

@@ -204,7 +204,7 @@ The card then holds:
 \IC-705\APP.BIN                     ShackBox                     (from the release)
 \IC-705\DSPPROG.BIN                 ShackBox's DSP program       (from the release)
 \IC-705\WORLD.MAP                   the world map                (from the release)
-\IC-705\FPGATEST.BIN                the FPGA the radio loads     (from the release; fixed2, MIT)
+\IC-705\FPGATEST.BIN                the FPGA the radio loads     (from the release; fixed4, MIT)
 \IC-705\FPGA\VA3BPF.BIN             VA3BPF's original FPGA       (from the release; a spare for tests)
 \IC-705\JS8JSC.BIN                  the JS8 app's word list      (if the release has it; JS8 works without)
 \IC-705\SHA256SUMS.txt              checksums of the files above
@@ -218,16 +218,16 @@ pass it on, and do not use one someone else made.
 **The FPGA.** No `FPGA.BIN` is made any more: stock's FPGA is in the
 radio's own flash, and the radio loads it from there when it needs it. The
 card gets `\IC-705\FPGATEST.BIN` instead, and ShackBox starts on it by
-default. It is ShackBox's "fixed2" build of VA3BPF's Open705 FPGA design
-(MIT), 333,579 bytes, SHA-256
-`32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a`, which
+default. It is ShackBox's "fixed4" build of VA3BPF's Open705 FPGA design
+(MIT), 334,140 bytes, SHA-256
+`900e892532ba74b9a223672c534ee7c32782f4cba76d257f147eac1f37d26659`, which
 the setup tool checks. VA3BPF wrote the design. ShackBox changed two files:
 `rtl/sport_in.sv` now pairs each transmit I sample with the same frame's
 Q, and `rtl/tx.sv` re-phases and clears its CIC filters only while
 unkeyed. VA3BPF's original leaves the opposite sideband only 14 to 34 dB
 down on SSB and the data modes. With the fix it is -110.1 dB in
 simulation (-14.0 dB before), and about 53 to 60 dB down
-on the bench (single readings to 39 dB, which we think were the measuring gear). Its source is on branch `fpga-fixed2` of the
+on the bench (single readings to 39 dB, which we think were the measuring gear). Its source is on branch `fpga-fixed4` of the
 ShackBox repository.
 
 Stock's FPGA is one touch away at SET > Function > FPGA: Stock, and runs
@@ -252,10 +252,10 @@ loads `\IC-705\FPGATEST.BIN`. To test VA3BPF's, put it in as
 - or with a card reader: copy `\IC-705\FPGA\VA3BPF.BIN` to
   `\IC-705\FPGATEST.BIN` (replace it), then put the card back.
 
-To go back to fixed2, do the same with the release's own
+To go back to fixed4, do the same with the release's own
 `IC-705/FPGATEST.BIN`
 (`python3 tools/ic705_update.py IC-705/FPGATEST.BIN --restart`, or copy it
-back with the card reader). Running the setup tool again also puts fixed2
+back with the card reader). Running the setup tool again also puts fixed4
 back (it asks before it replaces a file).
 
 Optional: `--splash MYPIC.BMP` puts your own 480 x 272 BMP on the card as

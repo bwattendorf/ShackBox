@@ -1158,7 +1158,22 @@ transmit path through tx_guard are ours.
 
 ## Open705's FPGA bitstreams (`\IC-705\FPGATEST.BIN`, `\IC-705\FPGA\VA3BPF.BIN`)
 
-### `\IC-705\FPGATEST.BIN`: ShackBox's "fixed2" build
+### `\IC-705\FPGATEST.BIN` since online update 7: ShackBox's "fixed4" build
+
+fixed2 (below) with two more of ShackBox's own changes, on branch
+`fpga-fixed4`: `rtl/fp_freq.sv`, spikes on the sub-CPU's frequency lines no
+longer detune the receiver (#162), and `rtl/tx.sv`, dither from a 31-bit
+shift register added before the cut to the DAC's 12 bits (#218).
+
+- **Built** with Quartus Prime Lite 25.1std.0, the same settings; 334,140
+  bytes, SHA-256
+  `900e892532ba74b9a223672c534ee7c32782f4cba76d257f147eac1f37d26659`.
+- **Checked:** in simulation; on the radio (2026-12-30, attenuator and tinySA)
+  a tone down to 66 dB under full on 20 m, 54 dB under on seven more bands at
+  1 %, and at 10, 50 and 100 % on 20 m and 2 m.
+- **Licence:** as fixed2's.
+
+### `\IC-705\FPGATEST.BIN` up to v1.0.0-rc.3.1: ShackBox's "fixed2" build
 
 The FPGA the radio loads, by default (SET > Function > FPGA;
 `src/app/fpga_choice.h`). The firmware only ever loads this file.

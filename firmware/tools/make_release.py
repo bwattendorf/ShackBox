@@ -8,7 +8,7 @@ Builds nothing: run `python3 build.py --test` first, and build the hooks
 user unzips and runs shackbox-setup from (docs/INSTALL.md):
 
     IC-705/BOOT.BIN, APP.BIN, DSPPROG.BIN, WORLD.MAP   ShackBox's card files (tools/release.py's checks)
-    IC-705/FPGATEST.BIN                                the FPGA the radio loads: ShackBox's fixed2 build
+    IC-705/FPGATEST.BIN                                the FPGA the radio loads: ShackBox's fixed4 build
                                                        of VA3BPF's Open705 design (MIT): --fpgatest FILE,
                                                        FPGATEST.BIN in --card, else card/FPGATEST.BIN;
                                                        required, and only the pinned one
@@ -39,9 +39,9 @@ SHA-256 of Icom's FPGA.BIN and DSPPROG.BIN), and the card files through its
 card checks. Any refusal: no archive is written.
 
     --card DIR, --add FILE, --app FILE, --splash BMP   as tools/release.py
-    --fpgatest FILE                        FPGATEST.BIN, ShackBox's fixed2 FPGA (default card/FPGATEST.BIN,
-                                           not in git: fpga-builds/fixed2/FPGATEST.BIN, made from branch
-                                           fpga-fixed2)
+    --fpgatest FILE                        FPGATEST.BIN, ShackBox's fixed4 FPGA (default card/FPGATEST.BIN,
+                                           not in git: fpga-builds/fixed4/FPGATEST.BIN, made from branch
+                                           fpga-fixed4)
     --va3bpf FILE                          the spare FPGA/VA3BPF.BIN (default card/FPGA/VA3BPF.BIN if there,
                                            not in git: the FPGATEST.BIN asset of VA3BPF's Open705 v0.3.0
                                            release)
@@ -75,7 +75,7 @@ EXTRA_TOOLS = {
 INSTALL_MD = TOP / "docs" / "INSTALL.md"
 DOCS_DIR = TOP / "docs"
 # The FPGA the radio loads, a required card file of every release (only the pinned one,
-# release.FPGATEST_SHA256: ShackBox's fixed2 build). Not in git (*.BIN): put fixed2's file here.
+# release.FPGATEST_SHA256: ShackBox's fixed4 build). Not in git (*.BIN): put fixed4's file here.
 FPGATEST_DEFAULT = REPO / "card" / release.FPGATEST
 # The spare, VA3BPF's original (only release.VA3BPF_SHA256): taken if it is here. Not in git.
 VA3BPF_DEFAULT = REPO / "card" / release.VA3BPF_SPARE
@@ -134,11 +134,11 @@ def check(items):
         problems.append("INSTALL.md: missing")
     fpga = [p for n, p, is_card in items if is_card and n == release.FPGATEST]
     if not fpga:
-        problems.append("%s: not among the card files (--fpgatest FILE: ShackBox's fixed2 build of "
+        problems.append("%s: not among the card files (--fpgatest FILE: ShackBox's fixed4 build of "
                         "VA3BPF's Open705 FPGA, SHA-256 %s)" % (release.FPGATEST, release.FPGATEST_SHA256))
     elif not fpga[0].is_file():
-        problems.append("(%s is the FPGA the radio loads: ShackBox's fixed2 build of VA3BPF's Open705 "
-                        "design, made from branch fpga-fixed2, SHA-256 %s; --fpgatest FILE, or put it at %s)"
+        problems.append("(%s is the FPGA the radio loads: ShackBox's fixed4 build of VA3BPF's Open705 "
+                        "design, made from branch fpga-fixed4, SHA-256 %s; --fpgatest FILE, or put it at %s)"
                         % (release.FPGATEST, release.FPGATEST_SHA256, FPGATEST_DEFAULT))
     for n in WINDOWS:
         if not any(m == n for m, _, _ in items):
@@ -188,7 +188,7 @@ def main(argv=None):
     ap.add_argument("--add", action="append", help="one more card file")
     ap.add_argument("--app", action="append", help="an app, to IC-705/APPS/ (src/build/apps/XARA.BIN)")
     ap.add_argument("--splash", help="SPLASH.BMP to include (your own picture)")
-    ap.add_argument("--fpgatest", help="FPGATEST.BIN, ShackBox's fixed2 FPGA (default: card/FPGATEST.BIN)")
+    ap.add_argument("--fpgatest", help="FPGATEST.BIN, ShackBox's fixed4 FPGA (default: card/FPGATEST.BIN)")
     ap.add_argument("--va3bpf", help="VA3BPF's original FPGA, the spare FPGA/VA3BPF.BIN "
                                      "(default: card/FPGA/VA3BPF.BIN if there)")
     ap.add_argument("--js8-dict", help="JS8JSC.BIN, the JS8 app's dictionary (default: none in the release)")

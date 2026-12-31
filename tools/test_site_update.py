@@ -55,7 +55,7 @@ def main():
         got = sorted(str(p.relative_to(ch)) for p in ch.rglob("*") if p.is_file())
         # BOOT.BIN is never updated online (H1): it is not copied or listed.
         plain = [n for n in got if not n.endswith(".DFZ")]
-        ok(plain == ["IC-705/APP.BIN", "IC-705/DSPPROG.BIN", "IC-705/WORLD.MAP", "MANIFEST.TXT"],
+        ok(plain == ["IC-705/APP.BIN", "IC-705/DSPPROG.BIN", "IC-705/FPGATEST.BIN", "IC-705/WORLD.MAP", "MANIFEST.TXT"],
            "only ShackBox's online-updatable program files and the manifest: %s" % plain)
         packed = [n for n in got if n.endswith(".DFZ")]
         ok(packed and all(zlib.decompress((ch / n).read_bytes()) == (ch / n[:-4]).read_bytes() for n in packed),
@@ -68,7 +68,8 @@ def main():
         for n in ("IC-705/APP.BIN", "IC-705/DSPPROG.BIN"):
             ok(n in mf, "%s listed" % n)
         ok("IC-705/BOOT.BIN" not in mf, "BOOT.BIN not listed (card only)")
-        ok("FPGATEST" not in mf and "hook" not in mf and ".bat" not in mf, "no FPGA, hook or Windows tool listed")
+        ok("IC-705/FPGATEST.BIN" in mf and "FPGA/" not in mf and "FPGA.BIN" not in mf, "the pinned FPGATEST.BIN listed, no other FPGA")
+        ok("hook" not in mf and ".bat" not in mf, "no hook or Windows tool listed")
         # every app the firmware builds may be in an update (LOG.BIN and
         # WINLINK.BIN were refused as a user's files, 2026-12-27)
         mk = (site_update.TOP / "firmware/build.py").read_text()

@@ -24,7 +24,8 @@ release key (docs/RELEASE_CHECKLIST.md "Online update"):
     shackbox-sign sign --key <his secret key file> site/update/beta/MANIFEST.TXT
     shackbox-sign verify --pub <the public key file> --dir site/update/beta site/update/beta/MANIFEST.TXT
 
-Never the FPGA, the splash picture, Icom's files, settings, EEPROM backups,
+FPGATEST.BIN goes along (only the pinned build, tools/site_card.py): a radio
+whose copy is the same does not fetch it. Never the splash picture, Icom's files, settings, EEPROM backups,
 WIFI.TXT or logs (shackbox-sign refuses those too). Never writes into a
 channel folder that already holds anything: a published release is never
 changed in place (remove the old folder on purpose first).
@@ -53,7 +54,7 @@ TOP = site_card.TOP
 # The program files an online update may carry. NOT BOOT.BIN: the loader is
 # installed from the card only (H1, docs/UPDATE_MANIFEST.md), so it is left
 # out of the manifest here and shackbox-sign would refuse it anyway.
-UPDATE = tuple(n for n in site_card.CARD if n != "IC-705/BOOT.BIN")  # APP.BIN, DSPPROG.BIN, WORLD.MAP
+UPDATE = tuple(n for n in site_card.CARD if n != "IC-705/BOOT.BIN") + (site_card.FPGATEST,)  # APP, DSPPROG, WORLD.MAP
 
 
 def main(argv=None):

@@ -694,19 +694,20 @@ it on. A `FPGA.BIN` you made with an older release can stay on the card
 (it is used when you choose Stock); never pass it on either.
 
 **The FPGA in this release.** `\IC-705\FPGATEST.BIN` is ShackBox's
-**"fixed2"** build of VA3BPF's Open705 FPGA design (MIT), 333,579 bytes,
-SHA-256 `32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a`.
-VA3BPF wrote the design. ShackBox changed two files: `rtl/sport_in.sv`
-pairs each transmit I sample with the same frame's Q, and `rtl/tx.sv`
-re-phases and clears its CIC filters only while unkeyed. VA3BPF's original
-puts the opposite sideband only 14 to 34 dB down; fixed2 puts it -110.1 dB
-down in simulation (-14.0 dB before). This was checked in simulation; the
-bench measurement is pending. On the radio (dummy load, 1 %) its transmit
-level matched VA3BPF's on every band. The source is on branch
-`fpga-fixed2` of the ShackBox repository. With that file on the card it is
-the default; SET > Function > FPGA picks Stock or Open705 for the next
-start. **To transmit, use Stock** until the bench measurement is done (see
-[Safety first](#2-safety-first)).
+**"fixed4"** build of VA3BPF's Open705 FPGA design (MIT), 334,140 bytes,
+SHA-256 `900e892532ba74b9a223672c534ee7c32782f4cba76d257f147eac1f37d26659`.
+Online update 7 brings it; before that it was "fixed2" (333,579 bytes,
+SHA-256 `32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a`),
+and the radio still transmits on that one too. VA3BPF wrote the design.
+ShackBox's changes: each transmit I sample is paired with the same frame's Q
+(VA3BPF's original puts the opposite sideband only 14 to 34 dB down); since
+fixed4 a disturbed frequency word no longer leaves the receiver deaf (#162),
+and quiet sound on SSB goes out cleanly down to nothing, without a false
+carrier (#218). Measured at 1 % on eight bands and up to 100 % on 20 m and
+2 m, into an attenuator. The source is on branch `fpga-fixed4` of the ShackBox
+repository. With that file on the card it is the default, in receive and in
+transmit; SET > Function > FPGA picks Stock or ShackBox for the next start,
+and a saved Stock is kept.
 
 The card also carries **VA3BPF's original** as a spare,
 `\IC-705\FPGA\VA3BPF.BIN` (unchanged: the `FPGATEST.BIN` of Open705 v0.3.0,

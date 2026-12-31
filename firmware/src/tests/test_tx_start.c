@@ -373,7 +373,8 @@ static void release_design(void)
     uint8_t pin[32];
 
     hex_in(TXG_RELEASE_FPGA_SHA256, pin);
-    CHECK_EQ(TXG_RELEASE_FPGA_SIZE, 333579);
+    CHECK_EQ(TXG_RELEASE_FPGA_SIZE, 334140);
+    CHECK_EQ(TXG_PREV_FPGA_SIZE, 333579);
     start(TXG_SAVED_ON);
     CHECK_EQ(tx_guard_release_fpga(TXG_RELEASE_FPGA_SIZE, pin), 0);     /* not on the test FPGA */
     CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_STOCK);
@@ -412,6 +413,32 @@ static void release_design(void)
     tx_guard_release_fpga(TXG_RELEASE_FPGA_SIZE, pin);
     tx_guard_init();
     CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_STOCK);
+
+    /* the release's before it (a card an update did not reach): as well,
+     * each with its own size only; one bit off refused */
+    {
+        uint8_t prev[32];
+
+        hex_in(TXG_PREV_FPGA_SHA256, prev);
+        CHECK_EQ(tx_guard_release_fpga_size(TXG_RELEASE_FPGA_SIZE), 1);
+        CHECK_EQ(tx_guard_release_fpga_size(TXG_PREV_FPGA_SIZE), 1);
+        CHECK_EQ(tx_guard_release_fpga_size(TXG_PREV_FPGA_SIZE + 1), 0);
+        CHECK_EQ(tx_guard_release_fpga_size(0), 0);
+        CHECK_EQ(tx_guard_is_release_fpga(TXG_PREV_FPGA_SIZE, pin), 0);
+        CHECK_EQ(tx_guard_is_release_fpga(TXG_RELEASE_FPGA_SIZE, prev), 0);
+        CHECK_EQ(tx_guard_is_release_fpga(TXG_PREV_FPGA_SIZE, 0), 0);
+        CHECK_EQ(tx_guard_release_fpga(TXG_PREV_FPGA_SIZE, prev), 0);   /* on stock's */
+        tx_guard_test_fpga(1);
+        for (int i = 0; i < 256; i++) {
+            prev[i / 8] ^= 1u << i % 8;
+            CHECK_EQ(tx_guard_release_fpga(TXG_PREV_FPGA_SIZE, prev), 0);
+            prev[i / 8] ^= 1u << i % 8;
+        }
+        CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_REFUSED);
+        CHECK_EQ(tx_guard_release_fpga(TXG_PREV_FPGA_SIZE, prev), 1);
+        CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_RELEASE);
+        tx_guard_test_fpga(0);
+    }
 
     /* the image's own bytes: the right size with other bytes, none, short */
     CHECK_EQ(fpga_choice_is_release(image, TXG_RELEASE_FPGA_SIZE), 0);

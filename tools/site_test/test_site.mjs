@@ -689,7 +689,7 @@ import release, importlib.util
 spec = importlib.util.spec_from_file_location("site_card", os.path.join(sys.argv[1], "..", "tools", "site_card.py"))
 sc = importlib.util.module_from_spec(spec); spec.loader.exec_module(sc)
 print("card files", list(S.CARD_FILES))
-print("pins", S.FPGATEST_SHA256, release.FPGATEST_SHA256, sc.FPGATEST_SHA256)
+print("pins", S.FPGATEST_SHA256, release.FPGATEST_SHA256, sc.FPGATEST_SHA256, "before", sc.FPGATEST_PREV)
 print("spare pins", S.VA3BPF_SHA256, release.VA3BPF_SHA256, sc.VA3BPF_SHA256, S.VA3BPF_SPARE, release.VA3BPF_SPARE)`, FW, tmp, stockMd5, naMd5], { encoding: 'utf8' });
     ok(r.status === 0, 'python: ran ' + r.stderr);
     ok(r.stdout.includes('check_hook_package []'), "python's check_hook_package passes the page's 705SDB40.dat: " + r.stdout.trim());
@@ -704,8 +704,10 @@ print("spare pins", S.VA3BPF_SHA256, release.VA3BPF_SHA256, sc.VA3BPF_SHA256, S.
     const cf = `card files ${JSON.stringify(C.CARD_FILES)}`.replace(/"/g, "'").replace(/,/g, ', ');
     ok(r.stdout.includes(cf) && C.CARD_FILES.includes('FPGATEST.BIN') && !C.CARD_FILES.includes('FPGA.BIN'),
       "the page's card files are shackbox-setup's, with FPGATEST.BIN and no FPGA.BIN: " + cf);
-    ok(r.stdout.includes(`pins ${C.FPGATEST_SHA256} ${C.FPGATEST_SHA256} ${C.FPGATEST_SHA256}`),
-      'FPGATEST.BIN pinned alike in card.js, shackbox_setup.py, release.py and site_card.py');
+    // the page's card is the last full release's: its FPGA is the tools' pin, or the one before it
+    const pins = /^pins (\w{64}) \1 \1 before (\w{64})\r?$/m.exec(r.stdout) || [];
+    ok(pins.length === 3 && pins[1] !== pins[2], 'FPGATEST.BIN pinned alike in shackbox_setup.py, release.py and site_card.py');
+    ok(pins.slice(1).includes(C.FPGATEST_SHA256), "card.js's FPGATEST.BIN is the tools' pin or the one before it");
     ok(r.stdout.includes(`spare pins ${C.VA3BPF_SHA256} ${C.VA3BPF_SHA256} ${C.VA3BPF_SHA256} ${C.VA3BPF_SPARE} ${C.VA3BPF_SPARE}`),
       'FPGA/VA3BPF.BIN pinned alike in card.js, shackbox_setup.py, release.py and site_card.py');
   } finally {

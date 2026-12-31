@@ -696,8 +696,15 @@ int tx_guard_busy(void);
  *                             app/main.c and the app kit, for the image
  *                             they loaded (app/fpga_choice.h).
  *   tx_guard_is_release_fpga  only the comparison, nothing set */
-#define TXG_RELEASE_FPGA_SIZE   333579u
-#define TXG_RELEASE_FPGA_SHA256 "32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a"
+/* fixed4 (#162, #218) */
+#define TXG_RELEASE_FPGA_SIZE   334140u
+#define TXG_RELEASE_FPGA_SHA256 "900e892532ba74b9a223672c534ee7c32782f4cba76d257f147eac1f37d26659"
+/* the one before it, fixed2 (up to v1.0.0-rc.3.1): measured and shipped
+ * too, and still the release's, for a card whose FPGATEST.BIN an update
+ * did not replace */
+#define TXG_PREV_FPGA_SIZE      333579u
+#define TXG_PREV_FPGA_SHA256    "32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a"
+int tx_guard_release_fpga_size(uint32_t size);  /* one of the two's size: worth hashing */
 int tx_guard_is_release_fpga(uint32_t size, const uint8_t sha256[32]);
 int tx_guard_release_fpga(uint32_t size, const uint8_t sha256[32]);
 enum { TXG_FPGA_STOCK, TXG_FPGA_REFUSED, TXG_FPGA_ALLOWED, TXG_FPGA_RELEASE };

@@ -42,6 +42,9 @@ ok(py_pin(HERE / "shackbox_setup.py") == pin, "tools/shackbox_setup.py's pin is 
 card = HERE.parent.parent / "tools" / "site_card.py"
 if card.exists():
     ok(py_pin(card) == pin, "../tools/site_card.py's pin is the firmware's")
+    prev = re.findall(r'^#define TXG_PREV_FPGA_SHA256\s+"([0-9a-f]{64})"$', h, flags=re.M)
+    sc = re.findall(r'^FPGATEST_PREV = "([0-9a-f]{64})"$', card.read_text(encoding="utf-8"), flags=re.M)
+    ok(len(prev) == 1 and prev == sc and prev[0] != pin, "the design before it: the same in tx_guard.h and site_card.py")
 # in one place in the firmware's sources
 seen = [p.relative_to(SRC).as_posix() for d in ("app", "apps", "boot", "drivers", "lib", "remote", "rtos", "ui", "wifi")
         for p in sorted((SRC / d).rglob("*.[ch]")) if pin and pin in p.read_text(encoding="utf-8", errors="replace")]

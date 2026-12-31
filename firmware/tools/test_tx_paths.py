@@ -1558,9 +1558,11 @@ def main():
        is not None and len(re.findall(r"\brelease_fpga\s*=\s*1\b", guard)) == 1,
        "tx_guard.c: the release's design only for its own size and hash, only on the test FPGA")
     isrel = body(guard, "tx_guard_is_release_fpga")
-    ok(re.search(r"if\s*\(!sha256\s*\|\|\s*size\s*!=\s*TXG_RELEASE_FPGA_SIZE\)\s*return 0;", isrel) is not None
-       and "TXG_RELEASE_FPGA_SHA256" in isrel and "for (int i = 0; i < 32; i++)" in isrel,
-       "tx_guard_is_release_fpga(): the size, then all 32 bytes of the pin")
+    ok(re.search(r"if\s*\(!sha256\)\s*return 0;\s*return \(size == TXG_RELEASE_FPGA_SIZE && fpga_pin\(pin, sha256\)\)\s*\|\|\s*"
+                 r"\(size == TXG_PREV_FPGA_SIZE && fpga_pin\(prev, sha256\)\);", isrel) is not None
+       and re.search(r"pin\[\] = TXG_RELEASE_FPGA_SHA256, prev\[\] = TXG_PREV_FPGA_SHA256;", isrel) is not None
+       and "for (int i = 0; i < 32; i++)" in body(guard, "fpga_pin"),
+       "tx_guard_is_release_fpga(): each design's own size, then all 32 bytes of its own pin")
     ok(re.search(r"release_fpga = 0;\s*test_fpga = running != 0;", body(guard, "tx_guard_test_fpga")) is not None
        and "release_fpga = 0;" in body(guard, "tx_guard_init"),
        "tx_guard_test_fpga(): another design loaded is not the release's")
