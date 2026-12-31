@@ -2428,7 +2428,7 @@ says so.
 
 #### FT8 (and FT4)
 
-DIGITAL > FT8. Receives FT8, or FT4 (7.5 s cycles, receive only). **TUNE**
+DIGITAL > FT8. Receives FT8, or FT4 (7.5 s cycles). **TUNE**
 goes to the band's FT8 (or FT4) dial frequency in USB. Decodes are listed,
 with a waterfall; the GPS's time sets the slots ("No UTC time: the GPS on"
 otherwise). **CQ**, **REPLY** and **STOP** are the transmit keys: they send once Transmit is ON. CQ, or your call to a station, goes on every other slot until it is answered or you touch **STOP**: the radio does not stop it for you, so stay with it. A finished contact ends by itself. SET > Function > FT8 in Background keeps decoding with the page closed.

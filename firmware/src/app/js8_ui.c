@@ -31,7 +31,7 @@ static const char *const key_text[K_N] = { "SPEED", "OFFSET", "CLEAR", "TX", "ST
 static int sub_i, offset = OFFSET_HZ;
 
 static struct {
-    lv_obj_t *root, *info, *list, *status, *note, *kbd_panel, *kbd_ta;
+    lv_obj_t *root, *info, *list, *status, *note, *kbd_panel, *kbd_ta, *kbd_l;
     void (*exit)(void);
     uint32_t seq;
     int stopped;
@@ -86,7 +86,7 @@ static void close_line(void)
 {
     if (o.kbd_panel)
         lv_obj_delete_async(o.kbd_panel);
-    o.kbd_panel = o.kbd_ta = 0;
+    o.kbd_panel = o.kbd_ta = o.kbd_l = 0;
 }
 
 static const char *why_text(int why)
@@ -106,6 +106,7 @@ static void on_line(lv_event_t *e)
         why = js8_tx_send(lv_textarea_get_text(o.kbd_ta), sub_i, offset, radio.hz, radio.mode);
         if (why != TXG_OK) {
             note(why_text(why));
+            lv_label_set_text(o.kbd_l, why_text(why));  /* the note is under the keyboard */
             return;                     /* the line kept: try again */
         }
         o.stopped = 0;
@@ -130,7 +131,7 @@ static void open_line(const char *start)
     lv_obj_set_pos(o.kbd_panel, 0, 0);
     lv_obj_set_style_pad_all(o.kbd_panel, 0, 0);
     lv_obj_set_style_bg_color(o.kbd_panel, lv_color_hex(0x10141C), 0);
-    l = text(o.kbd_panel, &lv_font_montserrat_14, 0x8890A0, 10, 4);
+    l = o.kbd_l = text(o.kbd_panel, &lv_font_montserrat_14, 0x8890A0, 10, 4);
     o.from_box = start != 0;
     lv_snprintf(o.from_box_text, sizeof o.from_box_text, "%s", start ? start : "");
     lv_label_set_text(l, start && strlen(start) > JS8_TX_TEXT - 1
@@ -511,7 +512,7 @@ void js8_ui_dial(int steps)
 void js8_ui_closed(void)
 {
     js8_tx_stop();                      /* nobody left to end it: now */
-    o.kbd_panel = o.kbd_ta = 0;
+    o.kbd_panel = o.kbd_ta = o.kbd_l = 0;
     b.panel = 0;
     box_sending[0] = 0;
     o.root = 0;
