@@ -1,6 +1,7 @@
 /* The CW coach's reading and advice: see cw_coach.h */
 #include <string.h>
 #include "cw_coach.h"
+#include "cw_fix.h"
 
 static int up(int c)
 {
@@ -29,6 +30,13 @@ static void put(char *to, int cap, const char *from)
     for (; from[i] && i < cap - 1; i++)
         to[i] = from[i];
     to[i] = 0;
+}
+
+static void add(char *to, int cap, const char *more)
+{
+    int n = (int)strlen(to);
+
+    put(to + n, cap - n, more);
 }
 
 void cw_coach_clear(struct cw_coach_heard *h)
@@ -109,17 +117,111 @@ static void new_over(struct cw_coach_heard *h)
 
 enum { WANT_NONE, WANT_CALL, WANT_NAME, WANT_QTH };
 
+#define CALLS 4
 struct reader {
     char before[CWC_TEXT];              /* the word before */
     int want;                           /* what the word before announced */
     int qth_words;
+    char part[CWC_CALL];                /* a call after DE with characters not read */
+    char run[CALLS][CWC_CALL];          /* the calls sent one after the other behind it */
+    int runs;
 };
+
+static void their_call(struct cw_coach_heard *h, const char *w, int guess)
+{
+    if (guess && same(h->call, w))
+        return;                         /* read whole before */
+    put(h->call, sizeof h->call, w);
+    h->guess = (unsigned char)guess;
+}
 
 /* the words after NAME and QTH that are not one */
 static int filler(const char *w)
 {
     return same(w, "IS") || same(w, "HR") || same(w, "HERE") || same(w, "ES") || same(w, "=") || same(w, "NAME") ||
            same(w, "QTH") || same(w, "OP");
+}
+
+/* The call of a run ("K1ABNN K1ABC K1ABC"): the one the others are nearest
+ * to; between two alike a usual one (at most three letters at its end), then
+ * the later. */
+static void best_of_run(struct cw_coach_heard *h, const struct reader *r)
+{
+    int best = 0, least = 1000, differ = 0, again = 0;
+
+    for (int i = 0; i < r->runs; i++) {
+        const char *c = r->run[i];
+        int n = (int)strlen(c), far = 0, twice = 0;
+
+        for (int k = 0; k < r->runs; k++) {
+            far += 2 * cw_fix_far(r->run[k], c, 6);
+            twice += k != i && same(r->run[k], c);
+            differ |= !same(r->run[k], c);
+        }
+        far += n > 4 && letter(c[n - 1]) && letter(c[n - 2]) && letter(c[n - 3]) && letter(c[n - 4]);
+        if (far <= least)
+            least = far, best = i, again = twice;
+    }
+    if (r->runs)
+        their_call(h, r->run[best], differ && !again);
+}
+
+/* "K1A BC" is K1ABC when that is in the run, or comes next */
+static int longer(const struct reader *r, const char *const *w, int n, char *out)
+{
+    char whole[3 * CWC_TEXT];
+
+    whole[0] = 0;
+    for (int k = 0; k < n; k++) {
+        add(whole, sizeof whole, w[k]);
+        if (!k || strlen(whole) >= CWC_CALL || !cw_coach_is_call(whole, (int)strlen(whole)))
+            continue;
+        for (int i = 0; i <= r->runs; i++)
+            if (i < r->runs ? same(whole, r->run[i]) : k + 1 < n && same(whole, w[k + 1])) {
+                put(out, CWC_CALL, whole);
+                return k + 1;
+            }
+    }
+    return 0;
+}
+
+/* behind DE: the waiting words as a call, whole, in pieces ("K1 AB C") or
+ * near one of the run already. How many of them it took, and the call in
+ * @out; 0: no call here */
+static int run_call(const struct reader *r, const char *const *w, int n, const char *mine, char *out)
+{
+    char spaced[3 * CWC_TEXT], whole[3 * CWC_TEXT];
+    int l = longer(r, w, n, out);
+
+    if (l && !same(out, mine))
+        return l;
+    spaced[0] = whole[0] = 0;
+    for (int k = 0; k < n; k++) {
+        if (k && (same(w[k], "DE") || same(w[k], "K") || same(w[k], "KN") || cw_coach_is_call(w[k], (int)strlen(w[k]))))
+            return 0;
+        if (k)
+            add(spaced, sizeof spaced, " ");
+        add(spaced, sizeof spaced, w[k]);
+        add(whole, sizeof whole, w[k]);
+        if (mine[0] && cw_fix_far(spaced, mine, 2) <= 2)
+            return 0;
+        if (cw_coach_is_call(whole, (int)strlen(whole))) {
+            int near = !k || (!r->runs && k == 1);
+
+            for (int i = 0; i < r->runs && !near; i++)
+                near = cw_fix_far(spaced, r->run[i], 4) <= 4;
+            if (near) {
+                put(out, CWC_CALL, whole);
+                return k + 1;
+            }
+        }
+        for (int i = 0; i < r->runs; i++)
+            if (cw_fix_far(spaced, r->run[i], 4) <= 4) {
+                put(out, CWC_CALL, r->run[i]);
+                return k + 1;
+            }
+    }
+    return 0;
 }
 
 static void word(struct cw_coach_heard *h, struct reader *r, const char *mycall, const char *w)
@@ -138,10 +240,17 @@ static void word(struct cw_coach_heard *h, struct reader *r, const char *mycall,
     if (mine)
         h->to_me = 1, h->to_other = 0;
     else if (call && r->want == WANT_CALL) {
-        put(h->call, sizeof h->call, w);
+        their_call(h, w, 0);
         r->want = WANT_NONE;
     } else if (call && same(r->before, w))
-        put(h->call, sizeof h->call, w);        /* sent twice, with no DE */
+        their_call(h, w, 0);            /* sent twice, with no DE */
+    else if (r->want == WANT_CALL && strchr(w, '*') && strlen(w) < CWC_CALL) {
+        char whole[CWC_CALL];
+
+        if (cw_fix_merge(r->part, w, whole, sizeof whole) && !same(whole, mycall))
+            their_call(h, whole, 1);
+        put(r->part, sizeof r->part, w);
+    }
 
     if (same(w, "DE")) {
         r->want = WANT_CALL;
@@ -190,32 +299,77 @@ static void word(struct cw_coach_heard *h, struct reader *r, const char *mycall,
     put(r->before, sizeof r->before, w);
 }
 
+/* the next whole word of @text, upper case; 0: no more. One too long for a
+ * word is left out */
+static int next_word(const char **text, char w[CWC_TEXT])
+{
+    int n = 0;
+
+    for (; **text; (*text)++) {
+        int c = up(**text);
+
+        if (!(c <= ' ' || c == ',' || c == '.' || c == ';')) {
+            if (n < CWC_TEXT)
+                n++;
+            if (n < CWC_TEXT)
+                w[n - 1] = (char)c;
+            continue;
+        }
+        if (n && n < CWC_TEXT) {
+            w[n] = 0;
+            return 1;
+        }
+        n = 0;
+    }
+    return 0;
+}
+
 void cw_coach_read(struct cw_coach_heard *h, const char *mycall, const char *text)
 {
-    struct reader r = { "", WANT_NONE, 0 };
-    char w[CWC_TEXT], mine[CWC_TEXT];
-    int n = 0, i = 0;
+    struct reader r;
+    char w[3][CWC_TEXT], mine[CWC_TEXT], out[CWC_TEXT], rest[CWC_TEXT];
+    int have = 0, i = 0;
 
     for (; mycall && mycall[i] && i < (int)sizeof mine - 1; i++)
         mine[i] = (char)up(mycall[i]);
     mine[i] = 0;
+    memset(&r, 0, sizeof r);
     new_over(h);
-    for (; *text; text++) {
-        int c = up(*text), gap = c <= ' ' || c == ',' || c == '.' || c == ';';
+    for (;;) {
+        const char *const p[3] = { w[0], w[1], w[2] };
+        int used;
 
-        if (!gap) {
-            if (n < (int)sizeof w)
-                n++;
-            if (n < (int)sizeof w)
-                w[n - 1] = (char)c;
+        while (have < 3 && next_word(&text, w[have]))
+            have++;
+        if (!have)
+            return;
+        if ((r.want == WANT_CALL || r.runs) && (used = run_call(&r, p, have, mine, out)) > 0) {
+            r.want = WANT_NONE;
+            word(h, &r, mine, out);
+            if (r.runs < CALLS)
+                put(r.run[r.runs++], CWC_CALL, out);
+            best_of_run(h, &r);
+            goto taken;
+        }
+        r.runs = 0;
+        used = cw_fix_word(p, have, mine, h->call, r.want == WANT_NAME || r.want == WANT_QTH, out, sizeof out, rest);
+        word(h, &r, mine, out);
+        if (rest[0]) {                  /* two run together: the second one next */
+            put(w[0], sizeof w[0], rest);
             continue;
         }
-        if (n && n < (int)sizeof w) {   /* (a longer one is no word: left out) */
-            w[n] = 0;
-            word(h, &r, mine, w);
-        }
-        n = 0;
+taken:
+        have -= used;
+        for (int k = 0; k < have; k++)
+            memcpy(w[k], w[k + used], sizeof w[0]);
     }
+}
+
+int cw_coach_quiet_ms(int wpm)
+{
+    int ms = wpm > 0 ? 4 * 8400 / wpm : 0;      /* four gaps between words */
+
+    return ms > 3000 ? ms : 3000;
 }
 
 int cw_coach_meaning(const char *table, const char *word, char *out, int cap)
@@ -266,6 +420,11 @@ void cw_coach_level(int *best, char was[CWC_CALL], const struct cw_coach_heard *
         *best = snr_db;
 }
 
+static int hold(const struct cw_coach_heard *h)
+{
+    return h->quiet ? CWA_QUIET : CWA_HOLD;
+}
+
 int cw_coach_advice(const struct cw_coach_heard *h, const struct cw_coach_qso *q, const char *mycall)
 {
     int take = h->call[0] && !same(h->call, q->call);
@@ -275,11 +434,14 @@ int cw_coach_advice(const struct cw_coach_heard *h, const struct cw_coach_qso *q
     if (q->step >= 3)
         return CWA_DONE;
     if (q->waiting)
-        return CWA_WAIT;
+        return q->step == 1 ? (q->answer ? CWA_WAIT_REPORT : CWA_WAIT) : q->answer ? CWA_WAIT_73 : CWA_WAIT_REPORT;
     if (h->qrs && !h->to_other)
         return CWA_SLOWER;
     if (h->agn && !h->to_other && q->step)
         return CWA_AGAIN;
+    /* they are further than the page: the message was sent by hand */
+    if (h->to_me && ((!q->step && (!q->answer || q->call[0])) || (q->step == 1 && h->end && h->rst[0] && !h->report)))
+        return CWA_GO_NEXT;
     if (!q->answer && !q->step)
         return CWA_RUN_CQ;
     if (q->answer && !q->step) {        /* looking for a CQ to answer */
@@ -291,7 +453,7 @@ int cw_coach_advice(const struct cw_coach_heard *h, const struct cw_coach_qso *q
             return CWA_TAKE;
         if (!q->call[0])
             return CWA_LISTEN;          /* a CQ, its call not in yet */
-        return h->words && !h->ended ? CWA_HOLD : CWA_SEND_CALL;
+        return h->words && !h->ended ? hold(h) : CWA_SEND_CALL;
     }
     if (q->step == 1) {                 /* our call, or our CQ, went out */
         if (h->to_other && !h->to_me)
@@ -300,7 +462,7 @@ int cw_coach_advice(const struct cw_coach_heard *h, const struct cw_coach_qso *q
             return CWA_TAKE;
         if (!h->to_me && !h->report && !(h->words && !q->answer && q->call[0]))
             return CWA_NO_ANSWER;
-        return h->ended ? CWA_SEND_REPORT : CWA_HOLD;
+        return h->ended ? CWA_SEND_REPORT : hold(h);
     }
     if (h->to_other && !h->to_me)
         return CWA_BUSY;
@@ -308,5 +470,5 @@ int cw_coach_advice(const struct cw_coach_heard *h, const struct cw_coach_qso *q
         return CWA_BYE;
     if (!h->to_me && !h->report)
         return CWA_NO_ANSWER;
-    return h->ended ? CWA_SEND_73 : CWA_HOLD;
+    return h->ended ? CWA_SEND_73 : hold(h);
 }

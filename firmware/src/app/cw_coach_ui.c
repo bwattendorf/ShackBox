@@ -33,7 +33,8 @@ static struct {
     uint32_t ticket;                    /* .. the helper's for it */
     char word[80];                      /* the newest word's meaning */
     int answer, rst, rst_set, waiting;
-    uint32_t seq;
+    uint32_t seq, seq_at;               /* the text's; when it last changed (lv_tick_get) */
+    int advice_now;
     struct cw_coach_mark mark;          /* waiting: what was heard before our message */
     char snr_call[CWC_CALL];
     int dirty, snr, wpm_shown, key_wpm_shown;
@@ -189,8 +190,13 @@ static void on_next(lv_event_t *e)
 {
     (void)e;
     if (step() < 3) {
+        int behind = c.advice_now == CWA_GO_NEXT;
+
         sbx_cwa_qso_skip();
-        sent();
+        if (behind)
+            c.dirty = 1;                /* their answer is here already: nothing to wait for */
+        else
+            sent();
         return;
     }
     {
@@ -297,7 +303,8 @@ static void show(void)
         [CWA_NO_CALL_OF_MINE] = STR_CCH_NO_CALL_OF_MINE, [CWA_LISTEN] = STR_CCH_LISTEN, [CWA_TAKE] = STR_CCH_TAKE,
         [CWA_HOLD] = STR_CCH_HOLD, [CWA_SEND_CALL] = STR_CCH_SEND_CALL, [CWA_BUSY] = STR_CCH_BUSY,
         [CWA_SEND_REPORT] = STR_CCH_SEND_REPORT, [CWA_SEND_73] = STR_CCH_SEND_73, [CWA_BYE] = STR_CCH_BYE,
-        [CWA_WAIT] = STR_CCH_WAIT, [CWA_NO_ANSWER] = STR_CCH_NO_ANSWER, [CWA_RUN_CQ] = STR_CCH_RUN_CQ,
+        [CWA_WAIT] = STR_CCH_WAIT, [CWA_WAIT_REPORT] = STR_CCH_WAIT_REPORT,
+        [CWA_WAIT_73] = STR_CCH_WAIT_73, [CWA_QUIET] = STR_CCH_QUIET, [CWA_GO_NEXT] = STR_CCH_GO_NEXT, [CWA_NO_ANSWER] = STR_CCH_NO_ANSWER, [CWA_RUN_CQ] = STR_CCH_RUN_CQ,
         [CWA_AGAIN] = STR_CCH_AGAIN, [CWA_SLOWER] = STR_CCH_SLOWER, [CWA_DONE] = STR_CCH_DONE,
     };
     struct cw_coach_qso q = { c.answer, step(), c.call, c.waiting };
@@ -306,7 +313,9 @@ static void show(void)
 
     if (sbx_cwa_qso_prepare(c.text, sizeof c.text, &c.ticket) < 0)
         c.text[0] = 0;
-    format(t, sizeof t, "%s  %s  %s  %s", c.h.call[0] ? c.h.call : c.call[0] ? c.call : "-", c.h.rst, c.h.name, c.h.qth);
+    c.advice_now = a;
+    format(t, sizeof t, "%s%s  %s  %s  %s", c.h.call[0] ? c.h.call : c.call[0] ? c.call : "-",
+           c.h.call[0] && c.h.guess ? "?" : "", c.h.rst, c.h.name, c.h.qth);
     lv_label_set_text(c.heard, t);
     lv_label_set_text(c.advice, tr_id(say[a]));
     if (q.step >= 3)
@@ -318,8 +327,8 @@ static void show(void)
     lv_label_set_text(c.rst_t, rsts[c.rst]);
     lv_label_set_text(c.next_t, tr_id(q.step >= 3 ? STR_QSO_LOG : STR_CCH_NEXT));
     /* the key to touch now, lit */
-    go = a == CWA_TAKE ? 1 : a == CWA_AGAIN ? 5 : a == CWA_DONE ? 6
-         : a == CWA_SEND_CALL || a == CWA_SEND_REPORT || a == CWA_SEND_73 || a == CWA_BYE || a == CWA_RUN_CQ ? 7 : -1;
+    go = a == CWA_TAKE ? 1 : a == CWA_AGAIN ? 5 : a == CWA_DONE || a == CWA_GO_NEXT ? 6
+         : a == CWA_SEND_CALL || a == CWA_SEND_REPORT || a == CWA_SEND_73 || a == CWA_BYE || a == CWA_RUN_CQ || (a == CWA_QUIET && c.text[0]) ? 7 : -1;
     for (int i = 0; i < KEYS; i++)
         ui_tile_style(c.key[i], i == go ? UI_TILE_CYAN : UI_TILE_NORMAL);
 }
@@ -333,11 +342,16 @@ void cw_coach_ui_update(const char *text, uint32_t seq, int wpm, int snr_db)
         return;
     if (seq != c.seq) {
         c.seq = seq;
+        c.seq_at = lv_tick_get();
+        c.h.quiet = 0;
         cw_coach_read(&c.h, c.mycall, text);
         cw_coach_level(&c.snr, c.snr_call, &c.h, snr_db);
         meaning();
         if (c.waiting && !radio_tx.on && cw_coach_answered(&c.mark, &c.h))
             c.waiting = 0;              /* somebody sends */
+        c.dirty = 1;
+    } else if (!c.h.quiet && c.h.words && lv_tick_elaps(c.seq_at) > (uint32_t)cw_coach_quiet_ms(wpm)) {
+        c.h.quiet = 1;                  /* they stopped, K or not */
         c.dirty = 1;
     }
     if (wpm != c.wpm_shown || mine != c.key_wpm_shown) {

@@ -7,7 +7,8 @@
  * name, the QTH: the newest of each); who is called, CQ, AGN and the end
  * belong to the newest over, which begins with the first word after a K, BK,
  * KN or SK, or with a CQ. A word counts only once the space after it is there
- * (the decoder may still be adding to it). */
+ * (the decoder may still be adding to it). A bad fist's words are put right
+ * first (cw_fix.h). */
 #ifndef CW_COACH_H
 #define CW_COACH_H
 
@@ -16,6 +17,7 @@
 
 struct cw_coach_heard {
     char call[CWC_CALL];                /* the station sending ("DE K1ABC"), "" not known */
+    unsigned char guess;                /* .. put together from two garbled readings: check it */
     char rst[4];                        /* the report they gave, 5NN as 599 */
     char name[CWC_TEXT], qth[CWC_TEXT];
     /* the newest over */
@@ -26,6 +28,8 @@ struct cw_coach_heard {
     unsigned char ended, kn;            /* it ended (K, BK, KN, SK): their turn is over; with KN */
     unsigned char words;                /* its words, at most 255 */
     char last[8];                       /* the newest word of it, for its meaning */
+    /* the caller's: nothing new for a while (cw_coach_quiet_ms) */
+    unsigned char quiet;
 };
 
 /* a new contact: nothing heard */
@@ -33,6 +37,9 @@ void cw_coach_clear(struct cw_coach_heard *h);
 /* the page's decoded text (all of it, as it is now) read into @h; @mycall
  * ours, "" not set */
 void cw_coach_read(struct cw_coach_heard *h, const char *mycall, const char *text);
+/* no new text for so long: they stopped, whether or not a K was heard; at
+ * @wpm, 0 not known */
+int cw_coach_quiet_ms(int wpm);
 /* @w (@n characters) looks like a call sign: a prefix with a letter, a
  * digit, one to four letters, and /P and the like */
 int cw_coach_is_call(const char *w, int n);
@@ -61,7 +68,11 @@ enum {
     CWA_SEND_REPORT,                    /* they came back to me: my report */
     CWA_SEND_73,                        /* the report is in: thanks and 73 */
     CWA_BYE,                            /* they said goodbye: my 73 */
-    CWA_WAIT,                           /* sent: listen for the answer */
+    CWA_WAIT,                           /* the CQ is out: a call comes next */
+    CWA_WAIT_REPORT,                    /* sent: my call and a report come next */
+    CWA_WAIT_73,                        /* sent: thanks and 73 come next */
+    CWA_QUIET,                          /* no K heard, but they stopped: my turn? */
+    CWA_GO_NEXT,                        /* they are a step ahead (I sent by hand): NEXT */
     CWA_NO_ANSWER,                      /* nothing for me yet: BACK sends it again */
     CWA_RUN_CQ,                         /* CQ: listen first, then send it */
     CWA_AGAIN,                          /* they ask for a repeat: BACK, SEND */

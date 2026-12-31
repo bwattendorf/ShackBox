@@ -2486,6 +2486,14 @@ some 45 more).
 | **NEXT** | On to the next message without sending: for when you sent it with your own key. After the third it is **LOG**: the log card, filled in |
 | **SEND** | Sends the message shown, once, at KEY SPEED |
 
+The coach copes with an uneven fist. It compares words by their dots and
+dashes, so a gap in the wrong place still gives DE, 5NN or your call; a call
+sent several times is taken from the readings that agree best, with a **?**
+behind it when no two of them agree. Another station's call is never read as
+yours. It tells you what comes next from them (your call and a report, or
+thanks and 73), says so when they stopped without sending K, and lights
+**NEXT** when they are a step ahead because you sent by hand.
+
 Nothing goes out by itself: one touch sends one message. SEND, AGN? and QRS
 need the radio in CW and Transmit ON (SET > Function); with Transmit OFF you
 can still use the coach and send by hand. The speed turns amber when theirs is

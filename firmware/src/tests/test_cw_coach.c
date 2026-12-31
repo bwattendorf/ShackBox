@@ -90,7 +90,9 @@ static void test_answer(void)
     CHECK_EQ(adv(&h, 1, 0, "K1ABC", 0), CWA_HOLD);          /* never over them */
     h = rd("CQ CQ DE K1ABC K1ABC K ");
     CHECK_EQ(adv(&h, 1, 0, "K1ABC", 0), CWA_SEND_CALL);
-    CHECK_EQ(adv(&h, 1, 1, "K1ABC", 1), CWA_WAIT);
+    CHECK_EQ(adv(&h, 1, 1, "K1ABC", 1), CWA_WAIT_REPORT);   /* and what comes next */
+    CHECK_EQ(adv(&h, 1, 2, "K1ABC", 1), CWA_WAIT_73);
+    CHECK_EQ(adv(&h, 0, 2, "K1ABC", 1), CWA_WAIT_REPORT);
     CHECK_EQ(adv(&h, 1, 1, "K1ABC", 0), CWA_NO_ANSWER);
     h = rd("K9XYZ DE K1ABC UR 599 ");
     CHECK_EQ(adv(&h, 1, 1, "K1ABC", 0), CWA_BUSY);
@@ -108,6 +110,51 @@ static void test_answer(void)
     CHECK_EQ(adv(&h, 1, 2, "K1ABC", 0), CWA_AGAIN);
     h = rd("PSE QRS K ");
     CHECK_EQ(adv(&h, 1, 1, "K1ABC", 0), CWA_SLOWER);
+}
+
+/* they stopped with no K; and they are further than the page */
+static void test_next_part(void)
+{
+    struct cw_coach_heard h = rd("W1BAW DE K1ABC UR 579 579 ");
+
+    CHECK_EQ(adv(&h, 1, 1, "K1ABC", 0), CWA_HOLD);
+    h.quiet = 1;
+    CHECK_EQ(adv(&h, 1, 1, "K1ABC", 0), CWA_QUIET);
+    CHECK(cw_coach_quiet_ms(0) == 3000 && cw_coach_quiet_ms(25) == 3000 && cw_coach_quiet_ms(8) == 4200);
+    /* our call went out by hand: they answer it, the page still shows it */
+    h = rd("CQ DE K1ABC K W1BAW DE K1ABC UR 579 BK ");
+    CHECK_EQ(adv(&h, 1, 0, "K1ABC", 0), CWA_GO_NEXT);
+    h = rd("W1BAW DE K1ABC K ");
+    CHECK_EQ(adv(&h, 0, 0, "", 0), CWA_GO_NEXT);
+    /* the report too */
+    h = rd("W1BAW DE K1ABC UR 579 BK W1BAW DE K1ABC R TU 73 SK ");
+    CHECK_EQ(adv(&h, 1, 1, "K1ABC", 0), CWA_GO_NEXT);
+    CHECK_EQ(adv(&h, 1, 2, "K1ABC", 0), CWA_BYE);
+}
+
+/* garbled, as a bad fist or fading leaves it */
+static void test_garbled(void)
+{
+    struct cw_coach_heard h = rd("NNQ C Q TIE K1ABC K1ABC K ");
+
+    CHECK(h.cq && h.ended);
+    CHECK_STR(h.call, "K1ABC");
+    h = rd("W1TSAW DEK1ABC UR 5C 5NN NAMEBOB K ");
+    CHECK(h.to_me && h.report);
+    CHECK_STR(h.rst, "599");
+    h = rd("CQ DE K1A*C K*ABC K ");
+    CHECK_STR(h.call, "K1ABC");
+    CHECK(h.guess);
+    h = rd("CQ DE K1A*C K*ABC K1ABC K1ABC K ");
+    CHECK(!h.guess);
+    h = rd("CQ DE K1A*C K ");
+    CHECK_STR(h.call, "");
+    /* a town is a town */
+    h = rd("QTH VA VA K ");
+    CHECK_STR(h.qth, "VA");
+    CHECK(!h.end);
+    h = rd("W1BAR DE K1ABC UR 599 K ");                     /* one letter from our call: not us */
+    CHECK(h.to_other && !h.to_me);
 }
 
 static void test_run(void)
@@ -216,6 +263,8 @@ int main(void)
     test_heard();
     test_answer();
     test_run();
+    test_next_part();
+    test_garbled();
     test_mark();
     test_words();
     test_noise();
