@@ -553,6 +553,15 @@ the **Beta bug report** form:
 
 ### Band and legal notes
 
+- **US License Class.** With the US plan, SET > Function > US License Class
+  takes Technician, General, Advanced or Extra, by hand on the radio.
+  Transmit then keeps to that class's segments ("not in your license
+  class"). A Technician gets CW only on 80, 40 and 15 m, CW and data on
+  28.0-28.3 MHz, SSB voice on 28.3-28.5 MHz, and everything from 6 m up.
+  OFF, the default, checks no class. It does not check the phone and data
+  segments of the other classes, nor anything with a transverter on. New,
+  and not yet tried on a radio. It is a reading of 47 CFR 97.301 and
+  97.307(f), not legal advice.
 - **Transmit band plans by country.** ShackBox has six transmit plans:
   **US**, **Canada**, **Japan**, **UK**, **EU (CEPT)** and **Narrowest** (only what
   the US, UK and EU plans and Icom's narrowest one all allow). At start it reads the radio's own
@@ -567,8 +576,8 @@ the **Beta bug report** form:
   with Transmit OFF (`tx region us`, `ca`, `uk`, `eu` or `jp`). Canada's
   plan has the US plan's band edges (RBR-4, July 2022) without its 630 m
   switch; 60 m is left out of both. Whatever the
-  plan, **keep to your own licence**: the plans do not know your licence
-  class. The plan you choose is kept for the next start. Status:
+  plan, **keep to your own licence**: apart from US License Class
+  above, the plans do not know your licence class. The plan you choose is kept for the next start. Status:
   PC-tested, radio check pending.
   **Own a European, UK or other non-US IC-705?** Help it get its own plan:
   take a photo of SET > Others (the Region line has the code), or run

@@ -168,6 +168,7 @@ MENU_TX_PROTECTION_LET_GO=TX-Schutz:\nzuerst PTT loslassen
 MENU_TX_PROTECTION_CLEARED=TX-Schutz:\nzurückgesetzt
 MENU_TX_PROTECTION_NOTHING_LATC=TX-Schutz:\nnichts ausgelöst
 MENU_TX_BAND_PLAN_NOT=TX-Bandplan:\nnicht über den Bildschirm
+MENU_US_CLASS=US-Lizenzklasse
 MENU_PLAN_PICK=Land deiner Lizenz
 MENU_PLAN_ASK=%s: Ist das das Land\ndeiner Amateurfunklizenz?\n\nDas Funkgerät sendet dann auf den Bändern\ndieses Landes. Halte dich an deine Lizenz.
 MENU_PLAN_YES=JA

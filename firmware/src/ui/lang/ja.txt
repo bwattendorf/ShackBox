@@ -312,6 +312,7 @@ MENU_TX_PROTECTION_LET_GO=送信保護:\n先にPTTを離してください
 MENU_TX_PROTECTION_CLEARED=送信保護:\n解除しました
 MENU_TX_PROTECTION_NOTHING_LATC=送信保護:\n作動していません
 MENU_TX_BAND_PLAN_NOT=送信バンドプラン:\n画面からは変更不可
+MENU_US_CLASS=米国の免許クラス
 MENU_PLAN_PICK=免許の国
 MENU_PLAN_ASK=%s: アマチュア無線の\n免許の国ですか?\n\nその国のバンドで送信します。\n自分の免許の範囲で使ってください。
 MENU_PLAN_YES=はい

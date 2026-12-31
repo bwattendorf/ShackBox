@@ -2737,6 +2737,9 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
     trip, watchdog); bench check at 1 % into the dummy load before any
     on-air use; duplex and split retune at PTT, so tx_guard checks the
     TRANSMIT frequency.
+- Planned: [MARS frequencies and more transmit plans (Bruce, 2026-12-31)](docs/IDEAS.md#mars-frequencies-and-more-transmit-plans-bruce-2026-12-31)
+  - MARS only from the member's own list, OFF by default, locked until its
+    harmonics are measured. No CAP, GMRS, FRS, CB or marine.
 - In progress: [Transmit audio EQ presets (K9EID)](docs/IDEAS.md#transmit-audio-eq-presets-k9eid)
   - Bruce (2026-12-18): the punchy preset is named "K9EID" after Bob Heil's
     call sign (not "Heil", the company trademark). Bob Heil became a Silent

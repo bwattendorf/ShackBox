@@ -72,6 +72,7 @@ enum tx_guard_why {
     TXG_XVERT_OUT,                      /* outside the transverter's transmit limits */
     TXG_SAT,                            /* the SAT page open, and its uplink not on or not cleared: tx_guard_sat */
     TXG_SAT_OUT,                        /* ... outside the satellite's uplink */
+    TXG_CLASS,                          /* the US plan: not one of the licence class set: tx_guard_set_class */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -370,6 +371,18 @@ int tx_guard_ceiling_at(uint32_t hz, int mode, int digital);
 #endif
 #define TXG_4M_SAVED_UK 0x5A            /* settings.m4_on: ON in the UK plan */
 #define TXG_4M_SAVED_EU 0xA5            /* ... in Europe's; anything else OFF */
+/* The operator's US licence class (SET > Function > US License Class). It
+ * only ever narrows, and only the US plan: 47 CFR 97.301(a)-(e) for ITU
+ * Region 2, and 97.307(f)(9), (10) for a Technician (CW only on 80, 40 and
+ * 15 m; SSB phone in 28.3-28.5 MHz; CW and data in 28.0-28.3), as read on
+ * law.cornell.edu 2026-12-31 (last amended 2026-01-14). A programmer's
+ * reading, not legal advice. NONE, the default, checks no class. Not
+ * checked: the Technician's 200 W on HF (the radio has 10), and anything
+ * with a transverter on, whose band is not known here. Novice, no longer
+ * issued, is not offered. Saved as the number itself, settings.us_class. */
+enum { TXG_CLASS_NONE, TXG_CLASS_TECH, TXG_CLASS_GENERAL, TXG_CLASS_ADVANCED, TXG_CLASS_EXTRA, TXG_CLASS_N };
+void tx_guard_set_class(int c);         /* anything else: NONE */
+int tx_guard_class(void);
 void tx_guard_set_4m(int saved);        /* one of the two, anything else OFF (a transmission there is cut) */
 int tx_guard_4m(void);                  /* 1: ON for the plan in force (it may still be locked: _CHECKED) */
 int tx_guard_4m_code(void);             /* what ON is saved as in the plan in force, 0: 4 m is not in it */

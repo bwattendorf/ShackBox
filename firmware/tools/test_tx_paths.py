@@ -1637,6 +1637,11 @@ def main():
               if f.name not in ("tx_guard.h", "tx_guard.c"))
        == [("main.c", "tx_guard_set_4m(s.m4_on);"), ("menu_ui.c", "tx_guard_set_4m(code);")],
        "4 m Transmit is set by its row and the settings alone")
+    ok(sorted((f.name, c) for f, t in files.items() for c in re.findall(r"\btx_guard_set_class\([^;{]*;", t)
+              if f.name not in ("tx_guard.h", "tx_guard.c"))
+       == [("main.c", "tx_guard_set_class(s.us_class);"), ("menu_ui.c", "tx_guard_set_class(c);")]
+       and re.search(r"if \(!menu_ui_by_hand\(\)\)\s*return;\s*tx_guard_set_class\(c\);", body(menu, "on_class")) is not None,
+       "the US licence class is set by its picker, by hand, and the settings alone")
     ok(re.search(r"#ifndef TX_GUARD_4M_CHECKED\s*#define TX_GUARD_4M_CHECKED 0\s*#endif",
                  (root / "drivers/tx_guard.h").read_text()) is not None, "4 m is locked until its bench check")
     ok(re.search(r"tx_guard_set_enabled\(0\);\s*\}$", body(te, "tx_enable_load").strip()) is not None,

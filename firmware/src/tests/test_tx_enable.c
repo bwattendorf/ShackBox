@@ -551,7 +551,7 @@ static void tx_delay(void)
     tx_enable_load(&s);
     tx_enable_next_delay(&s, TXG_DLY_50);
     CHECK_EQ(s.tx_delay[0], 0x1F);
-    CHECK_EQ(s.pad_j16, 0xFF);
+    CHECK_EQ(s.us_class, 0xFF);
     memset(&s, 0, sizeof s);
     tx_enable_load(&s);
     tx_guard_init();

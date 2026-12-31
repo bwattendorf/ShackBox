@@ -281,6 +281,7 @@ enum str_id {
     STR_MENU_TX_PROTECTION_CLEARED,
     STR_MENU_TX_PROTECTION_NOTHING_LATC,
     STR_MENU_TX_BAND_PLAN_NOT,
+    STR_MENU_US_CLASS,
     STR_MENU_PLAN_PICK,
     STR_MENU_PLAN_ASK,
     STR_MENU_PLAN_YES,
@@ -4356,7 +4357,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3021
+#define STR_N_BASE 3022
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4635,6 +4636,7 @@ enum str_id {
 #define STR_MENU_TX_PROTECTION_CLEARED_EN "TX Protection:\ncleared"
 #define STR_MENU_TX_PROTECTION_NOTHING_LATC_EN "TX Protection:\nnothing latched"
 #define STR_MENU_TX_BAND_PLAN_NOT_EN "TX Band Plan:\nnot from the screen"
+#define STR_MENU_US_CLASS_EN "US License Class"
 #define STR_MENU_PLAN_PICK_EN "Country of your licence"
 #define STR_MENU_PLAN_ASK_EN "%s: is this the country\nof your amateur licence?\n\nThe radio then transmits on that country's\nbands. Keep to your own licence."
 #define STR_MENU_PLAN_YES_EN "YES"
@@ -8983,6 +8985,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_TX_PROTECTION_CLEARED",
     "MENU_TX_PROTECTION_NOTHING_LATC",
     "MENU_TX_BAND_PLAN_NOT",
+    "MENU_US_CLASS",
     "MENU_PLAN_PICK",
     "MENU_PLAN_ASK",
     "MENU_PLAN_YES",

@@ -304,6 +304,7 @@ MENU_TX_PROTECTION_LET_GO=TX Protection:\nlet go of the PTT first
 MENU_TX_PROTECTION_CLEARED=TX Protection:\ncleared
 MENU_TX_PROTECTION_NOTHING_LATC=TX Protection:\nnothing latched
 MENU_TX_BAND_PLAN_NOT=TX Band Plan:\nnot from the screen
+MENU_US_CLASS=US License Class
 MENU_PLAN_PICK=Country of your licence
 MENU_PLAN_ASK=%s: is this the country\nof your amateur licence?\n\nThe radio then transmits on that country's\nbands. Keep to your own licence.
 MENU_PLAN_YES=YES

@@ -2969,3 +2969,19 @@ their dates and commits as recorded.
 - Transmit last, after a safety review: a lost link must end a transmission at
   the radio itself, and tx_guard's rules stay as they are. No open port to the
   internet by default.
+
+### MARS frequencies and more transmit plans (Bruce, 2026-12-31)
+
+- MARS: never "open everything". The member types the assigned frequencies into
+  `MARS.TXT` on the card, and only those open. OFF by default, turned on by
+  hand on the radio, after asking whether the operator is an authorised
+  member.
+- Locked until each one's harmonics are measured: the radio's transmit filters
+  are made for the amateur bands.
+- To do first: ask a MARS member what the programme requires of a radio. We
+  found no published rule for its equipment.
+- Not CAP: it takes only radios from its approved list. Not GMRS, FRS, CB or
+  marine either: those services need type-approved radios.
+- More country plans: Australia, New Zealand, single European countries.
+- 60 m by country: refused in every plan today; each country has its own
+  channels, power and width.

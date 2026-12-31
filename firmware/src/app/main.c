@@ -926,6 +926,7 @@ static void card_ready(void)
     cp_tune_load(&s, apps_back_moved());        /* the code plug channel the radio was on: nothing keys until it is
                                            picked again, or known gone (cp_tune.h) */
     tx_guard_set_630m(s.m630_on == TXG_630M_SAVED_ON);      /* SET > Function > 630 m Transmit, OFF unless saved */
+    tx_guard_set_class(s.us_class);     /* SET > Function > US License Class: only narrows */
     tx_guard_set_4m(s.m4_on);           /* SET > Function > 4 m Transmit, OFF unless saved for the plan in force */
     tx_guard_set_bcl(tx_guard_bcl_of(s.bcl_on));    /* SET > Function > Busy Lockout, OFF unless saved */
 #ifdef SBX_RX800

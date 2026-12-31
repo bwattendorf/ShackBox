@@ -168,6 +168,7 @@ MENU_TX_PROTECTION_LET_GO=Protection TX :\nrelâchez d'abord le PTT
 MENU_TX_PROTECTION_CLEARED=Protection TX :\nréinitialisée
 MENU_TX_PROTECTION_NOTHING_LATC=Protection TX :\nrien de déclenché
 MENU_TX_BAND_PLAN_NOT=Plan de bande TX :\npas depuis l'écran
+MENU_US_CLASS=Classe de licence US
 MENU_PLAN_PICK=Pays de votre licence
 MENU_PLAN_ASK=%s : est-ce le pays\nde votre licence radioamateur ?\n\nLa radio émet alors sur les bandes de ce pays.\nRespectez votre propre licence.
 MENU_PLAN_YES=OUI

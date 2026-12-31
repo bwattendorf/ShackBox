@@ -3991,8 +3991,8 @@ static void test_job_block(void)
     AT_JOB(15);
     CHECK_EQ((int)offsetof(struct settings, tx_delay), AT + 4 * 15);    /* job 16: TX Delay */
     CHECK_EQ((int)sizeof ((struct settings *)0)->tx_delay, 3);
-    CHECK_EQ((int)offsetof(struct settings, pad_j16), AT + 4 * 15 + 3);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j16, 1);
+    CHECK_EQ((int)offsetof(struct settings, us_class), AT + 4 * 15 + 3);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->us_class, 1);
 #undef AT_JOB
     CHECK_EQ((int)offsetof(struct settings, pad942), 942);      /* still free */
     CHECK_EQ((int)sizeof ((struct settings *)0)->pad942, 2);

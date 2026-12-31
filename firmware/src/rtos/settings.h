@@ -837,7 +837,8 @@ struct settings {
      * 1..5 10 15 20 25 30 ms, anything else (every file before it, a
      * reset) OFF */
     uint8_t tx_delay[3];
-    uint8_t pad_j16;                      /* 1035 */
+    uint8_t us_class;                     /* 1035: SET > Function > US License Class (tx_guard.h TXG_CLASS_*): 0 none,
+                                             1 Technician .. 4 Extra; anything else none */
     /* 1036..1079 SET > Tone Control/TBW > TX EQ (drivers/tx_eq.h): 1 ON,
      * anything else OFF; the profile; the user's bands, a 0 in tx_eq_hz and
      * tx_eq_q the band's default */

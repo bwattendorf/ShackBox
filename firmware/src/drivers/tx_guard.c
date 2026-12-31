@@ -50,6 +50,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_XVERT_OUT] = "outside the transverter's limits",
     [TXG_SAT] = "SAT: the uplink is not on",
     [TXG_SAT_OUT] = "SAT: outside the uplink",
+    [TXG_CLASS] = "not in your license class",
 };
 
 const char *tx_guard_why_text(int why)
@@ -834,6 +835,81 @@ int tx_guard_band_of(uint32_t lo, uint32_t hi)
     return -1;
 }
 
+/* The US licence classes (tx_guard.h). Everything from 50 MHz up is every
+ * class's. K_*: what may be sent there. */
+#define C_T 1u
+#define C_G 2u
+#define C_A 4u
+#define C_E 8u
+#define K_CW   1u
+#define K_DATA 2u
+#define K_SSB  4u
+#define K_REST 8u
+#define K_ALL  15u
+static const struct class_span {
+    uint32_t lo, hi;
+    uint8_t cls, kind;
+} class_spans[] = {
+    {   472000,   479000, C_G | C_A | C_E, K_ALL },
+    {  1800000,  2000000, C_G | C_A | C_E, K_ALL },
+    {  3500000,  4000000, C_E, K_ALL },
+    {  3525000,  3600000, C_G | C_A, K_ALL },
+    {  3525000,  3600000, C_T, K_CW },
+    {  3700000,  4000000, C_A, K_ALL },
+    {  3800000,  4000000, C_G, K_ALL },
+    {  7000000,  7300000, C_E, K_ALL },
+    {  7025000,  7300000, C_A, K_ALL },
+    {  7025000,  7125000, C_G, K_ALL },
+    {  7025000,  7125000, C_T, K_CW },
+    {  7175000,  7300000, C_G, K_ALL },
+    { 10100000, 10150000, C_G | C_A | C_E, K_ALL },
+    { 14000000, 14350000, C_E, K_ALL },
+    { 14025000, 14150000, C_G | C_A, K_ALL },
+    { 14175000, 14350000, C_A, K_ALL },
+    { 14225000, 14350000, C_G, K_ALL },
+    { 18068000, 18168000, C_G | C_A | C_E, K_ALL },
+    { 21000000, 21450000, C_E, K_ALL },
+    { 21025000, 21200000, C_G | C_A, K_ALL },
+    { 21025000, 21200000, C_T, K_CW },
+    { 21225000, 21450000, C_A, K_ALL },
+    { 21275000, 21450000, C_G, K_ALL },
+    { 24890000, 24990000, C_G | C_A | C_E, K_ALL },
+    { 28000000, 29700000, C_G | C_A | C_E, K_ALL },
+    { 28000000, 28500000, C_T, K_CW },
+    { 28000000, 28300000, C_T, K_DATA },
+    { 28300000, 28500000, C_T, K_SSB },
+    { 50000000, 0xFFFFFFFFu, C_T | C_G | C_A | C_E, K_ALL },
+};
+static volatile int us_class;           /* TXG_CLASS_* */
+
+void tx_guard_set_class(int c)
+{
+    us_class = c > TXG_CLASS_NONE && c < TXG_CLASS_N ? c : TXG_CLASS_NONE;
+}
+
+int tx_guard_class(void)
+{
+    return us_class;
+}
+
+/* may the class set send @mode, whole emission @lo..@hi? */
+static int class_ok(uint32_t lo, uint32_t hi, int mode, int digital)
+{
+    int c = us_class;
+    unsigned k;
+
+    if (c == TXG_CLASS_NONE || region != TXG_REGION_US || radio_jp || xv.how == TXG_XV_ON)
+        return 1;
+    k = digital || mode == RADIO_RTTY ? K_DATA
+        : mode == RADIO_CW || mode == RADIO_CWR ? K_CW
+        : (mode == RADIO_LSB || mode == RADIO_USB) && !dsb ? K_SSB : K_REST;
+    for (unsigned i = 0; i < sizeof class_spans / sizeof class_spans[0]; i++)
+        if (class_spans[i].cls & 1u << (c - 1) && class_spans[i].kind & k &&
+            lo >= class_spans[i].lo && hi <= class_spans[i].hi)
+            return 1;
+    return 0;
+}
+
 int tx_guard_freq(uint32_t hz, int mode, int digital)
 {
     int32_t lo, hi;
@@ -867,10 +943,10 @@ int tx_guard_freq(uint32_t hz, int mode, int digital)
     }
     /* 630 m: the operator's setting, in the US plan */
     if (emission_in_630m(hz, mode, digital) && region == TXG_REGION_US && !radio_jp)
-        return m630 ? TXG_OK : TXG_630M;
+        return !m630 ? TXG_630M : class_ok(hz - (uint32_t)-lo, hz + (uint32_t)hi, mode, digital) ? TXG_OK : TXG_CLASS;
     if (tx_guard_band_of(hz - (uint32_t)-lo, hz + (uint32_t)hi) < 0)
         return TXG_OUT_OF_BAND;
-    return TXG_OK;
+    return class_ok(hz - (uint32_t)-lo, hz + (uint32_t)hi, mode, digital) ? TXG_OK : TXG_CLASS;
 }
 
 /* ------------------------------------------- automatic control (97.221) */
@@ -2874,6 +2950,7 @@ void tx_guard_init(void)
     radio_jp = TX_GUARD_RADIO_JP;
     bench4m = 0;                        /* never saved: off at every start */
     sat.how = TXG_SAT_NONE;
+    us_class = TXG_CLASS_NONE;          /* until the settings say it (tx_guard_set_class) */
     xv.how = TXG_XV_NONE;               /* until the settings say it was on (tx_guard_load_xvert) */
     m4 = 0;                             /* until the settings say ON */
     m630 = m630_keyed = 0;              /* until the settings say ON */

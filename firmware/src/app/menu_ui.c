@@ -1022,7 +1022,7 @@ static enum page menu_page(int m)
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_TX_BATT, F_PTT_LOCK, F_BCL, F_XSPLIT, F_TOT,
        F_TX_DELAY, F_TX_DELAY_LAST = F_TX_DELAY + TXG_DLY_N - 1,    /* a row a band group (tx_guard.h) */
        F_VOX_GAIN, F_VOX_ANTI, F_VOX_DELAY,     /* VOX's (vox.h, #118); VOX itself: the VOX key */
-       F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_FT8_LOGASK, F_SCOPE_ID,
+       F_TXPROT, F_REGION, F_CLASS, F_RDS, F_FT8_BG, F_FT8_LOGASK, F_SCOPE_ID,
        F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_PSKREP, F_HEARD,
        F_NEEDED, F_NEEDED_SND, F_NEEDED_AWARDS,   /* "is this station needed?" flags, alert, which awards (needed.h) */
 #ifdef SBX_RX800
@@ -2822,6 +2822,44 @@ static void on_plan(lv_event_t *e)
     ask_tall(t, tr(STR_MENU_PLAN_YES), plan_yes, 232);
 }
 
+/* the US licence class (tx_guard.h): it only narrows, NONE as it was */
+static const char *class_name(int c)
+{
+    static const char *const n[TXG_CLASS_N] = { "", "Technician", "General", "Advanced", "Extra" };
+
+    return c > TXG_CLASS_NONE && c < TXG_CLASS_N ? n[c] : tr(STR_MENU_OFF);
+}
+
+static void on_class(lv_event_t *e)
+{
+    int c = (int)(intptr_t)lv_event_get_user_data(e);
+    struct settings s;
+    char t[64];
+
+    ui_popup_close();
+    if (!menu_ui_by_hand())
+        return;
+    tx_guard_set_class(c);
+    settings_get(&s);
+    s.us_class = (uint8_t)c;
+    settings_set(&s);
+    LOGW("US License Class %s (SET > Function)", c ? class_name(c) : "off");
+    lv_snprintf(t, sizeof t, "%s: %s", tr(STR_MENU_US_CLASS), class_name(c));
+    menu_ui_note(t);
+}
+
+static void class_pick(void)
+{
+    lv_obj_t *card = ui_popup_open(70, 48, 340, 212, tr(STR_MENU_US_CLASS), 0), *k;
+
+    for (int c = 0; c < TXG_CLASS_N; c++) {     /* the four, then OFF */
+        int at = c ? c - 1 : 4;
+
+        k = key(card, 14 + at % 2 * 160, 40 + at / 2 * 48, 150, 40, on_class, (void *)(intptr_t)c);
+        lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, class_name(c)));
+    }
+}
+
 static void plan_pick(void)
 {
     static const uint8_t r[] = { TXG_REGION_US, TXG_REGION_CA, TXG_REGION_UK, TXG_REGION_EU };
@@ -2976,6 +3014,10 @@ static int func_row(int i, const char **name, char *t, int size)
         lv_snprintf(t, size, "%s", v);
         return grey;
     }
+    case F_CLASS:                       /* the US plan's licence class (tx_guard.h) */
+        *name = tr(STR_MENU_US_CLASS);
+        lv_snprintf(t, size, "%s", class_name(tx_guard_class()));
+        return tx_guard_region() != TXG_REGION_US;
     case F_RDS:                         /* WFM's station name and text, top line */
         *name = tr(STR_MENU_RDS);
         lv_snprintf(t, size, "%s", s.rds_off ? tr(STR_MENU_OFF) : tr(STR_MENU_ON));
@@ -3313,6 +3355,10 @@ static void func_open(int i)
         LOGW("TX Band Plan %s (SET > Function)", tx_guard_region_name(to));
         break;
     }
+    case F_CLASS:
+        if (tx_guard_region() == TXG_REGION_US)
+            class_pick();
+        break;
     case F_RDS:
         s.rds_off = !s.rds_off;
         settings_set(&s);

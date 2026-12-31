@@ -3064,6 +3064,87 @@ static void owners_country(void)
     tx_guard_init();
 }
 
+/* 47 CFR 97.301 for ITU Region 2, typed from the rule by hand, a class at a
+ * time (kHz), apart from tx_guard.c's table */
+static void us_classes(void)
+{
+    static const uint32_t khz[TXG_CLASS_N][14][2] = {
+        [TXG_CLASS_TECH] = { { 3525, 3600 }, { 7025, 7125 }, { 21025, 21200 }, { 28000, 28500 },
+                             { 50000, 54000 }, { 144000, 148000 }, { 430000, 450000 } },
+        [TXG_CLASS_GENERAL] = { { 1800, 2000 }, { 3525, 3600 }, { 3800, 4000 }, { 7025, 7125 }, { 7175, 7300 },
+                                { 10100, 10150 }, { 14025, 14150 }, { 14225, 14350 }, { 18068, 18168 },
+                                { 21025, 21200 }, { 21275, 21450 }, { 24890, 24990 }, { 28000, 29700 }, { 50000, 54000 } },
+        [TXG_CLASS_ADVANCED] = { { 1800, 2000 }, { 3525, 3600 }, { 3700, 4000 }, { 7025, 7300 },
+                                 { 10100, 10150 }, { 14025, 14150 }, { 14175, 14350 }, { 18068, 18168 },
+                                 { 21025, 21200 }, { 21225, 21450 }, { 24890, 24990 }, { 28000, 29700 }, { 50000, 54000 } },
+        [TXG_CLASS_EXTRA] = { { 1800, 2000 }, { 3500, 4000 }, { 7000, 7300 }, { 10100, 10150 }, { 14000, 14350 },
+                              { 18068, 18168 }, { 21000, 21450 }, { 24890, 24990 }, { 28000, 29700 }, { 50000, 54000 } },
+    };
+
+    tx_guard_init();
+    CHECK_EQ(tx_guard_class(), TXG_CLASS_NONE);
+    /* CW every 500 Hz over HF and 6 m: the class's segments, both edges of
+     * the carrier's width; never more than with no class */
+    for (int c = 0; c < TXG_CLASS_N; c++)
+        for (uint32_t hz = 1790000; hz < 54100000; hz += hz < 30000000 ? 500 : 5000) {
+            int in = 0, plan;
+
+            tx_guard_set_class(TXG_CLASS_NONE);
+            plan = ok(hz, RADIO_CW);
+            tx_guard_set_class(c);
+            for (int i = 0; i < 14; i++)
+                in |= khz[c][i][1] && hz - 1000 >= khz[c][i][0] * 1000 && hz + 1000 <= khz[c][i][1] * 1000;
+            CHECK_EQ(ok(hz, RADIO_CW), c == TXG_CLASS_NONE ? plan : in);
+            CHECK(plan || !ok(hz, RADIO_CW));
+            if (plan && !in && c)
+                CHECK_EQ(tx_guard_freq(hz, RADIO_CW, 0), TXG_CLASS);
+        }
+    /* a Technician: CW only on 80, 40, 15 m; data under 28.3; SSB above it; all from 6 m up */
+    tx_guard_set_class(TXG_CLASS_TECH);
+    CHECK_EQ(tx_guard_freq(7074000, RADIO_USB, 1), TXG_CLASS);
+    CHECK_EQ(tx_guard_freq(3573000, RADIO_USB, 1), TXG_CLASS);
+    CHECK_EQ(tx_guard_freq(21074000, RADIO_USB, 1), TXG_CLASS);
+    CHECK_EQ(tx_guard_freq(7040000, RADIO_RTTY, 0), TXG_CLASS);
+    CHECK_EQ(tx_guard_freq(14074000, RADIO_USB, 1), TXG_CLASS);
+    CHECK_EQ(tx_guard_freq(10120000, RADIO_CW, 0), TXG_CLASS);
+    CHECK_EQ(tx_guard_freq(1840000, RADIO_CW, 0), TXG_CLASS);
+    CHECK_EQ(tx_guard_freq(28074000, RADIO_USB, 1), TXG_OK);
+    CHECK_EQ(tx_guard_freq(28080000, RADIO_RTTY, 0), TXG_OK);
+    CHECK_EQ(tx_guard_freq(28200000, RADIO_USB, 0), TXG_CLASS);
+    CHECK_EQ(tx_guard_freq(28300000, RADIO_CW, 0), TXG_OK);
+    CHECK_EQ(tx_guard_freq(28400000, RADIO_USB, 0), TXG_OK);
+    CHECK_EQ(tx_guard_freq(28400000, RADIO_USB, 1), TXG_CLASS);
+    CHECK_EQ(tx_guard_freq(28400000, RADIO_AM, 0), TXG_CLASS);
+    CHECK_EQ(tx_guard_freq(28400000, RADIO_FM, 0), TXG_CLASS);
+    CHECK_EQ(tx_guard_freq(28499000, RADIO_USB, 0), TXG_CLASS);    /* past 28.5 */
+    CHECK_EQ(tx_guard_freq(29600000, RADIO_FM, 0), TXG_CLASS);
+    CHECK_EQ(tx_guard_freq(50313000, RADIO_USB, 1), TXG_OK);
+    CHECK_EQ(tx_guard_freq(146520000, RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_freq(446000000, RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_KEY, 14030000, RADIO_CW, 0) == TXG_OK, 0);
+    /* a General's own: the FT8 of every band, not the Extra's phone */
+    tx_guard_set_class(TXG_CLASS_GENERAL);
+    CHECK_EQ(tx_guard_freq(14074000, RADIO_USB, 1), TXG_OK);
+    CHECK_EQ(tx_guard_freq(7074000, RADIO_USB, 1), TXG_OK);
+    CHECK_EQ(tx_guard_freq(14200000, RADIO_USB, 0), TXG_CLASS);
+    CHECK_EQ(tx_guard_freq(14250000, RADIO_USB, 0), TXG_OK);
+    CHECK_EQ(tx_guard_freq(7150000, RADIO_LSB, 0), TXG_CLASS);
+    CHECK_EQ(tx_guard_freq(7200000, RADIO_LSB, 0), TXG_OK);
+    CHECK_EQ(tx_guard_freq(27000000, RADIO_USB, 0), TXG_OUT_OF_BAND);
+    /* the US plan's only */
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_CA, 1), 0);
+    CHECK_EQ(tx_guard_freq(14200000, RADIO_USB, 0), TXG_OK);
+    /* nothing else is a class */
+    tx_guard_set_class(TXG_CLASS_N);
+    CHECK_EQ(tx_guard_class(), TXG_CLASS_NONE);
+    tx_guard_set_class(-1);
+    CHECK_EQ(tx_guard_class(), TXG_CLASS_NONE);
+    tx_guard_set_class(TXG_CLASS_TECH);
+    tx_guard_init();
+    CHECK_EQ(tx_guard_class(), TXG_CLASS_NONE);
+}
+
 static void regional_plans(void)
 {
     struct span us[N_SPANS(law)], us_uk[64], common[64], p4[14], narrow[64];
@@ -5224,6 +5305,7 @@ int main(void)
     jp_edges();
     regions();
     regional_plans();
+    us_classes();
     canada();
     owners_country();
     plan_rules();
