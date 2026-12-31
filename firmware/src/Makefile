@@ -1982,6 +1982,10 @@ TESTS += map_render
 # with no map and a damaged tile handled, work too small reported. Needs
 # the host library (sbx_mapfile_*, sbx_map_*).
 TESTS += aprs_map
+# test_aprs_map_card: its card side (app/aprs_map_card.c) on a slow card: the
+# watchdog fed while it reads and draws, no sector read twice in a row
+TESTS += aprs_map_card
+export TEST_SRC_aprs_map_card := -DAPRS_MAP_FIXTURE="$(abspath ../../tools/mapbake/tests/ocean-tiles.o7m)" $(SBX_MODES_HOST_LIB) -lpthread -ldl
 # test_aprs_scr: the full-screen APRS map's view, symbols and labels, touch and
 # list order (app/aprs_scr.c), held to the street map reader's projection
 TESTS += aprs_scr

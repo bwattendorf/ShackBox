@@ -6,6 +6,7 @@
 #include "task.h"
 #include <string.h>
 #include "aprs_map_card.h"
+#include "board.h"
 #include "fat.h"
 #include "lib.h"
 #include "log.h"
@@ -14,11 +15,13 @@
 #include "settings.h"
 #include "shackbox_map.h"
 #include "shackbox_mapfile.h"
+#include "watchdog.h"
 
 #undef LOG_TAG
 #define LOG_TAG "aprsmap"
 
 #define APRS_MAP_FILES 4                /* \SHACKBOX\MAPS\*.O7M opened at once */
+#define APRS_MAP_ALIVE 30               /* s: one look through the maps, or one drawing, kept alive no longer */
 #define APRS_MAP_WORK  4096             /* the reader's lent read-ahead (>= 1280) */
 
 /* one opened map file */
@@ -26,6 +29,7 @@ struct mapf {
     char name[13];
     uint32_t cluster, size;
     struct fat_reader reader;
+    uint32_t held;                      /* the sector in @sector: its number + 1, 0 none */
     uint8_t sector[512] __attribute__((aligned(4)));
 };
 
@@ -53,6 +57,7 @@ static volatile uint32_t v_mpp;
 static volatile uint32_t view_seq;      /* bumps when the GUI moves the view */
 
 static struct mstate *st;               /* the lent block, 0 when off */
+static uint32_t work_from;              /* ticks() as the look or the drawing began */
 static uint32_t drawn_seq;              /* the view_seq last drawn */
 static volatile int whole;              /* a drawing waits for the GUI task to take it: not drawn into meanwhile */
 static volatile int no_room;
@@ -165,8 +170,16 @@ static uint32_t src_read(void *ctx, uint32_t off, uint8_t *buf, uint32_t n)
     while (n) {
         uint32_t sec = off & ~511u, within = off - sec, take;
 
-        if (fat_read_at(&m->reader, sec, m->sector, 512))
-            break;
+        if (m->held != sec / 512 + 1) { /* the reader asks for a few bytes at a time */
+            m->held = 0;
+            if (fat_read_at(&m->reader, sec, m->sector, 512))
+                break;
+            m->held = sec / 512 + 1;
+            /* this is the remote task, which the watchdog waits for: a big
+             * map on a slow card takes longer than its 5 s (#252) */
+            if (ticks() - work_from < APRS_MAP_ALIVE * TICKS_PER_SEC)
+                watchdog_feed();
+        }
         take = 512 - within;
         if (take > n)
             take = n;
@@ -211,6 +224,7 @@ static void scan_files(void)
 {
     struct scan s = { 0 };
 
+    work_from = ticks();
     st->n_files = 0;
     memset(st->info, 0, sizeof st->info);
     sdp_each(SDP_MAPS, scan_cb, &s);
@@ -224,6 +238,7 @@ static void scan_files(void)
         if (st->n_files != i)
             format(st->meta[st->n_files].name, sizeof st->meta[st->n_files].name, "%s", st->meta[i].name);
         fat_reader_open(&st->meta[st->n_files].reader, cluster, size);
+        st->meta[st->n_files].held = 0;
         st->src[st->n_files].size = src_size;
         st->src[st->n_files].read = src_read;
         st->src[st->n_files].ctx = &st->meta[st->n_files];
@@ -259,10 +274,13 @@ static void render(void)
     seq = view_seq;
     taskEXIT_CRITICAL();
 
+    work_from = ticks();
     /* the readers were opened at scan; re-arm each before a draw (the draw
      * reads from byte 0 of the picked file) */
-    for (int i = 0; i < st->n_files; i++)
+    for (int i = 0; i < st->n_files; i++) {
         fat_reader_open(&st->meta[i].reader, st->meta[i].cluster, st->meta[i].size);
+        st->meta[i].held = 0;
+    }
     aprs_map_draw(st->work, sizeof st->work, st->src, st->info, st->n_files,
                   have, st->pic.lat, st->pic.lon, st->pic.mpp, &fb, &st->pic.r);
     drawn_seq = seq;
