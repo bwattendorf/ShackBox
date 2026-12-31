@@ -3812,8 +3812,9 @@ static int tx_poll(void)
             tot_frac = 0;
             if (cw_want)
                 cmd(CW_KEY_GATE_ON);    /* the SHARC's CW keyed by our words, before the transmit bit */
-            if (tx_guard_keyed_src() == TXG_SRC_HOTSPOT)
-                bt_audio_words();       /* FM OUT: the source's word before the carrier, not a poll later */
+            /* whose sound goes out, before the carrier and whoever keyed: a poll later is
+               after the transmission, and until then the live microphone was on the air */
+            bt_audio_words();
             radio_tx.hz = tx_hz;            /* where it transmits: tx_on's last check, and the band plan held to it below */
             tx_on();
             if (cw_want) {              /* the keyer from now (tx_on took its time) */

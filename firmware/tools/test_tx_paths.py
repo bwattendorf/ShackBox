@@ -3055,7 +3055,7 @@ def main():
                     body(radio, "hotspot_fm_ok")) is not None, "hotspot_fm_ok(): FM, its switch, the ARM's sound; all three")
     ok(re.search(r"if \(tx_guard_keyed_src\(\) == TXG_SRC_HOTSPOT && !RADIO_MODE_DV\(radio\.mode\) && !hotspot_fm_ok\(\) && !tx_cut\) \{"
                  r"[^}]*tx_cut = 1;", tx_poll) is not None, "tx_poll(): the hotspot's FM cut when any of them ends")
-    ok(re.search(r"if \(tx_guard_keyed_src\(\) == TXG_SRC_HOTSPOT\)\s*bt_audio_words\(\);\s*radio_tx\.hz = tx_hz;\s*tx_on\(\);", tx_poll) is not None,
+    ok(re.search(r"(?<!\))\s*\n\s*bt_audio_words\(\);(?:\s*/\*.*?\*/)?\s*radio_tx\.hz = tx_hz;\s*tx_on\(\);", tx_poll) is not None,
        "tx_poll(): the sound source's word sent before the carrier")
     ok("hotspot_fm = on == 1;" in body(guard, "tx_guard_set_hotspot_fm") and
        "return hotspot_fm == 1;" in body(guard, "tx_guard_hotspot_fm") and
