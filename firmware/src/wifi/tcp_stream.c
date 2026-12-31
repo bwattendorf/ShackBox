@@ -290,6 +290,22 @@ static int opt(const char *what, int name, const void *v, size_t n)
     return 0;
 }
 
+/* The module's lookup gives one address only. GitHub Pages, where shackbox.app
+ * is, answers on four (docs.github.com, "Managing a custom domain":
+ * 185.199.108.153 to 185.199.111.153); one that a network can not reach made
+ * every try fail (EA5SW, 2026-12-31). After a connect that failed there, the
+ * next one goes to the next of the four. The server is checked by its
+ * certificate and name as ever. Any other address stays as it was given. */
+#define PAGES_FIRST 0xB9C76C99u         /* 185.199.108.153 */
+static unsigned hop;
+
+static uint32_t next_address(uint32_t ip, unsigned n)
+{
+    if ((ip & 0xFFFFFCFFu) != PAGES_FIRST)
+        return ip;
+    return PAGES_FIRST | (((ip >> 8) + n) & 3) << 8;
+}
+
 /* A lookup that failed is done again, twice, a second apart: the module's DNS
  * client fails now and then, just after another lookup above all */
 #define LOOKS 3
@@ -317,7 +333,7 @@ static void begin(int have_ip)
         end(TCPS_NO_HOST, r);
         return;
     }
-    dest = found;
+    dest = next_address(found, hop);
     r = secure && utc ? set_clock(utc) : 0;
     if (secure == TCP_STREAM_TLS && (!utc || r < 0)) {      /* a certificate's dates can not be checked */
         LOGW("%s: the module's clock is not set", host);
@@ -431,6 +447,7 @@ int tcp_stream_poll(int have_ip)
         moved = 1;
     } else if (phase == P_CONNECT) {
         if (now_ms() - t0 > TCP_STREAM_CONNECT_MS) {
+            hop++;
             end(TCPS_TIMEOUT, 0);
         } else {
             SlSockAddrIn_t a;
@@ -457,6 +474,9 @@ int tcp_stream_poll(int have_ip)
                      ? " (TLS, server NOT checked: no root certificate yet)" : "", ca ? ", by our root" : "");
                 moved = 1;
             } else {
+                hop++;
+                LOGW("%s: no connection at %u.%u.%u.%u", host, (unsigned)(dest >> 24), (unsigned)(dest >> 16 & 255),
+                     (unsigned)(dest >> 8 & 255), (unsigned)(dest & 255));     /* a wrong DNS answer shows here */
                 end(unverified(r) || r == SL_ERROR_BSD_EISCONN ? TCPS_NOT_VERIFIED : TCPS_REFUSED, r);
                 moved = 1;
             }

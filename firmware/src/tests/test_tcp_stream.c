@@ -44,6 +44,7 @@ static uint8_t to_recv[8192];
 static int recv_n, recv_at, recv_closed, recv_error;
 
 static int looked;
+static _u32 dns_ip = 0x0A000001, went_to;
 
 _i16 sl_NetAppDnsGetHostByName(_i8 *name, const _u16 len, _u32 *ip, const _u8 family)
 {
@@ -51,7 +52,7 @@ _i16 sl_NetAppDnsGetHostByName(_i8 *name, const _u16 len, _u32 *ip, const _u8 fa
     looked++;
     if (!dns_ok)
         return -1;
-    *ip = 0x0A000001;
+    *ip = dns_ip;
     return 0;
 }
 
@@ -88,7 +89,8 @@ _i16 sl_DeviceSet(const _u8 id, const _u8 opt, const _u16 len, const _u8 *v)
 
 _i16 sl_Connect(_i16 sd, const SlSockAddr_t *a, _i16 len)
 {
-    (void)sd, (void)a, (void)len;
+    (void)sd, (void)len;
+    went_to = sl_Htonl(((const SlSockAddrIn_t *)a)->sin_addr.s_addr);
     return (_i16)(connect_at < connect_n ? connect_script[connect_at++] : 0);
 }
 
@@ -490,6 +492,48 @@ static void test_numeric(void)
         CHECK(!numeric(names[i], &ip));
 }
 
+/* shackbox.app's four addresses: the next one after a connect that failed */
+static void other_address(void)
+{
+    unsigned seen = 0;
+    _u32 good;
+
+    reset();
+    dns_ip = 0xB9C76E99;                                /* 185.199.110.153 */
+    for (int i = 0; i < 4; i++) {
+        connect_at = 0;
+        connect_script[0] = SL_ERROR_BSD_ECONNREFUSED;
+        connect_n = 1;
+        CHECK_EQ(tcp_stream_open("shackbox.app", 443, 0, 0), 0);
+        polls(2);
+        CHECK_EQ(tcp_stream_state(0), TCPS_REFUSED);
+        CHECK_EQ(went_to & 0xFFFFFCFF, 0xB9C76C99);
+        seen |= 1u << (went_to >> 8 & 3);
+        tcp_stream_close();
+        polls(1);
+    }
+    CHECK(host_text_has("shackbox.app: no connection at 185.199.110.153"));
+    CHECK_EQ(seen, 15);                                 /* each of the four, once */
+    connect_n = 0;
+    CHECK_EQ(tcp_stream_open("shackbox.app", 443, 0, 0), 0);
+    polls(2);
+    CHECK_EQ(tcp_stream_state(0), TCPS_OPEN);
+    good = went_to;
+    tcp_stream_close();
+    polls(1);
+    CHECK_EQ(tcp_stream_open("shackbox.app", 443, 0, 0), 0);    /* it stays with the one that answers */
+    polls(2);
+    CHECK_EQ(went_to, good);
+    tcp_stream_close();
+    polls(1);
+    for (unsigned n = 0; n < 5; n++) {                  /* nobody else's address is changed */
+        CHECK_EQ(next_address(0x0A000001, n), 0x0A000001);
+        CHECK_EQ(next_address(0xB9C76C98, n), 0xB9C76C98);
+        CHECK_EQ(next_address(0xB9C77099, n), 0xB9C77099);
+    }
+    dns_ip = 0x0A000001;
+}
+
 int main(void)
 {
     test_numeric();
@@ -500,6 +544,10 @@ int main(void)
     closed_by_us(used0);
     tls(used0);
     failures(used0);
+    CHECK(!host_text_has("key=secret"));
+    CHECK(!host_text_has("N0CALL"));
+    host_text_clear();                                  /* the text kept is full by now */
+    other_address();
     CHECK(!host_text_has("key=secret"));
     CHECK(!host_text_has("N0CALL"));
     return check_done("test_tcp_stream");
