@@ -137,6 +137,14 @@ const M = 'CONFIG\\MEMORY.CSV', X = 'CONFIG\\MEMEXT.CSV';
     assert.deepStrictEqual(mm.check(eu.rows), []);
     console.log('   our sample file:', eu.rows.length, 'channels; left out:', eu.bad.join(', ') || 'none', '|', eu.notes.join(' | '));
   });
+  await t('another file of Icom\'s is named, not read as an empty list', () => {
+    const calls = 'No,Name,Call Sign\r\n01,,Q0ABC  B\r\n02,,Q0ABC  G\r\n';      // as CS-705 exports its call sign list
+    assert.strictEqual(mm.parse(calls, '').rows.length, 0);
+    assert.match(mm.notMemory(calls), /list of call signs.*Memory CH/);
+    assert.match(mm.notMemory(calls.replace(/,/g, ';')), /list of call signs/);
+    assert.match(mm.notMemory('40750001\r\n#Comment=\r\n#MapRev=6\r\n0000000020' + '00'.repeat(32) + '\r\n'), /\.icf.*Memory CH/);
+    for (const s of [MEM, EXT, '', 'Group No,Group Name,CH No,Name,Frequency,Repeater Tone,Your Call Sign\r\n']) assert.strictEqual(mm.notMemory(s), '');
+  });
   await t('nothing is called sent that was not', async () => {
     const go = async (o) => {
       const f = fake({ [M]: MEM, [X]: EXT }, o), r = new mm.Radio(f);

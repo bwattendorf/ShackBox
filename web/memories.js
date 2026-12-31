@@ -128,6 +128,19 @@
     var h = cells(l, icomSep(l)).map(function (x) { return x.toUpperCase(); });
     return h.indexOf('FREQUENCY') >= 0 && h.indexOf('REPEATER TONE') >= 0 && h.indexOf('CH') < 0;
   }
+  /** Why @s is no list of memory channels, a sentence, or '' (a card's file, an Icom memory file, or not known). */
+  function notMemory(s) {
+    if (isIcom(s)) return '';
+    var ls = lines(s), l = (ls[0] || '').replace(/^\u00EF\u00BB\u00BF/, '');
+    if (/^\d{8}$/.test(l) && /^#(Comment|MapRev|EtcData)=/.test(ls[1] || '')) {
+      return 'This is an Icom settings file (.icf), which this page can not read yet. In Icom\'s CS-705 open it, choose Memory CH, export that list as a CSV file, and open the CSV here';
+    }
+    var h = cells(l, icomSep(l)).map(function (x) { return x.toUpperCase(); });
+    if (h.indexOf('CALL SIGN') >= 0 && h.indexOf('FREQUENCY') < 0) {
+      return 'This is a list of call signs, not of memory channels. In Icom\'s CS-705 choose Memory CH before you export';
+    }
+    return '';
+  }
   /**
    * An Icom memory file as { rows, bad, notes }: channels numbered from 1 in the file's order, at most 100; bad the
    * lines left out; notes what the radio's 100 memories can not hold, a sentence each.
@@ -486,12 +499,14 @@
     $('mm-old').addEventListener('click', keepOld);
     $('mm-save').addEventListener('click', function () { var f = write(rows); save('MEMORY.CSV', f.mem); save('MEMEXT.CSV', f.ext); });
     $('mm-open').addEventListener('change', async function (e) {
-      var f = { mem: '', ext: '' }, list = Array.prototype.slice.call(e.target.files);
+      var f = { mem: '', ext: '' }, list = Array.prototype.slice.call(e.target.files), wrong = '';
       for (var i = 0; i < list.length; i++) {
         var s = text(new Uint8Array(await list[i].arrayBuffer()));
+        wrong = wrong || notMemory(s);
         if (isIcom(s)) f.icom = s; else if (/DUPLEX/i.test(s)) f.ext = s; else f.mem = s;
       }
       e.target.value = '';
+      if (wrong) { say(wrong + '. Nothing here was changed.', true); return; }
       var left = take(f);
       dirty = true;
       say('Opened ' + rows.length + ' channels from your files.' + left);
@@ -507,7 +522,7 @@
   }
   if (typeof document !== 'undefined' && document.getElementById && document.getElementById('mm-rows')) page(document);
 
-  var api = { hz: hz, mhz: mhz, mode: mode, tone: tone, call: call, parse: parse, isIcom: isIcom, icom: icom, check: check, write: write, crc32: crc32, bytes: bytes,
+  var api = { hz: hz, mhz: mhz, mode: mode, tone: tone, call: call, parse: parse, isIcom: isIcom, notMemory: notMemory, icom: icom, check: check, write: write, crc32: crc32, bytes: bytes,
     text: text, Radio: Radio, openPort: openPort, MODES: MODES, CTCSS: CTCSS, DCS: DCS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.memories = api;
 })(typeof self !== 'undefined' ? self : this);
