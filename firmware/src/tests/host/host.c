@@ -112,12 +112,19 @@ static int fail_written;                /* the failing write done all the same *
 static int all_write_fail;              /* every write fails (writefail) */
 static int all_read_fail;               /* every read fails (readfail) */
 
-static long cut_after = -1, writes_n;
+static long cut_after = -1, fail_one = -1, writes_n;
 
 void host_card_cut_after(long n)
 {
     cut_after = n;
+    fail_one = -1;
     writes_n = 0;
+}
+
+void host_card_fail_one(long n)
+{
+    host_card_cut_after(-1);
+    fail_one = n;
 }
 
 long host_card_writes(void)
@@ -215,6 +222,8 @@ WEAK int sd_write(uint32_t sector, uint32_t count, const void *buffer)
         return -3;
     if (writes_n++ >= cut_after && cut_after >= 0)
         return -3;                      /* no power */
+    if (fail_one >= 0 && writes_n == fail_one + 1)
+        return -3;                      /* that write only */
     if (all_write_fail)
         return -3;                      /* a full, write-protected or dying card */
     if (fail_state == 2 || (fail_state == 4 && sector <= fail_lo && fail_lo < sector + count &&

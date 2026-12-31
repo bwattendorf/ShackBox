@@ -258,12 +258,13 @@ static void test_volume(const char *file, const char *mkfs, int kbytes, const ch
         fill(10, 4);                    /* HELLO.TXT's, for the checks below */
     }
 
-    /* files until the directory is full: the error, and nothing broken */
+    /* files until the directory is full: the error, and nothing broken.
+     * FAT16's root has a fixed size; FAT32's is a chain and grows. */
     for (n = 0; n < 2000 && !(r = fat_write(0, (format(name, sizeof name, "F%d.DAT", n), name),
                                             data, 10, DATE, 0)); n++)
         ;
-    CHECK_EQ(r, E_DIRFULL);
-    CHECK(n > 10);
+    CHECK_EQ(r, v.fat32 ? 0 : E_DIRFULL);
+    CHECK(v.fat32 ? n == 2000 : n > 10);
     CHECK(holds("HELLO.TXT", 10));
     CHECK(fsck(file));
 
@@ -432,27 +433,23 @@ static void cache_drop(void)
 }
 
 /* directory @d (one cluster, as fat_mkdir makes it) filled with files,
- * a second cluster linked after it as a PC grows a directory, LAST.TXT
- * (data[0..20000), several clusters) and directory SUB made in that
- * second cluster, then the first file deleted: a free slot in the first
- * cluster. 1 if all went as it should. */
+ * then LAST.TXT (data[0..20000), several clusters) and directory SUB made
+ * in the second cluster it grows by, then the first file deleted: a free
+ * slot in the first cluster. 1 if all went as it should. */
 static int grow_dir(uint32_t d)
 {
     char name[13];
     uint32_t c, sub;
-    int r = 0, n;
 
     fill(10, 4);
-    for (n = 0; n < 2000 && !(r = fat_write(d, (format(name, sizeof name, "G%d.DAT", n), name),
-                                            data, 10, DATE, 0)); n++)
-        ;
-    if (r != E_DIRFULL || alloc(d, &c) || write_back())
-        return 0;
-    memset(back, 0, v.spc * 512);
-    if (sd_write(cluster_lba(c), v.spc, back))
-        return 0;
+    for (uint32_t n = 0; n < v.spc * 16 - 2; n++)
+        if (fat_write(d, (format(name, sizeof name, "G%u.DAT", (unsigned)n), name), data, 10, DATE, 0))
+            return 0;
+    if (next(d, &c) || c)
+        return 0;                       /* full, and still one cluster */
     fill(20000, 8);
-    if (fat_write(d, "LAST.TXT", data, 20000, DATE, 0) || fat_mkdir(d, "SUB", DATE, 0, &sub))
+    if (fat_write(d, "LAST.TXT", data, 20000, DATE, 0) || fat_mkdir(d, "SUB", DATE, 0, &sub) ||
+        next(d, &c) || !c)
         return 0;
     return !fat_delete(d, "G0.DAT") && holds_in(d, "LAST.TXT", 20000);
 }
@@ -1206,6 +1203,28 @@ static int no_end(uint32_t d, uint32_t n)
     return 1;
 }
 
+/* the same, every entry a file's (empty, of one name): no free one */
+static int all_used(uint32_t d, uint32_t n)
+{
+    uint32_t c = d;
+
+    for (uint32_t k = 0; k < n; k++) {
+        for (uint32_t i = 0; i < v.spc; i++) {
+            if (sd_read(cluster_lba(c) + i, 1, back))
+                return 0;
+            for (int e = k || i ? 0 : 2; e < 16; e++) {
+                memset(back + 32 * e, 0, 32);
+                memcpy(back + 32 * e, "USED    DAT\x20", 12);
+            }
+            if (sd_write(cluster_lba(c) + i, 1, back))
+                return 0;
+        }
+        if (k + 1 < n && (next(c, &c) || !c))
+            return 0;
+    }
+    return 1;
+}
+
 /* A directory whose cluster chain loops (its cluster linked to itself)
  * with no end mark in it: the walk stops at 4096 sectors (2 MiB, the most
  * a directory can hold) with E_CHAIN, as dir_slot does; before, it ended
@@ -1291,10 +1310,12 @@ static void test_mkdir_n(const char *file, const char *mkfs, int kbytes)
     CHECK_EQ(chain_len(d), (64 + per - 1) / per);
     fill(10, 3);
     for (n = 0; n < 2000 && !(r = fat_mkdir(d, (format(name, sizeof name, "D%u", (unsigned)n), name),
-                                            DATE, 0, &one)); n++)
+                                            DATE, 0, &one)) &&
+                chain_len(d) == (64 + per - 1) / per; n++)
         ;
-    CHECK_EQ(r, E_DIRFULL);
-    CHECK_EQ(n, (64 + per - 1) / per * per - 2);       /* all of its chain used */
+    CHECK_EQ(r, 0);
+    CHECK_EQ(n, (64 + per - 1) / per * per - 2);       /* all of its chain used, then one more */
+    CHECK_EQ(chain_len(d), (64 + per - 1) / per + 1);
     CHECK(n >= 62);
     CHECK_EQ(fat_mkdir(0, "NARROW", DATE, 0, &one), 0);
     CHECK_EQ(chain_len(one), 1);
@@ -1305,6 +1326,263 @@ static void test_mkdir_n(const char *file, const char *mkfs, int kbytes)
     CHECK_EQ(fat_write(one, "X.TXT", data, 10, DATE, 0), 0);
     CHECK(holds_in(one, "X.TXT", 10));
     CHECK(fsck(file));
+}
+
+/* files NAME0.EXT .. of 10 bytes (data[]'s) made in @dir until it holds
+ * @entries entries, "." and ".." counted: 1 if all were made */
+static int fill_dir(uint32_t dir, const char *ext, uint32_t from, uint32_t to)
+{
+    char name[13];
+    int r;
+
+    for (uint32_t i = from; i < to; i++) {
+        format(name, sizeof name, "A%u.%s", (unsigned)i, ext);
+        if ((r = fat_write(dir, name, data, 10, DATE, 0))) {
+            printf("test_fat: %s: %s\n", name, error_name(r));
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int all_there(uint32_t dir, const char *ext, uint32_t from, uint32_t to)
+{
+    char name[13];
+
+    for (uint32_t i = from; i < to; i++) {
+        format(name, sizeof name, "A%u.%s", (unsigned)i, ext);
+        if (!holds_in(dir, name, 10)) {
+            printf("test_fat: %s is not as it was written\n", name);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* The online update in a folder of one cluster, as a PC makes it: with
+ * 4 KB clusters it holds 128 entries. \IC-705\APPS has 46 apps, an update
+ * keeps the 46 before it (.PBI), and the next one's 46 come beside them
+ * (.NBI): the 35th was E_DIRFULL ("card error -13"), at every try. */
+static void test_update_folder(void)
+{
+    uint32_t d, bytes, clusters;
+
+    if (!make_image("card16.img", "mkfs.vfat -C -F 16 -s 8", 32768)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    fat_size(&clusters, &bytes);
+    CHECK_EQ(bytes, 4096);
+    CHECK_EQ(fat_mkdir(0, "APPS", DATE, 0, &d), 0);
+    fill(10, 3);
+    CHECK(fill_dir(d, "BIN", 0, 46));
+    CHECK(fill_dir(d, "PBI", 0, 46));
+    CHECK_EQ(chain_len(d), 1);
+    CHECK(fill_dir(d, "NBI", 0, 46));
+    CHECK_EQ(chain_len(d), 2);
+    CHECK(all_there(d, "BIN", 0, 46));
+    CHECK(all_there(d, "PBI", 0, 46));
+    CHECK(all_there(d, "NBI", 0, 46));
+    CHECK(fsck("card16.img"));
+}
+
+/* A full folder gets a cluster more: for a new file, one appended to and
+ * a folder; the files before it stay, no cluster is lost, and it is the
+ * same after mounting afresh. What needs no new entry works in a full
+ * folder without one. */
+static void test_dir_grows(const char *file, const char *mkfs, int kbytes)
+{
+    uint32_t d, sub, f, size, free0, per, full;
+
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    per = v.spc * 16;
+    full = per - 2;
+    CHECK_EQ(fat_mkdir(0, "D", DATE, 0, &d), 0);
+    fill(10, 3);
+    CHECK(fill_dir(d, "DAT", 0, full));
+    CHECK_EQ(chain_len(d), 1);
+
+    /* full to its last entry: no new entry needed, so it stays one cluster */
+    free0 = free_now();
+    CHECK_EQ(fat_rename(d, "A0.DAT", "B0.DAT"), 0);
+    CHECK_EQ(fat_rename(d, "B0.DAT", "A0.DAT"), 0);
+    CHECK_EQ(fat_rename(d, "NONE.DAT", "B0.DAT"), E_NOFILE);
+    CHECK_EQ(fat_delete(d, "NONE.DAT"), E_NOFILE);
+    CHECK_EQ(fat_write(d, "A1.DAT", data, 10, DATE, 0), 0);
+    CHECK_EQ(chain_len(d), 1);
+    CHECK_EQ(free_now(), free0);
+
+    /* a new file: a cluster for the folder and one for the file */
+    CHECK_EQ(fat_write(d, "NEW.DAT", data, 10, DATE, 0), 0);
+    CHECK_EQ(chain_len(d), 2);
+    CHECK_EQ(free_now(), free0 - 2);
+    CHECK(holds_in(d, "NEW.DAT", 10));
+    CHECK(all_there(d, "DAT", 0, full));
+    CHECK(fsck(file));
+
+    /* full again: a file made by fat_append, its data in it */
+    CHECK(fill_dir(d, "TXT", 0, per - 1));
+    CHECK_EQ(chain_len(d), 2);
+    CHECK_EQ(fat_append(d, "LOG.CSV", data, 4, DATE, 0), 0);
+    CHECK_EQ(chain_len(d), 3);
+    CHECK_EQ(fat_append(d, "LOG.CSV", data + 4, 6, DATE, 0), 0);
+    CHECK(holds_in(d, "LOG.CSV", 10));
+    CHECK(fsck(file));
+
+    /* and again: a folder */
+    CHECK(fill_dir(d, "BIN", 0, per - 1));
+    CHECK_EQ(chain_len(d), 3);
+    CHECK_EQ(fat_mkdir(d, "SUB", DATE, 0, &sub), 0);
+    CHECK_EQ(chain_len(d), 4);
+    CHECK_EQ(fat_find_in(d, "SUB", 1, &f, &size), 0);
+    CHECK_EQ(f, sub);
+    CHECK_EQ(fat_write(sub, "IN.DAT", data, 10, DATE, 0), 0);
+
+    CHECK(fsck(file));
+    CHECK_EQ(fat_mount(), 0);
+    cache_drop();
+    CHECK(all_there(d, "DAT", 0, full));
+    CHECK(all_there(d, "TXT", 0, per - 1));
+    CHECK(all_there(d, "BIN", 0, per - 1));
+    CHECK(holds_in(d, "NEW.DAT", 10));
+    CHECK(holds_in(d, "LOG.CSV", 10));
+    CHECK(holds_in(sub, "IN.DAT", 10));
+
+    /* what cannot grow: the most a folder can hold (4096 sectors) and a
+     * chain with no end mark (its last cluster marked free), both left
+     * as they are */
+    {
+        uint32_t c, n = 4096 / v.spc, made = 0;
+
+        CHECK_EQ(fat_mkdir(0, "BIG", DATE, 0, &d), 0);
+        c = d;
+        for (uint32_t k = 1; k < n; k++)
+            made += !alloc(c, &c);
+        CHECK_EQ(made, n - 1);
+        CHECK_EQ(write_back(), 0);
+        CHECK(all_used(d, n));
+        cache_drop();
+        free0 = free_now();
+        CHECK_EQ(fat_write(d, "NEW.DAT", data, 10, DATE, 0), E_DIRFULL);
+        CHECK_EQ(chain_len(d), n);
+        CHECK_EQ(free_now(), free0);
+
+        CHECK_EQ(fat_mkdir(0, "BROKEN", DATE, 0, &d), 0);
+        CHECK(all_used(d, 1));
+        CHECK_EQ(fat_set(d, 0), 0);
+        CHECK_EQ(write_back(), 0);
+        cache_drop();
+        CHECK_EQ(fat_write(d, "NEW.DAT", data, 10, DATE, 0), E_CHAIN);
+        CHECK_EQ(fat_get(d, &c), 0);
+        CHECK_EQ(c, 0);
+    }
+}
+
+/* A folder grown with the card's power gone, or one write failing, at
+ * each write of it: every file that was there is still there and whole,
+ * the folder shows no entry nobody made, the disk check finds lost
+ * clusters at most (after a failed write: nothing), and the same file
+ * goes in at the next try. A card with no free cluster: E_FULL, nothing
+ * changed. */
+static int entries_n;
+
+static void count_all(const char *name, uint32_t size, int is_dir, void *ctx)
+{
+    (void)name;
+    (void)size;
+    (void)is_dir;
+    (void)ctx;
+    entries_n++;
+}
+
+static void test_grow_error(const char *file, const char *mkfs, int kbytes)
+{
+    uint32_t d, f, size, full, c;
+    uint8_t *start;
+    long k, total = 0;
+    int r, before;
+
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    full = v.spc * 16 - 2;
+    CHECK_EQ(fat_mkdir(0, "D", DATE, 0, &d), 0);
+    fill(10, 3);
+    CHECK(fill_dir(d, "DAT", 0, full));
+    /* the next free clusters hold old data, as on a card in use: only a
+     * zeroed cluster is an empty piece of a folder */
+    memset(back, 'a', v.spc * 512);
+    for (c = hint; c < hint + 4; c++)
+        CHECK_EQ(sd_write(cluster_lba(c), v.spc, back), 0);
+    entries_n = 0;
+    CHECK_EQ(fat_dir(d, count_all, 0), 0);
+    before = entries_n;
+    CHECK_EQ(write_back(), 0);
+    start = malloc(image_size);
+    memcpy(start, image, image_size);
+
+    for (int cut = 0; cut < 2; cut++) {
+        for (k = 0; k < 100; k++) {
+            uint32_t was = hint;
+
+            memcpy(image, start, image_size);
+            cache_drop();
+            CHECK_EQ(fat_mount(), 0);
+            if (cut) {
+                host_card_cut_after(k);
+            } else {
+                host_card_fail_one(k);
+            }
+            r = fat_write(d, "NEW.DAT", data, 10, DATE, 0);
+            total = host_card_writes();
+            host_card_cut_after(-1);    /* and no write error */
+            if (cut) {                  /* the radio started again */
+                dirty = 0;
+                cache_valid = 0;
+            }
+            CHECK_EQ(fat_mount(), 0);
+            CHECK(all_there(d, "DAT", 0, full));
+            entries_n = 0;
+            CHECK_EQ(fat_dir(d, count_all, 0), 0);
+            CHECK_EQ(entries_n, before + !fat_find_in(d, "NEW.DAT", 0, &f, &size));
+            if (!r)
+                CHECK(holds_in(d, "NEW.DAT", 10));
+            CHECK_EQ(fat_write(d, "NEW.DAT", data, 10, DATE, 0), 0);
+            CHECK(holds_in(d, "NEW.DAT", 10));
+            CHECK(all_there(d, "DAT", 0, full));
+            CHECK_EQ(chain_len(d), 2);
+            if (!cut)
+                CHECK(fsck(file));
+            hint = was;
+            if (total <= k)
+                break;                  /* the whole of it went before the fault */
+        }
+        CHECK(k > 5);
+        CHECK(k < 100);
+        printf("test_fat: %s: a full folder grown, %s at each of %ld writes\n", file,
+               cut ? "power cut" : "write error", k);
+    }
+
+    /* no free cluster for it */
+    memcpy(image, start, image_size);
+    cache_drop();
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_delete(d, "A0.DAT"), 0);
+    while (!alloc(0, &c))
+        ;
+    CHECK_EQ(write_back(), 0);
+    CHECK_EQ(fat_write(d, "E0.DAT", data, 0, DATE, 0), 0);      /* empty: the free entry */
+    CHECK_EQ(fat_write(d, "E1.DAT", data, 0, DATE, 0), E_FULL);
+    CHECK_EQ(chain_len(d), 1);
+    CHECK(all_there(d, "DAT", 1, full));
+    free(start);
 }
 
 /* fat_read_at: a file read a part at a time, never loaded whole (the
@@ -1425,5 +1703,10 @@ int main(void)
     test_dir_loop("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_mkdir_n("card16.img", "mkfs.vfat -C -F 16", 32768);
     test_mkdir_n("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_update_folder();
+    test_dir_grows("card16.img", "mkfs.vfat -C -F 16", 32768);
+    test_dir_grows("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
+    test_grow_error("card16.img", "mkfs.vfat -C -F 16", 32768);
+    test_grow_error("card32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     return check_done("test_fat");
 }

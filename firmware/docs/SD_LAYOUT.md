@@ -86,14 +86,15 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
 
 FAT here has 8.3 names only (`src/fs/fat.c` reads and writes no long
 names), so every folder and file name is at most 8 characters, a dot and
-3, in capitals. `fat.c` does not grow a folder: it holds what its
-clusters hold. So each folder the start makes is made with room for at
+3, in capitals. Each folder the start makes is made with room for at
 least 256 entries (`SDP_DIR_ENTRIES`; `\SHACKBOX` itself 64), up to 16
 clusters (`fat_mkdir_n`): on a card formatted with 32 KB clusters that
 is one cluster (1024 entries), with 4 KB clusters two, with 512-byte
-clusters 16. A folder already there is used as it is, never grown or
-remade; one made by an older version is one cluster. The folders in
-`\IC-705` other than `APPS` and `SAT` have always had that limit.
+clusters 16. A folder already there is used as it is; one copied from a
+PC or made by an older version is often one cluster. A folder that is
+full grows by one cluster when the next file goes in, up to 65536
+entries (the most FAT allows). Only the root folder of a FAT16 card has
+a fixed size.
 
 ## When the folders are made
 
