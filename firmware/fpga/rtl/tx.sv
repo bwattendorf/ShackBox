@@ -68,11 +68,24 @@ module tx (
     logic [9:0]         offc = '1;      // clocks the transmit bit has been off (stops at the top)
     logic signed [17:0] xi = '0, xq = '0, yi, yq;
     /* verilator lint_off UNUSEDSIGNAL */
-    logic signed [17:0] y;              // its top 12 bits to the DAC
+    logic signed [17:0] y;              // its top 12 bits to the DAC, dithered
+    logic signed [18:0] yd = '0;
     /* verilator lint_on UNUSEDSIGNAL */
     logic [16:0]        idle = '1;      // clocks since the last frame (stops at the top)
     logic               live;
     logic [31:0]        f;              // the frequency used: inc, or the test's
+    // The dither: 0 .. 63, a new one each clock, added below the DAC's step
+    // before the cut. SSB's peak is 0.03 of full scale, 46 steps, so its
+    // quiet parts are under one step: cut plainly they came out as a square
+    // wave of one step, a floor near -35 dB with a carrier (#218). With a
+    // whole step of random added, the mean of the code is the signal itself
+    // and the error is noise over all of 0 .. 32 MHz. A 0 stays a 0 (0 .. 63
+    // under the step), so silence and the muted DAC are as before.
+    // x^31 + x^28 + 1, six steps a clock.
+    logic [30:0]        lfsr = 31'h2A5C_96E1;
+    logic [5:0]         rnd;
+
+    assign rnd = lfsr[30:25] ^ lfsr[27:22];
 
     assign tick = t[2] != t[1];
     assign near = ph >= 11'd1342 || ph <= 11'd2;
@@ -98,7 +111,14 @@ module tx (
             end
         end else if (!idle[16])
             idle <= idle + 17'd1;
-        code <= live ? {~y[17], y[16:6]} : 12'h800;
+        lfsr <= {lfsr[24:0], rnd};
+        yd <= 19'(y) + 19'(signed'({1'b0, rnd}));
+        if (!live)
+            code <= 12'h800;
+        else if (yd > 19'sd131071)      // the top: stopped, not wrapped
+            code <= 12'hFFF;
+        else
+            code <= {~yd[17], yd[16:6]};
     end
 
     cic_interp ci (.clk, .clr, .tick(ctick), .x(xi), .y(yi));
