@@ -327,7 +327,7 @@ seconds an hour unchanged; test_tx_guard's bbs_auto_hour). The flag
 | PSK TX line | 31 s | 30 | 3 s |
 | FSK Hell TX line | 31 s | 30 | 3 s |
 | FT4 | 8 s | 250 (every other cycle is 240) | 7 s |
-| SSTV send (branch tx3b) | 120 s | 8 | 240 s |
+| SSTV send (branch tx3b) | 120 s | 8 | 3 s (a press a picture; 240 s until 2026-12-30) |
 | D-STAR picture | 120 s (180 s while the PTT is held: voice with it) | 60 | 0 |
 | JT65 (branch tx3c) | 51 s | 30 | 115 s |
 | Olivia TX line (branch tx3c-olivia) | 41 s | 30 | 3 s |

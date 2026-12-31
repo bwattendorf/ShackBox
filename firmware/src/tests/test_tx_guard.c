@@ -2036,8 +2036,24 @@ static void sstv_source(void)
     CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_SSTV));
     CHECK(r->key_s * 1000 > 115200 + 800 && r->key_s <= 120);  /* Martin M1 whole, radio.c's tail; 2 min at most */
     CHECK(r->per_hour > 0 && r->per_hour <= 10);
-    CHECK(r->gap_s >= 2 * 60);
+    CHECK(r->gap_s >= 1 && r->gap_s <= 5);      /* a press a picture: no long wait (Bruce, 2026-12-30; it was 4 min) */
     CHECK(r->per_hour * r->key_s <= 3600 / 3);  /* a third of the hour at most */
+
+    /* the page just opened, a press: sent; one more 5 s after it; the
+     * hour's budget still ends them */
+    tx_guard_init();
+    tx_guard_set_enabled(1);
+    for (int i = 0; i < r->per_hour; i++) {
+        tx_guard_clock(5000);
+        tx_guard_operator();
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_SSTV, 14230000u, RADIO_USB, 0), TXG_OK);
+        tx_guard_keyed(1);
+        tx_guard_keyed(0);
+    }
+    tx_guard_clock(5000);
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_SSTV, 14230000u, RADIO_USB, 0), TXG_BUDGET);
+    tx_guard_init();
 }
 
 /* JT65 (app/ft8_tx.c): its own limits, automatic; 126 symbols of
