@@ -42,6 +42,8 @@
 #define OSTM1_IRQ   135
 #define OSTM_HZ     32000000u
 
+extern volatile uint32_t ulPortInterruptNesting;        /* FreeRTOS port.c */
+
 #define IRQ_PRIO_WATCHDOG 8             /* above configMAX_API_CALL_INTERRUPT_PRIORITY */
 
 #define FAST_PER_TENTH (100 / TX_GUARD_FAST_MS)     /* interrupts in 0.1 s */
@@ -106,16 +108,18 @@ void watchdog_hw(int on)
  * stack, and comes here. Nothing of FreeRTOS is used any more. */
 void __attribute__((noreturn)) recover_main(const char *why)
 {
-    char text[REMOTE_WHY_SIZE];
+    static char text[REMOTE_WHY_SIZE];  /* the first reason: kept if something fails on the way back too */
     uint32_t n = 0;
 
     radio_tx_force_off(0);              /* before anything else */
     wdt_stop();                         /* BOOT.BIN does not kick it */
-    while (n < sizeof text - 1 && why[n]) { /* @why may be on the old stack */
-        text[n] = why[n];
-        n++;
-    }
-    text[n] = 0;
+    /* From the watchdog's interrupt the kernel still counts one running: the
+     * first lock taken below (the card's) then failed port.c's assert, and
+     * "port.c line 434" was shown in place of "hung: ..." (#252) */
+    ulPortInterruptNesting = 0;
+    if (!text[0])
+        for (; n < sizeof text - 1 && why[n]; n++)      /* @why may be on the old stack */
+            text[n] = why[n];
     OSTM_TT(OSTM0) = 1;                 /* the tick and the watchdog stopped */
     OSTM_TT(OSTM1) = 1;
     irq_stop();
