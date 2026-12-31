@@ -198,8 +198,10 @@ peak 2 ms early (#217). Without that hold loud speech was clipped flat. On the
 bench (2026-12-30, 14.200 MHz USB, 1 %, speech-like PC sound with a gap in it,
 MIC GAIN 50 %) the gap filled to -9.1 dB of the sound, -26.5 without CESSB. On
 the PC (tests/test_cessb.c), 12 to 30 dB over: -17.9 to -20.8 dB before, below
--23 now. The hold itself has not run on a radio yet: its load and the gap are
-to be measured.
+-23 now. With the hold on the same radio: -19.1 dB with full PC sound (-27.2
+without CESSB), -18.9 at a quarter of it; the load in mid-over 85 % of a frame
+on average, 88 % with COMP 5 (69 % without CESSB), with single late frames as
+many and as long as without it.
 
 On the PC with a made-up voice (tests/test_cessb.c), at the same peak: 1.1 dB
 more average power with COMP off, 1.6 dB with COMP 5; 3.1-6 kHz from the

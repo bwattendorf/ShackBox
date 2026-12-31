@@ -1514,7 +1514,7 @@ and the processor's load; the equaliser's curve on a computer).
 **CESSB** (on the TX EQ page): controlled-envelope SSB, about 1 to 1.5 dB more
 average power from speech at the same peak power. OFF at first.
 With loud sound it distorted up to v1.0.0-rc.3.1: leave it OFF there. The fix
-after that is tested on a computer only.
+after that was measured on a radio: about 10 dB less distortion.
 Status: **bench checked** (2026-12-30: same peak, no wider).
 
 #### SET > My Station
