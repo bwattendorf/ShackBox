@@ -803,9 +803,9 @@ Step by step: [docs/INSTALL.md](docs/INSTALL.md). It is beta: a card made
 by the web site has started on one IC-705, one made by the `shackbox-setup`
 program has not been tried yet, and the release blockers are listed there and in [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).
 
-**Icom version 1.41.** Only `705E140.dat` (version 1.40) has been installed
-on a radio with the hook. `705E141.dat` (1.41, what Icom's site offers now)
-is accepted as **untested**: checked on a computer only, and
+**Icom version 1.41.** Our own radio runs `705E140.dat` (version 1.40) with the
+hook. `705E141.dat` (1.41, what Icom's site offers now) works on one European
+radio (December 2026, a tester's report). It is still marked **untested**, and
 `shackbox-setup` takes it only with `--untested` (the web installer has a
 tick box for it). Its FPGA, DSP and Wi-Fi parts are the same as 1.40's.
 Japanese radios (`705J140.dat`) are untested on a radio too.

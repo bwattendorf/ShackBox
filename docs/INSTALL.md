@@ -69,9 +69,9 @@ zip. You do not need to be a programmer. Read it all once before you start.
   **`705E141.dat`** (version 1.41, export radios, what Icom offers now) or
   **`705E140.dat`** (version 1.40). Check that your radio runs that
   version: MENU > SET > Others > Information > Version. 1.40 is the
-  version ShackBox has been installed with; 1.41 is accepted only as
-  **untested** (checked on a computer, not yet installed on a radio with
-  ShackBox), with `--untested` (step 2). This
+  version ShackBox has been installed with; 1.41 works on one
+  European radio (a tester's report, December 2026) and is still accepted only
+  as **untested**, with `--untested` (step 2). This
   release contains **no Icom code**: the two files on the card that come
   from Icom's firmware are made on your own computer from your own copy.
 - **A way to get files onto the card**: a card reader for your computer

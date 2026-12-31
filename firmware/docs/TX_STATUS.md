@@ -57,6 +57,35 @@ AFSK on FM as deviation) fits FREQ, and FREQ is the better carrier for
 them: constant envelope, no limiter or ALC in the way, no linearity to
 check.
 
+## The FPGA of online update 8 (fixed5), measured by datosg
+
+2026-12-31, another IC-705 on update 8, Max TX Power 1 % (0.16 to 0.29 W on the
+radio), 50 dB of attenuators, an Aaronia spectrum analyzer. "<" is an upper
+limit (noise, or the analyzer's own).
+
+| FM carrier, MHz | 2nd harmonic | 3rd harmonic |
+|---|---|---|
+| 14.250 | -84 dBc | < -93 dBc |
+| 29.600 | < -81 | < -82 |
+| 50.200 | < -81 | < -82 |
+| 145.500 | < -74 | < -87 |
+| 433.500 | < -87 | < -87 |
+
+On frequency on all five (about +0.35 ppm against the analyzer), SWR 1.0 to 1.1.
+
+| SSB, 1500 Hz tone | Opposite sideband | Carrier |
+|---|---|---|
+| 7.050 LSB | -84 dBc | -62 dBc |
+| 14.250 USB | -76 | -63 |
+| 144.300 USB | -82 | -67 |
+| 432.200 USB | -85 | -68 |
+
+Two lines about 28 kHz either side of the carrier, 55 to 61 dB down, are there
+with Icom's own firmware too (-54 / -51 dBc at 145.000). A coarse sweep from 1 to
+1500 MHz showed nothing else clear above about -50 dBc.
+
+**Not measured:** any power above 1 %, two tones, the digital modes on this FPGA.
+
 ## Every mode and page whose transmit is missing or locked
 
 Risk: **low** one tone at a time on an existing path, short; **med** a new
