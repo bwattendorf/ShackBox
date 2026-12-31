@@ -131,6 +131,9 @@ struct Work<A> {
     edge: u32,
     epoch: u32,
     draw_all: bool,
+    /// Seconds until the one more whole picture after an opening: the app
+    /// list's own words can land on the first.
+    settle: u8,
     help: bool,
     // What the title bar shows.
     freq: u32,
@@ -430,6 +433,7 @@ impl<A: App, const N: usize> Shell<A, N> {
             w.at = self.ring.written();
             w.edge = self.edge.load(Acquire);
             w.draw_all = true;
+            w.settle = 2;
             w.help = false;
             w.base = None;
             w.heard = w.at;
@@ -500,6 +504,10 @@ impl<A: App, const N: usize> Shell<A, N> {
             return; // changed meanwhile: the next turn has it
         }
         w.edge = e;
+        if w.settle > 0 {
+            w.settle -= 1;
+            w.draw_all |= w.settle == 0;
+        }
         let t = Clock {
             sec: hms as u8,
             min: (hms >> 8) as u8,

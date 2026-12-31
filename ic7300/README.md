@@ -1,16 +1,17 @@
 # ShackBox apps for the Icom IC-7300
 
-Eighteen receive apps for the **original IC-7300 with firmware 1.43** (not the
+Nineteen receive apps for the **original IC-7300 with firmware 1.43** (not the
 MK2). They run from the SD card on top of Icom's own firmware, with JJ1BBY's
 app loader.
 
 > **Nothing here has run on a real radio.** It has run in the emulator
-> (2026-12-30, below). Nothing here
+> (2026-12-30 and 31, below). Nothing here
 > transmits.
 
 | App | What it does | Radio set to |
 |---|---|---|
-| FT8 RX | Decodes FT8 every 15 seconds, and logs it to the card | USB, 10 band channels |
+| GRAYLINE | World map with day, night and the grayline; next sunrise and sunset at home | any |
+| FT8 RX | Decodes FT8 every 15 seconds, logs it to the card, and maps the stations heard | USB, 10 band channels |
 | WWV TIME | Reads the time code of WWV and WWVH, and says how far the radio's clock is off | AM, 2.5, 5, 10 or 15 MHz |
 | HELL RX | Feld Hell as a picture; SAVE puts it on the card as a BMP | USB |
 | JT9 RX | Decodes JT9 after each minute, and logs it to the card | USB, 9 band channels |
@@ -79,6 +80,15 @@ FT8 came last: it decodes made-up slots in its host test, and in the emulator
 opened, changed band, sat through a slot and left. **How long this radio takes
 to decode a full band is not known.** Its sound buffer is 5.5 s.
 
+GRAYLINE and FT8's map came on 2026-12-31. The sun is checked on the PC
+against a few known times. The emulator's clock reads the year 2166, which the
+app refuses, so the night shading was seen there only with a build that had
+the date forced. Its pictures also showed a piece of the app list's heading
+left on a newly opened app; every app now draws itself once more after two
+seconds. These runs used the emulator with its Unicorn patches: without them a
+grayline picture had a false band of night, because the emulated radio did not
+keep one thread's floating-point registers from another's.
+
 ## Sizes
 
 Measured with JJ1BBY's tool (SDK 0.2.3) and Arm gcc 13.2.1.
@@ -102,7 +112,8 @@ Measured with JJ1BBY's tool (SDK 0.2.3) and Arm gcc 13.2.1.
 | OLIVIA | 22,200 | 14 % | 108,000 | 10 % | 2,336 | 32,768 |
 | CW | 20,900 | 13 % | 35,000 | 3 % | 4,400 | 32,768 |
 | SSTV | 21,200 | 14 % | 310,000 | 30 % | 2,104 | 32,768 |
-| FT8 | 37,300 | 24 % | 914,000 | 88 % | 44,632 | 57,344 |
+| FT8 | 40,100 | 26 % | 915,000 | 88 % | 44,632 | 57,344 |
+| GRAYLINE | 18,300 | 12 % | 8,800 | 1 % | 2,672 | 8,192 |
 
 The stack figures are worked out from our own code by the build script. What
 the radio's functions add is not known; the build keeps 4,096 bytes for them.
@@ -127,8 +138,8 @@ changes the mode; each page says which one to set.
 
 | Folder | What |
 |---|---|
-| `kit/` | The shared part: the SDK's functions as safe Rust, sound, screen, card, an app's life; and the made-up radio for tests |
-| `apps/` | The eighteen apps, each with its tests |
+| `kit/` | The shared part: the SDK's functions as safe Rust, sound, screen, card, world map, an app's life; and the made-up radio for tests |
+| `apps/` | The nineteen apps, each with its tests |
 | `modules/` | Each app's `module.toml` for the build tool |
 | `tools/build.py` | Rust to a folder that the build tool takes, with our own checks |
 
@@ -163,6 +174,7 @@ connected with Icom.
 |---|---|---|
 | Function names and numbers in `kit/src/sys.rs` | ic_cfw_apps `sdk/`, commit 21cd2a48 | MIT |
 | `kit/font/` (tests only) | the same | MIT, with its licence file |
+| `kit/src/land.bin` | Natural Earth 1:110m land (naturalearthdata.com), made into a 240 x 80 grid | Public domain |
 | Real JT9 recording | WSJT project sample `JT9+JT65/130610_2343.wav`, SourceForge, fetched 2026-12-27 | Not in this repository |
 | LINCE-7300 | Facts from its documents only | GPL-3.0, nothing copied |
 | ic705-emulator, `tools/ic705mod` | Outside tools | GPL-2.0, nothing copied |

@@ -1,0 +1,12 @@
+[package]
+name = "app-grayline"
+description = "IC-7300 app: a world map with day, night and the grayline, and sunrise and sunset at home. Receive only."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+kit = { path = "../../kit" }
+hamclock = { path = "../../../crates/hamclock" }
+libm = "0.2"

@@ -10,8 +10,8 @@
 use core::mem::MaybeUninit;
 use ft8::rx::{Receiver, FT8, MAX_SPOTS};
 use kit::card;
-use kit::gfx::{Rect, BLACK, DARK, GREY, TEAL, W, WHITE};
-use kit::{App, Clock, Ctl, Gfx, Text, RATE};
+use kit::gfx::{Rect, AMBER, BLACK, DARK, GREY, TEAL, W, WHITE};
+use kit::{world, App, Clock, Ctl, Gfx, Text, RATE};
 
 /// Dial frequencies, kHz, USB.
 const BANDS: [u32; 10] = [
@@ -31,6 +31,23 @@ const SLOT: u32 = 15 * RATE;
 const DONE: usize = 347;
 /// Search-and-subtract rounds.
 const PASSES: usize = 2;
+/// Locators kept for the map.
+const PLACES: usize = 96;
+const MAP: Rect = Rect::new(0, 46, W, 152);
+
+/// What the middle of the screen shows.
+const ALL: u8 = 0;
+const CQ: u8 = 1;
+const PLACE_MAP: u8 = 2;
+
+/// The locator a message ends with (`CQ K1ABC FN42`), if it does.
+fn locator(text: &str) -> Option<(i32, i32)> {
+    let b = text.as_bytes();
+    let n = b.len().checked_sub(5)?;
+    let (&space, g) = b.get(n..)?.split_first()?;
+    // RR73 looks like one and is a goodbye.
+    (space == b' ' && g != b"RR73").then(|| world::grid4(g))?
+}
 
 pub struct Ft8 {
     rx: Receiver,
@@ -45,7 +62,12 @@ pub struct Ft8 {
     /// The clock is fast by this, tenths of a second.
     fast: i32,
     log: bool,
-    cq_only: bool,
+    view: u8,
+    /// Where the stations heard are, newest first, and how many of them the
+    /// last slot brought.
+    places: [(i16, i16); PLACES],
+    held: usize,
+    fresh: usize,
     band: usize,
     /// The last slot: how many, and how late they were (tenths of a second,
     /// the middle one).
@@ -89,8 +111,7 @@ impl Ft8 {
         } else {
             start
         };
-        let s = (t.hour as u32 * 3600 + t.min as u32 * 60 + t.sec as u32 - into
-            + next as u32 * 15)
+        let s = (t.hour as u32 * 3600 + t.min as u32 * 60 + t.sec as u32 - into + next as u32 * 15)
             % 86_400;
         self.hhmmss = s / 3600 * 10_000 + s / 60 % 60 * 100 + s % 60;
         self.known = true;
@@ -103,6 +124,7 @@ impl Ft8 {
         self.rx.finish_passes(&mut spots, PASSES);
         self.slots = self.slots.wrapping_add(1);
         self.lines.clear();
+        self.fresh = 0;
         let mut late = [0i32; MAX_SPOTS];
         let mut n = 0;
         let k = c.clock;
@@ -130,7 +152,10 @@ impl Ft8 {
             l.right(d.snr_db as i32, 3).byte(b' ').tenths(dt);
             l.byte(b' ').right(d.freq_hz as i32, 4).put(" FT8 ");
             l.put(text).put("\r\n");
-            if self.cq_only && !text.starts_with("CQ ") {
+            if let Some(p) = locator(text) {
+                self.place(p);
+            }
+            if self.view == CQ && !text.starts_with("CQ ") {
                 continue;
             }
             let mut t = Text::<41>::new();
@@ -147,6 +172,35 @@ impl Ft8 {
         if self.log && n > 0 {
             c.card(card::append(FILE, self.lines.as_bytes()));
         }
+    }
+
+    /// A station is here: to the front of the list, once.
+    fn place(&mut self, (lat, lon): (i32, i32)) {
+        let p = (lat as i16, lon as i16);
+        let held = self.held.min(PLACES);
+        let at = self.places.iter().take(held).position(|&q| q == p);
+        // Where the gap to close is: its old place, the end, or the last.
+        let end = match at {
+            Some(i) => i,
+            None => {
+                self.held = (held + 1).min(PLACES);
+                held.min(PLACES - 1)
+            }
+        };
+        if at.is_none_or(|i| i >= self.fresh) {
+            self.fresh += 1;
+        }
+        if let Some(part) = self.places.get_mut(..=end) {
+            part.rotate_right(1);
+        }
+        if let Some(o) = self.places.first_mut() {
+            *o = p;
+        }
+    }
+
+    /// The places on the map, this slot's in yellow.
+    pub fn places(&self) -> usize {
+        self.held
     }
 
     fn drop_slot(&mut self) {
@@ -183,7 +237,7 @@ impl App for Ft8 {
         "THE CLOCK MUST BE RIGHT TO 1 SECOND.",
         "IF THE TIME SHOWN IS FAR FROM 0, TOUCH",
         "CLK- OR CLK+ UNTIL IT IS SMALL.",
-        "CQ SHOWS ONLY THE CALLS FOR ANYONE.",
+        "CQ: CALLS FOR ANYONE, THEN A MAP.",
         "ROWS: TIME, DB, HZ, MESSAGE.",
         "EVERY MESSAGE IS LOGGED TO SBXFT8.TXT.",
         "THE APP NEVER SENDS.",
@@ -202,7 +256,9 @@ impl App for Ft8 {
         self.rx.start_as(&FT8);
         self.drop_slot();
         self.slots = 0;
-        self.cq_only = false;
+        self.view = ALL;
+        self.held = 0;
+        self.fresh = 0;
         self.fast = c.setting(c"fast").clamp(-FAST_MAX, FAST_MAX);
         self.band = c.setting(c"band").clamp(0, BANDS.len() as i32 - 1) as usize;
         if let Some(b) = BANDS.iter().position(|&k| k * 1000 == c.freq) {
@@ -264,9 +320,14 @@ impl App for Ft8 {
                 c.set(c"fast", self.fast);
                 self.drop_slot();
             }
-            4 => self.cq_only = !self.cq_only,
+            4 => {
+                self.view = (self.view + 1) % 3;
+                self.count = self.count.wrapping_add(1);
+            }
             _ => {
                 self.list = [Text::new(); KEEP];
+                self.held = 0;
+                self.fresh = 0;
                 self.count = self.count.wrapping_add(1);
             }
         }
@@ -278,10 +339,11 @@ impl App for Ft8 {
             1 => "BAND+",
             2 => "CLK-",
             3 => "CLK+",
+            4 if self.view == PLACE_MAP => "MAP",
             4 => "CQ",
             _ => "CLEAR",
         });
-        i == 4 && self.cq_only
+        i == 4 && self.view != ALL
     }
 
     fn status(&self, _: &Ctl, line: &mut Text<41>) {
@@ -316,8 +378,31 @@ impl App for Ft8 {
             g.fill(Rect::new(0, TOP, into, 6), TEAL);
             g.fill(Rect::new(into, TOP, W - into, 6), DARK);
         }
-        if all || self.count != self.drawn {
-            self.drawn = self.count;
+        if !all && self.count == self.drawn {
+            return;
+        }
+        self.drawn = self.count;
+        if self.view == PLACE_MAP {
+            world::draw(
+                g,
+                MAP,
+                |_, _, land| {
+                    if land {
+                        0xFF3C_6C50
+                    } else {
+                        0xFF10_2850
+                    }
+                },
+            );
+            // Oldest first, so that the new ones are on top.
+            let held = self.held.min(PLACES);
+            for (i, &(lat, lon)) in self.places.iter().take(held).enumerate().rev() {
+                let ink = if i < self.fresh { AMBER } else { WHITE };
+                world::dot(g, MAP, lat as i32, lon as i32, 5, ink);
+            }
+        } else {
+            // Under the last row, where only the map draws.
+            g.fill(Rect::new(0, 190, W, 8), BLACK);
             for (i, t) in self.list.iter().enumerate() {
                 let y = TOP + 8 + ROW_H * i as u32;
                 // Calls for anyone stand out.

@@ -1,0 +1,60 @@
+[module]
+models = ["ic7300"]
+id = "org.shackbox.grayline"
+name = "SHACKBOX GRAYLINE"
+short = "SBXGRAY"
+version = "0.1.0"
+authors = ["ShackBox"]
+license = "MIT"
+description = "World map with day, night and the grayline, and sunrise and sunset at home. Receive only."
+sdk = ">=0.2.2, <0.3"
+
+[firmware]
+supports = ["7300-1.43"]
+
+[hooks]
+"audio.rx" = "on_audio"
+"ui.tick" = "on_tick"
+"touch.event" = "on_touch"
+"key.filter" = "on_key"
+
+[launcher]
+name = "GRAYLINE"
+entry = "on_launch"
+stop = "on_stop"
+order = 58
+modes = ["any"]
+
+[resources]
+code_bytes = 65536
+ram_bytes = 65536
+variables = "heap"
+
+# receive only: no "tx"
+[permissions]
+list = ["audio.read", "thread", "heap", "fpu", "libc", "log", "ui.draw", "ui.input", "time.read", "radio.read", "radio.tune", "settings", "sd"]
+
+[[settings]]
+key = "zone"
+type = "int"
+label = "The radio's clock is ahead of UTC by, minutes"
+default = 0
+min = -720
+max = 840
+
+[[settings]]
+key = "lat"
+type = "int"
+label = "Home latitude, degrees north"
+default = 51
+min = -89
+max = 89
+
+[[settings]]
+key = "lon"
+type = "int"
+label = "Home longitude, degrees east"
+default = 0
+min = -180
+max = 180
+

@@ -76,6 +76,15 @@ fn decodes_each_slot_shows_and_logs_it() {
     let log = String::from_utf8(file("SBXFT8.TXT").unwrap()).unwrap();
     assert_eq!(log.lines().count(), 6, "{log}");
     s.page("ft8_messages");
+    // The map: one locator was heard (FN42, twice), and RR73 is not one.
+    assert_eq!(app(&mut s).places(), 1);
+    s.button(4);
+    s.hear(&noise(0.1, RMS, 4));
+    s.page("ft8_map");
+    s.button(5);
+    assert_eq!(app(&mut s).places(), 0);
+    s.button(4);
+    s.hear(&noise(0.1, RMS, 5));
     s.help();
     s.page("ft8_help");
 }

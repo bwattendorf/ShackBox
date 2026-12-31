@@ -22,6 +22,7 @@ pub mod ring;
 pub mod shell;
 pub mod term;
 pub mod text;
+pub mod world;
 
 #[cfg(not(target_os = "none"))]
 pub mod sim;

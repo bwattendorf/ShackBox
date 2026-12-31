@@ -50,6 +50,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-grayline"
+version = "0.1.0"
+dependencies = [
+ "hamclock",
+ "kit",
+ "libm",
+]
+
+[[package]]
 name = "app-hell"
 version = "0.1.0"
 dependencies = [
@@ -181,6 +190,10 @@ version = "0.1.0"
 dependencies = [
  "libm",
 ]
+
+[[package]]
+name = "hamclock"
+version = "0.1.0"
 
 [[package]]
 name = "hell"
