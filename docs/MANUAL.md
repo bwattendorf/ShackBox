@@ -4658,6 +4658,10 @@ stock IC-705's.
   shift is picked from the US band plan by frequency (for example 146.940
   gives DUP- 600 kHz, 444.100 gives DUP+ 5 MHz). The tag DUP- or DUP+
   shows on the screen.
+- **While you transmit** the frequency on the main screen is the one you are
+  sending on, **in red**: 146.760 with DUP- shows 146.160. It goes back to
+  the receive frequency, in white, when you let go. The same with SPLIT and
+  dTX. (New in update 10; PC-tested, radio check pending.)
 - **SET > Function > Duplex Offset**: the band's offset (10 m 100 kHz, 6 m 1 MHz,
   2 m 600 kHz, 70 cm 5 MHz by default). Touch it to type another in kHz, for
   example 9400 for a hotspot that listens 9.4 MHz lower.

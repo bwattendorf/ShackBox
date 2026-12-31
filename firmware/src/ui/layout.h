@@ -21,7 +21,7 @@ struct ui_value {
     const char *text;                   /* labels, chips, soft key values */
     int32_t num;                        /* freq: Hz; smeter: dB to S9; ... */
     int32_t num2;                       /* freq: the tuning step */
-    bool active;                        /* soft keys: on (cyan) */
+    bool active;                        /* soft keys: on (cyan); freq: transmitting (red) */
     bool enabled;                       /* soft keys: can be touched */
     const void *ptr;                    /* status_bar: struct ui_status */
 };

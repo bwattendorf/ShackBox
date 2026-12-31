@@ -18,6 +18,7 @@ struct freq {
     lv_obj_t *main, *hz, *bar;
     uint32_t hz_shown, step;
     int digit_w, dot_w, small_digit_w, small_dot_w;
+    bool tx;                            /* the digits red */
     int top, small_top;                 /* the digits' tops, the step mark over them */
 };
 
@@ -160,6 +161,17 @@ void ui_freq_set(lv_obj_t *o, uint32_t hz)
     lv_snprintf(text, sizeof text, ".%02u", rest / 10);
     lv_label_set_text(f->hz, text);
     place_bar(f);                       /* the mark over the new digit's middle */
+}
+
+void ui_freq_set_tx(lv_obj_t *o, bool on)
+{
+    struct freq *f = lv_obj_get_user_data(o);
+
+    if (on == f->tx)
+        return;
+    f->tx = on;
+    lv_obj_set_style_text_color(f->main, ui_c(on ? UI_RED : UI_FG), 0);
+    lv_obj_set_style_text_color(f->hz, ui_c(on ? UI_RED : UI_FG), 0);
 }
 
 void ui_freq_set_step(lv_obj_t *o, uint32_t step)

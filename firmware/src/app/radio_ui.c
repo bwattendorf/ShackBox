@@ -151,6 +151,7 @@ static lv_obj_t *screen, *scope;       /* the layout's screen; its scope, or 0 *
 /* the one-line frequency (EXPD) and its dim leading zeros, a label of their
  * own just left of it, as the large digits' (freq.c) */
 static lv_obj_t *freq_line, *freq_zeros, *freq_mark;   /* ... and its step mark */
+static bool freq_line_red;              /* transmitting: it shows the transmit frequency */
 static int demo;
 static int span_shown = -1;             /* the span the scope shows, kHz across */
 static void aid_spot_tapped(int tap);   /* a mode label touched (scope_spots) */
@@ -225,6 +226,13 @@ static int default_mode(uint32_t hz)
 static uint32_t tuned(void)             /* what the radio is (about to be) on */
 {
     return radio_want_hz ? radio_want_hz : radio.hz ? radio.hz : radio_ui_start_hz();
+}
+
+/* the frequency the main screen shows: while transmitting the one it sends
+ * on (duplex, SPLIT, dTX), as stock; in red (#262) */
+static uint32_t shown_hz(void)
+{
+    return radio_tx.on && radio_tx.hz ? radio_tx.hz : tuned();
 }
 
 static int tuned_mode(void)
@@ -2465,8 +2473,12 @@ static void get(int bind, struct ui_value *v)
         break;
     case B_MODE_NAME: v->text = mode_label(tuned_mode()); break;
     case B_FREQ_TEXT: {                 /* the one-line frequency (EXPD): "438.500.00" */
-        uint32_t hz = tuned();
+        uint32_t hz = shown_hz();
 
+        if (freq_line && freq_line_red != (radio_tx.on != 0)) {
+            freq_line_red = radio_tx.on != 0;
+            lv_obj_set_style_text_color(freq_line, ui_c(freq_line_red ? UI_RED : UI_FG), 0);
+        }
         lv_snprintf(text, sizeof text, "%lu.%03lu.%02lu", (unsigned long)(hz / 1000000),
                     (unsigned long)(hz / 1000 % 1000), (unsigned long)(hz % 1000 / 10));
         v->text = text;
@@ -2521,7 +2533,7 @@ static void get(int bind, struct ui_value *v)
     }
     case B_SMETER:   v->num = radio.rx && radio.smeter >= 0 ? radio_smeter_db(radio.smeter) : UI_SMETER_NONE;
                      break;
-    case B_FREQ:     v->num = tuned(), v->num2 = step_of(tuned_mode()); break;
+    case B_FREQ:     v->num = shown_hz(), v->num2 = step_of(tuned_mode()), v->active = radio_tx.on != 0; break;
     case B_BAND_MODE:
         lv_snprintf(text, sizeof text, "%s \xC2\xB7 %s", radio_ui_band_label(tuned()),
                     mode_label(tuned_mode()));
@@ -2701,6 +2713,7 @@ static void setup_scope(void)
 
     ready_shown = -1;                   /* a new scope: its note again */
     freq_line = freq_zeros = freq_mark = 0;    /* the old screen's are gone */
+    freq_line_red = false;
     filter_chip = ui_layout_find("filter_chip");   /* a new screen's: its shift shown again */
     chip_shifted = -1;
     if ((f = filter_chip)) {            /* a passband before the width */

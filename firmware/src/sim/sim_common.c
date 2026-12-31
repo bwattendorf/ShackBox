@@ -295,8 +295,9 @@ int sim_common(int argc, char **argv)
         sim_swrtrip();
         return 0;
     }
-    if (same_text(argv[0], "sending") && argc == 2) {     /* sending on|off: radio_tx.on, as a sender's; nothing transmits */
-        radio_tx.on = same_text(argv[1], "on");
+    if (same_text(argv[0], "sending") && argc == 2) {     /* sending on|off|HZ: radio_tx.on, as a sender's; nothing transmits */
+        radio_tx.hz = atol(argv[1]) > 0 ? (uint32_t)atol(argv[1]) : radio.hz;     /* HZ: elsewhere, as with DUP- */
+        radio_tx.on = same_text(argv[1], "on") || atol(argv[1]) > 0;
         return 0;
     }
     if (same_text(argv[0], "audio") && argc == 2) {   /* audio pd120.raw, or audio off */

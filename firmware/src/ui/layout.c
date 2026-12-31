@@ -538,6 +538,7 @@ void ui_layout_update(void)
             break;
         case K_FREQ:
             ui_freq_set(x->obj, (uint32_t)v.num);
+            ui_freq_set_tx(x->obj, v.active);
             ui_freq_set_step(x->obj, (uint32_t)v.num2);
             break;
         case K_SMETER:
