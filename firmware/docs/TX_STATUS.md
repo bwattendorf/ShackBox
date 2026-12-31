@@ -57,34 +57,46 @@ AFSK on FM as deviation) fits FREQ, and FREQ is the better carrier for
 them: constant envelope, no limiter or ALC in the way, no linearity to
 check.
 
-## The FPGA of online update 8 (fixed5), measured by datosg
+## The FPGA of online updates 8 and 9 (fixed5), measured by datosg
 
-2026-12-31, another IC-705 on update 8, Max TX Power 1 % (0.16 to 0.29 W on the
-radio), 50 dB of attenuators, an Aaronia spectrum analyzer. "<" is an upper
-limit (noise, or the analyzer's own).
+2026-12-31, another IC-705, through 50 dB (1 %) and 70 dB (more power) of
+attenuators into an Aaronia spectrum analyzer. "<" is an upper limit. These are
+datosg's corrected harmonics; the first ones sent that day were too good.
 
-| FM carrier, MHz | 2nd harmonic | 3rd harmonic |
-|---|---|---|
-| 14.250 | -84 dBc | < -93 dBc |
-| 29.600 | < -81 | < -82 |
-| 50.200 | < -81 | < -82 |
-| 145.500 | < -74 | < -87 |
-| 433.500 | < -87 | < -87 |
+| FM carrier, MHz | 1 %: 2nd / 3rd | 50 %: 2nd / 3rd | 100 %: 2nd / 3rd |
+|---|---|---|---|
+| 14.250 | -77 / < -90 dBc | -76 / < -82 dBc | -77 / -82 dBc |
+| 29.600 | -71 / < -80 | not measured | not measured |
+| 50.200 | < -78 / -74 | not measured | not measured |
+| 145.500 | -64 / < -80 | -64 / -78 | -64 / -75 |
+| 433.500 | -64 / -74 | -66 / -74 | -67 / -75 |
 
-On frequency on all five (about +0.35 ppm against the analyzer), SWR 1.0 to 1.1.
+Power on the radio's own meter at 1 / 10 / 25 / 50 / 75 / 100 % (75 and 100 % on
+13.5 V, the others on the battery); the level at the analyzer followed within
+about 2.5 dB. SWR 1.0 to 1.1, no protection tripped:
 
-| SSB, 1500 Hz tone | Opposite sideband | Carrier |
-|---|---|---|
-| 7.050 LSB | -84 dBc | -62 dBc |
-| 14.250 USB | -76 | -63 |
-| 144.300 USB | -82 | -67 |
-| 432.200 USB | -85 | -68 |
+| MHz | W |
+|---|---|
+| 14.250 | 0.29 / 1.19 / 2.66 / 5.11 / 7.69 / 9.24 |
+| 145.500 | 0.25 / 1.09 / 2.51 / 4.97 / 7.42 / 8.40 |
+| 433.500 | 0.27 / 1.04 / 2.49 / 4.91 / 7.38 / 9.59 |
 
-Two lines about 28 kHz either side of the carrier, 55 to 61 dB down, are there
-with Icom's own firmware too (-54 / -51 dBc at 145.000). A coarse sweep from 1 to
-1500 MHz showed nothing else clear above about -50 dBc.
+On frequency on all five bands (about +0.35 ppm against the analyzer).
 
-**Not measured:** any power above 1 %, two tones, the digital modes on this FPGA.
+| SSB, 1500 Hz tone | Power | Opposite sideband | Carrier |
+|---|---|---|---|
+| 7.050 LSB | 1 % | -84 dBc | -62 dBc |
+| 14.250 USB | 1 % | -76 | -63 |
+| 14.250 USB | 50 % | -82 | -80 |
+| 144.300 USB | 1 % | -82 | -67 |
+| 144.300 USB | 50 % | -78 | -84 |
+| 432.200 USB | 1 % | -85 | -68 |
+
+Two lines about 28 kHz either side of the carrier, 53 to 63 dB down at every
+power, are there with Icom's own firmware too (-54 / -51 dBc at 145.000).
+
+**Not measured:** transmissions longer than 2 to 3 seconds, SSB above 50 %, 10 m
+and 6 m above 1 %, two tones, the digital modes on this FPGA.
 
 ## Every mode and page whose transmit is missing or locked
 
