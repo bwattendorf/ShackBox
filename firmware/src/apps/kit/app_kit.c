@@ -31,6 +31,7 @@
 #include "log_card.h"
 #include "lv_port.h"
 #include "power.h"
+#include "play_tx.h"
 #include "radio.h"
 #include "radio_region.h"
 #include "remote.h"
@@ -366,6 +367,7 @@ static void dsp_task(void *arg)
             vTaskDelay(pdMS_TO_TICKS(10));
         radio_poll();
         scope_poll();
+        play_poll();                    /* the sound line to the DSP: gen_tx's AUDIO modes feed it */
         gen_tx_poll();                  /* the shared transmit path (gen_tx.h) */
         if (app_def.radio_poll)
             app_def.radio_poll();

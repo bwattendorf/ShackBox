@@ -373,6 +373,13 @@ def main():
             ok(0 <= b.find("tx_guard_load_region(") < b.find("duplex_load(") < b.find("dsp_files_load("),
                "%s: the shift after the region, before the radio may start (dsp_files_load)" % rel)
     # FM's tone, in both radio tasks before the radio is tuned
+    # the ARM's sound (gen_tx's AUDIO carriers) needs play_poll() in the loop that
+    # runs gen_tx_poll(): without it the line stops after 170 ms and the mode with
+    # it (PSK, ARDOP and XARA in rc.3). In the kit's own loop, for every card app
+    for rel in ("app/main.c", "apps/kit/app_kit.c"):
+        s2 = strip_comments((root / rel).read_text(errors="replace"))
+        ok(re.search(r"\bplay_poll\(\);(?:(?!for \(;;\)).)*?\bgen_tx_poll\(\);", s2, re.S) is not None,
+           "%s: play_poll() runs before gen_tx_poll() in the radio loop" % rel)
     for rel in ("app/main.c", "apps/kit/app_kit.c"):
         b = body(strip_comments((root / rel).read_text(encoding="utf-8")), "dsp_task")
         ok(0 <= b.find("tone_cfg_load(&radio_tone, s.tone_mode, s.tone_ctcss, s.tone_dcs, s.tone_dcs_inv);") < b.find("radio_set("),
