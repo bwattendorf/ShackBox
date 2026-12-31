@@ -53,3 +53,11 @@ async def mixer_is_the_model(dut):
     bad = [(k, out[k], want[k]) for k in range(n) if out[k] != want[k]]
     assert not bad, bad[:5]
     dut._log.info(f"latency {lat}, {n} outputs as the model's")
+    # No constant left over: cutting the low bits off put half a step on
+    # every output, a steady tone at the tuned frequency (issue #229)
+    for name, k in (("i", 0), ("q", 1)):
+        t = ddc.cos_table()
+        ph = [((steps + m) * inc % (1 << 32)) >> 20 for m in range(n)]
+        true = [x * int(t[(a - 1024 * k) % 4096]) / 65536 for x, a in zip(s, ph)]
+        err = sum(o[k] - w for o, w in zip(out, true)) / n
+        assert abs(err) < 0.03, f"{name}: {err:+.3f} of a step left over on average"
