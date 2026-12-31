@@ -6,6 +6,7 @@
 
 static volatile uint8_t usb, open_ = MOD_USB_BENCHED;
 static volatile uint8_t pc_down;        /* the PC's PTT held */
+static volatile uint8_t pc_dtr;         /* DTR seen raised since then: its fall is the program gone */
 
 void mod_in_load(uint8_t saved)
 {
@@ -72,6 +73,7 @@ int mod_in_pc_ptt(int on)
         return 0;                       /* said twice */
     if (radio_tx.on)
         return -1;                      /* the hand microphone's, or something else */
+    pc_dtr = 0;
     pc_down = 1;
     return 0;
 }
@@ -80,5 +82,11 @@ int mod_in_pc_held(void)
 {
     if (pc_down && !usb_civ_ready())
         pc_down = 0;                    /* the cable out, the PC gone: let go */
+    if (pc_down) {
+        if (usb_civ_dtr())
+            pc_dtr = 1;
+        else if (pc_dtr)
+            pc_down = 0;                /* the program closed the port, or crashed: let go */
+    }
     return pc_down;
 }

@@ -15,7 +15,9 @@
  * CI-V USB port (1C 00 01 / 00, civ.c) is a second PTT button beside the hand
  * microphone's (radio.c ptt_poll), in the same four modes, under the same
  * checks and the same time-out timer. It is let go when the PC says so, when
- * the USB link goes and when MOD Input is set back to MIC. Refused while
+ * the USB link goes, when the program closes the port (its DTR falls; one that
+ * never raised DTR cannot be seen closing: the time-out timer ends it) and when
+ * MOD Input is set back to MIC. Refused while
  * anything else is on the air or the PTT talks to a network. DTR and RTS key
  * nothing.
  *

@@ -65,6 +65,7 @@ void usb_init_between(void);
 void usb_civ_enable(int on);
 int usb_civ_on(void);                   /* 1: running with the port */
 int usb_civ_ready(void);                /* 1: and the host has set it up */
+int usb_civ_dtr(void);                  /* 1: and a program has it open with DTR raised (most do) */
 /* its bytes from the PC; 0: none waiting */
 int usb_civ_read(uint8_t *buf, int max);
 /* @n bytes to the PC, all (n) or none (0): no room, or not set up. DTR and

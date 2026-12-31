@@ -1033,6 +1033,11 @@ int usb_civ_ready(void)
     return running && civ_on && configuration;
 }
 
+int usb_civ_dtr(void)
+{
+    return usb_civ_ready() && (*(volatile uint16_t *)&civ.line_state & 1);
+}
+
 int usb_civ_read(uint8_t *buf, int max)
 {
     return civ_on ? chan_read(&civ, buf, max) : 0;

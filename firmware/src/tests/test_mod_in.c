@@ -9,6 +9,8 @@ void (*volatile radio_net_ptt)(int edge);
 static int tx_on = 1, link = 1;
 int tx_guard_enabled(void) { return tx_on; }
 int usb_civ_ready(void) { return link; }
+static int dtr;                         /* a program has the port open and says so */
+int usb_civ_dtr(void) { return dtr; }
 static void net(int edge) { (void)edge; }
 
 /* the PC's PTT: a button beside the hand microphone's, only with USB chosen */
@@ -61,6 +63,36 @@ static void pc_ptt(void)
     }
 }
 
+/* the program that keyed closes its port (or crashes): let go at once. One
+ * that never raised DTR cannot be seen closing: the time-out timer's */
+static void pc_closed(void)
+{
+    static const struct { int before, after, held; } t[] = {
+        { 1, 1, 1 }, { 1, 0, 0 }, { 0, 0, 1 }, { 0, 1, 1 },
+    };
+
+    for (int i = 0; i < 4; i++) {
+        mod_in_load(0);
+        mod_in_set(1);
+        mod_in_unlock(1);
+        dtr = t[i].before;
+        CHECK_EQ(mod_in_pc_ptt(1), 0);
+        CHECK_EQ(mod_in_pc_held(), 1);
+        dtr = t[i].after;
+        CHECK_EQ(mod_in_pc_held(), t[i].held);
+        CHECK_EQ(mod_in_pc_held(), t[i].held);
+        dtr = 0;                                /* raised after the key-up, then closed: let go too */
+        CHECK_EQ(mod_in_pc_held(), t[i].before || t[i].after ? 0 : 1);
+        dtr = 1;                                /* opened again: not keyed by that */
+        CHECK_EQ(mod_in_pc_held(), t[i].before || t[i].after ? 0 : 1);
+        mod_in_pc_ptt(0);
+        dtr = 0;
+        CHECK_EQ(mod_in_pc_ptt(1), 0);          /* the next key-up is its own: an old DTR forgotten */
+        CHECK_EQ(mod_in_pc_held(), 1);
+        mod_in_pc_ptt(0);
+    }
+}
+
 int main(void)
 {
     int voice[RADIO_NXDN96 + 1] = { 0 };
@@ -86,5 +118,6 @@ int main(void)
     pc_ptt();
     mod_in_load(MOD_IN_SAVED_USB);      /* a start: the bench's unlock is over */
     CHECK_EQ(mod_in_locked(), !MOD_USB_BENCHED);
+    pc_closed();
     return check_done("test_mod_in");
 }
