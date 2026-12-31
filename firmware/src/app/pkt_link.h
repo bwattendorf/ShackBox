@@ -56,6 +56,8 @@
 #define PKT_DEV_HZ       3000           /* the tones' peak deviation */
 #define PKT_N2           4              /* the link's retries (TXG_SRC_BBS's tries are 5) */
 #define PKT_T1_MS        6000           /* the link's wait for an answer (1200 Bd) */
+#define PKT_WAIT_MS      60000          /* the link's timers held at most while the channel is busy */
+#define PKT_TELL_MS      3000           /* waiting so long: TERM says so */
 #define PKT_T3_MS        120000         /* the link's keep-alive */
 #define PKT_DEAF_CALL    "Q0DEAF"
 #define PKT_HOLD_MS      5000           /* a start refused: the next try no sooner */

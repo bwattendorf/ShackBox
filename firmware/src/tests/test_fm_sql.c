@@ -180,6 +180,27 @@ int main(void)
     for (k = 2; k < 127; k++)
         CHECK(fm_sql_threshold(k) >= fm_sql_threshold(k - 1));
 
+    /* somebody on the channel (#238): noise alone is nobody, whatever SQL
+     * is, the squelch open on it or not; no reading: the open squelch */
+    for (k = 0; k < 3; k++) {
+        receiver(widths[k]);
+        sig.car = 0.0;
+        sig.sigma = 0.1;
+        sig.n_tones = 0;
+        fm_sql_reset(&st);
+        n = run(&st, FM_BUSY_SQL, 300, &first, &last);
+        CHECK_EQ(n, 0);
+        CHECK_EQ(fm_sql_busy(0, st.open, 0, 1), 0);
+        sig.car = 1.0;                  /* a carrier: somebody */
+        n = run(&st, FM_BUSY_SQL, 100, &first, &last);
+        CHECK(n > 90);
+        CHECK_EQ(fm_sql_busy(40, st.open, 0, 1), 1);
+        CHECK_EQ(fm_sql_busy(40, st.open, 200, 0), 1);
+    }
+    CHECK_EQ(fm_sql_busy(-1, 0, 0, 1), 1);
+    CHECK_EQ(fm_sql_busy(-1, 1, 0, 0), 0);
+    CHECK_EQ(fm_sql_busy(0, 0, 60, 1), 1);      /* SQL set, and open: a signal */
+
     /* noise alone: closed at 30 % in each width, every poll (after the
      * first, which decides at once) */
     for (k = 0; k < 3; k++) {

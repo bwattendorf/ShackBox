@@ -1344,6 +1344,7 @@ static int set_at(uint32_t shown, uint32_t hz, int mode)
     radio_rf_gain(radio.rf_gain);               /* 23, with the mode's AGC */
     cmd(audio_word(1));
     radio.squelch_open = 1;                     /* squelch() closes it again if it must */
+    radio.channel_busy = 1;                     /* not known yet */
     radio.rx = 1;
     radio.hz = shown;
     tx_guard_set_dial(shown);                   /* on a code plug channel, or off it: where the radio is (tx_guard.h) */
@@ -1768,6 +1769,7 @@ int radio_smeter_db(int m)
  * In FM, TSQL / DTCS too (tone_sql.h): the audio only on the asked tone
  * or code, after the noise and S-meter tests. */
 static struct fm_sql fm_sq;             /* FM's noise squelch (fm_sql.h) */
+static struct fm_sql fm_ch;             /* the same test for channel_busy, at its own level */
 struct tone_cfg radio_tone = { TONE_OFF, TONE_CTCSS_DEFAULT, TONE_DCS_DEFAULT, 0 };
 volatile int radio_tone_burst, radio_tone_reading, radio_tone_open = 1;
 volatile int radio_tone_scan, radio_tone_found = -1;    /* tone scan (#120) */
@@ -1791,7 +1793,7 @@ static uint32_t tone_ms(void)
 
 static void squelch(void)
 {
-    int open = 1;
+    int open = 1, quiet = -1, carrier = 1;
     static uint32_t sq_at;              /* ticks() at the last call */
     static uint32_t sq_hz;
     static int sq_mode = -1;
@@ -1800,6 +1802,7 @@ static void squelch(void)
     sq_at = ticks();
     if (radio.hz != sq_hz || radio.mode != sq_mode) {
         fm_sql_reset(&fm_sq);           /* a new channel: its first reading decides */
+        fm_sql_reset(&fm_ch);
         sq_hz = radio.hz;
         sq_mode = radio.mode;
     }
@@ -1809,6 +1812,8 @@ static void squelch(void)
         if (dsp_from_sd && q < 0 && radio.smeter < 0)
             q = 0;                      /* ours, no word yet: as an empty channel */
         open = fm_sql_step(&fm_sq, radio.sql, q, dt > 1000 ? 1000 : dt);
+        quiet = radio.quiet;            /* no word yet: not known, so busy */
+        carrier = fm_sql_step(&fm_ch, FM_BUSY_SQL, quiet, dt > 1000 ? 1000 : dt);
     }
 
     /* Not in the digital voice modes: there the audio is the vocoders'
@@ -1874,6 +1879,7 @@ static void squelch(void)
         radio.squelch_open = open;
         sent_at = ticks();
     }
+    radio.channel_busy = fm_sql_busy(quiet, carrier, radio.sql, open);
 }
 
 /* The band scope's sweep, @khz across, centred on the station (DSP.md,
@@ -2184,6 +2190,7 @@ static int tx_retune(uint32_t hz)
             rx_mode_back = was;         /* rx_retune puts it back */
         cmd(audio_word(0));
         radio.squelch_open = 0;
+        radio.channel_busy = 1;         /* not heard now: not known */
     }
     cmd(0x13000000 | (hz / 100 & 0xFFFFFF));    /* in 100 Hz, as radio_set */
     sub_hz = route.sub_hz;
@@ -2927,6 +2934,7 @@ static void tx_on(void)
     }
     cmd(audio_word(0));                 /* the receive audio gated */
     radio.squelch_open = 0;
+    radio.channel_busy = 1;             /* until squelch() has heard the channel again */
     cmd(0x020011A0 | group_of(radio.mode, band));
     delay_ms(35);
     pin_set(5, P5_TRAS, 1);

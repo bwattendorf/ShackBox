@@ -62,6 +62,8 @@ struct radio_state {
     volatile int quiet;                 /* FM: our DSP's noise squelch reading, 0..255; -1 none (fm_sql.h) */
     volatile int ovf;                   /* the ADC overloads (type 9) */
     volatile int squelch_open;          /* the audio is on (radio.c, squelch()) */
+    volatile int channel_busy;          /* somebody on the channel, whatever SQL is (fm_sql.h, fm_sql_busy);
+                                         * not FM: the squelch open. 1 until known */
     volatile int scope_khz;             /* the band scope's span, kHz across; 0 none */
     volatile int scope_fix;             /* 0 CENTER: on the station; 1 FIX: moves by spans */
     volatile uint32_t scope_centre;     /* the window's centre, Hz */

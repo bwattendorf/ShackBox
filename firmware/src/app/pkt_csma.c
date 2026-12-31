@@ -33,7 +33,7 @@ int pkt_csma_poll(struct pkt_csma *c, int busy, int want, uint32_t dt_ms)
     return draw(c) <= c->p;
 }
 
-int pkt_dcd(int squelch_open, int hearing, uint32_t since_frame_ms)
+int pkt_dcd(int channel_busy, int hearing, uint32_t since_frame_ms)
 {
-    return squelch_open || hearing || since_frame_ms <= PKT_DCD_HOLD_MS;
+    return channel_busy || hearing || since_frame_ms <= PKT_DCD_HOLD_MS;
 }

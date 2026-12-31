@@ -168,7 +168,7 @@ static void reset(void)
     radio.rx = 1;
     radio.hz = HZ_APRS;
     radio.mode = RADIO_FM;
-    radio.squelch_open = 0;             /* the channel is clear unless a test opens it */
+    radio.squelch_open = radio.channel_busy = 0;             /* the channel is clear unless a test opens it */
     dsp_from_sd = 1;
     asks = 0;
     asked_src = -1;
@@ -1060,20 +1060,20 @@ static void digi_busy(void)
 
     /* a frame heard, but the channel is busy: no key-up, the frame kept */
     fk_digi_pending_v = 1;
-    radio.squelch_open = 1;
+    radio.squelch_open = radio.channel_busy = 1;
     CHECK_EQ(digi_cycle(), 0);              /* did not ask over a busy channel */
     CHECK_EQ(repeats, 0u);
     CHECK_EQ(fk_digi_pending_v, 1);         /* held, not dropped */
 
     /* the channel clears: now it repeats the held frame, on TXG_SRC_DIGI */
-    radio.squelch_open = 0;
+    radio.squelch_open = radio.channel_busy = 0;
     CHECK_EQ(digi_cycle(), 1);
     CHECK_EQ(asked_src, TXG_SRC_DIGI);
     CHECK_EQ(repeats, 1u);
     CHECK_EQ(fk_digi_pending_v, 0);
 
     aprs_digi_off();
-    radio.squelch_open = 0;
+    radio.squelch_open = radio.channel_busy = 0;
     radio_want_tx = -1;
 }
 
@@ -1088,16 +1088,16 @@ static void smart_busy(void)
     CHECK_EQ(aprs_tx_smart_start(), TXG_OK);
 
     /* due every second, but the channel is busy: no beacon */
-    radio.squelch_open = 1;
+    radio.squelch_open = radio.channel_busy = 1;
     CHECK_EQ(wait_smart_s(3, 1), 0);        /* not sent over a busy channel */
 
     /* the channel clears: the due beacon goes out, on TXG_SRC_BEACON */
-    radio.squelch_open = 0;
+    radio.squelch_open = radio.channel_busy = 0;
     CHECK_EQ(wait_smart_s(1, 1), 1);
     CHECK_EQ(asked_src, TXG_SRC_BEACON);
 
     aprs_tx_stop();
-    radio.squelch_open = 0;
+    radio.squelch_open = radio.channel_busy = 0;
     radio_want_tx = -1;
 }
 

@@ -288,7 +288,7 @@ void sim_busy(int n, const uint32_t *hz)
     n_busy = n < 0 ? -1 : n > 8 ? 8 : n;
     for (int i = 0; i < n_busy; i++)
         busy_hz[i] = hz[i];
-    radio.squelch_open = squelch_at(radio.hz);
+    radio.squelch_open = radio.channel_busy = squelch_at(radio.hz);
 }
 
 int radio_set(uint32_t shown, int mode)
@@ -303,7 +303,7 @@ int radio_set(uint32_t shown, int mode)
     radio.filter = filter_of(mode);
     radio.agc = agc_of(mode);
     radio.rx = 1;
-    radio.squelch_open = squelch_at(shown);
+    radio.squelch_open = radio.channel_busy = squelch_at(shown);
     radio.hz = shown;
     tx_guard_set_dial(shown);           /* as radio.c set_at */
     if (radio.scope_khz > radio_scope_max_khz())

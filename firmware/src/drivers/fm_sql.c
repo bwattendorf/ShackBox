@@ -53,3 +53,10 @@ int fm_sql_step(struct fm_sql *s, int sql, int quiet, uint32_t dt_ms)
     }
     return s->open;
 }
+
+int fm_sql_busy(int quiet, int carrier, int sql, int squelch_open)
+{
+    if (quiet < 0)
+        return squelch_open != 0;       /* not known: the open squelch is all there is */
+    return carrier || (sql > 0 && squelch_open);
+}

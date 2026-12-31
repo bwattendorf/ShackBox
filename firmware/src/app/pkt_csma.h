@@ -30,8 +30,8 @@ void pkt_csma_init(struct pkt_csma *c, int p, int slot_ms, uint32_t seed);
  * @dt_ms since the last call. 1: key now (the wait starts again after);
  * 0: not now. Never 1 while @busy or without @want. */
 int pkt_csma_poll(struct pkt_csma *c, int busy, int want, uint32_t dt_ms);
-/* busy: @squelch_open, or @hearing a frame, or @since_frame_ms since the
+/* busy: @channel_busy (radio.h; the squelch open on plain noise is not, #238), or @hearing a frame, or @since_frame_ms since the
  * last frame heard is PKT_DCD_HOLD_MS or less */
-int pkt_dcd(int squelch_open, int hearing, uint32_t since_frame_ms);
+int pkt_dcd(int channel_busy, int hearing, uint32_t since_frame_ms);
 
 #endif

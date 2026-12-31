@@ -58,6 +58,16 @@ int fm_sql_threshold(int sql);
  * since the last poll. 1 the noise test passes (open), 0 closed. */
 int fm_sql_step(struct fm_sql *s, int sql, int quiet, uint32_t dt_ms);
 
+/* Is somebody on the channel (#238)? For what waits for a clear one before
+ * it sends (packet, the APRS timer, the digipeater), whatever SQL is set
+ * to: with SQL 0 the squelch is open on plain noise and says nothing.
+ * @carrier the noise test at FM_BUSY_SQL (4 dB of quieting: a weak signal,
+ * well over an empty channel's 1 dB); @quiet the reading, -1 none: then
+ * the open squelch alone counts, as before. An open squelch with SQL set
+ * counts too. */
+#define FM_BUSY_SQL 32
+int fm_sql_busy(int quiet, int carrier, int sql, int squelch_open);
+
 /* open, as at the start or a new frequency; the first reading after it
  * decides at once (an empty channel closes without the hang) */
 void fm_sql_reset(struct fm_sql *s);

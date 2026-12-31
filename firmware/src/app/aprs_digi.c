@@ -124,10 +124,10 @@ void aprs_digi_vfp(void)
      * Listen before transmit (M1): check the channel is clear HERE, in the
      * app's request path, BEFORE gen_tx_start keys the carrier. The
      * library's own channel-busy test in take_frame runs only in the voc
-     * task once keyed, too late to stop the key-up; radio.squelch_open is
-     * the live FM channel-busy reading. A busy channel holds the frame: it
+     * task once keyed, too late to stop the key-up; radio.channel_busy says
+     * whether somebody is there, whatever SQL is (#238). A busy channel holds the frame: it
      * stays pending and repeats on a later tick once the channel clears. */
-    if (!sending && sbx_digi_pending() && !radio.squelch_open &&
+    if (!sending && sbx_digi_pending() && !radio.channel_busy &&
         !gen_tx_now() && !radio_tx.on &&
         gen_tx_start(&digi_mode, radio.hz, radio.mode) == TXG_OK)
         sending = 1;

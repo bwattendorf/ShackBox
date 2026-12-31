@@ -169,7 +169,7 @@ static void reset_world(void)
     radio.rx = 1;
     radio.hz = MHZ(145.010);
     radio.mode = RADIO_FM;
-    radio.squelch_open = 0;
+    radio.squelch_open = radio.channel_busy = 0;
     dsp_from_sd = 1;
     memset(&set, 0, sizeof set);
     memcpy(set.ft8_call, "N0CALL", 7);
@@ -416,7 +416,7 @@ static int run(int ms)
     CHECK_EQ(asked_src, TXG_SRC_BBS);
     CHECK_EQ(asked_s, PKT_ASK_S);
     CHECK_EQ(radio.mode, RADIO_FM);
-    CHECK(!radio.squelch_open);         /* never keyed while busy */
+    CHECK(!radio.channel_busy);         /* never keyed while busy */
     radio_takes(1);
     gen_tx_poll();
     CHECK_EQ(gen_tx_state(), GEN_TX_ON);
@@ -653,15 +653,62 @@ static void busy_channel(void)
     tx_guard_operator();
     CHECK_EQ(pkt_link_auto(1), TXG_OK);
     run(300);
-    radio.squelch_open = 1;             /* somebody on the channel */
+    radio.squelch_open = radio.channel_busy = 1;             /* somebody on the channel */
     far_connect();
     for (int k = 0; k < 10; k++)
         CHECK_EQ(run(1000), 0);
-    radio.squelch_open = 0;
+    radio.squelch_open = radio.channel_busy = 0;
     CHECK(run(3000) >= 1);              /* clear: answered */
     sbx_ax25_disconnect();
     for (int k = 0; k < 40 && sbx_ax25_state(); k++)
         run(1000);
+}
+
+/* SQL 0: the squelch open on plain noise, nobody there (#238): the
+ * operator's connection is sent. Somebody there: it waits, says so, and
+ * its tries are not used up meanwhile */
+static void open_squelch(void)
+{
+    struct pkt_snap s;
+    int told = 0;
+
+    reset_world();
+    fresh_box();
+    host_rtos_ticks += 3600 * 1000;
+    tx_guard_operator();
+    CHECK_EQ(pkt_link_auto(0), TXG_OK);
+    run(300);
+    radio.squelch_open = 1;             /* open on noise */
+    radio.channel_busy = 0;
+    CHECK_EQ(pkt_link_connect("K1ABC-7"), TXG_OK);
+    CHECK(run(4000) >= 1);
+    pkt_link_bye();
+    for (int k = 0; k < 60 && sbx_ax25_state(); k++)
+        run(1000);
+    pkt_link_snap(&s);
+    CHECK_EQ(s.kind, PKT_NONE);
+
+    host_rtos_ticks += 3600 * 1000;
+    tx_guard_clock(3600 * 1000);
+    tx_guard_operator();
+    radio.channel_busy = 1;
+    CHECK_EQ(pkt_link_connect("K1ABC-7"), TXG_OK);
+    for (int k = 0; k < 50; k++)
+        CHECK_EQ(run(1000), 0);
+    CHECK_EQ(sbx_ax25_state(), 1);      /* still trying: nothing sent, nothing used up */
+    pkt_link_snap(&s);
+    for (int i = 0; i < s.n_term; i++)
+        told += has(s.term[i], "waiting for a clear channel");
+    CHECK_EQ(told, 1);
+    radio.channel_busy = 0;
+    CHECK(run(4000) >= 1);              /* clear: sent */
+    /* a channel never clear: it ends by itself */
+    radio.channel_busy = 1;
+    for (int k = 0; k < 200 && sbx_ax25_state(); k++)
+        run(1000);
+    CHECK_EQ(sbx_ax25_state(), 0);
+    radio.squelch_open = radio.channel_busy = 0;
+    run(1000);
 }
 
 /* refused: nothing at all is sent (no UA, no DM) */
@@ -954,6 +1001,7 @@ int main(void)
     locks();
     auto_session();
     busy_channel();
+    open_squelch();
     refusals();
     per_hour();
     by_hand();

@@ -37,6 +37,8 @@ static struct {
     int16_t why;
     uint32_t last_ms, frame_ms, key_ms, hold_until, close_at, call_at;
     uint32_t sent;
+    uint32_t wait_ms;                   /* a frame waiting for a clear channel, so long */
+    uint8_t wait_told;
     uint8_t params_due;                 /* frame and window for the link, when it is down */
     char bbs_call[BBS_CALL];            /* My Call with the BBS's SSID; "" none */
     char owner[BBS_CALL];
@@ -409,7 +411,19 @@ void pkt_link_poll(void)
     }
     dt = now - P.last_ms;
     P.last_ms = now;
-    sbx_ax25_tick((int)(dt > 10000 ? 10000 : dt));
+    /* a frame still waiting for a clear channel: the link's own timers stand
+       still, PKT_WAIT_MS at most, so its tries do not run out unsent (#238) */
+    if (P.may_tx && !P.keyed && sbx_ax25_has_tx()) {
+        P.wait_ms += dt;
+        if (P.wait_ms > PKT_TELL_MS && !P.wait_told && P.kind == PKT_HAND) {
+            P.wait_told = 1;
+            term_add("*** waiting for a clear channel");
+        }
+    } else {
+        P.wait_ms = 0;
+    }
+    if (!P.wait_ms || P.wait_ms > PKT_WAIT_MS)
+        sbx_ax25_tick((int)(dt > 10000 ? 10000 : dt));
     calls(now);
 
     /* the gui's requests */
@@ -445,6 +459,7 @@ void pkt_link_poll(void)
             set_call(P.bbs_call);
             if (!strcmp(P.link_call, P.bbs_call) && !sbx_ax25_connect(req_peer, 0)) {
                 P.kind = PKT_HAND;
+                P.wait_told = 0;
                 format(P.peer, sizeof P.peer, "%s", req_peer);
                 format(t, sizeof t, "*** connecting to %s", req_peer);
             } else {
@@ -607,7 +622,7 @@ void pkt_link_poll(void)
             P.hold_until = (now + PKT_HOLD_MS) | 1;
     }
     /* channel access, then a start */
-    busy = pkt_dcd(radio.squelch_open, 0, now - P.frame_ms) || radio_tx.on || gen_tx_now() ||
+    busy = pkt_dcd(radio.channel_busy, 0, now - P.frame_ms) || radio_tx.on || gen_tx_now() ||
            (P.hold_until && (int32_t)(now - P.hold_until) < 0);
     /* the watchdog's one exception (tx_guard.h): AUTO ON, not the
        operator's own connection; said before each start */
