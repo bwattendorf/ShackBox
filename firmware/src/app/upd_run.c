@@ -370,6 +370,7 @@ static void publish(void)
     s.card_err = upd_card_error();
     s.net_err = net.err;
     s.http = net.http;
+    s.net_code = net.code;
     s.offered = upd_offer(&s.info) == 0;
     s.downloaded = upd_downloaded();
     if (upd_notes(s.notes, sizeof s.notes) < 0)
@@ -420,9 +421,9 @@ static void finish(int op, int r)
        download to install */
     st_now = work ? upd_state() : 0;
     keep = st_now == 1 || st_now == 3 || (work && upd_downloaded());
-    LOGI("%s: %d (net %d http %d, card %d, reason %d)",
+    LOGI("%s: %d (net %d http %d code %d, card %d, reason %d)",
          op == UPR_CHECK ? "check" : op == UPR_GET ? "download" : op == UPR_INSTALL ? "install" : "go back", r,
-         net.err, net.http, upd_card_error(), upd_reason());
+         net.err, net.http, net.code, upd_card_error(), upd_reason());
     close_work(keep);
     taskENTER_CRITICAL();
     st.result = r;

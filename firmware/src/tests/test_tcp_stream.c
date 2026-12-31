@@ -270,16 +270,20 @@ static void tls(size_t used0)
     CHECK_EQ(host_heap_used, used0);
 
     /* a date error, no CA file, no verify: the same */
-    for (int k = 0; k < 3; k++) {
-        static const int codes[] = { SL_ERROR_BSD_ESECDATEERROR, SL_ERROR_BSD_ESECSNOVERIFY, SL_ERROR_BSD_ESECNOCAFILE };
+    for (int k = 0; k < 12; k++) {
+        int timed = k >= 6;             /* no time: stopped before it connects; a time: the module's own word */
+        static const int codes[] = { SL_ERROR_BSD_ESECDATEERROR, SL_ERROR_BSD_ESECSNOVERIFY, SL_ERROR_BSD_ESECNOCAFILE,
+                                     SL_ERROR_BSD_ESEC_ASN_BEFORE_DATE_E, SL_ERROR_BSD_ESEC_ASN_AFTER_DATE_E,
+                                     SL_ERROR_BSD_ESEC_ASN_NO_SIGNER_E };
 
         reset();
-        connect_script[0] = codes[k];
+        connect_script[0] = codes[k % 6];
         connect_n = 1;
-        CHECK_EQ(tcp_stream_open("api.example.org", 443, 1, 0), 0);
+        CHECK_EQ(tcp_stream_open("api.example.org", 443, 1, timed ? 1798720000u : 0), 0);
         polls(3);
         CHECK_EQ(tcp_stream_state(0), TCPS_NOT_VERIFIED);
-        CHECK_EQ(date_sets, 0);         /* no time known: the clock not set */
+        CHECK_EQ(date_sets, timed);     /* no time known: the clock not set */
+        CHECK_EQ(connect_at, timed);
         CHECK_EQ(sent_n, 0);
         tcp_stream_close();
     }

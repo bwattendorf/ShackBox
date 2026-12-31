@@ -17,6 +17,9 @@ void upd_net_init(struct upd_net *n, int channel, uint32_t utc, uint32_t (*now_m
 
 static int net_fail(struct upd_net *n, int err)
 {
+    n->code = 0;
+    if (err == UPN_NO_HOST || err == UPN_REFUSED || err == UPN_TLS || err == UPN_LOST)
+        tcp_stream_state(&n->code);
     if (n->open)
         tcp_stream_close();
     n->open = 0;

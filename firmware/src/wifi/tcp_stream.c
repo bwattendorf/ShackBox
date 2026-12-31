@@ -350,9 +350,9 @@ static void begin(int have_ip)
  * checking the server (TLS): 1 */
 static int unverified(int r)
 {
-    return r == SL_ERROR_BSD_ESECSNOVERIFY || r == SL_ERROR_BSD_ESECDATEERROR ||
-           r == SL_ERROR_BSD_ESECUNKNOWNROOTCA || r == SL_ERROR_BSD_ESECNOCAFILE ||
-           r == SL_ERROR_BSD_ESECBADCAFILE;
+    enum tcp_stream_cert c = tcp_stream_cert(r);
+
+    return c != TCPS_CERT_NONE && c != TCPS_CERT_OTHER;     /* OTHER may be the link's own trouble */
 }
 
 /* the rings to and from the socket: 1 if bytes moved */

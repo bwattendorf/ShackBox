@@ -98,6 +98,7 @@ struct upd_net {
     /* what happened */
     int err;                            /* enum upd_net_err of the last failure */
     int http;                           /* its HTTP status, if any */
+    int code;                           /* the Wi-Fi module's own code for it, 0 none */
     int unchecked;                      /* the last link's server not checked (#108) */
     uint32_t size;                      /* the open file's, 0 the manifest (never asked for again) */
     uint32_t from;                      /* the byte the answer starts at: not 0 after a cut */

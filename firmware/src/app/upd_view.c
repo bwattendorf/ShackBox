@@ -27,6 +27,8 @@ static void result_line(const struct upd_run_status *s, struct upd_view *v)
     v->status_bad = 1;
     if (s->net_err == UPN_HTTP && s->http > 0)
         format(why, sizeof why, "%s (HTTP %d)", net_why(s->net_err), s->http);
+    else if (s->net_err && s->net_code)
+        format(why, sizeof why, "%s (%d)", net_why(s->net_err), s->net_code);
     else
         format(why, sizeof why, "%s", net_why(s->net_err));
     switch (r) {

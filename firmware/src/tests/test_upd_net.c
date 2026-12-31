@@ -155,6 +155,16 @@ static void test_manifest(void)
     CHECK_EQ(net.http, 404);
     CHECK(closed());
     CHECK(strlen(upd_net_why(&net)) > 5);
+    CHECK_EQ(net.code, 0);              /* the module did nothing wrong */
+
+    /* the link refused: the module's code kept, for the page and the log */
+    fresh(1);
+    fs.open_fails = TCPS_REFUSED;
+    fs.code = -650;
+    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), -1);
+    CHECK_EQ(net.err, UPN_REFUSED);
+    CHECK_EQ(net.code, -650);
+    fs.code = 0;
 }
 
 static void test_files(void)

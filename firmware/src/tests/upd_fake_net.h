@@ -54,6 +54,7 @@ static struct {
     char paths[16][128];                /* every request's, in order */
     /* the link */
     enum tcp_stream_state state;
+    int code;                           /* the module's, with every state */
     int open_polls;
     uint8_t *ans;
     uint32_t ans_n, ans_at;
@@ -125,7 +126,7 @@ int tcp_stream_checked(void)
 enum tcp_stream_state tcp_stream_state(int *err)
 {
     if (err)
-        *err = 0;
+        *err = fs.code;
     if (fs.late == 2 && fs.state == TCPS_OPEN)
         fs.state = TCPS_CLOSED, fs.late = 3;    /* the bytes are there, the link is over */
     if (fs.state == TCPS_OPENING && !fs.never_opens && --fs.open_polls <= 0)

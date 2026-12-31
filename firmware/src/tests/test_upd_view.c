@@ -284,8 +284,24 @@ static void test_failures(void)
     }
 }
 
+/* the module's code on the line: what a photo of the page tells us */
+static void test_code(void)
+{
+    base();
+    s.op = UPR_CHECK;
+    s.result = UPD_E_FETCH;
+    s.net_err = UPN_REFUSED;
+    s.net_code = -111;
+    upd_view_make(&s, &in, &v);
+    CHECK_STR(v.status, "No manifest: the connection to shackbox.app failed (-111)");
+    s.net_code = 0;
+    upd_view_make(&s, &in, &v);
+    CHECK_STR(v.status, "No manifest: the connection to shackbox.app failed");
+}
+
 int main(void)
 {
+    test_code();
     test_lines();
     test_radio();
     test_failures();
