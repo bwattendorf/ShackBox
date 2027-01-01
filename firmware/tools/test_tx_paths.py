@@ -372,6 +372,14 @@ def main():
             b = body(src, fn)
             ok(0 <= b.find("tx_guard_load_region(") < b.find("duplex_load(") < b.find("dsp_files_load("),
                "%s: the shift after the region, before the radio may start (dsp_files_load)" % rel)
+    # the US licence class (#280): a card app is its own program with its
+    # own tx_guard, so it takes the class over at its start too; without
+    # it Technician and General narrowed nothing inside an app
+    for rel, fn in (("app/main.c", None), ("apps/kit/app_kit.c", "card_ready")):
+        src = strip_comments((root / rel).read_text(encoding="utf-8"))
+        b = body(src, fn) if fn else src
+        ok(0 <= b.find("tx_guard_load_region(s.tx_region);") < b.find("tx_guard_set_class(s.us_class);"),
+           "%s: the US licence class read from the settings at start, after the band plan (tx_guard_set_class)" % rel)
     # FM's tone, in both radio tasks before the radio is tuned
     # the ARM's sound (gen_tx's AUDIO carriers) needs play_poll() in the loop that
     # runs gen_tx_poll(): without it the line stops after 170 ms and the mode with
@@ -1648,7 +1656,8 @@ def main():
        "4 m Transmit is set by its row and the settings alone")
     ok(sorted((f.name, c) for f, t in files.items() for c in re.findall(r"\btx_guard_set_class\([^;{]*;", t)
               if f.name not in ("tx_guard.h", "tx_guard.c"))
-       == [("main.c", "tx_guard_set_class(s.us_class);"), ("menu_ui.c", "tx_guard_set_class(c);")]
+       == [("app_kit.c", "tx_guard_set_class(s.us_class);"),     # a card app, from the settings at its start (#280)
+           ("main.c", "tx_guard_set_class(s.us_class);"), ("menu_ui.c", "tx_guard_set_class(c);")]
        and re.search(r"if \(!menu_ui_by_hand\(\)\)\s*return;\s*tx_guard_set_class\(c\);", body(menu, "on_class")) is not None,
        "the US licence class is set by its picker, by hand, and the settings alone")
     ok(re.search(r"#ifndef TX_GUARD_4M_CHECKED\s*#define TX_GUARD_4M_CHECKED 0\s*#endif",

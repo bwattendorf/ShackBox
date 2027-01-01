@@ -400,6 +400,8 @@ static void card_ready(void)
     settings_get(&s);
     tx_guard_set_tot(tx_guard_tot_of(s.tx_tot_min));     /* SET > Function > Time-Out Timer */
     tx_guard_load_region(s.tx_region);  /* the operator's band plan, if chosen */
+    tx_guard_set_class(s.us_class);     /* SET > Function > US License Class: only narrows. An app has its own
+                                           tx_guard, so without this the class did nothing in it (#280) */
     /* Transmit: OFF, unless ShackBox handed over with it ON (RAM only,
        this start only: the file's "left ON" is ShackBox's own); Max TX Power: 100 % and Auto TX
        minutes 10 unless saved */
