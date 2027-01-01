@@ -4618,3 +4618,13 @@ RADIO_BURST_SEND=SEND
 TUNER_BEST=BEST
 TUNER_LOCKED=TX LOCKED
 TUNER_OWN=Transmitting: the SWR and the power are live.
+
+# src/app/scanner_ui.c: SCAN > SCANNER's SOURCE (#261)
+# the key that opens the choice of what is scanned
+SCANNER_SOURCE=SOURCE
+# on a key, while groups are off: how many, and what it does
+SCANNER_GROUPS_OFF=%d OFF: ALL ON
+# over the field a band is typed in
+SCANNER_BAND_ENTER=MHz: low-high/step kHz (144-146/12.5)
+# a frequency, or a repeater, the card's list has already
+SCANNER_IN_LIST=%s is in the list already

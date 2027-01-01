@@ -3074,6 +3074,10 @@ enum str_id {
     STR_TUNER_BEST,
     STR_TUNER_LOCKED,
     STR_TUNER_OWN,
+    STR_SCANNER_SOURCE,
+    STR_SCANNER_GROUPS_OFF,
+    STR_SCANNER_BAND_ENTER,
+    STR_SCANNER_IN_LIST,
     STR_RTTY_SHIFT,
     STR_RTTY_BAUD,
     STR_RTTY_REV,
@@ -4406,7 +4410,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3069
+#define STR_N_BASE 3073
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -7478,6 +7482,10 @@ enum str_id {
 #define STR_TUNER_BEST_EN "BEST"
 #define STR_TUNER_LOCKED_EN "TX LOCKED"
 #define STR_TUNER_OWN_EN "Transmitting: the SWR and the power are live."
+#define STR_SCANNER_SOURCE_EN "SOURCE"
+#define STR_SCANNER_GROUPS_OFF_EN "%d OFF: ALL ON"
+#define STR_SCANNER_BAND_ENTER_EN "MHz: low-high/step kHz (144-146/12.5)"
+#define STR_SCANNER_IN_LIST_EN "%s is in the list already"
 #define STR_RTTY_SHIFT_EN "SHIFT"
 #define STR_RTTY_BAUD_EN "BAUD"
 #define STR_RTTY_REV_EN "REV"
@@ -11876,6 +11884,10 @@ static const char *const lang_key_names[STR_N] = {
     "TUNER_BEST",
     "TUNER_LOCKED",
     "TUNER_OWN",
+    "SCANNER_SOURCE",
+    "SCANNER_GROUPS_OFF",
+    "SCANNER_BAND_ENTER",
+    "SCANNER_IN_LIST",
     "RTTY_SHIFT",
     "RTTY_BAUD",
     "RTTY_REV",

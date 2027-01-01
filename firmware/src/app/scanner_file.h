@@ -58,6 +58,18 @@ void scanner_file_line(struct scanner_mem *m, const char *t, int n);
 void scanner_file_close(struct scanner_mem *m);
 const char *scanner_file_path(void);    /* where it is (sdp_file_path), for the screen */
 
+/* ADD: a channel put at the end of SCANNER.CSV, the file made if there is
+ * none (csv_edit.h: the one before kept as SCANNER.OLD). The line is read
+ * back as the scanner would read it before anything is written, so one it
+ * would skip is never added. */
+enum { SCNR_A_IDLE, SCNR_A_BUSY, SCNR_A_DONE,
+       SCNR_A_THERE,                    /* the frequency is in the list already: nothing written */
+       SCNR_A_FULL,                     /* the list is full, or as long as it may be */
+       SCNR_A_FAILED };                 /* no card, or it said no: the list as it was */
+/* the GUI task: 0 asked, -1 not now (one under way, or no room) */
+int scanner_file_add(uint32_t hz, int mode, const char *name, const char *group);
+int scanner_file_added(void);           /* SCNR_A_*; an answer is given once */
+
 /* the remote task, between transfers */
 void scanner_file_poll(uint32_t now_ms);
 

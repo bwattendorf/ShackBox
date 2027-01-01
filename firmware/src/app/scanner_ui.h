@@ -2,16 +2,18 @@
  * it runs (scanner.h; docs/SCANNER.md). Receive only: nothing here keys or
  * transmits; it only tunes (radio_request) and listens.
  *
- *   SCANNING                         SCANNER.CSV: 24 channels, 4 groups
- *   County Fire Disp
- *   155.475000 MHz  FM  FIRE  PRI
+ *   SCANNING                                                 [SOURCE]
+ *   County Fire Disp                                    [SCANNER.CSV]
+ *   155.475000 MHz  FM  FIRE  PRI                    [2 OFF: ALL ON]
  *   TG 100 from 1234567                              (digital, when decoded)
  *   [FIRE] [POLICE] [EMS] [WX] ...                    (groups on / off)
  *   Heard: 14:46:55 155.475 FIRE County Fire Disp 12 s
  *   [STOP] [HOLD] [SKIP] [LOCKOUT] [UNLOCK 2]                  [return]
  *
- * Opening the page reads \SHACKBOX\CONFIG\SCANNER.CSV (or, with none, takes the
- * memory channels in FM, AM and the digital modes) and starts the scan.
+ * Opening the page takes what SOURCE says, \SHACKBOX\CONFIG\SCANNER.CSV at
+ * first (with none, the memory channels in FM, AM and the digital modes),
+ * and starts the scan. SOURCE's keys: the list, the memories, a band typed,
+ * the built-in sets (scanner_sets.h), and ADD: a channel into the list.
  * Leaving the page leaves it running: a chip in the status bar shows it
  * ("SCANNER", or the channel's name on a signal); a touch on it, or any
  * key on the main screen, stops it. Stopped, its heap block is given back

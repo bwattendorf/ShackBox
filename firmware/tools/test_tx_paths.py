@@ -1062,7 +1062,8 @@ def main():
     # tuning is radio_request() in scanner_ui_poll(). Its files must be
     # there, so the check cannot pass by their being gone.
     scanner_names = ("app/scanner.c", "app/scanner.h", "app/scanner_log.c", "app/scanner_log.h",
-                     "app/scanner_file.c", "app/scanner_file.h", "app/scanner_ui.c", "app/scanner_ui.h")
+                     "app/scanner_file.c", "app/scanner_file.h", "app/scanner_ui.c", "app/scanner_ui.h",
+                     "app/scanner_sets.c", "app/scanner_sets.h", "app/csv_edit.c", "app/csv_edit.h")
     for name in scanner_names:
         p = root / name
         ok(p.exists(), "%s is there" % name)
@@ -1122,10 +1123,16 @@ def main():
     blocked = body(sc_s, "scanner_hz_blocked")
     ok("824000000u" in blocked and "849000000u" in blocked and "869000000u" in blocked and "894000000u" in blocked,
        "scanner.c scanner_hz_blocked(): 824-849 and 869-894 MHz")
-    for fn in ("row", "scanner_list_from_mem", "usable", "scanner_poll"):
+    for fn in ("row", "scanner_list_from_mem", "scanner_ch_add", "usable", "scanner_poll"):
         ok("scanner_hz_blocked(" in body(sc_s, fn), "scanner.c %s(): the cellular block" % fn)
     ok(re.search(r"case SCNR_TUNING:\s*if \(scanner_hz_blocked\(", body(sc_s, "scanner_poll")) is not None,
        "scanner.c scanner_poll(): the cellular block before each tune")
+    # SOURCE's sets and the band typed: the receiver's own ranges only,
+    # cellular out of them
+    sets_s = strip_comments((root / "app/scanner_sets.c").read_text())
+    ok("!scanner_hz_blocked(hz)" in body(sets_s, "scanner_rx_range"), "scanner_sets.c scanner_rx_range(): the cellular block")
+    for fn in ("scanner_set_list", "scanner_band_parse", "scanner_band_list"):
+        ok("scanner_rx_range(" in body(sets_s, fn), "scanner_sets.c %s(): the receiver's ranges" % fn)
 
     def transmit_word(n):
         words = n.lower().split("_")

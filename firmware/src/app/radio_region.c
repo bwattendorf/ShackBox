@@ -97,6 +97,16 @@ int radio_region_us(void)
     return tx_guard_region() == TXG_REGION_US;
 }
 
+int radio_region_rx(void)
+{
+    switch (tx_guard_region()) {
+    case TXG_REGION_US: case TXG_REGION_CA: return RADIO_RX_AMERICAS;
+    case TXG_REGION_UK: case TXG_REGION_EU: return RADIO_RX_EUROPE;
+    case TXG_REGION_JP: return RADIO_RX_JAPAN;
+    default: return RADIO_RX_UNKNOWN;
+    }
+}
+
 void radio_region_begin(void)
 {
     tx_guard_hold(TXG_HOLD_WAIT);

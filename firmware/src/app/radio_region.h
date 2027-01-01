@@ -113,6 +113,12 @@ int radio_region_jp(void);
  * de-emphasis, app/voice_radio.c), read only */
 int radio_region_us(void);
 
+/* whose band plans the receive lists take (app/scanner_sets.h), from the
+ * plan in force, read only: the US and Canada, the UK and Europe, Japan; 0
+ * when the radio's own code was not recognised */
+enum { RADIO_RX_UNKNOWN, RADIO_RX_AMERICAS, RADIO_RX_EUROPE, RADIO_RX_JAPAN };
+int radio_region_rx(void);
+
 /* the app at start, before any task can key: transmit held until known */
 void radio_region_begin(void);
 /* the gui task, every 100 ms: @ms since the start. Reads and decides once

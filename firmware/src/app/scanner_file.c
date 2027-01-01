@@ -3,6 +3,7 @@
 #define LOG_TAG "scanner"
 #include "FreeRTOS.h"
 #include "task.h"
+#include "csv_edit.h"
 #include "errors.h"
 #include "fat.h"
 #include "lib.h"
@@ -20,6 +21,17 @@
 
 static struct scanner_mem *volatile blk;
 static volatile int state = SCNR_F_IDLE;
+
+struct add_job {
+    struct scanner_list list;
+    struct scanner_rd rd;
+    struct csv_edit edit;
+    uint32_t hz;
+    int mode;
+    char name[SCNR_NAME + 1], group[SCNR_GNAME + 1];
+};
+static struct add_job *volatile job;    /* the remote task's from when it is set until the state says so */
+static volatile int added;              /* SCNR_A_* */
 
 /* ------------------------------------------------------------ the GUI task */
 
@@ -73,6 +85,32 @@ void scanner_file_close(struct scanner_mem *m)
     taskEXIT_CRITICAL();
 }
 
+int scanner_file_add(uint32_t hz, int mode, const char *name, const char *group)
+{
+    struct add_job *j;
+
+    if (added != SCNR_A_IDLE || !(j = page_mem_take(sizeof *j, "scanner add")))
+        return -1;
+    memset(j, 0, sizeof *j);
+    j->hz = hz;
+    j->mode = mode;
+    format(j->name, sizeof j->name, "%s", name);
+    format(j->group, sizeof j->group, "%s", group);
+    added = SCNR_A_BUSY;
+    BARRIER();
+    job = j;
+    return 0;
+}
+
+int scanner_file_added(void)
+{
+    int a = added;
+
+    if (a != SCNR_A_IDLE && a != SCNR_A_BUSY)
+        added = SCNR_A_IDLE;
+    return a;
+}
+
 const char *scanner_file_path(void)
 {
     static char t[40];                  /* (the gui task's) */
@@ -100,6 +138,7 @@ static int load(struct scanner_mem *m)
 
     if (!(dir = dir_now(SDF_SCANNER)))
         return SCNR_R_NOCARD;
+    csv_edit_recover(dir, SCAN_FILE, SCAN_FILE_TMP);
     if (fat_find_in(dir, SCAN_FILE, 0, &cluster, &size))
         return SCNR_R_NOFILE;
     if (size > SCNR_FILE_MAX)
@@ -125,6 +164,57 @@ static int load(struct scanner_mem *m)
     LOGI("%s: %d channels, %d groups, %d lines skipped", SCAN_FILE, m->list.n, m->list.n_groups,
          m->list.bad);
     return SCNR_R_FILE;
+}
+
+/* ADD: the list read, the new line read after it as the scanner will, and
+ * written only if it is then one channel longer */
+static int add(struct add_job *j)
+{
+    struct scanner_list *l = &j->list;
+    char t[SCNR_ADD_LINE];
+    uint32_t dir, cluster, size = 0;
+    struct fat_reader rd;
+    int n, r, had;
+
+    if (!(dir = dir_now(SDF_SCANNER)))
+        return SCNR_A_FAILED;
+    csv_edit_recover(dir, SCAN_FILE, SCAN_FILE_TMP);
+    scanner_rd_init(&j->rd, l, radio_can_tune);
+    r = fat_find_in(dir, SCAN_FILE, 0, &cluster, &size);
+    if (r && r != E_NOFILE)
+        return SCNR_A_FAILED;
+    if (r)
+        size = 0;
+    if (size > SCNR_FILE_MAX - SCNR_ADD_LINE)
+        return SCNR_A_FULL;
+    fat_reader_open(&rd, cluster, size);
+    for (uint32_t o = 0; o < size; o += 512) {
+        uint32_t k = size - o < 512 ? size - o : 512;
+
+        if (fat_read_at(&rd, o, j->edit.in, k))
+            return SCNR_A_FAILED;
+        scanner_rd_feed(&j->rd, (const char *)j->edit.in, (int)k);
+    }
+    scanner_rd_end(&j->rd);
+    for (int i = 0; i < l->n; i++)
+        if (l->ch[i].hz == j->hz)
+            return SCNR_A_THERE;
+    had = l->n;
+    for (int again = 0; ; again++) {
+        if (!(n = scanner_add_line(t, j->hz, j->mode, j->name, j->group)))
+            return SCNR_A_FAILED;
+        scanner_rd_feed(&j->rd, t, n);
+        scanner_rd_feed(&j->rd, "\n", 1);
+        if (l->n > had)
+            break;
+        if (again || l->n >= SCNR_MAX_CH || l->n_groups < SCNR_GROUPS)
+            return SCNR_A_FULL;
+        strcpy(j->group, l->group[SCNR_GROUPS - 1]);    /* eight groups already: with the last one's */
+    }
+    if (!(r = csv_edit_begin(&j->edit, dir, SCAN_FILE, SCAN_FILE_TMP, SCAN_FILE_OLD, 0, SCNR_ADD_HEAD, t)))
+        while ((r = csv_edit_step(&j->edit, 16)) == 1)
+            ;
+    return r ? SCNR_A_FAILED : SCNR_A_DONE;
 }
 
 /* the ring's lines to the card: all, or (@all 0) once due */
@@ -163,9 +253,18 @@ static void flush(struct scanner_mem *m, uint32_t now, int all)
 void scanner_file_poll(uint32_t now_ms)
 {
     struct scanner_mem *m = blk;
+    struct add_job *j = job;
     int s = state;
 
     BARRIER();
+    if (j) {
+        int a = add(j);
+
+        job = 0;
+        vPortFree(j);
+        BARRIER();
+        added = a;
+    }
     if (!m)
         return;
     if (s == SCNR_F_LOADING) {

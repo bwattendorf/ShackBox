@@ -848,6 +848,13 @@ struct settings {
     uint16_t tx_eq_hz[10];                /* 1040 */
     int8_t tx_eq_gain[10];                /* 1060: half dB */
     uint8_t tx_eq_q[10];                  /* 1070: twentieths */
+    /* 1080..1095 SCAN > SCANNER's SOURCE (app/scanner.h struct scanner_src,
+     * scanner_saved_store): what is scanned, SCNR_SRC_* (0, every file
+     * before it: SCANNER.CSV), and the band last typed: its mode
+     * (RADIO_* + 1, 0 none), edges in Hz and step in thirds of a hertz */
+    uint8_t scan_src, scan_band_mode;
+    uint8_t pad_scan[2];                  /* 1082..1083: reserved (0) */
+    uint32_t scan_band_lo, scan_band_hi, scan_band_step3;
 };
 
 

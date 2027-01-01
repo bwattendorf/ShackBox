@@ -4613,3 +4613,9 @@ RADIO_BURST_SEND=送信
 TUNER_BEST=最良
 TUNER_LOCKED=送信ロック
 TUNER_OWN=送信中: SWRと出力を表示しています。
+
+# src/app/scanner_ui.c (#261)
+SCANNER_SOURCE=対象
+SCANNER_GROUPS_OFF=%dオフ: 全オン
+SCANNER_BAND_ENTER=MHz: 下端-上端/ステップkHz (144-146/12.5)
+SCANNER_IN_LIST=%s はすでに一覧にあります

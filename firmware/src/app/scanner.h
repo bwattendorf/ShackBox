@@ -4,7 +4,8 @@
  *
  * The list: the user's own SCANNER.CSV on the card (sd_paths.h), read a
  * piece at a time with scanner_rd_*, or the memory channels
- * (scanner_list_from_mem) when there is no file. No frequencies are
+ * (scanner_list_from_mem) when there is no file, or what SOURCE says
+ * (struct scanner_src; scanner_sets.h). No agency's frequencies are
  * shipped. A line of the file:
  *
  *   # a comment; the header line (FREQUENCY first) is skipped too
@@ -117,8 +118,26 @@ struct scanner_cfg {
 #define SCNR_CODE_ON 0x8000u
 #define SCNR_CODE_TEXT 16                /* scanner_code_text's room */
 
+/* a run of channels a step apart, worked out as the scan comes to them
+ * (a band of hundreds takes no room in ch[]): each named by its frequency.
+ * step3 is the step in thirds of a hertz, so 8.33 kHz (25/3) is exact */
+#define SCNR_BANDS   6
+#define SCNR_BAND_CH 2400               /* channels in all a list's bands: 118-137 MHz at 8.33 kHz fits */
+struct scanner_band {
+    uint32_t lo, step3;
+    uint16_t n;
+    int8_t mode;
+    uint8_t group;
+};
+
+/* n channels: first those written out (ch[], all of them when there is no
+ * band), then the bands' one after another */
 struct scanner_list {
     struct scanner_ch ch[SCNR_MAX_CH];
+    struct scanner_band band[SCNR_BANDS];
+    int n_bands;
+    uint8_t band_lock[(SCNR_BAND_CH + 7) / 8];  /* the bands' channels locked out, a bit each */
+    struct scanner_ch band_ch;          /* the one scanner_cur gave last */
     uint16_t code[SCNR_MAX_CH];         /* each channel's code, 0 any */
     struct scanner_cfg cfg;             /* the defaults and the file's SET lines */
     int n;
@@ -151,6 +170,27 @@ void scanner_rd_end(struct scanner_rd *rd);         /* the last line without a l
  * takes, group MEMORY, into @l (emptied first): how many */
 struct mem_ch;
 int scanner_list_from_mem(struct scanner_list *l, int (*get)(int ch, struct mem_ch *out), int n_mem);
+/* @l's channels (scanner_list_from_mem's) in groups by band instead of
+ * one: HF, LOW VHF, AIR, 2 M, WX (162.400-162.550), VHF, 70 CM, UHF, those
+ * there are, in that order; so the weather, say, is turned off by one key */
+void scanner_group_by_band(struct scanner_list *l);
+
+/* what is scanned: the SOURCE key. The numbers are the settings': none is
+ * given another meaning. SCNR_SRC_SET + SCNR_SET_*: a built-in receive set */
+enum { SCNR_SRC_FILE, SCNR_SRC_MEM, SCNR_SRC_BAND, SCNR_SRC_SET };
+struct scanner_src {
+    uint8_t kind;
+    int8_t mode;                        /* the band's: the mode it is scanned in */
+    uint32_t lo, hi, step3;             /* the band's; lo 0: none given yet */
+};
+
+/* a group of @l named @g (capitals, cut; "" OTHER), made if new: its
+ * number, or -1 with SCNR_GROUPS there already */
+int scanner_group_add(struct scanner_list *l, const char *g);
+/* a channel, a band of @n from @lo, added to @l: 0, or -1 when it does not
+ * fit (or a channel is added after a band). @step3 as struct scanner_band */
+int scanner_ch_add(struct scanner_list *l, uint32_t hz, int mode, const char *name, const char *group);
+int scanner_band_add(struct scanner_list *l, uint32_t lo, uint32_t step3, int n, int mode, const char *group);
 /* a mode's name as the file has it: RADIO_*, or -1 (not one a scanner takes) */
 int scanner_parse_mode(const char *s);
 int scanner_mode_ok(int mode);          /* RADIO_* is one a scanner takes */
@@ -238,13 +278,16 @@ int scanner_running(const struct scanner *s);
 /* every few ms: the radio on @hz_now (0 not known), its squelch @open.
  * SCNR_EV_* bits; with SCNR_EV_TUNE, *@hz and *@mode */
 int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uint32_t *hz, int *mode);
-/* the channel now, or 0 (empty, off) */
+/* the channel now, or 0 (empty, off); a band's: good until the next call */
 const struct scanner_ch *scanner_cur(const struct scanner *s);
+uint16_t scanner_cur_code(const struct scanner *s);     /* ... its own code, 0 any */
 void scanner_hold(struct scanner *s, int on);
 /* the channel now locked out, and on */
 void scanner_lockout(struct scanner *s, uint32_t now);
 void scanner_unlock_all(struct scanner *s);
 int scanner_locked(const struct scanner *s);        /* how many */
+int scanner_groups_off(const struct scanner *s);    /* how many of the list's groups are off */
+void scanner_groups_on(struct scanner *s);          /* every group on */
 /* leave the channel now; not stopped on again for @ms */
 void scanner_skip(struct scanner *s, uint32_t now, uint32_t ms);
 /* the code heard (scanner_code_heard) on the channel being received: 1 if
@@ -276,7 +319,8 @@ int scanner_pri(const struct scanner *s, uint32_t now);
  * group and the file's flags), the groups their names. A file changed
  * since: the lockouts dropped (the file's LOCKOUT column stands), the
  * groups kept if their names are the same. A signature is never 0: 0 is
- * nothing saved (settings from before, a reset). */
+ * nothing saved (settings from before, a reset). A list with bands keeps
+ * neither: its lockouts and groups last until the scanner stops. */
 #define SCNR_LOCK_BYTES ((SCNR_MAX_CH + 7) / 8)
 
 struct scanner_saved {
@@ -284,6 +328,7 @@ struct scanner_saved {
     uint16_t group_sig;                 /* the groups groups_off is of; 0 none */
     uint8_t groups_off;                 /* bit g: group g off */
     uint8_t lock[SCNR_LOCK_BYTES];      /* bit i (lock[i / 8], 1 << i % 8): channel i locked out */
+    struct scanner_src src;             /* SOURCE; scanner_saved_get leaves it 0 (the file) */
 };
 
 /* scanner_saved_apply's answer, bits */
@@ -303,6 +348,13 @@ int scanner_saved_apply(struct scanner *s, const struct scanner_saved *in);
 struct settings;
 void scanner_saved_load(struct scanner_saved *sv, const struct settings *set);
 void scanner_saved_store(struct settings *set, const struct scanner_saved *sv);
+
+/* ---- a channel added to SCANNER.CSV ---- */
+#define SCNR_ADD_HEAD "FREQUENCY,MODE,NAME,GROUP,PRIORITY,LOCKOUT"
+#define SCNR_ADD_LINE 80
+/* a line of the file (no line end) for a channel, into @out (SCNR_ADD_LINE):
+ * its length, or 0: a mode the file has no name for */
+int scanner_add_line(char *out, uint32_t hz, int mode, const char *name, const char *group);
 
 /* ---- the heard log ---- */
 struct scanner_heard {

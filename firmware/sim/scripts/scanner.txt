@@ -59,3 +59,80 @@ wait 300
 ui key EXIT
 wait 300
 shot scanner_08_stopped.png
+# SOURCE (#261): its keys; 2 m FM, one of its two groups off and the key
+# that turns it on; a band typed; ADD with a name; the memories
+ui key SCAN
+wait 300
+ui touch 200 244
+wait 900
+ui touch 420 64
+wait 300
+shot scanner_09_source.png
+
+ui touch 83 116
+wait 1500
+shot scanner_10_2m.png
+ui touch 95 148
+wait 300
+shot scanner_11_group_off.png
+ui touch 400 107
+wait 300
+shot scanner_12_all_on.png
+ui touch 420 64
+wait 300
+ui touch 395 68
+wait 300
+shot scanner_13_band.png
+
+# 144-146/12.5 typed
+ui touch 39 80
+wait 60
+ui touch 174 80
+wait 60
+ui touch 174 80
+wait 60
+ui touch 353 200
+wait 60
+ui touch 39 80
+wait 60
+ui touch 174 80
+wait 60
+ui touch 264 80
+wait 60
+ui touch 443 160
+wait 60
+ui touch 39 80
+wait 60
+ui touch 84 80
+wait 60
+ui touch 39 240
+wait 60
+ui touch 219 80
+wait 60
+ui touch 331 240
+wait 1500
+shot scanner_14_band_scan.png
+# ADD: the channel being received, under the name offered
+busy 145500000
+wait 60000
+ui touch 420 64
+wait 300
+shot scanner_15_add.png
+ui touch 190 246
+wait 300
+shot scanner_16_add_name.png
+ui touch 331 240
+wait 600
+shot scanner_17_added.png
+busy none
+# the list has it now; MEMORY last
+ui touch 420 64
+wait 300
+ui touch 83 68
+wait 900
+shot scanner_18_list.png
+ui touch 420 64
+wait 300
+ui touch 240 68
+wait 900
+shot scanner_19_memory.png

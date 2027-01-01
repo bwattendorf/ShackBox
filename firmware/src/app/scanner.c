@@ -272,7 +272,7 @@ static int split(char *s, char **f, int max)
 
 /* the group named @g (capitals, cut; "" OTHER): its index, added if new;
  * -1 if there are SCNR_GROUPS already */
-static int group_of(struct scanner_list *l, const char *g)
+int scanner_group_add(struct scanner_list *l, const char *g)
 {
     char name[SCNR_GNAME + 1];
     int n = 0;
@@ -337,7 +337,7 @@ static int row(struct scanner_rd *rd, char *s)
     lock = flag(f[5]);
     if (pri < 0 || lock < 0)
         return SCNR_W_FLAG;
-    if ((g = group_of(l, f[3])) < 0)
+    if ((g = scanner_group_add(l, f[3])) < 0)
         return SCNR_W_GROUP;
     c.mode = (int8_t)mode;
     c.group = (uint8_t)g;
@@ -482,7 +482,7 @@ int scanner_list_from_mem(struct scanner_list *l, int (*get)(int ch, struct mem_
         if (!get(i, &m) || !scanner_mode_ok(m.mode) || scanner_hz_blocked(m.hz))
             continue;
         if (!l->n_groups)
-            group_of(l, "MEMORY");
+            scanner_group_add(l, "MEMORY");
         c = &l->ch[l->n++];
         memset(c, 0, sizeof *c);
         c->hz = m.hz;
@@ -491,6 +491,131 @@ int scanner_list_from_mem(struct scanner_list *l, int (*get)(int ch, struct mem_
         c->name[SCNR_NAME] = 0;
     }
     return l->n;
+}
+
+/* ------------------------------------------------------------ the other sources */
+
+void scanner_group_by_band(struct scanner_list *l)
+{
+    static const struct { uint32_t lo, hi; const char *name; } bands[SCNR_GROUPS] = {
+        { 0, 29999999u, "HF" }, { 30000000u, 107999999u, "LOW VHF" }, { 108000000u, 136999999u, "AIR" },
+        { 144000000u, 148000000u, "2 M" }, { 162400000u, 162550000u, "WX" },
+        { 137000000u, 399999999u, "VHF" }, { 420000000u, 450000000u, "70 CM" }, { 400000000u, 0xFFFFFFFFu, "UHF" },
+    };                                  /* the first that holds it */
+    int8_t g[SCNR_GROUPS];
+
+    l->n_groups = 0;
+    memset(l->group, 0, sizeof l->group);
+    for (int b = 0; b < SCNR_GROUPS; b++)
+        g[b] = -1;
+    for (int pass = 0; pass < 2; pass++) {      /* the groups there are, in order; then each channel's */
+        for (int i = 0; i < l->n; i++) {
+            int b = 0;
+
+            while (b < SCNR_GROUPS - 1 && (l->ch[i].hz < bands[b].lo || l->ch[i].hz > bands[b].hi))
+                b++;
+            if (pass)
+                l->ch[i].group = (uint8_t)g[b];
+            else
+                g[b] = 0;
+        }
+        for (int b = 0; !pass && b < SCNR_GROUPS; b++)
+            if (!g[b])
+                g[b] = (int8_t)scanner_group_add(l, bands[b].name);
+    }
+}
+
+int scanner_ch_add(struct scanner_list *l, uint32_t hz, int mode, const char *name, const char *group)
+{
+    struct scanner_ch *c;
+    int g, k = 0;
+
+    if (l->n_bands || l->n >= SCNR_MAX_CH || !scanner_mode_ok(mode) || scanner_hz_blocked(hz) ||
+        (g = scanner_group_add(l, group)) < 0)
+        return -1;
+    c = &l->ch[l->n];
+    memset(c, 0, sizeof *c);
+    l->code[l->n++] = 0;
+    c->hz = hz;
+    c->mode = (int8_t)mode;
+    c->group = (uint8_t)g;
+    for (; name[k] && k < SCNR_NAME; k++)
+        c->name[k] = name[k];
+    return 0;
+}
+
+int scanner_band_add(struct scanner_list *l, uint32_t lo, uint32_t step3, int n, int mode, const char *group)
+{
+    struct scanner_band *b;
+    int g, total = 0;
+
+    for (int i = 0; i < l->n_bands; i++)
+        total += l->band[i].n;
+    if (l->n_bands >= SCNR_BANDS || n < 1 || n > SCNR_BAND_CH - total || !step3 || !scanner_mode_ok(mode) ||
+        (g = scanner_group_add(l, group)) < 0)
+        return -1;
+    b = &l->band[l->n_bands++];
+    b->lo = lo;
+    b->step3 = step3;
+    b->n = (uint16_t)n;
+    b->mode = (int8_t)mode;
+    b->group = (uint8_t)g;
+    l->n += n;
+    return 0;
+}
+
+/* how many of @l's channels are in ch[]; the rest are the bands' */
+static int written(const struct scanner_list *l)
+{
+    int n = l->n;
+
+    for (int b = 0; b < l->n_bands; b++)
+        n -= l->band[b].n;
+    return n;
+}
+
+/* channel @i of @l, a band's: its band, and *@k its place in it */
+static const struct scanner_band *band_of(const struct scanner_list *l, int i, int *k)
+{
+    const struct scanner_band *b = l->band;
+
+    for (i -= written(l); i >= b->n; b++)
+        i -= b->n;
+    *k = i;
+    return b;
+}
+
+/* channel @i's frequency, group and lockout, wherever it is */
+static uint32_t hz_at(const struct scanner_list *l, int i)
+{
+    const struct scanner_band *b;
+    int k;
+
+    if (i < written(l))
+        return l->ch[i].hz;
+    b = band_of(l, i, &k);
+    return b->lo + (uint32_t)((uint64_t)b->step3 * (unsigned)k / 3u);
+}
+
+static int group_at(const struct scanner_list *l, int i)
+{
+    int k;
+
+    return i < written(l) ? l->ch[i].group : band_of(l, i, &k)->group;
+}
+
+static int mode_at(const struct scanner_list *l, int i)
+{
+    int k;
+
+    return i < written(l) ? scanner_ch_mode(&l->ch[i]) : band_of(l, i, &k)->mode;
+}
+
+static int locked_at(const struct scanner_list *l, int i)
+{
+    int k = i - written(l);
+
+    return k < 0 ? (l->ch[i].flags & SCNR_LOCK) != 0 : l->band_lock[k / 8] >> k % 8 & 1;
 }
 
 /* ------------------------------------------------------------ kept between starts */
@@ -521,7 +646,7 @@ uint16_t scanner_list_sig(const struct scanner_list *l)
     b[0] = (uint8_t)n;
     b[1] = (uint8_t)(n >> 8);
     h = fnv(h, b, 2);
-    for (int i = 0; i < n; i++) {
+    for (int i = 0; i < n && i < written(l); i++) {
         const struct scanner_ch *c = &l->ch[i];
 
         for (int k = 0; k < 4; k++)
@@ -572,7 +697,7 @@ void scanner_saved_get(const struct scanner *s, struct scanner_saved *out)
     for (int g = 0; g < l->n_groups && g < SCNR_GROUPS; g++)
         if (!s->on[g])
             out->groups_off |= (uint8_t)(1u << g);
-    for (int i = 0; i < l->n && i < SCNR_MAX_CH; i++)
+    for (int i = 0; i < written(l) && i < SCNR_MAX_CH; i++)
         if (l->ch[i].flags & SCNR_LOCK)
             out->lock[i / 8] |= (uint8_t)(1u << i % 8);
 }
@@ -588,7 +713,7 @@ int scanner_saved_apply(struct scanner *s, const struct scanner_saved *in)
         took |= SCNR_SAVED_GROUPS;
     }
     if (in->lock_sig && in->lock_sig == s->list_sig) {
-        for (int i = 0; i < l->n && i < SCNR_MAX_CH; i++) {
+        for (int i = 0; i < written(l) && i < SCNR_MAX_CH; i++) {
             if (in->lock[i / 8] >> i % 8 & 1)
                 l->ch[i].flags |= SCNR_LOCK;
             else
@@ -608,6 +733,11 @@ void scanner_saved_load(struct scanner_saved *sv, const struct settings *set)
     sv->group_sig = set->scan_group_sig;
     sv->groups_off = set->scan_groups_off;
     memcpy(sv->lock, set->scan_lock, sizeof sv->lock);
+    sv->src.kind = set->scan_src;
+    sv->src.mode = (int8_t)(set->scan_band_mode - 1);   /* 0: none saved */
+    sv->src.lo = set->scan_band_lo;
+    sv->src.hi = set->scan_band_hi;
+    sv->src.step3 = set->scan_band_step3;
 }
 
 void scanner_saved_store(struct settings *set, const struct scanner_saved *sv)
@@ -616,6 +746,11 @@ void scanner_saved_store(struct settings *set, const struct scanner_saved *sv)
     set->scan_group_sig = sv->group_sig;
     set->scan_groups_off = sv->groups_off;
     memcpy(set->scan_lock, sv->lock, sizeof set->scan_lock);
+    set->scan_src = sv->src.kind;
+    set->scan_band_mode = (uint8_t)(sv->src.mode + 1);
+    set->scan_band_lo = sv->src.lo;
+    set->scan_band_hi = sv->src.hi;
+    set->scan_band_step3 = sv->src.step3;
 }
 
 /* ------------------------------------------------------------ the scan */
@@ -644,17 +779,15 @@ static int skipped(const struct scanner *s, int i, uint32_t now)
 
 static int usable(const struct scanner *s, int i, uint32_t now)
 {
-    const struct scanner_ch *c;
-
     if (i < 0 || i >= s->l->n)
         return 0;
-    c = &s->l->ch[i];
-    return s->on[c->group] && !(c->flags & SCNR_LOCK) && !skipped(s, i, now) && !scanner_hz_blocked(c->hz);
+    return s->on[group_at(s->l, i)] && !locked_at(s->l, i) && !skipped(s, i, now) &&
+           !scanner_hz_blocked(hz_at(s->l, i));
 }
 
 int scanner_pri(const struct scanner *s, uint32_t now)
 {
-    for (int i = 0; i < s->l->n; i++)
+    for (int i = 0; i < written(s->l); i++)         /* a band has none */
         if ((s->l->ch[i].flags & SCNR_PRI) && usable(s, i, now))
             return i;
     return -1;
@@ -812,9 +945,24 @@ int scanner_running(const struct scanner *s)
 
 const struct scanner_ch *scanner_cur(const struct scanner *s)
 {
+    struct scanner_ch *c;
+
     if (s->state == SCNR_OFF || s->state == SCNR_EMPTY || s->cur < 0 || s->cur >= s->l->n)
         return 0;
-    return &s->l->ch[s->cur];
+    if (s->cur < written(s->l))
+        return &s->l->ch[s->cur];
+    c = &s->l->band_ch;
+    c->hz = hz_at(s->l, s->cur);
+    c->mode = (int8_t)mode_at(s->l, s->cur);
+    c->group = (uint8_t)group_at(s->l, s->cur);
+    c->flags = (uint8_t)(locked_at(s->l, s->cur) ? SCNR_LOCK : 0);
+    format(c->name, sizeof c->name, "%u.%04u", (unsigned)(c->hz / 1000000u), (unsigned)(c->hz % 1000000u / 100u));
+    return c;
+}
+
+uint16_t scanner_cur_code(const struct scanner *s)
+{
+    return scanner_cur(s) && s->cur < written(s->l) ? s->l->code[s->cur] : 0;
 }
 
 void scanner_hold(struct scanner *s, int on)
@@ -826,23 +974,45 @@ void scanner_lockout(struct scanner *s, uint32_t now)
 {
     if (!scanner_cur(s))
         return;
-    s->l->ch[s->cur].flags |= SCNR_LOCK;
+    if (s->cur < written(s->l))
+        s->l->ch[s->cur].flags |= SCNR_LOCK;
+    else
+        s->l->band_lock[(s->cur - written(s->l)) / 8] |= (uint8_t)(1u << (s->cur - written(s->l)) % 8);
     leave(s, now);
 }
 
 void scanner_unlock_all(struct scanner *s)
 {
-    for (int i = 0; i < s->l->n; i++)
+    for (int i = 0; i < written(s->l); i++)
         s->l->ch[i].flags &= (uint8_t)~SCNR_LOCK;
+    memset(s->l->band_lock, 0, sizeof s->l->band_lock);
 }
 
 int scanner_locked(const struct scanner *s)
 {
     int n = 0;
 
-    for (int i = 0; i < s->l->n; i++)
+    for (int i = 0; i < written(s->l); i++)
         n += (s->l->ch[i].flags & SCNR_LOCK) != 0;
+    for (unsigned i = 0; s->l->n_bands && i < sizeof s->l->band_lock; i++)
+        for (unsigned b = s->l->band_lock[i]; b; b &= b - 1)
+            n++;
     return n;
+}
+
+int scanner_groups_off(const struct scanner *s)
+{
+    int n = 0;
+
+    for (int g = 0; g < s->l->n_groups; g++)
+        n += !s->on[g];
+    return n;
+}
+
+void scanner_groups_on(struct scanner *s)
+{
+    for (int g = 0; g < SCNR_GROUPS; g++)
+        s->on[g] = 1;
 }
 
 void scanner_skip(struct scanner *s, uint32_t now, uint32_t ms)
@@ -858,14 +1028,14 @@ void scanner_group_set(struct scanner *s, int g, int on, uint32_t now)
     if (g < 0 || g >= SCNR_GROUPS)
         return;
     s->on[g] = (uint8_t)(on != 0);
-    if (!on && scanner_cur(s) && s->l->ch[s->cur].group == g)
+    if (!on && scanner_cur(s) && group_at(s->l, s->cur) == g)
         leave(s, now);
 }
 
 int scanner_heard_code(struct scanner *s, uint32_t now, uint16_t heard)
 {
     if (s->state != SCNR_RECEIVING || !scanner_cur(s) ||
-        scanner_code_match(s->l->ch[s->cur].mode, s->l->code[s->cur], heard))
+        scanner_code_match(mode_at(s->l, s->cur), scanner_cur_code(s), heard))
         return 0;
     if (!s->hold) {
         add_skip(s, s->cur, now + SCNR_OTHER_MS);
@@ -888,7 +1058,7 @@ int scanner_detect(struct scanner *s, uint32_t now, int mode_now, int synced, in
     struct scanner_ch *c;
     int k;
 
-    if (s->state != SCNR_RECEIVING || s->cur < 0 || s->cur >= s->l->n)
+    if (s->state != SCNR_RECEIVING || s->cur < 0 || s->cur >= written(s->l))
         return 0;
     c = &s->l->ch[s->cur];
     if (!(c->flags & SCNR_AUTO) || s->det == 2)
@@ -943,7 +1113,7 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
                 goto out;
             continue;
         case SCNR_TUNING:
-            if (scanner_hz_blocked(s->l->ch[s->cur].hz)) {
+            if (scanner_hz_blocked(hz_at(s->l, s->cur))) {
                 /* never tuned (usable() refuses it already: this is the
                  * last word). Waits as with nothing to scan: the next
                  * poll goes on from here (never a loop in this one) */
@@ -952,15 +1122,15 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
                 s->t = now;
                 goto out;
             }
-            *hz = s->l->ch[s->cur].hz;
-            *mode = scanner_ch_mode(&s->l->ch[s->cur]);
+            *hz = hz_at(s->l, s->cur);
+            *mode = mode_at(s->l, s->cur);
             s->ev |= SCNR_EV_TUNE;
             s->det_ask = now;
             s->state = SCNR_WAITING;
             s->t = now;
             goto out;
         case SCNR_WAITING:
-            if (hz_now != s->l->ch[s->cur].hz && now - s->t < SCNR_TUNE_MS)
+            if (hz_now != hz_at(s->l, s->cur) && now - s->t < SCNR_TUNE_MS)
                 goto out;
             s->state = SCNR_SETTLING;
             s->t = now;
@@ -1048,10 +1218,43 @@ out:
 
 /* ------------------------------------------------------------ the log */
 
+/* @s in double quotes into @out (2 * its length + 3), a quote in it twice */
+static void quoted(char *out, const char *s)
+{
+    *out++ = '"';
+    for (; *s; s++) {
+        if (*s == '"')
+            *out++ = '"';
+        *out++ = *s;
+    }
+    *out++ = '"';
+    *out = 0;
+}
+
+int scanner_add_line(char *out, uint32_t hz, int mode, const char *name, const char *group)
+{
+    static const struct { int8_t mode; const char *name; } modes[] = {
+        { RADIO_FM, "FM" }, { RADIO_AM, "AM" }, { RADIO_P25, "P25" }, { RADIO_DMR, "DMR" }, { RADIO_NXDN96, "NXDN" },
+        { RADIO_NXDN48, "NXDN-N" }, { RADIO_DV, "DV" }, { RADIO_YSF, "YSF" },
+    };
+    char n[2 * SCNR_NAME + 3], cut[SCNR_NAME + 1];
+    int k = 0;
+
+    for (; name[k] && k < SCNR_NAME; k++)
+        cut[k] = name[k];
+    cut[k] = 0;
+    quoted(n, cut);
+    for (unsigned i = 0; i < sizeof modes / sizeof modes[0]; i++)
+        if (modes[i].mode == mode)
+            return format(out, SCNR_ADD_LINE, "%u.%06u,%s,%s,%s", (unsigned)(hz / 1000000u),
+                          (unsigned)(hz % 1000000u), modes[i].name, n, group);
+    return 0;
+}
+
 int scanner_log_line(char *out, const struct scanner_heard *h, const char *mode_name)
 {
     char utc[24] = "", ids[40] = "", name[2 * SCNR_NAME + 3], code[SCNR_CODE_TEXT];
-    int k = 0, n;
+    int n;
 
     if (h->date) {
         unsigned y = 1980u + (h->date >> 9), mo = (h->date >> 5) & 15u, d = h->date & 31u;
@@ -1063,14 +1266,7 @@ int scanner_log_line(char *out, const struct scanner_heard *h, const char *mode_
         format(ids, sizeof ids, "%u,%u,%u", (unsigned)h->src, (unsigned)h->dst, h->to_group ? 1u : 0u);
     else
         format(ids, sizeof ids, ",,");
-    name[k++] = '"';
-    for (const char *p = h->name; *p; p++) {
-        if (*p == '"')
-            name[k++] = '"';
-        name[k++] = *p;
-    }
-    name[k++] = '"';
-    name[k] = 0;
+    quoted(name, h->name);
     scanner_code_text(code, h->mode, h->code);
     n = format(out, SCNR_LOG_LINE, "%s,%u,%u.%06u,%s,%s,%s,%u,%s,%u,%s,%s\r\n", utc, (unsigned)h->up_s,
                (unsigned)(h->hz / 1000000u), (unsigned)(h->hz % 1000000u), mode_name, h->group, name,
