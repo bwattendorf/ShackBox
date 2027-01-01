@@ -34,6 +34,7 @@
 #include "kit_tx.h"
 #include "lib.h"
 #include "log.h"
+#include "ontime.h"
 #include "remote.h"
 #include "sd_paths.h"
 #include "settings.h"
@@ -52,23 +53,9 @@ static int16_t ring[RING_N];
 static volatile uint32_t ring_w;
 static TaskHandle_t task;
 
-static uint32_t now_ms(void)
-{
-    return (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
-}
-
 int32_t js8_utc_ms(void)
 {
-    int hh, mm, ss;
-    uint32_t at;
-
-    if (!gps.on || !gps.time_ok)
-        return -1;
-    do {                                /* the GPS task writes them: a steady copy */
-        at = gps.rmc_ms;
-        hh = gps.hh, mm = gps.mm, ss = gps.ss;
-    } while (at != gps.rmc_ms);
-    return ft8_utc_ms(hh, mm, ss, at, now_ms());
+    return ontime_day_ms();             /* the GPS's; without it a PC's given over USB, while fresh */
 }
 
 /* the radio task: each receive sample */

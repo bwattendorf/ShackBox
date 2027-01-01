@@ -7,6 +7,7 @@
 #include "js8_tx.h"
 #include "js8_ui.h"
 #include "lib.h"
+#include "ontime.h"
 #include "radio.h"
 #include "stn_touch.h"
 #include "theme.h"
@@ -89,11 +90,41 @@ static void close_line(void)
     o.kbd_panel = o.kbd_ta = o.kbd_l = 0;
 }
 
+/* no time, and the PC gave one that is too old for the slots by now (rtos/ontime.h) */
+static int pc_old(void)
+{
+    struct ontime t;
+
+    return ontime_get(&t) == ONTIME_NONE && t.pc_old;
+}
+
+/* The status line @t of slots running, with @lead before it ("Listening:
+ * 12 slots"). The slots on the PC's time and not the GPS's: that first
+ * instead, with its age: "PC time, 12 min old: 12 slots", or "PC 12 min:
+ * ..." where the line would be too long for the screen */
+static void whose_time(char *t, int size, const char *lead)
+{
+    struct ontime pc;
+    char rest[96];
+    unsigned min;
+
+    lv_snprintf(rest, sizeof rest, "%s", t);
+    if (ontime_get(&pc) != ONTIME_PC) {
+        lv_snprintf(t, (size_t)size, "%s%s", lead, rest);
+        return;
+    }
+    min = (unsigned)(pc.age_s / 60);
+    lv_snprintf(t, (size_t)size, "PC time, %u min old: %s", min, rest);
+    if (lv_text_get_width(t, (uint32_t)strlen(t), &ui_font_semi_14, 0) > W - 20)
+        lv_snprintf(t, (size_t)size, "PC %u min: %s", min, rest);
+}
+
 static const char *why_text(int why)
 {
     return why == TXG_LOCKED && js8_tx_locked() ? "JS8 TX: locked (bench check first)"
            : why == TXG_LOCKED && js8_tx_fits(sub_i, offset) ? "JS8 TX: the signal must be inside 300..2700 Hz"
            : why == TXG_NO_MODE ? "JS8 TX: USB only"
+           : why == GEN_TX_NOT_READY && js8_utc_ms() < 0 && pc_old() ? "JS8 TX: PC time too old: send it again"
            : why == GEN_TX_NOT_READY && js8_utc_ms() < 0 ? "JS8 TX: no UTC time yet (the GPS's): no slots"
            : gen_tx_why_text(why);
 }
@@ -479,11 +510,13 @@ void js8_ui_update(void)
     }
     lv_snprintf(t, sizeof t, "%s  %d s  %d..%d Hz  TX %d Hz", m->name, (int)m->slot_s, s.lo_hz, s.hi_hz, offset);
     set(o.info, o.info_shown, t);
-    if (js8_tx_busy() && js8_tx_frames())
+    if (js8_tx_busy() && js8_tx_frames()) {
         lv_snprintf(t, sizeof t, "Sending frame %d of %d (STOP ends it)", js8_tx_frame() + 1, js8_tx_frames());
-    else if (js8_tx_busy())
+        whose_time(t, sizeof t, "");
+    } else if (js8_tx_busy()) {
         lv_snprintf(t, sizeof t, "Waiting for the next slot (STOP ends it)");
-    else if (js8_tx_refused())
+        whose_time(t, sizeof t, "");
+    } else if (js8_tx_refused())
         lv_snprintf(t, sizeof t, "JS8 TX: this message cannot be sent in this speed");
     else if (o.stopped)
         lv_snprintf(t, sizeof t, "JS8 TX: stopped");
@@ -493,11 +526,14 @@ void js8_ui_update(void)
         lv_snprintf(t, sizeof t, "The receiver does not fit its memory");
     else if (!s.on)
         lv_snprintf(t, sizeof t, "Starting the receiver");
+    else if (s.no_time && pc_old())
+        lv_snprintf(t, sizeof t, "PC time too old: send it again; %s", dict);
     else if (s.no_time)
         lv_snprintf(t, sizeof t, "Waiting for UTC time (the GPS's); %s", dict);
-    else
-        lv_snprintf(t, sizeof t, "Listening: %u slots, %d frames last; %s", (unsigned)s.slots,
-                    s.last_n < 0 ? 0 : s.last_n, dict);
+    else {
+        lv_snprintf(t, sizeof t, "%u slots, %d frames last; %s", (unsigned)s.slots, s.last_n < 0 ? 0 : s.last_n, dict);
+        whose_time(t, sizeof t, "Listening: ");
+    }
     set(o.status, o.status_shown, t);
 }
 

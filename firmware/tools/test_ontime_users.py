@@ -77,6 +77,10 @@ USERS = [
      [("app/ft8_ui.c", ["ontime_pc_words(", "ontime_old_words("]),
       ("app/wspr_ui.c", ["ontime_pc_words(", "ontime_old_words("]),
       ("app/scout_ui.c", ["ontime_pc_words(", "ontime_old_words("])]),
+    # JS8.BIN, a card app: its page has its texts in the file (sim/js8_fit.c draws them)
+    ("JS8", "apps/js8/js8_app.c", "int32_t js8_utc_ms(void)", "ontime_day_ms()",
+     ["app/js8_*.c", "apps/js8/*.c"], {},
+     [("app/js8_ui.c", ["ontime_get(", "ONTIME_PC", "pc_old"])]),
 ]
 
 

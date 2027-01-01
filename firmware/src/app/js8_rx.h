@@ -7,7 +7,7 @@
  * Hz with the slot's audio kept for three passes (Slow needs 1.6 MB); less
  * memory keeps less (one pass, then a narrower band).
  *
- * Slots: on the UTC clock (ft8_rx_utc_ms, the GPS's), the submode's 15, 10,
+ * Slots: on the UTC clock (js8_utc_ms: rtos/ontime.h's rule), the submode's 15, 10,
  * 6 or 30 s from the start of each minute; each slot's audio is fed, then
  * decoded (sbx_js8_finish) in the ft8 task, and its frames put in the
  * page's list, a message's last frame with the whole message.
@@ -79,7 +79,9 @@ struct js8_rx_status {
 };
 void js8_rx_status(struct js8_rx_status *out);
 
-/* UTC ms of the day (the GPS's), -1 not known: the app's (js8_app.c) */
+/* UTC ms of the day by the one rule for what must be on time (rtos/ontime.h:
+ * the GPS's, else a PC's given over USB while fresh), -1 not known: the
+ * app's (js8_app.c) */
 int32_t js8_utc_ms(void);
 
 /* the js8 task (js8_app.c) only */

@@ -2,7 +2,8 @@
  * sim/label_fit.c is for the receive-only apps: app/js8_ui.c with the real
  * LVGL and fonts, the receiver, the sender and the radio stood in for. Each
  * speed at its widest, each thing the status line says about the JSC
- * dictionary, and the LOG key beside them: fit.c's faults for each screen,
+ * dictionary, whose time the slots run on (the GPS's, the PC's at its
+ * oldest, the PC's too old), and the LOG key beside them: fit.c's faults for each screen,
  * "cut: ..." for a line that dots end, "wide: ..." for one past the screen,
  * then the LOG key itself: nothing under it, and it does not open its card
  * while a message is being sent (the card would lie over STOP). Ends with
@@ -19,6 +20,7 @@
 #include "kit_qso.h"
 #include "lang.h"
 #include "lvgl.h"
+#include "ontime.h"
 #include "radio.h"
 #include "sim.h"
 #include "stn_touch.h"
@@ -31,6 +33,8 @@ static struct js8_rx_status st;
 static const char *dict_says = "";
 static int sending, logged;
 static int (*busy)(void);
+static struct ontime time_says = { .src = ONTIME_GPS };     /* whose time the slots run on (rtos/ontime.h) */
+enum ontime_src ontime_get(struct ontime *o) { *o = time_says; return o->src; }
 
 const struct js8_sub js8_subs[JS8_SUBS] = {
     { 0, 15, 500, 1920, "Normal" }, { 1, 10, 200, 1200, "Fast" },
@@ -157,6 +161,18 @@ static void must(int ok, const char *what)
         printf("wrong: %s\n", what), wrong++;
 }
 
+/* 1: a line on @root holds @part */
+static int says_so(lv_obj_t *root, const char *part)
+{
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); i++) {
+        lv_obj_t *o = lv_obj_get_child(root, (int32_t)i);
+
+        if (lv_obj_check_type(o, &lv_label_class) && strstr(lv_label_get_text(o), part))
+            return 1;
+    }
+    return 0;
+}
+
 /* INBOX: empty, full, SEND into TX's line, DELETE only when touched twice */
 static void inbox(lv_obj_t *scr)
 {
@@ -237,13 +253,37 @@ int main(void)
             dict_says = says[d];
             st.no_time = 0;
             look(says[d]);
+            must(!says_so(scr, "PC "), "the GPS's time: the PC named");
             st.no_time = 1;
             look("no UTC time");
+            must(says_so(scr, "Waiting for UTC time (the GPS's)"), "no time: not said");
+            /* the PC's time at its oldest, then too old for the slots */
+            st.no_time = 0;
+            time_says = (struct ontime){ .src = ONTIME_PC, .age_s = 120 * 60 };
+            look("the PC's time");
+            must(says_so(scr, "PC time, 120 min old: ") || says_so(scr, "PC 120 min: "), "the PC's time: not said");
+            must(!says_so(scr, "Listening"), "the PC's time: said beside Listening, not in its place");
+            st.no_time = 1;
+            time_says = (struct ontime){ .src = ONTIME_NONE, .pc_old = 1 };
+            look("the PC's time too old");
+            must(says_so(scr, "PC time too old: send it again"), "the PC's time too old: not said");
+            time_says = (struct ontime){ .src = ONTIME_GPS };
         }
         lv_obj_send_event(key(scr, "SPEED"), LV_EVENT_CLICKED, 0);
     }
+    /* a few minutes old and the usual counts: the whole words */
+    st.no_time = 0;
+    st.slots = 48, st.last_n = 3;
+    dict_says = says[0];
+    time_says = (struct ontime){ .src = ONTIME_PC, .age_s = 12 * 60 + 59 };
+    look("the PC's time, 12 minutes");
+    must(says_so(scr, "PC time, 12 min old: 48 slots, 3 frames last; "), "the PC's time: not in whole words");
     sending = 1;
+    look("sending on the PC's time");
+    must(says_so(scr, "PC time, 12 min old: ") && says_so(scr, "(STOP ends it)"), "sending on the PC's time: not said");
+    time_says = (struct ontime){ .src = ONTIME_GPS };
     look("sending");
+    must(!says_so(scr, "PC "), "sending on the GPS's time: the PC named");
 
     log = key(scr, "LOG");
     stop = key(scr, "STOP");

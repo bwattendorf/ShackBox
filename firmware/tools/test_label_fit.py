@@ -113,7 +113,8 @@ def check_rx_apps(out):
 
 
 def check_js8(out):
-    """JS8.BIN's page (sim/js8_fit.c): each speed, each state of its dictionary, the LOG key, INBOX"""
+    """JS8.BIN's page (sim/js8_fit.c): each speed, each state of its dictionary, whose time (the GPS's,
+    the PC's, the PC's too old), the LOG key, INBOX"""
     binp = SIM / "JS8-fit"
     if not ok(binp.exists(), "JS8: its label-fit harness is built (JS8-fit)"):
         return
@@ -128,7 +129,7 @@ def check_js8(out):
     bad = fit_faults(text)
     ok(not bad, "JS8: its screens fit: %s" % "; ".join(sorted(set(bad))))
     said = re.findall(r"^(?:wrong|cut|wide): .*$", text, re.M)
-    ok(re.search(r"^js8: 60 screens, 0 wrong$", text, re.M) and not said,
+    ok(re.search(r"^js8: 118 screens, 0 wrong$", text, re.M) and not said,
        "JS8: its lines are whole and the LOG key clear: %s" % "; ".join(sorted(set(said))[:8]))
 
 
