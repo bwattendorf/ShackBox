@@ -2,12 +2,14 @@
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
+#include "cp_tune.h"
 #include "dig_cfg.h"
 #include "dig_ui.h"
 #include "gps.h"
 #include "heap_room.h"
 #include "lang.h"
 #include "maiden.h"
+#include "mem_extra.h"
 #include "memory.h"
 #include "menu_ui.h"
 #include "page_mem.h"
@@ -16,6 +18,7 @@
 #include "rptdir.h"
 #include "rptdir_file.h"
 #include "rptdir_ui.h"
+#include "rptlist.h"
 #include "sd_paths.h"
 #include "settings.h"
 #include "theme.h"
@@ -162,7 +165,7 @@ static void on_save(lv_event_t *e)
     char t[96];
 
     (void)e;
-    if (!r || rptdir_mem_of(r, &c)) {
+    if (!r || rpt_mem_of(r, &c) < 0) {
         menu_ui_note(tr(STR_RPTDIR_PICK_FIRST));
         return;
     }
@@ -180,6 +183,7 @@ static void on_save(lv_event_t *e)
 static void listen(int k)
 {
     const struct sbx_rpt *r;
+    struct mem_ch c;
     uint32_t hz;
     int mode;
     char t[120], f[16], o[16], g[16];
@@ -189,14 +193,27 @@ static void listen(int k)
     if (!(r = picked()))
         return;
     rptdir_freq_text(f, sizeof f, r->out_khz);
-    if (rptdir_tune(r, radio_can_tune, &hz, &mode) || !radio_mode_ok(mode, hz)) {
+    if (mem_extra_busy()) {             /* its shift is not for a transmission under way */
+        menu_ui_note(tr(STR_CP_TRANSMITTING));
+        return;
+    }
+    /* as MEMORY's channel (memory_ui.c tune_to): off a code plug channel
+     * first, then the frequency, then its shift and tone */
+    if (rptdir_tune(r, radio_can_tune, &hz, &mode) || !radio_mode_ok(mode, hz) || rpt_mem_of(r, &c) < 0 ||
+        cp_tune_leave(hz, mode)) {
         lv_snprintf(t, sizeof t, tr(STR_RPTDIR_CANNOT_TUNE), f);
         menu_ui_note(t);
         return;
     }
     radio_request(hz, mode);
+    radio_cp_hand = 1;
+    if (mem_extra_apply(&c)) {
+        menu_ui_note(tr(STR_MEM_SHIFT_NOT_SET));
+        return;
+    }
     rptdir_offset_text(o, sizeof o, r->offset_khz);
-    rptdir_tone_text(g, sizeof g, r->tone_dhz, r->dcs);
+    /* what was set: a tone this radio has not, or one beside a digital mode, is not */
+    rptdir_tone_text(g, sizeof g, c.tmode == TONE_TONE ? r->tone_dhz : 0, c.tmode == TONE_DTCS ? r->dcs : 0);
     lv_snprintf(t, sizeof t, tr(STR_RPTDIR_LISTENING), f, rptdir_mode_name(r->mode), o[0] ? o : "-", g[0] ? g : "-");
     menu_ui_note(t);
 }

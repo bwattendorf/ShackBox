@@ -29,6 +29,9 @@ struct mem_extra_vfo {
  * off when the channel has none. -1: the channel's offset
  * is not one the radio can set; its shift is then left out (0 otherwise) */
 int mem_extra_apply(const struct mem_ch *c);
+/* 1 while the radio transmits: a shift or split is not for a transmission
+ * under way, so neither a channel nor a repeater is tuned to then */
+int mem_extra_busy(void);
 /* the shift, tone and width the radio is using now into @c (its hz and mode
  * set), to store with it: Auto Repeater's shift too, so it is recalled the same */
 void mem_extra_capture(struct mem_ch *c);

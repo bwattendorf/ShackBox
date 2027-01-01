@@ -45,6 +45,11 @@ static int put_set(struct settings *s, void *arg)
     return 1;
 }
 
+int mem_extra_busy(void)
+{
+    return radio_tx.on;
+}
+
 int mem_extra_apply(const struct mem_ch *c)
 {
     struct put p = { .c = c };

@@ -8,10 +8,9 @@
  * 2 m, 70 cm, 6 m, 10 m) and AHEAD (only those within 60 degrees of the
  * GPS's course, when moving) search the file again; so does moving a
  * kilometre, and RELOAD. MULTI picks a row; touching a row picks it and
- * tunes the radio to its output in its mode (radio_request); the shift and
- * the tone are shown, not set: this firmware has neither. SAVE puts the
- * row picked (output, mode, call and name) into the first empty MEMORY
- * channel.
+ * tunes the radio to its output in its mode (radio_request) and sets its
+ * shift and tone as a MEMORY channel's are (mem_extra_apply). SAVE puts
+ * the row picked into the first empty MEMORY channel, with them.
  *
  * The answer's memory (about 1.2 KB) is taken when the page opens and
  * given back when it closes, as is the card job's (rptdir_file.h). The

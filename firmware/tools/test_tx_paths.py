@@ -775,9 +775,17 @@ def main():
 
     # -- the repeater directory (app/rptdir_*) tunes to a repeater's
     # output by radio_request() only, never radio_want_hz/mode, and sets
-    # no shift or tone: checked above that it names nothing that transmits
+    # its shift and tone (#263) as MEMORY's tune_to() does: refused while
+    # transmitting, off a code plug channel first, by mem_extra_apply()
+    # alone: checked above that it names nothing that transmits
     rd = strip_comments((root / "app/rptdir_ui.c").read_text(errors="replace"))
     ok("radio_request(hz, mode)" in rd, "rptdir_ui.c: tunes by radio_request()")
+    at = [body(rd, "listen").find(w) for w in ("if (mem_extra_busy())", "cp_tune_leave(", "radio_request(", "mem_extra_apply(")]
+    ok(-1 not in at and at == sorted(at), "rptdir_ui.c listen(): the shift refused while transmitting, then off a "
+       "code plug channel, tuned, and the shift and tone last (%s)" % at)
+    ok(len(re.findall(r"\bmem_extra_apply\(", rd)) == 1, "rptdir_ui.c: a shift is set in listen() only")
+    ok(not re.search(r"\b(duplex_|txfreq_|settings_(put|update|set)|radio_tone)\w*\s*[(.=]", rd),
+       "rptdir_ui.c: no shift, tone or setting but by mem_extra_apply()")
     for name in ("app/rptdir.c", "app/rptdir_file.c", "app/rptdir_ui.c", "app/rptlist.c"):
         s2 = strip_comments((root / name).read_text(errors="replace"))
         ok(not re.search(r"\bradio_want_(hz|mode)\s*=", s2), "%s tunes behind radio_request()" % name)

@@ -14,6 +14,7 @@ void settings_get(struct settings *s) { *s = set; }
 void settings_update(int (*fn)(struct settings *s, void *arg), void *arg) { fn(&set, arg); }
 
 struct radio_state radio;
+struct radio_tx_state radio_tx;
 struct tone_cfg radio_tone;
 volatile int radio_want_filter = -1;
 
@@ -333,6 +334,10 @@ static void test_dstar(void)
 
 int main(void)
 {
+    CHECK_EQ(mem_extra_busy(), 0);
+    radio_tx.on = 1;
+    CHECK_EQ(mem_extra_busy(), 1);
+    radio_tx.on = 0;
     test_split();
     test_dstar();
     test_apply();
