@@ -243,8 +243,12 @@ power is there, so that switch-on does not go through the hook. To start
 ShackBox, unplug both the DC supply and the USB cable, then switch off
 and on again with a short press.
 
-If ShackBox was running last time, this does not apply: it switches off
-fully with or without cables, and the next short press starts it again.
+If ShackBox was running last time, a short press starts it again, with
+or without cables. But with a DC supply or a USB cable in, ShackBox does
+not switch fully off either: it stays awake to charge the battery and
+run the CHARGE light. Holding POWER then starts ShackBox again, not the
+stock firmware (our bug, #271). To start the stock firmware, unplug both
+cables, wait 5 seconds, then switch on holding POWER.
 
 ### Transmit starts OFF
 

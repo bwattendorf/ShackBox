@@ -86,7 +86,7 @@ After that:
 | At power-on | Starts |
 |---|---|
 | short press of POWER, card with ShackBox in the slot | **ShackBox** |
-| POWER held down at switch-on (about half a second) | **Icom's stock firmware** |
+| POWER held down at switch-on (about half a second) | **Icom's stock firmware** (if USB or DC was in when you switched off: take the cable out first, wait 5 seconds) |
 | no card, or a card without ShackBox | **Icom's stock firmware** |
 
 Icom's firmware stays on the radio as it is. ShackBox runs from the card
@@ -300,8 +300,11 @@ Do this after installing the hook, after every update by card reader or
 
 **Holding POWER for about half a second at switch-on starts Icom's
 firmware instead.** That is your way back; Icom's firmware is never
-removed. The normal hook shows nothing on the POWER LED; the diagnostic
-hook (step 8) blinks why it did not start the card.
+removed. If you switched ShackBox off with the USB cable or the DC supply
+in, take the cable out and wait 5 seconds first: with a cable in, holding
+POWER starts ShackBox again (see [Known issues](#known-issues)). The
+normal hook shows nothing on the POWER LED; the diagnostic hook (step 8)
+blinks why it did not start the card.
 
 ### The first time
 
@@ -651,6 +654,11 @@ the **Beta bug report** form:
   up: switch off, unplug USB and DC, and tap POWER again
   ([Power down fully](#power-down-fully-then-power-up-into-shackbox)). A
   fix is being worked on.
+- **With a cable in, holding POWER does not start Icom's firmware** (our
+  bug, #271). Switched off by ShackBox with USB or DC plugged in, the
+  radio stays awake to charge, and holding POWER then starts ShackBox
+  again. Take the cable out, wait 5 seconds, then hold POWER. The fix
+  needs a new hook, so it comes with a later release.
 - **Band plan:** every radio but a Japanese one starts on the Narrowest
   plan until you choose your country (see above). Not yet checked
   on a radio.

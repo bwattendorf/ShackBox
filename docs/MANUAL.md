@@ -5576,6 +5576,11 @@ The release notes have the full list.
   radio ShackBox has switched off, the next tap of POWER can start Icom's
   stock firmware. If it does: switch off, unplug USB and DC, and tap
   POWER again.
+- **With a cable in, holding POWER does not start Icom's firmware** (our
+  bug, #271). Switched off by ShackBox with USB or DC plugged in, the
+  radio stays awake to charge, and holding POWER then starts ShackBox
+  again. Take the cable out, wait 5 seconds, then hold POWER. The fix
+  needs a new hook, so it comes with a later release.
 - **Transmit band plans:** a radio gets the US plan only when ShackBox
   knows its destination code (the EU plan: Spain's code). Every
   other export radio, in the US too, gets the **Narrowest** plan: only
