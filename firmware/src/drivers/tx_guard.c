@@ -904,15 +904,17 @@ int tx_guard_class(void)
     return us_class;
 }
 
-/* may the class set send @mode, whole emission @lo..@hi? */
-static int class_ok(uint32_t lo, uint32_t hi, int mode, int digital)
+static int data_by_sound(int src, int mode, int digital);   /* below, with what each source sends */
+
+/* may the class set send what @src sends in @mode, whole emission @lo..@hi? */
+static int class_ok(uint32_t lo, uint32_t hi, int src, int mode, int digital)
 {
     int c = us_class;
     unsigned k;
 
     if (c == TXG_CLASS_NONE || region != TXG_REGION_US || radio_jp || xv.how == TXG_XV_ON)
         return 1;
-    k = digital || mode == RADIO_RTTY ? K_DATA
+    k = digital || mode == RADIO_RTTY || data_by_sound(src, mode, digital) ? K_DATA
         : mode == RADIO_CW || mode == RADIO_CWR ? K_CW
         : (mode == RADIO_LSB || mode == RADIO_USB) && !dsb ? K_SSB : K_REST;
     for (unsigned i = 0; i < sizeof class_spans / sizeof class_spans[0]; i++)
@@ -923,6 +925,11 @@ static int class_ok(uint32_t lo, uint32_t hi, int mode, int digital)
 }
 
 int tx_guard_freq(uint32_t hz, int mode, int digital)
+{
+    return tx_guard_freq_src(-1, hz, mode, digital);
+}
+
+int tx_guard_freq_src(int src, uint32_t hz, int mode, int digital)
 {
     int32_t lo, hi;
 
@@ -955,10 +962,10 @@ int tx_guard_freq(uint32_t hz, int mode, int digital)
     }
     /* 630 m: the operator's setting, in the US plan */
     if (emission_in_630m(hz, mode, digital) && region == TXG_REGION_US && !radio_jp)
-        return !m630 ? TXG_630M : class_ok(hz - (uint32_t)-lo, hz + (uint32_t)hi, mode, digital) ? TXG_OK : TXG_CLASS;
+        return !m630 ? TXG_630M : class_ok(hz - (uint32_t)-lo, hz + (uint32_t)hi, src, mode, digital) ? TXG_OK : TXG_CLASS;
     if (tx_guard_band_of(hz - (uint32_t)-lo, hz + (uint32_t)hi) < 0)
         return TXG_OUT_OF_BAND;
-    return class_ok(hz - (uint32_t)-lo, hz + (uint32_t)hi, mode, digital) ? TXG_OK : TXG_CLASS;
+    return class_ok(hz - (uint32_t)-lo, hz + (uint32_t)hi, src, mode, digital) ? TXG_OK : TXG_CLASS;
 }
 
 /* ------------- the US plan's segments by emission (tx_guard.h, issue #266) */
@@ -1075,6 +1082,23 @@ static unsigned seg_sends(int src, int mode, int digital)
     if (src == TXG_SRC_MIC && mod_in_ptt_src && mod_in_ptt_src(mode) != RADIO_TX_AUDIO_MIC)
         return E_ANY;                   /* MOD Input at USB: the PC's sound, speech or a data program */
     return src_sends[src];
+}
+
+/* 1: @src's own sound on the voice path, in SSB, is data (issue #281): the
+ * class check judges it as FT8's, not as voice. The four that send by
+ * GEN_TX_AUDIO (tools/test_tx_paths.py holds the list to it), and only
+ * while src_sends says data and no voice. Any other source, DSB, another
+ * mode: 0, judged by the mode as before */
+static int data_by_sound(int src, int mode, int digital)
+{
+    unsigned k;
+
+    if (digital || dsb || (mode != RADIO_LSB && mode != RADIO_USB))
+        return 0;
+    if (src != TXG_SRC_PSK && src != TXG_SRC_FELD && src != TXG_SRC_ARDOP && src != TXG_SRC_XARA)
+        return 0;
+    k = seg_sends(src, mode, digital);
+    return k & E_DATA && !(k & E_VOICE);
 }
 
 #ifdef TX_GUARD_SEG_TEST
@@ -2266,7 +2290,7 @@ static int key_why(int src, uint32_t hz, int mode, int digital, uint32_t id, int
         why = TXG_HELD_START;           /* a fresh press is needed */
     *state = why == TXG_OK;
     if (why == TXG_OK)
-        why = tx_guard_freq(hz, mode, digital);
+        why = tx_guard_freq_src(src, hz, mode, digital);
     if (why == TXG_OK)
         why = tx_guard_seg_why(src, hz, mode, digital);     /* the US plan: what is sent, where 97.305(c) allows it */
     if (why == TXG_OK && TXG_SRC_AUTOMATIC(src) && !four_m_open() && emission_in_4m(hz, mode, digital))

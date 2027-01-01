@@ -3962,7 +3962,7 @@ static int tx_poll(void)
     }
     {   /* still inside the band plan (the frequency waits while transmitting,
            so this is the belt to those braces) */
-        int why = tx_guard_freq(radio_tx.hz, radio.mode, tx_digital);  /* where it transmits */
+        int why = tx_guard_freq_src(tx_guard_keyed_src(), radio_tx.hz, radio.mode, tx_digital);  /* where it transmits */
 
         if (why != TXG_OK && !tx_cut) {
             LOGW("TX cut: %s", tx_guard_why_text(why));

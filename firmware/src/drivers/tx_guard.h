@@ -438,6 +438,16 @@ int tx_guard_band_of(uint32_t lo, uint32_t hi);
 /* TXG_OK if @mode at @hz may transmit as far as the band plan goes, else
  * TXG_OUT_OF_BAND or TXG_NO_MODE */
 int tx_guard_freq(uint32_t hz, int mode, int digital);
+/* the same for a transmission by @src (TXG_SRC_*): what a key-up, gen_tx's
+ * checks before it and radio.c's check while keyed all ask, so the three
+ * agree. It differs from tx_guard_freq in one thing (issue #281), the
+ * licence class's "is this data?": PSK, Feld Hell, ARDOP and XARA send
+ * their data as sound in LSB or USB, which the mode alone takes for voice.
+ * So a Technician may send them in 28.0-28.3 MHz, as FT8, the whole
+ * emission inside, and gets TXG_CLASS for them in 28.3-28.5, where
+ * 97.307(f)(10) has CW and SSB voice only. Not in DSB. Every other source,
+ * and -1 (not known): tx_guard_freq's answer. Any task. */
+int tx_guard_freq_src(int src, uint32_t hz, int mode, int digital);
 
 /* -- the US plan's segments by emission (47 CFR 97.305(c); issue #266).
  * CW may be sent wherever the operator may transmit (97.305(a)); voice
@@ -496,7 +506,7 @@ int tx_guard_freq(uint32_t hz, int mode, int digital);
  * 14.225: allowed). The Technician's J3E-only rule for 28.3-28.5 MHz
  * (97.307(f)(10)) is the class check's, as it was.
  *
- * It ONLY REFUSES: key_why asks it after tx_guard_freq said yes, and
+ * It ONLY REFUSES: key_why asks it after tx_guard_freq_src said yes, and
  * nothing it answers lets a key-up through (tests/test_tx_seg.c sweeps it
  * against the rule as it was). Looked at only, no state: any task.
  * TXG_OK, or one of the four. */

@@ -304,7 +304,8 @@ def main():
     # every assignment of why in tx_poll: TXG_OK at the start, a refusal, or tx_guard_may_key's answer
     for a in re.findall(r"\bwhy\s*=\s*([^;=][^;]*);", tx_poll):
         a = a.strip()
-        ok(a.startswith("TXG_") or a.startswith("tx_guard_may_key(") or a.startswith("tx_guard_freq("),
+        ok(a.startswith("TXG_") or a.startswith("tx_guard_may_key(") or
+           a == "tx_guard_freq_src(tx_guard_keyed_src(), radio_tx.hz, radio.mode, tx_digital)",
            "tx_poll(): why = %s" % a)
     ok(len(re.findall(r"\bwhy\s*=\s*TXG_OK\b", tx_poll)) == 1 and "int why = TXG_OK" in tx_poll,
        "tx_poll(): why is TXG_OK only where it starts, before the checks")
@@ -332,9 +333,10 @@ def main():
     ok(re.search(r"radio_tx_path_at\(\s*tx_hz\s*\)", tx_poll) is not None and
        not re.search(r"radio_tx_path_at\(\s*radio\.hz\s*\)", tx_poll),
        "tx_poll(): the transmit path checked at tx_hz")
-    ok(re.search(r"tx_guard_freq\(\s*radio_tx\.hz\s*,", tx_poll) is not None and
-       not re.search(r"tx_guard_freq\(\s*radio\.hz\s*,", tx_poll),
-       "tx_poll(): while keyed, the band plan checked at radio_tx.hz (the frequency keyed)")
+    ok(len(re.findall(r"int why = tx_guard_freq_src\(tx_guard_keyed_src\(\), radio_tx\.hz, radio\.mode, tx_digital\);\s*"
+                      r"if \(why != TXG_OK && !tx_cut\) \{[^}]*tx_cut = 1;", tx_poll)) == 1 and
+       not re.search(r"tx_guard_freq(?:_src)?\([^;]*\bradio\.hz\s*,", tx_poll),
+       "tx_poll(): while keyed, the band plan checked at radio_tx.hz (the frequency keyed), for the source that keyed")
     ok(re.search(r"radio_tx\.hz\s*=\s*tx_hz\s*;", tx_poll) is not None, "tx_poll(): radio_tx.hz is the transmit frequency")
     retune = tx_poll.find("tx_retune(")
     ok(retune > 0 and retune < tx_poll.find("tx_on();") and
@@ -466,7 +468,7 @@ def main():
        "tx_guard_may_key(): key_why's answer, and an automatic source's own refusal; nothing turns a no into a yes")
     ok(not re.search(r"note_set|refused|take_touch|auto_|sweep_|\b(?:au|st|sw|cp)\.\w+(?:\[\w+\])?\s*(?:=(?!=)|\+\+|--|[-+|&]=)", may_key)
        and re.findall(r"\*state = [^;]*;", may_key) == ["*state = why == TXG_OK;"]
-       and 0 <= may_key.find("held_since_start(") < may_key.find("*state =") < may_key.find("tx_guard_freq("),
+       and 0 <= may_key.find("held_since_start(") < may_key.find("*state =") < may_key.find("tx_guard_freq_src("),
        "key_why(): looks, changes nothing; the state first, then the place")
     ok(re.fullmatch(r"\{?\s*int state;\s*return key_why\(TXG_SRC_MIC, hz, mode, digital, id, &state\);\s*\}?", body(guard, "tx_guard_ptt_why").strip())
        is not None and len(re.findall(r"\bkey_why\(", guard)) == 3, "tx_guard_ptt_why(): the hand mic's key_why, nothing else")
@@ -475,7 +477,7 @@ def main():
     # it can only refuse; it looks and changes nothing; only a test can put
     # it to sleep; gen_tx's pre-checks ask it the same way
     seg = body(guard, "tx_guard_seg_why")
-    ok(re.search(r"why = tx_guard_freq\(hz, mode, digital\);\s*if \(why == TXG_OK\)\s*"
+    ok(re.search(r"why = tx_guard_freq_src\(src, hz, mode, digital\);\s*if \(why == TXG_OK\)\s*"
                  r"why = tx_guard_seg_why\(src, hz, mode, digital\);", may_key) is not None
        and len(re.findall(r"\btx_guard_seg_why\(", guard)) == 2,
        "key_why(): the US plan's segments asked only of a key-up the band plan and the class allow")
@@ -491,13 +493,33 @@ def main():
        and seg_users == ["drivers/tx_guard.c", "tests/test_tx_seg.c"] and not re.search(r"\bseg_asleep\s*=(?!=)", guard),
        "tx_guard.c: the segments' rule asleep only in its own test (TX_GUARD_SEG_TEST): %s" % seg_users)
     seg_gt = strip_comments((root / "app/gen_tx.c").read_text())
-    ok(len(re.findall(r"why = tx_guard_freq\(hz, mode, m->carrier == GEN_TX_FREQ\);\s*if \(why == TXG_OK\)\s*"
+    ok(len(re.findall(r"why = tx_guard_freq_src\(m->src, hz, mode, m->carrier == GEN_TX_FREQ\);\s*if \(why == TXG_OK\)\s*"
                       r"why = tx_guard_seg_why\(m->src, hz, mode, m->carrier == GEN_TX_FREQ\);\s*"
                       r"if \(why != TXG_OK\)\s*return why;", seg_gt)) == 2
        and len(re.findall(r"\btx_guard_seg_why\(", seg_gt)) == 2,
        "gen_tx_check(), gen_tx_start(): the segments asked for the mode's own source, after the band plan, a refusal returned")
     seg_askers = sorted(p.relative_to(root).as_posix() for p, s in files.items() if re.search(r"\btx_guard_seg_why\(", s))
     ok(seg_askers == ["app/gen_tx.c", "drivers/tx_guard.c"], "tx_guard_seg_why(): asked by key_why and gen_tx only: %s" % seg_askers)
+    # the licence class by what the source sends (#281). tx_guard_freq is
+    # tx_guard_freq_src with no source, so nothing that asks without one
+    # changed; data_by_sound names the sources whose DATA goes out as sound
+    # on the voice path (GEN_TX_AUDIO), and those alone: one missing here is
+    # refused where a Technician may send data, one too many lets through
+    # what the class check took for voice
+    ok(re.fullmatch(r"\{?\s*return tx_guard_freq_src\(-1, hz, mode, digital\);\s*\}?", body(guard, "tx_guard_freq").strip()) is not None,
+       "tx_guard_freq(): tx_guard_freq_src() with no source, nothing else")
+    dbs = body(guard, "data_by_sound")
+    ok(re.fullmatch(r"\{?\s*unsigned k;\s*if \(digital \|\| dsb \|\| \(mode != RADIO_LSB && mode != RADIO_USB\)\)\s*return 0;\s*"
+                    r"if \((?:src != TXG_SRC_\w+(?: && )?)+\)\s*return 0;\s*k = seg_sends\(src, mode, digital\);\s*"
+                    r"return k & E_DATA && !\(k & E_VOICE\);\s*\}?", dbs.strip()) is not None
+       and len(re.findall(r"\bdata_by_sound\(", guard)) == 3 and "data_by_sound(" in body(guard, "class_ok"),
+       "data_by_sound(): SSB, named sources, and the table says data; asked by class_ok() alone")
+    by_sound = {s for f in files.values() for m in re.findall(r"struct gen_tx_mode \w+ = \{(.*?)\n\};", f, flags=re.S)
+                if ".carrier = GEN_TX_AUDIO" in m for s in re.findall(r"\.src\s*=\s*(TXG_SRC_\w+)", m)}
+    sends = dict(re.findall(r"\[(TXG_SRC_\w+)\] = ([^,]*),", guard[guard.find("src_sends[TXG_SRC_N] = {"):guard.find("mod_in_ptt_src")]))
+    named = re.findall(r"src != (TXG_SRC_\w+)", dbs)
+    ok(len(by_sound) >= 5 and sorted(named) == sorted(s for s in by_sound if "E_DATA" in sends.get(s, "")),
+       "data_by_sound(): the GEN_TX_AUDIO sources that send data: %s, %s" % (sorted(named), sorted(by_sound)))
     ok(re.search(r"int why\s*=\s*!tx_enabled\s*\?\s*TXG_TX_OFF", may_key) is not None,
        "tx_guard_may_key(): Transmit OFF before every other check, for every source")
     ok(re.search(r"tx_enabled\s*=\s*0\s*;", body(guard, "tx_guard_init")) is not None,
@@ -1228,8 +1250,8 @@ def main():
     ok("kit_uplink_hold();" in body(trk, "sat_trk_open") and ".start = kit_uplink_hold," in (root / "apps/sat/sat_app.c").read_text(encoding="utf-8"),
        "SAT.BIN: held from its start")
     sg = strip_comments((root / "drivers/tx_guard.c").read_text(encoding="utf-8"))
-    sf = body(sg, "tx_guard_freq")
-    ok(0 <= sf.find("return TXG_SAT;") < sf.find("return TXG_SAT_OUT;") < sf.find("return TXG_OK;"), "tx_guard_freq(): the uplink before any yes")
+    sf = body(sg, "tx_guard_freq_src")
+    ok(0 <= sf.find("return TXG_SAT;") < sf.find("return TXG_SAT_OUT;") < sf.find("return TXG_OK;"), "tx_guard_freq_src(): the uplink before any yes")
     ok(all("sat_cap(" in body(sg, f) for f in ("tx_guard_ceiling", "tx_guard_sweep_ceiling")), "every power ceiling under the uplink's")
     ok("sat_clock(ms);" in body(sg, "tx_guard_clock"), "tx_guard_clock(): the uplink ends by itself")
     # the other sideband for an inverting satellite: asked about as sent, and the receiver's put back
@@ -2862,8 +2884,8 @@ def main():
        "a transverter left on holds transmit at every start, card apps too")
     xg = strip_comments((root / "drivers/tx_guard.c").read_text(encoding="utf-8"))
     ok(all("xvert_cap(m)" in body(xg, f) for f in ("tx_guard_ceiling", "tx_guard_sweep_ceiling")), "every power ceiling under the transverter's")
-    xf = body(xg, "tx_guard_freq")
-    ok(0 <= xf.find("return TXG_XVERT;") < xf.find("return TXG_XVERT_OUT;") < xf.find("return TXG_OK;"), "tx_guard_freq(): the transverter before any yes")
+    xf = body(xg, "tx_guard_freq_src")
+    ok(0 <= xf.find("return TXG_XVERT;") < xf.find("return TXG_XVERT_OUT;") < xf.find("return TXG_OK;"), "tx_guard_freq_src(): the transverter before any yes")
     # D-PRS (app/dprs_tx.c, #170): words in the slow data of the operator's
     # own transmission; it asks for none, ships locked, never the hotspot's
     dpt = strip_comments((root / "app/dprs_tx.c").read_text(encoding="utf-8"))
@@ -3827,7 +3849,7 @@ def main():
        < arm.find("armed[kind] = 1"), "gen_tx_arm(): Transmit OFF, the lock, a touch just now, then armed")
     st = body(gt, "gen_tx_start")
     order = [st.find(x) for x in ("TXG_TX_OFF", "gen_tx_locked(", "!armed[m->kind]", "!ready()", "busy()",
-                                  "TXG_NO_MODE", "tx_guard_freq(", "radio_tx_audio_source(RADIO_TX_AUDIO_ARM)",
+                                  "TXG_NO_MODE", "tx_guard_freq_src(", "radio_tx_audio_source(RADIO_TX_AUDIO_ARM)",
                                   "radio_tx_digital = 1", "radio_tx_ask(")]
     ok(all(x >= 0 for x in order) and order == sorted(order),
        "gen_tx_start(): OFF, lock, armed, ready, busy, mode, band plan, audio source, then asks: %s" % order)
@@ -4923,10 +4945,10 @@ def duplex_paths(root, files, radio):
        "tx_poll(): every tx_guard_may_key() on the transmit frequency, tx_hz: %s" % [a[1:2] for a in mk])
     pa = call_args(tx_poll, "radio_tx_path_at")
     ok(pa == [["tx_hz"]], "tx_poll(): the transmit path looked for at tx_hz: %s" % pa)
-    fr = call_args(tx_poll, "tx_guard_freq")
+    fr = call_args(tx_poll, "tx_guard_freq") + [a[1:] for a in call_args(tx_poll, "tx_guard_freq_src")]
     ok(sorted(a[0] for a in fr) == ["radio_tx.hz", "tx_hz"],
        "tx_poll(): tx_guard_freq() on the transmit frequency only (duplex's refusal, the belt while keyed): %s" % fr)
-    ok(not re.search(r"\btx_guard_(?:may_key|freq)\([^;]*\bradio\.hz\b", tx_poll),
+    ok(not re.search(r"\btx_guard_(?:may_key|freq|freq_src)\([^;]*\bradio\.hz\b", tx_poll),
        "tx_poll(): no band-plan check on radio.hz (the receive side)")
     # duplex's own refusal: before "missing", on dtx.tx_hz, its band record too
     dref = re.search(r"else if\s*\(([^{};]*dtx\.dir\s*!=\s*DUP_SIMPLEX[^{};]*)\)\s*\{([^}]*)\}", tx_poll)

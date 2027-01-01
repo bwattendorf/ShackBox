@@ -404,6 +404,58 @@ static void prechecks(void)
     gen_tx_poll();
 }
 
+/* A Technician's PSK, Feld Hell, ARDOP and XARA on 10 m (#281): the check
+ * before arming, the start's, the key-up's and radio.c's while keyed give
+ * one answer, so nothing is begun and then cut; and FT8's kind (FREQ), a
+ * picture and a voice memory as they were */
+static void one_answer(void)
+{
+    enum { DATA, VOICE, NOWHERE };      /* where the dial may be: 28.003-28.297, 28.303-28.497 MHz, no place */
+    static const struct { int src, carrier, where; } k[] = {
+        { TXG_SRC_PSK, GEN_TX_AUDIO, DATA }, { TXG_SRC_FELD, GEN_TX_AUDIO, DATA }, { TXG_SRC_ARDOP, GEN_TX_AUDIO, DATA },
+        { TXG_SRC_XARA, GEN_TX_AUDIO, DATA }, { TXG_SRC_FT8, GEN_TX_FREQ, DATA }, { TXG_SRC_HELL, GEN_TX_FREQ, DATA },
+        { TXG_SRC_SSTV, GEN_TX_FREQ, NOWHERE }, { TXG_SRC_VMEM, GEN_TX_AUDIO, VOICE },
+        { TXG_SRC_USBAUDIO, GEN_TX_AUDIO, VOICE },
+    };
+
+    for (unsigned i = 0; i < sizeof k / sizeof k[0]; i++) {
+        struct gen_tx_mode m = am;
+        int digital = k[i].carrier == GEN_TX_FREQ, keyed = 0;
+
+        m.src = k[i].src;
+        m.carrier = k[i].carrier;
+        m.freq = f_freq;
+        for (uint32_t hz = 27990000; hz <= 28510000; hz += hz < 28010000 || (hz >= 28290000 && hz < 28310000) ? 100 : 5000)
+            for (int lsb = 0; lsb < 2; lsb++) {
+                int mode = lsb ? RADIO_LSB : RADIO_USB, before, start, key;
+
+                reset();
+                tx_guard_set_class(TXG_CLASS_TECH);
+                audio_enabled = 1;
+                CHECK_EQ(gen_tx_unlock(GEN_TX_PSK, 1, 1), 0);
+                tx_guard_operator();
+                before = gen_tx_check(&m, hz, mode);
+                CHECK_EQ(gen_tx_arm(GEN_TX_PSK), TXG_OK);
+                start = gen_tx_start(&m, hz, mode);
+                CHECK_EQ(asks, start == TXG_OK);        /* refused: nothing asked */
+                key = tx_guard_may_key(k[i].src, hz, mode, digital);
+                CHECK_EQ(before, key);
+                CHECK_EQ(start, key);
+                CHECK_EQ(key == TXG_OK, k[i].where == DATA ? hz >= 28003000 && hz <= 28297000
+                                        : k[i].where == VOICE ? hz >= 28303000 && hz <= 28497000 : 0);
+                if (key != TXG_OK)
+                    continue;
+                tx_guard_keyed(1);                      /* as radio.c, then its check while keyed */
+                CHECK_EQ(tx_guard_keyed_src(), k[i].src);
+                CHECK_EQ(tx_guard_freq_src(tx_guard_keyed_src(), hz, mode, digital), TXG_OK);
+                tx_guard_keyed(0);
+                keyed++;
+            }
+        CHECK(k[i].where == NOWHERE ? keyed == 0 : keyed > 50);
+    }
+    reset();
+}
+
 /* FREQ, to its end: asked once with the mode's seconds and source; the
  * voc task runs the mode; let go once the voc task has sent it all */
 static void freq_run(void)
@@ -720,6 +772,7 @@ int main(void)
     arming();
     refusals();
     prechecks();
+    one_answer();
     freq_run();
     freq_ends();
     audio_run();

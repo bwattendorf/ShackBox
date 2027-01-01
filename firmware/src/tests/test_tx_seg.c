@@ -648,6 +648,174 @@ static void classes(void)
     tx_guard_set_class(TXG_CLASS_NONE);
 }
 
+/* ---- the licence class asks what the source sends (issue #281). PSK, Feld
+ * Hell, ARDOP and XARA send data as sound in LSB or USB; the class check
+ * took them for voice, so a Technician's were refused in 28.0-28.3 MHz,
+ * where 97.301(e) and 97.305(c) have data for that class */
+static const int sound_data[] = { TXG_SRC_PSK, TXG_SRC_FELD, TXG_SRC_ARDOP, TXG_SRC_XARA };
+#define N_SOUND_DATA (int)(sizeof sound_data / sizeof sound_data[0])
+
+static int sends_sound_data(int src)
+{
+    for (int i = 0; i < N_SOUND_DATA; i++)
+        if (sound_data[i] == src)
+            return 1;
+    return 0;
+}
+
+/* one real key-up by a Technician, from a fresh start */
+static int tech_key(int src, uint32_t hz, int mode, int digital)
+{
+    fresh();
+    tx_guard_set_class(TXG_CLASS_TECH);
+    return tx_guard_may_key(src, hz, mode, digital);
+}
+
+static void tech_data_on_10m(void)
+{
+    /* a Technician's data nowhere else below 50 MHz: CW alone, or nothing */
+    static const uint32_t no[] = { 1838000, 3580000, 7045000, 7070000, 10140000, 14070000, 18100000, 21070000,
+                                   24920000, 28310000, 28350000, 28400000, 28490000, 28600000, 29500000 };
+    /* whose sound is voice, a picture, or not known */
+    static const int others[] = { -1, TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_VOX, TXG_SRC_WEB, TXG_SRC_ASKED, TXG_SRC_AUTO,
+                                  TXG_SRC_USBAUDIO, TXG_SRC_VMEM, TXG_SRC_DTMF, TXG_SRC_SSTV, TXG_SRC_DVMEM,
+                                  TXG_SRC_DVREPLY, TXG_SRC_DVPIC, TXG_SRC_HOTSPOT, TXG_SRC_N };
+
+    for (int i = 0; i < N_SOUND_DATA; i++)
+        for (int m = 0; m < 2; m++) {
+            int s = sound_data[i], mode = m ? RADIO_LSB : RADIO_USB;
+
+            CHECK_EQ(tech_key(s, 28120000, mode, 0), TXG_OK);
+            /* the whole 3 kHz inside, on both sides of the dial below 30 MHz */
+            CHECK_EQ(tech_key(s, 28003000, mode, 0), TXG_OK);
+            CHECK_EQ(tech_key(s, 28002999, mode, 0), TXG_OUT_OF_BAND);
+            CHECK_EQ(tech_key(s, 28297000, mode, 0), TXG_OK);
+            CHECK_EQ(tech_key(s, 28297001, mode, 0), TXG_CLASS);
+            /* above 28.3 too: until #281 Feld Hell keyed in 28.3-28.5, a
+               picture by 97.305(c) and voice by the class check */
+            for (unsigned k = 0; k < sizeof no / sizeof no[0]; k++)
+                CHECK_EQ(tech_key(s, no[k], mode, 0), TXG_CLASS);
+            CHECK_EQ(tech_key(s, 50290000, mode, 0), TXG_OK);
+            CHECK_EQ(tech_key(s, 144200000, mode, 0), TXG_OK);
+            /* DSB: not SSB, as before */
+            fresh();
+            tx_guard_set_class(TXG_CLASS_TECH);
+            tx_guard_set_dsb(1);
+            CHECK_EQ(tx_guard_may_key(s, 28120000, mode, 0), TXG_CLASS);
+        }
+    for (unsigned k = 0; k < sizeof others / sizeof others[0]; k++) {
+        CHECK_EQ(tech_key(others[k], 28120000, RADIO_USB, 0), TXG_CLASS);
+        CHECK_EQ(tech_key(others[k], 28120000, RADIO_LSB, 0), TXG_CLASS);
+    }
+    CHECK_EQ(tech_key(TXG_SRC_MIC, 28400000, RADIO_USB, 0), TXG_OK);    /* voice: as before */
+    CHECK_EQ(tech_key(TXG_SRC_FT8, 28120000, RADIO_USB, 1), TXG_OK);
+#ifndef TX_SEG_NO_MOD_IN
+    /* MOD Input at USB: the PC's sound, not known, so by the mode */
+    fresh();
+    tx_guard_set_class(TXG_CLASS_TECH);
+    mod_in_set(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 28120000, RADIO_USB, 0), TXG_CLASS);
+#endif
+}
+
+/* one place for one source: the answer with the source against the answer
+ * without it (tx_guard_freq, the class check by the mode alone, as it
+ * was). @w: the emission's width each side of the dial; 0: nothing may
+ * differ. Counts what is allowed now ([0]) and refused now ([1]) */
+static int same_but(int s, uint32_t hz, int m, int d, uint32_t w, long *n)
+{
+    int was = tx_guard_freq(hz, m, d), now = tx_guard_freq_src(s, hz, m, d), want = was;
+
+    if (w && sends_sound_data(s) && !d && (m == RADIO_LSB || m == RADIO_USB)) {
+        if (was == TXG_CLASS && hz - w >= 28000000 && hz + w <= 28300000)
+            want = TXG_OK;              /* #281 */
+        else if (was == TXG_OK && hz - w >= 28300000 && hz + w <= 28500000)
+            want = TXG_CLASS;           /* data where the class has CW and voice alone */
+    }
+    n[0] += now == TXG_OK && was != TXG_OK;
+    n[1] += now != TXG_OK && was == TXG_OK;
+    /* and no key-up without the place's yes, nor one the segments refuse */
+    if (look(s, hz, m, d, 0) == TXG_OK && (want != TXG_OK || tx_guard_seg_why(s, hz, m, d) != TXG_OK))
+        return 0;
+    return now == want;
+}
+
+static void class_by_source(void)
+{
+    long n[2] = { 0, 0 }, none[2] = { 0, 0 };
+
+    /* every class, source, mode and modulator, at every place the probes
+       look and along 10 m; the Technician with DSB, wide SSB and 630 m too */
+    for (int c = 0; c < TXG_CLASS_N; c++)
+        for (int v = 0; v < (c == TXG_CLASS_TECH ? 3 : 1); v++) {
+            uint32_t w = c != TXG_CLASS_TECH || v == 1 ? 0 : v == 2 ? 5500 : 3000;
+
+            fresh();
+            tx_guard_set_class(c);
+            if (v == 1)
+                tx_guard_set_dsb(1);
+            if (v == 2) {
+                tx_guard_set_ssb_wide(5000);
+                tx_guard_set_630m(1);
+            }
+            for (int s = -1; s <= TXG_SRC_N; s++) {
+                long bad = 0;
+
+                for (int m = 0; m < RADIO_MODES; m++)
+                    for (int d = 0; d < 2; d++) {
+                        for (int i = 0; i < n_probe; i++)
+                            bad += !same_but(s, probe[i], m, d, w, w ? n : none);
+                        for (uint32_t hz = 27990000; hz <= 28510000; hz += 250)
+                            bad += !same_but(s, hz, m, d, w, w ? n : none);
+                    }
+                CHECK_EQ(bad, 0);
+            }
+        }
+    CHECK(n[0] > 5000 && n[1] > 1000);
+    CHECK_EQ(none[0], 0);
+    CHECK_EQ(none[1], 0);
+    /* to the Hz at the Technician's three edges on 10 m */
+    fresh();
+    tx_guard_set_class(TXG_CLASS_TECH);
+    for (int s = -1; s <= TXG_SRC_N; s++) {
+        long bad = 0;
+
+        for (int e = 0; e < 3; e++) {
+            uint32_t edge = e == 0 ? 28000000 : e == 1 ? 28300000 : 28500000;
+
+            for (uint32_t hz = edge - 9000; hz <= edge + 9000; hz++)
+                bad += !same_but(s, hz, RADIO_USB, 0, 3000, n) + !same_but(s, hz, RADIO_LSB, 0, 3000, n);
+        }
+        CHECK_EQ(bad, 0);
+    }
+    /* the class is US law: with any other plan, on a J radio and with a
+       transverter on, the source changes nothing */
+    for (int r = 0; r < 7; r++) {
+        static const int plan[] = { TXG_REGION_CA, TXG_REGION_UK, TXG_REGION_EU, TXG_REGION_NARROW, TXG_REGION_JP };
+        long bad = 0;
+
+        fresh();
+        if (r < 5) {
+            tx_guard_set_enabled(0);
+            CHECK_EQ(tx_guard_set_region(plan[r], 1), 0);
+            tx_guard_set_enabled(1);
+        } else if (r == 5) {
+            tx_guard_set_radio_jp();
+        } else {
+            tx_guard_xvert(TXG_XV_ON, 28000000, 29700000, 5);
+        }
+        tx_guard_set_class(TXG_CLASS_TECH);
+        for (int s = -1; s <= TXG_SRC_N; s++)
+            for (int m = 0; m < RADIO_MODES; m++)
+                for (int d = 0; d < 2; d++)
+                    for (int i = 0; i < n_probe; i++)
+                        bad += !same_but(s, probe[i], m, d, 0, none);
+        CHECK_EQ(bad, 0);
+    }
+    CHECK_EQ(none[0], 0);
+    CHECK_EQ(none[1], 0);
+}
+
 /* ---- it only refuses: whatever the rule now lets key, keyed before. Every
  * source (two with no number too), every mode, both modulators, at every
  * place the probes look; with each class, DSB, wide SSB, 630 m on and MOD
@@ -655,7 +823,8 @@ static void classes(void)
  * rule in one place, after the band plan and the class said yes (and
  * tools/test_tx_paths.py holds it there). So that this does not rest on
  * that place alone, the band plan and the class are asked apart as well
- * (tx_guard_freq, as it was): no yes without theirs */
+ * (tx_guard_freq_src; class_by_source holds it to the class check as it
+ * was): no yes without theirs */
 static void tell(int c, int v, int s, int m, int d, uint32_t hz, int was, int now)
 {
     printf("class %d variant %d src %d mode %d digital %d %lu Hz: was %d (%s), now %d (%s)\n", c, v, s, m, d,
@@ -691,7 +860,7 @@ static void only_refuses(void)
                             int was = look(s, probe[i], m, d, 1), now = look(s, probe[i], m, d, 0);
                             int fine = now == was || (was == TXG_OK && now >= TXG_SEG_VOICE && now <= TXG_SEG_CW);
 
-                            if (now == TXG_OK && tx_guard_freq(probe[i], m, d) != TXG_OK)
+                            if (now == TXG_OK && tx_guard_freq_src(s, probe[i], m, d) != TXG_OK)
                                 fine = 0;
                             total++;
                             tighter += was == TXG_OK && now != TXG_OK;
@@ -801,6 +970,8 @@ int main(void)
     sources();
     mod_input();
     classes();
+    tech_data_on_10m();
+    class_by_source();
     only_refuses();
     us_plan_only();
 #ifdef TX_SEG_NO_MOD_IN
