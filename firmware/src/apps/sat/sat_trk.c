@@ -10,6 +10,7 @@
 #include "kit_uplink.h"
 #include "log.h"
 #include "maiden.h"
+#include "ontime.h"
 #include "remote.h"
 #include "sat_list.h"
 #include "sat_look.h"
@@ -17,7 +18,6 @@
 #include "sat_tune.h"
 #include "sat_up.h"
 #include "settings.h"
-#include "timeset.h"
 #include "sd_paths.h"
 
 #define STACK      1024                 /* words: 4 kB. Measured (gcc -fstack-usage): the task
@@ -158,19 +158,11 @@ void sat_file_poll(void)
 
 /* --------------------------------------------------------- the task */
 
+/* UTC ms since 1970 by the one rule for what must be on time (rtos/ontime.h):
+ * the GPS's, else a PC's given over USB while fresh; -1 none */
 static int64_t utc_now(void)
 {
-    uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS, at;
-    int y, mo, d, hh, mm, ss;
-
-    if (!timeset_ok(&gps, now))
-        return -1;
-    do {                                /* the GPS task writes them: a steady copy */
-        at = gps.rmc_ms;
-        y = gps.year, mo = gps.month, d = gps.day;
-        hh = gps.hh, mm = gps.mm, ss = gps.ss;
-    } while (at != gps.rmc_ms);
-    return (sat_days_from_civil(y, mo, d) * 86400LL + hh * 3600 + mm * 60 + ss) * 1000LL + (int32_t)(now - at);
+    return ontime_unix_ms();
 }
 
 static int kit_mode_of(int m)

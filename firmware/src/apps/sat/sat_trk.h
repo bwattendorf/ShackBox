@@ -36,7 +36,7 @@ enum {
     SAT_ST_TOOBIG,                      /* a file past SAT_TLE_MAX / SAT_SATS_MAX, or not read */
     SAT_ST_NOSATS,                      /* no usable element set in it */
     SAT_ST_NOMEM,
-    SAT_ST_NOTIME,                      /* no UTC from the GPS */
+    SAT_ST_NOTIME,                      /* no UTC: none from the GPS, and no fresh one from the PC (rtos/ontime.h) */
     SAT_ST_NOPLACE,                     /* no fix and no grid */
     SAT_ST_OK,
 };

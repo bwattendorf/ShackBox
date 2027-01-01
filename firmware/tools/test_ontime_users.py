@@ -81,6 +81,9 @@ USERS = [
     ("JS8", "apps/js8/js8_app.c", "int32_t js8_utc_ms(void)", "ontime_day_ms()",
      ["app/js8_*.c", "apps/js8/*.c"], {},
      [("app/js8_ui.c", ["ontime_get(", "ONTIME_PC", "pc_old"])]),
+    ("the satellites", "apps/sat/sat_trk.c", "static int64_t utc_now(void)", "ontime_unix_ms()",
+     ["apps/sat/*.c"], {},
+     [("apps/sat/sat_ui.c", ["ontime_pc_words(", "ontime_old_words("])]),
 ]
 
 

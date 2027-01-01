@@ -3,6 +3,7 @@
 #include <string.h>
 #include "dig_ui.h"
 #include "kit_tune.h"
+#include "ontime_ui.h"
 #include "popup.h"
 #include "sat_list.h"
 #include "sat_sgp4.h"
@@ -306,7 +307,7 @@ static const char *state_text(int st, char *t, int size)
     case SAT_ST_TOOBIG:  lv_snprintf(t, size, tr(STR_SAT_TOO_LONG), SDP_SAT_TLE, SDP_SAT_SATS); return t;
     case SAT_ST_NOSATS:  lv_snprintf(t, size, tr(STR_SAT_NO_USABLE_SETS), SDP_SAT_TLE, SDP_SAT_SATS); return t;
     case SAT_ST_NOMEM:   return tr(STR_SAT_NOT_ENOUGH_MEMORY_CLOSE);
-    case SAT_ST_NOTIME:  return tr(STR_SAT_NO_UTC_YET_PASSES);
+    case SAT_ST_NOTIME:  return ontime_old_words(t, size) ? t : tr(STR_SAT_NO_UTC_YET_PASSES);  /* the PC's too old: that */
     case SAT_ST_NOPLACE: return tr(STR_SAT_NO_GPS_FIX_AND);
     default:             return "";
     }
@@ -480,8 +481,16 @@ void sat_ui_update(void)
             lv_snprintf(t, sizeof t, tr(STR_SAT_TRACK_RECEIVER_SET_TO), f);
             n = t;
         }
-        if (s.state == SAT_ST_OK && !n[0] && s.from_grid)
-            n = tr(STR_SAT_PLACE_FROM_THE_GRID);
+        if (s.state == SAT_ST_OK && !n[0]) {
+            /* the place from the grid; the passes by the PC's time and not the
+             * GPS's (no fix then, so both): said, with its age */
+            char pc[40];
+            int by_pc = ontime_pc_words(pc, sizeof pc, 0);
+
+            lv_snprintf(w, sizeof w, "%s%s%s", s.from_grid ? tr(STR_SAT_PLACE_FROM_THE_GRID) : "",
+                        s.from_grid && by_pc ? "; " : "", pc);
+            n = w;
+        }
         if (s.state == SAT_ST_OK && !n[0] && s.searched < s.loaded) {
             lv_snprintf(t, sizeof t, tr(STR_SAT_SEARCHING_OF), s.searched, s.loaded);
             n = t;
