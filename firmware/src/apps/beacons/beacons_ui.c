@@ -19,9 +19,14 @@
 #define LEFT   6
 #define RIGHT  (DIG_UI_KEYS_X - 6)
 
+/* the table's columns: a cell clips what is wider than its column, so the
+ * place's is as wide as the list's longest ("United Nations, New York",
+ * 162 px) and a space more, all there is between the call sign and the
+ * distance (#201). tools/test_beacons_fit.py measures every call sign and
+ * place of the list against these, with the cells' font */
 enum { C_BAND, C_CALL, C_QTH, C_DIST, C_BRG, COLS };
-static const int col_x[COLS] = { LEFT, LEFT + 48, LEFT + 116, LEFT + 280, LEFT + 340 };
-static const int col_w[COLS] = { 44, 64, 150, 56, 54 };
+static const int col_x[COLS] = { LEFT, LEFT + 48, LEFT + 112, LEFT + 280, LEFT + 340 };
+static const int col_w[COLS] = { 44, 64, 168, 56, 54 };
 static const uint16_t col_head[COLS] = {
     STR_BEACONS_BAND, STR_BEACONS_ONNOW, STR_BEACONS_QTH, STR_BEACONS_DIST, STR_BEACONS_BRG,
 };

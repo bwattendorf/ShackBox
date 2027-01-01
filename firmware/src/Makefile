@@ -1887,6 +1887,7 @@ test:
 	rt "test_web_gz.py" python3 ../tools/test_web_gz.py; \
 	rt "test_web_links.py" python3 ../tools/test_web_links.py; \
 	rt "test_layout_fonts.py" python3 ../tools/test_layout_fonts.py; \
+	rt "test_beacons_fit.py" python3 ../tools/test_beacons_fit.py; \
 	rt "test_cmd_table.py" python3 ../tools/test_cmd_table.py; \
 	rt "test_multi_live.py" python3 ../tools/test_multi_live.py; \
 	rt "test_relink.py" python3 ../tools/test_relink.py; \
