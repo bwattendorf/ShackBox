@@ -121,7 +121,9 @@
                                          * receive-only mark), written by a CHIRP import; private */
 #define MEM_OLD_FILE    "MEMORY.OLD"    /* chirp_file.c: MEMORY.CSV as it was before an import, private */
 #define MEMEXT_OLD_FILE "MEMEXT.OLD"    /* chirp_file.c: MEMEXT.CSV as it was before an import, private */
-#define SCAN_FILE       "SCANNER.CSV"   /* scanner_file.c: SCAN > SCANNER's channel list, read only, private */
+#define SCAN_FILE       "SCANNER.CSV"   /* scanner_file.c: SCAN > SCANNER's channel list, private; its ADD key adds a line */
+#define SCAN_FILE_TMP   "SCANNER.TMP"   /* ... the list with the line added, renamed once whole (csv_edit.h) */
+#define SCAN_FILE_OLD   "SCANNER.OLD"   /* ... the list before it */
 #define TRUNK_FILE      "TRUNK.CSV"     /* P25TRUNK.BIN (apps/p25trunk): the P25 trunk follower's control channels, talk groups and names; read only, private */
 #define SCAN_LOG        "SCANLOG.CSV"   /* scanner_log.c: what the scanner heard, private */
 #define SCAN_LOG_OLD    "SCANLOG1.CSV"  /* ... its older part */
