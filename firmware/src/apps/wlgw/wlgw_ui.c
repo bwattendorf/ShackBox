@@ -294,15 +294,32 @@ static void on_key(lv_event_t *e)
     u.dirty = 1;
 }
 
-static void on_return(lv_event_t *e)
+int wlgw_ui_back(void)
 {
-    (void)e;
+    if (u.kbd_panel) {                  /* the key's keyboard: nothing taken */
+        if (u.kbd_ta)
+            lv_textarea_set_text(u.kbd_ta, "");     /* LVGL's copy of it gone */
+        close_kbd();
+        u.dirty = 1;
+        return 1;
+    }
     if (u.view != V_LIST) {
         u.view = V_LIST;
         u.dirty = 1;
-        return;
+        return 1;
     }
-    if (u.exit)
+    return 0;
+}
+
+const char *wlgw_ui_page_name(void)
+{
+    return u.built && u.view == V_SETUP ? "WLGW SETUP" : "WLGW";
+}
+
+static void on_return(lv_event_t *e)
+{
+    (void)e;
+    if (!wlgw_ui_back() && u.exit)
         u.exit();
 }
 

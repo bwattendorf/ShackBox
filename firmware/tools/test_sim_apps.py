@@ -12,6 +12,9 @@ script, sim/scripts/app_NAME.txt, whose every line must be understood and
 whose shots must not be blank. An app with no script fails, as one that is
 not built. --san: the AddressSanitizer build (make -C src sim SAN=1), each
 report a failed check. Prints "test_sim_apps: N checks, M failed".
+
+An app with a SETUP view (SETUP_KEY) is opened on it by its own key: EXIT
+there closes the view and the app stays, as its return key does.
 """
 import argparse
 import os
@@ -43,6 +46,11 @@ VIEWS = {
         ("SET", "ui touch 368 61\nwait 300\n"),
     ],
 }
+
+
+# The apps with a SETUP view: the touch on the key that opens it. EXIT there
+# closes the view first (WL GW's left the app, 2027-01-01).
+SETUP_KEY = {"DXC": "442 209", "MESHCORE": "442 209", "WLGW": "442 209"}
 
 
 # pictures whose names stand where the stations are, so may touch: only their
@@ -159,6 +167,34 @@ def views(app, sims, out, san):
         sanitizer(err, app)
 
 
+def run_lines(app, tag, lines, args, sims, out, san):
+    """@lines as a script in @app's simulator (its output kept as APP_TAG.err): what it said"""
+    p = pathlib.Path(out) / ("%s_%s.txt" % (app, tag))
+    p.write_text(lines)
+    rc, text = run(str(sims / (app + "-sim")), out, p, args)
+    pathlib.Path(out, "%s_%s.err" % (app, tag)).write_text(text)
+    ok(rc == 0, "%s %s: status %s (%s_%s.err)" % (app, tag, rc, app, tag))
+    if san:
+        sanitizer(text, app)
+    return text
+
+
+def exits(text):
+    return len(re.findall(r"^app EXIT:", text, re.M))
+
+
+def setup_exit(app, sims, out, san):
+    """@app's SETUP view, opened by its own key: EXIT closes it and the app stays (APP_byhand.png: the view)"""
+    if not (sims / (app + "-sim")).exists():
+        return                          # one() said so
+    text = run_lines(app, "byhand", "wait 5000\nui touch %s\nwait 500\nui page\nshot %s_byhand.png\nui key EXIT\nwait 1500\n"
+                     "ui page\n" % (SETUP_KEY[app], app), [], sims, out, san)
+    shots(out, [app + "_byhand.png"], app)
+    said = re.findall(r"^page (.*)$", text, re.M)
+    ok(said == [app + " SETUP", app], "%s: its key opens its SETUP, and EXIT there closes the view: %s" % (app, said))
+    ok(exits(text) == 0, "%s: EXIT on its SETUP does not leave the app" % app)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--san", action="store_true")
@@ -175,7 +211,10 @@ def main():
             one(app, sims, out, args.san)
             if app in VIEWS:
                 views(app, sims, out, args.san)
+            if app in SETUP_KEY:
+                setup_exit(app, sims, out, args.san)
     ok(set(VIEWS) <= set(apps), "VIEWS names only apps there are: %s" % ", ".join(VIEWS))
+    ok(set(SETUP_KEY) <= set(apps), "SETUP_KEY names only apps there are: %s" % ", ".join(SETUP_KEY))
     print("shots and logs in %s" % out)
     print("test_sim_apps: %d checks, %d failed" % (pages.checks, pages.failed))
     return 1 if pages.failed else 0

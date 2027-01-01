@@ -22,6 +22,7 @@ static const struct kit_page page = {
     .build = wlgw_ui_build,
     .update = wlgw_ui_update,
     .closed = wlgw_ui_closed,
+    .back = wlgw_ui_back,
 };
 
 /* the list out of a Winlink message: WINLINK.BIN's (its LIST key), where the
@@ -57,6 +58,7 @@ const struct app_def app_def = {
     .switching_off = kit_wifi_off,
     .card_busy = busy,
     .keep_tune = 1,
+    .page_name = wlgw_ui_page_name,
     .shell = &kit_page_shell,
     .page = &page,
     .station = &kit_station,            /* the station page, from a call touched */

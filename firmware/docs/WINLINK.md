@@ -82,6 +82,10 @@ bearing; the lines above say where from and the list's age.
 | IMPORT | `\SHACKBOX\CONFIG\WLGW.JSN` read (below) |
 | SETUP | KEY (your API key, typed masked), AUTO ON/OFF, the hours between (12 h to 30 days), FORGET (the key removed) |
 
+EXIT goes a step back, as the page's return key does: the key's keyboard
+closed (what was typed is not kept), then SETUP back to the list, then out
+of the app.
+
 The list is kept on the card as `\SHACKBOX\CONFIG\WLGW.BIN` (the
 library's SBXWLGW1 format; Bruce, 2026-12-18: caching it is allowed). A
 new list replaces it only when it was read whole (written as `WLGW.TMP`
