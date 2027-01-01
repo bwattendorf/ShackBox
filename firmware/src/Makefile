@@ -1848,6 +1848,7 @@ test:
 	rt test_make_release python3 ../tools/test_make_release.py; \
 	rt test_eeprom_backup python3 ../tools/test_eeprom_backup.py; \
 	rt test_ic705_update python3 ../tools/test_ic705_update.py; \
+	rt test_ic705_time python3 ../tools/test_ic705_time.py; \
 	rt test_update_keys python3 ../tools/test_update_keys.py; \
 	rt test_upd_start python3 ../tools/test_upd_start.py; \
 	rt test_leave_feeds python3 ../tools/test_leave_feeds.py; \

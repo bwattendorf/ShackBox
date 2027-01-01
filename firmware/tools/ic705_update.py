@@ -26,11 +26,26 @@ when it is. Without a computer it starts APP.BIN.
                                                           parts), saved as LOG.TXT here
     python3 tools/ic705_update.py --get LOGS/SCANLOG.CSV --out scan.csv
                                                           FOLDER/NAME of the card layout
+    python3 tools/ic705_update.py --time                  this PC's UTC to the radio: FT8, JS8,
+                                                          WSPR, satellites and POTA while the
+                                                          GPS has no time (below)
 
 --get checks the size and the CRC-32 the radio sends and writes the file
 only if both are right (never a part of one). The radio never sends
 WIFI.TXT, and over Wi-Fi only the log (LOG.TXT, LOG1.TXT..LOG3.TXT): other
 files over the USB cable. Not while transmitting.
+
+--time gives the radio this PC's clock, as UTC, for when its GPS has no
+fix (indoors): the radio's "time set", then "time use" with the round
+trip measured here, so that the radio knows how far off its time may be
+(half the round trip). A round trip over 400 ms is not used: it is tried
+5 times, then nothing is set. Over the USB cable only, with APP.BIN or an
+app running (not the boot stage's remote mode). The radio runs FT8, JS8,
+WSPR, the satellites and POTA on it for 2 hours, and only while its GPS
+has no time; it forgets it at power-off, at a restart, and when an app is
+started or left: send it again then. It is only as right as this PC's
+clock: have the PC set its clock from the Internet first. --time-check
+shows the radio's time beside this PC's clock and changes nothing.
 
 Over Wi-Fi, to APP.BIN's command line on TCP port 7050 (the radio's
 address is on its WLAN Set page):
@@ -75,7 +90,9 @@ port next to it when SET > Function > CI-V USB is ON (docs/CIV.md), unless
 (ic705_emu.py --usb 4520). Needs pyserial (pip install pyserial).
 """
 import argparse
+import calendar
 import hashlib
+import math
 import os
 import re
 import random
@@ -754,6 +771,109 @@ def load(r, spec):
         sys.exit(1)
 
 
+# --time: the radio's "time set" and "time use" (src/rtos/ontime.h;
+# tools/test_ic705_time.py checks these against it)
+TIME_RT_MAX_MS = 400                    # ONTIME_RT_MAX_MS: the radio refuses a slower round trip too
+TIME_GOOD_MIN = 120                     # ONTIME_PC_MS: the slots run on it this long
+TIME_TRIES = 5
+TIME_RE = re.compile(r"time: (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d{3}) UTC, from the (GPS|PC)")
+
+
+def utc_edge(clock):
+    """The PC's UTC just as its clock steps (an older Python on Windows:
+    every 1 to 16 ms), and the steady counter then: (UTC s, counter s)."""
+    a = clock.time()
+    for _ in range(1000000):
+        b = clock.time()
+        if b != a:
+            return b, clock.perf_counter()
+    return a, clock.perf_counter()      # a clock that stands still: as it is
+
+
+def utc_text(ms):
+    t = time.gmtime(ms // 1000)
+    return "%04d-%02d-%02d %02d:%02d:%02d.%03d" % (t.tm_year, t.tm_mon, t.tm_mday,
+                                                   t.tm_hour, t.tm_min, t.tm_sec, ms % 1000)
+
+
+def time_ask(r, line_of, clock=time, timeout=3.0):
+    """One timed question: @line_of(UTC ms) is the line, made from the PC's
+    UTC as it goes out. The round trip ends when the answer's first line is
+    in: the radio ran the line at some moment in between. Returns (UTC ms,
+    the round trip in s, the answer's lines)."""
+    if r.s.in_waiting:
+        r.s.read(r.s.in_waiting)        # from before the question: not its answer
+    buf, rt = b"", None
+    utc, t0 = utc_edge(clock)
+    ms = int(utc * 1000)
+    r.s.write(line_of(ms).encode() + b"\r")
+    r.s.flush()
+    while rt is None:
+        # what is there, else the next byte as it comes: until()'s read of
+        # 256 waits its 0.2 s out for more, and that would be the round trip
+        buf += r.s.read(max(1, r.s.in_waiting))
+        now = clock.perf_counter()
+        if buf.count(b"\n") >= 2:       # the echo's line, then the answer's first
+            rt = now - t0
+        elif now - t0 > timeout:
+            raise TimeoutError("no answer from the radio (got %r)" % buf[-200:])
+    r.buf = buf
+    out = r.until(PROMPT)[:-len(PROMPT)].decode(errors="replace").replace("\r", "")
+    return ms, rt, [line for line in out.split("\n")[1:] if line.strip()]
+
+
+def no_time_command(said):
+    if said and said[0].startswith("unknown command"):
+        sys.exit("the program running on the radio has no \"time\" command: start APP.BIN first "
+                 "(not the boot stage's remote mode), with a ShackBox that has it")
+
+
+def check_time(r, clock=time):
+    """--time-check: the radio's time for the slots beside this PC's clock;
+    nothing is changed. Its distance in ms (radio less PC), None: no time."""
+    ms, rt, said = time_ask(r, lambda ms: "time", clock)
+    no_time_command(said)
+    for line in said:
+        print(line)
+    m = TIME_RE.match(said[0]) if said else None
+    if not m:
+        return None
+    y, mo, d, hh, mm, ss, frac = (int(x) for x in m.groups()[:7])
+    off = calendar.timegm((y, mo, d, hh, mm, ss)) * 1000 + frac - (ms + rt * 500)
+    print("the radio's time (the %s's) is %+d ms from this PC's clock, give or take %d ms"
+          % (m.group(8), round(off), math.ceil(rt * 500) + 1))
+    return off
+
+
+def send_time(r, clock=time):
+    """--time: the PC's UTC to the radio ("time set": held there, not used),
+    then the round trip measured for it ("time use": in use, and the radio
+    knows how far off it may be). Too slow a round trip: not put to use."""
+    slow = []
+    for _ in range(TIME_TRIES):
+        ms, rt, said = time_ask(r, lambda ms: "time set " + utc_text(ms), clock)
+        no_time_command(said)
+        if not said or not said[0].startswith("time: held, "):
+            sys.exit("--time: the radio did not take it: " + (said[0].strip() if said else "no answer"))
+        rt_ms = max(1, math.ceil(rt * 1000))
+        if rt_ms <= TIME_RT_MAX_MS:
+            break
+        slow.append(rt_ms)
+    else:
+        sys.exit("--time: nothing set: the radio answered too slowly for a time right to 0.2 s "
+                 "(round trips of %s ms; %d at most). What the radio had is as it was"
+                 % (", ".join(str(x) for x in slow), TIME_RT_MAX_MS))
+    print("time: sent %s UTC, round trip %d ms" % (utc_text(ms), rt_ms))
+    said = r.command("time use %d" % rt_ms)
+    print(said, end="")
+    if not said.startswith("time use: ok"):
+        sys.exit("--time: the radio did not put it to use")
+    check_time(r, clock)
+    print("The radio runs FT8, JS8, WSPR, the satellites and POTA on it for %d minutes, and only "
+          "while its GPS has no time.\nIt is as right as this PC's clock. Power-off, a restart, "
+          "starting or leaving an app: send it again." % TIME_GOOD_MIN)
+
+
 def last_words(r, cmd):
     """Send @cmd, after which the port goes away, and print what came back
     before it did; True if it was refused ("error: ...", the radio
@@ -847,7 +967,17 @@ def args():
                     help="copy NAME off the card (\\IC-705\\NAME, or FOLDER/NAME: LOGS, POTA, ...), "
                     "its size and CRC checked: --get LOG.TXT for the log")
     ap.add_argument("--out", metavar="FILE", help="where --get saves (one --get); else NAME here")
+    ap.add_argument("--time", action="store_true",
+                    help="give the radio this PC's UTC, for FT8, JS8, WSPR, satellites and POTA "
+                    "while its GPS has no time (USB cable only; APP.BIN or an app running)")
+    ap.add_argument("--time-check", action="store_true",
+                    help="show the radio's time beside this PC's clock; changes nothing")
     a = ap.parse_args()
+    if a.time and a.host:
+        ap.error("--time goes over the USB cable only (the radio refuses it on the network)")
+    if a.time and (a.restart or a.run or a.boot):
+        ap.error("--time with --restart, --run or --boot: the radio forgets the time when it "
+                 "starts again; send it afterwards")
     if a.out and len(a.get) != 1:
         ap.error("--out goes with one --get")
     if a.card and a.files:
@@ -896,6 +1026,10 @@ def run(a):
         print(r.command("ls"), end="")
     for name in a.get:
         get(r, name, a.out, a.timeout)
+    if getattr(a, "time", False):
+        send_time(r)
+    elif getattr(a, "time_check", False):
+        check_time(r)
     for line in a.cmd:
         print(r.command(line, timeout=a.timeout), end="")
     if a.go:
