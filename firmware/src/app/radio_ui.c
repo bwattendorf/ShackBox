@@ -2627,7 +2627,11 @@ static void get(int bind, struct ui_value *v)
             int r = rit_now(), a = r < 0 ? -r : r;
             uint16_t f = !txfreq_dtx() ? STR_RADIO_RIT : !rit_on_now() ? STR_RADIO_DTX : STR_RADIO_RIT_DTX;
 
-            lv_snprintf(text, sizeof text, tr_id(f), r < 0 ? '-' : '+', a / 1000, a % 1000 / 10);
+            if (split_place_text()[0])  /* beside DUP / SPLIT no room for the words: "d+0.02" (#269) */
+                lv_snprintf(text, sizeof text, "%s%s%c%d.%02d", rit_on_now() ? "R" : "", txfreq_dtx() ? "d" : "",
+                            r < 0 ? '-' : '+', a / 1000, a % 1000 / 10);
+            else
+                lv_snprintf(text, sizeof text, tr_id(f), r < 0 ? '-' : '+', a / 1000, a % 1000 / 10);
             v->text = text;
         }
         break;

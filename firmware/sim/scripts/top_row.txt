@@ -1,0 +1,15 @@
+# DUP- with RIT on: both on the top row, apart (issue #269); RIT alone in its
+# long form. Checked by tools/test_sim_top_row.py.
+radio 146940000 FM
+wait 1200
+ui key RIT/dTX
+wait 600
+shot rit.png
+# FUNCTION > DUP: SIMPLEX -> DUP-
+ui key FUNCTION
+wait 600
+ui touch 240 160
+wait 500
+ui key EXIT
+wait 900
+shot rit_dup.png
