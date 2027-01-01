@@ -4,6 +4,47 @@ Branch `cloud/menu-folders` from master `cf86802f` (v1.0.0-rc.3.4). Built
 by a cloud session from Bruce's phone chat: host tests and the PC simulator
 only. **Not built for ARM (no toolchain here) and not on a radio.**
 
+## For the laptop session: the steps, in order
+
+Bruce asked for these on 2027-01-01 (his prompt points here). Commit and
+push as you go. CLAUDE.md's rules hold throughout; nothing here keys the
+radio.
+
+1. Review the five code commits (`d27aec9d` to `923cd442`), then merge
+   `cloud/menu-folders` into the branch the next test build comes from.
+   Not master, no release and no online update until Bruce says so. A
+   conflict is likeliest in `app/menu_nav.c`, `app/menu_ui.c`,
+   `tests/test_menu_nav.c` and the language files: keep both sides, then
+   run `python3 tools/lang.py gen` (in `firmware/`) and
+   `python3 tools/manual_render.py` (repo root) again. No settings byte
+   was added.
+2. Add the item to the Ideas list in CLAUDE.md, to the site's workbench
+   (In progress) and as a GitHub issue, as CLAUDE.md says for every idea.
+   A cloud session touches neither CLAUDE.md nor the workbench.
+3. Build for ARM with the host tests (`python3 build.py --test` in
+   `firmware/`). Report the RAM left against the 32,768 floor and the
+   stack check. Run `tools/test_sdk.py` and `tools/test_site_update.py`
+   (repo root), which could not run here, and the simulator's tests
+   (`firmware/tools/test_sim_*.py`; `call_alert` and `qso` fail on master
+   too).
+4. Build every card app again: the kit changed, and MORSE, MESHCORE, WLGW
+   and DXC must be the new files for App Settings to open them on their
+   settings. Put them on the card with the build.
+5. On the radio, receive only, Transmit OFF: the radio checklist below,
+   item by item, each passed or failed.
+6. The nightly self-test: make the changes listed below, run all of it,
+   report the counts.
+7. Whatever is broken: retested once on its own, then a "Fix:" item and a
+   test that fails without the fix, as CLAUDE.md says.
+8. Once it has passed on the radio: the workbench item to Added;
+   `build/site/manual/index.html` moved to `site/manual/`; pictures of
+   MENU and a folder from the radio for `site/index.html`; a line in the
+   manual's "New in this release" and in the release notes.
+9. Report to Bruce, a line each: merged (into which branch), the ARM
+   build and RAM, the apps, the checklist item by item, the self-test's
+   counts, what broke, and the questions for him. Ask him about "Changed
+   on purpose" below too: he has not confirmed that list.
+
 ## What Bruce asked (2027-01-01)
 
 > I need you to go thru and clean up the menus so everything is not
