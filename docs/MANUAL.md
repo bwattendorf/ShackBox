@@ -1720,6 +1720,25 @@ worked out from how far the voltage falls under load. A worn battery has more
 than a new one. ShackBox gives no limit for good or bad: compare it with your
 own earlier readings. **PC-tested only, radio check pending**.
 
+#### SET > Hotspot Passwords
+
+The DMR networks' passwords in one place (new in update 10; tested on the
+computer, radio check pending). There is a line each for BrandMeister, TGIF
+and one other DMR server, with three keys:
+
+- **SERVER**: the network's server. BrandMeister starts at the United States'
+  server; type your own country's if it is another.
+- **PASSWORD**: the network's *hotspot* password (at BrandMeister the one
+  under Hotspot Security in SelfCare), not your login's. It is shown as
+  stars; SHOW lets you see what you type. 4 to 23 characters.
+- **USE**: sets MENU > DV GW to DMR and this server. Nothing is linked until
+  you touch LINK there.
+
+Each password is kept for its own server in `\SHACKBOX\CONFIG\HOTSPOT.TXT` on
+the SD card, as plain text, and is never sent to another server. The file's
+other lines stay as they are. EchoLink and AllStar keep theirs in NET VOICE:
+the key at the bottom opens it.
+
 #### SET > System Check
 
 A line for each part of the radio, with a coloured mark: green, it answers;

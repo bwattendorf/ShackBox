@@ -8,9 +8,16 @@
 #include "log.h"
 #include "remote.h"
 #include "sd_paths.h"
+#include "errors.h"
 #include "hs_card.h"
 #include "nt_core.h"
 #include "refl_list.h"
+
+/* a password to be written (hs_card_pass_put) */
+static struct {
+    char host[sizeof ((struct nt_pass *)0)->host], pass[sizeof ((struct nt_pass *)0)->pass];
+    volatile int state;
+} put;
 
 enum { HCF_NONE, HCF_READING, HCF_DONE };
 
@@ -76,6 +83,31 @@ const char *hs_card_dmr_plain(void)
     return state == HCF_DONE && dmr_pass ? nt_pass_for(dmr_pass, dmr_pass_n, "") : 0;
 }
 
+const char *hs_card_dmr_host(const char *word)
+{
+    for (int i = 0; state == HCF_DONE && dmr_pass && i < dmr_pass_n; i++)
+        for (const char *t = dmr_pass[i].host; *t; t++)
+            if (!strncmp(t, word, strlen(word)))
+                return dmr_pass[i].host;
+    return 0;
+}
+
+int hs_card_pass_put(const char *host, const char *pass)
+{
+    if (put.state == HCP_BUSY || !host[0] || strlen(host) >= sizeof put.host || strlen(pass) >= sizeof put.pass)
+        return -1;
+    memcpy(put.host, host, strlen(host) + 1);
+    memcpy(put.pass, pass, strlen(pass) + 1);
+    BARRIER();
+    put.state = HCP_BUSY;
+    return 0;
+}
+
+int hs_card_pass_state(void)
+{
+    return put.state;
+}
+
 const struct hs_xnet *hs_card_nets(void)
 {
     return state == HCF_DONE ? nets : 0;
@@ -134,11 +166,90 @@ static char *load(uint32_t dir, const char *name, uint32_t max)
     return load_big(dir, name, max, 0);
 }
 
+#define PUT_DATE 0x5B87                 /* 2025-12-07: no clock here (as cfg_file.c) */
+
+/* HOTSPOT.TXT read, put.host's line changed, written: 0, or -1 with the
+ * file as it was. The new list takes the place of the old one, which the
+ * hotspot's task may be reading this moment: kept until the next save. */
+static int put_pass(void)
+{
+    static struct nt_pass *old;
+    struct nt_pass *fresh = 0, *was;
+    char *in = 0, *out = 0;
+    const char *got;
+    uint32_t dir, cluster, size;
+    int n = 0, len = -1, k = 0, r = -1;
+
+    if ((!ic705_dir && card_open()) || !ic705_dir || sdp_new_dir(SDP_CONFIG, &dir))
+        return -1;
+    r = fat_find_in(dir, HOTSPOT_FILE, 0, &cluster, &size);
+    if (r && r != E_NOFILE)
+        return -1;
+    if (!r) {                           /* there: read whole, or left alone */
+        if (!(in = load(dir, HOTSPOT_FILE, HOTSPOT_TXT_MAX)))
+            return -1;
+        n = (int)size;
+    }
+    r = -1;
+    if (heap_room(HOTSPOT_TXT_MAX + 4) && (out = pvPortMalloc(HOTSPOT_TXT_MAX + 4)) != 0 &&
+        heap_room(NT_PASS_MAX * sizeof *fresh) && (fresh = pvPortMalloc(NT_PASS_MAX * sizeof *fresh)) != 0)
+        len = nt_card_pass_put(in ? in : "", n, put.host, put.pass, out, HOTSPOT_TXT_MAX + 1);
+    if (len >= 0) {
+        k = nt_card_pass(out, len, fresh, NT_PASS_MAX);
+        got = nt_pass_for(fresh, k, put.host);
+        /* (past NT_PASS_MAX servers it would never be read: not written) */
+        if (got && !strcmp(got, put.pass))
+            r = fat_done(fat_write(dir, HOTSPOT_FILE, (const uint8_t *)out, (uint32_t)len, PUT_DATE, 0));
+    }
+    if (in) {
+        memset(in, 0, (unsigned)n);
+        vPortFree(in);
+    }
+    if (out) {
+        memset(out, 0, HOTSPOT_TXT_MAX + 4);
+        vPortFree(out);
+    }
+    if (r) {
+        if (fresh) {
+            memset(fresh, 0, NT_PASS_MAX * sizeof *fresh);
+            vPortFree(fresh);
+        }
+        return -1;
+    }
+    was = dmr_pass;
+    taskENTER_CRITICAL();
+    dmr_pass_n = 0;
+    BARRIER();
+    dmr_pass = fresh;
+    dmr_pass_n = k;
+    taskEXIT_CRITICAL();
+    if (old) {
+        memset(old, 0, NT_PASS_MAX * sizeof *old);
+        vPortFree(old);
+    }
+    old = was;
+    return 0;
+}
+
 void hs_card_poll(void)
 {
     uint32_t dir, rdir;
     char *text;
 
+    if (put.state == HCP_BUSY && state != HCF_READING) {
+        int r;
+
+        if (state == HCF_NONE) {        /* the card's first read before it */
+            state = HCF_READING;
+        } else {
+            r = put_pass();
+            memset(put.pass, 0, sizeof put.pass);
+            LOGI("%s: a DMR password %s", HOTSPOT_FILE, r ? "not saved" : "saved");
+            BARRIER();
+            put.state = r ? HCP_FAILED : HCP_SAVED;
+            return;
+        }
+    }
     if (state != HCF_READING)
         return;
     if ((ic705_dir || !card_open()) && ic705_dir && !sdp_new_dir(SDP_CONFIG, &dir)) {

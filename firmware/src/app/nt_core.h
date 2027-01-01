@@ -103,5 +103,11 @@ struct nt_pass {
 #define NT_PASS_MAX 8
 int nt_card_pass(const char *text, int n, struct nt_pass *out, int max);
 const char *nt_pass_for(const struct nt_pass *t, int n, const char *host);
+/* HOTSPOT.TXT's text @in (@n bytes) into @out (@size with the NUL) with
+ * @host's password @pass ("" takes its line out): its length, or -1, @out
+ * empty, when it does not fit or @host or @pass could not be read back.
+ * Every other line stays as it is, byte for byte; @host's own lines become
+ * one, where the first was, or a new last line. */
+int nt_card_pass_put(const char *in, int n, const char *host, const char *pass, char *out, int size);
 
 #endif

@@ -1,0 +1,29 @@
+# SET > Hotspot Passwords (#267): a password typed for BrandMeister goes to
+# HOTSPOT.TXT on its server's own line; USE sets DV GW. Checked by
+# tools/test_sim_hotspot_pass.py.
+radio 146940000 FM
+wait 800
+ui open HOTSPOT PASSWORDS
+wait 1500
+shot empty.png
+# PASSWORD of BrandMeister: q w e r t, ENT
+ui touch 368 70
+wait 800
+ui touch 39 144
+wait 300
+ui touch 84 144
+wait 300
+ui touch 129 144
+wait 300
+ui touch 174 144
+wait 300
+ui touch 220 144
+wait 300
+shot typed.png
+ui touch 331 249
+wait 1500
+shot saved.png
+wait 3000
+ui touch 442 70
+wait 4000
+shot used.png

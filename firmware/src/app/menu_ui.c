@@ -55,6 +55,7 @@
 #include "tone_ui.h"
 #include "txeq_ui.h"
 #include "xvert_ui.h"
+#include "hsp_ui.h"
 #include "filter_ui.h"
 #include "voice_ui.h"
 #include "audio_ui.h"
@@ -1765,6 +1766,17 @@ static void build_xvert(void)
 {
     pg.root = frame(0, tr(STR_XVERT_TITLE));
     xvert_ui_build(pg.root, BAR_H, go_back);          /* its return: back to FUNCTION */
+}
+
+static void to_net_voice(void)
+{
+    want(P_NETVOICE);
+}
+
+static void build_hspass(void)
+{
+    pg.root = frame(0, tr(STR_MENU_HOTSPOT_PASS));
+    hsp_ui_build(pg.root, BAR_H, go_back, to_net_voice);
 }
 
 static void build_filters(void)
@@ -4509,6 +4521,8 @@ void menu_ui_update(int dv)
             txeq_ui_closed();
         if (pg.at == P_XVERT)
             xvert_ui_closed();
+        if (pg.at == P_HSPASS)
+            hsp_ui_closed();
         if (pg.at == P_VOICE)
             voice_ui_closed();
         if (pg.at == P_MEM)
@@ -4644,6 +4658,8 @@ void menu_ui_update(int dv)
                 build_txeq();
             else if (pg.at == P_XVERT)
                 build_xvert();
+            else if (pg.at == P_HSPASS)
+                build_hspass();
             else if (pg.at == P_VOICE)
                 build_voice();
             else if (pg.at == P_MEM)
@@ -4776,6 +4792,8 @@ void menu_ui_update(int dv)
         txeq_ui_update();
     if (pg.at == P_XVERT)
         xvert_ui_update();
+    if (pg.at == P_HSPASS)
+        hsp_ui_update();
     if (pg.at == P_VOICE)
         voice_ui_update();
     if (pg.at == P_MEM)

@@ -340,6 +340,15 @@ enum str_id {
     STR_MENU_ED_FULL,
     STR_MENU_ED_RESET_ASK,
     STR_MENU_ED_SAVED,
+    STR_NAV_SET_HOTSPOT_PASS,
+    STR_MENU_HOTSPOT_PASS,
+    STR_HSP_SERVER,
+    STR_HSP_PASSWORD,
+    STR_HSP_NONE,
+    STR_HSP_SERVER_FIRST,
+    STR_HSP_NOT_SAVED,
+    STR_HSP_USED,
+    STR_HSP_HINT,
     STR_MENU_ED_NOT_SAVED,
     STR_MENU_ED_NAME,
     STR_MENU_ED_ADD,
@@ -4360,7 +4369,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3025
+#define STR_N_BASE 3034
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4698,6 +4707,15 @@ enum str_id {
 #define STR_MENU_ED_FULL_EN "Too many new names: 48 at most"
 #define STR_MENU_ED_RESET_ASK_EN "Put every icon and name back as it came?"
 #define STR_MENU_ED_SAVED_EN "Menu saved"
+#define STR_NAV_SET_HOTSPOT_PASS_EN "Hotspot Passwords"
+#define STR_MENU_HOTSPOT_PASS_EN "HOTSPOT PASSWORDS"
+#define STR_HSP_SERVER_EN "SERVER"
+#define STR_HSP_PASSWORD_EN "PASSWORD"
+#define STR_HSP_NONE_EN "no password"
+#define STR_HSP_SERVER_FIRST_EN "Enter the SERVER first"
+#define STR_HSP_NOT_SAVED_EN "Not saved: check the SD card"
+#define STR_HSP_USED_EN "DV GW uses it at the next LINK"
+#define STR_HSP_HINT_EN "The hotspot password, not your login's"
 #define STR_MENU_ED_NOT_SAVED_EN "Not saved: check the SD card.\nThis menu lasts until power off"
 #define STR_MENU_ED_NAME_EN "New name, 10 letters at most (empty: its own name)"
 #define STR_MENU_ED_ADD_EN "Put here: touch one"
@@ -9050,6 +9068,15 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_ED_FULL",
     "MENU_ED_RESET_ASK",
     "MENU_ED_SAVED",
+    "NAV_SET_HOTSPOT_PASS",
+    "MENU_HOTSPOT_PASS",
+    "HSP_SERVER",
+    "HSP_PASSWORD",
+    "HSP_NONE",
+    "HSP_SERVER_FIRST",
+    "HSP_NOT_SAVED",
+    "HSP_USED",
+    "HSP_HINT",
     "MENU_ED_NOT_SAVED",
     "MENU_ED_NAME",
     "MENU_ED_ADD",

@@ -41,4 +41,13 @@ int hs_card_refl_big(void);
 /* 1 once the files are read (or found missing) */
 int hs_card_done(void);
 
+/* a server HOTSPOT.TXT has a password for with @word in its name; 0 none */
+const char *hs_card_dmr_host(const char *word);
+/* the GUI task: @host's DMR password into HOTSPOT.TXT (nt_core.h
+ * nt_card_pass_put), the remote task writes it at its turn and it is used
+ * from the next login on. 0 asked for, -1 not (one is being saved, too long) */
+enum { HCP_NONE, HCP_BUSY, HCP_SAVED, HCP_FAILED };
+int hs_card_pass_put(const char *host, const char *pass);
+int hs_card_pass_state(void);
+
 #endif

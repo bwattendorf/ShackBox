@@ -123,10 +123,15 @@ static void back_on_its_row(void)
     CHECK_EQ(SET_VOICE, SET_SETUP - 1);
     /* SET > Online Update, after the wizard (upd_ui.h) */
     CHECK_EQ(menu_nav_set_page(SET_UPDATE), P_UPDATE);
-    CHECK_EQ(SET_UPDATE, MENU_SET_N - 2);
-    /* SET > System Check, the last (sys_check_ui.h) */
+    CHECK_EQ(SET_UPDATE, SET_SYSCHK - 1);
+    /* SET > System Check, after it (sys_check_ui.h) */
     CHECK_EQ(menu_nav_set_page(SET_SYSCHK), P_SYSCHK);
-    CHECK_EQ(SET_SYSCHK, MENU_SET_N - 1);
+    CHECK_EQ(SET_SYSCHK, MENU_SET_N - 2);
+    /* SET > Hotspot Passwords, the last (hsp_ui.h, #267) */
+    CHECK_EQ(menu_nav_set_page(SET_HSPASS), P_HSPASS);
+    CHECK_EQ(SET_HSPASS, MENU_SET_N - 1);
+    CHECK_EQ(menu_nav_back(P_HSPASS), P_SET);
+    CHECK_EQ(menu_nav_back_row(P_HSPASS), SET_HSPASS);
     CHECK_EQ(menu_nav_back(P_SYSCHK), P_SET);
     CHECK_EQ(menu_nav_back_row(P_SYSCHK), SET_SYSCHK);
     CHECK_EQ(SET_SETUP, SET_UPDATE - 1);

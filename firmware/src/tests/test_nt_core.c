@@ -239,6 +239,42 @@ static void card(void)
 #undef N
 }
 
+/* a password changed in HOTSPOT.TXT (#267): every other line stays */
+static void card_put(void)
+{
+    static const char f[] = "# my notes\r\nNET2=YSF,1.2.3.4\r\nDMR_PASSWORD@a.net=one1\r\n"
+                            "DMR_PASSWORD=plain\r\nDMR_PASSWORD@b.net=two2\r\nDMR_PASSWORD@A.net=again\r\nlast, no end";
+    char o[400], small[40];
+    int n;
+
+#define PUT(t, h, w) (n = nt_card_pass_put(t, (int)strlen(t), h, w, o, sizeof o))
+    CHECK(PUT(f, "A.NET", "new = #1") > 0);
+    CHECK_EQ(n, (int)strlen(o));
+    CHECK(!strcmp(o, "# my notes\r\nNET2=YSF,1.2.3.4\r\nDMR_PASSWORD@a.net=new = #1\r\n"
+                     "DMR_PASSWORD=plain\r\nDMR_PASSWORD@b.net=two2\r\nlast, no end"));
+    CHECK(PUT(f, "c.net", "three") > 0);        /* a new server: a line of its own, the last */
+    CHECK(!strncmp(o, f, strlen(f)) && !strcmp(o + strlen(f), "\r\nDMR_PASSWORD@c.net=three\r\n"));
+    CHECK(PUT(f, "b.net", "") > 0);             /* taken out */
+    CHECK(!strcmp(o, "# my notes\r\nNET2=YSF,1.2.3.4\r\nDMR_PASSWORD@a.net=one1\r\n"
+                     "DMR_PASSWORD=plain\r\nDMR_PASSWORD@A.net=again\r\nlast, no end"));
+    CHECK(PUT("", "c.net", "three") > 0);
+    CHECK(!strcmp(o, "DMR_PASSWORD@c.net=three\r\n"));
+    CHECK(PUT("x=1\n", "c.net", "three") > 0);  /* the file's own line ends */
+    CHECK(!strcmp(o, "x=1\nDMR_PASSWORD@c.net=three\n"));
+    /* not written: what could not be read back as typed, or does not fit */
+    CHECK_EQ(PUT(f, "", "pass"), -1);
+    CHECK_EQ(PUT(f, "a b", "pass"), -1);
+    CHECK_EQ(PUT(f, "a=b", "pass"), -1);
+    CHECK_EQ(PUT(f, "c.net", " spaces "), -1);
+    CHECK_EQ(PUT(f, "c.net", "two\nlines"), -1);
+    CHECK_EQ(PUT(f, "c.net", "123456789012345678901234"), -1);
+    CHECK_EQ(o[0], 0);
+    CHECK_EQ(PUT(f, "a234567890123456789012345678901234567890", "pass"), -1);
+    CHECK_EQ(nt_card_pass_put(f, (int)strlen(f), "a.net", "pass", small, sizeof small), -1);
+    CHECK_EQ(small[0], 0);
+#undef PUT
+}
+
 int main(void)
 {
     route();
@@ -246,5 +282,6 @@ int main(void)
     may();
     talk();
     card();
+    card_put();
     return check_done("test_nt_core");
 }

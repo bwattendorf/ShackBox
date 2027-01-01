@@ -18,6 +18,7 @@ const uint16_t menu_set_groups[MENU_SET_N] = {
     STR_NAV_SET_SETUP_WIZARD,                     /* not stock's: the first-run setup wizard again (P_SETUP) */
     STR_NAV_SET_ONLINE_UPDATE,                    /* not stock's: ShackBox's update over Wi-Fi (P_UPDATE) */
     STR_NAV_SET_SYSTEM_CHECK,                     /* not stock's: the radio's parts, a line each (P_SYSCHK) */
+    STR_NAV_SET_HOTSPOT_PASS,                     /* not stock's: the DMR networks' passwords (P_HSPASS) */
 };
 
 const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
@@ -128,7 +129,7 @@ static const enum page set_opens[MENU_SET_N] = {
     [SET_DVRPT] = P_DVRPT, [SET_LOG] = P_LOG, [SET_CONN] = P_CONN, [SET_DISP] = P_DISP,
     [SET_TIME] = P_TIME, [SET_BT] = P_BT, [SET_WLAN] = P_WLAN, [SET_SD] = P_SD, [SET_OTHERS] = P_OTHERS,
     [SET_BATT] = P_BATT, [SET_DVM] = P_DVM, [SET_MYST] = P_MYST, [SET_VOICE] = P_VOICE,
-    [SET_SETUP] = P_SETUP, [SET_UPDATE] = P_UPDATE, [SET_SYSCHK] = P_SYSCHK,
+    [SET_SETUP] = P_SETUP, [SET_UPDATE] = P_UPDATE, [SET_SYSCHK] = P_SYSCHK, [SET_HSPASS] = P_HSPASS,
 };
 
 enum page menu_nav_set_page(int group)
@@ -296,6 +297,7 @@ const char *menu_nav_name(enum page p)
         [P_TUNER] = "TUNER",
         [P_AWARDSEL] = "AWARDS FLAG",
         [P_FILTERS] = "FILTERS", [P_TXEQ] = "TX EQ", [P_XVERT] = "TRANSVERTER",
+        [P_HSPASS] = "HOTSPOT PASSWORDS",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

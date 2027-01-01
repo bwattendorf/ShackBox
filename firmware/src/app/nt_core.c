@@ -182,6 +182,78 @@ int nt_card_pass(const char *text, int n, struct nt_pass *out, int max)
     return got;
 }
 
+static int add(char *out, int size, int at, const char *s, int n)
+{
+    if (at < 0 || n > size - 1 - at)
+        return -1;
+    memcpy(out + at, s, (unsigned)n);
+    return at + n;
+}
+
+/* "DMR_PASSWORD@host=pass" and the line's end */
+static int add_line(char *out, int size, int at, const char *host, const char *pass, const char *eol)
+{
+    at = add(out, size, at, "DMR_PASSWORD@", 13);
+    at = add(out, size, at, host, (int)strlen(host));
+    at = add(out, size, at, "=", 1);
+    at = add(out, size, at, pass, (int)strlen(pass));
+    return add(out, size, at, eol, (int)strlen(eol));
+}
+
+int nt_card_pass_put(const char *in, int n, const char *host, const char *pass, char *out, int size)
+{
+    struct nt_pass one;
+    char want[sizeof one.host], line[96];
+    const char *eol = "\r\n";
+    int w = 0, at = 0, put = !pass[0], len;
+
+    if (size < 1)
+        return -1;
+    memset(out, 0, (unsigned)size);
+    for (; host[w] && w < (int)sizeof want - 1; w++)
+        want[w] = (char)low(host[w]);
+    want[w] = 0;
+    if (!w || host[w])
+        return -1;
+    if (pass[0]) {                      /* read back as it was typed, or not written */
+        len = add_line(line, sizeof line, 0, want, pass, "");
+        w = len > 0 && pass_line(line, len, &one) && !one.bad && !strcmp(one.host, want) && !strcmp(one.pass, pass);
+        memset(line, 0, sizeof line);
+        memset(&one, 0, sizeof one);
+        if (!w)
+            return -1;
+    }
+    for (int i = 0; i < n; i++)
+        if (in[i] == '\n') {            /* the file's own line ends */
+            eol = i && in[i - 1] == '\r' ? "\r\n" : "\n";
+            break;
+        }
+    for (int i = 0, e; i < n; i = e) {
+        int own;
+
+        for (e = i; e < n && in[e] != '\n'; e++)
+            ;
+        len = e - i;
+        e += e < n;
+        if (len && in[i + len - 1] == '\r')
+            len--;
+        own = pass_line(in + i, len, &one) && !strcmp(one.host, want);
+        memset(&one, 0, sizeof one);
+        if (!own)
+            at = add(out, size, at, in + i, e - i);
+        else if (!put)
+            at = add_line(out, size, at, want, pass, eol), put = 1;
+    }
+    if (!put) {
+        if (at > 0 && out[at - 1] != '\n')
+            at = add(out, size, at, eol, (int)strlen(eol));
+        at = add_line(out, size, at, want, pass, eol);
+    }
+    if (at < 0)
+        memset(out, 0, (unsigned)size);
+    return at;
+}
+
 const char *nt_pass_for(const struct nt_pass *t, int n, const char *host)
 {
     for (int i = 0; i < n; i++) {

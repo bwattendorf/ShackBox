@@ -56,11 +56,12 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_TXEQ,                     /* SET > Tone Control/TBW > TX EQ: the microphone's ten bands in SSB (txeq_ui.h; keys nothing) */
             P_XVERT,                    /* SET > Function > Transverter: the card's transverters, ACCEPT, OFF (xvert_ui.h; keys nothing) */
             P_MESH,                     /* MENU > DIGITAL > MESHCORE: a mesh through your own LoRa board (apps/meshcore; never transmits) */
+            P_HSPASS,                   /* SET > Hotspot Passwords: the networks' passwords, a server each (hsp_ui.h; links and keys nothing) */
             P_N };
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c) */
 extern const uint16_t menu_set_groups[];     /* string ids: tr_id() (lang.h) */
-#define MENU_SET_N 20
+#define MENU_SET_N 21
 #define SET_TONE 0                      /* "Tone Control/TBW": its page (P_TONE, tone_ui.c) */
 #define SET_FUNC 1                      /* "Function": its list (P_FUNC) */
 #define SET_STATION 2                   /* "My Station": its page (P_STATION, station_ui.c) */
@@ -81,6 +82,7 @@ extern const uint16_t menu_set_groups[];     /* string ids: tr_id() (lang.h) */
 #define SET_SETUP 17                    /* "Setup Wizard": its page (P_SETUP, setup_ui.c) */
 #define SET_UPDATE 18                   /* "Online Update": its page (P_UPDATE, upd_ui.c) */
 #define SET_SYSCHK 19                   /* "System Check": its page (P_SYSCHK, sys_check_ui.c) */
+#define SET_HSPASS 20                   /* "Hotspot Passwords": its page (P_HSPASS, hsp_ui.c) */
 
 /* MENU > DIGITAL: the digital modes, each its page (P_NONE: not here yet) */
 struct menu_digi {

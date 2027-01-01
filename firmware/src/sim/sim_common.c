@@ -32,6 +32,21 @@ char sim_out[512] = "sim/out";
  * WORLD.MAP on a FAT32 image made with mkfs.fat and mtools, as the host
  * tests make theirs (tests/test_fat.c); the card is in RAM (host.c's
  * sd_read, sd_write) and nothing goes back to the folder */
+static uint8_t *card_image;
+static long card_size;
+
+/* SIM_CARD_IMG=FILE: the card's image as the run left it, for a test that
+ * looks at what was written */
+static void card_keep(void)
+{
+    FILE *f = fopen(getenv("SIM_CARD_IMG"), "wb");
+
+    if (f) {
+        fwrite(card_image, 1, (size_t)card_size, f);
+        fclose(f);
+    }
+}
+
 void sim_card_load(const char *dir, const char *root)
 {
     char img[] = "/tmp/shackbox-sim-XXXXXX", cmd[2048];
@@ -66,6 +81,10 @@ void sim_card_load(const char *dir, const char *root)
     fseek(f, 0, SEEK_SET);
     if (size > 0 && (image = malloc((size_t)size)) && fread(image, 1, (size_t)size, f) == (size_t)size) {
         host_card(image, (uint32_t)size);
+        card_image = image;
+        card_size = size;
+        if (getenv("SIM_CARD_IMG"))
+            atexit(card_keep);
         sim_card_present(1);
     }
     fclose(f);
