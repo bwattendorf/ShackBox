@@ -60,6 +60,9 @@ const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit) { ret
 #undef get32
 #undef text_in
 int upd_working(void) { return 0; }       /* no online update downloading */
+static int browsers, consoles;             /* the radio's web page open, a network console or TCI client in */
+int web_browsers(void) { return browsers; }
+int wifi_clients(void) { return consoles; }
 #include "../app/apps.c"
 #include "../app/civil.c"
 #include "../app/timeset.c"
@@ -283,5 +286,18 @@ int main(void)
     }
     test_qso_age_kit();
     test_qso_count_full();
+    /* an app ends ShackBox's remote control: asked first when somebody has it, once, for that app alone (#226) */
+    CHECK_EQ(apps_asks("RTTY.BIN"), 0);
+    browsers = 1;
+    CHECK_EQ(apps_asks("RTTY.BIN"), 1);
+    sure_set("RTTY.BIN");
+    CHECK_EQ(apps_asks("RTTY.BIN"), 0);
+    CHECK_EQ(apps_asks("JT9.BIN"), 1);
+    sure_set("");
+    CHECK_EQ(apps_asks("RTTY.BIN"), 1);
+    browsers = 0, consoles = 1;
+    CHECK_EQ(apps_asks("RTTY.BIN"), 1);
+    consoles = 0;
+    CHECK_EQ(apps_asks("RTTY.BIN"), 0);
     return check_done("launch_tx");
 }
