@@ -25,11 +25,14 @@
  * said to be the chip's, marks a logged contact "check time" (qso_time.h,
  * 'H'), and never does what must be right:
  *
- * NOT FOR transmitting on time (FT8, JS8: ft8_rx_utc_ms, js8_utc_ms), the
- * online update's certificate and version dates (upd_run.c), satellites,
- * reports sent to others, or a time put on the air: those ask the GPS
- * alone (timeset_ok, timeset_unix, gps_utc_minutes), which this leaves as
- * they were. A new caller chooses.
+ * NOT FOR what must be on time: transmitting in slots (FT8, WSPR, JS8:
+ * ft8_rx_utc_ms, js8_utc_ms), the satellites' passes, POTA's day. Those ask
+ * the one rule of rtos/ontime.h (the GPS's time, else a PC's given over the
+ * USB cable while it is fresh, else none), never the chip's time or the
+ * GPS's earlier one. NOT FOR the online update's certificate and version
+ * dates (upd_run.c), reports sent to others, or a time put on the air
+ * either: those ask the GPS alone (timeset_ok, timeset_unix,
+ * gps_utc_minutes), which this leaves as they were. A new caller chooses.
  *
  * No task may read the chip but the gui task (utc_clock_poll); everything
  * else here is safe from any task. */

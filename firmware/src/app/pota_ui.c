@@ -12,6 +12,7 @@
 #include "menu_ui.h"
 #include "needed.h"
 #include "needed_who.h"
+#include "ontime_ui.h"
 #include "popup.h"
 #include "pota.h"
 #include "pota_card.h"
@@ -20,7 +21,6 @@
 #include "qso_log.h"
 #include "rptdir.h"
 #include "qso_needed.h"
-#include "qso_time.h"
 #include "radio.h"
 #include "shackbox_logj.h"
 #include "settings.h"
@@ -67,6 +67,7 @@ static struct {
     int built, first, sel;              /* sel: the picked spot (its index in spots), -1 none */
     uint32_t seq_shown, date_loaded;
     int32_t second_shown;
+    uint8_t clock_date, clock_pc;       /* the clock's line begins with the date; is the PC's time, said so */
     int spots_n, spots_bad, spots_state;
     struct pota_spot sel_spot;          /* the picked one, as it was picked */
     int no_room;                        /* pota_card_open refused: the page does nothing */
@@ -104,14 +105,31 @@ static int prog_i(void)
     return st.prog == POTA_PROG_SOTA ? 1 : st.prog == POTA_PROG_WWFF ? 2 : 0;
 }
 
-/* the UTC now, through the logbook's one time rule (qso_time.c): date
- * YYYYMMDD, time HHMMSS, 0 if not known. The POTA page still logs only with
- * a current GPS time (source 'G'), as it did before. */
-static int utc_now(uint32_t *date, uint32_t *time)
+/* Unix seconds as a log's date YYYYMMDD and time HHMMSS */
+static void civil(uint32_t unix_s, uint32_t *date, uint32_t *time)
 {
-    char src;
+    struct timeset_tm tm;
 
-    return qso_time_now(date, time, &src) && src == 'G';
+    timeset_civil(unix_s, &tm);
+    *date = (uint32_t)(tm.year * 10000 + tm.month * 100 + tm.day);
+    *time = (uint32_t)(tm.hh * 10000 + tm.mm * 100 + tm.ss);
+}
+
+/* the UTC now by the one rule for what must be on time (rtos/ontime.h): a
+ * current GPS time as before; without it a PC's time given over the USB
+ * cable, while it is fresh. Date YYYYMMDD, time HHMMSS; whose it is
+ * (ONTIME_GPS, ONTIME_PC), 0 if not known. *@pc_min (may be 0): the PC's
+ * age, minutes */
+static int utc_now(uint32_t *date, uint32_t *time, unsigned *pc_min)
+{
+    struct ontime o;
+
+    if (ontime_get(&o) == ONTIME_NONE || o.unix_ms <= 0)
+        return 0;
+    civil((uint32_t)(o.unix_ms / 1000), date, time);
+    if (pc_min)
+        *pc_min = (unsigned)(o.age_s / 60);
+    return (int)o.src;
 }
 
 static int64_t unix_now(void)
@@ -119,7 +137,7 @@ static int64_t unix_now(void)
     uint32_t d, t;
     char iso[24];
 
-    if (!utc_now(&d, &t))
+    if (!utc_now(&d, &t, 0))
         return 0;
     lv_snprintf(iso, sizeof iso, "%04d-%02d-%02dT%02d:%02d:%02d", (int)(d / 10000), (int)(d / 100 % 100),
                 (int)(d % 100), (int)(t / 10000), (int)(t / 100 % 100), (int)(t % 100));
@@ -133,6 +151,20 @@ static void say(const char *t)
         lv_label_set_text(u.note, u.note_text);
         lv_label_set_text(u.b.note, u.note_text);
     }
+}
+
+/* no UTC: @plain ("No UTC time from the GPS yet: not logged"); when the PC
+ * gave a time that is too old by now (rtos/ontime.h), that after it */
+static void say_no_utc(const char *plain)
+{
+    char old[48], t[sizeof u.note_text];
+
+    if (!ontime_old_words(old, sizeof old)) {
+        say(plain);
+        return;
+    }
+    lv_snprintf(t, sizeof t, "%s; %s", plain, old);
+    say(t);
 }
 
 /* the radio's mode as a log's mode name, "" for one not logged here */
@@ -190,7 +222,7 @@ static void log_done(const char *text)
     struct settings s;
     const struct pota_spot *sp = st.hunter ? picked() : 0;
     const char *m;
-    int r, dupe;
+    int r, dupe, whose;
 
     memset(&q, 0, sizeof q);
     settings_get(&s);
@@ -201,8 +233,9 @@ static void log_done(const char *text)
         say(tr(STR_POTA_SPOT_GONE));
         return;
     }
-    if (!utc_now(&q.date, &q.time)) {
-        say(tr(STR_POTA_NO_UTC_NOT_LOGGED));
+    whose = utc_now(&q.date, &q.time, 0);
+    if (!whose) {
+        say_no_utc(tr(STR_POTA_NO_UTC_NOT_LOGGED));
         return;
     }
     lv_snprintf(q.call, sizeof q.call, "%s", text);
@@ -269,7 +302,9 @@ static void log_done(const char *text)
                 e.their_park = q.their_ref;
         }
         e.station_callsign = s.ft8_call[0] ? s.ft8_call : 0;
-        e.tsrc = 'G';                   /* utc_now gave a current GPS time */
+        /* utc_now gave a current GPS time, or the PC's: that one as a held
+         * time, "check time" (qso_time.h) */
+        e.tsrc = whose == ONTIME_GPS ? 'G' : 'H';
         (void)qso_save(&e);             /* POTA keeps its own files and rules; this is the unified copy */
     }
     if (!r && q.their_ref[0] && !st.hunter)
@@ -369,8 +404,8 @@ static void on_spot(void)
         say(tr(STR_POTA_TYPE_REF_FIRST));
         return;
     }
-    if (!utc_now(&s.date, &s.time)) {
-        say(tr(STR_POTA_NO_UTC_NOT_QUEUED));
+    if (!utc_now(&s.date, &s.time, 0)) {
+        say_no_utc(tr(STR_POTA_NO_UTC_NOT_QUEUED));
         return;
     }
     s.prog = (uint8_t)st.prog;
@@ -890,9 +925,10 @@ static void draw_activator(uint32_t date)
     lv_snprintf(t, sizeof t, "%d / %d", n, need);
     lv_label_set_text(u.count, t);
     lv_obj_set_style_text_color(u.count, ui_c(n >= need ? UI_GREEN : UI_AMBER), 0);
-    if (!date)
-        lv_snprintf(t, sizeof t, "%s", tr(STR_POTA_NO_UTC_DAY_COUNT));
-    else if (!ref[0])
+    if (!date) {
+        if (!ontime_old_words(t, sizeof t))     /* the PC's time too old by now: that */
+            lv_snprintf(t, sizeof t, "%s", tr(STR_POTA_NO_UTC_DAY_COUNT));
+    } else if (!ref[0])
         lv_snprintf(t, sizeof t, "%s", st.prog == POTA_PROG_SOTA ? tr(STR_POTA_TYPE_SUMMIT_TO_START)
                                                        : tr(STR_POTA_TYPE_PARK_TO_START));
     else if (n >= need)
@@ -942,7 +978,11 @@ static void draw_big(void)
     lv_label_set_text(u.b.count, lv_label_get_text(u.count));
     lv_obj_set_style_text_color(u.b.count, lv_obj_get_style_text_color(u.count, 0), 0);
     lv_label_set_text(u.b.where, lv_label_get_text(u.park));
-    lv_label_set_text(u.b.clock, lv_label_get_text(u.clock) + (strlen(lv_label_get_text(u.clock)) == 20 ? 11 : 0));
+    /* the time without its date; the PC's with its words, in the smaller letters to fit */
+    lv_label_set_text(u.b.clock, lv_label_get_text(u.clock) +
+                                 (u.clock_date && strlen(lv_label_get_text(u.clock)) == 20 ? 11 : 0));
+    lv_obj_set_style_text_font(u.b.clock, u.clock_pc ? &ui_font_semi_12 : &ui_font_semi_14, 0);
+    lv_obj_set_style_text_color(u.b.clock, ui_c(u.clock_pc ? UI_AMBER : UI_DIM), 0);
     lv_snprintf(t, sizeof t, "%u.%03u.%02u  %s", (unsigned)(radio.hz / 1000000), (unsigned)(radio.hz / 1000 % 1000),
                 (unsigned)(radio.hz / 10 % 100), m);
     lv_label_set_text(u.b.freq, t);
@@ -1063,14 +1103,17 @@ void pota_ui_update(void)
 {
     uint32_t date = 0, time = 0, seq = pota_card_seq();
     int32_t second;
+    unsigned pc_min = 0;
+    int whose;
     char t[80];
 
     if (!u.built)
         return;
     stn_offer_poll();
-    if (!utc_now(&date, &time))
+    whose = utc_now(&date, &time, &pc_min);
+    if (!whose)
         date = time = 0;
-    second = date ? (int32_t)time : -2;
+    second = date ? (int32_t)time : ontime_old_words(t, sizeof t) ? -3 : -2;   /* no time: drawn anew when why changes */
     if (date && date != u.date_loaded) {        /* a new UTC day, or the first: its contacts */
         u.date_loaded = date;
         pota_card_load(date);
@@ -1111,12 +1154,20 @@ void pota_ui_update(void)
     }
     u.seq_shown = seq;
     u.second_shown = second;
-    if (date)
+    u.clock_pc = date && whose == ONTIME_PC;
+    u.clock_date = date && !u.clock_pc;
+    if (u.clock_pc) {                   /* not the GPS's time: said, with its age, where the date is */
+        char pc[32];
+
+        lv_snprintf(pc, sizeof pc, tr(STR_MENU_CLOCK_PC_SHORT), pc_min);
+        lv_snprintf(t, sizeof t, "%02d:%02d UTC, %s", (int)(time / 10000), (int)(time / 100 % 100), pc);
+    } else if (date)
         lv_snprintf(t, sizeof t, "%04d-%02d-%02d %02d:%02d UTC", (int)(date / 10000), (int)(date / 100 % 100),
                     (int)(date % 100), (int)(time / 10000), (int)(time / 100 % 100));
     else
         lv_snprintf(t, sizeof t, "%s", tr(STR_POTA_NO_UTC_GPS));
     lv_label_set_text(u.clock, t);
+    lv_obj_set_style_text_color(u.clock, ui_c(u.clock_pc ? UI_AMBER : UI_DIM), 0);
     if (u.near) {
         draw_near();
     } else if (st.hunter) {

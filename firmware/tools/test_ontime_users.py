@@ -84,6 +84,9 @@ USERS = [
     ("the satellites", "apps/sat/sat_trk.c", "static int64_t utc_now(void)", "ontime_unix_ms()",
      ["apps/sat/*.c"], {},
      [("apps/sat/sat_ui.c", ["ontime_pc_words(", "ontime_old_words("])]),
+    ("POTA", "app/pota_ui.c", "static int utc_now(uint32_t *date, uint32_t *time, unsigned *pc_min)", "ontime_get(",
+     ["app/pota*.c"], {},
+     [("app/pota_ui.c", ["ONTIME_PC", "STR_MENU_CLOCK_PC_SHORT", "ontime_old_words("])]),
 ]
 
 
