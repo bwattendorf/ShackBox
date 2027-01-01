@@ -262,6 +262,10 @@ int sim_common(int argc, char **argv)
         sim_fit_text();
         return 0;
     }
+    if (same_text(argv[0], "texts") && argc == 1) {   /* texts: what the screen says, a line each (fit.c) */
+        sim_texts();
+        return 0;
+    }
     if (same_text(argv[0], "utc") && argc == 3) {     /* utc 2026-12-16 14:46:55 */
         struct tm tm = { 0 };
 

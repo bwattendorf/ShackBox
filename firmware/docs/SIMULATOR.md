@@ -257,6 +257,7 @@ pictures every time.
 | `echo TEXT` | TEXT on stdout |
 | `fit` | the page opened last and the popups checked for a key partly off the screen, a text covered by a box drawn over it, or two texts printed over each other (`src/sim/fit.c`): each fault a `fit: ...` line, then `fit: N faults`; `sim/scripts/fit_pages.txt` and `python3 tools/test_sim_fit.py` run it on pages found faulty on the radio |
 | `fit text` | the same, and every text on the screen that its box cuts off (`sim_fit_text`): `fit: cut off ...` |
+| `texts` | what the screen says now, for a test to read: every visible text of the page opened last and of the popups, a line each, `text: "..."`; one that its box or the screen cuts off (as `fit text` finds it) is `text cut off: "..."`; then `texts: N` (`tools/test_sim_pc_time.py`) |
 | `cptexts [SHOT]` | every message of the CODE PLUG page, at its longest, in the main screen's box and on the page, each checked with `fit text`, and shot (`src/sim/cp_texts.c`, `sim/scripts/cp_channel.txt`, `tools/test_sim_fit.py`) |
 | `cpch N` | a made-up code plug channel picked, as a touch on it in the list (docs/CODEPLUG.md): 1 a repeater, 2 receive only, 3 with a transmit rule; tuning leaves it |
 | `dvraw FILE FROM TO` | a call MENU > DV > PICTURE kept raw (RAWnnnnn.BIN; `src/tests/data/dvpic/id52_25.dvraw`) heard again, from FROM to TO per cent of it (`sim/scripts/picture.txt`) |

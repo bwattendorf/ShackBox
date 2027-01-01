@@ -307,3 +307,41 @@ void sim_fit_dots(void)
     lv_obj_update_layout(lv_layer_top());
     printf("dots: %d texts cut\n", dots(lv_layer_top()));
 }
+
+/* "texts": what the screen says now, for a test to read: every visible
+ * text of the page opened last and of the popups, a line each ("text:
+ * "..."", a line break in it as a space). One that its box or the screen
+ * cuts off (cut_off, as "fit text" finds it) is "text cut off: "..."": the
+ * eye does not get all of it. Then "texts: N" */
+static int say_texts(lv_obj_t *o)
+{
+    int n = 0;
+
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN))
+        return 0;
+    if (has_text(o)) {
+        printf("%s", cut_off(o) ? "text cut off: \"" : "text: \"");
+        for (const char *p = lv_label_get_text(o); *p; p++)
+            putchar(*p == '\n' ? ' ' : *p);
+        printf("\"\n");
+        n++;
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++)
+        n += say_texts(lv_obj_get_child(o, (int32_t)i));
+    return n;
+}
+
+void sim_texts(void)
+{
+    lv_obj_t *scr = lv_screen_active();
+    int n = 0;
+
+    lv_refr_now(0);                     /* the layout as it would be drawn */
+    for (int32_t i = (int32_t)lv_obj_get_child_count(scr) - 1; i >= 0; i--)
+        if (!lv_obj_has_flag(lv_obj_get_child(scr, i), LV_OBJ_FLAG_HIDDEN)) {
+            n += say_texts(lv_obj_get_child(scr, i));       /* the page opened last */
+            break;
+        }
+    n += say_texts(lv_layer_top());
+    printf("texts: %d\n", n);
+}
