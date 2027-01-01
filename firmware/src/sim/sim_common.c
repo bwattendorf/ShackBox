@@ -20,6 +20,7 @@ int sim_hs_look(const char *what);      /* fake_hotspot.c */
 #include "lvgl.h"
 #include "app_tiles.h"
 #include "menu_nav.h"
+#include "ontime.h"
 #include "radio.h"
 #include "remote.h"
 #include "sd_paths.h"
@@ -286,6 +287,13 @@ int sim_common(int argc, char **argv)
     }
     if (same_text(argv[0], "gps") && argc == 2) {     /* gps off: no fix, no time; gps on */
         gps_set_on(same_text(argv[1], "on"));
+        return 0;
+    }
+    /* time set 2026-12-16 14:46:55.000, time use 20, time clear, time: the
+     * console's own (rtos/ontime.h), a PC's time as over the USB cable */
+    if (same_text(argv[0], "time")) {
+        if (ontime_cmd(argc - 1, argv + 1) == CMD_USAGE)
+            goto usage;
         return 0;
     }
     if (same_text(argv[0], "clockchip") && (argc == 2 || argc == 3)) {  /* clockchip ok [SECONDS from UTC]; lost; gone */

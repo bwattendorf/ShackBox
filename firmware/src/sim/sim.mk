@@ -71,7 +71,7 @@ SIM_INC := -Isim/include -Isim -Iapp -Iapps/hamclock -Iapps/cwskim -Iapps/wefax 
 # unsigned long on ARM (%lu) and unsigned int here
 SIM_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-builtin \
               -fno-tree-loop-distribute-patterns -MMD -MP \
-              -include sim/include/sim_pre.h $(SIM_INC) -DSIM=1 -DUTC_CLOCK_FLOOR=1735689600u
+              -include sim/include/sim_pre.h $(SIM_INC) -DSIM=1 -DUTC_CLOCK_FLOOR=1735689600u -DONTIME_FLOOR=1735689600u
 SIM_LIBS := -lm
 # SAN=1: AddressSanitizer and UBSan, for the all-pages test
 # (tools/test_sim_all_pages.py): each memory error or undefined behaviour
