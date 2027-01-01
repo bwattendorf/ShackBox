@@ -4613,3 +4613,7 @@ SCANNER_SOURCE=対象
 SCANNER_GROUPS_OFF=%dオフ: 全オン
 SCANNER_BAND_ENTER=MHz: 下端-上端/ステップkHz (144-146/12.5)
 SCANNER_IN_LIST=%s はすでに一覧にあります
+
+# src/app/memory_ui.c: the repeater in use into REPEATER.CSV (#263)
+MEM_TO_REPEATERS=レピーター一覧に保存
+MEM_RPT_PLACE=今の位置をレピーターの場所として保存しますか?\n%s, %s\n\nいいえ: 場所なしで保存

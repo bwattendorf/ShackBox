@@ -4622,3 +4622,7 @@ SCANNER_GROUPS_OFF=%d OFF: ALL ON
 SCANNER_BAND_ENTER=MHz: low-high/step kHz (144-146/12.5)
 # a frequency, or a repeater, the card's list has already
 SCANNER_IN_LIST=%s is in the list already
+
+# src/app/memory_ui.c: the repeater in use into REPEATER.CSV (#263)
+MEM_TO_REPEATERS=SAVE TO REPEATERS
+MEM_RPT_PLACE=Save where the radio is now as its place?\n%s, %s\n\nNO: saved without a place.

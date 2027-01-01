@@ -78,6 +78,7 @@
 #include "mpad.h"
 #include "rpt_file.h"
 #include "rptdir_file.h"
+#include "rptlist.h"
 #include "kmem_file.h"
 #include "capture.h"
 #include "cfg_file.h"
@@ -1024,6 +1025,7 @@ static void card_poll(void)
     mpad_poll();
     rpt_file_poll();                    /* MENU > DV > DV MEMORY: RPT.CSV, when asked */
     rptdir_file_poll();                 /* MENU > DV > RPT DIR: REPEATER.CSV, when asked */
+    rptlist_poll();                     /* MEMORY > SAVE TO REPEATERS: a line into it */
     vmem_card_poll();                   /* MENU > RADIO > VOICE MEM: its files, when asked */
     kmem_file_poll();                   /* MENU > CW > CW MEM: KEYER.TXT, when asked */
     cfg_file_poll();                    /* a page's \SHACKBOX\CONFIG file (PRESETS.TXT ...), when asked */

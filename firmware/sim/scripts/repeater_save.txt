@@ -1,0 +1,52 @@
+# MENU > RADIO > MEMORY: SAVE TO REPEATERS (docs/RPTDIR.md, #263): WRITE,
+# the key, the name, the place asked with a GPS fix, saved; the same one
+# again is shown, not doubled. Made-up place. Nothing transmits.
+#
+#   src/build/sim/shackbox-sim sim/scripts/repeater_save.txt
+
+ui key MENU
+wait 300
+ui touch 50 90
+wait 300
+ui touch 50 180
+wait 300
+# to memory 4, FM, then here again
+ui touch 202 163
+wait 200
+ui touch 202 163
+wait 500
+ui key MENU
+wait 300
+ui touch 50 90
+wait 300
+ui touch 50 180
+wait 300
+# WRITE: the key is there for 10 s
+ui touch 442 126
+wait 300
+shot repeater_save_01_offer.png
+ui touch 202 96
+wait 500
+shot repeater_save_02_name.png
+ui touch 331 240
+wait 300
+shot repeater_save_03_place.png
+ui touch 235 246
+wait 500
+shot repeater_save_04_saved.png
+# the same again: shown, REPLACE or CANCEL
+wait 5000
+ui touch 442 126
+wait 300
+ui touch 202 96
+wait 500
+shot repeater_save_05_there.png
+ui touch 388 246
+wait 300
+shot repeater_save_06_cancel.png
+# RPT DIR: a row touched sets its shift and tone
+ui open RPT_DIR
+wait 1500
+ui touch 150 90
+wait 400
+shot repeater_save_07_rptdir.png

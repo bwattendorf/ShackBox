@@ -1,26 +1,34 @@
 /* The MEMORY page: see memory_ui.h */
 #include <stdarg.h>
+#include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
 #include "chirp_file.h"
 #include "cp_tune.h"
+#include "entry.h"
+#include "gps.h"
+#include "heap_room.h"
 #include "mem_extra.h"
 #include "memory.h"
 #include "memory_ui.h"
 #include "menu_ui.h"
 #include "popup.h"
 #include "radio.h"
+#include "rptlist.h"
+#include "sd_paths.h"
 #include "theme.h"
 #include "lang.h"
 
 #define ROWS      6
 #define KEYS_X    (LV_HOR_RES - 70)
 #define CLEAR_MS  3000                  /* CLEAR's second press, within this */
+#define OFFER_MS  10000                 /* SAVE TO REPEATERS is there this long after WRITE */
 #define KEY_H     32                    /* the right column's keys */
 #define BODY_N    640                   /* the CHIRP panel's text */
 
-/* the CHIRP panel (over the page while it is open) */
-enum { CP_SHUT, CP_MENU, CP_BUSY, CP_CONFIRM, CP_EXISTS, CP_DONE };
+/* the CHIRP panel (over the page while it is open); CP_R_*: SAVE TO
+ * REPEATERS looks, asks about one that is there, asks for the place, writes */
+enum { CP_SHUT, CP_MENU, CP_BUSY, CP_CONFIRM, CP_EXISTS, CP_DONE, CP_R_LOOK, CP_R_THERE, CP_R_PLACE, CP_R_WRITE };
 
 static struct {
     lv_obj_t *root;
@@ -35,6 +43,10 @@ static struct {
     int p_mode;                         /* CP_* */
     char body[BODY_N];
     char ranges[120];                   /* the channels being imported, for the outcome */
+    lv_obj_t *offer;                    /* the SAVE TO REPEATERS key */
+    TickType_t offered;                 /* since when; 0 not shown */
+    struct rpt_save rpt;                /* what it saves: the radio at the WRITE */
+    uint32_t rpt_line;                  /* over this line of the list; 0 a new one */
 } m;
 
 static int sel;                         /* the channel picked, kept from one opening to the next */
@@ -70,6 +82,8 @@ static void flags_text(const struct mem_ch *c, char *out, int size)
         n += lv_snprintf(out + n, size - n, "%sN", n ? " " : "");
 }
 
+static void offer(const struct mem_ch *c);
+
 static void pick(int ch)
 {
     if (ch < 0)
@@ -79,6 +93,7 @@ static void pick(int ch)
     sel = ch;
     m.top = sel / ROWS * ROWS;          /* a page of six at a time */
     m.clear_armed = 0;
+    offer(0);
 }
 
 static void tune_to(int ch)
@@ -160,6 +175,7 @@ static void on_write(lv_event_t *e)
     m.clear_armed = 0;
     lv_snprintf(t, sizeof t, tr(STR_MEM_MEMORY_WRITTEN), sel + 1);
     menu_ui_note(t);
+    offer(&c);
 }
 
 static void on_clear(lv_event_t *e)
@@ -332,6 +348,9 @@ static void on_csv(lv_event_t *e)
     panel_show(CP_MENU, tr(STR_MEM_CHIRP_IMPORT), tr(STR_MEM_CHIRP_EXPORT), tr(STR_MEM_CHIRP_BACK));
 }
 
+static void rpt_ask_name(uint32_t line);
+static void rpt_write(void);
+
 static void on_panel_key(lv_event_t *e)
 {
     int k = (int)(intptr_t)lv_event_get_user_data(e);
@@ -373,11 +392,133 @@ static void on_panel_key(lv_event_t *e)
             panel_show(CP_SHUT, 0, 0, 0);
         }
         break;
+    case CP_R_THERE:
+        if (k < 2)
+            rpt_ask_name(k ? 0 : rptlist_found()->line);
+        else
+            panel_show(CP_SHUT, 0, 0, 0);
+        break;
+    case CP_R_PLACE:
+        m.rpt.pos = k == 0;
+        if (k < 2)
+            rpt_write();
+        else
+            panel_show(CP_SHUT, 0, 0, 0);
+        break;
     default:                            /* CCP_BUSY's CANCEL (the job lets its outcome go), CCP_DONE's OK */
         chirp_file_done();
         panel_show(CP_SHUT, 0, 0, 0);
         break;
     }
+}
+
+/* ------------------------------------------------ SAVE TO REPEATERS (#263) */
+
+/* the key shown over the list, away from the row just written, for @c;
+ * 0, or a mode the repeater list has no name for: hidden */
+static void offer(const struct mem_ch *c)
+{
+    m.offered = 0;
+    if (!m.offer)
+        return;
+    if (!c || !rpt_mode_ok(c->mode)) {
+        lv_obj_add_flag(m.offer, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    memset(&m.rpt, 0, sizeof m.rpt);
+    m.rpt.c = *c;
+    m.offered = xTaskGetTickCount() | 1;
+    lv_obj_align_to(m.offer, m.row[sel % ROWS < ROWS / 2 ? ROWS - 2 : 1], LV_ALIGN_CENTER, 0, 0);
+    lv_obj_remove_flag(m.offer, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(m.offer);
+}
+
+static void on_offer(lv_event_t *e)
+{
+    (void)e;
+    offer(0);
+    if (m.p_mode != CP_SHUT || rptlist_look(&m.rpt))
+        return;
+    body_add(0, tr(STR_MEM_CHIRP_READING), REPEATER_FILE);
+    panel_show(CP_R_LOOK, 0, 0, 0);
+}
+
+static void rpt_write(void)
+{
+    if (rptlist_write(&m.rpt, m.rpt_line))
+        return;
+    body_add(0, tr(STR_MEM_CHIRP_WRITING), REPEATER_FILE);
+    panel_show(CP_R_WRITE, 0, 0, 0);
+}
+
+static void deg_text(char *t, int size, int32_t e6)
+{
+    uint32_t u = (uint32_t)(e6 < 0 ? -e6 : e6);
+
+    lv_snprintf(t, size, "%s%u.%04u", e6 < 0 ? "-" : "", (unsigned)(u / 1000000u), (unsigned)(u % 1000000u / 100u));
+}
+
+/* the name typed: then the place, when the GPS has one, by the operator's
+ * own choice; without one it is left out */
+static void rpt_named(const char *t)
+{
+    char la[16], lo[16];
+
+    if (!m.root)
+        return;                         /* the page closed under it */
+    lv_snprintf(m.rpt.name, sizeof m.rpt.name, "%s", t);
+    if (!gps.on || !gps.fix) {
+        rpt_write();
+        return;
+    }
+    m.rpt.lat_e7 = gps.lat_e6 * 10;
+    m.rpt.lon_e7 = gps.lon_e6 * 10;
+    deg_text(la, sizeof la, gps.lat_e6);
+    deg_text(lo, sizeof lo, gps.lon_e6);
+    body_add(0, tr(STR_MEM_RPT_PLACE), la, lo);
+    panel_show(CP_R_PLACE, tr(STR_BT_YES), tr(STR_BT_NO), tr(STR_MEM_CHIRP_CANCEL));
+}
+
+static void rpt_ask_name(uint32_t line)
+{
+    m.rpt_line = line;
+    panel_show(CP_SHUT, 0, 0, 0);
+    ui_entry_open(tr(STR_PRESET_F_NAME), UI_ENTRY_LINE, line && rptlist_found()->name[0] ? rptlist_found()->name
+                                                                                       : m.rpt.c.name, RPTL_NAME, rpt_named);
+    ui_entry_web_enter_ok();            /* a name in a list */
+}
+
+/* the look's or the writing's outcome */
+static void rpt_outcome(int st)
+{
+    const struct rpt_found *f = rptlist_found();
+    char t[80], why[40];
+
+    rptlist_done();
+    if (st == RPTL_LOOKED && !f->line) {
+        rpt_ask_name(0);
+        return;
+    }
+    if (st == RPTL_LOOKED) {
+        /* one that differs may be another repeater on the same channel: ADD too */
+        lv_snprintf(t, sizeof t, "%s %s %s", f->text, f->call, f->name);
+        body_add(0, tr(STR_SCANNER_IN_LIST), t);
+        panel_show(CP_R_THERE, tr(STR_MEM_CHIRP_REPLACE), f->same ? 0 : tr(STR_WLAN_ADD), tr(STR_MEM_CHIRP_CANCEL));
+        return;
+    }
+    panel_show(CP_SHUT, 0, 0, 0);
+    switch (st) {
+    case RPTL_SAVED:  lv_snprintf(t, sizeof t, tr(STR_THEME_SAVED), REPEATER_FILE); break;
+    case RPTL_BIG:    lv_snprintf(t, sizeof t, tr(STR_RPTDIR_TOO_BIG), REPEATER_FILE); break;
+    case RPTL_NOCARD: lv_snprintf(t, sizeof t, "%s", tr(STR_RPTDIR_NO_CARD)); break;
+    case RPTL_NOMEM:  lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM); break;
+    case RPTL_COLUMN:                   /* the list's header has no such column */
+        lv_snprintf(why, sizeof why, "%s: %s", REPEATER_FILE, rptlist_column());
+        lv_snprintf(t, sizeof t, tr(STR_RPTDIR_CARD_ERROR), why);
+        break;
+    default:          lv_snprintf(t, sizeof t, "%s", tr(STR_HSP_NOT_SAVED)); break;
+    }
+    menu_ui_note(t);
 }
 
 static void panel_build(lv_obj_t *root, int top)
@@ -471,6 +612,12 @@ void memory_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*done)(v
     lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_MEM_CHIRP)));
     k = key(top + 172, UI_POPUP_RETURN_H, on_return);
     ui_return_icon(k);
+    m.offer = ui_box(root, 0, 0, 230, 38);
+    ui_tile_style(m.offer, UI_TILE_CYAN);
+    lv_obj_add_flag(m.offer, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(m.offer, on_offer, LV_EVENT_CLICKED, 0);
+    lv_obj_center(ui_text(m.offer, &ui_font_bold_16, UI_FG, tr(STR_MEM_TO_REPEATERS)));
+    offer(0);
     chirp_file_done();                  /* an outcome left from before: not shown */
     m.p_mode = CP_SHUT;
     panel_build(root, top);
@@ -485,6 +632,10 @@ void memory_ui_update(void)
         return;
     if (m.p_mode == CP_BUSY && chirp_file_state() != CHIRP_F_BUSY)
         show_outcome(chirp_file_state());
+    if ((m.p_mode == CP_R_LOOK || m.p_mode == CP_R_WRITE) && rptlist_state() != RPTL_BUSY)
+        rpt_outcome(rptlist_state());
+    if (m.offered && xTaskGetTickCount() - m.offered > pdMS_TO_TICKS(OFFER_MS))
+        offer(0);
     if (m.clear_armed && xTaskGetTickCount() - m.clear_armed > pdMS_TO_TICKS(CLEAR_MS))
         m.clear_armed = 0;
     armed = m.clear_armed != 0;
@@ -532,7 +683,10 @@ void memory_ui_closed(void)
 {
     m.root = 0;
     m.panel = 0;
+    m.offer = 0;
+    m.offered = 0;
     m.p_mode = CP_SHUT;
+    rptlist_done();
     chirp_file_done();                  /* a staged import is let go: nothing changes */
 }
 

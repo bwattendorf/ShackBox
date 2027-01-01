@@ -2,6 +2,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "errors.h"
+#include "csv_edit.h"
 #include "fat.h"
 #include "lib.h"
 #include "log.h"
@@ -138,6 +139,7 @@ static int open_file(struct job *j)
         return RD_NOCARD;
     if ((r = sdp_file_dir(SDF_REPEATER, &dir)))
         return r == E_NOCARD ? RD_NOCARD : RD_ERROR;
+    csv_edit_recover(dir, REPEATER_FILE, REPEATER_TMP);     /* a power cut while rptlist.c wrote it */
     if (fat_find_in(dir, REPEATER_FILE, 0, &cluster, &j->size))
         return RD_NOFILE;
     if (!j->size)

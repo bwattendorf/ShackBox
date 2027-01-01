@@ -661,7 +661,7 @@ def main():
                  "apps/ais/ais_ui.c", "apps/ais/ais_msg.h", "apps/ais/ais_rx.h", "apps/ais/ais_ui.h", "apps/dpmr/dpmr_rx.c",
                  "apps/dpmr/dpmr_ui.c", "apps/dpmr/dpmr_rx.h", "apps/dpmr/dpmr_ui.h", "app/track_log.c", "app/track_card.c",
                  "app/track_log.h", "app/track_card.h", "app/rptdir.c", "app/rptdir.h", "app/rptdir_file.c",
-                 "app/rptdir_file.h", "app/rptdir_ui.c", "app/rptdir_ui.h",
+                 "app/rptdir_file.h", "app/rptdir_ui.c", "app/rptdir_ui.h", "app/rptlist.c", "app/rptlist.h",
                  "app/preset.c", "app/preset.h", "app/preset_ui.c", "app/preset_ui.h", "app/cfg_file.c",
                  "app/cfg_file.h",
                  "apps/weather/wx.c", "apps/weather/wx.h", "apps/weather/wx_ui.c", "apps/weather/wx_ui.h",
@@ -775,11 +775,10 @@ def main():
 
     # -- the repeater directory (app/rptdir_*) tunes to a repeater's
     # output by radio_request() only, never radio_want_hz/mode, and sets
-    # no shift or tone (this firmware has neither): checked above that
-    # it names nothing that transmits
+    # no shift or tone: checked above that it names nothing that transmits
     rd = strip_comments((root / "app/rptdir_ui.c").read_text(errors="replace"))
     ok("radio_request(hz, mode)" in rd, "rptdir_ui.c: tunes by radio_request()")
-    for name in ("app/rptdir.c", "app/rptdir_file.c", "app/rptdir_ui.c"):
+    for name in ("app/rptdir.c", "app/rptdir_file.c", "app/rptdir_ui.c", "app/rptlist.c"):
         s2 = strip_comments((root / name).read_text(errors="replace"))
         ok(not re.search(r"\bradio_want_(hz|mode)\s*=", s2), "%s tunes behind radio_request()" % name)
         ok(not re.search(r"\bradio_(set|send|civ)\w*\s*\(", s2), "%s drives the radio directly" % name)
@@ -2130,11 +2129,18 @@ def main():
        "chirp_file.c gives the reader the receiver's coverage (radio_can_tune)")
     mem_ui = strip_comments((root / "app/memory_ui.c").read_text())
     for fn in ("panel_show", "body_add", "body_losses", "show_confirm", "show_outcome", "on_csv",
-               "on_panel_key", "panel_build"):
+               "on_panel_key", "panel_build", "offer", "on_offer", "rpt_write", "rpt_named", "rpt_ask_name",
+               "rpt_outcome"):
         b = body(mem_ui, fn)
         ok(b != "", "memory_ui.c has %s()" % fn)
         hit = re.search(tx_words, b)
         ok(hit is None, "memory_ui.c %s() touches transmit, tuning or settings (%s)" % (fn, hit.group(0) if hit else ""))
+    # the repeater in use into the list (app/rptlist.c, MEMORY's SAVE TO
+    # REPEATERS): a file, no tuning, no setting, nothing that transmits
+    for name in ("app/rptlist.c", "app/csv_edit.c"):
+        s2 = strip_comments((root / name).read_text())
+        hit = re.search(tx_words + r"|\bmem_extra_apply\b", s2)
+        ok(hit is None, "%s touches transmit, tuning or settings (%s)" % (name, hit.group(0) if hit else ""))
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/memory_ui.c", "app/chirp_file.c"):

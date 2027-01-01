@@ -144,7 +144,9 @@
 #define DTMF_FILE       "DTMF.CSV"      /* dtmf.c */
 #define HOME_FILE       "HOME.CSV"      /* home.c */
 #define RPT_FILE        "RPT.CSV"       /* rpt_file.c, read only */
-#define REPEATER_FILE   "REPEATER.CSV"  /* rptdir_file.c: the repeater directory's list, yours, read only */
+#define REPEATER_FILE   "REPEATER.CSV"  /* rptdir_file.c: the repeater directory's list, yours; rptlist.c: MEMORY's SAVE TO REPEATERS */
+#define REPEATER_TMP    "REPEATER.TMP"  /* csv_edit.h: the new list while it is written */
+#define REPEATER_OLD    "REPEATER.OLD"  /* ... and the one before it */
 #define ROUTE_FILE      "ROUTE.GPX"     /* route_file.c (ROUTE.BIN): your GPX track, read only */
 #define ROUTEW_FILE     "ROUTE.TXT"     /* route_file.c (ROUTE.BIN): your waypoint list (lat,lon a line), read only */
 #define DMM_FILE        "DMM.TXT"       /* dmm.c: HOST= and PORT=, read only */

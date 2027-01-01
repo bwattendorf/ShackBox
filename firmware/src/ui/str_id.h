@@ -3073,6 +3073,8 @@ enum str_id {
     STR_SCANNER_GROUPS_OFF,
     STR_SCANNER_BAND_ENTER,
     STR_SCANNER_IN_LIST,
+    STR_MEM_TO_REPEATERS,
+    STR_MEM_RPT_PLACE,
     STR_RTTY_SHIFT,
     STR_RTTY_BAUD,
     STR_RTTY_REV,
@@ -4404,7 +4406,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3068
+#define STR_N_BASE 3070
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -7475,6 +7477,8 @@ enum str_id {
 #define STR_SCANNER_GROUPS_OFF_EN "%d OFF: ALL ON"
 #define STR_SCANNER_BAND_ENTER_EN "MHz: low-high/step kHz (144-146/12.5)"
 #define STR_SCANNER_IN_LIST_EN "%s is in the list already"
+#define STR_MEM_TO_REPEATERS_EN "SAVE TO REPEATERS"
+#define STR_MEM_RPT_PLACE_EN "Save where the radio is now as its place?\n%s, %s\n\nNO: saved without a place."
 #define STR_RTTY_SHIFT_EN "SHIFT"
 #define STR_RTTY_BAUD_EN "BAUD"
 #define STR_RTTY_REV_EN "REV"
@@ -11871,6 +11875,8 @@ static const char *const lang_key_names[STR_N] = {
     "SCANNER_GROUPS_OFF",
     "SCANNER_BAND_ENTER",
     "SCANNER_IN_LIST",
+    "MEM_TO_REPEATERS",
+    "MEM_RPT_PLACE",
     "RTTY_SHIFT",
     "RTTY_BAUD",
     "RTTY_REV",

@@ -75,6 +75,7 @@
 #include "replay.h"
 #include "rpt_file.h"
 #include "rptdir_file.h"
+#include "rptlist.h"
 #include "aprs_map_card.h"
 #include "bug_card.h"
 #include "capture.h"
@@ -216,6 +217,7 @@ static void card_poll(void)
     mpad_poll();
     rpt_file_poll();
     rptdir_file_poll();
+    rptlist_poll();
     aprs_map_card_poll();               /* the street map behind the APRS radar (aprs_map_card.h) */
     cfg_file_poll();
     bug_card_poll();                    /* the bug report, when asked (bug_card.h) */

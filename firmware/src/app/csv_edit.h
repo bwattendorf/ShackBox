@@ -14,7 +14,7 @@
 #include <stdint.h>
 #include "fat.h"
 
-#define CSV_EDIT_TEXT 200               /* the new line's room, without its end */
+#define CSV_EDIT_TEXT 250               /* the new line's room, without its end (the repeater list's reader takes 256) */
 
 struct csv_edit {
     uint32_t dir, size, at;             /* the old file: its size, the next byte to read */
