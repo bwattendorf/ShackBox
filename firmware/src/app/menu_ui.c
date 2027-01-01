@@ -6,6 +6,7 @@
  * up / down / return column at the right, as the stock screens. All drawn
  * in this firmware's own look (theme.h). The tiles' pictures are ours: a
  * few lines each. */
+#include <string.h>
 #include "FreeRTOS.h"
 #include "stn_guard.h"
 #include "heap_room.h"

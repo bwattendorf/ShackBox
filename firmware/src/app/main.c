@@ -95,6 +95,7 @@
 #include "rec.h"
 #include "replay.h"
 #include "vmem.h"
+#include "vmem_send.h"
 #include "usb_tx.h"
 #include "gen_tx.h"
 #include "sweep_tx.h"
