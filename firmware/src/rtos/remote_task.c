@@ -20,6 +20,7 @@
 #include "lib.h"
 #include "log.h"
 #include "mmu.h"
+#include "ontime.h"
 #include "radio.h"
 #include "remote.h"
 #include "remote_task.h"
@@ -271,6 +272,7 @@ static const struct remote_command commands[] = {
     { "wdt",   "[on|off]", 0, "the chip's own watchdog (drivers/wdt.h): its state; on or off (kept; off the default)", cmd_wdt },
     { "eeprom", "ADDR [COUNT]", 1, "the settings EEPROM, read only", cmd_eeprom },
     { "charger", "[on|off|regs]", 0, "charging while on: its state; on or off; the chips' registers (drivers/charger.c)", cmd_charger },
+    { "time",  "[set YYYY-MM-DD HH:MM:SS.mmm|use MS|clear]", 0, "UTC for the slots (FT8, JS8, WSPR, satellites, POTA): what it is and where from; over USB only: the PC's UTC held, put to use with the round trip MS the PC measured, forgotten (rtos/ontime.h; tools/ic705_update.py --time)", ontime_cmd },
 };
 
 /* room for these and the program's (ui_commands); tools/test_cmd_table.py
@@ -329,6 +331,7 @@ static void remote_task(void *arg)
                 tx_guard_card_work(0);  /* an online update's: no restart after all, so key-ups go on */
             }
             settings_poll();            /* a knob left alone a while: to the card */
+            ontime_poll();              /* the PC's time, once too old: forgotten */
             if (app_poll)
                 app_poll();             /* the program's own work with the card */
             vTaskDelay(1);

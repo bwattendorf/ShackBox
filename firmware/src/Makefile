@@ -88,7 +88,7 @@ REMOTE  := remote/console.c remote/transfer.c remote/settings_put.c remote/debug
            remote/restart.c remote/dsp_cmd.c remote/guard.c remote/tramp.S
 COMMON  := $(REMOTE) $(LIB) $(DRIVERS) $(FS)
 RTOS    := rtos/start.S rtos/irq.c rtos/tick.c rtos/hooks.c rtos/locks.c rtos/watchdog.c \
-           rtos/remote_task.c rtos/settings.c rtos/heap.c rtos/boot_gap.c \
+           rtos/remote_task.c rtos/ontime.c rtos/settings.c rtos/heap.c rtos/boot_gap.c \
            $(FREERTOS)/tasks.c $(FREERTOS)/list.c $(FREERTOS)/queue.c \
            $(FREERTOS)/timers.c $(FREERTOS)/portable/MemMang/heap_5.c \
            $(PORT)/port.c $(PORT)/portASM.S
@@ -1643,6 +1643,10 @@ export TEST_SRC_morse := $(LANG_SRC) $(if $(MORSE_HOST_LIB),$(MORSE_HOST_LIB) -l
 TESTS += startup_cw
 export TEST_SRC_startup_cw := $(TEST_SRC_morse) app/timeset.c tests/host/utc_stub.c drivers/tx_guard.c
 # test_rtc_rx8803: the clock chip (drivers/rtc_rx8803.c) on a stand-in bus
+# test_ontime: UTC for what must be on time (rtos/ontime.c): the GPS's as FT8,
+# the satellites and the logbook had it; the PC's time, fresh, old, refused
+TESTS += ontime
+export TEST_SRC_ontime := app/timeset.c app/ft8_slot.c app/civil.c -DONTIME_FLOOR=1797897600u
 # test_utc_clock: UTC now and how good (app/utc_clock.c): the GPS, held, the
 # chip; what transmits on time or checks a certificate asks the GPS alone
 TESTS += rtc_rx8803 utc_clock

@@ -1,0 +1,468 @@
+/* UTC for what must be on time (rtos/ontime.c), on a stand-in GPS and the
+ * host's tick:
+ *
+ * - the GPS's time, while it is current, is what FT8 (ft8_utc_ms), the
+ *   satellites (civil.c's days) and the logbook (timeset_unix) had from it,
+ *   to the ms; nothing else gives a time when the PC gave none;
+ * - the PC's time: held by "set", not used before "use"; used with half the
+ *   round trip added; a round trip over 400 ms, a "use" without a "set", one
+ *   that comes too late, a date from before the firmware: refused, and what
+ *   was in use stays;
+ * - fresh for 2 hours for the slots, then none and "too old"; kept 12 hours
+ *   for the clocks, then forgotten for good, also when the tick's count
+ *   comes round and nobody asked meanwhile;
+ * - the GPS always wins: it returns and is used at once, whatever the PC's
+ *   says; it goes and the PC's is used again while fresh;
+ * - the console: "set", "use" and "clear" on the USB console only, refused
+ *   on another link with nothing changed; bad input changes nothing.
+ * Dates and times made up. */
+#include "host.h"
+#include "../rtos/ontime.c"
+#include "civil.h"
+#include "ft8_slot.h"
+#include "timeset.h"
+
+struct gps_state gps;
+static int local = 1;                   /* the command came over the USB cable */
+
+int remote_local(void) { return local; }
+
+int same_text(const char *a, const char *b)
+{
+    for (; *a && *b; a++, b++)
+        if ((*a | 0x20) != (*b | 0x20))
+            return 0;
+    return *a == *b;
+}
+
+uint32_t parse_number(const char *s, int base, int *ok)
+{
+    uint32_t v = 0;
+    int n = 0;
+
+    for (; *s; s++, n++) {
+        if (*s < '0' || *s > '9' || base != 10 || n >= 9) {
+            *ok = 0;
+            return 0;
+        }
+        v = v * 10 + (uint32_t)(*s - '0');
+    }
+    *ok = n > 0;
+    return v;
+}
+
+#define H (60u * 60u * 1000u)
+
+static int64_t ms_of(int y, int mo, int d, int hh, int mm, int ss, int ms)
+{
+    return (int64_t)timeset_unix_of(y, mo, d, hh, mm, ss) * 1000 + ms;
+}
+
+/* the GPS's sentence: this date and time, heard @ago ms before now */
+static void gps_says(int y, int mo, int d, int hh, int mm, int ss, uint32_t ago)
+{
+    gps.on = gps.time_ok = 1;
+    gps.year = y, gps.month = mo, gps.day = d;
+    gps.hh = hh, gps.mm = mm, gps.ss = ss;
+    gps.rmc_ms = host_rtos_ticks - ago;
+}
+
+static void power_on(void)
+{
+    memset(&gps, 0, sizeof gps);
+    memset(&pc, 0, sizeof pc);
+    host_rtos_ticks = 5000;
+    local = 1;
+}
+
+/* a console line: its words; what the command returned */
+static int line(const char *a, const char *b, const char *c)
+{
+    char w[3][40];
+    char *argv[4] = { w[0], w[1], w[2], "" };
+    int argc = (a != 0) + (b != 0) + (c != 0);
+
+    format(w[0], sizeof w[0], "%s", a ? a : "");
+    format(w[1], sizeof w[1], "%s", b ? b : "");
+    format(w[2], sizeof w[2], "%s", c ? c : "");
+    host_text_clear();
+    return ontime_cmd(argc, argv);
+}
+
+/* the PC gives @date @time over USB, its round trip @rt ms */
+static void pc_gives(const char *date, const char *time, const char *rt)
+{
+    CHECK_EQ(line("set", date, time), CMD_OK);
+    CHECK(host_text_has("time: held, "));
+    CHECK_EQ(line("use", rt, 0), CMD_OK);
+    CHECK(host_text_has("time use: ok"));
+}
+
+/* -------------------------------------------------- the GPS's, as before */
+
+static void test_gps_as_before(void)
+{
+    static const int tod[][3] = { { 0, 0, 0 }, { 12, 34, 56 }, { 23, 59, 59 }, { 23, 59, 60 }, { 7, 0, 1 } };
+    static const uint32_t ago[] = { 0, 1, 250, 999, 1000, 2999, 3000 };
+    struct ontime o;
+
+    power_on();
+    CHECK_EQ(ontime_get(&o), ONTIME_NONE);      /* no GPS, no PC: none, as it was */
+    CHECK_EQ(o.day_ms, -1);
+    CHECK_EQ(ontime_day_ms(), -1);
+    CHECK_EQ(ontime_unix_ms(), -1);
+    CHECK_EQ(ontime_unix(), 0u);
+    CHECK(!o.pc_old);
+    for (unsigned i = 0; i < sizeof tod / sizeof tod[0]; i++)
+        for (unsigned k = 0; k < sizeof ago / sizeof ago[0]; k++) {
+            uint32_t now = host_rtos_ticks;
+            int64_t sat;
+
+            gps_says(2026, 12, 31, tod[i][0], tod[i][1], tod[i][2], ago[k]);
+            CHECK_EQ(ontime_get(&o), ONTIME_GPS);
+            /* FT8's, JS8's and WSPR's slots */
+            CHECK_EQ(o.day_ms, ft8_utc_ms(gps.hh, gps.mm, gps.ss, gps.rmc_ms, now));
+            CHECK_EQ(ontime_day_ms(), o.day_ms);
+            /* the satellites' (apps/sat/sat_trk.c's utc_now as it was) */
+            sat = (sat_days_from_civil(gps.year, gps.month, gps.day) * 86400LL + gps.hh * 3600 + gps.mm * 60 +
+                   gps.ss) * 1000LL + (int32_t)(now - gps.rmc_ms);
+            CHECK_EQ(o.unix_ms, sat);
+            CHECK_EQ(ontime_unix_ms(), sat);
+            /* POTA's, through the logbook's rule (timeset_unix) */
+            CHECK_EQ(ontime_unix(), timeset_unix(&gps, now));
+            CHECK_EQ(o.age_s, 0u);
+        }
+    gps_says(2026, 12, 31, 12, 0, 0, ONTIME_GPS_MS + 1);    /* not heard for over 3 s: none */
+    CHECK_EQ(ontime_get(&o), ONTIME_NONE);
+    CHECK_EQ(ft8_utc_ms(gps.hh, gps.mm, gps.ss, gps.rmc_ms, host_rtos_ticks), -1);
+    gps_says(2026, 12, 31, 12, 0, 0, 0);
+    gps.time_ok = 0;                    /* the receiver's own count, before a satellite told it */
+    CHECK_EQ(ontime_day_ms(), -1);
+    gps.time_ok = 1, gps.on = 0;
+    CHECK_EQ(ontime_day_ms(), -1);
+    gps.on = 1;
+    gps.rmc_ms = host_rtos_ticks + 1;   /* an RMC after "now": not a time yet */
+    CHECK_EQ(ontime_day_ms(), -1);
+    gps_says(2026, 12, 31, 25, 0, 0, 0);    /* not a time of day: as ft8_utc_ms */
+    CHECK_EQ(ontime_day_ms(), -1);
+    gps_says(2026, 0, 0, 12, 0, 1, 500);    /* a time of day without a date: the slots go, nothing dated */
+    CHECK_EQ(ontime_get(&o), ONTIME_GPS);
+    CHECK_EQ(o.day_ms, 12 * 3600000 + 1500);
+    CHECK_EQ(ontime_unix_ms(), -1);
+    CHECK_EQ(ontime_unix(), 0u);
+}
+
+/* ------------------------------------------------------------- the rule */
+
+static void test_parse(void)
+{
+    static const char *const bad[][2] = {
+        { "2027-13-01", "12:00:00" }, { "2027-00-10", "12:00:00" }, { "2027-02-29", "12:00:00" },
+        { "2027-04-31", "12:00:00" }, { "1999-12-31", "12:00:00" }, { "2100-01-01", "00:00:00" },
+        { "27-01-01", "12:00:00" },   { "2027/01/01", "12:00:00" }, { "2027-01-01x", "12:00:00" },
+        { "2027-1-01", "12:00:00" },  { "2027-01-01", "24:00:00" }, { "2027-01-01", "12:60:00" },
+        { "2027-01-01", "12:00:60" }, { "2027-01-01", "12:00" },    { "2027-01-01", "12-00-00" },
+        { "2027-01-01", "12:00:00." }, { "2027-01-01", "12:00:00.1234" }, { "2027-01-01", "12:00:00,5" },
+        { "2027-01-01", "12:00:00.5x" }, { "2027-01-01", "1a:00:00" }, { "", "" }, { "2027-01-01", "" },
+        { "-027-01-01", "12:00:00" }, { "2027-01-01", "12:00:0-" },
+    };
+    int64_t t = 7;
+
+    CHECK_EQ(ontime_parse("2027-01-01", "12:34:56", &t), 0);
+    CHECK_EQ(t, ms_of(2027, 1, 1, 12, 34, 56, 0));
+    CHECK_EQ(ontime_parse("2027-01-01", "12:34:56.789", &t), 0);
+    CHECK_EQ(t, ms_of(2027, 1, 1, 12, 34, 56, 789));
+    CHECK_EQ(ontime_parse("2027-01-01", "12:34:56.5", &t), 0);     /* tenths, hundredths */
+    CHECK_EQ(t, ms_of(2027, 1, 1, 12, 34, 56, 500));
+    CHECK_EQ(ontime_parse("2027-01-01", "12:34:56.05", &t), 0);
+    CHECK_EQ(t, ms_of(2027, 1, 1, 12, 34, 56, 50));
+    CHECK_EQ(ontime_parse("2028-02-29", "23:59:59.999", &t), 0);   /* a leap year's day */
+    CHECK_EQ(t, ms_of(2028, 2, 29, 23, 59, 59, 999));
+    CHECK_EQ(ontime_parse("2000-01-01", "00:00:00", &t), 0);
+    CHECK_EQ(ontime_parse("2099-12-31", "23:59:59", &t), 0);
+    CHECK_EQ(t, ms_of(2099, 12, 31, 23, 59, 59, 0));
+    t = 7;
+    for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        CHECK_EQ(ontime_parse(bad[i][0], bad[i][1], &t), -1);
+        CHECK_EQ(t, 7);                 /* nothing written */
+    }
+}
+
+static void test_pc_rule(void)
+{
+    struct ontime_gps g = { 0 };
+    struct ontime_pc p;
+    struct ontime o;
+    int64_t t0 = ms_of(2027, 1, 1, 12, 0, 0, 250), u = 0;
+    uint32_t at = 100000, age = 0;
+
+    memset(&p, 0, sizeof p);
+    /* "use" with nothing held */
+    CHECK_EQ(ontime_pc_use(&p, 10, at), ONTIME_NOT_HELD);
+    CHECK(!p.have);
+    /* held is not used */
+    CHECK_EQ(ontime_pc_hold(&p, t0, 0, at), ONTIME_OK);
+    CHECK_EQ(ontime_rule(&g, &p, at + 20, &o), ONTIME_NONE);
+    CHECK(!o.pc_old);
+    /* put to use: half the round trip added, its half and the step the error */
+    CHECK_EQ(ontime_pc_use(&p, 100, at + 110), ONTIME_OK);
+    CHECK_EQ(ontime_rule(&g, &p, at + 110, &o), ONTIME_PC);
+    CHECK_EQ(o.unix_ms, t0 + 50 + 110);
+    CHECK_EQ(o.day_ms, 12 * 3600000 + 250 + 50 + 110);
+    CHECK_EQ(o.age_s, 0u);
+    CHECK_EQ(o.err_ms, 50u + ONTIME_STEP_MS);
+    /* one "use" a "set" */
+    CHECK_EQ(ontime_pc_use(&p, 100, at + 120), ONTIME_NOT_HELD);
+    CHECK(p.have);
+    /* it runs on by the tick; past midnight the day's ms start again */
+    CHECK_EQ(ontime_rule(&g, &p, at + 30 * 60000u, &o), ONTIME_PC);
+    CHECK_EQ(o.unix_ms, t0 + 50 + 30 * 60000);
+    CHECK_EQ(o.age_s, 1800u);
+    CHECK_EQ(o.err_ms, 50u + ONTIME_STEP_MS + 180u);    /* 100 ppm of half an hour */
+    /* fresh to the last ms of the 2 hours, and right to a second until then */
+    CHECK_EQ(ontime_rule(&g, &p, at + ONTIME_PC_MS, &o), ONTIME_PC);
+    CHECK(o.err_ms <= ONTIME_WORST_MS);
+    CHECK_EQ(o.age_s, 7200u);
+    /* then none for the slots, and said to be too old */
+    CHECK_EQ(ontime_rule(&g, &p, at + ONTIME_PC_MS + 1, &o), ONTIME_NONE);
+    CHECK_EQ(o.day_ms, -1);
+    CHECK_EQ(o.unix_ms, 0);
+    CHECK(o.pc_old);
+    /* the clocks have it for 12 hours */
+    CHECK(ontime_pc_now(&p, ONTIME_KEEP_MS, at + ONTIME_KEEP_MS - 1, &u, &age));
+    CHECK_EQ(u, t0 + 50 + ONTIME_KEEP_MS - 1);
+    CHECK_EQ(age, ONTIME_KEEP_MS - 1);
+    CHECK(p.have);
+    /* then forgotten, for good: the tick's count coming round does not bring it back */
+    CHECK(!ontime_pc_now(&p, ONTIME_KEEP_MS, at + ONTIME_KEEP_MS, &u, &age));
+    CHECK(!p.have);
+    CHECK_EQ(ontime_rule(&g, &p, at + 5, &o), ONTIME_NONE);     /* 2^32 ms on: "5 ms old" */
+    CHECK(!o.pc_old);
+
+    /* the worst round trip taken, and one ms more */
+    CHECK_EQ(ontime_pc_hold(&p, t0, 0, at), ONTIME_OK);
+    CHECK_EQ(ontime_pc_use(&p, ONTIME_RT_MAX_MS, at + 500), ONTIME_OK);
+    CHECK_EQ(p.err_ms, ONTIME_RT_MAX_MS / 2 + ONTIME_STEP_MS);
+    CHECK_EQ(ontime_pc_hold(&p, t0 + 777777, 0, at + 1000), ONTIME_OK);
+    CHECK_EQ(ontime_pc_use(&p, ONTIME_RT_MAX_MS + 1, at + 1500), ONTIME_SLOW);
+    CHECK_EQ(ontime_rule(&g, &p, at + 2000, &o), ONTIME_PC);    /* what was in use stays */
+    CHECK_EQ(o.unix_ms, t0 + ONTIME_RT_MAX_MS / 2 + 2000);
+    CHECK_EQ(ontime_pc_use(&p, 10, at + 1600), ONTIME_NOT_HELD);    /* and the slow one is gone */
+    /* a "use" that comes too late */
+    CHECK_EQ(ontime_pc_hold(&p, t0 + 777777, 0, at + 3000), ONTIME_OK);
+    CHECK_EQ(ontime_pc_use(&p, 10, at + 3000 + ONTIME_HELD_MS + 1), ONTIME_NOT_HELD);
+    CHECK_EQ(ontime_pc_hold(&p, t0 + 777777, 0, at + 3000), ONTIME_OK);
+    CHECK(!ontime_pc_now(&p, 0, at + 3000 + ONTIME_HELD_MS + 1, &u, &age));    /* ... dropped by the poll too */
+    CHECK(!p.held);
+    CHECK_EQ(ontime_pc_use(&p, 10, at + 3000), ONTIME_NOT_HELD);    /* 2^32 ms on */
+    /* a date from before the firmware was built: nothing held, the one in use stays */
+    CHECK_EQ(ontime_pc_hold(&p, t0 - 1, t0, at + 4000), ONTIME_EARLY);
+    CHECK_EQ(ontime_pc_use(&p, 10, at + 4010), ONTIME_NOT_HELD);
+    CHECK_EQ(ontime_rule(&g, &p, at + 5000, &o), ONTIME_PC);
+    CHECK_EQ(o.unix_ms, t0 + ONTIME_RT_MAX_MS / 2 + 5000);
+    CHECK_EQ(ontime_pc_hold(&p, t0, t0, at + 4000), ONTIME_OK);     /* the day itself is taken */
+}
+
+static void test_gps_wins(void)
+{
+    struct ontime o;
+    int64_t t0 = ms_of(2027, 1, 1, 12, 0, 0, 0);
+
+    power_on();
+    pc_gives("2027-01-01", "12:00:00.000", "20");
+    host_rtos_ticks += 60000;
+    CHECK_EQ(ontime_get(&o), ONTIME_PC);
+    CHECK_EQ(o.unix_ms, t0 + 10 + 60000);
+    /* the GPS has a time, 7 s from the PC's: it is the GPS's at once */
+    gps_says(2027, 1, 1, 12, 1, 7, 100);
+    CHECK_EQ(ontime_get(&o), ONTIME_GPS);
+    CHECK_EQ(o.unix_ms, ms_of(2027, 1, 1, 12, 1, 7, 100));
+    CHECK_EQ(ontime_day_ms(), 12 * 3600000 + 67100);
+    CHECK_EQ(o.age_s, 0u);
+    /* ... and for as long as its sentences come */
+    host_rtos_ticks += ONTIME_GPS_MS - 100;
+    CHECK_EQ(ontime_get(&o), ONTIME_GPS);
+    /* it goes: the PC's again, as the PC gave it (the GPS's has not moved it) */
+    host_rtos_ticks += 1;
+    CHECK_EQ(ontime_get(&o), ONTIME_PC);
+    CHECK_EQ(o.unix_ms, t0 + 10 + 60000 + ONTIME_GPS_MS - 100 + 1);
+    /* the GPS switched off: the same */
+    gps_says(2027, 1, 1, 12, 2, 0, 0);
+    CHECK_EQ(ontime_get(&o), ONTIME_GPS);
+    gps.on = 0;
+    CHECK_EQ(ontime_get(&o), ONTIME_PC);
+    /* the PC's too old, the GPS back: the GPS's, and nothing is "too old" */
+    host_rtos_ticks += ONTIME_PC_MS;
+    CHECK_EQ(ontime_get(&o), ONTIME_NONE);
+    CHECK(o.pc_old);
+    gps_says(2027, 1, 1, 14, 5, 0, 0);
+    CHECK_EQ(ontime_get(&o), ONTIME_GPS);
+    CHECK(!o.pc_old);
+}
+
+/* ---------------------------------------------------------- the console */
+
+static void test_console(void)
+{
+    struct ontime o;
+    uint32_t u = 0, age = 0;
+
+    power_on();
+    CHECK_EQ(line(0, 0, 0), CMD_OK);
+    CHECK(host_text_has("time: none: no GPS time, and no PC's"));
+    /* held, not used */
+    CHECK_EQ(line("set", "2027-01-01", "12:00:00.250"), CMD_OK);
+    CHECK(host_text_has("time: held, 2027-01-01 12:00:00.250 UTC"));
+    CHECK_EQ(ontime_day_ms(), -1);
+    CHECK(!ontime_pc(&u, &age));
+    host_rtos_ticks += 30;
+    CHECK_EQ(line("use", "100", 0), CMD_OK);
+    CHECK(host_text_has("time use: ok"));
+    CHECK(host_text_has("time: 2027-01-01 12:00:00.330 UTC, from the PC, 0 min old, within 52 ms"));
+    CHECK_EQ(ontime_day_ms(), 12 * 3600000 + 330);
+    CHECK_EQ(ontime_unix_ms(), ms_of(2027, 1, 1, 12, 0, 0, 330));
+    CHECK_EQ(ontime_unix(), timeset_unix_of(2027, 1, 1, 12, 0, 0));
+    CHECK(ontime_pc(&u, &age));
+    CHECK_EQ(u, timeset_unix_of(2027, 1, 1, 12, 0, 0));
+    CHECK_EQ(age, 0u);
+    /* 12 minutes on */
+    host_rtos_ticks += 12 * 60000;
+    CHECK_EQ(line(0, 0, 0), CMD_OK);
+    CHECK(host_text_has("time: 2027-01-01 12:12:00.330 UTC, from the PC, 12 min old, within 124 ms"));
+    CHECK_EQ(ontime_get(&o), ONTIME_PC);
+    CHECK_EQ(o.age_s, 720u);
+    /* the GPS beside it: its time, and how far the PC's is from it */
+    gps_says(2027, 1, 1, 12, 12, 0, 0);
+    CHECK_EQ(line(0, 0, 0), CMD_OK);
+    CHECK(host_text_has("time: 2027-01-01 12:12:00.000 UTC, from the GPS"));
+    CHECK(host_text_has("the PC's, 12 min old: +330 ms from the GPS's"));
+    gps_says(2027, 1, 1, 12, 12, 1, 0);
+    CHECK_EQ(line(0, 0, 0), CMD_OK);
+    CHECK(host_text_has("the PC's, 12 min old: -670 ms from the GPS's"));
+    gps.on = 0;
+    /* too old for the slots: said, with its age */
+    host_rtos_ticks += ONTIME_PC_MS;
+    CHECK_EQ(line(0, 0, 0), CMD_OK);
+    CHECK(host_text_has("time: none: the PC's is 132 min old, too old for the slots (120 min at most): send it again"));
+    CHECK(ontime_pc(&u, &age));         /* the clocks still have it */
+    CHECK_EQ(age, 132u * 60u);
+    /* forgotten */
+    CHECK_EQ(line("clear", 0, 0), CMD_OK);
+    CHECK(host_text_has("time: the PC's forgotten"));
+    CHECK(!ontime_pc(&u, &age));
+    CHECK_EQ(line(0, 0, 0), CMD_OK);
+    CHECK(host_text_has("time: none: no GPS time, and no PC's"));
+}
+
+static void test_other_links(void)
+{
+    uint32_t u = 0, age = 0;
+
+    power_on();
+    /* the network console, the web page: nothing taken */
+    local = 0;
+    CHECK_EQ(line("set", "2027-01-01", "12:00:00.000"), CMD_OK);
+    CHECK(host_text_has("time set: on the USB console only"));
+    CHECK(!pc.held);
+    local = 1;
+    CHECK_EQ(line("use", "10", 0), CMD_OK);
+    CHECK(host_text_has("time use: nothing held"));
+    CHECK_EQ(ontime_day_ms(), -1);
+    /* held over USB: not put to use from the network */
+    CHECK_EQ(line("set", "2027-01-01", "12:00:00.000"), CMD_OK);
+    local = 0;
+    CHECK_EQ(line("use", "10", 0), CMD_OK);
+    CHECK(host_text_has("time use: on the USB console only"));
+    CHECK_EQ(ontime_day_ms(), -1);
+    CHECK(pc.held);
+    local = 1;
+    CHECK_EQ(line("use", "10", 0), CMD_OK);
+    CHECK(host_text_has("time use: ok"));
+    CHECK_EQ(ontime_day_ms(), 12 * 3600000 + 5);
+    /* in use: not forgotten, not replaced from the network; read there all the same */
+    local = 0;
+    CHECK_EQ(line("clear", 0, 0), CMD_OK);
+    CHECK(host_text_has("time clear: on the USB console only"));
+    CHECK_EQ(line("set", "2031-05-05", "01:02:03"), CMD_OK);
+    CHECK(host_text_has("time set: on the USB console only"));
+    CHECK(ontime_pc(&u, &age));
+    CHECK_EQ(u, timeset_unix_of(2027, 1, 1, 12, 0, 0));
+    CHECK_EQ(line(0, 0, 0), CMD_OK);
+    CHECK(host_text_has("from the PC, 0 min old"));
+    CHECK_EQ(line("bogus", 0, 0), CMD_USAGE);   /* not a word of it: the usage, on any link */
+}
+
+static void test_bad_input(void)
+{
+    power_on();
+    CHECK_EQ(line("set", "2027-01-01", 0), CMD_USAGE);      /* no time */
+    CHECK_EQ(line("set", 0, 0), CMD_USAGE);
+    CHECK_EQ(line("use", 0, 0), CMD_USAGE);
+    CHECK_EQ(line("clear", "now", 0), CMD_USAGE);
+    CHECK_EQ(line("now", 0, 0), CMD_USAGE);
+    CHECK_EQ(line("set", "2027-02-30", "12:00:00"), CMD_OK);
+    CHECK(host_text_has("time set: not a UTC date and time"));
+    CHECK(!pc.held);
+    CHECK_EQ(line("set", "tomorrow", "noon"), CMD_OK);
+    CHECK(host_text_has("time set: not a UTC date and time"));
+    /* the PC's clock never set (2026-12-21 is before this test's firmware, ONTIME_FLOOR) */
+    CHECK_EQ(line("set", "2026-12-21", "23:59:59.999"), CMD_OK);
+    CHECK(host_text_has("time set: refused: that is before this firmware was built"));
+    CHECK(!pc.held);
+    CHECK_EQ(line("set", "2026-12-22", "00:00:00"), CMD_OK);
+    CHECK(host_text_has("time: held, 2026-12-22 00:00:00.000 UTC"));
+    /* "use": not a number; too slow a round trip */
+    CHECK_EQ(line("use", "fast", 0), CMD_USAGE);
+    CHECK(pc.held);
+    CHECK_EQ(line("use", "401", 0), CMD_OK);
+    CHECK(host_text_has("time use: refused: a round trip of 401 ms is too slow to be right to 0.2 s (400 at most)"));
+    CHECK(!pc.held && !pc.have);
+    CHECK_EQ(ontime_day_ms(), -1);
+    /* "use" 6 s after "set" */
+    CHECK_EQ(line("set", "2027-01-01", "12:00:00"), CMD_OK);
+    host_rtos_ticks += ONTIME_HELD_MS + 1;
+    CHECK_EQ(line("use", "10", 0), CMD_OK);
+    CHECK(host_text_has("time use: nothing held (\"time set\" first, then this within 5 s)"));
+    CHECK_EQ(ontime_day_ms(), -1);
+}
+
+/* nobody asks for 12 hours and more: the remote task's poll forgets it, and
+ * 49.7 days on (the tick's count round again) it is not "5 s old" */
+static void test_poll(void)
+{
+    uint32_t u = 0, age = 0, at;
+
+    power_on();
+    pc_gives("2027-01-01", "12:00:00.000", "20");
+    at = host_rtos_ticks;
+    host_rtos_ticks = at + ONTIME_KEEP_MS - 1;
+    ontime_poll();
+    CHECK(pc.have);
+    host_rtos_ticks = at + ONTIME_KEEP_MS;
+    ontime_poll();
+    CHECK(!pc.have);
+    host_rtos_ticks = at + 5000;
+    CHECK_EQ(ontime_day_ms(), -1);
+    CHECK(!ontime_pc(&u, &age));
+    /* a "set" nobody followed with a "use": dropped the same way */
+    CHECK_EQ(line("set", "2027-01-01", "12:00:00"), CMD_OK);
+    at = host_rtos_ticks;
+    host_rtos_ticks = at + ONTIME_HELD_MS + 1;
+    ontime_poll();
+    host_rtos_ticks = at + 10;
+    CHECK_EQ(line("use", "10", 0), CMD_OK);
+    CHECK(host_text_has("time use: nothing held"));
+}
+
+int main(void)
+{
+    test_gps_as_before();
+    test_parse();
+    test_pc_rule();
+    test_gps_wins();
+    test_console();
+    test_other_links();
+    test_bad_input();
+    test_poll();
+    return check_done("test_ontime");
+}
