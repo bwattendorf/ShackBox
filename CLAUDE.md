@@ -2740,6 +2740,10 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
 - Planned: [MARS frequencies and more transmit plans (Bruce, 2026-12-31)](docs/IDEAS.md#mars-frequencies-and-more-transmit-plans-bruce-2026-12-31)
   - MARS only from the member's own list, OFF by default, locked until its
     harmonics are measured. No CAP, GMRS, FRS, CB or marine.
+- Planned: [Battery pack told apart by itself (Bruce, 2027-01-01)](docs/IDEAS.md#battery-pack-told-apart-by-itself-bruce-2027-01-01)
+  - The pack has no ID the radio can read: count the charge that goes in
+    (BP-272 1880 mAh, the BP-307 about 1.7 times that). The choice by hand
+    on the BATTERY page stays, and wins. Issue #274.
 - In progress: [Transmit audio EQ presets (K9EID)](docs/IDEAS.md#transmit-audio-eq-presets-k9eid)
   - Bruce (2026-12-18): the punchy preset is named "K9EID" after Bob Heil's
     call sign (not "Heil", the company trademark). Bob Heil became a Silent

@@ -416,6 +416,29 @@ timer (firmware/src/drivers/tx_guard.h:612, SET > Function), PTT Lock
 (tx_guard.h:38), DV automatic reply (built, bench-locked,
 firmware/src/app/dv_send.h), DTMF send (firmware/src/app/dtmf_tx.c).
 
+### Battery pack told apart by itself (Bruce, 2027-01-01)
+
+Status: Planned. Issue #274.
+
+"Also can we auto id the battery": the radio should know by itself whether
+the BP-272 (1880 mAh) or the bigger BP-307 is fitted. Today the operator
+says which on the BATTERY page, because the radio cannot read it: no ID
+line from the pack is known on the board.
+
+- How: count the charge. The charger chip measures the current into the
+  pack (steps of 64 mA); summed over one charging between two known
+  voltages it gives the pack's size, and the two packs differ by about 1.7
+  times. ShackBox is awake while it charges, switched off too.
+- The time left and the percentage then use the right size without a
+  setting. The choice by hand stays and wins; until the radio has seen one
+  whole charging it only says what it found ("looks like a BP-307").
+- To find out first: whether the pack's third contact reaches a pin the
+  radio can read (that would tell at once), and how far the count is off
+  with a worn pack (a worn BP-307 must not read as a BP-272: say "worn"
+  rather than guess).
+- Receive and measure only. Goes with the battery time left (#86) and the
+  percentage (#273).
+
 ### Transmit audio EQ presets (K9EID)
 
 Status: In progress.
