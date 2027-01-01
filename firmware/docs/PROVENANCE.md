@@ -472,6 +472,13 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
 - **Fixtures**: the frequencies, names and IDs in the test and the
   simulator's list are made up by hand; no agency's real channels and no
   RadioReference data.
+- **The built-in sets** (`src/app/scanner_sets.c`, #261), each with its
+  source beside it: the ARRL's, the RSGB's (IARU Region 1), IARU Region 1's
+  UHF and the JARL's (2025-07-17) band plans, 47 CFR 80.373(f), 87.173,
+  95.563, 95.1763 and 95.2763, ITU Radio Regulations Appendix 18 and ECC
+  Decision (15)05, read 2027-01-01. NOAA Weather Radio's seven frequencies
+  are common knowledge (its own page could not be read that day). Where a
+  plan gives no channel step, the comment says which usual one was taken.
 - **Licence:** ours, MIT.
 
 ## Japanese screens (`src/ui/lang/ja.txt`, `tools/lang_font.py`, `\IC-705\LANG.FNT`)

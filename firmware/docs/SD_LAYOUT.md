@@ -30,7 +30,8 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
     AIS\                    AIS ship messages heard: AIS.TXT, AIS1.TXT the older part
     CONFIG\                 the files you edit on a PC: MEMORY.CSV, MPAD.CSV, DTMF.CSV,
                             CALLLOG.BIN, CHIRP.CSV, HOME.CSV, RPT.CSV, DMM.TXT,
-                            SCANNER.CSV, LAYOUT.JSN, REPEATER.CSV (moved from \IC-705 once);
+                            SCANNER.CSV, LAYOUT.JSN, REPEATER.CSV (moved from \IC-705 once;
+                            SCANNER.CSV's .OLD is the list before the radio's ADD, its .TMP a new one being written);
                             MEMEXT.CSV (the memory channels' extras from a CHIRP import:
                             tones, offsets, the receive-only mark; docs/CHIRP.md), new here;
                             MEMORY.OLD and MEMEXT.OLD (the two as they were before the

@@ -2241,16 +2241,45 @@ once. Status: **Tested on the radio** (earlier build).
 A scanner for public safety, weather and other channels, receive only.
 SCAN's **SCANNER** key opens it and starts scanning.
 
-- It scans your list, `\SHACKBOX\CONFIG\SCANNER.CSV` (see
-  [SCANNER.CSV](#scannercsv)), in up to 8 groups; with no file, the memory
-  channels in FM, AM or a digital mode, as one group.
+- **SOURCE** (top right; its second line says what is scanned now) opens
+  the choice, kept for the next time:
+  - **SCANNER.CSV**: your list, `\SHACKBOX\CONFIG\SCANNER.CSV` (see
+    [SCANNER.CSV](#scannercsv)), in up to 8 groups; with no file, the
+    memories.
+  - **MEMORY**: the memory channels in FM, AM or a digital mode, in groups by
+    band: HF, LOW VHF, AIR, 2 M, WX (the weather channels), VHF, 70 CM, UHF.
+    Turn off the groups you do not want.
+  - **BAND**: every channel between two frequencies. Type it in MHz, with a
+    step in kHz after a slash: `144-146/12.5`. With no step: 25 kHz in the
+    airband, 5 kHz on short wave and on 144-148 MHz, else 12.5 kHz.
+    `118-137/8.33` is exact. It scans in AM in the airband, else in the mode
+    the radio was in (FM if the scanner does not take that one). Both ends
+    must be in 0.03-200 MHz or both in 400-470 MHz; at most 2400 channels. The
+    scanner does about 3 to 4 channels a second, so take a short band.
+  - **Built-in sets**, from published band plans, those of your radio's
+    region: **2 m FM** and **70 cm FM** (repeater outputs and simplex),
+    **MARINE** (ships and coast stations), **AIRBAND** (118-137 MHz, AM), and
+    in the US and Canada **NOAA WX** and **FRS GMRS** (MURS too), in Europe
+    **PMR446**. They are lists of channels, not of stations: no repeater or
+    agency is in them, and where your area uses other steps, use BAND.
+  - **ADD** puts one channel in SCANNER.CSV, under a name you type: the
+    channel being received or held, or, when that is from the list already or
+    there is none, the one the radio was on before the scan. The key says
+    which. A frequency in the list already is not added again. The list
+    before it is kept as `SCANNER.OLD`.
 - The top line says SCANNING, RECEIVING, PRIORITY, HOLD, ENCRYPTED: skipped,
   or ALL GROUPS OFF; under it the channel's name, frequency, mode and
   group, and for a DMR, NXDN or P25 call the IDs ("TG 100 from 1234567").
   On a digital channel it also shows the code heard (`NAC 293`, `CC 1 TS 2`,
   `RAN 5`) and what the signal is: VOICE, DATA, or NO SYNC (a carrier
   without the mode's frames).
-- One key per group: touch it to turn the group off (grey) or on.
+- One key per group: touch it to turn the group off (amber, struck through)
+  or on. While any is off, a key under SOURCE says how many; touch it to
+  turn them all on.
+- **Only weather?** A weather transmitter never stops, and the scanner stays
+  60 s on a carrier that does not stop. With two weather channels in reach,
+  nearly all the time goes to them. Turn the weather group off, or use
+  LOCKOUT on them; weather alone is the NOAA WX set.
 - **STOP / START**, **HOLD** (stay here), **SKIP** (leave it for a minute),
   **LOCKOUT** (never stop here again), **UNLOCK n** (clear every lockout).
 - The priority channel is looked at every 2 s. A carrier open for 60 s is
@@ -2272,10 +2301,11 @@ SCAN's **SCANNER** key opens it and starts scanning.
 - Leaving the page leaves the scanner running (a chip at the top of the
   main screen); touch the chip or press any key to stop it.
 - What was heard is logged to `\SHACKBOX\LOGS\SCANLOG.CSV`.
-- Groups turned off and lockouts are kept while `SCANNER.CSV` stays the
-  same.
+- Groups turned off and lockouts are kept while `SCANNER.CSV` (or the
+  memories) stay the same. In a BAND or a built-in set they last until the
+  scanner stops.
 
-No frequencies ship with ShackBox: you write your own list. A trunked
+No agency's frequencies ship with ShackBox: you write your own list. A trunked
 system (one control channel moving its calls around a pool of frequencies)
 is followed by a separate trunk-following mode, not by this plain scan: P25
 Phase 1 and Phase 2, DMR Tier III and NXDN Type-C. That following is built
@@ -2283,7 +2313,7 @@ and tested on the PC (receive only, clear calls only) but not yet wired into
 a page on the radio; see [SCANNER.md](SCANNER.md). Check the law where you
 are (see
 [Band and legal notes](#band-and-legal-notes)). Status: **PC-tested,
-radio check pending**: the groups, the CODE column, the SET lines, AUTO
+radio check pending**: SOURCE and ADD, the groups, the CODE column, the SET lines, AUTO
 and the cellular block have not yet been checked on a radio. Receive only.
 
 ![SCAN > SCANNER receiving a made-up channel](../site/manual/img/scanner-receiving.png)
@@ -5275,6 +5305,8 @@ SET,RESUME_S,4
 - `SET,NAME,number` lines change the times: `DWELL_MS` (150; 50 to 5000),
   `RESUME_S` (2; 0 to 60), `PRIORITY_S` (2; 1 to 60), `BUSY_S` (60; 0 or
   10 to 3600), `SKIP_S` (60; 5 to 3600).
+- SCAN > SCANNER > SOURCE > ADD writes a line at the end of this file; the
+  rest of it stays as you wrote it, and the file before is `SCANNER.OLD`.
 - At most 200 channels and 64 KB. The header line is optional. A bad line
   (or one in 824-849 or 869-894 MHz) is skipped and counted on the page.
 

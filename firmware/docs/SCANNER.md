@@ -17,8 +17,9 @@ countries forbid listening to public safety radio at all, or passing on
 what you hear. Check the law where you are before you use it. You are
 responsible for how you use it.
 
-**No frequency list is shipped.** ShackBox comes with no frequencies: you
-write your own list (from your own sources; RadioReference's data may not
+**No list of stations is shipped.** ShackBox comes with no agency's or
+repeater's frequencies (SOURCE's built-in sets, below, are the channels of
+published band plans): you write your own list (from your own sources; RadioReference's data may not
 be redistributed, so it is not included and there is no import from it).
 
 The IC-705 receives about 30-200 MHz and 400-470 MHz, so VHF-high
@@ -33,9 +34,10 @@ Not tested yet on a radio: the host tests and the simulator only
 MENU > RADIO > SCAN (or the SCAN key) has a **SCANNER** key under PROGRAM SCAN and
 MEMORY SCAN. It opens the scanner's page and starts the scan:
 
-- It reads `\SHACKBOX\CONFIG\SCANNER.CSV` (below). With no such file it scans the
-  memory channels (MENU > RADIO > MEMORY) that are in FM, AM or a digital mode, as
-  one group, MEMORY.
+- It scans what **SOURCE** says (next part); at first
+  `\SHACKBOX\CONFIG\SCANNER.CSV` (below). With no such file it scans the
+  memory channels (MENU > RADIO > MEMORY) that are in FM, AM or a digital mode, in
+  groups by band.
 - The top line says what it is doing: SCANNING, RECEIVING, PRIORITY (a
   signal on the priority channel), HOLD, ENCRYPTED: skipped, ALL GROUPS OFF.
   Under it the channel's name, frequency, mode and group (PRI on the
@@ -46,7 +48,9 @@ MEMORY SCAN. It opens the scanner's page and starts the scan:
   control channel or data) or NO SYNC (a carrier open 1 s without the
   mode's frames: analog, or another mode, on that frequency). A channel
   with a CODE shows it after its group.
-- One key per group: touch it to turn the group off (grey) or on again.
+- One key per group: touch it to turn the group off (amber, struck through) or
+  on again. While any is off a key at the right says how many, and turns
+  them all on.
 - The last three receptions, newest first, and where the list came from.
 - **STOP** / **START**, **HOLD** (stay on the channel now), **SKIP** (leave
   it for a minute), **LOCKOUT** (never stop on it again), **UNLOCK n**
@@ -58,11 +62,42 @@ or any key on the main screen, stops it, and its memory is given back.
 
 Groups turned off, lockouts and UNLOCK are kept (in SETTINGS.BIN, below)
 and come back the next time the scanner starts, after STOP / START or a
-restart, as long as SCANNER.CSV is the same. SCANNER.CSV itself is never
-changed.
+restart, as long as SCANNER.CSV is the same. Only ADD changes
+SCANNER.CSV.
 
 The squelch decides what is a signal: turn SQL up until the noise is quiet
 first (as for SCAN).
+
+### SOURCE (#261)
+
+What is scanned, chosen on the page and kept in the settings (bytes
+1080..1095):
+
+| key | |
+|---|---|
+| SCANNER.CSV | your list (with none, or one that cannot be read, the memories; the page says which) |
+| MEMORY | the memories, in groups by band (`scanner_group_by_band`): HF, LOW VHF, AIR, 2 M, WX, VHF, 70 CM, UHF, those there are |
+| BAND | every channel between two frequencies, `144-146/12.5` typed (MHz, MHz, kHz); 0.03-200 or 400-470 MHz, 2400 channels at most |
+| 2 m FM, 70 cm FM, MARINE, AIRBAND; NOAA WX, FRS GMRS (US, Canada); PMR446 (UK, Europe) | the built-in sets, by the radio's region; a region not known goes by the first letter of SET > My Station's grid. Each set's published source is beside it in `scanner_sets.c` |
+
+A band, and most of a set, is not written out as channels: channel i is
+worked out (`struct scanner_band`), so 760 of them take 16 bytes and a bit
+each for the lockouts. Those lockouts and groups last until the scanner
+stops, and never replace the ones kept for your list.
+
+ADD puts a line at the end of SCANNER.CSV (`csv_edit.c`): the list is read
+as the scanner reads it, with the new line after it, and nothing is written
+unless it is then one channel longer. The new file is written whole as
+SCANNER.TMP, the old one becomes SCANNER.OLD, then the new one gets the
+name; `test_csv_edit` cuts the power at every write.
+
+**Why a scanner may seem to hear only weather.** A weather transmitter
+never stops. A busy carrier is left after 60 s and skipped for 60 s, so with
+two of them in reach the first is due again as the second is left: in
+`test_scanner_src`, two weather channels among six take 595 of 600 s.
+Other causes: SCANNER.CSV holds only weather (the memories are not added to
+it), the other groups were turned off (that is kept), or their lines were
+skipped (the page counts them).
 
 ### How it scans
 
@@ -451,6 +486,8 @@ grant. Nothing has run on a radio.
 | file | |
 |---|---|
 | `src/app/scanner.c` | the list file, the scan, the log line, the groups and lockouts kept (no card, no radio: host tests `src/tests/test_scanner.c`) |
+| `src/app/scanner_sets.c` | SOURCE's built-in sets and the band typed (`src/tests/test_scanner_src.c`) |
+| `src/app/csv_edit.c` | a line of a list on the card changed or added, safe from a power cut (`src/tests/test_csv_edit.c`) |
 | `src/app/scanner_log.c` | the log appended and turned over (tested on a FAT16 image) |
 | `src/app/scanner_file.c` | the remote task: SCANNER.CSV read, the log written, the heap block |
 | `src/app/scanner_ui.c` | the page, the chip, the scan driven from the GUI task |
