@@ -90,6 +90,13 @@ int main(void)
         CHECK_EQ(s, 'H');
         CHECK_EQ(d, 20261102);
         CHECK_EQ(t, 180522);
+        utc_stub.src = UTC_PC;                  /* the PC's, over USB: "check time" too */
+        utc_stub.unix_s = u2;
+        CHECK_EQ(qso_time_now(&d, &t, &s), 1);
+        CHECK_EQ(s, 'H');
+        CHECK_EQ(t, 190000);
+        utc_stub.src = UTC_CHIP;
+        utc_stub.unix_s = u1;
         gps.on = gps.time_ok = 1;
         gps.year = 2026, gps.month = 11, gps.day = 2, gps.hh = 19;
         gps.rmc_ms = host_rtos_ticks;

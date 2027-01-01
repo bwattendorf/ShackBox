@@ -8,6 +8,7 @@
 #include "lang.h"
 #include "lib.h"
 #include "log.h"
+#include "ontime.h"
 #include "remote.h"
 #include "settings.h"
 #include "timeset.h"
@@ -64,6 +65,16 @@ enum utc_src utc_rule_now(struct utc_rule *r, uint32_t gps, const struct utc_off
         }
     }
     return o->src = UTC_NONE;
+}
+
+enum utc_src utc_rule_pc(struct utc_now *o, uint32_t pc, uint32_t pc_age_s)
+{
+    if (pc && (o->src < UTC_HELD || (o->src == UTC_HELD && pc_age_s < o->age_s))) {
+        o->src = UTC_PC;
+        o->unix_s = pc;
+        o->age_s = pc_age_s;
+    }
+    return o->src;
 }
 
 void utc_rule_steady(struct utc_rule *r, uint32_t gps, uint32_t now_ms)
@@ -187,12 +198,15 @@ static void kept(struct utc_off *k)
 enum utc_src utc_clock_get(struct utc_now *o)
 {
     uint32_t now = now_ms(), g = timeset_unix(&gps, now), oldest = not_before();
+    uint32_t pc = 0, pc_age = 0;
     struct utc_off k;
 
     kept(&k);
     taskENTER_CRITICAL();
     utc_rule_now(&rule, g, &k, oldest, now, o);
     taskEXIT_CRITICAL();
+    if (o->src != UTC_GPS && ontime_pc(&pc, &pc_age))
+        utc_rule_pc(o, pc, pc_age);     /* the operator's, over USB: before the chip's */
     return o->src;
 }
 
@@ -235,7 +249,7 @@ static uint32_t local(uint32_t *utc)
 {
     struct utc_now u;
 
-    if (utc_clock_get(&u) < UTC_CHIP || (u.src == UTC_CHIP && !tz_clock_known()))
+    if (utc_clock_get(&u) < UTC_CHIP || ((u.src == UTC_CHIP || u.src == UTC_PC) && !tz_clock_known()))
         return 0;
     *utc = u.unix_s;
     return u.unix_s + (uint32_t)(tz_clock_offset_q() * 900);
@@ -263,6 +277,9 @@ void utc_clock_sync(char *out, int size)
     struct utc_now u;
 
     switch (utc_clock_get(&u)) {
+    case UTC_PC:
+        format(out, size, tr(STR_MENU_CLOCK_PC), (unsigned)(u.age_s / 60));
+        break;
     case UTC_HELD:
         format(out, size, tr(STR_MENU_CLOCK_HELD), (unsigned)u.age_s);
         break;
@@ -411,7 +428,8 @@ void utc_clock_poll(void)
 void gps_cmd_clock(void)
 {
     static const char *const from[] = { "none", "the clock chip, its zone not known", "the clock chip",
-                                        "the GPS earlier", "the GPS" };
+                                        "the GPS earlier", "the PC", "the GPS" };
+    _Static_assert(sizeof from / sizeof from[0] == UTC_GPS + 1, "a name for every source");
     struct utc_rule r;
     struct rtc_time t;
     struct utc_off k;
@@ -450,6 +468,8 @@ void gps_cmd_clock(void)
     }
     timeset_civil(u.unix_s, &c);
     say("time now: from %s", from[u.src]);
+    if (u.src == UTC_PC)
+        say(" (over USB, %u min old)", (unsigned)(u.age_s / 60));
     if (u.src)
         say(", %04d-%02d-%02d %02d:%02d:%02d%s", c.year, c.month, c.day, c.hh, c.mm, c.ss,
             u.src >= UTC_CHIP ? " UTC" : "");

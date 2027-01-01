@@ -2,6 +2,10 @@
  * the pages and the logbook (utc_clock.c). The best there is, in order:
  *
  *   UTC_GPS       the GPS's, current (timeset_ok)
+ *   UTC_PC        the PC's, given over the USB cable (rtos/ontime.h, the
+ *                 console's "time"), carried on by the tick, 12 hours at
+ *                 most; it gives way to UTC_HELD when that is the
+ *                 younger of the two (both run on by the same tick)
  *   UTC_HELD      the GPS's earlier in this power-on, carried on by the
  *                 tick, UTC_HOLD_MS at most
  *   UTC_CHIP      the clock chip's (drivers/rtc_rx8803.h), with its
@@ -43,23 +47,23 @@
 #define UTC_CLOCK_SET_CHIP 0
 #endif
 
-enum utc_src { UTC_NONE, UTC_CHIP_RAW, UTC_CHIP, UTC_HELD, UTC_GPS };
+enum utc_src { UTC_NONE, UTC_CHIP_RAW, UTC_CHIP, UTC_HELD, UTC_PC, UTC_GPS };
 
 struct utc_now {
     enum utc_src src;
     uint32_t unix_s;                    /* UTC; the chip's own time for UTC_CHIP_RAW; 0 none */
-    uint32_t age_s;                     /* UTC_HELD: since the GPS was last heard */
+    uint32_t age_s;                     /* UTC_HELD: since the GPS was last heard; UTC_PC: since the PC gave it */
 };
 
 /* any task: the best time now; its src */
 enum utc_src utc_clock_get(struct utc_now *o);
-/* any task: UTC as Unix seconds from the GPS, held, or the chip with its
- * difference known; 0 none */
+/* any task: UTC as Unix seconds from the GPS, the PC, held, or the chip
+ * with its difference known; 0 none */
 uint32_t utc_clock_unix(void);
 
 /* as timeset_date(), _utc(), _local() and _sync(), of utc_clock_get(): "--"
- * with none. The local time (tz_clock.h's offset) from the chip is "--"
- * until the offset is known (Auto waits for a fix) */
+ * with none. The local time (tz_clock.h's offset) from the chip or the PC
+ * is "--" until the offset is known (Auto waits for a fix) */
 void utc_clock_date(char *out, int size);
 void utc_clock_utc(char *out, int size);
 void utc_clock_local(char *out, int size);
@@ -109,6 +113,10 @@ int utc_off_ok(const struct utc_off *k);
  * difference, @oldest: no earlier time is believed of the chip */
 enum utc_src utc_rule_now(struct utc_rule *r, uint32_t gps, const struct utc_off *k, uint32_t oldest,
                           uint32_t now_ms, struct utc_now *o);
+/* the PC's time in its place: @o as utc_rule_now left it, @pc the PC's UTC
+ * (0: none), @pc_age_s old. Taken unless the GPS is current, or its
+ * earlier time is no older than the PC's */
+enum utc_src utc_rule_pc(struct utc_now *o, uint32_t pc, uint32_t pc_age_s);
 /* once a second: @gps as above, 0 also without a fix */
 void utc_rule_steady(struct utc_rule *r, uint32_t gps, uint32_t now_ms);
 int utc_rule_due(const struct utc_rule *r, uint32_t now_ms);    /* 1: read the chip now */

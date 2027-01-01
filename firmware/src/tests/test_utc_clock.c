@@ -14,7 +14,10 @@
  * - a GPS that jumps about, or without a fix, teaches nothing;
  * - Dec 31/Jan 1 and Feb 29, UTC and local;
  * - what transmits on time or checks a certificate (timeset_ok,
- *   timeset_unix) has no time from the chip. */
+ *   timeset_unix) has no time from the chip;
+ * - the PC's time (rtos/ontime.c, stood in for): under the GPS's, over the
+ *   chip's, and over the GPS's earlier time only when it is the younger;
+ *   said to be the PC's with its age; teaches the chip nothing. */
 #include "rtos.h"
 #include "host.h"
 #include "i2c.h"
@@ -29,6 +32,28 @@ static int32_t chip_off;
 static int chip_flags, chip_gone, gps_run, gps_late;
 
 static uint32_t truth(void) { return t0 + host_rtos_ticks / 1000; }
+
+/* the PC's time (rtos/ontime.c's ontime_pc): UTC @pc_unix at tick @pc_ms,
+ * run on by the tick; 0 none */
+static uint32_t pc_unix, pc_ms;
+
+int ontime_pc(uint32_t *unix_s, uint32_t *age_s)
+{
+    uint32_t age = (host_rtos_ticks - pc_ms) / 1000;
+
+    if (!pc_unix)
+        return 0;
+    *unix_s = pc_unix + age;
+    *age_s = age;
+    return 1;
+}
+
+/* the PC gives its time, @wrong s from the true one (to tell it from the others) */
+static void pc_gives(int wrong)
+{
+    pc_unix = truth() + (uint32_t)wrong;
+    pc_ms = host_rtos_ticks;
+}
 
 static int whole, apart, pointed;       /* 0x52: read in one, read apart, its register address sent */
 
@@ -115,6 +140,7 @@ static void power_on(int y, int mo, int d, int hh, int mm, int ss)
     host_rtos_ticks = 0;
     t0 = timeset_unix_of(y, mo, d, hh, mm, ss);
     gps_run = gps_late = chip_flags = chip_gone = saves = reads = held_set = 0;
+    pc_unix = 0;                        /* in RAM: gone too */
     set_ready = 1;
 }
 
@@ -410,6 +436,120 @@ static void test_console(void)
     CHECK(host_text_has("time now: from the clock chip, 2026-12-25 18:00:"));
 }
 
+/* the PC's time in its place */
+static void test_pc(void)
+{
+    static const enum utc_src under[] = { UTC_NONE, UTC_CHIP_RAW, UTC_CHIP };
+    struct utc_now u;
+    char t[48];
+
+    /* the rule: over none and the chip; under the GPS; against the GPS's
+     * earlier time the younger wins, that one when they are as old */
+    for (unsigned i = 0; i < sizeof under / sizeof under[0]; i++) {
+        u = (struct utc_now){ .src = under[i], .unix_s = 1000 };
+        CHECK_EQ(utc_rule_pc(&u, 0, 0), under[i]);      /* no PC's time: as it was */
+        CHECK_EQ(u.unix_s, 1000u);
+        CHECK_EQ(utc_rule_pc(&u, 2000, 40000), UTC_PC);
+        CHECK(u.src == UTC_PC && u.unix_s == 2000 && u.age_s == 40000);
+    }
+    u = (struct utc_now){ .src = UTC_GPS, .unix_s = 1000 };
+    CHECK_EQ(utc_rule_pc(&u, 2000, 0), UTC_GPS);
+    CHECK(u.src == UTC_GPS && u.unix_s == 1000 && u.age_s == 0);
+    u = (struct utc_now){ .src = UTC_HELD, .unix_s = 1000, .age_s = 60 };
+    CHECK_EQ(utc_rule_pc(&u, 2000, 61), UTC_HELD);
+    CHECK_EQ(utc_rule_pc(&u, 2000, 60), UTC_HELD);
+    CHECK(u.unix_s == 1000 && u.age_s == 60);
+    CHECK_EQ(utc_rule_pc(&u, 2000, 59), UTC_PC);
+    CHECK(u.unix_s == 2000 && u.age_s == 59);
+
+    /* the first power-on ever, indoors: the chip's zone not known, no time;
+     * the PC gives one */
+    power_on(2027, 1, 1, 15, 0, 0);
+    chip_off = -18000;
+    kept_set.rtc_off = 0;
+    kept_set.rtc_off_at = 0;
+    offset_q = -20;
+    seconds(5);
+    CHECK_EQ(src(), UTC_CHIP_RAW);
+    CHECK_EQ(utc_clock_unix(), 0u);
+    pc_gives(0);
+    CHECK_EQ(utc_clock_get(&u), UTC_PC);
+    CHECK_EQ(u.unix_s, truth());
+    CHECK_EQ(u.age_s, 0u);
+    CHECK_EQ(utc_clock_unix(), truth());
+    utc_clock_sync(t, sizeof t);
+    CHECK_STR(t, "PC time, 0 min old");
+    seconds(12 * 60 + 5);
+    CHECK_EQ(utc_clock_get(&u), UTC_PC);
+    CHECK_EQ(u.unix_s, truth());
+    utc_clock_sync(t, sizeof t);
+    CHECK_STR(t, "PC time, 12 min old");
+    utc_clock_date(t, sizeof t);
+    CHECK_STR(t, "2027-01-01");
+    utc_clock_utc(t, sizeof t);
+    CHECK_STR(t, "15:12:10");
+    utc_clock_local(t, sizeof t);
+    CHECK_STR(t, "10:12:10");
+    CHECK_EQ(utc_clock_local_minutes(), 10 * 60 + 12);
+    tz_known = 0;                       /* Auto, no fix yet: UTC shown, no made-up local time */
+    utc_clock_local(t, sizeof t);
+    CHECK_STR(t, "--");
+    CHECK_EQ(utc_clock_local_minutes(), -1);
+    tz_known = 1;
+    offset_q = 0;
+    /* the console's "gps" says whose */
+    host_text_clear();
+    gps_cmd_clock();
+    CHECK(host_text_has("time now: from the PC (over USB, 12 min old), 2027-01-01 15:12:"));
+    /* what asks the GPS alone has nothing of it */
+    CHECK(!timeset_ok(&gps, host_rtos_ticks));
+    CHECK_EQ(timeset_unix(&gps, host_rtos_ticks), 0u);
+    /* it teaches the chip nothing: no difference learned, nothing saved */
+    CHECK(!rule.learned);
+    CHECK_EQ(saves, 0);
+    /* the PC's gone (12 hours: ontime.c forgets it): as before it came */
+    pc_unix = 0;
+    CHECK_EQ(src(), UTC_CHIP_RAW);
+    CHECK_EQ(utc_clock_unix(), 0u);
+
+    /* the chip's difference known: the PC's all the same (7 s out, to tell them apart) */
+    power_on(2027, 1, 1, 15, 0, 0);
+    chip_off = kept_set.rtc_off = -18000;
+    kept_set.rtc_off_at = timeset_unix_of(2026, 12, 25, 0, 0, 0);
+    seconds(5);
+    CHECK_EQ(src(), UTC_CHIP);
+    CHECK_EQ(utc_clock_unix(), truth());
+    pc_gives(7);
+    CHECK_EQ(src(), UTC_PC);
+    CHECK_EQ(utc_clock_unix(), truth() + 7);
+    /* the GPS comes: the GPS's, at once */
+    gps_on();
+    seconds(2);
+    CHECK_EQ(utc_clock_get(&u), UTC_GPS);
+    CHECK_EQ(u.unix_s, truth());
+    utc_clock_sync(t, sizeof t);
+    CHECK_STR(t, "from the GPS");
+    /* lost again: the GPS's earlier time is the younger, so that one */
+    seconds(8);
+    gps_off();
+    seconds(63);                        /* current for 3 s after its last sentence */
+    CHECK_EQ(utc_clock_get(&u), UTC_HELD);
+    NEAR(u.unix_s, truth());
+    utc_clock_sync(t, sizeof t);
+    CHECK_STR(t, "runs on, GPS lost 60 s");
+    /* the PC gives it anew: now the PC's is the younger */
+    pc_gives(7);
+    seconds(30);
+    CHECK_EQ(utc_clock_get(&u), UTC_PC);
+    CHECK_EQ(u.unix_s, truth() + 7);
+    CHECK_EQ(u.age_s, 30u);
+    utc_clock_sync(t, sizeof t);
+    CHECK_STR(t, "PC time, 0 min old");
+    /* the difference the GPS taught the chip is the GPS's, not the PC's */
+    CHECK_EQ(kept_set.rtc_off, -18000);
+    pc_unix = 0;
+}
+
 int main(void)
 {
     test_first();
@@ -419,6 +559,7 @@ int main(void)
     test_bad_gps();
     test_set_rule();
     test_console();
+    test_pc();
     CHECK_EQ(writes, 0);                /* nothing was ever written to the chip */
     CHECK_EQ(asked, 0x78 - 0x08 - 2);   /* the bus scanned, once however often it did not answer */
     return check_done("test_utc_clock");
