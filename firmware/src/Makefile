@@ -277,7 +277,7 @@ kit_dsp = python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf dsp_ta
 app_stacks = python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf gui_task apps/kit/app_kit.c:APP_KIT_GUI_STACK 3072 \
      --deep refr_obj=16$(comma)value=33 --call $(subst $(space),$(comma),$(2)) \
      && $(call kit_dsp,$(1)) $(if $(3),&& python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf $(3))
-KIT_SRC  := apps/kit/app_kit.c wifi/nwp_note.c apps/kit/kit_ui.c apps/kit/kit_launch.c apps/kit/kit_radio.c apps/kit/kit_status.c lib/ui_inject.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/fpga_start.c app/radio_region.c \
+KIT_SRC  := apps/kit/app_kit.c wifi/nwp_note.c apps/kit/kit_ui.c apps/kit/kit_launch.c apps/kit/kit_radio.c apps/kit/kit_knob.c apps/kit/kit_knob_box.c apps/kit/kit_status.c lib/ui_inject.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/fpga_start.c app/radio_region.c \
             app/tx_enable.c app/cp_kit.c gui/lv_port.c gui/tiles.c $(shell find $(LVGL)/src -name '*.c' 2>/dev/null) \
             $(filter-out rtos/heap.c,$(RTOS)) $(COMMON)
 # the station page (apps/kit/kit_station.h): ShackBox's own files, for a
@@ -1298,6 +1298,9 @@ export TEST_SRC_kit_tx := -Iapps/kit -Imodes
 # test_kit_keys: EXIT leaves an app that does not take it (apps/kit/kit_keys.h)
 TESTS += kit_keys
 export TEST_SRC_kit_keys := -Iapps/kit
+# test_kit_knob: the AF/RF-SQL knob in every card app (apps/kit/kit_knob.c, #included)
+TESTS += kit_knob
+export TEST_SRC_kit_knob := -Iapps/kit
 # test_kit_disc: the discriminator to a receive-only app, every keying refused (apps/kit/kit_disc.c, #included)
 TESTS += kit_disc
 export TEST_SRC_kit_disc := drivers/tx_guard.c -Iapps/kit -Imodes

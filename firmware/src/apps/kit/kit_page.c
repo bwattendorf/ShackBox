@@ -19,6 +19,7 @@
 #include "lang.h"
 #include "lang_card.h"
 #include "popup.h"
+#include "kit_knob.h"
 #include "level_box.h"
 #include "radio.h"
 #include "remote.h"
@@ -452,73 +453,37 @@ static void pass(void)
         app_def.page->update();
 }
 
-/* the AF/RF-SQL knob, as radio_ui.c's on every page of ShackBox: turned
- * the volume; pushed, RF GAIN and SQL in a box, a touch
- * between them, until the box goes or a second push */
-enum { KNOB_RF, KNOB_SQL };
-#define KNOB_AF_MS 2000
-#define KNOB_RF_MS 3000
-static int knob_rf_sql, knob_item;
-
-static void knob_show(void);
+/* the AF/RF-SQL knob (kit_knob.h) with ShackBox's own box */
+static const struct kit_knob_look knob_look;
 
 static void knob_tapped(int item)
 {
-    knob_item = item;
-    knob_show();
+    kit_knob_pick(item, &knob_look);
 }
 
-static void knob_show(void)
+static void knob_af(int percent)
 {
-    struct kit_rx r;
+    struct ui_level_item item = { lang_str(STR_RADIO_AF_GAIN), percent };
 
-    kit_rx_get(KIT_RX_MAIN, &r);
-    if (knob_rf_sql) {
-        struct ui_level_item items[2] = {
-            [KNOB_RF]  = { lang_str(STR_RADIO_RF_GAIN), r.rf_gain * 100 / 255 },
-            [KNOB_SQL] = { lang_str(STR_RADIO_SQL), r.sql * 100 / 255 },
-        };
-
-        ui_level_box_show(items, 2, knob_item, KNOB_RF_MS, knob_tapped);
-    } else {
-        struct ui_level_item item = { lang_str(STR_RADIO_AF_GAIN), r.volume * 100 / 255 };
-
-        ui_level_box_show(&item, 1, 0, KNOB_AF_MS, 0);
-    }
+    ui_level_box_show(&item, 1, 0, KIT_KNOB_AF_MS, 0);
 }
 
-static int clamp255(int v)
+static void knob_rf_sql(int rf, int sql, int selected)
 {
-    return v < 0 ? 0 : v > 255 ? 255 : v;
+    struct ui_level_item items[2] = {
+        [KIT_KNOB_RF]  = { lang_str(STR_RADIO_RF_GAIN), rf },
+        [KIT_KNOB_SQL] = { lang_str(STR_RADIO_SQL), sql },
+    };
+
+    ui_level_box_show(items, 2, selected, KIT_KNOB_RF_MS, knob_tapped);
 }
 
-static void knob_turn(int steps)
+static int knob_open(void)
 {
-    struct kit_rx r;
-
-    kit_rx_get(KIT_RX_MAIN, &r);
-    if (knob_rf_sql && !ui_level_box_is_open())
-        knob_rf_sql = 0;                /* the box timed out: AF again */
-    if (!knob_rf_sql)
-        kit_rx_volume(KIT_RX_MAIN, clamp255(r.volume + steps * 4));
-    else if (knob_item == KNOB_RF)
-        kit_rx_rf_gain(KIT_RX_MAIN, clamp255(r.rf_gain + steps * 4));
-    else
-        kit_rx_sql(KIT_RX_MAIN, clamp255(r.sql + steps * 4));
-    knob_show();
+    return ui_level_box_is_open();
 }
 
-static void knob_push(void)
-{
-    if (knob_rf_sql && ui_level_box_is_open()) {
-        ui_level_box_hide();
-        knob_rf_sql = 0;
-        return;
-    }
-    knob_rf_sql = 1;
-    knob_item = KNOB_SQL;
-    knob_show();
-}
+static const struct kit_knob_look knob_look = { knob_af, knob_rf_sql, ui_level_box_hide, knob_open };
 
 static void input(const struct input_event *e)
 {
@@ -526,11 +491,8 @@ static void input(const struct input_event *e)
 
     if (!u.open)
         return;
-    if (e->type == INPUT_DIAL && e->id == DIAL_AF) {
-        knob_turn(e->value);
-    } else if (e->type == INPUT_KEY && e->id == KEY_AF_PUSH) {
-        if (e->value)
-            knob_push();
+    if (kit_knob_input(e, &knob_look)) {
+        ;                               /* the volume, RF GAIN and SQL */
     } else if (e->type == INPUT_DIAL && e->id == DIAL_MAIN) {
         u.counts += e->value;           /* a step a detent (4 counts), as menu_ui.c */
         if (u.counts / 4 && p->main_dial)

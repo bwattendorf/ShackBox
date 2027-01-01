@@ -61,7 +61,7 @@ SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
 # of each, its sources and the kit's page over the rest of the simulator
 # (what an app has a version of its own of, its text decoder's task, is
 # the app's: the first one linked)
-SIM_KIT  := sim/sim_app.c apps/kit/kit_page.c apps/kit/kit_tune.c apps/kit/kit_guard.c apps/kit/kit_launch.c apps/kit/kit_qso.c apps/kit/kit_scope.c apps/kit/kit_ui.c apps/kit/kit_status.c apps/rxkit/rx_clock.c apps/kit/kit_station.c
+SIM_KIT  := sim/sim_app.c apps/kit/kit_page.c apps/kit/kit_knob.c apps/kit/kit_tune.c apps/kit/kit_guard.c apps/kit/kit_launch.c apps/kit/kit_qso.c apps/kit/kit_scope.c apps/kit/kit_ui.c apps/kit/kit_status.c apps/rxkit/rx_clock.c apps/kit/kit_station.c
 SIM_APPS := $(PAGE_APPS) $(TX_PAGE_APPS) $(TEMPLATE_APPS)
 LVGL_SRC := $(shell find $(LVGL)/src -name '*.c' 2>/dev/null)
 
@@ -164,7 +164,7 @@ $(SIM_OUT)/obj/sim/layout.o: ui/layout/main.jsonc
 # parts, the look and a small made-up receiver, nothing of ShackBox behind
 # them. "sdk-sim" builds the objects and lists them; make_sdk.py joins them
 SDK_SIM := sim/sdk_sim.c sim/sim_rtos.c sim/fit.c sim/png.c tests/host/host.c \
-           $(addprefix apps/kit/,kit_page.c kit_tune.c kit_guard.c kit_ui.c kit_radio.c kit_launch.c kit_file.c kit_listen.c kit_task.c) \
+           $(addprefix apps/kit/,kit_page.c kit_knob.c kit_tune.c kit_guard.c kit_ui.c kit_radio.c kit_launch.c kit_file.c kit_listen.c kit_task.c) \
            apps/rxkit/rx_clock.c app/timeset.c app/dig_half.c drivers/keys.c drivers/dials.c drivers/radio_band.c \
            lib/lib.c lib/app_image.c lib/handover.c lib/launch.c lib/launch_cp.c lib/ui_inject.c fs/fat.c fs/sd_paths.c \
            gui/lv_port.c gui/tiles.c ui/status_bar.c ui/popup.c ui/theme.c ui/theme_set.c ui/level_box.c ui/lang.c ui/str_en.c \

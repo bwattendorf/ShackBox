@@ -81,6 +81,14 @@ ok(len(files) > 25, "the apps' sources found: %d" % len(files))
 ok(not any("apps/kit/" in p.as_posix() for p in files), "the kit is this board's part")
 for e in app_port.EXTRA:
     ok((SRC / e).exists(), "%s is there" % e)
+# the AF/RF-SQL knob works in every app (#259): from the kit's one place, no app takes it for itself
+kit = (SRC / "apps/kit/app_kit.c").read_text()
+ok(re.search(r"!app_def\.input \|\| !app_def\.input\(&e\)\) \{\s+if \(!kit_knob_input\(&e, &kit_knob_plain\)", kit) is not None,
+   "app_kit.c: what an app with its own screen leaves goes to the knob")
+ok("if (kit_knob_input(e, &knob_look))" in (SRC / "apps/kit/kit_page.c").read_text(), "kit_page.c: the knob first")
+for p in files:
+    ok(re.search(r"\bDIAL_AF\b|\bKEY_AF_PUSH\b", (app_port.ROOT / "src" / p).read_text(errors="replace")) is None,
+       "%s leaves the AF/RF-SQL knob to the kit" % p)
 linked = [p.relative_to(SRC).as_posix() for p in app_port.page_sources(SRC)]
 ok("app/dig_ui.c" in linked and all(p in files for p in app_port.page_sources(SRC)), "app/'s part of the page apps too")
 for b in app_port.problems(app_port.scan(SRC), app_port.known()):

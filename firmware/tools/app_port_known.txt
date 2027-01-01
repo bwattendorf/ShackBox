@@ -17,7 +17,6 @@ apps/freedv/fdv_app.c: #include play_tx.h
 apps/freedv/fdv_app.c: #include radio.h
 apps/freedv/fdv_app.c: radio.hz
 apps/freedv/fdv_app.c: radio.mode
-apps/freedv/fdv_app.c: radio.volume
 apps/freedv/fdv_app.c: radio_can_tune
 apps/freedv/fdv_app.c: radio_fdv_here
 apps/freedv/fdv_app.c: radio_fdv_mode
@@ -28,7 +27,6 @@ apps/freedv/fdv_app.c: radio_set
 apps/freedv/fdv_app.c: radio_set_fdv_mode
 apps/freedv/fdv_app.c: radio_tx
 apps/freedv/fdv_app.c: radio_tx.on
-apps/freedv/fdv_app.c: radio_want_volume
 apps/freedv/fdv_run.c: #include play_tx.h
 apps/freedv/fdv_run.c: #include radio.h
 apps/freedv/fdv_run.c: #include scope_rx.h

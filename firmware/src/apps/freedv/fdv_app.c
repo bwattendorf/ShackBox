@@ -182,12 +182,7 @@ static void gui_tick(void)
         note("Main dial: tune; AF: volume; 700D / 700E / 1600: the FreeDV mode");
 }
 
-static int af_now(void)
-{
-    return radio_want_volume >= 0 ? radio_want_volume : radio.volume;
-}
-
-/* the main dial tunes (USB, TUNE_HZ a count), AF the volume */
+/* the main dial tunes (USB, TUNE_HZ a count) */
 static int input(const struct input_event *e)
 {
     if (e->type == INPUT_KEY && e->id == KEY_EXIT) {
@@ -204,13 +199,7 @@ static int input(const struct input_event *e)
             radio_request(hz, -1);
         return 1;
     }
-    if (e->id == DIAL_AF) {
-        int v = af_now() + e->value * 4;
-
-        radio_want_volume = v < 0 ? 0 : v > 255 ? 255 : v;
-        return 1;
-    }
-    return 0;
+    return 0;                           /* AF: the kit's (kit_knob.h) */
 }
 
 /* ----------------------------------------------------------- the radio */
