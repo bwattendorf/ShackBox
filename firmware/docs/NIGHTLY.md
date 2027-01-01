@@ -22,7 +22,7 @@ or missed its key is caught.
 
 | check | screen | reached by | what to look for on the shot |
 |---|---|---|---|
-| VOICE MODES | VOICE MODES page | `ui open` | the "not yet" rows: Monitor "kept, nothing reads it", Tones/VOX/EQ "TX not bench-checked" |
+| VOICE MODES | VOICE MODES page | `ui open` | the grey rows: Tones, offset, VOX "FUNCTION > TONE, DUP; the VOX key"; Digital voice "in SET > DV Modes, DV Set" |
 | CONNECTORS | CONNECTORS page | `ui open` | the "not yet" rows (phones level, external keypad) |
 | DISPLAY | DISPLAY page | `ui open` | the "not yet" rows (Meter Peak Hold, Opening Message) |
 | WLAN SET | WLAN SET page | `ui open` | the web/console notes: Console off/on, Password, "once connected" |

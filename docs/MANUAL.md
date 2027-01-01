@@ -1849,10 +1849,13 @@ radio check pending**.
 
 ShackBox's own group: the AGC and the filter kept for each of LSB, USB, AM
 and FM, WFM stereo or mono, and the SSB transmit bandwidth. MONITOR (the
-transmit monitor level) is live. The line "Tones, offset, VOX" still says
-"not yet": the line is out of date (issue #202), all three work. The tones and
-the offset are in [FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout),
-VOX is on [the VOX key](#vox-the-vox-key).
+transmit monitor level) is live. The repeater tones, the offset and VOX are
+not on this page; its grey line "Tones, offset, VOX" says where they are:
+**FUNCTION > TONE** and **FUNCTION > DUP**
+([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) and
+[the VOX key](#vox-the-vox-key). The tone itself is in MULTI; the offset's
+size and VOX's levels are in SET > Function. (rc.3 said "not yet" there, issue
+#202.)
 
 **Mic EQ** shapes the transmit microphone with a tone curve: **Flat** (off,
 no change), **Presence** (cuts the lows, lifts the 1.5-3 kHz presence) or

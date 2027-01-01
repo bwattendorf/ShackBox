@@ -33,9 +33,13 @@ static const int nb_x[3] = { 40, 108, 176 }, nb_w[3] = { 64, 64, 56 };
 static const int row_mode[ROWS] = { RADIO_LSB, RADIO_USB, RADIO_AM, RADIO_FM };
 static const char *const row_name[ROWS] = { "LSB", "USB", "AM", "FM" };
 
-/* the receive-side settings that are not here yet, and why */
-static const uint16_t not_yet[][2] = {
-    { STR_VOICE_TONES, STR_VOICE_NOT_YET_TX },     /* CTCSS/DCS, offset, VOX, TX EQ */
+/* what is not on this page, and where it is. The tones and the repeater
+ * offset: the FUNCTION popup's TONE and DUP tiles; VOX: the VOX key
+ * (radio_ui.c). tools/test_voice_where.py holds the first row's text to
+ * those, in every language. Its key's name is from when they were not
+ * built (#202); kept, a translation on a card has it by that name */
+static const uint16_t elsewhere[][2] = {
+    { STR_VOICE_TONES, STR_VOICE_NOT_YET_TX },
     { STR_VOICE_DV, STR_VOICE_DV_WHERE },
 };
 
@@ -273,9 +277,9 @@ void voice_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     v.nr_shown = -1;
     key(NR_X, y, NR_W, KEY_H, on_nr, 0, &v.nr);
     y += ROW_H;
-    for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += GREY_H) {
-        small(LBL_X, y, tr_id(not_yet[i][0]), UI_FAINT);
-        small(GREY_X, y, tr_id(not_yet[i][1]), UI_FAINT);
+    for (unsigned i = 0; i < sizeof elsewhere / sizeof elsewhere[0]; i++, y += GREY_H) {
+        small(LBL_X, y, tr_id(elsewhere[i][0]), UI_FAINT);
+        small(GREY_X, y, tr_id(elsewhere[i][1]), UI_FAINT);
     }
     ui_return_icon(key(LV_HOR_RES - 10 - UI_POPUP_RETURN_W, LV_VER_RES - 23 - UI_POPUP_RETURN_H - 6,
                        UI_POPUP_RETURN_W, UI_POPUP_RETURN_H, on_return, 0, 0));

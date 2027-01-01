@@ -5353,7 +5353,7 @@ enum str_id {
 #define STR_VOICE_MON_OFF_EN "MON OFF"
 #define STR_VOICE_MON_ON_EN "MON ON"
 #define STR_VOICE_TONES_EN "Tones, offset, VOX"
-#define STR_VOICE_NOT_YET_TX_EN "in FUNCTION, and SET > Function"
+#define STR_VOICE_NOT_YET_TX_EN "FUNCTION > TONE, DUP; the VOX key"
 #define STR_VOICE_DV_EN "Digital voice"
 #define STR_VOICE_MIC_EQ_EN "Mic EQ"
 #define STR_VOICE_EQ_FLAT_EN "Flat"
