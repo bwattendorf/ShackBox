@@ -87,7 +87,8 @@ logs). Any other file: nothing is sent.
 The port is found by its USB ID (1209:0001), the console and not the CI-V
 port next to it when SET > Function > CI-V USB is ON (docs/CIV.md), unless
 --port or --host names it; with --port socket://127.0.0.1:4520 it talks to the emulator
-(ic705_emu.py --usb 4520). Needs pyserial (pip install pyserial).
+(ic705_emu.py --usb 4520). The cable needs the Python package pyserial (python -m pip
+install pyserial); --host works without it.
 """
 import argparse
 import calendar
@@ -96,13 +97,19 @@ import math
 import os
 import re
 import random
+import select
+import socket
 import sys
 import time
 import struct
+import urllib.parse
 import zlib
 
-import serial
-import serial.tools.list_ports
+try:
+    import serial
+    import serial.tools.list_ports
+except ImportError:
+    serial = None                       # over the network NetPort does; the cable: no_pyserial
 
 VID, PID = 0x1209, 0x0001
 PROMPT = b"ic705> "
@@ -205,15 +212,93 @@ def find_port(wait):
         time.sleep(0.1)
 
 
+def pip_command(how, managed, launcher=None, apt=False):
+    """The command that installs pyserial for the Python running this, from
+    @how it was started: "python", "python3", or its whole path, which is
+    what the Windows launcher (py) gives: then py with its version,
+    @launcher, if py is there and starts this same Python. @managed: a
+    Linux or macOS Python that refuses a plain pip (PEP 668)."""
+    if managed and apt:
+        return "sudo apt install python3-serial"
+    if launcher and os.path.basename(how.replace("\\", "/")) != how:
+        return "py -%d.%d -m pip install --user pyserial" % launcher
+    if " " in how:
+        how = '"%s"' % how
+    return how + " -m pip install " + ("--user --break-system-packages " if managed else "") + "pyserial"
+
+
+def no_pyserial(tool, network):
+    """Stop: pyserial is missing, in one line, with the command for it."""
+    import shutil
+    import subprocess
+    import sysconfig
+    how = (getattr(sys, "orig_argv", None) or [sys.executable])[0]      # as typed (Python 3.10 on)
+    own = sys.prefix == sys.base_prefix                                 # not a venv's
+    launcher = None
+    if os.name == "nt" and own and shutil.which("py"):
+        version = sys.version_info[:2]
+        try:
+            said = subprocess.run(["py", "-%d.%d" % version, "-c", "import sys; print(sys.executable)"],
+                                  capture_output=True, text=True, timeout=10).stdout.strip()
+            if said and os.path.normcase(said) == os.path.normcase(sys.executable):
+                launcher = version
+        except (OSError, subprocess.SubprocessError):
+            pass
+    managed = own and os.path.isfile(os.path.join(sysconfig.get_path("stdlib"), "EXTERNALLY-MANAGED"))
+    sys.exit("%s: the Python package pyserial is not installed (the USB cable needs it; %s over Wi-Fi does not). "
+             "Install it with: %s" % (tool, network, pip_command(how, managed, launcher, bool(shutil.which("apt")))))
+
+
+class NetPort:
+    """The radio's network console without pyserial: what Radio uses of
+    pyserial's port, on a plain socket."""
+
+    def __init__(self, url):
+        to = urllib.parse.urlsplit(url)
+        self.timeout = 0.2
+        self.s = socket.create_connection((to.hostname, to.port), timeout=5)
+
+    @property
+    def in_waiting(self):
+        return 1 if select.select([self.s], [], [], 0)[0] else 0    # as pyserial's: something, or nothing
+
+    def read(self, n):
+        """What is there, at most @n bytes; none after self.timeout s."""
+        self.s.settimeout(self.timeout)
+        try:
+            got = self.s.recv(n)
+        except socket.timeout:
+            return b""
+        if not got:
+            raise ConnectionError("the radio closed the connection")
+        return got
+
+    def write(self, data):
+        self.s.settimeout(60)           # the radio may be writing to its card
+        self.s.sendall(data)
+
+    def flush(self):
+        pass
+
+    def close(self):
+        self.s.close()
+
+
+def open_port(url):
+    if serial is None and url.startswith("socket://"):
+        return NetPort(url)
+    return serial.serial_for_url(url, baudrate=115200, timeout=0.2)
+
+
 class Radio:
     def __init__(self, url):
         # a port that has just appeared may not open for a moment
         end = time.time() + 3
         while True:
             try:
-                self.s = serial.serial_for_url(url, baudrate=115200, timeout=0.2)
+                self.s = open_port(url)
                 break
-            except serial.SerialException:
+            except OSError:             # pyserial's SerialException is one
                 if time.time() >= end:
                     raise
                 time.sleep(0.05)
@@ -883,11 +968,11 @@ def last_words(r, cmd):
     said = b""                          # loses what it had
     try:
         said = r.until(PROMPT, timeout=3)   # "error: ...", then the prompt: refused
-    except (serial.SerialException, TimeoutError, OSError):
+    except (TimeoutError, OSError):     # pyserial's SerialException is an OSError
         pass                            # gone
     try:
         r.s.close()
-    except (serial.SerialException, OSError):
+    except OSError:
         pass
     text = (said + r.buf).decode(errors="replace").replace("\r", "")
     lines = [line.strip() for line in text.split("\n")[1:]     # minus the echo
@@ -926,6 +1011,8 @@ def hub_release(on):
 
 def main():
     a = args()
+    if serial is None and not a.port.startswith("socket://"):
+        no_pyserial("ic705_update", "--host")
     # the hub shares the USB port; over the network nothing needs it
     if not a.port.startswith("socket://") and hub_release(True):
         try:

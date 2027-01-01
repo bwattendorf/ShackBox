@@ -24,7 +24,10 @@ the start: the log's lines would come between the answers) and `eeprom`.
 Usage:
 
   python3 eeprom_backup.py --tcp IC705.local [--password PW] [--out DIR]
-  python3 eeprom_backup.py --serial /dev/ttyACM0 [--out DIR]   (pyserial)
+  python3 eeprom_backup.py --serial /dev/ttyACM0 [--out DIR]
+
+--serial needs the Python package pyserial (python -m pip install
+pyserial); --tcp works without it.
 
 MIT licence, W1BAW. Not tested on a real radio yet: check the result
 (two equal reads, sizes, and that the files are not all 0xFF or 0x00).
@@ -37,6 +40,44 @@ import re
 import socket
 import sys
 import time
+
+
+def pip_command(how, managed, launcher=None, apt=False):
+    """The command that installs pyserial for the Python running this, from
+    @how it was started: "python", "python3", or its whole path, which is
+    what the Windows launcher (py) gives: then py with its version,
+    @launcher, if py is there and starts this same Python. @managed: a
+    Linux or macOS Python that refuses a plain pip (PEP 668)."""
+    if managed and apt:
+        return "sudo apt install python3-serial"
+    if launcher and os.path.basename(how.replace("\\", "/")) != how:
+        return "py -%d.%d -m pip install --user pyserial" % launcher
+    if " " in how:
+        how = '"%s"' % how
+    return how + " -m pip install " + ("--user --break-system-packages " if managed else "") + "pyserial"
+
+
+def no_pyserial(tool, network):
+    """Stop: pyserial is missing, in one line, with the command for it."""
+    import shutil
+    import subprocess
+    import sysconfig
+    how = (getattr(sys, "orig_argv", None) or [sys.executable])[0]      # as typed (Python 3.10 on)
+    own = sys.prefix == sys.base_prefix                                 # not a venv's
+    launcher = None
+    if os.name == "nt" and own and shutil.which("py"):
+        version = sys.version_info[:2]
+        try:
+            said = subprocess.run(["py", "-%d.%d" % version, "-c", "import sys; print(sys.executable)"],
+                                  capture_output=True, text=True, timeout=10).stdout.strip()
+            if said and os.path.normcase(said) == os.path.normcase(sys.executable):
+                launcher = version
+        except (OSError, subprocess.SubprocessError):
+            pass
+    managed = own and os.path.isfile(os.path.join(sysconfig.get_path("stdlib"), "EXTERNALLY-MANAGED"))
+    sys.exit("%s: the Python package pyserial is not installed (the USB cable needs it; %s over Wi-Fi does not). "
+             "Install it with: %s" % (tool, network, pip_command(how, managed, launcher, bool(shutil.which("apt")))))
+
 
 SIZE = 0x40000          # the stock firmware's EEPROM address space
 CHUNK = 4096            # the console command's limit
@@ -58,7 +99,10 @@ class Link:
             self.sock.settimeout(0.5)
             self.ser = None
         else:
-            import serial  # pyserial
+            try:
+                import serial  # pyserial
+            except ImportError:
+                no_pyserial("eeprom_backup", "--tcp")
             self.ser = serial.Serial(serial_port, 115200, timeout=0.5)
             self.sock = None
         # Wait first: with a password set, the console asks for it at once,

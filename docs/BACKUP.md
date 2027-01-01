@@ -66,12 +66,13 @@ byte for byte the same.
 `firmware/tools/eeprom_backup/eeprom_backup.py` reads both EEPROMs through
 ShackBox's read-only console, twice, keeps them only if both reads match,
 and writes the two chip images and their SHA-256 sums to a folder on your
-computer:
+computer. Over USB it needs the Python package pyserial (`python -m pip
+install pyserial`, once); over Wi-Fi it does not.
 
     python3 eeprom_backup.py --serial COM4 --out my-705-backup        # Windows; /dev/ttyACM0 on Linux
     python3 eeprom_backup.py --tcp ic705.local --out my-705-backup    # over Wi-Fi
 
-It needs `pip install pyserial` for USB, and ShackBox running on the radio.
+ShackBox must be running on the radio.
 Over USB it takes a few minutes. Run on a real IC-705 on 2026-12-16 (see above).
 
 ## Your ShackBox data on the card

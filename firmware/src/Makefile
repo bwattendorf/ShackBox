@@ -1849,6 +1849,7 @@ test:
 	rt test_eeprom_backup python3 ../tools/test_eeprom_backup.py; \
 	rt test_ic705_update python3 ../tools/test_ic705_update.py; \
 	rt test_ic705_time python3 ../tools/test_ic705_time.py; \
+	rt test_no_pyserial python3 ../tools/test_no_pyserial.py; \
 	rt test_ontime_users python3 ../tools/test_ontime_users.py; \
 	rt test_update_keys python3 ../tools/test_update_keys.py; \
 	rt test_upd_start python3 ../tools/test_upd_start.py; \

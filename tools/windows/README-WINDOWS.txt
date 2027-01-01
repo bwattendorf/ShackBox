@@ -16,9 +16,9 @@ tools below do the same and more from this folder.
 
 Each tool is a Python program. Install Python 3.8 or newer from
 https://www.python.org/downloads/ and tick "Add python.exe to PATH" in its
-installer. Nothing else is needed for the setup. The update tool (and the
-EEPROM backup over the USB cable) also need pyserial; install it once from
-a command prompt:
+installer. Nothing else is needed for the setup. Over the USB cable the
+update tool and the EEPROM backup also need pyserial (over Wi-Fi they do
+not); install it once from a command prompt:
 
     py -3 -m pip install --user pyserial
 

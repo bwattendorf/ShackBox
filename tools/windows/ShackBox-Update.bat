@@ -8,8 +8,9 @@ rem     ShackBox-Update.bat --card IC-705 --restart
 rem     ShackBox-Update.bat --shot screen.png
 rem     ShackBox-Update.bat --host 192.168.1.50 --password YOURPASS IC-705\APP.BIN --restart
 rem Double-clicked with no options, it shows how to use it.
-rem It needs Python 3.8 or newer from https://www.python.org/downloads/ and
-rem pyserial. It runs only tools\ic705_update.py from this folder: no admin
+rem It needs Python 3.8 or newer from https://www.python.org/downloads/, and
+rem pyserial for the USB cable (the tool says how to install it; --host works
+rem without it). It runs only tools\ic705_update.py from this folder: no admin
 rem rights, no downloads, nothing else is started.
 setlocal
 set "HERE=%~dp0"
@@ -27,9 +28,6 @@ if not exist "%TOOL%" (
   set "RC=2"
   goto end
 )
-
-%PY% -c "import serial" >nul 2>nul
-if errorlevel 1 goto noserial
 
 if "%~1"=="" goto usage
 
@@ -50,22 +48,13 @@ echo.
 echo Start this first, then switch the radio on with the USB cable in.
 echo Over Wi-Fi, sending files needs CONSOLE_PASSWORD set in WIFI.TXT on the
 echo card (the radio refuses them without one); the USB cable needs none.
+echo The USB cable needs pyserial, once: %PY% -m pip install --user pyserial
 echo After an update, power down fully (USB and DC unplugged) and tap POWER.
 echo.
 echo All of its options:
 echo.
 %PY% "%TOOL%" --help
 set "RC=0"
-goto end
-
-:noserial
-echo The update tool needs pyserial, a Python package, and it is not installed.
-echo Install it once from a command prompt:
-echo.
-echo   %PY% -m pip install --user pyserial
-echo.
-echo then run ShackBox-Update.bat again. Nothing was changed.
-set "RC=1"
 goto end
 
 :nopython

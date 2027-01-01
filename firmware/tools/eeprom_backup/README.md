@@ -10,7 +10,7 @@ with the 64-byte stripe map from Open705's `src/drivers/eeprom.c`), and
 `SHA256SUMS`.
 
     python3 eeprom_backup.py --tcp IC705.local [--password PW] [--out DIR]
-    python3 eeprom_backup.py --serial /dev/ttyACM0 [--out DIR]   # pyserial
+    python3 eeprom_backup.py --serial /dev/ttyACM0 [--out DIR]   # needs pyserial: python -m pip install pyserial
 
 Tested only against a fake console that mimics Open705's output (random
 image; the logical file and both chip images checked byte for byte against

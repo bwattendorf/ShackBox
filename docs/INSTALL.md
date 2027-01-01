@@ -146,6 +146,13 @@ hold your radio's calibration and network settings.
 4. You need **Python 3.8 or newer**: on Windows from
    <https://www.python.org/downloads/> (tick "Add python.exe to PATH" in its
    installer); macOS and Linux usually have `python3`.
+   The update tool and the EEPROM backup also need the Python package
+   **pyserial** when they use the **USB cable** (not over Wi-Fi, and
+   `shackbox-setup` never does). Install it once, from a command prompt:
+   `python -m pip install pyserial`; on Windows, if you start Python with
+   `py`, `py -3 -m pip install --user pyserial`; on Debian, Ubuntu and
+   Raspberry Pi OS `sudo apt install python3-serial`. Without it the tools
+   say so, with the command for your computer.
 5. Put Icom's `705E141.dat` or `705E140.dat` somewhere you can find it
    (the same folder is fine). The examples below say `705E140.dat`: use
    your file's name.
@@ -316,11 +323,10 @@ blinks why it did not start the card.
    100 % (full power). Leave Transmit OFF until you have read step 9.
 4. **Copy your EEPROM backup off the card** (step 0, point 3):
    `\IC-705\EEPR705.BIN` and `EEPR706.BIN`, made at this first start.
-   Optional second copy over USB, with ShackBox running and the USB cable
-   in: `python3 tools/eeprom_backup.py --serial COM5` (Windows, or
+   Optional second copy over USB (pyserial installed, step 1), with
+   ShackBox running and the USB cable in: `python3 tools/eeprom_backup.py --serial COM5` (Windows, or
    `ShackBox-EEPROM-Backup.bat --serial COM5`; your COM port) or `--serial /dev/ttyACM0` (Linux), or over Wi-Fi once set up,
-   `python3 tools/eeprom_backup.py --tcp ic705.local --password PW` (PW: your `CONSOLE_PASSWORD`). It needs pyserial
-   for USB (`pip install pyserial`).
+   `python3 tools/eeprom_backup.py --tcp ic705.local --password PW` (PW: your `CONSOLE_PASSWORD`).
 
 ![SET, the last tile of the ShackBox MENU](images/menu-folders.png)
 
@@ -375,8 +381,8 @@ your computer first.
   `FPGATEST.BIN` from the new release's `IC-705` folder to `\IC-705\` on
   the card. Put the card back,
   then [power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox).
-- **Over USB, card in the radio** (needs pyserial: `pip install pyserial`,
-  on Windows `py -3 -m pip install --user pyserial`), with ShackBox running
+- **Over USB, card in the radio** (needs pyserial, see
+  [step 1](#1-download-and-unzip)), with ShackBox running
   and the USB cable in (on Windows, `ShackBox-Update.bat` takes the same
   options as `python3 tools/ic705_update.py`):
   `python3 tools/ic705_update.py IC-705/BOOT.BIN IC-705/APP.BIN IC-705/DSPPROG.BIN --restart`
