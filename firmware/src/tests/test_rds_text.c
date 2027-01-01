@@ -15,7 +15,10 @@
  * Counted after every group: the letters shown that were not sent. Before
  * the fix, at the report's rates: wrong letters in all of 100 runs, 30 % of
  * the time, the PI wrong in all, the whole text after 11 s. The figures now
- * are printed. */
+ * are printed.
+ * Then the name (PS) of a station that scrolls it: nothing in RDS says which
+ * of its four pairs of letters belong together, and pairs of different names
+ * were shown as one ("Ba 1e - ", on a radio, 43 % of the blocks good). */
 #include "rtos.h"
 #include <math.h>
 #include <stdio.h>
@@ -124,19 +127,31 @@ static void send_group(unsigned b, unsigned c, unsigned d)
 
 static int g_ab;                        /* the text's A/B flag */
 
-/* group number @n of the station's round: name and text in turn, the clock
+/* a name that scrolls: six of them in turn, each for @scroll groups (0: the
+ * one name ps_sent). Blank pairs and a letter pair are common to several. */
+static const char scroll_ps[6][9] = { "Radio   ", "  Test  ", "Playing ", "a Song  ", "by some ", "  Band  " };
+static int scroll;
+static int name_every = 2;              /* every so many'th group is a name group */
+
+static const char *name_at(int n)
+{
+    return scroll ? scroll_ps[n / scroll % 6] : ps_sent;
+}
+
+/* group number @n of the station's round: name and text in turn (or a name
+ * every third group, 3.8 a second: 4 is the least the standard has), the clock
  * once a minute (11.4 groups a second) */
 static void station(int n)
 {
-    int k = n / 2;
-    const unsigned char *t = (const unsigned char *)rt_sent, *p = (const unsigned char *)ps_sent;
+    int name = n % name_every == 0, k = name ? n / name_every : n - n / name_every - 1;
+    const unsigned char *t = (const unsigned char *)rt_sent, *p = (const unsigned char *)name_at(n);
 
     if (n % 685 == 400)
         send_group(4u << 12 | PTY_SENT << 5 | 1, (61000u & 0x7FFF) << 1, 12u << 12 | 34 << 6);
-    else if ((n & 1) && ver_b)
+    else if (!name && ver_b)
         send_group(2u << 12 | 1 << 11 | PTY_SENT << 5 | (unsigned)g_ab << 4 | (unsigned)(k & 15), PI_SENT,
                    (unsigned)t[2 * (k & 15)] << 8 | t[2 * (k & 15) + 1]);
-    else if (n & 1)
+    else if (!name)
         send_group(2u << 12 | PTY_SENT << 5 | (unsigned)g_ab << 4 | (unsigned)(k & 15),
                    (unsigned)t[4 * (k & 15)] << 8 | t[4 * (k & 15) + 1],
                    (unsigned)t[4 * (k & 15) + 2] << 8 | t[4 * (k & 15) + 3]);
@@ -225,6 +240,69 @@ static void many(const char *name, int runs, double seconds, struct seen *s)
            name, runs, seconds, 100 * s->good / all, 100 * s->mended / all, 100 * s->bad / all, s->wrong_runs,
            s->wrong_most, 100 * s->wrong_shown / (runs * seconds / GROUP_S), s->lost, s->ps_runs, s->pi_runs, s->ct_runs,
            s->full_n > 0 ? s->full / s->full_n : 0, s->full_n, s->ps_full / runs);
+}
+
+/* The name, group after group: what is on the screen must be one of the
+ * names sent, never pairs of letters of different ones */
+struct names {
+    double good, mended, bad;
+    double mixed, mixed_runs, groups;   /* groups with a mixture shown; runs with any */
+    double first;                       /* seconds to the first name, mean; runs without one: */
+    double none;
+    double sent, shown;                 /* names sent; shown before the next but one came */
+};
+
+static void names(const char *what, int runs, double seconds, struct names *s)
+{
+    int n = (int)(seconds / GROUP_S), got = 0;
+    double all;
+
+    memset(s, 0, sizeof *s);
+    for (int r = 1; r <= runs; r++) {
+        int first = 0, mixed = 0, seen = -1;
+
+        seed = (unsigned long long)r * 0x9E3779B97F4A7C15ull + 88172645463325252ull;
+        memset(&rds, 0, sizeof rds);
+        do_clear();
+        hist = 0;
+        fade_left = 0;
+        for (int k = 0; k < n; k++) {
+            int ok = 0, now = scroll ? k / scroll : 0;
+
+            station(k);
+            for (int f = 0; f < 6; f++)
+                ok |= !memcmp(rds.ps, scroll ? scroll_ps[f] : ps_sent, 8);
+            if (!rds.ps_have)
+                ok = 1;                 /* nothing shown */
+            else if (ok && !first)
+                first = k + 1;
+            mixed += !ok;
+            /* this name, or the one before: shown in time? */
+            for (int f = now - 1 > seen ? now - 1 : seen + 1; scroll && f >= 0 && f <= now; f++)
+                if (!memcmp(rds.ps, scroll_ps[f % 6], 8)) {
+                    seen = f;
+                    s->shown += 1;
+                }
+        }
+        s->sent += scroll ? n / scroll : 1;
+        s->mixed += mixed;
+        s->mixed_runs += mixed > 0;
+        s->groups += n;
+        if (first)
+            s->first += first * GROUP_S, got++;
+        s->good += rds.blocks_ok;
+        s->mended += rds.blocks_fixed;
+        s->bad += rds.blocks_bad;
+    }
+    s->none = runs - got;
+    s->first = got ? s->first / got : 0.0;
+    all = s->good + s->mended + s->bad + 1e-9;
+    printf("name, %s, %d runs of %.0f s: blocks %.0f %% good, %.0f mended, %.0f bad; a mixture shown in %.0f runs, "
+           "%.2f %% of the time; the first after %.1f s (%.0f runs without)", what, runs, seconds, 100 * s->good / all,
+           100 * s->mended / all, 100 * s->bad / all, s->mixed_runs, 100 * s->mixed / s->groups, s->first, s->none);
+    if (scroll)
+        printf("; %.0f %% of the names shown", 100 * s->shown / s->sent);
+    printf("\n");
 }
 
 /* is the text shown @t's first @n letters, and no more? */
@@ -350,6 +428,66 @@ int main(void)
     printf("a new text, noisy: whole after %.1f s, groups with a wrong letter %d\n", sum / 20, mixed);
     CHECK_EQ(mixed, 0);
     CHECK(sum / 20 < 20.0);
+
+    /* the name: at the error rate of the radio that showed mixtures (43 %
+     * good, 31 % mended, 25 % bad), names of 3 and 5 s, changed anywhere in
+     * a round of the four pairs: never a mixture, but names still come */
+    {
+        struct names m;
+
+        p_random = 0.019;
+        p_fade = 0.0075;
+        fade_len = 10;
+        scroll = 34;
+        names("scrolling, 3 s each, very noisy", 100, 120, &m);
+        all = m.good + m.mended + m.bad;
+        CHECK(fabs(m.good / all - 0.43) < 0.05);
+        CHECK(fabs(m.mended / all - 0.31) < 0.05);
+        CHECK(fabs(m.bad / all - 0.25) < 0.03);
+        CHECK_EQ(m.mixed, 0);
+        CHECK(m.shown > 0.1 * m.sent);
+        scroll = 57;
+        names("scrolling, 5 s each, very noisy", 100, 120, &m);
+        CHECK_EQ(m.mixed, 0);
+        CHECK(m.shown > 0.3 * m.sent);
+        name_every = 3;
+        names("the same, 3.8 pairs a second", 100, 120, &m);
+        CHECK_EQ(m.mixed, 0);
+        /* a name that stands still: whole when it comes, and it comes */
+        scroll = 0;
+        names("fixed, 3.8 pairs a second, very noisy", 100, 120, &m);
+        CHECK_EQ(m.mixed, 0);
+        CHECK_EQ(m.none, 0);
+        CHECK(m.first < 20.0);
+        name_every = 2;
+        names("fixed, very noisy", 100, 120, &m);
+        CHECK_EQ(m.mixed, 0);
+        CHECK_EQ(m.none, 0);
+        CHECK(m.first < 8.0);
+        /* and a clean station, and one with a fade now and then */
+        p_random = p_fade = 0.0;
+        names("fixed, clean", 1, 120, &m);
+        CHECK_EQ(m.mixed, 0);
+        CHECK(m.first < 2.0);
+        for (scroll = 23; scroll <= 34; scroll += 11)
+            for (name_every = 2; name_every <= 3; name_every++) {
+                char what[64];
+
+                snprintf(what, sizeof what, "scrolling, %.0f s each, every %d. group, clean", scroll * GROUP_S, name_every);
+                names(what, 1, 120, &m);
+                CHECK_EQ(m.mixed, 0);
+                CHECK(m.shown >= m.sent - 1);           /* every one (the last may be cut short) */
+            }
+        name_every = 2;
+        scroll = 34;
+        p_random = p_fade = 0.0005;
+        fade_len = 8;
+        names("scrolling, 3 s each, good, fades", 100, 120, &m);
+        CHECK_EQ(m.mixed, 0);
+        CHECK(m.shown > 0.95 * m.sent);
+        scroll = 0;
+        fade_left = 0;
+    }
 
     /* 2B groups, and a text that ends with a carriage return */
     do_clear();

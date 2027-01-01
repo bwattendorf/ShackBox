@@ -15,7 +15,7 @@ struct rds_state {
     int pty;                    /* the programme type, 0..31, -1 none yet */
     int tp, ta, ms;             /* traffic programme, traffic announcement, music/speech */
     char ps[9];                 /* the programme service name, 8 characters */
-    unsigned ps_have;           /* PS segments received since the last clear, bits 0..3 */
+    unsigned ps_have;           /* 15: a whole name came since the last clear; 0 none */
     char rt[65];                /* the radio text, up to 64 characters */
     int rt_ab;                  /* its A/B flag, -1 none yet */
     int ct_valid;               /* the clock time, local: */

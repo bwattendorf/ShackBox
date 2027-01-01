@@ -35,7 +35,7 @@
  *   8. What is believed (#279): a mended block may be rubbish that looked
  *      like a short burst (FIX_MAX below), and a wrong block B puts right
  *      letters in the wrong place or wipes the text; and one rubbish
- *      block in 1024 even looks clean. So two characters are shown at
+ *      block in 1024 even looks clean. So two of the text are shown at
  *      once only when their block and the group's B came clean after a
  *      second without a bad block (SURE_RUN); else when the same two
  *      came for the same place twice running. A new text (the A/B flag)
@@ -43,6 +43,8 @@
  *      eleven times a second: always twice running, one of the two
  *      clean. TA, M/S and the clock: clean only. What it costs and
  *      gains: tests/test_rds_text.c.
+ *   9. The name is shown only whole, its four pairs from one moment
+ *      (name_pair() below).
  *
  * scope_rx.c hands the words over in the dsp task, which has no VFP: there
  * rds_sample() only stores them in a ring (integers). The task "rds" (the
@@ -197,8 +199,8 @@ static void mjd_date(long mjd, int *y, int *m, int *d)
 /* What came last, clean or mended, to tell what comes twice running (8.) */
 static int pi_last, head_last, ab_last; /* the PI; TP and PTY; the text's A/B flag; -1 none */
 static int pi_clean, head_clean, ab_clean;      /* ... that one came clean */
-static uint16_t ps_last[4], rt_last[32];        /* two characters each */
-static uint32_t ps_came, rt_came;       /* a bit for each that came */
+static uint16_t rt_last[32];            /* two characters each */
+static uint32_t rt_came;                /* a bit for each that came */
 
 /* two characters @two for place @at: to be shown? @sure: at once */
 static int believed(uint16_t *last, uint32_t *came, int at, uint16_t two, int sure)
@@ -208,6 +210,72 @@ static int believed(uint16_t *last, uint32_t *came, int at, uint16_t two, int su
     last[at] = two;
     *came |= 1u << at;
     return sure || again;
+}
+
+/* 9. The name. Many stations scroll it: another name every few seconds, in
+ * the same four places, and nothing says which pairs are of one name. So a
+ * name is shown only when its four pairs were there at one moment: each
+ * came twice, the same, the place (block B) clean in one of them (a blank
+ * pair in the wrong place looks right; once is enough after a second
+ * without a bad block, 8.), and the latest of their first times is no
+ * later than the earliest of their last times. Between two alike a pair is
+ * taken to have stood all along; not over a gap in which a whole short name could have come and
+ * gone unseen. A pair that came clean and is another than before says that
+ * the name changed: all four start again. Until the next name is whole the
+ * last whole one stays. */
+#define PS_GAP 2612                     /* bits: 2.2 s, two rounds of the slowest name (4 pairs a second) */
+#define PS_GAP_FIXED 5938               /* 5 s, while no change was seen: most names stand still */
+#define PS_SCROLLS 71250                /* a minute: for so long after a change */
+static int ps_scrolls;                  /* a change was seen, */
+static uint32_t ps_change;              /* then */
+static struct {
+    uint16_t two;                       /* the pair */
+    uint8_t n;                          /* 0 none, 1 came, 2 to be believed */
+    uint8_t placed;                     /* its place came clean */
+    uint32_t first, last;               /* when, in rds.bits */
+} ps_pair[4];
+
+/* two letters @two for place @seg; @placed: block B was clean; @clean: both
+ * were; @sure: and 8. believes them at once */
+static void name_pair(int seg, uint16_t two, int placed, int clean, int sure)
+{
+    uint32_t now = rds.bits, first = ~0u, last = 0;     /* the latest first, the earliest last: how long ago */
+    uint32_t gap = ps_scrolls && now - ps_change < PS_SCROLLS ? PS_GAP : PS_GAP_FIXED;
+    char name[8];
+
+    if (ps_pair[seg].n && ps_pair[seg].two == two && now - ps_pair[seg].last <= gap) {
+        ps_pair[seg].placed |= placed;
+        ps_pair[seg].n = ps_pair[seg].placed ? 2 : 1;
+    } else {
+        if (clean && ps_pair[seg].n && ps_pair[seg].two != two) {
+            for (int k = 0; k < 4; k++)
+                ps_pair[k].n = 0;
+            ps_scrolls = 1;
+            ps_change = now;
+        }
+        ps_pair[seg].two = two;
+        ps_pair[seg].n = sure ? 2 : 1;
+        ps_pair[seg].placed = (uint8_t)placed;
+        ps_pair[seg].first = now;
+    }
+    ps_pair[seg].last = now;
+    for (int k = 0; k < 4; k++) {
+        if (ps_pair[k].n < 2)
+            return;
+        if (now - ps_pair[k].first < first)
+            first = now - ps_pair[k].first;
+        if (now - ps_pair[k].last > last)
+            last = now - ps_pair[k].last;
+        name[2 * k] = rds_char(ps_pair[k].two >> 8);
+        name[2 * k + 1] = rds_char(ps_pair[k].two & 0xFF);
+    }
+    if (first < last)
+        return;
+    taskENTER_CRITICAL();               /* the screen's task never sees half of each */
+    for (int k = 0; k < 8; k++)
+        rds.ps[k] = name[k];
+    rds.ps_have = 15;
+    taskEXIT_CRITICAL();
 }
 
 static void group(void)
@@ -244,11 +312,8 @@ static void group(void)
             rds.ta = b >> 4 & 1;
             rds.ms = b >> 3 & 1;
         }
-        if ((blk_ok & 8) && believed(ps_last, &ps_came, seg, d, sure_b && !(blk_mend & 8))) {
-            rds.ps[2 * seg] = rds_char(d >> 8);
-            rds.ps[2 * seg + 1] = rds_char(d & 0xFF);
-            rds.ps_have |= 1u << seg;
-        }
+        if (blk_ok & 8)
+            name_pair(seg, d, clean_b, clean_b && !(blk_mend & 8), sure_b && !(blk_mend & 8));
     } else if (type == 2) {             /* 2A, 2B: the radio text */
         int ab = b >> 4 & 1, addr = b & 0xF;
         int sure = sure_b || (ab == ab_last && (clean_b || ab_clean));
@@ -496,7 +561,10 @@ static void do_clear(void)
     rds.rt[0] = 0;
     rds.rt_ab = -1;
     pi_last = head_last = ab_last = -1;
-    ps_came = rt_came = 0;
+    rt_came = 0;
+    for (int k = 0; k < 4; k++)
+        ps_pair[k].n = 0;
+    ps_scrolls = 0;
     rds.ct_valid = 0;
     rds.synced = 0;
     last_t = -1;
