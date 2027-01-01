@@ -1,0 +1,144 @@
+# The time from a PC where the GPS has none (rtos/ontime.h, issue #278), as
+# tools/ic705_update.py --time gives it over the USB cable: what must be on
+# time runs on it for 2 hours, and each page says whose time it is.
+# tools/test_sim_pc_time.py reads the console's answers and the pages'
+# texts; the shots are for the eye.
+#
+#   src/build/sim/shackbox-sim -v -o OUT sim/scripts/pc_time.txt
+radio 14074000 USB
+gps off
+ui open FT8
+wait 40000
+echo == FT8, no time
+time
+texts
+shot pc_time_1_ft8_none.png
+
+# the PC's time, a minute ahead of the GPS's here, with a round trip of 20 ms
+time set 2026-12-16 14:48:35.000
+time use 20
+wait 40000
+echo == FT8, the PC's time
+time
+texts
+fit
+shot pc_time_2_ft8_pc.png
+ui key EXIT
+wait 300
+
+ui open WSPR
+wait 2000
+echo == WSPR, the PC's time
+texts
+fit
+shot pc_time_3_wspr_pc.png
+ui key EXIT
+wait 300
+
+# Scout, started (START) and stopped again
+ui open SCOUT
+wait 1000
+ui touch 442 70
+wait 5000
+echo == Scout, the PC's time
+texts
+shot pc_time_4_scout_pc.png
+ui touch 442 70
+wait 500
+ui key EXIT
+wait 300
+
+# POTA, and its field view (BIG, and back)
+ui open POTA
+wait 1500
+echo == POTA, the PC's time
+texts
+shot pc_time_5_pota_pc.png
+ui touch 365 125
+wait 800
+echo == POTA's field view, the PC's time
+texts
+shot pc_time_6_pota_big_pc.png
+ui touch 397 240
+wait 500
+ui key EXIT
+wait 300
+
+# SET > Time Set says where the clock's time is from
+ui key MENU
+wait 300
+ui open Time Set
+wait 500
+ui dial MAIN 24
+wait 500
+echo == Time Set, the PC's time
+texts
+shot pc_time_7_time_set_pc.png
+ui main
+wait 300
+
+# the GPS back: its time wins, and the PC's is shown beside it; off again
+gps on
+wait 3000
+time
+gps off
+wait 4000
+time
+
+# 119 minutes after it was given: still the PC's
+wait 7060000
+ui open FT8
+wait 30000
+echo == FT8, the PC's time 119 minutes old
+time
+texts
+fit
+# 121 minutes: too old for the slots, as no time at all
+wait 150000
+echo == FT8, the PC's time too old
+time
+texts
+fit
+shot pc_time_8_ft8_old.png
+ui key EXIT
+wait 300
+ui open WSPR
+wait 2000
+echo == WSPR, the PC's time too old
+texts
+fit
+ui key EXIT
+wait 300
+ui open SCOUT
+wait 1000
+ui touch 442 70
+wait 5000
+echo == Scout, the PC's time too old
+texts
+shot pc_time_9_scout_old.png
+ui touch 442 70
+wait 500
+ui key EXIT
+wait 300
+ui open POTA
+wait 1500
+echo == POTA, the PC's time too old
+texts
+shot pc_time_10_pota_old.png
+ui key EXIT
+wait 300
+# the clocks keep it for 12 hours, and say how old it is
+ui key MENU
+wait 300
+ui open Time Set
+wait 500
+ui dial MAIN 24
+wait 500
+echo == Time Set, the PC's time too old
+texts
+shot pc_time_11_time_set_old.png
+
+# forgotten
+time clear
+wait 1500
+time

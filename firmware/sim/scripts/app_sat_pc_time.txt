@@ -1,0 +1,28 @@
+# SAT.BIN on a PC's time (rtos/ontime.h, issue #278): with no GPS the place
+# is the grid's (the test's card has one in its settings) and the time the
+# PC's, as tools/ic705_update.py --time gives it; the note says both. Two
+# hours on, the PC's time is too old. tools/test_sim_pc_time.py reads the
+# texts; the shots are for the eye.
+#
+#   src/build/sim/SAT-sim -v -f 145500000 FM -c CARD -o OUT sim/scripts/app_sat_pc_time.txt
+utc 2026-12-16 14:30:00
+pos 51.4779 -0.0015
+wait 6000
+echo == SAT, the GPS's time
+texts
+gps off
+wait 5000
+echo == SAT, no time
+texts
+time set 2026-12-16 14:30:20.000
+time use 20
+wait 6000
+echo == SAT, the PC's time
+time
+texts
+shot app_sat_pc_time_1.png
+wait 7200000
+echo == SAT, the PC's time too old
+time
+texts
+shot app_sat_pc_time_2.png
