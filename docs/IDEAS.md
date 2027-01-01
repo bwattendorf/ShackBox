@@ -1841,7 +1841,7 @@ Status: In progress.
 day; issue #272.) "Clean up the menus so everything is not duplicated but is more folder
 like ... all setting pages for any app is also a field in the settings page
 ... less but more organized menus that are easy to navigate and understand."
-**In progress. PC-tested, radio check pending.**
+**Done: on the radio on 2027-01-01, in the test build of online update 10.**
 
 - MENU is one page of ten tiles: the folders RADIO, DV, DIGITAL, CW, PACKET,
   LISTEN, FIELD, MAPS and TOOLS, and SET. Every mode, app and tool has one
@@ -1857,9 +1857,12 @@ like ... all setting pages for any app is also a field in the settings page
 - What was built, what was changed on purpose, the radio checklist and the
   self-test's changes: [cloud/menu-folders.md](cloud/menu-folders.md). The
   pages and their ways back: [MENUS.md](../firmware/docs/MENUS.md).
-- Missing: a run on a radio (the checklist's ten items and the nightly
-  self-test), Bruce's yes to the "Changed on purpose" list, new pictures of
-  MENU and a folder for the site.
+- On the radio (2027-01-01): the checklist's items 1 to 6 and 8 to 10, and
+  the nightly self-test (430 passed; 3 failures of the test itself, older
+  than the folders, pass once corrected; 2 skipped as before).
+- Missing: checklist item 7 on a radio (a tile whose app file is missing
+  says "not installed": PC-tested only), and Bruce's yes to the "Changed on
+  purpose" list.
 
 ### ShackBox SDK
 

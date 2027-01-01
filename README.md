@@ -268,13 +268,13 @@ to the page you came from. See
 [firmware/docs/MENUS.md](firmware/docs/MENUS.md).
 
 <p align="center">
-  <img src="docs/images/menu-folders.png" width="400" alt="MENU: the folders (from the PC simulator)">
+  <img src="docs/images/menu-folders.png" width="400" alt="MENU: the folders">
   <img src="docs/images/time-set.png" width="400" alt="SET > Time Set">
 </p>
 
 | Page | Status | What it does |
 |---|---|---|
-| MENU as folders | **PC-TESTED** (in the test build, radio check pending) | MENU's three pages and DIGITAL's seven became one page of folders, nothing on two tiles; EXIT goes back to the page a page was opened from (DV Modes from MENU > DV > SETTINGS goes back there, from SET back to SET). SET has every setting: the ones an app keeps behind its own SETUP key (DV GW, AllStar, EchoLink, MORSE, BBS, MESHCORE, WL GW, DX CLUSTER) are rows of SET > App Settings, each opening the app on its settings and coming back to the list. Your own menu ([firmware/docs/MENU_EDIT.md](firmware/docs/MENU_EDIT.md)) moves tiles between folders. |
+| MENU as folders | **ON RADIO** (2027-01-01, the test build of online update 10) | MENU's three pages and DIGITAL's seven became one page of folders, nothing on two tiles; EXIT goes back to the page a page was opened from (DV Modes from MENU > DV > SETTINGS goes back there, from SET back to SET). SET has every setting: the ones an app keeps behind its own SETUP key (DV GW, AllStar, EchoLink, MORSE, BBS, MESHCORE, WL GW, DX CLUSTER) are rows of SET > App Settings, each opening the app on its settings and coming back to the list. Your own menu ([firmware/docs/MENU_EDIT.md](firmware/docs/MENU_EDIT.md)) moves tiles between folders. |
 | MENU > RADIO > MEMORY | **ON RADIO** | 100 memory channels kept in `MEMORY.CSV` on the card. Write, clear, tune with MULTI push. |
 | MENU > RADIO > MEMORY > CHIRP | **ON RADIO** (2026-12-22: a made-up 4-channel file imported and written) | Import and export of CHIRP's generic CSV, `\SHACKBOX\CONFIG\CHIRP.CSV` (an older card's `\IC-705\CHIRP.CSV` is moved there once, the old one kept as `CHIRP.OLD`). IMPORT reads the file through the library's CHIRP reader and changes nothing yet: it shows the channels to be written and replaced, the rows refused (by line, with the reason) and the channels marked receive-only (Duplex off, or outside the amateur bands of the plan in force). IMPORT again first copies `MEMORY.CSV` and `MEMEXT.CSV` to `.OLD`, then writes. Offsets, tones, DCS and skip are kept in `MEMEXT.CSV` but not used on the air yet; Power is never imported; D-STAR calls are not kept. EXPORT writes every channel (asks before replacing the file). An import never touches transmit and never tunes the radio. Not yet tried with a file from a real CHIRP; On the radio 2026-12-22 (a made-up 4-row file sent with `put CHIRP.CSV`, moved to `\SHACKBOX\CONFIG` at the next start): IMPORT showed 4 channels into 97-100, none in use, line 5 receive-only (outside the amateur bands); IMPORT again wrote them, `MEMORY.OLD` kept first, `MEMEXT.CSV` written. Over USB: `ic705_update.py CHIRP.CSV`, then a restart moves it into place; the stock IC-705 memory CSV is not read yet (its columns are not published). See [firmware/docs/CHIRP.md](firmware/docs/CHIRP.md). |
 | MENU > RADIO > SCAN | **ON RADIO** | Program scan of the band, and memory scan. |
@@ -334,7 +334,7 @@ RADIO" below was seen with the page inside ShackBox: **as a v1.0.0-rc.1 card app
 none of them has run on a radio yet**.
 
 <p align="center">
-  <img src="docs/images/folder-digital.png" width="400" alt="MENU > DIGITAL, a folder (from the PC simulator)">
+  <img src="docs/images/folder-digital.png" width="400" alt="MENU > DIGITAL, a folder">
   <img src="docs/images/ft8.png" width="400" alt="FT8 page">
 </p>
 

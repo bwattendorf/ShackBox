@@ -103,6 +103,7 @@ rc.1 or older**, copy the whole card from a computer ([Updating](#updating)).
 
 | What | State | In short |
 |---|---|---|
+| MENU as folders, SET > App Settings (online update 10) | Tested on the radio | One page of folders; nothing is in the menu twice |
 | MULTI knob on the menu pages | Tested on the radio | Turn to pick, push to open, hold to go back |
 | Transmit equalizer, wide SSB, CESSB | Tested on the bench | SET > Voice Modes > TX EQ. OFF at first |
 | Transverters | Tested on the bench | From a list on the card; not yet with a real transverter |
@@ -1439,7 +1440,9 @@ in `\SHACKBOX\CONFIG\MENU.TXT` (`firmware/docs/MENU_EDIT.md`). A menu file
 made before the folders is not used: the radio shows the folders as they
 come, and leaves the old file on the card.
 
-The folders are new in this build: **PC-tested, radio check pending**.
+The folders are new in online update 10: **tested on the radio** (1 January
+2027). One part is PC-tested only: the "not installed" words on a tile whose
+app file is missing from the card.
 Paths below are written as you touch them, for example MENU > SET >
 Function.
 

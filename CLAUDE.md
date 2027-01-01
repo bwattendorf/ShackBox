@@ -2993,10 +2993,13 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
 
 #### Apps & UI
 
-- In progress: [MENU as folders, and App Settings](docs/IDEAS.md#menu-as-folders-and-app-settings)
-  - Built and PC-tested (branch cloud/menu-folders, merged into update10 on
-    2027-01-01). "Added" only after the radio checklist and the nightly
-    self-test of docs/cloud/menu-folders.md have passed on the radio.
+- Done: [MENU as folders, and App Settings](docs/IDEAS.md#menu-as-folders-and-app-settings)
+  - On the radio 2027-01-01 (update 10's test build): the checklist of
+    docs/cloud/menu-folders.md, items 1-6 and 8-10, and the nightly
+    self-test (430 passed; its 3 failures were the test's own, from
+    before the folders, and pass once corrected).
+  - Checklist item 7 (a tile whose app file is missing says "not
+    installed") is PC-tested only.
   - Its "Changed on purpose" list is not confirmed by Bruce yet: ask before
     a release carries it.
 - In progress: [ShackBox SDK](docs/IDEAS.md#shackbox-sdk)
