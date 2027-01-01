@@ -1,6 +1,6 @@
 # DVDIR.BIN — the digital-voice network directory card file
 
-ShackBox's hotspot (MENU > DV GW) and D-STAR DR mode let the operator pick a
+ShackBox's hotspot (MENU > DV > DV GW) and D-STAR DR mode let the operator pick a
 network from a browsable list instead of typing hosts. The list lives on the
 SD card as `\SHACKBOX\CONFIG\DVDIR.BIN`, built by `tools/dvdir_fetch.py` on a
 PC (or, later, by the radio itself over Wi-Fi). The `dvdir` Rust crate reads

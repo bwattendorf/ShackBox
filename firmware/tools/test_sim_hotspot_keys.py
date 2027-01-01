@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MENU > DV GW's REFL, MOD and HOST keys for each network (issue #105), in
+"""MENU > DV > DV GW's REFL, MOD and HOST keys for each network (issue #105), in
 the screen simulator.
 
     python3 tools/test_sim_hotspot_keys.py [OUTDIR]

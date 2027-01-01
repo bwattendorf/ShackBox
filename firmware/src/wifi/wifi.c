@@ -765,9 +765,9 @@ static void wifi_task(void *arg)
         /* serving the network console: its sl_Select is the wait */
         busy = netcon_poll(st.state == WIFI_CONNECTED);
         busy |= udp_peer_poll(st.state == WIFI_CONNECTED);      /* the hotspot (udp_peer.h) */
-        busy |= udp_bcast_poll(st.state == WIFI_CONNECTED);     /* MENU > DIGITAL > FIELD DAY (udp_bcast.h) */
+        busy |= udp_bcast_poll(st.state == WIFI_CONNECTED);     /* MENU > FIELD > FIELD DAY (udp_bcast.h) */
         busy |= udp_psk_poll(st.state == WIFI_CONNECTED);       /* PSKReporter's spots (udp_psk.h, app/pskrep.h) */
-        busy |= tcp_client_poll(st.state == WIFI_CONNECTED);    /* MENU > DIGITAL > HOME (tcp_client.h) */
+        busy |= tcp_client_poll(st.state == WIFI_CONNECTED);    /* MENU > TOOLS > HOME (tcp_client.h) */
         busy |= tcp_stream_poll(st.state == WIFI_CONNECTED);   /* the one long link: LOOK UP, the Heard Map, the update; Winlink (tcp_stream.h) */
         if (netcon_listening() != con_listening || netcon_client() != con_client) {
             con_listening = netcon_listening();     /* for the WLAN page */

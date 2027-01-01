@@ -1,6 +1,6 @@
 # Antenna tuners
 
-MENU > DIGITAL > TUNER. **TUNE is still locked in every build**
+MENU > TOOLS > TUNER. **TUNE is still locked in every build**
 (`TUNER_BENCH_OPEN` 0): the change to the transmit safeguards in
 docs/TUNER_ATU10.md section 6 needs its safety review and a bench check.
 

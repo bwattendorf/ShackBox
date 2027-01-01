@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > ROUTE: see route_ui.h. Receive only: TUNE sets the
+/* MENU > MAPS > ROUTE: see route_ui.h. Receive only: TUNE sets the
  * receiver (kit_rx_tune), nothing here keys. The tuning and the list's
  * texts are the repeater directory's own (app/rptdir.c), so there is one
  * copy of them. */

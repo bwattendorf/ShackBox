@@ -38,7 +38,7 @@ ShackBox 0.6.0-beta.1 (APP 2026-12-22)
 Icom firmware: 1.40
 region: us
 [WHERE]
-page: MENU > DIGITAL > NAVTEX
+page: MENU > LISTEN > NAVTEX
 mode: USB 40 m 7.074 MHz
 grid: FN41
 [SETTINGS]

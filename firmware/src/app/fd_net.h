@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > FIELD DAY's shared log, without the screen (fd_net.c):
+/* MENU > FIELD > FIELD DAY's shared log, without the screen (fd_net.c):
  * shackbox-modes' fdnet (shackbox_fdnet.h) between this station and the
  * others in the tent, over UDP broadcasts (wifi/udp_bcast.h).
  *

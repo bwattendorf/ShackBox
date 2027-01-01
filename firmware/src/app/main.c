@@ -524,21 +524,21 @@ static void audio_mono(int16_t s)
     ft8_rx_sample(s);                   /* FT8's ring: WSPR reads it too (ft8_rx.h) */
     dig_rx_sample(s);
     aprs_rx_sample(s);
-    audio_ui_sample(s);                 /* MENU > AUDIO */
-    rec_sample(s);                      /* MENU > RECORD */
-    home_sample(s);                     /* MENU > DIGITAL > HOME: DTMF (nothing until opened) */
+    audio_ui_sample(s);                 /* MENU > RADIO > AUDIO */
+    rec_sample(s);                      /* MENU > RADIO > RECORD */
+    home_sample(s);                     /* MENU > TOOLS > HOME: DTMF (nothing until opened) */
     autoid_rx_sample(s);                /* the scope's mode labels (SET > Function) */
     replay_sample(s);                   /* instant replay's store (SET > Function), while ON */
     usb_audio_sample(s);                /* SET > Function > USB Audio, while ON (usb_audio.h) */
-    vmem_sample(s);                     /* MENU > DIGITAL > VOICE MEM, recording */
-    hotspot_fm_sample(s);               /* MENU > DV GW > SETUP > FM IN, while it may (hs_fm.h) */
+    vmem_sample(s);                     /* MENU > RADIO > VOICE MEM, recording */
+    hotspot_fm_sample(s);               /* MENU > DV > DV GW > SETUP > FM IN, while it may (hs_fm.h) */
 }
 
 /* the DSP's probe (radio_src_stream), 48 kHz, the radio task: a voice
  * memory from the microphone; the PC's level while its sound is on the air */
 static void probe_sample(int16_t s)
 {
-    nt_mic_sample(s);                   /* MENU > DV GW > TERM, talking (nt.h) */
+    nt_mic_sample(s);                   /* MENU > DV > DV GW > TERM, talking (nt.h) */
     na_mic_sample(s);                   /* AllStar or EchoLink, talking (net_audio.h) */
     vmem_mic_sample(s);
     usb_tx_probe_sample(s);
@@ -842,7 +842,7 @@ static void dsp_task(void *arg)
             for (int k = 0; k < 5; k++) {      /* the paddle every 2 ms */
                 vTaskDelay(pdMS_TO_TICKS(2));
                 radio_key_poll();
-                morse_play_tick();  /* MENU > DIGITAL > MORSE: the paddle and touch keys sampled */
+                morse_play_tick();  /* MENU > CW > MORSE: the paddle and touch keys sampled */
             }
             radio_poll();
             upd_run_alive(UPD_ALIVE_RADIO);
@@ -857,7 +857,7 @@ static void dsp_task(void *arg)
             settings_get(&s);
             replay_poll(s.replay_len);  /* instant replay: its store as set, its playback fed */
             pskrep_poll(xTaskGetTickCount() * portTICK_PERIOD_MS, &s);     /* PSKReporter's spots, once a second (pskrep.h) */
-            morse_play_poll();          /* MENU > DIGITAL > MORSE: its side tone fed (speaker only) */
+            morse_play_poll();          /* MENU > CW > MORSE: its side tone fed (speaker only) */
             vmem_poll();                /* voice memories: recorded, played (while the page is open) */
             gen_tx_poll();              /* the shared transmit path (gen_tx.h): moved on, fed, ended */
             sweep_poll();               /* the antenna sweep (sweep_tx.h): a step on, or its end */
@@ -968,7 +968,7 @@ static void card_ready(void)
     wifi_file_load();
     memory_load();
     mpad_load();
-    dtmf_load();                        /* MENU > DTMF (dtmf.h) */
+    dtmf_load();                        /* MENU > TOOLS > DTMF (dtmf.h) */
 }
 
 /* the remote task's turn, as the card's owner: ID lookups, the RX HISTORY */
@@ -981,46 +981,46 @@ static void card_poll(void)
     heard_run_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);  /* SET > Function > Heard Map (heard_run.h; OFF by default) */
     cp_card_poll();                     /* CODEPLUG.BIN: a new one opened and checked, a part a turn (cp_card.h) */
     cp_call_poll();                     /* the callers asked of the code plug (cp_call.h) */
-    cp_list_poll();                     /* MENU > DIGITAL > CODE PLUG: its lists, when asked (cp_list.h) */
+    cp_list_poll();                     /* MENU > DV > CODE PLUG: its lists, when asked (cp_list.h) */
     cp_tune_open();                     /* still here: no other program started (cp_tune.h) */
     hs_card_poll();                     /* the hotspot map's STATIONS.CSV and LOOKUP.CSV, when asked (hs_card.h) */
     dvdir_card_poll();                  /* DV GW SETUP's LIST: DVDIR.BIN while the page is open (dvdir_card.h) */
     call_log_poll();
     wifi_file_poll();
     memory_poll();
-    chirp_file_poll();                  /* MENU > MEMORY: CHIRP.CSV IMPORT and EXPORT, when asked */
+    chirp_file_poll();                  /* MENU > RADIO > MEMORY: CHIRP.CSV IMPORT and EXPORT, when asked */
     theme_card_poll();                  /* SET > Display > Theme: the card's themes, when asked */
     menu_card_poll();                   /* MENU's EDIT: the menu written, when asked */
     scanner_file_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* SCAN > SCANNER: its list and log (nothing until opened) */
     mpad_poll();
-    rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */
-    rptdir_file_poll();                 /* MENU > DIGITAL > RPT DIR: REPEATER.CSV, when asked */
-    vmem_card_poll();                   /* MENU > DIGITAL > VOICE MEM: its files, when asked */
-    kmem_file_poll();                   /* MENU > DIGITAL > KEYER: KEYER.TXT, when asked */
+    rpt_file_poll();                    /* MENU > DV > DV MEMORY: RPT.CSV, when asked */
+    rptdir_file_poll();                 /* MENU > DV > RPT DIR: REPEATER.CSV, when asked */
+    vmem_card_poll();                   /* MENU > RADIO > VOICE MEM: its files, when asked */
+    kmem_file_poll();                   /* MENU > CW > CW MEM: KEYER.TXT, when asked */
     cfg_file_poll();                    /* a page's \SHACKBOX\CONFIG file (PRESETS.TXT ...), when asked */
     capture_poll();                     /* SET > Function > Screen Capture: the screen to the card, when asked (capture.h) */
     bug_card_poll();                    /* the bug report, when asked (bug_card.h) */
     dsp_files_poll();                   /* SET > Function > FPGA: FPGATEST.BIN looked for again, when asked */
     dtmf_poll();
     sdcard_poll();                      /* SET > SD Card's jobs */
-    rec_poll();                         /* MENU > RECORD: the recording to the card */
-    pic_poll();                         /* MENU > PICTURE: D-STAR calls with data to the card */
-    bbs_card_poll();                    /* MENU > DIGITAL > BBS: its mail (nothing until opened) */
-    emg_card_poll();                    /* MENU > DIGITAL > EMERGENCY: its files, the net log (nothing until opened) */
+    rec_poll();                         /* MENU > RADIO > RECORD: the recording to the card */
+    pic_poll();                         /* MENU > DV > PICTURE: D-STAR calls with data to the card */
+    bbs_card_poll();                    /* MENU > PACKET > BBS: its mail (nothing until opened) */
+    emg_card_poll();                    /* MENU > FIELD > EMERGENCY: its files, the net log (nothing until opened) */
     track_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS); /* SET > Function > GPS Logger: the track (nothing while OFF) */
-    home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
-    dmm_poll();                         /* MENU > DIGITAL > DMM: the bridge, its log (nothing until opened) */
-    world_file_poll();                  /* MENU > DIGITAL > CLOCK: WORLD.MAP while the page is open */
+    home_card_poll();                   /* MENU > TOOLS > HOME: HOME.CSV (nothing until opened) */
+    dmm_poll();                         /* MENU > TOOLS > DMM: the bridge, its log (nothing until opened) */
+    world_file_poll();                  /* MENU > MAPS > CLOCK: WORLD.MAP while the page is open */
     aprs_map_card_poll();               /* APRS radar's street map: \SHACKBOX\MAPS while the overlay is on (aprs_map_card.h) */
     hc_card_poll(world_feed_now());     /* the HamClock web page: WORLD.MAP while browsers ask, SWPC files (hc_card.h) */
-    pota_card_poll();                   /* MENU > DIGITAL > POTA: contacts, spots, the queue */
+    pota_card_poll();                   /* MENU > FIELD > POTA: contacts, spots, the queue */
     civ_usb_poll();                     /* the CI-V port, when ON (civ_usb.h) */
     usb_audio_poll();                   /* USB audio: the feed while the PC streams (usb_audio.h) */
-    contest_card_poll();                /* MENU > DIGITAL > CONTEST: the log read, appended, exported */
+    contest_card_poll();                /* MENU > FIELD > CONTEST: the log read, appended, exported */
     qso_log_poll();                     /* the one whole-radio logbook: BOOK\LOG.ADI appended, the read side (qso_log.h) */
     qso_ntp_poll();                     /* network time for the logbook, when on (qso_ntp.h; off by default) */
     needed_card_poll();                 /* the needed flags' store: BOOK\NEEDED.BIN loaded/rebuilt (needed_card.h) */
-    apps_card_poll();                   /* MENU > DIGITAL > APPS: the list, START (nothing until opened) */
+    apps_card_poll();                   /* MENU > TOOLS > APPS: the list, START (nothing until opened) */
     eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */
     upd_run_poll();                     /* SET > Online Update's CHECK, DOWNLOAD, INSTALL, GO BACK (upd_run.h) */
     upd_run_confirm_tick();             /* H1: keep a core install once its trial has run cleanly a while */

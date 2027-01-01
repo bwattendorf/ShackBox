@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > EMERGENCY, the logic apart from the screen and the
+/* MENU > FIELD > EMERGENCY, the logic apart from the screen and the
  * card (emg.c), so the host tests check it (tests/test_emg.c):
  *
  *   - the optional quick-press start (SET > Function > Emergency Key): the

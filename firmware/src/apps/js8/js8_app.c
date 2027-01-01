@@ -2,7 +2,7 @@
  * receiver and message layer (shackbox-modes' sbx_js8_*, ported from
  * JS8Core, MIT), its page (app/js8_ui.c) and its sender (app/js8_tx.c, on
  * gen_tx with its own TXG_SRC_JS8, locked by GEN_TX_BENCH_JS8 0).
- * ShackBox starts it from MENU 2 > DIGITAL > JS8 (or APPS); EXIT brings
+ * ShackBox starts it from MENU > DIGITAL > JS8 (or APPS); EXIT brings
  * ShackBox back. It is an app because its receiver needs 0.2 to 1.6 MB
  * (Slow with the slot's audio kept), more than APP.BIN can spare.
  *

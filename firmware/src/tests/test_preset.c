@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > PRESETS' decisions (preset.c) on shackbox-modes' list,
+/* MENU > RADIO > PRESETS' decisions (preset.c) on shackbox-modes' list,
  * its PC build when there is one (else the simulator's stand-in,
  * sim/fake_presets.c, and the checks only the library can pass are left
  * out): PRESETS.TXT cut into lines and numbered; each preset tuned on a

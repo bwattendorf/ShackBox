@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > SAT: see sat_ui.h. No doubles here (the LVGL task):
+/* MENU > FIELD > SAT: see sat_ui.h. No doubles here (the LVGL task):
  * the sky plot's geometry is sat_sky.c's integers. */
 #include <string.h>
 #include "dig_ui.h"

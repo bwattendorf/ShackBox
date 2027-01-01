@@ -2,7 +2,7 @@
  * 16 kHz remote-audio feed, kit_radio.h's kit_rx_audio) is pushed straight
  * to shackbox-modes' DSC decoder (include/shackbox_dsc.h, linked from
  * libshackbox_modes.a) in a task of its own, "dsc", one over the idle
- * task, made when MENU > DIGITAL > DSC opens and ended when it closes.
+ * task, made when MENU > LISTEN > DSC opens and ended when it closes.
  *
  * The audio ring, the decoder's lent work area and the calls heard
  * (dsc_msg.h) are one block from the heap (page_mem_take) while the page

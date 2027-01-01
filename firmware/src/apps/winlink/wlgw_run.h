@@ -5,7 +5,7 @@
  * As wl_run.h: the GUI task (wlgw_ui.c) asks, the remote task does it at
  * its turns (wlgw_poll), the library's only caller; the memory (about
  * 14 KB, and a cluster's buffer while a list is written) from the heap
- * while MENU > DIGITAL > WL GATEWAYS is open.
+ * while MENU > PACKET > WL GW is open.
  *
  * Where a list comes from:
  *   REFRESH   Winlink's web API (wl_http.h) over Wi-Fi, HTTPS, with the

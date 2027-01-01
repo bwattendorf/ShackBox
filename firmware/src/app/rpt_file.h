@@ -1,4 +1,4 @@
-/* RPT.CSV read from the card (rpt_file.c) for MENU > DV MEMORY: the GUI
+/* RPT.CSV read from the card (rpt_file.c) for MENU > DV > DV MEMORY: the GUI
  * task asks (rpt_file_request), the remote task, the card's owner, reads
  * and parses it at its next turn (rpt_file_poll), and the GUI task takes
  * the list once rpt_file_state() is no longer RPT_F_READING. The file is

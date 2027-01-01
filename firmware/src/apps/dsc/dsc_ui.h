@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > DSC (dsc_ui.c): marine Digital Selective Calling,
+/* MENU > LISTEN > DSC (dsc_ui.c): marine Digital Selective Calling,
  * receive only (docs/MANUAL.md). Opening the page tunes the radio to a DSC
  * calling/distress frequency (2187.5 kHz at first, USB) and starts the
  * decoder (dsc_rx.h); closing it stops the decoder and puts the radio back

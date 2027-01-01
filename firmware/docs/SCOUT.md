@@ -1,6 +1,6 @@
 # SCOUT: which bands are open, and to where (receive only)
 
-MENU > DIGITAL > SCOUT. The radio hops FT8's dial frequencies band by
+MENU > MAPS > SCOUT. The radio hops FT8's dial frequencies band by
 band, listens a few 15-second slots on each, decodes what it hears with the
 FT8 receiver already on the radio, and puts each station on the CLOCK
 page's world map by its locator, in its band's colour. A rough picture of
@@ -72,7 +72,7 @@ Station's grid; with neither, no FAR.
 
 | | |
 |---|---|
-| HOTSPOT (MENU > DV GW) | START is refused while LINK is on ("HOTSPOT is linked: unlink it first"); LINK is refused while Scout runs ("SCOUT is running: stop it first"), on the page and from the console |
+| HOTSPOT (MENU > DV > DV GW) | START is refused while LINK is on ("HOTSPOT is linked: unlink it first"); LINK is refused while Scout runs ("SCOUT is running: stop it first"), on the page and from the console |
 | the FT8 page, the WSPR page | opening either stops Scout (the frequency and mode given back first) with a note |
 | FT8 in background | held off while Scout runs; goes on by itself afterwards on an FT8 dial |
 | anyone else tuning the radio | the main dial, a band key, MEMORY, SAT's TRACK ...: Scout notices 3 s after its last hop and stops, leaving the new frequency |

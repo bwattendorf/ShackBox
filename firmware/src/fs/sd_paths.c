@@ -101,7 +101,7 @@ static const struct {
     const char *name;
     int in;                             /* IN_OLD: in \IC-705; IN_HOME: in \SHACKBOX */
 } extra[] = {
-    { SDP_APPS_DIR, IN_OLD },           /* the apps: BOOT.BIN, MENU > DIGITAL > APPS (docs/APPS.md) */
+    { SDP_APPS_DIR, IN_OLD },           /* the apps: BOOT.BIN, MENU > TOOLS > APPS (docs/APPS.md) */
     { SDP_SAT_DIR,  IN_OLD },           /* TLE.TXT, SATS.TXT (docs/SAT.md) */
     { SDP_D_XARA,   IN_HOME },          /* XARA.BIN's card queue (apps/xara/xara_q.h) */
 };

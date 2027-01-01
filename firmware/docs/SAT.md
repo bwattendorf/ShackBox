@@ -1,4 +1,4 @@
-# MENU > DIGITAL > SAT: satellite passes
+# MENU > FIELD > SAT: satellite passes
 
 Since beta.4 the page is a card app, `\IC-705\APPS\SAT.BIN` (`src/apps/sat`,
 docs/APP_PLATFORM.md), started by its tile.

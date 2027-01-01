@@ -1,4 +1,4 @@
-/* Network Terminal mode (nt.c): MENU > DV GW > TERM. The radio's own
+/* Network Terminal mode (nt.c): MENU > DV > DV GW > TERM. The radio's own
  * microphone and PTT talk to the network the hotspot is linked to, over
  * Wi-Fi; the network is heard on the speaker as the hotspot already
  * plays it. NOTHING IS TRANSMITTED ON THE AIR: the PTT goes to Terminal

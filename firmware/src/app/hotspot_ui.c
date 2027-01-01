@@ -1,4 +1,4 @@
-/* MENU > HOTSPOT: see hotspot_ui.h. It reads hotspot_status() and asks
+/* MENU > DV > DV GW: see hotspot_ui.h. It reads hotspot_status() and asks
  * hotspot.c for changes; it sends nothing itself and has no transmit key. */
 #include <string.h>
 #include "FreeRTOS.h"

@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > NET VOICE (net_voice_ui.c): one easy place to pick a
+/* MENU > DV > NET VOICE (net_voice_ui.c): one easy place to pick a
  * voice network and a room, listen, and see who is talking. It is a front
  * door over ShackBox's own engines (app/hotspot.c, app/nt.c): it adds no
  * network of its own, opens no socket, and has no transmit key. LINK plays

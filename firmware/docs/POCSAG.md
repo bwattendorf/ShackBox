@@ -1,4 +1,4 @@
-# POCSAG paging (MENU > DIGITAL > POCSAG)
+# POCSAG paging (MENU > LISTEN > POCSAG)
 
 Pager messages heard on an FM channel, shown as a list and saved to the
 card. **Receive only**: while the page is open every keying is refused

@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > WL GATEWAYS: see wlgw_ui.h. Receive only: TUNE sets
+/* MENU > PACKET > WL GW: see wlgw_ui.h. Receive only: TUNE sets
  * the receiver (kit_rx_tune), nothing here keys. */
 #include "FreeRTOS.h"
 #include "task.h"

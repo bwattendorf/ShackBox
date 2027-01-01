@@ -1,7 +1,7 @@
 /* Digital-voice network directory for ShackBox (shackbox-modes, crates/dvdir
  * and crates/shackbox-ffi/src/dvdir_if.rs): a browsable directory of DMR
  * masters, XLX, YSF, FCS, M17, P25, NXDN and D-STAR reflectors (plus D-STAR
- * repeaters and talk-group names) for the hotspot (MENU > DV GW) and D-STAR
+ * repeaters and talk-group names) for the hotspot (MENU > DV > DV GW) and D-STAR
  * DR mode, so the operator picks a network instead of typing hosts.
  *
  * The firmware loads a validated DVDIR.BIN into a buffer it keeps alive,

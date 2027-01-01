@@ -1,4 +1,4 @@
-/* Contest logging (contest.c): the logic of MENU > DIGITAL > CONTEST
+/* Contest logging (contest.c): the logic of MENU > FIELD > CONTEST
  * (contest_ui.c), apart from LVGL, FreeRTOS and the card, so the host
  * tests run it (tests/test_contest.c). docs/CONTEST.md says what it does.
  *

@@ -1,4 +1,4 @@
-/* AllStar's view (as_ui.c) of MENU > DIGITAL > NET VOICE, over that page
+/* AllStar's view (as_ui.c) of MENU > DV > NET VOICE, over that page
  * (net_voice_ui.c): the link, the nodes the operator calls, CALL and END,
  * and SETUP (the node number, its password, ON / OFF) kept in the card's
  * ALLSTAR.TXT (allstar.h). The PTT talks to the network while linked and

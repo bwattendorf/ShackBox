@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > POTA (pota_ui.c): Parks on the Air and Summits on the
+/* MENU > FIELD > POTA (pota_ui.c): Parks on the Air and Summits on the
  * Air, both sides of the contact, receive and logging only.
  *
  *                              POTA
@@ -23,8 +23,8 @@
  * their call with their reference (SIG_INFO, SOTA_REF); READ reads the
  * list again; MORE shows the next rows.
  *
- * Nothing on this page transmits. The return key and EXIT go back to the
- * DIGITAL list. */
+ * Nothing on this page transmits. The return key and EXIT go back to where
+ * the page was opened from. */
 #ifndef POTA_UI_H
 #define POTA_UI_H
 

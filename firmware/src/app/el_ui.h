@@ -1,4 +1,4 @@
-/* EchoLink's view (el_ui.c) of MENU > DIGITAL > NET VOICE, over that page
+/* EchoLink's view (el_ui.c) of MENU > DV > NET VOICE, over that page
  * (net_voice_ui.c): the contact and what the other station says of itself,
  * the stations the operator calls or has looked for, FIND and END, and
  * SETUP (call sign, name, place, password, ON / OFF) kept in the card's

@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > DMM: what the readings make (dmm_stat.c), apart from
+/* MENU > TOOLS > DMM: what the readings make (dmm_stat.c), apart from
  * the network, the card and LVGL so the host tests check them
  * (tests/test_dmm_stat.c): the minimum, maximum and mean since RESET,
  * the trend of the last two minutes, the alarm's limits and the log's

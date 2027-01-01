@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > KEYER's layout (kmem_ui.c), in the page's own
+/* MENU > CW > CW MEM's layout (kmem_ui.c), in the page's own
  * coordinates (the menu frame under the status bar, its title bar @top
  * high), apart from the screen code so test_kmem can check that every key
  * is on the 480x272 screen, clear of the others and of the memory rows:
@@ -12,7 +12,7 @@
  *   TX: Transmit OFF (SET > Function > Transmit)
  *   KEYER.TXT: 8 memories read                     [ <- ]
  *
- * Keys are KMEM_KEY_W x KMEM_KEY_H, as the DIGITAL pages' key column
+ * Keys are KMEM_KEY_W x KMEM_KEY_H, as the mode pages' key column
  * (dig_ui.h DIG_UI_KEY_W, 26 high); CALL is wider for the call it shows. */
 #ifndef KMEM_LAYOUT_H
 #define KMEM_LAYOUT_H

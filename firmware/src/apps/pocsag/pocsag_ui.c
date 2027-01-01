@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > POCSAG: see pocsag_ui.h. Receive only. */
+/* MENU > LISTEN > POCSAG: see pocsag_ui.h. Receive only. */
 #include <string.h>
 #include "pocsag_msg.h"
 #include "pocsag_rx.h"

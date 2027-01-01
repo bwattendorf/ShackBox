@@ -1,5 +1,5 @@
-/* MENU > HOTSPOT (hotspot_ui.c): the receive-only D-STAR hotspot's page
- * (hotspot.h), on MENU's second page in the "DV GW" tile's place.
+/* MENU > DV > DV GW (hotspot_ui.c): the receive-only D-STAR hotspot's page
+ * (hotspot.h), MENU > DV's "DV GW" tile.
  *
  *                            HOTSPOT
  *   LINK   LINKED  XRF012 C                         [ LINK ON ]

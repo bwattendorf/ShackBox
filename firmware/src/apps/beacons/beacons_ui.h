@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > BEACONS (beacons_ui.c), receive only: the NCDXF/IARU
+/* MENU > MAPS > BEACONS (beacons_ui.c), receive only: the NCDXF/IARU
  * International Beacon Project monitor. Eighteen beacons share five HF
  * bands (20/17/15/12/10 m); every ten seconds one beacon is on each band,
  * stepping round a 180-second cycle aligned to the UTC hour. From the

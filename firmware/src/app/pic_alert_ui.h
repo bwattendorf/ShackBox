@@ -3,7 +3,7 @@
  *
  *   the small picture  at the right of the main screen, drawn as its parts
  *                      come: who sends it, how much is here; a touch opens
- *                      MENU > PICTURE, its x closes it; gone PA_STAY_MS after
+ *                      MENU > DV > PICTURE, its x closes it; gone PA_STAY_MS after
  *                      the end
  *   the mark           "PIC" on the status bar, on any page, until PICTURE
  *                      is opened; a touch opens it

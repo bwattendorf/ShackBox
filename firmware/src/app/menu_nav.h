@@ -38,42 +38,42 @@ enum page { P_NONE,
             P_POCSAG, P_AIS, P_DPMR, P_RPTDIR, P_VMEM, P_DR, P_KEYER, P_FD,
             P_KEYSET,                   /* SET > Keyer Set, MENU > CW > KEY SET: KEYER SET (upstream's keyer, 9bd89ef) */
             P_OLIVIA, P_ARDOP, P_PCTX, P_WINLINK, P_WLGW, P_APPS, P_VOICE,
-            P_MORSE,                    /* MENU > DIGITAL > MORSE: the Morse trainer (speaker only, never keys) */
+            P_MORSE,                    /* MENU > CW > MORSE: the Morse trainer (speaker only, never keys) */
             P_F_RADIO,                  /* MENU > RADIO: the radio's own pages, stock's first MENU page (MENU 3's number) */
-            P_WEATHER,                  /* MENU > DIGITAL > WEATHER: the cached forecast and space weather (no fetching) */
-            P_PRESETS,                  /* MENU > DIGITAL > PRESETS: one-tap presets (tune and open a page; never transmit) */
+            P_WEATHER,                  /* MENU > MAPS > WEATHER: the cached forecast and space weather (no fetching) */
+            P_PRESETS,                  /* MENU > RADIO > PRESETS: one-tap presets (tune and open a page; never transmit) */
             P_SETUP,                    /* SET > Setup Wizard: the first-run setup wizard (setup_ui.h; never transmits) */
             P_SYSCHK,                   /* SET > System Check: the radio's parts, a line each (sys_check_ui.h) */
             P_UPDATE,                   /* SET > Online Update: check, download, install, go back (upd_ui.h; never transmits) */
             P_JS8,                      /* MENU > DIGITAL > JS8: JS8 receive; its send TX-locked (js8_ui.h) */
-            /* card apps from the start (app_tiles.h), each a tile of DIGITAL's */
+            /* card apps from the start (app_tiles.h), each a tile of its folder's */
             P_CWSKIM, P_WEFAX, P_JT9, P_XARA, P_HAMCLOCK, P_FREEDV,
-            P_MAP,                      /* MENU > DIGITAL > MAP: the offline street map app (apps/map) */
-            P_PROP,                     /* MENU > DIGITAL > PROP: the HF propagation estimate (prop_ui.h; never transmits) */
-            P_ROUTE,                    /* MENU > DIGITAL > ROUTE: repeaters along your route (route_ui.h; never transmits) */
-            P_DXC,                      /* MENU > DIGITAL > DX CLUSTER: DX spots over Wi-Fi (dxc_ui.h; receive only) */
-            P_CUBESAT,                  /* MENU > DIGITAL > CUBESAT: 1200 bps BPSK satellite telemetry (receive only) */
-            P_P25TRUNK,                 /* MENU > DIGITAL > P25 TRUNK: P25 Phase 1 trunk follower (receive only) */
-            P_PACKET,                   /* MENU > DIGITAL > PACKET: the packet monitor (packet_ui.h; receive only) */
-            P_AWARDS,                   /* MENU > DIGITAL > AWARDS: award progress from the log (apps/awards; receive only) */
-            P_LOGBOOK,                  /* MENU > DIGITAL > LOG: the one logbook, newest first (apps/log; receive only) */
-            P_LOGSEND,                  /* MENU > DIGITAL > LOG SEND: load the LoTW certificate (apps/logsend; never transmits) */
-            P_MESSAGES,                 /* MENU > DIGITAL > MESSAGES: radiogram and ICS-213 forms (messages_ui.h; never transmits) */
-            P_NETS,                     /* MENU > DIGITAL > NETS: the net finder (apps/nets; never transmits) */
-            P_WWV,                      /* MENU > DIGITAL > WWV: WWV/WWVH time signals (wwv_ui.h; receive only) */
-            P_BEACONS,                  /* MENU > DIGITAL > BEACONS: the NCDXF/IARU HF beacon monitor (beacons_ui.h) */
-            P_SELCAL,                   /* MENU > DIGITAL > SELCAL: airband SELCAL alert (apps/selcal), RX only */
-            P_NWRSAME,                  /* MENU > DIGITAL > NWR SAME: NOAA Weather Radio alerts (apps/nwrsame, receive only) */
-            P_ALE,                      /* MENU > DIGITAL > ALE: 2G ALE receive (ale_app.c; receive only) */
-            P_CODEPLUG,                 /* MENU > DIGITAL > CODE PLUG: CODEPLUG.BIN's zones, channels, sites, stations (cp_ui.h) */
-            P_DSC,                      /* MENU > DIGITAL > DSC: marine DSC receive (dsc_ui.h; receive only) */
-            P_NETVOICE,                 /* MENU > DIGITAL > NET VOICE: pick a voice network/room, listen (net_voice_ui.h; no TX key) */
-            P_TUNER,                    /* MENU > DIGITAL > TUNER: an antenna tuner on a carrier (tuner_ui.h; TX locked) */
+            P_MAP,                      /* MENU > MAPS > MAP: the offline street map app (apps/map) */
+            P_PROP,                     /* MENU > MAPS > PROP: the HF propagation estimate (prop_ui.h; never transmits) */
+            P_ROUTE,                    /* MENU > MAPS > ROUTE: repeaters along your route (route_ui.h; never transmits) */
+            P_DXC,                      /* MENU > MAPS > DX CLUSTER: DX spots over Wi-Fi (dxc_ui.h; receive only) */
+            P_CUBESAT,                  /* MENU > LISTEN > CUBESAT: 1200 bps BPSK satellite telemetry (receive only) */
+            P_P25TRUNK,                 /* MENU > DV > P25 TRUNK: P25 Phase 1 trunk follower (receive only) */
+            P_PACKET,                   /* MENU > PACKET > MONITOR: the packet monitor (packet_ui.h; receive only) */
+            P_AWARDS,                   /* MENU > TOOLS > AWARDS: award progress from the log (apps/awards; receive only) */
+            P_LOGBOOK,                  /* MENU > TOOLS > LOG: the one logbook, newest first (apps/log; receive only) */
+            P_LOGSEND,                  /* MENU > TOOLS > LOG SEND: load the LoTW certificate (apps/logsend; never transmits) */
+            P_MESSAGES,                 /* MENU > PACKET > MESSAGES: radiogram and ICS-213 forms (messages_ui.h; never transmits) */
+            P_NETS,                     /* MENU > FIELD > NETS: the net finder (apps/nets; never transmits) */
+            P_WWV,                      /* MENU > LISTEN > WWV: WWV/WWVH time signals (wwv_ui.h; receive only) */
+            P_BEACONS,                  /* MENU > MAPS > BEACONS: the NCDXF/IARU HF beacon monitor (beacons_ui.h) */
+            P_SELCAL,                   /* MENU > LISTEN > SELCAL: airband SELCAL alert (apps/selcal), RX only */
+            P_NWRSAME,                  /* MENU > LISTEN > NWR SAME: NOAA Weather Radio alerts (apps/nwrsame, receive only) */
+            P_ALE,                      /* MENU > LISTEN > ALE: 2G ALE receive (ale_app.c; receive only) */
+            P_CODEPLUG,                 /* MENU > DV > CODE PLUG: CODEPLUG.BIN's zones, channels, sites, stations (cp_ui.h) */
+            P_DSC,                      /* MENU > LISTEN > DSC: marine DSC receive (dsc_ui.h; receive only) */
+            P_NETVOICE,                 /* MENU > DV > NET VOICE: pick a voice network/room, listen (net_voice_ui.h; no TX key) */
+            P_TUNER,                    /* MENU > TOOLS > TUNER: an antenna tuner on a carrier (tuner_ui.h; TX locked) */
             P_AWARDSEL,                 /* SET > Function > Awards to Flag: which awards the needed marks count (needed.h; receive only) */
             P_FILTERS,                  /* FUNCTION > FILTERS: NR, notches, CW peak, bass and treble (filter_ui.h; receive only) */
             P_TXEQ,                     /* SET > Tone Control/TBW > TX EQ: the microphone's ten bands in SSB (txeq_ui.h; keys nothing) */
             P_XVERT,                    /* SET > Function > Transverter: the card's transverters, ACCEPT, OFF (xvert_ui.h; keys nothing) */
-            P_MESH,                     /* MENU > DIGITAL > MESHCORE: a mesh through your own LoRa board (apps/meshcore; never transmits) */
+            P_MESH,                     /* MENU > PACKET > MESHCORE: a mesh through your own LoRa board (apps/meshcore; never transmits) */
             /* the rest of MENU's folders */
             P_F_CW, P_F_PACKET, P_F_LISTEN, P_F_FIELD, P_F_MAPS, P_F_TOOLS,
             P_DVSETS,                   /* MENU > DV > SETTINGS: digital voice's settings pages, a row each (SET has them too) */

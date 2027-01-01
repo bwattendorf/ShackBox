@@ -1,4 +1,4 @@
-# MENU > DIGITAL > CONTEST (docs/CONTEST.md): logging only, nothing keys.
+# MENU > FIELD > CONTEST (docs/CONTEST.md): logging only, nothing keys.
 # Field Day on 20 m CW: our exchange (1B CT) set once, contacts typed on
 # the keyboard (call and exchange on one line), the live dupe check as a
 # worked call is typed again, the same call on 40 m, MODE for FT8 on USB,
@@ -11,10 +11,10 @@ utc 2026-06-27 18:01:00
 radio 14025000 CW
 wait 1500
 
-# MENU > DIGITAL (its third page) and CONTEST, by their names (ui open)
-ui open DIGITAL 3
+# MENU > FIELD and CONTEST, by their names (ui open)
+ui open MENU FIELD
 wait 300
-shot contest_0_digital.png
+shot contest_0_field.png
 ui open CONTEST
 wait 1500
 shot contest_1_open.png

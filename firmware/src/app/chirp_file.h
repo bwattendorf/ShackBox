@@ -1,4 +1,4 @@
-/* CHIRP.CSV on the card (chirp_file.c) for MENU > MEMORY's IMPORT and
+/* CHIRP.CSV on the card (chirp_file.c) for MENU > RADIO > MEMORY's IMPORT and
  * EXPORT (docs/CHIRP.md).
  *
  * As rpt_file.h: the GUI task asks, the remote task (the card's owner)

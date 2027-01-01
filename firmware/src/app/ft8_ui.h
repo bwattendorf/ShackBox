@@ -1,4 +1,4 @@
-/* The FT8 page (ft8_ui.c), MENU > FT8 (the PRESET tile's place: the stock
+/* The FT8 page (ft8_ui.c), MENU > DIGITAL > FT8 (the PRESET tile's place: the stock
  * radio's presets are where its FT8 settings live). While it is open the
  * radio decodes FT8 (ft8_rx.h) and the page lists what it hears, the
  * newest first: the slot (UTC mm:ss), the SNR, the message, a CQ in green.

@@ -143,7 +143,7 @@
 enum icon {
     I_SCOPE, I_AUDIO, I_VOICE, I_METER, I_SWR, I_MEMORY, I_SCAN, I_MPAD, I_RECORD, I_SET,
     I_DVMEM, I_CS, I_CD, I_REPLY, I_GW, I_PICTURE, I_GPS, I_DTMF, I_PRESET, I_KEYER,
-    /* MENU > DIGITAL's */
+    /* the modes' and apps' (the folders' tiles) */
     I_FT8, I_CW, I_RTTY, I_PSK, I_OLIVIA, I_WSPR, I_HELL, I_NAVTEX, I_PLANE, I_PIN, I_SHIP, I_PAGER, I_DPMR,
     I_SERVER, I_ARQ, I_PC, I_ROUTE, I_HOUSE, I_MAIL, I_CLOCK, I_SAT, I_TREE, I_LENS, I_COMPASS, I_TOWER,
     I_CUP, I_TENT, I_WARN, I_DMM, I_APPS, I_MORSE, I_CLOUD,
@@ -264,7 +264,7 @@ static void poly(const int8_t *p, int n, int w)
         ln(p[2 * i - 2], p[2 * i - 1], p[2 * i], p[2 * i + 1], w);
 }
 
-/* MENU > DIGITAL's pictures: ours, a few lines each, in the 40 x 30 box */
+/* the modes' and apps' pictures: ours, a few lines each, in the 40 x 30 box */
 static void draw_digi_icon(enum icon ic)
 {
     switch (ic) {
@@ -802,7 +802,7 @@ static void draw_digi_icon(enum icon ic)
         ln(10, 28, 9, 33, 2);           /* the ribbon tails */
         ln(16, 28, 17, 33, 2);
         break;
-    default:                            /* stacked cards, as MENU's DIGITAL */
+    default:                            /* stacked cards */
         rect(10, 0, 26, 18, 2, 0);
         rect(6, 6, 26, 18, 2, 0);
         rect(2, 12, 26, 18, 2, 1);
@@ -1545,7 +1545,7 @@ static void build_wspr(void)
 {
     stop_scout();
     pg.root = frame(0, tr(STR_MENU_WSPR));
-    wspr_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
+    wspr_ui_build(pg.root, BAR_H, go_back);   /* back where it was opened from */
 }
 
 static void build_bbs(void)
@@ -1560,69 +1560,69 @@ static void build_home(void)
     home_ui_build(pg.root, BAR_H, go_back);
 }
 
-/* MENU > DIGITAL > DMM: a Bluetooth multimeter through a Wi-Fi bridge */
+/* MENU > TOOLS > DMM: a Bluetooth multimeter through a Wi-Fi bridge */
 static void build_dmm(void)
 {
     pg.root = frame(0, tr(STR_MENU_DMM));
-    dmm_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
+    dmm_ui_build(pg.root, BAR_H, go_back);    /* back where it was opened from */
 }
 
 static void build_pota(void);
-/* MENU > DIGITAL > RPT DIR: the nearest repeaters from your list (receive only) */
+/* MENU > DV > RPT DIR: the nearest repeaters from your list (receive only) */
 static void build_rptdir(void)
 {
     pg.root = frame(0, tr(STR_MENU_RPTDIR));
-    rptdir_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
+    rptdir_ui_build(pg.root, BAR_H, go_back);   /* back where it was opened from */
 }
 
-/* MENU > DIGITAL > CODE PLUG: CODEPLUG.BIN's lists, a channel picked */
+/* MENU > DV > CODE PLUG: CODEPLUG.BIN's lists, a channel picked */
 static void build_codeplug(void)
 {
     pg.root = frame(0, tr(STR_MENU_CODEPLUG));
-    cp_ui_build(pg.root, BAR_H, go_back);       /* back to the DIGITAL list */
+    cp_ui_build(pg.root, BAR_H, go_back);       /* back where it was opened from */
 }
 
-/* MENU > DIGITAL > NET VOICE: pick a voice network/room, listen (no TX key) */
+/* MENU > DV > NET VOICE: pick a voice network/room, listen (no TX key) */
 static void build_net_voice(void)
 {
     pg.root = frame(0, tr(STR_NAV_DIGI_NETVOICE));
-    net_voice_ui_build(pg.root, BAR_H, go_back);        /* back to the DIGITAL list */
+    net_voice_ui_build(pg.root, BAR_H, go_back);        /* back where it was opened from */
 }
 
-/* MENU > DIGITAL > PRESETS: one-tap presets (tune and open a page; never transmit) */
+/* MENU > RADIO > PRESETS: one-tap presets (tune and open a page; never transmit) */
 static void build_presets(void)
 {
     pg.root = frame(0, tr(STR_MENU_PRESETS));
-    preset_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
+    preset_ui_build(pg.root, BAR_H, go_back);   /* back where it was opened from */
 }
 
-/* MENU > DIGITAL > VOICE MEM: clips of the receive audio on the card (nothing transmits) */
+/* MENU > RADIO > VOICE MEM: clips of the receive audio on the card (nothing transmits) */
 static void build_vmem(void)
 {
     pg.root = frame(0, tr(STR_MENU_VMEM));
-    vmem_ui_build(pg.root, BAR_H, go_back);     /* back to the DIGITAL list */
+    vmem_ui_build(pg.root, BAR_H, go_back);     /* back where it was opened from */
 }
 
-/* MENU > DIGITAL > PC TX: the PC's USB sound on the air (keys only
+/* MENU > PACKET > PC TX: the PC's USB sound on the air (keys only
  * through usb_tx.c: the operator's touch, locked until its bench check) */
 static void build_pctx(void)
 {
     pg.root = frame(0, tr(STR_MENU_PCTX));
-    usb_tx_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
+    usb_tx_ui_build(pg.root, BAR_H, go_back);   /* back where it was opened from */
 }
 
-/* MENU > DIGITAL > APPS: the programs in \IC-705\APPS, START hands over */
+/* MENU > TOOLS > APPS: the programs in \IC-705\APPS, START hands over */
 static void build_apps(void)
 {
     pg.root = frame(0, tr(STR_MENU_APPS));
-    apps_ui_build(pg.root, BAR_H, go_back);     /* back to the DIGITAL list */
+    apps_ui_build(pg.root, BAR_H, go_back);     /* back where it was opened from */
 }
 
-/* MENU > DIGITAL > FIELD DAY: the log shared over Wi-Fi (never keys or tunes) */
+/* MENU > FIELD > FIELD DAY: the log shared over Wi-Fi (never keys or tunes) */
 static void build_fd(void)
 {
     pg.root = frame(0, tr(STR_MENU_FIELD_DAY));
-    fd_ui_build(pg.root, BAR_H, go_back);     /* back to the DIGITAL list */
+    fd_ui_build(pg.root, BAR_H, go_back);     /* back where it was opened from */
 }
 
 /* a page that is a card app (app_tiles.h: JS8, NAVTEX ..): started from here */
@@ -1632,17 +1632,17 @@ static void build_app(const struct app_tile *t)
     app_go_build(pg.root, BAR_H, go_back, t, menu_hist_from(&pg.hist));  /* where it was opened from */
 }
 
-/* MENU > DIGITAL > CONTEST: Field Day and contest logging (never keys) */
+/* MENU > FIELD > CONTEST: Field Day and contest logging (never keys) */
 static void build_contest(void)
 {
     pg.root = frame(0, tr(STR_MENU_CONTEST));
-    contest_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
+    contest_ui_build(pg.root, BAR_H, go_back);    /* back where it was opened from */
 }
 
-/* MENU > DIGITAL > EMERGENCY: the go-kit page (receive and logging
+/* MENU > FIELD > EMERGENCY: the go-kit page (receive and logging
  * only); its confirm screen first. Opened by the quick presses
  * (menu_ui_emergency), its CANCEL closes the menu instead of going back to
- * the DIGITAL list. */
+ * where it was opened from. */
 static int emg_by_key;
 
 static void build_emg(void)
@@ -1660,45 +1660,45 @@ void menu_ui_emergency(void)
     want(P_EMG);
 }
 
-/* MENU > DIGITAL > DR: D-STAR DR mode, FROM and TO (the PTT transmits) */
+/* MENU > DV > DR: D-STAR DR mode, FROM and TO (the PTT transmits) */
 static void build_dr(void)
 {
     pg.root = frame(0, tr(STR_MENU_DR));
     dr_ui_build(pg.root, BAR_H, go_back);
 }
 
-/* MENU > DIGITAL > KEYER: the CW keyer's memories (SEND locked: no CW keying path yet) */
+/* MENU > CW > CW MEM: the CW keyer's memories (SEND locked: no CW keying path yet) */
 static void build_kmem(void)
 {
     pg.root = frame(0, tr(STR_MENU_KEYER));
     kmem_ui_build(pg.root, BAR_H, go_back);
 }
 
-/* MENU > DIGITAL > TUNER: the antenna tuner's carrier (TUNE locked: app/tuner.h) */
+/* MENU > TOOLS > TUNER: the antenna tuner's carrier (TUNE locked: app/tuner.h) */
 static void build_tuner(void)
 {
     pg.root = frame(0, tr(STR_MENU_TUNER));
     tuner_ui_build(pg.root, BAR_H, go_back);
 }
 
-/* MENU > DIGITAL > POTA: POTA/SOTA activator and hunter (receive and logging only) */
+/* MENU > FIELD > POTA: POTA/SOTA activator and hunter (receive and logging only) */
 static void build_pota(void)
 {
     pg.root = frame(0, tr(STR_MENU_POTA));
-    pota_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
+    pota_ui_build(pg.root, BAR_H, go_back);   /* back where it was opened from */
 }
 
-/* SCOUT's MAP key: the CLOCK page (its return: the radio's screen, as from DIGITAL) */
+/* SCOUT's MAP key: the CLOCK page (its return: the radio's screen, as from its tile) */
 static void scout_map(void)
 {
     want(P_WORLD);
 }
 
-/* MENU > DIGITAL > SCOUT: the FT8 band watch (receive only) */
+/* MENU > MAPS > SCOUT: the FT8 band watch (receive only) */
 static void build_scout(void)
 {
     pg.root = frame(0, tr(STR_MENU_SCOUT));
-    scout_ui_build(pg.root, BAR_H, go_back, scout_map);    /* back to the DIGITAL list */
+    scout_ui_build(pg.root, BAR_H, go_back, scout_map);    /* back where it was opened from */
 }
 
 /* The FT8 and WSPR pages take the receiver: Scout stopped first, the
@@ -1711,7 +1711,7 @@ static void stop_scout(void)
     }
 }
 
-/* MENU > DIGITAL > CLOCK: the world map; its return (and EXIT): the radio's screen */
+/* MENU > MAPS > CLOCK: the world map; its return (and EXIT): the radio's screen */
 static void build_world(void)
 {
     pg.root = frame(0, tr(STR_MENU_CLOCK));
@@ -1748,7 +1748,7 @@ static void build_pic(void)
     pic_ui_build(pg.root, BAR_H, go_back);              /* back to MENU page 2, as GPS */
 }
 
-/* MENU > DV GW: the receive-only hotspot; its return: back to MENU's second page */
+/* MENU > DV > DV GW: the hotspot; its return: back where it was opened from */
 static void build_hotspot(void)
 {
     pg.root = frame(0, tr(STR_MENU_HOTSPOT));
@@ -1759,7 +1759,7 @@ static void build_ft8(void)
 {
     stop_scout();
     pg.root = frame(0, tr(STR_MENU_FT8));
-    ft8_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
+    ft8_ui_build(pg.root, BAR_H, go_back);    /* back where it was opened from */
 }
 
 static void build_bt(void)
@@ -1930,7 +1930,7 @@ static void look_for_apps(void)
 
 enum { TILE_ON, TILE_OFF, TILE_NO_FILE };
 
-/* tile @i of a page of 5 x 2 (MENU's, DIGITAL's): @name under @icon; @off
+/* tile @i of a page of 5 x 2 (MENU's, a folder's): @name under @icon; @off
  * TILE_OFF dimmed, TILE_NO_FILE too and "not installed" on it (its page
  * says what to copy); @cb on a touch */
 static lv_obj_t *page_tile(int i, const char *name, enum icon icon, int off, lv_event_cb_t cb)
@@ -3835,8 +3835,8 @@ const char *menu_ui_tx_missing(int mode, int src)
 
 /* ------------------------------------------------------------ KEYER SET */
 
-/* MENU > KEYER (CW; P_KEYSET, ShackBox's MENU > DIGITAL > KEYER, the
- * memories, being P_KEYER): the keyer's settings (drivers/radio.c radio_key, our
+/* SET > Keyer Set, MENU > CW > KEY SET (P_KEYSET; MENU > CW > CW MEM, the
+ * memories, is P_KEYER): the keyer's settings (drivers/radio.c radio_key, our
  * DSP's dsp/keyer.c), as stock's KEYER SET; the MAIN dial changes the
  * chosen one, saved at once. KEY SPEED and CW PITCH are MULTI's, BK-IN
  * FUNCTION's, its delay MULTI's. */
@@ -4375,7 +4375,7 @@ int menu_ui_input(const struct input_event *e)
     }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && !ask_box && !pg.ed) {
         if (tile_page() >= 0)
-            tiles_turn(e->value);       /* MENU, DIGITAL: a tile a click */
+            tiles_turn(e->value);       /* MENU, a folder: a tile a click */
         else if (pg.at != P_REF)        /* the reference: MAIN alone moves it */
             dial_steps(e->value);       /* no use of its own: as MAIN, a step a click */
         return 1;

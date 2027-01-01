@@ -187,11 +187,11 @@ extern volatile int radio_want_audio;
 #define RADIO_AUDIO_CW  4               /* CW receive (app/dig_rx.c) */
 #define RADIO_AUDIO_RTTY 8              /* RTTY receive (app/dig_rx.c) */
 #define RADIO_AUDIO_APRS 16             /* APRS receive (app/aprs_rx.c) */
-#define RADIO_AUDIO_SCOPE 32            /* MENU > AUDIO (app/audio_ui.c) */
-#define RADIO_AUDIO_REC 64              /* MENU > RECORD, recording (app/rec.c) */
+#define RADIO_AUDIO_SCOPE 32            /* MENU > RADIO > AUDIO (app/audio_ui.c) */
+#define RADIO_AUDIO_REC 64              /* MENU > RADIO > RECORD, recording (app/rec.c) */
 #define RADIO_AUDIO_SSTV 128            /* SSTV receive (app/sstv_rx.c) */
 #define RADIO_AUDIO_HELL 256            /* Hellschreiber receive (app/hell_rx.c) */
-#define RADIO_AUDIO_HOME 512            /* MENU > DIGITAL > HOME, DTMF heard (app/home.c) */
+#define RADIO_AUDIO_HOME 512            /* MENU > TOOLS > HOME, DTMF heard (app/home.c) */
 #define RADIO_AUDIO_WSPR 1024           /* WSPR receive (app/wspr_rx.c) */
 #define RADIO_AUDIO_AUTOID 2048         /* the scope's mode labels (app/autoid_rx.c) */
 #define RADIO_AUDIO_PSK 4096            /* PSK31/PSK63 receive (app/dig_rx.c) */

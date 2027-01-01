@@ -119,7 +119,7 @@ You can **SKIP** or **EXIT** at any screen; the wizard then does not open
 again on its own. A hand-over to another page does not count as done, so
 it comes back to the wizard afterwards.
 
-What you still set by hand (all under MENU > SET, page 2 of the MENU):
+What you still set by hand (all under MENU > SET, MENU's last tile):
 
 - **Time:** SET > Time Set (your UTC offset in quarter-hour steps; set the
   clock if there is no GPS fix). Daylight saving is not automatic yet.
@@ -201,31 +201,35 @@ account details; nothing contacts an outside service on its own.
 
 ## 7. Where every app is
 
-From the main radio screen press **MENU**, then the **DIGITAL** tile. The
-DIGITAL screen has seven pages of tiles; each is one section. You can also
-open **DIGITAL > APPS** (the Tools section) for a list of every card app
-that is installed. A card app whose `\IC-705\APPS\NAME.BIN` file is
-missing shows its tile as not installed, never a dead key.
+From the main radio screen press **MENU**. MENU is one page of folders;
+touch a folder for its tiles. Each mode, app and tool is in one folder, and
+nowhere else. **EXIT** goes back a step (a page to its folder, the folder to
+MENU). **MENU > TOOLS > APPS** lists every card app that is installed. A
+card app whose `\IC-705\APPS\NAME.BIN` file is missing shows its tile as
+not installed, never a dead key.
 
-- **Decoders** — FT8, CW, RTTY, PSK, Olivia, WSPR, Hell, SSTV, NAVTEX,
-  ACARS
-- **Data and links** — APRS, AIS, POCSAG, BBS, ARDOP, Winlink, WL
-  Gateways, PC TX, XARA, HOME
-- **Maps and field** — CLOCK (world map), SAT, POTA, SCOUT, FOX,
-  HAMCLOCK, Contest, Field Day, Emergency, Weather
-- **Tools** — KEYER, Morse trainer, Voice memories, DMM (meter), APPS,
-  Presets, WWV, Code plug
-- **More decoders** (card apps) — JS8, JT9, CW Skimmer, WEFAX, CUBESAT,
-  PACKET, DSC, SELCAL, NWR SAME, ALE
-- **Digital voice** — FreeDV, dPMR, D-STAR DR, Repeater directory,
-  P25 TRUNK
-- **Planning and awards** — MAP, ROUTE, PROP, DX CLUSTER, AWARDS,
-  MESSAGES, NETS, BEACONS
+- **RADIO** — SCOPE, AUDIO, Voice memories, METER, SWR, MEMORY, SCAN,
+  MPAD, RECORD, Presets
+- **DV** (digital voice) — CS, CD, D-STAR DR, DV MEMORY, Repeater
+  directory, DV GW (the hotspot), NET VOICE, DV A-RPLY, PICTURE, SETTINGS;
+  on its second page Code plug, FreeDV, dPMR, P25 TRUNK
+- **DIGITAL** — FT8, JS8, JT9, WSPR, RTTY, PSK, Olivia, Hell, SSTV, WEFAX
+- **CW** — DECODER, CW MEM (the keyer's memories), CW Skimmer, Morse
+  trainer, KEY SET (the keyer's settings)
+- **PACKET** — APRS, MONITOR (packet), BBS, MESSAGES, MESHCORE, Winlink,
+  WL Gateways, ARDOP, XARA, PC TX
+- **LISTEN** (receive only) — NAVTEX, ACARS, AIS, POCSAG, DSC, SELCAL,
+  NWR SAME, ALE, WWV, CUBESAT
+- **FIELD** — POTA, Contest, Field Day, Emergency, FOX, SAT, NETS
+- **MAPS** — CLOCK (world map), HAMCLOCK, MAP, ROUTE, GPS, Weather, PROP,
+  DX CLUSTER, SCOUT, BEACONS
+- **TOOLS** — LOG, LOG SEND, AWARDS, APPS, DMM (meter), HOME, TUNER, DTMF
+- **SET** — every settings page
 
 Most of these are **card apps**: their program files live in
 **`\IC-705\APPS\`** (for example `\IC-705\APPS\NAVTEX.BIN`) and the setup
-tool copies them there. They open from their tile in the section above and
-return to that section on EXIT. Beta.3 shipped seven (JS8, JT9, CWSKIM,
+tool copies them there. They open from their tile in the folder above and
+return to that folder on EXIT. Beta.3 shipped seven (JS8, JT9, CWSKIM,
 WEFAX, XARA, HAMCLOCK, FREEDV); v1.0.0-rc.1 makes card
 apps of the rest (NAVTEX, ACARS, FOX, SAT, MORSE, POCSAG, AIS, DPMR, HELL,
 ARDOP, WINLINK, WLGW, WEATHER, OLIVIA, PSK, RTTY, SSTV, DSC, SELCAL,

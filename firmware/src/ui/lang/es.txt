@@ -752,7 +752,7 @@ SCAN_RESUME=REANUDAR
 SCAN_ON_ON_AGAIN_2=ON: de nuevo 2 s tras una señal\nOFF: la exploración termina en ella
 SCAN_NO_RANGE_HERE=sin rango aquí
 SCAN_CHANNEL=%d canal%s
-SCAN_NO_CHANNELS_MENU_MEMORY=sin canales: MENU > MEMORIA, WRITE
+SCAN_NO_CHANNELS_MENU_MEMORY=sin canales: RADIO > MEMORIA
 
 # src/app/scanner_ui.c
 SCANNER_SCANNER=ESCÁNER
@@ -1022,7 +1022,7 @@ REPLY_VIA=vía
 REPLY_NO_CALL_SET_SET=Sin indicativo (SET > Mi estación): nada puede ser para nosotros
 REPLY_CALLS_TO_IN_THE=Llamadas a %s en el HISTORIAL RX: aún ninguna
 REPLY_CALLS_TO_IN_THE_2=Llamadas a %s en el HISTORIAL RX: %d
-REPLY_AND_MORE_MENU_CD=y %d más (MENU > CD)
+REPLY_AND_MORE_MENU_CD=y %d más (MENU > DV > CD)
 
 # src/app/dvmode_ui.c
 DVM_COLOUR_CODE=Color Code
@@ -1875,7 +1875,7 @@ VMEM_MIC=MIC
 VMEM_SRC_MIC=MIC
 VMEM_RECORDING_MIC=Grabando el micrófono en %d: %s (%d s como máximo)
 VMEM_SEND_RX_CLIP=ENVIAR: el audio recibido no se envía (97.113); solo sus grabaciones de MIC salen al aire
-# MENU > DIGITAL > DR (app/dr_ui.c)
+# MENU > DV > DR (app/dr_ui.c)
 DR_GW_CQ=GW CQ
 DR_CALL=LLAM.
 DR_LINK=ENLACE
@@ -1891,7 +1891,7 @@ DR_DIRECT_ROW=DIRECT (símplex)
 DR_NOT_A_ROUTE=No es una ruta que permitan las reglas D-STAR
 DR_CANNOT_TUNE=No se puede recibir %s aquí
 DR_NEEDS_REPEATER=Este TO necesita un repetidor FROM: elija uno, USE
-DR_TO_SET=TO fijado (MENU > CS lo muestra)
+DR_TO_SET=TO fijado (MENU > DV > CS lo muestra)
 DR_PICK_FAR=GW CQ: elija primero el repetidor lejano en la lista
 DR_TYPE_CALL=INDICATIVO (TO)
 DR_TYPE_REFLECTOR=REFLECTOR + MÓDULO (REF001C)
@@ -1911,7 +1911,7 @@ DR_NOT_READ=RPT.CSV no leído (tarjeta, tamaño o memoria)
 DR_HEARD=RX  %s  vía %s
 DR_HEARD_NONE=RX  aún sin indicativo D-STAR escuchado
 NAV_DIGI_DR_D_STAR_FROM_TO_ROUTES=D-STAR DR: rutas de repetidor FROM/TO
-# MENU > DIGITAL > KEYER (app/kmem_ui.c)
+# MENU > CW > CW MEM (app/kmem_ui.c)
 KMEM_EMPTY_FIELD=un campo necesario está vacío (CALL, o SET > Mi estación)
 KMEM_NOT_SENDABLE=un carácter que CW no puede enviar
 KMEM_BAD_MEMORY=no es una memoria que el keyer pueda crear
@@ -2175,7 +2175,7 @@ APPS_REFUSED=rechazado: %s
 APPS_TX=puede transmitir (bloqueado hasta comprobarse en banco)
 APPS_BY=de %s
 APPS_MADE_BY=Hecha por %s. No es una app de ShackBox.
-# src/apps/morse/morse_ui.c, morse_run.c, morse_play.c: MENU > DIGITAL > MORSE
+# src/apps/morse/morse_ui.c, morse_run.c, morse_play.c: MENU > CW > MORSE
 MORSE_TAB_GEN=GEN
 MORSE_TAB_ECHO=ECO
 MORSE_TAB_KOCH=KOCH
@@ -2275,7 +2275,7 @@ PRESET_E_REPEATED=un ajuste dos veces
 PRESET_E_DUPLICATE=un nombre ya usado
 PRESET_E_FULL=más de 32 preajustes
 
-# MENU > DIGITAL > WEATHER (docs/WEATHER.md)
+# MENU > MAPS > WEATHER (docs/WEATHER.md)
 WX_DIST=DIST
 WX_CREDIT=Tiempo: NWS (EE.UU.). Clima espacial: NOAA SWPC. Por Wi-Fi
 WX_PLACE=%s, %s
@@ -2425,7 +2425,7 @@ UPD_N_SHORT=la descarga se cortó
 UPD_N_BAD_ANSWER=no se entendió la respuesta del servidor
 UPD_N_UNKNOWN=sin motivo indicado
 
-# src/app/app_go.c: MENU 2 > DIGITAL, a tile whose page is a card app: JS8.BIN started
+# src/app/app_go.c: a folder's tile whose page is a card app: JS8.BIN started
 NAV_DIGI_JS8_RECEIVE_SEND=Recepción JS8 (app de tarjeta); envío con TX bloqueado
 NAV_DIGI_CWSKIM_WHAT=muchas señales CW a la vez (app de tarjeta)
 NAV_DIGI_WEFAX_WHAT=cartas de fax meteorológico en HF (app de tarjeta)

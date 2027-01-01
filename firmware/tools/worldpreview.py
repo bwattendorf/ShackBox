@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A PC preview of MENU > DIGITAL > CLOCK, the world map page, 480 x 272.
+"""A PC preview of MENU > MAPS > CLOCK, the world map page, 480 x 272.
 
     python3 tools/worldpreview.py [--map card/WORLD.MAP] [--utc 2026-12-16T14:30]
                                   [-o preview.png] [--scale 2]

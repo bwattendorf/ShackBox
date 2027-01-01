@@ -50,7 +50,7 @@ ShackBox build: 0.5.0-beta.1
 Radio model: E (export)            (E / J / Not sure)
 Icom firmware version: 1.40
 Mode/band/frequency: USB 40 m 7.074 MHz
-Page/screen: MENU > DIGITAL > NAVTEX     (where the bug happened)
+Page/screen: MENU > LISTEN > NAVTEX     (where the bug happened)
 Steps to reproduce:
   1. open NAVTEX
   2. ...

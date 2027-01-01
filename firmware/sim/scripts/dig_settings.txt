@@ -13,7 +13,7 @@ radio 14080000 USB
 wait 1500
 
 # each page opened by its name (the console's "ui open", docs/MENUS.md);
-# EXIT goes back to DIGITAL, the next "ui open" from there
+# EXIT goes back to its folder, the next "ui open" from there
 
 # CW
 ui open CW

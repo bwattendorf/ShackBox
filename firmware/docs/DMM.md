@@ -1,4 +1,4 @@
-# Bluetooth multimeter readout (MENU > DIGITAL > DMM)
+# Bluetooth multimeter readout (MENU > TOOLS > DMM)
 
 The IC-705's own Bluetooth module cannot read a Bluetooth multimeter: that
 needs a BLE central, and the module only works as a headset gateway and a
@@ -65,7 +65,7 @@ MENU (page 2) > DIGITAL > **DMM**.
   to what it holds. Gaps where no answer came.
 - **HOLD** freezes what is shown. The poll, the figures, the log and the
   alarm go on underneath. HOLD again shows them live.
-- **return** or **EXIT**: back to the DIGITAL list.
+- **return** or **EXIT**: back to where it was opened from.
 
 ## The log
 
@@ -136,7 +136,7 @@ python3 tools/dmm_fakebridge.py --bad 10 -v    # every 10th answer broken; print
 1. Run it on a PC on the same Wi-Fi as the radio (allow TCP port 7060 in
    the PC's firewall).
 2. Put the PC's address in `\SHACKBOX\CONFIG\DMM.TXT` (`HOST=192.168.1.50`).
-3. Join the radio to that Wi-Fi and open MENU > DIGITAL > DMM.
+3. Join the radio to that Wi-Fi and open MENU > TOOLS > DMM.
 
 `--mode ramp` with HI 14.00 V and LO 11.00 V rings both alarms in turn.
 `--bad` shows the refused lines on the connection line.
@@ -173,6 +173,6 @@ not be compared).
 - The page's state (readings, trend, log buffer, about 3.5 KB) is on the
   heap only while the page is open, LOG is on or the alarm is on. It asks
   `heap_room` first; refused, it says "Not enough memory".
-- The TCP client is shared with HOME (MENU > DIGITAL > HOME): the two take
+- The TCP client is shared with HOME (MENU > TOOLS > HOME): the two take
   turns. A HOME action that finds the DMM's question under way waits for
   it (up to 3 s) instead of failing.

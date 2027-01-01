@@ -1,4 +1,4 @@
-# Network Terminal mode (MENU > DV GW > TERM)
+# Network Terminal mode (MENU > DV > DV GW > TERM)
 
 Like stock Icom's D-STAR Terminal Mode, for every DV network ShackBox
 can link to: the IC-705 joins a reflector or talk group over its own
@@ -81,7 +81,7 @@ repeater ID is the one the hotspot logs in with (DMR ID and ESSID, as
 `hs_net.c`), slot and colour code from DV GW SETUP; one voice LC header
 before the first burst (some networks want it repeated: bench check 3).
 
-The page (MENU > DV GW): a TERM key bottom left, TERM ON / TERM OFF; a
+The page (MENU > DV > DV GW): a TERM key bottom left, TERM ON / TERM OFF; a
 status line under the link's (where a talk goes, TALKING m:ss to it,
 locked, ready) and the last refusal or end ("time-out", "no link", ...).
 On the USB console `netterm [on|off|unlock|lock]` turns it on and shows the
@@ -168,7 +168,7 @@ BrandMeister hotspot password (only for DMR). Set SET > My Station MY CALL
 and DMR ID, SET > DV My Station as usual. SET > Function > Transmit ON.
 
 1. Radio in FM on a quiet frequency, squelch closed (the speaker plays the
-   network over whatever the receiver gives). MENU > DV GW, link as
+   network over whatever the receiver gives). MENU > DV > DV GW, link as
    before (docs/HOTSPOT.md checks 2-4): the network plays.
 2. TERM on. PTT: "Terminal TX locked". On the USB console `netterm
    unlock`. PTT again: the page shows TX and the time; **the radio must

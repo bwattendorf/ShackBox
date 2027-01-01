@@ -200,7 +200,7 @@ static void card_poll(void)
     settings_poll();
     ids_poll();
     stn_card_poll();                    /* the station look-up every page asks (stn_card.h) */
-    cp_card_poll();                     /* CODEPLUG.BIN, and MENU > DIGITAL > CODE PLUG's lists, as main.c */
+    cp_card_poll();                     /* CODEPLUG.BIN, and MENU > DV > CODE PLUG's lists, as main.c */
     cp_call_poll();
     cp_list_poll();
     cp_tune_open();
@@ -584,7 +584,7 @@ int sim_command(char *line)
         sim_cp_texts(argc == 2 ? argv[1] : 0);
         return 0;
     }
-    if (same_text(argv[0], "tuner") && argc == 2) {   /* tuner NAME: MENU > DIGITAL > TUNER so, from made-up readings */
+    if (same_text(argv[0], "tuner") && argc == 2) {   /* tuner NAME: MENU > TOOLS > TUNER so, from made-up readings */
         static const struct {
             const char *name;
             int state, why;

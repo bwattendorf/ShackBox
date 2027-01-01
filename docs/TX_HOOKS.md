@@ -146,7 +146,7 @@ All of these are behind Transmit OFF and the rest of §1 [read].
 - **Bench:** USB at 1 %: tone spacing and GFSK spectrum on the SDR. Check
   decodes on a second receiver.
 
-#### CW, keyer memories (MENU > DIGITAL > KEYER, SEND)
+#### CW, keyer memories (MENU > CW > CW MEM, SEND)
 
 - **Keys:** `drivers/cw_key.c` `cw_key_send` →
   `radio_tx_ask(30, TXG_SRC_CW)`. The keyer is run by `tx_poll`, and

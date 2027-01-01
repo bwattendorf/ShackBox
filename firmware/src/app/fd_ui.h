@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > FIELD DAY (fd_ui.c): a log shared by every station in
+/* MENU > FIELD > FIELD DAY (fd_ui.c): a log shared by every station in
  * the tent over Wi-Fi (fd_net.h, docs/FIELDDAY.md). Receive only: the page
  * reads the radio's frequency and mode to log a contact, and never tunes
  * or keys the radio.

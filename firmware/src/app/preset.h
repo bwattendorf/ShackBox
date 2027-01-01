@@ -1,4 +1,4 @@
-/* One-tap presets (preset.c): what MENU > DIGITAL > PRESETS does with a
+/* One-tap presets (preset.c): what MENU > RADIO > PRESETS does with a
  * preset of shackbox-modes' list (shackbox_presets.h, the card's
  * \SHACKBOX\CONFIG\PRESETS.TXT or the shipped defaults). No LVGL here, so
  * the host test (tests/test_preset.c) runs it.
@@ -39,7 +39,7 @@ enum {
 extern const uint32_t preset_rx_limits[PRESET_RX_LIMITS * 2];
 
 /* The library's list lives in memory lent from the heap (page_mem, about
- * 3 KB: sbx_preset_work_size()) while MENU > DIGITAL > PRESETS is open, not
+ * 3 KB: sbx_preset_work_size()) while MENU > RADIO > PRESETS is open, not
  * in a static. preset_open takes it and makes the list empty: the work
  * given to the calls below and to sbx_preset_*_in, or 0 if the heap has
  * not the room (the page says HEAP_NO_ROOM; every call with 0 is refused);
@@ -70,7 +70,7 @@ const char *preset_mode_name(int mode);
 /* the page's name on a row ("FT8", "POTA"); "?" for an unknown code */
 const char *preset_page_name(int page);
 
-/* ---- the editor (preset.c): pure helpers; MENU > DIGITAL > PRESETS'
+/* ---- the editor (preset.c): pure helpers; MENU > RADIO > PRESETS'
  * page (preset_ui.c) does the screen. A preset is edited as a struct
  * sbx_preset, committed with the library's sbx_preset_set_in (its own
  * rules), and the whole list written to the card as one file. None of

@@ -1,5 +1,5 @@
 /* POTA / SOTA spot lists (pota_spot.c): parsed from the JSON the spot
- * sites give, for MENU > DIGITAL > POTA's Hunter side. No card, no LVGL,
+ * sites give, for MENU > FIELD > POTA's Hunter side. No card, no LVGL,
  * no network: the host tests run it (tests/test_pota_spot.c, with bad
  * and fuzzed input).
  *

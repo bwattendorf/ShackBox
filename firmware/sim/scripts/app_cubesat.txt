@@ -30,6 +30,6 @@ ui touch 440 140
 wait 500
 shot cubesat_4_toggles.png
 
-# the way back to DIGITAL, then the radio as it was (145.825 USB)
+# the way back to its folder, then the radio as it was (145.825 USB)
 ui key EXIT
 wait 500

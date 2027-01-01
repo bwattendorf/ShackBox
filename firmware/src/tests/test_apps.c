@@ -1,4 +1,4 @@
-/* apps: MENU > DIGITAL > APPS's card side (app/apps.c) on a pretend card:
+/* apps: MENU > TOOLS > APPS's card side (app/apps.c) on a pretend card:
  * the folder listed, each app checked whole (its header, its app block,
  * the CRC of every byte read in parts), the refused ones with why; START
  * checks again and writes the hand-over before it goes (and wipes it and

@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > WEATHER's words (wx.c): shackbox-modes' weather data
+/* MENU > MAPS > WEATHER's words (wx.c): shackbox-modes' weather data
  * (shackbox_weather.h) as the page's lines, and its units. No LVGL and no
  * network here, so the host test (tests/test_wx.c) runs it.
  *

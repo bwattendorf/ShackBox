@@ -1,4 +1,4 @@
-# FOX: fox hunting, the hound's side (MENU > DIGITAL > FOX)
+# FOX: fox hunting, the hound's side (MENU > FIELD > FOX)
 
 Since beta.4 the page is a card app, `\IC-705\APPS\FOX.BIN` (`src/apps/fox`,
 docs/APP_PLATFORM.md), started by its tile.
@@ -43,7 +43,7 @@ the hidden transmitter) is not part of this page.
   not measured yet).
 - **CLEAR**, touched twice within 3 s, empties the map and the guess and
   starts a new file; RUN stays as it was.
-- The return key and EXIT go back to the DIGITAL list, on FOX's row.
+- The return key and EXIT go back to where FOX was opened from (the FIELD folder).
   Leaving the page ends the run (the track on the card is kept).
 
 ## Without a GPS fix

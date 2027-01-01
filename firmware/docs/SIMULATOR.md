@@ -52,9 +52,11 @@ stderr with its source line.
 The exit status is 0, or 1 if a script line was not understood (the line is
 named) or a shot could not be written.
 
-`sim/scripts/tour.txt` goes through the main screen, MENU (both pages),
-DIGITAL, FT8, DMM (and back to DIGITAL on its row), CLOCK, SET, SET >
-Display and SET > Time Set.
+`sim/scripts/tour.txt` goes through the main screen, MENU and its folders
+(DV's two pages, DIGITAL), FT8, DMM (and back to TOOLS, the folder it was
+opened from), CLOCK, SET, SET > Display and SET > Time Set.
+`sim/scripts/menu_back.txt` (with `tools/test_sim_menu_back.py`) goes
+through the way back: docs/MENUS.md, "Back".
 
 `sim/scripts/scanner.txt` works SCAN > SCANNER (docs/SCANNER.md):
 `sim/card/SHACKBOX/CONFIG/SCANNER.CSV` (made-up channels, one bad line) read and
@@ -62,7 +64,7 @@ scanned, a signal received and logged, a P25 call with its IDs, one
 flagged encrypted and skipped, a group turned off, a lockout, the chip on
 the main screen and any key stopping it.
 
-`sim/scripts/chirp.txt` works MENU > MEMORY's CHIRP panel: IMPORT of
+`sim/scripts/chirp.txt` works MENU > RADIO > MEMORY's CHIRP panel: IMPORT of
 `sim/card/SHACKBOX/CONFIG/CHIRP.CSV` through sim/fake_chirp.c (the CHIRP
 library's stand-in): its confirm (counts, refused rows and receive-only
 channels by line), the import (MEMORY.OLD and MEMEXT.OLD first), then
@@ -89,7 +91,7 @@ screen (Night's with the PTT pressed), then the card's example theme
 `sim/card/IC-705/SUNSET.THM` (its bad line reported), the editor (a
 channel down, the role stepped on, SAVE) and back to Classic.
 
-`sim/scripts/emergency.txt` opens MENU > DIGITAL > EMERGENCY: its confirm
+`sim/scripts/emergency.txt` opens MENU > FIELD > EMERGENCY: its confirm
 screen, the made-up nets of `sim/card/IC-705/EMNETS.CSV`, a net tuned, a
 check-in logged, the radio given back 7.074 USB; then the Emergency Key set
 to CALL x5 and five quick CALL presses (docs/EMERGENCY_MODE.md).
@@ -99,13 +101,13 @@ card's `TILES.THM` (docs/THEMES.md "Tiles") and shoots them again, then
 goes back to Classic. `python3 tools/test_sim_theme_style.py` checks the
 tile style: Classic unchanged, bad style lines draw as Classic.
 
-`sim/scripts/scout.txt` runs MENU > DIGITAL > SCOUT for five minutes of
+`sim/scripts/scout.txt` runs MENU > MAPS > SCOUT for five minutes of
 the radio's time and shoots the page, the CLOCK map with the scan's
 squares, and the radio given back its frequency after STOP. On FT8's dials
 other than 20 m the made-up FT8 decoder hears a different few of its
 canned decodes on each band (`src/sim/fake_modes.c`), so the bands differ.
 
-`sim/scripts/presets.txt` opens MENU > DIGITAL > PRESETS with the card's
+`sim/scripts/presets.txt` opens MENU > RADIO > PRESETS with the card's
 made-up `sim/card/SHACKBOX/CONFIG/PRESETS.TXT` (one line refused for its
 `tx=` key), picks a preset with MULTI and touches the first, which tunes
 and opens POTA (docs/PRESETS.md), on the stand-in library
@@ -163,8 +165,9 @@ opens ShackBox's pages, checks its layout and its EXIT, and runs its script.
     python3 tools/test_sim_all_pages.py --san      # with make -C src sim SAN=1 first
 
 opens every page the radio's `ui open` knows (83 names on 2026-12-21:
-every page of `enum page`, the aliases `MENU`, `DV A-RPLY`, `DV GW`, `WL
-GW` and `DIGITAL 1..4`). The list is the radio's own: the script line
+every page of `enum page`, the aliases `DV A-RPLY`, `DV GW`, `WL GW`
+and `DIGITAL`, and a folder's second page, `MENU DV 2`; the count has
+grown since). The list is the radio's own: the script line
 `nav` prints, from `app/menu_nav.c`, each name `ui open` takes, the page
 it opens and where EXIT goes from it, then every page there is; the test
 keeps no list of its own, and fails on a page no name opens.
@@ -219,7 +222,7 @@ pictures every time.
 | `ui key NAME [MS]` | a key pressed and let go, held MS ms of the radio's time: `MENU`, `FUNCTION`, `M.SCOPE`, `QUICK`, `EXIT`, `AUTO_TUNE`, `XFC`, `SPEECH`, `VOX`, `CALL`, `RIT/dTX`, `MPAD`, `SCAN`, `TWIN_PBT_push`, `MULTI_push`, `AF/RF-SQL_push`, `MIC_UP`, `MIC_DN`, `MIC_V/M`, `MIC_4th_level` (`_` for a space, case ignored) |
 | `ui touch X Y [MS]` | a touch at X, Y (0..479, 0..271); held MS ms of the radio's time |
 | `ui dial NAME N` | `MAIN`, `PBT`, `AF` or `MULTI` turned N counts (minus: anticlockwise); a detent is 4 counts, a list moves a row a detent |
-| `ui open NAME` | the page called NAME opened, as its tile's touch would (`ui open KEYER`, `ui open DIGITAL 3`, `ui open RPT_DIR`; docs/MENUS.md); the scripts open DIGITAL's pages this way, so a page moved to another tile leaves them as they are |
+| `ui open NAME` | the page called NAME opened, as its tile's touch would (`ui open KEYER`, `ui open MENU FIELD`, `ui open RPT_DIR`; docs/MENUS.md); the scripts open the modes' pages this way, so a page moved to another tile leaves them as they are |
 | `ui main`, `ui demo`, `ui nodemo`, `ui history`, `ui reload [NAME]`, `ui default`, `ui warn` | as on the radio's console (`ui demo`: made-up scope lines) |
 | `call ...`, `ft8 ...` and the rest of `app/ui_cmd.c`'s table | as on the console; their answers with `-v` |
 | `wait MS` | the radio runs MS ms |
@@ -231,7 +234,7 @@ pictures every time.
 | `audio FILE` | the receive audio from FILE (raw 16-bit little-endian mono at 16 kHz, the feed's rate) instead of the made-up audio, while a page has the feed on, until the file ends; `audio off` stops it |
 | `detect CODE HZ [SHIFT]` | what the made-up mode detector answers for each six seconds it runs (SET > Function > Mode Labels on Scope): `include/shackbox_detect.h`'s code (2 CW, 3 RTTY, 4 AFSK, 5 Hell, 6 FT8, 8 PSK31, 9 WSPR, 10 PSK63, 11 SSTV; 0 noise; -1 none), the signal's audio Hz (the lower tone), RTTY's shift. The real detector is not in the simulator: it does not look at the audio |
 | `sub E\|J\|none` | the sub-CPU's region letter (and the EEPROM tag's), before 1 s (first in a script): `J` a Japanese radio, `none` it never reports (transmit held, app/radio_region.h); `E` by default |
-| `fox LAT LON`, `fox off` | a hidden transmitter at LAT LON (degrees) on the frequency tuned now (within 5 kHz), for MENU > DIGITAL > FOX: the S-meter and the scope from the GPS's distance to it (S9+40 at 10 m, 20 dB less a decade, +-3 dB; 20 dB less with ATT, and the RF gain's cut) |
+| `fox LAT LON`, `fox off` | a hidden transmitter at LAT LON (degrees) on the frequency tuned now (within 5 kHz), for MENU > FIELD > FOX: the S-meter and the scope from the GPS's distance to it (S9+40 at 10 m, 20 dB less a decade, +-3 dB; 20 dB less with ATT, and the RF gain's cut) |
 | `busy HZ [HZ ...]`, `busy none`, `busy all` | the squelch open only on those frequencies (Hz, as tuned), on none, or everywhere (the default: the made-up radio's squelch is always open) |
 | `heard MODE FROM TO [net]`, `heard dstar FROM TO msg TEXT` | a call not to us, in `dstar`, `dmr`, `ysf`, `p25`, `nxdn` or `m17`; the one before it ends and goes to the RX HISTORY (`callme off` ends the last): the DV dashboard |
 | `callme MODE FROM [crypt] [net]`, `callme off` | the radio's own call and IDs set to made-up ones, and a call to them in `dstar`, `dmr`, `ysf`, `p25`, `nxdn` or `m17` from FROM (a call sign, or an ID in DMR, P25 and NXDN): the call alert |
@@ -246,10 +249,10 @@ pictures every time.
 | `fit text` | the same, and every text on the screen that its box cuts off (`sim_fit_text`): `fit: cut off ...` |
 | `cptexts [SHOT]` | every message of the CODE PLUG page, at its longest, in the main screen's box and on the page, each checked with `fit text`, and shot (`src/sim/cp_texts.c`, `sim/scripts/cp_channel.txt`, `tools/test_sim_fit.py`) |
 | `cpch N` | a made-up code plug channel picked, as a touch on it in the list (docs/CODEPLUG.md): 1 a repeater, 2 receive only, 3 with a transmit rule; tuning leaves it |
-| `dvraw FILE FROM TO` | a call MENU > PICTURE kept raw (RAWnnnnn.BIN; `src/tests/data/dvpic/id52_25.dvraw`) heard again, from FROM to TO per cent of it (`sim/scripts/picture.txt`) |
-| `dvpic on`, `dvpic off` | MENU > PICTURE's SEND with a made-up callsign and a stand-in for the transmitter that throws its frames away, 50 a second (`src/sim/fake_pic_send.c`: tx_guard is not asked; `off`, the default, is refused as on the radio) (`sim/scripts/picture_send.txt`, `tools/test_sim_picture.py`) |
+| `dvraw FILE FROM TO` | a call MENU > DV > PICTURE kept raw (RAWnnnnn.BIN; `src/tests/data/dvpic/id52_25.dvraw`) heard again, from FROM to TO per cent of it (`sim/scripts/picture.txt`) |
+| `dvpic on`, `dvpic off` | MENU > DV > PICTURE's SEND with a made-up callsign and a stand-in for the transmitter that throws its frames away, 50 a second (`src/sim/fake_pic_send.c`: tx_guard is not asked; `off`, the default, is refused as on the radio) (`sim/scripts/picture_send.txt`, `tools/test_sim_picture.py`) |
 | `drag X0 Y0 X1 Y1` | a finger drawn over the screen from one place to the other |
-| `tuner NAME` | MENU > DIGITAL > TUNER in a state, reached by its real sequence on made-up readings: `idle`, `asked`, `waiting`, `working`, `settled`, `done`, `good`, `poor`, `nopower`, `nostart`, `long`, `stopped`, `moved`, `cut`, `stuck`, `txoff`, `band`, `weak`, `nocarrier`; nothing transmits (`sim/scripts/tuner.txt`) |
+| `tuner NAME` | MENU > TOOLS > TUNER in a state, reached by its real sequence on made-up readings: `idle`, `asked`, `waiting`, `working`, `settled`, `done`, `good`, `poor`, `nopower`, `nostart`, `long`, `stopped`, `moved`, `cut`, `stuck`, `txoff`, `band`, `weak`, `nocarrier`; nothing transmits (`sim/scripts/tuner.txt`) |
 | `card gone`, `card back` | the card taken out, and in again (every write fails between) |
 | `nav` | on stderr, from `app/menu_nav.c`: a `nav name NAME\|PAGE\|BACK` line for each name `ui open` takes (the page it opens, where EXIT goes from it), then a `nav page PAGE` line for each page; for `tools/test_sim_all_pages.py` |
 | `dprs CALL LINE` | a D-STAR GPS line heard from CALL (its header's MY call; `-` none), as the slow data would bring it: through the same parser and checks (`modes/dprs.c`, the CRC included) into the CLOCK page's map; LINE without spaces, e.g. `$$CRCCE3E,AE5PL-T>API282,DSTAR*:!3302.39N/09644.66W>/` |

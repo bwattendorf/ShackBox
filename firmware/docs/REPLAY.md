@@ -17,7 +17,7 @@ just missed.
 - **Save:** hold **SPEECH** for 1 s. What a replay would play is written as
   the next RECORD recording, `RECnnnnn.WAV` where recordings go
   (`\SHACKBOX\RECORD`, or `\IC-705\REC` on a card without it:
-  `docs/SD_LAYOUT.md`; 16-bit PCM, mono, 8 kHz), dated from the GPS's clock; it shows in MENU > RECORD's list.
+  `docs/SD_LAYOUT.md`; 16-bit PCM, mono, 8 kHz), dated from the GPS's clock; it shows in MENU > RADIO > RECORD's list.
 - Each action shows a short note on the screen ("Replay: playing 30 s;
   EXIT stops", "Replay: saved REC00012.WAV, 30 s", or why not).
 - The console: `replay [play|stop|save]`, and its state.
@@ -25,7 +25,7 @@ just missed.
 Refused, with a note: while it is OFF, before anything has been heard,
 while the radio transmits (a replay playing ends at once if it does), and
 in the digital voice modes (their vocoders use the same sound line). A save
-is refused while MENU > RECORD is recording, and no recording starts while
+is refused while MENU > RADIO > RECORD is recording, and no recording starts while
 a save runs.
 
 ## What happens to the receive audio

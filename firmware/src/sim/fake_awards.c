@@ -1,7 +1,7 @@
 /* Stand-ins for shackbox-modes' award tracker (shackbox_awards.h) and ADIF
  * export (shackbox_logsync.h) for the screen simulator, which links no Rust
  * library (sim.mk takes every .c in sim/). AWARDS.BIN reads the card's log
- * through these; here they give canned counts so MENU > DIGITAL > AWARDS
+ * through these; here they give canned counts so MENU > TOOLS > AWARDS
  * shows a plausible screen. It is not the library: the real numbers come
  * from the radio's build. Nothing here is sent; it only counts. */
 #include <string.h>

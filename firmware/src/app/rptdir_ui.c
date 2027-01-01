@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > RPT DIR: see rptdir_ui.h. Receive only. */
+/* MENU > DV > RPT DIR: see rptdir_ui.h. Receive only. */
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"

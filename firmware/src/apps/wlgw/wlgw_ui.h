@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > WL GATEWAYS (wlgw_ui.c, wlgw_run.h, docs/WINLINK.md):
+/* MENU > PACKET > WL GW (wlgw_ui.c, wlgw_run.h, docs/WINLINK.md):
  * Winlink's gateways, the nearest first (the GPS's position, else your
  * grid), with the distance, the bearing, the mode and the list's age.
  * A row TUNEs the receiver to its dial frequency (USB data, or FM): it

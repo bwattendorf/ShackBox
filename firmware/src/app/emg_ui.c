@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > EMERGENCY: see emg_ui.h. Receive and logging only. */
+/* MENU > FIELD > EMERGENCY: see emg_ui.h. Receive and logging only. */
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"

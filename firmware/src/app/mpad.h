@@ -1,5 +1,5 @@
 /* MPAD, the memo pad (mpad.c): the last MPAD_N frequencies and modes
- * written with MENU > MPAD's WRITE, newest first; a new one pushes the
+ * written with MENU > RADIO > MPAD's WRITE, newest first; a new one pushes the
  * oldest out. Kept in \SHACKBOX\CONFIG\MPAD.CSV on the card (moved there
  * once from \IC-705 at start; sd_paths.h SDF_MPAD), a text file as
  * MEMORY.CSV (memory.h), newest first:

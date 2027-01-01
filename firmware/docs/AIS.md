@@ -1,4 +1,4 @@
-# AIS ship tracking (MENU > DIGITAL > AIS)
+# AIS ship tracking (MENU > LISTEN > AIS)
 
 Ships' AIS messages on 161.975 MHz (channel A) or 162.025 MHz (B), as a
 list and on a radar around the GPS's position, saved to the card as NMEA.

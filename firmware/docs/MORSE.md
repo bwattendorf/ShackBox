@@ -1,4 +1,4 @@
-# MENU > DIGITAL > MORSE: the Morse trainer
+# MENU > CW > MORSE: the Morse trainer
 
 A Morse trainer and game on the radio, so practice needs nothing else. It
 plays the speaker's side tone only and **never keys the radio**.

@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > SAT's work (sat_trk.c): a task of its own
+/* MENU > FIELD > SAT's work (sat_trk.c): a task of its own
  * (VFP, the doubles of sat_sgp4.c), made when the page opens and ended
  * when it closes, that
  *  - has the remote task read \IC-705\SAT\TLE.TXT and SATS.TXT

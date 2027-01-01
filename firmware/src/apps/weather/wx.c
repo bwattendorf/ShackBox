@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > WEATHER's words: see wx.h */
+/* MENU > MAPS > WEATHER's words: see wx.h */
 #include "lib.h"
 #include "wx.h"
 

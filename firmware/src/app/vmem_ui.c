@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > VOICE MEM: see vmem_ui.h. SEND keys only through
+/* MENU > RADIO > VOICE MEM: see vmem_ui.h. SEND keys only through
  * vmem_send.h (gen_tx), nothing else here transmits. */
 #include "FreeRTOS.h"
 #include "task.h"

@@ -2232,7 +2232,7 @@
         say('Talking to the radio...');
         await r.sync();
         var note = await sendPlug(r, bin, keepOld, say);
-        say('The radio has the code plug' + (note ? ' (' + note + ').' : '. It checks it, then uses it: MENU > DIGITAL > CODE PLUG.'));
+        say('The radio has the code plug' + (note ? ' (' + note + ').' : '. It checks it, then uses it: MENU > DV > CODE PLUG.'));
       } catch (e) {
         if (e.name === 'NotFoundError') say('No radio picked.');
         else say(e.message + '.', true);

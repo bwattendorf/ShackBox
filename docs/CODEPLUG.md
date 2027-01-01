@@ -473,7 +473,7 @@ docs/BETA4_RADIO_TESTS.md):
   instance, plus one record copy on the stack. No allocation. People
   lookups at a key-up or a heard header are a handful of reads, in the
   remote task (which owns the card).
-- **Pages:** MENU > DIGITAL > CODE PLUG (`app/cp_ui.c`, its lists read
+- **Pages:** MENU > DV > CODE PLUG (`app/cp_ui.c`, its lists read
   in the remote task by `app/cp_list.c`): zones, then channels; a site
   view listing its modes; a callsign search (prefix list, paged by
   `skip`); "nearest" from GPS (the near section; GPS off or no fix
@@ -714,7 +714,7 @@ transmit always; `FREE` transmits only when the channel is free; `CCFREE`
 SQL set to know: with SQL open it refuses and says `cannot tell if the
 channel is free (SQL)`.
 
-**On the radio.** MENU > DIGITAL > CODE PLUG lists zones and channels; a
+**On the radio.** MENU > DV > CODE PLUG lists zones and channels; a
 site shows all its modes; the DV screens show the caller's name from the
 code plug's callsign database (it replaces IDS.BIN when present).
 

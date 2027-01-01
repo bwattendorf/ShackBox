@@ -1,4 +1,4 @@
-# ACARS receive (MENU > DIGITAL > ACARS)
+# ACARS receive (MENU > LISTEN > ACARS)
 
 Since beta.4 the page is a card app, `\IC-705\APPS\ACARS.BIN` (`src/apps/acars`,
 docs/APP_PLATFORM.md), started by its tile.

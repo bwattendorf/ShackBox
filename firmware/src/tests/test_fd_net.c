@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > FIELD DAY's shared log (app/fd_net.c): the radio's mode
+/* MENU > FIELD > FIELD DAY's shared log (app/fd_net.c): the radio's mode
  * as the log's, the exchange typed, the log's memory lent from the heap
  * only while the network is on, STATUS every 5 s, what is heard to the
  * library and its answers out, striking out, the rows, and the numbering

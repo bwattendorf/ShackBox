@@ -24,23 +24,23 @@ RAM and every hook: [firmware/docs/APPS.md](../firmware/docs/APPS.md).
 | Tile | App | Notes |
 |---|---|---|
 | DIGITAL > JS8 | JS8.BIN | since beta.3; it starts at the touch now, no page that asks first |
-| DIGITAL > NAVTEX | NAVTEX.BIN | the messages kept in RAM are gone when you EXIT; AUTO SAVE's files stay on the card |
-| DIGITAL > ACARS | ACARS.BIN | the same |
-| DIGITAL > FOX | FOX.BIN | the hunt is logged to the card as before |
-| DIGITAL > SAT | SAT.BIN | TRACK's frequency is kept when you EXIT |
+| LISTEN > NAVTEX | NAVTEX.BIN | the messages kept in RAM are gone when you EXIT; AUTO SAVE's files stay on the card |
+| LISTEN > ACARS | ACARS.BIN | the same |
+| FIELD > FOX | FOX.BIN | the hunt is logged to the card as before |
+| FIELD > SAT | SAT.BIN | TRACK's frequency is kept when you EXIT |
 | DIGITAL > HELL | HELL.BIN | the picture is gone when you EXIT; the tone, MODE, AUTO and CONTRAST are kept |
 | DIGITAL > SSTV | SSTV.BIN | a picture not saved is gone when you EXIT; the files stay on the card |
 | DIGITAL > RTTY | RTTY.BIN | the text is gone when you EXIT; the tones, BAUD, REV and UOS are kept |
 | DIGITAL > PSK | PSK.BIN | the same; MODE, the carrier, AFC and SQL are kept |
 | DIGITAL > OLIVIA | OLIVIA.BIN | the same; MODE and CENTRE are kept |
-| DIGITAL > WEATHER | WEATHER.BIN | it joins your Wi-Fi itself, some 5 to 10 s after it opens; the units and the last data are kept |
-| DIGITAL > ARDOP | ARDOP.BIN | the station to call and the bandwidth are kept; EXIT with a session on sends its DISC and CW ID first, up to 20 s |
-| DIGITAL > WINLINK | WINLINK.BIN | the mail stays on the card; the password is forgotten at EXIT, not only at power-off; Wi-Fi and ARDOP as before |
-| DIGITAL > WL GW | WLGW.BIN | the list stays on the card; the frequency a row tuned is kept when you EXIT |
-| DIGITAL > MORSE | MORSE.BIN | settings, progress and the book's place are on the card as before |
-| DIGITAL > POCSAG | POCSAG.BIN | the pages kept in RAM are gone when you EXIT; SAVE's file stays on the card |
-| DIGITAL > AIS | AIS.BIN | the same, for the ships |
-| DIGITAL > dPMR, SET > DV Modes > dPMR | DPMR.BIN | the calls heard are gone when you EXIT; VOICE, POL and CH are kept |
+| MAPS > WEATHER | WEATHER.BIN | it joins your Wi-Fi itself, some 5 to 10 s after it opens; the units and the last data are kept |
+| PACKET > ARDOP | ARDOP.BIN | the station to call and the bandwidth are kept; EXIT with a session on sends its DISC and CW ID first, up to 20 s |
+| PACKET > WINLINK | WINLINK.BIN | the mail stays on the card; the password is forgotten at EXIT, not only at power-off; Wi-Fi and ARDOP as before |
+| PACKET > WL GW | WLGW.BIN | the list stays on the card; the frequency a row tuned is kept when you EXIT |
+| CW > MORSE | MORSE.BIN | settings, progress and the book's place are on the card as before |
+| LISTEN > POCSAG | POCSAG.BIN | the pages kept in RAM are gone when you EXIT; SAVE's file stays on the card |
+| LISTEN > AIS | AIS.BIN | the same, for the ships |
+| DV > dPMR, SET > DV Modes > dPMR | DPMR.BIN | the calls heard are gone when you EXIT; VOICE, POL and CH are kept |
 
 The tile, its place in MENU, `ui open NAME` and a preset's page work as
 before. A page app starts at the touch and EXIT comes back to its tile. The
@@ -78,7 +78,7 @@ no app has.
 `src/app/app_tiles.c` is the whole list of tiles that are apps: the page, the
 file, the title. Moving a page changes one line there. `app_tile_back()`
 decides where EXIT comes back to, and never to a page that would start the
-app again. MENU > DIGITAL > APPS lists every app on the card.
+app again. MENU > TOOLS > APPS lists every app on the card.
 
 Every app of a release has a tile in the section it belongs to
 (`menu_digi_tiles` in `src/app/menu_nav.c`; the voice apps' is Digital voice)

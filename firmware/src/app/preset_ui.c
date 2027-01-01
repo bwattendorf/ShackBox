@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > PRESETS: see preset_ui.h. Tunes, opens pages, and
+/* MENU > RADIO > PRESETS: see preset_ui.h. Tunes, opens pages, and
  * edits the preset file. Nothing here keys, tunes a transmit frequency,
  * or touches Transmit, the power cap, the PTT or RF POWER. */
 #include <string.h>

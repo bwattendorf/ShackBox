@@ -1,4 +1,4 @@
-/* The BBS page (bbs_ui.c), MENU > DIGITAL > BBS. Opening it the first
+/* The BBS page (bbs_ui.c), MENU > PACKET > BBS. Opening it the first
  * time starts the BBS's monitor and mailbox (bbs.h); nothing before that.
  * Transmit is locked: the BBS's ON switch is greyed, "TX locked (bench
  * check first)". The title's line shows the view on the left; under it

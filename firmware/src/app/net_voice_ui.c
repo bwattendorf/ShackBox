@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > NET VOICE: see net_voice_ui.h. A front door over
+/* MENU > DV > NET VOICE: see net_voice_ui.h. A front door over
  * app/hotspot.c and app/nt.c; it adds no network, opens no socket, and has
  * no transmit key. */
 #include "net_voice_ui.h"

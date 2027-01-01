@@ -1,4 +1,4 @@
-/* The METER page (meter_ui.c), MENU > METER: every meter the radio reads,
+/* The METER page (meter_ui.c), MENU > RADIO > METER: every meter the radio reads,
  * at once, as bars with figures, a peak held on each.
  *
  *                            METER

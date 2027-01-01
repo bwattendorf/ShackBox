@@ -1,7 +1,7 @@
 /* ARDOP on the radio (ardop.c, docs/ARDOP.md), in the card apps ARDOP.BIN
  * and WINLINK.BIN (apps/pages.mk): one ARQ session of
  * shackbox-modes' ARDOP (shackbox_ardop.h) in a task of its own, "ardop",
- * with the VFP (the library is hard-float), made when MENU > DIGITAL >
+ * with the VFP (the library is hard-float), made when MENU > PACKET >
  * ARDOP opens and ended when it closes (its stack back to the heap).
  *
  * The task is the library's only caller. It takes the receive audio (the

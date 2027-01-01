@@ -1,4 +1,4 @@
-# Emergency mode: MENU > DIGITAL > EMERGENCY (receive and logging only)
+# Emergency mode: MENU > FIELD > EMERGENCY (receive and logging only)
 
 Emergency mode turns the 705 into an ARES / emergency go-kit receiver in
 one step: it loads **your** net frequencies from a list on the SD card,
@@ -21,7 +21,7 @@ the simulator only.
 
 Two ways, and both open the same short confirm screen first:
 
-- **MENU > DIGITAL > EMERGENCY** (the last row of DIGITAL).
+- **MENU > FIELD > EMERGENCY** (the last row of DIGITAL).
 - **The Emergency Key** (optional, OFF by default): SET > Function >
   Emergency Key (its last row), set to **CALL x5** or **CALL x4**. Then pressing the
   **CALL** key quickly that many times opens the confirm screen from any
@@ -46,7 +46,7 @@ Cancels by itself in 9 s
 no answer close it with nothing changed. A CONFIRM touched in the first
 second is ignored, so a run of presses in a pocket or bag cannot carry
 on into a confirm. Opened by the Emergency Key, CANCEL goes straight back
-to the radio's screen; opened from the menu, back to DIGITAL.
+to the radio's screen; opened from the menu, back to the FIELD folder.
 
 ### Why CALL, and why not POWER
 

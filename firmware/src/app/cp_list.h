@@ -1,4 +1,4 @@
-/* The code plug's lists for MENU > DIGITAL > CODE PLUG (cp_list.c; the
+/* The code plug's lists for MENU > DV > CODE PLUG (cp_list.c; the
  * page is cp_ui.c; docs/CODEPLUG.md "On the radio"): its zones, a zone's
  * channels (or all of them), a site's channels (the modes it carries),
  * the stations whose callsign starts with what was typed, and the

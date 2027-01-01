@@ -1164,7 +1164,7 @@ SCAN_RESUME=RESUME
 SCAN_ON_ON_AGAIN_2=ON: on again 2 s after a signal\nOFF: the scan ends on it
 SCAN_NO_RANGE_HERE=no range here
 SCAN_CHANNEL=%d channel%s
-SCAN_NO_CHANNELS_MENU_MEMORY=no channels: MENU > MEMORY, WRITE
+SCAN_NO_CHANNELS_MENU_MEMORY=no channels: RADIO > MEMORY
 SCAN_OFF=OFF
 SCAN_ON=ON
 
@@ -1477,7 +1477,7 @@ REPLY_VIA=via
 REPLY_NO_CALL_SET_SET=No call set (SET > My Station): nothing can be for us
 REPLY_CALLS_TO_IN_THE=Calls to %s in the RX HISTORY: none yet
 REPLY_CALLS_TO_IN_THE_2=Calls to %s in the RX HISTORY: %d
-REPLY_AND_MORE_MENU_CD=and %d more (MENU > CD)
+REPLY_AND_MORE_MENU_CD=and %d more (MENU > DV > CD)
 
 # src/app/dvmode_ui.c
 DVM_COLOUR_CODE=Colour Code
@@ -2739,7 +2739,7 @@ VMEM_SRC_MIC=MIC
 VMEM_SRC_RX=RX
 VMEM_RECORDING_MIC=Recording the mic to %d: %s (%d s at most)
 VMEM_SEND_RX_CLIP=SEND: received audio is not sent (97.113); only your MIC recordings go on the air
-# MENU > DIGITAL > DR (app/dr_ui.c)
+# MENU > DV > DR (app/dr_ui.c)
 DR_CQ=CQ
 DR_GW_CQ=GW CQ
 DR_CALL=CALL
@@ -2756,7 +2756,7 @@ DR_DIRECT_ROW=DIRECT (simplex)
 DR_NOT_A_ROUTE=Not a route the D-STAR rules allow
 DR_CANNOT_TUNE=Cannot receive %s here
 DR_NEEDS_REPEATER=This TO needs a repeater FROM: pick one, USE
-DR_TO_SET=TO set (MENU > CS shows it)
+DR_TO_SET=TO set (MENU > DV > CS shows it)
 DR_PICK_FAR=GW CQ: pick the far repeater in the list first
 DR_TYPE_CALL=CALL SIGN (TO)
 DR_TYPE_REFLECTOR=REFLECTOR + MODULE (REF001C)
@@ -2778,7 +2778,7 @@ DR_HEARD_NONE=RX  no D-STAR call heard yet
 MENU_DR=DR
 NAV_DIGI_DR=DR
 NAV_DIGI_DR_D_STAR_FROM_TO_ROUTES=D-STAR DR: FROM/TO repeater routes
-# MENU > DIGITAL > KEYER (app/kmem_ui.c)
+# MENU > CW > CW MEM (app/kmem_ui.c)
 KMEM_EMPTY_FIELD=a field it needs is empty (CALL, or SET > My Station)
 KMEM_NOT_SENDABLE=a character CW cannot send
 KMEM_BAD_MEMORY=not a memory the keyer can make
@@ -3074,7 +3074,7 @@ APPS_REFUSED=refused: %s
 APPS_TX=may transmit (locked until bench-checked)
 APPS_BY=by %s
 APPS_MADE_BY=Made by %s. Not a ShackBox app.
-# src/apps/morse/morse_ui.c, morse_run.c, morse_play.c: MENU > DIGITAL > MORSE
+# src/apps/morse/morse_ui.c, morse_run.c, morse_play.c: MENU > CW > MORSE
 MORSE_TAB_GEN=GEN
 MORSE_TAB_ECHO=ECHO
 MORSE_TAB_KOCH=KOCH
@@ -3225,7 +3225,7 @@ PRESET_BAD=Not saved: %s
 PRESET_ADDED_NEAR=Added %d nearest repeaters
 PRESET_NO_NEAR=No repeaters found: open RPT DIR and search first
 
-# MENU > DIGITAL > WEATHER (docs/WEATHER.md)
+# MENU > MAPS > WEATHER (docs/WEATHER.md)
 WX_TEMP=TEMP
 WX_WIND=WIND
 WX_PRESS=PRESS
@@ -3481,7 +3481,7 @@ UPD_N_SHORT=the download was cut short
 UPD_N_BAD_ANSWER=the server's answer was not understood
 UPD_N_UNKNOWN=no reason given
 
-# src/app/app_go.c: MENU 2 > DIGITAL, a tile whose page is a card app: JS8.BIN started
+# src/app/app_go.c: a folder's tile whose page is a card app: JS8.BIN started
 MENU_JS8=JS8
 NAV_DIGI_JS8=JS8
 NAV_DIGI_JS8_RECEIVE_SEND=JS8 receive and send (card app)
@@ -4110,7 +4110,7 @@ MSG_MORE=%d-%d of %d
 NAV_DIGI_NETS=NETS
 NAV_DIGI_NETS_WHAT=nets on now and next; a touch tunes; RX only
 
-# MENU > DIGITAL > NETS (apps/nets, docs/NETS.md): the net finder and calendar,
+# MENU > FIELD > NETS (apps/nets, docs/NETS.md): the net finder and calendar,
 # a card app; receive only, a touch tunes, nothing is sent
 NETS_ON_NOW=On now
 NETS_NEXT=Next
@@ -4186,7 +4186,7 @@ MENU_SELCAL=SELCAL
 NAV_DIGI_SELCAL=SELCAL
 NAV_DIGI_SELCAL_WHAT=airband SELCAL alert (card app); RX only
 
-# src/app/cp_ui.c: MENU > DIGITAL > CODE PLUG (cp_ui.h)
+# src/app/cp_ui.c: MENU > DV > CODE PLUG (cp_ui.h)
 CP_ZONES=ZONES
 CP_SITE=SITE
 CP_CALL=CALL
@@ -4522,7 +4522,7 @@ LOGSEND_WHY_LOCS_FULL=8 places are the most: use one of their names.
 LOGSEND_WHY_LOC_BAD=That is not a right value: left as it was.
 LOGSEND_WHY_NO_FIX=The GPS has no position yet.
 
-# src/app/tuner_ui.c: MENU > DIGITAL > TUNER
+# src/app/tuner_ui.c: MENU > TOOLS > TUNER
 NAV_DIGI_TUNER=TUNER
 NAV_DIGI_TUNER_WHAT=antenna tuners; TX locked
 MENU_TUNER=ANTENNA TUNER

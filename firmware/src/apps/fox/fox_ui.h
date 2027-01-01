@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > FOX (fox_ui.c): fox hunting, the hound's side, receive
+/* MENU > FIELD > FOX (fox_ui.c): fox hunting, the hound's side, receive
  * only (docs/FOX.md). While RUN is on, a reading a second: the S-meter in
  * dB, the band scope's level at the tuned frequency, the GPS's position
  * and UTC (fox_log.h); each to the card (fox_card.h). The map: the
@@ -15,7 +15,7 @@
  *
  * The track's memory is taken when the page opens and given back when it
  * closes (fox_card.h); leaving the page ends the run. The return key and
- * EXIT go back to the DIGITAL list. Nothing here transmits. */
+ * EXIT go back to where it was opened from. Nothing here transmits. */
 #ifndef FOX_UI_H
 #define FOX_UI_H
 

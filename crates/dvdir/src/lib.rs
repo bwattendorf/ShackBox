@@ -1,5 +1,5 @@
 //! A browsable directory of digital-voice networks for the ShackBox
-//! hotspot ([MENU > DV GW]) and D-STAR DR mode, so the operator picks a
+//! hotspot ([MENU > DV > DV GW]) and D-STAR DR mode, so the operator picks a
 //! network from a list instead of typing hosts.
 //!
 //! This crate does three things, all offline and with no allocation:

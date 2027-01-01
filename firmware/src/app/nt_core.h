@@ -7,7 +7,7 @@
  * Terminal mode never keys the transmitter: a talk goes to the network
  * over Wi-Fi only. Still, it goes out on real reflectors and talk groups,
  * so it needs, every time:
- *   - Terminal on (MENU > DV GW > TERM);
+ *   - Terminal on (MENU > DV > DV GW > TERM);
  *   - its own switch, the USB console's "netterm unlock" (not saved: shut
  *     at every start);
  *   - SET > Function > Transmit ON (the operator's "nothing goes out");

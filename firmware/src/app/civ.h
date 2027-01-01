@@ -19,7 +19,7 @@
  *   19 00      the transceiver's address   1C 00 transmitting? (read only)
  *   1C 00 01/00  PTT, for PC TX (Bruce, 2026-12-18): handed to
  *              usb_tx_cat_ptt (usb_tx.h), which keys only when the
- *              operator turned CAT on on MENU > DIGITAL > PC TX, through
+ *              operator turned CAT on on MENU > PACKET > PC TX, through
  *              gen_tx and tx_guard; OK when it takes it, else NG. Or, that CAT not
  *              on, to mod_in_pc_ptt (mod_in.h, Bruce, 2026-12-30): a PTT button
  *              beside the hand microphone's while SET > Function > MOD Input

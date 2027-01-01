@@ -14,7 +14,7 @@ Noto Sans SC (its letters as wide as Noto Sans JP's).
 
 Needs the simulator (python3 build.py --sim, or make -C src sim); without
 it, it says so and counts that as one failed check, as a test that did
-not run is not a pass. MENU > DIGITAL > TUNER
+not run is not a pass. MENU > TOOLS > TUNER
 in each state (sim/scripts/tuner.txt) the same way. The shots are left in OUT (default a temporary
 folder). Prints "test_sim_fit: N checks, M failed" as the host tests do;
 exit status 1 on a failure.
@@ -148,7 +148,7 @@ def hotspot_links(out_dir):
 
 
 def tuner(out_dir):
-    """MENU > DIGITAL > TUNER (docs/TUNER_ATU10.md) in every state, no text cut
+    """MENU > TOOLS > TUNER (docs/TUNER_ATU10.md) in every state, no text cut
     off, in both languages"""
     for lang in ("en", "ja"):
         card = cp_card(lang == "ja", 0)

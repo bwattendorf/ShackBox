@@ -448,7 +448,7 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, dvtx_ysf_dst), 444);
     CHECK_EQ((int)offsetof(struct settings, dvtx_m17_dst), 454);
     CHECK_EQ((int)offsetof(struct settings, pad463), 463);
-    /* the hotspot's bytes (MENU > DV GW, docs/HOTSPOT.md), renumbered past them */
+    /* the hotspot's bytes (MENU > DV > DV GW, docs/HOTSPOT.md), renumbered past them */
     CHECK_EQ((int)offsetof(struct settings, hsx_net), 464);
     CHECK_EQ((int)offsetof(struct settings, hsx_rf_modes), 465);
     CHECK_EQ((int)offsetof(struct settings, hsx_relay), 466);
@@ -500,7 +500,7 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, kmem_nr), 808);
     CHECK_EQ((int)offsetof(struct settings, aprs_comment), 816);
     CHECK_EQ((int)offsetof(struct settings, navtex_center), 856);
-    CHECK_EQ((int)offsetof(struct settings, wx_units), 860);  /* MENU > DIGITAL > WEATHER */
+    CHECK_EQ((int)offsetof(struct settings, wx_units), 860);  /* MENU > MAPS > WEATHER */
     CHECK_EQ((int)offsetof(struct settings, pskrep), 861);    /* SET > Function > PSKReporter */
     CHECK_EQ((int)offsetof(struct settings, dv_call_own), 862);   /* cloud/my-call */
     CHECK_EQ((int)offsetof(struct settings, pad863), 863);
@@ -2219,7 +2219,7 @@ static void test_call_alert_byte(void)
     }
 }
 
-/* MENU > DIGITAL > FIELD DAY's node and its last entry number (bytes
+/* MENU > FIELD > FIELD DAY's node and its last entry number (bytes
  * 400..407, past every older file): every older file, even one full of
  * 0xFF, reads them 0 (no node, nothing to number on from); so does a
  * reset; saved and read back; nothing round them moved */
@@ -3378,7 +3378,7 @@ static void test_dig2_bytes(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
-/* MENU > DIGITAL > WEATHER's units (byte 860, app/wx.h): every older
+/* MENU > MAPS > WEATHER's units (byte 860, app/wx.h): every older
  * file, int17's own 860-byte version 3 file full of 0xFF included, reads
  * it 0, the US units, with Transmit as the file had it (OFF); a unit saved
  * is read back, and padding is saved as 0 */

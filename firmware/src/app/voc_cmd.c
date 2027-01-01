@@ -978,7 +978,7 @@ static int cmd_link(int argc, char **argv)
     }
     fdv_stats.tx_peak = 0;
 #else
-    say("FreeDV: not in this build (FREEDV.BIN, MENU > DIGITAL > APPS)\n");
+    say("FreeDV: not in this build (FREEDV.BIN, MENU > TOOLS > APPS)\n");
 #endif
     m17_stats.tx_peak = 0;
     dmr_stats.tx_peak = 0;

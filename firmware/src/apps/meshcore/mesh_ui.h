@@ -1,4 +1,4 @@
-/* DIGITAL > MESHCORE's page (mesh_ui.c, a kit page): the messages of a
+/* PACKET > MESHCORE's page (mesh_ui.c, a kit page): the messages of a
  * MeshCore mesh through the operator's own LoRa board on their network
  * (docs/MESHCORE.md), its channels and nodes, and a line to write. The board
  * does the radio work; the IC-705 sends nothing on the air. */

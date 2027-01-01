@@ -78,7 +78,7 @@ void remote_task_restart(void)
     printf("restart asked\n");
 }
 
-/* MENU > DIGITAL > APPS's START (app/apps.c): no BOOT.BIN here, so it
+/* MENU > TOOLS > APPS's START (app/apps.c): no BOOT.BIN here, so it
  * says so and stays, as the radio does when BOOT.BIN cannot be loaded */
 struct handover sim_handover;
 uint8_t sim_launch[LAUNCH_SIZE] __attribute__((aligned(4)));

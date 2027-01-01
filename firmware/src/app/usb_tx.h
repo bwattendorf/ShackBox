@@ -13,7 +13,7 @@
  * (docs/TX_STATUS.md).
  *
  * Keyed only by the operator: one touch of TRANSMIT on its page (MENU >
- * DIGITAL > PC TX), with Transmit ON, is one transmission, USB or LSB
+ * PACKET > PC TX), with Transmit ON, is one transmission, USB or LSB
  * (the SHARC's SSB limiter and the transmitter's ALC hold the level),
  * TXG_SRC_USBAUDIO's limits (31 s a key-up, 60 an hour, the watchdog).
  *

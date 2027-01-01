@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > POTA: see pota_ui.h */
+/* MENU > FIELD > POTA: see pota_ui.h */
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"

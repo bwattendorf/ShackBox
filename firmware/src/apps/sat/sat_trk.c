@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > SAT's task: see sat_trk.h */
+/* MENU > FIELD > SAT's task: see sat_trk.h */
 #define LOG_TAG "sat"
 #include <string.h>
 #include "FreeRTOS.h"

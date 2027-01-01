@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > MORSE: see morse_ui.h. The screen only: what it does
+/* MENU > CW > MORSE: see morse_ui.h. The screen only: what it does
  * is morse_run.c's. Never keys the radio. */
 #include <string.h>
 #include "FreeRTOS.h"

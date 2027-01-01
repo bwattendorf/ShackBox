@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > FIELD DAY's shared log: see fd_net.h */
+/* MENU > FIELD > FIELD DAY's shared log: see fd_net.h */
 #define LOG_TAG "fdnet"
 #include "FreeRTOS.h"
 #include "lib.h"

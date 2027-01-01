@@ -1,4 +1,4 @@
-# MENU > DIGITAL > FIELD DAY: a log shared across the tent
+# MENU > FIELD > FIELD DAY: a log shared across the tent
 
 Every IC-705 running ShackBox on the same Wi-Fi network keeps the same
 Field Day log, the same dupe list and the same score. A contact logged on
@@ -11,7 +11,7 @@ log, and never keys the radio, tunes it or changes a transmit setting.
 
 1. Join every radio to the same Wi-Fi network (SET > WLAN Set; the network
    console does not need to be on).
-2. Open MENU > DIGITAL > FIELD DAY and touch **NODE**. Give each radio its
+2. Open MENU > FIELD > FIELD DAY and touch **NODE**. Give each radio its
    own number, 1 to 255 (up to 16 radios in one network). The others then
    send this radio the log they hold. The node is kept in the settings:
    next time the page opens with it already set.

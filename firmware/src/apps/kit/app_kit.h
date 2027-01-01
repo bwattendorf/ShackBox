@@ -1,5 +1,5 @@
 /* The base every ShackBox app is built on (docs/APPS.md): a program BOOT.BIN
- * starts in place of APP.BIN when ShackBox's MENU > DIGITAL > APPS asks
+ * starts in place of APP.BIN when ShackBox's MENU > TOOLS > APPS asks
  * for it, with most of the radio's RAM to itself, and that goes back to
  * ShackBox when it is done.
  *

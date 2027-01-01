@@ -1,4 +1,4 @@
-/* contest.c and contest_lib.c, MENU > DIGITAL > CONTEST's logic:
+/* contest.c and contest_lib.c, MENU > FIELD > CONTEST's logic:
  *
  * - the contests offered (Field Day first, its rules as the library's);
  * - each exchange field checked as the library checks it (the crate's own

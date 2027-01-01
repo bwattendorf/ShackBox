@@ -1,4 +1,4 @@
-/* One outgoing TCP exchange at a time (tcp_client.c), for MENU > DIGITAL >
+/* One outgoing TCP exchange at a time (tcp_client.c), for MENU > TOOLS >
  * HOME (app/home.c) and DMM (app/dmm.c): connect, send a request, read
  * the start of the answer, close. Plain TCP: no TLS.
  *

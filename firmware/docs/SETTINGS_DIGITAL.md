@@ -38,7 +38,7 @@ on a radio. A setting that is saved but read by nothing counts as a bug.
 | CW decoder | pitch | waterfall / MULTI | SET's CW pitch, else 600 | dig_cfg S 646 | decoder | |
 | | PITCH AUTO | key | ON | dig_cfg S 648 | decoder | |
 | | squelch, WPM lock, LOCK/Q | nowhere | | | | missing (ideas list) |
-| CW keyer | type, paddle reverse, iambic A/B, ratio, rise, side tone, BK-IN, delay | MENU > KEYER SET, FUNCTION, MULTI | radio_key's | S 412..420 (upstream) | radio.c | |
+| CW keyer | type, paddle reverse, iambic A/B, ratio, rise, side tone, BK-IN, delay | MENU > CW > KEY SET, FUNCTION, MULTI | radio_key's | S 412..420 (upstream) | radio.c | |
 | | KEY SPEED, pitch | MULTI | 20 WPM / 600 | S `key_wpm`, `cw_pitch` | radio.c | |
 | PSK | PSK31/63 | MODE | 31 | dig_cfg S 649 | RX, TX | PSK125 not built |
 | | carrier | waterfall / MULTI | 1000 Hz | dig_cfg S 650 | RX, TX | |
@@ -147,7 +147,7 @@ on a radio. A setting that is saved but read by nothing counts as a bug.
 | | Max TX Power | SET > Function | 100 % | S 345 | tx_guard | default raised to 100 % for v0.6.0 (Bruce, 2026-12-24); a saved value is kept |
 | | Time-Out Timer, region, PTT Lock | SET > Function | 3 min, US, OFF each start | S 276, 313; RAM | tx_guard | audited only |
 | Antenna sweep | range, steps, power, ID WPM | nowhere (compile time) | 25 pts, 5 % cap, 20 WPM | - | sweep_tx | missing; bench-locked, laptop |
-| D-STAR DR | UR, R1, R2, MY, note | DR keys, MENU > CS | CQCQCQ, DIRECT | S 180..211 | dr_ui | duplex/offset: missing |
+| D-STAR DR | UR, R1, R2, MY, note | DR keys, MENU > DV > CS | CQCQCQ, DIRECT | S 180..211 | dr_ui | duplex/offset: missing |
 | Awards / log sync | - | - | - | - | - | not in the firmware |
 | Emergency | key | SET > Function | OFF | S 382 | emg | nets/battery: card CSV |
 | Field Day | node | key | none | S 400..407 | fd | UDP port fixed 52705 |

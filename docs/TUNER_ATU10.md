@@ -271,7 +271,7 @@ leaving the page all end it.
 ## 7. What is built
 
 - `app/tuner.c`, `tuner.h`: the sequence, as pure functions. No radio call.
-- `app/tuner_ui.c`: MENU > DIGITAL > TUNER, with TUNE, TUNER (OFF, ATU-10) and
+- `app/tuner_ui.c`: MENU > TOOLS > TUNER, with TUNE, TUNER (OFF, ATU-10) and
   POWER (1, 2, 3 W).
 - The two settings, bytes 930 and 931 (firmware/docs/SETTINGS_MAP.md): OFF and
   2 W by default.
@@ -334,7 +334,7 @@ rated 5 W or more: 100 ohm (2:1), 150 ohm (3:1), 250 ohm (5:1), 500 ohm
 | | Do | Expect | Write down |
 |---|---|---|---|
 | 1 | No RF. ATU-10 on; note its firmware and board text | a version | both |
-| 2 | No RF. MENU > DIGITAL > TUNER; set ATU-10, 2 W; press TUNE | "locked", nothing on the meter | a photo |
+| 2 | No RF. MENU > TOOLS > TUNER; set ATU-10, 2 W; press TUNE | "locked", nothing on the meter | a photo |
 | 3 | Radio, meter, dummy load; no tuner. CW, 2 W, key 2 s | about 2 W, SWR near 1.1 on both | radio's Po and SWR against the meter |
 | 4 | Bench build. Same, no tuner: TUNE | carrier, "SWR is good already", off in about 2 s | time on the air, power |
 | 5 | Same: TUNE, then stop it by a key, a touch, the PTT, Transmit OFF, EXIT, one each | off at once each time | each result's words |

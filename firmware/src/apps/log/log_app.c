@@ -1,4 +1,4 @@
-/* LOG.BIN: MENU > DIGITAL > LOG, a card app on the kit's page
+/* LOG.BIN: MENU > TOOLS > LOG, a card app on the kit's page
  * (apps/kit/kit_page.h, docs/APP_PLATFORM.md). It shows the one whole-radio
  * logbook (BOOK\LOG.ADI) newest first, a screen at a time, with the winning
  * revision of each contact and never a deleted one. Later steps add search,

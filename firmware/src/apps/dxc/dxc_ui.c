@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > DX CLUSTER: see dxc_ui.h. Receive only: a row TUNEs
+/* MENU > MAPS > DX CLUSTER: see dxc_ui.h. Receive only: a row TUNEs
  * the receiver (kit_rx_tune); sent: the login line (dxc_net.c), which
  * this page tells the operator about, and SPOT ME's line, when the operator
  * turned it on in SETUP, touched it, read the line and touched SEND. */

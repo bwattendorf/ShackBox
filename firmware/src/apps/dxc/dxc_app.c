@@ -1,4 +1,4 @@
-/* DXC.BIN: MENU > DIGITAL > DX CLUSTER, a card app on the kit's page
+/* DXC.BIN: MENU > MAPS > DX CLUSTER, a card app on the kit's page
  * (apps/kit/kit_page.h, docs/APP_PLATFORM.md): DX spots from a telnet
  * cluster over the kit's Wi-Fi (kit_wifi.h), parsed by the DX cluster
  * library (shackbox_dxc.h). OFF by default: nothing connects until the

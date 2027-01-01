@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > CONTEST and the card (contest_card.c), between the
+/* MENU > FIELD > CONTEST and the card (contest_card.c), between the
  * page (the GUI task) and the card (the remote task, its owner).
  *
  * The log is the journal CONTEST_FILE (sd_paths.h) in \SHACKBOX\LOGS, or

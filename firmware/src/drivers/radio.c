@@ -2506,7 +2506,7 @@ void radio_key_poll(void)
         }
         p = on ? dot | dash << 1 : 0;
     }
-    /* MENU > DIGITAL > MORSE practising (app/morse_play.h): the paddle is
+    /* MENU > CW > MORSE practising (app/morse_play.h): the paddle is
      * the trainer's alone and the DSP's keyer gets 0, so it makes no side
      * tone or key envelope of its own and nothing below asks for a
      * transmission (BK-IN needs p). NEVER TRANSMITS. */

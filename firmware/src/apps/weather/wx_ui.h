@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > WEATHER (wx_ui.c): the weather and space weather
+/* MENU > MAPS > WEATHER (wx_ui.c): the weather and space weather
  * (docs/WEATHER.md) from the library's cache record on the card,
  * \SHACKBOX\CONFIG\WEATHER.BIN, read when the page opens: alerts first in
  * red, the conditions now, the 12-hour periods of today and the next three
@@ -12,7 +12,7 @@
  *
  * The cache record's buffer (3.1 KB) is taken from the heap when the page
  * opens and given back once the record is read. The return key and EXIT
- * go back to the DIGITAL list. */
+ * go back to where it was opened from. */
 #ifndef WX_UI_H
 #define WX_UI_H
 

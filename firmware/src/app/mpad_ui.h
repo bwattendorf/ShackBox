@@ -1,4 +1,4 @@
-/* The MPAD page (MENU > MPAD; mpad_ui.c): the memo pad's MPAD_N memos
+/* The MPAD page (MENU > RADIO > MPAD; mpad_ui.c): the memo pad's MPAD_N memos
  * (mpad.h), newest first, in two columns of five. A touch on a memo tunes
  * the radio to it (receive) and closes the menu; WRITE puts the frequency
  * and mode the radio is on at the top, the oldest dropped; CLEAR empties

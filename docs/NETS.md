@@ -9,7 +9,7 @@ ShackBox (later, with Wi-Fi) or the operator (by card or USB `put`) can
 load it.
 
 Status: library, C interface and the NETS card app (firmware/src/apps/nets,
-MENU > DIGITAL > NETS), PC-tested only (the host tests and the simulator).
+MENU > FIELD > NETS), PC-tested only (the host tests and the simulator).
 Not run on a radio yet. Nothing downloads anything (there is no network
 code), and no real net directory's data has been used or checked. The app
 reads this file from `\SHACKBOX\CONFIG\NETS.CSV` and tunes a net on a

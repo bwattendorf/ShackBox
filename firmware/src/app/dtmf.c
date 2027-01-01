@@ -173,7 +173,7 @@ int dtmf_parse(const char *in, dtmf_code *list, int *bad)
 int dtmf_format(char *out, int size, const dtmf_code *list)
 {
     int k = format(out, size,
-                   "# Open705 DTMF memory (MENU > DTMF): CH (1-%d),CODE (0-9 A-D * #, at most %d)\r\n"
+                   "# Open705 DTMF memory (MENU > TOOLS > DTMF): CH (1-%d),CODE (0-9 A-D * #, at most %d)\r\n"
                    "CH,CODE\r\n", DTMF_N, DTMF_LEN);
 
     for (int i = 0; i < DTMF_N; i++) {

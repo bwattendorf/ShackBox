@@ -1,4 +1,4 @@
-/* WLGW.BIN: MENU > DIGITAL > WL GATEWAYS, ShackBox's page (wlgw_ui.c) as a
+/* WLGW.BIN: MENU > PACKET > WL GW, ShackBox's page (wlgw_ui.c) as a
  * card app on the kit's page (apps/kit/kit_page.h, docs/APP_PLATFORM.md): the
  * Winlink gateways nearest, from the web over the kit's Wi-Fi or a file on
  * the card. A row tunes the receiver, and ShackBox comes back there.

@@ -1,4 +1,4 @@
-/* The PICTURE page (pic_ui.c), MENU > PICTURE: D-STAR pictures (pic.h).
+/* The PICTURE page (pic_ui.c), MENU > DV > PICTURE: D-STAR pictures (pic.h).
  *
  *   LIVE      the picture coming in, drawn part by part, and what is said of it
  *   HISTORY   those kept, six at a time

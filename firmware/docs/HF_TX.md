@@ -74,7 +74,7 @@ transmitter was keyed: nothing turned it on and off per element.
 ### What starts it
 
 `cw_key_send()` is the one entry point; in int14 the keyer memories'
-`kmem_send()` (MENU > DIGITAL > KEYER's SEND) calls it, after its own
+`kmem_send()` (MENU > CW > CW MEM's SEND) calls it, after its own
 Transmit OFF check, and nothing else does (tools/test_tx_paths.py). int13 has 3.5 KB of RAM above the 32 KB floor and this piece
 takes 3.5 KB of it (the library's keyer 2.3 KB), so a console command
 (`tx cw WPM WORD`, about 220 bytes, USB only) did not fit. The keyer memories'
@@ -128,7 +128,7 @@ Set-up, every time:
 ### CW (`cw-key`)
 
 - [ ] 7.030 MHz CW, 20 WPM, "PARIS" from a keyer memory (MENU >
-      DIGITAL > KEYER, SEND): the SDR's waterfall shows
+      CW > CW MEM, SEND): the SDR's waterfall shows
       clean elements; count them (14 marks).
 - [ ] Element lengths on the SDR's audio or IQ recording: a dot 60 ms at
       20 WPM, within a ms or two.

@@ -1,4 +1,4 @@
-/* The CW receive page (cw_ui.c), for MENU's DIGITAL list. While it is open
+/* The CW receive page (cw_ui.c), a tile of MENU > CW. While it is open
  * the radio decodes CW from the receive audio (dig_rx.h) and the text runs
  * along under a waterfall of 0 to 1.5 kHz with the decoder's pitch marked
  * (red). The info line: the sender's speed as judged, the pitch, the

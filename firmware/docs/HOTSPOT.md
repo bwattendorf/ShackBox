@@ -1,4 +1,4 @@
-# The built-in hotspot (MENU > DV GW)
+# The built-in hotspot (MENU > DV > DV GW)
 
 A simplex digital voice hotspot inside ShackBox, in place of a Raspberry Pi
 and an MMDVM board: a handheld (an AnyTone, a GD-77, a Yaesu, an M17 radio)
@@ -11,7 +11,7 @@ simulated servers; nothing has linked to a real network from ShackBox.
 
 ## What was there before (survey, 2026-12-18, branch ram-boot-heap 9e8cee8)
 
-- `app/hotspot.c` (MENU > DV GW, the console's `hotspot`): one task,
+- `app/hotspot.c` (MENU > DV > DV GW, the console's `hotspot`): one task,
   started the first time the page opens, that links to one D-STAR DExtra
   reflector module over Wi-Fi (`app/dextra.c`: link, unlink, keep-alive;
   `wifi/udp_peer.c`: the socket) and plays what the reflector sends
@@ -519,7 +519,7 @@ it is up to each maker how a radio marks it:
   a server that sends voice with no LC at all is shown, not heard. Neither
   was tried: no real radio, repeater or network was at hand.
 
-## Settings (MENU > DV GW > SETUP; settings bytes 464..615, 412..563 on branch hotspot; docs/SETTINGS_MAP.md)
+## Settings (MENU > DV > DV GW > SETUP; settings bytes 464..615, 412..563 on branch hotspot; docs/SETTINGS_MAP.md)
 
 NET (DExtra, DMR, YSF, M17), SERVER, PORT, PASSWORD (stars; never shown,
 never logged: log.h's LOG_SECRET_HOTSPOT), OPTIONS (DMR talk groups as
@@ -549,7 +549,7 @@ hotspot can take each reflector's host from your own list on the card:
 `\SHACKBOX\CONFIG\REFLECT.CSV` (8.3: the card code has no long names, so
 a file saved as `REFLECTORS.CSV` is not found). One put in `\IC-705` is
 moved to `CONFIG` at start, as SCANNER.CSV is. It is read once, the first
-time MENU > DV GW opens (at most 8 KB, into the heap); a changed list is
+time MENU > DV > DV GW opens (at most 8 KB, into the heap); a changed list is
 taken at the next start.
 
 One reflector a line, `NAME,HOST[,PORT][,NETWORK]`:
@@ -601,7 +601,7 @@ project is shipped: the list is yours.
 
 ## The directory: SETUP > LIST (DVDIR.BIN, `app/dvdir_pick.c`, `app/dvdir_card.c`)
 
-MENU > DV GW > SETUP has a LIST key (on the NET page). It opens a list of
+MENU > DV > DV GW > SETUP has a LIST key (on the NET page). It opens a list of
 reflectors and masters for the NET SETUP shows, from the directory file
 `\SHACKBOX\CONFIG\DVDIR.BIN` (8.3; format: docs/DVDIR_FORMAT.md in the
 repository root), made on a PC:
@@ -665,7 +665,7 @@ LIST for P25/NXDN once those networks are on the hotspot.
 
 ## Network Terminal (TERM)
 
-MENU > DV GW > TERM: talk to the linked network on the radio's own
+MENU > DV > DV GW > TERM: talk to the linked network on the radio's own
 microphone, never on the air (stock Icom's D-STAR Terminal Mode, for
 DExtra, DMR, YSF and M17): docs/NET_TERMINAL.md. Its talk group is SETUP's
 TG (byte 472, hsx_tg; "9990P" is a private call, `HSX_TG_PRIVATE`); the DMR password can come from the card's

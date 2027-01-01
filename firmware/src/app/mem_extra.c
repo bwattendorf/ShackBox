@@ -113,7 +113,7 @@ void mem_extra_capture(struct mem_ch *c)
     memset(c->ur, 0, sizeof c->ur);
     memset(c->r1, 0, sizeof c->r1);
     memset(c->r2, 0, sizeof c->r2);
-    if (c->mode == RADIO_DV) {          /* MENU > CS's route */
+    if (c->mode == RADIO_DV) {          /* MENU > DV > CS's route */
         struct settings s;
 
         settings_get(&s);

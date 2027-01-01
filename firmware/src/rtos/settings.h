@@ -91,7 +91,7 @@ struct settings {
     /* byte 179 is padding: files saved from now hold whatever it has, so a
      * field added later starts at 180 */
     uint8_t pad179;                     /* byte 179: see above */
-    /* MENU > CS: D-STAR's call signs (app/dv_cs.h), each as the radio
+    /* MENU > DV > CS: D-STAR's call signs (app/dv_cs.h), each as the radio
      * header holds it, space padded, no NUL at the end; byte 0 a NUL: not
      * set (all 0, the default). Only kept: nothing transmits with them yet */
     char dv_ur[8];                      /* UR; not set: CQCQCQ */
@@ -99,18 +99,18 @@ struct settings {
     char dv_r2[8];                      /* R2, its gateway (G); not set: DIRECT, or blank with R1 */
     char dv_my[8];                      /* MY; not set: ft8_call when it fits in 8 */
     char dv_note[4];                    /* MY's note (MY2) */
-    /* SET > DV Set, DV Repeater Monitor Set; MENU > DV A-RPLY, DTMF (app/dv_set.h, app/dtmf.h) */
+    /* SET > DV Set, DV Repeater Monitor Set; MENU > DV > DV A-RPLY, DTMF (app/dv_set.h, app/dtmf.h) */
     uint8_t dv_dsql;                    /* digital squelch: DV_DSQL_* (0 OFF) */
     uint8_t dv_rx_latest;               /* RX HISTORY: 1 only a caller's latest call kept; 0 all */
     uint8_t dv_rpt_shift;               /* DV Repeater Monitor: the input's shift, dv_rpt_shifts[] index */
     uint8_t dv_reply;                   /* Auto Reply: DV_REPLY_* (0 OFF); kept, nothing is sent */
     uint8_t dtmf_speed;                 /* DTMF speed: dtmf_speed_ms[] index (0 100 ms); nothing is sent */
-    /* MENU > HOTSPOT (app/hotspot.h), receive only. LINK itself is not
+    /* MENU > DV > DV GW (app/hotspot.h), receive only. LINK itself is not
      * kept: the link is made only when LINK is pressed */
     char hs_ref[7];                     /* the DExtra reflector, "XRF012"; "" none */
     uint8_t hs_mod;                     /* its module, 'A'..'Z'; 0: 'A' */
     char hs_host[40];                   /* its host, a name or IPv4; "": REFLECT.CSV's, else xreflector.net's */
-    uint8_t bbs_ssid;                   /* MENU > DIGITAL > BBS: its call's SSID + 1; 0 the default, -1 (app/bbs.h) */
+    uint8_t bbs_ssid;                   /* MENU > PACKET > BBS: its call's SSID + 1; 0 the default, -1 (app/bbs.h) */
     /* bytes 270..271 were the struct's padding after bbs_ssid: files saved
      * then hold whatever it had there, so they are not used */
     uint8_t old_padding6[2];
@@ -244,7 +244,7 @@ struct settings {
     uint8_t scan_groups_off;
     uint8_t scan_lock[25];
     /* SET > Function > Emergency Key (app/emg.h EMG_KEY_*): CALL pressed
-     * quickly 5 (1) or 4 (2) times opens MENU > DIGITAL > EMERGENCY's
+     * quickly 5 (1) or 4 (2) times opens MENU > FIELD > EMERGENCY's
      * confirm screen; anything else OFF, the default. Byte 382 was named
      * padding, saved as 0; files before it (382 bytes or shorter) read 0:
      * OFF */
@@ -294,7 +294,7 @@ struct settings {
      * it is 399 bytes or shorter or holds 0 there, so it reads 0: OFF; so
      * does a reset */
     uint8_t web_ptt;
-    /* MENU > DIGITAL > FIELD DAY (app/fd_net.h, docs/FIELDDAY.md): the
+    /* MENU > FIELD > FIELD DAY (app/fd_net.h, docs/FIELDDAY.md): the
      * node last set (1..255; 0 none) and its highest own entry number, so
      * a restarted radio numbers its next contact after those the others
      * hold (sbx_fdnet_resume). Every file before them is 400 bytes or
@@ -316,7 +316,7 @@ struct settings {
      * bytes or shorter, so they are not there and read 0: keyer_saved 0,
      * the keyer's defaults (radio_key's), and the battery as a
      * percentage; so does a reset.
-     * the CW keyer (MENU > KEYER SET, FUNCTION BK-IN, MULTI BK-IN DELAY;
+     * the CW keyer (MENU > CW > KEY SET, FUNCTION BK-IN, MULTI BK-IN DELAY;
      * drivers/radio.c radio_key): used once keyer_saved is 1, else the
      * defaults (radio_key's) */
     uint8_t keyer_saved;                /* byte 412 */
@@ -352,7 +352,7 @@ struct settings {
     char dvtx_ysf_dst[10];              /* YSF destination, NUL padded; all 0: ALL */
     char dvtx_m17_dst[9];               /* M17 destination, NUL padded; all 0: ALL */
     uint8_t pad463;                     /* byte 463, to the struct's 4-byte end: saved as 0 */
-    /* MENU > DV GW, the hotspot (app/hotspot.c, app/hs_core.h,
+    /* MENU > DV > DV GW, the hotspot (app/hotspot.c, app/hs_core.h,
      * docs/HOTSPOT.md), bytes 464..615 (412..563 on branch hotspot;
      * renumbered past the keyer and DV TX bytes in int16,
      * docs/SETTINGS_MAP.md). Every file before them is 464 bytes or
@@ -536,7 +536,7 @@ struct settings {
     uint16_t navtex_center;             /* 856 NAVTEX: the tones' centre, Hz 385..1415; 0 1000 */
     uint8_t wlgw_band;                  /* 858 WL GATEWAYS: BAND filter's index + 1; 0 all bands */
     uint8_t wlgw_fam;                   /* 859 .. MODE filter's index + 1; 0 all modes */
-    /* 860..863: MENU > DIGITAL > WEATHER (app/wx.h) and SET > Function >
+    /* 860..863: MENU > MAPS > WEATHER (app/wx.h) and SET > Function >
      * PSKReporter (app/pskrep.h); int18 put the two branches' bytes (both
      * claimed 860) one after the other */
     uint8_t wx_units;                   /* 860 SBX_WX_UNIT_* bits, each set metric; 0 F, mph, inHg, mi */
@@ -577,7 +577,7 @@ struct settings {
     /* 869: MULTI > MONITOR on (the transmit monitor, dsp/mon.h):
      * exactly 1 ON; 0 and anything else OFF. Its level is MULTI's monitor */
     uint8_t vs_monitor;
-    /* 870 MENU > DV GW > SETUP RF: XCODE (app/hs_xcode.h): exactly
+    /* 870 MENU > DV > DV GW > SETUP RF: XCODE (app/hs_xcode.h): exactly
      * HSX_XCODE_ON (0x5A) ON: network and RF calls of another voice codec
      * transcoded (D-STAR, P25, M17 to and from AMBE+2 and each other), and
      * so put on the air (only through tx_guard, TXG_SRC_HOTSPOT). Anything
@@ -710,7 +710,7 @@ struct settings {
      * never takes them from its copy, a settings copy loaded neither */
     uint32_t cp_crc;
     uint16_t cp_ch;
-    /* 930, 931 MENU > DIGITAL > TUNER (app/tuner.h): the antenna tuner's
+    /* 930, 931 MENU > TOOLS > TUNER (app/tuner.h): the antenna tuner's
      * type, exactly TUNER_SAVED_ATU10 (0xC5) the ATU-10, anything else OFF;
      * and the tune power, 0xE1..0xE3 1..3 W, anything else 2 W. 0, every
      * file before them and a reset: OFF, 2 W. They never key anything, and

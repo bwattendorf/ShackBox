@@ -34,7 +34,7 @@ nothing of F4JGF's `meshcore.c` was opened.
 
 1. Put MeshCore's companion firmware with Wi-Fi on the board, and set the board
    up with your network, as MeshCore describes.
-2. DIGITAL > MESHCORE > **SETUP** > **ADDRESS**: the board's address on your
+2. PACKET > MESHCORE > **SETUP** > **ADDRESS**: the board's address on your
    network, and its port if it is not 5000.
 3. **CONNECT**. **AUTO** connects by itself when the page opens (OFF by default).
 4. **TO** picks a channel or a person, **WRITE** sends. A touch on a message

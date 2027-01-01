@@ -1,4 +1,4 @@
-/* A code plug channel picked (MENU > DIGITAL > CODE PLUG, cp_ui.c;
+/* A code plug channel picked (MENU > DV > CODE PLUG, cp_ui.c;
  * docs/CODEPLUG.md "On a channel and off it", "How a channel sets each
  * mode"). The radio is on ONE channel or on the operator's own VFO.
  *

@@ -1,6 +1,6 @@
 # The hotspot, full function: plan and state (Bruce, 2026-12-21)
 
-The built-in hotspot (MENU > DV GW, docs/HOTSPOT.md) and Network Terminal
+The built-in hotspot (MENU > DV > DV GW, docs/HOTSPOT.md) and Network Terminal
 (TERM, docs/NET_TERMINAL.md) taken to full function: a handheld talks to
 the IC-705 on one simplex frequency, the IC-705 talks to a network over
 Wi-Fi, both ways, RF transmit included. This replaces the earlier "the RF
@@ -130,7 +130,7 @@ has been on the radio yet.
 - Memory: the hotspot's RF side and the task's own state (the DExtra
   stream, its status, its packet and datagram buffers, the DMR / YSF / M17
   link state, the jitter buffer, the heard list) are lent from the heap the
-  first time MENU > DV GW opens; `hotspot.c`, `hs_net.c`, `dextra.c`,
+  first time MENU > DV > DV GW opens; `hotspot.c`, `hs_net.c`, `dextra.c`,
   `dvstream.c` and `hs_frame.c` are now built -Os (network-paced, 50
   frames a second at most); the pages share one copy of the heard list.
 

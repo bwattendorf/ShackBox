@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > MORSE (morse_play.c, morse_card.c, morse_run.c) on
+/* MENU > CW > MORSE (morse_play.c, morse_card.c, morse_run.c) on
  * shackbox-modes' Morse trainer, its PC build (as test_acars_rx), with
  * the radio's side stood in for: the radio task's 2 ms ticks and 10 ms
  * polls, the GUI task's polls, the DSP playing what it is sent in time,

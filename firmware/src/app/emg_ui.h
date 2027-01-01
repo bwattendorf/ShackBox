@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > EMERGENCY (emg_ui.c): the radio as an ARES / go-kit
+/* MENU > FIELD > EMERGENCY (emg_ui.c): the radio as an ARES / go-kit
  * receiver, docs/EMERGENCY_MODE.md. Receive and logging only: nothing
  * here keys, asks for transmit or changes a transmit setting.
  *
@@ -25,7 +25,7 @@
 #include "lvgl.h"
 
 /* @by_key: opened by the quick presses (its CANCEL closes the menu, not
- * back to DIGITAL) */
+ * back to where it was opened from) */
 void emg_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*close)(void), int by_key);
 void emg_ui_update(void);               /* often, while it is open */
 void emg_ui_dial(int steps);            /* MULTI: the net picked */

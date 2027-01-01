@@ -1,4 +1,4 @@
-# MENU > DIGITAL > POTA (docs/POTA_SOTA.md) with the simulator's card
+# MENU > FIELD > POTA (docs/POTA_SOTA.md) with the simulator's card
 # (sim/card/IC-705/POTA: hand-written spot lists, a made-up PARKS.CSV,
 # N0CALL-style calls and made-up references). The contacts go to the card image in memory:
 #   src/build/sim/shackbox-sim -o OUT sim/scripts/pota.txt
@@ -9,7 +9,7 @@ wait 300
 ui touch 432 255 1200
 wait 3000
 
-# MENU > DIGITAL > POTA, by its name (ui open)
+# MENU > FIELD > POTA, by its name (ui open)
 ui open POTA
 wait 1000
 shot pota_1_activator.png
@@ -208,7 +208,7 @@ utc 2026-12-17 00:00:30
 wait 3000
 shot pota_11_next_utc_day.png
 
-# the way back: EXIT to the DIGITAL list, on POTA's row
+# the way back: EXIT to the FIELD folder, where POTA was opened from
 ui key EXIT
 wait 500
 shot pota_12_back_to_digital.png

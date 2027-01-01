@@ -26,9 +26,9 @@ the code that keys asks it, and that nothing else keys:
     (app/track_*) name no transmit entry point;
   - the repeater directory (app/rptdir_*) names no transmit entry point
     and tunes by radio_request() only (no shift, no tone);
-  - MENU > DIGITAL > WEATHER (apps/weather/wx*) names no transmit entry point and
+  - MENU > MAPS > WEATHER (apps/weather/wx*) names no transmit entry point and
     no network call: it reads the card's cache and fetches nothing;
-  - MENU > DIGITAL > POTA's activator library (shackbox_pota.h) is
+  - MENU > FIELD > POTA's activator library (shackbox_pota.h) is
     called from app/pota_card.c alone, which names no transmit, tuning,
     setting or network call (the log, the count, the park file only);
   - the one-tap presets (app/preset*, and app/cfg_file.* that reads their
@@ -49,7 +49,7 @@ the code that keys asks it, and that nothing else keys:
   - the receive-only ACARS app (apps/acars: the airband, where nothing
     may transmit) names no transmit entry point, and tunes by
     kit_rx_tune() only, as every page app (apps/pages.mk);
-  - MENU > DIGITAL > EMERGENCY (app/emg*, docs/EMERGENCY_MODE.md) is
+  - MENU > FIELD > EMERGENCY (app/emg*, docs/EMERGENCY_MODE.md) is
     receive and logging only: its files name no transmit entry point, the
     power cap or the transmit switch; it tunes by radio_request() only, in
     emg_ui.c tune() (a net) and emg_ui_closed() (the radio put back); the
@@ -69,10 +69,10 @@ the code that keys asks it, and that nothing else keys:
     receive path (RADIO_NXDN48), and only after its decoder and listener are
     started (so every keying is already refused); closing it puts the
     radio back before the listener is let go;
-  - MENU > DIGITAL > FIELD DAY (app/fd_net.*, app/fd_ui.*) and its UDP
+  - MENU > FIELD > FIELD DAY (app/fd_net.*, app/fd_ui.*) and its UDP
     broadcasts (wifi/udp_bcast.*) name no transmit entry point and never
     tune: they read the radio's frequency and mode to log them;
-  - MENU > MEMORY's CHIRP.CSV import and export (app/chirp_csv.c,
+  - MENU > RADIO > MEMORY's CHIRP.CSV import and export (app/chirp_csv.c,
     app/chirp_file.c, the page's CHIRP panel) never key, tune, or touch
     the transmit switch, the power cap, the band limits or the settings:
     an imported channel is only memory_put();
@@ -99,7 +99,7 @@ the code that keys asks it, and that nothing else keys:
     usb.c gives it an isochronous IN pipe only, never read; the
     descriptors' audio function has one endpoint, IN, and one terminal
     each way (the receiver in, USB streaming out to the PC);
-  - MENU > DIGITAL > CONTEST (app/contest*, docs/CONTEST.md) logs only:
+  - MENU > FIELD > CONTEST (app/contest*, docs/CONTEST.md) logs only:
     its sources name no transmit entry point (no keyer, no CW or voice
     memories), no setting but settings_get(), and never tune: the band
     and mode are read from the radio, not set;
@@ -139,20 +139,20 @@ the code that keys asks it, and that nothing else keys:
     mode's transmitter (listen_run() names no tx_start, tx_sample or
     play_tx_put, drops the transmit audio, and link_run() returns after
     it before any mode is chosen).
-  - MENU > DIGITAL > DR (app/dr*.c, docs/DR.md) keys nothing: its sources
+  - MENU > DV > DR (app/dr*.c, docs/DR.md) keys nothing: its sources
     name no transmit entry point and set no transmit setting; D-STAR is
     keyed by the PTT as before (tx_poll, tx_guard). The route it keeps goes
     into the header (modes/dstar.c dstar_tx_start, dr_fields), and a
     repeater route is refused before keying in D-STAR
     (menu_ui_tx_missing -> dr_ui_tx_missing -> dr_tx_block), after the
     Transmit OFF check.
-  - MENU > DIGITAL > KEYER (app/kmem*.c, docs/KEYER.md): the CW keyer's
+  - MENU > CW > CW MEM (app/kmem*.c, docs/KEYER.md): the CW keyer's
     memories. Only kmem_send() may ask for a transmission: Transmit OFF
     first, then by cw_key_send() once (CW's one way out, checked below:
     Transmit OFF first there too, radio_tx_ask(CW_KEY_ASK_S, TXG_SRC_CW)
     only) and nothing else; only kmem_send() calls cw_key_send(). The
     other keyer files name no transmit entry point.
-  - MENU > DIGITAL > TUNER (app/tuner*.c, docs/TUNER_ATU10.md): the carrier
+  - MENU > TOOLS > TUNER (app/tuner*.c, docs/TUNER_ATU10.md): the carrier
     is tuner_run.c's alone, behind the same lock; the page itself keys
     nothing: TUNER_BENCH_OPEN is 0, a constant of the build that no console
     command and no compiler option opens; its sources name no transmit entry
@@ -563,7 +563,7 @@ def main():
     ok("tx_enable_load(&s)" in strip_comments((root / "app/main.c").read_text()),
        "main.c: the saved Transmit and Max TX Power go to tx_guard at start")
 
-    # -- MENU > DIGITAL > POTA is receive and logging only: a touch on a
+    # -- MENU > FIELD > POTA is receive and logging only: a touch on a
     # spot tunes by radio_request() and nothing in its files keys (phase 1;
     # docs/POTA_SOTA.md). Its files must be there, so the check cannot pass
     # by their being gone.
@@ -594,7 +594,7 @@ def main():
        "pota_ui.c: tunes only on a spot's touch (pota_tune_to, once)")
     ok(not re.search(r"\btx_guard\w*|radio_tx_\w+", body(pu, "their_done") + body(pu, "draw_parks")),
        "pota_ui.c: park to park and the park names name no transmit path")
-    # -- receive-only pages: MENU > DIGITAL > FOX (the hound's side) names
+    # -- receive-only pages: MENU > FIELD > FOX (the hound's side) names
     # no transmit entry point at all: no identifier with "tx" or "ptt" in
     # it (radio_tx_ask, radio_want_tx, tx_guard_*, play_tx_*, ft8_tx_*,
     # the PTT), and no T/R line or RF DAC
@@ -738,7 +738,7 @@ def main():
         ok(not re.search(r"\bsettings_(put|store|set|save)\w*\s*\(|\b\w*(power|transmit)\w*\s*=", s2, flags=re.I),
            "%s writes a setting, the power or the transmit switch" % name)
 
-    # -- MENU > DIGITAL > WEATHER (apps/weather/wx*): no network call of its own (the
+    # -- MENU > MAPS > WEATHER (apps/weather/wx*): no network call of its own (the
     # fetch is apps/weather/wx_fetch.c, over tcp_stream), no answer fed to the
     # library here, and no card write but its own cache record: since #103
     # (2026-12-23) wx_ui.c hands WEATHER.BIN to cfg_file_write, that file
@@ -915,7 +915,7 @@ def main():
         ok(not re.search(r"\bradio_tx\s*\.\s*on\s*=[^=]", s), "%s writes radio_tx.on" % name)
         ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on)\s*\(", s), "%s keys or drives the transmitter" % name)
 
-    # -- MENU > DIGITAL > MORSE (app/morse_*, docs/MORSE.md): the Morse
+    # -- MENU > CW > MORSE (app/morse_*, docs/MORSE.md): the Morse
     # trainer plays to the speaker only, through the replay's line
     # (radio_replay_audio, play_audio_*), and NEVER keys: its files name no
     # keying entry point, no transmit audio and nothing with "tx" or "ptt"
@@ -989,7 +989,7 @@ def main():
     ok("radio_request(hz, a.offer.mode)" in body(au, "qsy"), "aprs_ui.c qsy(): tunes by radio_request()")
     ok("qsy()" in body(au, "on_tune") and "qsy()" not in body(au, "notices"),
        "aprs_ui.c: QSY only on a touch (on_tune), never as a notice comes")
-    # -- MENU > DIGITAL > FIELD DAY logs, never tunes: no radio_request,
+    # -- MENU > FIELD > FIELD DAY logs, never tunes: no radio_request,
     # radio_set, radio_tune or a write to radio_want_* in its files
     for name in ("app/fd_net.c", "app/fd_ui.c", "wifi/udp_bcast.c"):
         p = root / name
@@ -1103,7 +1103,7 @@ def main():
     ok("kit_rx_tune(KIT_RX_MAIN, hz, KIT_AM)" in body(acars_ui, "tune"), "acars_ui.c tune(): AM by kit_rx_tune() only")
     ok(not re.search(r"\bradio_\w+\s*\(", acars_ui), "acars_ui.c tunes by the kit only")
 
-    # -- MENU > DIGITAL > EMERGENCY: receive and logging only. As FOX and
+    # -- MENU > FIELD > EMERGENCY: receive and logging only. As FOX and
     # ACARS, its files name no identifier with "tx" or "ptt" in it, no T/R
     # line, RF DAC, power cap or transmit switch, and change no setting;
     # it tunes only by radio_request(): a net in tune(), the radio as it
@@ -1135,7 +1135,7 @@ def main():
        and not re.search(r"radio_tx_ask|radio_want_tx|tx_guard|tx_enable|rf_dac|tx_on", m.group(1)),
        "menu: F_EMG_KEY only sets the Emergency Key")
 
-    # -- MENU > DIGITAL > SAT (docs/SAT.md) is receive only: no uplink, no
+    # -- MENU > FIELD > SAT (docs/SAT.md) is receive only: no uplink, no
     # split, no PTT. Its sources name no transmit entry point (an
     # identifier with a "tx..." or "ptt" word in it: the sat task's "ctx"
     # and the files' "TXT" are not), no T/R line or RF DAC, no
@@ -1362,7 +1362,7 @@ def main():
     ok(not re.search(r"radio_tx_ask|radio_want_tx|tx_guard|tx_enable|rf_dac|tx_on|radio_request", text),
        "menu: F_USB_AUDIO only sets the value")
 
-    # -- MENU > DIGITAL > CONTEST (docs/CONTEST.md) logs, and only logs: no
+    # -- MENU > FIELD > CONTEST (docs/CONTEST.md) logs, and only logs: no
     # keyer, no CW or voice memories, no PTT. Its sources name no transmit
     # entry point (transmit_word, as SAT's), no T/R line or RF DAC, change
     # no setting (settings_get() alone, for the call), and never tune or
@@ -1849,7 +1849,7 @@ def main():
        re.search(r"bt\.link_events\+\+;\s*bt\.links\+\+;\s*bt\.ptt = 0;", bth) is not None,
        "bt.c handle(): each connect told (07, 16, a first 1E) counted")
 
-    # -- Scout (MENU > DIGITAL > SCOUT) is receive only: its sources name no
+    # -- Scout (MENU > MAPS > SCOUT) is receive only: its sources name no
     # transmit entry point, nor the FT8 transmitter or its lock
     scout = [p for p in files if p.name.startswith("scout") and p.parent.name == "app"]
     ok(len(scout) == 3, "Scout's three sources found (scout.c, scout_run.c, scout_ui.c): %d" % len(scout))
@@ -2010,7 +2010,7 @@ def main():
     ok(re.search(r"dv\s*=\s*mode\s*>=\s*RX_DSTAR\s*&&\s*mode\s*<=\s*RX_NXDN96\s*;", dsp_tx) is not None,
        "dsp/tx.c: the digital modes' transmitter for their codes alone (not DSB's or ISB's)")
 
-    # -- CHIRP.CSV (MENU > MEMORY): import and export touch no transmit path
+    # -- CHIRP.CSV (MENU > RADIO > MEMORY): import and export touch no transmit path
     #    and no setting; an imported channel goes in by memory_put() only
     tx_words = (r"radio_tx_ask|radio_want_tx|tx_guard\w*|tx_enable\w*|\brf_\w+\(|\btx_on\b|"
                 r"radio_request|radio_want_hz|radio_want_mode|\bsettings_\w+\(|\bpower_\w+\(|"
@@ -2747,7 +2747,7 @@ def main():
     ok(0 <= i_nt < i_l and re.search(r"if\s*\(!transmitting\s*&&\s*nt_voc_run\(\)\)\s*\{[^}]*"
                                      r"ring_mic\.rd\s*=\s*ring_mic\.wr\s*;[^}]*\breturn\s*;\s*\}", lk) is not None,
        "link_run(): Network Terminal talking, back before any mode, the transmit audio dropped")
-    # -- MENU > DIGITAL > DR: no keying of its own; the route only fills the
+    # -- MENU > DV > DR: no keying of its own; the route only fills the
     # header, and a repeater route is refused before keying (the radio has
     # no duplex transmit: dr.h dr_tx_block)
     entry = (r"\b(radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|tx_guard_set_\w+|"
@@ -3135,7 +3135,7 @@ def main():
         hit = re.search(entry, s2)
         ok(q.exists() and hit is None, "%s names a transmit entry point (%s)" % (name, hit.group(0) if hit else ""))
 
-    # -- MENU > DIGITAL > TUNER: locked, and no way out at all
+    # -- MENU > TOOLS > TUNER: locked, and no way out at all
     entry = (r"\b(radio_tx_ask\w*|radio_want_tx\w*|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|tx_guard_set_\w+|"
              r"tx_guard_clear|tx_guard_operator|tx_guard_sweep_\w+|tx_guard_test_fpga_allow|tx_enable_\w+|"
              r"radio_tx_hold|radio_tx_end|radio_tx_digital|radio_tx_audio_\w+|radio_request\w*|rf_dac|rf_frame|"
@@ -3187,7 +3187,7 @@ def main():
     ok(re.search(r"asked_src == TXG_SRC_TUNE && !by_ptt &&\s*radio\.mode != RADIO_CW && radio\.mode != RADIO_CWR\)\s*\{\s*why = TXG_NO_MODE;", radio) is not None,
        "tx_poll(): a tuner's carrier in CW or CW-R only")
 
-    # -- MENU > DIGITAL > KEYER: one way out, kmem_send(), through tx_guard
+    # -- MENU > CW > CW MEM: one way out, kmem_send(), through tx_guard
     entry = (r"\b(radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|tx_guard_set_\w+|"
              r"tx_guard_clear|tx_guard_test_fpga_allow|tx_enable_\w+|radio_tx_hold|radio_tx_end|radio_tx_digital|"
              r"radio_tx_audio_\w+|rf_dac|rf_frame|pin_set|tx_on|radio_tx_force_off|cw_key(?!_busy\b)\w*|sbx_cw_\w+)\b")

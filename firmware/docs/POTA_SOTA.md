@@ -1,4 +1,4 @@
-# POTA / SOTA (MENU > DIGITAL > POTA)
+# POTA / SOTA (MENU > FIELD > POTA)
 
 Parks on the Air and Summits on the Air, both sides of the contact, on one
 page. **Phase 1: receive and logging only.** Nothing on the page transmits,
@@ -200,7 +200,7 @@ team's approval (below).
   `pota_tune_to` tunes by `radio_request()`; the library is called from
   `pota_card.c` alone, which names no transmit, tuning, setting or network
   call.
-- `src/tests/test_menu_nav.c`: the DIGITAL row, the way back, the name.
+- `src/tests/test_menu_nav.c`: its tile, the way back, the name.
 - `tools/test_release.py`, `tools/test_shackbox_setup.py`: the folder is
   private.
 - Simulator: `sim/scripts/pota.txt`, with a made-up `PARKS.CSV` (park to

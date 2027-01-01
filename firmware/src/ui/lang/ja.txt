@@ -1174,7 +1174,7 @@ SCAN_RESUME=再開
 SCAN_ON_ON_AGAIN_2=ON: 信号の2秒後に再開\nOFF: 信号でスキャン終了
 SCAN_NO_RANGE_HERE=ここに範囲なし
 SCAN_CHANNEL=%d ch%.0s
-SCAN_NO_CHANNELS_MENU_MEMORY=chなし: メニュー > メモリー、書込
+SCAN_NO_CHANNELS_MENU_MEMORY=chなし: 無線機 > メモリー
 SCAN_OFF=OFF
 SCAN_ON=ON
 
@@ -1487,7 +1487,7 @@ REPLY_VIA=経由
 REPLY_NO_CALL_SET_SET=コール未設定 (設定 > 自局): 自局宛ては判別不可
 REPLY_CALLS_TO_IN_THE=受信履歴の %s 宛て: まだなし
 REPLY_CALLS_TO_IN_THE_2=受信履歴の %s 宛て: %d
-REPLY_AND_MORE_MENU_CD=ほか %d 件 (メニュー > CD)
+REPLY_AND_MORE_MENU_CD=ほか %d 件 (メニュー > DV > CD)
 
 # src/app/dvmode_ui.c
 DVM_COLOUR_CODE=カラーコード
@@ -2560,7 +2560,7 @@ CONTEST_BONUS_FD=ボーナス点はフィールドデーのみ
 CONTEST_BONUS_SET=ボーナス %u 件、%u 点
 CONTEST_BONUS_BAD=ボーナス %u 件、%d 件は不明
 
-# src/app/emg.c, emg_ui.c: MENU > DIGITAL > EMERGENCY (receive and logging only)
+# src/app/emg.c, emg_ui.c: MENU > FIELD > EMERGENCY (receive and logging only)
 EMG_E_NO_HEADER=見出し行がありません
 EMG_E_BAD_HEADER=見出しが name,freq_hz,mode,tone,offset_hz,schedule ではありません
 EMG_E_LINE_TOO_LONG=行が長すぎます (最大160)
@@ -2748,7 +2748,7 @@ VMEM_SRC_MIC=マイク
 VMEM_SRC_RX=受信
 VMEM_RECORDING_MIC=マイクを %d に録音中: %s (最大 %d 秒)
 VMEM_SEND_RX_CLIP=送信: 受信音声は送信しません (97.113)。自分のマイク録音のみ送信できます
-# MENU > DIGITAL > DR (app/dr_ui.c)
+# MENU > DV > DR (app/dr_ui.c)
 DR_CQ=CQ
 DR_GW_CQ=GW CQ
 DR_CALL=局
@@ -2765,7 +2765,7 @@ DR_DIRECT_ROW=DIRECT (シンプレックス)
 DR_NOT_A_ROUTE=D-STARの規則で使えない経路です
 DR_CANNOT_TUNE=%s はここで受信できません
 DR_NEEDS_REPEATER=このTOにはレピーターのFROMが必要: 選んで使用
-DR_TO_SET=TOを設定しました (MENU > CS に表示)
+DR_TO_SET=TOを設定しました (MENU > DV > CS に表示)
 DR_PICK_FAR=GW CQ: 先にリストで相手のレピーターを選択
 DR_TYPE_CALL=コールサイン (TO)
 DR_TYPE_REFLECTOR=リフレクター + モジュール (REF001C)
@@ -2787,7 +2787,7 @@ DR_HEARD_NONE=受信  D-STARの呼び出しはまだありません
 MENU_DR=DR
 NAV_DIGI_DR=DR
 NAV_DIGI_DR_D_STAR_FROM_TO_ROUTES=D-STAR DR: FROM/TO レピーター経路
-# MENU > DIGITAL > KEYER (app/kmem_ui.c)
+# MENU > CW > CW MEM (app/kmem_ui.c)
 KMEM_EMPTY_FIELD=必要な欄が空です (CALL、または SET > My Station)
 KMEM_NOT_SENDABLE=CWで送れない文字があります
 KMEM_BAD_MEMORY=キーヤーが作れないメモリーです
@@ -3083,7 +3083,7 @@ APPS_REFUSED=使用不可: %s
 APPS_TX=送信あり (ベンチ確認までロック)
 APPS_BY=作者 %s
 APPS_MADE_BY=作者: %s。ShackBox のアプリではありません。
-# src/apps/morse/morse_ui.c, morse_run.c, morse_play.c: MENU > DIGITAL > MORSE
+# src/apps/morse/morse_ui.c, morse_run.c, morse_play.c: MENU > CW > MORSE
 MORSE_TAB_GEN=GEN
 MORSE_TAB_ECHO=ECHO
 MORSE_TAB_KOCH=KOCH
@@ -3163,7 +3163,7 @@ MORSE_ON=ON
 MORSE_OFF=OFF
 MORSE_UNTIL_RIGHT=正解まで
 
-# MENU > DIGITAL > PRESETS (docs/PRESETS.md)
+# MENU > RADIO > PRESETS (docs/PRESETS.md)
 PRESET_NOTE=タッチでプリセットの周波数・モード・フィルタに合わせ、そのページを開きます。プリセットは送信しません。
 PRESET_TUNE_KEY=同調
 PRESET_RELOAD=再読込
@@ -3236,7 +3236,7 @@ PRESET_BAD=保存しません: %s
 PRESET_ADDED_NEAR=近隣レピータ %d 件を追加
 PRESET_NO_NEAR=レピータなし: 先に RPT DIR で検索してください
 
-# MENU > DIGITAL > WEATHER (docs/WEATHER.md)
+# MENU > MAPS > WEATHER (docs/WEATHER.md)
 WX_TEMP=気温
 WX_WIND=風速
 WX_PRESS=気圧
@@ -4110,7 +4110,7 @@ MSG_MORE=%d-%d / %d
 NAV_DIGI_NETS=NETS
 NAV_DIGI_NETS_WHAT=開催中と次のネット、タッチで同調 (受信のみ)
 
-# MENU > DIGITAL > NETS (apps/nets): ネットファインダーとカレンダー、受信のみ
+# MENU > FIELD > NETS (apps/nets): ネットファインダーとカレンダー、受信のみ
 NETS_ON_NOW=開催中
 NETS_NEXT=次
 NETS_ALL_NETS=全ネット
@@ -4185,7 +4185,7 @@ MENU_SELCAL=SELCAL
 NAV_DIGI_SELCAL=SELCAL
 NAV_DIGI_SELCAL_WHAT=航空の SELCAL アラート (カードのアプリ); 受信のみ
 
-# src/app/cp_ui.c: MENU > DIGITAL > CODE PLUG (cp_ui.h)
+# src/app/cp_ui.c: MENU > DV > CODE PLUG (cp_ui.h)
 CP_ZONES=ゾーン
 CP_SITE=サイト
 CP_CALL=コール
@@ -4521,7 +4521,7 @@ LOGSEND_WHY_LOCS_FULL=場所は8件までです。既にある名前を使って
 LOGSEND_WHY_LOC_BAD=正しい値ではありません。元のままです。
 LOGSEND_WHY_NO_FIX=GPSの位置がまだありません。
 
-# src/app/tuner_ui.c: MENU > DIGITAL > TUNER
+# src/app/tuner_ui.c: MENU > TOOLS > TUNER
 NAV_DIGI_TUNER=TUNER
 NAV_DIGI_TUNER_WHAT=アンテナチューナー (ATU-10); 送信ロック中
 MENU_TUNER=アンテナチューナー

@@ -6,7 +6,7 @@
  * Receive only: nothing here sends or keys, of any kind; the dial is
  * the operator's. The receive audio is the kit's feed (rx_feed.h), the
  * receiver runs on the app's own task in 62 KB the app lends it. Started
- * from MENU 2 > DIGITAL > APPS (the card's app list); EXIT comes back. */
+ * from MENU > TOOLS > APPS (the card's app list); EXIT comes back. */
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"

@@ -51,7 +51,7 @@ pos 30.0 -40.0
 wait 1500
 shot tz_05_auto_sea.png
 
-# the CLOCK page (MENU 2 > DIGITAL, the row above DMM), back in Boston
+# the CLOCK page (MENU > MAPS), back in Boston
 pos 42.3601 -71.0589
 ui key EXIT
 wait 300
@@ -59,7 +59,7 @@ ui key EXIT
 wait 300
 ui key EXIT
 wait 500
-# CLOCK (MENU > DIGITAL > CLOCK, by its name)
+# CLOCK (MENU > MAPS > CLOCK, by its name)
 ui open CLOCK
 wait 2000
 shot tz_06_clock_auto.png

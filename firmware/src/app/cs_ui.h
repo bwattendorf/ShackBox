@@ -1,4 +1,4 @@
-/* MENU > CS (cs_ui.c): D-STAR's call signs for a call, as stock's CS
+/* MENU > DV > CS (cs_ui.c): D-STAR's call signs for a call, as stock's CS
  * screen: UR (who for: CQCQCQ, a station, a repeater command), R1 (the
  * access repeater and its module), R2 (its gateway), MY and its note.
  * Each EDIT opens a keyboard of capitals, digits, space and '/'; what is

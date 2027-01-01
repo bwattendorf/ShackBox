@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MENU > DIGITAL > APPS shows every app it can list, each whole on the screen:
+"""MENU > TOOLS > APPS shows every app it can list, each whole on the screen:
 on one of its pages, a key and the MULTI knob between them.
 
 It had six rows, the sixth half below the screen, and dropped the seventh

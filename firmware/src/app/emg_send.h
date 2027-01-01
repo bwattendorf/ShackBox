@@ -1,7 +1,7 @@
 /* EMERGENCY page, the sending pieces, BUILT CLOSED (RC1 job 08).
  *
  * Bruce (CLAUDE.md, 2026-12-24): "The EMERGENCY page and the SWR sweep wait
- * for Bruce's own yes (safety)." So MENU > DIGITAL > EMERGENCY stays receive
+ * for Bruce's own yes (safety)." So MENU > FIELD > EMERGENCY stays receive
  * and logging only for this release (app/emg*, docs/EMERGENCY_MODE.md, and
  * tools/test_tx_paths.py holds those files to no transmit word at all).
  *

@@ -655,7 +655,7 @@ static int noise(int n)
     return (int)(rng >> 16) % n;
 }
 
-/* a hidden transmitter for MENU > DIGITAL > FOX (the script's "fox"):
+/* a hidden transmitter for MENU > FIELD > FOX (the script's "fox"):
  * heard within 5 kHz of where the radio was tuned when it was put, its
  * strength by the GPS's distance from it (the inverse square: S9+40 at
  * 10 m, 20 dB less a decade), less 20 dB with ATT and the RF gain's cut,

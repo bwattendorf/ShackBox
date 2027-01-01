@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > PACKET: see packet_ui.h. Receive only. */
+/* MENU > PACKET > MONITOR: see packet_ui.h. Receive only. */
 #include <string.h>
 #include "packet_rx.h"
 #include "packet_ui.h"

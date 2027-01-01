@@ -1,4 +1,4 @@
-/* The hotspot's settings, as MENU > DV GW > SETUP edits them (hs_set.c):
+/* The hotspot's settings, as MENU > DV > DV GW > SETUP edits them (hs_set.c):
  * each field from the text typed, checked, into struct settings' hsx_*
  * bytes. Pure (no RTOS): tests/test_hs_set.c. The password is taken, never
  * given back: hs_set_text shows it as stars. */
@@ -71,7 +71,7 @@ int hs_set_cycles(int f);
  * known), HSN_DMR, HSN_YSF, HSN_M17, HSN_P25 or HSN_NXDN */
 int hs_set_net(const struct settings *s);
 
-/* MENU > DV GW's keys REFL, MOD and HOST: what each does on the network @net
+/* MENU > DV > DV GW's keys REFL, MOD and HOST: what each does on the network @net
  * (issue #105: they always opened D-STAR's fields). Only what the network
  * keeps is opened; a key it has nothing for says so. None of them links,
  * unlinks or changes RF TX. */

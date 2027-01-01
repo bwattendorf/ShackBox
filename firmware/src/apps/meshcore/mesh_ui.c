@@ -1,4 +1,4 @@
-/* DIGITAL > MESHCORE: see mesh_ui.h */
+/* PACKET > MESHCORE: see mesh_ui.h */
 #include "FreeRTOS.h"
 #include "task.h"
 #include "cfg_file.h"

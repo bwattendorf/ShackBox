@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > DMM: the bridge's answer line and DMM.TXT (dmm_line.c),
+/* MENU > TOOLS > DMM: the bridge's answer line and DMM.TXT (dmm_line.c),
  * apart from the network and LVGL so the host tests check them
  * (tests/test_dmm_line.c).
  *

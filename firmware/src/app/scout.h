@@ -1,4 +1,4 @@
-/* Scout (MENU > DIGITAL > SCOUT): a receive-only band watch. The receiver
+/* Scout (MENU > MAPS > SCOUT): a receive-only band watch. The receiver
  * hops FT8's dial frequencies band by band (ft8_dials(0): one receiver, so
  * one band at a time), stays a few 15 s slots on each, and what the FT8
  * receiver decodes there is put on the CLOCK page's map by the sender's
@@ -48,7 +48,7 @@ enum {
     SCOUT_OK = 0,
     SCOUT_E_RUNNING = -1,               /* already running */
     SCOUT_E_NO_BANDS = -2,              /* every band unticked */
-    SCOUT_E_HOTSPOT = -3,               /* the D-STAR hotspot is linked (MENU > DV GW) */
+    SCOUT_E_HOTSPOT = -3,               /* the D-STAR hotspot is linked (MENU > DV > DV GW) */
 };
 
 /* why the last scan ended */

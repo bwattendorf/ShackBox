@@ -9,7 +9,7 @@ An app has the radio and the RAM to itself (docs/APPS.md).
 ## Starting it and going back
 
 1. `build.py` puts `IC-705/APPS/FREEDV.BIN` on the card with the rest.
-2. Open MENU > DIGITAL > APPS in ShackBox and touch **FreeDV**. The radio
+2. Open MENU > TOOLS > APPS in ShackBox and touch **FreeDV**. The radio
    restarts into the app on the band and frequency ShackBox was on, in
    FreeDV, with the sub-mode last chosen (700D the first time).
 3. The page shows the sub-mode, RX or TX, the frequency, SYNC, SNR, the
@@ -25,7 +25,7 @@ An app has the radio and the RAM to itself (docs/APPS.md).
 
 In `APP.BIN` itself FreeDV is not in the mode list, the FIL popup or
 `voc fdv`, and `voc` says "FreeDV: not in this build (FREEDV.BIN, MENU >
-DIGITAL > APPS)". `make FREEDV=1` still builds it into `APP.BIN` for
+TOOLS > APPS)". `make FREEDV=1` still builds it into `APP.BIN` for
 work at the desk. That `APP.BIN` is not a release build and is checked
 for RAM like any other.
 

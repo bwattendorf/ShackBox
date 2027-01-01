@@ -1,4 +1,4 @@
-/* WEATHER.BIN: MENU > DIGITAL > WEATHER, ShackBox's page (wx_ui.c) as a card
+/* WEATHER.BIN: MENU > MAPS > WEATHER, ShackBox's page (wx_ui.c) as a card
  * app on the kit's page (apps/kit/kit_page.h, docs/APP_PLATFORM.md): the
  * weather and space weather over the kit's Wi-Fi (kit_wifi.h), kept in
  * ShackBox's \SHACKBOX\CONFIG\WEATHER.BIN. Wi-Fi and the screen only: it

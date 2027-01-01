@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > DX CLUSTER (dxc_ui.c, dxc_net.h): DX spots from a
+/* MENU > MAPS > DX CLUSTER (dxc_ui.c, dxc_net.h): DX spots from a
  * telnet cluster over Wi-Fi, newest first, with the band/mode/continent
  * filters and the solar indices. OFF by default: nothing connects until
  * the operator types a server in SETUP and presses CONNECT, and the page

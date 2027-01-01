@@ -319,11 +319,11 @@ hook (step 8) blinks why it did not start the card.
    `python3 tools/eeprom_backup.py --tcp ic705.local --password PW` (PW: your `CONSOLE_PASSWORD`). It needs pyserial
    for USB (`pip install pyserial`).
 
-![SET, on page 2 of the ShackBox MENU](images/menu-page2.png)
+![SET, the last tile of the ShackBox MENU](images/menu-folders.png)
 
 ## 5. Set up
 
-All on the radio: MENU, then SET (page 2 of the MENU).
+All on the radio: MENU, then SET (MENU's last tile).
 
 - **Time offset:** SET > Time Set. Set your UTC offset (quarter-hour
   steps), and the date and time if there is no GPS fix. Daylight saving is

@@ -969,7 +969,7 @@ static void mode_chosen(int tile)
 /* the MODE popup: its tiles in mode_tiles order (not the enum's), each
  * enabled only where the radio can do it now. FreeDV is a tile only in a
  * build with its modem (SBX_FREEDV); else it is an app, FREEDV.BIN (MENU >
- * DIGITAL > APPS), and mode_tiles leaves it out. */
+ * TOOLS > APPS), and mode_tiles leaves it out. */
 static void open_mode_popup(void)
 {
     for (int i = 0; i < MODE_SCREEN; i++) {

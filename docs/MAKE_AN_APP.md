@@ -87,7 +87,7 @@ card's own place:
 | Linux | `python3 sdk.py copy MYAPP /media/you/CARD` |
 
 Eject the card, put it back and start ShackBox. Set **Transmit to OFF**. Then
-MENU > DIGITAL > APPS, touch your app, and START. The page says "by" and your
+MENU > TOOLS > APPS, touch your app, and START. The page says "by" and your
 name, and "Not a ShackBox app". EXIT brings ShackBox back.
 
 If the radio does not come back, hold POWER to switch it off, and start again.

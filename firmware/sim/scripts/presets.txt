@@ -1,10 +1,10 @@
-# MENU > DIGITAL > PRESETS (docs/PRESETS.md) with the simulator's card
+# MENU > RADIO > PRESETS (docs/PRESETS.md) with the simulator's card
 # (sim/card/SHACKBOX/CONFIG/PRESETS.TXT: made-up presets, one line refused
 # for its tx= key) and the simulator's stand-in for the library's presets
 # (src/sim/fake_presets.c). Nothing keys: a preset only tunes and opens a page.
 #   src/build/sim/shackbox-sim -o OUT sim/scripts/presets.txt
 radio 7074000 USB
-ui open DIGITAL_4
+ui open MENU_RADIO
 wait 300
 shot presets_0_tile.png
 ui open PRESETS

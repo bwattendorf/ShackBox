@@ -1,4 +1,4 @@
-/* The OLIVIA page (olivia_ui.c), for MENU's DIGITAL list. While it is open
+/* The OLIVIA page (olivia_ui.c), a tile of MENU > DIGITAL. While it is open
  * the ft8 task runs Olivia's receiver (olivia_rx.h) in the receivers'
  * work area (FT8 receive gives way until it closes) and the text it reads
  * runs in the box, newest at the bottom. Keys: MODE (8/250, 8/500,

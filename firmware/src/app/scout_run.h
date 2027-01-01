@@ -5,7 +5,7 @@
  * slots, and hands each decode to scout_heard. Receive only.
  *
  * One receiver, so one user at a time:
- *   - the D-STAR hotspot (MENU > DV GW): Scout does not start while it is
+ *   - the D-STAR hotspot (MENU > DV > DV GW): Scout does not start while it is
  *     linked, and LINK is refused while Scout runs (hotspot.c);
  *   - the FT8 and WSPR pages: opening either stops Scout (menu_ui.c), the
  *     frequency and mode given back first, and a note says so;

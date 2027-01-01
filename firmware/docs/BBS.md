@@ -1,4 +1,4 @@
-# The packet BBS and the packet link (MENU > DIGITAL > BBS)
+# The packet BBS and the packet link (MENU > PACKET > BBS)
 
 NOT BENCH-TESTED. Since 2026-12-25 (Bruce) it is no longer locked: it keys
 when Transmit is ON and AUTO or CONN is used (both are OFF at every
@@ -219,7 +219,7 @@ On the bench, never on an antenna:
    program) on 145.010 MHz FM (or another 2 m data frequency inside the
    segments), set to 1200 baud. The SDR or a service monitor on the
    frequency.
-2. MENU > DIGITAL > BBS open.
+2. MENU > PACKET > BBS open.
 3. **Deviation**: with the service monitor, the AFSK's peak deviation
    2.5-3.5 kHz (3 kHz set); the spectrum inside the FM channel.
 4. **A connection by the second TNC**: AUTO ON; from the second TNC

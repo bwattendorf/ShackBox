@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > MORSE NEVER KEYS THE RADIO: every view of the page
+/* MENU > CW > MORSE NEVER KEYS THE RADIO: every view of the page
  * (GEN with each kind, ECHO, KOCH, GAME, BOOK, SET) opened, started and
  * run with the touch keys and the KEY jack's paddle worked the whole
  * time, with transmit allowed (SET > Function > Transmit ON, the worst

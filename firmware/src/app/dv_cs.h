@@ -1,4 +1,4 @@
-/* D-STAR's call signs (dv_cs.c): the rules of MENU > CS's fields, with no
+/* D-STAR's call signs (dv_cs.c): the rules of MENU > DV > CS's fields, with no
  * settings, card or screen here, so the host tests run it
  * (tests/test_dv_cs.c).
  *
@@ -81,7 +81,7 @@ const char *dv_cs_ur_kind_name(int kind);       /* "CQ", "Link", ... */
  * one or else @ft8_call when it is a MY call (8 or fewer), else "" (none:
  * nothing could be sent). Each out DV_CS_LEN + 1 (@note DV_CS_NOTE_LEN +
  * 1) bytes, space padded; @my "" when there is none. Only the values:
- * nothing here, or in MENU > CS, transmits. */
+ * nothing here, or in MENU > DV > CS, transmits. */
 struct dv_cs_header {
     char ur[DV_CS_LEN + 1], r1[DV_CS_LEN + 1], r2[DV_CS_LEN + 1], my[DV_CS_LEN + 1];
     char note[DV_CS_NOTE_LEN + 1];

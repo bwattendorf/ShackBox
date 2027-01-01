@@ -1,9 +1,9 @@
-/* MENU > DIGITAL > WINLINK (wl_ui.c, wl_run.h, docs/WINLINK.md): Winlink
+/* MENU > PACKET > WINLINK (wl_ui.c, wl_run.h, docs/WINLINK.md): Winlink
  * mail.
  *
  * The list: BOX steps INBOX, OUTBOX, SENT; a row opens the message (READ:
  * DELETE; an inbox reply to the gateway list's request: LIST, its gateways
- * into MENU > DIGITAL > WL GATEWAYS). NEW writes one: TO, SUBJ and TEXT
+ * into MENU > PACKET > WL GW). NEW writes one: TO, SUBJ and TEXT
  * open the keyboard, SEND puts it in the outbox (the GPS's time needed),
  * REQ puts the gateway list's request there instead.
  *

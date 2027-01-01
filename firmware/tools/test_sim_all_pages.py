@@ -206,7 +206,7 @@ def run(sim, out, script_text, tag):
 
 
 def answers(stderr):
-    """the console's `ui page` answers, in order: "MENU 1", "none", "SET, popup" ..."""
+    """the console's `ui page` answers, in order: "MENU", "none", "SET, popup" ..."""
     return [m.group(1) for m in re.finditer(r"^page (.+)$", stderr, re.M)]
 
 

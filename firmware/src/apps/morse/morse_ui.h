@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > MORSE (morse_ui.c, docs/MORSE.md): the Morse trainer
+/* MENU > CW > MORSE (morse_ui.c, docs/MORSE.md): the Morse trainer
  * and its game, the screen over morse_run.h. Sound on the speaker only
  * (the side tone); it NEVER keys the radio: while the page is open the
  * KEY jack's paddle is the trainer's, not the keyer's (morse_play.h).

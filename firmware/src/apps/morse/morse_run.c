@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > MORSE's workings: see morse_run.h. NEVER TRANSMITS:
+/* MENU > CW > MORSE's workings: see morse_run.h. NEVER TRANSMITS:
  * sound through morse_play.h (the speaker's side tone) only; nothing here
  * names a transmit entry point (tools/test_tx_paths.py checks). */
 #include "FreeRTOS.h"

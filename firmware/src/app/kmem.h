@@ -1,4 +1,4 @@
-/* CW keyer memories (kmem.c), MENU > DIGITAL > KEYER (kmem_ui.c), and a
+/* CW keyer memories (kmem.c), MENU > CW > CW MEM (kmem_ui.c), and a
  * small C API for other pages (the contest page later): the eight
  * templates of the library (shackbox_kmem.h, sbx_kmem_*: {MYCALL} {CALL}
  * {RST} {NR} {EXCH} {NAME} {CLASS} {SECT} {GRID}, cut numbers) kept in

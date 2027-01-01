@@ -32,7 +32,7 @@
  *   M17  M17 specification (m17project.org): the CAN, 4 bits, 0..15; the
  *        destination, a callsign of up to 9 characters (A-Z 0-9 - / .),
  *        base-40 coded, or ALL (the broadcast address).
- * D-STAR's route (UR, RPT1, RPT2) is MENU > CS's and DR's (app/dv_cs.h,
+ * D-STAR's route (UR, RPT1, RPT2) is MENU > DV > CS's and DR's (app/dv_cs.h,
  * app/dr.h), checked before keying there; nothing of D-STAR is here. */
 #ifndef DV_TX_H
 #define DV_TX_H

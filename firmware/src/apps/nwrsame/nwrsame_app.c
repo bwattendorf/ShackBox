@@ -8,7 +8,7 @@
  * Receive only: no gen_tx, no app_tx, no keying of any kind; TUNE only
  * moves the main receiver. The receive audio is the kit's feed
  * (rx_feed.h), 12 kHz; the receiver runs on the app's own task. Started
- * from MENU 2 > DIGITAL > APPS (the card's app list) or its DIGITAL tile;
+ * from MENU > TOOLS > APPS (the card's app list) or its tile in LISTEN;
  * EXIT comes back to ShackBox. */
 #include "FreeRTOS.h"
 #include "task.h"

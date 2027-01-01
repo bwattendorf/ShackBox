@@ -28,7 +28,7 @@
 #define SDP_APPS_DIR    "APPS"          /* the apps BOOT.BIN starts for ShackBox (lib/app_image.h, docs/APPS.md), read only */
 #define SDP_APP_HAMCLOCK "HAMCLOCK.BIN" /* APPS\HAMCLOCK.BIN: the HamClock app (apps/hamclock) */
 #define SDP_APP_MAP     "MAP.BIN"       /* APPS\MAP.BIN: the offline street map app (apps/map) */
-#define SDP_APP_JS8     "JS8.BIN"       /* APPS\JS8.BIN: the JS8 app (apps/js8), MENU 2 > DIGITAL > JS8 */
+#define SDP_APP_JS8     "JS8.BIN"       /* APPS\JS8.BIN: the JS8 app (apps/js8), MENU > DIGITAL > JS8 */
 #define SDP_APP_NAVTEX  "NAVTEX.BIN"    /* APPS\NAVTEX.BIN: the NAVTEX page (apps/navtex) */
 #define SDP_APP_ACARS   "ACARS.BIN"     /* APPS\ACARS.BIN: the ACARS page (apps/acars) */
 #define SDP_APP_DSC     "DSC.BIN"       /* APPS\DSC.BIN: the marine DSC page (apps/dsc) */
@@ -116,7 +116,7 @@
  * in \SHACKBOX\LOGS, not moved. */
 #define MEM_FILE        "MEMORY.CSV"    /* memory.c */
 #define MEM_705_FILE    "MEMORY.705"    /* memory.c: Open705's own MEMORY.CSV, kept when ours is first written; private */
-#define CHIRP_FILE      "CHIRP.CSV"     /* chirp_file.c: MENU > MEMORY's CHIRP import and export, private */
+#define CHIRP_FILE      "CHIRP.CSV"     /* chirp_file.c: MENU > RADIO > MEMORY's CHIRP import and export, private */
 #define MEMEXT_FILE     "MEMEXT.CSV"    /* chirp_file.c: the channels' extras beside MEMORY.CSV (tones, offset,
                                          * receive-only mark), written by a CHIRP import; private */
 #define MEM_OLD_FILE    "MEMORY.OLD"    /* chirp_file.c: MEMORY.CSV as it was before an import, private */
@@ -125,7 +125,7 @@
 #define TRUNK_FILE      "TRUNK.CSV"     /* P25TRUNK.BIN (apps/p25trunk): the P25 trunk follower's control channels, talk groups and names; read only, private */
 #define SCAN_LOG        "SCANLOG.CSV"   /* scanner_log.c: what the scanner heard, private */
 #define SCAN_LOG_OLD    "SCANLOG1.CSV"  /* ... its older part */
-#define EMG_NETS_FILE   "EMNETS.CSV"    /* emg_card.c: MENU > DIGITAL > EMERGENCY's nets, the operator's; read only, private */
+#define EMG_NETS_FILE   "EMNETS.CSV"    /* emg_card.c: MENU > FIELD > EMERGENCY's nets, the operator's; read only, private */
 #define EMG_BATT_FILE   "EMBATT.CSV"    /* emg_card.c: ... the battery's voltage table, the operator's; read only */
 #define EMG_LOG_FILE    "EMLOG.TXT"     /* emg_card.c: ... the net log, a line an entry, appended; private */
 #define APPLOG_FILE     "APPLOG.ADI"    /* apps.c (SDP_LOGS): the contacts card apps hand back, ADIF, appended; private */
@@ -164,10 +164,10 @@
 #define LOOKUP_FILE     "LOOKUP.CSV"    /* hs_pos.c: the hotspot map's cache of online lookups */
 #define LOOKUPS_FILE    "LOOKUP.BIN"    /* stn_card.c: the station page's saved answers, shackbox-modes' cache of call lookups; lookup_net.c writes it after an answer */
 #define LOOKUP_TXT_FILE "LOOKUP.TXT"    /* lookup_net.c: the operator's own QRZ and HamQTH logins, private, never logged, never sent by "get" */
-#define WEATHER_FILE    "WEATHER.BIN"   /* wx_ui.c (cfg_file.c): MENU > DIGITAL > WEATHER's cached forecast, the library's record */
+#define WEATHER_FILE    "WEATHER.BIN"   /* wx_ui.c (cfg_file.c): MENU > MAPS > WEATHER's cached forecast, the library's record */
 #define HEARD_FILE      "HEARD.BIN"     /* SET > Function > Heard Map's cached spots (SBHEARD1, app/heard.h heard_cache_*); heard_run.c writes it after an answer and reads it at its start */
 #define TRANSVERT_FILE  "XVERT.CSV"     /* xvert_ui.c (cfg_file.c): SET > Function > Transverter's list, yours, read only */
-#define PRESETS_FILE    "PRESETS.TXT"   /* preset_ui.c (cfg_file.c): MENU > DIGITAL > PRESETS' one-tap presets, yours, read only */
+#define PRESETS_FILE    "PRESETS.TXT"   /* preset_ui.c (cfg_file.c): MENU > RADIO > PRESETS' one-tap presets, yours, read only */
 #define HOTSPOT_FILE    "HOTSPOT.TXT"   /* hs_card.c: DMR_PASSWORD=, the DMR network's password, private, never logged */
 #define REFL_FILE       "REFLECT.CSV"   /* hs_card.c (app/refl_list.h): the hotspot's reflector host list, yours, read only */
 #define DVDIR_FILE      "DVDIR.BIN"     /* dvdir_card.c: DV GW SETUP's LIST, the network directory (docs/DVDIR_FORMAT.md, tools/dvdir_fetch.py), read only */

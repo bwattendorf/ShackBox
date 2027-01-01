@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MENU > PICTURE's SEND, in the simulator (sim/scripts/picture_send.txt): made
+"""MENU > DV > PICTURE's SEND, in the simulator (sim/scripts/picture_send.txt): made
 ready, refused with Transmit OFF, sent by a touch alone, stopped, its rest
 sent; one goes on with the page left, until the strip's STOP. The SWR trip's
 box and its RESET.

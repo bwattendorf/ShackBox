@@ -1,4 +1,4 @@
-/* MENU > DV MEMORY: see dvmem_ui.h */
+/* MENU > DV > DV MEMORY: see dvmem_ui.h */
 #include "FreeRTOS.h"
 #include "task.h"
 #include "cs_ui.h"

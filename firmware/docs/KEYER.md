@@ -1,4 +1,4 @@
-# CW keyer memories (MENU > DIGITAL > KEYER)
+# CW keyer memories (MENU > CW > CW MEM)
 
 Eight CW messages, M1..M8, with contest fields filled in from the
 contact, for a contest or Field Day run. PC-tested only: nothing here has

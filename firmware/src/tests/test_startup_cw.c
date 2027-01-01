@@ -1,4 +1,4 @@
-/* SET > Display > Start-up Morse (app/startup_cw.c) on MENU > DIGITAL >
+/* SET > Display > Start-up Morse (app/startup_cw.c) on MENU > CW >
  * MORSE's speaker line (app/morse_play.c), with shackbox-modes' own side
  * tone, its PC build, when that build has it (as test_morse), else the
  * simulator's stand-in (sim/fake_morse.c: the timing is then not checked,

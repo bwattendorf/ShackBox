@@ -2,7 +2,7 @@
 
 ShackBox keeps the radio's GPS track on the SD card, as stock's GPS
 Logger does: SET > Function > **GPS Logger** ON, or a touch on the GPS
-page's **Track** row (MENU 2 > GPS). Receive only: nothing here keys the
+page's **Track** row (MENU > MAPS > GPS). Receive only: nothing here keys the
 radio.
 
 ## What is kept

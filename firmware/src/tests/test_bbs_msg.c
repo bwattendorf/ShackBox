@@ -94,7 +94,7 @@ static void test_format(void)
     m.number = 42;
     n = bbs_msg_format(text, sizeof text, &m);
     CHECK(n > 0);
-    CHECK_STR(text, "# Open705 BBS message (MENU > DIGITAL > BBS)\r\n"
+    CHECK_STR(text, "# Open705 BBS message (MENU > PACKET > BBS)\r\n"
                     "Number: 42\r\nFrom: W1AW\r\nTo: N0CALL\r\nSubject: Meeting tonight\r\nRead: 0\r\n"
                     "\r\nLine one\r\nLine two\r\n");
     CHECK_EQ(n, (int)strlen(text));
@@ -390,7 +390,7 @@ static void test_card(void)
     CHECK_EQ(fat_find_in(dir, "MSG00020.TXT", 0, &dir, &size), 0);
     CHECK_EQ(fat_load(dir, size, buf, sizeof buf), 0);
     buf[size] = 0;
-    CHECK_STR((const char *)buf, "# Open705 BBS message (MENU > DIGITAL > BBS)\r\nNumber: 20\r\nFrom: W1AW\r\n"
+    CHECK_STR((const char *)buf, "# Open705 BBS message (MENU > PACKET > BBS)\r\nNumber: 20\r\nFrom: W1AW\r\n"
                                  "To: N0CALL\r\nSubject: Second\r\nRead: 1\r\n\r\nHello\r\nWorld\r\n");
 }
 

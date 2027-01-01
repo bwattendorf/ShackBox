@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > WINLINK: see wl_ui.h. Over ARDOP, keys only through
+/* MENU > PACKET > WINLINK: see wl_ui.h. Over ARDOP, keys only through
  * ardop.c's CONNECT (the operator's touch here) and DISCONNECT; nothing
  * else here transmits. */
 #include "FreeRTOS.h"
