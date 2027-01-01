@@ -249,6 +249,11 @@ void hbl_want(struct hbl *l, int want, uint32_t id, const char *pass, const char
     l->cfg.location = l->cfg.description = l->cfg.url = 0;      /* not kept: pointers */
 }
 
+const char hbl_why_id[] = "DMR ID refused: check it and ESSID";
+const char hbl_why_pass[] = "password refused: check it and DMR ID";
+const char hbl_why_config[] = "setup refused: check CC, FREQ, OPTIONS";
+const char hbl_why_silent[] = "no answer: check SERVER and Internet";
+
 static void fail(struct hbl *l, uint32_t now, const char *why, uint32_t wait)
 {
     l->state = HBL_WAITING;
@@ -315,7 +320,7 @@ int hbl_step(struct hbl *l, uint32_t now, int net, uint8_t *out)
         if (now - l->sent_at < HBL_ANSWER_MS)
             return 0;
         if (l->tries >= HBL_TRIES) {
-            fail(l, now, "no answer from the master", 0);
+            fail(l, now, hbl_why_silent, 0);
             return 0;
         }
         return login(l, now, out);
@@ -352,7 +357,8 @@ void hbl_heard(struct hbl *l, uint32_t now, enum hbp_kind k, uint32_t value)
             l->state = HBL_NO_NET;
             l->why = "the master asked for a new login";
         } else {
-            fail(l, now, "refused: check the DMR ID and password", HBL_NAK_MS);
+            fail(l, now, l->state == HBL_LOGIN ? hbl_why_id : l->state == HBL_AUTH ? hbl_why_pass : hbl_why_config,
+                 HBL_NAK_MS);
         }
         return;
     }

@@ -7,6 +7,8 @@
 #include "hotspot_ui.h"
 #include "hotspot_tx.h"
 #include "hs_set.h"
+#include "hs_save_ui.h"
+#include "hbp.h"
 #include "hs_fm.h"
 #include "hs_net.h"
 #include "hs_nets.h"
@@ -355,7 +357,9 @@ static const char *net_word(int link)
 static const char *why_text(const char *w)
 {
     return w == hs_pass_no_net ? tr(STR_HOTSPOT_NO_PASS_NET) : w == hs_pass_no_server ? tr(STR_HOTSPOT_NO_PASS_SERVER) :
-           w == hs_pass_short ? tr(STR_HOTSPOT_PASS_SHORT) : w;
+           w == hs_pass_short ? tr(STR_HOTSPOT_PASS_SHORT) : w == hbl_why_id ? tr(STR_HSS_WHY_ID) :
+           w == hbl_why_pass ? tr(STR_HSS_WHY_PASS) : w == hbl_why_config ? tr(STR_HSS_WHY_CONFIG) :
+           w == hbl_why_silent ? tr(STR_HSS_WHY_SILENT) : w;
 }
 
 /* what RF MODE AUTO does now, "" in FIXED */
@@ -1050,6 +1054,12 @@ static int link_look(int link)
     }
 }
 
+static void on_saved(lv_event_t *e)
+{
+    (void)e;
+    hs_save_ui_open(p.root, p.top, p.h);
+}
+
 static void build_boxes(int y)
 {
     lv_obj_t *b = ui_box(p.root, LBL_X, y, MODES_W, BOX_H), *n = ui_box(p.root, NET_X, y, NET_W, BOX_H);
@@ -1062,6 +1072,9 @@ static void build_boxes(int y)
         lv_obj_center(p.cell_t[m]);
     }
     p.net_t = text(NET_X + 6, y + 2, &ui_font_semi_12, UI_DIM, "");
+    lv_obj_align_to(ui_text(p.root, &ui_font_semi_12, UI_CYAN, tr(STR_HSS_SAVED)), n, LV_ALIGN_TOP_RIGHT, -6, 2);
+    lv_obj_add_flag(n, LV_OBJ_FLAG_CLICKABLE);          /* the network's box: the saved setups */
+    lv_obj_add_event_cb(n, on_saved, LV_EVENT_CLICKED, 0);
     p.band = ui_box(p.root, NET_X + 2, y + 17, NET_W - 4, 18);
     p.link_val = ui_text(p.band, &ui_font_semi_14, UI_FG, "");
     lv_obj_set_pos(p.link_val, 4, 0);
@@ -1237,6 +1250,7 @@ void hotspot_ui_update(void)
     if (!p.root)
         return;
     list_tick();                        /* SETUP's LIST: DVDIR.BIN in, when read */
+    hs_save_ui_update();
     hotspot_status(&s);
     if (s.changes == p.shown && sec == p.shown_s)
         return;
@@ -1256,7 +1270,7 @@ void hotspot_ui_update(void)
     if (!s.started)
         lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_COULD_NOT_START_NO));
     else if (s.link == HS_WAITING || (s.link == HS_NO_ADDRESS && s.retry_s))
-        lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_AGAIN_IN_S), s.why[0] ? s.why : tr(STR_HOTSPOT_FAILED), (unsigned long)s.retry_s);
+        lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_AGAIN_IN_S), s.why[0] ? why_text(s.why) : tr(STR_HOTSPOT_FAILED), (unsigned long)s.retry_s);
     else if (s.ip)
         lv_snprintf(t, sizeof t, "%s  %lu.%lu.%lu.%lu", s.host, (unsigned long)(s.ip >> 24),
                     (unsigned long)(s.ip >> 16 & 255), (unsigned long)(s.ip >> 8 & 255),
@@ -1411,12 +1425,17 @@ void hotspot_ui_update(void)
 
 void hotspot_ui_closed(void)
 {
+    hs_save_ui_closed();
     list_free();                        /* the directory's memory back (the page's objects go with it) */
     memset(&p, 0, sizeof p);
 }
 
 int hotspot_ui_back(void)
 {
+    if (hs_save_ui_back()) {
+        p.shown = 0;
+        return 1;
+    }
     if (!p.kbd_panel && p.l_panel) {    /* LIST open: back to SETUP */
         list_close();
         return 1;

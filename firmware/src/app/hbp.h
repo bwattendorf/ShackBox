@@ -157,5 +157,9 @@ void hbl_heard(struct hbl *l, uint32_t now, enum hbp_kind k, uint32_t value);
  * else 0; off either way */
 int hbl_close_now(struct hbl *l, uint8_t out[HBP_RPTCL_LEN]);
 const char *hbl_state_name(int state);
+/* why a login failed, by the step the master refused (the page has them in
+ * its own language: compare the pointer). A refusal carries no reason of
+ * its own: they say what was asked then, and what to look at */
+extern const char hbl_why_id[], hbl_why_pass[], hbl_why_config[], hbl_why_silent[];
 
 #endif

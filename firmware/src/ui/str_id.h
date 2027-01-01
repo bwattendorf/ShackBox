@@ -348,6 +348,20 @@ enum str_id {
     STR_HSP_SERVER_FIRST,
     STR_HSP_NOT_SAVED,
     STR_HSP_USED,
+    STR_HSS_SAVED,
+    STR_HSS_SAVE,
+    STR_HSS_DELETE,
+    STR_HSS_SURE,
+    STR_HSS_NAME,
+    STR_HSS_EMPTY,
+    STR_HSS_FULL,
+    STR_HSS_NO_SERVER,
+    STR_HSS_BAD,
+    STR_HSS_BIG,
+    STR_HSS_WHY_ID,
+    STR_HSS_WHY_PASS,
+    STR_HSS_WHY_CONFIG,
+    STR_HSS_WHY_SILENT,
     STR_HSP_HINT,
     STR_MENU_ED_NOT_SAVED,
     STR_MENU_ED_NAME,
@@ -4369,7 +4383,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3034
+#define STR_N_BASE 3048
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4714,7 +4728,21 @@ enum str_id {
 #define STR_HSP_NONE_EN "no password"
 #define STR_HSP_SERVER_FIRST_EN "Enter the SERVER first"
 #define STR_HSP_NOT_SAVED_EN "Not saved: check the SD card"
-#define STR_HSP_USED_EN "DV GW uses it at the next LINK"
+#define STR_HSP_USED_EN "Now set in DV GW"
+#define STR_HSS_SAVED_EN "SAVED"
+#define STR_HSS_SAVE_EN "SAVE"
+#define STR_HSS_DELETE_EN "DELETE"
+#define STR_HSS_SURE_EN "SURE?"
+#define STR_HSS_NAME_EN "Name of this setup"
+#define STR_HSS_EMPTY_EN "None yet: SAVE keeps the setup of now"
+#define STR_HSS_FULL_EN "12 at most: DELETE one first"
+#define STR_HSS_NO_SERVER_EN "Choose a server or reflector first"
+#define STR_HSS_BAD_EN "HOTSETS.TXT: %d lines not read. Fix it on a PC"
+#define STR_HSS_BIG_EN "HOTSETS.TXT is too large"
+#define STR_HSS_WHY_ID_EN "DMR ID refused: check it and ESSID"
+#define STR_HSS_WHY_PASS_EN "password refused: check it and DMR ID"
+#define STR_HSS_WHY_CONFIG_EN "setup refused: check CC, FREQ, OPTIONS"
+#define STR_HSS_WHY_SILENT_EN "no answer: check SERVER and Internet"
 #define STR_HSP_HINT_EN "The hotspot password, not your login's"
 #define STR_MENU_ED_NOT_SAVED_EN "Not saved: check the SD card.\nThis menu lasts until power off"
 #define STR_MENU_ED_NAME_EN "New name, 10 letters at most (empty: its own name)"
@@ -9076,6 +9104,20 @@ static const char *const lang_key_names[STR_N] = {
     "HSP_SERVER_FIRST",
     "HSP_NOT_SAVED",
     "HSP_USED",
+    "HSS_SAVED",
+    "HSS_SAVE",
+    "HSS_DELETE",
+    "HSS_SURE",
+    "HSS_NAME",
+    "HSS_EMPTY",
+    "HSS_FULL",
+    "HSS_NO_SERVER",
+    "HSS_BAD",
+    "HSS_BIG",
+    "HSS_WHY_ID",
+    "HSS_WHY_PASS",
+    "HSS_WHY_CONFIG",
+    "HSS_WHY_SILENT",
     "HSP_HINT",
     "MENU_ED_NOT_SAVED",
     "MENU_ED_NAME",

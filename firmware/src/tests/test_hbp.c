@@ -368,8 +368,23 @@ static void link_sm(void)
     hbl_want(&l, 1, ID, "wrong", "", &c);
     run(500, 1);
     CHECK_EQ(l.state, HBL_WAITING);
-    CHECK_STR(l.why, "refused: check the DMR ID and password");
+    CHECK_STR(l.why, "password refused: check it and DMR ID");
     CHECK(!has(l.why, "wrong"));
+    {                                   /* each step's refusal says which (#268) */
+        static struct hbl r;
+        static const struct { enum hbl_state at; const char *why; } step[] = {
+            { HBL_LOGIN, "DMR ID refused: check it and ESSID" }, { HBL_AUTH, "password refused: check it and DMR ID" },
+            { HBL_CONFIG, "setup refused: check CC, FREQ, OPTIONS" }, { HBL_OPTIONS, "setup refused: check CC, FREQ, OPTIONS" } };
+
+        for (unsigned i = 0; i < sizeof step / sizeof step[0]; i++) {
+            hbl_init(&r);
+            r.want = 1;
+            r.state = step[i].at;
+            hbl_heard(&r, 1000, HBP_NAK, 0);
+            CHECK_EQ(r.state, HBL_WAITING);
+            CHECK_STR(r.why, step[i].why);
+        }
+    }
     int tries = sent_rptl;
     run(HBL_NAK_MS - 1000, 1);
     CHECK_EQ(sent_rptl, tries);

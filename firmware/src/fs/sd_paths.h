@@ -182,6 +182,7 @@
 #define CODEPLUG_FILE   "CODEPLUG.BIN"  /* cp_card.c: the code plug (docs/CODEPLUG.md), the builder's card file, read only; \SHACKBOX\CONFIG only */
 #define ALLSTAR_FILE    "ALLSTAR.TXT"   /* allstar.c: the AllStar node's config (ON, NODE, SERVER, PORT, PASSWORD), the operator's own; the node password is private, never logged */
 #define ECHOLINK_FILE   "ECHOLINK.TXT"  /* echolink.c: EchoLink's config (ON, CALL, NAME, PLACE, SERVER, PORT, PASSWORD, FAV), the operator's own; the password is never logged */
+#define HOTSETS_FILE    "HOTSETS.TXT"   /* hs_save.c: DV GW's saved setups, a line each; no passwords in it */
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
  * the logs' folders (DMM, POTA, FOX, TRACK) are in \SHACKBOX\LOGS */
@@ -388,6 +389,7 @@ enum sdp_file {
     SDF_TRANSVERT,                      /* XVERT.CSV, CONFIG, new (your transverters: xvert_ui.c) */
     SDF_MESH,                           /* MESH.TXT, CONFIG, new (MESHCORE's board) */
     SDF_MESHMSG,                        /* MESHMSG.TXT, CONFIG, new (MESHCORE's last messages) */
+    SDF_HOTSETS,                        /* HOTSETS.TXT, CONFIG, new (DV GW's saved setups) */
     SDF_FILES
 };
 

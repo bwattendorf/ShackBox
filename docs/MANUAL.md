@@ -1731,7 +1731,7 @@ and one other DMR server, with three keys:
 - **PASSWORD**: the network's *hotspot* password (at BrandMeister the one
   under Hotspot Security in SelfCare), not your login's. It is shown as
   stars; SHOW lets you see what you type. 4 to 23 characters.
-- **USE**: sets MENU > DV GW to DMR and this server. Nothing is linked until
+- **USE**: sets MENU > DV GW to DMR and this server. With LINK off nothing is linked until
   you touch LINK there.
 
 Each password is kept for its own server in `\SHACKBOX\CONFIG\HOTSPOT.TXT` on
@@ -2204,6 +2204,20 @@ radio check pending). Each mode has a box: grey not used, green linked, amber
 trying, red refused or failed. The box beside them has the network, a bar in
 the same colours with the state in words, and the server or the reason of a
 failure. Below are who is talking and the last stations heard.
+
+A refused DMR login says which step was refused: the DMR ID, the password or
+the setup (colour code, frequency, options). The server gives no reason of its
+own, so check what the line names. "No answer" means nothing came back: a
+wrong SERVER, no Internet, or a network that blocks it.
+
+**SAVED** (touch the network's box) keeps up to 12 hotspot setups by name, for
+your favourite talk groups, rooms and reflectors: SAVE keeps the one of now,
+USE takes the chosen one, DELETE asks for a second touch. The one in use is
+green. Each keeps the network, server, port, talk group, module, slot, colour
+code, ESSID and options. Passwords are not in it (each stays with its server),
+nor are the frequency and the RF settings, so USE never turns a transmitter on.
+With LINK on, USE moves the link to the new network. The list is
+`\SHACKBOX\CONFIG\HOTSETS.TXT` on the SD card.
 
 - **LINK** links to the network chosen in SETUP; HEARD and RECENT show who
   was heard; network calls play through the radio's own receive path. A

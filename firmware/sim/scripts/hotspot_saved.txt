@@ -1,0 +1,58 @@
+# MENU > DV GW > SAVED (#268): two setups saved (BrandMeister's server as
+# "Q", TGIF's as "W"), the first taken again, the second deleted. Checked by
+# tools/test_sim_hotspot_saved.py.
+radio 146940000 FM
+wait 600
+ui open HOTSPOT PASSWORDS
+wait 1200
+ui touch 442 70
+wait 3500
+ui open DV GW
+wait 1500
+ui touch 270 58
+wait 1500
+shot none.png
+ui touch 150 248
+wait 900
+ui touch 39 121
+wait 300
+ui touch 331 240
+wait 1500
+shot one.png
+wait 3000
+ui open HOTSPOT PASSWORDS
+wait 1200
+ui touch 442 124
+wait 3500
+ui open DV GW
+wait 1500
+ui touch 270 58
+wait 1500
+ui touch 150 248
+wait 900
+ui touch 411 200
+wait 300
+ui touch 84 121
+wait 300
+ui touch 331 240
+wait 1500
+wait 3000
+shot two.png
+hotspot
+ui touch 120 58
+wait 700
+ui touch 54 248
+wait 3500
+hotspot
+ui touch 270 58
+wait 1500
+shot back.png
+ui touch 120 84
+wait 700
+ui touch 254 248
+wait 700
+shot sure.png
+ui touch 254 248
+wait 1500
+wait 3000
+shot deleted.png

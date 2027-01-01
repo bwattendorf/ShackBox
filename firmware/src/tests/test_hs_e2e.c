@@ -2359,6 +2359,21 @@ static const struct { const char *name; void (*run)(void); } parts[] = {
     PART(console_and_exit),
 };
 
+static int listed(const char *list, const char *name)
+{
+    size_t n = strlen(name);
+
+    for (; *list; list++) {
+        if (!strncmp(list, name, n) && (!list[n] || list[n] == ','))
+            return 1;
+        while (*list && *list != ',')
+            list++;
+        if (!*list)
+            break;
+    }
+    return 0;
+}
+
 int main(void)
 {
     setvbuf(stdout, 0, _IOLBF, 0);
@@ -2377,9 +2392,10 @@ int main(void)
     if (!task)
         return check_done("test_hs_e2e");
     host_ticks = 0;
-    /* E2E_ONLY=name: that part alone (by hand) */
+    /* E2E_ONLY=name or name,name: those parts alone, in this order (by hand:
+     * the whole takes a quarter of an hour, its parts side by side minutes) */
     for (unsigned i = 0; i < sizeof parts / sizeof parts[0]; i++)
-        if (!getenv("E2E_ONLY") || !strcmp(getenv("E2E_ONLY"), parts[i].name))
+        if (!getenv("E2E_ONLY") || listed(getenv("E2E_ONLY"), parts[i].name))
             parts[i].run();
     lab_stop(0);
     lab_stop(1);
