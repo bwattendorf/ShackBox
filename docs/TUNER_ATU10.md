@@ -271,8 +271,13 @@ leaving the page all end it.
 ## 7. What is built
 
 - `app/tuner.c`, `tuner.h`: the sequence, as pure functions. No radio call.
-- `app/tuner_ui.c`: MENU > TOOLS > TUNER, with TUNE, TUNER (OFF, ATU-10) and
-  POWER (1, 2, 3 W).
+- `app/tuner_ui.c`: MENU > TOOLS > TUNER, a test and setup page (2027-01-01,
+  PC-tested, radio check pending; docs/TUNERS.md "The page"). TEST: an SWR
+  bar and a power bar, live whenever the radio transmits, whoever keyed it,
+  with BEFORE, AFTER, BEST and TIME LEFT; it reads the meters and keys
+  nothing (`tuner_seen_poll`, `tuner_bar_pos` and `tuner_zone` in
+  `app/tuner.c`, pure). SETUP: TUNER (OFF, ATU-10 and the others of
+  docs/TUNERS.md) and POWER (1, 2, 3 W). TUNE is drawn locked ("TX LOCKED").
 - The two settings, bytes 930 and 931 (firmware/docs/SETTINGS_MAP.md): OFF and
   2 W by default.
 - `TUNER_BENCH_OPEN` is 0. A press on TUNE says why it does not send.

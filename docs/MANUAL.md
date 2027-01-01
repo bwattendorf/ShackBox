@@ -139,7 +139,7 @@ until you turn it on once; then the radio remembers it.
 | Call lookup | PC-tested | QRZ and HamQTH, with your own login, OFF at first ([Who is this station?](#who-is-this-station)) |
 | Log uploads | PC-tested | LOG SEND also to QRZ, eQSL, HamQTH and your own Wavelog, each OFF at first. Club Log has a page but cannot be reached yet ([Sending your log](#sending-to-qrz-eqsl-hamqth-and-wavelog)) |
 | Heard Map | PC-tested | The stations that heard you, with their reports: on the CLOCK map, in the browser and in HAMCLOCK. OFF at first ([SET > Function](#set--function)) |
-| TUNER | PC-tested | A page for the ATU-10 antenna tuner. It does not transmit yet ([TUNER](#tuner)) |
+| TUNER | PC-tested | A test and setup page for the antenna and its tuner: SWR and power bars that are live whenever you transmit. Its own TUNE key is locked and sends nothing yet ([TUNER](#tuner)) |
 | Online update | PC-tested | Can take a release of this size, from rc.2 on ([Online update](#online-update)) |
 | Battery and memories | PC-tested | External DC charges with Icom's own limits; the battery percentage stays still while you transmit; memories from Open705 0.8.0 are read |
 
@@ -4377,29 +4377,60 @@ or alarms. Status: **Tested on the radio** (the page; earlier build).
 
 #### TUNER
 
-*PC-tested, radio check pending. TUNE is locked in this version: nothing is
-sent.*
+*PC-tested, radio check pending. TUNE is locked in this version: the page
+itself sends nothing.*
 
-TOOLS > TUNER is for an antenna tuner that tunes on a steady carrier,
-without a control cable: the ATU-10. Once it is unlocked, TUNE sends a carrier
-of a few watts, the tuner does its work, and the page shows the SWR before and
-after.
+TOOLS > TUNER is the test and setup page for the antenna and its tuner. It
+is for tuners that tune on a steady carrier, without a control cable (the
+ATU-10, the Elecraft T1, the LDG Z-100Plus and others like them), and for a
+tuner whose knobs you turn yourself.
 
-- **TUNER** chooses the tuner: OFF (the default) or ATU-10.
-- **POWER** is the tune power: 1, 2 (the default) or 3 W. RF POWER, Max TX Power
-  and the battery's limit still hold when they are lower.
-- **TUNE** says "TX locked: bench check first" for now.
-- Switch the tuner on first: it does not wake up from the radio's signal. It
-  starts by itself only when the SWR is bad and has changed; otherwise hold its
-  button for a moment while the carrier is on.
-- A tune lasts 19 seconds at most. Any key, touch or the PTT ends it; the tuner
-  may then be left on a poor setting, so tune again.
+**TEST**, the upper part, is live whenever the radio transmits, whoever
+keyed it: your own PTT or key, or the page's TUNE once that is unlocked. The
+page reads the meters and keys nothing. While you receive, the bars are dark
+and the page says "Key the radio: the SWR and the power show here."
+
+- **SWR**: a wide bar with the marks 1, 1.5, 2, 3, 5 and 10, and the figure
+  large beside it. Green up to 1.5, amber up to 3, red above; 10 and more
+  reads ">9.9". A mark on the bar is the best SWR of this transmission.
+- **Po**: the power going out, 0 to 10 W, and the watts beside it.
+- **BEFORE**, **AFTER** and **BEST**: the SWR when the transmission began,
+  where it was left, and the lowest it reached. They stay until the next
+  transmission begins.
+- **TIME LEFT** counts down while TUNE's carrier runs.
+
+So the page is of use now, with your own carrier: open it, transmit a steady
+carrier at low power (in FM, for example), read the SWR, and turn a tuner's
+knobs for the lowest. As with any transmission: a clear frequency, short, and
+your call sign; do not touch the antenna while you transmit. The readings are
+the same ones the main screen's meter and METER show. With very little power
+there is no SWR reading. The radio's protections hold as always: over 3:1
+the power folds back, over 5:1 the transmitter is cut ([What else protects
+the transmitter](#what-else-protects-the-transmitter)).
+
+**SETUP**, the lower part, says in a line how the chosen tuner is started,
+and has the two settings.
+
+- **TUNER** chooses the tuner: OFF (the default), ATU-10, T1, Z-100+, OTHER
+  (another automatic tuner that starts by its button or by itself) or BY HAND
+  (knobs). What each one needs: [TUNERS.md](TUNERS.md).
+- **POWER** is the tune power, for TUNE's carrier only: 1, 2 (the default)
+  or 3 W. RF POWER, Max TX Power and the battery's limit still hold when
+  they are lower.
+- **TUNE** is grey and marked "TX LOCKED"; a press says "TX locked: bench
+  check first. Nothing was sent." Once it is unlocked it sends a carrier of
+  the tune power while the tuner works, 19 seconds at most, and the key
+  reads STOP. Any key, touch or the PTT ends it; the tuner may then be left
+  on a poor setting, so tune again.
+- Switch the tuner on first: it does not wake up from the radio's signal. An
+  ATU-10 starts by itself only when the SWR is bad and has changed; otherwise
+  hold its button for a moment while the carrier is on.
 
 **Tuners on the [TUNER] jack do not work yet** (Icom's AH-705, mAT-705 and
 others that the radio starts over a cable): ShackBox does not drive that jack.
 Tune such a tuner with its own button, if it has one, or leave it out of the
 line. Leave the jack empty: which cable would fit is not known.
-Details: [TUNER_ATU10.md](TUNER_ATU10.md).
+Details: [TUNERS.md](TUNERS.md), [TUNER_ATU10.md](TUNER_ATU10.md).
 
 #### DTMF
 
