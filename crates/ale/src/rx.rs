@@ -104,6 +104,9 @@ impl Core {
         let Some((word24, gerr)) = code::decode_voted(&word49, &self.dec) else {
             return;
         };
+        if !Word::from_bits(word24).plausible() {
+            return;
+        }
         // Keep the lowest-split (then lowest-error) alignment as the word's
         // true boundary; a worse neighbour is ignored.
         let base = (cavg / TONES as u32 / 8) as u8; // 0..=31

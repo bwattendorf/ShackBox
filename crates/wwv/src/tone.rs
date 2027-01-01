@@ -1,58 +1,26 @@
-//! The 100 Hz subcarrier envelope: the power at 100 Hz in each 10 ms block,
-//! so the receiver can tell the subcarrier burst on from off.
+//! The 100 Hz subcarrier, 10 ms at a time, with its phase.
 //!
-//! A Goertzel over exactly one 100 Hz cycle (`rate / 100` samples) gives one
-//! power value every 10 ms — enough resolution to measure the 170/470/770 ms
-//! burst lengths and the 30 ms hole. The window is only one cycle, so its
-//! frequency resolution is coarse (a ~100 Hz main lobe); a reference bin a
-//! few tens of hertz away would catch most of the 100 Hz tone's own energy
-//! and be useless. The receiver instead tracks the *absolute* 100 Hz power,
-//! whose contrast between a burst and a gap is enormous (a thousandfold on a
-//! clean signal), with an adaptive follower that copes with the audio level.
+//! One 100 Hz cycle (`rate / 100` samples) is multiplied with a 100 Hz
+//! cosine and sine. One cycle alone hears anything from 0 to 200 Hz, voice
+//! and noise too; but the subcarrier keeps its phase from second to second
+//! (WWV and the radio's sample clock both come from good oscillators), so
+//! [`crate::rx`] can add up whole bursts in phase and the rest averages out.
 
-use libm::cosf;
+use libm::{cosf, sinf};
 
-/// One Goertzel bin, reset each block.
-struct Goertzel {
-    coeff: f32,
-    s1: f32,
-    s2: f32,
-}
-
-impl Goertzel {
-    fn new(freq: f32, rate: f32) -> Self {
-        Goertzel {
-            coeff: 2.0 * cosf(2.0 * core::f32::consts::PI * freq / rate),
-            s1: 0.0,
-            s2: 0.0,
-        }
-    }
-    #[inline]
-    fn feed(&mut self, x: f32) {
-        let s0 = x + self.coeff * self.s1 - self.s2;
-        self.s2 = self.s1;
-        self.s1 = s0;
-    }
-    /// Power in this bin, then reset for the next block.
-    fn power_reset(&mut self) -> f32 {
-        let p = self.s1 * self.s1 + self.s2 * self.s2 - self.coeff * self.s1 * self.s2;
-        self.s1 = 0.0;
-        self.s2 = 0.0;
-        p.max(0.0)
-    }
-}
-
-/// One completed 10 ms block.
+/// One completed 10 ms block: the subcarrier's two parts.
 #[derive(Clone, Copy, Debug)]
 pub struct Block {
-    /// Power at 100 Hz (the subcarrier).
-    pub p100: f32,
+    pub re: f32,
+    pub im: f32,
 }
 
 /// Turns a stream of audio samples into one [`Block`] every `rate / 100`
 /// samples.
 pub struct Tone {
-    g100: Goertzel,
+    step: (f32, f32),
+    osc: (f32, f32),
+    sum: (f32, f32),
     block: usize,
     i: usize,
 }
@@ -65,9 +33,11 @@ impl Tone {
         if !(4000..=48000).contains(&rate) || !rate.is_multiple_of(100) {
             return None;
         }
-        let r = rate as f32;
+        let w = 2.0 * core::f32::consts::PI * 100.0 / rate as f32;
         Some(Tone {
-            g100: Goertzel::new(100.0, r),
+            step: (cosf(w), sinf(w)),
+            osc: (1.0, 0.0),
+            sum: (0.0, 0.0),
             block: (rate / 100) as usize,
             i: 0,
         })
@@ -81,16 +51,24 @@ impl Tone {
     /// Feed audio; `out` is called once per completed 10 ms block.
     pub fn push(&mut self, x: &[i16], mut out: impl FnMut(Block)) {
         for &s in x {
-            // Scale to roughly ±1 so the power stays in a comfortable f32
-            // range; the receiver uses contrast, not the absolute level.
             let v = s as f32 / 32768.0;
-            self.g100.feed(v);
+            let (c, n) = self.osc;
+            self.sum.0 += v * c;
+            self.sum.1 -= v * n;
+            self.osc = (
+                c * self.step.0 - n * self.step.1,
+                c * self.step.1 + n * self.step.0,
+            );
             self.i += 1;
             if self.i >= self.block {
-                self.i = 0;
+                let k = 2.0 / self.block as f32;
                 out(Block {
-                    p100: self.g100.power_reset(),
+                    re: self.sum.0 * k,
+                    im: self.sum.1 * k,
                 });
+                self.i = 0;
+                self.sum = (0.0, 0.0);
+                self.osc = (1.0, 0.0); // a whole cycle: back at the start
             }
         }
     }

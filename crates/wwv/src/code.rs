@@ -42,24 +42,24 @@ pub const MARKERS: [usize; 6] = [9, 19, 29, 39, 49, 59];
 pub const RESERVED: [usize; 15] = [1, 8, 14, 18, 24, 27, 28, 34, 42, 43, 44, 45, 46, 47, 48];
 
 /// (second, weight) pairs of one BCD field, least-significant first.
-type Field<'a> = &'a [(usize, u16)];
+pub(crate) type Field<'a> = &'a [(usize, u16)];
 
-const YEAR_UNITS: Field = &[(4, 1), (5, 2), (6, 4), (7, 8)];
-const YEAR_TENS: Field = &[(51, 10), (52, 20), (53, 40), (54, 80)];
-const MIN_UNITS: Field = &[(10, 1), (11, 2), (12, 4), (13, 8)];
-const MIN_TENS: Field = &[(15, 10), (16, 20), (17, 40)];
-const HOUR_UNITS: Field = &[(20, 1), (21, 2), (22, 4), (23, 8)];
-const HOUR_TENS: Field = &[(25, 10), (26, 20)];
-const DOY_UNITS: Field = &[(30, 1), (31, 2), (32, 4), (33, 8)];
-const DOY_TENS: Field = &[(35, 10), (36, 20), (37, 40), (38, 80)];
-const DOY_HUNDREDS: Field = &[(40, 100), (41, 200)];
-const UT1_MAG: Field = &[(56, 1), (57, 2), (58, 4)]; // tenths of a second
+pub(crate) const YEAR_UNITS: Field = &[(4, 1), (5, 2), (6, 4), (7, 8)];
+pub(crate) const YEAR_TENS: Field = &[(51, 10), (52, 20), (53, 40), (54, 80)];
+pub(crate) const MIN_UNITS: Field = &[(10, 1), (11, 2), (12, 4), (13, 8)];
+pub(crate) const MIN_TENS: Field = &[(15, 10), (16, 20), (17, 40)];
+pub(crate) const HOUR_UNITS: Field = &[(20, 1), (21, 2), (22, 4), (23, 8)];
+pub(crate) const HOUR_TENS: Field = &[(25, 10), (26, 20)];
+pub(crate) const DOY_UNITS: Field = &[(30, 1), (31, 2), (32, 4), (33, 8)];
+pub(crate) const DOY_TENS: Field = &[(35, 10), (36, 20), (37, 40), (38, 80)];
+pub(crate) const DOY_HUNDREDS: Field = &[(40, 100), (41, 200)];
+pub(crate) const UT1_MAG: Field = &[(56, 1), (57, 2), (58, 4)]; // tenths of a second
 
 /// Bit seconds for the single-bit flags.
-const DST1_BIT: usize = 2;
-const LEAP_BIT: usize = 3;
-const UT1_SIGN_BIT: usize = 50; // 1 = +, 0 = -
-const DST2_BIT: usize = 55;
+pub(crate) const DST1_BIT: usize = 2;
+pub(crate) const LEAP_BIT: usize = 3;
+pub(crate) const UT1_SIGN_BIT: usize = 50; // 1 = +, 0 = -
+pub(crate) const DST2_BIT: usize = 55;
 
 /// A decoded frame. The time is UTC at the top of the frame's minute (the
 /// second-0 reference). `year` is the full year (the code carries two

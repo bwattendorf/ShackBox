@@ -26,7 +26,7 @@
 
 static const int FREQ[8] = { 750, 1000, 1500, 1250, 2500, 2250, 1750, 2000 };
 
-/* 12 data bits -> 24-bit extended-Golay codeword (generator 0xC75) */
+/* 12 data bits -> 24-bit extended-Golay codeword (generator 0xAE3, MIL-STD-188-141B A.5.2.2.2) */
 static unsigned golay_encode(unsigned d)
 {
     unsigned x, c23, overall;
@@ -35,7 +35,7 @@ static unsigned golay_encode(unsigned d)
     x = d << 11;
     for (int k = 22; k >= 11; k--)
         if (x & (1u << k))
-            x ^= 0xC75u << (k - 11);
+            x ^= 0xAE3u << (k - 11);
     c23 = (d << 11) | (x & 0x7FF);
     overall = (unsigned)(__builtin_popcount(c23) & 1);
     return (c23 << 1) | overall;
@@ -45,7 +45,7 @@ static unsigned golay_encode(unsigned d)
 static void word_tones(unsigned word24, unsigned char tones[49])
 {
     unsigned a = golay_encode((word24 >> 12) & 0xFFF);
-    unsigned b = golay_encode(word24 & 0xFFF);
+    unsigned b = golay_encode(word24 & 0xFFF) ^ 0xFFF;  /* G13..G24 inverted */
     unsigned char w49[49], stream[147];
 
     for (int k = 0; k < 24; k++) {

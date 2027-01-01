@@ -27,7 +27,7 @@ themselves for link-quality measurement) with runs of these words.
 inside, never across the C interface):
 
 - `golay`: the extended Golay (24,12,8) code. Systematic encode from the
-  generator polynomial 0xC75; a syndrome decoder that corrects any three
+  generator polynomial 0xAE3 (until 2026-12-31: 0xC75, wrong); a syndrome decoder that corrects any three
   bit errors and detects four, built from the 24 single-bit syndromes (no
   large table). 48 bytes of state.
 - `word`: the 24-bit word — the eight preamble word types and their codes,
@@ -111,13 +111,11 @@ library (which depends on every crate) did complete.
 - **Never heard a real ALE station.** All audio is from the crate's own
   test transmitter, so the receiver is unverified on real off-air signals
   (as with NAVTEX and SSTV here).
-- The public sources read give the tones, symbol timing, word layout,
-  Golay (24,12), the 48+1 = 49-bit word, the triple redundancy with 2-of-3
-  voting, the 392 ms word and the tribit→frequency Gray order, but **not**
-  the exact interleave permutation, the stuff-bit position or how the three
-  copies share the tone stream. A defined ordering is used (encode and
-  decode agree); these would need checking against the MIL-STD text or a
-  real signal before interop is claimed.
+- **Corrected 2026-12-31 (issue #260).** MIL-STD-188-141B was read: the
+  generator is 0xAE3 and the second half's check bits are sent inverted.
+  Before that no real station could be read; the tests passed because the
+  test transmitters had the same mistakes. The standard's worked examples
+  (figures A-6, A-8 and the order of A-10) are tests now.
 - No link-quality (LQA) exchange parsing beyond a per-word quality figure;
   no AMD/DTM/DBM message or command parsing beyond raw characters; no AL-1+
   link-protection (encryption) — AL-0 only. No 3G/4G ALE.

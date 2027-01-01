@@ -5,12 +5,11 @@
 //! extended binary Golay code into a 24-bit codeword (so 48 coded bits).
 //! The code corrects any three bit errors in a codeword and detects four.
 //!
-//! Only the use of the (24,12,8) extended Golay is specified by the
-//! standard; the generator polynomial here is the usual binary-Golay
-//! generator `x^11 + x^10 + x^6 + x^5 + x^4 + x^2 + 1` (0xC75). Encode and
-//! decode use the same generator, so our modulator and receiver agree; the
-//! exact bit order against a real ALE station is not confirmed (see
-//! `docs/cloud/ale-rx.md`).
+//! The generator polynomial is the standard's (A.5.2.2.2):
+//! `g(x) = x^11 + x^9 + x^7 + x^6 + x^5 + x + 1` (0xAE3); the worked example
+//! of its figure A-8 and the matrix of figure A-6 are tests below. Until
+//! 2026-12-31 this file had the other Golay generator (0xC75), which no
+//! station uses: nothing on the air could be read (issue #260).
 //!
 //! Layout of a 24-bit codeword, most significant bit first:
 //! `[ data(12) | parity(11) | overall-parity(1) ]`, i.e. the 12 data bits
@@ -19,8 +18,8 @@
 //!
 //! No floating point, no allocation.
 
-/// The (23,12) binary-Golay generator, `x^11 + x^10 + x^6 + x^5 + x^4 + x^2 + 1`.
-const G23: u32 = 0xC75;
+/// The (23,12) generator, `x^11 + x^9 + x^7 + x^6 + x^5 + x + 1`.
+const G23: u32 = 0xAE3;
 
 /// Remainder of a value (degree < 23) modulo [`G23`] (11 low bits).
 const fn poly_rem(mut x: u32) -> u32 {
@@ -134,6 +133,29 @@ impl Default for Decoder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// MIL-STD-188-141B figure A-8, and figure A-6's P matrix row by row.
+    #[test]
+    fn the_standards_own_examples() {
+        assert_eq!(encode(0b110_100_010_101) & 0xFFF, 0b010_101_100_110);
+        let p: [u32; 12] = [
+            0b101_011_100_011,
+            0b111_110_010_010,
+            0b110_100_101_011,
+            0b110_001_110_110,
+            0b110_011_011_001,
+            0b011_001_101_101,
+            0b001_100_110_111,
+            0b101_101_111_000,
+            0b010_110_111_100,
+            0b001_011_011_110,
+            0b101_110_001_101,
+            0b010_111_000_111,
+        ];
+        for (i, want) in p.iter().enumerate() {
+            assert_eq!(encode(0x800 >> i) & 0xFFF, *want, "row {}", i + 1);
+        }
+    }
 
     #[test]
     fn round_trip_clean() {

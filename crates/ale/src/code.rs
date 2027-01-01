@@ -13,19 +13,19 @@
 //! 5. The 147 bits (3 x 49) are carried by 49 tones of 8 ms, three bits per
 //!    tone (8-ary FSK); one word is 49 x 8 ms = 392 ms.
 //!
-//! The standard fixes the (24,12) Golay, the 48+1 = 49-bit word, the triple
-//! redundancy with 2-of-3 voting, the three-bit tones and the 392 ms word.
-//! Two orderings it does not spell out in the public sources read are the
-//! interleave permutation and how the three copies share the tone stream;
-//! here the interleave alternates the two codewords' bits and the three
-//! copies are sent one after another in the 147-bit stream. Encode and
-//! decode agree, so the receiver round-trips our own modulator; the exact
-//! orderings against a real station are unconfirmed (`docs/cloud/ale-rx.md`).
+//! All of it as MIL-STD-188-141B Appendix A prints it (read 2026-12-31):
+//! the tones A.5.1.2; the word A.5.2.2.3 and figure A-10, sent A1, B1, A2,
+//! B2 .. A24, B24, S49, where A is W1..W12 with its check bits G1..G12 and B
+//! is W13..W24 with G13..G24 **inverted**; the three copies one after
+//! another, a vote over bits 49 apart (A.5.2.2.4).
 
 use crate::golay::{self, Decoder};
 
 /// Tones of one word.
 pub const TONES: usize = 49;
+
+/// Coder B's check bits G13..G24 are sent inverted (A.5.2.2.3).
+const B_INVERT: u32 = 0xFFF;
 
 /// The eight tone frequencies by their tribit (octal) value, Gray-ordered
 /// (FED-STD-1045A §5.1.2, as given in NTIA 96-327): 0 = 750 Hz, 1 = 1000,
@@ -35,7 +35,7 @@ pub const FREQ_HZ: [u32; 8] = [750, 1000, 1500, 1250, 2500, 2250, 1750, 2000];
 /// A 24-bit word to 49 tribit tone values (0..=7). For the test transmitter.
 pub fn encode(word24: u32) -> [u8; TONES] {
     let a = golay::encode((word24 >> 12) as u16 & 0xFFF); // 24-bit codeword
-    let b = golay::encode(word24 as u16 & 0xFFF);
+    let b = golay::encode(word24 as u16 & 0xFFF) ^ B_INVERT;
     // 48 interleaved bits: a0,b0,a1,b1,...,a23,b23 (MSB first within each).
     let mut word49 = [0u8; 49];
     for k in 0..24 {
@@ -103,7 +103,7 @@ pub fn decode_voted(word49: &[u8; 49], dec: &Decoder) -> Option<(u32, u8)> {
         b = (b << 1) | word49[2 * k + 1] as u32;
     }
     let da = dec.decode(a)?;
-    let db = dec.decode(b)?;
+    let db = dec.decode(b ^ B_INVERT)?;
     Some((
         ((da.data as u32) << 12) | db.data as u32,
         da.errors + db.errors,
@@ -126,6 +126,46 @@ pub fn decode(tones: &[u8; TONES], dec: &Decoder) -> Option<WordDecode> {
 mod tests {
     use super::*;
     use crate::word::{Word, WordType};
+
+    /// A word built by hand from the standard: TO "ABC" (W1..W24 = 010, then
+    /// A, B, C most significant bit first), the check bits from figure A-6's
+    /// rows, G13..G24 inverted, sent A1 B1 A2 B2 .., tones per A.5.1.2.
+    #[test]
+    fn as_the_standard_builds_it() {
+        // W1..W12: 010 1000001 10 ; W13..W24: 00010 1000011
+        let row = |r: &[u32]| r.iter().fold(0, |a, b| a ^ b);
+        let ga = row(&[
+            0b111_110_010_010,
+            0b110_001_110_110,
+            0b001_011_011_110,
+            0b101_110_001_101,
+        ]);
+        let gb = row(&[
+            0b110_001_110_110,
+            0b011_001_101_101,
+            0b101_110_001_101,
+            0b010_111_000_111,
+        ]);
+        let a = 0b010_100_000_110u32 << 12 | ga;
+        let b = 0b000_101_000_011u32 << 12 | (gb ^ 0xFFF);
+        let mut bits = Vec::new();
+        for _ in 0..3 {
+            for k in (0..24).rev() {
+                bits.push(a >> k & 1);
+                bits.push(b >> k & 1);
+            }
+            bits.push(0);
+        }
+        let tones: Vec<u8> = bits
+            .chunks(3)
+            .map(|t| (t[0] << 2 | t[1] << 1 | t[2]) as u8)
+            .collect();
+        let w = Word::to_bits(WordType::To, *b"ABC");
+        assert_eq!(encode(w)[..], tones[..]);
+        let r = decode(&encode(w), &Decoder::new()).unwrap();
+        assert_eq!((r.word24, r.golay_errors, r.vote_splits), (w, 0, 0));
+        assert_eq!(FREQ_HZ, [750, 1000, 1500, 1250, 2500, 2250, 1750, 2000]);
+    }
 
     #[test]
     fn round_trip_clean() {

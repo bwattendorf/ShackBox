@@ -20,6 +20,7 @@
 
 pub mod code;
 pub mod rx;
+pub mod soft;
 pub mod tone;
 
 pub use code::{decode_frame, doy_to_date, is_leap, Sym, TimeCode, FRAME_LEN};

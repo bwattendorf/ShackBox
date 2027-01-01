@@ -6,5 +6,8 @@ fn receiver_size() {
     let dec = core::mem::size_of::<wwv::Decode>();
     let tc = core::mem::size_of::<wwv::TimeCode>();
     println!("size_of Receiver = {sz} B, Decode = {dec} B, TimeCode = {tc} B");
-    assert!(sz < 512, "receiver should be a small static, got {sz} B");
+    // Eight minutes of evidence (1440 bytes), one second of sound and the
+    // folded second: until 2026-12-31 it kept one minute and read nothing
+    // real (issue #257).
+    assert!(sz < 2560, "receiver should be a small static, got {sz} B");
 }

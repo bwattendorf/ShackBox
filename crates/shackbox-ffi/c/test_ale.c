@@ -24,7 +24,7 @@ static unsigned golay_encode(unsigned d) /* 12 data bits -> 24-bit codeword */
     d &= 0xFFF;
     unsigned x = d << 11;
     for (int k = 22; k >= 11; k--)
-        if (x & (1u << k)) x ^= 0xC75u << (k - 11);
+        if (x & (1u << k)) x ^= 0xAE3u << (k - 11);
     unsigned c23 = (d << 11) | (x & 0x7FF);
     unsigned overall = (unsigned)(__builtin_popcount(c23) & 1);
     return (c23 << 1) | overall;
@@ -34,7 +34,7 @@ static unsigned golay_encode(unsigned d) /* 12 data bits -> 24-bit codeword */
 static void word_tones(unsigned word24, unsigned char tones[49])
 {
     unsigned a = golay_encode((word24 >> 12) & 0xFFF);
-    unsigned b = golay_encode(word24 & 0xFFF);
+    unsigned b = golay_encode(word24 & 0xFFF) ^ 0xFFF;  /* G13..G24 inverted */
     unsigned char w49[49];
     for (int k = 0; k < 24; k++) {
         w49[2 * k] = (unsigned char)((a >> (23 - k)) & 1);

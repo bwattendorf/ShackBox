@@ -4257,8 +4257,8 @@ soundings, call groups and seconds of audio. **CLEAR** forgets the list;
 **EXIT** comes back. Console: `ale` (`ale clear` to clear).
 
 Status: **PC-tested, radio check pending** — decoded only on synthetic
-audio, never a real ALE station; the exact bit interleave is a defined
-choice not yet checked against a real signal. AL-0 only: no link
+audio built from the standard's own worked examples, never a real ALE
+station. AL-0 only: no link
 protection (encryption), no 3G/4G ALE, no message (AMD/DTM) parsing.
 
 ### SET > DV Modes > dPMR

@@ -1,28 +1,50 @@
 //! The WWV/WWVH receiver: AM audio in, decoded [`TimeCode`]s out.
 //!
-//! The chain is: [`crate::tone`] gives the 100 Hz subcarrier power every
-//! 10 ms; an envelope tracker decides each block on or off; a one-second
-//! flywheel, nudged by the bursts' leading edges, cuts the stream into
-//! one-second windows; the on-time within each window classifies the second
-//! as a hole, a 0, a 1 or a position marker; and a frame assembler finds the
-//! top of the minute (a marker then the hole) and decodes a full 60-second
-//! frame ([`crate::code`]).
+//! A real WWV signal has voice, tones, static and fading on top of a
+//! subcarrier of only 18 % modulation, so nothing here decides on a single
+//! 10 ms. The chain:
+//!
+//! 1. [`crate::tone`] gives the subcarrier every 10 ms with its phase. The
+//!    phase is followed over seconds, and only the part in phase counts.
+//! 2. The seconds are laid on top of each other. In every second the
+//!    subcarrier is off from 800 ms to the next 30 ms and on from 30 to
+//!    200 ms: where that step fits best, the second starts.
+//! 3. Each second gives the evidence for its three parts ([`crate::soft`]),
+//!    measured against the signal's own level and noise.
+//! 4. The last eight minutes together give the top of the minute and the
+//!    time.
 //!
 //! Receive only, `no_std`, no allocation, no floats across the C boundary
 //! (see the FFI). Nothing here keys a radio.
 
-use crate::code::{decode_frame, minute_of_day, Sym, TimeCode, FRAME_LEN};
+use crate::code::{minute_of_day, TimeCode, FRAME_LEN};
+use crate::soft::{Ev, Hist, NAT};
 use crate::tone::{Block, Tone};
+use libm::sqrtf;
 
 /// Blocks (10 ms each) in one second.
-const BLOCKS_PER_SEC: u64 = 100;
-/// The on-time point is 30 ms (3 blocks) into the second: the burst opens
-/// after a 30 ms hole.
-const HOLE_BLOCKS: u64 = 3;
-
-// On-time (in 10 ms blocks) of each symbol, with the class boundaries at the
-// midpoints: hole ~0, 0 = 170 ms (17), 1 = 470 ms (47), marker = 770 ms (77).
-const MAX_DUR: u64 = 90; // 900 ms: longer than any real burst
+const SEC: usize = 100;
+/// The parts of a second, in blocks: off until 30 ms, always on to 200 ms,
+/// on for a 1 and a marker to 500 ms, on for a marker to 800 ms, then off to
+/// 30 ms into the next second.
+const ON: usize = 3;
+const A_END: usize = 20;
+const B_END: usize = 50;
+const C_END: usize = 80;
+const OFF_END: usize = SEC + ON;
+/// Blocks kept: a second and the start of the next, and slack.
+const KEEP: usize = 128;
+/// A second is read this many blocks after it started.
+const READ_AT: u64 = OFF_END as u64;
+/// Seconds laid on top of each other before the first answer, and the
+/// longest memory of them.
+const FOLD_MIN: u32 = 8;
+const FOLD_MAX: f32 = 40.0;
+/// The step must stand this many standard deviations above the noise.
+const STEP_SIGMA: f32 = 6.0;
+/// The noise (voice, static) is not white: its power counted this many
+/// times.
+const NOISE_MARGIN: f32 = 3.0;
 
 /// A decoded frame and how fresh it is.
 #[derive(Clone, Copy, Debug)]
@@ -31,7 +53,7 @@ pub struct Decode {
     /// DST, leap-warning and UT1 fields and a confidence figure.
     pub tc: TimeCode,
     /// Milliseconds from the frame's second-0 reference (the top of the
-    /// minute) to the moment the frame finished decoding (about 59 s). A
+    /// minute) to the moment the frame finished decoding (about 60 s). A
     /// caller timestamps the call and subtracts this to recover the instant
     /// of the minute.
     pub since_ref_ms: u32,
@@ -41,149 +63,6 @@ pub struct Decode {
     pub agree: u16,
 }
 
-/// Classify a burst's on-time (in blocks) into a symbol.
-fn classify(dur: u64) -> Sym {
-    match dur {
-        0..=7 => Sym::Hole,
-        8..=31 => Sym::Zero,
-        32..=61 => Sym::One,
-        62..=MAX_DUR => Sym::Marker,
-        _ => Sym::Unknown,
-    }
-}
-
-/// How much the burst power must beat the gap power for a signal to be
-/// considered present (the real contrast on a clean signal is far larger).
-const CONTRAST: f32 = 8.0;
-
-/// Tracks the on/off envelope of the 100 Hz subcarrier power with a high
-/// follower (the burst level) and a low follower (the gap/noise level), so a
-/// strong or a weak signal both decode, the audio level does not matter, and
-/// noise alone (low contrast) never reads as a burst.
-struct Env {
-    hi: f32,
-    lo: f32,
-    on: bool,
-    primed: bool,
-}
-
-impl Env {
-    const fn new() -> Self {
-        Env {
-            hi: 0.0,
-            lo: 0.0,
-            on: false,
-            primed: false,
-        }
-    }
-
-    /// Feed one block's 100 Hz power; returns whether the subcarrier is on.
-    fn step(&mut self, p: f32) -> bool {
-        if !self.primed {
-            self.hi = p;
-            self.lo = p;
-            self.primed = true;
-        }
-        // Fast attack, slow release on the high follower; the reverse on the
-        // low follower, so hi tracks the burst level and lo the gaps.
-        if p > self.hi {
-            self.hi = p;
-        } else {
-            self.hi += (p - self.hi) * 0.002;
-        }
-        if p < self.lo {
-            self.lo = p;
-        } else {
-            self.lo += (p - self.lo) * 0.002;
-        }
-        // No burst to find unless the on level clearly beats the gap level.
-        if self.hi < self.lo * CONTRAST {
-            self.on = false;
-            return false;
-        }
-        let thr = self.lo + 0.4 * (self.hi - self.lo);
-        let band = 0.1 * (self.hi - self.lo);
-        if self.on {
-            if p < thr - band {
-                self.on = false;
-            }
-        } else if p > thr + band {
-            self.on = true;
-        }
-        self.on
-    }
-
-    /// Whether the subcarrier stands clearly above the noise.
-    fn has_signal(&self) -> bool {
-        self.primed && self.hi >= self.lo * CONTRAST
-    }
-}
-
-/// Frame assembler: finds the minute's top and decodes a full frame.
-struct Frame {
-    buf: [Sym; FRAME_LEN],
-    prev: Sym,
-    pos: usize, // next second index to fill, or 60 when idle
-    synced: bool,
-    ref_blk: u64,                  // block at the start of this frame's second 0
-    last: Option<(u16, u16, u16)>, // (minute-of-day, doy, year) of the last decode
-    agree: u16,
-}
-
-impl Frame {
-    const fn new() -> Self {
-        Frame {
-            buf: [Sym::Unknown; FRAME_LEN],
-            prev: Sym::Unknown,
-            pos: FRAME_LEN,
-            synced: false,
-            ref_blk: 0,
-            last: None,
-            agree: 0,
-        }
-    }
-
-    /// Take one second's symbol (its window started at block `win_blk`).
-    /// Returns a decode if a frame just completed.
-    fn take(&mut self, sym: Sym, win_blk: u64, now_blk: u64) -> Option<Decode> {
-        let mut out = None;
-        // The P0 marker (second 59) immediately followed by the hole
-        // (second 0) is the unique top-of-minute: re-anchor here.
-        if self.prev == Sym::Marker && sym == Sym::Hole {
-            self.buf = [Sym::Unknown; FRAME_LEN];
-            self.buf[0] = Sym::Hole;
-            self.pos = 1;
-            self.synced = true;
-            self.ref_blk = win_blk;
-        } else if self.synced && self.pos < FRAME_LEN {
-            self.buf[self.pos] = sym;
-            if self.pos == FRAME_LEN - 1 {
-                if let Some(tc) = decode_frame(&self.buf) {
-                    let key = (minute_of_day(&tc), tc.day_of_year, tc.year);
-                    self.agree = match self.last {
-                        Some(prev) if follows(prev, key) => self.agree.saturating_add(1),
-                        _ => 1,
-                    };
-                    self.last = Some(key);
-                    let since = (now_blk - self.ref_blk) * 10; // 10 ms a block
-                    out = Some(Decode {
-                        tc,
-                        since_ref_ms: since.min(u32::MAX as u64) as u32,
-                        agree: self.agree,
-                    });
-                }
-                // Wait for the next marker-then-hole to re-anchor.
-                self.synced = false;
-                self.pos = FRAME_LEN;
-            } else {
-                self.pos += 1;
-            }
-        }
-        self.prev = sym;
-        out
-    }
-}
-
 /// Whether `cur` is exactly one minute after `prev` (same UTC day, or the
 /// 23:59 -> 00:00 wrap). The day-of-year and year are allowed to change at
 /// the wrap and are otherwise required equal.
@@ -191,9 +70,6 @@ fn follows(prev: (u16, u16, u16), cur: (u16, u16, u16)) -> bool {
     let (pm, pd, py) = prev;
     let (cm, cd, cy) = cur;
     if pm == 1439 {
-        // 23:59 -> 00:00: the minute wraps and the date advances (not
-        // range-checked across the wrap), so accept any 00:00.
-        let _ = (pd, py, cd, cy);
         cm == 0
     } else {
         cm == pm + 1 && cd == pd && cy == py
@@ -203,16 +79,27 @@ fn follows(prev: (u16, u16, u16), cur: (u16, u16, u16)) -> bool {
 /// The streaming WWV/WWVH receiver.
 pub struct Receiver {
     tone: Tone,
-    env: Env,
-    frame: Frame,
-    blk: u64,          // blocks seen since reset
-    locked: bool,      // the one-second flywheel is anchored
-    sec_start: u64,    // block at the start of the current second window
-    win_len: u64,      // current window length (nominally 100 blocks)
-    oncount: u64,      // on-blocks so far this window
-    rise: Option<u64>, // first rising edge this window
-    prev_on: bool,
-    signal: bool, // the envelope has usable contrast
+    core: Core,
+}
+
+struct Core {
+    blk: u64,            // blocks seen
+    carrier: (f32, f32), // the subcarrier's mean: its phase
+    r: [f32; KEEP],      // the part in phase, the last blocks
+    fold: [f32; SEC],    // the seconds on top of each other
+    seconds: u32,        // laid on so far
+    start: u64,          // the block the next second to read starts at
+    off: f32,            // the level with the subcarrier off,
+    step: f32,           // how much more when on,
+    var: f32,            // and one block's noise power
+    levels: u32,         // seconds those come from
+    signal: bool,
+    locked: bool,
+    synced: bool,
+    hist: Hist,
+    last: Option<(u16, u16, u16)>, // (minute-of-day, doy, year) of the last decode
+    last_sec: u32,                 // seconds since then
+    agree: u16,
     frames: u32,
 }
 
@@ -222,153 +109,215 @@ impl Receiver {
     pub fn new(rate: u32) -> Option<Self> {
         Some(Receiver {
             tone: Tone::new(rate)?,
-            env: Env::new(),
-            frame: Frame::new(),
-            blk: 0,
-            locked: false,
-            sec_start: 0,
-            win_len: BLOCKS_PER_SEC,
-            oncount: 0,
-            rise: None,
-            prev_on: false,
-            signal: false,
-            frames: 0,
+            core: Core::new(0, 0),
         })
     }
 
     /// Forget everything (a retune or a fresh start).
     pub fn reset(&mut self) {
-        self.env = Env::new();
-        self.frame = Frame::new();
-        self.locked = false;
-        self.win_len = BLOCKS_PER_SEC;
-        self.oncount = 0;
-        self.rise = None;
-        self.prev_on = false;
-        self.signal = false;
-        // blk keeps running so since_ref timing stays monotonic.
+        // blk keeps running so the timing stays monotonic.
+        self.core = Core::new(self.core.blk, self.core.frames);
     }
 
-    /// Whether the one-second flywheel is locked to the bursts.
+    /// Whether the start of the seconds is found.
     pub fn locked(&self) -> bool {
-        self.locked
+        self.core.locked
     }
-    /// Whether a frame top (the reference hole) has been found.
+    /// Whether the top of the minute is found.
     pub fn synced(&self) -> bool {
-        self.frame.synced || self.frame.pos < FRAME_LEN
+        self.core.synced
     }
-    /// Whether the 100 Hz subcarrier stands clearly above the noise.
+    /// Whether the keyed 100 Hz subcarrier stands clearly above the noise.
     pub fn signal(&self) -> bool {
-        self.signal
+        self.core.signal
     }
     /// Frames decoded since the receiver was made.
     pub fn frames(&self) -> u32 {
-        self.frames
+        self.core.frames
     }
 
     /// Feed audio; `out` is called for each decoded frame. A frame takes a
     /// minute, so at most one decode arrives even from a very long push, but
     /// the call is placed for any number.
     pub fn push(&mut self, x: &[i16], mut out: impl FnMut(Decode)) {
-        // Destructure so the per-block step gets each field without
-        // borrowing all of `self` through the closure at once.
-        let Receiver {
-            tone,
-            env,
-            frame,
-            blk,
-            locked,
-            sec_start,
-            win_len,
-            oncount,
-            rise,
-            prev_on,
-            signal,
-            frames,
-        } = self;
-        tone.push(x, |b: Block| {
-            if let Some(dec) = step_block(
-                b, env, frame, blk, locked, sec_start, win_len, oncount, rise, prev_on, signal,
-                frames,
-            ) {
-                out(dec);
+        let Receiver { tone, core } = self;
+        tone.push(x, |b| {
+            if let Some(d) = core.block(b) {
+                out(d);
             }
         });
     }
 }
 
-/// One block of the flywheel. Split out so `push` can hand it the fields
-/// without borrowing all of `self`.
-#[allow(clippy::too_many_arguments)]
-fn step_block(
-    b: Block,
-    env: &mut Env,
-    frame: &mut Frame,
-    blk: &mut u64,
-    locked: &mut bool,
-    sec_start: &mut u64,
-    win_len: &mut u64,
-    oncount: &mut u64,
-    rise: &mut Option<u64>,
-    prev_on: &mut bool,
-    signal: &mut bool,
-    frames: &mut u32,
-) -> Option<Decode> {
-    let now = *blk;
-    *blk += 1;
-
-    let on = env.step(b.p100);
-    *signal = env.has_signal();
-
-    let rising = on && !*prev_on;
-    *prev_on = on;
-
-    if !*locked {
-        // Acquire on the first rising edge: put the burst's leading edge
-        // HOLE_BLOCKS into a fresh second window.
-        if rising {
-            *locked = true;
-            *sec_start = now.saturating_sub(HOLE_BLOCKS);
-            *win_len = BLOCKS_PER_SEC;
-            *oncount = if on { 1 } else { 0 };
-            *rise = Some(now);
+impl Core {
+    const fn new(blk: u64, frames: u32) -> Self {
+        Core {
+            blk,
+            carrier: (0.0, 0.0),
+            r: [0.0; KEEP],
+            fold: [0.0; SEC],
+            seconds: 0,
+            start: blk,
+            off: 0.0,
+            step: 0.0,
+            var: 0.0,
+            levels: 0,
+            signal: false,
+            locked: false,
+            synced: false,
+            hist: Hist::new(),
+            last: None,
+            last_sec: 0,
+            agree: 0,
+            frames,
         }
-        return None;
     }
 
-    if on {
-        *oncount += 1;
-    }
-    if rising && rise.is_none() {
-        *rise = Some(now);
-    }
+    fn block(&mut self, z: Block) -> Option<Decode> {
+        // Its phase: the mean over about five seconds. With no subcarrier
+        // the mean is near nothing, and so is what follows.
+        const K: f32 = 1.0 / 500.0;
+        self.carrier.0 += (z.re - self.carrier.0) * K;
+        self.carrier.1 += (z.im - self.carrier.1) * K;
+        let (c, s) = self.carrier;
+        let m = sqrtf(c * c + s * s).max(1e-12);
+        let r = (z.re * c + z.im * s) / m;
 
-    // Window complete?
-    if now + 1 >= *sec_start + *win_len {
-        let dur = *oncount;
-        let sym = classify(dur);
-        let win_blk = *sec_start;
+        let now = self.blk;
+        self.blk += 1;
+        self.r[now as usize % KEEP] = r;
+        let k = 1.0 / (self.seconds as f32 + 1.0).min(FOLD_MAX);
+        let f = &mut self.fold[now as usize % SEC];
+        *f += (r - *f) * k;
 
-        // Phase: the rising edge should sit HOLE_BLOCKS into the window.
-        let mut next_start = *sec_start + BLOCKS_PER_SEC;
-        if let Some(r) = *rise {
-            let ideal = *sec_start + HOLE_BLOCKS;
-            let err = r as i64 - ideal as i64;
-            // Pull a quarter of the error into the next window, clamped so a
-            // spurious edge cannot yank the clock.
-            let adj = (err / 4).clamp(-4, 4);
-            next_start = (next_start as i64 + adj).max(0) as u64;
+        if now < self.start + READ_AT {
+            return None;
         }
-        *sec_start = next_start;
-        *win_len = BLOCKS_PER_SEC;
-        *oncount = 0;
-        *rise = None;
-
-        let dec = frame.take(sym, win_blk, now);
-        if dec.is_some() {
-            *frames += 1;
-        }
-        return dec;
+        let d = self.second(now);
+        self.seconds = self.seconds.saturating_add(1);
+        d
     }
-    None
+
+    /// The mean of blocks `from..to` of the second at `self.start`, and the
+    /// sum of the squares around it.
+    fn part(&self, from: usize, to: usize) -> (f32, f32) {
+        let at = |i: usize| self.r[(self.start as usize + i) % KEEP];
+        let n = (to - from) as f32;
+        let mean = (from..to).map(at).sum::<f32>() / n;
+        let sq = (from..to)
+            .map(|i| (at(i) - mean) * (at(i) - mean))
+            .sum::<f32>();
+        (mean, sq)
+    }
+
+    /// How well a second starting at place `p` fits the step.
+    fn fit(&self, p: usize) -> f32 {
+        let at = |i: usize| self.fold[(p + i) % SEC];
+        let on = (ON..A_END).map(at).sum::<f32>() / (A_END - ON) as f32;
+        let off = (C_END..OFF_END).map(at).sum::<f32>() / (OFF_END - C_END) as f32;
+        on - off
+    }
+
+    /// The second at `self.start` is in: read it and set the next.
+    fn second(&mut self, now: u64) -> Option<Decode> {
+        let (a, a2) = self.part(ON, A_END);
+        let (b, b2) = self.part(A_END, B_END);
+        let (c, c2) = self.part(B_END, C_END);
+        let (off, o2) = self.part(C_END, OFF_END);
+
+        // The signal's level over about four seconds, as fading moves it: a
+        // 1 in a fade must read as doubtful, not as a 0. The noise over
+        // ten.
+        self.levels = (self.levels + 1).min(10);
+        let k = 1.0 / self.levels.min(4) as f32;
+        let var = (a2 + b2 + c2 + o2) / (OFF_END - ON - 4) as f32;
+        self.off += (off - self.off) * k;
+        self.step += (a - off - self.step) * k;
+        self.var += (var - self.var) / self.levels as f32;
+        let (off, step, var) = (self.off, self.step, self.var.max(1e-14));
+
+        let ev = |mean: f32, n: usize| {
+            if step <= 0.0 {
+                return 0i8;
+            }
+            let v = var * NOISE_MARGIN / n as f32;
+            let l = (mean - off - 0.5 * step) * step / v;
+            (l * NAT as f32).clamp(-127.0, 127.0) as i8
+        };
+        let e = Ev {
+            a: ev(a, A_END - ON),
+            b: ev(b, B_END - A_END),
+            c: ev(c, C_END - B_END),
+        };
+        let started = self.start;
+        self.hist.push(e);
+        self.last_sec = self.last_sec.saturating_add(1);
+
+        // Where the seconds start: a small move follows the clocks' drift,
+        // a large one means what came before was read wrong.
+        let here = started as usize % SEC;
+        let mut best = here;
+        let mut fit = self.fit(here);
+        let was = fit;
+        for p in 0..SEC {
+            let f = self.fit(p);
+            if f > fit {
+                best = p;
+                fit = f;
+            }
+        }
+        let mut moved = (best + SEC - here) % SEC;
+        let back = moved > SEC / 2;
+        if back {
+            moved = SEC - moved;
+        }
+        let mut next = started + SEC as u64;
+        if moved <= 2 {
+            if back {
+                next -= moved as u64;
+            } else {
+                next += moved as u64;
+            }
+        } else if fit > was * 1.25 + 1e-9 {
+            next = started + (SEC + (best + SEC - here) % SEC) as u64;
+            self.hist.clear();
+            self.levels = 0;
+            self.locked = false;
+            self.synced = false;
+        }
+        self.start = next;
+
+        // Is it there at all? The step against the noise left in it.
+        let n = (self.seconds as f32 + 1.0).min(FOLD_MAX);
+        let sigma = sqrtf(var / n * (1.0 / (A_END - ON) as f32 + 1.0 / (OFF_END - C_END) as f32));
+        self.signal = self.seconds >= FOLD_MIN && fit > STEP_SIGMA * sigma;
+        if !self.signal {
+            self.locked = false;
+            self.synced = false;
+            return None;
+        }
+        self.locked = moved <= 2;
+        let sec = self.hist.second();
+        self.synced = self.locked && sec.is_some();
+        if !self.synced || sec != Some(FRAME_LEN - 1) {
+            return None;
+        }
+
+        let tc = self.hist.read()?;
+        let key = (minute_of_day(&tc), tc.day_of_year, tc.year);
+        self.agree = match self.last {
+            Some(prev) if self.last_sec == FRAME_LEN as u32 && follows(prev, key) => {
+                self.agree.saturating_add(1)
+            }
+            _ => 1,
+        };
+        self.last = Some(key);
+        self.last_sec = 0;
+        self.frames += 1;
+        Some(Decode {
+            tc,
+            since_ref_ms: (now - started) as u32 * 10 + (FRAME_LEN as u32 - 1) * 1000,
+            agree: self.agree,
+        })
+    }
 }

@@ -78,6 +78,20 @@ impl Word {
     }
 }
 
+impl Word {
+    /// Whether this can be a word of an address: TO, THIS IS, THIS WAS, FROM
+    /// and THRU carry only the basic 38 characters (A-Z, 0-9, '@' and
+    /// '?', MIL-STD-188-141B A.5.2.4). Anything else there is noise that
+    /// happened to pass the error correction.
+    pub fn plausible(&self) -> bool {
+        matches!(self.kind, WordType::Data | WordType::Cmd | WordType::Rep)
+            || self
+                .chars
+                .iter()
+                .all(|c| matches!(c, b'A'..=b'Z' | b'0'..=b'9' | b'@' | b'?'))
+    }
+}
+
 /// An ALE address character that may be shown: the Basic-38 subset is the 36
 /// letters and digits plus the fill characters; here any printable 7-bit
 /// ASCII (0x20..0x7E) is kept and anything else becomes a space, so a DATA
