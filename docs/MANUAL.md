@@ -1720,16 +1720,54 @@ the radio** (heard after a power-on, December 2026).
   borders: switch to Manual if it is wrong).
 - **UTC Offset:** set with the MAIN dial in quarter hours (Manual only).
 - Time Zone, Local Time, Date (UTC), Time (UTC), GPS Time Sync: read only.
-  GPS Time Sync says where the time shown comes from: *from the GPS* or *runs
-  on, GPS lost 60 s* (up to 12 hours).
+  GPS Time Sync says where the time shown comes from: *from the GPS*, *runs
+  on, GPS lost 60 s* (up to 12 hours), or *PC time, 12 min old* (a time a
+  PC gave, below; up to 12 hours).
   After switch-on the time comes *from the clock chip* until the GPS has it.
   The very first time, ShackBox shows *clock chip, zone unknown* and no time:
   let the GPS get a fix once, and it knows from then on. If you change the
   clock in the stock firmware, let the GPS get a fix again.
 - NTP Function: "not yet".
 
+**The time from a PC, where the GPS has no fix (indoors).** FT8, WSPR,
+Scout, JS8, the satellite passes and POTA's log need the time to well under
+a second. They take it from the GPS. Where the GPS has no fix, a PC can
+give it over the USB cable:
+
+```
+python3 tools/ic705_update.py --time
+```
+
+The tool sends the PC's clock as UTC and measures how long the radio took
+to answer. The radio allows for that, and refuses a time it could not have
+right to 0.2 s (the tool tries 5 times). The PC's own clock is believed as
+it is: let the PC set it from the Internet first. `--time-check` shows
+what the radio runs on beside the PC's clock and changes nothing; so does
+`time` on the console.
+
+- The pages run on the PC's time for **2 hours**, as the radio's own clock
+  drifts. Then they say *PC time too old: send it again*, and nothing is
+  sent on time until you do. (FT8, once it is receiving, goes on decoding
+  by counting its own samples, as it does when the GPS's time is lost.)
+- A page that runs on the PC's time says so, with its age: *PC 12 min* in
+  FT8's slot bar (where it says *GPS*), on WSPR's and Scout's line and on
+  POTA's clock; *PC time, 12 min old* in JS8, in SAT and here.
+- The GPS's time is used as soon as there is one.
+- The time is lost when the radio is switched off or restarted, and when
+  a card app starts or ends. JS8 and SAT are card apps: give it while the
+  app is running.
+- Over the USB cable only: not over Wi-Fi, and not from the network
+  console.
+- The clock and the logbook use it for up to 12 hours; a contact logged on
+  it is marked "check time". Local Time shows `--` while UTC Offset Mode
+  is Auto (GPS) and the GPS has not found the zone yet: indoors, set the
+  offset by hand (Manual).
+- A PC's clock that is wrong makes FT8 and WSPR send at the wrong moment.
+  It cannot make the radio send anything the transmit guard refuses.
+
 Status: Time Set **Tested on the radio** (earlier build); Auto (GPS):
-PC-tested, radio check pending.
+PC-tested, radio check pending. The time from a PC: PC-tested (the
+screen simulator), radio check pending.
 
 #### SET > Bluetooth Set
 
@@ -2753,8 +2791,8 @@ WEFAX and JT9](#cwskim-wefax-and-jt9-card-apps-receive-only).
 
 Most of these pages, and those in CW, PACKET and LISTEN, decode the
 receive audio as the speaker gets it, before the volume knob: **the squelch
-must be open** (SQL to 0 for SSB work). Many need the GPS's UTC time (FT8,
-WSPR, the logs). Pages that tune the radio for themselves put it back where
+must be open** (SQL to 0 for SSB work). Many need the UTC time (FT8,
+WSPR, the logs): the GPS's, or indoors a PC's ([SET > Time Set](#set--time-set)). Pages that tune the radio for themselves put it back where
 it was when you leave, where the text says so.
 
 OLIVIA, JS8, ARDOP, WINLINK, WL GW, PC TX and FIELD DAY open on a radio, but
@@ -2765,8 +2803,8 @@ them that could transmit goes through the same transmit guard (Transmit OFF unti
 
 DIGITAL > FT8. Receives FT8, or FT4 (7.5 s cycles). **TUNE**
 goes to the band's FT8 (or FT4) dial frequency in USB. Decodes are listed,
-with a waterfall; the GPS's time sets the slots ("No UTC time: the GPS on"
-otherwise). **CQ**, **REPLY** and **STOP** are the transmit keys: they send once Transmit is ON. CQ, or your call to a station, goes on every other slot until it is answered or you touch **STOP**: the radio does not stop it for you, so stay with it. A finished contact ends by itself. SET > Function > FT8 in Background keeps decoding with the page closed.
+with a waterfall; the GPS's time sets the slots, or a PC's where the GPS
+has no fix ([SET > Time Set](#set--time-set)); with neither: "No UTC time: the GPS on". **CQ**, **REPLY** and **STOP** are the transmit keys: they send once Transmit is ON. CQ, or your call to a station, goes on every other slot until it is answered or you touch **STOP**: the radio does not stop it for you, so stay with it. A finished contact ends by itself. SET > Function > FT8 in Background keeps decoding with the page closed.
 Status: receive **Tested on the radio** (earlier build); transmit: **Transmit: bench only**.
 
 **PWR**, at the top right, shows RF POWER as it is now. Touch it and RF
@@ -2881,8 +2919,9 @@ the radio over to JS8.BIN (checked whole first, as APPS does), and
 JS8.BIN is built with the firmware (`build/apps/JS8.BIN`); copy it to
 `\IC-705\APPS` on the card.
 
-In JS8.BIN: put the radio in USB. Slots follow the GPS's UTC time (none
-without it). Each slot's frames are listed, newest at the bottom: the
+In JS8.BIN: put the radio in USB. Slots follow the GPS's UTC time, or a
+PC's given while JS8.BIN is running ([SET > Time Set](#set--time-set)); none
+without one. Each slot's frames are listed, newest at the bottom: the
 time, SNR, audio Hz and the text; a message's last frame shows the whole
 message. The top line shows the speed, the band searched and the TX
 offset.
@@ -3619,7 +3658,7 @@ Fauna (WWFF), receive and logging only.
 - **Activator:** touch MY PARK (or MY SUMMIT) and type your reference (POTA
   like `US-1234`, SOTA like `W1/AM-001`; only the form is checked). **LOG**
   asks for their call and logs the contact with the radio's frequency and
-  mode and the GPS's UTC time (no GPS time: not logged, the page says so).
+  mode and the UTC time: the GPS's, or a PC's ([SET > Time Set](#set--time-set)). With neither: not logged, the page says so.
   The count shows today's (UTC) contacts out of **10** (POTA) or **4**
   (SOTA); a dupe is logged but does not count. Your own call is refused.
   **SPOT** writes a self-spot line to a queue file, which nothing sends. To
@@ -3814,7 +3853,8 @@ cannot transmit on a satellite's downlink by mistake.
 It needs `\IC-705\SAT\TLE.TXT` (element sets from AMSAT or CelesTrak,
 refreshed weekly) and, optionally, `SATS.TXT` (which satellites, and
 their downlinks); see [The SAT files](#the-sat-files). It uses the GPS's
-time and position (or SET > My Station's grid); the position is never
+time (or a PC's, given while SAT.BIN is running: [SET > Time Set](#set--time-set))
+and position (or SET > My Station's grid); the position is never
 logged. UPLINK status: **PC-tested, locked**. The rest: **Tested on the radio**
 (the pass list and Doppler from real elements; no real pass heard yet,
 TRACK during a pass not yet checked).
@@ -5663,9 +5703,10 @@ Status: **tested on a PC and in the simulator, not yet on a radio.**
 | The radio starts stock, not ShackBox | The card is not in, or `\IC-705\BOOT.BIN` and `APP.BIN` are missing, or POWER was held for 0.5 s (that starts stock on purpose). Check the card on a PC |
 | A blank screen, or no start at all | The [cold start](#if-shackbox-will-not-start-the-cold-start) in chapter 3. Then the [diagnostic hook](#the-diagnostic-hook-and-its-led-codes) and its LED codes |
 | A frozen screen, a crash, or no start after a hang | [Recovering from a crash or hang](#recovering-from-a-crash-or-hang), below |
-| A digital page decodes nothing | Open the squelch (SQL to 0); check the mode (USB for FT8, WSPR, PSK; FM for APRS, POCSAG); for FT8 and WSPR, the GPS must have the time |
+| A digital page decodes nothing | Open the squelch (SQL to 0); check the mode (USB for FT8, WSPR, PSK; FM for APRS, POCSAG); for FT8 and WSPR, the radio must have the time ("No UTC time", below) |
 | "No receive audio" over the waterfall (CW DECODER, RTTY, PSK, NAVTEX) | No new sound is reaching the page, so the waterfall waits instead of drawing its last row again. The usual reason is the squelch, closed: SQL to 0 (the page's bottom line says so then). If it stays with the squelch open while the speaker plays, tell us what the bottom line says (issue #254). PC-tested, radio check pending |
-| "No UTC time" | The GPS has no fix. Go outside, wait a few minutes, or use MENU > MAPS > GPS > COLD |
+| "No UTC time" | The GPS has no fix. Go outside, wait a few minutes, or use MENU > MAPS > GPS > COLD. Indoors, give the radio a PC's time over the USB cable: `python3 tools/ic705_update.py --time` ([SET > Time Set](#set--time-set)); it serves for 2 hours |
+| "PC time too old: send it again" | The time a PC gave is over 2 hours old, and the GPS has none. Run `python3 tools/ic705_update.py --time` again, or let the GPS get a fix |
 | Pressing PTT does nothing | Transmit is OFF until you turn it on at SET > Function > Transmit; check also that PTT Lock is OFF and that the status bar does not say TEST FPGA. Held while the radio started, the PTT needs a fresh press. See [Safety first](#2-safety-first) |
 | A tap of POWER starts stock, though the card is in | The USB cable was plugged in while the radio was off, or stock ran last with USB or DC in. Switch off, unplug USB and DC, tap POWER. Plug USB in after ShackBox is running ([Known issues](#known-issues)) |
 | Transmit refused with TEST FPGA in the status bar | The card's `FPGATEST.BIN` is not this release's. Put the release's file back, or set SET > Function > FPGA to Stock, and restart |
@@ -5708,8 +5749,9 @@ The release notes have the full list.
 - **Much of this release was tested on a computer only.** What the card apps
   decode, LOG SEND, call lookup, the hotspot's networks and the online update
   have not been proven on our radio. Keep a card reader at hand.
-- **FT8, JS8, satellites and the online update take the time from the GPS
-  only.** Indoors a fix can take minutes. The clock and the log use the
+- **FT8, WSPR, JS8, the satellites and POTA take the time from the GPS, or
+  from a PC over the USB cable** ([SET > Time Set](#set--time-set)); the
+  online update from the GPS only. Indoors a fix can take minutes. The clock and the log use the
   radio's clock chip until then; a contact logged on it is marked "check
   time".
 - **REV:** switch it off before you switch off the radio or open an app.
