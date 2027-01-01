@@ -477,7 +477,7 @@ int tx_guard_freq(uint32_t hz, int mode, int digital);
  *   data or image, either  FSK Hell and Feld Hell (facsimile; 500 Hz or
  *           less is also data below 30 MHz, 97.3(c)(2)(iii)): allowed where
  *           either is
- *   voice, image or data  a D-STAR picture (voice may go with it)
+ *   voice and image       a D-STAR picture (voice may go with it)
  * NOT JUDGED, because what goes out cannot be known here (left to the band
  * plan and the class, as before):
  *   - the hand microphone's PTT while SET > Function > MOD Input is USB (in

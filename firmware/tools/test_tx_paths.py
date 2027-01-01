@@ -480,7 +480,7 @@ def main():
        and len(re.findall(r"\btx_guard_seg_why\(", guard)) == 2,
        "key_why(): the US plan's segments asked only of a key-up the band plan and the class allow")
     ok(sorted(set(re.findall(r"\breturn ([^;]*);", seg)))
-       == ["TXG_OK", "cw ? TXG_SEG_CW : k == E_IMAGE ? TXG_SEG_IMAGE : k & E_VOICE ? TXG_SEG_VOICE : TXG_SEG_DATA"]
+       == ["TXG_OK", "cw ? TXG_SEG_CW : (k & (E_IMAGE | E_DATA)) == E_IMAGE ? TXG_SEG_IMAGE : k & E_VOICE ? TXG_SEG_VOICE : TXG_SEG_DATA"]
        and 0 <= seg.find("region != TXG_REGION_US") < seg.find("tx_guard_emission(")
        and not re.search(r"note_set|refused|take_touch|auto_|sweep_|\+\+|--|\b[a-z_]+(?:\.\w+)*\s*(?:=(?!=)|[-+&]=)", re.sub(
            r"\b(?:unsigned k|elo|ehi|met)\s*=(?!=)|int met = 0, cw = 0|\bcw \|=|\bi = 0|\bi\+\+", "", seg)),

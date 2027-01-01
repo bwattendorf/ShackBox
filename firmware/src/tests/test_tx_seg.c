@@ -298,6 +298,26 @@ static void edges(void)
         CHECK_EQ(tx_guard_seg_why(TXG_SRC_MIC, e - 1000, RADIO_RTTY, 0), TXG_OK);
         CHECK_EQ(tx_guard_seg_why(TXG_SRC_MIC, e - 999, RADIO_RTTY, 0), TXG_SEG_DATA);
     }
+    /* A D-STAR picture, and the voice that the PTT adds while it goes out
+       (radio.c, "voice with the picture": asked nowhere else): phone and
+       image, so where the microphone's D-STAR voice may go and nowhere
+       else. It was let into the data segments too: found by the review
+       of #266 */
+    {
+        static const uint32_t data_only[] = { 3550000u, 7050000u, 10120000u, 14100000u,
+                                              18100000u, 21100000u, 24900000u, 28200000u };
+        static const uint32_t phone[] = { 3900000u, 7200000u, 14250000u, 28400000u,
+                                          29250000u, 51000000u, 145670000u, 446000000u };
+
+        for (unsigned i = 0; i < sizeof data_only / sizeof data_only[0]; i++) {
+            CHECK_EQ(tx_guard_seg_why(TXG_SRC_DVPIC, data_only[i], RADIO_DV, 0), TXG_SEG_IMAGE);
+            CHECK_EQ(tx_guard_seg_why(TXG_SRC_MIC, data_only[i], RADIO_DV, 0), TXG_SEG_VOICE);
+        }
+        for (unsigned i = 0; i < sizeof phone / sizeof phone[0]; i++) {
+            CHECK_EQ(tx_guard_seg_why(TXG_SRC_DVPIC, phone[i], RADIO_DV, 0), TXG_OK);
+            CHECK_EQ(tx_guard_seg_why(TXG_SRC_MIC, phone[i], RADIO_DV, 0), TXG_OK);
+        }
+    }
     /* 6 m and 2 m: CW alone under 50.1 and 144.1 MHz. V/UHF: USB above the
        dial, LSB below it */
     for (unsigned i = 0; i < sizeof cw_top / sizeof cw_top[0]; i++) {
@@ -426,7 +446,7 @@ static void table_is_the_rule(void)
 }
 
 /* ---- what each source sends: typed by hand, one line a source */
-enum { S_NONE, S_CW, S_VOICE, S_IMAGE, S_DATA, S_DATA_OR_IMAGE, S_NOT_CW, S_UNKNOWN };
+enum { S_NONE, S_CW, S_VOICE, S_IMAGE, S_DATA, S_DATA_OR_IMAGE, S_VOICE_WITH_IMAGE, S_UNKNOWN };
 
 static void sources(void)
 {
@@ -440,7 +460,7 @@ static void sources(void)
         [TXG_SRC_ARDOP] = S_DATA, [TXG_SRC_XARA] = S_DATA, [TXG_SRC_BEACON] = S_DATA, [TXG_SRC_TBEACON] = S_DATA,
         [TXG_SRC_DIGI] = S_DATA, [TXG_SRC_BBS] = S_DATA,
         [TXG_SRC_HELL] = S_DATA_OR_IMAGE, [TXG_SRC_FELD] = S_DATA_OR_IMAGE,
-        [TXG_SRC_DVPIC] = S_NOT_CW,
+        [TXG_SRC_DVPIC] = S_VOICE_WITH_IMAGE,   /* a D-STAR picture, and the voice the PTT adds to it */
         [TXG_SRC_KEY] = S_CW, [TXG_SRC_CW] = S_CW, [TXG_SRC_SWEEP] = S_CW, [TXG_SRC_SWEEP_ID] = S_CW,
         [TXG_SRC_TUNE] = S_CW,
         [TXG_SRC_ASKED] = S_UNKNOWN, [TXG_SRC_AUTO] = S_UNKNOWN, [TXG_SRC_USBAUDIO] = S_UNKNOWN,
@@ -453,7 +473,7 @@ static void sources(void)
         [S_IMAGE] = { TXG_SEG_IMAGE, TXG_OK, TXG_SEG_CW },
         [S_DATA] = { TXG_OK, TXG_SEG_DATA, TXG_SEG_CW },
         [S_DATA_OR_IMAGE] = { TXG_OK, TXG_OK, TXG_SEG_CW },
-        [S_NOT_CW] = { TXG_OK, TXG_OK, TXG_SEG_CW },
+        [S_VOICE_WITH_IMAGE] = { TXG_SEG_IMAGE, TXG_OK, TXG_SEG_CW },
         [S_UNKNOWN] = { TXG_OK, TXG_OK, TXG_OK },
     };
 

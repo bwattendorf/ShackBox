@@ -1050,7 +1050,8 @@ static const uint8_t src_sends[TXG_SRC_N] = {
     [TXG_SRC_XARA] = E_DATA,
     [TXG_SRC_HOTSPOT] = E_VOICE,        /* a network's voice call */
     [TXG_SRC_JS8] = E_DATA,
-    [TXG_SRC_DVPIC] = E_VOICE | E_IMAGE | E_DATA,       /* a picture in D-STAR's data, voice with it if the PTT is held */
+    [TXG_SRC_DVPIC] = E_VOICE | E_IMAGE,        /* a picture, and voice with it if the PTT is held (radio.c): phone and
+                                           image, 97.307(f)(2). Not data: the voice passes no check of its own */
     [TXG_SRC_TUNE] = E_CW,
 };
 
@@ -1109,7 +1110,7 @@ int tx_guard_seg_why(int src, uint32_t hz, int mode, int digital)
     }
     if (!met)
         return TXG_OK;                  /* not a band this table holds: the band plan alone */
-    return cw ? TXG_SEG_CW : k == E_IMAGE ? TXG_SEG_IMAGE : k & E_VOICE ? TXG_SEG_VOICE : TXG_SEG_DATA;
+    return cw ? TXG_SEG_CW : (k & (E_IMAGE | E_DATA)) == E_IMAGE ? TXG_SEG_IMAGE : k & E_VOICE ? TXG_SEG_VOICE : TXG_SEG_DATA;
 }
 
 /* ------------------------------------------- automatic control (97.221) */
