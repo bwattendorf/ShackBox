@@ -14,6 +14,8 @@
  * WRITE puts the frequency and mode the radio is on into the channel
  * picked (its name stays); CLEAR empties it, on a second press within a
  * few seconds. The names come from MEMORY.CSV, written on a computer.
+ * For 10 s after WRITE a SAVE TO REPEATERS key puts the same repeater into
+ * REPEATER.CSV (rptlist.h, docs/RPTDIR.md): a file, nothing is tuned.
  * CHIRP opens a panel over the page for CHIRP.CSV (chirp_file.h,
  * docs/CHIRP.md): IMPORT reads it and shows how many rows would replace
  * which channels (and what was skipped or not kept) before anything

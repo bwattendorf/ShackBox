@@ -191,7 +191,9 @@ one just means the feature has nothing yet). Made-up examples:
 - **`PRESETS.TXT`** — one-tap presets, e.g.
   `40m FT8;7.074;USB;FT8;FT8` (name; frequency; mode; filter; page).
 - **`REPEATER.CSV`** / **`RPT.CSV`** — your repeater list for the
-  directory, e.g. `W1ABC,146.940,-0.6,100.0,Hilltop`.
+  directory. `REPEATER.CSV` starts with a line naming its columns, e.g.
+  `Frequency,Offset,Tone,Mode,Call,Name,Lat,Lon`, then one repeater a line;
+  MEMORY > SAVE TO REPEATERS adds to it from the radio.
 - **`KEYER.TXT`** — CW keyer memories.
 - **`PARKS.CSV`** (in `\SHACKBOX\LOGS\POTA\`) — park names for POTA, e.g.
   `US-0001,Example State Park`.

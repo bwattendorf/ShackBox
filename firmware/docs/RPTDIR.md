@@ -1,7 +1,7 @@
 # Repeater directory (MENU > DV > RPT DIR)
 
 The repeaters nearest the radio, from **your own list** on the card,
-nearest first. Receive only: nothing on this page transmits.
+nearest first. Nothing on this page transmits.
 
 ## No list ships with ShackBox
 
@@ -15,7 +15,8 @@ are allowed to keep for yourself.
 
 `REPEATER.CSV` in `\SHACKBOX\CONFIG` (where MEMORY.CSV is; a copy found in
 `\IC-705` on an older card is moved there once at start-up, as the other
-CONFIG files are: docs/SD_LAYOUT.md). The radio only reads it. Its format
+CONFIG files are: docs/SD_LAYOUT.md). This page only reads it; MEMORY's SAVE
+TO REPEATERS writes it (below). Its format
 is shackbox-modes' `docs/REPEATERS.md`: a header line naming the columns,
 then one repeater a line. The columns understood include the output
 frequency, the offset (or the input frequency), the CTCSS tone or DCS
@@ -51,13 +52,35 @@ Output,Offset,Tone,Mode,Lat,Lon,Call,Name
   (FM, DV, DMR, YSF, P25, NXDN 6.25 kHz, M17), by `radio_request()` like
   every receive-only page. A frequency the receiver does not cover is
   refused with a note.
-- **The shift and the tone are shown, not set**: this firmware has no
-  repeater offset (duplex) and no CTCSS/DCS (memory.h's channel is a
-  frequency, a mode and a name). You hear the repeater's output; to talk
-  through it, set the radio up the usual way.
+- **The shift and the tone are set** (#263), as MEMORY's recall sets them:
+  refused while transmitting, off a code plug channel first, then the
+  frequency, then `mem_extra_apply()`: the shift in FM and the digital voice
+  modes, the tone or DCS code and the width in FM. As there, the band's
+  offset becomes the repeater's. A tone that is not one of the radio's is
+  left out and shown `-`.
+- The library gives kHz: `.x12`, `.x37`, `.x62` and `.x87` are 12.5 kHz
+  channels it cut, and are tuned 500 Hz higher (`rptdir_hz`).
+- A repeater without a position comes last, distance `-`.
 - **SAVE**: the row picked into the first empty MEMORY channel: output
-  frequency, mode, and "CALL NAME" cut to 16 characters (no shift or tone,
-  for the same reason).
+  frequency, mode, shift, tone, and "CALL NAME" cut to 16 characters.
+
+## SAVE TO REPEATERS (#263)
+
+MEMORY, for 10 s after WRITE, in FM and the digital voice modes: the
+radio's frequency, shift, tone and mode into REPEATER.CSV, with a name and,
+if the operator says so, the GPS's position.
+
+`src/app/rptlist.c`, on the remote task: LOOK reads the whole list and gives
+the best line on the same frequency (within 1 kHz: first one with the same
+shift, tone and mode, then the same shift, then any); the page asks REPLACE,
+ADD (only when it differs) or CANCEL; WRITE reads the list again, checks the
+line is still on that frequency, and changes its fields only, in the list's
+own column order, or adds a line at the end. `csv_edit.c` writes the new
+list whole as REPEATER.TMP, renames the old one REPEATER.OLD and the new one
+REPEATER.CSV; RPT DIR and LOOK finish that after a power cut between the
+two. No list yet: one is made, `Frequency,Offset,Tone,DCS,Mode,Call,Name,
+Lat,Lon`. A column this repeater needs and the list has not is named and
+nothing is written. Lines over 250 characters are not changed.
 
 ## Memory
 
@@ -75,6 +98,8 @@ static buffers.
   (`shackbox_rptdir.h`: the parsing, distances, bearings, filters and the
   16 nearest are the library's, shackbox-modes `crates/repeaters`).
 - `src/app/rptdir_ui.c/.h`: the page.
+- `src/app/rptlist.c/.h`: a repeater into the list, and one of the list to a
+  MEMORY channel; `src/app/memory_ui.c` has the key and the questions.
 
 ## Tests
 
@@ -84,12 +109,15 @@ texts, the MEMORY channel, lines across any split, and the card job (no
 card, no file, empty, a long file over many turns, cancel, an answer not
 taken, a refused position, no heap, all memory given back).
 `tools/test_tx_paths.py`: the page's files name nothing that transmits and
-tune by `radio_request()` only.
+tune by `radio_request()` only, and set a shift in one place only.
+`src/tests/test_rptlist.c`: the list written and found again, its columns in
+any order, a missing one, a long list, and the power cut at every write.
 
 ## Not yet tried on a radio
 
 Everything above has run on the PC only. To check on the radio: the page
 opens and closes with the heap back where it was; a real list (a few
 hundred lines) is found and read without slowing the card; touching a row
-tunes and the mode changes (DV, DMR, ...); SAVE fills a MEMORY channel;
+tunes, the mode changes (DV, DMR, ...) and the shift and tone are the
+list's; SAVE TO REPEATERS adds a line and replaces one; SAVE fills a MEMORY channel;
 AHEAD while driving.

@@ -2108,6 +2108,31 @@ channels become CH 1 to 100, in the file's order. At the first change to a
 memory, Open705's file is kept as `MEMORY.705` in the same folder, with all
 its channels. Group names are not used. PC-tested, radio check pending.
 
+#### MEMORY > SAVE TO REPEATERS
+
+After **WRITE** in FM or a digital voice mode, a **SAVE TO REPEATERS** key
+stands over the list for 10 seconds. It puts the repeater you are on into
+your own list, `REPEATER.CSV` (see [REPEATER.CSV](#repeatercsv)), which
+[RPT DIR](#rpt-dir) and ROUTE read:
+
+1. The radio reads the list. If a repeater is there on this frequency, it
+   shows it: **REPLACE** changes that line, **CANCEL** leaves all as it was.
+   When its shift, tone or mode is another one, it may be another repeater
+   on the same channel, so **ADD** is offered too.
+2. Type a name (24 characters). Left empty, a line replaced keeps its own.
+3. With a GPS fix it asks whether to save **where the radio is now** as the
+   repeater's place. **NO** leaves the place out (a line replaced keeps
+   its own); without a fix it is left out unasked. Say YES only near the
+   repeater: RPT DIR works out the distance from it.
+
+Saved: the output frequency, the shift, the tone or DCS code, the mode (FM,
+NFM, DSTAR, DMR, YSF, P25, NXDN, M17) and the name. Not saved: that the
+squelch is TSQL (it comes back as TONE), a DCS code's reversed polarity, and
+D-STAR call signs. The list before the change is kept as `REPEATER.OLD`, and
+your other columns, comments and lines stay as they are. If your list has no
+column for the shift or the tone, the radio names the column and writes
+nothing. Nothing here transmits. Status: **PC-tested, radio check pending**.
+
 #### MEMORY > CHIRP
 
 The **CHIRP** key on MEMORY opens a panel that brings channel lists in from
@@ -2759,19 +2784,23 @@ bench only**.
 
 DV > RPT DIR: the repeaters nearest you from **your own list**,
 `\SHACKBOX\CONFIG\REPEATER.CSV` (none ships; see
-[REPEATER.CSV](#repeatercsv)). Receive only.
+[REPEATER.CSV](#repeatercsv)). Nothing on the page transmits.
 
 - From the GPS's position (or SET > My Station's grid): up to 16
   repeaters, nearest first: output, shift, tone, mode, distance and
   bearing, call and name.
 - **RANGE** (25, 50, 100, 250 km, Any), **BAND** (All, 2 m, 70 cm, 6 m,
   10 m), **AHEAD** (only those ahead of you while moving), **RELOAD**.
-- Touch a row to tune to the repeater's **output** in its mode. The shift
-  and tone are shown, not set: tuning there sets the frequency and mode
-  only. Set the tone with FUNCTION > TONE and MULTI > TONE; Auto Repeater
-  sets the shift on 2 m and 70 cm (see
-  [FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)).
-- **SAVE** puts the picked repeater in the first empty memory channel.
+- A repeater without a place in the list comes last, with no distance,
+  whatever the RANGE; AHEAD leaves it out.
+- Touch a row to tune to the repeater's **output** in its mode, with its
+  shift and, in FM, its tone or DCS code set, as a memory channel sets them.
+  A later PTT would then go to the repeater's input, if the transmit check
+  allows it. A tone the radio does not have is left out, and the note shows
+  `-`. While the radio transmits, a touch is refused.
+- **SAVE** puts the picked repeater, with its shift and tone, in the first
+  empty memory channel. To put one in the list from the radio: MEMORY >
+  [SAVE TO REPEATERS](#memory--save-to-repeaters).
 
 Status: **PC-tested, radio check pending**. Seen in the simulator:
 a made-up list showed no repeaters there; to be checked on the radio.
@@ -3992,7 +4021,7 @@ nothing here keys or transmits.
   may be and still be kept; **RELOAD** reads the files again (for when you
   swap the card's route). The list scrolls.
 - Touch a row to **tune** to that repeater's output in its mode — the same
-  tuning as RPT DIR (the shift and tone are shown, not set). It never keys.
+  tuning as RPT DIR, but the shift and tone are only shown. It never keys.
 
 Limits: a route file of at most 256 KB and 2000 points (a longer track is
 refused or cut; decimate it first). The distance from the route is the
@@ -5380,7 +5409,10 @@ degrees (both or neither, for NEAR). No quotes, no commas inside a field.
 For RPT DIR. The first line that is not a comment names the columns, in
 any order (other columns are ignored, so a spreadsheet's extras can stay):
 `Frequency` (or `Output`), `Offset` (or `Input`), `Tone`, `DCS`, `Mode`,
-`Call`, `Name`, `Lat`, `Lon`. Frequency, Lat and Lon are needed.
+`Call`, `Name`, `Lat`, `Lon`. The columns Frequency, Lat and Lon are needed;
+a repeater whose Lat and Lon are both empty is listed after the others, and
+ROUTE leaves it out. MEMORY > SAVE TO REPEATERS writes this file too, and
+keeps the one before it as `REPEATER.OLD`.
 
 ```text
 Frequency,Offset,Tone,Mode,Call,Name,Lat,Lon
