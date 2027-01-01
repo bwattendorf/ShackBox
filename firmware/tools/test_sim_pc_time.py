@@ -10,9 +10,9 @@ does the same in SAT.BIN. Checked here:
   PC's is still in use, 121 minutes old it is too old for the slots;
 - FT8 decodes nothing without a time, and on the PC's time decodes the
   PC's slots;
-- what each page says (the script's "texts"): FT8, WSPR, POTA and its
-  field view, SET > Time Set and SAT name the PC and its time's age, in
-  words that are not cut off; and say so when the PC's time is too old;
+- what each page says (the script's "texts"): FT8, WSPR, Scout, POTA and
+  its field view, SET > Time Set and SAT name the PC and its time's age,
+  in words that are not cut off; and say so when the PC's time is too old;
 - "fit" finds no layout fault on FT8 and WSPR with those words.
 
 JS8.BIN's page is not in the simulator: sim/js8_fit.c draws it
@@ -91,6 +91,12 @@ def names_pc(block):
     return any(re.search(r"\bPC\b", t) for t in texts(block, whole=False))
 
 
+def cut_pc(block):
+    """the page's texts that name the PC and are cut off"""
+    return [m.group(1) for m in (re.match(r'text cut off: "(.*)"$', l) for l in block)
+            if m and re.search(r"\bPC\b", m.group(1))]
+
+
 def answers(stderr):
     """the console's answers to "time ..." """
     return [l for l in stderr.splitlines() if l.startswith("time") or l.startswith("  the PC's")]
@@ -136,7 +142,8 @@ def pages(sim, out):
     ok("16:47:30" in [x[1] for x in d], "119 minutes old: FT8 still decodes its slots")
 
     # what the pages say
-    for name in ("FT8, no time", "FT8, the PC's time", "WSPR, the PC's time", "POTA, the PC's time",
+    for name in ("FT8, no time", "FT8, the PC's time", "WSPR, the PC's time", "Scout, the PC's time",
+                 "Scout, the PC's time too old", "POTA, the PC's time",
                  "POTA's field view, the PC's time", "Time Set, the PC's time", "FT8, the PC's time 119 minutes old",
                  "FT8, the PC's time too old", "WSPR, the PC's time too old", "POTA, the PC's time too old",
                  "Time Set, the PC's time too old"):
@@ -149,6 +156,11 @@ def pages(sim, out):
     ok(says(t, r"CQ [A-R]{2}\d\d"), "FT8 lists what it decoded on the PC's time")
     t = b["WSPR, the PC's time"]
     ok(says(t, r"Next slot in \d+ s; PC 0 min"), "WSPR's line ends with PC 0 min (%s)" % texts(t)[-6:])
+    # Scout, scouting: on its first line (the second lies under the screen's edge with eleven bands listed)
+    t = b["Scout, the PC's time"]
+    ok(says(t, r"Scouting \d+m .*; PC 0 min"), "Scout's line ends with PC 0 min (%s)" % texts(t, whole=False)[-6:])
+    t = b["Scout, the PC's time too old"]
+    ok(says(t, r"Scouting \d+m; " + OLD), "Scout at 121 minutes: too old (%s)" % texts(t, whole=False)[-6:])
     t = b["POTA, the PC's time"]
     ok(says(t, r"14:\d\d UTC, PC 0 min"), "POTA's clock: the time, and PC 0 min (%s)" % texts(t)[-8:])
     t = b["POTA's field view, the PC's time"]
@@ -167,6 +179,8 @@ def pages(sim, out):
     t = b["Time Set, the PC's time too old"]
     # the clock shows the younger of the PC's time and the GPS's earlier one: the GPS was on again after the PC gave its time
     ok(says(t, r"runs on, GPS lost \d+ s"), "Time Set at 121 minutes: the GPS's earlier time, the younger (%s)" % texts(t)[-6:])
+    for name in sorted(b):
+        ok(not cut_pc(b[name]), "%s: no words of the PC's time are cut off (%s)" % (name, cut_pc(b[name])))
     for name in ("FT8, the PC's time", "WSPR, the PC's time", "FT8, the PC's time 119 minutes old",
                  "FT8, the PC's time too old", "WSPR, the PC's time too old"):
         ok("fit: 0 faults" in b[name], "fit: no fault on %s (%s)" % (name, [l for l in b[name] if l.startswith("fit")]))

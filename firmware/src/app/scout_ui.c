@@ -216,28 +216,35 @@ static void hhmm(char *t, int size, int32_t s)
         lv_snprintf(t, size, "%02d:%02d", (int)(s / 3600 % 24), (int)(s / 60 % 60));
 }
 
-/* why nothing would be heard now into @t, "" not scouting; the slots on
- * the PC's time and not the GPS's: said */
-static void why_not(const struct scout *s, char *t, int size)
+/* why nothing would be heard now, "" nothing wrong */
+static const char *why_not(const struct scout *s)
 {
     struct ft8_rx_status st;
-    char pc[40];
 
-    t[0] = 0;
     if (!s->running)
-        return;
+        return "";
     ft8_rx_status(&st);
-    if (st.state == FT8_RX_NO_TIME || ft8_rx_utc_ms() < 0) {
-        if (!ontime_old_words(t, size))
-            lv_snprintf(t, size, "%s", tr(STR_SCOUT_NO_UTC_YET));
-    } else if (st.state == FT8_RX_BUSY)
-        lv_snprintf(t, size, "%s", tr(STR_SCOUT_WSPR_HOLDS_THE_MEMORY));
-    else if (!radio.squelch_open && radio.sql > 0)
-        lv_snprintf(t, size, "%s", tr(STR_SCOUT_SQUELCH_CLOSED));
-    else if (ontime_pc_words(pc, sizeof pc, 0))
-        lv_snprintf(t, size, "%s; %s", tr(STR_SCOUT_RECEIVE_ONLY), pc);
-    else
-        lv_snprintf(t, size, "%s", tr(STR_SCOUT_RECEIVE_ONLY));
+    if (st.state == FT8_RX_NO_TIME || ft8_rx_utc_ms() < 0)
+        return tr(STR_SCOUT_NO_UTC_YET);
+    if (st.state == FT8_RX_BUSY)
+        return tr(STR_SCOUT_WSPR_HOLDS_THE_MEMORY);
+    if (!radio.squelch_open && radio.sql > 0)
+        return tr(STR_SCOUT_SQUELCH_CLOSED);
+    return tr(STR_SCOUT_RECEIVE_ONLY);
+}
+
+/* Scouting on a PC's time and not the GPS's (rtos/ontime.h): said after
+ * @t, "...; PC 12 min"; with no time, and the PC's too old by now: "...;
+ * PC time too old: send it again". On the first line, which is on the
+ * screen: the second (why_not) lies under its edge with eleven bands
+ * listed */
+static void whose_time(char *t, int size)
+{
+    char w[48];
+    int n = (int)strlen(t);
+
+    if (ontime_pc_words(w, sizeof w, 1) || ontime_old_words(w, sizeof w))
+        lv_snprintf(t + n, (size_t)(size - n), "; %s", w);
 }
 
 void scout_ui_update(void)
@@ -298,6 +305,7 @@ void scout_ui_update(void)
                         scout_band_name(s->band), (unsigned)s->slots, scout_band_name(nb), secs);
         else
             lv_snprintf(t, sizeof t, tr(STR_SCOUT_SCOUTING), s->band >= 0 ? scout_band_name(s->band) : "-");
+        whose_time(t, sizeof t);
     } else if (s->have_scan) {
         hhmm(a, sizeof a, s->start_s);
         hhmm(b, sizeof b, s->last_s);
@@ -306,6 +314,5 @@ void scout_ui_update(void)
         lv_snprintf(t, sizeof t, "%s", tr(STR_SCOUT_TICK_THE_BANDS));
     }
     lv_label_set_text(u.status, t);
-    why_not(s, t, sizeof t);
-    lv_label_set_text(u.why, t);
+    lv_label_set_text(u.why, why_not(s));
 }
