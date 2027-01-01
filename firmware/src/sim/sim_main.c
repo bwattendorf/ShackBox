@@ -828,11 +828,12 @@ int sim_command(char *line)
     }
     if (same_text(argv[0], "nav") && argc == 1) {
         for (int i = 0; menu_nav_open_name(i); i++) {
-            int sub;
+            int sub, back_sub;
             enum page p = menu_nav_find(menu_nav_open_name(i), &sub);
+            enum page back = menu_nav_back_at(p, &back_sub);
 
             fprintf(stderr, "nav name %s|%s|%s\n", menu_nav_open_name(i), menu_nav_name_at(p, sub),
-                    menu_nav_name(menu_nav_back(p)));
+                    menu_nav_name_at(back, back_sub));
         }
         for (int p = P_NONE + 1; p < P_N; p++)
             fprintf(stderr, "nav page %s\n", menu_nav_name((enum page)p));

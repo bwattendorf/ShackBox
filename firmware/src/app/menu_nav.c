@@ -270,6 +270,15 @@ enum page menu_nav_back(enum page p)
     return P_NONE;                      /* MENU, QUICK MENU, FILTERS (the FUNCTION popup's): closed */
 }
 
+enum page menu_nav_back_at(enum page p, int *sub)
+{
+    enum page back = menu_nav_back(p);
+    int tp = menu_nav_item_tp(p), first = menu_nav_tp(back);
+
+    *sub = tp >= 0 && first >= 0 && tp >= first ? tp - first : 0;
+    return back;
+}
+
 int menu_nav_back_row(enum page p)
 {
     return link_row(menu_nav_back(p), p);       /* -1: tiles, the radio, or as it was (P_REF, P_DVMODE) */

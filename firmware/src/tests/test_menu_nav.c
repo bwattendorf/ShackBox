@@ -345,6 +345,38 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_FT8), -1);
     CHECK_EQ(menu_nav_back_row(P_REF), -1);         /* FUNCTION: as it was */
     CHECK_EQ(menu_nav_back_row(P_NONE), -1);
+    /* back to a folder: on the page of tiles with its tile (CODE PLUG:
+     * DV's second, "MENU DV 2"); every other way back: no page number */
+    for (int tp = 0; tp < MENU_TP_N; tp++)
+        for (int i = 0; i < MENU_TILES; i++) {
+            int item = menu_tiles[tp][i], sub = -1;
+            enum page back;
+
+            if (item == MI_NONE || item >= P_N || menu_nav_folder((enum page)item) || item == P_SET)
+                continue;               /* no page of its own, or MENU's own tiles */
+            back = menu_nav_back_at((enum page)item, &sub);
+            if (menu_nav_closes((enum page)item) || menu_nav_is_setting((enum page)item)) {
+                CHECK_EQ(sub, 0);       /* CLOCK: the radio; KEY SET: SET's list */
+                continue;
+            }
+            CHECK_EQ(back, menu_nav_tp_page(tp));
+            CHECK_EQ(menu_nav_tp(back) + sub, tp);
+        }
+    {
+        int sub = -1;
+
+        CHECK_EQ(menu_nav_back_at(P_CODEPLUG, &sub), P_F_DV);
+        CHECK_EQ(sub, 1);
+        CHECK_STR(menu_nav_name_at(P_F_DV, sub), "MENU DV 2");
+        CHECK_EQ(menu_nav_back_at(P_CS, &sub), P_F_DV);
+        CHECK_EQ(sub, 0);
+        CHECK_EQ(menu_nav_back_at(P_TIME, &sub), P_SET);    /* a list: no page of tiles */
+        CHECK_EQ(sub, 0);
+        CHECK_EQ(menu_nav_back_at(P_F_DV, &sub), P_MENU);
+        CHECK_EQ(sub, 0);
+        CHECK_EQ(menu_nav_back_at(P_MENU, &sub), P_NONE);
+        CHECK_EQ(sub, 0);
+    }
 }
 
 /* ---- where a page was opened from (struct menu_hist) */

@@ -168,6 +168,10 @@ int menu_nav_is_setting(enum page p);
  * list. A keyboard, list or viewer over the page closes first (menu_ui.c),
  * before this. */
 enum page menu_nav_back(enum page p);
+/* ... and, when that is a folder, which of its pages of tiles @p's tile is
+ * on (@sub, 0 the first; 0 for every other page): CODE PLUG goes back to
+ * "MENU DV 2" */
+enum page menu_nav_back_at(enum page p, int *sub);
 /* 1: EXIT on @p is always the radio's screen, wherever it was opened from
  * (CLOCK: the world map is a home screen of its own) */
 int menu_nav_closes(enum page p);
