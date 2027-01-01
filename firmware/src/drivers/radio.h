@@ -176,6 +176,10 @@ extern volatile int radio_filter_before;
 extern volatile int radio_want_nb, radio_want_nr, radio_want_notch;
 /* ours: 1 has the DSP send the carrier's IQ for the reference calibration
  * (src/dsp/fcal.c; scope_rx.h SCOPE_TAG_FCAL_*), 0 stops it */
+/* 1: the digital modes' receive channel 20 kHz wide, not 12.5 (our DSP
+ * program's word 5A; AIS, apps/kit/kit_radio.h KIT_DISC_25K). Receive only:
+ * nothing of the transmitter's reads it. 0 at every start. */
+extern volatile int radio_link_wide;
 extern volatile int radio_want_fcal;
 /* ours: 1 has the DSP send the receive audio at 16 kHz for the web page
  * (src/dsp/armlink.h, the 7F word; scope_rx.h SCOPE_TAG_AUDIO), 0 stops it */

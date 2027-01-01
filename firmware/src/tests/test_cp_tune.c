@@ -441,7 +441,7 @@ static int key_src(int src)
         char ur[9], r1[9], r2[9];
 
         dr_fields(saved.dv_ur, saved.dv_r1, saved.dv_r2, ur, r1, r2);
-        if (dr_tx_block(r1, radio.hz) != DR_TX_OK)
+        if (dr_tx_block(r1, radio.hz, tx) != DR_TX_OK)
             return TXG_LOCKED;
     }
     return why;
@@ -867,7 +867,7 @@ static void leaving(void)
     me = mine();
     pick(4);
     tune(MHZ(438.5), RADIO_DV);
-    CHECK_EQ(dr_tx_block("Q1MY   C", MHZ(438.5)), DR_TX_OK);
+    CHECK_EQ(dr_tx_block("Q1MY   C", MHZ(438.5), MHZ(438.5)), DR_TX_OK);
     /* the same through a second channel that chose one of its own */
     {
         struct sbx_cp_channel h = dstar(MHZ(438.0125), MHZ(438.0125), "CQCQCQ", "Q1HOT  C", "Q1HOT  G");
@@ -876,7 +876,7 @@ static void leaving(void)
         pick_c(&h);
         pick(10);
         tune(MHZ(438.5), RADIO_DV);
-        CHECK_EQ(dr_tx_block("Q1MY   C", MHZ(438.5)), DR_TX_OK);
+        CHECK_EQ(dr_tx_block("Q1MY   C", MHZ(438.5), MHZ(438.5)), DR_TX_OK);
         CHECK(all_is(&me));
     }
     /* its own frequency asked again, no mode with it: on it still, in its mode */
@@ -1281,7 +1281,7 @@ static void own_route(void)
     ns = pick_c(&a);
     CHECK_EQ(ns & (CPT_RX_ONLY | CPT_N_RPT), CPT_RX_ONLY | CPT_N_RPT);
     CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(dr_tx_block("Q1RPT  C", MHZ(145.21)), DR_TX_DUPLEX);
+    CHECK_EQ(dr_tx_block("Q1RPT  C", MHZ(145.21), MHZ(145.21)), DR_TX_DUPLEX);
     /* a simplex hotspot: picked here, so not "R1 not picked on DR" */
     a = dstar(MHZ(438.0125), MHZ(438.0125), "CQCQCQ", "Q1HOT  C", "Q1HOT  G");
     CHECK_EQ(pick_c(&a), 0u);

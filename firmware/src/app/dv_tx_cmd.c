@@ -3,6 +3,7 @@
  * not saved, NOT bench-tested). modes/dv_tx.h has the rest. */
 #define LOG_TAG "dvtx"
 #include "dv_tx_cmd.h"
+#include "dr.h"
 #include "dv_send.h"
 #include "../modes/dmr_rptx.h"
 #include "../modes/dv_tx.h"     /* (no -Imodes here: not the VFP's) */
@@ -51,6 +52,15 @@ int dv_tx_cmd(int argc, char **argv)
     if (argc >= 2 && (same_text(argv[0], "unlock") || same_text(argv[0], "lock"))) {
         int m = dv_tx_mode_of(argv[1]), on = same_text(argv[0], "unlock");
         int k = dv_send_kind_of(argv[1]);
+
+        if (same_text(argv[1], "rpt")) {        /* D-STAR through a repeater with an offset (dr.h) */
+            if (dr_dup_unlock(on, on && tx_guard_console_ok("unlock", remote_local())))
+                say("dvtx unlock: refused; the USB console only (not Wi-Fi or Bluetooth)\n");
+            else if (on)
+                LOGW("D-STAR through a repeater unlocked from the console (NOT bench-checked)");
+            say("  rpt %s\n", dr_dup_locked() ? "locked" : "open");
+            return CMD_OK;
+        }
 
         if (k >= 0) {                   /* D-STAR's memory send, auto reply (dv_send.h) */
             if (dv_send_unlock(k, on, on && tx_guard_console_ok("unlock", remote_local())))

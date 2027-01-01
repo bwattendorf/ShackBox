@@ -2278,6 +2278,7 @@ enum str_id {
     STR_DR_TX_NOT_CHOSEN,
     STR_DR_TX_DUPLEX,
     STR_DR_TX_OFF_FREQ,
+    STR_DR_TX_SHIFT,
     STR_DR_TX_NO_HEADER,
     STR_DR_TX_OFF,
     STR_DR_TX_PTT,
@@ -3160,6 +3161,7 @@ enum str_id {
     STR_NAVTEX_STATIONS,
     STR_NAVTEX_ALL,
     STR_NAVTEX_TUNE,
+    STR_NAVTEX_SCAN,
     STR_NAVTEX_MSGS,
     STR_NAVTEX_FILTER,
     STR_NAVTEX_AUTO_SAVE,
@@ -3270,6 +3272,7 @@ enum str_id {
     STR_ACARS_READ,
     STR_ACARS_CHAN,
     STR_ACARS_SAVE,
+    STR_ACARS_SCAN,
     STR_ACARS_ON,
     STR_ACARS_OFF,
     STR_ACARS_HEADS,
@@ -4383,7 +4386,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3048
+#define STR_N_BASE 3049
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -6657,8 +6660,9 @@ enum str_id {
 #define STR_DR_TYPE_REFLECTOR_EN "REFLECTOR + MODULE (REF001C)"
 #define STR_DR_NOT_A_REFLECTOR_EN "Not a reflector: 3-6 letters/digits, then the module"
 #define STR_DR_TX_NOT_CHOSEN_EN "TX: R1 not picked on DR: pick it in DR's list (USE), or DIRECT"
-#define STR_DR_TX_DUPLEX_EN "TX: repeater input offset: duplex transmit not built yet"
+#define STR_DR_TX_DUPLEX_EN "TX: repeater with an input offset: locked until its bench check"
 #define STR_DR_TX_OFF_FREQ_EN "TX: not on the chosen repeater's frequency"
+#define STR_DR_TX_SHIFT_EN "TX: DUP or the offset does not fit this repeater: USE on DR"
 #define STR_DR_TX_NO_HEADER_EN "TX: no D-STAR header for this route (check MY call, R1, UR)"
 #define STR_DR_TX_OFF_EN "TX: Transmit OFF (SET > Function > Transmit)"
 #define STR_DR_TX_PTT_EN "TX: the PTT sends this route (Transmit ON, power cap)"
@@ -7541,6 +7545,7 @@ enum str_id {
 #define STR_NAVTEX_STATIONS_EN "STATIONS"
 #define STR_NAVTEX_ALL_EN "ALL"
 #define STR_NAVTEX_TUNE_EN "TUNE"
+#define STR_NAVTEX_SCAN_EN "SCAN"
 #define STR_NAVTEX_MSGS_EN "MSGS"
 #define STR_NAVTEX_FILTER_EN "FILTER"
 #define STR_NAVTEX_AUTO_SAVE_EN "AUTOSAVE"
@@ -7651,6 +7656,7 @@ enum str_id {
 #define STR_ACARS_READ_EN "READ"
 #define STR_ACARS_CHAN_EN "CHAN"
 #define STR_ACARS_SAVE_EN "SAVE"
+#define STR_ACARS_SCAN_EN "SCAN"
 #define STR_ACARS_ON_EN "ON"
 #define STR_ACARS_OFF_EN "OFF"
 #define STR_ACARS_HEADS_EN "UTC     REG       FLIGHT   LB  TEXT"
@@ -7742,7 +7748,7 @@ enum str_id {
 #define STR_AIS_H_POS_EN "POSITION"
 #define STR_AIS_H_COURSE_EN "COG SOG"
 #define STR_AIS_H_AGE_EN "AGE"
-#define STR_AIS_NOTE_EN "Receive only. AIS needs a 25 kHz channel; the DSP gives 12.5 kHz for now: near ships at best. Not for navigation."
+#define STR_AIS_NOTE_EN "Receive only, 20 kHz wide. Ships on VHF reach about 20 to 40 km, line of sight. Not for navigation."
 #define STR_AIS_NO_FIX_EN "No GPS position"
 #define STR_AIS_NONE_YET_EN "No ships yet"
 #define STR_AIS_STATUSES_EN "under way (engine)|at anchor|not under command|restricted manoeuvrability|constrained by draught|moored|aground|fishing|under way (sailing)"
@@ -11034,6 +11040,7 @@ static const char *const lang_key_names[STR_N] = {
     "DR_TX_NOT_CHOSEN",
     "DR_TX_DUPLEX",
     "DR_TX_OFF_FREQ",
+    "DR_TX_SHIFT",
     "DR_TX_NO_HEADER",
     "DR_TX_OFF",
     "DR_TX_PTT",
@@ -11916,6 +11923,7 @@ static const char *const lang_key_names[STR_N] = {
     "NAVTEX_STATIONS",
     "NAVTEX_ALL",
     "NAVTEX_TUNE",
+    "NAVTEX_SCAN",
     "NAVTEX_MSGS",
     "NAVTEX_FILTER",
     "NAVTEX_AUTO_SAVE",
@@ -12026,6 +12034,7 @@ static const char *const lang_key_names[STR_N] = {
     "ACARS_READ",
     "ACARS_CHAN",
     "ACARS_SAVE",
+    "ACARS_SCAN",
     "ACARS_ON",
     "ACARS_OFF",
     "ACARS_HEADS",

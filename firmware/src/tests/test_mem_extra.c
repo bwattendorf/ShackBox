@@ -267,6 +267,19 @@ static void test_split(void)
     CHECK_EQ(key_up(RADIO_LSB, 7100000, &why), 7150000u);
 }
 
+/* where the PTT would transmit, as radio.c radio_tx_freq has it */
+static uint32_t tx_of(uint32_t hz)
+{
+    struct duplex_tx d;
+    uint32_t tx;
+
+    duplex_plan(TXG_SRC_MIC, RADIO_DV, hz, hz, &d);
+    if (txfreq_split())
+        d.tx_hz = hz;
+    txfreq_plan(TXG_SRC_MIC, RADIO_DV, hz, d.tx_hz, 0, &tx);
+    return tx;
+}
+
 static void test_dstar(void)
 {
     struct mem_ch c = ch(145670000, RADIO_DV, MEM_DUP_MINUS, 600000), s = ch(145600000, RADIO_DV, 0, 0), back;
@@ -282,28 +295,36 @@ static void test_dstar(void)
     CHECK_EQ(mem_extra_apply(&c), 0);
     CHECK(!memcmp(set.dv_ur, "CQCQCQ  ", 8) && !memcmp(set.dv_r1, "Q1ABC  B", 8) && !memcmp(set.dv_r2, "Q1ABC  G", 8));
     /* the repeater listens elsewhere: refused until that is proven (dr.h) */
-    CHECK_EQ(dr_tx_block("Q1ABC  B", c.hz), DR_TX_DUPLEX);
+    CHECK_EQ(dr_tx_block("Q1ABC  B", c.hz, tx_of(c.hz)), DR_TX_DUPLEX);
+    dr_dup_unlock(1, 1);                /* once it is: on its input */
+    CHECK_EQ(dr_tx_block("Q1ABC  B", c.hz, tx_of(c.hz)), DR_TX_OK);
+    CHECK_EQ(tx_of(c.hz), 145070000u);
+    dr_dup_unlock(0, 0);
     back = c;
     memset(back.ur, 'x', sizeof back.ur);
     mem_extra_capture(&back);
     CHECK(!strcmp(back.ur, c.ur) && !strcmp(back.r1, c.r1) && !strcmp(back.r2, c.r2));
     mem_extra_vfo_back(&v);
     CHECK(!memcmp(set.dv_ur, "Q9OWN   ", 8) && !set.dv_r1[0] && !set.dv_r2[0]);
-    CHECK_EQ(dr_tx_block("Q1ABC  B", c.hz), DR_TX_NOT_CHOSEN);
+    CHECK_EQ(dr_tx_block("Q1ABC  B", c.hz, tx_of(c.hz)), DR_TX_NOT_CHOSEN);
 
     c.dup = MEM_DUP_SPLIT;                      /* the same by SPLIT */
     c.offset = 145070000;
     CHECK_EQ(mem_extra_apply(&c), 0);
-    CHECK_EQ(dr_tx_block("Q1ABC  B", c.hz), DR_TX_DUPLEX);
+    CHECK_EQ(dr_tx_block("Q1ABC  B", c.hz, tx_of(c.hz)), DR_TX_DUPLEX);
+    dr_dup_unlock(1, 1);                /* once it is: on its input */
+    CHECK_EQ(dr_tx_block("Q1ABC  B", c.hz, tx_of(c.hz)), DR_TX_OK);
+    CHECK_EQ(tx_of(c.hz), 145070000u);
+    dr_dup_unlock(0, 0);
     c.dup = MEM_DUP_SIMPLEX;                    /* a simplex hotspot */
     CHECK_EQ(mem_extra_apply(&c), 0);
-    CHECK_EQ(dr_tx_block("Q1ABC  B", c.hz), DR_TX_OK);
+    CHECK_EQ(dr_tx_block("Q1ABC  B", c.hz, tx_of(c.hz)), DR_TX_OK);
 
     /* a DV memory from before, with no route: the operator's is left alone,
      * and the last repeater is not called from there */
     CHECK_EQ(mem_extra_apply(&s), 0);
     CHECK(!memcmp(set.dv_r1, "Q1ABC  B", 8));
-    CHECK_EQ(dr_tx_block("Q1ABC  B", s.hz), DR_TX_OFF_FREQ);
+    CHECK_EQ(dr_tx_block("Q1ABC  B", s.hz, tx_of(s.hz)), DR_TX_OFF_FREQ);
     /* one kept as simplex clears it */
     dv_cs_take(DV_CS_UR, "CQCQCQ", s.ur);
     CHECK_EQ(mem_extra_apply(&s), 0);

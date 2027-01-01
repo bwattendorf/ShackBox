@@ -46,6 +46,7 @@ OWNERS = {
 # is checked here: the keyer memories' runs (off 0x71, upstream's PBT word)
 SHARC_ONLY = {
     0x64: "cwkey_word",
+    0x5A: "link_wide_word",     # the digital modes' channel 20 kHz wide, for AIS (dsp/armlink.h, #256; sent by drivers/radio.c)
     0x5D: "rxopt_word",         # the receive options (dsp/rxopt.h; sent by drivers/rx_dsp.c)
     0x24: "nb_word",            # stock's NB settings word, ShackBox's blanker (dsp/nb.h)
     0x46: "nr_word",            # stock's NR level word, ShackBox's noise reduction (dsp/nr.h)

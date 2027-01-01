@@ -192,10 +192,18 @@ static void rates(void)
   }
 }
 
-/* the receive machine (rx.h): the channel 12.5 kHz wide, NXDN48's 6.25 */
+static int wide;                /* the 5A word */
+
+void link_wide_word(int w)
+{
+  wide = w & 1;
+}
+
+/* the receive machine (rx.h): the channel 12.5 kHz wide, NXDN48's 6.25,
+   20 kHz when asked for */
 static void link_rx_reset(const struct rx_setup *s)
 {
-  float channel_hz = s->mode == RX_NXDN48 ? 6250.0f : 12500.0f;
+  float channel_hz = s->mode == RX_NXDN48 ? 6250.0f : wide ? 20000.0f : 12500.0f;
 
   rates();
   if (d_rx.n != D_TAPS * k_rx)

@@ -5,6 +5,17 @@
 
 #define ALE_RATE 12000                  /* the kit's feed, after rx_feed's 16->12 kHz */
 
+const uint32_t ale_chan_hz[ALE_CHANS] = { 3596000, 7102000, 10145500, 14109000, 18106000, 21096000, 24926000, 28146000 };
+
+#define KNOWN 16                        /* the library's list (crates/ale HEARD_MAX) */
+static struct {
+    char call[ALE_CALL];
+    uint16_t count;
+    uint32_t hz;
+} known[KNOWN];                         /* where each was heard last */
+static int known_next;
+static volatile uint32_t dial;
+
 static int started;                     /* the work area is lent and the receiver is up */
 
 int ale_run_start(void *work, uint32_t len)
@@ -31,6 +42,7 @@ void ale_run_stop(void)
 
 void ale_run_reset(void)
 {
+    memset(known, 0, sizeof known);
     if (started)
         sbx_ale_rx_init(ALE_RATE);      /* forgets the heard list and the counts */
 }
@@ -54,6 +66,32 @@ const char *ale_run_type(int kind)
     case SBX_ALE_REP:  return "REP";
     default:           return "?";
     }
+}
+
+void ale_run_dial(uint32_t hz)
+{
+    dial = hz;
+}
+
+/* the dial when @call was heard for the @count-th time */
+static uint32_t heard_on(const char *call, uint16_t count)
+{
+    int k;
+
+    for (k = 0; k < KNOWN; k++)
+        if (!strcmp(known[k].call, call))
+            break;
+    if (k == KNOWN) {
+        k = known_next;
+        known_next = (known_next + 1) % KNOWN;
+        memset(&known[k], 0, sizeof known[k]);
+        memcpy(known[k].call, call, strlen(call) + 1);
+    }
+    if (known[k].count != count) {
+        known[k].count = count;
+        known[k].hz = dial;
+    }
+    return known[k].hz;
 }
 
 /* insert @line into @v, keeping it sorted by last_seconds (freshest first)
@@ -108,6 +146,7 @@ void ale_run_view(struct ale_view *v)
         line.quality = h.quality;
         line.count = h.count;
         line.last_seconds = h.last_seconds;
+        line.hz = heard_on(line.call, h.count);
         insert(v, &line);
     }
 }

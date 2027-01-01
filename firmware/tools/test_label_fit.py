@@ -92,7 +92,7 @@ def check_page_apps(out):
 
 
 def check_rx_apps(out):
-    for app in ("CWSKIM", "WEFAX"):
+    for app in ("CWSKIM", "WEFAX", "ALE"):
         binp = SIM / (app + "-fit")
         if not ok(binp.exists(), "%s: its label-fit harness is built (%s-fit)" % (app, app)):
             continue
@@ -105,7 +105,7 @@ def check_rx_apps(out):
         pathlib.Path(out, app + "_fit.txt").write_text(text)
         ok(r.returncode == 0, "%s: the harness ran (status %s)" % (app, r.returncode))
         bad = fit_faults(text)
-        ok(re.search(r"^fit: \d+ faults$", text, re.M) and not bad,
+        ok(len(re.findall(r"^fit: \d+ faults$", text, re.M)) == (2 if app == "WEFAX" else 1) and not bad,
            "%s: its screen fits: %s" % (app, "; ".join(bad)))
         m = re.search(r"^labels: (\d+) over$", text, re.M)
         over = re.findall(r"^wide: .*$", text, re.M)

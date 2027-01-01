@@ -2791,6 +2791,9 @@ DIGITAL > NAVTEX: NAVTEX marine safety messages on 518, 490 or 4209.5 kHz,
 receive only. **TUNE**, the **MSGS**, **KINDS** and **STATIONS** views,
 **FILTER**, **AUTO SAVE** (to `\SHACKBOX\NAVTEX\`), **CLEAR**. A card app
 (`NAVTEX.BIN`): the list is empty when you open it again, the files stay.
+**TUNE** steps 518, 490, 4209.5 and **SCAN**: 15 s on each in turn, staying
+where a message is coming in and for 20 s after it. A station sends only in
+its own ten minutes, every four hours, so give it time.
 Status: **PC-tested, radio check pending**.
 
 #### SAT
@@ -2983,6 +2986,8 @@ you open it again.
 - Touch a row (or MULTI and READ) for the whole message; LIST or BACK
   returns.
 - **CHAN:** 131.550, 131.725, 130.025, 129.125, 130.450, 131.125 MHz.
+- **SCAN:** the six channels in turn, 8 s on each, staying 12 s after a
+  message. Touch it again, or CHAN, to stop.
 - **SAVE** (on at start): each message to `\SHACKBOX\ACARS\ACARS.TXT`.
 - Positions are shown as text, marked UNCONFIRMED, not drawn on a map.
 
@@ -3152,9 +3157,11 @@ DIGITAL > AIS: ships' AIS messages on 161.975 MHz (channel A) or 162.025 MHz
 - **CHAN** (A or B), **RADAR / LIST**, **IN** and **OUT** (the radar's
   scale), **SAVE** (NMEA sentences to `\SHACKBOX\AIS\AIS.TXT`).
 
-**It will hear little yet:** AIS needs a 25 kHz channel and the DSP gives
-ShackBox's digital modes 12.5 kHz, so at best strong, near ships decode. It
-needs `DSPPROG.BIN`. Status: **PC-tested, radio check pending**; it
+The channel is 20 kHz wide since online update 10 (it was 12.5); that needs
+the `DSPPROG.BIN` of the same update. Ships reach about 20 to 40 km, so you
+need to be near the water with a 2 m antenna. The bottom line says how many
+bursts came, and **max S9..dB**, the strongest signal since the channel was
+tuned: if it never moves, no ship reaches the antenna. Status: **PC-tested, radio check pending**; it
 has not heard a real ship.
 
 #### PACKET
@@ -3269,8 +3276,11 @@ DIGITAL > DR: D-STAR DR (repeater) routing, as far as this radio can.
 - **RX:** the last D-STAR call heard and its repeater.
 
 The page keys nothing; the microphone PTT keys D-STAR as before, through
-the same transmit guard. With duplex set (DUP- or DUP+, or Auto
-Repeater), the call goes out on the repeater's input.
+the same transmit guard. **USE** also sets DUP- or DUP+ and the offset
+RPT.CSV gives the repeater, for that frequency only, and the transmit
+frequency is shown in red. The PTT is refused unless it would transmit
+exactly on the repeater's input. **A repeater with an input offset is still
+locked** until its bench check; a simplex hotspot works as before.
 Status: **PC-tested, radio check pending**; transmit: **Transmit:
 bench only**.
 
@@ -3872,8 +3882,11 @@ volume knob: **the squelch must be open**. Status of all three:
   again. **NEXT** shows the next best signal not looked at yet (it does
   not tune), **CLEAR** forgets what was heard (the watch list stays),
   **PAUSE**. New-country alerts are not there yet. Console: `skim`.
-- **WEFAX**: HF weather fax charts. Tune USB **1.9 kHz below** the
-  station's published frequency at the time of its schedule, and set
+- **WEFAX**: HF weather fax charts. **STATION** lists 16 stations (NOAA's
+  Boston, New Orleans, Point Reyes, Kodiak and Honolulu, and others around
+  the world) with their frequencies; touch one and the radio tunes it, USB,
+  already 1.9 kHz below the published frequency. By hand, tune USB **1.9 kHz
+  below** it. Each station sends charts at the times of its schedule. Set
   **LPM** to the schedule's line rate (120 at start; 120, 90, 60, 240).
   The chart is drawn as it comes, kept shaped as sent (up to about 4800
   lines); **LATEST/TOP** shows its newest rows or its top; **NEW CHART**
@@ -4177,8 +4190,10 @@ the app tunes **10 MHz AM**; **MULTI** steps through the six frequencies
   frequency ShackBox had before you started it.
 
 Console: `wwv`. Status: **PC-tested on synthetic audio; radio check
-pending** — it has not been tried against a real WWV/WWVH signal, so its
-sensitivity and real-signal behaviour are unmeasured.
+pending**: not yet tried on a real WWV/WWVH signal. The receiver was
+rewritten for online update 10 (issue #257); on made-up signals with fading,
+speech and noise it gave no wrong time.
+
 #### BEACONS (card app, receive only)
 
 **BEACONS** (`\IC-705\APPS\BEACONS.BIN`), on MENU > DIGITAL (the "card
@@ -4243,7 +4258,11 @@ audio.
 in DIGITAL page 5, listens for **2G ALE** (Automatic Link Establishment,
 MIL-STD-188-141 Appendix A / FED-STD-1045A): the 8-tone FSK calling and
 sounding signals used on HF to set up a link. It is **receive only**: it
-has no transmit path at all, and never keys the radio. Tune **USB** on an
+has no transmit path at all, and never keys the radio. It opens on **14.109 MHz
+USB**; **CHAN** steps through eight amateur calling channels (3.596, 7.102,
+10.1455, 14.109, 18.106, 21.096, 24.926 and 28.146 MHz, from the HFLINK
+network's list) and **SCAN** goes round them, staying where a station is
+heard. The list says which channel each was heard on. Or tune **USB** on any
 ALE calling channel; the receive audio is the speaker's, before the
 volume knob, so **the squelch must be open**.
 
@@ -4258,7 +4277,7 @@ soundings, call groups and seconds of audio. **CLEAR** forgets the list;
 
 Status: **PC-tested, radio check pending** — decoded only on synthetic
 audio built from the standard's own worked examples, never a real ALE
-station. AL-0 only: no link
+station. Before online update 10 it could not have read one (issue #260). AL-0 only: no link
 protection (encryption), no 3G/4G ALE, no message (AMD/DTM) parsing.
 
 ### SET > DV Modes > dPMR

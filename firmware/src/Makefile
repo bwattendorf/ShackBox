@@ -333,8 +333,9 @@ JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c apps/kit/kit_qso.c app/js8_dict
 # tx_guard and see no request). Started from MENU 2 > DIGITAL > APPS (the
 # card's app list): no tile, nothing in APP.BIN.
 RXKIT_SRC := apps/rxkit/rx_feed.c apps/rxkit/rx_ui.c
+# (apps/kit/kit_scan.c: the channels of ACARS, NAVTEX and ALE scanned)
 # WEFAX (apps/wefax/wefax_run.h): HF weather fax charts on the screen
-WEFAX_SRC := apps/wefax/wefax_app.c apps/wefax/wefax_run.c apps/wefax/wefax_kit.c \
+WEFAX_SRC := apps/wefax/wefax_app.c apps/wefax/wefax_run.c apps/wefax/wefax_kit.c apps/wefax/wefax_st.c \
              $(RXKIT_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # JT9 (apps/weak/weak_run.h): JT9 receive, the slots cut by UTC (the
 # hand-over's, then the app's own GPS); MSK144 and FST4W (our own codes)
@@ -347,9 +348,9 @@ CWSKIM_SRC := apps/cwskim/cwskim_app.c apps/cwskim/skim_run.c apps/kit/kit_qso.c
 # NWRSAME (apps/nwrsame/same_run.h): NOAA Weather Radio SAME / EAS alerts
 NWRSAME_SRC := apps/nwrsame/nwrsame_app.c apps/nwrsame/same_run.c $(RXKIT_SRC) $(KIT_SRC)
 # ALE (apps/ale/ale_run.h): 2G ALE receive, the heard-stations list
-ALE_SRC := apps/ale/ale_app.c apps/ale/ale_run.c $(RXKIT_SRC) $(KIT_SRC)
+ALE_SRC := apps/ale/ale_app.c apps/ale/ale_run.c apps/kit/kit_scan.c $(RXKIT_SRC) $(KIT_SRC)
 # The apps that are ShackBox's own pages: the kit's page and what they share
-PAGE_KIT := apps/kit/app_kit_big.c apps/kit/kit_page.c apps/kit/kit_tune.c apps/kit/kit_guard.c apps/kit/kit_scope.c apps/kit/kit_qso.c apps/rxkit/rx_clock.c \
+PAGE_KIT := apps/kit/app_kit_big.c apps/kit/kit_page.c apps/kit/kit_scan.c apps/kit/kit_tune.c apps/kit/kit_guard.c apps/kit/kit_scope.c apps/kit/kit_qso.c apps/rxkit/rx_clock.c \
             app/theme_card.c app/lang_card.c app/tz_clock.c app/tz.c app/tz_tab.c app/timeset.c app/page_mem.c \
             $(wildcard ui/*.c ui/fonts/*.c) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 $(OUT)/obj/apps/%.o: CFLAGS += $(PAGE_INC)
@@ -1312,6 +1313,12 @@ export TEST_SRC_kit_voice := -ffp-contract=off -Iapps/kit -Imodes -Ivocoder voco
 # test_kit_tune: the digital modes' usual frequencies and MAIN on their pages (apps/kit/kit_tune.c)
 TESTS += kit_tune
 export TEST_SRC_kit_tune := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit apps/kit/kit_tune.c
+# test_kit_scan: a card app's channels scanned (apps/kit/kit_scan.c)
+TESTS += kit_scan
+export TEST_SRC_kit_scan := -Iapps/kit apps/kit/kit_scan.c
+# test_wefax_st: WEFAX's stations (apps/wefax/wefax_st.c)
+TESTS += wefax_st
+export TEST_SRC_wefax_st := -Iapps/wefax apps/wefax/wefax_st.c
 # test_kit_radio: the radio kit (apps/kit/kit_radio.c, #included)
 TESTS += kit_radio
 export TEST_SRC_kit_radio := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit
@@ -1645,6 +1652,10 @@ export TEST_SRC_morse_notx := $(TEST_SRC_morse) drivers/tx_guard.c $(MORSE_NOTX_
     $(if $(MORSE_HOST_LIB),$(MORSE_NOTX_CW))
 export TEST_SRC_pocsag_rx := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DPOCSAG_NO_LIB)
 export TEST_SRC_ais_rx := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DAIS_NO_LIB)
+# test_link_wide: the DSP program's digital receive channel, 12.5 and 20 kHz,
+# with AIS through it into the library's decoder (#256)
+TESTS += link_wide
+export TEST_SRC_link_wide := dsp/filt.c dsp/fmath.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DAIS_NO_LIB)
 # test_rptdir_sim: the simulator's stand-in for the repeater directory
 # (sim/fake_rptdir.c) on a made-up REPEATER.CSV; test_rptdir_lib: the same
 # checks on the library's PC build (as test_acars_rx), else the stand-in

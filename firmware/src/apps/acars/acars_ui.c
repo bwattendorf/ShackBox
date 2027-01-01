@@ -8,6 +8,8 @@
 #include "heap_room.h"
 #include "kit_page.h"
 #include "kit_radio.h"
+#include "kit_scan.h"
+#include "kit_time.h"
 #include "lang.h"
 #include "popup.h"
 #include "theme.h"
@@ -40,15 +42,20 @@ static void save_cfg(void)
     dig_cfg_store(&d);
 }
 
+/* SCAN: aircraft and ground stations talk in short bursts, often in twos
+ * and threes on one channel */
+static struct kit_scan scan = { .dwell_ms = 8000, .hold_ms = 12000 };
+
 static struct {
     lv_obj_t *root, *info, *heads, *row[ROWS], *row_l[ROWS], *status, *note;
-    lv_obj_t *chan_val, *save_val, *read_lbl;
+    lv_obj_t *chan_val, *save_val, *read_lbl, *scan_val;
     lv_obj_t *reader, *r_head, *r_sub, *r_pos, *r_body;
     void (*exit)(void);
     int built, reading, first, scroll, dirty;
     uint32_t picked_id;                 /* the message picked; 0 the newest */
     uint32_t seq_shown, picked_shown;
-    int save_shown, chan_shown;
+    int save_shown, chan_shown, scan_shown;
+    uint32_t heard;                     /* blocks heard, good and not */
     uint32_t status_colour;
     /* the radio as the page found it, put back when it closes */
     uint32_t was_hz;
@@ -109,11 +116,26 @@ static void on_chan(lv_event_t *e)
     int c = chan_now();
 
     (void)e;
+    kit_scan_stop(&scan);
     c = c < 0 ? chan : (c + 1) % ACARS_CHANS;
     if (!tune(c)) {
         chan = c;
         save_cfg();
     }
+}
+
+static void on_scan(lv_event_t *e)
+{
+    int c = chan_now();
+
+    (void)e;
+    if (scan.on) {
+        kit_scan_stop(&scan);
+        return;
+    }
+    c = c < 0 ? chan : c;
+    if (!tune(c))
+        kit_scan_start(&scan, c, ticks() / TICKS_PER_MS);
 }
 
 static void on_save(lv_event_t *e)
@@ -253,9 +275,11 @@ void acars_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(top + 4, 40, on_chan, tr(STR_ACARS_CHAN), 0, &u.chan_val);
     key(top + 48, 40, on_save, tr(STR_ACARS_SAVE), 0, &u.save_val);
     key(top + 92, 34, on_read, tr(STR_ACARS_READ), &u.read_lbl, 0);
+    key(top + 130, 40, on_scan, tr(STR_ACARS_SCAN), 0, &u.scan_val);
     ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0, 0));
     build_reader(top);
-    u.save_shown = u.chan_shown = -2;
+    u.save_shown = u.chan_shown = u.scan_shown = -2;
+    kit_scan_stop(&scan);
     u.seq_shown = 0xFFFFFFFFu;
     u.dirty = 1;
     u.built = 1;
@@ -404,6 +428,20 @@ void acars_ui_update(void)
         return;
     acars_rx_status(&s);
     c = chan_now();
+    {
+        uint32_t heard = s.counts.good + s.counts.failed;
+        int to = kit_scan_turn(&scan, ACARS_CHANS, c, s.state & SBX_ACARS_IN_BLOCK || heard != u.heard,
+                               ticks() / TICKS_PER_MS);
+
+        u.heard = heard;
+        if (to >= 0)
+            tune(to);
+    }
+    if (scan.on != u.scan_shown) {
+        u.scan_shown = scan.on;
+        lv_label_set_text(u.scan_val, scan.on ? tr(STR_ACARS_ON) : tr(STR_ACARS_OFF));
+        lv_obj_set_style_text_color(u.scan_val, ui_c(scan.on ? UI_CYAN : UI_DIM), 0);
+    }
     if (c != u.chan_shown) {
         u.chan_shown = c;
         if (c < 0) {
@@ -469,6 +507,7 @@ void acars_ui_closed(void)
 {
     if (!u.built)
         return;
+    kit_scan_stop(&scan);
     u.built = 0;
     u.root = 0;
     acars_rx_want(0);                   /* the task ends, its block back to the heap */

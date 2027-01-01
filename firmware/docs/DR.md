@@ -46,16 +46,19 @@ What changed:
 - the header carries the saved route (`modes/dstar.c dstar_tx_start`,
   built by the library's `sbx_dstar_header`) instead of always CQCQCQ /
   DIRECT / DIRECT;
-- the radio has **no duplex transmit** (it transmits on the frequency it
-  receives), so a call through a repeater is refused before keying
-  (`menu_ui_tx_missing` -> `dr_tx_block`) unless the DR page chose that
-  repeater, RPT.CSV gives it no offset (a simplex hotspot), and the
-  radio is on its frequency. A repeater not picked (or typed on MENU >
+- a call through a repeater is refused before keying
+  (`menu_ui_tx_missing` -> `dr_tx_block`) unless the DR page (a memory, a
+  code plug) chose that repeater, the radio is on its output, and this
+  key-up would transmit exactly on its input (`radio_tx_freq`: DUP and the
+  offset, SPLIT, dTX), to the hertz. **USE** sets DUP- or DUP+ and the
+  repeater's own offset, for that frequency only; the band's saved offset
+  stays. Otherwise: "TX: DUP or the offset does not fit this repeater:
+  USE on DR".
+- a repeater **with an input offset is locked** until its bench check
+  (`DR_DUP_TX_BENCHED`, app/dr.h; below, issue #264). A repeater not picked (or typed on MENU >
   CS and not in RPT.CSV) is refused with the fix: "TX: R1 not picked on
-  DR: pick it in DR's list (USE), or DIRECT" (#109 A7). A repeater with
-  an input offset is refused
-  ("duplex transmit not built yet"), as is one set on MENU > CS by hand
-  (its offset unknown) and a route the library will not make a header
+  DR: pick it in DR's list (USE), or DIRECT" (#109 A7). One set on MENU > CS by hand is refused
+  (its offset unknown), as is a route the library will not make a header
   of. Simplex calls go as before. The check is for the source that
   keys (radio.c passes it to `radio_tx_check`): the built-in hotspot's
   D-STAR calls to the handheld carry the hotspot's own header (RPT1/RPT2
@@ -69,9 +72,18 @@ first).
 
 ## Not done
 
-- Duplex (repeater input) transmit: a radio change (transmit on another
-  frequency than the receiver, with the band plan checked on the
-  transmit frequency), to be built and bench-checked first.
+- **The bench check for a repeater with an offset** (then set
+  `DR_DUP_TX_BENCHED` 1). Into the 50 dB attenuator and the analyser, no
+  antenna, 1 % power, the operator at the PTT:
+  1. USB console `dvtx unlock rpt` (not saved).
+  2. A made-up repeater in RPT.CSV, DV, DUP- 600 kHz on 2 m; DR, USE. The
+     red transmit frequency is the input.
+  3. Key 10 s: the carrier is on the input within 1 kHz, its width as a
+     simplex D-STAR call's, and nothing on the output frequency.
+  4. Unkey: the receiver is back on the output within 0.5 s and hears.
+  5. DUP+ 5 MHz on 70 cm, the same.
+  6. Turn DUP off by hand: the PTT is refused and says why.
+  7. After step 3 and 5, a real repeater whose owner allows it.
 - The library's own repeater-list reader (`sbx_dstar_list_*`, Icom-style
   CSV by column names) is not used: it would read a second file, and its
   code costs flash and stack; RPT.CSV is read by the firmware's reader

@@ -75,23 +75,43 @@ static void test_tx_block(void)
 {
     dr_access_clear();
     /* simplex always passes here (tx_guard decides) */
-    CHECK_EQ(dr_tx_block("DIRECT  ", 145500000), DR_TX_OK);
-    CHECK_EQ(dr_tx_block("", 145500000), DR_TX_OK);
+    CHECK_EQ(dr_tx_block("DIRECT  ", 145500000, 145500000), DR_TX_OK);
+    CHECK_EQ(dr_tx_block("", 145500000, 145500000), DR_TX_OK);
     /* a repeater the DR page did not choose: refused */
-    CHECK_EQ(dr_tx_block("N0RPT  B", 145250000), DR_TX_NOT_CHOSEN);
-    /* chosen, with an input offset: no duplex transmit */
+    CHECK_EQ(dr_tx_block("N0RPT  B", 145250000, 144650000), DR_TX_NOT_CHOSEN);
+    /* chosen, with an input offset: locked as shipped, everywhere */
     dr_access_set("N0RPT  B", 145250000, -600000);
-    CHECK_EQ(dr_tx_block("N0RPT  B", 145250000), DR_TX_DUPLEX);
-    CHECK_EQ(dr_tx_block("N0RPT  B", 144650000), DR_TX_DUPLEX);
+    CHECK_EQ(DR_DUP_TX_BENCHED, 0);
+    CHECK_EQ(dr_dup_locked(), 1);
+    CHECK_EQ(dr_tx_block("N0RPT  B", 145250000, 144650000), DR_TX_DUPLEX);
+    CHECK_EQ(dr_tx_block("N0RPT  B", 144650000, 144650000), DR_TX_DUPLEX);
+    /* unlocked from the USB console only */
+    CHECK_EQ(dr_dup_unlock(1, 0), -1);
+    CHECK_EQ(dr_dup_locked(), 1);
+    CHECK_EQ(dr_dup_unlock(1, 1), 0);
+    /* only from its output to its input, to the hertz: not simplex, not the
+     * other way, not with dTX a little off */
+    CHECK_EQ(dr_tx_block("N0RPT  B", 145250000, 144650000), DR_TX_OK);
+    CHECK_EQ(dr_tx_block("N0RPT  B", 145250000, 145250000), DR_TX_SHIFT);
+    CHECK_EQ(dr_tx_block("N0RPT  B", 145250000, 145850000), DR_TX_SHIFT);
+    CHECK_EQ(dr_tx_block("N0RPT  B", 145250000, 144650010), DR_TX_SHIFT);
+    CHECK_EQ(dr_tx_block("N0RPT  B", 145262500, 144662500), DR_TX_OFF_FREQ);
+    CHECK_EQ(dr_tx_block("N0RPT  B", 144650000, 145250000), DR_TX_OFF_FREQ);
     /* another repeater than the one chosen */
-    CHECK_EQ(dr_tx_block("N0RPT  C", 145250000), DR_TX_NOT_CHOSEN);
-    /* a simplex hotspot (no offset): only on its frequency */
+    CHECK_EQ(dr_tx_block("N0RPT  C", 145250000, 144650000), DR_TX_NOT_CHOSEN);
+    dr_access_set("N0RPT  B", 442000000, 5000000);
+    CHECK_EQ(dr_tx_block("N0RPT  B", 442000000, 447000000), DR_TX_OK);
+    CHECK_EQ(dr_tx_block("N0RPT  B", 442000000, 437000000), DR_TX_SHIFT);
+    CHECK_EQ(dr_dup_unlock(0, 0), 0);
+    CHECK_EQ(dr_tx_block("N0RPT  B", 442000000, 447000000), DR_TX_DUPLEX);
+    /* a simplex hotspot (no offset): only on its frequency, and only there */
     dr_access_set("N0CALL C", 438012500, 0);
-    CHECK_EQ(dr_tx_block("N0CALL C", 438012500), DR_TX_OK);
-    CHECK_EQ(dr_tx_block("N0CALL C", 438025000), DR_TX_OFF_FREQ);
-    CHECK_EQ(dr_tx_block("N0RPT  B", 145250000), DR_TX_NOT_CHOSEN);
+    CHECK_EQ(dr_tx_block("N0CALL C", 438012500, 438012500), DR_TX_OK);
+    CHECK_EQ(dr_tx_block("N0CALL C", 438012500, 433012500), DR_TX_SHIFT);
+    CHECK_EQ(dr_tx_block("N0CALL C", 438025000, 438025000), DR_TX_OFF_FREQ);
+    CHECK_EQ(dr_tx_block("N0RPT  B", 145250000, 144650000), DR_TX_NOT_CHOSEN);
     dr_access_clear();
-    CHECK_EQ(dr_tx_block("N0CALL C", 438012500), DR_TX_NOT_CHOSEN);
+    CHECK_EQ(dr_tx_block("N0CALL C", 438012500, 438012500), DR_TX_NOT_CHOSEN);
 }
 
 int main(void)

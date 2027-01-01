@@ -2252,6 +2252,8 @@ volatile int radio_want_filter = -1, radio_filter_before = -1;
 volatile int radio_want_agc = -1;
 volatile int radio_want_preamp = -1;
 volatile int radio_want_nb = -1, radio_want_nr = -1, radio_want_notch = -1;
+volatile int radio_link_wide;
+static int link_wide_sent;              /* the DSP has it so: 0 at its start */
 volatile int radio_want_fcal = -1;
 volatile int radio_want_audio = -1;
 static int audio_users;                 /* RADIO_AUDIO_*, from several tasks */
@@ -4295,6 +4297,10 @@ void radio_poll(void)
 
         radio_want_nb = radio_want_nr = radio_want_notch = -1;
         radio_funcs(nb, nr, notch);
+    }
+    if ((v = radio_link_wide != 0) != link_wide_sent && dsp_from_sd) {     /* ours: the digital modes' channel (src/dsp/armlink.h) */
+        link_wide_sent = v;
+        cmd(0x5A000000u | (uint32_t)v);
     }
     if ((v = radio_want_fcal) >= 0) {   /* ours: the calibration's IQ (src/dsp/fcal.c) */
         radio_want_fcal = -1;

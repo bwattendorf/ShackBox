@@ -17,6 +17,12 @@
 #define ALE_HEARD   10                  /* stations shown, freshest first */
 #define ALE_CALL    16                  /* a call's bytes and its NUL */
 
+/* the amateur ALE calling channels: HFLINK's HFN texting and sounding
+ * channels for all regions (hflink.com/channels, list of 15 July 2019),
+ * USB, the dial */
+#define ALE_CHANS   8
+extern const uint32_t ale_chan_hz[ALE_CHANS];
+
 struct ale_heard_line {
     char call[ALE_CALL];
     uint8_t kind;                       /* SBX_ALE_* word type (TO, TIS ...) */
@@ -24,6 +30,7 @@ struct ale_heard_line {
     uint8_t quality;                    /* 0..31, higher is a cleaner copy */
     uint16_t count;                     /* times heard */
     uint32_t last_seconds;              /* seconds since the start when last heard */
+    uint32_t hz;                        /* the dial when it was; 0 not known */
 };
 
 /* what the screen shows: a copy, the app's task makes it (ale_run_view) */
@@ -45,7 +52,10 @@ void ale_run_stop(void);
 void ale_run_reset(void);
 /* @n samples of 12 kHz audio */
 void ale_run_audio(const int16_t *x, int n);
-/* what the screen shows, now */
+/* the dial is at @hz from now (any task) */
+void ale_run_dial(uint32_t hz);
+/* what the screen shows, now: call it several times a second, it notes
+ * the dial for each station newly heard */
 void ale_run_view(struct ale_view *v);
 /* a word type's short name (TO, TIS, TWAS, FROM, DATA, THRU, CMD, REP, or
  * "?" for an unknown kind) */

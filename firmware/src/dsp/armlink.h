@@ -22,7 +22,8 @@
    0 between.
 
    One receive machine for all of them (rx_link): the channel 12.5 kHz
-   wide, NXDN48's 6.25. One transmitter: link_tx_start(), link_tx().
+   wide, NXDN48's 6.25; 20 kHz after the word 5A 00 00 01 (ours, #256: AIS,
+   9600 bit/s GMSK in a 25 kHz channel), until 5A 00 00 00. One transmitter: link_tx_start(), link_tx().
 
    Remote audio (ours, for the web page): the word 7F 00 00 kk has the
    receive audio as the speaker gets it before its gain (squelched; a
@@ -79,6 +80,8 @@
 #include "rx.h"
 
 #define LINK_TAG_RX  0x1D
+#define LINK_WIDE_WORD 0x5A
+void link_wide_word(int w);
 #define LINK_TAG_MIC 0x1E
 #define LINK_TAG_AUDIO 0x1A
 #define LINK_TAG_AUDIO_R 0x17

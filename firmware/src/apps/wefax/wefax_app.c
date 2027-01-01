@@ -3,8 +3,10 @@
  * The radio in USB, 1.9 kHz below the station's published frequency (the
  * station's schedule gives it, and the line rate: LPM).
  *
- * Receive only: nothing here sends or keys, of any kind; the dial is
- * the operator's. The receive audio is the kit's feed (rx_feed.h), the
+ * STATION lists the stations (wefax_st.h) and tunes to the one touched;
+ * EXIT puts the radio back where it was.
+ *
+ * Receive only: nothing here sends or keys, of any kind. The receive audio is the kit's feed (rx_feed.h), the
  * receiver runs on the app's own task in 62 KB the app lends it. Started
  * from MENU 2 > DIGITAL > APPS (the card's app list); EXIT comes back. */
 #include "FreeRTOS.h"
@@ -17,6 +19,7 @@
 #include "rx_ui.h"
 #include "shackbox_wefax.h"
 #include "wefax_run.h"
+#include "wefax_st.h"
 
 #define POLL_MS     50
 /* words: 160 KB: the receiver is built on it first (stack_depth.py: ~110 KB);
@@ -89,6 +92,8 @@ static lv_image_dsc_t chart_dsc;
 
 static struct {
     lv_obj_t *state, *dial, *info, *chart, *over, *keys[K_N];
+    lv_obj_t *list, *st[WEFAX_STATIONS], *fr[WEFAX_FREQS], *list_note;     /* STATION's */
+    int picked;                         /* in the list */
     int top_view;                       /* 1 the chart's top, 0 its latest rows */
     uint32_t drawn_rows, drawn_top, drawn_chart;
     int drawn_view;
@@ -128,6 +133,100 @@ static void on_key(lv_event_t *e)
     }
 }
 
+/* ---------------------------------------------------- the stations' list */
+
+#define ST_COLS 2
+#define ST_H    24
+#define ST_W    140
+#define FR_X    (ST_COLS * ST_W + 12)
+
+static void draw_list(void)
+{
+    char t[24];
+
+    for (int i = 0; i < WEFAX_STATIONS; i++)
+        lv_obj_set_style_bg_color(u.st[i], lv_color_hex(i == u.picked ? 0x1F6FA8 : 0x24324A), 0);
+    for (int i = 0; i < WEFAX_FREQS; i++) {
+        uint32_t hz = i < wefax_freqs(u.picked) ? wefax_stations[u.picked].hz[i] : 0;
+
+        if (!hz) {
+            lv_obj_add_flag(u.fr[i], LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        lv_obj_remove_flag(u.fr[i], LV_OBJ_FLAG_HIDDEN);
+        lv_snprintf(t, sizeof t, "%lu.%02lu kHz", (unsigned long)(hz / 1000u), (unsigned long)(hz % 1000u / 10u));
+        rx_ui_key_text(u.fr[i], t);
+    }
+}
+
+static void on_stations(lv_event_t *e)
+{
+    (void)e;
+    if (!lv_obj_has_flag(u.list, LV_OBJ_FLAG_HIDDEN)) {
+        lv_obj_add_flag(u.list, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    lv_label_set_text(u.list_note, "Then a frequency");
+    draw_list();
+    lv_obj_remove_flag(u.list, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void on_station(lv_event_t *e)
+{
+    u.picked = (int)(intptr_t)lv_event_get_user_data(e);
+    draw_list();
+}
+
+static void on_freq(lv_event_t *e)
+{
+    uint32_t hz = wefax_dial(wefax_stations[u.picked].hz[(int)(intptr_t)lv_event_get_user_data(e)]);
+
+    if (!kit_rx_can(KIT_RX_MAIN, hz, KIT_USB) || kit_rx_tune(KIT_RX_MAIN, hz, KIT_USB)) {
+        lv_label_set_text(u.list_note, "Not received here");
+        return;
+    }
+    ask_set(&ask.lpm, WEFAX_LPM);
+    ask_set(&ask.reset, 1);             /* what came from the last one is not this chart */
+    lv_obj_add_flag(u.list, LV_OBJ_FLAG_HIDDEN);
+}
+
+static lv_obj_t *small_key(lv_obj_t *at, int x, int y, int w, int h, const char *name, lv_event_cb_t cb, int k)
+{
+    lv_obj_t *b = lv_button_create(at), *l;
+
+    lv_obj_set_size(b, w, h);
+    lv_obj_set_pos(b, x, y);
+    lv_obj_set_style_bg_color(b, lv_color_hex(0x24324A), 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(0x34445C), LV_STATE_PRESSED);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    l = lv_label_create(b);
+    lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
+    lv_label_set_text(l, name);
+    lv_obj_center(l);
+    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, (void *)(intptr_t)k);
+    return b;
+}
+
+static void build_list(lv_obj_t *scr)
+{
+    lv_obj_t *p = lv_obj_create(scr);
+
+    u.list = p;
+    lv_obj_remove_style_all(p);
+    lv_obj_set_size(p, RX_UI_W, RX_UI_KEYS_Y - 30);
+    lv_obj_set_pos(p, 0, 29);
+    lv_obj_set_style_bg_color(p, lv_color_hex(0x0A0E16), 0);
+    lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
+    lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);      /* touches do not fall through */
+    for (int i = 0; i < WEFAX_STATIONS; i++)
+        u.st[i] = small_key(p, 6 + i % ST_COLS * (ST_W + 2), 1 + i / ST_COLS * ST_H, ST_W, ST_H - 3,
+                            wefax_stations[i].name, on_station, i);
+    u.list_note = rx_ui_label(p, &lv_font_montserrat_14, RX_UI_AMBER, FR_X, 3, RX_UI_W - FR_X - 6);
+    for (int i = 0; i < WEFAX_FREQS; i++)
+        u.fr[i] = small_key(p, FR_X, 26 + i * 33, RX_UI_W - FR_X - 8, 28, "", on_freq, i);
+    lv_obj_add_flag(p, LV_OBJ_FLAG_HIDDEN);
+}
+
 static void gui_build(lv_obj_t *scr)
 {
     lv_obj_t *t = rx_ui_label(scr, &lv_font_montserrat_20, RX_UI_FG, 8, 4, 0);
@@ -151,6 +250,8 @@ static void gui_build(lv_obj_t *scr)
     lv_label_set_long_mode(u.over, LV_LABEL_LONG_WRAP);
     rx_ui_keys(scr, key_names, K_N, on_key, u.keys);
     u.drawn_chart = (uint32_t)-1;
+    small_key(scr, 172, 3, 74, 24, "STATION", on_stations, 0);
+    build_list(scr);
 }
 
 /* rows @top .. of the chart into the picture (white below the last) */
@@ -177,6 +278,22 @@ static const char *state_name(int s)
     return s == WEFAX_WAITING ? "waiting for a start tone" : s == WEFAX_PHASING ? "phasing"
          : s == WEFAX_CHART ? "receiving a chart" : s == WEFAX_DONE ? "chart received (stop tone)"
          : "chart ended: the signal went or no phasing";
+}
+
+/* no chart yet: what it waits for */
+static void waiting_text(const struct kit_rx *rx)
+{
+    char t[160];
+    int s, f;
+
+    if (rx->mode != KIT_USB || wefax_find(rx->hz, &s, &f)) {
+        lv_label_set_text(u.over, "STATION tunes the radio to a weather fax station.");
+        return;
+    }
+    lv_snprintf(t, sizeof t, "%s, %lu.%02lu kHz: waiting for a chart. They come at the times of the station's "
+                "schedule; NEWCHART starts in the middle of one. Receive only.", wefax_stations[s].name,
+                (unsigned long)(wefax_stations[s].hz[f] / 1000u), (unsigned long)(wefax_stations[s].hz[f] % 1000u / 10u));
+    lv_label_set_text(u.over, t);
 }
 
 static void gui_tick(void)
@@ -213,8 +330,7 @@ static void gui_tick(void)
     if (state < 0)
         lv_label_set_text(u.over, "The receiver did not start (no 12 kHz audio, or no room): EXIT and tell us.");
     else if (!s.started)
-        lv_label_set_text(u.over, "Waiting for a chart. Tune USB 1.9 kHz below the station's published "
-                                  "frequency, at the time its schedule gives. Receive only.");
+        waiting_text(&rx);
     else
         lv_label_set_text(u.over, "");
     rows = wefax_run_rows(&n);

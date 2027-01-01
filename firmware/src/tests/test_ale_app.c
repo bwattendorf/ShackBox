@@ -206,6 +206,15 @@ static void guards(void)
 }
 
 /* the word-type names */
+/* the calling channels: HFLINK's list of 15 July 2019, kHz */
+static void channels(void)
+{
+    static const uint32_t khz10[ALE_CHANS] = { 35960, 71020, 101455, 141090, 181060, 210960, 249260, 281460 };
+
+    for (int i = 0; i < ALE_CHANS; i++)
+        CHECK_EQ(ale_chan_hz[i], khz10[i] * 100u);
+}
+
 static void type_names(void)
 {
     CHECK_STR(ale_run_type(SBX_ALE_TO), "TO");
@@ -225,6 +234,7 @@ int main(void)
 #else
     guards();
     type_names();
+    channels();
     a_call_is_heard();
     noise_alone();
 #endif

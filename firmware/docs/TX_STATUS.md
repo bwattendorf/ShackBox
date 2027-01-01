@@ -513,6 +513,7 @@ part is locked by a one-line switch at 0 until its check below passes.
 | `DV_SEND_BENCH_REPLY` | src/app/dv_send.h | `dvtx unlock reply` | TXG_SRC_DVREPLY: 4 s, 10 an hour, 30 s apart |
 | `DV_SEND_BENCH_MEM` | src/app/dv_send.h | `dvtx unlock mem` | TXG_SRC_DVMEM: 22 s, 20 an hour, 5 s apart |
 | `DMR_RPT_TX_BENCHED` | src/modes/dmr_rptx.h | `dmrrpt unlock` | the PTT's (MIC, BT): DMR on a repeater channel, our time slot alone (DMR_REPEATER.md) |
+| `DR_DUP_TX_BENCHED` | src/app/dr.h | `dvtx unlock rpt` | the PTT's (MIC, BT): D-STAR through a repeater with an input offset (DR.md) |
 | `DPRS_TX_BENCHED` | src/app/dprs_tx.h | `dprs unlock` | none of its own: our position in the slow data of an over |
 | `ISB_TX_BENCHED` | src/drivers/ssb_rx.h | `isb unlock` | none of its own: the voice sources in LSB and USB with ISB chosen (DSB_ISB.md) |
 | `KIT_UPLINK_BENCHED` | src/apps/kit/kit_uplink.h | `uplink unlock` (in SAT, 1 %) | none of its own: the PTT's, to a satellite's uplink (SAT_UPLINK.md) |
@@ -523,8 +524,9 @@ sends now. `dvtx lock X` locks again from anywhere.
 **D-STAR routing** (UR, RPT1, RPT2) was already settable before this
 branch: MENU > CS and MENU > DR keep it (settings dv_ur, dv_r1, dv_r2;
 app/dr.h), dstar_tx_start puts it in the header (dr_fields), and
-menu_ui_tx_missing refuses a repeater route not chosen on DR or with an
-input offset (dr_tx_block). Nothing new here; tools/test_tx_paths.py
+menu_ui_tx_missing refuses a repeater route not chosen on DR, one whose
+input is not where this key-up would transmit, and, while
+`DR_DUP_TX_BENCHED` is 0, one with an input offset (dr_tx_block); tools/test_tx_paths.py
 checks it. The auto reply only replaces UR (the caller) in its own
 transmission.
 

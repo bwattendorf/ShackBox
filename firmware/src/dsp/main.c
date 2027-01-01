@@ -427,7 +427,10 @@ static void command(int w)
     tx_tone(w);                 /* and its tone */
   else if (top == 0x7F)
     link_audio_word(w);         /* ours: the remote audio (armlink.h) */
-  else if (top == 0x5B)         /* VOX_LVL_WORD */
+  else if (top == 0x5A) {       /* ours: the digital modes' channel, 20 kHz or 12.5 (armlink.h, #256) */
+    link_wide_word(w);
+    setup_changed = 1;
+  } else if (top == 0x5B)       /* VOX_LVL_WORD */
     vox_lvl_word(w);            /* ShackBox: VOX's levels on or off (voxlvl.h, #118) */
   else if (top == 0x6A)
     tx_comp(w);                 /* ours: COMP (tx.c) */

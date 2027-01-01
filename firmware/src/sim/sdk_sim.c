@@ -281,6 +281,7 @@ static FILE *audio_file;                /* 16-bit little-endian mono, 16 kHz */
 static FILE *disc_file;                 /* the same, 24 kHz: the FM discriminator */
 
 void (*scope_rx_sample)(int tag, int16_t s);
+volatile int radio_link_wide;
 static int keying_refused;
 void tx_guard_set_rx_page(int on) { keying_refused = on; }
 

@@ -11,6 +11,9 @@ _Static_assert(KIT_DISC_12K5 == (int)RADIO_DMR && KIT_DISC_6K25 == (int)RADIO_NX
 
 #define RECEIVERS 1                     /* the IC-705: one */
 
+#define WIDE 0x100                      /* KIT_DISC_25K: the radio's mode is the low byte */
+_Static_assert(KIT_DISC_25K == ((int)RADIO_DMR | WIDE), "the wide path is DMR's");
+
 static void (*volatile taker[RECEIVERS])(int16_t s);
 
 static int there(int rx)
@@ -31,6 +34,8 @@ int kit_rx_get(int rx, struct kit_rx *out)
     out->up = radio.hz != 0;            /* 0 before the first radio_set (radio.h) */
     out->hz = radio_want_hz ? radio_want_hz : radio.hz;
     out->mode = radio_want_mode >= 0 ? radio_want_mode : radio.mode;
+    if (radio_link_wide && out->mode == RADIO_DMR)
+        out->mode |= WIDE;
     if (out->up && radio.smeter >= 0)
         out->s_db = radio_smeter_db(radio.smeter);
     out->open = radio.squelch_open != 0;
@@ -48,6 +53,8 @@ int kit_rx_can(int rx, uint32_t hz, int mode)
         return 0;
     if (mode == KIT_MODE_KEEP)
         mode = radio_want_mode >= 0 ? radio_want_mode : radio.mode;
+    if (mode == KIT_DISC_25K)
+        mode = RADIO_DMR;
     return radio_can_tune(hz) && radio_mode_ok(mode, hz);
 }
 
@@ -57,7 +64,9 @@ int kit_rx_tune(int rx, uint32_t hz, int mode)
         return -1;
     /* the mode kept, and none asked for: off a code plug channel the
        operator's own (radio.c) */
-    radio_request(hz, mode == KIT_MODE_KEEP ? -1 : mode);
+    if (mode != KIT_MODE_KEEP)
+        radio_link_wide = mode == KIT_DISC_25K;
+    radio_request(hz, mode == KIT_MODE_KEEP ? -1 : mode & ~WIDE);
     return 0;
 }
 
@@ -116,10 +125,11 @@ const char *kit_mode_name(int mode)
                                          "P25", "M17", "NXDN48", "NXDN96", "RTTY-R", "FDV" };
 
     _Static_assert(sizeof names / sizeof names[0] == RADIO_MODES, "a name a mode");
+    mode &= mode == KIT_DISC_25K ? ~WIDE : ~0;
     return mode >= 0 && mode < RADIO_MODES ? names[mode] : "";
 }
 
 int kit_mode_channel(int mode)
 {
-    return mode == RADIO_FM || RADIO_MODE_DV(mode);
+    return mode == RADIO_FM || RADIO_MODE_DV(mode) || mode == KIT_DISC_25K;
 }

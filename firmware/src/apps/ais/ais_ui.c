@@ -26,7 +26,7 @@
 #define RINGS    3
 #define DOT      6
 #define SEL_BG   0x0E6A80
-#define PATH     KIT_DISC_12K5            /* the digital modes' receive path (12.5 kHz: see docs/AIS.md) */
+#define PATH     KIT_DISC_25K             /* the digital modes' receive path, 20 kHz wide (docs/AIS.md) */
 #define QUIET_MS 1500
 #define SCALE0   100u                   /* m a pixel at the start: about 7 km to the radar's top */
 
@@ -53,6 +53,7 @@ static struct {
     uint32_t samples_seen, samples_at;
     uint32_t was_hz;
     int was_mode, tuned;
+    int best_db;                        /* the strongest signal since the channel was tuned */
 } u;
 
 /* the main receiver as it is now */
@@ -83,6 +84,7 @@ static int tune(uint32_t hz)
         u.tuned = 1;
     }
     kit_rx_tune(KIT_RX_MAIN, hz, PATH);
+    u.best_db = KIT_S_NONE;
     return 0;
 }
 
@@ -530,6 +532,8 @@ static void draw_status(const struct ais_rx_status *s)
         u.samples_at = now;
     }
     quiet = now - u.samples_at > QUIET_MS;
+    if (rx_now().mode == PATH && rx_now().s_db > u.best_db)
+        u.best_db = rx_now().s_db;
     if (s->no_mem)
         lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
     else if (rx_now().mode != PATH)
@@ -540,9 +544,13 @@ static void draw_status(const struct ais_rx_status *s)
         lv_snprintf(t, sizeof t, "%s", tr(STR_AIS_REFUSED));
     else if (quiet)
         lv_snprintf(t, sizeof t, "%s", tr(STR_AIS_NO_SAMPLES));
-    else
-        lv_snprintf(t, sizeof t, tr(STR_AIS_COUNTS), (unsigned long)s->counts.frames,
-                    (unsigned long)s->counts.short_frames, (unsigned long)s->card_lost, cpu10 / 10, cpu10 % 10);
+    else {
+        int n = lv_snprintf(t, sizeof t, tr(STR_AIS_COUNTS), (unsigned long)s->counts.frames,
+                            (unsigned long)s->counts.short_frames, (unsigned long)s->card_lost, cpu10 / 10, cpu10 % 10);
+
+        if (u.best_db != KIT_S_NONE && n > 0 && n < (int)sizeof t)      /* a signal there at all? */
+            lv_snprintf(t + n, sizeof t - (unsigned)n, "  max S9%+d dB", u.best_db);
+    }
     set_text(u.status, t);
     colour = s->run && !s->bad && !s->no_mem && !quiet && rx_now().mode == PATH ? UI_FG : UI_AMBER;
     if (colour != u.status_colour) {

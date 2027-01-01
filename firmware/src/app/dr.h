@@ -13,12 +13,12 @@
  * radio.c tx_poll and tx_guard (Transmit OFF refuses first, the power
  * ceiling, the SWR trip, the time-out timer and the heartbeat hold). What
  * this adds is one more refusal, before tx_guard's band plan
- * (menu_ui_tx_missing, radio_tx_check): the radio has no duplex transmit
- * (it transmits on the frequency it receives), so a call through a
- * repeater is refused unless the DR page chose that repeater and the
- * list gives it no offset (a simplex hotspot), and the radio is on its
- * frequency. A repeater with an input offset is refused until duplex
- * transmit is built and bench-checked. */
+ * (menu_ui_tx_missing, radio_tx_check): a call through a repeater is
+ * refused unless the DR page (a memory, a code plug) chose that repeater,
+ * the radio is on its output, and the key-up would transmit exactly on its
+ * input (radio.c radio_tx_freq: DUP and the offset, which USE sets, SPLIT,
+ * dTX). A repeater with an input offset is locked, DR_DUP_TX_BENCHED,
+ * until its bench check (#264, docs/DR.md). */
 #ifndef DR_H
 #define DR_H
 
@@ -69,10 +69,21 @@ void dr_access_put(const struct dr_access *a);
 enum {
     DR_TX_OK,
     DR_TX_NOT_CHOSEN,                   /* a repeater not chosen on the DR page: its offset unknown */
-    DR_TX_DUPLEX,                       /* the repeater listens on another frequency: no duplex transmit */
+    DR_TX_DUPLEX,                       /* the repeater listens on another frequency: locked */
     DR_TX_OFF_FREQ,                     /* the radio is not on the chosen repeater's frequency */
+    DR_TX_SHIFT,                        /* it would not transmit on the repeater's input */
     DR_TX_NO_HEADER,                    /* (dr_ui.c, not dr_tx_block) the library makes no header of it */
 };
-int dr_tx_block(const char *rpt1, uint32_t hz);
+/* @hz the radio's, @tx_hz where it would transmit */
+int dr_tx_block(const char *rpt1, uint32_t hz, uint32_t tx_hz);
+
+/* A repeater with an input offset, 1 only after the bench check in
+ * docs/DR.md; until then the USB console's "dvtx unlock rpt" (not saved) */
+#ifndef DR_DUP_TX_BENCHED
+#define DR_DUP_TX_BENCHED 0
+#endif
+int dr_dup_locked(void);
+/* @on 1 unlocks when @allowed; 0 locks. 0 done, -1 refused */
+int dr_dup_unlock(int on, int allowed);
 
 #endif

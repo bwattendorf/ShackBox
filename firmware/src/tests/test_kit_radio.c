@@ -9,6 +9,7 @@
 struct radio_state radio;
 struct radio_keyer radio_key;
 volatile uint32_t radio_want_hz;
+volatile int radio_link_wide;
 volatile int radio_want_mode = -1, radio_want_rf_gain = -1, radio_want_preamp = -1, radio_want_volume = -1;
 void radio_sql(int v) { radio.sql = v; }
 static int requests, audio = -1, audio_who, att_ok = 1;
@@ -145,5 +146,29 @@ int main(void)
     CHECK_STR(kit_mode_name(RADIO_NXDN96), "NXDN96");
     CHECK_STR(kit_mode_name(-1), "");
     CHECK_STR(kit_mode_name(RADIO_MODES), "");
+    /* the 20 kHz wide discriminator (AIS): DMR's receive mode and the wide
+     * channel, said back as asked; any other tune, the same path narrow
+     * among them, takes the width off; a mode kept leaves it */
+    CHECK_EQ(kit_rx_can(KIT_RX_MAIN, 161975000, KIT_DISC_25K), 1);
+    CHECK_EQ(radio_link_wide, 0);
+    CHECK_EQ(kit_rx_tune(KIT_RX_MAIN, 161975000, KIT_DISC_25K), 0);
+    CHECK_EQ(radio_want_mode, RADIO_DMR);
+    CHECK_EQ(radio_link_wide, 1);
+    CHECK_EQ(kit_rx_get(KIT_RX_MAIN, &r), 0);
+    CHECK_EQ(r.mode, KIT_DISC_25K);
+    CHECK_EQ(kit_mode_channel(r.mode), 1);
+    CHECK_STR(kit_mode_name(r.mode), "DMR");
+    CHECK_EQ(kit_rx_tune(KIT_RX_MAIN, 162025000, KIT_MODE_KEEP), 0);
+    CHECK_EQ(radio_link_wide, 1);
+    radio_want_mode = RADIO_DMR;
+    CHECK_EQ(kit_rx_tune(KIT_RX_MAIN, 500000000, KIT_DISC_12K5), -1);
+    CHECK_EQ(radio_link_wide, 1);               /* refused: nothing changed */
+    CHECK_EQ(kit_rx_tune(KIT_RX_MAIN, 161975000, KIT_DISC_12K5), 0);
+    CHECK_EQ(radio_link_wide, 0);
+    CHECK_EQ(kit_rx_get(KIT_RX_MAIN, &r), 0);
+    CHECK_EQ(r.mode, KIT_DISC_12K5);
+    CHECK_EQ(kit_rx_tune(KIT_RX_MAIN, 161975000, KIT_DISC_25K), 0);
+    CHECK_EQ(kit_rx_tune(KIT_RX_MAIN, 14074000, RADIO_USB), 0);
+    CHECK_EQ(radio_link_wide, 0);
     return check_done("kit_radio");
 }

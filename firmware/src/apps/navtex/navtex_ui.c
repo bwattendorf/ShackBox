@@ -7,6 +7,8 @@
 #include "dig_ui.h"
 #include "heap_room.h"
 #include "kit_radio.h"
+#include "kit_scan.h"
+#include "kit_time.h"
 #include "navtex_msg.h"
 #include "navtex_rx.h"
 #include "navtex_ui.h"
@@ -46,6 +48,10 @@ static const uint32_t chan_hz[] = { 518000, 490000, 4209500 };
 static const char *const chan_name[] = { "518", "490", "4209" };
 #define CHANS ((int)(sizeof chan_hz / sizeof chan_hz[0]))
 
+/* TUNE's last step, SCAN. A message begins with at least 10 s of phasing
+ * (ITU-R M.540-2), and the pause between two with 5 s of it */
+static struct kit_scan scan = { .dwell_ms = 15000, .hold_ms = 20000 };
+
 /* the tones' centre: saved in the settings (dig_cfg2.h) and read when the
  * page opens; the view kept while the radio is on (not saved) */
 static int center = CENTER, view;
@@ -62,7 +68,7 @@ static struct {
     lv_obj_t *mark_line, *space_line, *tune_val, *msgs_val, *filter_val, *auto_val, *key5;
     lv_obj_t *msgs, *row[ROWS], *row_l[ROWS], *r_head, *r_sub, *r_body;
     lv_obj_t *filter, *kind_cell[26], *stn_cell[26], *f_note;
-    int center_shown, chan_shown, n_shown, hidden_shown, auto_shown, view_shown, sig_shown;
+    int center_shown, chan_shown, scan_shown, n_shown, hidden_shown, auto_shown, view_shown, sig_shown;
     int scroll, first;                  /* MSGS: the body's first line; the list's first row */
     int dirty;                          /* MSGS: to be drawn again */
     uint32_t seq_shown;                 /* MSGS: navtex_rx's seq drawn */
@@ -131,11 +137,18 @@ static void start(void)
 
 static void on_tune(lv_event_t *e)
 {
-    int c = (chan_now() + 1) % CHANS;
+    int c = chan_now() + 1;
 
     (void)e;
     center = CENTER;
     start();
+    if (scan.on || c < CHANS) {         /* the next channel; out of SCAN, the first */
+        c = scan.on ? 0 : c;
+        kit_scan_stop(&scan);
+    } else {
+        c = 0;
+        kit_scan_start(&scan, c, ticks() / TICKS_PER_MS);
+    }
     kit_rx_tune(KIT_RX_MAIN, chan_hz[c] - CENTER, KIT_USB);   /* receive tuning only */
 }
 
@@ -330,6 +343,7 @@ void navtex_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         center = c.navtex.center;
     }
     memset(&r, 0, sizeof r);
+    kit_scan_stop(&scan);
     dig_page_build(&r.p, root, top, exit, SPAN_HZ, scale, 300);
     lv_obj_add_event_cb(r.p.wf, on_wf, LV_EVENT_CLICKED, 0);
     r.space_line = dig_page_line(&r.p, UI_CYAN);
@@ -457,9 +471,20 @@ void navtex_ui_update(void)
         dig_page_line_at(&r.p, r.mark_line, center + SHIFT / 2);
     }
     c = chan_now();
-    if (c != r.chan_shown) {
+    {
+        int to = kit_scan_turn(&scan, CHANS, c, s.mode == DIG_NAVTEX && (s.signal || s.navtex & SBX_NAVTEX_IN_MSG),
+                               ticks() / TICKS_PER_MS);
+
+        if (to >= 0) {
+            dig_rx_navtex(center);      /* nothing of the last channel's */
+            kit_rx_tune(KIT_RX_MAIN, chan_hz[to] - (uint32_t)center, KIT_USB);
+        }
+    }
+    if (c != r.chan_shown || scan.on != r.scan_shown) {
         r.chan_shown = c;
-        lv_label_set_text(r.tune_val, c < 0 ? "-" : chan_name[c]);
+        r.scan_shown = scan.on;
+        lv_label_set_text(r.tune_val, scan.on ? tr(STR_NAVTEX_SCAN) : c < 0 ? "-" : chan_name[c]);
+        lv_obj_set_style_text_color(r.tune_val, ui_c(scan.on ? UI_CYAN : UI_FG), 0);
     }
     hidden = navtex_hidden_kinds(subjects) + navtex_hidden_stations(stations);
     if (subjects != r.filt_shown_su || stations != r.filt_shown_st || hidden != r.hidden_shown) {
@@ -561,6 +586,7 @@ int navtex_ui_back(void)
 
 void navtex_ui_closed(void)
 {
+    kit_scan_stop(&scan);
     dig_page_closed(&r.p);       /* the waterfall's pixels given back */
     dig_rx_off();
 }

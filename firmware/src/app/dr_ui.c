@@ -6,6 +6,7 @@
 #include "cp_tune.h"
 #include "cs_ui.h"
 #include "dr.h"
+#include "duplex.h"
 #include "dv_cs.h"
 #include "rpt_file.h"
 #include "dr_ui.h"
@@ -21,6 +22,7 @@
 #include "shackbox_dstar.h"
 #include "theme.h"
 #include "tx_guard.h"
+#include "txfreq.h"
 #include "lang.h"
 
 #define LBL_X  10
@@ -133,6 +135,7 @@ static void use(void)
 {
     char ur[9], r1[9], r2[9], call[9], t[64], f[16];
     const struct rpt *r;
+    struct dr_access a;
     int m, left;
 
     if (d.sel == 0) {                   /* DIRECT: the VFO's, or by hand the channel's */
@@ -140,6 +143,9 @@ static void use(void)
             menu_ui_note(left == -2 ? tr(STR_CP_TRANSMITTING) : tr(STR_CP_PICK_BUSY));
             return;                     /* on its way off or on to one: its route would go over this one */
         }
+        dr_access_get(&a);
+        if (a.set && a.offset_hz)
+            duplex_clear();             /* the last repeater's shift, set below */
         dr_access_clear();
         keep("CQCQCQ  ", "DIRECT  ", "DIRECT  ");
         menu_ui_note(tr(STR_DR_FROM_DIRECT));
@@ -163,6 +169,13 @@ static void use(void)
     dr_access_set(r1, r->hz, (int32_t)r->duplex * (int32_t)r->offset_hz);
     keep(ur, r1, r2);
     radio_request(r->hz, RADIO_DV);     /* receive: as DV MEMORY's */
+    /* its input, for the PTT: its own offset on its own frequency, the
+       band's saved one left alone */
+    txfreq_set_split(0);
+    if (!r->duplex || !r->offset_hz || duplex_once(r->hz, r->offset_hz))
+        duplex_clear();                 /* simplex; or an offset out of range: dr_tx_block refuses */
+    else
+        duplex_set(r->duplex < 0 ? DUP_MINUS : DUP_PLUS);
     mhz(f, sizeof f, r->hz);
     format(t, sizeof t, tr(STR_DR_FROM_RPT), r1, f);
     menu_ui_note(t);
@@ -321,7 +334,7 @@ static void on_to(lv_event_t *e)
 /* ------------------------------------------------------------ transmit's words */
 
 static const uint16_t tx_texts[] = { STR_DR_TX_NOT_CHOSEN, STR_DR_TX_DUPLEX, STR_DR_TX_OFF_FREQ,
-                                      STR_DR_TX_NO_HEADER };
+                                      STR_DR_TX_SHIFT, STR_DR_TX_NO_HEADER };
 
 const char *dr_ui_tx_text(int why)
 {
@@ -341,13 +354,15 @@ const char *dr_ui_tx_missing(uint32_t hz, int src)
     struct settings s;
     char ur[9], r1[9], r2[9];
     uint8_t h[41];
+    uint32_t tx = 0;
     int why;
 
     if (hs_air_own_header(src))
         return 0;                       /* the hotspot: its own RPT1/RPT2, not this route (hs_air.h) */
     settings_get(&s);
     dr_fields(s.dv_ur, s.dv_r1, s.dv_r2, ur, r1, r2);
-    why = dr_tx_block(r1, hz);
+    radio_tx_freq(src, &tx, 0);         /* always set; a shift refused is radio.c's own check */
+    why = dr_tx_block(r1, hz, tx);
     /* a repeater route the library will not make a header of would go
        as simplex CQ (modes/dstar.c): refused instead */
     if (why == DR_TX_OK && !dr_direct(r1) && !sbx_dstar_header(s.my_call, s.my_note, ur, r1, r2, h))
@@ -479,9 +494,11 @@ void dr_ui_update(void)
     }
     {   /* what the PTT would meet: tx_guard's switch first, then the route */
         const char *why;
+        uint32_t tx = 0;
 
+        radio_tx_freq(TXG_SRC_MIC, &tx, 0);
         saved(ur, r1, r2);
-        why = !tx_guard_enabled() ? tr(STR_DR_TX_OFF) : dr_ui_tx_text(dr_tx_block(r1, radio.hz));
+        why = !tx_guard_enabled() ? tr(STR_DR_TX_OFF) : dr_ui_tx_text(dr_tx_block(r1, radio.hz, tx));
         if (!why)
             why = tr(STR_DR_TX_PTT);
         if (why != d.tx_shown)

@@ -16,7 +16,7 @@
  * offered), LINK (a reflector, typed "REF001C"), UNLINK, ECHO, INFO; each
  * built by the library (sbx_dstar_route) and saved as MENU > CS's fields.
  * Nothing on the page transmits: the mic's PTT does, through tx_guard,
- * and a repeater with an input offset is refused (dr.h dr_tx_block):
+ * and a repeater with an input offset is locked until its bench check (dr.h dr_tx_block):
  * the TX line says so. The view's buffer is lent from the heap while the
  * page is open. */
 #ifndef DR_UI_H

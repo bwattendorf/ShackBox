@@ -8,14 +8,17 @@ navigation.**
 
 ## Read this first: what does not work yet
 
-1. **The channel is too narrow.** AIS is 9600 bit/s GMSK in a 25 kHz
-   channel. The DSP gives ShackBox's digital modes a 12.5 kHz channel
-   (`src/dsp/armlink.c`, a low-pass at +-6.25 kHz before the
-   discriminator). That cuts into an AIS signal (its energy reaches about
-   +-7 kHz), so at best strong, near ships will decode. Full performance
-   needs DSP work: a 25 kHz channel on the digital receive path. The
-   discriminator's *rate* is fine: 24 kHz, 2.5 samples a bit, and the
-   decoder takes 24 kHz and up.
+1. **The channel (widened 2026-12-31, issue #256).** AIS is 9600 bit/s
+   GMSK in a 25 kHz channel. The page used the digital modes' 12.5 kHz
+   channel (`src/dsp/armlink.c`), which cuts into the signal. It now asks
+   the DSP for a 20 kHz one (the word 5A, `KIT_DISC_25K`): the card's
+   `DSPPROG.BIN` must be of the same update. `src/tests/test_link_wide.c`
+   runs bursts in noise through the DSP program's own code and the decoder,
+   narrow and wide: the wide one is worth about 1 dB (28 ships of 40
+   against 24 at 12 dB carrier to noise in 25 kHz; the same when strong).
+   So the narrow channel was not why the page heard nothing on the radio;
+   the bottom line now shows the strongest signal since the channel was
+   tuned, to tell "nothing on the antenna" from "there, and not read".
 2. **The decoder's bit order (fixed).** ITU-R M.1371-1 section 3.3.7:
    data "should be grouped in bytes of 8 bits from top to bottom of the
    table ... Each byte should be output with least significant bit first"

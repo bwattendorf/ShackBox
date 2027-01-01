@@ -1405,7 +1405,14 @@ def main():
     # -- AIS (receive only): tunes by kit_rx_tune() only, on the digital
     # modes' receive path, after its listener is set; back before it is let go
     pui = strip_comments((root / "apps/ais/ais_ui.c").read_text()) if (root / "apps/ais/ais_ui.c").exists() else ""
-    ok(re.search(r"#define\s+PATH\s+KIT_DISC_12K5\b", pui) is not None, "ais_ui.c: the receive path is the 12.5 kHz discriminator's")
+    ok(re.search(r"#define\s+PATH\s+KIT_DISC_25K\b", pui) is not None, "ais_ui.c: the receive path is the discriminator's, 20 kHz wide")
+    kr = strip_comments((root / "apps/kit/kit_radio.c").read_text(encoding="utf-8"))
+    ok(re.search(r"_Static_assert\(KIT_DISC_25K == \(\(int\)RADIO_DMR \| WIDE\)", kr) is not None
+       and re.search(r"radio_request\(hz, mode == KIT_MODE_KEEP \? -1 : mode & ~WIDE\);", body(kr, "kit_rx_tune")) is not None,
+       "kit_radio.c: the wide path is DMR's receive mode, nothing else")
+    wide = [p.name for p in sorted(root.rglob("*.c")) if "tests" not in p.parts and "sim" not in p.parts
+            and re.search(r"\bradio_link_wide\s*=[^=]", strip_comments(p.read_text(encoding="utf-8", errors="replace")))]
+    ok(wide == ["kit_radio.c"], "only kit_rx_tune() asks for the wide channel: %s" % wide)
     ok("kit_rx_tune(KIT_RX_MAIN, hz, PATH)" in body(pui, "tune"), "ais_ui.c tune(): kit_rx_tune() on PATH only")
     ok(re.search(r"if\s*\(\s*!u\.listening\s*\)\s*return\s*-1\s*;", body(pui, "tune")) is not None,
        "ais_ui.c tune(): never before the listener is set")
@@ -2539,7 +2546,8 @@ def main():
        "cp_tune_stay(): on the VFO, or on a channel with no retune asked")
     u = body(strip_comments((root / "app/dr_ui.c").read_text(encoding="utf-8")), "use")
     ok(re.search(r"if\s*\(d\.sel == 0\)\s*\{\s*if\s*\(\(left = cp_tune_stay\(\)\) != 0\)\s*\{\s*"
-                 r"menu_ui_note\(left == -2 \? tr\(STR_CP_TRANSMITTING\) : tr\(STR_CP_PICK_BUSY\)\);\s*return;\s*\}\s*dr_access_clear\(\);", u)
+                 r"menu_ui_note\(left == -2 \? tr\(STR_CP_TRANSMITTING\) : tr\(STR_CP_PICK_BUSY\)\);\s*return;\s*\}\s*"
+                 r"dr_access_get\(&a\);\s*if \(a\.set && a\.offset_hz\)\s*duplex_clear\(\);\s*dr_access_clear\(\);", u)
        is not None, "dr_ui.c use(): DIRECT asks first")
     t = strip_comments((root / "app/cs_ui.c").read_text(encoding="utf-8"))
     for fn in ("on_cq", "on_direct", "on_kbd", "on_rx_ur", "on_rx_rpt"):
@@ -2841,7 +2849,7 @@ def main():
     # #109 A6: the route is skipped only for the hotspot (its own RPT1/RPT2),
     # first thing, and radio.c asks for the source that would key
     dmiss = body(ui, "dr_ui_tx_missing")
-    ok(re.match(r"\{\s*(?:(?:struct settings s|char [^;]*|uint8_t [^;]*|int why);\s*)*"
+    ok(re.match(r"\{\s*(?:(?:struct settings s|char [^;]*|uint8_t [^;]*|uint32_t tx = 0|int why);\s*)*"
                 r"if\s*\(hs_air_own_header\(src\)\)\s*return 0;", dmiss) is not None
        and len(re.findall(r"\bhs_air_own_header\(", ui)) == 1,
        "dr_ui_tx_missing(): skips the route only by hs_air_own_header(src), first")
@@ -2873,8 +2881,16 @@ def main():
        and len(re.findall(r"\bradio_tx_possible\s*\(", rc0)) == 1, "tx_guard_ptt_why: the TX mark's alone")
     drc = strip_comments((root / "app/dr.c").read_text())
     blk = body(drc, "dr_tx_block")
-    ok(re.search(r"if\s*\(acc\.offset_hz\)\s*return DR_TX_DUPLEX", blk) is not None,
-       "dr_tx_block(): a repeater with an input offset refused (no duplex transmit)")
+    ok(re.search(r"if\s*\(acc\.offset_hz && dr_dup_locked\(\)\)\s*return DR_TX_DUPLEX", blk) is not None,
+       "dr_tx_block(): a repeater with an input offset refused while locked")
+    ok(re.search(r"#define DR_DUP_TX_BENCHED 0\b", (root / "app/dr.h").read_text(encoding="utf-8")) is not None
+       and re.search(r"dup_open = DR_DUP_TX_BENCHED;", drc) is not None and drc.count("dup_open = ") == 2
+       and re.search(r"if \(on && !allowed\)\s*return -1;", body(drc, "dr_dup_unlock")) is not None,
+       "D-STAR through a repeater with an offset ships locked; the console's unlock only when allowed")
+    ok(re.search(r"if \(tx_hz != acc\.out_hz \+ \(uint32_t\)acc\.offset_hz\)\s*return DR_TX_SHIFT;\s*return DR_TX_OK;", blk) is not None,
+       "dr_tx_block(): last, and only on exactly the repeater's input")
+    ok(re.search(r"radio_tx_freq\(src, &tx, 0\);\s*why = dr_tx_block\(r1, hz, tx\);", dmiss) is not None,
+       "dr_ui_tx_missing(): the frequency this key-up would transmit on (radio_tx_freq), not the one shown")
     ok(re.search(r"if\s*\(hz\s*!=\s*acc\.out_hz\)\s*return DR_TX_OFF_FREQ", blk) is not None,
        "dr_tx_block(): only on the chosen repeater's frequency")
     # radio_tx_check is asked after Transmit OFF: tx_guard says OFF first

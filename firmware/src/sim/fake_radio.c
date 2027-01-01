@@ -44,6 +44,7 @@ volatile int radio_want_filter = -1, radio_filter_before = -1;
 volatile int radio_want_agc = -1;
 volatile int radio_want_preamp = -1;
 volatile int radio_want_nb = -1, radio_want_nr = -1, radio_want_notch = -1;
+volatile int radio_link_wide;
 volatile int radio_want_fcal = -1;
 volatile int radio_want_audio = -1;
 volatile int radio_want_tx, radio_want_dsp_flash;

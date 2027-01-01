@@ -165,7 +165,22 @@ void dr_access_put(const struct dr_access *a)
         dr_access_clear();
 }
 
-int dr_tx_block(const char *rpt1, uint32_t hz)
+static volatile uint8_t dup_open = DR_DUP_TX_BENCHED;
+
+int dr_dup_locked(void)
+{
+    return !dup_open;
+}
+
+int dr_dup_unlock(int on, int allowed)
+{
+    if (on && !allowed)
+        return -1;
+    dup_open = on != 0;
+    return 0;
+}
+
+int dr_tx_block(const char *rpt1, uint32_t hz, uint32_t tx_hz)
 {
     char r[9];
 
@@ -174,9 +189,11 @@ int dr_tx_block(const char *rpt1, uint32_t hz)
         return DR_TX_OK;                /* simplex: no route to check */
     if (!acc.set || !eq8(r, acc.rpt1))
         return DR_TX_NOT_CHOSEN;
-    if (acc.offset_hz)
+    if (acc.offset_hz && dr_dup_locked())
         return DR_TX_DUPLEX;
     if (hz != acc.out_hz)
         return DR_TX_OFF_FREQ;
+    if (tx_hz != acc.out_hz + (uint32_t)acc.offset_hz)
+        return DR_TX_SHIFT;
     return DR_TX_OK;
 }

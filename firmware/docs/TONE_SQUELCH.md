@@ -182,6 +182,7 @@ attenuator:
 - No 1750 Hz burst from a key on the radio: console only.
 - There is no SET > Voice Modes row; the setting is in FUNCTION and
   MULTI.
-- D-STAR DR refuses a repeater with an input offset (`app/dr.h:57`).
+- D-STAR through a repeater with an input offset is locked until its bench
+  check (`app/dr.h` `DR_DUP_TX_BENCHED`, DR.md).
 - Memory channels keep no tone (`app/memory.h:18`). CHIRP import still
   drops the tones.
