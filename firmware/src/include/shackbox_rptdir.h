@@ -30,14 +30,16 @@ extern "C" {
 #define SBX_RPT_BAND_125CM (1u << 3)
 #define SBX_RPT_BAND_70CM (1u << 4)
 
+#define SBX_RPT_NO_DIST 0xFFFFFFFFu
+
 struct sbx_rpt {
     uint32_t out_khz;     /* what the radio listens to */
     int32_t  offset_khz;  /* input - output */
     int32_t  tone_dhz;    /* CTCSS, 0.1 Hz; 0 none */
     int32_t  dcs;         /* 0 none */
     int32_t  mode;        /* SBX_RPT_* */
-    int32_t  lat_e7, lon_e7;
-    uint32_t dist_m;
+    int32_t  lat_e7, lon_e7;  /* nothing when dist_m is SBX_RPT_NO_DIST */
+    uint32_t dist_m;      /* SBX_RPT_NO_DIST: the list gives no position; these come last */
     int32_t  bearing;     /* degrees true from the radio */
     char     call[11];    /* NUL-terminated */
     char     name[25];

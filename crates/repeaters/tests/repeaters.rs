@@ -272,3 +272,39 @@ fn random_lines_never_panic() {
     }
     assert!(n.count() <= 4);
 }
+
+#[test]
+fn without_a_position() {
+    // A repeater saved on the radio may have none: listed last, whatever
+    // the distance asked; not ahead of anybody.
+    let text: [&[u8]; 4] = [
+        HEADER,
+        b"146.700,-0.600,123.0,FM,TEST1,No place,,",
+        b"146.940,-0.600,100.0,FM,TEST2,Far,43.0,-71.0589",
+        b"146.820,-0.600,,FM,TEST3,Near,42.37,-71.0589",
+    ];
+    let mut f = filter();
+    let mut n: Nearest<16> = Nearest::new(f);
+    text.iter().for_each(|l| n.line(l));
+    let khz: Vec<u32> = n.found().map(|x| x.rpt.out_khz).collect();
+    assert_eq!(khz, [146_820, 146_940, 146_700]);
+    assert_eq!(n.reader.errors, 0);
+    let last = n.get(2).unwrap();
+    assert!(!last.rpt.has_pos() && last.dist_m == repeaters::NO_DIST);
+    assert!(n.get(0).unwrap().rpt.has_pos());
+    f.max_km = 10;
+    let mut n: Nearest<2> = Nearest::new(f);
+    text.iter().for_each(|l| n.line(l));
+    let khz: Vec<u32> = n.found().map(|x| x.rpt.out_khz).collect();
+    assert_eq!(khz, [146_820, 146_700]);
+    // Full of nearer ones: it is the one left out.
+    n.line(b"146.760,,,FM,TEST4,Near too,42.38,-71.0589");
+    let khz: Vec<u32> = n.found().map(|x| x.rpt.out_khz).collect();
+    assert_eq!(khz, [146_820, 146_760]);
+    f.ahead = Some((0, 60));
+    let mut n: Nearest<16> = Nearest::new(f);
+    text.iter().for_each(|l| n.line(l));
+    assert!(n.found().all(|x| x.rpt.has_pos()));
+    // Half a position is a mistake, not none.
+    assert_eq!(one(b"146.94,,,FM,X,Y,,-71"), Err(LineError::BadValue));
+}

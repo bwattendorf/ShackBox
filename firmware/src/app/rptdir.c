@@ -64,13 +64,18 @@ const char *rptdir_mode_name(int sbx_mode)
     return sbx_mode >= 0 && sbx_mode <= SBX_RPT_OTHER ? names[sbx_mode] : "?";
 }
 
+uint32_t rptdir_hz(uint32_t khz)
+{
+    return khz * 1000u + (khz % 25 == 12 ? 500u : 0);
+}
+
 int rptdir_tune(const struct sbx_rpt *r, int (*can_tune)(uint32_t hz), uint32_t *hz, int *mode)
 {
     uint32_t h;
 
     if (!r->out_khz || r->out_khz > UINT32_MAX / 1000)
         return -1;
-    h = r->out_khz * 1000u;
+    h = rptdir_hz(r->out_khz);
     if (can_tune && !can_tune(h))
         return -1;
     *hz = h;
@@ -107,7 +112,9 @@ void rptdir_tone_text(char *t, int size, int32_t tone_dhz, int32_t dcs)
 
 void rptdir_dist_text(char *t, int size, uint32_t m)
 {
-    if (m < 1000)
+    if (m == SBX_RPT_NO_DIST)           /* the list gives no position */
+        format(t, size, "-");
+    else if (m < 1000)
         format(t, size, "%u m", (unsigned)m);
     else if (m < 100000)
         format(t, size, "%u.%u km", (unsigned)(m / 1000), (unsigned)(m % 1000 / 100));
@@ -154,7 +161,7 @@ void rptdir_row(char *t, int size, const struct sbx_rpt *r)
     column(t, size, &at, rptdir_mode_name(r->mode), 5);
     rptdir_dist_text(f, sizeof f, r->dist_m);
     column(t, size, &at, f, 8);
-    column(t, size, &at, rptdir_compass(r->bearing), 3);
+    column(t, size, &at, r->dist_m == SBX_RPT_NO_DIST ? "" : rptdir_compass(r->bearing), 3);
     if (r->call[0])
         column(t, size, &at, r->call, 0);
     column(t, size, &at, r->name, 0);
@@ -169,7 +176,7 @@ int rptdir_mem_of(const struct sbx_rpt *r, struct mem_ch *c)
     memset(c, 0, sizeof *c);
     if (!r->out_khz || r->out_khz > UINT32_MAX / 1000)
         return -1;
-    c->hz = r->out_khz * 1000u;
+    c->hz = rptdir_hz(r->out_khz);
     c->mode = (int8_t)rptdir_radio_mode(r->mode);
     /* "CALL NAME", cut to MEM_NAME; no commas (MEMORY.CSV's fields) */
     for (const char *s = r->call; *s && n < MEM_NAME; s++)

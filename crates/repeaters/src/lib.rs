@@ -89,8 +89,20 @@ pub struct Repeater {
     pub mode: Mode,
     pub call: [u8; CALL_LEN],
     pub name: [u8; NAME_LEN],
+    /// [`NO_POS`] when the list gives no position ([`Repeater::has_pos`]).
     pub lat_e7: i32,
     pub lon_e7: i32,
+}
+
+/// `lat_e7` of a repeater whose position the list leaves empty.
+pub const NO_POS: i32 = i32::MIN;
+/// `dist_m` of a repeater without a position.
+pub const NO_DIST: u32 = u32::MAX;
+
+impl Repeater {
+    pub const fn has_pos(&self) -> bool {
+        self.lat_e7 != NO_POS
+    }
 }
 
 /// Why a line was not used.
@@ -331,14 +343,19 @@ impl Reader {
                 .filter(|v| *v <= 777)
                 .ok_or(LineError::BadValue)?
         };
+        // Both empty: no position, as a repeater saved on the radio may
+        // have none. One without the other, or unreadable: a bad line.
+        let none = get(c.lat).is_empty() && get(c.lon).is_empty();
         let lat = fixed(get(c.lat), 7)
             .and_then(|v| i32::try_from(v).ok())
             .filter(|v| v.abs() <= 900_000_000);
         let lon = fixed(get(c.lon), 7)
             .and_then(|v| i32::try_from(v).ok())
             .filter(|v| v.abs() <= 1_800_000_000);
-        let (Some(lat_e7), Some(lon_e7)) = (lat, lon) else {
-            return Err(LineError::BadValue);
+        let (lat_e7, lon_e7) = match (lat, lon) {
+            (Some(a), Some(b)) => (a, b),
+            _ if none => (NO_POS, 0),
+            _ => return Err(LineError::BadValue),
         };
         let mut call = [0u8; CALL_LEN];
         copy_text(&mut call, get(c.call));
@@ -427,6 +444,19 @@ impl<const N: usize> Nearest<N> {
         if f.modes != 0 && r.mode.bit() & f.modes == 0 {
             return;
         }
+        if !r.has_pos() {
+            // Nobody knows how far: after all the others, whatever the
+            // distance asked, and never "ahead".
+            if f.ahead.is_none() {
+                self.matched = self.matched.wrapping_add(1);
+                self.insert(Found {
+                    rpt: r,
+                    dist_m: NO_DIST,
+                    bearing: 0,
+                });
+            }
+            return;
+        }
         let (d_km, b) = aprs::stations::distance_bearing(
             f64::from(f.lat_e7) / 1e7,
             f64::from(f.lon_e7) / 1e7,
@@ -448,12 +478,15 @@ impl<const N: usize> Nearest<N> {
             }
         }
         self.matched = self.matched.wrapping_add(1);
-        let item = Found {
+        self.insert(Found {
             rpt: r,
             dist_m: libm::round(d_km * 1000.0) as u32,
             bearing,
-        };
-        // Insert in distance order, dropping the farthest when full.
+        });
+    }
+
+    /// In distance order, dropping the farthest when full.
+    fn insert(&mut self, item: Found) {
         let pos = self
             .best
             .iter()

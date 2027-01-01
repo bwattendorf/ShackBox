@@ -168,6 +168,8 @@ void sbx_rptdir_line(const char *s, int n)
     v = strtod(field(f, k, C_LON), &end);
     ok2 = ok2 && end != field(f, k, C_LON) && !*end && v >= -180 && v <= 180;
     r.lon_e7 = (int32_t)lround(v * 1e7);
+    if (!field(f, k, C_LAT)[0] && !field(f, k, C_LON)[0])
+        ok2 = 2;                        /* no position: after all the others */
     if (!ok || !ok2 || !r.out_khz) {
         rd.errors++;
         return;
@@ -183,7 +185,9 @@ void sbx_rptdir_line(const char *s, int n)
     format(r.call, sizeof r.call, "%s", field(f, k, C_CALL));
     format(r.name, sizeof r.name, "%s", field(f, k, C_NAME));
     dist_bearing(r.lat_e7, r.lon_e7, &r.dist_m, &r.bearing);
-    if ((rd.max_km && r.dist_m > rd.max_km * 1000) || (rd.bands && !(band_of(r.out_khz) & rd.bands)) ||
+    if (ok2 == 2)
+        r.dist_m = SBX_RPT_NO_DIST, r.bearing = 0;
+    if ((ok2 != 2 && rd.max_km && r.dist_m > rd.max_km * 1000) || (rd.bands && !(band_of(r.out_khz) & rd.bands)) ||
         (rd.modes && !(rd.modes & (1u << r.mode))))
         return;
     /* kept in order, nearest first; the farthest falls off a full list */

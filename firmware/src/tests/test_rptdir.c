@@ -244,6 +244,25 @@ static void test_mem(void)
     r.out_khz = 0;
     CHECK_EQ(rptdir_mem_of(&r, &c), -1);
     CHECK_EQ(c.hz, 0);
+
+    /* no position in the list: no distance and no direction */
+    memset(&r, 0, sizeof r);
+    r.out_khz = 146940;
+    r.dist_m = SBX_RPT_NO_DIST;
+    strcpy(r.name, "Hill");
+    {
+        char t[96];
+
+        rptdir_row(t, sizeof t, &r);
+        CHECK(strlen(t) > 4 && !strcmp(t + strlen(t) - 4, "Hill"));
+        for (const char *p = t; *p; p++)
+            CHECK(*p != 'k' && *p != 'N');
+    }
+    /* the 12.5 kHz channels the list's kHz cut */
+    CHECK_EQ(rptdir_hz(145787), 145787500);
+    CHECK_EQ(rptdir_hz(438662), 438662500);
+    CHECK_EQ(rptdir_hz(146940), 146940000);
+    CHECK_EQ(rptdir_hz(145800), 145800000);
 }
 
 static char got[8][RPTDIR_LINE + 1];

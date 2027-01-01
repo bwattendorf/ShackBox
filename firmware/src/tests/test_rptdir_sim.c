@@ -77,12 +77,24 @@ int main(void)
     CHECK_EQ(lines, 4);
     CHECK_EQ(errors, 0);
 
-    /* a line without a position: counted as not read, the rest kept */
-    CHECK_EQ(search(50, 0, "# mine\nFrequency,Lat,Lon,Call\n146.520,,,K1ABC\n147.000,45.01,-75.0,N0RPT\n", 5), 1);
+    /* a line that gives half a position: counted as not read, the rest
+     * kept (one that gives none is read since #263: below) */
+    CHECK_EQ(search(50, 0, "# mine\nFrequency,Lat,Lon,Call\n146.520,,-75.0,K1ABC\n147.000,45.01,-75.0,N0RPT\n", 5), 1);
     sbx_rptdir_stats(&lines, &errors);
     CHECK_EQ(errors, 1);
 #ifdef RPTDIR_NO_LIB
     printf("%s: no PC build of shackbox-modes (SBX_MODES_HOST_LIB): run on the stand-in\n", RPTDIR_TEST_NAME);
 #endif
+    /* one without a position (as the radio's own SAVE TO REPEATERS may
+     * leave it): understood, after all the others, whatever the distance */
+    CHECK_EQ(search(5, 0, "Output,Lat,Lon,Name\n146.700,,,No place\n145.250,45.0100,-75.0000,Near\n"
+                          "146.940,46.5000,-75.0000,Far\n146.820,45.0000,,Half\n", 9), 2);
+    sbx_rptdir_stats(&lines, &errors);
+    CHECK_EQ(errors, 1);                        /* half a position is a mistake */
+    CHECK_EQ(sbx_rptdir_get(0, &r[0]), 0);
+    CHECK_STR(r[0].name, "Near");
+    CHECK_EQ(sbx_rptdir_get(1, &r[1]), 0);
+    CHECK_STR(r[1].name, "No place");
+    CHECK_EQ(r[1].dist_m, SBX_RPT_NO_DIST);
     return check_done(RPTDIR_TEST_NAME);
 }

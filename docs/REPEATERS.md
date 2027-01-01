@@ -25,8 +25,8 @@ The file is plain text, comma separated (CSV), one repeater a line.
 | `Mode` | no | `FM` (default), `NFM`, `DSTAR`/`DV`, `DMR`, `YSF`/`C4FM`, `P25`, `NXDN`, `M17`; anything else is "other" |
 | `Call`, `Callsign` | no | Repeater call (first 10 characters shown) |
 | `Name`, `Location` | no | Name or place (first 24 characters shown) |
-| `Lat`, `Latitude` | yes | Decimal degrees, north positive (`42.3601`) |
-| `Lon`, `Long`, `Longitude` | yes | Decimal degrees, east positive (`-71.0589`) |
+| `Lat`, `Latitude` | the column | Decimal degrees, north positive (`42.3601`); empty with `Lon` empty: no position |
+| `Lon`, `Long`, `Longitude` | the column | Decimal degrees, east positive (`-71.0589`) |
 
 Example:
 
@@ -41,5 +41,8 @@ Frequency,Offset,Tone,Mode,Call,Name,Lat,Lon
 The search keeps the 16 nearest that pass the filter: a largest
 distance, the bands (10 m, 6 m, 2 m, 1.25 m, 70 cm), the modes, and,
 while driving, only those ahead (within a cone around the course;
-repeaters within 5 km are always kept). Choosing one from the list is for
+repeaters within 5 km are always kept). A repeater without a position
+comes after all the others, whatever the distance asked, and is left out
+of "ahead" and of the route planner. The radio adds lines too: MEMORY's
+SAVE TO REPEATERS (firmware `docs/RPTDIR.md`). Choosing one from the list is for
 the screen to offer; nothing tunes or transmits by itself.

@@ -276,6 +276,9 @@ impl<'a> Collector<'a> {
 
     /// Consider one already-parsed repeater.
     pub fn offer(&mut self, r: Repeater) {
+        if !r.has_pos() {
+            return; // nobody knows whether it is near the route
+        }
         let Some(ap) = nearest_approach(self.route, r.lat_e7, r.lon_e7) else {
             return;
         };

@@ -9,10 +9,10 @@
  * (shackbox_rptdir.h) reads it a line at a time and keeps the 16 nearest
  * that pass the filter.
  *
- * A repeater picked is tuned as far as the radio goes: its output
- * frequency and its mode. This radio has no duplex offset and no CTCSS
- * or DCS (memory.h: a channel is a frequency, a mode and a name), so the
- * offset and the tone are shown, not set. Receive only. */
+ * A repeater picked is tuned to its output frequency in its mode, and
+ * its shift and tone set as a MEMORY channel's are (rptlist.h rpt_mem_of,
+ * mem_extra.h; the page does that: the ROUTE app shares this file).
+ * Nothing here transmits. */
 #ifndef RPTDIR_H
 #define RPTDIR_H
 
@@ -37,6 +37,7 @@ int rptdir_moved(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2);
 /* what the radio is tuned to for @r: 0 and *@hz, *@mode (RADIO_*), or -1
  * when @can_tune (radio_can_tune) says the receiver does not cover it */
 int rptdir_tune(const struct sbx_rpt *r, int (*can_tune)(uint32_t hz), uint32_t *hz, int *mode);
+uint32_t rptdir_hz(uint32_t khz);       /* .x12 .x37 .x62 .x87 are the 12.5 kHz channels the library's kHz cut: 500 Hz more */
 int rptdir_radio_mode(int sbx_mode);    /* SBX_RPT_* to RADIO_* (FM for the unknown) */
 const char *rptdir_mode_name(int sbx_mode);     /* "FM", "DV", "DMR" .. */
 
@@ -52,7 +53,7 @@ const char *rptdir_compass(int32_t deg);
 void rptdir_row(char *t, int size, const struct sbx_rpt *r);
 
 /* a MEMORY channel for @r (the output, the mode, "CALL NAME" cut to
- * MEM_NAME): 0, or -1 when there is no frequency */
+ * MEM_NAME; its shift and tone: rpt_mem_of): 0, or -1 when there is no frequency */
 int rptdir_mem_of(const struct sbx_rpt *r, struct mem_ch *c);
 
 /* the text of a file cut into lines, whatever its pieces: @line for each
