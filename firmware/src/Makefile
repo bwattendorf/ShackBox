@@ -1890,6 +1890,7 @@ test:
 	rt "test_beacons_fit.py" python3 ../tools/test_beacons_fit.py; \
 	rt "test_voice_where.py" python3 ../tools/test_voice_where.py; \
 	rt "test_cmd_table.py" python3 ../tools/test_cmd_table.py; \
+	rt "test_tx_region_help.py" python3 ../tools/test_tx_region_help.py; \
 	rt "test_multi_live.py" python3 ../tools/test_multi_live.py; \
 	rt "test_relink.py" python3 ../tools/test_relink.py; \
 	rt "test_stack_depth.py" python3 ../tools/test_stack_depth.py; \
