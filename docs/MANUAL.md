@@ -603,7 +603,8 @@ the **Beta bug report** form:
     144.0-144.1 MHz nothing else may key: "only CW is allowed here".
   - Hellschreiber (both kinds) is allowed in either column: the rules count
     a narrow facsimile signal as data and any facsimile as a picture. A
-    D-STAR picture goes wherever D-STAR voice or data may.
+    D-STAR picture goes where D-STAR voice may: it counts as a picture
+    with voice, not as data.
   - **The whole signal must fit.** On HF, SSB and the data modes sent in
     SSB must stay 3 kHz from the end of their part, whichever sideband,
     until the HF sideband has been checked on a radio: the lowest voice
@@ -619,8 +620,10 @@ the **Beta bug report** form:
     checked against the band and your class only, as before, and **you**
     keep them in the right part of the band: the PTT with SET > Function >
     MOD Input at USB (the microphone's PTT or the PC's, in SSB, AM and
-    FM), PACKET > PC TX, and the USB console's `tx on`. This is on
-    purpose: refusing them would stop WSJT-X and the like on a PC.
+    FM) and PACKET > PC TX. This is on purpose: refusing them would stop
+    WSJT-X and the like on a PC. The USB console's `tx on` is not judged
+    either: it is the bench's command and sends the microphone, so keep
+    it where voice may go.
   - Nothing of this is checked with a transverter on, on 60 m and 630 m
     (as before), or with any other plan: Canada, Japan, the UK, the EU and
     Narrowest behave as they did.

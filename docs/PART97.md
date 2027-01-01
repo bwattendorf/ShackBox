@@ -79,8 +79,9 @@ other countries differ. Section numbers are given so each point can be found.
   97.3(c) counts facsimile of 500 Hz or less below 30 MHz as data (c)(2) and
   all facsimile as image (c)(3). Phone on 7.075-7.100 MHz is refused (the
   radio cannot know it is west of 130 degrees W or south of 20 degrees N).
-  Sound from a PC (MOD Input at USB, PC TX, the console's `tx on`) is not
-  judged: the radio cannot tell speech from data there. The table and what
+  Sound from a PC (MOD Input at USB, PC TX) is not judged: the radio cannot
+  tell speech from data there. The USB console's `tx on` (the bench's
+  command; it sends the microphone) is not judged either. The table and what
   each source counts as: docs/MANUAL.md, "Band and legal notes".
 * 60 m (97.305(c)(3)(iii), (f)(14), 97.313(i)): five channels only, 2.8 kHz,
   data transmissions kept short, and 9.15 W ERP in the 5.3515-5.3665 MHz
