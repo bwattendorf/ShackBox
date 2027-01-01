@@ -304,6 +304,9 @@ static void dsb_edges(void)
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(147.9990), RADIO_LSB, 0), TXG_OK);
     CHECK_EQ(tx_guard_freq(MHZ(50.0010), RADIO_USB, 0), TXG_OK);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(50.0010), RADIO_USB, 0), TXG_SEG_CW);
+    /* and the microphone's own key-up on 6 m and 2 m, from where voice starts */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(50.1000), RADIO_USB, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(144.1000), RADIO_USB, 0), TXG_OK);
     CHECK_EQ(ssb_rx_set(SSBRX_DSB, -1, 1), 0);
     for (int m = RADIO_LSB; m <= RADIO_USB; m++) {
         CHECK_EQ(tx_guard_emission(m, 0, MHZ(144.2), &lo, &hi), 0);
@@ -327,6 +330,9 @@ static void dsb_edges(void)
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(50.0010), m, 0), TXG_OUT_OF_BAND);
         CHECK_EQ(tx_guard_freq(MHZ(50.0030), m, 0), TXG_OK);
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(50.0030), m, 0), TXG_SEG_CW);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 50102999u, m, 0), TXG_SEG_CW);      /* DSB: 3 kHz each side */
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 50103000u, m, 0), TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 144103000u, m, 0), TXG_OK);
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.0029), m, 0), TXG_OUT_OF_BAND);
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.3471), m, 0), TXG_OUT_OF_BAND);
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.3470), m, 0), TXG_OK);

@@ -1702,6 +1702,7 @@ static void rx_only_modes(void)
     for (int i = 0; i < n_ssb; i++)
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, ssb[i].hz, ssb[i].mode, 0),
                  ssb[i].hz == 14074000 ? TXG_SEG_VOICE : TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 14074000, RADIO_USB, 1), TXG_OK);   /* FT8's dial: as a digital mode's carrier */
 
     tx_guard_set_rx_only(1);
     CHECK(tx_guard_rx_only());
@@ -1751,6 +1752,7 @@ static void rx_only_modes(void)
     for (int i = 0; i < n_ssb; i++)
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, ssb[i].hz, ssb[i].mode, 0),
                  ssb[i].hz == 14074000 ? TXG_SEG_VOICE : TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 14074000, RADIO_USB, 1), TXG_OK);   /* FT8's dial: as a digital mode's carrier */
     /* gone at the next start (not saved) */
     tx_guard_set_rx_only(1);
     tx_guard_init();
