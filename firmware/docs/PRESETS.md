@@ -1,4 +1,4 @@
-# MENU > DIGITAL > PRESETS: one-tap presets
+# MENU > RADIO > PRESETS: one-tap presets
 
 A preset such as "POTA 20m CW" or "FT8 40m" tunes the radio to its
 frequency, mode and filter at a touch and opens that mode's page, ready to
@@ -10,7 +10,7 @@ simulator only, not yet on a radio.
 
 ## The page
 
-MENU 2 > DIGITAL > page 4 (Tools) > **PRESETS** (`ui open PRESETS`).
+MENU > RADIO > **PRESETS** (`ui open PRESETS`).
 
 - The top line says where the list came from: `9 presets from
   \SHACKBOX\CONFIG\PRESETS.TXT`, or `No \SHACKBOX\CONFIG\PRESETS.TXT: the
@@ -32,7 +32,8 @@ MENU 2 > DIGITAL > page 4 (Tools) > **PRESETS** (`ui open PRESETS`).
   reason, and how many more (`Line 8 refused: unknown setting (never tx,
   power or ptt); 1 more refused`).
 - **RELOAD** reads the file again. The return key and EXIT go back to
-  DIGITAL.
+  where PRESETS was opened from (the RADIO folder). The page a preset
+  opened goes back to PRESETS.
 
 ## The file
 

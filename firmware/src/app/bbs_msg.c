@@ -98,7 +98,7 @@ int bbs_msg_format(char *out, int size, const sbx_bbs_msg *m)
         return -1;
     out[0] = 0;
     format(num, sizeof num, "%u", (unsigned)m->number);
-    r = put_s(out, size, &k, "# Open705 BBS message (MENU > DIGITAL > BBS)\r\n");
+    r = put_s(out, size, &k, "# Open705 BBS message (MENU > PACKET > BBS)\r\n");
     r |= put_field(out, size, &k, "Number", num, -1);
     r |= put_field(out, size, &k, "From", m->from, (int)sizeof m->from);
     r |= put_field(out, size, &k, "To", m->to, (int)sizeof m->to);

@@ -53,7 +53,7 @@
 #define LV_USE_FLOAT                0
 #define LV_USE_MATRIX               0
 #define LV_USE_FS_STDIO             0
-/* TJpgDec (ChaN, its own permissive licence; in LVGL): MENU > PICTURE
+/* TJpgDec (ChaN, its own permissive licence; in LVGL): MENU > DV > PICTURE
  * decodes JPEGs with it, from the card itself (app/pic.c), baseline only */
 #define LV_USE_TJPGD                1
 #define LV_USE_SYSMON               0

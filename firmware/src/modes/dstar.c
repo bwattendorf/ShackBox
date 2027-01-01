@@ -481,7 +481,7 @@ static void dstar_tx_start(void)
         char ur[9], rpt1[9], rpt2[9];
 
         settings_get(&s);
-        /* the route MENU > CS / DR keep (app/dr.h): a repeater route was
+        /* the route MENU > DV > CS / DR keep (app/dr.h): a repeater route was
            checked before keying (menu_ui_tx_missing, dr_tx_block); one the
            library will not make goes as simplex CQ, as before */
         dr_fields(s.dv_ur, s.dv_r1, s.dv_r2, ur, rpt1, rpt2);

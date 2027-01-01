@@ -1,5 +1,5 @@
 /* CHIRP's generic CSV into ShackBox's memory channels (the chirp crate;
- * docs/cloud/chirp-import.md). For MENU > MEMORY > CHIRP's IMPORT.
+ * docs/cloud/chirp-import.md). For MENU > RADIO > MEMORY > CHIRP's IMPORT.
  *
  * Every byte of state is the caller's: a work area of
  * sbx_chirp_work_size() bytes (about 1.3 kB, any alignment; from the heap

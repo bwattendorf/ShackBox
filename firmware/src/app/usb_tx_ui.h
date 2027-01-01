@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > PC TX (usb_tx_ui.c, app/usb_tx.h): the PC's sound
+/* MENU > PACKET > PC TX (usb_tx_ui.c, app/usb_tx.h): the PC's sound
  * through the radio's USB sound card on the air. TRANSMIT (the
  * operator's touch, Transmit ON, USB or LSB) keys one transmission: it
  * ends when the PC goes quiet, at full scale, with no level to watch, on

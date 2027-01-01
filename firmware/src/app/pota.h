@@ -1,4 +1,4 @@
-/* POTA / SOTA (pota.c): the logic of MENU > DIGITAL > POTA (pota_ui.c),
+/* POTA / SOTA (pota.c): the logic of MENU > FIELD > POTA (pota_ui.c),
  * apart from LVGL, FreeRTOS and the card, so the host tests run it
  * (tests/test_pota.c). docs/POTA_SOTA.md says what it does and why.
  *

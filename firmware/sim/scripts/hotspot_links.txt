@@ -1,4 +1,4 @@
-# MENU > DV GW > SETUP > LINKS (docs/HOTSPOT_AUTO.md): RF MODE and
+# MENU > DV > DV GW > SETUP > LINKS (docs/HOTSPOT_AUTO.md): RF MODE and
 # NETWORKS, with the simulator's card's HOTSPOT.TXT (NET lines, made up);
 # nothing links or keys. "fit": no key off the screen, no text covered.
 #   src/build/sim/shackbox-sim -o OUT sim/scripts/hotspot_links.txt

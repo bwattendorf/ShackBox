@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > APPS: the card's side and the way back; see apps.h */
+/* MENU > TOOLS > APPS: the card's side and the way back; see apps.h */
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_tiles.h"

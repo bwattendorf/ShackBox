@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > ARDOP (ardop_ui.c, app/ardop.h): ARDOP's ARQ session.
+/* MENU > PACKET > ARDOP (ardop_ui.c, app/ardop.h): ARDOP's ARQ session.
  * Opening the page starts the session task (receive only); closing it
  * ends a session in order and the task with it.
  *

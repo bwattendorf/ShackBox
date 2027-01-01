@@ -198,7 +198,7 @@ static const char no_password[] =
     "CONSOLE_PASSWORD=... in " SDP_IN_OLD(WIFI_FILE) " on the card and restart the radio.</body></html>";
 static const char hotspot_none[] =
     "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>IC-705 hotspot</title></head>"
-    "<body>Hotspot not started: open MENU &gt; DV GW on the radio</body></html>";
+    "<body>Hotspot not started: open MENU &gt; DV &gt; DV GW on the radio</body></html>";
 extern const char bbs_page[], bbs_page_end[];
 extern const char kbd_page[], kbd_page_end[];
 _Static_assert(WEB_KBD_JSON_MAX <= REQ_MAX && WEB_KBD_PUT_MAX <= REQ_MAX,
@@ -305,7 +305,7 @@ static uint32_t mic_up_len, mic_up_need;
 
 static const char bbs_off_page[] =
     "<!DOCTYPE html><meta charset=\"utf-8\"><title>ShackBox BBS</title>"
-    "<p>BBS not started: open it on the radio (MENU &gt; DIGITAL &gt; BBS).</p>";
+    "<p>BBS not started: open it on the radio (MENU &gt; PACKET &gt; BBS).</p>";
 
 /* the receive audio: the radio task writes (web_audio_sample), the Wi-Fi
  * task reads behind it, each listener at its own place. audio[] is the
@@ -1529,14 +1529,14 @@ static void serve_panel(struct conn *c, const char *path, const char *q, int pos
     }
     if (post && !strcmp(path, "/panel/open") && param(q, "n", v, sizeof v)) {
         const char *name;
-        int digi;
+        int sub;
         enum page p = P_NONE;
 
         n = (int)parse_number(v, 10, &ok);
         if (ok && n >= 0 && n < 1000 && (name = menu_nav_open_name(n)))
-            p = menu_nav_find(name, &digi);
+            p = menu_nav_find(name, &sub);
         if (p != P_NONE)
-            menu_ui_ask(p, digi);
+            menu_ui_ask(p, sub);
         reply_short(c, p != P_NONE ? "204 No Content" : "400 Bad Request");
         return;
     }

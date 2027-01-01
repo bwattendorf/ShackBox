@@ -1,4 +1,4 @@
-/* The BBS page (bbs_ui.c), MENU > DIGITAL > BBS. Opening it the first
+/* The BBS page (bbs_ui.c), MENU > PACKET > BBS. Opening it the first
  * time starts the BBS's monitor and mailbox (bbs.h); nothing before that.
  * Transmit is locked: the BBS's ON switch is greyed, "TX locked (bench
  * check first)". The title's line shows the view on the left; under it
@@ -22,5 +22,6 @@ void bbs_ui_update(void);               /* often, while the page is open */
 void bbs_ui_closed(void);               /* the page's @root deleted (the monitor goes on) */
 void bbs_ui_dial(int steps);            /* MULTI turned */
 void bbs_ui_push(void);                 /* MULTI pushed: the message picked opened */
+void bbs_ui_setup(void);                /* the page, just built, on its SET view (SET > App Settings) */
 
 #endif

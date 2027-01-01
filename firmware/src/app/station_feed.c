@@ -233,7 +233,7 @@ static void contacts(struct bbs_jw *w)
     bbs_jw_raw(w, "]");
 }
 
-/* the contest, while MENU > DIGITAL > CONTEST is open on the radio (its
+/* the contest, while MENU > FIELD > CONTEST is open on the radio (its
  * book and the engine's log are in memory only then) */
 static void contest(struct bbs_jw *w)
 {

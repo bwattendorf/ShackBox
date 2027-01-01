@@ -1,4 +1,4 @@
-/* ROUTE.BIN: MENU > DIGITAL > ROUTE, ShackBox's page (route_ui.c) as a
+/* ROUTE.BIN: MENU > MAPS > ROUTE, ShackBox's page (route_ui.c) as a
  * card app on the kit's page (apps/kit/kit_page.h, docs/APP_PLATFORM.md):
  * the repeaters along your route (ROUTE.GPX or ROUTE.TXT in
  * \SHACKBOX\CONFIG), in travel order, from your own repeater list

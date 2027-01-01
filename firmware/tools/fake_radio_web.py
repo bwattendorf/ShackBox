@@ -36,7 +36,7 @@ class H(BaseHTTPRequestHandler):
         if p == '/': return self.a(200, page, 'text/html; charset=utf-8')
         if p == '/posts': return self.a(200, json.dumps(posts).encode())
         if p == '/panel.json': return self.a(200, json.dumps(st).encode())
-        if p == '/panel/pages': return self.a(200, '\n'.join('SET,FUNCTION,DISPLAY,CONNECTORS,WIFI,SD CARD,TIME,DV SET,DV GW,NET VOICE,FT8,WSPR,APRS,HAMCLOCK,SAT,POTA,SCANNER,MEMORY,METER,GPS,KEYER,VOICE TX,RECORD,THEME,BATTERY,SPEECH,CALL HISTORY,WINLINK,BBS,PSK,RTTY,DIGITAL 1,DIGITAL 2,DIGITAL 3'.split(',')).encode())
+        if p == '/panel/pages': return self.a(200, '\n'.join('SET,FUNCTION,DISPLAY,CONNECTORS,WIFI,SD CARD,TIME,DV SET,DV GW,NET VOICE,FT8,WSPR,APRS,HAMCLOCK,SAT,POTA,SCANNER,MEMORY,METER,GPS,KEYER,VOICE TX,RECORD,THEME,BATTERY,SPEECH,CALL HISTORY,WINLINK,BBS,PSK,RTTY,MENU DV,MENU DIGITAL,MENU FIELD'.split(',')).encode())
         try:
             if p == '/screen':
                 if 's=0&t=0' in self.path or sent[0]: time.sleep(1); return self.a(204)

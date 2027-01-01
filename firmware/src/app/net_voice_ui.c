@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > NET VOICE: see net_voice_ui.h. A front door over
+/* MENU > DV > NET VOICE: see net_voice_ui.h. A front door over
  * app/hotspot.c and app/nt.c; it adds no network, opens no socket, and has
  * no transmit key. */
 #include "net_voice_ui.h"
@@ -305,6 +305,25 @@ void net_voice_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
     hotspot_open();                     /* the link's task, as DV GW's page: without it no link and no address */
     cfg_file_read(SDF_NETVOICE, p.buf, sizeof p.buf);    /* FAVORITES, async */
+}
+
+void net_voice_ui_setup(int echolink)
+{
+    if (!p.root)
+        return;
+    cfg_file_cancel();                  /* as on_net: the card's file is the view's now */
+    if (echolink) {
+        el_ui_open(p.root, p.top);
+        el_ui_setup();
+    } else {
+        as_ui_open(p.root, p.top);
+        as_ui_setup();
+    }
+}
+
+int net_voice_ui_in_setup(void)
+{
+    return as_ui_in_setup() || el_ui_in_setup();
 }
 
 /* ---- update ---- */

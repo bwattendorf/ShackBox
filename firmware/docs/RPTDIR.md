@@ -1,4 +1,4 @@
-# Repeater directory (MENU 2 > DIGITAL > RPT DIR)
+# Repeater directory (MENU > DV > RPT DIR)
 
 The repeaters nearest the radio, from **your own list** on the card,
 nearest first. Receive only: nothing on this page transmits.

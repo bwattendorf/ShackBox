@@ -1,4 +1,4 @@
-/* WINLINK.BIN: MENU > DIGITAL > WINLINK, ShackBox's page (wl_ui.c) as a card
+/* WINLINK.BIN: MENU > PACKET > WINLINK, ShackBox's page (wl_ui.c) as a card
  * app on the kit's page (apps/kit/kit_page.h, docs/APP_PLATFORM.md): the
  * mail in \SHACKBOX\WINLINK and a session by Wi-Fi (kit_wifi.h) or over
  * ARDOP (app/ardop.h).

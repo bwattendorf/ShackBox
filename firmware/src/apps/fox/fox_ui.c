@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > FOX: see fox_ui.h. Receive only. No floats (the LVGL
+/* MENU > FIELD > FOX: see fox_ui.h. Receive only. No floats (the LVGL
  * task): the sums are fox_log.c's integers. */
 #include <string.h>
 #include "FreeRTOS.h"

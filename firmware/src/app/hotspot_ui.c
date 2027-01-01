@@ -1,4 +1,4 @@
-/* MENU > HOTSPOT: see hotspot_ui.h. It reads hotspot_status() and asks
+/* MENU > DV > DV GW: see hotspot_ui.h. It reads hotspot_status() and asks
  * hotspot.c for changes; it sends nothing itself and has no transmit key. */
 #include <string.h>
 #include "FreeRTOS.h"
@@ -1428,6 +1428,17 @@ void hotspot_ui_closed(void)
     hs_save_ui_closed();
     list_free();                        /* the directory's memory back (the page's objects go with it) */
     memset(&p, 0, sizeof p);
+}
+
+void hotspot_ui_setup(void)
+{
+    if (p.root && !p.set_panel)
+        on_setup(0);
+}
+
+int hotspot_ui_in_setup(void)
+{
+    return p.set_panel != 0;
 }
 
 int hotspot_ui_back(void)

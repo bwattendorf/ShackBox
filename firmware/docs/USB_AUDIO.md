@@ -184,7 +184,7 @@ None of this has run on the radio. To check, with USB Audio ON:
 6. **Turning it on and off** from the menu: the console comes back by
    itself, the radio stays up; with the PC streaming, too.
 
-## Transmitting the PC's sound (MENU > DIGITAL > PC TX)
+## Transmitting the PC's sound (MENU > PACKET > PC TX)
 
 The other way, the PC's sound on the air, goes through the radio's own
 USB sound card (the PCM2901 codec, the SHARC's transmit source 3), not

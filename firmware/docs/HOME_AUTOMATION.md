@@ -1,4 +1,4 @@
-# DTMF home automation (MENU > DIGITAL > HOME)
+# DTMF home automation (MENU > TOOLS > HOME)
 
 You key DTMF digits on your handheld. The IC-705 hears them on its
 receiver, decodes them and looks the code up in `\SHACKBOX\CONFIG\HOME.CSV` on the
@@ -43,7 +43,7 @@ repeaters, but the rules are yours to check, for your country and band.
    speaker (before the volume knob). FM is the usual mode.
 3. **`\SHACKBOX\CONFIG\HOME.CSV` on the card**, with a `#pin` line (see below)
    (on a card from before, `\IC-705\HOME.CSV`: the radio moves it there once, at the first start, and leaves the old one as `HOME.OLD`; `docs/SD_LAYOUT.md`).
-4. **MENU > DIGITAL > HOME**, then **ON**. ON is not kept: after a restart
+4. **MENU > TOOLS > HOME**, then **ON**. ON is not kept: after a restart
    the feature is OFF until you turn it on again.
 
 Then key `*`, the PIN, the code and `#` on the handheld, for example
@@ -63,7 +63,7 @@ without a digit drops an entry that has not ended.
 | **ON/OFF** | listen, or stop. The audio feed and the decoder run only while ON. |
 | **TEST** | send the picked code's action now, without DTMF, to check the network side at the bench. TEST works while OFF too. |
 | **RELOAD** | read HOME.CSV again after you change it |
-| return | back to the DIGITAL list. Listening goes on with the page closed. |
+| return | back to where it was opened from. Listening goes on with the page closed. |
 
 Results: `HTTP 200 OK` (any 2xx is OK), `HTTP 404` and so on,
 `MQTT published` (the broker accepted the connection; at QoS 0 nothing

@@ -1,4 +1,4 @@
-/* The RTTY receive page (rtty_ui.c), for MENU's DIGITAL list. While it is
+/* The RTTY receive page (rtty_ui.c), a tile of MENU > DIGITAL. While it is
  * open the radio decodes RTTY (ITA2, FSK) from the receive audio
  * (dig_rx.h) and the text runs along under a waterfall of 0 to 3 kHz with
  * the mark (amber) and space (cyan) tones marked. A touch on the waterfall

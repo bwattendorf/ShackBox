@@ -87,7 +87,7 @@ card's own place:
 | Linux | `python3 sdk.py copy MYAPP /media/you/CARD` |
 
 Eject the card, put it back and start ShackBox. Set **Transmit to OFF**. Then
-MENU > DIGITAL > APPS, touch your app, and START. The page says "by" and your
+MENU > TOOLS > APPS, touch your app, and START. The page says "by" and your
 name, and "Not a ShackBox app". EXIT brings ShackBox back.
 
 If the radio does not come back, hold POWER to switch it off, and start again.
@@ -139,6 +139,7 @@ const struct app_def app_def = {
 | Make the page | `build()` in your `struct kit_page` | `kit_page.h` |
 | Show what changed | `update()`, called many times a second | `kit_page.h` |
 | The dials | `main_dial()`, `multi()`, `push()` | `kit_page.h` |
+| Open on your own settings view (`app NAME view=setup`) | `setup()`, `in_setup()` | `kit_page.h` |
 | A box, a text, a key | `ui_box`, `ui_text`, `ui_tile_style` | `theme.h` |
 | Frequency, mode, S-meter | `kit_rx_get`, `kit_rx_tune` | `kit_radio.h` |
 | Sound for a decoder (8, 12 or 16 kHz) | `kit_listen` | `kit_listen.h` |

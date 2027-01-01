@@ -1,6 +1,6 @@
 # NET VOICE
 
-**MENU > DIGITAL > NET VOICE** (`app/net_voice_ui.c`, core
+**MENU > DV > NET VOICE** (`app/net_voice_ui.c`, core
 `app/net_voice.c`): one easy place on the radio to pick a voice network and
 a room, listen, and see who is talking. It is a front door over ShackBox's
 own engines; it adds no network of its own.

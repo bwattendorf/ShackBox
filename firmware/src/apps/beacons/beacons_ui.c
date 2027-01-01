@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > BEACONS: see beacons_ui.h. Receive only. No doubles
+/* MENU > MAPS > BEACONS: see beacons_ui.h. Receive only. No doubles
  * here (the LVGL task); the schedule and great-circle geometry are the
  * library's integers (shackbox_ncdxf.h). */
 #include <string.h>

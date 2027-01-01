@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > MORSE's sound and keys (morse_play.c, docs/MORSE.md):
+/* MENU > CW > MORSE's sound and keys (morse_play.c, docs/MORSE.md):
  * the Morse trainer's side tone on the SPEAKER, and the paddle and touch
  * keys read for it. NEVER TRANSMITS.
  *

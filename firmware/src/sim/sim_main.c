@@ -64,6 +64,7 @@
 #include "scanner_file.h"
 #include "memory.h"
 #include "menu_ui.h"
+#include "app_tiles.h"
 #include "mpad.h"
 #include "filpreset.h"
 #include "passband.h"
@@ -200,7 +201,7 @@ static void card_poll(void)
     settings_poll();
     ids_poll();
     stn_card_poll();                    /* the station look-up every page asks (stn_card.h) */
-    cp_card_poll();                     /* CODEPLUG.BIN, and MENU > DIGITAL > CODE PLUG's lists, as main.c */
+    cp_card_poll();                     /* CODEPLUG.BIN, and MENU > DV > CODE PLUG's lists, as main.c */
     cp_call_poll();
     cp_list_poll();
     cp_tune_open();
@@ -584,7 +585,7 @@ int sim_command(char *line)
         sim_cp_texts(argc == 2 ? argv[1] : 0);
         return 0;
     }
-    if (same_text(argv[0], "tuner") && argc == 2) {   /* tuner NAME: MENU > DIGITAL > TUNER so, from made-up readings */
+    if (same_text(argv[0], "tuner") && argc == 2) {   /* tuner NAME: MENU > TOOLS > TUNER so, from made-up readings */
         static const struct {
             const char *name;
             int state, why;
@@ -830,13 +831,31 @@ int sim_command(char *line)
         }
         return 0;
     }
+    /* "appback FILE PAGE": as the radio starts after app FILE has ended,
+     * started from PAGE (a `ui open` name): main.c's way back */
+    if (same_text(argv[0], "appback") && argc >= 3) {
+        const struct app_tile *t = app_tile_at(app_tile_of(argv[1]));
+        char name[48] = "";
+        enum page from;
+        int n = 0, sub;
+
+        for (int i = 2; i < argc && n < (int)sizeof name - 1; i++)
+            n += snprintf(name + n, sizeof name - n, "%s%s", i > 2 ? " " : "", argv[i]);
+        if (!t || (from = menu_nav_find(name, &sub)) == P_NONE)
+            goto usage;
+        /* the page in the hand-over, as the app's page puts it there (app_go.c) */
+        menu_ui_back_from_app(app_tile_from(t->page, from), argv[1]);
+        sim_step();
+        return 0;
+    }
     if (same_text(argv[0], "nav") && argc == 1) {
         for (int i = 0; menu_nav_open_name(i); i++) {
-            int digi;
-            enum page p = menu_nav_find(menu_nav_open_name(i), &digi);
+            int sub, back_sub;
+            enum page p = menu_nav_find(menu_nav_open_name(i), &sub);
+            enum page back = menu_nav_back_at(p, &back_sub);
 
-            fprintf(stderr, "nav name %s|%s|%s\n", menu_nav_open_name(i), menu_nav_name(p),
-                    menu_nav_name(menu_nav_back(p)));
+            fprintf(stderr, "nav name %s|%s|%s\n", menu_nav_open_name(i), menu_nav_name_at(p, sub),
+                    menu_nav_name_at(back, back_sub));
         }
         for (int p = P_NONE + 1; p < P_N; p++)
             fprintf(stderr, "nav page %s\n", menu_nav_name((enum page)p));

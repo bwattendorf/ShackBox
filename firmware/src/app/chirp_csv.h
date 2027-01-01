@@ -1,4 +1,4 @@
-/* CHIRP's generic CSV both ways, for MENU > MEMORY's IMPORT and EXPORT
+/* CHIRP's generic CSV both ways, for MENU > RADIO > MEMORY's IMPORT and EXPORT
  * (chirp_file.c does the card; docs/CHIRP.md). No card access and no
  * radio here, so the host tests run it (tests/test_chirp_csv.c).
  *

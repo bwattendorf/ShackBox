@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > DR: see dr_ui.h */
+/* MENU > DV > DR: see dr_ui.h */
 #include <stdint.h>
 #include "FreeRTOS.h"
 #include "task.h"
@@ -76,7 +76,7 @@ static lv_obj_t *label(int x, int y, const lv_font_t *font, uint32_t colour, con
     return l;
 }
 
-/* the three fields as saved (MENU > CS), 8 characters each */
+/* the three fields as saved (MENU > DV > CS), 8 characters each */
 static void saved(char ur[9], char r1[9], char r2[9])
 {
     char u[9], a[9], b[9];
@@ -87,7 +87,7 @@ static void saved(char ur[9], char r1[9], char r2[9])
     dr_fields(u, a, b, ur, r1, r2);
 }
 
-/* a route from the library into MENU > CS's fields; DIRECT as not set */
+/* a route from the library into MENU > DV > CS's fields; DIRECT as not set */
 static void keep(const char ur[9], const char r1[9], const char r2[9])
 {
     cs_save(DV_CS_UR, ur);

@@ -27,6 +27,7 @@ static struct {
     lv_obj_t *root, *box;
     int top;
     uint8_t view, built, leave, drawn;
+    uint8_t to_setup;                   /* SETUP as soon as the file is read (as_ui_setup) */
     lv_obj_t *status, *line, *msg, *row[ROWS], *row_t[ROWS], *k_end, *node, *pass, *k_on, *k_off;
 } p;
 static struct as_cfg cfg;               /* the page's copy */
@@ -275,6 +276,17 @@ int as_ui_is_open(void)
     return p.view != V_NONE;
 }
 
+void as_ui_setup(void)
+{
+    if (p.view == V_MAIN)
+        p.to_setup = 1;
+}
+
+int as_ui_in_setup(void)
+{
+    return p.to_setup || p.view == V_SETUP;
+}
+
 static void leave(void)
 {
     if (p.box)
@@ -407,6 +419,10 @@ void as_ui_update(void)
     }
     if (!p.built)
         build(p.view);
+    if (p.to_setup && loaded) {         /* what SETUP shows is read now */
+        p.to_setup = 0;
+        build(V_SETUP);
+    }
     as_run_status(&s);
     s.rx_frames = s.tx_frames = s.lost = 0;     /* not shown */
     if (p.drawn && !memcmp(&s, &was, sizeof s))

@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > SELCAL (selcal_ui.c): aircraft SELCAL (selective
+/* MENU > LISTEN > SELCAL (selcal_ui.c): aircraft SELCAL (selective
  * calling) alert, receive only (docs/MANUAL.md). The page opens the main
  * receiver's audio and runs the decoder (selcal_rx.h); it keeps the
  * receiver where ShackBox left it (tune with MAIN to the aeronautical

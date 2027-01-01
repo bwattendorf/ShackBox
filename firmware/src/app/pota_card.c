@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > POTA and the card: see pota_card.h */
+/* MENU > FIELD > POTA and the card: see pota_card.h */
 #define LOG_TAG "pota"
 #include "FreeRTOS.h"
 #include "task.h"

@@ -4,7 +4,7 @@
  * The GUI task (wl_ui.c) asks; the remote task, the card's owner, does it
  * at its turns (wl_poll, from main.c's card_poll): the library is used by
  * the remote task alone. Its memory (the list of the messages, about
- * 22 KB, and one job's) comes from the heap while MENU > DIGITAL >
+ * 22 KB, and one job's) comes from the heap while MENU > PACKET >
  * WINLINK is open and goes back when it closes.
  *
  * Routes to a gateway, the operator's choice on the page:

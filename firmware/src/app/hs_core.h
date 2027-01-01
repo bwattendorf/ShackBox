@@ -74,7 +74,7 @@ void hs_net_proven(int net, int way, int ok);
 
 /* what the operator set (settings), as the core takes it */
 struct hs_cfg {
-    uint8_t on;                         /* the hotspot on (MENU > DV GW) */
+    uint8_t on;                         /* the hotspot on (MENU > DV > DV GW) */
     uint8_t rf_modes;                   /* HSM_BIT()s the hotspot answers on RF */
     uint8_t net;                        /* HSN_* */
     uint8_t relay;                      /* 1: RF calls go to the network */

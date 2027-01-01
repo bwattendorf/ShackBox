@@ -1,4 +1,4 @@
-# MENU > DIGITAL > WEATHER: the forecast and space weather
+# MENU > MAPS > WEATHER: the forecast and space weather
 
 The local forecast, alerts, the conditions now and the space weather (solar
 flux, Kp, A, the NOAA R/S/G scales), drawn from shackbox-modes' weather data
@@ -23,7 +23,7 @@ radio.
 
 ## The page
 
-MENU 2 > DIGITAL > page 3 (Maps and field) > **WEATHER** (`ui open WEATHER`),
+MENU > MAPS > **WEATHER** (`ui open WEATHER`),
 and a **WX** shortcut tile on the FUNCTION popup (`app/radio_ui.c`, the F_WX
 tile) that opens the page from the main screen.
 
@@ -45,7 +45,7 @@ tile) that opens the page from the main screen.
   and GPS time).
 - **TEMP**, **WIND**, **PRESS**, **DIST** switch that unit (F/C, mph/km/h,
   inHg/hPa, mi/km), kept in the settings at once. The return key and EXIT
-  go back to DIGITAL.
+  go back to where it was opened from.
 
 ## The file and the setting
 

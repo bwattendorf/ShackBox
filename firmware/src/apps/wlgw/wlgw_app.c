@@ -1,4 +1,4 @@
-/* WLGW.BIN: MENU > DIGITAL > WL GATEWAYS, ShackBox's page (wlgw_ui.c) as a
+/* WLGW.BIN: MENU > PACKET > WL GW, ShackBox's page (wlgw_ui.c) as a
  * card app on the kit's page (apps/kit/kit_page.h, docs/APP_PLATFORM.md): the
  * Winlink gateways nearest, from the web over the kit's Wi-Fi or a file on
  * the card. A row tunes the receiver, and ShackBox comes back there.
@@ -22,6 +22,9 @@ static const struct kit_page page = {
     .build = wlgw_ui_build,
     .update = wlgw_ui_update,
     .closed = wlgw_ui_closed,
+    .back = wlgw_ui_back,
+    .setup = wlgw_ui_setup,             /* SET > App Settings > WL GW */
+    .in_setup = wlgw_ui_in_setup,
 };
 
 /* the list out of a Winlink message: WINLINK.BIN's (its LIST key), where the
@@ -57,6 +60,7 @@ const struct app_def app_def = {
     .switching_off = kit_wifi_off,
     .card_busy = busy,
     .keep_tune = 1,
+    .page_name = wlgw_ui_page_name,
     .shell = &kit_page_shell,
     .page = &page,
     .station = &kit_station,            /* the station page, from a call touched */

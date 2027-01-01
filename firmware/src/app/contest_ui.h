@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > CONTEST (contest_ui.c): a contest log on the radio,
+/* MENU > FIELD > CONTEST (contest_ui.c): a contest log on the radio,
  * ARRL Field Day first. Logging only: nothing on this page keys, tunes or
  * sends anything (no CW or voice keyer: a later item, as is Field Day's
  * networked logging).
@@ -31,7 +31,7 @@
  *
  * Every contact is appended to the card as it is logged (contest_card.h)
  * and read back when the page opens: the log survives a restart. The
- * return key and EXIT go back to the DIGITAL list. */
+ * return key and EXIT go back to where it was opened from. */
 #ifndef CONTEST_UI_H
 #define CONTEST_UI_H
 

@@ -1,4 +1,4 @@
-/* DIGITAL > MESHCORE: see mesh_ui.h */
+/* PACKET > MESHCORE: see mesh_ui.h */
 #include "FreeRTOS.h"
 #include "task.h"
 #include "cfg_file.h"
@@ -319,6 +319,19 @@ int meshcore_ui_back(void)
     }
     u.dirty = 1;
     return 1;
+}
+
+void meshcore_ui_setup(void)
+{
+    if (!u.built)
+        return;
+    u.view = V_SETUP;
+    u.dirty = 1;
+}
+
+int meshcore_ui_in_setup(void)
+{
+    return u.built && u.view == V_SETUP;
 }
 
 static void on_return(lv_event_t *e)

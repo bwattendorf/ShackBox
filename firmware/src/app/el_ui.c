@@ -32,6 +32,7 @@ static struct {
     lv_obj_t *root, *box;
     int top;
     uint8_t view, built, leave, drawn;
+    uint8_t to_setup;                   /* SETUP as soon as the file is read (el_ui_setup) */
     lv_obj_t *status, *line, *text, *row[ROWS], *row_t[ROWS], *k_more, *k_end;
     lv_obj_t *call, *name, *place, *pass, *k_on, *k_off;
     int first;                          /* the first station shown: those found, then the favorites */
@@ -338,6 +339,17 @@ int el_ui_is_open(void)
     return p.view != V_NONE;
 }
 
+void el_ui_setup(void)
+{
+    if (p.view == V_MAIN)
+        p.to_setup = 1;
+}
+
+int el_ui_in_setup(void)
+{
+    return p.to_setup || p.view == V_SETUP;
+}
+
 static void leave(void)
 {
     if (p.box)
@@ -487,6 +499,10 @@ void el_ui_update(void)
     }
     if (!p.built)
         build(p.view);
+    if (p.to_setup && loaded) {         /* what SETUP shows is read now */
+        p.to_setup = 0;
+        build(V_SETUP);
+    }
     el_run_status(&s);
     s.heard = s.sent = s.lost = 0;      /* not shown */
     if (p.drawn && !memcmp(&s, &was, sizeof s))

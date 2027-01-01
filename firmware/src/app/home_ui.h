@@ -1,4 +1,4 @@
-/* The HOME page (home_ui.c), MENU > DIGITAL > HOME: DTMF codes heard on
+/* The HOME page (home_ui.c), MENU > TOOLS > HOME: DTMF codes heard on
  * the receive audio set off home-automation actions over Wi-Fi (home.h).
  *
  * The state (OFF; ON listening; ON but not on HOME.CSV's #freq; LOCKED

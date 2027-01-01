@@ -1,4 +1,4 @@
-/* emg.c: MENU > DIGITAL > EMERGENCY's logic. The quick presses of
+/* emg.c: MENU > FIELD > EMERGENCY's logic. The quick presses of
  * SET > Function > Emergency Key (OFF unless set; holds never count; too
  * slow, too few or too spread out: nothing), the confirm screen (CANCEL
  * unless CONFIRM after its first second; closed by itself after 10 s),

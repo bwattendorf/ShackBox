@@ -35,7 +35,7 @@ int kit_ui_cmd(int argc, char **argv)
             n += format(name + n, (int)sizeof name - n, "%s%s", i > 1 ? " " : "", argv[i]);
         if (!app_def.ui_open) {
             if (!name[0])
-                say("MENU 1 (none here: %s is a card app with no views; EXIT goes back to ShackBox)\n",
+                say("MENU (none here: %s is a card app with no views; EXIT goes back to ShackBox)\n",
                     app_name());
             else
                 say("unknown page: %s is a card app with no views (EXIT goes back to ShackBox)\n", app_name());

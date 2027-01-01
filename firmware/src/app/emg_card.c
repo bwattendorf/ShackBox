@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > EMERGENCY's card side: see emg_card.h. Never transmits. */
+/* MENU > FIELD > EMERGENCY's card side: see emg_card.h. Never transmits. */
 #undef LOG_TAG
 #define LOG_TAG "emerg"
 #include "FreeRTOS.h"

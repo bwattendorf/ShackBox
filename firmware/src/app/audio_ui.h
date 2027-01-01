@@ -1,4 +1,4 @@
-/* The AUDIO page (audio_ui.c), MENU > AUDIO: an audio scope of the
+/* The AUDIO page (audio_ui.c), MENU > RADIO > AUDIO: an audio scope of the
  * receive audio, as stock's.
  *
  *   USB                       AUDIO

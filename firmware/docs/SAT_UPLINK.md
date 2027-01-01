@@ -1,4 +1,4 @@
-# The satellite uplink (UPLINK on MENU > DIGITAL > SAT, #27)
+# The satellite uplink (UPLINK on MENU > FIELD > SAT, #27)
 
 **Status: built and computer-tested, LOCKED. It has never been on a dummy
 load or on the air.** `KIT_UPLINK_BENCHED` (src/apps/kit/kit_uplink.h) is 0

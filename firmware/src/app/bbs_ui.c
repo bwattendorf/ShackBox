@@ -759,6 +759,12 @@ void bbs_ui_update(void)
         draw_read();
 }
 
+void bbs_ui_setup(void)
+{
+    if (a.root && M)
+        set_view(V_SET);
+}
+
 void bbs_ui_dial(int steps)
 {
     int r;

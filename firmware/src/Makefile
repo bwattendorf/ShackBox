@@ -244,7 +244,7 @@ $(eval $(call image,BOOT.BIN,$(call objs,$(BOOT_SRC)),$(BOOT_LINK),$(BOOT_LOAD),
 APP_SRC += app/dtmf_tx.c app/vmem_send.c
 # the PC's sound on the air (app/usb_tx.h): the PC carrier, its page
 APP_SRC += app/usb_tx.c app/usb_tx_ui.c
-# the apps on the card (app/apps.h, docs/APPS.md): MENU > DIGITAL > APPS, the way back
+# the apps on the card (app/apps.h, docs/APPS.md): MENU > TOOLS > APPS, the way back
 APP_SRC += apps/kit/kit_radio.c         # the pages' parts shared with the apps (dig_ui.c)
 $(OUT)/obj/app/dig_ui.o $(OUT)/obj/app/js8_ui.o: CFLAGS += -Iapps/kit
 APP_SRC += app/apps.c app/apps_ui.c app/app_cmd.c
@@ -330,7 +330,7 @@ JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c apps/kit/kit_qso.c app/js8_dict
 # 12 kHz through the library's converter, on a task of its own. Receive
 # only, so no --app-tx: nothing in them asks for a transmission
 # (tools/test_tx_paths.py; tests/test_cwskim.c and the others link
-# tx_guard and see no request). Started from MENU 2 > DIGITAL > APPS (the
+# tx_guard and see no request). Started from MENU > TOOLS > APPS (the
 # card's app list): no tile, nothing in APP.BIN.
 RXKIT_SRC := apps/rxkit/rx_feed.c apps/rxkit/rx_ui.c
 # (apps/kit/kit_scan.c: the channels of ACARS, NAVTEX and ALE scanned)
@@ -632,7 +632,7 @@ $(OUT)/obj/$(PORT)/port.o: CFLAGS += -mfloat-abi=softfp -mfpu=vfpv3-d16
 # (tests/voc_bench_pc.c). Their tasks call portTASK_USES_FLOATING_POINT().
 FPU_CFLAGS := -mfloat-abi=softfp -mfpu=neon -ffp-contract=off -fsingle-precision-constant -Ivocoder
 $(patsubst %,$(OUT)/obj/%.o,$(basename $(VOCODER) $(MODES) $(filter modes/%,$(FDV_SRC))) app/voc_cmd app/refcal app/psk_dec app/hs_xcode app/hs_fm app/hs_fm_out): CFLAGS += $(FPU_CFLAGS) -Imodes
-# The satellite orbits (MENU > DIGITAL > SAT) in double on the VFP, called
+# The satellite orbits (MENU > FIELD > SAT) in double on the VFP, called
 # only from the sat task (sat_trk.c), which calls portTASK_USES_FLOATING_POINT().
 # vfpv3-d16: the registers the port saves. Not FPU_CFLAGS: its
 # -fsingle-precision-constant would cut the constants to float.
@@ -1504,7 +1504,7 @@ export TEST_SRC_card_packs := $(LFONT_SRC) -fsanitize=address,undefined -fno-san
 # drawing calls, under the address checker (its tags read within them)
 export TEST_SRC_meter_draw := -Igui -Iui -I$(LVGL) -DLV_CONF_INCLUDE_SIMPLE -fsanitize=address,undefined \
     -fno-sanitize-recover=all
-# test_preset: MENU > DIGITAL > PRESETS' decisions on shackbox-modes' presets, its PC
+# test_preset: MENU > RADIO > PRESETS' decisions on shackbox-modes' presets, its PC
 # build when it has them, else the simulator's stand-in (sim/fake_presets.c)
 PRESET_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_preset_defaults_in' && echo $(SBX_MODES_HOST_LIB)))
 # test_layout_mem: ui/layout.c's parse from the counted heap only while a
@@ -1526,7 +1526,7 @@ export TEST_SRC_wifi_nets := -Iwifi -Ifs wifi/wifi_nets.c
 TESTS += menu_lay
 export TEST_SRC_menu_lay := $(LANG_SRC) app/menu_nav.c drivers/tx_guard.c
 export TEST_SRC_setup_wiz := $(LANG_SRC) app/menu_nav.c drivers/tx_guard.c
-# test_wx: MENU > DIGITAL > WEATHER's words on shackbox-modes' weather data, its PC
+# test_wx: MENU > MAPS > WEATHER's words on shackbox-modes' weather data, its PC
 # build when it has them, else the simulator's stand-in (sim/fake_weather.c)
 WX_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_wx_status' && echo $(SBX_MODES_HOST_LIB)))
 export TEST_SRC_wx := $(if $(WX_HOST_LIB),$(WX_HOST_LIB) -lpthread -ldl,sim/fake_weather.c -DWX_FAKE_LIB)
@@ -1619,13 +1619,13 @@ export TEST_SRC_qso_log := $(SBX_MODES_HOST_LIB) -lpthread -ldl
 # test says which
 EMG_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_emg_init' && echo $(SBX_MODES_HOST_LIB)))
 export TEST_SRC_emg := $(LANG_SRC) $(if $(EMG_HOST_LIB),$(EMG_HOST_LIB) -lpthread -ldl -DEMG_REAL_LIB,sim/fake_emg.c)
-# test_fd_net: MENU > DIGITAL > FIELD DAY on shackbox-modes' own fdnet with
+# test_fd_net: MENU > FIELD > FIELD DAY on shackbox-modes' own fdnet with
 # its log in lent memory (sbx_fdnet_work_*), its PC build, when that build
 # has them; else on the simulator's stand-in, sim/fake_fdnet.c (it says so)
 FDNET_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_fdnet_work_size' && echo $(SBX_MODES_HOST_LIB)))
 export TEST_SRC_fd_net := $(if $(FDNET_HOST_LIB),$(FDNET_HOST_LIB) -lpthread -ldl -DFDNET_REAL_LIB,-Iwifi sim/fake_fdnet.c)
 export TEST_SRC_fd_net_sim := -Iwifi sim/fake_fdnet.c
-# test_morse: MENU > DIGITAL > MORSE on shackbox-modes' own Morse trainer
+# test_morse: MENU > CW > MORSE on shackbox-modes' own Morse trainer
 # and side tone, its PC build, when that build has them; else on the
 # simulator's stand-in, sim/fake_morse.c, for the parts that do not
 # depend on it (it says so)

@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > PRESETS' decisions (preset.c) on shackbox-modes' list,
+/* MENU > RADIO > PRESETS' decisions (preset.c) on shackbox-modes' list,
  * its PC build when there is one (else the simulator's stand-in,
  * sim/fake_presets.c, and the checks only the library can pass are left
  * out): PRESETS.TXT cut into lines and numbered; each preset tuned on a
@@ -188,33 +188,31 @@ static void test_refused(void)
     transmit_untouched();
 }
 
-/* the page each opens: the mode's own page, DIGITAL's tile page with it;
- * MAIN and DV the radio's screen */
+/* the page each opens: the mode's own page; MAIN and DV the radio's screen */
 static void test_pages(void)
 {
     struct sbx_preset p = { 0 };
-    int digi;
 
     p.page = SBX_PRESET_PAGE_POTA;
-    CHECK_EQ(preset_page(&p, &digi), P_POTA);
-    CHECK_EQ(digi, menu_nav_digi_page(P_POTA));
+    CHECK_EQ(preset_page(&p), P_POTA);
     p.page = SBX_PRESET_PAGE_FT4;
-    CHECK_EQ(preset_page(&p, &digi), P_FT8);
-    CHECK_EQ(digi, 0);
+    CHECK_EQ(preset_page(&p), P_FT8);
     p.page = SBX_PRESET_PAGE_MAIN;
-    CHECK_EQ(preset_page(&p, &digi), P_NONE);
+    CHECK_EQ(preset_page(&p), P_NONE);
     p.page = SBX_PRESET_PAGE_DV;
-    CHECK_EQ(preset_page(&p, &digi), P_NONE);
+    CHECK_EQ(preset_page(&p), P_NONE);
     p.page = 99;
-    CHECK_EQ(preset_page(&p, &digi), P_NONE);
+    CHECK_EQ(preset_page(&p), P_NONE);
+    CHECK_EQ(preset_page(0), P_NONE);
     /* every page code names a page the menu has */
     for (int i = SBX_PRESET_PAGE_FT8; i <= SBX_PRESET_PAGE_CLOCK; i++) {
         enum page to;
 
         p.page = i;
-        to = preset_page(&p, &digi);
+        to = preset_page(&p);
         CHECK(to > P_NONE && to < P_N);
         CHECK(menu_nav_name(to)[0] != '?');
+        CHECK(menu_nav_tp(to) < 0);             /* a page of its own, no folder: its EXIT comes back to PRESETS */
     }
 }
 

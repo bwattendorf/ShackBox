@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > DR (dr_ui.c): D-STAR's DR mode, as stock's DR screen.
+/* MENU > DV > DR (dr_ui.c): D-STAR's DR mode, as stock's DR screen.
  *
  *   FROM  N0RPT  B  Club 2m  145.250  -0.6 MHz            (what R1 is now)
  *     DIRECT (simplex)
@@ -9,12 +9,12 @@
  *   RX  K1ABC  via N0RPT  B   145.250   (the last D-STAR call heard)
  *   TX: Transmit OFF (SET > Function > Transmit)
  *
- * FROM: DIRECT or a DV repeater of RPT.CSV (MENU > DV MEMORY's file,
+ * FROM: DIRECT or a DV repeater of RPT.CSV (MENU > DV > DV MEMORY's file,
  * rpt_file.h), nearest first with a GPS fix; a touch or MULTI picks a row, USE takes it: R1/R2 set, UR to CQCQCQ, the receiver
  * tuned to its output in DV. TO: CQ (local CQ), GW CQ (gateway CQ to the
  * picked row's repeater), CALL (a station: typed, the last heard
  * offered), LINK (a reflector, typed "REF001C"), UNLINK, ECHO, INFO; each
- * built by the library (sbx_dstar_route) and saved as MENU > CS's fields.
+ * built by the library (sbx_dstar_route) and saved as MENU > DV > CS's fields.
  * Nothing on the page transmits: the mic's PTT does, through tx_guard,
  * and a repeater with an input offset is locked until its bench check (dr.h dr_tx_block):
  * the TX line says so. The view's buffer is lent from the heap while the

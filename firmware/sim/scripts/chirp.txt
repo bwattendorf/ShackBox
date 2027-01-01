@@ -1,4 +1,4 @@
-# MENU > MEMORY > CHIRP (docs/CHIRP.md): IMPORT of sim/card/SHACKBOX/CONFIG/CHIRP.CSV
+# MENU > RADIO > MEMORY > CHIRP (docs/CHIRP.md): IMPORT of sim/card/SHACKBOX/CONFIG/CHIRP.CSV
 # (made-up channels: tests/data/chirp/full.csv and two bad rows), its
 # confirm (counts, the refused rows and the receive-only channels by line),
 # the import (MEMORY.OLD and MEMEXT.OLD first, then MEMORY.CSV and
@@ -8,6 +8,8 @@
 #   src/build/sim/shackbox-sim sim/scripts/chirp.txt
 
 ui key MENU
+wait 300
+ui touch 50 90
 wait 300
 ui touch 50 180
 wait 300

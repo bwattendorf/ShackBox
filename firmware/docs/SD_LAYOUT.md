@@ -45,9 +45,9 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
                             WINLINK.TXT (Winlink's settings and your own API key, private),
                             WLGW.BIN (the Winlink gateway list; WLGW.TMP while a new one
                             is written; WLGW.JSN a list you copy here), new here
-                            PRESETS.TXT (MENU > DIGITAL > PRESETS' one-tap presets, yours,
+                            PRESETS.TXT (MENU > RADIO > PRESETS' one-tap presets, yours,
                             read only: docs/PRESETS.md), new here
-                            WEATHER.BIN (MENU > DIGITAL > WEATHER's cached forecast, the
+                            WEATHER.BIN (MENU > MAPS > WEATHER's cached forecast, the
                             library's record: docs/WEATHER.md), new here
                             LOOKUP.BIN (the station page's saved online answers, the
                             library's records, written after a LOOK UP), LOOKUP.TXT (your
@@ -199,9 +199,9 @@ radio never writes one while you edit the other:
 
 | Old | New | Written by the radio |
 |---|---|---|
-| `\IC-705\MEMORY.CSV` | `\SHACKBOX\CONFIG\MEMORY.CSV` | yes (MENU > MEMORY) |
+| `\IC-705\MEMORY.CSV` | `\SHACKBOX\CONFIG\MEMORY.CSV` | yes (MENU > RADIO > MEMORY) |
 | `\IC-705\MPAD.CSV` | `\SHACKBOX\CONFIG\MPAD.CSV` | yes (MPAD) |
-| `\IC-705\DTMF.CSV` | `\SHACKBOX\CONFIG\DTMF.CSV` | yes (MENU > DTMF) |
+| `\IC-705\DTMF.CSV` | `\SHACKBOX\CONFIG\DTMF.CSV` | yes (MENU > TOOLS > DTMF) |
 | `\IC-705\CALLLOG.BIN` | `\SHACKBOX\CONFIG\CALLLOG.BIN` | yes (the RX HISTORY) |
 | `\IC-705\CHIRP.CSV` | `\SHACKBOX\CONFIG\CHIRP.CSV` | yes (MEMORY's CHIRP EXPORT) |
 | `\IC-705\HOME.CSV` | `\SHACKBOX\CONFIG\HOME.CSV` | no |
@@ -284,7 +284,7 @@ These stay in `\IC-705`, read and written as before:
   `tools/ic705_update.py`, `release.py`, `shackbox_setup.py` put them
   there;
 - `\IC-705\APPS\` with the apps (`XARA.BIN` first): programs BOOT.BIN
-  starts in place of `APP.BIN` when MENU > DIGITAL > APPS asks for one,
+  starts in place of `APP.BIN` when MENU > TOOLS > APPS asks for one,
   read only (`docs/APPS.md`); BOOT.BIN finds them there as it finds
   `APP.BIN`; the folder is made at start if missing (above);
 - `SETTINGS.BIN`, `SETTINGS.BAK`, `SETBAK.BIN`; `EEPR705.BIN`,

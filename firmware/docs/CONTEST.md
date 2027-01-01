@@ -1,4 +1,4 @@
-# MENU > DIGITAL > CONTEST: Field Day and contest logging
+# MENU > FIELD > CONTEST: Field Day and contest logging
 
 A contest log on the radio: ARRL Field Day first, then four general
 contest kinds. It checks dupes as you type, keeps the score, QSO count and
@@ -10,7 +10,7 @@ C interface `src/include/shackbox_contest.h`).
 changes the mode: the band and mode are read from the radio, and
 `tools/test_tx_paths.py` checks that the page's sources name no transmit
 entry point, change no setting, and never tune. The CW keyer's memories
-are on MENU > DIGITAL > KEYER; a SEND key on the contest page keys the
+are on MENU > CW > CW MEM; a SEND key on the contest page keys the
 radio, so it is a bench-reviewed change (the plumbing that fills the
 keyer's macros from the log, `contest_keyctx`, is here already).
 
@@ -183,7 +183,7 @@ survive a restart, and NEW carries them into the next log.
 
 - CW and voice keyer memories sent from this page (the plumbing is here,
   `contest_keyctx`; a SEND key keys the radio, so it is a bench-reviewed
-  change). The keyer's memories are on MENU > DIGITAL > KEYER.
+  change). The keyer's memories are on MENU > CW > CW MEM.
 - A USB or Bluetooth keyboard.
 - Contests beyond the five kinds above (named contests with their own
   rules).

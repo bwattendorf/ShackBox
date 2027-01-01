@@ -5,7 +5,7 @@
  * One file a message, \IC-705\BBS\MSGnnnnn.TXT, nnnnn its number (00001 ..
  * 65535, five digits), plain text a PC can read and write:
  *
- *   # Open705 BBS message (MENU > DIGITAL > BBS)
+ *   # Open705 BBS message (MENU > PACKET > BBS)
  *   Number: 42
  *   From: W1AW
  *   To: N0CALL

@@ -1,4 +1,4 @@
-/* MENU > HOTSPOT: a receive-only D-STAR hotspot (hotspot.c). Linked over
+/* MENU > DV > DV GW: a receive-only D-STAR hotspot (hotspot.c). Linked over
  * Wi-Fi to a DExtra (XRF) reflector's module, the radio plays what the
  * reflector sends through its own D-STAR receive path (the AMBE vocoder,
  * drivers/call_rx.h's frames) and shows each call as an on-air D-STAR
@@ -21,7 +21,7 @@
  * hs_host). The link request carries
  * our callsign: SET > My Station's (settings ft8_call).
  *
- * One receiver: LINK is refused while Scout runs (MENU > DIGITAL > SCOUT,
+ * One receiver: LINK is refused while Scout runs (MENU > MAPS > SCOUT,
  * scout_run.h), and Scout does not start while LINK is on. */
 #ifndef HOTSPOT_H
 #define HOTSPOT_H

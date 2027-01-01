@@ -1,4 +1,4 @@
-/* The DMM page (dmm_ui.c), MENU > DIGITAL > DMM: a Bluetooth multimeter
+/* The DMM page (dmm_ui.c), MENU > TOOLS > DMM: a Bluetooth multimeter
  * read through a Wi-Fi bridge (dmm.h, docs/DMM.md). Receive only.
  *
  *                               DMM

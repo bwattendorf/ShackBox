@@ -40,6 +40,7 @@ static struct {
     lv_obj_t *status, *root, *note, *wait;
     TickType_t note_at, status_at;
     int open, ever;
+    int on_setup;                       /* started on the page's settings, and they are still shown */
     int counts;                         /* MAIN's, towards a detent */
     int back_was;                       /* kit_page_wlan_set: the page the way back had, + 1; 0 not asked */
 } u;
@@ -279,6 +280,14 @@ static void on_exit(void)
     app_kit_exit();
 }
 
+/* 1: ShackBox started the app on its settings (kit_page.h) */
+static int asked_setup(void)
+{
+    const char *v = kit_launch_arg("view");
+
+    return v && !strcmp(v, "setup");
+}
+
 static void build(void)
 {
     const struct kit_page *p = app_def.page;
@@ -302,6 +311,11 @@ static void build(void)
     u.open = u.ever = 1;
     p->build(u.root, KIT_PAGE_BAR, on_exit);
     tune_open();
+    u.on_setup = 0;
+    if (p->setup && asked_setup()) {    /* SET > App Settings: on its settings */
+        p->setup();
+        u.on_setup = p->in_setup && p->in_setup();
+    }
 }
 
 void kit_page_close(void)
@@ -449,6 +463,11 @@ static void pass(void)
     }
     if (radio_tx.on)
         tn.mine = 1;
+    if (u.on_setup && !app_def.page->in_setup()) {
+        u.on_setup = 0;                 /* its settings closed: back to the list they were opened from */
+        on_exit();
+        return;
+    }
     if (app_def.page->update)
         app_def.page->update();
 }

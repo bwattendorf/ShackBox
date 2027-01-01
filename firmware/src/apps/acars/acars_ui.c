@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > ACARS: see acars_ui.h. Receive only. */
+/* MENU > LISTEN > ACARS: see acars_ui.h. Receive only. */
 #include <string.h>
 #include "acars_msg.h"
 #include "acars_rx.h"

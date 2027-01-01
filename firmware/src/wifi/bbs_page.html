@@ -51,7 +51,7 @@ async function msg(n){
 async function tick(){
   try{
     const s=await get('/bbs.json');
-    if(!s.started){document.body.textContent='BBS not started: open it on the radio (MENU > DIGITAL > BBS).';return;}
+    if(!s.started){document.body.textContent='BBS not started: open it on the radio (MENU > PACKET > BBS).';return;}
     $('st').textContent=(s.listening?'monitor on, ':'monitor off, ')+s.frames+' frames';
     $('who').innerHTML=s.call?'BBS call <b>'+esc(s.call)+'</b>':
       '<span class="a">'+(s.call_state==-2?'My Call is not an AX.25 call':'Set My Call first (SET &gt; My Station)')+'</span>';

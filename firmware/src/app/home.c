@@ -24,7 +24,7 @@
 #define POLL_MS     20
 #define ACT_MS      8000                /* an action's exchange, at most */
 #define ACT_GRACE_MS 4000               /* ... and then this long for the Wi-Fi task to say so */
-#define WAIT_NET_MS 3000                /* the TCP client another's (MENU > DIGITAL > DMM's poll): waited for */
+#define WAIT_NET_MS 3000                /* the TCP client another's (MENU > TOOLS > DMM's poll): waited for */
 #define FREQ_TOL_HZ 1000
 #define KEEPALIVE_S 30
 #define TEXT_ROOM   (HOME_FILE_MAX + 512)  /* fat_load reads whole sectors; the NUL after */

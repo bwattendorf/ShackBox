@@ -1,4 +1,4 @@
-/* The PSK receive page (psk_ui.c), for MENU's DIGITAL list: PSK31 and
+/* The PSK receive page (psk_ui.c), a tile of MENU > DIGITAL: PSK31 and
  * PSK63 (BPSK, Varicode; psk_dec.c) from the receive audio (dig_rx.h). The
  * text runs along under a waterfall of 0 to 3 kHz with the carrier marked
  * (amber, where the AFC has it). A touch on the waterfall (snapped to the

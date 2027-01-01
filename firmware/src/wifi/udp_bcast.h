@@ -1,5 +1,5 @@
 /* One UDP socket for broadcasts on the local network (udp_bcast.c), for
- * MENU > DIGITAL > FIELD DAY's shared log (app/fd_net.h): every station in
+ * MENU > FIELD > FIELD DAY's shared log (app/fd_net.h): every station in
  * the tent hears every other's datagrams.
  *
  * Any task asks (udp_bcast_open, udp_bcast_send, udp_bcast_recv,

@@ -1,4 +1,4 @@
-/* chirp_file.c: MENU > MEMORY > CHIRP's IMPORT through shackbox-modes'
+/* chirp_file.c: MENU > RADIO > MEMORY > CHIRP's IMPORT through shackbox-modes'
  * CHIRP reader (shackbox_chirp.h) and EXPORT, on a FAT16 card image in RAM
  * (as test_memory.c): counts, the refused rows and the receive-only
  * channels by the file's line, nothing changed before the confirm, the

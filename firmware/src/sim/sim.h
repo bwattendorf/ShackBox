@@ -20,7 +20,7 @@ int sim_audio_on(void);                 /* some page wants the receive audio */
  * (fake_modes.c): SBX_DET_* (-1 none), the signal's Hz, RTTY's shift */
 void sim_detect(int code, int hz, int shift);
 /* a hidden transmitter where the radio is tuned now, at @lat, @lon
- * (degrees), for MENU > DIGITAL > FOX; @on 0: gone */
+ * (degrees), for MENU > FIELD > FOX; @on 0: gone */
 void sim_fox(int on, double lat, double lon);
 /* the squelch open only on @n frequencies (Hz, as tuned), for SCAN >
  * SCANNER; @n -1: open everywhere, as before (the script's "busy") */

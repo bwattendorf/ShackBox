@@ -139,7 +139,8 @@ when they open, so they use it as well.
     src/build/sim/shackbox-sim -l -c sim/lang/card -o OUT sim/lang/lang.txt
     ```
 
-    Its words show on the main screen, the MODE popup and MENU.
+    Its words show on the main screen, the MODE popup, MENU and MENU's
+    RADIO folder.
 
 **Left in English on purpose:**
 

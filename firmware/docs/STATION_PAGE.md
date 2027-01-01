@@ -22,7 +22,7 @@ All of these need the password's session, and refuse other web sites
 
 The feed has: the version, digital voice calls, calls made to you, decodes,
 CW or RTTY text, the last contacts, park spots (only while the radio's own
-POTA page is open), the contest (only while MENU > DIGITAL > CONTEST is
+POTA page is open), the contest (only while MENU > FIELD > CONTEST is
 open), each station with its NEEDED marks. Strings come from the air: the
 page writes them as text, never as HTML.
 

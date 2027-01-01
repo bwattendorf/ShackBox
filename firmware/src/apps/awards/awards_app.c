@@ -1,4 +1,4 @@
-/* AWARDS.BIN: MENU > DIGITAL > AWARDS, a card app on the kit's page
+/* AWARDS.BIN: MENU > TOOLS > AWARDS, a card app on the kit's page
  * (apps/kit/kit_page.h, docs/APP_PLATFORM.md). It reads the radio's own
  * ADIF logs off the card and shows DXCC, WAS, VUCC, POTA and SOTA progress
  * (worked and confirmed, by band and mode, and what is still needed), and

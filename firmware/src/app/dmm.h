@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > DMM's work (dmm.c): a Bluetooth multimeter read
+/* MENU > TOOLS > DMM's work (dmm.c): a Bluetooth multimeter read
  * through a bridge on the network (dmm_line.h), polled, its figures,
  * its alarm and its log. Receive only: nothing is sent on the air.
  *

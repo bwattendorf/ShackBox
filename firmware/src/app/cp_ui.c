@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > CODE PLUG: see cp_ui.h */
+/* MENU > DV > CODE PLUG: see cp_ui.h */
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"

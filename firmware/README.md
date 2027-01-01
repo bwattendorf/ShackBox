@@ -85,7 +85,7 @@ Open705 是 Icom IC-705 的开源替代固件，覆盖电台的全部可编程�
 
 | 项目 | 现状 |
 |---|---|
-| 发射 | FM 和数字模式可用，各波段均已在假负载上以小功率验证。SSB 和 AM 有 ALC（语音峰值在各波段都达到 RF POWER，AM 不会过调制），SSB 有 COMP 语音压缩（FUNCTION 中开关，COMP 表显示压缩量）；尚缺话筒增益校准和 TBW 设置（固定 300–2700 Hz）。CW 有电键和自动键（ELEC-KEY Iambic A/B、BUG-KEY、STRAIGHT，MENU > KEYER 设置），侧音，BK-IN 半插入（FUNCTION 中开关，MULTI 调延时）；暂无全插入（F-BK-IN）和电键存储。RTTY 仅在按住 PTT 时发出载波，暂无 FSK |
+| 发射 | FM 和数字模式可用，各波段均已在假负载上以小功率验证。SSB 和 AM 有 ALC（语音峰值在各波段都达到 RF POWER，AM 不会过调制），SSB 有 COMP 语音压缩（FUNCTION 中开关，COMP 表显示压缩量）；尚缺话筒增益校准和 TBW 设置（固定 300–2700 Hz）。CW 有电键和自动键（ELEC-KEY Iambic A/B、BUG-KEY、STRAIGHT，MENU > CW > KEY SET 设置），侧音，BK-IN 半插入（FUNCTION 中开关，MULTI 调延时）；暂无全插入（F-BK-IN）和电键存储。RTTY 仅在按住 PTT 时发出载波，暂无 FSK |
 | 蓝牙 | 不能配对新设备；原厂固件中配对过的耳机可直接使用 |
 | Wi-Fi | 网页端暂不能发射；没有 CI-V over LAN，RS-BA1 和 Icom 应用无法连接 |
 | CI-V、USB 音频 | 尚未实现；USB 目前只用于更新程序和命令行 |

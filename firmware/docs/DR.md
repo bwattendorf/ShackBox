@@ -1,4 +1,4 @@
-# D-STAR DR mode (MENU > DIGITAL > DR)
+# D-STAR DR mode (MENU > DV > DR)
 
 Stock's DR screen, as far as this radio can do it: pick where you call
 FROM (simplex, or a repeater near you) and who you call (TO), and the
@@ -25,13 +25,13 @@ nothing here has run on a radio yet.
   offers the last D-STAR caller heard), LINK (a reflector typed as
   `REF001C`), UNLINK, ECHO, INFO (the gateway commands in UR position 8).
   Every route is built by the library (shackbox-modes `sbx_dstar_route`)
-  and kept as MENU > CS's UR/R1/R2, so CS shows (and can change) it.
+  and kept as MENU > DV > CS's UR/R1/R2, so CS shows (and can change) it.
 - **RX**: the newest D-STAR call in the RX HISTORY and the repeater it
   came through.
 
 ## The list: `\SHACKBOX\CONFIG\RPT.CSV`
 
-The same file as MENU > DV MEMORY (docs/card.md has its columns): you
+The same file as MENU > DV > DV MEMORY (docs/card.md has its columns): you
 write it on a PC; no repeater database ships. Its DV repeaters are the
 FROM list, nearest first with a GPS fix, otherwise in the file's order;
 FM ones are left out. The page asks for the file again when it opens.
@@ -57,7 +57,7 @@ What changed:
 - a repeater **with an input offset is locked** until its bench check
   (`DR_DUP_TX_BENCHED`, app/dr.h; below, issue #264). A repeater not picked (or typed on MENU >
   CS and not in RPT.CSV) is refused with the fix: "TX: R1 not picked on
-  DR: pick it in DR's list (USE), or DIRECT" (#109 A7). One set on MENU > CS by hand is refused
+  DR: pick it in DR's list (USE), or DIRECT" (#109 A7). One set on MENU > DV > CS by hand is refused
   (its offset unknown), as is a route the library will not make a header
   of. Simplex calls go as before. The check is for the source that
   keys (radio.c passes it to `radio_tx_check`): the built-in hotspot's

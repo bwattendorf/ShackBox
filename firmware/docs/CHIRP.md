@@ -1,4 +1,4 @@
-# CHIRP CSV: MENU > MEMORY > CHIRP
+# CHIRP CSV: MENU > RADIO > MEMORY > CHIRP
 
 ShackBox reads and writes CHIRP's generic CSV file on the SD card, so a
 channel list made in CHIRP (or any spreadsheet that writes CHIRP's columns)
@@ -16,7 +16,7 @@ itself (the simulator and the host tests only).
 
 ## On the radio
 
-MENU > MEMORY has a CHIRP key. It opens a panel over the page:
+MENU > RADIO > MEMORY has a CHIRP key. It opens a panel over the page:
 
 - **IMPORT** reads `\SHACKBOX\CONFIG\CHIRP.CSV` through shackbox-modes'
   CHIRP reader (`crates/chirp`, `sbx_chirp_*`, docs/cloud/chirp-import.md)

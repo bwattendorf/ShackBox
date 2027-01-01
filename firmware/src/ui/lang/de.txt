@@ -197,8 +197,9 @@ MENU_FROM_THE_GPS_NOTHING=Aus dem GPS:\nhier nichts einzustellen
 MENU_QUICK_NOT_YET_IN=QUICK: in diesem Modus noch nicht
 MENU_QUICK_MENU=QUICK-MENÜ
 MENU_TIME_SET=ZEIT EINST.
-MENU_DIGITAL=DIGITAL
 MENU_DV_MODES=DV-MODI
+MENU_DV_SETTINGS=DV-EINSTELLUNGEN
+MENU_APP_SETTINGS=APP-EINSTELLUNGEN
 MENU_DV_MY_STATION=DV MEINE STATION
 MENU_AUTO_GPS=Auto (GPS)
 MENU_MANUAL=Manuell
@@ -228,7 +229,6 @@ MENU_SIDE_TONE_LEVEL=Mithörton-Lautstärke
 MENU_PADDLE_NORMAL=Normal
 MENU_PADDLE_REVERSE=Umgekehrt
 MENU_TILE_PICTURE=BILD
-MENU_TILE_DIGITAL=DIGITAL
 
 # src/app/menu_nav.c: SET's groups, DIGITAL's modes, TX Band Plan
 NAV_SET_TONE_CONTROL_TBW=Klangregelung/TBW
@@ -248,6 +248,8 @@ NAV_SET_BATTERY=Batterie
 NAV_SET_DV_MODES=DV-Modi
 NAV_SET_DV_MY_STATION=DV Meine Station
 NAV_SET_VOICE_MODES=Spracharten
+NAV_SET_KEYER_SET=Keyer-Einstellungen
+NAV_SET_APP_SETTINGS=App-Einstellungen
 NAV_SET_SETUP_WIZARD=Einrichtungsassistent
 NAV_SET_ONLINE_UPDATE=Online-Update
 NAV_DIGI_FT8_RECEIVE_SEND_LOCKED=Empfang; Senden gesperrt
@@ -289,13 +291,28 @@ NAV_DIGI_WLGW_NEAREST=Winlink-Gateways, nächste zuerst
 NAV_DIGI_PCTX_PC_SOUND=der USB-Ton des PCs auf dem Band (gesperrt)
 NAV_DIGI_APPS_PROGRAMS=XARA und andere Programme auf der Karte
 NAV_DIGI_MORSE_TRAINER_AND_GAME=Morse-Trainer und -Spiel (nur Lautsprecher)
-NAV_DIGI_GROUP_DECODERS=Dekoder
-NAV_DIGI_GROUP_DATA=Daten und Verbindungen
-NAV_DIGI_GROUP_FIELD=Karten und Feld
-NAV_DIGI_GROUP_TOOLS=Werkzeuge
-NAV_DIGI_GROUP_MORE=Weitere Dekoder
-NAV_DIGI_GROUP_DV=Digitale Sprache
-NAV_DIGI_TILE_VMEM=SPRACHSP.
+NAV_FOLDER_RADIO=GERÄT
+NAV_FOLDER_RADIO_WHAT=die eigenen Seiten des Geräts: Scope, Audio, Anzeigen, Speicher, Scan, Aufnahme, Presets
+NAV_FOLDER_DV=DV
+NAV_FOLDER_DV_WHAT=digitale Sprache: Rufzeichen, Relais, das Gateway, Bilder, der Codeplug, ihre Einstellungen
+NAV_FOLDER_DIGITAL=DIGITAL
+NAV_FOLDER_DIGITAL_WHAT=Tastatur- und Schwachsignal-Betriebsarten: FT8, JS8, WSPR, RTTY, PSK, SSTV und mehr
+NAV_FOLDER_CW=CW
+NAV_FOLDER_CW_WHAT=Morsen: Dekoder, Speicher, Skimmer, Trainer, die Einstellungen des Keyers
+NAV_FOLDER_PACKET=PACKET
+NAV_FOLDER_PACKET_WHAT=APRS, Packet, die BBS, Winlink und die anderen Nachrichtenwege
+NAV_FOLDER_LISTEN=EMPFANG
+NAV_FOLDER_LISTEN_WHAT=Dekoder nur für Empfang: Schiffe, Flugzeuge, Pager, Wetterwarnungen, Zeitzeichen
+NAV_FOLDER_FIELD=FELD
+NAV_FOLDER_FIELD_WHAT=Betrieb unterwegs: POTA, Conteste, Fieldday, Fuchsjagd, Satelliten, Runden
+NAV_FOLDER_MAPS=KARTEN
+NAV_FOLDER_MAPS_WHAT=Karten, GPS, das Wetter und was die Bänder machen
+NAV_FOLDER_TOOLS=WERKZEUG
+NAV_FOLDER_TOOLS_WHAT=Logbuch und Diplome, die Programme auf der Karte, Werkzeuge für die Werkbank
+NAV_TILE_DVSETS=EINST.
+NAV_DVSETS_WHAT=die Einstellseiten der digitalen Sprache; SET hat sie auch
+NAV_DIGI_TILE_CW=DEKODER
+NAV_DIGI_TILE_PACKET=MONITOR
 NAV_REGION_JAPAN_LOCKED=Japan (gesperrt)
 NAV_REGION_TX_BAND_PLAN_LOCKED=TX-Bandplan: gesperrt\nein J-Gerät behält Japans
 NAV_REGION_JAPAN=Japan
@@ -737,7 +754,7 @@ SCAN_RESUME=FORTSETZEN
 SCAN_ON_ON_AGAIN_2=EIN: 2 s nach einem Signal wieder an\nAUS: der Scan endet darauf
 SCAN_NO_RANGE_HERE=hier kein Bereich
 SCAN_CHANNEL=%d Kanal%s
-SCAN_NO_CHANNELS_MENU_MEMORY=keine Kanäle: MENU > SPEICHER, WRITE
+SCAN_NO_CHANNELS_MENU_MEMORY=keine Kanäle: GERÄT > SPEICHER
 
 # src/app/scanner_ui.c
 SCANNER_SCANNER=SCANNER
@@ -1007,7 +1024,7 @@ REPLY_VIA=über
 REPLY_NO_CALL_SET_SET=Kein Ruf gesetzt (SET > Meine Station): nichts kann für uns sein
 REPLY_CALLS_TO_IN_THE=Rufe an %s im RX-VERLAUF: noch keine
 REPLY_CALLS_TO_IN_THE_2=Rufe an %s im RX-VERLAUF: %d
-REPLY_AND_MORE_MENU_CD=und %d weitere (MENU > CD)
+REPLY_AND_MORE_MENU_CD=und %d weitere (MENU > DV > CD)
 
 # src/app/dvmode_ui.c
 DVM_COLOUR_CODE=Colour Code
@@ -1867,7 +1884,7 @@ VMEM_MIC=MIC
 VMEM_SRC_MIC=MIC
 VMEM_RECORDING_MIC=Nehme das Mikrofon auf %d auf: %s (höchstens %d s)
 VMEM_SEND_RX_CLIP=SENDEN: empfangenes Audio wird nicht gesendet (97.113); nur Ihre MIC-Aufnahmen gehen auf das Band
-# MENU > DIGITAL > DR (app/dr_ui.c)
+# MENU > DV > DR (app/dr_ui.c)
 DR_GW_CQ=GW CQ
 DR_CALL=RUF
 DR_LINK=LINK
@@ -1883,7 +1900,7 @@ DR_DIRECT_ROW=DIRECT (Simplex)
 DR_NOT_A_ROUTE=Keine von den D-STAR-Regeln erlaubte Route
 DR_CANNOT_TUNE=Kann %s hier nicht empfangen
 DR_NEEDS_REPEATER=Dieses TO braucht ein Relais als FROM: eines wählen, USE
-DR_TO_SET=TO gesetzt (MENU > CS zeigt es)
+DR_TO_SET=TO gesetzt (MENU > DV > CS zeigt es)
 DR_PICK_FAR=GW CQ: zuerst das ferne Relais in der Liste wählen
 DR_TYPE_CALL=RUFZEICHEN (TO)
 DR_TYPE_REFLECTOR=REFLEKTOR + MODUL (REF001C)
@@ -1904,7 +1921,7 @@ DR_NOT_READ=RPT.CSV nicht gelesen (Karte, Größe oder Speicher)
 DR_HEARD=RX  %s  über %s
 DR_HEARD_NONE=RX  noch kein D-STAR-Ruf gehört
 NAV_DIGI_DR_D_STAR_FROM_TO_ROUTES=D-STAR DR: FROM/TO-Relaisrouten
-# MENU > DIGITAL > KEYER (app/kmem_ui.c)
+# MENU > CW > CW MEM (app/kmem_ui.c)
 KMEM_EMPTY_FIELD=ein benötigtes Feld ist leer (CALL, oder SET > Meine Station)
 KMEM_NOT_SENDABLE=ein Zeichen, das CW nicht senden kann
 KMEM_BAD_MEMORY=kein Speicher, den der Keyer erzeugen kann
@@ -2169,7 +2186,7 @@ APPS_REFUSED=abgelehnt: %s
 APPS_TX=darf senden (gesperrt bis zur Prüfstandsprüfung)
 APPS_BY=von %s
 APPS_MADE_BY=Von %s. Keine ShackBox-App.
-# src/apps/morse/morse_ui.c, morse_run.c, morse_play.c: MENU > DIGITAL > MORSE
+# src/apps/morse/morse_ui.c, morse_run.c, morse_play.c: MENU > CW > MORSE
 MORSE_TAB_GEN=GEN
 MORSE_TAB_ECHO=ECHO
 MORSE_TAB_KOCH=KOCH
@@ -2269,7 +2286,7 @@ PRESET_E_REPEATED=eine Einstellung zweimal
 PRESET_E_DUPLICATE=ein bereits benutzter Name
 PRESET_E_FULL=mehr als 32 Vorlagen
 
-# MENU > DIGITAL > WEATHER (docs/WEATHER.md)
+# MENU > MAPS > WEATHER (docs/WEATHER.md)
 WX_DIST=ENTF.
 WX_CREDIT=Wetter: NWS (US). Weltraumwetter: NOAA SWPC. Über Wi-Fi
 WX_PLACE=%s, %s
@@ -2419,7 +2436,7 @@ UPD_N_SHORT=der Download wurde abgeschnitten
 UPD_N_BAD_ANSWER=die Antwort des Servers wurde nicht verstanden
 UPD_N_UNKNOWN=kein Grund angegeben
 
-# src/app/app_go.c: MENU 2 > DIGITAL, a tile whose page is a card app: JS8.BIN started
+# src/app/app_go.c: a folder's tile whose page is a card app: JS8.BIN started
 NAV_DIGI_JS8_RECEIVE_SEND=JS8-Empfang (Karten-App); Senden TX-gesperrt
 NAV_DIGI_CWSKIM_WHAT=viele CW-Signale gleichzeitig lesen (Karten-App)
 NAV_DIGI_WEFAX_WHAT=Wetterfax-Karten auf HF (Karten-App)

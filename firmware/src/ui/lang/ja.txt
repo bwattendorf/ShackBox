@@ -345,8 +345,9 @@ MENU_QUICK_NOT_YET_IN=QUICK: このモードでは未対応
 MENU_QUICK_MENU=クイックメニュー
 MENU_TIME_SET=時刻設定
 MENU_FUNCTION=機能
-MENU_DIGITAL=デジタル
 MENU_DV_MODES=DVモード
+MENU_DV_SETTINGS=DV各種設定
+MENU_APP_SETTINGS=アプリ設定
 MENU_DV_MY_STATION=DV自局
 MENU_SET=設定
 MENU_AUTO_GPS=オート (GPS)
@@ -371,7 +372,8 @@ MENU_ED_RESET=初期化
 MENU_ED_DONE=完了
 MENU_ED_HOW=移動するアイコンをタッチ
 MENU_ED_PICK=先にアイコンをタッチ
-MENU_ED_SET=設定はMENU 1〜3に必要です
+MENU_ED_SET=設定はMENUに必要です
+MENU_ED_FOLDER=フォルダーはMENUにのみ置けます
 MENU_ED_FULL=変更した名前は48個までです
 MENU_ED_RESET_ASK=すべてのアイコンと名前を初期状態に戻しますか?
 MENU_ED_SAVED=メニューを保存しました
@@ -406,7 +408,6 @@ MENU_ED_NO_ROOM=メモリー不足で編集できません
 # src/app/menu_ui.c: the MENU tiles
 MENU_TILE_SCOPE=スコープ
 MENU_TILE_AUDIO=オーディオ
-MENU_TILE_VOICE=ボイス
 MENU_TILE_METER=メーター
 MENU_TILE_SWR=SWR
 MENU_TILE_MEMORY=メモリー
@@ -437,7 +438,6 @@ MENU_TILE_DV_GW=DV GW
 MENU_TILE_PICTURE=画像
 MENU_TILE_GPS=GPS
 MENU_TILE_DTMF=DTMF
-MENU_TILE_DIGITAL=デジタル
 
 # src/app/menu_nav.c: SET's groups, DIGITAL's modes, TX Band Plan
 NAV_SET_TONE_CONTROL_TBW=トーンコントロール/TBW
@@ -457,6 +457,8 @@ NAV_SET_BATTERY=バッテリー
 NAV_SET_DV_MODES=DVモード
 NAV_SET_DV_MY_STATION=DV自局
 NAV_SET_VOICE_MODES=音声モード
+NAV_SET_KEYER_SET=キーヤー設定
+NAV_SET_APP_SETTINGS=アプリ設定
 NAV_SET_SETUP_WIZARD=セットアップ
 NAV_SET_ONLINE_UPDATE=オンライン更新
 NAV_SET_SYSTEM_CHECK=システムチェック
@@ -508,7 +510,7 @@ NAV_DIGI_POCSAG_PAGER_MESSAGES=ページャーのメッセージ (DAPNET); 受�
 NAV_DIGI_AIS_SHIPS=船の位置 (161.975/162.025); 受信のみ
 NAV_DIGI_RPTDIR=レピータ
 NAV_DIGI_RPTDIR_NEARBY_FROM_YOUR_LIST=近くのレピータ (自分のリストから); 受信のみ
-NAV_DIGI_VMEM=音声メモリー
+NAV_DIGI_VMEM=音声メモ
 NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD=受信音声とマイクをカードに録音
 NAV_DIGI_FIELD_DAY=FIELD DAY
 NAV_DIGI_FIELD_DAY_SHARED_LOG=Wi-Fiで共有するフィールドデーのログ
@@ -530,15 +532,29 @@ NAV_DIGI_WEATHER=WEATHER
 NAV_DIGI_WEATHER_CACHED=カードの予報・警報・宇宙天気
 NAV_DIGI_CODEPLUG=コードプラグ
 NAV_DIGI_CODEPLUG_PICK=CODEPLUG.BIN のゾーン・チャンネル・コール検索・近くの局
-NAV_DIGI_GROUP_DECODERS=デコーダー
-NAV_DIGI_GROUP_DATA=データ・リンク
-NAV_DIGI_GROUP_FIELD=地図・フィールド
-NAV_DIGI_GROUP_TOOLS=ツール
-NAV_DIGI_GROUP_MORE=デコーダー 2
-NAV_DIGI_GROUP_DV=デジタル音声
-NAV_DIGI_GROUP_PLAN=計画・アワード
+NAV_FOLDER_RADIO=無線機
+NAV_FOLDER_RADIO_WHAT=無線機のページ: スコープ、オーディオ、メーター、メモリー、スキャン、録音、プリセット
+NAV_FOLDER_DV=DV
+NAV_FOLDER_DV_WHAT=デジタル音声: コールサイン、レピーター、ゲートウェイ、画像、コードプラグ、その設定
+NAV_FOLDER_DIGITAL=デジタル
+NAV_FOLDER_DIGITAL_WHAT=キーボードと微弱信号のモード: FT8、JS8、WSPR、RTTY、PSK、SSTVなど
+NAV_FOLDER_CW=CW
+NAV_FOLDER_CW_WHAT=モールス: デコーダー、メモリー、スキマー、練習、キーヤーの設定
+NAV_FOLDER_PACKET=パケット
+NAV_FOLDER_PACKET_WHAT=APRS、パケット、BBS、Winlinkなどのメッセージ通信
+NAV_FOLDER_LISTEN=受信
+NAV_FOLDER_LISTEN_WHAT=受信専用デコーダー: 船舶、航空機、ページャー、気象警報、時報
+NAV_FOLDER_FIELD=移動運用
+NAV_FOLDER_FIELD_WHAT=移動運用: POTA、コンテスト、フィールドデー、FOXハンティング、衛星、ネット
+NAV_FOLDER_MAPS=地図
+NAV_FOLDER_MAPS_WHAT=地図、GPS、天気、バンドの状況
+NAV_FOLDER_TOOLS=ツール
+NAV_FOLDER_TOOLS_WHAT=ログとアワード、カード上のプログラム、測定ツール
+NAV_TILE_DVSETS=各種設定
+NAV_DVSETS_WHAT=デジタル音声の設定ページ。SETにもあります
+NAV_DIGI_TILE_CW=デコーダー
+NAV_DIGI_TILE_PACKET=モニター
 NAV_DIGI_TILE_WLGW=WL GW
-NAV_DIGI_TILE_VMEM=音声メモ
 NAV_DIGI_TILE_KEYER=CWメモリー
 NAV_REGION_JAPAN_LOCKED=日本 (固定)
 NAV_REGION_TX_BAND_PLAN_LOCKED=送信バンドプラン: 固定\nJ仕様機は日本のまま
@@ -1183,7 +1199,7 @@ SCAN_RESUME=再開
 SCAN_ON_ON_AGAIN_2=ON: 信号の2秒後に再開\nOFF: 信号でスキャン終了
 SCAN_NO_RANGE_HERE=ここに範囲なし
 SCAN_CHANNEL=%d ch%.0s
-SCAN_NO_CHANNELS_MENU_MEMORY=chなし: メニュー > メモリー、書込
+SCAN_NO_CHANNELS_MENU_MEMORY=chなし: 無線機 > メモリー
 SCAN_OFF=OFF
 SCAN_ON=ON
 
@@ -1496,7 +1512,7 @@ REPLY_VIA=経由
 REPLY_NO_CALL_SET_SET=コール未設定 (設定 > 自局): 自局宛ては判別不可
 REPLY_CALLS_TO_IN_THE=受信履歴の %s 宛て: まだなし
 REPLY_CALLS_TO_IN_THE_2=受信履歴の %s 宛て: %d
-REPLY_AND_MORE_MENU_CD=ほか %d 件 (メニュー > CD)
+REPLY_AND_MORE_MENU_CD=ほか %d 件 (メニュー > DV > CD)
 
 # src/app/dvmode_ui.c
 DVM_COLOUR_CODE=カラーコード
@@ -2571,7 +2587,7 @@ CONTEST_BONUS_FD=ボーナス点はフィールドデーのみ
 CONTEST_BONUS_SET=ボーナス %u 件、%u 点
 CONTEST_BONUS_BAD=ボーナス %u 件、%d 件は不明
 
-# src/app/emg.c, emg_ui.c: MENU > DIGITAL > EMERGENCY (receive and logging only)
+# src/app/emg.c, emg_ui.c: MENU > FIELD > EMERGENCY (receive and logging only)
 EMG_E_NO_HEADER=見出し行がありません
 EMG_E_BAD_HEADER=見出しが name,freq_hz,mode,tone,offset_hz,schedule ではありません
 EMG_E_LINE_TOO_LONG=行が長すぎます (最大160)
@@ -2759,7 +2775,7 @@ VMEM_SRC_MIC=マイク
 VMEM_SRC_RX=受信
 VMEM_RECORDING_MIC=マイクを %d に録音中: %s (最大 %d 秒)
 VMEM_SEND_RX_CLIP=送信: 受信音声は送信しません (97.113)。自分のマイク録音のみ送信できます
-# MENU > DIGITAL > DR (app/dr_ui.c)
+# MENU > DV > DR (app/dr_ui.c)
 DR_CQ=CQ
 DR_GW_CQ=GW CQ
 DR_CALL=局
@@ -2776,7 +2792,7 @@ DR_DIRECT_ROW=DIRECT (シンプレックス)
 DR_NOT_A_ROUTE=D-STARの規則で使えない経路です
 DR_CANNOT_TUNE=%s はここで受信できません
 DR_NEEDS_REPEATER=このTOにはレピーターのFROMが必要: 選んで使用
-DR_TO_SET=TOを設定しました (MENU > CS に表示)
+DR_TO_SET=TOを設定しました (MENU > DV > CS に表示)
 DR_PICK_FAR=GW CQ: 先にリストで相手のレピーターを選択
 DR_TYPE_CALL=コールサイン (TO)
 DR_TYPE_REFLECTOR=リフレクター + モジュール (REF001C)
@@ -2799,7 +2815,7 @@ DR_HEARD_NONE=受信  D-STARの呼び出しはまだありません
 MENU_DR=DR
 NAV_DIGI_DR=DR
 NAV_DIGI_DR_D_STAR_FROM_TO_ROUTES=D-STAR DR: FROM/TO レピーター経路
-# MENU > DIGITAL > KEYER (app/kmem_ui.c)
+# MENU > CW > CW MEM (app/kmem_ui.c)
 KMEM_EMPTY_FIELD=必要な欄が空です (CALL、または SET > My Station)
 KMEM_NOT_SENDABLE=CWで送れない文字があります
 KMEM_BAD_MEMORY=キーヤーが作れないメモリーです
@@ -3096,7 +3112,7 @@ APPS_REFUSED=使用不可: %s
 APPS_TX=送信あり (ベンチ確認までロック)
 APPS_BY=作者 %s
 APPS_MADE_BY=作者: %s。ShackBox のアプリではありません。
-# src/apps/morse/morse_ui.c, morse_run.c, morse_play.c: MENU > DIGITAL > MORSE
+# src/apps/morse/morse_ui.c, morse_run.c, morse_play.c: MENU > CW > MORSE
 MORSE_TAB_GEN=GEN
 MORSE_TAB_ECHO=ECHO
 MORSE_TAB_KOCH=KOCH
@@ -3176,7 +3192,7 @@ MORSE_ON=ON
 MORSE_OFF=OFF
 MORSE_UNTIL_RIGHT=正解まで
 
-# MENU > DIGITAL > PRESETS (docs/PRESETS.md)
+# MENU > RADIO > PRESETS (docs/PRESETS.md)
 PRESET_NOTE=タッチでプリセットの周波数・モード・フィルタに合わせ、そのページを開きます。プリセットは送信しません。
 PRESET_TUNE_KEY=同調
 PRESET_RELOAD=再読込
@@ -3249,7 +3265,7 @@ PRESET_BAD=保存しません: %s
 PRESET_ADDED_NEAR=近隣レピータ %d 件を追加
 PRESET_NO_NEAR=レピータなし: 先に RPT DIR で検索してください
 
-# MENU > DIGITAL > WEATHER (docs/WEATHER.md)
+# MENU > MAPS > WEATHER (docs/WEATHER.md)
 WX_TEMP=気温
 WX_WIND=風速
 WX_PRESS=気圧
@@ -4123,7 +4139,7 @@ MSG_MORE=%d-%d / %d
 NAV_DIGI_NETS=NETS
 NAV_DIGI_NETS_WHAT=開催中と次のネット、タッチで同調 (受信のみ)
 
-# MENU > DIGITAL > NETS (apps/nets): ネットファインダーとカレンダー、受信のみ
+# MENU > FIELD > NETS (apps/nets): ネットファインダーとカレンダー、受信のみ
 NETS_ON_NOW=開催中
 NETS_NEXT=次
 NETS_ALL_NETS=全ネット
@@ -4198,7 +4214,7 @@ MENU_SELCAL=SELCAL
 NAV_DIGI_SELCAL=SELCAL
 NAV_DIGI_SELCAL_WHAT=航空の SELCAL アラート (カードのアプリ); 受信のみ
 
-# src/app/cp_ui.c: MENU > DIGITAL > CODE PLUG (cp_ui.h)
+# src/app/cp_ui.c: MENU > DV > CODE PLUG (cp_ui.h)
 CP_ZONES=ゾーン
 CP_SITE=サイト
 CP_CALL=コール
@@ -4534,7 +4550,7 @@ LOGSEND_WHY_LOCS_FULL=場所は8件までです。既にある名前を使って
 LOGSEND_WHY_LOC_BAD=正しい値ではありません。元のままです。
 LOGSEND_WHY_NO_FIX=GPSの位置がまだありません。
 
-# src/app/tuner_ui.c: MENU > DIGITAL > TUNER
+# src/app/tuner_ui.c: MENU > TOOLS > TUNER
 NAV_DIGI_TUNER=TUNER
 NAV_DIGI_TUNER_WHAT=アンテナチューナー (ATU-10); 送信ロック中
 MENU_TUNER=アンテナチューナー

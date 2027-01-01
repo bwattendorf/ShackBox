@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > VOICE MEM (vmem_ui.c, docs/VMEM.md): eight voice
+/* MENU > RADIO > VOICE MEM (vmem_ui.c, docs/VMEM.md): eight voice
  * memories of the receive audio, on the card. A row (or MULTI) picks a
  * memory; REC records the receive audio into it (20 s at most; STOP ends
  * it, and it is saved), PLAY plays it through the speaker in place of the

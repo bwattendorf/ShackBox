@@ -18,7 +18,7 @@
  * Each has a one-line bench switch, 0 here, and the USB console's "dvtx
  * unlock mem|reply|pic" (not saved, for the bench).
  *
- * The automatic reply (MENU > DV A-RPLY) answers a D-STAR call addressed
+ * The automatic reply (MENU > DV > DV A-RPLY) answers a D-STAR call addressed
  * to our call (its UR is SET > My Station's call) with our header to the
  * caller and about a second of silence, as stock's "ON" does. Only while
  * the control operator is at the radio (47 CFR 97.109(b), 97.7): the page's
@@ -36,9 +36,9 @@
  * player (dv_send_mem_put) as it goes out: VOICE MEM's SEND in D-STAR
  * (vmem_send.c).
  *
- * The picture (MENU > PICTURE's SEND key; the packets app/pic.c's): sent
+ * The picture (MENU > DV > PICTURE's SEND key; the packets app/pic.c's): sent
  * whole in fast data, no voice (dv_send_frame, modes/dstar.c's frames in
- * place of the encoder's), to the route MENU > CS has. All its data is in
+ * place of the encoder's), to the route MENU > DV > CS has. All its data is in
  * memory before the key-up and is at most DV_SEND_PIC_MAX_S long; once it
  * is out the transmitter is let go.
  *

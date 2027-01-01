@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > TUNER: see tuner_ui.h */
+/* MENU > TOOLS > TUNER: see tuner_ui.h */
 #include <stdint.h>
 #include "FreeRTOS.h"
 #include "task.h"

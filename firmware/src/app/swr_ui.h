@@ -1,4 +1,4 @@
-/* The SWR page (swr_ui.c), MENU > SWR.
+/* The SWR page (swr_ui.c), MENU > RADIO > SWR.
  *
  *                              SWR
  *   LAST TRANSMISSION  145.5000 MHz                [ STEP  ]

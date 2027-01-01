@@ -148,7 +148,7 @@ the radio: the firmware page, real audio, or keying.
   empty or unknown field is an error, never half a message. `heard` gives
   screen hints only (my call, their call, a report, an ending).
   C: `sbx_cwa_qso_*`.
-- **Page:** COACH on DIGITAL > CW (2026-12-30, app/cw_coach_ui.c): the Run
+- **Page:** COACH on CW > DECODER (2026-12-30, app/cw_coach_ui.c): the Run
   and Answer scripts, SEND, BACK, NEXT and LOG. **Missing:** the contest
   script there. Two more ideas are not built: speed marks
   inside a macro (a little faster for "TU"), and a one-key contest flow

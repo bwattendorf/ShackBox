@@ -3,7 +3,7 @@
 XARA.BIN is a ShackBox app (docs/APPS.md): the XARA ARQ modem of
 shackbox-modes (a port of x0rro's XARA, MIT; shackbox-modes
 docs/XARA_PORT.md), a VARA-compatible HF data link, running on the
-radio with nearly all of its RAM. Start it from **MENU > DIGITAL >
+radio with nearly all of its RAM. Start it from **MENU > TOOLS >
 APPS**; **EXIT** brings ShackBox back where you left it.
 
 **Receive only, for now.** It cannot transmit until both of these are
@@ -128,7 +128,7 @@ listen on: it never answers a call by itself.
 ## Checks on the radio (receive only)
 
 1. Copy `build/card/IC-705/APPS/XARA.BIN` to `\IC-705\APPS\` on the card.
-2. MENU > DIGITAL > APPS: XARA 0.1, about 1 MB, "TX". START. The screen
+2. MENU > TOOLS > APPS: XARA 0.1, about 1 MB, "TX". START. The screen
    goes from the APPS page to XARA's with nothing between.
 3. `info` and `xara` on the console: the heap (6.75 MiB lent), "TX locked".
 4. Tune a quiet HF frequency in ShackBox first, or a VARA HF signal:

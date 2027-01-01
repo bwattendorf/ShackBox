@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > EMERGENCY's card side (emg_card.c): its block from the
+/* MENU > FIELD > EMERGENCY's card side (emg_card.c): its block from the
  * heap while the page is open; the operator's EMNETS.CSV and EMBATT.CSV
  * read into it, and the net log's records appended to EMLOG.TXT and
  * EMLOG.ADI (all in \IC-705, sd_paths.h). Never transmits.

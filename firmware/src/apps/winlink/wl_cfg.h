@@ -9,7 +9,7 @@
  *                   sent only to api.winlink.org.
  *   AUTO_REFRESH=OFF   ON: the list fetched again when older than
  *                   REFRESH_HOURS, over Wi-Fi only, with a key, while
- *                   MENU > DIGITAL > WL GATEWAYS is open
+ *                   MENU > PACKET > WL GW is open
  *   REFRESH_HOURS=24   12..720 (Winlink asks for requests only as needed)
  *
  * The Winlink account password is NOT in this file: it is typed on the

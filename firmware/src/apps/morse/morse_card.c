@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > MORSE's files on the card: see morse_card.h */
+/* MENU > CW > MORSE's files on the card: see morse_card.h */
 #undef LOG_TAG
 #define LOG_TAG "morse"
 #include "FreeRTOS.h"

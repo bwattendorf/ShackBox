@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > CLOCK: the world map page (world_ui.c), receive and
+/* MENU > MAPS > CLOCK: the world map page (world_ui.c), receive and
  * display only, in the spirit of a ham's wall clock.
  *
  * The map: WORLD.MAP from the card (world_file.h; the heap only while the
@@ -9,7 +9,7 @@
  * (world_feed.h): FT8 green, FT4 cyan, WSPR violet, APRS amber, digital
  * voice red; filled where the station's own locator or position placed
  * it, hollow where only its call's prefix did (approximate); fading with
- * age. Scout's scan (MENU > DIGITAL > SCOUT, scout_run.h), running or the
+ * age. Scout's scan (MENU > MAPS > SCOUT, scout_run.h), running or the
  * last, over them: a square a locator and band in the band's colour, and
  * under the map, in the place of the digital voice calls, its time and
  * the bands listened to. No map file: the grid

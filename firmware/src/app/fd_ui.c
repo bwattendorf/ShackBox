@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > FIELD DAY: see fd_ui.h. Receive only. */
+/* MENU > FIELD > FIELD DAY: see fd_ui.h. Receive only. */
 #include <stddef.h>
 #include <string.h>
 #include "FreeRTOS.h"

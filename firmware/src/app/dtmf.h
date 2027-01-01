@@ -1,5 +1,5 @@
 /* The DTMF memory (dtmf.c): DTMF_N channels of up to DTMF_LEN digits
- * (0-9, A-D, *, #), for MENU > DTMF. Kept in \SHACKBOX\CONFIG\DTMF.CSV
+ * (0-9, A-D, *, #), for MENU > TOOLS > DTMF. Kept in \SHACKBOX\CONFIG\DTMF.CSV
  * on the card (moved there once from \IC-705 at start; sd_paths.h
  * SDF_DTMF), a text file as MPAD.CSV (mpad.h):
  *

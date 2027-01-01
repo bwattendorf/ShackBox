@@ -1,7 +1,7 @@
 # Winlink
 
-Winlink mail on the radio: MENU > DIGITAL > WINLINK (the mail) and
-MENU > DIGITAL > WL GATEWAYS (the gateway list). The protocol (B2F, its
+Winlink mail on the radio: MENU > PACKET > WINLINK (the mail) and
+MENU > PACKET > WL GW (the gateway list). The protocol (B2F, its
 LZHUF compression, the ;PQ:/;PR: login, the gateway list's reader and
 card file) is ShackBox's library's (shackbox-modes `crates/winlink`,
 `crates/wlgw`; `shackbox_winlink.h`, `shackbox_wlgw.h`). The firmware
@@ -14,7 +14,7 @@ Wi-Fi itself, and nothing of them runs while ShackBox does.
 `test_tcp_stream.c`, `test_ardop.c`) and the simulator
 (`sim/scripts/app_winlink.txt`, `app_wlgw.txt`); the radio checks are at the end.
 
-## The mail (MENU > DIGITAL > WINLINK)
+## The mail (MENU > PACKET > WINLINK)
 
 | key | |
 |---|---|
@@ -67,7 +67,7 @@ private: it is your mail.
 The order follows CLAUDE.md "More decisions": the CMS over Wi-Fi first
 (no RF), ARDOP next, behind its locks.
 
-## The gateway list (MENU > DIGITAL > WL GATEWAYS)
+## The gateway list (MENU > PACKET > WL GW)
 
 The nearest first from the GPS's position (else the middle of your grid,
 SET: FT8 grid), 16 at most: call, frequency, mode, distance (km) and
@@ -81,6 +81,11 @@ bearing; the lines above say where from and the list's age.
 | REFRESH | the list fetched from Winlink's web API (below); STOP while it runs |
 | IMPORT | `\SHACKBOX\CONFIG\WLGW.JSN` read (below) |
 | SETUP | KEY (your API key, typed masked), AUTO ON/OFF, the hours between (12 h to 30 days), FORGET (the key removed) |
+
+EXIT goes a step back, as the page's return key does: the key's keyboard
+closed (what was typed is not kept), then SETUP back to the list, then out
+of the app. SETUP is also a row of SET > App Settings (docs/MENUS.md):
+opened from there, closing it goes back to that list.
 
 The list is kept on the card as `\SHACKBOX\CONFIG\WLGW.BIN` (the
 library's SBXWLGW1 format; Bruce, 2026-12-18: caching it is allowed). A

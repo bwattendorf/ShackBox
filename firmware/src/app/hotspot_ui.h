@@ -1,5 +1,5 @@
-/* MENU > HOTSPOT (hotspot_ui.c): the receive-only D-STAR hotspot's page
- * (hotspot.h), on MENU's second page in the "DV GW" tile's place.
+/* MENU > DV > DV GW (hotspot_ui.c): the receive-only D-STAR hotspot's page
+ * (hotspot.h), MENU > DV's "DV GW" tile.
  *
  *                            HOTSPOT
  *   LINK   LINKED  XRF012 C                         [ LINK ON ]
@@ -30,5 +30,10 @@ void hotspot_ui_closed(void);
 void hotspot_ui_dial(int steps);
 /* EXIT: the keyboard closed, 1; 0 if none was open */
 int hotspot_ui_back(void);
+/* the page, just built, on its SETUP (SET > App Settings, DV's SETTINGS:
+ * menu_nav.h), and whether SETUP is open (the LIST and a keyboard over it
+ * count): the menu leaves the page when it closes */
+void hotspot_ui_setup(void);
+int hotspot_ui_in_setup(void);
 
 #endif

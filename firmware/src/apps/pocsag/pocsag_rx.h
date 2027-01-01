@@ -5,7 +5,7 @@
  * task (app/voc_cmd.h voc_link_listen) into a ring, and decoded by
  * shackbox-modes' POCSAG decoder (include/shackbox_pocsag.h, linked from
  * libshackbox_modes.a) in a task of its own, "pocsag", one over the idle
- * task, made when MENU > DIGITAL > POCSAG opens and ended when it closes.
+ * task, made when MENU > LISTEN > POCSAG opens and ended when it closes.
  * The listener being set refuses every keying (tx_guard TXG_RX_PAGE).
  *
  * The ring, the pages heard (pocsag_msg.h) and the card's queue are one

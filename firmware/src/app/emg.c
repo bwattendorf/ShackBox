@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > EMERGENCY's logic: see emg.h. Never transmits. */
+/* MENU > FIELD > EMERGENCY's logic: see emg.h. Never transmits. */
 #include "display.h"
 #include "emg.h"
 #include "keys.h"

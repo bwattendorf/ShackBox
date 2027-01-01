@@ -30,11 +30,11 @@ Not tested yet on a radio: the host tests and the simulator only
 
 ## On the radio
 
-MENU > SCAN (or the SCAN key) has a **SCANNER** key under PROGRAM SCAN and
+MENU > RADIO > SCAN (or the SCAN key) has a **SCANNER** key under PROGRAM SCAN and
 MEMORY SCAN. It opens the scanner's page and starts the scan:
 
 - It reads `\SHACKBOX\CONFIG\SCANNER.CSV` (below). With no such file it scans the
-  memory channels (MENU > MEMORY) that are in FM, AM or a digital mode, as
+  memory channels (MENU > RADIO > MEMORY) that are in FM, AM or a digital mode, as
   one group, MEMORY.
 - The top line says what it is doing: SCANNING, RECEIVING, PRIORITY (a
   signal on the priority channel), HOLD, ENCRYPTED: skipped, ALL GROUPS OFF.

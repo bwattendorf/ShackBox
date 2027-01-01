@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """A stand-in for the DMM bridge (docs/DMM.md): serves the DMM1 protocol
-on TCP with made-up, changing readings, so MENU > DIGITAL > DMM can be
+on TCP with made-up, changing readings, so MENU > TOOLS > DMM can be
 tried with the radio on Wi-Fi and no meter or ESP32.
 
 The radio sends "R\\n"; each one gets one line back, and the connection

@@ -66,12 +66,12 @@ ran on a radio.
 | Setting | Mode | Menu today | Default | Saved | Read by | Missing / note |
 |---|---|---|---|---|---|---|
 | MY call, note | D-STAR, YSF, M17 | SET > My Station | empty (no TX) | `my_call`, `my_note` (280, 289) | dstar.c, dv_send, hotspot | - |
-| UR / R1 / R2 / MY (call routing) | D-STAR | MENU > CS, DR | CQCQCQ / DIRECT | `dv_ur`, `dv_r1`, `dv_r2`, `dv_my`, `dv_note` (180..215) | dstar.c, dr | - |
+| UR / R1 / R2 / MY (call routing) | D-STAR | MENU > DV > CS, DR | CQCQCQ / DIRECT | `dv_ur`, `dv_r1`, `dv_r2`, `dv_my`, `dv_note` (180..215) | dstar.c, dr | - |
 | Digital squelch (CSQL) | D-STAR | SET > DV Set | OFF | `dv_dsql` | main.c -> dv_set_apply -> D-STAR receiver | DSQL code squelch (stock's DSQL with a code): missing |
 | RX history: latest only | all DV | SET > DV Set | all | `dv_rx_latest` | call_log.c | - |
 | DV Repeater Monitor shift | D-STAR | SET > DV Repeater Monitor | -600 | `dv_rpt_shift` | dv_rpt_ui (the monitor key) | - |
-| Auto reply | D-STAR | MENU > DV A-RPLY | OFF | `dv_reply` | dv_send (nothing sent until bench) | - |
-| DTMF speed | FM/DV | MENU > DTMF | 100 ms | `dtmf_speed` | dtmf.c | - |
+| Auto reply | D-STAR | MENU > DV > DV A-RPLY | OFF | `dv_reply` | dv_send (nothing sent until bench) | - |
+| DTMF speed | FM/DV | MENU > TOOLS > DTMF | 100 ms | `dtmf_speed` | dtmf.c | - |
 | Who is calling display | all DV | MENU > CALL | OFF | `call_show` | call_ui.c | - |
 | My DMR ID | DMR | SET > My Station | 0 (no TX) | `dmr_id` (296) | dmr.c, hotspot | - |
 | RX colour code | DMR | SET > DV Modes | any | `dv_dmr_cc` | dv_filter (dmr.c) | - |
@@ -87,7 +87,7 @@ ran on a radio.
 | CAN RX / TX, destination | M17 | SET > DV Modes | any / 0 / ALL | `dv_m17_can`, `dvtx_m17_*` | dv_filter, dv_tx | - |
 | Voice on/off, polarity, channel | dPMR | SET > DV Modes > dPMR | on / normal / as tuned | `dpmr_*` (632..634) | dpmr_ui.c / dpmr_rx | dPMR ID and colour code: dPMR is receive only; nothing to set until transmit |
 | Vocoder options (AMBE/IMBE/Codec2 gain, etc.) | all DV | none | - | no | - | none exist in the code to set: nothing to build |
-| Network rooms / reflectors / passwords | YSF, DMR, M17, D-STAR | MENU > DV GW (hotspot) | none | `hsx_*` (464..615) | hotspot | password masked, never logged (as is) |
+| Network rooms / reflectors / passwords | YSF, DMR, M17, D-STAR | MENU > DV > DV GW (hotspot) | none | `hsx_*` (464..615) | hotspot | password masked, never logged (as is) |
 
 ## Bugs found by the audit
 

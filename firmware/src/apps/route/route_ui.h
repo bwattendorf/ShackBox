@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > ROUTE (route_ui.c, route_file.h, docs/MANUAL.md): the
+/* MENU > MAPS > ROUTE (route_ui.c, route_file.h, docs/MANUAL.md): the
  * repeaters along your route (ROUTE.GPX or ROUTE.TXT in \SHACKBOX\CONFIG),
  * in travel order, each with how far it is from the route and how far
  * along the route it is. A row TUNEs the receiver to the repeater's output

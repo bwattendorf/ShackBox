@@ -1,4 +1,4 @@
-/* The SCAN page (scan_ui.c), MENU > SCAN, and the scan itself (scan.h)
+/* The SCAN page (scan_ui.c), MENU > RADIO > SCAN, and the scan itself (scan.h)
  * while it runs.
  *
  *                             SCAN

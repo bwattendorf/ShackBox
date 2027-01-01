@@ -1,4 +1,4 @@
-/* DXC.BIN: MENU > DIGITAL > DX CLUSTER, a card app on the kit's page
+/* DXC.BIN: MENU > MAPS > DX CLUSTER, a card app on the kit's page
  * (apps/kit/kit_page.h, docs/APP_PLATFORM.md): DX spots from a telnet
  * cluster over the kit's Wi-Fi (kit_wifi.h), parsed by the DX cluster
  * library (shackbox_dxc.h). OFF by default: nothing connects until the
@@ -81,6 +81,8 @@ static const struct kit_page page = {
     .update = dxc_ui_update,
     .closed = dxc_ui_closed,
     .back = dxc_ui_back,
+    .setup = dxc_ui_setup,              /* SET > App Settings > DX CLUSTER */
+    .in_setup = dxc_ui_in_setup,
 };
 
 /* going back: the link closed, then Wi-Fi stopped */

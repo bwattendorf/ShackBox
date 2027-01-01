@@ -1,4 +1,4 @@
-/* MENU > DV GW > TERM, Network Terminal mode: see nt.h. Nothing here
+/* MENU > DV > DV GW > TERM, Network Terminal mode: see nt.h. Nothing here
  * keys the transmitter: the PTT comes here instead (radio.h radio_net_ptt)
  * and what is said goes to the hotspot's socket. */
 #define LOG_TAG "netterm"

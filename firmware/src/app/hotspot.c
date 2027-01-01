@@ -1,4 +1,4 @@
-/* MENU > HOTSPOT: see hotspot.h.
+/* MENU > DV > DV GW: see hotspot.h.
  *
  * The task "hotspot", made the first time the page opens (hotspot_open;
  * never at start-up): every HS_TICK_MS, or at once when a datagram
@@ -144,7 +144,7 @@ static struct nt_ctx nt_x;              /* link 0's: Terminal talks to SETUP's N
 /* The RF side (docs/HOTSPOT_FULL.md): the tap's ring and the relay (RF ->
  * network, hs_relay.h), the network -> RF path (hs_air.h). Lent from the
  * heap when the task starts (it never ends), so they cost nothing until
- * MENU > DV GW first opens; the pointers the voc task reads are set once
+ * MENU > DV > DV GW first opens; the pointers the voc task reads are set once
  * and never freed under it. */
 struct hs_lent {
     struct hs_rf_ring ring;
@@ -1854,7 +1854,7 @@ int cmd_hotspot(int argc, char **argv)
     hotspot_status(&s);
     udp_peer_info(&u);
     if (!s.started) {
-        say("hotspot: not started (MENU > DV GW opens it); heap free %lu bytes\n",
+        say("hotspot: not started (MENU > DV > DV GW opens it); heap free %lu bytes\n",
             (unsigned long)xPortGetFreeHeapSize());
         return CMD_OK;
     }
@@ -1911,7 +1911,7 @@ int cmd_hotspot(int argc, char **argv)
             (unsigned long)lent->air_xl.slow,
             (unsigned long)(lent->xtap.slot.lent + (a->xc_mem ? hs_xc_size(a->net_codec, a->codec) : 0)));
     } else {
-        say("RF side: not started (MENU > DV GW opens it)\n");
+        say("RF side: not started (MENU > DV > DV GW opens it)\n");
     }
     return CMD_OK;
 }

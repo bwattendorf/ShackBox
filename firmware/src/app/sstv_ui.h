@@ -1,4 +1,4 @@
-/* The SSTV page (sstv_ui.c), for MENU's DIGITAL list. While it is
+/* The SSTV page (sstv_ui.c), a tile of MENU > DIGITAL. While it is
  * open the radio decodes Martin M1 / M2, Scottie S1 / S2 / DX, Robot 36 /
  * 72 and PD50..PD290 pictures from the receive audio (sstv_rx.h); the
  * formats are not yet checked on a real signal, and the page says so. A

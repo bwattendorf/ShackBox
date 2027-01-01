@@ -1,4 +1,4 @@
-# APRS notices and QSY (MENU 2 > DIGITAL > APRS)
+# APRS notices and QSY (MENU > PACKET > APRS)
 
 While the APRS page is open, the frames heard are also read for three
 things worth pointing out. Each is a note on the screen; nothing is ever

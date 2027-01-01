@@ -1,4 +1,4 @@
-/* The DTMF digits heard into codes (home_seq.c), for MENU > DIGITAL >
+/* The DTMF digits heard into codes (home_seq.c), for MENU > TOOLS >
  * HOME: an entry is
  *
  *   *  PIN  CODE  #

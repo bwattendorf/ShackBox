@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > KEYER (kmem_ui.c): the CW keyer's eight memories.
+/* MENU > CW > CW MEM (kmem_ui.c): the CW keyer's eight memories.
  *
  *   > M1  CQ TEST N0CALL TEST                        [SEND]  (each filled
  *     M2  K1ABC 599 001                              [LOAD]  in from the

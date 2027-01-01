@@ -22,7 +22,7 @@ wait 500
 shot th01_display_classic.png
 
 # > : Night
-ui touch 384 168
+ui touch 384 194
 wait 500
 shot th02_display_night.png
 ui key EXIT
@@ -46,7 +46,7 @@ ui key MULTI_push
 wait 500
 
 # > : High contrast
-ui touch 384 168
+ui touch 384 194
 wait 500
 shot th06_display_contrast.png
 ui key EXIT
@@ -66,7 +66,7 @@ ui key MULTI_push
 wait 500
 
 # > : Phosphor
-ui touch 384 168
+ui touch 384 194
 wait 500
 shot th08_display_phosphor.png
 ui key EXIT
@@ -86,12 +86,12 @@ ui key MULTI_push
 wait 500
 
 # > : the card's first theme (or Classic with none)
-ui touch 384 168
+ui touch 384 194
 wait 1000
 shot th10_display_card.png
 
 # EDIT: the editor, the text's red channel down, the role stepped on
-ui touch 443 166
+ui touch 443 194
 wait 500
 shot th11_editor.png
 ui dial MAIN -40
@@ -109,10 +109,14 @@ wait 500
 shot th15_display_after_edit.png
 
 # < back round to Classic
-ui touch 170 166
+ui touch 170 194
 wait 1000
-ui touch 170 166
+ui touch 170 194
 wait 1000
+ui touch 170 194
+wait 500
+ui touch 170 194
+wait 500
 shot th16_display_back.png
 ui key EXIT
 wait 300

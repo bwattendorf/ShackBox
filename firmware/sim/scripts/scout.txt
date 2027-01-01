@@ -1,4 +1,4 @@
-# MENU > DIGITAL > SCOUT (docs/SCOUT.md): the FT8 band watch with the
+# MENU > MAPS > SCOUT (docs/SCOUT.md): the FT8 band watch with the
 # simulator's made-up decodes (src/sim/fake_modes.c: a different few on each
 # band), from FN31: 2 m unticked, a scan of the rest, the page, the CLOCK
 # map with the scan's squares, then STOP and the last scan kept.
@@ -10,7 +10,7 @@ wait 300
 ui touch 432 255 1200
 wait 3000
 
-# MENU > DIGITAL > SCOUT, by its name (ui open)
+# MENU > MAPS > SCOUT, by its name (ui open)
 ui open SCOUT
 wait 1000
 shot scout_1_page.png

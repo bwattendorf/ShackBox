@@ -6,7 +6,7 @@ pos 45.000 -75.000
 radio 145500000 FM
 wait 1500
 
-# MENU > DIGITAL > EMERGENCY (its confirm held twice): the same
+# MENU > FIELD > EMERGENCY (its confirm held twice): the same
 ui open EMERGENCY
 wait 400
 ui touch 348 228
@@ -25,7 +25,7 @@ wait 300
 ui key EXIT
 wait 800
 
-# MENU > DIGITAL > RPT DIR: its return key (2026-12-18: cut off)
+# MENU > DV > RPT DIR: its return key (2026-12-18: cut off)
 ui open RPT_DIR
 wait 3000
 echo page rptdir
@@ -40,7 +40,7 @@ wait 300
 ui key EXIT
 wait 800
 
-# MENU > DIGITAL > POCSAG: the same return key
+# MENU > LISTEN > POCSAG: the same return key
 ui open POCSAG
 wait 1500
 echo page pocsag
@@ -55,7 +55,7 @@ wait 300
 ui key EXIT
 wait 800
 
-# MENU > DIGITAL > AIS: the same
+# MENU > LISTEN > AIS: the same
 ui open AIS
 wait 1500
 echo page ais
@@ -70,7 +70,7 @@ wait 300
 ui key EXIT
 wait 800
 
-# MENU > DIGITAL > VOICE MEM: the same
+# MENU > RADIO > VOICE MEM: the same
 ui open VOICE_MEM
 wait 1500
 echo page voicemem
@@ -85,7 +85,7 @@ wait 300
 ui key EXIT
 wait 800
 
-# MENU > DIGITAL > FIELD DAY: the same
+# MENU > FIELD > FIELD DAY: the same
 ui open FIELD_DAY
 wait 1500
 echo page fieldday
@@ -125,7 +125,7 @@ wait 300
 ui key EXIT
 wait 800
 
-# MENU > DIGITAL > FIELD DAY, NODE: the entry's title (2026-12-18: clipped)
+# MENU > FIELD > FIELD DAY, NODE: the entry's title (2026-12-18: clipped)
 ui open FIELD_DAY
 wait 1500
 ui touch 442 66
@@ -142,7 +142,7 @@ wait 300
 ui key EXIT
 wait 800
 
-# MENU > DIGITAL > APRS: its return key (2026-12-19: 10 pixels off the
+# MENU > PACKET > APRS: its return key (2026-12-19: 10 pixels off the
 # bottom; a touch where the other pages have it hit TIMER)
 ui open APRS
 wait 1500
@@ -173,11 +173,9 @@ wait 500
 ui key EXIT
 wait 300
 ui key EXIT
-wait 300
-ui key EXIT
 wait 800
 
-# MENU 2 > DIGITAL > PC TX, and APPS: the same return key (2026-12-25)
+# MENU > PACKET > PC TX, and APPS: the same return key (2026-12-25)
 ui open PC TX
 wait 1500
 echo page pctx

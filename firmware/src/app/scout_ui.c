@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > SCOUT: see scout_ui.h */
+/* MENU > MAPS > SCOUT: see scout_ui.h */
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"

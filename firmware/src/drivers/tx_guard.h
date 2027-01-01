@@ -804,7 +804,7 @@ int tx_guard_ssb_wide(void);
 int tx_guard_dsb(void);
 int tx_guard_dsb_mode(int mode);
 
-/* Receive-only pages (MENU > DIGITAL > POCSAG, AIS; SET > DV Modes >
+/* Receive-only pages (MENU > LISTEN > POCSAG, AIS; SET > DV Modes >
  * dPMR): while one has the receiver, every keying is refused,
  * TXG_RX_PAGE, in every mode, whoever keys (the PTTs, the console, FT8
  * and every automatic source), after Transmit OFF, the region hold, the
@@ -821,7 +821,7 @@ int tx_guard_dsb_mode(int mode);
 void tx_guard_set_rx_page(int on);
 int tx_guard_rx_page(void);
 
-/* A code plug channel (MENU > DIGITAL > CODE PLUG, app/cp_tune.h,
+/* A code plug channel (MENU > DV > CODE PLUG, app/cp_tune.h,
  * docs/CODEPLUG.md "On a channel and off it"). The radio is on ONE channel
  * or on the operator's own VFO. On a channel, and only while the radio is
  * on its frequency as shown (radio.c set_at; RIT does not move that), a

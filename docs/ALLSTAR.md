@@ -1,6 +1,6 @@
 # AllStar: the radio as a node that calls out
 
-MENU > DIGITAL > NET VOICE > AllStar. The radio is an AllStar node of its
+MENU > DV > NET VOICE > AllStar. The radio is an AllStar node of its
 own over Wi-Fi: its microphone and speaker talk to another node or a hub.
 **Nothing is transmitted on the air**, and **no port has to be opened on the
 router**: the radio only calls out. (Other nodes cannot call it; friends meet

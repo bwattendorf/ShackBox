@@ -1,5 +1,6 @@
 # The test translation (sim/lang/card/IC-705/LANG.TXT) on the main screen,
-# the MODE popup and MENU; the shots are the plain ones but for its words:
+# the MODE popup, MENU and its RADIO folder; the shots are the plain ones
+# but for its words:
 #   src/build/sim/shackbox-sim -l -c sim/lang/card -o OUT sim/lang/lang.txt
 utc 2026-12-16 16:49:00
 radio 7074000 USB
@@ -17,3 +18,7 @@ ui key MENU
 wait 500
 wait 600
 shot lang_menu.png
+# MENU's first folder (RADIO-X): SKOPE, AUDIO-X, MEMORI
+ui touch 50 90
+wait 500
+shot lang_menu_radio.png

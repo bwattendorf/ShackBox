@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > CONTEST: see contest_ui.h */
+/* MENU > FIELD > CONTEST: see contest_ui.h */
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
@@ -36,7 +36,7 @@
 #define AGAIN_MS 4000                   /* DEL, NEW: the second press within this */
 
 /* BONUS edits the Field Day bonus claims (shown only in Field Day). The CW
- * keyer messages stay on MENU > DIGITAL > KEYER: sending one from here keys
+ * keyer messages stay on MENU > CW > CW MEM: sending one from here keys
  * the radio, which the transmit-path audit lets the KEYER page alone do
  * (tools/test_tx_paths.py), so the page's own SEND key is a bench-reviewed
  * laptop change; contest_keyctx (contest.h) already fills the keyer's

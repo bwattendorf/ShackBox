@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > POCSAG (pocsag_ui.c): pager messages, receive only
+/* MENU > LISTEN > POCSAG (pocsag_ui.c): pager messages, receive only
  * (docs/POCSAG.md). Opening the page keeps the frequency the radio is on
  * if it was in FM (or a digital voice mode), else tunes DAPNET's amateur
  * paging channel (439.9875 MHz), and puts the radio on the digital modes'

@@ -1,4 +1,4 @@
-# MENU > PICTURE's SEND: a picture received made ready and sent, stopped,
+# MENU > DV > PICTURE's SEND: a picture received made ready and sent, stopped,
 # its rest sent; nothing goes out without a touch (from firmware/).
 #
 #   src/build/sim/shackbox-sim sim/scripts/picture_send.txt

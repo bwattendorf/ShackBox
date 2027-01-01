@@ -46,7 +46,7 @@ Anything offered back to Open705 itself must be agreed in an issue first
   task). Each user sets its bit with `radio_audio_use(RADIO_AUDIO_x, 1)`
   (`firmware/src/drivers/radio.h`) while it needs audio and clears it when
   done; the SHARC feed runs while any bit is set. Users today: WEB, FT8,
-  CW, RTTY, APRS, SCOPE (MENU > AUDIO), REC, SSTV, HELL, HOME, WSPR, AUTOID
+  CW, RTTY, APRS, SCOPE (MENU > RADIO > AUDIO), REC, SSTV, HELL, HOME, WSPR, AUTOID
   (the scope's mode labels), PSK, NAVTEX, REPLAY and ACARS. A receiver
   that wants 12 kHz drains its ring in its own task and converts there
   (FT8 with `sbx_audio_add(12000, cb)` / `sbx_audio_feed()`, see "Audio

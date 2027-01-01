@@ -47,6 +47,7 @@ static const struct kit_page page = {
     .update = morse_ui_update,
     .closed = morse_ui_closed,          /* saved */
     .multi = morse_ui_dial,             /* SET's value, KOCH's lesson */
+    .setup = morse_ui_setup,            /* SET > App Settings > MORSE: its SET tab */
 };
 
 const struct app_def app_def = {

@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > SCOUT (scout_ui.c): the band watch's page. Receive only.
+/* MENU > MAPS > SCOUT (scout_ui.c): the band watch's page. Receive only.
  *
  * A row a band (FT8's dials): its colour on the map, its name, the
  * decodes this scan, the farthest station placed by its locator (km and
@@ -16,7 +16,7 @@
 #include <stdint.h>
 #include "lvgl.h"
 
-/* @exit: back to DIGITAL; @map: the CLOCK page */
+/* @exit: back where it was opened from; @map: the CLOCK page */
 void scout_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*map)(void));
 void scout_ui_update(void);             /* often, while the page is open */
 void scout_ui_closed(void);

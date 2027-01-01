@@ -52,7 +52,7 @@ int ui_entry_private(void);
  * the text now and after every key, until the popup closes. What it puts
  * into @note (@size bytes) is shown in the title's place, in *@colour
  * (a UI_* colour; the title's cyan if left 0); an empty @note shows the
- * title again. (MENU > DIGITAL > CONTEST: a dupe said as the call is
+ * title again. (MENU > FIELD > CONTEST: a dupe said as the call is
  * typed.) */
 void ui_entry_watch(void (*watch)(const char *text, char *note, int size, uint32_t *colour));
 

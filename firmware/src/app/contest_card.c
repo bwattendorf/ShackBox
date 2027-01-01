@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > CONTEST and the card: see contest_card.h */
+/* MENU > FIELD > CONTEST and the card: see contest_card.h */
 #include "FreeRTOS.h"
 #include "task.h"
 #include "contest_card.h"

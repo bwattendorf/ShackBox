@@ -1,7 +1,7 @@
-/* D-STAR DR mode (MENU > DIGITAL > DR, dr_ui.c): the parts with no
+/* D-STAR DR mode (MENU > DV > DR, dr_ui.c): the parts with no
  * screen, card or OS, so the host tests run them (tests/test_dr.c).
  *
- * The route a D-STAR call carries (UR, RPT1, RPT2) is MENU > CS's three
+ * The route a D-STAR call carries (UR, RPT1, RPT2) is MENU > DV > CS's three
  * saved fields (settings dv_ur, dv_r1, dv_r2; dv_cs.h): the DR page only
  * sets them, from a FROM (DIRECT, or a repeater of the list) and a TO
  * (CQ, a far repeater, a station, a reflector command), with the

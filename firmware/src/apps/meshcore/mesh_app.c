@@ -1,4 +1,4 @@
-/* MESHCORE.BIN: DIGITAL > MESHCORE, a card app on the kit's page
+/* MESHCORE.BIN: PACKET > MESHCORE, a card app on the kit's page
  * (apps/kit/kit_page.h): the messages of a MeshCore mesh through a LoRa
  * board of the operator's own on the same network (docs/MESHCORE.md). OFF
  * until the operator types the board's address and presses CONNECT (or sets
@@ -20,6 +20,8 @@ static const struct kit_page page = {
     .update = meshcore_ui_update,
     .closed = meshcore_ui_closed,
     .back = meshcore_ui_back,
+    .setup = meshcore_ui_setup,         /* SET > App Settings > MESHCORE */
+    .in_setup = meshcore_ui_in_setup,
 };
 
 /* how it stands: never a message's text, which is somebody's */

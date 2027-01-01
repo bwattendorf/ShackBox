@@ -1,4 +1,4 @@
-/* The console's "app": starts a card app as its tile or MENU > DIGITAL >
+/* The console's "app": starts a card app as its tile or MENU > TOOLS >
  * APPS does (apps.h: the file checked whole first), with arguments for it
  * (lib/launch.h):
  *

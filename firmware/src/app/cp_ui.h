@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > CODE PLUG (cp_ui.c; docs/CODEPLUG.md "On the radio"):
+/* MENU > DV > CODE PLUG (cp_ui.c; docs/CODEPLUG.md "On the radio"):
  * the code plug on the card (CODEPLUG.BIN, cp_card.h) as lists to pick
  * from (cp_list.h):
  *   ZONES  the zones, "all channels" first; a zone touched lists its
@@ -16,8 +16,8 @@
  * destination, D-STAR's route), what could not be set said, its name,
  * site and comment shown. A channel whose TX is off is receive only
  * while the radio is on it; every other key-up is tx_guard's as ever.
- * Not while transmitting (said). The return key and EXIT go back to the
- * DIGITAL list. Nothing is allocated. */
+ * Not while transmitting (said). The return key and EXIT go back to where
+ * the page was opened from. Nothing is allocated. */
 #ifndef CP_UI_H
 #define CP_UI_H
 

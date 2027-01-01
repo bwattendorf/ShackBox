@@ -1,5 +1,5 @@
 /* The sky plot's geometry (sat_sky.c): a satellite's azimuth and elevation
- * to a point on MENU > DIGITAL > SAT's polar plot. North up, east right
+ * to a point on MENU > FIELD > SAT's polar plot. North up, east right
  * (the sky seen from below, as a map: the usual satellite sky plot), the
  * zenith in the middle and the horizon on the ring of radius @r; the
  * distance from the middle goes with 90 - elevation. Below the horizon is

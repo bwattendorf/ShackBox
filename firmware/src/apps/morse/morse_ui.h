@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > MORSE (morse_ui.c, docs/MORSE.md): the Morse trainer
+/* MENU > CW > MORSE (morse_ui.c, docs/MORSE.md): the Morse trainer
  * and its game, the screen over morse_run.h. Sound on the speaker only
  * (the side tone); it NEVER keys the radio: while the page is open the
  * KEY jack's paddle is the trainer's, not the keyer's (morse_play.h).
@@ -22,5 +22,6 @@ void morse_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void morse_ui_update(void);             /* often, while the page is open */
 void morse_ui_dial(int counts);         /* MULTI turned: a step a detent (4 counts) */
 void morse_ui_closed(void);             /* the page's @root deleted: saved, practice off */
+void morse_ui_setup(void);              /* the page on its SET tab (kit_page.h setup; a tab: it stays) */
 
 #endif

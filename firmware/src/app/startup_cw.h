@@ -1,7 +1,7 @@
 /* SET > Display > Start-up Morse (startup_cw.c, docs/MENUS.md): a greeting
  * played in Morse at power-up, "HAPPY HOLIDAYS DE <my call>" unless another text is
  * set, on the SPEAKER ONLY. NEVER TRANSMITS: receive-side audio only,
- * through MENU > DIGITAL > MORSE's side tone line (morse_play.h: the DSP
+ * through MENU > CW > MORSE's side tone line (morse_play.h: the DSP
  * plays the ARM's sound in place of the receive audio, at the AF gain, and
  * refuses it while transmitting). Nothing here names a transmit entry
  * point (tools/test_tx_paths.py checks).

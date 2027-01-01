@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > AIS: ships heard on 161.975 MHz (A) or 162.025 MHz
+/* MENU > LISTEN > AIS: ships heard on 161.975 MHz (A) or 162.025 MHz
  * (B), as a list (MMSI, name, position, course and speed, age) or on a
  * radar around the GPS's position. RECEIVE ONLY: while the page is open
  * every keying is refused (ais_rx.h's listener). Opening it puts the

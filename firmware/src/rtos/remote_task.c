@@ -114,7 +114,7 @@ static int cmd_restart(int argc, char **argv)
     return CMD_OK;
 }
 
-/* START on MENU > DIGITAL > APPS (app/apps.h): as "restart", to an app */
+/* START on MENU > TOOLS > APPS (app/apps.h): as "restart", to an app */
 void remote_task_run_app(const char *file)
 {
     remote_to_program = 1;

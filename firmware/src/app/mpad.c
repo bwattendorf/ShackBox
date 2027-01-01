@@ -180,7 +180,7 @@ int mpad_parse(const char *in, struct mpad_memo *list, int *bad)
 int mpad_format(char *out, int size, const struct mpad_memo *list, int n)
 {
     int k = format(out, size,
-                   "# Open705 memo pad (MENU > MPAD), newest first: FREQUENCY (MHz),MODE\r\n"
+                   "# Open705 memo pad (MENU > RADIO > MPAD), newest first: FREQUENCY (MHz),MODE\r\n"
                    "# At most %d; MODE as the radio shows it.\r\n"
                    "FREQUENCY,MODE\r\n", MPAD_N);
 

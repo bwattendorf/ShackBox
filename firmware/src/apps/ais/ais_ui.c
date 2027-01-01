@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > AIS: see ais_ui.h. Receive only. */
+/* MENU > LISTEN > AIS: see ais_ui.h. Receive only. */
 #include <string.h>
 #include "ais_msg.h"
 #include "ais_rx.h"

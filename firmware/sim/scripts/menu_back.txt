@@ -1,0 +1,390 @@
+# EXIT goes back to the page this one was opened from (docs/MENUS.md "Back"):
+# a settings page opened from DV's SETTINGS goes back there, the same page
+# opened from SET goes back to SET, each on the row or the tile page it was
+# left on; a key's page goes back to the radio's screen.
+# tools/test_sim_menu_back.py runs it and reads the "ui page" answers.
+#
+#   src/build/sim/shackbox-sim -v sim/scripts/menu_back.txt
+utc 2026-12-16 16:49:00
+radio 145500000 DV
+wait 800
+
+echo == 1 from the DV folder
+ui key MENU
+wait 300
+ui page
+ui touch 144 90
+wait 300
+ui page
+ui touch 426 180
+wait 300
+ui page
+# its second row (DV Modes): a touch picks it, a second opens it
+ui touch 200 128
+wait 300
+ui touch 200 128
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+shot back_01_dv_settings_row.png
+# the row is still picked: MULTI pressed opens it again
+ui key MULTI_push
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+
+echo == 2 the same page from SET
+ui key MENU
+wait 300
+ui touch 426 180
+wait 300
+ui page
+# SET's 15th row (DV Modes): four MAIN counts a row
+ui dial MAIN 56
+wait 300
+ui key MULTI_push
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+shot back_02_set_row.png
+ui key MULTI_push
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+
+echo == 3 a folder's second page
+ui key MENU
+wait 300
+ui touch 144 90
+wait 300
+ui touch 350 247
+wait 300
+ui page
+ui touch 50 90
+wait 500
+ui page
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+
+echo == 4 a key on the radio's screen
+ui key SCAN
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+ui key QUICK
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+
+echo == 5 opened from nowhere
+ui open FT8
+wait 500
+ui page
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+ui open DV SET
+wait 500
+ui page
+ui key EXIT
+wait 300
+ui page
+# SET's list is on DV Set's row: MULTI pressed opens it again
+ui key MULTI_push
+wait 500
+ui page
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui page
+
+echo == 6 CLOCK
+ui key MENU
+wait 300
+ui touch 238 180
+wait 300
+ui page
+ui touch 50 90
+wait 1500
+ui page
+ui key EXIT
+wait 500
+ui page
+
+echo == 7 the MENU key
+ui open FT8
+wait 500
+ui key MENU
+wait 300
+ui page
+ui key MENU
+wait 300
+ui page
+ui key MENU
+wait 300
+ui touch 144 90
+wait 300
+ui touch 50 90
+wait 500
+ui page
+ui key MENU
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+
+echo == 8 the return key on the screen
+ui key MENU
+wait 300
+ui touch 144 90
+wait 300
+ui page
+ui touch 426 247
+wait 300
+ui page
+ui touch 426 247
+wait 300
+ui page
+
+echo == 9 an app's settings from SET
+# BBS' SET view by its own VIEW key, for the picture; left on HEARD again
+ui open BBS
+wait 800
+ui touch 441 66
+wait 200
+ui touch 441 66
+wait 200
+ui touch 441 66
+wait 200
+ui touch 441 66
+wait 500
+shot back_09_bbs_by_view.png
+ui touch 441 66
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui page
+ui key MENU
+wait 300
+ui touch 426 180
+wait 300
+# SET's 19th row (App Settings): four MAIN counts a row
+ui dial MAIN 72
+wait 300
+ui key MULTI_push
+wait 300
+ui page
+shot back_09_app_settings.png
+# its first row, DV GW: the hotspot's page on its SETUP
+ui key MULTI_push
+wait 500
+ui page
+shot back_09_dvgw_from_set.png
+# EXIT closes SETUP and the page with it: the list
+ui key EXIT
+wait 300
+ui page
+# again, and SETUP's own return key: the list too
+ui key MULTI_push
+wait 500
+ui touch 426 241
+wait 300
+ui page
+# its third row, EchoLink: NET VOICE on EchoLink's SETUP
+ui dial MAIN 8
+wait 300
+ui key MULTI_push
+wait 800
+ui page
+shot back_09_echolink_from_set.png
+ui key EXIT
+wait 500
+ui page
+# the second, AllStar
+ui dial MAIN -4
+wait 300
+ui key MULTI_push
+wait 800
+ui page
+shot back_09_allstar_from_set.png
+ui key EXIT
+wait 500
+ui page
+# the fifth, BBS: its SET view is one of the page's own, and EXIT leaves the page
+ui dial MAIN 12
+wait 300
+ui key MULTI_push
+wait 800
+ui page
+shot back_09_bbs_from_set.png
+ui key EXIT
+wait 500
+ui page
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+
+echo == 10 the same settings from the DV folder, and by the page's own key
+ui key MENU
+wait 300
+ui touch 144 90
+wait 300
+ui touch 426 180
+wait 300
+ui page
+# DV's SETTINGS' fifth row, DV GW
+ui dial MAIN 16
+wait 300
+ui key MULTI_push
+wait 500
+ui page
+shot back_10_dvgw_from_dv.png
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+# DV GW from its tile: the page; its SETUP key, then EXIT: SETUP closed, the page stays
+ui touch 50 180
+wait 500
+ui page
+shot back_10_dvgw_tile.png
+ui touch 426 217
+wait 500
+shot back_10_dvgw_setup_key.png
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+# NET VOICE from its tile: AllStar and its SETUP key, EchoLink and its own
+ui touch 144 180
+wait 500
+ui page
+ui touch 300 131
+wait 800
+ui touch 392 179
+wait 500
+shot back_10_allstar_setup_key.png
+ui key EXIT
+wait 500
+ui key EXIT
+wait 500
+ui page
+ui touch 415 131
+wait 800
+ui touch 392 208
+wait 500
+shot back_10_echolink_setup_key.png
+ui key EXIT
+wait 500
+ui key EXIT
+wait 500
+ui page
+ui key EXIT
+wait 300
+ui page
+
+echo == 11 a card app's settings
+ui open APP SETTINGS
+wait 800
+ui page
+# its last row, DX CLUSTER (the test's card has a DXC.BIN): started on its settings
+ui dial MAIN 28
+wait 300
+ui key MULTI_push
+wait 2000
+ui page
+ui key EXIT
+wait 500
+ui page
+# as the radio starts once that app has ended, its menu closed: App
+# Settings again, on DX CLUSTER's row
+ui key MENU
+wait 300
+ui key MENU
+wait 300
+ui page
+appback DXC.BIN APP SETTINGS
+wait 500
+ui page
+shot back_11_back_on_its_row.png
+# MULTI pressed: that row again
+ui key MULTI_push
+wait 2000
+ui page
+ui key EXIT
+wait 500
+ui page
+# the same app from its tile in MAPS: as ever, and back to the folder
+ui open MENU MAPS
+wait 500
+ui touch 238 180
+wait 2000
+ui page
+ui key EXIT
+wait 500
+ui page
+# ... and the radio starting after it, its menu closed: the folder again
+ui key MENU
+wait 300
+ui key MENU
+wait 300
+ui page
+appback DXC.BIN MENU MAPS
+wait 500
+ui page

@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > KEYER: see kmem_ui.h */
+/* MENU > CW > CW MEM: see kmem_ui.h */
 #include <stdint.h>
 #include "FreeRTOS.h"
 #include "task.h"

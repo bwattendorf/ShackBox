@@ -119,6 +119,15 @@ MUST means a pull request is not merged without it.
   ShackBox's status line, title, theme, language and dials; the kit then calls
   the page's `build`, `update`, `closed` and dial hooks instead of `gui_build`,
   `gui_tick` and `input`.
+- A page with settings in a view of its own (a SETUP key) SHOULD give its
+  `struct kit_page` a `setup` and an `in_setup` (v1.0). ShackBox then lists
+  the app in SET > App Settings and starts it there with the argument
+  `view=setup`: the kit calls `setup` on the page just built, and goes back
+  to ShackBox when `in_setup` says the view has closed. Settings that are a
+  tab of the page give `setup` alone. An app of the release also needs its
+  row in `app_sets` (`firmware/src/app/menu_nav.c`);
+  `tools/test_menu_tiles.py` fails without it, and `tools/test_sim_apps.py`
+  needs the touch that opens the same view by hand (`SETUP_TOUCH`).
 - A callsign on an app's screen SHOULD open its station page (v1.0), as
   everywhere in ShackBox: `.station = &kit_station` and `kit_station_open(call)`,
   or `stn_touch()` on a row (`apps/kit/kit_station.h`), with

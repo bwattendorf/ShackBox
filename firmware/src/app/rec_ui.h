@@ -1,4 +1,4 @@
-/* The RECORD page (rec_ui.c), MENU > RECORD: the receive audio recorded
+/* The RECORD page (rec_ui.c), MENU > RADIO > RECORD: the receive audio recorded
  * to the card (rec.h), and the recordings.
  *
  *                            RECORD

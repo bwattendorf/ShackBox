@@ -2,7 +2,7 @@
  * 16 kHz remote-audio feed, radio_audio_use) taken to 12 kHz (sstv_pic.h's
  * sstv_rs) and decoded by shackbox-modes' ACARS decoder
  * (include/shackbox_acars.h, linked from libshackbox_modes.a) in a task of
- * its own, "acars", one over the idle task, made when MENU > DIGITAL >
+ * its own, "acars", one over the idle task, made when MENU > LISTEN >
  * ACARS opens and ended when it closes.
  *
  * The audio ring, the 12 kHz pieces and the messages heard (acars_msg.h)

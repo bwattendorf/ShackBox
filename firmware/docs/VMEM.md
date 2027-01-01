@@ -1,4 +1,4 @@
-# Voice memories (MENU 2 > DIGITAL > VOICE MEM)
+# Voice memories (MENU > RADIO > VOICE MEM)
 
 Eight short clips of what you hear, kept on the card and played again
 through the speaker: a net's opening, a contest exchange heard, a beacon.

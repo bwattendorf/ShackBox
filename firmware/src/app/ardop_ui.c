@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > ARDOP: see ardop_ui.h. Keys only through ardop.c
+/* MENU > PACKET > ARDOP: see ardop_ui.h. Keys only through ardop.c
  * (ardop_connect, ardop_disconnect, ardop_abort); nothing else here
  * transmits. */
 #include "FreeRTOS.h"

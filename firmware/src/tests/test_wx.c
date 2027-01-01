@@ -1,4 +1,4 @@
-/* apps/weather/wx.c (MENU > DIGITAL > WEATHER's words) on shackbox-modes' weather
+/* apps/weather/wx.c (MENU > MAPS > WEATHER's words) on shackbox-modes' weather
  * data: its PC build when it is there (src/Makefile, WX_HOST_LIB), the
  * simulator's stand-in otherwise (WX_FAKE_LIB: only what the stand-in can
  * say is checked then). Units switch one at a time and the saved byte

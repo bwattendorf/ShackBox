@@ -18,6 +18,8 @@ int sim_hs_look(const char *what);      /* fake_hotspot.c */
 #include "launch.h"
 #include "lib.h"
 #include "lvgl.h"
+#include "app_tiles.h"
+#include "menu_nav.h"
 #include "radio.h"
 #include "remote.h"
 #include "sd_paths.h"
@@ -98,13 +100,28 @@ void remote_task_restart(void)
     printf("restart asked\n");
 }
 
-/* MENU > DIGITAL > APPS's START (app/apps.c): no BOOT.BIN here, so it
- * says so and stays, as the radio does when BOOT.BIN cannot be loaded */
+/* MENU > TOOLS > APPS's START (app/apps.c): no BOOT.BIN here, so it
+ * says so and stays, as the radio does when BOOT.BIN cannot be loaded.
+ * What apps.c has just handed the app is said too, for the tests: the
+ * page EXIT in it comes back to, and each of its arguments. */
 struct handover sim_handover;
 uint8_t sim_launch[LAUNCH_SIZE] __attribute__((aligned(4)));
 void remote_task_run_app(const char *file)
 {
+    static struct launch_in in;
+    struct handover h;
+
+    int sub, back;
+
     printf("app %s asked\n", file);
+    if (!handover_peek(HANDOVER, &h))
+        return;
+    back = app_tile_back(h.page, &sub); /* as main.c's way back reads it */
+    printf("app %s back to %s\n", file, menu_nav_name_at((enum page)back, sub));
+    if (launch_in_get(LAUNCH_IN(LAUNCH_BLOCK), handover_seq(&h), &in) != LAUNCH_OK)
+        return;
+    for (unsigned at = 0; at < in.args_len && at < sizeof in.args; at += strlen(in.args + at) + 1)
+        printf("app %s argument %s\n", file, in.args + at);
 }
 
 /* the receive audio from a file (script line "audio FILE"): 16-bit

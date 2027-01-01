@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > POTA's contacts, spots and self-spot queue, between
+/* MENU > FIELD > POTA's contacts, spots and self-spot queue, between
  * the page (the GUI task) and the card (the remote task, its owner):
  * pota_card.c. The logic is pota.c and pota_spot.c.
  *

@@ -109,7 +109,7 @@ skipped (no duplicates).
 
 ## Editing on the radio
 
-MENU > DIGITAL > PRESETS edits the list as well as tunes it. Picking a
+MENU > RADIO > PRESETS edits the list as well as tunes it. Picking a
 preset with the MULTI dial highlights it without tuning; then **NEW** or
 **EDIT** opens an editor for its name, frequency, mode, filter, the page
 it opens, and the mode settings that bear on it (FT8 offset, keyer WPM and

@@ -1,4 +1,4 @@
-/* The MEMORY page (memory_ui.c), MENU > MEMORY: the memory channels
+/* The MEMORY page (memory_ui.c), MENU > RADIO > MEMORY: the memory channels
  * (memory.h), six at a time.
  *
  *                            MEMORY

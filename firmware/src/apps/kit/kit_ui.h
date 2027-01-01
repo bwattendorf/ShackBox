@@ -8,7 +8,7 @@
  *   ui page           "page NAME": the app's page or view (app_def.page_name,
  *                     else its name: "page CWSKIM")
  *   ui open [NAME]    the app's view NAME (app_def.ui_open); an app with
- *                     no views answers "MENU 1 ..." as APP.BIN's list
+ *                     no views answers "MENU ..." as APP.BIN's list
  *                     starts, so the self-test's has_open() still works
  *   ui ANYTHING ELSE  "ui: in app NAME" (main, debug, reload, warn ... are
  *                     ShackBox's screens, not an app's)

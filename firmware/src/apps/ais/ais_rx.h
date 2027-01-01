@@ -1,4 +1,4 @@
-/* AIS receive (MENU > DIGITAL > AIS, ais_ui.c): ships' position and
+/* AIS receive (MENU > LISTEN > AIS, ais_ui.c): ships' position and
  * voyage messages on 161.975 MHz (A) or 162.025 MHz (B). RECEIVE ONLY.
  *
  * A listener on the discriminator (voc_link_listen, voc_cmd.h: while it is

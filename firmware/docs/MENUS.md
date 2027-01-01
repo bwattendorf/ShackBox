@@ -1,36 +1,140 @@
 # The MENU pages: how each opens, and the way back
 
-Every page has a return key on screen, and EXIT does the same as that key.
-Pressing EXIT again and again always ends on the radio's screen, in four
-presses at most (DV MODE > DV MODES > SET > MENU > the radio).
+## MENU is folders
 
-Where EXIT and each return key go is set in one table,
-`src/app/menu_nav.c`. Both call the same function (`go_back()` in
-`menu_ui.c`), so they cannot disagree. `src/tests/test_menu_nav.c` walks the
-table and checks:
-- from every page, EXIT reaches the radio's screen without going round in a
-  circle;
-- every SET group and DIGITAL mode opens a page, and that page goes back to
-  its list (SET's row it was opened from; DIGITAL's tile page with its
-  tile);
-- every DIGITAL mode is on exactly one of DIGITAL's tiles;
+MENU (the MENU key) is one page of ten tiles: nine folders and SET.
+
+| Folder | What is in it |
+|---|---|
+| RADIO | SCOPE, AUDIO, VOICE MEM, METER, SWR / MEMORY, SCAN, MPAD, RECORD, PRESETS |
+| DV | CS, CD, DR, DV MEMORY, RPT DIR / DV GW, NET VOICE, DV A-RPLY, PICTURE, SETTINGS; its second page: CODE PLUG, FREEDV, dPMR, P25 TRUNK |
+| DIGITAL | FT8, JS8, JT9, WSPR, RTTY / PSK, OLIVIA, HELL, SSTV, WEFAX |
+| CW | DECODER (the CW page), CW MEM (KEYER), CW SKIM, MORSE, and KEY SET (the keyer's settings) |
+| PACKET | APRS, MONITOR (the PACKET page), BBS, MESSAGES, MESHCORE / WINLINK, WL GW (WL GATEWAYS), ARDOP, XARA, PC TX |
+| LISTEN | NAVTEX, ACARS, AIS, POCSAG, DSC / SELCAL, NWR SAME, ALE, WWV, CUBESAT |
+| FIELD | POTA, CONTEST, FIELD DAY, EMERGENCY, FOX / SAT, NETS |
+| MAPS | CLOCK, HAMCLOCK, MAP, ROUTE, GPS / WEATHER, PROP, DX CLUSTER, SCOUT, BEACONS |
+| TOOLS | LOG, LOG SEND, AWARDS, APPS, DMM / HOME, TUNER, DTMF |
+| SET | every settings page, a row each (below) |
+
+A folder is a page of tiles laid out as MENU's (5 x 2, the return key
+under them); DV has two pages, the page numbers under the tiles, and the
+MAIN dial or a page number's touch goes to the other one. Every mode, app
+and tool has one tile, in one folder: nothing is in the menu twice
+(`menu_tiles` in `src/app/menu_nav.c`; `tests/test_menu_nav.c` and
+`tools/test_menu_tiles.py` check it). A tile held shows what it is and
+opens nothing. A tile of a card app (`src/app/app_tiles.c`) whose file is
+not on the card is dimmed and says "not installed"; its page says what to
+copy. Each tile has a picture of its own, a folder's a folder with what it
+holds drawn in it. The tiles can be moved, renamed and taken off
+(docs/MENU_EDIT.md).
+
+**Settings are in SET, all of them**: each settings page is a row of the
+SET list. A folder that has settings of its own also has a tile for them,
+which opens the same pages: DV's **SETTINGS** is a list of SET's four DV
+pages (DV Set, DV Modes, DV My Station, DV Repeater Monitor Set) and of
+the setups of the folder's own pages (below), CW's **KEY SET** is SET >
+Keyer Set.
+
+**App Settings**: some pages and apps keep their settings in a view of
+their own, behind a SETUP key on the page. SET has those too: **SET > App
+Settings** is a list with a row for each, and a row opens the page
+straight on that view:
+
+| Row | Opens | What is set there |
+|---|---|---|
+| DV GW | MENU > DV > DV GW, on its SETUP | the hotspot's network, server, password, RF and links |
+| AllStar | MENU > DV > NET VOICE, on AllStar's SETUP | the node number, its password, ON / OFF |
+| EchoLink | MENU > DV > NET VOICE, on EchoLink's SETUP | call sign, name, place, password, ON / OFF |
+| MORSE | MENU > CW > MORSE (card app), on its SET tab | the trainer's keyer, speed, pitch, lesson ... |
+| BBS | MENU > PACKET > BBS, on its AUTO LIMITS view | the BBS' and the packet link's limits |
+| MESHCORE | MENU > PACKET > MESHCORE (card app), on its SETUP | the board's address, connect at open |
+| WL GW | MENU > PACKET > WL GW (card app), on its SETUP | the Winlink API key, the automatic refresh |
+| DX CLUSTER | MENU > MAPS > DX CLUSTER (card app), on its SETUP | the server, NEED, SPOT ME |
+
+The first three are also rows of DV's SETTINGS. A row named as the page's
+tile is that page's (DV GW); AllStar and EchoLink are the two networks of
+NET VOICE with a setup of their own. A card app whose file is not on the
+card has its row greyed, "not installed", as its tile; its page says what
+to copy. The setting itself stays where it was: the same view opens from
+the page's own SETUP key. APRS is not in the list: its TX+ box switches
+SmartBeaconing and the digipeater on for as long as the page is open, and
+keeps nothing.
+
+The list is `app_sets` in `src/app/menu_nav.c` (a row: the page, and the
+view to open it on, `MENU_VIEW_*`). A page of ShackBox's is shown on its
+settings by `view_show()` in `menu_ui.c`; a card app is started with the
+argument `view=setup`, which the kit's page hands to the app's `setup`
+(`src/apps/kit/kit_page.h`). `tools/test_menu_tiles.py` fails when an app
+has a `setup` and no row, or a row has nothing to open it.
+
+## Back
+
+Every page has a return key on screen, and EXIT does the same as that key:
+**back to the page this one was opened from**, on the row or the page of
+tiles it was left on. DV Modes opened from MENU > DV > SETTINGS goes back to
+that list, and from there to the DV folder; the same page opened from SET
+goes back to SET, on its row. A page opened by a key on the radio's screen
+(SCAN, MPAD, the FUNCTION popup's keys) goes back to the radio's screen.
+Pressing EXIT again and again always ends on the radio's screen. CLOCK
+alone always goes straight back to the radio's screen.
+
+A page opened on its settings from a list (SET > App Settings, DV's
+SETTINGS) goes back to that list when the settings close: EXIT, or the
+view's own return key or DONE, one press. Opened by the page's own SETUP
+key, the same press closes the view and the page stays, as before. BBS'
+AUTO LIMITS and MORSE's SET are views among the page's others, not over
+it: there EXIT leaves the page, to the list it was opened from. A card app
+started from its row comes back to App Settings on that row when it ends.
+
+The MENU key is MENU from any page (and EXIT there is the radio's
+screen); pressed on MENU itself it closes it.
+
+Where a page was opened from is kept by `menu_ui.c` (`struct menu_hist`,
+`src/app/menu_nav.h`: eight steps, the pages in it all different, so it
+cannot go round in a circle). When that is not known (the console's `ui
+open`, back from a card app), EXIT goes where one table says,
+`menu_nav_back()` in `src/app/menu_nav.c`: a tile's page to its folder (on
+the page of tiles with its tile, in your own menu too), a settings page to
+SET on its row. The return keys and EXIT call the same function
+(`go_back()` in `menu_ui.c`), so they cannot disagree.
+`src/tests/test_menu_nav.c` checks:
+- from every page, EXIT reaches the radio's screen, by the table and by
+  any way of opening pages one from another (a random walk);
+- every SET group, folder tile and mode opens a page, and that page goes
+  back to its list or folder;
+- every mode and app is on exactly one tile, and every settings page is
+  in SET;
 - every page can be opened from somewhere and has a name.
 
+`tools/test_sim_menu_back.py` (with `sim/scripts/menu_back.txt`) goes
+through it in the simulator: the same settings page from DV's SETTINGS and
+from SET, a folder's second page, a key's page, `ui open`, CLOCK, the MENU
+key and the return key; then App Settings: each of ShackBox's own rows
+opens the view the page's own key opens (the pictures are compared) and
+goes back to the list, from SET and from DV's SETTINGS; a card app's row
+starts it with `view=setup` and hands it App Settings to come back to, on
+its row, while its tile starts it as ever. `tools/test_sim_apps.py` starts
+each such app on its settings in its own simulator.
+
 On the radio, the console's `ui page` reports which page is open (and
-whether a popup is over it). The nightly UI test uses this.
+whether a popup is over it): a folder is `MENU DV`, on its second page of
+tiles `MENU DV 2`. The nightly UI test uses this.
 
 `ui open NAME` opens a page by that name, from anywhere: the names `ui
 page` gives (`ui open KEYER`, `ui open "QSO/RX LOG"` as `ui open
-qso/rx_log`), MENU 2's tile names (`DV GW`, `DV A-RPLY`), `WL GW`, `MENU`
-(MENU 1) and `DIGITAL 1` .. `DIGITAL 6` (DIGITAL's tile pages); case is
-ignored and `_` stands for a space. Popups over the screen close first.
-It answers `ok`, or `unknown page; pages:` and the names; `ui open` alone
-lists them. It opens the page as a touch on its tile would (a list on its
-first row, EMERGENCY on its confirm screen) and nothing more: it presses
-nothing on the page, changes no setting and cannot reach a transmit
-action (`tests/test_menu_nav.c` checks the names, `tools/test_ui_open.py`
-the code between the console and the page). The simulator's scripts take
-it too.
+qso/rx_log`, `ui open MENU DV 2`), some tiles' names (`DV GW`, `DV
+A-RPLY`, `WL GW`) and `DIGITAL` (the DIGITAL folder, as it was called
+before the folders); case is ignored and `_` stands for a space. Popups
+over the screen close first. It answers `ok`, or `unknown page; pages:`
+and the names; `ui open` alone lists them. It opens the page as a touch on
+its tile would (a list on its first row, EMERGENCY on its confirm screen)
+and nothing more: it presses nothing on the page, changes no setting and
+cannot reach a transmit action (`tests/test_menu_nav.c` checks the names,
+`tools/test_ui_open.py` the code between the console and the page). The
+simulator's scripts take it too. The names of before the folders (`MENU
+1`, `MENU 2`, `MENU 3`, `DIGITAL 1` to `DIGITAL 7`) are no more and are
+refused.
 
 **Before EXIT goes back a page, it first stops an instant replay that is
 playing (the SPEECH key, docs/REPLAY.md), then closes whatever is on top of
@@ -47,8 +151,9 @@ Keys marked "not yet" or "locked" give a short note when touched. As of
 
 Turned, MULTI moves what the MAIN dial moves on that page, a step a click: a
 list's row, a file in PICTURE, a value being changed. On the tile
-pages (MENU, DIGITAL) it moves a blue mark from tile to tile and on to the
-next page. Pages with a use of their own for it (FT8's decodes, CW's pitch,
+pages (MENU, a folder) it moves a blue mark from tile to tile and on to the
+folder's next page; back on a page, the mark is on the tile it was left
+on. Pages with a use of their own for it (FT8's decodes, CW's pitch,
 APRS' list) keep it; on REF ADJUST only MAIN moves the value.
 
 Pressed and let go within 1 s it opens the choice, as a second touch: the
@@ -62,14 +167,16 @@ answers a question over a page (a restart): a touch does.
 
 | Page | How it opens | Return key | EXIT | Rows/keys not there yet |
 |---|---|---|---|---|
-| MENU 1 / 2 / 3 | MENU key; MENU: the next page (after 3: 1); the MAIN dial a page a detent; a page number's touch | bottom right | radio | MENU 1's VOICE tile opens VOICE MEM (back: MENU 1); in CW it is KEY SET (KEYER SET) |
-| SET | MENU > SET (either page); MENU key on QUICK | right column, bottom | MENU 1 | none: every group opens something |
-| QUICK MENU | QUICK key (again: closed) | right column | radio | in LSB and USB: SSB RX (SSB, DSB, ISB) and ISB Listen (Both, USB, LSB), a touch steps each, greyed without ShackBox's DSP program, refused while transmitting (docs/DSB_ISB.md); in the other non-DV modes: one row, "not yet in this mode" |
+| MENU | MENU key, from the radio's screen or any page (on MENU: closed) | bottom right | radio | |
+| A folder (RADIO ... TOOLS) | its tile on MENU; DV's second page: the MAIN dial, or a page number's touch | bottom right | MENU | |
+| SET | MENU > SET | right column, bottom | MENU | none: every group opens something |
+| DV SETTINGS | MENU > DV > SETTINGS: SET's four DV pages, then DV GW's, AllStar's and EchoLink's setups, a row each | right column | the DV folder | |
+| APP SETTINGS | SET > App Settings: the pages and apps with settings in a view of their own, a row each (above) | right column | SET (its row) | a card app not on the card: its row greyed, "not installed" |
+| QUICK MENU | QUICK key, from the radio's screen or any page (again: closed) | right column | radio | in LSB and USB: SSB RX (SSB, DSB, ISB) and ISB Listen (Both, USB, LSB), a touch steps each, greyed without ShackBox's DSP program, refused while transmitting (docs/DSB_ISB.md); in the other non-DV modes: one row, "not yet in this mode" |
 | FUNCTION | SET > Function | right column | SET (Function row) | Beep Level steps OFF, 20..100 % (app/beep.h); Call Alert and Picture Alert step ON, NO BEEP, OFF (docs/CALL_ALERT.md, app/pic_alert_ui.h) |
 | TIME SET | SET > Time Set | right column | SET (Time Set row); while editing: stops editing | NTP ("not yet"); UTC Offset Mode switches Manual / Auto (GPS) in place; UTC Offset is set with the MAIN dial in Manual only (a note in Auto); Time Zone and the clock rows are read-only (note) |
 | DV MODES | SET > DV Modes | right column | SET (DV Modes row) | |
 | DV MY STATION | SET > DV My Station | right column | SET (its row); entry open: closes it | |
-| DIGITAL | MENU 2 > DIGITAL: six pages of tiles (below); the MAIN dial or a page number: another page | bottom right | MENU 2 | |
 | Popups on the radio's screen (MODE, FILTER, SPAN, TS, BAND, FUNCTION, MULTI, SCOPE VIEW) | their keys or touches | card bottom right | closes it | |
 
 DV MY STATION's rows: My Call Sign, My Call Note (D-STAR), **TX Message
@@ -118,7 +225,7 @@ for the PC to send audio to the radio.
 
 FUNCTION's **Emergency Key** row: OFF (the default), CALL x5, CALL x4 and
 round; saved in the settings (byte 382, OFF in every older file). Set, the
-CALL key pressed quickly that many times opens MENU > DIGITAL >
+CALL key pressed quickly that many times opens MENU > FIELD >
 EMERGENCY's confirm screen from any page (docs/EMERGENCY_MODE.md); CALL's
 own presses are then taken (no "not yet" note).
 
@@ -208,33 +315,40 @@ receivers' work area (FT8 in Background, say) the labels pause and the
 scope says so. The choices are `autoid_open` (autoid.c), host-tested in
 tests/test_autoid.c.
 
-## Pages from MENU
+## Pages from RADIO, DV, MAPS and TOOLS
+
+The EXIT column says where the page goes back to when it was opened from
+its own tile (from somewhere else: there, see Back above), and what closes
+first.
 
 | Page | How it opens | Return key | EXIT | Rows/keys not there yet |
 |---|---|---|---|---|
-| MEMORY | MENU 1 > MEMORY | right column | MENU 1 | tone/offset (not built) |
-| MEMORY > CHIRP | MEMORY's CHIRP key: a panel over the page (IMPORT / EXPORT / BACK; IMPORT confirms before it writes, EXPORT asks before it replaces `\SHACKBOX\CONFIG\CHIRP.CSV`; docs/CHIRP.md) | BACK, CANCEL or OK on the panel | MENU 1 (a staged import is let go) | stock IC-705 memory CSV (columns unknown) |
-| SCAN | MENU 1 > SCAN; SCAN key | right column | MENU 1 (a scan runs on the radio's screen; any key stops it) | |
-| SCAN > SCANNER | SCAN's SCANNER key; SCAN while the scanner runs (receive only: groups, priority, hold, lockout, the heard log; docs/SCANNER.md) | right column | MENU 1 (the scanner runs on; its chip or any key stops it) | trunking (phase 2) |
-| MPAD | MENU 1 > MPAD; MPAD key | right column | MENU 1 | |
-| METER | MENU 1 > METER | right column | MENU 1 | |
-| SWR | MENU 1 > SWR | right column | MENU 1 | sweep keys TX-locked (note) |
-| AUDIO | MENU 1 > AUDIO | right column | MENU 1 | |
-| RECORD | MENU 1 > RECORD | right column | MENU 1 | |
-| SCOPE | MENU 1 > SCOPE | (closes the menu) | | |
-| DV MEMORY | MENU 2 > DV MEMORY | right column | MENU 2 | |
-| CS | MENU 2 > CS | right column | MENU 2; keyboard or RX>CS list first | |
-| CD (RX HISTORY) | MENU 2 > CD; QUICK > RX History | its own | radio | |
+| MEMORY | MENU > RADIO > MEMORY | right column | RADIO | tone/offset (not built) |
+| MEMORY > CHIRP | MEMORY's CHIRP key: a panel over the page (IMPORT / EXPORT / BACK; IMPORT confirms before it writes, EXPORT asks before it replaces `\SHACKBOX\CONFIG\CHIRP.CSV`; docs/CHIRP.md) | BACK, CANCEL or OK on the panel | RADIO (a staged import is let go) | stock IC-705 memory CSV (columns unknown) |
+| SCAN | MENU > RADIO > SCAN; SCAN key | right column | RADIO (a scan runs on the radio's screen; any key stops it) | |
+| SCAN > SCANNER | SCAN's SCANNER key; SCAN while the scanner runs (receive only: groups, priority, hold, lockout, the heard log; docs/SCANNER.md) | right column | RADIO (the scanner runs on; its chip or any key stops it) | trunking (phase 2) |
+| MPAD | MENU > RADIO > MPAD; MPAD key | right column | RADIO | |
+| METER | MENU > RADIO > METER | right column | RADIO | |
+| SWR | MENU > RADIO > SWR | right column | RADIO | sweep keys TX-locked (note) |
+| AUDIO | MENU > RADIO > AUDIO | right column | RADIO | |
+| RECORD | MENU > RADIO > RECORD | right column | RADIO | |
+| SCOPE | MENU > RADIO > SCOPE | (closes the menu) | | |
+| DV MEMORY | MENU > DV > DV MEMORY | right column | DV | |
+| CS | MENU > DV > CS | right column | DV; keyboard or RX>CS list first | |
+| CD (RX HISTORY) | MENU > DV > CD; QUICK > RX History | its own | radio | |
 | CALLS TO YOU | the status bar's CALL (while a call to us is not seen); QUICK in the digital voice modes; the note's touch when the caller is not known | bottom right; EXIT | what was open | closes when sending begins; refused while sending or armed (note) |
-| DV AUTO REPLY | MENU 2 > DV A-RPLY | bottom right | MENU 2 | TX-locked text |
-| HOTSPOT | MENU 2 > DV GW | right | MENU 2; keyboard first | TX-locked text; LINK refused while SCOUT runs (note); TERM: Network Terminal, the radio's microphone to the linked network over Wi-Fi, never on the air, locked until `netterm unlock` on the USB console (docs/NET_TERMINAL.md) |
-| PICTURE | MENU 2 > PICTURE | right column | MENU 2; viewer or SEND first | SEND (the picture made ready, then a touch on the page's own SEND): bench-locked (note); STOP ends it; with the page left it goes on, a strip with STOP on every page |
-| GPS | MENU 2 > GPS | bottom left | MENU 2 | |
-| DTMF | MENU 2 > DTMF | bottom right | MENU 2; keypad first | SEND TX-locked (note). The return key stays visible with the keypad open and leaves without keeping the edit |
+| DV AUTO REPLY | MENU > DV > DV A-RPLY | bottom right | DV | TX-locked text |
+| HOTSPOT | MENU > DV > DV GW | right | DV; keyboard first | TX-locked text; LINK refused while SCOUT runs (note); TERM: Network Terminal, the radio's microphone to the linked network over Wi-Fi, never on the air, locked until `netterm unlock` on the USB console (docs/NET_TERMINAL.md) |
+| PICTURE | MENU > DV > PICTURE | right column | DV; viewer or SEND first | SEND (the picture made ready, then a touch on the page's own SEND): bench-locked (note); STOP ends it; with the page left it goes on, a strip with STOP on every page |
+| GPS | MENU > MAPS > GPS | bottom left | MAPS | |
+| DTMF | MENU > TOOLS > DTMF | bottom right | TOOLS; keypad first | SEND TX-locked (note). The return key stays visible with the keypad open and leaves without keeping the edit |
 
 ## SET groups
 
-Each of these goes back to SET, landing on its own row.
+Each of these, opened from SET, goes back to SET, landing on its own row;
+opened from a folder's settings tile (DV's SETTINGS, CW's KEY SET), back
+there. FUNCTION, TIME SET, DV MODES and DV MY STATION are in the table
+further up.
 
 | Page | How it opens | Return key | EXIT | Rows/keys not there yet |
 |---|---|---|---|---|
@@ -251,9 +365,10 @@ Each of these goes back to SET, landing on its own row.
 | OTHERS | SET > Others | bottom right | SET | Touch Cal., Clone, Reset ("not yet" labels) |
 | SETUP WIZARD | SET > Setup Wizard (the last group); by itself once at the first power-up with a settings file that has not seen it (app/setup_ui.h) | none: BACK / SKIP / NEXT, FINISH on the last screen (SKIP, FINISH: to the radio) | SET (marks it seen) | EDIT and WLAN SET open MY STATION / WLAN SET, whose return key and EXIT come back to the wizard's screen; NARROWER only narrows the band plan (greyed when nothing is narrower) |
 | BATTERY | SET > Battery | bottom right | SET | |
+| KEYER SET | SET > Keyer Set; MENU > CW > KEY SET | right column | SET (its row), or the CW folder; while a value is being changed: stops that | |
 | REF ADJUST | SET > Function > REF Adjust | bottom left | FUNCTION | |
 | DV MODE (a mode) | SET > DV Modes > a mode | right | DV MODES (its row) | |
-| dPMR (card app DPMR.BIN) | DIGITAL 6, tile 2; SET > DV Modes (the last row) | right | the one it was opened from; the radio back on the frequency and mode it had | receive only: every keying refused while open; voice untested (docs/DPMR.md) |
+| dPMR (card app DPMR.BIN) | MENU > DV, its second page; SET > DV Modes (the last row) | right | the one it was opened from; the radio back on the frequency and mode it had | receive only: every keying refused while open; voice untested (docs/DPMR.md) |
 
 ### SET > Display > Start-up Morse
 
@@ -263,7 +378,7 @@ Morse at power-up **from December 24 to January 1** (the radio's local date:
 the GPS's UTC time with SET > Time Set's offset, Manual or Auto; before the
 GPS has it, the clock chip's date when that is sure), on the
 **speaker only**, at 20 WPM, at the CW pitch (MULTI's CW PITCH) and the
-AF gain. It never transmits: it is receive audio on MENU > DIGITAL >
+AF gain. It never transmits: it is receive audio on MENU > CW >
 MORSE's side tone line.
 
 - **ON** (the default on a new card and for every older SETTINGS.BIN,
@@ -289,77 +404,51 @@ MORSE's side tone line.
   Bluetooth headset), the KEY jack's paddle (read in CW modes), or any
   transmission; it does not come back until the next power-up.
 
-## MENU 3
+## The modes and apps in the folders
 
-ShackBox's own page of MENU: the DIGITAL modes used most, a touch each
-instead of MENU 2 > DIGITAL > a page > the tile: FT8, APRS, CW, CW MEM (KEYER),
-MORSE / CLOCK, SCOUT, POTA, SAT, SET. A page opened here goes back to
-MENU 3 (`menu_nav_back_via`), CLOCK still to the radio's screen; the same
-page opened from DIGITAL goes back to DIGITAL.
+Each page below goes back to the folder it was opened from (see Back
+above), on the page of tiles with its tile, except CLOCK (the radio's
+screen). MENU's old third page and DIGITAL's seven pages of tiles are no
+more: what was on them is in the folders, once.
 
-## MENU 2 > DIGITAL
-
-DIGITAL is six pages of tiles, laid out as MENU's (5 x 2, the page
-numbers and the return key under them), a group a page
-(`menu_digi_tiles` in `src/app/menu_nav.c`):
-
-| Page | Tiles |
-|---|---|
-| 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA / WSPR, HELL, SSTV, NAVTEX, ACARS |
-| 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP / WINLINK, WL GW (WL GATEWAYS), PC TX, XARA, HOME |
-| 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX / HAMCLOCK, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
-| 4 Tools | CW MEM (KEYER), MORSE, VOICE MEM, DMM, APPS / PRESETS, WWV, CODE PLUG, TUNER |
-| 5 More decoders | JS8, JT9, CW SKIM, WEFAX |
-| 6 Digital voice | FREEDV, dPMR, DR, RPT DIR |
-
-A tile of a card app (`src/app/app_tiles.c`) whose file is not on the card is
-dimmed and says "not installed"; its page says what to copy. Each app has a
-picture of its own, the same one in the APPS list (`tools/test_menu_tiles.py`).
-
-A touch opens the mode's page; a tile held shows what the mode is (the
-list's old second column: "receive; send locked" and so on) and opens
-nothing. The MAIN dial, a detent a page, or a page number's touch goes to
-another page. Each mode's page goes back to DIGITAL on its own tile
-page, except CLOCK (the radio's screen).
-
-| Page | DIGITAL page, tile | Return key | EXIT | Rows/keys not there yet |
+| Page | Folder, tile | Return key | EXIT | Rows/keys not there yet |
 |---|---|---|---|---|
-| FT8 | 1, tile 1 | right column | DIGITAL | CQ / REPLY TX-locked (note); the mode key (under RETURN) cycles FT8, FT4 and JT65 (60 s periods); JT9 not yet (RAM) |
-| CW | 1, tile 2 | right column | DIGITAL | |
-| RTTY (card app RTTY.BIN) | 1, tile 3 | bottom right | DIGITAL | TX line locked until its bench check |
-| PSK (card app PSK.BIN) | 1, tile 4 | bottom right | DIGITAL | TX line locked until its bench check |
-| WSPR | 1, tile 6 | right column | DIGITAL | |
-| APRS | 2, tile 1 | right column | DIGITAL | receive only; TUNE becomes QSY for 2 minutes when a frequency is heard (docs/APRS_NOTICES.md); messages to my call shown, never answered |
-| BBS | 2, tile 4 | right column | DIGITAL | "BBS OFF" TX-locked |
-| HELL | 1, tile 7 | right column | DIGITAL | TX-locked text |
-| SSTV | 1, tile 8 | right column | DIGITAL; saved pictures first (EXIT also drops a SEND being picked) | SEND key: "TX locked" until its bench check (GEN_TX_BENCH_SSTV) |
-| HOME | 2, tile 10 | bottom right | DIGITAL | |
-| CLOCK | 3, tile 1 | bottom right | the radio (straight back, by design) | |
-| DMM | 4, tile 3 | bottom right | DIGITAL; a picked alarm limit let go first | |
-| NAVTEX (card app NAVTEX.BIN) | 1, tile 9 | bottom right | DIGITAL | receive only |
-| SAT (card app SAT.BIN) | 3, tile 2 | bottom right | DIGITAL; TRACK goes off with the page | receive only: no uplink, no transmit (docs/SAT.md) |
-| POTA | 3, tile 3 | bottom right | DIGITAL; a call or reference being typed first | receive and logging only: SPOT only queues on the card, spot lists from the card (Wi-Fi is phase 2, docs/POTA_SOTA.md) |
-| SCOUT | 3, tile 4 | bottom right | DIGITAL (Scout runs on with the page closed); MAP opens CLOCK | receive only: FT8 band watch, the scan on the CLOCK map (docs/SCOUT.md) |
-| FOX (card app FOX.BIN) | 3, tile 5 | bottom right | DIGITAL; the run ends with the page (the track on the card is kept) | receive only (docs/FOX.md); ATT on V/UHF: a note (HF only so far) |
-| ACARS (card app ACARS.BIN) | 1, tile 10 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only (docs/ACARS.md); positions as text, not on the map |
-| CONTEST | 3, tile 7 | bottom right | DIGITAL; the keyboard closes first | logging only: no keyer, never tunes (docs/CONTEST.md); the log is on the card, read back when it opens |
-| EMERGENCY | 3, tile 9 | bottom right | DIGITAL (the confirm screen: CANCEL; opened by the Emergency Key: the radio); the backlight, the screen saver and the frequency and mode put back | receive and logging only (docs/EMERGENCY_MODE.md); ICS-213 entry not yet |
-| POCSAG | 2, tile 3 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only: every keying refused while open (docs/POCSAG.md) |
-| AIS | 2, tile 2 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only: every keying refused while open; needs a wider DSP channel to hear any but near ships (docs/AIS.md) |
-| RPT DIR | 6, tile 4 | bottom right | DIGITAL; a search under way stopped | receive only (docs/RPTDIR.md): your own REPEATER.CSV; a touch tunes to the output, shift and tone shown, not set (no duplex or CTCSS yet) |
-| VOICE MEM | 4, tile 2 | bottom right | DIGITAL; a recording stopped unsaved, a clip playing stopped | receive audio only, played to the speaker (docs/VMEM.md); SEND locked (no ARM transmit audio yet); no microphone recording |
-| DR | 6, tile 3 | bottom right | DIGITAL; a call or reflector being typed first | sets MENU > CS's route; the PTT keys as before (through tx_guard); USE sets DUP and the offset too; a repeater with an input offset is locked until its bench check (docs/DR.md) |
-| KEYER | 4, tile 1 | bottom right | DIGITAL; a call or number being typed first | SEND keys CW in CW and CW-R through `cw_key_send()` and tx_guard (refused while Transmit is OFF; not yet bench-checked on the air, docs/KEYER.md); memories edited in KEYER.TXT |
-| TUNER | 4, tile 9 | bottom right | DIGITAL; a tune stopped | an antenna tuner on a steady carrier, the ATU-10 (docs/TUNER_ATU10.md): TUNE is TX-locked (`TUNER_BENCH_OPEN` 0) and says so; TUNER (OFF, ATU-10) and POWER (1, 2, 3 W) are kept |
-| FIELD DAY | 3, tile 8 | bottom right | DIGITAL; a call or exchange being typed first; the network stops with the page and its log's memory is given back (the others send it again) | logging only, never keys or tunes (docs/FIELDDAY.md); the node and last entry number in SETTINGS.BIN |
-| OLIVIA (card app OLIVIA.BIN) | 1, tile 5 | bottom right | DIGITAL; the TX line closes first; a line being sent stopped | TX line locked until its bench check (GEN_TX_BENCH_OLIVIA); our own waveform, untested against other Olivia programs; FT8 (page, Scout, Background) gives way while it is open |
-| JS8, JT9, CW SKIM, WEFAX (card apps) | 5, tiles 1 to 4 | EXIT key | DIGITAL | JS8's send TX-locked; the others receive only |
-| XARA (card app XARA.BIN) | 2, tile 9 | EXIT key | DIGITAL | send TX-locked |
-| HAMCLOCK (card app HAMCLOCK.BIN) | 3, tile 6 | EXIT key | DIGITAL | display only |
-| FREEDV (card app FREEDV.BIN) | 6, tile 1 | EXIT key | DIGITAL | send TX-locked |
-| WEATHER (card app WEATHER.BIN) | 3, tile 10 | bottom right | DIGITAL; a file being read let go | forecast, alerts, conditions and space weather, fetched over Wi-Fi while it is open (docs/WEATHER.md); why there is no fresh data; what it would fetch (nothing is fetched); TEMP/WIND/PRESS/DIST units kept (byte 860) |
-| PRESETS | 4, tile 6 | bottom right | DIGITAL; a file being read let go | one-tap presets (docs/PRESETS.md): a touch tunes frequency, mode and filter and opens the preset's page; never turns Transmit on, never keys; its mode settings shown, not set; no editor yet |
-| MORSE | 4, tile 2 | its return key | DIGITAL; settings saved, the paddle back to the keyer | the Morse trainer and its game: the speaker's side tone only, never keys (docs/MORSE.md) |
+| FT8 | DIGITAL, tile 1 | right column | DIGITAL | CQ / REPLY TX-locked (note); the mode key (under RETURN) cycles FT8, FT4 and JT65 (60 s periods); JT9 not yet (RAM) |
+| CW | CW, tile 1 ("DECODER") | right column | CW | |
+| RTTY (card app RTTY.BIN) | DIGITAL, tile 5 | bottom right | DIGITAL | TX line locked until its bench check |
+| PSK (card app PSK.BIN) | DIGITAL, tile 6 | bottom right | DIGITAL | TX line locked until its bench check |
+| WSPR | DIGITAL, tile 4 | right column | DIGITAL | |
+| APRS | PACKET, tile 1 | right column | PACKET | receive only; TUNE becomes QSY for 2 minutes when a frequency is heard (docs/APRS_NOTICES.md); messages to my call shown, never answered |
+| BBS | PACKET, tile 3 | right column | PACKET | "BBS OFF" TX-locked |
+| HELL | DIGITAL, tile 8 | right column | DIGITAL | TX-locked text |
+| SSTV | DIGITAL, tile 9 | right column | DIGITAL; saved pictures first (EXIT also drops a SEND being picked) | SEND key: "TX locked" until its bench check (GEN_TX_BENCH_SSTV) |
+| HOME | TOOLS, tile 6 | bottom right | TOOLS | |
+| CLOCK | MAPS, tile 1 | bottom right | the radio (straight back, by design) | |
+| DMM | TOOLS, tile 5 | bottom right | TOOLS; a picked alarm limit let go first | |
+| NAVTEX (card app NAVTEX.BIN) | LISTEN, tile 1 | bottom right | LISTEN | receive only |
+| SAT (card app SAT.BIN) | FIELD, tile 6 | bottom right | FIELD; TRACK goes off with the page | receive only: no uplink, no transmit (docs/SAT.md) |
+| POTA | FIELD, tile 1 | bottom right | FIELD; a call or reference being typed first | receive and logging only: SPOT only queues on the card, spot lists from the card (Wi-Fi is phase 2, docs/POTA_SOTA.md) |
+| SCOUT | MAPS, tile 9 | bottom right | MAPS (Scout runs on with the page closed); MAP opens CLOCK | receive only: FT8 band watch, the scan on the CLOCK map (docs/SCOUT.md) |
+| FOX (card app FOX.BIN) | FIELD, tile 5 | bottom right | FIELD; the run ends with the page (the track on the card is kept) | receive only (docs/FOX.md); ATT on V/UHF: a note (HF only so far) |
+| ACARS (card app ACARS.BIN) | LISTEN, tile 2 | bottom right | LISTEN; the reader closes first; the radio back on the frequency and mode it had | receive only (docs/ACARS.md); positions as text, not on the map |
+| CONTEST | FIELD, tile 2 | bottom right | FIELD; the keyboard closes first | logging only: no keyer, never tunes (docs/CONTEST.md); the log is on the card, read back when it opens |
+| EMERGENCY | FIELD, tile 4 | bottom right | FIELD (the confirm screen: CANCEL; opened by the Emergency Key: the radio); the backlight, the screen saver and the frequency and mode put back | receive and logging only (docs/EMERGENCY_MODE.md); ICS-213 entry not yet |
+| POCSAG | LISTEN, tile 4 | bottom right | LISTEN; the reader closes first; the radio back on the frequency and mode it had | receive only: every keying refused while open (docs/POCSAG.md) |
+| AIS | LISTEN, tile 3 | bottom right | LISTEN; the reader closes first; the radio back on the frequency and mode it had | receive only: every keying refused while open; needs a wider DSP channel to hear any but near ships (docs/AIS.md) |
+| RPT DIR | DV, tile 5 | bottom right | DV; a search under way stopped | receive only (docs/RPTDIR.md): your own REPEATER.CSV; a touch tunes to the output, shift and tone shown, not set (no duplex or CTCSS yet) |
+| VOICE MEM | RADIO, tile 3 | bottom right | RADIO; a recording stopped unsaved, a clip playing stopped | receive audio only, played to the speaker (docs/VMEM.md); SEND locked (no ARM transmit audio yet); no microphone recording |
+| DR | DV, tile 3 | bottom right | DV; a call or reflector being typed first | sets MENU > CS's route; the PTT keys as before (through tx_guard); USE sets DUP and the offset too; a repeater with an input offset is locked until its bench check (docs/DR.md) |
+| KEYER | CW, tile 2 ("CW MEM") | bottom right | CW; a call or number being typed first | SEND keys CW in CW and CW-R through `cw_key_send()` and tx_guard (refused while Transmit is OFF; not yet bench-checked on the air, docs/KEYER.md); memories edited in KEYER.TXT |
+| TUNER | TOOLS, tile 7 | bottom right | TOOLS; a tune stopped | an antenna tuner on a steady carrier, the ATU-10 (docs/TUNER_ATU10.md): TUNE is TX-locked (`TUNER_BENCH_OPEN` 0) and says so; TUNER (OFF, ATU-10) and POWER (1, 2, 3 W) are kept |
+| FIELD DAY | FIELD, tile 3 | bottom right | FIELD; a call or exchange being typed first; the network stops with the page and its log's memory is given back (the others send it again) | logging only, never keys or tunes (docs/FIELDDAY.md); the node and last entry number in SETTINGS.BIN |
+| OLIVIA (card app OLIVIA.BIN) | DIGITAL, tile 7 | bottom right | DIGITAL; the TX line closes first; a line being sent stopped | TX line locked until its bench check (GEN_TX_BENCH_OLIVIA); our own waveform, untested against other Olivia programs; FT8 (page, Scout, Background) gives way while it is open |
+| JS8, JT9, CW SKIM, WEFAX (card apps) | DIGITAL (JS8, JT9, WEFAX), CW (CW SKIM) | EXIT key | its folder | JS8's send TX-locked; the others receive only |
+| XARA (card app XARA.BIN) | PACKET, tile 9 | EXIT key | PACKET | send TX-locked |
+| HAMCLOCK (card app HAMCLOCK.BIN) | MAPS, tile 2 | EXIT key | MAPS | display only |
+| FREEDV (card app FREEDV.BIN) | DV (its second page), tile 2 | EXIT key | DV | send TX-locked |
+| WEATHER (card app WEATHER.BIN) | MAPS, tile 6 | bottom right | MAPS; a file being read let go | forecast, alerts, conditions and space weather, fetched over Wi-Fi while it is open (docs/WEATHER.md); why there is no fresh data; what it would fetch (nothing is fetched); TEMP/WIND/PRESS/DIST units kept (byte 860) |
+| PRESETS | RADIO, tile 10 | bottom right | RADIO; a file being read let go | one-tap presets (docs/PRESETS.md): a touch tunes frequency, mode and filter and opens the preset's page; never turns Transmit on, never keys; its mode settings shown, not set; no editor yet |
+| MORSE | CW, tile 4 | its return key | CW; settings saved, the paddle back to the keyer | the Morse trainer and its game: the speaker's side tone only, never keys (docs/MORSE.md) |
 
 ## Keys on the radio's screen
 

@@ -477,7 +477,7 @@ def cmd_copy(a):
         os.fsync(f.fileno())
     if to.read_bytes() != data:
         raise Stop("%s did not come out right: try another card" % to)
-    print("%s is on the card. Eject the card, put it in the radio, then MENU > DIGITAL > APPS." % to)
+    print("%s is on the card. Eject the card, put it in the radio, then MENU > TOOLS > APPS." % to)
 
 
 def main(argv=None):

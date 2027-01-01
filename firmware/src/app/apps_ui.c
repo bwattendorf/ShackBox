@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > APPS: see apps_ui.h. The card's work is apps.c's (the
+/* MENU > TOOLS > APPS: see apps_ui.h. The card's work is apps.c's (the
  * remote task); this page asks and shows. */
 #include "FreeRTOS.h"
 #include "task.h"

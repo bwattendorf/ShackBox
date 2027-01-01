@@ -1,4 +1,4 @@
-/* sat_sky.c: the sky plot's geometry (MENU > DIGITAL > SAT) */
+/* sat_sky.c: the sky plot's geometry (MENU > FIELD > SAT) */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

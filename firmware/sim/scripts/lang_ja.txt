@@ -1,6 +1,6 @@
-# The Japanese screens (docs/LANGUAGES.md): the main screen, MENU (both
-# pages), DIGITAL, SET and SET > Display with src/ui/lang/ja.txt and the
-# font made from it. The font is not in the repository: make a card first.
+# The Japanese screens (docs/LANGUAGES.md): the main screen, MENU, its DV
+# and DIGITAL folders, SET and SET > Display with src/ui/lang/ja.txt and
+# the font made from it. The font is not in the repository: make a card first.
 #
 #   mkdir -p /tmp/ja/IC-705
 #   cp src/ui/lang/ja.txt /tmp/ja/IC-705/LANG.TXT
@@ -16,16 +16,18 @@ scope 1000 FIX
 wait 3000
 shot ja_main.png
 
-# MENU, its two pages
+# MENU: its folders; DV, the second
 ui key MENU
 wait 300
 shot ja_menu.png
-ui touch 287 247
+ui touch 144 90
 wait 300
-shot ja_menu2.png
+shot ja_menu_dv.png
 
-# DIGITAL: its first page of tiles
-ui touch 331 180
+# DIGITAL: MENU's third folder
+ui key EXIT
+wait 300
+ui touch 238 90
 wait 300
 shot ja_digital.png
 
@@ -34,12 +36,11 @@ ui touch 50 90
 wait 3000
 shot ja_ft8.png
 
-# SET: MENU's last tile; then SET > Display, its 8th row
+# SET: MENU's last tile (EXIT from FT8 is DIGITAL, again MENU); then
+# SET > Display, its 8th row
 ui key EXIT
 wait 300
 ui key EXIT
-wait 300
-ui key MENU
 wait 300
 ui touch 425 180
 wait 300

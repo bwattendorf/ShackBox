@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > RPT DIR (rptdir_ui.c): the repeaters nearest the radio
+/* MENU > DV > RPT DIR (rptdir_ui.c): the repeaters nearest the radio
  * from the user's own list on the card (docs/RPTDIR.md, rptdir.h). Receive
  * only: nothing here transmits.
  *
@@ -15,7 +15,7 @@
  *
  * The answer's memory (about 1.2 KB) is taken when the page opens and
  * given back when it closes, as is the card job's (rptdir_file.h). The
- * return key and EXIT go back to the DIGITAL list. */
+ * return key and EXIT go back to where it was opened from. */
 #ifndef RPTDIR_UI_H
 #define RPTDIR_UI_H
 

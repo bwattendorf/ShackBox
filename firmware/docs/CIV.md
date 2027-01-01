@@ -13,7 +13,7 @@ the same tuning the pages use. Nothing it sends changes the transmit
 switch, the power cap or the band limits (or any other setting). The one
 keying command is the PTT, 1C 00 01 / 00, and only for PC TX (Bruce,
 2026-12-18; docs/USB_AUDIO.md "CAT PTT"): it keys only after the
-operator turned CAT on on MENU > DIGITAL > PC TX, through the same
+operator turned CAT on on MENU > PACKET > PC TX, through the same
 checks as PC TX's own TX key; or (Bruce, 2026-12-30) while SET > Function >
 MOD Input is USB, as a second PTT button beside the hand microphone's, in
 LSB, USB, AM and FM (drivers/mod_in.h). Otherwise it is answered NG, as every other

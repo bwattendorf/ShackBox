@@ -1,26 +1,17 @@
 /* The operator's own MENU: see menu_lay.h */
 #include "menu_lay.h"
 
-#define HEAD "SHACKBOX-MENU 1"
+#define HEAD "SHACKBOX-MENU 2"
+#define HEAD_OLD "SHACKBOX-MENU 1"      /* MENU 1 to 3 and DIGITAL 1 to 7: before the folders, not used */
 
-/* MENU's three pages as built in: menu_ui.c's menu_tiles, what each opens
- * (tools/test_menu_tiles.py holds the two together) */
-static const uint8_t menu_items[ML_MENU_PAGES][MENU_TILES] = {
-    { ML_SCOPE, P_AUDIO, P_VMEM, P_METER, P_SWR, P_MEM, P_SCAN, P_MPAD, P_REC, P_SET },
-    { P_DVMEM, P_CS, ML_CD, P_REPLY, P_HOTSPOT, P_PIC, P_GPS, P_DTMF, P_DIGI, P_SET },
-    { P_FT8, P_APRS, P_CW, P_KEYER, P_MORSE, P_WORLD, P_SCOUT, P_POTA, P_SAT, P_SET },
-};
-
-_Static_assert(ML_MENU_PAGES * MENU_TILES + MENU_DIGI_N + MENU_SET_N <= ML_ITEMS_MAX, "ml_list's room");
+_Static_assert(ML_PAGES * MENU_TILES + MENU_SET_N <= ML_ITEMS_MAX, "ml_list's room");
 _Static_assert(P_N < ML_SCOPE, "a page's number is no special item's");
 
 int ml_default_at(int slot)
 {
-    int p = slot / MENU_TILES, i = slot % MENU_TILES;
-
     if (slot < 0 || slot >= ML_SLOTS)
         return ML_NONE;
-    return p < ML_MENU_PAGES ? menu_items[p][i] : menu_digi_tiles[p - ML_MENU_PAGES][i];
+    return menu_tiles[slot / MENU_TILES][slot % MENU_TILES];
 }
 
 void ml_default(struct menu_lay *l)
@@ -44,18 +35,13 @@ int ml_is_default(const struct menu_lay *l)
     return 1;
 }
 
-/* the catalogue with repeats: MENU's tiles, DIGITAL's modes, SET's pages */
-#define RAW_MENU (ML_MENU_PAGES * MENU_TILES)
-#define RAW_N    (RAW_MENU + MENU_DIGI_N + MENU_SET_N)
+/* the catalogue with repeats: the built-in menu's tiles, then SET's pages */
+#define RAW_TILES ML_SLOTS
+#define RAW_N     (RAW_TILES + MENU_SET_N)
 
 static int raw(int i)
 {
-    if (i < RAW_MENU)
-        return menu_items[i / MENU_TILES][i % MENU_TILES];
-    i -= RAW_MENU;
-    if (i < MENU_DIGI_N)
-        return menu_digi_modes[i].page;
-    return menu_nav_set_page(i - MENU_DIGI_N);
+    return i < RAW_TILES ? ml_default_at(i) : (int)menu_nav_set_page(i - RAW_TILES);
 }
 
 int ml_catalog(int i)
@@ -111,42 +97,72 @@ int ml_placed(const struct menu_lay *l, int item)
     return 0;
 }
 
+/* SET on MENU's own page */
 static int has_set(const struct menu_lay *l)
 {
-    for (int i = 0; i < ML_MENU_PAGES * MENU_TILES; i++)
-        if (l->at[i] == P_SET)
+    for (int i = 0; i < MENU_TILES; i++)
+        if (l->at[TP_MENU * MENU_TILES + i] == P_SET)
             return 1;
     return 0;
+}
+
+static int is_folder(int item)
+{
+    return item != ML_NONE && item < P_N && menu_nav_folder((enum page)item) != 0;
+}
+
+/* @slot is of a folder's page, not of MENU's own */
+static int in_folder(int slot)
+{
+    return slot / MENU_TILES != TP_MENU;
+}
+
+/* why the menu as it is now will not do, 0 if it will */
+static int wrong(const struct menu_lay *l)
+{
+    for (int i = 0; i < ML_SLOTS; i++)
+        if (in_folder(i) && is_folder(l->at[i]))
+            return ML_E_FOLDER;
+    return has_set(l) ? 0 : ML_E_SET;
 }
 
 int ml_swap(struct menu_lay *l, int a, int b)
 {
     uint8_t t;
+    int r;
 
     if (a < 0 || b < 0 || a >= ML_SLOTS || b >= ML_SLOTS)
         return ML_E_BAD;
     t = l->at[a];
     l->at[a] = l->at[b];
     l->at[b] = t;
-    if (has_set(l))
+    if (!(r = wrong(l)))
         return 0;
     l->at[b] = l->at[a];
     l->at[a] = t;
-    return ML_E_SET;
+    return r;
 }
 
 int ml_put(struct menu_lay *l, int slot, int item)
 {
     uint8_t was;
+    int from = -1, r;
 
     if (slot < 0 || slot >= ML_SLOTS || (item != ML_NONE && !known(item)))
         return ML_E_BAD;
+    for (int i = 0; i < ML_SLOTS && item != ML_NONE; i++)
+        if (l->at[i] == item && i != slot)
+            from = i;                   /* on a page already: it moves here (nothing has two tiles) */
     was = l->at[slot];
     l->at[slot] = (uint8_t)item;
-    if (has_set(l))
+    if (from >= 0)
+        l->at[from] = ML_NONE;
+    if (!(r = wrong(l)))
         return 0;
     l->at[slot] = was;
-    return ML_E_SET;
+    if (from >= 0)
+        l->at[from] = (uint8_t)item;
+    return r;
 }
 
 /* ------------------------------------------------------------ the names */
@@ -247,11 +263,66 @@ static const char *after(const char *s, const char *end, const char *key)
     return s;
 }
 
+/* tile page @tp's name in the file into @t (24 bytes): MENU's, or its
+ * folder's, and the page's number in the folder after the first */
+static void page_word(int tp, char *t)
+{
+    const char *w = menu_nav_name(menu_nav_tp_page(tp));
+    int n = 0, sub = tp - menu_nav_tp(menu_nav_tp_page(tp));
+
+    for (; w[n] && n < 20; n++)
+        t[n] = w[n];
+    if (sub > 0) {
+        t[n++] = ' ';
+        t[n++] = (char)('1' + sub);
+    }
+    t[n] = 0;
+}
+
+/* the tile page called @s, -1 none this version has */
+static int page_of(const char *s, int n)
+{
+    char w[24];
+
+    while (n && *s == ' ')
+        s++, n--;
+    while (n && s[n - 1] == ' ')
+        n--;
+    for (int tp = 0; tp < ML_PAGES; tp++) {
+        page_word(tp, w);
+        if (same_n(s, n, w))
+            return tp;
+    }
+    return -1;
+}
+
+/* @it, on no page of @l: into an empty place of the page it is on in the
+ * built-in menu (@own), or the first empty place, the folders' before
+ * MENU's (a folder's icon: MENU's page alone). 1: placed */
+static int place(struct menu_lay *l, int it, int own)
+{
+    int tp = menu_nav_item_tp(it);
+
+    for (int i = 0; own && tp >= 0 && i < MENU_TILES; i++)
+        if (l->at[tp * MENU_TILES + i] == ML_NONE) {
+            l->at[tp * MENU_TILES + i] = (uint8_t)it;
+            return 1;
+        }
+    for (int k = 0; !own && k < ML_SLOTS; k++) {
+        int i = (k + MENU_TILES) % ML_SLOTS;
+
+        if (l->at[i] == ML_NONE && !(in_folder(i) && is_folder(it))) {
+            l->at[i] = (uint8_t)it;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int parse(const char *s, const char *end, struct menu_lay *l)
 {
     uint8_t hidden[256 / 8] = { 0 };
-    unsigned pages = 0;
-    int first = 1;
+    int pages = 0, first = 1;
 
     ml_default(l);
     if (end - s >= 3 && (uint8_t)s[0] == 0xEF && (uint8_t)s[1] == 0xBB && (uint8_t)s[2] == 0xBF)
@@ -265,23 +336,29 @@ static int parse(const char *s, const char *end, struct menu_lay *l)
         while (e > s && (e[-1] == '\r' || e[-1] == ' '))
             e--;
         if (first) {
+            if (same_n(s, (int)(e - s), HEAD_OLD))
+                return ML_E_OLD;
             if (!same_n(s, (int)(e - s), HEAD))
                 return ML_E_BAD;
             first = 0;
         } else if ((v = after(s, e, "PAGE "))) {
-            int p = 0, i = 0;
+            const char *c = v;
+            int tp, i = 0;
 
-            while (v < e && *v >= '0' && *v <= '9' && p < 100)
-                p = p * 10 + *v++ - '0';
-            if (p < 1 || p > ML_PAGES || v >= e || *v++ != '=')
+            while (c < e && *c != '=')
+                c++;
+            if (c >= e)
                 return ML_E_BAD;
-            pages |= 1u << (p - 1);
-            for (; i < MENU_TILES; i++) {
-                const char *c = v;
-
+            tp = page_of(v, (int)(c - v));
+            v = c + 1;
+            if (!pages++)               /* the file's own pages: what it does not place is placed after */
+                for (int k = 0; k < ML_SLOTS; k++)
+                    l->at[k] = ML_NONE;
+            for (; tp >= 0 && i < MENU_TILES; i++) {
+                c = v;
                 while (c < e && *c != ',')
                     c++;
-                l->at[(p - 1) * MENU_TILES + i] = (uint8_t)item_of(v, (int)(c - v));
+                l->at[tp * MENU_TILES + i] = (uint8_t)item_of(v, (int)(c - v));
                 v = c < e ? c + 1 : e;
             }
         } else if ((v = after(s, e, "NAME "))) {
@@ -307,25 +384,28 @@ static int parse(const char *s, const char *end, struct menu_lay *l)
     }
     if (first)
         return ML_E_BAD;
-    if (!has_set(l))
-        return ML_E_SET;
     if (!pages)
         return 0;
-    /* what this version has and the file never heard of */
-    for (int r = 0; r < RAW_MENU + MENU_DIGI_N; r++) {
-        int it = raw(r);
-
-        if (ml_placed(l, it) || hidden[it / 8] >> it % 8 & 1)
-            continue;
-        for (int k = 0; k < ML_SLOTS; k++) {        /* DIGITAL's empty places, then MENU's */
-            int i = (k + ML_MENU_PAGES * MENU_TILES) % ML_SLOTS;
-
-            if (l->at[i] == ML_NONE) {
-                l->at[i] = (uint8_t)it;
-                break;
-            }
-        }
+    /* a folder's icon on a folder's page (a PC's edit): taken off; and an
+     * item on two places: the first stays */
+    for (int i = 0; i < ML_SLOTS; i++) {
+        if (in_folder(i) && is_folder(l->at[i]))
+            l->at[i] = ML_NONE;
+        for (int k = 0; k < i && l->at[i] != ML_NONE; k++)
+            if (l->at[k] == l->at[i])
+                l->at[i] = ML_NONE;
     }
+    if (!has_set(l))
+        return ML_E_SET;
+    /* what this version has and the file never heard of: each on its own
+     * page while there is room, then the rest wherever there is */
+    for (int own = 1; own >= 0; own--)
+        for (int r = 0; r < RAW_TILES; r++) {
+            int it = raw(r);
+
+            if (it != ML_NONE && !ml_placed(l, it) && !(hidden[it / 8] >> it % 8 & 1))
+                place(l, it, own);
+        }
     return 0;
 }
 
@@ -360,10 +440,12 @@ int ml_write(const struct menu_lay *l, char *out, int size)
     put(&o, HEAD "\r\n");
     if (l && !ml_is_default(l)) {
         for (int p = 0; p < ML_PAGES; p++) {
-            char no[4] = { (char)('0' + (p + 1) / 10), (char)('0' + (p + 1) % 10), '=', 0 };
+            char w[24];
 
+            page_word(p, w);
             put(&o, "PAGE ");
-            put(&o, no[0] == '0' ? no + 1 : no);
+            put(&o, w);
+            put(&o, "=");
             for (int i = 0; i < MENU_TILES; i++) {
                 put(&o, i ? "," : "");
                 put(&o, word_of(l->at[p * MENU_TILES + i]));

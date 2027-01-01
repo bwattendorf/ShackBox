@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > PC TX: see usb_tx_ui.h. Keys only through usb_tx.c
+/* MENU > PACKET > PC TX: see usb_tx_ui.h. Keys only through usb_tx.c
  * (usb_tx_key, usb_tx_stop; CAT: usb_tx_cat_allow, which lets the PC's
  * PTT start PC TX); nothing else here transmits. */
 #include "dig_ui.h"

@@ -1,7 +1,7 @@
 # dv_lab: a private DV test network for the bench
 
 `firmware/tools/dv_lab.py` is a small test network that stands in for the
-reflectors and masters the ShackBox hotspot (MENU > DV GW) and Network
+reflectors and masters the ShackBox hotspot (MENU > DV > DV GW) and Network
 Terminal link to. Run it on your own laptop, on the same Wi-Fi as the
 radio, and you can watch the whole chain work — link, a call played to the
 radio, a call relayed from the radio, cross-mode, Network Terminal — before
@@ -85,7 +85,7 @@ python -I firmware/tools/dv_lab.py --addr 0.0.0.0 --parrot --net dmr --port dmr=
 
 ## Point the radio at the lab and link (no RF)
 
-On the radio, MENU > DV GW > SETUP. Set SET > My Station (and, for DMR,
+On the radio, MENU > DV > DV GW > SETUP. Set SET > My Station (and, for DMR,
 your DMR ID) first.
 
 | Network | SETUP | What to see |
@@ -121,7 +121,7 @@ that place to ShackBox (`sbx_nxdn_set_layout`), to prove everything but the
 place itself. No real reflector is known to use it.
 
 To hear yourself, turn **PARROT** on for a network (`PARROT dmr on`), then
-talk with Network Terminal (MENU > DV GW > TERM, Transmit ON) — the lab records your over and plays it back. Network
+talk with Network Terminal (MENU > DV > DV GW > TERM, Transmit ON) — the lab records your over and plays it back. Network
 Terminal is a network PTT; it does **not** key the radio.
 
 ## Test a poor link (no RF)

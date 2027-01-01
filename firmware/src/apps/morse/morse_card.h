@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > MORSE's files on the card (morse_card.c,
+/* MENU > CW > MORSE's files on the card (morse_card.c,
  * docs/MORSE.md), all in \SHACKBOX\MORSE (\IC-705 on a card without it):
  *
  *   TRAINER.SET   the trainer's settings: shackbox-modes' own file

@@ -1,7 +1,7 @@
 # ShackBox apps
 
 An app is a program of its own that ShackBox starts in its place, from
-the card, when you pick it in **MENU > DIGITAL > APPS**. It gets the
+the card, when you pick it in **MENU > TOOLS > APPS**. It gets the
 whole radio and nearly all of its RAM; **EXIT** in the app brings
 ShackBox back on the band, frequency, mode and page you left. Nothing
 is written to the radio's flash, ever: an app is loaded from the card
@@ -13,13 +13,13 @@ spare beside everything else it runs. The next one planned is a
 full-screen HamClock (HAMCLOCK.BIN) that also runs the hotspot.
 **FREEDV.BIN** (docs/FREEDV.md) is FreeDV 700D/700E/1600 with codec2,
 too big for APP.BIN's RAM. **JS8.BIN** (docs/JS8.md) is JS8 (our own,
-from JS8Core, MIT), started from MENU 2 > DIGITAL > JS8; its transmit
+from JS8Core, MIT), started from MENU > DIGITAL > JS8; its transmit
 is locked (`GEN_TX_BENCH_JS8` 0).
 
 Four receive-only apps carry modes too big for APP.BIN (its RAM is full:
 the skimmer's 64 KB, WEFAX's 62 KB, JT9's receiver in the library's shared
 area), each started from
-MENU 2 > DIGITAL > APPS, or from its own DIGITAL tile, like any card app.
+MENU > TOOLS > APPS, or from its own tile, like any card app.
 They add nothing to APP.BIN:
 
 | App | What | Source | RAM (program) |
@@ -54,8 +54,8 @@ skimmer alerts on the watch list only (new-country alerts need the
 country table and the log's worked list); decode times on the radio are
 not measured; none has run on a radio yet.
 
-Every app of the release has a tile of its own in MENU 2 > DIGITAL
-(docs/APP_PLATFORM.md, "Tiles"), ShackBox's own pages that are apps now
+Every app of the release has a tile of its own in one of MENU's folders
+(docs/MENUS.md; docs/APP_PLATFORM.md, "Tiles"), ShackBox's own pages that are apps now
 (NAVTEX, ACARS, FOX, SAT, MORSE, POCSAG, AIS, DPMR, WEATHER, HELL, SSTV, RTTY, PSK, OLIVIA, ARDOP, WINLINK, WLGW: v1.0) among them. `src/apps/pages.mk` lists
 those, `src/apps/template` is the one to copy. An app of your own needs no
 tile: APPS lists every app in the folder, eight a page (**MORE** or MULTI).
@@ -146,6 +146,13 @@ Transmit still comes only with the hand-over, as described below.
 The app's side is `apps/kit/kit_launch.h`. From the USB console:
 `app NAME [FREQ [MODE]] [KEY=VALUE ...]`; `app` alone lists the card's
 apps.
+
+One argument is the kit's own: `view=setup` starts a page app on its
+settings, when its page has them in a view of its own (`setup` and
+`in_setup` in its `struct kit_page`, `apps/kit/kit_page.h`). ShackBox's
+SET > App Settings starts an app this way (docs/MENUS.md); when the view
+closes, the app goes back to ShackBox, to that list. An app without
+`setup`, or one built before it, opens as ever.
 
 Settings are ShackBox's: an app reads them (`settings_get`: our call,
 Max TX Power, the time-out timer, the region) and

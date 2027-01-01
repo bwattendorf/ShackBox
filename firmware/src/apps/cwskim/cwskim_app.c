@@ -6,7 +6,7 @@
  * Receive only: no gen_tx, no app_tx, no keying of any kind; the dial is
  * the operator's (NEXT shows where a signal is, it does not tune). The
  * receive audio is the kit's feed (rx_feed.h), the skimmer runs on the
- * app's own task. Started from MENU 2 > DIGITAL > APPS (the card's app list), as
+ * app's own task. Started from MENU > TOOLS > APPS (the card's app list), as
  * APPS; EXIT comes back to ShackBox. */
 #include "FreeRTOS.h"
 #include "task.h"

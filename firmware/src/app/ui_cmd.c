@@ -149,7 +149,7 @@ static void say_page_names(void)
 static int cmd_open(int argc, char **argv)
 {
     char name[40];
-    int n = 0, digi;
+    int n = 0, sub;
     enum page p;
 
     if (argc < 2) {
@@ -159,13 +159,13 @@ static int cmd_open(int argc, char **argv)
     name[0] = 0;
     for (int i = 1; i < argc && n < (int)sizeof name - 1; i++)  /* "ui open DV GW": the words again */
         n += format(name + n, (int)sizeof name - n, "%s%s", i > 1 ? " " : "", argv[i]);
-    p = menu_nav_find(name, &digi);
+    p = menu_nav_find(name, &sub);
     if (p == P_NONE) {
         say("unknown page; pages:\n");
         say_page_names();
         return CMD_OK;
     }
-    menu_ui_ask(p, digi);
+    menu_ui_ask(p, sub);
     say("ok\n");
     return CMD_OK;
 }
@@ -1186,11 +1186,11 @@ const struct remote_command ui_commands[] = {
     { "tone", "[off|tone|tsql|dtcs|ctcss HZ|dcs NNN [n|r]|burst [MS]|scan [stop|set]]", 0,
       "FM's tone squelch: its state; the mode, CTCSS tone, DCS code (saved); the 1750 Hz burst on a transmission going; tone scan: the CTCSS tone heard, set it (USB only; keys nothing) (drivers/tone_sql.h)", cmd_tone },
     { "replay", "[play|stop|save]", 0, "instant replay (SET > Function, the SPEECH key): play, stop or save the last seconds heard; its state (replay.c)", cmd_replay },
-    { "hotspot", "[unlock|lock|p25send on|off]", 0, "the hotspot (MENU > DV GW): the link, the calls, RF -> net and net -> RF, its stack and the heap; unlock|lock its RF TX bench lock; p25send on|off a handheld's P25 calls to a P25 reflector, not proven (both USB console, never saved) (hotspot.c)", cmd_hotspot },
+    { "hotspot", "[unlock|lock|p25send on|off]", 0, "the hotspot (MENU > DV > DV GW): the link, the calls, RF -> net and net -> RF, its stack and the heap; unlock|lock its RF TX bench lock; p25send on|off a handheld's P25 calls to a P25 reflector, not proven (both USB console, never saved) (hotspot.c)", cmd_hotspot },
     { "allstar", "[connect NODE|end]", 0,
-      "AllStar (MENU > DIGITAL > NET VOICE): link this node to another over Wi-Fi, the PTT talks to it, never on the air; its state (as_run.c)", cmd_allstar },
+      "AllStar (MENU > DV > NET VOICE): link this node to another over Wi-Fi, the PTT talks to it, never on the air; its state (as_run.c)", cmd_allstar },
     { "echolink", "[find TEXT|connect CALL|end]", 0,
-      "EchoLink (MENU > DIGITAL > NET VOICE): find or call a station over Wi-Fi, the PTT talks to it, never on the air; its state (el_run.c)", cmd_echolink },
+      "EchoLink (MENU > DV > NET VOICE): find or call a station over Wi-Fi, the PTT talks to it, never on the air; its state (el_run.c)", cmd_echolink },
     { "xvert", "[unlock|lock]", 0,
       "the transverter in use (SET > Function > Transverter); unlock transmitting through one for the bench check (USB only, not saved)", cmd_xvert },
     { "mod", "[unlock|lock]", 0,
@@ -1200,7 +1200,7 @@ const struct remote_command ui_commands[] = {
     { "dprs", "[unlock|lock]", 0,
       "D-PRS, our position in D-STAR's slow data (SET > DV My Station > Send Position): its state; unlock it for the bench check (USB only, not saved)", cmd_dprs },
     { "netterm", "[on|off|unlock|lock]", 0,
-      "Network Terminal (MENU > DV GW > TERM): the mic to the network over Wi-Fi, never on the air; unlock its TX (USB only, not saved, NOT tried on a radio) (nt.c)", cmd_netterm },
+      "Network Terminal (MENU > DV > DV GW > TERM): the mic to the network over Wi-Fi, never on the air; unlock its TX (USB only, not saved, NOT tried on a radio) (nt.c)", cmd_netterm },
 #ifdef SBX_UPDATE                       /* make UPDATE=1 (src/Makefile) */
     { "update", "[status|check|get|install|rollback|recover] [older] [channel]", 0,
       "the online update, from a release copied to the card's update folder IN (no Wi-Fi yet): check, download and check, install, go back, mend a cut one (update_cmd.c; PC-tested only)", cmd_update },

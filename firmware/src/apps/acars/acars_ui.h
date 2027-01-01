@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > ACARS (acars_ui.c): aircraft text messages on the VHF
+/* MENU > LISTEN > ACARS (acars_ui.c): aircraft text messages on the VHF
  * airband, receive only (docs/ACARS.md). Opening the page tunes the radio
  * to the ACARS channel chosen (131.550 MHz at first) in AM and starts the
  * decoder (acars_rx.h); closing it stops the decoder and puts the radio

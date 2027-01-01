@@ -891,15 +891,15 @@ static void receive_done(void)
     if (r)
         not_freed(rx.name);
     if (rx.sub >= 0) {                  /* sat_trk.c reads the files as the page opens */
-        say("note: MENU > DIGITAL > SAT reads it the next time the page opens\n");
+        say("note: MENU > FIELD > SAT reads it the next time the page opens\n");
         remote_event(REMOTE_DONE, "%s updated, %lu bytes; reopen SAT to use it",
                      rx.name, rx.size);
         return;
     }
     if (rx.sub == PUT_APPS)             /* apps_ui.c reads the folder as the page opens */
-        say("note: MENU > DIGITAL > APPS lists it the next time the page opens\n");
+        say("note: MENU > TOOLS > APPS lists it the next time the page opens\n");
     if (rx.sub == PUT_MORSE)            /* morse_run.c lists the folder as the page opens */
-        say("note: MENU > DIGITAL > MORSE lists it the next time the page opens\n");
+        say("note: MENU > CW > MORSE lists it the next time the page opens\n");
     remote_event(REMOTE_DONE, "%s updated, %lu bytes", rx.name, rx.size);
 }
 

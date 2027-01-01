@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > DSC: see dsc_ui.h. Receive only. */
+/* MENU > LISTEN > DSC: see dsc_ui.h. Receive only. */
 #include <string.h>
 #include "dsc_msg.h"
 #include "dsc_rx.h"

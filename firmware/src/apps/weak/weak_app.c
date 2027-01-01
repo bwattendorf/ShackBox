@@ -8,7 +8,7 @@
  * operator's. The receive audio is the kit's feed (rx_feed.h); the slots
  * are cut by UTC (rx_clock.h: ShackBox's at the start, then the app's own
  * GPS), decoded at each slot's end on the app's own task. Started from
- * MENU 2 > DIGITAL > APPS (the card's app list); EXIT comes back. */
+ * MENU > TOOLS > APPS (the card's app list); EXIT comes back. */
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"

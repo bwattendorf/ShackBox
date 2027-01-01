@@ -1,4 +1,4 @@
-/* ARDOP.BIN: MENU > DIGITAL > ARDOP, ShackBox's page (app/ardop_ui.c) as a
+/* ARDOP.BIN: MENU > PACKET > ARDOP, ShackBox's page (app/ardop_ui.c) as a
  * card app on the kit's page (apps/kit/kit_page.h, docs/APP_PLATFORM.md):
  * one ARQ session of the operator's own (app/ardop.h).
  *

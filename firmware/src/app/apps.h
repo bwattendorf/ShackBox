@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > APPS (apps.c, apps_ui.c; docs/APPS.md): the apps in
+/* MENU > TOOLS > APPS (apps.c, apps_ui.c; docs/APPS.md): the apps in
  * \IC-705\APPS, each checked whole (lib/app_image.h: the header, the app
  * block, every byte's CRC), and START, which hands the radio over to one
  * through BOOT.BIN; and, at ShackBox's start, the way back from one (the

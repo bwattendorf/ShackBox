@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > TUNER: an antenna tuner on a steady carrier, without a
+/* MENU > TOOLS > TUNER: an antenna tuner on a steady carrier, without a
  * cable (the ATU-10, docs/TUNER_ATU10.md). The sequence is app/tuner.h's.
  *
  *   14.100.00 MHz                                     [ TUNE  ]

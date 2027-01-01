@@ -1,4 +1,4 @@
-# MENU > PICTURE: an ID-52's picture coming in, the history, the viewer
+# MENU > DV > PICTURE: an ID-52's picture coming in, the history, the viewer
 # with its zoom (from firmware/).
 #
 #   src/build/sim/shackbox-sim sim/scripts/picture.txt

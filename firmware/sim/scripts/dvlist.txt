@@ -1,4 +1,4 @@
-# MENU > DV GW > SETUP > LIST (docs/HOTSPOT.md): the network directory
+# MENU > DV > DV GW > SETUP > LIST (docs/HOTSPOT.md): the network directory
 # from the simulator's card (sim/card/SHACKBOX/CONFIG/DVDIR.BIN, built by
 # tools/dvdir_fetch.py from the made-up samples in tools/dvdir_samples,
 # DVRef's credit flag set) through the stand-in reader src/sim/fake_dvdir.c.

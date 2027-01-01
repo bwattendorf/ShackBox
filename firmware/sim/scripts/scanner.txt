@@ -48,9 +48,8 @@ wait 300
 busy none
 wait 500
 shot scanner_06_group_off_lockout.png
-# leave the page: it goes on, the chip on the main screen
-ui key EXIT
-wait 300
+# leave the page (opened by the SCAN key: EXIT is the radio's screen): it
+# goes on, the chip on the main screen
 ui key EXIT
 wait 1000
 shot scanner_07_main_chip.png

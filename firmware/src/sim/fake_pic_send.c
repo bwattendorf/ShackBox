@@ -1,4 +1,4 @@
-/* MENU > PICTURE's SEND without a transmitter: "dvpic on" in a script puts
+/* MENU > DV > PICTURE's SEND without a transmitter: "dvpic on" in a script puts
  * this in app/dv_send.c's place for the page (sim.mk names it for pic.c and
  * pic_ui.c alone). The picture's frames are made as on the radio, 50 a
  * second, and thrown away; tx_guard is neither asked nor told anything.

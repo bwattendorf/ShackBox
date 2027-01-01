@@ -1,11 +1,11 @@
-# MENU > DIGITAL > TUNER (docs/TUNER_ATU10.md): the page as it is in this
+# MENU > TOOLS > TUNER (docs/TUNER_ATU10.md): the page as it is in this
 # build (TUNE locked), its two settings, then each state from made-up
 # readings ("tuner NAME": the real sequence, nothing transmits).
 #   src/build/sim/shackbox-sim -o OUT sim/scripts/tuner.txt
 utc 2026-12-27 15:04:00
 radio 14100000 CW
 wait 1500
-ui open DIGITAL_4
+ui open MENU_TOOLS
 wait 500
 shot tuner_tile.png
 ui open TUNER

@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > MORSE's workings, with no LVGL in them (morse_run.c,
+/* MENU > CW > MORSE's workings, with no LVGL in them (morse_run.c,
  * docs/MORSE.md), so the host test (tests/test_morse.c) can drive them:
  * a thin layer over shackbox-modes' Morse trainer (shackbox_morse.h,
  * sbx_morse_*), which has the practice text, Koch lessons, echo scoring,

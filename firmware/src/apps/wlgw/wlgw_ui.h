@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > WL GATEWAYS (wlgw_ui.c, wlgw_run.h, docs/WINLINK.md):
+/* MENU > PACKET > WL GW (wlgw_ui.c, wlgw_run.h, docs/WINLINK.md):
  * Winlink's gateways, the nearest first (the GPS's position, else your
  * grid), with the distance, the bearing, the mode and the list's age.
  * A row TUNEs the receiver to its dial frequency (USB data, or FM): it
@@ -15,5 +15,9 @@
 void wlgw_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void wlgw_ui_update(void);
 void wlgw_ui_closed(void);
+int wlgw_ui_back(void);                 /* EXIT: 1 if the key's keyboard or the SETUP view closed first */
+const char *wlgw_ui_page_name(void);    /* "WLGW" / "WLGW SETUP" for the self-test (app_def.page_name) */
+void wlgw_ui_setup(void);               /* the page on its SETUP view (kit_page.h setup) */
+int wlgw_ui_in_setup(void);             /* 1 while it is shown */
 
 #endif
