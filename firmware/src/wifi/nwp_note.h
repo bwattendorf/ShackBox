@@ -31,4 +31,17 @@ int nwp_note_take(struct nwp_note *n);
  * off: if one was handed on, it is stopped */
 void nwp_note_drop(void);
 
+/* The radio going off (app_switch_off, ShackBox's and every card app's,
+ * once nothing else runs): the module off for sure, whatever came of the
+ * Wi-Fi task's own stop, and no note left. As nwp.c's nwp_power(0), stock's
+ * [0x2024EEC8], without the driver: NHIB and NRESET low, the SPI pins let
+ * go, NWP_OFF_WAIT_MS (busy: no scheduler by then), the supply off. The task gets 3 s to stop
+ * it and can be held up longer (a connection being made), and the pins
+ * keep their levels in deep standby: a module left running there stays on
+ * the network, from the battery, for as long as the radio is off (#243).
+ * 1: it was still powered. */
+#define NWP_OFF_WAIT_MS 200
+#define NWP_SPI_PINS    (0xFu << 4)     /* P4_4..7: WI_SCK, WI_SS, WI_MOSI, WI_MISO (nwp.c) */
+int nwp_off_now(void);
+
 #endif

@@ -36,6 +36,7 @@
 
 #define OPTION0_CHARGE  0x060E
 #define OPTION0_INHIBIT 0x060F
+#define OPTION0_STANDBY 0x860F          /* stock's boot's: inhibited, and the low-power mode on */
 #define MAX_VOLTAGE     0x20C0          /* 8384 mV */
 #define ADC_ONE_SHOT    0x60FF          /* ADC_START, full scale as stock's, every channel (stock: 0x0D) */
 
@@ -112,6 +113,15 @@ static void dump(void)
 void charger_switch_off(void)
 {
     led(0);
+}
+
+void charger_standby(void)
+{
+    uint16_t st;
+
+    if (!charger_reg(0x20, &st) && (st & ST_SOURCE))
+        return;                         /* a source in: it goes on charging as set */
+    charger_write(0x00, OPTION0_STANDBY);
 }
 
 static int rest_mv;                     /* the battery's voltage when it last gave little current; 0 none */

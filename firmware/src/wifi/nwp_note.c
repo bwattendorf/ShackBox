@@ -43,3 +43,23 @@ void nwp_note_drop(void)
     if (nwp_note_take(&n))
         PSR(2) = (uint32_t)(NWP_NHIB | NWP_NRESET) << 16;       /* both low: in reset, off the air */
 }
+
+#ifdef NWP_NOTE_TEST
+void nwp_note_test_wait(uint32_t ms);   /* tests/test_nwp_pass.c: how long, and the pins' order at it */
+#define off_wait nwp_note_test_wait
+#else
+#define off_wait delay_ms               /* busy: the scheduler is stopped by then */
+#endif
+
+int nwp_off_now(void)
+{
+    NWP_NOTE->magic = 0;                /* nothing is handed on through a switch-off */
+    if ((PM(2) & NWP_PWS) || !(P(2) & NWP_PWS))
+        return 0;                       /* its supply is not on: stopped as it should be, or never started */
+    PSR(2) = (uint32_t)(NWP_NHIB | NWP_NRESET) << 16;   /* off the air at once */
+    pins_gpio(4, NWP_SPI_PINS);         /* nothing driven into a module without its supply */
+    pins_input(4, NWP_SPI_PINS);
+    off_wait(NWP_OFF_WAIT_MS);
+    PSR(2) = (uint32_t)NWP_PWS << 16;
+    return 1;
+}

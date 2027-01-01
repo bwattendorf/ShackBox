@@ -23,6 +23,7 @@ struct i2c_bus i2c_riic1;
 
 static jmp_buf out;
 static int dark, wdt_on, led_off, offs, standby;    /* standby: 1 on the press, 2 on the release */
+static int low_power;                   /* charger_standby()s, each before the standby and in the dark */
 static uint32_t now, polls, kick_at, kick_worst;             /* ms */
 static uint32_t src_gone, src_back, dead_from, press_at, press_to, held_to;
 static int in_order;
@@ -68,6 +69,16 @@ void charger_switch_off(void)
     led_off++;
 }
 
+/* the charger's low-power mode (#243): asked before the standby, the bus set up afresh if nothing used it yet */
+void charger_standby(void)
+{
+    if (standby || offs)                /* before the radio goes to standby, by either way */
+        in_order = 0;
+    if (polls == 0)
+        CHECK_EQ(i2c_riic1.ready, 0);   /* the bus set up afresh */
+    low_power++;
+}
+
 int power_key(void)                     /* asked once a round: the clock goes on by it */
 {
     pass(1);
@@ -111,7 +122,7 @@ static void fresh(void)
 {
     charger = (struct charger_state){ .ok = 1, .enabled = 0, .source = 1, .polls = 9, .vbat_mv = 7600 };
     i2c_riic1.ready = 1;
-    dark = irq_off = wdt_on = led_off = offs = standby = dma_stops = 0;
+    dark = irq_off = wdt_on = led_off = offs = standby = dma_stops = low_power = 0;
     now = polls = kick_worst = part = 0;
     seen_ticks = host_ticks;
     src_gone = src_back = dead_from = press_at = press_to = held_to = 0;
@@ -124,7 +135,8 @@ static void run(void)
         charge_off_run();
 }
 
-/* no source, no answer, no battery: the plain switch-off, nothing else touched */
+/* no source, no answer, no battery: the plain switch-off, nothing else touched
+ * but the charger, put in its low-power mode first (#243) */
 static void plain(void)
 {
     for (int k = 0; k < 3; k++) {
@@ -138,6 +150,9 @@ static void plain(void)
         run();
         CHECK_EQ(offs, 1);
         CHECK_EQ(dark, 0);
+        CHECK_EQ(low_power, 1);         /* the charger told, before power_off() */
+        CHECK_EQ(in_order, 1);
+        CHECK_EQ(dma_stops, 0);
         CHECK_EQ(polls, 0);
         CHECK_EQ(wdt_on, 0);
         CHECK_EQ(charger.enabled, 0);
@@ -153,6 +168,7 @@ static void hours(void)
     run();
     CHECK_EQ(offs, 0);
     CHECK_EQ(standby, 2);               /* woken as the key is let go */
+    CHECK_EQ(low_power, 1);             /* asked each time; with a source in it does nothing (test_charger) */
     CHECK(now + 2 >= press_at + CHARGE_OFF_KEY_MS && now < press_at + 100);/* while it is still held */
     CHECK(polls > 28500 && polls <= 28802);
     CHECK_EQ(charger.enabled, 1);

@@ -145,6 +145,34 @@ static void test_shown(void)
     CHECK_EQ(charger_percent_shown(), -1);
 }
 
+/* before deep standby (#243): on the battery alone the charger is put back
+ * in its low-power mode, stock's boot's own word; with a source in it is
+ * left to charge; a silent charger stops nothing */
+static void test_standby(void)
+{
+    bus_dead = 0;
+    memset(dead, 0, sizeof dead);
+    memset(wrote, 0, sizeof wrote);
+    reg[0x20] = ST_SOURCE;
+    charger_standby();
+    CHECK_EQ(wrote[0x00], 0);
+    reg[0x20] = 0;
+    charger_standby();
+    CHECK_EQ(wrote[0x00], 0x860F);
+    CHECK(wrote[0x00] & 0x8000);                /* EN_LWPWR */
+    CHECK(wrote[0x00] & 0x0001);                /* CHRG_INHIBIT */
+    memset(wrote, 0, sizeof wrote);
+    dead[0x20] = 1;                             /* the status not read: on the battery, for all we know */
+    charger_standby();
+    CHECK_EQ(wrote[0x00], 0x860F);
+    dead[0x20] = 0;
+    bus_dead = 1;
+    memset(wrote, 0, sizeof wrote);
+    charger_standby();
+    CHECK_EQ(wrote[0x00], 0);
+    bus_dead = 0;
+}
+
 int main(void)
 {
     unsigned n;
@@ -200,5 +228,6 @@ int main(void)
     CHECK_EQ(second(), 50);
     test_kinds();
     test_shown();
+    test_standby();
     return check_done("test_charger");
 }

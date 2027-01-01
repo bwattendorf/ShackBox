@@ -224,17 +224,31 @@ static void gui_task(void *arg)
 
 /* ---------------------------------------------------------------- power */
 
+/* drivers/gps.h's, in an app that has the GNSS receiver (MAP, HAMCLOCK, JS8,
+ * NETS, WEAK, a kit_page app); not there in the others */
+void gps_off_wait(uint32_t ms) __attribute__((weak));
+
 void app_switch_off(void)
 {
     tx_leave_for_good();                /* the transmitter off first, and no key-up from here on */
+    /* the GNSS receiver, started again by this app: stopped and saved, as
+     * ShackBox's own switch-off does and stock's. Left positioning, it goes
+     * on for as long as the radio is off, from the battery (#243) */
+    if (gps_off_wait)
+        gps_off_wait(6000);
     if (app_def.switching_off)
         app_def.switching_off();
-    nwp_note_drop();                    /* the Wi-Fi module, joined for ShackBox: not this time */
     vTaskSuspendAll();                  /* nobody else draws or touches USB now */
     radio_tx_force_off(0);              /* and nobody watches the transmitter any more: before the card's work */
     watchdog_stop();
+    /* the Wi-Fi module: joined for ShackBox by the program before (an app
+     * without Wi-Fi), or this app's own and not stopped in its 3 s: off for
+     * sure, or it stays on the network from the battery all night (#243) */
+    if (nwp_off_now())
+        LOGI("the Wi-Fi module was still running: switched off now");
     if (!remote_busy()) {
-        log_write(LOG_INFO, "power", "switching off");
+        log_write(LOG_INFO, "power", "switching off: battery %d mV (AN7 %d mV), %d %%", charger.vbat_mv, radio_vd_mv,
+                  charger_percent());
         log_card_save_all(2000);
     }
     for (int i = 0; i < LCD_W * LCD_H; i++)

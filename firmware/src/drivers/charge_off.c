@@ -51,8 +51,11 @@ void charge_off_run(void)
     uint32_t last;
     int what = CHARGE_OFF_STAY;
 
-    if (!charge_off_worth())
+    if (!charge_off_worth()) {          /* on the battery alone: off */
+        i2c_riic1.ready = 0;            /* a transfer may have been cut short: the bus set up afresh */
+        charger_standby();              /* its low-power mode first, as stock's boot leaves it (#243) */
         power_off();
+    }
     power_dark();                       /* POWER let go, the rails off */
     pins_irq_off();                     /* nothing else runs from here on */
     dma_stop_all();                     /* the scope's and the SHARC link's: they would go on for hours */
@@ -75,5 +78,6 @@ void charge_off_run(void)
         }
     }
     charger_switch_off();               /* the LED: nobody keeps it right from now on */
+    charger_standby();                  /* the source gone: the charger's low-power mode (#243) */
     power_standby(what == CHARGE_OFF_START);
 }

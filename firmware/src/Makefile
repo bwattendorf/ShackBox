@@ -1871,6 +1871,7 @@ test:
 	rt test_start_order python3 ../tools/test_start_order.py; \
 	rt test_audio_mono python3 ../tools/test_audio_mono.py; \
 	rt test_sd_paths python3 ../tools/test_sd_paths.py; \
+	rt test_switch_off python3 ../tools/test_switch_off.py; \
 	rt test_settings_bytes python3 ../tools/test_settings_bytes.py; \
 	rt test_utc_users python3 ../tools/test_utc_users.py; \
 	rt test_secret_kbd_apps python3 ../tools/test_secret_kbd.py; \

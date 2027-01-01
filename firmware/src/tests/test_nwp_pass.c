@@ -170,6 +170,17 @@ int sl_UnregisterLibsEventHandler(void) { return 0; }
 
 /* ------------------------------------------------------------ the tests */
 
+/* nwp_off_now's wait: how often, how long, and the pins' last order then */
+static int off_waits;
+static uint32_t off_waited, off_psr;
+
+void nwp_note_test_wait(uint32_t ms)
+{
+    off_waits++;
+    off_waited = ms;
+    off_psr = PSR(2);
+}
+
 static void pins(int up)
 {
     P(2) = PPR(2) = up ? NWP_RUN_PINS : 0;
@@ -322,6 +333,43 @@ int main(void)
     nwp_note_drop();
     CHECK_EQ(PSR(2), (uint32_t)(NWP_NHIB | NWP_NRESET) << 16);
     CHECK_EQ(kept.magic, 0);
+
+    /* the radio goes off (#243): a module still powered is stopped whatever
+     * the note says, in stock's order: NHIB and NRESET low, 200 ms, then its
+     * supply; nothing is handed on */
+    pins(1);
+    kept.magic = 0;                             /* no note: the Wi-Fi task was cut short, say */
+    PSR(2) = 0;
+    PM(4) = 0;
+    PMC(4) = NWP_SPI_PINS;
+    off_waits = 0;
+    CHECK_EQ(nwp_off_now(), 1);
+    CHECK_EQ(off_waits, 1);
+    CHECK_EQ(off_waited, NWP_OFF_WAIT_MS);
+    CHECK_EQ(off_psr, (uint32_t)(NWP_NHIB | NWP_NRESET) << 16);   /* at the wait: off the air, still supplied */
+    CHECK_EQ(PSR(2), (uint32_t)NWP_PWS << 16);                    /* after it: the supply off */
+    CHECK_EQ(PMC(4) & NWP_SPI_PINS, 0);                           /* the SPI pins: plain inputs */
+    CHECK_EQ(PM(4) & NWP_SPI_PINS, NWP_SPI_PINS);
+    /* ... one handed on too, and its note is gone */
+    running(1);
+    CHECK_EQ(nwp_pass_on(), 1);
+    CHECK(kept.magic != 0);
+    off_waits = 0;
+    CHECK_EQ(nwp_off_now(), 1);
+    CHECK_EQ(off_waits, 1);
+    CHECK_EQ(kept.magic, 0);
+    /* one stopped as it should be (its supply off), or never started (the
+     * pins still inputs): nothing done, no wait */
+    pins(0);
+    PSR(2) = 0;
+    off_waits = 0;
+    CHECK_EQ(nwp_off_now(), 0);
+    CHECK_EQ(off_waits, 0);
+    CHECK_EQ(PSR(2), 0);
+    P(2) = PPR(2) = 0;
+    PM(2) = 0;                                  /* outputs, all low: nwp_power(0)'s end */
+    CHECK_EQ(nwp_off_now(), 0);
+    CHECK_EQ(PSR(2), 0);
 
     CHECK(sizeof(struct nwp_note) <= 256);      /* board.h: 0x209C0300..0x209C03FF */
     CHECK(RAM_WIFI_NOTE + sizeof(struct nwp_note) <= 0x209C0400);

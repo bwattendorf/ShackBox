@@ -26,6 +26,7 @@
 #include "battery_est.h"
 #include "charge_off.h"
 #include "charger.h"
+#include "nwp_note.h"
 #include "dials.h"
 #include "dsp.h"
 #include "input.h"
@@ -269,6 +270,8 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
                               turned[DIAL_MULTI]);
 }
 
+static void battery_start_note(void);   /* with app_switch_off(), below */
+
 static void gui_task(void *arg)
 {
     static const uint32_t note_colours[] = { 0, C_ACCENT, C_GREEN, C_RED };
@@ -403,6 +406,7 @@ static void gui_task(void *arg)
                 settings_get(&set);     /* charging while on, as SET (or "charger") says */
                 charger.enabled = !set.charge_off;
                 charger_poll();         /* the source, the charger's limits, the CHARGE LED */
+                battery_start_note();
                 utc_clock_poll();       /* the clock chip, on the same bus (utc_clock.h) */
                 /* the pack time-left estimate (battery_est.h, #86): the
                  * charger's ADC and the transmit flag, once a second */
@@ -596,6 +600,28 @@ static void info(void)
 
 /* --------------------------------------------------------------- power */
 
+static const char *battery_fed(void)
+{
+    int p = charger_power();
+
+    return p == CHARGER_ON_DC ? "DC in" : p == CHARGER_ON_USB ? "USB in" : "on the battery";
+}
+
+/* once, at the charger's second reading: the battery as the radio comes
+ * on, to set against "switching off"'s line in the log before it: what
+ * the battery lost while the radio was off (#243) */
+static void battery_start_note(void)
+{
+    static int said;
+
+    if (said || !charger.ok || charger.polls < 2 || (radio_vd_mv < 0 && charger.polls < 10))
+        return;
+    said = 1;
+    /* two readings: the charger's (64 mV steps) and AN7's (about 9 mV) */
+    log_write(LOG_INFO, "power", "battery at the start: %d mV (AN7 %d mV), %d %%, %s", charger.vbat_mv,
+              radio_vd_mv, charger_percent(), battery_fed());
+}
+
 void app_switch_off(void)
 {
     tx_leave_for_good();                /* the transmitter off first, and no key-up in the seconds this takes */
@@ -608,6 +634,8 @@ void app_switch_off(void)
     radio_tx_force_off(0);              /* and nobody watches the transmitter any more: before the card's work */
     charger_switch_off();               /* the CHARGE LED off; charge_off_run lights it again if it charges */
     watchdog_stop();                    /* the remote task stops too; POWER may stay held */
+    if (nwp_off_now())                  /* the Wi-Fi task did not get to it in its 3 s: off all the same (#243) */
+        LOGW("the Wi-Fi module was still running: switched off now");
     if (!remote_busy() && !upd_working()) {     /* not with the card mid-write */
         settings_save();
         wifi_file_poll();               /* a Wi-Fi change not yet on the card */
@@ -618,7 +646,8 @@ void app_switch_off(void)
         pic_flush();                    /* a D-STAR capture: the same */
         track_card_flush();             /* the GPS track: written, its file closed */
         upd_run_leaving();              /* a version on trial ended as it should (upd_run.h) */
-        log_write(LOG_INFO, "power", "switching off");
+        log_write(LOG_INFO, "power", "switching off: battery %d mV (AN7 %d mV), %d %%, %s", charger.vbat_mv,
+                  radio_vd_mv, charger_percent(), battery_fed());
         log_card_save_all(2000);        /* the log's last lines (log_card.h) */
     }
     for (int i = 0; i < LCD_W * LCD_H; i++)

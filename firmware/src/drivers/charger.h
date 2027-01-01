@@ -52,6 +52,12 @@ int charger_no_battery(void);
  * charger goes on as set (charging, if it was, until the chip finds the
  * battery full); stock's boot inhibits it again at the next power-on. */
 void charger_switch_off(void);
+/* just before deep standby, on the battery alone: the charger back in its
+ * low-power mode (ChargeOption0 0x860F, as stock's boot leaves it). While
+ * the radio is on we keep that mode off, for the ADC's readings; left so,
+ * the chip goes on drawing from the battery while the radio is off (#243).
+ * With a source in: nothing. */
+void charger_standby(void);
 
 /* For the console (another task: the bus is charger_poll()'s): set
  * charger_dump_wanted, and the next charger_poll() reads the charger's
