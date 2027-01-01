@@ -207,6 +207,13 @@ int tx_guard_set_region(int region, int local);
  * nothing changes. For the screen (SET > Function > TX Band Plan), which
  * offers only what the rules above allow from it (@local 0). */
 int tx_guard_region_may(int region, int local);
+/* ... and if not, which rule refuses, for the console's answer:
+ * TXG_RGN_OK (it would be taken), _NAME (no such plan), _JP (a J radio
+ * keeps Japan's), _LINK (a wider plan, and @local is 0: not the USB
+ * console), _TX_ON (a wider plan over USB, but Transmit is ON). _LINK
+ * comes first: on another link Transmit OFF would not help. */
+enum { TXG_RGN_OK, TXG_RGN_NAME, TXG_RGN_JP, TXG_RGN_LINK, TXG_RGN_TX_ON };
+int tx_guard_region_why(int region, int local);
 /* The owner's own country, chosen on the radio's screen (Bruce, 2026-12-31,
  * #225): the one way a plan gets wider without the USB console. 0 done (or
  * _offer: it would be), -1 refused and nothing changed. Only

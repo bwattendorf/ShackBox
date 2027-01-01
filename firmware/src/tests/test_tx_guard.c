@@ -1444,7 +1444,17 @@ static void regions(void)
     CHECK_EQ(tx_guard_region_may(TXG_REGION_US, 0), -1);
     CHECK_EQ(tx_guard_region_may(TXG_REGION_US, 1), -1);
     CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 1), -1);
+    /* ... and which rule refused, for the console's answer (#277: it named
+     * both and a tester could not tell which to change) */
+    CHECK_EQ(tx_guard_region_why(TXG_REGION_US, 1), TXG_RGN_TX_ON);
+    CHECK_EQ(tx_guard_region_why(TXG_REGION_US, 0), TXG_RGN_LINK);
+    CHECK_EQ(tx_guard_region_why(TXG_REGION_JP, 0), TXG_RGN_OK);
     tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_region_why(TXG_REGION_US, 1), TXG_RGN_OK);
+    CHECK_EQ(tx_guard_region_why(TXG_REGION_US, 0), TXG_RGN_LINK);
+    CHECK_EQ(tx_guard_region_why(TXG_REGION_N, 1), TXG_RGN_NAME);
+    CHECK_EQ(tx_guard_region_why(-1, 1), TXG_RGN_NAME);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
     CHECK_EQ(tx_guard_region_may(TXG_REGION_US, 1), 0);
     CHECK_EQ(tx_guard_region_may(TXG_REGION_JP, 0), 0);
     CHECK_EQ(tx_guard_region(), TXG_REGION_JP);

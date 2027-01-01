@@ -905,9 +905,13 @@ int cmd_tx(int argc, char **argv)
 
             if (r < 0)
                 return CMD_USAGE;
-            if (tx_guard_set_region(r, remote_local())) {
-                say("tx region: refused; %s\n", tx_guard_radio_jp() ? "a J radio keeps Japan's plan"
-                    : "a plan not inside this one: from the USB console only, with Transmit OFF");
+            int why = tx_guard_region_why(r, remote_local());
+
+            if (why != TXG_RGN_OK || tx_guard_set_region(r, remote_local())) {
+                /* which rule, so the operator knows what to change (#277) */
+                say("tx region: refused; %s\n", why == TXG_RGN_JP ? "a J radio keeps Japan's plan"
+                    : why == TXG_RGN_LINK ? "a wider plan is set from the USB console only, with Transmit OFF; this console is not the USB cable's"
+                    : "Transmit is ON: turn it OFF first (SET > Function > Transmit), then type this again");
                 return CMD_OK;
             }
             if (settings_get && settings_set) {     /* kept for the next start */

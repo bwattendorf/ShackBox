@@ -253,17 +253,22 @@ int tx_guard_plan_within(int a, int b)
     return 1;
 }
 
-int tx_guard_region_may(int r, int local)
+int tx_guard_region_why(int r, int local)
 {
     if (!region_ok(r))
-        return -1;
+        return TXG_RGN_NAME;
     if (radio_jp && r != TXG_REGION_JP)
-        return -1;
+        return TXG_RGN_JP;
     if (r == region || tx_guard_plan_within(r, region))
-        return 0;                       /* narrowing: from anywhere */
-    if (!local || tx_enabled)
-        return -1;                      /* widening: USB only, Transmit OFF */
-    return 0;
+        return TXG_RGN_OK;              /* narrowing: from anywhere */
+    if (!local)
+        return TXG_RGN_LINK;            /* widening: USB only, ... */
+    return tx_enabled ? TXG_RGN_TX_ON : TXG_RGN_OK;    /* ... Transmit OFF */
+}
+
+int tx_guard_region_may(int r, int local)
+{
+    return tx_guard_region_why(r, local) == TXG_RGN_OK ? 0 : -1;
 }
 
 int tx_guard_set_region(int r, int local)

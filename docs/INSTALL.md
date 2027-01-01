@@ -615,7 +615,8 @@ feature tables mark them **TX LOCKED**.
   gets that plan. **Every other radio starts on the Narrowest plan**
   (for example 80 m 3.500-3.540 MHz, 2 m 144-146 MHz). To choose
   your own country's plan, touch SET > Function > TX Band Plan with Transmit
-  OFF (or `tx region us|ca|uk|eu|jp` over the USB console); it is kept for the next start. Keep to your
+  OFF (or, also with Transmit OFF, type `tx region us|ca|uk|eu|jp` on the USB
+  console); it is kept for the next start. Keep to your
   own licence. 4 m (UK plan) stays locked until it is bench-checked.
 - **SWR trip:** over 3:1 the drive folds back to minimum for the rest of
   the transmission; over 5:1 the transmitter is cut and stays off until
