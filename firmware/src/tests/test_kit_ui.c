@@ -1,7 +1,7 @@
 /* apps/kit/kit_ui.c: the console's "ui" in a card app. "ui page" names the
  * app's page or view, "ui touch|key|dial" put inputs as APP.BIN's do (the
  * same lib/ui_inject.c), "ui open" goes to the app's views or answers
- * "MENU 1" when it has none, anything else "ui: in app NAME" and never
+ * "MENU" when it has none, anything else "ui: in app NAME" and never
  * "unknown command" (which the self-test reads as a crashed APP.BIN).
  * Built twice: an app with views (page_name, ui_open) and, with
  * KIT_UI_PLAIN, one with neither. */
@@ -172,13 +172,13 @@ int main(void)
     CHECK(host_same(ui("open", &r), "MAP, LOOKUP\n"));
 #else
     CHECK(host_same(ui("page", &r), "page TESTAPP\n"));
-    /* no views: "MENU 1" as APP.BIN's list starts, and nothing opened */
+    /* no views: "MENU" as APP.BIN's list starts, and nothing opened */
     ui("open", &r);
     CHECK_EQ(r, CMD_OK);
-    CHECK(host_text_has("MENU 1"));
+    CHECK(host_text_has("MENU (none here"));
     ui("open SET", &r);
     CHECK(host_text_has("unknown page"));
-    CHECK(!host_text_has("MENU 1"));
+    CHECK(!host_text_has("MENU (none here"));
     CHECK_EQ(opens, 0);
 #endif
     /* ShackBox's own screens: told where we are, never "unknown command" */

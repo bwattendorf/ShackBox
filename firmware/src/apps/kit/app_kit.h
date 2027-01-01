@@ -114,7 +114,7 @@ struct app_def {
     /* the console's "ui open NAME", the remote task: the app's view NAME
        asked for, as a touch on its key would (the gui task opens it: no
        LVGL here, nothing pressed on it); "": the names said. 1 asked (or
-       said), 0 no such view. 0: the app has no views ("MENU 1") */
+       said), 0 no such view. 0: the app has no views ("MENU") */
     int (*ui_open)(const char *name);
     /* 1: ShackBox comes back on the frequency and mode the app left the
        main receiver on (a page that tunes: NAVTEX, SAT); 0: where it was

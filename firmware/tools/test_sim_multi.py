@@ -14,12 +14,17 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 SIM = REPO / "src/build/sim/shackbox-sim"
 SCRIPT = REPO / "sim/scripts/multi_knob.txt"
 # the script's "ui page" answers, in its order
-PAGES = ["MENU 1",      # held on the main screen
-         "MENU 2",      # turned past MENU 1's last tile
-         "PICTURE",     # its tile pressed
-         "MENU 2",      # held
-         "DIGITAL",     # its tile pressed
-         "MENU 2",      # held
+PAGES = ["MENU",        # held on the main screen
+         "MENU DV",     # DV's tile pressed
+         "MENU DV 2",   # turned past its first page's last tile: its second page
+         "CODE PLUG",   # its tile pressed
+         "MENU DV 2",   # held: back where it was opened from, on that page
+         "CODE PLUG",   # pressed: its tile was still marked
+         "MENU DV 2",   # held
+         "MENU",        # held again
+         "MENU DV",     # pressed: DV's tile was still marked
+         "MENU",        # held
+         "SET",         # SET's tile pressed
          "QSO/RX LOG",  # SET's sixth row pressed
          "SET",         # held
          "none"]        # EXIT twice
@@ -51,6 +56,7 @@ def main():
         return p.read_bytes() if p.exists() else name.encode()
 
     ok(shot("multi01_menu") != shot("multi02_sixth"), "a turn moves the mark")
+    ok(shot("multi01_menu") != shot("multi09_menu_marked"), "back on MENU the tile gone through is marked, not the first")
     print(f"test_sim_multi: {checks} checks, {failed} failed")
     return failed != 0
 

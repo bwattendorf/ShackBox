@@ -1,6 +1,6 @@
-# A tour of the screens (docs/SIMULATOR.md): the main screen, MENU,
-# DIGITAL, FT8, DMM, CLOCK, SET > Display and SET > Time Set, as PNGs in
-# sim/out/.
+# A tour of the screens (docs/SIMULATOR.md): the main screen, MENU and its
+# folders (DV's two pages, DIGITAL), FT8, DMM, CLOCK, SET > Display and
+# SET > Time Set, as PNGs in sim/out/.
 #
 #   src/build/sim/shackbox-sim sim/scripts/tour.txt
 #
@@ -21,16 +21,23 @@ ui touch 432 255 1200
 wait 3000
 shot 01_main.png
 
-# MENU, its two pages
+# MENU: its folders, and SET
 ui key MENU
 wait 300
 shot 02_menu.png
-ui touch 287 247
-wait 300
-shot 03_menu2.png
 
-# DIGITAL: its first page of tiles, the decoders
-ui touch 331 180
+# DV, MENU's second folder: two pages of tiles (the page numbers under them)
+ui touch 144 90
+wait 300
+shot 03_menu_dv.png
+ui touch 350 247
+wait 300
+shot 03b_menu_dv2.png
+
+# DIGITAL, MENU's third folder (EXIT from DV is back on MENU)
+ui key EXIT
+wait 300
+ui touch 238 90
 wait 300
 shot 04_digital.png
 
@@ -40,24 +47,28 @@ ui touch 50 90
 wait 32000
 shot 05_ft8.png
 
-# DMM: DIGITAL's fourth page, the tools (EXIT leaves FT8 for DIGITAL's
-# first page; three MAIN clicks on); its fourth tile. No bridge here, so
-# the page shows its connection state only
+# DMM: TOOLS' fifth tile (EXIT leaves FT8 for DIGITAL, EXIT again for
+# MENU; TOOLS is MENU's ninth). No bridge here, so the page shows its
+# connection state only
 ui key EXIT
 wait 300
-ui dial MAIN 12
+ui key EXIT
 wait 300
-ui touch 331 90
+ui touch 331 180
+wait 300
+ui touch 425 90
 wait 2000
 shot 05a_dmm.png
 
-# EXIT from DMM: back to DIGITAL on DMM's page, the tools (menu_nav.c)
+# EXIT from DMM: back to the folder it was opened from, TOOLS
 ui key EXIT
 wait 300
-shot 05b_digital_back.png
+shot 05b_tools_back.png
 
-# CLOCK: the first tile of the page before (maps and field)
-ui dial MAIN -4
+# CLOCK: MAPS' first tile (MAPS is MENU's eighth)
+ui key EXIT
+wait 300
+ui touch 238 180
 wait 300
 ui touch 50 90
 wait 2000

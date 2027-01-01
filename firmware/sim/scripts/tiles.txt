@@ -1,7 +1,7 @@
 # The Tiles card theme (docs/THEMES.md "Tiles") next to Classic: the main
 # screen, MENU > DIGITAL and the DV pages (the main screen in DV, MENU >
-# CS, MENU > DV GW) in Classic, then the same in Tiles, picked with
-# SET > Display > Theme (> past the built-in ones to the card's TILES).
+# DV > CS, MENU > DV > DV GW) in Classic, then the same in Tiles, picked
+# with SET > Display > Theme (> past the built-in ones to the card's TILES).
 #
 #   src/build/sim/shackbox-sim sim/scripts/tiles.txt
 #
@@ -18,13 +18,9 @@ wait 1500
 shot tl01_classic_main.png
 ui key MENU
 wait 300
-ui touch 287 247
-wait 300
-ui touch 331 180
+ui touch 238 90
 wait 300
 shot tl02_classic_digital.png
-ui key EXIT
-wait 300
 ui key EXIT
 wait 300
 ui key EXIT
@@ -34,20 +30,18 @@ wait 1500
 shot tl03_classic_main_dv.png
 ui key MENU
 wait 300
-ui touch 287 247
+ui touch 144 90
 wait 300
-ui touch 144 92
+ui touch 50 92
 wait 500
 shot tl04_classic_cs.png
 ui key EXIT
 wait 300
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 426 92
+ui touch 50 180
 wait 500
 shot tl05_classic_hotspot.png
+ui key EXIT
+wait 300
 ui key EXIT
 wait 300
 ui key EXIT
@@ -64,15 +58,15 @@ ui dial MAIN 28
 wait 300
 ui key MULTI_push
 wait 500
-ui touch 384 168
+ui touch 384 194
 wait 300
-ui touch 384 168
+ui touch 384 194
 wait 300
-ui touch 384 168
+ui touch 384 194
 wait 300
-ui touch 384 168
+ui touch 384 194
 wait 1000
-ui touch 384 168
+ui touch 384 194
 wait 1000
 shot tl06_tiles_display.png
 ui key EXIT
@@ -87,13 +81,9 @@ shot tl07_tiles_main.png
 ui key MENU
 wait 300
 shot tl08_tiles_menu.png
-ui touch 287 247
-wait 300
-ui touch 331 180
+ui touch 238 90
 wait 300
 shot tl09_tiles_digital.png
-ui key EXIT
-wait 300
 ui key EXIT
 wait 300
 ui key EXIT
@@ -103,20 +93,18 @@ wait 1500
 shot tl10_tiles_main_dv.png
 ui key MENU
 wait 300
-ui touch 287 247
+ui touch 144 90
 wait 300
-ui touch 144 92
+ui touch 50 92
 wait 500
 shot tl11_tiles_cs.png
 ui key EXIT
 wait 300
-ui key MENU
-wait 300
-ui touch 287 247
-wait 300
-ui touch 426 92
+ui touch 50 180
 wait 500
 shot tl12_tiles_hotspot.png
+ui key EXIT
+wait 300
 ui key EXIT
 wait 300
 ui key EXIT
@@ -131,14 +119,14 @@ ui dial MAIN 28
 wait 300
 ui key MULTI_push
 wait 500
-ui touch 170 166
+ui touch 170 194
 wait 1000
-ui touch 170 166
+ui touch 170 194
 wait 1000
-ui touch 170 166
+ui touch 170 194
 wait 300
-ui touch 170 166
+ui touch 170 194
 wait 300
-ui touch 170 166
+ui touch 170 194
 wait 300
 shot tl13_back_classic_display.png

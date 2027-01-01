@@ -4,30 +4,35 @@
     python3 tools/test_menu_tiles.py [SRC]
 
 Reads the sources (SRC, default src/ next to this folder); builds and runs
-nothing. The checks (the pages and icons audit, 2026-12-24):
+nothing. The checks (the pages and icons audit, 2026-12-24; MENU as
+folders, 2027-01-01):
 
   - SET > Function > Heard Map is greyed "not yet" while heard_run.c's
     fetch is a stub (HEARD_FETCH_WIRED 0): the row is in func_not_yet, and
     its ON/OFF value and its toggle are built only when the fetch is wired,
     so it can never be turned ON to show a map that draws nothing.
-  - MENU 1's VOICE tile opens VOICE MEM (the voice memories: REC MIC and
-    SEND, stock's TX voice memories' place), not a dimmed "not yet"; and
-    every MENU tile either opens something or is dimmed on purpose.
-  - Two tiles (MENU 1, 2, 3, the CW tile in VOICE's place, DIGITAL's)
-    with the same name (as en.txt shows it) open the same page: KEYER
-    SET and KEYER's CW memories are KEY SET and CW MEM.
+  - MENU's own page is its nine folders and SET; every place of every
+    tile page (menu_nav.c menu_tiles) holds a page, SCOPE, CD or nothing;
+    every tile has a name and a picture (a folder's, menu_ui.c tile_defs',
+    or a mode's: menu_modes and digi_icon), so none is left with nothing
+    behind it; nothing has two tiles; RADIO's VOICE MEM tile opens the
+    voice memories (REC MIC and SEND, stock's TX voice memories' place).
+  - The operator's own menu (menu_lay.c) starts from the same table: it
+    has none of its own that could differ.
+  - Two tiles with the same name (as en.txt shows it) open the same page:
+    KEYER SET and KEYER's CW memories are KEY SET and CW MEM.
   - Tiles that open different pages have different pictures (SSTV and
-    PICTURE, WL GW and DV GW, DIGITAL and PRESETS were shared), every
-    picture a tile uses has its own drawing (a case in draw_icon or
-    draw_digi_icon), and every DIGITAL mode has its own case in
-    digi_icon, none left to the default.
+    PICTURE, WL GW and DV GW, DIGITAL and PRESETS were shared; a folder
+    and the SET cog and DV's SETTINGS differ too), every picture a tile
+    uses has its own drawing (a case in draw_icon or draw_digi_icon), and
+    every mode has its own case in digi_icon, none left to the default.
   - Every app src/Makefile builds (APPS, PAGE_APPS; the template is no
     app of a release) has its place (Bruce, 2026-12-25: "make sure the new
     apps all have icons and are added to the section they pertain to"): one
-    line in app_tiles.c, whose page is a tile of a DIGITAL section
-    (menu_digi_tiles) with a picture of its own, shared with no other tile;
-    a voice app's section is the DV one; and no line without an app. The
-    APPS list draws the same picture.
+    line in app_tiles.c, whose page is a tile of one folder (menu_tiles)
+    with a picture of its own, shared with no other tile; a voice app's
+    folder is DV; and no line without an app. The APPS list draws the same
+    picture.
 
 Prints "test_menu_tiles: N checks, M failed" as the C tests do (src/Makefile).
 """
@@ -114,41 +119,83 @@ def check_heard(src):
           "heard_run.c reads the byte through heard_active (a saved ON acts as OFF until wired)")
 
 
-TILE = re.compile(r"\{\s*(STR_\w+),\s*(I_\w+),\s*(A_\w+),\s*(\w+)\s*\}")
+ITEM = r"(?:P|MI)_\w+"
 
 
-def menu_tiles(menu):
-    """MENU's tiles, page by page: [(name, icon, act, page)], and the CW
-    tile in VOICE's place"""
-    table = block_of(menu, "menu_tiles[MENU_PAGES][10] = {", "};")
-    tiles = TILE.findall(table)
-    keyer = TILE.findall(block_of(menu, "keyer_tile = ", ";"))
-    return tiles, keyer
+def nav_tiles(nav):
+    """menu_nav.c's menu_tiles: [(tile page, [item, ...])], MENU's first"""
+    table = block_of(nav, "menu_tiles[MENU_TP_N][MENU_TILES] = {", "};")
+    return [(tp, re.findall(r"\b" + ITEM + r"\b", items)) for tp, items in
+            re.findall(r"\[(TP_\w+)\]\s*=\s*\{([^{}]*)\}", table)]
 
 
-def check_voice(src):
+def tile_defs(menu):
+    """menu_ui.c's tile_defs: {item: (name key or "0", icon)}"""
+    table = block_of(menu, "tile_defs[] = {", "};")
+    return {item: (name, icon) for item, name, icon in
+            re.findall(r"\{\s*(" + ITEM + r"),\s*(STR_\w+|0),\s*(I_\w+)\s*\}", table)}
+
+
+def folders(nav):
+    """menu_nav.c's menu_folders: {page: (first tile page, how many, name key)}"""
+    table = block_of(nav, "menu_folders[MENU_FOLDERS_N] = {", "};")
+    return {page: (tp, int(n), name) for page, tp, n, name in
+            re.findall(r"\{\s*(P_F_\w+),\s*(TP_\w+),\s*(\d+),\s*(STR_\w+),\s*STR_\w+\s*\}", table)}
+
+
+def modes(src, nav):
+    """menu_nav.c's menu_modes: [(name key, page)]"""
+    out = re.findall(r"\{\s*(STR_\w+),\s*STR_\w+,\s*(P_\w+)\s*\}", block_of(nav, "menu_modes[MENU_MODES_N] = {", "};"))
+    n = int(re.search(r"#define\s+MENU_MODES_N\s+(\d+)", read(src, "app/menu_nav.h")).group(1))
+    check(len(out) == n, "%d modes read (%d)" % (n, len(out)))
+    return out
+
+
+def pages(src):
+    """menu_nav.h's enum page"""
+    return set(re.findall(r"\bP_\w+", block_of(nocomment(read(src, "app/menu_nav.h")), "enum page {", "};")))
+
+
+def check_tiles(src):
     menu = nocomment(read(src, "app/menu_ui.c"))
-    tiles, _ = menu_tiles(menu)
-    check(len(tiles) == 30, "30 MENU tiles read (%d)" % len(tiles))
-    voice = [t for t in tiles if t[0] == "STR_MENU_TILE_VOICE"]
-    check(len(voice) == 1, "one VOICE tile")
-    if voice:
-        check(voice[0][2:] == ("A_OPEN", "P_VMEM"), "VOICE opens VOICE MEM (A_OPEN P_VMEM), not %r" % (voice[0][2:],))
-    dim = [t[0] for t in tiles if t[2] == "A_NONE"]
-    check(not dim, "no MENU tile left dimmed with nothing behind it: %s" % ", ".join(dim))
+    nav = nocomment(read(src, "app/menu_nav.c"))
+    tiles = nav_tiles(nav)
+    defs, fold, known = tile_defs(menu), folders(nav), pages(src)
+    mode_pages = set(page for _, page in modes(src, nav))
+    check(len(tiles) >= 10 and tiles[0][0] == "TP_MENU", "the tile pages read, MENU's first (%d)" % len(tiles))
+    check(all(len(items) == 10 for _, items in tiles), "ten places a tile page")
+    if tiles:
+        check(tiles[0][1] == sorted(fold, key=lambda f: list(fold).index(f)) + ["P_SET"],
+              "MENU's page is its folders and SET: %s" % ", ".join(tiles[0][1]))
+    check(len(fold) == 9, "nine folders (%d)" % len(fold))
+    seen = {}
+    for tp, items in tiles:
+        for item in items:
+            if item == "P_NONE":
+                continue
+            check(item in known or item in ("MI_SCOPE", "MI_CD"), "%s: %s is a page, SCOPE or CD" % (tp, item))
+            check(item not in seen, "%s has one tile (%s and %s)" % (item, seen.get(item), tp))
+            seen[item] = tp
+            check(item in fold or item in defs or item in mode_pages,
+                  "%s's %s has a name and a picture (a folder, tile_defs, or a mode)" % (tp, item))
+    for page, (tp, n, _) in fold.items():
+        check(page in defs and defs[page][0] == "0", "folder %s has its picture in tile_defs, its name menu_nav.c's" % page)
+        check(tp in [t for t, _ in tiles], "folder %s's tile page %s is in menu_tiles" % (page, tp))
+    voice = defs.get("P_VMEM")
+    check(voice is not None and seen.get("P_VMEM") == "TP_RADIO",
+          "VOICE MEM (P_VMEM, the voice memories) has its tile in RADIO, not a dimmed \"not yet\"")
+    check("P_KEYSET" in defs and seen.get("P_KEYSET") == "TP_CW", "KEY SET (the keyer's settings) is a tile of CW")
+    check("P_DVSETS" in defs and seen.get("P_DVSETS") in ("TP_DV", "TP_DV2"), "DV's SETTINGS is a tile of DV")
 
 
 def check_own_menu(src):
-    """menu_lay.c's table of MENU's pages is menu_tiles', place by place"""
-    tiles, _ = menu_tiles(nocomment(read(src, "app/menu_ui.c")))
-    special = {"A_SCOPE": "ML_SCOPE", "A_HISTORY": "ML_CD"}
-    want = [page if act == "A_OPEN" else special.get(act) or ACT_PAGE.get(act, act) for _, _, act, page in tiles]
-    got = re.findall(r"\b(?:P|ML)_\w+", block_of(nocomment(read(src, "app/menu_lay.c")),
-                                               "menu_items[ML_MENU_PAGES][MENU_TILES] = {", "};")
-                     .split("= {", 1)[-1])
-    check(len(got) == 30, "30 places read from menu_lay.c (%d)" % len(got))
-    for i, (w, g) in enumerate(zip(want, got)):
-        check(w == g, "MENU %d's place %d: menu_ui.c opens %s, menu_lay.c says %s" % (i // 10 + 1, i % 10 + 1, w, g))
+    """menu_lay.c starts from menu_nav.c's table: no table of its own"""
+    lay = nocomment(read(src, "app/menu_lay.c"))
+    check("return menu_tiles[slot / MENU_TILES][slot % MENU_TILES];" in block_of(lay, "int ml_default_at(int slot)", "\n}"),
+          "menu_lay.c's built-in menu is menu_nav.c's menu_tiles, place by place")
+    check(re.search(r"\[MENU_TILES\]\s*=\s*\{", lay) is None, "menu_lay.c has no table of tiles of its own")
+    check("ML_PAGES" in read(src, "app/menu_lay.h") and re.search(r"#define\s+ML_PAGES\s+MENU_TP_N\b", read(src, "app/menu_lay.h"))
+          is not None, "the operator's menu has menu_nav.h's tile pages (ML_PAGES is MENU_TP_N)")
 
 
 def english(src):
@@ -161,32 +208,29 @@ def english(src):
     return out
 
 
-ACT_PAGE = {"A_SET": "P_SET", "A_GPS": "P_GPS", "A_MEMORY": "P_MEM", "A_SCAN": "P_SCAN", "A_FT8": "P_FT8",
-            "A_DIGI": "P_DIGI", "A_METER": "P_METER", "A_SWR": "P_SWR", "A_MPAD": "P_MPAD",
-            "A_AUDIO": "P_AUDIO", "A_RECORD": "P_REC", "A_CS": "P_CS", "A_DVMEM": "P_DVMEM",
-            "A_REPLY": "P_REPLY", "A_DTMF": "P_DTMF", "A_PICTURE": "P_PIC", "A_HOTSPOT": "P_HOTSPOT",
-            "A_MYST": "P_MYST", "A_KEYSET": "P_KEYSET"}
-
-
 def all_tiles(src):
-    """every tile: [(where, name key, icon, what it opens)]; DIGITAL's
-    names by digi_tile_name, icons by digi_icon"""
+    """every tile: [(where, name key, icon, what it opens)]: a folder's
+    name menu_nav.c's, tile_defs' names and pictures, else a mode's name
+    (mode_tile_name) and picture (digi_icon)"""
     menu = nocomment(read(src, "app/menu_ui.c"))
     nav = nocomment(read(src, "app/menu_nav.c"))
-    tiles, keyer = menu_tiles(menu)
-    out = []
-    for i, (name, icon, act, page) in enumerate(tiles + keyer):
-        where = "MENU %d" % (i // 10 + 1) if i < len(tiles) else "MENU 1 in CW"
-        out.append((where, name, icon, page if act == "A_OPEN" else ACT_PAGE.get(act, act)))
+    defs, fold = tile_defs(menu), folders(nav)
     icons = dict(re.findall(r"case\s+(P_\w+):\s*return\s+(I_\w+);",
                             block_of(menu, "static enum icon digi_icon(", "\n}")))
-    names = dict(re.findall(r"p\s*==\s*(P_\w+)\s*\?\s*tr\((STR_\w+)\)",
-                            block_of(menu, "digi_tile_name(int r)", "\n}")))
-    modes = re.findall(r"\{\s*(STR_\w+),\s*STR_\w+,\s*(P_\w+)\s*\}", block_of(nav, "menu_digi_modes[MENU_DIGI_N] = {", "};"))
-    n = int(re.search(r"#define\s+MENU_DIGI_N\s+(\d+)", read(src, "app/menu_nav.h")).group(1))
-    check(len(modes) == n, "%d DIGITAL modes read (%d)" % (n, len(modes)))
-    for name, page in modes:
-        out.append(("DIGITAL", names.get(page, name), icons.get(page, "(default)"), page))
+    short = dict(re.findall(r"p\s*==\s*(P_\w+)\s*\?\s*tr\((STR_\w+)\)",
+                            block_of(menu, "mode_tile_name(int r)", "\n}")))
+    mode_name = dict((page, name) for name, page in modes(src, nav))
+    out = []
+    for tp, items in nav_tiles(nav):
+        for item in items:
+            if item == "P_NONE":
+                continue
+            if item in fold:
+                out.append((tp, fold[item][2], defs.get(item, ("0", "(none)"))[1], item))
+            elif item in defs:
+                out.append((tp, defs[item][0], defs[item][1], item))
+            else:
+                out.append((tp, short.get(item, mode_name.get(item, item)), icons.get(item, "(default)"), item))
     return out
 
 
@@ -195,6 +239,7 @@ def check_names(src):
     seen = {}
     for where, name, icon, page in all_tiles(src):
         text = en.get(name, name)
+        check(name in en, "%s's %s has a name en.txt shows (%s)" % (where, page, name))
         if text in seen and seen[text][1] != page:
             check(False, "%s's %r opens %s, but %s's %r opens %s" % (where, text, page, seen[text][0], text,
                                                                   seen[text][1]))
@@ -206,9 +251,11 @@ def check_names(src):
 def check_icons(src):
     menu = nocomment(read(src, "app/menu_ui.c"))
     tiles = all_tiles(src)
+    check(len(tiles) >= 80, "the tiles read (%d)" % len(tiles))
     seen = {}
     for where, name, icon, page in tiles:
-        check(icon != "(default)", "%s's %s has its own case in digi_icon" % (where, page))
+        check(icon not in ("(default)", "(none)"), "%s's %s has a picture of its own (tile_defs, or a case in digi_icon)"
+              % (where, page))
         if icon in seen and seen[icon][1] != page:
             check(False, "%s's %s (%s) and %s's %s (%s) share the picture %s"
                   % (where, name, page, seen[icon][0], seen[icon][2], seen[icon][1], icon))
@@ -217,7 +264,7 @@ def check_icons(src):
             seen.setdefault(icon, (where, page, name))
     drawn = set(re.findall(r"case\s+(I_\w+)\s*:", menu))
     for icon in sorted(seen):
-        if icon != "(default)":
+        if icon not in ("(default)", "(none)"):
             check(icon in drawn, "the picture %s has its own drawing (a case in draw_icon/draw_digi_icon)" % icon)
 
 
@@ -246,21 +293,19 @@ def check_apps(src):
     built = built_apps(src)
     check(len(built) >= 11, "the apps src/Makefile builds read (%d)" % len(built))
     check(len(set(built)) == len(built), "an app is built once")
-    sections = [re.findall(r"P_\w+", g) for g in re.findall(r"\{([^{}]*)\}", block_of(
-        nav, "menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES] = {", "};"))]
-    dv = int(define(read(src, "app/menu_nav.h"), "MENU_DIGI_DV") or -1)
+    sections = nav_tiles(nav)[1:]       # the folders' tile pages (MENU's own page holds the folders)
     tiles = all_tiles(src)
     for a in built:
         page = page_of.get(a + ".BIN")
         check(page is not None, "%s.BIN has a tile (a line in app_tiles.c), not only a row in APPS" % a)
-        at = [g for g, s in enumerate(sections) if page in s]
-        check(len(at) == 1, "%s.BIN's tile (%s) is in one section of DIGITAL's" % (a, page))
+        at = [tp for tp, items in sections if page in items]
+        check(len(at) == 1, "%s.BIN's tile (%s) is in one folder of MENU's" % (a, page))
         icons = set(t[2] for t in tiles if t[3] == page)
         check(len(icons) == 1 and "(default)" not in icons, "%s.BIN has a picture of its own (%s)"
               % (a, ", ".join(sorted(icons)) or "no tile"))
         check(not any(t[2] in icons and t[3] != page for t in tiles), "%s.BIN shares its picture with no other tile" % a)
         if a in VOICE_APPS:
-            check(at == [dv], "%s.BIN, digital voice, is in the DV section" % a)
+            check(len(at) == 1 and at[0] in ("TP_DV", "TP_DV2"), "%s.BIN, digital voice, is in the DV folder" % a)
     for f in page_of:
         check(f[:-4] in built, "app_tiles.c's %s is an app src/Makefile builds" % f)
     check("menu_ui_app_icon(box, e->file)" in apps_ui and "digi_icon((enum page)t->page) : I_APPS" in
@@ -271,7 +316,7 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(here), "src")
     check_heard(src)
-    check_voice(src)
+    check_tiles(src)
     check_own_menu(src)
     check_names(src)
     check_icons(src)

@@ -1,10 +1,13 @@
 # MENU's EDIT (docs/MENU_EDIT.md): icons moved, renamed, taken off and put
-# on; the menu written to \SHACKBOX\CONFIG\MENU.TXT.
+# on, here in MENU's RADIO folder; the menu written to
+# \SHACKBOX\CONFIG\MENU.TXT.
 #   src/build/sim/shackbox-sim -c A_COPY_OF_THE_CARD -o OUT sim/scripts/menu_edit.txt
 wait 1500
 ui key MENU
 wait 400
-shot edit_01_menu1.png
+ui touch 50 90
+wait 400
+shot edit_01_radio.png
 # EDIT, then SCOPE picked, and METER's place touched: they change places
 ui touch 34 34
 wait 300
@@ -40,24 +43,31 @@ shot edit_07_add.png
 ui touch 180 86
 wait 300
 shot edit_08_added.png
-# across pages: AUDIO picked, on to MENU 2, put where CS was
+# across pages: AUDIO picked, on to the next page (DV's first), put where CS was
 ui touch 145 92
 wait 200
 ui touch 71 250
 wait 300
-ui touch 145 92
+ui touch 50 92
 wait 300
-shot edit_09_menu2.png
-# back past MENU 1 to DIGITAL 7, then DONE
+shot edit_09_dv.png
+# back past RADIO and MENU to the last page (TOOLS), then DONE
+ui touch 25 250
+wait 200
 ui touch 25 250
 wait 200
 ui touch 25 250
 wait 300
-shot edit_10_digital7.png
+shot edit_10_tools.png
 ui touch 429 250
 wait 700
 shot edit_11_done.png
 wait 1800
 ui key MENU
 wait 400
-shot edit_12_menu1.png
+shot edit_12_menu.png
+ui touch 50 90
+wait 400
+shot edit_13_radio_after.png
+ui touch 144 90
+wait 400

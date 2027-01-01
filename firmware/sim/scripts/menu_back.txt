@@ -1,0 +1,189 @@
+# EXIT goes back to the page this one was opened from (docs/MENUS.md "Back"):
+# a settings page opened from DV's SETTINGS goes back there, the same page
+# opened from SET goes back to SET, each on the row or the tile page it was
+# left on; a key's page goes back to the radio's screen.
+# tools/test_sim_menu_back.py runs it and reads the "ui page" answers.
+#
+#   src/build/sim/shackbox-sim -v sim/scripts/menu_back.txt
+utc 2026-12-16 16:49:00
+radio 145500000 DV
+wait 800
+
+echo == 1 from the DV folder
+ui key MENU
+wait 300
+ui page
+ui touch 144 90
+wait 300
+ui page
+ui touch 426 180
+wait 300
+ui page
+# its second row (DV Modes): a touch picks it, a second opens it
+ui touch 200 128
+wait 300
+ui touch 200 128
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+shot back_01_dv_settings_row.png
+# the row is still picked: MULTI pressed opens it again
+ui key MULTI_push
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+
+echo == 2 the same page from SET
+ui key MENU
+wait 300
+ui touch 426 180
+wait 300
+ui page
+# SET's 15th row (DV Modes): four MAIN counts a row
+ui dial MAIN 56
+wait 300
+ui key MULTI_push
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+shot back_02_set_row.png
+ui key MULTI_push
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+
+echo == 3 a folder's second page
+ui key MENU
+wait 300
+ui touch 144 90
+wait 300
+ui touch 350 247
+wait 300
+ui page
+ui touch 50 90
+wait 500
+ui page
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+
+echo == 4 a key on the radio's screen
+ui key SCAN
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+ui key QUICK
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+
+echo == 5 opened from nowhere
+ui open FT8
+wait 500
+ui page
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+ui open DV SET
+wait 500
+ui page
+ui key EXIT
+wait 300
+ui page
+# SET's list is on DV Set's row: MULTI pressed opens it again
+ui key MULTI_push
+wait 500
+ui page
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui page
+
+echo == 6 CLOCK
+ui key MENU
+wait 300
+ui touch 238 180
+wait 300
+ui page
+ui touch 50 90
+wait 1500
+ui page
+ui key EXIT
+wait 500
+ui page
+
+echo == 7 the MENU key
+ui open FT8
+wait 500
+ui key MENU
+wait 300
+ui page
+ui key MENU
+wait 300
+ui page
+ui key MENU
+wait 300
+ui touch 144 90
+wait 300
+ui touch 50 90
+wait 500
+ui page
+ui key MENU
+wait 300
+ui page
+ui key EXIT
+wait 300
+ui page
+
+echo == 8 the return key on the screen
+ui key MENU
+wait 300
+ui touch 144 90
+wait 300
+ui page
+ui touch 426 247
+wait 300
+ui page
+ui touch 426 247
+wait 300
+ui page

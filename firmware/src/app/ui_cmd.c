@@ -149,7 +149,7 @@ static void say_page_names(void)
 static int cmd_open(int argc, char **argv)
 {
     char name[40];
-    int n = 0, digi;
+    int n = 0, sub;
     enum page p;
 
     if (argc < 2) {
@@ -159,13 +159,13 @@ static int cmd_open(int argc, char **argv)
     name[0] = 0;
     for (int i = 1; i < argc && n < (int)sizeof name - 1; i++)  /* "ui open DV GW": the words again */
         n += format(name + n, (int)sizeof name - n, "%s%s", i > 1 ? " " : "", argv[i]);
-    p = menu_nav_find(name, &digi);
+    p = menu_nav_find(name, &sub);
     if (p == P_NONE) {
         say("unknown page; pages:\n");
         say_page_names();
         return CMD_OK;
     }
-    menu_ui_ask(p, digi);
+    menu_ui_ask(p, sub);
     say("ok\n");
     return CMD_OK;
 }

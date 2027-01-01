@@ -77,25 +77,28 @@ int app_tile_of(const char *file)
     return -1;
 }
 
-int app_tile_from(int page, int via)
+int app_tile_from(int page, int from)
 {
-    enum page back = menu_nav_back_via((enum page)page, (enum page)via);
-
-    return back == P_DIGI ? page : (int)back;   /* its own number: which tile of DIGITAL's */
+    if (from == P_NONE)
+        return P_NONE;                  /* opened from the radio's screen (FUNCTION's WX key): back there */
+    if (from < 0 || from >= P_N || app_tile(from) || from == (int)menu_nav_back((enum page)page))
+        return page;                    /* its own number: its folder, on its tile's page */
+    return from;                        /* a list's row (DV MODES' dPMR), a tile moved to another page */
 }
 
-int app_tile_back(int page, int *digi)
+int app_tile_back(int page, int *sub)
 {
-    int g;
+    enum page back;
+    int tp;
 
-    *digi = 0;
+    *sub = 0;
     if (page <= P_NONE || page >= P_N)
         return P_NONE;
     if (!app_tile(page))
         return page;                    /* ShackBox's own */
-    g = menu_nav_digi_page((enum page)page);
-    page = menu_nav_back((enum page)page);
-    if (page == P_DIGI && g >= 0)
-        *digi = g;
-    return app_tile(page) ? P_NONE : page;
+    tp = menu_nav_item_tp(page);
+    back = menu_nav_back((enum page)page);
+    if (tp >= 0 && menu_nav_tp(back) >= 0)
+        *sub = tp - menu_nav_tp(back);
+    return app_tile(back) ? P_NONE : (int)back;
 }

@@ -56,9 +56,8 @@ int preset_tune(void *work, int i, const struct preset_radio *r);
  * (its length, the CR of a CR LF left on it; the library numbers the
  * lines from 1 for those it refuses); the list as it was before is gone */
 void preset_load(void *work, const char *s, int n);
-/* the page preset @p opens (P_NONE: the radio's screen), and the DIGITAL
- * tile page it is on (0 if none) into *@digi */
-enum page preset_page(const struct sbx_preset *p, int *digi);
+/* the page preset @p opens (P_NONE: the radio's screen) */
+enum page preset_page(const struct sbx_preset *p);
 /* the row after the name: "14.062.00  CW  FIL2  > POTA" */
 void preset_row(const struct sbx_preset *p, char *out, int size);
 /* what the preset carries that is shown and not set ("20 WPM, pitch 600

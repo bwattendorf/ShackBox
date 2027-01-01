@@ -15,8 +15,10 @@ key or a touch on a page, or change a setting:
     and the text helpers only (no inject_put: no touch, key or dial);
   - menu_ui_ask only stores the page asked;
   - open_asked (the gui task's side) closes popups and a question over
-    the page, sets where a list or DIGITAL starts, and asks for the page
-    with want(): the same as a touch on its tile, nothing pressed on it;
+    the page, sets the folder's tile page asked for, and asks for the
+    page with want_top(), which only notes the page and that it was
+    opened from nowhere (EXIT on it goes where menu_nav.c's table says):
+    the same as a touch on its tile, nothing pressed on it;
   - menu_ui_update takes the page asked to open_asked only.
 
 Prints "test_ui_open: N checks, M failed" as the C tests do (src/Makefile).
@@ -92,7 +94,10 @@ def main():
     ask = body(menu_ui, "menu_ui_ask")
     only(ask, set(), "menu_ui_ask")
     check(ask is not None and re.search(r"\basked\s*=", ask) is not None, "menu_ui_ask stores the page asked")
-    only(body(menu_ui, "open_asked"), {"ui_popup_close_all", "ask_close", "IS_LIST", "want"}, "open_asked")
+    only(body(menu_ui, "open_asked"), {"ui_popup_close_all", "ask_close", "want_top"}, "open_asked")
+    only(body(menu_ui, "want_top"), set(), "want_top")
+    wt = nocomment(body(menu_ui, "want_top") or "")
+    check(re.sub(r"\s+", " ", wt).strip() == "pg.want = p; pg.nav = NAV_TOP;", "want_top only notes the page and how it is come to")
     oa = body(menu_ui, "open_asked") or ""
     check(re.search(r"\bemg_by_key\s*=\s*0;", oa) is not None, "open_asked: EMERGENCY on its confirm screen")
     upd = body(menu_ui, "menu_ui_update") or ""

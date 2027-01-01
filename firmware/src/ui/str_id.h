@@ -312,8 +312,8 @@ enum str_id {
     STR_MENU_QUICK_MENU,
     STR_MENU_TIME_SET,
     STR_MENU_FUNCTION,
-    STR_MENU_DIGITAL,
     STR_MENU_DV_MODES,
+    STR_MENU_DV_SETTINGS,
     STR_MENU_DV_MY_STATION,
     STR_MENU_SET,
     STR_MENU_AUTO_GPS,
@@ -337,6 +337,7 @@ enum str_id {
     STR_MENU_ED_HOW,
     STR_MENU_ED_PICK,
     STR_MENU_ED_SET,
+    STR_MENU_ED_FOLDER,
     STR_MENU_ED_FULL,
     STR_MENU_ED_RESET_ASK,
     STR_MENU_ED_SAVED,
@@ -346,7 +347,6 @@ enum str_id {
     STR_MENU_ED_NO_ROOM,
     STR_MENU_TILE_SCOPE,
     STR_MENU_TILE_AUDIO,
-    STR_MENU_TILE_VOICE,
     STR_MENU_TILE_METER,
     STR_MENU_TILE_SWR,
     STR_MENU_TILE_MEMORY,
@@ -377,7 +377,6 @@ enum str_id {
     STR_MENU_TILE_PICTURE,
     STR_MENU_TILE_GPS,
     STR_MENU_TILE_DTMF,
-    STR_MENU_TILE_DIGITAL,
     STR_NAV_SET_TONE_CONTROL_TBW,
     STR_NAV_SET_FUNCTION,
     STR_NAV_SET_MY_STATION,
@@ -395,6 +394,7 @@ enum str_id {
     STR_NAV_SET_DV_MODES,
     STR_NAV_SET_DV_MY_STATION,
     STR_NAV_SET_VOICE_MODES,
+    STR_NAV_SET_KEYER_SET,
     STR_NAV_SET_SETUP_WIZARD,
     STR_NAV_SET_ONLINE_UPDATE,
     STR_NAV_SET_SYSTEM_CHECK,
@@ -468,16 +468,30 @@ enum str_id {
     STR_NAV_DIGI_APPS_PROGRAMS,
     STR_NAV_DIGI_MORSE,
     STR_NAV_DIGI_MORSE_TRAINER_AND_GAME,
-    STR_NAV_DIGI_GROUP_DECODERS,
-    STR_NAV_DIGI_GROUP_DATA,
-    STR_NAV_DIGI_GROUP_FIELD,
-    STR_NAV_DIGI_GROUP_TOOLS,
-    STR_NAV_DIGI_GROUP_MORE,
-    STR_NAV_DIGI_GROUP_DV,
-    STR_NAV_DIGI_GROUP_PLAN,
+    STR_NAV_FOLDER_RADIO,
+    STR_NAV_FOLDER_RADIO_WHAT,
+    STR_NAV_FOLDER_DV,
+    STR_NAV_FOLDER_DV_WHAT,
+    STR_NAV_FOLDER_DIGITAL,
+    STR_NAV_FOLDER_DIGITAL_WHAT,
+    STR_NAV_FOLDER_CW,
+    STR_NAV_FOLDER_CW_WHAT,
+    STR_NAV_FOLDER_PACKET,
+    STR_NAV_FOLDER_PACKET_WHAT,
+    STR_NAV_FOLDER_LISTEN,
+    STR_NAV_FOLDER_LISTEN_WHAT,
+    STR_NAV_FOLDER_FIELD,
+    STR_NAV_FOLDER_FIELD_WHAT,
+    STR_NAV_FOLDER_MAPS,
+    STR_NAV_FOLDER_MAPS_WHAT,
+    STR_NAV_FOLDER_TOOLS,
+    STR_NAV_FOLDER_TOOLS_WHAT,
+    STR_NAV_TILE_DVSETS,
+    STR_NAV_DVSETS_WHAT,
     STR_NAV_DIGI_TILE_WLGW,
-    STR_NAV_DIGI_TILE_VMEM,
     STR_NAV_DIGI_TILE_KEYER,
+    STR_NAV_DIGI_TILE_CW,
+    STR_NAV_DIGI_TILE_PACKET,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -4359,7 +4373,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3024
+#define STR_N_BASE 3038
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4669,8 +4683,8 @@ enum str_id {
 #define STR_MENU_QUICK_MENU_EN "QUICK MENU"
 #define STR_MENU_TIME_SET_EN "TIME SET"
 #define STR_MENU_FUNCTION_EN "FUNCTION"
-#define STR_MENU_DIGITAL_EN "DIGITAL"
 #define STR_MENU_DV_MODES_EN "DV MODES"
+#define STR_MENU_DV_SETTINGS_EN "DV SETTINGS"
 #define STR_MENU_DV_MY_STATION_EN "DV MY STATION"
 #define STR_MENU_SET_EN "SET"
 #define STR_MENU_AUTO_GPS_EN "Auto (GPS)"
@@ -4693,7 +4707,8 @@ enum str_id {
 #define STR_MENU_ED_DONE_EN "DONE"
 #define STR_MENU_ED_HOW_EN "Touch an icon to move it"
 #define STR_MENU_ED_PICK_EN "Touch an icon first"
-#define STR_MENU_ED_SET_EN "SET has to stay on MENU 1, 2 or 3"
+#define STR_MENU_ED_SET_EN "SET has to stay on MENU"
+#define STR_MENU_ED_FOLDER_EN "A folder has to stay on MENU"
 #define STR_MENU_ED_FULL_EN "Too many new names: 48 at most"
 #define STR_MENU_ED_RESET_ASK_EN "Put every icon and name back as it came?"
 #define STR_MENU_ED_SAVED_EN "Menu saved"
@@ -4703,7 +4718,6 @@ enum str_id {
 #define STR_MENU_ED_NO_ROOM_EN "Not enough memory to edit now"
 #define STR_MENU_TILE_SCOPE_EN "SCOPE"
 #define STR_MENU_TILE_AUDIO_EN "AUDIO"
-#define STR_MENU_TILE_VOICE_EN "VOICE"
 #define STR_MENU_TILE_METER_EN "METER"
 #define STR_MENU_TILE_SWR_EN "SWR"
 #define STR_MENU_TILE_MEMORY_EN "MEMORY"
@@ -4734,7 +4748,6 @@ enum str_id {
 #define STR_MENU_TILE_PICTURE_EN "PICTURE"
 #define STR_MENU_TILE_GPS_EN "GPS"
 #define STR_MENU_TILE_DTMF_EN "DTMF"
-#define STR_MENU_TILE_DIGITAL_EN "DIGITAL"
 #define STR_NAV_SET_TONE_CONTROL_TBW_EN "Tone Control/TBW"
 #define STR_NAV_SET_FUNCTION_EN "Function"
 #define STR_NAV_SET_MY_STATION_EN "My Station"
@@ -4752,6 +4765,7 @@ enum str_id {
 #define STR_NAV_SET_DV_MODES_EN "DV Modes"
 #define STR_NAV_SET_DV_MY_STATION_EN "DV My Station"
 #define STR_NAV_SET_VOICE_MODES_EN "Voice Modes"
+#define STR_NAV_SET_KEYER_SET_EN "Keyer Set"
 #define STR_NAV_SET_SETUP_WIZARD_EN "Setup Wizard"
 #define STR_NAV_SET_ONLINE_UPDATE_EN "Online Update"
 #define STR_NAV_SET_SYSTEM_CHECK_EN "System Check"
@@ -4825,16 +4839,30 @@ enum str_id {
 #define STR_NAV_DIGI_APPS_PROGRAMS_EN "XARA and other programs on the card"
 #define STR_NAV_DIGI_MORSE_EN "MORSE"
 #define STR_NAV_DIGI_MORSE_TRAINER_AND_GAME_EN "Morse trainer and game (speaker only)"
-#define STR_NAV_DIGI_GROUP_DECODERS_EN "Decoders"
-#define STR_NAV_DIGI_GROUP_DATA_EN "Data and links"
-#define STR_NAV_DIGI_GROUP_FIELD_EN "Maps and field"
-#define STR_NAV_DIGI_GROUP_TOOLS_EN "Tools"
-#define STR_NAV_DIGI_GROUP_MORE_EN "More decoders"
-#define STR_NAV_DIGI_GROUP_DV_EN "Digital voice"
-#define STR_NAV_DIGI_GROUP_PLAN_EN "Planning and awards"
+#define STR_NAV_FOLDER_RADIO_EN "RADIO"
+#define STR_NAV_FOLDER_RADIO_WHAT_EN "the radio's own pages: scope, audio, meters, memories, scan, recorder, presets"
+#define STR_NAV_FOLDER_DV_EN "DV"
+#define STR_NAV_FOLDER_DV_WHAT_EN "digital voice: call signs, repeaters, the gateway, pictures, the code plug, its settings"
+#define STR_NAV_FOLDER_DIGITAL_EN "DIGITAL"
+#define STR_NAV_FOLDER_DIGITAL_WHAT_EN "keyboard and weak-signal modes: FT8, JS8, WSPR, RTTY, PSK, SSTV and more"
+#define STR_NAV_FOLDER_CW_EN "CW"
+#define STR_NAV_FOLDER_CW_WHAT_EN "Morse: the decoder, memories, the skimmer, the trainer, the keyer's settings"
+#define STR_NAV_FOLDER_PACKET_EN "PACKET"
+#define STR_NAV_FOLDER_PACKET_WHAT_EN "APRS, packet, the BBS, Winlink and the other message links"
+#define STR_NAV_FOLDER_LISTEN_EN "LISTEN"
+#define STR_NAV_FOLDER_LISTEN_WHAT_EN "receive-only decoders: ships, aircraft, pagers, weather alerts, time signals"
+#define STR_NAV_FOLDER_FIELD_EN "FIELD"
+#define STR_NAV_FOLDER_FIELD_WHAT_EN "out operating: POTA, contests, Field Day, fox hunts, satellites, nets"
+#define STR_NAV_FOLDER_MAPS_EN "MAPS"
+#define STR_NAV_FOLDER_MAPS_WHAT_EN "maps, GPS, the weather and what the bands are doing"
+#define STR_NAV_FOLDER_TOOLS_EN "TOOLS"
+#define STR_NAV_FOLDER_TOOLS_WHAT_EN "the logbook and awards, the programs on the card, bench tools"
+#define STR_NAV_TILE_DVSETS_EN "SETTINGS"
+#define STR_NAV_DVSETS_WHAT_EN "digital voice's settings pages; SET has them too"
 #define STR_NAV_DIGI_TILE_WLGW_EN "WL GW"
-#define STR_NAV_DIGI_TILE_VMEM_EN "VOICE MEM"
 #define STR_NAV_DIGI_TILE_KEYER_EN "CW MEM"
+#define STR_NAV_DIGI_TILE_CW_EN "DECODER"
+#define STR_NAV_DIGI_TILE_PACKET_EN "MONITOR"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -9020,8 +9048,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_QUICK_MENU",
     "MENU_TIME_SET",
     "MENU_FUNCTION",
-    "MENU_DIGITAL",
     "MENU_DV_MODES",
+    "MENU_DV_SETTINGS",
     "MENU_DV_MY_STATION",
     "MENU_SET",
     "MENU_AUTO_GPS",
@@ -9045,6 +9073,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_ED_HOW",
     "MENU_ED_PICK",
     "MENU_ED_SET",
+    "MENU_ED_FOLDER",
     "MENU_ED_FULL",
     "MENU_ED_RESET_ASK",
     "MENU_ED_SAVED",
@@ -9054,7 +9083,6 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_ED_NO_ROOM",
     "MENU_TILE_SCOPE",
     "MENU_TILE_AUDIO",
-    "MENU_TILE_VOICE",
     "MENU_TILE_METER",
     "MENU_TILE_SWR",
     "MENU_TILE_MEMORY",
@@ -9085,7 +9113,6 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_TILE_PICTURE",
     "MENU_TILE_GPS",
     "MENU_TILE_DTMF",
-    "MENU_TILE_DIGITAL",
     "NAV_SET_TONE_CONTROL_TBW",
     "NAV_SET_FUNCTION",
     "NAV_SET_MY_STATION",
@@ -9103,6 +9130,7 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_SET_DV_MODES",
     "NAV_SET_DV_MY_STATION",
     "NAV_SET_VOICE_MODES",
+    "NAV_SET_KEYER_SET",
     "NAV_SET_SETUP_WIZARD",
     "NAV_SET_ONLINE_UPDATE",
     "NAV_SET_SYSTEM_CHECK",
@@ -9176,16 +9204,30 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_APPS_PROGRAMS",
     "NAV_DIGI_MORSE",
     "NAV_DIGI_MORSE_TRAINER_AND_GAME",
-    "NAV_DIGI_GROUP_DECODERS",
-    "NAV_DIGI_GROUP_DATA",
-    "NAV_DIGI_GROUP_FIELD",
-    "NAV_DIGI_GROUP_TOOLS",
-    "NAV_DIGI_GROUP_MORE",
-    "NAV_DIGI_GROUP_DV",
-    "NAV_DIGI_GROUP_PLAN",
+    "NAV_FOLDER_RADIO",
+    "NAV_FOLDER_RADIO_WHAT",
+    "NAV_FOLDER_DV",
+    "NAV_FOLDER_DV_WHAT",
+    "NAV_FOLDER_DIGITAL",
+    "NAV_FOLDER_DIGITAL_WHAT",
+    "NAV_FOLDER_CW",
+    "NAV_FOLDER_CW_WHAT",
+    "NAV_FOLDER_PACKET",
+    "NAV_FOLDER_PACKET_WHAT",
+    "NAV_FOLDER_LISTEN",
+    "NAV_FOLDER_LISTEN_WHAT",
+    "NAV_FOLDER_FIELD",
+    "NAV_FOLDER_FIELD_WHAT",
+    "NAV_FOLDER_MAPS",
+    "NAV_FOLDER_MAPS_WHAT",
+    "NAV_FOLDER_TOOLS",
+    "NAV_FOLDER_TOOLS_WHAT",
+    "NAV_TILE_DVSETS",
+    "NAV_DVSETS_WHAT",
     "NAV_DIGI_TILE_WLGW",
-    "NAV_DIGI_TILE_VMEM",
     "NAV_DIGI_TILE_KEYER",
+    "NAV_DIGI_TILE_CW",
+    "NAV_DIGI_TILE_PACKET",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",

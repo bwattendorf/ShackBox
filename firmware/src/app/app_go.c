@@ -69,13 +69,13 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name)
     return k;
 }
 
-void app_go_build(lv_obj_t *root, int top, void (*exit)(void), const struct app_tile *a, int via)
+void app_go_build(lv_obj_t *root, int top, void (*exit)(void), const struct app_tile *a, int from)
 {
     memset(&u, 0, sizeof u);
     u.root = root;
     u.exit = exit;
     u.t = a;
-    u.from = app_tile_from(a->page, via);
+    u.from = app_tile_from(a->page, from);
     u.state = ui_text(root, &ui_font_semi_14, UI_AMBER, "");
     lv_obj_set_pos(u.state, TEXT_X, top + 6);
     lv_obj_set_width(u.state, TEXT_W);

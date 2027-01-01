@@ -2,39 +2,59 @@
 # it, held 1 s it goes back. Run: src/build/sim/shackbox-sim -o shots sim/scripts/multi_knob.txt
 radio 145375000 DV
 wait 500
+# held on the main screen: MENU, its first tile (RADIO) marked
 ui key MULTI_push 1200
 wait 500
 ui page
 shot multi01_menu.png
+# five clicks on: the sixth tile (LISTEN)
 ui dial MULTI 5
 wait 300
 shot multi02_sixth.png
-ui dial MULTI 5
+# four back: DV; pressed, its folder
+ui dial MULTI -4
+wait 300
+ui key MULTI_push
 wait 500
 ui page
-shot multi03_menu2.png
-ui dial MULTI 5
-wait 300
+# the first click marks DV's first tile; ten more go past its page's last
+# tile, to the folder's second page (CODE PLUG)
+ui dial MULTI 11
+wait 500
+ui page
+shot multi03_dv2.png
+# pressed: CODE PLUG; held: back on DV's second page, its tile still marked
+# (pressed again it opens: with no mark a press would only mark a tile)
 ui key MULTI_push
 wait 800
 ui page
 ui key MULTI_push 1200
 wait 500
 ui page
-shot multi08_menu2_marked.png
-ui dial MULTI 3
+shot multi08_dv2_marked.png
+ui key MULTI_push
+wait 800
+ui page
+ui key MULTI_push 1200
+wait 500
+ui page
+# held again: MENU, DV still marked (pressed, it opens; held, back)
+ui key MULTI_push 1200
+wait 500
+ui page
+shot multi09_menu_marked.png
+ui key MULTI_push
+wait 500
+ui page
+ui key MULTI_push 1200
+wait 500
+ui page
+# eight clicks on: SET (MENU's last tile); pressed: the SET list
+ui dial MULTI 8
 wait 300
 ui key MULTI_push
 wait 500
 ui page
-ui dial MULTI 12
-wait 500
-shot multi09_digital.png
-ui key MULTI_push 1200
-wait 500
-ui page
-ui open SET
-wait 500
 ui dial MULTI 5
 wait 300
 shot multi10_set.png

@@ -1529,14 +1529,14 @@ static void serve_panel(struct conn *c, const char *path, const char *q, int pos
     }
     if (post && !strcmp(path, "/panel/open") && param(q, "n", v, sizeof v)) {
         const char *name;
-        int digi;
+        int sub;
         enum page p = P_NONE;
 
         n = (int)parse_number(v, 10, &ok);
         if (ok && n >= 0 && n < 1000 && (name = menu_nav_open_name(n)))
-            p = menu_nav_find(name, &digi);
+            p = menu_nav_find(name, &sub);
         if (p != P_NONE)
-            menu_ui_ask(p, digi);
+            menu_ui_ask(p, sub);
         reply_short(c, p != P_NONE ? "204 No Content" : "400 Bad Request");
         return;
     }

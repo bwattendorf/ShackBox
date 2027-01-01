@@ -168,7 +168,7 @@ static void tune(int k)
     struct sbx_preset p;
     char t[160], f[16], x[96];
     enum page to;
-    int digi, r;
+    int r;
 
     u.picked = k;
     u.dirty = 1;
@@ -195,11 +195,11 @@ static void tune(int k)
     else
         lv_snprintf(t, sizeof t, tr(STR_PRESET_TUNED), p.name, f, preset_mode_name(p.mode));
     menu_ui_note(t);
-    to = preset_page(&p, &digi);
+    to = preset_page(&p);
     if (to == P_NONE)
         menu_ui_close();                /* the radio's screen */
     else
-        menu_ui_ask(to, digi);          /* as a touch on its tile, at the next update */
+        menu_ui_show(to);               /* its page, at the next update; EXIT there: PRESETS again */
 }
 
 static void on_row(lv_event_t *e)

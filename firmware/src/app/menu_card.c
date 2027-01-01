@@ -84,7 +84,8 @@ void menu_card_start(void)
     if (r) {
         LOGW("%s: %s", MENU_FILE, error_name(r));
     } else if ((r = ml_parse(t, (int)size, l))) {
-        LOGW("%s: %s: the built-in menu", MENU_FILE, r == ML_E_SET ? "no SET on a MENU page" : "not a menu");
+        LOGW("%s: %s: the built-in menu", MENU_FILE, r == ML_E_SET ? "no SET on MENU"
+             : r == ML_E_OLD ? "made for the menu before the folders (EDIT makes a new one)" : "not a menu");
     } else if (!ml_is_default(l)) {
         LOGI("%s: your own menu", MENU_FILE);
         BARRIER();

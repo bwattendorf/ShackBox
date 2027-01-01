@@ -54,13 +54,9 @@ const char *preset_page_name(int page)
     return page >= 0 && page < N_PAGES ? pages[page].name : "?";
 }
 
-enum page preset_page(const struct sbx_preset *p, int *digi)
+enum page preset_page(const struct sbx_preset *p)
 {
-    enum page to = p && p->page >= 0 && p->page < N_PAGES ? pages[p->page].page : P_NONE;
-    int g = menu_nav_digi_page(to);
-
-    *digi = g < 0 ? 0 : g;
-    return to;
+    return p && p->page >= 0 && p->page < N_PAGES ? pages[p->page].page : P_NONE;
 }
 
 void *preset_open(void)

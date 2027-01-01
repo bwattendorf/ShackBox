@@ -9,6 +9,8 @@
 
 ui key MENU
 wait 300
+ui touch 50 90
+wait 300
 ui touch 50 180
 wait 300
 shot chirp_01_page.png
