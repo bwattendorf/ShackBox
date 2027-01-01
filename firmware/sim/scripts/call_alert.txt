@@ -76,9 +76,9 @@ ui main
 wait 300
 ui key QUICK
 wait 300
-ui touch 250 180
+ui touch 250 240
 wait 300
-ui touch 250 180
+ui touch 250 240
 wait 500
 ui key MENU
 wait 500
@@ -108,9 +108,9 @@ ui main
 ui key QUICK
 wait 300
 shot call_quick.png
-ui touch 250 180
+ui touch 250 240
 wait 300
-ui touch 250 180
+ui touch 250 240
 wait 500
 ui touch 40 256
 wait 300
