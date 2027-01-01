@@ -585,6 +585,14 @@ int sim_command(char *line)
         sim_cp_texts(argc == 2 ? argv[1] : 0);
         return 0;
     }
+    /* tuner ptt SWR MW: the operator's own carrier on MENU > TOOLS > TUNER, a made-up reading (SWR x 10, mW) more
+     * each time; tuner ptt off: let go. Nothing transmits */
+    if (same_text(argv[0], "tuner") && argc >= 3 && same_text(argv[1], "ptt") &&
+        (argc == 4 || (argc == 3 && same_text(argv[2], "off")))) {
+        tuner_ui_sim_key(argc == 4 ? atoi(argv[2]) : 0, argc == 4 ? atoi(argv[3]) : -1);
+        sim_step();
+        return 0;
+    }
     if (same_text(argv[0], "tuner") && argc == 2) {   /* tuner NAME: MENU > TOOLS > TUNER so, from made-up readings */
         static const struct {
             const char *name;

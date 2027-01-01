@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 4390 strings, 62595 bytes (the same text kept once) */
+/* 4390 strings, 62653 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2604,7 +2604,7 @@ const char lang_en_pool[] =
     "Log full: this one not kept" "\0"
     "Stop sending first" "\0"
     "TUNER" "\0"
-    "antenna tuners; TX locked" "\0"
+    "antenna and tuner test: SWR, power; TUNE locked" "\0"
     "ANTENNA TUNER" "\0"
     "Starting" "\0"
     "Sending a carrier" "\0"
@@ -2613,7 +2613,7 @@ const char lang_en_pool[] =
     "No power" "\0"
     "Time is up" "\0"
     "Cut off" "\0"
-    "Switch the tuner on, then press TUNE." "\0"
+    "Key the radio: the SWR and the power show here." "\0"
     "No tuner is chosen: press TUNER.\nTuners on the [TUNER] jack (AH-705, mAT-705) do not work yet." "\0"
     "TX locked: bench check first. Nothing was sent." "\0"
     "Transmit is OFF (SET > Function > Transmit)." "\0"
@@ -2641,21 +2641,24 @@ const char lang_en_pool[] =
     "The tuner may be left on a poor setting: tune again." "\0"
     "OTHER" "\0"
     "BY HAND" "\0"
-    "Hold TUNE on the T1 until its green light flashes, then press TUNE here within 3 seconds." "\0"
-    "Press TUNE, then turn the tuner's knobs for the lowest SWR." "\0"
+    "T1: hold its TUNE until the green light flashes, then TUNE here within 3 s." "\0"
+    "Key the radio or press TUNE, then turn the knobs for the lowest SWR." "\0"
     "Turn the tuner's knobs for the lowest SWR. Any key or touch stops." "\0"
-    "SWR BEFORE" "\0"
-    "SWR AFTER" "\0"
+    "BEFORE" "\0"
+    "AFTER" "\0"
     "POWER" "\0"
     "TIME LEFT" "\0"
-    "No control cable. The tuner starts by itself when the SWR is bad and has changed, or by its button." "\0"
+    "Switch the tuner on. No control cable: it starts by its button, or by itself." "\0"
     "finds a repeater's CTCSS tone" "\0"
     "listening; touch to stop" "\0"
     "%d.%d Hz: touch to use it" "\0"
     "CTCSS %d.%d Hz set. FUNCTION > TONE turns it on" "\0"
     "FM only" "\0"
     "not while TONE is on DTCS" "\0"
-    "needs ShackBox's DSP program" "\0";
+    "needs ShackBox's DSP program" "\0"
+    "BEST" "\0"
+    "TX LOCKED" "\0"
+    "Transmitting: the SWR and the power are live." "\0";
 
 static const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2908,12 +2911,12 @@ static const uint16_t lang_en_at[STR_N] = {
     60143, 60180, 60208, 60245, 60281, 60315, 60343, 60371, 60409, 60441, 60469, 60498,
     60528, 10054, 6345, 60540, 36836, 60545, 60548, 48259, 60551, 60555, 38469, 60557,
     60566, 60579, 60588, 60604, 60622, 60629, 60642, 60651, 60661, 60668, 60677, 34671,
-    60685, 60701, 60725, 40774, 60753, 60772, 60778, 60804, 22620, 60818, 60827, 60845,
-    60856, 60861, 60870, 22595, 60881, 22603, 60889, 60927, 61022, 61070, 61115, 61159,
-    61212, 61270, 61300, 61347, 61354, 61396, 61443, 61489, 61522, 61591, 61629, 61650,
-    61673, 61694, 61725, 61758, 61811, 61896, 61942, 61982, 62035, 62041, 62049, 62139,
-    62199, 62266, 62277, 62287, 62293, 29132, 813, 60772, 2420, 62303, 62403, 62433,
-    62458, 62484, 62532, 62540, 62566, 22413, 0, 0, 0, 0, 0, 0,
+    60685, 60701, 60725, 40774, 60753, 60772, 60778, 60826, 22620, 60840, 60849, 60867,
+    60878, 60883, 60892, 22595, 60903, 22603, 60911, 60959, 61054, 61102, 61147, 61191,
+    61244, 61302, 61332, 61379, 61386, 61428, 61475, 61521, 61554, 61623, 61661, 61682,
+    61705, 61726, 61757, 61790, 61843, 61928, 61974, 62014, 62067, 62073, 62081, 62157,
+    62226, 62293, 62300, 62306, 62312, 29132, 62322, 62400, 62430, 62455, 62481, 62529,
+    62537, 62563, 22413, 62592, 62597, 62607, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -3410,9 +3413,9 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xa9304f57, 0x79a72e6a, 0xd656d8b8, 0x23faf32b, 0x543c2d8a, 0x91b51638, 0x855389ce, 0x081f1e12,
     0xaf27e4ac, 0x69966535, 0xf7675956, 0x7978c1e9, 0x2b7be0e1, 0x321ae0e1, 0x00cdb036, 0x5437eaeb,
     0x4f23abcf, 0xeb3b4168, 0x9b60e2b8, 0x4998bd59, 0x2b9791a4, 0x5995c5b3, 0x771859c5, 0xbde1d4bb,
-    0x2faaeabf, 0xe31c74ce, 0xc31d24cd, 0xd86326c5, 0x56ebbff2, 0xaa7b41cc, 0x480ee36c, 0x82afa96e,
-    0xc5ff2e7d, 0x701ccd00, 0x97a7a0b5, 0x4dc7dd0d, 0xaf3cdcca, 0x3577eb6b, 0x2371f518, 0x40ad4a31,
-    0xc9846a34, 0x852ec8bb, 0x2246ad89, 0xc73a8aa6, 0x410385be, 0xf9d53986, 0x3972d525, 0xc5f7f9e4,
+    0x2faaeabf, 0xe31c74ce, 0xc31d24cd, 0xd86326c5, 0x56ebbff2, 0xc5ff2e7d, 0x701ccd00, 0x97a7a0b5,
+    0x4dc7dd0d, 0xaf3cdcca, 0x3577eb6b, 0x2371f518, 0x40ad4a31, 0xc9846a34, 0x61f39172, 0xf681624a,
+    0x2eb02514, 0x852ec8bb, 0x2246ad89, 0xc73a8aa6, 0x410385be, 0xf9d53986, 0x3972d525, 0xc5f7f9e4,
     0x81308980, 0xfb35d8e2, 0x01b0e5bc, 0x538d1256, 0xc5b97cc9, 0xb78306ad, 0xed2e5f0e, 0xfc92feb8,
     0xe7a00b9c, 0x5f84f415, 0x1e8fd2dd, 0x3c042afe, 0x8f692732, 0x72fcfa87, 0x36859dda, 0x51d1c07d,
     0x0583c22b, 0xf37cea10, 0x02bda48f, 0x499e3bb3, 0xe28157cf, 0x076ea374, 0xcbcae841, 0x5d9caefa,

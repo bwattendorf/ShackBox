@@ -68,7 +68,7 @@ enum page { P_NONE,
             P_CODEPLUG,                 /* MENU > DV > CODE PLUG: CODEPLUG.BIN's zones, channels, sites, stations (cp_ui.h) */
             P_DSC,                      /* MENU > LISTEN > DSC: marine DSC receive (dsc_ui.h; receive only) */
             P_NETVOICE,                 /* MENU > DV > NET VOICE: pick a voice network/room, listen (net_voice_ui.h; no TX key) */
-            P_TUNER,                    /* MENU > TOOLS > TUNER: an antenna tuner on a carrier (tuner_ui.h; TX locked) */
+            P_TUNER,                    /* MENU > TOOLS > TUNER: the antenna and its tuner, tested and set up (tuner_ui.h; TUNE TX locked) */
             P_AWARDSEL,                 /* SET > Function > Awards to Flag: which awards the needed marks count (needed.h; receive only) */
             P_FILTERS,                  /* FUNCTION > FILTERS: NR, notches, CW peak, bass and treble (filter_ui.h; receive only) */
             P_TXEQ,                     /* SET > Tone Control/TBW > TX EQ: the microphone's ten bands in SSB (txeq_ui.h; keys nothing) */

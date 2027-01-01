@@ -1,6 +1,9 @@
-# MENU > TOOLS > TUNER (docs/TUNER_ATU10.md): the page as it is in this
-# build (TUNE locked), its two settings, then each state from made-up
-# readings ("tuner NAME": the real sequence, nothing transmits).
+# MENU > TOOLS > TUNER (docs/TUNERS.md, docs/TUNER_ATU10.md): the page as it
+# is in this build (TUNE locked) and its two settings; the operator's own
+# carrier read live ("tuner ptt SWR MW": made-up readings, SWR x 10 and mW,
+# one more each time; "tuner ptt off"); then each state of a tune from
+# made-up readings ("tuner NAME": the real sequence). Nothing transmits:
+# "sending on" only lights the status bar's TX.
 #   src/build/sim/shackbox-sim -o OUT sim/scripts/tuner.txt
 utc 2026-12-27 15:04:00
 radio 14100000 CW
@@ -13,37 +16,76 @@ wait 400
 echo page tuner_off
 fit text
 shot tuner_off.png
-# TUNE with no tuner chosen; then the ATU-10, 3 W, 1 W and 2 W again
-ui touch 426 66
+# TUNE with no tuner chosen; then the ATU-10, and 3 W
+ui touch 426 177
 wait 200
+echo page tuner_press_off
+fit text
 shot tuner_press_off.png
-ui touch 426 108
+ui touch 101 250
 wait 200
-ui touch 426 150
+ui touch 287 250
 wait 200
 echo page tuner_atu10
 fit text
 shot tuner_atu10.png
 # TUNE: locked
-ui touch 426 66
+ui touch 426 177
 wait 300
 echo page tuner_locked
 fit text
 shot tuner_locked.png
-ui touch 426 150
+# 1 W, and 2 W again
+ui touch 287 250
 wait 200
-ui touch 426 150
+ui touch 287 250
 wait 200
 tuner idle
 wait 100
 echo page tuner_idle
 fit text
 shot tuner_idle.png
+# the operator's own carrier, TUNE not pressed: a poor SWR, the knobs turned through 1.2 to 1.4, let go
+sending on
+tuner ptt 45 5000
+wait 100
+echo page tuner_own_high
+fit text
+shot tuner_own_high.png
+tuner ptt 24 5000
+tuner ptt 12 5000
+tuner ptt 14 5000
+wait 100
+echo page tuner_own
+fit text
+shot tuner_own.png
+sending off
+tuner ptt off
+wait 100
+echo page tuner_own_done
+fit text
+shot tuner_own_done.png
+# keyed with too little power to read the SWR; then into nothing at all
+sending on
+tuner ptt 0 300
+wait 100
+echo page tuner_own_low
+fit text
+shot tuner_own_low.png
+tuner ptt 999 5000
+wait 100
+echo page tuner_own_open
+fit text
+shot tuner_own_open.png
+sending off
+tuner ptt off
+# a tune, state by state
 tuner asked
 wait 100
 echo page tuner_asked
 fit text
 shot tuner_asked.png
+sending on
 tuner waiting
 wait 100
 echo page tuner_waiting
@@ -59,6 +101,7 @@ wait 100
 echo page tuner_settled
 fit text
 shot tuner_settled.png
+sending off
 tuner done
 wait 100
 echo page tuner_done
@@ -104,11 +147,13 @@ wait 100
 echo page tuner_cut
 fit text
 shot tuner_cut.png
+sending on
 tuner stuck
 wait 100
 echo page tuner_stuck
 fit text
 shot tuner_stuck.png
+sending off
 tuner txoff
 wait 100
 echo page tuner_txoff
@@ -132,25 +177,36 @@ shot tuner_nocarrier.png
 # the other tuners, by the TUNER key (docs/TUNERS.md)
 tuner idle
 wait 100
-ui touch 426 108
+ui touch 101 250
 wait 200
 echo page tuner_t1
 fit text
 shot tuner_t1.png
-ui touch 426 108
+ui touch 101 250
 wait 200
 echo page tuner_ldg
 fit text
 shot tuner_ldg.png
-ui touch 426 108
+ui touch 101 250
 wait 200
 echo page tuner_other
 fit text
 shot tuner_other.png
-ui touch 426 108
+ui touch 101 250
 wait 200
 echo page tuner_hand
 fit text
 shot tuner_hand.png
+# by hand, on one's own carrier
+sending on
+tuner ptt 38 5000
+tuner ptt 17 5000
+tuner ptt 13 5000
+wait 100
+echo page tuner_hand_own
+fit text
+shot tuner_hand_own.png
+sending off
+tuner ptt off
 ui key EXIT
 wait 300

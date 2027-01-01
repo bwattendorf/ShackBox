@@ -3059,9 +3059,6 @@ enum str_id {
     STR_TUNER_POWER,
     STR_TUNER_LEFT,
     STR_TUNER_TUNE,
-    STR_TUNER_STOP,
-    STR_TUNER_TYPE,
-    STR_TUNER_TYPE_OFF,
     STR_TUNER_HINT,
     STR_SCAN_TONE_WHAT,
     STR_SCAN_TONE_LISTEN,
@@ -3071,6 +3068,9 @@ enum str_id {
     STR_SCAN_TONE_DTCS,
     STR_SCAN_TONE_DSP,
     STR_RADIO_BURST_SEND,
+    STR_TUNER_BEST,
+    STR_TUNER_LOCKED,
+    STR_TUNER_OWN,
     STR_RTTY_SHIFT,
     STR_RTTY_BAUD,
     STR_RTTY_REV,
@@ -7412,7 +7412,7 @@ enum str_id {
 #define STR_QSO_NOTLOGGED_EN "Not logged"
 #define STR_QSO_BUSY_EN "Stop sending first"
 #define STR_NAV_DIGI_TUNER_EN "TUNER"
-#define STR_NAV_DIGI_TUNER_WHAT_EN "antenna tuners; TX locked"
+#define STR_NAV_DIGI_TUNER_WHAT_EN "antenna and tuner test: SWR, power; TUNE locked"
 #define STR_MENU_TUNER_EN "ANTENNA TUNER"
 #define STR_TUNER_IDLE_EN "Ready"
 #define STR_TUNER_ASKED_EN "Starting"
@@ -7424,7 +7424,7 @@ enum str_id {
 #define STR_TUNER_STOPPED_EN "Stopped"
 #define STR_TUNER_CUT_EN "Cut off"
 #define STR_TUNER_REFUSED_EN "Not sent"
-#define STR_TUNER_W_READY_EN "Switch the tuner on, then press TUNE."
+#define STR_TUNER_W_READY_EN "Key the radio: the SWR and the power show here."
 #define STR_TUNER_W_OFF_EN "No tuner is chosen: press TUNER.\nTuners on the [TUNER] jack (AH-705, mAT-705) do not work yet."
 #define STR_TUNER_W_LOCKED_EN "TX locked: bench check first. Nothing was sent."
 #define STR_TUNER_W_TX_OFF_EN "Transmit is OFF (SET > Function > Transmit)."
@@ -7452,18 +7452,15 @@ enum str_id {
 #define STR_TUNER_AGAIN_EN "The tuner may be left on a poor setting: tune again."
 #define STR_TUNER_TYPE_OTHER_EN "OTHER"
 #define STR_TUNER_TYPE_HAND_EN "BY HAND"
-#define STR_TUNER_READY_T1_EN "Hold TUNE on the T1 until its green light flashes, then press TUNE here within 3 seconds."
-#define STR_TUNER_READY_HAND_EN "Press TUNE, then turn the tuner's knobs for the lowest SWR."
+#define STR_TUNER_READY_T1_EN "T1: hold its TUNE until the green light flashes, then TUNE here within 3 s."
+#define STR_TUNER_READY_HAND_EN "Key the radio or press TUNE, then turn the knobs for the lowest SWR."
 #define STR_TUNER_TURN_EN "Turn the tuner's knobs for the lowest SWR. Any key or touch stops."
-#define STR_TUNER_BEFORE_EN "SWR BEFORE"
-#define STR_TUNER_AFTER_EN "SWR AFTER"
+#define STR_TUNER_BEFORE_EN "BEFORE"
+#define STR_TUNER_AFTER_EN "AFTER"
 #define STR_TUNER_POWER_EN "POWER"
 #define STR_TUNER_LEFT_EN "TIME LEFT"
 #define STR_TUNER_TUNE_EN "TUNE"
-#define STR_TUNER_STOP_EN "STOP"
-#define STR_TUNER_TYPE_EN "TUNER"
-#define STR_TUNER_TYPE_OFF_EN "OFF"
-#define STR_TUNER_HINT_EN "No control cable. The tuner starts by itself when the SWR is bad and has changed, or by its button."
+#define STR_TUNER_HINT_EN "Switch the tuner on. No control cable: it starts by its button, or by itself."
 #define STR_SCAN_TONE_WHAT_EN "finds a repeater's CTCSS tone"
 #define STR_SCAN_TONE_LISTEN_EN "listening; touch to stop"
 #define STR_SCAN_TONE_USE_EN "%d.%d Hz: touch to use it"
@@ -7472,6 +7469,9 @@ enum str_id {
 #define STR_SCAN_TONE_DTCS_EN "not while TONE is on DTCS"
 #define STR_SCAN_TONE_DSP_EN "needs ShackBox's DSP program"
 #define STR_RADIO_BURST_SEND_EN "SEND"
+#define STR_TUNER_BEST_EN "BEST"
+#define STR_TUNER_LOCKED_EN "TX LOCKED"
+#define STR_TUNER_OWN_EN "Transmitting: the SWR and the power are live."
 #define STR_RTTY_SHIFT_EN "SHIFT"
 #define STR_RTTY_BAUD_EN "BAUD"
 #define STR_RTTY_REV_EN "REV"
@@ -11855,9 +11855,6 @@ static const char *const lang_key_names[STR_N] = {
     "TUNER_POWER",
     "TUNER_LEFT",
     "TUNER_TUNE",
-    "TUNER_STOP",
-    "TUNER_TYPE",
-    "TUNER_TYPE_OFF",
     "TUNER_HINT",
     "SCAN_TONE_WHAT",
     "SCAN_TONE_LISTEN",
@@ -11867,6 +11864,9 @@ static const char *const lang_key_names[STR_N] = {
     "SCAN_TONE_DTCS",
     "SCAN_TONE_DSP",
     "RADIO_BURST_SEND",
+    "TUNER_BEST",
+    "TUNER_LOCKED",
+    "TUNER_OWN",
     "RTTY_SHIFT",
     "RTTY_BAUD",
     "RTTY_REV",
