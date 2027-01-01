@@ -21,6 +21,7 @@
 #include "popup.h"
 #include "needed.h"
 #include "needed_who.h"
+#include "ontime_ui.h"
 #include "qso_log.h"
 #include "qso_entry.h"
 #include "qso_needed.h"
@@ -105,7 +106,7 @@ static struct {
     int mode_shown, page_mode_shown;
     TickType_t wf_at;
     int32_t floor10;                    /* the noise's level, tenths of a dB, 0 not yet */
-    char status_shown[64], tx_shown[64], info_shown[24];
+    char status_shown[64], tx_shown[64], info_shown[24], sync_shown[24];
     int problem_shown, par_shown, fill_shown, colour_shown;
     int held;                           /* a row held (its station): its release is no touch */
     uint32_t down;                      /* the decode on the row the finger went down on */
@@ -1058,7 +1059,7 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_style_radius(f.sb_fill, 2, 0);
     f.sb_info = ui_text(root, &ui_font_semi_12, UI_DIM, "");
     lv_obj_set_x(f.sb_info, SB_INFO_X);
-    f.sb_sync = ui_text(root, &ui_font_semi_12, UI_GREEN, tr(STR_FT8_GPS));   /* the slots timed by the GPS */
+    f.sb_sync = ui_text(root, &ui_font_semi_12, UI_GREEN, "");   /* whose time the slots run on (slot_bar) */
     lv_obj_set_x(f.sb_sync, SB_SYNC_X);
     f.tx_status = ui_text(root, &ui_font_semi_12, UI_AMBER, "");
     lv_obj_align(f.tx_status, LV_ALIGN_TOP_RIGHT, -(LV_HOR_RES - w), top + strip + ROWS_WF * rh + 2);
@@ -1091,10 +1092,10 @@ static int problem_text(char *t, int size, int32_t utc, int rx_state)
         lv_snprintf(t, size, tr(STR_FT8_THE_SQUELCH_IS_CLOSED));
     else if (rx_state == FT8_RX_BUSY)
         lv_snprintf(t, size, tr(STR_FT8_WSPR_IS_RUNNING_CLOSE));
-    else if (utc < 0)
-        lv_snprintf(t, size, tr(STR_FT8_NO_UTC_TIME_THE));
-    else
+    else if (utc >= 0)
         return 0;
+    else if (!ontime_old_words(t, size))    /* the PC's time too old: that, not "the GPS on" */
+        lv_snprintf(t, size, tr(STR_FT8_NO_UTC_TIME_THE));
     return 1;
 }
 
@@ -1114,7 +1115,7 @@ static void slot_bar(void)
     struct ft8_bar b;
     int32_t utc = ft8_rx_utc_ms();
     char t[64];
-    int problem;
+    int problem, pc;
 
     ft8_rx_status(&s);
     problem = problem_text(t, sizeof t, utc, s.state);
@@ -1148,6 +1149,14 @@ static void slot_bar(void)
     else
         lv_snprintf(t, sizeof t, tr(STR_FT8_S_DEC_2), b.left_s);
     set_if(f.sb_info, f.info_shown, t);
+    /* whose time the slots run on: "GPS", or amber "PC 12 min" (its age) */
+    pc = ontime_pc_words(t, sizeof t, 1);
+    if (!pc)
+        lv_snprintf(t, sizeof t, "%s", tr(STR_FT8_GPS));
+    if (strcmp(t, f.sync_shown)) {
+        set_if(f.sb_sync, f.sync_shown, t);
+        lv_obj_set_style_text_color(f.sb_sync, ui_c(pc ? UI_AMBER : UI_GREEN), 0);
+    }
 }
 
 /* the ADIF mode for the page's mode (ft8_rx_mode): FT8, FT4 or JT65 */

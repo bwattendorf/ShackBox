@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""What must be on time asks one rule (src/rtos/ontime.h): the GPS's time,
+else a PC's time given over the USB cable while it is fresh, else none.
+The rule itself is tests/test_ontime.c's; this reads the sources of those
+who use it and checks, for each:
+
+- its time function is the rule's, with no reading of the GPS of its own;
+- no file of its family reads the GPS's clock, the clock chip's time or
+  the GPS's earlier time (utc_clock.h), or the logbook's rule, for a slot;
+- its page says when the time is the PC's, and when the PC's is too old.
+
+And for all of them: the transmit guard and the transmit engine read no
+clock at all, so a wrong time can choose a wrong moment but never a
+transmission the guard would refuse.
+
+    python3 tools/test_ontime_users.py [--root FIRMWARE]
+
+Prints "test_ontime_users: N checks, M failed" as the other tests do.
+"""
+import glob
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if len(sys.argv) == 3 and sys.argv[1] == "--root":
+    ROOT = sys.argv[2]
+SRC = os.path.join(ROOT, "src")
+
+checks = failed = 0
+
+
+def ok(cond, what):
+    global checks, failed
+    checks += 1
+    if not cond:
+        failed += 1
+        print("FAIL: " + what)
+
+
+def read(path):
+    try:
+        with open(os.path.join(SRC, path), encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def code(text):
+    """@text without its comments and strings' contents"""
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    return re.sub(r'"(?:\\.|[^"\\])*"', '""', text)
+
+
+def body(text, head):
+    """the body of the function whose first line is @head; None: not there"""
+    at = text.find("\n" + head + "\n{\n")
+    if at < 0:
+        return None
+    end = text.find("\n}\n", at)
+    return text[at + len(head) + 3:end]
+
+
+# a time taken from the GPS directly, from the clock chip or the GPS's
+# earlier time, or from the logbook's rule (the GPS's place, gps.fix and
+# gps.lat_e6, is not a time)
+CLOCK = re.compile(r"\bgps\.(hh|mm|ss|rmc_ms|time_ok|year|month|day)\b|\btimeset_(ok|unix)\s*\(|"
+                   r"\bgps_utc_minutes\s*\(|\butc_clock_(get|unix)\s*\(|\bqso_time_now\s*\(")
+
+# each user: its name; the file and first line of its time function and
+# the rule's call in it; its family of files; in them, the calls of the
+# logbook's rule that stamp a logged contact and are no slot's time; its
+# page, and what shows that the page says whose time it is
+USERS = [
+    ("FT8, FT4, JT65, WSPR and Scout", "app/ft8_rx.c", "int32_t ft8_rx_utc_ms(void)", "ontime_day_ms()",
+     ["app/ft8_*.c", "app/wspr_*.c", "app/scout*.c"], {"app/ft8_ui.c": 1},
+     [("app/ft8_ui.c", ["ontime_pc_words(", "ontime_old_words("]),
+      ("app/wspr_ui.c", ["ontime_pc_words(", "ontime_old_words("]),
+      ("app/scout_ui.c", ["ontime_pc_words(", "ontime_old_words("])]),
+]
+
+
+def users():
+    for name, path, head, call, family, logged, pages in USERS:
+        text = read(path)
+        fn = body(text, head) if text else None
+        ok(fn is not None, "%s: %s has %s" % (name, path, head))
+        if fn is not None:
+            fn = code(fn)
+            ok(call in fn, "%s: %s asks the rule (%s)" % (name, head, call))
+            ok(not re.search(r"\bgps\b|\btimeset_|\butc_clock_|\bqso_time_", fn),
+               "%s: %s reads no other clock" % (name, head))
+        files = sorted(f for pat in family for f in glob.glob(os.path.join(SRC, pat)))
+        ok(len(files) >= 2, "%s: its files are there (%d)" % (name, len(files)))
+        for f in files:
+            rel = os.path.relpath(f, SRC).replace(os.sep, "/")
+            found = [m.group(0) for m in CLOCK.finditer(code(read(rel)))]
+            allowed = logged.get(rel, 0)
+            stamps = [x for x in found if x.startswith("qso_time_now")]
+            ok(len(found) == len(stamps) and len(stamps) <= allowed,
+               "%s: %s takes no time but the rule's (found %s)" % (name, rel, ", ".join(found) or "none"))
+        for page, marks in pages:
+            text = read(page)
+            for mark in marks:
+                ok(text is not None and mark in code(text), "%s: the page %s says whose time (%s)" % (name, page, mark))
+
+
+def words():
+    h = read("app/ontime_ui.h") or ""
+    en = read("ui/lang/en.txt") or ""
+    for key, text in (("MENU_CLOCK_PC", "PC time, %u min old"), ("MENU_CLOCK_PC_SHORT", "PC %u min"),
+                      ("MENU_CLOCK_PC_OLD", "PC time too old: send it again")):
+        ok("\n%s=%s\n" % (key, text) in en, "the text %s is \"%s\"" % (key, text))
+        ok("STR_" + key + ")" in h, "app/ontime_ui.h uses %s" % key)
+    ok("ontime_get(" in h and "ONTIME_PC" in h and "pc_old" in h, "app/ontime_ui.h asks the rule")
+
+
+def guard():
+    """no clock in what decides and makes a transmission"""
+    for path in ("drivers/tx_guard.c", "app/gen_tx.c"):
+        text = read(path)
+        ok(text is not None, "%s is there" % path)
+        found = sorted(set(re.findall(r"gps|utc|timeset|ontime|rmc|rtc", text or "", flags=re.I)))
+        ok(text is not None and not found, "%s reads no clock (found %s)" % (path, ", ".join(found) or "none"))
+    rule = code(read("rtos/ontime.c") or "x tx_guard")
+    ok(not re.search(r"tx_guard|gen_tx|radio_tx|\bkey", rule), "rtos/ontime.c keys, arms and refuses nothing")
+
+
+def main():
+    users()
+    words()
+    guard()
+    print("test_ontime_users: %d checks, %d failed" % (checks, failed))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

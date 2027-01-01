@@ -1646,7 +1646,7 @@ export TEST_SRC_startup_cw := $(TEST_SRC_morse) app/timeset.c tests/host/utc_stu
 # test_ontime: UTC for what must be on time (rtos/ontime.c): the GPS's as FT8,
 # the satellites and the logbook had it; the PC's time, fresh, old, refused
 TESTS += ontime
-export TEST_SRC_ontime := app/timeset.c app/ft8_slot.c app/civil.c -DONTIME_FLOOR=1797897600u
+export TEST_SRC_ontime := app/timeset.c app/ft8_slot.c app/civil.c $(LANG_SRC) -DONTIME_FLOOR=1797897600u
 # test_utc_clock: UTC now and how good (app/utc_clock.c): the GPS, held, the
 # chip; what transmits on time or checks a certificate asks the GPS alone
 TESTS += rtc_rx8803 utc_clock
@@ -1849,6 +1849,7 @@ test:
 	rt test_eeprom_backup python3 ../tools/test_eeprom_backup.py; \
 	rt test_ic705_update python3 ../tools/test_ic705_update.py; \
 	rt test_ic705_time python3 ../tools/test_ic705_time.py; \
+	rt test_ontime_users python3 ../tools/test_ontime_users.py; \
 	rt test_update_keys python3 ../tools/test_update_keys.py; \
 	rt test_upd_start python3 ../tools/test_upd_start.py; \
 	rt test_leave_feeds python3 ../tools/test_leave_feeds.py; \

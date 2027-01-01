@@ -58,7 +58,9 @@ struct ft8_rx_status {
 };
 
 void ft8_rx_status(struct ft8_rx_status *out);
-/* UTC ms of the day from the GPS; -1 not known */
+/* UTC ms of the day for the slots (FT8, FT4, JT65, WSPR, Scout), by the one
+ * rule for what must be on time (rtos/ontime.h): the GPS's, else a PC's time
+ * given over USB while it is fresh; -1 not known */
 int32_t ft8_rx_utc_ms(void);
 /* the newest @n samples of the 16 kHz feed, oldest first (the waterfall) */
 void ft8_rx_audio(int16_t *out, int n);

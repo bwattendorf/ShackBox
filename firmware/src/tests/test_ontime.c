@@ -14,10 +14,13 @@
  * - the GPS always wins: it returns and is used at once, whatever the PC's
  *   says; it goes and the PC's is used again while fresh;
  * - the console: "set", "use" and "clear" on the USB console only, refused
- *   on another link with nothing changed; bad input changes nothing.
+ *   on another link with nothing changed; bad input changes nothing;
+ * - the pages' words (app/ontime_ui.h): "PC time, 12 min old" while the
+ *   PC's is in use, "PC time too old" after it, nothing with the GPS's.
  * Dates and times made up. */
 #include "host.h"
 #include "../rtos/ontime.c"
+#include "ontime_ui.h"
 #include "civil.h"
 #include "ft8_slot.h"
 #include "timeset.h"
@@ -454,6 +457,55 @@ static void test_poll(void)
     CHECK(host_text_has("time use: nothing held"));
 }
 
+/* what a page says (app/ontime_ui.h) */
+static void test_words(void)
+{
+    char t[48];
+
+    power_on();
+    format(t, sizeof t, "as it was");   /* no time at all: the page's own "no UTC time" stays */
+    CHECK_EQ(ontime_old_words(t, sizeof t), 0);
+    CHECK_STR(t, "as it was");
+    CHECK_EQ(ontime_pc_words(t, sizeof t, 0), 0);
+    CHECK_STR(t, "");
+    pc_gives("2027-01-01", "12:00:00.000", "20");
+    CHECK_EQ(ontime_pc_words(t, sizeof t, 0), 1);
+    CHECK_STR(t, "PC time, 0 min old");
+    host_rtos_ticks += 12 * 60000 + 59000;
+    CHECK_EQ(ontime_pc_words(t, sizeof t, 0), 1);
+    CHECK_STR(t, "PC time, 12 min old");
+    CHECK_EQ(ontime_pc_words(t, sizeof t, 1), 1);
+    CHECK_STR(t, "PC 12 min");
+    format(t, sizeof t, "as it was");
+    CHECK_EQ(ontime_old_words(t, sizeof t), 0);
+    CHECK_STR(t, "as it was");
+    /* the GPS has a time: the GPS's, and nothing to say */
+    gps_says(2027, 1, 1, 12, 13, 0, 0);
+    CHECK_EQ(ontime_pc_words(t, sizeof t, 0), 0);
+    CHECK_STR(t, "");
+    CHECK_EQ(ontime_old_words(t, sizeof t), 0);
+    gps.on = 0;
+    /* to the end of the 2 hours, then too old for the slots: said */
+    host_rtos_ticks += ONTIME_PC_MS - (12 * 60000 + 59000);
+    CHECK_EQ(ontime_pc_words(t, sizeof t, 1), 1);
+    CHECK_STR(t, "PC 120 min");
+    host_rtos_ticks += 1;
+    CHECK_EQ(ontime_pc_words(t, sizeof t, 0), 0);
+    CHECK_STR(t, "");
+    CHECK_EQ(ontime_old_words(t, sizeof t), 1);
+    CHECK_STR(t, "PC time too old: send it again");
+    /* the GPS back: nothing to say */
+    gps_says(2027, 1, 1, 14, 30, 0, 0);
+    format(t, sizeof t, "as it was");
+    CHECK_EQ(ontime_old_words(t, sizeof t), 0);
+    CHECK_STR(t, "as it was");
+    /* forgotten (12 hours), no GPS: no time at all again */
+    gps.on = 0;
+    host_rtos_ticks += ONTIME_KEEP_MS;
+    CHECK_EQ(ontime_old_words(t, sizeof t), 0);
+    CHECK_EQ(ontime_pc_words(t, sizeof t, 0), 0);
+}
+
 int main(void)
 {
     test_gps_as_before();
@@ -464,5 +516,6 @@ int main(void)
     test_other_links();
     test_bad_input();
     test_poll();
+    test_words();
     return check_done("test_ontime");
 }

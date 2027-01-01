@@ -11,6 +11,7 @@
 #include "settings.h"
 #include "lanes.h"
 #include "menu_ui.h"
+#include "ontime_ui.h"
 #include "page_mem.h"
 #include "popup.h"
 #include "radio.h"
@@ -590,7 +591,7 @@ void wspr_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     wspr_rx_on(1);
 }
 
-static void status_text(char *t, int size)
+static void status_body(char *t, int size)
 {
     struct wspr_rx_status s;
     char last[40] = "";
@@ -623,6 +624,8 @@ static void status_text(char *t, int size)
         lv_snprintf(t, size, tr(STR_WSPR_THE_SQUELCH_IS_CLOSED));
     else if (s.state == WSPR_RX_NO_TASK)
         lv_snprintf(t, size, "%s", HEAP_NO_ROOM);
+    else if (s.state == WSPR_RX_NO_TIME && ontime_old_words(t, size))
+        ;                               /* the PC's time too old: that, not "the GPS on" */
     else if (s.state == WSPR_RX_NO_TIME)
         lv_snprintf(t, size, tr(STR_WSPR_NO_UTC_TIME_THE));
     else if (nb >= 0 && s.state != WSPR_RX_DECODING && hop.band < 0)
@@ -639,6 +642,19 @@ static void status_text(char *t, int size)
         t[0] = 0;
     if (s.lost && (int)strlen(t) < size - 16)
         lv_snprintf(t + strlen(t), size - (int)strlen(t), tr(STR_WSPR_MISSED), (unsigned long)s.lost);
+}
+
+/* the status line; the slots on the PC's time and not the GPS's: said at
+ * its end, receiving or waiting to transmit ("...; PC 12 min") */
+static void status_text(char *t, int size)
+{
+    char pc[24];
+    int n;
+
+    status_body(t, size);
+    n = (int)strlen(t);
+    if (ontime_pc_words(pc, sizeof pc, 1) && n + (int)strlen(pc) + 3 <= size)
+        lv_snprintf(t + n, (uint32_t)(size - n), "%s%s", n ? "; " : "", pc);
 }
 
 /* the spot picked: its RF frequency (the signal's centre), time, slots */

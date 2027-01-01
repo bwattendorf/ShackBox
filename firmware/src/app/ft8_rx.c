@@ -5,8 +5,8 @@
 #include "ft8_bg.h"
 #include "ft8_rx.h"
 #include "ft8_tx.h"
-#include "gps.h"
 #include "log.h"
+#include "ontime.h"
 #include "shackbox_audio.h"
 #include "shackbox_ft4.h"
 #include "shackbox_ft8.h"
@@ -123,16 +123,7 @@ static uint32_t now_ms(void)
 
 int32_t ft8_rx_utc_ms(void)
 {
-    int hh, mm, ss;
-    uint32_t at;
-
-    if (!gps.on || !gps.time_ok)
-        return -1;
-    do {                                /* the GPS task writes them: a steady copy */
-        at = gps.rmc_ms;
-        hh = gps.hh, mm = gps.mm, ss = gps.ss;
-    } while (at != gps.rmc_ms);
-    return ft8_utc_ms(hh, mm, ss, at, now_ms());
+    return ontime_day_ms();             /* the GPS's; without it a PC's given over USB, while fresh */
 }
 
 /* what the task runs now: 1 on, the mode into *@run_mode (FT8_M_*); off 0.

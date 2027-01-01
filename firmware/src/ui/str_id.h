@@ -121,6 +121,8 @@ enum str_id {
     STR_MENU_CLOCK_CHIP_ZONE,
     STR_MENU_CLOCK_HELD,
     STR_MENU_CLOCK_PC,
+    STR_MENU_CLOCK_PC_SHORT,
+    STR_MENU_CLOCK_PC_OLD,
     STR_MENU_NTP_FUNCTION,
     STR_MENU_DV,
     STR_MENU_CS,
@@ -4404,7 +4406,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3067
+#define STR_N_BASE 3069
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4523,6 +4525,8 @@ enum str_id {
 #define STR_MENU_CLOCK_CHIP_ZONE_EN "clock chip, zone unknown"
 #define STR_MENU_CLOCK_HELD_EN "runs on, GPS lost %u s"
 #define STR_MENU_CLOCK_PC_EN "PC time, %u min old"
+#define STR_MENU_CLOCK_PC_SHORT_EN "PC %u min"
+#define STR_MENU_CLOCK_PC_OLD_EN "PC time too old: send it again"
 #define STR_MENU_NTP_FUNCTION_EN "NTP Function"
 #define STR_MENU_DV_EN "DV"
 #define STR_MENU_CS_EN "CS"
@@ -8919,6 +8923,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_CLOCK_CHIP_ZONE",
     "MENU_CLOCK_HELD",
     "MENU_CLOCK_PC",
+    "MENU_CLOCK_PC_SHORT",
+    "MENU_CLOCK_PC_OLD",
     "MENU_NTP_FUNCTION",
     "MENU_DV",
     "MENU_CS",
