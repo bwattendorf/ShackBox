@@ -47,6 +47,7 @@ enum tuner_type {
 };
 #define TUNER_HAND_STILL_MS 3000        /* BY_HAND: this long still, at TUNER_HAND_GOOD or under: done */
 #define TUNER_HAND_GOOD     15          /* SWR 1.5 */
+#define TUNER_POOR          30          /* over 3:1 still: a poor match (TUNER_W_POOR) */
 
 enum tuner_state {
     TUNER_IDLE, TUNER_ASKED, TUNER_CARRIER, TUNER_SETTLED, TUNER_DONE,
@@ -152,6 +153,45 @@ int tuner_pct(int w, int rf_pct, int ceiling_pct);
 
 /* the name on the screen; 0: TUNER_OFF, TUNER_OTHER and TUNER_BY_HAND are words of ui/lang */
 const char *tuner_name(int type);
+
+/* The page's test part: the SWR and the power while the transmitter is on,
+ * whoever keyed it (TUNE's carrier, or the operator's own PTT, key or
+ * carrier), and what that key-down read, kept until the next one. It only
+ * reads: nothing here asks for a carrier. */
+
+/* the SWR bar: @swr (x 10) as a place 0..TUNER_BAR_FULL along it, -1 for no
+ * reading. 1 at its start, 1.5 a quarter along, 2 at 0.45, 3 at 0.7, and
+ * 10 or more at its end */
+#define TUNER_BAR_FULL 1000
+int tuner_bar_pos(int swr);
+/* the bar's three colours, in the sequence's own words: good up to
+ * TUNER_HAND_GOOD, poor over TUNER_POOR */
+enum tuner_zone { TUNER_Z_NONE, TUNER_Z_GOOD, TUNER_Z_FAIR, TUNER_Z_POOR };
+int tuner_zone(int swr);
+
+enum tuner_who {
+    TUNER_WHO_NONE,
+    TUNER_WHO_TUNE,                     /* the page's TUNE */
+    TUNER_WHO_OTHER,                    /* anything else: the PTT, the key, another page */
+};
+struct tuner_seen {
+    int on;                             /* transmitting now */
+    int who;                            /* enum tuner_who: this key-down's, or the last one's */
+    int on_ms;                          /* this key-down so far, counted up to TUNER_MAX_MS */
+    int swr, mw;                        /* now: SWR x 10 (0 none), forward mW (-1 not known) */
+    /* the key-down's, SWR x 10, 0 none (yet). TUNE's: the sequence's own
+     * before and after. Another's: its first reading, and its last once it
+     * has let go. @best the lowest that two readings in a row reached */
+    int before, after, best;
+    int last, prev;                     /* the reading just taken, the one before it */
+};
+void tuner_seen_init(struct tuner_seen *s);
+/* after tuner_poll(), with the same @in. @ours: TUNE's carrier may still be
+ * about though its sequence is over (tuner_run_busy(): a tune stopped before
+ * its carrier showed); a key-down that begins then is TUNE's too. 1: a
+ * key-down that is not TUNE's has begun (the last tune's result is old by
+ * now) */
+int tuner_seen_poll(struct tuner_seen *s, const struct tuner *t, const struct tuner_in *in, int ours);
 
 /* SETTINGS.BIN bytes 930 and 931 (docs/SETTINGS_MAP.md) */
 #define TUNER_SAVED_ATU10 0xC5          /* the type, and the next ones 0xC6..0xC9; anything else OFF */

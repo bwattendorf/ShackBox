@@ -5,7 +5,7 @@
 #define BEFORE_MS    500                /* @before from what there is by then */
 #define STEP_MS      200                /* a poll counts as at most this much of standing still */
 #define GOOD         12                 /* SWR 1.2: neither firmware tunes under it */
-#define POOR         30
+#define POOR         TUNER_POOR
 #define MOVED        3                  /* 0.3 */
 
 static void end(struct tuner *t, int state, int why)
@@ -213,4 +213,66 @@ int tuner_watts_of(int saved)
 int tuner_watts_saved(int w)
 {
     return w >= 1 && w <= TUNER_W_MAX ? TUNER_SAVED_1W + w - 1 : 0;
+}
+
+int tuner_bar_pos(int swr)
+{
+    static const short at[5][2] = { { 10, 0 }, { TUNER_HAND_GOOD, 250 }, { 20, 450 }, { TUNER_POOR, 700 },
+                                    { 100, TUNER_BAR_FULL } };
+    int i = 0;
+
+    if (swr < 10)
+        return -1;
+    if (swr >= 100)
+        return TUNER_BAR_FULL;
+    while (swr > at[i + 1][0])
+        i++;
+    return at[i][1] + (at[i + 1][1] - at[i][1]) * (swr - at[i][0]) / (at[i + 1][0] - at[i][0]);
+}
+
+int tuner_zone(int swr)
+{
+    return swr < 10 ? TUNER_Z_NONE : swr <= TUNER_HAND_GOOD ? TUNER_Z_GOOD : swr <= POOR ? TUNER_Z_FAIR : TUNER_Z_POOR;
+}
+
+void tuner_seen_init(struct tuner_seen *s)
+{
+    *s = (struct tuner_seen){ .mw = -1 };
+}
+
+int tuner_seen_poll(struct tuner_seen *s, const struct tuner *t, const struct tuner_in *in, int ours)
+{
+    int began = in->on && !s->on, swr = in->swr >= 10 ? in->swr : 0;
+
+    if (!in->on) {
+        if (s->on && s->who == TUNER_WHO_OTHER)
+            s->after = s->last;         /* where it was left */
+        s->on = 0;
+        s->swr = 0;
+        s->mw = -1;
+        return 0;                       /* before, after and best stay */
+    }
+    if (began) {
+        tuner_seen_init(s);
+        s->on = 1;
+        s->who = tuner_running(t) || ours ? TUNER_WHO_TUNE : TUNER_WHO_OTHER;
+    }
+    s->on_ms = in->dt_ms > 0 && s->on_ms < TUNER_MAX_MS ? s->on_ms + in->dt_ms : s->on_ms;
+    s->mw = in->mw;
+    s->swr = swr;
+    if (s->who == TUNER_WHO_TUNE) {     /* the sequence's own, as its result's words mean them */
+        s->before = t->before;
+        s->after = t->after;
+    }
+    if (!swr || s->on_ms < SETTLE_IN_MS) {
+        s->prev = 0;                    /* the carrier's rise, or a gap: nothing to go by */
+        return began && s->who == TUNER_WHO_OTHER;
+    }
+    if (s->who == TUNER_WHO_OTHER && !s->before)
+        s->before = swr;
+    s->last = swr;
+    if (s->prev && (!s->best || (s->prev > swr ? s->prev : swr) < s->best))
+        s->best = s->prev > swr ? s->prev : swr;        /* one low reading alone is not a best */
+    s->prev = swr;
+    return began && s->who == TUNER_WHO_OTHER;
 }
