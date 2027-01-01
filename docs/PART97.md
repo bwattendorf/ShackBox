@@ -43,7 +43,8 @@ other countries differ. Section numbers are given so each point can be found.
 * Licence class still decides which of those segments the control operator
   may use (97.301) and with what emissions (97.305(f)(9), (10) limit
   Technician and Novice on several HF segments to CW, plus 200 W PEP in
-  97.313(c)(2)). The code does not know the class.
+  97.313(c)(2)). The BBS's code does not know the class; the transmit
+  guard does when SET > Function > US License Class is set.
 
 ## Emission types and size (97.305, 97.307(f), 97.309)
 
@@ -67,6 +68,20 @@ other countries differ. Section numbers are given so each point can be found.
   did not find it named, so treat that as unresolved and check before
   transmitting it in a data-only segment. 97.305(f)(11) limits phone and image
   on 40 m 7.075-7.100 MHz to some regions.
+* **Since 2027-01-01 the transmit guard holds the US plan to these
+  segments** (`tx_guard_seg_why` in `firmware/src/drivers/tx_guard.c`,
+  issue #266): voice and pictures only in the phone and image rows of
+  97.305(c), RTTY and data only in its RTTY and data rows, CW anywhere, and
+  only CW on 50.0-50.1 and 144.0-144.1 MHz. Read again for that on
+  2027-01-01 from ecfr.gov (text up to date as of 2026-12-30; 97.305 last
+  amended 2026-01-14, 91 FR 1431). What is sent is told by what keys the
+  transmitter, not by the sideband. Hell is let into both kinds of segment:
+  97.3(c) counts facsimile of 500 Hz or less below 30 MHz as data (c)(2) and
+  all facsimile as image (c)(3). Phone on 7.075-7.100 MHz is refused (the
+  radio cannot know it is west of 130 degrees W or south of 20 degrees N).
+  Sound from a PC (MOD Input at USB, PC TX, the console's `tx on`) is not
+  judged: the radio cannot tell speech from data there. The table and what
+  each source counts as: docs/MANUAL.md, "Band and legal notes".
 * 60 m (97.305(c)(3)(iii), (f)(14), 97.313(i)): five channels only, 2.8 kHz,
   data transmissions kept short, and 9.15 W ERP in the 5.3515-5.3665 MHz
   segment. Nothing here transmits on 60 m.

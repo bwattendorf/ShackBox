@@ -169,9 +169,14 @@ turned on (B1; remembered since 2026-12-26), the band plans (B4), B12, B14 to B1
 
 - **Matches 97.301** for the bands the 705 covers. Every band has a
   calibration group.
-- **No sub-band rules.** tx_guard checks that the whole emission stays in
-  the band. It does not model sub-bands by emission or licence class
-  (97.305): the operator keeps phone and CW in their segments.
+- **Sub-band rules: the US plan only (since 2027-01-01, #266; PC-tested,
+  radio check pending).** tx_guard checks that the whole emission stays in
+  the band, in the licence class's segments when US License Class is set
+  (97.301), and, with the US plan, that voice and pictures stay in
+  97.305(c)'s phone and image segments and data in its RTTY and data
+  segments (`tx_guard_seg_why`; CW anywhere). Sound from a PC (MOD Input at
+  USB, PC TX, the console's `tx on`) is not judged: the operator keeps it
+  in its segment. The other plans have no sub-band rules.
 - **Margins at the band edge:**
   - CW and RTTY ±1 kHz;
   - AM ±5 kHz;

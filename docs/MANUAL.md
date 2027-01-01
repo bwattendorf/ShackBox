@@ -390,7 +390,9 @@ These hold for every transmission, whatever page started it:
 - **Band plan.** Transmit is refused unless the signal lies inside an
   amateur band the IC-705 can use (SET > Function > TX Band Plan). Between
   200 and 400 MHz the radio receives only. Which plan applies depends on
-  the radio (see [Band and legal notes](#band-and-legal-notes)).
+  the radio (see [Band and legal notes](#band-and-legal-notes)). With the
+  US plan, voice, pictures and data are each also kept to their own parts
+  of a band (the same notes).
 - **Receive-only pages.** While pages such as POCSAG, AIS, dPMR or ISB
   receive are open, every keying is refused ("TX refused: a receive-only
   page is open", or "mode is receive only (ISB)"). DSB transmits DSB, voice
@@ -559,10 +561,75 @@ the **Beta bug report** form:
   Transmit then keeps to that class's segments ("not in your license
   class"). A Technician gets CW only on 80, 40 and 15 m, CW and data on
   28.0-28.3 MHz, SSB voice on 28.3-28.5 MHz, and everything from 6 m up.
-  OFF, the default, checks no class. It does not check the phone and data
-  segments of the other classes, nor anything with a transverter on. New,
+  OFF, the default, checks no class. With a class set, voice, pictures
+  and data must be inside that class's segments and inside the US plan's
+  own parts for them (the next note): a General's voice on 20 m is
+  14.225-14.350 MHz. It checks nothing with a transverter on. New,
   and not yet tried on a radio. It is a reading of 47 CFR 97.301 and
   97.307(f), not legal advice.
+- **US plan: voice, pictures and data each in their own part of a band.**
+  With the US plan, ShackBox looks at what is about to be sent, not only
+  at the band. The sideband does not decide it: FT8 is sent in USB and is
+  data; the microphone in USB is voice.
+
+  | Band | RTTY and data (MHz) | Voice and pictures (MHz) |
+  |---|---|---|
+  | 160 m | 1.800-2.000 | 1.800-2.000 |
+  | 80 m | 3.500-3.600 | 3.600-4.000 |
+  | 40 m | 7.000-7.125 | 7.125-7.300 |
+  | 30 m | 10.100-10.150 | none |
+  | 20 m | 14.000-14.150 | 14.150-14.350 |
+  | 17 m | 18.068-18.110 | 18.110-18.168 |
+  | 15 m | 21.000-21.200 | 21.200-21.450 |
+  | 12 m | 24.890-24.930 | 24.930-24.990 |
+  | 10 m | 28.000-28.300 | 28.300-29.700 |
+  | 6 m | 50.100-54.000 | 50.100-54.000 |
+  | 2 m | 144.100-148.000 | 144.100-148.000 |
+  | 70 cm | the whole band | the whole band |
+
+  - **Voice** is the hand microphone, a Bluetooth headset, VOX, the web
+    page's microphone, a voice memory, DTMF, and the digital voice modes
+    (D-STAR, DMR, Fusion, P25, NXDN, M17, FreeDV, the hotspot). Outside the
+    right-hand column it is refused: "voice is not allowed here: CW or data
+    only".
+  - **Pictures** (SSTV) go where voice goes: "pictures are not allowed
+    here: CW or data only".
+  - **Data** is FT8, FT4, JT65, WSPR, JS8, RTTY, PSK, Olivia, ARDOP, XARA,
+    packet and APRS, the BBS, the digipeater and the beacons. Outside the
+    middle column it is refused: "data is not allowed here: CW or voice
+    only". So FT8 is refused at 14.200 MHz, and packet on 10 m above
+    28.3 MHz.
+  - **CW** may be sent anywhere in a band, as before. On 50.0-50.1 and
+    144.0-144.1 MHz nothing else may key: "only CW is allowed here".
+  - Hellschreiber (both kinds) is allowed in either column: the rules count
+    a narrow facsimile signal as data and any facsimile as a picture. A
+    D-STAR picture goes wherever D-STAR voice or data may.
+  - **The whole signal must fit.** On HF, SSB and the data modes sent in
+    SSB must stay 3 kHz from the end of their part, whichever sideband,
+    until the HF sideband has been checked on a radio: the lowest voice
+    dial on 20 m is 14.153 MHz, and FT8's highest is 14.147 MHz. AM needs
+    5 kHz, FM and the digital voice modes 8 kHz, the RTTY mode 1 kHz.
+  - **40 m, 7.075-7.100 MHz:** the rules allow voice and pictures there
+    only to stations west of 130 degrees West or south of 20 degrees North
+    (Alaska, Hawaii, the Pacific and Caribbean islands; 97.307(f)(11)). The
+    radio does not know where it is for this, so voice is refused there
+    for everyone. A build switch (`TX_GUARD_40M_PHONE_7075`) opens it.
+  - **What it cannot judge, and leaves to you.** When the sound comes from
+    a PC, the radio cannot tell speech from a data program. So these are
+    checked against the band and your class only, as before, and **you**
+    keep them in the right part of the band: the PTT with SET > Function >
+    MOD Input at USB (the microphone's PTT or the PC's, in SSB, AM and
+    FM), PACKET > PC TX, and the USB console's `tx on`. This is on
+    purpose: refusing them would stop WSJT-X and the like on a PC.
+  - Nothing of this is checked with a transverter on, on 60 m and 630 m
+    (as before), or with any other plan: Canada, Japan, the UK, the EU and
+    Narrowest behave as they did.
+  - Where the microphone's PTT would be refused this way, the TX mark at
+    the top left of the screen is grey, as it is outside a band.
+
+  Status: PC-tested, radio check pending. It is a programmer's reading of
+  47 CFR 97.305(c), 97.301 and 97.307(f) as they stood on 2027-01-01 (last
+  amended 2026-01-14), not legal advice.
 - **Transmit band plans by country.** ShackBox has six transmit plans:
   **US**, **Canada**, **Japan**, **UK**, **EU (CEPT)** and **Narrowest** (only what
   the US, UK and EU plans and Icom's narrowest one all allow). At start it reads the radio's own

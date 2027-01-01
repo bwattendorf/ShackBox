@@ -76,9 +76,11 @@ tx_guard (`drivers/tx_guard.h`, `tx_guard_set_dsb`):
   `TXG_DSB_DATA`): their frequencies assume one sideband, and a mirror
   image 2 x the audio away would land on other stations;
 - everything else as SSB: Transmit, the power ceiling, the SWR trip, the
-  watchdog, the region plans. tx_guard has no phone sub-band rule for
-  any mode (it keeps the whole emission inside the band); DSB is phone,
-  to be used where SSB and AM are.
+  watchdog, the region plans. DSB is phone, to be used where SSB and AM
+  are: with the US plan tx_guard keeps its whole emission, both
+  sidebands, inside a phone segment of 47 CFR 97.305(c) when the
+  microphone keys it (`tx_guard_seg_why`, #266); the other plans keep it
+  inside the band only.
 
 **ISB: built, LOCKED until its bench check** (#65, `ISB_TX_BENCHED` 0,
 src/drivers/ssb_rx.h). What it sends:
