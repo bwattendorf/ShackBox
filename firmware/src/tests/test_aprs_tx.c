@@ -147,6 +147,7 @@ int sbx_aprs_tx_pending(void)
 }
 #endif
 
+#include "tx_at_dial.h"
 #include "../app/gen_tx.c"
 #include "../app/aprs_timer.c"
 #include "../app/aprs_tx.c"

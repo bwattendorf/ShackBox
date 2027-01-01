@@ -133,6 +133,7 @@ int sbx_ardop_rx_frames(void)
     return frames_heard;
 }
 
+#include "tx_at_dial.h"
 #include "../app/gen_tx.c"
 #include "../app/ardop_id.c"
 #include "../app/ardop_tx.c"

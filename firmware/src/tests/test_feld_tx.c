@@ -96,6 +96,7 @@ int sbx_hell_tx_audio(int16_t *out, int n)
 }
 #endif
 
+#include "tx_at_dial.h"
 #include "../app/gen_tx.c"
 #include "../app/feld_tx.c"
 
@@ -433,6 +434,31 @@ static void stopped(void)
     CHECK(!feld_tx_on_air());
 }
 
+/* #284: SPLIT on, a Technician on 10 m: what counts is where the line goes
+ * out, not the dial. Data is allowed to 28.300 MHz, and above it is voice */
+static void split(void)
+{
+    reset();
+    unlock_feld();
+    audio_enabled = 1;
+    tx_guard_set_class(TXG_CLASS_TECH);
+    radio.hz = 28350000u;
+    test_split_hz = 28120000u;          /* listening among the voices: it goes */
+    CHECK_EQ(feld_tx_send("CQ", 980, radio.hz, RADIO_USB), TXG_OK);
+    CHECK_EQ(asks, 1);
+    feld_tx_stop();
+    gen_tx_poll();
+    reset();
+    unlock_feld();
+    audio_enabled = 1;
+    tx_guard_set_class(TXG_CLASS_TECH);
+    radio.hz = 28120000u;
+    test_split_hz = 28350000u;          /* ... and the other way round: refused at once, nothing armed */
+    CHECK_EQ(feld_tx_send("CQ", 980, radio.hz, RADIO_USB), TXG_CLASS);
+    nothing_left();
+    test_split_hz = 0;
+}
+
 int main(void)
 {
     refusals();
@@ -442,5 +468,6 @@ int main(void)
     longest_line();
 #endif
     stopped();
+    split();
     return check_done("test_feld_tx");
 }

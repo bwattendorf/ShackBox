@@ -86,6 +86,7 @@ void sbx_wspr_tx_stop(void) { fk_left = 0; }
 #endif
 
 #define WSPR_TX_EVERY_BENCHED 1         /* the repeat, locked in the build */
+#include "tx_at_dial.h"
 #include "../app/gen_tx.c"
 #include "../app/wspr_tx.c"
 

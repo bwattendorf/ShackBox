@@ -1720,6 +1720,9 @@ TESTS += tone
 export TEST_SRC_tone := dsp/tonesq.c dsp/filt.c
 # test_gen_tx: the shared transmit path with tx_guard's own decisions
 export TEST_SRC_gen_tx := drivers/tx_guard.c
+# test_gen_tx_split: gen_tx's checks with SPLIT, dTX and DUP on, against the key-up's (#284)
+TESTS += gen_tx_split
+export TEST_SRC_gen_tx_split := drivers/tx_guard.c drivers/txfreq.c drivers/duplex.c drivers/radio_band.c drivers/rx800.c drivers/tone_sql.c
 # test_duplex: FM/DV repeater duplex, the transmit frequency tx_guard judges (drivers/duplex.c, #included)
 TESTS += duplex
 export TEST_SRC_duplex := drivers/tx_guard.c

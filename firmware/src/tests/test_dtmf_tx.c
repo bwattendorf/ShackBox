@@ -48,6 +48,7 @@ int radio_tx_audio_source(int src) { (void)src; return -1; }
 int radio_tx_audio_feed(const int16_t *s, int n) { (void)s; (void)n; return -1; }
 int play_ahead_ms(void) { return 0; }
 
+#include "tx_at_dial.h"
 #include "../app/gen_tx.c"
 #include "../app/dtmf_tx.c"
 

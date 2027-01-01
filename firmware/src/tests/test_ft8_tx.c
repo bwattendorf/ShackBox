@@ -113,6 +113,7 @@ int sbx_jt65_tx_next(int16_t *out, int n) { if (fk_left-- <= 0) return 0; for (i
 void sbx_jt65_tx_abort(void) { fk_left = 0; }
 #endif
 
+#include "tx_at_dial.h"
 #include "../app/gen_tx.c"
 #include "../app/ft8_tx.c"
 

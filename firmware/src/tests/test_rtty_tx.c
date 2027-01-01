@@ -95,6 +95,7 @@ int sbx_rtty_tx_sample(int16_t mic, int16_t *out3)
 void sbx_rtty_tx_stop(void) { fl.left = 0, fl.queued = 0; }
 #endif
 
+#include "tx_at_dial.h"
 #include "../app/gen_tx.c"
 #include "../app/rtty_tx.c"
 

@@ -118,6 +118,7 @@ static int test_tx_start(int mode, uint32_t rate, void (*picture)(int y, uint8_t
 }
 #define sbx_sstv_tx_start test_tx_start
 
+#include "tx_at_dial.h"
 #include "../app/gen_tx.c"
 #include "../app/sstv_tx.c"
 

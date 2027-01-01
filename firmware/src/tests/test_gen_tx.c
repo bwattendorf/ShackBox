@@ -73,6 +73,7 @@ int play_ahead_ms(void)
     return ahead_ms;
 }
 
+#include "tx_at_dial.h"
 #include "../app/gen_tx.c"
 
 #define HZ_14 14095600u

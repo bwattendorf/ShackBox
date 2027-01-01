@@ -498,6 +498,22 @@ def main():
                       r"if \(why != TXG_OK\)\s*return why;", seg_gt)) == 2
        and len(re.findall(r"\btx_guard_seg_why\(", seg_gt)) == 2,
        "gen_tx_check(), gen_tx_start(): the segments asked for the mode's own source, after the band plan, a refusal returned")
+    # SPLIT, dTX and DUP (#284): both checks turn the dial into where the
+    # key-up would transmit, by radio.c's own radio_tx_freq(), before the
+    # band plan is asked; they read only, and tx_poll judges again
+    go = body(seg_gt, "goes_out")
+    ok(len(re.findall(r"return TXG_NO_MODE;\s*why = goes_out\(m->src, &hz, &mode\);\s*if \(why != TXG_OK\)\s*return why;\s*"
+                      r"why = tx_guard_freq_src\(", seg_gt)) == 2 and len(re.findall(r"\bgoes_out\(", seg_gt)) == 3,
+       "gen_tx_check(), gen_tx_start(): the band plan asked about the transmit frequency, not the dial")
+    ok(re.search(r"if \(radio_tx_freq\(src, &tx, &dup\) != TXF_OK\)\s*return TXG_TX_FREQ;\s*"
+                 r"if \(dup\.dir != DUP_SIMPLEX && \(!dup\.ok \|\| radio_band_of\(tx\) != radio\.band\)\)\s*return TXG_OUT_OF_BAND;\s*"
+                 r"\*mode = txfreq_tx_mode\(\*mode, \*hz, tx\);\s*\*hz = tx;\s*return TXG_OK;", go) is not None,
+       "goes_out(): radio_tx_freq(), tx_poll's refusals of the frequency, the mode sent in")
+    # the test of it plays radio_tx_freq(): word for word radio.c's (no RIT there)
+    squeeze = lambda s: re.sub(r"\s+", " ", s)
+    ok(squeeze(body(radio, "radio_tx_freq")).replace("radio_rx_hz(radio.hz)", "radio.hz")
+       == squeeze(body(strip_comments((root / "tests/test_gen_tx_split.c").read_text()), "radio_tx_freq")),
+       "tests/test_gen_tx_split.c: its radio_tx_freq() is radio.c's")
     seg_askers = sorted(p.relative_to(root).as_posix() for p, s in files.items() if re.search(r"\btx_guard_seg_why\(", s))
     ok(seg_askers == ["app/gen_tx.c", "drivers/tx_guard.c"], "tx_guard_seg_why(): asked by key_why and gen_tx only: %s" % seg_askers)
     # the licence class by what the source sends (#281). tx_guard_freq is

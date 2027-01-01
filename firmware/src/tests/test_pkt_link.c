@@ -125,6 +125,7 @@ int sbx_ax25_poll_event(void) { return 0; }
 void sbx_ax25_tick(int dt) { (void)dt; }
 int sbx_ax25_has_tx(void) { return 0; }
 #endif
+#include "tx_at_dial.h"
 #include "../app/gen_tx.c"
 #include "../app/pkt_csma.c"
 #include "../app/pkt_cfg.c"

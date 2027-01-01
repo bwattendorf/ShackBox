@@ -2,14 +2,17 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "dsp.h"
+#include "duplex.h"
 #include "gen_tx.h"
 #include "lib.h"
 #include "log.h"
 #include "modes.h"
 #include "play_tx.h"
 #include "radio.h"
+#include "radio_band.h"
 #include "remote.h"
 #include "tx_guard.h"
+#include "txfreq.h"
 
 #undef LOG_TAG
 #define LOG_TAG "gen_tx"
@@ -207,6 +210,29 @@ static void finish(int result)
                                 result == GEN_TX_CUT ? "cut" : "stopped");
 }
 
+/* The dial *@hz and the mode *@mode into where and in what mode a key-up by
+ * @src would transmit, as radio.c tx_poll works it out at the key-up (dTX,
+ * SPLIT, DUP; the other sideband over an inverting satellite), so that what
+ * is judged before it is what goes out (#284). TXG_OK, or the refusal
+ * tx_poll has for the frequency itself. tx_poll judges again, and its word
+ * is the last one. The dial moved since the caller looked at it: as it was
+ * given, for tx_poll to judge where it is now. */
+static int goes_out(int src, uint32_t *hz, int *mode)
+{
+    struct duplex_tx dup = { .dir = DUP_SIMPLEX };
+    uint32_t tx;
+
+    if (*hz != radio.hz || *mode != radio.mode)
+        return TXG_OK;
+    if (radio_tx_freq(src, &tx, &dup) != TXF_OK)
+        return TXG_TX_FREQ;             /* SPLIT without its frequency, or in another band */
+    if (dup.dir != DUP_SIMPLEX && (!dup.ok || radio_band_of(tx) != radio.band))
+        return TXG_OUT_OF_BAND;
+    *mode = txfreq_tx_mode(*mode, *hz, tx);
+    *hz = tx;
+    return TXG_OK;
+}
+
 int gen_tx_check(const struct gen_tx_mode *m, uint32_t hz, int mode)
 {
     int why, mute;
@@ -226,6 +252,9 @@ int gen_tx_check(const struct gen_tx_mode *m, uint32_t hz, int mode)
         return GEN_TX_BUSY;
     if (mode < 0 || mode > 15 || !(m->modes & (1u << mode)))
         return TXG_NO_MODE;
+    why = goes_out(m->src, &hz, &mode); /* from here on where it transmits, not the dial */
+    if (why != TXG_OK)
+        return why;
     why = tx_guard_freq_src(m->src, hz, mode, m->carrier == GEN_TX_FREQ);
     if (why == TXG_OK)                  /* the US plan: data, a picture or voice where it may go (tx_guard.h) */
         why = tx_guard_seg_why(m->src, hz, mode, m->carrier == GEN_TX_FREQ);
@@ -262,6 +291,9 @@ int gen_tx_start(const struct gen_tx_mode *m, uint32_t hz, int mode)
         return GEN_TX_BUSY;
     if (mode < 0 || mode > 15 || !(m->modes & (1u << mode)))
         return TXG_NO_MODE;
+    why = goes_out(m->src, &hz, &mode); /* from here on where it transmits, not the dial */
+    if (why != TXG_OK)
+        return why;
     why = tx_guard_freq_src(m->src, hz, mode, m->carrier == GEN_TX_FREQ);
     if (why == TXG_OK)                  /* the US plan: data, a picture or voice where it may go (tx_guard.h) */
         why = tx_guard_seg_why(m->src, hz, mode, m->carrier == GEN_TX_FREQ);

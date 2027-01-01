@@ -89,6 +89,7 @@ int sbx_olivia_tx_freq(int16_t *out, int n)
 }
 #endif
 
+#include "tx_at_dial.h"
 #include "../app/gen_tx.c"
 #include "../app/olivia_tx.c"
 

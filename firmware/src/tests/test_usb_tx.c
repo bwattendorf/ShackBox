@@ -91,6 +91,7 @@ void radio_src_stream(int on)
     probe_calls++;
 }
 
+#include "tx_at_dial.h"
 #include "../app/gen_tx.c"
 #include "../app/usb_tx.c"
 

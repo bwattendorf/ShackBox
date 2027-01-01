@@ -110,6 +110,7 @@ int sbx_js8_tones(int submode, const char *frame, int kind, uint8_t out[SBX_JS8_
 }
 #endif
 
+#include "tx_at_dial.h"
 #include "../app/gen_tx.c"
 #include "../app/js8_tx.c"
 

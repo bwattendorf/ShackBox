@@ -86,6 +86,7 @@ int sbx_fmhell_tx_sample(int16_t mic, int16_t *out3)
 void sbx_fmhell_tx_stop(void) { fl.left = 0, fl.queued = 0; }
 #endif
 
+#include "tx_at_dial.h"
 #include "../app/gen_tx.c"
 #include "../app/hell_tx.c"
 
@@ -406,6 +407,33 @@ static void ending(void)
     sbx_fmhell_tx_stop();
 }
 
+/* #284: SPLIT on, a Technician on 10 m: what counts is where the line goes
+ * out, not the dial. Data is allowed to 28.300 MHz, and above it is voice */
+static void split(void)
+{
+    reset();
+    CHECK_EQ(gen_tx_unlock(GEN_TX_FSKHELL, 1, 1), 0);
+    tx_guard_operator();
+    tx_guard_set_class(TXG_CLASS_TECH);
+    radio.hz = 28350000u;
+    radio.mode = RADIO_USB;
+    test_split_hz = 28120000u;          /* listening among the voices: it goes */
+    CHECK_EQ(hell_tx_send("CQ", HELL_FSK, 980, radio.hz, RADIO_USB), TXG_OK);
+    CHECK_EQ(asks, 1);
+    hell_tx_stop();
+    gen_tx_poll();
+    reset();
+    CHECK_EQ(gen_tx_unlock(GEN_TX_FSKHELL, 1, 1), 0);
+    tx_guard_operator();
+    tx_guard_set_class(TXG_CLASS_TECH);
+    radio.hz = 28120000u;
+    test_split_hz = 28350000u;          /* ... and the other way round: refused at once, nothing armed */
+    CHECK_EQ(hell_tx_send("CQ", HELL_FSK, 980, radio.hz, RADIO_USB), TXG_CLASS);
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(gen_tx_armed(GEN_TX_FSKHELL), 0);
+    test_split_hz = 0;
+}
+
 int main(void)
 {
 #ifdef HELL_FAKE_LIB
@@ -419,5 +447,6 @@ int main(void)
     rules();
     tones();
     ending();
+    split();
     return check_done("test_hell_tx");
 }

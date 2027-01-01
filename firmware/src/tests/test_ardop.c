@@ -207,6 +207,7 @@ void sbx_ardop_tx_done(uint32_t now_ms)
     }
 }
 
+#include "tx_at_dial.h"
 #include "../app/gen_tx.c"
 #include "../app/ardop_id.c"
 #include "../app/ardop_tx.c"

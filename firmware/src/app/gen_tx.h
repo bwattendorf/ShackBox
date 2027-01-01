@@ -252,7 +252,9 @@ const char *gen_tx_why_text(int why);
 /* -- one transmission: the gui task, or a mode's own task (the claim is
  * taken in a critical section). TXG_OK: asked for (radio.c may
  * still refuse; gen_tx_result then says GEN_TX_REFUSED); else why not,
- * nothing asked and nothing changed, in this order:
+ * nothing asked and nothing changed, in this order (@hz the dial, @mode the
+ * radio's; the band plan, the class and the segments are asked about the
+ * frequency it would transmit on: SPLIT, dTX and DUP counted in):
  *   TXG_TX_OFF       Transmit OFF
  *   TXG_LOCKED       the mode locked (its bench switch)
  *   GEN_TX_NOT_ARMED not armed (no press on its key)
@@ -260,7 +262,8 @@ const char *gen_tx_why_text(int why);
  *                    held, stock's DSP program)
  *   GEN_TX_BUSY      another transmission on or asked for
  *   TXG_NO_MODE      @mode is not one of m->modes
- *   TXG_OUT_OF_BAND  tx_guard_freq_src refuses @hz in @mode for m->src
+ *   TXG_TX_FREQ      SPLIT or dTX on, and no transmit frequency from @hz
+ *   TXG_OUT_OF_BAND  tx_guard_freq_src refuses it in @mode for m->src
  *   TXG_SEG_DATA     the US plan: what m->src sends has no place there
  *                    (tx_guard_seg_why; TXG_SEG_IMAGE, _VOICE, _CW too)
  *   TXG_LOCKED       the mode has no signal for its carrier
@@ -271,7 +274,7 @@ int gen_tx_start(const struct gen_tx_mode *m, uint32_t hz, int mode);
  * every other mode: the BBS's AUTO, the APRS timer), so a press that
  * cannot send leaves them as they were. TXG_OK, or the first of
  * gen_tx_arm's answers (TXG_TX_OFF, TXG_LOCKED, TXG_NO_OPERATOR), then
- * gen_tx_start's (GEN_TX_NOT_READY, GEN_TX_BUSY, TXG_NO_MODE,
+ * gen_tx_start's (GEN_TX_NOT_READY, GEN_TX_BUSY, TXG_NO_MODE, TXG_TX_FREQ,
  * TXG_OUT_OF_BAND and tx_guard_freq_src's other answers, tx_guard_seg_why's,
  * TXG_LOCKED, GEN_TX_NO_SOUND), in their order. Busy counts @m's own kind's
  * transmission as none (a press during its own contact). Only reads:

@@ -141,6 +141,7 @@ int dv_send_mem_put(const int16_t *pcm, int n)
     return k;
 }
 
+#include "tx_at_dial.h"
 #include "../app/gen_tx.c"
 #include "../app/vmem_send.c"
 
