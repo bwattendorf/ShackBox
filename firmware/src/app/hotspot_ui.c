@@ -49,7 +49,9 @@ enum kbd_for { KBD_NONE, KBD_REF, KBD_HOST, KBD_FIELD, KBD_SEARCH };
 static struct {
     lv_obj_t *root;
     int top, h;
-    lv_obj_t *link_val, *link_more, *heard, *ur, *rpts, *msg, *recent[HOTSPOT_RECENT], *web;
+    lv_obj_t *link_val, *link_more, *heard, *ur, *rpts, *msg, *recent[HOTSPOT_RECENT];
+    lv_obj_t *cell[HSM_N], *cell_t[HSM_N];      /* the status boxes: a mode each */
+    lv_obj_t *net_t, *band;             /* the network's box: its title, its state's bar */
     lv_obj_t *k_link, *k_link_t, *k_ref_t, *k_mod_t;
     lv_obj_t *term, *term_why, *k_term, *k_term_t;     /* Network Terminal (nt.h) */
     lv_obj_t *kbd_panel, *kbd_ta;
@@ -1013,6 +1015,92 @@ static int pick_heard(intptr_t i, struct stn_open *o)
     return o->q.call[0] != 0;
 }
 
+/* ------------------------------------------------------ the status boxes
+ * Two panels under the title: the six modes, the network's lit by how its
+ * link is, and the network itself, its state a coloured bar with its words
+ * in it. (Boxes that say green at a glance are common to hotspot
+ * dashboards; drawn here from our own parts.) */
+#define BOX_H    67
+#define MODES_W  150
+#define CELL_H   20
+#define NET_X    (LBL_X + MODES_W + 6)
+#define NET_W    (KEY_X - 8 - NET_X)
+
+enum { LOOK_NONE, LOOK_CHOSEN, LOOK_TRYING, LOOK_BAD, LOOK_OK };
+
+static void paint(lv_obj_t *box, lv_obj_t *txt, int look)
+{
+    uint32_t fill = look == LOOK_OK ? UI_GREEN : look == LOOK_BAD ? UI_RED : look == LOOK_TRYING ? UI_AMBER : UI_UNSEL;
+
+    lv_obj_set_style_bg_color(box, ui_c(fill), 0);
+    lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(box, ui_c(look == LOOK_CHOSEN ? UI_DIM : fill), 0);
+    lv_obj_set_style_border_width(box, 1, 0);
+    lv_obj_set_style_text_color(txt, ui_c(look >= LOOK_TRYING ? UI_BG0 : look == LOOK_CHOSEN ? UI_FG : UI_DIM), 0);
+}
+
+static int link_look(int link)
+{
+    switch (link) {
+    case HS_OFF:        return LOOK_CHOSEN;
+    case HS_LINKED:     return LOOK_OK;
+    case HS_RESOLVING: case HS_LINKING:
+                        return LOOK_TRYING;
+    default:            return LOOK_BAD;
+    }
+}
+
+static void build_boxes(int y)
+{
+    lv_obj_t *b = ui_box(p.root, LBL_X, y, MODES_W, BOX_H), *n = ui_box(p.root, NET_X, y, NET_W, BOX_H);
+
+    ui_panel_style(b, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
+    ui_panel_style(n, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
+    for (int m = 0; m < HSM_N; m++) {
+        p.cell[m] = ui_box(p.root, LBL_X + 2 + m % 2 * (MODES_W / 2 - 1), y + 2 + m / 2 * (CELL_H + 1), MODES_W / 2 - 3, CELL_H - 1);
+        p.cell_t[m] = ui_text(p.cell[m], &ui_font_semi_12, UI_DIM, hs_mode_name(m));
+        lv_obj_center(p.cell_t[m]);
+    }
+    p.net_t = text(NET_X + 6, y + 2, &ui_font_semi_12, UI_DIM, "");
+    p.band = ui_box(p.root, NET_X + 2, y + 17, NET_W - 4, 18);
+    p.link_val = ui_text(p.band, &ui_font_semi_14, UI_FG, "");
+    lv_obj_set_pos(p.link_val, 4, 0);
+    lv_obj_set_size(p.link_val, NET_W - 12, 17);
+    lv_label_set_long_mode(p.link_val, LV_LABEL_LONG_DOT);
+    p.link_more = text(NET_X + 6, y + 35, &ui_font_semi_12, UI_FG, "");
+    lv_label_set_long_mode(p.link_more, LV_LABEL_LONG_DOT);     /* two lines: a reason is a sentence */
+    lv_obj_set_size(p.link_more, NET_W - 12, 2 * lv_font_get_line_height(&ui_font_semi_12));
+}
+
+/* the boxes' colours and the network's title */
+static void boxes(const struct hs_status *s)
+{
+    int look[HSM_N] = { 0 }, now = net_now(), m = hs_net_mode(now), up = 0;
+    struct settings st;
+    char t[40];
+
+    if (m >= 0 && m < HSM_N)
+        look[m] = s->link_on ? link_look(s->link) : LOOK_CHOSEN;
+    for (int i = 0; s->link_on && i < p.nets.count && i < 3; i++) {
+        const struct hotspot_net *l = &p.nets.l[i];
+
+        up += l->link == HS_LINKED;
+        m = l->bad ? -1 : hs_net_mode(l->net);
+        if (m >= 0 && m < HSM_N && (p.nets.count > 1 || !i) && look[m] != LOOK_OK)
+            look[m] = link_look(l->link);       /* two networks of one mode: the better */
+    }
+    for (m = 0; m < HSM_N; m++)
+        paint(p.cell[m], p.cell_t[m], look[m]);
+    paint(p.band, p.link_val, !s->link_on ? LOOK_NONE : p.nets.count > 1 ? up == p.nets.count ? LOOK_OK : LOOK_TRYING : link_look(s->link));
+    settings_get(&st);
+    if (now == HSN_DMR && settings_hsx_tg_id(&st))
+        lv_snprintf(t, sizeof t, settings_hsx_tg_private(&st) ? "DMR  ID %lu" : "DMR  TG %lu", (unsigned long)settings_hsx_tg_id(&st));
+    else
+        lv_snprintf(t, sizeof t, "%s", hs_set_net_name(now));
+    memset(&st, 0, sizeof st);          /* the password in it */
+    lv_label_set_text(p.net_t, t);
+}
+
 void hotspot_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     lv_obj_t *k;
@@ -1024,21 +1112,18 @@ void hotspot_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     p.root = root;
     p.top = top;
     p.exit = exit;
-    text(LBL_X, top + 6, &ui_font_semi_14, UI_DIM, tr(STR_HOTSPOT_LINK));
-    p.link_val = text(VAL_X, top + 4, &ui_font_bold_16, UI_FG, "");
-    p.link_more = text(VAL_X, top + 24, &ui_font_semi_12, UI_DIM, "");
-    text(LBL_X, top + 44, &ui_font_semi_14, UI_DIM, tr(STR_HOTSPOT_HEARD));
-    p.heard = text(VAL_X, top + 42, &ui_font_bold_16, UI_FG, "");
+    build_boxes(top + 3);
+    text(LBL_X, top + 73, &ui_font_semi_14, UI_DIM, tr(STR_HOTSPOT_HEARD));
+    p.heard = text(VAL_X, top + 71, &ui_font_bold_16, UI_FG, "");
     stn_touch(p.heard, STN_TAP, pick_heard, 0);
-    p.ur = text(VAL_X + 160, top + 44, &ui_font_semi_14, UI_FG, "");
-    p.rpts = text(VAL_X, top + 62, &ui_font_semi_14, UI_FG, "");
-    p.msg = text(VAL_X, top + 80, &ui_font_semi_14, UI_CYAN, "");
-    text(LBL_X, top + 100, &ui_font_semi_14, UI_DIM, tr(STR_HOTSPOT_RECENT));
+    p.ur = text(VAL_X + 160, top + 73, &ui_font_semi_14, UI_FG, "");
+    p.rpts = text(VAL_X, top + 88, &ui_font_semi_14, UI_FG, "");
+    p.msg = text(VAL_X, top + 101, &ui_font_semi_14, UI_CYAN, "");
+    text(LBL_X, top + 116, &ui_font_semi_14, UI_DIM, tr(STR_HOTSPOT_RECENT));
     for (int i = 0; i < HOTSPOT_RECENT; i++) {
-        p.recent[i] = text(VAL_X, top + 100 + i * 16, &ui_font_semi_14, UI_FG, "");
+        p.recent[i] = text(VAL_X, top + 116 + i * 16, &ui_font_semi_14, UI_FG, "");
         stn_touch(p.recent[i], STN_TAP, pick_heard, i + 1);
     }
-    p.web = text(LBL_X, top + 150, &ui_font_semi_12, UI_DIM, "");
     p.rf_tx = text(LBL_X, top + 166, &ui_font_bold_16, UI_AMBER, "");
     lv_label_set_long_mode(p.rf_tx, LV_LABEL_LONG_DOT);    /* a reason too long for it: never under the keys */
     lv_obj_set_size(p.rf_tx, KEY_X - LBL_X - 4, 18);
@@ -1146,7 +1231,7 @@ static int rf_why_line(char *t, int size, const struct hs_status *s)
 void hotspot_ui_update(void)
 {
     struct hs_status s;
-    char t[96], c[32];
+    char t[96], c[32], web[64];
     uint32_t sec = now_ms() / 1000;
 
     if (!p.root)
@@ -1168,8 +1253,6 @@ void hotspot_ui_update(void)
     else
         lv_snprintf(t, sizeof t, "%s", s.link == HS_NO_REF && s.why && s.why[0] ? why_text(s.why) : link_word(&s));
     lv_label_set_text(p.link_val, t);
-    lv_obj_set_style_text_color(p.link_val, ui_c(s.link == HS_LINKED ? UI_GREEN :
-                                                 s.link == HS_NO_CALL || s.link == HS_NO_ADDRESS || (s.link == HS_NO_REF && s.why && s.why[0]) ? UI_AMBER : UI_FG), 0);
     if (!s.started)
         lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_COULD_NOT_START_NO));
     else if (s.link == HS_WAITING || (s.link == HS_NO_ADDRESS && s.retry_s))
@@ -1188,7 +1271,6 @@ void hotspot_ui_update(void)
             up += p.nets.l[i].link == HS_LINKED;
         lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_NETS_LINKED), up, p.nets.count);
         lv_label_set_text(p.link_val, t);
-        lv_obj_set_style_text_color(p.link_val, ui_c(up == p.nets.count ? UI_GREEN : up ? UI_FG : UI_AMBER), 0);
         t[0] = 0;
         for (int i = 0; i < p.nets.count && n < (int)sizeof t - 1; i++, n = (int)strlen(t))
             lv_snprintf(t + n, sizeof t - (unsigned)n, "%s%d %s %s%s", i ? "   " : "", i + 1,
@@ -1196,6 +1278,7 @@ void hotspot_ui_update(void)
                         p.nets.l[i].bad ? "" : p.nets.l[i].link == HS_LINKED ? "OK" : "...", p.nets.l[i].talking ? " *" : "");
         lv_label_set_text(p.link_more, t);
     }
+    boxes(&s);
     /* the keys: LINK as it is, the reflector, the module */
     lv_label_set_text(p.k_link_t, s.link_on ? tr(STR_HOTSPOT_LINK_ON) : tr(STR_HOTSPOT_LINK_OFF));
     ui_tile_style(p.k_link, s.link_on ? UI_TILE_CYAN : UI_TILE_NORMAL);
@@ -1276,16 +1359,15 @@ void hotspot_ui_update(void)
     }
     /* the web page: only with Wi-Fi on, connected and the server up */
     if (!s.wifi_on)
-        lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_WI_FI_IS_OFF));
+        lv_snprintf(web, sizeof web, tr(STR_HOTSPOT_WI_FI_IS_OFF));
     else if (!s.my_ip)
-        lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_WI_FI_NOT_CONNECTED));
+        lv_snprintf(web, sizeof web, tr(STR_HOTSPOT_WI_FI_NOT_CONNECTED));
     else if (!s.web)
-        lv_snprintf(t, sizeof t, "Web page: needs CONSOLE on (WIFI.TXT)");
+        lv_snprintf(web, sizeof web, "Web page: needs CONSOLE on (WIFI.TXT)");
     else
-        lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_WEB_HTTP_HOTSPOT), (unsigned long)(s.my_ip >> 24),
+        lv_snprintf(web, sizeof web, tr(STR_HOTSPOT_WEB_HTTP_HOTSPOT), (unsigned long)(s.my_ip >> 24),
                     (unsigned long)(s.my_ip >> 16 & 255), (unsigned long)(s.my_ip >> 8 & 255),
                     (unsigned long)(s.my_ip & 255));
-    lv_label_set_text(p.web, t);
     /* Network Terminal (nt.h): its key, where a talk goes, the talk now
        or why the last was refused or ended */
     {
@@ -1323,7 +1405,7 @@ void hotspot_ui_update(void)
             lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_TERM_READY), c);
         lv_label_set_text(p.term, t);
         lv_obj_set_style_text_color(p.term, ui_c(n.talking ? UI_AMBER : n.on ? UI_CYAN : UI_DIM), 0);
-        lv_label_set_text(p.term_why, n.why ? nt_why_text(n.why) : "");
+        lv_label_set_text(p.term_why, n.why ? nt_why_text(n.why) : web);      /* (nothing to say: the web page) */
     }
 }
 

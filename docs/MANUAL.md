@@ -2199,6 +2199,12 @@ MENU > DV GW: the built-in hotspot. A handheld talks to the IC-705 on one
 simplex frequency, and the IC-705 talks to a network over Wi-Fi. Half
 duplex: one call at a time.
 
+The page shows its state in colour (new in update 10; tested on the computer,
+radio check pending). Each mode has a box: grey not used, green linked, amber
+trying, red refused or failed. The box beside them has the network, a bar in
+the same colours with the state in words, and the server or the reason of a
+failure. Below are who is talking and the last stations heard.
+
 - **LINK** links to the network chosen in SETUP; HEARD and RECENT show who
   was heard; network calls play through the radio's own receive path. A
   dashboard is at `/hotspot` on the web page (it needs `CONSOLE_PASSWORD`,

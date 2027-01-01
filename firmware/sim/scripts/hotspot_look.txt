@@ -1,0 +1,23 @@
+# MENU > DV GW: the status boxes as a network's state changes (made up).
+# Checked by tools/test_sim_hotspot_look.py.
+radio 146940000 FM
+wait 600
+ui open HOTSPOT PASSWORDS
+wait 1200
+ui touch 442 70
+wait 3500
+ui open DV GW
+wait 1500
+shot off.png
+hotlook trying
+wait 1300
+shot trying.png
+hotlook dmr
+wait 1300
+shot dmr.png
+hotlook failed
+wait 1300
+shot failed.png
+hotlook three
+wait 1300
+shot three.png

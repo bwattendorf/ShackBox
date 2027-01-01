@@ -2,6 +2,7 @@
  * and a card app's (sim_app.c): the card made from a folder, the shots, the
  * scripts and the script lines that are neither's own. */
 #define _GNU_SOURCE
+int sim_hs_look(const char *what);      /* fake_hotspot.c */
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -314,6 +315,8 @@ int sim_common(int argc, char **argv)
         sim_swrtrip();
         return 0;
     }
+    if (same_text(argv[0], "hotlook") && argc == 2)      /* hotlook dmr|failed|trying|three|off: DV GW's page, made up */
+        return sim_hs_look(argv[1]);
     if (same_text(argv[0], "sending") && argc == 2) {     /* sending on|off|HZ: radio_tx.on, as a sender's; nothing transmits */
         radio_tx.hz = atol(argv[1]) > 0 ? (uint32_t)atol(argv[1]) : radio.hz;     /* HZ: elsewhere, as with DUP- */
         radio_tx.on = same_text(argv[1], "on") || atol(argv[1]) > 0;

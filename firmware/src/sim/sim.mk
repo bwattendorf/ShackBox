@@ -98,6 +98,9 @@ LVGL_OBJ := $(call sim_objs,$(LVGL_SRC))
 $(call sim_objs,app/pic.c app/pic_ui.c): SIM_CFLAGS += -Ddv_send_pic_start=sim_pic_start \
     -Ddv_send_busy=sim_pic_busy -Ddv_send_pic_at=sim_pic_at -Ddv_send_stop=sim_pic_stop \
     -Ddv_send_talking=sim_pic_talking
+# MENU > DV GW: to sim/fake_hotspot.c, which hands on to app/hotspot.c and hs_net.c unless a script says "hotlook dmr"
+$(call sim_objs,app/hotspot_ui.c): SIM_CFLAGS += -Dhotspot_status=sim_hs_status -Dhotspot_nets_get=sim_hs_nets \
+    -Dhs_net_heard_ui=sim_hs_heard
 # the SWR trip's box: "swrtrip" in a script
 $(call sim_objs,app/tx_box_ui.c): SIM_CFLAGS += -Dtx_guard_latched=sim_guard_latched -Dtx_guard_clear=sim_guard_clear
 
