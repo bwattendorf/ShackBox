@@ -5,6 +5,7 @@
 #include "radio.h"
 #include "rx800.h"
 #include "tx_guard.h"
+#include "mod_in.h"
 #include "../app/gen_tx.h"             /* GEN_TX_BENCH_FDV, FreeDV's bench switch */
 
 static const char *const why_text[TXG_WHY_N] = {
@@ -51,6 +52,10 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_SAT] = "SAT: the uplink is not on",
     [TXG_SAT_OUT] = "SAT: outside the uplink",
     [TXG_CLASS] = "not in your license class",
+    [TXG_SEG_VOICE] = "voice is not allowed here: CW or data only",
+    [TXG_SEG_IMAGE] = "pictures are not allowed here: CW or data only",
+    [TXG_SEG_DATA] = "data is not allowed here: CW or voice only",
+    [TXG_SEG_CW] = "only CW is allowed here",
 };
 
 const char *tx_guard_why_text(int why)
@@ -954,6 +959,157 @@ int tx_guard_freq(uint32_t hz, int mode, int digital)
     if (tx_guard_band_of(hz - (uint32_t)-lo, hz + (uint32_t)hi) < 0)
         return TXG_OUT_OF_BAND;
     return class_ok(hz - (uint32_t)-lo, hz + (uint32_t)hi, mode, digital) ? TXG_OK : TXG_CLASS;
+}
+
+/* ------------- the US plan's segments by emission (tx_guard.h, issue #266) */
+
+/* what a segment allows, and what a key-up sends */
+#define E_CW    1u                      /* CW: wherever the operator may transmit (97.305(a)), never refused here */
+#define E_VOICE 2u                      /* phone */
+#define E_IMAGE 4u
+#define E_DATA  8u                      /* RTTY and data */
+#define E_ANY   (E_CW | E_VOICE | E_IMAGE | E_DATA)     /* not known: not judged */
+#define E_PI    (E_VOICE | E_IMAGE)     /* the rule names the two together on every band here */
+
+/* 47 CFR 97.305(c), its rows for 160 m to 70 cm, with the band edges of
+ * 97.301 (ITU Region 2) where a row says "entire band" (80 m is
+ * 3.500-3.600 MHz, 75 m 3.600-4.000). Read on ecfr.gov 2027-01-01: the
+ * eCFR's text up to date as of 2026-12-30; 97.305 last amended 2026-01-14
+ * (91 FR 1431). A programmer's reading, not legal advice.
+ * Rows side by side that allow the same are one row here, so an emission
+ * across their common edge stays allowed (7.100 MHz for data; 28.5, 29.0
+ * and 51.0 MHz). may 0: CW alone, the parts of 6 m and 2 m that 97.305(c)
+ * does not list. Not here, so not judged: 630 m (tx_guard_set_630m; WSPR
+ * alone of the automatic sources), 60 m (not in the plan at all).
+ * The licence classes are tx_guard_freq's (class_spans): a General's phone
+ * on 20 m is what both tables allow, 14.225-14.350 MHz. */
+static const struct us_seg {
+    uint32_t lo, hi;                    /* Hz, both inside */
+    uint8_t may;                        /* E_* */
+} us_segs[] = {
+    {   1800000,   2000000, E_PI | E_DATA },    /* 160 m, entire band: (c)(2)(iii), (iv) */
+    {   3500000,   3600000, E_DATA },           /* 80 m: (c)(3)(i) */
+    {   3600000,   4000000, E_PI },             /* 75 m: (c)(3)(ii) */
+    {   7000000,   7125000, E_DATA },           /* 40 m: (c)(3)(iv) 7.000-7.100, (vi) 7.100-7.125 */
+#if TX_GUARD_40M_PHONE_7075
+    {   7075000,   7100000, E_PI },             /* (c)(3)(v), 97.307(f)(11): Alaska, Hawaii ... only (tx_guard.h) */
+#endif
+    {   7125000,   7300000, E_PI },             /* (c)(3)(vii) */
+    {  10100000,  10150000, E_DATA },           /* 30 m, entire band: (c)(3)(viii). No phone */
+    {  14000000,  14150000, E_DATA },           /* 20 m: (c)(3)(ix) */
+    {  14150000,  14350000, E_PI },             /* (c)(3)(x) */
+    {  18068000,  18110000, E_DATA },           /* 17 m: (c)(3)(xi) */
+    {  18110000,  18168000, E_PI },             /* (c)(3)(xii) */
+    {  21000000,  21200000, E_DATA },           /* 15 m: (c)(3)(xiii) */
+    {  21200000,  21450000, E_PI },             /* (c)(3)(xiv) */
+    {  24890000,  24930000, E_DATA },           /* 12 m: (c)(3)(xv) */
+    {  24930000,  24990000, E_PI },             /* (c)(3)(xvi) */
+    {  28000000,  28300000, E_DATA },           /* 10 m: (c)(3)(xvii) */
+    {  28300000,  29700000, E_PI },             /* (c)(3)(xviii)-(xx): 28.3-28.5, 28.5-29.0, 29.0-29.7 */
+    {  50000000,  50100000, 0 },                /* 6 m under 50.1: not listed, CW alone */
+    {  50100000,  54000000, E_PI | E_DATA },    /* (c)(4)(i), (ii): 50.1-51.0, 51.0-54.0 */
+    { 144000000, 144100000, 0 },                /* 2 m under 144.1: not listed, CW alone */
+    { 144100000, 148000000, E_PI | E_DATA },    /* (c)(4)(iii) */
+    { 420000000, 450000000, E_PI | E_DATA },    /* 70 cm, entire band: (c)(5)(i) (the plan starts at 430: Line A) */
+};
+
+/* What each source sends when it is not CW or RTTY by the mode (seg_sends;
+ * tx_guard.h has the list and why). Every source has its line
+ * (tests/test_tx_seg.c): a new one is to be thought about, 0 is not known. */
+static const uint8_t src_sends[TXG_SRC_N] = {
+    [TXG_SRC_MIC] = E_VOICE,            /* but MOD Input at USB: seg_sends */
+    [TXG_SRC_BT] = E_VOICE,
+    [TXG_SRC_ASKED] = E_ANY,            /* the USB console's "tx on": the bench's */
+    [TXG_SRC_KEY] = E_CW,               /* BK-IN: in CW and CW-R only (radio.c radio_key_poll) */
+    [TXG_SRC_VOX] = E_VOICE,
+    [TXG_SRC_AUTO] = E_ANY,             /* its kind not said */
+    [TXG_SRC_FT8] = E_DATA,
+    [TXG_SRC_WSPR] = E_DATA,
+    [TXG_SRC_BEACON] = E_DATA,
+    [TXG_SRC_DIGI] = E_DATA,
+    [TXG_SRC_BBS] = E_DATA,
+    [TXG_SRC_CW] = E_CW,                /* in CW and CW-R only (radio.c tx_poll), as the three below */
+    [TXG_SRC_WEB] = E_VOICE,            /* the radio's own microphone (app/web_ptt.h) */
+    [TXG_SRC_RTTY] = E_DATA,
+    [TXG_SRC_PSK] = E_DATA,
+    [TXG_SRC_HELL] = E_DATA | E_IMAGE,  /* facsimile, and 500 Hz or less: data too (97.3(c)(2)(iii)) */
+    [TXG_SRC_SWEEP] = E_CW,
+    [TXG_SRC_SWEEP_ID] = E_CW,
+    [TXG_SRC_TBEACON] = E_DATA,
+    [TXG_SRC_FT4] = E_DATA,
+    [TXG_SRC_SSTV] = E_IMAGE,
+    [TXG_SRC_JT65] = E_DATA,
+    [TXG_SRC_OLIVIA] = E_DATA,
+    [TXG_SRC_DVMEM] = E_VOICE,
+    [TXG_SRC_DVREPLY] = E_VOICE,
+    [TXG_SRC_FELD] = E_DATA | E_IMAGE,
+    [TXG_SRC_DTMF] = E_VOICE,           /* tones that go with speech (97.3(c)(5)) */
+    [TXG_SRC_VMEM] = E_VOICE,
+    [TXG_SRC_ARDOP] = E_DATA,
+    [TXG_SRC_USBAUDIO] = E_ANY,         /* the PC's sound: speech, or a data program */
+    [TXG_SRC_XARA] = E_DATA,
+    [TXG_SRC_HOTSPOT] = E_VOICE,        /* a network's voice call */
+    [TXG_SRC_JS8] = E_DATA,
+    [TXG_SRC_DVPIC] = E_VOICE | E_IMAGE | E_DATA,       /* a picture in D-STAR's data, voice with it if the PTT is held */
+    [TXG_SRC_TUNE] = E_CW,
+};
+
+/* SET > Function > MOD Input (drivers/mod_in.h). A program that has
+ * tx_guard.c without it (most host tests) has no such setting: there the
+ * hand microphone's PTT sends the microphone. */
+extern __typeof__(mod_in_ptt_src) mod_in_ptt_src __attribute__((weak));
+
+/* E_*: what a key-up by @src in @mode sends; E_ANY when that cannot be
+ * known here */
+static unsigned seg_sends(int src, int mode, int digital)
+{
+    if (mode == RADIO_CW || mode == RADIO_CWR)
+        return E_CW;                    /* a keyed carrier, whoever keys */
+    if (mode == RADIO_RTTY)
+        return E_DATA;                  /* RTTY's mark, whoever keys (dsp/tx.c) */
+    if (src < 0 || src >= TXG_SRC_N || !src_sends[src])
+        return E_ANY;
+    if (digital && (src == TXG_SRC_MIC || src == TXG_SRC_BT || src == TXG_SRC_VOX || src == TXG_SRC_WEB))
+        return E_ANY;                   /* a PTT while the digital modes' modulator has the transmitter: not its sound */
+    if (src == TXG_SRC_MIC && mod_in_ptt_src && mod_in_ptt_src(mode) != RADIO_TX_AUDIO_MIC)
+        return E_ANY;                   /* MOD Input at USB: the PC's sound, speech or a data program */
+    return src_sends[src];
+}
+
+#ifdef TX_GUARD_SEG_TEST
+static int seg_asleep;                  /* tests/test_tx_seg.c alone: 1, the rule as it was before #266, to compare with */
+#else
+#define seg_asleep 0
+#endif
+
+int tx_guard_seg_why(int src, uint32_t hz, int mode, int digital)
+{
+    unsigned k = seg_sends(src, mode, digital);
+    int32_t lo, hi;
+    uint32_t elo, ehi;
+    int met = 0, cw = 0;
+
+    if (seg_asleep || region != TXG_REGION_US || radio_jp || xv.how == TXG_XV_ON)
+        return TXG_OK;                  /* 97.305 is US law; a transverter: the band on the air is not known here */
+    if (k & E_CW)
+        return TXG_OK;                  /* CW, or not known */
+    if (tx_guard_emission(mode, digital, hz, &lo, &hi) || hz < (uint32_t)-lo || hz > 0xFFFFFFFFu - (uint32_t)hi)
+        return TXG_OK;                  /* no such emission: tx_guard_freq's to refuse */
+    if (emission_in_630m(hz, mode, digital))
+        return TXG_OK;                  /* 630 m: as it was */
+    elo = hz - (uint32_t)-lo;
+    ehi = hz + (uint32_t)hi;
+    for (unsigned i = 0; i < sizeof us_segs / sizeof us_segs[0]; i++) {
+        if (elo >= us_segs[i].hi || ehi <= us_segs[i].lo)
+            continue;                   /* not in this one at all */
+        if (us_segs[i].may & k && elo >= us_segs[i].lo && ehi <= us_segs[i].hi)
+            return TXG_OK;              /* wholly inside one that allows it */
+        met = 1;
+        cw |= !us_segs[i].may;
+    }
+    if (!met)
+        return TXG_OK;                  /* not a band this table holds: the band plan alone */
+    return cw ? TXG_SEG_CW : k == E_IMAGE ? TXG_SEG_IMAGE : k & E_VOICE ? TXG_SEG_VOICE : TXG_SEG_DATA;
 }
 
 /* ------------------------------------------- automatic control (97.221) */
@@ -2110,6 +2266,8 @@ static int key_why(int src, uint32_t hz, int mode, int digital, uint32_t id, int
     *state = why == TXG_OK;
     if (why == TXG_OK)
         why = tx_guard_freq(hz, mode, digital);
+    if (why == TXG_OK)
+        why = tx_guard_seg_why(src, hz, mode, digital);     /* the US plan: what is sent, where 97.305(c) allows it */
     if (why == TXG_OK && TXG_SRC_AUTOMATIC(src) && !four_m_open() && emission_in_4m(hz, mode, digital))
         why = TXG_BENCH_4M;             /* the bench path: the operator's own keying only */
     if (why == TXG_OK && src != TXG_SRC_WSPR && (digital || TXG_SRC_AUTOMATIC(src)) && emission_in_630m(hz, mode, digital))

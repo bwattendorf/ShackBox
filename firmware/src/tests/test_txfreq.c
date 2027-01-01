@@ -261,7 +261,9 @@ static void cross(void)
 static void edges(void)
 {
     static const int modes[] = { RADIO_USB, RADIO_LSB, RADIO_CW, RADIO_AM, RADIO_FM };
-    const uint32_t top = MHZ(14.35), bottom = MHZ(14.0);
+    /* 160 m: the US plan has voice at both ends of it (20 m's bottom is
+       for CW and data: tx_guard_seg_why, #266) */
+    const uint32_t top = MHZ(2.0), bottom = MHZ(1.8);
 
     fresh();
     tx_guard_set_enabled(1);
@@ -271,7 +273,7 @@ static void edges(void)
         int32_t lo, hi;
         uint32_t shown, tx;
 
-        CHECK_EQ(tx_guard_emission(m, 0, MHZ(14.2), &lo, &hi), 0);
+        CHECK_EQ(tx_guard_emission(m, 0, MHZ(1.9), &lo, &hi), 0);
         /* dTX up to the top: the receive frequency 5 kHz below the last
            good transmit frequency */
         shown = top - (uint32_t)hi - 5000;

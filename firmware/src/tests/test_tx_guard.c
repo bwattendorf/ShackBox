@@ -1084,8 +1084,10 @@ static void key_caps(void)
             CHECK_EQ(tx_guard_sweep_begin(), TXG_OK);   /* the sweep's: inside a sweep only */
         if (s == TXG_SRC_TUNE)
             CHECK_EQ(tx_guard_tune_begin(20), TXG_OK);  /* a tuner's: inside a tune only */
-        /* VOX keys voice only (TXG_VOX_MODE): the same frequency, as speech */
-        CHECK_EQ(tx_guard_may_key(s, MHZ(14.074), RADIO_USB, s != TXG_SRC_VOX), TXG_OK);
+        /* VOX keys voice only (TXG_VOX_MODE): the same frequency, as speech.
+           On 160 m, where the US plan has voice, pictures and data alike
+           (tx_guard_seg_why, #266): every kind may key there */
+        CHECK_EQ(tx_guard_may_key(s, MHZ(1.9), RADIO_USB, s != TXG_SRC_VOX), TXG_OK);
         CHECK_EQ(key_for(s, cap + 5000), cap);
         tx_guard_sweep_end();
         tx_guard_clock(1000000);                /* past every kind's gap */
@@ -1695,8 +1697,11 @@ static void rx_only_modes(void)
     tx_guard_set_ptt_lock(0);
     CHECK(!tx_guard_rx_only());         /* power-on: SSB */
     CHECK_EQ(refused_everywhere(TXG_RX_ONLY), 0);
+    /* (the hand mic at FT8's dial is voice in a data segment: refused for
+       that since #266, tests/test_tx_seg.c) */
     for (int i = 0; i < n_ssb; i++)
-        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, ssb[i].hz, ssb[i].mode, 0), TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, ssb[i].hz, ssb[i].mode, 0),
+                 ssb[i].hz == 14074000 ? TXG_SEG_VOICE : TXG_OK);
 
     tx_guard_set_rx_only(1);
     CHECK(tx_guard_rx_only());
@@ -1744,7 +1749,8 @@ static void rx_only_modes(void)
     tx_guard_set_rx_only(0);
     CHECK(!tx_guard_rx_only() && !tx_guard_rx_only_mode(RADIO_USB));
     for (int i = 0; i < n_ssb; i++)
-        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, ssb[i].hz, ssb[i].mode, 0), TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, ssb[i].hz, ssb[i].mode, 0),
+                 ssb[i].hz == 14074000 ? TXG_SEG_VOICE : TXG_OK);
     /* gone at the next start (not saved) */
     tx_guard_set_rx_only(1);
     tx_guard_init();
@@ -4966,7 +4972,8 @@ static int morse_over(int src, int wpm, int hold_ms, int think, int min)
     };
     const char *text = "THE WX HERE IS FINE ES THE RIG IS A SMALL ONE HW CPY OM ";
     int dot = 1200 / wpm, hold = 0, mode = src == TXG_SRC_KEY ? RADIO_CW : RADIO_USB;
-    uint32_t t = 0, thought = 0;
+    /* the key in 20 m's CW, VOX's speech in its phone segment (tx_guard_seg_why, #266) */
+    uint32_t t = 0, thought = 0, hz = src == TXG_SRC_KEY ? MHZ(14.05) : MHZ(14.25);
 
     healthy();
     for (int i = 0; i < 60; i++)
@@ -4987,7 +4994,7 @@ static int morse_over(int src, int wpm, int hold_ms, int think, int min)
                 tx_guard_ptt(0);
                 tx_guard_key(src == TXG_SRC_KEY && i < down);
                 tx_guard_clock(10);
-                if (!st.keyed && i < down && tx_guard_may_key(src, MHZ(14.05), mode, 0) == TXG_OK)
+                if (!st.keyed && i < down && tx_guard_may_key(src, hz, mode, 0) == TXG_OK)
                     tx_guard_keyed(1);
                 if (st.keyed && tx_guard_elapse(10) == TXG_TIME_OUT)
                     return 1;

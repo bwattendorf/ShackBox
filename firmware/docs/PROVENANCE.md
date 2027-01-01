@@ -93,6 +93,23 @@ The transmit guard's plans for UK and European radios (`tx region uk|eu|narrow`,
   licensed in the UK or Europe; the operator's own licence terms apply on
   top (power, modes, national allocations).
 
+## The US plan's segments by emission (`src/drivers/tx_guard.c`, `us_segs`, `tx_guard_seg_why`)
+
+- The table (which parts of each band, 160 m to 70 cm, are for RTTY and
+  data and which for phone and image; CW alone on 50.0-50.1 and
+  144.0-144.1 MHz) is typed from 47 CFR 97.305(c), with 97.301(a)-(e) for
+  the band edges (80 m 3.500-3.600, 75 m 3.600-4.000 MHz), 97.305(a) (CW
+  on any frequency), 97.307(f)(9)-(11) (the notes on Novice and Technician
+  and on 7.075-7.100 MHz) and 97.3(c) (what phone, image, data and RTTY
+  mean; facsimile as data or image). Read 2027-01-01 from the eCFR's own
+  text (ecfr.gov, Title 47 up to date as of 2026-12-30; 97.301, 97.305 and
+  97.307 last amended 2026-01-14, 91 FR 1430-1431). US Government work, no
+  licence issue; the frequencies are facts. The rows are typed a second
+  time by hand, one for each row of the rule, in
+  `src/tests/test_tx_seg.c`.
+- Which source sends what (`src_sends`), the order of the checks and the
+  refusals' words are ours.
+
 ## Japan's band plan (`src/drivers/tx_guard.c`, `tx_guard_bands_jp`)
 
 The transmit guard's Japanese plan (`tx region jp`): the edges of Japan's

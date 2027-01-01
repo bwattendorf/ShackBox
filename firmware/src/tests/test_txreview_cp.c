@@ -41,10 +41,11 @@ int main(void)
     static const int ops[] = { TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_KEY, TXG_SRC_ASKED };
     const int n_ops = (int)(sizeof ops / sizeof ops[0]);
 
-    /* baseline: the operator's own VFO, in band, keys */
+    /* baseline: the operator's own VFO, in band, keys (voice: in 20 m's
+       phone segment, tx_guard_seg_why, #266) */
     start_on();
     CHECK(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.52), RADIO_FM, 0) == TXG_OK);
-    CHECK(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.100), RADIO_USB, 0) == TXG_OK);
+    CHECK(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.200), RADIO_USB, 0) == TXG_OK);
 
     /* a RECEIVE-ONLY code plug channel on a valid in-band frequency:
        every source refused TXG_CP_RX_ONLY, the operator's own included */
@@ -81,8 +82,8 @@ int main(void)
        band plan; at the channel's own tx_hz it keys */
     {
         struct tx_guard_cp_ch tx = { 0 };
-        tx.hz = MHZ(14.100);
-        tx.tx_hz = MHZ(14.100);
+        tx.hz = MHZ(14.200);
+        tx.tx_hz = MHZ(14.200);
         tx.mode = RADIO_USB;
         tx.rx_only = 0;
         tx.rule = TXG_CP_ALWAYS;
@@ -91,12 +92,12 @@ int main(void)
         start_on();
         on_channel(&tx);
         /* on the channel's tx frequency: keys */
-        CHECK(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.100), RADIO_USB, 0) == TXG_OK);
+        CHECK(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.200), RADIO_USB, 0) == TXG_OK);
         /* SPLIT/dTX moved the transmit frequency up 100 kHz, still in the
            20 m band: refused because it is not the channel's */
-        CHECK(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.200), RADIO_USB, 0) == TXG_CP_NOT);
+        CHECK(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.300), RADIO_USB, 0) == TXG_CP_NOT);
         /* a different mode than the channel's: also TXG_CP_NOT */
-        CHECK(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.100), RADIO_LSB, 0) == TXG_CP_NOT);
+        CHECK(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.200), RADIO_LSB, 0) == TXG_CP_NOT);
     }
 
     /* while a channel pick is being carried out (cp_pick, not yet tuned):

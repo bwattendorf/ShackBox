@@ -141,7 +141,9 @@ static void refusal(void)
                                 TXG_SRC_WEB, TXG_SRC_RTTY, TXG_SRC_PSK, TXG_SRC_HELL,
                                 TXG_SRC_TBEACON, TXG_SRC_FT4, TXG_SRC_SSTV, TXG_SRC_JT65, TXG_SRC_OLIVIA,
                                 TXG_SRC_DVMEM, TXG_SRC_DVREPLY, TXG_SRC_FELD, TXG_SRC_DTMF, TXG_SRC_VMEM, TXG_SRC_ARDOP };
-    uint32_t hz = MHZ(14.200);
+    /* 160 m: the US plan has voice, pictures and data alike there, so
+       every source may key in SSB (tx_guard_seg_why, #266) */
+    uint32_t hz = MHZ(1.900);
 
     for (int how = SSBRX_DSB; how <= SSBRX_ISB; how++) {
         for (unsigned i = 0; i < sizeof srcs / sizeof srcs[0]; i++)
@@ -291,10 +293,17 @@ static void dsb_edges(void)
     ssb_rx_init();
     tx_guard_set_enabled(1);
     tx_guard_set_ptt_lock(0);
-    /* SSB on 2 m and 6 m: USB from the bottom edge, LSB up to the top */
-    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(144.0010), RADIO_USB, 0), TXG_OK);
+    /* SSB on 2 m and 6 m: USB from the bottom edge, LSB up to the top.
+       That is the band plan's answer (tx_guard_freq). Under 144.1 and
+       50.1 MHz the US plan has CW alone (tx_guard_seg_why, #266), so the
+       microphone's own key-up at a bottom edge is asked on 70 cm
+       (430-450 MHz) */
+    CHECK_EQ(tx_guard_freq(MHZ(144.0010), RADIO_USB, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(144.0010), RADIO_USB, 0), TXG_SEG_CW);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(430.0010), RADIO_USB, 0), TXG_OK);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(147.9990), RADIO_LSB, 0), TXG_OK);
-    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(50.0010), RADIO_USB, 0), TXG_OK);
+    CHECK_EQ(tx_guard_freq(MHZ(50.0010), RADIO_USB, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(50.0010), RADIO_USB, 0), TXG_SEG_CW);
     CHECK_EQ(ssb_rx_set(SSBRX_DSB, -1, 1), 0);
     for (int m = RADIO_LSB; m <= RADIO_USB; m++) {
         CHECK_EQ(tx_guard_emission(m, 0, MHZ(144.2), &lo, &hi), 0);
@@ -306,13 +315,18 @@ static void dsb_edges(void)
         /* 2 m: within 3 kHz of either edge refused, from 3 kHz allowed */
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(144.0010), m, 0), TXG_OUT_OF_BAND);
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 144002999u, m, 0), TXG_OUT_OF_BAND);
-        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 144003000u, m, 0), TXG_OK);
+        CHECK_EQ(tx_guard_freq(144003000u, m, 0), TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 144003000u, m, 0), TXG_SEG_CW);    /* in the band; CW alone there */
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(430.0010), m, 0), TXG_OUT_OF_BAND);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 430002999u, m, 0), TXG_OUT_OF_BAND);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 430003000u, m, 0), TXG_OK);
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 147997000u, m, 0), TXG_OK);
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 147997001u, m, 0), TXG_OUT_OF_BAND);
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(147.9990), m, 0), TXG_OUT_OF_BAND);
         /* 6 m and 20 m the same */
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(50.0010), m, 0), TXG_OUT_OF_BAND);
-        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(50.0030), m, 0), TXG_OK);
+        CHECK_EQ(tx_guard_freq(MHZ(50.0030), m, 0), TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(50.0030), m, 0), TXG_SEG_CW);
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.0029), m, 0), TXG_OUT_OF_BAND);
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.3471), m, 0), TXG_OUT_OF_BAND);
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.3470), m, 0), TXG_OK);
@@ -322,7 +336,8 @@ static void dsb_edges(void)
     }
     /* back to SSB: one side again on V/UHF */
     CHECK_EQ(ssb_rx_set(SSBRX_SSB, -1, 1), 0);
-    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(144.0010), RADIO_USB, 0), TXG_OK);
+    CHECK_EQ(tx_guard_freq(MHZ(144.0010), RADIO_USB, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(430.0010), RADIO_USB, 0), TXG_OK);
     CHECK_EQ(tx_guard_emission(RADIO_USB, 0, MHZ(144.2), &lo, &hi), 0);
     CHECK_EQ(lo, 0);
     /* DSB chosen without our SHARC program is refused, so it never counts */

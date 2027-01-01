@@ -16,10 +16,11 @@
  *
  * The band plan is a programmer's reading of 47 CFR 97.301 and 97.303
  * (eCFR, 2026-12-01; shackbox-modes docs/PART97.md), NOT legal advice and
- * not checked by anyone licensed to give it. It knows nothing of the
- * operator's licence class or of the band segments by emission
- * (97.305): it only keeps the whole emission inside a US amateur
- * allocation the IC-705 can transmit on. Japan's, the UK's, Europe's
+ * not checked by anyone licensed to give it. It keeps the whole emission
+ * inside a US amateur allocation the IC-705 can transmit on; then, in the
+ * US plan only, inside the operator's licence class if one is set
+ * (tx_guard_set_class) and inside a segment where 97.305(c) allows what
+ * is sent: voice, pictures, data (tx_guard_seg_why). Japan's, the UK's, Europe's
  * common and the narrowest plan (tx_guard_set_region, the radio's own
  * code: tx_guard_set_radio_plan) do the same with theirs (below); each is
  * also held inside the stock IC-705's own plan for that region. */
@@ -73,6 +74,10 @@ enum tx_guard_why {
     TXG_SAT,                            /* the SAT page open, and its uplink not on or not cleared: tx_guard_sat */
     TXG_SAT_OUT,                        /* ... outside the satellite's uplink */
     TXG_CLASS,                          /* the US plan: not one of the licence class set: tx_guard_set_class */
+    TXG_SEG_VOICE,                      /* the US plan: voice where 97.305(c) has no phone: tx_guard_seg_why */
+    TXG_SEG_IMAGE,                      /* ... a picture (SSTV) where it has no image */
+    TXG_SEG_DATA,                       /* ... RTTY or data where it has neither */
+    TXG_SEG_CW,                         /* ... anything but CW where it has CW alone (50.0-50.1, 144.0-144.1 MHz) */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -434,6 +439,78 @@ int tx_guard_band_of(uint32_t lo, uint32_t hi);
  * TXG_OUT_OF_BAND or TXG_NO_MODE */
 int tx_guard_freq(uint32_t hz, int mode, int digital);
 
+/* -- the US plan's segments by emission (47 CFR 97.305(c); issue #266).
+ * CW may be sent wherever the operator may transmit (97.305(a)); voice
+ * (phone), pictures (image) and RTTY and data only where 97.305(c) names
+ * them. So with the US plan, a key-up is refused unless its whole emission
+ * (tx_guard_emission: the width the band check counts, on HF both sides of
+ * the carrier until TX_GUARD_HF_SIDEBAND_CHECKED) lies inside ONE segment
+ * that allows what is sent:
+ *   TXG_SEG_VOICE  voice in a segment for RTTY and data ("voice is not
+ *                  allowed here: CW or data only"), or across its edge
+ *   TXG_SEG_IMAGE  a picture there
+ *   TXG_SEG_DATA   RTTY or data in a segment for phone and image, or across
+ *                  its edge
+ *   TXG_SEG_CW     anything but CW in 50.0-50.1 or 144.0-144.1 MHz, or
+ *                  across 50.1 or 144.1
+ * The segments (tx_guard.c us_segs) are a programmer's reading of
+ * 97.305(c) with 97.301(a)-(e), 97.307(f) and the emission types of
+ * 97.3(c), read on ecfr.gov 2027-01-01 (the eCFR's text up to date as of
+ * 2026-12-30; 97.305 last amended 2026-01-14, 91 FR 1431). Not legal
+ * advice. 160 m to 70 cm; 630 m and anything the table does not hold are
+ * not judged (the band plan alone, as before).
+ *
+ * What is sent is taken from who keys (@src) and how (@mode, @digital),
+ * never from the sideband (FT8 is sent in USB):
+ *   CW      every keying in CW and CW-R, whoever keys: the KEY jack, the
+ *           keyer's memories, the sweep, the tuner's carrier. Never refused
+ *           here.
+ *   voice   the hand microphone's PTT, a Bluetooth headset's, VOX, the web
+ *           page's PTT (it sends the radio's microphone), voice memory
+ *           SEND, DTMF (tones with speech, 97.3(c)(5)), the digital voice
+ *           modes and FreeDV by those, D-STAR's DV memory and automatic
+ *           reply, the hotspot
+ *   image   SSTV
+ *   data    FT8, FT4, JT65, WSPR, JS8, RTTY's TX line, PSK, Olivia, ARDOP,
+ *           XARA, APRS (the beacons, the digipeater), the packet link and
+ *           BBS; and every keying in RTTY mode (its mark)
+ *   data or image, either  FSK Hell and Feld Hell (facsimile; 500 Hz or
+ *           less is also data below 30 MHz, 97.3(c)(2)(iii)): allowed where
+ *           either is
+ *   voice, image or data  a D-STAR picture (voice may go with it)
+ * NOT JUDGED, because what goes out cannot be known here (left to the band
+ * plan and the class, as before):
+ *   - the hand microphone's PTT while SET > Function > MOD Input is USB (in
+ *     SSB, AM and FM it sends the PC's sound: speech, or a data program
+ *     such as WSJT-X), the PC's PTT by CI-V with it;
+ *   - PC TX (TXG_SRC_USBAUDIO), by its key or by CAT;
+ *   - the USB console's "tx on" (TXG_SRC_ASKED: the bench's);
+ *   - an operator's PTT while the digital modes' modulator has the
+ *     transmitter (@digital), TXG_SRC_AUTO and any source not listed.
+ * Also not judged: anything with a transverter on (the band on the air is
+ * not known here), and any plan but the US one (a J radio too): 97.305 is
+ * US law.
+ *
+ * With a licence class set, tx_guard_freq's class check comes first (a
+ * General's voice at 14.200 MHz: TXG_CLASS; at 14.100: TXG_SEG_VOICE; from
+ * 14.225: allowed). The Technician's J3E-only rule for 28.3-28.5 MHz
+ * (97.307(f)(10)) is the class check's, as it was.
+ *
+ * It ONLY REFUSES: key_why asks it after tx_guard_freq said yes, and
+ * nothing it answers lets a key-up through (tests/test_tx_seg.c sweeps it
+ * against the rule as it was). Looked at only, no state: any task.
+ * TXG_OK, or one of the four. */
+int tx_guard_seg_why(int src, uint32_t hz, int mode, int digital);
+/* 40 m, 7.075-7.100 MHz: phone and image are for stations west of 130
+ * degrees West or south of 20 degrees North only (97.305(c), 97.307(f)(11):
+ * Alaska, Hawaii, the Pacific and Caribbean insular areas). The radio does
+ * not know where it is, so voice and pictures are refused there unless
+ * this is 1 (an operator known to be there); RTTY and data are allowed
+ * either way. As TX_GUARD_70CM_FROM_420 for Line A. */
+#ifndef TX_GUARD_40M_PHONE_7075
+#define TX_GUARD_40M_PHONE_7075 0
+#endif
+
 /* -- automatic control of a digital station (47 CFR 97.221; Bruce,
  * 2026-12-18): where a station sending RTTY or data may answer by itself
  * (the packet BBS, app/pkt_link.h). 97.221(b) allows it "on the 6 m or
@@ -789,8 +866,8 @@ int tx_guard_test_fpga_state(void);     /* TXG_FPGA_* */
  * (tx_guard_emission), so a carrier within 3 kHz of a band edge is
  * refused; and the data modes (@digital) are refused in LSB and USB,
  * TXG_DSB_DATA (voice only: FT8, WSPR and the rest go in SSB), after
- * TXG_RX_ONLY and before the latches. No phone-segment rule: tx_guard
- * keeps the whole emission inside the band, as for SSB and AM.
+ * TXG_RX_ONLY and before the latches. DSB is voice: in the US plan its
+ * whole emission, both sidebands, inside a phone segment (tx_guard_seg_why).
  *   tx_guard_set_dsb      ssb_rx.c only: 1 before DSB is chosen, 0 after
  *                         SSB or ISB is. 0 at power-on and tx_guard_init
  *   tx_guard_dsb          it is set

@@ -76,6 +76,7 @@ int play_ahead_ms(void)
 #include "../app/gen_tx.c"
 
 #define HZ_14 14095600u
+#define HZ_FDV 14236000u                /* FreeDV is voice: in 20 m's phone segment (tx_guard_seg_why, #266) */
 
 /* ---- the modes the tests use */
 static int f_starts, f_stops, f_left;
@@ -224,22 +225,22 @@ static void locks(void)
     CHECK(host_same(gen_tx_kind_name(GEN_TX_FDV), "freedv"));
     CHECK_EQ(gen_tx_locked(GEN_TX_FDV), 1);
     CHECK_EQ(tx_guard_fdv_locked(), 1);
-    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, HZ_14, RADIO_FDV, 0), TXG_LOCKED);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, HZ_FDV, RADIO_FDV, 0), TXG_LOCKED);
     CHECK_EQ(gen_tx_unlock(GEN_TX_FDV, 1, 0), -1);      /* not from Wi-Fi or Bluetooth */
     CHECK_EQ(gen_tx_locked(GEN_TX_FDV), 1);
     CHECK_EQ(tx_guard_fdv_locked(), 1);
     CHECK_EQ(gen_tx_unlock(GEN_TX_FDV, 1, 1), 0);
     CHECK_EQ(gen_tx_locked(GEN_TX_FDV), 0);
     CHECK_EQ(tx_guard_fdv_locked(), 0);
-    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, HZ_14, RADIO_FDV, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, HZ_FDV, RADIO_FDV, 0), TXG_OK);
     CHECK_EQ(gen_tx_locked(GEN_TX_WSPR), 1);            /* one mode at a time */
     CHECK_EQ(gen_tx_unlock(GEN_TX_FDV, 0, 0), 0);
     CHECK_EQ(gen_tx_locked(GEN_TX_FDV), 1);
     CHECK_EQ(tx_guard_fdv_locked(), 1);
-    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, HZ_14, RADIO_FDV, 0), TXG_LOCKED);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, HZ_FDV, RADIO_FDV, 0), TXG_LOCKED);
     CHECK_EQ(gen_tx_unlock(GEN_TX_FDV, 1, 1), 0);
     tx_guard_set_enabled(0);                            /* Transmit OFF still first */
-    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, HZ_14, RADIO_FDV, 0), TXG_TX_OFF);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, HZ_FDV, RADIO_FDV, 0), TXG_TX_OFF);
 }
 
 /* Arming: Transmit OFF first, then the lock, then a touch on the panel
@@ -315,6 +316,9 @@ static void refusals(void)
     CHECK_EQ(gen_tx_start(&fm, HZ_14, 99), TXG_NO_MODE);
     CHECK_EQ(gen_tx_start(&fm, 14400000u, RADIO_USB), TXG_OUT_OF_BAND);
     CHECK_EQ(gen_tx_start(&fm, 7000000u, RADIO_USB), TXG_OUT_OF_BAND);   /* both sidebands: 7 MHz - 3 kHz */
+    /* the US plan's segments (#266): WSPR is data, 14.200 MHz is for phone and image */
+    CHECK_EQ(gen_tx_start(&fm, 14200000u, RADIO_USB), TXG_SEG_DATA);
+    CHECK_EQ(gen_tx_start(&fm, 50050000u, RADIO_USB), TXG_SEG_CW);
     CHECK_EQ(asks, 0);
     CHECK_EQ(radio_tx_digital, 0);
     CHECK(gen_tx_now() == 0);
@@ -371,6 +375,9 @@ static void prechecks(void)
     CHECK_EQ(src_calls, 1);
     CHECK_EQ(audio_src, RADIO_TX_AUDIO_AUTO);   /* asked for nothing but AUTO */
     CHECK_EQ(gen_tx_check(&fm, HZ_14, RADIO_USB), TXG_OK);     /* FREQ: no sound needed */
+    CHECK_EQ(gen_tx_check(&fm, 14200000u, RADIO_USB), TXG_SEG_DATA);   /* data in 20 m's phone segment (#266) */
+    CHECK_EQ(gen_tx_check(&fm, 50050000u, RADIO_USB), TXG_SEG_CW);
+    CHECK_STR(gen_tx_why_text(TXG_SEG_DATA), "data is not allowed here: CW or voice only");
     CHECK_EQ(src_calls, 1);
     audio_enabled = 1;
     CHECK_EQ(gen_tx_check(&am, 14070000u, RADIO_USB), TXG_OK);

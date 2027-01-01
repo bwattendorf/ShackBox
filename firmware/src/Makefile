@@ -1957,6 +1957,11 @@ TESTS += tx_4m
 export TEST_SRC_tx_4m := -DTX_GUARD_4M_CHECKED=1
 # test_tx_630: 630 m transmit, off unless the setting is on (drivers/tx_guard.c, #included)
 TESTS += tx_630
+# test_tx_seg: the US plan's segments by emission, 47 CFR 97.305(c) (#266; drivers/tx_guard.c,
+# #included): with MOD Input (mod_in.c), without it, and with 40 m phone from 7.075 MHz
+TESTS += tx_seg tx_seg_nomod tx_seg_7075
+export TEST_SRC_tx_seg := drivers/mod_in.c
+export TEST_SRC_tx_seg_7075 := -DTX_GUARD_40M_PHONE_7075=1 drivers/mod_in.c
 TESTS += tx_bands tx_bands_420
 export TEST_SRC_tx_bands := drivers/tx_guard.c
 export TEST_SRC_tx_bands_420 := -DTX_GUARD_70CM_FROM_420=1 drivers/tx_guard.c

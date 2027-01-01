@@ -227,6 +227,8 @@ int gen_tx_check(const struct gen_tx_mode *m, uint32_t hz, int mode)
     if (mode < 0 || mode > 15 || !(m->modes & (1u << mode)))
         return TXG_NO_MODE;
     why = tx_guard_freq(hz, mode, m->carrier == GEN_TX_FREQ);
+    if (why == TXG_OK)                  /* the US plan: data, a picture or voice where it may go (tx_guard.h) */
+        why = tx_guard_seg_why(m->src, hz, mode, m->carrier == GEN_TX_FREQ);
     if (why != TXG_OK)
         return why;
     if (m->carrier == GEN_TX_FREQ ? !m->freq : m->carrier == GEN_TX_PC ? !m->live : !m->audio)
@@ -261,6 +263,8 @@ int gen_tx_start(const struct gen_tx_mode *m, uint32_t hz, int mode)
     if (mode < 0 || mode > 15 || !(m->modes & (1u << mode)))
         return TXG_NO_MODE;
     why = tx_guard_freq(hz, mode, m->carrier == GEN_TX_FREQ);
+    if (why == TXG_OK)                  /* the US plan: data, a picture or voice where it may go (tx_guard.h) */
+        why = tx_guard_seg_why(m->src, hz, mode, m->carrier == GEN_TX_FREQ);
     if (why != TXG_OK)
         return why;
     if (m->carrier == GEN_TX_FREQ ? !m->freq : m->carrier == GEN_TX_PC ? !m->live : !m->audio)

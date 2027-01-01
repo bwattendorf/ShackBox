@@ -470,6 +470,34 @@ def main():
        "key_why(): looks, changes nothing; the state first, then the place")
     ok(re.fullmatch(r"\{?\s*int state;\s*return key_why\(TXG_SRC_MIC, hz, mode, digital, id, &state\);\s*\}?", body(guard, "tx_guard_ptt_why").strip())
        is not None and len(re.findall(r"\bkey_why\(", guard)) == 3, "tx_guard_ptt_why(): the hand mic's key_why, nothing else")
+    # the US plan's segments by emission (tx_guard_seg_why, #266): key_why
+    # asks it only of a key-up the band plan and the class already allow, so
+    # it can only refuse; it looks and changes nothing; only a test can put
+    # it to sleep; gen_tx's pre-checks ask it the same way
+    seg = body(guard, "tx_guard_seg_why")
+    ok(re.search(r"why = tx_guard_freq\(hz, mode, digital\);\s*if \(why == TXG_OK\)\s*"
+                 r"why = tx_guard_seg_why\(src, hz, mode, digital\);", may_key) is not None
+       and len(re.findall(r"\btx_guard_seg_why\(", guard)) == 2,
+       "key_why(): the US plan's segments asked only of a key-up the band plan and the class allow")
+    ok(sorted(set(re.findall(r"\breturn ([^;]*);", seg)))
+       == ["TXG_OK", "cw ? TXG_SEG_CW : k == E_IMAGE ? TXG_SEG_IMAGE : k & E_VOICE ? TXG_SEG_VOICE : TXG_SEG_DATA"]
+       and 0 <= seg.find("region != TXG_REGION_US") < seg.find("tx_guard_emission(")
+       and not re.search(r"note_set|refused|take_touch|auto_|sweep_|\+\+|--|\b[a-z_]+(?:\.\w+)*\s*(?:=(?!=)|[-+&]=)", re.sub(
+           r"\b(?:unsigned k|elo|ehi|met)\s*=(?!=)|int met = 0, cw = 0|\bcw \|=|\bi = 0|\bi\+\+", "", seg)),
+       "tx_guard_seg_why(): the US plan only; TXG_OK or one of its four refusals; looks, changes nothing")
+    seg_users = sorted(p.relative_to(root).as_posix() for p in list(root.rglob("*.[ch]")) + list(root.rglob("*.mk"))
+                       + [root / "Makefile"] if p.is_file() and "TX_GUARD_SEG_TEST" in p.read_text(errors="replace"))
+    ok(re.search(r"#ifdef TX_GUARD_SEG_TEST\s*static int seg_asleep;\s*#else\s*#define seg_asleep 0\s*#endif", guard) is not None
+       and seg_users == ["drivers/tx_guard.c", "tests/test_tx_seg.c"] and not re.search(r"\bseg_asleep\s*=(?!=)", guard),
+       "tx_guard.c: the segments' rule asleep only in its own test (TX_GUARD_SEG_TEST): %s" % seg_users)
+    seg_gt = strip_comments((root / "app/gen_tx.c").read_text())
+    ok(len(re.findall(r"why = tx_guard_freq\(hz, mode, m->carrier == GEN_TX_FREQ\);\s*if \(why == TXG_OK\)\s*"
+                      r"why = tx_guard_seg_why\(m->src, hz, mode, m->carrier == GEN_TX_FREQ\);\s*"
+                      r"if \(why != TXG_OK\)\s*return why;", seg_gt)) == 2
+       and len(re.findall(r"\btx_guard_seg_why\(", seg_gt)) == 2,
+       "gen_tx_check(), gen_tx_start(): the segments asked for the mode's own source, after the band plan, a refusal returned")
+    seg_askers = sorted(p.relative_to(root).as_posix() for p, s in files.items() if re.search(r"\btx_guard_seg_why\(", s))
+    ok(seg_askers == ["app/gen_tx.c", "drivers/tx_guard.c"], "tx_guard_seg_why(): asked by key_why and gen_tx only: %s" % seg_askers)
     ok(re.search(r"int why\s*=\s*!tx_enabled\s*\?\s*TXG_TX_OFF", may_key) is not None,
        "tx_guard_may_key(): Transmit OFF before every other check, for every source")
     ok(re.search(r"tx_enabled\s*=\s*0\s*;", body(guard, "tx_guard_init")) is not None,
