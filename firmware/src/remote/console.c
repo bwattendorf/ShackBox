@@ -265,18 +265,44 @@ static const struct remote_command *find(const char *name)
 
 /* ------------------------------------------------- the common commands */
 
+/* @s whole, however long, in parts: say() keeps 159 characters of what
+ * it is handed, and a command's arguments and what it does run to some
+ * 400 ("tx", "bt") */
+static void say_whole(const char *s)
+{
+    char part[64];
+
+    while (*s) {
+        int n = 0;
+
+        while (*s && n < (int)sizeof part - 1)
+            part[n++] = *s++;
+        part[n] = 0;
+        say("%s", part);
+    }
+}
+
+/* "name args", whole (help showed its first 63 characters, and the usage
+ * line was cut at 159 with its newline: "tx"'s "region [..]" was in
+ * neither); returns its length */
+static int say_command(const struct remote_command *c)
+{
+    say("%s%s", c->name, c->args[0] ? " " : "");
+    say_whole(c->args);
+    return (int)strlen(c->name) + (c->args[0] ? 1 : 0) + (int)strlen(c->args);
+}
+
 static void help_line(const struct remote_command *c)
 {
-    char s[64];
-    int n = format(s, sizeof s, "%s%s%s", c->name, c->args[0] ? " " : "", c->args);
+    char pad[HELP_WIDTH + 1];
+    int n = say_command(c), k = 0;
 
-    if (n > (int)sizeof s - 1)          /* format() counts what did not fit */
-        n = sizeof s - 1;               /* ("ui"'s arguments): s[n] was past s */
-    while (n < HELP_WIDTH && n < (int)sizeof s - 1)
-        s[n++] = ' ';
-    s[n] = 0;
-    say("%s ", s);                      /* apart: say() keeps 159 characters, */
-    say("%s\n", c->what);               /* and a long line lost its newline */
+    for (; n < HELP_WIDTH; n++)         /* what it does: in a column, */
+        pad[k++] = ' ';                 /* after a short command */
+    pad[k] = 0;
+    say("%s ", pad);
+    say_whole(c->what);
+    say("\n");
 }
 
 static int cmd_help(int argc, char **argv)
@@ -444,8 +470,11 @@ static void run_line(char *s)
         say("unknown command: %s (try help)\n", argv[0]);
         return;
     }
-    if (argc - 1 < c->min_args || c->run(argc - 1, argv + 1) == CMD_USAGE)
-        say("usage: %s%s%s\n", c->name, c->args[0] ? " " : "", c->args);
+    if (argc - 1 < c->min_args || c->run(argc - 1, argv + 1) == CMD_USAGE) {
+        say("usage: ");
+        say_command(c);
+        say("\n");
+    }
 }
 
 /* ---------------------------------------------------------- the port */

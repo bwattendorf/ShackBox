@@ -332,5 +332,50 @@ int main(void)
         args_check("args a b c d e f\r", MAX_ARGS, words);     /* argv[argc] too */
         args_check("args a b c d e f g h\r", MAX_ARGS, words); /* the rest dropped */
     }
+
+    /* "help" and a "usage:" line show a command's arguments, and help what
+     * it does, whole and each on a line of its own: help showed the first
+     * 63 characters of "name args", and say() keeps 159 of a line, so
+     * "tx"'s "region [..]" was in neither, and a long row ran into the
+     * next without a line end */
+    {
+        const struct remote_command *rows[2] = { common, commands };
+        int n_rows[2] = { N_COMMON, 2 }, usages = 0, longest = 0;
+
+        host_reset(100000);
+        run("help\r");
+        for (int t = 0; t < 2; t++)
+            for (int i = 0; i < n_rows[t]; i++) {
+                const struct remote_command *c = &rows[t][i];
+                int n = format(want, sizeof want, "\r\n%s%s%s", c->name, c->args[0] ? " " : "", c->args);
+
+                while (n - 2 < HELP_WIDTH)                  /* the column, after a short one */
+                    want[n++] = ' ';
+                n += format(want + n, sizeof want - n, " %s\r\n", c->what);
+                CHECK(n < (int)sizeof want);
+                CHECK(got_has(want));
+                if (!got_has(want))
+                    printf("  help: the row of \"%s\" is not whole\n", c->name);
+                if (n > longest)
+                    longest = n;
+            }
+        CHECK(longest > 160 + 4);               /* a row longer than say() keeps was among them */
+        for (int i = 0; i < N_COMMON; i++) {
+            const struct remote_command *c = &common[i];
+            char line[16];
+
+            if (!c->min_args)
+                continue;                       /* with no words it would run */
+            format(line, sizeof line, "%s\r", c->name);
+            host_reset(100000);
+            run(line);
+            format(want, sizeof want, "\r\nusage: %s %s\r\nic705> ", c->name, c->args);
+            CHECK(got_has(want));
+            if (!got_has(want))
+                printf("  usage: the line of \"%s\" is not whole\n", c->name);
+            usages += strlen(want) > 160 + 9;   /* longer than say() keeps, the prompt not counted */
+        }
+        CHECK(usages > 0);
+    }
     return check_done("test_console");
 }
