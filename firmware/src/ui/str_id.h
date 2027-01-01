@@ -592,7 +592,6 @@ enum str_id {
     STR_RADIO_CENTER,
     STR_RADIO_NOT_YET,
     STR_RADIO_AUTO_TUNE,
-    STR_RADIO_XFC,
     STR_RADIO_VOX,
     STR_RADIO_VOX_ON,
     STR_RADIO_VOX_OFF,
@@ -977,7 +976,6 @@ enum str_id {
     STR_WLAN_FAILED,
     STR_WLAN_TURN_WLAN_ON_FIRST,
     STR_WLAN_CHOOSE_A_NETWORK_FIRST,
-    STR_WLAN_PASSWORD_EMPTY_AN_OPEN,
     STR_WLAN_NETWORK_NAME_SSID,
     STR_WLAN_PASSWORD_FOR,
     STR_WLAN_SHOW,
@@ -1434,7 +1432,6 @@ enum str_id {
     STR_DVM_ALL,
     STR_DVM_ANY,
     STR_DVM_USE_HEARD,
-    STR_DVM_TX_SENDS,
     STR_DVM_ID,
     STR_DVM_NOW_CALLS_PLAYED_HELD,
     STR_DVM_RECEIVING_NXDN96,
@@ -1610,7 +1607,6 @@ enum str_id {
     STR_CALL_NAME_MESSAGE,
     STR_CALL_TO,
     STR_CALL_LEN,
-    STR_CALL_DETAIL,
     STR_CALL_CLEAR,
     STR_CALL_NONE,
     STR_CALL_CLEAR_2,
@@ -2453,7 +2449,6 @@ enum str_id {
     STR_MPLAY_REPLAY_PLAYING,
     STR_PRESET_NOTE,
     STR_PRESET_TUNE_KEY,
-    STR_PRESET_RELOAD,
     STR_PRESET_PICK_FIRST,
     STR_PRESET_READING,
     STR_PRESET_FROM_FILE,
@@ -3340,7 +3335,6 @@ enum str_id {
     STR_SELCAL_COUNTS,
     STR_SELCAL_HEARD,
     STR_SELCAL_NONE,
-    STR_SELCAL_NO_FILE,
     STR_SELCAL_NOTE,
     STR_SELCAL_NO_AUDIO,
     STR_SELCAL_ALERT_FOR,
@@ -4410,7 +4404,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3073
+#define STR_N_BASE 3068
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5000,7 +4994,6 @@ enum str_id {
 #define STR_RADIO_CENTER_EN "CENTER"
 #define STR_RADIO_NOT_YET_EN "%s: not yet"
 #define STR_RADIO_AUTO_TUNE_EN "AUTO TUNE"
-#define STR_RADIO_XFC_EN "XFC"
 #define STR_RADIO_VOX_EN "VOX"
 #define STR_RADIO_VOX_ON_EN "VOX ON"
 #define STR_RADIO_VOX_OFF_EN "VOX OFF"
@@ -5385,7 +5378,6 @@ enum str_id {
 #define STR_WLAN_FAILED_EN "Failed"
 #define STR_WLAN_TURN_WLAN_ON_FIRST_EN "Turn WLAN ON first"
 #define STR_WLAN_CHOOSE_A_NETWORK_FIRST_EN "Choose a network first: SCAN"
-#define STR_WLAN_PASSWORD_EMPTY_AN_OPEN_EN "Password (empty: an open network)"
 #define STR_WLAN_NETWORK_NAME_SSID_EN "Network name (SSID)"
 #define STR_WLAN_PASSWORD_FOR_EN "Password for %s"
 #define STR_WLAN_SHOW_EN "SHOW"
@@ -5842,7 +5834,6 @@ enum str_id {
 #define STR_DVM_ALL_EN "ALL"
 #define STR_DVM_ANY_EN "ANY"
 #define STR_DVM_USE_HEARD_EN "USE HEARD"
-#define STR_DVM_TX_SENDS_EN "TX: %s (set in DV My Station)"
 #define STR_DVM_ID_EN "ID"
 #define STR_DVM_NOW_CALLS_PLAYED_HELD_EN "Now: %s; %lu calls played, %lu held back"
 #define STR_DVM_RECEIVING_NXDN96_EN "receiving NXDN96"
@@ -6018,7 +6009,6 @@ enum str_id {
 #define STR_CALL_NAME_MESSAGE_EN "NAME / MESSAGE"
 #define STR_CALL_TO_EN "TO"
 #define STR_CALL_LEN_EN "LEN"
-#define STR_CALL_DETAIL_EN "DETAIL"
 #define STR_CALL_CLEAR_EN "CLEAR"
 #define STR_CALL_NONE_EN "none"
 #define STR_CALL_CLEAR_2_EN "CLEAR?"
@@ -6861,7 +6851,6 @@ enum str_id {
 #define STR_MPLAY_REPLAY_PLAYING_EN "Instant replay is playing"
 #define STR_PRESET_NOTE_EN "A touch tunes the preset's frequency, mode and filter and opens its page. Presets never transmit."
 #define STR_PRESET_TUNE_KEY_EN "TUNE"
-#define STR_PRESET_RELOAD_EN "RELOAD"
 #define STR_PRESET_PICK_FIRST_EN "Pick a preset first"
 #define STR_PRESET_READING_EN "Reading %s ..."
 #define STR_PRESET_FROM_FILE_EN "%d presets from %s"
@@ -7748,7 +7737,6 @@ enum str_id {
 #define STR_SELCAL_COUNTS_EN "Pulses %lu   Codes %lu   Alerts %lu"
 #define STR_SELCAL_HEARD_EN "Heard"
 #define STR_SELCAL_NONE_EN "nothing heard yet"
-#define STR_SELCAL_NO_FILE_EN "no SELCAL.TXT (set the alert code there)"
 #define STR_SELCAL_NOTE_EN "RX only. Tune the aeronautical channel in AM or USB. Airband listening is restricted in some countries."
 #define STR_SELCAL_NO_AUDIO_EN "The decoder did not start (no audio). EXIT and tell us."
 #define STR_SELCAL_ALERT_FOR_EN "SELCAL for %s"
@@ -9402,7 +9390,6 @@ static const char *const lang_key_names[STR_N] = {
     "RADIO_CENTER",
     "RADIO_NOT_YET",
     "RADIO_AUTO_TUNE",
-    "RADIO_XFC",
     "RADIO_VOX",
     "RADIO_VOX_ON",
     "RADIO_VOX_OFF",
@@ -9787,7 +9774,6 @@ static const char *const lang_key_names[STR_N] = {
     "WLAN_FAILED",
     "WLAN_TURN_WLAN_ON_FIRST",
     "WLAN_CHOOSE_A_NETWORK_FIRST",
-    "WLAN_PASSWORD_EMPTY_AN_OPEN",
     "WLAN_NETWORK_NAME_SSID",
     "WLAN_PASSWORD_FOR",
     "WLAN_SHOW",
@@ -10244,7 +10230,6 @@ static const char *const lang_key_names[STR_N] = {
     "DVM_ALL",
     "DVM_ANY",
     "DVM_USE_HEARD",
-    "DVM_TX_SENDS",
     "DVM_ID",
     "DVM_NOW_CALLS_PLAYED_HELD",
     "DVM_RECEIVING_NXDN96",
@@ -10420,7 +10405,6 @@ static const char *const lang_key_names[STR_N] = {
     "CALL_NAME_MESSAGE",
     "CALL_TO",
     "CALL_LEN",
-    "CALL_DETAIL",
     "CALL_CLEAR",
     "CALL_NONE",
     "CALL_CLEAR_2",
@@ -11263,7 +11247,6 @@ static const char *const lang_key_names[STR_N] = {
     "MPLAY_REPLAY_PLAYING",
     "PRESET_NOTE",
     "PRESET_TUNE_KEY",
-    "PRESET_RELOAD",
     "PRESET_PICK_FIRST",
     "PRESET_READING",
     "PRESET_FROM_FILE",
@@ -12150,7 +12133,6 @@ static const char *const lang_key_names[STR_N] = {
     "SELCAL_COUNTS",
     "SELCAL_HEARD",
     "SELCAL_NONE",
-    "SELCAL_NO_FILE",
     "SELCAL_NOTE",
     "SELCAL_NO_AUDIO",
     "SELCAL_ALERT_FOR",
