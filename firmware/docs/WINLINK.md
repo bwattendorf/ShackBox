@@ -84,7 +84,8 @@ bearing; the lines above say where from and the list's age.
 
 EXIT goes a step back, as the page's return key does: the key's keyboard
 closed (what was typed is not kept), then SETUP back to the list, then out
-of the app.
+of the app. SETUP is also a row of SET > App Settings (docs/MENUS.md):
+opened from there, closing it goes back to that list.
 
 The list is kept on the card as `\SHACKBOX\CONFIG\WLGW.BIN` (the
 library's SBXWLGW1 format; Bruce, 2026-12-18: caching it is allowed). A

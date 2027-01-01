@@ -316,6 +316,19 @@ const char *wlgw_ui_page_name(void)
     return u.built && u.view == V_SETUP ? "WLGW SETUP" : "WLGW";
 }
 
+void wlgw_ui_setup(void)
+{
+    if (!u.built || !u.open)            /* no memory for the list: the page says so */
+        return;
+    u.view = V_SETUP;
+    u.dirty = 1;
+}
+
+int wlgw_ui_in_setup(void)
+{
+    return u.built && u.view == V_SETUP;
+}
+
 static void on_return(lv_event_t *e)
 {
     (void)e;

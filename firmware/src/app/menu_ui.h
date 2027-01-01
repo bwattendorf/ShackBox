@@ -34,6 +34,12 @@ int menu_ui_is_open(void);
  * popups over the screen closed; nothing on it pressed. EXIT on it goes
  * where menu_nav.h's table says (menu_nav_back). */
 void menu_ui_ask(enum page p, int sub);
+/* back from a card app (main.c, at the start): the page its hand-over
+ * names (@page: where it was started from, app_tiles.h app_tile_back)
+ * opened as by menu_ui_ask, a folder on the tile page with the app's tile,
+ * a list (SET > App Settings) on the row that started app @file. Nothing
+ * for the radio's screen. */
+void menu_ui_back_from_app(int page, const char *file);
 /* the menu closed at the next update, back to the radio's screen (a
  * page's own key: PRESETS' preset that opens the radio's screen) */
 void menu_ui_close(void);

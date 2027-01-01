@@ -12,7 +12,8 @@ const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit) { ret
 
 int main(void)
 {
-    static const int froms[] = { -1, P_NONE, P_MENU, P_F_DV, P_F_DIGITAL, P_F_TOOLS, P_DVM, P_APPS, P_JS8, P_N, 999 };
+    static const int froms[] = { -1, P_NONE, P_MENU, P_F_DV, P_F_DIGITAL, P_F_TOOLS, P_DVM, P_APPSET, P_APPS, P_JS8, P_N,
+                                 999 };
     const struct app_tile *t;
     int n = 0, sub;
 
@@ -66,5 +67,31 @@ int main(void)
     CHECK_EQ(app_tile_back(-1, &sub), P_NONE);
     CHECK_EQ(app_tile_back(P_N, &sub), P_NONE);
     CHECK_EQ(app_tile_back(255, &sub), P_NONE);
+    /* SET > App Settings: an app started from its row there comes back to that list, on its row */
+    {
+        int rows = 0;
+
+        for (int r = 0; r < menu_nav_links(P_APPSET); r++) {
+            const struct app_tile *a = app_tile(menu_nav_link(P_APPSET, r));
+
+            if (!a)
+                continue;                       /* a page of ShackBox's own */
+            rows++;
+            CHECK_EQ(app_tile_back(app_tile_from(a->page, P_APPSET), &sub), P_APPSET);
+            CHECK_EQ(app_tile_back_row(P_APPSET, a->file), r);
+            CHECK_EQ(app_tile_back_row(P_SET, a->file), -1);            /* no row of SET's own */
+            CHECK_EQ(app_tile_back_row(menu_nav_back((enum page)a->page), a->file), -1);        /* a folder: tiles */
+        }
+        CHECK(rows >= 4);                       /* MORSE, MESHCORE, WL GW, DX CLUSTER */
+    }
+    CHECK(app_tile_back_row(P_APPSET, SDP_APP_DXC) > 0);
+    CHECK_EQ(app_tile_back_row(P_APPSET, SDP_APP_FREEDV), -1);  /* an app that is none of its rows */
+    CHECK_EQ(app_tile_back_row(P_APPSET, "MYAPP.BIN"), -1);     /* an app of no tile */
+    CHECK_EQ(app_tile_back_row(P_APPSET, 0), -1);
+    CHECK_EQ(app_tile_back_row(P_NONE, SDP_APP_DXC), -1);
+    CHECK_EQ(app_tile_back_row(-1, SDP_APP_DXC), -1);
+    CHECK_EQ(app_tile_back_row(P_N, SDP_APP_DXC), -1);
+    CHECK_EQ(app_tile_back_row(255, SDP_APP_DXC), -1);
+    CHECK_EQ(app_tile_back_row(P_DVM, SDP_APP_DPMR), -1);       /* DV MODES: a list, but not of links */
     return check_done("app_tiles");
 }

@@ -21,6 +21,15 @@ static int tiles_of(int item)
     return n;
 }
 
+/* the row of SET > App Settings that opens @p on @view, -1 none */
+static int app_set_row(enum page p, int view)
+{
+    for (int r = 0; r < menu_nav_links(P_APPSET); r++)
+        if (menu_nav_link(P_APPSET, r) == p && menu_nav_link_view(P_APPSET, r) == view)
+            return r;
+    return -1;
+}
+
 static int mode_row(enum page p)
 {
     for (int i = 0; i < MENU_MODES_N; i++)
@@ -239,8 +248,8 @@ static void dv_has_all_of_digital_voice(void)
     /* its settings: the folder's last tile of its first page, as SET is MENU's */
     CHECK_EQ(menu_tiles[TP_DV][MENU_TILES - 1], P_DVSETS);
     CHECK_EQ(menu_tiles[TP_CW][MENU_TILES - 1], P_KEYSET);
-    /* DV's SETTINGS: every DV settings page SET has, each a row, each back to it when opened there */
-    CHECK_EQ(menu_nav_links(P_DVSETS), 4);
+    /* DV's SETTINGS: every DV settings page SET has, each a row, each back to it when opened there ... */
+    CHECK_EQ(menu_nav_links(P_DVSETS), 7);
     {
         static const enum page rows[] = { P_DVSET, P_DVM, P_MYST, P_DVRPT };
 
@@ -248,10 +257,36 @@ static void dv_has_all_of_digital_voice(void)
             CHECK_EQ(menu_nav_link(P_DVSETS, r), rows[r]);
             CHECK(menu_nav_is_setting(rows[r]));
             CHECK(tr_id(menu_nav_link_name(P_DVSETS, r))[0] != 0);
+            CHECK_EQ(menu_nav_link_view(P_DVSETS, r), MENU_VIEW_NONE);
+            CHECK(menu_nav_link_text(P_DVSETS, r) == 0);
         }
     }
-    CHECK_EQ(menu_nav_link(P_DVSETS, 4), P_NONE);
+    /* ... then the setups of the folder's own pages: DV GW's, and NET VOICE's AllStar and EchoLink */
+    {
+        static const struct {
+            enum page page;
+            int view;
+            const char *text;
+        } rows[] = { { P_HOTSPOT, MENU_VIEW_SETUP, 0 }, { P_NETVOICE, MENU_VIEW_ALLSTAR, "AllStar" },
+                     { P_NETVOICE, MENU_VIEW_ECHOLINK, "EchoLink" } };
+
+        for (int r = 0; r < 3; r++) {
+            CHECK_EQ(menu_nav_link(P_DVSETS, 4 + r), rows[r].page);
+            CHECK_EQ(menu_nav_link_view(P_DVSETS, 4 + r), rows[r].view);
+            CHECK_EQ(menu_nav_back(rows[r].page), P_F_DV);      /* a page of this folder */
+            CHECK(app_set_row(rows[r].page, rows[r].view) >= 0);        /* SET has it too */
+            CHECK_EQ(menu_nav_link_name(P_DVSETS, 4 + r), 0);   /* no string of its own: */
+            if (rows[r].text)                                   /* a name the same in every language, */
+                CHECK_STR(menu_nav_link_text(P_DVSETS, 4 + r), rows[r].text);
+            else                                                /* or the page's, as on its tile */
+                CHECK(menu_nav_link_text(P_DVSETS, 4 + r) == 0);
+        }
+    }
+    CHECK_EQ(menu_nav_link(P_DVSETS, 7), P_NONE);
+    CHECK_EQ(menu_nav_link_view(P_DVSETS, 7), MENU_VIEW_NONE);
+    CHECK(menu_nav_link_text(P_DVSETS, 7) == 0);
     CHECK_EQ(menu_nav_link(P_DVSETS, -1), P_NONE);
+    CHECK_EQ(menu_nav_link_view(P_DVSETS, -1), MENU_VIEW_NONE);
     CHECK_EQ(menu_nav_links(P_FT8), 0);
     CHECK_EQ(menu_nav_link(P_FT8, 0), P_NONE);
     for (int g = 0; g < MENU_SET_N; g++) {              /* SET's rows are its groups */
@@ -290,9 +325,11 @@ static void settings_in_set(void)
         }
         if (!says || p == P_SET)
             continue;
-        if (p == P_DVSETS) {            /* the folder's own list of them */
+        if (p == P_DVSETS) {            /* the folder's own list of them: pages SET has, and setups App Settings has */
             for (int r = 0; r < menu_nav_links(P_DVSETS); r++)
-                CHECK(under_set(menu_nav_link(P_DVSETS, r)));
+                CHECK(menu_nav_link_view(P_DVSETS, r) != MENU_VIEW_NONE
+                      ? app_set_row(menu_nav_link(P_DVSETS, r), menu_nav_link_view(P_DVSETS, r)) >= 0
+                      : under_set(menu_nav_link(P_DVSETS, r)));
             continue;
         }
         CHECK(menu_nav_is_setting((enum page)p));
@@ -306,6 +343,88 @@ static void settings_in_set(void)
     CHECK_STR(tr_id(menu_set_groups[SET_KEYSET]), "Keyer Set");
     CHECK(!menu_nav_is_setting(P_FT8) && !menu_nav_is_setting(P_MENU) && !menu_nav_is_setting(P_SET) &&
           !menu_nav_is_setting(P_F_DV) && !menu_nav_is_setting(P_DVSETS) && !menu_nav_is_setting(P_NONE));
+}
+
+/* SET > App Settings: the settings that are a view of a page or of an app
+ * (DV GW's SETUP, an app's SETUP), a row each, so that SET has every
+ * setting (Bruce, 2027-01-01). A row opens the page on those settings;
+ * the page's home stays its folder. */
+static void app_settings_in_set(void)
+{
+    int n = menu_nav_links(P_APPSET);
+
+    CHECK_EQ(menu_nav_set_page(SET_APPSET), P_APPSET);
+    CHECK_STR(tr_id(menu_set_groups[SET_APPSET]), "App Settings");
+    CHECK_EQ(SET_APPSET, SET_KEYSET + 1);               /* after the last page of settings, before the wizard */
+    CHECK_STR(menu_nav_name(P_APPSET), "APP SETTINGS");
+    CHECK_EQ(menu_nav_back(P_APPSET), P_SET);
+    CHECK_EQ(menu_nav_back_row(P_APPSET), SET_APPSET);
+    CHECK(menu_nav_is_setting(P_APPSET));
+    CHECK_EQ(tiles_of(P_APPSET), 0);                    /* SET's row alone: not a tile too */
+    CHECK_EQ(n, 8);
+    {
+        static const struct {
+            enum page page;
+            int view;
+        } rows[] = { { P_HOTSPOT, MENU_VIEW_SETUP }, { P_NETVOICE, MENU_VIEW_ALLSTAR },
+                     { P_NETVOICE, MENU_VIEW_ECHOLINK }, { P_MORSE, MENU_VIEW_SETUP }, { P_BBS, MENU_VIEW_SETUP },
+                     { P_MESH, MENU_VIEW_SETUP }, { P_WLGW, MENU_VIEW_SETUP }, { P_DXC, MENU_VIEW_SETUP } };
+
+        for (int r = 0; r < 8 && r < n; r++) {
+            CHECK_EQ(menu_nav_link(P_APPSET, r), rows[r].page);
+            CHECK_EQ(menu_nav_link_view(P_APPSET, r), rows[r].view);
+        }
+    }
+    for (int r = 0; r < n; r++) {
+        enum page p = menu_nav_link(P_APPSET, r);
+        int view = menu_nav_link_view(P_APPSET, r);
+
+        CHECK(p != P_NONE && view != MENU_VIEW_NONE);   /* a page, on its settings */
+        CHECK_EQ(tiles_of(p), 1);                       /* a page with a tile: */
+        CHECK(menu_nav_folder(menu_nav_back(p)) != 0);  /* its home is still its folder, */
+        CHECK(!menu_nav_is_setting(p));                 /* it is no page of SET's, */
+        CHECK_EQ(menu_nav_back_row(p), -1);             /* and not knowing better, EXIT goes to its tile */
+        CHECK_EQ(app_set_row(p, view), r);              /* once in the list */
+        CHECK_EQ(menu_nav_link_name(P_APPSET, r), 0);   /* named as its tile, or by a name of its own */
+        if (menu_nav_setups(p) > 1)                     /* two settings of one page: each its own name */
+            CHECK(menu_nav_link_text(P_APPSET, r) != 0 && menu_nav_link_text(P_APPSET, r)[0] != 0);
+    }
+    /* a page's settings counted, and listed in the list's order */
+    CHECK_EQ(menu_nav_setups(P_HOTSPOT), 1);
+    CHECK_EQ(menu_nav_setup_view(P_HOTSPOT, 0), MENU_VIEW_SETUP);
+    CHECK_EQ(menu_nav_setup_view(P_HOTSPOT, 1), MENU_VIEW_NONE);
+    CHECK_EQ(menu_nav_setups(P_NETVOICE), 2);
+    CHECK_EQ(menu_nav_setup_view(P_NETVOICE, 0), MENU_VIEW_ALLSTAR);
+    CHECK_EQ(menu_nav_setup_view(P_NETVOICE, 1), MENU_VIEW_ECHOLINK);
+    CHECK_EQ(menu_nav_setup_view(P_NETVOICE, 2), MENU_VIEW_NONE);
+    CHECK_EQ(menu_nav_setup_view(P_NETVOICE, -1), MENU_VIEW_NONE);
+    CHECK_EQ(menu_nav_setups(P_FT8), 0);
+    CHECK_EQ(menu_nav_setup_view(P_FT8, 0), MENU_VIEW_NONE);
+    CHECK_EQ(menu_nav_setups(P_APRS), 0);               /* its TX+ box arms, it keeps nothing */
+    CHECK_EQ(menu_nav_setups(P_NONE), 0);
+    CHECK_EQ(menu_nav_setups(P_SET), 0);
+    {
+        int all = 0;
+
+        for (int p = P_NONE + 1; p < P_N; p++)
+            all += menu_nav_setups((enum page)p);
+        CHECK_EQ(all, n);                               /* every row is some page's */
+    }
+    /* outside the list: nothing */
+    CHECK_EQ(menu_nav_link(P_APPSET, n), P_NONE);
+    CHECK_EQ(menu_nav_link(P_APPSET, -1), P_NONE);
+    CHECK_EQ(menu_nav_link_view(P_APPSET, n), MENU_VIEW_NONE);
+    CHECK_EQ(menu_nav_link_view(P_APPSET, -1), MENU_VIEW_NONE);
+    CHECK(menu_nav_link_text(P_APPSET, n) == 0 && menu_nav_link_text(P_APPSET, -1) == 0);
+    CHECK_EQ(menu_nav_link_name(P_APPSET, n), 0);
+    /* SET's own rows open their pages as they are, under their own names */
+    for (int g = 0; g < MENU_SET_N; g++) {
+        CHECK_EQ(menu_nav_link_view(P_SET, g), MENU_VIEW_NONE);
+        CHECK(menu_nav_link_text(P_SET, g) == 0);
+        CHECK(menu_nav_link_name(P_SET, g) != 0);
+    }
+    CHECK_EQ(menu_nav_link_view(P_FT8, 0), MENU_VIEW_NONE);     /* no list at all */
+    CHECK(menu_nav_link_text(P_FT8, 0) == 0);
 }
 
 /* back on a list, the row the page was opened from is picked (SET's
@@ -323,9 +442,9 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_VOICE), SET_VOICE);
     CHECK_EQ(SET_KEYSET, SET_VOICE + 1);               /* SET > Keyer Set, after Voice Modes */
     CHECK_EQ(menu_nav_back_row(P_KEYSET), SET_KEYSET);
-    /* SET > Setup Wizard, after it (setup_ui.h) */
+    /* SET > Setup Wizard, after it and App Settings (setup_ui.h) */
     CHECK_EQ(menu_nav_set_page(SET_SETUP), P_SETUP);
-    CHECK_EQ(SET_KEYSET, SET_SETUP - 1);
+    CHECK_EQ(SET_APPSET, SET_SETUP - 1);
     /* SET > Online Update, after the wizard (upd_ui.h) */
     CHECK_EQ(menu_nav_set_page(SET_UPDATE), P_UPDATE);
     CHECK_EQ(SET_UPDATE, MENU_SET_N - 2);
@@ -444,6 +563,37 @@ static void back_where_you_came_from(void)
     menu_hist_open(&h, &from, P_FREEDV);
     CHECK_EQ(exit_from(&h, P_FREEDV, &to), P_F_DV);
     CHECK_EQ(to.sub, 1);
+    /* an app's settings from SET (MENU > SET > App Settings > DV GW): back to App Settings on its row,
+     * then SET on its own; the same settings from the DV folder's list: back there, not to SET */
+    menu_hist_clear(&h);
+    from = at_of(P_NONE, 0, 0, 0);
+    menu_hist_open(&h, &from, P_MENU);
+    from = at_of(P_MENU, 0, 0, 0);
+    menu_hist_open(&h, &from, P_SET);
+    from = at_of(P_SET, 0, SET_APPSET, 16);
+    menu_hist_open(&h, &from, P_APPSET);
+    from = at_of(P_APPSET, 0, 2, 0);
+    menu_hist_open(&h, &from, P_NETVOICE);
+    CHECK_EQ(exit_from(&h, P_NETVOICE, &to), P_APPSET);
+    CHECK_EQ(to.sel, 2);
+    CHECK_EQ(exit_from(&h, P_APPSET, &to), P_SET);
+    CHECK_EQ(to.sel, SET_APPSET);
+    CHECK_EQ(to.top, 16);
+    CHECK_EQ(exit_from(&h, P_SET, &to), P_MENU);
+    from = at_of(P_MENU, 0, 0, 0);
+    menu_hist_open(&h, &from, P_F_DV);
+    from = at_of(P_F_DV, 0, 0, 0);
+    menu_hist_open(&h, &from, P_DVSETS);
+    from = at_of(P_DVSETS, 0, 4, 4);
+    menu_hist_open(&h, &from, P_HOTSPOT);
+    CHECK_EQ(exit_from(&h, P_HOTSPOT, &to), P_DVSETS);
+    CHECK_EQ(to.sel, 4);
+    CHECK_EQ(to.top, 4);
+    CHECK_EQ(exit_from(&h, P_DVSETS, &to), P_F_DV);
+    /* and from its tile: the folder */
+    from = at_of(P_F_DV, 0, 0, 0);
+    menu_hist_open(&h, &from, P_HOTSPOT);
+    CHECK_EQ(exit_from(&h, P_HOTSPOT, &to), P_F_DV);
     /* opened from the radio's screen (the SCAN key): back to the radio's screen, not to MENU */
     menu_hist_clear(&h);
     from = at_of(P_NONE, 0, 0, 0);
@@ -845,6 +995,7 @@ int main(void)
     folders_and_nothing_twice();
     dv_has_all_of_digital_voice();
     settings_in_set();
+    app_settings_in_set();
     back_on_its_row();
     back_where_you_came_from();
     exit_always_ends();

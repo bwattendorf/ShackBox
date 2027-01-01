@@ -22,5 +22,6 @@ void bbs_ui_update(void);               /* often, while the page is open */
 void bbs_ui_closed(void);               /* the page's @root deleted (the monitor goes on) */
 void bbs_ui_dial(int steps);            /* MULTI turned */
 void bbs_ui_push(void);                 /* MULTI pushed: the message picked opened */
+void bbs_ui_setup(void);                /* the page, just built, on its SET view (SET > App Settings) */
 
 #endif

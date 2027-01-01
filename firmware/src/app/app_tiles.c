@@ -86,6 +86,18 @@ int app_tile_from(int page, int from)
     return from;                        /* a list's row (DV MODES' dPMR), a tile moved to another page */
 }
 
+int app_tile_back_row(int page, const char *file)
+{
+    const struct app_tile *t = app_tile_at(app_tile_of(file));
+
+    if (!t || page <= P_NONE || page >= P_N)
+        return -1;
+    for (int r = 0; r < menu_nav_links((enum page)page); r++)
+        if ((int)menu_nav_link((enum page)page, r) == t->page)
+            return r;
+    return -1;
+}
+
 int app_tile_back(int page, int *sub)
 {
     enum page back;

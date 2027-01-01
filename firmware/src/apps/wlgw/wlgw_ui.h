@@ -17,5 +17,7 @@ void wlgw_ui_update(void);
 void wlgw_ui_closed(void);
 int wlgw_ui_back(void);                 /* EXIT: 1 if the key's keyboard or the SETUP view closed first */
 const char *wlgw_ui_page_name(void);    /* "WLGW" / "WLGW SETUP" for the self-test (app_def.page_name) */
+void wlgw_ui_setup(void);               /* the page on its SETUP view (kit_page.h setup) */
+int wlgw_ui_in_setup(void);             /* 1 while it is shown */
 
 #endif

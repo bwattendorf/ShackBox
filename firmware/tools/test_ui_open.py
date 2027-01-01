@@ -19,7 +19,10 @@ key or a touch on a page, or change a setting:
     page with want_top(), which only notes the page and that it was
     opened from nowhere (EXIT on it goes where menu_nav.c's table says):
     the same as a touch on its tile, nothing pressed on it;
-  - menu_ui_update takes the page asked to open_asked only.
+  - menu_ui_update takes the page asked to open_asked only;
+  - menu_ui_back_from_app (the radio starting again after a card app:
+    main.c) looks up the page the app was started from and asks for it the
+    same way, through menu_ui_ask; the list's row it notes is only picked.
 
 Prints "test_ui_open: N checks, M failed" as the C tests do (src/Makefile).
 """
@@ -108,6 +111,9 @@ def main():
     word = r"\basked\b"
     check(len(re.findall(word, nocomment(menu_ui))) == len(re.findall(word, nocomment((ask or "") + upd))) + 1,
           "asked is read and written in menu_ui_ask and menu_ui_update only")
+    # back from a card app: the page looked up, and asked for as `ui open` asks
+    only(body(menu_ui, "menu_ui_back_from_app"), {"app_tile_back", "app_tile_back_row", "menu_ui_ask"},
+         "menu_ui_back_from_app")
 
     # the setup wizard at a power-up (app/setup_ui.c setup_ui_poll): it only
     # asks for its page, as `ui open` does (menu_ui_ask(P_SETUP, 0)), after

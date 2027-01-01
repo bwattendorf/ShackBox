@@ -40,6 +40,16 @@ struct kit_page {
      * usual frequency, and a touch on the frequency (the title bar's left,
      * where the page writes it) lists them (kit_tune.h); 0 none of it */
     const struct kit_tune *tune;
+    /* The page's settings, when they are a view of its own (a SETUP key):
+     * ShackBox lists them in SET > App Settings and starts the app on them
+     * (the launch argument "view=setup", kit_launch.h). setup() shows them,
+     * on the page just built; in_setup() says 1 while they are shown, and
+     * when they close the app goes back to ShackBox, where it was started
+     * from, as a page of ShackBox opened on its settings does. in_setup 0:
+     * the settings are one of the page's views (a tab) and the app stays
+     * until EXIT. setup 0: the app has none, and opens as ever. */
+    void (*setup)(void);
+    int (*in_setup)(void);
 };
 
 /* the kit's part of it, for app_def.shell (app_kit.h) */

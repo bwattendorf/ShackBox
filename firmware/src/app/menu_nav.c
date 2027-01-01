@@ -16,6 +16,7 @@ const uint16_t menu_set_groups[MENU_SET_N] = {
     STR_NAV_SET_DV_MY_STATION,
     STR_NAV_SET_VOICE_MODES,                      /* not stock's: SSB / AM / FM's AGC, filters, NB/NR kept (P_VOICE) */
     STR_NAV_SET_KEYER_SET,                        /* not stock's place: CW's keyer (P_KEYSET; stock has it in MENU in CW) */
+    STR_NAV_SET_APP_SETTINGS,                     /* not stock's: the pages' and apps' own setup views (P_APPSET) */
     STR_NAV_SET_SETUP_WIZARD,                     /* not stock's: the first-run setup wizard again (P_SETUP) */
     STR_NAV_SET_ONLINE_UPDATE,                    /* not stock's: ShackBox's update over Wi-Fi (P_UPDATE) */
     STR_NAV_SET_SYSTEM_CHECK,                     /* not stock's: the radio's parts, a line each (P_SYSCHK) */
@@ -178,7 +179,7 @@ static const enum page set_opens[MENU_SET_N] = {
     [SET_DVRPT] = P_DVRPT, [SET_LOG] = P_LOG, [SET_CONN] = P_CONN, [SET_DISP] = P_DISP,
     [SET_TIME] = P_TIME, [SET_BT] = P_BT, [SET_WLAN] = P_WLAN, [SET_SD] = P_SD, [SET_OTHERS] = P_OTHERS,
     [SET_BATT] = P_BATT, [SET_DVM] = P_DVM, [SET_MYST] = P_MYST, [SET_VOICE] = P_VOICE, [SET_KEYSET] = P_KEYSET,
-    [SET_SETUP] = P_SETUP, [SET_UPDATE] = P_UPDATE, [SET_SYSCHK] = P_SYSCHK,
+    [SET_APPSET] = P_APPSET, [SET_SETUP] = P_SETUP, [SET_UPDATE] = P_UPDATE, [SET_SYSCHK] = P_SYSCHK,
 };
 
 enum page menu_nav_set_page(int group)
@@ -186,33 +187,107 @@ enum page menu_nav_set_page(int group)
     return group >= 0 && group < MENU_SET_N ? set_opens[group] : P_NONE;
 }
 
-/* MENU > DV > SETTINGS: digital voice's settings pages, SET's own rows */
-static const struct {
-    uint8_t page;
-    uint16_t name;
-} dv_sets[] = {
-    { P_DVSET, STR_NAV_SET_DV_SET }, { P_DVM, STR_NAV_SET_DV_MODES }, { P_MYST, STR_NAV_SET_DV_MY_STATION },
-    { P_DVRPT, STR_NAV_SET_DV_REPEATER_MONITOR_SET },
+struct link {
+    uint8_t page, view;                 /* MENU_VIEW_* */
+    uint16_t name;                      /* 0: @text, or the page's own */
+    const char *text;
+};
+
+/* the settings that are a view of a page or of an app (menu_nav.h) */
+#define L_DVGW     { P_HOTSPOT, MENU_VIEW_SETUP, 0, 0 }                 /* DV GW's SETUP: the networks, RF, the links */
+#define L_ALLSTAR  { P_NETVOICE, MENU_VIEW_ALLSTAR, 0, "AllStar" }      /* NET VOICE's AllStar: the node, its password */
+#define L_ECHOLINK { P_NETVOICE, MENU_VIEW_ECHOLINK, 0, "EchoLink" }    /* ... EchoLink: the call, the password */
+
+/* MENU > DV > SETTINGS: digital voice's settings pages, SET's own rows,
+ * then the setups of the folder's own pages */
+static const struct link dv_sets[] = {
+    { P_DVSET, 0, STR_NAV_SET_DV_SET, 0 }, { P_DVM, 0, STR_NAV_SET_DV_MODES, 0 },
+    { P_MYST, 0, STR_NAV_SET_DV_MY_STATION, 0 }, { P_DVRPT, 0, STR_NAV_SET_DV_REPEATER_MONITOR_SET, 0 },
+    L_DVGW, L_ALLSTAR, L_ECHOLINK,
 };
 #define DV_SETS_N (int)(sizeof dv_sets / sizeof dv_sets[0])
 
+/* SET > App Settings: every page and app with a setup view of its own, in
+ * the folders' order (DV, CW, PACKET, MAPS) */
+static const struct link app_sets[] = {
+    L_DVGW, L_ALLSTAR, L_ECHOLINK,
+    { P_MORSE, MENU_VIEW_SETUP, 0, 0 }, /* the trainer's SET tab */
+    /* (not APRS: its TX+ box switches SmartBeaconing and the digipeater on
+     * for as long as the page is open, and keeps nothing) */
+    { P_BBS, MENU_VIEW_SETUP, 0, 0 },   /* the BBS' and packet's limits (its SET view) */
+    { P_MESH, MENU_VIEW_SETUP, 0, 0 },  /* MESHCORE's SETUP: the board's address */
+    { P_WLGW, MENU_VIEW_SETUP, 0, 0 },  /* WL GW's SETUP: the Winlink key, the refresh */
+    { P_DXC, MENU_VIEW_SETUP, 0, 0 },   /* DX CLUSTER's SETUP: the server */
+};
+#define APP_SETS_N (int)(sizeof app_sets / sizeof app_sets[0])
+
+static const struct link *links_of(enum page list, int *n)
+{
+    *n = list == P_DVSETS ? DV_SETS_N : list == P_APPSET ? APP_SETS_N : 0;
+    return list == P_DVSETS ? dv_sets : list == P_APPSET ? app_sets : 0;
+}
+
 int menu_nav_links(enum page list)
 {
-    return list == P_SET ? MENU_SET_N : list == P_DVSETS ? DV_SETS_N : 0;
+    int n;
+
+    if (list == P_SET)
+        return MENU_SET_N;
+    links_of(list, &n);
+    return n;
 }
 
 enum page menu_nav_link(enum page list, int row)
 {
+    int n;
+    const struct link *l = links_of(list, &n);
+
     if (row < 0 || row >= menu_nav_links(list))
         return P_NONE;
-    return list == P_SET ? set_opens[row] : (enum page)dv_sets[row].page;
+    return list == P_SET ? set_opens[row] : (enum page)l[row].page;
 }
 
 uint16_t menu_nav_link_name(enum page list, int row)
 {
+    int n;
+    const struct link *l = links_of(list, &n);
+
     if (row < 0 || row >= menu_nav_links(list))
         return 0;
-    return list == P_SET ? menu_set_groups[row] : dv_sets[row].name;
+    return list == P_SET ? menu_set_groups[row] : l[row].name;
+}
+
+const char *menu_nav_link_text(enum page list, int row)
+{
+    int n;
+    const struct link *l = links_of(list, &n);
+
+    return l && row >= 0 && row < n ? l[row].text : 0;
+}
+
+int menu_nav_link_view(enum page list, int row)
+{
+    int n;
+    const struct link *l = links_of(list, &n);
+
+    return l && row >= 0 && row < n ? l[row].view : MENU_VIEW_NONE;
+}
+
+int menu_nav_setups(enum page p)
+{
+    int n = 0;
+
+    for (int i = 0; i < APP_SETS_N; i++)
+        n += p != P_NONE && app_sets[i].page == p;
+    return n;
+}
+
+int menu_nav_setup_view(enum page p, int i)
+{
+    for (int r = 0; r < APP_SETS_N; r++)
+        if (p != P_NONE && app_sets[r].page == p && !i--)
+            return app_sets[r].view;
+    return MENU_VIEW_NONE;
 }
 
 /* the row of @list that opens @p, -1 none */
@@ -408,6 +483,7 @@ const char *menu_nav_name(enum page p)
         [P_F_PACKET] = "MENU PACKET", [P_F_LISTEN] = "MENU LISTEN", [P_F_FIELD] = "MENU FIELD",
         [P_F_MAPS] = "MENU MAPS", [P_F_TOOLS] = "MENU TOOLS",
         [P_DVSETS] = "DV SETTINGS",
+        [P_APPSET] = "APP SETTINGS",
         [P_PRESETS] = "PRESETS",
         [P_WEATHER] = "WEATHER",
         [P_SETUP] = "SETUP WIZARD",

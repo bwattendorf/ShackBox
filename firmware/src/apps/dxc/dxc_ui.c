@@ -402,6 +402,19 @@ int dxc_ui_back(void)
     return 0;
 }
 
+void dxc_ui_setup(void)
+{
+    if (!u.built)
+        return;
+    u.view = V_SETUP;
+    u.dirty = 1;
+}
+
+int dxc_ui_in_setup(void)
+{
+    return u.built && u.view == V_SETUP;
+}
+
 static void on_return(lv_event_t *e)
 {
     (void)e;

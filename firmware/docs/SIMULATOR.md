@@ -151,7 +151,16 @@ thread. `-f HZ MODE` is where ShackBox had the radio, `-a KEY=VALUE` an
 argument; the other options and the script lines are ShackBox's simulator's
 (`ui`, `wait`, `shot`, `fit`, `utc`, `pos`, `gps`, `radio`, `scope`,
 `audio`, `echo`) and the app's own console commands. EXIT prints what the
-app hands back.
+app hands back. `-a view=setup` starts an app on its settings, as a row of
+SET > App Settings does (docs/MENUS.md).
+
+ShackBox's own simulator has no BOOT.BIN to start an app with: a card app's
+page says so and stays. Before that it prints what the app was handed, a
+line each: `app FILE asked`, `app FILE back to PAGE` (where EXIT in the
+app comes back to, as `ui page` names it) and `app FILE argument KEY=VALUE`
+for each argument. For a file that passes the checks, the card (`-c`)
+needs `IC-705\BOOT.BIN` and a whole app file, as `tools/mkboot.py --app`
+makes one (`tools/test_sim_menu_back.py` does).
 
     src/build/sim/NAVTEX-sim -f 517000 USB -o OUT sim/scripts/app_navtex.txt
     python3 tools/test_sim_apps.py [--san] [--out DIR] [--only NAME]
@@ -255,6 +264,7 @@ pictures every time.
 | `tuner NAME` | MENU > TOOLS > TUNER in a state, reached by its real sequence on made-up readings: `idle`, `asked`, `waiting`, `working`, `settled`, `done`, `good`, `poor`, `nopower`, `nostart`, `long`, `stopped`, `moved`, `cut`, `stuck`, `txoff`, `band`, `weak`, `nocarrier`; nothing transmits (`sim/scripts/tuner.txt`) |
 | `card gone`, `card back` | the card taken out, and in again (every write fails between) |
 | `nav` | on stderr, from `app/menu_nav.c`: a `nav name NAME\|PAGE\|BACK` line for each name `ui open` takes (the page it opens, where EXIT goes from it), then a `nav page PAGE` line for each page; for `tools/test_sim_all_pages.py` |
+| `appback FILE PAGE` | the screen as the radio starts once card app FILE has ended, started from PAGE (a `ui open` name): `app/main.c`'s way back (`menu_ui_back_from_app`): a folder on the page of tiles with the app's tile, SET > App Settings on the app's row (`appback DXC.BIN APP SETTINGS`; `sim/scripts/menu_back.txt`) |
 | `dprs CALL LINE` | a D-STAR GPS line heard from CALL (its header's MY call; `-` none), as the slow data would bring it: through the same parser and checks (`modes/dprs.c`, the CRC included) into the CLOCK page's map; LINE without spaces, e.g. `$$CRCCE3E,AE5PL-T>API282,DSTAR*:!3302.39N/09644.66W>/` |
 | `dvheard CALL` | a D-STAR call from CALL ended, into the RX HISTORY (so the CLOCK page places it by its prefix); one a second of the radio's time |
 

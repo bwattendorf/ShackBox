@@ -81,6 +81,8 @@ static const struct kit_page page = {
     .update = dxc_ui_update,
     .closed = dxc_ui_closed,
     .back = dxc_ui_back,
+    .setup = dxc_ui_setup,              /* SET > App Settings > DX CLUSTER */
+    .in_setup = dxc_ui_in_setup,
 };
 
 /* going back: the link closed, then Wi-Fi stopped */

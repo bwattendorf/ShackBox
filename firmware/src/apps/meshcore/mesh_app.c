@@ -20,6 +20,8 @@ static const struct kit_page page = {
     .update = meshcore_ui_update,
     .closed = meshcore_ui_closed,
     .back = meshcore_ui_back,
+    .setup = meshcore_ui_setup,         /* SET > App Settings > MESHCORE */
+    .in_setup = meshcore_ui_in_setup,
 };
 
 /* how it stands: never a message's text, which is somebody's */

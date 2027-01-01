@@ -16,5 +16,9 @@ void el_ui_update(void);
 int el_ui_back(void);                   /* EXIT: 1 if a view here closed */
 void el_ui_closed(void);                /* the page went: its objects with it */
 int el_ui_saving(void);                 /* the card's file being written: cfg_file.h is ours */
+/* the view, just opened, on its SETUP once the card's file is read (SET >
+ * App Settings, menu_nav.h), and whether it is still going there or on it */
+void el_ui_setup(void);
+int el_ui_in_setup(void);
 
 #endif

@@ -77,13 +77,14 @@ enum page { P_NONE,
             /* the rest of MENU's folders */
             P_F_CW, P_F_PACKET, P_F_LISTEN, P_F_FIELD, P_F_MAPS, P_F_TOOLS,
             P_DVSETS,                   /* MENU > DV > SETTINGS: digital voice's settings pages, a row each (SET has them too) */
+            P_APPSET,                   /* SET > App Settings: the setup views of the pages and apps that have one, a row each */
             P_N };
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c). Every
  * settings page is a row here, or a row of a list that is one (DV MODES'
  * modes, FUNCTION's REF Adjust): tests/test_menu_nav.c settings_in_set */
 extern const uint16_t menu_set_groups[];     /* string ids: tr_id() (lang.h) */
-#define MENU_SET_N 21
+#define MENU_SET_N 22
 #define SET_TONE 0                      /* "Tone Control/TBW": its page (P_TONE, tone_ui.c) */
 #define SET_FUNC 1                      /* "Function": its list (P_FUNC) */
 #define SET_STATION 2                   /* "My Station": its page (P_STATION, station_ui.c) */
@@ -102,9 +103,10 @@ extern const uint16_t menu_set_groups[];     /* string ids: tr_id() (lang.h) */
 #define SET_MYST 15                     /* "DV My Station": its list (P_MYST) */
 #define SET_VOICE 16                    /* "Voice Modes": its page (P_VOICE, voice_ui.c) */
 #define SET_KEYSET 17                   /* "Keyer Set": its list (P_KEYSET), CW's keyer; MENU > CW's KEY SET tile too */
-#define SET_SETUP 18                    /* "Setup Wizard": its page (P_SETUP, setup_ui.c) */
-#define SET_UPDATE 19                   /* "Online Update": its page (P_UPDATE, upd_ui.c) */
-#define SET_SYSCHK 20                   /* "System Check": its page (P_SYSCHK, sys_check_ui.c) */
+#define SET_APPSET 18                   /* "App Settings": its list (P_APPSET), the setup views of pages and apps (below) */
+#define SET_SETUP 19                    /* "Setup Wizard": its page (P_SETUP, setup_ui.c) */
+#define SET_UPDATE 20                   /* "Online Update": its page (P_UPDATE, upd_ui.c) */
+#define SET_SYSCHK 21                   /* "System Check": its page (P_SYSCHK, sys_check_ui.c) */
 
 /* The modes, apps and tools that are tiles of MENU's folders: each its
  * page, its name and what it is (shown when its tile is held) */
@@ -149,12 +151,32 @@ enum page menu_nav_tp_page(int tp);
 /* the tile page with @item's tile in the built-in menu, -1 none */
 int menu_nav_item_tp(int item);
 
-/* The lists whose rows each open a page: SET (its groups) and MENU > DV >
- * SETTINGS (P_DVSETS). How many rows @list has (0: it is no such list),
- * the page row @row opens (P_NONE none) and the row's name (tr_id()) */
+/* The lists whose rows each open a page: SET (its groups), MENU > DV >
+ * SETTINGS (P_DVSETS) and SET > App Settings (P_APPSET). How many rows
+ * @list has (0: it is no such list), the page row @row opens (P_NONE
+ * none) and the row's name: a string's number (tr_id()), or 0, and then
+ * menu_nav_link_text()'s, a name that is the same in every language
+ * ("AllStar"), or, that 0 too, the page's own as on its tile */
 int menu_nav_links(enum page list);
 enum page menu_nav_link(enum page list, int row);
 uint16_t menu_nav_link_name(enum page list, int row);
+const char *menu_nav_link_text(enum page list, int row);
+/* A page or an app with settings in a view of its own (DV GW's SETUP, an
+ * app's SETUP) is a row of SET > App Settings, and of its folder's
+ * settings list where it has one (DV's): the row opens the page on that
+ * view, so that every setting is found from SET (Bruce, 2027-01-01: "all
+ * setting pages for any app is also a field in the settings page"). EXIT
+ * there goes back to the list, as from any page (menu_hist).
+ * menu_nav_link_view: the view row @row opens its page on. */
+enum { MENU_VIEW_NONE,                  /* the page as its tile opens it */
+       MENU_VIEW_SETUP,                 /* on its settings */
+       MENU_VIEW_ALLSTAR,               /* NET VOICE: on AllStar's SETUP */
+       MENU_VIEW_ECHOLINK };            /* ... on EchoLink's */
+int menu_nav_link_view(enum page list, int row);
+/* how many views of @p are rows of SET > App Settings (0: it has no
+ * settings of its own there), and the @i-th of them */
+int menu_nav_setups(enum page p);
+int menu_nav_setup_view(enum page p, int i);
 
 /* SET's group @group: the page or list it opens, P_NONE: none yet */
 enum page menu_nav_set_page(int group);

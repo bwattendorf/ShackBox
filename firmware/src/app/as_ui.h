@@ -15,5 +15,9 @@ void as_ui_update(void);
 int as_ui_back(void);                   /* EXIT: 1 if a view here closed */
 void as_ui_closed(void);                /* the page went: its objects with it */
 int as_ui_saving(void);                 /* the card's file being written: cfg_file.h is ours */
+/* the view, just opened, on its SETUP once the card's file is read (SET >
+ * App Settings, menu_nav.h), and whether it is still going there or on it */
+void as_ui_setup(void);
+int as_ui_in_setup(void);
 
 #endif

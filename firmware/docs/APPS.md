@@ -147,6 +147,13 @@ The app's side is `apps/kit/kit_launch.h`. From the USB console:
 `app NAME [FREQ [MODE]] [KEY=VALUE ...]`; `app` alone lists the card's
 apps.
 
+One argument is the kit's own: `view=setup` starts a page app on its
+settings, when its page has them in a view of its own (`setup` and
+`in_setup` in its `struct kit_page`, `apps/kit/kit_page.h`). ShackBox's
+SET > App Settings starts an app this way (docs/MENUS.md); when the view
+closes, the app goes back to ShackBox, to that list. An app without
+`setup`, or one built before it, opens as ever.
+
 Settings are ShackBox's: an app reads them (`settings_get`: our call,
 Max TX Power, the time-out timer, the region) and
 does not change them. Transmit and TX on Test FPGA are never read from the

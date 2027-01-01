@@ -11,6 +11,8 @@ void meshcore_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void meshcore_ui_update(void);
 void meshcore_ui_closed(void);
 int meshcore_ui_back(void);                 /* 1: something on the page closed */
+void meshcore_ui_setup(void);               /* the page on its SETUP view (kit_page.h setup) */
+int meshcore_ui_in_setup(void);             /* 1 while it is shown */
 const char *meshcore_ui_page_name(void);
 /* the console: an address as typed (1 good); @text to the place chosen (1 taken) */
 int meshcore_ui_address(const char *typed);

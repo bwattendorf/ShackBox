@@ -32,8 +32,41 @@ holds drawn in it. The tiles can be moved, renamed and taken off
 **Settings are in SET, all of them**: each settings page is a row of the
 SET list. A folder that has settings of its own also has a tile for them,
 which opens the same pages: DV's **SETTINGS** is a list of SET's four DV
-pages (DV Set, DV Modes, DV My Station, DV Repeater Monitor Set), CW's
-**KEY SET** is SET > Keyer Set.
+pages (DV Set, DV Modes, DV My Station, DV Repeater Monitor Set) and of
+the setups of the folder's own pages (below), CW's **KEY SET** is SET >
+Keyer Set.
+
+**App Settings**: some pages and apps keep their settings in a view of
+their own, behind a SETUP key on the page. SET has those too: **SET > App
+Settings** is a list with a row for each, and a row opens the page
+straight on that view:
+
+| Row | Opens | What is set there |
+|---|---|---|
+| DV GW | MENU > DV > DV GW, on its SETUP | the hotspot's network, server, password, RF and links |
+| AllStar | MENU > DV > NET VOICE, on AllStar's SETUP | the node number, its password, ON / OFF |
+| EchoLink | MENU > DV > NET VOICE, on EchoLink's SETUP | call sign, name, place, password, ON / OFF |
+| MORSE | MENU > CW > MORSE (card app), on its SET tab | the trainer's keyer, speed, pitch, lesson ... |
+| BBS | MENU > PACKET > BBS, on its AUTO LIMITS view | the BBS' and the packet link's limits |
+| MESHCORE | MENU > PACKET > MESHCORE (card app), on its SETUP | the board's address, connect at open |
+| WL GW | MENU > PACKET > WL GW (card app), on its SETUP | the Winlink API key, the automatic refresh |
+| DX CLUSTER | MENU > MAPS > DX CLUSTER (card app), on its SETUP | the server, NEED, SPOT ME |
+
+The first three are also rows of DV's SETTINGS. A row named as the page's
+tile is that page's (DV GW); AllStar and EchoLink are the two networks of
+NET VOICE with a setup of their own. A card app whose file is not on the
+card has its row greyed, "not installed", as its tile; its page says what
+to copy. The setting itself stays where it was: the same view opens from
+the page's own SETUP key. APRS is not in the list: its TX+ box switches
+SmartBeaconing and the digipeater on for as long as the page is open, and
+keeps nothing.
+
+The list is `app_sets` in `src/app/menu_nav.c` (a row: the page, and the
+view to open it on, `MENU_VIEW_*`). A page of ShackBox's is shown on its
+settings by `view_show()` in `menu_ui.c`; a card app is started with the
+argument `view=setup`, which the kit's page hands to the app's `setup`
+(`src/apps/kit/kit_page.h`). `tools/test_menu_tiles.py` fails when an app
+has a `setup` and no row, or a row has nothing to open it.
 
 ## Back
 
@@ -45,6 +78,14 @@ goes back to SET, on its row. A page opened by a key on the radio's screen
 (SCAN, MPAD, the FUNCTION popup's keys) goes back to the radio's screen.
 Pressing EXIT again and again always ends on the radio's screen. CLOCK
 alone always goes straight back to the radio's screen.
+
+A page opened on its settings from a list (SET > App Settings, DV's
+SETTINGS) goes back to that list when the settings close: EXIT, or the
+view's own return key or DONE, one press. Opened by the page's own SETUP
+key, the same press closes the view and the page stays, as before. BBS'
+AUTO LIMITS and MORSE's SET are views among the page's others, not over
+it: there EXIT leaves the page, to the list it was opened from. A card app
+started from its row comes back to App Settings on that row when it ends.
 
 The MENU key is MENU from any page (and EXIT there is the radio's
 screen); pressed on MENU itself it closes it.
@@ -69,7 +110,12 @@ SET on its row. The return keys and EXIT call the same function
 `tools/test_sim_menu_back.py` (with `sim/scripts/menu_back.txt`) goes
 through it in the simulator: the same settings page from DV's SETTINGS and
 from SET, a folder's second page, a key's page, `ui open`, CLOCK, the MENU
-key and the return key.
+key and the return key; then App Settings: each of ShackBox's own rows
+opens the view the page's own key opens (the pictures are compared) and
+goes back to the list, from SET and from DV's SETTINGS; a card app's row
+starts it with `view=setup` and hands it App Settings to come back to, on
+its row, while its tile starts it as ever. `tools/test_sim_apps.py` starts
+each such app on its settings in its own simulator.
 
 On the radio, the console's `ui page` reports which page is open (and
 whether a popup is over it): a folder is `MENU DV`, on its second page of
@@ -124,7 +170,8 @@ answers a question over a page (a restart): a touch does.
 | MENU | MENU key, from the radio's screen or any page (on MENU: closed) | bottom right | radio | |
 | A folder (RADIO ... TOOLS) | its tile on MENU; DV's second page: the MAIN dial, or a page number's touch | bottom right | MENU | |
 | SET | MENU > SET | right column, bottom | MENU | none: every group opens something |
-| DV SETTINGS | MENU > DV > SETTINGS: SET's four DV pages, a row each | right column | the DV folder | |
+| DV SETTINGS | MENU > DV > SETTINGS: SET's four DV pages, then DV GW's, AllStar's and EchoLink's setups, a row each | right column | the DV folder | |
+| APP SETTINGS | SET > App Settings: the pages and apps with settings in a view of their own, a row each (above) | right column | SET (its row) | a card app not on the card: its row greyed, "not installed" |
 | QUICK MENU | QUICK key, from the radio's screen or any page (again: closed) | right column | radio | in LSB and USB: SSB RX (SSB, DSB, ISB) and ISB Listen (Both, USB, LSB), a touch steps each, greyed without ShackBox's DSP program, refused while transmitting (docs/DSB_ISB.md); in the other non-DV modes: one row, "not yet in this mode" |
 | FUNCTION | SET > Function | right column | SET (Function row) | Beep Level steps OFF, 20..100 % (app/beep.h); Call Alert and Picture Alert step ON, NO BEEP, OFF (docs/CALL_ALERT.md, app/pic_alert_ui.h) |
 | TIME SET | SET > Time Set | right column | SET (Time Set row); while editing: stops editing | NTP ("not yet"); UTC Offset Mode switches Manual / Auto (GPS) in place; UTC Offset is set with the MAIN dial in Manual only (a note in Auto); Time Zone and the clock rows are read-only (note) |

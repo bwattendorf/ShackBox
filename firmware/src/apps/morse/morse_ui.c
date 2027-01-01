@@ -449,6 +449,12 @@ void morse_ui_update(void)
     set_text(u.note, u.last_note, sizeof u.last_note, M.note_id ? tr_id(M.note_id) : M.note);
 }
 
+void morse_ui_setup(void)
+{
+    if (u.built)
+        morse_run_view(MR_SET);
+}
+
 void morse_ui_dial(int counts)
 {
     static int acc;                     /* counts not yet a detent (4 a detent) */

@@ -22,5 +22,6 @@ void morse_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void morse_ui_update(void);             /* often, while the page is open */
 void morse_ui_dial(int counts);         /* MULTI turned: a step a detent (4 counts) */
 void morse_ui_closed(void);             /* the page's @root deleted: saved, practice off */
+void morse_ui_setup(void);              /* the page on its SET tab (kit_page.h setup; a tab: it stays) */
 
 #endif

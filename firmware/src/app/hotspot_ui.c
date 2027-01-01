@@ -1333,6 +1333,17 @@ void hotspot_ui_closed(void)
     memset(&p, 0, sizeof p);
 }
 
+void hotspot_ui_setup(void)
+{
+    if (p.root && !p.set_panel)
+        on_setup(0);
+}
+
+int hotspot_ui_in_setup(void)
+{
+    return p.set_panel != 0;
+}
+
 int hotspot_ui_back(void)
 {
     if (!p.kbd_panel && p.l_panel) {    /* LIST open: back to SETUP */

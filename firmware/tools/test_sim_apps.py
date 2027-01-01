@@ -15,6 +15,12 @@ report a failed check. Prints "test_sim_apps: N checks, M failed".
 
 An app with a SETUP view (SETUP_KEY) is opened on it by its own key: EXIT
 there closes the view and the app stays, as its return key does.
+
+An app whose page has settings in a view of its own (kit_page.h setup: a
+row of ShackBox's SET > App Settings) is also started as that row starts
+it, with the argument view=setup: it opens on the same view its own key
+opens, and, where the view closes (in_setup), one EXIT or its own return
+key there hands back to ShackBox.
 """
 import argparse
 import os
@@ -51,6 +57,11 @@ VIEWS = {
 # The apps with a SETUP view: the touch on the key that opens it. EXIT there
 # closes the view first (WL GW's left the app, 2027-01-01).
 SETUP_KEY = {"DXC": "442 209", "MESHCORE": "442 209", "WLGW": "442 209"}
+# The apps whose settings are a tab of the page (kit_page.h setup without
+# in_setup): the touch on the tab. An app with setup in neither list fails.
+SETUP_TAB = {"MORSE": "368 61"}
+RETURN_KEY = "442 246"                  # a page's own return key (dig_ui.h)
+STATUS_H = 23                           # the status bar: its clock may tick between two runs
 
 
 # pictures whose names stand where the stations are, so may touch: only their
@@ -195,6 +206,58 @@ def setup_exit(app, sims, out, san):
     ok(exits(text) == 0, "%s: EXIT on its SETUP does not leave the app" % app)
 
 
+def setup_apps():
+    """{app: 1 if its settings view closes (in_setup), 0 a tab} for the apps whose kit_page has setup"""
+    out = {}
+    for f in sorted((REPO / "src" / "apps").glob("*/*.c")):
+        code = re.sub(r"/\*.*?\*/", " ", f.read_text(encoding="utf-8"), flags=re.S)
+        page = re.search(r"struct\s+kit_page\s+\w+\s*=\s*\{(.*?)\};", code, re.S)
+        name = re.search(r"struct\s+app_def\s+app_def\s*=\s*\{.*?\.name\s*=\s*\"(\w+)\"", code, re.S)
+        if page and name and re.search(r"\.setup\s*=", page.group(1)):
+            out[name.group(1)] = 1 if re.search(r"\.in_setup\s*=", page.group(1)) else 0
+    return out
+
+
+def below_status(path):
+    _, _, rows = pages.png_read(path)
+    return [bytes(r) for r in rows[STATUS_H:]]
+
+
+def setup_view(app, closes, sims, out, san):
+    """@app started on its settings (-a view=setup), as SET > App Settings starts it"""
+    if not (sims / (app + "-sim")).exists():
+        return                          # one() said so
+    # started on them: the view, laid out, and one EXIT
+    text = run_lines(app, "setup", "wait 5500\nui page\nfit\nshot %s_setup.png\nui key EXIT\nwait 1500\n" % app,
+                     ["-a", "view=setup"], sims, out, san)
+    ok(re.search(r"^fit: 0 faults$", text, re.M), "%s on its settings: laid out: %s"
+       % (app, "; ".join(re.findall(r"^fit: .*", text, re.M))))
+    shots(out, [app + "_setup.png"], app)
+    if closes:
+        ok(re.search(r"^page %s SETUP$" % re.escape(app), text, re.M), "%s started on its settings: `ui page` says SETUP" % app)
+    ok(exits(text) == 1, "%s started on its settings: one EXIT hands back to ShackBox (%d)" % (app, exits(text)))
+    if not closes:                      # a tab, by hand (setup_exit has opened the views that close): EXIT as anywhere
+        text = run_lines(app, "byhand", "wait 5000\nui touch %s\nwait 500\nui page\nshot %s_byhand.png\nui key EXIT\n"
+                         "wait 1500\n" % (SETUP_TAB[app], app), [], sims, out, san)
+        shots(out, [app + "_byhand.png"], app)
+        ok(exits(text) == 1, "%s: its settings are a tab: EXIT there hands back to ShackBox as anywhere" % app)
+    a, b, c = (os.path.join(out, app + n) for n in ("_setup.png", "_byhand.png", "_open.png"))
+    if ok(all(os.path.exists(x) for x in (a, b, c)), "%s: the pictures to compare are there" % app):
+        ok(below_status(a) == below_status(b), "%s started on its settings shows what its own key opens (%s_setup.png, %s_byhand.png)"
+           % (app, app, app))
+        ok(below_status(a) != below_status(c), "%s started on its settings is not on the view a plain start opens" % app)
+    if closes:                          # the view's own return key: back to ShackBox too
+        text = run_lines(app, "setup_return", "wait 5500\nui touch %s\nwait 1500\n" % RETURN_KEY, ["-a", "view=setup"],
+                         sims, out, san)
+        ok(exits(text) == 1, "%s started on its settings: its return key hands back to ShackBox (%d)" % (app, exits(text)))
+    # another argument: as ever
+    text = run_lines(app, "other_arg", "wait 5000\nui page\nshot %s_other.png\n" % app, ["-a", "view=list"], sims, out, san)
+    ok(exits(text) == 0, "%s with another argument: stays" % app)
+    o = os.path.join(out, app + "_other.png")
+    if os.path.exists(o) and os.path.exists(c):
+        ok(below_status(o) == below_status(c), "%s: only view=setup opens the settings" % app)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--san", action="store_true")
@@ -205,6 +268,8 @@ def main():
     os.makedirs(out, exist_ok=True)
     apps = app_list()
     ok(apps, "src/apps/pages.mk names the page apps")
+    setups = setup_apps()
+    ok(len(setups) >= 4 and set(setups) <= set(apps), "the apps with settings of their own read: %s" % ", ".join(sorted(setups)))
     for app in apps:
         if not args.only or args.only.upper() == app:
             sims = REPO / "src" / "build" / ("sim-san" if args.san else "sim")
@@ -213,8 +278,14 @@ def main():
                 views(app, sims, out, args.san)
             if app in SETUP_KEY:
                 setup_exit(app, sims, out, args.san)
+            if app in setups:
+                setup_view(app, setups[app], sims, out, args.san)
     ok(set(VIEWS) <= set(apps), "VIEWS names only apps there are: %s" % ", ".join(VIEWS))
     ok(set(SETUP_KEY) <= set(apps), "SETUP_KEY names only apps there are: %s" % ", ".join(SETUP_KEY))
+    ok(set(a for a, closes in setups.items() if closes) == set(SETUP_KEY),
+       "the apps whose settings view closes (in_setup) are SETUP_KEY's: %s" % ", ".join(sorted(setups)))
+    ok(set(a for a, closes in setups.items() if not closes) == set(SETUP_TAB),
+       "the apps whose settings are a tab (setup alone) are SETUP_TAB's")
     print("shots and logs in %s" % out)
     print("test_sim_apps: %d checks, %d failed" % (pages.checks, pages.failed))
     return 1 if pages.failed else 0

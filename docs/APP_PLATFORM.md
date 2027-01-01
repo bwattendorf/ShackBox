@@ -94,7 +94,9 @@ back out.
 
 - **In:** who asked (a tile or the console), a frequency and mode for a
   receiver, and `KEY=VALUE` arguments. Console:
-  `app NAME [FREQ [MODE]] [KEY=VALUE ...]`.
+  `app NAME [FREQ [MODE]] [KEY=VALUE ...]`. `view=setup` is the kit's own:
+  it opens a page app on its settings (`setup` in its `struct kit_page`),
+  as a row of SET > App Settings does.
 - **Out:** where a receiver was left, contacts for the log (ADIF records,
   added to `\SHACKBOX\LOGS\APPLOG.ADI`), and a line for the screen.
 

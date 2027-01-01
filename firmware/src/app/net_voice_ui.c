@@ -307,6 +307,25 @@ void net_voice_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     cfg_file_read(SDF_NETVOICE, p.buf, sizeof p.buf);    /* FAVORITES, async */
 }
 
+void net_voice_ui_setup(int echolink)
+{
+    if (!p.root)
+        return;
+    cfg_file_cancel();                  /* as on_net: the card's file is the view's now */
+    if (echolink) {
+        el_ui_open(p.root, p.top);
+        el_ui_setup();
+    } else {
+        as_ui_open(p.root, p.top);
+        as_ui_setup();
+    }
+}
+
+int net_voice_ui_in_setup(void)
+{
+    return as_ui_in_setup() || el_ui_in_setup();
+}
+
 /* ---- update ---- */
 
 /* its own server, login and audio, in a view of its own that says what it needs */

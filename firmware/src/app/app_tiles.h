@@ -29,5 +29,9 @@ int app_tile_from(int page, int from);
  * main screen, and the folder's tile page (@sub) its tile is on. Never one
  * that would start an app again. */
 int app_tile_back(int page, int *sub);
+/* ... and, when that page (@page, app_tile_back's) is a list whose rows
+ * open pages (SET > App Settings), the row that started app @file, to be
+ * picked again; -1: no such list, or the app is none of its rows */
+int app_tile_back_row(int page, const char *file);
 
 #endif

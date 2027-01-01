@@ -224,7 +224,9 @@ not installed, never a dead key.
 - **MAPS** — CLOCK (world map), HAMCLOCK, MAP, ROUTE, GPS, Weather, PROP,
   DX CLUSTER, SCOUT, BEACONS
 - **TOOLS** — LOG, LOG SEND, AWARDS, APPS, DMM (meter), HOME, TUNER, DTMF
-- **SET** — every settings page
+- **SET** — every settings page; **SET > App Settings** lists the settings
+  that apps keep behind their own SETUP key (DV GW, AllStar, EchoLink,
+  Morse, BBS, MESHCORE, WL Gateways, DX CLUSTER) and opens each one on them
 
 Most of these are **card apps**: their program files live in
 **`\IC-705\APPS\`** (for example `\IC-705\APPS\NAVTEX.BIN`) and the setup

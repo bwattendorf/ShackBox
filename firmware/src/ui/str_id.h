@@ -314,6 +314,7 @@ enum str_id {
     STR_MENU_FUNCTION,
     STR_MENU_DV_MODES,
     STR_MENU_DV_SETTINGS,
+    STR_MENU_APP_SETTINGS,
     STR_MENU_DV_MY_STATION,
     STR_MENU_SET,
     STR_MENU_AUTO_GPS,
@@ -395,6 +396,7 @@ enum str_id {
     STR_NAV_SET_DV_MY_STATION,
     STR_NAV_SET_VOICE_MODES,
     STR_NAV_SET_KEYER_SET,
+    STR_NAV_SET_APP_SETTINGS,
     STR_NAV_SET_SETUP_WIZARD,
     STR_NAV_SET_ONLINE_UPDATE,
     STR_NAV_SET_SYSTEM_CHECK,
@@ -4373,7 +4375,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3038
+#define STR_N_BASE 3040
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4685,6 +4687,7 @@ enum str_id {
 #define STR_MENU_FUNCTION_EN "FUNCTION"
 #define STR_MENU_DV_MODES_EN "DV MODES"
 #define STR_MENU_DV_SETTINGS_EN "DV SETTINGS"
+#define STR_MENU_APP_SETTINGS_EN "APP SETTINGS"
 #define STR_MENU_DV_MY_STATION_EN "DV MY STATION"
 #define STR_MENU_SET_EN "SET"
 #define STR_MENU_AUTO_GPS_EN "Auto (GPS)"
@@ -4766,6 +4769,7 @@ enum str_id {
 #define STR_NAV_SET_DV_MY_STATION_EN "DV My Station"
 #define STR_NAV_SET_VOICE_MODES_EN "Voice Modes"
 #define STR_NAV_SET_KEYER_SET_EN "Keyer Set"
+#define STR_NAV_SET_APP_SETTINGS_EN "App Settings"
 #define STR_NAV_SET_SETUP_WIZARD_EN "Setup Wizard"
 #define STR_NAV_SET_ONLINE_UPDATE_EN "Online Update"
 #define STR_NAV_SET_SYSTEM_CHECK_EN "System Check"
@@ -9050,6 +9054,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_FUNCTION",
     "MENU_DV_MODES",
     "MENU_DV_SETTINGS",
+    "MENU_APP_SETTINGS",
     "MENU_DV_MY_STATION",
     "MENU_SET",
     "MENU_AUTO_GPS",
@@ -9131,6 +9136,7 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_SET_DV_MY_STATION",
     "NAV_SET_VOICE_MODES",
     "NAV_SET_KEYER_SET",
+    "NAV_SET_APP_SETTINGS",
     "NAV_SET_SETUP_WIZARD",
     "NAV_SET_ONLINE_UPDATE",
     "NAV_SET_SYSTEM_CHECK",

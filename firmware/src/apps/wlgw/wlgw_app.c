@@ -23,6 +23,8 @@ static const struct kit_page page = {
     .update = wlgw_ui_update,
     .closed = wlgw_ui_closed,
     .back = wlgw_ui_back,
+    .setup = wlgw_ui_setup,             /* SET > App Settings > WL GW */
+    .in_setup = wlgw_ui_in_setup,
 };
 
 /* the list out of a Winlink message: WINLINK.BIN's (its LIST key), where the

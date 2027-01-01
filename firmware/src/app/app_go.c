@@ -6,6 +6,7 @@
 #include "apps.h"
 #include "dig_ui.h"
 #include "lang.h"
+#include "launch.h"
 #include "lib.h"
 #include "menu_nav.h"
 #include "menu_ui.h"
@@ -22,7 +23,7 @@ static struct {
     lv_obj_t *root, *state;
     void (*exit)(void);
     const struct app_tile *t;
-    int asked, from;
+    int asked, from, view;
 } u;
 
 static void on_return(lv_event_t *e)
@@ -34,14 +35,18 @@ static void on_return(lv_event_t *e)
 
 static void go(void)
 {
+    static struct launch_in in;         /* (640 bytes of arguments: not the gui task's stack) */
     char t[64];
 
     if (u.asked)
         return;
+    launch_in_init(&in);
+    if (u.view != MENU_VIEW_NONE)
+        launch_in_add_arg(&in, "view=setup");   /* on its settings (app_go.h) */
     /* where the radio is going, if a preset has just tuned it */
-    if (apps_start(u.t->file, radio_want_hz ? radio_want_hz : radio.hz,
-                   radio_want_mode >= 0 ? radio_want_mode : radio.mode, u.from,
-                   utc_clock_unix()))
+    if (apps_start_with(u.t->file, radio_want_hz ? radio_want_hz : radio.hz,
+                        radio_want_mode >= 0 ? radio_want_mode : radio.mode, u.from,
+                        utc_clock_unix(), &in))
         return;                         /* busy: the last START still going */
     u.asked = 1;
     lv_snprintf(t, sizeof t, tr(STR_APPS_STARTING), tr_id(u.t->title));
@@ -69,12 +74,13 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name)
     return k;
 }
 
-void app_go_build(lv_obj_t *root, int top, void (*exit)(void), const struct app_tile *a, int from)
+void app_go_build(lv_obj_t *root, int top, void (*exit)(void), const struct app_tile *a, int from, int view)
 {
     memset(&u, 0, sizeof u);
     u.root = root;
     u.exit = exit;
     u.t = a;
+    u.view = view;
     u.from = app_tile_from(a->page, from);
     u.state = ui_text(root, &ui_font_semi_14, UI_AMBER, "");
     lv_obj_set_pos(u.state, TEXT_X, top + 6);

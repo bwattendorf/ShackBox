@@ -33,6 +33,13 @@ folders, 2027-01-01):
     with a picture of its own, shared with no other tile; a voice app's
     folder is DV; and no line without an app. The APPS list draws the same
     picture.
+  - SET > App Settings (menu_nav.c app_sets) has a row for every app whose
+    page has settings in a view of its own (a kit_page with setup, apps/kit/
+    kit_page.h), and every row is such an app or a page of ShackBox's that
+    menu_ui.c knows how to show on its settings (view_show): "all setting
+    pages for any app is also a field in the settings page" (Bruce,
+    2027-01-01). A row that nothing can open on its settings, or an app's
+    SETUP that SET does not list, fails.
 
 Prints "test_menu_tiles: N checks, M failed" as the C tests do (src/Makefile).
 """
@@ -312,6 +319,71 @@ def check_apps(src):
           block_of(menu, "void menu_ui_app_icon(", "\n}"), "the APPS list draws the tile's picture by each row's file")
 
 
+def link_list(nav, name):
+    """menu_nav.c's list of links @name: [(page, view)], its L_* lines read out"""
+    lines = dict((n, (page, view)) for n, page, view in
+                 re.findall(r"#define\s+(L_\w+)\s+\{\s*(P_\w+)\s*,\s*(\w+)", nav))
+    out = []
+    body = block_of(nav, "struct link %s[] = {" % name, "};")
+    for m in re.finditer(r"\{\s*(P_\w+)\s*,\s*(\w+)\s*,|\b(L_\w+)\b", body):
+        if m.group(3):
+            page, view = lines.get(m.group(3), (None, None))
+        else:
+            page, view = m.group(1), m.group(2)
+        out.append((page, view))
+    return out
+
+
+def check_app_settings(src):
+    nav = nocomment(read(src, "app/menu_nav.c"))
+    menu = nocomment(read(src, "app/menu_ui.c"))
+    rows = link_list(nav, "app_sets")
+    check(len(rows) >= 8 and all(p for p, _ in rows), "SET > App Settings' rows read (%d)" % len(rows))
+    check(all(v not in ("0", "MENU_VIEW_NONE") for _, v in rows), "each row opens its page on a view")
+    check(len(set(rows)) == len(rows), "no row twice")
+    table = re.findall(r"\{\s*(P_\w+),\s*(SDP_APP_\w+),\s*STR_\w+\s*\}",
+                       block_of(nocomment(read(src, "app/app_tiles.c")), "struct app_tile tiles[] = {", "};"))
+    sdp = dict(re.findall(r'#define\s+(SDP_APP_\w+)\s+"([^"]+)"', read(src, "fs/sd_paths.h")))
+    page_of = dict((sdp.get(name, name), page) for page, name in table)
+    # the apps: the page of each (its app_def's name is its file's), and whether its kit_page has setup
+    has_setup = {}
+    apps = os.path.join(src, "apps")
+    for d in sorted(os.listdir(apps)):
+        for f in sorted(os.listdir(os.path.join(apps, d))) if os.path.isdir(os.path.join(apps, d)) else []:
+            if not f.endswith(".c") or d == "kit":
+                continue
+            code = nocomment(read(src, "apps/%s/%s" % (d, f)))
+            page = re.search(r"struct\s+kit_page\s+\w+\s*=\s*\{(.*?)\};", code, re.S)
+            name = re.search(r"struct\s+app_def\s+app_def\s*=\s*\{.*?\.name\s*=\s*\"(\w+)\"", code, re.S)
+            if page and name:
+                has_setup[name.group(1) + ".BIN"] = re.search(r"\.setup\s*=", page.group(1)) is not None
+    check(len(has_setup) >= 20, "the page apps read (%d)" % len(has_setup))
+    listed = set(p for p, _ in rows)
+    for f, setup in sorted(has_setup.items()):
+        page = page_of.get(f)
+        if setup:
+            check(page in listed, "%s has a SETUP of its own (kit_page setup): a row of SET > App Settings (%s)" % (f, page))
+    shown = block_of(menu, "static void view_show(", "\n}")
+    watched = block_of(menu, "static int view_open(", "\n}")
+    for page, view in rows:
+        files = [f for f, p in page_of.items() if p == page]
+        if files:                       # a card app: its own kit_page shows its settings
+            check(has_setup.get(files[0]) is True, "App Settings' %s is %s: its kit_page has setup" % (page, files[0]))
+            check(page not in shown, "%s is a card app: app_go.c hands it the view, view_show does not" % page)
+        else:                           # a page of ShackBox's: menu_ui.c shows it on them
+            check(re.search(r"p\s*==\s*%s\b" % page, shown) is not None,
+                  "App Settings' %s (%s): menu_ui.c's view_show opens it on its settings" % (page, view))
+    check("view=setup" in nocomment(read(src, "app/app_go.c")) and "\"view\"" in nocomment(read(src, "apps/kit/kit_page.c")),
+          "a card app is handed view=setup, and the kit's page reads it")
+    # a page whose settings close (a panel over it) is left with them: every page view_open names is shown by view_show
+    for page in re.findall(r"p\s*==\s*(P_\w+)", watched):
+        check(re.search(r"p\s*==\s*%s\b" % page, shown) is not None, "%s is watched for its settings closing: view_show opens them" % page)
+    # DV's SETTINGS: its rows with a view are rows of App Settings too
+    for page, view in link_list(nav, "dv_sets"):
+        if view not in ("0", "MENU_VIEW_NONE"):
+            check((page, view) in rows, "DV's SETTINGS' %s %s is in SET > App Settings too" % (page, view))
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(here), "src")
@@ -321,6 +393,7 @@ def main():
     check_names(src)
     check_icons(src)
     check_apps(src)
+    check_app_settings(src)
     print("test_menu_tiles: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 

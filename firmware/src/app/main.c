@@ -327,11 +327,10 @@ static void gui_task(void *arg)
     {
         struct handover h;
 
-        int page, sub;
-
-        /* back from an app: the page it was started from, a folder on the tile page with its tile */
-        if (apps_back(&h) && (page = app_tile_back(h.page, &sub)) != P_NONE)
-            menu_ui_ask((enum page)page, sub);
+        /* back from an app: the page it was started from, a folder on the
+         * tile page with its tile, a list on the row that started it */
+        if (apps_back(&h))
+            menu_ui_back_from_app(h.page, h.app);
         {
             const char *m = apps_back_msg();    /* what it says at its end (launch.h MSG) */
 

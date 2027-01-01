@@ -1414,6 +1414,8 @@ came from**, on the row or the tiles you left:
 - a settings page opened from SET goes back to SET, on its row; the same
   page opened from a folder's settings tile goes back to that folder's
   list;
+- an app's settings opened from SET > App Settings go back to that list
+  when you close them, with one press;
 - a page opened by a key or a touch on the main screen (SCAN, MPAD) goes
   back to the main screen;
 - CLOCK always goes straight back to the main screen.
@@ -1421,10 +1423,12 @@ came from**, on the row or the tiles you left:
 Keep pressing EXIT and you always end on the main screen. The **MENU** key
 opens MENU from any page; pressed on MENU, it closes it.
 
-**Settings.** Every settings page is a row of [SET](#set-the-settings-groups).
-Two folders also have a tile for their own: DV's **SETTINGS** lists SET's
-four digital voice pages (DV Set, DV Modes, DV My Station, DV Repeater
-Monitor Set), and CW's **KEY SET** opens SET > Keyer Set.
+**Settings.** Every settings page is a row of [SET](#set-the-settings-groups),
+and the settings that an app keeps behind its own SETUP key are rows of
+[SET > App Settings](#set--app-settings). Two folders also have a tile for
+their own: DV's **SETTINGS** lists SET's four digital voice pages (DV Set,
+DV Modes, DV My Station, DV Repeater Monitor Set) and the setups of DV GW,
+AllStar and EchoLink, and CW's **KEY SET** opens SET > Keyer Set.
 
 **Your own menu.** The **EDIT** key at the top left of MENU and of every
 folder moves tiles, also from one folder to another, renames them and
@@ -1442,9 +1446,9 @@ Function.
 MENU > SET lists every settings page, in order: Tone Control/TBW,
 Function, My Station, DV Set, DV Repeater Monitor Set, QSO/RX Log,
 Connectors, Display, Time Set, Bluetooth Set, WLAN Set, SD Card, Others,
-Battery, DV Modes, DV My Station, Voice Modes, Keyer Set, Setup Wizard,
-Online Update ([Online update](#online-update)) and System Check. Each,
-opened from here, goes back to SET on its own row.
+Battery, DV Modes, DV My Station, Voice Modes, Keyer Set, App Settings,
+Setup Wizard, Online Update ([Online update](#online-update)) and System
+Check. Each, opened from here, goes back to SET on its own row.
 
 ![MENU > SET, the first of its groups](../site/manual/img/set-list.png)
 
@@ -1843,6 +1847,38 @@ Rise Time (2, 4, 6 or 8 ms) and Side Tone Level (0 to 100 %). Touch a row,
 turn the MAIN dial to change it, and touch it again (or press EXIT) to
 stop; a change is saved at once. KEY SPEED and CW PITCH are on the MULTI
 popup, BK-IN on the FUNCTION popup.
+
+#### SET > App Settings
+
+Some pages and apps have settings of their own behind a **SETUP** key on
+their page. They are all listed here too, a row each, so that you do not
+have to remember which page a setting lives on. Touch a row twice (or
+turn the MAIN dial to it and press MULTI): the page opens straight on its
+settings.
+
+| Row | Its settings | The same view on the page |
+|---|---|---|
+| DV GW | the hotspot's network, server, password, RF and links | MENU > DV > DV GW > SETUP |
+| AllStar | your node number, its password, ON / OFF | MENU > DV > NET VOICE > AllStar > SETUP |
+| EchoLink | call sign, name, place, password, ON / OFF | MENU > DV > NET VOICE > EchoLink > SETUP |
+| MORSE | the trainer's keyer, speed, pitch and lessons | MENU > CW > MORSE > SET |
+| BBS | the BBS' and the packet link's limits | MENU > PACKET > BBS > VIEW, to AUTO LIMITS |
+| MESHCORE | your board's address, connect at open | MENU > PACKET > MESHCORE > SETUP |
+| WL GW | your Winlink API key, the automatic refresh | MENU > PACKET > WL GW > SETUP |
+| DX CLUSTER | the server, NEED, SPOT ME | MENU > MAPS > DX CLUSTER > SETUP |
+
+![SET > App Settings](../site/manual/img/app-settings.png)
+
+When you close the settings (EXIT, the return key, or DONE) you are back
+in this list, on the same row. A row of a card app that is not on the card
+is grey and says **not installed**. MENU > DV > SETTINGS has the first
+three rows too, next to SET's digital voice pages.
+
+Nothing moved: each page still has its SETUP key, and a change made either
+way is the same setting. APRS is not in the list because its TX+ box keeps
+nothing: what it switches on ends when you leave the APRS page.
+
+PC-tested, radio check pending.
 
 #### SET > Setup Wizard
 

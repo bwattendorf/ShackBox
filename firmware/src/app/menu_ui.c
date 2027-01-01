@@ -1122,7 +1122,8 @@ enum { Q_DASH, Q_HISTORY, Q_CALL, Q_TO_YOU, Q_N };
 
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC \
-                    || (p) == P_DVM || (p) == P_MYST || (p) == P_KEYSET || (p) == P_AWARDSEL || (p) == P_DVSETS)
+                    || (p) == P_DVM || (p) == P_MYST || (p) == P_KEYSET || (p) == P_AWARDSEL || (p) == P_DVSETS \
+                    || (p) == P_APPSET)
 /* MENU's own page and the folders': tiles (menu_nav.h's tile pages) */
 #define IS_TILES(p) (menu_nav_tp(p) >= 0)
 /* the lists whose rows' values the MAIN dial changes (a second touch: on,
@@ -1151,6 +1152,13 @@ static struct {
     struct menu_hist hist;
     struct menu_at back;                /* NAV_BACK: the page gone back to, as it is to be shown */
     int back_known;                     /* ... from pg.hist (taken out of it as the step is taken); 0: menu_nav.c's table */
+    /* a page opened on its settings (menu_nav.h MENU_VIEW_SETUP, a row of
+     * SET > App Settings): asked with the page (ask_view of ask_page), then
+     * the page's while it is open (view) */
+    int ask_view, view;
+    enum page ask_page;
+    int view_seen;                      /* ... and they were seen open: the page is left when they close */
+    int top_row;                        /* the page asked (open_asked) is a list: the row to pick; below 1 the first */
     enum page wiz_to;                   /* the page the setup wizard handed over to (its way back: the wizard) */
     int wiz_back;                       /* the wizard opened again from that page: on the screen it left */
     int ed;                             /* MENU's and the folders' pages: being edited (EDIT) */
@@ -1629,7 +1637,8 @@ static void build_fd(void)
 static void build_app(const struct app_tile *t)
 {
     pg.root = frame(0, tr_id(t->title));
-    app_go_build(pg.root, BAR_H, go_back, t, menu_hist_from(&pg.hist));  /* where it was opened from */
+    /* where it was opened from, and on its settings if a row of App Settings asked */
+    app_go_build(pg.root, BAR_H, go_back, t, menu_hist_from(&pg.hist), pg.view);
 }
 
 /* MENU > FIELD > CONTEST: Field Day and contest logging (never keys) */
@@ -3882,6 +3891,15 @@ static void key_move(int i, int steps)
     radio_ui_keyer_save();
 }
 
+/* a link list's row: its own name, or its page's as on its tile (DV GW) */
+static const char *link_name(enum page list, int row)
+{
+    uint16_t id = menu_nav_link_name(list, row);
+    const char *own = menu_nav_link_text(list, row);
+
+    return id ? tr_id(id) : own ? own : item_name(menu_nav_link(list, row));
+}
+
 static void list_open(int i)
 {
     char t[48];
@@ -3929,14 +3947,16 @@ static void list_open(int i)
         my_open(i);
         return;
     }
-    if (menu_nav_links(pg.at)) {        /* SET, DV's SETTINGS: the row's page */
+    if (menu_nav_links(pg.at)) {        /* SET, DV's SETTINGS, App Settings: the row's page */
         enum page to = menu_nav_link(pg.at, i);
 
         if (to != P_NONE) {
+            pg.ask_view = menu_nav_link_view(pg.at, i);        /* ... on its settings (DV GW's SETUP) */
+            pg.ask_page = to;
             want(to);
             return;
         }
-        lv_snprintf(t, sizeof t, tr(STR_MENU_NOT_YET), tr_id(menu_nav_link_name(pg.at, i)));
+        lv_snprintf(t, sizeof t, tr(STR_MENU_NOT_YET), link_name(pg.at, i));
         menu_ui_note(t);
         return;
     }
@@ -3998,11 +4018,14 @@ static void build_list(enum page p)
                        : p == P_DVM ? tr(STR_MENU_DV_MODES) : p == P_MYST ? tr(STR_MENU_DV_MY_STATION)
                        : p == P_AWARDSEL ? tr(STR_MENU_NEEDED_AWARDS)
                        : p == P_DVSETS ? tr(STR_MENU_DV_SETTINGS)
+                       : p == P_APPSET ? tr(STR_MENU_APP_SETTINGS)
                        : p == P_KEYSET ? tr(STR_MENU_KEYER_SET) : tr(STR_MENU_SET));
     pg.n = p == P_QUICK ? (pg.dv ? Q_N : quick_ssb() ? SSBRX_ROWS : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
            : p == P_DVM ? DVMODE_N + 1 : p == P_MYST ? MY_N
            : p == P_AWARDSEL ? SBX_NA_COUNT
            : p == P_KEYSET ? K_N : menu_nav_links(p);
+    if (p == P_APPSET)
+        look_for_apps();                /* its rows that are card apps say if their file is missing */
     for (int r = 0; r < ROWS; r++) {
         lv_obj_t *b;
 
@@ -4116,7 +4139,11 @@ static void list_update(void)
                 my_value(t, sizeof t, i);
                 value = t;
             } else if (menu_nav_links(pg.at)) {
-                name = tr_id(menu_nav_link_name(pg.at, i));
+                name = link_name(pg.at, i);
+                if (not_installed(menu_nav_link(pg.at, i))) {   /* a card app not on the card: as its tile */
+                    grey = 1;
+                    value = tr(STR_APPS_NOT_INSTALLED_TILE);    /* (its page says what to copy) */
+                }
             } else if (pg.at == P_DVM && i == DVMODE_N) {
                 name = tr(STR_DVM_DPMR);
                 value = tr(STR_DVM_DPMR_WHAT);
@@ -4458,16 +4485,37 @@ void menu_ui_ask(enum page p, int sub)
         asked = ((int)p | sub << 8) + 1;
 }
 
+/* back from a card app: the row to pick on the list asked for with it,
+ * (that list | (row + 1) << 8) + 1, 0 none. The gui task's own: noted as
+ * it starts (main.c), taken when the page asked opens. */
+static int back_row;
+
+void menu_ui_back_from_app(int page, const char *file)
+{
+    int sub, to = app_tile_back(page, &sub), row;
+
+    if (to == P_NONE)
+        return;                         /* the radio's screen */
+    row = app_tile_back_row(to, file);
+    back_row = row >= 0 && row < 255 ? (to | (row + 1) << 8) + 1 : 0;
+    menu_ui_ask((enum page)to, sub);
+}
+
 /* the page asked opened as a touch on its tile would: a list on its first
- * row (nav_step), a folder on the tile page asked, EMERGENCY on its
- * confirm screen. It was opened from nowhere: EXIT on it goes where
- * menu_nav.c's table says. */
+ * row (nav_step), or on the row that started the app it is come back from
+ * (back_row), a folder on the tile page asked, EMERGENCY on its confirm
+ * screen. It was opened from nowhere: EXIT on it goes where menu_nav.c's
+ * table says. */
 static void open_asked(enum page p, int sub)
 {
+    const int b = back_row - 1;
+
+    back_row = 0;
     ui_popup_close_all();
     ask_close();
     pg.sub = sub;
     pg.mark = -1;
+    pg.top_row = b >= 0 && (b & 0xFF) == (int)p ? (b >> 8) - 1 : -1;
     emg_by_key = 0;
     want_top(p);
 }
@@ -4506,6 +4554,30 @@ void menu_ui_note_ask(const char *t)
     note_asked = t;
 }
 
+/* ---- a page on its settings (menu_nav.h MENU_VIEW_*: a row of SET > App
+ * Settings, or of DV's SETTINGS) */
+
+/* @p, just built, shown on them. A card app is told by its page
+ * (build_app: app_go.c hands it "view=setup"). */
+static void view_show(enum page p, int view)
+{
+    if (p == P_HOTSPOT)
+        hotspot_ui_setup();
+    else if (p == P_NETVOICE)
+        net_voice_ui_setup(view == MENU_VIEW_ECHOLINK);
+    else if (p == P_BBS)
+        bbs_ui_setup();
+}
+
+/* 0: @p's settings, a view over the page, have closed (their own return
+ * key, EXIT): the page is left with them, back to the list. Settings that
+ * are one of the page's own views (BBS' SET) stay with the page, and a
+ * card app sees to its own (apps/kit/kit_page.h). */
+static int view_open(enum page p)
+{
+    return p == P_HOTSPOT ? hotspot_ui_in_setup() : p == P_NETVOICE ? net_voice_ui_in_setup() : 1;
+}
+
 /* The page asked for (pg.want) is about to be shown in place of the one
  * open (pg.at; P_NONE: the radio's screen), or the menu closed: what EXIT
  * on it will go back to, kept in pg.hist (menu_nav.h). A page opened
@@ -4517,7 +4589,9 @@ static void nav_step(void)
     const struct menu_at from = { .page = (uint8_t)pg.at, .sub = (uint8_t)pg.sub,
                                   .sel = (int16_t)(IS_TILES(pg.at) ? pg.mark : pg.sel), .top = (int16_t)pg.top };
     struct menu_at gone;
+    const int row = pg.top_row;         /* open_asked's, for this step alone */
 
+    pg.top_row = -1;
     if (pg.close) {
         menu_hist_clear(&pg.hist);
         return;
@@ -4552,8 +4626,13 @@ static void nav_step(void)
         if (IS_TILES(pg.want))
             pg.sub = 0;                 /* (NAV_TOP: the tile page and the mark asked for) */
     }
-    if (IS_LIST(pg.want))
+    if (IS_LIST(pg.want)) {
         pg.sel = pg.top = 0;
+        if (pg.nav == NAV_TOP && row > 0 && row < menu_nav_links(pg.want)) {
+            pg.sel = row;               /* back from an app: the row that started it */
+            pg.top = row - row % ROWS;
+        }
+    }
 }
 
 void menu_ui_update(int dv)
@@ -4585,6 +4664,12 @@ void menu_ui_update(int dv)
         if (pg.ed && (pg.close || !IS_TILES(pg.want)))
             ed_end();                   /* another page, or the radio: the edit ends, saved */
         nav_step();                     /* where EXIT on the page asked for goes back to */
+        /* the view asked with a page (a row of App Settings): that page's,
+         * opened, and no other's; the same page built again stays on it */
+        if (pg.close || pg.nav != NAV_KEEP || pg.want != pg.at)
+            pg.view = !pg.close && pg.nav == NAV_OPEN && pg.ask_page == pg.want ? pg.ask_view : MENU_VIEW_NONE;
+        pg.ask_view = MENU_VIEW_NONE;
+        pg.ask_page = P_NONE;
         ed_over = ed_ta = 0;            /* (they go with the page) */
         ask_close();                    /* a question over the page goes with it */
         if (pg.root)
@@ -4844,6 +4929,9 @@ void menu_ui_update(int dv)
                 build_fd();
             else
                 build_list(pg.at);
+            pg.view_seen = 0;
+            if (pg.view)
+                view_show(pg.at, pg.view);      /* on its settings (a row of App Settings) */
         }
         if (note)
             lv_obj_move_foreground(note);   /* a note a page left (PRESETS' tuned) over the next page */
@@ -4851,6 +4939,17 @@ void menu_ui_update(int dv)
             pg.wiz_to = P_NONE;         /* closed: opened again, it is not the wizard's */
         pg.close = 0;
         pg.want = P_NONE;
+    }
+    /* a page opened on its settings is left when they close (their own
+     * return key, EXIT): back to the list it was opened from. Settings
+     * that never opened (no memory for the page: it says so) leave the
+     * page as its tile opens it. */
+    if (pg.view && pg.at != P_NONE && !view_open(pg.at)) {
+        pg.view = MENU_VIEW_NONE;
+        if (pg.view_seen)
+            go_back();
+    } else if (pg.view) {
+        pg.view_seen = 1;
     }
     if (IS_LIST(pg.at))
         list_update();
