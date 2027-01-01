@@ -1449,8 +1449,9 @@ MENU > SET lists every settings page, in order: Tone Control/TBW,
 Function, My Station, DV Set, DV Repeater Monitor Set, QSO/RX Log,
 Connectors, Display, Time Set, Bluetooth Set, WLAN Set, SD Card, Others,
 Battery, DV Modes, DV My Station, Voice Modes, Keyer Set, App Settings,
-Setup Wizard, Online Update ([Online update](#online-update)) and System
-Check. Each, opened from here, goes back to SET on its own row.
+Setup Wizard, Online Update ([Online update](#online-update)), System Check
+and Hotspot Passwords ([SET > Hotspot Passwords](#set--hotspot-passwords)).
+Each, opened from here, goes back to SET on its own row.
 
 ![MENU > SET, the first of its groups](../site/manual/img/set-list.png)
 
