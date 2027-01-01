@@ -60,7 +60,7 @@ app_cmd_parse: radio_mode_ok radio_can_tune no_key
 bbs_card_load: put_loaded
 stn_card.c:file_turn: use_stations bin_part
 stn_card.c:lines: stations_line csv_line
-rptdir.c:give: rptdir_file.c:one_line
+rptdir.c:give: rptdir_file.c:one_line rptlist.c:one_line
 rptdir_tune: radio_can_tune
 scanner.c:line_end: radio_can_tune
 ~5chirp: ~8chirp_if6covers
@@ -251,6 +251,7 @@ scan.c:advance: radio_mode_ok
 scan.c:next_mem: memory_get
 scan_start: memory_get radio_mode_ok
 scanner_list_from_mem: memory_get
+scanner_set_list: radio_can_tune
 voice_set_next_filter: -
 stn_sending: stn_own_sending
 stn_pick_open: =stn_touch:3 text_pick call_alert_ui.c:pick pick_card
