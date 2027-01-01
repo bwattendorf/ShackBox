@@ -64,7 +64,7 @@
 
         // the VFO and the tuning step, at the right: in one place whether
         // the scope is enlarged or not
-        { "type": "label", "font": "bold_16", "color": "fg", "align": "top_right",
+        { "type": "label", "id": "vfo", "font": "bold_16", "color": "fg", "align": "top_right",
           "x": -6, "y": 54, "bind": "vfo" },
         { "type": "label", "style": "side", "align": "top_right", "x": -6, "y": 70, "bind": "step" },
         { "type": "label", "font": "semi_12", "color": "dim", "align": "top_right",

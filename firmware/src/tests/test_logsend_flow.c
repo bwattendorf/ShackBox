@@ -56,6 +56,7 @@ void kit_wifi_start(void) {}
 void kit_wifi_card(void) {}
 void kit_wifi_leave(void) {}
 void kit_wifi_off(void) {}
+int kit_wifi_cmd(int argc, char **argv) { (void)argc, (void)argv; return 0; }
 const struct kit_shell kit_page_shell;
 int kit_guard_mic(void) { return mic; }
 int kit_guard_card_in(void) { return card_in; }

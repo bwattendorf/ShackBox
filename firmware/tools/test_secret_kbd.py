@@ -61,7 +61,8 @@ def main():
     v.update(dict(re.findall(r"^(KIT_WIFI_SRC|PAGE_KIT|KIT_SRC)\s*:?=\s*(.*)$",
                              (SRC / "Makefile").read_text().replace("\\\n", " "), re.M)))
     pages = {n[:-5]: files(v, t) for n, t in v.items() if n.endswith("_PAGE")}
-    own = ("app/as_ui.c", "app/el_ui.c")        # ShackBox's own: AllStar's node password, EchoLink's
+    # ShackBox's own: AllStar's node password, EchoLink's, the hotspot networks'
+    own = ("app/as_ui.c", "app/el_ui.c", "app/hsp_ui.c")
     for u in users:
         if u in own:
             continue
@@ -72,7 +73,7 @@ def main():
             check("ui/secret_kbd.c" in pages[n], f"{n} asks for a secret without ui/secret_kbd.c: its ui_private() is always 0")
             for w in WEB:
                 check(w not in pages[n], f"{n} links {w} and opens the password's keys")
-    # ShackBox itself opens them (AllStar, EchoLink): its web page and its captures ask first
+    # ShackBox itself opens them (AllStar, EchoLink, Hotspot Passwords): its web page and its captures ask first
     web = code(SRC / "wifi" / "web.c")
     for f in ("changed_tiles", "fill_screen"):
         body = re.search(r"static \w+ " + f + r"\(struct conn \*c\)\s*\{(.*?)\n\}", web, re.S)
@@ -89,6 +90,12 @@ def main():
         check(f in users, f"{f} no longer opens the password's keys")
         check(not re.search(r"\b(LOG[IWE]|say|log_write)\s*\(", ui), f"{f} logs")
         check(not re.search(r"\b(?:lv_\w*set_text\w*|text)\([^;]*cfg\.pw(?!\[0\] \?)", ui), f"{f} shows the password")
+    # Hotspot Passwords: a server's password is only asked for (stars or "none"), the one typed only handed to the card
+    hsp = code(SRC / "app" / "hsp_ui.c")
+    check('p && p[0] ? "********"' in hsp, "hsp_ui.c: a password's row is no longer stars")
+    done = re.search(r"static void pass_done\(const char \*t\)\s*\{(.*?)\n\}", hsp, re.S)
+    check(done and not re.search(r"(?:set_text\w*|snprintf|text|note|put)\([^;]*\bt\b", done[1].replace("hs_card_pass_put(", "card(")),
+          "hsp_ui.c shows or copies the password typed")
     # what makes them private, and what asks
     kbd = code(SRC / "ui" / "secret_kbd.c")
     check(not re.search(r"lv_(keyboard|textarea)_", kbd), "secret_kbd.c has an lv_keyboard: the web's finds it")

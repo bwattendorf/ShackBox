@@ -120,6 +120,7 @@ void ui_chip_set_look(lv_obj_t *o, enum ui_chip_look l) { (void)o, (void)l; }
 void ui_chip_set_text(lv_obj_t *o, const char *t) { lv_label_set_text(o, t); }
 lv_obj_t *ui_freq_create(lv_obj_t *p, int x, int y) { (void)p, (void)x, (void)y; return cell(0); }
 void ui_freq_set(lv_obj_t *o, uint32_t hz) { (void)o, (void)hz; }
+void ui_freq_set_tx(lv_obj_t *o, bool on) { (void)o, (void)on; }
 void ui_freq_set_step(lv_obj_t *o, uint32_t s) { (void)o, (void)s; }
 lv_obj_t *ui_meter_create(lv_obj_t *p, int x, int y) { (void)p, (void)x, (void)y; return cell(0); }
 void ui_meter_set(lv_obj_t *o, const struct ui_meter *m) { (void)o, (void)m; }
