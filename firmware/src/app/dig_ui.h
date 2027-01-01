@@ -10,6 +10,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "lvgl.h"
+#include "dig_tune.h"
 
 #define DIG_UI_WF_X   10
 #define DIG_UI_WF_W   384
@@ -28,6 +29,9 @@ struct dig_page {
     uint32_t hz_shown, text_seq;
     int mode_shown;
     char info_shown[96], status_shown[96];
+    struct dig_quiet quiet;             /* no new sound: no rows, and after a while */
+    lv_obj_t *quiet_note;               /* this over the waterfall; 0 without its pixels */
+    int quiet_shown;
 };
 
 /* @span_hz across the waterfall (1500 or 3000), @scale its four labels
@@ -39,8 +43,10 @@ void dig_page_build(struct dig_page *p, lv_obj_t *root, int top, void (*exit)(vo
  * page goes on without its waterfall (a note in its place): the decoder,
  * the text and a touch to tune still work. */
 void dig_page_closed(struct dig_page *p);
-/* often: the title line, the text, the waterfall; 1 when a new row was
- * drawn (p->db and p->floor10 fresh) */
+/* often: the title line, the text, the waterfall; 1 at a row's turn
+ * (p->db and p->floor10 fresh). With no new sound coming in (dig_tune.h
+ * dig_quiet_row) no row is drawn, p->db is silence's, the floor stays,
+ * and after half a second a note over the waterfall says so */
 int dig_page_update(struct dig_page *p);
 int dig_page_touch_hz(const struct dig_page *p);   /* the audio Hz under the touch on the waterfall */
 /* a key at @y, @h high: @caption small over a value (returned in @value),

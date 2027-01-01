@@ -1977,6 +1977,7 @@ enum str_id {
     STR_DIG_RTTY_THE_RADIO_IN,
     STR_DIG_CW_THE_RADIO_IN,
     STR_DIG_THE_SQUELCH_IS_CLOSED,
+    STR_DIG_NO_AUDIO,
     STR_KTUNE_NOT_IN_TX,
     STR_KTUNE_USUAL,
     STR_KTUNE_CUSTOM,
@@ -4402,7 +4403,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3065
+#define STR_N_BASE 3066
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -6377,6 +6378,7 @@ enum str_id {
 #define STR_DIG_RTTY_THE_RADIO_IN_EN "RTTY: the radio in RTTY, USB or LSB"
 #define STR_DIG_CW_THE_RADIO_IN_EN "CW: the radio in CW or SSB"
 #define STR_DIG_THE_SQUELCH_IS_CLOSED_EN "The squelch is closed: no audio to decode (SQL to 0)"
+#define STR_DIG_NO_AUDIO_EN "No receive audio"
 #define STR_KTUNE_NOT_IN_TX_EN "Not while transmitting"
 #define STR_KTUNE_USUAL_EN "Usual frequencies for this mode"
 #define STR_KTUNE_CUSTOM_EN "Custom, not rules: check your own\nband plan, and listen first"
@@ -10771,6 +10773,7 @@ static const char *const lang_key_names[STR_N] = {
     "DIG_RTTY_THE_RADIO_IN",
     "DIG_CW_THE_RADIO_IN",
     "DIG_THE_SQUELCH_IS_CLOSED",
+    "DIG_NO_AUDIO",
     "KTUNE_NOT_IN_TX",
     "KTUNE_USUAL",
     "KTUNE_CUSTOM",

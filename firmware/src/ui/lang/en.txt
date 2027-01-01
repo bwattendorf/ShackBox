@@ -2131,6 +2131,7 @@ DIG_PSK_THE_RADIO_IN=PSK: the radio in USB or LSB
 DIG_RTTY_THE_RADIO_IN=RTTY: the radio in RTTY, USB or LSB
 DIG_CW_THE_RADIO_IN=CW: the radio in CW or SSB
 DIG_THE_SQUELCH_IS_CLOSED=The squelch is closed: no audio to decode (SQL to 0)
+DIG_NO_AUDIO=No receive audio
 
 # src/app/hell_ui.c
 HELL_READ_A_REAL_FELD=Read a real Feld Hell recording on the PC; not yet on the air

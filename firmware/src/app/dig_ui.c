@@ -57,6 +57,7 @@ void dig_page_build(struct dig_page *p, lv_obj_t *root, int top, void (*exit)(vo
     if (p->bins > DIG_UI_BINS)
         p->bins = DIG_UI_BINS;
     p->floor_lo = DIG_HZ_BIN(floor_hz);
+    p->quiet.heard = dig_rx_audio(p->db, 0);    /* from now: what the ring holds came before the page */
     p->mode_shown = -1;
     p->text_seq = 0xFFFFFFFFu;          /* drawn at once */
     if (!palette[255])
@@ -79,6 +80,14 @@ void dig_page_build(struct dig_page *p, lv_obj_t *root, int top, void (*exit)(vo
     lv_obj_set_pos(p->wf, DIG_UI_WF_X, top + 2);
     lv_obj_add_flag(p->wf, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(p->wf, 4);
+    if (wf_px) {                        /* in its middle while no new sound comes in (quiet_show) */
+        p->quiet_note = ui_text(root, &ui_font_semi_12, UI_AMBER, tr(STR_DIG_NO_AUDIO));
+        lv_obj_set_style_bg_opa(p->quiet_note, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(p->quiet_note, ui_c(UI_BG0), 0);
+        lv_obj_set_style_pad_hor(p->quiet_note, 6, 0);
+        lv_obj_align_to(p->quiet_note, p->wf, LV_ALIGN_CENTER, 0, 0);
+        lv_obj_add_flag(p->quiet_note, LV_OBJ_FLAG_HIDDEN);
+    }
     for (int i = 0; i < 4; i++) {       /* under it, each at its place */
         int x = DIG_UI_WF_X + i * DIG_UI_WF_W / 3;
         int lw = lv_text_get_width(scale[i], strlen(scale[i]), &ui_font_semi_12, 0);
@@ -98,14 +107,36 @@ void dig_page_build(struct dig_page *p, lv_obj_t *root, int top, void (*exit)(vo
     lv_obj_set_pos(p->status, 8, top + STATUS_Y);
 }
 
-/* a new row on top of the waterfall, the others down one */
+/* the note over the waterfall: no new sound is coming in */
+static void quiet_show(struct dig_page *p, int on)
+{
+    if (!p->quiet_note || on == p->quiet_shown)
+        return;
+    p->quiet_shown = on;
+    if (on) {
+        lv_obj_remove_flag(p->quiet_note, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_to_index(p->quiet_note, -1);    /* the foreground: over the page's marker lines */
+    } else {
+        lv_obj_add_flag(p->quiet_note, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+/* a row's turn: a new row on top of the waterfall, the others down one.
+ * None while no new sound comes in: it would be the last row again, and
+ * the waterfall looked frozen with nothing to say why (#254) */
 static void waterfall_row(struct dig_page *p)
 {
     static int16_t x[AUDIO_SPEC_N];
     int bin_w = DIG_UI_WF_W / p->bins;
+    uint32_t heard = dig_rx_audio(x, AUDIO_SPEC_N);
     int32_t mean;
 
-    dig_rx_audio(x, AUDIO_SPEC_N);
+    if (!dig_quiet_row(&p->quiet, x, AUDIO_SPEC_N, heard)) {
+        memset(p->db, 0, sizeof p->db);     /* silence's levels (audio_spec.h); the floor as it was */
+        quiet_show(p, dig_quiet_long(&p->quiet));
+        return;
+    }
+    quiet_show(p, 0);
     audio_spec(x, p->db, p->bins);
     mean = dig_floor10(p->db, p->floor_lo, p->bins);
     p->floor10 = p->floor10 ? p->floor10 + (mean - p->floor10) / 8 : mean;

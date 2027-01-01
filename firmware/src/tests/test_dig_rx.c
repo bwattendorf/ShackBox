@@ -112,10 +112,13 @@ static void test_no_room(void)
 static void test_feed(void)
 {
     struct dig_rx_status s;
+    int16_t a[64];
+    uint32_t heard;
 
     dig_rx_cw(700);
     host_tasks_run(2);
     pushed = 0;
+    heard = dig_rx_audio(a, 64);
     for (int i = 0; i < 50; i++) {
         for (int j = 0; j < 320; j++)
             dig_rx_sample((int16_t)(j & 1 ? 500 : -500));
@@ -124,6 +127,12 @@ static void test_feed(void)
     CHECK(pushed > 7900 && pushed <= 8000);
     dig_rx_status(&s);
     CHECK_EQ(s.lost, 0);
+    /* the waterfall's count of the 8 kHz samples so far: on by what came
+     * in, and where it was while nothing does (the page says so then) */
+    CHECK_EQ(dig_rx_audio(a, 64) - heard, (uint32_t)pushed);
+    heard = dig_rx_audio(a, 64);
+    host_tasks_run(5);
+    CHECK_EQ(dig_rx_audio(a, 64), heard);
     for (int i = 0; i < 20000; i++)
         dig_rx_sample(1);
     host_tasks_run(1);

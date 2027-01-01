@@ -1418,6 +1418,7 @@ DIG_PSK_THE_RADIO_IN=PSK: das Gerät in USB oder LSB
 DIG_RTTY_THE_RADIO_IN=RTTY: das Gerät in RTTY, USB oder LSB
 DIG_CW_THE_RADIO_IN=CW: das Gerät in CW oder SSB
 DIG_THE_SQUELCH_IS_CLOSED=Die Rauschsperre ist zu: kein Audio zum Dekodieren (SQL auf 0)
+DIG_NO_AUDIO=Kein Empfangsaudio
 
 # src/app/hell_ui.c
 HELL_READ_A_REAL_FELD=Eine echte Feld-Hell-Aufnahme am PC lesen; noch nicht auf dem Band

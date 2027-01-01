@@ -63,6 +63,26 @@ int dig_auto_row(struct dig_auto *a, const int16_t *db, int bins, int floor10, i
     return d >= DIG_AUTO_MOVE || d <= -DIG_AUTO_MOVE ? a->cand : -1;
 }
 
+int dig_quiet_row(struct dig_quiet *q, const int16_t *x, int n, uint32_t heard)
+{
+    int live = 0;
+
+    if (heard != q->heard)              /* some came in: anything but one value in them? */
+        for (int i = 1; i < n && !live; i++)
+            live = x[i] != x[0];
+    q->heard = heard;
+    if (live)
+        q->rows = 0;
+    else if (q->rows < DIG_QUIET_ROWS)
+        q->rows++;
+    return live;
+}
+
+int dig_quiet_long(const struct dig_quiet *q)
+{
+    return q->rows >= DIG_QUIET_ROWS;
+}
+
 int dig_cw_pitch(int hz)
 {
     return hz < DIG_CW_MIN ? DIG_CW_MIN : hz > DIG_CW_MAX ? DIG_CW_MAX : hz;

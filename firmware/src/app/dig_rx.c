@@ -234,7 +234,7 @@ uint32_t dig_rx_text(char *out, int cap, uint32_t seen)
     return seq;
 }
 
-void dig_rx_audio(int16_t *out, int n)
+uint32_t dig_rx_audio(int16_t *out, int n)
 {
     uint32_t w = wf_w;
 
@@ -242,4 +242,5 @@ void dig_rx_audio(int16_t *out, int n)
         n = WF_N;
     for (int i = 0; i < n; i++)
         out[i] = wf[(w - (uint32_t)n + (uint32_t)i) % WF_N];
+    return w;
 }

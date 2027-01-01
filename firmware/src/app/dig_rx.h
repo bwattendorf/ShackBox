@@ -66,7 +66,9 @@ void dig_rx_status(struct dig_rx_status *out);
 /* the text: its change count; copied (NUL-terminated) only when it differs
  * from @seen, returns the count */
 uint32_t dig_rx_text(char *out, int cap, uint32_t seen);
-/* the newest @n samples of the 8 kHz audio (n <= 1024), oldest first */
-void dig_rx_audio(int16_t *out, int n);
+/* the newest @n samples of the 8 kHz audio (n <= 1024), oldest first;
+ * returns how many there have been so far (it wraps): what it was at the
+ * call before, and none came in meanwhile (dig_tune.h dig_quiet_row) */
+uint32_t dig_rx_audio(int16_t *out, int n);
 
 #endif

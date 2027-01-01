@@ -24,6 +24,22 @@ int dig_peak(const int16_t *db, int lo, int hi);
  * @min10 over @floor10, else @bin itself */
 int dig_snap(const int16_t *db, int bins, int bin, int reach, int floor10, int min10);
 
+/* The waterfall row by row: is there new sound to draw? None when nothing
+ * came in since the row before (the feed stopped: @heard, the count of
+ * samples so far, stands), and none when the newest samples are all one
+ * value (digital silence: the squelch shut, the audio muted). A row of
+ * either would be the last one again: the waterfall stood still with
+ * nothing to say why (#254). */
+#define DIG_QUIET_ROWS 5                /* such rows one after another (half a second), and the page says so */
+struct dig_quiet {
+    uint32_t heard;                     /* the count at the row before */
+    int rows;                           /* rows without new sound so far, to DIG_QUIET_ROWS */
+};
+/* a row's turn with the @n newest samples @x: 1 new sound, 0 none */
+int dig_quiet_row(struct dig_quiet *q, const int16_t *x, int n, uint32_t heard);
+/* no new sound for DIG_QUIET_ROWS rows */
+int dig_quiet_long(const struct dig_quiet *q);
+
 /* CW's AUTO: the strongest tone in the pitch range, once it has stayed put */
 #define DIG_AUTO_MIN10 100              /* 10 dB over the floor counts */
 #define DIG_AUTO_ROWS  5                /* rows with it in the same place (+-1 bin) */

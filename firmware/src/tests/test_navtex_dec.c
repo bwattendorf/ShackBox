@@ -90,7 +90,7 @@ int main(void)
     struct dig_rx_status s;
     int16_t a[64];
     char t[16];
-    uint32_t seq;
+    uint32_t seq, count;
     int why, n = 0;
 
     CHECK_EQ(dig_app_start(), 0);
@@ -132,9 +132,15 @@ int main(void)
     host_tasks_run(2);
 
     pushed = 0;
+    count = dig_rx_audio(a, 64);
     feed_ms(1000);
     CHECK(pushed > 7900 && pushed <= 8000);
-    dig_rx_audio(a, 64);
+    /* the waterfall's count of the 8 kHz samples so far: on by what came
+     * in, and where it was while nothing does (the page says so then) */
+    CHECK_EQ(dig_rx_audio(a, 64) - count, (uint32_t)pushed);
+    count = dig_rx_audio(a, 64);
+    host_tasks_run(5);
+    CHECK_EQ(dig_rx_audio(a, 64), count);
     dig_rx_status(&s);
     CHECK_EQ(s.lost, 0);
     CHECK_EQ(s.signal, 0);

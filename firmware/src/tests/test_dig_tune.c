@@ -40,6 +40,50 @@ int main(void)
     CHECK_EQ(dig_snap(db, BINS, 1, 4, 320, 60), 1);         /* at the edges */
     CHECK_EQ(dig_snap(db, BINS, BINS - 1, 4, 320, 60), BINS - 1);
 
+    /* the waterfall's rows: new sound, or none (the count of samples
+     * stands, or every sample is the same); said after DIG_QUIET_ROWS */
+    {
+        struct dig_quiet q = { 0, 0 };
+        int16_t x[64];
+        uint32_t heard = 0xFFFFFF00u;   /* the count wraps: only "another" counts */
+
+        for (int i = 0; i < 64; i++)
+            x[i] = (int16_t)((i * 37 % 11 - 5) * 100);
+        for (int i = 0; i < 3; i++) {
+            CHECK_EQ(dig_quiet_row(&q, x, 64, heard += 100), 1);
+            CHECK_EQ(dig_quiet_long(&q), 0);
+        }
+        for (int i = 1; i <= DIG_QUIET_ROWS + 3; i++) {     /* nothing more came in */
+            CHECK_EQ(dig_quiet_row(&q, x, 64, heard), 0);
+            CHECK_EQ(dig_quiet_long(&q), i >= DIG_QUIET_ROWS);
+        }
+        CHECK_EQ(dig_quiet_row(&q, x, 64, heard += 100), 1);        /* again: at once */
+        CHECK_EQ(dig_quiet_long(&q), 0);
+        CHECK_EQ(dig_quiet_row(&q, x, 64, heard += 100), 1);
+        for (int i = 0; i < 64; i++)
+            x[i] = 0;
+        for (int i = 1; i <= DIG_QUIET_ROWS; i++) {         /* coming in, all 0 */
+            CHECK_EQ(dig_quiet_row(&q, x, 64, heard += 100), 0);
+            CHECK_EQ(dig_quiet_long(&q), i >= DIG_QUIET_ROWS);
+        }
+        x[63] = 1;                                          /* one count in the newest: sound */
+        CHECK_EQ(dig_quiet_row(&q, x, 64, heard += 100), 1);
+        CHECK_EQ(dig_quiet_long(&q), 0);
+        for (int i = 0; i < 64; i++)
+            x[i] = 700;                                     /* all one value, not 0 */
+        CHECK_EQ(dig_quiet_row(&q, x, 64, heard += 100), 0);
+        CHECK_EQ(dig_quiet_row(&q, x, 64, heard + 0x200u), 0);      /* (past the wrap) */
+        /* a gap shorter than DIG_QUIET_ROWS is not said */
+        x[5] = -700;
+        CHECK_EQ(dig_quiet_row(&q, x, 64, heard += 0x300u), 1);
+        for (int i = 1; i < DIG_QUIET_ROWS; i++) {
+            CHECK_EQ(dig_quiet_row(&q, x, 64, heard), 0);
+            CHECK_EQ(dig_quiet_long(&q), 0);
+        }
+        CHECK_EQ(dig_quiet_row(&q, x, 64, heard += 100), 1);
+        CHECK_EQ(dig_quiet_long(&q), 0);
+    }
+
     /* AUTO: a tone at 750 Hz, the pitch at 600: moved after DIG_AUTO_ROWS rows */
     flat(300);
     db[48] = 600;

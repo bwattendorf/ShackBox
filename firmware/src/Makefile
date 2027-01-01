@@ -1513,6 +1513,11 @@ export TEST_SRC_layout_mem := -Igui -Iui -I$(LVGL) -DLV_CONF_INCLUDE_SIMPLE -fsa
     -fno-sanitize-recover=all
 # the screen's words (ui/lang.h), for the tests of files that show some
 LANG_SRC := -Iui ui/lang.c ui/str_en.c
+# test_dig_ui: the CW, RTTY, PSK and NAVTEX pages' waterfall (app/dig_ui.c,
+# #included) on stand-ins for LVGL: a row only for new sound, the note
+# when none comes in (#254)
+TESTS += dig_ui
+export TEST_SRC_dig_ui := -Igui -I$(LVGL) -DLV_CONF_INCLUDE_SIMPLE $(LANG_SRC) app/dig_tune.c app/audio_spec.c
 # test_app_tiles: the tiles that are card apps (app/app_tiles.c), the way back
 TESTS += app_tiles
 export TEST_SRC_app_tiles := app/menu_nav.c drivers/tx_guard.c lib/app_image.c $(LANG_SRC)
