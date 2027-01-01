@@ -2983,6 +2983,12 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
 
 #### Apps & UI
 
+- In progress: [MENU as folders, and App Settings](docs/IDEAS.md#menu-as-folders-and-app-settings)
+  - Built and PC-tested (branch cloud/menu-folders, merged into update10 on
+    2027-01-01). "Added" only after the radio checklist and the nightly
+    self-test of docs/cloud/menu-folders.md have passed on the radio.
+  - Its "Changed on purpose" list is not confirmed by Bruce yet: ask before
+    a release carries it.
 - In progress: [ShackBox SDK](docs/IDEAS.md#shackbox-sdk)
   - Receive only: no transmit in its headers, and the build refuses the
     transmit mark. Not a lock: an app has full control of the hardware.

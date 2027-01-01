@@ -1778,6 +1778,32 @@ Status: In progress.
 
 ## Apps & UI
 
+### MENU as folders, and App Settings
+
+(Bruce, 2027-01-01; branch cloud/menu-folders, merged into update10 the same
+day; issue #272.) "Clean up the menus so everything is not duplicated but is more folder
+like ... all setting pages for any app is also a field in the settings page
+... less but more organized menus that are easy to navigate and understand."
+**In progress. PC-tested, radio check pending.**
+
+- MENU is one page of ten tiles: the folders RADIO, DV, DIGITAL, CW, PACKET,
+  LISTEN, FIELD, MAPS and TOOLS, and SET. Every mode, app and tool has one
+  tile in one folder; nothing is in the menu twice. DV has two pages of tiles.
+- EXIT and every return key go back to the page this one was opened from, on
+  the row or the page of tiles it was left on.
+- SET > App Settings lists the pages and apps that keep their settings in a
+  view of their own (DV GW, AllStar, EchoLink, MORSE, BBS, MESHCORE, WL GW,
+  DX CLUSTER) and opens each on them. MENU > DV > SETTINGS lists digital
+  voice's settings pages.
+- The operator's own menu (EDIT) is a new file format, `SHACKBOX-MENU 2`. A
+  menu made before the folders is not used and not deleted.
+- What was built, what was changed on purpose, the radio checklist and the
+  self-test's changes: [cloud/menu-folders.md](cloud/menu-folders.md). The
+  pages and their ways back: [MENUS.md](../firmware/docs/MENUS.md).
+- Missing: a run on a radio (the checklist's ten items and the nightly
+  self-test), Bruce's yes to the "Changed on purpose" list, new pictures of
+  MENU and a folder for the site.
+
 ### ShackBox SDK
 
 (Bruce, 2026-12-27, for v1.0.0-rc.2; branch cloud/rc2-sdk.) One zip with which
