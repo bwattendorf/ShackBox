@@ -969,6 +969,8 @@ export TEST_SRC_as_link := app/as_link.c app/allstar.c -fsanitize=address,undefi
 export TEST_SRC_web_guard := -Iwifi wifi/web_guard.c
 # test_panel_ctl: the web page's controls (app/panel_ctl.c)
 TESTS += panel_ctl
+# test_rds_text: what RDS shows of a noisy station (modes/rds.c, #included, #279)
+TESTS += rds_text
 # test_station_live: the station page's live line (app/station_live.c)
 TESTS += station_live
 export TEST_SRC_station_live := app/station_live.c

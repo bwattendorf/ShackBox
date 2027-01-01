@@ -32,6 +32,17 @@
  *   7. Groups (A B C D): A is the PI code; B the group's type, TP, PTY;
  *      0A/0B: two characters of the PS name (and TA, M/S); 2A: four of
  *      the radio text, 2B: two; 4A: the clock time.
+ *   8. What is believed (#279): a mended block may be rubbish that looked
+ *      like a short burst (FIX_MAX below), and a wrong block B puts right
+ *      letters in the wrong place or wipes the text; and one rubbish
+ *      block in 1024 even looks clean. So two characters are shown at
+ *      once only when their block and the group's B came clean after a
+ *      second without a bad block (SURE_RUN); else when the same two
+ *      came for the same place twice running. A new text (the A/B flag)
+ *      likewise, one of the two clean. The PI, and TP with PTY, come
+ *      eleven times a second: always twice running, one of the two
+ *      clean. TA, M/S and the clock: clean only. What it costs and
+ *      gains: tests/test_rds_text.c.
  *
  * scope_rx.c hands the words over in the dsp task, which has no VFP: there
  * rds_sample() only stores them in a ring (integers). The task "rds" (the
@@ -78,14 +89,18 @@ static uint32_t last_at;                /* and where it ended */
 static int expect;                      /* synced: the next block, 0..3 = A..D */
 static int in_block;                    /*         its bits so far */
 static uint16_t hist;                   /*         the last 16 blocks, bit set: bad */
+static unsigned good_run;               /*         blocks since the last bad one (or sync) */
 static uint16_t blk[4];                 /* this group's blocks */
 static unsigned blk_ok;                 /*          which are good, bits 0..3 */
+static unsigned blk_mend;               /*          which of those were mended */
 static int blk_cp;                      /*          C was C' */
 
 /* The longest burst mended. The code corrects 5, but 416 of the 1024
  * syndromes then mean a burst: random rubbish would pass as mended 40 % of
- * the time. With 2, 51 of them: 5 %. */
+ * the time. With 2, 51 of them: 5 %. (A bit wrong on the air is two wrong
+ * after the differential decoding, so 1 would mend next to nothing.) */
 #define FIX_MAX 2
+#define SURE_RUN 46                     /* blocks without a bad one: 1 s */
 static uint32_t fix[1024];              /* syndrome -> the burst it means, 0 none */
 static int fix_ready;
 
@@ -179,64 +194,96 @@ static void mjd_date(long mjd, int *y, int *m, int *d)
     *m = mp - 1 - k * 12;
 }
 
+/* What came last, clean or mended, to tell what comes twice running (8.) */
+static int pi_last, head_last, ab_last; /* the PI; TP and PTY; the text's A/B flag; -1 none */
+static int pi_clean, head_clean, ab_clean;      /* ... that one came clean */
+static uint16_t ps_last[4], rt_last[32];        /* two characters each */
+static uint32_t ps_came, rt_came;       /* a bit for each that came */
+
+/* two characters @two for place @at: to be shown? @sure: at once */
+static int believed(uint16_t *last, uint32_t *came, int at, uint16_t two, int sure)
+{
+    int again = (*came >> at & 1) && last[at] == two;
+
+    last[at] = two;
+    *came |= 1u << at;
+    return sure || again;
+}
+
 static void group(void)
 {
     uint16_t b = blk[1], c = blk[2], d = blk[3];
-    int type, ver;
+    int type, ver, head, clean_b = !(blk_mend & 2), sure_b = clean_b && good_run >= SURE_RUN;
 
-    if (blk_ok & 1)
-        rds.pi = blk[0];
-    else if ((blk_ok & 4) && blk_cp)
-        rds.pi = c;                     /* C' repeats the PI */
+    if ((blk_ok & 1) || ((blk_ok & 4) && blk_cp)) {
+        int pi = blk_ok & 1 ? blk[0] : c;       /* C' repeats the PI */
+        int clean = !(blk_mend & (blk_ok & 1 ? 1 : 4));
+
+        if (pi == pi_last && (clean || pi_clean))
+            rds.pi = pi;
+        pi_last = pi;
+        pi_clean = clean;
+    }
     if (!(blk_ok & 2))
         return;                         /* no B: the type is not known */
     type = b >> 12;
     ver = b >> 11 & 1;
     rds.groups++;
     rds.group_count[2 * type + ver]++;
-    rds.tp = b >> 10 & 1;
-    rds.pty = b >> 5 & 0x1F;
+    head = b >> 5 & 0x3F;
+    if (head == head_last && (clean_b || head_clean)) {
+        rds.tp = head >> 5;
+        rds.pty = head & 0x1F;
+    }
+    head_last = head;
+    head_clean = clean_b;
     if (type == 0) {                    /* 0A, 0B: the PS name */
-        rds.ta = b >> 4 & 1;
-        rds.ms = b >> 3 & 1;
-        if (blk_ok & 8) {
-            int seg = b & 3;
+        int seg = b & 3;
 
+        if (clean_b) {
+            rds.ta = b >> 4 & 1;
+            rds.ms = b >> 3 & 1;
+        }
+        if ((blk_ok & 8) && believed(ps_last, &ps_came, seg, d, sure_b && !(blk_mend & 8))) {
             rds.ps[2 * seg] = rds_char(d >> 8);
             rds.ps[2 * seg + 1] = rds_char(d & 0xFF);
             rds.ps_have |= 1u << seg;
         }
     } else if (type == 2) {             /* 2A, 2B: the radio text */
         int ab = b >> 4 & 1, addr = b & 0xF;
-        unsigned ch[4];
-        int n = 0, at;
+        int sure = sure_b || (ab == ab_last && (clean_b || ab_clean));
 
+        ab_last = ab;
+        ab_clean = clean_b;
         if (ab != rds.rt_ab) {          /* a new text: start again */
+            if (!sure)
+                return;
             for (int i = 0; i < 64; i++)
                 rds.rt[i] = ' ';
             rds.rt[64] = 0;
             rds.rt_ab = ab;
+            rt_came = 0;
         }
-        if (!ver) {
-            if ((blk_ok & 12) != 12)
-                return;
-            ch[0] = c >> 8, ch[1] = c & 0xFF, ch[2] = d >> 8, ch[3] = d & 0xFF;
-            n = 4;
-        } else {
-            if (!(blk_ok & 8))
-                return;
-            ch[0] = d >> 8, ch[1] = d & 0xFF;
-            n = 2;
-        }
-        at = addr * n;
-        for (int i = 0; i < n && at + i < 64; i++) {
-            if (ch[i] == 0x0D) {        /* the end of the text */
-                rds.rt[at + i] = 0;
+        /* 2A: C and D, four characters; 2B: D alone, two */
+        for (int k = ver ? 3 : 2; k <= 3; k++) {
+            int at = ver ? addr : 2 * addr + k - 2;
+            uint16_t two = blk[k];
+
+            if (!(blk_ok & 1u << k) || (k == 2 && blk_cp) ||
+                !believed(rt_last, &rt_came, at, two, sure_b && !(blk_mend & 1u << k)))
+                continue;
+            if (two >> 8 == 0x0D) {     /* the end of the text */
+                rds.rt[2 * at] = 0;
                 break;
             }
-            rds.rt[at + i] = rds_char(ch[i]);
+            rds.rt[2 * at] = rds_char(two >> 8);
+            if ((two & 0xFF) == 0x0D) {
+                rds.rt[2 * at + 1] = 0;
+                break;
+            }
+            rds.rt[2 * at + 1] = rds_char(two & 0xFF);
         }
-    } else if (type == 4 && !ver && (blk_ok & 12) == 12) {     /* 4A: the clock */
+    } else if (type == 4 && !ver && !blk_cp && (blk_ok & 12) == 12 && !(blk_mend & 14)) {      /* 4A: the clock */
         long mjd = (long)(b & 3) << 15 | c >> 1;
         int utc = (((c & 1) << 4 | d >> 12) & 0x1F) * 60 + (d >> 6 & 0x3F);
         int off = (d & 0x1F) * 30 * (d & 0x20 ? -1 : 1);
@@ -273,9 +320,10 @@ static void bit_in(int bit)
             rds.synced = 1;
             rds.syncs++;
             hist = 0;
+            good_run = 0;
             in_block = 0;
             expect = (t + 1) % 4;
-            blk_ok = 0;
+            blk_ok = blk_mend = 0;
             if (t == 3) {
                 ;                       /* a group starts with the next block */
             } else {
@@ -293,6 +341,7 @@ static void bit_in(int bit)
     in_block = 0;
     t = block_type(syndrome(reg), &cp);
     hist <<= 1;
+    good_run++;
     if (t == expect) {
         blk[t] = reg >> 10 & 0xFFFF;
         blk_ok |= 1u << t;
@@ -305,17 +354,19 @@ static void bit_in(int bit)
         if (correct(&w, expect, &cp)) {         /* a short burst: mended */
             blk[expect] = w >> 10 & 0xFFFF;
             blk_ok |= 1u << expect;
+            blk_mend |= 1u << expect;
             if (expect == 2)
                 blk_cp = cp;
             rds.blocks_fixed++;
         } else {
             hist |= 1;
+            good_run = 0;
             rds.blocks_bad++;
         }
     }
     if (expect == 3) {                  /* the group is complete */
         group();
-        blk_ok = 0;
+        blk_ok = blk_mend = 0;
         blk_cp = 0;
     }
     expect = (expect + 1) % 4;
@@ -444,6 +495,8 @@ static void do_clear(void)
     rds.ps_have = 0;
     rds.rt[0] = 0;
     rds.rt_ab = -1;
+    pi_last = head_last = ab_last = -1;
+    ps_came = rt_came = 0;
     rds.ct_valid = 0;
     rds.synced = 0;
     last_t = -1;
