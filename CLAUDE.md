@@ -2780,6 +2780,12 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
 
 #### Digital modes
 
+- In progress: [Decode on the main screen (Bruce, 2027-01-01)](docs/IDEAS.md#decode-on-the-main-screen-bruce-2027-01-01)
+  - Receive only: the strip never keys, tunes or changes the mode.
+  - HF's data modes are not tried on 2 m and 70 cm, nor V/UHF's on HF
+    (Bruce). CW and the digital voice callers: wherever they are chosen.
+  - Built and PC-tested on the local branch mdec (issue #275). "Added"
+    only after the radio check.
 - In progress: [Winlink in the firmware](docs/IDEAS.md#winlink-in-the-firmware)
   - The Winlink password is entered on the radio, never on the card or in
     the log.

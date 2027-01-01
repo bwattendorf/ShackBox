@@ -617,6 +617,40 @@ is one line in `firmware/src/dsp/scope.c`.
 
 ## Digital modes
 
+### Decode on the main screen (Bruce, 2027-01-01)
+
+Status: In progress. Built and PC-tested on the local branch mdec; not on a
+radio yet. Issue #275.
+
+"Adding more modes on the main receiver screen like dv and digital and then
+when cw, or digital modes are selected decode and show the call sign or the
+data. And also have a way to click on the data and then go to that modes
+screen like ft8 or cw." The same day: "when in vhf and uhf Do not try and
+decode the hf digital and the same for all of the modes on the other side";
+"On dv we should show the call sign if it is decoded"; "We should be able to
+turn the decode on and off in the function menu".
+
+- In CW, in RTTY and on the FT8 and FT4 frequencies what is heard is decoded
+  on the radio's own screen, with no page opened: a strip at the foot of the
+  band scope with what is decoded (CW and its speed, RTTY, FT8, FT4), the
+  call sign the text names and the newest text. Our own call in it: amber.
+- A touch on the strip opens that mode's page; EXIT comes back. With nothing
+  decoded for a while the strip shrinks to a small key with the mode's name.
+- In a digital voice mode the caller's call sign shows under the frequency as
+  soon as it is decoded, with CALL OFF too.
+- The MODE popup's third page, DATA: FT8, FT4, WSPR, JS8, PSK, OLIVIA, SSTV
+  and MORE below 100 MHz; APRS, PACKET and MORE from 2 m up. FT8 and FT4 tune
+  to the band's frequency in USB and stay on the radio's screen.
+- RTTY, FT8 and FT4 below 100 MHz only; CW and the callers anywhere.
+- SET > Function > Decode on Main Screen, ON at first; the FUNCTION popup's
+  DECODE tile is the same switch (settings byte 1002).
+- Receive only: nothing in it keys, tunes or changes the mode.
+- Limits for now: CW at the radio's CW pitch only (no AUTO as on the CW
+  page); FT8 and FT4 need the GPS's time.
+- Left: the radio check (CW, RTTY, FT8, a digital voice caller, the DATA page
+  on both sides, the DECODE tile, the touch and EXIT back, memory while a
+  card app opens from a DATA tile).
+
 ### Winlink in the firmware
 
 Status: In progress.
