@@ -1697,6 +1697,9 @@ TESTS += vox_lvl
 # test_fm_pre: FM's transmit audio, the 750 us pre-emphasis and high-pass (#117)
 TESTS += fm_pre
 export TEST_SRC_fm_pre := dsp/keyer.c dsp/tonesq.c dsp/cessb.c
+# test_am_meter: the S-meter in AM (dsp/am.c, #included, against CW's and FM's, #276)
+TESTS += am_meter
+export TEST_SRC_am_meter := dsp/tonesq.c
 # FM's tone squelch on the SHARC (dsp/tonesq.c, the 5C word): test_nfm_meter
 # runs FM's receiver, which feeds it; test_tone_dsp its CTCSS / DCS / burst
 # through tx.c's FM (#included) and nfm.c's receiver (its own unit, with agc.c)

@@ -2185,7 +2185,9 @@ opens when a signal quiets it.
   too: 50 % any S-meter reading, about 75 % S9, 100 % about S9+60 dB.
 
 The audio fades out over 5 ms when it closes, with no click. In WFM, AM,
-SSB and CW, SQL is the S-meter squelch only (open below 50 %). With
+SSB and CW, SQL is the S-meter squelch only (open below 50 %). In AM the
+S-meter shows little of an empty channel's noise, as in FM, so the squelch
+closes on it from about 65 % (worked out, not yet checked on a radio). With
 stock's SHARC program FM is the same (no noise reading). Built and tested
 on the PC on synthetic FM; not yet checked on the radio.
 
@@ -5720,6 +5722,9 @@ The release notes have the full list.
 - **S-meter in FM on 2 m and 70 cm** can read S9 or more on an empty
   channel. The calculation is corrected; until it is checked on a radio, use
   it to compare, not as a signal level.
+- **S-meter in AM:** it read about S9 on an empty channel. It now shows the
+  noise as FM's meter does, and a station as before. Tested on the computer;
+  not yet checked on a radio.
 - **MULTI menu:** a touch turns MONITOR (the transmit monitor, heard only
   while transmitting) and RTTY's TPF (the twin-peak filter) ON or OFF.
 - **Start screen:** the main screen can show briefly before and after the

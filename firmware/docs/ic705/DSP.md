@@ -953,6 +953,17 @@ WFM, where the byte was `32`. So the ARM adds 103.68·log10(g/`32`)
 (drivers/radio.c, `radio_smeter_scaled`) and then maps the result through
 the radio's row.
 
+**An empty channel in each mode** (2027-01-01, #276). Our DSP's field is the
+power in the receive filter. S0 to S9 is only 110 to 120 units of the field
+on the user's radio, 21 to 23 dB, drawn as 54: a dB more noise below S9
+moves the screen 2.4 dB. So the same noise reads higher the wider the
+filter: 9 kHz in AM is 12.6 dB over CW's 500 Hz. FM's meter (nfm.c, since
+2026-12-22) and AM's (am.c) look for a carrier and, without one, show the
+noise as 500 Hz of it; SSB shows its filter's whole noise. Measured before
+AM's change, preamp off, nothing there [HW]: 131.55 MHz AM -4, USB -15, FM
+-32 dB over S9; 145.01 MHz 0, -15, -28. What stock's DSP shows in AM is not
+measured. Tests: test_am_meter, test_nfm_meter.
+
 **The V/UHF tracking filters** (DAC 2 channels 2 and 3) are calibrated in
 the EEPROM's `0x3FE7E`: ch2/ch3 pairs at 108, 146 and 200 MHz, then at
 400, 435 and 470 MHz. The user's radio has `72 29`, `9F 81`, `DD E0`,

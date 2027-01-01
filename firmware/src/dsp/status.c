@@ -11,7 +11,8 @@
    The ARM draws 0x100 as S9, and about 0x40 more for every 13 dB above
    [VM]. Here x is the RMS over 10 ms of the receive machine's signal:
    in WFM the whole IQ band (SPORT4A), in the other modes the IQ in the
-   passband; as a fraction of full scale. The offset (SM_OFFSET) puts it
+   passband (FM and AM: with no carrier, 500 Hz's share of its noise;
+   nfm.c, am.c); as a fraction of full scale. The offset (SM_OFFSET) puts it
    where the stock program reads the same station in WFM.
 
    Bits 27..26 of the type-1 word are a subtype: the stock program sends
