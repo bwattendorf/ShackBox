@@ -1134,6 +1134,50 @@ static void off_restores(void)
     printf("off: the operator's frequency and mode back every time\n");
 }
 
+/* LIVE's START with AUTO on FREQ already, then RADIO: LINK off, and no
+ * request from the page (hs_live_ui.c give_back): AUTO goes home, whatever
+ * it was doing. With a request while it goes it takes FREQ for the
+ * operator's and stays there, which is why the page asks nothing */
+static void live_auto(void)
+{
+    static const char *const when[] = { "RADIO at once", "RADIO later", "RADIO in a call", "RADIO with a request" };
+
+    for (int i = 0; i < 4; i++) {
+        setup(HSN_DMR);
+        S.hsx_rf_auto = HSX_RF_AUTO;
+        hotspot_link(1);
+        CHECK(wait_linked(1, 4000));
+        run(500);
+        CHECK_EQ(hotspot_tuned(), 1);
+        CHECK_EQ(radio.hz, SPOT_HZ);
+        radio_request(SPOT_HZ, RADIO_DMR);      /* START */
+        CHECK_EQ(hotspot_live_start(), 0);
+        run(i ? HS_TUNE_HAND_MS + 1000 : 200);
+        CHECK_EQ(lent->tune.state, i ? HST_RUN : HST_HAND);
+        if (i == 2) {
+            ht_key(HSM_DMR, 8000, 91, 1);
+            run(3500);
+            CHECK_EQ(lent->relay.state, HSRL_SENDING);
+        }
+        hotspot_link(0);                /* RADIO */
+        hotspot_live_stop(HS_LIVE_BOTH);
+        if (i == 3) {
+            for (int k = 0; k < 100 && lent->tune.state != HST_BACK; k++)
+                run(5);
+            CHECK_EQ(lent->tune.state, HST_BACK);
+            radio_request(SPOT_HZ, RADIO_DMR);
+        }
+        run(600);
+        if (i < 3)
+            home_again(when[i]);
+        else
+            CHECK_EQ(radio.hz, SPOT_HZ);
+        quiet();
+    }
+    S.hsx_rf_auto = 0;
+    printf("LIVE with AUTO: home again after RADIO\n");
+}
+
 /* SETUP > SERVER and PORT typed */
 static void to_server(const char *host, int port)
 {
@@ -2471,6 +2515,7 @@ static const struct { const char *name; void (*run)(void); } parts[] = {
     PART(dstar_too),
     PART(no_socket),
     PART(off_restores),
+    PART(live_auto),
     PART(keyed_where_checked),
     PART(dextra_dropped),
     PART(why_not),

@@ -44,8 +44,8 @@ with tempfile.TemporaryDirectory() as tmp:
     (out / "said.txt").write_text(said)
     ok(r.returncode == 0, "the simulator ran: " + r.stderr[-300:])
     s = [dict(x.split("=") for x in l.split()) for l in re.findall(r"hotlook: (.*)", said)]
-    ok(len(s) == 22, "%d states said" % len(s))
-    s += [{}] * 22
+    ok(len(s) == 24, "%d states said" % len(s))
+    s += [{}] * 24
 
     def state(i, what, **want):
         got = {k: s[i].get(k) for k in want}
@@ -83,7 +83,11 @@ with tempfile.TemporaryDirectory() as tmp:
     for name, want in (("started", ["ON", "ON"]), ("relay", ["OFF", "ON"]), ("rftx", ["OFF", "OFF"]), ("two", ["OFF", "OFF"]),
                        ("term", ["OFF", "OFF"])):
         ok(rows(name) == want, "SETUP > RF, %s: RELAY and RF TX show %s" % (name, rows(name)))
-    for i, x in enumerate(s[:22]):
+    # RF MODE AUTO
+    state(22, "AUTO, START on FREQ already", live=3, hz=433650000, dup=0)
+    state(23, "RADIO: the shift and the tone back", live=0, link=0, hz=433650000, dup=DUP_MINUS, tone="1/8")
+    ok("tuned" in s[22] and s[22]["tuned"] == s[23].get("tuned"), "and nothing asked of AUTO's tuning (%s, %s)" % (s[22].get("tuned"), s[23].get("tuned")))
+    for i, x in enumerate(s[:24]):
         ok(x.get("asked") == "0" and x.get("keyed") == "-1", "%d: nothing asked for the transmitter (%s)" % (i, x))
     # "fit text": a text cut off or off the screen, or covered by a key. What
     # a page over the whole screen or the question lies over is not looked at

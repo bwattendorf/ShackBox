@@ -248,10 +248,14 @@ static int tune_hotspot(const struct settings *s)
 
 /* HOTSPOT left: the frequency and mode of before, once nothing transmits;
  * not when the operator has tuned elsewhere since, and nothing over a shift,
- * tone or route he changed since */
+ * tone or route he changed since. With RF MODE AUTO and the radio on FREQ
+ * already at START, it was AUTO that had put it there, and AUTO takes it home:
+ * a request from here it would take for the operator's (hs_tune.h), and stay */
 static void give_back(void)
 {
     struct mem_ch c;
+    uint8_t rf_auto;
+    int by_auto;
 
     if (!before.due || mem_extra_busy() || hotspot_air_busy())
         return;
@@ -259,13 +263,18 @@ static void give_back(void)
     if (!before.have)
         return;
     before.have = 0;
-    if (asked_hz() != before.hot_hz || cp_tune_channel() || !takes(before.mode, before.hz) ||
-        cp_tune_leave(before.hz, before.mode))
+    SETTINGS_FIELD(hsx_rf_auto, &rf_auto);
+    by_auto = before.hz == before.hot_hz && rf_auto == HSX_RF_AUTO;
+    if (cp_tune_channel())
+        return;
+    if (!by_auto && (asked_hz() != before.hot_hz || !takes(before.mode, before.hz) || cp_tune_leave(before.hz, before.mode)))
         return;
     c = hot_ch(before.hot_hz, before.hot_mode);
     mem_extra_vfo_keep(&before.extra, &before.put, &c);
-    radio_request(before.hz, before.mode);
-    radio_cp_hand = 1;
+    if (!by_auto) {
+        radio_request(before.hz, before.mode);
+        radio_cp_hand = 1;
+    }
     mem_extra_vfo_back(&before.extra);
 }
 

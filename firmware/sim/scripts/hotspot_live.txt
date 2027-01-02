@@ -264,3 +264,23 @@ hotlook say
 netterm off
 ui key EXIT
 wait 700
+# RF MODE AUTO, LINK on and the radio on FREQ already (AUTO put it there):
+# RADIO gives the shift and the tone back and asks no tuning, or AUTO would
+# take it for the operator's and stay there
+ui touch 264 248
+wait 1500
+ui touch 50 248
+wait 2000
+radio 433650000 DMR
+hotlook shift
+hotlook auto
+wait 800
+ui touch 240 248
+wait 900
+ui touch 300 196
+wait 2000
+hotlook say
+ui touch 50 248
+wait 2500
+hotlook say
+hotlook fixed
