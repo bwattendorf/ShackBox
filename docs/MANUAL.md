@@ -2283,8 +2283,10 @@ SCAN's **SCANNER** key opens it and starts scanning.
     the radio was in (FM if the scanner does not take that one). Both ends
     must be in 0.03-200 MHz or both in 400-470 MHz; at most 2400 channels. The
     scanner leaves an empty channel as soon as the receiver says nothing is
-    there (3 channels a second before; how many now is not measured on a
-    radio yet), so a short band is still heard better than a long one.
+    there (6 to 7 channels a second, measured on the 2 m FM set; 3 before),
+    so a short band is still heard better than a long one. While it goes
+    from channel to channel the scope is drawn about twice a second only; on
+    a signal it follows at once.
   - **Built-in sets**, from published band plans, those of your radio's
     region: **2 m FM** and **70 cm FM** (repeater outputs and simplex),
     **MARINE** (ships and coast stations), **AIRBAND** (118-137 MHz, AM), and

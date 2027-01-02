@@ -23,6 +23,7 @@
 #include "scan_look.h"
 #include "scan_time.h"
 #include "scan_ui.h"
+#include "scope_rx.h"
 #include "watchdog.h"
 
 #define LOOK_MS 400                     /* each tune looked at so long */
@@ -164,7 +165,7 @@ static int scan_rate(int argc, char **argv)
     int ok = 1, s = argc ? (int)parse_number(argv[0], 10, &ok) : 10;
     struct scan_look_count a = scan_look_count, b;
     struct radio_look l = { 0 };
-    uint32_t from = now_ms(), n, rate10;
+    uint32_t from = now_ms(), n, late, rate10;
 
     if (argc > 1 || !ok || s < 1 || s > 60)
         return CMD_USAGE;
@@ -174,6 +175,8 @@ static int scan_rate(int argc, char **argv)
     }
     radio_look_get(&l);
     n = l.n;
+    late = scope_stats.late;
+    scan_look_count.gui_most = 0;
     while (now_ms() - from < (uint32_t)s * 1000u) {
         watchdog_feed();
         vTaskDelay(pdMS_TO_TICKS(20));
@@ -186,6 +189,9 @@ static int scan_rate(int argc, char **argv)
         (unsigned long)(b.early - a.early), (unsigned long)(b.full - a.full), (unsigned long)(b.heard - a.heard));
     say("a second: %lu readings, %lu looks at them\n", (unsigned long)((l.n - n) / (uint32_t)s),
         (unsigned long)((b.polls - a.polls) / (uint32_t)s));
+    say("the screen: %lu %% of the time, %lu ms at a time at most; the DSP's stream read over 85 ms late %lu times\n",
+        (unsigned long)((b.gui_ms - a.gui_ms) / (10u * (uint32_t)s)), (unsigned long)b.gui_most,
+        (unsigned long)(scope_stats.late - late));
     return CMD_OK;
 }
 

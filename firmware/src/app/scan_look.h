@@ -91,10 +91,27 @@ int scan_look_stale_open(const struct scan_look *l, uint32_t now_ms);
  * carrier whose tone is not there yet, or while no reading counts yet */
 uint32_t scan_look_dwell(const struct scan_look *l, uint32_t now_ms, uint32_t ms);
 
+/* The screen while a scan goes from channel to channel. Each channel
+ * changes nearly all of it: the spectrum, the waterfall, the frequencies
+ * under them, the large digits, the meter. They are drawn in the gui task,
+ * and the radio task, which brings the readings, waits for that [HW
+ * 2027-01-01: 30 readings a second, and the DSP's stream read 91 to 120 ms
+ * late several times a second]. So they are drawn now and then only, and
+ * at once when the scan stops on a signal or ends.
+ * 1: draw it now. @hopping: a scan runs and is on no signal; @every ms then */
+#define SCAN_DRAW_MS 450                /* the scope: every fifth of the 100 ms ticks */
+#define SCAN_TEXT_MS 150                /* the frequency, the meter, the keys: every other */
+struct scan_draw {
+    uint32_t at;                        /* drawn last */
+    int held;                           /* @at is good */
+};
+int scan_draw_due(struct scan_draw *d, int hopping, uint32_t now_ms, uint32_t every);
+
 /* counted since the start, for the console's "scan rate" */
 struct scan_look_count {
     uint32_t polls;                     /* scan_look_feed(): the gui task's turns */
     uint32_t tuned, early, full, heard; /* channels: asked for; left early; left at the full time; a signal on */
+    uint32_t gui_ms, gui_most;          /* the gui task's loops while a scan runs, less their waits: in all, the longest */
 };
 extern struct scan_look_count scan_look_count;
 

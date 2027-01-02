@@ -54,6 +54,8 @@ struct tx {
 static struct {
     int old;                            /* BEFORE: 1 the scan's turn each 100 ms, 2 each loop */
     int render;                         /* the gui task's loop takes this long, ms (and up to half more) */
+    int redraw;                         /* ... and so long more when the scope is drawn for another channel */
+    int every;                          /* drawn in each 100 ms tick, not as scan_draw_due() says */
     int lo_lag, late_pct;               /* of the DSP's words come after the ARM's wait */
     int words;                          /* the DSP's words come */
     int sql, tone;                      /* tone: TSQL on this one, 0.1 Hz */
@@ -86,6 +88,9 @@ static struct {
     int p_n, field;
     /* counted */
     int tunes, heard, false_heard, turns;
+    uint32_t drawn_hz, turn_at;         /* the scope is drawn for; the radio task's last turn */
+    int drawn, late;                    /* times drawn; turns over 85 ms after the one before (scope_rx.c) */
+    struct scan_draw draw;
     int on_it;                          /* the channel tuned has tx[on_it] all the time since; -1 */
 } r;
 
@@ -240,6 +245,8 @@ static void radio_turn(void)
     struct rx_look_at a;
 
     r.turns++;
+    r.late += r.turn_at && r.now - r.turn_at > 85;
+    r.turn_at = r.now;
     if (r.asked) {
         r.asked = 0;
         if (r.want_hz != r.hz || r.want_mode != r.mode) {
@@ -278,6 +285,17 @@ static void radio_turn(void)
 
 /* ---- the gui task ---- */
 static int (*scan_turn)(uint32_t *hz, int *mode);
+
+static void scope_tick(void)            /* radio_ui.c radio_ui_update() */
+{
+    int hopping = scan_turn && sc.state != SCNR_RECEIVING;
+
+    if (!setup.redraw || (!setup.every && !scan_draw_due(&r.draw, hopping, r.now, SCAN_DRAW_MS)) || r.hz == r.drawn_hz)
+        return;
+    r.drawn_hz = r.hz;
+    r.drawn++;
+    r.gui_busy += setup.redraw;
+}
 
 static void lo_send(void)
 {
@@ -363,6 +381,7 @@ static void gui_ms(void)
             r.tick_at += 100;
             lo_send();
             scan_step();
+            scope_tick();
         }
         r.gui_phase = 2;
         if (setup.old == 2) {
@@ -388,7 +407,7 @@ static void gui_ms(void)
         r.gui_phase = 3;
         break;
     default:
-        r.gui_busy = setup.render + (int)(rnd() % (unsigned)(setup.render / 2 + 1));
+        r.gui_busy += setup.render + (int)(rnd() % (unsigned)(setup.render / 2 + 1));
         r.gui_phase = 0;
         break;
     }
@@ -461,7 +480,7 @@ static void fresh(void)
     tone_gate_reset(&r.gate);
     machine(RADIO_FM);
     tsq_word(setup.tone ? (int)(0x5C000000u | TSQ_RX_CTCSS | (unsigned)setup.tone) : 0x5C000000);
-    scan_look_count = (struct scan_look_count){ 0, 0, 0, 0, 0 };
+    scan_look_count = (struct scan_look_count){ 0 };
 }
 
 static void defaults(void)
@@ -539,6 +558,46 @@ static void both(const char *what, uint32_t ms, const struct scan_cfg *prog, str
 static void band_2m(void)               /* 144-146/12.5 */
 {
     scanner_band_add(&list, 144000000u, 37500u, 161, RADIO_FM, "BAND");
+}
+
+/* the scope drawn for a channel takes the radio's 100 ms: in each tick, and
+ * as now */
+static void test_draw(void)
+{
+    struct scan_draw d = { 0, 0 };
+    struct result every, now;
+    int late, turns;
+
+    /* not hopping: always. Hopping: the first time, then not before its time */
+    for (uint32_t t = 0; t < 1000; t += 100)
+        CHECK(scan_draw_due(&d, 0, t, SCAN_DRAW_MS));
+    CHECK(!scan_draw_due(&d, 1, 1000, SCAN_DRAW_MS));
+    CHECK(!scan_draw_due(&d, 1, 900 + SCAN_DRAW_MS - 1, SCAN_DRAW_MS));
+    CHECK(scan_draw_due(&d, 1, 900 + SCAN_DRAW_MS, SCAN_DRAW_MS));
+    CHECK(!scan_draw_due(&d, 1, 900 + SCAN_DRAW_MS + 100, SCAN_DRAW_MS));
+    CHECK(scan_draw_due(&d, 0, 900 + SCAN_DRAW_MS + 101, SCAN_DRAW_MS));       /* a signal: at once */
+    d = (struct scan_draw){ 0, 0 };
+    CHECK(scan_draw_due(&d, 1, 20, SCAN_DRAW_MS));
+    d.at = 0xFFFFFF00u;                 /* the clock over its end */
+    CHECK(!scan_draw_due(&d, 1, 0xFFFFFF80u, SCAN_DRAW_MS));
+    CHECK(scan_draw_due(&d, 1, 0xFFFFFF00u + SCAN_DRAW_MS, SCAN_DRAW_MS));
+
+    defaults();
+    band_2m();
+    setup.redraw = 90;
+    setup.every = 1;
+    every = go(0, 20000, 0);
+    late = r.late;
+    turns = r.turns;
+    setup.every = 0;
+    now = go(0, 20000, 0);
+    printf("the scope 90 ms a channel: in each tick %.1f channels a second, %d turns of the radio task a second, "
+           "%.1f late; now %.1f, %d, %.1f\n", every.rate, turns / 20, late / 20.0, now.rate, r.turns / 20, r.late / 20.0);
+    CHECK(now.rate > 1.15 * every.rate);
+    CHECK(r.turns > 13 * turns / 10);
+    CHECK(r.late * 2 < late);
+    CHECK_EQ(now.heard, 0);
+    CHECK(r.drawn >= 20000 / (SCAN_DRAW_MS + 200));
 }
 
 static void test_empty(void)
@@ -858,6 +917,7 @@ int main(void)
     tsq_start();
     test_dates();
     test_empty();
+    test_draw();
     steady("signals of 40 to 7 dB", 8, LO_LAG_MS, 5);
     steady("  a slow screen", 40, LO_LAG_MS, 5);
     steady("  the LO 20 ms late, half the words late", 8, 20, 50);

@@ -267,6 +267,11 @@ int scanner_ui_running(void)
     return s.m != 0;
 }
 
+int scanner_ui_hopping(void)
+{
+    return s.m && s.started && !s.m->sc.hold && s.m->sc.state != SCNR_RECEIVING && s.m->sc.state != SCNR_EMPTY;
+}
+
 void scanner_ui_stop(void)
 {
     if (!s.m)

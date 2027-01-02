@@ -159,8 +159,24 @@ front end guessed; NOT a radio), screen drawing 8 ms a loop:
 | signals 40 to 7 dB over the noise in 15 kHz: looks that missed one | 0 of 92 | 0 of 161 |
 | TSQL: looks that missed the right tone | 24 of 24 | 0 of 35 |
 
-Nothing of this is measured on a radio yet. The slower the screen draws,
-the smaller the gain.
+On a radio, 2027-01-01, by the readings: 6.7 and 6.8 channels a second on
+the same 92-channel set (fixed times: 3.2), 127 of 135 left early; the
+first reading of a channel 31 ms after the tune, the second 41 ms.
+
+The slower the screen draws, the smaller the gain: the radio task, which
+brings the readings, runs only while the gui task waits. In that
+measurement it brought 30 readings a second, not the 100 of a radio left
+on one channel: each channel changes nearly the whole screen, and all of
+it was drawn again. Nothing was lost by that, the DSP's stream was only
+read later (91 to 120 ms, the log's "read late"). So while a scan goes
+from channel to channel the scope is now drawn about twice a second
+(`SCAN_DRAW_MS`), the frequency, the meter and the keys about five times
+(`SCAN_TEXT_MS`); on a signal, at a hold or at the scan's end everything
+is drawn at once. The panel with the frequency and the meter, and the mode
+and filter keys, were drawn again in every tick even with nothing new,
+scan or no scan (`ui/layout.c`): no more. In the screen simulator the two
+take the drawing for a hopping scan to about a quarter. What that does for
+the channels a second on a radio is not measured yet.
 
 **Measuring it on the radio** (receive only, nothing saved; no `mw`
 needed). The radio on its main screen, no scan running, the antenna on:
@@ -175,7 +191,8 @@ needed). The radio on its main screen, no scan running, the antenna on:
 3. `scan time 162.550 446.0 50`: another band. Its figure less
    `SCAN_FM_MS` is `SCAN_JUMP_MS`.
 4. A scan started, then `scan rate 20`: channels a second, how many were
-   left early and how many took the full time. Many at the full time with
+   left early and how many took the full time, and how much of the time the
+   screen took. Many at the full time with
    nothing heard: empty channels read as not empty; then `SCAN_FM_MS` is
    too short, or `SCAN_FM_EMPTY` too low for this radio's noise. A station
    that is on all the time and is missed in some passes: `SCAN_EMPTY_N`

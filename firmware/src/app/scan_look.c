@@ -16,6 +16,15 @@ void scan_look_begin(struct scan_look *l, uint32_t hz, int mode)
     scan_look_count.tuned++;
 }
 
+int scan_draw_due(struct scan_draw *d, int hopping, uint32_t now, uint32_t every)
+{
+    if (hopping && d->held && now - d->at < every)
+        return 0;
+    d->at = now;
+    d->held = 1;
+    return 1;
+}
+
 int scan_look_sql_open(int mode, int sql, int quiet)
 {
     if (mode >= RADIO_DV)

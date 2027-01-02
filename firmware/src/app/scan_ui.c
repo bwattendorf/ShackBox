@@ -174,15 +174,28 @@ volatile int scan_ui_eager;
  * this waits), then its frequency goes to the sub-CPU from here. So the
  * wait is here, some ms, not a whole screen's drawing later. */
 #define TAKEN_MS 15
+#define LOOP_MS 5                       /* the gui task's wait in each loop (main.c) */
 
 void scan_ui_turn(void)
 {
-    if (scan_ui_running())
+    static uint32_t left;               /* done here the last time, in a scan */
+    static int timed;
+    uint32_t ms = now_ms() - left;
+
+    ms = ms > LOOP_MS ? ms - LOOP_MS : 0;
+    if (timed && scan_ui_running()) {   /* how long this task held the radio task up: "scan rate" */
+        scan_look_count.gui_ms += ms;
+        if (ms > scan_look_count.gui_most)
+            scan_look_count.gui_most = ms;
+    }
+    timed = scan_ui_running();
+    if (timed)
         scan_ui_poll();
     else if (!scan_ui_eager)
         return;
     for (int i = 0; i < TAKEN_MS && !radio_lo_now() && radio_want_hz && radio_want_hz != radio.hz; i++)
         vTaskDelay(pdMS_TO_TICKS(1));
+    left = now_ms();
 }
 
 void scan_ui_poll(void)
@@ -214,6 +227,11 @@ void scan_ui_poll(void)
 int scan_ui_running(void)
 {
     return scan_running(&scan) || scanner_ui_running();
+}
+
+int scan_ui_hopping(void)
+{
+    return !radio_tx.on && ((scan_running(&scan) && scan.state != SCAN_HOLDING) || scanner_ui_hopping());
 }
 
 void scan_ui_stop(void)

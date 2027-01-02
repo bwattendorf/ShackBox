@@ -28,6 +28,7 @@ void scan_ui_poll(void);                /* often: drives the scan and its chip *
 void scan_ui_turn(void);                /* every loop of the gui task: a scan goes as fast as the readings come
                                            (scan_look.h), its tune's frequency sent at once */
 int scan_ui_running(void);
+int scan_ui_hopping(void);              /* ... and going from channel to channel, on no signal */
 struct scan_look;
 struct scan_sql;
 struct radio_look;

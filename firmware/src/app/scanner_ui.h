@@ -33,6 +33,7 @@ void scanner_ui_closed(void);           /* the page's @root deleted */
 /* the scanner itself, from scan_ui.c (the gui task) */
 void scanner_ui_poll(void);
 int scanner_ui_running(void);
+int scanner_ui_hopping(void);           /* ... and on no signal, nor held */
 void scanner_ui_stop(void);
 
 #endif

@@ -118,6 +118,7 @@
 #include "scope_look.h"
 #include "scope_panel.h"
 #include "scan_ui.h"
+#include "scan_look.h"
 #include "scan.h"
 #include "scope_rx.h"
 #include "smeter.h"
@@ -3552,7 +3553,9 @@ static void scope_spots(void)
 
 void radio_ui_update(void)
 {
+    static struct scan_draw text_draw, scope_draw;
     uint32_t hz = tuned();
+    int hopping, draw;                  /* a scan's channels are not all drawn (scan_look.h); the scope, now */
 
     {                                   /* another station: RDS starts again */
         static uint32_t rds_hz;
@@ -3648,7 +3651,9 @@ void radio_ui_update(void)
             menu_ui_note(t);
         }
     }
-    ui_layout_update();
+    hopping = scan_ui_hopping();
+    if (scan_draw_due(&text_draw, hopping, lv_tick_get(), SCAN_TEXT_MS))
+        ui_layout_update();
     rds_place();
     /* until the receiver is set up, the scope says how the DSP's start-up
      * goes: the step under way, or the one that failed */
@@ -3689,7 +3694,8 @@ void radio_ui_update(void)
     /* the window: in CENTER on the station; in FIX where radio.c puts it
      * (radio_scope_centre). A new span, mode or FIX window clears the
      * waterfall: its lines were of another window. */
-    if (scope) {
+    draw = scan_draw_due(&scope_draw, hopping, lv_tick_get(), SCAN_DRAW_MS);
+    if (scope && draw) {
         static uint32_t centre_shown;
         static int fix_shown = -1;
         int khz = span_khz() ? span_khz() : 1000, fix = radio.scope_fix;
@@ -3719,7 +3725,7 @@ void radio_ui_update(void)
         }
     }
     /* each new sweep: the spectrum, and a waterfall line */
-    if (scope && !demo && radio.rx) {
+    if (scope && !demo && radio.rx && draw) {
         static uint32_t seen;
         uint32_t n = scope_sweeps;
 
