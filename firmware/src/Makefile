@@ -278,7 +278,7 @@ kit_dsp = python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf dsp_ta
 app_stacks = python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf gui_task apps/kit/app_kit.c:APP_KIT_GUI_STACK 3072 \
      --deep refr_obj=16$(comma)value=33 --call $(subst $(space),$(comma),$(2)) \
      && $(call kit_dsp,$(1)) $(if $(3),&& python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf $(3))
-KIT_SRC  := apps/kit/app_kit.c wifi/nwp_note.c apps/kit/kit_ui.c apps/kit/kit_launch.c apps/kit/kit_radio.c apps/kit/kit_knob.c apps/kit/kit_knob_box.c apps/kit/kit_status.c lib/ui_inject.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/fpga_start.c app/radio_region.c \
+KIT_SRC  := apps/kit/app_kit.c wifi/nwp_note.c apps/kit/kit_ui.c apps/kit/kit_launch.c apps/kit/kit_radio.c apps/kit/kit_knob.c apps/kit/kit_knob_box.c apps/kit/kit_batt.c app/batt_low.c apps/kit/kit_status.c lib/ui_inject.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/fpga_start.c app/radio_region.c \
             app/tx_enable.c app/cp_kit.c gui/lv_port.c gui/tiles.c $(shell find $(LVGL)/src -name '*.c' 2>/dev/null) \
             $(filter-out rtos/heap.c,$(RTOS)) $(COMMON)
 # the station page (apps/kit/kit_station.h): ShackBox's own files, for a
@@ -1333,6 +1333,8 @@ TESTS += kit_file kit_listen kit_task
 export TEST_SRC_kit_file := $(TEST_SRC_kit_radio)
 export TEST_SRC_kit_listen := $(TEST_SRC_kit_radio)
 export TEST_SRC_kit_task := $(TEST_SRC_kit_radio)
+# test_kit_batt: a card app's low battery warning and switch-off (apps/kit/kit_batt.c, #included; #296)
+TESTS += kit_batt
 # test_kit_status: a card app's status bar battery and Wi-Fi (apps/kit/kit_status.c, #included)
 TESTS += kit_status
 export TEST_SRC_kit_status := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit -Iui

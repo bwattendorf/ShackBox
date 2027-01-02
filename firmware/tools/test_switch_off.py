@@ -71,6 +71,26 @@ for path in ("app/main.c", "apps/kit/app_kit.c"):
         check(c.index("gps_off_wait") < c.index("vTaskSuspendAll"),
               "%s: gps_off_wait() after the tasks are stopped: its task cannot answer" % path)
 
+# the battery nearly empty switches off, in ShackBox and in every card app (#296):
+# judged once a second after the charger's poll, by AN7 and the transmit flag;
+# the power task does it as for the POWER key, the transmitter ended first
+def task(path, name):
+    m = re.search(r"^static void " + name + r"\(void \*arg\)\s*\n\{\n(.*?)^\}",
+                  open(os.path.join(SRC, path), encoding="utf-8").read(), re.S | re.M)
+    check(m is not None, "%s: %s() not found" % (path, name))
+    return re.sub(r"/\*.*?\*/", "", m.group(1), flags=re.S) if m else ""
+
+
+for path, judge in (("app/main.c", "batt_low_step"), ("apps/kit/app_kit.c", "kit_batt_second")):
+    g, p = task(path, "gui_task"), task(path, "power_task")
+    check(re.search(r"charger_poll\(\);.*\b" + judge + r"\([^;{]*\bradio_tx\.on\b", g, re.S) is not None,
+          "%s: the gui task does not judge the low battery (%s)" % (path, judge))
+    check("radio_vd_mv" in g and "batt_off = 1" in g, "%s: the gui task does not ask for the switch-off at 6.6 V" % path)
+    check(re.search(r"if \(batt_off\)\s*app_switch_off\(\);", p) is not None,
+          "%s: the power task does not switch off when the battery is nearly empty" % path)
+    check(calls(body(path, "app_switch_off"))[:1] == ["tx_leave_for_good"],
+          "%s: app_switch_off() does not end the transmission first" % path)
+
 # nwp_off_now()'s wait must not need the scheduler: it is stopped by then
 note = open(os.path.join(SRC, "wifi/nwp_note.c"), encoding="utf-8").read()
 off = body("wifi/nwp_note.c", "nwp_off_now")

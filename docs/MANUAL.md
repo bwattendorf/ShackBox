@@ -1873,6 +1873,11 @@ would show, and while a battery charges it reads high. It can differ from the
 percentage in Icom's firmware; how much is not measured yet (issue #273). It
 stays still while you transmit.
 
+**Low battery.** At 6.9 V a warning shows, and at 6.6 V the radio saves its
+settings and switches itself off, in ShackBox and in every card app. Neither
+counts while you transmit, and each needs the low voltage for ten seconds of
+receiving. In card apps this is **PC-tested only, radio check pending**.
+
 **Time left (issue #86).** While the radio runs on its battery, the **Power
 Source** row shows about how much run time is left on the pack, after the
 word **Battery**, for example "Battery  ~2 h 10 m". It is an estimate from

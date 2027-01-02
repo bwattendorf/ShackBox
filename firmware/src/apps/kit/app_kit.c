@@ -6,6 +6,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"
+#include "kit_batt.h"
 #include "kit_keys.h"
 #include "kit_knob.h"
 #include "cp_kit.h"
@@ -165,6 +166,24 @@ uint32_t app_kit_now_ms(void)
 
 /* ------------------------------------------------------------------ gui */
 
+static volatile int batt_off;           /* the battery nearly empty (kit_batt.h): power_task switches off */
+
+/* a note over the app's screen for 8 s, plain LVGL as kit_knob_box.c */
+static void batt_note(const char *text)
+{
+    lv_obj_t *l = lv_label_create(lv_layer_top());
+
+    lv_label_set_text(l, text);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(l, LV_HOR_RES - 40);
+    lv_obj_set_style_text_color(l, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_bg_color(l, lv_color_hex(0x5A1814), 0);
+    lv_obj_set_style_bg_opa(l, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_all(l, 6, 0);
+    lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -40);
+    lv_obj_delete_delayed(l, 8000);
+}
+
 static void gui_task(void *arg)
 {
     TickType_t last = xTaskGetTickCount();
@@ -216,6 +235,14 @@ static void gui_task(void *arg)
                 charger.enabled = !off;         /* charging while on, as SET says */
                 charger.transmitting = radio_tx.on;
                 charger_poll();         /* the source, the charger's limits, the CHARGE LED */
+                {   /* the battery: said when low, switched off before it browns out, as app/main.c */
+                    const char *say = 0;
+
+                    if (kit_batt_second(radio_vd_mv, radio_tx.on, &say))
+                        batt_off = 1;
+                    if (say)
+                        batt_note(say);
+                }
             }
             if (app_def.gui_tick)
                 app_def.gui_tick();
@@ -307,6 +334,8 @@ static void power_task(void *arg)
         else if (!held)
             held = xTaskGetTickCount();
         else if (xTaskGetTickCount() - held >= pdMS_TO_TICKS(1000))
+            app_switch_off();
+        if (batt_off)                   /* the battery nearly empty: as the key */
             app_switch_off();
     }
 }
