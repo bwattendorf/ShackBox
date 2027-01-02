@@ -5,6 +5,7 @@
 #include "hbp.h"
 #include "heap_room.h"
 #include "hs_login.h"
+#include "lib.h"
 #include "udp_peer.h"
 
 #define WIFI_MS  3000                   /* no network for this long: said so */
@@ -78,7 +79,7 @@ int hs_login_start(const char *host, uint16_t port, const char *pass, uint32_t i
         return state;
     memset(t, 0, sizeof *t);
     memset(&cfg, 0, sizeof cfg);
-    strncpy(cfg.call, call, sizeof cfg.call - 1);
+    format(cfg.call, sizeof cfg.call, "%s", call);
     cfg.cc = 1;
     hbl_init(&t->l);
     hbl_want(&t->l, 1, id, pass, "", &cfg);
