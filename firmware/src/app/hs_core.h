@@ -84,6 +84,8 @@ struct hs_cfg {
     uint8_t xcode;                      /* 1: other-codec pairs transcoded (hs_xcode.h); else refused */
     uint8_t fm_unlocked;                /* 1: FM OUT's own bench lock is open too (hotspot_tx.h) */
     uint8_t rf_auto;                    /* 1: the RF mode is found automatically (hs_auto.h); else FIXED */
+    uint8_t off_freq;                   /* 1: FREQ is set and the radio is on another: what it hears there
+                                           (a repeater, say) is not for the network. The task's to fill */
 };
 
 enum hs_how { HSR_NONE, HSR_SAME, HSR_REFRAME, HSR_TRANSCODE };
@@ -104,6 +106,7 @@ enum hs_why {
     HSW_CRYPT,          /* transcoding: the call is encrypted (its voice can not be decoded) */
     HSW_PRIV,           /* DMR: the call is encrypted: never passed on */
     HSW_NOT_PROVEN,     /* this network's voice that way is not shown to be right yet (hs_net_voice) */
+    HSW_OFF_FREQ,       /* RF -> network: the radio is not on SETUP's FREQ */
     HSW_N
 };
 const char *hs_why_text(int why);

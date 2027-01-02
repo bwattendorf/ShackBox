@@ -112,6 +112,7 @@ const char *hs_why_text(int why)
         [HSW_XC_SLOW] = "transcoding too slow",
         [HSW_CRYPT] = "encrypted: not transcoded",
         [HSW_PRIV] = "encrypted: not passed on",
+        [HSW_OFF_FREQ] = "the radio is not on the hotspot FREQ",
         [HSW_NOT_PROVEN] = "not proven on this network yet",
     };
 
@@ -158,6 +159,8 @@ struct hs_route hs_route_rf(const struct hs_cfg *c, int mode, int linked)
         return route(HSR_NONE, HSW_NO_NET, 0);
     if (c->relay != 1)
         return route(HSR_NONE, HSW_RELAY_OFF, to);
+    if (c->off_freq)
+        return route(HSR_NONE, HSW_OFF_FREQ, to);
     how = how_between(mode, to);
     if (how == HSR_TRANSCODE && c->xcode != 1)  /* XCODE off: docs/HOTSPOT.md */
         return route(HSR_NONE, HSW_CODEC, to);

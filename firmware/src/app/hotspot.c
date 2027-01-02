@@ -718,6 +718,8 @@ static void rf_side(uint32_t now)
     air_tick_ms = now;
     if (several)
         floor_tick(now);
+    /* as FM IN (hs_fm.h): a call heard on another frequency stays there */
+    cfg.off_freq = air_me.rx_hz && radio.hz != air_me.rx_hz;
     xtap_want = tap_want(now);
     while (hs_rf_get(&lent->ring, &e)) {
         rf_last_ms = now;

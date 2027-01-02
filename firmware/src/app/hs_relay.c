@@ -219,6 +219,12 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
             field(r->c.sfx, sizeof r->c.sfx, e->d, e->n);
         return 0;
     case HSE_FRAME:
+        if (r->state == HSRL_SENDING && cfg->off_freq) {     /* tuned away during it: what comes now is another's */
+            end_call(r, fl, now, send, arg);
+            r->state = HSRL_REFUSED;
+            r->why = HSW_OFF_FREQ;
+            r->refused++;
+        }
         if (r->state == HSRL_HEARD)
             decide(r, cfg, linked, fl, now, me, stream, e->a);  /* another codec than the route's: refused */
         if (r->state == HSRL_SENDING && e->a == r->codec) {

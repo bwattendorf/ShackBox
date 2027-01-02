@@ -145,6 +145,20 @@ static void rf_routes(void)
     CHECK_EQ(hs_route_rf(&c, HSM_DMR, 1).why, HSW_OFF);
     c = cfg(HSN_OFF, HSM_ALL);
     CHECK_EQ(hs_route_rf(&c, HSM_DMR, 1).why, HSW_NO_NET);
+    /* the radio on another frequency than FREQ: nothing heard there is sent,
+     * same codec or transcoded; the way to the air is not this one's to stop */
+    for (int n = HSN_DMR; n < HSN_N; n++)
+        for (int m = 0; m < HSM_N; m++) {
+            c = cfg(n, HSM_ALL);
+            c.xcode = 1;
+            c.off_freq = 1;
+            r = hs_route_rf(&c, m, 1);
+            CHECK_EQ(r.why, HSW_OFF_FREQ);
+            CHECK_EQ(r.how, HSR_NONE);
+            c.relay = 0;
+            CHECK_EQ(hs_route_rf(&c, m, 1).why, HSW_RELAY_OFF);
+        }
+    CHECK_STR(hs_why_text(HSW_OFF_FREQ), "the radio is not on the hotspot FREQ");
 }
 
 static void net_routes(void)

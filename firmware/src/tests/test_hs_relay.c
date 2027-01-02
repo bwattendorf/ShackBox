@@ -128,6 +128,51 @@ static void turned_away(void)
     CHECK_EQ(r.state, HSRL_SENDING);
 }
 
+/* the operator tunes away from FREQ (to a repeater, say) during a call that is
+ * going out: it ends cleanly there, and nothing of what is heard on the other
+ * frequency goes out, this call or the next, until the radio is on FREQ again */
+static void tuned_away(void)
+{
+    struct hs_cfg c;
+    struct nt_tx_ctx me;
+    struct hs_rf_ev e;
+    int n;
+
+    me_of(&me, HSN_DMR);
+    cfg_of(&c, HSN_DMR, HSM_DMR);
+    hs_relay_init(&r);
+    hs_floor_init(&fl, 0);
+    make_frames(0);
+    npk = 0;
+    memset(&e, 0, sizeof e);
+    e.type = HSE_BEGIN;
+    e.a = CALL_DMR;
+    hs_relay_event(&r, &e, &c, 1, &fl, 1000, &me, 1, collect, 0);
+    e.type = HSE_FRAME;
+    e.a = 1;
+    e.n = 9;
+    for (int i = 0; i < 6; i++) {
+        memcpy(e.d, frames[i], 9);
+        hs_relay_event(&r, &e, &c, 1, &fl, 1020 + 20 * (uint32_t)i, &me, 1, collect, 0);
+    }
+    CHECK_EQ(r.state, HSRL_SENDING);
+    c.off_freq = 1;
+    hs_relay_event(&r, &e, &c, 1, &fl, 1140, &me, 1, collect, 0);
+    CHECK_EQ(r.state, HSRL_REFUSED);
+    CHECK_EQ(r.why, HSW_OFF_FREQ);
+    CHECK_EQ(r.refused, 1);
+    n = npk;                            /* (with its end) */
+    for (int i = 0; i < 9; i++)
+        hs_relay_event(&r, &e, &c, 1, &fl, 1160 + 20 * (uint32_t)i, &me, 1, collect, 0);
+    CHECK_EQ(npk, n);
+    call(&c, &me, 1, CALL_DMR, 1, 1, 1234567, 91, 0, 6, 1, 3000);
+    CHECK_EQ(npk, 0);
+    CHECK_EQ(r.why, HSW_OFF_FREQ);
+    c.off_freq = 0;
+    call(&c, &me, 1, CALL_DMR, 1, 1, 1234567, 91, 0, 6, 1, 5000);
+    CHECK(npk > 0);
+}
+
 /* an encrypted DMR call (the receiver says so with its IDs) goes nowhere:
  * from its start or found out during it, group or private, in the same
  * codec, reframed or converted, whatever frames still come of it. A clear
@@ -327,6 +372,7 @@ int main(void)
     first_frame();
     breaks();
     turned_away();
+    tuned_away();
     encrypted();
     struct hs_cfg c;
     struct nt_tx_ctx me;

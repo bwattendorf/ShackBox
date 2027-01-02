@@ -863,6 +863,9 @@ static void rf_to_net(void)
     CHECK(hs_xtap_want(&c, 1) == (HS_XTAP_ON | HSC_AMBE2 | (uint32_t)HSM_BIT(HSM_P25) << 8));
     CHECK(hs_xtap_want(&c, 0) == HS_XTAP_ON);   /* not linked: no new call transcoded, one on goes on */
     CHECK_EQ((int)(hs_xtap_want(&c, 0) & 0xFFFF), 0);
+    c.off_freq = 1;                     /* the radio off FREQ: the same */
+    CHECK(hs_xtap_want(&c, 1) == HS_XTAP_ON);
+    c.off_freq = 0;
     c.relay = 0;
     CHECK_EQ((int)hs_xtap_want(&c, 1), 0);
     c.relay = 1;

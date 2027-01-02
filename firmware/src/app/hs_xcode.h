@@ -184,7 +184,8 @@ struct hs_xtap {
  * RF modes it answers; 0: none. HS_XTAP_ON: hotspot, RELAY and XCODE on,
  * whatever the link: without it a call being transcoded stops at its next
  * frame (XCODE turned off during it); a codec of 0 alone (the link or the
- * network busy for a moment) only keeps a NEW call from being transcoded. */
+ * network busy for a moment, or the radio off SETUP's FREQ: the relay then
+ * stops the call itself) only keeps a NEW call from being transcoded. */
 #define HS_XTAP_ON (1u << 16)
 static inline uint32_t hs_xtap_want(const struct hs_cfg *c, int linked)
 {
@@ -192,7 +193,7 @@ static inline uint32_t hs_xtap_want(const struct hs_cfg *c, int linked)
 
     if (!c->on || c->relay != 1 || c->xcode != 1)
         return 0;
-    if (!linked || net < 0)
+    if (!linked || net < 0 || c->off_freq)
         return HS_XTAP_ON;
     return HS_XTAP_ON | (uint32_t)hs_codec_of(net) | (uint32_t)c->rf_modes << 8;
 }

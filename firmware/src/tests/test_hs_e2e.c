@@ -237,6 +237,7 @@ static struct {
     int crypt;                          /* encrypted, as its receiver says from this ms of the call on; 0 clear */
     int quiet_from, quiet_to;           /* no frame of it is given in these ms of it (not said to be clear) */
     uint32_t syncs;
+    int else_where;                     /* 1: it is a repeater the radio is tuned to, not on FREQ */
 } H = { .found_ms = -1 };
 static uint8_t frames[HSC_C2 + 1][24][18];
 static int frames_n[HSC_C2 + 1];
@@ -268,7 +269,7 @@ static void tap(int type, int a, uint32_t src, uint32_t dst, const uint8_t *d, i
 
 static void ht_step(int ms)
 {
-    int here = radio.mode == hs_tune_radio(H.hsm, 0) && radio.hz == (S.hsx_rx_hz ? S.hsx_rx_hz : radio.hz) && !radio_tx.on;
+    int here = radio.mode == hs_tune_radio(H.hsm, 0) && (H.else_where || radio.hz == (S.hsx_rx_hz ? S.hsx_rx_hz : radio.hz)) && !radio_tx.on;
     int codec = hs_codec_of(H.hsm);
 
     if (H.left <= 0)
@@ -690,6 +691,52 @@ static void one_fixed(void)
     CHECK_EQ(radio.hz, SPOT_HZ);        /* where the operator had it */
     CHECK_EQ(lent->mf.refused, 0);
     printf("one network, FIXED: relayed and heard, the radio never asked\n");
+}
+
+/* LINK on and RELAY on, then the radio tuned to a repeater (RPT DIR, the dial):
+ * the repeater's calls are not for the network; back on FREQ, or with no FREQ
+ * set, as before */
+static void off_freq(void)
+{
+    struct hotspot_nets n;
+    int in;
+
+    setup(HSN_DMR);
+    hotspot_link(1);
+    CHECK(wait_linked(1, 4000));
+    radio.hz = SPOT_HZ + 6000000;
+    radio.mode = RADIO_DMR;
+    H.else_where = 1;
+    in = stat_of(0, "dmr", "in");
+    ht_key(HSM_DMR, 700, 91, 1);
+    run(1300);
+    hotspot_nets_get(&n);
+    CHECK_EQ(n.heard_mode, HSM_DMR);    /* heard, */
+    CHECK_EQ(stat_of(0, "dmr", "in"), in);      /* and kept here */
+    CHECK_EQ(n.why, HSW_OFF_FREQ);
+    /* on FREQ, tuned away during the call: the rest stays here */
+    quiet();
+    radio.hz = SPOT_HZ;
+    ht_key(HSM_DMR, 2000, 91, 1);
+    run(700);
+    CHECK_EQ(lent->relay.state, HSRL_SENDING);
+    radio.hz = SPOT_HZ + 6000000;
+    run(200);
+    CHECK_EQ(lent->relay.state, HSRL_REFUSED);
+    in = stat_of(0, "dmr", "in");
+    CHECK(in > 5);
+    run(1500);
+    CHECK_EQ(stat_of(0, "dmr", "in"), in);
+    /* no FREQ set: no frequency is the wrong one, as it was */
+    S.hsx_rx_hz = 0;
+    run(1200);
+    ht_key(HSM_DMR, 700, 91, 1);
+    run(1300);
+    CHECK(stat_of(0, "dmr", "in") > in + 5);
+    H.else_where = 0;
+    hotspot_link(0);
+    run(500);
+    printf("off FREQ: a repeater's calls stay off the network\n");
 }
 
 /* AUTO finds the handheld in each mode, holds it for the call, and gives
@@ -2338,7 +2385,7 @@ static const struct { const char *name; void (*run)(void); } parts[] = {
     { "fm", fm_in },
     { "fm_out", fm_out },
 #define PART(f) { #f, f }
-    PART(one_fixed),
+    PART(one_fixed), PART(off_freq),
     PART(auto_finds),
     PART(two_networks),
     PART(three_networks),
