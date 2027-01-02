@@ -47,6 +47,10 @@ int charger_percent(void);
  * github.com/Sebradio/Open705 0abd120, MIT). What decides anything, the
  * transmit check and the low-battery notes, asks charger_percent(). */
 int charger_percent_shown(void);
+/* all that the battery's percentage is made from, in one line for the
+ * console ("charger batt", #273): @an7 the other converter's count
+ * (adc_read(7)), @an7_mv the same in mV (radio_vd_mv, up to a second old) */
+void charger_line(char *out, int size, int an7, int an7_mv);
 /* 1: a source, and no battery to be seen (its voltage under 5.5 V) */
 int charger_no_battery(void);
 

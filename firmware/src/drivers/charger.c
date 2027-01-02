@@ -28,6 +28,7 @@
  * stock 0x0D, we measure them all). */
 #include "charger.h"
 #include "i2c.h"
+#include "lib.h"
 #include "pins.h"
 #include "board.h"
 
@@ -257,4 +258,16 @@ int charger_percent(void)
 int charger_percent_shown(void)
 {
     return percent_of(rest_mv);
+}
+
+void charger_line(char *out, int size, int an7, int an7_mv)
+{
+    static const char *const from[] = { "on the battery", "USB in", "DC in" };
+
+    /* the charger's raw figure is 64 mV a step from 2880 mV, rounded down */
+    format(out, size, "battery: AN7 %d = %d mV; charger %d = %d mV, out %d mA, in %d mA; %d %% now, "
+           "%d %% shown (from %d mV); %s, %s, %s", an7, an7_mv, (charger.vbat_mv - 2880) / 64, charger.vbat_mv,
+           charger.idchg_ma, charger.ichg_ma, charger_percent(), charger_percent_shown(), rest_mv,
+           from[charger_power()], charger.transmitting ? "transmitting" : "receiving",
+           charger.charging ? "charging" : "not charging");
 }

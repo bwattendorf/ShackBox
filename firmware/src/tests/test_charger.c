@@ -209,6 +209,28 @@ static void test_shown_first(void)
     charger.transmitting = 0;
 }
 
+/* "charger batt": what the percentage is made from, in one line */
+static void test_line(void)
+{
+    char t[256];
+
+    memset(reg, 0, sizeof reg);
+    memset(&charger, 0, sizeof charger);
+    charger.enabled = 1;
+    reg[0x2C] = 74;
+    reg[0x28] = 1;
+    for (int i = 0; i < 3; i++)
+        charger_poll();
+    charger.transmitting = 1;
+    reg[0x2C] = 71;
+    reg[0x28] = 3;
+    charger_poll();
+    charger_line(t, sizeof t, 800, 7351);
+    CHECK_STR(t, "battery: AN7 800 = 7351 mV; charger 71 = 7424 mV, out 768 mA, in 0 mA; 37 % now, 56 % shown "
+                 "(from 7616 mV); on the battery, transmitting, not charging");
+    charger.transmitting = 0;
+}
+
 /* before deep standby (#243): on the battery alone the charger is put back
  * in its low-power mode, stock's boot's own word; with a source in it is
  * left to charge; a silent charger stops nothing */
@@ -294,6 +316,7 @@ int main(void)
     test_shown();
     test_shown_low_power();
     test_shown_first();
+    test_line();
     test_standby();
     return check_done("test_charger");
 }

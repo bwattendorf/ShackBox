@@ -12,6 +12,7 @@
  * while a transfer is under way. */
 #include "FreeRTOS.h"
 #include "task.h"
+#include "adc.h"
 #include "bt.h"
 #include "gps.h"
 #include "eeprom.h"
@@ -218,7 +219,8 @@ static int cmd_eeprom(int argc, char **argv)
 
 /* charging while on (drivers/charger.c): its state; on or off (kept in
  * the settings, as stock's SET > Function > Charging (Power ON)); regs:
- * the charger's and the detector's registers */
+ * the charger's and the detector's registers; batt: the battery's readings
+ * and percentage in one line */
 static int cmd_charger(int argc, char **argv)
 {
     struct charger_state *c = &charger;
@@ -246,11 +248,18 @@ static int cmd_charger(int argc, char **argv)
             say(" %02x", charger_detector_regs[i]);
         say("\n");
         return CMD_OK;
-    } else if (argc) {
+    } else if (argc && !same_text(argv[0], "batt")) {
         return CMD_USAGE;
     }
     if (!c->ok) {
         say("the charger does not answer\n");
+        return CMD_OK;
+    }
+    if (argc && same_text(argv[0], "batt")) {
+        char t[256];
+
+        charger_line(t, sizeof t, (int)adc_read(7), radio_vd_mv);
+        say("%s\n", t);
         return CMD_OK;
     }
     say("charging while on: %s; source: %s", c->enabled ? "on" : "off",
@@ -271,7 +280,7 @@ static const struct remote_command commands[] = {
     { "hang",  "[irq]", 0, "test: no remote task, the watchdog; irq: interrupts off, the chip's watchdog", cmd_hang },
     { "wdt",   "[on|off]", 0, "the chip's own watchdog (drivers/wdt.h): its state; on or off (kept; off the default)", cmd_wdt },
     { "eeprom", "ADDR [COUNT]", 1, "the settings EEPROM, read only", cmd_eeprom },
-    { "charger", "[on|off|regs]", 0, "charging while on: its state; on or off; the chips' registers (drivers/charger.c)", cmd_charger },
+    { "charger", "[on|off|regs|batt]", 0, "charging while on: its state; on or off; the chips' registers; the battery's readings and percentage (drivers/charger.c)", cmd_charger },
     { "time",  "[set YYYY-MM-DD HH:MM:SS.mmm|use MS|clear]", 0, "UTC for the slots (FT8, JS8, WSPR, satellites, POTA): what it is and where from; over USB only: the PC's UTC held, put to use with the round trip MS the PC measured, forgotten (rtos/ontime.h; tools/ic705_update.py --time)", ontime_cmd },
 };
 
