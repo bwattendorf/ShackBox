@@ -90,6 +90,7 @@ endif
 # the APRS radar's street map draws with MAP.BIN's own lines (app/aprs_map.c)
 SIM_SRC += apps/map/map_draw.c
 SIM_SRC += wifi/wifi_nets.c
+SIM_SRC += lib/dns_msg.c
 
 sim_objs = $(patsubst %,$(SIM_OUT)/obj/%.o,$(basename $(1)))
 SIM_OBJ  := $(sort $(call sim_objs,$(SIM_SRC)))
