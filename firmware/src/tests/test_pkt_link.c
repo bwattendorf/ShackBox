@@ -645,6 +645,60 @@ static void auto_session(void)
         run(1000);
 }
 
+/* a full mailbox listed to a caller: every line of it and the prompt, in
+ * order, over the air (#150: cut after 600 characters) */
+static void full_list(void)
+{
+    sbx_bbs_msg m;
+    const char *at;
+    char line[80];
+
+    reset_world();
+    fresh_box();
+    for (int i = 0; i < BBS_MSGS; i++) {
+        memset(&m, 0, sizeof m);
+        format(m.from, sizeof m.from, "N%dCALL", i % 10);
+        format(m.to, sizeof m.to, "ALL");
+        memset(m.subject, 'a' + i, sizeof m.subject - 1);
+        format(m.body, sizeof m.body, "x\r");
+        CHECK(bbs_box_add(&box, &m) >= 0);
+    }
+    CHECK_EQ(gen_tx_unlock(GEN_TX_BBS, 1, 1), 0);
+    tx_guard_operator();
+    CHECK_EQ(pkt_link_auto(1), TXG_OK);
+    run(300);
+    host_rtos_ticks += PKT_AUTO_REST_S * 1000;       /* the rest after the last caller */
+    run(300);
+    far_connect();
+    run(3000);
+    far_hear();
+    for (int k = 0; k < 6 && !has(far.text, "N0CALL-1>"); k++) {
+        far_rr();
+        if (!run(3000))
+            break;
+        far_hear();
+    }
+    CHECK(has(far.text, "N0CALL-1>"));
+    far_rr();
+    run(1000);
+    far_type("L 24\r");
+    printf("a full list: %d characters over the air\n", far.n);
+    at = far.text;
+    for (int i = 0; i < BBS_MSGS; i++) {
+        memset(&m, 0, sizeof m);
+        memset(m.subject, 'a' + i, sizeof m.subject - 1);
+        format(line, sizeof line, "N%dCALL > ALL %s\r", i % 10, m.subject);
+        while (*at && strncmp(at, line, strlen(line)))
+            at++;
+        CHECK(*at != 0);
+    }
+    CHECK(has(at, "N0CALL-1>"));
+    CHECK(far.n > 600);
+    sbx_ax25_disconnect();              /* (the test's: the link dropped) */
+    for (int k = 0; k < 40 && sbx_ax25_state(); k++)
+        run(1000);
+}
+
 /* never keyed while the channel is busy */
 static void busy_channel(void)
 {
@@ -1001,6 +1055,7 @@ int main(void)
     sbx_aprs_rx_start();
     locks();
     auto_session();
+    full_list();
     busy_channel();
     open_squelch();
     refusals();
