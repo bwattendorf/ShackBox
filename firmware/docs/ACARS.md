@@ -51,7 +51,9 @@ the radio back on the frequency and mode it had.
   not in AM, or the squelch closed, it says that instead.
 
 The squelch must be open: the audio the decoder hears is what the speaker
-gets before the volume.
+gets before the volume. Since #288 SQL from 1 % up closes it in AM on an
+empty channel, and opens some 50 ms into a burst, whose start is then lost:
+set SQL to 0 here.
 
 ## On the card
 

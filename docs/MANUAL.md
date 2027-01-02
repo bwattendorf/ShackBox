@@ -2257,21 +2257,32 @@ opens when a signal quiets it.
 - 50 % and up: the noise squelch at its tightest and the S-meter squelch
   too: 50 % any S-meter reading, about 75 % S9, 100 % about S9+60 dB.
 
-The audio fades out over 5 ms when it closes, with no click. In WFM, AM,
-SSB and CW, SQL is the S-meter squelch only (open below 50 %). In AM the
-S-meter shows little of an empty channel's noise, as in FM, so the squelch
-closes on it from about 65 % (worked out, not yet checked on a radio). With
-stock's SHARC program FM is the same (no noise reading). Built and tested
-on the PC on synthetic FM; not yet checked on the radio.
+The audio fades out over 5 ms when it closes, with no click.
+
+In AM it works the same way: the SHARC program looks for a carrier, and SQL
+says how far over the noise it must be. 20 to 30 % is the usual setting: an
+empty channel is silent, and a carrier opens it from about 4 dB over the
+noise, before speech on it is easy to read. Turn SQL to 0 to hear everything,
+for a weak short-wave station too. Two stations of the same strength at once,
+about 400 Hz apart, can close it. Tested on the computer with made-up
+signals; not yet checked on a radio.
+
+In WFM, SSB and CW, SQL is the S-meter squelch only (open below 50 %). With
+stock's SHARC program, or a DSPPROG.BIN from before this, FM or AM is the
+same (no such reading). FM's noise squelch is built and tested on the PC on
+synthetic FM.
+
+What waits for a clear channel before it sends (APRS, packet, the
+digipeater) never sends in AM with SQL under 50 %, as before.
 
 #### SCAN
 
 MENU > RADIO > SCAN, or the SCAN key: PROGRAM SCAN and MEMORY SCAN, with HOLD, SCAN
 and RESUME; a scan runs on the main screen and any key stops it, but not the
 AF knob: push it to set SQL while the scan runs. Turn SQL up
-until the noise is quiet first: with the squelch open on everything (SQL 0 in
-FM) the scan stays on the first channel, and the page says "SQL open: push
-the AF knob, turn SQL up". Status: **Tested on the radio** (earlier build).
+until the noise is quiet first (about 25 % in FM and AM): with the squelch
+open on everything (SQL 0) the scan stays on the first channel, and the page
+says "SQL open: push the AF knob, turn SQL up". Status: **Tested on the radio** (earlier build).
 
 #### SCAN > SCANNER
 
@@ -3492,6 +3503,8 @@ you open it again.
 - **SCAN:** the six channels in turn, 8 s on each, staying 12 s after a
   message. Touch it again, or CHAN, to stop.
 - **SAVE** (on at start): each message to `\SHACKBOX\ACARS\ACARS.TXT`.
+- Set SQL to 0 here: closed, the squelch takes the start of each message
+  (the page says when it is closed).
 - Positions are shown as text, marked UNCONFIRMED, not drawn on a map.
 
 **Check the law where you are**: listening to ACARS is an offence in the UK
