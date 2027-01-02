@@ -3389,7 +3389,10 @@ def main():
        "hs_live_ui.c on_start(): what was shown still so, all looked at again, the radio there, the PTT the radio's, then LINK with RF TX")
     ok("hotspot_live_start" in st and len(re.findall(r"\bhotspot_live_start\b", lv)) == 1, "hs_live_ui.c: RELAY and RF TX on by START alone")
     ok(len(re.findall(r"\bon_start\b", lv)) == 2 and len(re.findall(r"\bask_open\(", lv)) == 4 and "static void ask_open(void);" in lv and
-       "ask_open();" in body(lv, "on_mode"),
+       squeeze(body(lv, "on_mode")) ==
+       ('{ int want = (int)(intptr_t)lv_event_get_user_data(e), now; hotspot_status(&u->s); now = mode_now(); '
+        'if (want != HSL_HOTSPOT) ask_close(); if (want == HSL_RADIO) go_radio(); else if (want == now) return; '
+        'else if (want == HSL_TERMINAL) go_terminal(); else ask_open(); u->shown = 0; }'),
        "hs_live_ui.c: START is the key of the question alone, which the HOTSPOT key asks, or START again")
     ok(re.search(r"if \(why != HSL_OK\) \{[^}]*LV_OBJ_FLAG_CLICKABLE\);\s*\}", body(lv, "ask_open")) is not None,
        "hs_live_ui.c ask_open(): no START while something is missing")
@@ -3398,8 +3401,16 @@ def main():
     ok(-1 not in at and at == sorted(at) and re.search(r"if \(air_off\(\)\) \{[^}]*return;\s*\}", gt) is not None and
        re.search(r"if \(!nt_is_on\(\)\) \{[^}]*return;\s*\}", gt) is not None,
        "hs_live_ui.c go_terminal(): RF TX off first, Terminal on, and only then LINK (%s)" % at)
-    gr = body(lv, "go_radio")
-    ok(all(w in gr for w in ("nt_set_on(0);", "hotspot_link(0);", "air_off();")), "hs_live_ui.c go_radio(): all off")
+    ok(squeeze(body(lv, "go_radio")) == "{ nt_set_on(0); hotspot_link(0); air_off(); before.due = 1; give_back(); }",
+       "hs_live_ui.c go_radio(): all off")
+    # the three keys' own numbers, and no touch but a finger's: nothing sends
+    # an event, and the callbacks are named where the keys are made alone
+    ok(re.findall(r"\bon_mode, (\w+)", lv) == ["HSL_RADIO", "HSL_TERMINAL", "HSL_HOTSPOT"] and len(re.findall(r"\bon_mode\b", lv)) == 4 and
+       re.findall(r"\bu->mode_k\[(\w+)\] = key\([^;]*?\bon_mode, (\w+)", lv) == [(m, m) for m in ("HSL_RADIO", "HSL_TERMINAL", "HSL_HOTSPOT")] and
+       len(re.findall(r"\bgo_radio\b", lv)) == 2 and len(re.findall(r"\bgo_terminal\b", lv)) == 2,
+       "hs_live_ui.c: RADIO, TERMINAL and HOTSPOT each its own, from the keys alone")
+    ok(not re.search(r"\blv_(?:obj_)?(?:send_event|event_send)\w*|\blv_indev_\w*(?:send|wait|reset|set)\w*|\blv_group_send\w*", lv),
+       "hs_live_ui.c: no event sent, a key is touched by the operator alone")
     ok(re.findall(r"\bhotspot_link\((\d)\)", lv) == ["0", "1"] and re.findall(r"\bnt_set_on\((\d)\)", lv) == ["0", "1", "0"],
        "hs_live_ui.c: LINK (but for START's) and Terminal turned by those three alone")
     # the receiver: two places, each refused while transmitting, off a code
@@ -3427,6 +3438,31 @@ def main():
     ok(squeeze(body(strip_comments((root / "app/hotspot_ui.c").read_text(errors="replace")), "on_live")) ==
        "{ (void)e; hs_live_ui_open(p.root, p.top, p.h); }",
        "hotspot_ui.c: the LIVE key only opens the page")
+    # DV GW's SETUP: RELAY and RF TX shown ON (START's, or saved) are turned
+    # OFF by a touch, both kinds, and never the other way; what is shown is
+    # what is, and showing it writes nothing
+    hu = strip_comments((root / "app/hotspot_ui.c").read_text(errors="replace"))
+    ok(squeeze(body(hu, "setup_next")) ==
+       ('{ struct settings s; int shown_on = (f == HSF_RELAY || f == HSF_RFTX) && p.set_val[f] && '
+        '!strcmp(lv_label_get_text(p.set_val[f]), "ON"); settings_get(&s); if (shown_on) { hotspot_live_stop(f == HSF_RELAY ? '
+        'HS_LIVE_RELAY : HS_LIVE_RF_TX); *(f == HSF_RELAY ? &s.hsx_relay : &s.hsx_rf_tx) = 0; } else { hs_set_next(&s, f); } '
+        'settings_set(&s); settings_get(&s); if (f == HSF_POWER) tx_guard_set_hotspot_power(tx_guard_hotspot_power_of(s.hsx_tx_pct)); '
+        'memset(&s, 0, sizeof s); setup_values(); p.shown = 0; }'),
+       "hotspot_ui.c setup_next(): a row shown ON is turned OFF, START's and the saved one")
+    ok(squeeze(body(hu, "setup_values")) ==
+       ('{ struct settings s; char v[72]; if (!p.set_panel) return; p.set_live = hotspot_live_on(); settings_get(&s); '
+        'for (int f = 0; f < HSF_N; f++) { if (!p.set_val[f]) continue; hs_set_text(&s, f, v, sizeof v); if (p.set_live & '
+        '(f == HSF_RELAY ? HS_LIVE_RELAY : f == HSF_RFTX ? HS_LIVE_RF_TX : 0)) lv_strlcpy(v, "ON", sizeof v); '
+        'lv_label_set_text(p.set_val[f], v); } memset(&s, 0, sizeof s); setup_nets(); }'),
+       "hotspot_ui.c setup_values(): what is on is shown ON, and only shown")
+    ok(re.search(r"if \(p\.set_panel && p\.set_live != hotspot_live_on\(\)\)\s*setup_values\(\);", body(hu, "hotspot_ui_update")) is not None,
+       "hotspot_ui.c: RELAY and RF TX drawn again when START's end elsewhere")
+    ok(len(re.findall(r"\bhs_set_next\(", hu)) == 1 and len(re.findall(r"\bhsx_(?:relay|rf_tx)\b", body(hu, "setup_next"))) == 2 and
+       not re.search(r"\bhsx_(?:relay|rf_tx)\s*([|^+]?=)(?!=)", hu) and "hotspot_live_start" not in hu and
+       len(re.findall(r"\bsetup_next\b", hu)) == 4 and len(re.findall(r"\bon_setup_row\b", hu)) == 2 and
+       squeeze(body(hu, "on_setup_row")) == ("{ int f = (int)(intptr_t)lv_event_get_user_data(e); if (hs_set_cycles(f)) "
+                                             "{ setup_next(f); return; } p.field = f; open_keyboard(KBD_FIELD); }"),
+       "hotspot_ui.c: RELAY and RF TX written by a touch on their rows alone")
 
     # -- MENU > TOOLS > TUNER: locked, and no way out at all
     entry = (r"\b(radio_tx_ask\w*|radio_want_tx\w*|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|tx_guard_set_\w+|"
