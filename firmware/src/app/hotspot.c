@@ -395,18 +395,26 @@ static void air_ask(int link, const struct hs_air_call *c)
              : hs_air_said(&lent->air, tx_guard_why_text(lent->air.sub)));
 }
 
-/* the radio is where the call goes: asked for now, or once the channel is
- * clear, HS_CHAN_WAIT_MS at most, the words until then not sent. Only the
- * channel is waited for: whatever else is in the way refuses at once */
-static void air_try(int link, const struct hs_air_call *c)
+/* 1: nothing but the channel, not clear yet, is in the way of @link's call.
+ * Its own function: the two copies are off the stack again before air_ask
+ * makes its own */
+static int __attribute__((noinline)) chan_only(int link)
 {
     struct hs_air_radio r;
     struct hs_cfg k = cfg_of(link);
     struct hs_route to = hs_route_net(&k);
 
     radio_now(&r);
-    if (r.chan != CHAN_L_FREE && to.why == HSW_OK && tx_guard_enabled() && air_me.rx_hz && r.hz == air_me.rx_hz &&
-        r.mode == to.to_mode && !r.rf_busy && !r.nt_talking && !r.other_tx && !hs_air_busy(&lent->air)) {
+    return r.chan != CHAN_L_FREE && to.why == HSW_OK && tx_guard_enabled() && air_me.rx_hz && r.hz == air_me.rx_hz &&
+           r.mode == to.to_mode && !r.rf_busy && !r.nt_talking && !r.other_tx && !hs_air_busy(&lent->air);
+}
+
+/* the radio is where the call goes: asked for now, or once the channel is
+ * clear, HS_CHAN_WAIT_MS at most, the words until then not sent. Only the
+ * channel is waited for: whatever else is in the way refuses at once */
+static void air_try(int link, const struct hs_air_call *c)
+{
+    if (chan_only(link)) {
         lent->wait.on = lent->wait.chan = 1;
         lent->wait.link = link;
         lent->wait.until = air_tick_ms + HS_CHAN_WAIT_MS;
