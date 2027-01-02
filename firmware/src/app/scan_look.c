@@ -1,5 +1,6 @@
 /* The scans' eye: see scan_look.h. Receive only. */
 #include "scan_look.h"
+#include "dv_look.h"
 #include "fm_sql.h"
 #include "radio.h"
 
@@ -117,6 +118,7 @@ int scan_look_stale_open(const struct scan_look *l, uint32_t now)
 
 uint32_t scan_look_dwell(const struct scan_look *l, uint32_t now, uint32_t ms)
 {
+    ms = dv_look_dwell(l->mode, ms);    /* a digital mode's decoder takes longer than a squelch */
     return (l->last == EARLY || (l->tone && l->signal)) && now - l->at < SCAN_OLD_MS && ms < SCAN_LONG_MS ? SCAN_LONG_MS
                                                                                                         : ms;
 }

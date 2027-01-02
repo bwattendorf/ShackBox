@@ -107,6 +107,7 @@
 #include "hs_xcode.h"
 #include "hotspot.h"
 #include "voc_wait.h"
+#include "voc_anew.h"
 #include "alert_tone.h"
 #include "fdv.h"
 
@@ -360,6 +361,26 @@ static void tone_run(void)
     }
 }
 
+static struct voc_anew rx_anew;
+
+static uint32_t anew_ms(void)
+{
+    return (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+}
+
+void voc_rx_anew(uint32_t hz)
+{
+    voc_anew_ask(&rx_anew, anew_ms(), hz);
+}
+
+/* the decoder, or the transmitter, in use by more than a scan: the receiver
+ * is not started again under it */
+static int link_used(void)
+{
+    return transmitting || radio_tx.on || radio_want_tx > 0 || radio_tx_hold || ring_mic.wr != ring_mic.rd ||
+           dmr_rptx_active() || hotspot_takes_rf() || hotspot_air_busy() || nt_is_on();
+}
+
 /* this task: the samples come in */
 static void link_run(void)
 {
@@ -399,6 +420,11 @@ static void link_run(void)
         ring_rx.rd = ring_rx.wr;
         ring_mic.rd = ring_mic.wr;
         return;
+    }
+    if (voc_anew_take(&rx_anew, anew_ms(), radio.hz, link_used())) {    /* a scan, on another channel: the receiver alone */
+        call_rx_left();
+        ring_rx.rd = ring_rx.wr;
+        m->rx_start();
     }
     while ((n = (int)(ring_rx.wr - ring_rx.rd)) > 0) {
         if (n > 256)

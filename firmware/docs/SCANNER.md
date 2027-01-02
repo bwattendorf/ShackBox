@@ -71,7 +71,7 @@ and come back the next time the scanner starts, after STOP / START or a
 restart, as long as the list is the same. Only ADD changes a list's file.
 
 The squelch decides what is a signal: turn SQL up until the noise is quiet
-first (as for SCAN).
+first (as for SCAN). On a digital channel its decoder decides.
 
 ### SOURCE (#261)
 
@@ -160,6 +160,7 @@ themselves are as before.
 |---|---|
 | each channel | tuned; left as soon as the DSP's readings say nothing is there, 100 ms to settle and 150 ms listening (the dwell) at the most, or longer for a tone squelch or late readings ("How fast it scans") |
 | a signal | received while the squelch is open; 2 s after it shuts, on (the resume delay) |
+| a digital channel | a signal is one the mode's decoder finds, whatever SQL is; 0.85 s for an empty one (below) |
 | priority | the first channel, of all the lists that are on, flagged PRIORITY (in a group that is on, not locked out) is looked at every 2 s, also while another channel is being received or held; a signal there takes over |
 | hold | stays on the channel; the priority channel is still looked at |
 | SQL open | with SQL at 0 (in AM under 50 %, where the DSP's program has no carrier reading) the squelch is open on an empty channel too, so the scan stays there: the status line says "SQL open: push the AF knob, turn SQL up" |
@@ -357,55 +358,54 @@ channels. Settings files from before read these bytes as 0: nothing
 kept, the scanner as its file says. SET > SD Card's settings copy
 carries them too.
 
-### Digital voice channels judged by the decoder (#295, not wired in yet)
+### Digital voice channels judged by the decoder (#295)
 
 In the digital voice modes the squelch is always open (the audio is silent
-without a call), so SCAN and SCANNER stay on an empty digital channel until
-the 60 s limit. `app/dv_look.c` is what they are to go by there: open once
-the mode's decoder has its frames on this channel, shut 1 s after the last.
-It is tested with the radio's decoders and SCANNER's own state machine
-(`tests/test_dv_look.c`), and **not used by the scans yet**. In that test,
-four channels, one with a call of 6 s:
+without a call), so a scan that went by it stayed on an empty digital channel
+until the 60 s limit. SCAN and SCANNER go by the mode's own decoder there
+(`app/dv_look.c`): something is there once the decoder has its frames on this
+channel, and gone 1 s after the last. SQL does not matter for them. A carrier
+without the mode's frames (FM, another digital mode) is not stopped on.
 
-| | by the squelch (now) | by the decoder |
+Tested on the PC with the radio's decoders and SCANNER's own state machine
+(`tests/test_dv_look.c`); not yet on a radio. Four channels, one with a call
+of 6 s:
+
+| | by the squelch (before) | by the decoder |
 |---|---|---|
 | tunes in 20 s | 1, for good on the first, empty one | 16 or 17 |
 | a call already going on, heard after | never | 0.5 s at most on its channel |
 | noise and FM voice, 2 minutes each, all seven modes | open all the time | never open |
 
-An empty digital channel then takes 0.8 s (0.1 s settling, 0.7 s for the
-decoder), not the 0.1 s of an FM one: D-STAR's sync comes once in 0.42 s.
-Clean signals were used; a weak one and the radio's own delays are for the
-check on a radio.
+An empty digital channel takes about 0.85 s (0.1 s settling, 0.7 s for the
+decoder, the tune), not the 0.15 s of an FM one: D-STAR's sync comes once in
+0.42 s. FM and AM channels in the same list stay as fast as they were. A weak
+digital signal may need more than one pass.
 
-To wire it in, each place receive only:
+**The decoder started again.** Left in the middle of a call, DMR, D-STAR, M17
+and sometimes P25 go on with it for a while, and would stop the scan on the
+next channel. So 60 ms after the scan has come to another channel in the same
+mode it asks the voc task to start that mode's receiver from the beginning
+(`voc_rx_anew`, `app/voc_anew.h`). It asks only while it is looking, never
+while it receives, and not on the channel the radio was on when the scan
+began. The voc task drops the ask, and does not keep it, while anything
+transmits or is asked to, and while a repeater's answer, the hotspot (RELAY,
+or its calls sent on the air) or the terminal mode uses the decoder; a scan
+may then stop for some seconds on the channel after a call it left.
 
-1. `app/scan_ui.c` `scan_ui_poll()` and `app/scanner_ui.c`
-   `scanner_ui_poll()`: in place of `radio.squelch_open`, with a `struct
-   dv_look` of their own (zeroed when a scan starts), once a poll:
-   `RADIO_MODE_DV(radio.mode) ? dv_look_step(&d, now, radio.hz, radio.mode,
-   dv_look_count(radio.mode)) : radio.squelch_open`.
-2. `app/scan_look.c` `scan_look_dwell()`: first `ms = dv_look_dwell(l->mode,
-   ms);`. Both scans take their listening time from there.
-3. `app/voc_cmd.c`: a request, made by the same two places when `d.anew` is 1
-   after the step, that `link_run()` takes up while it is not transmitting:
-   `call_rx_left()` and the mode's `rx_start()`, as it does for a new mode.
-   A tune within one mode does not start the decoder again today. Without
-   this, left in the middle of a call, DMR, D-STAR, M17 and sometimes P25 run
-   on into the next channel and would stop the scan there.
-4. `app/scanner.c`, AUTO channels: tune them in FM, where the squelch is
-   real, and look for the mode only once it opens. In `SCNR_TUNING`, unless
-   going back to a reception (`ret_rx`), set `SCNR_ANALOG` on an AUTO channel;
-   `scanner_detect()` goes to the digital modes from there already. While it
-   tries them (`det` is 1) pass 1 as `open`, or the 2 s resume delay ends the
-   search.
+**Priority.** A priority channel in a digital mode takes 0.85 s for each look,
+and a digital call being received is then silent for the look and up to 0.5 s
+more, until its decoder has it again. With a digital list, a longer
+`PRIORITY_S` or no priority channel is better.
 
 FreeDV is not one of these modes: a scan still stays on it.
 
 ### AUTO channels: the digital mode found on the air
 
 A channel whose MODE is `AUTO` (or `DIGITAL`) is for a frequency whose
-digital mode you do not know, or that carries more than one. When its
+digital mode you do not know, or that carries more than one. It is looked
+at in FM, whose squelch says whether a carrier is there, as fast as any FM
+channel (with SQL 0, or a tone squelch on, that cannot work). When its
 squelch opens, the radio's own decoders are tried in turn, each for
 0.6 s from when the radio is in its mode: P25, DMR, NXDN (9600), NXDN-N
 (4800), YSF, D-STAR. The first whose frames it hears (P25 data units,
@@ -420,8 +420,8 @@ shows `AUTO DMR` (the mode found), and the log the mode found.
 None of them in about 4 s (six tries): FM for the rest of the
 reception (analog, or a mode the radio does not decode), shown and
 logged as NO SYNC. The mode found is the first one tried at the next
-reception, so a channel heard before is found at once; after FM the
-next reception starts from the digital mode again. The cost: up to
+reception, so a channel heard before is found at once. Held (HOLD), the
+channel goes back to FM after a call, for the next one in any mode. The cost: up to
 about 4 s of a call before its audio, and an analog channel marked AUTO
 is muted that long every time: give analog channels FM.
 
@@ -674,7 +674,8 @@ grant. Nothing has run on a radio.
 | `src/app/scanner.c` | the list file, several lists as one pass and STATE.TXT's text (`src/tests/test_scanner_lists.c`), the scan, the log line, the groups and lockouts kept (no card, no radio: host tests `src/tests/test_scanner.c`) |
 | `src/app/scanner_sets.c` | SOURCE's built-in sets and the band typed (`src/tests/test_scanner_src.c`) |
 | `src/app/csv_edit.c` | a line of a list on the card changed or added, safe from a power cut (`src/tests/test_csv_edit.c`) |
-| `src/app/dv_look.c` | a digital voice channel judged by its decoder (not wired in yet, above; `src/tests/test_dv_look.c`) |
+| `src/app/dv_look.c` | a digital voice channel judged by its decoder (above; `src/tests/test_dv_look.c`) |
+| `src/app/voc_anew.h` | the decoder started again on the next channel: the ask, and when it is dropped |
 | `src/app/scanner_log.c` | the log appended and turned over (tested on a FAT16 image) |
 | `src/app/scanner_file.c` | the remote task: the lists found and read, STATE.TXT, NEW / RENAME / DELETE / ADD (a card image with the power cut at every write, `test_scanner_lists.c`), the log written, the heap block |
 | `src/app/scanner_ui.c` | the page, the chip, the scan driven from the GUI task |

@@ -6,6 +6,7 @@
 #include "call_rx.h"
 #include "dmr.h"
 #include "dstar.h"
+#include "dv_look.h"
 #include "entry.h"
 #include "gps.h"
 #include "heap_room.h"
@@ -47,6 +48,7 @@ static struct {
     const struct scanner_ch *chip_ch;
     int det_mode;                       /* AUTO: the radio's mode the count below is of; -1 none */
     uint32_t det_sync0;                 /* ... its decoder's found count when it came to it (scanner_found.h) */
+    struct dv_look dv;                  /* the channel, in a digital voice mode */
     struct scanner_src src;             /* SOURCE: what it scans */
     uint32_t was_hz;                    /* where the radio was before the scan, for ADD */
     int was_mode;
@@ -514,6 +516,7 @@ static void loaded(uint32_t now)
             scanner_from_apply(&m->sc, &m->list.from[i], &lists.l[m->list.from[i].id]);
     if (!m->list.n_from && s.src.kind <= SCNR_SRC_MEM)
         restore(&m->sc);
+    memset(&s.dv, 0, sizeof s.dv);
     scanner_start(&m->sc, now);
     s.started = 1;
     s.count = scanner_count(&m->sc);
@@ -535,7 +538,8 @@ void scanner_ui_poll(void)
             return;
     }
     scan_ui_look(&s.m->sc.look, now);
-    ev = scanner_poll(&s.m->sc, now, radio.rx ? radio.hz : 0, radio.squelch_open, &hz, &mode);
+    ev = scanner_poll(&s.m->sc, now, radio.rx ? radio.hz : 0,
+                      scan_ui_open(&s.dv, now, s.m->sc.state != SCNR_RECEIVING), &hz, &mode);
     if (ev & SCNR_EV_ENDED)
         heard_end(s.m->sc.ended_ms);
     if (ev & SCNR_EV_HEARD)
@@ -1245,7 +1249,7 @@ static void pass_text(char *t, int size)
 {
     char w[64];
 
-    lv_snprintf(t, size, words(T_PASS, w, sizeof w), s.count, scanner_pass_s(s.count));
+    lv_snprintf(t, size, words(T_PASS, w, sizeof w), s.count, scanner_pass_s(s.count, s.m ? scanner_count_dv(&s.m->sc) : 0));
 }
 
 /* a list that is on and was not read: why, into @t: 1 */

@@ -31,11 +31,12 @@ int dv_look_step(struct dv_look *l, uint32_t now, uint32_t hz, int mode, uint32_
     uint32_t f;
 
     if (!l->known || hz != l->hz || mode != l->mode) {
+        l->asked = !l->known;           /* the radio was here before the scan: what it receives goes on */
         l->known = 1;
         l->hz = hz;
         l->mode = mode;
         l->at = now;
-        l->asked = l->counting = l->open = 0;
+        l->counting = l->open = 0;
     }
     l->anew = !l->asked && now - l->at >= DV_LOOK_ANEW_MS;
     l->asked |= l->anew;

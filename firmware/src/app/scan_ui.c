@@ -15,10 +15,13 @@
 #include "lib.h"
 #include "tone_sql.h"
 #include "dsp.h"
+#include "dv_look.h"
+#include "voc_cmd.h"
 #include "theme.h"
 #include "lang.h"
 
 static struct scan scan;
+static struct dv_look dv;              /* its channel in a digital voice mode */
 static lv_obj_t *chip, *chip_text;      /* in the status bar while it runs */
 static int chip_held = -1;              /* what the chip says now; -1 nothing yet */
 
@@ -122,6 +125,7 @@ static void start(enum scan_kind kind)
     struct scan_cfg c = { 0 };
 
     scanner_ui_stop();                  /* one scan at a time */
+    memset(&dv, 0, sizeof dv);
     c.kind = kind;
     c.resume = !hold();
     c.get = memory_get;
@@ -168,6 +172,26 @@ void scan_ui_look(struct scan_look *l, uint32_t now)
     scan_look_feed(l, now, &r, &q);
 }
 
+int scan_ui_open(struct dv_look *l, uint32_t now, int looking)
+{
+    int open;
+
+    if (!radio.rx) {                    /* between two tunes, or sending: as it was */
+        l->seen = now;
+        return RADIO_MODE_DV(radio.mode) ? l->open : radio.squelch_open;
+    }
+    if (!RADIO_MODE_DV(radio.mode)) {
+        l->known = 0;                   /* a digital mode after this one starts its decoder by itself */
+        return radio.squelch_open;
+    }
+    open = dv_look_step(l, now, radio.hz, radio.mode, dv_look_count(radio.mode));
+    if (!looking)
+        voc_rx_anew(0);                 /* never under a call being received */
+    else if (l->anew)
+        voc_rx_anew(l->hz);
+    return open;
+}
+
 volatile int scan_ui_eager;
 
 /* A tune asked is taken by the radio task (below this one: it runs while
@@ -209,7 +233,7 @@ void scan_ui_poll(void)
         return;
     }
     scan_ui_look(&scan.look, now_ms());
-    if (scan_poll(&scan, now_ms(), radio.rx ? radio.hz : 0, radio.squelch_open, &hz, &mode))
+    if (scan_poll(&scan, now_ms(), radio.rx ? radio.hz : 0, scan_ui_open(&dv, now_ms(), scan.state != SCAN_HOLDING), &hz, &mode))
         radio_request(hz, mode);
     if (!scan_running(&scan)) {         /* ended on a signal (RESUME OFF) */
         chip_show(0);

@@ -29,8 +29,8 @@ wait 3000
 # a P25 call to talkgroup 100 on Police North
 busy 460100000
 dvcall 1234567 100 group
-wait 1500
-wait 2500
+# (a pass is longer with digital channels: 0.85 s each, #295)
+wait 7500
 shot scanner_04_p25_ids.png
 busy none
 dvcall off
@@ -38,8 +38,7 @@ wait 3000
 # an encrypted call on Police South: said, skipped, not decoded
 busy 460200000
 dvcall 7654321 200 group crypt
-wait 1500
-wait 2500
+wait 6000
 shot scanner_05_encrypted.png
 busy none
 dvcall off

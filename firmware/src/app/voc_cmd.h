@@ -17,6 +17,14 @@ struct dv_listen;
 void voc_link_listen(const struct dv_listen *l);
 const struct dv_listen *voc_link_listener(void);    /* the one set, 0 none (any task) */
 
+/* A scan, come to @hz in the digital mode it was in before: the mode's
+ * receiver from the start (voc_anew.h), a call left behind ended. Dropped
+ * while anything transmits or is asked to, and while the hotspot, the
+ * terminal mode, a repeater's answer or a receive-only page has the
+ * decoder. Only while the scan is looking: with @hz 0 when it receives.
+ * The gui task. */
+void voc_rx_anew(uint32_t hz);
+
 /* Called by this task every pass (at most 5 ms apart), with its VFP: the
  * hotspot's transcoders give back their memory there (app/hs_xcode.h).
  * Set once by the hotspot task; 0 none. */

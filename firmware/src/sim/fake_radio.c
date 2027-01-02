@@ -287,6 +287,20 @@ static int squelch_at(uint32_t hz)
     return 0;
 }
 
+/* dv_look.h's count, for the scans: a frame each 60 ms of a station there */
+uint32_t sim_dv_count(int mode)
+{
+    static uint32_t n, last;
+    uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+
+    (void)mode;
+    if (now - last >= 60) {
+        last = now;
+        n += (uint32_t)squelch_at(radio.hz);
+    }
+    return n;
+}
+
 void sim_busy(int n, const uint32_t *hz)
 {
     n_busy = n < 0 ? -1 : n > 8 ? 8 : n;

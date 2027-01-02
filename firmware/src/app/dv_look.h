@@ -17,7 +17,7 @@
  *
  * Receive only; it tunes nothing. dv_look_step is pure logic, and is tested
  * with the radio's decoders and the scanner's own state machine
- * (tests/test_dv_look.c). Not wired into the scans yet: docs/SCANNER.md. */
+ * (tests/test_dv_look.c). The scans ask scan_ui.c's scan_ui_open. */
 #ifndef DV_LOOK_H
 #define DV_LOOK_H
 
@@ -36,11 +36,13 @@ struct dv_look {
     uint32_t count;                     /* the decoder's count at the last step */
     uint32_t moved;                     /* how far it went here */
     uint32_t seen;                      /* when it last moved */
-    uint8_t known, asked, counting, open;
+    uint8_t known;                      /* 0: no channel yet (all zeros) */
+    uint8_t asked, counting, open;
     uint8_t anew;                       /* 1 after the one step at which the caller is to start the
                                            mode's receiver again (rx_start, by the voc task): it keeps
                                            the channel before's sync, and DMR, D-STAR and M17 would go
-                                           on with it here */
+                                           on with it here. Not on the first channel after all zeros: the
+                                           radio was there already, maybe in a call */
 };
 
 /* @mode's decoder's count now: one more with each frame of a signal in that

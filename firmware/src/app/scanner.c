@@ -616,6 +616,12 @@ static int mode_at(const struct scanner_list *l, int i)
     return i < written(l) ? scanner_ch_mode(&l->ch[i]) : band_of(l, i, &k)->mode;
 }
 
+/* one whose mode is found on the air */
+static int is_auto(const struct scanner_list *l, int i)
+{
+    return i >= 0 && i < written(l) && (l->ch[i].flags & SCNR_AUTO);
+}
+
 static int locked_at(const struct scanner_list *l, int i)
 {
     int k = i - written(l);
@@ -1146,9 +1152,18 @@ int scanner_count(const struct scanner *s)
     return n;
 }
 
-int scanner_pass_s(int n)
+int scanner_count_dv(const struct scanner *s)
 {
-    return n > 0 ? (n * SCNR_CH_MS + 999) / 1000 : 0;
+    int n = 0;
+
+    for (int i = 0; i < s->l->n; i++)
+        n += in_pass(s, i) && !is_auto(s->l, i) && RADIO_MODE_DV(mode_at(s->l, i));
+    return n;
+}
+
+int scanner_pass_s(int n, int n_dv)
+{
+    return n > 0 ? (n * SCNR_CH_MS + n_dv * (SCNR_DV_MS - SCNR_CH_MS) + 999) / 1000 : 0;
 }
 
 /* the times of channel @i: its part's own */
@@ -1217,6 +1232,7 @@ static void look(struct scanner *s, int pri, int rx, uint32_t now)
     s->ret_rx = rx;
     s->ret_start = s->rx_start;
     s->ret_carrier = s->t;
+    s->ret_shut = now - s->last_open;
     s->pri_look = 1;
     tune(s, pri, now);
 }
@@ -1453,7 +1469,7 @@ int scanner_detect(struct scanner *s, uint32_t now, int mode_now, int synced, in
         s->det_n = 0;
         s->det_first = c->mode;
         s->det_t = now;
-        if (c->flags & SCNR_ANALOG) {   /* tuned in FM (none synced last time): digital again */
+        if (c->flags & SCNR_ANALOG) {   /* looked at in FM: now the digital modes */
             c->flags &= (uint8_t)~SCNR_ANALOG;
             s->det_ask = now;
             *mode = c->mode;
@@ -1507,6 +1523,10 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
                 s->t = now;
                 goto out;
             }
+            /* an AUTO channel is looked at in FM, where there is a squelch;
+             * back to a reception there: in the mode it was in */
+            if (is_auto(s->l, s->cur) && (!s->ret_rx || s->pri_look))
+                s->l->ch[s->cur].flags |= SCNR_ANALOG;
             *hz = hz_at(s->l, s->cur);
             *mode = mode_at(s->l, s->cur);
             s->ev |= SCNR_EV_TUNE;
@@ -1538,6 +1558,9 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
                 s->rx_start = s->ret_start;
                 s->state = SCNR_RECEIVING;
                 s->t = s->ret_carrier;  /* a carrier through the look: the same one */
+                if (RADIO_MODE_DV(mode_at(s->l, s->cur)))
+                    s->last_open = now - s->ret_shut;   /* the resume delay goes on from before the look: the
+                                                           decoder needs its time to find the call again */
                 continue;
             }
             if (open && !scan_look_stale_open(&s->look, now)) {
@@ -1576,6 +1599,10 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
             go_next(s, now);
             continue;
         case SCNR_RECEIVING:
+            /* an AUTO channel's modes being tried: open until that is over,
+             * only the right decoder hears the call */
+            if (s->det < 2 && is_auto(s->l, s->cur))
+                open = 1;
             /* t: when this carrier came up (now while the squelch is shut) */
             if (open)
                 s->last_open = now;
@@ -1593,6 +1620,10 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
             }
             if (!open && now - s->last_open >= cfg_at(s, s->cur)->resume_ms) {
                 finish(s);
+                if (s->hold && is_auto(s->l, s->cur)) {
+                    s->state = SCNR_TUNING;     /* the next call may be in another mode: in FM again */
+                    continue;
+                }
                 if (s->hold) {
                     s->state = SCNR_LISTENING;
                     s->t = now;

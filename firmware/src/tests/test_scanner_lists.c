@@ -109,9 +109,10 @@ static void test_merge(void)
 
     begin_();
     CHECK_EQ(scanner_count(&sc), 6);
-    CHECK_EQ(scanner_pass_s(6), 1);
-    CHECK_EQ(scanner_pass_s(0), 0);
-    CHECK_EQ(scanner_pass_s(200), 30);
+    CHECK_EQ(scanner_pass_s(6, 0), 1);
+    CHECK_EQ(scanner_pass_s(0, 0), 0);
+    CHECK_EQ(scanner_pass_s(200, 0), 30);
+    CHECK_EQ(scanner_pass_s(6, 4), 4);                          /* four in a digital mode: 0.85 s each */
     CHECK_EQ(scanner_pri(&sc, now), 0);                 /* one priority channel: FIRE's, not TOWN's too */
     run(60000);
     for (int i = 0; i < 7; i++)

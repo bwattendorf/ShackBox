@@ -2307,7 +2307,11 @@ and RESUME; a scan runs on the main screen and any key stops it, but not the
 AF knob: push it to set SQL while the scan runs. Turn SQL up
 until the noise is quiet first (about 25 % in FM and AM): with the squelch
 open on everything (SQL 0) the scan stays on the first channel, and the page
-says "SQL open: push the AF knob, turn SQL up". Status: **Tested on the radio** (earlier build).
+says "SQL open: push the AF knob, turn SQL up". In the digital voice modes
+(DV, DMR, P25, NXDN, YSF, M17) SQL does not matter: the scan stops where the
+mode's decoder finds a signal, and takes just under a second for an empty
+channel. Status: **Tested on the radio** (earlier build); digital channels:
+**PC-tested, radio check pending**.
 
 #### SCAN > SCANNER
 
@@ -2365,6 +2369,12 @@ SCAN's **SCANNER** key opens it and starts scanning.
   On a digital channel it also shows the code heard (`NAC 293`, `CC 1 TS 2`,
   `RAN 5`) and what the signal is: VOICE, DATA, or NO SYNC (a carrier
   without the mode's frames).
+- A digital channel (P25, DMR, NXDN, DV, YSF) is stopped on when its decoder
+  finds the mode's signal there, whatever SQL is. An empty one takes just
+  under a second, so a list of digital channels goes much slower than one of
+  FM channels; FM and AM channels in the same list are as fast as ever. If
+  the priority channel is digital, every look at it takes that long too, and
+  interrupts the call you hear: use a longer `PRIORITY_S`, or none.
 - With more than one list or set on, the line under the name says which one
   the channel is in, before its group: `FIRE: COUNTY`.
 - One key per group: touch it to turn the group off (amber, struck through)
@@ -2383,7 +2393,8 @@ SCAN's **SCANNER** key opens it and starts scanning.
   `SET` lines in the file.
 - A channel with a **CODE** stops only for calls with that code; a call
   with another code is passed by (OTHER CODE: skipped, not logged).
-- A channel whose mode is **AUTO** tries the radio's decoders in turn (P25,
+- A channel whose mode is **AUTO** is looked at in FM, so its squelch must be
+  set as for an FM channel (not SQL 0, no tone squelch). It tries the radio's decoders in turn (P25,
   DMR, NXDN, NXDN-N, YSF, D-STAR) when its squelch opens, and keeps the
   first one that hears the mode's frames. The page shows, for example,
   `AUTO DMR`. If none is found in about 4 s, it plays the signal as FM
@@ -2410,7 +2421,8 @@ and tested on the PC (receive only, clear calls only) but not yet wired into
 a page on the radio; see [SCANNER.md](SCANNER.md). Check the law where you
 are (see
 [Band and legal notes](#band-and-legal-notes)). Status: **PC-tested,
-radio check pending**: several lists, SOURCE and ADD, the groups, the CODE column, the SET lines, AUTO
+radio check pending**: several lists, SOURCE and ADD, the groups, the CODE column, the SET lines, AUTO,
+digital channels judged by their decoder
 and the cellular block have not yet been checked on a radio. Receive only.
 
 ![SCAN > SCANNER receiving a made-up channel](../site/manual/img/scanner-receiving.png)
