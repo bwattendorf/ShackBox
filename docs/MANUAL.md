@@ -1000,6 +1000,24 @@ refused) and the last address tried.
   for shackbox.app. Look for an ad blocker or a filter in the router, or for a
   sign-in page (hotels), which the radio cannot open.
 
+**"No manifest: shackbox.app not found (DNS): try another network, or put its
+newest files on the card".** Nobody gave the radio the address of shackbox.app.
+It asks the name server of your network first, three times. If that one fails,
+it asks a public one, 1.1.1.1 (Cloudflare), and then 8.8.8.8 (Google). This is
+new in update 10: PC-tested, radio check pending.
+
+- The public ones are asked only after you touch CHECK or DOWNLOAD, only when
+  your network's own name server has failed, and only for the name
+  shackbox.app. They see that name and your Internet address, nothing else. An
+  address found this way is used for 10 minutes. A wrong answer cannot install
+  anything: every update is signed.
+- If you still see this message, the network lets no such question out, or has
+  no way to the Internet. Join a phone's hotspot and touch CHECK again.
+- Or update without Wi-Fi: the installer at shackbox.app puts the newest files
+  on the card in a card reader.
+- Older versions ask only your network's name server and say "shackbox.app not
+  found (DNS)". The same two ways help there.
+
 **BETA BUILDS** (OFF as delivered) is for people who like to test. Turned
 ON, after a message you agree to, CHECK offers our beta builds: test
 versions made between releases, more often and less tested, so something may

@@ -20,6 +20,20 @@ Only when the operator touches CHECK (no background check):
                                                            SET > Online Update > BETA BUILDS is ON;
                                                            their manifest says "channel beta"
 
+**The name's address** (#297; PC-tested, radio check pending). The Wi-Fi
+module asks the name server that the network gave it (DHCP), three times, a
+second apart, or once if that took over 10 s. Only when that fails, the radio
+sends one question of its own (an A record, UDP port 53) to 1.1.1.1
+(Cloudflare) and, without a good answer in 3 s, one to 8.8.8.8 (Google):
+`wifi/tcp_stream.c`, `lib/dns_msg.c`. This is done for the name shackbox.app
+and no other, so no other host the radio talks to is ever named to them. An
+answer counts only from the server and port asked, with the question's number
+and name, whole, and with an address of the Internet (not 0, private, or a
+group's). The address is used for 10 minutes or until the network is lost. The
+name in TLS (SNI and the certificate's check) and in the Host header stays
+shackbox.app, and nothing changes in what is trusted: a wrong address can
+only make the update fail, as the signature decides.
+
 HTTP/1.0 GET to shackbox.app port 443, `User-Agent: ShackBox`, nothing
 else about the radio or its owner. Redirects are followed only to
 shackbox.app itself (3 at most). Each file's Content-Length must be the
