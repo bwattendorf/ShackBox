@@ -40,7 +40,8 @@ void watchdog_feed(void)
 void fat_reader_open(struct fat_reader *r, uint32_t cluster, uint32_t size) { r->first = cluster; r->size = size; last_off = ~0u; }
 int fat_read_at(struct fat_reader *r, uint32_t offset, uint8_t *dest, uint32_t n)
 {
-    (void)r;
+    if (offset & 511 || offset > r->size || n > r->size - offset)
+        return 1;                           /* as fs/fat.c: nothing past the file's end */
     reads++;
     same_again += offset == last_off;
     last_off = offset;
@@ -95,6 +96,13 @@ int main(void)
            reads, same_again, (unsigned)gap_ms);
     CHECK(gap_ms <= 1000);
     CHECK_EQ(same_again, 0);
+
+    /* the file's last bytes, which fill no whole sector */
+    CHECK(flen % 512 != 0);
+    CHECK_EQ(src_read(&st->meta[0], flen - 5, b, 5), 5);
+    CHECK(!memcmp(b, data + flen - 5, 5));
+    CHECK_EQ(src_read(&st->meta[0], flen - 5, b, 8), 5);
+    CHECK_EQ(src_read(&st->meta[0], flen, b, 1), 0);
 
     /* a reader that never ends is not kept alive for ever */
     aprs_map_card_view(30030000, -40030000, 24);

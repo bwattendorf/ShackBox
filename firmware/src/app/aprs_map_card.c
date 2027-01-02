@@ -168,11 +168,14 @@ static uint32_t src_read(void *ctx, uint32_t off, uint8_t *buf, uint32_t n)
     uint32_t done = 0;
 
     while (n) {
-        uint32_t sec = off & ~511u, within = off - sec, take;
+        uint32_t sec = off & ~511u, within = off - sec, take, have;
 
+        if (off >= m->size)
+            break;
+        have = m->size - sec < 512 ? m->size - sec : 512;   /* the last one: fat_read_at reads nothing past the end */
         if (m->held != sec / 512 + 1) { /* the reader asks for a few bytes at a time */
             m->held = 0;
-            if (fat_read_at(&m->reader, sec, m->sector, 512))
+            if (fat_read_at(&m->reader, sec, m->sector, have))
                 break;
             m->held = sec / 512 + 1;
             /* this is the remote task, which the watchdog waits for: a big
@@ -180,7 +183,7 @@ static uint32_t src_read(void *ctx, uint32_t off, uint8_t *buf, uint32_t n)
             if (ticks() - work_from < APRS_MAP_ALIVE * TICKS_PER_SEC)
                 watchdog_feed();
         }
-        take = 512 - within;
+        take = have - within;
         if (take > n)
             take = n;
         memcpy(buf + done, m->sector + within, take);
