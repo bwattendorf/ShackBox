@@ -22,7 +22,7 @@ shot one.png
 wait 3000
 ui open HOTSPOT PASSWORDS
 wait 1200
-ui touch 442 124
+ui touch 442 92
 wait 3500
 ui open DV GW
 wait 1500
