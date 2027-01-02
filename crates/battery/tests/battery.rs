@@ -7,24 +7,23 @@
 
 use battery::{Confidence, Estimator, Reject, Status, BP272_MIN_MAH, DEFAULT_CUTOFF_MV};
 
-/// The documented curve, mv -> per-mille state of charge, ascending.
+/// The documented curve, receiving mV -> per-mille state of charge, ascending.
 const CURVE: &[(i32, i32)] = &[
-    (6_000, 0),
-    (6_900, 20),
-    (7_220, 50),
-    (7_380, 100),
-    (7_460, 200),
-    (7_540, 300),
-    (7_580, 400),
-    (7_640, 500),
-    (7_720, 600),
-    (7_840, 700),
-    (8_000, 800),
-    (8_200, 900),
-    (8_400, 1_000),
+    (6_600, 0),
+    (6_900, 40),
+    (7_080, 150),
+    (7_160, 250),
+    (7_270, 350),
+    (7_320, 450),
+    (7_380, 550),
+    (7_480, 650),
+    (7_610, 750),
+    (7_740, 850),
+    (7_900, 950),
+    (8_200, 1_000),
 ];
 
-/// Inverse of the curve: resting pack mV for a per-mille state of charge.
+/// Inverse of the curve: receiving pack mV for a per-mille state of charge.
 fn mv_for_soc(soc: i32) -> i32 {
     let first = CURVE[0];
     if soc <= first.1 {
@@ -40,14 +39,16 @@ fn mv_for_soc(soc: i32) -> i32 {
     CURVE[CURVE.len() - 1].0
 }
 
-/// Measured terminal voltage for a state of charge under a load, with an
-/// ohmic sag of `r_mohm`.
+/// Measured terminal voltage for a state of charge: the curve's at
+/// `RX_MA`, less the ohmic sag of `r_mohm` for what is drawn above it.
 fn measured_mv(soc: i32, load_ma: i32, r_mohm: i32) -> i32 {
-    mv_for_soc(soc) - load_ma * r_mohm / 1_000
+    mv_for_soc(soc) - (load_ma - RX_MA) * r_mohm / 1_000
 }
 
 const CAP: i32 = BP272_MIN_MAH as i32;
 const R: i32 = 150;
+/// What the radio draws receiving, where the curve was read.
+const RX_MA: i32 = 300;
 
 #[test]
 fn steady_receive_tracks_true_runtime() {

@@ -13,13 +13,10 @@
 //! what maps to a state of charge; the transmit average is used only to
 //! weight the current by how much of the time the radio is keyed.
 //!
-//! The measured receive voltage still sags a little under the receive
-//! current, so it is corrected back toward a resting (open-circuit) voltage
-//! with an internal-resistance estimate (learned from how far the voltage
-//! drops between receive and transmit when both are seen, else a generic
-//! default). That resting voltage is mapped to a state of charge with a
-//! generic Li-ion discharge curve (2 cells in series for the 7.4 V pack),
-//! and combined with the recent average current:
+//! That voltage is mapped to a state of charge with a curve of voltages
+//! while receiving, so the sag under the receive current is in the curve
+//! already ([`Estimator::resting_mv`], corrected for it, is for display
+//! only), and combined with the recent average current:
 //!
 //! ```text
 //! minutes_left = state_of_charge * full_capacity_mAh * 60 / average_mA
@@ -230,28 +227,28 @@ pub enum Reject {
     Voltage,
 }
 
-/// Generic Li-ion resting-voltage to state-of-charge curve for the 7.4 V
-/// (2 cells in series) pack: pack millivolts ascending, per-mille state of
-/// charge (0..1000) ascending. See `docs/PROVENANCE.md`. The middle of a
-/// Li-ion curve is flat, so a mid-range number is approximate; the ends are
-/// reliable, which is where the estimate matters most.
-const CURVE: [(i32, i32); 13] = [
-    (6_000, 0),
-    (6_900, 20),
-    (7_220, 50),
-    (7_380, 100),
-    (7_460, 200),
-    (7_540, 300),
-    (7_580, 400),
-    (7_640, 500),
-    (7_720, 600),
-    (7_840, 700),
-    (8_000, 800),
-    (8_200, 900),
-    (8_400, 1_000),
+/// The pack's voltage while the radio receives to its state of charge: pack
+/// millivolts ascending, per-mille (0..1000) ascending. The middles of the
+/// ten steps of the battery picture in Icom's own firmware, read in the
+/// emulator and to be checked on a radio; under 7 V, where it has one step
+/// only, our own. The same points as the percentage on the screen
+/// (firmware/src/drivers/charger.c `PACK`). See `docs/PROVENANCE.md`.
+const CURVE: [(i32, i32); 12] = [
+    (6_600, 0),
+    (6_900, 40),
+    (7_080, 150),
+    (7_160, 250),
+    (7_270, 350),
+    (7_320, 450),
+    (7_380, 550),
+    (7_480, 650),
+    (7_610, 750),
+    (7_740, 850),
+    (7_900, 950),
+    (8_200, 1_000),
 ];
 
-/// State of charge (per-mille, 0..1000) for a resting pack voltage, by
+/// State of charge (per-mille, 0..1000) for a receiving pack voltage, by
 /// linear interpolation on [`CURVE`]. Below the first point is 0, above the
 /// last is 1000.
 pub fn soc_permille(mv: i32) -> i32 {
@@ -534,8 +531,9 @@ impl Estimator {
         Some(avg as i32)
     }
 
-    /// The state of charge (per-mille, 0..1000) from the smoothed resting
-    /// voltage, or why it cannot be read. This does not depend on the load,
+    /// The state of charge (per-mille, 0..1000) from the smoothed voltage
+    /// while receiving (the curve's own state: nothing added for the sag),
+    /// or why it cannot be read. This does not depend on the load,
     /// so it does not refuse for charging or no load; only
     /// [`Status::Sparse`], [`Status::Implausible`] and [`Status::Unsettled`]
     /// can come back here.
@@ -546,10 +544,6 @@ impl Estimator {
         if self.last_t_ms.wrapping_sub(self.first_t_ms) < MIN_SPAN_MS {
             return Status::Sparse;
         }
-        let rest = match self.resting_mv() {
-            Some(v) => v,
-            None => return Status::Sparse,
-        };
         let measured = from_q(self.rx_mv_q);
         if !(MIN_PLAUSIBLE_MV..=MAX_PLAUSIBLE_MV).contains(&measured) {
             return Status::Implausible;
@@ -557,7 +551,7 @@ impl Estimator {
         if (self.fast_mv_q - self.slow_mv_q).abs() > (SWING_MV << Q) {
             return Status::Unsettled;
         }
-        Status::Ok(soc_permille(rest))
+        Status::Ok(soc_permille(measured))
     }
 
     /// Everything but the rate limit: the fresh verdict from the current
@@ -681,6 +675,6 @@ mod tests {
         assert_eq!(soc_permille(9_500), 1_000);
         // A midpoint interpolates between the table rows around it.
         let s = soc_permille(7_600);
-        assert!((400..=500).contains(&s));
+        assert!((700..=750).contains(&s));
     }
 }
