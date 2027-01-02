@@ -21,7 +21,7 @@
 #define LOG_TAG "aprsmap"
 
 #define APRS_MAP_FILES 4                /* \SHACKBOX\MAPS\*.O7M opened at once */
-#define APRS_MAP_ALIVE 30               /* s: one look through the maps, or one drawing, kept alive no longer */
+#define APRS_MAP_ALIVE 30               /* s: one look through the maps, or one drawing, reads the card no longer */
 #define APRS_MAP_WORK  4096             /* the reader's lent read-ahead (>= 1280) */
 
 /* one opened map file */
@@ -175,13 +175,16 @@ static uint32_t src_read(void *ctx, uint32_t off, uint8_t *buf, uint32_t n)
         have = m->size - sec < 512 ? m->size - sec : 512;   /* the last one: fat_read_at reads nothing past the end */
         if (m->held != sec / 512 + 1) { /* the reader asks for a few bytes at a time */
             m->held = 0;
+            /* this is the remote task, which the watchdog waits for: a big
+             * map on a slow card takes longer than its 5 s, so it is fed
+             * here; past APRS_MAP_ALIVE the card is read no more and the
+             * drawing ends with what it has (#252) */
+            if (ticks() - work_from >= APRS_MAP_ALIVE * TICKS_PER_SEC)
+                break;
+            watchdog_feed();
             if (fat_read_at(&m->reader, sec, m->sector, have))
                 break;
             m->held = sec / 512 + 1;
-            /* this is the remote task, which the watchdog waits for: a big
-             * map on a slow card takes longer than its 5 s (#252) */
-            if (ticks() - work_from < APRS_MAP_ALIVE * TICKS_PER_SEC)
-                watchdog_feed();
         }
         take = have - within;
         if (take > n)

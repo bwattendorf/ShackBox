@@ -104,13 +104,17 @@ int main(void)
     CHECK_EQ(src_read(&st->meta[0], flen - 5, b, 8), 5);
     CHECK_EQ(src_read(&st->meta[0], flen, b, 1), 0);
 
-    /* a reader that never ends is not kept alive for ever */
+    /* a map that takes longer than APRS_MAP_ALIVE gets no more of the card:
+     * the drawing ends by itself, before the watchdog would end it */
     aprs_map_card_view(30030000, -40030000, 24);
     aprs_map_card_poll();
-    t = fed_ms;
-    for (uint32_t off = 0; now_ms - t < 120000; off += 512)
-        src_read(&st->meta[0], off % flen, b, sizeof b);
-    CHECK(now_ms - fed_ms > WATCHDOG_SECONDS * 1000);
+    work_from = ticks();
+    t = now_ms;
+    gap_ms = 0;
+    for (uint32_t off = 0; now_ms - t < 120000 && src_read(&st->meta[0], off % flen, b, 1); off += 512)
+        ;
+    CHECK(now_ms - t >= APRS_MAP_ALIVE * 1000 && now_ms - t < (APRS_MAP_ALIVE + 1) * 1000);
+    CHECK(now_ms - fed_ms <= 1000 && gap_ms <= 1000);
 
     aprs_map_card_close();
     aprs_map_card_poll();
