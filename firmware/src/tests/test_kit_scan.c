@@ -58,5 +58,13 @@ int main(void)
     kit_scan_stop(&s);
     run(t, 9000, 0, 3, &m);
     CHECK_EQ(here, 0);
+
+    /* channels left out: passed over, one left stays on itself (#255) */
+    CHECK_EQ(kit_scan_next(3, 0, 0), 1);
+    CHECK_EQ(kit_scan_next(3, 2, 0), 0);
+    CHECK_EQ(kit_scan_next(3, 0, 2), 2);
+    CHECK_EQ(kit_scan_next(3, 2, 1), 1);
+    CHECK_EQ(kit_scan_next(3, 1, 5), 1);
+    CHECK_EQ(kit_scan_next(3, 0, 5), 1);
     return check_done("test_kit_scan");
 }

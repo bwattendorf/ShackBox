@@ -3541,7 +3541,9 @@ receive only. **TUNE**, the **MSGS**, **KINDS** and **STATIONS** views,
 (`NAVTEX.BIN`): the list is empty when you open it again, the files stay.
 **TUNE** steps 518, 490, 4209.5 and **SCAN**: 15 s on each in turn, staying
 where a message is coming in and for 20 s after it. A station sends only in
-its own ten minutes, every four hours, so give it time.
+its own ten minutes, every four hours, so give it time. Which of the three
+**SCAN** takes: **FILTER**, its bottom row; a grey one is left out, and one
+at least stays. Leaving NAVTEX puts the radio back where it was.
 Status: **PC-tested, radio check pending**.
 
 #### ACARS

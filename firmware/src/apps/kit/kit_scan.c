@@ -33,3 +33,11 @@ int kit_scan_turn(struct kit_scan *s, int n, int here, int busy, uint32_t now_ms
     kit_scan_start(s, (s->at + 1) % n, now_ms);
     return s->at;
 }
+
+int kit_scan_next(int n, int at, uint32_t off)
+{
+    for (int k = 1; k < n; k++)
+        if (!(off >> (at + k) % n & 1))
+            return (at + k) % n;
+    return at;
+}

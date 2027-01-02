@@ -217,7 +217,7 @@ Missing settings, most-used first (none needs a library change):
   today: the APRS page has no free key; a SET key or SET > APRS menu);
   a fixed position when there is no GPS fix; SmartBeaconing.
 - NAVTEX: the 518/490/4209.5 kHz choice is the radio's frequency (TUNE),
-  not a setting; nothing more needed unless Bruce wants a start channel.
+  not a setting; the channels SCAN takes are saved (dig_cfg S 660, bits 26..28).
 - POCSAG: a typed frequency; ACARS: a user channel list.
 - ARDOP: FEC mode, leader, CW ID; XARA: on-radio TARGET entry (app image).
 - Packet: TXDELAY, persistence, slot time, T3 (constants; on-air timing,

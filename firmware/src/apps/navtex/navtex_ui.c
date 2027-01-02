@@ -37,15 +37,17 @@
 #define BODY_LINES 7                    /* semi_12 lines in the reader at once */
 #define CELL_W   26
 #define CELL_H   17
-#define GRID_X   60
+#define GRID_X   64
+#define SCAN_W   56                     /* FILTER: a channel's cell */
 #define SEL_BG   UI_SELECT               /* the row picked, as MEMORY's */
 
 enum { V_LIVE, V_MSGS, V_FILTER };
+enum { K_ALL = 100, K_SCAN = 200 };     /* FILTER's cells past the 52 letters */
 
 /* TUNE's channels: ITU-R M.540-2 (518 kHz), and 490 and 4209.5 kHz,
  * the IMO NAVTEX Manual's national and HF NAVTEX frequencies */
 static const uint32_t chan_hz[] = { 518000, 490000, 4209500 };
-static const char *const chan_name[] = { "518", "490", "4209" };
+static const char *const chan_name[] = { "518", "490", "4209.5" };
 #define CHANS ((int)(sizeof chan_hz / sizeof chan_hz[0]))
 
 /* TUNE's last step, SCAN. A message begins with at least 10 s of phasing
@@ -56,19 +58,21 @@ static struct kit_scan scan = { .dwell_ms = 15000, .hold_ms = 20000 };
  * page opens; the view kept while the radio is on (not saved) */
 static int center = CENTER, view;
 
+_Static_assert(CHANS == 3, "dig_cfg.h: scan_off has a bit for each");
 _Static_assert(DIG_CFG2_NAVTEX_DEF == CENTER && DIG_CFG2_NAVTEX_LO == C_LO && DIG_CFG2_NAVTEX_HI == C_HI,
                "dig_cfg2 keeps NAVTEX's centre in the page's range");
 /* the filter: kept in the settings file (app/dig_cfg.h, bytes 660..667),
  * with AUTO SAVE (byte 659), and read again when the page opens */
 static uint32_t stations = NAVTEX_ALL, subjects = NAVTEX_ALL;
+static uint8_t scan_off;                /* SCAN leaves these channels out (chan_hz's bits) */
 static uint32_t picked_id;              /* MSGS: the message picked; 0 the newest */
 
 static struct {
     struct dig_page p;
     lv_obj_t *mark_line, *space_line, *tune_val, *msgs_val, *filter_val, *auto_val, *key5;
     lv_obj_t *msgs, *row[ROWS], *row_l[ROWS], *r_head, *r_sub, *r_body;
-    lv_obj_t *filter, *kind_cell[26], *stn_cell[26], *f_note;
-    int center_shown, chan_shown, scan_shown, n_shown, hidden_shown, auto_shown, view_shown, sig_shown;
+    lv_obj_t *filter, *kind_cell[26], *stn_cell[26], *scan_cell[3], *f_note;
+    int center_shown, chan_shown, scan_shown, n_shown, hidden_shown, auto_shown, view_shown, sig_shown, off_shown;
     int scroll, first;                  /* MSGS: the body's first line; the list's first row */
     int dirty;                          /* MSGS: to be drawn again */
     uint32_t seq_shown;                 /* MSGS: navtex_rx's seq drawn */
@@ -88,6 +92,7 @@ static void load(void)
     dig_cfg_load(&d);
     stations = d.navtex.stations;
     subjects = d.navtex.subjects;
+    scan_off = d.navtex.scan_off;
     navtex_rx_status(&s);
     if (d.navtex.autosave >= 0 && d.navtex.autosave != !!s.autosave)
         navtex_rx_autosave(d.navtex.autosave);
@@ -103,6 +108,7 @@ static void save(void)
     navtex_rx_status(&s);
     d.navtex.stations = stations;
     d.navtex.subjects = subjects;
+    d.navtex.scan_off = scan_off;
     d.navtex.autosave = !!s.autosave;
     dig_cfg_store(&d);
 }
@@ -146,7 +152,7 @@ static void on_tune(lv_event_t *e)
         c = scan.on ? 0 : c;
         kit_scan_stop(&scan);
     } else {
-        c = 0;
+        c = kit_scan_next(CHANS, CHANS - 1, scan_off);      /* the first not left out */
         kit_scan_start(&scan, c, ticks() / TICKS_PER_MS);
     }
     kit_rx_tune(KIT_RX_MAIN, chan_hz[c] - CENTER, KIT_USB);   /* receive tuning only */
@@ -234,7 +240,12 @@ static void on_cell(lv_event_t *e)
 {
     int k = (int)(intptr_t)lv_event_get_user_data(e);
 
-    if (k >= 100) {                     /* ALL */
+    if (k >= K_SCAN) {                  /* a channel in SCAN or not; one at least stays */
+        uint8_t off = scan_off ^ (uint8_t)(1u << (k - K_SCAN));
+
+        if (off != (1u << CHANS) - 1)
+            scan_off = off;
+    } else if (k >= K_ALL) {
         stations = subjects = NAVTEX_ALL;
     } else if (k >= 26) {
         stations ^= 1u << (k - 26);
@@ -324,11 +335,15 @@ static void build_filter(lv_obj_t *root, int top)
         r.kind_cell[k] = cell(r.filter, x, y, CELL_W - 2, k, t);
         r.stn_cell[k] = cell(r.filter, x, y + 2 * CELL_H + 8, CELL_W - 2, 26 + k, t);
     }
-    cell(r.filter, 6, 4 * CELL_H + 18, 46, 100, tr(STR_NAVTEX_ALL));
+    cell(r.filter, 6, 4 * CELL_H + 18, 46, K_ALL, tr(STR_NAVTEX_ALL));
     r.f_note = ui_text(r.filter, &ui_font_semi_12, UI_FG, "");
     lv_label_set_long_mode(r.f_note, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(r.f_note, VIEW_W - GRID_X - 6);
     lv_obj_set_pos(r.f_note, GRID_X, 4 * CELL_H + 18);
+    l = ui_text(r.filter, &ui_font_semi_12, UI_DIM, tr(STR_NAVTEX_SCAN));
+    lv_obj_set_pos(l, 6, VIEW_H - CELL_H - 2);
+    for (int i = 0; i < CHANS; i++)
+        r.scan_cell[i] = cell(r.filter, GRID_X + i * (SCAN_W + 2), VIEW_H - CELL_H - 2, SCAN_W, K_SCAN + i, chan_name[i]);
 }
 
 void navtex_ui_build(lv_obj_t *root, int top, void (*exit)(void))
@@ -444,6 +459,8 @@ static void draw_filter(void)
                                     ui_c(must ? UI_GREEN : kon ? UI_CYAN : UI_FAINT), 0);
         lv_obj_set_style_text_color(lv_obj_get_child(r.stn_cell[k], 0), ui_c(son ? UI_CYAN : UI_FAINT), 0);
     }
+    for (int i = 0; i < CHANS; i++)
+        lv_obj_set_style_text_color(lv_obj_get_child(r.scan_cell[i], 0), ui_c(scan_off >> i & 1 ? UI_DIM : UI_CYAN), 0);
     if (hk || hs)
         lv_snprintf(t, sizeof t, tr(STR_NAVTEX_HIDING_KIND_AND_STATION), hk, hk == 1 ? "" : "s", hs, hs == 1 ? "" : "s");
     else
@@ -472,10 +489,12 @@ void navtex_ui_update(void)
     }
     c = chan_now();
     {
-        int to = kit_scan_turn(&scan, CHANS, c, s.mode == DIG_NAVTEX && (s.signal || s.navtex & SBX_NAVTEX_IN_MSG),
+        int from = scan.at, to = kit_scan_turn(&scan, CHANS, c, s.mode == DIG_NAVTEX && (s.signal || s.navtex & SBX_NAVTEX_IN_MSG),
                                ticks() / TICKS_PER_MS);
 
-        if (to >= 0) {
+        if (to >= 0)
+            to = scan.at = kit_scan_next(CHANS, from, scan_off);
+        if (to >= 0 && to != from) {    /* the only one: it stays, its decoder undisturbed */
             dig_rx_navtex(center);      /* nothing of the last channel's */
             kit_rx_tune(KIT_RX_MAIN, chan_hz[to] - (uint32_t)center, KIT_USB);
         }
@@ -487,10 +506,11 @@ void navtex_ui_update(void)
         lv_obj_set_style_text_color(r.tune_val, ui_c(scan.on ? UI_CYAN : UI_FG), 0);
     }
     hidden = navtex_hidden_kinds(subjects) + navtex_hidden_stations(stations);
-    if (subjects != r.filt_shown_su || stations != r.filt_shown_st || hidden != r.hidden_shown) {
+    if (subjects != r.filt_shown_su || stations != r.filt_shown_st || scan_off != r.off_shown || hidden != r.hidden_shown) {
         r.hidden_shown = hidden;
         r.filt_shown_su = subjects;
         r.filt_shown_st = stations;
+        r.off_shown = scan_off;
         if (hidden)
             lv_label_set_text_fmt(r.filter_val, "-%d", hidden);
         else

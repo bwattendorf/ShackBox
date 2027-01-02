@@ -36,7 +36,8 @@ struct dig_cfg {
     struct { int pitch, autop; } cw;                         /* the decoder's pitch, Hz; AUTO */
     struct { int hz, mode, afc, sql_i; } psk;                /* PSK_UI_31/63; the squelch step */
     struct { int tone, mode, contrast, autos; } hell;        /* HELL_FELD/FSK/FSKR; HELL_CONTRASTS */
-    struct { uint32_t stations, subjects; int autosave; } navtex;  /* masks as navtex_msg.h's */
+    struct { uint32_t stations, subjects; int autosave;     /* masks as navtex_msg.h's */
+             uint8_t scan_off; } navtex;                    /* channels SCAN leaves out: bit 0 518, 1 490, 2 4209.5 kHz */
     struct { int autosave; } sstv;
     struct { int chan, save; } acars;                        /* acars_chan_hz[] index */
     struct { int chan_b, save; } ais;                        /* 1: channel B */

@@ -25,4 +25,8 @@ void kit_scan_stop(struct kit_scan *s);
  * second after it came there) ends the scan. */
 int kit_scan_turn(struct kit_scan *s, int n, int here, int busy, uint32_t now_ms);
 
+/* the next channel after @at of @n that is not left out (@off, bit 0 the
+ * first); @at itself if every other one is */
+int kit_scan_next(int n, int at, uint32_t off);
+
 #endif

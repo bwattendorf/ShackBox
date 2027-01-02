@@ -95,6 +95,9 @@ ok(not any("apps/kit/" in p.as_posix() for p in files), "the kit is this board's
 for e in app_port.EXTRA:
     ok((SRC / e).exists(), "%s is there" % e)
 # the AF/RF-SQL knob works in every app (#259): from the kit's one place, no app takes it for itself
+# a page that tunes round a list of its own gives the radio back (#255)
+for a in ("navtex", "wwv"):
+    ok(".keep_tune = 0," in (SRC / ("apps/%s/%s_app.c" % (a, a))).read_text(), "%s: ShackBox comes back where it was" % a)
 kit = (SRC / "apps/kit/app_kit.c").read_text()
 ok(re.search(r"!app_def\.input \|\| !app_def\.input\(&e\)\) \{\s+if \(!kit_knob_input\(&e, &kit_knob_plain\)", kit) is not None,
    "app_kit.c: what an app with its own screen leaves goes to the knob")

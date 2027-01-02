@@ -44,6 +44,7 @@ static void check_in_range(const struct dig_cfg *c)
     CHECK(c->hell.autos == 0 || c->hell.autos == 1);
     CHECK((c->navtex.stations & ~NAVTEX_ALL) == 0);
     CHECK((c->navtex.subjects & ~NAVTEX_ALL) == 0);
+    CHECK(c->navtex.scan_off < 7);
     CHECK(c->navtex.autosave >= -1 && c->navtex.autosave <= 1);
     CHECK(c->sstv.autosave >= -1 && c->sstv.autosave <= 1);
     CHECK(c->acars.chan >= 0 && c->acars.chan < ACARS_CHANS);
@@ -145,6 +146,7 @@ static void test_defaults(void)
     CHECK_EQ(c.hell.autos, 1);
     CHECK_EQ((int)c.navtex.stations, (int)NAVTEX_ALL);
     CHECK_EQ((int)c.navtex.subjects, (int)NAVTEX_ALL);
+    CHECK_EQ(c.navtex.scan_off, 0);     /* all three scanned */
     CHECK_EQ(c.navtex.autosave, -1);    /* left as the receiver has it */
     CHECK_EQ(c.sstv.autosave, -1);
     CHECK_EQ(c.acars.chan, 0);
@@ -235,6 +237,7 @@ static void test_round_trip(void)
         c.navtex.stations = NAVTEX_ALL & ~(1u << (sv + 3));
         c.navtex.subjects = sv ? NAVTEX_ALL : NAVTEX_ALL & ~(1u << 25);
         c.navtex.autosave = sv;
+        c.navtex.scan_off = (uint8_t)(2 * (sv + 1) + 2);    /* 2, 4, 6 */
         c.sstv.autosave = sv;
         c.acars.chan = ACARS_CHANS - 1 - (sv + 1);
         c.acars.save = sv;

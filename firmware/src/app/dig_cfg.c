@@ -10,6 +10,8 @@
 #include "pocsag_msg.h"
 #include "pota.h"
 
+#define NAVTEX_SCAN_BIT 26              /* navtex_st_off: above the 26 stations, the channels not scanned */
+
 _Static_assert(offsetof(struct settings, rtty_mark) == DIG_CFG_FIRST, "dig_cfg's first byte");
 _Static_assert(offsetof(struct settings, pad727) + 1 == DIG_CFG_END, "dig_cfg's bytes end at DIG_CFG_END");
 _Static_assert(offsetof(struct settings, startup_cw) == DIG_CFG_END, "only SET > Display > Start-up Morse's bytes after them");
@@ -108,6 +110,9 @@ void dig_cfg_read(const struct settings *s, struct dig_cfg *c)
 
     c->navtex.stations = NAVTEX_ALL & ~s->navtex_st_off;
     c->navtex.subjects = NAVTEX_ALL & ~s->navtex_su_off;
+    c->navtex.scan_off = s->navtex_st_off >> NAVTEX_SCAN_BIT & 7;
+    if (c->navtex.scan_off == 7)
+        c->navtex.scan_off = 0;         /* none left is no scan: all */
     c->navtex.autosave = tri_get(s->navtex_auto, -1);
 
     c->sstv.autosave = tri_get(s->sstv_auto, -1);
@@ -160,7 +165,8 @@ void dig_cfg_write(struct settings *s, const struct dig_cfg *c)
     s->hell_contrast = idx_put(c->hell.contrast, HELL_CONTRASTS);
     s->hell_auto = tri_put(c->hell.autos);
 
-    s->navtex_st_off = NAVTEX_ALL & ~c->navtex.stations;
+    s->navtex_st_off = (NAVTEX_ALL & ~c->navtex.stations) |
+                       (c->navtex.scan_off < 7 ? (uint32_t)c->navtex.scan_off << NAVTEX_SCAN_BIT : 0);
     s->navtex_su_off = NAVTEX_ALL & ~c->navtex.subjects;
     s->navtex_auto = tri_put(c->navtex.autosave);
 

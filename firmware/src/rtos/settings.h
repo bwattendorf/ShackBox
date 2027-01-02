@@ -445,7 +445,7 @@ struct settings {
     uint8_t hell_contrast;              /* 657 .. contrast + 1; 0 1 */
     uint8_t hell_auto;                  /* 658 .. AUTO (hell_rx_auto), tri-state; 0 ON */
     uint8_t navtex_auto;                /* 659 NAVTEX: AUTO SAVE, tri-state; 0 as the receiver starts */
-    uint32_t navtex_st_off;             /* 660 .. the stations hidden (bit 0 A); 0 none */
+    uint32_t navtex_st_off;             /* 660 .. the stations hidden (bit 0 A); bits 26..28 the channels SCAN leaves out; 0 none */
     uint32_t navtex_su_off;             /* 664 .. the subjects hidden (bit 0 A); 0 none */
     uint8_t sstv_auto;                  /* 668 SSTV: AUTO SAVE, tri-state; 0 as the receiver starts */
     uint8_t acars_chan;                 /* 669 ACARS: acars_chan_hz[] index + 1; 0 the first */

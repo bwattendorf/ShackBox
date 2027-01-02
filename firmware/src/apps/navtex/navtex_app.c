@@ -2,6 +2,7 @@
  * (navtex_ui.c) as a card app on the kit's page (apps/kit/kit_page.h,
  * docs/APP_PLATFORM.md). Its filter, AUTO SAVE and centre are ShackBox's
  * settings, as they were; its messages go to the card's NAVTEX folder.
+ * ShackBox comes back where it was, not on a NAVTEX channel (#255).
  *
  * Arguments (lib/launch.h): none of its own; a frequency given is tuned by
  * the kit. Receive only: nothing here keys or transmits. */
@@ -64,7 +65,7 @@ const struct app_def app_def = {
     .start = start,
     .card_poll = navtex_rx_poll,
     .card_busy = card_busy,
-    .keep_tune = 1,
+    .keep_tune = 0,                     /* as WWV, WEFAX and ALE: back where ShackBox was */
     .shell = &kit_page_shell,
     .page = &page,
 };
