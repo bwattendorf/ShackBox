@@ -385,8 +385,9 @@
         <h3>Update over USB or Wi-Fi: ShackBox-Update.bat</h3>
         <p>Runs <code>tools\ic705_update.py</code>: new program files to the card over the USB cable
         or Wi-Fi with no card reader, screenshots of the radio's screen, the log, and the radio's
-        console. Also needs pyserial (<code>py -3 -m pip install --user pyserial</code>, once). Over
-        Wi-Fi, the radio needs a <a href="manual/#console-password">console password</a> set first.</p>
+        console. Over the USB cable it needs the Python package pyserial: if that is missing, the
+        tool says so and shows the one command that installs it. Wi-Fi needs no package; there the
+        radio needs a <a href="manual/#console-password">console password</a> set first.</p>
         <p class="small">SHA-256: <code class="sha placeholder" data-rel-sha="ShackBox-Update.bat">filled in at release</code> (.bat)<br>
         <code class="sha placeholder" data-rel-sha="tools/ic705_update.py">filled in at release</code> (.py)</p>
       </div>

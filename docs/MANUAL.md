@@ -924,10 +924,10 @@ Copy the card's `\IC-705` and `\SHACKBOX` folders to your computer first.
   `\IC-705\`, or run the new release's `shackbox-setup` again with the
   same package and card. Put the card back, then
   [power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox).
-- **Over USB, card in the radio** (`pip install pyserial` once; on
-  Windows `py -3 -m pip install --user pyserial`, then
-  `ShackBox-Update.bat` takes the same options as below), with ShackBox
-  running and the USB cable in:
+- **Over USB, card in the radio**, with ShackBox running and the USB cable
+  in (on Windows `ShackBox-Update.bat` takes the same options). It needs
+  the Python package pyserial: if that is missing, the tool says so and
+  shows the command that installs it.
 
   ```
   python3 tools/ic705_update.py IC-705/BOOT.BIN IC-705/APP.BIN IC-705/DSPPROG.BIN --restart

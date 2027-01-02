@@ -362,7 +362,7 @@ none of them has run on a radio yet**.
 | **EMERGENCY** | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | MENU > FIELD > EMERGENCY, or CALL pressed 4 or 5 times quickly (SET > Function > Emergency Key, OFF by default), then a confirm screen: your own net list from the card (none ships), a dimmed screen, the battery hours left, and a check-in and message log with the GPS time. It never transmits and never changes the transmit settings. See [firmware/docs/EMERGENCY_MODE.md](firmware/docs/EMERGENCY_MODE.md). |
 | **POCSAG** | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | Pager messages on an FM channel (DAPNET's 439.9875 MHz unless the radio was already in FM), at 512, 1200 or 2400 baud, listed and saved to the card. Needs ShackBox's `DSPPROG.BIN`. Not yet heard from a real pager transmitter. See [firmware/docs/POCSAG.md](firmware/docs/POCSAG.md). |
 | **AIS** | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | Ships' AIS on 161.975 or 162.025 MHz as a list and a radar around your position, saved as NMEA. **Not for navigation.** The digital receive channel is 12.5 kHz wide and AIS needs 25 kHz, so until that DSP work is done only strong, near ships may decode. Not yet tried on the air. See [firmware/docs/AIS.md](firmware/docs/AIS.md). |
-| **RPT DIR** | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | The repeaters nearest you (by GPS, else your grid square), from your own `REPEATER.CSV` in `\SHACKBOX\CONFIG`; no repeater list ships with ShackBox. In the simulator a made-up list showed no repeaters: being looked at. See [firmware/docs/RPTDIR.md](firmware/docs/RPTDIR.md). |
+| **RPT DIR** | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | The repeaters nearest you (by GPS, else your grid square), from your own `REPEATER.CSV` in `\SHACKBOX\CONFIG`; no repeater list ships with ShackBox. A repeater you pick sets its shift and tone too, and SAVE keeps it in REPEATERS. See [firmware/docs/RPTDIR.md](firmware/docs/RPTDIR.md). |
 | **VOICE MEM** | **PC-TESTED** (in the test build, radio check pending); SEND **KEYS WHEN TRANSMIT IS ON** | Eight clips of up to 20 s of the receive audio, recorded to the card and played through the speaker. SEND puts a clip on the air once SET > Function > Transmit is ON (OFF until you turn it on), and goes up to full power (Max TX Power starts at 100 %); check it on the bench into a dummy load first. See [firmware/docs/VMEM.md](firmware/docs/VMEM.md). |
 | **KEYER** | **BETA** (SEND keyed on the radio into a dummy load at 1 %, December 2026), **KEYS WHEN TRANSMIT IS ON** | Eight CW memories (M1 to M8) from `\SHACKBOX\CONFIG\KEYER.TXT`, with fields such as their call, RST and serial number filled in; SEND sends the picked one as CW at KEY SPEED. Transmit is OFF by default (SET > Function > Transmit) and capped at Max TX Power (1 % by default); try it into a dummy load first. KEY SPEED (the MULTI knob in CW) goes from 6 to 48 WPM, and SEND works at all of them (it was refused above 40 WPM in earlier builds). The TX line under the keys says what came of the last SEND: sending, or why it was refused, the transmit guard's own reason too. Both fixes: **fixed, radio check pending**. See [firmware/docs/KEYER.md](firmware/docs/KEYER.md). |
 | **CONTEST** | **PC-TESTED** (in the test build, radio check pending) | Field Day and four general contest kinds: a dupe check as you type, score, QSO count and rate, Cabrillo 3.0 and ADIF to the card. Logging only: nothing on the page keys, tunes or changes the mode. Field Day's shared log over Wi-Fi is not built yet. See [firmware/docs/CONTEST.md](firmware/docs/CONTEST.md). |
@@ -847,8 +847,10 @@ Icom's official package again with the radio's firmware updater.
 ## Updating
 
 Once the hook is in, new versions go to the card without taking it out,
-using Open705's `tools/ic705_update.py` (needs `pyserial`; on Windows,
-`ShackBox-Update.bat` runs it):
+using Open705's `tools/ic705_update.py` (on Windows, `ShackBox-Update.bat`
+runs it). Over the USB cable it needs the Python package `pyserial`; if that
+is missing, the tool says so and shows the command that installs it. Over
+Wi-Fi it needs no package:
 
 - **Over USB.** With ShackBox running and the USB cable in,
   `python3 tools/ic705_update.py BOOT.BIN APP.BIN DSPPROG.BIN --restart`
