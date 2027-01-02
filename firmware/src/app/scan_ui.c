@@ -23,6 +23,8 @@ static lv_obj_t *chip, *chip_text;      /* in the status bar while it runs */
 static int chip_held = -1;              /* what the chip says now; -1 nothing yet */
 
 static struct {
+    lv_obj_t *hint;                     /* what RESUME does, or that SQL is open */
+    int hint_sql;
     lv_obj_t *root, *prog_text, *mem_text, *tone_text, *resume_text;
     void (*exit)(void), (*done)(void);
     uint32_t mem_seq;
@@ -109,10 +111,15 @@ static void chip_show(int on)
     }
 }
 
+/* SQL open on everything: a scan stays on the first channel (#286) */
+static int sql_open(void)
+{
+    return scan_look_sql_open(tuned_mode(), radio.sql, radio.quiet);
+}
+
 static void start(enum scan_kind kind)
 {
     struct scan_cfg c = { 0 };
-    char t[48];
 
     scanner_ui_stop();                  /* one scan at a time */
     c.kind = kind;
@@ -131,10 +138,8 @@ static void start(enum scan_kind kind)
         menu_ui_note(kind == SCAN_MEM ? tr(STR_SCAN_SCAN_NO_MEMORY_CHANNELS) : tr(STR_SCAN_SCAN_NO_RANGE_HERE));
         return;
     }
-    if (radio.squelch_open) {
-        lv_snprintf(t, sizeof t, tr(STR_SCAN_SQL_OPEN_SCAN_STOPS));
-        menu_ui_note(t);
-    }
+    if (sql_open())
+        menu_ui_note(tr(STR_SCAN_SQL_OPEN_SCAN_STOPS));
     if (p.done)
         p.done();                       /* the menu closes: the scan shows on the main screen */
 }
@@ -359,6 +364,8 @@ void scan_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*done)(voi
     p.done = done;
     p.mem_seq = 0;
     p.hold_shown = -1;
+    p.hint_sql = 0;
+    p.hint = 0;
     p.top = top;
     p.scanner = 0;
     p.tone = 0;
@@ -377,6 +384,7 @@ void scan_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*done)(voi
     lv_obj_center(p.resume_text);
     l = ui_text(root, &ui_font_semi_12, UI_DIM, tr(STR_SCAN_ON_ON_AGAIN_2));
     lv_obj_align(l, LV_ALIGN_TOP_LEFT, 182, top + 138);
+    p.hint = l;
     k = key(root, 8, top + 182, LV_HOR_RES - 34 - UI_POPUP_RETURN_W, UI_POPUP_RETURN_H, on_scanner);
     l = ui_text(k, &ui_font_bold_18, UI_FG, tr(STR_SCANNER_SCANNER));
     lv_obj_align(l, LV_ALIGN_LEFT_MID, 12, 0);
@@ -433,6 +441,12 @@ void scan_ui_update(void)
             lv_snprintf(t, sizeof t, "%s", radio_tone_scan ? tr(STR_SCAN_TONE_LISTEN) : tr(STR_SCAN_TONE_WHAT));
         if (strcmp(lv_label_get_text(p.tone_text), t))
             lv_label_set_text(p.tone_text, t);
+    }
+    h = sql_open();
+    if (h != p.hint_sql) {
+        p.hint_sql = h;
+        lv_label_set_text(p.hint, h ? tr(STR_SCAN_SQL_OPEN_SCAN_STOPS) : tr(STR_SCAN_ON_ON_AGAIN_2));
+        lv_obj_set_style_text_color(p.hint, ui_c(h ? UI_AMBER : UI_DIM), 0);
     }
     h = hold();
     if (h != p.hold_shown) {

@@ -747,7 +747,7 @@ SWR_SWEEP_LOCKED_NOTE=Balayage verrouillé : d'abord test au banc
 # src/app/scan_ui.c
 SCAN_SCAN_NO_RANGE_HERE=SCAN : pas de plage ici
 SCAN_SCAN_NO_MEMORY_CHANNELS=SCAN : pas de canaux mémoire
-SCAN_SQL_OPEN_SCAN_STOPS=SQL ouvert : SCAN s'arrête aussitôt
+SCAN_SQL_OPEN_SCAN_STOPS=SQL ouvert : poussez le bouton AF, montez SQL
 SCAN_HOLD=MAINTIEN
 SCAN_RESUME=REPRENDRE
 SCAN_ON_ON_AGAIN_2=ON : reprend 2 s après un signal\nOFF : le balayage s'y arrête

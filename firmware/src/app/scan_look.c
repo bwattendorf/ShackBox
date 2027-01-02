@@ -16,6 +16,13 @@ void scan_look_begin(struct scan_look *l, uint32_t hz, int mode)
     scan_look_count.tuned++;
 }
 
+int scan_look_sql_open(int mode, int sql, int quiet)
+{
+    if (mode >= RADIO_DV)
+        return 0;                       /* silent without a call, SQL or not */
+    return mode == RADIO_FM && quiet >= 0 ? sql <= 0 : sql < 127;
+}
+
 int scan_look_says(const struct radio_look *r, const struct scan_sql *q)
 {
     int s_sql = q->sql >= 127;          /* radio.c squelch(): from here on the S-meter counts */

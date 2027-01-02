@@ -747,7 +747,7 @@ SWR_SWEEP_LOCKED_NOTE=Barrido bloqueado: primero prueba de banco
 # src/app/scan_ui.c
 SCAN_SCAN_NO_RANGE_HERE=SCAN: sin rango aquí
 SCAN_SCAN_NO_MEMORY_CHANNELS=SCAN: sin canales de memoria
-SCAN_SQL_OPEN_SCAN_STOPS=SQL abierto: SCAN se detiene al instante
+SCAN_SQL_OPEN_SCAN_STOPS=SQL abierto: pulse el mando AF y suba SQL
 SCAN_HOLD=RETENER
 SCAN_RESUME=REANUDAR
 SCAN_ON_ON_AGAIN_2=ON: de nuevo 2 s tras una señal\nOFF: la exploración termina en ella

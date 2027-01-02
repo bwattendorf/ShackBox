@@ -2259,8 +2259,9 @@ on the PC on synthetic FM; not yet checked on the radio.
 MENU > RADIO > SCAN, or the SCAN key: PROGRAM SCAN and MEMORY SCAN, with HOLD, SCAN
 and RESUME; a scan runs on the main screen and any key stops it, but not the
 AF knob: push it to set SQL while the scan runs. Turn SQL up
-until the noise is quiet first: with the squelch open the scan stops at
-once. Status: **Tested on the radio** (earlier build).
+until the noise is quiet first: with the squelch open on everything (SQL 0 in
+FM) the scan stays on the first channel, and the page says "SQL open: push
+the AF knob, turn SQL up". Status: **Tested on the radio** (earlier build).
 
 #### SCAN > SCANNER
 

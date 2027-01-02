@@ -1190,7 +1190,7 @@ SWR_SWEEP_LOCKED_NOTE=スイープはロック中: 先にベンチ確認
 # src/app/scan_ui.c
 SCAN_SCAN_NO_RANGE_HERE=スキャン: ここに範囲なし
 SCAN_SCAN_NO_MEMORY_CHANNELS=スキャン: メモリーchなし
-SCAN_SQL_OPEN_SCAN_STOPS=SQL開: スキャンはすぐ停止
+SCAN_SQL_OPEN_SCAN_STOPS=SQL開: AFつまみを押し、SQLを上げる
 SCAN_HOLD=ホールド
 SCAN_SCAN=スキャン
 SCAN_RESUME=再開

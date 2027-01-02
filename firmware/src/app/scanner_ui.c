@@ -798,6 +798,8 @@ static void update_status(uint32_t now, const struct scanner_ch *c)
     } else if (m->sc.state == SCNR_EMPTY) {
         st = tr(STR_SCANNER_NOTHING_TO_SCAN);
         colour = UI_RED;
+    } else if (scan_look_sql_open(radio.mode, radio.sql, radio.quiet)) {
+        st = tr(STR_SCAN_SQL_OPEN_SCAN_STOPS);  /* it stays on a channel with nothing on it: why, and the way out (#286) */
     } else if (m->sc.state == SCNR_RECEIVING) {
         st = m->sc.hold ? tr(STR_SCANNER_HOLD) : c && (c->flags & SCNR_PRI) ? tr(STR_SCANNER_PRIORITY)
                                                                          : tr(STR_SCANNER_RECEIVING);

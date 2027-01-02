@@ -108,6 +108,7 @@ skipped (the page counts them).
 | a signal | received while the squelch is open; 2 s after it shuts, on (the resume delay) |
 | priority | the first channel flagged PRIORITY (in a group that is on, not locked out) is looked at every 2 s, also while another channel is being received or held; a signal there takes over |
 | hold | stays on the channel; the priority channel is still looked at |
+| SQL open | with SQL at 0 in FM (under 50 % in AM) the squelch is open on an empty channel too, so the scan stays there: the status line says "SQL open: push the AF knob, turn SQL up" |
 | busy carrier | a carrier open 60 s without a break (not held) is left and skipped for 60 s |
 | lockout | never stopped on |
 | encrypted | a digital call the decoder flags encrypted is never decoded: ENCRYPTED: skipped is shown, logged, and the channel is skipped for 60 s (the skip time) |

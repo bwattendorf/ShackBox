@@ -837,8 +837,23 @@ static void test_dates(void)
     CHECK_EQ(rx_look_there(&l, a.now), RX_LOOK_LONG_MS);
 }
 
+/* SQL so low that it is open whatever comes in (#286): the pages say so */
+static void test_sql_open(void)
+{
+    CHECK(scan_look_sql_open(RADIO_FM, 0, 2));
+    CHECK(!scan_look_sql_open(RADIO_FM, 1, 2));
+    CHECK(!scan_look_sql_open(RADIO_FM, 64, 2));
+    CHECK(scan_look_sql_open(RADIO_FM, 64, -1));        /* no noise reading: the S-meter's half only */
+    CHECK(!scan_look_sql_open(RADIO_FM, 127, -1));
+    CHECK(scan_look_sql_open(RADIO_AM, 126, -1));
+    CHECK(!scan_look_sql_open(RADIO_AM, 127, -1));
+    CHECK(scan_look_sql_open(RADIO_USB, 0, -1));
+    CHECK(!scan_look_sql_open(RADIO_DV, 0, -1));        /* digital voice: silent without a call */
+}
+
 int main(void)
 {
+    test_sql_open();
     noise_make();
     tsq_start();
     test_dates();

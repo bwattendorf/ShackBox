@@ -5522,7 +5522,7 @@ enum str_id {
 #define STR_SWR_SWEEP_LOCKED_NOTE_EN "Sweep locked: bench check first"
 #define STR_SCAN_SCAN_NO_RANGE_HERE_EN "SCAN: no range here"
 #define STR_SCAN_SCAN_NO_MEMORY_CHANNELS_EN "SCAN: no memory channels"
-#define STR_SCAN_SQL_OPEN_SCAN_STOPS_EN "SQL open: SCAN stops at once"
+#define STR_SCAN_SQL_OPEN_SCAN_STOPS_EN "SQL open: push the AF knob, turn SQL up"
 #define STR_SCAN_HOLD_EN "HOLD"
 #define STR_SCAN_SCAN_EN "SCAN"
 #define STR_SCAN_RESUME_EN "RESUME"

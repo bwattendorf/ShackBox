@@ -1183,7 +1183,7 @@ SWR_SWEEP_LOCKED_NOTE=Sweep locked: bench check first
 # src/app/scan_ui.c
 SCAN_SCAN_NO_RANGE_HERE=SCAN: no range here
 SCAN_SCAN_NO_MEMORY_CHANNELS=SCAN: no memory channels
-SCAN_SQL_OPEN_SCAN_STOPS=SQL open: SCAN stops at once
+SCAN_SQL_OPEN_SCAN_STOPS=SQL open: push the AF knob, turn SQL up
 SCAN_HOLD=HOLD
 SCAN_SCAN=SCAN
 SCAN_RESUME=RESUME

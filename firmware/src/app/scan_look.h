@@ -68,6 +68,9 @@ struct scan_look {
     int tone, there;                    /* ... with a tone asked; its there_ms */
 };
 
+/* is the squelch open whatever comes in, as @sql is set (@quiet: radio.h's),
+ * so that a scan stays on an empty channel: the pages say so (#286) */
+int scan_look_sql_open(int mode, int sql, int quiet);
 /* what a reading says by itself, however soon after the tune:
  * SCAN_LOOK_*, SCAN_LOOK_NEITHER; NONE if it cannot say */
 int scan_look_says(const struct radio_look *r, const struct scan_sql *q);

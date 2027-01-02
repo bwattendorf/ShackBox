@@ -747,7 +747,7 @@ SWR_SWEEP_LOCKED_NOTE=Sweep gesperrt: zuerst Prüfstand
 # src/app/scan_ui.c
 SCAN_SCAN_NO_RANGE_HERE=SCAN: hier kein Bereich
 SCAN_SCAN_NO_MEMORY_CHANNELS=SCAN: keine Speicherkanäle
-SCAN_SQL_OPEN_SCAN_STOPS=SQL offen: SCAN hält sofort
+SCAN_SQL_OPEN_SCAN_STOPS=SQL offen: AF-Knopf drücken, SQL aufdrehen
 SCAN_HOLD=HALTEN
 SCAN_RESUME=FORTSETZEN
 SCAN_ON_ON_AGAIN_2=EIN: 2 s nach einem Signal wieder an\nAUS: der Scan endet darauf
