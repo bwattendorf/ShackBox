@@ -450,6 +450,13 @@ int radio_tx_ask_at(int seconds, int src, uint32_t hz, int mode)
 
 /* where a key-up would transmit: no duplex or split of the operator's here */
 struct duplex_tx;
+/* which band record (drivers/radio_band.c, not linked here): coarse, as the
+ * pages only ask whether two frequencies are on HF, 2 m or 70 cm */
+int radio_band_of(uint32_t hz)
+{
+    return hz < 30000 || hz >= 470000000u ? -1 : hz >= 400000000u ? 28 : hz >= 137000000u ? 27 : 0;
+}
+
 int radio_tx_freq(int src, uint32_t *hz, struct duplex_tx *dup)
 {
     (void)src;
