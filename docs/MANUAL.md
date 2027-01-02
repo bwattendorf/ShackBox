@@ -1851,6 +1851,13 @@ put in after you switched off charges too, but the light stays dark. It charges
 more slowly than Icom's firmware does while off. Status: **PC-tested only, radio
 check pending**.
 
+**The percentage is a guide.** It is worked out from the battery's voltage, not
+counted, and moves in steps of about 3 to 7 points. Receiving takes some
+current, so it can read up to about 15 points under what a battery at rest
+would show, and while a battery charges it reads high. It can differ from the
+percentage in Icom's firmware; how much is not measured yet (issue #273). It
+stays still while you transmit.
+
 **Time left (issue #86).** While the radio runs on its battery, the **Power
 Source** row shows about how much run time is left on the pack, after the
 word **Battery**, for example "Battery  ~2 h 10 m". It is an estimate from

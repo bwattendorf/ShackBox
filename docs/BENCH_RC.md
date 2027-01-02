@@ -105,6 +105,29 @@ No on-air use on 4 m by Bruce.
   a restart: no "not on the card".
 - Start-up: the splash shows before the main screen, not after.
 
+## 5a. The battery percentage against Icom's (#273; receive only)
+
+Battery alone, no USB or DC except where said; note which pack (BP-272 or
+BP-307). Same band, volume and backlight each time. At about full, 3/4, 1/2
+and 1/4:
+
+1. ShackBox, receiving for 5 minutes, no transmission in that time. Over the
+   network console (USB would feed the radio): `charger batt`, three times,
+   10 s apart. Without a console: volts and percent on SET > Battery.
+2. Switch off, start Icom's firmware at once, receive for 2 minutes. Note its
+   percent, the icon's bars and the Vd meter.
+3. Back to ShackBox at once: `charger batt` again. If it differs from step 1
+   by more than one step (64 mV), do that level again.
+
+Once, at about 1/2: `charger batt` every 10 s for 2 minutes after a
+30 s transmission at 5 W into the dummy load, and once during it; then once
+with USB in, charging, after 5 minutes.
+
+What it tells: ShackBox's AN7 and charger figures more than 150 mV apart: a
+wrong scale. Both right and Icom's percent a steady function of the voltage:
+take its points for `CELL`. Icom's percent unlike any function of the voltage:
+it counts or corrects for the load, and a new table alone is not enough.
+
 ## 6. End of session
 
 Transmit OFF, Max TX Power back to 1 %, TX on Test FPGA off, the radio

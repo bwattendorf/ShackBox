@@ -144,6 +144,13 @@ the register list at `0x202da0b8`):
 - It reads ADCIBAT (`0x28`) and ADCVSYSVBAT (`0x2C`) after a one-shot ADC
   conversion (ADCOption bit 14).
 
+- How it makes its battery percentage is not known: no table of it is noted
+  here. Known are only the icon's marks on AN7 (BOARD.md, Battery) and that it
+  reads the two charger registers above. In the emulator both can be set (AN7
+  with `qom-set /machine/adc vals`, the charger's register file), so its
+  percentage against each can be read off the screen. Until then ours is a
+  common cell's resting voltage (`CELL` in `charger.c`, #273).
+
 Open705 does the same while on (`src/drivers/charger.c`, once a second):
 the input limit and 64/192 mA for the kind, inhibit off; the CHARGE LED
 while ChargerStatus says pre-charge or fast charge. Switched off with a
