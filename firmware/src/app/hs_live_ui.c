@@ -181,7 +181,7 @@ static int air_off(void)
 {
     uint8_t relay, rf_tx;
 
-    hotspot_live_stop();
+    hotspot_live_stop(HS_LIVE_BOTH);
     settings_update(put_switches, 0);
     SETTINGS_FIELD(hsx_relay, &relay);
     SETTINGS_FIELD(hsx_rf_tx, &rf_tx);

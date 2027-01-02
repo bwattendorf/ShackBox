@@ -3319,11 +3319,17 @@ def main():
     ok(squeeze(body(lp, "hsl_air_off")) == "{ if (!s->hsx_relay && !s->hsx_rf_tx) return 0; s->hsx_relay = s->hsx_rf_tx = 0; return 1; }",
        "hsl_air_off(): RELAY and RF TX off, nothing else")
     hl = strip_comments((root / "app/hotspot.c").read_text(errors="replace"))
-    ok(re.findall(r"\blive = (\w+);", hl) == ["0", "0", "0", "1", "0", "0"] and "static volatile int live;" in hl and
-       re.search(r"if \(link_set\(1\)\) \{\s*live = 0;\s*return -1;\s*\}\s*live = 1;", body(hl, "hotspot_live_start")) is not None and
+    ok(re.findall(r"\blive = (\w+);", hl) == ["0", "0", "0", "HS_LIVE_BOTH", "0"] and "static volatile int live;" in hl and
+       re.findall(r"\blive\s*[-+|&^*/]=[^;]*;|(?:\+\+|--|&)\s*live\b|\blive\s*(?:\+\+|--)", hl) == ["live &= ~which;"] and
+       squeeze(body(hl, "hotspot_live_stop")) == "{ taskENTER_CRITICAL(); live &= ~which; taskEXIT_CRITICAL(); }" and
+       squeeze(body(hl, "hotspot_live_on")) == "{ return link_on ? live : 0; }" and
+       re.search(r"if \(link_set\(1\)\) \{\s*live = 0;\s*return -1;\s*\}\s*live = HS_LIVE_BOTH;", body(hl, "hotspot_live_start")) is not None and
        re.search(r"if \(!on\)\s*live = 0;\s*link_on = !!on;", body(hl, "link_set")) is not None and
        re.search(r"if \(nt_is_on\(\)\)\s*live = 0;", body(hl, "configure")) is not None and
-       re.search(r"if \(link_on && live\)\s*cfg\.relay = cfg\.rf_tx = 1;", body(hl, "configure")) is not None and
+       re.search(r"now_on = hotspot_live_on\(\);\s*if \(now_on & HS_LIVE_RELAY\)\s*cfg\.relay = 1;\s*"
+                 r"if \(now_on & HS_LIVE_RF_TX\)\s*cfg\.rf_tx = 1;", body(hl, "configure")) is not None and
+       len(re.findall(r"\bcfg\.(?:relay|rf_tx) = ", hl)) == 2 and
+       re.search(r"HS_LIVE_RELAY = 1, HS_LIVE_RF_TX = 2, HS_LIVE_BOTH = 3 \}", (root / "app/hotspot.h").read_text()) is not None and
        "live = 0;" in body(hl, "hotspot_off_wait") and "link_set(on);" in body(hl, "hotspot_link"),
        "hotspot.c: LIVE's START in RAM, with LINK alone; LINK off, TERM on and switching off end it")
     on = [str(f.relative_to(root)) for d in ("app", "apps", "rtos", "remote", "wifi", "drivers", "ui") for f in (root / d).rglob("*.c")
@@ -3362,7 +3368,7 @@ def main():
     # RELAY and RF TX: the page's one way to them turns them off
     ok(squeeze(body(lv, "put_switches")) == "{ (void)arg; return hsl_air_off(s); }", "hs_live_ui.c put_switches(): off, and nothing after it")
     ok(squeeze(body(lv, "air_off")) ==
-       ('{ uint8_t relay, rf_tx; hotspot_live_stop(); settings_update(put_switches, 0); '
+       ('{ uint8_t relay, rf_tx; hotspot_live_stop(HS_LIVE_BOTH); settings_update(put_switches, 0); '
         'SETTINGS_FIELD(hsx_relay, &relay); SETTINGS_FIELD(hsx_rf_tx, &rf_tx); return relay || rf_tx ? -1 : '
         '0; }'), "hs_live_ui.c air_off()")
     ok(len(re.findall(r"\bhsx_(?:rf_tx|relay)\b", lv)) == 2 and len(re.findall(r"\bhsx_(?:rf_tx|relay)\b", body(lv, "air_off"))) == 2 and

@@ -169,3 +169,98 @@ ui key EXIT
 wait 900
 shot live_dvgw.png
 hotlook say
+# START, then SETUP > RF: RELAY and RF TX show ON, and a touch turns off
+# the row it is on, the other stays; nothing is saved ON by it
+radio 145500000 FM
+hotlook ready
+ui touch 264 248
+wait 1500
+ui touch 240 248
+wait 900
+ui touch 300 196
+wait 2000
+ui key EXIT
+wait 900
+ui touch 426 222
+wait 900
+ui touch 330 248
+wait 900
+echo setup started
+texts
+shot live_setup.png
+hotlook say
+ui touch 357 84
+wait 700
+echo setup relay
+texts
+hotlook say
+ui touch 357 110
+wait 700
+echo setup rftx
+texts
+hotlook say
+# ON again: RELAY's byte 1, then a byte of 2: shown OFF
+ui touch 357 84
+wait 700
+hotlook say
+hotlook rftwo
+ui touch 330 248
+wait 500
+ui touch 330 248
+wait 500
+ui touch 330 248
+wait 700
+echo setup two
+texts
+ui touch 357 110
+wait 700
+hotlook say
+ui key EXIT
+wait 700
+# the same with both saved ON as well (the web page): both end OFF, saved too
+ui touch 264 248
+wait 1500
+ui touch 50 248
+wait 1500
+ui touch 240 248
+wait 900
+ui touch 300 196
+wait 2000
+hotlook rfon
+ui key EXIT
+wait 900
+ui touch 426 222
+wait 900
+ui touch 330 248
+wait 900
+ui touch 357 110
+wait 700
+hotlook say
+ui touch 357 84
+wait 700
+hotlook say
+ui key EXIT
+wait 700
+# START's ended from the console while SETUP is open: drawn again
+ui touch 264 248
+wait 1500
+ui touch 50 248
+wait 1500
+ui touch 240 248
+wait 900
+ui touch 300 196
+wait 2000
+ui key EXIT
+wait 900
+ui touch 426 222
+wait 900
+ui touch 330 248
+wait 900
+netterm on
+wait 1500
+echo setup term
+texts
+hotlook say
+netterm off
+ui key EXIT
+wait 700

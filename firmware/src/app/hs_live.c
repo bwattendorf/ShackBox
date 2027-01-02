@@ -8,9 +8,14 @@
 #include "prefix.h"
 #include "radio.h"
 
+int hsl_on(const struct settings *s, int live, int which)
+{
+    return (live & which) || (which == HS_LIVE_RELAY ? s->hsx_relay : s->hsx_rf_tx) == 1;
+}
+
 int hsl_mode_of(const struct settings *s, int live, int link_on, int term_on)
 {
-    int relay = live || s->hsx_relay == 1, rf_tx = live || s->hsx_rf_tx == 1;
+    int relay = hsl_on(s, live, HS_LIVE_RELAY), rf_tx = hsl_on(s, live, HS_LIVE_RF_TX);
 
     if (!link_on && !term_on)
         return HSL_RADIO;               /* RELAY and RF TX do nothing then */

@@ -44,8 +44,8 @@ with tempfile.TemporaryDirectory() as tmp:
     (out / "said.txt").write_text(said)
     ok(r.returncode == 0, "the simulator ran: " + r.stderr[-300:])
     s = [dict(x.split("=") for x in l.split()) for l in re.findall(r"hotlook: (.*)", said)]
-    ok(len(s) == 14, "%d states said" % len(s))
-    s += [{}] * 14
+    ok(len(s) == 22, "%d states said" % len(s))
+    s += [{}] * 22
 
     def state(i, what, **want):
         got = {k: s[i].get(k) for k in want}
@@ -55,17 +55,35 @@ with tempfile.TemporaryDirectory() as tmp:
     state(1, "a saved setup touched", link=0, term=0, live=0, relay=0, rf_tx=0, hz=146940000)
     state(2, "TERMINAL: RELAY and RF TX off", link=1, term=1, live=0, relay=0, rf_tx=0, hz=146940000)
     state(3, "HOTSPOT touched: only asked", link=1, term=1, live=0, relay=0, rf_tx=0, hz=146940000)
-    state(4, "START: on for now, nothing saved", link=1, term=0, live=1, relay=0, rf_tx=0, hz=433650000, mode="DMR")
+    state(4, "START: on for now, nothing saved", link=1, term=0, live=3, relay=0, rf_tx=0, hz=433650000, mode="DMR")
     state(5, "RADIO: as before", link=0, term=0, live=0, relay=0, rf_tx=0, hz=146940000, mode="FM")
     state(6, "RADIO after the operator tuned", link=0, term=0, live=0, relay=0, rf_tx=0, hz=145500000)
-    state(7, "START, on FREQ already: simplex", live=1, hz=433650000, mode="DMR", dup=0)
+    state(7, "START, on FREQ already: simplex", live=3, hz=433650000, mode="DMR", dup=0)
     state(8, "RADIO: its shift and tone back", live=0, hz=433650000, mode="DMR", dup=DUP_MINUS, tone="1/8")
     state(9, "a tone set by hand meanwhile stays", live=0, hz=433650000, mode="DMR", dup=DUP_MINUS, tone="1/20")
     state(10, "START after POWER was changed: asked again", link=0, live=0, hz=145500000)
     state(11, "a saved setup touched: the question gone", link=0, live=0, hz=145500000)
     state(12, "START with FREQ outside the bands", link=0, live=0, hz=145500000)
     state(13, "LIVE closed", link=0, term=0, live=0, relay=0, rf_tx=0, hz=145500000)
-    for i, x in enumerate(s[:14]):
+    # SETUP > RF while START's RELAY (1) and RF TX (2) are on: a touch acts
+    # on what the row shows, and on that row alone
+    state(14, "SETUP opened after START", link=1, live=3, relay=0, rf_tx=0)
+    state(15, "RELAY touched: that off, RF TX as it was", link=1, live=2, relay=0, rf_tx=0)
+    state(16, "RF TX touched: off, and not saved ON", link=1, live=0, relay=0, rf_tx=0)
+    state(17, "RELAY shown OFF, touched: ON", link=1, live=0, relay=1, rf_tx=0)
+    state(18, "RF TX's byte of 2, shown OFF, touched: ON", live=0, relay=2, rf_tx=1)
+    state(19, "both saved ON too, RF TX touched", live=1, relay=1, rf_tx=0)
+    state(20, "and RELAY: all off", live=0, relay=0, rf_tx=0)
+    state(21, "TERM on from the console", link=1, term=1, live=0, relay=0, rf_tx=0)
+
+    def rows(name):
+        got = re.findall(r'^text: "(.*)"$', said.split("setup %s\n" % name, 1)[-1].split("\ntexts:", 1)[0], re.M)
+        return [got[got.index(k) + 1] if k in got else "-" for k in ("RELAY", "RF TX")]
+
+    for name, want in (("started", ["ON", "ON"]), ("relay", ["OFF", "ON"]), ("rftx", ["OFF", "OFF"]), ("two", ["OFF", "OFF"]),
+                       ("term", ["OFF", "OFF"])):
+        ok(rows(name) == want, "SETUP > RF, %s: RELAY and RF TX show %s" % (name, rows(name)))
+    for i, x in enumerate(s[:22]):
         ok(x.get("asked") == "0" and x.get("keyed") == "-1", "%d: nothing asked for the transmitter (%s)" % (i, x))
     # "fit text": a text cut off or off the screen, or covered by a key. What
     # a page over the whole screen or the question lies over is not looked at

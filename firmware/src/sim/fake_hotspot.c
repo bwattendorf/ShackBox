@@ -1,7 +1,8 @@
 /* MENU > DV GW as it looks on a network, for pictures and tests: "hotlook
  * dmr" (linked, a station talking), "failed" (refused), "trying", "three"
  * (networks), "off" (the real one again); "ready" (LIVE's HOTSPOT with
- * nothing missing), "rfon" (RELAY and RF TX on), "shift" (DUP- and a tone, by
+ * nothing missing), "rfon" (RELAY and RF TX on), "rftwo" (a byte of 2 in
+ * both: OFF), "auto" and "fixed" (RF MODE), "shift" (DUP- and a tone, by
  * hand), "tone" (another tone), "power" (SETUP's POWER changed), "band" (a FREQ
  * outside every band), "say". Nothing is linked. All calls and servers are made up (a suffix of four letters is nobody's there). */
 #include <stdio.h>
@@ -79,7 +80,20 @@ static int rf_on(struct settings *s, void *arg)
     return 1;
 }
 
-/* the switches and the radio, a line for the tests */
+static int rf_two(struct settings *s, void *arg)
+{
+    (void)arg;
+    s->hsx_relay = s->hsx_rf_tx = 2;
+    return 1;
+}
+
+static int rf_mode(struct settings *s, void *arg)
+{
+    s->hsx_rf_auto = arg ? HSX_RF_AUTO : 0;
+    return 1;
+}
+
+/* the switches and the radio, a line for the tests; tuned: how many times it was asked to go somewhere */
 static void say_it(void)
 {
     struct hs_status s;
@@ -88,9 +102,9 @@ static void say_it(void)
     hotspot_status(&s);
     SETTINGS_FIELD(hsx_relay, &relay);
     SETTINGS_FIELD(hsx_rf_tx, &rf_tx);
-    say("hotlook: link=%d term=%d live=%d relay=%d rf_tx=%d hz=%lu mode=%s asked=%d keyed=%d dup=%d tone=%d/%d\n", s.link_on, nt_is_on(), hotspot_live_on(), relay, rf_tx,
+    say("hotlook: link=%d term=%d live=%d relay=%d rf_tx=%d hz=%lu mode=%s asked=%d keyed=%d dup=%d tone=%d/%d tuned=%u\n", s.link_on, nt_is_on(), hotspot_live_on(), relay, rf_tx,
         (unsigned long)radio.hz, radio.mode == RADIO_FM ? "FM" : hs_mode_name(hs_tune_hsm(radio.mode)), radio_want_tx, tx_guard_keyed_src(),
-        duplex_get(), radio_tone.mode, radio_tone.ctcss);
+        duplex_get(), radio_tone.mode, radio_tone.ctcss, radio_want_seq);
 }
 
 int sim_hs_look(const char *what)
@@ -102,6 +116,14 @@ int sim_hs_look(const char *what)
     }
     if (!strcmp(what, "rfon")) {
         settings_update(rf_on, 0);
+        return 0;
+    }
+    if (!strcmp(what, "rftwo")) {
+        settings_update(rf_two, 0);
+        return 0;
+    }
+    if (!strcmp(what, "auto") || !strcmp(what, "fixed")) {
+        settings_update(rf_mode, what[0] == 'a' ? &look : 0);
         return 0;
     }
     if (!strcmp(what, "power") || !strcmp(what, "band")) {

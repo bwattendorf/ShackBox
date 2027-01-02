@@ -41,8 +41,22 @@ static void modes(void)
     CHECK_EQ(hsl_mode_of(&s, 0, 0, 0), HSL_RADIO);
     CHECK_EQ(hsl_mode_of(&s, 0, 1, 1), HSL_TERMINAL);
     CHECK_EQ(hsl_mode_of(&s, 0, 1, 0), HSL_OTHER);      /* only listening */
-    CHECK_EQ(hsl_mode_of(&s, 1, 1, 0), HSL_HOTSPOT);    /* START's: nothing of it in the settings */
-    CHECK_EQ(hsl_mode_of(&s, 1, 1, 1), HSL_OTHER);
+    CHECK_EQ(hsl_mode_of(&s, HS_LIVE_BOTH, 1, 0), HSL_HOTSPOT);     /* START's: nothing of it in the settings */
+    CHECK_EQ(hsl_mode_of(&s, HS_LIVE_BOTH, 1, 1), HSL_OTHER);
+    CHECK_EQ(hsl_mode_of(&s, HS_LIVE_RF_TX, 1, 1), HSL_OTHER);
+    CHECK_EQ(hsl_mode_of(&s, HS_LIVE_RF_TX, 1, 0), HSL_OTHER);      /* RELAY turned off in SETUP since */
+    CHECK_EQ(hsl_mode_of(&s, HS_LIVE_RELAY, 1, 0), HSL_OTHER);
+    for (int v = 0; v < 16; v++) {      /* each of the two: START's bit, or the saved byte exactly 1 */
+        static const uint8_t byte[] = { 0, 1, 2, 255 };
+
+        s.hsx_relay = byte[v & 3];
+        s.hsx_rf_tx = byte[v >> 2];
+        for (int live = 0; live <= HS_LIVE_BOTH; live++) {
+            CHECK_EQ(hsl_on(&s, live, HS_LIVE_RELAY), (live & 1) || (v & 3) == 1);
+            CHECK_EQ(hsl_on(&s, live, HS_LIVE_RF_TX), (live & 2) || v >> 2 == 1);
+        }
+    }
+    s.hsx_relay = s.hsx_rf_tx = 0;
     /* the same switches set by hand in SETUP */
     s.hsx_relay = s.hsx_rf_tx = 1;
     CHECK_EQ(hsl_mode_of(&s, 0, 1, 0), HSL_HOTSPOT);

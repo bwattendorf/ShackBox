@@ -103,7 +103,7 @@ struct rx_pkt {
 static TaskHandle_t task;
 static QueueHandle_t rxq;
 static volatile int link_on;            /* LINK */
-static volatile int live;               /* LIVE's START: RELAY and RF TX on while LINK is. Never saved */
+static volatile int live;               /* LIVE's START: RELAY and RF TX on while LINK is, a bit each (HS_LIVE_*). Never saved */
 static volatile int off_asked, off_done;
 static int off_told;                    /* the task's: the networks told */
 static volatile uint32_t rx_dropped;    /* datagrams the queue had no room for */
@@ -1230,7 +1230,7 @@ static void configure(uint32_t now)
     struct hs_links ls;
     char call[STATION_CALL_MAX + 1], call8[DEXTRA_CALL_LEN + 1];
     uint8_t bad[HS_LINK_N];
-    int count, run;
+    int count, run, now_on;
 
     settings_get(&s);
     s.ft8_call[sizeof s.ft8_call - 1] = 0;
@@ -1242,8 +1242,11 @@ static void configure(uint32_t now)
     if (nt_is_on())
         live = 0;                       /* TERM: the PTT talks to the network, nothing of it on the air */
     taskEXIT_CRITICAL();
-    if (link_on && live)
-        cfg.relay = cfg.rf_tx = 1;
+    now_on = hotspot_live_on();
+    if (now_on & HS_LIVE_RELAY)
+        cfg.relay = 1;
+    if (now_on & HS_LIVE_RF_TX)
+        cfg.rf_tx = 1;
     cfg.fm_unlocked = hotspot_fm_unlocked();
     if (cfg.rf_auto)                    /* the handheld is called in the mode it was heard in */
         cfg.rf_tx_mode = (uint8_t)hs_tune_tx_mode(&lent->tune, cfg.rf_tx_mode);
@@ -1692,19 +1695,21 @@ int hotspot_live_start(void)
         live = 0;
         return -1;
     }
-    live = 1;
+    live = HS_LIVE_BOTH;
     LOGI("LIVE: RELAY and RF TX on while LINK is");
     return 0;
 }
 
-void hotspot_live_stop(void)
+void hotspot_live_stop(int which)
 {
-    live = 0;
+    taskENTER_CRITICAL();               /* (TERM ends both in the hotspot's task: never one back from there) */
+    live &= ~which;
+    taskEXIT_CRITICAL();
 }
 
 int hotspot_live_on(void)
 {
-    return link_on && live;
+    return link_on ? live : 0;
 }
 
 int hotspot_tuned(void)

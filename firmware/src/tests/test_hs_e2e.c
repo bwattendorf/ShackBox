@@ -757,17 +757,17 @@ static void live_start(void)
     voice_owner = NA_NONE;
     for (unsigned i = 0; i < sizeof end / sizeof end[0]; i++) {
         CHECK_EQ(hotspot_live_start(), 0);
-        CHECK_EQ(hotspot_live_on(), 1);
+        CHECK_EQ(hotspot_live_on(), HS_LIVE_BOTH);
         run(100);
         CHECK(cfg.on == 1 && cfg.relay == 1 && cfg.rf_tx == 1);
         CHECK_EQ(hotspot_takes_rf(), 1);
         hotspot_link(1);                /* another room, NET VOICE: LINK stays, and it with it */
-        CHECK_EQ(hotspot_live_on(), 1);
+        CHECK_EQ(hotspot_live_on(), HS_LIVE_BOTH);
         CHECK(!S.hsx_relay && !S.hsx_rf_tx);    /* never saved */
         if (i == 0)
             hotspot_link(0);
         else if (i == 1)
-            hotspot_live_stop();
+            hotspot_live_stop(HS_LIVE_BOTH);
         else if (i == 2)
             term = 1;
         else
@@ -782,6 +782,23 @@ static void live_start(void)
         run(100);
         CHECK(cfg.on == 1 && cfg.relay == 0 && cfg.rf_tx == 0);
         CHECK_EQ(hotspot_takes_rf(), 0);
+        hotspot_link(0);
+        run(100);
+    }
+    /* one of the two turned off in SETUP: the other stays */
+    for (int which = HS_LIVE_RELAY; which <= HS_LIVE_RF_TX; which++) {
+        CHECK_EQ(hotspot_live_start(), 0);
+        run(100);
+        hotspot_live_stop(which);
+        run(100);
+        CHECK_EQ(hotspot_live_on(), HS_LIVE_BOTH & ~which);
+        CHECK(cfg.relay == (which != HS_LIVE_RELAY) && cfg.rf_tx == (which != HS_LIVE_RF_TX));
+        term = 1;                       /* TERM ends what is left of it */
+        run(100);
+        term = 0;
+        hotspot_live_stop(which);
+        run(100);
+        CHECK(hotspot_live_on() == 0 && cfg.relay == 0 && cfg.rf_tx == 0);
         hotspot_link(0);
         run(100);
     }

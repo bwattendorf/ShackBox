@@ -122,9 +122,10 @@ void hotspot_link(int on);              /* LINK */
  * turned on by any page (NET VOICE's rooms and LISTEN) only listens, if SETUP
  * has them OFF. LINK off, TERM on or _stop ends it. 0, or -1 LINK was refused
  * (no task, Scout, EchoLink) and nothing is on */
+enum { HS_LIVE_RELAY = 1, HS_LIVE_RF_TX = 2, HS_LIVE_BOTH = 3 };
 int hotspot_live_start(void);
-void hotspot_live_stop(void);           /* RELAY and RF TX as SETUP has them again */
-int hotspot_live_on(void);              /* any task */
+void hotspot_live_stop(int which);      /* HS_LIVE_*: these as SETUP has them saved again */
+int hotspot_live_on(void);              /* any task: the HS_LIVE_* on; 0 with LINK off */
 void hotspot_status(struct hs_status *s);       /* any task: a copy */
 int hotspot_air_busy(void);             /* any task: 1 a network call on the air (asked, on, ending) */
 /* any task: 1 while the hotspot joins RF and its network (RELAY on, or its

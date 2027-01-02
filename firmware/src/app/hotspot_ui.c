@@ -67,6 +67,7 @@ static struct {
     int field;                          /* KBD_FIELD: hs_set.h HSF_* */
     lv_obj_t *rf_tx;                    /* what the hotspot may put on the air now */
     lv_obj_t *set_panel, *set_val[HSF_N];
+    int set_live;                       /* hotspot_live_on(), as RELAY and RF TX show it */
     int set_page;                       /* SETUP's page: 0 NET (HSF_NET..), 1 RF (HSF_RF_FIRST..), 2 LINKS */
     lv_obj_t *set_net[3], *set_auto, *set_fm;    /* LINKS: each network, and RF MODE now */
     struct hotspot_nets nets;           /* as last read (not on the GUI's stack) */
@@ -452,12 +453,13 @@ static void setup_values(void)
 
     if (!p.set_panel)
         return;
+    p.set_live = hotspot_live_on();
     settings_get(&s);
     for (int f = 0; f < HSF_N; f++) {
         if (!p.set_val[f])
             continue;                   /* on the other page */
         hs_set_text(&s, f, v, sizeof v);
-        if ((f == HSF_RELAY || f == HSF_RFTX) && hotspot_live_on())
+        if (p.set_live & (f == HSF_RELAY ? HS_LIVE_RELAY : f == HSF_RFTX ? HS_LIVE_RF_TX : 0))
             lv_strlcpy(v, "ON", sizeof v);      /* LIVE's START, until LINK goes off */
         lv_label_set_text(p.set_val[f], v);
     }
@@ -475,22 +477,21 @@ static void close_setup(void)
     p.set_auto = p.set_fm = 0;
 }
 
-/* a field that cycles, to its next value */
+/* a field that cycles, to its next value. RELAY and RF TX: what the row
+ * shows is what the touch acts on. Shown ON, it is turned OFF, LIVE's START
+ * and the saved byte both, whatever that byte is; it never goes the other way */
 static void setup_next(int f)
 {
     struct settings s;
+    int shown_on = (f == HSF_RELAY || f == HSF_RFTX) && p.set_val[f] && !strcmp(lv_label_get_text(p.set_val[f]), "ON");
 
     settings_get(&s);
-    if ((f == HSF_RELAY || f == HSF_RFTX) && hotspot_live_on()) {
-        hotspot_live_stop();            /* shown ON by LIVE's START: the touch turns it OFF */
-        if (!(f == HSF_RELAY ? s.hsx_relay : s.hsx_rf_tx)) {
-            memset(&s, 0, sizeof s);
-            setup_values();
-            p.shown = 0;
-            return;
-        }
+    if (shown_on) {
+        hotspot_live_stop(f == HSF_RELAY ? HS_LIVE_RELAY : HS_LIVE_RF_TX);
+        *(f == HSF_RELAY ? &s.hsx_relay : &s.hsx_rf_tx) = 0;
+    } else {
+        hs_set_next(&s, f);
     }
-    hs_set_next(&s, f);
     settings_set(&s);
     settings_get(&s);                   /* what was taken: none while a loaded copy waits for the restart */
     if (f == HSF_POWER)
@@ -1355,6 +1356,8 @@ void hotspot_ui_update(void)
     hs_ids_ui_update();
     if (hs_live_ui_update())            /* LIVE is over the page */
         return;
+    if (p.set_panel && p.set_live != hotspot_live_on())
+        setup_values();                 /* LINK off or TERM on elsewhere: what a touch there acts on */
     hotspot_status(&s);
     if (s.changes == p.shown && sec == p.shown_s)
         return;
@@ -1490,7 +1493,7 @@ void hotspot_ui_update(void)
             uint8_t rf_tx;
 
             SETTINGS_FIELD(hsx_rf_tx, &rf_tx);
-            hotspot_ui_rf_line(t, sizeof t, &s, rf_tx == 1 || hotspot_live_on());
+            hotspot_ui_rf_line(t, sizeof t, &s, rf_tx == 1 || (hotspot_live_on() & HS_LIVE_RF_TX));
             lv_label_set_text(p.rf_tx, t);
         }
         lv_label_set_text(p.k_term_t, n.on ? tr(STR_HOTSPOT_TERM_ON) : tr(STR_HOTSPOT_TERM_OFF));

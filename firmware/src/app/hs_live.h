@@ -27,6 +27,7 @@
  * LINK alone ...): none of the three is lit */
 enum hsl_mode { HSL_RADIO, HSL_TERMINAL, HSL_HOTSPOT, HSL_OTHER };
 /* @live: hotspot_live_on(), START's */
+int hsl_on(const struct settings *s, int live, int which);     /* @which HS_LIVE_RELAY or _RF_TX: on, START's or saved (1 alone is ON) */
 int hsl_mode_of(const struct settings *s, int live, int link_on, int term_on);
 /* SETUP's RELAY and RF TX off; 1 something changed. Nothing here sets them on */
 int hsl_air_off(struct settings *s);
