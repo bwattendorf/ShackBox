@@ -326,7 +326,8 @@ fn noise_and_other_signals_start_no_picture() {
         .collect();
     let _ = flipped;
     a[t0..t0 + 360].copy_from_slice(&zero);
-    let g = decode(&a);
+    // (The header and two lines: too few to join the picture late.)
+    let g = decode(&a[..12_000 * 2]);
     assert!(
         g.mode.is_none(),
         "a damaged VIS (parity) must not start a picture"
@@ -349,7 +350,7 @@ fn a_wrong_parity_bit_alone_starts_no_picture() {
     // 44 = 0b0101100 has three ones: the parity bit is 1 (1100 Hz) to make
     // the count even. Send 1300 instead.
     a[t0..t0 + 360].copy_from_slice(&tone(1300.0));
-    assert!(decode(&a).mode.is_none());
+    assert!(decode(&a[..12_000 * 2]).mode.is_none());
     // And the untouched file does start (so the test would notice a shift in
     // where the slots are).
     assert_eq!(decode(&encode(Mode::M1, 12_000)).mode, Some(Mode::M1));
@@ -383,7 +384,8 @@ fn a_cut_transmission_ends_with_lost_not_a_hang() {
     let mut d = Decoder::new();
     let mut lost = false;
     d.push(&a[..a.len() / 2], |_| {});
-    for _ in 0..20 {
+    // After the rest of its length, in case the signal comes back.
+    for _ in 0..35 {
         d.push(&vec![0i16; 12_000], |e| lost |= e == Event::Lost);
     }
     assert!(lost && !d.busy());

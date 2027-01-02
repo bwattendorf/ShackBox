@@ -441,8 +441,9 @@ fn a_wrong_parity_bit_starts_no_picture() {
         let ones = m.vis().count_ones();
         let parity_one = ones % 2 == 1;
         set_vis_slot(&mut a, 8, if parity_one { 1300.0 } else { 1100.0 });
-        // Only the first couple of seconds matter for the start.
-        let g = decode(&a[..12_000 * 3]);
+        // The header and 0.7 s: too few lines to join the picture late by
+        // its syncs (tests/fade.rs).
+        let g = decode(&a[..12_000 * 8 / 5]);
         assert!(g.mode.is_none(), "{}: wrong parity accepted", m.name());
         // The same slot rewritten with its right tone does start (so the test
         // would notice the slots moving).
@@ -455,7 +456,8 @@ fn a_wrong_parity_bit_starts_no_picture() {
 fn a_mode_left_out_of_the_mask_starts_nothing() {
     for m in ALL_MODES {
         let a = encode(m, 12_000);
-        let head = &a[..12_000 * 3];
+        // (Too few lines to join a picture late: that is tests/fade.rs.)
+        let head = &a[..12_000 * 8 / 5];
         let bit = 1u32 << (m.code() - 1);
         assert!(
             decode_with(head, ALL_MODES_MASK & !bit).mode.is_none(),
@@ -494,7 +496,9 @@ fn a_cut_pd_transmission_ends_with_lost() {
     let mut lost = false;
     d.push(&a[..a.len() / 3], |_| {});
     assert!(d.busy());
-    for _ in 0..20 {
+    // Its line clock runs on for the 60 s that are left, in case the signal
+    // comes back.
+    for _ in 0..65 {
         d.push(&[0i16; 12_000], |e| lost |= e == Event::Lost);
     }
     assert!(lost && !d.busy());

@@ -10,9 +10,11 @@
 //! from the same paper; M3/M4/S3/S4 are the half-height, 128-line versions of
 //! M1/M2/S1/S2, their VIS codes and sizes from sstv.org.uk's spec sheet); the
 //! colour formulas are ITU-R BT.601's (the paper's Appendix B uses the same
-//! studio-range Y, R-Y, B-Y). See docs/PROVENANCE.md. **None of it has been
-//! checked against a real SSTV station, recording or program**: the encoder
-//! and decoder agree with each other and with these figures only.
+//! studio-range Y, R-Y, B-Y). See docs/PROVENANCE.md. **This decoder has not
+//! been checked against a real SSTV station, recording or program**: the
+//! encoder and decoder agree with each other and with these figures only.
+//! (The firmware's own receiver, of the same figures, took part of one
+//! Robot 36 picture from the ISS.)
 //!
 //! Every transmission: 1900 Hz leader (300 ms), 1200 Hz break (10 ms), 1900 Hz
 //! leader (300 ms), then the VIS code in bits of 30 ms (start 1200 Hz, seven
@@ -51,6 +53,9 @@
 
 use core::mem::MaybeUninit;
 use core::ptr::addr_of_mut;
+
+mod track;
+use track::{sixteenths, Clock, VisWatch, Watch, KEEP};
 
 /// Width of the Martin, Scottie, Robot and PD90 pictures.
 pub const WIDTH: usize = 320;
@@ -721,14 +726,18 @@ impl Default for Encoder {
 /// What the decoder reports.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Event<'a> {
-    /// A picture of this mode begins (the VIS code was read).
+    /// A picture of this mode begins: the VIS code was read, or its syncs
+    /// were recognised (`SizedDecoder::joined`).
     Start(Mode),
     /// Line `y` of the picture, `Mode::width()` pixels of R, G, B. Lines
     /// come in order; in Scottie a line is complete only after the next sync.
     Line { y: u16, rgb: &'a [u8] },
-    /// All the lines are in.
+    /// The picture's length is over. Lines of a fade are in it, drawn from
+    /// what was heard at their time.
     End,
-    /// Sync was lost for several lines in a row; the picture is dropped.
+    /// The signal went and nothing of it came back before the picture's
+    /// length was over, or there never was more than the VIS code, or a new
+    /// picture began and cut this one short.
     Lost,
 }
 
@@ -738,8 +747,16 @@ pub const FULL_BUF: usize = 12_800;
 /// Samples of frequency kept by [`SmallDecoder`]: a Martin M1 segment
 /// (446.4 ms) plus room to find the next sync, as before the other modes came.
 pub const SMALL_BUF: usize = 5_600;
-const GUARD: usize = 70;
+/// Samples past a segment's end at most, to find a sync that comes late.
+const GUARD: usize = 150;
+/// A sync is looked for this far before and after its place, until the line
+/// clock is trained (then `Clock::spread`), samples.
+const EARLY: i64 = 80;
+const LATE: i64 = 54;
+/// Lines running without sync: the signal is gone.
 const LOST_AFTER: u8 = 4;
+/// Syncs running in their place after that: it is back.
+const BACK_AFTER: u16 = 4;
 /// Samples at the end of a scan spoilt by a sync pulse right after it.
 const SYNC_BLUR: usize = 6;
 /// Signal power under which the frequency is not trusted (and held).
@@ -843,6 +860,20 @@ struct Head {
     cur_len: usize,
     cur_need: usize,
     missed: u8,
+    /// Samples in since the start, and where the store's first one is.
+    n: i64,
+    base: i64,
+    /// Samples still to drop before segment 0 (a picture joined late).
+    skip: usize,
+    /// Where segment 0 began; the time from there to the next sync's end, ns.
+    t0: i64,
+    nom: i64,
+    clock: Clock,
+    watch: Watch,
+    vis: VisWatch,
+    gone: bool,
+    resumed: bool,
+    joined: bool,
     /// Tuning error in Hz measured on the sync tone.
     offset: f32,
     /// Smoothed and previous raw frequency, for the states that look for tones.
@@ -935,6 +966,17 @@ impl<const BUF: usize, const W: usize> SizedDecoder<BUF, W> {
         cur_len: 0,
         cur_need: 0,
         missed: 0,
+        n: 0,
+        base: 0,
+        skip: 0,
+        t0: 0,
+        nom: 0,
+        clock: Clock::NEW,
+        watch: Watch::NEW,
+        vis: VisWatch::NEW,
+        gone: false,
+        resumed: false,
+        joined: false,
         offset: 0.0,
         fa: 0.0,
         prev: [0.0; 2],
@@ -988,9 +1030,32 @@ impl<const BUF: usize, const W: usize> SizedDecoder<BUF, W> {
         fitting_in(BUF, W)
     }
 
-    /// Forget any picture in progress and look for a new leader.
+    /// Forget any picture in progress and look for a new one.
     pub fn reset(&mut self) {
-        self.dec_mut().reset()
+        self.dec_mut().reset();
+        self.0.h.watch.forget();
+    }
+
+    /// The picture (the last one, if none is on) was joined late: started by
+    /// its syncs, its VIS not heard. Its line 0 is the first line received;
+    /// which line of the sender's that was cannot be known.
+    pub fn joined(&self) -> bool {
+        self.0.h.joined
+    }
+
+    /// The signal of the picture went for several lines and came back.
+    pub fn resumed(&self) -> bool {
+        self.0.h.resumed
+    }
+
+    /// The signal of the picture is gone now (or was at its end).
+    pub fn gone(&self) -> bool {
+        self.0.h.gone
+    }
+
+    /// A picture is on, and its last two syncs or more were not found.
+    pub fn missing(&self) -> bool {
+        self.busy() && self.0.h.missed >= 2
     }
 
     /// True while a picture is being received.
@@ -1037,9 +1102,108 @@ impl Dec<dyn Bufs> {
         self.h.cur = self.h.mode.segment(usize::from(k));
         let total = ns_to_samples(self.h.cur.total_ns());
         let last = usize::from(k) + 1 >= self.h.mode.segments();
-        self.h.cur_len = total;
+        if k == 0 {
+            self.h.nom = 0;
+        }
+        self.h.nom += self.h.cur.total_ns() as i64;
+        // Where the line clock has the next sync's end, and how much later
+        // it may be.
+        let place = self.h.t0 - self.h.base
+            + (sixteenths(self.h.nom) + self.h.clock.at(i64::from(k) + 1) + 8).div_euclid(16);
+        let room = self.store.buf().len() as i64;
+        self.h.cur_len = place.clamp(EARLY + 42, room - LATE - 16) as usize;
         // The last has no sync after it to wait for.
-        self.h.cur_need = if last { total } else { total + GUARD };
+        self.h.cur_need = if last {
+            total
+        } else {
+            let late = self.reach().1;
+            (self.h.cur_len + late as usize + 16).min(room as usize)
+        };
+    }
+
+    /// How far before and after its place the next sync's end is looked for.
+    fn reach(&self) -> (i64, i64) {
+        let x = i64::from(self.h.seg) + 1;
+        let c = &self.h.clock;
+        let room = self.store.buf().len() as i64 - self.h.cur_len as i64 - 16;
+        let (early, late) = if c.trained() {
+            (c.spread(x), c.spread(x))
+        } else if c.locked() {
+            // Two clocks up to 300 ppm apart.
+            let more = c.since(x) * ns_to_samples(self.h.mode.line_ns()) as i64 * 3 / 10_000;
+            (EARLY + more, LATE + more)
+        } else {
+            (EARLY, LATE)
+        };
+        let top = (GUARD as i64 - 16).min(room).max(0);
+        (early.min(GUARD as i64), late.min(top))
+    }
+
+    /// The picture `mode` begins: segment 0 is at sample `at`.
+    fn prepare(&mut self, mode: Mode, offset: f32) {
+        self.h.mode = mode;
+        self.h.y = 0;
+        self.h.missed = 0;
+        self.h.offset = offset;
+        self.h.have = 0;
+        self.h.skip = 0;
+        self.h.clock = Clock::NEW;
+        self.h.vis = VisWatch::NEW;
+        self.h.gone = false;
+        self.h.resumed = false;
+        self.h.joined = false;
+    }
+
+    /// A picture on is over, as a new one begins.
+    fn cut_short(&mut self, out: &mut dyn FnMut(Event)) {
+        if self.h.state == State::Image {
+            out(if self.h.joined {
+                Event::End
+            } else {
+                Event::Lost
+            });
+        }
+    }
+
+    /// The syncs just heard are a picture's that is on its way: take it
+    /// from its next whole line (Robot 36: its next even line).
+    fn join(&mut self, out: &mut dyn FnMut(Event)) {
+        let Some(f) = self.h.watch.found(self.modes()) else {
+            return;
+        };
+        self.cut_short(out);
+        self.prepare(f.mode, f.off);
+        self.h.joined = true;
+        self.h.state = State::Image;
+        let line = f.mode.line_ns();
+        // Scottie's first segment begins after the red that ends the line.
+        let skip_ns = if f.mode.family() == Family::Scottie {
+            line - f.mode.segment(0).total_ns()
+        } else if f.odd {
+            line
+        } else {
+            0
+        };
+        let skip = ns_to_samples(skip_ns);
+        self.h.t0 = f.end + skip as i64;
+        self.h.base = self.h.t0;
+        for i in (0..f.n).rev() {
+            let nominal = sixteenths(-((i as u64 * line + skip_ns) as i64));
+            let y = (self.h.watch.end_of(i) - self.h.t0) * 16 - nominal;
+            self.h.clock.add(-(i as i64) - i64::from(f.odd), y);
+        }
+        self.begin_segment(0);
+        // The samples since that sync's end: to drop, or the line's first.
+        let since = (self.h.n - 1 - f.end) as usize;
+        self.h.skip = skip.saturating_sub(since);
+        if skip == 0 {
+            for k in 0..since.min(KEEP) {
+                let v = self.h.watch.f[(f.end + k as i64) as usize % KEEP];
+                self.put(v);
+            }
+        }
+        self.h.watch.forget();
+        out(Event::Start(f.mode));
     }
 
     fn reset(&mut self) {
@@ -1134,6 +1298,16 @@ impl Dec<dyn Bufs> {
         } else {
             self.h.fa
         };
+        // The syncs of a picture whose VIS was not heard, while there is no
+        // picture, or none of its signal.
+        let i = self.h.n;
+        self.h.n += 1;
+        if self.h.watch.push(i, fraw)
+            && (matches!(self.h.state, State::Search | State::Leader)
+                || (self.h.state == State::Image && self.h.gone))
+        {
+            self.join(out);
+        }
         let in_leader = (1800.0..2010.0).contains(&f);
         let in_sync = (1120.0..1290.0).contains(&f);
         match self.h.state {
@@ -1190,6 +1364,8 @@ impl Dec<dyn Bufs> {
                     if self.h.sync_run >= ns_to_samples(10_000_000) as u32 {
                         self.h.state = State::Image;
                         self.h.have = 0;
+                        self.h.t0 = self.h.n - 3;
+                        self.h.base = self.h.t0;
                         self.begin_segment(0);
                         // The smoothed value crossed about two samples late.
                         self.put(f_prev1);
@@ -1207,6 +1383,18 @@ impl Dec<dyn Bufs> {
                 }
             }
             State::Image => {
+                if let Some((v, tune)) = self.h.vis.push(f) {
+                    // A new picture's VIS, in a fade of this one.
+                    if let Some(mode) = self.enabled_vis(v) {
+                        self.cut_short(out);
+                        self.begin_vis(mode, tune, out);
+                        return;
+                    }
+                }
+                if self.h.skip > 0 {
+                    self.h.skip -= 1;
+                    return;
+                }
                 if !self.put(f) {
                     self.reset();
                     out(Event::Lost);
@@ -1248,20 +1436,63 @@ impl Dec<dyn Bufs> {
                 v |= 1 << k;
             }
         }
-        match Mode::from_vis(v) {
-            Some(mode) if ok && ones % 2 == 0 && self.modes() & (1 << (mode.code() - 1)) != 0 => {
-                self.h.mode = mode;
-                self.h.y = 0;
-                self.h.missed = 0;
-                self.h.offset = tune;
-                self.h.state = State::FirstSync;
-                self.h.sync_run = ns_to_samples(BIT_NS) as u32; // the stop bit
-                self.h.leader_run = 0;
-                self.h.have = 0;
-                out(Event::Start(mode));
-            }
+        match self.enabled_vis(v) {
+            Some(mode) if ok && ones % 2 == 0 => self.begin_vis(mode, tune, out),
             _ => self.reset(),
         }
+    }
+
+    fn enabled_vis(&self, v: u8) -> Option<Mode> {
+        Mode::from_vis(v).filter(|m| self.modes() & (1 << (m.code() - 1)) != 0)
+    }
+
+    /// A VIS code was read: its picture begins after the first sync.
+    fn begin_vis(&mut self, mode: Mode, tune: f32, out: &mut dyn FnMut(Event)) {
+        self.prepare(mode, tune);
+        self.h.state = State::FirstSync;
+        self.h.sync_run = ns_to_samples(BIT_NS) as u32; // the stop bit
+        self.h.leader_run = 0;
+        self.h.watch.forget();
+        out(Event::Start(mode));
+    }
+
+    /// The end of a sync pulse between samples `lo` and `hi`: the middle of
+    /// the step up from the sync tone. The step is the mean of 12 samples
+    /// after a place less the mean of 12 before it, the "after" mean capped
+    /// at black: every tone that can follow a sync (porch, separator,
+    /// picture) is at black or above, so the cap makes the step the same
+    /// whatever the picture holds and a bright picture cannot pull the edge
+    /// late. The sync must also be there 12 to 40 samples before (its level
+    /// tracks the tuning). Means, not single samples, so noise does not hide
+    /// it. The place, the step (Hz) and the sync's tone.
+    fn find_sync(&self, lo: i64, hi: i64) -> Option<(usize, f32, f32)> {
+        let off = self.h.offset;
+        let lo = lo.max(42) as usize;
+        let hi = (hi.max(0) as usize).min(self.h.have.saturating_sub(16));
+        let mut best: Option<(usize, f32, f32)> = None;
+        for e in lo..hi.max(lo) {
+            let mut sync = 0.0;
+            for i in e - 40..e - 12 {
+                sync += self.at(i);
+            }
+            sync /= 28.0;
+            if (sync - F_SYNC - off).abs() >= 120.0 {
+                continue;
+            }
+            let mut before = 0.0;
+            for i in e - 14..e - 2 {
+                before += self.at(i);
+            }
+            let mut after = 0.0;
+            for i in e + 2..e + 14 {
+                after += self.at(i);
+            }
+            let step = (after / 12.0).min(F_BLACK + off) - before / 12.0;
+            if step > 150.0 && best.is_none_or(|(_, s, _)| step > s) {
+                best = Some((e, step, sync));
+            }
+        }
+        best
     }
 
     /// Read a scan of `n` pixels starting `start_ns` after the segment's
@@ -1370,62 +1601,71 @@ impl Dec<dyn Bufs> {
         }
         if usize::from(k) + 1 >= mode.segments() {
             self.reset();
-            out(Event::End);
+            // Joined late, its end was before its last line's time here: no
+            // sign of a loss.
+            let lost = self.h.gone && !self.h.resumed && !self.h.joined;
+            out(if lost { Event::Lost } else { Event::End });
             return;
         }
-        // Where the next sync pulse ends: the middle of the step up from the
-        // sync tone. The step is the mean of 12 samples after a place less
-        // the mean of 12 before it, the "after" mean capped at black: every
-        // tone that can follow a sync (porch, separator, picture) is at
-        // black or above, so the cap makes the step the same whatever the
-        // picture holds and a bright picture cannot pull the edge late. The
-        // sync must also be there 12 to 40 samples before (its level tracks
-        // the tuning). Means, not single samples, so noise does not hide it.
-        let off = self.h.offset;
-        let line = self.h.cur_len;
-        let mut new_ref = None;
-        let lo = line.saturating_sub(80).max(42);
-        let hi = (line + GUARD).min(self.h.have.saturating_sub(16));
-        let mut best: Option<(usize, f32, f32)> = None;
-        for e in lo..hi.max(lo) {
-            let mut sync = 0.0;
-            for i in e - 40..e - 12 {
-                sync += self.at(i);
+        // The next sync's end: about where the line clock has it. Found, the
+        // next line begins there; not found, where the clock has it.
+        let x = i64::from(k) + 1;
+        let place = self.h.cur_len as i64;
+        let (early, late) = self.reach();
+        let line = sixteenths(mode.line_ns() as i64);
+        let y_of = |h: &Head, r: usize| (h.base + r as i64 - h.t0) * 16 - sixteenths(h.nom);
+        let mut r = (place as usize).min(self.h.have);
+        if let Some((e, step, tone)) = self.find_sync(place - early, place + late) {
+            r = e;
+            // A sharp one, at the tone of those before.
+            let sure = step > 200.0
+                && (!self.h.clock.trained() || (tone - F_SYNC - self.h.offset).abs() < 60.0);
+            if sure {
+                let y = y_of(&self.h, r);
+                self.h.clock.hit(x, y, line, self.h.gone);
+            } else {
+                self.h.clock.miss();
             }
-            sync /= 28.0;
-            if (sync - F_SYNC - off).abs() >= 120.0 {
-                continue;
+            // The tuning only from syncs that agree: noise would lead it away.
+            if !self.h.clock.locked() || (sure && self.h.clock.run >= BACK_AFTER) {
+                self.h.offset += 0.3 * ((tone - F_SYNC) - self.h.offset);
             }
-            let mut before = 0.0;
-            for i in e - 14..e - 2 {
-                before += self.at(i);
+            if self.h.gone {
+                if self.h.clock.run >= BACK_AFTER {
+                    self.h.gone = false;
+                    self.h.resumed = true;
+                    self.h.missed = 0;
+                }
+            } else if self.h.clock.run >= 2 {
+                self.h.missed = 0;
             }
-            let mut after = 0.0;
-            for i in e + 2..e + 14 {
-                after += self.at(i);
-            }
-            let step = (after / 12.0).min(F_BLACK + off) - before / 12.0;
-            if step > 150.0 && best.is_none_or(|(_, s, _)| step > s) {
-                best = Some((e, step, sync));
-            }
-        }
-        if let Some((b, _, before)) = best {
-            new_ref = Some(b);
-            self.h.missed = 0;
-            self.h.offset += 0.3 * ((before - F_SYNC) - self.h.offset);
         } else {
-            self.h.missed += 1;
+            self.h.missed = self.h.missed.saturating_add(1);
+            self.h.clock.miss();
+            if self.h.clock.trained() {
+                if let Some((e, step, _)) = self.find_sync(place - EARLY, place + LATE) {
+                    let y = y_of(&self.h, e);
+                    if step > 200.0 && self.h.clock.elsewhere(x, y) {
+                        r = e;
+                        self.h.clock.hit(x, y, line, false);
+                    }
+                }
+            }
         }
         if self.h.missed >= LOST_AFTER {
-            self.reset();
-            out(Event::Lost);
-            return;
+            self.h.gone = true;
+            if !self.h.clock.locked() {
+                // Never more than the VIS code.
+                self.reset();
+                out(Event::Lost);
+                return;
+            }
         }
-        let r = new_ref.unwrap_or(line).min(self.h.have);
         // Keep what follows the sync's end.
         let keep = self.h.have - r;
         self.store.buf_mut().copy_within(r..r + keep, 0);
         self.h.have = keep;
+        self.h.base += r as i64;
         self.begin_segment(k + 1);
     }
 }

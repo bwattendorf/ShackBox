@@ -420,7 +420,8 @@ fn a_wrong_parity_bit_starts_no_picture() {
         let ones = m.vis().count_ones();
         let parity_one = ones % 2 == 1;
         set_vis_slot(&mut a, 8, if parity_one { 1300.0 } else { 1100.0 });
-        let g = decode(&a[..12_000 * 3]);
+        // Too few lines to join the picture late by its syncs.
+        let g = decode(&a[..12_000 * 8 / 5]);
         assert!(g.mode.is_none(), "{}: wrong parity accepted", m.name());
         // The right tone in the same slot does start (so the slot is right).
         set_vis_slot(&mut a, 8, if parity_one { 1100.0 } else { 1300.0 });
