@@ -357,15 +357,15 @@ const releaseFiles = {
   'DSPPROG.BIN': C.concat([Uint8Array.from([0xa5]), new Uint8Array(200)]),
   'WORLD.MAP': C.concat([enc('SBWMAP1\n'), new Uint8Array(64)]),
   // the FPGAs as the site ships them (site/card/, put there by tools/site_card.py; pinned by
-  // SHA-256 in card.js): ShackBox's fixed2 as FPGATEST.BIN, VA3BPF's original as the spare
+  // SHA-256 in card.js): ShackBox's fixed5 as FPGATEST.BIN, VA3BPF's original as the spare
   'FPGATEST.BIN': new Uint8Array(fs.readFileSync(path.resolve(HERE, '..', '..', 'site', 'card', 'IC-705', 'FPGATEST.BIN'))),
   'FPGA/VA3BPF.BIN': new Uint8Array(fs.readFileSync(path.resolve(HERE, '..', '..', 'site', 'card', 'IC-705', 'FPGA', 'VA3BPF.BIN'))),
 };
-ok(sha(releaseFiles['FPGATEST.BIN']) === C.FPGATEST_SHA256, "site/card's FPGATEST.BIN is the pinned one (fixed2)");
+ok(sha(releaseFiles['FPGATEST.BIN']) === C.FPGATEST_SHA256, "site/card's FPGATEST.BIN is the pinned one (fixed5)");
 ok(sha(releaseFiles['FPGA/VA3BPF.BIN']) === C.VA3BPF_SHA256, "site/card's FPGA/VA3BPF.BIN is the pinned one (VA3BPF's original)");
-ok(C.FPGATEST_SHA256 === '32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a'
+ok(C.FPGATEST_SHA256 === '30cca942ffe9130e79aa16b7bde6c0697637442d9c1a2e61fe381c67b72e20ec'
   && C.VA3BPF_SHA256 === '64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65' && C.VA3BPF_SPARE === 'FPGA/VA3BPF.BIN',
-  "the pins: FPGATEST.BIN is ShackBox's fixed2, FPGA/VA3BPF.BIN is VA3BPF's v0.3.0 original");
+  "the pins: FPGATEST.BIN is ShackBox's fixed5, FPGA/VA3BPF.BIN is VA3BPF's v0.3.0 original");
 // the BBS's adventures: by their pins, none in an older release, another file refused
 {
   const games = Object.fromEntries(Object.keys(C.GAMES).map((n) =>
@@ -546,13 +546,13 @@ function site(files) {
   const other = { ...files, 'IC-705/FPGATEST.BIN': C.concat([releaseFiles['FPGATEST.BIN'], Uint8Array.of(0)]) };
   await refuses(() => C.loadRelease(...site({ ...other, 'SHA256SUMS.txt': sums(other) })), 'not the Open705 FPGA',
     'loadRelease: an FPGATEST.BIN that is not the pinned one');
-  // VA3BPF's original as FPGATEST.BIN: refused (the radio loads fixed2); the spare: required, only its pin
+  // VA3BPF's original as FPGATEST.BIN: refused (the radio loads fixed5); the spare: required, only its pin
   const swapped = { ...files, 'IC-705/FPGATEST.BIN': releaseFiles['FPGA/VA3BPF.BIN'] };
   await refuses(() => C.loadRelease(...site({ ...swapped, 'SHA256SUMS.txt': sums(swapped) })), 'only as the spare',
     "loadRelease: VA3BPF's original as FPGATEST.BIN");
   const nospare = { ...withSums }; delete nospare['IC-705/FPGA/VA3BPF.BIN'];
   await refuses(() => C.loadRelease(...site(nospare)), 'missing', 'loadRelease: no FPGA/VA3BPF.BIN');
-  for (const [what, d] of [['fixed2', releaseFiles['FPGATEST.BIN']],
+  for (const [what, d] of [['fixed5', releaseFiles['FPGATEST.BIN']],
     ['another bitstream', C.concat([releaseFiles['FPGA/VA3BPF.BIN'], Uint8Array.of(0)])]]) {
     const ws2 = { ...files, 'IC-705/FPGA/VA3BPF.BIN': d };
     await refuses(() => C.loadRelease(...site({ ...ws2, 'SHA256SUMS.txt': sums(ws2) })), "not VA3BPF's original",
@@ -704,7 +704,7 @@ print("spare pins", S.VA3BPF_SHA256, release.VA3BPF_SHA256, sc.VA3BPF_SHA256, S.
     const cf = `card files ${JSON.stringify(C.CARD_FILES)}`.replace(/"/g, "'").replace(/,/g, ', ');
     ok(r.stdout.includes(cf) && C.CARD_FILES.includes('FPGATEST.BIN') && !C.CARD_FILES.includes('FPGA.BIN'),
       "the page's card files are shackbox-setup's, with FPGATEST.BIN and no FPGA.BIN: " + cf);
-    // the page's card is the last full release's: its FPGA is the tools' pin, or the one before it
+    // the page's card is the released update's: its FPGA is the tools' pin, or, until the next update is out, the one before it
     const pins = /^pins (\w{64}) \1 \1 before (\w{64})\r?$/m.exec(r.stdout) || [];
     ok(pins.length === 3 && pins[1] !== pins[2], 'FPGATEST.BIN pinned alike in shackbox_setup.py, release.py and site_card.py');
     ok(pins.slice(1).includes(C.FPGATEST_SHA256), "card.js's FPGATEST.BIN is the tools' pin or the one before it");

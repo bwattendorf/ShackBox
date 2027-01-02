@@ -1,7 +1,6 @@
 # site/card/: the release's card files for the web installer
 
-Empty on purpose until a release is published. The web installer
-(`site/install/index.html`) fetches ShackBox's own card files from here, checks
+The web installer (`site/install/index.html`) fetches ShackBox's own card files from here, checks
 them against `SHA256SUMS.txt`, and makes the card with them. Until they are
 here, the page says it has no release files and points to the release zip
 and `shackbox-setup`.
@@ -16,6 +15,18 @@ against the zip's own SHA256SUMS.txt and through `firmware/tools/release.py`'s
 refusals, and writes `SHA256SUMS.txt` and `VERSION.txt` here. Commit them
 with the release.
 
+After an online update, bring it up to that update, or the installer goes on
+putting the older release on new cards (issue #245):
+
+    python3 tools/site_card_update.py
+
+That takes the files of the signed update in `site/update/beta/`, keeps what
+an online update never carries (`BOOT.BIN`, the hook, the spare FPGA, the
+games, the picture), makes the installer's checks, and writes the sums, the
+version and, in `RELEASE.json`, `"card"` (its version and update number; the
+zip's facts stay, the zip on GitHub is the older release).
+`tools/site_test/test_card_update.mjs` fails while the card is older.
+
 It also writes `RELEASE.json`, which fills the home page's Downloads section
 (`site/assets/home.js`): the version, the git tag (`--tag`, default
 `v<version>`), the zip's name, size and SHA-256 with its GitHub Releases
@@ -28,13 +39,14 @@ SHA-256 on the page is that file's. Until `RELEASE.json` is here the page
 shows "filled in at release" in place of the version and checksums, and the
 zip button points to the Releases page.
 
-`IC-705/FPGATEST.BIN` is the FPGA the radio loads: ShackBox's "fixed2"
+`IC-705/FPGATEST.BIN` is the FPGA the radio loads: ShackBox's "fixed5"
 build of VA3BPF's Open705 FPGA design (MIT). ShackBox changed
 `rtl/sport_in.sv` (each transmit I paired with the same frame's Q) and
-`rtl/tx.sv` (its CIC re-phased and cleared only while unkeyed); the source
-is on branch `fpga-fixed2`. The opposite-sideband fix was checked in
-simulation; the bench measurement is pending. It is pinned by SHA-256
-(`32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a`) in
+`rtl/tx.sv` (its CIC re-phased and cleared only while unkeyed), and fixed the
+receiver going deaf after a change of frequency (#162); the source is on
+branch `fpga-fixed5`. What was measured is in docs/MANUAL.md, "The FPGA in
+this release". It is pinned by SHA-256
+(`30cca942ffe9130e79aa16b7bde6c0697637442d9c1a2e61fe381c67b72e20ec`) in
 `site_card.py` and `site/install/js/card.js`: `site_card.py` takes it from
 `--fpgatest FILE`, else the zip, else keeps the one already here, and refuses
 any other. The page refuses a release whose FPGATEST.BIN is not the pinned one.

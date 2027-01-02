@@ -51,14 +51,15 @@
   <p>Icom's terms allow its firmware for your own radio only. <code>705SDB40.dat</code> contains
   Icom's code: it is for your radio only. Do not pass it on, and do not use one someone else made.</p>
   <p>No <code>FPGA.BIN</code> is made any more. The card gets <code>FPGATEST.BIN</code>, which ShackBox
-  starts on by default: ShackBox's "fixed2" build of VA3BPF's Open705 FPGA design (MIT licence). VA3BPF
+  starts on by default: ShackBox's "fixed5" build of VA3BPF's Open705 FPGA design (MIT licence). VA3BPF
   wrote the design; ShackBox changed how transmit pairs each I sample with its Q (the opposite-sideband
-  fix, measured on the bench). The card also gets
+  fix, measured on the bench with earlier builds), and fixed a receiver that could go deaf after a change
+  of frequency. fixed5 is a newer build: make your first transmissions into a dummy load. The card also gets
   <code>FPGA\VA3BPF.BIN</code>, VA3BPF's original, unchanged, as a spare for comparison: to test it,
   copy it over <code>FPGATEST.BIN</code> and restart (the manual says how). The page checks both against
   their pinned SHA-256. Stock's FPGA stays in your radio's flash: choose SET &gt;
   Function &gt; FPGA: Stock to use it, and the radio falls back to it by itself, and says so, if
-  <code>FPGATEST.BIN</code> is missing or does not start. Transmit works on fixed2 as on
+  <code>FPGATEST.BIN</code> is missing or does not start. Transmit works on fixed5 as on
   stock's FPGA (the radio knows the file by its SHA-256). On any other <code>FPGATEST.BIN</code>
   transmit is refused until you allow it at SET &gt; Function &gt; TX on Test FPGA (at every start):
   VA3BPF's original has a known transmit fault (on SSB and data the opposite sideband is only
