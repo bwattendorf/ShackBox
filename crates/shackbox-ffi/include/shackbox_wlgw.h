@@ -31,10 +31,11 @@ extern "C" {
 #define SBX_WLGW_OTHER         7
 
 /* flags */
-#define SBX_WLGW_F_PUBLIC        1  /* service code PUBLIC */
+#define SBX_WLGW_F_PUBLIC        1  /* open to everybody: service code PUBLIC, or only a modem's name */
 #define SBX_WLGW_F_POS_FROM_GRID 2  /* placed at its grid square's centre */
 #define SBX_WLGW_F_NO_POS        4  /* never returned by a search */
 #define SBX_WLGW_F_FM            8  /* FM channel of an HF modem */
+#define SBX_WLGW_F_CENTRE       16  /* SBX_WLGW_OTHER, freq_hz the signal's centre */
 
 /* band_mask bits */
 #define SBX_WLGW_BAND_160M (1u << 0)
@@ -52,7 +53,8 @@ extern "C" {
 #define SBX_WLGW_BAND_70CM (1u << 12)
 
 #define SBX_WLGW_HEADER_LEN 32
-#define SBX_WLGW_RECORD_LEN 44
+#define SBX_WLGW_RECORD_LEN 56     /* written; files of 44 (before the modem's name) are read too */
+#define SBX_WLGW_MODEM      13     /* a modem's name with its NUL */
 
 struct sbx_wlgw {
     int32_t  lat_e7, lon_e7;
@@ -68,9 +70,10 @@ struct sbx_wlgw {
     int32_t  hour_from, hour_to;  /* operating hours UTC, -1 unknown */
     char     call[13];    /* NUL-terminated */
     char     grid[7];
+    char     modem[SBX_WLGW_MODEM];  /* ARDOP, VARA, PACKET ..; SBX_WLGW_OTHER: as the list gives it */
 };
 
-/* Import (records go out through emit, 44 bytes each) */
+/* Import (records go out through emit, SBX_WLGW_RECORD_LEN bytes each) */
 typedef void (*sbx_wlgw_emit)(void *ctx, const uint8_t *rec, int len);
 void sbx_wlgw_import_begin(void);
 int  sbx_wlgw_import_feed(const uint8_t *data, int len, sbx_wlgw_emit emit, void *ctx); /* records, or -1 */
@@ -83,9 +86,12 @@ int  sbx_wlgw_api_error(char *out, int cap);
 int  sbx_wlgw_query_begin(int32_t lat_e7, int32_t lon_e7, uint32_t max_km, uint32_t band_mask,
                           uint32_t family_mask, uint32_t now_unix, uint32_t max_age_s,
                           int public_only);   /* 0, or -1 bad position */
+int  sbx_wlgw_query_modem(const char *name);   /* then, only this modem ("" any): 0, or -1 */
 int  sbx_wlgw_query_feed(const uint8_t *data, int len);  /* 0, or -1 bad file */
 /* found (0..16), or -1 cut short, -2 not a gateway file, -3 damaged, -4 too long */
 int  sbx_wlgw_query_finish(uint32_t *fetched, int *total);
+/* the i-th name of the list's SBX_WLGW_OTHER modems, for a filter: length, or -1 past the last */
+int  sbx_wlgw_query_other(int i, char *out, int cap);
 int  sbx_wlgw_get(int i, struct sbx_wlgw *out);   /* 0, or -1 */
 
 /* Over the air: a catalog request message (To INQUIRY, Subject REQUEST,

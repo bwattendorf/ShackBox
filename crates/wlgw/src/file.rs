@@ -1,10 +1,10 @@
 //! The gateway list on the SD card (`\SHACKBOX\CONFIG\WLGW.BIN` is the
-//! plan): a 32-byte header, then fixed 44-byte records, little-endian.
+//! plan): a 32-byte header, then fixed 56-byte records, little-endian.
 //! Documented in docs/WINLINK_GATEWAYS.md.
 //!
 //! ```text
 //! header  0  magic "SBXWLGW1"
-//!         8  u16 version (1)        10 u16 record size (44)
+//!         8  u16 version (2)        10 u16 record size (56)
 //!        12  u32 record count       16 u32 fetched, Unix seconds UTC
 //!        20  u8 source (1 web API, 2 catalog message, 0 other)
 //!        21  3 bytes zero
@@ -14,8 +14,11 @@
 //!        20  u32 frequency Hz       24 u32 last seen, Unix s (0 unknown)
 //!        28  u16 API mode code      30 u16 param    32 u8 family
 //!        33  u8 flags               34 u8[2] hours  36 grid[6]
-//!        42  2 bytes zero
+//!        42  2 bytes zero           44 modem[12] the modem's name, NUL-padded
 //! ```
+//!
+//! Version 1 had 44-byte records without the modem's name; such a file is
+//! still read, the name taken from the family.
 //!
 //! The CRC is the zip/PNG CRC-32. Writing: the firmware writes
 //! [`Writer::record`]'s bytes as the list arrives, then the header from
@@ -25,12 +28,14 @@
 //! [`Reader::finish`] says whether the whole file checked; a caller keeps
 //! nothing it was handed if it did not.
 
-use crate::{Channel, Family, CALL_LEN};
+use crate::{modem, Channel, Family, CALL_LEN};
 
 pub const MAGIC: &[u8; 8] = b"SBXWLGW1";
-pub const VERSION: u16 = 1;
+pub const VERSION: u16 = 2;
 pub const HEADER_LEN: usize = 32;
-pub const RECORD_LEN: usize = 44;
+pub const RECORD_LEN: usize = 56;
+/// A version 1 record.
+pub const RECORD_LEN_V1: usize = 44;
 /// Most records a file may claim (more than any real list).
 pub const MAX_RECORDS: u32 = 65_535;
 
@@ -44,6 +49,8 @@ pub struct Header {
     pub fetched: u32,
     pub source: u8,
     pub crc: u32,
+    /// Bytes of a record: [`RECORD_LEN`], or [`RECORD_LEN_V1`].
+    pub record_len: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,6 +123,7 @@ pub fn encode(c: &Channel) -> [u8; RECORD_LEN] {
     r[33] = c.flags;
     r[34..36].copy_from_slice(&c.hours);
     r[36..42].copy_from_slice(&c.grid);
+    r[44..56].copy_from_slice(&c.modem);
     r
 }
 
@@ -135,6 +143,8 @@ fn u32_at(b: &[u8], i: usize) -> u32 {
     ])
 }
 
+/// A record (a version 1 one in the first [`RECORD_LEN_V1`] bytes, the
+/// rest zero, gets its family's name).
 pub fn decode(r: &[u8; RECORD_LEN]) -> Channel {
     let mut c = Channel::EMPTY;
     c.call.copy_from_slice(&r[..CALL_LEN]);
@@ -148,14 +158,24 @@ pub fn decode(r: &[u8; RECORD_LEN]) -> Channel {
     c.flags = r[33];
     c.hours.copy_from_slice(&r[34..36]);
     c.grid.copy_from_slice(&r[36..42]);
+    c.modem = if r[44] == 0 {
+        modem(c.family.name())
+    } else {
+        modem(&r[44..56])
+    };
     c
 }
 
 /// Check a header.
 pub fn parse_header(h: &[u8; HEADER_LEN]) -> Result<Header, FileError> {
+    let record_len = match u16_at(h, 8) {
+        1 => RECORD_LEN_V1,
+        VERSION => RECORD_LEN,
+        _ => 0,
+    };
     let ok = &h[..8] == MAGIC
-        && u16_at(h, 8) == VERSION
-        && u16_at(h, 10) as usize == RECORD_LEN
+        && record_len != 0
+        && u16_at(h, 10) as usize == record_len
         && h[21..24] == [0, 0, 0]
         && u32_at(h, 28) == crc32(0, &h[..28])
         && u32_at(h, 12) <= MAX_RECORDS;
@@ -167,6 +187,7 @@ pub fn parse_header(h: &[u8; HEADER_LEN]) -> Result<Header, FileError> {
         fetched: u32_at(h, 16),
         source: h[20],
         crc: u32_at(h, 24),
+        record_len,
     })
 }
 
@@ -242,17 +263,17 @@ impl Reader {
                 self.err = Some(FileError::TooLong);
                 return Err(FileError::TooLong);
             }
-            let n = (RECORD_LEN - self.rgot).min(data.len());
+            let n = h.record_len.saturating_sub(self.rgot).min(data.len());
             if let (Some(d), Some(s)) = (self.rbuf.get_mut(self.rgot..self.rgot + n), data.get(..n))
             {
                 d.copy_from_slice(s);
             }
             self.rgot += n;
             data = data.get(n..).unwrap_or(&[]);
-            if self.rgot == RECORD_LEN {
+            if self.rgot == h.record_len {
                 self.rgot = 0;
                 self.read += 1;
-                self.crc = crc32(self.crc, &self.rbuf);
+                self.crc = crc32(self.crc, self.rbuf.get(..h.record_len).unwrap_or(&[]));
                 out(&decode(&self.rbuf));
             }
         }
@@ -294,6 +315,10 @@ mod tests {
         c.flags = (i % 16) as u8;
         c.hours = [0, 23];
         c.grid.copy_from_slice(b"QF56od");
+        c.modem = modem(match c.family {
+            Family::Other => b"Mercury",
+            f => f.name(),
+        });
         c
     }
 
@@ -344,17 +369,50 @@ mod tests {
     fn written_layout_matches_the_document() {
         let f = build(1);
         assert_eq!(&f[..8], b"SBXWLGW1");
-        assert_eq!(&f[8..12], &[1, 0, 44, 0]);
+        assert_eq!(&f[8..12], &[2, 0, 56, 0]);
         assert_eq!(&f[12..16], &[1, 0, 0, 0]);
         let rec = &f[32..];
         assert_eq!(&rec[..12], b"N0GATE-10\0\0\0");
         assert_eq!(&rec[20..24], &145_050_000u32.to_le_bytes());
         assert_eq!(&rec[36..42], b"QF56od");
         assert_eq!(&rec[42..44], &[0, 0]);
+        assert_eq!(&rec[44..56], b"PACKET\0\0\0\0\0\0");
         assert_eq!(
             u32::from_le_bytes(f[24..28].try_into().unwrap()),
             crc32(0, rec)
         );
+    }
+
+    /// A card written by an earlier release: 44-byte records, no names.
+    #[test]
+    fn a_version_1_file_is_still_read() {
+        let mut body = Vec::new();
+        for i in 0..9 {
+            body.extend_from_slice(&encode(&sample(i))[..RECORD_LEN_V1]);
+        }
+        let mut f = Writer::new().header(1_797_000_000, SOURCE_API).to_vec();
+        f[8..12].copy_from_slice(&[1, 0, 44, 0]);
+        f[12] = 9;
+        f[24..28].copy_from_slice(&crc32(0, &body).to_le_bytes());
+        let hc = crc32(0, &f[..28]);
+        f[28..32].copy_from_slice(&hc.to_le_bytes());
+        f.extend(body);
+        for piece in [1, 43, 44, 56, 1000] {
+            let (v, h) = read(&f, piece);
+            assert_eq!(h.unwrap().count, 9);
+            for (i, c) in v.iter().enumerate() {
+                let mut want = sample(i as u32);
+                want.modem = modem(want.family.name());
+                assert_eq!(*c, want);
+            }
+        }
+        let (_, h) = read(&f[..f.len() - 1], 100);
+        assert_eq!(h, Err(FileError::Truncated));
+        // a version 1 header that claims the new size is not one
+        f[10] = 56;
+        let hc = crc32(0, &f[..28]);
+        f[28..32].copy_from_slice(&hc.to_le_bytes());
+        assert_eq!(read(&f, 100).1, Err(FileError::BadHeader));
     }
 
     #[test]

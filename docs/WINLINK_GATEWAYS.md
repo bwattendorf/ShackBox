@@ -124,8 +124,8 @@ for people; it refused automated reading and is not used.
 | Offset | Size | Header field |
 |---|---|---|
 | 0 | 8 | magic `SBXWLGW1` |
-| 8 | 2 | version, 1 |
-| 10 | 2 | record size, 44 |
+| 8 | 2 | version, 2 (1 is still read) |
+| 10 | 2 | record size, 56 (version 1: 44) |
 | 12 | 4 | number of records (at most 65535) |
 | 16 | 4 | **fetch time**, Unix seconds UTC (the page shows the list's age from it) |
 | 20 | 1 | source: 1 web API, 2 catalog message, 0 other |
@@ -143,12 +143,28 @@ for people; it refused automated reading and is not used.
 | 28 | 2 | the API's numeric `Mode` (0xFFFF none) |
 | 30 | 2 | parameter: packet baud; ARDOP, VARA HF, WINMOR bandwidth Hz; VARA FM 1 = wide; Pactor highest level |
 | 32 | 1 | family: 0 packet, 1 Pactor, 2 ARDOP, 3 VARA HF, 4 VARA FM, 5 Robust Packet, 6 WINMOR, 7 other |
-| 33 | 1 | flags: 1 PUBLIC service code, 2 position from the grid square, 4 no position, 8 FM channel of an HF modem |
+| 33 | 1 | flags: 1 open to everybody (below), 2 position from the grid square, 4 no position, 8 FM channel of an HF modem, 16 a named modem whose frequency is the signal's centre |
 | 34 | 2 | operating hours UTC, first and last (0xFF unknown) |
 | 36 | 6 | grid locator, NUL-padded |
 | 42 | 2 | zero |
+| 44 | 12 | the modem's name, upper case, NUL-padded (not in version 1: then the family's) |
 
-CRC-32 is the zip/PNG one (`mapfile::crc32`). A full list is about 210 KB.
+**The modem's name.** The first word of `SupportedModes`: ARDOP, VARA,
+PACTOR, PACKET, ROBUST, WINMOR, or for family 7 whatever the list says. A
+`ServiceCode` with MERCURY, DATA2G or XARA goes before it (`wlgw::NAMED_HF`):
+those modems stand in for VARA at a gateway, so the mode may say VARA. They
+are then family 7, never found by the VARA filter, and on HF their frequency
+is read as the signal's centre, as VARA's (**an assumption**: no real entry
+was seen here).
+
+**Open to everybody:** `PUBLIC` is one of the service codes, or the codes
+name only such a modem. Any other code is a group's own.
+
+**Not known:** the request asks for `ServiceCodes=PUBLIC` (1a). If the server
+then leaves out gateways whose only code is a modem's name, REFRESH will not
+bring them; a list saved on a PC with other codes and read with IMPORT will.
+
+CRC-32 is the zip/PNG one (`mapfile::crc32`). A full list is about 270 KB.
 Writing: write a 32-byte gap, append each record as the download
 arrives, write the header last, into a new file renamed over the old one
 only when the import finished without error, so a failed fetch keeps the
@@ -165,8 +181,8 @@ never returned by a search.
 the file is read, the N nearest that pass the filter kept in distance
 order, with distance (great circle, the APRS crate's formula) and initial
 bearing from the radio, and the dial frequency. Filters: bands (the 13
-amateur bands the IC-705 transmits on, 160 m to 70 cm), families, maximum
-distance, maximum age of the gateway's last report (channels with no time
+amateur bands the IC-705 transmits on, 160 m to 70 cm), families, a modem's
+name, maximum distance, maximum age of the gateway's last report (channels with no time
 are kept), PUBLIC only. Picking one tunes nothing by itself (the page's
 TUNE does, as the repeater directory's).
 

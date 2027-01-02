@@ -205,6 +205,8 @@ int sbx_wlgw_query_begin(int32_t lat, int32_t lon, uint32_t km, uint32_t bands, 
     (void)lat, (void)lon, (void)km, (void)bands, (void)fams, (void)now, (void)age, (void)pub;
     return 0;
 }
+int sbx_wlgw_query_modem(const char *name) { (void)name; return 0; }
+int sbx_wlgw_query_other(int i, char *out, int cap) { (void)i, (void)out, (void)cap; return -1; }
 int sbx_wlgw_query_feed(const uint8_t *d, int n) { (void)d, (void)n; return 0; }
 int sbx_wlgw_query_finish(uint32_t *fetched, int *total)
 {

@@ -191,6 +191,92 @@ fn too_many_channels_on_one_gateway_are_counted() {
     assert_eq!(st.dropped as usize, 60 - wlgw::status::CHANNELS_MAX);
 }
 
+/// Modems the list gives by a name of their own, as the mode or as the
+/// service code (where the mode may say VARA, whose place they take).
+const NAMED: &str = r#"{"Gateways":[
+ {"Callsign":"N0MERC","Latitude":41.6,"Longitude":-71.4,"GatewayChannels":[
+  {"SupportedModes":"VARA 2300","Frequency":7103500,"ServiceCode":"MERCURY"},
+  {"ServiceCode":"PUBLIC Data2G","SupportedModes":"VARA 500","Frequency":14108500},
+  {"SupportedModes":"ARDOP 500","Frequency":3591500,"ServiceCode":"PUBLIC"}]},
+ {"Callsign":"N0OTHER","Latitude":42,"Longitude":-72,"GatewayChannels":[
+  {"SupportedModes":"Newmode 1000","Frequency":10145000,"ServiceCode":"PUBLIC"},
+  {"SupportedModes":"Mercury 2300","Frequency":10146500,"ServiceCode":"PUBLIC"},
+  {"SupportedModes":"VARA FM","Frequency":145510000,"ServiceCode":"MERCURY"},
+  {"SupportedModes":"Secret 1","Frequency":10147000,"ServiceCode":"EMCOMM"},
+  {"SupportedModes":"VARA 2300","Frequency":7105500,"ServiceCode":"EMCOMM MERCURY"},
+  {"SupportedModes":"VARA 2300","Frequency":7106500,"ServiceCode":"EMCOMM"}]}
+]}"#;
+
+#[test]
+fn modems_go_by_the_name_the_list_gives() {
+    let (v, r) = read_answer(NAMED.as_bytes(), 11);
+    assert_eq!(r.finish().unwrap().channels, 9);
+    let (v, f) = {
+        let f = to_file(&v);
+        let mut back = vec![];
+        let mut rd = Reader::new();
+        rd.feed(&f, &mut |c: &Channel| back.push(*c)).unwrap();
+        rd.finish().unwrap();
+        assert_eq!(back, v, "the card keeps the names");
+        (back, f)
+    };
+    let got: Vec<(String, Family, u16, u32, bool)> = v
+        .iter()
+        .map(|c| {
+            (
+                String::from_utf8_lossy(c.modem()).into_owned(),
+                c.family,
+                c.param,
+                c.dial_hz(),
+                c.flags & FLAG_PUBLIC != 0,
+            )
+        })
+        .collect();
+    let want = [
+        ("MERCURY", Family::Other, 2300, 7_102_000, true),
+        ("DATA2G", Family::Other, 500, 14_107_000, true),
+        ("ARDOP", Family::Ardop, 500, 3_590_000, true),
+        ("NEWMODE", Family::Other, 1000, 10_145_000, true),
+        ("MERCURY", Family::Other, 2300, 10_145_000, true),
+        ("MERCURY", Family::Other, 0, 145_510_000, true),
+        ("SECRET", Family::Other, 1, 10_147_000, false),
+        ("MERCURY", Family::Other, 2300, 7_104_000, false),
+        ("VARA", Family::VaraHf, 2300, 7_105_000, false),
+    ];
+    for (g, w) in got.iter().zip(want) {
+        assert_eq!((g.0.as_str(), g.1, g.2, g.3, g.4), w);
+    }
+
+    let at = Filter {
+        public_only: true,
+        ..Filter::at(RADIO.0, RADIO.1)
+    };
+    let q = search::<16>(&f, at);
+    let names: Vec<&[u8]> = q.others().map(|m| &m[..7]).collect();
+    // the group's own modem is not offered
+    assert_eq!(names, [&b"MERCURY"[..], b"DATA2G\0", b"NEWMODE"]);
+    assert_eq!(q.count(), 6);
+    let q = search::<16>(
+        &f,
+        Filter {
+            modem: wlgw::modem(b"Mercury"),
+            ..at
+        },
+    );
+    assert_eq!(q.count(), 3);
+    assert!(q.found().all(|x| x.ch.modem() == b"MERCURY"));
+    assert_eq!(q.others().count(), 3, "the other names stay on offer");
+    // VARA is VARA, not what stands in for it
+    let q = search::<16>(
+        &f,
+        Filter {
+            families: Family::VaraHf.bit() | Family::VaraFm.bit(),
+            ..at
+        },
+    );
+    assert_eq!(q.count(), 0);
+}
+
 fn to_file(v: &[Channel]) -> Vec<u8> {
     let mut w = Writer::new();
     let mut body = vec![];

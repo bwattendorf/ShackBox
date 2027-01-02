@@ -11,7 +11,7 @@ use core::mem::MaybeUninit;
 use wlgw::file::{self, FileError, Reader, Writer, HEADER_LEN, RECORD_LEN};
 use wlgw::query::{Filter, Nearest};
 use wlgw::status::{StatusError, StatusReader};
-use wlgw::{catalog, Channel, CALL_LEN};
+use wlgw::{catalog, modem, Channel, CALL_LEN, MODEM_LEN};
 
 pub const SBX_WLGW_MAX: usize = 16;
 
@@ -40,9 +40,11 @@ pub struct SbxWlgw {
     /// NUL-terminated.
     pub call: [u8; CALL_LEN + 1],
     pub grid: [u8; 7],
+    /// The modem's name as the list gives it, NUL-terminated.
+    pub modem: [u8; MODEM_LEN + 1],
 }
 
-/// Called with each 44-byte record to append to the card file.
+/// Called with each 56-byte record to append to the card file.
 pub type Emit = Option<unsafe extern "C" fn(*mut c_void, *const u8, c_int)>;
 
 struct Import {
@@ -162,7 +164,7 @@ pub extern "C" fn sbx_wlgw_import_begin() {
 }
 
 /// The next piece of the answer (the HTTP body, any size). `emit` gets
-/// each finished record (44 bytes) to append to the card file after a
+/// each finished record (56 bytes) to append to the card file after a
 /// 32-byte gap for the header. Returns the records emitted by this call,
 /// or -1 when the text is not a gateway list (or no import is running).
 ///
@@ -250,7 +252,8 @@ pub extern "C" fn sbx_wlgw_api_error(out: *mut c_char, cap: c_int) -> c_int {
 /// degrees). `max_km` 0 no limit; `band_mask` bits of SBX_WLGW_BAND_*
 /// (0 any); `family_mask` 1 << SBX_WLGW_* (0 any); `now_unix` and
 /// `max_age_s` drop gateways not heard from for longer (0: no limit);
-/// `public_only` drops non-PUBLIC service codes. 0, or -1 bad position.
+/// `public_only` drops the channels not open to everybody. 0, or -1 bad
+/// position.
 #[no_mangle]
 pub extern "C" fn sbx_wlgw_query_begin(
     lat_e7: i32,
@@ -274,6 +277,7 @@ pub extern "C" fn sbx_wlgw_query_begin(
         now: now_unix,
         max_age_s,
         public_only: public_only != 0,
+        modem: [0; MODEM_LEN],
     };
     let s = g();
     s.query.write(Query {
@@ -283,6 +287,46 @@ pub extern "C" fn sbx_wlgw_query_begin(
     });
     s.have_query = true;
     0
+}
+
+/// After `sbx_wlgw_query_begin`, before the file: only the modem of this
+/// name (e.g. "MERCURY"; NULL or "": any). 0, or -1 no search begun, or
+/// not a name.
+///
+/// # Safety
+/// `name` is NULL or NUL-terminated.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_wlgw_query_modem(name: *const c_char) -> c_int {
+    let Some(q) = query() else { return -1 };
+    let t = if name.is_null() {
+        &[]
+    } else {
+        // SAFETY: the caller passes a NUL-terminated string.
+        unsafe { CStr::from_ptr(name) }.to_bytes()
+    };
+    let m = modem(t);
+    if !t.is_empty() && m == [0; MODEM_LEN] {
+        return -1;
+    }
+    q.near.filter.modem = m;
+    0
+}
+
+/// The `i`-th name (from 0) of the list's modems that are SBX_WLGW_OTHER,
+/// from a finished search, whatever its filters found: its length, or -1
+/// past the last (8 at most).
+#[no_mangle]
+pub extern "C" fn sbx_wlgw_query_other(i: c_int, out: *mut c_char, cap: c_int) -> c_int {
+    let (Some(q), Ok(i)) = (query(), usize::try_from(i)) else {
+        return -1;
+    };
+    match q.near.others().nth(i) {
+        Some(m) if q.done => {
+            let n = m.iter().position(|&c| c == 0).unwrap_or(MODEM_LEN);
+            put_z(out, cap, m.get(..n).unwrap_or(&[]))
+        }
+        _ => -1,
+    }
 }
 
 /// The next piece of the card file, header first. 0, or -1 when the file
@@ -369,6 +413,9 @@ pub unsafe extern "C" fn sbx_wlgw_get(i: c_int, out: *mut SbxWlgw) -> c_int {
     if let Some(d) = o.grid.get_mut(..6) {
         d.copy_from_slice(&c.grid);
     }
+    if let Some(d) = o.modem.get_mut(..MODEM_LEN) {
+        d.copy_from_slice(&c.modem);
+    }
     put(out, o);
     0
 }
@@ -407,6 +454,6 @@ pub unsafe extern "C" fn sbx_wlgw_catalog_body(
 mod tests {
     #[test]
     fn layout_matches_the_header() {
-        assert_eq!(core::mem::size_of::<super::SbxWlgw>(), 72);
+        assert_eq!(core::mem::size_of::<super::SbxWlgw>(), 88);
     }
 }

@@ -244,7 +244,63 @@ static struct wlgw_query near_boston(void)
     return q;
 }
 
+/* a list with modems that go by name, VARA's place taken by one */
+static const char *const NAMED =
+    "{\"Gateways\":["
+    "{\"Callsign\":\"K1ABC-10\",\"Latitude\":42.36,\"Longitude\":-71.06,\"GatewayChannels\":["
+    "{\"Frequency\":7101500,\"SupportedModes\":\"ARDOP 2000\",\"ServiceCode\":\"PUBLIC\"},"
+    "{\"Frequency\":7103500,\"SupportedModes\":\"VARA 2300\",\"ServiceCode\":\"MERCURY\"},"
+    "{\"Frequency\":7105500,\"SupportedModes\":\"VARA 2300\",\"ServiceCode\":\"PUBLIC\"},"
+    "{\"Frequency\":7107500,\"SupportedModes\":\"DATA2G 500\",\"ServiceCode\":\"PUBLIC\"},"
+    "{\"Frequency\":7109500,\"SupportedModes\":\"VARA 2300\",\"ServiceCode\":\"EMCOMM\"}]}"
+    "],\"ResponseStatus\":{}}";
+
 /* ------------------------------------------------------------ tests */
+
+/* the modems the list names, and one of them alone */
+__attribute__((unused)) static void modems(size_t used0)
+{
+    struct wlgw_query q = near_boston();
+    struct sbx_wlgw g;
+    char m[SBX_WLGW_MODEM];
+
+    make_card();
+    open_page();
+    CHECK_EQ(wlgw_other(0, m), -1);
+    put_config(WLGW_IMPORT, NAMED);
+    CHECK_EQ(wlgw_ask_import(UTC), 0);
+    CHECK_EQ(finish(), WGR_OK);
+    q.public_only = 1;
+    CHECK_EQ(wlgw_ask_query(&q), 0);
+    CHECK_EQ(finish(), WGR_OK);
+    CHECK_EQ(S().n, 4);                 /* not the group's own */
+    CHECK_EQ(S().others, 2);
+    CHECK_EQ(wlgw_other(0, m), 0);
+    CHECK_STR(m, "MERCURY");
+    CHECK_EQ(wlgw_other(1, m), 0);
+    CHECK_STR(m, "DATA2G");
+    CHECK_EQ(wlgw_other(2, m), -1);
+    memcpy(q.modem, "MERCURY", 8);
+    CHECK_EQ(wlgw_ask_query(&q), 0);
+    CHECK_EQ(finish(), WGR_OK);
+    CHECK_EQ(S().n, 1);
+    CHECK_EQ(S().others, 2);            /* the other still on offer */
+    CHECK_EQ(wlgw_get(0, &g), 0);
+    CHECK_EQ(g.family, SBX_WLGW_OTHER);
+    CHECK_STR(g.modem, "MERCURY");
+    CHECK_EQ(g.dial_hz, 7102000u);
+    /* VARA is VARA's own */
+    q.modem[0] = 0;
+    q.family_mask = 1u << SBX_WLGW_VARA_HF;
+    CHECK_EQ(wlgw_ask_query(&q), 0);
+    CHECK_EQ(finish(), WGR_OK);
+    CHECK_EQ(S().n, 1);
+    CHECK_EQ(wlgw_get(0, &g), 0);
+    CHECK_STR(g.modem, "VARA");
+    CHECK_EQ(g.freq_hz, 7105500u);
+    close_page();
+    CHECK_EQ(host_heap_used, used0);
+}
 
 static void config(size_t used0)
 {
@@ -525,6 +581,7 @@ int main(void)
     printf("test_wlgw_run: no PC build of shackbox-modes: the lists not read (the stand-in, sim/fake_winlink.c)\n");
 #else
     import(used0);
+    modems(used0);
     refresh(used0);
     catalog(used0);
 #endif

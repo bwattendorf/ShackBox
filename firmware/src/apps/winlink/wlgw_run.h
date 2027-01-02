@@ -30,6 +30,7 @@
 #include "wl_cfg.h"
 
 #define WLGW_N          16              /* the nearest kept (the library's) */
+#define WLGW_OTHERS     8               /* names of other modems in the list (the library's) */
 #define WLGW_PIECE      (8u * 1024u)    /* read a turn */
 #define WLGW_NET_MS     180000          /* a REFRESH, at most */
 #define WLGW_FILE_MAX   (8u * 1024u * 1024u)    /* WLGW.JSN read at most */
@@ -64,6 +65,7 @@ struct wlgw_status {
     int source;                         /* its header's: 1 web API, 2 catalog */
     int total;                          /* channels in it */
     int n;                              /* kept by the last QUERY */
+    int others;                         /* modems in the list that are SBX_WLGW_OTHER (wlgw_other) */
     uint32_t bytes;                     /* read so far by the job under way */
     int gateways, dropped;              /* the last list written */
     uint32_t last_try;                  /* the last REFRESH tried (Unix s; RAM only) */
@@ -74,6 +76,7 @@ struct wlgw_query {
     int32_t lat_e7, lon_e7;
     uint32_t max_km, band_mask, family_mask, now_unix, max_age_s;
     int public_only;
+    char modem[SBX_WLGW_MODEM];         /* only the modem of this name ("": any) */
 };
 
 /* ---- the GUI task */
@@ -81,6 +84,9 @@ int wlgw_open(void);                    /* 0, or -1 (no room, still closing) */
 void wlgw_close(void);
 void wlgw_status(struct wlgw_status *s);
 int wlgw_get(int i, struct sbx_wlgw *out);  /* the last QUERY's i'th: 0, or -1 */
+/* the list's i'th other modem, by the name the list gives it (any QUERY
+ * finds them all, whatever its filters): 0, or -1 */
+int wlgw_other(int i, char name[SBX_WLGW_MODEM]);
 /* jobs: 0 asked, -1 busy or not open */
 int wlgw_ask_query(const struct wlgw_query *q);
 int wlgw_ask_refresh(uint32_t utc);

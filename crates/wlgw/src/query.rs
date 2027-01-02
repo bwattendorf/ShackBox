@@ -3,7 +3,10 @@
 //! `N` nearest that pass the filter, with distance and bearing from the
 //! radio and the dial frequency.
 
-use crate::{band_bit, Channel, FLAG_NO_POS, FLAG_PUBLIC};
+use crate::{band_bit, Channel, Family, Modem, FLAG_NO_POS, FLAG_PUBLIC, MODEM_LEN};
+
+/// Names kept of the modems that are no [`Family`] ([`Nearest::others`]).
+pub const OTHERS_MAX: usize = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Filter {
@@ -21,8 +24,10 @@ pub struct Filter {
     /// Drop channels last seen longer ago than this (0: no limit).
     /// Channels with no time given are kept.
     pub max_age_s: u32,
-    /// Only channels with the PUBLIC service code.
+    /// Only channels open to everybody ([`FLAG_PUBLIC`]).
     pub public_only: bool,
+    /// Only the modem of this name ([`crate::modem`]; zero: any).
+    pub modem: Modem,
 }
 
 impl Filter {
@@ -36,6 +41,7 @@ impl Filter {
             now: 0,
             max_age_s: 0,
             public_only: false,
+            modem: [0; MODEM_LEN],
         }
     }
 }
@@ -54,6 +60,7 @@ pub struct Nearest<const N: usize> {
     /// Channels offered, and those that passed the filter.
     pub offered: u32,
     pub matched: u32,
+    others: [Modem; OTHERS_MAX],
 }
 
 impl<const N: usize> Nearest<N> {
@@ -63,6 +70,7 @@ impl<const N: usize> Nearest<N> {
             best: [None; N],
             offered: 0,
             matched: 0,
+            others: [[0; MODEM_LEN]; OTHERS_MAX],
         }
     }
 
@@ -76,6 +84,9 @@ impl<const N: usize> Nearest<N> {
             return false;
         }
         if f.families != 0 && c.family.bit() & f.families == 0 {
+            return false;
+        }
+        if f.modem != [0; MODEM_LEN] && c.modem != f.modem {
             return false;
         }
         if f.public_only && c.flags & FLAG_PUBLIC == 0 {
@@ -94,6 +105,7 @@ impl<const N: usize> Nearest<N> {
 
     pub fn offer(&mut self, c: &Channel) {
         self.offered = self.offered.wrapping_add(1);
+        self.note_other(c);
         if !self.passes(c) {
             return;
         }
@@ -132,6 +144,33 @@ impl<const N: usize> Nearest<N> {
                 break;
             }
         }
+    }
+
+    /// A modem that is no family, by name, for the page's filter: every
+    /// one in the list (that is open, when only those are asked for), not
+    /// only those found.
+    fn note_other(&mut self, c: &Channel) {
+        if c.family != Family::Other
+            || c.modem == [0; MODEM_LEN]
+            || (self.filter.public_only && c.flags & FLAG_PUBLIC == 0)
+        {
+            return;
+        }
+        for s in self.others.iter_mut() {
+            if *s == c.modem {
+                return;
+            }
+            if *s == [0; MODEM_LEN] {
+                *s = c.modem;
+                return;
+            }
+        }
+    }
+
+    /// The names of the list's modems that are no [`Family`], in the
+    /// order they came, at most [`OTHERS_MAX`].
+    pub fn others(&self) -> impl Iterator<Item = &Modem> {
+        self.others.iter().filter(|m| **m != [0; MODEM_LEN])
     }
 
     pub fn found(&self) -> impl Iterator<Item = &Found> {

@@ -21,10 +21,17 @@
 //! held (up to [`CHANNELS_MAX`]) until the gateway's object closes, then
 //! handed out with its call and position. Unknown fields are skipped.
 //! A channel with no usable call or frequency is counted and dropped.
+//!
+//! The modem is the first word of `SupportedModes`; a `ServiceCode` that
+//! names one of [`NAMED_HF`] goes before it, because a gateway running
+//! such a modem in VARA's place may be listed as a VARA one.
 
 use crate::grid;
 use crate::json::{JsonError, Kind, Parser, Sink, DEPTH_MAX};
-use crate::{Channel, Family, CALL_LEN, FLAG_FM, FLAG_NO_POS, FLAG_POS_FROM_GRID, FLAG_PUBLIC};
+use crate::{
+    modem, Channel, Family, Modem, CALL_LEN, FLAG_CENTRE, FLAG_FM, FLAG_NO_POS, FLAG_POS_FROM_GRID,
+    FLAG_PUBLIC, MODEM_LEN, NAMED_HF,
+};
 
 /// Channels held for one gateway (the largest in a 2026 list had 39).
 pub const CHANNELS_MAX: usize = 48;
@@ -77,6 +84,7 @@ struct Acc {
     nch: usize,
     cur: Channel,
     cur_ok: bool,
+    cur_svc: Modem,
     stats: Stats,
     saw_list: bool,
     err_code: [u8; 16],
@@ -116,6 +124,7 @@ impl StatusReader {
                 nch: 0,
                 cur: Channel::EMPTY,
                 cur_ok: false,
+                cur_svc: [0; MODEM_LEN],
                 stats: Stats {
                     gateways: 0,
                     channels: 0,
@@ -203,6 +212,7 @@ impl<F: FnMut(&Channel)> Sink for Bridge<'_, F> {
             (_, Ctx::ChanList, false) => {
                 a.cur = Channel::EMPTY;
                 a.cur_ok = true;
+                a.cur_svc = [0; MODEM_LEN];
                 Ctx::Chan
             }
             _ => Ctx::Other,
@@ -216,6 +226,7 @@ impl<F: FnMut(&Channel)> Sink for Bridge<'_, F> {
         let a = &mut *self.acc;
         match a.ctx.get(depth).copied() {
             Some(Ctx::Chan) => {
+                name_modem(&mut a.cur, &a.cur_svc);
                 if a.cur_ok && a.cur.freq_hz > 0 && a.nch < CHANNELS_MAX {
                     if let Some(s) = a.chans.get_mut(a.nch) {
                         *s = a.cur;
@@ -306,6 +317,11 @@ fn chan_field(a: &mut Acc, key: &[u8], kind: Kind, v: &[u8], cut: bool) {
         let (f, p, fm) = classify(v);
         c.family = f;
         c.param = p;
+        c.modem = modem(if f == Family::Other {
+            words(v).next().unwrap_or(&[])
+        } else {
+            f.name()
+        });
         if fm {
             c.flags |= FLAG_FM;
         }
@@ -320,27 +336,66 @@ fn chan_field(a: &mut Acc, key: &[u8], kind: Kind, v: &[u8], cut: bool) {
     } else if is(key, b"OperatingHours") && kind == Kind::Str {
         c.hours = hours(v).unwrap_or([0xFF; 2]);
     } else if is(key, b"ServiceCode") && kind == Kind::Str {
-        if v.eq_ignore_ascii_case(b"PUBLIC") {
+        let (open, name) = service_codes(v);
+        if open {
             c.flags |= FLAG_PUBLIC;
         } else {
             c.flags &= !FLAG_PUBLIC;
         }
+        a.cur_svc = name;
     } else if is(key, b"Timestamp") && kind == Kind::Str {
         c.last_seen = dotnet_date_s(v).unwrap_or(0);
     }
 }
 
+fn words(t: &[u8]) -> impl Iterator<Item = &[u8]> {
+    t.split(|&c| matches!(c, b' ' | b',' | b';'))
+        .filter(|w| !w.is_empty())
+}
+
+fn named_hf(m: &Modem) -> bool {
+    NAMED_HF.iter().any(|n| modem(n) == *m)
+}
+
+/// The codes of a `ServiceCode` text: open to everybody? (PUBLIC among
+/// them, or nothing but modem names), and the modem of [`NAMED_HF`] named
+/// (zero: none). Any other code is a group's own.
+fn service_codes(v: &[u8]) -> (bool, Modem) {
+    let (mut public, mut group, mut name) = (false, false, [0; MODEM_LEN]);
+    for w in words(v) {
+        if w.eq_ignore_ascii_case(b"PUBLIC") {
+            public = true;
+        } else if NAMED_HF.iter().any(|n| w.eq_ignore_ascii_case(n)) {
+            name = modem(w);
+        } else {
+            group = true;
+        }
+    }
+    (public || (!group && name != [0; MODEM_LEN]), name)
+}
+
+/// The channel is whole: the modem its service code names, if any, and
+/// where a named modem's frequency is.
+fn name_modem(c: &mut Channel, svc: &Modem) {
+    if *svc != [0; MODEM_LEN] {
+        if matches!(c.family, Family::VaraFm | Family::Packet) {
+            c.flags |= FLAG_FM;
+        }
+        if !matches!(c.family, Family::VaraHf | Family::Other) {
+            c.param = 0;
+        }
+        c.family = Family::Other;
+        c.modem = *svc;
+    }
+    if c.family == Family::Other && named_hf(&c.modem) && c.flags & FLAG_FM == 0 {
+        c.flags |= FLAG_CENTRE;
+    }
+}
+
 /// Family, parameter and "FM" from the `SupportedModes` text.
 pub fn classify(t: &[u8]) -> (Family, u16, bool) {
-    let mut words = t
-        .split(|&c| c == b' ' || c == b',')
-        .filter(|w| !w.is_empty());
-    let first = words.next().unwrap_or(&[]);
-    let rest = || {
-        t.split(|&c| c == b' ' || c == b',')
-            .filter(|w| !w.is_empty())
-            .skip(1)
-    };
+    let first = words(t).next().unwrap_or(&[]);
+    let rest = || words(t).skip(1);
     let number = || rest().find_map(|w| fixed(w, 0).and_then(|n| u16::try_from(n).ok()));
     let has = |s: &[u8]| rest().any(|w| w.eq_ignore_ascii_case(s));
     let fm = has(b"FM");
@@ -365,7 +420,7 @@ pub fn classify(t: &[u8]) -> (Family, u16, bool) {
     } else if first.eq_ignore_ascii_case(b"WINMOR") {
         (Family::Winmor, number().unwrap_or(0), fm)
     } else {
-        (Family::Other, 0, fm)
+        (Family::Other, number().unwrap_or(0), fm)
     }
 }
 

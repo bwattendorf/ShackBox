@@ -50,6 +50,7 @@ struct gmem {
     uint8_t piece[WLGW_PIECE] __attribute__((aligned(4)));
     /* the answer */
     struct sbx_wlgw r[WLGW_N];
+    char other[WLGW_OTHERS][SBX_WLGW_MODEM];
 };
 
 static struct gmem *volatile G;
@@ -368,8 +369,9 @@ static int job_query_start(struct gmem *g)
     if (sbx_wlgw_query_begin(q->lat_e7, q->lon_e7, q->max_km, q->band_mask, q->family_mask, q->now_unix,
                              q->max_age_s, q->public_only))
         return WGR_NO_POS;
+    sbx_wlgw_query_modem(q->modem);
     taskENTER_CRITICAL();
-    st.n = 0;
+    st.n = st.others = 0;
     taskEXIT_CRITICAL();
     return start_read(g, SDF_WLGW, WLGW_FILE);
 }
@@ -377,7 +379,7 @@ static int job_query_start(struct gmem *g)
 static int job_query_end(struct gmem *g)
 {
     uint32_t fetched = 0;
-    int total = 0, n = sbx_wlgw_query_finish(&fetched, &total), k = 0;
+    int total = 0, n = sbx_wlgw_query_finish(&fetched, &total), k = 0, o = 0;
     uint8_t src = 0;
 
     if (n < 0)
@@ -385,11 +387,14 @@ static int job_query_end(struct gmem *g)
     for (int i = 0; i < n && i < WLGW_N; i++)
         if (!sbx_wlgw_get(i, &g->r[k]))
             k++;
+    while (o < WLGW_OTHERS && sbx_wlgw_query_other(o, g->other[o], sizeof g->other[o]) > 0)
+        o++;
     /* the header's source byte, for the page (the list's first sector is read again) */
     if (!fat_read_at(&g->rd, 0, g->piece, SBX_WLGW_HEADER_LEN))
         src = g->piece[20];
     taskENTER_CRITICAL();
     st.n = k;
+    st.others = o;
     st.have_list = 1;
     st.fetched = fetched;
     st.total = total;
@@ -702,6 +707,19 @@ int wlgw_get(int i, struct sbx_wlgw *out)
     taskENTER_CRITICAL();
     if (G && !closing && st.job != WG_QUERY && i >= 0 && i < st.n) {
         *out = G->r[i];
+        r = 0;
+    }
+    taskEXIT_CRITICAL();
+    return r;
+}
+
+int wlgw_other(int i, char name[SBX_WLGW_MODEM])
+{
+    int r = -1;
+
+    taskENTER_CRITICAL();
+    if (G && !closing && st.job != WG_QUERY && i >= 0 && i < st.others) {
+        memcpy(name, G->other[i], SBX_WLGW_MODEM);
         r = 0;
     }
     taskEXIT_CRITICAL();

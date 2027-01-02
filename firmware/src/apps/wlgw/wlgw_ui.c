@@ -33,8 +33,10 @@ enum { V_LIST, V_SETUP };
 enum { POS_NONE, POS_GPS, POS_GRID };
 
 /* the list's filters: saved in the settings (dig_cfg2.h), read when the
- * page opens */
+ * page opens. MODE goes on after fams[] through the other modems of the
+ * list, by name (other[0] set: that one); those are not saved */
 static int band_i, fam_i;
+static char other[SBX_WLGW_MODEM];
 
 static const struct { uint16_t name; uint32_t mask; } bands[] = {
     { STR_WLGW_BAND, 0 },          /* all bands */
@@ -68,6 +70,24 @@ static void filters_save(void)
     c.wlgw.band_i = band_i;
     c.wlgw.fam_i = fam_i;
     dig_cfg2_store(&c);
+}
+
+/* MODE: the next of fams[], then of the list's other modems, then all */
+static void mode_next(void)
+{
+    char t[SBX_WLGW_MODEM];
+    int i = 0;
+
+    if (!other[0] && ++fam_i < (int)(sizeof fams / sizeof fams[0]))
+        return;
+    fam_i = 0;
+    if (other[0]) {
+        while (!wlgw_other(i, t) && strcmp(t, other))
+            i++;
+        i++;                            /* past it (or past the end: a new list without it) */
+    }
+    if (wlgw_other(i, other))
+        other[0] = 0;
 }
 
 static struct {
@@ -134,7 +154,8 @@ static void search(void)
         return;
     }
     q.band_mask = bands[band_i].mask;
-    q.family_mask = fams[fam_i].mask;
+    q.family_mask = other[0] ? 1u << SBX_WLGW_OTHER : fams[fam_i].mask;
+    memcpy(q.modem, other, sizeof q.modem);
     q.now_unix = utc_now();
     q.public_only = 1;
     if (!wlgw_ask_query(&q))
@@ -244,7 +265,7 @@ static void on_key(lv_event_t *e)
             search();
             break;
         case 1:
-            fam_i = (fam_i + 1) % (int)(sizeof fams / sizeof fams[0]);
+            mode_next();
             filters_save();
             search();
             break;
@@ -356,6 +377,7 @@ void wlgw_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     dig_cfg2_load(&c);
     band_i = c.wlgw.band_i;
     fam_i = c.wlgw.fam_i;
+    other[0] = 0;
     memset(&u, 0, sizeof u);
     u.root = root;
     u.exit = exit;
@@ -388,11 +410,10 @@ void wlgw_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 static const char *fam_name(const struct sbx_wlgw *g, char *t, int size)
 {
     static const char *const f[] = { "Packet", "Pactor", "ARDOP", "VARA", "VARA FM", "RPacket", "WINMOR", "?" };
-    const char *n = (unsigned)g->family < 8 ? f[g->family] : "?";
+    const char *n = (unsigned)g->family < SBX_WLGW_OTHER ? f[g->family] : g->modem[0] ? g->modem : "?";
 
-    if ((g->family == SBX_WLGW_ARDOP || g->family == SBX_WLGW_VARA_HF) && g->param > 0)
-        lv_snprintf(t, size, "%s %d", n, (int)g->param);
-    else if (g->family == SBX_WLGW_PACTOR && g->param > 0)
+    if ((g->family == SBX_WLGW_ARDOP || g->family == SBX_WLGW_VARA_HF || g->family == SBX_WLGW_PACTOR ||
+         g->family == SBX_WLGW_OTHER) && g->param > 0)
         lv_snprintf(t, size, "%s %d", n, (int)g->param);
     else
         lv_snprintf(t, size, "%s", n);
@@ -433,8 +454,8 @@ static void keys_draw(const struct wlgw_status *s)
 
     if (u.view == V_LIST) {
         lv_label_set_text(u.key_l[0], tr_id(bands[band_i].name));
-        lv_obj_set_style_text_font(u.key_l[1], &ui_font_semi_14, 0);
-        lv_label_set_text(u.key_l[1], fams[fam_i].name ? fams[fam_i].name : tr(STR_WLGW_MODE));
+        lv_obj_set_style_text_font(u.key_l[1], strlen(other) > 8 ? &ui_font_semi_12 : &ui_font_semi_14, 0);
+        lv_label_set_text(u.key_l[1], other[0] ? other : fams[fam_i].name ? fams[fam_i].name : tr(STR_WLGW_MODE));
         lv_label_set_text(u.key_l[2], s->job == WG_REFRESH ? tr(STR_WLGW_STOP) : tr(STR_WLGW_REFRESH));
         lv_label_set_text(u.key_l[3], tr(STR_WLGW_IMPORT));
         lv_label_set_text(u.key_l[4], tr(STR_WLGW_SETUP));

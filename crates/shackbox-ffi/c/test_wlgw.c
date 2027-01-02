@@ -18,7 +18,9 @@ static const char ANSWER[] =
     "{\"SupportedModes\":\"Packet 1200\",\"Mode\":0,\"Gridsquare\":\"FN41ho\",\"Frequency\":145050000,"
     "\"OperatingHours\":\"06-22\",\"ServiceCode\":\"PUBLIC\"},"
     "{\"SupportedModes\":\"VARA 2750\",\"Mode\":54,\"Gridsquare\":\"FN41ho\",\"Frequency\":14108500,"
-    "\"ServiceCode\":\"PUBLIC\"}]}"
+    "\"ServiceCode\":\"PUBLIC\"}]},"
+    "{\"Callsign\":\"N0MERC\",\"Latitude\":50.0,\"Longitude\":-80.0,\"GatewayChannels\":["
+    "{\"SupportedModes\":\"VARA 2300\",\"Frequency\":7103500,\"ServiceCode\":\"MERCURY\"}]}"
     "],\"ResponseStatus\":{}}";
 
 static uint8_t file[4096];
@@ -55,17 +57,17 @@ int main(void)
         int k = n - i < 13 ? n - i : 13;
         CHECK(sbx_wlgw_import_feed((const uint8_t *)ANSWER + i, k, emit, &emitted) >= 0, 1);
     }
-    CHECK(sbx_wlgw_import_finish(1797003600u, file, &gws, &dropped) == 3, 2);
-    CHECK(emitted == 3 && gws == 2 && dropped == 0, 3);
-    CHECK(flen == SBX_WLGW_HEADER_LEN + 3 * SBX_WLGW_RECORD_LEN, 4);
+    CHECK(sbx_wlgw_import_finish(1797003600u, file, &gws, &dropped) == 4, 2);
+    CHECK(emitted == 4 && gws == 3 && dropped == 0, 3);
+    CHECK(flen == SBX_WLGW_HEADER_LEN + 4 * SBX_WLGW_RECORD_LEN, 4);
     CHECK(memcmp(file, "SBXWLGW1", 8) == 0, 5);
 
     /* everything, nearest first */
     uint32_t fetched = 0; int total = 0;
     CHECK(sbx_wlgw_query_begin(415000000, -715000000, 0, 0, 0, 0, 0, 1) == 0, 10);
     CHECK(sbx_wlgw_query_feed(file, flen) == 0, 11);
-    CHECK(sbx_wlgw_query_finish(&fetched, &total) == 3, 12);
-    CHECK(fetched == 1797003600u && total == 3, 13);
+    CHECK(sbx_wlgw_query_finish(&fetched, &total) == 4, 12);
+    CHECK(fetched == 1797003600u && total == 4, 13);
     struct sbx_wlgw g;
     CHECK(sbx_wlgw_get(0, &g) == 0, 14);
     CHECK(strcmp(g.call, "N0GATE-10") == 0 && g.family == SBX_WLGW_PACKET, 15);
@@ -76,12 +78,23 @@ int main(void)
     CHECK(g.dial_hz == 14107000u && g.hour_from == -1, 20);
     CHECK(sbx_wlgw_get(2, &g) == 0 && strcmp(g.call, "N0FAR") == 0, 21);
     CHECK(g.dial_hz == 3590000u && g.dist_m > 400000, 22);
-    CHECK(sbx_wlgw_get(3, &g) == -1, 23);
+    CHECK(strcmp(g.modem, "ARDOP") == 0, 23);
+    CHECK(sbx_wlgw_get(3, &g) == 0 && g.family == SBX_WLGW_OTHER && strcmp(g.modem, "MERCURY") == 0, 24);
+    CHECK(g.dial_hz == 7102000u && (g.flags & SBX_WLGW_F_PUBLIC) && g.param == 2300, 25);
+    CHECK(sbx_wlgw_get(4, &g) == -1, 26);
+    char m[SBX_WLGW_MODEM];
+    CHECK(sbx_wlgw_query_other(0, m, sizeof m) == 7 && strcmp(m, "MERCURY") == 0, 27);
+    CHECK(sbx_wlgw_query_other(1, m, sizeof m) == -1 && sbx_wlgw_query_other(-1, m, sizeof m) == -1, 28);
 
     /* filters */
     CHECK(search(file, flen, SBX_WLGW_BAND_80M | SBX_WLGW_BAND_20M, 0) == 2, 30);
     CHECK(search(file, flen, 0, 1u << SBX_WLGW_ARDOP) == 1, 31);
     CHECK(sbx_wlgw_get(0, &g) == 0 && strcmp(g.call, "N0FAR") == 0, 32);
+
+    CHECK(sbx_wlgw_query_begin(415000000, -715000000, 0, 0, 0, 0, 0, 1) == 0, 33);
+    CHECK(sbx_wlgw_query_modem("\n") == -1 && sbx_wlgw_query_modem("Mercury") == 0, 34);
+    CHECK(sbx_wlgw_query_feed(file, flen) == 0 && sbx_wlgw_query_finish(NULL, NULL) == 1, 35);
+    CHECK(sbx_wlgw_get(0, &g) == 0 && strcmp(g.call, "N0MERC") == 0, 36);
 
     /* a damaged card file keeps nothing */
     file[SBX_WLGW_HEADER_LEN + 20] ^= 1;
@@ -92,7 +105,7 @@ int main(void)
     file[3] ^= 1;
     CHECK(search(file, flen, 0, 0) == -2, 43);
     file[3] ^= 1;
-    CHECK(search(file, flen, 0, 0) == 3, 44);
+    CHECK(search(file, flen, 0, 0) == 4, 44);
 
     /* the API's own error */
     const char *err = "{\"ResponseStatus\":{\"ErrorCode\":\"Unauthorized\",\"Message\":\"Invalid key\"}}";

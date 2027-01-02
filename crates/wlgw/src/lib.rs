@@ -24,6 +24,31 @@ pub mod status;
 /// Longest call kept, SSID included (bytes).
 pub const CALL_LEN: usize = 12;
 
+/// Longest modem name kept (bytes).
+pub const MODEM_LEN: usize = 12;
+
+/// A modem's name as the list gives it: upper-case ASCII, NUL-padded.
+pub type Modem = [u8; MODEM_LEN];
+
+/// A name's bytes as a [`Modem`]: upper case, letters, digits, `-`, `+`,
+/// `.` and `_` only (the name ends at anything else), cut at
+/// [`MODEM_LEN`]; all zero when nothing is left.
+pub fn modem(name: &[u8]) -> Modem {
+    let mut m = [0; MODEM_LEN];
+    for (d, &c) in m.iter_mut().zip(name) {
+        if !(c.is_ascii_alphanumeric() || matches!(c, b'-' | b'+' | b'.' | b'_')) {
+            break;
+        }
+        *d = c.to_ascii_uppercase();
+    }
+    m
+}
+
+/// HF sound-card modems that are not a [`Family`] of their own but go by
+/// name in the list: on HF the listed frequency is taken as the centre of
+/// their signal, as VARA's is (they stand in for VARA on a gateway).
+pub const NAMED_HF: [&[u8]; 3] = [b"MERCURY", b"DATA2G", b"XARA"];
+
 /// The kind of modem a channel takes, from the list's `SupportedModes`
 /// text (e.g. `Packet 1200`, `ARDOP 2000`, `VARA FM WIDE`, `Pactor 3,4`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,6 +69,20 @@ impl Family {
         1 << (self as u32)
     }
 
+    /// The name of a family's modem, for a channel kept without one
+    /// (empty for [`Family::Other`]).
+    pub const fn name(self) -> &'static [u8] {
+        match self {
+            Family::Packet => b"PACKET",
+            Family::Pactor => b"PACTOR",
+            Family::Ardop => b"ARDOP",
+            Family::VaraHf | Family::VaraFm => b"VARA",
+            Family::RobustPacket => b"ROBUST",
+            Family::Winmor => b"WINMOR",
+            Family::Other => b"",
+        }
+    }
+
     pub const fn from_u8(v: u8) -> Family {
         match v {
             0 => Family::Packet,
@@ -58,7 +97,8 @@ impl Family {
     }
 }
 
-/// `flags`: the channel's service code is PUBLIC.
+/// `flags`: open to everybody: the channel's service codes have PUBLIC,
+/// or name only a modem (e.g. `MERCURY`), not a group.
 pub const FLAG_PUBLIC: u8 = 1;
 /// `flags`: the position is the centre of the channel's grid square (the
 /// gateway gave no latitude and longitude).
@@ -68,6 +108,9 @@ pub const FLAG_NO_POS: u8 = 4;
 /// `flags`: an FM channel of an HF modem (e.g. `ARDOP 2000 FM`): the
 /// listed frequency is the dial frequency.
 pub const FLAG_FM: u8 = 8;
+/// `flags`: a modem with a name but no [`Family`], whose listed frequency
+/// is the centre of its signal ([`NAMED_HF`]).
+pub const FLAG_CENTRE: u8 = 16;
 
 /// One gateway channel (a gateway with three frequencies is three).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,6 +136,9 @@ pub struct Channel {
     pub hours: [u8; 2],
     /// Maidenhead locator, NUL-padded.
     pub grid: [u8; 6],
+    /// The modem's name: the family's, or for [`Family::Other`] the one
+    /// the list gives.
+    pub modem: Modem,
 }
 
 impl Channel {
@@ -108,6 +154,7 @@ impl Channel {
         flags: 0,
         hours: [0xFF; 2],
         grid: [0; 6],
+        modem: [0; MODEM_LEN],
     };
 
     pub fn call(&self) -> &[u8] {
@@ -120,15 +167,21 @@ impl Channel {
         self.grid.get(..n).unwrap_or(&[])
     }
 
+    pub fn modem(&self) -> &[u8] {
+        let n = self.modem.iter().position(|&c| c == 0).unwrap_or(MODEM_LEN);
+        self.modem.get(..n).unwrap_or(&[])
+    }
+
     /// The frequency to set the radio's dial to: 1500 Hz below the listed
     /// centre for the HF sound-card modes and Pactor (USB, the tones
     /// centred at 1500 Hz), the listed frequency for packet, VARA FM and
     /// anything marked FM (the rule Pat uses).
     pub fn dial_hz(&self) -> u32 {
-        let shifted = matches!(
+        let shifted = (matches!(
             self.family,
             Family::Pactor | Family::Ardop | Family::VaraHf | Family::Winmor
-        ) && self.flags & FLAG_FM == 0;
+        ) || self.flags & FLAG_CENTRE != 0)
+            && self.flags & FLAG_FM == 0;
         if shifted {
             self.freq_hz.saturating_sub(1500)
         } else {
@@ -188,6 +241,20 @@ mod tests {
         c.family = Family::Ardop;
         c.flags = FLAG_FM;
         assert_eq!(c.dial_hz(), 7_101_500);
+    }
+
+    #[test]
+    fn modem_names() {
+        assert_eq!(&modem(b"Mercury"), b"MERCURY\0\0\0\0\0");
+        assert_eq!(&modem(b"Data2G 2400"), b"DATA2G\0\0\0\0\0\0");
+        assert_eq!(&modem(b"a-very-long-modem-name"), b"A-VERY-LONG-");
+        assert_eq!(modem(b"\x1b[2J"), [0; MODEM_LEN]);
+        assert_eq!(modem(b""), [0; MODEM_LEN]);
+        for v in 0..8u8 {
+            let f = Family::from_u8(v);
+            assert_eq!(f.name().is_empty(), f == Family::Other);
+            assert!(f.name().len() <= MODEM_LEN);
+        }
     }
 
     #[test]
