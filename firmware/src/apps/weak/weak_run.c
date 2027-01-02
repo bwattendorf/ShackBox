@@ -12,6 +12,9 @@
 #define MSK_SAMPLES (WEAK_MSK_SLOT_S * WEAK_RATE)
 #define JT9_FMIN    1000                /* the sync tone searched, Hz: 1778 Hz from here */
 #define JT9_FMAX    2778
+#define JT9_END_MS  53000               /* JT9's 49 s signal from second 1 is in: decoded from here, so that an answer
+                                           can go in the next minute (the receiver looks for starts to 5.8 s; one
+                                           more than 3 s late loses its end) */
 #define LATE_MS     1000                /* begun later than this: not decoded */
 
 #if WEAK_OWN_CODES
@@ -238,6 +241,11 @@ int weak_run_step(uint64_t utc_ms, uint32_t written)
         else
             weak_run_begin(s, (int32_t)(b - at) >= 0 ? into : (at - b) / per_16k);
         w.had_slot = 1;
+    }
+    if (w.mode == WEAK_JT9 && w.in_slot && into >= JT9_END_MS) {
+        rx_feed_pump(written);
+        if (weak_run_end() >= 0)        /* the rest of the minute is dropped */
+            r = 1;
     }
     rx_feed_pump(written);
     return r;

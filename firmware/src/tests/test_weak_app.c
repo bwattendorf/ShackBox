@@ -153,8 +153,12 @@ static void jt9(void)
     CHECK_EQ(weak_run_set_mode(WEAK_JT9), 0);
     CHECK_EQ(sbx_rxmode_owner(), SBX_RXMODE_JT9);
     weak_run_clear();
-    /* from 0.5 s before the minute to just past its end */
-    got = run((uint64_t)T0 * 1000u - 500u, -FS / 2, 61 * FS, 300.0);
+    /* from 0.5 s before the minute to its second 54: decoded by then, so
+       that an answer can go in the next minute; its end brings no more */
+    got = run((uint64_t)T0 * 1000u - 500u, -FS / 2, 54 * FS + FS / 2, 300.0);
+    CHECK_EQ(got, 1);
+    CHECK_EQ(weak_run_lines(l, 8), 1);
+    got += run((uint64_t)T0 * 1000u + 54000u, 54 * FS, 7 * FS, 300.0);
     CHECK_EQ(sbx_jt9_range(&lo, &hi), 0);
     n = weak_run_lines(l, 8);
     printf(WEAK_TEST_NAME ": JT9 %d slot(s) decoded, %d message(s)%s%s; range %d..%d Hz\n", got, n, n ? ": " : "",

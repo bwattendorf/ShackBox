@@ -22,7 +22,9 @@
  * (weak_run_end, which decodes: seconds on the radio); the 12 kHz audio
  * between goes to weak_run_audio. A slot begun late (the app started in
  * the middle of one) is not decoded: the next whole one is waited for.
- * Receive only: nothing here keys, or makes transmit audio.
+ * JT9's minute is decoded from its second 53 on (its signal is over by 50),
+ * so that the operator can answer in the next one.
+ * Nothing here keys, or makes transmit audio (jt9_tx.h does).
  * Pure: the app's task calls it (weak_app.c), the host test too
  * (tests/test_weak_app.c, on the library's PC build). */
 #ifndef WEAK_RUN_H
@@ -86,7 +88,7 @@ void weak_run_abort(void);
  * and the receive feed's 16 kHz samples written (rx_feed_written): the
  * feed pumped into the slot it belongs to (rx_feed.h, callback
  * weak_run_audio), a slot ended (decoded: weak_run_end) and the next begun
- * at each boundary. 1 when a slot was decoded, 0 */
+ * at each boundary (JT9's ended at its second 53). 1 when a slot was decoded, 0 */
 int weak_run_step(uint64_t utc_ms, uint32_t written);
 /* leave: JT9's work area let go */
 void weak_run_stop(void);
