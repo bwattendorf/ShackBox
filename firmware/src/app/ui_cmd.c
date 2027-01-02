@@ -29,6 +29,7 @@
 #include "ui_inject.h"
 #include "call_rx.h"
 #include "ids.h"
+#include "ids_make.h"
 #include "stn_card.h"
 #include "stn_ui.h"
 #include "qso_entry.h"
@@ -289,8 +290,9 @@ static int cmd_call(int argc, char **argv)
     return CMD_OK;
 }
 
-/* "ids [ID]": the ID database, or one ID looked up in it (commands run in
- * the remote task, the card's owner, so the lookup is done here and now) */
+/* "ids [ID|make|stop]": the ID database, or one ID looked up in it (commands
+ * run in the remote task, the card's owner, so the lookup is done here and
+ * now); "make" makes it from USER.CSV, as the hotspot page's MAKE (ids_make.h) */
 static int cmd_ids(int argc, char **argv)
 {
     struct ids_info in;
@@ -298,9 +300,23 @@ static int cmd_ids(int argc, char **argv)
     int ok, r;
 
     if (argc < 1) {
+        struct ids_make_status s;
+
         ids_report();
+        ids_make_get(&s);
+        if (s.state)
+            say("%s from %s: %s %d%%, %lu records, %lu lines passed over, %lu without a place, why %d\n", IDS_FILE, IDS_CSV,
+                s.state == IDM_BUSY ? "at" : s.state == IDM_DONE ? "made" : s.state == IDM_STOPPED ? "stopped" : "not made",
+                s.pct, (unsigned long)s.records, (unsigned long)s.skipped, (unsigned long)s.unplaced, s.why);
         cp_card_report();               /* CODEPLUG.BIN, which takes IDS.BIN's place when it has people */
         return CMD_OK;
+    }
+    if (same_text(argv[0], "make") || same_text(argv[0], "stop")) {
+        if (same_text(argv[0], "make"))
+            ids_make_start();
+        else
+            ids_make_stop();
+        return CMD_OK;                  /* "ids" says how far it is */
     }
     id = parse_number(argv[0], 10, &ok);
     if (!ok)
@@ -1183,7 +1199,7 @@ const struct remote_command ui_commands[] = {
     { "filter", "", 0, "the receive filter: FIL1..3's widths (* a FILTER popup preset), the shape, PBT, what the settings keep (radio_ui.c)", cmd_filter },
     { "rds", "[clear | pairs]", 0, "WFM's RDS: the station's PI, PTY, PS name, radio text, time; the decoder's state (modes/rds.c)", cmd_rds },
     { "wifi", "[on|off|scan|join SSID [PW]|console on|off|pass [PW]|powersave on|off|tci on|off]", 0, "Wi-Fi: its state; on or off, a scan, a network to join; the command line on TCP port 7050, its password; 802.11 power save; receive-only TCI on port 40001 (wifi/wifi.c)", cmd_wifi },
-    { "ids", "[ID]", 0, "the ID database, " IDS_FILE " and " CODEPLUG_FILE ", or an ID in IDS.BIN (ids.c, cp_card.c)", cmd_ids },
+    { "ids", "[ID|make|stop]", 0, "the ID database, " IDS_FILE " and " CODEPLUG_FILE ", or an ID in IDS.BIN; make it from " IDS_CSV " (ids.c, ids_make.c, cp_card.c)", cmd_ids },
     { "stn", "[CALL|ID|page]", 0, "one station from every source, each part with where it came from (stn_card.c); page: the station page on show", cmd_stn },
     { "qso", "[offer [CALL]|close|page]", 0, "the one-touch entry card (qso_entry.c): open it filled from the radio (offer), close it, or read it (page); saves a contact, keys nothing", cmd_qso },
     { "ft8", "[call CALL|grid GRID|unlock|lock|offset HZ]", 0,

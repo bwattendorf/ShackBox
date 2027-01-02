@@ -57,6 +57,7 @@
 #include "ft8_rx.h"
 #include "home.h"
 #include "ids.h"
+#include "ids_make.h"
 #include "stn_card.h"
 #include "dvdir_card.h"
 #include "hs_card.h"
@@ -200,6 +201,7 @@ static void fpga_started(int ours)
 static void card_poll(void)
 {
     settings_poll();
+    ids_make_poll();
     ids_poll();
     stn_card_poll();                    /* the station look-up every page asks (stn_card.h) */
     cp_card_poll();                     /* CODEPLUG.BIN, and MENU > DV > CODE PLUG's lists, as main.c */

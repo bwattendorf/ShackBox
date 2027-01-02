@@ -62,6 +62,7 @@
 #include "scan_ui.h"
 #include "call_rx.h"
 #include "ids.h"
+#include "ids_make.h"
 #include "heard_run.h"
 #include "lookup_net.h"
 #include "stn_card.h"
@@ -1008,6 +1009,7 @@ static void card_ready(void)
 static void card_poll(void)
 {
     log_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* the log to the card (log_card.h) */
+    ids_make_poll();                    /* DV GW > SETUP > LINKS > IDs: IDS.BIN from USER.CSV, when asked (ids_make.h) */
     ids_poll();
     stn_card_poll();                    /* the station look-up every page asks (stn_card.h) */
     lookup_net_poll();                  /* the station page's LOOK UP, when asked (lookup_net.h; OFF by default) */
