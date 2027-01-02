@@ -245,6 +245,7 @@ static void test_off_by_itself(void)
     set.dv_reply = DV_REPLY_OFF;                        /* the page's choice changed */
     run(100);
     CHECK_EQ(dv_reply_armed(), 0);
+    CHECK_EQ(dv_reply_off_why(), TXG_OK);               /* the operator's own OFF: not "locked" (#309) */
     CHECK_EQ(asks, 0);
 }
 

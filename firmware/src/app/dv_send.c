@@ -359,7 +359,7 @@ static void reply_poll(void)
     }
     settings_get(&s);
     if (s.dv_reply != DV_REPLY_ON || !s.my_call[0]) {
-        reply_off(TXG_LOCKED);
+        reply_off(TXG_OK);              /* the operator's own doing: nothing to explain (#309) */
         return;
     }
     seq = call_log_seq();
