@@ -362,6 +362,7 @@ static void start_frame(ysf_rx *r)
     }
     r->pos = YSF_SYNC_DIBITS;
     r->vd = false;
+    r->vfr = false;
     r->discard = false;
 }
 
@@ -411,7 +412,21 @@ static ysf_rx_event_t fich_in(ysf_rx *r)
     r->frames++;
     const ysf_fich_t *h = &r->fich;
     r->vd = (h->fi == YSF_FI_CC) && ((h->dt == YSF_DT_VD2) || (h->dt == YSF_DT_VD1));
+    r->vfr = (h->fi == YSF_FI_CC) && (h->dt == YSF_DT_VFR);
+    r->vfr_from = ((h->ft == 1) && (h->fn == 0)) ? 3 : 0;
     return YSF_RX_FICH;
+}
+
+// Voice FR (4.4 of Yaesu's document): the payload is 5 voice frames of 144 bits one after the other; in the sub header
+// the first 3 places are the call signs' second half (the ID numbers) and 72 reserved bits. The bits' order in a frame
+// is not in the document (it names DVSI's full-rate codec); taken as P25's. [not heard from a Yaesu radio yet]
+static ysf_rx_event_t vfr_in(ysf_rx *r, int j)
+{
+    if (j < r->vfr_from) {
+        return YSF_RX_NONE;
+    }
+    p25_imbe_deinterleave(r->dib + FICH_END + 72 * j, r->imbe);
+    return YSF_RX_VFR;
 }
 
 // voice segment j in (a V/D frame): decoded into voice[j] at once (not at the frame's end: 60 ms sooner for the first)
@@ -452,6 +467,9 @@ static ysf_rx_event_t frame_in(ysf_rx *r)
     if (r->vd) { // its last voice segment ends with the frame: decoded here, given with YSF_RX_FRAME
         voice_in(r, 4);
     }
+    if (r->vfr) {
+        vfr_in(r, 4);
+    }
     if ((h->fi == YSF_FI_HC) || (h->fi == YSF_FI_TC) || (h->dt == YSF_DT_DFR)) {
         r->dch_n = 2;
         for (int k = 0; k < 2; k++) {
@@ -483,6 +501,9 @@ ysf_rx_event_t ysf_rx_dibit(ysf_rx *r, uint8_t dibit)
         }
         if (r->vd && (r->pos >= VOICE_END(0)) && (((r->pos - VOICE_END(0)) % 72) == 0)) { // segments 0 .. 3
             return voice_in(r, (r->pos - VOICE_END(0)) / 72);
+        }
+        if (r->vfr && (r->pos >= VOICE_END(0)) && (((r->pos - VOICE_END(0)) % 72) == 0)) {
+            return vfr_in(r, (r->pos - VOICE_END(0)) / 72);
         }
         return YSF_RX_NONE;
     }

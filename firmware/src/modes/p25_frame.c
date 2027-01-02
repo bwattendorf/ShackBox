@@ -26,24 +26,6 @@ static const uint16_t LDU_WORDS[6] = {144, 236, 328, 420, 512, 604};
 #define LDU_LSD 696
 #define LDU_PAYLOAD 784
 
-/* DSD's IMBE interleave schedule: dibit j carries bit iX[j] of c_iW[j] (its high bit) and bit iZ[j] of c_iY[j] */
-static const uint8_t iW[72] = {0, 2, 4, 1, 3, 5, 0, 2, 4, 1, 3, 6, 0, 2, 4, 1, 3, 6, 0, 2, 4, 1, 3, 6,
-                               0, 2, 4, 1, 3, 6, 0, 2, 4, 1, 3, 6, 0, 2, 5, 1, 3, 6, 0, 2, 5, 1, 3, 6,
-                               0, 2, 5, 1, 3, 7, 0, 2, 5, 1, 3, 7, 0, 2, 5, 1, 4, 7, 0, 3, 5, 2, 4, 7};
-static const uint8_t iX[72] = {22, 20, 10, 20, 18, 0,  20, 18, 8,  18, 16, 13, 18, 16, 6,  16, 14, 11,
-                               16, 14, 4,  14, 12, 9,  14, 12, 2,  12, 10, 7,  12, 10, 0,  10, 8,  5,
-                               10, 8,  13, 8,  6,  3,  8,  6,  11, 6,  4,  1,  6,  4,  9,  4,  2,  6,
-                               4,  2,  7,  2,  0,  4,  2,  0,  5,  0,  13, 2,  0,  21, 3,  21, 11, 0};
-static const uint8_t iY[72] = {1, 3, 5, 0, 2, 4, 1, 3, 6, 0, 2, 4, 1, 3, 6, 0, 2, 4, 1, 3, 6, 0, 2, 4,
-                               1, 3, 6, 0, 2, 4, 1, 3, 6, 0, 2, 5, 1, 3, 6, 0, 2, 5, 1, 3, 6, 0, 2, 5,
-                               1, 3, 6, 0, 2, 5, 1, 3, 7, 0, 2, 5, 1, 4, 7, 0, 3, 5, 2, 4, 7, 1, 3, 5};
-static const uint8_t iZ[72] = {21, 19, 1,  21, 19, 9,  19, 17, 14, 19, 17, 7,  17, 15, 12, 17, 15, 5,
-                               15, 13, 10, 15, 13, 3,  13, 11, 8,  13, 11, 1,  11, 9,  6,  11, 9,  14,
-                               9,  7,  4,  9,  7,  12, 7,  5,  2,  7,  5,  10, 5,  3,  0,  5,  3,  8,
-                               3,  1,  5,  3,  1,  6,  1,  14, 3,  1,  22, 4,  22, 12, 1,  22, 20, 2};
-
-static const uint8_t CW_LEN[8] = {23, 23, 23, 23, 15, 15, 15, 7};
-
 /* ---- bits ---- */
 
 /* n dibits from d[off], MSB first */
@@ -95,40 +77,6 @@ static void bytes_to_sym(const uint8_t *in, int nsym, uint8_t *sym)
             v = (uint8_t)((v << 1) | ((in[b >> 3] >> (7 - (b & 7))) & 1));
         }
         sym[s] = v;
-    }
-}
-
-/* ---- IMBE frames ---- */
-
-static void imbe_deinterleave(const uint8_t *d, uint8_t out18[18])
-{
-    uint32_t c[8] = {0};
-    for (int j = 0; j < 72; j++) {
-        c[iW[j]] |= (uint32_t)((d[j] >> 1) & 1) << iX[j];
-        c[iY[j]] |= (uint32_t)(d[j] & 1) << iZ[j];
-    }
-    memset(out18, 0, 18);
-    int pos = 0;
-    for (int i = 0; i < 8; i++) {
-        for (int b = CW_LEN[i] - 1; b >= 0; b--, pos++) {
-            if ((c[i] >> b) & 1) {
-                out18[pos >> 3] |= (uint8_t)(0x80 >> (pos & 7));
-            }
-        }
-    }
-}
-
-static void imbe_interleave(const uint8_t in18[18], uint8_t *d)
-{
-    uint32_t c[8] = {0};
-    int pos = 0;
-    for (int i = 0; i < 8; i++) {
-        for (int b = CW_LEN[i] - 1; b >= 0; b--, pos++) {
-            c[i] |= (uint32_t)((in18[pos >> 3] >> (7 - (pos & 7))) & 1) << b;
-        }
-    }
-    for (int j = 0; j < 72; j++) {
-        d[j] = (uint8_t)((((c[iW[j]] >> iX[j]) & 1) << 1) | ((c[iY[j]] >> iZ[j]) & 1));
     }
 }
 
@@ -235,7 +183,7 @@ static void parse_ldu(p25_rx *rx)
     uint8_t sym[24], bytes[12], era[24];
     int ne = 0;
     for (int k = 0; k < 9; k++) {
-        imbe_deinterleave(p + LDU_IMBE[k], f->imbe[k]);
+        p25_imbe_deinterleave(p + LDU_IMBE[k], f->imbe[k]);
     }
     for (int t = 0; t < 24; t++) {
         uint32_t v;
@@ -356,7 +304,7 @@ int p25_rx_ldu_frames(const p25_rx *rx)
 
 void p25_rx_ldu_frame(const p25_rx *rx, int k, uint8_t out[18])
 {
-    imbe_deinterleave(rx->d + NID_DIBITS + LDU_IMBE[k], out);
+    p25_imbe_deinterleave(rx->d + NID_DIBITS + LDU_IMBE[k], out);
 }
 
 int p25_rx_dibit(p25_rx *rx, uint8_t dibit)
@@ -459,7 +407,7 @@ int p25_tx_ldu(uint8_t *out, uint16_t nac, int duid, const uint8_t imbe[9][18], 
     uint8_t *p = u + n;
     memset(p, 0, LDU_PAYLOAD);
     for (int k = 0; k < 9; k++) {
-        imbe_interleave(imbe[k], p + LDU_IMBE[k]);
+        p25_imbe_interleave(imbe[k], p + LDU_IMBE[k]);
     }
     int k = duid == P25_DUID_LDU1 ? 12 : 16;
     if (duid == P25_DUID_LDU1) {

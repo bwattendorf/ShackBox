@@ -6,6 +6,7 @@
 
 struct ysf_stats {
     uint32_t syncs, lost, fichs, fich_bad, voice, voice_bad, calls;
+    uint32_t vfr, vfr_err;              /* Voice FR: voice frames played, the bits their codes put right */
     uint32_t last_fich;                 /* dt << 8 | fi << 4 | the sync's wrong dibits */
     uint32_t tx_starts, tx_frames, underruns;
     int tx_peak;

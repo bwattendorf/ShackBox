@@ -41,4 +41,9 @@ int p25_rs_decode(uint8_t *sym, int n, int k);
    with them while 2 e + ne <= n - k; returns the errors and erasures put right (as located), -1 if uncorrectable. */
 int p25_rs_decode_erasures(uint8_t *sym, int n, int k, const uint8_t *era, int ne);
 
+/* An IMBE voice frame on the air (72 dibits, interleaved) from and to the vocoder's 18 bytes (c0..c7, vocoder/imbe.h):
+   P25's, and YSF's Voice FR mode */
+void p25_imbe_deinterleave(const uint8_t *d, uint8_t out18[18]);
+void p25_imbe_interleave(const uint8_t in18[18], uint8_t *d);
+
 #endif

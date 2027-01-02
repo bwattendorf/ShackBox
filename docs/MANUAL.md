@@ -4831,6 +4831,12 @@ there either: the radio cannot tell that it is one.
 Status: receive: from Open705, **PC-tested, radio check pending**
 on ShackBox; transmit: **Transmit: bench only**.
 
+**YSF** receives Yaesu's V/D modes (the usual "DN") and Voice FR ("VW", the
+wide one), and sends V/D mode 2. Voice FR was made from Yaesu's published
+document and is **PC-tested, radio check pending**: it has not been heard from
+a Yaesu radio yet. The hotspot relays the V/D modes only. YSF needs no ID
+number, only your call sign.
+
 The hotspot (MENU > DV > DV GW) links D-STAR, DMR, YSF and M17 networks; its
 RF transmit to a handheld is off until you turn it on (see [DV GW](#dv-gw-hotspot)). P25
 reflectors have sound but take no call from here yet; NXDN reflectors show

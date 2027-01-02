@@ -1083,6 +1083,9 @@ export TEST_SRC_scanner_found := $(TEST_SRC_dv_area) app/scanner_found.c app/sca
 # test_dv_look: a scan on digital voice channels, by the decoder (app/dv_look.c, #295), the modes as for test_scanner_found
 TESTS += dv_look
 export TEST_SRC_dv_look := $(TEST_SRC_scanner_found) app/dv_look.c
+# test_ysf_fr: YSF's Voice FR through the modulator and dv_ysf's receiver (ysf_core.c in the test)
+TESTS += ysf_fr
+export TEST_SRC_ysf_fr := $(filter-out modes/ysf_core.c,$(TEST_SRC_dv_area))
 # test_dstar_late: D-STAR late entry when voice bits look like a header's frame sync (modes/dstar_core.c)
 export TEST_SRC_dstar_late := modes/dstar_core.c modes/crc.c
 TESTS += dstar_late

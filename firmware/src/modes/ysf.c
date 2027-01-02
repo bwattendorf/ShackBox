@@ -10,8 +10,8 @@
  *   - a call starts with a header (HC), or late, with a V/D frame whose
  *     FICH decoded;
  *   - the voice of V/D mode 1 and 2 frames is played (5 AMBE+2 frames
- *     each), a frame too damaged as silence; the full-rate voice (VW,
- *     IMBE) is not played, as in OpenDMR;
+ *     each), a frame too damaged as silence; Voice FR's full-rate voice
+ *     (VW) goes to the vocoder's IMBE (codec 3), as P25's;
  *   - it is over with a terminator (TC), or with no frame for
  *     CALL_TIMEOUT.
  *
@@ -34,6 +34,7 @@
 #include "dv_filter.h"
 #include "txmod.h"
 #include "ambe.h"
+#include "imbe.h"
 #include "settings.h"
 #include "dv_area.h"
 #include "dv_tx.h"
@@ -133,11 +134,27 @@ static void voice(int j)
     ysf_stats.voice++;
 }
 
+/* a Voice FR voice frame: as it is, the vocoder bridges a damaged one */
+static void voice_fr(void)
+{
+    uint8_t u[88];
+    imbe_errors e;
+
+    if (!taken)
+        return;
+    last_frame = now;
+    imbe_decode_frame(yrx.imbe, u, &e);     /* only for the count: a wrong bit order would show there */
+    ysf_stats.vfr_err += (uint32_t)e.etotal;
+    ysf_stats.vfr++;
+    if (dv_voice)
+        dv_voice(3, yrx.imbe, 18);
+}
+
 /* a frame's FICH in: the call begins or ends now, not at the frame's end */
 static void on_fich(void)
 {
     const ysf_fich_t *f = &yrx.fich;
-    int vd = f->dt == YSF_DT_VD1 || f->dt == YSF_DT_VD2;
+    int vd = f->dt == YSF_DT_VD1 || f->dt == YSF_DT_VD2 || f->dt == YSF_DT_VFR;
 
     taken = 0;
     ysf_stats.fichs++;
@@ -160,7 +177,7 @@ static void on_fich(void)
     if (!active && !yrx.fich_ok)        /* late entry only on a FICH that decoded */
         return;
     call_begin();
-    taken = vd;                         /* VW (IMBE) and data: not played */
+    taken = vd;                         /* data: not played */
 }
 
 static void on_dibit(void *ctx, int d)
@@ -177,9 +194,14 @@ static void on_dibit(void *ctx, int d)
     case YSF_RX_VOICE:
         voice(yrx.voice_j);
         break;
+    case YSF_RX_VFR:
+        voice_fr();
+        break;
     case YSF_RX_FRAME:
         if (yrx.voices == 5)            /* the last voice segment: in with the end */
             voice(4);
+        if (yrx.vfr)
+            voice_fr();
         call_signs();
         break;
     default:

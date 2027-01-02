@@ -53,8 +53,9 @@ typedef enum {
     YSF_RX_NONE,
     YSF_RX_FICH,  // a frame's FICH in (decoded: fich_ok, or guessed within a call): fich, sync_wrong
     YSF_RX_VOICE, // a V/D frame's voice segment voice_j in: voice[voice_j], voice_err[voice_j]
+    YSF_RX_VFR,   // a Voice FR frame's voice frame in (not its last): imbe
     YSF_RX_FRAME, // the frame's end: its data channel(s) below (dch_n); a V/D frame's last voice segment (voice_j 4,
-                  // voices 5) in with it
+                  // voices 5) in with it; a Voice FR frame's last one too (vfr)
     YSF_RX_LOST,  // the frames' sync lost (frames in a row without sync and FICH)
 } ysf_rx_event_t;
 
@@ -77,6 +78,9 @@ typedef struct {
     uint8_t dch[2][20];  // V/D mode 2: 10 bytes, the others 20
     uint8_t voices;      // AMBE+2 frames of the frame decoded so far (V/D 1 and 2: 5 at its end), else 0
     uint8_t voice_j;     // the voice segment just decoded (YSF_RX_VOICE)
+    bool vfr;            // the frame being read is Voice FR: 5 full-rate voice frames, 72 dibits each, no data channel
+    uint8_t vfr_from;    // its first voice frame: 3 in the sub header (FT 1, FN 0: call signs before), else 0
+    uint8_t imbe[18];    // the voice frame just in, for the vocoder's IMBE (c0..c7)
     uint8_t voice[5][9]; // as DMR's 72-bit frames (the vocoder's input)
     uint8_t voice_err[5]; // V/D 2: triplets not unanimous (of 27); V/D 1: Golay corrections
     // counters

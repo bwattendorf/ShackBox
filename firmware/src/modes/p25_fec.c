@@ -348,3 +348,55 @@ int p25_rs_decode(uint8_t *sym, int n, int k)
 {
     return p25_rs_decode_erasures(sym, n, k, NULL, 0);
 }
+
+/* ---- IMBE frames on the air ---- */
+
+/* DSD's IMBE interleave schedule: dibit j carries bit iX[j] of c_iW[j] (its high bit) and bit iZ[j] of c_iY[j] */
+static const uint8_t iW[72] = {0, 2, 4, 1, 3, 5, 0, 2, 4, 1, 3, 6, 0, 2, 4, 1, 3, 6, 0, 2, 4, 1, 3, 6,
+                               0, 2, 4, 1, 3, 6, 0, 2, 4, 1, 3, 6, 0, 2, 5, 1, 3, 6, 0, 2, 5, 1, 3, 6,
+                               0, 2, 5, 1, 3, 7, 0, 2, 5, 1, 3, 7, 0, 2, 5, 1, 4, 7, 0, 3, 5, 2, 4, 7};
+static const uint8_t iX[72] = {22, 20, 10, 20, 18, 0,  20, 18, 8,  18, 16, 13, 18, 16, 6,  16, 14, 11,
+                               16, 14, 4,  14, 12, 9,  14, 12, 2,  12, 10, 7,  12, 10, 0,  10, 8,  5,
+                               10, 8,  13, 8,  6,  3,  8,  6,  11, 6,  4,  1,  6,  4,  9,  4,  2,  6,
+                               4,  2,  7,  2,  0,  4,  2,  0,  5,  0,  13, 2,  0,  21, 3,  21, 11, 0};
+static const uint8_t iY[72] = {1, 3, 5, 0, 2, 4, 1, 3, 6, 0, 2, 4, 1, 3, 6, 0, 2, 4, 1, 3, 6, 0, 2, 4,
+                               1, 3, 6, 0, 2, 4, 1, 3, 6, 0, 2, 5, 1, 3, 6, 0, 2, 5, 1, 3, 6, 0, 2, 5,
+                               1, 3, 6, 0, 2, 5, 1, 3, 7, 0, 2, 5, 1, 4, 7, 0, 3, 5, 2, 4, 7, 1, 3, 5};
+static const uint8_t iZ[72] = {21, 19, 1,  21, 19, 9,  19, 17, 14, 19, 17, 7,  17, 15, 12, 17, 15, 5,
+                               15, 13, 10, 15, 13, 3,  13, 11, 8,  13, 11, 1,  11, 9,  6,  11, 9,  14,
+                               9,  7,  4,  9,  7,  12, 7,  5,  2,  7,  5,  10, 5,  3,  0,  5,  3,  8,
+                               3,  1,  5,  3,  1,  6,  1,  14, 3,  1,  22, 4,  22, 12, 1,  22, 20, 2};
+
+static const uint8_t CW_LEN[8] = {23, 23, 23, 23, 15, 15, 15, 7};
+
+void p25_imbe_deinterleave(const uint8_t *d, uint8_t out18[18])
+{
+    uint32_t c[8] = {0};
+    for (int j = 0; j < 72; j++) {
+        c[iW[j]] |= (uint32_t)((d[j] >> 1) & 1) << iX[j];
+        c[iY[j]] |= (uint32_t)(d[j] & 1) << iZ[j];
+    }
+    memset(out18, 0, 18);
+    int pos = 0;
+    for (int i = 0; i < 8; i++) {
+        for (int b = CW_LEN[i] - 1; b >= 0; b--, pos++) {
+            if ((c[i] >> b) & 1) {
+                out18[pos >> 3] |= (uint8_t)(0x80 >> (pos & 7));
+            }
+        }
+    }
+}
+
+void p25_imbe_interleave(const uint8_t in18[18], uint8_t *d)
+{
+    uint32_t c[8] = {0};
+    int pos = 0;
+    for (int i = 0; i < 8; i++) {
+        for (int b = CW_LEN[i] - 1; b >= 0; b--, pos++) {
+            c[i] |= (uint32_t)((in18[pos >> 3] >> (7 - (pos & 7))) & 1) << b;
+        }
+    }
+    for (int j = 0; j < 72; j++) {
+        d[j] = (uint8_t)((((c[iW[j]] >> iX[j]) & 1) << 1) | ((c[iY[j]] >> iZ[j]) & 1));
+    }
+}

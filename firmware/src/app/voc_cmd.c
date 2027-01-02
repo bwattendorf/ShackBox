@@ -961,11 +961,12 @@ static int cmd_link(int argc, char **argv)
         (unsigned long)p25_stats.ldus, (unsigned long)p25_stats.lc_bad, (unsigned long)p25_stats.voice,
         (unsigned long)p25_stats.calls, (unsigned long)p25_stats.last_nac, (unsigned long)p25_stats.tx_starts,
         (unsigned long)p25_stats.tx_ldus, (unsigned long)p25_stats.underruns, p25_stats.tx_peak);
-    say("YSF: syncs %lu, lost %lu, FICHs %lu (%lu bad, last %03lx), voice %lu (%lu bad), calls %lu; "
-        "tx %lu starts, %lu frames, %lu underruns, audio peak %d\n",
+    say("YSF: syncs %lu, lost %lu, FICHs %lu (%lu bad, last %03lx), voice %lu (%lu bad), "
+        "Voice FR %lu (%lu bits corrected), calls %lu; tx %lu starts, %lu frames, %lu underruns, audio peak %d\n",
         (unsigned long)ysf_stats.syncs, (unsigned long)ysf_stats.lost, (unsigned long)ysf_stats.fichs,
         (unsigned long)ysf_stats.fich_bad, (unsigned long)ysf_stats.last_fich, (unsigned long)ysf_stats.voice,
-        (unsigned long)ysf_stats.voice_bad, (unsigned long)ysf_stats.calls, (unsigned long)ysf_stats.tx_starts,
+        (unsigned long)ysf_stats.voice_bad, (unsigned long)ysf_stats.vfr, (unsigned long)ysf_stats.vfr_err,
+        (unsigned long)ysf_stats.calls, (unsigned long)ysf_stats.tx_starts,
         (unsigned long)ysf_stats.tx_frames, (unsigned long)ysf_stats.underruns, ysf_stats.tx_peak);
     say("NXDN: frames %lu (LICH bad %lu), SACCHs %lu, FACCH1s %lu, voice %lu, calls %lu, lost %lu, hunts %lu; "
         "tx %lu starts, %lu frames, %lu underruns, audio peak %d\n",
