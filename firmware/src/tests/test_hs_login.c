@@ -4,6 +4,7 @@
  * is; the password goes out only as its digest and is wiped at the end. */
 #include "host.h"
 #include "rtos.h"
+#include "lib.h"
 static void *my_malloc(size_t n);
 static void my_free(void *p);
 #define pvPortMalloc my_malloc

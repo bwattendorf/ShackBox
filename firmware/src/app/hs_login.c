@@ -1,5 +1,4 @@
 /* TEST of a DMR master's password: see hs_login.h */
-#include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
 #include "hbp.h"
