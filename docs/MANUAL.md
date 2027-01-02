@@ -986,6 +986,19 @@ when you touch it:
 
 **Keep a card reader at hand**, in case a card fails during an update.
 
+**"No manifest: this network does not reach shackbox.app".** The name was
+found, but the address did not take the connection. CHECK tries the four
+addresses of shackbox.app, one after the other, before it says so, which can
+take a minute or so. The line ends with the Wi-Fi module's number (-111:
+refused) and the last address tried.
+
+- An address that starts with 185.199: something on the way blocks it (a
+  filter in the router, or the Internet provider). Join a phone's hotspot and
+  touch CHECK again. If that works, it is the first network.
+- Any other address (192.168..., 10...): your network gives a wrong address
+  for shackbox.app. Look for an ad blocker or a filter in the router, or for a
+  sign-in page (hotels), which the radio cannot open.
+
 **BETA BUILDS** (OFF as delivered) is for people who like to test. Turned
 ON, after a message you agree to, CHECK offers our beta builds: test
 versions made between releases, more often and less tested, so something may
@@ -1753,9 +1766,11 @@ what the radio runs on beside the PC's clock and changes nothing; so does
   FT8's slot bar (where it says *GPS*), on WSPR's and Scout's line and on
   POTA's clock; *PC time, 12 min old* in JS8, in SAT and here.
 - The GPS's time is used as soon as there is one.
-- The time is lost when the radio is switched off or restarted, and when
-  a card app starts or ends. JS8 and SAT are card apps: give it while the
-  app is running.
+- It goes along into a card app (JS8 and SAT are card apps) and back, with
+  its age: the 2 hours count from when the PC gave it. It is lost when the
+  radio is switched off or restarted. Kept over card apps: **PC-tested,
+  radio check pending**. An app file from an older release does not take it:
+  copy the apps of the same release.
 - Over the USB cable only: not over Wi-Fi, and not from the network
   console.
 - The clock and the logbook use it for up to 12 hours; a contact logged on
@@ -3047,7 +3062,7 @@ JS8.BIN is built with the firmware (`build/apps/JS8.BIN`); copy it to
 `\IC-705\APPS` on the card.
 
 In JS8.BIN: put the radio in USB. Slots follow the GPS's UTC time, or a
-PC's given while JS8.BIN is running ([SET > Time Set](#set--time-set)); none
+PC's ([SET > Time Set](#set--time-set)); none
 without one. Each slot's frames are listed, newest at the bottom: the
 time, SNR, audio Hz and the text; a message's last frame shows the whole
 message. The top line shows the speed, the band searched and the TX
@@ -3984,7 +3999,7 @@ cannot transmit on a satellite's downlink by mistake.
 It needs `\IC-705\SAT\TLE.TXT` (element sets from AMSAT or CelesTrak,
 refreshed weekly) and, optionally, `SATS.TXT` (which satellites, and
 their downlinks); see [The SAT files](#the-sat-files). It uses the GPS's
-time (or a PC's, given while SAT.BIN is running: [SET > Time Set](#set--time-set))
+time (or a PC's: [SET > Time Set](#set--time-set))
 and position (or SET > My Station's grid); the position is never
 logged. UPLINK status: **PC-tested, locked**. The rest: **Tested on the radio**
 (the pass list and Doppler from real elements; no real pass heard yet,
