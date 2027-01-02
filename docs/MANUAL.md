@@ -3097,7 +3097,9 @@ DIGITAL > RTTY: an RTTY decoder (the radio in RTTY, USB or LSB). **SHIFT**,
 space), **CLEAR**. **TX** opens a line to send (A-Z, 0-9 and a few signs,
 63 at most; OK sends it): HF only, USB or LSB, with the page's mark, shift,
 baud and REV. A card app (`RTTY.BIN`), from `\IC-705\APPS`. Status: receive **Tested on the radio** (the page; earlier
-build). RTTY transmit: **Transmit: bench only**.
+build). Sending: measured into a dummy load at 1 % (30 December 2026), not
+yet checked on the air; 30 lines an hour at most. On a busy band narrow the
+receive filter to the station you want.
 
 #### PSK
 
@@ -4602,7 +4604,7 @@ otherwise. **Every transmit feature is open once Transmit is ON, and has not bee
 | WEATHER | forecast, alerts and space weather over Wi-Fi | Receive / Wi-Fi only |
 | WL GW | Winlink gateway list, nearest first | Receive / Wi-Fi only |
 | MORSE | Morse trainer and games (speaker sidetone) | Never keys the radio |
-| RTTY | RTTY decoder, with a send line | Receive; **transmit bench only** |
+| RTTY | RTTY decoder, with a send line | Receive; sending measured into a dummy load only |
 | HELL | Feld Hell and FM Hell receive | Receive; **transmit bench only** |
 | SSTV | SSTV picture receive (Martin, Scottie, Robot, PD) | Receive; **transmit bench only** |
 | OLIVIA | Olivia keyboard-mode receive | Receive; **transmit bench only** |
