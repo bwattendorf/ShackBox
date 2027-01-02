@@ -159,14 +159,17 @@ int js8_inbox_pending(char *buf, int cap)
 
 /* The note whose delivery is @text, marked sent. Looked for by its text:
  * a note removed, or the oldest pushed out by a new one, moves the others'
- * numbers, and the number kept in the queue marked another note. */
+ * numbers, and the number kept in the queue marked another note. Two
+ * stations may have left the same words: one not marked yet. */
 static void mark_text(const char *text)
 {
+    struct sbx_js8_note note;
     char line[PEND_LEN];
     int n = js8_inbox_count();
 
     for (int i = 0; i < n; i++)
-        if (sbx_js8_inbox_deliver(mem, i, line, sizeof line) > 0 && !strcmp(line, text)) {
+        if (!sbx_js8_inbox_get(mem, i, &note) && !(note.flags & 1) &&
+            sbx_js8_inbox_deliver(mem, i, line, sizeof line) > 0 && !strcmp(line, text)) {
             sbx_js8_inbox_mark(mem, i);
             dirty = 1;
             return;

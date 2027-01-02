@@ -118,6 +118,27 @@ static void sent_after_a_removal_marks_the_right_note(void)
     CHECK_EQ(n.flags & 1, 0);
 }
 
+/* the same words left by two stations: two notes, one text to send. Each
+ * sending marks one of them, never the one marked before again */
+static void the_same_words_twice_marks_both(void)
+{
+    struct sbx_js8_note n;
+
+    CHECK_EQ(js8_inbox_init(), 0);
+    js8_inbox_feed("Q2BBB", "Q1AAA: Q2BBB MSG TO: Q3CCC HELLO", 1);
+    js8_inbox_feed("Q2BBB", "Q4DDD: Q2BBB MSG TO: Q3CCC HELLO", 2);
+    js8_inbox_feed("Q2BBB", "Q3CCC: Q2BBB QUERY MSGS?", 3);
+    CHECK_EQ(js8_inbox_pending_count(), 2);
+    js8_inbox_pending_done();
+    CHECK_EQ(js8_inbox_note(1, &n), 0);
+    CHECK_EQ(n.flags & 1, 0);
+    js8_inbox_pending_done();
+    for (int i = 0; i < 2; i++) {
+        CHECK_EQ(js8_inbox_note(i, &n), 0);
+        CHECK_EQ(n.flags & 1, 1);
+    }
+}
+
 static void the_pages_view(void)
 {
     static struct js8_box b;
@@ -180,6 +201,7 @@ int main(void)
     relay_is_off_by_default();
     a_query_queues_the_stations_deliveries();
     sent_after_a_removal_marks_the_right_note();
+    the_same_words_twice_marks_both();
     the_pages_view();
     return check_done("test_js8_inbox");
 }
