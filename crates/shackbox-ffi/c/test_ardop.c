@@ -1,6 +1,6 @@
 /* Host check of the ARDOP C interface the way the ShackBox firmware would
  * call it: place a call and take the ConReq audio; with nobody answering
- * the call fails after five tries. Then be the called station, hear that
+ * the call fails after ten tries. Then be the called station, hear that
  * ConReq and answer it with a ConAck.
  *   make -C crates/shackbox-ffi/c test   (needs Open705's src/modes/modes.h) */
 #include <stdio.h>
@@ -36,7 +36,7 @@ int main(void)
     /* Nobody answers: count the ConReqs until the call fails. */
     int sent = 0, ev = 0;
     int16_t silence[240] = {0};
-    for (uint32_t t = 0; t < 30000 && ev == 0; t += 20) {
+    for (uint32_t t = 0; t < 60000 && ev == 0; t += 20) {
         int n = send_frame(t, sent == 0 ? conreq : NULL, (int)(sizeof conreq / sizeof conreq[0]));
         if (n) {
             if (sent == 0) conreq_len = n;
@@ -46,7 +46,7 @@ int main(void)
         sbx_ardop_rx_push(silence, 240, t);
         ev = sbx_ardop_event();
     }
-    if (sent != 5 || ev != SBX_ARDOP_EV_CONNECT_FAILED || conreq_len < 12000) {
+    if (sent != 10 || ev != SBX_ARDOP_EV_CONNECT_FAILED || conreq_len < 12000) {
         printf("FAIL: %d ConReqs, event %d, %d samples\n", sent, ev, conreq_len);
         return 5;
     }
@@ -72,6 +72,6 @@ int main(void)
         return 7;
     }
     sbx_ardop_abort();
-    printf("PASS ardop: 5 ConReqs then failed; ConReq from %s heard (quality %d), ConAck %d samples\n", who, q, ack);
+    printf("PASS ardop: 10 ConReqs then failed; ConReq from %s heard (quality %d), ConAck %d samples\n", who, q, ack);
     return 0;
 }

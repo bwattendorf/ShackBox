@@ -1213,6 +1213,7 @@ int sbx_ardop_remote(char *out, int max)
     return 0;
 }
 int sbx_ardop_bandwidth(void) { return 500; }
+int sbx_ardop_speed(void) { return 0; }
 int sbx_ardop_mode(void) { return 0; }
 void sbx_ardop_rx_push(const int16_t *x, int n, uint32_t now_ms) {}
 int sbx_ardop_rx_frames(void) { return 0; }

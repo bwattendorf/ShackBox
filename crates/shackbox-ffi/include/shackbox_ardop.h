@@ -66,6 +66,7 @@ int  sbx_ardop_event(void);                      /* next SBX_ARDOP_EV_*, 0 if no
 int  sbx_ardop_remote(char *out, int max);       /* other station's call; length */
 int  sbx_ardop_bandwidth(void);                  /* Hz */
 int  sbx_ardop_mode(void);                       /* ARDOP data frame type in use */
+int  sbx_ardop_speed(void);                      /* bits a second on the air of the data frames in use, 0 none */
 
 void sbx_ardop_rx_push(const int16_t *x, int n, uint32_t now_ms); /* 12 kHz audio */
 int  sbx_ardop_rx_frames(void);                  /* frames heard since init */

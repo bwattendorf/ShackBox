@@ -15,6 +15,11 @@ use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, CStr};
 use core::mem::MaybeUninit;
 
+/// Calls before giving up, about 40 s of them: a gateway that scans
+/// several channels is not on ours for the first ones (ardopcf's own
+/// default of 5 is over in 19 s).
+const CONREQ_REPEATS: u8 = 10;
+
 struct Session {
     /// Set up by `sbx_ardop_init` (when `arq_set`); left uninitialised
     /// before so the static is all zero.
@@ -32,6 +37,8 @@ struct Session {
     last_snr: i8,
     last_offset_dhz: i16,
     last_type: u8,
+    /// The last data frame heard in this session, 0 none.
+    last_data: u8,
     /// 0: the default.
     leader_ms: u16,
 }
@@ -64,6 +71,7 @@ static S: Global = Global(UnsafeCell::new(Session {
     last_snr: 0,
     last_offset_dhz: 0,
     last_type: 0,
+    last_data: 0,
     leader_ms: 0,
 }));
 
@@ -128,13 +136,15 @@ pub unsafe extern "C" fn sbx_ardop_init(
         return -1;
     };
     let g = s();
-    g.arq.write(Arq::new(Config::new(
+    let mut cfg = Config::new(
         call,
         BandwidthSetting {
             bandwidth: bw,
             forced: forced != 0,
         },
-    )));
+    );
+    cfg.conreq_repeats = CONREQ_REPEATS;
+    g.arq.write(Arq::new(cfg));
     g.arq_set = true;
     g.demod.reset();
     g.demod.reset_memory();
@@ -142,6 +152,7 @@ pub unsafe extern "C" fn sbx_ardop_init(
     modem().abort();
     g.transmitting = false;
     g.frames = 0;
+    g.last_data = 0;
     0
 }
 
@@ -317,6 +328,26 @@ pub extern "C" fn sbx_ardop_bandwidth() -> c_int {
     arq().map_or(0, |a| a.bandwidth().hz() as c_int)
 }
 
+/// Bits a second on the air of the data frames in use, every carrier
+/// together and before error correction: ours while we send, the last one
+/// heard while we receive. 0 when there is none yet.
+#[no_mangle]
+pub extern "C" fn sbx_ardop_speed() -> c_int {
+    let heard = s().last_data;
+    let Some(a) = arq() else { return 0 };
+    let t = match a.state() {
+        State::Iss | State::Idle => a.mode(),
+        State::Irs | State::IrsToIss => heard,
+        _ => 0,
+    };
+    if !ardop::frames::is_data(t) {
+        return 0;
+    }
+    ardop::frames::info(t).map_or(0, |i| {
+        i.carriers as c_int * i.baud as c_int * i.modulation.bits() as c_int
+    })
+}
+
 /// Data frame type being sent (ARDOP code; 0 before connecting).
 #[no_mangle]
 pub extern "C" fn sbx_ardop_mode() -> c_int {
@@ -348,6 +379,7 @@ pub unsafe extern "C" fn sbx_ardop_rx_push(x: *const i16, n: c_int, now_ms: u32)
         last_snr,
         last_offset_dhz,
         last_type,
+        last_data,
         ..
     } = g;
     if !*arq_set {
@@ -361,6 +393,9 @@ pub unsafe extern "C" fn sbx_ardop_rx_push(x: *const i16, n: c_int, now_ms: u32)
         *last_snr = f.snr_db;
         *last_offset_dhz = f.offset_dhz;
         *last_type = f.frame_type;
+        if ardop::frames::is_data(f.frame_type) {
+            *last_data = f.frame_type;
+        }
         a.on_frame(f, now);
     });
     let ids = a.sessions();
@@ -524,5 +559,23 @@ mod tests {
         assert_eq!(sbx_ardop_tx_poll(21_000), 0);
         sbx_ardop_abort();
         assert_eq!(sbx_ardop_state(), 0);
+        // a call nobody answers: long enough for a scanning gateway
+        let (mut t, mut calls) = (100_000u32, 0);
+        unsafe {
+            assert_eq!(sbx_ardop_init(c"W1BAW".as_ptr(), 500, 0), 0);
+            assert_eq!(sbx_ardop_connect(c"N0CALL-10".as_ptr(), t), 0);
+        }
+        let t0 = t;
+        while sbx_ardop_state() != 0 && t - t0 < 120_000 {
+            if sbx_ardop_tx_poll(t) == 1 {
+                calls += 1;
+                t += sbx_ardop_tx_samples() as u32 / 12;
+                sbx_ardop_tx_done(t);
+            }
+            t += 10;
+        }
+        assert_eq!(calls, 10);
+        assert!((30_000..60_000).contains(&(t - t0)), "{} ms", t - t0);
+        assert_eq!(sbx_ardop_event(), 2);
     }
 }
