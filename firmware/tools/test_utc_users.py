@@ -38,13 +38,14 @@ ALLOWED = {
 
 # must not take it: (file, what it asks instead)
 GPS_ONLY = [
-    ("app/ft8_rx.c", r"\bgps\.time_ok\b"),
+    ("rtos/ontime.c", r"\bstruct gps_state \*v = &gps;"),           # the one rule: the GPS, else a fresh PC's, never the chip
+    ("app/ft8_rx.c", r"\bontime_day_ms\("),
     ("app/ft8_tx.c", r"\bft8_rx_utc_ms\("),
     ("app/wspr_tx.c", r"\bft8_rx_utc_ms\("),
-    ("apps/js8/js8_app.c", r"\bgps\.time_ok\b"),
+    ("apps/js8/js8_app.c", r"\bontime_day_ms\("),
     ("app/js8_tx.c", r"\bjs8_utc_ms\("),
     ("app/upd_run.c", r"\btimeset_ok\(&gps"),
-    ("apps/sat/sat_trk.c", r"\btimeset_ok\(&gps"),
+    ("apps/sat/sat_trk.c", r"\bontime_unix_ms\("),
     ("app/pskrep_run.c", r"\btimeset_unix\(&gps"),
     ("app/fd_ui.c", r"\btimeset_unix\(&gps"),
     ("app/macro_ui.c", r"\btimeset_unix\(&gps"),

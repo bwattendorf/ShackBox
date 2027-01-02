@@ -257,7 +257,7 @@ void ontime_poll(void)
 }
 
 /* No PC's time from before this firmware was built is taken (a day less):
- * its __DATE__, "Jan  1 2027" (as utc_clock.c's not_before) */
+ * its __DATE__, "Jan  1 2027" (as the clock chip's own rule does) */
 static int64_t oldest_ms(void)
 {
 #ifdef ONTIME_FLOOR

@@ -35,6 +35,7 @@ EXTRA = ["app/js8_dict.c", "app/js8_dict.h", "app/js8_rx.c", "app/js8_rx.h", "ap
 ALLOWED = {
     "input.h", "keys.h", "dials.h",     # the kit's input events and their names
     "gps.h",                            # the position and the time, as data
+    "ontime.h",                         # UTC for what must be on time, as data (the GPS's, or a PC's)
     "settings.h",                       # read (settings_get); a write is refused below
     "tx_guard.h",                       # the transmit gate, asked and never set
     "FreeRTOSConfig.h", "errors.h", "heap_room.h",
