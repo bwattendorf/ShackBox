@@ -46,6 +46,7 @@ GPS_ONLY = [
     ("app/wspr_tx.c", r"\bft8_rx_utc_ms\("),
     ("apps/js8/js8_app.c", r"\bontime_day_ms\("),
     ("app/js8_tx.c", r"\bjs8_utc_ms\("),
+    ("apps/weak/jt9_tx.c", r"\bontime_day_ms\("),
     ("app/upd_run.c", r"\btimeset_ok\(&gps"),
     ("apps/sat/sat_trk.c", r"\bontime_unix_ms\("),
     ("app/pskrep_run.c", r"\btimeset_unix\(&gps"),

@@ -81,6 +81,10 @@ USERS = [
     ("JS8", "apps/js8/js8_app.c", "int32_t js8_utc_ms(void)", "ontime_day_ms()",
      ["app/js8_*.c", "apps/js8/*.c"], {},
      [("app/js8_ui.c", ["ontime_get(", "ONTIME_PC", "pc_old"])]),
+    # JT9.BIN's minutes to send in, as JS8's (what it receives may run on the hand-over's time, rx_clock.h)
+    ("JT9", "apps/weak/jt9_tx.c", "static int32_t utc_now(void)", "ontime_day_ms()",
+     ["apps/weak/*.c"], {},
+     [("apps/weak/weak_app.c", ["ontime_get(", "ONTIME_PC", "RX_T_PC_OLD"])]),
     ("the satellites", "apps/sat/sat_trk.c", "static int64_t utc_now(void)", "ontime_unix_ms()",
      ["apps/sat/*.c"], {},
      [("apps/sat/sat_ui.c", ["ontime_pc_words(", "ontime_old_words("])]),

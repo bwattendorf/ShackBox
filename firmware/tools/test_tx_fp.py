@@ -259,6 +259,10 @@ ALLOWED = {
     "app/js8_tx.c": {
         "js8_tx_check": ("apps/js8/js8_app.c", "js8_task"),
     },
+    # a JT9 message the same way, in JT9.BIN's decoder task (VFP)
+    "apps/weak/jt9_tx.c": {
+        "jt9_tx_check": ("apps/weak/weak_app.c", "weak_task"),
+    },
 }
 
 # functions run through aprs_rx's hook (app/aprs_rx.h struct aprs_rx_hook:

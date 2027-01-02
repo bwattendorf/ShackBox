@@ -714,7 +714,6 @@ def main():
                  "apps/wefax/wefax_app.c",
                  "apps/weak/weak_run.c",
                  "apps/weak/weak_run.h",
-                 "apps/weak/weak_app.c",
                  "apps/weak/weak_kit.c",
                  "apps/rxkit/rx_clock.c",
                  "apps/rxkit/rx_clock.h",
@@ -4842,6 +4841,54 @@ def main():
                   ("hell", "on_air"), ("sstv", "sstv_tx_on_air"), ("js8", "js8_tx_busy")):
         ok("kit_qso_set_busy(%s);" % fn in body(files.get(root / ("app/%s_ui.c" % f), ""), f + "_ui_build"),
            "%s_ui.c: the LOG card knows of a transmission asked for (%s)" % (f, fn))
+    # -- JT9 (JT9.BIN, apps/weak/jt9_tx.c): on gen_tx only, LOCKED as it
+    #    ships: the one bench switch that is 0 (docs/TX_STATUS.md)
+    w9 = files.get(root / "apps/weak/weak_app.c", "")
+    t9 = files.get(root / "apps/weak/jt9_tx.c", "")
+    m9 = files.get(root / "apps/weak/jt9_msg.c", "")
+    ok(w9 != "" and t9 != "" and m9 != "", "apps/weak/weak_app.c, jt9_tx.c and jt9_msg.c are there")
+    ok(re.findall(r"#define (GEN_TX_BENCH_\w+)\s+0\b", gh) == ["GEN_TX_BENCH_JT9"],
+       "gen_tx.h: GEN_TX_BENCH_JT9 0, locked until its bench check, and no other")
+    ok(not re.search(r"\bGEN_TX_BENCH_JT9\b", w9 + t9 + (root / "Makefile").read_text().replace(
+        "locked by GEN_TX_BENCH_JT9 0", "")), "nothing but gen_tx.h sets or reads JT9's bench switch")
+    ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", t9) == ["&jt9_mode, t.hz, t.mode"]
+       and "gen_tx_start(" in body(t9, "jt9_tx_poll"), "jt9_tx.c starts only by gen_tx_start(&jt9_mode, ...) in jt9_tx_poll")
+    s9 = body(t9, "jt9_tx_send")
+    at9 = [s9.find(x) for x in ("tx_guard_enabled()", "gen_tx_locked(GEN_TX_JT9)", "KIT_USB", "JT9_TX_NOT_630M",
+                                "gen_tx_check(&jt9_mode", "gen_tx_arm(GEN_TX_JT9)", "memcpy(t.text")]
+    ok(0 <= at9[0] and at9 == sorted(at9) and len(re.findall(r"\bgen_tx_arm\(", t9)) == 1,
+       "jt9_tx_send(): Transmit OFF, the lock, USB, 630 m, gen_tx_check, then armed, in this one place: %s" % at9)
+    for f9, mode9 in (("carrier", "GEN_TX_FREQ"), ("src", "TXG_SRC_JT9"), ("kind", "GEN_TX_JT9"), ("modes", "1u << KIT_USB")):
+        ok(re.search(r"\.%s\s*=\s*%s," % (f9, re.escape(mode9)), t9) is not None, "jt9_tx.c: .%s = %s" % (f9, mode9))
+    ok(not re.search(r"\bradio_\w+|\btx_guard_(?!enabled\b|refusals\b)\w+\s*\(|\bgen_tx_unlock\b", t9 + m9),
+       "jt9_tx.c, jt9_msg.c ask, stop and key only through gen_tx")
+    p9 = body(t9, "jt9_tx_poll")
+    at9 = [p9.find(x) for x in ("kit_guard_mic()", "!gen_tx_armed(GEN_TX_JT9)", "hz != t.hz", "utc_now()",
+                                "t.checked != t.ask", "!t.fits", "when(utc)", "gen_tx_start(")]
+    ok(0 <= at9[0] and at9 == sorted(at9),
+       "jt9_tx_poll(): the PTT, the arming, the dial, the time, the message made once, its minute, then the start: %s" % at9)
+    ok("gen_tx_disarm(GEN_TX_JT9);" in body(t9, "end") and "end(" in body(t9, "over")
+       and "gen_tx_disarm(GEN_TX_JT9);" in body(t9, "jt9_tx_stop"), "jt9_tx.c: disarmed after each, and by a stop")
+    ok(re.findall(r"\bjt9_tx_send\(", w9) == ["jt9_tx_send("] and "jt9_tx_send(" in body(w9, "press_tx")
+       and re.findall(r"\bpress_tx\(\);", w9) == ["press_tx();"]
+       and re.search(r"case K_TX:\s*press_tx\(\);", body(w9, "jt9_key")) is not None,
+       "weak_app.c: one place sends, the TX key")
+    ok(re.search(r"case K_STOP:\s*jt9_tx_stop\(\);", body(w9, "jt9_key")) is not None
+       and re.search(r"static void leave\(void\)\s*\{\s*jt9_tx_stop\(\);\s*app_kit_exit\(\);", w9) is not None
+       and re.search(r"case K_EXIT:\s*leave\(\);", body(w9, "jt9_key")) is not None
+       and "jt9_tx_stop();" in body(w9, "leaving"), "weak_app.c: STOP, EXIT and leaving stop a message")
+    ok(re.search(r"static int on_input\([^)]*\)\s*\{\s*if \(e->type == INPUT_KEY && e->id == KEY_EXIT\) \{"
+                 r"\s*if \(e->value\)\s*leave\(\);\s*return 1;", w9) is not None,
+       "weak_app.c: the EXIT key does what EXIT on the screen does")
+    ok("kit_qso_set_busy(jt9_tx_busy);" in body(w9, "gui_build"), "weak_app.c: the LOG card knows of a transmission asked for")
+    ok("locked (bench check first): receive only" in (root / "apps/weak/weak_app.c").read_text()
+       and "jt9_tx_locked()" in body(w9, "draw_tx"), "weak_app.c: the page says JT9's transmit is locked")
+    ok(not re.search(r"\b(radio_\w+|tx_guard_\w+|gen_tx_(?!cmd\b)\w+|tx_enable\w*)\s*\(", w9),
+       "weak_app.c sends by jt9_tx.c alone")
+    ok(body(w9, "weak_task").count("jt9_tx_check();") == 1 and
+       not any(re.search(r"\bjt9_tx_(check|send|poll)\(", s2) for p, s2 in files.items()
+               if p.name not in ("weak_app.c", "jt9_tx.c", "jt9_tx.h", "jt9_fit.c") and "tests" not in p.parts),
+       "jt9_tx_check() is called by weak_task (VFP) alone, and nobody else sends JT9")
     # a JS8 message that cannot be sent is found out off the air
     jt = files.get(root / "app/js8_tx.c", "")
     jp = body(jt, "js8_tx_poll")

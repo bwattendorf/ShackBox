@@ -56,7 +56,7 @@ SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(filter-out $(SIM_NOT),$(wildcard modes/*.c vocoder/*.c)) rtos/settings.c rtos/ontime.c remote/card.c drivers/rtc_rx8803.c \
            drivers/keys.c drivers/dials.c drivers/bt_frames.c drivers/passband.c drivers/tx_eq.c drivers/filpreset.c drivers/tx_guard.c drivers/ssb_rx.c drivers/mod_in.c drivers/rx_dsp.c drivers/cw_key.c drivers/flash_wait.c drivers/duplex.c drivers/txfreq.c drivers/tone_sql.c drivers/fm_sql.c drivers/vox.c \
            apps/kit/kit_radio.c apps/map/map_draw.c apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c apps/hamclock/hc_clock.c \
-           $(filter-out sim/sdk_sim.c sim/sim_app.c sim/label_fit.c sim/js8_fit.c sim/qso_card.c,$(wildcard sim/*.c))
+           $(filter-out sim/sdk_sim.c sim/sim_app.c sim/label_fit.c sim/js8_fit.c sim/jt9_fit.c sim/qso_card.c,$(wildcard sim/*.c))
 # the card apps that are ShackBox pages (docs/APP_PLATFORM.md): a program
 # of each, its sources and the kit's page over the rest of the simulator
 # (what an app has a version of its own of, its text decoder's task, is
@@ -116,7 +116,7 @@ $(call sim_objs,app/tx_box_ui.c): SIM_CFLAGS += -Dtx_guard_latched=sim_guard_lat
 LABELFIT_APPS   := CWSKIM WEFAX ALE
 
 sim: $(SIM_BIN) $(foreach a,$(SIM_APPS),$(SIM_OUT)/$(a)-sim) \
-     $(foreach a,$(LABELFIT_APPS),$(SIM_OUT)/$(a)-fit) $(SIM_OUT)/JS8-fit $(SIM_OUT)/QSO-card
+     $(foreach a,$(LABELFIT_APPS),$(SIM_OUT)/$(a)-fit) $(SIM_OUT)/JS8-fit $(SIM_OUT)/JT9-fit $(SIM_OUT)/QSO-card
 
 CWSKIM_FIT_SRC  := apps/cwskim/cwskim_app.c
 WEFAX_FIT_SRC   := apps/wefax/wefax_app.c apps/wefax/wefax_st.c
@@ -129,6 +129,11 @@ endef
 $(foreach a,$(LABELFIT_APPS),$(eval $(call label_fit,$(a))))
 # JS8.BIN's page, which draws its own screen too: a harness of its own
 $(SIM_OUT)/JS8-fit: $(call sim_objs,app/js8_ui.c sim/js8_fit.c sim/fit.c lib/lib.c ui/fonts/semi_14.c) $(SIM_OUT)/liblvgl.a
+	$(HOSTCC) $^ $(SIM_LIBS) -Wl,-z,muldefs -o $@
+
+# JT9.BIN's (sim/jt9_fit.c includes weak_app.c)
+$(call sim_objs,sim/jt9_fit.c): SIM_CFLAGS += -Iapps/weak -Iapps/rxkit
+$(SIM_OUT)/JT9-fit: $(call sim_objs,sim/jt9_fit.c apps/weak/jt9_msg.c apps/rxkit/rx_ui.c sim/fit.c lib/lib.c) $(SIM_OUT)/liblvgl.a
 	$(HOSTCC) $^ $(SIM_LIBS) -Wl,-z,muldefs -o $@
 
 # The LOG card every card app shares (apps/kit/kit_qso.c), with the real

@@ -339,10 +339,12 @@ RXKIT_SRC := apps/rxkit/rx_feed.c apps/rxkit/rx_ui.c
 WEFAX_SRC := apps/wefax/wefax_app.c apps/wefax/wefax_run.c apps/wefax/wefax_kit.c apps/wefax/wefax_st.c \
              $(RXKIT_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # JT9 (apps/weak/weak_run.h): JT9 receive, the slots cut by UTC (the
-# hand-over's, then the app's own GPS); MSK144 and FST4W (our own codes)
+# hand-over's, then the app's own GPS or the PC's time), and its transmit
+# (jt9_tx.h: on gen_tx, TXG_SRC_JT9, locked by GEN_TX_BENCH_JT9 0); MSK144 and FST4W (our own codes)
 # compiled out (WEAK_OWN_CODES 0); the kit with a 512 KB FreeRTOS heap for
 # the decoder's 160 KB stack (weak_kit.c)
-WEAK_SRC := apps/weak/weak_app.c apps/weak/weak_run.c apps/weak/weak_kit.c apps/rxkit/rx_clock.c app/timeset.c \
+WEAK_SRC := apps/weak/weak_app.c apps/weak/weak_run.c apps/weak/weak_kit.c apps/weak/jt9_tx.c apps/weak/jt9_msg.c \
+            apps/kit/kit_tx.c apps/kit/kit_qso.c apps/kit/kit_guard.c apps/rxkit/rx_clock.c app/timeset.c \
             $(KIT_STATION_OWN) $(RXKIT_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # CWSKIM (apps/cwskim/skim_run.h): the CW skimmer and its watch-list alerts
 CWSKIM_SRC := apps/cwskim/cwskim_app.c apps/cwskim/skim_run.c apps/kit/kit_qso.c $(KIT_STATION_OWN) $(RXKIT_SRC) $(KIT_SRC)
@@ -365,7 +367,7 @@ $(OUT)/obj/apps/cwskim/%.o: CFLAGS += -Iapps/cwskim
 $(OUT)/obj/apps/nwrsame/%.o: CFLAGS += -Iapps/nwrsame
 $(OUT)/obj/apps/ale/%.o: CFLAGS += -Iapps/ale
 $(OUT)/obj/apps/wefax/%.o: CFLAGS += -Iapps/wefax
-$(OUT)/obj/apps/weak/%.o: CFLAGS += -Iapps/weak
+$(OUT)/obj/apps/weak/%.o: CFLAGS += -Iapps/weak -Imodes
 $(OUT)/obj/apps/freedv/%.o: CFLAGS += -Imodes -Ivocoder
 $(OUT)/obj/apps/kit/kit_tx.o $(OUT)/obj/apps/kit/kit_disc.o: CFLAGS += -Imodes
 $(OUT)/obj/apps/kit/kit_voice.o: CFLAGS += -Imodes -Ivocoder
@@ -503,13 +505,20 @@ $(eval $(call image,apps/WEFAX.BIN,$(call objs,$(WEFAX_SRC)),apps/kit/app.ld,0x2
 # the decoder's task on 160 KB (weak_app.c WEAK_STACK). The build
 # fails if MSK144 or FST4W (our own codes, which decode no real signal)
 # were linked in
+# The LOG key's callbacks and its card's, and TEXT's, as JS8's above (a text
+# field's insert_handler once below itself, as STACK_CHECK has it)
+JT9_CARD := jt9_key,on_text,on_save,on_call,note_gone,log_watch
 $(OUT)/apps/JT9.BIN: LDLIBS := $(call sbx_lib,JT9) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/JT9.BIN,$(sort $(call objs,$(WEAK_SRC))),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JT9.elf --need 0 && \
      ! $(NM) $(OUT)/apps/JT9.elf | grep -E ' sbx_(msk144|fst4w)_' && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JT9.elf && \
-     $(call app_stacks,JT9,gui_build gui_tick,weak_task apps/weak/weak_app.c:WEAK_STACK 32768 --via weak_run_audio),\
-    --app JT9 --app-version 0.1))
+     $(call app_stacks,JT9,gui_build gui_tick on_input,weak_task apps/weak/weak_app.c:WEAK_STACK 32768 --via weak_run_audio) && \
+     python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/JT9.elf gui_task apps/kit/app_kit.c:APP_KIT_GUI_STACK 3072 \
+       --deep refr_obj=16$(comma)value=33$(comma)insert_handler=2 --via $(JT9_CARD) && \
+     python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/JT9.elf kit_tx_task apps/kit/kit_tx.h:KIT_TX_STACK \
+       2048 --via sbx_jt9_tx_start$(comma)sbx_jt9_tx_next,\
+    --app JT9 --app-version 0.2 --app-tx))
 # the page apps, each the same way: --app-tx for the ones that ask for a transmission.
 # Their C may have maths (SAT, FOX): libm's, by the renamed library as FREEDV's
 # Every page's build, update and closed too, which the kit's gui task calls
@@ -1812,6 +1821,12 @@ export TEST_SRC_olivia_tx := drivers/tx_guard.c \
 # stand-in
 export TEST_SRC_js8_tx := drivers/tx_guard.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl -lm,-DJS8_FAKE_LIB)
+# test_jt9_tx: JT9 on the shared path, with the library's transmitter and
+# receiver (reading each message back) when its PC build is there, else a
+# stand-in
+TESTS += jt9_tx
+export TEST_SRC_jt9_tx := -Iapps/weak drivers/tx_guard.c apps/weak/jt9_msg.c \
+    $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl -lm,-DJT9_FAKE_LIB)
 # test_js8_dict: the JSC dictionary's file into RAM (app/js8_dict.c), and
 # JSC text heard with and without it through app/js8_rx.c and the library's
 # receiver when its PC build is there

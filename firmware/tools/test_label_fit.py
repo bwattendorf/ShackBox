@@ -134,6 +134,26 @@ def check_js8(out):
 
 
 
+def check_jt9(out):
+    """JT9.BIN's page (sim/jt9_fit.c): each state at its longest, and what its keys do"""
+    binp = SIM / "JT9-fit"
+    if not ok(binp.exists(), "JT9: its label-fit harness is built (JT9-fit)"):
+        return
+    try:
+        r = subprocess.run([str(binp)], capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        ok(False, "JT9: the harness ran")
+        return
+    text = r.stdout + r.stderr
+    pathlib.Path(out, "JT9_fit.txt").write_text(text)
+    ok(r.returncode == 0, "JT9: the harness ran (status %s)" % r.returncode)
+    bad = fit_faults(text)
+    ok(not bad, "JT9: its screens fit: %s" % "; ".join(sorted(set(bad))))
+    said = re.findall(r"^(?:wrong|cut): .*$", text, re.M)
+    ok(re.search(r"^jt9: 23 screens, 0 wrong$", text, re.M) and not said,
+       "JT9: its lines are whole and its keys do what they say: %s" % "; ".join(sorted(set(said))[:8]))
+
+
 def check_qso_card():
     """the LOG card every card app shares (sim/qso_card.c): never over a page's STOP key"""
     binp = SIM / "QSO-card"
@@ -160,6 +180,7 @@ def main():
         check_page_apps(out)
         check_rx_apps(out)
         check_js8(out)
+        check_jt9(out)
         check_qso_card()
     print("fit reports in %s" % out)
     print("test_label_fit: %d checks, %d failed" % (checks, failed))
