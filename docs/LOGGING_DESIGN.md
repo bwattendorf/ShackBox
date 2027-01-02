@@ -1256,7 +1256,8 @@ by the LOG app's import, with the same double-entry check as any import.
 #### C1.5 The time rule
 
 1. GPS time when it is current (`timeset_ok`): source **G**.
-2. Else network time when Wi-Fi is up (`crates/sntp`, to be wired): **N**.
+2. Else network time, 6 hours old at most (`firmware/src/app/qso_ntp.h`, on
+   `crates/sntp`; OFF until the owner turns it on): **N**.
 3. Else the last good time of this power-on, carried on by the radio's
    tick: **H** (held), for at most 12 hours.
 4. Else the operator types it: **M**.

@@ -1784,13 +1784,60 @@ the radio** (heard after a power-on, December 2026).
 - **UTC Offset:** set with the MAIN dial in quarter hours (Manual only).
 - Time Zone, Local Time, Date (UTC), Time (UTC), GPS Time Sync: read only.
   GPS Time Sync says where the time shown comes from: *from the GPS*, *runs
-  on, GPS lost 60 s* (up to 12 hours), or *PC time, 12 min old* (a time a
-  PC gave, below; up to 12 hours).
+  on, GPS lost 60 s* (up to 12 hours), *Network time, 12 min old* (NTP
+  Function, below), or *PC time, 12 min old* (a time a PC gave, below; up to
+  12 hours).
   After switch-on the time comes *from the clock chip* until the GPS has it.
   The very first time, ShackBox shows *clock chip, zone unknown* and no time:
   let the GPS get a fix once, and it knows from then on. If you change the
   clock in the stock firmware, let the GPS get a fix again.
-- NTP Function: "not yet".
+- **NTP Function:** the time from a server on the Internet, over Wi-Fi.
+  **OFF** until you turn it on (below).
+
+**The time from the network (NTP Function).** Touch the row twice. Choose a server
+with its key, or type a name with **Type a name**, then touch **NTP Function:
+OFF** to turn it ON. No server is chosen for you, and nothing is asked while
+it is OFF or while no server is chosen.
+
+| Server | Run by | What its operator asks |
+|---|---|---|
+| time.nist.gov | NIST, USA | never more than one question in 4 seconds |
+| time.cloudflare.com | Cloudflare | a free public service, no limit stated |
+| ntp.se | Netnod, Sweden | open to anyone, no limit stated |
+| ntp.nict.jp | NICT, Japan | 20 questions an hour at most, on average |
+
+- The radio asks once when Wi-Fi has joined, then **once an hour**. Without an
+  answer it asks again after 30 seconds, and waits twice as long each time, up
+  to an hour. It never asks twice within 16 seconds, nor over 12 times in an
+  hour. A server that says "less often" is asked less often; one that refuses
+  is not asked again until the radio restarts.
+- The page shows how old the time is, or why there is none: *Wi-Fi is not
+  connected*, *Server name not found*, *No answer from the server*, *Server
+  refuses: take another*, *Unusable answer*.
+- **The order is GPS, then the network, then a PC's time** (below).
+- FT8, FT4, JT65, WSPR, JS8, JT9, the satellite passes and POTA's log run on
+  the network's time for **2 hours** after an answer, if it was right to 0.2 s.
+  The radio works that out from how long the answer took. On a slow network the
+  page says *For clock and log, not for FT8*: then those pages take the PC's
+  time if there is a good one, and otherwise wait as without a time. A page
+  that runs on the network's time says so: *NET 12 min*.
+- The clock uses it for up to 12 hours. A contact is logged with it, as network
+  time, for 6 hours; such a contact is not marked "check time".
+- If the network's time and a PC's time are further apart than both can be
+  wrong, the page says by how much. One of the two is wrong; the network's goes
+  first.
+- **NTP is not protected.** Somebody who controls the network you are on can
+  give the radio a wrong time. Then FT8 or WSPR would send at the wrong moment
+  and the log would have wrong times. It cannot make the radio send anything
+  the transmit guard refuses. Online Update, Field Day, the PSKReporter reports
+  and the macros' time use the GPS's time only. Turn NTP OFF on a network you
+  do not trust.
+- The radio's web page shows the same screen, so somebody logged in there can
+  press these keys; a server's name can be typed on the radio only.
+- The time goes along into a card app and back with its age. A card app does
+  not ask a server itself: after 2 hours in JS8 or SAT, go back to ShackBox for
+  a new answer.
+
 
 **The time from a PC, where the GPS has no fix (indoors).** FT8, WSPR,
 Scout, JS8, the satellite passes and POTA's log need the time to well under
@@ -1808,6 +1855,8 @@ it is: let the PC set it from the Internet first. `--time-check` shows
 what the radio runs on beside the PC's clock and changes nothing; so does
 `time` on the console.
 
+- With NTP Function ON and a good answer, the network's time goes before the
+  PC's.
 - The pages run on the PC's time for **2 hours**, as the radio's own clock
   drifts. Then they say *PC time too old: send it again*, and nothing is
   sent on time until you do. (FT8, once it is receiving, goes on decoding
@@ -1821,8 +1870,8 @@ what the radio runs on beside the PC's clock and changes nothing; so does
   radio is switched off or restarted. Kept over card apps: **PC-tested,
   radio check pending**. An app file from an older release does not take it:
   copy the apps of the same release.
-- Over the USB cable only: not over Wi-Fi, and not from the network
-  console.
+- Over the USB cable only: the PC's time is not taken over Wi-Fi, nor from the
+  network console.
 - The clock and the logbook use it for up to 12 hours; a contact logged on
   it is marked "check time". Local Time shows `--` while UTC Offset Mode
   is Auto (GPS) and the GPS has not found the zone yet: indoors, set the
@@ -1832,7 +1881,8 @@ what the radio runs on beside the PC's clock and changes nothing; so does
 
 Status: Time Set **Tested on the radio** (earlier build); Auto (GPS):
 PC-tested, radio check pending. The time from a PC: PC-tested (the
-screen simulator), radio check pending.
+screen simulator), radio check pending. NTP Function: **PC-tested, radio check
+pending** (with a made-up server; it has not asked a real one from a radio yet).
 
 #### SET > Bluetooth Set
 
@@ -5872,9 +5922,9 @@ network time, the radio's own clock since power-on (held for up to 12 hours
 after the last good time), or typed by you. A contact is never refused for
 want of a clock, and never saved with a made-up time; a held or typed time
 is flagged "check time" and is not uploaded on its own until you confirm it.
-(Network time uses SNTP and is off until you set a server in your own file
-on the card; the radio never asks a time server you did not name, and asks
-at most once an hour.)
+(Network time is off until you turn on [SET > Time Set > NTP
+Function](#set--time-set) and choose a server there; the radio never asks a
+time server you did not choose.)
 
 #### The log entry card
 
@@ -6081,7 +6131,7 @@ Status: **tested on a PC and in the simulator, not yet on a radio.**
 | A frozen screen, a crash, or no start after a hang | [Recovering from a crash or hang](#recovering-from-a-crash-or-hang), below |
 | A digital page decodes nothing | Open the squelch (SQL to 0); check the mode (USB for FT8, WSPR, PSK; FM for APRS, POCSAG); for FT8 and WSPR, the radio must have the time ("No UTC time", below) |
 | "No receive audio" over the waterfall (CW DECODER, RTTY, PSK, NAVTEX) | No new sound is reaching the page, so the waterfall waits instead of drawing its last row again. The usual reason is the squelch, closed: SQL to 0 (the page's bottom line says so then). If it stays with the squelch open while the speaker plays, tell us what the bottom line says (issue #254). PC-tested, radio check pending |
-| "No UTC time" | The GPS has no fix. Go outside, wait a few minutes, or use MENU > MAPS > GPS > COLD. Indoors, give the radio a PC's time over the USB cable: `python3 tools/ic705_update.py --time` ([SET > Time Set](#set--time-set)); it serves for 2 hours |
+| "No UTC time" | The GPS has no fix. Go outside, wait a few minutes, or use MENU > MAPS > GPS > COLD. Indoors, give the radio a PC's time over the USB cable: `python3 tools/ic705_update.py --time` ([SET > Time Set](#set--time-set)); it serves for 2 hours. Or turn on NTP Function there, if the radio is on Wi-Fi |
 | "PC time too old: send it again" | The time a PC gave is over 2 hours old, and the GPS has none. Run `python3 tools/ic705_update.py --time` again, or let the GPS get a fix |
 | Pressing PTT does nothing | Transmit is OFF until you turn it on at SET > Function > Transmit; check also that PTT Lock is OFF and that the status bar does not say TEST FPGA. Held while the radio started, the PTT needs a fresh press. See [Safety first](#2-safety-first) |
 | A tap of POWER starts stock, though the card is in | The USB cable was plugged in while the radio was off, or stock ran last with USB or DC in. Switch off, unplug USB and DC, tap POWER. Plug USB in after ShackBox is running ([Known issues](#known-issues)) |

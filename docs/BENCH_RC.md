@@ -130,6 +130,29 @@ take its points for `PACK` (charger.c) and `CURVE`
    (crates/battery). Icom's percent unlike any function of the voltage:
 it counts or corrects for the load, and a new table alone is not enough.
 
+## 5b. Network time (#306; receive only until the last step)
+
+The radio on Wi-Fi, NTP Function OFF and no server chosen.
+
+1. Leave it for 10 minutes: `time` on the console says none, or the GPS's. A
+   look at the router: no packet to port 123.
+2. Choose time.nist.gov, ON. Within a few seconds: *Network time, 0 min old*.
+   The same with the other three servers, 20 s between them.
+3. GPS with a fix: `time` shows the GPS's time and, under it, how far the
+   network's is from it. Expect under 50 ms at home, and never more than the
+   "within N ms" that `time` gives with the GPS off. The same on a phone's
+   hotspot.
+4. GPS off: FT8 says *NET 0 min* and decodes, DT near 0. The same after going
+   into JS8 and back.
+5. After 1 hour: one new answer in the log, not more. Wi-Fi off and on: a new
+   one within a minute of joining, if the last is an hour old.
+6. A typed name that does not exist: *Server name not found*, and FT8 goes on
+   with what it has.
+7. `ic705_update.py --time` with a PC clock put 5 s wrong: the page says by how
+   much, and FT8 stays on the network's.
+8. Into the dummy load: one WSPR and one FT8 CQ on the network's time; its
+   start against a receiver on a GPS clock, within 0.2 s.
+
 ## 6. End of session
 
 Transmit OFF, Max TX Power back to 1 %, TX on Test FPGA off, the radio
