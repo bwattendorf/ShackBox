@@ -45,7 +45,7 @@ only in the US plan.
 |---|---|---|---|
 | **MIC** | microphone (or BT headset) speech, SSB/AM/FM; SSB through the limiter, TBW, COMP and the ALC (docs/HF_TX_SSB.md) | PTT (PTT Lock off at every start since int16.1; Transmit OFF the master switch) | upstream + ShackBox, PC-tested; bench list in HF_TX_SSB.md |
 | **FREQ** (the digital modes' modulator) | the ARM's *frequency*, 24 kHz, Q15 of 4000 Hz: one constant-envelope tone that moves. In USB/LSB it lands at dial + f (what USB with that audio tone makes); in FM it is the deviation | `radio_tx_digital` + the SHARC's 74 word; the voc task runs a `struct dv_mode`'s tx side | used only by gen_tx (FT8, FT4, JT65, WSPR, RTTY, FSK Hell, SSTV, Olivia, the APRS beacon); PC-tested only |
-| **AUDIO** (source 4, the ARM's sound) | 48 kHz audio from the ARM in place of the microphone, any mode (SSB, AM, FM: the SHARC's 7B source) at a fixed data level, SSB through the limiter | 7B word = 4, sound on DCR_PLAY (`radio_tx_audio_source`, `radio_tx_audio_feed`) | **compiled off** (`TX_AUDIO_ARM_ENABLED` 0) until src/dsp/TX_AUDIO.md's B0-B11 pass |
+| **AUDIO** (source 4, the ARM's sound) | 48 kHz audio from the ARM in place of the microphone, any mode (SSB, AM, FM: the SHARC's 7B source) at a fixed data level, SSB through the limiter | 7B word = 4, sound on DCR_PLAY (`radio_tx_audio_source`, `radio_tx_audio_feed`) | on since 2026-12-25 (`TX_AUDIO_ARM_ENABLED` 1, Bruce); what is open of src/dsp/TX_AUDIO.md's B0-B11 still to do |
 | **CW** | keyed CW, per element | `cw_key_send` (KEYER memories) | PC-tested; HF_TX.md |
 | **DV** | DMR, D-STAR, YSF, P25, NXDN, M17 voice frames | PTT, the voc task's DV modes | upstream's, bench-tested by upstream at low power |
 | **gen_tx** (new, this branch) | the one shared path for program-made signals: a mode gives FREQ samples or 12 kHz AUDIO; gen_tx keys, times and ends it | `gen_tx_arm` (an operator's touch) then `gen_tx_start` | this branch; see "The shared path" below |
@@ -128,7 +128,7 @@ path whose spectrum depends on unchecked linearity.
 | Packet terminal / BBS | PACKET > BBS: AUTO switch, TERM view (CONN, SEND, BYE) | **built here** (tx-bbs): the library's AX.25 link (`sbx_ax25_*`, already linked with the APRS modem) run in the aprs task (app/pkt_link.c), frames out on gen_tx's FREQ carrier in FM (the beacon's AFSK, 3 kHz), in from the BBS's monitor; channel access (app/pkt_csma.c: squelch/frame DCD, p 64/256, 100 ms slots, TXDELAY 300 ms); AUTO answers by itself only 6 m and up inside tx_guard's 97.221 segments (tx_guard_auto_digital), OFF at every start, its own limits (app/pkt_auto.c: 4 connections/h, 60 s rest, 10 min a connection, 2 min idle, 60 s keyed/h, 128-byte frames, window 2); the commands L/R/S/K/B/H on the card's mailbox (app/bbs_cmd.c); the operator's own (attended) connection anywhere the band plan allows. TXG_SRC_BBS (10 s, 5, 30/h or 120/h under AUTO, 3 s) and the watchdog hold both. Bench check left (docs/BBS.md). Lock: `GEN_TX_BENCH_BBS` 0 | FREQ (FM) via gen_tx | high |
 | DTMF send | TOOLS > DTMF ("SEND: TX locked") | detector | two tones at once: AUDIO in FM (a tone generator), or the SHARC's own | AUDIO (FM) | low-med |
 | Voice memory SEND | RADIO > VOICE MEM | record, play to the speaker | AUDIO carrier (speech, through COMP-free data level) | AUDIO | med |
-| ARDOP | none | library modem and ARQ (`sbx_ardop_*`, audio) | page, PTT turn-around timing, AUDIO; 4/8PSK, 16QAM need linearity | AUDIO | high |
+| ARDOP | PACKET > ARDOP, and WINLINK's ARDOP route | library modem and ARQ (`sbx_ardop_*`, audio) | built (phase 3 below); `GEN_TX_BENCH_ARDOP` 1 since 2026-12-25; bench checks open; 4/8PSK, 16QAM need linearity | AUDIO | high |
 | VARA | none (receive-only monitor) | receive monitor only | not planned (closed protocol) | — | — |
 | DV modes (DMR, P25, YSF, NXDN, M17) TX settings | SET > DV Modes (TX keys, lock line) | **built here (tx-dv)**: DMR talkgroup, private-call contact, colour code; YSF DG-ID and destination; P25 NAC and talkgroup; NXDN RAN and group; M17 CAN and destination; saved (settings 424..463; 412..451 on the branch), checked against each spec's ranges (modes/dv_tx.h). Each mode sends them once its bench lock is off, otherwise the fixed values (TG 91 CC 1; YSF to ALL; NAC 293 TG 1; RAN 1 group 1; CAN 0 to ALL). Bench check left. Locks: `DV_TX_BENCH_{DMR,YSF,P25,NXDN,M17}` 0; `dvtx unlock MODE` (USB console) | bench checks below | DV (PTT) | med |
 | D-STAR DV picture | MENU > DV > PICTURE | receives them (app/dvpic.c: the parts put together, kept as DVPnnnnn.JPG; the raw data kept too) | **built here** (app/dv_send.c `dv_send_pic_start`): any baseline JPEG on the card made 160, 320 or 640 wide at 25, 50 or 75 %, sent with fast data as an ID-52 does with TX ALL (app/dvpic.h, app/picfile.h); 115 s a transmission, a longer one's rest by another touch; the PTT held meanwhile: voice with it, the picture as simple data (its blocks cut as in the ID-52's recordings), up to 180 s; TXG_SRC_DVPIC (120 s, 5, 60/h, no gap: a touch each). On the PC our own receiver reads it back whole (test_dstar_pic) and the packets are the ID-52's byte for byte (test_dvpic). **2026-12-31, 145 MHz, 1 % into the attenuator and tinySA, a bench build:** a whole picture 29.5 s, 7.0 kHz wide at -26 dB, SWR 1.0, off by itself; STOP at once; Transmit OFF within 0.2 s; refused with Transmit OFF. Not checked yet: with voice (the PTT held), and read by a second D-STAR receiver. Lock: `DV_SEND_BENCH_PIC` 0; `dvtx unlock pic` | its bench check (dummy load, lowest power, a stock radio receiving) | DV | med |
@@ -750,16 +750,20 @@ uplink, the antenna sweep. FT4 needs its library modulator first.
 
 This section supersedes the Feld Hell, DTMF send, Voice memory SEND,
 ARDOP and Satellite rows of the table above (kept as they were so the
-branches merge; fold this in when they do). Every one is locked
-(`GEN_TX_BENCH_*` 0, a one-line unlock after its bench check) and none
-has been on a radio.
+branches merge; fold this in when they do). **The Lock column is how they
+were built.** Since 2026-12-25 every `GEN_TX_BENCH_*` in app/gen_tx.h is 1
+and `TX_AUDIO_ARM_ENABLED` is 1 (Bruce, for the release candidates): these
+modes key with Transmit ON, and the USB console's `gen_tx lock NAME` shuts
+one until a restart. The bench checks below are still to be done where a
+box is open. (Corrected 2027-01-02, #300: this page still said locked. The
+satellite uplink has its own lock, docs/SAT_UPLINK.md.)
 
 | Mode | Page | Built (PC-tested only) | Path | Source and limits | Lock | Left |
 |---|---|---|---|---|---|---|
 | Feld Hell | DIGITAL > HELL, FELD mode: TX | `app/feld_tx.c`: a typed line (48) from the library's transmitter (`sbx_hell_tx_*`, 24 kHz averaged to 12 kHz), USB/LSB, the page's tone; tests/test_feld_tx.c | AUDIO via gen_tx | TXG_SRC_FELD: 31 s, 5, 30/h, 3 s; asks 30 s | `GEN_TX_BENCH_FELD` 0, and TX_AUDIO's B0-B11 | bench check |
 | DTMF send | TOOLS > DTMF: SEND | `app/dtmf_tx.c`: Q.23 tone pairs made as FM deviation (3 kHz peak, 2 dB twist, 5 ms edges, 300 ms lead), FM only, the page's speed; optional CTCSS (0.5 kHz) in the code, not yet on the page; tests/test_dtmf_tx.c | FREQ (FM) via gen_tx: no AUDIO gate | TXG_SRC_DTMF: 27 s, 5, 30/h, 3 s; asks 26 s | `GEN_TX_BENCH_DTMF` 0 | bench check; a CTCSS choice on the page |
 | Voice memory SEND | RADIO > VOICE MEM: MIC records, SEND sends | `app/vmem_send.c` and vmem.c's VM_SEND: the clip read and checked, raised to a fixed peak, 8 kHz to 12 kHz, USB/LSB/AM/FM; **only clips recorded from the microphone** (MIC: the DSP's probe of the transmit source, `radio_src_stream`, 48 kHz to 8 kHz; header byte 7 `M`, CRC made again); clips of the receive audio refused at the key and again when read (47 CFR 97.113); tests/test_vmem_send.c, test_vmem.c | AUDIO via gen_tx | TXG_SRC_VMEM: 23 s, 5, 60/h, 3 s; asks 22 s | `GEN_TX_BENCH_VMEM` 0, and TX_AUDIO's B0-B11 | bench checks (below): the microphone's ADC live while receiving, then SEND |
-| ARDOP | PACKET > ARDOP: CALL, BW, CONNECT/DISC, STOP | `app/ardop.c` (the session in a task of its own: receive feed at 12 kHz, events, the operator's CONNECT only, never answering: listen off), `app/ardop_tx.c` (frames through a 0.5 s ring onto gen_tx), `app/ardop_id.c` (the CW ID, 97.119), `app/ardop_ui.c`, in the card apps ARDOP.BIN and WINLINK.BIN (apps/pages.mk); tests/test_ardop.c, test_ardop_tx.c, test_ardop_id.c | AUDIO via gen_tx (USB/LSB) | TXG_SRC_ARDOP: 9 s, 10, 60/h, 1 s; **240/h in the operator's session**; asks 8 s | `GEN_TX_BENCH_ARDOP` 0, TX_AUDIO's B0-B11 (B6 for 4/8PSK, 16QAM) | bench checks (below); a host interface for Winlink programs; the data typed or sent (the page only counts what arrives) |
+| ARDOP | PACKET > ARDOP: CALL, BW, CONNECT/DISC, STOP | `app/ardop.c` (the session in a task of its own: receive feed at 12 kHz, events, the operator's CONNECT only, never answering: listen off), `app/ardop_tx.c` (frames through a 0.5 s ring onto gen_tx), `app/ardop_id.c` (the CW ID, 97.119), `app/ardop_ui.c`, in the card apps ARDOP.BIN and WINLINK.BIN (apps/pages.mk); tests/test_ardop.c, test_ardop_tx.c, test_ardop_id.c | AUDIO via gen_tx (USB/LSB) | TXG_SRC_ARDOP: 9 s, 10, 60/h, 1 s; **240/h in the operator's session**; asks 8 s | `GEN_TX_BENCH_ARDOP` **1** since 2026-12-25 (Bruce); TX_AUDIO's B6 (linearity, for 4/8PSK and 16QAM) is open | bench checks (below), then docs/ARDOP_FIRST_CONTACT.md; a host interface for Winlink programs |
 | PC sound (VARA and the like) | PACKET > PC TX: TX | `app/usb_tx.c`: the PC's sound through the radio's USB sound card (SHARC source 3) on gen_tx's new PC carrier (nothing fed by the ARM); one touch, one transmission, USB/LSB; ends when the PC goes quiet, at full scale, or with no level to watch (the DSP's probe); `app/usb_tx_ui.c`; tests/test_usb_tx.c | PC via gen_tx (source 3, chosen behind the same compile switch as AUDIO) | TXG_SRC_USBAUDIO: 31 s, 5, 60/h, 1 s; asks 30 s | `GEN_TX_BENCH_USBAUDIO` 0, and refused while `TX_AUDIO_ARM_ENABLED` is 0 | bench checks (below); **CAT PTT** (Bruce, 2026-12-18): with CAT ON on the page, CI-V's 1C 00 01/00 starts and ends PC TX through the same gen_tx_start (`usb_tx_cat_ptt`, civ.c; tests/test_usb_tx.c, test_civ.c); refused otherwise; PTT off and the USB link going unkey at once. CAT ON starts tx_guard's PC TX session (Bruce's second exception): 240 key-ups an hour, no touch a frame; outside it 5 tries and 60/h |
 | Satellite FM uplink | FIELD > SAT | nothing: **design only**, docs/SAT_UPLINK.md (no split TX, no CTCSS encoder, tx_guard checks the receive frequency) | MIC (planned) | TXG_SRC_SAT_UP (planned) | `SAT_UPLINK_BENCH` (planned) | all of docs/SAT_UPLINK.md |
 
@@ -781,17 +785,23 @@ has been on a radio.
   and `restart` stop it at once, no ID.
 - **Winlink over ARDOP** (docs/WINLINK.md): MENU > PACKET > WINLINK's
   CONNECT with the ARDOP route calls the same `ardop_connect()` (the
-  operator's touch; every lock and limit here) and reads and writes the
+  operator's touch; every lock and limit here; through `wl_modem`,
+  apps/winlink/wl_link.h) and reads and writes the
   session's data through `ardop_data_*`; it ends the session with
-  `ardop_disconnect()` when the mail is over. Nothing else keys; while
-  `GEN_TX_BENCH_ARDOP` is 0 it is refused. The CMS route is Wi-Fi only (no
+  `ardop_disconnect()` when the mail is over. Nothing else keys. The CMS route is Wi-Fi only (no
   RF), and WL GATEWAYS' TUNE sets the receiver only.
 - **Only the operator's own sessions.** CONNECT (a touch, Transmit ON,
   the bench lock off) calls; the library's LISTEN is off, so nothing
   answers a call by itself (no automatic control, 97.221). CONNECT starts
   tx_guard's session limit (240 frames an hour, `tx_guard_ardop_session`),
   nothing else does; its end, STOP, Transmit OFF or 10 minutes without a
-  frame end it.
+  frame end it. Eight frames before the hour's limit the session is ended in
+  order (DISC, then the ID) while there is still room for both; a CONNECT with
+  no room left is refused.
+- **The link's own ends.** Our END to the far station's DISC goes out before
+  the closing ID; a far station that ends the link while we call or connect
+  is obeyed. 1050 ms are kept between two key-ups (tx_guard's 1 s for
+  ARDOP counts from the last key-up's start).
 - **The station ID (97.119).** The call (FT8's, console `ft8 call`) in CW
   at 20 wpm on 1500 Hz (`ardop_id.c`, ITU-R M.1677-1 timing) in front of
   the session's first frame, again within 8 minutes, and on the last
@@ -880,20 +890,21 @@ checks, at any power with the antenna as usual, nothing keys):
       audio is not sent (97.113)", nothing keys; the files on the PC: byte
       7 of a MIC clip is 0x4D, of a REC clip 0x00.
 
-ARDOP (`GEN_TX_BENCH_ARDOP`), only after TX_AUDIO.md's B0-B11 (B6 two-tone
+ARDOP (`GEN_TX_BENCH_ARDOP`, 1 since 2026-12-25; the same bench, step by step
+and in plain words, is docs/ARDOP_FIRST_CONTACT.md), only after TX_AUDIO.md's B0-B11 (B6 two-tone
 for 4/8PSK and 16QAM) and `TX_AUDIO_ARM_ENABLED` 1; a second station
 running ardopcf (or the same build on a second radio) into a second dummy
 load, the two coupled through about 60 dB:
 
-- [ ] Receive only first (locked): ARDOP page open, the far station calls
+- [ ] Receive only first (Transmit OFF): ARDOP page open, the far station calls
       ours: frames heard counts up, nothing keys (never answers).
-- [ ] `ft8 call N0CALL`; `gen_tx unlock ardop`; CALL `K1ABC`, BW 500,
+- [ ] `ft8 call N0CALL`; Transmit ON; CALL `K1ABC`, BW 500,
       CONNECT at 14.105 MHz USB: the first frame starts with the CW ID
       (N0CALL at 20 wpm on 1500 Hz, about 4.4 s), then the ConReq; the far
       station answers, the page shows connected, 240/h on.
 - [ ] Each frame on the SDR: within the bandwidth asked (500 Hz around
       1500 Hz), sidebands 40 dB down beyond ±500 Hz of the edges; no
-      carrier; power at 1 % on the wattmeter.
+      carrier; the power on the wattmeter noted.
 - [ ] Turn-around: the far station's frames decoded after each of ours
       (the leader covers the T/R time); log "TX on ... TX off" per frame,
       none over 8 s.
@@ -958,6 +969,6 @@ attenuator, 1 %; the PC plays into "USB Audio CODEC":
 - [ ] MIC again, VOX and D-STAR: the radio's microphone.
 - [ ] Then `MOD_USB_BENCHED 1`, test_mod_in, test_tx_paths, MANUAL.
 
-ARDOP: no bench check until the session exists (above).
+ARDOP: "Bench checks, phase 3" above, and docs/ARDOP_FIRST_CONTACT.md.
 
 Satellite uplink: docs/SAT_UPLINK.md's checks (built 2026-12-30, locked).

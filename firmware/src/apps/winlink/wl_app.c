@@ -4,7 +4,7 @@
  * ARDOP (app/ardop.h).
  *
  * Transmit only through ARDOP, as ARDOP.BIN's: CONNECT, a touch, on the
- * shared path, locked until its bench check. The password is typed here and
+ * shared path, behind Transmit ON, ARDOP's lock and its limits. The password is typed here and
  * kept in this app's RAM only: gone at EXIT. */
 #include "app_kit.h"
 #include "ardop.h"

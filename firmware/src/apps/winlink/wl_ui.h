@@ -11,8 +11,8 @@
  * RMS gateway over ARDOP (its call typed). PASS types the Winlink
  * password (kept in RAM only, never on the card or in the log; empty
  * forgets it). CONNECT starts the session (STOP while it runs); over ARDOP
- * that is the operator's ARDOP CONNECT too, through every ARDOP lock (today
- * GEN_TX_BENCH_ARDOP 0: refused, nothing keyed). */
+ * that is the operator's ARDOP CONNECT too, through Transmit ON, ARDOP's
+ * lock and its limits (wl_link.h, docs/TX_STATUS.md). */
 #ifndef WL_UI_H
 #define WL_UI_H
 
