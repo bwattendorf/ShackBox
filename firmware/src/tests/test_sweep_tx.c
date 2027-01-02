@@ -421,6 +421,23 @@ static void plan(void)
     check_plan(MHZ(7.1), MHZ(7.0), MHZ(7.2));
     CHECK_EQ(sweep_plan(MHZ(7.25), p, &n), TXG_OUT_OF_BAND);
     tx_guard_init();
+    /* every other plan by its own table, its bands not being the US ones in
+     * number or edges (Canada's 60 m, #299; the UK's and EU's were swept by
+     * the US table) */
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_CA, 1), 0);
+    check_plan(MHZ(7.1), MHZ(7.0), MHZ(7.3));
+    check_plan(MHZ(14.2), MHZ(14.0), MHZ(14.35));
+    check_plan(MHZ(445.0), MHZ(430.0), MHZ(450.0));
+    for (uint32_t hz = 5250000; hz <= 5450000; hz += 100)           /* 60 m: an automatic source, locked */
+        CHECK(sweep_plan(hz, p, &n) != TXG_OK && n == 0);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_UK, 1), 0);
+    check_plan(MHZ(7.1), MHZ(7.0), MHZ(7.2));
+    check_plan(MHZ(145.0), MHZ(144.0), MHZ(146.0));
+    check_plan(MHZ(435.0), MHZ(432.0), MHZ(440.0));
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_EU, 1), 0);
+    check_plan(MHZ(1.83), MHZ(1.81), MHZ(1.85));
+    check_plan(MHZ(3.6), MHZ(3.5), MHZ(3.8));
+    tx_guard_init();
 }
 
 /* ------------------------------------------------------------ the summary */

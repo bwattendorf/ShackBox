@@ -53,7 +53,8 @@ static struct {
 
 int sweep_plan(uint32_t dial_hz, struct sweep_point *out, int *n)
 {
-    const struct tx_guard_band *b = tx_guard_region() == TXG_REGION_JP ? tx_guard_bands_jp : tx_guard_bands;
+    int nb;
+    const struct tx_guard_band *b = tx_guard_plan(tx_guard_region(), &nb);     /* the one tx_guard_band_of looks in */
     int k = tx_guard_band_of(dial_hz, dial_hz);
     uint32_t lo, hi;
 
