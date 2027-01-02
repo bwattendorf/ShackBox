@@ -1397,6 +1397,11 @@ void sbx_sstv_rxw_push(void *mem, const int16_t *x, uint32_t n)
 {
 }
 
+uint32_t sbx_sstv_rxw_signal(void *mem)
+{
+    return 0;
+}
+
 void sbx_sstv_rxw_done(void *mem)
 {
 }

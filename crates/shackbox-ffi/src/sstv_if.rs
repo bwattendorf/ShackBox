@@ -428,6 +428,24 @@ pub unsafe extern "C" fn sbx_sstv_rxw_busy(mem: *mut c_void) -> c_int {
     with_rxw!(mem, r => c_int::from(r.dec.busy()), 0)
 }
 
+/// How the signal of the picture in `mem`'s receiver is, or was (the last
+/// one, if none is on): 1 gone now, 2 it went and came back, 4 the picture
+/// was joined late (started by its syncs, its VIS not heard), 8 a picture is
+/// on and its last two syncs or more were not found. 0 for a bad `mem`. Not
+/// from inside a callback.
+///
+/// # Safety
+/// `mem` is null or a work area given to `sbx_sstv_rxw_init`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_sstv_rxw_signal(mem: *mut c_void) -> u32 {
+    with_rxw!(mem, r => {
+        u32::from(r.dec.gone())
+            | u32::from(r.dec.resumed()) << 1
+            | u32::from(r.dec.joined()) << 2
+            | u32::from(r.dec.missing()) << 3
+    }, 0)
+}
+
 /// As `sbx_sstv_rx_push`, for the receiver in `mem`.
 ///
 /// # Safety
@@ -822,6 +840,27 @@ mod tests {
             assert_eq!(sbx_sstv_rxw_busy(m), 0);
             // A null sample pointer is ignored.
             sbx_sstv_rxw_push(m, core::ptr::null(), 10);
+        }
+    }
+
+    #[test]
+    fn the_signal_of_a_work_area_is_told() {
+        // Martin M2 from its middle on: joined late, then gone.
+        // SAFETY: the buffer is as big as asked for and outlives its use.
+        unsafe {
+            assert_eq!(sbx_sstv_rxw_signal(core::ptr::null_mut()), 0);
+            let n = sbx_sstv_rxw_size(3);
+            let mut buf = vec![0u64; n as usize / 8 + 1];
+            let m = buf.as_mut_ptr().cast();
+            assert_eq!(sbx_sstv_rxw_init(m, n, 3), 0);
+            assert_eq!(sbx_sstv_rxw_signal(m), 0);
+            let x = audio(Mode::M2);
+            feed(m, &x[x.len() / 2..x.len() * 3 / 4]);
+            assert_eq!(sbx_sstv_rxw_signal(m), 4);
+            feed(m, &[0; 12_000 * 3]);
+            assert_eq!(sbx_sstv_rxw_signal(m), 1 | 4 | 8);
+            sbx_sstv_rxw_done(m);
+            assert_eq!(sbx_sstv_rxw_signal(m), 0);
         }
     }
 }

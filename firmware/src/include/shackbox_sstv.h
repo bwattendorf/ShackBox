@@ -26,9 +26,16 @@
 extern "C" {
 #endif
 
-/* start(mode): a picture begins. line(y, rgb): line y (0..height-1) is in,
+/* A picture goes on through a fade: its lines keep their time, drawn from
+ * what is heard (noise), and it is there again when the signal is. One whose
+ * VIS was not heard is joined late, by the length and spacing of its syncs:
+ * its line 0 is then the first line received.
+ *
+ * start(mode): a picture begins. line(y, rgb): line y (0..height-1) is in,
  * width x 3 bytes, valid during the call only; lines come in order (Robot 36
- * and PD hand over two at a time). end(lost): 0 = all lines, 1 = sync lost. */
+ * and PD hand over two at a time). end(lost): 0 = its
+ * length is over; 1 = the signal went and never came back, or a new picture
+ * (its start comes next) cut this one short. */
 void sbx_sstv_rx_set(void (*start)(int mode),
                       void (*line)(int y, const uint8_t *rgb),
                       void (*end)(int lost));
@@ -64,6 +71,9 @@ uint32_t sbx_sstv_tx_read_freq(int16_t *out, uint32_t n);
  *     callbacks; 0, -1 mem is NULL, -2 len under size(modes).
  *   modes: as sbx_sstv_rx_modes; leaves out modes the area's size does not
  *     take (a 14 kB area never takes Scottie DX or PD).
+ *   signal: of the picture coming in (or the last one): 1 its signal is
+ *     gone now, 2 it went and came back, 4 joined late, 8 a picture is on
+ *     and its last two syncs or more were not found. Not from a callback.
  *   done: mark the area unused before freeing it.
  * With a mem not made by init (or after done) every call does nothing and
  * returns 0. */
@@ -76,6 +86,7 @@ void     sbx_sstv_rxw_set(void *mem, void (*start)(int mode),
 void     sbx_sstv_rxw_reset(void *mem);
 int      sbx_sstv_rxw_busy(void *mem);
 void     sbx_sstv_rxw_push(void *mem, const int16_t *x, uint32_t n);
+uint32_t sbx_sstv_rxw_signal(void *mem);
 void     sbx_sstv_rxw_done(void *mem);
 
 /* Seconds a whole picture takes; 0 for an unknown mode. */
