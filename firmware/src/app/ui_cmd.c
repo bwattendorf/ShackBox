@@ -970,9 +970,25 @@ static int cmd_replay(int argc, char **argv)
 
 static int cmd_rds(int argc, char **argv)
 {
+    static const char *const how[4] = { "clean", "mended", "known", "told" };
+
     if (argc == 1 && same_text(argv[0], "clear")) {
         rds_clear();
         say("cleared\n");
+        return CMD_OK;
+    }
+    if (argc == 1 && same_text(argv[0], "pairs")) {     /* the name's, oldest first: when, place, letters, blocks B and D */
+        uint32_t n = rds.pair_count, now = rds.bits;
+
+        for (uint32_t k = n > RDS_PAIRS ? n - RDS_PAIRS : 0; k != n; k++) {
+            struct rds_pair p = rds.pairs[k % RDS_PAIRS];
+            unsigned long ago = (unsigned long)(now - p.at) * 10 / 1187;
+
+            say("-%lu.%lu s  %d \"%c%c\"  B %s, D %s\n", ago / 10, ago % 10, p.seg,
+                p.two >> 8 >= 0x20 && p.two >> 8 < 0x7F ? p.two >> 8 : '?',
+                (p.two & 0xFF) >= 0x20 && (p.two & 0xFF) < 0x7F ? p.two & 0xFF : '?', how[p.b & 3], how[p.d & 3]);
+        }
+        say("%lu pairs; PS \"%s\"\n", (unsigned long)n, rds.ps);
         return CMD_OK;
     }
     if (argc)
@@ -1165,7 +1181,7 @@ const struct remote_command ui_commands[] = {
     { "smeter", "[S]", 0, "the S-meter: the DSP's field, stock's S value, dB over S9, mode, passband, FPGA (radio.c); S: least, average, most over S seconds", cmd_smeter },
     { "autoid", "", 0, "the mode detector behind the scope's mode labels: its state, last answer, time and stack (autoid_rx.c)", cmd_autoid },
     { "filter", "", 0, "the receive filter: FIL1..3's widths (* a FILTER popup preset), the shape, PBT, what the settings keep (radio_ui.c)", cmd_filter },
-    { "rds", "[clear]", 0, "WFM's RDS: the station's PI, PTY, PS name, radio text, time; the decoder's state (modes/rds.c)", cmd_rds },
+    { "rds", "[clear | pairs]", 0, "WFM's RDS: the station's PI, PTY, PS name, radio text, time; the decoder's state (modes/rds.c)", cmd_rds },
     { "wifi", "[on|off|scan|join SSID [PW]|console on|off|pass [PW]|powersave on|off|tci on|off]", 0, "Wi-Fi: its state; on or off, a scan, a network to join; the command line on TCP port 7050, its password; 802.11 power save; receive-only TCI on port 40001 (wifi/wifi.c)", cmd_wifi },
     { "ids", "[ID]", 0, "the ID database, " IDS_FILE " and " CODEPLUG_FILE ", or an ID in IDS.BIN (ids.c, cp_card.c)", cmd_ids },
     { "stn", "[CALL|ID|page]", 0, "one station from every source, each part with where it came from (stn_card.c); page: the station page on show", cmd_stn },

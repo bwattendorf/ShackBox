@@ -9,8 +9,17 @@
 #define RDS_TAG_I 0x18          /* the SHARC's slot 0 word tags (dsp/rds.h) */
 #define RDS_TAG_Q 0x19
 
+/* the name's pairs as they came, the last RDS_PAIRS of them (the console's
+ * `rds pairs`, to look into what a station sends) */
+#define RDS_PAIRS 32
 enum { RDS_CLEAN, RDS_MENDED, RDS_KNOWN, RDS_TOLD };    /* a block: clean; a short burst mended; that,
                                          * and the same word as before; too bad, but near one sent before */
+struct rds_pair {
+    uint32_t at;                /* when, in bits */
+    uint16_t two;               /* the letters */
+    uint8_t seg;                /* the place, 0..3 */
+    uint8_t b : 4, d : 4;       /* how block B (the place) and D (the letters) came */
+};
 
 struct rds_state {
     /* what the station sends */
@@ -38,6 +47,8 @@ struct rds_state {
     uint32_t align_flips;       /* times the pairing changed */
     float pi_pow, pq_pow;       /* power in I and in Q after the Costas loop (AGC'd) */
     uint32_t group_count[32];   /* by type and version: 2 * type + B */
+    struct rds_pair pairs[RDS_PAIRS];   /* the newest at pair_count - 1 */
+    uint32_t pair_count;
 };
 
 extern struct rds_state rds;

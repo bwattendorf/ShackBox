@@ -487,6 +487,9 @@ static void name_group(int known, int clean_b, int sure_b)
             return;
         blk[3] = ps_pair[seg][k].two;
     }
+    rds.pairs[rds.pair_count++ % RDS_PAIRS] = (struct rds_pair){
+        rds.bits, blk[3], (uint8_t)seg,
+        (uint8_t)(clean_b ? RDS_CLEAN : !(blk_ok & 2) ? RDS_TOLD : known ? RDS_KNOWN : RDS_MENDED), (uint8_t)how };
     name_pair(seg, blk[3], known || clean_b, (known || clean_b) && how == RDS_CLEAN, sure_b && how == RDS_CLEAN,
               how == RDS_TOLD);
 }
@@ -784,6 +787,7 @@ static void do_clear(void)
         for (int i = 0; i < PS_KEPT; i++)
             ps_pair[k][i].n = 0;
     ps_b_have = 0;
+    rds.pair_count = 0;
     rds.ct_valid = 0;
     rds.synced = 0;
     last_t = -1;
