@@ -17,7 +17,7 @@
 
 #define ROW_X   4
 #define ROW_W   (DIG_UI_KEYS_X - ROW_X - 8)
-#define ROW_H   16
+#define ROWS_H  178                     /* all the bands' rows: what is left over the two lines (at most 17 a row) */
 #define COLS    6
 
 static const uint32_t colour[SCOUT_BANDS] = {
@@ -158,7 +158,7 @@ static lv_obj_t *text(lv_obj_t *parent, int x, int y, int w, const lv_font_t *f,
 void scout_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*map)(void))
 {
     lv_obj_t *k, *l;
-    int y = top + 16;
+    int y = top + 14, pitch;
 
     load_cfg();
     memset(&u, 0, sizeof u);
@@ -166,23 +166,24 @@ void scout_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*map)(voi
     u.exit = exit;
     u.map = map;
     u.n = scout_n_bands();
+    pitch = ROWS_H / u.n > 17 ? 17 : ROWS_H / u.n;
     for (int c = 0; c < COLS; c++)
-        lv_label_set_text(text(root, ROW_X + col_x[c], top + 1, col_w[c], &ui_font_semi_12, UI_DIM), tr_id(col_head[c]));
+        lv_label_set_text(text(root, ROW_X + col_x[c], top - 1, col_w[c], &ui_font_semi_12, UI_DIM), tr_id(col_head[c]));
     for (int i = 0; i < u.n; i++) {
-        u.row[i] = key(root, ROW_X, y + i * (ROW_H + 1), ROW_W, ROW_H, on_row, (void *)(intptr_t)i);
+        u.row[i] = key(root, ROW_X, y + i * pitch, ROW_W, pitch - 1, on_row, (void *)(intptr_t)i);
         lv_obj_set_style_radius(u.row[i], 3, 0);
         stn_touch(u.row[i], STN_HOLD, pick_far, i);
-        u.swatch[i] = ui_box(u.row[i], 4, 3, 10, 10);
+        u.swatch[i] = ui_box(u.row[i], 4, (pitch - 11) / 2, 10, 10);
         lv_obj_set_style_radius(u.swatch[i], 2, 0);
         lv_obj_set_style_border_width(u.swatch[i], 2, 0);
         lv_obj_set_style_border_color(u.swatch[i], ui_c(colour[i]), 0);
         for (int c = 0; c < COLS; c++)
-            u.cell[i][c] = text(u.row[i], col_x[c], 1, col_w[c], &ui_font_semi_12, UI_FG);
+            u.cell[i][c] = text(u.row[i], col_x[c], (pitch - 15) / 2, col_w[c], &ui_font_semi_12, UI_FG);
         lv_label_set_text(u.cell[i][0], scout_band_name(i));
     }
-    y += u.n * (ROW_H + 1) + 2;
+    y += u.n * pitch;
     u.status = text(root, ROW_X, y, ROW_W, &ui_font_semi_14, UI_FG);
-    u.why = text(root, ROW_X, y + 18, ROW_W, &ui_font_semi_12, UI_AMBER);
+    u.why = text(root, ROW_X, y + 17, ROW_W, &ui_font_semi_12, UI_AMBER);
 
     u.start = key(root, DIG_UI_KEYS_X, top + 4, DIG_UI_KEY_W, 40, on_start, 0);
     u.start_lbl = ui_text(u.start, &ui_font_bold_16, UI_FG, tr(STR_SCOUT_START));
@@ -235,9 +236,7 @@ static const char *why_not(const struct scout *s)
 
 /* Scouting on a PC's time and not the GPS's (rtos/ontime.h): said after
  * @t, "...; PC 12 min"; with no time, and the PC's too old by now: "...;
- * PC time too old: send it again". On the first line, which is on the
- * screen: the second (why_not) lies under its edge with eleven bands
- * listed */
+ * PC time too old: send it again" */
 static void whose_time(char *t, int size)
 {
     char w[48];

@@ -16,7 +16,7 @@ wait 1000
 shot scout_1_page.png
 
 # 2 m unticked (its row, the last), then START
-ui touch 100 240
+ui touch 100 226
 wait 300
 ui touch 442 70
 wait 2000
