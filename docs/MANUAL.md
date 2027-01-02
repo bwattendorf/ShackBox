@@ -2252,8 +2252,9 @@ opens when a signal quiets it.
 - 1 to 49 %: the noise squelch alone. Low settings open on weak, noisy
   signals; at 49 % it wants a fairly clean signal (about 20 dB SINAD). It
   opens about 30 ms after a signal comes and closes about 150 ms after
-  it goes, with 3 dB between the opening and closing points so a weak
-  signal does not chatter. A strong station's speech never closes it.
+  it goes (up to about half a second in the narrowest filter), with 3 dB
+  between the opening and closing points (less under 12 %) so a weak signal
+  does not chatter. A strong station's speech never closes it.
 - 50 % and up: the noise squelch at its tightest and the S-meter squelch
   too: 50 % any S-meter reading, about 75 % S9, 100 % about S9+60 dB.
 
@@ -2264,16 +2265,18 @@ says how far over the noise it must be. 20 to 30 % is the usual setting: an
 empty channel is silent, and a carrier opens it from about 4 dB over the
 noise, before speech on it is easy to read. Turn SQL to 0 to hear everything,
 for a weak short-wave station too. Two stations of the same strength at once,
-about 400 Hz apart, can close it. Tested on the computer with made-up
-signals; not yet checked on a radio.
+about 400 Hz apart, can close it. A strong signal without a steady carrier
+(FM, SSB or digital heard in AM) now stays silent, also at 50 % and up, where
+the S-meter alone opened it before: SQL 0 lets it through. Tested on the
+computer with made-up signals; not yet checked on a radio.
 
 In WFM, SSB and CW, SQL is the S-meter squelch only (open below 50 %). With
 stock's SHARC program, or a DSPPROG.BIN from before this, FM or AM is the
 same (no such reading). FM's noise squelch is built and tested on the PC on
 synthetic FM.
 
-What waits for a clear channel before it sends (APRS, packet, the
-digipeater) never sends in AM with SQL under 50 %, as before.
+APRS, packet and the digipeater wait for a clear channel before they send.
+They send in FM only, never in AM, whatever SQL is.
 
 #### SCAN
 
@@ -3700,6 +3703,8 @@ the app tunes **10 MHz AM**; **MULTI** steps through the six frequencies
   shows the last decoded minute, or *Waiting...*. Below it: the date and
   day of the year, the daylight-saving and leap-second flags, the UT1 − UTC
   correction, and how many frames have been read and how long ago.
+- Set SQL to 0 here: closed, the squelch silences a weak station, and the app
+  hears nothing either.
 - The S-meter and the frequency are at the top as on any page. **EXIT**
   goes back to where the app was opened and leaves the radio on the
   frequency ShackBox had before you started it.
