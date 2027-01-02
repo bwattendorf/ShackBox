@@ -264,6 +264,28 @@ def main():
        and "radio.channel_busy = radio.mode == RADIO_AM ? am_sql_busy(s_over, quiet, carrier) "
            ": fm_sql_busy(quiet, carrier, radio.sql, open);" in sqb,
        "drivers/radio.c: AM's channel busy by the S-meter as before (always under 50 %), or a carrier")
+    # the glue round it: no reading of the channel or the mode before, and
+    # the scans and their pages asking for the mode's own
+    ok("static inline int radio_sql_reading(int mode) { return mode == RADIO_FM ? radio.quiet "
+       ": mode == RADIO_AM ? radio.carrier : -1; }"
+       in re.sub(r"\s+", " ", strip_comments((ROOT / "drivers/radio.h").read_text())),
+       "drivers/radio.h: radio_sql_reading() is FM's reading in FM, AM's in AM, none in the rest")
+    ok("l.quiet = radio_sql_reading(radio.mode);" in re.sub(r"\s+", " ", body(strip_comments(
+        (ROOT / "drivers/radio.c").read_text()), "look_read")),
+       "drivers/radio.c: look_read() dates the reading of the mode it is in")
+    ok(re.search(r"if \(radio\.hz != sq_hz \|\| radio\.mode != sq_mode\) \{ fm_sql_reset\(&fm_sq\); "
+                 r"fm_sql_reset\(&fm_ch\); sq_hz = radio\.hz; sq_mode = radio\.mode; \}", sqb) is not None
+       and 0 <= sqb.find("fm_sql_reset(&fm_ch);") < sqb.find("fm_sql_step("),
+       "drivers/radio.c: a retune or a new mode starts both squelch states anew, before they are asked")
+    for fn in ("radio_init", "radio_restart"):
+        ok("radio.quiet = radio.carrier = -1;" in re.sub(r"\s+", " ", body(strip_comments(
+            (ROOT / "drivers/radio.c").read_text()), fn)), "drivers/radio.c: %s() forgets both readings" % fn)
+    for name, call in (("scan_ui.c", "scan_look_sql_open(tuned_mode(), radio.sql, radio_sql_reading(tuned_mode()))"),
+                       ("scanner_ui.c", "scan_look_sql_open(radio.mode, radio.sql, radio_sql_reading(radio.mode))"),
+                       ("scan_cmd.c", "scan_look_sql_open(mode, radio.sql, radio_sql_reading(mode))")):
+        text = re.sub(r"\s+", " ", strip_comments((ROOT / "app" / name).read_text()))
+        ok(call in text and text.count("scan_look_sql_open(") == 1 and "radio.quiet" not in text,
+           "app/%s: SQL open on everything asked with the mode's own reading" % name)
     ok("open = open && radio.smeter >= 0" in sqb, "drivers/radio.c: from 50 % the S-meter's test as well, not instead")
 
     # VOX's levels (ShackBox, #118; tests/test_vox_lvl.c has the levels):

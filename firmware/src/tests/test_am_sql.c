@@ -19,6 +19,7 @@
  * - a second carrier on the channel, 6 dB under it or weaker, does not
  *   close it (one as strong as it does: printed, a limit);
  * - a retune: the reading says empty, or the squelch opens, in 100 ms;
+ *   am_reset() (a new mode or filter) leaves nothing of the carrier before;
  * - "somebody on the channel" (am_sql_busy): never clear where the squelch
  *   before this was open. */
 #include "host.h"
@@ -361,6 +362,28 @@ static void timing(void)
     }
 }
 
+/* the receiver started anew on an empty channel after a carrier: nothing
+ * of the average is left, so its first readings are not the carrier's */
+static void anew(void)
+{
+    int top = 0;
+
+    receiver(9000.0, LP_SHARP);
+    air(40.0, 0.0, 0.0, TONE);
+    for (int j = 0; j < 20 * POLL; j++)
+        frame();
+    CHECK(am_carrier() > 240);
+    receiver(9000.0, LP_SHARP);
+    CHECK_EQ(am_carrier(), 0);
+    air(-99.0, 0.0, 0.0, TONE);
+    for (int j = 0; j < 3 * POLL; j++) {
+        frame();
+        top = am_carrier() > top ? am_carrier() : top;
+    }
+    printf("am_reset() after a strong carrier: %d of 255 at most in the next 30 ms of noise\n", top);
+    CHECK(top < 60);
+}
+
 /* flat fading, 20 dB over the noise on average: it closes in the deep
  * fades that last, and is open 200 ms after the signal is back */
 static void fading(void)
@@ -475,6 +498,7 @@ int main(void)
     noise();
     carriers();
     timing();
+    anew();
     fading();
     two();
     busy();
