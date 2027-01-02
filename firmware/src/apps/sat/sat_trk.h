@@ -110,6 +110,12 @@ struct sat_status {
     int16_t up_trim;                    /* Hz */
 };
 
+/* where the receiver listens: with TRACK on the operator's dial counts too */
+static inline uint32_t sat_trk_rx_hz(const struct sat_status *s)
+{
+    return s->heard_hz && s->track ? s->heard_hz + (uint32_t)s->dial_hz : s->heard_hz;
+}
+
 void sat_trk_open(void);                /* the page opened: the files read, the task made */
 void sat_trk_close(void);               /* closed: TRACK off, the task ends, its memory back */
 void sat_trk_select(int sat);           /* the satellite chosen (sat_row.sat) */

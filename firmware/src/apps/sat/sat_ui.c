@@ -466,7 +466,7 @@ void sat_ui_update(void)
             if (s.heard_hz && r) {
                 int32_t dop = (int32_t)(s.heard_hz - r->down_hz);
 
-                freq(f, sizeof f, s.heard_hz);
+                freq(f, sizeof f, sat_trk_rx_hz(&s));
                 lv_snprintf(t, sizeof t, tr(STR_SAT_RX), f, sat_list_mode_name(r->mode));
                 lv_label_set_text(u.info[2], t);
                 freq(f, sizeof f, r->down_hz);

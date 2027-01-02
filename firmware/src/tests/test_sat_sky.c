@@ -128,8 +128,26 @@ static void now_field(void)
     }
 }
 
+/* the big RX figure: where the receiver listens, the dial with it (#208) */
+static void rx_figure(void)
+{
+    struct sat_status st = { .heard_hz = 145803300, .dial_hz = 500 };
+
+    CHECK_EQ(sat_trk_rx_hz(&st), 145803300);            /* TRACK off: the downlink as heard here */
+    st.track = 1;
+    CHECK_EQ(sat_trk_rx_hz(&st), 145803800);
+    st.dial_hz = -12500;
+    CHECK_EQ(sat_trk_rx_hz(&st), 145790800);
+    st.dial_hz = 0;
+    CHECK_EQ(sat_trk_rx_hz(&st), 145803300);
+    st.heard_hz = 0;                                    /* no downlink listed */
+    st.dial_hz = -500;
+    CHECK_EQ(sat_trk_rx_hz(&st), 0);
+}
+
 int main(void)
 {
+    rx_figure();
     sines();
     compass();
     everywhere();
