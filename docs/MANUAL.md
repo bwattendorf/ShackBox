@@ -2623,6 +2623,43 @@ nor are the frequency and the RF settings, so USE never turns a transmitter on.
 With LINK on, USE moves the link to the new network. The list is
 `\SHACKBOX\CONFIG\HOTSETS.TXT` on the SD card.
 
+**LIVE** (the key beside TERM) is one page to watch the hotspot and to choose
+what the radio is. **PC-tested, radio check pending.**
+
+- The map shows day and night, your own place (the cross) and the last
+  callers: green with a line to you while one talks, red after that. A hollow
+  dot is placed by its call sign's country or district only, so it is not
+  where the station is. Right of it are UTC, your local time, a line for each
+  network's link, and the last calls; touch a call, or its dot, to see it on
+  the map and below. Without `WORLD.MAP` on the card the land is missing.
+- The large line is who talks now, or talked last: name and place (from the
+  call signs by DMR ID, below), mode, time slot or reflector, talk group and
+  time. **gaps 2%** means that 2 of 100 voice frames did not come in time. The
+  networks do not say a bit error rate. Touch the call for its station page.
+- The top row has your first five **SAVED** setups, one touch to go there; the
+  key at its right opens the whole list. A setup never changes a switch.
+- The mode key is lit for what the radio is now:
+  - **RADIO**: an ordinary radio. The link, TERM, RELAY and RF TX are off, and
+    you get back the frequency, mode, shift and tone from before HOTSPOT
+    (unless you have tuned elsewhere, or came from a code plug channel).
+  - **TERMINAL**: the radio itself is the handheld. Your microphone and PTT go
+    to the network over Wi-Fi. RELAY and RF TX are off: nothing goes on the
+    air.
+  - **HOTSPOT**: it relays for your handheld. **This transmits.** It first
+    shows the frequency, TX MODE, TX POWER and time limit, and what is still
+    missing, such as Transmit OFF, no FREQ or no DMR ID. **START** then tunes
+    the radio to FREQ in TX MODE, simplex, and turns RELAY, RF TX and LINK on.
+    The handheld must be in the same mode, and every call still goes through
+    the whole transmit check.
+
+  None of the three is lit when you set the switches another way, for example
+  LINK alone to listen. The link stays when you change between TERMINAL and
+  HOTSPOT. After a power-on it is always RADIO. RELAY and RF TX stay as HOTSPOT
+  set them, as they do in SETUP, so a later LINK ON puts calls on the air
+  again; touch RADIO to end with them off.
+- **RPT DIR** opens the [repeater list](#rpt-dir): touch one to go to its
+  frequency, shift and tone.
+
 - **LINK** links to the network chosen in SETUP; HEARD and RECENT show who
   was heard; network calls play through the radio's own receive path. A
   dashboard is at `/hotspot` on the web page (it needs `CONSOLE_PASSWORD`,

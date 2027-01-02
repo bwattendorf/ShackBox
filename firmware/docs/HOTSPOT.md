@@ -663,6 +663,40 @@ Next (not built): the radio fetching DVRef's lists itself over Wi-Fi
 the card, the callsign from SET > My Station and a contact setting), and
 LIST for P25/NXDN once those networks are on the hotspot.
 
+## LIVE (`app/hs_live.c`, `app/hs_live_ui.c`, #289)
+
+DV GW > LIVE: the calls on a map, and one key RADIO / TERMINAL / HOTSPOT. The
+key has no state of its own. It reads and sets the switches there were:
+
+| | LINK | TERM | RELAY, RF TX |
+| --- | --- | --- | --- |
+| RADIO | off | off | off |
+| TERMINAL | on | on | off, and read back, before TERM and LINK go on |
+| HOTSPOT | on | off | on, by START alone |
+
+- START is the one touch that confirms. `hsl_need()` looks at everything first
+  (Scout, AllStarLink or EchoLink, the call, `hs_route_net()` with its lock,
+  Transmit ON, FREQ, our ID for TX MODE, and whether the radio can go there),
+  when the question opens and again at the touch. It decides nothing for the
+  transmitter: `hs_air.c`, `radio.c` and `tx_guard.c` check each call as before.
+- RF MODE FIXED never tuned the radio to FREQ. START does, as RPT DIR tunes to a
+  repeater (`mem_extra_busy`, `cp_tune_leave`, `radio_request`,
+  `mem_extra_apply`), simplex. What was there is kept in RAM and put back by
+  RADIO or TERMINAL while the page is open, once nothing transmits, and only if
+  the radio is still on the hotspot's frequency.
+- LINK and TERM are off at every start, so the page opens as RADIO.
+- "gaps" is `hsj_gaps()`: the silences the jitter buffer filled between two
+  frames it played. The reflector protocols carry no bit error rate that we
+  read.
+- The page's memory comes from the heap while it is open. The map's drawing is
+  shared with CLOCK (`app/world_draw.c`).
+- `tools/test_tx_paths.py` holds the page to this; `tests/test_hs_live.c` and
+  `tools/test_sim_hotspot_live.py` check the rest.
+
+Not done: a key for a simplex frequency, the caller's own local time, the same
+page on the web, and the handheld's own calls in the list (only the network's
+are kept today).
+
 ## Network Terminal (TERM)
 
 MENU > DV > DV GW > TERM: talk to the linked network on the radio's own
