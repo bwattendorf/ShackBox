@@ -642,8 +642,9 @@ the **Beta bug report** form:
   plan until you choose your country:** SET > Function > TX Band Plan, with
   Transmit OFF, by hand on the radio. Pick US, Canada, UK or EU and answer
   YES to "is this the country of your amateur licence?". A radio whose region cannot be read at all transmits nothing.
-  On a radio whose code is known, a touch there only moves to a narrower
-  plan. Any plan can be chosen from the USB console too,
+  On a radio whose code is known, the same row offers the plans within the
+  radio's own (a US radio: US and Canada), so a narrower one can be taken
+  back. Any plan can be chosen from the USB console too,
   with Transmit OFF (`tx region us`, `ca`, `uk`, `eu` or `jp`). Canada's
   plan has the US plan's band edges (RBR-4, July 2022) without its 630 m
   switch; 60 m is left out of both. Whatever the
@@ -3700,7 +3701,8 @@ has no transmit path at all, and never keys the radio. It opens on **14.109 MHz
 USB**; **CHAN** steps through eight amateur calling channels (3.596, 7.102,
 10.1455, 14.109, 18.106, 21.096, 24.926 and 28.146 MHz, from the HFLINK
 network's list) and **SCAN** goes round them, staying where a station is
-heard. The list says which channel each was heard on. Or tune **USB** on any
+heard. **SKIP** leaves the channel you are on out of the scan, until you
+touch it again there (now **SKIPPED**) or leave the app. The list says which channel each was heard on. Or tune **USB** on any
 ALE calling channel; the receive audio is the speaker's, before the
 volume knob, so **the squelch must be open**.
 
@@ -5082,11 +5084,14 @@ DATA OFF MOD = USB. MIC is the default.
   hold, as with the radio's microphone. MIC GAIN, TX EQ and COMP work on the
   PC's sound too.
 - **While MOD Input is USB, a program on the PC can key the radio** whenever
-  Transmit is ON. If the program closes without letting go, the Time-Out Timer
-  ends it; if the USB cable comes out, it ends at once.
+  Transmit is ON. If the program closes its port or the USB cable comes out,
+  it ends at once; a program that never raises DTR is ended by the Time-Out
+  Timer.
 - A Bluetooth headset's PTT still sends the headset. VOX and the digital voice
   modes still use the radio's microphone.
 - Set it back to MIC when you unplug the PC, or the PTT sends silence.
+- Inside a card app the PTT always sends the radio's own microphone,
+  whatever MOD Input says.
 - PACKET > PC TX is something else: it is for data programs, and ends after a
   short quiet.
 
