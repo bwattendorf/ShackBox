@@ -46,6 +46,7 @@ static volatile uint8_t unlocked[GEN_TX_KINDS] = {
     [GEN_TX_WEBPTT] = GEN_TX_BENCH_WEBPTT,
     [GEN_TX_FDV] = GEN_TX_BENCH_FDV,
     [GEN_TX_DIGI] = GEN_TX_BENCH_DIGI,
+    [GEN_TX_JT9] = GEN_TX_BENCH_JT9,
 };
 static const char *const names[GEN_TX_KINDS] = {
     [GEN_TX_FT8] = "ft8",
@@ -71,6 +72,7 @@ static const char *const names[GEN_TX_KINDS] = {
     [GEN_TX_WEBPTT] = "webptt",
     [GEN_TX_FDV] = "freedv",
     [GEN_TX_DIGI] = "digi",
+    [GEN_TX_JT9] = "jt9",
 };
 
 static volatile uint8_t armed[GEN_TX_KINDS];

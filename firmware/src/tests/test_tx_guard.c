@@ -2093,6 +2093,19 @@ static void jt65_source(void)
     CHECK(tx_guard_ask_max(TXG_SRC_JT65) <= r->key_s);
 }
 
+/* JT9 (apps/weak/jt9_tx.c): as JT65's, 85 symbols of 0.576 s (48.96 s) */
+static void jt9_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_JT9];
+
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_JT9));
+    CHECK(r->key_s * 1000 > 48960 + 900 + 800); /* the symbols, the keying and radio.c's tail */
+    CHECK(r->key_s * 1000 < 60000 - 1400);      /* inside our minute, keyed at its latest */
+    CHECK(r->per_hour > 0 && r->per_hour <= 30);        /* every other minute at most */
+    CHECK(r->gap_s >= 60 && r->gap_s < 120);
+    CHECK(tx_guard_ask_max(TXG_SRC_JT9) <= r->key_s);
+}
+
 /* Olivia (app/olivia_tx.c): its own limits, automatic like FSK Hell's
  * lines; a 48-character line in 8/250 (16 blocks of 64 symbols at 31.25 a
  * second, 32.8 s, and the fade) needs an ask over radio.c's 30 s */
@@ -2605,6 +2618,9 @@ static void ask_caps(void)
         } else if (s == TXG_SRC_JT65) {
             CHECK(c * 1000 > 46811 + 900);
             CHECK(c <= tx_guard_rules[TXG_SRC_JT65].key_s);
+        } else if (s == TXG_SRC_JT9) {
+            CHECK(c * 1000 > 48960 + 900);
+            CHECK(c <= tx_guard_rules[TXG_SRC_JT9].key_s);
         } else if (s == TXG_SRC_OLIVIA) {
             CHECK(c * 1000 > 32768 + 2000);
             CHECK(c <= tx_guard_rules[TXG_SRC_OLIVIA].key_s);
@@ -3819,7 +3835,7 @@ static const int every_source[] = {
     TXG_SRC_BEACON, TXG_SRC_DIGI, TXG_SRC_BBS, TXG_SRC_CW, TXG_SRC_WEB, TXG_SRC_RTTY, TXG_SRC_PSK, TXG_SRC_HELL,
     TXG_SRC_SWEEP, TXG_SRC_SWEEP_ID, TXG_SRC_TBEACON, TXG_SRC_FT4, TXG_SRC_SSTV, TXG_SRC_JT65, TXG_SRC_OLIVIA,
     TXG_SRC_DVMEM, TXG_SRC_DVREPLY, TXG_SRC_FELD, TXG_SRC_DTMF, TXG_SRC_VMEM, TXG_SRC_ARDOP, TXG_SRC_USBAUDIO,
-    TXG_SRC_XARA, TXG_SRC_HOTSPOT, TXG_SRC_JS8, TXG_SRC_DVPIC, TXG_SRC_TUNE,
+    TXG_SRC_XARA, TXG_SRC_HOTSPOT, TXG_SRC_JS8, TXG_SRC_DVPIC, TXG_SRC_TUNE, TXG_SRC_JT9,
 };
 #define N_EVERY (int)(sizeof every_source / sizeof every_source[0])
 
@@ -5315,6 +5331,7 @@ int main(void)
     ft4_source();
     sstv_source();
     jt65_source();
+    jt9_source();
     olivia_source();
     js8_source();
     dv_sources();

@@ -123,6 +123,7 @@ int txfreq_src_ok(int src)
     case TXG_SRC_RTTY: case TXG_SRC_PSK: case TXG_SRC_HELL: case TXG_SRC_FELD: case TXG_SRC_OLIVIA:
     case TXG_SRC_SSTV: case TXG_SRC_FT8: case TXG_SRC_FT4: case TXG_SRC_JT65: case TXG_SRC_USBAUDIO:
     case TXG_SRC_JS8:                   /* JS8's frames: the operator's message, as FT8's */
+    case TXG_SRC_JT9:                   /* JT9's: the same */
         return 1;
     default:                            /* unattended, or not known: on the frequency shown */
         return 0;

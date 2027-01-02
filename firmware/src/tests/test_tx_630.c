@@ -72,6 +72,7 @@ int main(void)
     CHECK_EQ(tx_guard_freq(473600, RADIO_USB, 1), TXG_OUT_OF_BAND);
     CHECK_EQ(tx_guard_freq(472010, RADIO_CW, 0), TXG_OUT_OF_BAND); /* over the edge */
     CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, 474200, RADIO_USB, 1), TXG_630M);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_JT9, 474200, RADIO_USB, 1), TXG_630M);        /* docs/TX_630M.md: a proposal */
     CHECK_EQ(tx_guard_may_key(TXG_SRC_HOTSPOT, 474200, RADIO_USB, 1) != TXG_OK, 1);
     /* the power: 1 % there whatever is asked, by hand too; the other bands as ever */
     one = tx_guard_drive_of(cal, 1);

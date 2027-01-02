@@ -1060,6 +1060,7 @@ static const uint8_t src_sends[TXG_SRC_N] = {
     [TXG_SRC_DVPIC] = E_VOICE | E_IMAGE,        /* a picture, and voice with it if the PTT is held (radio.c): phone and
                                            image, 97.307(f)(2). Not data: the voice passes no check of its own */
     [TXG_SRC_TUNE] = E_CW,
+    [TXG_SRC_JT9] = E_DATA,
 };
 
 /* SET > Function > MOD Input (drivers/mod_in.h). A program that has
@@ -1379,6 +1380,7 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_HOTSPOT] = { 120, 60, 0 },    /* a relayed call, 2 min at most; a reply is a call heard on RF; 60 an hour */
     [TXG_SRC_DVPIC]  = { 120, 60,   0 },    /* a picture, 115 s at most (dv_send.h); a touch each, so no gap */
     [TXG_SRC_TUNE]   = {  20, 20,  10 },    /* a tuner's carrier; the page lets go by 19 s */
+    [TXG_SRC_JT9]    = {  53, 30, 115 },    /* 48.96 s of symbols; asks 52; every other minute at most, a press each */
 };
 
 /* the antenna sweep: open between tx_guard_sweep_begin and _end */
@@ -1564,7 +1566,7 @@ uint32_t tx_guard_idle_ms(void)
 
 int tx_guard_ask_max(int src)
 {
-    return src == TXG_SRC_WSPR || src == TXG_SRC_SSTV || src == TXG_SRC_JT65 || src == TXG_SRC_OLIVIA ||
+    return src == TXG_SRC_WSPR || src == TXG_SRC_SSTV || src == TXG_SRC_JT65 || src == TXG_SRC_JT9 || src == TXG_SRC_OLIVIA ||
            src == TXG_SRC_HOTSPOT || src == TXG_SRC_DVPIC ? tx_guard_rules[src].key_s : TX_GUARD_ASK_MAX_S;
 }
 

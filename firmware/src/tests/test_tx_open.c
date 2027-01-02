@@ -1,7 +1,7 @@
 /* What the release candidate ships (Bruce, 2026-12-25: every transmit
- * feature on, 100 %): built with the switches as their headers have them
+ * feature on, 100 %; JT9's, built after it and never benched, stays locked): built with the switches as their headers have them
  * (the other tests build with all of them 0, Makefile TX_SWITCHES). Every
- * kind starts open; Transmit OFF at power-on still refuses all of them,
+ * kind but JT9 starts open; Transmit OFF at power-on still refuses all of them,
  * a touch is still needed to arm, and the console can still lock each. */
 #define TX_OPEN_TEST
 #pragma GCC diagnostic ignored "-Wunused-function"
@@ -16,7 +16,7 @@ int main(void)
 {
     /* before anything ran: as the radio starts */
     for (int k = 0; k < GEN_TX_KINDS; k++)
-        CHECK_EQ(gen_tx_locked(k), 0);
+        CHECK_EQ(gen_tx_locked(k), k == GEN_TX_JT9);
     CHECK_EQ(gen_tx_locked(-1), 1);
     CHECK_EQ(gen_tx_locked(GEN_TX_KINDS), 1);
     CHECK_EQ(DV_TX_BENCH_DMR & DV_TX_BENCH_YSF & DV_TX_BENCH_P25 & DV_TX_BENCH_NXDN & DV_TX_BENCH_M17, 1);

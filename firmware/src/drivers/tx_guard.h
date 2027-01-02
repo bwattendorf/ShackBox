@@ -481,8 +481,8 @@ int tx_guard_freq_src(int src, uint32_t hz, int mode, int digital);
  *           modes and FreeDV by those, D-STAR's DV memory and automatic
  *           reply, the hotspot
  *   image   SSTV
- *   data    FT8, FT4, JT65, WSPR, JS8, RTTY's TX line, PSK, Olivia, ARDOP,
- *           XARA, APRS (the beacons, the digipeater), the packet link and
+ *   data    FT8, FT4, JT65, JT9, WSPR, JS8, RTTY's TX line, PSK, Olivia,
+ *           ARDOP, XARA, APRS (the beacons, the digipeater), the packet link and
  *           BBS; and every keying in RTTY mode (its mark)
  *   data or image, either  FSK Hell and Feld Hell (facsimile; 500 Hz or
  *           less is also data below 30 MHz, 97.3(c)(2)(iii)): allowed where
@@ -610,6 +610,7 @@ enum tx_guard_src {
     TXG_SRC_JS8,                        /* JS8, a frame a slot of the operator's message (app/js8_tx.c, on gen_tx) */
     TXG_SRC_DVPIC,                      /* a D-STAR picture sent by the operator's key (app/dv_send.c), one a press */
     TXG_SRC_TUNE,                       /* the antenna tuner's carrier (app/tuner_run.c): inside a tune only */
+    TXG_SRC_JT9,                        /* JT9, one message a press (JT9.BIN, apps/weak/jt9_tx.c, on gen_tx) */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */
@@ -647,7 +648,8 @@ extern const struct tx_guard_rule tx_guard_rules[TXG_SRC_N];
  * seconds to it): TX_GUARD_ASK_MAX_S for every source, but WSPR, whose
  * 162 symbols take 110.6 s, gets its own key-down limit (its rule, 120 s),
  * and so does SSTV (a picture up to Martin M1's 115.2 s; its rule, 120 s),
- * JT65 (126 symbols, 46.8 s from 1 s into the minute; its rule) and
+ * JT65 (126 symbols, 46.8 s from 1 s into the minute; its rule), JT9 (85
+ * symbols, 48.96 s from there; its rule) and
  * Olivia (a 48-character line in 8/250, about 33 s; its rule). An
  * unknown source: TX_GUARD_ASK_MAX_S. */
 #define TX_GUARD_ASK_MAX_S 30

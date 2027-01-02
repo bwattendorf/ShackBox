@@ -182,6 +182,7 @@ static void locks(void)
     CHECK_EQ(GEN_TX_BENCH_JT65, 0);
     CHECK_EQ(GEN_TX_BENCH_OLIVIA, 0);
     CHECK_EQ(GEN_TX_BENCH_JS8, 0);                      /* JS8: locked until its bench check */
+    CHECK_EQ(GEN_TX_BENCH_JT9, 0);                      /* JT9: the same, and as it ships (test_tx_open) */
     for (int k = -1; k <= GEN_TX_KINDS; k++)
         CHECK_EQ(gen_tx_locked(k), 1);
     CHECK_EQ(gen_tx_unlock(GEN_TX_WSPR, 1, 0), -1);     /* Wi-Fi, Bluetooth */
@@ -198,7 +199,8 @@ static void locks(void)
     CHECK_EQ(gen_tx_kind_of("jt65"), GEN_TX_JT65);
     CHECK_EQ(gen_tx_kind_of("Olivia"), GEN_TX_OLIVIA);
     CHECK_EQ(gen_tx_kind_of("JS8"), GEN_TX_JS8);
-    CHECK_EQ(gen_tx_kind_of("jt9"), -1);               /* no such mode on the path */
+    CHECK_EQ(gen_tx_kind_of("jt9"), GEN_TX_JT9);
+    CHECK_EQ(gen_tx_kind_of("q65"), -1);               /* no such mode on the path */
     CHECK_EQ(gen_tx_kind_of(0), -1);
     CHECK(host_same(gen_tx_kind_name(GEN_TX_PSK), "psk"));
     CHECK(host_same(gen_tx_kind_name(99), "?"));

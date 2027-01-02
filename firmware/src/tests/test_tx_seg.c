@@ -394,6 +394,7 @@ static void table_is_the_rule(void)
         { TXG_SRC_PSK, RADIO_USB, 0, D, TXG_SEG_DATA }, { TXG_SRC_RTTY, RADIO_LSB, 1, D, TXG_SEG_DATA },
         { TXG_SRC_BBS, RADIO_FM, 1, D, TXG_SEG_DATA }, { TXG_SRC_MIC, RADIO_RTTY, 0, D, TXG_SEG_DATA },
         { TXG_SRC_ARDOP, RADIO_USB, 0, D, TXG_SEG_DATA }, { TXG_SRC_JS8, RADIO_USB, 1, D, TXG_SEG_DATA },
+        { TXG_SRC_JT9, RADIO_USB, 1, D, TXG_SEG_DATA },
         { TXG_SRC_HELL, RADIO_USB, 1, V | D, TXG_SEG_DATA }, { TXG_SRC_FELD, RADIO_LSB, 0, V | D, TXG_SEG_DATA },
     };
     int in_band = 0, refused = 0;
@@ -456,6 +457,7 @@ static void sources(void)
         [TXG_SRC_HOTSPOT] = S_VOICE,
         [TXG_SRC_SSTV] = S_IMAGE,
         [TXG_SRC_FT8] = S_DATA, [TXG_SRC_FT4] = S_DATA, [TXG_SRC_JT65] = S_DATA, [TXG_SRC_WSPR] = S_DATA,
+        [TXG_SRC_JT9] = S_DATA,
         [TXG_SRC_JS8] = S_DATA, [TXG_SRC_RTTY] = S_DATA, [TXG_SRC_PSK] = S_DATA, [TXG_SRC_OLIVIA] = S_DATA,
         [TXG_SRC_ARDOP] = S_DATA, [TXG_SRC_XARA] = S_DATA, [TXG_SRC_BEACON] = S_DATA, [TXG_SRC_TBEACON] = S_DATA,
         [TXG_SRC_DIGI] = S_DATA, [TXG_SRC_BBS] = S_DATA,

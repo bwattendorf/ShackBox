@@ -92,6 +92,7 @@ static const struct gen_tx_mode on_gen_tx[] = {
     { .name = "FT8", .kind = GEN_TX_FT8, .src = TXG_SRC_FT8, F, .modes = B(USB), .ask_s = 15 },
     { .name = "FT4", .kind = GEN_TX_FT4, .src = TXG_SRC_FT4, F, .modes = B(USB), .ask_s = 8 },
     { .name = "JT65", .kind = GEN_TX_JT65, .src = TXG_SRC_JT65, F, .modes = B(USB), .ask_s = 50 },
+    { .name = "JT9", .kind = GEN_TX_JT9, .src = TXG_SRC_JT9, F, .modes = B(USB), .ask_s = 52 },
     { .name = "JS8", .kind = GEN_TX_JS8, .src = TXG_SRC_JS8, F, .modes = B(USB), .ask_s = 30 },
     { .name = "WSPR", .kind = GEN_TX_WSPR, .src = TXG_SRC_WSPR, F, .modes = B(USB), .ask_s = 116 },
     { .name = "RTTY", .kind = GEN_TX_RTTY, .src = TXG_SRC_RTTY, F, .modes = B(USB) | B(LSB), .ask_s = 30 },

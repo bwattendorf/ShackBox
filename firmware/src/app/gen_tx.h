@@ -10,7 +10,7 @@
  *                 frequency, LINK_TX_PER samples at 24 kHz per call (Q15
  *                 of 4000 Hz), as a struct dv_mode's tx_sample; the voc
  *                 task runs it (gen_tx_voc_mode). One tone at a time:
- *                 FT8, FT4, JT65, WSPR, RTTY's FSK, FSK Hell, SSTV, Olivia; in FM the
+ *                 FT8, FT4, JT65, JT9, WSPR, RTTY's FSK, FSK Hell, SSTV, Olivia; in FM the
  *                 deviation (APRS's AFSK).
  *   GEN_TX_AUDIO  the ARM's sound (the SHARC's transmit source 4,
  *                 radio_tx_audio_source/feed) in place of the microphone:
@@ -76,11 +76,13 @@ enum gen_tx_kind {
                                            operator's PTT keys it in FreeDV, tx_guard refuses while locked
                                            (tx_guard_fdv_locked) */
     GEN_TX_DIGI,                        /* the APRS digipeater (app/aprs_digi.c): a repeated UI frame */
+    GEN_TX_JT9,                         /* JT9 (JT9.BIN, apps/weak/jt9_tx.c): one message a press */
     GEN_TX_KINDS
 };
 
-/* -- The bench switches: ONE LINE PER MODE. ALL 1 since the release
- * candidate (Bruce, 2026-12-25: "all turned on"): a mode starts open, and
+/* -- The bench switches: ONE LINE PER MODE. ALL 1 but JT9's since the release
+ * candidate (Bruce, 2026-12-25: "all turned on"; JT9's transmit came after
+ * it and has had no bench check): a mode starts open, and
  * the console's "gen_tx lock NAME" shuts it until the next start. The
  * bench checks below still stand as what each mode has to pass; they do
  * not hold it any more. 0: the mode starts locked
@@ -178,6 +180,12 @@ enum gen_tx_kind {
  * repeat, deviation and spectrum) */
 #ifndef GEN_TX_BENCH_DIGI
 #define GEN_TX_BENCH_DIGI 1
+#endif
+/* JT9 (JT9.BIN, apps/weak/jt9_tx.h): LOCKED, never keyed. 1 only after its
+ * bench check (docs/TX_STATUS.md, JT9: dummy load, 1 %, a second receiver
+ * decoding it, 49 s of duty) and the owner's word */
+#ifndef GEN_TX_BENCH_JT9
+#define GEN_TX_BENCH_JT9 0
 #endif
 
 enum gen_tx_carrier { GEN_TX_FREQ, GEN_TX_AUDIO, GEN_TX_PC };

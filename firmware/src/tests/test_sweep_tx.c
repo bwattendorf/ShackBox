@@ -682,7 +682,7 @@ static void power_isolated(void)
 {
     static const int others[] = {
         TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_ASKED, TXG_SRC_AUTO, TXG_SRC_FT8, TXG_SRC_WSPR, TXG_SRC_BEACON,
-        TXG_SRC_DIGI, TXG_SRC_BBS, TXG_SRC_CW, TXG_SRC_WEB, TXG_SRC_RTTY, TXG_SRC_PSK, TXG_SRC_HELL,
+        TXG_SRC_DIGI, TXG_SRC_BBS, TXG_SRC_CW, TXG_SRC_WEB, TXG_SRC_RTTY, TXG_SRC_PSK, TXG_SRC_HELL, TXG_SRC_JT9,
     };
     uint8_t one = tx_guard_drive_of(table, 1);
 

@@ -26,7 +26,7 @@ static const char *const names[TXG_SRC_N] = {
     "APRS beacon", "digipeater", "packet, BBS", "CW keyer, beacon", "web PTT", "RTTY", "PSK", "FSK Hell",
     "sweep", "sweep ID", "timed APRS", "FT4", "SSTV", "JT65", "Olivia", "DV memory", "DV reply",
     "Feld Hell", "DTMF", "voice memory", "ARDOP", "PC TX (USB)", "XARA", "hotspot", "JS8", "DV picture",
-    "tuner",
+    "tuner", "JT9",
 };
 
 /* the power-on, as app/main.c card_ready: the statics' own values are
