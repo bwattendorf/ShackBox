@@ -1620,6 +1620,9 @@ export TEST_SRC_contest := app/contest.c app/contest_lib.c app/pota.c $(LANG_SRC
 # it is there (as test_acars_rx), else the test's stand-in, and says so
 export TEST_SRC_cw_key := drivers/tx_guard.c dsp/keyer.c dsp/tonesq.c dsp/cessb.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DCW_FAKE_LIB)
+# test_keyer: the paddle's elements from dsp/keyer.c itself
+TESTS += keyer
+export TEST_SRC_keyer := dsp/keyer.c dsp/cwkey.c dsp/fmath.c dsp/filt.c
 export TEST_SRC_contest_card := app/contest.c app/pota.c $(LANG_SRC)
 # the one whole-radio logbook and its time rule (docs/cloud/b4-log-store.md)
 # test_qso_time: the time rule (app/qso_time.c, qso_time_pick): GPS, then

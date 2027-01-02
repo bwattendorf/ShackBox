@@ -23,7 +23,9 @@
    - 0 ELEC-KEY, an iambic keyer: dot paddle dots, dash paddle dashes,
      both together alternate. Iambic B (68 02 0001) remembers the other
      paddle pressed during an element (and the space after it) and sends
-     it next: squeezed and let go, one more element. Iambic A sends what
+     it next: squeezed and let go, one more element. The element's own
+     paddle counts again only when pressed anew in the space: held past
+     its element and let go in the space, it sends nothing more. Iambic A sends what
      the paddles hold when the space ends, nothing more.
    - 1 BUG-KEY: the dot paddle dots by itself, the dash paddle keys by
      hand for as long as it is held.
@@ -39,7 +41,10 @@
    to come up after the ARM is asked (radio.c tx_on: relays, the PA's
    bias last). Until the transmit bit is on and SETTLE_N more samples
    have gone by, the keyer only remembers what the paddles do, and starts
-   then: the first element is late, never cut short. The transmitter is
+   then: the first element is late, never cut short, and of two paddles
+   the one pressed first goes first (N is not A). Nothing transmitting
+   FORGET_N after the paddles were let go (refused): forgotten, so it does
+   not go out with a later transmission. The transmitter is
    held until the keyer has been idle for the BK-IN delay (68 08, dots x
    10, as stock's BK-IN DELAY 2.0..13.0). */
 
@@ -51,6 +56,8 @@
 #define PI 3.14159265f
 #define DOT_SAMPLES 57600       /* 48 kHz x 1.2 s: a dot at 1 WPM */
 #define SETTLE_N KEYER_SETTLE_N  /* 12 ms after the transmit bit: the PA's bias */
+#define FORGET_N 48000          /* 1 s: a press the transmitter never came up for */
+#define BOUNCE_N 240            /* 5 ms up, or it is the contact's bounce, not a new press */
 #define SIDE_MAX 0.4f           /* the side tone at 100 % */
 
 enum { IDLE, ELEMENT, SPACE };
@@ -69,6 +76,8 @@ static struct nco tone = { 1.0f, 0.0f, 0.99691733f, 0.07845910f };  /* 600 Hz */
 
 static int dot_in, dash_in;     /* the paddle (69) */
 static int dot_mem, dash_mem;   /* pressed meanwhile, still to send */
+static int dot_up, dash_up;     /* samples each paddle has been up, to BOUNCE_N */
+static int wait_n;              /* samples let go, no transmitter yet */
 static int state = IDLE, last = NONE, left;     /* left: samples of the element or space */
 static int key;                 /* the key down now */
 static int ramp;                /* 0..ramp_n */
@@ -160,12 +169,12 @@ static void paddles(int dashes)
 {
   int d, h;
 
-  /* Iambic B: the other paddle pressed during an element, or either
-     during the space, is remembered */
+  /* Iambic B: the other paddle down during an element or its space is
+     remembered; the element's own only when pressed anew in the space */
   if (mode_b && state != IDLE) {
-    if (dot_in && (state == SPACE || last == DASH))
+    if (dot_in && (last == DASH || (state == SPACE && dot_up >= BOUNCE_N)))
       dot_mem = 1;
-    if (dash_in && dashes && (state == SPACE || last == DOT))
+    if (dash_in && dashes && (last == DOT || (state == SPACE && dash_up >= BOUNCE_N)))
       dash_mem = 1;
   }
   if (state == ELEMENT && --left <= 0) {
@@ -215,10 +224,15 @@ float keyer_frame(int transmitting)
     dot_mem = dash_mem = 0;
   } else if (waiting) {         /* the transmitter coming up: remember */
     key = 0;
+    if (!dot_mem && !dash_mem)  /* the first one pressed goes first (element() from paddles()) */
+      last = dash_in && !dot_in ? DOT : NONE;
     if (dot_in)
       dot_mem = 1;
     if (dash_in && type == 0)
       dash_mem = 1;
+    wait_n = dot_in || dash_in || transmitting ? 0 : wait_n + 1;
+    if (wait_n >= FORGET_N)
+      wait_n = dot_mem = dash_mem = 0;  /* refused: not for a later transmission */
   } else if (type == 2) {       /* straight: the tip */
     key = dot_in || dot_mem;
     dot_mem = dash_mem = 0;
@@ -231,6 +245,9 @@ float keyer_frame(int transmitting)
       key = 0;                  /* the bug's hand-keyed dash let go */
     paddles(type == 0);
   }
+
+  dot_up = dot_in ? 0 : dot_up < BOUNCE_N ? dot_up + 1 : dot_up;
+  dash_up = dash_in ? 0 : dash_up < BOUNCE_N ? dash_up + 1 : dash_up;
 
   if (key ? ramp < ramp_n : ramp > 0) {
     ramp += key ? 1 : -1;
