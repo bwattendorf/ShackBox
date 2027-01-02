@@ -80,6 +80,7 @@ DRIVERS := drivers/sd.c drivers/usb.c drivers/usb_desc.c drivers/lcd.c drivers/p
            drivers/play_tx.c drivers/passband.c drivers/filpreset.c drivers/codec_info.c drivers/dsp_load.c drivers/tx_guard.c drivers/ssb_rx.c drivers/mod_in.c \
            drivers/fpga_test.c drivers/wdt.c drivers/cw_key.c drivers/alc_peak.c drivers/audio_pair.c drivers/flash_wait.c drivers/rx_dsp.c drivers/duplex.c drivers/txfreq.c drivers/tx_eq.c
 DRIVERS += drivers/fm_sql.c       # FM's noise squelch (#116)
+DRIVERS += drivers/rx_look.c      # the readings dated, for the scans
 DRIVERS += drivers/chan_busy.c    # is a code plug channel free (its transmit rule)
 DRIVERS += drivers/vox.c          # VOX (#118)
 DRIVERS += drivers/tx_leave.c     # the transmitter off before the program ends

@@ -125,6 +125,13 @@ int radio_mode_filter(int mode);       /* the filter @mode is on, or will be (-1
 void radio_mode_keep(int mode, int filter, int agc);
 int radio_func_ok(int func, int mode);  /* RADIO_FUNC_* there, on the band it is on */
 void radio_sub_apply(void);             /* from the task that owns the sub-CPU link */
+/* a retune's frequency to the sub-CPU now, not at the next tenth of a
+ * second (the scans, app/scan_ui.c); 1 if it went. The same task's. Only
+ * while receiving, with nothing of a transmission under way: else 0 */
+int radio_lo_now(void);
+/* the DSP's last S-meter word, dated (rx_look.h); 0 none yet. Any task */
+struct radio_look;
+int radio_look_get(struct radio_look *out);
 /* UNLK (P0_4) as the pin reads, 0 or 1: the V/UHF LO's lock line. Stock
  * transmitted from 25 MHz up only with it high [VM, DSP.md]: high locked,
  * low not [inferred]. Read from 25 MHz up (below, the LO is off). */

@@ -53,6 +53,7 @@
 #include "ptt_route.h"
 #include "settings.h"
 #include "fm_sql.h"
+#include "rx_look.h"
 #include "txfreq.h"
 #include "vox.h"
 
@@ -1677,10 +1678,13 @@ static void status_words(void)
     link_busy--;
 }
 
+static uint32_t asked_at;               /* ticks() at the last poll sent: a word read later is no older (rx_look.h) */
+
 static void status_frame(void)
 {
     if (!dsp_has_data()) {
         radio_link.polls++;
+        asked_at = ticks();
         dsp_word(fpga_link_out(0x80000000u));
         if (!dsp_wait_data(300)) {
             radio_link.silent++;
@@ -1880,6 +1884,53 @@ static void squelch(void)
         sent_at = ticks();
     }
     radio.channel_busy = fm_sql_busy(quiet, carrier, radio.sql, open);
+}
+
+/* The readings dated, for the scans (rx_look.h): a turn before the DSP is
+ * asked, then its new word, if one came. Written here in the radio task,
+ * read in the gui task (above it) and the console's: whole, interrupts off. */
+static struct rx_look rx_look;
+static struct radio_look look_now;
+
+static void look_turn(void)
+{
+    struct rx_look_at a = { .now = ticks(), .hz = hw_hz, .mode = radio.mode, .band = radio.band };
+
+    a.sent = sub_sent == sub_hz;        /* the gui task writes sub_sent last */
+    a.sent_at = sub_sent_at;
+    rx_look_turn(&rx_look, &a);
+}
+
+static void look_read(void)
+{
+    static uint32_t reads;
+    struct radio_look l;
+    uint32_t irq;
+
+    if (air_reads == reads)
+        return;
+    reads = air_reads;
+    l.n = look_now.n + 1;
+    l.hz = radio.hz;
+    l.mode = radio.mode;
+    l.there_ms = rx_look_there(&rx_look, asked_at);
+    l.sent_ms = rx_look.sent_ms;
+    l.jump = rx_look.jump;
+    l.locked = hw_hz < 25000000u || !radio_pll_unlk();  /* as radio_lo_bad() reads it */
+    l.quiet = radio.quiet;
+    l.smeter = radio.smeter;
+    irq = pins_irq_off();
+    look_now = l;
+    pins_irq_restore(irq);
+}
+
+int radio_look_get(struct radio_look *out)
+{
+    uint32_t irq = pins_irq_off();
+
+    *out = look_now;
+    pins_irq_restore(irq);
+    return out->n != 0;
 }
 
 /* The band scope's sweep, @khz across, centred on the station (DSP.md,
@@ -2143,6 +2194,15 @@ void radio_sub_apply(void)
         radio_start_times.freq_hz = hz;
         LOGI("first frequency to the sub-CPU: %lu Hz", (unsigned long)hz);
     }
+}
+
+int radio_lo_now(void)
+{
+    if (!radio.rx || radio_tx.on || sub_tx || sub_tx_sent || radio_sub_cmd >= 0 || radio_sub_reg >= 0 ||
+        sub_resend || sub_hz == sub_sent)
+        return 0;
+    radio_sub_apply();
+    return sub_hz == sub_sent;
 }
 
 /* A key-up whose transmit frequency (radio_tx_freq: duplex, dTX, SPLIT,
@@ -4310,9 +4370,13 @@ void radio_poll(void)
         radio_want_audio = -1;
         cmd(0x7F000000u | (v ? 3u : 0u));
     }
+    if (!radio.rx || radio_tx.on)
+        rx_look.known = 0;              /* the readings dated anew when it receives again */
     if (radio.rx && radio_status_on) {
+        look_turn();
         status_words();
         squelch();
+        look_read();
     }
     cp_poll();                          /* last: the filter asked with a change is set */
 }

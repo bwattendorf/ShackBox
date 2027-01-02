@@ -110,6 +110,9 @@ void (*volatile radio_net_poll)(void);
  * drivers/flash_wait.c's own (its result all zero: "not read") */
 struct radio_start_times radio_start_times;
 int radio_pll_unlk(void) { return 0; }
+/* no dated readings: a scan goes by its fixed times (app/scan_look.h) */
+int radio_look_get(struct radio_look *out) { (void)out; return 0; }
+int radio_lo_now(void) { return 0; }
 uint32_t radio_sub_sent_hz(void) { return radio.hz; }
 int power_rails_were_off(void) { return 0; }
 const char *dsp_error(int e) { return e ? "error (simulator)" : "ok"; }
