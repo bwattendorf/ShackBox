@@ -311,8 +311,21 @@ static void test_code(void)
     CHECK_STR(v.status, "No manifest: this network does not reach shackbox.app: try a phone's hotspot");
 }
 
+/* the name not found (#297): what helps, whole, with the module's number */
+static void test_no_host(void)
+{
+    base();
+    s.op = UPR_CHECK;
+    s.result = UPD_E_FETCH;
+    s.net_err = UPN_NO_HOST;
+    s.net_code = -6150;
+    upd_view_make(&s, &in, &v);
+    CHECK_STR(v.status, "No manifest: shackbox.app not found (DNS): try another network, or put its newest files on the card (-6150)");
+}
+
 int main(void)
 {
+    test_no_host();
     test_code();
     test_lines();
     test_radio();
