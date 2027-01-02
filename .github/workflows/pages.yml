@@ -52,6 +52,8 @@ jobs:
         run: node tools/site_test/test_tools.mjs
       - name: The Downloads section and card/RELEASE.json
         run: node tools/site_test/test_release_json.mjs
+      - name: The installer's card is not older than the released update
+        run: node tools/site_test/test_card_update.mjs
       - name: No Icom file on the site
         run: |
           python3 - <<'EOF'
