@@ -4,7 +4,7 @@
  * each call and a copy-quality figure.
  *
  * It opens on an ALE calling channel (ale_run.h ale_chan_hz[]); CHAN goes
- * through them, SCAN listens to all in turn. EXIT puts the radio back.
+ * through them, SCAN listens to all in turn but those set to SKIP. EXIT puts the radio back.
  *
  * Receive only: no gen_tx, no app_tx, no keying of any kind. The receive audio is the kit's feed (rx_feed.h), the
  * receiver runs on the app's own task in the ~1.7 KB the app lends it.
@@ -90,10 +90,11 @@ static void ale_task(void *arg)
 
 /* ------------------------------------------------------------ the screen */
 
-enum { K_CHAN, K_SCAN, K_CLEAR, K_EXIT, K_N };
-static const char *const key_names[K_N] = { "CHAN", "SCAN", "CLEAR", "EXIT" };
+enum { K_CHAN, K_SCAN, K_SKIP, K_CLEAR, K_EXIT, K_N };
+static const char *const key_names[K_N] = { "CHAN", "SCAN", "SKIP", "CLEAR", "EXIT" };
 
 static struct kit_scan scan = { .dwell_ms = DWELL_MS, .hold_ms = HOLD_MS };
+static uint32_t skip;                   /* the channels SCAN leaves out, a bit each, until EXIT */
 
 static struct {
     lv_obj_t *state, *dial, *counts, *head, *line[LIST_LINES], *note, *keys[K_N];
@@ -133,6 +134,9 @@ static void on_key(lv_event_t *e)
             tune(c);
             kit_scan_start(&scan, c, now_ms());
         }
+    } else if (k == K_SKIP) {
+        if (c >= 0)
+            skip ^= 1u << c;
     } else if (k == K_CLEAR) {
         taskENTER_CRITICAL();
         ask.clear = 1;
@@ -156,7 +160,7 @@ static void gui_build(lv_obj_t *scr)
         u.line[i] = rx_ui_label(scr, &lv_font_montserrat_14, RX_UI_FG, 8, 68 + i * 19, 464);
     u.note = rx_ui_label(scr, &lv_font_montserrat_14, RX_UI_AMBER, 8, 206, 464);
     rx_ui_keys(scr, key_names, K_N, on_key, u.keys);
-    lv_label_set_text(u.note, "Receive only. CHAN: next channel. SCAN: all in turn.");
+    lv_label_set_text(u.note, "Receive only. CHAN: next. SCAN: all but those on SKIP.");
 }
 
 /* "14.109.00" for @hz, "-" for 0 */
@@ -189,10 +193,17 @@ static void gui_tick(void)
     }
     to = kit_scan_turn(&scan, ALE_CHANS, chan_now(), v.words != words, now_ms());
     words = v.words;
-    if (to >= 0)
-        tune(to);
+    if (to >= 0) {
+        int from = (to + ALE_CHANS - 1) % ALE_CHANS;    /* where it was */
+
+        scan.at = ale_chan_next(from, skip);
+        if (scan.at != from)
+            tune(scan.at);
+    }
     ale_run_dial(rx.hz);
     rx_ui_key_text(u.keys[K_SCAN], scan.on ? "SCANNING" : "SCAN");
+    to = chan_now();
+    rx_ui_key_text(u.keys[K_SKIP], to >= 0 && skip >> to & 1 ? "SKIPPED" : "SKIP");
     lv_label_set_text(u.state, state < 0 ? "ERROR" : state ? "RX" : "...");
     lv_obj_set_style_text_color(u.state, lv_color_hex(state == 1 ? RX_UI_GREEN : RX_UI_AMBER), 0);
     freq_text(f, sizeof f, rx.hz);

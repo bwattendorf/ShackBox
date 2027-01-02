@@ -213,6 +213,24 @@ static void channels(void)
 
     for (int i = 0; i < ALE_CHANS; i++)
         CHECK_EQ(ale_chan_hz[i], khz10[i] * 100u);
+    /* the scan goes round those not left out, each once, and stays on the only one */
+    for (uint32_t skip = 0; skip < 1u << ALE_CHANS; skip++)
+        for (int at = 0; at < ALE_CHANS; at++) {
+            uint32_t seen = 0;
+            int c = at;
+
+            for (int k = 0; k < ALE_CHANS; k++) {
+                c = ale_chan_next(c, skip);
+                CHECK(c >= 0 && c < ALE_CHANS);
+                seen |= 1u << c;
+            }
+            if ((~skip & 0xFFu & ~(1u << at)) != 0)
+                CHECK_EQ(seen & ~(1u << at), ~skip & 0xFFu & ~(1u << at));
+            else
+                CHECK_EQ(seen, 1u << at);
+        }
+    CHECK_EQ(ale_chan_next(7, 0), 0);
+    CHECK_EQ(ale_chan_next(2, 1u << 3 | 1u << 4), 5);
 }
 
 static void type_names(void)

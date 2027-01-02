@@ -22,6 +22,9 @@
  * USB, the dial */
 #define ALE_CHANS   8
 extern const uint32_t ale_chan_hz[ALE_CHANS];
+/* SCAN's next channel after @at; bit i of @skip: channel i left out. @at
+ * itself when every other one is */
+int ale_chan_next(int at, uint32_t skip);
 
 struct ale_heard_line {
     char call[ALE_CALL];

@@ -7,6 +7,14 @@
 
 const uint32_t ale_chan_hz[ALE_CHANS] = { 3596000, 7102000, 10145500, 14109000, 18106000, 21096000, 24926000, 28146000 };
 
+int ale_chan_next(int at, uint32_t skip)
+{
+    for (int k = 1; k < ALE_CHANS; k++)
+        if (!(skip >> (at + k) % ALE_CHANS & 1))
+            return (at + k) % ALE_CHANS;
+    return at;
+}
+
 #define KNOWN 16                        /* the library's list (crates/ale HEARD_MAX) */
 static struct {
     char call[ALE_CALL];
