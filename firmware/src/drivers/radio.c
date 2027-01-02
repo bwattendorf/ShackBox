@@ -54,6 +54,7 @@
 #include "settings.h"
 #include "fm_sql.h"
 #include "rx_look.h"
+#include "chan_listen.h"
 #include "txfreq.h"
 #include "vox.h"
 
@@ -1801,6 +1802,18 @@ static uint32_t tone_ms(void)
     return ms;
 }
 
+static struct radio_look look_now;      /* the last reading, dated (look_read) */
+static struct chan_own own_tx;          /* channel_busy after our own transmission */
+
+static int own_wait(void)
+{
+    static uint32_t seen;
+    int reading = look_now.n != seen;
+
+    seen = look_now.n;
+    return chan_own_step(&own_tx, 0, reading, look_now.there_ms);
+}
+
 static void squelch(void)
 {
     int open = 1, quiet = -1, carrier = 1;
@@ -1895,6 +1908,13 @@ static void squelch(void)
         radio.squelch_open = open;
         sent_at = ticks();
     }
+    /* after our own transmission: what radio.quiet and the S-meter say is
+       still from before it. 1 stays (tx_on) until a reading of the receiver
+       back on the channel has come, and that one decides alone (#308) */
+    if (own_wait()) {
+        fm_sql_reset(&fm_ch);
+        return;
+    }
     radio.channel_busy = radio.mode == RADIO_AM ? am_sql_busy(s_over, quiet, carrier)
                                                 : fm_sql_busy(quiet, carrier, radio.sql, open);
 }
@@ -1903,7 +1923,6 @@ static void squelch(void)
  * asked, then its new word, if one came. Written here in the radio task,
  * read in the gui task (above it) and the console's: whole, interrupts off. */
 static struct rx_look rx_look;
-static struct radio_look look_now;
 
 static void look_turn(void)
 {
@@ -4385,8 +4404,10 @@ void radio_poll(void)
         radio_want_audio = -1;
         cmd(0x7F000000u | (v ? 3u : 0u));
     }
-    if (!radio.rx || radio_tx.on)
+    if (!radio.rx || radio_tx.on) {
         rx_look.known = 0;              /* the readings dated anew when it receives again */
+        chan_own_step(&own_tx, 1, 0, -1);
+    }
     if (radio.rx && radio_status_on) {
         look_turn();
         status_words();
