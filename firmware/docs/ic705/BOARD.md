@@ -56,7 +56,7 @@ to be seen separately [VM].
 
 ## The battery picture
 
-Stock E140 in the emulator, 2027-01-02, AN7 set by hand with `qom-set
+Stock E140 in the emulator, 2027-01-01, AN7 set by hand with `qom-set
 /machine/adc vals`, read off QUICK > Voltage (on its second page) [VM].
 **From the emulator, to be checked on a radio.** That page shows a battery
 picture of ten steps, the voltage, and the pack the operator chose (SET on the
