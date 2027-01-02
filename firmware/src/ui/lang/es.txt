@@ -1064,7 +1064,6 @@ DTMF_TX_STOP=PARAR
 # src/app/hotspot_ui.c
 HOTSPOT_REFLECTOR_XRF_AND_THREE=Reflector: XRF y tres dígitos (XRF012)
 HOTSPOT_HOST_A_NAME_OR=Host: un nombre o IPv4 (los nombres XRFnnn.xreflector.net ya no existen)
-HOTSPOT_LINK=ENLACE
 HOTSPOT_RECENT=RECIENTE
 HOTSPOT_TX_LOCKED_BENCH_CHECK=TX bloqueado (primero prueba de banco)
 HOTSPOT_SETUP=CONFIG.

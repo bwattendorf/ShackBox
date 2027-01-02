@@ -1,0 +1,120 @@
+# MENU > DV GW > LIVE (#289): the map, the calls, a call touched, the key
+# RADIO / TERMINAL / HOTSPOT and its question, SAVED, RPT DIR. Made up
+# throughout; nothing links. Checked by tools/test_sim_hotspot_live.py.
+utc 2026-12-16 14:46:55
+pos 42.3601 -71.0589
+radio 146940000 FM
+wait 600
+ui open HOTSPOT PASSWORDS
+wait 1200
+ui touch 442 62
+wait 3500
+ui open DV GW
+wait 1500
+ui touch 264 248
+wait 2500
+echo page live
+fit text
+shot live_radio.png
+# the question with things missing: START is not a key
+ui touch 240 248
+wait 900
+echo page ask
+fit text
+shot live_missing.png
+ui touch 300 196
+wait 900
+hotlook say
+ui key EXIT
+wait 500
+# the calls: one on, one touched, three networks
+hotlook dmr
+wait 1500
+echo page dmr
+fit text
+shot live_dmr.png
+ui touch 410 135
+wait 700
+shot live_touched.png
+ui touch 318 97
+wait 700
+shot live_dot.png
+hotlook failed
+wait 1300
+shot live_failed.png
+hotlook three
+wait 1500
+echo page three
+fit text
+shot live_three.png
+hotlook off
+wait 1200
+# a saved setup touched: the network, no switch, no tuning
+ui touch 120 35
+wait 900
+hotlook say
+shot live_taken.png
+# TERMINAL, with RELAY and RF TX left on by hand before: off first
+hotlook ready
+hotlook rfon
+ui touch 145 248
+wait 1500
+hotlook say
+hotlook dmr
+wait 1200
+shot live_terminal.png
+hotlook off
+wait 1200
+# HOTSPOT: asked, not done; then START
+ui touch 240 248
+wait 900
+hotlook say
+echo page ready
+fit text
+shot live_ask.png
+ui touch 300 196
+wait 2000
+hotlook say
+hotlook dmr
+wait 1200
+echo page hotspot
+fit text
+shot live_hotspot.png
+hotlook off
+wait 1200
+# RADIO: all off, the frequency and mode of before
+ui touch 50 248
+wait 2500
+hotlook say
+shot live_back.png
+# a power-on or LINK with the switches off: still nothing on the air.
+# HOTSPOT again, the dial turned, RADIO: the operator's own stays
+ui touch 240 248
+wait 900
+ui touch 300 196
+wait 2000
+radio 145500000 FM
+wait 800
+ui touch 50 248
+wait 2500
+hotlook say
+# over it: RPT DIR, SAVED; EXIT comes back, and out
+ui touch 340 248
+wait 1500
+echo page rptdir
+fit text
+shot live_rptdir.png
+ui key EXIT
+wait 700
+ui touch 440 35
+wait 1500
+echo page saved
+fit text
+shot live_saved.png
+ui key EXIT
+wait 900
+shot live_again.png
+ui key EXIT
+wait 900
+shot live_dvgw.png
+hotlook say

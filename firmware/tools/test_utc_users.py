@@ -28,6 +28,7 @@ ALLOWED = {
     "app/call_alert_ui.c": "when somebody called us: shown, on this radio's screen only",
     "app/hotspot.c": "when a call was heard: shown",
     "app/hotspot_ui.c": "a list's age in days: shown",
+    "app/hs_live_ui.c": "LIVE's clocks: shown",
     "app/hc_feed.c": "the HamClock web page's clock: shown",
     "app/qso_time.c": "a contact's time, source H: 'check time', not uploaded by itself",
     "app/station_feed.c": "the contest's contacts an hour: shown on the station page",

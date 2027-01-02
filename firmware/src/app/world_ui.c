@@ -340,7 +340,7 @@ void world_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     w.zone = line(y + 62, &ui_font_semi_12, UI_DIM);     /* where the offset comes from (tz_clock.h) */
     w.grid = line(y + 76, &ui_font_semi_12, UI_FG);
     w.sun_l = line(y + 90, &ui_font_semi_12, UI_FG);
-    lv_label_set_text(line(y + 106, &ui_font_semi_12, UI_DIM), tr(STR_WORLD_HOTSPOT));
+    lv_label_set_text(line(y + 106, &ui_font_semi_12, UI_DIM), tr(STR_MENU_HOTSPOT));
     w.hs = line(y + 120, &ui_font_semi_12, UI_FG);
     w.hs_ref = line(y + 134, &ui_font_semi_12, UI_DIM);
     w.dx = line(y + 150, &ui_font_semi_12, UI_FG);        /* clear of the return key */

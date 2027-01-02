@@ -62,6 +62,7 @@ stn_card.c:file_turn: use_stations bin_part
 stn_card.c:lines: stations_line csv_line
 rptdir.c:give: rptdir_file.c:one_line rptlist.c:one_line
 rptdir_tune: radio_can_tune
+hsl_need: hs_live_ui.c:takes
 scanner.c:line_end: radio_can_tune
 ~5chirp: ~8chirp_if6covers
 ~8chirp_if6covers: radio_can_tune
@@ -297,7 +298,7 @@ on_ask: =ask:3 fpga_restart m630_yes plan_yes
 menu_nav_tile_step: slot_there                  # menu_ui.c tiles_turn
 # a page's way out, to the page before it
 on_voice: to_net_voice
-on_return: menu_ui.c:close_all menu_ui.c:go_back wiz_open log_view scout_map
+on_return: menu_ui.c:close_all menu_ui.c:go_back wiz_open log_view scout_map hs_live_ui.c:rpt_close
 on_key: menu_ui.c:close_all menu_ui.c:go_back
 log_ui.c:on_view: log_view
 on_map: scout_map

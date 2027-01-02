@@ -1065,7 +1065,6 @@ DTMF_TX_STOP=ARRÊT
 # src/app/hotspot_ui.c
 HOTSPOT_REFLECTOR_XRF_AND_THREE=Réflecteur : XRF et trois chiffres (XRF012)
 HOTSPOT_HOST_A_NAME_OR=Hôte : un nom ou IPv4 (les noms XRFnnn.xreflector.net ont disparu)
-HOTSPOT_LINK=LIAISON
 HOTSPOT_RECENT=RÉCENT
 HOTSPOT_TX_LOCKED_BENCH_CHECK=TX verrouillé (d'abord test au banc)
 HOTSPOT_SETUP=CONFIG.

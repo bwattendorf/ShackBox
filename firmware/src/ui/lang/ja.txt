@@ -402,6 +402,7 @@ HSS_WHY_ID=DMR IDが拒否: IDとESSIDを確認
 HSS_WHY_PASS=パスワードが拒否: DMR IDも確認
 HSS_WHY_CONFIG=設定が拒否: CC, FREQ, OPTIONS
 HSS_WHY_SILENT=応答なし: SERVERとネットを確認
+HSL_TEXTS=ライブ\nターミナル\n開始\nまだありません\n途切れ %d%%\n開始: 無線機をこの周波数に合わせます。無線機: 元に戻します。
 HSI_TEXTS=DMR IDのコールサイン\n%lu 局、%s のリスト\nまだありません\n作成\nPCで radioid.net/database/dumps から user.csv を入手し、%s にコピーして「作成」。\nRadioIDの user.csv ではありません\nカード満杯: 変更なし\nカードエラー: 変更なし\n大きすぎます\n途中で変わりました: もう一度「作成」
 HSP_HINT=ログインではなくホットスポット用\nテスト\n入力\n%s 確認中...\n%s: パスワードOK\n先にDV GWのLINKをOFF\n先にパスワードを入力\nコールかDMR IDなし\nサーバー名なし\n空きなし: 後でもう一度\nサーバーが切断
 MENU_ED_NOT_SAVED=保存できません: SDカードを確認\n電源を切るまで有効です
@@ -1589,7 +1590,6 @@ DTMF_TX_STOP=停止
 HOTSPOT_REFLECTOR_XRF_AND_THREE=リフレクター: XRFと3桁、またはXLX (XRF012, XLX307)
 # the English until translated again (2026-12-23: xreflector.net names are gone)
 HOTSPOT_HOST_A_NAME_OR=ホスト: 名前か IPv4 (XRFnnn.xreflector.net の名前は廃止)
-HOTSPOT_LINK=リンク
 HOTSPOT_HEARD=受信
 HOTSPOT_RECENT=最近
 HOTSPOT_TX_LOCKED_BENCH_CHECK=送信ロック中 (要ベンチ確認)
@@ -1684,9 +1684,9 @@ HOTSPOT_WEB_HTTP_HOTSPOT=Web: http://%lu.%lu.%lu.%lu/hotspot
 HOTSPOT_SCOUT_IS_RUNNING=SCOUT動作中:\n先に停止 (デジタル)
 HOTSPOT_TERM_ON=TERM ON
 HOTSPOT_TERM_OFF=TERM OFF
-HOTSPOT_TERM_IDLE=TERM: マイクをネットワークへ (電波なし)
+HOTSPOT_TERM_IDLE=TERM: マイクをネットへ (電波なし)
 HOTSPOT_TERM_LOCKED=TERM: 送信ロック中 (コンソール: netterm unlock)
-HOTSPOT_TERM_READY=TERM %s: PTTでネットワークへ (電波なし)
+HOTSPOT_TERM_READY=TERM %s: PTTでネットへ (電波なし)
 HOTSPOT_TERM_TALKING=送話中 %lu:%02lu → %s (電波なし)
 
 # src/app/call_ui.c
@@ -2102,7 +2102,6 @@ WORLD_WSPR=WSPR
 WORLD_APRS=APRS
 WORLD_DV=DV
 WORLD_UTC=UTC
-WORLD_HOTSPOT=ホットスポット
 WORLD_NOW=今
 WORLD_OFF=OFF
 WORLD_NO_CALL_SIGN=コールなし

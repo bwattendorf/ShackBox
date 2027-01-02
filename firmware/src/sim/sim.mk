@@ -99,7 +99,7 @@ $(call sim_objs,app/pic.c app/pic_ui.c): SIM_CFLAGS += -Ddv_send_pic_start=sim_p
     -Ddv_send_busy=sim_pic_busy -Ddv_send_pic_at=sim_pic_at -Ddv_send_stop=sim_pic_stop \
     -Ddv_send_talking=sim_pic_talking
 # MENU > DV GW: to sim/fake_hotspot.c, which hands on to app/hotspot.c and hs_net.c unless a script says "hotlook dmr"
-$(call sim_objs,app/hotspot_ui.c): SIM_CFLAGS += -Dhotspot_status=sim_hs_status -Dhotspot_nets_get=sim_hs_nets \
+$(call sim_objs,app/hotspot_ui.c app/hs_live_ui.c): SIM_CFLAGS += -Dhotspot_status=sim_hs_status -Dhotspot_nets_get=sim_hs_nets \
     -Dhs_net_heard_ui=sim_hs_heard
 # a scan in a digital voice mode: the decoder's frames where "busy" says a station is
 $(call sim_objs,app/scan_ui.c): SIM_CFLAGS += -Ddv_look_count=sim_dv_count

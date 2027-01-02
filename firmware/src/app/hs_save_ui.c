@@ -239,6 +239,11 @@ void hs_save_ui_update(void)
     draw();
 }
 
+int hs_save_ui_is_open(void)
+{
+    return u.panel != 0;
+}
+
 int hs_save_ui_back(void)
 {
     if (!u.panel)

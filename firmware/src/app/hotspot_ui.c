@@ -9,6 +9,7 @@
 #include "hs_set.h"
 #include "hs_save_ui.h"
 #include "hs_ids_ui.h"
+#include "hs_live_ui.h"
 #include "hbp.h"
 #include "hs_fm.h"
 #include "hs_net.h"
@@ -44,6 +45,10 @@
 #define KEY_H   34
 #define KEY_Y0  26                      /* LINK; then REFL, MOD, HOST KEY_STEP apart */
 #define KEY_STEP 38
+#define TERM_W  76                      /* the last row: LIVE, TERM, return */
+#define TERM_X  (KEY_X - 6 - TERM_W)
+#define LIVE_W  52
+#define LIVE_X  (TERM_X - 6 - LIVE_W)
 
 enum kbd_for { KBD_NONE, KBD_REF, KBD_HOST, KBD_FIELD, KBD_SEARCH };
 
@@ -864,6 +869,7 @@ static void on_list(lv_event_t *e)
 
 void hotspot_ui_dial(int steps)
 {
+    hs_live_ui_dial(steps);
     if (p.l_panel && !p.kbd_panel)
         list_move(steps);
 }
@@ -1068,6 +1074,12 @@ static void on_saved(lv_event_t *e)
     hs_save_ui_open(p.root, p.top, p.h);
 }
 
+static void on_live(lv_event_t *e)
+{
+    (void)e;
+    hs_live_ui_open(p.root, p.top, p.h);
+}
+
 static void build_boxes(int y)
 {
     lv_obj_t *b = ui_box(p.root, LBL_X, y, MODES_W, BOX_H), *n = ui_box(p.root, NET_X, y, NET_W, BOX_H);
@@ -1148,21 +1160,30 @@ void hotspot_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     p.rf_tx = text(LBL_X, top + 166, &ui_font_bold_16, UI_AMBER, "");
     lv_label_set_long_mode(p.rf_tx, LV_LABEL_LONG_DOT);    /* a reason too long for it: never under the keys */
     lv_obj_set_size(p.rf_tx, KEY_X - LBL_X - 4, 18);
-    p.term = text(LBL_X, top + 184, &ui_font_semi_14, UI_FG, "");
+    p.term = text(LBL_X, top + 186, &ui_font_semi_12, UI_FG, "");
     p.term_why = text(LBL_X, top + 202, &ui_font_semi_12, UI_DIM, "");
+    for (int i = 0; i < 2; i++) {       /* beside the keys, never under them */
+        lv_label_set_long_mode(i ? p.term_why : p.term, LV_LABEL_LONG_DOT);
+        lv_obj_set_size(i ? p.term_why : p.term, LIVE_X - LBL_X - 4, lv_font_get_line_height(&ui_font_semi_12));
+    }
     p.k_link_t = key(0, on_link, 0, &p.k_link);
     p.k_ref_t = key(1, on_net_key, HSK_REFL, 0);
     p.k_mod_t = key(2, on_net_key, HSK_MOD, 0);
     lv_label_set_text(key(3, on_net_key, HSK_HOST, 0), tr(STR_HOTSPOT_HOST));
     lv_label_set_text(key(4, on_setup, 0, 0), tr(STR_HOTSPOT_SETUP));
-    p.k_term = ui_box(root, KEY_X - UI_POPUP_RETURN_W - 8, p.h - UI_POPUP_RETURN_H - 4, UI_POPUP_RETURN_W,
-                      UI_POPUP_RETURN_H);
+    p.k_term = ui_box(root, TERM_X, p.h - UI_POPUP_RETURN_H - 4, TERM_W, UI_POPUP_RETURN_H);
     ui_tile_style(p.k_term, UI_TILE_NORMAL);
     lv_obj_set_style_bg_color(p.k_term, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(p.k_term, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(p.k_term, on_term, LV_EVENT_CLICKED, 0);
     p.k_term_t = ui_text(p.k_term, &ui_font_semi_14, UI_FG, "");
     lv_obj_center(p.k_term_t);
+    k = ui_box(root, LIVE_X, p.h - UI_POPUP_RETURN_H - 4, LIVE_W, UI_POPUP_RETURN_H);
+    ui_tile_style(k, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, on_live, LV_EVENT_CLICKED, 0);
+    lv_obj_center(ui_text(k, &ui_font_semi_14, UI_FG, hs_live_ui_name()));
     k = ui_box(root, KEY_X, p.h - UI_POPUP_RETURN_H - 4, UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);
     ui_tile_style(k, UI_TILE_NORMAL);
     lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
@@ -1249,6 +1270,67 @@ static int rf_why_line(char *t, int size, const struct hs_status *s)
     return 1;
 }
 
+/* the link: "LINKED  TS2   12:34", "linking...  XRF012 C", or why not */
+void hotspot_ui_link_line(char *t, int size, const struct hs_status *s)
+{
+    if (s->link == HS_LINKED)
+        lv_snprintf(t, size, "%s  %s %c  %lu:%02lu", link_word(s), s->ref, s->mod,
+                    (unsigned long)(s->linked_s / 60), (unsigned long)(s->linked_s % 60));
+    else if (s->link == HS_LINKING)
+        lv_snprintf(t, size, "%s  %s %c", link_word(s), s->ref, s->mod);
+    else
+        lv_snprintf(t, size, "%s", s->link == HS_NO_REF && s->why && s->why[0] ? why_text(s->why) : link_word(s));
+}
+
+/* the link again in a moment, and why not now: 0 that is not so */
+int hotspot_ui_again_line(char *t, int size, const struct hs_status *s)
+{
+    if (s->link != HS_WAITING && (s->link != HS_NO_ADDRESS || !s->retry_s))
+        return 0;
+    lv_snprintf(t, size, tr(STR_HOTSPOT_AGAIN_IN_S), s->why[0] ? why_text(s->why) : tr(STR_HOTSPOT_FAILED),
+                (unsigned long)s->retry_s);
+    return 1;
+}
+
+/* what goes on the air now */
+void hotspot_ui_rf_line(char *t, int size, const struct hs_status *s, int rf_tx)
+{
+    if (!hotspot_tx_unlocked())
+        lv_snprintf(t, size, "%s", tr(STR_HOTSPOT_TX_LOCKED_BENCH_CHECK));
+    else if (!rf_tx)
+        lv_snprintf(t, size, "%s", tr(STR_HOTSPOT_RF_TX_OFF));
+    else if (!rf_why_line(t, size, s))
+        lv_snprintf(t, size, "%s", tr(STR_HOTSPOT_RF_TX_ON));
+}
+
+/* Terminal: where a talk goes, or the talk now; its colour */
+uint32_t hotspot_ui_term_line(char *t, int size, const struct hs_status *s)
+{
+    struct settings st;
+    struct nt_status n;
+    char c[32];
+
+    nt_status(&n);
+    if (n.net == HSN_DEXTRA) {
+        lv_snprintf(c, sizeof c, "%s %c", s->ref, s->mod);
+    } else if (n.net == HSN_DMR) {
+        settings_get(&st);
+        lv_snprintf(c, sizeof c, settings_hsx_tg_private(&st) ? "ID %lu" : "TG %lu", (unsigned long)settings_hsx_tg_id(&st));
+        memset(&st, 0, sizeof st);      /* the password in it */
+    } else {
+        lv_snprintf(c, sizeof c, "%s", s->ref);
+    }
+    if (!n.on)
+        lv_snprintf(t, size, "%s", tr(STR_HOTSPOT_TERM_IDLE));
+    else if (n.talking)
+        lv_snprintf(t, size, tr(STR_HOTSPOT_TERM_TALKING), (unsigned long)(n.talk_s / 60), (unsigned long)(n.talk_s % 60), c);
+    else if (!n.unlocked)
+        lv_snprintf(t, size, "%s", tr(STR_HOTSPOT_TERM_LOCKED));
+    else
+        lv_snprintf(t, size, tr(STR_HOTSPOT_TERM_READY), c);
+    return n.talking ? UI_AMBER : n.on ? UI_CYAN : UI_DIM;
+}
+
 void hotspot_ui_update(void)
 {
     struct hs_status s;
@@ -1260,6 +1342,8 @@ void hotspot_ui_update(void)
     list_tick();                        /* SETUP's LIST: DVDIR.BIN in, when read */
     hs_save_ui_update();
     hs_ids_ui_update();
+    if (hs_live_ui_update())            /* LIVE is over the page */
+        return;
     hotspot_status(&s);
     if (s.changes == p.shown && sec == p.shown_s)
         return;
@@ -1268,18 +1352,12 @@ void hotspot_ui_update(void)
     hotspot_nets_get(&p.nets);
     setup_nets();
     /* the link */
-    if (s.link == HS_LINKED)
-        lv_snprintf(t, sizeof t, "%s  %s %c  %lu:%02lu", link_word(&s), s.ref, s.mod,
-                    (unsigned long)(s.linked_s / 60), (unsigned long)(s.linked_s % 60));
-    else if (s.link == HS_LINKING)
-        lv_snprintf(t, sizeof t, "%s  %s %c", link_word(&s), s.ref, s.mod);
-    else
-        lv_snprintf(t, sizeof t, "%s", s.link == HS_NO_REF && s.why && s.why[0] ? why_text(s.why) : link_word(&s));
+    hotspot_ui_link_line(t, sizeof t, &s);
     lv_label_set_text(p.link_val, t);
     if (!s.started)
         lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_COULD_NOT_START_NO));
-    else if (s.link == HS_WAITING || (s.link == HS_NO_ADDRESS && s.retry_s))
-        lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_AGAIN_IN_S), s.why[0] ? why_text(s.why) : tr(STR_HOTSPOT_FAILED), (unsigned long)s.retry_s);
+    else if (hotspot_ui_again_line(t, sizeof t, &s))
+        ;
     else if (s.ip)
         lv_snprintf(t, sizeof t, "%s  %lu.%lu.%lu.%lu", s.host, (unsigned long)(s.ip >> 24),
                     (unsigned long)(s.ip >> 16 & 255), (unsigned long)(s.ip >> 8 & 255),
@@ -1398,36 +1476,20 @@ void hotspot_ui_update(void)
 
         nt_status(&n);
         {
-            struct settings st;
+            uint8_t rf_tx;
 
-            settings_get(&st);
-            lv_label_set_text(p.rf_tx, !hotspot_tx_unlocked() ? tr(STR_HOTSPOT_TX_LOCKED_BENCH_CHECK)
-                              : st.hsx_rf_tx == 1 ? rf_why_line(t, sizeof t, &s) ? t : tr(STR_HOTSPOT_RF_TX_ON) : tr(STR_HOTSPOT_RF_TX_OFF));
-            memset(&st, 0, sizeof st);  /* the password in it */
+            SETTINGS_FIELD(hsx_rf_tx, &rf_tx);
+            hotspot_ui_rf_line(t, sizeof t, &s, rf_tx == 1);
+            lv_label_set_text(p.rf_tx, t);
         }
         lv_label_set_text(p.k_term_t, n.on ? tr(STR_HOTSPOT_TERM_ON) : tr(STR_HOTSPOT_TERM_OFF));
         ui_tile_style(p.k_term, n.talking ? UI_TILE_AMBER : n.on ? UI_TILE_CYAN : UI_TILE_NORMAL);
-        if (n.net == HSN_DEXTRA)
-            lv_snprintf(c, sizeof c, "%s %c", s.ref, s.mod);
-        else if (n.net == HSN_DMR) {
-            struct settings st;
+        {
+            uint32_t colour = hotspot_ui_term_line(t, sizeof t, &s);
 
-            settings_get(&st);
-            lv_snprintf(c, sizeof c, settings_hsx_tg_private(&st) ? "ID %lu" : "TG %lu",
-                        (unsigned long)settings_hsx_tg_id(&st));
-        } else
-            lv_snprintf(c, sizeof c, "%s", s.ref);
-        if (!n.on)
-            lv_snprintf(t, sizeof t, "%s", tr(STR_HOTSPOT_TERM_IDLE));
-        else if (n.talking)
-            lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_TERM_TALKING), (unsigned long)(n.talk_s / 60),
-                        (unsigned long)(n.talk_s % 60), c);
-        else if (!n.unlocked)
-            lv_snprintf(t, sizeof t, "%s", tr(STR_HOTSPOT_TERM_LOCKED));
-        else
-            lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_TERM_READY), c);
-        lv_label_set_text(p.term, t);
-        lv_obj_set_style_text_color(p.term, ui_c(n.talking ? UI_AMBER : n.on ? UI_CYAN : UI_DIM), 0);
+            lv_label_set_text(p.term, t);
+            lv_obj_set_style_text_color(p.term, ui_c(colour), 0);
+        }
         lv_label_set_text(p.term_why, n.why ? nt_why_text(n.why) : web);      /* (nothing to say: the web page) */
     }
 }
@@ -1436,6 +1498,7 @@ void hotspot_ui_closed(void)
 {
     hs_save_ui_closed();
     hs_ids_ui_closed();
+    hs_live_ui_closed();
     list_free();                        /* the directory's memory back (the page's objects go with it) */
     memset(&p, 0, sizeof p);
 }
@@ -1454,6 +1517,10 @@ int hotspot_ui_in_setup(void)
 int hotspot_ui_back(void)
 {
     if (hs_save_ui_back()) {
+        p.shown = 0;
+        return 1;
+    }
+    if (hs_live_ui_back()) {
         p.shown = 0;
         return 1;
     }

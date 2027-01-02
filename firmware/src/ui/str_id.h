@@ -367,6 +367,7 @@ enum str_id {
     STR_HSS_WHY_PASS,
     STR_HSS_WHY_CONFIG,
     STR_HSS_WHY_SILENT,
+    STR_HSL_TEXTS,
     STR_HSI_TEXTS,
     STR_HSP_HINT,
     STR_MENU_ED_NOT_SAVED,
@@ -1483,7 +1484,6 @@ enum str_id {
     STR_DTMF_TX_STOP,
     STR_HOTSPOT_REFLECTOR_XRF_AND_THREE,
     STR_HOTSPOT_HOST_A_NAME_OR,
-    STR_HOTSPOT_LINK,
     STR_HOTSPOT_HEARD,
     STR_HOTSPOT_RECENT,
     STR_HOTSPOT_TX_LOCKED_BENCH_CHECK,
@@ -1939,7 +1939,6 @@ enum str_id {
     STR_WORLD_APRS,
     STR_WORLD_DV,
     STR_WORLD_UTC,
-    STR_WORLD_HOTSPOT,
     STR_WORLD_NOW,
     STR_WORLD_OFF,
     STR_WORLD_NO_CALL_SIGN,
@@ -4408,7 +4407,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3071
+#define STR_N_BASE 3070
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4773,6 +4772,7 @@ enum str_id {
 #define STR_HSS_WHY_PASS_EN "password refused: check it and DMR ID"
 #define STR_HSS_WHY_CONFIG_EN "setup refused: check CC, FREQ, OPTIONS"
 #define STR_HSS_WHY_SILENT_EN "no answer: check SERVER and Internet"
+#define STR_HSL_TEXTS_EN "LIVE\nTERMINAL\nSTART\nNo calls yet\ngaps %d%%\nSTART tunes the radio to it; RADIO puts it back."
 #define STR_HSI_TEXTS_EN "Call signs by DMR ID\n%lu calls, list of %s\nNone yet\nMAKE\nOn a PC, get user.csv from radioid.net/database/dumps. Copy it to %s, then MAKE.\nnot RadioID's user.csv\nCard full: nothing changed\nCard error: nothing changed\ntoo large\nchanged meanwhile: MAKE again"
 #define STR_HSP_HINT_EN "The hotspot password, not your login's\nTEST\nTYPE\nTesting %s...\n%s: password accepted\nFirst: LINK off in DV GW\nEnter the PASSWORD first\nNo call or DMR ID: SET > My Station\nServer name not found\nNo room now: try again\nThe server closed the login"
 #define STR_MENU_ED_NOT_SAVED_EN "Not saved: check the SD card.\nThis menu lasts until power off"
@@ -5889,7 +5889,6 @@ enum str_id {
 #define STR_DTMF_TX_STOP_EN "STOP"
 #define STR_HOTSPOT_REFLECTOR_XRF_AND_THREE_EN "Reflector: XRF and 3 digits, or XLX (XRF012, XLX307)"
 #define STR_HOTSPOT_HOST_A_NAME_OR_EN "Host: a name or IPv4 (XRFnnn.xreflector.net names are gone)"
-#define STR_HOTSPOT_LINK_EN "LINK"
 #define STR_HOTSPOT_HEARD_EN "HEARD"
 #define STR_HOTSPOT_RECENT_EN "RECENT"
 #define STR_HOTSPOT_TX_LOCKED_BENCH_CHECK_EN "TX locked (bench check first)"
@@ -6345,7 +6344,6 @@ enum str_id {
 #define STR_WORLD_APRS_EN "APRS"
 #define STR_WORLD_DV_EN "DV"
 #define STR_WORLD_UTC_EN "UTC"
-#define STR_WORLD_HOTSPOT_EN "HOTSPOT"
 #define STR_WORLD_NOW_EN "now"
 #define STR_WORLD_OFF_EN "off"
 #define STR_WORLD_NO_CALL_SIGN_EN "no call sign"
@@ -9173,6 +9171,7 @@ static const char *const lang_key_names[STR_N] = {
     "HSS_WHY_PASS",
     "HSS_WHY_CONFIG",
     "HSS_WHY_SILENT",
+    "HSL_TEXTS",
     "HSI_TEXTS",
     "HSP_HINT",
     "MENU_ED_NOT_SAVED",
@@ -10289,7 +10288,6 @@ static const char *const lang_key_names[STR_N] = {
     "DTMF_TX_STOP",
     "HOTSPOT_REFLECTOR_XRF_AND_THREE",
     "HOTSPOT_HOST_A_NAME_OR",
-    "HOTSPOT_LINK",
     "HOTSPOT_HEARD",
     "HOTSPOT_RECENT",
     "HOTSPOT_TX_LOCKED_BENCH_CHECK",
@@ -10745,7 +10743,6 @@ static const char *const lang_key_names[STR_N] = {
     "WORLD_APRS",
     "WORLD_DV",
     "WORLD_UTC",
-    "WORLD_HOTSPOT",
     "WORLD_NOW",
     "WORLD_OFF",
     "WORLD_NO_CALL_SIGN",

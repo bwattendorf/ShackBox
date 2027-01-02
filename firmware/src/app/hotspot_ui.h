@@ -34,6 +34,13 @@ int hotspot_ui_back(void);
  * menu_nav.h), and whether SETUP is open (the LIST and a keyboard over it
  * count): the menu leaves the page when it closes */
 void hotspot_ui_setup(void);
+/* LIVE's line (hs_live_ui.c), in this page's words: the link, Terminal's
+ * state with its colour, what goes on the air or why the last call did not */
+struct hs_status;
+void hotspot_ui_link_line(char *t, int size, const struct hs_status *s);
+int hotspot_ui_again_line(char *t, int size, const struct hs_status *s);        /* "REASON; again in 30 s": 1, or 0 not so */
+uint32_t hotspot_ui_term_line(char *t, int size, const struct hs_status *s);
+void hotspot_ui_rf_line(char *t, int size, const struct hs_status *s, int rf_tx);
 int hotspot_ui_in_setup(void);
 
 #endif
