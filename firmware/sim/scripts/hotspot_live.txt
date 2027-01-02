@@ -121,6 +121,34 @@ wait 2500
 hotlook say
 radio 145500000 FM
 wait 800
+# the question's POWER changed elsewhere meanwhile: START shows it again and
+# starts nothing; a saved setup touched closes it; a FREQ outside the bands
+ui touch 240 248
+wait 900
+hotlook power
+ui touch 300 196
+wait 900
+hotlook say
+echo page again
+fit text
+shot live_changed.png
+ui touch 120 35
+wait 900
+ui touch 300 196
+wait 900
+hotlook say
+shot live_fav.png
+hotlook band
+ui touch 240 248
+wait 900
+echo page band
+fit text
+shot live_band.png
+ui touch 300 196
+wait 900
+hotlook say
+ui key EXIT
+wait 500
 # over it: RPT DIR, SAVED; EXIT comes back, and out
 ui touch 340 248
 wait 1500

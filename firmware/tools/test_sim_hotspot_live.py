@@ -44,8 +44,8 @@ with tempfile.TemporaryDirectory() as tmp:
     (out / "said.txt").write_text(said)
     ok(r.returncode == 0, "the simulator ran: " + r.stderr[-300:])
     s = [dict(x.split("=") for x in l.split()) for l in re.findall(r"hotlook: (.*)", said)]
-    ok(len(s) == 11, "%d states said" % len(s))
-    s += [{}] * 11
+    ok(len(s) == 14, "%d states said" % len(s))
+    s += [{}] * 14
 
     def state(i, what, **want):
         got = {k: s[i].get(k) for k in want}
@@ -61,8 +61,11 @@ with tempfile.TemporaryDirectory() as tmp:
     state(7, "START, on FREQ already: simplex", live=1, hz=433650000, mode="DMR", dup=0)
     state(8, "RADIO: its shift and tone back", live=0, hz=433650000, mode="DMR", dup=DUP_MINUS, tone="1/8")
     state(9, "a tone set by hand meanwhile stays", live=0, hz=433650000, mode="DMR", dup=DUP_MINUS, tone="1/20")
-    state(10, "LIVE closed", link=0, term=0, live=0, relay=0, rf_tx=0, hz=145500000)
-    for i, x in enumerate(s[:11]):
+    state(10, "START after POWER was changed: asked again", link=0, live=0, hz=145500000)
+    state(11, "a saved setup touched: the question gone", link=0, live=0, hz=145500000)
+    state(12, "START with FREQ outside the bands", link=0, live=0, hz=145500000)
+    state(13, "LIVE closed", link=0, term=0, live=0, relay=0, rf_tx=0, hz=145500000)
+    for i, x in enumerate(s[:14]):
         ok(x.get("asked") == "0" and x.get("keyed") == "-1", "%d: nothing asked for the transmitter (%s)" % (i, x))
     # "fit text": a text cut off or off the screen, or covered by a key. What
     # a page over the whole screen or the question lies over is not looked at
@@ -83,7 +86,7 @@ with tempfile.TemporaryDirectory() as tmp:
             ok(not left, "%s: %s" % (page, "\n    ".join(left)))
         elif line.startswith("fit: "):
             lines.append(line)
-    ok(n == 8, "%d pages checked for texts" % n)
+    ok(n == 10, "%d pages checked for texts" % n)
 
 print("test_sim_hotspot_live: %d checks, %d failed" % (checks, failed))
 sys.exit(failed != 0)

@@ -2,7 +2,8 @@
  * dmr" (linked, a station talking), "failed" (refused), "trying", "three"
  * (networks), "off" (the real one again); "ready" (LIVE's HOTSPOT with
  * nothing missing), "rfon" (RELAY and RF TX on), "shift" (DUP- and a tone, by
- * hand), "tone" (another tone), "say". Nothing is linked. All calls and servers are made up (a suffix of four letters is nobody's there). */
+ * hand), "tone" (another tone), "power" (SETUP's POWER changed), "band" (a FREQ
+ * outside every band), "say". Nothing is linked. All calls and servers are made up (a suffix of four letters is nobody's there). */
 #include <stdio.h>
 #include <string.h>
 #include "FreeRTOS.h"
@@ -101,6 +102,17 @@ int sim_hs_look(const char *what)
     }
     if (!strcmp(what, "rfon")) {
         settings_update(rf_on, 0);
+        return 0;
+    }
+    if (!strcmp(what, "power") || !strcmp(what, "band")) {
+        struct settings s;
+
+        settings_get(&s);
+        if (what[0] == 'p')
+            s.hsx_tx_pct = s.hsx_tx_pct == 20 ? 10 : 20;
+        else
+            s.hsx_rx_hz = 455000000;
+        settings_set(&s);
         return 0;
     }
     if (!strcmp(what, "shift")) {

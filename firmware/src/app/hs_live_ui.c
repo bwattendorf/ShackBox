@@ -64,6 +64,7 @@ struct live {
     lv_obj_t *utc, *local, *net_t[3], *last[LASTS], *last_t[LASTS];
     lv_obj_t *status, *call, *who, *more, *mode_k[3];
     lv_obj_t *ask, *rpt, *saved;       /* over it: START's question, RPT DIR, SAVED */
+    char asked[HSL_ASKED];              /* what the question shows (hsl_asked) */
     int top, h;
     struct hs_saved fav_v[HS_SAVED_MAX];
     int fav_n;
@@ -114,6 +115,13 @@ static int takes(int mode, uint32_t hz)
     return radio_can_tune(hz) && radio_mode_ok(mode, hz);
 }
 
+/* @hz in @mode as the band plan and the licence class go: TXG_OK (0), or why
+ * not. Asked only, to say it before START: every key-up asks for itself */
+static int shut(int mode, uint32_t hz)
+{
+    return tx_guard_freq(hz, mode, 0);
+}
+
 /* what START needs: HSL_OK, or the reason into @t */
 static int missing(const struct settings *s, char *t, int size)
 {
@@ -134,6 +142,7 @@ static int missing(const struct settings *s, char *t, int size)
     r.lacks = (uint8_t)(hs_air_lacks(s->my_call, s->dmr_id, s->nxdn_id, s->p25_id) | (r.call_ok ? 0 : HSM_BIT(HSM_FM)));
     r.n96 = radio.mode == RADIO_NXDN96;
     r.takes = takes;
+    r.shut = shut;
     n = hsl_need(s, &r, &sub);
     t[0] = 0;
     switch (n) {
@@ -146,6 +155,9 @@ static int missing(const struct settings *s, char *t, int size)
         break;
     case HSL_N_TX_OFF: lv_snprintf(t, (unsigned)size, "%s", tr(STR_HOTSPOT_RFW_TX_OFF)); break;
     case HSL_N_FREQ:   lv_snprintf(t, (unsigned)size, "%s", tr(STR_HOTSPOT_RFW_NO_FREQ)); break;
+    case HSL_N_BAND:
+        lv_snprintf(t, (unsigned)size, "%s", sub == TXG_OUT_OF_BAND ? tr(STR_HOTSPOT_RFW_BAND) : tx_guard_why_text(sub));
+        break;
     case HSL_N_ID:
         lv_snprintf(t, (unsigned)size, tr(STR_RADIO_NO_SET_DV_MY), tr_id(id[sub < HSM_N ? sub : 0]));
         break;
@@ -264,6 +276,8 @@ static void ask_close(void)
     u->ask = 0;
 }
 
+static void ask_open(void);
+
 static int mode_now(void)
 {
     struct settings s;
@@ -312,11 +326,17 @@ static void go_terminal(void)
 static void on_start(lv_event_t *e)
 {
     struct settings s;
-    char t[96];
+    char t[HSL_ASKED];
     int r;
 
     (void)e;
     settings_get(&s);
+    hsl_asked(&s, t, sizeof t);
+    if (strcmp(t, u->asked)) {          /* changed since it was shown (the web page, the console): shown again */
+        memset(&s, 0, sizeof s);
+        ask_open();
+        return;
+    }
     r = missing(&s, t, sizeof t);
     if (r == HSL_OK)
         r = tune_hotspot(&s) ? -1 : 0;
@@ -369,7 +389,7 @@ static lv_obj_t *label(lv_obj_t *on, int x, int y, int w, const lv_font_t *f, ui
 /* what HOTSPOT would do, what is missing, and START */
 static void ask_open(void)
 {
-    static const uint8_t field[] = { HSF_FREQ, HSF_TXMODE, HSF_POWER, HSF_TOT };
+    static const uint8_t field[] = { HSF_FREQ, HSF_TXMODE, HSF_POWER, HSF_TOT };    /* HSL_A_FREQ on */
     struct settings s;
     char t[128], v[144];                /* Japanese: 3 bytes a letter */
     lv_obj_t *l, *k;
@@ -378,16 +398,17 @@ static void ask_open(void)
     ask_close();
     settings_get(&s);
     why = missing(&s, t, sizeof t);
+    hsl_asked(&s, u->asked, sizeof u->asked);
+    memset(&s, 0, sizeof s);            /* the password in it */
     u->ask = ui_box(u->panel, 20, MAP_Y - 4, LV_HOR_RES - 40, 180);
     ui_panel_style(u->ask, 8, UI_PANEL, UI_PANEL_HI, UI_CYAN);
     lv_obj_add_flag(u->ask, LV_OBJ_FLAG_CLICKABLE);     /* touches stop here */
     lv_obj_set_pos(ui_text(u->ask, &ui_font_bold_16, UI_FG, tr(STR_MENU_HOTSPOT)), 14, 8);
+    lv_label_set_text(label(u->ask, 134, 10, LV_HOR_RES - 40 - 134 - 10, &ui_font_semi_14, UI_CYAN), hsl_line(u->asked, HSL_A_NET, v, sizeof v));
     for (unsigned i = 0; i < sizeof field; i++) {
-        hs_set_text(&s, field[i], v, sizeof v);
         l = label(u->ask, 14 + (int)(i % 2) * 212, y + (int)(i / 2) * 20, 204, &ui_font_semi_14, UI_FG);
-        lv_label_set_text_fmt(l, "%s  %s%s", hs_set_name(field[i]), v, field[i] == HSF_FREQ && s.hsx_rx_hz ? " MHz" : "");
+        lv_label_set_text_fmt(l, "%s  %s", hs_set_name(field[i]), hsl_line(u->asked, HSL_A_FREQ + (int)i, v, sizeof v));
     }
-    memset(&s, 0, sizeof s);
     lv_label_set_text(label(u->ask, 14, 72, LV_HOR_RES - 68, &ui_font_semi_14, UI_AMBER), tr(STR_HOTSPOT_RF_TX_ON));
     l = label(u->ask, 14, 90, LV_HOR_RES - 68, &ui_font_semi_12, UI_DIM);
     lv_label_set_text(l, text(T_HOW, v, sizeof v));
@@ -488,6 +509,7 @@ static void on_fav(lv_event_t *e)
 
     if (i >= u->fav_n)
         return;
+    ask_close();                        /* (its question was for the network of before) */
     settings_get(&s);
     why = hs_saved_use(&s, &u->fav_v[i]);
     if (!why)

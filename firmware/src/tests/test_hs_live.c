@@ -1,6 +1,7 @@
 /* DV GW > LIVE, the pure part (app/hs_live.c): the mode key shows and sets
  * only what LINK, TERM, RELAY and RF TX are, START is refused for the first
  * thing missing, and the calls come in one list. Calls are made up. */
+#include <stdio.h>
 #include "host.h"
 #include "lib.h"
 #include "hs_live.h"
@@ -15,6 +16,9 @@ static struct hsl_row row[HSL_ROWS];
 
 static int all_taken(int mode, uint32_t hz) { (void)mode; return hz == 433650000; }
 
+static int band_ok;
+static int band(int mode, uint32_t hz) { (void)mode; (void)hz; return band_ok; }
+
 static void good(void)
 {
     memset(&s, 0, sizeof s);
@@ -25,6 +29,8 @@ static void good(void)
     memset(&r, 0, sizeof r);
     r.started = r.enabled = r.unlocked = r.fm_unlocked = r.call_ok = 1;
     r.takes = all_taken;
+    r.shut = band;
+    band_ok = 0;
 }
 
 static int need(int *sub) { return hsl_need(&s, &r, sub); }
@@ -78,6 +84,7 @@ static void needs(void)
     r.enabled = 0; CHECK_EQ(need(&sub), HSL_N_TX_OFF); good();
     r.enabled = 2; CHECK_EQ(need(&sub), HSL_N_TX_OFF); good();
     s.hsx_rx_hz = 0; CHECK_EQ(need(&sub), HSL_N_FREQ); good();
+    band_ok = 7; CHECK_EQ(need(&sub), HSL_N_BAND); CHECK_EQ(sub, 7); good();    /* the band plan or the class */
     s.hsx_rx_hz = 433000000; CHECK_EQ(need(&sub), HSL_N_TUNE); good();
     r.lacks = HSM_BIT(HSM_DMR); CHECK_EQ(need(&sub), HSL_N_ID); CHECK_EQ(sub, HSM_DMR); good();
     r.lacks = HSM_BIT(HSM_P25); CHECK_EQ(need(&sub), HSL_OK); good();    /* another mode's */
@@ -92,6 +99,59 @@ static void needs(void)
     s.hsx_tx_mode = HSM_NXDN;
     CHECK_EQ(hsl_radio_mode(&s, 0), RADIO_NXDN48);
     CHECK_EQ(hsl_radio_mode(&s, 1), RADIO_NXDN96);
+}
+
+static int has(const char *s, const char *w)
+{
+    for (; *s; s++)
+        if (!strncmp(s, w, strlen(w)))
+            return 1;
+    return 0;
+}
+
+/* the question's lines, and that every value shown makes another text */
+static void asked(void)
+{
+    char a[HSL_ASKED], b[HSL_ASKED], t[64];
+
+    good();
+    format(s.hsx_host, sizeof s.hsx_host, "%s", "master.example.net");
+    format(s.hsx_pass, sizeof s.hsx_pass, "%s", "not-this");
+    s.hsx_tg = 91;
+    hsl_asked(&s, a, sizeof a);
+    CHECK_STR(hsl_line(a, HSL_A_NET, t, sizeof t), "DMR  TG 91  master.example.net");
+    CHECK_STR(hsl_line(a, HSL_A_FREQ, t, sizeof t), "433.650000 MHz");
+    CHECK_STR(hsl_line(a, HSL_A_MODE, t, sizeof t), "DMR");
+    CHECK(has(hsl_line(a, HSL_A_POWER, t, sizeof t), "%"));
+    CHECK(has(hsl_line(a, HSL_A_TOT, t, sizeof t), " min"));
+    CHECK(!has(a, "not-this"));
+    for (int i = 0; i < 7; i++) {
+        struct settings was = s;
+
+        switch (i) {
+        case 0: s.hsx_rx_hz += 1; break;
+        case 1: s.hsx_tx_mode = HSM_YSF; break;
+        case 2: s.hsx_tx_pct = s.hsx_tx_pct == 10 ? 20 : 10; break;
+        case 3: s.hsx_tot_min = 1; break;
+        case 4: s.hsx_net = HSN_YSF; break;
+        case 5: s.hsx_tg = 92; break;
+        case 6: s.hsx_host[0] = 'n'; break;
+        }
+        hsl_asked(&s, b, sizeof b);
+        if (!strcmp(a, b))
+            printf("%d: the same text\n", i);
+        CHECK(strcmp(a, b) != 0);
+        s = was;
+    }
+    /* the longest there is fits; nothing set at all is still five lines */
+    memset(s.hsx_host, 'w', sizeof s.hsx_host - 1);
+    s.hsx_tg = HSX_TG_PRIVATE | 16776415;
+    s.hsx_tx_mode = HSM_DSTAR;
+    hsl_asked(&s, a, sizeof a);
+    CHECK(has(hsl_line(a, HSL_A_TOT, t, sizeof t), " min"));
+    memset(&s, 0, sizeof s);
+    hsl_asked(&s, a, sizeof a);
+    CHECK_STR(hsl_line(a, HSL_A_FREQ, t, sizeof t), "(none)");
 }
 
 static void heard(int i, const char *call, uint32_t id, uint32_t at, int on)
@@ -180,6 +240,7 @@ int main(void)
 
     modes();
     needs();
+    asked();
     rows();
     CHECK_STR(hsl_line("one\ntwo\nthree", 1, t, sizeof t), "two");
     CHECK_STR(hsl_line("one\ntwo\nthree", 2, t, 4), "thr");

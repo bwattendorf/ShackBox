@@ -41,6 +41,7 @@ enum hsl_need {
     HSL_N_ROUTE,                        /* hs_route_net says no: *@sub HSW_* (the bench lock too) */
     HSL_N_TX_OFF,                       /* SET > Function > Transmit OFF */
     HSL_N_FREQ,                         /* no hotspot FREQ */
+    HSL_N_BAND,                         /* the band plan or the licence class has FREQ shut: *@sub TXG_* */
     HSL_N_ID,                           /* no call or ID of ours for TX MODE: *@sub HSM_* */
     HSL_N_TUNE,                         /* the radio can not go there in that mode */
 };
@@ -51,10 +52,18 @@ struct hsl_radio {
     uint8_t lacks;                      /* hs_air_lacks() */
     uint8_t n96;                        /* the radio is in NXDN96: NXDN stays so */
     int (*takes)(int radio_mode, uint32_t hz);      /* radio_mode_ok and radio_can_tune */
+    int (*shut)(int radio_mode, uint32_t hz);       /* tx_guard's word on the frequency: 0, or TXG_* */
 };
 int hsl_need(const struct settings *s, const struct hsl_radio *r, int *sub);
 /* TX MODE as radio.h's RADIO_* (FM: FM OUT) */
 int hsl_radio_mode(const struct settings *s, int n96);
+/* what START's question shows, a line each (hsl_line): the network with its
+ * talk group or module and its server; FREQ; TX MODE; POWER; TIME OUT. START
+ * is for these alone: made again when it is touched, and another text refuses
+ * it. Never the password */
+#define HSL_ASKED 136
+enum { HSL_A_NET, HSL_A_FREQ, HSL_A_MODE, HSL_A_POWER, HSL_A_TOT };
+void hsl_asked(const struct settings *s, char *out, int size);
 
 /* ------------------------------------------------------------ the calls */
 #define HSL_ROWS 7                      /* the one shown large, and the last ones */

@@ -3310,7 +3310,7 @@ def main():
     for name, t in (("app/hs_live.c", lp0), ("app/hs_live_ui.c", lv0)):
         hit = re.search(entry, t)
         ok(hit is None, "%s names a transmit entry point (%s)" % (name, hit.group(0) if hit else ""))
-        hit = re.search(r"\b(tx_guard_(?!enabled\b)\w+|radio_(?!request\b|can_tune\b|mode_ok\b|cp_hand\b|want_hz\b)\w+|hotspot_(tx|fm)_unlock|"
+        hit = re.search(r"\b(tx_guard_(?!enabled\b|freq\b|why_text\b)\w+|radio_(?!request\b|can_tune\b|mode_ok\b|cp_hand\b|want_hz\b)\w+|hotspot_(tx|fm)_unlock|"
                         r"nt_unlock|hs_air_(?!lacks\b)\w+|duplex_\w+|txfreq_\w+|hsx_tx_pct|hsx_tot_min)\b", t)
         ok(hit is None, "%s: only looks at the transmitter's state (%s)" % (name, hit.group(0) if hit else ""))
         ok(not re.search(r"\bradio_want_hz\s*([-+*/|&^]|<<|>>)?=(?!=)|&\s*radio_want_hz\b|\bradio_want_hz\s*(\+\+|--)", t),
@@ -3339,8 +3339,9 @@ def main():
                                "hotspot_live_start()")]
     ok(-1 not in at and at == sorted(at) and re.search(r"if \(r\)\s*return;", st) is not None,
        "hs_live_ui.c on_start(): looked at again, the radio there, the PTT the radio's, then LINK with RF TX (%s)" % at)
-    ok(len(re.findall(r"\bon_start\b", lv)) == 2 and len(re.findall(r"\bask_open\(", lv)) == 2 and "ask_open();" in body(lv, "on_mode"),
-       "hs_live_ui.c: START is the key of the question alone, which the HOTSPOT key alone asks")
+    ok(len(re.findall(r"\bon_start\b", lv)) == 2 and len(re.findall(r"\bask_open\(", lv)) == 4 and "static void ask_open(void);" in lv and
+       "ask_open();" in body(lv, "on_mode"),
+       "hs_live_ui.c: START is the key of the question alone, which the HOTSPOT key asks, or START again")
     ok(re.search(r"if \(why != HSL_OK\) \{[^}]*LV_OBJ_FLAG_CLICKABLE\);\s*\}", body(lv, "ask_open")) is not None,
        "hs_live_ui.c ask_open(): no START while something is missing")
     gt = body(lv, "go_terminal")

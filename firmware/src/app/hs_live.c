@@ -2,6 +2,7 @@
 #include "lib.h"
 #include "hotspot_tx.h"
 #include "hs_live.h"
+#include "hs_save.h"
 #include "hs_set.h"
 #include "hs_tune.h"
 #include "prefix.h"
@@ -58,12 +59,35 @@ int hsl_need(const struct settings *s, const struct hsl_radio *r, int *sub)
         return HSL_N_TX_OFF;
     if (!s->hsx_rx_hz)
         return HSL_N_FREQ;
+    if ((why = r->shut(hsl_radio_mode(s, r->n96), s->hsx_rx_hz)) != 0) {
+        *sub = why;
+        return HSL_N_BAND;
+    }
     m = hs_set_tx_mode(s);
     if (r->lacks & HSM_BIT(m)) {
         *sub = m;
         return HSL_N_ID;
     }
     return r->takes(hsl_radio_mode(s, r->n96), s->hsx_rx_hz) ? HSL_OK : HSL_N_TUNE;
+}
+
+void hsl_asked(const struct settings *s, char *out, int size)
+{
+    char more[20], f[12], m[8], p[8], t[8];
+    struct hs_saved v;
+
+    hs_saved_take(s, "-", &v);          /* (no server: "") */
+    more[0] = 0;
+    if (v.net == HSN_DEXTRA || v.net == HSN_M17)
+        format(more, sizeof more, "  %c", v.mod);
+    else if (v.tg)
+        format(more, sizeof more, v.tg & HSX_TG_PRIVATE ? "  ID %u" : "  TG %u", (unsigned)(v.tg & ~HSX_TG_PRIVATE));
+    hs_set_text(s, HSF_FREQ, f, sizeof f);
+    hs_set_text(s, HSF_TXMODE, m, sizeof m);
+    hs_set_text(s, HSF_POWER, p, sizeof p);
+    hs_set_text(s, HSF_TOT, t, sizeof t);
+    format(out, (unsigned)size, "%s%s  %s\n%s%s\n%s\n%s\n%s", hs_set_net_name(v.net), more, v.server, f,
+           s->hsx_rx_hz ? " MHz" : "", m, p, t);
 }
 
 /* ------------------------------------------------------------ the calls */
