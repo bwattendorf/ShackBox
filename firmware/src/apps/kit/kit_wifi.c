@@ -111,6 +111,8 @@ ABSENT int udp_bcast_poll(int have_ip) { (void)have_ip; return 0; }
 ABSENT void udp_bcast_lost(void) { }
 ABSENT int udp_psk_poll(int have_ip) { (void)have_ip; return 0; }
 ABSENT void udp_psk_lost(void) { }
+ABSENT int udp_ntp_poll(int have_ip) { (void)have_ip; return 0; }
+ABSENT void udp_ntp_lost(void) { }
 ABSENT int tcp_client_poll(int have_ip) { (void)have_ip; return 0; }
 ABSENT void tcp_client_lost(void) { }
 ABSENT int tcp_stream_poll(int have_ip) { (void)have_ip; return 0; }
