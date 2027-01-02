@@ -5056,6 +5056,9 @@ IC-705") and logging programs. **CI-V Address** is A4h by default.
 
 - The PC can read the frequency, mode, filter and S-meter, and set the
   frequency, mode and filter.
+- It can also read and set the **AF gain, RF gain and squelch** (CI-V 14 01,
+  14 02, 14 03). This is the same as turning the AF/RF-SQL knob: the level is
+  saved, and the knob goes on from there.
 - **Receive only:** PTT and every transmit command are answered NG; the PC
   can never key the radio or change the transmit switch, the power cap or
   the band limits.

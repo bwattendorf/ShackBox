@@ -9,7 +9,8 @@ it was, on its own port.
 
 **Receive only, but for PC TX's PTT.** The PC can read the frequency,
 mode, filter and S-meter and set the frequency, mode and filter, through
-the same tuning the pages use. Nothing it sends changes the transmit
+the same tuning the pages use, and read and set the AF/RF-SQL knob's three
+levels (AF, RF gain, SQL). Nothing it sends changes the transmit
 switch, the power cap or the band limits (or any other setting). The one
 keying command is the PTT, 1C 00 01 / 00, and only for PC TX (Bruce,
 2026-12-18; docs/USB_AUDIO.md "CAT PTT"): it keys only after the
@@ -139,7 +140,10 @@ ignored. Over USB there is no bus and no echo; the rules are kept anyway.
 | 06 mode [filter] | set the mode (and FIL1..3) | OK; NG for a mode not here (RTTY-R 08, CW-R until its code is known), DV without the program, a filter not 01..03. In LSB/USB FIL1..3 are stock's three filters; the 5.0k and 4.0k (eSSB) are not reachable by CI-V and read back as FIL1 |
 | 00, 01 | the same as 05, 06, sent as transceive frames | no answer |
 | 07, 07 00 | VFO mode, VFO A | OK (B, A=B, exchange: NG; there is one VFO) |
-| 15 01 | squelch open? | 15 01 00/01 |
+| 14 01, 14 02, 14 03 | read the AF gain, the RF gain, SQL | 14 sub + 0000..0255, BCD (128: 01 28) |
+| 14 01/02/03 + 2 bytes | set it | OK; NG over 0255, not BCD, or not 2 bytes |
+| 15 01 | squelch open? | 15 01 00/01 (here with the tone squelch, as 15 05) |
+| 15 05 | squelch open, the tone squelch counted? | 15 05 00/01 |
 | 15 02 | S-meter | 15 02 + 0000 (S0) .. 0120 (S9) .. 0241 (S9+60 dB), BCD |
 | 19 00 | transceiver ID | 19 00 + our address |
 | 1C 00 | transmitting? | 1C 00 00/01 |
@@ -156,6 +160,21 @@ inside the band records the receiver has, the mode kept unless 06 says
 otherwise. 06 then 05 before the radio task's turn: both; the filter goes
 in one step with its mode.
 
+A level set (`set_level()`) is the knob's own: the same variables
+(`radio_sql()`, `radio_want_rf_gain`, `radio_want_volume`), saved as the
+knob's are, shown in the knob's box the next time it opens, and on the
+web page. AF is the headset's own level while the Bluetooth headset alone
+has the audio, as the knob. A level set while transmitting is kept: SQL at
+once, AF and RF gain when the radio receives again. A read answers the last
+level asked.
+
+**Of Icom's commands 14 and 15, not here yet (NG):** 14 06 NR level, 07 and
+08 twin PBT, 09 CW pitch, 0C key speed, 0D notch, 12 NB level, 15 monitor
+level, 19 backlight; 15 07 OVF, 11 to 16 the transmit meters. 14 0A RF
+power, 0B mic gain, 0E COMP, 0F break-in delay, 16 and 17 VOX change what
+transmit does and stay NG. 15 01 should leave the tone squelch out (Icom's
+guide: the noise or S-meter squelch); it does not yet.
+
 **Refused (NG), always:** PTT (1C 00 xx) unless PC TX's CAT is on or MOD Input is USB, any
 other value of it, the tuner (1C 01),
 CW (17), voice memories (28), VOX (16 46), RF POWER (14 0A), split and
@@ -164,8 +183,8 @@ DV data (22), power on/off (18), memories (08, 09, 0B) and every command
 not in the table above. `src/tests/test_civ.c` sends each of those, every
 command x every sub-command x a few data, and 2 million random bytes, and
 checks that nothing is tuned outside the radio's range, nothing but 00,
-01, 05 and 06 asks the radio for anything, the transmit state is never
-touched and every reply is whole.
+01, 05 and 06 tunes the radio, nothing but 14 01..03 changes a level, the
+transmit state is never touched and every reply is whole.
 
 ## Pointing a program at it
 
@@ -178,7 +197,8 @@ console.
 
 - **wfview**: radio "IC-705", the CI-V COM port, CI-V address A4h, any
   baud rate (USB does not use it). Its transmit controls do nothing (NG);
-  its scope, levels and the other VFO are not here yet.
+  its scope, the levels but AF, RF gain and SQL, and the other VFO are not
+  here yet.
 - **hamlib** (WSJT-X, fldigi, loggers): rig "Icom IC-705", the CI-V COM
   port, baud 115200 (any works), data/stop bits as offered. **PTT
   method: CAT** keys PC TX with CAT ON on its page
@@ -188,7 +208,7 @@ console.
   hamlib's IC-705 number in the 4.x series; `rigctl -l` lists it).
 
 Some programs poll commands answered NG here (data mode 1A 06, split 0F,
-levels 14 xx, other meters); what each one makes of NG is to be seen with
+levels 14 xx but 01 to 03, other meters); what each one makes of NG is to be seen with
 the program (below).
 
 ## What needs the radio
@@ -210,7 +230,11 @@ None of this has run on the radio. To check, with CI-V USB ON:
 4. **wfview** (and `rigctl -m 3085`): frequency and mode follow the dial;
    tuning from the PC moves the radio; PTT in wfview does nothing (NG)
    unless PC TX's CAT is on (then docs/TX_STATUS.md's PC TX checks).
-5. **Turning it on and off** from the menu: the console comes back by
+5. **The levels**: `FE FE A4 E0 14 03 01 28 FD` answers FB; the knob's box
+   then shows SQL 50 % and an empty FM channel is quiet; `FE FE A4 E0 14 03
+   FD` reads 01 28 back; the level is there after a power-off. The same
+   with 14 01 (AF) and 14 02 (RF gain).
+6. **Turning it on and off** from the menu: the console comes back by
    itself (`ic705_hub.py`), the radio stays up.
 
 ## Files

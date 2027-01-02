@@ -16,6 +16,9 @@
  *   03         read the frequency          05  set it (00: the same, no reply)
  *   04         read the mode and filter    06  set them (01: the same, no reply)
  *   07 [00]    VFO A (the only VFO)        15 01 squelch open   15 02 S-meter
+ *   15 05      squelch open, the tone squelch counted (15 01 says the same here)
+ *   14 01 AF, 14 02 RF gain, 14 03 SQL: read, or set to 0000..0255, as the
+ *              AF/RF-SQL knob sets them
  *   19 00      the transceiver's address   1C 00 transmitting? (read only)
  *   1C 00 01/00  PTT, for PC TX (Bruce, 2026-12-18): handed to
  *              usb_tx_cat_ptt (usb_tx.h), which keys only when the
@@ -25,7 +28,7 @@
  *              beside the hand microphone's while SET > Function > MOD Input
  *              is USB
  * Every other command that keys or touches transmit (the tuner 1C 01, CW
- * 17, voice 28, VOX 16 46, RF POWER 14 0A, split 0F, settings 1A 05, TX
+ * 17, voice 28, VOX 16 46, RF POWER 14 0A, MIC GAIN 14 0B, split 0F, settings 1A 05, TX
  * band edges 1E ...) is NG: nothing else here can key the radio, and
  * nothing here changes the transmit switch, the power cap or the band
  * limits (tools/test_tx_paths.py). Tuning is radio_request(), the pages' own

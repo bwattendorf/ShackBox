@@ -802,7 +802,7 @@ HAMQTH_PASSWORD=your password</code></pre></li><li>Wi-Fi joined, and SET &gt; WL
 <p>Status: <strong>PC-tested, radio check pending</strong>.</p>
 <h3 id="ci-v-over-usb">CI-V over USB</h3>
 <p>SET &gt; Function &gt; <strong>CI-V USB</strong> ON adds a second serial port on the USB cable that speaks Icom's CI-V, for wfview, hamlib (WSJT-X and fldigi as "Icom IC-705") and logging programs. <strong>CI-V Address</strong> is A4h by default.</p>
-<ul><li>The PC can read the frequency, mode, filter and S-meter, and set the frequency, mode and filter.</li><li><strong>Receive only:</strong> PTT and every transmit command are answered NG; the PC can never key the radio or change the transmit switch, the power cap or the band limits.</li><li>The console stays on its own port; <code>ic705_update.py</code> finds the console, not the CI-V port.</li></ul>
+<ul><li>The PC can read the frequency, mode, filter and S-meter, and set the frequency, mode and filter.</li><li>It can also read and set the <strong>AF gain, RF gain and squelch</strong> (CI-V 14 01, 14 02, 14 03). This is the same as turning the AF/RF-SQL knob: the level is saved, and the knob goes on from there.</li><li><strong>Receive only:</strong> PTT and every transmit command are answered NG; the PC can never key the radio or change the transmit switch, the power cap or the band limits.</li><li>The console stays on its own port; <code>ic705_update.py</code> finds the console, not the CI-V port.</li></ul>
 <p>Status: <strong>PC-tested, radio check pending</strong>.</p>
 <h3 id="fm-repeaters-duplex-tones-split-and-busy-lockout">FM repeaters: duplex, tones, split and busy lockout</h3>
 <p>New in this release (Bruce asked for them 2026-12-23). They work like a stock IC-705's.</p>

@@ -1,7 +1,7 @@
 /* CI-V (app/civ.c, app/civ_usb.c; docs/CIV.md): the frames as Icom's CI-V
  * reference lays them out, the parser against garbage, frames in pieces,
  * other addresses, our own echo, collisions (FC) and frames too long;
- * each command's reply bytes; the receive tuning it asks for, inside what
+ * each command's reply bytes; the levels (14 01..03) the knob's own; the receive tuning it asks for, inside what
  * the radio can tune; every command that would key or touch transmit
  * answered NG with nothing asked of the radio, and a sweep of every
  * command and sub-command and a stream of random bytes that never tune
@@ -100,6 +100,20 @@ int radio_smeter_scaled(int m)
     return m;                           /* the field as the scaled value, for the sums */
 }
 
+/* the levels, as radio.c takes them (radio_poll(), radio_sql()) */
+volatile int radio_want_volume = -1, radio_want_bt_volume = -1, radio_want_rf_gain = -1;
+static int bt_alone;                    /* the headset alone has the audio */
+
+int radio_af_is_bt(void)
+{
+    return bt_alone;
+}
+
+void radio_sql(int v)
+{
+    radio.sql = v < 0 ? 0 : v > 255 ? 255 : v;
+}
+
 /* PC TX's CAT PTT (usb_tx.c), stood in for: whether CAT is on, the calls */
 static int cat_allowed, cat_on_page, cat_calls, cat_last = -1;
 
@@ -160,6 +174,12 @@ static void fresh(void)
     radio.filter = 3;                   /* 2.4k, stock's FIL2 */
     radio.smeter = 0x100;
     radio.squelch_open = 0;
+    radio.volume = 40;
+    radio.bt_volume = 60;
+    radio.rf_gain = 255;
+    radio.sql = 0;
+    radio_want_volume = radio_want_bt_volume = radio_want_rf_gain = -1;
+    bt_alone = 0;
     radio_tx.on = 0;
 }
 
@@ -665,8 +685,6 @@ static void test_set(void)
     CHECK_EQ(radio_want_filter, 0);
 }
 
-/* ------------------------------------------------------------ transmit */
-
 static uint8_t tx_before[sizeof radio_tx];
 
 static void tx_snap(void)
@@ -687,6 +705,86 @@ static int tx_same(void)
     return 1;
 }
 
+/* the levels, 14 01 AF, 14 02 RF gain, 14 03 SQL: the knob's own
+ * variables, read and set, each alone; on the line four decimal digits */
+static int levels_are(int af, int bt, int rf, int sql)
+{
+    return radio_want_volume == af && radio_want_bt_volume == bt && radio_want_rf_gain == rf && radio.sql == sql;
+}
+
+static void test_levels(void)
+{
+    static const uint8_t bad[][6] = {   /* what follows 14 03 (and 01, 02): count, bytes */
+        { 1, 0x01 }, { 3, 0x00, 0x01, 0x00 }, { 4, 0x01, 0x00, 0x00, 0x00 },    /* not two bytes */
+        { 2, 0x02, 0x56 }, { 2, 0x03, 0x00 }, { 2, 0x99, 0x99 }, { 2, 0x10, 0x00 },     /* over 0255 */
+        { 2, 0x00, 0x0A }, { 2, 0x00, 0xA0 }, { 2, 0x0A, 0x00 }, { 2, 0xA0, 0x00 },     /* not digits */
+    };
+
+    fresh();                            /* read: what the radio has */
+    radio.sql = 128;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x14, 0x03, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x14, 0x03, 0x01, 0x28, 0xFD);
+    got_n = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x14, 0x01, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x14, 0x01, 0x00, 0x40, 0xFD);
+    got_n = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x14, 0x02, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x14, 0x02, 0x02, 0x55, 0xFD);
+    CHECK(levels_are(-1, -1, -1, 128));
+
+    for (int sub = 1; sub <= 3; sub++)  /* every level: set, and read back at once */
+        for (int v = 0; v <= 255; v++) {
+            const uint8_t hi = (uint8_t)(v / 100), lo = (uint8_t)(v / 10 % 10 * 16 + v % 10);
+
+            fresh();
+            tx_snap();
+            FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x14, (uint8_t)sub, hi, lo, 0xFD);
+            FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x14, (uint8_t)sub, 0xFD);
+            REPLIED(OK_FRAME, 0xFE, 0xFE, 0xE0, 0xA4, 0x14, (uint8_t)sub, hi, lo, 0xFD);
+            CHECK(levels_are(sub == 1 ? v : -1, -1, sub == 2 ? v : -1, sub == 3 ? v : 0));
+            CHECK_EQ(requests, 0);
+            CHECK(tx_same());
+        }
+
+    fresh();                            /* the headset alone has the audio: its level, as the knob */
+    bt_alone = 1;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x14, 0x01, 0xFD);
+    REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x14, 0x01, 0x00, 0x60, 0xFD);
+    got_n = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x14, 0x01, 0x00, 0x99, 0xFD);
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x14, 0x01, 0xFD);
+    REPLIED(OK_FRAME, 0xFE, 0xFE, 0xE0, 0xA4, 0x14, 0x01, 0x00, 0x99, 0xFD);
+    CHECK(levels_are(-1, 99, -1, 0));
+
+    for (int sub = 1; sub <= 3; sub++)
+        for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+            fresh();
+            radio.sql = 77;
+            FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x14, (uint8_t)sub);
+            feed(bad[i] + 1, bad[i][0]);
+            FEED(0xFD);
+            REPLIED(NG_FRAME);
+            CHECK(levels_are(-1, -1, -1, 77));
+        }
+    fresh();                            /* no sub-command */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x14, 0xFD);
+    REPLIED(NG_FRAME);
+
+    /* 15 05: open, the tone squelch counted; read only */
+    for (int open = 0; open <= 1; open++) {
+        fresh();
+        radio.squelch_open = open;
+        FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x15, 0x05, 0xFD);
+        REPLIED(0xFE, 0xFE, 0xE0, 0xA4, 0x15, 0x05, (uint8_t)open, 0xFD);
+    }
+    got_n = 0;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x15, 0x05, 0x00, 0xFD);
+    REPLIED(NG_FRAME);
+    CHECK_EQ(radio.squelch_open, 1);
+}
+
+/* ------------------------------------------------------------ transmit */
+
 static void test_transmit_refused(void)
 {
     /* what keys, or changes what transmit may do: NG, nothing asked */
@@ -701,6 +799,9 @@ static void test_transmit_refused(void)
         { 3, 0x16, 0x46, 0x01 },        /* VOX */
         { 4, 0x14, 0x0A, 0x02, 0x55 },  /* RF POWER */
         { 2, 0x14, 0x0A },
+        { 4, 0x14, 0x0B, 0x01, 0x00 },  /* MIC GAIN */
+        { 4, 0x14, 0x0E, 0x01, 0x00 },  /* COMP */
+        { 4, 0x14, 0x16, 0x01, 0x00 },  /* VOX GAIN */
         { 2, 0x0F, 0x01 },              /* split */
         { 2, 0x0F, 0x11 },              /* duplex */
         { 5, 0x1A, 0x05, 0x01, 0x23, 0x01 },    /* a setting */
@@ -734,6 +835,7 @@ static void test_transmit_refused(void)
         REPLIED(NG_FRAME);
         CHECK_EQ(requests, 0);
         CHECK_EQ(radio_want_filter, -1);
+        CHECK(levels_are(-1, -1, -1, 0));
         CHECK(tx_same());
     }
 }
@@ -792,8 +894,10 @@ static void test_sweep(void)
         for (int sub = -1; sub < 0x100; sub++)
             for (unsigned d = 0; d < sizeof data / sizeof data[0]; d++) {
                 uint8_t f[16];
-                int n = 0, before = requests;
+                int n = 0, before = requests, level = cmd == 0x14 && sub >= 1 && sub <= 3;
 
+                radio_want_volume = radio_want_bt_volume = radio_want_rf_gain = -1;
+                radio.sql = 0;
                 if (cmd >= 0xFC || sub >= 0xFC)
                     continue;
                 f[n++] = 0xFE;
@@ -810,6 +914,10 @@ static void test_sweep(void)
                 feed(f, n);
                 frames++;
                 if (requests != before && !(cmd == 0x00 || cmd == 0x01 || cmd == 0x05 || cmd == 0x06)) {
+                    CHECK(0);
+                    return;
+                }
+                if (!level && !levels_are(-1, -1, -1, 0)) {     /* the levels: 14 01..03 alone */
                     CHECK(0);
                     return;
                 }
@@ -1114,6 +1222,7 @@ int main(void)
     test_set();
     test_mode_then_freq();
     test_filter_with_mode();
+    test_levels();
     test_rx800_cellular();
     test_transmit_refused();
     test_service_refused();

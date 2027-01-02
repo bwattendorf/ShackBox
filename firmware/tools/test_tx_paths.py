@@ -89,7 +89,7 @@ the code that keys asks it, and that nothing else keys:
     locked, holds everything while no uplink is on, and keys nothing;
   - CI-V on the USB cable (app/civ*.c, docs/CIV.md) is receive only: its
     sources name no transmit entry point (but civ.c reading radio_tx.on)
-    and no setting (writes from the PC never change the transmit switch,
+    and no setting but the AF/RF-SQL knob's three levels (writes from the PC never change the transmit switch,
     the power cap or the band limits), tune only by radio_request() in
     civ.c after radio_mode_ok(); USB's DTR and RTS reach no radio code;
     its menu rows only set the value;
@@ -1321,7 +1321,8 @@ def main():
     # read the radio and tune the receiver, nothing more. Its sources name
     # no transmit entry point (the one transmit word allowed: civ.c reading
     # radio_tx.on, for "transmitting?", never written), no T/R line, RF DAC
-    # or sub-CPU write, and no setting at all: writes from the PC never
+    # or sub-CPU write, and no setting but the AF/RF-SQL knob's levels
+    # (14 01..03, set_level() alone): writes from the PC never
     # change the transmit switch, the power cap or the band limits (Bruce's
     # rule). Tuning is radio_request() alone (and the filter's
     # radio_want_filter), in civ.c only; USB's DTR and RTS key nothing
@@ -1353,13 +1354,22 @@ def main():
         ok(not re.search(r"\bs->\w+\s*(\[[^]]*\]\s*)*[-+*/|&^]?=(?!=)", s), "%s writes a settings field" % name)
         ok(not re.search(r"\bradio_tx\s*\.\s*\w+\s*(\[[^]]*\]\s*)*[-+*/|&^]?=(?!=)|\bradio_tx\s*\.\s*\w+\s*(\+\+|--)", s),
            "%s writes the transmit state" % name)
-        ok(not re.search(r"\bradio_want_(hz|mode)\s*=(?!=)|\bradio_(set|tune|restart|rit|volume|rf_gain|sql)\s*\(", s),
+        # the knob's levels: in set_level() alone, whose every way out is named here
+        knobless = s
+        if name == "app/civ.c":
+            lv = body(s, "set_level")
+            ok(re.findall(r"\bradio_\w+", lv) == ["radio_sql", "radio_want_rf_gain", "radio_af_is_bt", "radio_want_bt_volume", "radio_want_volume"]
+               and re.search(r"if \(v > 255 \|\| sub < 0x01 \|\| sub > 0x03\)\s*return -1;", lv) is not None
+               and len(re.findall(r"\bset_level\s*\(", s)) == 2,
+               "civ.c set_level(): AF, RF gain and SQL, 0..255, nothing else, called once (14 01..03)")
+            knobless = s.replace(lv, "")
+        ok(not re.search(r"\bradio_want_(hz|mode)\s*=(?!=)|\bradio_(set|tune|restart|rit|volume|rf_gain|sql)\s*\(", knobless),
            "%s tunes behind radio_request()" % name)
         tunes = len(re.findall(r"\bradio_request\s*\(", s))
         if name == "app/civ.c":
             ok(tunes == 0 and len(re.findall(r"\bradio_request_hz\s*\(", s)) == 1 and len(re.findall(r"\bradio_request_mode\s*\(", s)) == 1,
                "civ.c: radio_request_hz() once, the frequency, radio_request_mode() once, the mode and its filter (got %d others)" % tunes)
-            ok(not re.search(r"\bradio_want_|\bradio_cp_hand\b", s), "civ.c: the filter only with its mode, in one step")
+            ok(not re.search(r"\bradio_want_\w+\s*(?:[-+*/|&^]?=(?!=)|\+\+|--)|\bradio_want_(?!volume\b|bt_volume\b|rf_gain\b)|\bradio_cp_hand\b", knobless), "civ.c: the filter only with its mode, in one step")
             ok(len(re.findall(r"\bradio_tx\b", s)) == 1 and re.search(r"\bradio_tx\.on\s*\?", s) is not None,
                "civ.c: radio_tx read once, its .on, for 1C 00 (transmitting?)")
             # or, that CAT not on, MOD Input's (Bruce, 2026-12-30; mod_in.h, test_mod_in)

@@ -1,7 +1,7 @@
 /* CI-V (civ.h, docs/CIV.md): the frames, and the few commands a PC needs
- * to follow and tune the receiver. Nothing here changes a setting: the
- * only ways out to the radio are radio_request_hz() and _mode(),
- * as the pages tune it, and the PTT (1C 00 01/00) handed to PC TX
+ * to follow and tune the receiver. The only ways out to the radio are
+ * radio_request_hz() and _mode(), as the pages tune it, the AF/RF-SQL
+ * knob's three levels (set_level), and the PTT (1C 00 01/00) handed to PC TX
  * (usb_tx_cat_ptt) or MOD Input (mod_in_pc_ptt), which key only when the operator has turned CAT on
  * on the PC TX page, through gen_tx and tx_guard. */
 #include "civ.h"
@@ -182,6 +182,55 @@ static int set_mode(const uint8_t *d, int n)
     return 0;
 }
 
+/* 14 01..03: the AF gain (the headset's own while it alone has the audio),
+ * the RF gain and SQL, 0..255, the last asked: the AF/RF-SQL knob's own
+ * (radio_ui.c); -1 another level */
+static int level(int sub)
+{
+    int want;
+
+    switch (sub) {
+    case 0x01:
+        if (radio_af_is_bt())
+            return (want = radio_want_bt_volume) >= 0 ? want : radio.bt_volume;
+        return (want = radio_want_volume) >= 0 ? want : radio.volume;
+    case 0x02:
+        return (want = radio_want_rf_gain) >= 0 ? want : radio.rf_gain;
+    case 0x03:
+        return radio.sql;
+    }
+    return -1;
+}
+
+/* ... and set to the four digits at @d (02 55: 255), as the knob sets them,
+ * saved with them (main.c put_dials); 0 done, -1 not */
+static int set_level(int sub, const uint8_t *d)
+{
+    int v;
+
+    if ((d[0] & 15) > 9 || d[0] >> 4 > 9 || (d[1] & 15) > 9 || d[1] >> 4 > 9)
+        return -1;
+    v = (d[0] >> 4) * 1000 + (d[0] & 15) * 100 + (d[1] >> 4) * 10 + (d[1] & 15);
+    if (v > 255 || sub < 0x01 || sub > 0x03)
+        return -1;
+    if (sub == 0x03)
+        radio_sql(v);
+    else if (sub == 0x02)
+        radio_want_rf_gain = v;
+    else if (radio_af_is_bt())
+        radio_want_bt_volume = v;
+    else
+        radio_want_volume = v;
+    return 0;
+}
+
+/* @v (0..9999) as two bytes of four digits: 0241 is 02 41 */
+static void bcd4(int v, uint8_t out[2])
+{
+    out[0] = (uint8_t)((v / 1000) << 4 | v / 100 % 10);
+    out[1] = (uint8_t)((v / 10 % 10) << 4 | v % 10);
+}
+
 int civ_service_sub(int cmd, int sub)
 {
     return cmd == 0x1A && sub >= 0xD0 && sub <= 0xEF;
@@ -237,21 +286,31 @@ static void command(struct civ *c, uint8_t from, uint8_t cmd, const uint8_t *d, 
             return;
         }
         break;                          /* VFO B, A=B, exchange: not here */
+    case 0x14:                          /* levels: AF, RF gain and SQL; the others, transmit's among them, not here */
+        if (n == 1 && level(d[0]) >= 0) {
+            b[0] = 0x14;
+            b[1] = d[0];
+            bcd4(level(d[0]), b + 2);
+            reply(c, from, b, 4);
+            return;
+        }
+        if (n == 3 && set_level(d[0], d + 1) == 0) {
+            ok(c, from);
+            return;
+        }
+        break;
     case 0x15:                          /* meters: read only */
-        if (n == 1 && d[0] == 0x01) {
+        if (n == 1 && (d[0] == 0x01 || d[0] == 0x05)) {     /* 05: the tone squelch counted; 01 here too */
             b[0] = 0x15;
-            b[1] = 0x01;
+            b[1] = d[0];
             b[2] = radio.squelch_open ? 0x01 : 0x00;
             reply(c, from, b, 3);
             return;
         }
         if (n == 1 && d[0] == 0x02) {
-            int s = civ_smeter(radio.smeter);
-
             b[0] = 0x15;
             b[1] = 0x02;
-            b[2] = (uint8_t)(s / 100);  /* 0241 as 02 41 */
-            b[3] = (uint8_t)((s / 10 % 10) << 4 | s % 10);
+            bcd4(civ_smeter(radio.smeter), b + 2);
             reply(c, from, b, 4);
             return;
         }
