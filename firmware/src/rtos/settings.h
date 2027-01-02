@@ -853,8 +853,10 @@ struct settings {
      * before it: SCANNER.CSV), and the band last typed: its mode
      * (RADIO_* + 1, 0 none), edges in Hz and step in thirds of a hertz */
     uint8_t scan_src, scan_band_mode;
-    uint8_t pad_scan[2];                  /* 1082..1083: reserved (0) */
-    uint32_t scan_band_lo, scan_band_hi, scan_band_step3;
+    uint8_t pad_scan[2];                  /* reserved: saved as 0 */
+    uint32_t scan_band_lo;                /* 1084 */
+    uint32_t scan_band_hi;                /* 1088 */
+    uint32_t scan_band_step3;             /* 1092 */
 };
 
 
