@@ -1359,7 +1359,7 @@ nothing. EXIT goes back to the page you were on.
   screen (a tap opens RX HISTORY), FT8 (a tap answers it), RX HISTORY, WSPR,
   APRS, SCOUT, and POTA and SOTA spots.
 - In the card apps: a call in the text of RTTY, PSK, OLIVIA and JS8, a
-  message in JT9, a spot in CWSKIM; hold a row in WINLINK and WL GATEWAYS.
+  spot in CWSKIM; hold a message in JT9, a row in WINLINK and WL GATEWAYS.
 - On the web pages `/hamclock` and `/hotspot`, touch a station or a call.
 
 While you type a call in CONTEST, POTA or the EMERGENCY log, the name and state
@@ -4515,8 +4515,8 @@ Three more card apps, started from TOOLS > APPS as above: **CWSKIM**
 (`\IC-705\APPS\CWSKIM.BIN`, the CW skimmer), **WEFAX** (`WEFAX.BIN`,
 weather fax) and **JT9** (`JT9.BIN`, JT9 receive). They
 are in the release's `IC-705\APPS` folder; copy them to the card if your
-card does not have them. **EXIT** in the app comes back to APPS. None of them can transmit: they have no
-transmit path at all. The receive audio is the speaker's, before the
+card does not have them. **EXIT** in the app comes back to APPS. None of them can transmit: CWSKIM
+and WEFAX have no transmit path at all, and JT9's is locked. The receive audio is the speaker's, before the
 volume knob: **the squelch must be open**. Status of all three:
 **PC-tested, radio check pending**.
 
@@ -4539,12 +4539,27 @@ volume knob: **the squelch must be open**. Status of all three:
   drops the one coming in; **SLANT AUTO/OFF**. The line above the chart
   says the state, IOC, LPM, line, how far off tune you are and the slant.
   Charts are shown, not saved to the card yet. Console: `wefax`.
-- **JT9**: JT9 receive in 60 s slots, the sync tone searched from 1000
-  to 2757 Hz audio. The slots need UTC: the app takes ShackBox's time at
-  the start and the GPS's once it has it (shown at the top). The minute
-  you start in is not decoded; the next whole one is. Decodes are listed
-  newest first (UTC, dB, DT, Hz, message). **CLEAR** clears the list.
-  FST4 and MSK144 are apps of their own (below). Console: `weak`.
+- **JT9**: JT9 receive in 60 s slots, in USB, the sync tone searched from
+  1000 to 2757 Hz audio. **BAND** steps through the usual JT9 dials: 0.4742
+  (630 m), 1.839, 3.572, 7.078, 10.14, 14.078, 18.104, 21.078, 24.919, 28.078
+  and 50.312 MHz; you can tune by hand too. The slots need UTC: the GPS's, or
+  a PC's, set with [SET > Time Set](#set--time-set) in ShackBox before you
+  start the app; until then it runs on ShackBox's clock (the top line says
+  which). The minute you start in is not decoded; each whole one after it is,
+  from its second 53. Decodes are listed newest first (UTC, dB, DT, Hz,
+  message). **Tap** one to take its station for the TX line, **hold** it for
+  the station's page. **LOG** saves that station as a contact, **CLEAR** clears
+  the list. FST4 and MSK144 are apps of their own (below). Console: `weak`.
+
+  **JT9 transmit is built but locked**, until it has passed a check into a
+  dummy load: TX says so and nothing is sent. You can see how it will work.
+  The TX line shows the next message: CQ, your answer to the station you
+  tapped, a report (-01 to -30), R and the report, RRR, 73. **MSG** steps
+  through them, **TEXT** takes 13 characters of your own, MULTI moves the
+  signal (1000 to 2680 Hz). One press of **TX** is one transmission of 49 s,
+  from second 1 of a minute in which the other station listens, in USB only.
+  **STOP**, the microphone's PTT or EXIT ends it. Calls with a `/` do not fit
+  in JT9's messages. JT9 does not transmit on 630 m.
 
 #### FST4 and MSK144 (card apps under the GPL, receive only)
 
@@ -4618,7 +4633,7 @@ otherwise. **Every transmit feature is open once Transmit is ON, and has not bee
 | POCSAG | POCSAG pager messages | **Receive only** |
 | CWSKIM | CW skimmer: signals in the passband, calls heard | **Receive only** |
 | WEFAX | HF weather-fax charts | **Receive only** |
-| JT9 | JT9 weak-signal receive | **Receive only** |
+| JT9 | JT9 weak-signal receive; transmit built, locked | **Receive only** |
 | FST4 | FST4-60 weak-signal receive (GPL) | **Receive only** |
 | MSK144 | MSK144 meteor-scatter receive (GPL) | **Receive only** |
 | PSK | PSK31 / PSK63 receive | **Receive only** |

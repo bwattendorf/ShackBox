@@ -13,7 +13,8 @@ same look-up, so they all give the same answer (issue #130).
 | FT8, FT4, JT65 | hold a row (a tap answers it); the release answers nothing |
 | WSPR | hold a spot |
 | CW; RTTY, PSK, OLIVIA, JS8 (card apps) | tap a call in the decoded text |
-| JT9, CWSKIM (card apps) | tap a message, a spot |
+| CWSKIM (card app) | tap a spot |
+| JT9 (card app) | hold a message (a tap takes its station for the TX line) |
 | FREEDV (card app) | tap the call heard |
 | APRS | hold a row; tap a dot on the radar |
 | CLOCK (the world map) | tap a station's marker |

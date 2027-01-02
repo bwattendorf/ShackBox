@@ -442,7 +442,7 @@ more: what was on them is in the folders, once.
 | TUNER | TOOLS, tile 7 | bottom right | TOOLS; a tune stopped | the antenna and its tuner, tested and set up (docs/TUNERS.md): TEST shows the SWR and the power on bars whenever the radio transmits, whoever keyed it, and keys nothing; TUNE is TX-locked (`TUNER_BENCH_OPEN` 0) and says so on the key; SETUP's TUNER (OFF, ATU-10, T1, Z-100+, OTHER, BY HAND) and POWER (1, 2, 3 W) are kept |
 | FIELD DAY | FIELD, tile 3 | bottom right | FIELD; a call or exchange being typed first; the network stops with the page and its log's memory is given back (the others send it again) | logging only, never keys or tunes (docs/FIELDDAY.md); the node and last entry number in SETTINGS.BIN |
 | OLIVIA (card app OLIVIA.BIN) | DIGITAL, tile 7 | bottom right | DIGITAL; the TX line closes first; a line being sent stopped | TX line locked until its bench check (GEN_TX_BENCH_OLIVIA); our own waveform, untested against other Olivia programs; FT8 (page, Scout, Background) gives way while it is open |
-| JS8, JT9, CW SKIM, WEFAX (card apps) | DIGITAL (JS8, JT9, WEFAX), CW (CW SKIM) | EXIT key | its folder | JS8's send TX-locked; the others receive only |
+| JS8, JT9, CW SKIM, WEFAX (card apps) | DIGITAL (JS8, JT9, WEFAX), CW (CW SKIM) | EXIT key | its folder | JS8's and JT9's send TX-locked; the others receive only |
 | XARA (card app XARA.BIN) | PACKET, tile 9 | EXIT key | PACKET | send TX-locked |
 | HAMCLOCK (card app HAMCLOCK.BIN) | MAPS, tile 2 | EXIT key | MAPS | display only |
 | FREEDV (card app FREEDV.BIN) | DV (its second page), tile 2 | EXIT key | DV | send TX-locked |

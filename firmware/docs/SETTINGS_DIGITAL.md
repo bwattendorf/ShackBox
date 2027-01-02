@@ -60,7 +60,7 @@ on a radio. A setting that is saved but read by nothing counts as a bug.
 | | even / odd slot | nowhere (automatic) | - | - | ft8_tx | a manual choice: missing |
 | | retries | nowhere | 5 (library) | - | | missing |
 | | FT8 in Background | SET > Function | OFF | S `ft8_bg` | ft8_bg | |
-| JT9 | - | - | - | - | - | not in the firmware |
+| JT9 | - | - | - | - | - | JT9.BIN (apps/weak): your call and grid only |
 | WSPR | call, grid | the FT8 ones | | S `ft8_call/grid` | wspr_tx | |
 | | reported power | nowhere: from Max TX Power | 40 dBm at 100 % | - | wspr_tx | right by design |
 | | TX offset | nowhere | 1500 | - | | missing (laptop: touches the TX audio frequency; left alone here) |

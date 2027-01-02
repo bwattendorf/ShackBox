@@ -937,6 +937,22 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   10.138, 14.076, 18.102, 21.076, 24.917, 28.076, 50.310 MHz) are the
   usual ones written from memory, NOT checked against a published table.
   No WSJT-X source was read. Test fixtures: K1ABC, N0CALL.
+- **JT9.BIN's dials and transmit (apps/weak/jt9_msg.c, jt9_tx.c):** the
+  transmitter is the library's (`sbx_jt9_*`, MIT), 85 symbols of 0.576 s from
+  second 1 of the UTC minute. The messages are JT65's 72-bit ones (Taylor,
+  QEX September/October 2005, as above). 630 m's dial, 474.2 kHz USB: "JT9
+  activity is typically on 474.2 kHz USB dial", its signals "typically between
+  1000 and 1300 Hz up but this varies", John Langridge KB5NJD quoted in Steve
+  McDonald VE7SL, "630m CW Activity", 28 May 2016,
+  <https://www.amateurradio.com/630m-cw-activity/>. The other bands' (1.839,
+  3.572, 7.078, 10.140, 14.078, 18.104, 21.078, 24.919, 28.078, 50.312 MHz):
+  the JT9 column of "Conventional Dial Frequencies", OZ5EM's page
+  <https://www.qsl.net/oz5em/amatorradio.html> (no source or date given
+  there); <https://www.sigidwiki.com/wiki/JT9> agrees on 40, 20, 15 and 10 m
+  and gives 3.578 MHz for 80 m. All read 2027-01-02. None is given for 60 m,
+  so BAND has none. The key-up at 0.9 s and the decode from second 53 are
+  ours. No WSJT-X source was read. Test fixtures: K1ABC, W1BAW, K2XYZ, K3XYZ,
+  PJ4/K1ABC.
 - **Olivia (olivia_rx.c, olivia_tx.c, olivia_ui.c, branch tx3c-olivia):**
   the receiver and transmitter are the library's (`sbx_olivia_*`,
   `src/include/shackbox_olivia.h` copied from shackbox-modes 8bb0840a,

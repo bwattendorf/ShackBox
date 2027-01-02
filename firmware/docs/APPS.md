@@ -26,7 +26,7 @@ They add nothing to APP.BIN:
 |---|---|---|---|
 | **CWSKIM.BIN** (`src/apps/cwskim`) | CW skimmer: up to 16 CW signals in the passband, the calls heard calling spotted, alerts for the calls in `\SHACKBOX\CONFIG\SKIMCALL.TXT`, NEXT through the ranked spots | sbx_skim_*, sbx_skimalert_* | 1,965,056 B |
 | **WEFAX.BIN** (`src/apps/wefax`) | HF weather fax charts drawn as they come (IOC 576/288, 60-240 LPM, slant measured) | sbx_wefax_* | 3,013,632 B |
-| **JT9.BIN** (`src/apps/weak`) | JT9 receive, 60 s slots cut by UTC (the hand-over's, then the app's own GPS) | sbx_jt9_* | 3,144,704 B |
+| **JT9.BIN** (`src/apps/weak`) | JT9 receive, 60 s slots cut by UTC (the app's own GPS, else a PC's, else the hand-over's), the usual dials on BAND; transmit built, locked (docs/TX_STATUS.md) | sbx_jt9_* | 3,144,704 B |
 | **NWRSAME.BIN** (`src/apps/nwrsame`) | NOAA Weather Radio SAME / EAS alerts (47 CFR 11.31) decoded from the FM audio: event, counties, expiry; a `\SHACKBOX\CONFIG\COUNTIES.TXT` filter flags alerts for your area; TUNE steps the seven NWR channels | sbx_nwr_* | 585,648 B |
 
 Why three apps and not one with pages: the hand-over carries a file
@@ -46,8 +46,9 @@ signal, and shipping them as modes would present a placeholder as
 working. Their code stays in `apps/weak/weak_run.c` behind WEAK_OWN_CODES
 (0 by default, so JT9.BIN offers JT9 alone and its build fails if either
 were linked); test_weak_own builds and tests them with it on, for the
-day a compatible code from a citable source replaces them. None of the three has a transmit path
-(tools/test_tx_paths.py checks their sources); their host tests
+day a compatible code from a citable source replaces them. CWSKIM and WEFAX have no transmit path;
+JT9's is apps/weak/jt9_tx.c on app/gen_tx.c, locked by GEN_TX_BENCH_JT9 0 (test_jt9_tx;
+tools/test_tx_paths.py checks their sources). The receivers' host tests
 (test_cwskim, test_wefax_app, test_weak_app, test_weak_own) link tx_guard and check it
 sees no request. Not done: WEFAX charts are not saved to the card; the
 skimmer alerts on the watch list only (new-country alerts need the
