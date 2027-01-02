@@ -103,7 +103,7 @@ skipped (the page counts them).
 
 | | |
 |---|---|
-| each channel | tuned, 100 ms to settle, 150 ms listening (the dwell) |
+| each channel | tuned; left as soon as the DSP's readings say nothing is there, 100 ms to settle and 150 ms listening (the dwell) at the most, or longer for a tone squelch or late readings ("How fast it scans") |
 | a signal | received while the squelch is open; 2 s after it shuts, on (the resume delay) |
 | priority | the first channel flagged PRIORITY (in a group that is on, not locked out) is looked at every 2 s, also while another channel is being received or held; a signal there takes over |
 | hold | stays on the channel; the priority channel is still looked at |
@@ -124,6 +124,63 @@ The IDs come from the radio's own decoders (the same as the call display):
 DMR, NXDN and P25 give the unit (from) and talkgroup or unit (to) IDs.
 Conventional scanning does not follow a trunked system; DMR Tier III, NXDN
 Type-C and P25 Phase 1/2 trunk following are separate modes (below).
+
+### How fast it scans
+
+Until now each channel took fixed times (100 ms and 150 ms), stepped only
+in the gui task's 100 ms tick. Measured on a radio on 2027-01-01: 0.31 s a
+channel, 3.2 channels a second (the 2 m FM set, 92 channels, SQL 64 of 255,
+nothing heard).
+
+Now SCAN and SCANNER go by the DSP's readings (`app/scan_look.h`, about
+100 a second). Each is dated by when the receiver was really on the
+channel (`drivers/rx_look.h`): only one measured there, after the time it
+takes to settle, counts. Two such readings that say "nothing here" and no
+other: on. Anything else, and the channel gets its full time. A signal must
+say so twice, or open the squelch, and a squelch still open from the
+channel before no longer counts as one.
+
+The full times stay where the readings cannot say: no readings (stock's
+DSP program), SQL open on everything (FM with SQL 0, AM with SQL under
+50 %), SSB, CW and the digital voice modes, the LO not locked, and a list
+with `DWELL_MS` over 150. With TSQL or DTCS a channel with a carrier is
+given up to 600 ms for its tone, an empty one is left as any.
+
+In the simulation (`tests/test_scan_fast.c`: the real scan code, DSP
+receivers and squelch on made-up signals, the delays of the sub-CPU and the
+front end guessed; NOT a radio), screen drawing 8 ms a loop:
+
+| | fixed times | by the readings |
+|---|---|---|
+| empty FM channels, a second | 2.3 to 3.5 | 9.3 |
+| empty AM channels (SQL 59 %), a second | 2.3 to 3.5 | 6.9 |
+| signals 40 to 7 dB over the noise in 15 kHz: looks that missed one | 0 of 92 | 0 of 161 |
+| TSQL: looks that missed the right tone | 24 of 24 | 0 of 35 |
+
+Nothing of this is measured on a radio yet. The slower the screen draws,
+the smaller the gain.
+
+**Measuring it on the radio** (receive only, nothing saved; no `mw`
+needed). The radio on its main screen, no scan running, the antenna on:
+
+1. `fm 146.52 fm`, then `fm sql 64` (AM: `fm sql 150`).
+2. `scan time 162.550 162.700 50`: a channel with a steady signal first
+   (a weather station, a weak one is the better test), then an empty one
+   near it, 50 tunes each. It prints the time from the tune to radio.hz,
+   to the sub-CPU and to the first and second reading, at which reading
+   the squelch opened, the last reading that was still wrong, and the value
+   `SCAN_FM_MS` may have (in AM `SCAN_AM_MS`): take the larger of the two.
+3. `scan time 162.550 446.0 50`: another band. Its figure less
+   `SCAN_FM_MS` is `SCAN_JUMP_MS`.
+4. A scan started, then `scan rate 20`: channels a second, how many were
+   left early and how many took the full time. Many at the full time with
+   nothing heard: empty channels read as not empty; then `SCAN_FM_MS` is
+   too short, or `SCAN_FM_EMPTY` too low for this radio's noise. A station
+   that is on all the time and is missed in some passes: `SCAN_EMPTY_N`
+   up by one.
+
+The constants are in `app/scan_look.h`: `SCAN_FM_MS` 40, `SCAN_AM_MS` 75,
+`SCAN_JUMP_MS` 60, `SCAN_EMPTY_N` 2, safe guesses until measured.
 
 ## SCANNER.CSV
 
@@ -164,7 +221,7 @@ file; each `SET,NAME,number`):
 
 | SET | | default | range |
 |---|---|---|---|
-| `DWELL_MS` | each channel listened to, ms | 150 | 50..5000 |
+| `DWELL_MS` | each channel listened to, ms, at the most; over 150: always in full | 150 | 50..5000 |
 | `RESUME_S` | the resume delay after the squelch shuts, s | 2 | 0..60 |
 | `PRIORITY_S` | the priority channel looked at every, s | 2 | 1..60 |
 | `BUSY_S` | a carrier open this long is left, s (0: never) | 60 | 0, 10..3600 |

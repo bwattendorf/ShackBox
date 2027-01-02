@@ -2280,7 +2280,9 @@ SCAN's **SCANNER** key opens it and starts scanning.
     `118-137/8.33` is exact. It scans in AM in the airband, else in the mode
     the radio was in (FM if the scanner does not take that one). Both ends
     must be in 0.03-200 MHz or both in 400-470 MHz; at most 2400 channels. The
-    scanner does about 3 to 4 channels a second, so take a short band.
+    scanner leaves an empty channel as soon as the receiver says nothing is
+    there (3 channels a second before; how many now is not measured on a
+    radio yet), so a short band is still heard better than a long one.
   - **Built-in sets**, from published band plans, those of your radio's
     region: **2 m FM** and **70 cm FM** (repeater outputs and simplex),
     **MARINE** (ships and coast stations), **AIRBAND** (118-137 MHz, AM), and
@@ -5331,7 +5333,8 @@ SET,RESUME_S,4
 - CODE (digital channels of one mode, not AUTO; empty for any): P25 the
   NAC in hex (`293`), DMR the colour code and a slot after a slash (`1/2`),
   NXDN the RAN (`1` to `63`).
-- `SET,NAME,number` lines change the times: `DWELL_MS` (150; 50 to 5000),
+- `SET,NAME,number` lines change the times: `DWELL_MS` (150; 50 to 5000; over 150
+  each channel is listened to that long, empty or not),
   `RESUME_S` (2; 0 to 60), `PRIORITY_S` (2; 1 to 60), `BUSY_S` (60; 0 or
   10 to 3600), `SKIP_S` (60; 5 to 3600).
 - SCAN > SCANNER > SOURCE > ADD writes a line at the end of this file; the
