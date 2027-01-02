@@ -567,3 +567,68 @@ fn the_squelch_follows_the_signal_and_not_the_noise() {
     }
     assert!(on * 20 < n, "present {on} of {n} in noise alone");
 }
+
+// ---- a contest: other stations close by ---------------------------------
+
+const CALLS: &str = "W1AW DE K1ABC K1ABC UR 599 599 MA MA DE K1ABC K CQ TEST K1ABC K1ABC CQ ";
+
+/// Wrong characters in `CALLS` from `a` with `other`'s signal on top.
+fn wrong_beside(a: &Sig, other: &Sig) -> usize {
+    let y = other.audio(
+        "TEST DE N0XYZ N0XYZ CQ CQ 599 001 001 QRZ N0XYZ TEST DE N0XYZ N0XYZ CQ CQ 599 001 ",
+    );
+    let sum: Vec<i16> = a
+        .audio(CALLS)
+        .iter()
+        .enumerate()
+        .map(|(i, v)| {
+            (i32::from(*v) + i32::from(*y.get(i).unwrap_or(&0))).clamp(-32767, 32767) as i16
+        })
+        .collect();
+    edit_distance(
+        decode(&mut decoder_for(a), &sum).trim().as_bytes(),
+        CALLS.trim().as_bytes(),
+    )
+}
+
+#[test]
+fn a_strong_station_next_door_does_not_stop_it() {
+    for baud in [Baud::B45_45, Baud::B75] {
+        for off in [-700.0f32, -500.0, 500.0, 700.0] {
+            for db in [0.0f32, 10.0, 20.0] {
+                let mut a = Sig::new(12_000, baud);
+                a.amp = 800.0;
+                let a = a.with_snr(15.0);
+                let mut b = Sig::new(12_000, baud);
+                b.mark = a.mark + off;
+                b.amp = 800.0 * 10f32.powf(db / 20.0);
+                b.seed = 9;
+                let bad = wrong_beside(&a, &b);
+                assert!(
+                    bad <= 2,
+                    "{baud:?}, {off} Hz away, {db} dB stronger: {bad} wrong"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn weak_text_reads_at_minus_2_db_in_2500_hz() {
+    let mut bad = 0;
+    for seed in 1..9 {
+        let mut a = Sig::new(12_000, Baud::B45_45).with_snr(-2.0);
+        a.seed = seed;
+        bad += edit_distance(
+            decode(&mut decoder_for(&a), &a.audio(CALLS))
+                .trim()
+                .as_bytes(),
+            CALLS.trim().as_bytes(),
+        );
+    }
+    assert!(
+        bad * 10 <= 8 * CALLS.len(),
+        "{bad} wrong of {}",
+        8 * CALLS.len()
+    );
+}

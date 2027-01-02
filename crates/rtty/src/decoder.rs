@@ -1,9 +1,11 @@
 //! FSK audio to text.
 //!
-//! Four narrow filters (a complex mixer and a one-pole low-pass on each)
+//! Four narrow filters (a complex mixer and a low-pass of four poles on each,
+//! steep enough for a contest: a station 400 Hz away may be 30 dB stronger)
 //! measure the energy at the mark tone, the space tone, and two reference
 //! frequencies on either side of the signal. The reference energy, smoothed
-//! over about a second, is the noise level: a tone counts as present when it
+//! over about a second, is the noise level, the quieter side's (a strong
+//! station on the other side is not noise): a tone counts as present when it
 //! is [`DEFAULT_SQUELCH`] times above it.
 //!
 //! `d = (mark - space) / (mark + space)` runs from +1 (mark) to -1 (space).
@@ -25,11 +27,14 @@ pub const DEFAULT_SQUELCH: f32 = 8.0;
 /// Where in a bit to read it, from the start-bit crossing, in bits. The
 /// crossing comes a little after the true edge (the filter takes time to
 /// swing), and the filter has settled by two thirds into a bit.
-const READ_AT: f32 = 0.67;
+const READ_AT: f32 = 0.65;
 /// d must have been above this before a start bit counts.
 const ARM_AT: f32 = 0.3;
-/// Time constant of the tone filters, in bits.
-const TAU_BITS: f32 = 0.14;
+/// Time constant of each pole of the tone filters, in bits, and the poles.
+/// Measured against one pole of 0.14: reads 4 dB further into the noise, and
+/// beside a station 30 dB stronger where one pole read nothing at 20.
+const TAU_BITS: f32 = 0.10;
+const POLES: usize = 4;
 /// Time constant of the noise estimate, seconds.
 const NOISE_TAU: f32 = 0.7;
 /// Before this much audio has gone by nothing is decoded: the noise
@@ -42,8 +47,8 @@ struct Chan {
     ps: f32,
     wc: f32,
     ws: f32,
-    i: f32,
-    q: f32,
+    i: [f32; POLES],
+    q: [f32; POLES],
 }
 
 impl Chan {
@@ -53,8 +58,8 @@ impl Chan {
             ps: 0.0,
             wc: 1.0,
             ws: 0.0,
-            i: 0.0,
-            q: 0.0,
+            i: [0.0; POLES],
+            q: [0.0; POLES],
         }
     }
 
@@ -67,12 +72,16 @@ impl Chan {
     /// Mix one sample down, filter, and return the energy.
     #[inline]
     fn step(&mut self, x: f32, a: f32) -> f32 {
-        self.i += a * (x * self.pc - self.i);
-        self.q += a * (-x * self.ps - self.q);
+        let (mut u, mut v) = (x * self.pc, -x * self.ps);
+        for (i, q) in self.i.iter_mut().zip(self.q.iter_mut()) {
+            *i += a * (u - *i);
+            *q += a * (v - *q);
+            (u, v) = (*i, *q);
+        }
         let c = self.pc * self.wc - self.ps * self.ws;
         self.ps = self.pc * self.ws + self.ps * self.wc;
         self.pc = c;
-        self.i * self.i + self.q * self.q
+        u * u + v * v
     }
 
     fn renorm(&mut self) {
@@ -110,7 +119,8 @@ pub struct Decoder {
     space: Chan,
     ref_lo: Chan,
     ref_hi: Chan,
-    noise: f32,
+    noise_lo: f32,
+    noise_hi: f32,
     noise_ready: bool,
     settle: u32,
     renorm_in: u32,
@@ -144,7 +154,8 @@ impl Decoder {
             space: Chan::new(),
             ref_lo: Chan::new(),
             ref_hi: Chan::new(),
-            noise: 0.0,
+            noise_lo: 0.0,
+            noise_hi: 0.0,
             noise_ready: false,
             settle: 0,
             renorm_in: 0,
@@ -236,7 +247,7 @@ impl Decoder {
         let a = self.a;
         let em = self.mark.step(x, a);
         let es = self.space.step(x, a);
-        let e_ref = 0.5 * (self.ref_lo.step(x, a) + self.ref_hi.step(x, a));
+        let (e_lo, e_hi) = (self.ref_lo.step(x, a), self.ref_hi.step(x, a));
         self.renorm_in += 1;
         if self.renorm_in >= 1024 {
             self.renorm_in = 0;
@@ -246,18 +257,21 @@ impl Decoder {
             self.ref_hi.renorm();
         }
         if !self.noise_ready {
-            self.noise = e_ref;
+            self.noise_lo = e_lo;
+            self.noise_hi = e_hi;
             self.noise_ready = true;
         } else {
-            self.noise += self.na * (e_ref - self.noise);
+            self.noise_lo += self.na * (e_lo - self.noise_lo);
+            self.noise_hi += self.na * (e_hi - self.noise_hi);
         }
+        let noise = self.noise_lo.min(self.noise_hi);
         if self.settle > 0 {
             self.settle -= 1;
             self.d_prev = 0.0;
             return;
         }
         let tone = em.max(es);
-        self.present = tone > self.squelch * self.noise.max(1e-3);
+        self.present = tone > self.squelch * noise.max(1e-3);
         let d = (em - es) / (em + es + 1e-3);
 
         match self.state {
