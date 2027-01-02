@@ -961,6 +961,141 @@ static void us_plan_only(void)
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 14074000, RADIO_USB, 0), TXG_SEG_VOICE);
 }
 
+/* ---- while keyed (#283): radio.c tx_poll asks tx_guard_freq_src, then
+ * tx_guard_keyed_seg, each poll. Every key-up that is allowed stays allowed
+ * while nothing changes, whoever keys, in every mode and class, over every
+ * probe; and a plan that became the US one under a transmission is seen. */
+static int still_keyed(int src, uint32_t hz, int mode, int digital)
+{
+    int why = tx_guard_freq_src(src, hz, mode, digital);
+
+    return why != TXG_OK ? why : tx_guard_keyed_seg(hz, mode, digital);
+}
+
+static void keyed_as_granted(void)
+{
+    static const int plans[] = { TXG_REGION_US, TXG_REGION_CA, TXG_REGION_UK, TXG_REGION_EU, TXG_REGION_NARROW, TXG_REGION_JP };
+    long keyed = 0, cut = 0, seen = 0, missed = 0;
+
+    for (unsigned p = 0; p < sizeof plans / sizeof plans[0]; p++)
+        for (int c = 0; c < (plans[p] == TXG_REGION_US ? TXG_CLASS_N : 1); c++)
+            for (int v = 0; v < 6; v++) {
+                if (v && c != TXG_CLASS_NONE && c != TXG_CLASS_GENERAL)
+                    continue;           /* as only_refuses */
+                if (plans[p] != TXG_REGION_US && v && v != 3)
+                    continue;           /* the rule sleeps there: as it is, and with MOD Input */
+                fresh();
+                if (plans[p] == TXG_REGION_JP)
+                    tx_guard_set_radio_jp();
+                else if (plans[p] != TXG_REGION_US) {
+                    tx_guard_set_enabled(0);
+                    CHECK_EQ(tx_guard_set_region(plans[p], 1), 0);
+                    tx_guard_set_enabled(1);
+                }
+                tx_guard_set_class(c);
+                tx_guard_set_dsb(v == 1);
+                if (v == 2) {
+                    tx_guard_set_ssb_wide(5000);
+                    tx_guard_set_630m(1);
+                }
+                if (v == 4)
+                    tx_guard_xvert(TXG_XV_ON, 28000000, 29700000, 5);
+                if (v == 5)
+                    tx_guard_set_ssb_wide(4000);
+#ifndef TX_SEG_NO_MOD_IN
+                mod_in_set(v == 3);
+#endif
+                for (int s = 0; s < TXG_SRC_N; s++)
+                    for (int m = 0; m < RADIO_MODES; m++)
+                        for (int d = 0; d < 2; d++)
+                            for (int i = 0; i < n_probe; i++) {
+                                int why = look(s, probe[i], m, d, 0), now;
+
+                                if (why != TXG_OK)
+                                    continue;
+                                grant(s, m, d);         /* tx_guard_may_key's yes */
+                                tx_guard_keyed(1);
+                                keyed++;
+                                now = still_keyed(tx_guard_keyed_src(), probe[i], m, d);
+                                if (now != TXG_OK && cut++ < 5)
+                                    tell(c, v, s, m, d, probe[i], why, now);
+#ifndef TX_SEG_NO_MOD_IN
+                                /* MOD Input moved meanwhile, either way: the sound on the air is the same one */
+                                mod_in_set(v != 3);
+                                now = still_keyed(s, probe[i], m, d);
+                                mod_in_set(v == 3);
+                                if (now != TXG_OK && cut++ < 5)
+                                    tell(c, v, s, m, d, probe[i], why, now);
+#endif
+                                /* the plan made the US one under it, which the settings refuse (below): what the
+                                   US plan would have refused for its segment is refused now */
+                                if (plans[p] == TXG_REGION_CA && !v) {
+                                    chosen = TXG_REGION_US;
+                                    region_update();
+                                    why = look(s, probe[i], m, d, 0);
+                                    now = still_keyed(s, probe[i], m, d);
+                                    if (why >= TXG_SEG_VOICE && why <= TXG_SEG_CW) {
+                                        seen++;
+                                        missed += now != why;
+                                    }
+                                    chosen = TXG_REGION_CA;
+                                    region_update();
+                                }
+                                tx_guard_keyed(0);
+                            }
+            }
+    printf("keyed %ld: %ld cut with nothing changed; the US plan put under %ld, %ld missed\n", keyed, cut, seen, missed);
+    CHECK_EQ(cut, 0);
+    CHECK_EQ(missed, 0);
+    CHECK(keyed > 1000000 && seen > 1000);
+}
+
+/* the same by the real calls, and where a plan change is stopped first */
+static void keyed_by_hand(void)
+{
+    /* nothing keyed: nothing to say */
+    fresh();
+    CHECK_EQ(tx_guard_keyed_seg(MHZ(14.074), RADIO_USB, 0), TXG_OK);
+    /* keyed by voice in the voice part; its place asked about in the data part: no */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.200), RADIO_USB, 0), TXG_OK);
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_keyed_seg(MHZ(14.200), RADIO_USB, 0), TXG_OK);
+    CHECK_EQ(tx_guard_keyed_seg(MHZ(14.074), RADIO_USB, 0), TXG_SEG_VOICE);
+    /* the source is the one that keyed, whoever is granted meanwhile */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(14.200), RADIO_USB, 0), TXG_OK);
+    CHECK_EQ(tx_guard_keyed_seg(MHZ(14.074), RADIO_USB, 0), TXG_SEG_VOICE);
+    tx_guard_keyed(0);
+    /* the console's "tx on": not known, never judged */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(14.074), RADIO_USB, 0), TXG_OK);
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_keyed_seg(MHZ(14.074), RADIO_USB, 0), TXG_OK);
+    tx_guard_keyed(0);
+#ifndef TX_SEG_NO_MOD_IN
+    /* the PC's sound by the hand mic's PTT, MOD Input put back at MIC while it sends */
+    fresh();
+    mod_in_set(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.074), RADIO_USB, 0), TXG_OK);
+    tx_guard_keyed(1);
+    mod_in_set(0);
+    CHECK_EQ(tx_guard_seg_why(TXG_SRC_MIC, MHZ(14.074), RADIO_USB, 0), TXG_SEG_VOICE);  /* a new press */
+    CHECK_EQ(tx_guard_keyed_seg(MHZ(14.074), RADIO_USB, 0), TXG_OK);                    /* this one goes on */
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.074), RADIO_USB, 0), TXG_SEG_VOICE);
+#endif
+    /* Canada's plan, voice at 14.074: to the US plan only with Transmit OFF, which ends it */
+    fresh();
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_set_region(TXG_REGION_CA, 1), 0);
+    tx_guard_set_enabled(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.074), RADIO_USB, 0), TXG_OK);
+    tx_guard_keyed(1);
+    CHECK(tx_guard_set_region(TXG_REGION_US, 1) != 0);
+    CHECK(tx_guard_choose_region(TXG_REGION_US) != 0);
+    CHECK_EQ(tx_guard_region(), TXG_REGION_CA);
+    CHECK_EQ(tx_guard_keyed_seg(MHZ(14.074), RADIO_USB, 0), TXG_OK);
+    tx_guard_keyed(0);
+}
+
 int main(void)
 {
     probes();
@@ -974,6 +1109,8 @@ int main(void)
     class_by_source();
     only_refuses();
     us_plan_only();
+    keyed_as_granted();
+    keyed_by_hand();
 #ifdef TX_SEG_NO_MOD_IN
     return check_done("test_tx_seg_nomod");
 #elif TX_GUARD_40M_PHONE_7075

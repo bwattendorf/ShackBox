@@ -1296,6 +1296,7 @@ static volatile struct {
     uint32_t idle_ms;                   /* since the last touch taken */
     int granted;                        /* the source of the last TXG_OK (tx_guard_keyed takes it) */
     int keyed_src;                      /* the transmission's now */
+    uint8_t any, keyed_any;             /* what it sends was not known when it was granted (seg_sends E_ANY), by @granted and @keyed_src */
     uint8_t tries[TXG_SRC_N];           /* key-ups in a row with no reply: a count, no limit */
     uint8_t hour_n[TXG_SRC_N];          /* key-ups in this hour */
     uint8_t replied[TXG_SRC_N];         /* tx_guard_auto_reply, not taken yet */
@@ -2316,6 +2317,14 @@ int tx_guard_ptt_why(uint32_t hz, int mode, int digital, uint32_t id)
     return key_why(TXG_SRC_MIC, hz, mode, digital, id, &state);
 }
 
+/* @src has TXG_OK: the next key-up's, and whether the segments' rule knew
+ * what it sends (tx_guard_keyed_seg) */
+static void grant(int src, int mode, int digital)
+{
+    au.granted = src;
+    au.any = seg_sends(src, mode, digital) == E_ANY;
+}
+
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
 {
     int state, why = key_why(src, hz, mode, digital, cp.id, &state);
@@ -2335,7 +2344,7 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
             refused.n[src]++;
         }
     } else {
-        au.granted = src;               /* the next key-up's */
+        grant(src, mode, digital);      /* the next key-up's */
         if (!st.keyed)
             m630_keyed = emission_in_630m(hz, mode, digital);
         if (src == TXG_SRC_SWEEP_ID)
@@ -2351,6 +2360,13 @@ int tx_guard_keyed_src(void)
     return st.keyed ? au.keyed_src : -1;
 }
 
+int tx_guard_keyed_seg(uint32_t hz, int mode, int digital)
+{
+    if (!st.keyed || au.keyed_any)
+        return TXG_OK;
+    return tx_guard_seg_why(au.keyed_src, hz, mode, digital);
+}
+
 static volatile uint32_t keyups_n;
 
 uint32_t tx_guard_keyups(void)
@@ -2362,6 +2378,7 @@ void tx_guard_keyed(int on)
 {
     if (on) {
         au.keyed_src = au.granted;
+        au.keyed_any = au.any;
         st.folded = 0;
         st.hi_fold = st.hi_trip = 0;
         st.fast_hi = st.fast_full = 0;
@@ -3128,6 +3145,7 @@ void tx_guard_init(void)
     au.touch_seen = au.touch;
     au.idle_ms = 0;
     au.granted = au.keyed_src = TXG_SRC_MIC;    /* radio.c keys only after TXG_OK, which sets it */
+    au.any = au.keyed_any = 0;
     for (int k = 0; k < TXG_SRC_N; k++) {
         au.tries[k] = au.hour_n[k] = au.replied[k] = 0;
         au.since_ms[k] = 0xFFFFFFFFu;   /* none yet: no gap to wait */

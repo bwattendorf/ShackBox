@@ -750,6 +750,15 @@ unsigned tx_guard_refusals(int src, int *why);
  * it); -1 while not keyed. Any task (the voc task: whose audio a DV
  * transmission carries, app/dv_send.c) */
 int tx_guard_keyed_src(void);
+/* The radio task, every poll while keyed, once tx_guard_freq_src has said
+ * yes: tx_guard_seg_why for the transmission on the air (#283), so the two
+ * checks while keyed are the key-up's two. What could not be known at the
+ * key-up (MOD Input at USB, the PC's sound) is not judged to its end: its
+ * sound stays the one it began with, whatever the setting says since. So a
+ * transmission the key-up allowed is never cut here while the plan, the
+ * frequency and the mode stay (tests/test_tx_seg.c). TXG_OK, also while
+ * nothing is keyed, or one of tx_guard_seg_why's four. */
+int tx_guard_keyed_seg(uint32_t hz, int mode, int digital);
 /* counts the key-ups: another number, another transmission (who keyed may
  * be the same). Any task */
 uint32_t tx_guard_keyups(void);

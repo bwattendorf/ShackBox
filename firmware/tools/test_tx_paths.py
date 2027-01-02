@@ -305,7 +305,8 @@ def main():
     for a in re.findall(r"\bwhy\s*=\s*([^;=][^;]*);", tx_poll):
         a = a.strip()
         ok(a.startswith("TXG_") or a.startswith("tx_guard_may_key(") or
-           a == "tx_guard_freq_src(tx_guard_keyed_src(), radio_tx.hz, radio.mode, tx_digital)",
+           a in ("tx_guard_freq_src(tx_guard_keyed_src(), radio_tx.hz, radio.mode, tx_digital)",
+                 "tx_guard_keyed_seg(radio_tx.hz, radio.mode, tx_digital)"),
            "tx_poll(): why = %s" % a)
     ok(len(re.findall(r"\bwhy\s*=\s*TXG_OK\b", tx_poll)) == 1 and "int why = TXG_OK" in tx_poll,
        "tx_poll(): why is TXG_OK only where it starts, before the checks")
@@ -334,9 +335,10 @@ def main():
        not re.search(r"radio_tx_path_at\(\s*radio\.hz\s*\)", tx_poll),
        "tx_poll(): the transmit path checked at tx_hz")
     ok(len(re.findall(r"int why = tx_guard_freq_src\(tx_guard_keyed_src\(\), radio_tx\.hz, radio\.mode, tx_digital\);\s*"
+                      r"if \(why == TXG_OK\)\s*why = tx_guard_keyed_seg\(radio_tx\.hz, radio\.mode, tx_digital\);\s*"
                       r"if \(why != TXG_OK && !tx_cut\) \{[^}]*tx_cut = 1;", tx_poll)) == 1 and
        not re.search(r"tx_guard_freq(?:_src)?\([^;]*\bradio\.hz\s*,", tx_poll),
-       "tx_poll(): while keyed, the band plan checked at radio_tx.hz (the frequency keyed), for the source that keyed")
+       "tx_poll(): while keyed, the band plan, then the US segments, checked at radio_tx.hz (the frequency keyed), for the source that keyed")
     ok(re.search(r"radio_tx\.hz\s*=\s*tx_hz\s*;", tx_poll) is not None, "tx_poll(): radio_tx.hz is the transmit frequency")
     retune = tx_poll.find("tx_retune(")
     ok(retune > 0 and retune < tx_poll.find("tx_on();") and
@@ -479,8 +481,21 @@ def main():
     seg = body(guard, "tx_guard_seg_why")
     ok(re.search(r"why = tx_guard_freq_src\(src, hz, mode, digital\);\s*if \(why == TXG_OK\)\s*"
                  r"why = tx_guard_seg_why\(src, hz, mode, digital\);", may_key) is not None
-       and len(re.findall(r"\btx_guard_seg_why\(", guard)) == 2,
+       and len(re.findall(r"\btx_guard_seg_why\(", guard)) == 3,
        "key_why(): the US plan's segments asked only of a key-up the band plan and the class allow")
+    # ... and of the transmission on the air (#283), by tx_poll alone, for
+    # the source that keyed; "not known" is held from the grant, so MOD
+    # Input put back at MIC meanwhile does not cut the PC's sound
+    squash = lambda s: re.sub(r"\s+", " ", s).strip("{} ")
+    ok(squash(body(guard, "tx_guard_keyed_seg"))
+       == "if (!st.keyed || au.keyed_any) return TXG_OK; return tx_guard_seg_why(au.keyed_src, hz, mode, digital);"
+       and squash(body(guard, "grant")) == "au.granted = src; au.any = seg_sends(src, mode, digital) == E_ANY;"
+       and len(re.findall(r"\bgrant\(", guard)) == 2 and "grant(src, mode, digital);" in mky
+       and len(re.findall(r"\bau\.keyed_any = (?!=)", guard)) == 2
+       and re.search(r"au\.keyed_src = au\.granted;\s*au\.keyed_any = au\.any;", body(guard, "tx_guard_keyed")) is not None,
+       "tx_guard_keyed_seg(): the source and the \"not known\" of the key-up that was granted")
+    ok(sorted(p.relative_to(root).as_posix() for p, s in files.items() if re.search(r"\btx_guard_keyed_seg\(", s))
+       == ["drivers/radio.c", "drivers/tx_guard.c"], "tx_guard_keyed_seg(): asked by tx_poll only")
     ok(sorted(set(re.findall(r"\breturn ([^;]*);", seg)))
        == ["TXG_OK", "cw ? TXG_SEG_CW : (k & (E_IMAGE | E_DATA)) == E_IMAGE ? TXG_SEG_IMAGE : k & E_VOICE ? TXG_SEG_VOICE : TXG_SEG_DATA"]
        and 0 <= seg.find("region != TXG_REGION_US") < seg.find("tx_guard_emission(")
