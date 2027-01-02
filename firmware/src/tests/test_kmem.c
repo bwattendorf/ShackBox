@@ -387,15 +387,18 @@ static void test_tx_line(void)
     CHECK_EQ(kmem_tx_why(), TXG_OK);   /* the line keeps the first's "sending" */
     cw_key_stop();                      /* over */
 
-    /* at once again: nearer the last key-up than CW's gap */
-    CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 20, RADIO_CW, out, sizeof out), TXG_OK);
-    CHECK_EQ(cw_key_take(TXG_SRC_CW), 1);
-    CHECK_EQ(tx_guard_may_key(TXG_SRC_CW, hz, RADIO_CW, 0), TXG_TOO_SOON);
-    cw_key_stop();
-    CHECK_EQ(kmem_tx_why(), TXG_TOO_SOON);
+    /* at once again, as a contest needs it: no gap, till the hour's 240 are
+     * used (one went above) */
+    for (int i = 1; i <= 240; i++) {
+        CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 20, RADIO_CW, out, sizeof out), TXG_OK);
+        CHECK_EQ(cw_key_take(TXG_SRC_CW), 1);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_CW, hz, RADIO_CW, 0), i < 240 ? TXG_OK : TXG_BUDGET);
+        cw_key_stop();
+    }
+    CHECK_EQ(kmem_tx_why(), TXG_BUDGET);
     /* out of the band plan (the operator's own source: no gap) */
     CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, 7500000, RADIO_CW, 0), TXG_OUT_OF_BAND);
-    CHECK_EQ(kmem_tx_why(), TXG_TOO_SOON);     /* not the KEYER's */
+    CHECK_EQ(kmem_tx_why(), TXG_BUDGET);       /* not the KEYER's */
     /* another source's refusal is not the KEYER's */
     CHECK_EQ(kmem_send(0, &c, SBX_KMEM_CUT_NONE, 20, RADIO_CW, out, sizeof out), TXG_OK);
     CHECK(tx_guard_may_key(TXG_SRC_FT8, 7500000, RADIO_USB, 1) != TXG_OK);

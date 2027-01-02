@@ -1160,7 +1160,8 @@ static void auto_limits(void)
     }
     for (int s = TXG_SRC_AUTO; s < TXG_SRC_N; s++) {
         CHECK(tx_guard_rules[s].per_hour > 0);
-        CHECK(tx_guard_rules[s].per_hour <= (s == TXG_SRC_FT8 ? 130 : s == TXG_SRC_FT4 ? 250 : 60));
+        CHECK(tx_guard_rules[s].per_hour <= (s == TXG_SRC_FT8 ? 130 : s == TXG_SRC_FT4 ? 250 :
+                                                s == TXG_SRC_CW || s == TXG_SRC_RTTY ? 240 : 60));
     }
     CHECK_EQ(tx_guard_rules[TXG_SRC_WSPR].gap_s, 230);
     /* the limits in force: 60 an hour at most for
@@ -2687,11 +2688,11 @@ static void bbs_auto_hour(void)
     /* every source's own number unchanged with the flag on */
     for (int s = TXG_SRC_AUTO; s < TXG_SRC_N; s++)
         CHECK_EQ(tx_guard_per_hour(s), tx_guard_rules[s].per_hour);
-    /* and another source of 30 an hour stops at 30 with the flag on */
-    for (int i = 0; i < 31; i++) {
+    /* and another source of 240 an hour stops at 240 with the flag on */
+    for (int i = 0; i < 241; i++) {
         tx_guard_clock(3000);
         tx_guard_auto_reply(TXG_SRC_RTTY);
-        CHECK_EQ(tx_guard_may_key(TXG_SRC_RTTY, MHZ(14.085), RADIO_USB, 1), i < 30 ? TXG_OK : TXG_BUDGET);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_RTTY, MHZ(14.085), RADIO_USB, 1), i < 240 ? TXG_OK : TXG_BUDGET);
     }
     tx_guard_bbs_auto(0);
     tx_guard_init();

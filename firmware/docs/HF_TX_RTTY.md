@@ -61,7 +61,7 @@ dummy load before it goes near an antenna.
 - **tx_guard rules for TXG_SRC_RTTY** (docs/TX_WATCHDOG.md):
   - key-down at most 31 s;
   - 5 lines without an operator touch;
-  - 30 lines an hour;
+  - 240 lines an hour (30 until 2027-01-02, #303);
   - at least 3 s from one key-up to the next.
 - **Screen.**
   - The page's sixth key is TX. The six keys are now 28 high, 31 apart,

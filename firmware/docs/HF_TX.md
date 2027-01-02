@@ -105,10 +105,9 @@ the `tx_guard_feature("CW keyer")` refusal it had; no console command keys CW.
   full break-in stays not offered: only semi break-in (BK-IN with its
   delay) keys CW from the paddle.
 - **TXG_SRC_CW's watchdog rules** are the ones already in `tx_guard_rules`
-  (60 s key-down, 5 sends without an operator touch, 12 an hour, 60 s
-  between key-ups). They suit a beacon or memory; for a keyboard contact the
-  60 s gap is long. Bruce decides whether operator-started CW gets its own
-  source.
+  (60 s key-down, 240 an hour, no gap). Every message is a press of SEND, so
+  Bruce raised them for contests on 2027-01-02 (12 an hour and a 60 s gap
+  before, #303). A beacon that keys by itself needs a source of its own.
 
 ## Bench checklist (every piece)
 

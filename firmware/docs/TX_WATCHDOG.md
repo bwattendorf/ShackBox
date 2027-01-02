@@ -321,9 +321,9 @@ seconds an hour unchanged; test_tx_guard's bbs_auto_hour). The flag
 | APRS timed beacon | 5 s | 12 | 290 s |
 | APRS digipeater | 5 s | 30 | 0 |
 | BBS | 10 s | 30; 120 under AUTO | 3 s |
-| CW memory / beacon | 60 s | 12 | 60 s |
+| CW memory (SEND, a press each) | 60 s | 240 | 0 |
 | Web page PTT | 31 s | 60 | 0 |
-| RTTY TX line | 31 s | 30 | 3 s |
+| RTTY TX line (an OK each) | 31 s | 240 | 3 s |
 | PSK TX line | 31 s | 30 | 3 s |
 | FSK Hell TX line | 31 s | 30 | 3 s |
 | FT4 | 8 s | 250 (every other cycle is 240) | 7 s |

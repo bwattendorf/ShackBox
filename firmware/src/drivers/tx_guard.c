@@ -1347,9 +1347,10 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_BEACON] = {   5, 30,  60 },    /* a long APRS frame at 1200 bd, with TXDELAY */
     [TXG_SRC_DIGI]   = {   5, 30,   0 },    /* the budget alone */
     [TXG_SRC_BBS]    = {  10, 30,   3 },
-    [TXG_SRC_CW]     = {  60, 12,  60 },
+    [TXG_SRC_CW]     = {  60, 240,  0 },    /* SEND: a press each, so a contest's hour and no gap (Bruce, 2027-01-02) */
     [TXG_SRC_WEB]    = {  31, 60,   0 },    /* web PTT: web_ptt.c asks 30 at most; a person, so no gap */
-    [TXG_SRC_RTTY]   = {  31, 30,   3 },    /* a line of 63 at most; radio.c asks 30 at most */
+    [TXG_SRC_RTTY]   = {  31, 240,  3 },    /* a line of 63 at most; radio.c asks 30 at most; an OK each, a
+                                                 contest's hour (Bruce, 2027-01-02) */
     [TXG_SRC_PSK]    = {  31, 30,   3 },    /* a line of 48 at most (PSK31 ~25 s); radio.c asks 30 at most */
     [TXG_SRC_HELL]   = {  31, 30,   3 },    /* a line of 48 at most (~19 s at 2.5 a second); radio.c asks 30 */
     /* the antenna sweep: a step 1 s at most (sweep_tx.c lets go by 0.6 s);
