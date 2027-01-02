@@ -881,7 +881,7 @@ def load(r, spec):
 TIME_RT_MAX_MS = 400                    # ONTIME_RT_MAX_MS: the radio refuses a slower round trip too
 TIME_GOOD_MIN = 120                     # ONTIME_PC_MS: the slots run on it this long
 TIME_TRIES = 5
-TIME_RE = re.compile(r"time: (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d{3}) UTC, from the (GPS|PC)")
+TIME_RE = re.compile(r"time: (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d{3}) UTC, from the (GPS|network|PC)")
 
 
 def utc_edge(clock):
@@ -975,7 +975,7 @@ def send_time(r, clock=time):
         sys.exit("--time: the radio did not put it to use")
     check_time(r, clock)
     print("The radio runs FT8, JS8, WSPR, the satellites and POTA on it for %d minutes, and only "
-          "while its GPS has no time.\nIt is as right as this PC's clock. After a power-off or "
+          "while its GPS has no time and NTP Function (SET > Time Set) gives none.\nIt is as right as this PC's clock. After a power-off or "
           "a restart: send it again." % TIME_GOOD_MIN)
 
 

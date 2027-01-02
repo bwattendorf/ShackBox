@@ -473,6 +473,9 @@ def the_radios():
     """the tool's limits are the radio's, and the fake's answers its texts"""
     h = (HERE.parent / "src/rtos/ontime.h").read_text(encoding="utf-8")
     c = (HERE.parent / "src/rtos/ontime.c").read_text(encoding="utf-8")
+    for whose in ("GPS", "network", "PC"):
+        m = U.TIME_RE.match("time: 2027-01-01 12:00:00.250 UTC, from the %s, 0 min old, within 20 ms" % whose)
+        ok(m is not None and m.group(8) == whose, "the radio's time from the %s is read" % whose)
     m = re.search(r"#define ONTIME_RT_MAX_MS\s+(\d+)u", h)
     ok(m is not None and int(m.group(1)) == U.TIME_RT_MAX_MS, "TIME_RT_MAX_MS is ONTIME_RT_MAX_MS")
     m = re.search(r"#define ONTIME_PC_MS\s+\((\d+)u \* 60u \* 60u \* 1000u\)", h)
