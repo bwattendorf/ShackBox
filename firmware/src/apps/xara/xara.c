@@ -2,6 +2,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"
+#include "chan_clear.h"
 #include "kit_radio.h"
 #include "kit_time.h"
 #include "lib.h"
@@ -232,6 +233,7 @@ static void requests(void)
             break;
         }
         t.session = 1;
+        xara_tx_session();
         LOGI("calling %s at %d Hz", target, t.mode);
         taskENTER_CRITICAL();
         memcpy(st.target, target, sizeof st.target);
@@ -240,8 +242,12 @@ static void requests(void)
         taskEXIT_CRITICAL();
         break;
     case REQ_DISC:
-        if (t.inited && t.session)
+        if (t.inited && t.session && xara_tx_held()) {  /* not called yet: nobody to tell */
+            sbx_xara_abort();
+            session_end("not called");
+        } else if (t.inited && t.session) {
             sbx_xara_disconnect();
+        }
         break;
     case REQ_ABORT:
         if (t.inited)
@@ -318,7 +324,28 @@ static void block(const int16_t *in)
     sbx_xara_hf_process(in, t.tx, XARA_BLK);
     t.cpu_ticks += ticks() - t0;
     t.audio_n += XARA_BLK;
-    xara_tx_audio(t.tx, XARA_BLK, sbx_xara_ptt());
+    xara_tx_audio(t.tx, XARA_BLK, sbx_xara_ptt(), now_ms());
+}
+
+/* a call held for a clear frequency (xara_tx.h): the sound goes to the
+ * listening alone, the modem stands still */
+static void listen_only(uint32_t now)
+{
+    uint32_t w = ring_w;
+    int16_t y;
+
+    t.air_ms = 0;
+    if (w - t.r > RING_N - XARA_BLK * 2)
+        t.r = w - KEEP_N;
+    while (t.r != w) {
+        if (!sstv_rs_put(&rs, rx_ring[t.r++ % RING_N], &y))
+            continue;
+        t.blk[t.n++] = y;
+        if (t.n == XARA_BLK) {
+            xara_tx_hear(t.blk, XARA_BLK, t.mode, now);
+            t.n = 0;
+        }
+    }
 }
 
 /* the receive audio to 12 kHz, through the modem in blocks. While a frame
@@ -330,6 +357,10 @@ static void receive(void)
     uint32_t w = ring_w, lost = 0, now = now_ms();
     int16_t y;
 
+    if (xara_tx_held()) {
+        listen_only(now);
+        return;
+    }
     if (sbx_xara_ptt() || xara_tx_on_air()) {
         if (!t.air_ms)
             t.air_ms = now - POLL_MS;
@@ -337,6 +368,8 @@ static void receive(void)
         while ((int32_t)(now - t.air_ms) >= POLL_MS) {
             t.air_ms += POLL_MS;
             block(t.blk);
+            if (xara_tx_held())
+                break;                  /* its call has to wait: not one sample further */
         }
         t.r = w;                        /* our own signal: not heard */
         t.n = 0;
@@ -352,8 +385,11 @@ static void receive(void)
             continue;
         t.blk[t.n++] = y;
         if (t.n == XARA_BLK) {
+            xara_tx_hear(t.blk, XARA_BLK, t.mode, now);
             block(t.blk);
             t.n = 0;
+            if (xara_tx_held())
+                break;
         }
     }
     if (lost) {
@@ -396,6 +432,10 @@ static void status(void)
     }
     s.on_air = xara_tx_on_air();
     s.why = xara_tx_why();
+    s.wait = xara_tx_waiting() == CHAN_W_BUSY ? XARA_WAIT_BUSY : xara_tx_waiting() == CHAN_W_LISTEN ? XARA_WAIT_LISTEN
+             : XARA_WAIT_NO;
+    s.may_anyway = xara_tx_may_anyway();
+    s.no_channel = xara_tx_no_channel();
     s.locked = xara_tx_locked();
     s.heap_size = t.heap_total;
     s.heap_used = used;
@@ -512,7 +552,7 @@ static void xara_task(void *arg)
         xara_tx_poll(now_ms());
         if (xara_tx_failed() && t.session) {    /* a frame refused, cut or stopped */
             sbx_xara_abort();
-            session_end("a frame refused or cut");
+            session_end(xara_tx_no_channel() ? "the frequency never clear" : "a frame refused or cut");
         }
         status();
     }
@@ -558,6 +598,14 @@ int xara_connect(const char *target, int mode)
     }
     ask(REQ_CONNECT, to, mode, 0);
     return TXG_OK;
+}
+
+int xara_call_anyway(void)
+{
+    struct xara_status s;
+
+    xara_get(&s);
+    return s.may_anyway ? xara_tx_anyway() : TXG_LOCKED;
 }
 
 void xara_disconnect(void)

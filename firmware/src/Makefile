@@ -2127,3 +2127,7 @@ TESTS += aprs_scr
 export TEST_SRC_aprs_scr := $(SBX_MODES_HOST_LIB) -lpthread -ldl
 export TEST_SRC_aprs_map := -DAPRS_MAP_FIXTURE="$(abspath ../../tools/mapbake/tests/ocean-tiles.o7m)" $(SBX_MODES_HOST_LIB) -lpthread -ldl
 export TEST_SRC_ardop := drivers/chan_listen.c drivers/chan_tone.c app/chan_clear.c drivers/passband.c drivers/fm_sql.c drivers/tx_guard.c app/sstv_pic.c
+# test_xara_tx: XARA's calls wait for a clear frequency (apps/xara, #308), the
+# modem stood in for
+TESTS += xara_tx
+export TEST_SRC_xara_tx := -Iapps/xara -Iapps/kit drivers/chan_listen.c drivers/chan_tone.c app/chan_clear.c drivers/passband.c drivers/fm_sql.c drivers/tx_guard.c app/sstv_pic.c

@@ -99,9 +99,10 @@ HF 2300, 28.0 at 2750, 37.4 at 500, in two-station runs
 ## Memory
 
 XARA.BIN lends the library everything it does not use itself, in four
-spans (`app_kit_spans`, docs/APPS.md): 5.48 MB above the program, 768 KB
+spans (`app_kit_spans`, docs/APPS.md): 4.98 MB above the program, 768 KB
 of the staging area, 704 KB after BOOT.BIN, 92 KB of APP.BIN's high
-RAM: **7,081,984 bytes (6.75 MiB)**, printed at each build
+RAM: **6,819,840 bytes (6.50 MiB)** with update 10, 4 KB more than a
+station needs, printed (and refused if short) at each build
 (`tools/app_room.py`). A station needs `sbx_xara_heap_need(mode)`:
 HF 2300 and 2750 6.5 MiB (the calling station's measured peak is
 5.4 MB, the answering one's 6.0 MB, 32-bit), HF 500 and FM 9 MiB, more

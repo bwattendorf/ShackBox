@@ -21,6 +21,15 @@
  * at the end of each session and every 10 minutes in it, 47 CFR 97.119),
  * part of the modem's audio, so it goes out as a frame does.
  *
+ * Listening first (#308; drivers/chan_listen.h: how it judges, and
+ * what it can not hear): a call to a station that has not answered yet
+ * waits for a clear frequency, CHAN_FIRST_MS of it before the first and
+ * CHAN_AGAIN_MS before a repeat. The modem counts its time in samples, so
+ * while a call is held it gets none (xara_tx_held: xara.c) and none of its
+ * calls or time-outs is used up. After CHAN_GIVE_UP_MS of waiting in all
+ * the session is given up (xara_tx_no_channel); the operator's CALL ANYWAY
+ * (a touch) lets this CONNECT's calls out. Connected, nothing waits.
+ *
  * Who calls what: XARA's task (xara.c) is the only caller of the library;
  * it gives this the modem's transmit audio every block (xara_tx_audio),
  * which goes into a ring ahead of gen_tx; gen_tx's poll (the radio task)
@@ -41,8 +50,13 @@
 /* the gui task, the operator's CONNECT: TXG_OK armed, or TXG_TX_OFF
  * (first), TXG_LOCKED (the bench lock), TXG_NO_OPERATOR (no touch) */
 int xara_tx_arm(void);
+/* XARA's task, a session begins: its calls wait for a clear frequency */
+void xara_tx_session(void);
+/* XARA's task: the receive sound, 12 kHz, while nothing of ours is on the
+ * air; @bw the bandwidth we call with */
+void xara_tx_hear(const int16_t *s, int n, int bw, uint32_t now_ms);
 /* XARA's task, every block: the modem's transmit audio and its PTT */
-void xara_tx_audio(const int16_t *s, int n, int ptt);
+void xara_tx_audio(const int16_t *s, int n, int ptt, uint32_t now_ms);
 /* XARA's task, every 10 ms */
 void xara_tx_poll(uint32_t now_ms);
 /* XARA's task: the session over in order: nothing more keyed, disarmed,
@@ -52,6 +66,13 @@ void xara_tx_end(void);
  * gen_tx's next poll) */
 void xara_tx_stop(void);
 
+int xara_tx_held(void);                 /* a call waits for a clear frequency: the modem gets no samples */
+int xara_tx_waiting(void);              /* XARA's task: CHAN_W_LISTEN or CHAN_W_BUSY; CHAN_W_GO not held */
+int xara_tx_may_anyway(void);           /* XARA's task: CALL ANYWAY may be offered */
+/* the gui task, the operator's CALL ANYWAY (a touch) in the session CONNECT
+ * armed: TXG_OK, or as xara_tx_arm; never arms a stopped one */
+int xara_tx_anyway(void);
+int xara_tx_no_channel(void);           /* 1: the last session given up, the frequency never clear */
 int xara_tx_on_air(void);               /* a frame asked for or on the air */
 int xara_tx_failed(void);               /* a frame refused, cut or stopped: end the session (taken: 0 after) */
 int xara_tx_why(void);                  /* the last refusal (TXG_*), TXG_OK none */

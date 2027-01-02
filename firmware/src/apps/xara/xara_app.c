@@ -19,6 +19,7 @@
 #define W 480
 #define KEY_W 88
 #define KEY_H 44
+#define ANYWAY_MS 600                   /* the key has said ANYWAY this long: not a press meant for what it said before */
 
 enum { K_CONNECT, K_DISC, K_STOP, K_MODE, K_EXIT, K_N };
 static const char *const key_text[K_N] = { "CONNECT", "DISC", "STOP", "MODE", "EXIT" };
@@ -27,6 +28,8 @@ static struct {
     lv_obj_t *title, *state, *peer, *mode_l, *bytes, *snr, *air, *note, *heap;
     lv_obj_t *keys[K_N];
     int mode;                           /* the next CONNECT's */
+    int anyway, no_channel;             /* the CONNECT key says ANYWAY; the last session given up: as shown */
+    uint32_t anyway_at;
     char note_text[64];
 } u = { .mode = XARA_MODE_DEFAULT };
 
@@ -55,6 +58,13 @@ static void on_key(lv_event_t *e)
 
     switch (k) {
     case K_CONNECT:
+        if (u.anyway) {                 /* the call held: the operator's own decision to call now */
+            if (lv_tick_elaps(u.anyway_at) < ANYWAY_MS)
+                break;
+            r = xara_call_anyway();
+            note(r == TXG_OK ? "Calling anyway" : tx_guard_why_text(r));
+            break;
+        }
         xara_q_config(&c);
         if (!c.target[0]) {
             note("No station to call: TARGET= in \\" SDP_NEW_HOME "\\" SDP_D_XARA "\\" XARA_CFG_FILE);
@@ -128,7 +138,19 @@ static void gui_tick(void)
 
     kit_rx_get(KIT_RX_MAIN, &rx);
     xara_get(&s);
-    lv_label_set_text(u.state, s.state >= 0 && s.state <= XARA_BENCH ? state_text[s.state] : "?");
+    lv_label_set_text(u.state, s.wait == XARA_WAIT_BUSY ? "frequency in use: waiting"
+                      : s.wait == XARA_WAIT_LISTEN ? "listening before the call"
+                      : s.state >= 0 && s.state <= XARA_BENCH ? state_text[s.state] : "?");
+    if (s.may_anyway != u.anyway) {
+        u.anyway = s.may_anyway;
+        u.anyway_at = lv_tick_get();
+        lv_label_set_text(lv_obj_get_child(u.keys[K_CONNECT], 0), u.anyway ? "ANYWAY" : key_text[K_CONNECT]);
+    }
+    if (s.no_channel != u.no_channel) {
+        u.no_channel = s.no_channel;
+        if (u.no_channel)
+            note("Not called: the frequency is in use");
+    }
     lv_label_set_text(u.air, s.on_air ? "TX" : "RX");
     lv_obj_set_style_text_color(u.air, lv_color_hex(s.on_air ? 0xFF4040 : 0x60FF80), 0);
     lv_snprintf(t, sizeof t, "Us %s   Peer %s", s.call[0] ? s.call : "-",
@@ -218,6 +240,8 @@ static int cmd_xara(int argc, char **argv)
     say("  receiver %lu ms a second of audio; heap %lu bytes, %lu used, peak %lu; stack %lu bytes never used\n",
         (unsigned long)s.ms_per_s, (unsigned long)s.heap_size, (unsigned long)s.heap_used,
         (unsigned long)s.heap_peak, (unsigned long)s.stack_free);
+    if (s.wait != XARA_WAIT_NO)
+        say("  the call waits: %s\n", s.wait == XARA_WAIT_BUSY ? "the frequency is in use" : "listening");
     say("  transmit: %s, %s%s; frames %d, underruns %d\n", tx_guard_enabled() ? "ON" : "OFF",
         xara_tx_locked() ? "locked (GEN_TX_BENCH_XARA 0)" : "unlocked",
         xara_tx_sound_built() ? "" : ", the ARM's audio compiled off (TX_AUDIO_ARM_ENABLED 0)",

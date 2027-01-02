@@ -1,4 +1,5 @@
 /* XARA transmit: see xara_tx.h */
+#include "chan_clear.h"
 #include "gen_tx.h"
 #include "lib.h"
 #include "log.h"
@@ -24,6 +25,14 @@ static struct {
     volatile uint32_t w, r;             /* the ring: put by the task, taken by the radio task */
     volatile uint8_t done;              /* the frame's last sample taken */
     int underruns;
+    /* listening before the calls (xara_tx.h) */
+    uint8_t linked;                     /* connected in this session: no more waiting */
+    uint8_t held;                       /* a call waits in the ring; the modem stands still */
+    uint8_t no_channel;                 /* given up: never clear */
+    volatile uint8_t anyway_req;        /* the operator's CALL ANYWAY */
+    struct chan_wait wait;
+    struct chan_listen ear;
+    struct chan_tone tone;
 } x;
 
 static void start(void)
@@ -76,6 +85,7 @@ int xara_tx_arm(void)
     if (x.why == TXG_OK) {
         x.frames = 0;
         x.failed = 0;
+        x.held = x.no_channel = x.anyway_req = 0;
         x.stop_req = 0;
         x.resync = 1;                   /* the count read by xara_tx_poll (the xara task): the library is
                                            hard-float, the gui task has no VFP */
@@ -91,10 +101,63 @@ static void give_up(int why)
     x.sending = 0;
     x.why = why;
     x.failed = 1;
+    x.held = 0;
     x.w = x.r;
 }
 
-void xara_tx_audio(const int16_t *s, int n, int ptt)
+/* 1: this frame may not go out yet, somebody may be on the frequency. Only
+ * the calls: once connected each answer is due at its time (ARQ) */
+static int hold(uint32_t now_ms)
+{
+    if (x.anyway_req) {
+        x.anyway_req = 0;
+        chan_wait_anyway(&x.wait);
+    }
+    if (sbx_xara_state() == SBX_XARA_ST_CONNECTED)
+        x.linked = 1;
+    if (x.linked)
+        return 0;
+    switch (chan_wait_step(&x.wait, &x.ear, now_ms)) {
+    case CHAN_W_GO:
+        return 0;
+    case CHAN_W_GIVE_UP:
+        LOGW("the frequency never clear: not called");
+        give_up(TXG_OK);
+        x.no_channel = 1;
+    }
+    return 1;
+}
+
+/* the frame whose first samples are in the ring, asked for */
+static void send(void)
+{
+    int r;
+
+    x.held = 0;
+    x.done = 0;
+    x.ended = 0;
+    r = gen_tx_start(&xara_mode, radio.hz, radio.mode);
+    if (r != TXG_OK) {
+        LOGW("frame refused: %s", tx_guard_why_text(r));
+        give_up(r);
+        return;
+    }
+    x.sending = 1;
+    x.frames++;
+}
+
+void xara_tx_session(void)
+{
+    x.linked = 0;
+    chan_wait_begin(&x.wait);           /* the ear goes on: what it heard before CONNECT counts */
+}
+
+void xara_tx_hear(const int16_t *s, int n, int bw, uint32_t now_ms)
+{
+    chan_clear_sound(&x.ear, &x.tone, now_ms, s, n, bw);
+}
+
+void xara_tx_audio(const int16_t *s, int n, int ptt, uint32_t now_ms)
 {
     if (!ptt) {
         if (x.sending)
@@ -113,18 +176,9 @@ void xara_tx_audio(const int16_t *s, int n, int ptt)
         x.w++;
     }
     if (!x.sending && x.w - x.r >= XARA_TX_PREFILL) {
-        int r;
-
-        x.done = 0;
-        x.ended = 0;
-        r = gen_tx_start(&xara_mode, radio.hz, radio.mode);
-        if (r != TXG_OK) {
-            LOGW("frame refused: %s", tx_guard_why_text(r));
-            give_up(r);
-            return;
-        }
-        x.sending = 1;
-        x.frames++;
+        x.held = 1;                     /* xara_tx_poll, this round or a later one */
+        if (!hold(now_ms))
+            send();
     }
 }
 
@@ -132,7 +186,7 @@ void xara_tx_poll(uint32_t now_ms)
 {
     uint32_t h = sbx_xara_rx_frames();
 
-    (void)now_ms;
+    chan_clear_step(&x.ear, now_ms, 0); /* all the time: CONNECT on a frequency long quiet goes at once */
     if (x.resync) {
         x.resync = 0;
         x.heard = h;                    /* armed just now: counted from here */
@@ -146,6 +200,8 @@ void xara_tx_poll(uint32_t now_ms)
         give_up(TXG_OK);
         return;
     }
+    if (x.held && !hold(now_ms))
+        send();
     if (x.sending && gen_tx_state() == GEN_TX_IDLE) {
         int res = gen_tx_result();
 
@@ -155,6 +211,8 @@ void xara_tx_poll(uint32_t now_ms)
         if (res != GEN_TX_DONE) {
             LOGW("frame %s", res == GEN_TX_REFUSED ? "refused" : res == GEN_TX_CUT ? "cut" : "stopped");
             give_up(res == GEN_TX_REFUSED ? TXG_LOCKED : TXG_TIME_OUT);
+        } else {
+            chan_wait_sent(&x.wait, now_ms);
         }
     }
 }
@@ -164,6 +222,10 @@ void xara_tx_end(void)
     gen_tx_disarm(GEN_TX_XARA);
     if (x.sending)
         gen_tx_stop();
+    if (x.held) {
+        x.held = 0;
+        x.w = x.r;                      /* the call that waited: gone */
+    }
     tx_guard_xara_session(0);
 }
 
@@ -172,6 +234,40 @@ void xara_tx_stop(void)
     x.stop_req = 1;
     gen_tx_disarm(GEN_TX_XARA);         /* a frame on the air ends at gen_tx's next poll */
     tx_guard_xara_session(0);
+}
+
+int xara_tx_held(void)
+{
+    return x.held;
+}
+
+int xara_tx_waiting(void)
+{
+    return x.held ? x.wait.now : CHAN_W_GO;
+}
+
+int xara_tx_may_anyway(void)
+{
+    return x.held && !x.anyway_req && chan_wait_offer(&x.wait);
+}
+
+int xara_tx_anyway(void)
+{
+    int why;
+
+    if (!gen_tx_armed(GEN_TX_XARA))
+        return TXG_LOCKED;              /* stopped meanwhile: this arms nothing anew */
+    if (!tx_guard_enabled())
+        return TXG_TX_OFF;
+    why = gen_tx_arm(GEN_TX_XARA);      /* Transmit ON, the lock, a touch just now */
+    if (why == TXG_OK)
+        x.anyway_req = 1;
+    return why;
+}
+
+int xara_tx_no_channel(void)
+{
+    return x.no_channel;
 }
 
 int xara_tx_on_air(void)

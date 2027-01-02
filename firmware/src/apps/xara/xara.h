@@ -34,6 +34,9 @@
 /* where the session is, as the screen shows it */
 enum { XARA_OFF, XARA_NO_HEAP, XARA_IDLE, XARA_CALLING, XARA_CONNECTED, XARA_ENDING, XARA_BENCH };
 
+/* calling, but held: somebody may be on the frequency (xara_tx.h) */
+enum { XARA_WAIT_NO, XARA_WAIT_LISTEN, XARA_WAIT_BUSY };
+
 struct xara_status {
     int task;                           /* the task runs */
     int state;                          /* XARA_* */
@@ -51,6 +54,9 @@ struct xara_status {
     int ptt;                            /* the modem wants to transmit */
     int on_air;                         /* xara_tx: keyed or asked */
     int why;                            /* the last transmit refusal (TXG_*), TXG_OK none */
+    int wait;                           /* XARA_WAIT_* */
+    int may_anyway;                     /* xara_call_anyway() may be offered */
+    int no_channel;                     /* the last session: not called, the frequency never clear */
     int locked;                         /* the bench lock (GEN_TX_BENCH_XARA) still on */
     int last_event;                     /* SBX_XARA_EV_* */
     uint32_t lost;                      /* receive samples dropped (the task behind) */
@@ -70,6 +76,10 @@ void xara_rx_sample(int16_t s);
  *                    session already, a bad @target or @mode
  *   TXG_NO_OPERATOR  no touch on the panel just now */
 int xara_connect(const char *target, int mode);
+/* the gui task, the operator's CALL ANYWAY (a touch) while the call is held
+ * (xara_status.may_anyway): this CONNECT's calls go out, the frequency
+ * clear or not. TXG_OK, or a refusal as xara_connect's */
+int xara_call_anyway(void);
 /* any task: DISCONNECT, in order */
 void xara_disconnect(void);
 /* any task: STOP, at once (the library aborted, nothing more keyed) */
