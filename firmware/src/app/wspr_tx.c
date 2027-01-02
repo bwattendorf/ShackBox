@@ -227,7 +227,7 @@ void wspr_tx_poll(void)
             return;
         w.sending = 0;
         switch (gen_tx_result()) {
-        case GEN_TX_DONE: note(w.bad ? "not sent: the transmitter refused the message" : "sent. TX again for another"); break;
+        case GEN_TX_DONE: note(w.bad ? "not sent: the transmitter refused the message" : "sent once. TX again for another"); break;
         case GEN_TX_REFUSED: note("refused (the log says why)"); break;
         case GEN_TX_CUT: note("cut (SWR, TOT or its time)"); break;
         default: note("stopped"); break;
@@ -296,7 +296,8 @@ int wspr_tx_status(char *out, int size)
     int32_t utc = ft8_rx_utc_ms();
 
     if (w.sending) {
-        format(out, size, "WSPR TX: %s %s %d dBm (TX again: stop)", w.call, w.grid, w.dbm);
+        /* one press, one transmission: said before it goes and while it does, not only after (#234) */
+        format(out, size, w.every ? "WSPR TX: %s %s %d dBm (TX: stop)" : "WSPR TX once: %s %s %d dBm (TX: stop)", w.call, w.grid, w.dbm);
         return 1;
     }
     if (w.waiting && w.every) {
@@ -306,7 +307,7 @@ int wspr_tx_status(char *out, int size)
         return 1;
     }
     if (w.waiting) {
-        format(out, size, "WSPR TX: %s %s %d dBm in %d s (TX again: stop)", w.call, w.grid, w.dbm,
+        format(out, size, "WSPR TX once: %s %s %d dBm in %d s (TX: stop)", w.call, w.grid, w.dbm,
                     utc < 0 ? -1 : (int)(wspr_tx_wait_ms(utc) / 1000));
         return 1;
     }

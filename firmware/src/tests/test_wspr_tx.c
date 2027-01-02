@@ -269,6 +269,7 @@ static void one_press(void)
     CHECK(host_same(w.grid, "FN31"));
     CHECK_EQ(w.dbm, 20);
     CHECK(wspr_tx_status(t, sizeof t) && has(t, "K1ABC FN31 20 dBm in 110 s"));
+    CHECK(has(t, "once") && has(t, "TX: stop"));        /* one press sends one: said before it goes (#234) */
     wspr_tx_poll();
     CHECK_EQ(asks, 0);                  /* not before the minute */
     utc = 120000 + WSPR_TX_KEY_MS + 3;
