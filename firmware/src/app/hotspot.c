@@ -1483,6 +1483,7 @@ static void show(uint32_t now)
         o->retry_s = k->retry_s;
         o->talking = k->net != HSN_OFF && net_on(i);
     }
+    t->gaps = (int8_t)hs_net_gaps();
     t->refused = lent->mf.refused;
     t->tune = lent->tune.state;
     t->held = (uint8_t)hs_auto_held(&lent->tune.a);
@@ -1622,7 +1623,7 @@ void hotspot_open(void)
         hs_mfloor_init(&lent->mf, 3000);
         hs_tune_init(&lent->tune);
         lent->nets.fm_why = fm_why = HFM_OFF;
-        lent->nets.heard_mode = lent->nets.to_link = lent->nets.mode = lent->nets.claimed = -1;
+        lent->nets.heard_mode = lent->nets.to_link = lent->nets.mode = lent->nets.claimed = lent->nets.gaps = -1;
         voc_tick_hook = xc_tick;
         dv_feed_hotspot = &lent->air.feed;
         hs_net_hooks = &net_hooks;
@@ -1677,7 +1678,7 @@ void hotspot_nets_get(struct hotspot_nets *n)
 {
     memset(n, 0, sizeof *n);
     if (!task) {
-        n->heard_mode = n->to_link = n->mode = n->claimed = -1;
+        n->heard_mode = n->to_link = n->mode = n->claimed = n->gaps = -1;
         return;
     }
     taskENTER_CRITICAL();

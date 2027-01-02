@@ -57,6 +57,8 @@ enum hsj_out hsj_tick(struct hs_jb *j, uint32_t now, uint8_t *frame)
         j->rd = (j->rd + 1) % HSJ_N;
         j->n--;
         j->out++;
+        j->gaps += j->gap;
+        j->gap = 0;
         j->next_ms += HSJ_FRAME_MS;
         return HSJ_PLAY;
     }
@@ -66,8 +68,16 @@ enum hsj_out hsj_tick(struct hs_jb *j, uint32_t now, uint8_t *frame)
         return HSJ_ENDED;
     }
     j->muted++;
+    j->gap++;
     j->next_ms += HSJ_FRAME_MS;
     return HSJ_MUTE;
+}
+
+int hsj_gaps(const struct hs_jb *j)
+{
+    uint32_t all = j->out + j->gaps;
+
+    return all < 50 ? -1 : (int)((j->gaps * 100 + all / 2) / all);
 }
 
 /* ------------------------------------------------------------ DMR */

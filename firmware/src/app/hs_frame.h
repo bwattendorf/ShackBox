@@ -50,7 +50,12 @@ struct hs_jb {
     int playing, active, ended_flag;
     uint32_t first_ms, last_in_ms, next_ms;
     uint32_t in, out, muted, dropped;
+    uint32_t gap, gaps;                 /* silences since the last frame played; those between two frames */
 };
+/* of a call's frames, how many were not there in time, in percent: the
+ * silences between two frames played (not the quiet after the last one);
+ * -1 under a second of voice, too few to say */
+int hsj_gaps(const struct hs_jb *j);
 void hsj_init(struct hs_jb *j, int frame_len);
 /* a frame in at @now (dropped when full) */
 void hsj_put(struct hs_jb *j, const uint8_t *frame, uint32_t now);

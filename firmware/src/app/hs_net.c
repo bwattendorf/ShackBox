@@ -179,6 +179,11 @@ const struct hs_heard_list *hs_net_heard_ui(void)
     return &heard_ui;
 }
 
+int hs_net_gaps(void)
+{
+    return nm ? hsj_gaps(&nm->jb) : -1;
+}
+
 uint32_t hs_net_heard_seq(void)
 {
     return heard_shown.seq;

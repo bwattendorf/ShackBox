@@ -31,6 +31,44 @@ static void make_frames(void)
     }
 }
 
+/* how many of a call's frames were not there in time (DV GW > LIVE) */
+static void gaps(void)
+{
+    static struct hs_jb j;
+    uint8_t f[9] = { 0 };
+    uint32_t t = 1000;
+    enum hsj_out r;
+    int muted = 0;
+
+    hsj_init(&j, 9);
+    CHECK_EQ(hsj_gaps(&j), -1);
+    for (int i = 0; i < 200; i++, t += HSJ_FRAME_MS) {
+        if (i < 100 || i >= 120)        /* 20 of 200 never came */
+            hsj_put(&j, f, t);
+        while ((r = hsj_tick(&j, t, f)) != HSJ_NOTHING)
+            muted += r == HSJ_MUTE;
+        if (i == 30)
+            CHECK_EQ(hsj_gaps(&j), -1);         /* too few yet */
+        if (i == 95)
+            CHECK_EQ(hsj_gaps(&j), 0);
+    }
+    CHECK(muted > 5);
+    CHECK(hsj_gaps(&j) >= 5 && hsj_gaps(&j) <= 11);
+    {
+        int was, m0;
+
+        for (; j.n; t += 5)             /* what is left plays */
+            while ((r = hsj_tick(&j, t, f)) != HSJ_NOTHING)
+                ;
+        was = hsj_gaps(&j), m0 = muted;
+        for (int e = 0; e < HSJ_IDLE_MS + 400; e += 5, t += 5)  /* it stops, with no end: the quiet after it is no gap */
+            while ((r = hsj_tick(&j, t, f)) != HSJ_NOTHING)
+                muted += r == HSJ_MUTE;
+        CHECK(muted > m0);
+        CHECK_EQ(hsj_gaps(&j), was);
+    }
+}
+
 static void jitter(void)
 {
     static struct hs_jb j;
@@ -349,6 +387,7 @@ int main(void)
 {
     make_frames();
     jitter();
+    gaps();
     dmr();
     ysf();
     cross();

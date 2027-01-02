@@ -85,6 +85,7 @@ void hs_net_heard(struct hs_heard_list *out);
 /* the same into one copy the UI task's pages share (the UI task only) */
 const struct hs_heard_list *hs_net_heard_ui(void);
 uint32_t hs_net_heard_seq(void);
+int hs_net_gaps(void);                  /* hs_frame.h hsj_gaps of the call on, or the last one */
 /* the network's own name of where we are linked ("TG 91", "ALL", "M17-XXX C") */
 void hs_net_where(char *out, int size);
 

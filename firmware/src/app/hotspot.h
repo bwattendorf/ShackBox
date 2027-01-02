@@ -103,6 +103,7 @@ struct hotspot_nets {
     uint8_t how, why;                   /* hs_core.h HSR_*, HSW_* */
     int8_t claimed;                     /* HSW_NO_NET: the network whose talk group it was, which is down; -1 */
     uint8_t fm_why, fm_state;           /* FM IN: hs_fm.h HFM_*, HFS_* */
+    int8_t gaps;                        /* the network call on, or the last: hs_frame.h hsj_gaps, %; -1 not known */
     uint32_t refused;                   /* calls turned away: another had the channel */
     struct hotspot_net l[3];
 };
