@@ -143,6 +143,27 @@ def over_wifi(hide):
     net.listener.close()
 
 
+def out_of_reach(hide):
+    """a radio that is not there, a wrong address: one plain line, with and
+    without pyserial"""
+    s = socket.create_server(("127.0.0.1", 0))
+    shut = "127.0.0.1:%d" % s.getsockname()[1]
+    s.close()
+    (hide / "nothing").mkdir()
+    for where in (hide, hide / "nothing"):
+        for host, word in ((shut, "takes no console connection"), ("no-such-radio.invalid", "IP address"),
+                           ("http://192.168.1.50/", "IP address"), ("192.168.1.50:99999", "IP address")):
+            status, out, err = run(where, UPDATE, "--host", host, "--ls")
+            ok(status != 0 and "Traceback" not in err, "--host %s: no Python traceback (%r)" % (host, err[-300:]))
+            ok(word in err.strip().splitlines()[-1], "--host %s: what to look at (%r)" % (host, err[-300:]))
+            ok(len(err.strip().splitlines()) == 1 or "usage" in err, "--host %s: one line (%r)" % (host, err[-300:]))
+    sys.path.insert(0, str(UPDATE.parent))
+    import ic705_update as m
+    said = m.no_radio("socket://192.168.1.50:7050", TimeoutError("timed out"))
+    ok(said.startswith("no answer from 192.168.1.50"), "a radio that is off: %r" % said)
+    ok("COM5" in m.no_radio("COM5", OSError("could not open")), "a port that does not open")
+
+
 def the_command(hide):
     """the install command is for the Python that runs the tool"""
     for tool in (UPDATE, BACKUPS[1]):
@@ -189,6 +210,7 @@ def main():
             "raise ModuleNotFoundError(\"No module named 'serial'\", name='serial')\n")
         over_the_cable(hide)
         over_wifi(hide)
+        out_of_reach(hide)
         the_command(hide)
     install_guide()
     print("test_no_pyserial: %d checks, %d failed" % (checks, failed))

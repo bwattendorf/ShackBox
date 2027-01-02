@@ -290,6 +290,26 @@ def open_port(url):
     return serial.serial_for_url(url, baudrate=115200, timeout=0.2)
 
 
+class NoRadio(OSError):
+    """The radio's port cannot be opened; its text is for the person."""
+
+
+def no_radio(url, e):
+    """Why @url does not open (@e), and what to look at."""
+    if not url.startswith("socket://"):
+        return ("the port %s does not open (%s). Is the radio on, its cable in, and no other program using the port?"
+                % (url, e))
+    to = urllib.parse.urlsplit(url)
+    who = "%s (TCP port %d)" % (to.hostname, to.port)
+    if isinstance(e, socket.gaierror) or isinstance(e.__context__, socket.gaierror):    # pyserial's wraps it
+        return "the name %s is not known here. Use the radio's IP address: SET > WLAN Set shows it" % to.hostname
+    if isinstance(e, ConnectionRefusedError) or "refused" in str(e).lower():
+        return ("%s is there but takes no console connection. Is it the radio's address, with ShackBox running and "
+                "CONSOLE_PASSWORD set in WIFI.TXT?" % who)
+    return ("no answer from %s. Is the radio on, joined to this network, and is the address right? "
+            "SET > WLAN Set shows it" % who)
+
+
 class Radio:
     def __init__(self, url):
         # a port that has just appeared may not open for a moment
@@ -298,9 +318,9 @@ class Radio:
             try:
                 self.s = open_port(url)
                 break
-            except OSError:             # pyserial's SerialException is one
+            except OSError as e:        # pyserial's SerialException is one
                 if time.time() >= end:
-                    raise
+                    raise NoRadio(no_radio(url, e)) from e
                 time.sleep(0.05)
         self.s.dtr = True               # what makes the boot stage talk
         self.buf = b""
@@ -1010,6 +1030,13 @@ def hub_release(on):
 
 
 def main():
+    try:
+        go()
+    except NoRadio as e:
+        sys.exit("ic705_update: %s" % e)
+
+
+def go():
     a = args()
     if serial is None and not a.port.startswith("socket://"):
         no_pyserial("ic705_update", "--host")
@@ -1070,6 +1097,8 @@ def args():
     if a.card and a.files:
         ap.error("--card or FILEs, not both")
     if a.host:
+        if a.host.count(":") > 1 or not re.fullmatch(r"[^\s:/]+(:\d{1,5})?", a.host) or int((a.host + ":1").split(":")[1]) > 65535:
+            ap.error("--host takes the radio's IP address, as 192.168.1.50")
         host = a.host if ":" in a.host else "%s:%d" % (a.host, NET_PORT)
         a.port = "socket://" + host
     if a.port and not a.port.startswith("socket://"):
