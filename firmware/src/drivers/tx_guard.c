@@ -489,11 +489,40 @@ static int emission_in_630m(uint32_t hz, int mode, int digital)
            hz - (uint32_t)-lo >= TX_GUARD_630M_LO && hz + (uint32_t)hi <= TX_GUARD_630M_HI;
 }
 
+static volatile int bench630m;          /* "tx bench630m on": 630 m's cap, percent; RAM only, off at every start */
+
+int tx_guard_bench630m(int pct, int local)
+{
+    if (!pct) {
+        bench630m = 0;
+        return 0;
+    }
+    if (!local || tx_enabled || radio_jp || pct < 1 || pct > 100)
+        return -1;                      /* as 60 m's */
+    bench630m = pct;
+    return 0;
+}
+
+int tx_guard_bench630m_on(void)
+{
+    return bench630m;
+}
+
+/* 630 m's own cap: the only power measured there, or the bench check's */
+static int m630_cap(void)
+{
+    int b = bench630m;
+
+    return b ? b : TX_GUARD_630M_PCT;
+}
+
 int tx_guard_ceiling_at(uint32_t hz, int mode, int digital)
 {
     int m = tx_guard_ceiling();
 
-    return emission_in_630m(hz, mode, digital) && m > TX_GUARD_630M_PCT ? TX_GUARD_630M_PCT : m;
+    int c = m630_cap();
+
+    return emission_in_630m(hz, mode, digital) && m > c ? c : m;
 }
 
 int tx_guard_enabled(void)
@@ -783,8 +812,10 @@ int tx_guard_ceiling_now(void)
 {
     int m = tx_guard_ceiling(), h = tx_guard_hotspot_power_of(hotspot_pct);
 
-    if (m630_keyed && m > TX_GUARD_630M_PCT)
-        m = TX_GUARD_630M_PCT;          /* on 630 m: the only power measured there */
+    int c = m630_cap();
+
+    if (m630_keyed && m > c)
+        m = c;                          /* on 630 m: the only power measured there */
     if (tx_guard_tune_keyed() && m > tn.pct)
         m = tn.pct;                     /* a tuner's carrier: its own, lower */
     return tx_guard_keyed_src() == TXG_SRC_HOTSPOT && m > h ? h : m;
@@ -3223,7 +3254,7 @@ int tx_guard_console_ok(const char *word, int local)
 {
     static const char *const usb_only[] = {
         "on", "unlock", "sub", "subcmd", "flash", "drive", "bias", "level", "power", "ref", "bench4m",
-        "bench60m", "temp", "volt",
+        "bench60m", "bench630m", "temp", "volt",
     };
 
     if (local || !word)
@@ -3291,6 +3322,7 @@ void tx_guard_init(void)
     radio_jp = TX_GUARD_RADIO_JP;
     bench4m = 0;                        /* never saved: off at every start */
     bench60m = 0;
+    bench630m = 0;
     sat.how = TXG_SAT_NONE;
     us_class = TXG_CLASS_NONE;          /* until the settings say it (tx_guard_set_class) */
     xv.how = TXG_XV_NONE;               /* until the settings say it was on (tx_guard_load_xvert) */

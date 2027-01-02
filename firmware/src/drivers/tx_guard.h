@@ -360,7 +360,8 @@ int tx_guard_leaving(void);
  * always. While it is ON:
  *   - the US plan only, not a J radio; the emission wholly inside;
  *   - the operator's own keying, or WSPR (a press each); no other source;
- *   - TX_GUARD_630M_PCT at most there, the only power measured;
+ *   - TX_GUARD_630M_PCT at most there, the only power measured (but for
+ *     the bench check, tx_guard_bench630m);
  *   - every other rule as on the other bands (Transmit ON, the latches...).
  * The card apps are never told of it: theirs stays OFF. */
 #define TX_GUARD_630M_LO 472000u
@@ -369,6 +370,14 @@ int tx_guard_leaving(void);
 #define TXG_630M_SAVED_ON 0x5A          /* settings.m630_on; anything else OFF */
 void tx_guard_set_630m(int on);         /* 1 ON, anything else OFF (a transmission there is cut) */
 int tx_guard_630m(void);
+/* The 630 m bench check (docs/TX_630M.md): the console's "tx bench630m on
+ * PCT" raises 630 m's own cap to @pct, 1..100, so that its power and
+ * harmonics are measured in steps, into a dummy load. It opens nothing: 630
+ * m Transmit must be ON, and every other rule stands. 0 on, -1 refused
+ * (nothing changed): not the USB console, Transmit ON, a J radio, no such
+ * @pct. tx_guard_bench630m(0, any): off. Never saved. */
+int tx_guard_bench630m(int pct, int local);
+int tx_guard_bench630m_on(void);        /* its cap, percent; 0 off */
 /* tx_guard_ceiling() for a transmission of @mode at @hz: 630 m's own cap too */
 int tx_guard_ceiling_at(uint32_t hz, int mode, int digital);
 

@@ -508,6 +508,17 @@ static void readings_state(void)
         tx_guard_ceiling_text(), tx_guard_max_power(), tx_guard_max_power_batt());
 }
 
+/* the 630 m bench check, for "tx guard" and "tx bench630m" */
+static void bench630m_state(void)
+{
+    int pct = tx_guard_bench630m_on();
+
+    if (pct)
+        say("630 m bench check: ON, 630 m goes up to %d %%, a dummy load only (docs/TX_630M.md)\n", pct);
+    else
+        say("630 m bench check: off, 630 m at most %d %% (docs/TX_630M.md)\n", TX_GUARD_630M_PCT);
+}
+
 /* the 60 m bench check, for "tx guard" and "tx bench60m" */
 static void bench60m_state(void)
 {
@@ -542,6 +553,7 @@ static void guard_state(void)
     say("automatic TX: no touch needed (docs/TX_WATCHDOG.md)\n");
     say("4 m bench check: %s (docs/TX_4M.md)\n", tx_guard_bench4m_on() ? "ON, at most 1 %, the operator's own keying" : "off");
     bench60m_state();
+    bench630m_state();
     readings_state();
 }
 
@@ -980,6 +992,28 @@ int cmd_tx(int argc, char **argv)
                 LOGW("60 m bench check OFF");
         }
         bench60m_state();
+        return CMD_OK;
+    }
+    if (argc >= 1 && argc <= 3 && same_text(argv[0], "bench630m")) {    /* the 630 m bench check (docs/TX_630M.md) */
+        if (argc >= 2) {
+            int on = same_text(argv[1], "on");
+            int ok = 1;
+            uint32_t pct = argc == 3 ? parse_number(argv[2], 10, &ok) : (uint32_t)on;
+
+            if ((!on && (argc == 3 || !same_text(argv[1], "off"))) ||
+                (argc == 3 && (!ok || pct < 1 || pct > 100)))
+                return CMD_USAGE;
+            if (tx_guard_bench630m((int)pct, remote_local())) {
+                say("tx bench630m: refused; %s\n", tx_guard_radio_jp() ? "not on a J radio"
+                    : "from the USB console only, with Transmit OFF (SET > Function)");
+                return CMD_OK;
+            }
+            if (on)
+                LOGW("630 m bench check ON (USB console): a dummy load only, 630 m goes up to %d %%", (int)pct);
+            else
+                LOGW("630 m bench check OFF");
+        }
+        bench630m_state();
         return CMD_OK;
     }
     if (argc == 2 && same_text(argv[0], "expert")) {

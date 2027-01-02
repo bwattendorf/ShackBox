@@ -84,6 +84,8 @@ int tx_guard_bench4m(int on, int local) { return 0; }
 int tx_guard_bench4m_on(void) { return 0; }
 int tx_guard_bench60m(int pct, int local) { return 0; }
 int tx_guard_bench60m_on(void) { return 0; }
+int tx_guard_bench630m(int pct, int local) { return 0; }
+int tx_guard_bench630m_on(void) { return 0; }
 int tx_guard_ceiling(void) { return 100; }
 int tx_guard_clear(void) { return 0; }
 int tx_guard_console_ok(const char *word, int local) { return 1; }

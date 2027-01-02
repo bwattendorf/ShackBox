@@ -92,6 +92,36 @@ int main(void)
     CHECK(tx_guard_ceiling() > 1);
     CHECK_EQ(tx_guard_ceiling_at(474200, RADIO_USB, 1), 1);
     CHECK_EQ(tx_guard_ceiling_at(14095600, RADIO_USB, 1), tx_guard_ceiling());
+    /* the bench check raises 630 m's own cap alone, from the USB console
+       with Transmit OFF; it opens nothing */
+    CHECK_EQ(tx_guard_bench630m(50, 1), -1);        /* Transmit ON */
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_bench630m(50, 0), -1);        /* not the USB console */
+    CHECK_EQ(tx_guard_bench630m(101, 1), -1);
+    CHECK_EQ(tx_guard_bench630m(-1, 1), -1);
+    CHECK_EQ(tx_guard_bench630m_on(), 0);
+    CHECK_EQ(tx_guard_ceiling_at(474200, RADIO_USB, 1), 1);
+    CHECK_EQ(tx_guard_bench630m(50, 1), 0);
+    tx_guard_set_enabled(1);
+    CHECK_EQ(tx_guard_ceiling_at(475000, RADIO_CW, 0), 50);
+    CHECK_EQ(tx_guard_ceiling_at(14095600, RADIO_USB, 1), 100);
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_KEY, 475000, RADIO_CW, 0), TXG_630M);     /* the setting is OFF */
+    tx_guard_set_630m(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_ARDOP, 475000, RADIO_USB, 1), TXG_630M);
+    tx_guard_operator();
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_KEY, 475000, RADIO_CW, 0), TXG_OK);
+    CHECK_EQ(tx_guard_ceiling_now(), 50);
+    tx_guard_set_max_power(10);                     /* Max TX Power still holds */
+    CHECK_EQ(tx_guard_ceiling_now(), 10);
+    tx_guard_set_max_power(100);
+    CHECK_EQ(tx_guard_bench630m(0, 0), 0);          /* off: from anywhere, and while ON */
+    CHECK_EQ(tx_guard_ceiling_now(), 1);
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_bench630m(50, 1), 0);
+    tx_guard_init();
+    CHECK_EQ(tx_guard_bench630m_on(), 0);           /* never kept */
+    fresh(TXG_REGION_US, 1);
     /* Transmit OFF still comes first */
     tx_guard_set_630m(1);
     tx_guard_set_enabled(0);

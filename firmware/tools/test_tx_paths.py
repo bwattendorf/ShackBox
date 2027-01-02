@@ -580,7 +580,8 @@ def main():
     ok("tx_guard_ceiling_now()" in target and "tx_guard_ceiling()" in body(guard, "tx_guard_power"),
        "tx_guard: the drive held at tx_guard_ceiling_now(), RF POWER at tx_guard_ceiling()")
     ok(re.search(r"int m = tx_guard_ceiling\(\), h = tx_guard_hotspot_power_of\(hotspot_pct\);\s*"
-                 r"if \(m630_keyed && m > TX_GUARD_630M_PCT\)\s*m = TX_GUARD_630M_PCT;\s*(?:/\*.*?\*/)?\s*"
+                 r"int c = m630_cap\(\);\s*"
+                 r"if \(m630_keyed && m > c\)\s*m = c;\s*(?:/\*.*?\*/)?\s*"
                  r"if \(tx_guard_tune_keyed\(\) && m > tn\.pct\)\s*m = tn\.pct;\s*(?:/\*.*?\*/)?\s*"
                  r"return tx_guard_keyed_src\(\) == TXG_SRC_HOTSPOT && m > h \? h : m;", now) is not None,
        "tx_guard_ceiling_now() is tx_guard_ceiling(), lower only, for the hotspot, 630 m and a tuner's carrier")
@@ -1800,6 +1801,10 @@ def main():
               if f.name not in ("tx_guard.h", "tx_guard.c"))
        == [("dsp_cmd.c", "tx_guard_bench60m((int)pct, remote_local())) {")],
        "the 60 m bench check is started by the console's command alone, which says whether it is the USB one")
+    ok(sorted((f.name, c) for f, t in files.items() for c in re.findall(r"\btx_guard_bench630m\([^;{]*?\)\)? ?[;{]", strip_comments(t))
+              if f.name not in ("tx_guard.h", "tx_guard.c"))
+       == [("dsp_cmd.c", "tx_guard_bench630m((int)pct, remote_local())) {")],
+       "the 630 m bench check is started by the console's command alone, which says whether it is the USB one")
     ok(sorted((f.name, c) for f, t in files.items() for c in re.findall(r"\btx_guard_set_ssb_edges\([^;{]*;", strip_comments(t))
               if f.name not in ("tx_guard.h", "tx_guard.c"))
        == [("radio.c", "tx_guard_set_ssb_edges(tx_lo, tx_hi);")]
