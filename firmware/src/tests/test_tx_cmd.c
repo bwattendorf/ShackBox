@@ -200,7 +200,6 @@ void play_stop(void) {}
 void rf_dac(int which, int channel, uint8_t value) {}
 void rf_frame(int which, const uint8_t *b) {}
 
-uint32_t scope_cap[SCOPE_CAP];
 volatile int scope_cap_n;
 struct scope_check scope_check;
 uint32_t scope_dv[SCOPE_DV];

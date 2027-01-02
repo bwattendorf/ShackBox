@@ -29,11 +29,10 @@ int scope_use_ssif(int n);              /* experiments: SSIF 3 or 5 */
 extern volatile uint32_t scope_sweeps;  /* counts the sweeps */
 const uint8_t *scope_line(void);        /* the last sweep, 0..255 (0 = bottom) */
 void scope_expect_tag(int tag);         /* only sweeps of the `30` word tagged so */
-#define SCOPE_CAP 640
-extern uint32_t scope_cap[SCOPE_CAP];   /* "scope cap": one burst */
+#define SCOPE_CAP 640                   /* "scope cap": one burst, in scope_dv */
 extern volatile int scope_cap_n;
 #define SCOPE_DV 4096                   /* the DSP's probe's words at most */
-extern uint32_t scope_dv[SCOPE_DV];     /* "scope dv N": its words; "scope raw N" borrows it */
+extern uint32_t scope_dv[SCOPE_DV];     /* "scope dv N": its words; "scope raw N" and "scope cap" borrow it */
 extern volatile int scope_dv_n;
 /* Slot 0 words with bits 31..24 a tag and bits 23..8 a 16-bit sample:
  * the DSP's digital modes' signals for the ARM (src/dsp/armlink.c): the

@@ -265,8 +265,8 @@ int scope_newest(uint32_t *out, int n)
 uint32_t scope_dv[SCOPE_DV];
 volatile int scope_dv_n = -1;           /* -1 idle, else filling */
 
-/* "scope cap": the next burst, from its first 01 word, both slots */
-uint32_t scope_cap[SCOPE_CAP];
+/* "scope cap": the next burst, from its first 01 word, both slots, into
+ * scope_dv: the console runs one command at a time */
 volatile int scope_cap_n = -1;          /* -1 idle, 0 armed, then filling */
 
 /* The sweeps [FW 0x201204D8, 0x201203B4; HW 2026-12-10]. In the scope's
@@ -450,9 +450,9 @@ static void word(uint32_t w, int par)
     else if (top == 2)
         scope_stats.marked10++;
     if (scope_cap_n == 0 && top == 1)
-        scope_cap[scope_cap_n++] = w;
+        scope_dv[scope_cap_n++] = w;
     else if (scope_cap_n > 0 && scope_cap_n < SCOPE_CAP)
-        scope_cap[scope_cap_n++] = w;
+        scope_dv[scope_cap_n++] = w;
 
     if (top == 3 && scope_probe_sample)
         scope_probe_sample((int16_t)(w >> 8));      /* the probe's sample (a voice memory from the mic) */

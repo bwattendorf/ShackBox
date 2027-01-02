@@ -1300,6 +1300,10 @@ int cmd_scope(int argc, char **argv)
     if (argc >= 1 && same_text(argv[0], "cap")) {
         int n;
 
+        if (scope_dv_n >= 0) {          /* its buffer is "dv"'s, as raw's */
+            say("scope dv is capturing: try again after it\n");
+            return CMD_OK;
+        }
         scope_cap_n = 0;                /* armed: scope_poll() fills it */
         for (int t = 0; t < 200 && scope_cap_n < SCOPE_CAP; t++)
             delay_ms(10);
@@ -1308,7 +1312,7 @@ int cmd_scope(int argc, char **argv)
         if (n == 0)
             say("no word with bits 31..30 = 01 in 2 s\n");
         for (int i = 0; i < n; i++)
-            say("%08lx%s", (unsigned long)scope_cap[i], i % 8 == 7 || i == n - 1 ? "\n" : " ");
+            say("%08lx%s", (unsigned long)scope_dv[i], i % 8 == 7 || i == n - 1 ? "\n" : " ");
         return CMD_OK;
     }
     {
