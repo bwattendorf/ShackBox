@@ -16,6 +16,8 @@ struct Air {
     fade_db: f64, // how deep
     ppm: f64,     // the sample clock's error
     skip_s: f64,  // listening starts this far into the first minute
+    tick: f64,    // the seconds' tick, Hz: WWV 1000, WWVH 1200
+    other: f64,   // the other station's code as well, this strong (0 none)
 }
 
 const GOOD: Air = Air {
@@ -25,6 +27,8 @@ const GOOD: Air = Air {
     fade_db: 0.0,
     ppm: 0.0,
     skip_s: 0.0,
+    tick: 1000.0,
+    other: 0.0,
 };
 
 fn listen(air: &Air, hour0: u16, min0: u16, minutes: u16, seed: u64) -> Vec<(u16, Decode)> {
@@ -63,7 +67,14 @@ fn listen(air: &Air, hour0: u16, min0: u16, minutes: u16, seed: u64) -> Vec<(u16
         let on = f >= 0.03 && f < 0.03 + len;
         let mut v = 0.18 * if on { 1.0 } else { 0.18 } * (tau * 100.0 * t).sin();
         if f < 0.005 {
-            v += (tau * 1000.0 * t).sin();
+            v += (tau * air.tick * t).sin();
+        }
+        if air.other > 0.0 {
+            // the same code 15 ms later, its path's length changing: 100 Hz
+            // that beats with the first's, once in 50 s
+            let (u, k) = (f - 0.015, 0.18 * air.other);
+            let on = u >= 0.03 && u < 0.03 + len;
+            v += k * if on { 1.0 } else { 0.18 } * (tau * 100.02 * (t - 0.015)).sin();
         }
         if (0.03..0.99).contains(&f) && sec < 45 && min % 2 == 0 {
             v += 0.5 * (tau * 600.0 * t).sin();
@@ -148,6 +159,51 @@ fn a_fading_signal() {
             ..GOOD
         };
         assert!(right("fading", &air, 7, 12, 8, seed) >= 2);
+    }
+}
+
+/// A fade every four seconds: each second's level is not the last one's.
+/// Measured 2027-01-01 over 12 starts of 10 minutes: 0 of 120 minutes read
+/// with the level of four seconds alone, 48 with each second's own.
+#[test]
+fn a_quick_fading_signal() {
+    let air = Air {
+        noise: 0.3,
+        voice: 0.1,
+        fade_s: 4.0,
+        fade_db: 12.0,
+        ..GOOD
+    };
+    let n: usize = (0..4)
+        .map(|seed| right("quick fading", &air, 9, 33, 10, seed))
+        .sum();
+    assert!(n >= 4);
+}
+
+#[test]
+fn wwvh_alone() {
+    for seed in 0..3 {
+        let air = Air {
+            tick: 1200.0,
+            noise: 0.3,
+            voice: 0.1,
+            fade_s: 17.0,
+            fade_db: 15.0,
+            ..GOOD
+        };
+        assert!(right("WWVH", &air, 5, 44, 8, seed) >= 2);
+    }
+}
+
+#[test]
+fn wwv_and_wwvh_at_once() {
+    for seed in 0..3 {
+        let air = Air {
+            noise: 0.2,
+            other: 0.6,
+            ..GOOD
+        };
+        assert!(right("both", &air, 17, 20, 8, seed) >= 2);
     }
 }
 

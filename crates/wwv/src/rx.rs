@@ -225,22 +225,32 @@ impl Core {
         let (c, c2) = self.part(B_END, C_END);
         let (off, o2) = self.part(C_END, OFF_END);
 
-        // The signal's level over about four seconds, as fading moves it: a
-        // 1 in a fade must read as doubtful, not as a 0. The noise over
-        // ten.
+        // The signal's level over about four seconds, the noise over ten.
         self.levels = (self.levels + 1).min(10);
         let k = 1.0 / self.levels.min(4) as f32;
         let var = (a2 + b2 + c2 + o2) / (OFF_END - ON - 4) as f32;
         self.off += (off - self.off) * k;
         self.step += (a - off - self.step) * k;
         self.var += (var - self.var) / self.levels as f32;
-        let (off, step, var) = (self.off, self.step, self.var.max(1e-14));
+        let var = self.var.max(1e-14);
+        // Fading is faster than that: against the level of four seconds a 1
+        // in a fade reads as a 0, and surely so. Every second shows its own
+        // level too, 30..200 ms on and 800 ms on off. It counts as far as it
+        // differs from the mean by more than noise makes it, and what noise
+        // is in it then makes the reading less sure.
+        let own = a - off;
+        let d = own - self.step;
+        let noise = var * (1.0 / (A_END - ON) as f32 + 1.0 / (OFF_END - C_END) as f32);
+        let w = d * d / (d * d + noise);
+        let off = self.off + (off - self.off) * w;
+        let step = self.step + (own - self.step) * w;
+        let unsure = 0.25 * noise * w;
 
         let ev = |mean: f32, n: usize| {
             if step <= 0.0 {
                 return 0i8;
             }
-            let v = var * NOISE_MARGIN / n as f32;
+            let v = var * NOISE_MARGIN / n as f32 + unsure;
             let l = (mean - off - 0.5 * step) * step / v;
             (l * NAT as f32).clamp(-127.0, 127.0) as i8
         };
