@@ -23,6 +23,7 @@ ALLOWED = {
     "app/menu_ui.c": "SET > Time Set: shown, with where it is from",
     "app/setup_ui.c": "the setup wizard's clock page: shown",
     "app/world_ui.c": "the world map's clocks and the sun: shown",
+    "app/world_draw.c": "the sun on the world map: shown",
     "app/radio_ui.c": "the status bar's clock: shown",
     "app/call_alert_ui.c": "when somebody called us: shown, on this radio's screen only",
     "app/hotspot.c": "when a call was heard: shown",

@@ -7,7 +7,7 @@
 Reads WORLD.MAP as the radio does (src/app/world_map.h's layout, CRC
 checked), shades day, the gray line, nautical twilight and night for the
 UTC time given with the same equations (NOAA's Solar Calculator, in
-floating point here) and the same colours as src/app/world_ui.c, draws the
+floating point here) and the same colours as src/app/world_draw.c, draws the
 30-degree grid, the sun, our place and some made-up stations (N0CALL-style
 calls only), and the panels with sample text. A picture to look at before
 the radio: the fonts are the PC's, not the radio's.
@@ -78,7 +78,7 @@ def level(lat, lon, slat, slon):
 
 
 def shades(rgb):
-    """world_ui.c's make_colour: day, gray line, nautical, night; and with the grid"""
+    """world_draw.c's make_colour: day, gray line, nautical, night; and with the grid"""
     keep, blue = (255, 150, 100, 70), (0, 4, 10, 16)
     out = []
     for lv in range(4):
