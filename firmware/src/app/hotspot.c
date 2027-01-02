@@ -40,6 +40,7 @@
 #include "remote.h"
 #include "settings.h"
 #include "call_rx.h"
+#include "chan_clear.h"
 #include "gps.h"
 #include "timeset.h"
 #include "tz_clock.h"
@@ -171,8 +172,10 @@ struct hs_lent {
     /* RF MODE AUTO */
     struct hs_tune tune;
     uint32_t act_ms;                    /* the last thing that kept the mode; the hang time runs from it */
-    struct {                            /* a network call for the handheld while its mode is tuned to */
-        int on, link;
+    struct chan_listen ear;             /* is the channel clear (chan_clear.h) */
+    struct {                            /* a network call for the handheld while its mode is tuned to, then (@chan)
+                                           while the channel is not clear */
+        int on, chan, link;
         uint32_t until;
         struct hs_air_call c;
     } wait;
@@ -364,6 +367,7 @@ static void radio_now(struct hs_air_radio *r)
     r->nt_talking = nt_talking();
     r->other_tx = (radio_tx.on && tx_guard_keyed_src() != TXG_SRC_HOTSPOT) || radio_want_tx > 0 ||
                   voc_bench_on;         /* the voc task benched: it would feed nothing (voc_cmd.h) */
+    r->chan = lent ? chan_listen_state(&lent->ear, air_tick_ms, HS_CHAN_CLEAR_MS) : CHAN_L_UNKNOWN;
 }
 
 /* link @i's settings for the network -> RF path: its network, and in AUTO
@@ -391,6 +395,27 @@ static void air_ask(int link, const struct hs_air_call *c)
              : hs_air_said(&lent->air, tx_guard_why_text(lent->air.sub)));
 }
 
+/* the radio is where the call goes: asked for now, or once the channel is
+ * clear, HS_CHAN_WAIT_MS at most, the words until then not sent. Only the
+ * channel is waited for: whatever else is in the way refuses at once */
+static void air_try(int link, const struct hs_air_call *c)
+{
+    struct hs_air_radio r;
+    struct hs_cfg k = cfg_of(link);
+    struct hs_route to = hs_route_net(&k);
+
+    radio_now(&r);
+    if (r.chan != CHAN_L_FREE && to.why == HSW_OK && tx_guard_enabled() && air_me.rx_hz && r.hz == air_me.rx_hz &&
+        r.mode == to.to_mode && !r.rf_busy && !r.nt_talking && !r.other_tx && !hs_air_busy(&lent->air)) {
+        lent->wait.on = lent->wait.chan = 1;
+        lent->wait.link = link;
+        lent->wait.until = air_tick_ms + HS_CHAN_WAIT_MS;
+        lent->wait.c = *c;
+        return;
+    }
+    air_ask(link, c);
+}
+
 /* a network call (DExtra's stream or hs_net's) on @link: to the air too, if
  * it may. In AUTO the receiver may be in another mode: when nothing else is
  * in the way it goes to the handheld's first (receiving; hs_tune.h asks for
@@ -416,29 +441,51 @@ static void air_begin(int link, const char *call, const char *sfx, uint32_t src,
         r.hz == air_me.rx_hz && !(air_me.lacks & HSM_BIT(k.rf_tx_mode)) && !r.rf_busy && !r.nt_talking && !r.other_tx && !hs_air_busy(&lent->air) &&
         !hs_tune_go(&lent->tune, k.rf_tx_mode, air_tick_ms)) {
         lent->wait.on = 1;
+        lent->wait.chan = 0;
         lent->wait.link = link;
         lent->wait.until = air_tick_ms + HS_TUNE_WAIT_MS;
         lent->wait.c = c;
         return;
     }
-    air_ask(link, &c);
+    air_try(link, &c);
 }
 
-/* every tick: the call waiting for its mode */
+/* every tick: the call waiting for its mode, or for a clear channel */
 static void air_wait(uint32_t now)
 {
+    struct hs_air_call c = lent->wait.c;
     int go;
 
     if (!lent->wait.on)
         return;
+    if (lent->wait.chan) {
+        struct hs_air_radio r;
+
+        radio_now(&r);
+        if (r.chan != CHAN_L_FREE && !r.rf_busy && (int32_t)(now - lent->wait.until) < 0)
+            return;
+        lent->wait.on = 0;
+        air_ask(lent->wait.link, &c);   /* clear; or the handheld talks, or never clear: refused, and why */
+        return;
+    }
     go = hs_tune_go(&lent->tune, cfg.rf_tx_mode, now);
     if (!go && (int32_t)(now - lent->wait.until) < 0)
         return;
     lent->wait.on = 0;
     if (go > 0)
-        air_ask(lent->wait.link, &lent->wait.c);
+        air_try(lent->wait.link, &c);
     else
         LOGI("network call not on the air: the radio did not get to %s", hs_mode_name(cfg.rf_tx_mode));
+}
+
+/* the network's call is over: a key-up still waiting never comes */
+static void wait_off(void)
+{
+    if (lent->wait.on && lent->wait.chan) {
+        hs_air_not_clear(&lent->air);
+        LOGI("network call not on the air: %s", hs_air_why_text(HSA_CHANNEL));
+    }
+    lent->wait.on = 0;
 }
 
 static int air_frame(const uint8_t *f)
@@ -453,7 +500,7 @@ static void air_end(void)
 {
     if (!lent)
         return;
-    lent->wait.on = 0;                  /* over before its mode was reached: never sent later */
+    wait_off();                         /* over before its mode was reached or the channel clear: never sent later */
     hs_air_end(&lent->air);
 }
 
@@ -466,11 +513,10 @@ static void air_cut(void)
     hs_air_cut(&lent->air);
 }
 
-/* the network's call is over: a key-up still waiting for its mode never comes */
 static void air_over(void)
 {
     if (lent)
-        lent->wait.on = 0;
+        wait_off();
 }
 
 static void net_begin(const char *call, uint32_t src, uint32_t dst, int priv)
@@ -717,6 +763,7 @@ static void rf_side(uint32_t now)
     struct hs_relay *y = &lent->relay;
 
     air_tick_ms = now;
+    chan_clear_step(&lent->ear, now, dv_call_active());
     if (several)
         floor_tick(now);
     /* as FM IN (hs_fm.h): a call heard on another frequency stays there */

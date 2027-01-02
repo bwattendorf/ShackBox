@@ -795,7 +795,7 @@ static void t_to_air(void)
     static const struct hs_air_ops ops = { ask, keyed_src, tx_enabled };
     static struct hs_air a;
     struct hs_air_me me = { "N0CALL", 1, 438500000u, 60 };
-    struct hs_air_radio rd = { .mode = HSM_P25, .hz = 438500000u };
+    struct hs_air_radio rd = { .mode = HSM_P25, .hz = 438500000u, .chan = 2 };    /* (CHAN_L_FREE) */
     struct hs_air_call k = { "", "", 4242, 777, 0 };
     struct hs_cfg c = { .on = 1, .rf_modes = HSM_ALL, .net = HSN_P25, .rf_tx = 1, .rf_tx_mode = HSM_P25 };
     struct hs_floor fl;

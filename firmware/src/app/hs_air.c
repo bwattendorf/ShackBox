@@ -1,4 +1,5 @@
 /* The hotspot's network -> RF path: see hs_air.h */
+#include "chan_listen.h"
 #include "lib.h"
 #include "tx_guard.h"
 #include "hotspot_tx.h"
@@ -68,6 +69,7 @@ const char *hs_air_why_text(int why)
         [HSA_NO_ID] = "no call or ID (SET > DV My Station)",
         [HSA_DUPLEX] = "a shift or split is on: simplex only",
         [HSA_VOIP] = "AllStarLink or EchoLink is on",
+        [HSA_CHANNEL] = "the channel is not clear",
     };
 
     return why >= 0 && why < HSA_WHY_N ? t[why] : "?";
@@ -213,6 +215,8 @@ int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
         return refuse(a, HSA_TERMINAL);
     if (rd->other_tx)
         return refuse(a, HSA_BUSY);
+    if (rd->chan != CHAN_L_FREE)
+        return refuse(a, HSA_CHANNEL);
     if (r.how == HSR_TRANSCODE) {       /* the transcoder's memory taken here, before any ask */
         int from = hs_codec_of(hs_net_voice(cfg->net, HS_FROM_NET)), to = hs_codec_of(r.to_mode);
         uint16_t pair = (uint16_t)(from << 8 | to);
@@ -272,6 +276,14 @@ int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
         return HSA_BUSY;
     }
     return HSA_OK;
+}
+
+void hs_air_not_clear(struct hs_air *a)
+{
+    if (a->state == HSA_IDLE) {
+        a->calls++;
+        refuse(a, HSA_CHANNEL);
+    }
 }
 
 void hs_air_frame(struct hs_air *a, const uint8_t *f, struct hs_floor *fl, uint32_t now)

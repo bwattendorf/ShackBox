@@ -64,6 +64,7 @@ static struct hs_air_radio radio_in(int mode)
     r.mode = mode;
     r.hz = 438500000u;
     r.radio_mode = 40 + mode;           /* (the radio's own number for it) */
+    r.chan = CHAN_L_FREE;
     return r;
 }
 
@@ -270,6 +271,49 @@ static void t_why(void)
     tx_on = 0;
     CHECK_EQ(hs_air_begin(&ax, &c, &rd, &me, &fl, &k, &with, 9000), HSA_TX_OFF);
     CHECK_STR(hs_air_said(&ax, guard_text(ax.sub)), "Transmit is OFF");
+    reset();
+    hs_air_init(&ax);
+}
+
+/* somebody on the channel, or nothing known of it (#308): refused before
+ * anything is asked or taken, and said; what stood before it says its own */
+static void t_channel(void)
+{
+    static const int not_free[] = { CHAN_L_UNKNOWN, CHAN_L_BUSY };
+    struct hs_floor fl;
+    struct hs_air_call k = caller();
+    struct hs_air_radio rd = radio_in(HSM_DMR);
+    struct hs_cfg c = cfg_of(HSN_M17, 1, 1);
+
+    c.xcode = 1;
+    for (int i = 0; i < 2; i++) {
+        hs_floor_init(&fl, 3000);
+        memset(&ax, 0, sizeof ax);
+        ax.xc = xc;
+        ax.xc_take = xc_take;
+        ax.xc_give = xc_give;
+        reset();
+        rd.chan = not_free[i];
+        CHECK_EQ(hs_air_begin(&ax, &c, &rd, &me, &fl, &k, &ops, 1000), HSA_CHANNEL);
+        CHECK_STR(hs_air_said(&ax, ""), "the channel is not clear");
+        CHECK_EQ(asks, 0);
+        CHECK(ax.xc_mem == 0);
+        CHECK_EQ(hs_air_busy(&ax), 0);
+        CHECK_EQ(hs_floor_owner(&fl, 1000), HS_SIDE_NONE);
+        rd.rf_busy = 1;                 /* the handheld itself: its own word */
+        CHECK_EQ(hs_air_begin(&ax, &c, &rd, &me, &fl, &k, &ops, 1000), HSA_RF_BUSY);
+        rd.rf_busy = 0;
+        rd.chan = CHAN_L_FREE;
+        CHECK_EQ(hs_air_begin(&ax, &c, &rd, &me, &fl, &k, &ops, 1100), HSA_OK);
+        CHECK_EQ(asks, 1);
+        /* a call over while it waited: said, but never of one on its way */
+        hs_air_not_clear(&ax);
+        CHECK(ax.why != HSA_CHANNEL);
+        hs_air_cut(&ax);
+    }
+    /* a radio nobody asked: not free by default */
+    memset(&rd, 0, sizeof rd);
+    CHECK(rd.chan != CHAN_L_FREE);
     reset();
     hs_air_init(&ax);
 }
@@ -712,6 +756,7 @@ int main(void)
     t_cut();
     t_why();
     t_place();
+    t_channel();
     t_stop_again();
     t_late_key();
     return check_done("test_hs_air");

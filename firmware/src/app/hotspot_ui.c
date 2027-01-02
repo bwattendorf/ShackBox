@@ -1252,7 +1252,7 @@ static int rf_why_line(char *t, int size, const struct hs_status *s)
     case HSA_NO_FREQ:   w = tr(STR_HOTSPOT_RFW_NO_FREQ); break;
     case HSA_OFF_FREQ: case HSA_RADIO_MODE:
         w = tr(STR_HOTSPOT_RFW_MOVED); break;
-    case HSA_RF_BUSY: case HSA_TERMINAL: case HSA_BUSY: case HSA_FLOOR:
+    case HSA_RF_BUSY: case HSA_TERMINAL: case HSA_BUSY: case HSA_FLOOR: case HSA_CHANNEL:
         w = tr(STR_HOTSPOT_RFW_BUSY); break;
     case HSA_REFUSED:                   /* radio.c's and tx_guard's own */
         switch (s->rf_sub) {

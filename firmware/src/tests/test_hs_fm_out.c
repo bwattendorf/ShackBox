@@ -40,7 +40,7 @@ static struct hs_cfg cfg(void)
     return c;
 }
 
-static struct hs_air_radio rd = { HSM_FM, 5, 446000000u, 0, 0, 0, 0, 0 };
+static struct hs_air_radio rd = { HSM_FM, 5, 446000000u, 0, 0, 0, 0, 0, CHAN_L_FREE };
 static struct hs_air_me me = { "W1BAW", 1, 446000000u, 120, 0 };
 static struct hs_floor fl;
 static struct hs_air a;

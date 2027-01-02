@@ -313,11 +313,14 @@ static void ht_step(int ms)
 
 /* ------------------------------------------------------ time */
 static uint32_t now;
+static int stranger;                    /* somebody on the channel whom no receiver of ours decodes (FM, another mode) */
+#include "chan_air.h"
 static void radio_step(int ms)
 {
     static int voc;
     uint8_t f[18];
 
+    chan_air_ms(ms, stranger || (H.left > 0 && radio.hz == (S.hsx_rx_hz ? S.hsx_rx_hz : radio.hz)) ? 400 : 120);
     if (R.pending && !radio_tx.on && (R.pending -= ms) <= 0) {
         R.pending = 0;
         if (!(R.refuse >> R.mode & 1)) {
@@ -2409,6 +2412,64 @@ static void fm_out(void)
     printf("network > FM: %lu frames of voice, the call sign after\n", (unsigned long)lent->fmo.frames);
 }
 
+/* somebody on the channel whom no receiver of ours decodes (#308), seen by
+ * the S-meter alone: a network call is not sent over him. It waits 2 s,
+ * without what is said meanwhile; then it is dropped, and why is said */
+static void over_nobody(void)
+{
+    int k0;
+
+    setup(HSN_DMR);
+    S.hsx_rf_tx = 1;
+    S.hsx_tx_mode = HSM_DMR;
+    S.hsx_rf_modes = HSM_BIT(HSM_DMR);
+    radio.hz = S.hsx_rx_hz;
+    radio.mode = RADIO_DMR;
+    R.tx_on = 1;
+    hotspot_tx_unlock(1, 1);
+    hotspot_link(1);
+    CHECK(wait_linked(1, 5000));
+    run(1500);
+    k0 = R.keyups;
+    CHECK(net_call(0, HSN_DMR, 1500, 0x7E01));      /* clear: at once */
+    run(700);
+    CHECK_EQ(R.keyups, k0 + 1);
+    quiet();
+    stranger = 1;
+    run(1000);
+    CHECK(net_call(0, HSN_DMR, 12000, 0x7E02));     /* he stays: never (the lab plays it in 4 s) */
+    run(1000);
+    CHECK_EQ(lent->wait.on && lent->wait.chan, 1);
+    run(1800);
+    CHECK_EQ(lent->wait.on, 0);
+    CHECK_EQ(lent->air.why, HSA_CHANNEL);
+    run(3000);
+    CHECK_EQ(R.keyups, k0 + 1);
+    quiet();
+    CHECK(net_call(0, HSN_DMR, 1000, 0x7E03));      /* over while it waits: never sent later */
+    run(1600);
+    stranger = 0;
+    run(3000);
+    CHECK_EQ(R.keyups, k0 + 1);
+    CHECK_EQ(lent->air.why, HSA_CHANNEL);
+    quiet();
+    stranger = 1;
+    run(1000);
+    CHECK(net_call(0, HSN_DMR, 5000, 0x7E04));      /* he leaves in time: the rest of it goes */
+    run(900);
+    CHECK_EQ(R.keyups, k0 + 1);
+    stranger = 0;
+    run(900);
+    CHECK_EQ(R.keyups, k0 + 2);
+    CHECK_EQ(radio_tx.on, 1);
+    quiet();
+    hotspot_link(0);
+    run(600);
+    R.tx_on = 0;
+    hotspot_tx_unlock(0, 1);
+    R.keyups = 0;
+}
+
 static void fm_in(void)
 {
     static const char *const what[] = { "off FREQ", "no tone squelch", "a shift", "AllStar on", "DMR", "FM IN off", "RF MODE AUTO", "no FREQ" };
@@ -2500,6 +2561,7 @@ static void fm_in(void)
 static const struct { const char *name; void (*run)(void); } parts[] = {
     { "fm", fm_in },
     { "fm_out", fm_out },
+    { "over_nobody", over_nobody },
 #define PART(f) { #f, f }
     PART(one_fixed), PART(off_freq), PART(live_start),
     PART(auto_finds),

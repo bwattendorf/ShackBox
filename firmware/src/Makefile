@@ -1242,7 +1242,7 @@ export TEST_SRC_dv_lab := app/hs_pass.c -ffp-contract=off -DDV_LAB_PY="$(abspath
 # runs, against the same lab: RF MODE AUTO, two and three networks at once,
 # conversion, a link lost, every way off (docs/HOTSPOT_AUTO.md)
 TESTS += hs_e2e
-export TEST_SRC_hs_e2e := app/hs_pass.c -ffp-contract=off -DDV_LAB_PY="$(abspath ../tools/dv_lab.py)" tests/host/hs_net_unit.c \
+export TEST_SRC_hs_e2e := drivers/chan_listen.c drivers/chan_tone.c app/chan_clear.c drivers/passband.c drivers/fm_sql.c app/hs_pass.c -ffp-contract=off -DDV_LAB_PY="$(abspath ../tools/dv_lab.py)" tests/host/hs_net_unit.c \
     app/ysfnet.c modes/dmr_l2.c modes/m17_core.c modes/dstar_core.c modes/ysf_core.c modes/crc.c \
     modes/p25_fec.c app/hbp.c app/sha256.c app/m17net.c app/dextra.c app/dvstream.c app/refl_list.c \
     app/hs_core.c app/hs_frame.c app/hs_set.c app/hs_auto.c app/hs_multi.c app/hs_nets.c app/hs_tune.c \

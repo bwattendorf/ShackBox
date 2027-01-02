@@ -24,6 +24,10 @@
  *   HSA_TERMINAL   Network Terminal talking
  *   HSA_BUSY       another transmission on or asked for (a request
  *                  waiting is never put over)
+ *   HSA_CHANNEL    somebody else on the channel, or not listened to long
+ *                  enough to know (rd->chan, app/chan_clear.h; #308): an
+ *                  FM station, a mode not decoded. hotspot.c waits
+ *                  HS_CHAN_WAIT_MS for it to clear before it asks here
  *   HSA_FLOOR      the RF side has the channel (its call or hang time)
  *   HSA_XC_MEM     transcoded (XCODE on, another codec): no transcoder
  *                  hook, or the heap has not the room for one. The memory
@@ -64,6 +68,9 @@
 
 #define HS_AIR_RING        32           /* frames: 640 ms */
 #define HS_AIR_REFUSED_MS  1000
+#define HS_CHAN_CLEAR_MS   300          /* the channel clear this long: pkt_csma.h's own, over the gaps of a voice's words in FM
+                                           (its carrier stays) and DMR's 30 ms */
+#define HS_CHAN_WAIT_MS    2000         /* a network call waits this long for it, its first words not sent; then not at all */
 #define HS_AIR_ASK_MAX_S   115          /* under TXG_SRC_HOTSPOT's 120 s */
 
 enum hs_air_state { HSA_IDLE, HSA_ASKED, HSA_ON, HSA_ENDING };
@@ -81,6 +88,7 @@ enum hs_air_why {
     HSA_NO_ID,          /* no call or ID of ours for the mode (sub: the mode) */
     HSA_DUPLEX,         /* FM OUT: a shift or a split is on (simplex only) */
     HSA_VOIP,           /* FM OUT: AllStarLink or EchoLink is on, never joined to another network */
+    HSA_CHANNEL,        /* somebody on the channel, or not known to be clear */
     HSA_WHY_N
 };
 const char *hs_air_why_text(int why);
@@ -107,6 +115,7 @@ struct hs_air_radio {
     int other_tx;                       /* a transmission not ours on or asked for */
     int duplex;                         /* it would send elsewhere than it receives (FM OUT) */
     int voip;                           /* AllStarLink or EchoLink is on (FM OUT) */
+    int chan;                           /* drivers/chan_listen.h CHAN_L_*: CHAN_L_FREE, or nothing is sent */
 };
 
 /* the network's call */
@@ -180,6 +189,8 @@ uint8_t hs_air_lacks(const char *my_call, uint32_t dmr, uint32_t nxdn, uint32_t 
 /* a network call begins (its mode: the network's): HSA_OK asked, else why not */
 int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air_radio *rd, const struct hs_air_me *me,
                  struct hs_floor *fl, const struct hs_air_call *c, const struct hs_air_ops *ops, uint32_t now);
+/* the call was over while it waited for a clear channel: not sent, and why */
+void hs_air_not_clear(struct hs_air *a);
 /* a frame of it, due now (the jitter buffer's pace) */
 void hs_air_frame(struct hs_air *a, const uint8_t *f, struct hs_floor *fl, uint32_t now);
 /* its end from the network */

@@ -933,6 +933,7 @@ static void air_setup(struct hs_cfg *c, struct hs_air_radio *rd, int net, int rf
     memset(rd, 0, sizeof *rd);
     rd->mode = rf_mode;
     rd->hz = 438500000u;
+    rd->chan = 2;                       /* CHAN_L_FREE */
 }
 
 /* as hotspot_open: the hooks, then init (which keeps them) */
