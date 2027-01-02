@@ -70,6 +70,19 @@ ok(wifi <= {"wifi/nwp.c", "wifi/nwp_pass.c", "wifi/wifi.c", "wifi/wifi_nets.c", 
             "wifi/wifi_roots.c"},
    "a page app links Wi-Fi's client parts only: %s" % sorted(wifi))
 ok(mk.count("wifi/wifi.c") == 1 and mk.count("wifi/nwp.c") == 1, "wifi.c and nwp.c only in KIT_WIFI_SRC")
+# each app with Wi-Fi answers the console's "wifi", so the check on a radio
+# can ask every one whether it joined the network (#216)
+mkl = re.sub(r"\\\n", " ", mk)
+wl = re.search(r"^WL_SRC := (.*)$", mkl, re.M).group(1)
+n_wifi = 0
+for name, src in re.findall(r"^(\w+)_PAGE := (.*)$", mkl, re.M):
+    src = src.replace("$(WL_SRC)", wl)
+    if "$(KIT_WIFI_SRC)" in src:
+        n_wifi += 1
+        apps = re.findall(r"apps/\w+/\w+_app\.c", src)
+        ok(any('{ "wifi", ' in (SRC / a).read_text() and "kit_wifi_cmd }" in (SRC / a).read_text() for a in apps),
+           "%s links Wi-Fi but has no \"wifi\" console command: %s" % (name, apps))
+ok(n_wifi >= 6, "the apps with Wi-Fi found: %d" % n_wifi)
 kw = app_port.strip((SRC / "apps" / "kit" / "kit_wifi.c").read_text())
 for f in ("netcon_config", "netcon_poll", "tci_server_config"):
     ok(re.search(r"^ABSENT \w+ %s\([^)]*\) \{(?: \(void\)\w+;)*(?: return 0;)? \}$" % f, kw, re.M) is not None,
