@@ -197,6 +197,7 @@ dmr.c:on_burst: voice_in
 on_symbol: voice_in
 nxdn.c:take: voice_in
 ysf.c:voice: voice_in
+voice_fr: voice_in
 p25.c:voice: voice_in
 dstar.c:call_begin: pic_tap
 dstar.c:call_end: pic_tap
