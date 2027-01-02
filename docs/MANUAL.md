@@ -1133,7 +1133,7 @@ in some 5 to 10 seconds; if it does not start then, it is tried again after
 30 seconds, and on, without a touch.
 
 When the scanner runs with its page closed, a chip at the top says SCANNER
-(or the channel's name on a signal); touch it, or press any key, to stop
+(or the channel's name on a signal); touch it, or press any key but the AF knob, to stop
 the scanner.
 
 ![The SCANNER chip on the main screen while the scanner runs](../site/manual/img/scanner-chip.png)
@@ -2257,7 +2257,8 @@ on the PC on synthetic FM; not yet checked on the radio.
 #### SCAN
 
 MENU > RADIO > SCAN, or the SCAN key: PROGRAM SCAN and MEMORY SCAN, with HOLD, SCAN
-and RESUME; a scan runs on the main screen and any key stops it. Turn SQL up
+and RESUME; a scan runs on the main screen and any key stops it, but not the
+AF knob: push it to set SQL while the scan runs. Turn SQL up
 until the noise is quiet first: with the squelch open the scan stops at
 once. Status: **Tested on the radio** (earlier build).
 
@@ -2326,7 +2327,8 @@ SCAN's **SCANNER** key opens it and starts scanning.
   call's own mark is received; a few radios may not set it (see "DMR
   networks").
 - Leaving the page leaves the scanner running (a chip at the top of the
-  main screen); touch the chip or press any key to stop it.
+  main screen); touch the chip or press any key to stop it
+  (the AF knob does not: push it to set SQL).
 - What was heard is logged to `\SHACKBOX\LOGS\SCANLOG.CSV`.
 - Groups turned off and lockouts are kept while `SCANNER.CSV` (or the
   memories) stay the same. In a BAND or a built-in set they last until the

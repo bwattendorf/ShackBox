@@ -12,7 +12,7 @@
  * MEMORY goes along the memory channels that hold one, each in its mode.
  * Either starts at once and closes the menu; a chip in the status bar
  * says it is scanning ("SCAN" amber, "HOLD" on a signal). A touch on the
- * chip, any key, or the MAIN dial stops it, where it is. The squelch
+ * chip, any key but the AF knob's push, or the MAIN dial stops it, where it is. The squelch
  * decides: turn SQL up until the noise is quiet first. */
 #ifndef SCAN_UI_H
 #define SCAN_UI_H

@@ -64,4 +64,9 @@ void scan_stop(struct scan *s);
 int scan_poll(struct scan *s, uint32_t now_ms, uint32_t hz_now, int open, uint32_t *hz, int *mode);
 int scan_running(const struct scan *s);
 
+/* does this input (input.h) stop a running scan, where it is: any key going
+ * down, or the MAIN dial; not the AF knob, pushed or turned: that is the
+ * volume and SQL, as on every page, and SQL is set while scanning (#287) */
+int scan_stopped_by(int type, int id, int value);
+
 #endif

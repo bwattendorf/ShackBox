@@ -118,6 +118,7 @@
 #include "scope_look.h"
 #include "scope_panel.h"
 #include "scan_ui.h"
+#include "scan.h"
 #include "scope_rx.h"
 #include "smeter.h"
 #include "status_bar.h"
@@ -3208,9 +3209,9 @@ int radio_ui_input(const struct input_event *e)
         return 1;
     if (call_ui_input(e))               /* a history page open: the dial and EXIT are its */
         return 1;
-    /* a scan running: any key, or the MAIN dial, stops it where it is */
-    if (scan_ui_running() && ((e->type == INPUT_KEY && e->value) ||
-                              (e->type == INPUT_DIAL && e->id == DIAL_MAIN))) {
+    /* a scan running: any key but the AF knob's push (SQL), or the MAIN
+     * dial, stops it where it is */
+    if (scan_ui_running() && scan_stopped_by(e->type, e->id, e->value)) {
         scan_ui_stop();
         return 1;
     }

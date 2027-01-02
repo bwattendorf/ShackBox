@@ -58,7 +58,8 @@ MEMORY SCAN. It opens the scanner's page and starts the scan:
 
 Leaving the page leaves the scanner running: a chip at the top of the main
 screen says SCANNER, or the channel's name on a signal. A touch on the chip,
-or any key on the main screen, stops it, and its memory is given back.
+or any key on the main screen (but the AF knob, which sets SQL as ever), stops
+it, and its memory is given back.
 
 Groups turned off, lockouts and UNLOCK are kept (in SETTINGS.BIN, below)
 and come back the next time the scanner starts, after STOP / START or a

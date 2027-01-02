@@ -325,8 +325,8 @@ first.
 |---|---|---|---|---|
 | MEMORY | MENU > RADIO > MEMORY | right column | RADIO | tone/offset (not built) |
 | MEMORY > CHIRP | MEMORY's CHIRP key: a panel over the page (IMPORT / EXPORT / BACK; IMPORT confirms before it writes, EXPORT asks before it replaces `\SHACKBOX\CONFIG\CHIRP.CSV`; docs/CHIRP.md) | BACK, CANCEL or OK on the panel | RADIO (a staged import is let go) | stock IC-705 memory CSV (columns unknown) |
-| SCAN | MENU > RADIO > SCAN; SCAN key | right column | RADIO (a scan runs on the radio's screen; any key stops it) | |
-| SCAN > SCANNER | SCAN's SCANNER key; SCAN while the scanner runs (receive only: groups, priority, hold, lockout, the heard log; docs/SCANNER.md) | right column | RADIO (the scanner runs on; its chip or any key stops it) | trunking (phase 2) |
+| SCAN | MENU > RADIO > SCAN; SCAN key | right column | RADIO (a scan runs on the radio's screen; any key but the AF knob's push stops it) | |
+| SCAN > SCANNER | SCAN's SCANNER key; SCAN while the scanner runs (receive only: groups, priority, hold, lockout, the heard log; docs/SCANNER.md) | right column | RADIO (the scanner runs on; its chip or any key but the AF knob's push stops it) | trunking (phase 2) |
 | MPAD | MENU > RADIO > MPAD; MPAD key | right column | RADIO | |
 | METER | MENU > RADIO > METER | right column | RADIO | |
 | SWR | MENU > RADIO > SWR | right column | RADIO | sweep keys TX-locked (note) |

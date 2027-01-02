@@ -1,4 +1,7 @@
 /* SCAN: see scan.h */
+#include "dials.h"
+#include "input.h"
+#include "keys.h"
 #include "scan.h"
 
 /* channel @k of the step's grid, Hz (nearest) */
@@ -160,4 +163,9 @@ int scan_poll(struct scan *s, uint32_t now, uint32_t hz_now, int open, uint32_t 
             continue;
         }
     }
+}
+
+int scan_stopped_by(int type, int id, int value)
+{
+    return type == INPUT_KEY ? value && id != KEY_AF_PUSH : type == INPUT_DIAL && id == DIAL_MAIN;
 }

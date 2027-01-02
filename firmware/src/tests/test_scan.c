@@ -3,6 +3,9 @@
 #include "host.h"
 #include "lib.h"
 #include "radio.h"
+#include "dials.h"
+#include "input.h"
+#include "keys.h"
 #include "../app/scan.c"
 
 #define LAG_MS 30
@@ -225,6 +228,19 @@ int main(void)
         run(&s, &now, 1000);
         CHECK(!scan_running(&s));
     }
+
+    /* what stops a running scan (#287): any key going down and the MAIN
+     * dial; never the AF knob, pushed or turned: SQL is set with it */
+    for (int k = 0; k < KEY_COUNT; k++) {
+        CHECK_EQ(scan_stopped_by(INPUT_KEY, k, 1), k != KEY_AF_PUSH);
+        CHECK_EQ(scan_stopped_by(INPUT_KEY, k, 0), 0);
+    }
+    CHECK_EQ(scan_stopped_by(INPUT_DIAL, DIAL_MAIN, 1), 1);
+    CHECK_EQ(scan_stopped_by(INPUT_DIAL, DIAL_MAIN, -4), 1);
+    CHECK_EQ(scan_stopped_by(INPUT_DIAL, DIAL_AF, 1), 0);
+    CHECK_EQ(scan_stopped_by(INPUT_DIAL, DIAL_AF, -3), 0);
+    CHECK_EQ(scan_stopped_by(INPUT_DIAL, DIAL_MULTI, 1), 0);
+    CHECK_EQ(scan_stopped_by(INPUT_DIAL, DIAL_PBT, 1), 0);
 
     return check_done("test_scan");
 }
