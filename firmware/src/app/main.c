@@ -59,6 +59,7 @@
 #include "play_tx.h"
 #include "voc_cmd.h"
 #include "ui_cmd.h"
+#include "scan_ui.h"
 #include "call_rx.h"
 #include "ids.h"
 #include "heard_run.h"
@@ -514,6 +515,8 @@ static void gui_task(void *arg)
                 lv_obj_set_style_text_color(note, lv_color_hex(note_colours[kind]), 0);
             }
         }
+        if (radio_ui_shown())
+            scan_ui_turn();             /* a scan running: on as soon as the readings say (scan_look.h) */
         vTaskDelay(pdMS_TO_TICKS(5));
     }
 }

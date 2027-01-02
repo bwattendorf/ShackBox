@@ -110,6 +110,7 @@ int scan_poll(struct scan *s, uint32_t now, uint32_t hz_now, int open, uint32_t 
         case SCAN_TUNING:               /* ask for it, then wait for the radio */
             *hz = s->hz;
             *mode = s->mode;
+            scan_look_begin(&s->look, s->hz, s->mode);
             s->state = SCAN_WAITING;
             s->t = now;
             return 1;
@@ -124,20 +125,28 @@ int scan_poll(struct scan *s, uint32_t now, uint32_t hz_now, int open, uint32_t 
             s->t = now;
             continue;
         case SCAN_SETTLING:
-            if (now - s->t < SCAN_SETTLE_MS)
+            if (now - s->t >= SCAN_SETTLE_MS)
+                s->t = now;
+            else if (scan_look_empty(&s->look) || scan_look_signal(&s->look))
+                s->t += SCAN_SETTLE_MS; /* known already; the dwell, if it comes to that, no shorter */
+            else
                 return 0;
             s->state = SCAN_LISTENING;
-            s->t = now;
             continue;
         case SCAN_LISTENING:
-            if (open) {
+            if (open && !scan_look_stale_open(&s->look, now)) {
+                scan_look_count.heard++;
                 /* a signal: held there, or (resume off) the scan ends */
                 s->state = s->cfg.resume ? SCAN_HOLDING : SCAN_OFF;
                 s->t = now;
                 return 0;
             }
-            if (now - s->t < SCAN_DWELL_MS)
+            if (scan_look_empty(&s->look))
+                scan_look_count.early++;
+            else if ((int32_t)(now - (s->t + scan_look_dwell(&s->look, now, SCAN_DWELL_MS))) < 0)
                 return 0;
+            else
+                scan_look_count.full++;
             advance(s, now);
             continue;
         case SCAN_HOLDING:

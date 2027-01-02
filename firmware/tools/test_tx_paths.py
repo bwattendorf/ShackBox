@@ -1070,7 +1070,9 @@ def main():
     # there, so the check cannot pass by their being gone.
     scanner_names = ("app/scanner.c", "app/scanner.h", "app/scanner_log.c", "app/scanner_log.h",
                      "app/scanner_file.c", "app/scanner_file.h", "app/scanner_ui.c", "app/scanner_ui.h",
-                     "app/scanner_sets.c", "app/scanner_sets.h", "app/csv_edit.c", "app/csv_edit.h")
+                     "app/scanner_sets.c", "app/scanner_sets.h", "app/csv_edit.c", "app/csv_edit.h",
+                     "app/scan_look.c", "app/scan_look.h", "app/scan.c", "app/scan.h",
+                     "drivers/rx_look.c", "drivers/rx_look.h")
     for name in scanner_names:
         p = root / name
         ok(p.exists(), "%s is there" % name)

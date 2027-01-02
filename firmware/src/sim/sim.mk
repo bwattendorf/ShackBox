@@ -54,7 +54,7 @@ SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(wildcard ui/*.c ui/fonts/*.c) apps/map/map_draw.c gui/lv_port.c gui/tiles.c \
            lib/lib.c lib/json.c lib/app_image.c lib/handover.c lib/launch.c lib/launch_cp.c lib/ui_inject.c fs/fat.c fs/fat_wipe.c fs/sd_paths.c fs/pack.c fs/pack_card.c tests/host/host.c tests/host/psk_gen.c \
            $(filter-out $(SIM_NOT),$(wildcard modes/*.c vocoder/*.c)) rtos/settings.c rtos/ontime.c remote/card.c drivers/rtc_rx8803.c \
-           drivers/keys.c drivers/dials.c drivers/bt_frames.c drivers/passband.c drivers/tx_eq.c drivers/filpreset.c drivers/tx_guard.c drivers/ssb_rx.c drivers/mod_in.c drivers/rx_dsp.c drivers/cw_key.c drivers/flash_wait.c drivers/duplex.c drivers/txfreq.c drivers/tone_sql.c drivers/vox.c \
+           drivers/keys.c drivers/dials.c drivers/bt_frames.c drivers/passband.c drivers/tx_eq.c drivers/filpreset.c drivers/tx_guard.c drivers/ssb_rx.c drivers/mod_in.c drivers/rx_dsp.c drivers/cw_key.c drivers/flash_wait.c drivers/duplex.c drivers/txfreq.c drivers/tone_sql.c drivers/fm_sql.c drivers/vox.c \
            apps/kit/kit_radio.c apps/map/map_draw.c apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c apps/hamclock/hc_clock.c \
            $(filter-out sim/sdk_sim.c sim/sim_app.c sim/label_fit.c sim/js8_fit.c sim/qso_card.c,$(wildcard sim/*.c))
 # the card apps that are ShackBox pages (docs/APP_PLATFORM.md): a program

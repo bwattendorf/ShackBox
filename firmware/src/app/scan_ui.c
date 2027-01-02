@@ -6,6 +6,7 @@
 #include "popup.h"
 #include "radio.h"
 #include "radio_ui.h"
+#include "rx_look.h"
 #include "scan.h"
 #include "scan_ui.h"
 #include "scanner_ui.h"
@@ -138,6 +139,47 @@ static void start(enum scan_kind kind)
         p.done();                       /* the menu closes: the scan shows on the main screen */
 }
 
+void scan_ui_sql(struct scan_sql *q, const struct radio_look *r)
+{
+    q->sql = radio.sql;
+    q->tone = radio_tone.mode == TONE_TSQL || radio_tone.mode == TONE_DTCS;
+    q->s_over = q->s_near = 0;
+    if (q->sql >= 127) {                /* radio.c squelch() */
+        int t = (q->sql - 127) * 16383 >> 7;
+
+        q->s_over = radio_smeter_scaled(r->smeter) > t;
+        q->s_near = radio_smeter_scaled(r->smeter + SCAN_S_NEAR) > t;
+    }
+}
+
+void scan_ui_look(struct scan_look *l, uint32_t now)
+{
+    struct scan_sql q;
+    struct radio_look r;
+
+    if (!radio.rx || !radio_look_get(&r))
+        return;
+    scan_ui_sql(&q, &r);
+    scan_look_feed(l, now, &r, &q);
+}
+
+volatile int scan_ui_eager;
+
+/* A tune asked is taken by the radio task (below this one: it runs while
+ * this waits), then its frequency goes to the sub-CPU from here. So the
+ * wait is here, some ms, not a whole screen's drawing later. */
+#define TAKEN_MS 15
+
+void scan_ui_turn(void)
+{
+    if (scan_ui_running())
+        scan_ui_poll();
+    else if (!scan_ui_eager)
+        return;
+    for (int i = 0; i < TAKEN_MS && !radio_lo_now() && radio_want_hz && radio_want_hz != radio.hz; i++)
+        vTaskDelay(pdMS_TO_TICKS(1));
+}
+
 void scan_ui_poll(void)
 {
     uint32_t hz;
@@ -148,6 +190,7 @@ void scan_ui_poll(void)
         chip_show(0);
         return;
     }
+    scan_ui_look(&scan.look, now_ms());
     if (scan_poll(&scan, now_ms(), radio.rx ? radio.hz : 0, radio.squelch_open, &hz, &mode))
         radio_request(hz, mode);
     if (!scan_running(&scan)) {         /* ended on a signal (RESUME OFF) */

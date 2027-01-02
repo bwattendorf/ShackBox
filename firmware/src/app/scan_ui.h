@@ -25,7 +25,15 @@ void scan_ui_closed(void);              /* the page's @root deleted */
 
 /* the scan itself, from radio_ui.c (the gui task) */
 void scan_ui_poll(void);                /* often: drives the scan and its chip */
+void scan_ui_turn(void);                /* every loop of the gui task: a scan goes as fast as the readings come
+                                           (scan_look.h), its tune's frequency sent at once */
 int scan_ui_running(void);
+struct scan_look;
+struct scan_sql;
+struct radio_look;
+void scan_ui_sql(struct scan_sql *q, const struct radio_look *r);        /* what the squelch goes by, for that reading */
+void scan_ui_look(struct scan_look *l, uint32_t now_ms);        /* the radio's last reading, to a scan's eye */
+extern volatile int scan_ui_eager;      /* the console's "scan time" measures: its tunes' frequencies at once too */
 void scan_ui_stop(void);
 
 #endif

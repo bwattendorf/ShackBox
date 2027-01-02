@@ -34,7 +34,9 @@
  * The scan: like scan.c, a state machine driven by scanner_poll() with
  * the time and the squelch, the same on the radio and in the tests
  * (tests/test_scanner.c). Each channel: tuned, settled, listened to for
- * the dwell. The squelch open: received (SCNR_EV_HEARD) until it has
+ * the dwell; left as soon as the DSP's readings say that nothing is there
+ * (scan_look.h, fed by the caller), unless the list asks for a longer
+ * dwell than SCNR_DWELL_MS: that is given in full. The squelch open: received (SCNR_EV_HEARD) until it has
  * been shut the resume delay, then on (SCNR_EV_ENDED). Also:
  *
  *   - groups on and off (scanner_group_set): only channels of groups
@@ -57,6 +59,7 @@
 #define SCANNER_H
 
 #include <stdint.h>
+#include "scan_look.h"
 
 #define SCNR_MAX_CH     200             /* channels in a list */
 #define SCNR_GROUPS     8
@@ -247,7 +250,8 @@ struct scanner {
     int hold;                           /* the user's HOLD */
     int pri_look;                       /* cur is a look at the priority channel */
     int ret, ret_rx;                    /* ... the channel to go back to, receiving there */
-    uint32_t t;                         /* when the state began */
+    uint32_t t;                         /* when the state began (LISTENING: or would have, by the times alone) */
+    struct scan_look look;              /* what the readings say of cur */
     uint32_t last_open;                 /* receiving: the squelch last open */
     uint32_t rx_start;                  /* receiving: since */
     uint32_t ret_start;                 /* ret's reception: since */

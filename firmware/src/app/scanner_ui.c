@@ -24,6 +24,7 @@
 #include "scanner_found.h"
 #include "scanner_sets.h"
 #include "scanner_ui.h"
+#include "scan_ui.h"
 #include "sd_paths.h"
 #include "settings.h"
 #include "theme.h"
@@ -400,6 +401,7 @@ void scanner_ui_poll(void)
         if (!s.m)
             return;
     }
+    scan_ui_look(&s.m->sc.look, now);
     ev = scanner_poll(&s.m->sc, now, radio.rx ? radio.hz : 0, radio.squelch_open, &hz, &mode);
     if (ev & SCNR_EV_ENDED)
         heard_end(s.m->sc.ended_ms);

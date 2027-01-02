@@ -842,6 +842,12 @@ static void look(struct scanner *s, int pri, int rx, uint32_t now)
     tune(s, pri, now);
 }
 
+/* nothing on cur, by the DSP's readings: no need to wait the dwell out */
+static int nothing_here(const struct scanner *s)
+{
+    return s->cfg.dwell_ms <= SCNR_DWELL_MS && scan_look_empty(&s->look);
+}
+
 static int pri_due(const struct scanner *s, uint32_t now, int *pri)
 {
     *pri = scanner_pri(s, now);
@@ -1125,6 +1131,7 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
             *hz = hz_at(s->l, s->cur);
             *mode = mode_at(s->l, s->cur);
             s->ev |= SCNR_EV_TUNE;
+            scan_look_begin(&s->look, *hz, *mode);
             s->det_ask = now;
             s->state = SCNR_WAITING;
             s->t = now;
@@ -1136,10 +1143,13 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
             s->t = now;
             continue;
         case SCNR_SETTLING:
-            if (now - s->t < SCNR_SETTLE_MS)
+            if (now - s->t >= SCNR_SETTLE_MS)
+                s->t = now;
+            else if (nothing_here(s) || scan_look_signal(&s->look))
+                s->t += SCNR_SETTLE_MS; /* known already; the dwell, if it comes to that, no shorter */
+            else
                 goto out;
             s->state = SCNR_LISTENING;
-            s->t = now;
             continue;
         case SCNR_LISTENING:
             if (s->ret_rx && !s->pri_look) {
@@ -1151,7 +1161,7 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
                 s->t = s->ret_carrier;  /* a carrier through the look: the same one */
                 continue;
             }
-            if (open) {
+            if (open && !scan_look_stale_open(&s->look, now)) {
                 if (s->pri_look) {      /* the priority channel takes over */
                     s->pri_look = 0;
                     s->pri_due = now + s->cfg.pri_ms;
@@ -1162,22 +1172,27 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
                 s->state = SCNR_RECEIVING;
                 s->rx_start = s->last_open = s->t = now;
                 s->ev |= SCNR_EV_HEARD;
+                scan_look_count.heard++;
                 s->det = 0;             /* a new reception: an AUTO channel's search anew */
                 goto out;
             }
-            if (now - s->t < s->cfg.dwell_ms)
+            if (!nothing_here(s) && !after(now, s->t + scan_look_dwell(&s->look, now, s->cfg.dwell_ms)))
                 goto out;
-            if (s->pri_look) {
-                look_back(s, now);
-                continue;
-            }
-            if (s->hold) {
+            if (s->hold && !s->pri_look) {
                 if (pri_due(s, now, &pri)) {
                     look(s, pri, 0, now);
                     continue;
                 }
                 s->t = now;
                 goto out;
+            }
+            if (nothing_here(s))
+                scan_look_count.early++;
+            else
+                scan_look_count.full++;
+            if (s->pri_look) {
+                look_back(s, now);
+                continue;
             }
             go_next(s, now);
             continue;

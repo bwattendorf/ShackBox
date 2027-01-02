@@ -6,8 +6,9 @@
  * caller (scan_ui.c), so it is the same on the radio and in the tests.
  *
  * Each channel: tuned (the radio says it is there), SCAN_SETTLE_MS for the
- * receiver and its squelch to settle, then SCAN_DWELL_MS listening. The
- * squelch open in that time: the scan holds there while it stays open.
+ * receiver and its squelch to settle, then SCAN_DWELL_MS listening; less
+ * where the DSP's readings say sooner that nothing is there (scan_look.h,
+ * fed by the caller). The squelch open in that time: the scan holds there while it stays open.
  * With resume on it goes on SCAN_RESUME_MS after the squelch closed; with
  * it off the scan ends on the first signal. */
 #ifndef SCAN_H
@@ -15,6 +16,7 @@
 
 #include <stdint.h>
 #include "memory.h"
+#include "scan_look.h"
 
 #define SCAN_SETTLE_MS  100
 #define SCAN_DWELL_MS   150
@@ -46,7 +48,8 @@ struct scan {
     int ch;                             /* SCAN_MEM: the channel */
     uint32_t hz;                        /* where it is (or is going) */
     int mode;
-    uint32_t t;                         /* when the state began, ms */
+    uint32_t t;                         /* when the state began, ms (LISTENING: or would have, by the times alone) */
+    struct scan_look look;              /* what the readings say of the channel */
 };
 
 /* Start from @hz (the next channel up from it is the first); 0, or -1 if
