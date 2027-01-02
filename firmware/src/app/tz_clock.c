@@ -10,12 +10,22 @@
 
 static struct tz_auto st;               /* RAM only: never saved, logged or sent */
 
+/* the two fields alone, not a copy of all the settings on the caller's stack:
+ * the hotspot's task, 5 KB, asks (copy_call) */
+static int saved_q(void)
+{
+    __typeof__(((struct settings *)0)->utc_offset_q) q;
+
+    SETTINGS_FIELD(utc_offset_q, &q);
+    return q;
+}
+
 int tz_clock_auto(void)
 {
-    struct settings s;
+    __typeof__(((struct settings *)0)->utc_auto) on;
 
-    settings_get(&s);
-    return s.utc_auto == 1;
+    SETTINGS_FIELD(utc_auto, &on);
+    return on == 1;
 }
 
 void tz_clock_set_auto(int on)
@@ -65,15 +75,13 @@ int tz_clock_known(void)
 
 int tz_clock_offset_q(void)
 {
-    struct settings s;
     struct tz_auto a;
 
-    settings_get(&s);
-    if (s.utc_auto != 1)
-        return s.utc_offset_q;
+    if (!tz_clock_auto())
+        return saved_q();
     step();
     a = copy();
-    return tz_use_q(&a, 1, s.utc_offset_q);
+    return tz_use_q(&a, 1, saved_q());
 }
 
 void tz_clock_zone(char *out, int size)
@@ -102,14 +110,12 @@ static void short_offset(char *out, int size, int q)
 
 void tz_clock_short(char *out, int size)
 {
-    struct settings s;
     struct tz_auto a;
     char o[8];
     const char *city;
 
-    settings_get(&s);
-    if (s.utc_auto != 1) {
-        short_offset(o, sizeof o, s.utc_offset_q);
+    if (!tz_clock_auto()) {
+        short_offset(o, sizeof o, saved_q());
         format(out, size, "manual UTC%s", o);
         return;
     }
