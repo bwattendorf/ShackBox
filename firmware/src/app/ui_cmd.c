@@ -73,6 +73,7 @@
 #include "replay.h"
 #include "app_cmd.h"
 #include "band_cmd.h"
+#include "scan_cmd.h"
 #include "pskrep.h"
 #include "heard_run.h"
 #include "lookup_net.h"
@@ -1151,6 +1152,7 @@ const struct remote_command ui_commands[] = {
     { "ui", "main|debug|demo|nodemo|history|dvdash|reload [NAME]|default|warn|page|open [NAME]|touch X Y [MS]|key NAME|dial NAME N", 1,
       "the screen; made-up scope data; the layout file; the MENU page open; a page opened by its name (no NAME: the names); inputs as if from the panel", cmd_ui },
     { "band", "[NAME|FREQ]", 0, "the frequency; a band key (20M, 2M, GENE: where it was left) or a frequency (14074000, 14.074) tuned, the mode kept; refused while transmitting; never Transmit or the power (band_cmd.c)", cmd_band },
+    { "scan", "[rate [S]|time BUSY EMPTY [N]]", 0, "how fast SCAN and SCANNER go: channels a second; the time from a retune to readings that say what the channel is, between two frequencies in FM or AM; receive only (scan_cmd.c)", cmd_scan },
     { "app", "[NAME [FREQ [MODE]] [KEY=VALUE ...]]", 0, "the card apps, or one started with what it is told (app_cmd.c); never Transmit or a power", cmd_app },
     { "call", "[show OFF|LINE|CARD]", 0, "the digital voice call now, or the last (drivers/call_rx.c); how it shows", cmd_call },
     { "dup", "[simplex|-|+|offset 10m|6m|2m|70cm KHZ|auto on|off|default|rev]", 0,

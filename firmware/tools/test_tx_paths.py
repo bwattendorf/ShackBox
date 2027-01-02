@@ -1098,6 +1098,13 @@ def main():
             ok(tunes == 1, "scanner_ui.c: radio_request() once (got %d)" % tunes)
         else:
             ok(tunes == 0, "%s tunes (only scanner_ui_poll may)" % name)
+    # the console's "scan" measures the scans' times: it tunes by
+    # radio_request() and only looks at the transmit state, to refuse
+    p = root / "app/scan_cmd.c"
+    s = strip_comments(p.read_text(errors="replace")) if p.exists() else ""
+    ok(p.exists() and not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|settings_\w+|power_\w+|eeprom\w*|sub_\w+|ptt_\w+)\s*\("
+                                    r"|\bradio_tx\.\w+\s*=[^=]|\bradio_want_\w+\s*=[^=]", s),
+       "scan_cmd.c (receive only) keys, sets or drives the transmitter")
     sui = root / "app/scanner_ui.c"
     if sui.exists():
         ok(re.search(r"\bradio_request\(hz, mode\)", body(strip_comments(sui.read_text()), "scanner_ui_poll"))

@@ -55,7 +55,7 @@ usb_poll: usb_audio.c:pull
 civ.c:reply: to_pc
 card_check_run: read_sector
 bug_report_build: next_line
-band_cmd: radio_ui_band_named radio_can_tune
+band_cmd: radio_ui_band_named radio_can_tune scan_cmd.c:no_key
 app_cmd_parse: radio_mode_ok radio_can_tune no_key
 bbs_card_load: put_loaded
 stn_card.c:file_turn: use_stations bin_part
