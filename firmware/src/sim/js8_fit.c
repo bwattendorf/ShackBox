@@ -263,6 +263,10 @@ int main(void)
             look("the PC's time");
             must(says_so(scr, "PC time, 120 min old: ") || says_so(scr, "PC 120 min: "), "the PC's time: not said");
             must(!says_so(scr, "Listening"), "the PC's time: said beside Listening, not in its place");
+            time_says.src = ONTIME_NET;
+            look("the network's time");
+            must(says_so(scr, "Network time, 120 min old: ") || says_so(scr, "NET 120 min: "), "the network's time: not said");
+            must(!says_so(scr, "PC "), "the network's time: the PC named");
             st.no_time = 1;
             time_says = (struct ontime){ .src = ONTIME_NONE, .pc_old = 1 };
             look("the PC's time too old");

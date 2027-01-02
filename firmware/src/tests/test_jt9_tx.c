@@ -549,6 +549,38 @@ static void dials(void)
     }
 }
 
+/* the time's source changes while a transmission is out (rtos/ontime.h: the
+ * GPS, the network, the PC, or none any more): the clock steps, and nothing
+ * moves: not asked again, not stopped */
+static void clock_steps(void)
+{
+    static const int32_t step[] = { 400, -400, 1000, -1000, 7000, -7000, 60000 };
+    int32_t at;
+
+    open_lock();
+    CHECK_EQ(send("CQ W1BAW JJ00"), TXG_OK);
+    jt9_tx_check();
+    for (int i = 0; i < 13000 && !asks; i++) {
+        utc += 10;
+        jt9_tx_poll(HZ_20, RADIO_USB);
+    }
+    CHECK_EQ(asks, 1);
+    radio_takes(1);
+    gen_tx_poll();
+    radio_tx_hold = 1;                  /* the voc task: sending */
+    gen_tx_poll();
+    at = utc;
+    for (unsigned i = 0; i <= sizeof step / sizeof step[0]; i++) {
+        utc = i < sizeof step / sizeof step[0] ? at + step[i] : -1;
+        jt9_tx_poll(HZ_20, RADIO_USB);
+        gen_tx_poll();
+        CHECK_EQ(asks, 1);
+        CHECK_EQ(radio_want_tx, -1);
+        CHECK_EQ(gen_tx_state(), GEN_TX_ON);
+        CHECK_EQ(radio_tx.on, 1);
+    }
+}
+
 int main(void)
 {
 #ifdef JT9_FAKE_LIB
@@ -581,5 +613,6 @@ int main(void)
         stops(how, 0);
         stops(how, 1);
     }
+    clock_steps();
     return check_done("test_jt9_tx");
 }

@@ -17,7 +17,8 @@
  *   timeset_unix) has no time from the chip;
  * - the PC's time (rtos/ontime.c, stood in for): under the GPS's, over the
  *   chip's, and over the GPS's earlier time only when it is the younger;
- *   said to be the PC's with its age; teaches the chip nothing. */
+ *   said to be the PC's with its age; teaches the chip nothing;
+ * - the network's the same way, before the PC's. */
 #include "rtos.h"
 #include "host.h"
 #include "i2c.h"
@@ -46,6 +47,20 @@ int ontime_pc(uint32_t *unix_s, uint32_t *age_s)
     *unix_s = pc_unix + age;
     *age_s = age;
     return 1;
+}
+
+/* the network's, the same */
+static uint32_t net_unix, net_ms;
+
+/* (the order of the two is tests/test_ontime.c's) */
+enum ontime_src ontime_clock(uint32_t *unix_s, uint32_t *age_s)
+{
+    if (net_unix) {
+        *age_s = (host_rtos_ticks - net_ms) / 1000;
+        *unix_s = net_unix + *age_s;
+        return ONTIME_NET;
+    }
+    return ontime_pc(unix_s, age_s) ? ONTIME_PC : ONTIME_NONE;
 }
 
 /* the PC gives its time, @wrong s from the true one (to tell it from the others) */
@@ -140,7 +155,7 @@ static void power_on(int y, int mo, int d, int hh, int mm, int ss)
     host_rtos_ticks = 0;
     t0 = timeset_unix_of(y, mo, d, hh, mm, ss);
     gps_run = gps_late = chip_flags = chip_gone = saves = reads = held_set = 0;
-    pc_unix = 0;                        /* in RAM: gone too */
+    pc_unix = net_unix = 0;             /* in RAM: gone too */
     set_ready = 1;
 }
 
@@ -550,6 +565,58 @@ static void test_pc(void)
     pc_unix = 0;
 }
 
+/* the network's time in its place */
+static void test_net(void)
+{
+    struct utc_now u;
+    char t[48];
+
+    u = (struct utc_now){ .src = UTC_CHIP, .unix_s = 1000 };
+    CHECK_EQ(utc_rule_net(&u, 0, 0), UTC_CHIP);
+    CHECK_EQ(utc_rule_net(&u, 2000, 40), UTC_NET);
+    CHECK(u.unix_s == 2000 && u.age_s == 40);
+    u = (struct utc_now){ .src = UTC_GPS, .unix_s = 1000 };
+    CHECK_EQ(utc_rule_net(&u, 2000, 0), UTC_GPS);
+    u = (struct utc_now){ .src = UTC_HELD, .unix_s = 1000, .age_s = 60 };
+    CHECK_EQ(utc_rule_net(&u, 2000, 60), UTC_HELD);
+    CHECK_EQ(utc_rule_net(&u, 2000, 59), UTC_NET);
+
+    power_on(2027, 1, 1, 15, 0, 0);
+    chip_off = kept_set.rtc_off = -18000;
+    kept_set.rtc_off_at = timeset_unix_of(2026, 12, 25, 0, 0, 0);
+    offset_q = -20;
+    seconds(5);
+    CHECK_EQ(src(), UTC_CHIP);
+    pc_gives(7);
+    net_unix = truth() + 3;             /* each a little wrong: whose it is can be seen */
+    net_ms = host_rtos_ticks;
+    CHECK_EQ(utc_clock_get(&u), UTC_NET);
+    CHECK_EQ(u.unix_s, truth() + 3);
+    CHECK_EQ(utc_clock_unix(), truth() + 3);
+    seconds(12 * 60);
+    utc_clock_sync(t, sizeof t);
+    CHECK_STR(t, "Network time, 12 min old");
+    utc_clock_local(t, sizeof t);
+    CHECK_STR(t, "10:12:08");
+    tz_known = 0;
+    utc_clock_local(t, sizeof t);
+    CHECK_STR(t, "--");
+    tz_known = 1;
+    host_text_clear();
+    gps_cmd_clock();
+    CHECK(host_text_has("time now: from the network (NTP, 12 min old), 2027-01-01 15:12:"));
+    /* what asks the GPS alone has nothing of it; the chip learns nothing */
+    CHECK(!timeset_ok(&gps, host_rtos_ticks));
+    CHECK_EQ(timeset_unix(&gps, host_rtos_ticks), 0u);
+    CHECK_EQ(saves, 0);
+    gps_on();
+    seconds(2);
+    CHECK_EQ(utc_clock_get(&u), UTC_GPS);
+    CHECK_EQ(u.unix_s, truth());
+    offset_q = 0;
+    net_unix = pc_unix = 0;
+}
+
 int main(void)
 {
     test_first();
@@ -560,6 +627,7 @@ int main(void)
     test_set_rule();
     test_console();
     test_pc();
+    test_net();
     CHECK_EQ(writes, 0);                /* nothing was ever written to the chip */
     CHECK_EQ(asked, 0x78 - 0x08 - 2);   /* the bus scanned, once however often it did not answer */
     return check_done("test_utc_clock");

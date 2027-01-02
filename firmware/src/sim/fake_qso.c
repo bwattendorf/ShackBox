@@ -6,6 +6,8 @@
  * their own files are the real ones; only the unified logbook is faked. */
 #include "qso_log.h"
 #include "qso_ntp.h"
+#include "ontime.h"
+#include "lib.h"
 
 static uint32_t fake_id;
 
@@ -106,13 +108,48 @@ void qso_log_status(struct qso_log_status *s)
     }
 }
 
+/* NTP Function (app/qso_ntp.h): no network here. What a server answers, or how
+ * a question ended, is the script's "ntp"; ON and the server are kept in RAM,
+ * and the time in the real rtos/ontime.c */
+static struct qso_ntp_status fake_ntp;
+
 uint32_t qso_net_time(uint32_t now_ms)
 {
+    uint32_t u, age;
+
     (void)now_ms;
-    return 0;                           /* no network time in the simulator */
+    return ontime_net(&u, &age) ? u : 0;
 }
 
 void qso_ntp_poll(void) {}
+
+void fake_ntp_why(int why) { fake_ntp.why = why; }
+
+const char *qso_ntp_listed(int i)
+{
+    static const char *const names[] = { "time.nist.gov", "time.cloudflare.com", "ntp.se", "ntp.nict.jp" };
+
+    return i >= 0 && i < 4 ? names[i] : 0;
+}
+
+int qso_ntp_set(int on, const char *server)
+{
+    fake_ntp.on = on;
+    if (server)
+        format(fake_ntp.server, sizeof fake_ntp.server, "%s", server);
+    if (!on || server)
+        ontime_net_clear();
+    return 0;
+}
+
+void qso_ntp_status(struct qso_ntp_status *s)
+{
+    uint32_t u;
+
+    *s = fake_ntp;
+    s->have = s->on && ontime_net(&u, &s->age_s);
+    s->slots = s->have && ontime_net_slots();
+}
 
 /* More logbook FFI (crates/logbook, not linked by the simulator). AWARDS's
  * engine (awards_work.c) uses these for the cross-file "count once"

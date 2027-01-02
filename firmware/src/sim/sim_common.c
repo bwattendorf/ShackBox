@@ -21,6 +21,8 @@ int sim_hs_look(const char *what);      /* fake_hotspot.c */
 #include "app_tiles.h"
 #include "menu_nav.h"
 #include "ontime.h"
+
+void fake_ntp_why(int why);             /* fake_qso.c */
 #include "radio.h"
 #include "remote.h"
 #include "sd_paths.h"
@@ -298,6 +300,20 @@ int sim_common(int argc, char **argv)
     if (same_text(argv[0], "time")) {
         if (ontime_cmd(argc - 1, argv + 1) == CMD_USAGE)
             goto usage;
+        return 0;
+    }
+    /* ntp 2026-12-16 14:46:55.000 20: a server's answer, right to 20 ms;
+     * ntp why 3: how the last question ended (app/qso_ntp.h) */
+    if (same_text(argv[0], "ntp") && argc == 3 && same_text(argv[1], "why")) {
+        fake_ntp_why(atoi(argv[2]));
+        return 0;
+    }
+    if (same_text(argv[0], "ntp") && argc == 4) {
+        int64_t t;
+
+        if (ontime_parse(argv[1], argv[2], &t))
+            goto usage;
+        ontime_net_give(t, (uint32_t)atoi(argv[3]), (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS));
         return 0;
     }
     if (same_text(argv[0], "clockchip") && (argc == 2 || argc == 3)) {  /* clockchip ok [SECONDS from UTC]; lost; gone */

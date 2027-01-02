@@ -1,8 +1,10 @@
 /* UTC for what must be on time: see ontime.h */
+#define LOG_TAG "clock"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "gps.h"
 #include "lib.h"
+#include "log.h"
 #include "ontime.h"
 #include "remote.h"
 
@@ -134,10 +136,63 @@ int ontime_pc_now(struct ontime_pc *p, uint32_t limit_ms, uint32_t now_ms, int64
     return 1;
 }
 
-enum ontime_src ontime_rule(const struct ontime_gps *g, struct ontime_pc *p, uint32_t now_ms, struct ontime *o)
+int ontime_net_good(struct ontime_pc *n, uint32_t now_ms)
+{
+    uint32_t age;
+    int64_t u;
+
+    return n->err_ms <= ONTIME_SLOT_ERR_MS && ontime_pc_now(n, ONTIME_PC_MS, now_ms, &u, &age);
+}
+
+int ontime_net_put(struct ontime_pc *n, const struct ontime_pc *new, uint32_t now_ms)
+{
+    uint32_t age;
+    int64_t u;
+
+    if (ontime_pc_now(n, ONTIME_KEEP_MS, now_ms, &u, &age)) {
+        int was = ontime_net_good(n, now_ms), is = new->err_ms <= ONTIME_SLOT_ERR_MS;
+
+        if (was != is ? was : new->err_ms > n->err_ms + ONTIME_DRIFT_MS(age))
+            return ONTIME_KEPT;
+    }
+    *n = *new;
+    return ONTIME_OK;
+}
+
+int ontime_apart_of(struct ontime_pc *n, struct ontime_pc *p, uint32_t now_ms, int32_t *ms)
+{
+    uint32_t na, pa;
+    int64_t nu, pu, d, most;
+
+    if (!ontime_pc_now(n, ONTIME_KEEP_MS, now_ms, &nu, &na) || !ontime_pc_now(p, ONTIME_KEEP_MS, now_ms, &pu, &pa))
+        return 0;
+    d = nu - pu;
+    most = (int64_t)n->err_ms + p->err_ms + ONTIME_DRIFT_MS(na) + ONTIME_DRIFT_MS(pa);
+    if (d <= most && d >= -most)
+        return 0;
+    *ms = d > 2000000000 ? 2000000000 : d < -2000000000 ? -2000000000 : (int32_t)d;
+    return 1;
+}
+
+/* @p's time at @now_ms, fresh for the slots, into @o: 1 */
+static int from_kept(struct ontime_pc *p, uint32_t now_ms, struct ontime *o)
+{
+    uint32_t age;
+    int64_t u;
+
+    if (!ontime_pc_now(p, ONTIME_PC_MS, now_ms, &u, &age))
+        return 0;
+    o->unix_ms = u;
+    o->day_ms = (int32_t)(u % DAY_MS);
+    o->age_s = age / 1000;
+    o->err_ms = p->err_ms + ONTIME_DRIFT_MS(age);
+    return 1;
+}
+
+enum ontime_src ontime_rule(const struct ontime_gps *g, struct ontime_pc *n, struct ontime_pc *p, uint32_t now_ms,
+                            struct ontime *o)
 {
     uint32_t age = now_ms - g->at_ms;
-    int64_t pc;
 
     memset(o, 0, sizeof *o);
     o->day_ms = -1;
@@ -151,20 +206,17 @@ enum ontime_src ontime_rule(const struct ontime_gps *g, struct ontime_pc *p, uin
             o->unix_ms = ((int64_t)days * 86400 + s) * 1000 + age;
         return o->src = ONTIME_GPS;
     }
-    if (ontime_pc_now(p, ONTIME_PC_MS, now_ms, &pc, &age)) {
-        o->unix_ms = pc;
-        o->day_ms = (int32_t)(pc % DAY_MS);
-        o->age_s = age / 1000;
-        o->err_ms = p->err_ms + ONTIME_DRIFT_MS(age);
+    if (ontime_net_good(n, now_ms) && from_kept(n, now_ms, o))
+        return o->src = ONTIME_NET;
+    if (from_kept(p, now_ms, o))
         return o->src = ONTIME_PC;
-    }
     o->pc_old = p->have;                /* given and still kept: too old for a slot */
     return o->src = ONTIME_NONE;
 }
 
 /* ------------------------------------------------------------- the radio */
 
-static struct ontime_pc pc;             /* under a critical section */
+static struct ontime_pc pc, net;        /* the PC's, the network's: under a critical section */
 
 static uint32_t now_ms(void)
 {
@@ -183,8 +235,8 @@ static void gps_copy(struct ontime_gps *g)
     } while (g->at_ms != v->rmc_ms);
 }
 
-/* the rule now, and (@p not 0) the PC's time as it is kept */
-static void rule_now(struct ontime *o, struct ontime_pc *p, uint32_t *at)
+/* the rule now, and (@p not 0) the PC's and the network's time as they are kept */
+static void rule_now(struct ontime *o, struct ontime_pc *p, struct ontime_pc *n, uint32_t *at)
 {
     struct ontime_gps g;
     uint32_t now;
@@ -192,9 +244,9 @@ static void rule_now(struct ontime *o, struct ontime_pc *p, uint32_t *at)
     gps_copy(&g);
     now = now_ms();                     /* after the copy: never earlier than its RMC */
     taskENTER_CRITICAL();
-    ontime_rule(&g, &pc, now, o);
+    ontime_rule(&g, &net, &pc, now, o);
     if (p)
-        *p = pc;
+        *p = pc, *n = net;
     taskEXIT_CRITICAL();
     if (at)
         *at = now;
@@ -202,7 +254,7 @@ static void rule_now(struct ontime *o, struct ontime_pc *p, uint32_t *at)
 
 enum ontime_src ontime_get(struct ontime *o)
 {
-    rule_now(o, 0, 0);
+    rule_now(o, 0, 0, 0);
     return o->src;
 }
 
@@ -228,14 +280,15 @@ uint32_t ontime_unix(void)
     return ontime_get(&o) ? (uint32_t)(o.unix_ms / 1000) : 0;
 }
 
-int ontime_pc(uint32_t *unix_s, uint32_t *age_s)
+/* @p, the PC's or the network's, @limit_ms old at most, in seconds */
+static int kept(struct ontime_pc *p, uint32_t limit_ms, uint32_t *unix_s, uint32_t *age_s)
 {
     uint32_t now = now_ms(), age;
     int64_t u;
     int r;
 
     taskENTER_CRITICAL();
-    r = ontime_pc_now(&pc, ONTIME_KEEP_MS, now, &u, &age);
+    r = ontime_pc_now(p, limit_ms, now, &u, &age);
     taskEXIT_CRITICAL();
     if (!r)
         return 0;
@@ -244,10 +297,83 @@ int ontime_pc(uint32_t *unix_s, uint32_t *age_s)
     return 1;
 }
 
+int ontime_pc(uint32_t *unix_s, uint32_t *age_s)
+{
+    return kept(&pc, ONTIME_KEEP_MS, unix_s, age_s);
+}
+
+int ontime_net(uint32_t *unix_s, uint32_t *age_s)
+{
+    return kept(&net, ONTIME_NET_MS, unix_s, age_s);
+}
+
+enum ontime_src ontime_clock(uint32_t *unix_s, uint32_t *age_s)
+{
+    uint32_t u, a;
+
+    if (ontime_net(unix_s, age_s))
+        return ONTIME_NET;              /* fresh: before the PC's, however young that is */
+    if (!kept(&net, ONTIME_KEEP_MS, unix_s, age_s))
+        return ontime_pc(unix_s, age_s) ? ONTIME_PC : ONTIME_NONE;
+    if (!ontime_pc(&u, &a) || a >= *age_s)
+        return ONTIME_NET;
+    *unix_s = u;
+    *age_s = a;
+    return ONTIME_PC;
+}
+
+int ontime_net_slots(void)
+{
+    uint32_t now = now_ms();
+    int r;
+
+    taskENTER_CRITICAL();
+    r = ontime_net_good(&net, now);
+    taskEXIT_CRITICAL();
+    return r;
+}
+
+int ontime_apart(int32_t *ms)
+{
+    uint32_t now = now_ms();
+    int r;
+
+    taskENTER_CRITICAL();
+    r = ontime_apart_of(&net, &pc, now, ms);
+    taskEXIT_CRITICAL();
+    return r;
+}
+
+void ontime_net_clear(void)
+{
+    taskENTER_CRITICAL();
+    memset(&net, 0, sizeof net);
+    taskEXIT_CRITICAL();
+}
+
 int ontime_pc_peek(struct ontime_pc *p)
 {
     *p = pc;
     return pc.have;
+}
+
+int ontime_net_peek(struct ontime_pc *n)
+{
+    *n = net;
+    return net.have;
+}
+
+int ontime_net_arrived(const struct ontime_pc *n)
+{
+    int r = 0;
+
+    taskENTER_CRITICAL();
+    if (!net.have) {
+        net = *n;
+        r = 1;
+    }
+    taskEXIT_CRITICAL();
+    return r;
 }
 
 int ontime_pc_put(const struct ontime_pc *p)
@@ -265,17 +391,29 @@ int ontime_pc_put(const struct ontime_pc *p)
 
 void ontime_poll(void)
 {
+    static uint8_t said;
     uint32_t now = now_ms(), age;
+    int32_t d;
     int64_t u;
 
-    if (!pc.have && !pc.held)           /* nearly always: nothing to grow old */
+    if (!pc.have && !pc.held && !net.have) {    /* nearly always: nothing to grow old */
+        said = 0;
         return;
+    }
     taskENTER_CRITICAL();
     ontime_pc_now(&pc, 0, now, &u, &age);
+    ontime_pc_now(&net, 0, now, &u, &age);
     taskEXIT_CRITICAL();
+    if (!ontime_apart(&d)) {
+        said = 0;
+    } else if (!said) {                 /* once, until they agree again or one is gone */
+        said = 1;
+        LOGW("the network's time is %s%u ms from the PC's, more than both can be off: one is wrong (the network's goes first)",
+             d < 0 ? "-" : "+", (unsigned)(d < 0 ? -d : d));
+    }
 }
 
-/* No PC's time from before this firmware was built is taken (a day less):
+/* No PC's or network's time from before this firmware was built is taken (a day less):
  * its __DATE__, "Jan  1 2027" (as the clock chip's own rule does) */
 static int64_t oldest_ms(void)
 {
@@ -294,6 +432,22 @@ static int64_t oldest_ms(void)
 #endif
 }
 
+int ontime_net_give(int64_t unix_ms, uint32_t err_ms, uint32_t at_ms)
+{
+    struct ontime_pc n = { .have = 1, .err_ms = (uint16_t)(err_ms > 60000 ? 60000 : err_ms), .at_ms = at_ms,
+                           .unix_ms = unix_ms };
+    int64_t oldest = oldest_ms();
+    uint32_t now = now_ms();
+    int r;
+
+    if (unix_ms < oldest || unix_ms > oldest + (int64_t)ONTIME_AHEAD_S * 1000)
+        return ONTIME_EARLY;
+    taskENTER_CRITICAL();
+    r = ontime_net_put(&net, &n, now);
+    taskEXIT_CRITICAL();
+    return r;
+}
+
 /* ----------------------------------------------------------- the console */
 
 static void say_utc(int64_t unix_ms)
@@ -304,14 +458,24 @@ static void say_utc(int64_t unix_ms)
     say("%04d-%02d-%02d %02d:%02d:%02d.%03d UTC", c.year, c.month, c.day, c.hh, c.mm, c.ss, c.ms);
 }
 
-/* "time": what the slots run on now, and the PC's beside the GPS's */
+/* @p's time at @now beside the GPS's @gps_ms */
+static void beside(const char *whose, const struct ontime_pc *p, uint32_t now, int64_t gps_ms)
+{
+    int64_t d = p->unix_ms + (now - p->at_ms) - gps_ms;
+
+    say("  the %s's, %u min old: %s%u ms from the GPS's\n", whose, (unsigned)((now - p->at_ms) / 60000),
+        d < 0 ? "-" : "+", (unsigned)(d < 0 ? -d : d));
+}
+
+/* "time": what the slots run on now, the PC's and the network's beside the GPS's */
 static void report(void)
 {
-    struct ontime_pc p;
+    struct ontime_pc p, n;
+    int32_t apart;
     struct ontime o;
     uint32_t now;
 
-    rule_now(&o, &p, &now);
+    rule_now(&o, &p, &n, &now);
     say("time: ");
     if (o.src == ONTIME_NONE)
         say("none");
@@ -322,6 +486,8 @@ static void report(void)
             (int)(o.day_ms / 1000 % 60), (int)(o.day_ms % 1000));
     if (o.src == ONTIME_GPS)
         say(", from the GPS\n");
+    else if (o.src == ONTIME_NET)
+        say(", from the network, %u min old, within %u ms\n", (unsigned)(o.age_s / 60), (unsigned)o.err_ms);
     else if (o.src == ONTIME_PC)
         say(", from the PC, %u min old, within %u ms\n", (unsigned)(o.age_s / 60), (unsigned)o.err_ms);
     else if (o.pc_old)
@@ -329,13 +495,16 @@ static void report(void)
             (unsigned)((now - p.at_ms) / 60000), (unsigned)(ONTIME_PC_MS / 60000));
     else
         say(": no GPS time, and no PC's (tools/ic705_update.py --time, over the USB cable)\n");
-    if (o.src == ONTIME_GPS && o.unix_ms && p.have) {
-        /* both: how far the tick took the PC's from the GPS's */
-        int64_t d = p.unix_ms + (now - p.at_ms) - o.unix_ms;
-
-        say("  the PC's, %u min old: %s%u ms from the GPS's\n", (unsigned)((now - p.at_ms) / 60000),
-            d < 0 ? "-" : "+", (unsigned)(d < 0 ? -d : d));
-    }
+    if (o.src == ONTIME_GPS && o.unix_ms && p.have)     /* both: how far the tick took the PC's from the GPS's */
+        beside("PC", &p, now, o.unix_ms);
+    if (o.src == ONTIME_GPS && o.unix_ms && n.have)
+        beside("network", &n, now, o.unix_ms);
+    if (n.have && o.src != ONTIME_GPS && o.src != ONTIME_NET)
+        say("  the network's, %u min old, within %u ms: not for the slots, the clocks and the logbook only\n",
+            (unsigned)((now - n.at_ms) / 60000), (unsigned)(n.err_ms + ONTIME_DRIFT_MS(now - n.at_ms)));
+    if (ontime_apart(&apart))
+        say("  the network's is %s%u ms from the PC's: one of them is wrong\n", apart < 0 ? "-" : "+",
+            (unsigned)(apart < 0 ? -apart : apart));
 }
 
 int ontime_cmd(int argc, char **argv)

@@ -132,6 +132,7 @@
 #include "duplex.h"
 #include "dup_ui.h"
 #include "lookup_ui.h"
+#include "ntp_ui.h"
 
 #define TOP      23                     /* under the status bar */
 #define BAR_H    22                     /* the title bar */
@@ -3932,6 +3933,8 @@ static void list_open(int i)
         return;
     }
     if (pg.at == P_TIME) {
+        if (ntp_ui_is_open())
+            return;                     /* over the list: the dial's push is not for a row under it */
         if (i == T_MODE) {              /* UTC Offset Mode: Manual <-> Auto (GPS), in place */
             tz_clock_set_auto(!tz_clock_auto());
             pg.edit = 0;
@@ -3942,9 +3945,10 @@ static void list_open(int i)
         } else if (i == T_ZONE) {
             menu_ui_note(tz_clock_auto() ? tr(STR_MENU_FROM_THE_GPS_POSITION)
                                          : tr(STR_MENU_TIME_ZONE_WITH_AUTO));
-        } else if (i == T_NTP)
-            menu_ui_note(tr(STR_MENU_NTP_FUNCTION_NOT_YET));
-        else                            /* the clock's rows: read only */
+        } else if (i == T_NTP) {        /* its panel over the list (ntp_ui.h) */
+            pg.edit = 0;
+            ntp_ui_open(pg.root, BAR_H);
+        } else                          /* the clock's rows: read only */
             menu_ui_note(tr(STR_MENU_FROM_THE_GPS_NOTHING));
         return;
     }
@@ -4124,7 +4128,7 @@ static int time_row(int i, const char **name, char *t, int size)
     case T_UTC:    utc_clock_utc(t, size); return 0;
     case T_LOCAL:  utc_clock_local(t, size); return 0;
     case T_SYNC:   utc_clock_sync(t, size); return 0;
-    default:       lv_snprintf(t, size, tr(STR_MENU_NOT_YET_2)); return 1;     /* NTP: Wi-Fi has none yet */
+    default:       ntp_ui_value(t, size); return 0;
     }
 }
 
@@ -4447,6 +4451,8 @@ int menu_ui_input(const struct input_event *e)
     case KEY_EXIT:
         if (IS_EDIT(pg.at) && pg.edit)
             pg.edit = 0;
+        else if (pg.at == P_TIME && ntp_ui_back())
+            ;                           /* NTP Function's panel first */
         else if (pg.ed)
             ed_back();                  /* MENU's EDIT: a step back, then done */
         else if (pg.at == P_FUNC && (dup_ui_back() || lookup_ui_back()))
@@ -4708,6 +4714,8 @@ void menu_ui_update(int dv)
             dup_ui_closed();
             lookup_ui_closed();
         }
+        if (pg.at == P_TIME)
+            ntp_ui_closed();
         if (pg.at == P_DISP)
             display_ui_closed();
         if (pg.at == P_SD)

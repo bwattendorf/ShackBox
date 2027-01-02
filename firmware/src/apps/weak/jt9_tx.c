@@ -267,7 +267,7 @@ const char *jt9_tx_why_text(int why)
     static const char *const own[JT9_TX_WHY_END - JT9_TX_BAD_TEXT] = {
         [JT9_TX_BAD_TEXT - JT9_TX_BAD_TEXT] = "JT9 cannot carry this text",
         [JT9_TX_OFFSET - JT9_TX_BAD_TEXT] = "the signal must be inside 1000..2700 Hz",
-        [JT9_TX_NO_TIME - JT9_TX_BAD_TEXT] = "no UTC: needs the GPS or a PC's time",
+        [JT9_TX_NO_TIME - JT9_TX_BAD_TEXT] = "no UTC: needs the GPS, NTP or a PC's time",
         [JT9_TX_NO_CALL - JT9_TX_BAD_TEXT] = "set your call first (SET > My Station)",
         [JT9_TX_NOT_630M - JT9_TX_BAD_TEXT] = "not on 630 m: receive only there",
         [JT9_TX_MOVED - JT9_TX_BAD_TEXT] = "stopped: the dial or the mode changed",

@@ -166,7 +166,7 @@ int main(void)
 {
     static const int clocks[] = { RX_T_GPS, RX_T_HELD, RX_T_PC, RX_T_PC_OLD, RX_T_SHACKBOX };
     static const char *const whys[] = {
-        "JT9 cannot carry this text", "the signal must be inside 1000..2700 Hz", "no UTC: needs the GPS or a PC's time",
+        "JT9 cannot carry this text", "the signal must be inside 1000..2700 Hz", "no UTC: needs the GPS, NTP or a PC's time",
         "set your call first (SET > My Station)", "not on 630 m: receive only there",
         "stopped: the dial or the mode changed", "stopped by the PTT",
     };

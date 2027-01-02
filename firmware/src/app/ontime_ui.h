@@ -6,16 +6,23 @@
 
 #include "lang.h"
 #include "lib.h"
+#include "ntp_text.h"
 #include "ontime.h"
 
-/* the PC's time is in use: 1, and into @t "PC time, 12 min old" (@brief:
- * "PC 12 min", where there is little room); else 0 and "" */
+/* the network's or the PC's time is in use: 1, and into @t "Network time, 12
+ * min old" or "PC time, 12 min old" (@brief: "NET 12 min", "PC 12 min", where
+ * there is little room); else 0 and "" */
 static inline int ontime_pc_words(char *t, int size, int brief)
 {
     struct ontime o;
 
     t[0] = 0;
-    if (ontime_get(&o) != ONTIME_PC)
+    ontime_get(&o);
+    if (o.src == ONTIME_NET) {
+        ntp_words(t, size, brief, (unsigned)(o.age_s / 60));
+        return 1;
+    }
+    if (o.src != ONTIME_PC)
         return 0;
     format(t, size, brief ? tr(STR_MENU_CLOCK_PC_SHORT) : tr(STR_MENU_CLOCK_PC), (unsigned)(o.age_s / 60));
     return 1;

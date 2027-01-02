@@ -40,7 +40,7 @@
 #define RAM_USB_NOTE 0x209C0180UL       /* drivers/usb.c usb_pass_on: from one program to the next */
 #define RAM_HANDOVER 0x209C0200UL       /* lib/handover.h: kept from program to program */
 #define RAM_WIFI_NOTE 0x209C0300UL      /* wifi/nwp_note.h: from one program to the next */
-#define RAM_TIME_NOTE 0x209C0380UL      /* rtos/ontime_pass.c: a PC's time, from one program to the next */
+#define RAM_TIME_NOTE 0x209C0380UL      /* rtos/ontime_pass.c: the network's and a PC's time, from one program to the next */
 #define RAM_LAUNCH  0x209E8000UL        /* lib/launch.h: kept from program to program */
 #define RAM_LAUNCH_SIZE 4096u
 #define RAM_LOG     0x209C8000UL        /* a 64-byte header, then LOG_SIZE bytes */

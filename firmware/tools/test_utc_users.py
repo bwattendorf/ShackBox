@@ -40,7 +40,7 @@ ALLOWED = {
 
 # must not take it: (file, what it asks instead)
 GPS_ONLY = [
-    ("rtos/ontime.c", r"\bstruct gps_state \*v = &gps;"),           # the one rule: the GPS, else a fresh PC's, never the chip
+    ("rtos/ontime.c", r"\bstruct gps_state \*v = &gps;"),           # the one rule: the GPS, else the network's or a PC's, never the chip
     ("app/ft8_rx.c", r"\bontime_day_ms\("),
     ("app/ft8_tx.c", r"\bft8_rx_utc_ms\("),
     ("app/wspr_tx.c", r"\bft8_rx_utc_ms\("),

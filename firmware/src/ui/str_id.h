@@ -309,7 +309,7 @@ enum str_id {
     STR_MENU_AUTO_GPS_FROM_THE,
     STR_MENU_FROM_THE_GPS_POSITION,
     STR_MENU_TIME_ZONE_WITH_AUTO,
-    STR_MENU_NTP_FUNCTION_NOT_YET,
+    STR_NTP_TEXTS,
     STR_MENU_FROM_THE_GPS_NOTHING,
     STR_MENU_QUICK_NOT_YET_IN,
     STR_MENU_QUICK_MENU,
@@ -4730,7 +4730,7 @@ enum str_id {
 #define STR_MENU_AUTO_GPS_FROM_THE_EN "Auto (GPS): from the time zone.\nUTC Offset Mode: Manual to set it"
 #define STR_MENU_FROM_THE_GPS_POSITION_EN "From the GPS position; coarse\nnear borders: Manual if wrong"
 #define STR_MENU_TIME_ZONE_WITH_AUTO_EN "Time Zone: with Auto (GPS) only"
-#define STR_MENU_NTP_FUNCTION_NOT_YET_EN "NTP Function: not yet"
+#define STR_NTP_TEXTS_EN "Network time, %u min old\nNET %u min\nChoose a server\nType a name\nOFF: nothing is asked\nNot asked yet\nWi-Fi is not connected\nServer name not found\nNo answer from the server\nServer refuses: take another\nUnusable answer\nFor clock and log, not for FT8\n%s from the PC's time"
 #define STR_MENU_FROM_THE_GPS_NOTHING_EN "From the GPS:\nnothing to set here"
 #define STR_MENU_QUICK_NOT_YET_IN_EN "QUICK: not yet in this mode"
 #define STR_MENU_QUICK_MENU_EN "QUICK MENU"
@@ -9145,7 +9145,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_AUTO_GPS_FROM_THE",
     "MENU_FROM_THE_GPS_POSITION",
     "MENU_TIME_ZONE_WITH_AUTO",
-    "MENU_NTP_FUNCTION_NOT_YET",
+    "NTP_TEXTS",
     "MENU_FROM_THE_GPS_NOTHING",
     "MENU_QUICK_NOT_YET_IN",
     "MENU_QUICK_MENU",

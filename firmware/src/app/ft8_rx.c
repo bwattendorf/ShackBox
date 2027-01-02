@@ -123,7 +123,7 @@ static uint32_t now_ms(void)
 
 int32_t ft8_rx_utc_ms(void)
 {
-    return ontime_day_ms();             /* the GPS's; without it a PC's given over USB, while fresh */
+    return ontime_day_ms();             /* the GPS's; without it the network's or a PC's, while good for a slot */
 }
 
 /* what the task runs now: 1 on, the mode into *@run_mode (FT8_M_*); off 0.

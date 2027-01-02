@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """What must be on time asks one rule (src/rtos/ontime.h): the GPS's time,
-else a PC's time given over the USB cable while it is fresh, else none.
+else the network's while it is fresh and right enough, else a PC's given over
+the USB cable while it is fresh, else none.
 The rule itself is tests/test_ontime.c's; this reads the sources of those
 who use it and checks, for each:
 
 - its time function is the rule's, with no reading of the GPS of its own;
 - no file of its family reads the GPS's clock, the clock chip's time or
   the GPS's earlier time (utc_clock.h), or the logbook's rule, for a slot;
-- its page says when the time is the PC's, and when the PC's is too old.
+- its page says when the time is the network's or the PC's, and when the PC's
+  is too old.
 
 And for all of them: the transmit guard and the transmit engine read no
 clock at all, so a wrong time can choose a wrong moment but never a
@@ -80,17 +82,17 @@ USERS = [
     # JS8.BIN, a card app: its page has its texts in the file (sim/js8_fit.c draws them)
     ("JS8", "apps/js8/js8_app.c", "int32_t js8_utc_ms(void)", "ontime_day_ms()",
      ["app/js8_*.c", "apps/js8/*.c"], {},
-     [("app/js8_ui.c", ["ontime_get(", "ONTIME_PC", "pc_old"])]),
+     [("app/js8_ui.c", ["ontime_get(", "ONTIME_PC", "ONTIME_NET", "pc_old"])]),
     # JT9.BIN's minutes to send in, as JS8's (what it receives may run on the hand-over's time, rx_clock.h)
     ("JT9", "apps/weak/jt9_tx.c", "static int32_t utc_now(void)", "ontime_day_ms()",
      ["apps/weak/*.c"], {},
-     [("apps/weak/weak_app.c", ["ontime_get(", "ONTIME_PC", "RX_T_PC_OLD"])]),
+     [("apps/weak/weak_app.c", ["ontime_get(", "ONTIME_PC", "ONTIME_NET", "RX_T_PC_OLD"])]),
     ("the satellites", "apps/sat/sat_trk.c", "static int64_t utc_now(void)", "ontime_unix_ms()",
      ["apps/sat/*.c"], {},
      [("apps/sat/sat_ui.c", ["ontime_pc_words(", "ontime_old_words("])]),
     ("POTA", "app/pota_ui.c", "static int utc_now(uint32_t *date, uint32_t *time, unsigned *pc_min)", "ontime_get(",
      ["app/pota*.c"], {},
-     [("app/pota_ui.c", ["ONTIME_PC", "STR_MENU_CLOCK_PC_SHORT", "ontime_old_words("])]),
+     [("app/pota_ui.c", ["ONTIME_PC", "STR_MENU_CLOCK_PC_SHORT", "ONTIME_NET", "ntp_words(", "ontime_old_words("])]),
 ]
 
 
@@ -127,6 +129,26 @@ def words():
         ok("\n%s=%s\n" % (key, text) in en, "the text %s is \"%s\"" % (key, text))
         ok("STR_" + key + ")" in h, "app/ontime_ui.h uses %s" % key)
     ok("ontime_get(" in h and "ONTIME_PC" in h and "pc_old" in h, "app/ontime_ui.h asks the rule")
+    ok("ONTIME_NET" in h and "ntp_words(" in h, "app/ontime_ui.h says the network's")
+    ok("\nNTP_TEXTS=Network time, %u min old\\nNET %u min\\n" in en, "the network's words")
+
+
+def network():
+    """the network's time: who gives it, who may not, and what it must not touch"""
+    givers = set()
+    for top in ("app", "apps", "drivers", "modes", "remote", "rtos", "ui", "wifi", "lib", "dsp"):
+        for f in glob.glob(os.path.join(SRC, top, "**", "*.c"), recursive=True):
+            if re.search(r"\bontime_net_(give|clear)\s*\(", code(read(os.path.relpath(f, SRC)) or "")):
+                givers.add(os.path.relpath(f, SRC).replace(os.sep, "/"))
+    ok(givers == {"rtos/ontime.c", "app/qso_ntp.c"}, "only app/qso_ntp.c gives the network's time (%s)" % sorted(givers))
+    for path in ("app/qso_ntp.c", "wifi/udp_ntp.c", "app/ntp_ui.c"):
+        text = code(read(path) or "x tx_guard")
+        ok(not re.search(r"tx_guard|gen_tx|radio_tx|radio_set|\bptt", text), "%s keys and tunes nothing" % path)
+    ui = code(read("app/ntp_ui.c") or "")
+    ok("ui_entry_web_enter_ok" not in ui, "a server's name is not entered from the web page")
+    for top in ("remote", "wifi"):
+        for f in glob.glob(os.path.join(SRC, top, "*.c")):
+            ok("qso_ntp_set" not in code(read(os.path.relpath(f, SRC)) or ""), "%s does not set NTP" % os.path.basename(f))
 
 
 def guard():
@@ -159,6 +181,7 @@ def main():
     users()
     passed_on()
     words()
+    network()
     guard()
     print("test_ontime_users: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

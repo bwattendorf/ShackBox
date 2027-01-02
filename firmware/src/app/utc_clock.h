@@ -2,6 +2,12 @@
  * the pages and the logbook (utc_clock.c). The best there is, in order:
  *
  *   UTC_GPS       the GPS's, current (timeset_ok)
+ *   UTC_NET       the network's (app/qso_ntp.h: SET > Time Set > NTP
+ *                 Function, OFF until the owner turns it on and chooses a
+ *                 server), carried on by the tick; it gives way to UTC_HELD
+ *                 when that is the younger of the two. After 6 hours without a
+ *                 new answer it gives way to a younger one of the PC's too; 12
+ *                 hours at most
  *   UTC_PC        the PC's, given over the USB cable (rtos/ontime.h, the
  *                 console's "time"), carried on by the tick, 12 hours at
  *                 most; it gives way to UTC_HELD when that is the
@@ -27,12 +33,13 @@
  *
  * NOT FOR what must be on time: transmitting in slots (FT8, WSPR, JS8:
  * ft8_rx_utc_ms, js8_utc_ms), the satellites' passes, POTA's day. Those ask
- * the one rule of rtos/ontime.h (the GPS's time, else a PC's given over the
- * USB cable while it is fresh, else none), never the chip's time or the
+ * the one rule of rtos/ontime.h (the GPS's time, else the network's or a PC's
+ * given over the USB cable while it is fresh and right enough, else none), never the chip's time or the
  * GPS's earlier one. NOT FOR the online update's certificate and version
  * dates (upd_run.c), reports sent to others, or a time put on the air
  * either: those ask the GPS alone (timeset_ok, timeset_unix,
- * gps_utc_minutes), which this leaves as they were. A new caller chooses.
+ * gps_utc_minutes), which this leaves as they were. The network's time is
+ * not authenticated: one more reason for them. A new caller chooses.
  *
  * No task may read the chip but the gui task (utc_clock_poll); everything
  * else here is safe from any task. */
@@ -50,23 +57,23 @@
 #define UTC_CLOCK_SET_CHIP 0
 #endif
 
-enum utc_src { UTC_NONE, UTC_CHIP_RAW, UTC_CHIP, UTC_HELD, UTC_PC, UTC_GPS };
+enum utc_src { UTC_NONE, UTC_CHIP_RAW, UTC_CHIP, UTC_HELD, UTC_PC, UTC_NET, UTC_GPS };
 
 struct utc_now {
     enum utc_src src;
     uint32_t unix_s;                    /* UTC; the chip's own time for UTC_CHIP_RAW; 0 none */
-    uint32_t age_s;                     /* UTC_HELD: since the GPS was last heard; UTC_PC: since the PC gave it */
+    uint32_t age_s;                     /* UTC_HELD: since the GPS was last heard; UTC_PC, UTC_NET: since it was given */
 };
 
 /* any task: the best time now; its src */
 enum utc_src utc_clock_get(struct utc_now *o);
-/* any task: UTC as Unix seconds from the GPS, the PC, held, or the chip
+/* any task: UTC as Unix seconds from the GPS, the network, the PC, held, or the chip
  * with its difference known; 0 none */
 uint32_t utc_clock_unix(void);
 
 /* as timeset_date(), _utc(), _local() and _sync(), of utc_clock_get(): "--"
- * with none. The local time (tz_clock.h's offset) from the chip or the PC
- * is "--" until the offset is known (Auto waits for a fix) */
+ * with none. The local time (tz_clock.h's offset) from the chip, the PC or
+ * the network is "--" until the offset is known (Auto waits for a fix) */
 void utc_clock_date(char *out, int size);
 void utc_clock_utc(char *out, int size);
 void utc_clock_local(char *out, int size);
@@ -120,6 +127,8 @@ enum utc_src utc_rule_now(struct utc_rule *r, uint32_t gps, const struct utc_off
  * (0: none), @pc_age_s old. Taken unless the GPS is current, or its
  * earlier time is no older than the PC's */
 enum utc_src utc_rule_pc(struct utc_now *o, uint32_t pc, uint32_t pc_age_s);
+/* the same with the network's */
+enum utc_src utc_rule_net(struct utc_now *o, uint32_t net, uint32_t net_age_s);
 /* once a second: @gps as above, 0 also without a fix */
 void utc_rule_steady(struct utc_rule *r, uint32_t gps, uint32_t now_ms);
 int utc_rule_due(const struct utc_rule *r, uint32_t now_ms);    /* 1: read the chip now */

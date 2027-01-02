@@ -101,22 +101,26 @@ static int pc_old(void)
 /* The status line @t of slots running, with @lead before it ("Listening:
  * 12 slots"). The slots on the PC's time and not the GPS's: that first
  * instead, with its age: "PC time, 12 min old: 12 slots", or "PC 12 min:
- * ..." where the line would be too long for the screen */
+ * ..." where the line would be too long for the screen; the network's the
+ * same ("Network time", "NET") */
 static void whose_time(char *t, int size, const char *lead)
 {
     struct ontime pc;
     char rest[96];
     unsigned min;
+    int net;
 
     lv_snprintf(rest, sizeof rest, "%s", t);
-    if (ontime_get(&pc) != ONTIME_PC) {
+    ontime_get(&pc);
+    net = pc.src == ONTIME_NET;
+    if (pc.src != ONTIME_PC && !net) {
         lv_snprintf(t, (size_t)size, "%s%s", lead, rest);
         return;
     }
     min = (unsigned)(pc.age_s / 60);
-    lv_snprintf(t, (size_t)size, "PC time, %u min old: %s", min, rest);
+    lv_snprintf(t, (size_t)size, "%s time, %u min old: %s", net ? "Network" : "PC", min, rest);
     if (lv_text_get_width(t, (uint32_t)strlen(t), &ui_font_semi_14, 0) > W - 20)
-        lv_snprintf(t, (size_t)size, "PC %u min: %s", min, rest);
+        lv_snprintf(t, (size_t)size, "%s %u min: %s", net ? "NET" : "PC", min, rest);
 }
 
 static const char *why_text(int why)

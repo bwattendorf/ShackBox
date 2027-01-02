@@ -1,0 +1,137 @@
+# The network's time (SET > Time Set > NTP Function, rtos/ontime.h): the page,
+# and what each page that runs on the slots says. There is no network here:
+# "ntp" gives a server's answer. tools/test_sim_net_time.py reads the texts.
+#
+#   src/build/sim/shackbox-sim -v -o OUT sim/scripts/net_time.txt
+radio 14074000 USB
+gps off
+wait 20000
+ui key MENU
+wait 300
+ui open Time Set
+wait 500
+ui dial MAIN 24
+wait 500
+echo == Time Set, NTP OFF
+texts
+shot net_time_1_row_off.png
+ui touch 200 240
+wait 300
+ui touch 200 240
+wait 800
+echo == NTP, OFF
+texts
+fit text
+shot net_time_2_off.png
+
+# ON, no server chosen
+ui touch 100 66
+wait 800
+echo == NTP, no server
+texts
+fit text
+# the second of the list
+ui touch 350 106
+wait 800
+echo == NTP, chosen
+texts
+fit text
+shot net_time_3_chosen.png
+ntp why 1
+wait 800
+echo == NTP, no Wi-Fi
+texts
+fit text
+ntp why 2
+wait 800
+echo == NTP, no name
+texts
+fit text
+ntp why 3
+wait 800
+echo == NTP, no answer
+texts
+fit text
+ntp why 4
+wait 800
+echo == NTP, refused
+texts
+fit text
+ntp why 5
+wait 800
+echo == NTP, bad answer
+texts
+fit text
+ntp why 0
+# an answer too slow for the slots
+ntp 2026-12-16 14:50:00.000 300
+wait 800
+echo == NTP, for the clocks
+time
+texts
+fit text
+# the PC's as well: the slots run on that one, 5 s off the network's
+time set 2026-12-16 14:50:05.000
+time use 20
+wait 800
+echo == NTP, apart
+time
+texts
+fit text
+shot net_time_4_apart.png
+# a good answer: the network's goes first
+ntp 2026-12-16 14:50:02.000 20
+wait 800
+echo == NTP, in use
+time
+texts
+fit text
+shot net_time_5_in_use.png
+ui key EXIT
+wait 500
+echo == Time Set, apart
+texts
+time clear
+wait 800
+echo == Time Set, NTP in use
+texts
+shot net_time_6_row.png
+ui main
+wait 300
+
+ui open FT8
+wait 40000
+echo == FT8
+texts
+fit
+shot net_time_7_ft8.png
+ui key EXIT
+wait 300
+ui open WSPR
+wait 2000
+echo == WSPR
+texts
+fit
+ui key EXIT
+wait 300
+ui open POTA
+wait 1500
+echo == POTA
+texts
+shot net_time_8_pota.png
+ui touch 365 125
+wait 800
+echo == POTA's field view
+texts
+ui touch 397 240
+wait 500
+ui key EXIT
+wait 300
+# the GPS back: its time, and nothing said of the network's
+gps on
+wait 5000
+ui open FT8
+wait 3000
+echo == FT8, the GPS's time
+time
+texts

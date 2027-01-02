@@ -9,9 +9,12 @@
  * - the GPS's time wins in the next program as in this one;
  * - none after a power-off, a damaged note, a stop on the way, for the other
  *   kind of program, or a second time; none where none was;
+ * - the network's time the same way, alone or beside the PC's; each start adds
+ *   2 ms to its error too: past the slots' limit it is the clocks' only;
  * - what was only held ("time set" without "use") does not go along. */
 #include "host.h"
 #include "../lib/log.c"
+#undef LOG_TAG
 #include "../rtos/ontime.c"
 #define ONTIME_NOTE_TEST
 #undef LOG_TAG
@@ -51,6 +54,7 @@ static void radio_on(void)
     host_ticks = 12345 + host_ticks % 977;
     log_init(1);
     memset(&pc, 0, sizeof pc);
+    memset(&net, 0, sizeof net);
     memset(&gps, 0, sizeof gps);
     host_rtos_ticks = 5000;
     truth = T0;
@@ -69,6 +73,7 @@ static int next(int to, uint32_t gap)
     pass(gap, 0);
     log_init(0);                        /* BOOT.BIN's, and the program's */
     memset(&pc, 0, sizeof pc);
+    memset(&net, 0, sizeof net);
     memset(&gps, 0, sizeof gps);
     host_rtos_ticks = 0;
     pass(700, 1);                       /* until its remote task runs */
@@ -215,6 +220,73 @@ static void test_many(void)
     CHECK(n > 20 && n < 60);
 }
 
+/* the network's, alone and with the PC's */
+static void test_net(void)
+{
+    struct ontime o;
+    uint32_t u, age;
+    int64_t d;
+    int n = 0;
+
+    radio_on();
+    CHECK_EQ(ontime_net_give(truth, 20, host_rtos_ticks), ONTIME_OK);
+    pass(20 * MIN, 1);
+    CHECK_EQ(next(ONTIME_TO_APP, 4200), 1);
+    CHECK(!pc.have);
+    CHECK_EQ(ontime_get(&o), ONTIME_NET);
+    d = o.unix_ms - truth;
+    CHECK(d <= 3 && d >= -3);
+    CHECK(o.age_s >= 20 * 60 + 4 && o.age_s <= 20 * 60 + 6);
+    CHECK(net.err_ms == 22);
+    pass(100 * MIN, 1);                 /* 2 hours from the answer, not from the app's start */
+    CHECK_EQ(ontime_get(&o), ONTIME_NONE);
+    CHECK_EQ(ontime_net(&u, &age), 1);  /* the clocks and the logbook: 6 */
+    CHECK_EQ(ontime_arrive(ONTIME_TO_APP), 0);          /* good once */
+
+    radio_on();                         /* both */
+    pc_gives(0);
+    CHECK_EQ(ontime_net_give(truth, 20, host_rtos_ticks), ONTIME_OK);
+    pass(MIN, 1);
+    CHECK_EQ(next(ONTIME_TO_APP, 4200), 1);
+    CHECK(pc.have && net.have);
+    CHECK_EQ(ontime_get(&o), ONTIME_NET);
+    memset(&net, 0, sizeof net);
+    right(5, MIN + 4900);
+
+    radio_on();                         /* one over 12 hours old, one not */
+    pc_gives(0);
+    pass(11 * H, 1);
+    CHECK_EQ(ontime_net_give(truth, 20, host_rtos_ticks), ONTIME_OK);
+    pass(H + MIN, 1);
+    CHECK_EQ(next(ONTIME_TO_SHACKBOX, 4200), 1);
+    CHECK(!pc.have && net.have);
+
+    radio_on();                         /* any byte of it wrong, the network's alone */
+    ontime_net_give(truth, 20, host_rtos_ticks);
+    ontime_pass_on(ONTIME_TO_APP);
+    {
+        struct ontime_note was = note_test;
+
+        for (unsigned i = 0; i < sizeof was - 8; i++) {
+            note_test = was;
+            ((uint8_t *)&note_test)[i] ^= 0x10;
+            memset(&net, 0, sizeof net);
+            CHECK_EQ(ontime_arrive(ONTIME_TO_APP), 0);
+            CHECK(!net.have);
+        }
+    }
+
+    radio_on();                         /* app after app */
+    CHECK_EQ(ontime_net_give(truth, ONTIME_SLOT_ERR_MS - 10, host_rtos_ticks), ONTIME_OK);
+    for (; n < 8; n++) {
+        CHECK_EQ(next(n & 1 ? ONTIME_TO_SHACKBOX : ONTIME_TO_APP, 3000), 1);
+        CHECK_EQ(ontime_get(&o), n < 5 ? ONTIME_NET : ONTIME_NONE);
+    }
+    CHECK_EQ(ontime_net(&u, &age), 1);
+
+    CHECK(sizeof(struct ontime_note) <= 128);           /* the room at RAM_TIME_NOTE (board.h) */
+}
+
 int main(void)
 {
     test_there_and_back();
@@ -222,5 +294,6 @@ int main(void)
     test_gps_wins();
     test_not_taken();
     test_many();
+    test_net();
     return check_done("test_ontime_pass");
 }

@@ -15,6 +15,12 @@
  *   says; it goes and the PC's is used again while fresh;
  * - the console: "set", "use" and "clear" on the USB console only, refused
  *   on another link with nothing changed; bad input changes nothing;
+ * - the network's time (ontime_net_give): before the PC's for the slots
+ *   while it is good for them (its error at its start, 2 hours), else the
+ *   PC's, else none; for the clocks before any PC's for 6 hours, then the
+ *   younger; a worse answer does not take a better one's place; no change to
+ *   and fro between two answers; a date that can not be; the two apart: one
+ *   line in the log; never set from a console;
  * - the pages' words (app/ontime_ui.h): "PC time, 12 min old" while the
  *   PC's is in use, "PC time too old" after it, nothing with the GPS's.
  * Dates and times made up. */
@@ -29,6 +35,14 @@ struct gps_state gps;
 static int local = 1;                   /* the command came over the USB cable */
 
 int remote_local(void) { return local; }
+
+/* the log's lines, counted (host.c has the quiet one) */
+static int host_log_count;
+void log_write(enum log_level level, const char *tag, const char *fmt, ...)
+{
+    (void)level; (void)tag; (void)fmt;
+    host_log_count++;
+}
 
 int same_text(const char *a, const char *b)
 {
@@ -55,6 +69,7 @@ uint32_t parse_number(const char *s, int base, int *ok)
 }
 
 #define H (60u * 60u * 1000u)
+static struct ontime_pc no_net;         /* none came */
 
 static int64_t ms_of(int y, int mo, int d, int hh, int mm, int ss, int ms)
 {
@@ -74,6 +89,7 @@ static void power_on(void)
 {
     memset(&gps, 0, sizeof gps);
     memset(&pc, 0, sizeof pc);
+    memset(&net, 0, sizeof net);
     host_rtos_ticks = 5000;
     local = 1;
 }
@@ -205,11 +221,11 @@ static void test_pc_rule(void)
     CHECK(!p.have);
     /* held is not used */
     CHECK_EQ(ontime_pc_hold(&p, t0, 0, at), ONTIME_OK);
-    CHECK_EQ(ontime_rule(&g, &p, at + 20, &o), ONTIME_NONE);
+    CHECK_EQ(ontime_rule(&g, &no_net, &p, at + 20, &o), ONTIME_NONE);
     CHECK(!o.pc_old);
     /* put to use: half the round trip added, its half and the step the error */
     CHECK_EQ(ontime_pc_use(&p, 100, at + 110), ONTIME_OK);
-    CHECK_EQ(ontime_rule(&g, &p, at + 110, &o), ONTIME_PC);
+    CHECK_EQ(ontime_rule(&g, &no_net, &p, at + 110, &o), ONTIME_PC);
     CHECK_EQ(o.unix_ms, t0 + 50 + 110);
     CHECK_EQ(o.day_ms, 12 * 3600000 + 250 + 50 + 110);
     CHECK_EQ(o.age_s, 0u);
@@ -218,16 +234,16 @@ static void test_pc_rule(void)
     CHECK_EQ(ontime_pc_use(&p, 100, at + 120), ONTIME_NOT_HELD);
     CHECK(p.have);
     /* it runs on by the tick; past midnight the day's ms start again */
-    CHECK_EQ(ontime_rule(&g, &p, at + 30 * 60000u, &o), ONTIME_PC);
+    CHECK_EQ(ontime_rule(&g, &no_net, &p, at + 30 * 60000u, &o), ONTIME_PC);
     CHECK_EQ(o.unix_ms, t0 + 50 + 30 * 60000);
     CHECK_EQ(o.age_s, 1800u);
     CHECK_EQ(o.err_ms, 50u + ONTIME_STEP_MS + 180u);    /* 100 ppm of half an hour */
     /* fresh to the last ms of the 2 hours, and right to a second until then */
-    CHECK_EQ(ontime_rule(&g, &p, at + ONTIME_PC_MS, &o), ONTIME_PC);
+    CHECK_EQ(ontime_rule(&g, &no_net, &p, at + ONTIME_PC_MS, &o), ONTIME_PC);
     CHECK(o.err_ms <= ONTIME_WORST_MS);
     CHECK_EQ(o.age_s, 7200u);
     /* then none for the slots, and said to be too old */
-    CHECK_EQ(ontime_rule(&g, &p, at + ONTIME_PC_MS + 1, &o), ONTIME_NONE);
+    CHECK_EQ(ontime_rule(&g, &no_net, &p, at + ONTIME_PC_MS + 1, &o), ONTIME_NONE);
     CHECK_EQ(o.day_ms, -1);
     CHECK_EQ(o.unix_ms, 0);
     CHECK(o.pc_old);
@@ -239,7 +255,7 @@ static void test_pc_rule(void)
     /* then forgotten, for good: the tick's count coming round does not bring it back */
     CHECK(!ontime_pc_now(&p, ONTIME_KEEP_MS, at + ONTIME_KEEP_MS, &u, &age));
     CHECK(!p.have);
-    CHECK_EQ(ontime_rule(&g, &p, at + 5, &o), ONTIME_NONE);     /* 2^32 ms on: "5 ms old" */
+    CHECK_EQ(ontime_rule(&g, &no_net, &p, at + 5, &o), ONTIME_NONE);     /* 2^32 ms on: "5 ms old" */
     CHECK(!o.pc_old);
 
     /* the worst round trip taken, and one ms more */
@@ -248,7 +264,7 @@ static void test_pc_rule(void)
     CHECK_EQ(p.err_ms, ONTIME_RT_MAX_MS / 2 + ONTIME_STEP_MS);
     CHECK_EQ(ontime_pc_hold(&p, t0 + 777777, 0, at + 1000), ONTIME_OK);
     CHECK_EQ(ontime_pc_use(&p, ONTIME_RT_MAX_MS + 1, at + 1500), ONTIME_SLOW);
-    CHECK_EQ(ontime_rule(&g, &p, at + 2000, &o), ONTIME_PC);    /* what was in use stays */
+    CHECK_EQ(ontime_rule(&g, &no_net, &p, at + 2000, &o), ONTIME_PC);    /* what was in use stays */
     CHECK_EQ(o.unix_ms, t0 + ONTIME_RT_MAX_MS / 2 + 2000);
     CHECK_EQ(ontime_pc_use(&p, 10, at + 1600), ONTIME_NOT_HELD);    /* and the slow one is gone */
     /* a "use" that comes too late */
@@ -261,7 +277,7 @@ static void test_pc_rule(void)
     /* a date from before the firmware was built: nothing held, the one in use stays */
     CHECK_EQ(ontime_pc_hold(&p, t0 - 1, t0, at + 4000), ONTIME_EARLY);
     CHECK_EQ(ontime_pc_use(&p, 10, at + 4010), ONTIME_NOT_HELD);
-    CHECK_EQ(ontime_rule(&g, &p, at + 5000, &o), ONTIME_PC);
+    CHECK_EQ(ontime_rule(&g, &no_net, &p, at + 5000, &o), ONTIME_PC);
     CHECK_EQ(o.unix_ms, t0 + ONTIME_RT_MAX_MS / 2 + 5000);
     CHECK_EQ(ontime_pc_hold(&p, t0, t0, at + 4000), ONTIME_OK);     /* the day itself is taken */
 }
@@ -506,6 +522,302 @@ static void test_words(void)
     CHECK_EQ(ontime_pc_words(t, sizeof t, 0), 0);
 }
 
+/* ------------------------------------------------------- the network's */
+
+#define T0 ms_of(2027, 1, 1, 12, 0, 0, 0)
+
+/* an answer: UTC @unix_ms now, @err ms */
+static int net_gives(int64_t unix_ms, uint32_t err)
+{
+    return ontime_net_give(unix_ms, err, host_rtos_ticks);
+}
+
+static void test_net_order(void)
+{
+    struct ontime o;
+    uint32_t u = 0, age = 0;
+
+    /* alone: the slots, the clocks and the logbook have it */
+    power_on();
+    CHECK_EQ(net_gives(T0, 20), ONTIME_OK);
+    host_rtos_ticks += 60000;
+    CHECK_EQ(ontime_get(&o), ONTIME_NET);
+    CHECK_EQ(o.unix_ms, T0 + 60000);
+    CHECK_EQ(o.day_ms, 12 * 3600000 + 60000);
+    CHECK_EQ(o.age_s, 60u);
+    CHECK_EQ(o.err_ms, 20u + 6u);
+    CHECK_EQ(ontime_day_ms(), o.day_ms);
+    CHECK_EQ(ontime_unix_ms(), o.unix_ms);
+    CHECK_EQ(ontime_net_slots(), 1);
+    CHECK_EQ(ontime_net(&u, &age), 1);
+    CHECK(u == T0 / 1000 + 60 && age == 60);
+    CHECK_EQ(ontime_pc(&u, &age), 0);
+    CHECK_EQ(ontime_clock(&u, &age), ONTIME_NET);
+
+    /* before the PC's, though that one is younger and nearer */
+    pc_gives("2027-01-01", "12:01:00.100", "4");
+    CHECK_EQ(ontime_get(&o), ONTIME_NET);
+    CHECK_EQ(o.unix_ms, T0 + 60000);
+    CHECK_EQ(ontime_clock(&u, &age), ONTIME_NET);
+    /* the GPS before both; it goes: the network's again */
+    gps_says(2027, 1, 1, 12, 1, 7, 100);
+    CHECK_EQ(ontime_get(&o), ONTIME_GPS);
+    gps.on = 0;
+    CHECK_EQ(ontime_get(&o), ONTIME_NET);
+
+    /* turned OFF: gone, the PC's serves */
+    ontime_net_clear();
+    CHECK_EQ(ontime_get(&o), ONTIME_PC);
+    CHECK_EQ(ontime_net(&u, &age), 0);
+    CHECK_EQ(ontime_clock(&u, &age), ONTIME_PC);
+}
+
+/* each way it is not good for a slot: the PC's if that one is, else none */
+static void test_net_falls_through(void)
+{
+    struct ontime o;
+    uint32_t u = 0, age = 0;
+
+    /* the error at its start: the PC's own limit, and one ms more */
+    power_on();
+    CHECK_EQ(ONTIME_SLOT_ERR_MS, 202);
+    CHECK_EQ(net_gives(T0, ONTIME_SLOT_ERR_MS), ONTIME_OK);
+    CHECK_EQ(ontime_get(&o), ONTIME_NET);
+    power_on();
+    CHECK_EQ(net_gives(T0, ONTIME_SLOT_ERR_MS + 1), ONTIME_OK);
+    CHECK_EQ(ontime_get(&o), ONTIME_NONE);      /* alone: no slot on it */
+    CHECK_EQ(o.day_ms, -1);
+    CHECK(!o.pc_old);
+    CHECK_EQ(ontime_net_slots(), 0);
+    CHECK_EQ(ontime_clock(&u, &age), ONTIME_NET);       /* the clocks and the logbook have it */
+    CHECK_EQ(ontime_net(&u, &age), 1);
+    CHECK_EQ(line(0, 0, 0), CMD_OK);
+    CHECK(host_text_has("the network's, 0 min old, within 203 ms: not for the slots"));
+    pc_gives("2027-01-01", "12:00:00.050", "20");
+    CHECK_EQ(ontime_get(&o), ONTIME_PC);        /* not "none": the PC's is good */
+    CHECK_EQ(ontime_clock(&u, &age), ONTIME_NET);       /* ... and the clocks stay with the network's */
+    host_rtos_ticks += ONTIME_PC_MS + 1;
+    CHECK_EQ(ontime_get(&o), ONTIME_NONE);      /* both not good: none, and the PC's said to be old */
+    CHECK(o.pc_old);
+
+    /* its age: to the last ms of the 2 hours, right to a second all the time */
+    power_on();
+    net_gives(T0, ONTIME_SLOT_ERR_MS);
+    host_rtos_ticks += ONTIME_PC_MS - 60000;
+    pc_gives("2027-01-01", "13:59:00.000", "20");
+    host_rtos_ticks += 60000;
+    CHECK_EQ(ontime_get(&o), ONTIME_NET);
+    CHECK(o.err_ms <= ONTIME_WORST_MS);
+    host_rtos_ticks += 1;
+    CHECK_EQ(ontime_get(&o), ONTIME_PC);
+    /* a new answer: the network's again */
+    CHECK_EQ(net_gives(T0 + 2 * (int64_t)H, 30), ONTIME_OK);
+    CHECK_EQ(ontime_get(&o), ONTIME_NET);
+    CHECK_EQ(o.age_s, 0u);
+}
+
+/* the clocks: 6 hours before any PC's, then the younger, 12 hours and gone */
+static void test_net_clocks(void)
+{
+    uint32_t u = 0, age = 0, at;
+
+    power_on();
+    at = host_rtos_ticks;
+    net_gives(T0, 20);
+    host_rtos_ticks = at + ONTIME_NET_MS - 1;
+    CHECK_EQ(line("set", "2027-01-01", "18:00:00"), CMD_OK);
+    CHECK_EQ(line("use", "20", 0), CMD_OK);
+    CHECK_EQ(ontime_clock(&u, &age), ONTIME_NET);
+    host_rtos_ticks = at + ONTIME_NET_MS + 1;
+    CHECK_EQ(ontime_net(&u, &age), 0);          /* the logbook: no 'N' any more */
+    CHECK_EQ(ontime_clock(&u, &age), ONTIME_PC);
+    CHECK_EQ(age, 0u);
+    memset(&pc, 0, sizeof pc);
+    CHECK_EQ(ontime_clock(&u, &age), ONTIME_NET);       /* alone: still the clocks' */
+    CHECK(u == T0 / 1000 + 6 * 3600 && age == 6 * 3600);
+    /* the PC's the older one */
+    net_gives(T0 + ONTIME_NET_MS, 20);
+    host_rtos_ticks += 1000;
+    line("set", "2027-01-01", "18:00:01");
+    line("use", "20", 0);
+    net.at_ms += 1000, net.unix_ms += 1000;     /* as old as the PC's: the network's */
+    host_rtos_ticks += ONTIME_NET_MS;
+    CHECK_EQ(ontime_clock(&u, &age), ONTIME_NET);
+    /* nobody asks: the poll forgets it, and the tick's count coming round does not bring it back */
+    memset(&pc, 0, sizeof pc);
+    at = net.at_ms;
+    host_rtos_ticks = at + ONTIME_KEEP_MS - 1;
+    ontime_poll();
+    CHECK(net.have);
+    host_rtos_ticks = at + ONTIME_KEEP_MS;
+    ontime_poll();
+    CHECK(!net.have);
+    host_rtos_ticks = at + 5000;
+    CHECK_EQ(ontime_day_ms(), -1);
+    CHECK_EQ(ontime_clock(&u, &age), ONTIME_NONE);
+}
+
+/* the tick's count comes round while an answer is in use */
+static void test_net_wrap(void)
+{
+    struct ontime o;
+
+    power_on();
+    host_rtos_ticks = 0xFFFFFFFFu - 999;
+    net_gives(T0, 20);
+    host_rtos_ticks += 5000;
+    CHECK(host_rtos_ticks < 5000);
+    CHECK_EQ(ontime_get(&o), ONTIME_NET);
+    CHECK_EQ(o.unix_ms, T0 + 5000);
+    CHECK_EQ(o.age_s, 5u);
+}
+
+static void test_net_answers(void)
+{
+    struct ontime o;
+    int64_t floor = (int64_t)ONTIME_FLOOR * 1000;
+
+    /* a date before the firmware, or 20 years after it: not taken, the one there stays */
+    power_on();
+    CHECK_EQ(net_gives(floor - 1, 20), ONTIME_EARLY);
+    CHECK(!net.have);
+    CHECK_EQ(net_gives(floor, 20), ONTIME_OK);
+    CHECK_EQ(net_gives(floor + (int64_t)ONTIME_AHEAD_S * 1000 + 1, 20), ONTIME_EARLY);
+    CHECK_EQ(net_gives(0, 20), ONTIME_EARLY);
+    CHECK_EQ(net_gives(-5, 20), ONTIME_EARLY);
+    CHECK_EQ(net.unix_ms, floor);
+
+    /* one good for the slots stays when the next is not */
+    power_on();
+    net_gives(T0, 30);
+    host_rtos_ticks += H;
+    CHECK_EQ(net_gives(T0 + H + 90, 400), ONTIME_KEPT);
+    CHECK_EQ(ontime_get(&o), ONTIME_NET);
+    CHECK_EQ(o.unix_ms, T0 + H);
+    /* ... until it is not good itself */
+    host_rtos_ticks += H + 1;
+    CHECK_EQ(net_gives(T0 + 2 * (int64_t)H + 90, 400), ONTIME_OK);
+    CHECK_EQ(ontime_get(&o), ONTIME_NONE);
+    /* a good one takes the place of one that is not */
+    CHECK_EQ(net_gives(T0 + 2 * (int64_t)H, 202), ONTIME_OK);
+    CHECK_EQ(ontime_get(&o), ONTIME_NET);
+    /* both good: the drift counts against the old one. 30 ms and 10 min: 90 */
+    power_on();
+    net_gives(T0, 30);
+    host_rtos_ticks += 600000;
+    CHECK_EQ(net_gives(T0 + 600000, 91), ONTIME_KEPT);
+    CHECK_EQ(net_gives(T0 + 600000, 90), ONTIME_OK);
+    CHECK_EQ(net.err_ms, 90);
+    /* an error over what is kept of it */
+    power_on();
+    CHECK_EQ(net_gives(T0, 4000000000u), ONTIME_OK);
+    CHECK_EQ(net.err_ms, 60000);
+}
+
+/* hour after hour, every third answer slow, with a PC's time beside it: the
+ * slots stay with the network's, and its time does not jump more than the
+ * errors */
+static void test_net_no_to_and_fro(void)
+{
+    struct ontime o;
+    int64_t was = 0;
+
+    power_on();
+    net_gives(T0, 20);
+    for (int m = 1; m <= 10 * 60; m++) {
+        host_rtos_ticks += 60000;
+        if (m % 60 == 0) {
+            int slow = m / 60 % 3 == 0;
+
+            line("set", "2027-01-01", "12:00:00");      /* the PC's, always fresh */
+            line("use", "20", 0);
+            pc.unix_ms = T0 + m * 60000LL + 40;
+            net_gives(T0 + m * 60000LL + (slow ? 150 : 5), slow ? 500 : 25);
+        }
+        CHECK_EQ(ontime_get(&o), ONTIME_NET);
+        if (was)
+            CHECK(o.unix_ms - was >= 60000 - 30 && o.unix_ms - was <= 60000 + 30);
+        was = o.unix_ms;
+    }
+}
+
+static void test_net_apart(void)
+{
+    struct ontime o;
+    int32_t ms = 0;
+
+    power_on();
+    CHECK_EQ(ontime_apart(&ms), 0);
+    net_gives(T0, 50);
+    CHECK_EQ(ontime_apart(&ms), 0);             /* one alone */
+    pc_gives("2027-01-01", "12:00:00.000", "0");        /* its error: 2 ms */
+    net.unix_ms = pc.unix_ms + 52;
+    CHECK_EQ(ontime_apart(&ms), 0);             /* as far as both can be off */
+    net.unix_ms = pc.unix_ms + 53;
+    CHECK_EQ(ontime_apart(&ms), 1);
+    CHECK_EQ(ms, 53);
+    net.unix_ms = pc.unix_ms - 53;
+    CHECK_EQ(ontime_apart(&ms), 1);
+    CHECK_EQ(ms, -53);
+    CHECK_EQ(ontime_get(&o), ONTIME_NET);       /* the order stays */
+    CHECK_EQ(line(0, 0, 0), CMD_OK);
+    CHECK(host_text_has("from the network, 0 min old"));
+    CHECK(host_text_has("the network's is -53 ms from the PC's"));
+    net.unix_ms = pc.unix_ms + 90000LL * 86400000;      /* does not run over */
+    CHECK_EQ(ontime_apart(&ms), 1);
+    CHECK_EQ(ms, 2000000000);
+    /* the log: once, and anew only after they agreed */
+    host_log_count = 0;
+    for (int i = 0; i < 50; i++)
+        ontime_poll();
+    CHECK_EQ(host_log_count, 1);
+    net.unix_ms = pc.unix_ms;
+    ontime_poll();
+    net.unix_ms = pc.unix_ms + 5000;
+    ontime_poll();
+    ontime_poll();
+    CHECK_EQ(host_log_count, 2);
+}
+
+/* the consoles: shown, never set; "clear" is the PC's alone */
+static void test_net_console(void)
+{
+    struct ontime o;
+
+    power_on();
+    net_gives(T0, 20);
+    host_rtos_ticks += 12 * 60000;
+    CHECK_EQ(line(0, 0, 0), CMD_OK);
+    CHECK(host_text_has("time: 2027-01-01 12:12:00.000 UTC, from the network, 12 min old, within 92 ms"));
+    gps_says(2027, 1, 1, 12, 12, 1, 0);
+    CHECK_EQ(line(0, 0, 0), CMD_OK);
+    CHECK(host_text_has("the network's, 12 min old: -1000 ms from the GPS's"));
+    gps.on = 0;
+    local = 0;
+    CHECK_EQ(line("set", "2027-01-01", "12:00:00.000"), CMD_OK);
+    CHECK(host_text_has("on the USB console only"));
+    CHECK_EQ(line("clear", 0, 0), CMD_OK);
+    CHECK_EQ(ontime_get(&o), ONTIME_NET);
+    CHECK_EQ(o.unix_ms, T0 + 12 * 60000);
+}
+
+static void test_net_words(void)
+{
+    char t[48];
+
+    power_on();
+    net_gives(T0, 20);
+    host_rtos_ticks += 12 * 60000 + 59000;
+    CHECK_EQ(ontime_pc_words(t, sizeof t, 0), 1);
+    CHECK_STR(t, "Network time, 12 min old");
+    CHECK_EQ(ontime_pc_words(t, sizeof t, 1), 1);
+    CHECK_STR(t, "NET 12 min");
+    CHECK_STR(ntp_text(NTPT_CHOOSE, t, sizeof t), "Choose a server");
+    CHECK_STR(ntp_text(NTPT_CLOCKS, t, sizeof t), "For clock and log, not for FT8");
+    CHECK_STR(ntp_text(NTPT_APART, t, sizeof t), "%s from the PC's time");     /* the last line */
+    CHECK_STR(ntp_text(NTPT_AGE, t, 8), "Network");
+}
+
 int main(void)
 {
     test_gps_as_before();
@@ -517,5 +829,14 @@ int main(void)
     test_bad_input();
     test_poll();
     test_words();
+    test_net_order();
+    test_net_falls_through();
+    test_net_clocks();
+    test_net_wrap();
+    test_net_answers();
+    test_net_no_to_and_fro();
+    test_net_apart();
+    test_net_console();
+    test_net_words();
     return check_done("test_ontime");
 }

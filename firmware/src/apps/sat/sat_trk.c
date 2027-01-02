@@ -159,7 +159,7 @@ void sat_file_poll(void)
 /* --------------------------------------------------------- the task */
 
 /* UTC ms since 1970 by the one rule for what must be on time (rtos/ontime.h):
- * the GPS's, else a PC's given over USB while fresh; -1 none */
+ * the GPS's, else the network's or a PC's while good (ontime.h); -1 none */
 static int64_t utc_now(void)
 {
     return ontime_unix_ms();

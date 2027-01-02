@@ -3,7 +3,8 @@
  * (contest, POTA and the rest). The rule, in order (docs/LOGGING_DESIGN.md
  * C1.5):
  *   'G'  GPS time, when it is current (timeset_ok).
- *   'N'  network time (SNTP, qso_ntp.c), when the GPS has none.
+ *   'N'  network time (SNTP, qso_ntp.h: OFF until the owner turns it on),
+ *        6 hours old at most, when the GPS has none.
  *   'H'  held: the last good time of this power-on, carried on by the
  *        radio's tick, for QSO_TIME_HOLD_MS (12 hours) at most;
  *        or, with none yet, the clock chip's, its difference from UTC as

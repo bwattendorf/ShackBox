@@ -67,7 +67,7 @@ static struct {
     int built, first, sel;              /* sel: the picked spot (its index in spots), -1 none */
     uint32_t seq_shown, date_loaded;
     int32_t second_shown;
-    uint8_t clock_date, clock_pc;       /* the clock's line begins with the date; is the PC's time, said so */
+    uint8_t clock_date, clock_pc;       /* the clock's line begins with the date; is the PC's time or the network's, said so */
     int spots_n, spots_bad, spots_state;
     struct pota_spot sel_spot;          /* the picked one, as it was picked */
     int no_room;                        /* pota_card_open refused: the page does nothing */
@@ -116,10 +116,10 @@ static void civil(uint32_t unix_s, uint32_t *date, uint32_t *time)
 }
 
 /* the UTC now by the one rule for what must be on time (rtos/ontime.h): a
- * current GPS time as before; without it a PC's time given over the USB
- * cable, while it is fresh. Date YYYYMMDD, time HHMMSS; whose it is
- * (ONTIME_GPS, ONTIME_PC), 0 if not known. *@pc_min (may be 0): the PC's
- * age, minutes */
+ * current GPS time as before; without it the network's or a PC's time given
+ * over the USB cable, while it is fresh. Date YYYYMMDD, time HHMMSS; whose it
+ * is (ONTIME_GPS, ONTIME_NET, ONTIME_PC), 0 if not known. *@pc_min (may be 0):
+ * the age of the last two, minutes */
 static int utc_now(uint32_t *date, uint32_t *time, unsigned *pc_min)
 {
     struct ontime o;
@@ -302,9 +302,9 @@ static void log_done(const char *text)
                 e.their_park = q.their_ref;
         }
         e.station_callsign = s.ft8_call[0] ? s.ft8_call : 0;
-        /* utc_now gave a current GPS time, or the PC's: that one as a held
-         * time, "check time" (qso_time.h) */
-        e.tsrc = whose == ONTIME_GPS ? 'G' : 'H';
+        /* utc_now gave a current GPS time, the network's, or the PC's: that
+         * one as a held time, "check time" (qso_time.h) */
+        e.tsrc = whose == ONTIME_GPS ? 'G' : whose == ONTIME_NET ? 'N' : 'H';
         (void)qso_save(&e);             /* POTA keeps its own files and rules; this is the unified copy */
     }
     if (!r && q.their_ref[0] && !st.hunter)
@@ -1154,12 +1154,15 @@ void pota_ui_update(void)
     }
     u.seq_shown = seq;
     u.second_shown = second;
-    u.clock_pc = date && whose == ONTIME_PC;
+    u.clock_pc = date && (whose == ONTIME_PC || whose == ONTIME_NET);
     u.clock_date = date && !u.clock_pc;
     if (u.clock_pc) {                   /* not the GPS's time: said, with its age, where the date is */
         char pc[32];
 
-        lv_snprintf(pc, sizeof pc, tr(STR_MENU_CLOCK_PC_SHORT), pc_min);
+        if (whose == ONTIME_NET)
+            ntp_words(pc, sizeof pc, 1, pc_min);
+        else
+            lv_snprintf(pc, sizeof pc, tr(STR_MENU_CLOCK_PC_SHORT), pc_min);
         lv_snprintf(t, sizeof t, "%02d:%02d UTC, %s", (int)(time / 10000), (int)(time / 100 % 100), pc);
     } else if (date)
         lv_snprintf(t, sizeof t, "%04d-%02d-%02d %02d:%02d UTC", (int)(date / 10000), (int)(date / 100 % 100),

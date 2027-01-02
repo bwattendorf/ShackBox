@@ -728,6 +728,39 @@ static void power_said(void)
     radio_tx_power = 1;
 }
 
+/* the time's source changes while a transmission is out (rtos/ontime.h: the
+ * GPS, the network, the PC, or none any more): the clock steps, and nothing
+ * moves: not asked again, not stopped */
+static void clock_steps(void)
+{
+    static const int32_t step[] = { 400, -400, 1000, -1000, 7000, -7000, 60000 };
+    int32_t at;
+
+    reset();
+    CHECK_EQ(gen_tx_unlock(GEN_TX_FT8, 1, 1), 0);
+    CHECK_EQ(ft8_tx_cq(), 0);
+    ft8_tx_work();
+    for (int i = 0; i < 13000 && !asks; i++) {
+        utc += 10;
+        ft8_tx_poll();
+    }
+    CHECK_EQ(asks, 1);
+    radio_takes(1);
+    gen_tx_poll();
+    radio_tx_hold = 1;                  /* the voc task: sending */
+    gen_tx_poll();
+    at = utc;
+    for (unsigned i = 0; i <= sizeof step / sizeof step[0]; i++) {
+        utc = i < sizeof step / sizeof step[0] ? at + step[i] : -1;
+        ft8_tx_poll();
+        gen_tx_poll();
+        CHECK_EQ(asks, 1);
+        CHECK_EQ(radio_want_tx, -1);
+        CHECK_EQ(gen_tx_state(), GEN_TX_ON);
+        CHECK_EQ(radio_tx.on, 1);
+    }
+}
+
 int main(void)
 {
 #ifdef FT8TX_FAKE_LIB
@@ -746,5 +779,6 @@ int main(void)
     cq_jt65();
     answer_jt65();
     power_said();
+    clock_steps();
     return check_done("test_ft8_tx");
 }

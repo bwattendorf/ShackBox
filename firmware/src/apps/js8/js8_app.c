@@ -55,7 +55,7 @@ static TaskHandle_t task;
 
 int32_t js8_utc_ms(void)
 {
-    return ontime_day_ms();             /* the GPS's; without it a PC's given over USB, while fresh */
+    return ontime_day_ms();             /* the GPS's; without it the network's or a PC's, while good for a slot */
 }
 
 /* the radio task: each receive sample */

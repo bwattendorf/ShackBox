@@ -4,8 +4,8 @@
  * seconds, a few behind: the time BOOT.BIN took to load the app) and takes
  * the GPS's (the last RMC's second and when it came) as soon as its own
  * GPS has the time; if the GPS loses it, the last GPS time runs on.
- * JT9.BIN gives it the PC's time too (rtos/ontime.h: over the USB cable,
- * while it is fresh enough for a slot), used while the GPS has none.
+ * JT9.BIN gives it the network's or the PC's time too (rtos/ontime.h: while it
+ * is good enough for a slot; both are "PC" here), used while the GPS has none.
  * Pure: no RTOS, so the host tests run it. */
 #ifndef RX_CLOCK_H
 #define RX_CLOCK_H

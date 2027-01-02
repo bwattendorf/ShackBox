@@ -27,6 +27,7 @@
 #include "web.h"
 #include "udp_peer.h"
 #include "udp_bcast.h"
+#include "udp_ntp.h"
 #include "udp_psk.h"
 #include "tcp_client.h"
 #include "tcp_stream.h"
@@ -253,6 +254,7 @@ static int pass_on(void)
     udp_peer_poll(0);
     udp_bcast_poll(0);
     udp_psk_poll(0);
+    udp_ntp_poll(0);
     tcp_client_poll(0);
     tcp_stream_poll(0);
     if (rx_stat_on)
@@ -280,6 +282,7 @@ static void stop(int keep_power)
     udp_peer_lost();
     udp_bcast_lost();
     udp_psk_lost();
+    udp_ntp_lost();
     tcp_client_lost();
     tcp_stream_lost();
     wifi_roots_lost();
@@ -767,6 +770,7 @@ static void wifi_task(void *arg)
         busy |= udp_peer_poll(st.state == WIFI_CONNECTED);      /* the hotspot (udp_peer.h) */
         busy |= udp_bcast_poll(st.state == WIFI_CONNECTED);     /* MENU > FIELD > FIELD DAY (udp_bcast.h) */
         busy |= udp_psk_poll(st.state == WIFI_CONNECTED);       /* PSKReporter's spots (udp_psk.h, app/pskrep.h) */
+        busy |= udp_ntp_poll(st.state == WIFI_CONNECTED);       /* SET > Time Set > NTP Function (udp_ntp.h) */
         busy |= tcp_client_poll(st.state == WIFI_CONNECTED);    /* MENU > TOOLS > HOME (tcp_client.h) */
         busy |= tcp_stream_poll(st.state == WIFI_CONNECTED);   /* the one long link: LOOK UP, the Heard Map, the update; Winlink (tcp_stream.h) */
         if (netcon_listening() != con_listening || netcon_client() != con_client) {

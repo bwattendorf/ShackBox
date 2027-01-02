@@ -5,7 +5,7 @@
  * chooses its mode.
  *
  * The receive audio is the kit's feed (rx_feed.h); the slots are cut by
- * UTC (rx_clock.h: the app's own GPS, else the PC's given over USB, else
+ * UTC (rx_clock.h: the app's own GPS, else the network's or the PC's, else
  * ShackBox's at the start), decoded near each slot's end on the app's own
  * task. BAND goes to the usual JT9 dials (jt9_msg.h), 630 m's first; else
  * the dial is the operator's. Started from MENU > DIGITAL > JT9 or APPS;
@@ -62,7 +62,8 @@ static struct {
     int n_lines;
     uint64_t utc_ms;
     int clock_src;
-    unsigned pc_min;                    /* RX_T_PC: how old the PC's time is */
+    unsigned pc_min;                    /* RX_T_PC: how old the PC's time is, or the network's (@by_net) */
+    int by_net;
     uint32_t lost;
     uint32_t seq;                       /* slots decoded: new lines when it moves */
 } view;                                 /* the task's copy, under a critical section */
@@ -93,6 +94,7 @@ static void weak_task(void *arg)
         uint64_t utc;
         int src, mode, clear;
         unsigned pc_min = 0;
+        static int by_net;              /* stays: whose time it is that got too old */
 
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         jt9_tx_check();                 /* a message just accepted: can it be sent (before it keys) */
@@ -113,10 +115,12 @@ static void weak_task(void *arg)
         if (clear)
             weak_run_clear();
         src = rx_clock_ms(&clk, &gps, now_ms(), &utc);
-        if (src != RX_T_GPS) {          /* indoors: the PC's, given over the USB cable, while fresh */
+        if (src != RX_T_GPS) {          /* indoors: the network's or the PC's, while it is good for a slot (ontime.h) */
             struct ontime pc;
 
-            if (ontime_get(&pc) == ONTIME_PC) {
+            ontime_get(&pc);
+            if (pc.src == ONTIME_PC || pc.src == ONTIME_NET) {
+                by_net = pc.src == ONTIME_NET;
                 src = rx_clock_pc(&clk, pc.unix_ms, now_ms(), &utc);
                 pc_min = pc.age_s / 60u;
             }
@@ -138,6 +142,7 @@ static void weak_task(void *arg)
             view.utc_ms = utc;
             view.clock_src = src;
             view.pc_min = pc_min;
+            view.by_net = by_net;
             view.lost = rx_feed_lost();
             view.seq = st.slots;
             taskEXIT_CRITICAL();
@@ -484,6 +489,7 @@ static void gui_tick(void)
     uint64_t utc;
     uint32_t seq;
     unsigned pc_min;
+    int net;
     char t[128], a[12], from_pc[20], call[16], grid[8], from[JT9_CALL], rest[8];
 
     {
@@ -499,6 +505,7 @@ static void gui_tick(void)
     utc = view.utc_ms;
     src = view.clock_src;
     pc_min = view.pc_min;
+    net = view.by_net;
     seq = view.seq;
     taskEXIT_CRITICAL();
     me(call, grid);
@@ -513,12 +520,12 @@ static void gui_tick(void)
     draw_dial(st.mode);
     if (utc) {
         hms(a, sizeof a, (uint32_t)(utc / 1000u));
-        lv_snprintf(from_pc, sizeof from_pc, "PC %u min", pc_min);
+        lv_snprintf(from_pc, sizeof from_pc, "%s %u min", net ? "NET" : "PC", pc_min);
         lv_snprintf(t, sizeof t, "%s UTC  %s", a,
                     src == RX_T_GPS ? "GPS" : src == RX_T_PC ? from_pc : src == RX_T_HELD ? "GPS lost: held"
-                    : src == RX_T_PC_OLD ? "PC time too old" : "ShackBox's (no GPS yet)");
+                    : src == RX_T_PC_OLD ? (net ? "network time too old" : "PC time too old") : "ShackBox's (no GPS yet)");
     } else {
-        lv_snprintf(t, sizeof t, "no UTC: GPS or PC time");
+        lv_snprintf(t, sizeof t, "no UTC: GPS, NTP or PC time");
     }
     lv_label_set_text(u.clock, t);
     lv_obj_set_style_text_color(u.clock, lv_color_hex(src == RX_T_GPS || src == RX_T_PC ? RX_UI_DIM : RX_UI_AMBER), 0);
