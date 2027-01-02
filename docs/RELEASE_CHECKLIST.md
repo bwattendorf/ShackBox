@@ -167,6 +167,21 @@ never in the repository, the site, a cloud machine or a chat.
    its review and bench check, and signed by Bruce like a release. Numbers
    are one line over all folders. **Lay every release into `test/` too**
    (same number), or radios with BETA BUILDS ON stay on the older beta.
-5. Commit `site/update/beta/` and merge so the site deploys; then on a
-   radio on Wi-Fi: SET > Online Update > CHECK shows the new version and
-   its notes.
+5. **Bring the web installer's card up to the update** (issue #245: it kept
+   installing update 5 while update 9 was out), from the repository's top
+   level, after the signing:
+   `python3 tools/site_card_update.py`.
+   It checks the signature with the firmware's public key (it needs no
+   secret), copies the update's files to `site/card/`, keeps what an update
+   never carries (`BOOT.BIN`, the hook, the spare FPGA, the games, the
+   picture), makes the installer's checks, and writes nothing if one fails.
+   New FPGA in the update: first put its SHA-256 in `site/install/js/card.js`
+   and `test_site.mjs`, and its name in the install page's text. New
+   `BOOT.BIN` or hook: that needs a full release (above), not only an update.
+   Then `node tools/site_test/test_card_update.mjs` (the site does not
+   deploy while the installer's card is older than the released update),
+   `test_site.mjs` and `test_release_json.mjs`.
+6. Commit `site/update/` and `site/card/` together and merge so the site
+   deploys; then on a radio on Wi-Fi: SET > Online Update > CHECK shows the
+   new version and its notes, and https://shackbox.app/install/ says the
+   same version at its top.
