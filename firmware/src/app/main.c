@@ -80,6 +80,7 @@
 #include "memory.h"
 #include "mpad.h"
 #include "rpt_file.h"
+#include "card_lists.h"
 #include "rptdir_file.h"
 #include "rptlist.h"
 #include "kmem_file.h"
@@ -1033,6 +1034,7 @@ static void card_poll(void)
     mpad_poll();
     rpt_file_poll();                    /* MENU > DV > DV MEMORY: RPT.CSV, when asked */
     rptdir_file_poll();                 /* MENU > DV > RPT DIR: REPEATER.CSV, when asked */
+    card_lists_poll();                  /* the LISTS page: what lists are on the card, when asked */
     rptlist_poll();                     /* MEMORY > SAVE TO REPEATERS: a line into it */
     vmem_card_poll();                   /* MENU > RADIO > VOICE MEM: its files, when asked */
     kmem_file_poll();                   /* MENU > CW > CW MEM: KEYER.TXT, when asked */
