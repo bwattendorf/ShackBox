@@ -3,8 +3,9 @@
  * the transmit frequency is judged, not the dial, as radio.c tx_poll's
  * key-up judges it. Here with the real txfreq.c, duplex.c, radio_band.c and
  * tx_guard.c; radio.c's part (radio_tx_freq and tx_poll's checks of the
- * place, in their order) is played below, held to radio.c's text by
- * tools/test_tx_paths.py.
+ * place, in their order) is played below. tools/test_tx_paths.py holds
+ * radio_tx_freq() to radio.c's text; key_up() is a copy by hand, to be
+ * kept the same as tx_poll's checks.
  *
  * Over every mode on gen_tx, every plan and licence class, dials and
  * transmit frequencies at and around the edges of the plans, of the classes
