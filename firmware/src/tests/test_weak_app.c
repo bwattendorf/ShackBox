@@ -16,8 +16,8 @@
  * Each decoded once, in the slot it was sent in, at its time and
  * frequency; the slot the app started in the middle of is not decoded;
  * no UTC, no slots; JT9 refused while another receiver holds the shared
- * work area. The library's encoders make the test's audio only: the app
- * has no transmit path. Receive only: tx_guard.c (linked) never sees a
+ * work area. The library's encoders make the test's audio only: the app's
+ * transmit is tests/test_jt9_tx.c's. Here tx_guard.c (linked) never sees a
  * request, a key-up or a refusal. */
 #include <math.h>
 #include <stdio.h>
@@ -295,6 +295,29 @@ static void modes_offered(void)
  * the hand-over, then the GPS's RMC to the ms, held when the GPS loses it */
 struct gps_state gps;
 
+/* the PC's time while the GPS has none (rtos/ontime.h): used, run on and
+ * told apart once it is too old, and the GPS's as soon as it is there */
+static void pc_clock(void)
+{
+    struct rx_clock c;
+    uint64_t utc;
+    int64_t pc = (int64_t)timeset_unix_of(2026, 12, 24, 12, 0, 0) * 1000 + 250;
+
+    memset(&gps, 0, sizeof gps);
+    rx_clock_start(&c, 0, 0);
+    CHECK_EQ(rx_clock_ms(&c, &gps, 5000, &utc), RX_T_NONE);
+    CHECK_EQ(rx_clock_pc(&c, pc, 5000, &utc), RX_T_PC);
+    CHECK(utc == (uint64_t)pc);
+    CHECK_EQ(rx_clock_ms(&c, &gps, 7000, &utc), RX_T_PC_OLD);       /* not given this time */
+    CHECK(utc == (uint64_t)pc + 2000u);
+    CHECK_EQ(rx_clock_pc(&c, pc + 3001, 8000, &utc), RX_T_PC);
+    gps.on = gps.time_ok = 1;
+    gps.year = 2026, gps.month = 12, gps.day = 24, gps.hh = 12, gps.mm = 0, gps.ss = 9;
+    gps.rmc_ms = 9000;
+    CHECK_EQ(rx_clock_ms(&c, &gps, 9100, &utc), RX_T_GPS);
+    memset(&gps, 0, sizeof gps);
+}
+
 static void app_clock(void)
 {
     struct rx_clock c;
@@ -322,6 +345,7 @@ static void app_clock(void)
 
 int main(void)
 {
+    pc_clock();
     app_clock();
 #ifdef WEAK_NO_LIB
     printf(WEAK_TEST_NAME ": not run: no shackbox-modes PC build with JT9 (SBX_MODES_HOST_LIB)\n");

@@ -21,6 +21,8 @@ int rx_clock_ms(struct rx_clock *c, const struct gps_state *g, uint32_t now_ms, 
         c->src = RX_T_GPS;
     } else if (c->src == RX_T_GPS) {
         c->src = RX_T_HELD;
+    } else if (c->src == RX_T_PC) {
+        c->src = RX_T_PC_OLD;
     }
     if (c->src == RX_T_NONE) {
         *utc_ms = 0;
@@ -28,6 +30,14 @@ int rx_clock_ms(struct rx_clock *c, const struct gps_state *g, uint32_t now_ms, 
     }
     *utc_ms = (uint64_t)((int64_t)now_ms + c->off_ms);
     return c->src;
+}
+
+int rx_clock_pc(struct rx_clock *c, int64_t pc_unix_ms, uint32_t now_ms, uint64_t *utc_ms)
+{
+    c->off_ms = pc_unix_ms - (int64_t)now_ms;
+    c->src = RX_T_PC;
+    *utc_ms = (uint64_t)pc_unix_ms;
+    return RX_T_PC;
 }
 
 uint32_t rx_clock_into(uint64_t utc_ms, uint32_t period_s)
