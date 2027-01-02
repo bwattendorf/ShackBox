@@ -975,9 +975,11 @@ envelope's valleys left out). The ARM (drivers/fm_sql.c `am_sql_quiet()`)
 makes (C + N) / N of it, in FM's 0.5 dB units, and FM's thresholds decide:
 SQL 25 % opens at about 4 dB over the noise in the filter, closes at about 0
 dB, after 150 ms. It costs the SHARC about 45 cycles a frame of 5120 on
-average in AM, and nothing more in the busiest frame (the built program in the
-simulator, an instruction a cycle: 2108 before, 2151 now). Simulated only,
-not checked on a radio. Tests: test_am_sql, test_scan_fast, test_dsp_words.
+average in AM (the built program in the simulator, an instruction a cycle:
+2108 before, 2151 now). The busiest of 300 frames, before and now: 2928 and
+2935 on noise, 2106 and 2108 on a carrier 6 dB over it, 5637 and 5451 20 dB
+over it, 100 % modulated (over the 5120 before too). Simulated only, not
+checked on a radio. Tests: test_am_sql, test_scan_fast, test_dsp_words.
 
 **The V/UHF tracking filters** (DAC 2 channels 2 and 3) are calibrated in
 the EEPROM's `0x3FE7E`: ch2/ch3 pairs at 108, 146 and 200 MHz, then at
