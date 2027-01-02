@@ -4,8 +4,9 @@
  * the longest a channel without a signal is waited on, and are all there
  * is where the readings cannot say:
  *   - no readings (stock's DSP program in FM, the status words off);
- *   - the squelch open whatever comes in: FM with SQL 0, AM with SQL
- *     below its middle, the digital voice modes;
+ *   - the squelch open whatever comes in: FM and AM with SQL 0, AM with
+ *     SQL below its middle where the DSP's program has no carrier reading
+ *     for it (#288), the digital voice modes;
  *   - SSB, CW and the rest: a signal there comes and goes by itself;
  *   - the LO not locked, or the DSP's words not coming.
  * Receive only: it says what was heard, and tunes nothing. Pure logic
@@ -17,8 +18,9 @@
  *     move: some ms (docs/ic705/SUBCPU.md 5: passes of at most 2.4 ms,
  *     200 us for the LO's calibration). NOT measured on a radio;
  *   - the DSP's averages forget the channel before: FM's noise reading
- *     10 ms (dsp/nfm.c K_NQ), AM's carrier test 50 ms (dsp/am.c K_COH),
- *     FM's S-meter 100 ms (dsp/nfm.c K_SM).
+ *     10 ms (dsp/nfm.c K_NQ), AM's carrier reading some 30 ms and its
+ *     S-meter's 50 ms (dsp/am.c K_SQ, K_COH), FM's S-meter 100 ms
+ *     (dsp/nfm.c K_SM).
  * The console's "scan time" measures the two together
  * (docs/SCANNER.md, "How fast it scans").
  *
@@ -34,13 +36,13 @@
 
 /* to be set from the radio ("scan time"); wide until then */
 #define SCAN_FM_MS      40              /* FM: a reading counts from here */
-#define SCAN_AM_MS      75              /* AM */
+#define SCAN_AM_MS      75              /* AM, its carrier reading and its S-meter */
 #define SCAN_JUMP_MS    60              /* more, after another band or mode (relays, filters, the DSP's start) */
 #define SCAN_EMPTY_N    2               /* readings running that must say EMPTY */
 /* from the code */
 #define SCAN_SIGNAL_N   2               /* ... a signal, before it is called one */
 #define SCAN_FM_S_MS    120             /* FM's S-meter (SQL at 50 % and up) counts from here */
-#define SCAN_FM_EMPTY   3               /* the noise reading, 0.5 dB: an empty channel's is 2 at most (fm_sql.h) */
+#define SCAN_FM_EMPTY   3               /* FM's noise, AM's carrier reading, 0.5 dB: an empty channel's is 3 at most (fm_sql.h) */
 #define SCAN_S_NEAR     16              /* the S-meter's field: 3 dB under SQL's level may yet be a signal */
 #define SCAN_LONG_MS    600             /* listened to so long at the most: TSQL, DTCS: a carrier, for its tone
                                            (the DSP's 160 ms window, a reading in 40 ms, the gate's 150 ms);
@@ -68,7 +70,7 @@ struct scan_look {
     int tone, there;                    /* ... with a tone asked; its there_ms */
 };
 
-/* is the squelch open whatever comes in, as @sql is set (@quiet: radio.h's),
+/* is the squelch open whatever comes in, as @sql is set (@quiet: radio_sql_reading(@mode)),
  * so that a scan stays on an empty channel: the pages say so (#286) */
 int scan_look_sql_open(int mode, int sql, int quiet);
 /* what a reading says by itself, however soon after the tune:

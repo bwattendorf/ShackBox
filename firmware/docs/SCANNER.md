@@ -108,7 +108,7 @@ skipped (the page counts them).
 | a signal | received while the squelch is open; 2 s after it shuts, on (the resume delay) |
 | priority | the first channel flagged PRIORITY (in a group that is on, not locked out) is looked at every 2 s, also while another channel is being received or held; a signal there takes over |
 | hold | stays on the channel; the priority channel is still looked at |
-| SQL open | with SQL at 0 in FM (under 50 % in AM) the squelch is open on an empty channel too, so the scan stays there: the status line says "SQL open: push the AF knob, turn SQL up" |
+| SQL open | with SQL at 0 (in AM under 50 %, where the DSP's program has no carrier reading) the squelch is open on an empty channel too, so the scan stays there: the status line says "SQL open: push the AF knob, turn SQL up" |
 | busy carrier | a carrier open 60 s without a break (not held) is left and skipped for 60 s |
 | lockout | never stopped on |
 | encrypted | a digital call the decoder flags encrypted is never decoded: ENCRYPTED: skipped is shown, logged, and the channel is skipped for 60 s (the skip time) |
@@ -143,9 +143,9 @@ say so twice, or open the squelch, and a squelch still open from the
 channel before no longer counts as one.
 
 The full times stay where the readings cannot say: no readings (stock's
-DSP program), SQL open on everything (FM with SQL 0, AM with SQL under
-50 %), SSB, CW and the digital voice modes, the LO not locked, and a list
-with `DWELL_MS` over 150. With TSQL or DTCS a channel with a carrier is
+DSP program), SQL open on everything (SQL 0; AM with SQL under 50 % and a
+DSP program without the carrier reading, below), SSB, CW and the digital
+voice modes, the LO not locked, and a list with `DWELL_MS` over 150. With TSQL or DTCS a channel with a carrier is
 given up to 600 ms for its tone, an empty one is left as any.
 
 In the simulation (`tests/test_scan_fast.c`: the real scan code, DSP
@@ -156,6 +156,8 @@ front end guessed; NOT a radio), screen drawing 8 ms a loop:
 |---|---|---|
 | empty FM channels, a second | 2.3 to 3.5 | 9.3 |
 | empty AM channels (SQL 59 %), a second | 2.3 to 3.5 | 6.9 |
+| empty AM channels (SQL 25 %), a second | stays on the first | 6.9 |
+| AM signals 42 to 8 dB over the noise in 9 kHz (SQL 25 %): looks that missed one | | 0 of 126 |
 | signals 40 to 7 dB over the noise in 15 kHz: looks that missed one | 0 of 92 | 0 of 161 |
 | TSQL: looks that missed the right tone | 24 of 24 | 0 of 35 |
 
@@ -178,10 +180,17 @@ scan or no scan (`ui/layout.c`): no more. In the screen simulator the two
 take the drawing for a hopping scan to about a quarter. What that does for
 the channels a second on a radio is not measured yet.
 
+In AM the reading is the carrier's (#288, `drivers/fm_sql.h`): SQL 20 to
+30 % does for an airband scan what it does in FM. Before, AM's squelch was
+open on everything below 50 %, and on an empty channel to about 60 %
+(measured 2027-01-01), so the scan stayed on its first channel.
+
+AM's part is not measured on a radio yet.
+
 **Measuring it on the radio** (receive only, nothing saved; no `mw`
 needed). The radio on its main screen, no scan running, the antenna on:
 
-1. `fm 146.52 fm`, then `fm sql 64` (AM: `fm sql 150`).
+1. `fm 146.52 fm`, then `fm sql 64` (AM the same: `fm 118.0 am`).
 2. `scan time 162.550 162.700 50`: a channel with a steady signal first
    (a weather station, a weak one is the better test), then an empty one
    near it, 50 tunes each. It prints the time from the tune to radio.hz,

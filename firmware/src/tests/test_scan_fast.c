@@ -58,6 +58,7 @@ static struct {
     int every;                          /* drawn in each 100 ms tick, not as scan_draw_due() says */
     int lo_lag, late_pct;               /* of the DSP's words come after the ARM's wait */
     int words;                          /* the DSP's words come */
+    int no_carrier;                     /* a DSP program without AM's carrier reading (#288) */
     int sql, tone;                      /* tone: TSQL on this one, 0.1 Hz */
     struct tx tx[64];
     int n_tx;
@@ -68,7 +69,7 @@ static struct {
     /* the radio as the firmware sees it */
     uint32_t hz, want_hz, sub_hz, sub_sent, sub_sent_at;
     int mode, want_mode, band, asked;
-    int quiet, smeter, meter_new, open;
+    int quiet, carrier, smeter, meter_new, open;
     struct fm_sql sq;
     struct tone_gate gate;
     uint32_t sq_hz, sq_at;
@@ -209,6 +210,8 @@ static void squelch(void)
     }
     if (r.mode == RADIO_FM)
         open = fm_sql_step(&r.sq, setup.sql, r.quiet, r.now - r.sq_at);
+    else if (r.mode == RADIO_AM)
+        open = am_sql_step(&r.sq, setup.sql, r.carrier, r.now - r.sq_at);
     r.sq_at = r.now;
     if (setup.sql >= 127 && r.mode < RADIO_DV)
         open = open && r.smeter >= 0 && scaled(r.smeter) > ((setup.sql - 127) * 16383 >> 7) + (r.open ? 0 : 364);
@@ -228,6 +231,7 @@ static void file_word(uint32_t w)
     }
     r.smeter = (int)(w >> 16 & 0x3FF);
     r.quiet = w & 0x4000 ? (int)(w & 0xFF) : -1;
+    r.carrier = (w & 0x6000) == 0x2000 ? am_sql_quiet((int)(w & 0xFF)) : -1;
     r.meter_new = 1;
 }
 
@@ -237,7 +241,8 @@ static uint32_t dsp_word_now(void)
 
     if (tsq_poll(&w))
         return (uint32_t)w;
-    return 0x1C000000u | (uint32_t)r.field << 16 | (r.rx == &rx_nfm ? 0x4000u | (uint32_t)nfm_quiet() : 0);
+    return 0x1C000000u | (uint32_t)r.field << 16 | (r.rx == &rx_nfm ? 0x4000u | (uint32_t)nfm_quiet() : 0) |
+           (r.rx == &rx_am && !setup.no_carrier ? 0x2000u | (uint32_t)am_carrier() : 0);
 }
 
 static void radio_turn(void)
@@ -279,7 +284,7 @@ static void radio_turn(void)
     if (r.meter_new) {
         r.meter_new = 0;
         r.look = (struct radio_look){ r.look.n + 1, r.hz, r.mode, rx_look_there(&r.at, T(r.poll_at)), r.at.sent_ms,
-                                      r.at.jump, 1, r.quiet, r.smeter };
+                                      r.at.jump, 1, r.mode == RADIO_AM ? r.carrier : r.quiet, r.smeter };
     }
 }
 
@@ -473,7 +478,7 @@ static void fresh(void)
     r.hz = r.sub_hz = r.sub_sent = r.rf_hz = 146000000;
     r.mode = RADIO_FM;
     r.band = band_of(r.hz);
-    r.quiet = r.smeter = -1;
+    r.quiet = r.carrier = r.smeter = -1;
     r.sq_mode = -1;
     r.on_it = -1;
     r.tone_at = 0;
@@ -738,6 +743,73 @@ static void test_mixed(void)
     CHECK_EQ(n.heard, 0);
 }
 
+/* airband in AM at SQL 25 % (#288): before, open on everything; now as FM */
+static void test_am_low(void)
+{
+    static const double cn[] = { 40, 25, 15, 10, 8, 6 };        /* over the noise in 15 kHz: 2.2 dB more in 9 */
+    struct result b, n;
+    int step;
+
+    defaults();
+    scanner_band_add(&list, 118000000u, 75000u, 200, RADIO_AM, "AIR");
+    setup.no_carrier = 1;
+    b = go(0, 20000, 0);
+    CHECK_EQ(r.tunes, 1);               /* the first channel, for ever */
+    setup.no_carrier = 0;
+    n = go(0, 20000, 0);
+    printf("airband, 200 empty channels in AM, SQL 25 %%: before %.1f channels a second, now %.1f; heard wrongly %d, "
+           "now %d\n", b.rate, n.rate, b.wrong, n.wrong);
+    CHECK_EQ(n.heard, 0);
+    CHECK(n.rate > 6.0);
+    CHECK(n.early > 95 * (n.early + n.full) / 100);
+
+    for (int late = 0; late < 2; late++) {
+        defaults();
+        setup.late_pct = late ? 50 : 5;
+        setup.lo_lag = late ? 20 : LO_LAG_MS;
+        list.cfg.resume_ms = 0;
+        list.cfg.busy_ms = 50;
+        list.cfg.skip_ms = 1;
+        for (int i = 0; i < 18; i++) {
+            scanner_ch_add(&list, 118000000u + 25000u * (unsigned)i, RADIO_AM, "X", "G");
+            if (i % 3 == 1)
+                add_tx(118000000u + 25000u * (unsigned)i, cn[i / 3], 0, 0xFFFFFFFFu, 0);
+        }
+        n = go(0, 60000, 0);
+        printf("  signals of 42 to 8 dB over the noise in 9 kHz%s: %.1f channels a second, looks that missed one %d of "
+               "%d, heard wrongly %d\n", late ? ", the LO 20 ms late, half the words late" : "", n.rate, n.missed, n.looks,
+               n.wrong);
+        CHECK(n.looks > 50);
+        CHECK_EQ(n.missed, 0);
+        CHECK_EQ(n.wrong, 0);
+    }
+
+    /* SCAN's own, over the band; each signal ends in its turn */
+    for (step = 0; step < 2; step++) {
+        struct scan_cfg prog = { SCAN_PROG, 118000000, 119000000, 25000, 1, RADIO_AM, 1, 0, 0 };
+
+        defaults();
+        for (int i = 0; step && i < 8; i++)
+            add_tx(118100000u + 100000u * (unsigned)i, 8.0 + 2 * i, 0, 3000 + 7000 * (uint32_t)i, 0);
+        n = go(0, step ? 70000 : 20000, &prog);
+        printf("  SCAN, 118-119/25 %s: %.1f channels a second, never heard %d of %d, heard wrongly %d\n",
+               step ? "with 8 signals" : "empty", n.rate, n.lost, n.sent, n.wrong);
+        CHECK_EQ(n.missed, 0);
+        CHECK_EQ(n.wrong, 0);
+        CHECK(step ? n.lost == 0 : n.rate > 6.0 && n.heard == 0);
+    }
+
+    /* from 50 % up with such a DSP program: by the S-meter alone, as before */
+    defaults();
+    setup.sql = AM_SQL;
+    setup.no_carrier = 1;
+    scanner_band_add(&list, 118000000u, 75000u, 200, RADIO_AM, "AIR");
+    n = go(0, 20000, 0);
+    printf("  SQL 59 %%, no carrier reading: %.1f channels a second\n", n.rate);
+    CHECK_EQ(n.heard, 0);
+    CHECK(n.rate > 5.0);
+}
+
 /* where the readings cannot say, the times alone, as before */
 static void test_fallback(void)
 {
@@ -906,6 +978,9 @@ static void test_sql_open(void)
     CHECK(!scan_look_sql_open(RADIO_FM, 127, -1));
     CHECK(scan_look_sql_open(RADIO_AM, 126, -1));
     CHECK(!scan_look_sql_open(RADIO_AM, 127, -1));
+    CHECK(!scan_look_sql_open(RADIO_AM, 64, 1));        /* the carrier reading (#288): as FM */
+    CHECK(!scan_look_sql_open(RADIO_AM, 127, 1));
+    CHECK(scan_look_sql_open(RADIO_AM, 0, 1));
     CHECK(scan_look_sql_open(RADIO_USB, 0, -1));
     CHECK(!scan_look_sql_open(RADIO_DV, 0, -1));        /* digital voice: silent without a call */
 }
@@ -924,6 +999,7 @@ int main(void)
     test_bursts();
     test_tsql();
     test_mixed();
+    test_am_low();
     test_fallback();
     test_words_stop();
     test_after_strong();

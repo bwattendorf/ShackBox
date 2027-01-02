@@ -129,8 +129,9 @@ static int scan_time(int argc, char **argv)
         say("scan time: two different frequencies, in FM or AM\n");
         return CMD_OK;
     }
-    if (mode == RADIO_FM ? radio.sql <= 0 : radio.sql < 127) {
-        say("the squelch is open whatever comes in: \"fm sql 64\" for FM, \"fm sql 150\" for AM, first\n");
+    if (scan_look_sql_open(mode, radio.sql, radio_sql_reading(mode))) {
+        say("the squelch is open whatever comes in: \"fm sql 64\" first%s\n",
+            mode == RADIO_AM && radio.carrier < 0 ? " (this DSP program, in AM: \"fm sql 150\")" : "");
         return CMD_OK;
     }
     if (scan_ui_running()) {

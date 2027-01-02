@@ -114,7 +114,7 @@ static void chip_show(int on)
 /* SQL open on everything: a scan stays on the first channel (#286) */
 static int sql_open(void)
 {
-    return scan_look_sql_open(tuned_mode(), radio.sql, radio.quiet);
+    return scan_look_sql_open(tuned_mode(), radio.sql, radio_sql_reading(tuned_mode()));
 }
 
 static void start(enum scan_kind kind)

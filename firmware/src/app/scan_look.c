@@ -29,7 +29,24 @@ int scan_look_sql_open(int mode, int sql, int quiet)
 {
     if (mode >= RADIO_DV)
         return 0;                       /* silent without a call, SQL or not */
-    return mode == RADIO_FM && quiet >= 0 ? sql <= 0 : sql < 127;
+    return (mode == RADIO_FM || mode == RADIO_AM) && quiet >= 0 ? sql <= 0 : sql < 127;
+}
+
+/* AM: the carrier reading, where the DSP's program has one (#288), and from
+ * the middle of SQL up the S-meter too */
+static int am_says(const struct radio_look *r, const struct scan_sql *q)
+{
+    int s = q->sql < 127 ? SCAN_LOOK_NONE : q->s_over ? SCAN_LOOK_SIGNAL : q->s_near ? SCAN_LOOK_NEITHER : SCAN_LOOK_EMPTY;
+
+    if (r->quiet < 0)
+        return s;                       /* below the middle: open whatever comes in */
+    if (q->sql <= 0)
+        return SCAN_LOOK_NONE;
+    if (r->quiet <= SCAN_FM_EMPTY)
+        return SCAN_LOOK_EMPTY;
+    if (q->sql >= 127 && s != SCAN_LOOK_SIGNAL)
+        return s;
+    return r->quiet >= fm_sql_threshold(q->sql) ? SCAN_LOOK_SIGNAL : SCAN_LOOK_NEITHER;
 }
 
 int scan_look_says(const struct radio_look *r, const struct scan_sql *q)
@@ -39,11 +56,8 @@ int scan_look_says(const struct radio_look *r, const struct scan_sql *q)
 
     if (!r->locked || r->smeter < 0)
         return SCAN_LOOK_NONE;
-    if (r->mode == RADIO_AM) {
-        if (!s_sql)
-            return SCAN_LOOK_NONE;      /* open whatever comes in */
-        return q->s_over ? SCAN_LOOK_SIGNAL : q->s_near ? SCAN_LOOK_NEITHER : SCAN_LOOK_EMPTY;
-    }
+    if (r->mode == RADIO_AM)
+        return am_says(r, q);
     if (r->mode != RADIO_FM || q->sql <= 0 || r->quiet < 0)
         return SCAN_LOOK_NONE;
     t = fm_sql_threshold(q->sql);
