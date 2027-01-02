@@ -68,6 +68,35 @@ int fm_sql_step(struct fm_sql *s, int sql, int quiet, uint32_t dt_ms);
 #define FM_BUSY_SQL 32
 int fm_sql_busy(int quiet, int carrier, int sql, int squelch_open);
 
+/* AM's carrier squelch (#288): the same decision, from our SHARC program's
+ * carrier reading (src/dsp/am.c am_carrier()) in place of FM's quieting.
+ * Before, AM had the S-meter squelch alone: open on everything below 50 %,
+ * and on an empty channel's noise to about 60 %.
+ *
+ * The reading c is how evenly the phase goes on, 0..255 for 0..1. With
+ * noise of power N and a carrier C in the receive filter it is the square
+ * of a Rice variable's mean unit vector,
+ *   sqrt(pi r) / 2 x exp(-r / 2) x (I0(r / 2) + I1(r / 2)),  r = C / N.
+ * am_sql_quiet() turns that round into (C + N) / N, 0.5 dB a unit, so that
+ * the two modes have one scale and one set of thresholds: an empty channel
+ * 0 to 3, a carrier as strong as the noise 6, 10 dB over it 20,
+ * AM_SQL_MOST and no more above (c is all but 1 there). Under 6 dB it
+ * reads up to 1 dB high: am.c leaves the weak moments out.
+ * The thresholds, the hysteresis, the polls and the hang are FM's, but it
+ * never stays open on an empty channel: the closing point is over
+ * AM_SQL_EMPTY at least, where FM's goes down to 0 at SQL 8 % and less.
+ * The same fm_sql state; no reading (-1) is open, as fm_sql_step(). */
+#define AM_SQL_MOST 30
+#define AM_SQL_EMPTY 3                  /* an empty channel reads this at the most */
+int am_sql_quiet(int c);                /* @c 0..255, or -1 none: -1 */
+int am_sql_step(struct fm_sql *s, int sql, int quiet, uint32_t dt_ms);
+/* Is somebody on the channel, in AM? What waits for a clear channel before
+ * it sends went by the squelch as it was before the carrier test: by the
+ * S-meter alone, below 50 % never clear (@s_over: below 50 %, or the
+ * S-meter over SQL's level). That stays, and a carrier (am_sql_step() at
+ * FM_BUSY_SQL) is somebody too. So never clear where it was not before */
+int am_sql_busy(int s_over, int quiet, int carrier);
+
 /* open, as at the start or a new frequency; the first reading after it
  * decides at once (an empty channel closes without the hang) */
 void fm_sql_reset(struct fm_sql *s);

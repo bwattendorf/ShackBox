@@ -383,7 +383,7 @@ void radio_init(void)
     radio.rf_gain = 255;                /* as 2300FF03 above */
     radio.bt_volume = 0x33;             /* as 52808033 above */
     radio.smeter = -1;                  /* no status word yet */
-    radio.quiet = -1;
+    radio.quiet = radio.carrier = -1;
 }
 
 /* ------------------------------------------------------------ the front end */
@@ -1515,7 +1515,7 @@ int radio_restart(uint32_t hz, int mode)
     scope_force = 1;
     radio.rx = 0;                       /* radio_set: every mode word again */
     radio.smeter = -1;
-    radio.quiet = -1;
+    radio.quiet = radio.carrier = -1;
     if (radio_set(hz, mode) < 0)
         return -1;
     radio_volume(radio.volume);
@@ -1646,6 +1646,8 @@ static void file_word(uint32_t w)
         radio.stereo = type == 1 && dsp_from_sd && (w & 0x8000) != 0;  /* ours: WFM's pilot */
         /* ours: FM's noise squelch reading (dsp/armlink.h, #116) */
         radio.quiet = type == 1 && dsp_from_sd && (w & 0x4000) ? (int)(w & 0xFF) : -1;
+        /* ours: AM's carrier reading (#288), on FM's scale */
+        radio.carrier = type == 1 && dsp_from_sd && (w & 0x6000) == 0x2000 ? am_sql_quiet((int)(w & 0xFF)) : -1;
     }
 }
 
@@ -1766,8 +1768,8 @@ int radio_smeter_db(int m)
  * So 50% opens on any signal, about 75% needs S9, 100% about S9+60 dB.
  * In FM with our SHARC program, the noise squelch too (fm_sql.h, #116):
  * SQL 1..126 the noise test alone, from 127 the noise test at its
- * tightest and the S-meter's; SQL 0 open. With stock's program (no
- * reading) as WFM.
+ * tightest and the S-meter's; SQL 0 open. In AM the same with its carrier
+ * test (#288). With stock's program (no reading) as WFM.
  * Closed: bit 11 of the 01 word clear (audio_word); our SHARC fades the
  * audio over 5 ms (dsp/sqramp.h).
  * In FM, TSQL / DTCS too (tone_sql.h): the audio only on the asked tone
@@ -1798,6 +1800,7 @@ static uint32_t tone_ms(void)
 static void squelch(void)
 {
     int open = 1, quiet = -1, carrier = 1;
+    int s_over = 1;                     /* the S-meter over SQL's level, or not asked */
     static uint32_t sq_at;              /* ticks() at the last call */
     static uint32_t sq_hz;
     static int sq_mode = -1;
@@ -1818,6 +1821,10 @@ static void squelch(void)
         open = fm_sql_step(&fm_sq, radio.sql, q, dt > 1000 ? 1000 : dt);
         quiet = radio.quiet;            /* no word yet: not known, so busy */
         carrier = fm_sql_step(&fm_ch, FM_BUSY_SQL, quiet, dt > 1000 ? 1000 : dt);
+    } else if (radio.mode == RADIO_AM) {
+        quiet = radio.carrier;
+        open = am_sql_step(&fm_sq, radio.sql, quiet, dt > 1000 ? 1000 : dt);
+        carrier = am_sql_step(&fm_ch, FM_BUSY_SQL, quiet, dt > 1000 ? 1000 : dt);
     }
 
     /* Not in the digital voice modes: there the audio is the vocoders'
@@ -1828,6 +1835,7 @@ static void squelch(void)
     if (radio.sql >= 127 && radio.mode < RADIO_DV) {
         int t = (radio.sql - 127) * 16383 >> 7;
 
+        s_over = radio.smeter >= 0 && radio_smeter_scaled(radio.smeter) > t;
         /* the S-meter's own hysteresis: while only the tone keeps it
          * shut, the S-meter's part was open */
         if (!radio.squelch_open && !tone_shut)
@@ -1883,7 +1891,8 @@ static void squelch(void)
         radio.squelch_open = open;
         sent_at = ticks();
     }
-    radio.channel_busy = fm_sql_busy(quiet, carrier, radio.sql, open);
+    radio.channel_busy = radio.mode == RADIO_AM ? am_sql_busy(s_over, quiet, carrier)
+                                                : fm_sql_busy(quiet, carrier, radio.sql, open);
 }
 
 /* The readings dated, for the scans (rx_look.h): a turn before the DSP is
@@ -1917,7 +1926,7 @@ static void look_read(void)
     l.sent_ms = rx_look.sent_ms;
     l.jump = rx_look.jump;
     l.locked = hw_hz < 25000000u || !radio_pll_unlk();  /* as radio_lo_bad() reads it */
-    l.quiet = radio.quiet;
+    l.quiet = radio_sql_reading(radio.mode);
     l.smeter = radio.smeter;
     irq = pins_irq_off();
     look_now = l;

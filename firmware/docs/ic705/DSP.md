@@ -964,6 +964,21 @@ AM's change, preamp off, nothing there [HW]: 131.55 MHz AM -4, USB -15, FM
 -32 dB over S9; 145.01 MHz 0, -15, -28. What stock's DSP shows in AM is not
 measured. Tests: test_am_meter, test_nfm_meter.
 
+**AM's squelch in our program** (2027-01-01, #288). Measured first [HW]:
+118.000 MHz AM, nothing there, the S-meter at about -28 dB over S9: open at
+SQL 25, 47 and 57 %, by turns at 61 %, shut at 63 %, as only FM had a noise
+squelch. Stock has one in AM in the air band alone (above); ours is in AM
+everywhere. The S-meter's word has bit 13 set in AM (bit 14 is FM's) and in
+bits 7..0 how evenly the phase goes on, 0..255 (am.c `am_carrier()`: the turn
+over 1.33 ms, #276's, in an average of its own of 160 looks at 12 kHz, the
+envelope's valleys left out). The ARM (drivers/fm_sql.c `am_sql_quiet()`)
+makes (C + N) / N of it, in FM's 0.5 dB units, and FM's thresholds decide:
+SQL 25 % opens at about 4 dB over the noise in the filter, closes at about 0
+dB, after 150 ms. It costs the SHARC about 45 cycles a frame of 5120 on
+average in AM, and nothing more in the busiest frame (the built program in the
+simulator, an instruction a cycle: 2108 before, 2151 now). Simulated only,
+not checked on a radio. Tests: test_am_sql, test_scan_fast, test_dsp_words.
+
 **The V/UHF tracking filters** (DAC 2 channels 2 and 3) are calibrated in
 the EEPROM's `0x3FE7E`: ch2/ch3 pairs at 108, 146 and 200 MHz, then at
 400, 435 and 470 MHz. The user's radio has `72 29`, `9F 81`, `DD E0`,

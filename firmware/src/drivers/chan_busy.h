@@ -6,7 +6,8 @@
  * The signal: in FM the noise squelch and the S-meter's (before the tone
  * squelch: a signal without our tone is one), known from SQL 1 up; in every
  * other mode the S-meter over SQL, known only with SQL at its middle or
- * above, as below it the squelch is open whatever comes in; in a DV mode a
+ * above, as below it the S-meter is not compared (AM's carrier squelch,
+ * #288, closes there, but counts for nothing here); in a DV mode a
  * call being received as well, whatever SQL is. DMR sends in one slot of
  * two, so in the DV modes a signal counts for CHAN_DV_HOLD_MS after it.
  * The color code: DMR bursts decoded, for CHAN_CC_HOLD_MS after the last
@@ -28,7 +29,7 @@
 #define CHAN_CC_HOLD_MS   1000
 #define CHAN_STALE_MS     250           /* a reading older than this is none (one every 10 ms or so) */
 #define CHAN_CC_MAX       15
-#define CHAN_SQL_MID      127           /* radio.c squelch(): below it always open */
+#define CHAN_SQL_MID      127           /* radio.c squelch(): below it the S-meter is not compared */
 
 struct chan_in {
     int on;                             /* receiving (not transmitting) */

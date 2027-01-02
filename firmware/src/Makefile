@@ -1705,6 +1705,10 @@ export TEST_SRC_fm_pre := dsp/keyer.c dsp/tonesq.c dsp/cessb.c
 # test_am_meter: the S-meter in AM (dsp/am.c, #included, against CW's and FM's, #276)
 TESTS += am_meter
 export TEST_SRC_am_meter := dsp/tonesq.c
+# test_am_sql: AM's carrier squelch (#288), am.c's reading (#included) and
+# drivers/fm_sql.c, on made-up AM; and that "channel busy" is never looser
+TESTS += am_sql
+export TEST_SRC_am_sql := drivers/fm_sql.c
 # FM's tone squelch on the SHARC (dsp/tonesq.c, the 5C word): test_nfm_meter
 # runs FM's receiver, which feeds it; test_tone_dsp its CTCSS / DCS / burst
 # through tx.c's FM (#included) and nfm.c's receiver (its own unit, with agc.c)

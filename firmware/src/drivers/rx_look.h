@@ -25,7 +25,7 @@ struct radio_look {
     int sent_ms;                        /* the frequency went to the sub-CPU this long after radio.hz changed; -1 not yet */
     int jump;                           /* the band or the mode changed on the way here (or it transmitted) */
     int locked;                         /* the LO said so, or is not used (below 25 MHz) */
-    int quiet, smeter;                  /* radio.h's */
+    int quiet, smeter;                  /* radio.h's; quiet: radio_sql_reading(mode) */
 };
 
 #define RX_LOOK_GAP_MS 500              /* no turn for so long: as if just tuned (a slow screen alone takes some 100 ms) */

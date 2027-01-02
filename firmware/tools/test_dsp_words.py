@@ -212,6 +212,13 @@ def main():
     status_c = re.sub(r"\s+", " ", strip_comments((ROOT / "dsp/status.c").read_text()))
     ok("(quiet >= 0 ? 0x4000 | (quiet & 0xFF) : 0)" in status_c,
        "dsp/status.c: the reading in bits 7..0 with bit 14, in the S-meter's word")
+    # AM's carrier reading (#288; tests/test_am_sql.c): the same byte, told
+    # apart by bit 13, never both, so an ARM program from before it takes
+    # nothing for FM's
+    ok("status_carrier(rx == &rx_am && !transmitting && !loopback ? am_carrier() : -1);" in flat,
+       "dsp/main.c: the carrier reading only from rx_am, receiving")
+    ok("(carrier >= 0 && quiet < 0 ? 0x2000 | (carrier & 0xFF) : 0)" in status_c,
+       "dsp/status.c: the carrier reading with bit 13, bit 14 clear")
     # FM's tone squelch reading (integ 2026-12-23): NOT in the S-meter's
     # word (whose bit 14 and bits 7..0 are #116's) but its own type-2 word
     # 2C 00 rr rr, only while a decoder is on, only in place of an S-meter
@@ -242,6 +249,21 @@ def main():
     sqb = re.sub(r"\s+", " ", body(strip_comments((ROOT / "drivers/radio.c").read_text()), "squelch"))
     ok(re.search(r"if \(radio\.mode == RADIO_FM\) \{.*open = fm_sql_step\(&fm_sq, radio\.sql, q,", sqb) is not None,
        "drivers/radio.c: squelch() asks fm_sql_step() in FM")
+    # AM's (#288): from our program only, bit 13 alone; and what waits for a
+    # clear channel goes by the S-meter as before it, a carrier on top
+    ok("radio.carrier = type == 1 && dsp_from_sd && (w & 0x6000) == 0x2000 ? am_sql_quiet((int)(w & 0xFF)) : -1;" in radio_c,
+       "drivers/radio.c: AM's reading from our program only (bit 13)")
+    ok(re.search(r"\} else if \(radio\.mode == RADIO_AM\) \{ quiet = radio\.carrier; "
+                 r"open = am_sql_step\(&fm_sq, radio\.sql, quiet,[^;]*; "
+                 r"carrier = am_sql_step\(&fm_ch, FM_BUSY_SQL, quiet,[^;]*; \}", sqb) is not None,
+       "drivers/radio.c: squelch() asks am_sql_step() in AM")
+    ok(re.search(r"int s_over = 1;", sqb) is not None and len(re.findall(r"\bs_over = ", sqb)) == 2
+       and re.search(r"if \(radio\.sql >= 127 && radio\.mode < RADIO_DV\) \{ int t = \(radio\.sql - 127\) \* 16383 >> 7; "
+                     r"s_over = radio\.smeter >= 0 && radio_smeter_scaled\(radio\.smeter\) > t;", sqb) is not None
+       and sqb.count("radio.channel_busy =") == 1
+       and "radio.channel_busy = radio.mode == RADIO_AM ? am_sql_busy(s_over, quiet, carrier) "
+           ": fm_sql_busy(quiet, carrier, radio.sql, open);" in sqb,
+       "drivers/radio.c: AM's channel busy by the S-meter as before (always under 50 %), or a carrier")
     ok("open = open && radio.smeter >= 0" in sqb, "drivers/radio.c: from 50 % the S-meter's test as well, not instead")
 
     # VOX's levels (ShackBox, #118; tests/test_vox_lvl.c has the levels):

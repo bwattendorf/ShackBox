@@ -60,10 +60,11 @@ struct radio_state {
     volatile int smeter;                /* S-meter, 0..0x3FF (0x100 about S9); -1 none yet */
     volatile int stereo;                /* WFM: our DSP has the stereo pilot */
     volatile int quiet;                 /* FM: our DSP's noise squelch reading, 0..255; -1 none (fm_sql.h) */
+    volatile int carrier;               /* AM: the same from our DSP's carrier reading (am_sql_quiet); -1 none */
     volatile int ovf;                   /* the ADC overloads (type 9) */
     volatile int squelch_open;          /* the audio is on (radio.c, squelch()) */
     volatile int channel_busy;          /* somebody on the channel, whatever SQL is (fm_sql.h, fm_sql_busy);
-                                         * not FM: the squelch open. 1 until known */
+                                         * AM: am_sql_busy; the rest: the squelch open. 1 until known */
     volatile int scope_khz;             /* the band scope's span, kHz across; 0 none */
     volatile int scope_fix;             /* 0 CENTER: on the station; 1 FIX: moves by spans */
     volatile uint32_t scope_centre;     /* the window's centre, Hz */
@@ -71,6 +72,12 @@ struct radio_state {
     volatile int rit_on, rit;           /* RIT, and its offset in Hz: the receiver at hz + rit */
 };
 extern struct radio_state radio;
+
+/* the squelch's reading in @mode: FM's noise, AM's carrier; -1 none */
+static inline int radio_sql_reading(int mode)
+{
+    return mode == RADIO_FM ? radio.quiet : mode == RADIO_AM ? radio.carrier : -1;
+}
 
 /* the S-meter field @m (radio.smeter) as stock's S value for the band the
  * receiver is on: 0 S0, 8191 S9, 16383 S9+60 dB (the radio's calibration) */

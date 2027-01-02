@@ -225,7 +225,7 @@ receiver" argument.
 - **One global `struct radio_state radio`** (`drivers/radio.h:40-66`, the
   `extern` at line 67): the tuned `hz`, `mode`, `band`, `filter`, `volume`,
   `rf_gain`, `agc`, `preamp`, `nb/nr/notch`, `sql`, the S-meter `smeter`,
-  `stereo`, `quiet`, `ovf`, `squelch_open`, the whole band scope
+  `stereo`, `quiet`, `carrier`, `ovf`, `squelch_open`, the whole band scope
   (`scope_khz`, `scope_centre`, `scope_lo/hi`, `scope_fix`) and `rit`. About
   120 `.c`/`.h` files read or write `radio.<field>` directly (measured by
   grep on `b3-int`), from pages to modes to tx_guard. There is no second
