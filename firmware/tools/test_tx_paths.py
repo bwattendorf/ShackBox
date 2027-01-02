@@ -3310,9 +3310,11 @@ def main():
     for name, t in (("app/hs_live.c", lp0), ("app/hs_live_ui.c", lv0)):
         hit = re.search(entry, t)
         ok(hit is None, "%s names a transmit entry point (%s)" % (name, hit.group(0) if hit else ""))
-        hit = re.search(r"\b(tx_guard_(?!enabled\b)\w+|radio_(?!request\b|can_tune\b|mode_ok\b|cp_hand\b)\w+|hotspot_(tx|fm)_unlock|"
+        hit = re.search(r"\b(tx_guard_(?!enabled\b)\w+|radio_(?!request\b|can_tune\b|mode_ok\b|cp_hand\b|want_hz\b)\w+|hotspot_(tx|fm)_unlock|"
                         r"nt_unlock|hs_air_(?!lacks\b)\w+|duplex_\w+|txfreq_\w+|hsx_tx_pct|hsx_tot_min)\b", t)
         ok(hit is None, "%s: only looks at the transmitter's state (%s)" % (name, hit.group(0) if hit else ""))
+        ok(not re.search(r"\bradio_want_hz\s*([-+*/|&^]|<<|>>)?=(?!=)|&\s*radio_want_hz\b|\bradio_want_hz\s*(\+\+|--)", t),
+           "%s: where the radio goes is read, and asked by radio_request()" % name)
     ok(not re.search(r"\bhotspot_link|\bnt_set_on|\bsettings_(set|update)|\bradio_request", lp), "hs_live.c: decides, sets nothing itself")
     ok(squeeze(body(lp, "hsl_air_off")) == "{ if (!s->hsx_relay && !s->hsx_rf_tx) return 0; s->hsx_relay = s->hsx_rf_tx = 0; return 1; }",
        "hsl_air_off(): RELAY and RF TX off, nothing else")
@@ -3354,10 +3356,13 @@ def main():
     # plug channel first, simplex and no tone (the channel zeroed) to the
     # hotspot's own FREQ, back by what MIC V/M kept
     tu, gb = body(lv, "tune_hotspot"), body(lv, "give_back")
-    at = [tu.find(w) for w in ("memset(&c, 0, sizeof c);", "c.hz = s->hsx_rx_hz;", "if (mem_extra_busy())", "cp_tune_leave(",
+    ok(squeeze(body(lv, "hot_ch")) == "{ struct mem_ch c; memset(&c, 0, sizeof c); c.hz = hz; c.mode = (int8_t)mode; return c; }",
+       "hs_live_ui.c hot_ch(): a channel with no shift, no split, no tone")
+    at = [tu.find(w) for w in ("c = hot_ch(s->hsx_rx_hz, hsl_radio_mode(s, ", "if (mem_extra_busy())", "cp_tune_leave(",
                                "radio_request(c.hz, c.mode);", "mem_extra_apply(&c);")]
     ok(-1 not in at and at == sorted(at), "hs_live_ui.c tune_hotspot(): as RPT DIR's listen(), to FREQ, simplex (%s)" % at)
-    at = [gb.find(w) for w in ("mem_extra_busy() || hotspot_air_busy()", "radio.hz != before.hot_hz", "cp_tune_leave(",
+    at = [gb.find(w) for w in ("mem_extra_busy() || hotspot_air_busy()", "asked_hz() != before.hot_hz", "cp_tune_leave(",
+                               "mem_extra_vfo_keep(&before.extra, &before.put, &c);",
                                "radio_request(before.hz, before.mode);", "mem_extra_vfo_back(")]
     ok(-1 not in at and at == sorted(at), "hs_live_ui.c give_back(): not while transmitting, not over the operator's own tuning (%s)" % at)
     ok(len(re.findall(r"\bradio_request\(", lv)) == 2, "hs_live_ui.c: tunes in those two alone")

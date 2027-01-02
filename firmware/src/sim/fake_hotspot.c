@@ -1,8 +1,8 @@
 /* MENU > DV GW as it looks on a network, for pictures and tests: "hotlook
  * dmr" (linked, a station talking), "failed" (refused), "trying", "three"
  * (networks), "off" (the real one again); "ready" (LIVE's HOTSPOT with
- * nothing missing), "rfon" (RELAY and RF TX on), "say". Nothing is linked. All calls and
- * servers are made up (a suffix of four letters is nobody's there). */
+ * nothing missing), "rfon" (RELAY and RF TX on), "shift" (DUP- and a tone, by
+ * hand), "tone" (another tone), "say". Nothing is linked. All calls and servers are made up (a suffix of four letters is nobody's there). */
 #include <stdio.h>
 #include <string.h>
 #include "FreeRTOS.h"
@@ -14,6 +14,7 @@
 #include "radio.h"
 #include "lib.h"
 #include "remote.h"
+#include "duplex.h"
 #include "hs_tune.h"
 #include "settings.h"
 #include "tx_guard.h"
@@ -86,8 +87,9 @@ static void say_it(void)
     hotspot_status(&s);
     SETTINGS_FIELD(hsx_relay, &relay);
     SETTINGS_FIELD(hsx_rf_tx, &rf_tx);
-    say("hotlook: link=%d term=%d live=%d relay=%d rf_tx=%d hz=%lu mode=%s asked=%d keyed=%d\n", s.link_on, nt_is_on(), hotspot_live_on(), relay, rf_tx,
-        (unsigned long)radio.hz, radio.mode == RADIO_FM ? "FM" : hs_mode_name(hs_tune_hsm(radio.mode)), radio_want_tx, tx_guard_keyed_src());
+    say("hotlook: link=%d term=%d live=%d relay=%d rf_tx=%d hz=%lu mode=%s asked=%d keyed=%d dup=%d tone=%d/%d\n", s.link_on, nt_is_on(), hotspot_live_on(), relay, rf_tx,
+        (unsigned long)radio.hz, radio.mode == RADIO_FM ? "FM" : hs_mode_name(hs_tune_hsm(radio.mode)), radio_want_tx, tx_guard_keyed_src(),
+        duplex_get(), radio_tone.mode, radio_tone.ctcss);
 }
 
 int sim_hs_look(const char *what)
@@ -99,6 +101,16 @@ int sim_hs_look(const char *what)
     }
     if (!strcmp(what, "rfon")) {
         settings_update(rf_on, 0);
+        return 0;
+    }
+    if (!strcmp(what, "shift")) {
+        duplex_set(DUP_MINUS);
+        radio_tone.mode = TONE_TONE;
+        radio_tone.ctcss = 8;
+        return 0;
+    }
+    if (!strcmp(what, "tone")) {
+        radio_tone.ctcss = 20;
         return 0;
     }
     if (!strcmp(what, "say")) {

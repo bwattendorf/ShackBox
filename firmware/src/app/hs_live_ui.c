@@ -85,9 +85,9 @@ static struct live *u;
  * when the page closes. have 0: nothing to put back */
 static struct {
     uint8_t have, due;                  /* due: HOTSPOT was left */
+    uint8_t mode, hot_mode;             /* RADIO_* */
     uint32_t hz, hot_hz;
-    int mode;
-    struct mem_extra_vfo extra;
+    struct mem_extra_vfo extra, put;    /* @put: as START left them, to see what is changed by hand since */
 } before;
 
 static const char *text(int i, char *out, int size)
@@ -176,19 +176,33 @@ static int air_off(void)
     return relay || rf_tx ? -1 : 0;
 }
 
+static uint32_t asked_hz(void)
+{
+    return radio_want_hz ? radio_want_hz : radio.hz;    /* where it goes, if it is not there yet */
+}
+
+/* START's channel: no shift, no split, no tone */
+static struct mem_ch hot_ch(uint32_t hz, int mode)
+{
+    struct mem_ch c;
+
+    memset(&c, 0, sizeof c);
+    c.hz = hz;
+    c.mode = (int8_t)mode;
+    return c;
+}
+
 /* the radio to the hotspot's FREQ in its TX MODE, simplex, as RPT DIR tunes
  * to a repeater: 0, or -1 with why not said. Receiving: nothing is asked of
  * the transmitter */
 static int tune_hotspot(const struct settings *s)
 {
-    struct mem_ch c;
+    struct mem_ch c, was;
     char t[80], f[16];
-    uint32_t hz = radio.hz;
+    uint32_t hz = asked_hz();
     int mode = radio.mode, on_channel = cp_tune_channel() != 0;
 
-    memset(&c, 0, sizeof c);            /* no shift, no split, no tone */
-    c.hz = s->hsx_rx_hz;
-    c.mode = (uint8_t)hsl_radio_mode(s, mode == RADIO_NXDN96);
+    c = hot_ch(s->hsx_rx_hz, hsl_radio_mode(s, mode == RADIO_NXDN96));
     if (mem_extra_busy()) {
         menu_ui_note(tr(STR_CP_TRANSMITTING));
         return -1;
@@ -200,34 +214,44 @@ static int tune_hotspot(const struct settings *s)
         return -1;
     }
     before.due = 0;
-    if ((!before.have || hz != before.hot_hz) && hz && !on_channel && (hz != c.hz || mode != c.mode)) {
-        mem_extra_vfo_save(&before.extra, &c);
-        before.hz = hz;
-        before.mode = mode;
-        before.have = 1;
-    } else if (on_channel) {
+    if (on_channel || !hz) {
         before.have = 0;                /* a code plug channel: picked again by hand */
+    } else if (!before.have || hz != before.hot_hz) {
+        mem_extra_vfo_save(&before.extra, &c);  /* also on FREQ already: its shift, SPLIT and tone go */
+        before.hz = hz;
+        before.mode = (uint8_t)mode;
+        before.have = 1;
+    } else {                            /* START again, there since the last one */
+        was = hot_ch(before.hot_hz, before.hot_mode);
+        mem_extra_vfo_keep(&before.extra, &before.put, &was);
     }
     before.hot_hz = c.hz;
+    before.hot_mode = (uint8_t)c.mode;
     radio_request(c.hz, c.mode);
     radio_cp_hand = 1;
     mem_extra_apply(&c);
+    mem_extra_vfo_save(&before.put, &c);
     return 0;
 }
 
 /* HOTSPOT left: the frequency and mode of before, once nothing transmits;
- * not when the operator has tuned elsewhere since */
+ * not when the operator has tuned elsewhere since, and nothing over a shift,
+ * tone or route he changed since */
 static void give_back(void)
 {
+    struct mem_ch c;
+
     if (!before.due || mem_extra_busy() || hotspot_air_busy())
         return;
     before.due = 0;
     if (!before.have)
         return;
     before.have = 0;
-    if (radio.hz != before.hot_hz || cp_tune_channel() || !takes(before.mode, before.hz) ||
+    if (asked_hz() != before.hot_hz || cp_tune_channel() || !takes(before.mode, before.hz) ||
         cp_tune_leave(before.hz, before.mode))
         return;
+    c = hot_ch(before.hot_hz, before.hot_mode);
+    mem_extra_vfo_keep(&before.extra, &before.put, &c);
     radio_request(before.hz, before.mode);
     radio_cp_hand = 1;
     mem_extra_vfo_back(&before.extra);

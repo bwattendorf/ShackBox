@@ -38,5 +38,9 @@ void mem_extra_capture(struct mem_ch *c);
 /* the VFO's, before @c is recalled over it; and back */
 void mem_extra_vfo_save(struct mem_extra_vfo *v, const struct mem_ch *c);
 void mem_extra_vfo_back(const struct mem_extra_vfo *v);
+/* before _back: what the operator changed by hand since @c's extras went in
+ * is his. @put: _save again, right after that; every field that is not so now
+ * goes into @v as it is now */
+void mem_extra_vfo_keep(struct mem_extra_vfo *v, const struct mem_extra_vfo *put, const struct mem_ch *c);
 
 #endif

@@ -98,6 +98,29 @@ wait 800
 ui touch 50 248
 wait 2500
 hotlook say
+# already on FREQ in its mode, with a shift and a tone of its own: gone for
+# START, back with RADIO, which comes at once; a tone changed meanwhile stays
+radio 433650000 DMR
+hotlook shift
+wait 800
+ui touch 240 248
+wait 900
+ui touch 300 196
+wait 200
+hotlook say
+ui touch 50 248
+wait 2500
+hotlook say
+ui touch 240 248
+wait 900
+ui touch 300 196
+wait 900
+hotlook tone
+ui touch 50 248
+wait 2500
+hotlook say
+radio 145500000 FM
+wait 800
 # over it: RPT DIR, SAVED; EXIT comes back, and out
 ui touch 340 248
 wait 1500

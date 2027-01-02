@@ -332,6 +332,57 @@ static void test_dstar(void)
     CHECK(!set.dv_r1[0] && !set.dv_r2[0]);
 }
 
+/* away to a frequency of its own and back (DV GW > LIVE): what was there
+ * before comes back, but for what the operator changed by hand meanwhile */
+static void test_keep(void)
+{
+    static const uint8_t ur[8] = { 'N', '0', 'A', 'A', 'A', 'A', 0, 0 };
+    struct mem_ch hot = ch(433650000, RADIO_FM, MEM_DUP_SIMPLEX, 0);
+    struct mem_extra_vfo v, put;
+
+    for (int hand = 0; hand < 7; hand++) {
+        fresh();
+        radio.mode = RADIO_FM;
+        radio.filter = 1;
+        duplex_set(DUP_MINUS);
+        duplex_set_offset(DUP_BAND_70CM, 5000000);
+        radio_tone.mode = TONE_TONE;
+        txfreq_set_split_hz(439000000);
+        txfreq_set_split(1);
+        memcpy(set.dv_ur, "CQCQCQ", 6);
+        mem_extra_vfo_save(&v, &hot);
+        mem_extra_apply(&hot);
+        mem_extra_vfo_save(&put, &hot);
+        radio.filter = 0;
+        CHECK(duplex_get() == DUP_SIMPLEX && radio_tone.mode == TONE_OFF && !txfreq_split());
+        switch (hand) {
+        case 1: duplex_set(DUP_PLUS); break;
+        case 2: duplex_set_offset(DUP_BAND_70CM, 7600000); break;
+        case 3: radio_tone.ctcss = 20; break;
+        case 4: memcpy(set.dv_ur, ur, 8); memcpy(set.dv_r1, ur, 8); dr_access_set("N0AAAA B", 433650000, 0); break;
+        case 5: txfreq_set_split_hz(438000000); break;
+        case 6: radio.filter = 1; radio_tone.mode = TONE_TSQL; break;
+        }
+        mem_extra_vfo_keep(&v, &put, &hot);
+        mem_extra_vfo_back(&v);
+        CHECK_EQ(duplex_get(), hand == 1 ? DUP_PLUS : DUP_MINUS);
+        CHECK_EQ(duplex_offset(DUP_BAND_70CM), hand == 2 ? 7600000 : 5000000);
+        CHECK_EQ(radio_tone.ctcss, hand == 3 ? 20 : 8);
+        CHECK_EQ(radio_tone.mode, hand == 6 ? TONE_TSQL : TONE_TONE);
+        CHECK(!memcmp(set.dv_ur, hand == 4 ? (const char *)ur : "CQCQCQ\0\0", 8));
+        CHECK(!memcmp(set.dv_r1, hand == 4 ? (const char *)ur : "\0\0\0\0\0\0\0\0", 8));
+        {
+            struct dr_access a;
+
+            dr_access_get(&a);
+            CHECK_EQ(a.set != 0, hand == 4);
+        }
+        CHECK_EQ(txfreq_split(), hand != 5);
+        CHECK_EQ(txfreq_split_hz(), hand == 5 ? 438000000u : 439000000u);
+        CHECK_EQ(radio_want_filter, 1);
+    }
+}
+
 int main(void)
 {
     CHECK_EQ(mem_extra_busy(), 0);
@@ -343,6 +394,7 @@ int main(void)
     test_apply();
     test_plain();
     test_capture();
+    test_keep();
     test_vm();
     return check_done("test_mem_extra");
 }

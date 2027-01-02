@@ -171,3 +171,39 @@ void mem_extra_vfo_back(const struct mem_extra_vfo *v)
     if (v->fm_filter >= 0)
         radio_want_filter = v->fm_filter;
 }
+
+void mem_extra_vfo_keep(struct mem_extra_vfo *v, const struct mem_extra_vfo *put, const struct mem_ch *c)
+{
+    struct mem_extra_vfo now;
+
+    mem_extra_vfo_save(&now, c);
+    if (now.dir != put->dir || now.by_hand != put->by_hand) {
+        v->dir = now.dir;
+        v->by_hand = now.by_hand;
+    }
+    if (now.offset != put->offset)
+        v->offset = now.offset;
+    if (now.split != put->split || now.split_hz != put->split_hz) {
+        v->split = now.split;
+        v->split_hz = now.split_hz;
+    }
+    if (now.tone.mode != put->tone.mode)
+        v->tone.mode = now.tone.mode;
+    if (now.tone.ctcss != put->tone.ctcss)
+        v->tone.ctcss = now.tone.ctcss;
+    if (now.tone.dcs != put->tone.dcs || now.tone.dcs_inv != put->tone.dcs_inv) {
+        v->tone.dcs = now.tone.dcs;
+        v->tone.dcs_inv = now.tone.dcs_inv;
+    }
+    if (memcmp(now.ur, put->ur, 8))
+        memcpy(v->ur, now.ur, 8);
+    if (memcmp(now.r1, put->r1, 8))
+        memcpy(v->r1, now.r1, 8);
+    if (memcmp(now.r2, put->r2, 8))
+        memcpy(v->r2, now.r2, 8);
+    if (now.access.set != put->access.set || now.access.out_hz != put->access.out_hz ||
+        now.access.offset_hz != put->access.offset_hz || memcmp(now.access.rpt1, put->access.rpt1, sizeof now.access.rpt1))
+        v->access = now.access;
+    if (v->fm_filter >= 0 && mode_fm(c->mode) && now.fm_filter >= 0 && now.fm_filter != (c->narrow ? 1 : 0))
+        v->fm_filter = now.fm_filter;   /* (the one asked for is not in yet at _save) */
+}

@@ -17,6 +17,7 @@ import tempfile
 REPO = pathlib.Path(__file__).resolve().parent.parent
 SIM = REPO / "src/build/sim/shackbox-sim"
 SCRIPT = REPO / "sim/scripts/hotspot_live.txt"
+DUP_MINUS = 1                           # duplex.h
 checks = failed = 0
 
 
@@ -43,8 +44,8 @@ with tempfile.TemporaryDirectory() as tmp:
     (out / "said.txt").write_text(said)
     ok(r.returncode == 0, "the simulator ran: " + r.stderr[-300:])
     s = [dict(x.split("=") for x in l.split()) for l in re.findall(r"hotlook: (.*)", said)]
-    ok(len(s) == 8, "%d states said" % len(s))
-    s += [{}] * 8
+    ok(len(s) == 11, "%d states said" % len(s))
+    s += [{}] * 11
 
     def state(i, what, **want):
         got = {k: s[i].get(k) for k in want}
@@ -57,8 +58,11 @@ with tempfile.TemporaryDirectory() as tmp:
     state(4, "START: on for now, nothing saved", link=1, term=0, live=1, relay=0, rf_tx=0, hz=433650000, mode="DMR")
     state(5, "RADIO: as before", link=0, term=0, live=0, relay=0, rf_tx=0, hz=146940000, mode="FM")
     state(6, "RADIO after the operator tuned", link=0, term=0, live=0, relay=0, rf_tx=0, hz=145500000)
-    state(7, "LIVE closed", link=0, term=0, live=0, relay=0, rf_tx=0, hz=145500000)
-    for i, x in enumerate(s[:8]):
+    state(7, "START, on FREQ already: simplex", live=1, hz=433650000, mode="DMR", dup=0)
+    state(8, "RADIO: its shift and tone back", live=0, hz=433650000, mode="DMR", dup=DUP_MINUS, tone="1/8")
+    state(9, "a tone set by hand meanwhile stays", live=0, hz=433650000, mode="DMR", dup=DUP_MINUS, tone="1/20")
+    state(10, "LIVE closed", link=0, term=0, live=0, relay=0, rf_tx=0, hz=145500000)
+    for i, x in enumerate(s[:11]):
         ok(x.get("asked") == "0" and x.get("keyed") == "-1", "%d: nothing asked for the transmitter (%s)" % (i, x))
     # "fit text": a text cut off or off the screen, or covered by a key. What
     # a page over the whole screen or the question lies over is not looked at
