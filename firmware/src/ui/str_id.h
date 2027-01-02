@@ -3175,6 +3175,12 @@ enum str_id {
     STR_SSTV_SAVED_PICTURE_OF_MULTI,
     STR_SSTV_STARTING_THE_DECODER,
     STR_SSTV_RECEIVING_ABOUT_S_LEFT,
+    STR_SSTV_NO_SIGNAL,
+    STR_SSTV_FADED_GOES_ON,
+    STR_SSTV_RESUMED_S_LEFT,
+    STR_SSTV_JOINED_S_LEFT,
+    STR_SSTV_DONE_RESUMED,
+    STR_SSTV_DONE_JOINED,
     STR_SSTV_THE_SIGNAL_S_SYNC,
     STR_SSTV_PICTURE_DONE_LISTENING_FOR,
     STR_SSTV_LISTENING_FOR_A_VIS,
@@ -7557,7 +7563,7 @@ enum str_id {
 #define STR_SSTV_SSTV_NO_PICTURES_SAVED_EN "SSTV: no pictures saved yet"
 #define STR_SSTV_SSTV_READING_THE_CARD_EN "SSTV: reading the card"
 #define STR_SSTV_VIEW_THE_SAVED_PICTURES_EN "VIEW: the saved pictures"
-#define STR_SSTV_MARTIN_SCOTTIE_ROBOT_36_EN "Martin, Scottie, Robot 36/72, PD; not yet checked on a real signal"
+#define STR_SSTV_MARTIN_SCOTTIE_ROBOT_36_EN "Heard on the air: part of one Robot 36 picture (ISS). The other modes: not yet"
 #define STR_SSTV_SAVE_EN "SAVE"
 #define STR_SSTV_AUTO_SAVE_EN "AUTOSAVE"
 #define STR_SSTV_CLEAR_EN "CLEAR"
@@ -7580,9 +7586,15 @@ enum str_id {
 #define STR_SSTV_SAVED_PICTURE_OF_MULTI_EN "Saved picture %d of %d: MULTI or a touch, the next; VIEW, back"
 #define STR_SSTV_STARTING_THE_DECODER_EN "Starting the decoder"
 #define STR_SSTV_RECEIVING_ABOUT_S_LEFT_EN "Receiving: about %d s left"
-#define STR_SSTV_THE_SIGNAL_S_SYNC_EN "The signal's sync was lost: listening for the next VIS"
+#define STR_SSTV_NO_SIGNAL_EN "NO SIGNAL"
+#define STR_SSTV_FADED_GOES_ON_EN "No signal: the picture goes on for %d s, should it come back"
+#define STR_SSTV_RESUMED_S_LEFT_EN "Back after a fade: about %d s left"
+#define STR_SSTV_JOINED_S_LEFT_EN "Joined late, its start was not heard: at most %d s left"
+#define STR_SSTV_DONE_RESUMED_EN "Picture done, with a fade in it: listening for the next"
+#define STR_SSTV_DONE_JOINED_EN "Picture done, joined late (its top is missing): listening"
+#define STR_SSTV_THE_SIGNAL_S_SYNC_EN "The signal went and did not come back: listening for the next"
 #define STR_SSTV_PICTURE_DONE_LISTENING_FOR_EN "Picture done: listening for the next VIS"
-#define STR_SSTV_LISTENING_FOR_A_VIS_EN "Listening for a VIS: Martin, Scottie, Robot 36/72, PD"
+#define STR_SSTV_LISTENING_FOR_A_VIS_EN "Listening: Martin, Scottie, Robot 36/72, PD"
 #define STR_NAVTEX_KINDS_EN "KINDS"
 #define STR_NAVTEX_STATIONS_EN "STATIONS"
 #define STR_NAVTEX_ALL_EN "ALL"
@@ -11979,6 +11991,12 @@ static const char *const lang_key_names[STR_N] = {
     "SSTV_SAVED_PICTURE_OF_MULTI",
     "SSTV_STARTING_THE_DECODER",
     "SSTV_RECEIVING_ABOUT_S_LEFT",
+    "SSTV_NO_SIGNAL",
+    "SSTV_FADED_GOES_ON",
+    "SSTV_RESUMED_S_LEFT",
+    "SSTV_JOINED_S_LEFT",
+    "SSTV_DONE_RESUMED",
+    "SSTV_DONE_JOINED",
     "SSTV_THE_SIGNAL_S_SYNC",
     "SSTV_PICTURE_DONE_LISTENING_FOR",
     "SSTV_LISTENING_FOR_A_VIS",

@@ -8,6 +8,7 @@
 #include "popup.h"
 #include "kit_radio.h"
 #include "gen_tx_text.h"
+#include "sstv_pd.h"
 #include "sstv_rx.h"
 #include "sstv_tx.h"
 #include "sstv_ui.h"
@@ -416,7 +417,7 @@ void sstv_ui_update(void)
     const uint32_t state_colour[] = { UI_DIM, UI_GREEN, UI_CYAN, UI_AMBER, UI_CYAN };
     const char *problem;
     char t[96];
-    int x, st, rows;
+    int x, st, rows, gone;
 
     if (!v.root)
         return;
@@ -432,8 +433,9 @@ void sstv_ui_update(void)
     if (v.picking && (v.s.state == SSTV_S_RX || !v.s.has))
         v.picking = 0;                  /* a picture began, or it was cleared: nothing picked to send */
     st = v.s.state >= 0 && v.s.state <= SSTV_S_FILE ? v.s.state : SSTV_S_WAIT;
-    set_text(v.state, v.s.on ? tr_id(state_name[st]) : tr(STR_SSTV_STARTING));
-    set_colour(v.state, state_colour[st]);
+    gone = st == SSTV_S_RX && v.s.signal & SSTV_PD_GONE;    /* in a fade: the lines go on */
+    set_text(v.state, !v.s.on ? tr(STR_SSTV_STARTING) : gone ? tr(STR_SSTV_NO_SIGNAL) : tr_id(state_name[st]));
+    set_colour(v.state, gone ? UI_AMBER : state_colour[st]);
     if (*sstv_rx_mode_name(v.s.mode))
         lv_snprintf(t, sizeof t, "%s", sstv_rx_mode_name(v.s.mode));
     else
@@ -500,11 +502,16 @@ void sstv_ui_update(void)
         else if (!v.s.on)
             lv_snprintf(t, sizeof t, tr(STR_SSTV_STARTING_THE_DECODER));
         else if (st == SSTV_S_RX && v.s.seconds)
-            lv_snprintf(t, sizeof t, tr(STR_SSTV_RECEIVING_ABOUT_S_LEFT), v.s.seconds * (rows - v.s.line) / rows);
+            lv_snprintf(t, sizeof t, gone ? tr(STR_SSTV_FADED_GOES_ON)
+                            : v.s.signal & SSTV_PD_JOINED ? tr(STR_SSTV_JOINED_S_LEFT)
+                            : v.s.signal & SSTV_PD_RESUMED ? tr(STR_SSTV_RESUMED_S_LEFT)
+                            : tr(STR_SSTV_RECEIVING_ABOUT_S_LEFT), v.s.seconds * (rows - v.s.line) / rows);
         else if (st == SSTV_S_LOST)
             lv_snprintf(t, sizeof t, tr(STR_SSTV_THE_SIGNAL_S_SYNC));
         else if (st == SSTV_S_DONE)
-            lv_snprintf(t, sizeof t, tr(STR_SSTV_PICTURE_DONE_LISTENING_FOR));
+            lv_snprintf(t, sizeof t, v.s.signal & SSTV_PD_JOINED ? tr(STR_SSTV_DONE_JOINED)
+                            : v.s.signal & SSTV_PD_RESUMED ? tr(STR_SSTV_DONE_RESUMED)
+                            : tr(STR_SSTV_PICTURE_DONE_LISTENING_FOR));
         else
             lv_snprintf(t, sizeof t, tr(STR_SSTV_LISTENING_FOR_A_VIS));
     }

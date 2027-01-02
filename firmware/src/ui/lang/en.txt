@@ -2178,7 +2178,7 @@ SSTV_SSTV_A_PICTURE_IS=SSTV: a picture is coming in
 SSTV_SSTV_NO_PICTURES_SAVED=SSTV: no pictures saved yet
 SSTV_SSTV_READING_THE_CARD=SSTV: reading the card
 SSTV_VIEW_THE_SAVED_PICTURES=VIEW: the saved pictures
-SSTV_MARTIN_SCOTTIE_ROBOT_36=Martin, Scottie, Robot 36/72, PD; not yet checked on a real signal
+SSTV_MARTIN_SCOTTIE_ROBOT_36=Heard on the air: part of one Robot 36 picture (ISS). The other modes: not yet
 SSTV_SAVE=SAVE
 SSTV_AUTO_SAVE=AUTOSAVE
 SSTV_CLEAR=CLEAR
@@ -2201,9 +2201,15 @@ SSTV_THE_PICTURE_IS_NOT=The picture is not saved: VIEW again to drop it
 SSTV_SAVED_PICTURE_OF_MULTI=Saved picture %d of %d: MULTI or a touch, the next; VIEW, back
 SSTV_STARTING_THE_DECODER=Starting the decoder
 SSTV_RECEIVING_ABOUT_S_LEFT=Receiving: about %d s left
-SSTV_THE_SIGNAL_S_SYNC=The signal's sync was lost: listening for the next VIS
+SSTV_NO_SIGNAL=NO SIGNAL
+SSTV_FADED_GOES_ON=No signal: the picture goes on for %d s, should it come back
+SSTV_RESUMED_S_LEFT=Back after a fade: about %d s left
+SSTV_JOINED_S_LEFT=Joined late, its start was not heard: at most %d s left
+SSTV_DONE_RESUMED=Picture done, with a fade in it: listening for the next
+SSTV_DONE_JOINED=Picture done, joined late (its top is missing): listening
+SSTV_THE_SIGNAL_S_SYNC=The signal went and did not come back: listening for the next
 SSTV_PICTURE_DONE_LISTENING_FOR=Picture done: listening for the next VIS
-SSTV_LISTENING_FOR_A_VIS=Listening for a VIS: Martin, Scottie, Robot 36/72, PD
+SSTV_LISTENING_FOR_A_VIS=Listening: Martin, Scottie, Robot 36/72, PD
 
 # src/apps/navtex/navtex_ui.c
 KTUNE_NOT_IN_TX=Not while transmitting

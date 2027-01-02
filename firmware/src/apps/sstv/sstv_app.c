@@ -15,6 +15,7 @@
 #include "lang.h"
 #include "log.h"
 #include "remote.h"
+#include "sstv_pd.h"
 #include "sstv_rx.h"
 #include "sstv_tx.h"
 #include "sstv_ui.h"
@@ -33,8 +34,10 @@ static int cmd_sstv(int argc, char **argv)
         return CMD_USAGE;
     sstv_rx_status(&s);
     kit_tx_stats(&t);
-    say("SSTV: %s%s%s, line %d of %d, level -%d.%d dB; AUTO SAVE %s\n", s.no_mem ? "no room; " : "",
-        s.state >= 0 && s.state <= SSTV_S_FILE ? state[s.state] : "?", s.saved ? " (saved)" : "", s.line, s.rows,
+    say("SSTV: %s%s%s%s%s%s, line %d of %d, level -%d.%d dB; AUTO SAVE %s\n", s.no_mem ? "no room; " : "",
+        s.state >= 0 && s.state <= SSTV_S_FILE ? state[s.state] : "?", s.signal & SSTV_PD_JOINED ? ", joined late" : "",
+        s.signal & SSTV_PD_RESUMED ? ", back after a fade" : "", s.state == SSTV_S_RX && s.signal & SSTV_PD_GONE ? ", no signal" : "",
+        s.saved ? " (saved)" : "", s.line, s.rows,
         s.level10 / 10, s.level10 % 10, sstv_rx_auto_on() ? "on" : "off");
     say("  %d pictures on the card; %s%slost %lu audio samples; %lu bytes of the decoder's stack never used\n", s.n,
         s.note, s.note[0] ? "; " : "", (unsigned long)s.lost, (unsigned long)s.stack_free);

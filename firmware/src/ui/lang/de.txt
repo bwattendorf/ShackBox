@@ -1451,7 +1451,7 @@ SSTV_SSTV_A_PICTURE_IS=SSTV: ein Bild kommt herein
 SSTV_SSTV_NO_PICTURES_SAVED=SSTV: noch keine Bilder gespeichert
 SSTV_SSTV_READING_THE_CARD=SSTV: lese die Karte
 SSTV_VIEW_THE_SAVED_PICTURES=VIEW: die gespeicherten Bilder
-SSTV_MARTIN_SCOTTIE_ROBOT_36=Martin, Scottie, Robot 36/72, PD; noch nicht an einem echten Signal geprüft
+SSTV_MARTIN_SCOTTIE_ROBOT_36=Am Funk gehört: Teil eines Robot-36-Bildes (ISS). Die anderen Modi: noch nicht
 SSTV_SAVE=SPEICH.
 SSTV_AUTO_SAVE=AUTO-SPEICH.
 SSTV_CLEAR=LÖSCHEN
@@ -1472,9 +1472,15 @@ SSTV_THE_PICTURE_IS_NOT=Das Bild ist nicht gespeichert: nochmals VIEW zum Verwer
 SSTV_SAVED_PICTURE_OF_MULTI=Gespeichertes Bild %d von %d: MULTI oder Tippen, das nächste; VIEW, zurück
 SSTV_STARTING_THE_DECODER=Dekoder startet
 SSTV_RECEIVING_ABOUT_S_LEFT=Empfang: noch etwa %d s
-SSTV_THE_SIGNAL_S_SYNC=Die Synchronisation ging verloren: höre auf das nächste VIS
+SSTV_NO_SIGNAL=KEIN SIGNAL
+SSTV_FADED_GOES_ON=Kein Signal: das Bild läuft noch %d s, falls es wiederkommt
+SSTV_RESUMED_S_LEFT=Nach Schwund wieder da: noch etwa %d s
+SSTV_JOINED_S_LEFT=Später eingestiegen, Anfang nicht gehört: höchstens noch %d s
+SSTV_DONE_RESUMED=Bild fertig, mit einer Lücke: höre auf das nächste
+SSTV_DONE_JOINED=Bild fertig, später eingestiegen (oben fehlt): höre zu
+SSTV_THE_SIGNAL_S_SYNC=Das Signal ging weg und kam nicht wieder: höre auf das nächste
 SSTV_PICTURE_DONE_LISTENING_FOR=Bild fertig: höre auf das nächste VIS
-SSTV_LISTENING_FOR_A_VIS=Höre auf ein VIS: Martin, Scottie, Robot 36/72, PD
+SSTV_LISTENING_FOR_A_VIS=Höre zu: Martin, Scottie, Robot 36/72, PD
 
 # src/apps/navtex/navtex_ui.c
 NAVTEX_KINDS=ARTEN

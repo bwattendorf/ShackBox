@@ -1,7 +1,10 @@
 /* The SSTV page (sstv_ui.c), a tile of MENU > DIGITAL. While it is
  * open the radio decodes Martin M1 / M2, Scottie S1 / S2 / DX, Robot 36 /
- * 72 and PD50..PD290 pictures from the receive audio (sstv_rx.h); the
- * formats are not yet checked on a real signal, and the page says so. A
+ * 72 and PD50..PD290 pictures from the receive audio (sstv_rx.h); on the
+ * air only part of one Robot 36 picture (ISS) was received so far, and the
+ * page says so. In a fade the state is NO SIGNAL and the lines go on; the
+ * status line says when the signal is back, and when a picture was joined
+ * late (sstv_pd.h). A
  * PD picture is scaled into the 320-wide picture (PD120: 320 x 248, "Line
  * n of 248"); a Robot picture is 320 x 240.
  *

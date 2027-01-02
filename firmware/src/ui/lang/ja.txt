@@ -2189,7 +2189,7 @@ SSTV_SSTV_A_PICTURE_IS=SSTV: 画像を受信中
 SSTV_SSTV_NO_PICTURES_SAVED=SSTV: 保存画像なし
 SSTV_SSTV_READING_THE_CARD=SSTV: カード読込中
 SSTV_VIEW_THE_SAVED_PICTURES=表示: 保存した画像
-SSTV_MARTIN_SCOTTIE_ROBOT_36=Martin、Scottie、Robot 36/72、PD; 実信号では未確認
+SSTV_MARTIN_SCOTTIE_ROBOT_36=実信号: ISSのRobot 36画像を一部受信。他のモードは未確認
 SSTV_SAVE=保存
 SSTV_AUTO_SAVE=自動保存
 SSTV_CLEAR=消去
@@ -2212,9 +2212,15 @@ SSTV_THE_PICTURE_IS_NOT=画像は未保存: もう一度表示で破棄
 SSTV_SAVED_PICTURE_OF_MULTI=保存画像 %d / %d: MULTIかタッチで次; 表示で戻る
 SSTV_STARTING_THE_DECODER=デコーダー起動中
 SSTV_RECEIVING_ABOUT_S_LEFT=受信中: 残り約 %d 秒
-SSTV_THE_SIGNAL_S_SYNC=同期が外れました: 次のVISを待ち受け中
+SSTV_NO_SIGNAL=信号なし
+SSTV_FADED_GOES_ON=信号なし: 戻る場合に備え、あと %d 秒続けます
+SSTV_RESUMED_S_LEFT=フェード後に復帰: 残り約 %d 秒
+SSTV_JOINED_S_LEFT=途中から受信 (開始は聞こえず): 残り最大 %d 秒
+SSTV_DONE_RESUMED=画像完了 (途中にフェードあり): 次を待ち受け中
+SSTV_DONE_JOINED=画像完了 (途中から受信、上部なし): 待ち受け中
+SSTV_THE_SIGNAL_S_SYNC=信号が途切れたまま戻りませんでした: 次を待ち受け中
 SSTV_PICTURE_DONE_LISTENING_FOR=画像完了: 次のVISを待ち受け中
-SSTV_LISTENING_FOR_A_VIS=VIS待ち受け中: Martin、Scottie、Robot 36/72、PD
+SSTV_LISTENING_FOR_A_VIS=待ち受け中: Martin、Scottie、Robot 36/72、PD
 
 # src/apps/navtex/navtex_ui.c
 KTUNE_NOT_IN_TX=送信中は変更できません
