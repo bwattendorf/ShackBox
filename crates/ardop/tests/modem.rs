@@ -327,6 +327,29 @@ fn short_and_long_leaders() {
     }
 }
 
+/// A scanning gateway's operator may set a leader of a second or more
+/// (ardopcf's LEADER goes to 2500 ms), and every length in between must do:
+/// the one just over where a fixed limit ends is the one that gets lost.
+#[test]
+fn leaders_over_a_second() {
+    let mut rng = Rng(55);
+    for leader in (1100u16..=2500).step_by(100) {
+        for pre in [700usize, 1100] {
+            let mut e = Encoded::new();
+            let data = rng.bytes(200);
+            e.data(0x60, SID, &data).unwrap();
+            let audio = channel(&render(&e, leader), pre, 1500, Some(15.0), &mut rng);
+            let got = receive(&audio, &[SID]);
+            check(&got, &e, &data, &format!("leader {leader} after {pre}"));
+            let heard = got[0].leader_ms as i32;
+            assert!(
+                heard >= leader as i32 - 160 && heard <= leader as i32 + 60,
+                "leader {leader}: heard {heard}"
+            );
+        }
+    }
+}
+
 #[test]
 fn frames_back_to_back() {
     let mut rng = Rng(6);

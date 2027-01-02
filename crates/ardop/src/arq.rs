@@ -377,11 +377,15 @@ impl Arq {
     }
 
     /// End the session: DISC until END (or the repeats run out); a call
-    /// still being set up is just dropped.
+    /// still being set up is just dropped, nothing more sent. Either way
+    /// [`Event::Disconnected`] says when it is over.
     pub fn disconnect(&mut self, now: u64) {
         match self.state {
             State::Disc | State::Disconnecting => {}
-            State::ConReq | State::IrsConAck => self.go_disc(None),
+            State::ConReq | State::IrsConAck => {
+                self.tx_ready = false;
+                self.go_disc(Some(Event::Disconnected));
+            }
             _ => {
                 self.activity = now;
                 self.control(frames::DISC);
@@ -407,6 +411,10 @@ impl Arq {
     /// out.
     pub fn poll(&mut self, now: u64, channel_busy: bool) -> Option<&Encoded> {
         self.check_timers(now, channel_busy);
+        if self.state == State::ConReq && channel_busy {
+            // a call never starts over a frame being received
+            return None;
+        }
         if self.tx_ready {
             self.tx_ready = false;
             self.stats.frames_sent += 1;
@@ -619,6 +627,13 @@ impl Arq {
                     return;
                 }
                 if let Some(bw) = Bandwidth::from_con_ack(t) {
+                    let theirs = BandwidthSetting {
+                        bandwidth: bw,
+                        forced: true,
+                    };
+                    if self.cfg.bandwidth.negotiate(theirs).is_none() {
+                        return; // wider than we asked for: never sent
+                    }
                     self.bw = bw;
                     self.remote_leader_ms = f.data[0] as u32 * 10;
                     self.activity = now;
@@ -641,6 +656,8 @@ impl Arq {
                     } else {
                         self.send_data();
                     }
+                } else if t == frames::DISC {
+                    self.end_on_disc();
                 }
             }
             State::IrsConAck => {
@@ -1039,6 +1056,99 @@ mod tests {
             a.poll(now + 10_000, false).is_none(),
             "no DISC repeat after END"
         );
+    }
+
+    fn station(call: &[u8], bandwidth: Bandwidth) -> Arq {
+        Arq::new(Config::new(
+            StationId::parse(call).unwrap(),
+            BandwidthSetting {
+                bandwidth,
+                forced: false,
+            },
+        ))
+    }
+
+    /// A frame of the session a station with this ID has with us.
+    fn of(a: &Arq, make: impl Fn(&mut Encoded, u8)) -> RxFrame {
+        let mut e = Encoded::new();
+        make(&mut e, a.session);
+        heard(&e)
+    }
+
+    /// `a` has called and heard a ConAck of 500 Hz.
+    fn half_connected() -> Arq {
+        let mut a = station(b"W1BAW", Bandwidth::B500);
+        assert!(a.connect(&StationId::parse(b"N0CALL").unwrap(), 0));
+        assert!(a.poll(0, false).is_some());
+        a.sent(600);
+        let f = of(&a, |e, s| e.con_ack(Bandwidth::B500, 240, s));
+        a.on_frame(&f, 1500);
+        assert_eq!(a.state(), State::IssConAck);
+        a
+    }
+
+    #[test]
+    fn disconnect_while_calling_says_so_and_sends_nothing_more() {
+        let mut a = station(b"W1BAW", Bandwidth::B500);
+        let them = StationId::parse(b"N0CALL").unwrap();
+        // before the first ConReq went out, and after it
+        for first in [false, true] {
+            assert!(a.connect(&them, 0));
+            if first {
+                assert!(a.poll(0, false).is_some());
+                a.sent(600);
+            }
+            a.disconnect(700);
+            assert_eq!(a.state(), State::Disc);
+            assert_eq!(a.next_event(), Some(Event::Disconnected));
+            assert_eq!(a.next_event(), None);
+            assert!(a.poll(10_000, false).is_none());
+        }
+    }
+
+    #[test]
+    fn a_gateway_that_ends_the_handshake_gets_its_end() {
+        let mut a = half_connected();
+        assert!(a.poll(1500, false).is_some());
+        a.sent(2000);
+        let f = of(&a, |e, s| {
+            e.control(frames::DISC, s).unwrap();
+        });
+        a.on_frame(&f, 3000);
+        assert_eq!(a.state(), State::Disc);
+        assert_eq!(a.next_event(), Some(Event::Disconnected));
+        assert_eq!(
+            a.poll(3000, false).map(|e| e.frame_type()),
+            Some(frames::END)
+        );
+    }
+
+    #[test]
+    fn a_wider_answer_than_asked_is_not_taken() {
+        // we asked for 500 Hz at most: nothing of ours may go out wider
+        let mut a = station(b"W1BAW", Bandwidth::B500);
+        assert!(a.connect(&StationId::parse(b"N0CALL").unwrap(), 0));
+        assert!(a.poll(0, false).is_some());
+        a.sent(600);
+        for bw in [Bandwidth::B1000, Bandwidth::B2000] {
+            let f = of(&a, |e, s| e.con_ack(bw, 240, s));
+            a.on_frame(&f, 1500);
+            assert_eq!(a.state(), State::ConReq);
+        }
+        // narrower is the gateway's right
+        let f = of(&a, |e, s| e.con_ack(Bandwidth::B200, 240, s));
+        a.on_frame(&f, 1600);
+        assert_eq!(a.state(), State::IssConAck);
+        assert_eq!(a.bandwidth(), Bandwidth::B200);
+    }
+
+    #[test]
+    fn the_first_call_waits_for_a_frame_being_received() {
+        let mut a = station(b"W1BAW", Bandwidth::B500);
+        assert!(a.connect(&StationId::parse(b"N0CALL").unwrap(), 0));
+        assert!(a.poll(0, true).is_none());
+        assert!(a.poll(900, true).is_none());
+        assert!(a.poll(1000, false).is_some());
     }
 
     #[test]

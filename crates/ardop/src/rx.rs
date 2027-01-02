@@ -43,6 +43,8 @@ const BINS: usize = 36;
 const NB: usize = 2 * BINS + 1;
 /// Most bytes on one carrier (16QAM: 128 + 3 + 64).
 const MAX_CAR_BYTES: usize = 195;
+/// The longest leader followed, 20 ms symbols.
+const LEADER_SYMS: usize = 200;
 /// Early/late offset of the leader timing tracker, samples.
 const EL: u64 = 40;
 
@@ -606,7 +608,9 @@ impl Demodulator {
         }
         self.count += 1;
         let m = sqrtf(c.norm2());
-        if self.count > 60 {
+        // No leader here after all; but one that goes on is heard out, as a
+        // scanning gateway's may be (ardopcf's LEADER: up to 2500 ms).
+        if self.count > LEADER_SYMS || (self.count > 60 && self.good_run < 10) {
             self.st = St::Search;
             return;
         }
