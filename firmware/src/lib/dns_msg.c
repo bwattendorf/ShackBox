@@ -102,3 +102,58 @@ int dns_head(const uint8_t *p, int n, const char *name, int type, uint16_t id, i
     *rcode = p[3] & 15;
     return !*rcode ? DNS_OK : *rcode == 3 ? DNS_NONE : DNS_BAD;
 }
+
+int dns_public(uint32_t ip)
+{
+    static const struct { uint32_t net, mask; } not_[] = {
+        { 0x00000000u, 0xFF000000u },   /* 0.0.0.0/8 */
+        { 0x0A000000u, 0xFF000000u },   /* 10/8 */
+        { 0x64400000u, 0xFFC00000u },   /* 100.64/10: a provider's own */
+        { 0x7F000000u, 0xFF000000u },   /* 127/8 */
+        { 0xA9FE0000u, 0xFFFF0000u },   /* 169.254/16 */
+        { 0xAC100000u, 0xFFF00000u },   /* 172.16/12 */
+        { 0xC0000000u, 0xFFFFFF00u },   /* 192.0.0/24 */
+        { 0xC0000200u, 0xFFFFFF00u },   /* 192.0.2/24, 198.51.100/24, 203.0.113/24: for examples */
+        { 0xC6336400u, 0xFFFFFF00u },
+        { 0xCB007100u, 0xFFFFFF00u },
+        { 0xC0A80000u, 0xFFFF0000u },   /* 192.168/16 */
+        { 0xC6120000u, 0xFFFE0000u },   /* 198.18/15 */
+        { 0xE0000000u, 0xE0000000u },   /* 224/3: groups, reserved, everyone */
+    };
+
+    for (unsigned i = 0; i < sizeof not_ / sizeof not_[0]; i++)
+        if ((ip & not_[i].mask) == not_[i].net)
+            return 0;
+    return 1;
+}
+
+int dns_a_read(const uint8_t *p, int n, const char *name, uint16_t id, uint32_t *ip)
+{
+    char got[DNS_NAME_MAX];
+    int at, rcode, answers;
+    uint32_t found = 0;
+
+    *ip = 0;
+    if (dns_head(p, n, name, DNS_A, id, &at, &rcode) != DNS_OK)
+        return rcode > 0 ? DNS_NONE : DNS_BAD;
+    answers = (int)dns_be16(p + 6);
+    for (int i = 0; i < answers; i++) {
+        int d = dns_name(p, n, at, 0, 0), len;
+
+        if (d < 0 || d + 10 > n)
+            return DNS_BAD;
+        len = (int)dns_be16(p + d + 8);
+        if (d + 10 + len > n)
+            return DNS_BAD;             /* cut short: nothing of it is taken */
+        if (!found && dns_be16(p + d) == DNS_A && dns_be16(p + d + 2) == DNS_IN && len == 4 &&
+            dns_name(p, n, at, got, sizeof got) >= 0 && !strcmp(got, name)) {
+            uint32_t a = dns_be16(p + d + 10) << 16 | dns_be16(p + d + 12);
+
+            if (dns_public(a))
+                found = a;
+        }
+        at = d + 10 + len;
+    }
+    *ip = found;
+    return found ? DNS_OK : DNS_NONE;
+}

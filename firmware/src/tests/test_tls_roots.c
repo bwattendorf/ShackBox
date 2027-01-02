@@ -80,6 +80,21 @@ _i16 sl_DeviceSet(const _u8 id, const _u8 opt, const _u16 len, const _u8 *v)
     return 0;
 }
 
+/* the second way to a name (test_tcp_stream.c): never gone here, the name is always found */
+_i16 sl_Bind(_i16 s, const SlSockAddr_t *a, _i16 len) { (void)a, (void)len; note("bind %d;", s); return 0; }
+_i16 sl_SendTo(_i16 s, const void *b, _i16 n, _i16 f, const SlSockAddr_t *to, SlSocklen_t tn)
+{
+    (void)b, (void)f, (void)to, (void)tn;
+    note("sendto %d;", s);
+    return n;
+}
+_i16 sl_RecvFrom(_i16 s, void *b, _i16 n, _i16 f, SlSockAddr_t *from, SlSocklen_t *fn)
+{
+    (void)b, (void)n, (void)f, (void)from, (void)fn;
+    note("recvfrom %d;", s);
+    return SL_ERROR_BSD_EAGAIN;
+}
+
 _i16 sl_Connect(_i16 s, const SlSockAddr_t *a, _i16 len)
 {
     note("connect %d", s);

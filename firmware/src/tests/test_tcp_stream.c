@@ -6,7 +6,8 @@
  * module told TLS 1.2 and the host's name to check, its clock set from
  * the GPS's time, a server it could not check refused before any byte
  * is sent (no root, a date error), a checked one opened; no network, an
- * unknown name, refused, timed out, no heap, two at once refused. No
+ * unknown name (shackbox.app's asked at a public name server, no other),
+ * refused, timed out, no heap, two at once refused. No
  * byte that passes through is logged. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -44,21 +45,36 @@ static uint8_t to_recv[8192];
 static int recv_n, recv_at, recv_closed, recv_error;
 
 static int looked;
+static uint32_t look_ticks;              /* how long the module takes over a name */
 static _u32 dns_ip = 0x0A000001, went_to;
 
 _i16 sl_NetAppDnsGetHostByName(_i8 *name, const _u16 len, _u32 *ip, const _u8 family)
 {
     (void)name, (void)len, (void)family;
     looked++;
+    host_rtos_ticks += look_ticks;
     if (!dns_ok)
         return -1;
     *ip = dns_ip;
     return 0;
 }
 
+/* the public name servers, over UDP */
+static int udp_opens, udp_closes, asks, binds, say_n, say_ok[2], ask_busy, ask_error, no_udp;
+static _u32 asked[16], say_from[2] = { 0x01010101, 0x08080808 }, say_ip = 0xB9C76C99;
+static _u16 asked_port, say_port = 53;
+static uint8_t question[64];
+static int question_n, answered, spoil;
+
 _i16 sl_Socket(_i16 domain, _i16 type, _i16 proto)
 {
-    (void)domain, (void)type;
+    (void)domain;
+    if (type == SL_SOCK_DGRAM) {
+        if (no_udp)
+            return SL_ERROR_BSD_ENSOCK;
+        udp_opens++;
+        return 6;
+    }
     last_proto = proto;
     sockets++;
     return open_sd = 5;
@@ -124,9 +140,73 @@ _i16 sl_Recv(_i16 sd, void *buf, _i16 len, _i16 flags)
     return (_i16)n;
 }
 
+_i16 sl_Bind(_i16 sd, const SlSockAddr_t *a, _i16 len)
+{
+    (void)a, (void)len;
+    binds += sd == 6;
+    return 0;
+}
+
+_i16 sl_SendTo(_i16 sd, const void *buf, _i16 len, _i16 flags, const SlSockAddr_t *to, SlSocklen_t tolen)
+{
+    const SlSockAddrIn_t *a = (const SlSockAddrIn_t *)to;
+
+    (void)flags, (void)tolen;
+    CHECK_EQ(sd, 6);
+    if (ask_busy) {
+        ask_busy--;
+        return SL_ERROR_BSD_EAGAIN;
+    }
+    if (ask_error)
+        return (_i16)ask_error;
+    asked[asks++ & 15] = sl_Htonl(a->sin_addr.s_addr);
+    asked_port = sl_Htons(a->sin_port);
+    memcpy(question, buf, (unsigned)len);
+    question_n = len;
+    answered = 0;
+    return len;
+}
+
+/* say_ok[k]: 1 the k-th server gives say_ip, 2 it has no such name, 0 silent */
+_i16 sl_RecvFrom(_i16 sd, void *buf, _i16 len, _i16 flags, SlSockAddr_t *from, SlSocklen_t *fromlen)
+{
+    SlSockAddrIn_t *a = (SlSockAddrIn_t *)from;
+    _u32 to = asks ? asked[(asks - 1) & 15] : 0;
+    int k = to == 0x08080808, n = question_n;
+    uint8_t *b = buf;
+
+    (void)flags, (void)len;
+    CHECK_EQ(sd, 6);
+    if (answered || !asks || !say_ok[k])
+        return SL_ERROR_BSD_EAGAIN;
+    answered = 1;
+    say_n++;
+    memset(a, 0, sizeof *a);
+    a->sin_family = SL_AF_INET;
+    a->sin_addr.s_addr = sl_Htonl(say_from[k]);
+    a->sin_port = sl_Htons(say_port);
+    *fromlen = sizeof *a;
+    memcpy(b, question, (unsigned)n);
+    b[2] |= 0x80;
+    if (say_ok[k] == 2) {
+        b[3] = 3;
+        return (_i16)n;
+    }
+    b[7] = 1;
+    memcpy(b + n, "\xC0\x0C\0\1\0\1\0\0\0\0\0\4", 12);
+    for (int i = 0; i < 4; i++)
+        b[n + 12 + i] = (uint8_t)(say_ip >> (24 - 8 * i));
+    if (spoil)
+        b[0] ^= 1;
+    return (_i16)(n + 16);
+}
+
 _i16 sl_Close(_i16 sd)
 {
-    (void)sd;
+    if (sd == 6) {
+        udp_closes++;
+        return 0;
+    }
     closes++;
     open_sd = -1;
     return 0;
@@ -535,6 +615,187 @@ static void other_address(void)
     dns_ip = 0x0A000001;
 }
 
+/* The network's name server fails (#297): shackbox.app's address, and no other
+ * host's, is asked for at a public one, then at another; for a while it is
+ * kept; the name that TLS checks stays the same */
+static void second_start(int first, int next)
+{
+    tcp_stream_poll(0);                                 /* a network lost: what was found is forgotten */
+    reset();
+    dns_ok = 0;
+    hop = 0;
+    looked = asks = binds = udp_opens = udp_closes = say_n = ask_busy = ask_error = no_udp = spoil = 0;
+    say_ok[0] = first;
+    say_ok[1] = next;
+    say_from[0] = 0x01010101;
+    say_port = 53;
+    say_ip = 0xB9C76C99;
+    went_to = 0;
+}
+
+static enum tcp_stream_state second_open(const char *h, int n)
+{
+    CHECK_EQ(tcp_stream_open(h, 443, TCP_STREAM_TLS_UNCHECKED, 1797600000u), 0);
+    polls(n);
+    return tcp_stream_state(0);
+}
+
+static void second_end(void)
+{
+    tcp_stream_close();
+    polls(1);
+    CHECK_EQ(udp_closes, udp_opens);                    /* no socket left behind */
+}
+
+static void second_way(size_t used0)
+{
+    int err;
+
+    second_start(1, 1);
+    CHECK_EQ(second_open("shackbox.app", 190), TCPS_OPENING);
+    CHECK_EQ(asks, 0);                                  /* the network's own first, as ever */
+    polls(30);
+    CHECK_EQ(tcp_stream_state(0), TCPS_OPEN);
+    CHECK_EQ(looked, 3);
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(asked[0], 0x01010101);
+    CHECK_EQ(asked_port, 53);
+    CHECK_EQ(binds, 1);
+    CHECK_EQ(question_n, 30);
+    CHECK(!memcmp(question + 12, "\10shackbox\3app\0\0\1\0\1", 18));
+    CHECK_EQ(went_to, 0xB9C76C99);
+    CHECK_STR(set_domain, "shackbox.app");              /* the name asked of the server and checked */
+    CHECK_EQ(last_proto, SL_SEC_SOCKET);
+    second_end();
+    CHECK_EQ(second_open("shackbox.app", 3), TCPS_OPEN);        /* the next file: the address kept */
+    CHECK_EQ(looked, 3);
+    CHECK_EQ(asks, 1);
+    second_end();
+    host_rtos_ticks += 11 * 60 * 1000;                  /* not for ever: the network's own again */
+    dns_ok = 1;
+    CHECK_EQ(second_open("shackbox.app", 3), TCPS_OPEN);
+    CHECK_EQ(looked, 4);
+    CHECK_EQ(asks, 1);
+    second_end();
+
+    second_start(1, 1);                                 /* an address that does not connect: one of the four is kept */
+    connect_script[0] = SL_ERROR_BSD_ECONNREFUSED;
+    connect_n = 1;
+    CHECK_EQ(second_open("shackbox.app", 220), TCPS_REFUSED);
+    second_end();
+    CHECK_EQ(second_open("shackbox.app", 3), TCPS_OPEN);
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(went_to, 0xB9C76D99);                      /* ... and the next of them tried */
+    second_end();
+    second_start(1, 1);                                 /* any other: looked up again */
+    say_ip = 0x05060708;
+    connect_script[0] = SL_ERROR_BSD_ECONNREFUSED;
+    connect_n = 1;
+    CHECK_EQ(second_open("shackbox.app", 220), TCPS_REFUSED);
+    CHECK_EQ(went_to, 0x05060708);
+    second_end();
+    dns_ok = 1;
+    CHECK_EQ(second_open("shackbox.app", 3), TCPS_OPEN);
+    CHECK_EQ(looked, 4);
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(went_to, 0x0A000001);
+    second_end();
+
+    second_start(0, 1);                                 /* the first is silent: the other after 3 s */
+    CHECK_EQ(second_open("shackbox.app", 490), TCPS_OPENING);
+    CHECK_EQ(asks, 1);
+    polls(50);
+    CHECK_EQ(tcp_stream_state(0), TCPS_OPEN);
+    CHECK_EQ(asks, 2);
+    CHECK_EQ(asked[1], 0x08080808);
+    second_end();
+
+    second_start(2, 1);                                 /* ... it has no such name: at once */
+    CHECK_EQ(second_open("shackbox.app", 220), TCPS_OPEN);
+    CHECK_EQ(asks, 2);
+    second_end();
+
+    second_start(0, 0);                                 /* neither: the same failure as before, within 6 s more */
+    CHECK_EQ(second_open("shackbox.app", 820), TCPS_NO_HOST);
+    tcp_stream_state(&err);
+    CHECK_EQ(err, -1);                                  /* the network's own code */
+    CHECK_EQ(asks, 2);
+    CHECK_EQ(sockets, 0);
+    second_end();
+
+    second_start(1, 1);                                 /* nobody else's name is asked there */
+    CHECK_EQ(second_open("api.example.org", 820), TCPS_NO_HOST);
+    second_end();
+    CHECK_EQ(second_open("www.shackbox.app", 820), TCPS_NO_HOST);
+    second_end();
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(udp_opens, 0);
+
+    for (int k = 0; k < 4; k++) {                       /* not from that server, port or question, or no address: not taken */
+        second_start(1, 0);
+        if (k == 0)
+            say_from[0] = 0x01000001;
+        if (k == 1)
+            say_port = 5353;
+        if (k == 2)
+            spoil = 1;
+        if (k == 3)
+            say_ip = 0xC0A80101;
+        CHECK_EQ(second_open("shackbox.app", 820), TCPS_NO_HOST);
+        CHECK_EQ(say_n, 1);
+        CHECK_EQ(went_to, 0);
+        second_end();
+    }
+
+    second_start(1, 1);                                 /* the module busy for a moment; no socket; a send that fails */
+    ask_busy = 5;
+    CHECK_EQ(second_open("shackbox.app", 225), TCPS_OPEN);
+    second_end();
+    second_start(1, 1);
+    no_udp = 1;
+    CHECK_EQ(second_open("shackbox.app", 220), TCPS_NO_HOST);
+    second_end();
+    second_start(1, 1);
+    ask_error = SL_ERROR_BSD_ENETUNREACH;
+    CHECK_EQ(second_open("shackbox.app", 220), TCPS_NO_HOST);
+    second_end();
+
+    second_start(0, 0);                                 /* closed, or the network or the module gone, while asked */
+    CHECK_EQ(second_open("shackbox.app", 250), TCPS_OPENING);
+    CHECK_EQ(asks, 1);
+    second_end();
+    CHECK_EQ(tcp_stream_state(0), TCPS_IDLE);
+    second_start(0, 0);
+    CHECK_EQ(second_open("shackbox.app", 250), TCPS_OPENING);
+    tcp_stream_poll(0);
+    CHECK_EQ(tcp_stream_state(0), TCPS_NO_NET);
+    second_end();
+    second_start(0, 0);
+    CHECK_EQ(second_open("shackbox.app", 250), TCPS_OPENING);
+    tcp_stream_lost();
+    udp_closes++;                                       /* the module's sockets went with it */
+    CHECK_EQ(tcp_stream_state(0), TCPS_BROKEN);
+    second_end();
+
+    second_start(1, 1);                                 /* a lookup that takes 12 s is not done three times, */
+    look_ticks = 12000;
+    CHECK_EQ(second_open("shackbox.app", 5), TCPS_OPEN);
+    CHECK_EQ(looked, 1);
+    second_end();
+    second_start(1, 1);                                 /* ... and one that outlasts who asked helps the next try */
+    look_ticks = 40000;
+    CHECK_EQ(tcp_stream_open("shackbox.app", 443, TCP_STREAM_TLS_UNCHECKED, 0), 0);
+    tcp_stream_poll(1);
+    tcp_stream_close();
+    polls(2);
+    CHECK_EQ(second_open("shackbox.app", 5), TCPS_OPEN);
+    CHECK_EQ(looked, 1);
+    second_end();
+    look_ticks = 0;
+    dns_ok = 1;
+    CHECK_EQ(host_heap_used, used0);
+}
+
 int main(void)
 {
     test_numeric();
@@ -549,6 +810,8 @@ int main(void)
     CHECK(!host_text_has("N0CALL"));
     host_text_clear();                                  /* the text kept is full by now */
     other_address();
+    host_text_clear();
+    second_way(used0);
     CHECK(!host_text_has("key=secret"));
     CHECK(!host_text_has("N0CALL"));
     return check_done("test_tcp_stream");

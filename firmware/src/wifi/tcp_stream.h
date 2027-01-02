@@ -9,7 +9,9 @@
  * is open) and closes it; the Wi-Fi task, which alone calls SimpleLink,
  * does the rest in tcp_stream_poll(): the name looked up (the NWP's DNS
  * client), a non-blocking socket, the connection, then the rings to and
- * from the socket. One connection at a time.
+ * from the socket. One connection at a time. For shackbox.app alone (the
+ * online update) there is a second way to the address when the network's name
+ * server fails: a question of our own to 1.1.1.1, then to 8.8.8.8 (#297).
  *
  * Secure (TLS 1.2, done by the Wi-Fi module itself): the server's
  * certificate is checked by the module against its own store of root

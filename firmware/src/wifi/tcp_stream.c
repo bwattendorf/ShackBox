@@ -3,6 +3,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "bring.h"
+#include "dns_msg.h"
 #include "heap_room.h"
 /* not lib.h: simplelink.h brings string.h (memcpy, strlen), and the host
  * test sees one declaration of each */
@@ -12,7 +13,7 @@
 #include "wifi_roots.h"
 #include <ti/drivers/net/wifi/simplelink.h>
 
-enum { P_IDLE, P_START, P_CONNECT, P_OPEN };
+enum { P_IDLE, P_START, P_ASK, P_CONNECT, P_OPEN };
 
 struct rings {
     struct bring tx, rx;
@@ -317,28 +318,163 @@ static uint32_t next_address(uint32_t ip, unsigned n)
 #define LOOKS 3
 #define LOOK_AGAIN_MS 1000
 
-/* the address and the socket */
-static void begin(int have_ip)
+/* The second way to the online update's address, when the network's own name
+ * server fails (#297: a radio that could not be updated any more): one
+ * question to a public name server, then to another. For SECOND_HOST alone: no
+ * other name leaves the network's own server. What they answer is not trusted
+ * either: the update is signed (docs/UPDATE_MANIFEST.md), and the name that
+ * TLS asks for and checks stays SECOND_HOST. */
+#define SECOND_HOST "shackbox.app"
+static const _u32 public_dns[] = { 0x01010101u, 0x08080808u };     /* 1.1.1.1 (Cloudflare), 8.8.8.8 (Google) */
+#define PUBLIC_N (int)(sizeof public_dns / sizeof public_dns[0])
+#define ASK_MS 3000                     /* each, for its answer */
+#define LOOK_MS 10000                   /* the module's own lookups, at most this long before the second way */
+#define KEEP_MS 600000u                 /* an address found so is used this long: an update is many links */
+static int ask_k, ask_sent;             /* which one is asked; the question is on its way */
+static uint32_t ask_t0, look_t0;
+static uint16_t ask_id;
+static int look_err;                    /* what the module said of the network's own server */
+static int look_skip;                   /* it took over LOOK_MS to fail: the next link goes the second way at once */
+static uint32_t kept_ip, kept_at;       /* found so, and when; 0 none */
+
+static void go(_u32 found);
+
+/* no connection at dest: the next of the four next time. An address of no
+ * such four that was found the second way is looked up again */
+static void not_there(void)
+{
+    hop++;
+    if (next_address(dest, 1) == dest)
+        kept_ip = 0;
+}
+
+/* the next public name server, its question not yet sent; none left: the
+ * failure is the network's own server's */
+static void ask_next(int k)
 {
     SlSockNonblocking_t nb = { .NonBlockingEnabled = 1 };
-    _u32 found = 0;
+    SlSockAddrIn_t a;
+
+    shut();                             /* a socket for each: no late answer of the last one in it */
+    if (k < PUBLIC_N && (sd = sl_Socket(SL_AF_INET, SL_SOCK_DGRAM, SL_IPPROTO_UDP)) >= 0) {
+        memset(&a, 0, sizeof a);
+        a.sin_family = SL_AF_INET;
+        a.sin_addr.s_addr = SL_INADDR_ANY;
+        if (sl_Bind(sd, (SlSockAddr_t *)&a, sizeof a) >= 0) {       /* any port */
+            sl_SetSockOpt(sd, SL_SOL_SOCKET, SL_SO_NONBLOCKING, &nb, sizeof nb);
+            ask_k = k;
+            ask_sent = 0;
+            ask_t0 = now_ms();
+            ask_id = (uint16_t)(ask_t0 * 40503u ^ applied * 9973u ^ (uint32_t)k << 7 ^ 0x5B58u);
+            phase = P_ASK;
+            LOGW("%s: no address here (%d): asking %u.%u.%u.%u", host, look_err, (unsigned)(public_dns[k] >> 24),
+                 (unsigned)(public_dns[k] >> 16 & 255), (unsigned)(public_dns[k] >> 8 & 255),
+                 (unsigned)(public_dns[k] & 255));
+            return;
+        }
+    }
+    end(TCPS_NO_HOST, look_err);
+}
+
+/* one turn of it: 1 if something moved */
+static int ask_turn(void)
+{
+    uint8_t b[DNS_ANS_MAX];
+    SlSockAddrIn_t a;
+    SlSocklen_t len = sizeof a;
+    uint32_t ip;
     int r;
+
+    if (now_ms() - ask_t0 > ASK_MS) {
+        ask_next(ask_k + 1);
+        return 1;
+    }
+    memset(&a, 0, sizeof a);
+    if (!ask_sent) {
+        a.sin_family = SL_AF_INET;
+        a.sin_port = sl_Htons(DNS_PORT);
+        a.sin_addr.s_addr = sl_Htonl(public_dns[ask_k]);
+        r = dns_ask(host, DNS_A, ask_id, b, sizeof b);
+        r = sl_SendTo(sd, b, (_i16)r, 0, (SlSockAddr_t *)&a, sizeof a);
+        if (r == SL_ERROR_BSD_EAGAIN || r == SL_ERROR_BSD_ENOBUFS)
+            return 0;
+        if (r < 0)
+            ask_next(ask_k + 1);
+        ask_sent = r >= 0;
+        return 1;
+    }
+    r = sl_RecvFrom(sd, b, sizeof b, 0, (SlSockAddr_t *)&a, &len);
+    if (r == SL_ERROR_BSD_EAGAIN)
+        return 0;
+    if (r < 0) {
+        ask_next(ask_k + 1);
+        return 1;
+    }
+    if (len < (SlSocklen_t)sizeof a || a.sin_addr.s_addr != sl_Htonl(public_dns[ask_k]) || a.sin_port != sl_Htons(DNS_PORT))
+        return 1;                       /* someone else's */
+    r = dns_a_read(b, r, host, ask_id, &ip);
+    if (r == DNS_BAD)
+        return 1;                       /* not an answer to this question: its own may still come */
+    if (r != DNS_OK) {
+        ask_next(ask_k + 1);
+        return 1;
+    }
+    shut();
+    kept_ip = ip;
+    kept_at = t0 = now_ms();            /* the connection has its whole time */
+    go(ip);
+    return 1;
+}
+
+/* the address, by the network's own name server first */
+static void begin(int have_ip)
+{
+    int second = !strcmp(host, SECOND_HOST), r;
+    _u32 found = 0;
 
     if (!have_ip) {
         end(TCPS_NO_NET, 0);
         return;
     }
+    if (second && kept_ip && now_ms() - kept_at < KEEP_MS) {
+        go(kept_ip);
+        return;
+    }
+    if (second && look_skip) {
+        look_skip = 0;                  /* this link only */
+        ask_next(0);
+        return;
+    }
+    if (!looks)
+        look_t0 = now_ms();
     /* "192.168.1.50" is an address already: no DNS server is asked for it */
     r = numeric(host, &found) ? 0 : sl_NetAppDnsGetHostByName((_i8 *)host, (_u16)strlen(host), &found, SL_AF_INET);
     if (r < 0 || !found) {
-        if (++looks < LOOKS) {
+        int slow = second && now_ms() - look_t0 > LOOK_MS;
+
+        if (++looks < LOOKS && !slow) {
             LOGW("%s: no address (%d), again", host, r);
             t0 = now_ms();
             return;                     /* P_START stays */
         }
+        if (second) {
+            look_err = r;
+            look_skip = slow;           /* whoever asked may have given up by now (app/upd_net.h UPD_NET_OPEN_MS) */
+            ask_next(0);
+            return;
+        }
         end(TCPS_NO_HOST, r);
         return;
     }
+    go(found);
+}
+
+/* to the address: the socket */
+static void go(_u32 found)
+{
+    SlSockNonblocking_t nb = { .NonBlockingEnabled = 1 };
+    int r;
+
     dest = next_address(found, hop);
     r = secure && utc ? set_clock(utc) : 0;
     if (secure == TCP_STREAM_TLS && (!utc || r < 0)) {      /* a certificate's dates can not be checked */
@@ -419,6 +555,8 @@ int tcp_stream_poll(int have_ip)
     struct rings *g, *give = 0;
     int moved = 0, r, old = -1;
 
+    if (!have_ip)
+        kept_ip = look_skip = 0;        /* the next network may do better */
     taskENTER_CRITICAL();
     if (req.gen != applied) {
         applied = req.gen;
@@ -452,9 +590,11 @@ int tcp_stream_poll(int have_ip)
     } else if (!have_ip) {
         end(TCPS_NO_NET, 0);
         moved = 1;
+    } else if (phase == P_ASK) {
+        moved = ask_turn();
     } else if (phase == P_CONNECT) {
         if (now_ms() - t0 > TCP_STREAM_CONNECT_MS) {
-            hop++;
+            not_there();
             end(TCPS_TIMEOUT, 0);
         } else {
             SlSockAddrIn_t a;
@@ -481,7 +621,7 @@ int tcp_stream_poll(int have_ip)
                      ? " (TLS, server NOT checked: no root certificate yet)" : "", ca ? ", by our root" : "");
                 moved = 1;
             } else {
-                hop++;
+                not_there();
                 LOGW("%s: no connection at %u.%u.%u.%u", host, (unsigned)(dest >> 24), (unsigned)(dest >> 16 & 255),
                      (unsigned)(dest >> 8 & 255), (unsigned)(dest & 255));     /* a wrong DNS answer shows here */
                 end(unverified(r) || r == SL_ERROR_BSD_EISCONN ? TCPS_NOT_VERIFIED : TCPS_REFUSED, r);

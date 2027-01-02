@@ -967,6 +967,9 @@ export TEST_SRC_as_node := app/as_node.c app/as_link.c lib/dns_msg.c app/allstar
 # (app/as_link.c); nothing connects
 TESTS += as_link
 export TEST_SRC_as_link := app/as_link.c lib/dns_msg.c app/allstar.c -fsanitize=address,undefined -fno-sanitize-recover=all
+# test_dns_msg: a DNS question and its answer (lib/dns_msg.c), fuzzed
+TESTS += dns_msg
+export TEST_SRC_dns_msg := lib/dns_msg.c -fsanitize=address,undefined -fno-sanitize-recover=all
 export TEST_SRC_web_guard := -Iwifi wifi/web_guard.c
 # test_panel_ctl: the web page's controls (app/panel_ctl.c)
 TESTS += panel_ctl
@@ -987,7 +990,7 @@ export TEST_SRC_nwp := -Iwifi -Iwifi/port -I$(SIMPLELINK)
 # test_nwp_pass: TI's own driver too, the module played by the test
 export TEST_SRC_nwp_pass := wifi/nwp_note.c -DNWP_NOTE_TEST $(SL_FILES) -w -Wno-implicit-function-declaration -Iwifi -Iwifi/port -I$(SIMPLELINK)
 # test_tcp_stream: the same headers, the module stood in for by the test
-export TEST_SRC_tcp_stream := -Iwifi -Iwifi/port -I$(SIMPLELINK)
+export TEST_SRC_tcp_stream := lib/dns_msg.c -Iwifi -Iwifi/port -I$(SIMPLELINK)
 # test_wifi_roots: the Wi-Fi module's root-cert provisioning (wifi/wifi_roots.c,
 # issue #108) against a stand-in file system; WIFI_ROOTS_EMBED pulls the real
 # generated DER table so the shipped roots are checked too
@@ -996,7 +999,7 @@ export TEST_SRC_wifi_roots := lib/launch.c lib/launch_cp.c -DWIFI_ROOTS_EMBED -I
 # test_tls_roots: those roots and a TLS connection together (tcp_stream.c on
 # wifi_roots.c): what the module is asked, OFF and ON
 TESTS += tls_roots
-export TEST_SRC_tls_roots := lib/launch.c lib/launch_cp.c -DWIFI_ROOTS_EMBED -Iwifi -Iwifi/port -I$(SIMPLELINK)
+export TEST_SRC_tls_roots := lib/dns_msg.c lib/launch.c lib/launch_cp.c -DWIFI_ROOTS_EMBED -Iwifi -Iwifi/port -I$(SIMPLELINK)
 export TEST_SRC_wx_fetch := -Iwifi apps/weather/wx.c app/https_get.c app/http_req.c
 # test_wx_radar: WEATHER's radar picture, asked for and unpacked (apps/weather/wx_radar.c)
 TESTS += wx_radar
