@@ -108,7 +108,7 @@ int main(void)
      * the drawing ends by itself, before the watchdog would end it */
     aprs_map_card_view(30030000, -40030000, 24);
     aprs_map_card_poll();
-    work_from = ticks();
+    work_from = test_ticks();
     t = now_ms;
     gap_ms = 0;
     for (uint32_t off = 0; now_ms - t < 120000 && src_read(&st->meta[0], off % flen, b, 1); off += 512)
