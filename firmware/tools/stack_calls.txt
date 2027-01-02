@@ -86,6 +86,7 @@ update.c:go_back: %net_io %card_io sbx_upd_rollback_in sbx_upd_trial_rollback_in
 upd_net.c:get: ms_now nap
 upd_net.c:ask: ms_now nap
 upd_net.c:read_raw: ms_now nap
+upd_net_manifest: ms_now nap
 inflate.c:take: next_in                        # a packed file's bytes (upd_net.c)
 
 # ------------------------------------------------------- the radio (dsp)
