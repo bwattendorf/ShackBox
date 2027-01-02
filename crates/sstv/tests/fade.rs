@@ -373,9 +373,13 @@ fn no_picture(kind: usize, i: usize, s: &mut Noise, v: &mut Voice) -> f64 {
         3 => v.next(&mut s.rng),
         4 => 0.8 * v.next(&mut s.rng) + 0.15 * s.next(),
         // A tone at the sync's frequency keyed as Morse dots, 12 a second.
-        5 => (TAU * 1200.0 * t).sin() * f64::from(u8::from((t * 24.0) as u64 % 2 == 0)),
+        5 => (TAU * 1200.0 * t).sin() * f64::from(u8::from(((t * 24.0) as u64).is_multiple_of(2))),
         // 1200 and 2200 Hz by turns, as packet's flags.
-        6 => v.tone(if i / 10 % 8 == 0 { 2200.0 } else { 1200.0 }),
+        6 => v.tone(if (i / 10).is_multiple_of(8) {
+            2200.0
+        } else {
+            1200.0
+        }),
         // RTTY's two tones at random, 45 baud.
         _ => {
             if i.is_multiple_of(264) {
