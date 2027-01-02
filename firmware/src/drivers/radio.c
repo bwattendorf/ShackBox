@@ -1787,6 +1787,7 @@ volatile int radio_tone_scan, radio_tone_found = -1;    /* tone scan (#120) */
 static struct tone_gate tone_g;
 static struct tone_scan tone_sc;
 static int tone_shut;                   /* the last squelch() was closed by the tone alone */
+static int air_heard;                   /* FM: a carrier, whatever tone it has: Busy Lockout's (radio_poll) */
 static int air_open = 1;                /* ... open before the tone's gate: a signal (chan_busy.h) */
 static uint32_t air_reads;              /* ... those it judged, counted: none, or none lately, is "cannot tell" */
 
@@ -1891,6 +1892,7 @@ static void squelch(void)
         radio_tone_open = 1;
         radio_tone_scan = 0;            /* tone scan: FM only */
     }
+    air_heard = open && carrier;        /* SQL 0 is open on an empty channel: the carrier's own test with it */
     tone_shut = open && !radio_tone_open;
     air_open = open;
     if (meter_new) {
@@ -3742,10 +3744,13 @@ static int tx_poll(void)
     }
     /* Busy Lockout's channel state, before tx_guard is asked (tx_guard.h):
        the receiver's (for a repeater, its output; XFC held, the TX
-       frequency): FM, the squelch open; DV, a call coming in. Keyed, it
-       is not asked. */
+       frequency): FM, the squelch open, or a carrier another tone than
+       ours keeps silent (TSQL, DTCS: they are on the channel all the same,
+       #308); DV, a call coming in on the air (not one of a network's, shown
+       while the hotspot is about to relay it). Keyed, it is not asked. */
     tx_guard_set_busy(!radio_tx.on && radio.rx &&
-                      (RADIO_MODE_DV(radio.mode) ? call_rx_active() : radio.squelch_open));
+                      (RADIO_MODE_DV(radio.mode) ? call_rx_on_air()
+                       : radio.squelch_open || (radio.mode == RADIO_FM && air_heard)));
     air_step();                         /* and what a code plug channel's transmit rule asks */
     if (want >= 0) {
         int why = TXG_OK;

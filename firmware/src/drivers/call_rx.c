@@ -58,6 +58,27 @@ static void finish(void)
     }
 }
 
+/* the receiver's own call, whatever the display shows: a network's call on
+ * it must not hide that somebody is on the air (call_rx_on_air) */
+static struct {
+    int on, mode;
+    uint32_t last_ms;
+} air;
+
+static void air_look(const uint8_t *p, int n, int type)
+{
+    if (type == CI_LEFT) {
+        air.on = 0;
+    } else if (type == CI_END) {
+        if (n >= 1 && air.mode == p[0])
+            air.on = 0;
+    } else if (n >= 1) {
+        air.on = 1;
+        air.mode = p[0];
+        air.last_ms = clock_ms;
+    }
+}
+
 /* a call of @mode goes on (or begins) */
 static void alive(int mode)
 {
@@ -83,6 +104,8 @@ static void message(const uint8_t *p, int n, int type)
             call_rx_frame(p[0], p + 1, n - 1);
         return;
     }
+    if (!net)
+        air_look(p, n, type);
     begin_change();
     switch (type) {
     case CI_ALIVE:
@@ -219,6 +242,11 @@ void call_rx_poll(uint32_t now_ms)
 int call_rx_active(void)
 {
     return now_call.active;
+}
+
+int call_rx_on_air(void)
+{
+    return air.on && clock_ms - air.last_ms <= ALIVE_MS;
 }
 
 uint32_t call_rx_get(struct call *out)

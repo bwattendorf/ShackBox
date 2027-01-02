@@ -69,6 +69,35 @@ static void test_left(void)
     call_rx_poll(110000);
 }
 
+/* Busy Lockout's question (radio.c, #308): is a call on the AIR? A network's
+ * on the display is none, and does not hide one either */
+static void test_on_air(void)
+{
+    static const uint8_t dstar = CALL_DSTAR;
+
+    call_rx_poll(200000);
+    CHECK_EQ(call_rx_on_air(), 0);
+    call_rx_post(CI_ALIVE | CALL_POST_NET, &dstar, 1);
+    call_rx_poll(200100);
+    CHECK_EQ(call_rx_active(), 1);      /* on the display */
+    CHECK_EQ(call_rx_on_air(), 0);      /* the hotspot may relay it */
+    call_rx_post(CI_ALIVE, &dstar, 1);  /* and somebody keys up */
+    call_rx_post(CI_ALIVE | CALL_POST_NET, &dstar, 1);
+    call_rx_poll(200200);
+    CHECK_EQ(call_rx_on_air(), 1);
+    call_rx_post(CI_END | CALL_POST_NET, &dstar, 1);
+    call_rx_poll(200300);
+    CHECK_EQ(call_rx_on_air(), 1);      /* the network's end is not his */
+    call_rx_post(CI_END, &dstar, 1);
+    call_rx_poll(200400);
+    CHECK_EQ(call_rx_on_air(), 0);
+    call_rx_post(CI_ALIVE, &dstar, 1);
+    call_rx_poll(200500);
+    CHECK_EQ(call_rx_on_air(), 1);
+    call_rx_poll(210000);               /* lost, no end heard */
+    CHECK_EQ(call_rx_on_air(), 0);
+}
+
 int main(void)
 {
     struct call_entry e;
@@ -113,5 +142,6 @@ int main(void)
     call_rx_poll(1300);
     CHECK(call_rx_get(&c) && c.net && c.src == 1 && c.dst == 2 && c.flags == CALL_GROUP);
     test_left();
+    test_on_air();
     return check_done("test_call_path");
 }

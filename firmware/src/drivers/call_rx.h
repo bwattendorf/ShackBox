@@ -70,6 +70,9 @@ uint32_t call_rx_get(struct call *out);
 
 /* 1 while a call is being received (for the RX LED: no copy, no wait) */
 int call_rx_active(void);
+/* 1: one received on the air; a network's call, shown while the hotspot or
+ * the Terminal plays it, is not one (CALL_POST_NET), nor hides one */
+int call_rx_on_air(void);
 
 /* the calls ended since the last call, oldest first: 1 and *out, or 0 */
 int call_rx_ended(struct call *out);
