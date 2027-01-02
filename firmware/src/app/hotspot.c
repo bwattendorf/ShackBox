@@ -103,6 +103,7 @@ struct rx_pkt {
 static TaskHandle_t task;
 static QueueHandle_t rxq;
 static volatile int link_on;            /* LINK */
+static volatile int live;               /* LIVE's START: RELAY and RF TX on while LINK is. Never saved */
 static volatile int off_asked, off_done;
 static int off_told;                    /* the task's: the networks told */
 static volatile uint32_t rx_dropped;    /* datagrams the queue had no room for */
@@ -1237,6 +1238,12 @@ static void configure(uint32_t now)
         call[0] = call8[0] = 0;
     /* the RF side's settings (hs_set.h: the SETUP page's RF bytes) */
     hs_set_cfg(&s, link_on, hotspot_tx_unlocked(), &cfg);
+    taskENTER_CRITICAL();               /* (START turns TERM off and then this on, in another task) */
+    if (nt_is_on())
+        live = 0;                       /* TERM: the PTT talks to the network, nothing of it on the air */
+    taskEXIT_CRITICAL();
+    if (link_on && live)
+        cfg.relay = cfg.rf_tx = 1;
     cfg.fm_unlocked = hotspot_fm_unlocked();
     if (cfg.rf_auto)                    /* the handheld is called in the mode it was heard in */
         cfg.rf_tx_mode = (uint8_t)hs_tune_tx_mode(&lent->tune, cfg.rf_tx_mode);
@@ -1655,20 +1662,49 @@ int hotspot_takes_rf(void)
     return cfg.on == 1 && (cfg.relay == 1 || cfg.rf_tx == 1);
 }
 
-void hotspot_link(int on)
+static int link_set(int on)
 {
     if (!task)
-        return;
+        return -1;
     if (on && scout_run_running()) {   /* one receiver: Scout has it (scout_run.h) */
         LOGW("LINK refused: Scout is running");
-        return;
+        return -1;
     }
     if (on && na_owner() == NA_ECHOLINK) {      /* never two voice networks at once (its access policy) */
         LOGW("LINK refused: EchoLink is connected");
-        return;
+        return -1;
     }
+    if (!on)
+        live = 0;
     link_on = !!on;
     LOGI("LINK %s", on ? "on" : "off");
+    return 0;
+}
+
+void hotspot_link(int on)
+{
+    link_set(on);
+}
+
+int hotspot_live_start(void)
+{
+    if (link_set(1)) {
+        live = 0;
+        return -1;
+    }
+    live = 1;
+    LOGI("LIVE: RELAY and RF TX on while LINK is");
+    return 0;
+}
+
+void hotspot_live_stop(void)
+{
+    live = 0;
+}
+
+int hotspot_live_on(void)
+{
+    return link_on && live;
 }
 
 int hotspot_tuned(void)
@@ -1721,6 +1757,7 @@ void hotspot_off_wait(uint32_t ms)
 {
     if (!task)
         return;                         /* never started: nothing to undo */
+    live = 0;
     off_asked = 1;
     for (uint32_t t0 = now_ms(); !off_done && now_ms() - t0 < ms;)
         vTaskDelay(pdMS_TO_TICKS(10));

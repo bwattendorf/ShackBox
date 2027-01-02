@@ -23,7 +23,7 @@ static void good(void)
     s.hsx_rf_modes = HSM_BIT(HSM_DMR);
     s.hsx_rx_hz = 433650000;
     memset(&r, 0, sizeof r);
-    r.enabled = r.unlocked = r.fm_unlocked = r.call_ok = 1;
+    r.started = r.enabled = r.unlocked = r.fm_unlocked = r.call_ok = 1;
     r.takes = all_taken;
 }
 
@@ -32,30 +32,31 @@ static int need(int *sub) { return hsl_need(&s, &r, sub); }
 static void modes(void)
 {
     good();
-    CHECK_EQ(hsl_mode_of(&s, 0, 0), HSL_RADIO);
-    CHECK_EQ(hsl_mode_of(&s, 1, 1), HSL_TERMINAL);
-    CHECK_EQ(hsl_mode_of(&s, 1, 0), HSL_OTHER);         /* only listening */
-    CHECK_EQ(hsl_switches(&s, HSL_HOTSPOT), 1);
-    CHECK_EQ(hsl_switches(&s, HSL_HOTSPOT), 0);
-    CHECK_EQ(hsl_mode_of(&s, 1, 0), HSL_HOTSPOT);
-    /* the switches left on with LINK off (a power-on): RADIO, not HOTSPOT */
-    CHECK_EQ(hsl_mode_of(&s, 0, 0), HSL_RADIO);
+    CHECK_EQ(hsl_mode_of(&s, 0, 0, 0), HSL_RADIO);
+    CHECK_EQ(hsl_mode_of(&s, 0, 1, 1), HSL_TERMINAL);
+    CHECK_EQ(hsl_mode_of(&s, 0, 1, 0), HSL_OTHER);      /* only listening */
+    CHECK_EQ(hsl_mode_of(&s, 1, 1, 0), HSL_HOTSPOT);    /* START's: nothing of it in the settings */
+    CHECK_EQ(hsl_mode_of(&s, 1, 1, 1), HSL_OTHER);
+    /* the same switches set by hand in SETUP */
+    s.hsx_relay = s.hsx_rf_tx = 1;
+    CHECK_EQ(hsl_mode_of(&s, 0, 1, 0), HSL_HOTSPOT);
+    /* ... and left on with LINK off (a power-on): RADIO, not HOTSPOT */
+    CHECK_EQ(hsl_mode_of(&s, 0, 0, 0), HSL_RADIO);
     /* never TERMINAL ("nothing on the air") while a call may go on the air */
-    CHECK_EQ(hsl_mode_of(&s, 1, 1), HSL_OTHER);
+    CHECK_EQ(hsl_mode_of(&s, 0, 1, 1), HSL_OTHER);
     s.hsx_relay = 0;
-    CHECK_EQ(hsl_mode_of(&s, 1, 1), HSL_OTHER);
-    CHECK_EQ(hsl_mode_of(&s, 1, 0), HSL_OTHER);
-    /* RADIO and TERMINAL leave neither on */
-    for (int m = HSL_RADIO; m <= HSL_OTHER; m++) {
-        s.hsx_relay = s.hsx_rf_tx = 1;
-        hsl_switches(&s, m);
-        CHECK_EQ(s.hsx_rf_tx, m == HSL_HOTSPOT);
-        CHECK_EQ(s.hsx_relay, m == HSL_HOTSPOT);
+    CHECK_EQ(hsl_mode_of(&s, 0, 1, 1), HSL_OTHER);
+    CHECK_EQ(hsl_mode_of(&s, 0, 1, 0), HSL_OTHER);
+    /* RADIO and TERMINAL leave neither on, whatever byte was there */
+    for (int v = 0; v < 4; v++) {
+        s.hsx_relay = (uint8_t)(v & 1 ? 1 : 0);
+        s.hsx_rf_tx = (uint8_t)(v & 2 ? 255 : 0);
+        CHECK_EQ(hsl_air_off(&s), v != 0);
+        CHECK(!s.hsx_relay && !s.hsx_rf_tx);
     }
     /* a byte that is not exactly 1 is OFF everywhere (hs_set_cfg) */
-    good();
     s.hsx_relay = s.hsx_rf_tx = 2;
-    CHECK_EQ(hsl_mode_of(&s, 1, 0), HSL_OTHER);
+    CHECK_EQ(hsl_mode_of(&s, 0, 1, 0), HSL_OTHER);
 }
 
 static void needs(void)
@@ -67,6 +68,7 @@ static void needs(void)
     was = s;
     CHECK_EQ(need(&sub), HSL_OK);
     CHECK(!memcmp(&was, &s, sizeof s));                 /* asked, nothing set */
+    r.started = 0; CHECK_EQ(need(&sub), HSL_N_TASK); good();
     r.scout = 1; CHECK_EQ(need(&sub), HSL_N_SCOUT); good();
     r.ptt_taken = 1; CHECK_EQ(need(&sub), HSL_N_PTT); good();
     r.call_ok = 0; CHECK_EQ(need(&sub), HSL_N_CALL); good();

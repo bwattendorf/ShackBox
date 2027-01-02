@@ -7,9 +7,9 @@
 #include "prefix.h"
 #include "radio.h"
 
-int hsl_mode_of(const struct settings *s, int link_on, int term_on)
+int hsl_mode_of(const struct settings *s, int live, int link_on, int term_on)
 {
-    int relay = s->hsx_relay == 1, rf_tx = s->hsx_rf_tx == 1;
+    int relay = live || s->hsx_relay == 1, rf_tx = live || s->hsx_rf_tx == 1;
 
     if (!link_on && !term_on)
         return HSL_RADIO;               /* RELAY and RF TX do nothing then */
@@ -18,13 +18,11 @@ int hsl_mode_of(const struct settings *s, int link_on, int term_on)
     return link_on && !term_on && relay && rf_tx ? HSL_HOTSPOT : HSL_OTHER;
 }
 
-int hsl_switches(struct settings *s, int mode)
+int hsl_air_off(struct settings *s)
 {
-    uint8_t on = mode == HSL_HOTSPOT;
-
-    if (s->hsx_relay == on && s->hsx_rf_tx == on)
+    if (!s->hsx_relay && !s->hsx_rf_tx)
         return 0;
-    s->hsx_relay = s->hsx_rf_tx = on;
+    s->hsx_relay = s->hsx_rf_tx = 0;
     return 1;
 }
 
@@ -41,6 +39,8 @@ int hsl_need(const struct settings *s, const struct hsl_radio *r, int *sub)
     int why, m;
 
     *sub = 0;
+    if (r->started != 1)
+        return HSL_N_TASK;
     if (r->scout)
         return HSL_N_SCOUT;
     if (r->ptt_taken)

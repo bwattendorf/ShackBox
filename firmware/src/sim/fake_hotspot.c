@@ -86,7 +86,7 @@ static void say_it(void)
     hotspot_status(&s);
     SETTINGS_FIELD(hsx_relay, &relay);
     SETTINGS_FIELD(hsx_rf_tx, &rf_tx);
-    say("hotlook: link=%d term=%d relay=%d rf_tx=%d hz=%lu mode=%s asked=%d keyed=%d\n", s.link_on, nt_is_on(), relay, rf_tx,
+    say("hotlook: link=%d term=%d live=%d relay=%d rf_tx=%d hz=%lu mode=%s asked=%d keyed=%d\n", s.link_on, nt_is_on(), hotspot_live_on(), relay, rf_tx,
         (unsigned long)radio.hz, radio.mode == RADIO_FM ? "FM" : hs_mode_name(hs_tune_hsm(radio.mode)), radio_want_tx, tx_guard_keyed_src());
 }
 

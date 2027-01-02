@@ -50,14 +50,14 @@ with tempfile.TemporaryDirectory() as tmp:
         got = {k: s[i].get(k) for k in want}
         ok(got == {k: str(v) for k, v in want.items()}, "%s: %s" % (what, got))
 
-    state(0, "START touched with no FREQ and Transmit OFF", link=0, term=0, relay=0, rf_tx=0, hz=146940000)
-    state(1, "a saved setup touched", link=0, term=0, relay=0, rf_tx=0, hz=146940000)
-    state(2, "TERMINAL: RELAY and RF TX off", link=1, term=1, relay=0, rf_tx=0, hz=146940000)
-    state(3, "HOTSPOT touched: only asked", link=1, term=1, relay=0, rf_tx=0, hz=146940000)
-    state(4, "START", link=1, term=0, relay=1, rf_tx=1, hz=433650000, mode="DMR")
-    state(5, "RADIO: as before", link=0, term=0, relay=0, rf_tx=0, hz=146940000, mode="FM")
-    state(6, "RADIO after the operator tuned", link=0, term=0, relay=0, rf_tx=0, hz=145500000)
-    state(7, "LIVE closed", link=0, term=0, relay=0, rf_tx=0, hz=145500000)
+    state(0, "START touched with no FREQ and Transmit OFF", link=0, term=0, live=0, relay=0, rf_tx=0, hz=146940000)
+    state(1, "a saved setup touched", link=0, term=0, live=0, relay=0, rf_tx=0, hz=146940000)
+    state(2, "TERMINAL: RELAY and RF TX off", link=1, term=1, live=0, relay=0, rf_tx=0, hz=146940000)
+    state(3, "HOTSPOT touched: only asked", link=1, term=1, live=0, relay=0, rf_tx=0, hz=146940000)
+    state(4, "START: on for now, nothing saved", link=1, term=0, live=1, relay=0, rf_tx=0, hz=433650000, mode="DMR")
+    state(5, "RADIO: as before", link=0, term=0, live=0, relay=0, rf_tx=0, hz=146940000, mode="FM")
+    state(6, "RADIO after the operator tuned", link=0, term=0, live=0, relay=0, rf_tx=0, hz=145500000)
+    state(7, "LIVE closed", link=0, term=0, live=0, relay=0, rf_tx=0, hz=145500000)
     for i, x in enumerate(s[:8]):
         ok(x.get("asked") == "0" and x.get("keyed") == "-1", "%d: nothing asked for the transmitter (%s)" % (i, x))
     # "fit text": a text cut off or off the screen, or covered by a key. What

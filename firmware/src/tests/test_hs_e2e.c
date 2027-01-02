@@ -145,6 +145,8 @@ int web_listening(void) { return 0; }
 void web_set_hotspot(int (*json)(char *out, int size)) { (void)json; }
 int remote_local(void) { return 1; }
 int nt_talking(void) { return 0; }
+static int term;                        /* TERM on */
+int nt_is_on(void) { return term; }
 void nt_publish(const struct nt_ctx *x, const struct nt_tx_ctx *t) { (void)x; (void)t; }
 void nt_net_run(nt_send_fn send, void *arg) { (void)send; (void)arg; }
 int scout_run_running(void) { return 0; }
@@ -737,6 +739,59 @@ static void off_freq(void)
     hotspot_link(0);
     run(500);
     printf("off FREQ: a repeater's calls stay off the network\n");
+}
+
+/* LIVE's START: RELAY and RF TX on for as long as LINK stays on, in RAM alone.
+ * SETUP has them OFF; whatever ends it, a LINK from another page (NET VOICE's,
+ * after a power-on or not) only listens */
+static void live_start(void)
+{
+    static const char *const end[] = { "LINK off", "RADIO or TERMINAL", "TERM on elsewhere", "switched off" };
+
+    setup(HSN_DMR);
+    S.hsx_relay = S.hsx_rf_tx = 0;
+    CHECK_EQ(hotspot_live_on(), 0);
+    voice_owner = NA_ECHOLINK;          /* LINK refused: nothing is on */
+    CHECK(hotspot_live_start() != 0);
+    CHECK_EQ(hotspot_live_on(), 0);
+    voice_owner = NA_NONE;
+    for (unsigned i = 0; i < sizeof end / sizeof end[0]; i++) {
+        CHECK_EQ(hotspot_live_start(), 0);
+        CHECK_EQ(hotspot_live_on(), 1);
+        run(100);
+        CHECK(cfg.on == 1 && cfg.relay == 1 && cfg.rf_tx == 1);
+        CHECK_EQ(hotspot_takes_rf(), 1);
+        hotspot_link(1);                /* another room, NET VOICE: LINK stays, and it with it */
+        CHECK_EQ(hotspot_live_on(), 1);
+        CHECK(!S.hsx_relay && !S.hsx_rf_tx);    /* never saved */
+        if (i == 0)
+            hotspot_link(0);
+        else if (i == 1)
+            hotspot_live_stop();
+        else if (i == 2)
+            term = 1;
+        else
+            hotspot_off_wait(0), off_asked = 0;
+        run(100);
+        term = 0;
+        if (hotspot_live_on() || cfg.relay || cfg.rf_tx)
+            printf("%s: still on\n", end[i]);
+        CHECK_EQ(hotspot_live_on(), 0);
+        CHECK(cfg.relay == 0 && cfg.rf_tx == 0);
+        hotspot_link(1);                /* NET VOICE: a room, or LISTEN */
+        run(100);
+        CHECK(cfg.on == 1 && cfg.relay == 0 && cfg.rf_tx == 0);
+        CHECK_EQ(hotspot_takes_rf(), 0);
+        hotspot_link(0);
+        run(100);
+    }
+    /* SETUP's own, by hand: as they were, saved */
+    S.hsx_relay = 1;
+    hotspot_link(1);
+    run(100);
+    CHECK(cfg.relay == 1 && cfg.rf_tx == 0);
+    hotspot_link(0);
+    run(400);
 }
 
 /* AUTO finds the handheld in each mode, holds it for the call, and gives
@@ -2385,7 +2440,7 @@ static const struct { const char *name; void (*run)(void); } parts[] = {
     { "fm", fm_in },
     { "fm_out", fm_out },
 #define PART(f) { #f, f }
-    PART(one_fixed), PART(off_freq),
+    PART(one_fixed), PART(off_freq), PART(live_start),
     PART(auto_finds),
     PART(two_networks),
     PART(three_networks),

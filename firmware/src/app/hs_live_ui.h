@@ -9,8 +9,8 @@
  *          mode, talk group, network, time, loss
  *   [ RADIO | TERMINAL | HOTSPOT ]  [RPT DIR]  [return]
  *
- * The mode key (hs_live.h) sets LINK, TERM, RELAY and RF TX, through the
- * functions DV GW's own keys use. HOTSPOT asks first: its frequency, mode
+ * The mode key (hs_live.h) sets LINK and TERM through the functions DV GW's
+ * own keys use, RELAY and RF TX in RAM until LINK goes off. HOTSPOT asks first: its frequency, mode
  * and power, and what is missing; START then tunes the radio there, as RPT
  * DIR tunes to a repeater, and leaving HOTSPOT puts back the frequency,
  * mode, shift and tone of before, unless the operator tuned meanwhile.

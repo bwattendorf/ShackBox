@@ -127,6 +127,7 @@ static int missing(const struct settings *s, char *t, int size)
     r.enabled = tx_guard_enabled() == TXG_ENABLE_ON;
     r.unlocked = hotspot_tx_unlocked() == 1;
     r.fm_unlocked = hotspot_fm_unlocked() == 1;
+    r.started = u->s.started == 1;
     r.scout = scout_run_running() != 0;
     r.ptt_taken = na_owner() != NA_NONE;
     r.call_ok = !station_call(s->ft8_call, call, sizeof call);
@@ -136,6 +137,7 @@ static int missing(const struct settings *s, char *t, int size)
     n = hsl_need(s, &r, &sub);
     t[0] = 0;
     switch (n) {
+    case HSL_N_TASK:   lv_snprintf(t, (unsigned)size, "%s", tr(STR_HOTSPOT_COULD_NOT_START_NO)); break;
     case HSL_N_SCOUT:  lv_snprintf(t, (unsigned)size, "%s", tr(STR_HOTSPOT_SCOUT_IS_RUNNING)); break;
     case HSL_N_PTT:    lv_snprintf(t, (unsigned)size, "%s", nt_why_text(NTW_PTT_TAKEN)); break;
     case HSL_N_CALL:   lv_snprintf(t, (unsigned)size, "%s", tr(STR_HOTSPOT_SET_MY_CALL_FIRST)); break;
@@ -157,19 +159,21 @@ static int missing(const struct settings *s, char *t, int size)
 
 static int put_switches(struct settings *s, void *arg)
 {
-    return hsl_switches(s, *(const int *)arg);
+    (void)arg;
+    return hsl_air_off(s);
 }
 
-/* RELAY and RF TX for @mode: 0, or -1 when the settings did not take it (a
- * loaded copy waits for the restart) */
-static int switches(int mode)
+/* RELAY and RF TX off, START's and SETUP's saved ones: 0, or -1 when the
+ * settings did not take it (a loaded copy waits for the restart) */
+static int air_off(void)
 {
     uint8_t relay, rf_tx;
 
-    settings_update(put_switches, &mode);
+    hotspot_live_stop();
+    settings_update(put_switches, 0);
     SETTINGS_FIELD(hsx_relay, &relay);
     SETTINGS_FIELD(hsx_rf_tx, &rf_tx);
-    return (relay == 1) == (mode == HSL_HOTSPOT) && (rf_tx == 1) == (mode == HSL_HOTSPOT) ? 0 : -1;
+    return relay || rf_tx ? -1 : 0;
 }
 
 /* the radio to the hotspot's FREQ in its TX MODE, simplex, as RPT DIR tunes
@@ -242,7 +246,7 @@ static int mode_now(void)
     int m;
 
     settings_get(&s);
-    m = hsl_mode_of(&s, u->s.link_on, nt_is_on());
+    m = hsl_mode_of(&s, hotspot_live_on(), u->s.link_on, nt_is_on());
     memset(&s, 0, sizeof s);            /* the password in it */
     return m;
 }
@@ -251,7 +255,7 @@ static void go_radio(void)
 {
     nt_set_on(0);
     hotspot_link(0);
-    switches(HSL_RADIO);
+    air_off();
     before.due = 1;
     give_back();
 }
@@ -264,7 +268,7 @@ static void go_terminal(void)
         menu_ui_note(tr(STR_HOTSPOT_SCOUT_IS_RUNNING));
         return;
     }
-    if (switches(HSL_TERMINAL)) {       /* first: nothing goes on the air from here */
+    if (air_off()) {                    /* first: nothing goes on the air from here */
         menu_ui_note(tr(STR_HSP_NOT_SAVED));
         return;
     }
@@ -279,7 +283,8 @@ static void go_terminal(void)
     hotspot_link(1);
 }
 
-/* START touched: looked at again, then the radio there, then the switches */
+/* START touched: looked at again, then the radio there, then LINK with RELAY
+ * and RF TX, for now: nothing of it is saved */
 static void on_start(lv_event_t *e)
 {
     struct settings s;
@@ -298,11 +303,8 @@ static void on_start(lv_event_t *e)
         return;
     ask_close();
     nt_set_on(0);                       /* the PTT is the transmitter's again */
-    if (switches(HSL_HOTSPOT)) {
-        menu_ui_note(tr(STR_HSP_NOT_SAVED));
-        return;
-    }
-    hotspot_link(1);
+    if (hotspot_live_start())
+        menu_ui_note(tr(STR_HOTSPOT_COULD_NOT_START_NO));
     u->shown = 0;
 }
 
@@ -858,7 +860,7 @@ static void texts(void)
     lv_snprintf(t, sizeof t, tr(STR_WORLD_LOCAL), c);
     lv_label_set_text(u->local, t);
     settings_get(&s);
-    mode = hsl_mode_of(&s, u->s.link_on, nt_is_on());
+    mode = hsl_mode_of(&s, hotspot_live_on(), u->s.link_on, nt_is_on());
     nets_draw(&s);
     status_draw(&s, mode);
     memset(&s, 0, sizeof s);            /* the password in it */

@@ -3298,9 +3298,10 @@ def main():
 
     # -- DV GW > LIVE (app/hs_live*, #289): a page that shows, and one key
     # RADIO / TERMINAL / HOTSPOT over the switches there were. It names no
-    # way to the transmitter; RF TX is turned on by the touch on START
-    # alone, after everything it needs was looked at again; RADIO and
-    # TERMINAL turn it off, TERMINAL before it links; opening the page, its
+    # way to the transmitter; RELAY and RF TX are turned on by the touch on
+    # START alone, after everything it needs was looked at again, and in RAM
+    # until LINK goes off: what is saved is only ever turned off here. RADIO
+    # and TERMINAL turn both off, TERMINAL before it links; opening the page, its
     # tick, a call touched and a saved setup turn no switch and do not tune
     lv = strip_comments((root / "app/hs_live_ui.c").read_text(errors="replace"))
     lp = strip_comments((root / "app/hs_live.c").read_text(errors="replace"))
@@ -3313,35 +3314,42 @@ def main():
                         r"nt_unlock|hs_air_(?!lacks\b)\w+|duplex_\w+|txfreq_\w+|hsx_tx_pct|hsx_tot_min)\b", t)
         ok(hit is None, "%s: only looks at the transmitter's state (%s)" % (name, hit.group(0) if hit else ""))
     ok(not re.search(r"\bhotspot_link|\bnt_set_on|\bsettings_(set|update)|\bradio_request", lp), "hs_live.c: decides, sets nothing itself")
-    sw = body(lp, "hsl_switches")
-    ok("uint8_t on = mode == HSL_HOTSPOT;" in sw and "s->hsx_relay = s->hsx_rf_tx = on;" in sw and len(re.findall(r"[^=!<>]=[^=]", sw)) == 3,
-       "hsl_switches(): RELAY and RF TX on for HOTSPOT alone, nothing else set")
+    ok(squeeze(body(lp, "hsl_air_off")) == "{ if (!s->hsx_relay && !s->hsx_rf_tx) return 0; s->hsx_relay = s->hsx_rf_tx = 0; return 1; }",
+       "hsl_air_off(): RELAY and RF TX off, nothing else")
+    hl = strip_comments((root / "app/hotspot.c").read_text(errors="replace"))
+    ok(re.findall(r"\blive = (\w+);", hl) == ["0", "0", "0", "1", "0", "0"] and "static volatile int live;" in hl and
+       re.search(r"if \(link_set\(1\)\) \{\s*live = 0;\s*return -1;\s*\}\s*live = 1;", body(hl, "hotspot_live_start")) is not None and
+       re.search(r"if \(!on\)\s*live = 0;\s*link_on = !!on;", body(hl, "link_set")) is not None and
+       re.search(r"if \(nt_is_on\(\)\)\s*live = 0;", body(hl, "configure")) is not None and
+       re.search(r"if \(link_on && live\)\s*cfg\.relay = cfg\.rf_tx = 1;", body(hl, "configure")) is not None and
+       "live = 0;" in body(hl, "hotspot_off_wait") and "link_set(on);" in body(hl, "hotspot_link"),
+       "hotspot.c: LIVE's START in RAM, with LINK alone; LINK off, TERM on and switching off end it")
+    on = [str(f.relative_to(root)) for d in ("app", "apps", "rtos", "remote", "wifi", "drivers", "ui") for f in (root / d).rglob("*.c")
+          for _ in re.findall(r"\bhotspot_live_start\b", strip_comments(f.read_text(errors="replace")))]
+    ok(sorted(on) == ["app/hotspot.c", "app/hs_live_ui.c"], "hotspot_live_start(): called in one place, LIVE's page (%s)" % on)
     need_b = body(lp, "hsl_need")
-    at = [need_b.find(w) for w in ("r->scout", "r->ptt_taken", "!r->call_ok", "hs_set_cfg(s, 1, r->unlocked, &c)", "hs_route_net(&c)",
+    at = [need_b.find(w) for w in ("r->started != 1", "r->scout", "r->ptt_taken", "!r->call_ok", "hs_set_cfg(s, 1, r->unlocked, &c)", "hs_route_net(&c)",
                                    "r->enabled != 1", "!s->hsx_rx_hz", "r->lacks & HSM_BIT(m)", "r->takes(")]
     ok(-1 not in at and at == sorted(at) and need_b.count("HSL_OK") == 1,
-       "hsl_need(): all of Scout, the PTT, the call, the route and its lock, Transmit ON, FREQ, who we are, the radio (%s)" % at)
+       "hsl_need(): all of the task, Scout, the PTT, the call, the route and its lock, Transmit ON, FREQ, who we are, the radio (%s)" % at)
     st = body(lv, "on_start")
     at = [st.find(w) for w in ("missing(&s, ", "if (r == HSL_OK)", "tune_hotspot(&s)", "if (r)", "nt_set_on(0);",
-                               "switches(HSL_HOTSPOT)", "hotspot_link(1);")]
-    ok(-1 not in at and at == sorted(at) and re.search(r"if \(r\)\s*return;", st) is not None and
-       re.search(r"if \(switches\(HSL_HOTSPOT\)\) \{[^}]*return;\s*\}", st) is not None,
-       "hs_live_ui.c on_start(): looked at again, the radio there, the PTT the radio's, the switches, then LINK (%s)" % at)
+                               "hotspot_live_start()")]
+    ok(-1 not in at and at == sorted(at) and re.search(r"if \(r\)\s*return;", st) is not None,
+       "hs_live_ui.c on_start(): looked at again, the radio there, the PTT the radio's, then LINK with RF TX (%s)" % at)
     ok(len(re.findall(r"\bon_start\b", lv)) == 2 and len(re.findall(r"\bask_open\(", lv)) == 2 and "ask_open();" in body(lv, "on_mode"),
        "hs_live_ui.c: START is the key of the question alone, which the HOTSPOT key alone asks")
     ok(re.search(r"if \(why != HSL_OK\) \{[^}]*LV_OBJ_FLAG_CLICKABLE\);\s*\}", body(lv, "ask_open")) is not None,
        "hs_live_ui.c ask_open(): no START while something is missing")
-    ok(re.findall(r"\bswitches\((HSL_\w+)\)", lv) == ["HSL_RADIO", "HSL_TERMINAL", "HSL_HOTSPOT"] and
-       len(re.findall(r"HSL_HOTSPOT\)", st)) == 1, "hs_live_ui.c: the switches set by the three keys alone")
     gt = body(lv, "go_terminal")
-    at = [gt.find(w) for w in ("switches(HSL_TERMINAL)", "nt_set_on(1);", "if (!nt_is_on())", "hotspot_link(1);")]
-    ok(-1 not in at and at == sorted(at) and re.search(r"if \(switches\(HSL_TERMINAL\)\) \{[^}]*return;\s*\}", gt) is not None and
+    at = [gt.find(w) for w in ("air_off()", "nt_set_on(1);", "if (!nt_is_on())", "hotspot_link(1);")]
+    ok(-1 not in at and at == sorted(at) and re.search(r"if \(air_off\(\)\) \{[^}]*return;\s*\}", gt) is not None and
        re.search(r"if \(!nt_is_on\(\)\) \{[^}]*return;\s*\}", gt) is not None,
        "hs_live_ui.c go_terminal(): RF TX off first, Terminal on, and only then LINK (%s)" % at)
     gr = body(lv, "go_radio")
-    ok(all(w in gr for w in ("nt_set_on(0);", "hotspot_link(0);", "switches(HSL_RADIO);")), "hs_live_ui.c go_radio(): all off")
-    ok(re.findall(r"\bhotspot_link\((\d)\)", lv) == ["0", "1", "1"] and re.findall(r"\bnt_set_on\((\d)\)", lv) == ["0", "1", "0"],
-       "hs_live_ui.c: LINK and Terminal turned by those three alone")
+    ok(all(w in gr for w in ("nt_set_on(0);", "hotspot_link(0);", "air_off();")), "hs_live_ui.c go_radio(): all off")
+    ok(re.findall(r"\bhotspot_link\((\d)\)", lv) == ["0", "1"] and re.findall(r"\bnt_set_on\((\d)\)", lv) == ["0", "1", "0"],
+       "hs_live_ui.c: LINK (but for START's) and Terminal turned by those three alone")
     # the receiver: two places, each refused while transmitting, off a code
     # plug channel first, simplex and no tone (the channel zeroed) to the
     # hotspot's own FREQ, back by what MIC V/M kept
@@ -3354,10 +3362,10 @@ def main():
     ok(-1 not in at and at == sorted(at), "hs_live_ui.c give_back(): not while transmitting, not over the operator's own tuning (%s)" % at)
     ok(len(re.findall(r"\bradio_request\(", lv)) == 2, "hs_live_ui.c: tunes in those two alone")
     fv = body(lv, "on_fav")
-    ok("hs_saved_use(&s, " in fv and not re.search(r"hsx_|\bhotspot_|\bnt_|\bswitches|\bradio_", fv),
+    ok("hs_saved_use(&s, " in fv and not re.search(r"hsx_|\bhotspot_|\bnt_|\bair_off|\bradio_", fv),
        "hs_live_ui.c on_fav(): a saved setup as SAVED's USE takes it, no switch")
     for fn in ("hs_live_ui_open", "hs_live_ui_update", "rows_read", "on_last", "on_map", "texts"):
-        ok(not re.search(r"\b(hotspot_link|nt_set_on|switches|settings_(set|update)|radio_request|tune_hotspot|go_\w+|on_start|on_mode\()\b",
+        ok(not re.search(r"\b(hotspot_link|nt_set_on|hotspot_live_start|air_off|settings_(set|update)|radio_request|tune_hotspot|go_\w+|on_start|on_mode\()\b",
                          body(lv, fn)), "hs_live_ui.c %s(): turns nothing on" % fn)
     ok("settings_" not in body(strip_comments((root / "app/hotspot_ui.c").read_text(errors="replace")), "on_live"),
        "hotspot_ui.c: the LIVE key only opens the page")

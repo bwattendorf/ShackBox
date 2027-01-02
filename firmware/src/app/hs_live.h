@@ -11,8 +11,10 @@
  *   HOTSPOT    LINK on, TERM off, RELAY and RF TX on
  *
  * Only the operator's START (hsl_need says nothing is missing) turns RELAY
- * and RF TX on; the other two turn them off, so that no LINK pressed later,
- * here or on another page, puts calls on the air unasked. Everything that
+ * and RF TX on, and for as long as LINK stays on: a flag in RAM
+ * (hotspot_live_start), nothing saved. The other two turn them off, SETUP's
+ * saved ones too. So no LINK turned on later, here, by another page or after
+ * a power-on, puts calls on the air unasked. Everything that
  * decides at a key-up (hs_air.h, radio.c, tx_guard) is as it was. */
 #ifndef HS_LIVE_H
 #define HS_LIVE_H
@@ -24,13 +26,15 @@
 /* HSL_OTHER: the switches set by hand in another way (RELAY without RF TX,
  * LINK alone ...): none of the three is lit */
 enum hsl_mode { HSL_RADIO, HSL_TERMINAL, HSL_HOTSPOT, HSL_OTHER };
-int hsl_mode_of(const struct settings *s, int link_on, int term_on);
-/* RELAY and RF TX for @mode: on for HSL_HOTSPOT alone; 1 something changed */
-int hsl_switches(struct settings *s, int mode);
+/* @live: hotspot_live_on(), START's */
+int hsl_mode_of(const struct settings *s, int live, int link_on, int term_on);
+/* SETUP's RELAY and RF TX off; 1 something changed. Nothing here sets them on */
+int hsl_air_off(struct settings *s);
 
 /* what START needs, the first thing missing */
 enum hsl_need {
     HSL_OK,
+    HSL_N_TASK,                         /* the hotspot's task did not start (no memory) */
     HSL_N_SCOUT,                        /* Scout has the receiver (hotspot_link refuses) */
     HSL_N_PTT,                          /* AllStarLink or EchoLink is on */
     HSL_N_CALL,                         /* no call sign: no link */
@@ -43,7 +47,7 @@ enum hsl_need {
 struct hsl_radio {
     uint8_t enabled;                    /* tx_guard_enabled() is TXG_ENABLE_ON */
     uint8_t unlocked, fm_unlocked;      /* hotspot_tx.h */
-    uint8_t scout, ptt_taken, call_ok;
+    uint8_t started, scout, ptt_taken, call_ok;
     uint8_t lacks;                      /* hs_air_lacks() */
     uint8_t n96;                        /* the radio is in NXDN96: NXDN stays so */
     int (*takes)(int radio_mode, uint32_t hz);      /* radio_mode_ok and radio_can_tune */
