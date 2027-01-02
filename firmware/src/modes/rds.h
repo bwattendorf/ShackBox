@@ -9,6 +9,9 @@
 #define RDS_TAG_I 0x18          /* the SHARC's slot 0 word tags (dsp/rds.h) */
 #define RDS_TAG_Q 0x19
 
+enum { RDS_CLEAN, RDS_MENDED, RDS_KNOWN, RDS_TOLD };    /* a block: clean; a short burst mended; that,
+                                         * and the same word as before; too bad, but near one sent before */
+
 struct rds_state {
     /* what the station sends */
     int pi;                     /* the programme identification, -1 none yet */

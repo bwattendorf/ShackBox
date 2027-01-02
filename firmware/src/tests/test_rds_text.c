@@ -18,7 +18,10 @@
  * are printed.
  * Then the name (PS) of a station that scrolls it: nothing in RDS says which
  * of its four pairs of letters belong together, and pairs of different names
- * were shown as one ("Ba 1e - ", on a radio, 43 % of the blocks good). */
+ * were shown as one ("Ba 1e - ", on a radio, 43 % of the blocks good). The
+ * same station again, as its counters had it: 42 % good, 33 % mended, 26 %
+ * bad, one group in three a name group, and block sync lost 61 times in 100
+ * seconds, so long fades too, some of which cost a bit or add one. */
 #include "rtos.h"
 #include <math.h>
 #include <stdio.h>
@@ -94,6 +97,9 @@ static void send_baseband(int ch)
     t -= 1.0;
 }
 
+static double p_long, p_slip;           /* a long fade starts at a bit; it costs a bit, or adds one */
+static int long_len, long_left;
+
 static void send_bit(int bit)
 {
     int ch = tx_last ^= bit, wrong;
@@ -103,9 +109,15 @@ static void send_bit(int bit)
         return;
     }
 
+    if (long_left > 0 && --long_left == 0 && uni() < p_slip) {
+        if (uni() < 0.5)
+            return;
+        bit_in(uni() < 0.5);
+    } else if (p_long > 0.0 && long_left == 0 && uni() < p_long)
+        long_left = 1 + (int)(uni() * 2.0 * long_len);
     if (fade_left == 0 && uni() < p_fade)
         fade_left = 1 + (int)(uni() * 2.0 * fade_len);
-    if (noise_only || fade_left > 0)
+    if (noise_only || fade_left > 0 || long_left > 0)
         wrong = uni() < 0.5;
     else
         wrong = uni() < p_random;
@@ -130,12 +142,16 @@ static int g_ab;                        /* the text's A/B flag */
 /* a name that scrolls: six of them in turn, each for @scroll groups (0: the
  * one name ps_sent). Blank pairs and a letter pair are common to several. */
 static const char scroll_ps[6][9] = { "Radio   ", "  Test  ", "Playing ", "a Song  ", "by some ", "  Band  " };
+static const char two_ps[2][9] = { "Station ", "The Long" };
+static const char (*names_sent)[9] = scroll_ps;
+static int names_n = 6;
 static int scroll;
 static int name_every = 2;              /* every so many'th group is a name group */
+static int other_groups;                /* one in 20 is of another type (12A), anything in it */
 
 static const char *name_at(int n)
 {
-    return scroll ? scroll_ps[n / scroll % 6] : ps_sent;
+    return scroll ? names_sent[n / scroll % names_n] : ps_sent;
 }
 
 /* group number @n of the station's round: name and text in turn (or a name
@@ -146,7 +162,10 @@ static void station(int n)
     int name = n % name_every == 0, k = name ? n / name_every : n - n / name_every - 1;
     const unsigned char *t = (const unsigned char *)rt_sent, *p = (const unsigned char *)name_at(n);
 
-    if (n % 685 == 400)
+    if (other_groups && uni() < 0.05)
+        send_group(12u << 12 | PTY_SENT << 5 | (unsigned)(uni() * 32), (unsigned)(uni() * 65536),
+                   (unsigned)(uni() * 65536));
+    else if (n % 685 == 400)
         send_group(4u << 12 | PTY_SENT << 5 | 1, (61000u & 0x7FFF) << 1, 12u << 12 | 34 << 6);
     else if (!name && ver_b)
         send_group(2u << 12 | 1 << 11 | PTY_SENT << 5 | (unsigned)g_ab << 4 | (unsigned)(k & 15), PI_SENT,
@@ -248,7 +267,9 @@ struct names {
     double good, mended, bad;
     double mixed, mixed_runs, groups;   /* groups with a mixture shown; runs with any */
     double first;                       /* seconds to the first name, mean; runs without one: */
-    double none;
+    double none, late;                  /* ... without one in the first 80 s */
+    double syncs;                       /* in 100 s */
+    double right;                       /* groups with a name that is right shown */
     double sent, shown;                 /* names sent; shown before the next but one came */
 };
 
@@ -265,13 +286,14 @@ static void names(const char *what, int runs, double seconds, struct names *s)
         memset(&rds, 0, sizeof rds);
         do_clear();
         hist = 0;
-        fade_left = 0;
+        fade_left = long_left = 0;
         for (int k = 0; k < n; k++) {
             int ok = 0, now = scroll ? k / scroll : 0;
 
             station(k);
-            for (int f = 0; f < 6; f++)
-                ok |= !memcmp(rds.ps, scroll ? scroll_ps[f] : ps_sent, 8);
+            for (int f = 0; f < names_n; f++)
+                ok |= !memcmp(rds.ps, scroll ? names_sent[f] : ps_sent, 8);
+            s->right += rds.ps_have && ok;
             if (!rds.ps_have)
                 ok = 1;                 /* nothing shown */
             else if (ok && !first)
@@ -279,17 +301,19 @@ static void names(const char *what, int runs, double seconds, struct names *s)
             mixed += !ok;
             /* this name, or the one before: shown in time? */
             for (int f = now - 1 > seen ? now - 1 : seen + 1; scroll && f >= 0 && f <= now; f++)
-                if (!memcmp(rds.ps, scroll_ps[f % 6], 8)) {
+                if (!memcmp(rds.ps, names_sent[f % names_n], 8)) {
                     seen = f;
                     s->shown += 1;
                 }
         }
-        s->sent += scroll ? n / scroll : 1;
+        s->sent += scroll ? (n - 1) / scroll + 1 : 1;
         s->mixed += mixed;
         s->mixed_runs += mixed > 0;
         s->groups += n;
         if (first)
             s->first += first * GROUP_S, got++;
+        s->late += !first || first * GROUP_S > 80.0;
+        s->syncs += rds.syncs * 100.0 / seconds / runs;
         s->good += rds.blocks_ok;
         s->mended += rds.blocks_fixed;
         s->bad += rds.blocks_bad;
@@ -298,8 +322,8 @@ static void names(const char *what, int runs, double seconds, struct names *s)
     s->first = got ? s->first / got : 0.0;
     all = s->good + s->mended + s->bad + 1e-9;
     printf("name, %s, %d runs of %.0f s: blocks %.0f %% good, %.0f mended, %.0f bad; a mixture shown in %.0f runs, "
-           "%.2f %% of the time; the first after %.1f s (%.0f runs without)", what, runs, seconds, 100 * s->good / all,
-           100 * s->mended / all, 100 * s->bad / all, s->mixed_runs, 100 * s->mixed / s->groups, s->first, s->none);
+           "%.2f %% of the time; the first after %.1f s (%.0f runs without, %.0f in 80 s)", what, runs, seconds, 100 * s->good / all,
+           100 * s->mended / all, 100 * s->bad / all, s->mixed_runs, 100 * s->mixed / s->groups, s->first, s->none, s->late);
     if (scroll)
         printf("; %.0f %% of the names shown", 100 * s->shown / s->sent);
     printf("\n");
@@ -485,8 +509,61 @@ int main(void)
         names("scrolling, 3 s each, good, fades", 100, 120, &m);
         CHECK_EQ(m.mixed, 0);
         CHECK(m.shown > 0.95 * m.sent);
+
+        /* the station as the radio counted it. Names of 3 s: 65 of 100 runs
+         * had none in 80 s, as the radio had none, while each pair had to
+         * come twice in one showing and the bad blocks were left out */
+        p_random = 0.025;
+        p_fade = 0.002;
+        fade_len = 10;
+        p_long = 0.0009;
+        long_len = 100;
+        p_slip = 0.5;
+        other_groups = 1;
+        name_every = 3;
+        scroll = 34;
+        names("as counted on the radio, 3 s each", 100, 120, &m);
+        all = m.good + m.mended + m.bad;
+        CHECK(fabs(m.good / all - 0.416) < 0.03);
+        CHECK(fabs(m.mended / all - 0.328) < 0.03);
+        CHECK(fabs(m.bad / all - 0.256) < 0.03);
+        CHECK(fabs(m.syncs - 61) < 12);
+        CHECK(m.mixed < 0.01 * m.right);
+        CHECK(m.late <= 5);
+        CHECK(m.first < 35.0);
+        CHECK(m.shown > 0.35 * m.sent);
+        scroll = 57;
+        names("the same, 5 s each", 100, 120, &m);
+        CHECK(m.mixed < 0.01 * m.right);
+        CHECK(m.late <= 3);
+        CHECK(m.first < 28.0);
+        scroll = 91;
+        names("the same, 8 s each", 100, 120, &m);
+        CHECK(m.mixed < 0.01 * m.right);
+        CHECK(m.late <= 3);
+        CHECK(m.first < 25.0);
+        scroll = 17;
+        names("the same, 1.5 s each", 100, 120, &m);
+        CHECK(m.mixed < 0.01 * m.right);
+        /* two names in turn: what came before and after one was gone */
+        names_sent = two_ps;
+        names_n = 2;
+        names("the same, two names, 1.5 s each", 100, 120, &m);
+        CHECK(m.mixed < 0.01 * m.right);
+        scroll = 34;
+        names("the same, two names, 3 s each", 100, 120, &m);
+        CHECK(m.mixed < 0.01 * m.right);
+        CHECK(m.late <= 3);
         scroll = 0;
-        fade_left = 0;
+        names("the same, a name that stands still", 100, 120, &m);
+        CHECK(m.mixed < 0.01 * m.right);
+        CHECK_EQ(m.none, 0);
+        CHECK(m.first < 15.0);
+        names_sent = scroll_ps;
+        names_n = 6;
+        other_groups = 0;
+        p_long = p_slip = 0.0;
+        fade_left = long_left = 0;
     }
 
     /* 2B groups, and a text that ends with a carriage return */

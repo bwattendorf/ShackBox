@@ -43,8 +43,10 @@
  *      eleven times a second: always twice running, one of the two
  *      clean. TA, M/S and the clock: clean only. What it costs and
  *      gains: tests/test_rds_text.c.
- *   9. The name is shown only whole, its four pairs from one moment
- *      (name_pair() below).
+ *   9. The name is shown only whole, its four pairs known to belong
+ *      together (name_pair() below); and the name groups' blocks that
+ *      cannot be mended are compared with what was sent before
+ *      (known_word()).
  *
  * scope_rx.c hands the words over in the dsp task, which has no VFP: there
  * rds_sample() only stores them in a ring (integers). The task "rds" (the
@@ -213,75 +215,286 @@ static int believed(uint16_t *last, uint32_t *came, int at, uint16_t two, int su
 }
 
 /* 9. The name. Many stations scroll it: another name every few seconds, in
- * the same four places, and nothing says which pairs are of one name. So a
- * name is shown only when its four pairs were there at one moment: each
- * came twice, the same, the place (block B) clean in one of them (a blank
- * pair in the wrong place looks right; once is enough after a second
- * without a bad block, 8.), and the latest of their first times is no
- * later than the earliest of their last times. Between two alike a pair is
- * taken to have stood all along; not over a gap in which a whole short name could have come and
- * gone unseen. A pair that came clean and is another than before says that
- * the name changed: all four start again. Until the next name is whole the
- * last whole one stays. */
-#define PS_GAP 2612                     /* bits: 2.2 s, two rounds of the slowest name (4 pairs a second) */
-#define PS_GAP_FIXED 5938               /* 5 s, while no change was seen: most names stand still */
-#define PS_SCROLLS 71250                /* a minute: for so long after a change */
-static int ps_scrolls;                  /* a change was seen, */
-static uint32_t ps_change;              /* then */
-static struct {
+ * the same four places, and nothing says which pairs are of one name. So
+ * for each place the pairs that came lately are kept (PS_KEPT), and for
+ * any two of different places whether they were ever there together: one
+ * came, then the other, then the first again, the same, with no sign of a
+ * change between. They need not all be seen so in one showing of the name:
+ * on a noisy station each pair comes once or twice while a name stands,
+ * and the names come round again. A name is shown when its four pairs were
+ * each seen with each other one, and two of them have just come, after
+ * anything that is not in it.
+ *   A pair counts when it came twice, the same (once is enough after a
+ * second without a bad block, 8.), its place clean in one of them: a blank
+ * pair in the wrong place looks right. Another pair in a place, clean, is a
+ * sign of a change. The first and the second time must be closer together
+ * than a whole short name lasts, which could have come and gone unseen. A
+ * pair that was only told (known_word() below) may be a new one a few bits
+ * from an old: it is no proof the first again, nor between, but when it has
+ * come twice.
+ *   And a few bits wrong make one pair into another that looks right, the
+ * same one each time ("ST" into "3d", two bits): a pair so close to one that
+ * came far more often is taken for that, wrong; and so is any that came
+ * seldom beside the others of its place.
+ *   Until the next name is known the last one stays. */
+#define PS_GAP 1780                     /* bits: 1.5 s; the slowest round of four takes 1.05 */
+#define PS_JUST 2612                    /* 2.2 s: "just come" */
+#define PS_KEPT 12                      /* pairs of one place */
+#define PS_MANY 64                      /* times */
+static struct ps_pair {
+    uint32_t last;                      /* when it came last, in rds.bits */
     uint16_t two;                       /* the pair */
-    uint8_t n;                          /* 0 none, 1 came, 2 to be believed */
-    uint8_t placed;                     /* its place came clean */
-    uint32_t first, last;               /* when, in rds.bits */
-} ps_pair[4];
+    uint16_t with[4];                   /* the pairs of each other place it was seen with, a bit each */
+    uint8_t n;                          /* times it came; halved, all of the place, when one has PS_MANY */
+    uint8_t stands : 1;                 /* no change seen since it came last */
+    uint8_t placed : 1;                 /* since then, or then, its place came clean */
+    uint8_t clean : 1;                  /* it came clean last */
+    uint8_t firm : 1;                   /* since it stands it came otherwise than told, or twice */
+    uint8_t sure : 1;                   /* it was believed at once */
+} ps_pair[4][PS_KEPT];
+
+/* The name groups' blocks say the same again and again: block B is one of
+ * four words (TP, PTY and the switches seldom change), block D a pair that
+ * came before. So a block too bad to mend is still told if it is a few bits
+ * off one of those, and not nearly as close to another. 1 random block in
+ * 10,000 is three bits or fewer wrong on the air from a given word. Three
+ * for B, where the four are all there is and 5 or more apart; two for D,
+ * which may be a pair not seen before, a few bits from one that was. */
+#define KNOWN_B 3
+#define KNOWN_D 2
+static uint32_t blk_raw[4];             /* this group's blocks as they came, 0 none */
+static uint16_t ps_b[4];                /* the name groups' block B, by place, */
+static unsigned ps_b_have;              /* which came */
+
+static uint32_t block_of(uint16_t data, int t)
+{
+    return (uint32_t)data << 10 | (crc10(data) ^ offsets[t]);
+}
+
+/* the bits wrong on the air for the decoded bits @e to be wrong: each makes
+ * two (the differential decoding), the one before the block perhaps one */
+static int bits_wrong(uint32_t e)
+{
+    int off = 0, n = 0;
+
+    for (int k = 25; k >= 0; k--) {
+        off ^= e >> k & 1;
+        n += off;
+    }
+    return n < 26 - n ? n : 26 - n;
+}
+
+/* which of the @n words @w the block @raw is, with @bits wrong at most, -1
+ * none; @apart: how much further the next must be */
+static int known_word(uint32_t raw, const uint32_t *w, int n, int bits, int apart)
+{
+    int best = 99, next = 99, which = -1;
+
+    for (int k = 0; raw && k < n; k++) {
+        int e = w[k] ? bits_wrong(raw ^ w[k]) : 99;
+
+        if (e < best) {
+            next = best;
+            best = e;
+            which = k;
+        } else if (e < next)
+            next = e;
+    }
+    return best <= bits && next >= best + apart ? which : -1;
+}
+
+/* is block B one of the name groups'? Then it is as good as clean */
+static int name_place(void)
+{
+    uint32_t w[4];
+    int k;
+
+    if (blk_ok & 2) {
+        k = blk[1] & 3;
+        if (blk[1] >> 12)
+            return 0;
+        if (!(blk_mend & 2)) {
+            ps_b[k] = blk[1];
+            ps_b_have |= 1u << k;
+        }
+        return (ps_b_have >> k & 1) && ps_b[k] == blk[1];
+    }
+    for (k = 0; k < 4; k++)
+        w[k] = ps_b_have >> k & 1 ? block_of(ps_b[k], 1) : 0;
+    k = known_word(blk_raw[1], w, 4, KNOWN_B, 2);
+    if (k < 0)
+        return 0;
+    blk[1] = ps_b[k];
+    return 1;
+}
+
+/* the place of a pair not kept yet: a free one, else the oldest that came
+ * only once, else the oldest */
+static int ps_new(int seg, uint32_t now)
+{
+    int k = -1;
+
+    for (int pass = 0; pass < 3 && k < 0; pass++) {
+        uint32_t age = pass == 1 ? PS_GAP : 0;
+
+        for (int i = 0; i < PS_KEPT; i++) {
+            struct ps_pair *p = &ps_pair[seg][i];
+
+            if (!p->n)
+                return i;
+            if (pass && (pass == 2 || p->n == 1) && now - p->last >= age) {
+                age = now - p->last;
+                k = i;
+            }
+        }
+    }
+    for (int j = 0; j < 4; j++)
+        for (int i = 0; i < PS_KEPT; i++)
+            ps_pair[j][i].with[seg] &= (uint16_t)~(1u << k);
+    return k;
+}
+
+/* does pair @p of place @seg count? */
+static int ps_counts(int seg, const struct ps_pair *p)
+{
+    for (int i = 0; i < PS_KEPT && !p->sure; i++) {
+        const struct ps_pair *q = &ps_pair[seg][i];
+
+        if (q->n > 16 * p->n ||
+            (q->n > 4 * p->n && bits_wrong(block_of(p->two, 3) ^ block_of(q->two, 3)) <= 4))
+            return 0;
+    }
+    return p->n > 1;
+}
+
+/* how many pairs of the name @at (one of each place) have just come, after
+ * any that is not in it; 0 if they are not known to belong together */
+static int ps_score(const int *at, uint32_t now)
+{
+    uint32_t other = ~0u;
+    int n = 0;
+
+    for (int j = 1; j < 4; j++)
+        for (int k = 0; k < j; k++)
+            if (!(ps_pair[j][at[j]].with[k] >> at[k] & 1))
+                return 0;
+    for (int j = 0; j < 4; j++) {
+        if (!ps_counts(j, &ps_pair[j][at[j]]))
+            return 0;
+        for (int i = 0; i < PS_KEPT; i++) {
+            const struct ps_pair *p = &ps_pair[j][i];
+
+            if (i != at[j] && (p->n > 1 || (p->n && p->clean)) && now - p->last < other)
+                other = now - p->last;
+        }
+    }
+    for (int j = 0; j < 4; j++) {
+        uint32_t ago = now - ps_pair[j][at[j]].last;
+
+        n += ago < other && ago <= PS_JUST;
+    }
+    return n;
+}
 
 /* two letters @two for place @seg; @placed: block B was clean; @clean: both
- * were; @sure: and 8. believes them at once */
-static void name_pair(int seg, uint16_t two, int placed, int clean, int sure)
+ * were; @sure: and 8. believes them at once; @told: known_word() had them */
+static void name_pair(int seg, uint16_t two, int placed, int clean, int sure, int told)
 {
-    uint32_t now = rds.bits, first = ~0u, last = 0;     /* the latest first, the earliest last: how long ago */
-    uint32_t gap = ps_scrolls && now - ps_change < PS_SCROLLS ? PS_GAP : PS_GAP_FIXED;
-    char name[8];
+    uint32_t now = rds.bits;
+    struct ps_pair *p;
+    int me = -1, change = 0, most = 0, alike = 0, name[4] = { 0, 0, 0, 0 };
 
-    if (ps_pair[seg].n && ps_pair[seg].two == two && now - ps_pair[seg].last <= gap) {
-        ps_pair[seg].placed |= placed;
-        ps_pair[seg].n = ps_pair[seg].placed ? 2 : 1;
-    } else {
-        if (clean && ps_pair[seg].n && ps_pair[seg].two != two) {
-            for (int k = 0; k < 4; k++)
-                ps_pair[k].n = 0;
-            ps_scrolls = 1;
-            ps_change = now;
+    for (int i = 0; i < PS_KEPT; i++) {
+        p = &ps_pair[seg][i];
+        if (p->n && p->two == two)
+            me = i;
+        else if (p->n && p->stands && clean)
+            change = 1;
+    }
+    if (change)
+        for (int k = 0; k < 4 * PS_KEPT; k++)
+            ps_pair[k / PS_KEPT][k % PS_KEPT].stands = 0;
+    if (me < 0) {
+        me = ps_new(seg, now);
+        ps_pair[seg][me] = (struct ps_pair){ .two = two };
+    }
+    p = &ps_pair[seg][me];
+    if (!p->stands || now - p->last > PS_GAP)
+        p->placed = p->firm = 0;
+    else {                              /* it stood since: with all that came meanwhile */
+        p->firm = 1;
+        for (int k = 0; k < 4 * PS_KEPT; k++) {
+            struct ps_pair *q = &ps_pair[k / PS_KEPT][k % PS_KEPT];
+
+            if (!told && (p->placed || placed) && k / PS_KEPT != seg && q->n && q->stands && q->placed && q->firm &&
+                now - q->last < now - p->last) {
+                p->with[k / PS_KEPT] |= (uint16_t)(1u << k % PS_KEPT);
+                q->with[seg] |= (uint16_t)(1u << me);
+            }
         }
-        ps_pair[seg].two = two;
-        ps_pair[seg].n = sure ? 2 : 1;
-        ps_pair[seg].placed = (uint8_t)placed;
-        ps_pair[seg].first = now;
     }
-    ps_pair[seg].last = now;
-    for (int k = 0; k < 4; k++) {
-        if (ps_pair[k].n < 2)
-            return;
-        if (now - ps_pair[k].first < first)
-            first = now - ps_pair[k].first;
-        if (now - ps_pair[k].last > last)
-            last = now - ps_pair[k].last;
-        name[2 * k] = rds_char(ps_pair[k].two >> 8);
-        name[2 * k + 1] = rds_char(ps_pair[k].two & 0xFF);
+    p->firm |= !told;
+    p->placed |= placed != 0;
+    p->stands = 1;
+    p->clean = clean != 0;
+    p->sure |= sure != 0;
+    p->n += p->n || !sure ? 1 : 2;
+    if (p->n >= PS_MANY)
+        for (int i = 0; i < PS_KEPT; i++)
+            ps_pair[seg][i].n = (uint8_t)((ps_pair[seg][i].n + 1) / 2);
+    p->last = now;
+
+    /* the name it is of: the one with most pairs just come, if one alone has */
+    for (int k = 0; k < PS_KEPT * PS_KEPT * PS_KEPT; k++) {
+        int at[4], n;
+
+        at[seg] = me;
+        at[(seg + 1) % 4] = k % PS_KEPT;
+        at[(seg + 2) % 4] = k / PS_KEPT % PS_KEPT;
+        at[(seg + 3) % 4] = k / PS_KEPT / PS_KEPT;
+        n = ps_score(at, now);
+        alike = n > most ? 0 : alike + (n == most);
+        if (n > most) {
+            most = n;
+            for (int j = 0; j < 4; j++)
+                name[j] = at[j];
+        }
     }
-    if (first < last)
+    if (most < 2 || alike)
         return;
     taskENTER_CRITICAL();               /* the screen's task never sees half of each */
-    for (int k = 0; k < 8; k++)
-        rds.ps[k] = name[k];
+    for (int j = 0; j < 4; j++) {
+        rds.ps[2 * j] = rds_char(ps_pair[j][name[j]].two >> 8);
+        rds.ps[2 * j + 1] = rds_char(ps_pair[j][name[j]].two & 0xFF);
+    }
     rds.ps_have = 15;
     taskEXIT_CRITICAL();
+}
+
+/* a name group, its block B in blk[1]; @known: B is one of the four words */
+static void name_group(int known, int clean_b, int sure_b)
+{
+    int seg = blk[1] & 3, how = !(blk_ok & 8) ? RDS_TOLD : blk_mend & 8 ? RDS_MENDED : RDS_CLEAN;
+
+    if (how == RDS_TOLD) {              /* D cannot be mended: a pair that came before? */
+        uint32_t w[PS_KEPT];
+        int k;
+
+        for (k = 0; k < PS_KEPT; k++)
+            w[k] = ps_pair[seg][k].n > 1 ? block_of(ps_pair[seg][k].two, 3) : 0;
+        k = known_word(blk_raw[3], w, PS_KEPT, KNOWN_D, 3);
+        if (k < 0)
+            return;
+        blk[3] = ps_pair[seg][k].two;
+    }
+    name_pair(seg, blk[3], known || clean_b, (known || clean_b) && how == RDS_CLEAN, sure_b && how == RDS_CLEAN,
+              how == RDS_TOLD);
 }
 
 static void group(void)
 {
     uint16_t b = blk[1], c = blk[2], d = blk[3];
-    int type, ver, head, clean_b = !(blk_mend & 2), sure_b = clean_b && good_run >= SURE_RUN;
+    int type, ver, head, known = name_place(), clean_b = !(blk_mend & 2), sure_b = clean_b && good_run >= SURE_RUN;
 
     if ((blk_ok & 1) || ((blk_ok & 4) && blk_cp)) {
         int pi = blk_ok & 1 ? blk[0] : c;       /* C' repeats the PI */
@@ -292,8 +505,11 @@ static void group(void)
         pi_last = pi;
         pi_clean = clean;
     }
-    if (!(blk_ok & 2))
-        return;                         /* no B: the type is not known */
+    if (!(blk_ok & 2)) {                /* no B: the type is not known, */
+        if (known)                      /* but for a name group */
+            name_group(1, 0, 0);
+        return;
+    }
     type = b >> 12;
     ver = b >> 11 & 1;
     rds.groups++;
@@ -306,14 +522,11 @@ static void group(void)
     head_last = head;
     head_clean = clean_b;
     if (type == 0) {                    /* 0A, 0B: the PS name */
-        int seg = b & 3;
-
         if (clean_b) {
             rds.ta = b >> 4 & 1;
             rds.ms = b >> 3 & 1;
         }
-        if (blk_ok & 8)
-            name_pair(seg, d, clean_b, clean_b && !(blk_mend & 8), sure_b && !(blk_mend & 8));
+        name_group(known, clean_b, sure_b);
     } else if (type == 2) {             /* 2A, 2B: the radio text */
         int ab = b >> 4 & 1, addr = b & 0xF;
         int sure = sure_b || (ab == ab_last && (clean_b || ab_clean));
@@ -389,6 +602,8 @@ static void bit_in(int bit)
             in_block = 0;
             expect = (t + 1) % 4;
             blk_ok = blk_mend = 0;
+            for (int k = 0; k < 4; k++)
+                blk_raw[k] = 0;
             if (t == 3) {
                 ;                       /* a group starts with the next block */
             } else {
@@ -404,6 +619,7 @@ static void bit_in(int bit)
     if (++in_block < 26)
         return;
     in_block = 0;
+    blk_raw[expect] = reg;
     t = block_type(syndrome(reg), &cp);
     hist <<= 1;
     good_run++;
@@ -433,6 +649,8 @@ static void bit_in(int bit)
         group();
         blk_ok = blk_mend = 0;
         blk_cp = 0;
+        for (int k = 0; k < 4; k++)
+            blk_raw[k] = 0;
     }
     expect = (expect + 1) % 4;
     {
@@ -563,8 +781,9 @@ static void do_clear(void)
     pi_last = head_last = ab_last = -1;
     rt_came = 0;
     for (int k = 0; k < 4; k++)
-        ps_pair[k].n = 0;
-    ps_scrolls = 0;
+        for (int i = 0; i < PS_KEPT; i++)
+            ps_pair[k][i].n = 0;
+    ps_b_have = 0;
     rds.ct_valid = 0;
     rds.synced = 0;
     last_t = -1;
