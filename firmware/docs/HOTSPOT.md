@@ -677,6 +677,8 @@ each goes only to the server it is for (docs/HOTSPOT_AUTO.md).
 SETUP's third page, LINKS: RF MODE (FIXED, or AUTO: the hotspot finds the
 handheld's mode) and NETWORKS (1 to 3 at once; the second and third are
 HOTSPOT.TXT's `NET2=` and `NET3=` lines). Off by default: docs/HOTSPOT_AUTO.md.
+Its IDs key is the call signs by DMR ID on the card (`src/app/hs_ids_ui.c`): how
+many, their date, and MAKE: docs/LOOKUPS.md, *IDS.BIN*.
 
 ## Transmit
 

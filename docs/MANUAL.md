@@ -2630,6 +2630,24 @@ With LINK on, USE moves the link to the new network. The list is
     your call sign in Morse after the first call, then every five minutes or so. Simplex
     only, RF MODE FIXED, and never with AllStarLink or EchoLink on.
     **Bench checked (2026-12-30)**; not yet heard on a handheld.
+- **SETUP > LINKS > IDs**: the **call signs by DMR ID**, so that calls show a
+  call sign, first name and place, not only a number. The page says how many
+  are stored and the list's date. To get them, or newer ones:
+  1. On a PC or phone, download **user.csv** yourself from
+     `https://radioid.net/database/dumps` (about 17 MB). The radio does not
+     fetch it: RadioID asks programs to register first, and ShackBox has not
+     yet.
+  2. Copy it, as it is, to `\SHACKBOX\CONFIG\USER.CSV` on the card (with about
+     10 MB free beside it; 50 MB if the list is not in the order of its IDs).
+  3. Touch **MAKE**. It may take a few minutes (not yet timed on a radio),
+     with a bar and **CANCEL**; you may leave the page and use the radio. The list you had is used until the
+     new one is whole and checked, also if the power goes. No restart needed.
+
+  Then `USER.CSV` may be deleted. The last names in it are not kept. The list
+  is for your own use: do not pass it on. On a PC the same is
+  `python3 firmware/tools/ids_make.py user.csv IDS.BIN`; copy IDS.BIN to
+  `\SHACKBOX\CONFIG`. A code plug with people in it is asked first.
+  Receive only. **PC-tested, radio check pending.**
 - **TERM** (Network Terminal) talks to the linked network on the radio's
   own microphone, never on the air.
 
@@ -4638,7 +4656,8 @@ D-STAR, DMR, YSF (C4FM), P25, NXDN and M17 come from Open705: choose them on
 the MODE popup. (DMR is the open digital-voice standard used by MOTOTRBO
 and other DMR radios and repeaters; ShackBox speaks DMR, and is not a
 Motorola product.) They receive, show the caller (DMR and P25 callers by name
-from `\IC-705\IDS.BIN`, the DMR ID database, if you put one on the card)
+from `IDS.BIN`, the DMR ID database, if you made one: SETUP > LINKS > **IDs**
+on the hotspot page)
 and keep the RX HISTORY. Their receive settings are at SET > DV Modes, your
 IDs at SET > DV My Station. Open705 reports their low-power transmit
 working into a dummy load; on ShackBox builds it has not been re-tested.
@@ -5244,7 +5263,8 @@ made at the first start.
     EEPROM.TXT  EECHECK.TXT            its notes
     WIFI.TXT                           Wi-Fi network and passwords  (private)
     LOG.TXT  LOG1.TXT .. LOG3.TXT      the radio's log               (private)
-    IDS.BIN                            the DMR ID database (optional)
+    IDS.BIN                            the DMR ID database, from an older card (optional; a newer one is in
+                                       \SHACKBOX\CONFIG and is used first)
     LANG.TXT  LANG.FNT                 a language pack (optional)
     SAT\TLE.TXT  SAT\SATS.TXT          the SAT page's files
     EMNETS.CSV  EMBATT.CSV             EMERGENCY's nets and battery table
@@ -5298,6 +5318,7 @@ says otherwise.
 | `\SHACKBOX\CONFIG\REPEATER.CSV` | RPT DIR, ROUTE | see [REPEATER.CSV](#repeatercsv) |
 | `\SHACKBOX\CONFIG\ROUTE.GPX` or `ROUTE.TXT` | ROUTE | see [ROUTE.GPX and ROUTE.TXT](#routegpx-and-routetxt) |
 | `\SHACKBOX\CONFIG\KEYER.TXT` | KEYER | see [KEYER.TXT](#keyertxt) |
+| `\SHACKBOX\CONFIG\USER.CSV` | the hotspot's SETUP > LINKS > IDs | RadioID.net's `user.csv`, downloaded by you; MAKE turns it into `IDS.BIN` beside it |
 | `\SHACKBOX\CONFIG\HOME.CSV` | HOME | `#pin,` line (required), optional `#lockout,`, `#freq,`, `#mqtt,`, `#client,` lines, then `code,name,type,target,payload` (type GET, POST or MQTT; plain `http://` only). See the firmware's `docs/HOME_AUTOMATION.md` |
 | `\SHACKBOX\CONFIG\DMM.TXT` | DMM | `HOST=` and `PORT=` of the Wi-Fi bridge |
 | `\SHACKBOX\CONFIG\PRESETS.TXT` | PRESETS | one preset a line; the format is in the ShackBox repository's `docs/PRESETS.md` |

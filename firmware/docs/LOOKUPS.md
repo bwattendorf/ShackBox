@@ -87,13 +87,51 @@ each file and the newest 64 POTA files are read.
 | File | |
 |---|---|
 | `CODEPLUG.BIN` | the code plug's contacts and people (docs/CODEPLUG.md) |
-| `IDS.BIN` | DMR IDs |
+| `IDS.BIN` | DMR IDs (below) |
 | `STATIONS.CSV` | places heard or typed |
 | `LOOKUP.BIN`, `LOOKUP.CSV` | saved online answers (QRZ, HamQTH, RadioID, aprs.fi). SAVED shows each as it was given, aprs.fi's with its credit |
 | the ADIF logs, `CONTEST.TXT` | past contacts |
 
 `LOOKUP.BIN` is written by LOOK UP (64 records of 192 bytes: a new answer takes
 the call's own place, else a free one, else the oldest's).
+
+## IDS.BIN: the call signs by DMR ID
+
+`\SHACKBOX\CONFIG\IDS.BIN`, or `\IC-705\IDS.BIN` on an older card (the first is
+used when both are there). Made by any of:
+
+- **the radio** (`src/app/ids_make.c`): MENU > DV > DV GW > SETUP > LINKS > IDs >
+  MAKE, or the console's `ids make` (`ids stop`, and `ids` for how far it is),
+  from `\SHACKBOX\CONFIG\USER.CSV`, RadioID.net's `user.csv` as the user
+  downloaded it;
+- **a PC**: `python3 tools/ids_make.py user.csv IDS.BIN`;
+- OpenDMR's `tools/ids/id_db.py`, as before.
+
+**Nothing is fetched.** RadioID asks programs to register before they
+download (docs/SERVICES.md, RadioID): a fetch may be added once that is
+answered. It would save the download as `USER.CSV` and start the same work.
+
+What is kept: ID, call sign, **first** name, city, state, country. Not the last
+name. No name, call or ID goes into the log.
+
+How: the list (17 MB) is read four times, 4 KB and a few milliseconds a turn of
+the remote task: once to check and measure it, then for the records, the first
+names and the places. A name or place seen lately is stored once; what was seen
+is a table of hashes, so no text of it is held. About 180 KB of heap while it
+works (refused, in words, if that is not free). A list not in the order of its
+IDs is sorted on the card first (runs of about 96 KB, 16 merged at a time: two
+temporary files as large as the list).
+
+The new file is `IDSNEW.TMP` until it has been read back and its CRC is right;
+then `IDS.BIN` becomes `IDSOLD.TMP`, `IDSNEW.TMP` becomes `IDS.BIN`, and the old
+one goes. After a power cut the next start finishes that or sweeps up. It has the
+date of `USER.CSV`. The pages use it at once: answers given from the old file are
+asked again.
+
+Limits: 2048 blocks of records, 65,536 first names stored once (past
+them in the record), 196,608 places, 254 countries, 4095 places in another country than the ID's
+first three digits say. A record past a limit keeps its call and name without
+a place; the console's `ids` counts them.
 
 ## LOOK UP: online
 

@@ -489,6 +489,8 @@ docs/BETA4_RADIO_TESTS.md):
   plus NXDN and P25 IDs, several DMR IDs a station and a callsign index,
   which IDS.BIN has not. Without a CODEPLUG.BIN (or with one that has no
   people) the radio keeps using IDS.BIN as now, so nobody has to rebuild.
+  The radio makes IDS.BIN itself from the user's USER.CSV
+  (firmware/docs/LOOKUPS.md, *IDS.BIN*).
 - **DVDIR.BIN** (`crates/dvdir`) stays the hotspot's network directory
   (every reflector and master, for browsing). Code plug destinations are
   the user's own chosen ones, with hosts where the hotspot needs them.

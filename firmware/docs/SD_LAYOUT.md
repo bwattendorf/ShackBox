@@ -298,9 +298,11 @@ These stay in `\IC-705`, read and written as before:
   older `BOOT.BIN` still writing `\IC-705` would split the log between two
   places, the last thing wanted when something went wrong. It moves only
   with a `BOOT.BIN` that writes the same place, installed together;
-- `IDS.BIN`, the DMR ID database: read only, read in place a sector at a
-  time (`fat_map`), and many megabytes: copying it at start is not
-  something a start should wait for;
+- `IDS.BIN`, the DMR ID database, if an older card has it there: read in
+  place a sector at a time (`fat_map`), and many megabytes: copying it at
+  start is not something a start should wait for. One the radio makes
+  (`docs/LOOKUPS.md`, from `CONFIG\USER.CSV`) goes to `\SHACKBOX\CONFIG`
+  and is used first;
 - `LANG.TXT` and its font `LANG.FNT` (`docs/LANGUAGES.md`): they go to `\SHACKBOX\LANG\` with the
   language packs, not to `CONFIG` first;
 - `SAT\TLE.TXT` and `SATS.TXT` (`docs/SAT.md`): read only, and refreshed
