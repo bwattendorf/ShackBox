@@ -1174,11 +1174,20 @@ the scanner.
 
 - **Touch the MHz digits** of the frequency: the **BAND** popup (the band
   keys, in the stock order).
-- **630 m (472 to 479 kHz) is receive only.** It has no key of its own: in
-  the BAND popup touch F-INP and enter `0.475` MHz. The band then reads
-  630M, and DIGITAL > WSPR > **TUNE** goes to 0.4742 MHz. ShackBox never
-  transmits there: the radio's filters pass the harmonics. Checked on a
-  radio: it tunes; how well it hears with an antenna is not yet checked.
+- **630 m (472 to 479 kHz)** has no key of its own: in the BAND popup touch
+  F-INP and enter `0.475` MHz. The band then reads 630M. In DIGITAL > WSPR,
+  **TUNE** then stays on 630 m (0.4742 MHz). Checked on a radio: it tunes. **Nobody has
+  yet checked with an antenna how well it hears there.**
+- **Transmit on 630 m is OFF** until you turn it on by hand with SET > Function
+  > **630 m Transmit**, which shows a warning first. **You need your own
+  low-pass filter between the radio and the antenna:** without one this radio
+  also sends a strong signal on 950 kHz, in the AM broadcast band (measured).
+  The setting needs the US band plan, and allows your own keying (CW, for
+  example) and WSPR, at 1 % power at most. Every other digital mode is refused
+  there: FT8, JS8 and JT9 too. In the US, notify the Utilities Technology
+  Council and wait 30 days first. Transmit there has been measured at 0.3 W,
+  but not tried with a filter or an antenna. All of it is in
+  `firmware/docs/TX_630M.md` in the source.
 - **Touch the kHz digits:** the tuning step (TS) on or off. **Hold them:**
   the TS popup, to pick the step.
 - **Touch the mode:** the **MODE** popup (with SHAPE, SOFT or SHARP, for
