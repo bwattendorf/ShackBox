@@ -281,9 +281,9 @@ static void draw(uint32_t now)
         lv_label_set_text(u.unit_val[q], sbx_wx_unit_label_in(u.w, q));
     sbx_wx_status_in(u.w, now, &st);
     wx_age_text(st.age, age, sizeof age);
-    if (st.city[0])
+    if (wx_place(&st) == WX_PLACE_TOWN)
         lv_snprintf(t, sizeof t, st.age >= 0 ? tr(STR_WX_PLACE_AGE) : tr(STR_WX_PLACE), st.city, st.state, age);
-    else if (st.source == 1)            /* the world source names no town */
+    else if (wx_place(&st) == WX_PLACE_HERE)    /* the world source names no town */
         lv_snprintf(t, sizeof t, st.age >= 0 ? tr(STR_WX_HERE_AGE) : tr(STR_WX_HERE), age);
     else
         lv_snprintf(t, sizeof t, "%s", tr(STR_WX_NO_PLACE));

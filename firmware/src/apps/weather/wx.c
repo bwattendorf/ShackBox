@@ -22,6 +22,11 @@ int wx_round10(int32_t x10)
     return (int)(x10 >= 0 ? (x10 + 5) / 10 : -((-x10 + 5) / 10));
 }
 
+int wx_place(const struct sbx_wx_status *st)
+{
+    return st->city[0] ? WX_PLACE_TOWN : st->source == 1 ? WX_PLACE_HERE : WX_PLACE_NONE;
+}
+
 void wx_age_text(int32_t age, char *out, int size)
 {
     if (age < 0)

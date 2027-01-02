@@ -66,6 +66,22 @@ static void test_numbers(void)
     CHECK_STR(wx_res_name(-3), "?");
 }
 
+/* a good forecast of the world source, with no town: not "no forecast" */
+static void test_place(void)
+{
+    struct sbx_wx_status st;
+
+    memset(&st, 0, sizeof st);
+    st.age = 60;
+    CHECK_EQ(wx_place(&st), WX_PLACE_NONE);
+    st.source = 1;
+    CHECK_EQ(wx_place(&st), WX_PLACE_HERE);
+    strcpy(st.city, "Boston");
+    CHECK_EQ(wx_place(&st), WX_PLACE_TOWN);
+    st.source = 0;
+    CHECK_EQ(wx_place(&st), WX_PLACE_TOWN);
+}
+
 static void test_lines(void)
 {
     struct sbx_wx_period p;
@@ -260,6 +276,7 @@ int main(void)
     W = mem + 1;
     test_units();
     test_numbers();
+    test_place();
     test_lines();
     test_planner();
     test_cache();

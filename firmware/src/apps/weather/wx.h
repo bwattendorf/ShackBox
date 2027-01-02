@@ -26,6 +26,10 @@ uint8_t wx_units_of(uint8_t saved);
 
 /* tenths as a whole number, rounded half away from zero: -25 -> -3 */
 int wx_round10(int32_t x10);
+/* what the page's first line names: the town (the US source gives one),
+ * "your position" (the world source gives none, #168), or nothing yet */
+enum { WX_PLACE_NONE, WX_PLACE_TOWN, WX_PLACE_HERE };
+int wx_place(const struct sbx_wx_status *st);
 /* @age seconds as "45 min", "3 h 20 min", "2 days" */
 void wx_age_text(int32_t age, char *out, int size);
 /* a 12-hour period: "Tonight  28F  40%  NW 5-10 mph  Chance Snow" */
