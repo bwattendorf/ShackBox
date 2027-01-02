@@ -3,11 +3,19 @@
  * linked from libshackbox_modes.a), and the PD modes (PD50, PD90, PD120,
  * PD160, PD180, PD240, PD290), Scottie S1, S2, DX and Robot 36, 72 by our
  * own (sstv_pd.h), and kept on the card. Both hear the audio until one
- * reads its VIS; then only that one, until its picture ends.
+ * reads its VIS; then only that one, until its picture ends or its signal
+ * fades: in a fade the other listens too, for a new picture's start.
+ *
+ * A picture goes on through a fade and may be joined late (sstv_pd.h says
+ * how; the Martin decoder does the same): SSTV_PD_GONE, _RESUMED, _JOINED in
+ * sstv_status.signal. It is one picture, and one file, to its end. A new
+ * picture that begins before the old one was saved waits for the card
+ * (old_wait): its first lines until then are not kept, and counted.
  *
  * The Martin format was written from memory of the published Martin
  * descriptions; ours from Barber's Dayton 2000 paper (sstv_pd.h). None
- * has been checked against a real SSTV signal yet.
+ * was checked against another program. On the air: part of one Robot 36
+ * picture from the ISS received (437.550 MHz FM); no other mode yet.
  *
  * Audio: the DSP's 16 kHz remote-audio feed (radio_audio_use,
  * RADIO_AUDIO_SSTV) into a ring of its own (sstv_rx_sample, from
@@ -49,7 +57,7 @@ enum { SSTV_J_LOOK = 1, SSTV_J_SAVE = 2, SSTV_J_VIEW = 4 };     /* the card's jo
 enum { SSTV_S_WAIT, SSTV_S_RX, SSTV_S_DONE, SSTV_S_LOST, SSTV_S_FILE };
 
 #define SSTV_LIST     64                /* the files listed: the newest */
-#define SSTV_SAVE_MIN 32                /* AUTO SAVE: a picture with this many lines or more */
+#define SSTV_SAVE_MIN 32                /* AUTO SAVE: a picture with this many lines heard or more */
 
 struct sstv_file {
     char name[13];
@@ -66,6 +74,8 @@ struct sstv_status {
     int line;                           /* the last line in, 1..rows; 0 none */
     int lines;                          /* lines in this picture */
     int missed;                         /* ... of them not kept (the card had the picture) */
+    int heard;                          /* ... and of them while its signal was there */
+    int signal;                         /* SSTV_PD_GONE, _RESUMED, _JOINED */
     int has;                            /* the picture holds something to save */
     int saved;                          /* ... and it is on the card, as name[] */
     char name[13];                      /* saved as, or the file shown */

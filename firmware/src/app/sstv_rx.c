@@ -44,6 +44,9 @@ static TaskHandle_t task;
 static SemaphoreHandle_t lock;          /* pic[]'s pixels: the task's lines, the card's jobs */
 static uint8_t *pic;                    /* the task's (made, given back); the card's under the lock */
 static int clear_pending;               /* the task's: the picture to blank when the lock is free */
+/* pic[] holds the picture before the one coming in, and the card is still to
+ * save it: not blanked, no line kept, until it has (sstv_rx_poll) */
+static volatile uint8_t old_wait;
 /* the picture lent to SSTV send (sstv_tx.c): not written (lines, CLEAR,
    VIEW) nor freed while lent, nor for LEND_GRACE_MS after it is given
    back (the voc task may be finishing a line from it then) */
@@ -107,7 +110,7 @@ static int kept_lent(void)
 /* the picture blanked, if the card does not have it now (nor SSTV send) */
 static void try_clear(void)
 {
-    if (!clear_pending || kept_lent() || xSemaphoreTake(lock, 0) != pdTRUE)
+    if (!clear_pending || old_wait || kept_lent() || xSemaphoreTake(lock, 0) != pdTRUE)
         return;
     if (pic)
         sstv_bmp_blank(pic);
@@ -131,17 +134,23 @@ const char *sstv_rx_mode_name(int mode)
     return mode == 1 ? "Martin M1" : mode == 2 ? "Martin M2" : m ? m->name : "";
 }
 
-/* the decoders' events (from sbx_sstv_rx_push and sstv_pd_push, in the task) */
+/* the decoders' events (from sbx_sstv_rxw_push and sstv_pd_push, in the task) */
+static void on_end(int lost);
+
 static void on_start(int mode)
 {
     int pd_mode = sstv_pd_mode(mode) != 0;
 
+    if (st.state == SSTV_S_RX)          /* the other decoder's picture, cut short by this one */
+        on_end(1);
     taskENTER_CRITICAL();
+    if (st.busy & SSTV_J_SAVE && st.has && !st.saved)
+        old_wait = 1;
     st.state = SSTV_S_RX;
     st.mode = mode;
     st.seconds = mode == 1 || mode == 2 ? seconds[mode] : (sstv_pd_tenths(mode) + 5) / 10;
     st.rows = pd_mode ? sstv_pd_rows(mode) : SSTV_H;
-    st.line = st.lines = st.missed = 0;
+    st.line = st.lines = st.missed = st.heard = st.signal = 0;
     st.has = st.saved = 0;
     st.name[0] = 0;
     st.pictures++;
@@ -172,7 +181,7 @@ static void on_line(int y, const uint8_t *rgb)
 
     if (y < 0 || y >= SSTV_H)
         return;
-    if (!kept_lent() && xSemaphoreTake(lock, 0) == pdTRUE) {      /* lent: the line is not kept */
+    if (!old_wait && !kept_lent() && xSemaphoreTake(lock, 0) == pdTRUE) {      /* lent: the line is not kept */
         if (pic) {
             if (clear_pending) {
                 sstv_bmp_blank(pic);
@@ -187,6 +196,7 @@ static void on_line(int y, const uint8_t *rgb)
     st.line = y + 1;
     st.lines++;
     st.missed += !kept;
+    st.heard += !(st.signal & SSTV_PD_GONE);
     st.has |= kept;
     st.saved = 0;                       /* saved part way: a later save has more */
     st.seq++;
@@ -201,17 +211,18 @@ static void ask_save_if(int lines)
 
 static void on_end(int lost)
 {
-    int lines, missed;
+    int lines, missed, heard;
 
     taskENTER_CRITICAL();
     st.state = lost ? SSTV_S_LOST : SSTV_S_DONE;
     lines = st.lines;
     missed = st.missed;
+    heard = st.heard;
     st.stack_free = stack_free();
     taskEXIT_CRITICAL();
-    LOGI("%s: %s, %d lines (%d not kept); %lu bytes of stack never used", sstv_rx_mode_name(st.mode),
-         lost ? "sync lost" : "done", lines, missed, (unsigned long)st.stack_free);
-    ask_save_if(lines);
+    LOGI("%s: %s, %d lines (%d not kept, %d in a fade); %lu bytes of stack never used", sstv_rx_mode_name(st.mode),
+         lost ? "sync lost" : "done", lines, missed, lines - heard, (unsigned long)st.stack_free);
+    ask_save_if(heard);
 }
 
 /* a picture's end: the other decoder starts afresh (it was not fed) */
@@ -310,7 +321,7 @@ static void start_decoding(void)
     taskENTER_CRITICAL();
     st.on = 1;
     st.state = SSTV_S_WAIT;
-    st.mode = st.line = st.lines = st.missed = 0;
+    st.mode = st.line = st.lines = st.missed = st.signal = 0;
     taskEXIT_CRITICAL();
     clear_pending = 1;
     try_clear();
@@ -323,7 +334,7 @@ static void stop_decoding(void)
     kit_rx_audio(KIT_RX_MAIN, 0);
     taskENTER_CRITICAL();
     rx = st.state == SSTV_S_RX;
-    lines = st.lines;
+    lines = st.heard;
     st.on = 0;
     if (rx)
         st.state = SSTV_S_LOST;
@@ -352,15 +363,25 @@ static int leave(void)
 }
 
 /* 12 kHz audio to the decoders: both while neither has a picture coming,
- * else the one that has (no picture, no pd, no mrx: the page has no memory) */
+ * or the syncs of the one coming are missing (a new picture, the other's,
+ * may begin in the fade), else the one that has (no picture, no pd, no mrx:
+ * the page has no memory). Then how that picture's signal is. */
 static void push(const int16_t *x, int n)
 {
+    int signal;
+
     if (!pd || !mrx)
         return;
-    if (!sstv_pd_busy(pd))
+    if (!sstv_pd_busy(pd) || sstv_pd_flags(pd) & SSTV_PD_MISSING)
         sbx_sstv_rxw_push(mrx, x, (uint32_t)n);
-    if (!martin_rx)
+    if (!martin_rx || sbx_sstv_rxw_signal(mrx) & SSTV_PD_MISSING)
         sstv_pd_push(pd, x, (uint32_t)n);
+    if (!martin_rx && !sstv_pd_busy(pd))
+        return;                         /* none coming: the last one's stays */
+    signal = martin_rx ? (int)sbx_sstv_rxw_signal(mrx) : sstv_pd_flags(pd);
+    taskENTER_CRITICAL();
+    st.signal = signal & (SSTV_PD_GONE | SSTV_PD_RESUMED | SSTV_PD_JOINED);
+    taskEXIT_CRITICAL();
 }
 
 static void sstv_task(void *arg)
@@ -397,7 +418,7 @@ static void sstv_task(void *arg)
                 decoders_reset();
                 taskENTER_CRITICAL();
                 st.state = SSTV_S_WAIT;
-                st.mode = st.line = st.lines = st.missed = 0;
+                st.mode = st.line = st.lines = st.missed = st.signal = 0;
                 st.has = st.saved = 0;
                 st.name[0] = 0;
                 taskEXIT_CRITICAL();
@@ -647,8 +668,8 @@ static void save(void)
     int r, has, saved;
 
     taskENTER_CRITICAL();
-    has = st.has;
-    saved = st.saved;
+    has = st.has || old_wait;
+    saved = st.saved && !old_wait;
     memcpy(name, st.name, sizeof name);
     taskEXIT_CRITICAL();
     if (!has) {
@@ -689,7 +710,7 @@ static void save(void)
         return;
     }
     taskENTER_CRITICAL();
-    if (st.pictures == pictures) {      /* the same picture still (a new one is not saved) */
+    if (st.pictures == pictures && !old_wait) {     /* the same picture still (a new one is not saved) */
         st.saved = 1;
         memcpy(st.name, name, sizeof name);
     }
@@ -745,7 +766,7 @@ static void view(const char *name)
     taskENTER_CRITICAL();
     if (st.pictures == pictures) {      /* not since replaced by a picture coming in */
         st.state = SSTV_S_FILE;
-        st.mode = st.line = st.lines = st.missed = 0;
+        st.mode = st.line = st.lines = st.missed = st.signal = 0;
         st.has = st.saved = 1;
         format(st.name, sizeof st.name, "%s", name);
     }
@@ -785,6 +806,8 @@ void sstv_rx_poll(void)
             look();
     }
     taskENTER_CRITICAL();
+    if (job & SSTV_J_SAVE)
+        old_wait = 0;                   /* saved, or it could not be: the new one's turn */
     st.busy = asked;                    /* anything asked meanwhile */
     taskEXIT_CRITICAL();
 }

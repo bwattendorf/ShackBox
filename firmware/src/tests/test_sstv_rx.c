@@ -53,15 +53,20 @@ int sbx_sstv_rxw_init(void *mem, uint32_t len, uint32_t modes)
 void sbx_sstv_rxw_set(void *mem, void (*start)(int mode), void (*line)(int y, const uint8_t *rgb),
                       void (*end)(int lost)) {}
 void sbx_sstv_rxw_reset(void *mem) {}
-void sbx_sstv_rxw_push(void *mem, const int16_t *x, uint32_t n) {}
+/* what the two decoders are made to say, and whether each was fed */
+static uint32_t mrx_signal;
+static int pd_busy, pd_flags, mrx_fed, pd_fed;
+uint32_t sbx_sstv_rxw_signal(void *mem) { return mem ? mrx_signal : 0; }
+void sbx_sstv_rxw_push(void *mem, const int16_t *x, uint32_t n) { mrx_fed++; }
 void sbx_sstv_rxw_done(void *mem) { mrx_dones += mem != 0; }
 uint32_t sbx_sstv_seconds(int mode) { return 114; }
 
 /* sstv_pd.c's (tested in test_sstv_pd.c): only the memory counts here */
 void sstv_pd_init(struct sstv_pd *d, const struct sstv_pd_cb *cb) {}
 void sstv_pd_reset(struct sstv_pd *d) {}
-int sstv_pd_busy(const struct sstv_pd *d) { return 0; }
-void sstv_pd_push(struct sstv_pd *d, const int16_t *x, uint32_t n) {}
+int sstv_pd_busy(const struct sstv_pd *d) { return pd_busy; }
+int sstv_pd_flags(const struct sstv_pd *d) { return pd_flags; }
+void sstv_pd_push(struct sstv_pd *d, const int16_t *x, uint32_t n) { pd_fed++; }
 const struct sstv_pd_mode *sstv_pd_mode(int vis) { return 0; }
 int sstv_pd_rows(int vis) { return 0; }
 int sstv_pd_tenths(int vis) { return 0; }
@@ -434,6 +439,160 @@ static void test_folders(void)
     ic705_dir = 0;
 }
 
+/* who hears the audio: both while no picture is coming, the one it is for
+ * while its syncs come, both again while they are missing (a new picture of
+ * the other's modes may begin in the fade); its signal told to the page,
+ * and the last picture's kept after its end */
+static void test_fed(void)
+{
+    struct sstv_status s;
+    int16_t x[4] = { 0 };
+
+    sstv_rx_on(1);
+    CHECK_EQ(host_tasks_run(2), 1);
+    mrx_fed = pd_fed = 0;
+    push(x, 4);
+    CHECK_EQ(mrx_fed, 1);
+    CHECK_EQ(pd_fed, 1);
+    on_pd_start(8);
+    pd_busy = 1;
+    push(x, 4);
+    CHECK_EQ(mrx_fed, 1);
+    CHECK_EQ(pd_fed, 2);
+    pd_flags = SSTV_PD_GONE | SSTV_PD_MISSING;
+    push(x, 4);
+    CHECK_EQ(mrx_fed, 2);
+    CHECK_EQ(pd_fed, 3);
+    sstv_rx_status(&s);
+    CHECK_EQ(s.signal, SSTV_PD_GONE);
+    pd_flags = SSTV_PD_RESUMED;
+    push(x, 4);
+    CHECK_EQ(mrx_fed, 2);
+    on_pd_end(0);
+    pd_busy = 0;
+    pd_flags = 0;
+    push(x, 4);
+    sstv_rx_status(&s);
+    CHECK_EQ(s.state, SSTV_S_DONE);
+    CHECK_EQ(s.signal, SSTV_PD_RESUMED);
+    /* the same with a Martin picture */
+    mrx_fed = pd_fed = 0;
+    on_martin_start(1);
+    sstv_rx_status(&s);
+    CHECK_EQ(s.signal, 0);
+    push(x, 4);
+    CHECK_EQ(mrx_fed, 1);
+    CHECK_EQ(pd_fed, 0);
+    mrx_signal = SSTV_PD_MISSING;
+    push(x, 4);
+    CHECK_EQ(pd_fed, 1);
+    mrx_signal = SSTV_PD_JOINED;
+    push(x, 4);
+    CHECK_EQ(pd_fed, 1);
+    sstv_rx_status(&s);
+    CHECK_EQ(s.signal, SSTV_PD_JOINED);
+    mrx_signal = 0;
+    on_martin_end(0);
+    sstv_rx_on(0);
+    sstv_rx_poll();                     /* (the save AUTO SAVE may have asked) */
+    CHECK_EQ(host_tasks_run(3), 0);
+}
+
+static void lines(int from, int to)
+{
+    static uint8_t rgb[SSTV_W * 3];
+
+    for (int y = from; y < to; y++)
+        on_line(y, rgb);
+}
+
+/* AUTO SAVE: a picture with a fade in it is one file, at its end; lines of
+ * noise alone make none; and a new picture that begins in the fade waits for
+ * the old one to be saved, each its own file */
+static void test_autosave(void)
+{
+    struct sstv_status s;
+    int n0, b;
+
+    make_card();
+    CHECK_EQ(sdp_start(), 0);
+    sstv_rx_on(1);
+    CHECK_EQ(host_tasks_run(2), 1);
+    sstv_rx_ask(SSTV_J_LOOK, 0);
+    sstv_rx_poll();
+    sstv_rx_status(&s);
+    n0 = s.n;
+    /* one picture, faded and back: one file */
+    on_pd_start(8);
+    lines(0, 100);
+    st.signal = SSTV_PD_GONE;
+    lines(100, 150);
+    CHECK_EQ(asked & SSTV_J_SAVE, 0);   /* nothing saved in the fade */
+    st.signal = SSTV_PD_RESUMED;
+    lines(150, 240);
+    on_pd_end(0);
+    sstv_rx_poll();
+    sstv_rx_poll();
+    sstv_rx_status(&s);
+    CHECK_EQ(s.n, n0 + 1);
+    CHECK(s.saved);
+    CHECK_EQ(s.heard, 190);
+    /* ten lines, then noise: not worth a file */
+    on_pd_start(8);
+    lines(0, 10);
+    st.signal = SSTV_PD_GONE;
+    lines(10, 240);
+    on_pd_end(1);
+    sstv_rx_poll();
+    sstv_rx_status(&s);
+    CHECK_EQ(s.n, n0 + 1);
+    CHECK_EQ(s.state, SSTV_S_LOST);
+    /* half a picture, a fade, and a new one: of the same decoder (its end
+     * told first), then of the other (not told): the old one saved before
+     * the new one blanks it */
+    for (int other = 0; other < 2; other++) {
+        on_pd_start(8);
+        CHECK_EQ(clear_pending, 0);
+        lines(0, 120);
+        st.signal = SSTV_PD_GONE;
+        lines(120, 130);
+        b = blanks;
+        if (other) {
+            on_martin_start(1);
+        } else {
+            on_pd_end(1);
+            on_pd_start(95);
+        }
+        sstv_rx_status(&s);
+        CHECK_EQ(s.state, SSTV_S_RX);
+        CHECK_EQ(s.line, 0);
+        lines(0, 2);                    /* the card has not come yet */
+        CHECK_EQ(blanks, b);
+        sstv_rx_poll();
+        sstv_rx_status(&s);
+        CHECK_EQ(s.n, n0 + 2 + 2 * other);
+        CHECK_EQ(s.missed, 2);
+        CHECK(!s.saved);                /* that file is the old picture's */
+        CHECK_EQ(s.name[0], 0);
+        lines(2, 60);
+        CHECK_EQ(blanks, b + 1);
+        sstv_rx_status(&s);
+        CHECK_EQ(s.missed, 2);
+        if (other)
+            on_martin_end(0);
+        else
+            on_pd_end(0);
+        sstv_rx_poll();
+        sstv_rx_status(&s);
+        CHECK_EQ(s.n, n0 + 3 + 2 * other);
+        CHECK(s.saved);
+    }
+    sstv_rx_on(0);
+    CHECK_EQ(host_tasks_run(3), 0);
+    CHECK(!pic);
+    ic705_dir = 0;
+}
+
 int main(void)
 {
     test_cycles();
@@ -444,5 +603,7 @@ int main(void)
     test_after_background();
     test_folders();
     test_lend();
+    test_fed();
+    test_autosave();
     return check_done("sstv_rx");
 }
