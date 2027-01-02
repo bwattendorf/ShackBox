@@ -881,6 +881,11 @@ const char *tcp_stream_ca(void) { return 0; }
 enum tcp_stream_cert tcp_stream_cert(int err) { return TCPS_CERT_NONE; }
 const char *tcp_stream_cert_say(int err) { return ""; }
 
+uint32_t tcp_stream_address(void)
+{
+    return 0;
+}
+
 int tcp_stream_checked(void)
 {
     return stream_answer != 0;          /* SIM_ANSWER's; no other opens */

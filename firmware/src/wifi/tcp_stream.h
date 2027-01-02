@@ -67,6 +67,9 @@ enum tcp_stream_state {
 int tcp_stream_open(const char *host, uint16_t port, int secure, uint32_t utc);
 /* the open link's server checked: 1; 0 not TLS, or TLS kept unchecked */
 int tcp_stream_checked(void);
+/* the address this link goes or went to, the first number highest; 0 the
+ * name not looked up. One that is not the host's is a wrong DNS answer */
+uint32_t tcp_stream_address(void);
 /* where it is; *@err the module's code of a failure (0 none), if @err */
 enum tcp_stream_state tcp_stream_state(int *err);
 /* bytes into the send ring: those taken (0 when full or not open) */

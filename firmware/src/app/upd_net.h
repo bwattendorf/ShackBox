@@ -60,6 +60,7 @@
 #define UPD_NET_TRIES     4             /* a file whose connection or answer fails or is cut: asked for again from
                                            the byte it got to, this many times in all */
 #define UPD_NET_AGAIN_MS  2000          /* ... after this pause */
+#define UPD_NET_CHECK_MS  60000         /* the manifest's tries: none is begun this long after the first */
 #define UPD_NET_HEAD_MAX  1536          /* the answer's status line and headers */
 #define UPD_NET_PATH_MAX  96
 
@@ -99,8 +100,9 @@ struct upd_net {
     int err;                            /* enum upd_net_err of the last failure */
     int http;                           /* its HTTP status, if any */
     int code;                           /* the Wi-Fi module's own code for it, 0 none */
+    uint32_t addr;                      /* ... the address it went to (the first number highest), 0 none */
     int unchecked;                      /* the last link's server not checked (#108) */
-    uint32_t size;                      /* the open file's, 0 the manifest (never asked for again) */
+    uint32_t size;                      /* the open file's, 0 the manifest (asked for again from its start) */
     uint32_t from;                      /* the byte the answer starts at: not 0 after a cut */
     int tries;                          /* times this file was asked for */
     uint32_t got;                       /* bytes of the open file so far */

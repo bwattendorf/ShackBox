@@ -72,6 +72,7 @@ struct upd_run_status {
     int state, reason, card_err;        /* the planner's (upd_state, upd_reason), the card's */
     int net_err, http;                  /* the transport's last failure (upd_net.h), its HTTP status */
     int net_code;                       /* ... the Wi-Fi module's own code, 0 none */
+    uint32_t net_addr;                  /* ... the address it went to (the first number highest), 0 none */
     int offered, downloaded;
     struct sbx_upd_info info;           /* the offer, when offered */
     char notes[68];                     /* its notes line ("" none) */

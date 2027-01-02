@@ -22,15 +22,21 @@ static const char *net_why(int err)
 static void result_line(const struct upd_run_status *s, struct upd_view *v)
 {
     int r = s->result;
-    char why[UPV_LINE];
+    char why[UPV_LINE], at[40] = "";
+    unsigned a = s->net_addr;
+
+    /* the module's code and the address: what a photo of the page tells us */
+    if (s->net_code)
+        format(at, sizeof at, " (%d%s", s->net_code, a ? ", " : ")");
+    if (a)
+        format(at + strlen(at), sizeof at - strlen(at), "%s%u.%u.%u.%u)", s->net_code ? "" : " (", a >> 24,
+               a >> 16 & 255, a >> 8 & 255, a & 255);
 
     v->status_bad = 1;
     if (s->net_err == UPN_HTTP && s->http > 0)
         format(why, sizeof why, "%s (HTTP %d)", net_why(s->net_err), s->http);
-    else if (s->net_err && s->net_code)
-        format(why, sizeof why, "%s (%d)", net_why(s->net_err), s->net_code);
     else
-        format(why, sizeof why, "%s", net_why(s->net_err));
+        format(why, sizeof why, "%s%s", net_why(s->net_err), s->net_err ? at : "");
     switch (r) {
     case UPD_E_FETCH:
         format(v->status, UPV_LINE, tr(STR_UPD_E_FETCH), why);

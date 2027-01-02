@@ -293,10 +293,22 @@ static void test_code(void)
     s.net_err = UPN_REFUSED;
     s.net_code = -111;
     upd_view_make(&s, &in, &v);
-    CHECK_STR(v.status, "No manifest: the connection to shackbox.app failed (-111)");
+    CHECK_STR(v.status, "No manifest: this network does not reach shackbox.app: try a phone's hotspot (-111)");
+    /* and the address it went to: one that is not shackbox.app's is a wrong DNS answer */
+    s.net_addr = 0xB9C76C99;
+    upd_view_make(&s, &in, &v);
+    CHECK_STR(v.status, "No manifest: this network does not reach shackbox.app: try a phone's hotspot (-111, 185.199.108.153)");
+    s.net_addr = 0xFFFFFFFF;                            /* the longest: nothing cut off */
+    upd_view_make(&s, &in, &v);
+    CHECK(has(v.status, "(-111, 255.255.255.255)"));
+    s.net_err = UPN_TIMEOUT;                            /* no code of the module's: the address alone */
     s.net_code = 0;
     upd_view_make(&s, &in, &v);
-    CHECK_STR(v.status, "No manifest: the connection to shackbox.app failed");
+    CHECK_STR(v.status, "No manifest: no answer in time (255.255.255.255)");
+    s.net_err = UPN_REFUSED;
+    s.net_addr = 0;
+    upd_view_make(&s, &in, &v);
+    CHECK_STR(v.status, "No manifest: this network does not reach shackbox.app: try a phone's hotspot");
 }
 
 int main(void)

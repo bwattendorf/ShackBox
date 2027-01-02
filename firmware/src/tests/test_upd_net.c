@@ -161,9 +161,11 @@ static void test_manifest(void)
     fresh(1);
     fs.open_fails = TCPS_REFUSED;
     fs.code = -650;
+    fs.address = 0xB9C76C99;
     CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), -1);
     CHECK_EQ(net.err, UPN_REFUSED);
     CHECK_EQ(net.code, -650);
+    CHECK_EQ(net.addr, 0xB9C76C99);
     fs.code = 0;
 }
 
@@ -413,6 +415,57 @@ static void test_again(void)
     CHECK_EQ(fs.opens - fs.no_pack, 1);
 }
 
+/* CHECK too: each try goes to another of shackbox.app's addresses
+ * (wifi/tcp_stream.c), so one blocked address is not "no manifest" (#248) */
+static void test_manifest_again(void)
+{
+    static const struct { int state, err, again; } f[] = {
+        { TCPS_REFUSED, UPN_REFUSED, 1 }, { TCPS_BROKEN, UPN_LOST, 1 }, { TCPS_NO_HOST, UPN_NO_HOST, 1 },
+        { TCPS_TIMEOUT, UPN_TIMEOUT, 1 }, { TCPS_NO_NET, UPN_NO_WIFI, 0 }, { TCPS_NOT_VERIFIED, UPN_TLS, 0 },
+    };
+    uint8_t buf[4096];
+    uint32_t len, t0;
+
+    body_len = 777;
+    for (unsigned i = 0; i < sizeof f / sizeof f[0]; i++) {
+        fresh(1);
+        fs.open_fails = f[i].state;
+        fs.fail_opens = UPD_NET_TRIES - 1;
+        CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), f[i].again ? 0 : -1);
+        CHECK_EQ(len, f[i].again ? 777 : 0);
+        CHECK_EQ(net.err, f[i].again ? UPN_OK : f[i].err);
+        CHECK_EQ(net.got_all, 0);
+        CHECK(closed());
+        fresh(1);                       /* it stays: given up, its reason kept */
+        fs.open_fails = f[i].state;
+        CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), -1);
+        CHECK_EQ(net.err, f[i].err);
+        CHECK_EQ(fs.opens, f[i].again ? UPD_NET_TRIES : 1);
+        CHECK(closed());
+    }
+    /* cut in the middle at every try: whole or not at all */
+    fresh(1);
+    fs.lose_at = 300;
+    fs.lose_state = TCPS_BROKEN;
+    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), -1);
+    CHECK_EQ(len, 0);
+    CHECK_EQ(fs.opens, UPD_NET_TRIES);
+    /* an answer that is no is not asked again */
+    fresh(1);
+    answer.status = 404;
+    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), -1);
+    CHECK_EQ(fs.opens, 1);
+    /* silence costs two time-outs at most, not four */
+    fresh(1);
+    fs.never_opens = 1;
+    t0 = fs_ms;
+    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), -1);
+    CHECK_EQ(net.err, UPN_TIMEOUT);
+    CHECK_EQ(fs.opens, 2);
+    CHECK(fs_ms - t0 < 2 * UPD_NET_OPEN_MS + UPD_NET_AGAIN_MS + 1000);
+    CHECK(closed());
+}
+
 static void test_link(void)
 {
     uint8_t buf[4096];
@@ -432,14 +485,6 @@ static void test_link(void)
         CHECK(closed());
         CHECK_EQ(fs.requests, 0);       /* nothing sent */
     }
-    /* never opens: the time-out */
-    fresh(1);
-    fs.never_opens = 1;
-    t0 = fs_ms;
-    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), -1);
-    CHECK_EQ(net.err, UPN_TIMEOUT);
-    CHECK(fs_ms - t0 >= UPD_NET_OPEN_MS && fs_ms - t0 < UPD_NET_OPEN_MS + 1000);
-    CHECK(closed());
     /* the one link held by another page: tried a while, then "busy" */
     fresh(1);
     fs.refuse_open = 1;
@@ -574,6 +619,7 @@ int main(void)
     test_files();
     test_redirects();
     test_again();
+    test_manifest_again();
     test_link();
     fs_reset();
     test_packed();

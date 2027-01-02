@@ -35,7 +35,8 @@ static volatile int last_err;
 
 /* the Wi-Fi task's own */
 static int phase = P_IDLE, sd = -1;
-static uint32_t applied, t0, dest;
+static uint32_t applied, t0;
+static volatile uint32_t dest;          /* the address it goes to; 0 not looked up yet */
 static int looks;                      /* times the name was looked up in vain */
 static char host[TCP_STREAM_HOST_MAX + 1];
 static uint16_t port;
@@ -182,6 +183,11 @@ void tcp_stream_close(void)
 int tcp_stream_checked(void)
 {
     return state == TCPS_OPEN && checked;
+}
+
+uint32_t tcp_stream_address(void)
+{
+    return dest;
 }
 
 const char *tcp_stream_name(enum tcp_stream_state s)
@@ -426,6 +432,7 @@ int tcp_stream_poll(int have_ip)
             utc = req.utc;
             phase = P_START;
             looks = 0;
+            dest = 0;
         }
     }
     g = rings;

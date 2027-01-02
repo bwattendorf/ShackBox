@@ -7101,7 +7101,7 @@ enum str_id {
 #define STR_UPD_N_BUSY_EN "the Wi-Fi link is in use by another page"
 #define STR_UPD_N_NO_MEM_EN "no memory for the connection"
 #define STR_UPD_N_NO_HOST_EN "shackbox.app not found (DNS)"
-#define STR_UPD_N_REFUSED_EN "the connection to shackbox.app failed"
+#define STR_UPD_N_REFUSED_EN "this network does not reach shackbox.app: try a phone's hotspot"
 #define STR_UPD_N_TLS_EN "the secure connection failed"
 #define STR_UPD_N_TIMEOUT_EN "no answer in time"
 #define STR_UPD_N_LOST_EN "the connection was lost"

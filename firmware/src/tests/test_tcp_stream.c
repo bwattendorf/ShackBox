@@ -508,6 +508,7 @@ static void other_address(void)
         polls(2);
         CHECK_EQ(tcp_stream_state(0), TCPS_REFUSED);
         CHECK_EQ(went_to & 0xFFFFFCFF, 0xB9C76C99);
+        CHECK_EQ(tcp_stream_address(), went_to);        /* for the page: where it failed */
         seen |= 1u << (went_to >> 8 & 3);
         tcp_stream_close();
         polls(1);

@@ -18,6 +18,7 @@ void upd_net_init(struct upd_net *n, int channel, uint32_t utc, uint32_t (*now_m
 static int net_fail(struct upd_net *n, int err)
 {
     n->code = 0;
+    n->addr = err == UPN_REFUSED || err == UPN_TIMEOUT || err == UPN_TLS ? tcp_stream_address() : 0;
     if (err == UPN_NO_HOST || err == UPN_REFUSED || err == UPN_TLS || err == UPN_LOST)
         tcp_stream_state(&n->code);
     if (n->open)
@@ -404,15 +405,10 @@ static void folder(const struct upd_net *n, char *out, int room, const char *fil
     format(out, room, UPD_NET_DIR "%s/%s", n->channel == UPD_NET_TEST ? "test" : n->channel ? "beta" : "release", file);
 }
 
-int upd_net_manifest(void *ctx, uint8_t *buf, uint32_t room, uint32_t *len)
+static int manifest_once(struct upd_net *n, uint8_t *buf, uint32_t room, uint32_t *len)
 {
-    struct upd_net *n = ctx;
     uint32_t have = 0;
 
-    *len = 0;
-    folder(n, n->path, sizeof n->path, UPD_NET_MANIFEST);
-    upd_net_close(n);
-    n->size = n->from = 0;
     if (get(n, room, 0))
         return -1;
     for (;;) {
@@ -428,11 +424,33 @@ int upd_net_manifest(void *ctx, uint8_t *buf, uint32_t room, uint32_t *len)
         have += (uint32_t)k;
     }
     upd_net_close(n);
-    n->got_all = 0;                     /* progress counts the files only */
     if (!have)
         return net_fail(n, UPN_SHORT);
     *len = have;
     return 0;
+}
+
+/* As a file, asked for again when its connection fails: each new try goes to
+ * another of shackbox.app's addresses (wifi/tcp_stream.c). One address that
+ * a network blocks made every CHECK fail (#248) */
+int upd_net_manifest(void *ctx, uint8_t *buf, uint32_t room, uint32_t *len)
+{
+    struct upd_net *n = ctx;
+    uint32_t start = n->now_ms();
+    int r;
+
+    *len = 0;
+    for (int tries = 1;; tries++) {
+        folder(n, n->path, sizeof n->path, UPD_NET_MANIFEST);   /* a redirect changed it */
+        upd_net_close(n);
+        n->size = n->from = 0;
+        r = manifest_once(n, buf, room, len);
+        n->got_all = 0;                 /* progress counts the files only */
+        if (!r || tries >= UPD_NET_TRIES || !passing(n->err) || n->now_ms() - start >= UPD_NET_CHECK_MS)
+            return r;
+        for (uint32_t t0 = n->now_ms(); n->now_ms() - t0 < UPD_NET_AGAIN_MS;)
+            n->nap();
+    }
 }
 
 int upd_net_open(void *ctx, uint32_t index, const char *card_path, uint32_t size)
@@ -483,7 +501,7 @@ const char *upd_net_why(const struct upd_net *n)
         [UPN_BUSY] = "the Wi-Fi link is in use by another page",
         [UPN_NO_MEM] = "no memory for the connection",
         [UPN_NO_HOST] = "shackbox.app not found (DNS)",
-        [UPN_REFUSED] = "the connection to shackbox.app failed",
+        [UPN_REFUSED] = "this network does not reach shackbox.app",
         [UPN_TLS] = "the secure connection failed",
         [UPN_TIMEOUT] = "no answer in time",
         [UPN_LOST] = "the connection was lost",

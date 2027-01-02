@@ -371,6 +371,7 @@ static void publish(void)
     s.net_err = net.err;
     s.http = net.http;
     s.net_code = net.code;
+    s.net_addr = net.addr;
     s.offered = upd_offer(&s.info) == 0;
     s.downloaded = upd_downloaded();
     if (upd_notes(s.notes, sizeof s.notes) < 0)

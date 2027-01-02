@@ -55,6 +55,7 @@ static struct {
     /* the link */
     enum tcp_stream_state state;
     int code;                           /* the module's, with every state */
+    uint32_t address;                   /* the address the link went to */
     int open_polls;
     uint8_t *ans;
     uint32_t ans_n, ans_at;
@@ -133,6 +134,11 @@ enum tcp_stream_state tcp_stream_state(int *err)
         fs.state = fs.open_fails && (!fs.fail_opens || fs.opens <= fs.fail_opens)
                    ? (enum tcp_stream_state)fs.open_fails : TCPS_OPEN;
     return fs.state;
+}
+
+uint32_t tcp_stream_address(void)
+{
+    return fs.address;
 }
 
 /* the answer to the request just completed */
