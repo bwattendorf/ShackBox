@@ -54,6 +54,48 @@ the launcher idles the ladders at 0x3FF.
 Short key presses need about 4 s of wall time between them in the emulator
 to be seen separately [VM].
 
+## The battery picture
+
+Stock E140 in the emulator, 2027-01-02, AN7 set by hand with `qom-set
+/machine/adc vals`, read off QUICK > Voltage (on its second page) [VM].
+**From the emulator, to be checked on a radio.** That page shows a battery
+picture of ten steps, the voltage, and the pack the operator chose (SET on the
+same page: BP-272 or BP-307; stock cannot tell them apart either). No number
+in percent was found there, on the main screen or on the start screen.
+
+AN7's count where a step appears:
+
+| Step | BP-272, rising | BP-272, falling | BP-307, rising | BP-307, falling |
+|---|---|---|---|---|
+| 100 % | 882 = 7.93 V |  | 882 = 7.93 V |  |
+| 90 % | 864 = 7.76 V | 876 = 7.87 V | 858 = 7.71 V | 874 = 7.85 V |
+| 80 % | 850 = 7.64 V | 858 = 7.71 V | 837 = 7.52 V | 850 = 7.64 V |
+| 70 % | 836 = 7.51 V | 844 = 7.58 V | 822 = 7.39 V | 830 = 7.46 V |
+| 60 % | 824 = 7.40 V | 830 = 7.46 V | 804 = 7.22 V | 814 = 7.31 V |
+| 50 % | 818 = 7.35 V | 818 = 7.35 V | 786 = 7.06 V | 794 = 7.13 V |
+| 40 % | 812 = 7.30 V | 812 = 7.30 V | 765 = 6.87 V | 778 = 6.99 V |
+| 30 % | 804 = 7.22 V | 806 = 7.24 V | 753 = 6.77 V | 758 = 6.81 V |
+| 20 % | 792 = 7.12 V | 790 = 7.10 V | 744 = 6.69 V | 746 = 6.70 V |
+| 10 %, red |  | 782 = 7.03 V |  | 731 = 6.57 V |
+
+- A count is 3300 mV / 1023 / 0.359 = 8.986 mV of battery. Steps of two to four
+  counts were tried, so an edge is right within about 35 mV.
+- Ours has the BP-272's steps for both packs. The BP-307's would show 35 to 40 %
+  at 6.9 V, where we warn that the battery is low, and at 6.83 V, under which we
+  do not transmit: those limits come first if its scale is wanted.
+- It is the voltage of the moment, no count of charge: a jump from 8.2 to 7.0 V
+  took the picture down with it at the next look, up to 15 s of the PC's time
+  later. Nothing is added for the receiver's current.
+- The charger's registers (the BQ25713's voltage and currents written as 7.0 V
+  and charging, while AN7 said 7.6 V) changed nothing.
+- While transmitting the main screen's icon stays as it was, and after it for
+  one to two minutes of the PC's time more; then it follows again, or at once
+  when the voltage page is opened.
+- On the battery it switched itself off at 672 = 6.04 V (steps of 4 counts, 30 s
+  each); ours does at 6.6 V.
+- Not seen: charging. The model has no MAX14656 detector, so the firmware
+  finds no source.
+
 ## Touch panel
 
 A TSC2046-class touch ADC bit-banged on port 3 (IO_MAP.md), commands 0xD0 (X)

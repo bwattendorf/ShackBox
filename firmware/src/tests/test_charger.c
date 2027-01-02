@@ -209,6 +209,37 @@ static void test_shown_first(void)
     charger.transmitting = 0;
 }
 
+/* the percentage against Icom's own picture of the battery: ten steps, read
+ * off stock E140 in the emulator with the voltage set (docs/ic705/BOARD.md).
+ * Ours in the middle of each step, within 5 points; and what refuses to
+ * transmit, 2 % and under, at the voltage it was before that table */
+static void test_icom_steps(void)
+{
+    /* mV half way between the step's two edges, Icom's level there */
+    static const struct { int mv, level; } icom[] = {
+        { 7120, 20 }, { 7215, 30 }, { 7296, 40 }, { 7350, 50 }, { 7431, 60 },
+        { 7548, 70 }, { 7674, 80 }, { 7818, 90 }, { 8100, 100 },
+    };
+    int last = -1;
+
+    memset(&charger, 0, sizeof charger);
+    charger.ok = 1;
+    charger.polls = 3;
+    for (int i = 0; i < (int)(sizeof icom / sizeof icom[0]); i++) {
+        charger.vbat_mv = icom[i].mv;
+        CHECK(charger_percent() >= icom[i].level - 5 && charger_percent() <= icom[i].level + 5);
+    }
+    for (int mv = 6000; mv <= 8500; mv++) {
+        charger.vbat_mv = mv;
+        CHECK(charger_percent() >= last);
+        last = charger_percent();
+        CHECK_EQ(last <= 2, mv < 6825);         /* as before: 3 % from 6.83 V */
+    }
+    CHECK_EQ(last, 100);
+    charger.vbat_mv = 6600;
+    CHECK_EQ(charger_percent(), 0);
+}
+
 /* "charger batt": what the percentage is made from, in one line */
 static void test_line(void)
 {
@@ -226,7 +257,7 @@ static void test_line(void)
     reg[0x28] = 3;
     charger_poll();
     charger_line(t, sizeof t, 800, 7351);
-    CHECK_STR(t, "battery: AN7 800 = 7351 mV; charger 71 = 7424 mV, out 768 mA, in 0 mA; 37 % now, 56 % shown "
+    CHECK_STR(t, "battery: AN7 800 = 7351 mV; charger 71 = 7424 mV, out 768 mA, in 0 mA; 59 % now, 75 % shown "
                  "(from 7616 mV); on the battery, transmitting, not charging");
     charger.transmitting = 0;
 }
@@ -316,6 +347,7 @@ int main(void)
     test_shown();
     test_shown_low_power();
     test_shown_first();
+    test_icom_steps();
     test_line();
     test_standby();
     return check_done("test_charger");

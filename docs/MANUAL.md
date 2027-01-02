@@ -1868,10 +1868,11 @@ check pending**.
 
 **The percentage is a guide.** It is worked out from the battery's voltage, not
 counted, and moves in steps of about 3 to 7 points. Receiving takes some
-current, so it can read up to about 15 points under what a battery at rest
-would show, and while a battery charges it reads high. It can differ from the
-percentage in Icom's firmware; how much is not measured yet (issue #273). It
-stays still while you transmit.
+current, which the scale allows for; while a battery charges it reads high. The
+scale follows the battery picture of Icom's firmware, as read in an emulator,
+still to be checked on a radio (issue #273). It is the BP-272's: with the
+BP-307 Icom's firmware shows more at the same voltage. It stays still while you
+transmit.
 
 **Low battery.** At 6.9 V a warning shows, and at 6.6 V the radio saves its
 settings and switches itself off, in ShackBox and in every card app. Neither

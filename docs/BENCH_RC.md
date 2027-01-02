@@ -114,8 +114,9 @@ and 1/4:
 1. ShackBox, receiving for 5 minutes, no transmission in that time. Over the
    network console (USB would feed the radio): `charger batt`, three times,
    10 s apart. Without a console: volts and percent on SET > Battery.
-2. Switch off, start Icom's firmware at once, receive for 2 minutes. Note its
-   percent, the icon's bars and the Vd meter.
+2. Switch off, start Icom's firmware at once, receive for 2 minutes. Note the
+   picture and the volts on QUICK > Voltage (ten steps), the pack chosen there,
+   and any percent and where it stands.
 3. Back to ShackBox at once: `charger batt` again. If it differs from step 1
    by more than one step (64 mV), do that level again.
 
@@ -125,7 +126,8 @@ with USB in, charging, after 5 minutes.
 
 What it tells: ShackBox's AN7 and charger figures more than 150 mV apart: a
 wrong scale. Both right and Icom's percent a steady function of the voltage:
-take its points for `CELL`. Icom's percent unlike any function of the voltage:
+take its points for `PACK` (charger.c) and `CURVE`
+   (crates/battery). Icom's percent unlike any function of the voltage:
 it counts or corrects for the load, and a new table alone is not enough.
 
 ## 6. End of session

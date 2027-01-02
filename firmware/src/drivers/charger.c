@@ -227,26 +227,30 @@ int charger_no_battery(void)
     return charger.ok && charger.source && charger.polls > 1 && charger.vbat_mv < 5500;
 }
 
-/* A Li-ion cell's resting voltage against its charge (a usual curve:
- * 4.20 V full, 3.30 V empty). Under load it reads lower and while it
- * charges higher: a guide, not a fuel gauge. */
-static const struct { uint16_t mv; uint8_t pct; } CELL[] = {
-    { 4200, 100 }, { 4100, 90 }, { 4000, 79 }, { 3900, 68 }, { 3800, 55 }, { 3750, 45 },
-    { 3700, 35 }, { 3650, 25 }, { 3600, 16 }, { 3550, 9 }, { 3450, 4 }, { 3300, 0 },
+/* The battery's voltage while receiving against its charge, as Icom's firmware
+ * draws it: its picture of the battery has ten steps, and these are the middles
+ * between them, from stock E140 in the emulator with the voltage set by hand
+ * (docs/ic705/BOARD.md; to be checked on a radio, #273). Under 7 V, where its
+ * picture shows one step only, ours from before: the transmit check goes by
+ * 2 %. crates/battery has the same points for the time left. A guide, not a
+ * fuel gauge: while it charges it reads high. */
+static const struct { uint16_t mv; uint8_t pct; } PACK[] = {
+    { 8200, 100 }, { 7900, 95 }, { 7740, 85 }, { 7610, 75 }, { 7480, 65 }, { 7380, 55 },
+    { 7320, 45 }, { 7270, 35 }, { 7160, 25 }, { 7080, 15 }, { 6900, 4 }, { 6600, 0 },
 };
 
-static int percent_of(int pack_mv)
+static int percent_of(int mv)
 {
-    int mv = pack_mv / 2, n = (int)(sizeof CELL / sizeof CELL[0]);
+    int n = (int)(sizeof PACK / sizeof PACK[0]);
 
     if (!charger.ok || charger.polls < 2 || charger_no_battery())
         return -1;
-    if (mv >= CELL[0].mv)
+    if (mv >= PACK[0].mv)
         return 100;
     for (int i = 1; i < n; i++)
-        if (mv >= CELL[i].mv)
-            return CELL[i].pct + (CELL[i - 1].pct - CELL[i].pct) * (mv - CELL[i].mv) /
-                   (CELL[i - 1].mv - CELL[i].mv);
+        if (mv >= PACK[i].mv)
+            return PACK[i].pct + (PACK[i - 1].pct - PACK[i].pct) * (mv - PACK[i].mv) /
+                   (PACK[i - 1].mv - PACK[i].mv);
     return 0;
 }
 
