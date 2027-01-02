@@ -695,6 +695,8 @@ int main(void)
     status_frame(rx->power());  /* the S-meter */
     /* FM's noise squelch reading for the ARM (#116, armlink.h) */
     status_quiet(rx == &rx_nfm && !transmitting && !loopback ? nfm_quiet() : -1);
+    /* and AM's (#288) */
+    status_carrier(rx == &rx_am && !transmitting && !loopback ? am_carrier() : -1);
     /* the squelch (the ARM's, the 01 word): faded over 5 ms (sqramp.h),
        not cut, so its closing makes no click */
     g_sq = sq_ramp(g_sq, squelch_open);

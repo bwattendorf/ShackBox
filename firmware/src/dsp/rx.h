@@ -115,6 +115,11 @@ float nfm_voice(float a);
    0.5 dB, 0..255 (0 the empty channel's or louder); every 1 ms, over
    10 ms. status.c sends it in the S-meter's word (armlink.h) */
 int nfm_quiet(void);
+/* AM's squelch reading (#288, am.c): how evenly the phase goes on, 0..255:
+   255 a clean carrier, about 15 an empty channel; every 1 ms, over 13 ms
+   (an empty channel's over 30).
+   status.c sends it in the S-meter's word (armlink.h) */
+int am_carrier(void);
 extern const struct rx_machine rx_dsb;          /* dsb.c */
 extern const struct rx_machine rx_isb;          /* isb.c: RX_ISB, RX_ISB_U, RX_ISB_L */
 /* ISB's two sides' last samples, before the AGC (isb.c) */

@@ -23,7 +23,9 @@
    word, bit 15 (ours): WFM stereo, the pilot locked (wfm.c); bit 14
    (ours, #116): FM's noise squelch reading follows in bits 7..0 (nfm.c
    nfm_quiet(): 0.5 dB of quieting, 0 an empty channel); bit 14 clear,
-   none (not FM, or transmitting). armlink.h has the word.
+   none (not FM, or transmitting). Bit 13 (ours, #288), bit 14 clear:
+   AM's carrier reading in bits 7..0 (am.c am_carrier()). armlink.h has
+   the word.
 
    FM's tone squelch (ours, tonesq.h): while the ARM's 5C word has a
    decoder on, every TSQ_POLL_EVERY-th answer that would be the
@@ -72,6 +74,7 @@ static float p_iq;              /* the power summed over the reading */
 static int n_frames;
 static int smeter;              /* the field, 0..0x3FF */
 static int quiet = -1;          /* FM's noise reading, -1 none (status_quiet) */
+static int carrier = -1;        /* AM's carrier reading, -1 none (status_carrier) */
 static int version = -1;        /* the version word to send next, -1: none */
 #define DBG_POLLS 2000          /* polls answered with a debug number */
 static int dbg_left, dbg_word;  /* polls left answering dbg_word */
@@ -299,7 +302,8 @@ int status_command(int w)
       arm_send(f, 1);           /* FM's tone squelch reading, 2C 00 rr rr (tonesq.h) */
     } else {
       f[0] = 0x1C000000 | smeter << 16 | (wfm_stereo() ? 0x8000 : 0) |
-             (quiet >= 0 ? 0x4000 | (quiet & 0xFF) : 0);
+             (quiet >= 0 ? 0x4000 | (quiet & 0xFF) : 0) |
+             (carrier >= 0 && quiet < 0 ? 0x2000 | (carrier & 0xFF) : 0);
       arm_send(f, 1);
     }
     status_frames++;
@@ -311,6 +315,11 @@ int status_command(int w)
 void status_quiet(int q)
 {
   quiet = q;
+}
+
+void status_carrier(int c)
+{
+  carrier = c;
 }
 
 void status_frame(float p)

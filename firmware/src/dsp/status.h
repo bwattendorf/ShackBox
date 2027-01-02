@@ -15,5 +15,8 @@ void status_frame(float p);
 /* FM's noise squelch reading (nfm.c nfm_quiet(), 0..255) for the
    S-meter's word, or -1: none (not FM, or transmitting). */
 void status_quiet(int q);
+/* AM's squelch reading (am.c am_carrier(), 0..255) for the same word, or
+   -1: none (not AM, or transmitting). */
+void status_carrier(int c);
 
 #endif

@@ -45,6 +45,14 @@
                      none (not FM, or transmitting)
    The ARM's squelch (drivers/fm_sql.c) opens on it.
 
+   AM's carrier reading (ours, #288), in the same word with bit 14 clear:
+       1C ss ss rr   bit 13 set: bits 7..0 the reading (am.c
+                     am_carrier()): how evenly the signal's phase goes
+                     on, 255 a clean carrier, about 15 an empty channel;
+                     bits 14 and 13 clear: none (not AM, or transmitting,
+                     or a program from before it, and stock's)
+   An ARM program from before it sees a word without FM's reading.
+
    FM's tone squelch reading (ours, tonesq.h; integ 2026-12-23), its own
    word so that the S-meter's keeps #116's bits:
        2C 00 rr rr   type 2 (it ends a frame, drivers/dsp.c
