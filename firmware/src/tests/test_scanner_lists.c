@@ -407,7 +407,402 @@ static void test_keep(void)
     CHECK(!memcmp(&back, &k, sizeof k));
 }
 
-/* CARD */
+/* ------------------------------------------------------------ the card */
+
+static uint8_t image[32 << 20], before[32 << 20];
+static uint8_t text[80 * 1024] __attribute__((aligned(4)));
+static struct scanner_keep keep;
+static struct scanner_mem *m;
+
+static void make_card(int folders)
+{
+    uint32_t cluster;
+    FILE *fp;
+
+    if (system("rm -f scanner_lists.img; mkfs.vfat -C -F 16 scanner_lists.img 32768 >/dev/null") ||
+        !(fp = fopen("scanner_lists.img", "rb"))) {
+        CHECK(!"mkfs.vfat made an image");
+        exit(1);
+    }
+    CHECK_EQ(fread(image, 1, sizeof image, fp), sizeof image);
+    fclose(fp);
+    host_card(image, sizeof image);
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &cluster), 0);
+    ic705_dir = cluster;
+    if (folders)
+        CHECK_EQ(sdp_start(), 0);
+}
+
+static uint32_t folder(const char *name)
+{
+    uint32_t d = 0;
+
+    if (!strncmp(name, "SCANNER.", 8))
+        CHECK_EQ(sdp_new_dir(SDP_CONFIG, &d), 0);
+    else
+        CHECK_EQ(sdp_new_dir(SDP_SCAN, &d), 0);
+    return d;
+}
+
+static void put_file(const char *name, const char *t)
+{
+    unsigned n = (unsigned)strlen(t);
+
+    if (t != (const char *)text)
+        memcpy(text, t, n);
+    CHECK_EQ(fat_done(fat_write(folder(name), name, text, n, 0x5B87, 0)), 0);
+}
+
+/* @name whole into text[], a 0 after it: its length, -1 none */
+static int get_file(const char *name)
+{
+    uint32_t cluster, size;
+
+    if (fat_find_in(folder(name), name, 0, &cluster, &size))
+        return -1;
+    if (size)
+        CHECK_EQ(fat_load(cluster, size, text, sizeof text), 0);
+    text[size] = 0;
+    return (int)size;
+}
+
+static int is(const char *name, const char *t)
+{
+    return get_file(name) == (int)strlen(t) && !strcmp((char *)text, t);
+}
+
+static void close_(void)
+{
+    scanner_file_close(m);
+    scanner_file_poll(now);
+    CHECK_EQ(scanner_file_state(), SCNR_F_IDLE);
+    m = 0;
+}
+
+/* the lists read, as the page does: keep what is then known; the result */
+static int open_(int dirty)
+{
+    int wait, r;
+
+    m = scanner_file_open(&wait, &keep, dirty, 1);
+    CHECK(m != 0);
+    scanner_file_poll(now);
+    CHECK_EQ(scanner_file_state(), SCNR_F_LOADED);
+    keep = m->keep;
+    memcpy(&list, &m->list, sizeof list);
+    r = m->result;
+    return r;
+}
+
+static int look_(int dirty)
+{
+    int r = open_(dirty);
+
+    close_();
+    return r;
+}
+
+static void first(void)
+{
+    struct scanner_saved none;
+
+    memset(&none, 0, sizeof none);
+    scanner_keep_first(&keep, &none);
+}
+
+static int asked(int r)
+{
+    int a;
+
+    CHECK_EQ(r, 0);
+    CHECK_EQ(scanner_file_added(), SCNR_A_BUSY);
+    CHECK_EQ(scanner_file_new("TWO"), -1);              /* one at a time */
+    scanner_file_poll(now);
+    a = scanner_file_added();
+    CHECK_EQ(scanner_file_added(), SCNR_A_IDLE);        /* said once */
+    return a;
+}
+
+static int save(void)
+{
+    int a;
+
+    CHECK_EQ(scanner_file_keep(&keep), 0);
+    CHECK_EQ(scanner_file_kept(), SCNR_A_BUSY);
+    scanner_file_poll(now);
+    a = scanner_file_kept();
+    CHECK_EQ(scanner_file_kept(), SCNR_A_IDLE);
+    return a;
+}
+
+static void on(const char *name, int is_on)
+{
+    int i = scanner_keep_find(&keep, name);
+
+    CHECK(i >= 0);
+    if (i >= 0)
+        keep.l[i].on = (uint8_t)is_on;
+}
+
+static void fill(void)
+{
+    make_card(1);
+    put_file("SCANNER.CSV", "155.9,FM,Old one,OWN\r\n");
+    put_file("FIRE.CSV", FIRE);
+    put_file("TOWN.CSV", TOWN);
+    first();
+}
+
+static void test_found(void)
+{
+    long w;
+
+    fill();
+    put_file("README.TXT", "not a list\n");
+    put_file("FIRE.OLD", "155.8,FM,older,OWN\n");
+    memcpy(before, image, sizeof image);
+    w = host_card_writes();
+    CHECK_EQ(look_(0), SCNR_R_FILE);
+    CHECK_EQ(keep.n, 3);                                /* found, in order, off; the first as it always was */
+    CHECK_STR(keep.l[0].name, "SCANNER");
+    CHECK_STR(keep.l[1].name, "FIRE");
+    CHECK_STR(keep.l[2].name, "TOWN");
+    CHECK_EQ(scanner_keep_on(&keep), 1);
+    CHECK_EQ(list.n_from, 1);
+    CHECK_EQ(list.n, 1);
+    CHECK_STR(list.ch[0].name, "Old one");
+    CHECK_EQ(host_card_writes(), w);                    /* looking writes nothing at all */
+    CHECK(!memcmp(before, image, sizeof image));
+
+    on("FIRE", 1);
+    on("TOWN", 1);
+    CHECK_EQ(look_(1), SCNR_R_FILE);
+    CHECK_EQ(list.n_from, 3);
+    CHECK_EQ(list.n, 8);
+    CHECK_STR(scanner_from_id(&list, 2)->name, "TOWN");
+    CHECK_EQ(host_card_writes(), w);
+
+    /* remembered over power off */
+    on("SCANNER", 0);
+    keep.sets = 1u << SCNR_SET_WX;
+    keep.l[2].lock[0] = 4;
+    keep.l[2].lock_sig = 99;
+    CHECK_EQ(save(), SCNR_A_DONE);
+    first();
+    CHECK_EQ(look_(0), SCNR_R_FILE);
+    CHECK_EQ(keep.n, 3);
+    CHECK(!keep.l[0].on && keep.l[1].on && keep.l[2].on);
+    CHECK_EQ(keep.sets, 1u << SCNR_SET_WX);
+    CHECK_EQ(keep.l[2].lock[0], 4);
+    CHECK_EQ(keep.l[2].lock_sig, 99);
+    CHECK_EQ(list.n_from, 2);
+    CHECK(is("SCANNER.CSV", "155.9,FM,Old one,OWN\r\n") && is("FIRE.CSV", FIRE) && is("TOWN.CSV", TOWN));
+
+    /* a change not on the card yet is not undone by reading it */
+    on("FIRE", 0);
+    look_(1);
+    CHECK(!keep.l[1].on);
+
+    /* only which there are */
+    {
+        int wait;
+
+        m = scanner_file_open(&wait, &keep, 0, 0);
+        scanner_file_poll(now);
+        CHECK_EQ(m->keep.n, 3);
+        CHECK_EQ(m->list.n, 0);
+        close_();
+    }
+
+    /* more than nine: the first of the alphabet, every time the same */
+    for (int i = 0; i < 9; i++) {
+        char name[16];
+
+        format(name, sizeof name, "M%d.CSV", 8 - i);
+        put_file(name, "155.1,FM,x,G\n");
+    }
+    look_(0);
+    CHECK_EQ(keep.n, SCNR_LISTS);
+    CHECK_STR(keep.l[1].name, "FIRE");
+    CHECK_STR(keep.l[2].name, "M0");
+    CHECK_STR(keep.l[8].name, "M6");
+}
+
+static void test_changes(void)
+{
+    size_t used0;
+
+    fill();
+    used0 = host_heap_used;
+    look_(0);
+    CHECK_EQ(asked(scanner_file_new("RAIL")), SCNR_A_DONE);
+    CHECK(is("RAIL.CSV", "FREQUENCY,MODE,NAME,GROUP,PRIORITY,LOCKOUT\r\n"));
+    CHECK_EQ(asked(scanner_file_new("RAIL")), SCNR_A_THERE);
+    CHECK_EQ(asked(scanner_file_new("FIRE")), SCNR_A_THERE);
+    CHECK_EQ(asked(scanner_file_new("SCANNER")), SCNR_A_THERE);
+    CHECK_EQ(asked(scanner_file_new("A/B")), SCNR_A_FAILED);
+    look_(0);
+    CHECK_EQ(keep.n, 4);
+    on("RAIL", 1);
+    look_(1);
+    CHECK_EQ(scanner_from_id(&list, 2)->n, 0);          /* an empty one is a list */
+
+    CHECK_EQ(asked(scanner_file_add("RAIL", 160215000, RADIO_FM, "Yard", "RAIL")), SCNR_A_DONE);
+    CHECK_EQ(asked(scanner_file_add("RAIL", 160215000, RADIO_FM, "Yard", "RAIL")), SCNR_A_THERE);
+    CHECK_EQ(asked(scanner_file_add("FIRE", 160215000, RADIO_FM, "Yard", "RAIL")), SCNR_A_DONE);        /* another list's own */
+    look_(1);
+    CHECK_EQ(scanner_from_id(&list, 2)->n, 1);
+    CHECK(get_file("FIRE.OLD") > 0 && !strcmp((char *)text, FIRE));
+    CHECK(is("SCANNER.CSV", "155.9,FM,Old one,OWN\r\n"));
+
+    put_file("FIRE.CSV", FIRE);
+    CHECK_EQ(asked(scanner_file_rename("FIRE", "TOWN")), SCNR_A_THERE);
+    CHECK_EQ(asked(scanner_file_rename("FIRE", "SCANNER")), SCNR_A_THERE);
+    CHECK_EQ(asked(scanner_file_rename("FIRE", "no")), SCNR_A_FAILED);
+    CHECK_EQ(asked(scanner_file_rename("SCANNER", "X")), SCNR_A_FAILED);
+    CHECK_EQ(asked(scanner_file_rename("NONE", "X")), SCNR_A_FAILED);
+    CHECK_EQ(asked(scanner_file_rename("FIRE", "FD1")), SCNR_A_DONE);
+    CHECK(is("FD1.CSV", FIRE) && get_file("FIRE.CSV") < 0 && get_file("FD1.OLD") > 0);
+
+    CHECK_EQ(asked(scanner_file_delete("SCANNER")), SCNR_A_FAILED);
+    CHECK_EQ(asked(scanner_file_delete("FD1")), SCNR_A_DONE);
+    CHECK(get_file("FD1.CSV") < 0 && is("FD1.OLD", FIRE));      /* to be had back on a PC */
+    CHECK_EQ(asked(scanner_file_delete("FD1")), SCNR_A_DONE);
+    CHECK(is("FD1.OLD", FIRE));
+    look_(0);
+    CHECK_EQ(scanner_keep_find(&keep, "FD1"), -1);
+    CHECK_EQ(host_heap_used, used0);
+
+    /* a list too long, and one of rubbish: said, the others read */
+    memset(text, 'x', 70000);
+    text[70000] = 0;
+    put_file("HUGE.CSV", (char *)text);
+    put_file("JUNK.CSV", "\x01\x02\xFFnot a list\n,,,,\n155.1,FM,good,G\n");
+    look_(0);
+    on("HUGE", 1);
+    on("JUNK", 1);
+    CHECK_EQ(open_(1), SCNR_R_FILE);
+    CHECK_STR(m->keep.l[m->bad_list].name, "HUGE");
+    CHECK_EQ(m->bad_why, SCNR_R_BIG);
+    close_();
+    CHECK_EQ(list.n_from, 3);                           /* SCANNER, JUNK, RAIL */
+    CHECK_STR(list.from[1].name, "JUNK");
+    CHECK_EQ(list.from[1].n, 1);
+    CHECK_EQ(list.from[1].bad, 2);
+
+    /* STATE.TXT of rubbish: as if none, and the lists whole */
+    put_file("STATE.TXT", "\xFF\xFFnonsense,1,2,3\nLIST\nLIST,SCANNER,9\n");
+    first();
+    CHECK_EQ(look_(0), SCNR_R_FILE);
+    CHECK_EQ(scanner_keep_on(&keep), 1);
+    CHECK_EQ(host_heap_used, used0);
+}
+
+static void test_trouble(void)
+{
+    struct scanner_keep was;
+
+    /* the card out: nothing known is forgotten, nothing is done */
+    fill();
+    look_(0);
+    on("TOWN", 1);
+    was = keep;
+    {
+        uint32_t dir = ic705_dir;
+
+        ic705_dir = 0;
+        CHECK_EQ(look_(1), SCNR_R_NOCARD);
+        CHECK(!memcmp(&was, &keep, sizeof was));
+        CHECK_EQ(save(), SCNR_A_FAILED);
+        CHECK_EQ(asked(scanner_file_new("X")), SCNR_A_FAILED);
+        CHECK_EQ(asked(scanner_file_delete("FIRE")), SCNR_A_FAILED);
+        CHECK_EQ(asked(scanner_file_rename("FIRE", "X")), SCNR_A_FAILED);
+        CHECK_EQ(asked(scanner_file_add("FIRE", 160215000, RADIO_FM, "x", "G")), SCNR_A_FAILED);
+        ic705_dir = dir;
+    }
+    /* a card that fails every write: the same */
+    host_card_all_write_fail(1);
+    CHECK_EQ(save(), SCNR_A_FAILED);
+    CHECK_EQ(asked(scanner_file_new("X")), SCNR_A_FAILED);
+    CHECK_EQ(asked(scanner_file_delete("FIRE")), SCNR_A_FAILED);
+    CHECK_EQ(asked(scanner_file_rename("FIRE", "X")), SCNR_A_FAILED);
+    CHECK_EQ(asked(scanner_file_add("FIRE", 160215000, RADIO_FM, "x", "G")), SCNR_A_FAILED);
+    host_card_all_write_fail(0);
+    CHECK_EQ(fat_mount(), 0);
+    CHECK(is("FIRE.CSV", FIRE) && is("TOWN.CSV", TOWN));
+    look_(1);
+    CHECK_EQ(keep.n, 3);
+
+    /* no SCAN folder (a card of an older version, put in later): one list, as
+     * before; the first NEW makes the folder */
+    make_card(0);
+    {
+        uint32_t home, config;
+
+        CHECK_EQ(fat_mkdir(0, "SHACKBOX", 0x5B87, 0, &home), 0);
+        CHECK_EQ(fat_mkdir(home, "CONFIG", 0x5B87, 0, &config), 0);
+    }
+    first();
+    put_file("SCANNER.CSV", FIRE);
+    CHECK_EQ(look_(0), SCNR_R_FILE);
+    CHECK_EQ(list.n, 3);
+    CHECK_EQ(keep.n, 1);
+    CHECK_EQ(asked(scanner_file_new("TOWN")), SCNR_A_DONE);
+    look_(0);
+    CHECK_EQ(keep.n, 2);
+
+    /* no list at all: as it was before too (the memories) */
+    make_card(1);
+    first();
+    CHECK_EQ(look_(0), SCNR_R_NOFILE);
+    CHECK_EQ(list.n, 0);
+    CHECK_EQ(list.cfg.resume_ms, SCNR_RESUME_MS);
+}
+
+/* the power gone after each write in turn: after the next start every list
+ * is there, whole, under its old name or its new one */
+static void test_power_cut(void)
+{
+    for (int op = 0; op < 5; op++) {
+        int done = 0;
+
+        for (long cut = 0; cut < 60 && !done; cut++) {
+            int r = 0, a, fire, other;
+
+            fill();
+            look_(0);
+            CHECK_EQ(save(), SCNR_A_DONE);
+            on("TOWN", 1);
+            host_card_cut_after(cut);
+            r = op == 0 ? scanner_file_new("NEW") : op == 1 ? scanner_file_rename("FIRE", "FD1") :
+                op == 2 ? scanner_file_delete("FIRE") :
+                op == 3 ? scanner_file_add("FIRE", 160215000, RADIO_FM, "x", "G") : scanner_file_keep(&keep);
+            CHECK_EQ(r, 0);
+            scanner_file_poll(now);
+            a = op == 4 ? scanner_file_kept() : scanner_file_added();
+            done = a == SCNR_A_DONE && cut >= host_card_writes();
+            host_card_cut_after(-1);
+            CHECK_EQ(fat_mount(), 0);
+            first();
+            CHECK_EQ(look_(0), SCNR_R_FILE);
+            CHECK(is("SCANNER.CSV", "155.9,FM,Old one,OWN\r\n") && is("TOWN.CSV", TOWN));
+            fire = is("FIRE.CSV", FIRE);
+            other = op == 1 ? is("FD1.CSV", FIRE) : op == 2 ? is("FIRE.OLD", FIRE) : 0;
+            if (op == 3 && !fire)
+                fire = get_file("FIRE.CSV") > (int)sizeof FIRE && !strncmp((char *)text, FIRE, sizeof FIRE - 1);
+            CHECK_EQ(fire + other, 1);                  /* one of the two, never both, never neither */
+            CHECK(keep.l[0].on);                        /* what is on: the old or the new, never rubbish */
+            CHECK(op == 4 || !keep.l[scanner_keep_find(&keep, "TOWN")].on);
+            if (op == 4 && done)
+                CHECK(keep.l[scanner_keep_find(&keep, "TOWN")].on);
+            if (scanner_keep_find(&keep, "NEW") > 0)
+                CHECK(is("NEW.CSV", "FREQUENCY,MODE,NAME,GROUP,PRIORITY,LOCKOUT\r\n"));
+        }
+        CHECK(done);
+    }
+}
+
 int main(void)
 {
     test_merge();
@@ -415,5 +810,9 @@ int main(void)
     test_sets_with_lists();
     test_limits();
     test_keep();
+    test_found();
+    test_changes();
+    test_trouble();
+    test_power_cut();
     return check_done("test_scanner_lists");
 }

@@ -325,13 +325,17 @@ static const char *source_name(int kind)
 
 static void begin(void)
 {
+    struct scanner_keep k;              /* the first list alone */
+    struct scanner_saved none;
     int wait;
 
     v.no_channels = 0;
     if (s.m)
         return;
     source_load();
-    s.m = scanner_file_open(&wait);
+    memset(&none, 0, sizeof none);
+    scanner_keep_first(&k, &none);
+    s.m = scanner_file_open(&wait, &k, 1, 1);
     s.started = 0;
     s.in_rx = 0;
     if (!s.m)
@@ -554,7 +558,7 @@ static void add_pick(void)
 
 static void add_named(const char *name)
 {
-    if (s.add.hz && scanner_file_add(s.add.hz, s.add.mode, name[0] ? name : s.add.name, s.add_group))
+    if (s.add.hz && scanner_file_add(SCNR_LIST_FIRST, s.add.hz, s.add.mode, name[0] ? name : s.add.name, s.add_group))
         menu_ui_note(HEAP_NO_ROOM);
 }
 

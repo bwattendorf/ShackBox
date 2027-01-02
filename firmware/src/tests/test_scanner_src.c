@@ -355,9 +355,9 @@ static int add_one(uint32_t hz, int mode, const char *name, const char *group)
 {
     int a;
 
-    CHECK_EQ(scanner_file_add(hz, mode, name, group), 0);
+    CHECK_EQ(scanner_file_add("SCANNER", hz, mode, name, group), 0);
     CHECK_EQ(scanner_file_added(), SCNR_A_BUSY);
-    CHECK_EQ(scanner_file_add(hz, mode, name, group), -1);      /* one at a time */
+    CHECK_EQ(scanner_file_add("SCANNER", hz, mode, name, group), -1);      /* one at a time */
     scanner_file_poll(now);
     a = scanner_file_added();
     CHECK_EQ(scanner_file_added(), SCNR_A_IDLE);        /* said once */
