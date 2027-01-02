@@ -62,7 +62,7 @@ stn_card.c:file_turn: use_stations bin_part
 stn_card.c:lines: stations_line csv_line
 rptdir.c:give: rptdir_file.c:one_line rptlist.c:one_line
 rptdir_tune: radio_can_tune
-hsl_need: hs_live_ui.c:takes
+hsl_need: hs_live_ui.c:takes hs_live_ui.c:shut
 scanner.c:line_end: radio_can_tune
 ~5chirp: ~8chirp_if6covers
 ~8chirp_if6covers: radio_can_tune
