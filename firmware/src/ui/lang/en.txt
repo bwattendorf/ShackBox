@@ -2264,6 +2264,7 @@ SAT_RX=RX %s %s
 SAT_DOWN_DOPPLER_HZ=down %s  Doppler %+d Hz
 SAT_TRACK_RECEIVER_SET_TO=TRACK: receiver set to %s. Turn the dial to tune
 SAT_TRACK_DIAL=Dial: %s%d.%02d kHz off the center. Push MULTI: center
+SAT_TRACK_FOR_DIAL=Press TRACK: the dial tunes only then
 SAT_PLACE_FROM_THE_GRID=Place from the grid (no GPS fix): times approximate
 SAT_SEARCHING_OF=Searching %d of %d
 SAT_READING=Reading %s

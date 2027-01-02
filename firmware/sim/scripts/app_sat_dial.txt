@@ -6,10 +6,12 @@ wait 6000
 ui dial MAIN 40
 wait 800
 rx
+texts
 shot sat_dial_0_off.png
 ui touch 442 70
 wait 2000
 rx
+texts
 shot sat_dial_1_track.png
 ui dial MULTI 5
 wait 800

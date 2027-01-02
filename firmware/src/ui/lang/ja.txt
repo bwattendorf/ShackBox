@@ -2275,6 +2275,7 @@ SAT_RX=RX %s %s
 SAT_DOWN_DOPPLER_HZ=ダウン %s  ドップラー %+d Hz
 SAT_TRACK_RECEIVER_SET_TO=追尾: 受信を %s に設定。ダイヤルで同調
 SAT_TRACK_DIAL=ダイヤル: 中心から %s%d.%02d kHz。MULTIを押すと中心
+SAT_TRACK_FOR_DIAL=TRACKを押すとダイヤルで選局できます
 SAT_PLACE_FROM_THE_GRID=位置はグリッドから (GPS未測位): 時刻は概算
 SAT_SEARCHING_OF=検索中 %d / %d
 SAT_READING=%s を読み込み中

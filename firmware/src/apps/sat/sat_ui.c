@@ -138,16 +138,31 @@ static void on_track(lv_event_t *e)
 
 #define DIAL_STEP  10                   /* Hz a detent turned slowly, faster longer (kit_tune.c) */
 #define MULTI_STEP 1000
+#define WHY_MS     4000                 /* the dial turned without TRACK: how it tunes, shown this long */
+
+static uint32_t why_at;
+static int why;
+
+/* without TRACK the dial tunes nothing (sat_trk_dial): the page says what does */
+static void turned(void)
+{
+    if (!s.track) {
+        why = 1;
+        why_at = lv_tick_get();
+    }
+}
 
 void sat_ui_dial(int steps)
 {
     static struct kit_spin spin;
 
+    turned();
     sat_trk_dial(kit_tune_turn(&spin, steps, lv_tick_get(), DIAL_STEP));
 }
 
 void sat_ui_multi(int steps)
 {
+    turned();
     sat_trk_dial(steps * MULTI_STEP);
 }
 
@@ -495,6 +510,10 @@ void sat_ui_update(void)
             lv_snprintf(t, sizeof t, tr(STR_SAT_SEARCHING_OF), s.searched, s.loaded);
             n = t;
         }
+        if (why && (s.track || lv_tick_get() - why_at >= WHY_MS))
+            why = 0;
+        if (why)
+            n = tr(STR_SAT_TRACK_FOR_DIAL);
         lv_label_set_text(u.note, n);
     }
     ui_tile_style(u.track, s.track ? (s.tuning ? UI_TILE_AMBER : UI_TILE_CYAN) : UI_TILE_NORMAL);

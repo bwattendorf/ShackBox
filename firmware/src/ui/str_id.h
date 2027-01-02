@@ -3230,6 +3230,7 @@ enum str_id {
     STR_SAT_DOWN_DOPPLER_HZ,
     STR_SAT_TRACK_RECEIVER_SET_TO,
     STR_SAT_TRACK_DIAL,
+    STR_SAT_TRACK_FOR_DIAL,
     STR_SAT_PLACE_FROM_THE_GRID,
     STR_SAT_SEARCHING_OF,
     STR_SAT_READING,
@@ -7635,6 +7636,7 @@ enum str_id {
 #define STR_SAT_DOWN_DOPPLER_HZ_EN "down %s  Doppler %+d Hz"
 #define STR_SAT_TRACK_RECEIVER_SET_TO_EN "TRACK: receiver set to %s. Turn the dial to tune"
 #define STR_SAT_TRACK_DIAL_EN "Dial: %s%d.%02d kHz off the center. Push MULTI: center"
+#define STR_SAT_TRACK_FOR_DIAL_EN "Press TRACK: the dial tunes only then"
 #define STR_SAT_PLACE_FROM_THE_GRID_EN "Place from the grid (no GPS fix): times approximate"
 #define STR_SAT_SEARCHING_OF_EN "Searching %d of %d"
 #define STR_SAT_READING_EN "Reading %s"
@@ -12034,6 +12036,7 @@ static const char *const lang_key_names[STR_N] = {
     "SAT_DOWN_DOPPLER_HZ",
     "SAT_TRACK_RECEIVER_SET_TO",
     "SAT_TRACK_DIAL",
+    "SAT_TRACK_FOR_DIAL",
     "SAT_PLACE_FROM_THE_GRID",
     "SAT_SEARCHING_OF",
     "SAT_READING",

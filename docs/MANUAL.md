@@ -3985,7 +3985,7 @@ FIELD > SAT: satellite passes. A card app (`SAT.BIN`).
   a linear satellite's passband too; turned faster it goes in longer steps.
   **MULTI** moves 1 kHz a step, and pushing it goes back to the center. The
   page shows how far off you are, and Doppler is still corrected. Without
-  TRACK the dial does nothing here. Picking another satellite or leaving the page turns TRACK off.
+  TRACK the dial does nothing here, and the page then says to press TRACK. Picking another satellite or leaving the page turns TRACK off.
 - **UPLINK:** your PTT sends on the satellite's uplink, corrected for
   Doppler, with its tone (FM) or the other sideband (an inverting
   transponder). The tone key changes to the tone that switches the

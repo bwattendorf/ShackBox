@@ -43,6 +43,11 @@ def main():
         ok(abs(rx[2] - rx[1] - 5000) < NEAR, f"MULTI 5 steps: 5 kHz up ({rx[2] - rx[1]})")
         ok(rx[3] < rx[2] - 500, f"MAIN back: lower ({rx[3] - rx[2]})")
         ok(abs(rx[4] - rx[1]) < NEAR, f"MULTI pushed: the centre again ({rx[4] - rx[1]})")
+    said = re.split(r"^texts: \d+$", r.stdout, flags=re.M)
+    ok(len(said) == 3, f"the page's words, twice ({len(said) - 1})")
+    if len(said) == 3:
+        ok("Press TRACK: the dial tunes only then" in said[0], "TRACK off, the dial turned: the page says what to press")
+        ok("Press TRACK" not in said[1], "TRACK on: no longer")
     print(f"test_sim_sat_dial: {checks} checks, {failed} failed")
     return failed != 0
 
