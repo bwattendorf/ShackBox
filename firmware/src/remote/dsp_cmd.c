@@ -1326,6 +1326,8 @@ int cmd_scope(int argc, char **argv)
             (unsigned long)scope_stats.broken);
         say("span %d kHz across: first sweep %lu ms after it was sent; a sweep every %lu ms\n",
             radio.scope_khz, (unsigned long)scope_stats.settle_ms, (unsigned long)scope_stats.sweep_ms);
+        say("read late (over 85 ms): %lu times, %lu ms at most\n", (unsigned long)scope_stats.late,
+            (unsigned long)scope_stats.pause_ms);
     }
     return CMD_OK;
 }

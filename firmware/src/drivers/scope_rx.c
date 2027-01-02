@@ -497,30 +497,24 @@ void scope_arm(void)
     irqs_back(c);
 }
 
-/* how long the reader was away, into the log: what the small ring would
- * have lost, at most a line a second */
+/* how long the reader was away: what the small ring would have lost,
+ * counted (the console's "scope"), and into the log when dma_ring.h says */
 static void pauses(int left_out)
 {
-    static uint32_t last, said, longest, n, lost;
+    static struct dma_late late;
+    static uint32_t last;
     static int begun;
     uint32_t now = ticks(), ms = begun ? (now - last) / TICKS_PER_MS : 0;
+    int say;
 
     last = now;
     begun = 1;
-    lost += (uint32_t)left_out;
-    if (ms > RING_WORDS / WORDS_MS) {
-        n++;
-        if (ms > longest)
-            longest = ms;
-        if (ms > scope_stats.pause_ms)
-            scope_stats.pause_ms = ms;
-    }
-    if ((!n && !lost) || now - said < 1000 * TICKS_PER_MS)
-        return;
-    LOGI("the DSP's stream read late: %lu times, %lu ms at most; %lu times left out", (unsigned long)n,
-         (unsigned long)longest, (unsigned long)lost);
-    said = now;
-    longest = n = lost = 0;
+    say = dma_late(&late, ms, RING_WORDS / WORDS_MS, (uint32_t)left_out);
+    scope_stats.late = late.times;
+    scope_stats.pause_ms = late.longest;
+    if (say)
+        LOGI("the DSP's stream read late: %lu times so far, %lu ms at most; %lu times left out",
+             (unsigned long)late.times, (unsigned long)late.longest, (unsigned long)late.lost);
 }
 
 void scope_poll(void)

@@ -58,6 +58,48 @@ static int turn(uint32_t most, uint32_t chunk)
     return n;
 }
 
+/* the log's line for a reader that came late: a scan drawing on the screen
+ * is late several times a second for hours, and the log goes to the card */
+static void late_reads(void)
+{
+    struct dma_late l = { 0 };
+    int said = 0;
+
+    /* never late: nothing to say */
+    for (int i = 0; i < 100000; i++)
+        said += dma_late(&l, 10, 85, 0);
+    CHECK_EQ(said, 0);
+    CHECK_EQ(l.times, 0);
+    /* late, nothing lost, ten hours of it: said once, all counted */
+    CHECK(!dma_late(&l, 85, 85, 0));
+    CHECK(dma_late(&l, 91, 85, 0));
+    CHECK_EQ(l.times, 1);
+    CHECK_EQ(l.longest, 91);
+    for (int i = 0; i < 360000; i++)
+        said += dma_late(&l, i == 7 ? 120 : 100, 85, 0);
+    CHECK_EQ(said, 0);
+    CHECK_EQ(l.times, 360001);
+    CHECK_EQ(l.longest, 120);
+    CHECK_EQ(l.lost, 0);
+    /* words left out are a loss: said at once, though late was said before */
+    CHECK(dma_late(&l, 700, 85, 1));
+    CHECK_EQ(l.lost, 1);
+    /* ... and one after the other all the time, a line a minute at the most */
+    for (int i = 0; i < 600; i++)
+        said += dma_late(&l, 1000, 85, 1);
+    CHECK_EQ(said, 10);
+    CHECK_EQ(l.lost, 601);
+    /* one lost in that minute is told when it is over, late or not */
+    CHECK(!dma_late(&l, 1000, 85, 1));
+    for (int i = said = 0; i < 12000; i++)
+        said += dma_late(&l, 10, 85, 0);
+    CHECK_EQ(said, 1);
+    /* a loss with no pause before it (the DMA stopped) too */
+    l = (struct dma_late){ 0 };
+    CHECK(dma_late(&l, 0, 85, 1));
+    CHECK_EQ(l.times, 0);
+}
+
 int main(void)
 {
     static const int pauses[] = { 10, 84, 86, 170, 341, 342, 400, 500, 600, 660 };
@@ -99,5 +141,6 @@ int main(void)
         CHECK_EQ(turn(65536 - 1024, 16384), 10 * A_MS);
     }
     CHECK(wrote < 0x1000000u);
+    late_reads();
     return check_done("test_dma_ring");
 }

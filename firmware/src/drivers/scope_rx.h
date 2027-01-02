@@ -8,7 +8,7 @@ struct scope_stats {
     int on;
     uint32_t words;                     /* 32-bit words received */
     uint32_t restarts;                  /* words left out: the DMA had stopped, or too many waited */
-    uint32_t pause_ms;                  /* the longest the reader was away, over 85 ms */
+    uint32_t late, pause_ms;            /* times the reader was away over 85 ms; the longest */
     uint32_t marked01, marked10;        /* words with bits 31..30 = 01, 10 */
     uint32_t stale, broken;             /* sweeps dropped: old tag, cut short */
     uint32_t ssisr, chstat;             /* SSIF3 and DMA status, last seen */
