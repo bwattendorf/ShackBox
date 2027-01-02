@@ -9,6 +9,7 @@
 
 struct m17_stats {
     uint32_t rx_samples, syncs, lsfs, streams, stream_bad, calls;
+    uint32_t voice;                     /* stream frames within a call */
     uint32_t tx_starts, tx_frames, underruns;
     int tx_peak;                        /* the transmit audio's peak (Q15) since asked */
 };

@@ -357,6 +357,51 @@ channels. Settings files from before read these bytes as 0: nothing
 kept, the scanner as its file says. SET > SD Card's settings copy
 carries them too.
 
+### Digital voice channels judged by the decoder (#295, not wired in yet)
+
+In the digital voice modes the squelch is always open (the audio is silent
+without a call), so SCAN and SCANNER stay on an empty digital channel until
+the 60 s limit. `app/dv_look.c` is what they are to go by there: open once
+the mode's decoder has its frames on this channel, shut 1 s after the last.
+It is tested with the radio's decoders and SCANNER's own state machine
+(`tests/test_dv_look.c`), and **not used by the scans yet**. In that test,
+four channels, one with a call of 6 s:
+
+| | by the squelch (now) | by the decoder |
+|---|---|---|
+| tunes in 20 s | 1, for good on the first, empty one | 16 or 17 |
+| a call already going on, heard after | never | 0.5 s at most on its channel |
+| noise and FM voice, 2 minutes each, all seven modes | open all the time | never open |
+
+An empty digital channel then takes 0.8 s (0.1 s settling, 0.7 s for the
+decoder), not the 0.1 s of an FM one: D-STAR's sync comes once in 0.42 s.
+Clean signals were used; a weak one and the radio's own delays are for the
+check on a radio.
+
+To wire it in, each place receive only:
+
+1. `app/scan_ui.c` `scan_ui_poll()` and `app/scanner_ui.c`
+   `scanner_ui_poll()`: in place of `radio.squelch_open`, with a `struct
+   dv_look` of their own (zeroed when a scan starts), once a poll:
+   `RADIO_MODE_DV(radio.mode) ? dv_look_step(&d, now, radio.hz, radio.mode,
+   dv_look_count(radio.mode)) : radio.squelch_open`.
+2. `app/scan_look.c` `scan_look_dwell()`: first `ms = dv_look_dwell(l->mode,
+   ms);`. Both scans take their listening time from there.
+3. `app/voc_cmd.c`: a request, made by the same two places when `d.anew` is 1
+   after the step, that `link_run()` takes up while it is not transmitting:
+   `call_rx_left()` and the mode's `rx_start()`, as it does for a new mode.
+   A tune within one mode does not start the decoder again today. Without
+   this, left in the middle of a call, DMR, D-STAR, M17 and sometimes P25 run
+   on into the next channel and would stop the scan there.
+4. `app/scanner.c`, AUTO channels: tune them in FM, where the squelch is
+   real, and look for the mode only once it opens. In `SCNR_TUNING`, unless
+   going back to a reception (`ret_rx`), set `SCNR_ANALOG` on an AUTO channel;
+   `scanner_detect()` goes to the digital modes from there already. While it
+   tries them (`det` is 1) pass 1 as `open`, or the 2 s resume delay ends the
+   search.
+
+FreeDV is not one of these modes: a scan still stays on it.
+
 ### AUTO channels: the digital mode found on the air
 
 A channel whose MODE is `AUTO` (or `DIGITAL`) is for a frequency whose
@@ -629,6 +674,7 @@ grant. Nothing has run on a radio.
 | `src/app/scanner.c` | the list file, several lists as one pass and STATE.TXT's text (`src/tests/test_scanner_lists.c`), the scan, the log line, the groups and lockouts kept (no card, no radio: host tests `src/tests/test_scanner.c`) |
 | `src/app/scanner_sets.c` | SOURCE's built-in sets and the band typed (`src/tests/test_scanner_src.c`) |
 | `src/app/csv_edit.c` | a line of a list on the card changed or added, safe from a power cut (`src/tests/test_csv_edit.c`) |
+| `src/app/dv_look.c` | a digital voice channel judged by its decoder (not wired in yet, above; `src/tests/test_dv_look.c`) |
 | `src/app/scanner_log.c` | the log appended and turned over (tested on a FAT16 image) |
 | `src/app/scanner_file.c` | the remote task: the lists found and read, STATE.TXT, NEW / RENAME / DELETE / ADD (a card image with the power cut at every write, `test_scanner_lists.c`), the log written, the heap block |
 | `src/app/scanner_ui.c` | the page, the chip, the scan driven from the GUI task |

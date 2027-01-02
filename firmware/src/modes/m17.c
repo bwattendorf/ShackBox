@@ -222,6 +222,7 @@ static void on_symbol(void *ctx, int z)
             break;                      /* another CAN's, or its CAN not known yet */
         }
         call_begin();
+        m17_stats.voice++;
         if (mrx.lsf_valid) {            /* the LSF from the LICH, late entry */
             muted = !m17_lsf_voice(mrx.lsf);
             call_lsf();
