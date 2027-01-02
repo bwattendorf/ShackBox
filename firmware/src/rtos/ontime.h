@@ -26,9 +26,10 @@
  * not set). The PC's own clock is believed as it is: it must be set from
  * the Internet.
  *
- * It is kept in RAM by the program it was given to: a power-off, a restart,
- * starting a card app and leaving one all lose it (send it again; a card
- * app takes it while it runs, the console is the same).
+ * It is kept in RAM by the program it was given to. Starting a card app and
+ * leaving one take it along with its age (ontime_pass.c, #278); a power-off,
+ * a restart and a crash lose it (send it again; a card app takes it too
+ * while it runs, the console is the same).
  *
  * HOW LONG. The tick counts the CPU's crystal (rtos/tick.c), taken here as
  * ONTIME_PPM off at worst: not measured on a radio. That is 0.36 s an hour;
@@ -88,6 +89,14 @@ int ontime_pc(uint32_t *unix_s, uint32_t *age_s);
 /* the remote task, every round: the PC's time forgotten once it is
  * ONTIME_KEEP_MS old, whoever asks or not */
 void ontime_poll(void);
+/* A card app started or left (rtos/ontime_pass.c): the time goes along with
+ * its age, so its 2 and 12 hours count from when the PC gave it.
+ * ontime_pass_on: the last thing of the program that goes, interrupts off
+ * (remote/restart.c). ontime_arrive: once in the next one's remote task;
+ * 1: a time came, 0: none. @to: which program it is meant for, and is */
+enum { ONTIME_TO_APP = 1, ONTIME_TO_SHACKBOX };
+void ontime_pass_on(int to);
+int ontime_arrive(int to);
 /* the console's "time [set DATE TIME|use MS|clear]" (rtos/remote_task.c) */
 int ontime_cmd(int argc, char **argv);
 
@@ -119,6 +128,10 @@ int ontime_pc_hold(struct ontime_pc *p, int64_t unix_ms, int64_t oldest_ms, uint
  * ONTIME_NOT_HELD (none, or held over ONTIME_HELD_MS ago) or ONTIME_SLOW
  * (over ONTIME_RT_MAX_MS); not OK: what was in use stays, the held one goes */
 int ontime_pc_use(struct ontime_pc *p, uint32_t rt_ms, uint32_t now_ms);
+/* the PC's time in use, as it is kept, for the next program (interrupts
+ * off): 0 none; and the one the last program had, unless one is here: 1 taken */
+int ontime_pc_peek(struct ontime_pc *p);
+int ontime_pc_put(const struct ontime_pc *p);
 /* the PC's time at @now_ms if it is @limit_ms old at most: 1 with
  * *@unix_ms and *@age_ms; 0 none. One ONTIME_KEEP_MS old is forgotten */
 int ontime_pc_now(struct ontime_pc *p, uint32_t limit_ms, uint32_t now_ms, int64_t *unix_ms, uint32_t *age_ms);

@@ -2,6 +2,7 @@
  * tasks, the radio started as ShackBox starts it, the way back. */
 #define LOG_TAG "app"
 #include "nwp_note.h"
+#include "ontime.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"
@@ -398,6 +399,7 @@ static void card_ready(void)
 {
     struct settings s;
 
+    ontime_arrive(ONTIME_TO_APP);       /* the PC's time ShackBox had (ontime.h) */
     settings_get(&s);
     tx_guard_set_tot(tx_guard_tot_of(s.tx_tot_min));     /* SET > Function > Time-Out Timer */
     tx_guard_load_region(s.tx_region);  /* the operator's band plan, if chosen */

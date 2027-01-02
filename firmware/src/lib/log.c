@@ -154,6 +154,16 @@ void log_tick(void)
     irq_restore(cpsr);
 }
 
+uint64_t log_clock(uint32_t *run)
+{
+    uint32_t cpsr = irq_save();
+    uint64_t t = now();
+
+    *run = LOG->base_lo;
+    irq_restore(cpsr);
+    return t;
+}
+
 void log_secret(int slot, const char *text)
 {
     uint32_t cpsr;

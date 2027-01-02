@@ -93,5 +93,9 @@ const char *log_mask_name(char *out, int size, const char *name);
 /* The clock's count wraps every 12 minutes; something must look at it
  * more often than that to keep the time right (the remote poll does). */
 void log_tick(void);
+/* That count with its wraps, TICKS_PER_MS a millisecond: it goes on from
+ * program to program (BOOT.BIN and a card app included) until the power
+ * goes. @run: which power-on's it is, another after each */
+uint64_t log_clock(uint32_t *run);
 
 #endif

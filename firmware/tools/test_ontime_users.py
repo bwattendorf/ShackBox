@@ -136,8 +136,24 @@ def guard():
     ok(not re.search(r"tx_guard|gen_tx|radio_tx|\bkey", rule), "rtos/ontime.c keys, arms and refuses nothing")
 
 
+def passed_on():
+    """the PC's time goes along to a card app and back, and no other way (#278)"""
+    r = code(read("remote/restart.c") or "")
+    fn = body(r, "static void boot_again(const char *why, uint32_t magic)") or ""
+    at = fn.find("ontime_pass_on(magic == REMOTE_APP_MAGIC ? ONTIME_TO_APP : ONTIME_TO_SHACKBOX)")
+    ok(at > 0, "remote/restart.c passes the PC's time on")
+    ok("if (ontime_pass_on && (magic == REMOTE_APP_MAGIC || magic == REMOTE_HOME_MAGIC))" in fn,
+       "... to an app and back only: not at a restart or after a crash")
+    ok(0 < fn.find("cpsid if") < at or 0 < fn.find("__asm__ volatile(") < at, "... with interrupts off")
+    ok(at < fn.find("mmu_off()"), "... before the caches are written out")
+    for path, to in (("app/main.c", "ONTIME_TO_SHACKBOX"), ("apps/kit/app_kit.c", "ONTIME_TO_APP")):
+        fn = body(code(read(path) or ""), "static void card_ready(void)") or ""
+        ok("ontime_arrive(%s);" % to in fn, "%s takes it" % path)
+
+
 def main():
     users()
+    passed_on()
     words()
     guard()
     print("test_ontime_users: %d checks, %d failed" % (checks, failed))

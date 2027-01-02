@@ -244,6 +244,25 @@ int ontime_pc(uint32_t *unix_s, uint32_t *age_s)
     return 1;
 }
 
+int ontime_pc_peek(struct ontime_pc *p)
+{
+    *p = pc;
+    return pc.have;
+}
+
+int ontime_pc_put(const struct ontime_pc *p)
+{
+    int r = 0;
+
+    taskENTER_CRITICAL();
+    if (!pc.have && !pc.held) {
+        pc = *p;
+        r = 1;
+    }
+    taskEXIT_CRITICAL();
+    return r;
+}
+
 void ontime_poll(void)
 {
     uint32_t now = now_ms(), age;

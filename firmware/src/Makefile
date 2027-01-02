@@ -89,7 +89,7 @@ REMOTE  := remote/console.c remote/transfer.c remote/settings_put.c remote/debug
            remote/restart.c remote/dsp_cmd.c remote/guard.c remote/tramp.S
 COMMON  := $(REMOTE) $(LIB) $(DRIVERS) $(FS)
 RTOS    := rtos/start.S rtos/irq.c rtos/tick.c rtos/hooks.c rtos/locks.c rtos/watchdog.c \
-           rtos/remote_task.c rtos/ontime.c rtos/settings.c rtos/heap.c rtos/boot_gap.c \
+           rtos/remote_task.c rtos/ontime.c rtos/ontime_pass.c rtos/settings.c rtos/heap.c rtos/boot_gap.c \
            $(FREERTOS)/tasks.c $(FREERTOS)/list.c $(FREERTOS)/queue.c \
            $(FREERTOS)/timers.c $(FREERTOS)/portable/MemMang/heap_5.c \
            $(PORT)/port.c $(PORT)/portASM.S
@@ -1648,6 +1648,10 @@ export TEST_SRC_startup_cw := $(TEST_SRC_morse) app/timeset.c tests/host/utc_stu
 # the satellites and the logbook had it; the PC's time, fresh, old, refused
 TESTS += ontime
 export TEST_SRC_ontime := app/timeset.c app/ft8_slot.c app/civil.c $(LANG_SRC) -DONTIME_FLOOR=1797897600u
+# test_ontime_pass: the PC's time from ShackBox to a card app and back, on
+# the log's own clock (rtos/ontime_pass.c, lib/log.c)
+TESTS += ontime_pass
+export TEST_SRC_ontime_pass := -DONTIME_FLOOR=1797897600u
 # test_utc_clock: UTC now and how good (app/utc_clock.c): the GPS, held, the
 # chip; what transmits on time or checks a certificate asks the GPS alone
 TESTS += rtc_rx8803 utc_clock

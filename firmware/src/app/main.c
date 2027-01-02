@@ -27,6 +27,7 @@
 #include "charge_off.h"
 #include "charger.h"
 #include "nwp_note.h"
+#include "ontime.h"
 #include "dials.h"
 #include "dsp.h"
 #include "input.h"
@@ -921,6 +922,7 @@ static void card_ready(void)
     struct settings s;
     int restarting;
 
+    ontime_arrive(ONTIME_TO_SHACKBOX);  /* a PC's time, back from a card app (ontime.h) */
     settings_get(&s);                   /* SET > Bluetooth Set, as saved (bt_ui.c) */
     memcpy(bt_prefer, s.bt_addr, sizeof bt_prefer);
     radio_audio_out = s.bt_out <= 3 ? s.bt_out : 0;

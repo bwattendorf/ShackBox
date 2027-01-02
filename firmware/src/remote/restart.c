@@ -12,6 +12,7 @@
 #include "board.h"
 #include "dma_stop.h"
 #include "mmu.h"
+#include "ontime.h"
 #include "radio.h"
 #include "remote.h"
 #include "tx_leave.h"
@@ -46,6 +47,10 @@ void remote_pass_usb(void)
     usb_pass_on();
 }
 
+/* rtos/ontime_pass.c; BOOT.BIN, which has none, never starts an app or the
+ * way back from here */
+void ontime_pass_on(int to) __attribute__((weak));
+
 static void boot_again(const char *why, uint32_t magic)
 {
     int n = 0;
@@ -77,6 +82,10 @@ static void boot_again(const char *why, uint32_t magic)
     /* every DMA channel too: one may still be writing into RAM that the
      * next program is loaded over (the band scope, drivers/scope_rx.c) */
     dma_stop_all();
+    /* the PC's time goes along to an app and back; last, with the caches still
+     * to be written out (mmu_off) */
+    if (ontime_pass_on && (magic == REMOTE_APP_MAGIC || magic == REMOTE_HOME_MAGIC))
+        ontime_pass_on(magic == REMOTE_APP_MAGIC ? ONTIME_TO_APP : ONTIME_TO_SHACKBOX);
     mmu_off();                          /* the staged image in RAM, caches off */
     for (const uint32_t *p = tramp_start; p < tramp_end; p++)
         TRAMP[p - tramp_start] = *p;

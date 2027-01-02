@@ -42,8 +42,8 @@ trip measured here, so that the radio knows how far off its time may be
 5 times, then nothing is set. Over the USB cable only, with APP.BIN or an
 app running (not the boot stage's remote mode). The radio runs FT8, JS8,
 WSPR, the satellites and POTA on it for 2 hours, and only while its GPS
-has no time; it forgets it at power-off, at a restart, and when an app is
-started or left: send it again then. It is only as right as this PC's
+has no time; it goes along into a card app and back, and is forgotten at
+power-off and at a restart: send it again then. It is only as right as this PC's
 clock: have the PC set its clock from the Internet first. --time-check
 shows the radio's time beside this PC's clock and changes nothing.
 
@@ -955,8 +955,8 @@ def send_time(r, clock=time):
         sys.exit("--time: the radio did not put it to use")
     check_time(r, clock)
     print("The radio runs FT8, JS8, WSPR, the satellites and POTA on it for %d minutes, and only "
-          "while its GPS has no time.\nIt is as right as this PC's clock. Power-off, a restart, "
-          "starting or leaving an app: send it again." % TIME_GOOD_MIN)
+          "while its GPS has no time.\nIt is as right as this PC's clock. After a power-off or "
+          "a restart: send it again." % TIME_GOOD_MIN)
 
 
 def last_words(r, cmd):
