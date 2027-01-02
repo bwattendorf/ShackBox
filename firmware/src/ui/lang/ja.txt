@@ -568,7 +568,7 @@ NAV_REGION_CANADA=カナダ
 NAV_REGION_UK=英国
 NAV_REGION_EU=欧州 (CEPT)
 NAV_REGION_NARROW=最小
-NAV_REGION_US_FROM_THE_USB=広いプラン: USBコンソールのみ:\ntx region us|ca|uk|eu|jp
+NAV_REGION_US_FROM_THE_USB=広いプラン: 無線機でこの行にタッチ、または\nUSBコンソール: tx region us|ca|uk|eu|jp
 
 # src/app/radio_ui.c
 RADIO_P_AMP1=P.AMP1

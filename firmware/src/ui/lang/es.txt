@@ -319,7 +319,7 @@ NAV_REGION_JAPAN=Japón
 NAV_REGION_CANADA=Canadá
 NAV_REGION_EU=UE (CEPT)
 NAV_REGION_NARROW=El más estrecho
-NAV_REGION_US_FROM_THE_USB=Planes más amplios: solo\nconsola USB: tx region us|ca|uk|eu|jp
+NAV_REGION_US_FROM_THE_USB=Planes más amplios: toque aquí en la radio, o\nconsola USB: tx region us|ca|uk|eu|jp
 
 # src/app/radio_ui.c
 RADIO_SWR_3_2_POWER=SWR 3.2: potencia reducida

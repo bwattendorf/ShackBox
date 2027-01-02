@@ -4935,7 +4935,7 @@ enum str_id {
 #define STR_NAV_REGION_UK_EN "UK"
 #define STR_NAV_REGION_EU_EN "EU (CEPT)"
 #define STR_NAV_REGION_NARROW_EN "Narrowest"
-#define STR_NAV_REGION_US_FROM_THE_USB_EN "Wider plans: USB console\nonly: tx region us|ca|uk|eu|jp"
+#define STR_NAV_REGION_US_FROM_THE_USB_EN "Wider plans: touch this row on the radio, or\nUSB console: tx region us|ca|uk|eu|jp"
 #define STR_RADIO_P_AMP1_EN "P.AMP1"
 #define STR_RADIO_P_AMP2_EN "P.AMP2"
 #define STR_RADIO_OFF_EN "OFF"

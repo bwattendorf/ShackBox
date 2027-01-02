@@ -887,6 +887,7 @@ static void band_plan_row(void)
         CHECK_STR(v, names[r]);
         CHECK_EQ(to, -1);               /* nothing allowed: only the note */
         CHECK(note != 0 && strstr(note, "USB console") && strstr(note, "tx region us"));
+        CHECK(note != 0 && strstr(note, "on the radio"));       /* the picker, for a hand (#225, #251) */
     }
     /* the next allowed one, round from the one now, never itself */
     /* a touch by hand: the owner's country, whether the radio's code is known or not */

@@ -558,7 +558,7 @@ NAV_REGION_CANADA=Canada
 NAV_REGION_UK=UK
 NAV_REGION_EU=EU (CEPT)
 NAV_REGION_NARROW=Narrowest
-NAV_REGION_US_FROM_THE_USB=Wider plans: USB console\nonly: tx region us|ca|uk|eu|jp
+NAV_REGION_US_FROM_THE_USB=Wider plans: touch this row on the radio, or\nUSB console: tx region us|ca|uk|eu|jp
 
 # src/app/radio_ui.c
 RADIO_P_AMP1=P.AMP1

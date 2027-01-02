@@ -319,7 +319,7 @@ NAV_REGION_JAPAN=Japan
 NAV_REGION_CANADA=Kanada
 NAV_REGION_EU=EU (CEPT)
 NAV_REGION_NARROW=Schmalster
-NAV_REGION_US_FROM_THE_USB=Weitere Pläne: nur USB-\nKonsole: tx region us|ca|uk|eu|jp
+NAV_REGION_US_FROM_THE_USB=Weitere Pläne: hier am Gerät tippen oder\nUSB-Konsole: tx region us|ca|uk|eu|jp
 
 # src/app/radio_ui.c
 RADIO_SWR_3_2_POWER=SWR 3.2: Leistung reduziert
