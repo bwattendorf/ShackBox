@@ -3552,16 +3552,23 @@ own (`WINLINK.BIN`, from `\IC-705\APPS`); it joins your Wi-Fi itself.
   needs the GPS time). **REQ** puts a gateway list request in the outbox
   instead.
 - **ROUTE**: the Winlink server (CMS) over Wi-Fi, or an RMS gateway over
-  ARDOP (its call typed).
+  ARDOP (its call typed). The bandwidth is the one that you set on the ARDOP
+  page; the line shows it.
 - **PASS** types your Winlink password. It is kept in memory only: never
   on the card, never in the log, gone at EXIT. An empty one forgets
   it.
 - **CONNECT** starts the session (**STOP** while it runs): the outbox
   goes and new mail comes in. Messages over 64 KB are left at the server.
+  The top line shows the step, and over ARDOP the speed in bit/s. When the
+  link ends early, it says why: no answer, the gateway is busy, it refused the
+  bandwidth, or nothing heard for 2 minutes.
 
 Over Wi-Fi nothing is keyed: it is a network connection. Over ARDOP the
 CONNECT is ARDOP's own and transmits (see
-[ARDOP](#ardop)). Status: **PC-tested, radio check pending** (host tests
+[ARDOP](#ardop)). Keep mail over ARDOP small: the limit of 240 frames an hour
+is about 11 to 16 minutes of a busy link, some 4 to 60 KB. Before your first
+gateway, do the steps in
+[ARDOP_FIRST_CONTACT.md](../firmware/docs/ARDOP_FIRST_CONTACT.md). Status: **PC-tested, radio check pending** (host tests
 and the simulator; never connected to Winlink from a radio); ARDOP route: **Transmit: bench only**.
 
 #### WL GW
@@ -3572,12 +3579,17 @@ of its own (`WLGW.BIN`, from `\IC-705\APPS`).
 
 - A touch on a row **tunes** the receiver to that gateway (USB data, or
   FM). It never keys, and ShackBox stays there after EXIT.
-- **BAND** and **MODE** filter the list.
+- **BAND** and **MODE** filter the list. MODE steps through ARDOP, PACTOR,
+  VARA and PACKET, then through the other modems that your list names
+  (MERCURY, DATA2G and the like). Such a name is not remembered after EXIT.
+  ShackBox itself can only connect to ARDOP gateways.
 - **REFRESH** fetches the list over Wi-Fi with your own Winlink API key
   (HTTPS; refused before the key is sent if the server cannot be
   checked). Not yet tried from a radio.
 - **IMPORT** reads `\SHACKBOX\CONFIG\WLGW.JSN`, the same list saved on a
   PC.
+- A list from before online update 10 still works, but it knows no other modem
+  by name: REFRESH or IMPORT once more.
 - **SETUP**: **KEY** types your API key (masked, saved in
   `\SHACKBOX\CONFIG\WINLINK.TXT`, never shown again; **FORGET** removes
   it), **AUTO** ON or OFF (OFF by default), and how often AUTO refreshes
@@ -3603,12 +3615,15 @@ It never answers calls by itself.
 
 The page shows the state (idle, calling, connected, ending), who
 answered, the bandwidth, the frames heard and sent, the last frame's
-quality and S/N, and the last refusal. It needs your own call (SET > My
+quality and S/N, and why the last session ended or was refused. It calls 10
+times at most. Near the limit of 240 frames an hour it ends the session in
+order, with the ID. It needs your own call (SET > My
 Station); without one it only receives.
 
 **CONNECT transmits**, and needs Transmit ON. Every frame goes through the transmit guard, up to 240 frames an hour while your session runs. Our
 ARDOP has been tested on a PC against ardopcf, never against a station on
-the air. Status: **PC-tested, radio check pending**; transmit: **Transmit: bench only**.
+the air. The bench with two stations, and the first gateway, step by step:
+[ARDOP_FIRST_CONTACT.md](../firmware/docs/ARDOP_FIRST_CONTACT.md). Status: **PC-tested, radio check pending**; transmit: **Transmit: bench only**.
 
 #### PC TX
 
