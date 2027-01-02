@@ -427,8 +427,19 @@ def main():
     ok(b >= 0 and b < tp.find("tx_guard_may_key("),
        "radio.c tx_poll(): the channel's busy state given to tx_guard before the key-up is asked about")
     ok(re.search(r"tx_guard_set_busy\(!radio_tx\.on && radio\.rx &&\s*\(RADIO_MODE_DV\(radio\.mode\) \? "
-                 r"call_rx_active\(\) : radio\.squelch_open\)\)", tp) is not None,
-       "radio.c tx_poll(): busy = FM's squelch open, DV's call coming in, not while keyed")
+                 r"call_rx_on_air\(\)\s*: radio\.squelch_open \|\| \(radio\.mode == RADIO_FM && air_heard\)\)\)", tp) is not None
+       and re.search(r"\bair_heard = open && carrier;\s*tone_shut = open && !radio_tone_open;", body(radio, "squelch")) is not None
+       and len(re.findall(r"\bair_heard = ", radio)) == 1,
+       "radio.c tx_poll(): busy = FM's squelch open or a carrier with another tone (#308), DV's call coming in on the "
+       "air (not the one of a network's the hotspot is to relay), not while keyed")
+    # after our own transmission channel_busy stays 1 until the receiver has
+    # been read again, back on the channel (#308)
+    sq = body(radio, "squelch")
+    ok(re.search(r"if \(own_wait\(\)\) \{\s*fm_sql_reset\(&fm_ch\);\s*return;\s*\}\s*radio\.channel_busy = ", sq) is not None
+       and re.search(r"if \(!radio\.rx \|\| radio_tx\.on\) \{\s*rx_look\.known = 0;\s*chan_own_step\(&own_tx, 1, 0, -1\);\s*\}", radio) is not None
+       and re.search(r"return chan_own_step\(&own_tx, 0, reading, look_now\.there_ms\);", body(radio, "own_wait")) is not None
+       and len(re.findall(r"\bchan_own_step\(", radio)) == 2,
+       "radio.c squelch(): nothing said of the channel from a reading of before our own transmission")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("drivers/radio.c", "drivers/tx_guard.c"):
@@ -3306,7 +3317,7 @@ def main():
                  body(hsc, "keyed_now")) is not None, "hotspot.c keyed_now(): on, asked, keyed by anyone, the PTT held")
     ok("in.keyed = keyed_now();" in body(hsc, "tune_tick"), "hotspot.c tune_tick(): hs_tune.c told of it")
     aw = body(hsc, "air_wait")
-    ok(re.search(r"if \(go > 0\)\s*air_ask\(", aw) is not None and len(re.findall(r"\bhs_air_begin\(", hsc)) == 1
+    ok(re.search(r"if \(go > 0\)\s*air_try\(", aw) is not None and len(re.findall(r"\bhs_air_begin\(", hsc)) == 1
        and "hs_air_begin(&lent->air, &k, &r, &air_me, &fl, c, &air_ops, air_tick_ms)" in body(hsc, "air_ask"),
        "hotspot.c: a network call waiting for its mode asked only once the radio is there, through hs_air_begin()")
     for name in ("app/hs_relay.c", "app/hs_net.c", "app/hs_core.c", "app/hs_set.c", "app/hs_frame.c",
@@ -3933,6 +3944,7 @@ def main():
     ok("tx_guard_sweep_begin()" in body(sw, "begin") and "tx_guard_sweep_end()" in sw,
        "sweep_tx.c: each sweep opened and closed in tx_guard")
     stock_protections(root, files, radio, guard)
+    chan_asked(root, files)
     drv = body(radio, "tx_drive_of")
     ok(re.search(r"if\s*\(tx_guard_sweep_keyed\(\)\)\s*return tx_guard_sweep_drive\(", drv) is not None,
        "tx_drive_of(): the sweep's drive only while tx_guard_sweep_keyed()")
@@ -4648,7 +4660,7 @@ def main():
     tx3_mode(root, files, "vmem_send", "VMEM", "vmem_send_key", ["&vmem_mode, radio.hz, radio.mode"], "vmem_send_poll",
              "over", "AUDIO", "TXG_SRC_VMEM",
              r"1u << RADIO_USB \| 1u << RADIO_LSB \| 1u << RADIO_AM \| 1u << RADIO_FM", ("app/vmem_ui.c",), "")
-    tx3_mode(root, files, "ardop", "ARDOP", "ardop_tx_arm", ["&ardop_mode, radio.hz, radio.mode"], "ardop_tx_poll",
+    tx3_mode(root, files, "ardop", "ARDOP", ("ardop_tx_arm", "ardop_tx_anyway"), ["&ardop_mode, radio.hz, radio.mode"], "ardop_tx_poll",
              "give_up", "AUDIO", "TXG_SRC_ARDOP", r"1u << RADIO_USB \| 1u << RADIO_LSB", ("app/ardop.c",),
              r"sbx_ardop_(?:tx_\w+|abort)")
     tx3_mode(root, files, "usb", "USBAUDIO", ("usb_tx_key", "usb_tx_cat_allow"), ["&usb_mode, radio.hz, radio.mode"],
@@ -4800,10 +4812,15 @@ def main():
     ok(re.search(r"#define GEN_TX_BENCH_XARA\s+1\b", gh) is not None,
        "gen_tx.h: GEN_TX_BENCH_XARA 1 (open: Bruce, 2026-12-25)")
     ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", xt) == ["&xara_mode, radio.hz, radio.mode"]
-       and "gen_tx_start(" in body(xt, "xara_tx_audio"),
-       "xara_tx.c starts only by gen_tx_start(&xara_mode, ...) in xara_tx_audio()")
-    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", xt) == ["GEN_TX_XARA"] and "gen_tx_arm(" in body(xt, "xara_tx_arm"),
-       "xara_tx.c arms only in xara_tx_arm()")
+       and "gen_tx_start(" in body(xt, "send") and len(re.findall(r"(?<![\w.])send\(\);", xt)) == 2
+       and re.search(r"x\.held = 1;\s*if \(!hold\(now_ms\)\)\s*send\(\);", body(xt, "xara_tx_audio")) is not None
+       and re.search(r"if \(x\.held && !hold\(now_ms\)\)\s*send\(\);", body(xt, "xara_tx_poll")) is not None,
+       "xara_tx.c starts only by gen_tx_start(&xara_mode, ...) in send(), from xara_tx_audio() and xara_tx_poll(), each "
+       "after hold()")
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", xt) == ["GEN_TX_XARA"] * 2 and "gen_tx_arm(" in body(xt, "xara_tx_arm")
+       and 0 <= body(xt, "xara_tx_anyway").find("!gen_tx_armed(GEN_TX_XARA)") < body(xt, "xara_tx_anyway").find("tx_guard_enabled()")
+       < body(xt, "xara_tx_anyway").find("gen_tx_arm("),
+       "xara_tx.c arms only in xara_tx_arm(), and again in xara_tx_anyway() (CALL ANYWAY) while armed")
     ok(0 <= body(xt, "xara_tx_arm").find("tx_guard_enabled()") < body(xt, "xara_tx_arm").find("gen_tx_arm("),
        "xara_tx_arm(): Transmit OFF refused first")
     ok(re.search(r"\.carrier\s*=\s*GEN_TX_AUDIO,", xt) is not None
@@ -5074,6 +5091,135 @@ def main():
 
     print("test_tx_paths: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
+
+
+# Every place that starts a transmission, and what listens before it (#308:
+# ARDOP called over a station talking). A new one is refused here until it
+# is put in one of the three: "ask" the radio starts it by itself, and the
+# pattern (in the function named, before the start) is its look at the
+# channel; "hand" a key, a paddle or a send of the operator's own: never
+# blocked by it; "slot" the operator's own QSO or beacon in the time slots
+# the mode gives everybody (FT8, JS8, WSPR: many share the frequency).
+STARTS = {
+    ("app/ardop_tx.c", "ardop_tx_poll"): ("ask", r"if \(hold\(now_ms\)\)\s*return;"),
+    ("apps/xara/xara_tx.c", "send"): ("ask", None),     # its callers, each after hold(): above
+    ("app/hotspot.c", "ask"): ("ask", None),            # hs_air_begin()'s: chan_asked()
+    ("app/dv_send.c", "ask"): ("ask", None),            # the reply's: chan_asked(); memory and picture: the operator's
+    ("app/aprs_digi.c", "aprs_digi_vfp"): ("ask", r"!radio\.channel_busy &&"),
+    ("app/aprs_tx.c", "timer_send"): ("ask", r"radio\.channel_busy\)\s*return"),
+    ("app/pkt_link.c", "pkt_link_poll"): ("ask", r"busy = pkt_dcd\(radio\.channel_busy,"),
+    ("app/ft8_tx.c", "ft8_tx_poll"): ("slot", None),
+    ("app/js8_tx.c", "js8_tx_poll"): ("slot", None),
+    ("app/wspr_tx.c", "wspr_tx_poll"): ("slot", None),
+    ("apps/weak/jt9_tx.c", "jt9_tx_poll"): ("slot", None),
+    ("app/aprs_tx.c", "aprs_tx_beacon"): ("hand", None),
+    ("app/feld_tx.c", "feld_tx_send"): ("hand", None),
+    ("app/sstv_tx.c", "sstv_tx_send"): ("hand", None),
+    ("app/dtmf_tx.c", "dtmf_tx_send"): ("hand", None),
+    ("app/vmem_send.c", "vmem_send_poll"): ("hand", None),
+    ("app/hell_tx.c", "hell_tx_send"): ("hand", None),
+    ("app/usb_tx.c", "begin"): ("hand", None),
+    ("app/rtty_tx.c", "rtty_tx_send"): ("hand", None),
+    ("app/olivia_tx.c", "olivia_tx_send"): ("hand", None),
+    ("app/psk_tx.c", "psk_tx_send"): ("hand", None),
+    ("app/tuner_run.c", "tuner_run_poll"): ("hand", None),
+    ("app/web_ptt.c", "web_ptt_poll"): ("hand", None),
+    ("app/sweep_tx.c", "sweep_poll"): ("hand", None),
+    ("drivers/cw_key.c", "cw_key_send"): ("hand", None),
+    ("drivers/cw_key.c", "cw_key_send_id"): ("hand", None),
+    ("remote/dsp_cmd.c", "cmd_tx"): ("hand", None),
+}
+
+
+def functions(s):
+    """(name, its text) of each function of @s, comments stripped"""
+    for m in re.finditer(r"^[A-Za-z_][\w \t*]*?\b(\w+)\([^;{}]*\)\s*\{", s, flags=re.M):
+        depth, i = 1, m.end()
+        while i < len(s) and depth:
+            depth += {"{": 1, "}": -1}.get(s[i], 0)
+            i += 1
+        yield m.group(1), s[m.end():i]
+
+
+def chan_asked(root, files):
+    """the radio's own transmissions ask whether the frequency is clear"""
+    start = r"\bgen_tx_start\(|\bradio_tx_ask(?:_at)?\(\s*(?!0\s*,)"
+    found = {}
+    for p, s in files.items():
+        r = p.relative_to(root).as_posix()
+        if "sim" in p.parts or not r.endswith(".c") or r in ("app/gen_tx.c", "drivers/radio.c"):
+            continue
+        n = 0
+        for name, text in functions(s):
+            for m in re.finditer(start, text):
+                n += 1
+                found.setdefault((r, name), []).append(text[:m.start()])
+        ok(n == len(re.findall(start, s)), "%s: a start of a transmission outside every function read here" % r)
+    ok(set(found) == set(STARTS), "every start of a transmission is known as the radio's own or the operator's (#308): "
+       "new %s, gone %s" % (sorted(set(found) - set(STARTS)), sorted(set(STARTS) - set(found))))
+    for (r, name), (who, pat) in STARTS.items():
+        for before in found.get((r, name), []):
+            ok(who != "ask" or pat is None or re.search(pat, before) is not None,
+               "%s %s(): the frequency listened to before it starts (#308)" % (r, name))
+    f = lambda r: files.get(root / r, "")
+    # ARDOP: the library is not even asked for a call before hold(); in a
+    # session, and with CALL ANYWAY, hold() lets go; nothing else does
+    at = f("app/ardop_tx.c")
+    h, pl = body(at, "hold"), body(at, "ardop_tx_poll")
+    ok(0 <= pl.find("chan_clear_step(&a.ear") < pl.find("if (hold(now_ms))") < pl.find("next_frame(now_ms)") < pl.find("gen_tx_start(")
+       and len(re.findall(r"\bnext_frame\(now_ms\)", pl)) == 1 and len(re.findall(r"\bclosing_id\(\)", pl)) == 1,
+       "ardop_tx_poll(): listened to, then hold(), then the library and the closing ID")
+    ok(len(re.findall(r"return 0;", h)) == 3 and re.search(r"if \(a\.linked\)\s*return 0;", h) is not None
+       and re.search(r"case CHAN_W_GO:\s*return 0;", h) is not None
+       and re.search(r"if \(!a\.close_req \|\| a\.wait\.anyway \|\| chan_listen_state\(&a\.ear, now_ms, CHAN_AGAIN_MS\) == CHAN_L_FREE\)\s*return 0;", h) is not None
+       and len(re.findall(r"\ba\.linked = 1;", at)) == 1 and re.search(r"if \(s > SBX_ARDOP_ST_CONREQ\)\s*a\.linked = 1;", h) is not None,
+       "ardop_tx.c hold(): a call goes only on a clear frequency, CALL ANYWAY, or once the far station has answered")
+    xh = body(f("apps/xara/xara_tx.c"), "hold")
+    ok(len(re.findall(r"return 0;", xh)) == 2 and re.search(r"if \(x\.linked\)\s*return 0;", xh) is not None
+       and re.search(r"case CHAN_W_GO:\s*return 0;", xh) is not None
+       and re.search(r"if \(sbx_xara_state\(\) == SBX_XARA_ST_CONNECTED\)\s*x\.linked = 1;", xh) is not None,
+       "xara_tx.c hold(): the same")
+    # CALL ANYWAY: the operator's touch, in the session CONNECT armed, from
+    # the pages' keys alone
+    for r, fn, kind in (("app/ardop_tx.c", "ardop_tx_anyway", "ARDOP"), ("apps/xara/xara_tx.c", "xara_tx_anyway", "XARA")):
+        b = body(f(r), fn)
+        ok(0 <= b.find("!gen_tx_armed(GEN_TX_%s)" % kind) < b.find("return TXG_LOCKED;") < b.find("gen_tx_arm(GEN_TX_%s)" % kind)
+           < b.find("if (why == TXG_OK)") < b.find("anyway_req = 1;") and len(re.findall(r"anyway_req = 1;", f(r))) == 1
+           and len(re.findall(r"\bchan_wait_anyway\(", f(r))) == 1,
+           "%s(): only while armed, and only by a touch" % fn)
+    for p, s in files.items():
+        r = p.relative_to(root).as_posix()
+        if "sim" in p.parts:
+            continue
+        for fn, may in ((r"ardop_call_anyway", ("app/ardop.c", "app/ardop.h", "app/ardop_ui.c", "apps/winlink/wl_link_ardop.c")),
+                        (r"xara_call_anyway", ("apps/xara/xara.c", "apps/xara/xara.h", "apps/xara/xara_app.c")),
+                        (r"wl_modem\s*\.\s*anyway", ("apps/winlink/wl_ui.c",)),
+                        (r"chan_wait_anyway", ("app/ardop_tx.c", "apps/xara/xara_tx.c", "drivers/chan_listen.c", "drivers/chan_listen.h"))):
+            ok(r in may or not re.search(r"\b%s\b" % fn, s), "%s calls over a station by itself (%s: a page's key only)" % (r, fn))
+    ok("ardop_call_anyway(" in body(f("app/ardop_ui.c"), "on_bw") and len(re.findall(r"\bardop_call_anyway\(", f("app/ardop_ui.c"))) == 1
+       and "xara_call_anyway(" in body(f("apps/xara/xara_app.c"), "on_key") and len(re.findall(r"\bxara_call_anyway\(", f("apps/xara/xara_app.c"))) == 1
+       and len(re.findall(r"(?<!static void )\bcall_anyway\(", f("apps/winlink/wl_ui.c"))) == 1 and "call_anyway();" in body(f("apps/winlink/wl_ui.c"), "on_key"),
+       "CALL ANYWAY from the pages' keys only")
+    # the hotspot: refused unless known to be clear, asked of the radio each time
+    hb, hc = body(f("app/hs_air.c"), "hs_air_begin"), f("app/hotspot.c")
+    ok(0 <= hb.find("if (rd->chan != CHAN_L_FREE)") < hb.find("return refuse(a, HSA_CHANNEL);") < hb.find("ops->ask(")
+       and re.search(r"r->chan = lent \? chan_listen_state\(&lent->ear, air_tick_ms, HS_CHAN_CLEAR_MS\) : CHAN_L_UNKNOWN;", body(hc, "radio_now")) is not None
+       and "chan_clear_step(&lent->ear, now, dv_call_active());" in body(hc, "rf_side"),
+       "hs_air_begin(): a network's call only on a clear channel (#308)")
+    ok(len(re.findall(r"(?<!static void )\bair_ask\(", hc)) == 2 and "air_ask(" in body(hc, "air_try") and "air_ask(" in body(hc, "air_wait"),
+       "hotspot.c: a network's call asked through air_try(), or once it has waited")
+    # D-STAR's auto reply
+    rp = body(f("app/dv_send.c"), "reply_poll")
+    ok(0 <= rp.find("chan_listen_state(&ds.ear, ds.now_ms, DV_REPLY_CLEAR_MS) != CHAN_L_FREE") < rp.find("ask(DVS_REPLY")
+       and len(re.findall(r"\bask\(DVS_REPLY", f("app/dv_send.c"))) == 1 and "chan_clear_step(&ds.ear" in body(f("app/dv_send.c"), "dv_send_poll"),
+       "dv_send.c: the auto reply only on a clear frequency (#308)")
+    # what is not known is never free
+    cl = body(strip_comments((root / "drivers/chan_listen.c").read_text(encoding="utf-8")), "chan_listen_state")
+    ok(len(re.findall(r"return CHAN_L_FREE;", cl)) == 1 and cl.rstrip().rstrip("}").rstrip().endswith("return CHAN_L_FREE;")
+       and re.search(r"CHAN_L_UNKNOWN, CHAN_L_BUSY, CHAN_L_FREE", (root / "drivers/chan_listen.h").read_text(encoding="utf-8")) is not None,
+       "chan_listen.c: free only at the end of every check, and not by default")
+    # not in tx_guard: a refusal there ends a session in the middle
+    ok(not re.search(r"chan_listen|chan_clear", (root / "drivers/tx_guard.c").read_text(encoding="utf-8")), "tx_guard.c: asks nothing of chan_listen")
 
 
 def stock_protections(root, files, radio, guard):

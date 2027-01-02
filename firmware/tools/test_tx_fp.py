@@ -238,10 +238,12 @@ ALLOWED = {
         "ardop_tx_poll": ("app/ardop.c", "ardop_task"),
         "ardop_tx_session": ("app/ardop.c", "ardop_task"),
         "ardop_tx_data_pending": ("app/ardop.c", "ardop_task"),
+        "ardop_tx_waiting": ("app/ardop.c", "ardop_task"),
     },
     # XARA.BIN's modem runs in its own task (apps/xara/xara.c xara_task, VFP)
     "apps/xara/xara_tx.c": {
         "xara_tx_poll": ("apps/xara/xara.c", "xara_task"),
+        "xara_tx_audio": ("apps/xara/xara.c", "xara_task"),
     },
     # SmartBeacon's movement decision (#13, f32) runs in aprs_rx.c's
     # aprs_task (VFP), which calls aprs_smart_vfp(); the gui task reads only
