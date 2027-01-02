@@ -44,8 +44,12 @@ enum {
     ARDOP_END_BANDWIDTH,                /* ConRejBW: it does not take our bandwidth */
     ARDOP_END_DISC,                     /* disconnected, by either side */
     ARDOP_END_TIMED_OUT,                /* nothing heard from it for 2 minutes */
+    ARDOP_END_CHANNEL,                  /* not called (or no more): the frequency never clear */
     ARDOP_END_TX,                       /* a frame refused or stopped (why), or STOP */
 };
+
+/* calling, but held: somebody may be on the frequency (ardop_tx.h) */
+enum { ARDOP_WAIT_NO, ARDOP_WAIT_LISTEN, ARDOP_WAIT_BUSY };
 
 struct ardop_status {
     int task;                           /* the task runs */
@@ -65,6 +69,9 @@ struct ardop_status {
     int id_state;                       /* the closing ID (ardop_tx.h ARDOP_ID_*) */
     int last_event;                     /* SBX_ARDOP_EV_* */
     int end;                            /* ARDOP_END_* */
+    int wait;                           /* ARDOP_WAIT_* */
+    int channel;                        /* CHAN_L_* (chan_listen.h): the frequency now, calling or not */
+    int may_anyway;                     /* ardop_call_anyway() may be offered */
     int speed;                          /* bits a second on the air of the data frames in use, 0 none yet */
     uint32_t rx_bytes;                  /* data received in this session */
     uint32_t lost;                      /* receive samples dropped (the task behind) */
@@ -87,6 +94,10 @@ void ardop_close(void);
  *   TXG_BUDGET       too few frames left in the hour to end a session in order
  *   TXG_NO_OPERATOR  no touch on the panel just now */
 int ardop_connect(const char *target, int bw_hz);
+/* the gui task, the operator's CALL ANYWAY (a touch) while the call is held
+ * (ardop_status.may_anyway): this CONNECT's calls go out, the frequency
+ * clear or not. TXG_OK, or a refusal as ardop_connect's */
+int ardop_call_anyway(void);
 /* the gui task: DISCONNECT, an orderly end (DISC, then the closing ID) */
 void ardop_disconnect(void);
 /* the gui task: STOP, at once: no more frames, no ID (the page asks the

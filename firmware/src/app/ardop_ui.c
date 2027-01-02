@@ -21,6 +21,7 @@
 #define INFO_W (DIG_UI_KEYS_X - 12)
 #define LINE_H 22
 #define LINES  8
+#define ANYWAY_MS 600                   /* the key has said ANYWAY this long: not a press meant for what it said before */
 
 /* as last left: saved in the settings (dig_cfg2.h; a target that is not a
  * plain call, A-Z 0-9 '-', is kept only while the radio is on), read when
@@ -59,6 +60,7 @@ static struct {
     lv_obj_t *kbd_panel, *kbd_ta;
     void (*exit)(void);
     int top, built, open, dirty;
+    uint32_t anyway_at;                 /* the key says ANYWAY since */
     struct ardop_status shown;
 } u;
 
@@ -120,9 +122,20 @@ static void on_call(lv_event_t *e)
     lv_obj_add_event_cb(kb, on_call_line, LV_EVENT_CANCEL, 0);
 }
 
+/* the bandwidth; while a call is held for a clear frequency ANYWAY: the
+ * operator's own decision to call now (ardop.c, a touch) */
 static void on_bw(lv_event_t *e)
 {
     (void)e;
+    if (u.shown.may_anyway) {
+        if (u.open && lv_tick_elaps(u.anyway_at) >= ANYWAY_MS) {
+            int why = ardop_call_anyway();
+
+            if (why != TXG_OK)
+                kit_note(why == TXG_LOCKED ? tr(STR_ARDOP_NOT_NOW) : gen_tx_why_tr(why));
+        }
+        return;
+    }
     bw = bw == 200 ? 500 : bw == 500 ? 1000 : bw == 1000 ? 2000 : 200;
     cfg_save();
     u.dirty = 1;
@@ -209,7 +222,8 @@ static const char *state_text(const struct ardop_status *s)
 {
     switch (s->state) {
     case ARDOP_CALLING:
-        return tr(STR_ARDOP_ST_CALLING);
+        return s->wait == ARDOP_WAIT_BUSY ? tr(STR_ARDOP_ST_IN_USE)
+               : s->wait == ARDOP_WAIT_LISTEN ? tr(STR_ARDOP_ST_LISTEN) : tr(STR_ARDOP_ST_CALLING);
     case ARDOP_CONNECTED:
         return tr(STR_ARDOP_ST_CONNECTED);
     case ARDOP_ENDING:
@@ -234,6 +248,8 @@ static const char *end_text(const struct ardop_status *s)
         return tr(STR_ARDOP_END_BUSY);
     case ARDOP_END_BANDWIDTH:
         return tr(STR_ARDOP_END_BANDWIDTH);
+    case ARDOP_END_CHANNEL:
+        return tr(STR_ARDOP_END_CHANNEL);
     case ARDOP_END_DISC:
         return tr(STR_ARDOP_END_DISC);
     case ARDOP_END_TIMED_OUT:
@@ -270,7 +286,7 @@ static void draw(const struct ardop_status *s)
                       : ardop_locked() ? tr(STR_ARDOP_LOCKED) : "");
     lv_obj_set_style_text_color(u.line[7], ui_c(UI_AMBER), 0);
     lv_snprintf(t, sizeof t, "%d", bw);
-    lv_label_set_text(u.bw_l, t);
+    lv_label_set_text(u.bw_l, s->may_anyway ? tr(STR_ARDOP_ANYWAY) : t);
     lv_label_set_text(u.conn_l, session ? tr(STR_ARDOP_DISCONNECT) : tr(STR_ARDOP_CONNECT));
 }
 
@@ -283,6 +299,8 @@ void ardop_ui_update(void)
     ardop_status(&s);
     if (u.dirty || memcmp(&s, &u.shown, sizeof s)) {
         u.dirty = 0;
+        if (s.may_anyway && !u.shown.may_anyway)
+            u.anyway_at = lv_tick_get();
         u.shown = s;
         draw(&s);
     }

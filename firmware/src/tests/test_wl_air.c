@@ -14,11 +14,16 @@
  *   mail is still in the outbox, and the ID goes out;
  * - a gateway that refuses the bandwidth, and nobody there at all: said in
  *   words; ten calls, no more;
- * - STOP on the page while calling: the calls stop, the ID goes out.
+ * - STOP on the page while calling: the calls stop, the ID goes out;
+ * - somebody talking on the frequency since before CONNECT (#308: the first
+ *   call went out over him): not one call, said in words after half a
+ *   minute; a steady carrier the same; he stops: then we call; the page's
+ *   CALL ANYWAY: then we call at once.
  *
  * Calls made up (N0CALL, K1ABC); the password is made up too. */
 #define WL_AIR
 #include "test_wl_run.c"
+#include <math.h>
 #include "ardop.h"
 #include "dig_cfg2.h"
 #include "shackbox_ardop.h"
@@ -169,6 +174,31 @@ static int gate_end(void)
     return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
+/* somebody else on the frequency, as loud as the gateway */
+enum { ALONE, TALKING, WHISTLING };
+static int other;
+
+static void other_on(int16_t *b)
+{
+    static double pitch, t;
+
+    for (int i = 0; i < AIR_BLK && other; i++) {
+        double a = 0, v;
+
+        t += 1.0 / 12000;
+        if (other == TALKING) {         /* syllables and a breath of 1.3 s in every 5 */
+            pitch += 2 * 3.14159265358979 * (130 + 25 * sin(4.4 * t)) / 12000;
+            for (int h = 3; h < 20; h++)
+                a += sin(h * pitch) / (1 + fabs(h - 6) * 0.5);
+            a *= fmod(t, 5) > 3.7 ? 0 : fmod(t, 0.27) < 0.18 ? 2500 : 200;
+        } else {
+            a = 9000 * sin(2 * 3.14159265358979 * 1430 * t);
+        }
+        v = b[i] + a;
+        b[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+    }
+}
+
 static int16_t heard[AIR_BLK];
 static int disc_sent;
 static int gate_deaf;                   /* nothing of ours reaches it */
@@ -184,6 +214,7 @@ static void tick(void)
         out[i] = (int16_t)((gate_deaf ? 0 : out[i] * 3 / 4) + noise());
     if (all(air_fd, out, sizeof out, 1) || all(air_fd, heard, sizeof heard, 0))
         CHECK(!"the gateway is there");
+    other_on(heard);
     wl_poll();
     wl_status(&s);
     if (s.want_disc && !disc_sent) {    /* as wl_ui_update() */
@@ -327,10 +358,106 @@ static void nobody(void)
     close_page();
 }
 
+/* CONNECT with somebody on the frequency; @quiet_at ms: he stops then;
+ * @anyway_at: CALL ANYWAY then. The frames of ours that went out while he
+ * was there, and how long until the first one in *@first (0 none) */
+static int over_him(int who, int quiet_at, int anyway_at, uint32_t *first)
+{
+    uint32_t t0;
+    int over = 0;
+
+    air_radio_init("N0CALL");
+    open_page();
+    CHECK_EQ(wl_modem.open(), 0);
+    wl_password_set(PASS);
+    gate_start(0);
+    gate_deaf = 1;
+    other = who;
+    for (int i = 0; i < 200; i++)       /* there when the page opened, and for 2 s: then CONNECT */
+        tick();
+    air_touch();
+    CHECK_EQ(wl_modem.connect("K1ABC-10"), 0);
+    disc_sent = 0;
+    CHECK_EQ(wl_ask_connect(WL_ROUTE_MODEM, "K1ABC-10"), 0);
+    t0 = host_rtos_ticks;
+    *first = 0;
+    while (now_st().job == WLJ_CONNECT && host_rtos_ticks - t0 < 120000u) {
+        uint32_t t = host_rtos_ticks - t0;
+        int was = a_now().frames_sent;
+
+        if (quiet_at && t >= (uint32_t)quiet_at)
+            other = ALONE;
+        if (anyway_at && t >= (uint32_t)anyway_at) {
+            anyway_at = 0;
+            air_touch();
+            CHECK(wl_modem.may_anyway && wl_modem.may_anyway());
+            if (wl_modem.anyway)
+                wl_modem.anyway();
+        }
+        tick();
+        if (a_now().frames_sent > was) {
+            *first = *first ? *first : t;
+            over += other != ALONE;
+        }
+        if (*first && t > *first + 6000 && (quiet_at || a_now().frames_sent >= 2))
+            break;                      /* seen: enough of it */
+    }
+    printf("wl_air: with him there: [%s], %d frames over him, the first after %u ms\n", now_st().line, over, (unsigned)*first);
+    other = ALONE;
+    if (now_st().job == WLJ_CONNECT) {
+        wl_ask_stop();
+        wl_modem.disconnect();
+    }
+    for (int i = 0; i < 3000 && (a_now().state != ARDOP_IDLE || now_st().job == WLJ_CONNECT); i++)
+        tick();
+    CHECK_EQ(a_now().state, ARDOP_IDLE);
+    CHECK(!air_keyed());
+    CHECK(!air_session_limit());
+    gate_deaf = 0;
+    gate_end();
+    return over;
+}
+
+static void him_closed(void)
+{
+    wl_modem.close();
+    for (int i = 0; i < 20 && ardop_busy(); i++)
+        air_radio_tick(heard, heard);
+    CHECK(!ardop_busy());
+    close_page();
+}
+
+static void somebody(void)
+{
+    uint32_t first;
+
+    /* he talks on: never called, and said why */
+    CHECK_EQ(over_him(TALKING, 0, 0, &first), 0);
+    CHECK_EQ(first, 0);
+    CHECK_STR(now_st().line, "ARDOP: not called, the frequency is in use");
+    CHECK_EQ(a_now().frames_sent, 0);
+    CHECK_EQ(a_now().id_state, 0);      /* nothing went out: nothing to identify */
+    him_closed();
+    /* a carrier that never moves, there since before the page opened */
+    CHECK_EQ(over_him(WHISTLING, 0, 0, &first), 0);
+    CHECK_EQ(a_now().frames_sent, 0);
+    him_closed();
+    /* he stops after 8 s: called, once it was quiet long enough */
+    CHECK_EQ(over_him(TALKING, 8000, 0, &first), 0);
+    CHECK(first >= 9000 && first <= 11500);
+    him_closed();
+    /* CALL ANYWAY, its repeats too */
+    CHECK(over_him(TALKING, 0, 5000, &first) >= 2);
+    CHECK(first >= 5000 && first <= 5100);
+    him_closed();
+    wl_password_forget();
+}
+
 int main(void)
 {
     signal(SIGPIPE, SIG_IGN);
     air();
     nobody();
+    somebody();
     return check_done("test_wl_air");
 }

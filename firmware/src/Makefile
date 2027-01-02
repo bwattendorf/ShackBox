@@ -1088,7 +1088,7 @@ export TEST_SRC_wlgw_run := -Iwifi apps/winlink/wl_cfg.c apps/winlink/wl_http.c 
 # files whole with the library's PC build, a gateway in a second process (nothing
 # stands in for the library: without its PC build the test is left out)
 TESTS += $(if $(wildcard $(SBX_MODES_HOST_LIB)),wl_air)
-export TEST_SRC_wl_air := -Iwifi -Iui -Itests tests/host/wl_air_radio.c apps/winlink/wl_link_ardop.c apps/winlink/wl_msg.c app/sstv_pic.c drivers/tx_guard.c \
+export TEST_SRC_wl_air := drivers/chan_listen.c drivers/chan_tone.c app/chan_clear.c drivers/passband.c drivers/fm_sql.c -Iwifi -Iui -Itests tests/host/wl_air_radio.c apps/winlink/wl_link_ardop.c apps/winlink/wl_msg.c app/sstv_pic.c drivers/tx_guard.c \
     $(SBX_MODES_HOST_LIB) -lpthread -ldl
 export TEST_SRC_wl_run := -Iwifi apps/winlink/wl_msg.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
 # (not FreeDV's: it needs codec2, fetched for the ARM build only)
@@ -2095,7 +2095,7 @@ export TEST_SRC_dv_send_open := $(addprefix -U,$(TX_SWITCHES)) app/dv_send.c app
 # test_ardop_tx: ARDOP's frames on the AUDIO carrier, the library's session
 # stood in for
 TESTS += ardop_tx
-export TEST_SRC_ardop_tx := drivers/tx_guard.c
+export TEST_SRC_ardop_tx := drivers/chan_listen.c drivers/chan_tone.c app/chan_clear.c drivers/passband.c drivers/fm_sql.c drivers/tx_guard.c
 # test_ardop_id: ARDOP's CW station ID (97.119) read back from its audio
 TESTS += ardop_id
 # test_ardop: ARDOP's session task (app/ardop.c), the library stood in for
@@ -2126,4 +2126,4 @@ export TEST_SRC_aprs_map_card := -DAPRS_MAP_FIXTURE="$(abspath ../../tools/mapba
 TESTS += aprs_scr
 export TEST_SRC_aprs_scr := $(SBX_MODES_HOST_LIB) -lpthread -ldl
 export TEST_SRC_aprs_map := -DAPRS_MAP_FIXTURE="$(abspath ../../tools/mapbake/tests/ocean-tiles.o7m)" $(SBX_MODES_HOST_LIB) -lpthread -ldl
-export TEST_SRC_ardop := drivers/tx_guard.c app/sstv_pic.c
+export TEST_SRC_ardop := drivers/chan_listen.c drivers/chan_tone.c app/chan_clear.c drivers/passband.c drivers/fm_sql.c drivers/tx_guard.c app/sstv_pic.c

@@ -31,6 +31,17 @@
  * operator's STOP, Transmit OFF, or a frame refused or cut: no ID by
  * itself (it might be why); the page asks the operator to identify.
  *
+ * Listening first (#308; chan_listen.h says how it judges, and what it
+ * can not hear): the library's own check knows ARDOP frames only, and
+ * nothing at all at the first call, its demodulator just set up. So each
+ * call (ConReq) waits here for a clear frequency: CHAN_FIRST_MS of it
+ * before the first, CHAN_AGAIN_MS before a repeat. After CHAN_GIVE_UP_MS of
+ * waiting in all ardop_tx_no_channel() says so and ardop.c ends the
+ * session; the operator's CALL ANYWAY (a touch) lets this CONNECT's calls
+ * out. Once the far station has answered nothing waits: ARQ. The closing
+ * ID of calls nobody answered waits too, ARDOP_TX_ID_WAIT_MS at most, and
+ * is then left to the operator's hand.
+ *
  * Who calls what: ARDOP's task (ardop.c) arms (on the gui task's CONNECT),
  * polls every 10 ms and is the only caller of the library; it puts each
  * frame's audio (the ID first) in a ring ahead of gen_tx, and gen_tx's
@@ -51,6 +62,7 @@
 #define ARDOP_TX_FIT_MS  (ARDOP_TX_ASK_S * 1000 - ARDOP_TX_LEAD_MS - ARDOP_TX_TAIL_MS - 500)
 /* the longest ID a session takes: room left beside a ConReq or a short frame */
 #define ARDOP_ID_MAX_MS  (ARDOP_TX_FIT_MS - 1500)
+#define ARDOP_TX_ID_WAIT_MS 10000u      /* the closing ID of unanswered calls waits this long for a clear frequency */
 #define ARDOP_TX_RING    6144          /* samples ahead of gen_tx, 0.5 s at 12 kHz (ardop.c fills it every 10 ms) */
 #define ARDOP_ID_EVERY_MS (8u * 60000u) /* the ID again after 8 min (97.119: 10 at most) */
 #define ARDOP_ID_LATE_MS  (9u * 60000u + 30000u)        /* none fitted by 9.5 min: end the session */
@@ -67,6 +79,9 @@ int ardop_tx_session(const char *call, uint32_t now_ms);
 int ardop_tx_arm(void);
 /* ARDOP's task every 10 ms; @now_ms the clock the session runs on */
 void ardop_tx_poll(uint32_t now_ms);
+/* ARDOP's task: the receive sound, 12 kHz, while nothing of ours is on the
+ * air; @bw the bandwidth we call with */
+void ardop_tx_hear(const int16_t *s, int n, int bw, uint32_t now_ms);
 /* ARDOP's task: the session ended in order (disconnected, timed out,
  * refused): the frame the library still has (the END that answers the
  * far station's DISC), then the closing ID, one transmission, then
@@ -78,6 +93,16 @@ void ardop_tx_stop(void);
 /* the radio task (gen_tx's poll): the ring's samples (gen_tx_mode.audio) */
 int ardop_tx_audio(int16_t *out, int n);
 
+/* ARDOP's task: what the listening says now, calling or not: CHAN_L_* */
+int ardop_tx_channel(uint32_t now_ms);
+/* ARDOP's task: the call held, CHAN_W_LISTEN or CHAN_W_BUSY; CHAN_W_GO not */
+int ardop_tx_waiting(void);
+int ardop_tx_may_anyway(void);          /* ARDOP's task: CALL ANYWAY may be offered */
+/* the gui task, the operator's CALL ANYWAY (a touch) in the session CONNECT
+ * armed: TXG_OK, or as ardop_tx_arm; never arms a stopped one */
+int ardop_tx_anyway(void);
+int ardop_tx_closing(void);             /* 1: the closing ID still to go (it may wait for a clear frequency) */
+int ardop_tx_no_channel(void);          /* 1: given up, the frequency never clear: end the session */
 int ardop_tx_on_air(void);              /* a frame or the ID asked for or on the air */
 int ardop_tx_why(void);                 /* the last refusal (TXG_*), TXG_OK none */
 int ardop_tx_locked(void);              /* its bench switch (or the console) still locks it */

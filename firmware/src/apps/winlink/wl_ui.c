@@ -27,6 +27,7 @@
 #define ROW_H   20
 #define SHOW    40                      /* rows of a box listed */
 #define KEYS    5
+#define ANYWAY_MS 600                   /* as ardop_ui.c's */
 
 enum { V_LIST, V_READ, V_NEW };
 enum { F_TO, F_SUBJ, F_BODY, F_PASS, F_GW };
@@ -82,6 +83,9 @@ static struct {
     uint32_t read_num, read_date;
     int read_box, read_catalog;
     int modem_mine, disc_sent;
+    int anyway;                         /* the PASS key says ANYWAY, since anyway_at */
+    uint32_t anyway_at;
+    const char *wait_text;              /* the modem holds its call: why, 0 it does not */
     int gw_mine, gw_pending, gw_asked;
     struct wl_status shown;
 } u;
@@ -302,6 +306,24 @@ static void connect(void)
         u.waiting = WLJ_CONNECT;
 }
 
+/* the modem holds its call, somebody may be on the frequency: ANYWAY is
+ * offered in the place of PASS (no password is typed in the middle of a call) */
+static int anyway_now(void)
+{
+    return u.shown.job == WLJ_CONNECT && u.modem_mine && wl_modem.may_anyway && wl_modem.may_anyway();
+}
+
+static void call_anyway(void)
+{
+    int why;
+
+    if (lv_tick_elaps(u.anyway_at) < ANYWAY_MS)
+        return;                         /* a press meant for what the key said before */
+    why = wl_modem.anyway();            /* the operator's touch: every lock of the modem's */
+    if (why)
+        kit_note(wl_modem.refused(why));
+}
+
 /* the five keys, by view */
 static void on_key(lv_event_t *e)
 {
@@ -326,6 +348,10 @@ static void on_key(lv_event_t *e)
                 open_kbd(F_GW, tr(STR_WL_GW_LINE), gw, WL_GW_MAX, 1);
             break;
         case 3:
+            if (u.anyway) {
+                call_anyway();
+                break;
+            }
             open_kbd(F_PASS, tr(STR_WL_PASS_LINE), "", WL_PASS_MAX, 1);
             break;
         case 4:
@@ -492,7 +518,7 @@ static void keys_draw(void)
 
         if (u.view == V_LIST)
             t = i == 0 ? box_name(u.box) : i == 4 ? (u.shown.job == WLJ_CONNECT ? tr(STR_WL_STOP) : tr(STR_WL_CONNECT))
-                                                  : tr_id(list_keys[i]);
+                : i == 3 && u.anyway ? tr(STR_WL_ANYWAY) : tr_id(list_keys[i]);
         else if (u.view == V_NEW)
             t = tr_id(new_keys[i]);
         else if (i == 0)
@@ -536,7 +562,9 @@ static void lines_draw(const struct wl_status *s)
         lv_label_set_text(u.line[1], t);
         return;
     }
-    if (s->session != WLX_IDLE || s->job == WLJ_CONNECT)
+    if (u.wait_text && s->job == WLJ_CONNECT)
+        lv_snprintf(t, sizeof t, "%s", u.wait_text);
+    else if (s->session != WLX_IDLE || s->job == WLJ_CONNECT)
         lv_snprintf(t, sizeof t, s->speed ? "%s: %s, %d bit/s" : "%s: %s", session_text(s), s->line, s->speed);
     else
         lv_snprintf(t, sizeof t, tr(STR_WL_COUNTS), s->n[WL_IN], s->n[WL_OUT], s->n[WL_SENT]);
@@ -587,6 +615,18 @@ void wl_ui_update(void)
     if (s.want_disc && u.modem_mine && !u.disc_sent) {
         u.disc_sent = 1;
         wl_modem.disconnect();
+    }
+    /* the modem's call held for a clear frequency */
+    {
+        const char *w = s.job == WLJ_CONNECT && u.modem_mine && wl_modem.waiting ? wl_modem.waiting() : 0;
+        int any = anyway_now();
+
+        if (any && !u.anyway)
+            u.anyway_at = lv_tick_get();
+        if (any != u.anyway || w != u.wait_text)
+            u.dirty = 1;
+        u.anyway = any;
+        u.wait_text = w;
     }
     /* the gateway list from the message read */
     if (u.gw_mine && u.gw_pending) {

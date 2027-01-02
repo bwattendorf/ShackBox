@@ -5,6 +5,7 @@
 #include "ardop_id.h"
 #include "ardop_tx.h"
 #include "bring.h"
+#include "chan_clear.h"
 #include "gen_tx.h"
 #include "heap_room.h"
 #include "kit_radio.h"
@@ -218,6 +219,7 @@ static void receive(uint32_t now)
         blk[t.n++] = y;
         if (t.n == BLK) {
             sbx_ardop_rx_push(blk, BLK, now);
+            ardop_tx_hear(blk, BLK, t.bw, now);
             t.n = 0;
         }
     }
@@ -244,6 +246,8 @@ static int end_of(int ev)
     case SBX_ARDOP_EV_TIMED_OUT:
         return ARDOP_END_TIMED_OUT;
     }
+    if (ardop_tx_no_channel())
+        return ARDOP_END_CHANNEL;
     return ardop_tx_why() != TXG_OK || t.aborted ? ARDOP_END_TX : ARDOP_END_DISC;
 }
 
@@ -434,6 +438,10 @@ static void status(void)
     s.why = ardop_tx_why() != TXG_OK ? ardop_tx_why() : s.why;
     s.id_state = ardop_tx_id_state();
     s.end = t.end;
+    s.wait = !t.inited ? ARDOP_WAIT_NO : ardop_tx_waiting() == CHAN_W_BUSY ? ARDOP_WAIT_BUSY
+             : ardop_tx_waiting() == CHAN_W_LISTEN ? ARDOP_WAIT_LISTEN : ARDOP_WAIT_NO;
+    s.channel = t.inited ? ardop_tx_channel(now_ms()) : CHAN_L_UNKNOWN;
+    s.may_anyway = s.wait != ARDOP_WAIT_NO && ardop_tx_may_anyway();
     s.state = t.closing ? ARDOP_ENDING
               : ls == SBX_ARDOP_ST_CONREQ || ls == SBX_ARDOP_ST_ISS_CONACK ? ARDOP_CALLING
               : ls == SBX_ARDOP_ST_DISCONNECTING ? ARDOP_ENDING
@@ -457,7 +465,7 @@ static int closed(uint32_t now)
         t.close_at = now;
         if (session_on(ls))
             sbx_ardop_disconnect(now);
-        else if (gen_tx_armed(GEN_TX_ARDOP) && !ardop_tx_on_air())
+        else if (gen_tx_armed(GEN_TX_ARDOP) && !ardop_tx_on_air() && !ardop_tx_closing())
             ardop_tx_stop();            /* armed, nothing to say: let go (a closing ID goes on) */
     }
     if (!session_on(ls) && !ardop_tx_on_air() && !gen_tx_armed(GEN_TX_ARDOP))
@@ -513,6 +521,8 @@ static int ardop_step(void)
     }
     if (t.inited || ardop_tx_on_air())
         ardop_tx_poll(now);
+    if (t.inited && ardop_tx_no_channel() && sbx_ardop_state() == SBX_ARDOP_ST_CONREQ)
+        sbx_ardop_disconnect(now);      /* never clear: the call dropped, its event says so */
     status();
     return !run && closed(now);
 }
@@ -657,6 +667,14 @@ void ardop_disconnect(void)
     ask(REQ_DISC, 0, 0);
 }
 
+int ardop_call_anyway(void)
+{
+    struct ardop_status s;
+
+    ardop_status(&s);
+    return s.may_anyway ? ardop_tx_anyway() : TXG_LOCKED;
+}
+
 void ardop_abort(void)
 {
     ardop_tx_stop();                    /* at once, from here too: disarmed */
@@ -693,6 +711,8 @@ int ardop_cmd(int argc, char **argv)
     say("  heard %d frames (last quality %d, SNR %d dB); sent %d; %s; 240/h session limit %s; last refusal: %s\n",
         s.frames_heard, s.quality, s.snr_db, s.frames_sent, s.on_air ? "ON THE AIR" : "receiving",
         s.in_session ? "on" : "off", s.why == TXG_OK ? "none" : gen_tx_why_text(s.why));
+    say("  the frequency: %s%s\n", s.channel == CHAN_L_FREE ? "clear" : s.channel == CHAN_L_BUSY ? "in use" : "not known yet",
+        s.wait != ARDOP_WAIT_NO ? "; the call waits" : "");
     say("  closing ID %s; data in %lu bytes; %lu samples lost; %lu bytes of stack never used; %s\n",
         s.id_state == ARDOP_ID_SENT ? "sent" : s.id_state == ARDOP_ID_NOT_SENT ? "NOT sent: identify by hand"
         : s.id_state == ARDOP_ID_SENDING ? "sending" : "-",

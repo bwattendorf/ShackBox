@@ -40,6 +40,11 @@ struct wl_link {
     void (*disconnect)(void);           /* ended in order: the far station told, the ID sent */
     void (*setup)(char *out, int size); /* what it is set to, short ("500 Hz") */
 
+    /* ---- the GUI task, a modem that listens before it calls (else 0) */
+    const char *(*waiting)(void);       /* it holds its call, listening: what to show, in the page's language; 0 it does not */
+    int (*may_anyway)(void);            /* 1: CALL ANYWAY may be offered: held, and it was not pressed yet */
+    int (*anyway)(void);                /* CALL ANYWAY, the operator's touch: this call goes, clear or not. 0, else as connect() */
+
     /* ---- the remote task */
     int (*attach)(void);                /* the byte stream taken: 0, -1 no room */
     void (*detach)(void);               /* and given back (what is unsent goes with it) */

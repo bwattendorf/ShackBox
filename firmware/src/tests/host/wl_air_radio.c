@@ -60,6 +60,7 @@ int radio_tx_audio_feed(const int16_t *s, int n)
 int play_ahead_ms(void) { return fifo_n / 48; }
 
 #include "tx_at_dial.h"
+#include "chan_air.h"
 #include "../../app/gen_tx.c"
 #include "../../app/ardop_id.c"
 #include "../../app/ardop_tx.c"
@@ -85,6 +86,16 @@ void air_touch(void) { tx_guard_operator(); }
 int air_keyed(void) { return radio_tx.on; }
 int air_longest_ms(void) { return longest; }
 int air_session_limit(void) { return tx_guard_ardop_in_session(); }
+
+/* what the S-meter reads of it: its power over 10 ms (src/dsp/status.c) */
+static void meter(const int16_t *in)
+{
+    double p = 1;
+
+    for (int i = 0; i < AIR_BLK; i++)
+        p += (double)in[i] * in[i] / AIR_BLK;
+    chan_air_ms(10, (int)(575 + 51.84 * log10(p / 32768 / 32768)));
+}
 
 /* 12 kHz to the 16 kHz of the receive feed: 4 samples from 3, each from
  * the 16 around it (a windowed sinc) */
@@ -119,6 +130,7 @@ static void hear(const int16_t *in)
 void air_radio_tick(const int16_t in[AIR_BLK], int16_t out[AIR_BLK])
 {
     hear(in);
+    meter(in);
     tx_guard_clock(10);
     host_tasks_run(1);                  /* ARDOP's task: its vTaskDelay moves the clock 10 ms */
     gen_tx_poll();

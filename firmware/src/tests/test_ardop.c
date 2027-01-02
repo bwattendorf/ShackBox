@@ -13,7 +13,8 @@
  * station that never answers the DISC (aborted at ARDOP_CLOSE_MS); the
  * ID late: the session ended; the hour's frames nearly used: ended in
  * order too; how a session ended (no answer, busy, the bandwidth
- * refused, by the gateway) kept for the page. */
+ * refused, by the gateway) kept for the page; somebody on the frequency:
+ * the call held, given up, or sent by CALL ANYWAY (#308). */
 #include "rtos.h"
 #include <stdio.h>
 #include "lib.h"
@@ -224,6 +225,8 @@ void sbx_ardop_tx_done(uint32_t now_ms)
 }
 
 #include "tx_at_dial.h"
+#include "chan_air.h"
+static int air_level = 150;             /* the S-meter's field: noise */
 #include "../app/gen_tx.c"
 #include "../app/ardop_id.c"
 #include "../app/ardop_tx.c"
@@ -235,6 +238,7 @@ void sbx_ardop_tx_done(uint32_t now_ms)
 static void tick(void)
 {
     tx_guard_clock(10);
+    chan_air_ms(10, air_level + (int)(host_rtos_ticks / 10 % 5));
     host_tasks_run(1);                  /* the task: its vTaskDelay moves the clock 10 ms */
     gen_tx_poll();
     if (radio_want_tx > 0 && !radio_tx.on) {
@@ -410,6 +414,17 @@ static void until_quiet(void)
         tick();
 }
 
+/* the call asked for once it has listened (ardop_tx.h), and out */
+static void called(void)
+{
+    int asks0 = asks;
+
+    for (int i = 0; i < 400 && asks == asks0; i++)
+        tick();
+    CHECK_EQ(asks, asks0 + 1);
+    until_quiet();
+}
+
 static void session(void)
 {
     int asks0, dones0;
@@ -431,7 +446,12 @@ static void session(void)
     CHECK_EQ(lib_bw, 1000);
     CHECK_EQ(lib_listen, 0);
     CHECK_EQ(s_now().state, ARDOP_CALLING);
+    CHECK_EQ(asks, 0);                  /* listening first: the page just opened */
+    CHECK_EQ(s_now().wait, ARDOP_WAIT_LISTEN);
+    for (int i = 0; i < 400 && !asks; i++)
+        tick();
     CHECK_EQ(asks, 1);                  /* the ConReq, keyed */
+    CHECK_EQ(s_now().wait, ARDOP_WAIT_NO);
     /* a second CONNECT while calling: refused */
     tx_guard_operator();
     CHECK_EQ(ardop_connect("W1AW", 500), TXG_LOCKED);
@@ -478,8 +498,7 @@ static void session(void)
     /* STOP in a session: no ID */
     tx_guard_operator();
     CHECK_EQ(ardop_connect("K1ABC", 500), TXG_OK);
-    run_ticks(5);
-    until_quiet();
+    called();
     far_answers();
     run_ticks(2);
     asks0 = asks;
@@ -500,8 +519,7 @@ static void call_out(void)
 {
     tx_guard_operator();
     CHECK_EQ(ardop_connect("K1ABC", 500), TXG_OK);
-    run_ticks(3);
-    until_quiet();
+    called();
     CHECK_EQ(s_now().state, ARDOP_CALLING);
     CHECK_EQ(s_now().end, ARDOP_END_NONE);
 }
@@ -581,8 +599,7 @@ static void page_closed(void)
     gen_tx_unlock(GEN_TX_ARDOP, 1, 1);
     tx_guard_operator();
     CHECK_EQ(ardop_connect("K1ABC", 500), TXG_OK);
-    run_ticks(3);
-    until_quiet();
+    called();
     far_answers();
     run_ticks(2);
     asks0 = asks;
@@ -605,8 +622,7 @@ static void page_closed(void)
     gen_tx_unlock(GEN_TX_ARDOP, 1, 1);
     tx_guard_operator();
     CHECK_EQ(ardop_connect("K1ABC", 500), TXG_OK);
-    run_ticks(3);
-    until_quiet();
+    called();
     far_answers();
     run_ticks(2);
     lib_dones = -1000000;               /* tx_done no longer ends the DISC: see below */
@@ -672,7 +688,7 @@ static void data(void)
     CHECK_EQ(ardop_connect("K1ABC", 500), TXG_OK);
     run_ticks(3);
     CHECK_EQ(ardop_data_link(0), ARDOP_LINK_WAIT);      /* calling */
-    until_quiet();
+    called();
     far_answers();
     run_ticks(2);
     CHECK_EQ(ardop_data_link(&idle), ARDOP_LINK_UP);
@@ -760,6 +776,73 @@ static void data(void)
     CHECK_EQ(host_heap_full, 0);
 }
 
+/* somebody on the frequency (#308): the call held, said on the page, given
+ * up in words; STOP, DISC and the page closed while it waits */
+static void in_use(void)
+{
+    int asks0, t;
+
+    fresh("N0CALL");
+    CHECK_EQ(ardop_open(), 0);
+    run_ticks(200);
+    gen_tx_unlock(GEN_TX_ARDOP, 1, 1);
+    for (int k = 0; k < 5; k++) {
+        air_level = 400;
+        run_ticks(50);
+        asks0 = asks;
+        tx_guard_operator();
+        CHECK_EQ(ardop_connect("K1ABC", 500), TXG_OK);
+        run_ticks(300);
+        CHECK_EQ(s_now().state, ARDOP_CALLING);
+        CHECK_EQ(s_now().wait, ARDOP_WAIT_BUSY);
+        CHECK(s_now().may_anyway);
+        switch (k) {
+        case 0:
+            for (t = 300; t < 6000 && s_now().state != ARDOP_IDLE; t++)
+                tick();
+            CHECK(t * 10 >= 29000 && t * 10 <= 31000);
+            CHECK_EQ(s_now().end, ARDOP_END_CHANNEL);
+            CHECK_EQ(s_now().why, TXG_OK);
+            break;
+        case 1:
+            ardop_abort();
+            run_ticks(5);
+            CHECK_EQ(ardop_call_anyway(), TXG_LOCKED);
+            break;
+        case 2:
+            ardop_disconnect();
+            run_ticks(5);
+            CHECK_EQ(s_now().end, ARDOP_END_DISC);
+            break;
+        case 3:
+            tx_guard_operator();
+            CHECK_EQ(ardop_call_anyway(), TXG_OK);
+            run_ticks(3);
+            CHECK_EQ(asks, asks0 + 1);
+            CHECK_EQ(s_now().wait, ARDOP_WAIT_NO);
+            until_quiet();
+            ardop_abort();
+            run_ticks(5);
+            asks0 = asks;
+            break;
+        case 4:
+            ardop_close();
+            run_ticks(5);
+            CHECK_EQ(task, 0);
+            break;
+        }
+        CHECK(!gen_tx_armed(GEN_TX_ARDOP));
+        CHECK(!tx_guard_ardop_in_session());
+        if (k < 4) {
+            CHECK_EQ(s_now().state, ARDOP_IDLE);
+            CHECK_EQ(s_now().id_state, k == 3 ? ARDOP_ID_NOT_SENT : ARDOP_ID_NONE);
+        }
+        air_level = 150;
+        run_ticks(600);
+        CHECK_EQ(asks, asks0);          /* not when he has gone either */
+    }
+}
+
 int main(void)
 {
     open_close();
@@ -767,6 +850,7 @@ int main(void)
     session();
     ends();
     page_closed();
+    in_use();
     data();
     return check_done("test_ardop");
 }

@@ -13,7 +13,11 @@
  * The station ID (ardop_id.h, 97.119): in front of the session's first
  * frame, again after 8 minutes, on the last frame tx_guard allows, alone
  * at the orderly end; not after STOP or a refusal; late when no frame
- * leaves room. What a real gateway does: it ends the session itself (the
+ * leaves room. Listening first (#308: the first call went out over whoever
+ * was there): a call waits for a clear frequency, the library not asked
+ * meanwhile, given up after 30 s; STOP, a PTT and CALL ANYWAY while it
+ * waits; answers in a session never wait; the closing ID of unanswered
+ * calls does. What a real gateway does: it ends the session itself (the
  * END it waits for goes out before the closing ID); it answers at once
  * (the next frame waits out tx_guard's second instead of being refused);
  * a session near its hour's end is ended in order, the DISC and the ID
@@ -137,7 +141,15 @@ int sbx_ardop_rx_frames(void)
     return frames_heard;
 }
 
+static int lib_st = SBX_ARDOP_ST_ISS;   /* in a session: the far station answered */
+int sbx_ardop_state(void)
+{
+    return lib_st;
+}
+
 #include "tx_at_dial.h"
+#include "chan_air.h"
+static int air_level = 150;             /* the S-meter's field: noise */
 #include "../app/gen_tx.c"
 #include "../app/ardop_id.c"
 #include "../app/ardop_tx.c"
@@ -172,6 +184,8 @@ static void reset(void)
     frame_n = 12000;
     frame_left = frames_heard = dones = aborts = polls_lib = 0;
     host_rtos_ticks = 0;
+    lib_st = SBX_ARDOP_ST_ISS;
+    air_level = 150;
     tx_guard_init();
     tx_guard_set_enabled(1);
     tx_guard_operator();
@@ -188,6 +202,7 @@ static void tick(void)
 {
     host_rtos_ticks += 10;
     tx_guard_clock(10);                 /* tx_guard's clock: the time gone by */
+    chan_air_ms(10, air_level + (int)(host_rtos_ticks / 10 % 5));
     ardop_tx_poll(now());
     gen_tx_poll();
     if (radio_want_tx > 0 && !radio_tx.on) {
@@ -653,8 +668,179 @@ static void ring_gap(void)
     CHECK(a.put == a.total);
 }
 
+static void ticks_n(int n)
+{
+    while (n-- > 0)
+        tick();
+}
+
+/* a CONNECT, the library calling: its first call ready */
+static void calling(int level)
+{
+    reset();
+    armed_ok();
+    CHECK_EQ(tx_guard_ardop_session(1), TXG_OK);
+    lib_st = SBX_ARDOP_ST_CONREQ;
+    lib_ready = 1;
+    air_level = level;
+}
+
+static void listens(void)
+{
+    int t;
+
+    /* quiet: the call after it has listened */
+    calling(150);
+    for (t = 0; t < 2000 && !asks; t++)
+        tick();
+    CHECK(t * 10 >= CHAN_FIRST_MS && t * 10 <= CHAN_FIRST_MS + CHAN_SETTLE_SSB + 200);
+    while (ardop_tx_on_air())
+        tick();
+    /* its repeat: a short look, which fits in the library's 2 s */
+    lib_ready = 1;
+    for (t = 0; t < 2000 && asks < 2; t++)
+        tick();
+    CHECK(t * 10 >= CHAN_AGAIN_MS && t * 10 <= 1800);
+    while (ardop_tx_on_air())
+        tick();
+    /* he answers: our next frame at once, though he is heard */
+    lib_st = SBX_ARDOP_ST_ISS;
+    frames_heard++;
+    air_level = 500;
+    ticks_n(110);
+    lib_ready = 1;
+    tick();
+    CHECK_EQ(asks, 3);
+    while (ardop_tx_on_air())
+        tick();
+    /* and the closing ID of that session too */
+    lib_st = SBX_ARDOP_ST_DISC;
+    ticks_n(110);
+    ardop_tx_close();
+    tick();
+    CHECK_EQ(asks, 4);
+
+    /* somebody there: nothing asked, the library not either, then given up */
+    calling(150);
+    ticks_n(200);
+    air_level = 400;
+    for (t = 0; t < 6000 && !ardop_tx_no_channel(); t++) {
+        tick();
+        if (t == 300)
+            CHECK_EQ(ardop_tx_waiting(), CHAN_W_BUSY);
+    }
+    CHECK(t * 10 >= 27000 && t * 10 <= 30500);
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(polls_lib, 0);
+    air_level = 150;
+    ticks_n(600);
+    CHECK_EQ(asks, 0);                  /* for good */
+    CHECK_EQ(ardop_tx_waiting(), CHAN_W_GIVE_UP);
+    CHECK(!ardop_tx_may_anyway());
+
+    /* no reading: never clear */
+    calling(150);
+    chan_air_dead = 1;
+    for (t = 0; t < 6000 && !ardop_tx_no_channel(); t++)
+        tick();
+    CHECK(t < 6000);
+    CHECK_EQ(asks, 0);
+    chan_air_dead = 0;
+
+    /* STOP while it waits */
+    calling(150);
+    ticks_n(100);
+    air_level = 400;
+    ticks_n(300);
+    CHECK_EQ(aborts, 0);
+    ardop_tx_stop();
+    CHECK_EQ(ardop_tx_anyway(), TXG_LOCKED);    /* arms nothing anew */
+    ticks_n(3);
+    CHECK_EQ(aborts, 1);
+    CHECK(!gen_tx_armed(GEN_TX_ARDOP));
+    CHECK(!tx_guard_ardop_in_session());
+    air_level = 150;
+    ticks_n(600);
+    CHECK_EQ(asks, 0);
+
+    /* the operator's own PTT while it waits: his, and listened anew after */
+    calling(150);
+    ticks_n(200);
+    radio_tx.on = 1;
+    ticks_n(300);
+    CHECK_EQ(asks, 0);
+    radio_tx.on = 0;
+    for (t = 0; t < 2000 && !asks; t++)
+        tick();
+    CHECK(t * 10 >= CHAN_FIRST_MS);
+    CHECK_EQ(asks, 1);
+
+    /* CALL ANYWAY: a touch, Transmit ON; the repeat too; not the next CONNECT */
+    calling(150);
+    ticks_n(100);
+    air_level = 400;
+    ticks_n(200);
+    CHECK(ardop_tx_may_anyway());
+    tx_guard_clock(GEN_TX_PRESS_MS + 100);
+    CHECK_EQ(ardop_tx_anyway(), TXG_NO_OPERATOR);
+    tick();
+    CHECK_EQ(asks, 0);
+    tx_guard_operator();
+    tx_guard_set_enabled(0);
+    CHECK(ardop_tx_anyway() != TXG_OK);
+    tx_guard_set_enabled(1);
+    CHECK_EQ(asks, 0);
+    calling(150);
+    ticks_n(100);
+    air_level = 400;
+    ticks_n(200);
+    tx_guard_operator();
+    CHECK_EQ(ardop_tx_anyway(), TXG_OK);
+    CHECK(!ardop_tx_may_anyway());
+    tick();
+    CHECK_EQ(asks, 1);
+    while (ardop_tx_on_air())
+        tick();
+    ticks_n(110);
+    lib_ready = 1;
+    tick();
+    CHECK_EQ(asks, 2);
+    while (ardop_tx_on_air())
+        tick();
+    CHECK_EQ(ardop_tx_session(CALL, now()), 0);
+    ticks_n(110);
+    lib_ready = 1;
+    ticks_n(300);
+    CHECK_EQ(asks, 2);
+
+    /* nobody answered: the closing ID waits for a clear frequency, 10 s */
+    for (int k = 0; k < 2; k++) {
+        calling(150);
+        for (t = 0; t < 2000 && !asks; t++)
+            tick();
+        while (ardop_tx_on_air())
+            tick();
+        air_level = 400;
+        ticks_n(100);
+        lib_st = SBX_ARDOP_ST_DISC;
+        ardop_tx_close();
+        CHECK(ardop_tx_closing());
+        ticks_n(800);
+        CHECK_EQ(asks, 1);
+        CHECK(gen_tx_armed(GEN_TX_ARDOP));
+        if (k == 0)
+            air_level = 150;
+        ticks_n(900);
+        CHECK_EQ(asks, k ? 1 : 2);
+        CHECK_EQ(ardop_tx_id_state(), k ? ARDOP_ID_NOT_SENT : ARDOP_ID_SENT);
+        CHECK(!gen_tx_armed(GEN_TX_ARDOP));
+        CHECK(!tx_guard_ardop_in_session());
+    }
+}
+
 int main(void)
 {
+    listens();
     refusals();
     session();
     ended();

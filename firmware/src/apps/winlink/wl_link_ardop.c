@@ -43,6 +43,30 @@ static void setup(char *out, int size)
     format(out, size, "%d Hz", bandwidth());
 }
 
+static const char *waiting(void)
+{
+    struct ardop_status s;
+
+    ardop_status(&s);
+    return s.wait == ARDOP_WAIT_BUSY ? tr(STR_ARDOP_ST_IN_USE)
+           : s.wait == ARDOP_WAIT_LISTEN ? tr(STR_ARDOP_ST_LISTEN) : 0;
+}
+
+static int may_anyway(void)
+{
+    struct ardop_status s;
+
+    ardop_status(&s);
+    return s.may_anyway;
+}
+
+static int anyway(void)
+{
+    int why = ardop_call_anyway();      /* the operator's touch again */
+
+    return why == TXG_OK ? 0 : why;
+}
+
 static int speed(void)
 {
     struct ardop_status s;
@@ -77,6 +101,9 @@ static void why(char *out, int size)
     case ARDOP_END_TIMED_OUT:
         t = "nothing heard for 2 minutes";
         break;
+    case ARDOP_END_CHANNEL:
+        t = "not called, the frequency is in use";
+        break;
     case ARDOP_END_TX:
         t = "stopped";
         break;
@@ -92,6 +119,9 @@ const struct wl_link wl_modem = {
     .refused = refused,
     .disconnect = ardop_disconnect,
     .setup = setup,
+    .waiting = waiting,
+    .may_anyway = may_anyway,
+    .anyway = anyway,
     .attach = ardop_data_attach,
     .detach = ardop_data_detach,
     .read = ardop_data_read,

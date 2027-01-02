@@ -1,6 +1,7 @@
 /* ARDOP transmit: see ardop_tx.h */
 #include "ardop_id.h"
 #include "ardop_tx.h"
+#include "chan_clear.h"
 #include "gen_tx.h"
 #include "lib.h"
 #include "log.h"
@@ -39,6 +40,15 @@ static struct {
     volatile uint32_t got;              /* samples gen_tx took of total */
     volatile uint32_t total_v;          /* total, as the radio task reads it */
     int underruns;
+    /* listening before the calls (ardop_tx.h) */
+    uint8_t linked;                     /* the far station answered in this session: no more waiting */
+    uint8_t no_channel;                 /* the calls given up: never clear */
+    uint8_t id_held;                    /* the closing ID waits since id_held_at */
+    volatile uint8_t anyway_req;        /* the operator's CALL ANYWAY */
+    uint32_t id_held_at;
+    struct chan_wait wait;
+    struct chan_listen ear;
+    struct chan_tone tone;
 } a;
 
 static void start(void)
@@ -77,6 +87,8 @@ int ardop_tx_session(const char *call, uint32_t now_ms)
     a.id_state = ARDOP_ID_NONE;
     a.close_req = 0;
     a.frames_heard = sbx_ardop_rx_frames();
+    a.linked = a.no_channel = a.id_held = a.anyway_req = 0;
+    chan_wait_begin(&a.wait);           /* the ear goes on: what it heard before CONNECT counts */
     return 0;
 }
 
@@ -181,6 +193,99 @@ static int id_wanted(uint32_t now_ms)
     return hour + 1 >= tx_guard_per_hour(TXG_SRC_ARDOP);
 }
 
+/* ------------------------------------------------------------ listening first */
+
+void ardop_tx_hear(const int16_t *s, int n, int bw, uint32_t now_ms)
+{
+    chan_clear_sound(&a.ear, &a.tone, now_ms, s, n, bw);
+}
+
+/* 1: nothing of ours may go out yet, somebody may be on the frequency.
+ * Only until the far station has answered: in a session each answer is due
+ * within a second or two (ARQ), and the two of them have the frequency. The
+ * library is not asked while it holds, so none of its calls is used up */
+static int hold(uint32_t now_ms)
+{
+    int s = sbx_ardop_state();
+
+    if (a.anyway_req) {
+        a.anyway_req = 0;
+        chan_wait_anyway(&a.wait);
+    }
+    if (s > SBX_ARDOP_ST_CONREQ)
+        a.linked = 1;
+    if (a.linked)
+        return 0;
+    if (s == SBX_ARDOP_ST_CONREQ) {
+        if (a.no_channel)
+            return 1;                   /* ardop.c ends it */
+        switch (chan_wait_step(&a.wait, &a.ear, now_ms)) {
+        case CHAN_W_GO:
+            return 0;
+        case CHAN_W_GIVE_UP:
+            a.no_channel = 1;
+            LOGW("the frequency never clear: not called");
+        }
+        return 1;
+    }
+    /* the calls over without an answer: the closing ID */
+    if (!a.close_req || a.wait.anyway || chan_listen_state(&a.ear, now_ms, CHAN_AGAIN_MS) == CHAN_L_FREE)
+        return 0;
+    if (!a.id_held) {
+        a.id_held = 1;
+        a.id_held_at = now_ms;
+    }
+    if (now_ms - a.id_held_at >= ARDOP_TX_ID_WAIT_MS) {
+        LOGW("the closing ID not sent: the frequency in use");
+        a.close_req = 0;
+        a.id_state = ARDOP_ID_NOT_SENT;
+        gen_tx_disarm(GEN_TX_ARDOP);
+        tx_guard_ardop_session(0);
+    }
+    return 1;
+}
+
+int ardop_tx_channel(uint32_t now_ms)
+{
+    return chan_listen_state(&a.ear, now_ms, CHAN_FIRST_MS);
+}
+
+int ardop_tx_waiting(void)
+{
+    if (a.linked || a.sending || sbx_ardop_state() != SBX_ARDOP_ST_CONREQ || !a.wait.held)
+        return CHAN_W_GO;
+    return a.wait.now;
+}
+
+int ardop_tx_may_anyway(void)
+{
+    return ardop_tx_waiting() != CHAN_W_GO && !a.no_channel && !a.anyway_req && chan_wait_offer(&a.wait);
+}
+
+int ardop_tx_anyway(void)
+{
+    int why;
+
+    if (!gen_tx_armed(GEN_TX_ARDOP))
+        return TXG_LOCKED;              /* stopped meanwhile: this arms nothing anew */
+    if (!tx_guard_enabled())
+        return TXG_TX_OFF;
+    why = gen_tx_arm(GEN_TX_ARDOP);     /* Transmit ON, the lock, a touch just now */
+    if (why == TXG_OK)
+        a.anyway_req = 1;
+    return why;
+}
+
+int ardop_tx_closing(void)
+{
+    return a.close_req;
+}
+
+int ardop_tx_no_channel(void)
+{
+    return a.no_channel;
+}
+
 /* the session over for transmit: no more frames, the limit back to 60 */
 static void disarm(void)
 {
@@ -261,6 +366,7 @@ void ardop_tx_poll(uint32_t now_ms)
 {
     int n = sbx_ardop_rx_frames(), why;
 
+    chan_clear_step(&a.ear, now_ms, 0); /* all the time: CONNECT on a frequency long quiet goes at once */
     if (n != a.frames_heard) {          /* the far station heard: its tries start again */
         a.frames_heard = n;
         tx_guard_auto_reply(TXG_SRC_ARDOP);
@@ -283,6 +389,7 @@ void ardop_tx_poll(uint32_t now_ms)
         }
         if (gen_tx_result() == GEN_TX_DONE && gen_tx_armed(GEN_TX_ARDOP)) {
             sbx_ardop_tx_done(now_ms);  /* out and unkeyed: listening again */
+            chan_wait_sent(&a.wait, now_ms);
             if (a.with_id) {
                 a.id_ever = 1;
                 a.id_ms = now_ms;
@@ -303,6 +410,8 @@ void ardop_tx_poll(uint32_t now_ms)
         return;                         /* not armed, or the transmitter someone else's */
     if (a.frames && now_ms - a.key_ms < ARDOP_TX_GAP_MS)
         return;                         /* a quick far station: the frame waits, it is not refused */
+    if (hold(now_ms))
+        return;                         /* before anything is taken from the library or asked for */
     /* the session over: the library's last frame (END) first, then the ID */
     if (!next_frame(now_ms) && !(a.close_req && closing_id()))
         return;
