@@ -111,6 +111,7 @@ void mem_extra_capture(struct mem_ch *c)
     c->ext_keep = 0;                    /* re-stored: a fresh MEMEXT line */
     if (txfreq_split() && txfreq_split_hz() &&      /* SPLIT, where it would transmit from here */
         (tx_guard_band_of(txfreq_split_hz(), txfreq_split_hz()) == tx_guard_band_of(c->hz, c->hz) ||
+         tx_guard_same_band(c->hz, txfreq_split_hz()) ||
          txfreq_cross(c->hz, txfreq_split_hz()))) {
         c->dup = MEM_DUP_SPLIT;
         c->offset = txfreq_split_hz();

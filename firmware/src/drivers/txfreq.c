@@ -47,9 +47,7 @@ uint32_t txfreq_split_hz(void)
 /* @a and @b in one allocation of the region's plan */
 static int same_band(uint32_t a, uint32_t b)
 {
-    int i = tx_guard_band_of(a, a);
-
-    return i >= 0 && i == tx_guard_band_of(b, b);
+    return tx_guard_same_band(a, b);
 }
 
 void txfreq_set_xband(int how)

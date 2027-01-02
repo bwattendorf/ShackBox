@@ -1790,7 +1790,8 @@ TESTS += tx_cmd
 # transmitter when its PC build is there (as test_acars_rx), else a stand-in
 # test_psk_tx: PSK on the shared path's AUDIO carrier, with the library's
 # modulator when its PC build is there, else a stand-in
-export TEST_SRC_psk_tx := drivers/tx_guard.c \
+# psk_tx: 60 m open, as after its bench check, for the tone's limits there
+export TEST_SRC_psk_tx := -DTX_GUARD_60M_CHECKED=1 drivers/tx_guard.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DPSK_FAKE_LIB)
 # test_sstv_tx: SSTV send, with the library's encoder when its PC build is
 # there, else a stand-in
@@ -2018,6 +2019,11 @@ $(OUT)/obj/wifi/web_page.o $(OUT)/obj/wifi/bbs_page.o $(OUT)/obj/wifi/hamclock_p
 # test_tx_4m: 4 m transmit as after its bench check (drivers/tx_guard.c, #included; the release stays locked)
 TESTS += tx_4m
 export TEST_SRC_tx_4m := -DTX_GUARD_4M_CHECKED=1
+# test_tx_60m: 60 m in Canada's plan (#299) as after its bench check, and test_tx_60m_locked
+# as the release has it (drivers/tx_guard.c, #included)
+TESTS += tx_60m tx_60m_locked
+export TEST_SRC_tx_60m := -DTX_GUARD_60M_CHECKED=1 drivers/txfreq.c
+export TEST_SRC_tx_60m_locked := drivers/txfreq.c
 # test_tx_630: 630 m transmit, off unless the setting is on (drivers/tx_guard.c, #included)
 TESTS += tx_630
 # test_tx_seg: the US plan's segments by emission, 47 CFR 97.305(c) (#266; drivers/tx_guard.c,

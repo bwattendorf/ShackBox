@@ -69,6 +69,9 @@ int psk_tx_send(const char *text, int mode, int audio_hz, uint32_t hz, int radio
     why = gen_tx_check(&psk_mode, hz, radio_mode);  /* before arming: a press that cannot send */
     if (why != TXG_OK)                              /* leaves another mode armed (#109 A4) */
         return why;
+    if (tx_guard_plan_60m(hz) && (audio_hz < 300 || audio_hz > 2700))
+        return TXG_OUT_OF_BAND;         /* 60 m: one thin tone on the filter's slope goes out over the counted
+                                           170..2830 Hz (tx_guard.h), however weak */
     why = gen_tx_arm(GEN_TX_PSK);
     if (why != TXG_OK)
         return why;

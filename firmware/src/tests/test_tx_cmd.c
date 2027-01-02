@@ -82,6 +82,8 @@ const uint8_t *sublink_regs(void) { return regs; }
 int tx_guard_ask_s(int src, int sec) { return sec; }
 int tx_guard_bench4m(int on, int local) { return 0; }
 int tx_guard_bench4m_on(void) { return 0; }
+int tx_guard_bench60m(int pct, int local) { return 0; }
+int tx_guard_bench60m_on(void) { return 0; }
 int tx_guard_ceiling(void) { return 100; }
 int tx_guard_clear(void) { return 0; }
 int tx_guard_console_ok(const char *word, int local) { return 1; }

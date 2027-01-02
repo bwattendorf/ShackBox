@@ -430,6 +430,20 @@ static void tbw(void)
     CHECK(fabs(db(a / ref)) < 0.6);
     CHECK(db(opp / ref) < -60.0);
     CHECK(db(tone_at(RX_LSB, 3000.0, 0) / ref) < -60.0);   /* NAR: 3 kHz out */
+    /* 60 m in Canada's plan (tx_guard.c M60_SSB_LO, _HI): what goes out is
+     * 170..2830 Hz to its -26 dB points (RBR-4 section 4) with MID and NAR,
+     * not with WIDE, which tx_guard therefore refuses there */
+    for (int i = 0; i < 3; i++) {
+        static const int b[3] = { 0x19, 0x1C, 0x13 };
+        double lo26, hi26;
+
+        tx_tbw(0x22000000u | (unsigned)b[i]);
+        ref = tone_at(RX_USB, 1500.0, 0);
+        lo26 = db(tone_at(RX_USB, 170.0, 0) / ref);
+        hi26 = db(tone_at(RX_USB, 2830.0, 0) / ref);
+        printf("TBW %02X: %.1f dB at 170 Hz, %.1f dB at 2830 Hz\n", b[i], lo26, hi26);
+        CHECK_EQ(lo26 < -26.0 && hi26 < -26.0, i < 2);
+    }
     /* no TBW byte yet, or one without bit 4: MID, as before */
     tx_tbw(0x22000000);
     CHECK(fabs(db(tone_at(RX_USB, 300.0, 0) / ref)) <= 1.0);

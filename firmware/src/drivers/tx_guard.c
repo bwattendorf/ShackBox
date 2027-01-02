@@ -56,6 +56,9 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_SEG_IMAGE] = "pictures are not allowed here: CW or data only",
     [TXG_SEG_DATA] = "data is not allowed here: CW or voice only",
     [TXG_SEG_CW] = "only CW is allowed here",
+    [TXG_BENCH_60M] = "60 m: not bench-checked yet",
+    [TXG_60M_MODE] = "60 m: only SSB voice, CW and data",
+    [TXG_60M_WIDE] = "60 m: 2.8 kHz at most: TBW MID or NAR",
 };
 
 const char *tx_guard_why_text(int why)
@@ -142,11 +145,19 @@ const struct tx_guard_band tx_guard_bands_narrow[] = {
 };
 const int tx_guard_n_bands_narrow = (int)(sizeof tx_guard_bands_narrow / sizeof tx_guard_bands_narrow[0]);
 
-/* Canada's: RBR-4 Issue 3, Schedule I, items 3, 4, 10-18 and 22;
- * tx_guard.h has the reading and what is left out */
+/* Canada's: RBR-4 Issue 3, Schedule I, items 3 to 18 and 22;
+ * tx_guard.h has the reading and what is left out. 60 m's entries as wide as
+ * M60_W are channels, by their centre; inside them m60_why has more to say */
+#define M60_W 2800u                     /* the rule's widest emission, Hz */
+#define M60_CH(centre) { (centre) - M60_W / 2, (centre) + M60_W / 2, "60 m" }
 const struct tx_guard_band tx_guard_bands_ca[] = {
     {   1800000,   2000000, "160 m" },
     {   3500000,   4000000, "80 m" },
+    M60_CH(5332000),                        /* 60 m, locked: TX_GUARD_60M_CHECKED, m60_why */
+    M60_CH(5348000),
+    {   5351500,   5366500, "60 m" },
+    M60_CH(5373000),
+    M60_CH(5405000),
     {   7000000,   7300000, "40 m" },
     {  10100000,  10150000, "30 m" },
     {  14000000,  14350000, "20 m" },
@@ -244,7 +255,7 @@ int tx_guard_plan_within(int a, int b)
     if (!pa || !pb)
         return 0;
     if (a == TXG_REGION_US && b != a)
-        return 0;                       /* the same edges as Canada's, and more besides (tx_guard.h) */
+        return 0;                       /* inside Canada's edges, and more besides (tx_guard.h) */
     for (int i = 0; i < na; i++) {
         int in = 0;
 
@@ -289,8 +300,9 @@ int tx_guard_region_offer(int r)
 {
     if (radio_jp || tx_enabled || tx_guard_held() != TXG_HOLD_NONE)
         return -1;
-    if (radio_plan != TXG_REGION_NARROW && !tx_guard_plan_within(r, radio_plan))
-        return -1;                      /* a known code: never past the radio's own plan */
+    if (radio_plan != TXG_REGION_NARROW && !tx_guard_plan_within(r, radio_plan) &&
+        !(radio_plan == TXG_REGION_US && r == TXG_REGION_CA))
+        return -1;                      /* a known code: never past the radio's own plan, but for Canada's 60 m */
     return r == TXG_REGION_US || r == TXG_REGION_CA || r == TXG_REGION_UK || r == TXG_REGION_EU ? 0 : -1;
 }
 
@@ -383,6 +395,26 @@ int tx_guard_bench4m(int on, int local)
 int tx_guard_bench4m_on(void)
 {
     return bench4m;
+}
+
+static volatile int bench60m;           /* "tx bench60m on": its ceiling, percent; RAM only, off at every start */
+
+int tx_guard_bench60m(int pct, int local)
+{
+    if (!pct) {
+        bench60m = 0;
+        return 0;
+    }
+    if (!local || tx_enabled || radio_jp || pct < 1 || pct > 100)
+        return -1;                      /* as 4 m's */
+    bench60m = pct;
+    note_set("60 m bench:", "on: dummy load only");
+    return 0;
+}
+
+int tx_guard_bench60m_on(void)
+{
+    return bench60m;
 }
 
 static volatile int m4;                 /* SET > Function > 4 m Transmit: the plan it is ON for, TXG_4M_SAVED_* */
@@ -717,6 +749,12 @@ int tx_guard_ceiling(void)
     }
     if (bench4m && m > TX_GUARD_4M_BENCH_PCT)
         m = TX_GUARD_4M_BENCH_PCT;          /* the 4 m bench check: 1 % on every band */
+    {
+        int b = bench60m;
+
+        if (b && m > b)
+            m = b;                          /* the 60 m one: as it was started with */
+    }
     m = sat_cap(xvert_cap(m));                       /* a transverter takes no more */
     return m < TX_GUARD_POWER_MAX_PCT ? m : TX_GUARD_POWER_MAX_PCT;
 }
@@ -788,6 +826,7 @@ int tx_guard_held(void)
 
 static volatile uint8_t dsb;            /* DSB chosen: tx_guard_set_dsb, below */
 static volatile int ssb_wide;           /* wide SSB's high edge, Hz; 0 not wide: tx_guard_set_ssb_wide, below */
+static volatile int ssb_60m;            /* SSB's TX bandwidth is one 60 m takes: tx_guard_set_ssb_edges, below */
 
 int tx_guard_emission(int mode, int digital, uint32_t hz, int32_t *lo, int32_t *hi)
 {
@@ -845,6 +884,80 @@ int tx_guard_band_of(uint32_t lo, uint32_t hi)
         if (lo >= b[i].lo && hi <= b[i].hi)
             return i;
     return -1;
+}
+
+/* ------------------------------------------------- 60 m in Canada's plan */
+
+/* tx_guard.h (TX_GUARD_60M_CHECKED) has the rule and what is counted */
+#define M60_SSB_LO 170                  /* the voice path's -26 dB points, MID's and NAR's: inside these */
+#define M60_SSB_HI 2830
+#define M60_DATA_HI 2800                /* the digital modes' tones, from the dial */
+#define M60_TBW_LO 300                  /* MID's edges: the widest TBW whose -26 dB points are */
+#define M60_TBW_HI 2700
+#define M60_WSPR_W 1700                 /* WSPR's tones, 1400..1600 Hz, as on 630 m */
+
+static int at_60m(uint32_t hz)
+{
+    return hz >= 5250000u && hz <= 5450000u;
+}
+
+int tx_guard_plan_60m(uint32_t hz)
+{
+    return at_60m(hz) && region == TXG_REGION_CA && !radio_jp;
+}
+
+/* Canada's 60 m rule judges a transmission at @hz: its plan, or the bench */
+static int m60_rules(uint32_t hz)
+{
+    return at_60m(hz) && !radio_jp && (region == TXG_REGION_CA || bench60m);
+}
+
+/* may @src send in @mode at @hz, as far as the rule goes? TXG_OK, or why not */
+static int m60_law(int src, uint32_t hz, int mode, int digital)
+{
+    int cw = !digital && (mode == RADIO_CW || mode == RADIO_CWR);
+    int lsb = mode == RADIO_LSB, near = digital ? 0 : M60_SSB_LO, far = M60_SSB_HI;
+
+    if (cw)
+        near = far = CW_W;
+    else if ((!lsb && mode != RADIO_USB) || dsb)
+        return TXG_60M_MODE;
+    else if (digital)
+        far = src == TXG_SRC_WSPR ? M60_WSPR_W : M60_DATA_HI;
+    else if (!ssb_60m)
+        return TXG_60M_WIDE;
+    for (int i = 0; i < tx_guard_n_bands_ca; i++) {
+        uint32_t lo = tx_guard_bands_ca[i].lo, hi = tx_guard_bands_ca[i].hi, c = lo + M60_W / 2;
+
+        if (!at_60m(lo))
+            continue;
+        if (hi - lo > M60_W) {          /* the segment: the dial in it too, the carrier's place */
+            if (hz >= lo + (uint32_t)(cw || lsb ? far : 0) && hz <= hi - (uint32_t)(cw || !lsb ? far : 0))
+                return TXG_OK;
+        } else if (cw) {
+            if ((hz > c ? hz - c : c - hz) <= TX_GUARD_60M_CW_OFF)
+                return TXG_OK;
+        } else if (lsb ? hz - (uint32_t)far >= lo && hz - (uint32_t)near <= hi
+                       : hz + (uint32_t)near >= lo && hz + (uint32_t)far <= hi) {
+            return TXG_OK;
+        }
+    }
+    return TXG_OUT_OF_BAND;
+}
+
+static int m60_why(int src, uint32_t hz, int mode, int digital)
+{
+    int why = m60_law(src, hz, mode, digital);
+
+    /* locked: that first, but where the rule has no place for it at all */
+    return why == TXG_OUT_OF_BAND || TX_GUARD_60M_CHECKED || bench60m ? why : TXG_BENCH_60M;
+}
+
+int tx_guard_same_band(uint32_t a, uint32_t b)
+{
+    int i = tx_guard_band_of(a, a);
+
+    return (i >= 0 && i == tx_guard_band_of(b, b)) || (tx_guard_plan_60m(a) && tx_guard_plan_60m(b));
 }
 
 /* The US licence classes (tx_guard.h). Everything from 50 MHz up is every
@@ -953,6 +1066,9 @@ int tx_guard_freq_src(int src, uint32_t hz, int mode, int digital)
      * one ever does. The whole emission, both edges. */
     if (rx800_tx_refused(hz - (uint32_t)-lo, hz + (uint32_t)hi))
         return TXG_OUT_OF_BAND;
+    /* 60 m: Canada's rule, its own widths and emissions; locked, or the bench path */
+    if (m60_rules(hz))
+        return m60_why(src, hz, mode, digital);
     /* 4 m: the bench path (any plan but a J radio's), or once bench-checked
        the operator's setting, in the UK's and Europe's plans; these say why */
     if (tx_guard_in_4m(hz - (uint32_t)-lo, hz + (uint32_t)hi)) {
@@ -987,7 +1103,7 @@ int tx_guard_freq_src(int src, uint32_t hz, int mode, int digital)
  * across their common edge stays allowed (7.100 MHz for data; 28.5, 29.0
  * and 51.0 MHz). may 0: CW alone, the parts of 6 m and 2 m that 97.305(c)
  * does not list. Not here, so not judged: 630 m (tx_guard_set_630m; WSPR
- * alone of the automatic sources), 60 m (not in the plan at all).
+ * alone of the automatic sources), 60 m (not in the US plan at all).
  * The licence classes are tx_guard_freq's (class_spans): a General's phone
  * on 20 m is what both tables allow, 14.225-14.350 MHz. */
 static const struct us_seg {
@@ -1115,6 +1231,8 @@ int tx_guard_seg_why(int src, uint32_t hz, int mode, int digital)
     uint32_t elo, ehi;
     int met = 0, cw = 0;
 
+    if (m60_rules(hz))                  /* Canada's rule at 60 m: no pictures, no Hell, no RTTY (tx_guard.h) */
+        return k & E_CW || (!(k & E_IMAGE) && src != TXG_SRC_RTTY) ? TXG_OK : TXG_60M_MODE;
     if (seg_asleep || region != TXG_REGION_US || radio_jp || xv.how == TXG_XV_ON)
         return TXG_OK;                  /* 97.305 is US law; a transverter: the band on the air is not known here */
     if (k & E_CW)
@@ -1788,6 +1906,14 @@ void tx_guard_set_dsb(int on)
 }
 
 /* wide SSB (tx_guard.h). The value is above tx_guard_emission */
+void tx_guard_set_ssb_edges(int lo, int hi)
+{
+    int fits = lo >= M60_TBW_LO && hi <= M60_TBW_HI && hi > lo;
+
+    if (!st.keyed || !fits)
+        ssb_60m = fits;                 /* while keyed: too wide only */
+}
+
 void tx_guard_set_ssb_wide(int hz)
 {
     if (hz != 4000 && hz != 5000)
@@ -2299,6 +2425,8 @@ static int key_why(int src, uint32_t hz, int mode, int digital, uint32_t id, int
         why = tx_guard_seg_why(src, hz, mode, digital);     /* the US plan: what is sent, where 97.305(c) allows it */
     if (why == TXG_OK && TXG_SRC_AUTOMATIC(src) && !four_m_open() && emission_in_4m(hz, mode, digital))
         why = TXG_BENCH_4M;             /* the bench path: the operator's own keying only */
+    if (why == TXG_OK && TXG_SRC_AUTOMATIC(src) && !TX_GUARD_60M_CHECKED && m60_rules(hz))
+        why = TXG_BENCH_60M;            /* ... and 60 m's */
     if (why == TXG_OK && src != TXG_SRC_WSPR && (digital || TXG_SRC_AUTOMATIC(src)) && emission_in_630m(hz, mode, digital))
         why = TXG_630M;                 /* the operator's own keying, and WSPR's press */
     if (why == TXG_OK && mode == RADIO_DMR && !own_slot(src, mode) && cp.dial
@@ -2777,6 +2905,8 @@ const char *tx_guard_ceiling_text(void)
 
     if (bench4m && c == TX_GUARD_4M_BENCH_PCT)
         return "the 4 m bench check";
+    if (bench60m && c == bench60m && c < max_pct)
+        return "the 60 m bench check";
     if (as_battery() && c < max_pct && c <= batt_pct && c < TX_GUARD_POWER_MAX_PCT)
         return ps.dc ? "external DC was lost in this transmission"
                : ps.power1 - 1 == TXG_PWR_BATTERY ? "on the battery"
@@ -3093,7 +3223,7 @@ int tx_guard_console_ok(const char *word, int local)
 {
     static const char *const usb_only[] = {
         "on", "unlock", "sub", "subcmd", "flash", "drive", "bias", "level", "power", "ref", "bench4m",
-        "temp", "volt",
+        "bench60m", "temp", "volt",
     };
 
     if (local || !word)
@@ -3160,6 +3290,7 @@ void tx_guard_init(void)
     }
     radio_jp = TX_GUARD_RADIO_JP;
     bench4m = 0;                        /* never saved: off at every start */
+    bench60m = 0;
     sat.how = TXG_SAT_NONE;
     us_class = TXG_CLASS_NONE;          /* until the settings say it (tx_guard_set_class) */
     xv.how = TXG_XV_NONE;               /* until the settings say it was on (tx_guard_load_xvert) */
@@ -3180,6 +3311,7 @@ void tx_guard_init(void)
     rx_only = 0;
     dsb = 0;
     ssb_wide = 0;
+    ssb_60m = 0;
     rx_page = 0;
     memset((void *)&cp, 0, sizeof cp);
     fdv_open = GEN_TX_BENCH_FDV;

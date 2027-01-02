@@ -2995,9 +2995,13 @@ static void plan_edges(int r, const struct span *law, int n)
     if (!TX_GUARD_4M_CHECKED)
         CHECK_EQ(tx_guard_bench4m(1, 1), 0);
     for (int i = 0; i < n; i++) {
-        CHECK(ok(law[i].lo + 1000, RADIO_CW));
+        int m60 = law[i].lo > 5250000 && law[i].hi < 5450000;
+
+        /* 60 m has a rule of its own (test_tx_60m.c: every edge, mode and
+           source), and is locked: here the edges, and that nothing keys */
+        CHECK_EQ(ok(law[i].lo + 1000, RADIO_CW), !m60);
         CHECK(!ok(law[i].lo + 999, RADIO_CW));
-        CHECK(ok(law[i].hi - 1000, RADIO_CW));
+        CHECK_EQ(ok(law[i].hi - 1000, RADIO_CW), !m60);
         CHECK(!ok(law[i].hi - 999, RADIO_CW));
         CHECK(tx_guard_band_of(law[i].lo, law[i].hi) >= 0);
         CHECK(tx_guard_band_of(law[i].lo, law[i].lo) >= 0);
@@ -3012,23 +3016,27 @@ static void plan_edges(int r, const struct span *law, int n)
 
             if (tx_guard_emission(m, 0, mid, &lo, &hi))
                 continue;
-            CHECK_EQ(ok(mid, m), mid - law[i].lo >= (uint32_t)-lo && law[i].hi - mid >= (uint32_t)hi);
+            CHECK_EQ(ok(mid, m), !m60 && mid - law[i].lo >= (uint32_t)-lo && law[i].hi - mid >= (uint32_t)hi);
         }
     }
     tx_guard_init();
 }
 
 /* Canada's, typed from RBR-4 Issue 3's Schedule I (kHz there below 1.8 MHz,
- * MHz above) by hand, apart from tx_guard.c's: 60 m and 1.25 m not in it */
+ * MHz above) by hand, apart from tx_guard.c's: 1.25 m not in it. 60 m's
+ * channels are 2.8 kHz round their centre, 5332, 5348, 5373, 5405 kHz */
 static const struct span law_ca[] = {
-    { 1800000, 2000000 },     { 3500000, 4000000 },     { 7000000, 7300000 },     { 10100000, 10150000 },
+    { 1800000, 2000000 },     { 3500000, 4000000 },
+    { 5330600, 5333400 },     { 5346600, 5349400 },     { 5351500, 5366500 },     { 5371600, 5374400 },
+    { 5403600, 5406400 },     { 7000000, 7300000 },     { 10100000, 10150000 },
     { 14000000, 14350000 },   { 18068000, 18168000 },   { 21000000, 21450000 },   { 24890000, 24990000 },
     { 28000000, 29700000 },   { 50000000, 54000000 },   { 144000000, 148000000 }, { 430000000, 450000000 },
 };
 
 /* #225: a Canadian radio on the narrowest plan is refused 146.52; on
  * Canada's it is not, and it gets nothing that is US law only: no 630 m, no
- * automatic control, no 60 m, no 1.25 m; to the US plan only as any widening */
+ * automatic control, no 1.25 m (and no 60 m: locked, #299); to the US plan
+ * only as any widening, and since 60 m from it too: neither is in the other */
 static void canada(void)
 {
     tx_guard_init();
@@ -3043,7 +3051,7 @@ static void canada(void)
     tx_guard_set_enabled(1);
     CHECK_EQ(tx_guard_auto_digital(145050000, RADIO_FM), TXG_AUTO_REGION);
     CHECK(!tx_guard_plan_within(TXG_REGION_US, TXG_REGION_CA));
-    CHECK(tx_guard_plan_within(TXG_REGION_CA, TXG_REGION_US));
+    CHECK(!tx_guard_plan_within(TXG_REGION_CA, TXG_REGION_US));
     CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 0), -1);        /* 630 m and 97.221 come with it */
     CHECK_EQ(tx_guard_set_region(TXG_REGION_US, 1), -1);
     CHECK_EQ(tx_guard_region(), TXG_REGION_CA);
@@ -3098,7 +3106,8 @@ static void owners_country(void)
         tx_guard_set_radio_plan(own);
         for (int r = 0; r < TXG_REGION_N; r++)
             if (!tx_guard_region_offer(r))
-                CHECK(r == own || tx_guard_plan_within(r, own));
+                CHECK(r == own || tx_guard_plan_within(r, own) ||
+                      (own == TXG_REGION_US && r == TXG_REGION_CA));    /* wider by 60 m alone (#299) */
         CHECK_EQ(tx_guard_region_offer(own), 0);                    /* its own is always there */
     }
     tx_guard_set_radio_plan(TXG_REGION_NARROW);
@@ -3225,7 +3234,9 @@ static void regional_plans(void)
     plan_edges(TXG_REGION_US, us, N_SPANS(law));
     plan_edges(TXG_REGION_CA, law_ca, N_SPANS(law_ca));
     for (int i = 0; i < tx_guard_n_bands_ca; i++)       /* and inside the stock plan of North America */
-        CHECK(in_stock(1, tx_guard_bands_ca[i].lo, tx_guard_bands_ca[i].hi));
+        if (tx_guard_bands_ca[i].lo != 5403600)
+            CHECK(in_stock(1, tx_guard_bands_ca[i].lo, tx_guard_bands_ca[i].hi));
+    CHECK(in_stock(1, 5403500, 5405000));       /* 5405's channel: its USB dial and its CW carrier, the stock edge */
     /* each plan inside its region's stock plans: the radio never transmits
      * where its own stock firmware would not */
     for (int i = 0; i < tx_guard_n_bands; i++)

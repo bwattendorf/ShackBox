@@ -279,6 +279,39 @@ static void split(void)
     test_split_hz = 0;
 }
 
+/* 60 m in Canada's plan (#299): the line goes out where the whole of it is
+ * inside, its tone at 300..2700 Hz; refused at once otherwise, nothing armed.
+ * On 20 m the same tones are as they were */
+static void sixty(void)
+{
+    static const struct { uint32_t hz; int tone, want; } t[] = {
+        { 5357000u, 1000, TXG_OK }, { 5357000u, 300, TXG_OK }, { 5357000u, 2700, TXG_OK },
+        { 5357000u, 299, TXG_OUT_OF_BAND }, { 5357000u, 2701, TXG_OUT_OF_BAND }, { 5357000u, 3000, TXG_OUT_OF_BAND },
+        { 5363670u, 2700, TXG_OK }, { 5363680u, 1000, TXG_OUT_OF_BAND }, { 5340000u, 1000, TXG_OUT_OF_BAND },
+        { HZ_20, 3000, TXG_OK }, { HZ_20, 200, TXG_OK },
+    };
+
+    for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) {
+        reset();
+        tx_guard_set_enabled(0);
+        CHECK_EQ(tx_guard_set_region(TXG_REGION_CA, 1), 0);
+        tx_guard_set_enabled(1);
+        tx_guard_set_ssb_edges(300, 2700);
+        unlock_psk();
+        audio_enabled = 1;
+        radio.hz = t[i].hz;
+        CHECK_EQ(psk_tx_send("CQ", SBX_PSK31, t[i].tone, t[i].hz, RADIO_USB), t[i].want);
+        CHECK_EQ(asks, t[i].want == TXG_OK);
+        if (t[i].want != TXG_OK) {
+            nothing_left();
+            continue;
+        }
+        psk_tx_stop();
+        gen_tx_poll();
+    }
+    reset();
+}
+
 /* one OK, one line: to its end with radio.c played by the test */
 static long run_line(const char *text, int m, int hz, int radio_mode, long *on_ms)
 {
@@ -471,6 +504,7 @@ int main(void)
     refusals();
     others_kept();
     split();
+    sixty();
     one_line();
 #ifndef PSK_FAKE_LIB
     longest_line();

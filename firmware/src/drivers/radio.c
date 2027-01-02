@@ -1100,6 +1100,10 @@ static void filter_words(int mode, int f)
            SHARC keeps a transmission's width to its end (tx.c) */
         tx_guard_set_ssb_wide(passband_tbw_wide_hz(tbw));
         code = passband_tbw_word(code, tbw);
+        int tx_lo, tx_hi;
+
+        passband_tbw_edges(code, &tx_lo, &tx_hi);
+        tx_guard_set_ssb_edges(tx_lo, tx_hi);   /* 60 m's 2.8 kHz (tx_guard.h) */
     }
     if (radio_pbt_ok(mode))
         w = passband_shift_word(w, radio_pbt[mode]);

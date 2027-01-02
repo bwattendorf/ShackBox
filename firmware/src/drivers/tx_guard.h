@@ -78,6 +78,9 @@ enum tx_guard_why {
     TXG_SEG_IMAGE,                      /* ... a picture (SSTV) where it has no image */
     TXG_SEG_DATA,                       /* ... RTTY or data where it has neither */
     TXG_SEG_CW,                         /* ... anything but CW where it has CW alone (50.0-50.1, 144.0-144.1 MHz) */
+    TXG_BENCH_60M,                      /* 60 m (Canada's plan), locked until bench-checked: TX_GUARD_60M_CHECKED */
+    TXG_60M_MODE,                       /* 60 m: not one of the emissions Canada's rule names */
+    TXG_60M_WIDE,                       /* 60 m: SSB with a TX bandwidth over the rule's 2.8 kHz */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -167,10 +170,11 @@ extern const int tx_guard_n_bands_narrow;
 /* Canada's (TXG_REGION_CA, 2026-12-30, #225): ISED's RBR-4 Issue 3 (July
  * 2022), Schedule I, as read on ised-isde.canada.ca 2026-12-30 (a
  * programmer's reading, not legal advice). On every band the IC-705
- * transmits on its edges are the US plan's own. Left out, as there: 2200 m,
- * 630 m (this radio's 630 m switch follows the US rule and stays with the
- * US plan) and 60 m (5351.5-5366.5 kHz and four channels, item 5-9);
- * 1.25 m, where the radio does not transmit. */
+ * transmits on but 60 m its edges are the US plan's own. Left out, as
+ * there: 2200 m, 630 m (this radio's 630 m switch follows the US rule and
+ * stays with the US plan); 1.25 m, where the radio does not transmit. 60 m,
+ * items 5-9 (Bruce, 2027-01-02, #299), is in it, and locked:
+ * TX_GUARD_60M_CHECKED below has the rule. */
 extern const struct tx_guard_band tx_guard_bands_ca[];
 extern const int tx_guard_n_bands_ca;
 
@@ -194,8 +198,9 @@ int tx_guard_region_of_name(const char *name);
 const struct tx_guard_band *tx_guard_plan(int region, int *n);
 /* 1: every allocation of @a's plan lies inside one of @b's (choosing @a
  * from @b only narrows); 0 not, or no such region. The US plan is inside no
- * other, though Canada's has the same edges: it also has the 630 m switch
- * and automatic control (97.221), which no other plan gives */
+ * other, though Canada's has all its bands: it also has the 630 m switch
+ * and automatic control (97.221), which no other plan gives. Canada's is
+ * inside no other either: 60 m (locked or not) */
 int tx_guard_plan_within(int a, int b);
 /* Choose @region's plan. 0 done, -1 refused (nothing changed):
  *   - no such region;
@@ -226,7 +231,8 @@ int tx_guard_region_why(int region, int local);
  *   - on a radio whose destination code is not known (tx_guard_radio_plan
  *     NARROW): any of them; on one whose code is known: those within the
  *     radio's own plan, so a touch that made it narrower can be taken back
- *     (VE3SCP, 2026-12-31); the region hold let go;
+ *     (VE3SCP, 2026-12-31), and Canada's on a US radio, as since then: it
+ *     is wider by 60 m alone since #299. The region hold let go;
  *   - never on a J radio;
  *   - while Transmit is OFF.
  * The caller (app/menu_ui.c, SET > Function > TX Band Plan, and no other)
@@ -385,6 +391,67 @@ int tx_guard_ceiling_at(uint32_t hz, int mode, int digital);
 #endif
 #define TXG_4M_SAVED_UK 0x5A            /* settings.m4_on: ON in the UK plan */
 #define TXG_4M_SAVED_EU 0xA5            /* ... in Europe's; anything else OFF */
+/* 60 m in Canada's plan (Bruce, 2027-01-02, #299; docs/TX_60M.md). The
+ * rule: ISED, RBR-4 Issue 3 (July 2022, the issue in force), Schedule I
+ * items 5 to 9 with its footnote C21 (CAN-18), and section 4, read on
+ * ised-isde.canada.ca 2027-01-02; checked against ISED's decisions of
+ * January 2014 (the 5 MHz channels) and April 2018 (SMSE-007-18, the
+ * segment), and RAC's page rac.ca/60metres. A programmer's reading, not
+ * legal advice:
+ *   - 5351.5-5366.5 kHz, tuned freely, and four channels by their CENTRE:
+ *     5332, 5348, 5373, 5405 kHz;
+ *   - at most 2.8 kHz wide, in the segment too, the width taken 26 dB down
+ *     (section 4). So a channel is its centre +-1.4 kHz;
+ *   - only telephony 2K80J3E (SSB), data 2K80J2D, RTTY 60H0J2B and CW
+ *     150HA1A. So refused: AM, FM, DSB, every digital voice mode, FreeDV,
+ *     pictures (SSTV), Hell, and RTTY here (170 Hz shift, some 250 Hz wide:
+ *     over the 60 Hz the rule gives RTTY). Other data modes count as data;
+ *   - 100 W PEP ERP: over a dipole, so the antenna counts. This radio's
+ *     10 W reaches it only with 10 dB over a dipole, or an amplifier:
+ *     nothing is capped here, the operator answers for both;
+ *   - secondary: no interference to fixed and mobile, none to complain of.
+ *     Not for a Basic certificate alone (Honours, Advanced or 5 w.p.m.), as
+ *     every band under 30 MHz: not checked here, on any band.
+ * What is counted (the whole of it inside the segment, or one channel):
+ *   SSB by the voice path  170..2830 Hz from the dial on its side (MID's
+ *           and NAR's -26 dB points are inside: tests/test_ssb_tx.c), and in
+ *           the segment from the dial itself: USB 5351.5-5363.67 kHz there
+ *           (RAC's page says 5363.7, MID being a little wider than that),
+ *           5330.5, 5346.5, 5371.5, 5403.5 (+-70 Hz) for the channels.
+ *           SET > TBW WIDE, 4K and 5K are over 2.8 kHz: TXG_60M_WIDE. PSK's
+ *           tone goes this way too: app/psk_tx.c keeps it inside there
+ *   the digital modes (@digital)  0..2800 Hz, WSPR 0..1700: FT8's tones end
+ *           under 2.7 kHz, and the carrier rests on the dial as it stops. A
+ *           channel has room for that at one dial only, 100 Hz over RAC's
+ *   CW      +-1000 Hz in the segment, as on every band; on a channel the
+ *           carrier on its centre, within TX_GUARD_60M_CW_OFF
+ * ONE side of the carrier, though TX_GUARD_HF_SIDEBAND_CHECKED is 0: both
+ * do not fit a channel. So its bench check says which side goes out, and is
+ * this switch's condition.
+ * LOCKED, TXG_BENCH_60M, until this is 1 after the bench check into a dummy
+ * load: the radio's filter at 5 MHz is the 40 m one, and its 2nd harmonic
+ * there, 10.7 MHz, was never measured. No other plan has 60 m. */
+#ifndef TX_GUARD_60M_CHECKED
+#define TX_GUARD_60M_CHECKED 0
+#endif
+#define TX_GUARD_60M_CW_OFF 10u         /* Hz */
+/* 1: @hz is at 60 m, 5.25-5.45 MHz (where the world's allocations are; no
+ * transmit by itself: the plan's bands, above), and the plan in force is
+ * Canada's. For SPLIT, the pages' TUNE and the screen */
+int tx_guard_plan_60m(uint32_t hz);
+/* The 60 m bench check (docs/TX_60M.md), as 4 m's below: the ONE way 60 m
+ * keys while it is locked, in any plan but on a J radio, into a dummy load.
+ *   tx_guard_bench60m(@pct, @local): the console's "tx bench60m on [PCT]",
+ *     1..100, the ceiling on every band while it is on: 0 on, -1 refused
+ *     (nothing changed): not the USB console, Transmit ON, a J radio, no
+ *     such @pct. 10 W is what 60 m would get, so its harmonics are measured
+ *     there too, unlike 4 m's: start at 1.
+ *   tx_guard_bench60m(0, any): off (0).
+ * Never saved. Only what Canada's rule allows may key, and only from the
+ * operator's own sources (an automatic one: TXG_BENCH_60M). */
+int tx_guard_bench60m(int pct, int local);
+int tx_guard_bench60m_on(void);         /* its ceiling, percent; 0 off */
+
 /* The operator's US licence class (SET > Function > US License Class). It
  * only ever narrows, and only the US plan: 47 CFR 97.301(a)-(e) for ITU
  * Region 2, and 97.307(f)(9), (10) for a Technician (CW only on 80, 40 and
@@ -435,6 +502,10 @@ int tx_guard_emission(int mode, int digital, uint32_t hz, int32_t *lo, int32_t *
 /* the allocation holding all of @lo..@hi Hz in the region's plan: its
  * index there (tx_guard_bands or tx_guard_bands_jp), -1 none */
 int tx_guard_band_of(uint32_t lo, uint32_t hi);
+/* 1: both in one allocation of the region's plan, or both at 60 m with
+ * Canada's (tx_guard_plan_60m: its segment and channels are one band, and
+ * other countries' stations are heard beside them). SPLIT's rule */
+int tx_guard_same_band(uint32_t a, uint32_t b);
 /* TXG_OK if @mode at @hz may transmit as far as the band plan goes, else
  * TXG_OUT_OF_BAND or TXG_NO_MODE */
 int tx_guard_freq(uint32_t hz, int mode, int digital);
@@ -511,6 +582,9 @@ int tx_guard_freq_src(int src, uint32_t hz, int mode, int digital);
  * against the rule as it was). Looked at only, no state: any task.
  * TXG_OK, or one of the four. */
 int tx_guard_seg_why(int src, uint32_t hz, int mode, int digital);
+/* ... and at 60 m, in Canada's plan (or its bench check), the same question
+ * of Canada's rule: TXG_60M_MODE for a picture, Hell or RTTY. What cannot be
+ * known here is not judged, as above. */
 /* 40 m, 7.075-7.100 MHz: phone and image are for stations west of 130
  * degrees West or south of 20 degrees North only (97.305(c), 97.307(f)(11):
  * Alaska, Hawaii, the Pacific and Caribbean insular areas). The radio does
@@ -906,6 +980,11 @@ void tx_guard_set_dsb(int on);
  * While a transmission is on it may only grow. 0 at power-on. */
 void tx_guard_set_ssb_wide(int hz);
 int tx_guard_ssb_wide(void);
+/* SSB's TX bandwidth in force, its edges in the audio, Hz (the TBW:
+ * passband.h passband_tbw_edges); 60 m alone asks. radio.c's filter_words
+ * only, as above: while a transmission is on one too wide is taken, one
+ * that fits waits. Not told yet (power-on): as too wide, refused there */
+void tx_guard_set_ssb_edges(int lo, int hi);
 int tx_guard_dsb(void);
 int tx_guard_dsb_mode(int mode);
 

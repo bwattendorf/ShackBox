@@ -14,7 +14,7 @@
  *   SPLIT the transmitter on the other VFO's frequency (split_hz), the
  *         receiver where it is; dTX on top when on. The TX frequency must
  *         lie in the same amateur allocation as the receive frequency
- *         (tx_guard_band_of): no cross-band split (refused, TXF_SPLIT_BAND),
+ *         (tx_guard_same_band; 60 m is one, in Canada's): no cross-band split (refused, TXF_SPLIT_BAND),
  *         but for one pair, when the operator has set it (txfreq_xband):
  *         2 m and 70 cm, one each, for satellites and transverters. HF and
  *         6 m stay out of it.

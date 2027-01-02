@@ -225,7 +225,8 @@ static void the_bug(void)
     CHECK_STR(tx_guard_why_text(TXG_SEG_CW), "only CW is allowed here");
     for (int w = TXG_SEG_VOICE; w <= TXG_SEG_CW; w++)
         CHECK(strlen("TX refused:\n") + strlen(tx_guard_why_text(w)) < sizeof note.text);
-    CHECK_EQ(TXG_SEG_CW + 1, TXG_WHY_N);        /* added at the end: no older number moved */
+    CHECK_EQ(TXG_SEG_CW + 1, TXG_BENCH_60M);    /* added at the end, 60 m's after them: no older number moved */
+    CHECK_EQ(TXG_60M_WIDE + 1, TXG_WHY_N);
 }
 
 /* ---- every edge of the rule, by each emission's own width */
@@ -810,8 +811,8 @@ static void class_by_source(void)
         for (int s = -1; s <= TXG_SRC_N; s++)
             for (int m = 0; m < RADIO_MODES; m++)
                 for (int d = 0; d < 2; d++)
-                    for (int i = 0; i < n_probe; i++)
-                        bad += !same_but(s, probe[i], m, d, 0, none);
+                    for (int i = 0; i < n_probe; i++)   /* 60 m in Canada's plan has WSPR's own width: test_tx_60m.c */
+                        bad += !tx_guard_plan_60m(probe[i]) && !same_but(s, probe[i], m, d, 0, none);
         CHECK_EQ(bad, 0);
     }
     CHECK_EQ(none[0], 0);
@@ -891,7 +892,8 @@ static void only_refuses(void)
 }
 
 /* ---- the US plan only: with any other plan, on a J radio, with a
- * transverter on, and on 630 m, every answer is the one it was */
+ * transverter on, and on 630 m, every answer is the one it was. Canada's
+ * 60 m alone has a rule of its own, asleep or not (test_tx_60m.c) */
 static long as_before(void)
 {
     long n = 0, differ = 0, judged = 0;
@@ -905,7 +907,7 @@ static long as_before(void)
                     n++;
                     differ += now != look(s, probe[i], m, d, 1);
                     differ += now == TXG_OK && tx_guard_freq(probe[i], m, d) != TXG_OK;
-                    judged += tx_guard_seg_why(s, probe[i], m, d) != TXG_OK;
+                    judged += !tx_guard_plan_60m(probe[i]) && tx_guard_seg_why(s, probe[i], m, d) != TXG_OK;
                 }
     CHECK_EQ(differ, 0);
     CHECK_EQ(judged, 0);

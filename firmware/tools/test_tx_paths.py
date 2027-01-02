@@ -497,11 +497,13 @@ def main():
     ok(sorted(p.relative_to(root).as_posix() for p, s in files.items() if re.search(r"\btx_guard_keyed_seg\(", s))
        == ["drivers/radio.c", "drivers/tx_guard.c"], "tx_guard_keyed_seg(): asked by tx_poll only")
     ok(sorted(set(re.findall(r"\breturn ([^;]*);", seg)))
-       == ["TXG_OK", "cw ? TXG_SEG_CW : (k & (E_IMAGE | E_DATA)) == E_IMAGE ? TXG_SEG_IMAGE : k & E_VOICE ? TXG_SEG_VOICE : TXG_SEG_DATA"]
+       == ["TXG_OK", "cw ? TXG_SEG_CW : (k & (E_IMAGE | E_DATA)) == E_IMAGE ? TXG_SEG_IMAGE : k & E_VOICE ? TXG_SEG_VOICE : TXG_SEG_DATA",
+           "k & E_CW || (!(k & E_IMAGE) && src != TXG_SRC_RTTY) ? TXG_OK : TXG_60M_MODE"]
+       and 0 <= seg.find("if (m60_rules(hz))") < seg.find("region != TXG_REGION_US")
        and 0 <= seg.find("region != TXG_REGION_US") < seg.find("tx_guard_emission(")
        and not re.search(r"note_set|refused|take_touch|auto_|sweep_|\+\+|--|\b[a-z_]+(?:\.\w+)*\s*(?:=(?!=)|[-+&]=)", re.sub(
            r"\b(?:unsigned k|elo|ehi|met)\s*=(?!=)|int met = 0, cw = 0|\bcw \|=|\bi = 0|\bi\+\+", "", seg)),
-       "tx_guard_seg_why(): the US plan only; TXG_OK or one of its four refusals; looks, changes nothing")
+       "tx_guard_seg_why(): the US plan, and 60 m in Canada's; TXG_OK or one of its five refusals; looks, changes nothing")
     seg_users = sorted(p.relative_to(root).as_posix() for p in list(root.rglob("*.[ch]")) + list(root.rglob("*.mk"))
                        + [root / "Makefile"] if p.is_file() and "TX_GUARD_SEG_TEST" in p.read_text(errors="replace"))
     ok(re.search(r"#ifdef TX_GUARD_SEG_TEST\s*static int seg_asleep;\s*#else\s*#define seg_asleep 0\s*#endif", guard) is not None
@@ -1762,10 +1764,11 @@ def main():
        "menu: the owner's country chosen by a hand on the radio, asked first, from that row only")
     offer = body(guard, "tx_guard_region_offer")
     ok(re.search(r"^\{\s*if \(radio_jp \|\| tx_enabled \|\| tx_guard_held\(\) != TXG_HOLD_NONE\)\s*return -1;"
-                 r"\s*if \(radio_plan != TXG_REGION_NARROW && !tx_guard_plan_within\(r, radio_plan\)\)\s*return -1;",
+                 r"\s*if \(radio_plan != TXG_REGION_NARROW && !tx_guard_plan_within\(r, radio_plan\) &&"
+                 r"\s*!\(radio_plan == TXG_REGION_US && r == TXG_REGION_CA\)\)\s*return -1;",
                  strip_comments(offer).strip()) is not None
        and re.search(r"^\{\s*if \(tx_guard_region_offer\(r\)\)\s*return -1;", body(guard, "tx_guard_choose_region").strip()) is not None,
-       "tx_guard_choose_region(): never a J radio, with Transmit ON or the region held, nor past a known code's plan")
+       "tx_guard_choose_region(): never a J radio, with Transmit ON or the region held, nor past a known code's plan but a US radio's to Canada's (60 m)")
     ok(re.search(r"if \(menu_ui_by_hand\(\)\)\s*m4_set\(tx_guard_4m_code\(\)\);", body(menu, "m4_yes")) is not None
        and len(re.findall(r"\bm4_set\((?!0\)|int )", menu)) == 1
        and re.search(r"else if \(!TX_GUARD_4M_CHECKED\)\s*menu_ui_note\([^;]*;\s*else if \(menu_ui_by_hand\(\)\)\s*"
@@ -1788,6 +1791,20 @@ def main():
        "the US licence class is set by its picker, by hand, and the settings alone")
     ok(re.search(r"#ifndef TX_GUARD_4M_CHECKED\s*#define TX_GUARD_4M_CHECKED 0\s*#endif",
                  (root / "drivers/tx_guard.h").read_text()) is not None, "4 m is locked until its bench check")
+    ok(re.search(r"#ifndef TX_GUARD_60M_CHECKED\s*#define TX_GUARD_60M_CHECKED 0\s*#endif",
+                 (root / "drivers/tx_guard.h").read_text()) is not None
+       and not [f.name for f, t in files.items() if f.name != "tx_guard.h" and re.search(r"#\s*(define|undef)\s+TX_GUARD_60M_CHECKED", t)]
+       and "TX_GUARD_60M_CHECKED" not in re.sub(r"(?m)^(#|export TEST_SRC_).*$", "", (root / "Makefile").read_text()),
+       "60 m (Canada's plan) is locked until its bench check, in every build")
+    ok(sorted((f.name, c) for f, t in files.items() for c in re.findall(r"\btx_guard_bench60m\([^;{]*?\)\)? ?[;{]", strip_comments(t))
+              if f.name not in ("tx_guard.h", "tx_guard.c"))
+       == [("dsp_cmd.c", "tx_guard_bench60m((int)pct, remote_local())) {")],
+       "the 60 m bench check is started by the console's command alone, which says whether it is the USB one")
+    ok(sorted((f.name, c) for f, t in files.items() for c in re.findall(r"\btx_guard_set_ssb_edges\([^;{]*;", strip_comments(t))
+              if f.name not in ("tx_guard.h", "tx_guard.c"))
+       == [("radio.c", "tx_guard_set_ssb_edges(tx_lo, tx_hi);")]
+       and "tx_guard_set_ssb_edges(tx_lo, tx_hi);" in body(files[next(f for f in files if f.name == "radio.c")], "filter_words"),
+       "SSB's TX bandwidth for 60 m is told by radio.c's filter_words, from the word it sends")
     ok(re.search(r"tx_guard_set_enabled\(0\);\s*\}$", body(te, "tx_enable_load").strip()) is not None,
        "tx_enable_load(): Transmit OFF, last")
     ok(sorted(re.findall(r"tx_guard_set_enabled\([^;]*\);", te)) ==

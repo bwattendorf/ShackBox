@@ -508,6 +508,17 @@ static void readings_state(void)
         tx_guard_ceiling_text(), tx_guard_max_power(), tx_guard_max_power_batt());
 }
 
+/* the 60 m bench check, for "tx guard" and "tx bench60m" */
+static void bench60m_state(void)
+{
+    int pct = tx_guard_bench60m_on();
+
+    if (pct)
+        say("60 m bench check: ON, at most %d %% on every band, the operator's own keying, a dummy load only (docs/TX_60M.md)\n", pct);
+    else
+        say("60 m bench check: off (docs/TX_60M.md)\n");
+}
+
 /* "tx guard": the safeguards' state (drivers/tx_guard.h) */
 static void guard_state(void)
 {
@@ -530,6 +541,7 @@ static void guard_state(void)
         : "running, transmit refused (SET > Function > TX on Test FPGA)");
     say("automatic TX: no touch needed (docs/TX_WATCHDOG.md)\n");
     say("4 m bench check: %s (docs/TX_4M.md)\n", tx_guard_bench4m_on() ? "ON, at most 1 %, the operator's own keying" : "off");
+    bench60m_state();
     readings_state();
 }
 
@@ -946,6 +958,28 @@ int cmd_tx(int argc, char **argv)
         say("4 m bench check %s\n", tx_guard_bench4m_on()
             ? "ON: a dummy load only; 1 % on every band; the operator's own keying on 4 m; not saved"
             : "off");
+        return CMD_OK;
+    }
+    if (argc >= 1 && argc <= 3 && same_text(argv[0], "bench60m")) {    /* the 60 m bench check (docs/TX_60M.md) */
+        if (argc >= 2) {
+            int on = same_text(argv[1], "on");
+            int ok = 1;
+            uint32_t pct = argc == 3 ? parse_number(argv[2], 10, &ok) : (uint32_t)on;
+
+            if ((!on && (argc == 3 || !same_text(argv[1], "off"))) ||
+                (argc == 3 && (!ok || pct < 1 || pct > 100)))
+                return CMD_USAGE;
+            if (tx_guard_bench60m((int)pct, remote_local())) {
+                say("tx bench60m: refused; %s\n", tx_guard_radio_jp() ? "not on a J radio"
+                    : "from the USB console only, with Transmit OFF (SET > Function)");
+                return CMD_OK;
+            }
+            if (on)
+                LOGW("60 m bench check ON (USB console): Canada's 60 m into a dummy load only, at most %d %%", (int)pct);
+            else
+                LOGW("60 m bench check OFF");
+        }
+        bench60m_state();
         return CMD_OK;
     }
     if (argc == 2 && same_text(argv[0], "expert")) {
