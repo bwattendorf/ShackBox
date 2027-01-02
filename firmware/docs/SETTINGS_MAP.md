@@ -3,8 +3,8 @@
 `\IC-705\SETTINGS.BIN` and `SETTINGS.BAK` (`src/rtos/settings.c`): a
 20-byte header (`"IC705SET"`, u16 version, u16 size, u32 count, u32
 CRC-32), then `struct settings` (`src/rtos/settings.h`). int17 writes
-**version 3**, 1096 bytes of data (1116 with the header; the file buffer is
-1536 bytes, checked at build time; 1096 is a multiple of 4). Of the jobs'
+**version 3**, 1160 bytes of data (1180 with the header; the file buffer is
+1536 bytes, checked at build time; 1160 is a multiple of 4). Of the jobs'
 block at its end, 972..1035, only what is in use is written: the file ends
 after the last 4-byte line that is not all 0, and with none in use it is
 beta.2 to beta.4's 972 (992 with the header), which reads the block 0 (see
@@ -101,6 +101,7 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 1039..1039 | SET > Tone Control/TBW > TX EQ > CESSB (`tx_cessb`: 1 ON; drivers/tx_eq.h; locked) | rc.3 (2026-12-30) | 0: OFF (`test_tx_eq`) |
 | 1040..1079 | TX EQ's own bands (`tx_eq_hz` 1040, `tx_eq_gain` 1060 in half dB, `tx_eq_q` 1070 in twentieths, ten each; drivers/tx_eq.h) | rc.4 (2026-12-29) | 0: flat (`test_tx_eq`) |
 | 1080..1095 | SCAN > SCANNER's SOURCE (`scan_src` 1080: 0 SCANNER.CSV, 1 the memories, 2 the band, 3 and on a built-in set; `scan_band_mode` 1081, RADIO_* + 1; 1082..1083 reserved, 0; the band's edges in Hz 1084 and 1088, its step in thirds of a hertz 1092; app/scanner.h) | #261 (2027-01-01) | 0: SCANNER.CSV, no band (`test_scanner_src`) |
+| 1096..1159 | SET > Time Set > NTP Function (`ntp_host` 1096..1158: the server chosen or typed, "" none; `ntp_on` 1159: 0x5A ON, anything else OFF; app/qso_ntp.h) | #306 (2027-01-02) | 0: OFF, no server (`test_udp_ntp`) |
 
 Jobs 17 to 22 of docs/cloud/RC1_JOBS.md keep their state in a card file,
 not in these bytes: **job 17 (JS8 inbox and relay)** keeps its notes in

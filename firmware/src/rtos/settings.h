@@ -857,7 +857,13 @@ struct settings {
     uint32_t scan_band_lo;                /* 1084 */
     uint32_t scan_band_hi;                /* 1088 */
     uint32_t scan_band_step3;             /* 1092 */
+    /* 1096..1159 SET > Time Set > NTP Function (app/qso_ntp.h): the server the
+     * owner chose or typed ("": none chosen), and ON exactly NTP_SAVED_ON (0,
+     * every file before it, and any other value: OFF) */
+    char ntp_host[63];
+    uint8_t ntp_on;                       /* 1159 */
 };
+#define NTP_SAVED_ON 0x5A
 
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte

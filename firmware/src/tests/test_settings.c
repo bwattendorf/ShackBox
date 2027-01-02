@@ -563,7 +563,7 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, dstar_tx_msg), 952);      /* D-STAR TX message, 20 characters */
     CHECK_EQ((int)offsetof(struct settings, scan_src), 1080); /* SCAN > SCANNER's SOURCE (scanner.h) */
     CHECK_EQ((int)offsetof(struct settings, scan_band_lo), 1084);
-    CHECK_EQ((int)sizeof(struct settings), 1096);       /* ... dstar_tx_msg 952..971, the jobs' block 972..1035 */
+    CHECK_EQ((int)sizeof(struct settings), 1160);       /* ... dstar_tx_msg 952..971, the jobs' block 972..1035 */
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
