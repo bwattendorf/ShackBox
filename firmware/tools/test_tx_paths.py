@@ -4706,10 +4706,23 @@ def main():
         if r not in ("app/ardop.c", "app/ardop_tx.c"):
             ok(not re.search(r"\bsbx_ardop_\w+\(", s), "%s calls the ARDOP library (ardop.c's task only)" % r)
             ok(not re.search(r"\bardop_tx_\w+\(", s), "%s calls ardop_tx_* (ardop.c only)" % r)
-        if r not in ("app/ardop.c", "app/ardop_ui.c", "apps/winlink/wl_ui.c"):
-            ok(not re.search(r"(?<!int )\bardop_connect\(", s) or r == "app/ardop.h", "%s starts an ARDOP session (CONNECT on a page only)" % r)
+        if r not in ("app/ardop.c", "app/ardop_ui.c", "apps/winlink/wl_link_ardop.c"):
+            ok(not re.search(r"(?<!int )\bardop_connect\b", s) or r == "app/ardop.h", "%s starts an ARDOP session (CONNECT on a page only)" % r)
+        # the WINLINK page's modem (apps/winlink/wl_link.h): its connect()
+        # called once, in the page's CONNECT key, whatever the modem
+        if r not in ("apps/winlink/wl_ui.c", "apps/winlink/wl_link.h"):
+            ok(not re.search(r"\bwl_modem\s*\.\s*connect\b", s), "%s starts the WINLINK page's modem (its CONNECT key only)" % r)
+        if r.startswith("apps/winlink/") and not r.startswith("apps/winlink/wl_link_"):
+            ok(not re.search(r"(?<!wl_)\bardop_\w+\(", s) or r == "apps/winlink/wl_app.c", "%s calls ARDOP past wl_link.h" % r)
         if r not in ("app/ardop.c", "app/ardop_tx.c", "drivers/tx_guard.c"):
             ok(not re.search(r"\btx_guard_ardop_session\(", s), "%s starts or ends the ARDOP session limit" % r)
+    wu, wa = files.get(root / "apps/winlink/wl_ui.c", ""), files.get(root / "apps/winlink/wl_link_ardop.c", "")
+    ok(len(re.findall(r"\bwl_modem\b(?!\s*\.)", wu)) == 0 and len(re.findall(r"\bwl_modem\.connect\(", wu)) == 1
+       and "wl_modem.connect(" in body(wu, "connect") and len(re.findall(r"(?<![\w.])connect\(", wu)) == 2
+       and re.search(r"case 4:\s*connect\(\);", body(wu, "on_key")) is not None,
+       "wl_ui.c: the modem's connect() only from the CONNECT key")
+    ok(len(re.findall(r"\bardop_connect\b", wa)) == 1 and "ardop_connect(" in body(wa, "connect"),
+       "wl_link_ardop.c: ardop_connect() only behind wl_modem.connect")
     a = files.get(root / "app/ardop.c", "")
     ok(re.findall(r"\bsbx_ardop_listen\(([^)]*)\)", a) == ["0"], "ardop.c: listen off only, never answering calls")
     ok(re.findall(r"\btx_guard_ardop_session\(([^)]*)\)", body(a, "ardop_connect")) == ["1"]

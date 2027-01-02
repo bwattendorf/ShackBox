@@ -1,7 +1,6 @@
 /* Winlink mail on the radio: see wl_run.h */
 #include "FreeRTOS.h"
 #include "task.h"
-#include "ardop.h"
 #include "errors.h"
 #include "fat.h"
 #include "heap_room.h"
@@ -13,6 +12,7 @@
 #include "shackbox_winlink.h"
 #include "shackbox_wlgw.h"
 #include "tcp_stream.h"
+#include "wl_link.h"
 #include "wl_run.h"
 
 #undef LOG_TAG
@@ -57,8 +57,9 @@ struct mem {
     uint32_t sec_num, sec_at;           /* its message, its place; sec_num 0 none */
     struct fat_reader rd;
     uint32_t rd_num;
-    uint8_t pend[PUMP];                 /* ARDOP: B2F's bytes the stream has not taken yet */
+    uint8_t pend[PUMP];                 /* the modem: B2F's bytes the stream has not taken yet */
     int pend_n;
+    int unkept;                         /* a message came but the card did not take it */
 };
 
 enum { PH_NONE, PH_TCP, PH_CMS, PH_LINK, PH_B2F };
@@ -752,8 +753,12 @@ static void st_inbox_done(void *ctx, const char *mid, int ok)
     }
     wl_head_pack(&h, m->in);
     r = save(m, WL_IN, next_num(m, WL_IN), m->in, &h);
-    if (r)
+    if (r) {
+        /* the gateway must not hear that we have it: session_turn ends
+           the session before another byte of ours goes out */
         LOGE("message %s received but not written to the card", mid);
+        m->unkept = 1;
+    }
     in_free(m);
 }
 
@@ -779,12 +784,13 @@ static void session_end(struct mem *m, int x, const char *line)
     if (m->route == WL_ROUTE_TELNET)
         tcp_stream_close();
     else
-        ardop_data_detach();
+        wl_modem.detach();
     in_free(m);
     m->phase = PH_NONE;
     m->rd_num = m->sec_num = 0;
     taskENTER_CRITICAL();
-    st.want_disc = m->route == WL_ROUTE_ARDOP;
+    st.want_disc = m->route == WL_ROUTE_MODEM;
+    st.speed = 0;
     st.job = WLJ_NONE;
     st.last_job = WLJ_CONNECT;
     st.result = x == WLX_DONE ? WLR_OK : WLR_CARD;
@@ -800,6 +806,7 @@ static int job_connect(struct mem *m)
         st_inbox_write, st_inbox_read, st_inbox_done, st_password,
     };
     static struct sbx_wl_store_ops ops;
+    char line[48];
 
     if (my_station(m->call, m->grid))
         return WLR_NO_CALL;
@@ -813,6 +820,7 @@ static int job_connect(struct mem *m)
     m->route = m->q.route;
     m->t0 = now_ms();
     m->pend_n = 0;
+    m->unkept = 0;
     m->offer_at = 0;
     memset(m->offer, 0, sizeof m->offer);
     taskENTER_CRITICAL();
@@ -828,10 +836,11 @@ static int job_connect(struct mem *m)
         status_line(WLX_CONNECTING, "Connecting to the CMS over Wi-Fi");
     } else {
         format(m->gw, sizeof m->gw, "%s", m->q.gw);
-        if (ardop_data_attach())
+        if (wl_modem.attach())
             return WLR_NOMEM;
         m->phase = PH_LINK;
-        status_line(WLX_CONNECTING, "Waiting for the ARDOP connection (CONNECT)");
+        format(line, sizeof line, "Calling %s on %s", m->gw, wl_modem.name);
+        status_line(WLX_CONNECTING, line);
     }
     return WLR_OK;
 }
@@ -855,6 +864,7 @@ static void events(struct mem *m)
             format(line, sizeof line, "Sent %s", mid);
             status_line(-1, line);
             LOGI("sent %s", mid);
+            counts();                   /* out of the outbox */
             break;
         case SBX_WL_EV_RECEIVED:
             taskENTER_CRITICAL();
@@ -900,6 +910,13 @@ static void failed_line(struct mem *m, char *line, int size)
         format(line, size, "%s", "Timed out");
         return;
     case SBX_WL_E_LINK_LOST:
+        if (m->route == WL_ROUTE_MODEM) {
+            char w[56];
+
+            wl_modem.why(w, sizeof w);
+            format(line, size, "Connection lost: %s", w);
+            return;
+        }
         format(line, size, "%s", "Connection lost");
         return;
     case SBX_WL_E_REMOTE:
@@ -912,6 +929,25 @@ static void failed_line(struct mem *m, char *line, int size)
     }
     sbx_wl_error_text(t, sizeof t);
     format(line, size, "Failed%s%s", t[0] ? ": " : "", t);
+}
+
+/* a message came that the card did not take: the session over at once, so
+ * that the gateway offers it again next time. 1: it is */
+static int not_kept(struct mem *m)
+{
+    if (!m->unkept)
+        return 0;
+    session_end(m, WLX_FAILED, "Card not written: the mail stays at the gateway");
+    return 1;
+}
+
+/* the modem's stream over or never there: its words for why */
+static void modem_line(char *line, int size)
+{
+    char t[56];
+
+    wl_modem.why(t, sizeof t);
+    format(line, size, "%s: %s", wl_modem.name, t);
 }
 
 static void session_turn(struct mem *m)
@@ -939,12 +975,16 @@ static void session_turn(struct mem *m)
         status_line(WLX_LOGIN, "Logging in to the CMS");
     }
     if (m->phase == PH_LINK) {
-        link = ardop_data_link(0);
-        if (link == ARDOP_LINK_ENDED || now - m->t0 > WL_LINK_WAIT_MS) {
-            session_end(m, WLX_FAILED, link == ARDOP_LINK_ENDED ? "ARDOP: no connection" : "ARDOP: not connected in time");
+        link = wl_modem.state(0);
+        if (link == WL_LINK_ENDED || now - m->t0 > WL_LINK_WAIT_MS) {
+            if (link == WL_LINK_ENDED)
+                modem_line(line, sizeof line);
+            else
+                format(line, sizeof line, "%s: not connected in time", wl_modem.name);
+            session_end(m, WLX_FAILED, line);
             return;
         }
-        if (link != ARDOP_LINK_UP)
+        if (link != WL_LINK_UP)
             return;
         if (sbx_wl_config(SBX_WL_CLIENT, m->call, m->gw, m->grid, 0, 0)) {
             session_end(m, WLX_FAILED, "Bad gateway call");
@@ -957,6 +997,8 @@ static void session_turn(struct mem *m)
     if (m->phase == PH_CMS) {
         while ((n = tcp_stream_read(b, sizeof b)) > 0)
             sbx_wlcms_rx(b, n);
+        if (not_kept(m))
+            return;
         s = tcp_stream_state(&err);
         n = TCP_STREAM_RING - tcp_stream_unsent();
         if (s == TCPS_OPEN && n > 0 && (n = sbx_wlcms_tx(b, n < PUMP ? n : PUMP)) > 0)
@@ -983,26 +1025,31 @@ static void session_turn(struct mem *m)
             return;
         }
     } else if (m->phase == PH_B2F) {
-        while ((n = ardop_data_read(b, sizeof b)) > 0)
+        /* the state before the bytes: what came just before the end is
+           then read below, never lost */
+        link = wl_modem.state(0);
+        while ((n = wl_modem.read(b, sizeof b)) > 0)
             sbx_wl_rx(b, n);
-        link = ardop_data_link(&idle);
+        if (not_kept(m))
+            return;
         /* what the stream did not take waits here: B2F's bytes are never dropped */
-        if (link == ARDOP_LINK_UP && !m->pend_n && (n = sbx_wl_tx(m->pend, sizeof m->pend)) > 0)
+        if (link == WL_LINK_UP && !m->pend_n && (n = sbx_wl_tx(m->pend, sizeof m->pend)) > 0)
             m->pend_n = n;
-        if (link == ARDOP_LINK_UP && m->pend_n) {
-            n = ardop_data_write(m->pend, m->pend_n);
+        if (link == WL_LINK_UP && m->pend_n) {
+            n = wl_modem.write(m->pend, m->pend_n);
             memmove(m->pend, m->pend + n, (size_t)(m->pend_n - n));
             m->pend_n -= n;
         }
+        wl_modem.state(&idle);          /* after the write: our last line counts */
         idle = idle && !m->pend_n;
         sbx_wl_tick(now, idle);
         events(m);
-        if (link != ARDOP_LINK_UP && sbx_wl_state() < 6) {
+        if (link != WL_LINK_UP && sbx_wl_state() < 6) {
             sbx_wl_link_lost();
             events(m);
         }
         s = sbx_wl_state();
-        if (s >= 6 && (idle || link != ARDOP_LINK_UP)) {
+        if (s >= 6 && (idle || link != WL_LINK_UP)) {
             if (s == 6) {
                 format(line, sizeof line, "Done: %d sent, %d received", st.sent, st.received);
                 session_end(m, WLX_DONE, line);
@@ -1017,7 +1064,9 @@ static void session_turn(struct mem *m)
         uint32_t done = 0, total = 0;
 
         sbx_wl_progress(&done, &total);
+        link = m->phase == PH_B2F ? wl_modem.speed() : 0;
         taskENTER_CRITICAL();
+        st.speed = link;
         st.done = done;
         st.total = total;
         taskEXIT_CRITICAL();
@@ -1076,6 +1125,16 @@ void wl_poll(void)
     if (stop) {
         stop = 0;
         session_stop(m);
+        if (ask == WLJ_CONNECT) {       /* asked, not begun: it does not begin */
+            ask = 0;
+            taskENTER_CRITICAL();
+            st.job = WLJ_NONE;
+            st.last_job = WLJ_CONNECT;
+            st.result = WLR_CARD;
+            st.want_disc = m->q.route == WL_ROUTE_MODEM;
+            taskEXIT_CRITICAL();
+            status_line(WLX_FAILED, "Stopped");
+        }
     }
     if (m->phase != PH_NONE) {
         session_turn(m);
@@ -1098,6 +1157,8 @@ void wl_poll(void)
     st.job = WLJ_NONE;
     st.last_job = j;
     st.result = r;
+    if (j == WLJ_CONNECT)               /* refused here: the modem's call goes no further */
+        st.want_disc = m->q.route == WL_ROUTE_MODEM;
     taskEXIT_CRITICAL();
     ask = 0;
 }

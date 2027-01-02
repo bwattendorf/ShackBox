@@ -135,7 +135,7 @@ void sbx_ardop_abort(void)
 /* the session's data: what the far station sent (lib_in), what we gave
  * the library to send (lib_out) */
 static uint8_t lib_in[2048], lib_out[8192];
-static int lib_in_n, lib_in_at, lib_out_n, lib_out_cap = 8192, lib_pending;
+static int lib_in_n, lib_in_at, lib_out_n, lib_out_cap = 8192, lib_pending, lib_in_big;
 int sbx_ardop_send(const uint8_t *d, int n)
 {
     if (n > lib_out_cap - lib_out_n)
@@ -149,6 +149,12 @@ int sbx_ardop_read(uint8_t *out, int max)
 {
     int n = lib_in_n - lib_in_at;
 
+    if (lib_in_big) {                   /* this many bytes of anything */
+        n = max < lib_in_big ? max : lib_in_big;
+        memset(out, 'x', (size_t)n);
+        lib_in_big -= n;
+        return n;
+    }
     if (n > max)
         n = max;
     memcpy(out, lib_in + lib_in_at, (size_t)n);
@@ -177,6 +183,7 @@ int sbx_ardop_remote(char *out, int max)
 }
 int sbx_ardop_bandwidth(void) { return lib_bw; }
 int sbx_ardop_mode(void) { return 0; }
+int sbx_ardop_speed(void) { return 200; }
 void sbx_ardop_rx_push(const int16_t *x, int n, uint32_t now_ms)
 {
     (void)x, (void)now_ms;
@@ -670,6 +677,8 @@ static void data(void)
     run_ticks(2);
     CHECK_EQ(ardop_data_link(&idle), ARDOP_LINK_UP);
     CHECK_EQ(ardop_data_write((const uint8_t *)"[SID]\r", 6), 6);
+    CHECK_EQ(ardop_data_link(&idle), ARDOP_LINK_UP);
+    CHECK_EQ(idle, 0);                  /* at once: a reader must not hang up on them */
     run_ticks(2);
     CHECK_EQ(lib_out_n, 6);
     CHECK(!memcmp(lib_out, "[SID]\r", 6));
@@ -697,6 +706,29 @@ static void data(void)
         lib_out_cap = sizeof lib_out;
         run_ticks(80);
         CHECK_EQ(lib_out_n, 6 + 3000);
+    }
+    CHECK_EQ(s_now().speed, 200);
+    /* the far station ends it with more for us than the ring holds: all
+       of it first, then the end */
+    while (ardop_data_read(b, sizeof b) > 0)
+        ;
+    lib_in_big = ARDOP_DATA_RING + 500;
+    lib_state = SBX_ARDOP_ST_DISC;
+    run_ticks(1);
+    CHECK_EQ(ardop_data_link(0), ARDOP_LINK_UP);
+    {
+        int got = 0, n;
+
+        for (int i = 0; i < 20; i++) {
+            int l = ardop_data_link(0);
+
+            while ((n = ardop_data_read(b, sizeof b)) > 0)
+                got += n;
+            if (l == ARDOP_LINK_ENDED)
+                break;
+            run_ticks(1);
+        }
+        CHECK_EQ(got, ARDOP_DATA_RING + 500);
     }
     /* the far station ends it: the stream over for good */
     lib_state = SBX_ARDOP_ST_DISC;

@@ -10,10 +10,10 @@
  * Routes to a gateway, the operator's choice on the page:
  *   TELNET  the CMS over Wi-Fi (tcp_stream.h, cms.winlink.org:8772, plain
  *           TCP as Winlink's own telnet route is): no radio, nothing keyed
- *   ARDOP   an RMS gateway over the air: the ARDOP session's byte stream
- *           (ardop.h ardop_data_*). The session is started only by the
- *           operator's CONNECT on the page (ardop_connect), through
- *           every ARDOP lock (GEN_TX_BENCH_ARDOP is 0: refused today)
+ *   MODEM   an RMS gateway over the air, through the app's own modem
+ *           (wl_link.h: ARDOP in WINLINK.BIN). The connection is started
+ *           only by the operator's CONNECT on the page, through the
+ *           modem's locks and limits; this file only moves bytes
  *
  * The account password: typed on the radio (wl_password_set), kept in RAM
  * only, never on the card and never in the log (log_secret), and given to
@@ -32,14 +32,14 @@
 #define WL_PASS_MAX    32
 #define WL_GW_MAX      10               /* a gateway's call: CALL or CALL-SSID */
 #define WL_TO_IN       200              /* the To line typed, at most */
-#define WL_LINK_WAIT_MS 120000          /* ARDOP: the session to come up, at most */
+#define WL_LINK_WAIT_MS 120000          /* the modem: the connection to come up, at most */
 
-enum { WL_ROUTE_TELNET, WL_ROUTE_ARDOP, WL_ROUTES };
+enum { WL_ROUTE_TELNET, WL_ROUTE_MODEM, WL_ROUTES };
 
 /* the session, as the page shows it */
 enum {
     WLX_IDLE,                           /* none yet */
-    WLX_CONNECTING,                     /* the connection (Wi-Fi: the CMS; ARDOP: waiting for CONNECT) */
+    WLX_CONNECTING,                     /* the connection (Wi-Fi: the CMS; the modem: calling the gateway) */
     WLX_LOGIN,                          /* logging in */
     WLX_MAIL,                           /* mail going and coming */
     WLX_DONE,                           /* ended in order */
@@ -76,7 +76,8 @@ struct wl_status {
     int last_job, result;               /* the last one finished: WLJ_*, WLR_* */
     int session;                        /* WLX_* */
     int route;
-    int want_disc;                      /* ARDOP: the mail is over, the page ends the session */
+    int want_disc;                      /* the modem: the mail is over (or never began), the page disconnects */
+    int speed;                          /* the modem's bits a second now, 0 not known */
     uint32_t done, total;               /* bytes of the message under way */
     int sent, received;                 /* this session */
     char line[80];                      /* the last status line (no secret in it) */
@@ -95,7 +96,7 @@ int wl_ask_delete(int box, uint32_t num);
 int wl_ask_compose(const char *to, const char *subject, const char *body, uint32_t utc);
 /* the gateway list's request (To INQUIRY, Subject REQUEST) into the outbox */
 int wl_ask_catalog(uint32_t utc);
-/* a session by @route; @gateway (ARDOP's) the gateway's call */
+/* a session by @route; @gateway (the modem's) the gateway's call */
 int wl_ask_connect(int route, const char *gateway);
 void wl_ask_stop(void);
 /* after a READ answered WLR_OK: the text (NUL-ended, heap: vPortFree it),

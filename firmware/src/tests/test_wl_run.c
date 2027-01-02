@@ -16,10 +16,14 @@
  *   message received into the inbox and shown; a wrong password refused;
  *   a refused login (*** line) said; no Wi-Fi said; no password typed:
  *   not started;
- * - ARDOP: the same session over the ARDOP stream once it is up (nothing
- *   here keys: the stream is the ARDOP task's, stood in for here); no
- *   connection in time, or a session that ended, said; B2F's bytes never
- *   dropped when the stream takes only part;
+ * - the modem (wl_link.h): the same session over its byte stream once it
+ *   is up (nothing here keys: the modem is stood in for; ARDOP's real one
+ *   is test_wl_air's); no connection in time, or a session that ended,
+ *   said, with the modem's reason; B2F's bytes never dropped when the
+ *   stream takes only part, nor when it ends with the last of them; our
+ *   last line (FQ) out before we hang up; a message the card does not
+ *   take never told to the gateway as received; a connect that does not
+ *   begin has the modem's call ended;
  * - wl_body_of: an inbox message's body for the gateway list's reader.
  *
  * Calls made up (N0CALL, K1ABC); the password is made up too. */
@@ -75,7 +79,6 @@ void log_secret(int slot, const char *t)
 static int sock = -1, sock_state = TCPS_IDLE, opens, open_fails;
 static char opened_host[64];
 static int opened_port, opened_secure;
-static int part_write;                  /* ARDOP: the stream takes 7 bytes at most a call */
 
 static int sock_read(uint8_t *out, int cap)
 {
@@ -125,42 +128,88 @@ void tcp_stream_close(void)
 }
 const char *tcp_stream_name(enum tcp_stream_state s) { return s == TCPS_NO_NET ? "no network" : "other"; }
 
-static int alink = ARDOP_LINK_WAIT, attached, attaches;
-int ardop_data_attach(void)
+#ifndef WL_AIR                          /* tests/test_wl_air.c includes this file: ARDOP is its modem */
+/* the app's modem (apps/winlink/wl_link.h), stood in for */
+static int alink = WL_LINK_WAIT, attached, attaches;
+static int part_write;                  /* the stream takes 7 bytes at most a call */
+static int held, held_tick;             /* bytes written not yet sent on: on the air for a while */
+static uint8_t ring[65536];             /* received, not read yet */
+static int ring_n;
+static int m_attach(void)
 {
     if (attached)
         return -1;
     attached = 1;
     attaches++;
+    held = ring_n = 0;
     return 0;
 }
-void ardop_data_detach(void) { attached = 0; }
-int ardop_data_read(uint8_t *out, int cap)
+static void m_detach(void) { attached = 0; held = 0; }
+static void m_pull(void)
 {
-    int n = attached && alink == ARDOP_LINK_UP ? sock_read(out, cap) : 0;
+    int n;
 
-    if (attached && alink == ARDOP_LINK_UP && sock < 0)
-        alink = ARDOP_LINK_ENDED;        /* the far end closed: the session over */
+    while (attached && alink == WL_LINK_UP && ring_n < (int)sizeof ring &&
+           (n = sock_read(ring + ring_n, (int)sizeof ring - ring_n)) > 0) {
+        ring_n += n;
+        usleep(2000);                   /* what comes right behind it, a hang-up too, is seen with it */
+    }
+}
+static int m_read(uint8_t *out, int cap)
+{
+    int n;
+
+    if (!attached)
+        return 0;
+    n = cap < ring_n ? cap : ring_n;
+    memcpy(out, ring, (size_t)n);
+    memmove(ring, ring + n, (size_t)(ring_n - n));
+    ring_n -= n;
     return n;
 }
-int ardop_data_write(const uint8_t *d, int n)
+static uint8_t out_held[512];
+static int m_write(const uint8_t *d, int n)
 {
-    if (!attached || alink != ARDOP_LINK_UP)
+    if (!attached || alink != WL_LINK_UP)
         return 0;
-    return sock_write(d, part_write && n > 7 ? 7 : n);
+    if (part_write && n > 7)
+        n = 7;
+    if (n > (int)sizeof out_held - held)
+        n = (int)sizeof out_held - held;
+    memcpy(out_held + held, d, (size_t)n);      /* on the air a little later: lost if let go before */
+    held += n;
+    held_tick = 3;
+    return n;
 }
-int ardop_data_link(int *idle)
+static int m_state(int *idle)
 {
+    m_pull();                           /* received since the last read: the end never hides them */
+    if (attached && held && --held_tick <= 0) {
+        sock_write(out_held, held);
+        held = 0;
+    }
+    if (attached && alink == WL_LINK_UP && sock < 0)
+        alink = WL_LINK_ENDED;          /* the far end closed: the session over */
     if (idle)
-        *idle = 1;
-    return attached ? alink : ARDOP_LINK_ENDED;
+        *idle = !held;
+    return attached ? alink : WL_LINK_ENDED;
 }
+static int m_speed(void) { return 400; }
+static const char *m_reason = "no answer";
+static void m_why(char *out, int size) { format(out, size, "%s", m_reason); }
+
+const struct wl_link wl_modem = {
+    .name = "MODEM",
+    .attach = m_attach, .detach = m_detach, .read = m_read, .write = m_write,
+    .state = m_state, .speed = m_speed, .why = m_why,
+};
+#endif
 
 /* ------------------------------------------------------------ the far end (a child process) */
 
-enum { FAR_TELNET = 1, FAR_WRONG_PASS = 2, FAR_REFUSE = 4 };
+enum { FAR_TELNET = 1, FAR_WRONG_PASS = 2, FAR_REFUSE = 4, FAR_NO_MAIL = 8, FAR_QUICK = 16, FAR_HANGS_UP = 32 };
 /* the child's exit: these bits */
-enum { GOT_OURS = 1, SAW_PASS = 2, LOGGED_IN = 4, LOGIN_OK = 8, SAW_SECRET_PR = 16 };
+enum { GOT_OURS = 1, SAW_PASS = 2, LOGGED_IN = 4, LOGIN_OK = 8, SAW_SECRET_PR = 16, ENDED_WELL = 32, TAKEN = 64 };
 
 static int far_fd;
 static uint8_t far_seen[65536];
@@ -315,6 +364,7 @@ static void far_run(int fd, int mode)
 
     far_fd = fd;
     far_mode = mode;
+    far_delivered = mode & FAR_NO_MAIL ? 1 : 0;
     /* its message for N0CALL */
     far_msg_n = sbx_wl_msg_begin(far_msg, sizeof far_msg, "GWMSG0000001", 2026, 12, 18, 12, 0, "K1ABC",
                                  "Net tonight", "K1ABC");
@@ -356,6 +406,8 @@ static void far_run(int fd, int mode)
         while ((ev = sbx_wl_event(0, &err)) > 0)
             if (ev == SBX_WL_EV_LOGGED_IN)
                 bits |= LOGIN_OK;
+        if ((mode & FAR_QUICK && sbx_wl_state() >= 6) || (mode & FAR_HANGS_UP && bits & LOGIN_OK))
+            break;                      /* hangs up at once, its last bytes just sent */
         if (sbx_wl_state() >= 6 && !end_at)
             end_at = (int)far_ms();
         if (end_at && (int)far_ms() - end_at > 300)
@@ -371,6 +423,10 @@ static void far_run(int fd, int mode)
     }
     if (far_got)
         bits |= GOT_OURS;
+    if (sbx_wl_state() == 6)
+        bits |= ENDED_WELL;
+    if (far_delivered)
+        bits |= TAKEN;
     if (has_bytes(far_seen, far_seen_n, PASS))
         bits |= SAW_PASS;
     if (has_bytes(far_seen, far_seen_n, ";PR:"))
@@ -490,7 +546,7 @@ static void fresh_station(void)
 
 /* ------------------------------------------------------------ the tests */
 
-static void memory(size_t used0)
+__attribute__((unused)) static void memory(size_t used0)
 {
     make_card();
     fresh_station();
@@ -516,7 +572,7 @@ static void memory(size_t used0)
     CHECK_EQ(host_heap_used, used0);
 }
 
-static void compose(size_t used0)
+__attribute__((unused)) static void compose(size_t used0)
 {
     struct wl_head h;
     uint32_t num;
@@ -617,7 +673,7 @@ static void compose(size_t used0)
 }
 
 /* a session to its end */
-static int run_session(void)
+__attribute__((unused)) static int run_session(void)
 {
     /* the clock as the far end's: real milliseconds (from where the test left it) */
     uint32_t base = host_rtos_ticks - far_ms(), t0 = far_ms();
@@ -740,7 +796,10 @@ __attribute__((unused)) static void telnet(size_t used0)
     CHECK_STR(secret, "");
 }
 
-__attribute__((unused)) static void ardop(size_t used0)
+static uint32_t inbox_num = 1;          /* the one message modem() leaves in the inbox */
+
+#ifndef WL_AIR
+__attribute__((unused)) static void modem(size_t used0)
 {
     struct wl_head h;
     uint32_t num;
@@ -754,47 +813,123 @@ __attribute__((unused)) static void ardop(size_t used0)
     CHECK_EQ(finish(), WLR_OK);
 
     /* the session never comes up: given up, the stream let go */
-    alink = ARDOP_LINK_WAIT;
-    CHECK_EQ(wl_ask_connect(WL_ROUTE_ARDOP, "K1ABC-10"), 0);
+    alink = WL_LINK_WAIT;
+    CHECK_EQ(wl_ask_connect(WL_ROUTE_MODEM, "K1ABC-10"), 0);
     for (int i = 0; i < 10; i++)
         wl_poll();
     CHECK(attached);
     CHECK_EQ(now_st().session, WLX_CONNECTING);
     host_rtos_ticks += WL_LINK_WAIT_MS + 1;
     CHECK_EQ(run_session(), WLX_FAILED);
-    CHECK(find_str(now_st().line, "not connected in time") != 0);
+    CHECK_STR(now_st().line, "MODEM: not connected in time");
     CHECK(!attached);
     CHECK(now_st().want_disc);
     /* it ended (CONNECT refused, the page closed) */
-    alink = ARDOP_LINK_ENDED;
-    CHECK_EQ(wl_ask_connect(WL_ROUTE_ARDOP, "K1ABC-10"), 0);
+    alink = WL_LINK_ENDED;
+    CHECK_EQ(wl_ask_connect(WL_ROUTE_MODEM, "K1ABC-10"), 0);
     CHECK_EQ(run_session(), WLX_FAILED);
-    CHECK(find_str(now_st().line, "no connection") != 0);
+    CHECK_STR(now_st().line, "MODEM: no answer");
+
+    /* not begun (no password): the modem, calling already, is sent home */
+    alink = WL_LINK_WAIT;
+    wl_password_forget();
+    CHECK_EQ(wl_ask_connect(WL_ROUTE_MODEM, "K1ABC-10"), 0);
+    CHECK_EQ(finish(), WLR_NO_PASS);
+    CHECK(now_st().want_disc);
+    wl_password_set(PASS);
+    /* stopped before it began: it does not begin after all */
+    attaches = 0;
+    CHECK_EQ(wl_ask_connect(WL_ROUTE_MODEM, "K1ABC-10"), 0);
+    wl_ask_stop();
+    wl_poll();
+    wl_poll();
+    CHECK_EQ(now_st().job, WLJ_NONE);
+    CHECK_EQ(now_st().session, WLX_FAILED);
+    CHECK_STR(now_st().line, "Stopped");
+    CHECK(now_st().want_disc);
+    CHECK_EQ(attaches, 0);
+
+    /* the gateway hangs up in the middle: said, our message kept */
+    far_start(FAR_HANGS_UP);
+    alink = WL_LINK_UP;
+    m_reason = "disconnected";
+    CHECK_EQ(wl_ask_connect(WL_ROUTE_MODEM, "K1ABC-10"), 0);
+    CHECK_EQ(run_session(), WLX_FAILED);
+    far_end();
+    CHECK_STR(now_st().line, "Connection lost: disconnected");
+    CHECK_EQ(now_st().n[WL_OUT], 1);
+    CHECK_EQ(now_st().n[WL_SENT], 0);
 
     /* up: the whole session, the stream taking 7 bytes a call */
     far_start(0);
-    alink = ARDOP_LINK_WAIT;
+    alink = WL_LINK_WAIT;
     part_write = 1;
-    CHECK_EQ(wl_ask_connect(WL_ROUTE_ARDOP, "K1ABC-10"), 0);
+    CHECK_EQ(wl_ask_connect(WL_ROUTE_MODEM, "K1ABC-10"), 0);
     for (int i = 0; i < 10; i++)
         wl_poll();
-    alink = ARDOP_LINK_UP;
+    alink = WL_LINK_UP;
     CHECK_EQ(run_session(), WLX_DONE);
     bits = far_end();
     part_write = 0;
     CHECK(bits >= 0 && (bits & LOGIN_OK));
     CHECK(bits >= 0 && (bits & GOT_OURS));
     CHECK(bits >= 0 && !(bits & SAW_PASS));
+    CHECK(bits >= 0 && (bits & ENDED_WELL));
     CHECK_EQ(now_st().n[WL_SENT], 1);
     CHECK_EQ(now_st().n[WL_IN], 1);
-    CHECK(now_st().want_disc);          /* the page ends the ARDOP session */
+    CHECK(now_st().want_disc);          /* the page disconnects the modem */
     CHECK(!attached);
     CHECK_EQ(wl_row(WL_IN, 0, &h, &num), 0);
     CHECK_STR(h.subject, "Net tonight");
+
+    /* the gateway has nothing for us: we end it, and our last line (FQ)
+       is out before we hang up, or the gateway says it was cut off */
+    CHECK_EQ(wl_ask_compose("K1ABC", "Second", "One more.", UTC), 0);
+    CHECK_EQ(finish(), WLR_OK);
+    far_start(FAR_NO_MAIL);
+    alink = WL_LINK_UP;
+    CHECK_EQ(wl_ask_connect(WL_ROUTE_MODEM, "K1ABC-10"), 0);
+    CHECK_EQ(run_session(), WLX_DONE);
+    bits = far_end();
+    CHECK(bits >= 0 && (bits & ENDED_WELL));
+    CHECK_EQ(now_st().n[WL_SENT], 2);
+
+    /* the gateway ends it (FQ) and hangs up in the same breath: the FQ
+       and the end come together, and the FQ still counts */
+    far_start(FAR_NO_MAIL | FAR_QUICK);
+    alink = WL_LINK_UP;
+    CHECK_EQ(wl_ask_connect(WL_ROUTE_MODEM, "K1ABC-10"), 0);
+    CHECK_EQ(run_session(), WLX_DONE);
+    far_end();
+
+    /* the card does not take the message: said, and the gateway never
+       hears that we have it; next time it comes again */
+    wl_ask_delete(WL_IN, num);
+    CHECK_EQ(finish(), WLR_OK);
+    CHECK_EQ(now_st().n[WL_IN], 0);
+    far_start(0);
+    alink = WL_LINK_UP;
+    host_card_all_write_fail(1);
+    CHECK_EQ(wl_ask_connect(WL_ROUTE_MODEM, "K1ABC-10"), 0);
+    CHECK_EQ(run_session(), WLX_FAILED);
+    host_card_all_write_fail(0);
+    bits = far_end();
+    CHECK(bits >= 0 && !(bits & TAKEN));
+    CHECK(find_str(now_st().line, "stays at the gateway") != 0);
+    CHECK_EQ(now_st().n[WL_IN], 0);
+    far_start(0);
+    alink = WL_LINK_UP;
+    CHECK_EQ(wl_ask_connect(WL_ROUTE_MODEM, "K1ABC-10"), 0);
+    CHECK_EQ(run_session(), WLX_DONE);
+    bits = far_end();
+    CHECK(bits >= 0 && (bits & TAKEN));
+    CHECK_EQ(now_st().n[WL_IN], 1);
+    CHECK_EQ(wl_row(WL_IN, 0, &h, &inbox_num), 0);
     close_page();
     CHECK_EQ(host_heap_used, used0);
     wl_password_forget();
 }
+#endif
 
 static char body_got[256];
 static int body_n;
@@ -810,14 +945,15 @@ static void body_fn(const char *s, int n, void *ctx)
 
 __attribute__((unused)) static void body_of(size_t used0)
 {
-    /* (the card from ardop(): one inbox message, number 1) */
+    /* (the card from modem(): one inbox message) */
     body_n = 0;
-    CHECK_EQ(wl_body_of(1, body_fn, 0), WLR_OK);
+    CHECK_EQ(wl_body_of(inbox_num, body_fn, 0), WLR_OK);
     CHECK(find_str(body_got, "Net at 0200Z") != 0);
-    CHECK_EQ(wl_body_of(7, body_fn, 0), WLR_NOT_FOUND);
+    CHECK_EQ(wl_body_of(inbox_num + 7, body_fn, 0), WLR_NOT_FOUND);
     CHECK_EQ(host_heap_used, used0);
 }
 
+#ifndef WL_AIR
 int main(void)
 {
     size_t used0 = host_heap_used;
@@ -829,8 +965,9 @@ int main(void)
     printf("test_wl_run: no PC build of shackbox-modes: the sessions not tried (the stand-in, sim/fake_winlink.c)\n");
 #else
     telnet(used0);
-    ardop(used0);
+    modem(used0);
     body_of(used0);
 #endif
     return check_done("test_wl_run");
 }
+#endif

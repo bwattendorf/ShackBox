@@ -165,8 +165,8 @@ ARDOP_SRC := app/ardop.c app/ardop_tx.c app/ardop_id.c app/sstv_pic.c
 ARDOP_PAGE := apps/ardop/ardop_app.c app/ardop_ui.c $(ARDOP_SRC) app/dig_cfg2.c app/dig_ui.c
 ARDOP_AUDIO := ardop_tx_audio
 ARDOP_STACK := ardop_task app/ardop.c:STACK 2048
-# mail over ARDOP or Wi-Fi
-WINLINK_PAGE := $(KIT_STATION_SRC) apps/winlink/wl_app.c apps/winlink/wl_ui.c apps/winlink/wl_run.c $(ARDOP_SRC) $(WL_SRC)
+# mail over Wi-Fi or this app's own modem: ARDOP (apps/winlink/wl_link.h)
+WINLINK_PAGE := $(KIT_STATION_SRC) apps/winlink/wl_app.c apps/winlink/wl_ui.c apps/winlink/wl_run.c apps/winlink/wl_link_ardop.c $(ARDOP_SRC) $(WL_SRC)
 WINLINK_CALLS := wl_ui_build,wl_ui_update,wl_ui_closed
 WINLINK_AUDIO := ardop_tx_audio
 WINLINK_STACK := ardop_task app/ardop.c:STACK 2048

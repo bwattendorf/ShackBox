@@ -61,8 +61,27 @@ private: it is your mail.
    When the mail is
    over the page ends the ARDOP session in order (DISC and the CW ID);
    STOP or closing the page does too.
+   How a real gateway behaves, and the bench before the first one:
+   docs/ARDOP_FIRST_CONTACT.md. A cut message is sent again whole (B2F's
+   RESUME is not used). The hour's 240 frames are about 11 to 16 minutes of a
+   busy session.
 3. Other routes (VARA, Pactor, packet) are not built here: VARA runs on a
    PC (docs/USB_AUDIO.md, PC TX).
+
+### Another modem
+
+The page and the session know a modem only as `wl_modem`
+(`src/apps/winlink/wl_link.h`): open, close, connect, disconnect, read, write,
+state, speed, and why it ended. ARDOP's is `wl_link_ardop.c`. A new modem
+writes its own `wl_link_NAME.c` and builds its own app with the WINLINK page
+in it (`src/apps/pages.mk`, as WINLINK_PAGE and ARDOP's files do today).
+
+**One app, one RAM.** The mail session and the modem run in the same card
+app, each with its own buffers, and hand bytes over in memory. There is no
+hand-over between two apps and no file between them: one app's RAM is gone
+when the next one starts. So a modem must leave room for the session (about
+22 KB from the heap while the page is open, and more while a message is
+packed or read).
 
 The order follows CLAUDE.md "More decisions": the CMS over Wi-Fi first
 (no RF), ARDOP next, behind its locks.
@@ -185,9 +204,8 @@ Wi-Fi, no RF:
 - [ ] REQ: the catalog request goes at the next CONNECT; the reply's LIST:
       what was kept (note the reply's format for the reader).
 
-ARDOP (only after docs/TX_STATUS.md's ARDOP bench checks pass and
-`GEN_TX_BENCH_ARDOP` is unlocked; a second station as the gateway, both
-into dummy loads):
+ARDOP (only after the ARDOP bench checks pass: docs/ARDOP_FIRST_CONTACT.md,
+part A; a second station as the gateway, both into dummy loads):
 
 - [ ] ROUTE ARDOP, the gateway's call, CONNECT: ARDOP's CONNECT (the CW ID,
       ConReq), then the B2F login and the mail; then DISC and the ID.

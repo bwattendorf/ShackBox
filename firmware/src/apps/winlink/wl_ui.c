@@ -1,22 +1,20 @@
-/* MENU > PACKET > WINLINK: see wl_ui.h. Over ARDOP, keys only through
- * ardop.c's CONNECT (the operator's touch here) and DISCONNECT; nothing
- * else here transmits. */
+/* MENU > PACKET > WINLINK: see wl_ui.h. Over the air, keys only through
+ * the modem's own connect (wl_link.h: the operator's touch here) and
+ * disconnect; nothing else here transmits. */
 #include "FreeRTOS.h"
 #include "task.h"
-#include "ardop.h"
 #include "dig_cfg2.h"
 #include "dig_ui.h"
 #include "gps.h"
 #include "heap_room.h"
 #include "kit_page.h"
 #include "kit_station.h"
-#include "gen_tx_text.h"
 #include "lang.h"
 #include "lib.h"
 #include "popup.h"
 #include "theme.h"
 #include "timeset.h"
-#include "tx_guard.h"
+#include "wl_link.h"
 #include "wl_msg.h"
 #include "wl_run.h"
 #include "wl_ui.h"
@@ -36,9 +34,8 @@ enum { F_TO, F_SUBJ, F_BODY, F_PASS, F_GW };
 /* the route and the gateway as last left: saved in the settings
  * (dig_cfg2.h; a gateway that is not a plain call is kept only while the
  * radio is on), read when the page first opens after a start. The
- * password never: wl_run.c keeps it in RAM only. An ARDOP route opens
- * ARDOP's receiver with the page, as before; CONNECT is still the
- * operator's touch */
+ * password never: wl_run.c keeps it in RAM only. The modem's route opens
+ * its receiver with the page; CONNECT is still the operator's touch */
 static int route = WL_ROUTE_TELNET, cfg_restored;
 static char gw[WL_GW_MAX + 1];
 
@@ -84,7 +81,7 @@ static struct {
     int box_shown, dirty, waiting;      /* waiting: the WLJ_* asked, its answer not seen yet */
     uint32_t read_num, read_date;
     int read_box, read_catalog;
-    int ardop_mine, disc_sent;
+    int modem_mine, disc_sent;
     int gw_mine, gw_pending, gw_asked;
     struct wl_status shown;
 } u;
@@ -248,13 +245,13 @@ static void on_row(lv_event_t *e)
     set_view(V_READ);
 }
 
-static void ardop_route(int on)
+static void modem_route(int on)
 {
-    if (on && !u.ardop_mine)
-        u.ardop_mine = !ardop_open();   /* receiving starts; keys nothing */
-    else if (!on && u.ardop_mine) {
-        ardop_close();
-        u.ardop_mine = 0;
+    if (on && !u.modem_mine)
+        u.modem_mine = !wl_modem.open();        /* receiving starts; keys nothing */
+    else if (!on && u.modem_mine) {
+        wl_modem.close();
+        u.modem_mine = 0;
     }
 }
 
@@ -264,36 +261,39 @@ static void connect(void)
 
     if (u.shown.job == WLJ_CONNECT) {
         wl_ask_stop();
-        if (u.ardop_mine)
-            ardop_disconnect();         /* an orderly end of the ARDOP session (DISC, the ID) */
+        if (u.modem_mine)
+            wl_modem.disconnect();      /* an orderly end of its session */
         return;
     }
     if (!wl_password_known()) {
         kit_note(result_text(WLR_NO_PASS));
         return;
     }
-    if (route == WL_ROUTE_ARDOP) {
+    if (route == WL_ROUTE_MODEM) {
         if (!gw[0]) {
             open_kbd(F_GW, tr(STR_WL_GW_LINE), gw, WL_GW_MAX, 1);
             return;
         }
-        if (!u.ardop_mine) {
+        if (!u.modem_mine) {
             kit_note(HEAP_NO_ROOM);
             return;
         }
-        if (wl_ask_connect(WL_ROUTE_ARDOP, gw)) {
+        if (u.waiting || u.shown.job != WLJ_NONE) {
+            kit_note(result_text(WLR_BUSY));
+            return;
+        }
+        why = wl_modem.connect(gw);     /* the operator's touch: every lock of the modem's */
+        if (why) {
+            kit_note(wl_modem.refused(why));
+            return;
+        }
+        u.disc_sent = 0;
+        if (wl_ask_connect(WL_ROUTE_MODEM, gw)) {
+            wl_modem.disconnect();      /* nobody would use it */
             kit_note(result_text(WLR_BUSY));
             return;
         }
         u.waiting = WLJ_CONNECT;
-        u.disc_sent = 0;
-        why = ardop_connect(gw, ARDOP_BW_DEFAULT);      /* the operator's touch: every ARDOP lock */
-        if (why != TXG_OK) {
-            wl_ask_stop();
-            kit_note(why == TXG_LOCKED && ardop_locked() ? tr(STR_ARDOP_LOCKED)
-                         : why == TXG_LOCKED || why == GEN_TX_BUSY || why == GEN_TX_NOT_READY ? tr(STR_ARDOP_NOT_NOW)
-                         : gen_tx_why_tr(why));
-        }
         return;
     }
     if (wl_ask_connect(WL_ROUTE_TELNET, 0))
@@ -319,10 +319,10 @@ static void on_key(lv_event_t *e)
             set_view(V_NEW);
             break;
         case 2:
-            route = route == WL_ROUTE_TELNET ? WL_ROUTE_ARDOP : WL_ROUTE_TELNET;
+            route = route == WL_ROUTE_TELNET ? WL_ROUTE_MODEM : WL_ROUTE_TELNET;
             cfg_save();
-            ardop_route(route == WL_ROUTE_ARDOP);
-            if (route == WL_ROUTE_ARDOP)
+            modem_route(route == WL_ROUTE_MODEM);
+            if (route == WL_ROUTE_MODEM)
                 open_kbd(F_GW, tr(STR_WL_GW_LINE), gw, WL_GW_MAX, 1);
             break;
         case 3:
@@ -433,8 +433,8 @@ void wl_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     if (heap_room(sizeof *u.m) && (u.m = pvPortMalloc(sizeof *u.m)))
         memset(u.m, 0, sizeof *u.m);
     u.open = u.m && !wl_open();
-    if (u.open && route == WL_ROUTE_ARDOP)
-        ardop_route(1);
+    if (u.open && route == WL_ROUTE_MODEM)
+        modem_route(1);
     u.gen_shown = (unsigned)-1;
     u.built = 1;
     u.dirty = 1;
@@ -522,7 +522,7 @@ static const char *session_text(const struct wl_status *s)
 
 static void lines_draw(const struct wl_status *s)
 {
-    char t[160];
+    char t[160], way[48], how[16];
 
     if (!u.open) {
         lv_label_set_text(u.line[0], HEAP_NO_ROOM);
@@ -537,18 +537,23 @@ static void lines_draw(const struct wl_status *s)
         return;
     }
     if (s->session != WLX_IDLE || s->job == WLJ_CONNECT)
-        lv_snprintf(t, sizeof t, "%s: %s", session_text(s), s->line);
+        lv_snprintf(t, sizeof t, s->speed ? "%s: %s, %d bit/s" : "%s: %s", session_text(s), s->line, s->speed);
     else
         lv_snprintf(t, sizeof t, tr(STR_WL_COUNTS), s->n[WL_IN], s->n[WL_OUT], s->n[WL_SENT]);
     lv_label_set_text(u.line[0], t);
     lv_obj_set_style_text_color(u.line[0], ui_c(s->session == WLX_FAILED ? UI_AMBER : UI_FG), 0);
     if (s->job == WLJ_CONNECT && s->total)
         lv_snprintf(t, sizeof t, tr(STR_WL_PROGRESS), (unsigned)s->done, (unsigned)s->total, s->sent, s->received);
-    else
+    else {
+        if (route == WL_ROUTE_MODEM) {
+            wl_modem.setup(how, sizeof how);
+            lv_snprintf(way, sizeof way, tr(STR_WL_ROUTE_MODEM), wl_modem.name, how);
+        }
         lv_snprintf(t, sizeof t, tr(STR_WL_ROUTE_LINE),
-                    route == WL_ROUTE_TELNET ? tr(STR_WL_ROUTE_CMS) : tr(STR_WL_ROUTE_ARDOP),
+                    route == WL_ROUTE_TELNET ? tr(STR_WL_ROUTE_CMS) : way,
                     route == WL_ROUTE_TELNET ? "" : gw[0] ? gw : "-",
                     wl_password_known() ? tr(STR_WL_PASS_SET) : tr(STR_WL_PASS_NONE));
+    }
     lv_label_set_text(u.line[1], t);
 }
 
@@ -578,10 +583,10 @@ void wl_ui_update(void)
         u.m->text = t;
         text_draw(t);
     }
-    /* ARDOP: the mail over, the session ended in order by us */
-    if (s.want_disc && u.ardop_mine && !u.disc_sent) {
+    /* the modem: the mail over, its session ended in order by us */
+    if (s.want_disc && u.modem_mine && !u.disc_sent) {
         u.disc_sent = 1;
-        ardop_disconnect();
+        wl_modem.disconnect();
     }
     /* the gateway list from the message read */
     if (u.gw_mine && u.gw_pending) {
@@ -623,8 +628,8 @@ void wl_ui_closed(void)
     u.kbd_panel = u.kbd_ta = 0;         /* deleted with the page */
     if (u.open)
         wl_close();                     /* a session stopped; the list's memory back */
-    if (u.ardop_mine)
-        ardop_close();                  /* an ARDOP session ended in order, then its task */
+    if (u.modem_mine)
+        wl_modem.close();               /* its session ended in order, then its task */
     if (u.gw_mine)
         wlgw_close();
     if (u.m) {
@@ -634,5 +639,5 @@ void wl_ui_closed(void)
         vPortFree(u.m);
     }
     u.m = 0;
-    u.open = u.ardop_mine = u.gw_mine = 0;
+    u.open = u.modem_mine = u.gw_mine = 0;
 }

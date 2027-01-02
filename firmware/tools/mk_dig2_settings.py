@@ -27,7 +27,7 @@ DIG2 = {
     780: ("<H", 1620),                  # olivia_centre
     782: ("<H", 1000),                  # ardop_bw
     784: ("11s", b"N0CALL-5"),          # ardop_target (made up)
-    795: ("B", 2),                      # wl_route: ARDOP (WL_ROUTE_ARDOP 1 + 1)
+    795: ("B", 2),                      # wl_route: ARDOP (WL_ROUTE_MODEM 1 + 1)
     796: ("11s", b"N0GW-10"),           # wl_gw (made up)
     807: ("B", 30),                     # aprs_min: TIMER offers 30
     808: ("<I", 57),                    # kmem_nr: NR 057

@@ -3477,6 +3477,11 @@ enum str_id {
     STR_ARDOP_LIMIT_SESSION,
     STR_ARDOP_LIMIT_HOUR,
     STR_ARDOP_ID_BY_HAND,
+    STR_ARDOP_END_NO_ANSWER,
+    STR_ARDOP_END_BUSY,
+    STR_ARDOP_END_BANDWIDTH,
+    STR_ARDOP_END_DISC,
+    STR_ARDOP_END_TIMED_OUT,
     STR_WL_INBOX,
     STR_WL_OUTBOX,
     STR_WL_SENT,
@@ -3504,7 +3509,7 @@ enum str_id {
     STR_WL_PROGRESS,
     STR_WL_ROUTE_LINE,
     STR_WL_ROUTE_CMS,
-    STR_WL_ROUTE_ARDOP,
+    STR_WL_ROUTE_MODEM,
     STR_WL_PASS_SET,
     STR_WL_PASS_NONE,
     STR_WL_X_IDLE,
@@ -7888,6 +7893,11 @@ enum str_id {
 #define STR_ARDOP_LIMIT_SESSION_EN "Your session: up to 240 frames an hour"
 #define STR_ARDOP_LIMIT_HOUR_EN "Up to 60 frames an hour (240 in your own session)"
 #define STR_ARDOP_ID_BY_HAND_EN "Stopped without the station ID: identify by hand"
+#define STR_ARDOP_END_NO_ANSWER_EN "No answer to the calls"
+#define STR_ARDOP_END_BUSY_EN "The other station is busy"
+#define STR_ARDOP_END_BANDWIDTH_EN "The other station refused the bandwidth"
+#define STR_ARDOP_END_DISC_EN "Session over"
+#define STR_ARDOP_END_TIMED_OUT_EN "Nothing heard for 2 minutes: session over"
 #define STR_WL_INBOX_EN "INBOX"
 #define STR_WL_OUTBOX_EN "OUTBOX"
 #define STR_WL_SENT_EN "SENT"
@@ -7908,14 +7918,14 @@ enum str_id {
 #define STR_WL_SUBJ_LINE_EN "Subject"
 #define STR_WL_BODY_LINE_EN "The message"
 #define STR_WL_PASS_LINE_EN "Your Winlink password (kept in memory only; empty forgets it)"
-#define STR_WL_GW_LINE_EN "The ARDOP gateway to call (CALL or CALL-SSID)"
+#define STR_WL_GW_LINE_EN "The gateway to call (CALL or CALL-SSID)"
 #define STR_WL_NEW_TO_EN "New message to %s"
 #define STR_WL_NEW_SUBJ_EN "Subject: %s (%d characters of text)"
 #define STR_WL_COUNTS_EN "Inbox %d, outbox %d, sent %d"
 #define STR_WL_PROGRESS_EN "Message %u of %u bytes; sent %d, received %d"
 #define STR_WL_ROUTE_LINE_EN "Route: %s%s; password %s"
 #define STR_WL_ROUTE_CMS_EN "CMS over Wi-Fi"
-#define STR_WL_ROUTE_ARDOP_EN "ARDOP to "
+#define STR_WL_ROUTE_MODEM_EN "%s %s to "
 #define STR_WL_PASS_SET_EN "typed"
 #define STR_WL_PASS_NONE_EN "not typed"
 #define STR_WL_X_IDLE_EN "Winlink"
@@ -12293,6 +12303,11 @@ static const char *const lang_key_names[STR_N] = {
     "ARDOP_LIMIT_SESSION",
     "ARDOP_LIMIT_HOUR",
     "ARDOP_ID_BY_HAND",
+    "ARDOP_END_NO_ANSWER",
+    "ARDOP_END_BUSY",
+    "ARDOP_END_BANDWIDTH",
+    "ARDOP_END_DISC",
+    "ARDOP_END_TIMED_OUT",
     "WL_INBOX",
     "WL_OUTBOX",
     "WL_SENT",
@@ -12320,7 +12335,7 @@ static const char *const lang_key_names[STR_N] = {
     "WL_PROGRESS",
     "WL_ROUTE_LINE",
     "WL_ROUTE_CMS",
-    "WL_ROUTE_ARDOP",
+    "WL_ROUTE_MODEM",
     "WL_PASS_SET",
     "WL_PASS_NONE",
     "WL_X_IDLE",

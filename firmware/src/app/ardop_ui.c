@@ -220,6 +220,28 @@ static const char *state_text(const struct ardop_status *s)
     return tr(STR_ARDOP_ST_OFF);
 }
 
+/* line 6: a refusal of ours, else how the last session ended */
+static const char *end_text(const struct ardop_status *s)
+{
+    if (s->why != TXG_OK)
+        return gen_tx_why_tr(s->why);
+    if (s->state != ARDOP_IDLE)
+        return "";
+    switch (s->end) {
+    case ARDOP_END_NO_ANSWER:
+        return tr(STR_ARDOP_END_NO_ANSWER);
+    case ARDOP_END_BUSY:
+        return tr(STR_ARDOP_END_BUSY);
+    case ARDOP_END_BANDWIDTH:
+        return tr(STR_ARDOP_END_BANDWIDTH);
+    case ARDOP_END_DISC:
+        return tr(STR_ARDOP_END_DISC);
+    case ARDOP_END_TIMED_OUT:
+        return tr(STR_ARDOP_END_TIMED_OUT);
+    }
+    return "";
+}
+
 static void draw(const struct ardop_status *s)
 {
     char t[128];
@@ -241,7 +263,7 @@ static void draw(const struct ardop_status *s)
     lv_label_set_text(u.line[4], s->on_air ? tr(STR_ARDOP_ON_AIR) : tr(STR_ARDOP_RECEIVING));
     lv_obj_set_style_text_color(u.line[4], ui_c(s->on_air ? UI_RED : UI_FG), 0);
     lv_label_set_text(u.line[5], s->in_session ? tr(STR_ARDOP_LIMIT_SESSION) : tr(STR_ARDOP_LIMIT_HOUR));
-    lv_label_set_text(u.line[6], s->why != TXG_OK ? gen_tx_why_tr(s->why) : "");
+    lv_label_set_text(u.line[6], end_text(s));
     lv_obj_set_style_text_color(u.line[6], ui_c(UI_AMBER), 0);
     lv_label_set_text(u.line[7], s->no_call ? tr(STR_ARDOP_NO_CALL)
                       : s->id_state == ARDOP_ID_NOT_SENT ? tr(STR_ARDOP_ID_BY_HAND)

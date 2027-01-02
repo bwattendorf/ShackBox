@@ -1079,6 +1079,12 @@ export TEST_SRC_cp_pages := $(TEST_SRC_cp_tune) $(wildcard tests/pages/*.c) app/
     -DLV_CONF_INCLUDE_SIMPLE -ffunction-sections -fdata-sections -Wl,--gc-sections
 export TEST_SRC_cp_card := -DCP_GOLDEN="$(abspath ../../crates/codeplug/tests/golden/own.bin)" $(SBX_MODES_HOST_LIB) -lpthread -ldl
 export TEST_SRC_wlgw_run := -Iwifi apps/winlink/wl_cfg.c apps/winlink/wl_http.c apps/winlink/wl_cat.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
+# test_wl_air: Winlink over ARDOP from CONNECT to the closing ID, the radio's own
+# files whole with the library's PC build, a gateway in a second process (nothing
+# stands in for the library: without its PC build the test is left out)
+TESTS += $(if $(wildcard $(SBX_MODES_HOST_LIB)),wl_air)
+export TEST_SRC_wl_air := -Iwifi -Iui -Itests tests/host/wl_air_radio.c apps/winlink/wl_link_ardop.c apps/winlink/wl_msg.c app/sstv_pic.c drivers/tx_guard.c \
+    $(SBX_MODES_HOST_LIB) -lpthread -ldl
 export TEST_SRC_wl_run := -Iwifi apps/winlink/wl_msg.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
 # (not FreeDV's: it needs codec2, fetched for the ARM build only)
 export TEST_SRC_dv_area := $(filter-out modes/rds.c modes/fdv.c modes/fdv_port.c modes/fdv_neon.c,$(MODES)) app/dr.c tests/host/dstar_lib_host.c \

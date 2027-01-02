@@ -65,6 +65,7 @@ struct ardop_status {
     int id_state;                       /* the closing ID (ardop_tx.h ARDOP_ID_*) */
     int last_event;                     /* SBX_ARDOP_EV_* */
     int end;                            /* ARDOP_END_* */
+    int speed;                          /* bits a second on the air of the data frames in use, 0 none yet */
     uint32_t rx_bytes;                  /* data received in this session */
     uint32_t lost;                      /* receive samples dropped (the task behind) */
     uint32_t stack_free;                /* bytes of the task's stack never used */

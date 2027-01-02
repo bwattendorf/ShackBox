@@ -331,7 +331,10 @@ int ardop_data_read(uint8_t *out, int cap)
 
 int ardop_data_write(const uint8_t *d, int n)
 {
-    return pipe && pipe->link == ARDOP_LINK_UP ? bring_put(&pipe->tx, d, n) : 0;
+    if (!pipe || pipe->link != ARDOP_LINK_UP || (n = bring_put(&pipe->tx, d, n)) <= 0)
+        return 0;
+    pipe->idle = 0;                     /* at once, not at the task's next round: these must still go out */
+    return n;
 }
 
 int ardop_data_link(int *idle)
@@ -379,6 +382,8 @@ static void data_move(int ls)
             ;                           /* stays ended */
         else if (up)
             p->link = ARDOP_LINK_UP;
+        else if (t.inited && !bring_room(&p->rx) && p->link == ARDOP_LINK_UP)
+            ;                           /* over, but the library may have more for the reader: next round */
         else if (p->link == ARDOP_LINK_UP || t.closing || (int)t.ends != p->ends0)
             p->link = ARDOP_LINK_ENDED; /* the session over (or it never came): the stream with it */
         p->idle = !bring_used(&p->tx) && (!t.inited || !ardop_tx_data_pending());
@@ -416,7 +421,9 @@ static void status(void)
             s.bandwidth = sbx_ardop_bandwidth();
             k = sbx_ardop_remote(s.remote, sizeof s.remote);
             s.remote[k > 0 && k < (int)sizeof s.remote ? k : 0] = 0;
+            s.speed = sbx_ardop_speed();
         } else {
+            s.speed = 0;
             s.bandwidth = t.bw;
         }
     }
@@ -611,6 +618,14 @@ static void ask(int req, const char *target, int bw)
     taskEXIT_CRITICAL();
 }
 
+/* CONNECT refused after the touch was taken: nothing stays armed */
+static int not_called(int why)
+{
+    gen_tx_disarm(GEN_TX_ARDOP);
+    tx_guard_ardop_session(0);
+    return why;
+}
+
 int ardop_connect(const char *target, int bw_hz)
 {
     char to[ARDOP_TARGET_MAX + 1], me[ARDOP_ID_CALL_MAX + 1];
@@ -626,15 +641,10 @@ int ardop_connect(const char *target, int bw_hz)
     if (why != TXG_OK)
         return why;
     why = tx_guard_ardop_session(1);    /* the 240-an-hour limit: the operator's session */
-    if (why != TXG_OK) {
-        gen_tx_disarm(GEN_TX_ARDOP);
-        return why;
-    }
-    if (ardop_tx_hour_late()) {         /* no room in the hour for a call and its end */
-        gen_tx_disarm(GEN_TX_ARDOP);
-        tx_guard_ardop_session(0);
-        return TXG_BUDGET;
-    }
+    if (why == TXG_OK && ardop_tx_hour_late())
+        why = TXG_BUDGET;               /* no room in the hour for a call and its end */
+    if (why != TXG_OK)
+        return not_called(why);
     taskENTER_CRITICAL();
     st.why = TXG_OK;
     taskEXIT_CRITICAL();
