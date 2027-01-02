@@ -2852,7 +2852,7 @@ volatile int radio_vd_mv = -1;
 
 static void read_vd(void)
 {
-    radio_vd_mv = (int)adc_read(7) * 9189 / 1000;  /* 3300 / 1023 / 0.359 = 9.189 mV a count */
+    radio_vd_mv = radio_vd_of(adc_read(7));
 }
 
 /* the PA's bias for @band: *f final, *d driver */

@@ -377,6 +377,11 @@ int radio_tx_swr_x10(int gamma);
 int radio_tx_alc_pct(int band, int alcl);
 /* the supply, mV (-1 until read): AN7 */
 extern volatile int radio_vd_mv;
+/* ... from AN7's count: 3300 mV over 1023, through a divider of 0.359 */
+static inline int radio_vd_of(unsigned an7)
+{
+    return (int)an7 * 8986 / 1000;     /* 9189 until 2027-01-02: 2.3 % too much */
+}
 /* by hand, for the console: a sub-CPU command (fb XX) and a register
  * write (fc REG VAL), sent by radio_sub_apply(); -1 when done */
 extern volatile int radio_sub_cmd, radio_sub_reg, radio_sub_val;

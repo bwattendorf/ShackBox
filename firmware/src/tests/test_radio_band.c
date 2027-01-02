@@ -19,6 +19,21 @@ int radio_lo_bad(void)
     return lo_bad;
 }
 
+/* the battery by AN7 (BTVIN): Icom's own marks, docs/ic705/BOARD.md; the
+ * low battery's 6.9 V and 6.6 V are judged by it */
+static void supply(void)
+{
+    static const struct { unsigned an7; int mv; } marks[] = { { 0x300, 6900 }, { 0x337, 7400 }, { 0x391, 8200 } };
+
+    for (int i = 0; i < 3; i++)
+        CHECK(radio_vd_of(marks[i].an7) > marks[i].mv - 15 && radio_vd_of(marks[i].an7) < marks[i].mv + 15);
+    for (int mv = 6000; mv <= 8400; mv += 10) {     /* through the divider and back, within a count */
+        int back = radio_vd_of((unsigned)(mv * 0.359 / 3300 * 1023));
+
+        CHECK(back <= mv + 1 && back > mv - 11);
+    }
+}
+
 static void band_records(void)
 {
     CHECK_EQ(radio_band_of(29999), -1);
@@ -147,6 +162,7 @@ static void watch(void)
 
 int main(void)
 {
+    supply();
     band_records();
     tx_path();
 #ifdef SBX_RX800
