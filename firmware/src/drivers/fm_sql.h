@@ -15,7 +15,9 @@
  *                    quieting, at 1) to FM_SQL_T_HI (10 dB, at 126) in a
  *                    straight line; closed once it is more than
  *                    FM_SQL_HYST (3 dB) under the threshold for
- *                    FM_SQL_HANG_MS (150 ms) running
+ *                    FM_SQL_HANG_MS (150 ms) running; at SQL 1 to 11 %
+ *                    (1..28) once it is under FM_SQL_SHUT_LEAST (1 dB)
+ *                    so long, where 3 dB under is 0.5 dB, 0 or less
  *   SQL 127 .. 255   (50 % up) the noise test at FM_SQL_T_HI, and the
  *                    S-meter squelch too (radio.c), as stock
  * No reading (stock's SHARC program, or not FM: @quiet -1): open, the
@@ -40,6 +42,16 @@
 #define FM_SQL_T_LO 4                   /* the reading's units (0.5 dB) at SQL 1: 2 dB */
 #define FM_SQL_T_HI 20                  /* ... at SQL 126 and up: 10 dB */
 #define FM_SQL_HYST 6                   /* 3 dB */
+/* The least closing point (#294): at 0 it never closed again on an empty
+ * channel, and at 1 late, as the noise reads 0 to 1 but for 1 to 5 % of the
+ * polls (the narrow filters read higher). It is the one FM_BUSY_SQL has
+ * had all along, so "somebody on the channel" is never clear where SQL 0
+ * says busy. The weakest signal that opens it holds it, but for SQL 1 % in
+ * the two narrow filters and 2 to 5 % in the narrowest: there it opens by
+ * chance, on signals under the noise (C/N about -6 dB in the filter), and
+ * such a one may close it again; 3 dB stronger it holds
+ * (tests/test_fm_sql.c, simulated) */
+#define FM_SQL_SHUT_LEAST 2
 #define FM_SQL_OPEN_N 2                 /* polls (about 10 ms each) at the threshold to open */
 #define FM_SQL_HANG_MS 150              /* under the closing point this long to close */
 
@@ -82,9 +94,9 @@ int fm_sql_busy(int quiet, int carrier, int sql, int squelch_open);
  * 0 to 3, a carrier as strong as the noise 6, 10 dB over it 20,
  * AM_SQL_MOST and no more above (c is all but 1 there). Under 6 dB it
  * reads up to 1 dB high: am.c leaves the weak moments out.
- * The thresholds, the hysteresis, the polls and the hang are FM's, but it
- * never stays open on an empty channel: the closing point is over
- * AM_SQL_EMPTY at least, where FM's goes down to 0 at SQL 8 % and less.
+ * The thresholds, the hysteresis, the polls and the hang are FM's; the
+ * closing point is over AM_SQL_EMPTY at least (FM: FM_SQL_SHUT_LEAST), so
+ * it never stays open on an empty channel.
  * The same fm_sql state; no reading (-1) is open, as fm_sql_step(). */
 #define AM_SQL_MOST 30
 #define AM_SQL_EMPTY 3                  /* an empty channel reads this at the most */

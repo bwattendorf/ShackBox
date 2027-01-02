@@ -18,9 +18,12 @@ void fm_sql_reset(struct fm_sql *s)
     s->live = 0;
 }
 
-/* one poll at the threshold @t (0 none); @shut: under it, it closes */
-static int step(struct fm_sql *s, int t, int shut, int quiet, uint32_t dt_ms)
+/* one poll at the threshold @t (0 none); it closes 3 dB under that, or
+ * under @least where that is higher */
+static int step(struct fm_sql *s, int t, int least, int quiet, uint32_t dt_ms)
 {
+    int shut = t - FM_SQL_HYST > least ? t - FM_SQL_HYST : least;
+
     if (t == 0 || quiet < 0) {
         fm_sql_reset(s);                /* SQL 0, or no reading: open */
         return 1;
@@ -55,9 +58,7 @@ static int step(struct fm_sql *s, int t, int shut, int quiet, uint32_t dt_ms)
 
 int fm_sql_step(struct fm_sql *s, int sql, int quiet, uint32_t dt_ms)
 {
-    int t = fm_sql_threshold(sql);
-
-    return step(s, t, t - FM_SQL_HYST, quiet, dt_ms);
+    return step(s, fm_sql_threshold(sql), FM_SQL_SHUT_LEAST, quiet, dt_ms);
 }
 
 int fm_sql_busy(int quiet, int carrier, int sql, int squelch_open)
@@ -86,9 +87,7 @@ int am_sql_quiet(int c)
 
 int am_sql_step(struct fm_sql *s, int sql, int quiet, uint32_t dt_ms)
 {
-    int t = fm_sql_threshold(sql), shut = t - FM_SQL_HYST;
-
-    return step(s, t, shut > AM_SQL_EMPTY ? shut : AM_SQL_EMPTY + 1, quiet, dt_ms);
+    return step(s, fm_sql_threshold(sql), AM_SQL_EMPTY + 1, quiet, dt_ms);
 }
 
 int am_sql_busy(int s_over, int quiet, int carrier)
