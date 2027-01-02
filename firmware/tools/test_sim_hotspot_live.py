@@ -44,8 +44,8 @@ with tempfile.TemporaryDirectory() as tmp:
     (out / "said.txt").write_text(said)
     ok(r.returncode == 0, "the simulator ran: " + r.stderr[-300:])
     s = [dict(x.split("=") for x in l.split()) for l in re.findall(r"hotlook: (.*)", said)]
-    ok(len(s) == 24, "%d states said" % len(s))
-    s += [{}] * 24
+    ok(len(s) == 25, "%d states said" % len(s))
+    s += [{}] * 25
 
     def state(i, what, **want):
         got = {k: s[i].get(k) for k in want}
@@ -87,7 +87,13 @@ with tempfile.TemporaryDirectory() as tmp:
     state(22, "AUTO, START on FREQ already", live=3, hz=433650000, dup=0)
     state(23, "RADIO: the shift and the tone back", live=0, link=0, hz=433650000, dup=DUP_MINUS, tone="1/8")
     ok("tuned" in s[22] and s[22]["tuned"] == s[23].get("tuned"), "and nothing asked of AUTO's tuning (%s, %s)" % (s[22].get("tuned"), s[23].get("tuned")))
-    for i, x in enumerate(s[:24]):
+    # NET VOICE
+    air = "RF TX ON: network calls go on the air"
+    voice = [said.split("voice %s\n" % k, 1)[-1].split("\ntexts:", 1)[0] for k in ("hotspot", "off")]
+    ok('"%s"' % air in voice[0] and "Receive only" not in voice[0], "NET VOICE says that its rooms go on the air: " + voice[0])
+    ok(air not in voice[1], "NET VOICE with LINK off: " + voice[1])
+    state(24, "LINK off there", link=0, live=0, relay=0, rf_tx=0)
+    for i, x in enumerate(s[:25]):
         ok(x.get("asked") == "0" and x.get("keyed") == "-1", "%d: nothing asked for the transmitter (%s)" % (i, x))
     # "fit text": a text cut off or off the screen, or covered by a key. What
     # a page over the whole screen or the question lies over is not looked at
@@ -108,7 +114,7 @@ with tempfile.TemporaryDirectory() as tmp:
             ok(not left, "%s: %s" % (page, "\n    ".join(left)))
         elif line.startswith("fit: "):
             lines.append(line)
-    ok(n == 10, "%d pages checked for texts" % n)
+    ok(n == 11, "%d pages checked for texts" % n)
 
 print("test_sim_hotspot_live: %d checks, %d failed" % (checks, failed))
 sys.exit(failed != 0)

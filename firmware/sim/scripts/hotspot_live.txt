@@ -284,3 +284,24 @@ ui touch 50 248
 wait 2500
 hotlook say
 hotlook fixed
+# NET VOICE while HOTSPOT runs: a room touched there goes on the air too
+radio 145500000 FM
+wait 500
+ui touch 240 248
+wait 900
+ui touch 300 196
+wait 2000
+ui key EXIT
+wait 700
+ui open NET VOICE
+wait 1500
+echo voice hotspot
+texts
+echo page netvoice
+fit text
+shot live_netvoice.png
+ui touch 390 163
+wait 1500
+echo voice off
+texts
+hotlook say

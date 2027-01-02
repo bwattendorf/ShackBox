@@ -2,7 +2,9 @@
  * voice network and a room, listen, and see who is talking. It is a front
  * door over ShackBox's own engines (app/hotspot.c, app/nt.c): it adds no
  * network of its own, opens no socket, and has no transmit key. LINK plays
- * the network on the speaker (receive only, as the hotspot does); TALK is
+ * the network on the speaker. It is the hotspot's one link: with its RF TX on
+ * (SETUP's, or LIVE's START while LINK stays on) a room touched here goes on
+ * the air as well, with no question asked, and the page says so. TALK is
  * Network Terminal's (nt.h), with its lock, and this only shows its state
  * and never unlocks it. The saved rooms are NET VOICE's own card file
  * (NETVOICE.TXT); the rest comes from hotspot_status/nt_status and the

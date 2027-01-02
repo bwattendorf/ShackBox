@@ -8,6 +8,7 @@
 #include "cfg_file.h"
 #include "hotspot.h"
 #include "hs_core.h"
+#include "hs_live.h"
 #include "lang.h"
 #include "lib.h"
 #include "menu_ui.h"
@@ -59,6 +60,7 @@ static struct {
     char buf[FAV_CAP];
     uint32_t shown;                     /* hs_status.changes drawn */
     struct nv_inputs was;               /* and the readiness facts */
+    int air_was;                        /* and RF TX */
     char heard_call[12];                /* the call the heard line shows ("" none) */
 } p;
 
@@ -142,7 +144,7 @@ static void on_net(lv_event_t *e)
 }
 
 /* a saved room into the hotspot's own settings and its link on (no second
- * engine, no transmit); a change while linked is the hotspot task's to do
+ * engine; with the hotspot's RF TX on, its calls go on the air); a change while linked is the hotspot task's to do
  * (hotspot.c leave_net) */
 static void link_dest(const struct nv_dest *d)
 {
@@ -157,7 +159,7 @@ static void link_dest(const struct nv_dest *d)
     settings_save();
     nv_recent_add(&p.recent, d);
     fill_rows();
-    hotspot_link(1);                    /* start listening, as DV GW's LINK does */
+    hotspot_link(1);                    /* start listening, as DV GW's LINK does; RF TX as it is */
     p.shown = REDRAW;
 }
 
@@ -188,7 +190,7 @@ static void on_listen(lv_event_t *e)
         nv_recent_add(&p.recent, &d);
         fill_rows();
     }
-    hotspot_link(!hs.link_on);          /* the hotspot's own receive-only link */
+    hotspot_link(!hs.link_on);          /* the hotspot's own link */
     p.shown = REDRAW;
 }
 
@@ -383,7 +385,7 @@ void net_voice_ui_update(void)
     struct hs_status hs;
     struct nt_status nt;
     char t[96];
-    int i;
+    int i, on_air;
     static int over;
 
     if (as_ui_is_open() || as_ui_saving()) {
@@ -405,10 +407,12 @@ void net_voice_ui_update(void)
     load_poll();
     inputs(&in, &s, &hs);
     nt_status(&nt);
-    if (hs.changes == p.shown && !memcmp(&in, &p.was, sizeof in))
+    on_air = hsl_on(&s, hotspot_live_on(), HS_LIVE_RF_TX);
+    if (hs.changes == p.shown && !memcmp(&in, &p.was, sizeof in) && on_air == p.air_was)
         return;
     p.shown = hs.changes;
     p.was = in;
+    p.air_was = on_air;
 
     /* the network tiles: ready, dimmed, or chosen. The short mark is shown
      * only when the name and it fit the tile; a dimmed tile shows the rest
@@ -436,14 +440,14 @@ void net_voice_ui_update(void)
         lv_snprintf(t, sizeof t, "%s: %s", net_now(&s), tr(STR_NETVOICE_LINKING));
     lv_label_set_text(p.status, t);
 
-    /* listening / talking (receive only here; talk is DV GW's, with its lock) */
+    /* listening / talking (talk is DV GW's, with its lock) */
     if (nt.talking)
         lv_label_set_text(p.talk, tr(STR_NETVOICE_TALKING));
     else if (hs.link_on && hs_net_voice(s.hsx_net, HS_FROM_NET) < 0 && s.hsx_net == HSN_NXDN)
         lv_label_set_text(p.talk, tr(STR_NETVOICE_IDS_ONLY));
     else if (hs.link_on && hs.link == HS_LINKED)
         lv_label_set_text(p.talk, tr(STR_NETVOICE_LISTENING));
-    else if (hs.link_on)
+    else if (hs.link_on && !on_air)
         lv_label_set_text(p.talk, tr(STR_NETVOICE_RX_ONLY));
     else
         lv_label_set_text(p.talk, "");
@@ -478,8 +482,10 @@ void net_voice_ui_update(void)
     /* LISTEN / STOP */
     lv_label_set_text(p.k_listen_t, hs.link_on ? tr(STR_NETVOICE_STOP) : tr(STR_NETVOICE_LISTEN));
 
-    /* the help line */
-    if (!in.have_call || !in.wifi_joined)
+    /* the help line: first, that a room touched goes on the air as well */
+    if (on_air)
+        lv_label_set_text(p.help, tr(STR_HOTSPOT_RF_TX_ON));
+    else if (!in.have_call || !in.wifi_joined)
         lv_label_set_text(p.help, tr(STR_NETVOICE_FIRST_USE));
     else if (p.sel < 0)
         lv_label_set_text(p.help, tr(STR_NETVOICE_PICK_NET));

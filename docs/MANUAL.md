@@ -2659,8 +2659,9 @@ what the radio is. **PC-tested, radio check pending.**
   LINK alone to listen. The link stays when you change between TERMINAL and
   HOTSPOT. After a power-on it is always RADIO. What START turned on is not
   saved: it ends with LINK off, RADIO, TERMINAL or the power switch, and a later
-  LINK ON only listens. SETUP shows RELAY and RF TX ON meanwhile; a touch there
-  turns them off. RELAY and RF TX that you turned on in SETUP yourself are
+  LINK ON only listens. Until then a room touched in [NET VOICE](#net-voice)
+  goes on the air too, without a question. SETUP shows RELAY and RF TX ON
+  meanwhile; a touch on one of them turns that one off. RELAY and RF TX that you turned on in SETUP yourself are
   saved, and LINK ON uses them again; RADIO and TERMINAL turn those off too.
 - **RPT DIR** opens the [repeater list](#rpt-dir): touch one to go to its
   frequency, shift and tone.
@@ -5036,7 +5037,11 @@ its own and has no transmit key.
   comment; a bad line is skipped, never a crash. **RECENT** shows the last
   rooms you linked. Touch a room to listen.
 - **LISTEN / STOP** starts and stops the link, exactly as DV GW's LINK
-  does; it plays the network on the speaker and **never keys the radio**.
+  does; it plays the network on the speaker. By itself it only listens.
+  **While HOTSPOT runs (DV GW > LIVE), or with RF TX ON in DV GW's SETUP, the
+  calls of a room you touch here go on the air as well, and no question is
+  asked.** The page then says "RF TX ON: network calls go on the air". To only
+  listen, touch RADIO in LIVE first.
   **Save room** adds the linked room to your favorites.
 - **The status line** shows *Not linked*, *linked*, *Listening* or
   *Talking*, with the room. The **last call heard** is shown; touch it to

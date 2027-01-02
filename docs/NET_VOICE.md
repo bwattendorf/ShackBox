@@ -14,8 +14,11 @@ people like about a one-screen chooser.
 ## What it is, and is not
 
 - It is a **page**, not a second network engine. Linking and listening are
-  the hotspot's (`app/hotspot.c`, receive-only: the radio plays what the
-  reflector sends and never keys the air for it). Talking is Network
+  the hotspot's (`app/hotspot.c`): the radio plays what the reflector sends.
+  It is the hotspot's one link, so with its RF TX on (SETUP's, or LIVE's START
+  while LINK stays on) a room touched here goes on the air too, with no
+  question asked; the help line then reads "RF TX ON: network calls go on the
+  air". Every call is checked as always (`hs_air.c`). Talking is Network
   Terminal's (`app/nt.c`), with its own lock.
 - **Nothing here keys the radio.** The page never calls `gen_tx` or
   `radio_tx_ask`; `test_tx_paths` stays as strict. TALK only shows Network
@@ -51,8 +54,8 @@ show a call's IDs only, no sound (`nv_net_has_sound`).
 Touching a room links to it (`link_dest`): it sets the hotspot's network
 (`settings.hsx_net`), the host (`hotspot_set_host`), the DExtra reflector
 (`hotspot_set_ref`) or the DMR talk group (`settings.hsx_tg`), records the
-room in RECENT, and starts the hotspot link — the same receive-only path as
-DV GW's LINK. Module and DG-ID detail still follow **DV GW > SETUP**.
+room in RECENT, and starts the hotspot link, as
+DV GW's LINK does. Module and DG-ID detail still follow **DV GW > SETUP**.
 
 ## Who is talking
 

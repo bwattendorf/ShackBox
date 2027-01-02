@@ -674,11 +674,15 @@ key has no state of its own. It reads and sets the switches there were:
 | TERMINAL | on | on | off, and read back, before TERM and LINK go on |
 | HOTSPOT | on | off | on, by START alone, in RAM |
 
-- START's RELAY and RF TX are a flag in RAM (`hotspot_live_start()` in
-  `app/hotspot.c`), which `configure()` adds to the saved ones while LINK is on.
+- START's RELAY and RF TX are a flag in RAM, a bit each (`hotspot_live_start()`
+  in `app/hotspot.c`), which `configure()` adds to the saved ones while LINK is on.
   LINK off, RADIO, TERMINAL, TERM on and switching off clear it, so after a
   power-on a LINK turned on by another page (NET VOICE) only listens. LIVE writes
-  the saved RELAY and RF TX as OFF only.
+  the saved RELAY and RF TX as OFF only. While the flag is on, a room touched in
+  NET VOICE goes on the air without a question; that page says so.
+- SETUP shows a row ON when its bit or its saved byte (exactly 1) is, draws it
+  again when a bit ends elsewhere, and a touch on a row shown ON clears both of
+  that row alone.
 - START is the one touch that confirms. `hsl_need()` looks at everything first
   (Scout, AllStarLink or EchoLink, the call, `hs_route_net()` with its lock,
   Transmit ON, FREQ, the band plan and licence class, our ID for TX MODE, and
@@ -690,7 +694,10 @@ key has no state of its own. It reads and sets the switches there were:
   `mem_extra_apply`), simplex. What was there is kept in RAM and put back by
   RADIO or TERMINAL while the page is open, once nothing transmits, and only if
   the radio is still on the hotspot's frequency; what was changed by hand
-  meanwhile is left (`mem_extra_vfo_keep()`).
+  meanwhile is left (`mem_extra_vfo_keep()`). With RF MODE AUTO and the radio on
+  FREQ already at START, no frequency is asked for, only the shift, tone and
+  route come back: AUTO goes home by itself, and would take the request for the
+  operator's own tuning.
 - LINK and TERM are off at every start, so the page opens as RADIO.
 - "gaps" is `hsj_gaps()`: the silences the jitter buffer filled between two
   frames it played. The reflector protocols carry no bit error rate that we
