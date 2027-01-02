@@ -483,7 +483,8 @@ static void test_two(void)
     CHECK(picture_error(sstv_pd_mode(95)) < 12);
 }
 
-/* reset part way: nothing more said, looking for a VIS */
+/* reset part way: looking anew, and the rest of that picture is joined late
+ * (test_sstv_fade.c), as one of its own */
 static void test_reset(void)
 {
     struct enc e;
@@ -499,7 +500,10 @@ static void test_reset(void)
     CHECK(!sstv_pd_busy(&dec));
     rx.lines = 0;
     feed(buf + e.n / 2, e.n - e.n / 2);
-    CHECK_EQ(rx.lines, 0);
+    CHECK_EQ(rx.starts, 2);
+    CHECK_EQ(rx.vis, 95);
+    CHECK(sstv_pd_flags(&dec) & SSTV_PD_JOINED);
+    CHECK(rx.lines > 100 && rx.lines < 125);
     CHECK_EQ(rx.ends, 0);
 }
 

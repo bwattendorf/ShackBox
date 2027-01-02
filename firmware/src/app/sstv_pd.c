@@ -46,9 +46,22 @@ enum { OUT_NONE, OUT_RGB, OUT_YC, OUT_YC2 };    /* a frame puts out nothing, a r
 #define LEAD_TOL4 F4(25)                /* the leader's two halves agree */
 #define TUNE4     F4(250)               /* tuned this far off at most */
 #define CAND_B    8                     /* the best place of a header seen, over this many ms */
+#define AGAIN_B   100                   /* the next one this long after it: not the same one again */
 #define W_FIRST   180                   /* the first sync looked for this far (samples) each side, */
 #define W_NEXT    60                    /* ... the others */
-#define MISS_MAX  8                     /* syncs missed in a row: lost */
+
+/* the line clock (sstv_pd.h, FADES) */
+#define CLK_N     6                     /* the syncs that make it a clock: before, the last sync found */
+#define AGREE     (4 * 16)              /* a sync agrees with the one before within this, 1/16 sample */
+#define W_CLK     8                     /* a sync looked for this far each side of the clock, and ... */
+#define DRIFT_PPM 300                   /* ... before CLK_N: two clocks this far apart, each frame */
+
+/* a picture joined late (sstv_pd.h, NO START HEARD) */
+#define JOIN_AVG  8                     /* samples smoothed */
+#define JOIN_LOW4 F4(1350)              /* under it: a sync */
+#define JOIN_TOL  6                     /* samples: a sync from its place */
+#define JOIN_OFF4 F4(100)               /* tuned this far off at most, */
+#define JOIN_SAME4 F4(40)               /* ... the syncs of one run alike */
 
 /* the mixer: 32767 cos(2 pi 1700 n / 12000), n 0..119 (17 turns in 120
  * samples); sin at n is cos at n + 90. Made by a script:
@@ -287,23 +300,52 @@ static int32_t absl(int32_t v)
     return v < 0 ? -v : v;
 }
 
-/* a picture begins at the header's best place */
-static void begin(struct sstv_pd *d)
+int sstv_pd_flags(const struct sstv_pd *d)
 {
-    d->m = sstv_pd_mode(d->cand_vis);
+    return d->flags | (d->m && d->miss >= 2 ? SSTV_PD_MISSING : 0);
+}
+
+static void finish(struct sstv_pd *d, int lost)
+{
+    d->m = 0;
     d->cand = 0;
-    if (!d->m)
-        return;
+    if (d->cb.end)
+        d->cb.end(lost);
+}
+
+/* a picture of @m about to come, all but where its first sync is; one
+ * still coming in is over */
+static void prepare(struct sstv_pd *d, const struct sstv_pd_mode *m)
+{
+    if (d->m)
+        finish(d, !(d->flags & SSTV_PD_JOINED));
+    d->m = m;
+    d->cand = 0;
+    d->flags = 0;
+    memset(&d->c, 0, sizeof d->c);
     layout(d->m, &d->lay);
     d->sync_n = US_N(d->lay.sync_us);
     d->porch_n = US_N(d->lay.porch_us);
     d->nominal = d->period = Q16_US(d->lay.frame_us);
-    d->lead = d->lay.lead;
-    d->pred = ((int64_t)d->cand_at * BLK_N << 16) + (d->lead ? 0 : Q16_US(d->lay.first_us));
-    d->off4 = d->cand_off4;
     d->frame = d->miss = d->acc_n = d->ev = d->px = 0;
     d->frames = d->m->lines / d->lay.lines_per;
     d->rows = d->m->lines * SSTV_PD_W / d->m->w;
+}
+
+/* a picture begins at the header's best place */
+static void begin(struct sstv_pd *d)
+{
+    const struct sstv_pd_mode *m = sstv_pd_mode(d->cand_vis);
+
+    if (!m) {
+        d->cand = 0;
+        return;
+    }
+    prepare(d, m);
+    d->vis_from = d->nb + AGAIN_B;
+    d->lead = d->lay.lead;
+    d->pred = ((int64_t)d->cand_at * BLK_N << 16) + (d->lead ? 0 : Q16_US(d->lay.first_us));
+    d->off4 = d->cand_off4;
     if (d->cb.start)
         d->cb.start(d->m->vis);
 }
@@ -319,7 +361,7 @@ static void vis(struct sstv_pd *d)
     int32_t l1, l2, off4, score = 0;
     int ones = 0, code = 0, ok = 1;
 
-    if (b >= 400) {
+    if (b >= 400 && b >= d->vis_from) {
         l1 = blk_mean(d, b - 395, b - 350);
         l2 = blk_mean(d, b - 350, b - 305);
         off4 = (l1 + l2) / 2 - F4(1900);
@@ -381,14 +423,6 @@ static void to_rgb(int y, int ry, int by, uint8_t *out)
     out[0] = yc(l + 408583 * (ry - 128));
     out[1] = yc(l - 100291 * (by - 128) - 208120 * (ry - 128));
     out[2] = yc(l + 516411 * (by - 128));
-}
-
-static void finish(struct sstv_pd *d, int lost)
-{
-    d->m = 0;
-    d->cand = 0;
-    if (d->cb.end)
-        d->cb.end(lost);
 }
 
 /* the source rows gathered into acc[] out as their row of the picture */
@@ -453,9 +487,79 @@ static int low(const struct sstv_pd *d, int64_t i, int32_t thr)
  * where it is); the middle of a tie. */
 #define PORCH_K   4
 
+/* ------------------------------------------------------------ the line clock */
+
+static int trained(const struct sstv_pd *d)
+{
+    return d->c.n >= CLK_N;
+}
+
+/* the clock's slope: what a frame lasts more than the nominal, samples << 16 */
+static int64_t slope(const struct sstv_pd_clock *c)
+{
+    int64_t den = c->n * c->skk - c->sk * c->sk;
+
+    return den > 0 ? (c->n * c->sky - c->sk * c->sy) * 4096 / den : 0;
+}
+
+/* where the clock has frame @k's sync, samples << 16 */
+static int64_t clock_at(const struct sstv_pd *d, int k)
+{
+    const struct sstv_pd_clock *c = &d->c;
+
+    return c->t0 + k * d->nominal + (c->sy * 4096 + slope(c) * (c->n * (int64_t)k - c->sk)) / c->n;
+}
+
+static void clock_add(struct sstv_pd_clock *c, int k, int y)
+{
+    c->sk += k;
+    c->skk += (int64_t)k * k;
+    c->sy += y;
+    c->sky += (int64_t)k * y;
+    c->n++;
+    c->last = k;
+}
+
+/* frame @k's sync found at @t: into the clock with the next, if they agree */
+static void clock_hit(struct sstv_pd *d, int k, int64_t t)
+{
+    struct sstv_pd_clock *c = &d->c;
+    int64_t want;
+    int y, dy, lim = AGREE;
+
+    if (!c->n && !c->pend)
+        c->t0 = t - k * d->nominal;
+    y = (int)((t - c->t0 - k * d->nominal) >> 12);
+    dy = y - c->py;
+    want = trained(d) ? slope(c) >> 12 : 0;
+    if (!trained(d))                    /* the sender's clock not known yet: 0.5 % */
+        lim += (int)((d->nominal / 200) >> 12);
+    if (c->pend && c->pk == k - 1 && dy - want <= lim && want - dy <= lim) {
+        c->run++;
+        if (!(d->flags & SSTV_PD_GONE) || c->run > 2)   /* two of noise agree too often */
+            clock_add(c, c->pk, c->py);
+    } else {
+        c->run = 1;
+    }
+    c->pk = k;
+    c->py = y;
+    c->pend = 1;
+}
+
+/* how far each side of its place a sync is looked for, samples: the more
+ * the longer it is since one was heard */
 static int search_w(const struct sstv_pd *d)
 {
-    return d->frame ? W_NEXT : W_FIRST;
+    int64_t w;
+    int since = d->frame - d->c.last;
+
+    if (!d->frame)
+        return W_FIRST;
+    if (trained(d))                     /* the slope is good to a few samples over n^1.5 frames */
+        w = W_CLK + 14 * since / d->c.n;
+    else
+        w = W_NEXT + (d->c.n ? since * (d->nominal / 1000000 * DRIFT_PPM) >> 16 : 0);
+    return w > W_FIRST ? W_FIRST : (int)w;
 }
 
 /* this frame's scans: of its kind, how many, and how many before the sync */
@@ -470,21 +574,19 @@ static const struct sstv_pd_scan *scans(const struct sstv_pd *d, int *n, int *be
     return d->lay.s[k];
 }
 
-static void sync_step(struct sstv_pd *d)
+/* the best place of a sync within @w samples of @p0: how good (half of
+ * sync_n + PORCH_K * porch_n or more: a sync), and where in *@at */
+static int find_sync(const struct sstv_pd *d, int64_t p0, int w, int64_t *at)
 {
-    int w = search_w(d), sn = d->sync_n, pn = d->porch_n;
-    int64_t p0 = (d->pred + 32768) >> 16, s, best_s, t;
+    int sn = d->sync_n, pn = d->porch_n, sc = 0, po = 0, best, run_end = 0;
+    int64_t s = p0 - w, best_s = s;
     int32_t thr = F4(1350) + d->off4;
-    int sc = 0, po = 0, best, run_end;
 
-    s = p0 - w;
     for (int i = 0; i < sn; i++)
         sc += low(d, s + i, thr);
     for (int i = 0; i < pn; i++)
         po -= low(d, s + sn + i, thr);
     best = sc + PORCH_K * po;
-    best_s = s;
-    run_end = 0;
     for (s = p0 - w + 1; s <= p0 + w; s++) {
         int edge = low(d, s + sn - 1, thr);
 
@@ -498,28 +600,50 @@ static void sync_step(struct sstv_pd *d)
             run_end++;
         }
     }
-    best_s += run_end / 2;
-    if (best >= (sn + PORCH_K * pn) / 2) {
-        int32_t sum = 0;
+    *at = best_s + run_end / 2;
+    return best;
+}
 
+/* a sync not where the clock expects it: BACK_ELSE of them running, each a
+ * frame after the one before, and the clock is set anew by them (audio
+ * dropped, or the clock was wrong). 1 if so */
+#define BACK_ELSE 4
+static int elsewhere(struct sstv_pd *d, int64_t t)
+{
+    struct sstv_pd_clock *c = &d->c;
+    int y = (int)((t - c->t0 - d->frame * d->nominal) >> 12), dy = y - c->ay - (int)(slope(c) >> 12);
+
+    c->arun = c->arun && c->ak == d->frame - 1 && dy <= AGREE && dy >= -AGREE ? c->arun + 1 : 1;
+    c->ak = d->frame;
+    c->ay = y;
+    if (c->arun < BACK_ELSE)
+        return 0;
+    memset(c, 0, sizeof *c);
+    return 1;
+}
+
+/* the tuning followed by the tone of the sync at @s (only syncs that agree
+ * are asked: noise would lead it away) */
+static void tune(struct sstv_pd *d, int64_t s)
+{
+    int32_t sum = 0;
+
+    for (int i = 24; i < d->sync_n - 24; i++)
+        sum += ring(d, s + i);
+    sum /= d->sync_n - 48;
+    if (absl(sum - F4(1200) - d->off4) < F4(100))
+        d->off4 += (sum - F4(1200) - d->off4) / 8;
+}
+
+static void sync_step(struct sstv_pd *d)
+{
+    int w = search_w(d), whole = d->sync_n + PORCH_K * d->porch_n, best;
+    int64_t p0 = (d->pred + 32768) >> 16, best_s, t = d->pred;
+
+    best = find_sync(d, p0, w, &best_s);
+    if (best >= whole / 2) {
         t = best_s << 16;
-        if (d->frame) {
-            int64_t lim = d->nominal / 50;
-
-            d->period += (t - d->pred) / 8;
-            if (d->period > d->nominal + lim)
-                d->period = d->nominal + lim;
-            if (d->period < d->nominal - lim)
-                d->period = d->nominal - lim;
-        }
-        for (int i = 24; i < sn - 24; i++)
-            sum += ring(d, best_s + i);
-        sum /= sn - 48;
-        if (absl(sum - F4(1200) - d->off4) < F4(100))
-            d->off4 += (sum - F4(1200) - d->off4) / 8;
-        d->miss = 0;
     } else {
-        t = d->pred;
         d->miss++;
     }
     d->t = t;
@@ -528,6 +652,28 @@ static void sync_step(struct sstv_pd *d)
         d->pred = t + Q16_US(d->lay.first_us);
         return;
     }
+    if (best >= whole * 5 / 8) {
+        clock_hit(d, d->frame, t);
+        if (d->c.run >= SSTV_PD_BACK)
+            tune(d, best_s);
+        if (d->c.run >= 2 && !(d->flags & SSTV_PD_GONE))
+            d->miss = 0;
+        if (d->c.run >= SSTV_PD_BACK && d->flags & SSTV_PD_GONE) {
+            d->flags = (d->flags & ~SSTV_PD_GONE) | SSTV_PD_RESUMED;
+            d->miss = 0;
+        }
+    } else {
+        d->c.run = d->c.pend = 0;
+        if (trained(d) && w < W_NEXT && find_sync(d, p0, W_NEXT, &best_s) >= whole * 3 / 4 &&
+            elsewhere(d, best_s << 16)) {
+            d->t = best_s << 16;
+            clock_hit(d, d->frame, d->t);
+        }
+    }
+    if (d->miss >= SSTV_PD_MISS)
+        d->flags |= SSTV_PD_GONE;
+    if (trained(d))
+        d->period = d->nominal + slope(&d->c);
     d->ev++;
 }
 
@@ -585,13 +731,143 @@ static void frame_done(struct sstv_pd *d)
         break;
     }
     d->frame++;
-    d->pred = d->t + d->period;
+    if (trained(d))
+        d->pred = clock_at(d, d->frame);
+    else if (d->c.pend || !d->c.n)      /* from the sync just found (or none yet) */
+        d->pred = d->t + d->period;
+    else
+        d->pred += d->period;
     d->ev = 0;
     if (d->frame >= d->frames) {
-        finish(d, 0);
-    } else if (d->miss >= MISS_MAX) {
-        flush(d);
+        /* joined late, its end was before the last row's time: no sign of a loss */
+        finish(d, (d->flags & (SSTV_PD_GONE | SSTV_PD_RESUMED | SSTV_PD_JOINED)) == SSTV_PD_GONE);
+    } else if (d->flags & SSTV_PD_GONE && !d->c.n) {
+        flush(d);                       /* never more than the VIS */
         finish(d, 1);
+    }
+}
+
+/* ------------------------------------------------------------ joined late */
+
+/* the run of syncs in j.e[] is @m's: as many as it takes, each in its place */
+static int run_of(const struct sstv_pd *d, const struct sstv_pd_mode *m, const struct sstv_pd_lay *l)
+{
+    const struct sstv_pd_join *j = &d->j;
+    int need = m->family == SSTV_F_R36 ? SSTV_PD_RUN36 : SSTV_PD_RUN;
+    int64_t t = Q16_US(l->frame_us), mean;
+
+    if (j->kind != (l->sync_us == PD_SYNC_US) || j->n < need)
+        return 0;
+    mean = ((j->e[0] - j->e[need - 1]) << 16) / (need - 1);
+    if (mean - t > t / 1000 + 32768 || t - mean > t / 1000 + 32768)
+        return 0;
+    for (int i = 1; i < need; i++) {
+        int64_t at = ((j->e[0] - j->e[i]) << 16) - i * mean;
+
+        if (at > JOIN_TOL << 16 || at < -(JOIN_TOL << 16) || absl(j->off4[i] - j->off4[0]) > JOIN_SAME4)
+            return 0;
+    }
+    if (m->family == SSTV_F_R36)        /* its separators 1500 and 2300 Hz by turns */
+        for (int i = 1; i < need - 1; i++)
+            if (absl(j->sep4[i] - j->sep4[i - 1]) < F4(400) ||
+                (i > 1 && (j->sep4[i] > j->sep4[i - 1]) == (j->sep4[i - 1] > j->sep4[i - 2])))
+                return 0;
+    return need;
+}
+
+/* a picture already on its way: the frame of the sync just heard is our
+ * frame 0, or the next one (@next: Scottie's, as half of this line has gone
+ * by; Robot 36's, if this line is an odd one: the one before it was even),
+ * the clock set by the syncs heard */
+static void join(struct sstv_pd *d)
+{
+    struct sstv_pd_join *j = &d->j;
+    struct sstv_pd_lay l;
+    int n = 0, next = 0;
+
+    if (d->m && !(d->flags & SSTV_PD_GONE))
+        return;
+    for (unsigned i = 0; i < sizeof modes / sizeof modes[0]; i++) {
+        layout(&modes[i], &l);
+        if (!(n = run_of(d, &modes[i], &l)))
+            continue;
+        next = l.s[0][0].off_us < 0 || (modes[i].family == SSTV_F_R36 && j->sep4[0] < j->sep4[1]);
+        prepare(d, &modes[i]);
+        break;
+    }
+    if (!n)
+        return;
+    d->flags = SSTV_PD_JOINED;
+    d->lead = 0;
+    d->off4 = j->off4[0];
+    d->c.t0 = ((j->e[0] - d->sync_n) << 16) + next * d->nominal;
+    for (int i = n - 1; i >= 0; i--)
+        clock_add(&d->c, -next - i,
+                  (int)((((j->e[i] - d->sync_n) << 16) - d->c.t0 + (next + i) * d->nominal) >> 12));
+    d->pred = clock_at(d, 0);
+    j->n = 0;
+    if (d->cb.start)
+        d->cb.start(d->m->vis);
+}
+
+/* the newest frequency, sample @d->n - 1, looked at for syncs */
+static void pulses(struct sstv_pd *d, int32_t f)
+{
+    struct sstv_pd_join *j = &d->j;
+    int64_t i = d->n - 1, at = i - j->end;
+    int32_t avg;
+
+    j->sum += f - (d->n > JOIN_AVG ? ring(d, i - JOIN_AVG) : 0);
+    avg = j->sum / JOIN_AVG;
+    if (avg < JOIN_LOW4) {
+        if (!j->from) {
+            j->from = i;
+            j->tone = j->tones = 0;
+        } else if (i - j->from > 24) {  /* the average's own edge gone by */
+            j->tone += f;
+            j->tones++;
+        }
+        return;
+    }
+    if (j->from) {
+        int len = (int)(i - j->from), kind = len > US_N(RB_SYNC_US) + 24, want = US_N(kind ? PD_SYNC_US : RB_SYNC_US);
+
+        j->from = 0;
+        if (len <= 24) {                /* a click */
+            j->odd += len;
+            return;
+        }
+        if (len < want - 24 || len > want + 24 || (j->n && kind != j->kind))
+            j->n = 0;                   /* not a sync, or another's: the run is over */
+        if (len >= want - 24 && len <= want + 24) {
+            if (j->odd > at / 8)
+                j->n = 0;               /* too much since that no picture sends */
+            for (int k = SSTV_PD_RUN36 - 1; k > 0; k--) {
+                j->e[k] = j->e[k - 1];
+                j->off4[k] = j->off4[k - 1];
+                j->sep4[k] = j->sep4[k - 1];
+            }
+            j->kind = kind;
+            j->e[0] = i - JOIN_AVG / 2;
+            j->off4[0] = (int16_t)(j->tone / (j->tones ? j->tones : 1) - F4(1200));
+            j->sep4[0] = (int16_t)(j->seps ? j->sep / j->seps : 0);
+            if (j->n < SSTV_PD_RUN36)
+                j->n++;
+            if (absl(j->off4[0]) > JOIN_OFF4)
+                j->n = 0;
+        }
+        j->end = i - JOIN_AVG / 2;
+        j->odd = j->sep = j->seps = 0;
+        if (j->n >= SSTV_PD_RUN)
+            join(d);
+        return;
+    }
+    if (avg > F4(2450))
+        j->odd++;
+    /* Robot 36's separator, between its Y and its colour difference */
+    if (at >= US_N(RB_PORCH_US + 88000) + JOIN_AVG && at < US_N(RB_PORCH_US + 88000 + RB_SEP_US) - JOIN_AVG) {
+        j->sep += f;
+        j->seps++;
     }
 }
 
@@ -626,13 +902,13 @@ void sstv_pd_push(struct sstv_pd *d, const int16_t *x, uint32_t n)
 
         d->f[(uint32_t)d->n & (SSTV_PD_RING - 1)] = (int16_t)(f < -32768 ? -32768 : f > 32767 ? 32767 : f);
         d->n++;
+        pulses(d, f);
         d->blk_sum += f;
         if (d->n % BLK_N == 0) {
             d->blk[d->nb & (SSTV_PD_BLKS - 1)] = d->blk_sum;
             d->blk_sum = 0;
             d->nb++;
-            if (!d->m)
-                vis(d);
+            vis(d);                     /* during a picture too: a new one may begin in a fade */
         }
         while (d->m && step(d))
             ;

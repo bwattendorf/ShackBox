@@ -66,9 +66,35 @@
  * rows it covers; the rest of SSTV's 256 rows stay as they were. Modes are
  * named by their VIS code, apart from shackbox-modes' 1 and 2 (Martin).
  *
- * Checked only against our own encoders written from the same paper
- * (tests/test_sstv_pd.c, tests/test_sstv_modes.c): never against another
- * SSTV program, a recording or a station on the air. */
+ * Checked against our own encoders written from the same paper
+ * (tests/test_sstv_pd.c, tests/test_sstv_modes.c, tests/test_sstv_fade.c),
+ * never against another SSTV program. On the air: part of one Robot 36
+ * picture from the ISS was received; the other modes not yet.
+ *
+ * FADES (issue #298). Once two of a picture's syncs have been found one
+ * after the other, the picture runs to its known length whatever becomes of
+ * the signal. Its clock is the straight line through the syncs that two
+ * frames running agree on (least squares: the sender's clock against ours,
+ * the slant), so that noise neither moves it nor stops it: a frame without
+ * a sync is drawn where the clock puts it, from what was heard (noise looks
+ * like noise, and the rows are those of the time they came), and when the
+ * signal returns its rows are in their place. SSTV_PD_MISS frames without:
+ * the signal is gone (SSTV_PD_GONE); SSTV_PD_BACK syncs running where the
+ * clock expects them: it is back (SSTV_PD_RESUMED). A new VIS, or syncs of
+ * a picture other than this one while the signal is gone, ends it and
+ * starts the new one. A picture of which nothing but the VIS was heard is
+ * given up after SSTV_PD_MISS frames, as before.
+ *
+ * NO START HEARD (SSTV_PD_JOINED): each mode's syncs have a length and a
+ * spacing of their own (150.0 ms Robot 36, 277.7 Scottie S2, 300.0 Robot
+ * 72, 388.2 PD50, 428.2 Scottie S1, 508.5 PD120, 703.0 PD90, 754.2 PD180,
+ * 804.4 PD160, 937.3 PD290, 1000.0 PD240, 1050.3 Scottie DX). A run of
+ * SSTV_PD_RUN of them (Robot 36: SSTV_PD_RUN36) with nothing else like a
+ * sync between, each its length, each within half a millisecond of its
+ * place, at one tone, the rest of the time in the picture's 1500..2300 Hz,
+ * starts a picture of that mode at the line that comes next: row 0 here,
+ * as which row it really is cannot be known. Robot 36's line, even or odd,
+ * from the separator before its colour difference. */
 #ifndef SSTV_PD_H
 #define SSTV_PD_H
 
@@ -96,10 +122,43 @@ int sstv_pd_rows(int vis);
 /* a whole picture, VIS header not counted, in tenths of a second; 0 not one of ours */
 int sstv_pd_tenths(int vis);
 
+#define SSTV_PD_MISS  8                 /* frames without a sync: gone */
+#define SSTV_PD_BACK  3                 /* syncs in their place, running: back */
+#define SSTV_PD_RUN   5                 /* a picture joined late: syncs running, */
+#define SSTV_PD_RUN36 7                 /* ... Robot 36's, half as far apart as any other's */
+enum { SSTV_PD_GONE = 1, SSTV_PD_RESUMED = 2, SSTV_PD_JOINED = 4, SSTV_PD_MISSING = 8 };
+
 struct sstv_pd_cb {
     void (*start)(int vis);
     void (*line)(int y, const uint8_t *rgb);    /* y 0..rows-1; 320 R, G, B; valid in the call only */
-    void (*end)(int lost);                      /* 0 all lines, 1 sync lost */
+    void (*end)(int lost);                      /* 0 its length is over, 1 the signal went and never
+                                                   came back (or a new picture cut it short) */
+};
+
+/* the line clock: least squares through the syncs, k the frame, y how far
+ * (1/16 sample) the sync was from where our own clock alone would have it */
+struct sstv_pd_clock {
+    int64_t sk, skk, sy, sky;
+    int64_t t0;                         /* frame 0's place, samples << 16 */
+    int n;                              /* syncs in it */
+    int last;                           /* the newest one's frame */
+    int pk, py, pend;                   /* the sync found last: in the sums once the next agrees */
+    int run;                            /* syncs running that agree, each with the one before */
+    int ak, ay, arun;                   /* syncs running elsewhere than expected */
+};
+
+/* syncs without a VIS: the picture joined late */
+struct sstv_pd_join {
+    int32_t sum;                        /* of the last JOIN_AVG frequencies */
+    int32_t tone, tones;                /* of the pulse now, and how many */
+    int32_t sep, seps;                  /* of the place of Robot 36's separator, and how many */
+    int64_t from, end;                  /* the pulse now (0 none); the last one's end */
+    int odd;                            /* samples since outside the picture's tones */
+    int n;                              /* pulses in e[], the newest first */
+    int kind;                           /* their length: 0 9 ms, 1 20 ms */
+    int64_t e[SSTV_PD_RUN36];           /* where they ended, samples */
+    int16_t off4[SSTV_PD_RUN36];        /* their tone less 1200 Hz, quarter Hz */
+    int16_t sep4[SSTV_PD_RUN36];        /* Robot 36's separator in the line before each */
 };
 
 /* a scan: where it starts from its line's sync (microseconds; before the
@@ -132,12 +191,14 @@ struct sstv_pd {
     int32_t li, lq;                     /* the last filtered sample */
     int64_t n;                          /* samples in */
     int16_t f[SSTV_PD_RING];            /* the frequency, quarter Hz */
+    struct sstv_pd_join j;
     /* the VIS */
     int32_t blk_sum;
     int32_t blk[SSTV_PD_BLKS];          /* 1 ms sums of f */
     uint32_t nb;                        /* blocks done */
     int cand;                           /* a header seen: its best place below */
     uint32_t cand_first, cand_at;
+    uint32_t vis_from;                  /* no header looked for before this block */
     int32_t cand_score, cand_off4;
     int cand_vis;
     /* the picture */
@@ -148,6 +209,8 @@ struct sstv_pd {
     int64_t period, nominal;            /* a frame, samples << 16 */
     int32_t off4;                       /* the tuning: quarter Hz off */
     int frame, frames, miss, rows;
+    int flags;                          /* SSTV_PD_GONE ... */
+    struct sstv_pd_clock c;
     int lead;                           /* the starting sync still to find */
     int ev, px;                         /* the frame's step (its scans and sync in time order); the scan's next pixel */
     int64_t t;                          /* this frame's sync, samples << 16 */
@@ -160,6 +223,9 @@ struct sstv_pd {
 void sstv_pd_init(struct sstv_pd *d, const struct sstv_pd_cb *cb);
 void sstv_pd_reset(struct sstv_pd *d);  /* looking for a VIS again, nothing reported */
 int sstv_pd_busy(const struct sstv_pd *d);
+/* of the picture coming in, or the last one: SSTV_PD_GONE, _RESUMED,
+ * _JOINED, and _MISSING: the last two syncs or more not found */
+int sstv_pd_flags(const struct sstv_pd *d);
 void sstv_pd_push(struct sstv_pd *d, const int16_t *x, uint32_t n);
 
 #endif
