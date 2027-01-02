@@ -656,6 +656,7 @@ static void on_all_on(lv_event_t *e)
 
 /* ------------------------------------------------------------ SOURCE */
 
+static void panel_build(enum panel_mode mode);
 static void panel_show(enum panel_mode mode);
 
 static void panel_shut(void)
@@ -852,7 +853,7 @@ static void op_done(void)
     changed();
     source_apply();
     if (v.panel)
-        panel_show(P_LISTS);
+        panel_build(P_LISTS);           /* in scanner_ui_update(), which goes on to fill it */
 }
 
 /* the card's answer, said once */
@@ -1064,7 +1065,9 @@ static void cell(int *n, int of, const char *name)
  *             [       ][       ][       ]      P_ONE    RENAME, DELETE
  *             45 channels, about 7 s a pass    P_ADD    the lists: into which?
  *             [SETS][EDIT][ADD: 146.5200 FM][return] */
-static void panel_show(enum panel_mode mode)
+/* SOURCE's panel, its keys without what they say now: scanner_ui_update()
+ * fills that in (and calls this itself, so this never calls it) */
+static void panel_build(enum panel_mode mode)
 {
     int n = 0, y = 188;
     char t[64], w[64];
@@ -1119,6 +1122,11 @@ static void panel_show(enum panel_mode mode)
     }
     ui_return_icon(key_on(v.panel, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, y, UI_POPUP_RETURN_W, UI_POPUP_RETURN_H,
                           on_panel_return, 0));
+}
+
+static void panel_show(enum panel_mode mode)
+{
+    panel_build(mode);
     scanner_ui_update();
 }
 
@@ -1371,10 +1379,8 @@ static void update_panel(void)
 
     for (int i = 0; i < CELLS && !old; i++)
         old = cell_old(i);
-    if (old) {
-        panel_show(v.mode == P_ONE ? P_EDIT : v.mode);
-        return;
-    }
+    if (old)
+        panel_build(v.mode == P_ONE ? P_EDIT : v.mode);
     for (int i = 0; i < CELLS; i++) {
         int c = v.cell_of[i], kind = c - CELL_SRC, on;
         const struct scanner_from *f;
