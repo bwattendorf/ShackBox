@@ -51,6 +51,12 @@ async function fetchText(p) {
   return b === null ? null : new TextDecoder().decode(b);
 }
 
+/** The version this page installs, at the top, before the big files are here. */
+async function showVersion() {
+  const v = ((await fetchText('VERSION.txt').catch(() => null)) || '').trim();
+  if (/^[0-9A-Za-z.+-]{1,40}$/.test(v)) $('installs-version').textContent = v;
+}
+
 async function initRelease() {
   try {
     state.release = await loadRelease(fetchBytes, fetchText);
@@ -245,4 +251,5 @@ $('write').addEventListener('click', writeToCard);
 $('backup').addEventListener('click', backup);
 $('splash-file').addEventListener('change', () => { $('splash-own').checked = true; });
 if (!('showDirectoryPicker' in window)) { $('fsa').hidden = true; $('backup-fsa').hidden = true; $('backup-no-fsa').hidden = false; $('no-fsa').hidden = false; }
+showVersion();
 initRelease();

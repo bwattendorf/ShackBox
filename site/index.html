@@ -324,7 +324,7 @@
     <p class="lead reveal">Three ways to make the SD card. Each needs your own copy of Icom's firmware
     (<code>705E140.dat</code>, version 1.40), because one file on the card, the hook package, is made
     from it on your computer. ShackBox never hosts or sends Icom's files.</p>
-    <p class="small reveal" id="rel-line">Release: <strong data-rel="version" class="placeholder">filled in at release</strong>.
+    <p class="small reveal" id="rel-line">Release zip: <strong data-rel="version" class="placeholder">filled in at release</strong>.
     <a href="https://github.com/bwattendorf/ShackBox/releases" id="rel-notes">Release notes on GitHub</a>.</p>
 
     <div class="get-grid">
@@ -335,6 +335,7 @@
         to the card (Chrome or Edge) or gives you a zip. Nothing is uploaded: everything happens in
         the tab, and it works offline once loaded. It checks every ShackBox file against its
         SHA-256 for you.</p>
+        <p class="small">Installs version <strong data-rel="card-version" class="placeholder">filled in at release</strong>.</p>
         <a class="btn primary wide" href="install/">Open the web installer</a>
       </div>
       <div class="get reveal">
@@ -348,6 +349,9 @@
           <dt>Size</dt><dd><span data-rel="zip-size" class="placeholder">filled in at release</span></dd>
           <dt>SHA-256</dt><dd><code data-rel="zip-sha256" class="sha placeholder">filled in at release</code></dd>
         </dl>
+        <p class="small" id="zip-older" hidden><strong>This zip is older than what the web installer puts on the
+        card</strong> (version <span data-rel="card-version" class="placeholder">filled in at release</span>). After
+        installing from it, run SET &gt; Online Update &gt; CHECK on the radio.</p>
         <a class="btn ghost wide" id="zip-link" href="https://github.com/bwattendorf/ShackBox/releases">Download from GitHub Releases</a>
       </div>
       <div class="get reveal">
