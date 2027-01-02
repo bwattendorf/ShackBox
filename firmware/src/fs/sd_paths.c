@@ -42,6 +42,7 @@ static const struct {
     [SDP_TQ8]     = { SDP_D_TQ8,     "",         SDP_CONFIG },
     [SDP_FONTS]   = { SDP_D_FONTS,   "",         TOP },
     [SDP_ICONS]   = { SDP_D_ICONS,   "",         TOP },
+    [SDP_SCAN]    = { SDP_D_SCAN,    "",         SDP_CONFIG },
 };
 
 static const struct {

@@ -130,6 +130,9 @@
 #define SCAN_FILE_TMP   "SCANNER.TMP"   /* ... the list with the line added, renamed once whole (csv_edit.h) */
 #define SCAN_FILE_OLD   "SCANNER.OLD"   /* ... the list before it */
 #define TRUNK_FILE      "TRUNK.CSV"     /* P25TRUNK.BIN (apps/p25trunk): the P25 trunk follower's control channels, talk groups and names; read only, private */
+#define SCAN_LISTS_EXT  "CSV"           /* \SHACKBOX\CONFIG\SCAN\NAME.CSV: the other scan lists, private; .TMP and .OLD as above */
+#define SCAN_STATE      "STATE.TXT"     /* ... which are on, their groups and lockouts: ShackBox's own */
+#define SCAN_STATE_TMP  "STATE.TMP"
 #define SCAN_LOG        "SCANLOG.CSV"   /* scanner_log.c: what the scanner heard, private */
 #define SCAN_LOG_OLD    "SCANLOG1.CSV"  /* ... its older part */
 #define EMG_NETS_FILE   "EMNETS.CSV"    /* emg_card.c: MENU > FIELD > EMERGENCY's nets, the operator's; read only, private */
@@ -266,6 +269,7 @@
 #define SDP_D_POCSAG    "POCSAG"
 #define SDP_D_AIS       "AIS"
 #define SDP_D_CONFIG    "CONFIG"        /* the files you edit on a PC (enum sdp_file) */
+#define SDP_D_SCAN      "SCAN"          /* \SHACKBOX\CONFIG\SCAN: SCAN > SCANNER's other lists, NAME.CSV (scanner_file.c) */
 #define SDP_D_TQ8       "TQ8"           /* \SHACKBOX\CONFIG\TQ8: LOG SEND's sealed LoTW certificates (cert_store_card.c);
                                            \SHACKBOX\LOGS\TQ8: the signed files it sent (logsend_run.c) */
 #define SDP_D_LOGS      "LOGS"          /* the logs: SCANLOG.CSV, and the folders below */
@@ -352,6 +356,7 @@ enum sdp_kind {                         /* each a folder in \SHACKBOX (or its LO
     SDP_TQ8,                            /* \SHACKBOX\CONFIG\TQ8: LOG SEND's sealed certificates (new) */
     SDP_FONTS,                          /* \SHACKBOX\FONTS: a UI font pack (new; card_packs.c) */
     SDP_ICONS,                          /* \SHACKBOX\ICONS: icon packs, each a subfolder (new) */
+    SDP_SCAN,                           /* \SHACKBOX\CONFIG\SCAN: the scanner's lists after the first (new) */
     SDP_KINDS
 };
 

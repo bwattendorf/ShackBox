@@ -67,6 +67,12 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
                             read only, never logged: docs/NET_TERMINAL.md)
                             REFLECT.CSV (the hotspot's reflector host list, yours, read only:
                             docs/HOTSPOT.md; moved from \IC-705 once)
+        SCAN\               SCAN > SCANNER's other lists, NAME.CSV, up to eight, yours, of
+                            SCANNER.CSV's format (docs/SCANNER.md): NAME.OLD is the list
+                            before the radio's last ADD, or a list it deleted, NAME.TMP one
+                            being written; STATE.TXT (STATE.TMP while it is written) is
+                            ShackBox's own: which lists and sets are on, their groups and
+                            lockouts
     LOGS\                   SCANLOG.CSV, SCANLOG1.CSV the older part (the scanner's heard log);
                             the contest log CONTEST.TXT, older ones CONT0001.TXT ..,
                             its exports FD260627.LOG (Cabrillo) and FD260627.ADI (ADIF)
