@@ -5,6 +5,7 @@
 #include "call_log.h"
 #include "call_rx.h"
 #include "dv_set.h"
+#include "chan_clear.h"
 #include "lib.h"
 #include "log.h"
 #include "picfile.h"
@@ -42,6 +43,7 @@ static struct {
     char caller[9], last[9];            /* answering; the last answered */
     uint32_t last_ms;
     int have_last;
+    struct chan_listen ear;             /* is the frequency clear (chan_clear.h) */
     uint32_t now_ms;                    /* the poll's clock, as last given */
 } ds = { .unlocked = { DV_SEND_BENCH_MEM, DV_SEND_BENCH_REPLY, DV_SEND_BENCH_PIC } };     /* from power-on: before dv_send_init */
 /* the send being made, DVS_*, -1 none: the gui task's, read by the voc task */
@@ -382,7 +384,14 @@ static void reply_poll(void)
     }
     if (!ds.pending || (int32_t)(ds.now_ms - ds.due_ms) < 0)
         return;
-    if (call_rx_active())               /* someone on the frequency: wait */
+    if (ds.now_ms - ds.due_ms >= DV_REPLY_WAIT_MS) {    /* too late to be an answer */
+        ds.pending = 0;
+        LOGI("no auto reply to %s: the frequency stayed in use", ds.caller);
+        return;
+    }
+    /* someone on the frequency: wait. A call decoded, or anything else
+       there: FM, another mode, a signal too weak to decode (#308) */
+    if (call_rx_active() || chan_listen_state(&ds.ear, ds.now_ms, DV_REPLY_CLEAR_MS) != CHAN_L_FREE)
         return;
     ds.pending = 0;
     if (busy() || may(DVS_REPLY, 0) != TXG_OK)
@@ -400,6 +409,7 @@ static void reply_poll(void)
 void dv_send_poll(uint32_t now_ms)
 {
     ds.now_ms = now_ms;
+    chan_clear_step(&ds.ear, now_ms, call_rx_active());
     send_poll();
     reply_poll();
 }

@@ -22,6 +22,7 @@ int dv_reply_due(const struct call_entry *e, const char *my) { (void)e; (void)my
 int dv_to_me(const char *to, const char *my) { (void)to; (void)my; return 0; }
 void radio_tx_ask(int seconds, int src) { (void)seconds; (void)src; CHECK(0); }
 
+#include "chan_air.h"
 #include "../app/dv_send.h"
 
 int main(void)

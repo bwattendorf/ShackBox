@@ -83,6 +83,8 @@ enum { DVS_MEM, DVS_REPLY, DVS_PIC, DVS_KINDS };
 #define DV_REPLY_DELAY_MS  1500         /* the call's end to the reply's key-up */
 #define DV_REPLY_HEARD_MS  5000         /* a call older than this when seen: not answered */
 #define DV_REPLY_SAME_MS   (5u * 60u * 1000u)   /* the same caller answered once in this */
+#define DV_REPLY_CLEAR_MS  500          /* the frequency clear this long before it (chan_listen.h) */
+#define DV_REPLY_WAIT_MS   10000        /* not clear this long after it was due: no reply */
 #define DV_REPLY_ASK_S     2            /* radio_tx_ask's seconds: the header and ~1 s of silence */
 
 /* -- the locks */

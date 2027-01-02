@@ -7,7 +7,9 @@
  *     radio leaving DV; answers only a new D-STAR call to our call heard
  *     direct, after its delay, not while a call is on, not the same caller
  *     twice in its time, its header to the caller and silence in place of
- *     the microphone; tx_guard's own limits hold it.
+ *     the microphone; tx_guard's own limits hold it. Not over anybody else
+ *     either (#308: FM, another mode, what it can not decode was not seen):
+ *     it waits, then gives up.
  *   - the memory: refused in the same order; its samples in place of the
  *     microphone, then silence; let go once they are out; its length.
  *   - a PTT's transmission is never touched: the microphone, our own UR. */
@@ -81,6 +83,9 @@ int call_log_get(int i, struct call_entry *out)
 static int active;
 int call_rx_active(void) { return active; }
 
+#include "chan_air.h"
+static int air_level = 120;             /* the S-meter's field: an empty channel */
+
 #include "../app/dv_set.c"
 #include "../app/dv_send.c"
 
@@ -94,6 +99,8 @@ static void run(uint32_t ms)
 {
     for (uint32_t t = 0; t < ms; t += 100) {
         now += 100;
+        for (int i = 0; i < 10; i++)
+            chan_air_ms(10, air_level + i % 3);
         tx_guard_clock(100);
         if (radio_tx.on) {
             tx_guard_talk(held);
@@ -151,6 +158,7 @@ static void fresh(void)
     radio.hz = HZ_2M;
     radio.mode = RADIO_DV;
     radio.rx = 1;
+    chan_listen_init(&ds.ear);          /* (the clock is set back here, which the radio's never is) */
     radio_tx.on = 0;
     radio_want_tx = -1;
     radio_tx_digital = 0;
@@ -313,11 +321,50 @@ static void test_reply(void)
     run(5000);
     CHECK_EQ(asks, 0);
     active = 0;
-    run(200);
+    run(300);
+    CHECK_EQ(asks, 0);                                  /* and has been for DV_REPLY_CLEAR_MS */
+    run(400);
     CHECK_EQ(asks, 1);
     CHECK_EQ(asked_src, TXG_SRC_DVREPLY);
     radio_tx_ask(0, TXG_SRC_ASKED);
     run(100);
+}
+
+/* somebody on the frequency that D-STAR's receiver does not decode (#308) */
+static void test_reply_busy(void)
+{
+    /* he goes on: no reply, not late either */
+    armed();
+    run(3000);
+    air_level = 300;
+    run(500);
+    heard("K1ABC", "N0CALL", "");
+    run(30000);
+    CHECK_EQ(asks, 0);
+    air_level = 120;
+    run(20000);
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(dv_reply_armed(), 1);                      /* the next call is answered */
+    /* he stops in time: answered then */
+    air_level = 300;
+    run(500);
+    heard("K1ABD", "N0CALL", "");
+    run(5000);
+    CHECK_EQ(asks, 0);
+    air_level = 120;
+    run(400);
+    CHECK_EQ(asks, 0);
+    run(400);
+    CHECK_EQ(asks, 1);
+    radio_tx_ask(0, TXG_SRC_ASKED);
+    run(40000);
+    /* no reading of the receiver: not known to be clear, so nothing */
+    asks = 0;
+    chan_air_dead = 1;
+    heard("K1ABE", "N0CALL", "");
+    run(20000);
+    CHECK_EQ(asks, 0);
+    chan_air_dead = 0;
 }
 
 static void test_reply_limits(void)
@@ -731,6 +778,7 @@ int main(void)
     test_arm();
     test_off_by_itself();
     test_reply();
+    test_reply_busy();
     test_reply_limits();
     test_ptt_untouched();
     test_mem();

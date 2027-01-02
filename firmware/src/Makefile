@@ -1151,7 +1151,7 @@ export TEST_SRC_dv_gate := dsp/keyer.c dsp/tonesq.c dsp/cessb.c
 TESTS += dmr_priv
 export TEST_SRC_dmr_priv := $(filter-out modes/dmr.c,$(TEST_SRC_dv_area))
 # test_dv_send: D-STAR's memory send and auto reply, with tx_guard's own decisions
-export TEST_SRC_dv_send := drivers/tx_guard.c app/picfile.c
+export TEST_SRC_dv_send := drivers/chan_listen.c drivers/chan_tone.c app/chan_clear.c drivers/passband.c drivers/fm_sql.c drivers/tx_guard.c app/picfile.c
 export TEST_SRC_dextra := modes/dstar_core.c modes/crc.c
 export TEST_SRC_dvstream := $(TEST_SRC_dextra)
 export TEST_SRC_hs_pos := app/world_st.c
@@ -2091,7 +2091,7 @@ TESTS += vmem_send
 export TEST_SRC_vmem_send := drivers/tx_guard.c
 # test_dv_send_open: dv_send.c with its switches as they ship, nothing called first
 TESTS += dv_send_open
-export TEST_SRC_dv_send_open := $(addprefix -U,$(TX_SWITCHES)) app/dv_send.c app/picfile.c drivers/tx_guard.c
+export TEST_SRC_dv_send_open := drivers/chan_listen.c drivers/chan_tone.c app/chan_clear.c drivers/passband.c drivers/fm_sql.c $(addprefix -U,$(TX_SWITCHES)) app/dv_send.c app/picfile.c drivers/tx_guard.c
 # test_ardop_tx: ARDOP's frames on the AUDIO carrier, the library's session
 # stood in for
 TESTS += ardop_tx
