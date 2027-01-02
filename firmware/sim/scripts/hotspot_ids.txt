@@ -1,0 +1,26 @@
+# MENU > DV > DV GW > SETUP > LINKS > IDs (#291): the call signs by DMR ID made
+# from the card's USER.CSV. Checked by tools/test_sim_hotspot_ids.py.
+ui open DV GW
+wait 800
+ui touch 426 224
+wait 300
+ui touch 332 246
+wait 300
+ui touch 332 246
+wait 300
+ui touch 236 246
+wait 600
+echo before
+texts
+shot before.png
+ui touch 62 246
+wait 4000
+echo after
+texts
+shot after.png
+ids
+ids 3999001
+ui key EXIT
+wait 300
+echo links
+texts

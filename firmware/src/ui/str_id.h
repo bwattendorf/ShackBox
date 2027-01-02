@@ -367,6 +367,7 @@ enum str_id {
     STR_HSS_WHY_PASS,
     STR_HSS_WHY_CONFIG,
     STR_HSS_WHY_SILENT,
+    STR_HSI_TEXTS,
     STR_HSP_HINT,
     STR_MENU_ED_NOT_SAVED,
     STR_MENU_ED_NAME,
@@ -4406,7 +4407,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 3070
+#define STR_N_BASE 3071
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4771,6 +4772,7 @@ enum str_id {
 #define STR_HSS_WHY_PASS_EN "password refused: check it and DMR ID"
 #define STR_HSS_WHY_CONFIG_EN "setup refused: check CC, FREQ, OPTIONS"
 #define STR_HSS_WHY_SILENT_EN "no answer: check SERVER and Internet"
+#define STR_HSI_TEXTS_EN "Call signs by DMR ID\n%lu calls, list of %s\nNone yet\nMAKE\nOn a PC, get user.csv from radioid.net/database/dumps. Copy it to %s, then MAKE.\nnot RadioID's user.csv\nCard full: nothing changed\nCard error: nothing changed\ntoo large\nchanged meanwhile: MAKE again"
 #define STR_HSP_HINT_EN "The hotspot password, not your login's"
 #define STR_MENU_ED_NOT_SAVED_EN "Not saved: check the SD card.\nThis menu lasts until power off"
 #define STR_MENU_ED_NAME_EN "New name, 10 letters at most (empty: its own name)"
@@ -9169,6 +9171,7 @@ static const char *const lang_key_names[STR_N] = {
     "HSS_WHY_PASS",
     "HSS_WHY_CONFIG",
     "HSS_WHY_SILENT",
+    "HSI_TEXTS",
     "HSP_HINT",
     "MENU_ED_NOT_SAVED",
     "MENU_ED_NAME",

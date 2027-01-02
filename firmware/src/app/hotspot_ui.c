@@ -8,6 +8,7 @@
 #include "hotspot_tx.h"
 #include "hs_set.h"
 #include "hs_save_ui.h"
+#include "hs_ids_ui.h"
 #include "hbp.h"
 #include "hs_fm.h"
 #include "hs_net.h"
@@ -884,6 +885,13 @@ static void on_setup_page(lv_event_t *e)
     build_setup();
 }
 
+/* LINKS' IDs key: the call signs by DMR ID on the card (hs_ids_ui.h) */
+static void on_ids(lv_event_t *e)
+{
+    (void)e;
+    hs_ids_ui_open(p.root, p.top, p.h);
+}
+
 static void build_setup(void)
 {
     int ph = p.h - p.top - 4, row_h = 22, col = (LV_HOR_RES - 30) / 2;
@@ -946,14 +954,14 @@ static void build_setup(void)
     lv_obj_add_event_cb(b, on_setup_page, LV_EVENT_CLICKED, 0);
     t = ui_text(b, &ui_font_semi_14, UI_FG, links ? "NET" : p.set_page ? tr(STR_HOTSPOT_LINKS) : "RF");
     lv_obj_center(t);
-    if (!p.set_page) {                  /* the directory (DVDIR.BIN) */
+    if (!p.set_page || links) {         /* the directory (DVDIR.BIN); the call signs (IDS.BIN) */
         b = ui_box(p.set_panel, KEY_X - 2 * (UI_POPUP_RETURN_W + 8), ph - UI_POPUP_RETURN_H - 4,
                    UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);
         ui_tile_style(b, UI_TILE_NORMAL);
         lv_obj_set_style_bg_color(b, ui_c(UI_PRESSED), LV_STATE_PRESSED);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_add_event_cb(b, on_list, LV_EVENT_CLICKED, 0);
-        t = ui_text(b, &ui_font_semi_14, UI_FG, tr(STR_HOTSPOT_LIST));
+        lv_obj_add_event_cb(b, links ? on_ids : on_list, LV_EVENT_CLICKED, 0);
+        t = ui_text(b, &ui_font_semi_14, UI_FG, links ? tr(STR_STN_IDS) : tr(STR_HOTSPOT_LIST));
         lv_obj_center(t);
     }
     setup_values();
@@ -1251,6 +1259,7 @@ void hotspot_ui_update(void)
         return;
     list_tick();                        /* SETUP's LIST: DVDIR.BIN in, when read */
     hs_save_ui_update();
+    hs_ids_ui_update();
     hotspot_status(&s);
     if (s.changes == p.shown && sec == p.shown_s)
         return;
@@ -1426,6 +1435,7 @@ void hotspot_ui_update(void)
 void hotspot_ui_closed(void)
 {
     hs_save_ui_closed();
+    hs_ids_ui_closed();
     list_free();                        /* the directory's memory back (the page's objects go with it) */
     memset(&p, 0, sizeof p);
 }
@@ -1447,6 +1457,8 @@ int hotspot_ui_back(void)
         p.shown = 0;
         return 1;
     }
+    if (hs_ids_ui_back())               /* IDs open: back to SETUP's LINKS */
+        return 1;
     if (!p.kbd_panel && p.l_panel) {    /* LIST open: back to SETUP */
         list_close();
         return 1;

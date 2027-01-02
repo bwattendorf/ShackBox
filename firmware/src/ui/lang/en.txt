@@ -392,6 +392,7 @@ HSS_WHY_ID=DMR ID refused: check it and ESSID
 HSS_WHY_PASS=password refused: check it and DMR ID
 HSS_WHY_CONFIG=setup refused: check CC, FREQ, OPTIONS
 HSS_WHY_SILENT=no answer: check SERVER and Internet
+HSI_TEXTS=Call signs by DMR ID\n%lu calls, list of %s\nNone yet\nMAKE\nOn a PC, get user.csv from radioid.net/database/dumps. Copy it to %s, then MAKE.\nnot RadioID's user.csv\nCard full: nothing changed\nCard error: nothing changed\ntoo large\nchanged meanwhile: MAKE again
 HSP_HINT=The hotspot password, not your login's
 MENU_ED_NOT_SAVED=Not saved: check the SD card.\nThis menu lasts until power off
 MENU_ED_NAME=New name, 10 letters at most (empty: its own name)
