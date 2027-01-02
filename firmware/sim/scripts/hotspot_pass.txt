@@ -7,7 +7,7 @@ ui open HOTSPOT PASSWORDS
 wait 1500
 shot empty.png
 # PASSWORD of BrandMeister: q w e r t, ENT
-ui touch 368 70
+ui touch 333 62
 wait 800
 ui touch 39 144
 wait 300
@@ -24,6 +24,6 @@ ui touch 331 249
 wait 1500
 shot saved.png
 wait 3000
-ui touch 442 70
+ui touch 450 62
 wait 4000
 shot used.png

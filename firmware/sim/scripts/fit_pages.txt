@@ -225,3 +225,30 @@ ui key EXIT
 wait 400
 ui key EXIT
 wait 400
+
+# MENU > MAPS > SCOUT, started: its two lines under eleven bands (the second
+# was below the screen's edge)
+radio 14074000 USB
+wait 500
+ui open SCOUT
+wait 1000
+ui touch 442 70
+wait 2000
+echo page scout
+fit text
+shot fit_scout.png
+ui touch 442 70
+wait 500
+ui key EXIT
+wait 400
+ui key EXIT
+wait 400
+ui key EXIT
+wait 400
+
+# SET > Hotspot Passwords
+ui open HOTSPOT PASSWORDS
+wait 1500
+echo page hotspot_passwords
+fit
+shot fit_hotspot_passwords.png

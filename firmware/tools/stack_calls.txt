@@ -155,7 +155,7 @@ xc_give_back: vPortFree
 nt_tx.c:out: count_send                         # nt.c gives it, and nt_send to it
 nt_tx.c:p25_packet: sbx_p25_build count_send    # hs_net_init sets nt_tx_p25_build
 count_send: nt_send
-udp_peer_poll: rx_in rx_in1 rx_in2 as_datagram el_sound_in el_control_in
+udp_peer_poll: rx_in rx_in1 rx_in2 as_datagram el_sound_in el_control_in hs_login_in
 
 # ------------------------------------------------------------ AllStar (as_run.c)
 as_node_rx: %as_io

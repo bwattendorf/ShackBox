@@ -1905,14 +1905,23 @@ own earlier readings. **PC-tested only, radio check pending**.
 #### SET > Hotspot Passwords
 
 The DMR networks' passwords in one place (new in update 10; tested on the
-computer, radio check pending). There is a line each for BrandMeister, TGIF
-and one other DMR server, with three keys:
+computer, radio check pending). There is a line each for BrandMeister, TGIF,
+FreeDMR, DMR+ and one other DMR server, with four keys:
 
-- **SERVER**: the network's server. BrandMeister starts at the United States'
-  server; type your own country's if it is another.
+- **SERVER**: the network's server, picked from a list: the DMR servers in
+  the card's `DVDIR.BIN` (the same file as [SETUP > LIST](#dv-gw-hotspot)) with this
+  network in their name, or all of them if none has. **TYPE** lets you type
+  it instead. BrandMeister starts at the United States' server; FreeDMR and
+  DMR+ start empty.
 - **PASSWORD**: the network's *hotspot* password (at BrandMeister the one
   under Hotspot Security in SelfCare), not your login's. It is shown as
   stars; SHOW lets you see what you type. 4 to 23 characters.
+- **TEST**: one login to that server with its password, then out again. The
+  line below says "password accepted", or why not: the DMR ID or the password
+  refused, no answer, the name not found, no Wi-Fi. Nothing is linked and no
+  voice is sent. It needs your call and DMR ID (SET > My Station), and DV
+  GW's LINK must be off, so the server does not see your ID twice. TEST runs
+  only when you touch it.
 - **USE**: sets MENU > DV GW to DMR and this server. With LINK off nothing is linked until
   you touch LINK there.
 

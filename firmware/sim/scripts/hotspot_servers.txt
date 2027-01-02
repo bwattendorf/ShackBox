@@ -1,0 +1,51 @@
+# SET > Hotspot Passwords (#267): FreeDMR's SERVER picked from DVDIR.BIN's
+# list, its password typed, TEST (the simulator has no network: it says so)
+# and USE. Checked by tools/test_sim_hotspot_pass.py.
+radio 146940000 FM
+wait 800
+ui open HOTSPOT PASSWORDS
+wait 1500
+# TEST without a server, then the list
+ui touch 401 122
+wait 500
+ui touch 257 122
+wait 1500
+shot list.png
+texts
+ui touch 200 60
+wait 600
+ui touch 401 122
+wait 600
+texts
+ui touch 333 122
+wait 800
+ui touch 39 144
+wait 300
+ui touch 84 144
+wait 300
+ui touch 129 144
+wait 300
+ui touch 174 144
+wait 300
+ui touch 220 144
+wait 300
+ui touch 331 249
+wait 4500
+ui touch 401 122
+wait 500
+texts
+shot testing.png
+wait 4000
+texts
+shot tested.png
+ui touch 450 122
+wait 4000
+shot used2.png
+# the list again: BrandMeister's own two of four, left by its return key
+ui touch 257 62
+wait 1500
+texts
+shot list_bm.png
+ui touch 426 248
+wait 500
+shot back.png

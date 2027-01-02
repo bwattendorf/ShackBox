@@ -34,7 +34,7 @@ Status words: **Not needed** (public data or open terms); **Not asked**;
 | PSKReporter (pskreporter.info) | Reports what our decoders hear; "who heard me" (MQTT feed planned) | Own call, grid, antenna text, decodes | OFF | Ask first | Asked 2026-12-24 by email. Granted 2026-12-24 by email from Philip Gladstone: reporting welcome, test port 14739 first; SNR in a template without the IMD field; for "who heard me" use mqtt.pskreporter.info (subscribe to our call); a retrieve query every 5 minutes is also fine |
 | wspr.live | "Who heard me" WSPR spots | Own call only | OFF | Courtesy | Not sent |
 | Winlink (CMS, api.winlink.org) | Mail with each ham's own Winlink account; gateway list | Own call; the password never travels (challenge answer) | OFF | Ask first | Not asked (third-party client rules, application key) |
-| BrandMeister and other DMR masters | Hotspot links with each ham's own hotspot password | Own DMR ID, call, password | OFF | Ask first | Not asked (non-MMDVM hotspot rules) |
+| BrandMeister and other DMR masters | Hotspot links with each ham's own hotspot password; its TEST key logs in and out once, when pressed | Own DMR ID, call, password | OFF | Ask first | Not asked (non-MMDVM hotspot rules) |
 | D-STAR reflectors (XLX, XRF, REF, DCS) | Hotspot links | Own call | OFF | Courtesy | Not sent |
 | YSF and FCS reflectors | Hotspot links | Own call | OFF | Courtesy | Not sent |
 | M17 reflectors (M17 Project) | Hotspot links | Own call | OFF | Courtesy | Not sent |

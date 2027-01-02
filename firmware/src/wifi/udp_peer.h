@@ -44,7 +44,7 @@ void udp_peer_open(const char *host, uint32_t ip, uint16_t port, uint16_t local_
 void udp_peer_close(void);
 /* the same for peer @k, 0..UDP_PEERS - 1 (0: the ones above and below).
  * udp_peer_open_n: 1, or 0 no memory for it (nothing asked) */
-#define UDP_PEERS 6                     /* 3: AllStar's (as_run.c); 4 and 5: EchoLink's (el_run.c) */
+#define UDP_PEERS 7                     /* 3: AllStar's (as_run.c); 4 and 5: EchoLink's (el_run.c); 6: a password's TEST (hs_login.c) */
 int udp_peer_open_n(int k, const char *host, uint32_t ip, uint16_t port, uint16_t local_port, udp_peer_rx_fn rx);
 void udp_peer_close_n(int k);
 int udp_peer_send_n(int k, const void *p, int n);

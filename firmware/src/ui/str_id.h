@@ -4774,7 +4774,7 @@ enum str_id {
 #define STR_HSS_WHY_CONFIG_EN "setup refused: check CC, FREQ, OPTIONS"
 #define STR_HSS_WHY_SILENT_EN "no answer: check SERVER and Internet"
 #define STR_HSI_TEXTS_EN "Call signs by DMR ID\n%lu calls, list of %s\nNone yet\nMAKE\nOn a PC, get user.csv from radioid.net/database/dumps. Copy it to %s, then MAKE.\nnot RadioID's user.csv\nCard full: nothing changed\nCard error: nothing changed\ntoo large\nchanged meanwhile: MAKE again"
-#define STR_HSP_HINT_EN "The hotspot password, not your login's"
+#define STR_HSP_HINT_EN "The hotspot password, not your login's\nTEST\nTYPE\nTesting %s...\n%s: password accepted\nFirst: LINK off in DV GW\nEnter the PASSWORD first\nNo call or DMR ID: SET > My Station\nServer name not found\nNo room now: try again\nThe server closed the login"
 #define STR_MENU_ED_NOT_SAVED_EN "Not saved: check the SD card.\nThis menu lasts until power off"
 #define STR_MENU_ED_NAME_EN "New name, 10 letters at most (empty: its own name)"
 #define STR_MENU_ED_ADD_EN "Put here: touch one"
