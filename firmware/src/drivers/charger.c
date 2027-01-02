@@ -45,8 +45,8 @@
 
 #define VBUS_UNREAD 3                   /* polls, a second each: tx_guard.h TX_GUARD_PWR_OLD_MS */
 
-/* transmitting pulls the battery's voltage down: over HEAVY_MA out of it
- * the percentage on the screen stays, down to LOW_MV (charger_percent_shown) */
+/* transmitting pulls the battery's voltage down, at low power too: then, and
+ * over HEAVY_MA out of it, the percentage on the screen stays, down to LOW_MV (charger_percent_shown) */
 #define HEAVY_MA 1024
 #define LOW_MV   6200
 
@@ -125,14 +125,19 @@ void charger_standby(void)
 }
 
 static int rest_mv;                     /* the battery's voltage when it last gave little current; 0 none */
+static int asked;                       /* a conversion of ours was started */
 
 void charger_poll(void)
 {
     uint16_t st, v;
     uint8_t code;
     static int unread;                  /* polls in a row that did not read VBUS */
+    static int was_transmitting;
+    /* the reading is of the conversion the last poll started */
+    int sag = charger.transmitting || was_transmitting;
     int want;
 
+    was_transmitting = charger.transmitting;
     if (charger_dump_wanted) {
         dump();
         charger_dump_wanted = 0;
@@ -153,7 +158,7 @@ void charger_poll(void)
     if (!charger_reg(0x2C, &v)) {
         charger.vbat_mv = (v & 0xFF) * 64 + 2880;
         charger.vsys_mv = (v >> 8) * 64 + 2880;
-        if (!rest_mv || charger.idchg_ma < HEAVY_MA || charger.vbat_mv < LOW_MV)
+        if (asked && (!rest_mv || (!sag && charger.idchg_ma < HEAVY_MA) || charger.vbat_mv < LOW_MV))
             rest_mv = charger.vbat_mv;
     }
     /* not read: this poll says nothing of the source and is not counted, so
@@ -198,7 +203,8 @@ void charger_poll(void)
     }
 
     /* the ADC's next one-shot, read at the next poll */
-    charger_write(0x3A, ADC_ONE_SHOT);
+    if (!charger_write(0x3A, ADC_ONE_SHOT))
+        asked = 1;
 
     charger.charging = want && (st & ST_CHARGING);
     led(charger.charging);

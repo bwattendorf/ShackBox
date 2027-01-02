@@ -213,6 +213,7 @@ static void gui_task(void *arg)
 
                 SETTINGS_FIELD(charge_off, &off);   /* one byte, no 960-byte struct on the gui stack */
                 charger.enabled = !off;         /* charging while on, as SET says */
+                charger.transmitting = radio_tx.on;
                 charger_poll();         /* the source, the charger's limits, the CHARGE LED */
             }
             if (app_def.gui_tick)

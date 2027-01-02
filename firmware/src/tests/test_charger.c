@@ -145,6 +145,70 @@ static void test_shown(void)
     CHECK_EQ(charger_percent_shown(), -1);
 }
 
+/* a transmission at low power draws less than HEAVY_MA and still pulls the
+ * voltage down; and the ADC's reading is one poll old, so the first after a
+ * transmission is from it (#273) */
+static void test_shown_low_power(void)
+{
+    int full, moved = 0;
+
+    memset(reg, 0, sizeof reg);
+    charger.polls = 0;
+    charger.transmitting = 0;
+    reg[0x2C] = (7616 - 2880) / 64;     /* receiving: 7.62 V, 256 mA out */
+    reg[0x28] = 1;
+    for (int i = 0; i < 3; i++)
+        charger_poll();
+    full = charger_percent_shown();
+    CHECK_EQ(full, charger_percent());
+    for (int over = 0; over < 5; over++) {
+        charger.transmitting = 1;       /* keyed: the first reading is from before */
+        charger_poll();
+        moved += charger_percent_shown() != full;
+        reg[0x2C] = (7424 - 2880) / 64; /* 768 mA, 7.42 V */
+        reg[0x28] = 3;
+        for (int i = 0; i < 10; i++) {
+            charger_poll();
+            moved += charger_percent_shown() != full;
+        }
+        CHECK(charger_percent() < full - 10);
+        charger.transmitting = 0;       /* over: this reading is still from it */
+        charger_poll();
+        moved += charger_percent_shown() != full;
+        reg[0x2C] = (7616 - 2880) / 64;
+        reg[0x28] = 1;
+        charger_poll();
+        moved += charger_percent_shown() != full;
+    }
+    CHECK_EQ(moved, 0);
+    reg[0x2C] = (7488 - 2880) / 64;     /* really lower afterwards: shown at once */
+    charger_poll();
+    CHECK_EQ(charger_percent_shown(), charger_percent());
+    CHECK(charger_percent_shown() < full);
+    reg[0x2C] = (6144 - 2880) / 64;     /* under LOW_MV: shown, transmitting or not */
+    charger.transmitting = 1;
+    charger_poll();
+    CHECK_EQ(charger_percent_shown(), 0);
+    charger.transmitting = 0;
+}
+
+/* the first poll reads what the ADC held before we asked it: never kept,
+ * also when the radio transmits at the second (#273) */
+static void test_shown_first(void)
+{
+    memset(reg, 0, sizeof reg);
+    memset(&charger, 0, sizeof charger);
+    charger.enabled = 1;
+    rest_mv = asked = 0;
+    charger_poll();                     /* no conversion yet: 2.88 V */
+    reg[0x2C] = (7616 - 2880) / 64;
+    reg[0x28] = 8;
+    charger.transmitting = 1;
+    charger_poll();
+    CHECK(charger_percent_shown() > 40);
+    charger.transmitting = 0;
+}
+
 /* before deep standby (#243): on the battery alone the charger is put back
  * in its low-power mode, stock's boot's own word; with a source in it is
  * left to charge; a silent charger stops nothing */
@@ -228,6 +292,8 @@ int main(void)
     CHECK_EQ(second(), 50);
     test_kinds();
     test_shown();
+    test_shown_low_power();
+    test_shown_first();
     test_standby();
     return check_done("test_charger");
 }

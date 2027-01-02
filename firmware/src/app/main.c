@@ -409,6 +409,7 @@ static void gui_task(void *arg)
 
                 settings_get(&set);     /* charging while on, as SET (or "charger") says */
                 charger.enabled = !set.charge_off;
+                charger.transmitting = radio_tx.on;
                 charger_poll();         /* the source, the charger's limits, the CHARGE LED */
                 battery_start_note();
                 utc_clock_poll();       /* the clock chip, on the same bus (utc_clock.h) */
