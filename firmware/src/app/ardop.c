@@ -61,6 +61,8 @@ static struct {
     uint32_t close_at;
     int late_disc;                      /* the ID was late: DISC asked once */
     int connected_seen;
+    int end;                            /* ARDOP_END_* */
+    int aborted;                        /* STOP asked */
     unsigned ends;                      /* sessions over (their events) */
     char call[ARDOP_ID_CALL_MAX + 1];
     char target[ARDOP_TARGET_MAX + 1];
@@ -178,6 +180,8 @@ static void take(int req, const char *target, int bw, uint32_t now)
         memcpy(t.target, target, sizeof t.target);
         t.late_disc = 0;
         t.connected_seen = 0;
+        t.end = ARDOP_END_NONE;
+        t.aborted = 0;
         LOGI("calling %s at %d Hz", target, bw);
         break;
     case REQ_DISC:
@@ -185,6 +189,7 @@ static void take(int req, const char *target, int bw, uint32_t now)
             sbx_ardop_disconnect(now);  /* DISC, then the event and the closing ID */
         break;
     case REQ_ABORT:
+        t.aborted = 1;
         ardop_tx_stop();                /* no more frames, the library aborted, no ID */
         break;
     }
@@ -223,6 +228,25 @@ static void receive(uint32_t now)
     }
 }
 
+#define T_CONREJBUSY 0x2D              /* crates/ardop frames.rs CON_REJ_BUSY */
+
+/* how an event ended the session */
+static int end_of(int ev)
+{
+    int type = 0, q, snr, off;
+
+    switch (ev) {
+    case SBX_ARDOP_EV_CONNECT_FAILED:
+        return ARDOP_END_NO_ANSWER;
+    case SBX_ARDOP_EV_REJECTED:         /* by the frame just heard */
+        sbx_ardop_rx_last(&type, &q, &snr, &off);
+        return type == T_CONREJBUSY ? ARDOP_END_BUSY : ARDOP_END_BANDWIDTH;
+    case SBX_ARDOP_EV_TIMED_OUT:
+        return ARDOP_END_TIMED_OUT;
+    }
+    return ardop_tx_why() != TXG_OK || t.aborted ? ARDOP_END_TX : ARDOP_END_DISC;
+}
+
 /* the session's events: its orderly ends send the closing ID */
 static void events(void)
 {
@@ -243,6 +267,7 @@ static void events(void)
         case SBX_ARDOP_EV_TIMED_OUT:
             LOGI("session over (event %d)", ev);
             t.ends++;                   /* a data stream on it ends too */
+            t.end = end_of(ev);
             ardop_tx_close();           /* the closing ID if we keyed, then disarmed */
             break;
         }
@@ -401,6 +426,7 @@ static void status(void)
     s.in_session = tx_guard_ardop_in_session();
     s.why = ardop_tx_why() != TXG_OK ? ardop_tx_why() : s.why;
     s.id_state = ardop_tx_id_state();
+    s.end = t.end;
     s.state = t.closing ? ARDOP_ENDING
               : ls == SBX_ARDOP_ST_CONREQ || ls == SBX_ARDOP_ST_ISS_CONACK ? ARDOP_CALLING
               : ls == SBX_ARDOP_ST_DISCONNECTING ? ARDOP_ENDING
@@ -468,6 +494,14 @@ static int ardop_step(void)
     if (t.inited && ardop_tx_id_late() && !t.late_disc && session_on(sbx_ardop_state())) {
         t.late_disc = 1;                /* 97.119: no room for the ID: ended, the ID at its end */
         LOGW("no frame left room for the ID: disconnecting");
+        sbx_ardop_disconnect(now);
+    }
+    if (t.inited && !t.late_disc && session_on(sbx_ardop_state()) && ardop_tx_hour_late()) {
+        t.late_disc = 1;                /* ended in order while the DISC and the ID still fit */
+        LOGW("the hour's frames nearly used: disconnecting");
+        taskENTER_CRITICAL();
+        st.why = TXG_BUDGET;
+        taskEXIT_CRITICAL();
         sbx_ardop_disconnect(now);
     }
     if (t.inited || ardop_tx_on_air())
@@ -595,6 +629,11 @@ int ardop_connect(const char *target, int bw_hz)
     if (why != TXG_OK) {
         gen_tx_disarm(GEN_TX_ARDOP);
         return why;
+    }
+    if (ardop_tx_hour_late()) {         /* no room in the hour for a call and its end */
+        gen_tx_disarm(GEN_TX_ARDOP);
+        tx_guard_ardop_session(0);
+        return TXG_BUDGET;
     }
     taskENTER_CRITICAL();
     st.why = TXG_OK;

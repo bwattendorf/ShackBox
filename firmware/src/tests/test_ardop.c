@@ -11,7 +11,9 @@
  * DISC to the closing ID, the limit on in it and off after; STOP (no ID);
  * the page closed mid-session (DISC and ID, then the task ends) and a far
  * station that never answers the DISC (aborted at ARDOP_CLOSE_MS); the
- * ID late: the session ended. */
+ * ID late: the session ended; the hour's frames nearly used: ended in
+ * order too; how a session ended (no answer, busy, the bandwidth
+ * refused, by the gateway) kept for the page. */
 #include "rtos.h"
 #include <stdio.h>
 #include "lib.h"
@@ -115,6 +117,12 @@ int sbx_ardop_connect(const char *target, uint32_t now_ms)
 void sbx_ardop_disconnect(uint32_t now_ms)
 {
     (void)now_ms;
+    if (lib_state == SBX_ARDOP_ST_CONREQ) {     /* crates/ardop: a call is just dropped */
+        lib_state = SBX_ARDOP_ST_DISC;
+        lib_frame_ready = 0;
+        lib_event(SBX_ARDOP_EV_DISCONNECTED);
+        return;
+    }
     lib_state = SBX_ARDOP_ST_DISCONNECTING;
     lib_frame_ready = 1;                /* the DISC */
 }
@@ -176,8 +184,9 @@ void sbx_ardop_rx_push(const int16_t *x, int n, uint32_t now_ms)
     if (radio_tx.on)
         lib_pushed_on_air += n;
 }
+static int lib_last_type;
 int sbx_ardop_rx_frames(void) { return lib_frames_heard; }
-void sbx_ardop_rx_last(int *t, int *q, int *s, int *o) { *t = 0; *q = 80; *s = 10; *o = 0; }
+void sbx_ardop_rx_last(int *t, int *q, int *s, int *o) { *t = lib_last_type; *q = 80; *s = 10; *o = 0; }
 int sbx_ardop_tx_poll(uint32_t now_ms)
 {
     (void)now_ms;
@@ -479,6 +488,81 @@ static void session(void)
     CHECK_EQ(task, 0);
 }
 
+/* a CONNECT, its ConReq out */
+static void call_out(void)
+{
+    tx_guard_operator();
+    CHECK_EQ(ardop_connect("K1ABC", 500), TXG_OK);
+    run_ticks(3);
+    until_quiet();
+    CHECK_EQ(s_now().state, ARDOP_CALLING);
+    CHECK_EQ(s_now().end, ARDOP_END_NONE);
+}
+
+static void until_idle(void)
+{
+    for (int i = 0; i < 1500 && s_now().state != ARDOP_IDLE; i++)
+        tick();
+    CHECK_EQ(s_now().state, ARDOP_IDLE);
+    CHECK_EQ(s_now().id_state, ARDOP_ID_SENT);
+    CHECK(!tx_guard_ardop_in_session());
+}
+
+/* how it ended, and the closing ID each time */
+static void ends(void)
+{
+    static const struct { int ev, type, end; } w[] = {
+        { SBX_ARDOP_EV_CONNECT_FAILED, 0, ARDOP_END_NO_ANSWER },
+        { SBX_ARDOP_EV_REJECTED, 0x2D, ARDOP_END_BUSY },
+        { SBX_ARDOP_EV_REJECTED, 0x2E, ARDOP_END_BANDWIDTH },
+        { SBX_ARDOP_EV_DISCONNECTED, 0, ARDOP_END_DISC },
+        { SBX_ARDOP_EV_TIMED_OUT, 0, ARDOP_END_TIMED_OUT },
+    };
+    int k;
+
+    fresh("N0CALL");
+    CHECK_EQ(ardop_open(), 0);
+    run_ticks(3);
+    gen_tx_unlock(GEN_TX_ARDOP, 1, 1);
+    for (unsigned i = 0; i < sizeof w / sizeof w[0]; i++) {
+        call_out();
+        lib_last_type = w[i].type;
+        lib_state = SBX_ARDOP_ST_DISC;
+        lib_event(w[i].ev);
+        until_idle();
+        CHECK_EQ(s_now().end, w[i].end);
+    }
+    lib_last_type = 0;
+    /* DISCONNECT while calling: dropped, the closing ID, idle */
+    call_out();
+    ardop_disconnect();
+    until_idle();
+    CHECK_EQ(s_now().end, ARDOP_END_DISC);
+
+    /* the hour's frames nearly used: DISC and ID inside the limit, said */
+    call_out();
+    far_answers();
+    run_ticks(2);
+    for (k = 0; k < 300 && s_now().state == ARDOP_CONNECTED; k++) {
+        lib_frames_heard++;
+        lib_frame_ready = 1;
+        run_ticks(2);
+        until_quiet();
+    }
+    CHECK(k > 100 && k < 240);
+    until_idle();
+    CHECK_EQ(s_now().end, ARDOP_END_DISC);
+    CHECK_EQ(s_now().why, TXG_BUDGET);
+    /* and no new call that could not be ended in order */
+    tx_guard_operator();
+    CHECK_EQ(ardop_connect("K1ABC", 500), TXG_BUDGET);
+    CHECK(!gen_tx_armed(GEN_TX_ARDOP));
+    CHECK(!tx_guard_ardop_in_session());
+    ardop_close();
+    run_ticks(5);
+    CHECK_EQ(task, 0);
+}
+
 static void page_closed(void)
 {
     int asks0;
@@ -649,6 +733,7 @@ int main(void)
     open_close();
     refusals();
     session();
+    ends();
     page_closed();
     data();
     return check_done("test_ardop");

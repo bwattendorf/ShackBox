@@ -13,7 +13,11 @@
  * The station ID (ardop_id.h, 97.119): in front of the session's first
  * frame, again after 8 minutes, on the last frame tx_guard allows, alone
  * at the orderly end; not after STOP or a refusal; late when no frame
- * leaves room. The ring between this task and gen_tx's poll: the audio
+ * leaves room. What a real gateway does: it ends the session itself (the
+ * END it waits for goes out before the closing ID); it answers at once
+ * (the next frame waits out tx_guard's second instead of being refused);
+ * a session near its hour's end is ended in order, the DISC and the ID
+ * still inside the limit. The ring between this task and gen_tx's poll: the audio
  * whole and in order, an underrun filled with silence. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -534,6 +538,82 @@ static void ids(void)
     CHECK(!ardop_tx_id_late());
 }
 
+/* the gateway ends the session: the library has the END to send when
+ * ARDOP's task hears that it is over and closes */
+static void far_ends(void)
+{
+    int asks0, dones0;
+
+    reset();
+    armed_ok();
+    one_frame_id(1);
+    wait_ms(2000);
+    asks0 = asks;
+    dones0 = dones;
+    frame_n = 12 * 440;
+    lib_ready = 1;
+    ardop_tx_close();
+    for (int i = 0; i < 300 && dones == dones0 && ardop_tx_id_state() == ARDOP_ID_NONE; i++)
+        tick();
+    CHECK_EQ(dones, dones0 + 1);        /* the END, before the ID */
+    CHECK_EQ(asks, asks0 + 1);
+    for (int i = 0; i < 1500 && ardop_tx_id_state() != ARDOP_ID_SENT; i++)
+        tick();
+    CHECK_EQ(asks, asks0 + 2);
+    CHECK_EQ(ardop_tx_id_state(), ARDOP_ID_SENT);
+    CHECK_EQ(aborts, 0);
+    CHECK(!gen_tx_armed(GEN_TX_ARDOP));
+}
+
+/* a gateway that answers our short frames at once, its own as short */
+static void quick_turns(void)
+{
+    int dones0;
+
+    CHECK(ARDOP_TX_GAP_MS > tx_guard_rules[TXG_SRC_ARDOP].gap_s * 1000);
+    reset();
+    armed_ok();
+    one_frame_id(1);
+    wait_ms(2000);
+    frame_n = 12 * 440;                 /* an ACK: a 240 ms leader and the header */
+    dones0 = dones;
+    for (int k = 1; k <= 10 && !aborts; k++) {
+        lib_ready = 1;
+        for (int i = 0; i < 400 && dones < dones0 + k && !aborts; i++)
+            tick();
+        CHECK_EQ(dones, dones0 + k);
+        wait_ms(100);
+        frames_heard++;
+    }
+    CHECK_EQ(aborts, 0);
+    CHECK_EQ(ardop_tx_why(), TXG_OK);
+    CHECK(gen_tx_armed(GEN_TX_ARDOP));
+}
+
+/* the hour's frames nearly used in the operator's session: said in time
+ * for a DISC (5 tries), an END and the ID */
+static void hour_end(void)
+{
+    reset();
+    armed_ok();
+    CHECK(!ardop_tx_hour_late());
+    CHECK_EQ(tx_guard_ardop_session(1), TXG_OK);
+    frame_n = 1200;
+    for (int k = 0; k < 300 && !ardop_tx_hour_late() && !aborts; k++) {
+        int dones0 = dones;
+
+        wait_ms(1000);
+        frames_heard++;
+        lib_ready = 1;
+        for (int i = 0; i < 900 && dones == dones0 && !aborts; i++)
+            tick();
+    }
+    CHECK_EQ(aborts, 0);
+    CHECK(ardop_tx_hour_late());
+    CHECK_EQ(asks, 240 - ARDOP_TX_HOUR_KEEP);
+    CHECK(ARDOP_TX_HOUR_KEEP >= 7);
+}
+
 /* the ring: this task late, gen_tx's poll filling the gap with silence
  * and the frame kept whole and in order */
 static void ring_gap(void)
@@ -579,6 +659,9 @@ int main(void)
     session();
     ended();
     ids();
+    far_ends();
+    quick_turns();
+    hour_end();
     ring_gap();
     return check_done("test_ardop_tx");
 }

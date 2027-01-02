@@ -26,6 +26,8 @@ static struct {
     int frames_heard;                   /* sbx_ardop_rx_frames as last seen */
     int why;                            /* the last refusal */
     int frames;                         /* keyed this session */
+    uint32_t key_ms;                    /* the last key-up (or its ask, not keyed yet) */
+    uint8_t keyed;                      /* that one's key-up seen */
     int id_ever;                        /* an ID went in this session */
     uint32_t id_ms;                     /* when */
     char call[ARDOP_ID_CALL_MAX + 1];
@@ -265,6 +267,10 @@ void ardop_tx_poll(uint32_t now_ms)
     }
     if (a.sending) {
         fill();
+        if (radio_tx.on && !a.keyed) {
+            a.keyed = 1;
+            a.key_ms = now_ms;          /* tx_guard's second runs from about here */
+        }
         if (gen_tx_now() == &ardop_mode)
             return;                     /* on the air (ardop_tx_stop disarmed it: gen_tx ends it) */
         a.sending = 0;
@@ -295,7 +301,10 @@ void ardop_tx_poll(uint32_t now_ms)
     }
     if (!gen_tx_armed(GEN_TX_ARDOP) || gen_tx_now() || radio_tx.on)
         return;                         /* not armed, or the transmitter someone else's */
-    if (a.close_req ? !closing_id() : !next_frame(now_ms))
+    if (a.frames && now_ms - a.key_ms < ARDOP_TX_GAP_MS)
+        return;                         /* a quick far station: the frame waits, it is not refused */
+    /* the session over: the library's last frame (END) first, then the ID */
+    if (!next_frame(now_ms) && !(a.close_req && closing_id()))
         return;
     why = gen_tx_start(&ardop_mode, radio.hz, radio.mode);
     if (why != TXG_OK && a.closing) {
@@ -314,6 +323,8 @@ void ardop_tx_poll(uint32_t now_ms)
         a.id_state = ARDOP_ID_SENDING;
     else
         a.frames++;                     /* asked: it may key, so the session needs its ID */
+    a.key_ms = now_ms;
+    a.keyed = 0;
     a.sending = 1;
 }
 
@@ -342,6 +353,14 @@ int ardop_tx_locked(void)
 int ardop_tx_id_late(void)
 {
     return a.id_late;
+}
+
+int ardop_tx_hour_late(void)
+{
+    int hour;
+
+    tx_guard_auto_used(TXG_SRC_ARDOP, 0, &hour);
+    return hour + ARDOP_TX_HOUR_KEEP >= tx_guard_per_hour(TXG_SRC_ARDOP);
 }
 
 int ardop_tx_id_state(void)

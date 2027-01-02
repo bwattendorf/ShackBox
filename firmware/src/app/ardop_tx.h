@@ -4,18 +4,20 @@
  * the shared transmit path (gen_tx.h) as AUDIO, one gen_tx transmission
  * a frame, and the station's CW ID (ardop_id.h, 47 CFR 97.119).
  *
- * NOT BENCH-TESTED. It cannot transmit until TX_AUDIO_ARM_ENABLED is 1
- * (src/dsp/TX_AUDIO.md: 4PSK, 8PSK and 16QAM need the linearity B6
- * checks), and then GEN_TX_BENCH_ARDOP (gen_tx.h) locks it until its own
- * bench check (docs/TX_STATUS.md).
+ * NOT BENCH-TESTED. Open all the same: GEN_TX_BENCH_ARDOP (gen_tx.h) is
+ * 1 since 2026-12-25 (Bruce), its bench checks still to do
+ * (docs/TX_STATUS.md, docs/ARDOP_FIRST_CONTACT.md).
  *
  * ARQ answers by itself: once the operator's CONNECT has armed it
  * (ardop_tx_arm, a touch) every frame the session has ready is keyed
  * without a touch, each one an automatic key-up under TXG_SRC_ARDOP's
  * limits (tx_guard.c: 9 s a frame,
  * 60 an hour, or 240 in the operator's ARQ session, 1 s apart).
- * A frame refused, cut or stopped ends the
- * session (sbx_ardop_abort) and the arming: nothing retries by itself.
+ * A frame ready inside that second waits it out. A frame refused, cut
+ * or stopped ends the session (sbx_ardop_abort) and the arming: nothing
+ * retries by itself. ARDOP_TX_HOUR_KEEP frames before the hour's limit
+ * ardop_tx_hour_late() says so, and the session is ended in order
+ * (ardop.c) instead of being cut in the middle.
  *
  * The ID (97.119: at the end of each communication and every 10 minutes
  * during it, CW at 20 wpm): the call in Morse put in front of a frame, in
@@ -43,6 +45,8 @@
 #define ARDOP_TX_ASK_S   8              /* the longest frame: a 2 s leader, the header, ~4 s of data */
 #define ARDOP_TX_LEAD_MS 50             /* silence first: the T/R relays and the SHARC's fade-in */
 #define ARDOP_TX_TAIL_MS 20
+#define ARDOP_TX_GAP_MS  1050           /* key-up to key-up at least: tx_guard's second, and a little */
+#define ARDOP_TX_HOUR_KEEP 8            /* the hour's last frames kept for the end: DISC 5 times, END, the ID */
 /* a frame and its ID together at most: inside the ask with room to spare */
 #define ARDOP_TX_FIT_MS  (ARDOP_TX_ASK_S * 1000 - ARDOP_TX_LEAD_MS - ARDOP_TX_TAIL_MS - 500)
 /* the longest ID a session takes: room left beside a ConReq or a short frame */
@@ -64,8 +68,9 @@ int ardop_tx_arm(void);
 /* ARDOP's task every 10 ms; @now_ms the clock the session runs on */
 void ardop_tx_poll(uint32_t now_ms);
 /* ARDOP's task: the session ended in order (disconnected, timed out,
- * refused): the closing ID, one transmission, then disarmed. Nothing if
- * no frame was keyed in it. */
+ * refused): the frame the library still has (the END that answers the
+ * far station's DISC), then the closing ID, one transmission, then
+ * disarmed. Nothing if no frame was keyed in it. */
 void ardop_tx_close(void);
 /* any task: no more frames keyed (a frame on the air ends at gen_tx's
  * next poll, and the session with it); no ID */
@@ -77,6 +82,7 @@ int ardop_tx_on_air(void);              /* a frame or the ID asked for or on the
 int ardop_tx_why(void);                 /* the last refusal (TXG_*), TXG_OK none */
 int ardop_tx_locked(void);              /* its bench switch (or the console) still locks it */
 int ardop_tx_id_late(void);             /* 1: no ID fitted by ARDOP_ID_LATE_MS: end the session */
+int ardop_tx_hour_late(void);           /* 1: the hour has ARDOP_TX_HOUR_KEEP frames left or fewer: end the session */
 int ardop_tx_id_state(void);            /* the closing ID: ARDOP_ID_* */
 int ardop_tx_frames(void);              /* frames asked for this session */
 int ardop_tx_data_pending(void);        /* ardop.c's task: data bytes not yet acknowledged (the library's) */

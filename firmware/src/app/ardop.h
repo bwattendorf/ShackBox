@@ -16,10 +16,10 @@
  * exception covers: ARDOP frames up to 240 an hour while it runs
  * (tx_guard_ardop_session), 60 otherwise.
  *
- * NOT BENCH-TESTED, AND LOCKED: CONNECT is refused while
- * GEN_TX_BENCH_ARDOP is 0 (the USB console's "gen_tx unlock ardop" for
- * the bench), and every frame while TX_AUDIO_ARM_ENABLED is 0 (the ARM's
- * transmit audio, src/dsp/TX_AUDIO.md). Receiving needs neither.
+ * NOT BENCH-TESTED, AND NOT LOCKED: GEN_TX_BENCH_ARDOP is 1 since
+ * 2026-12-25 (Bruce), so CONNECT transmits with Transmit ON; the bench
+ * checks (docs/TX_STATUS.md, docs/ARDOP_FIRST_CONTACT.md) are still to do.
+ * Nothing here has talked to a real gateway yet.
  *
  * Memory: the library's session (about 38 KB) and the two rings (16 KB of
  * receive audio, 12 KB of transmit audio) are the app's; the task's stack
@@ -35,6 +35,17 @@
 
 /* where the session is, as the page shows it */
 enum { ARDOP_OFF, ARDOP_IDLE, ARDOP_CALLING, ARDOP_CONNECTED, ARDOP_ENDING };
+
+/* how the last session ended */
+enum {
+    ARDOP_END_NONE,                     /* none yet, or one is on */
+    ARDOP_END_NO_ANSWER,                /* the calls used up */
+    ARDOP_END_BUSY,                     /* ConRejBusy: the gateway is busy, or its channel is */
+    ARDOP_END_BANDWIDTH,                /* ConRejBW: it does not take our bandwidth */
+    ARDOP_END_DISC,                     /* disconnected, by either side */
+    ARDOP_END_TIMED_OUT,                /* nothing heard from it for 2 minutes */
+    ARDOP_END_TX,                       /* a frame refused or stopped (why), or STOP */
+};
 
 struct ardop_status {
     int task;                           /* the task runs */
@@ -53,6 +64,7 @@ struct ardop_status {
     int why;                            /* the last transmit refusal (TXG_*), TXG_OK none */
     int id_state;                       /* the closing ID (ardop_tx.h ARDOP_ID_*) */
     int last_event;                     /* SBX_ARDOP_EV_* */
+    int end;                            /* ARDOP_END_* */
     uint32_t rx_bytes;                  /* data received in this session */
     uint32_t lost;                      /* receive samples dropped (the task behind) */
     uint32_t stack_free;                /* bytes of the task's stack never used */
@@ -71,6 +83,7 @@ void ardop_close(void);
  *   TXG_LOCKED       the bench lock (GEN_TX_BENCH_ARDOP 0, not unlocked),
  *                    no task, no call of our own or one too long to ID,
  *                    a session already running, a bad @target or @bw_hz
+ *   TXG_BUDGET       too few frames left in the hour to end a session in order
  *   TXG_NO_OPERATOR  no touch on the panel just now */
 int ardop_connect(const char *target, int bw_hz);
 /* the gui task: DISCONNECT, an orderly end (DISC, then the closing ID) */
@@ -92,7 +105,7 @@ int ardop_locked(void);
  * out of ardop_data_read, and ardop_data_write's bytes go to the library
  * (sbx_ardop_send) while the session is connected, so they go on the air
  * only as the session's own frames, through ardop_tx.c and every one of
- * its locks (GEN_TX_BENCH_ARDOP, TX_AUDIO_ARM_ENABLED, tx_guard). Nothing
+ * its locks (Transmit, GEN_TX_BENCH_ARDOP, tx_guard). Nothing
  * here keys or connects by itself. Any task, one user at a time. */
 #define ARDOP_DATA_RING 4096
 enum { ARDOP_LINK_WAIT, ARDOP_LINK_UP, ARDOP_LINK_ENDED };
