@@ -310,7 +310,7 @@ static int in_ids(void)
 {
     struct stn_from f = { 0, STN_S_IDS, 0 };
     struct ids_info in;
-    uint32_t id = w->i.dmr[0] ? w->i.dmr[0] : w->i.p25, cluster, size, stamp, dmr[2];
+    uint32_t id = w->i.dmr[0] ? w->i.dmr[0] : w->i.p25, records, stamp, dmr[2];
     int r;
 
     if (!id)
@@ -323,7 +323,7 @@ static int in_ids(void)
     }
     if (!r)
         return ids_state() > 0 ? STN_ST_MISS : ids_state() < 0 ? STN_ST_BAD : STN_ST_NOFILE;
-    if (!fat_find_stamp(ic705_dir, IDS_FILE, 0, &cluster, &size, &stamp))
+    if (ids_stored(&records, &stamp) > 0)
         f.at = stamp_unix(stamp);
     if (w->i.call[0] && !stn_same(w->i.call, in.callsign))
         return STN_ST_MISS;             /* the ID is another station's there: its name is not this one's */

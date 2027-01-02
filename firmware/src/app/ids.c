@@ -51,7 +51,8 @@ _Static_assert(sizeof(struct odid_header) == 80, "OpenDMR tools/ids/id_db.py's h
 
 static struct odid_header h;
 static int valid;               /* h is a good header of the file mapped */
-static uint32_t file_cluster, file_size;
+static uint32_t file_cluster, file_size, file_stamp;
+static volatile int look;               /* ids_look */
 static uint32_t lba[MAX_CLUSTERS], spc;
 static int clusters;
 static int status = 1;          /* for "ids": 0 open, else an E_ code; 1 not looked at */
@@ -120,9 +121,11 @@ static uint32_t db_u32(uint32_t offset)
 
 /* the file again if it changed (a new one put on the card): its map and
  * header */
+static void answers_again(void);
+
 static void open_file(void)
 {
-    uint32_t c, s;
+    uint32_t c, s, dir, stamp = 0;
     int r;
 
     if (!ic705_dir && (r = card_open())) {
@@ -130,16 +133,19 @@ static void open_file(void)
         valid = 0;
         return;
     }
-    if ((r = fat_find_in(ic705_dir, IDS_FILE, 0, &c, &s))) {
+    if ((r = sdp_find(SDP_CONFIG, IDS_FILE, &dir, &c, &s)) || (r = fat_find_stamp(dir, IDS_FILE, 0, &c, &s, &stamp))) {
         status = r;
         valid = 0;
         return;
     }
-    if (valid && c == file_cluster && s == file_size)
+    if (valid && c == file_cluster && s == file_size && stamp == file_stamp)
         return;
+    if (file_cluster && (c != file_cluster || s != file_size || stamp != file_stamp))
+        answers_again();                /* another file than the one they came from */
     valid = 0;
     file_cluster = c;
     file_size = s;
+    file_stamp = stamp;
     memset(cache_sector, 0, sizeof cache_sector);
     if ((r = fat_map(c, s, lba, MAX_CLUSTERS, &spc)) < 0) {
         status = r;
@@ -381,6 +387,37 @@ static struct {
 } answers[ANSWERS];
 static int answer_next;
 
+static void answers_again(void)
+{
+    taskENTER_CRITICAL();
+    for (int i = 0; i < ANSWERS; i++)
+        if (answers[i].state >= 2)
+            answers[i].state = 1;
+    taskEXIT_CRITICAL();
+}
+
+void ids_reload(void)
+{
+    valid = 0;
+    file_cluster = 0;
+    answers_again();
+    open_file();
+}
+
+void ids_look(void)
+{
+    look = 1;
+}
+
+int ids_stored(uint32_t *records, uint32_t *stamp)
+{
+    int there = status ? 0 : 1;
+
+    *records = there ? h.records : 0;
+    *stamp = there ? file_stamp : 0;
+    return there ? 1 : ids_state();
+}
+
 void ids_want(uint32_t id)
 {
     taskENTER_CRITICAL();
@@ -414,6 +451,10 @@ int ids_get(uint32_t id, struct ids_info *out)
 
 void ids_poll(void)
 {
+    if (look) {
+        look = 0;
+        open_file();
+    }
     for (int i = 0; i < ANSWERS; i++) {
         uint32_t id;
         struct ids_info info;

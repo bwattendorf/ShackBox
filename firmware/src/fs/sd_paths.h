@@ -102,7 +102,12 @@
 #define SDP_LOG3        "LOG3.TXT"
 #define JS8_DICT_FILE   "JS8JSC.BIN"    /* js8_dict.c (JS8.BIN): JS8's JSC dictionary, JS8Core's, read only; may be missing (docs/JS8.md) */
 #define JS8_INBOX_FILE  "JS8INBOX.BIN"  /* js8_inbox.c (JS8.BIN): the store-and-forward notes; made and rewritten by the app, private */
-#define IDS_FILE        "IDS.BIN"       /* ids.c: the DMR ID database, read only (megabytes: not moved) */
+#define IDS_FILE        "IDS.BIN"       /* ids.c: the DMR ID database (SDP_CONFIG; megabytes: one in \IC-705 is used there, not moved) */
+#define IDS_CSV         "USER.CSV"      /* ids_make.c (SDP_CONFIG): the list of DMR IDs you downloaded from RadioID.net, read only */
+#define IDS_NEW         "IDSNEW.TMP"    /* ... IDS.BIN being made from it, renamed once whole and checked */
+#define IDS_WAS         "IDSOLD.TMP"    /* ... the one before, between the two renames */
+#define IDS_SORT_A      "IDSORTA.TMP"   /* ... the list being sorted, if it is not in the order of its IDs */
+#define IDS_SORT_B      "IDSORTB.TMP"
 #define LANG_CARD_NAME  "LANG.TXT"      /* lang_card.c: the screen's words in another language, read only */
 #define LANG_FONT_NAME  "LANG.FNT"      /* lang_card.c: the letters LANG.TXT needs (ui/lang_font.h), read only */
 #define SDP_SAT_DIR     "SAT"           /* sat_trk.c, read only: */

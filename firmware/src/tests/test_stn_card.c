@@ -28,7 +28,7 @@ static uint32_t plug_len, plug_reads;
 static int plug_state = CPC_NONE;
 static uint8_t cp_mem[1024];
 static struct ids_info id_entry;
-static uint32_t id_has, id_asked;
+static uint32_t id_has, id_asked, id_stamp;
 static int id_state;
 
 int card_open(void)
@@ -99,6 +99,13 @@ int ids_get(uint32_t id, struct ids_info *out)
 
 int ids_state(void)
 {
+    return id_state;
+}
+
+int ids_stored(uint32_t *records, uint32_t *stamp)
+{
+    *records = id_state > 0;
+    *stamp = id_state > 0 ? id_stamp : 0;
     return id_state;
 }
 
@@ -442,8 +449,10 @@ static void test_ids(void)
     strcpy(id_entry.country, "United States");
     id_has = 9990009;
     id_state = 1;
+    id_stamp = 0x5E210000u;             /* 2027-01-01 00:00, as FAT has it */
     id_asked = 0;
     i = look(&q, 0);                    /* by the ID alone: the call, then what is known by it */
+    CHECK_EQ(i.name_from.at, 1798761600);       /* the list's date, wherever the file is */
     CHECK_STR(i.call, "K1ABC");
     CHECK_STR(i.name, "Database Dan");
     CHECK_EQ(i.name_from.src, STN_S_IDS);
