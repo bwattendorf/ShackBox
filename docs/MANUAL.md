@@ -2293,14 +2293,28 @@ A scanner for public safety, weather and other channels, receive only.
 SCAN's **SCANNER** key opens it and starts scanning.
 
 - **SOURCE** (top right; its second line says what is scanned now) opens
-  the choice, kept for the next time:
-  - **SCANNER.CSV**: your list, `\SHACKBOX\CONFIG\SCANNER.CSV` (see
-    [SCANNER.CSV](#scannercsv)), in up to 8 groups; with no file, the
-    memories.
-  - **MEMORY**: the memory channels in FM, AM or a digital mode, in groups by
+  the choice, kept for the next time. Each of your lists and each built-in
+  set is a key: touch it to turn it ON (blue) or OFF. All that is ON is
+  scanned together as one pass, and the panel says how many channels that is
+  and about how long a pass takes. **SETS** and **LISTS** change between the
+  two halves of the panel. The radio never starts a scan by itself.
+  - **Your lists**: **SCANNER** is the first,
+    `\SHACKBOX\CONFIG\SCANNER.CSV`; up to 8 more are files in
+    `\SHACKBOX\CONFIG\SCAN\`, one each, in the same format (see
+    [SCANNER.CSV](#scannercsv)). Each has up to 200 channels in up to 8
+    groups, and keeps its own groups, lockouts and times; lists that are on
+    together may have 600 channels. A channel in two lists is scanned once.
+    There is one priority channel for all: the first. With SCANNER alone on
+    and no such file, the memories are scanned.
+  - **+ NEW** makes an empty list: type its name, up to 8 of A-Z, 0-9 and -.
+    **EDIT** and a list: **RENAME** it, or **DELETE** it (touch twice). A
+    deleted list stays on the card as `NAME.OLD`; name it `NAME.CSV` again on
+    a PC to have it back. SCANNER itself cannot be renamed or deleted here.
+  - **MEMORY** (scanned alone; touch it again and your lists are as they
+    were): the memory channels in FM, AM or a digital mode, in groups by
     band: HF, LOW VHF, AIR, 2 M, WX (the weather channels), VHF, 70 CM, UHF.
     Turn off the groups you do not want.
-  - **BAND**: every channel between two frequencies. Type it in MHz, with a
+  - **BAND** (scanned alone too): every channel between two frequencies. Type it in MHz, with a
     step in kHz after a slash: `144-146/12.5`. With no step: 25 kHz in the
     airband, 5 kHz on short wave and on 144-148 MHz, else 12.5 kHz.
     `118-137/8.33` is exact. It scans in AM in the airband, else in the mode
@@ -2317,19 +2331,23 @@ SCAN's **SCANNER** key opens it and starts scanning.
     in the US and Canada **NOAA WX** and **FRS GMRS** (MURS too), in Europe
     **PMR446**. They are lists of channels, not of stations: no repeater or
     agency is in them, and where your area uses other steps, use BAND.
-  - **ADD** puts one channel in SCANNER.CSV, under a name you type: the
+  - **ADD** puts one channel in a list, under a name you type (with more than
+    one list on, it asks which): the
     channel being received or held, or, when that is from the list already or
     there is none, the one the radio was on before the scan. The key says
     which. A frequency in the list already is not added again. The list
-    before it is kept as `SCANNER.OLD`.
+    before it is kept as `SCANNER.OLD` (`NAME.OLD`).
 - The top line says SCANNING, RECEIVING, PRIORITY, HOLD, ENCRYPTED: skipped,
   or ALL GROUPS OFF; under it the channel's name, frequency, mode and
   group, and for a DMR, NXDN or P25 call the IDs ("TG 100 from 1234567").
   On a digital channel it also shows the code heard (`NAC 293`, `CC 1 TS 2`,
   `RAN 5`) and what the signal is: VOICE, DATA, or NO SYNC (a carrier
   without the mode's frames).
+- With more than one list or set on, the line under the name says which one
+  the channel is in, before its group: `FIRE: COUNTY`.
 - One key per group: touch it to turn the group off (amber, struck through)
-  or on. While any is off, a key under SOURCE says how many; touch it to
+  or on. With more than one list on, the key at the right has the name of the
+  list whose groups are shown; touch it for the next one's. While any is off, a key under SOURCE says how many; touch it to
   turn them all on.
 - **Only weather?** A weather transmitter never stops, and the scanner stays
   60 s on a carrier that does not stop. With two weather channels in reach,
@@ -2357,8 +2375,9 @@ SCAN's **SCANNER** key opens it and starts scanning.
   main screen); touch the chip or press any key to stop it
   (the AF knob does not: push it to set SQL).
 - What was heard is logged to `\SHACKBOX\LOGS\SCANLOG.CSV`.
-- Groups turned off and lockouts are kept while `SCANNER.CSV` (or the
-  memories) stay the same. In a BAND or a built-in set they last until the
+- Groups turned off and lockouts are kept while that list (or the memories)
+  stays the same. The radio keeps them, and which lists are on, in its own
+  file `\SHACKBOX\CONFIG\SCAN\STATE.TXT`, never in your lists. In a BAND or a built-in set they last until the
   scanner stops.
 
 No agency's frequencies ship with ShackBox: you write your own list. A trunked
@@ -2369,7 +2388,7 @@ and tested on the PC (receive only, clear calls only) but not yet wired into
 a page on the radio; see [SCANNER.md](SCANNER.md). Check the law where you
 are (see
 [Band and legal notes](#band-and-legal-notes)). Status: **PC-tested,
-radio check pending**: SOURCE and ADD, the groups, the CODE column, the SET lines, AUTO
+radio check pending**: several lists, SOURCE and ADD, the groups, the CODE column, the SET lines, AUTO
 and the cellular block have not yet been checked on a radio. Receive only.
 
 ![SCAN > SCANNER receiving a made-up channel](../site/manual/img/scanner-receiving.png)
@@ -5347,6 +5366,7 @@ says otherwise.
 | `\SHACKBOX\CONFIG\DTMF.CSV` | MENU > TOOLS > DTMF | `CH,CODE` (0-9, A-D, `*`, `#`) |
 | `\SHACKBOX\CONFIG\CHIRP.CSV` | MEMORY > CHIRP | see [CHIRP.CSV](#chirpcsv) |
 | `\SHACKBOX\CONFIG\SCANNER.CSV` | SCAN > SCANNER | see [SCANNER.CSV](#scannercsv) |
+| `\SHACKBOX\CONFIG\SCAN\*.CSV` | SCAN > SCANNER's other lists | as [SCANNER.CSV](#scannercsv); the file's name, up to 8 letters, is the list's |
 | `\SHACKBOX\CONFIG\RPT.CSV` | DV MEMORY and DR | see [RPT.CSV](#rptcsv) |
 | `\SHACKBOX\CONFIG\REPEATER.CSV` | RPT DIR, ROUTE | see [REPEATER.CSV](#repeatercsv) |
 | `\SHACKBOX\CONFIG\ROUTE.GPX` or `ROUTE.TXT` | ROUTE | see [ROUTE.GPX and ROUTE.TXT](#routegpx-and-routetxt) |
@@ -5379,7 +5399,8 @@ FREQUENCY,MODE,NAME,GROUP,PRIORITY,LOCKOUT,CODE
 SET,RESUME_S,4
 ```
 
-(The frequencies are made up.)
+(The frequencies are made up. The other lists, in `\SHACKBOX\CONFIG\SCAN\`, are
+written the same way.)
 
 - FREQUENCY: MHz (`155.475`) or Hz without a point.
 - MODE: `FM` (or `NFM`), `AM`, `P25`, `DMR`, `NXDN`, `NXDN-N`, `DV`, `YSF`,

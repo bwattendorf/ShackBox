@@ -51,7 +51,12 @@ MEMORY SCAN. It opens the scanner's page and starts the scan:
 - One key per group: touch it to turn the group off (amber, struck through) or
   on again. While any is off a key at the right says how many, and turns
   them all on.
-- The last three receptions, newest first, and where the list came from.
+- With more than one list or set on, the line under the name says which one
+  the channel is in, before its group (`FIRE: COUNTY`), and the group keys
+  are one list's at a time: the key at their right has that list's name, and
+  a touch shows the next one's.
+- The last three receptions, newest first, and under them what is on, how
+  many channels that is and how long a pass takes.
 - **STOP** / **START**, **HOLD** (stay on the channel now), **SKIP** (leave
   it for a minute), **LOCKOUT** (never stop on it again), **UNLOCK n**
   (clear every lockout, the file's included).
@@ -61,22 +66,26 @@ screen says SCANNER, or the channel's name on a signal. A touch on the chip,
 or any key on the main screen (but the AF knob, which sets SQL as ever), stops
 it, and its memory is given back.
 
-Groups turned off, lockouts and UNLOCK are kept (in SETTINGS.BIN, below)
+Groups turned off, lockouts and UNLOCK are kept (below)
 and come back the next time the scanner starts, after STOP / START or a
-restart, as long as SCANNER.CSV is the same. Only ADD changes
-SCANNER.CSV.
+restart, as long as the list is the same. Only ADD changes a list's file.
 
 The squelch decides what is a signal: turn SQL up until the noise is quiet
 first (as for SCAN).
 
 ### SOURCE (#261)
 
-What is scanned, chosen on the page and kept in the settings (bytes
-1080..1095):
+What is scanned, chosen on the page and kept over power off. The radio
+never starts a scan by itself. Lists and built-in sets are each ON or OFF,
+and all that are ON are one pass (next part); MEMORY and BAND are scanned
+alone. **SETS** / **LISTS** changes between the two halves of the panel:
 
 | key | |
 |---|---|
-| SCANNER.CSV | your list (with none, or one that cannot be read, the memories; the page says which) |
+| SCANNER | your first list, SCANNER.CSV (ON at first; with it alone on and no such file, the memories; the page says which) |
+| the other names | your other lists, `CONFIG\SCAN\NAME.CSV` |
+| + NEW | an empty list, its name typed |
+| EDIT | RENAME or DELETE one of the other lists |
 | MEMORY | the memories, in groups by band (`scanner_group_by_band`): HF, LOW VHF, AIR, 2 M, WX, VHF, 70 CM, UHF, those there are |
 | BAND | every channel between two frequencies, `144-146/12.5` typed (MHz, MHz, kHz); 0.03-200 or 400-470 MHz, 2400 channels at most |
 | 2 m FM, 70 cm FM, MARINE, AIRBAND; NOAA WX, FRS GMRS (US, Canada); PMR446 (UK, Europe) | the built-in sets, by the radio's region; a region not known goes by the first letter of SET > My Station's grid. Each set's published source is beside it in `scanner_sets.c` |
@@ -84,13 +93,14 @@ What is scanned, chosen on the page and kept in the settings (bytes
 A band, and most of a set, is not written out as channels: channel i is
 worked out (`struct scanner_band`), so 760 of them take 16 bytes and a bit
 each for the lockouts. Those lockouts and groups last until the scanner
-stops, and never replace the ones kept for your list.
+stops, and never replace the ones kept for your lists.
 
-ADD puts a line at the end of SCANNER.CSV (`csv_edit.c`): the list is read
-as the scanner reads it, with the new line after it, and nothing is written
-unless it is then one channel longer. The new file is written whole as
-SCANNER.TMP, the old one becomes SCANNER.OLD, then the new one gets the
-name; `test_csv_edit` cuts the power at every write.
+ADD puts a line at the end of a list (`csv_edit.c`): of the one that is on,
+and with more than one on (or none) it asks which. The list is read as the
+scanner reads it, with the new line after it, and nothing is written unless
+it is then one channel longer. The new file is written whole as NAME.TMP,
+the old one becomes NAME.OLD, then the new one gets the name;
+`test_csv_edit` cuts the power at every write.
 
 **Why a scanner may seem to hear only weather.** A weather transmitter
 never stops. A busy carrier is left after 60 s and skipped for 60 s, so with
@@ -100,13 +110,57 @@ Other causes: SCANNER.CSV holds only weather (the memories are not added to
 it), the other groups were turned off (that is kept), or their lines were
 skipped (the page counts them).
 
+### Several lists, one pass (#293)
+
+SCANNER.CSV is the first list and its format is the other lists' too. The
+others are files in `\SHACKBOX\CONFIG\SCAN\`, one each, and the file's name
+is the list's: 1 to 8 letters, digits, `-`, `_` or `~`. Put one there on a
+PC, or make it with NEW. A list found on the card for the first time is OFF.
+
+- **All that is ON is one pass**, SCANNER first, then the others, then the
+  sets. Each list keeps its own groups, lockouts and times (its SET lines:
+  the resume delay, the busy time and the others).
+- **One priority channel for all**: the first one flagged, in that order.
+- **A channel in two lists is scanned once** (the same frequency, mode and
+  code): as the first list's whose group is on. Locked out in one list that
+  is on, it is not scanned; the lockout is kept in the list it was made in.
+- **MEMORY and BAND stay alone**: mixing them in was left out to keep this
+  simple. Touch MEMORY again, or a list, and the lists and sets are as they
+  were.
+- **The pass time** is the channels now scanned at 150 ms each (6 to 7 a
+  second, measured on a radio on the 2 m FM set). A list with long signals,
+  codes or a longer `DWELL_MS` takes longer.
+- **RENAME, DELETE**: not for SCANNER. DELETE asks once more (DELETE?), and
+  the file stays on the card as `NAME.OLD`: name it `.CSV` again on a PC to
+  have it back. An older `NAME.OLD` is replaced.
+- **Trouble**: a list that cannot be read (no card, over 64 KB, a read
+  error) is named on the page with the reason, the others are scanned, and
+  its file, groups and lockouts stay. A new file is written whole under the
+  name `.TMP`, then renamed.
+
+| limit | |
+|---|---|
+| lists | 9: SCANNER and 8 more (of more files on the card, the first 8 of the alphabet; the radio's log says so) |
+| in one list | 200 channels, 8 groups, 64 KB |
+| lists together | 600 channels that are on; the sets and a band come on top |
+| groups together | 96 |
+
+A line past a limit is left out and counted ("Lines left out"); nothing is
+taken out of a file.
+
+Opening the page writes nothing into a list. What is ON, and each list's
+groups and lockouts, are in `\SHACKBOX\CONFIG\SCAN\STATE.TXT`, ShackBox's own
+file, written 2 s after the last change (as STATE.TMP, then renamed). If it
+is lost or damaged, SCANNER alone is ON with every group on, and the lists
+themselves are as before.
+
 ### How it scans
 
 | | |
 |---|---|
 | each channel | tuned; left as soon as the DSP's readings say nothing is there, 100 ms to settle and 150 ms listening (the dwell) at the most, or longer for a tone squelch or late readings ("How fast it scans") |
 | a signal | received while the squelch is open; 2 s after it shuts, on (the resume delay) |
-| priority | the first channel flagged PRIORITY (in a group that is on, not locked out) is looked at every 2 s, also while another channel is being received or held; a signal there takes over |
+| priority | the first channel, of all the lists that are on, flagged PRIORITY (in a group that is on, not locked out) is looked at every 2 s, also while another channel is being received or held; a signal there takes over |
 | hold | stays on the channel; the priority channel is still looked at |
 | SQL open | with SQL at 0 (in AM under 50 %, where the DSP's program has no carrier reading) the squelch is open on an empty channel too, so the scan stays there: the status line says "SQL open: push the AF knob, turn SQL up" |
 | busy carrier | a carrier open 60 s without a break (not held) is left and skipped for 60 s |
@@ -262,13 +316,16 @@ with FREQUENCY) is optional and skipped. At most 200 channels and 64 KB;
 a line longer than 160 characters is skipped. A line that is not right
 (a bad frequency, a cellular one, a mode not listed, a ninth group, a bad
 flag, a bad code, a bad SET) is skipped
-and counted: the page says how many (`8 ch, 5 groups, 1 bad`), and the
+and counted: the page says how many (`Lines left out: 1`), and the
 radio's log names the first ones.
 
 ### Groups and lockouts kept
 
-What you turn off or lock out on the radio is kept in the program's
-settings (`\IC-705\SETTINGS.BIN`, bytes 352..381), not in SCANNER.CSV:
+What you turn off or lock out on the radio is not written into the list. For
+your lists it is kept in `CONFIG\SCAN\STATE.TXT`, a line each; for the
+memories in the program's settings (SETTINGS.BIN, bytes 352..381), where
+SCANNER.CSV's was before several lists (taken over from there at the first
+start with no STATE.TXT). Either way it is:
 
 | | |
 |---|---|
@@ -285,17 +342,15 @@ list just read:
   left them if their names are the same (a new NAME alone changes
   nothing);
 - a group added, taken out or renamed: every group on again;
-- the memory channels (no file) work the same way.
+- the memory channels and every list work the same way, each on its own.
 
 For a lockout that should last whatever you change, set LOCKOUT in the
 file.
 
-Why the settings and not the file: SCANNER.CSV is yours, written in an
-editor or spreadsheet with comments, quotes and your own layout; writing
-it back from the radio could lose some of that, or the whole file if the
-card is pulled in the middle. The settings are already written safely
-(two files in turn, each with a CRC, a few seconds after the last change)
-and need no new file. 30 bytes hold a bit for every channel and group;
+Why not the list itself: it is yours, written in an editor or spreadsheet
+with comments, quotes and your own layout; writing it back from the radio
+could lose some of that, or the whole file if the card is pulled in the
+middle. 30 bytes hold a bit for every channel and group;
 the checks (16 bits each) keep them from landing on a different list: an
 edit is taken as a new list, never as the old lockouts on the wrong
 channels. Settings files from before read these bytes as 0: nothing
@@ -355,10 +410,11 @@ SCANNER.CSV or the logs).
 
 ## Memory
 
-The scanner's list, its state and the log's buffer (about 7.7 KB, of it
-about 440 bytes for the codes, the times and the decoder counters) come
-from the heap while it runs and are given back when it stops; a few
-hundred bytes stay in RAM (the page's labels and the reception being
+The lists that are on, the scan's state and the log's buffer are one block of
+24,264 bytes (`struct scanner_mem`; about 8.6 KB with one list only). It
+comes from the heap while the scanner runs and is given back when it stops;
+ADD takes about 24 KB more while it writes. With too little memory the page
+says so and nothing is scanned. About 1 KB stays in RAM (the page's labels and the reception being
 logged). The 2026-12-21 additions are about 3.8 KB of code and no .bss
 (the codes, times and kind 2.9 KB, AUTO 0.9 KB; RAM free 26,664 ->
 22,856 bytes with shackbox-modes 7a19fa386; the 32,768 floor is already
@@ -570,11 +626,11 @@ grant. Nothing has run on a radio.
 
 | file | |
 |---|---|
-| `src/app/scanner.c` | the list file, the scan, the log line, the groups and lockouts kept (no card, no radio: host tests `src/tests/test_scanner.c`) |
+| `src/app/scanner.c` | the list file, several lists as one pass and STATE.TXT's text (`src/tests/test_scanner_lists.c`), the scan, the log line, the groups and lockouts kept (no card, no radio: host tests `src/tests/test_scanner.c`) |
 | `src/app/scanner_sets.c` | SOURCE's built-in sets and the band typed (`src/tests/test_scanner_src.c`) |
 | `src/app/csv_edit.c` | a line of a list on the card changed or added, safe from a power cut (`src/tests/test_csv_edit.c`) |
 | `src/app/scanner_log.c` | the log appended and turned over (tested on a FAT16 image) |
-| `src/app/scanner_file.c` | the remote task: SCANNER.CSV read, the log written, the heap block |
+| `src/app/scanner_file.c` | the remote task: the lists found and read, STATE.TXT, NEW / RENAME / DELETE / ADD (a card image with the power cut at every write, `test_scanner_lists.c`), the log written, the heap block |
 | `src/app/scanner_ui.c` | the page, the chip, the scan driven from the GUI task |
 | `src/tests/test_scanner_rx.c` | every path of scanner.c with tx_guard linked in: never a transmit request, every tune a receive mode, never cellular |
 | `src/app/p25_trunk.c` | P25 Phase 1 trunk following: the TRUNK.CSV reader and the follower driver (over `sbx_p25t_*`); every tune through `radio_can_tune`, never cellular, nothing keyed |
